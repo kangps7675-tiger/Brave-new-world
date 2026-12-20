@@ -14,15 +14,28 @@ export function liveuaEventOrigin(ev: Pick<LiveuamapEvent, "origin">): "liveuama
 
 /** 텔레그램 채널 표기 — `Telegram · @kpszsu` */
 export function liveuaEventSourceLabel(
-  ev: Pick<LiveuamapEvent, "origin" | "viaSource" | "sourceUrl" | "tags">,
+  ev: Pick<LiveuamapEvent, "origin" | "viaSource" | "sourceUrl" | "tags" | "affiliation">,
+  lang: LabelLanguage = "ko",
 ): string {
   const origin = liveuaEventOrigin(ev);
   if (origin === "mapa") return "mapa.ua";
   if (origin === "telegram") {
     const via = ev.viaSource?.trim() || channelFromUrl(ev.sourceUrl);
-    return via ? `Telegram · ${via}` : "Telegram";
+    const base = via ? `Telegram · ${via}` : "Telegram";
+    const tag = affiliationLabel(ev.affiliation, lang);
+    return tag ? `${base} · ${tag}` : base;
   }
   return "Liveuamap";
+}
+
+/** 국영·당사자 표시 — 독립 보도가 아님을 출처 옆에 밝힌다 */
+export function affiliationLabel(
+  affiliation: LiveuamapEvent["affiliation"] | undefined,
+  lang: LabelLanguage,
+): string | null {
+  if (affiliation === "state-media") return lang === "en" ? "state media" : "국영 매체";
+  if (affiliation === "official") return lang === "en" ? "official statement" : "당사자 발표";
+  return null;
 }
 
 function channelFromUrl(url: string | undefined): string {
@@ -35,15 +48,25 @@ function channelFromUrl(url: string | undefined): string {
  * 지도에서 본 방문자가 "Liveuamap이 확인한 좌표"로 오해하지 않게 한다.
  */
 export function liveuaEventOriginNote(
-  ev: Pick<LiveuamapEvent, "origin" | "viaSource" | "placeLabel">,
+  ev: Pick<LiveuamapEvent, "origin" | "viaSource" | "placeLabel" | "affiliation">,
   lang: LabelLanguage,
 ): string | null {
   const origin = liveuaEventOrigin(ev);
   const place = ev.placeLabel?.trim();
   if (origin === "telegram") {
+    const tag =
+      ev.affiliation === "state-media"
+        ? lang === "en"
+          ? " · state-run channel, not counted as independent reporting"
+          : " · 국영 매체 채널이라 독립 보도로 세지 않음"
+        : ev.affiliation === "official"
+          ? lang === "en"
+            ? " · party's own statement, not counted as independent reporting"
+            : " · 당사자 발표라 독립 보도로 세지 않음"
+          : "";
     return lang === "en"
-      ? `Moved from a public Telegram post${place ? ` · place named in the post: ${place}` : ""} · not independently verified`
-      : `텔레그램 공개 채널 글에서 옮김${place ? ` · 글에 적힌 지명: ${place}` : ""} · 별도 확인 전`;
+      ? `Moved from a public Telegram post${place ? ` · place named in the post: ${place}` : ""} · not independently verified${tag}`
+      : `텔레그램 공개 채널 글에서 옮김${place ? ` · 글에 적힌 지명: ${place}` : ""} · 별도 확인 전${tag}`;
   }
   if (origin === "mapa") {
     return lang === "en"

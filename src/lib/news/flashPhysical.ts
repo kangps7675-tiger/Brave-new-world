@@ -11,7 +11,8 @@
  *  - 「중」 근거 1종: 단독 보도 → 유력. 자료 없음과 유력은 그대로 둔다
  *  - 내리지는 않는다. 센서에 아무것도 없다는 것은 일이 없었다는 뜻이 아니다
  *
- * 좌표를 출처가 직접 준 속보(Liveuamap·UKMTO·NGA)만 대조한다. RSS 속보 좌표는 제목에서 지명을 찾아
+ * 좌표를 출처가 직접 준 속보(Liveuamap·UKMTO·NGA)만 대조한다. Liveuamap 자리에 들어온 텔레그램·mapa.ua
+ * 대체 속보는 지명 사전 좌표라 뺀다. RSS 속보 좌표는 제목에서 지명을 찾아
  * 붙인 값이라 엉뚱한 곳의 열점이 붙을 수 있어서 뺀다. 타격·선박 피격 글이 아니면 대조하지 않는다.
  */
 
@@ -37,6 +38,9 @@ export function flashPhysicalAnchor(item: StackItem): FlashPhysicalAnchor | null
   if (item.source === "ukmto") return { ...base, kind: "maritime", selfUkmto: true };
   if (item.source === "nga") return { ...base, kind: "maritime" };
   if (item.source !== "liveua" || !item.liveua) return null;
+  // 텔레그램·mapa.ua 대체 속보의 좌표는 글의 지명을 사전에서 찾은 도시 중심점이다. 출처가 준 좌표가 아니라
+  // 8km 반경 대조에 엉뚱한 열점이 붙는다(2026-12-20 점검: 니코폴 속보가 드니프로 중심점에 찍힘). 대조하지 않는다.
+  if ((item.liveua.origin ?? "liveuamap") !== "liveuamap") return null;
   if (item.sea !== null && isShipIncident(item)) return { ...base, kind: "maritime" };
   if (isStrikeEventText(item.liveua)) return { ...base, kind: "strike" };
   return null;

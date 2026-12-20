@@ -21,6 +21,7 @@ const TONE: Record<QuoteStatusKind, string> = {
   pre: "border-cv-info/50 text-cv-info",
   post: "border-cv-info/50 text-cv-info",
   closed: "border-cv-termLine text-cv-termMuted",
+  daily: "border-cv-termLine text-cv-termMuted",
 };
 
 export function QuoteStatusBadge({

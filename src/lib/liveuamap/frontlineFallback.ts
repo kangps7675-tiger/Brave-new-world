@@ -25,6 +25,7 @@ import {
 } from "@/lib/telegramPlaceMatch";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import type { NewsTheater } from "@/lib/news/types";
+import { telegramChannelAffiliation } from "@/data/telegramChannels";
 
 /** 목록에 올리는 텔레그램 건수 상한 — 전선 소식이 채널마다 겹친다 */
 export const FRONTLINE_TELEGRAM_MAX = 24;
@@ -119,6 +120,7 @@ function telegramEvent(alert: TelegramAlert, hit: TelegramPlaceHit, now: number)
   const regionId = regionForPlace(hit);
   const title = frontlineTitle(text);
   if (!title) return null;
+  const affiliation = telegramChannelAffiliation(alert.channelUsername);
 
   return {
     id: `tg:${alert.id}`,
@@ -137,7 +139,8 @@ function telegramEvent(alert: TelegramAlert, hit: TelegramPlaceHit, now: number)
     seenAt: new Date(now).toISOString(),
     placeLabel: hit.label,
     // "telegram"은 출처 표기, cls.kind는 타격 판정이 태그도 보게 하려는 것
-    tags: ["telegram", alert.channelUsername, cls.kind],
+    tags: ["telegram", alert.channelUsername, cls.kind, ...(affiliation ? [affiliation] : [])],
+    ...(affiliation ? { affiliation } : {}),
   };
 }
 

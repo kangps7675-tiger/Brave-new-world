@@ -1,4 +1,6 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
+// 워커도 이 파일을 불러 `@/` 별칭 대신 상대 경로로 둔다
+import { prepareEnglishForKoreanMt } from "./news/translationKoPostEdit";
 
 /**
  * 서버 번역 공급자. 공식 API 키가 있으면 그것을 먼저 쓰고, 없거나 실패하면 다음 순서로 넘어간다.
@@ -214,6 +216,9 @@ export async function translateWithProviders(
 ): Promise<TranslateResult | null> {
   const env = opts.env ?? process.env;
   const fetchImpl = opts.fetchImpl ?? fetch;
+  // 원문은 그대로 두고 번역기에 넘기는 글만 뜻이 갈리는 동사를 풀어 둔다(struck mines·Iran courts)
+  const source = text;
+  text = target === "ko" ? prepareEnglishForKoreanMt(text) : text;
   for (const provider of configuredProviders(env, { paid: opts.paid })) {
     try {
       let out: string | null = null;
@@ -226,7 +231,7 @@ export async function translateWithProviders(
       } else {
         out = await viaGtx(text, target, opts.userAgent, fetchImpl);
       }
-      if (out && isUsableTranslation(text, out, target)) return { text: out, provider };
+      if (out && isUsableTranslation(source, out, target)) return { text: out, provider };
     } catch {
       /* 다음 공급자로 */
     }

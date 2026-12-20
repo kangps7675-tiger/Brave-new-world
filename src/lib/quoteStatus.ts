@@ -14,13 +14,15 @@
  *  - 상장 주식·ETF·지수만 `PRE`(프리마켓)·`POST`(애프터마켓)를 따로 적고, 그때는 Yahoo가 준
  *    프리·애프터마켓 가격·등락률을 우선 쓴다.
  *  - `CLOSED`일 때만 마지막 체결 기준 시각을 붙여 「휴장 · 12/19 06:00 KST」로 적는다.
+ *  - 선물·외환은 응답이 `REGULAR`라도 CME 주말 휴장 시간이거나 마지막 체결이 3시간 넘게 묵었으면 휴장이다.
+ *  - Databento 값은 일봉 종가라 「일봉 종가 · 12/18」로 적는다.
  *
  * 순수 함수만 둔다(React·네트워크 없음).
  */
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
-export type QuoteStatusKind = "live" | "delayed" | "pre" | "post" | "closed";
+export type QuoteStatusKind = "live" | "delayed" | "pre" | "post" | "closed" | "daily";
 
 export type QuoteStatus = {
   kind: QuoteStatusKind;
@@ -42,7 +44,42 @@ export type QuoteStatusInput = {
   exchangeDataDelayedBy?: number | null;
   /** 마지막 체결 시각 ISO 8601 */
   quoteTime?: string | null;
+  /** 값의 기준일(YYYY-MM-DD) — Databento 일봉은 이것만 있다 */
+  asOf?: string | null;
+  /** 지금 시각(테스트용). 없으면 Date.now() */
+  nowMs?: number;
 };
+
+/**
+ * CME Globex 주말 휴장인가 — 금요일 17:00부터 일요일 17:00(미국 중부 시각)까지.
+ *
+ * 2026-12-20(일) 점검: 휴장 중인데 Yahoo가 HO·RB·ES 같은 선물을 `marketState: "REGULAR"`로 주어
+ * 화면에 「10m 지연」이 떴다. 응답의 장 상태만 믿지 않고 거래소 시간표로 한 번 더 본다.
+ * 외환(=X)도 같은 주말 창으로 본다(시드니 개장 전까지 거래가 거의 없다).
+ */
+export function isGlobexWeekendClosure(nowMs: number): boolean {
+  if (!Number.isFinite(nowMs)) return false;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    weekday: "short",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(nowMs));
+  const weekday = parts.find((p) => p.type === "weekday")?.value ?? "";
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? NaN);
+  if (weekday === "Sat") return true;
+  if (weekday === "Fri") return Number.isFinite(hour) && hour >= 17;
+  if (weekday === "Sun") return Number.isFinite(hour) && hour < 17;
+  return false;
+}
+
+/** 거래 중이라는데 마지막 체결이 이보다 오래면 휴장으로 본다(공휴일 휴장처럼 시간표에 없는 날) */
+export const FUTURES_STALE_TRADE_MS = 3 * 60 * 60 * 1000;
+
+function validDate(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value.trim())) return null;
+  return value.trim().slice(0, 10);
+}
 
 /** Yahoo 무료 시세가 지연 값을 주지 않을 때 쓰는 기본값(분) */
 export const DEFAULT_QUOTE_DELAY_MINUTES = 15;
@@ -88,6 +125,11 @@ function validIso(value: string | null | undefined): string | null {
  * 상태를 읽을 수 없으면 null — 화면은 배지를 그리지 않는다.
  */
 export function quoteStatusOf(input: QuoteStatusInput): QuoteStatus | null {
+  // Databento는 CME 일봉 종가만 받는다 — 장중 값이 아니라고 밝힌다(예전엔 배지가 아예 없었다)
+  if (input.quoteSource === "databento") {
+    const day = validDate(input.asOf);
+    return day ? { kind: "daily", delayMinutes: null, asOf: day } : null;
+  }
   if (input.quoteSource && input.quoteSource !== "yahoo") return null;
   const state = normalizeMarketState(input.marketState);
   if (!state) return null;
@@ -104,6 +146,12 @@ export function quoteStatusOf(input: QuoteStatusInput): QuoteStatus | null {
   // 선물·외환 — 주말 전면 휴장 때만 멈춘다. 장전·장후에도 거래는 계속된다
   if (cls === "fx" || cls === "futures") {
     if (state === "CLOSED") return { kind: "closed", delayMinutes: delay, asOf };
+    const nowMs = input.nowMs ?? Date.now();
+    if (isGlobexWeekendClosure(nowMs)) return { kind: "closed", delayMinutes: delay, asOf };
+    const tradeMs = asOf ? Date.parse(asOf) : NaN;
+    if (Number.isFinite(tradeMs) && nowMs - tradeMs > FUTURES_STALE_TRADE_MS) {
+      return { kind: "closed", delayMinutes: delay, asOf };
+    }
     const minutes = delay ?? DEFAULT_QUOTE_DELAY_MINUTES;
     return { kind: minutes >= 1 ? "delayed" : "live", delayMinutes: minutes, asOf };
   }
@@ -225,7 +273,17 @@ export function quoteStatusLabel(
       if (options?.compact) return en ? `closed · ${stamp}` : `휴장 · ${stamp}`;
       return en ? `closed · ${stamp} KST` : `휴장 · ${stamp} KST`;
     }
+    case "daily": {
+      const day = dayStamp(status.asOf);
+      return en ? `daily close${day ? ` · ${day}` : ""}` : `일봉 종가${day ? ` · ${day}` : ""}`;
+    }
   }
+}
+
+/** `2026-12-18` → `12/18` */
+function dayStamp(value: string | null | undefined): string | null {
+  const day = validDate(value);
+  return day ? `${day.slice(5, 7)}/${day.slice(8, 10)}` : null;
 }
 
 /** 배지에 마우스를 올리면 보이는 설명 — 기준은 무엇인지 한 문장 */
@@ -256,6 +314,12 @@ export function quoteStatusTitle(
       return en
         ? `Market closed, last trade ${stamp} KST`
         : `휴장, 마지막 체결 ${stamp} KST`;
+    }
+    case "daily": {
+      const day = dayStamp(status.asOf);
+      return en
+        ? `CME daily bar close via Databento${day ? ` (${day})` : ""}, not an intraday quote`
+        : `Databento로 받은 CME 일봉 종가${day ? `(${day})` : ""}, 장중 시세 아님`;
     }
   }
 }

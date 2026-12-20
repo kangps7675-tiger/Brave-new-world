@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AssetDetailCard } from "@/components/globe/markets/AssetDetailCard";
 import { LeadLagBadge, LeadLagRadarStrip } from "@/components/globe/markets/LeadLagRadarStrip";
 import { deepReportTargetForAsset } from "@/lib/assetSignalLink";
@@ -204,10 +204,14 @@ describe("AssetDetailCard — 개별 자산 상세 카드와 심층 보고서 �
   }
 
   it("현재 숫자가 실시간·지연·프리마켓·휴장 어느 값인지 상세 카드에 배지로 적는다", () => {
-    // 선물이 정규장 밖(프리마켓 시간대)에도 거래 중이면 휴장이 아니라 15분 지연이다
+    // 선물이 정규장 밖(프리마켓 시간대)에도 거래 중이면 휴장이 아니라 15분 지연이다.
+    // 평일(수) 거래 시간으로 시계를 맞춘다 — 주말이면 CME 휴장이라 「휴장」이 맞다(quoteStatus.ts)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-16T12:10:00.000Z"));
     const futuresTrading = render({
-      row: ticker({ marketState: "PRE", exchangeDataDelayedBy: 15, quoteTime: "2026-12-19T12:05:00.000Z" }),
+      row: ticker({ marketState: "PRE", exchangeDataDelayedBy: 15, quoteTime: "2026-12-16T12:05:00.000Z" }),
     });
+    vi.useRealTimers();
     expect(futuresTrading).toContain('data-quote-status="delayed"');
     expect(futuresTrading).toContain("15m 지연");
     expect(futuresTrading).not.toContain("휴장");

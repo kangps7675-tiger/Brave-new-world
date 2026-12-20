@@ -268,7 +268,7 @@ function EventBody({
     entry.kind === "strike" ? (entry.strike.facilityName ? [] : entry.strike.evidence) : entry.posture.evidence;
   const tr = useTr([peeled.title, peeled.body, related?.articleTitle, ...basisRaw], en ? "en" : "ko");
   const when = new Date(Date.parse(event.publishedAt)).toISOString().slice(0, 16).replace("T", " ");
-  const sourceLabel = liveuaEventSourceLabel(event);
+  const sourceLabel = liveuaEventSourceLabel(event, en ? "en" : "ko");
   const originNote = liveuaEventOriginNote(event, en ? "en" : "ko");
   const basis =
     entry.kind === "strike"

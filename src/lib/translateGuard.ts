@@ -5,7 +5,7 @@ import type { AppDb } from "@/db/client";
 import { configuredProviders, translateWithProviders } from "@/lib/translateProviders";
 import type { TranslateProvider } from "@/lib/translateProviders";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
-import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
+import { fixKoreanTranslation, isKnownMistranslation } from "@/lib/news/translationKoPostEdit";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 /**
@@ -115,7 +115,10 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
     // 예전에 D1 캐시에 들어간 번역문도 읽을 때 같은 교정을 거친다.
     const polish = (out: string): string => (opts.target === "ko" ? fixKoreanTranslation(text, out) : out);
     const shared = await readSharedTranslation(opts.target, text);
-    if (shared) return { text: polish(shared), provider: "cache" };
+    // 알려진 오역(courts → 법원)으로 남은 캐시는 쓰지 않고 다시 번역한다
+    if (shared && !(opts.target === "ko" && isKnownMistranslation(text, shared))) {
+      return { text: polish(shared), provider: "cache" };
+    }
 
     if (usesPaidProvider(env, { paid: opts.paid })) {
       const allowed = await reserveTranslateBudget(text.length, opts.now, env);
