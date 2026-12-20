@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
+import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -83,16 +84,22 @@ export function MarketGridDesk({ lang, active }: { lang: LabelLanguage; active: 
   const groups = useMemo(() => buildMarketAssetGroups(tickers, "all"), [tickers]);
 
   return (
-    <MarketAssetGridView
-      lang={lang}
-      groups={groups}
-      state={state}
-      expandedSymbol={expandedSymbol}
-      onToggleSymbol={(symbol) => setExpandedSymbol((prev) => (prev === symbol ? null : symbol))}
-      onSelect={(symbol) =>
-        focusBreakingMarket({ symbol, at: Date.now(), title: tickerDisplayName(symbol, lang) })
-      }
-    />
+    <>
+      {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 격자 맨 위에 먼저 둔다 */}
+      <div className="p-2.5" data-market-grid-contrast>
+        <VolFuturesContrastPanel lang={lang} enabled={active} />
+      </div>
+      <MarketAssetGridView
+        lang={lang}
+        groups={groups}
+        state={state}
+        expandedSymbol={expandedSymbol}
+        onToggleSymbol={(symbol) => setExpandedSymbol((prev) => (prev === symbol ? null : symbol))}
+        onSelect={(symbol) =>
+          focusBreakingMarket({ symbol, at: Date.now(), title: tickerDisplayName(symbol, lang) })
+        }
+      />
+    </>
   );
 }
 
