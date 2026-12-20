@@ -56,6 +56,8 @@ export type MobileBriefBodyProps = {
 
 export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRead }: MobileBriefBodyProps) {
   const { body, sources } = brief;
+  const insufficient = Boolean(brief.insufficientEvidence);
+  const minSources = brief.minSources ?? 3;
   const quoted = sources.filter((s) => s.quote).length;
   const jumpTo = (n: number) => {
     const el = typeof document !== "undefined" ? document.getElementById(`${idPrefix}-${n}`) : null;
@@ -71,7 +73,13 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
         style={{ borderColor: RULE, background: PAPER_HEAD, color: MUTED }}
         data-brief-notice
       >
-        {en ? (
+        {insufficient ? (
+          en ? (
+            <>Not enough sources with verified text or quotations to generate a summary, so none was written. Title-only material is not used as evidence. {sources.length} verified sources of {minSources} required.</>
+          ) : (
+            <>검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다. 제목만 있는 자료는 근거로 쓰지 않습니다. 확인된 근거 {sources.length}건, 최소 {minSources}건 필요.</>
+          )
+        ) : en ? (
           <>
             {brief.aiWritten
               ? "Written by AI from the material we hold. Quotations appear only where an original sentence was verified; the rest is summary. "
@@ -86,7 +94,7 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
             근거 {sources.length}건 가운데 인용을 확인한 근거 {quoted}건.
           </>
         )}
-        {brief.loading && !brief.hasRemote ? (
+        {!insufficient && brief.loading && !brief.hasRemote ? (
           <span className="mt-1 block" style={{ color: FAINT }}>
             {en
               ? "Fetching a longer read from the same material. What you see now is the first version."
@@ -99,7 +107,21 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
         ) : null}
       </div>
 
+      {insufficient ? (
+        <section className="mt-4 border px-2.5 py-2" style={{ borderColor: RULE, background: PAPER_HEAD }} data-brief-insufficient>
+          <p className="text-caption font-bold" style={{ color: INK }}>
+            {en ? "No summary was generated" : "요약을 생성하지 않았습니다"}
+          </p>
+          <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+            {en
+              ? "We hold too few sources whose text or quotation can be verified. Only the verified originals are listed in the references."
+              : "본문이나 인용문을 확인할 수 있는 자료가 모자랍니다. 참고문헌에는 확인된 원문만 실었습니다."}
+          </p>
+        </section>
+      ) : null}
+
       {/* 초록 (Abstract) */}
+      {insufficient ? null : (
       <section className="mt-4" data-brief-section="summary">
         <h3 className="border-b pb-1 text-caption font-bold" style={{ borderColor: RULE, color: INK }}>
           {WEB_BRIEF_ABSTRACT_LABEL[en ? "en" : "ko"]}
@@ -110,9 +132,10 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
           <EmptyLine text={empty} />
         )}
       </section>
+      )}
 
       {/* 1~5장 — 웹과 같은 이름·같은 순서 */}
-      {body
+      {!insufficient && body
         ? body.sections.map((section, index) => {
             const def = WEB_BRIEF_SECTIONS.find((row) => row.id === section.id);
             return (
@@ -148,6 +171,7 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
         : null}
 
       {/* 6 이 보고서의 한계 */}
+      {insufficient ? null : (
       <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-brief-section="limits">
         <ChapterHead n={WEB_BRIEF_SECTIONS.length + 1} label={en ? "Limits of this report" : "이 보고서의 한계"} />
         {body ? (
@@ -165,6 +189,7 @@ export function MobileBriefBody({ en, brief, idPrefix, isSourceRead, onSourceRea
           <EmptyLine text={empty} />
         )}
       </section>
+      )}
 
       {/* 참고문헌 — 본문 [n]과 짝을 맞춘다 */}
       <section className="mt-4 border-t pt-2" style={{ borderColor: RULE }} data-brief-section="sources">

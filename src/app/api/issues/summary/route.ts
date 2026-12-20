@@ -14,6 +14,8 @@ import {
   SUMMARY_WINDOW_DAYS,
   buildIssueSummarySystem,
   buildIssueSummaryUser,
+  isCurrentSummaryBasisKey,
+  isVerifiedSummarySource,
   parseIssueSummary,
   summaryBasisKey,
   summarySources,
@@ -36,9 +38,12 @@ function noStore(body: unknown, status = 200): NextResponse {
 
 function fromRow(row: typeof issueSummaries.$inferSelect): IssueSummary | null {
   try {
+    // 제목만 있던 자료로 만든 옛 캐시와 검증되지 않은 근거가 섞인 캐시는 쓰지 않는다
+    if (!isCurrentSummaryBasisKey(row.basisKey)) return null;
     const sentences = JSON.parse(row.sentences) as IssueSummarySentence[];
     const sources = JSON.parse(row.sources) as IssueSummarySource[];
-    if (!Array.isArray(sentences) || !Array.isArray(sources)) return null;
+    if (!Array.isArray(sentences) || !Array.isArray(sources) || sentences.length === 0) return null;
+    if (sources.length < MIN_SUMMARY_SOURCES || !sources.every(isVerifiedSummarySource)) return null;
     return {
       issueId: row.issueId,
       lang: row.lang === "en" ? "en" : "ko",
@@ -57,9 +62,10 @@ function fromRow(row: typeof issueSummaries.$inferSelect): IssueSummary | null {
 /**
  * GET /api/issues/summary?id=russia-ukraine&lang=ko — 장기 사안 짧은 요약(AI).
  *
- * 최근 45일 자료 최대 16건(발행처당 3건)만 읽고 서버 키로 서너 문장을 쓴다. 문장마다 근거 번호가 붙고,
- * 근거 없는 문장은 버린다. 결과는 D1(issue_summaries)에 두고, 자료가 바뀌어도 6시간 안에는 다시 쓰지 않는다.
- * 키가 없거나 꺼져 있거나 자료가 3건 미만이면 `{ ok: false, reason }` — 화면은 요약 칸을 숨긴다.
+ * 최근 45일 자료 최대 16건(발행처당 3건) 가운데 본문 발췌(quote)와 http(s) 원문 주소가 있는 자료만 읽고
+ * 서버 키로 서너 문장을 쓴다. 문장마다 근거 번호가 붙고, 근거 없는 문장은 버린다. 결과는 D1(issue_summaries)에
+ * 두고, 자료가 바뀌어도 6시간 안에는 다시 쓰지 않는다. 키가 없거나 꺼져 있거나 검증된 자료가 3건 미만이면
+ * `{ ok: false, reason }` — 화면은 요약 칸을 숨긴다. 제목만으로 만든 옛 캐시(basisKey v1)는 읽지 않는다.
  */
 export async function GET(request: NextRequest) {
   const guard = await guardAiRoute(request);
@@ -92,7 +98,7 @@ export async function GET(request: NextRequest) {
       .limit(1);
     if (rows[0]) {
       stored = fromRow(rows[0]);
-      storedKey = rows[0].basisKey;
+      storedKey = stored ? rows[0].basisKey : "";
     }
   } catch {
     return noStore({ ok: false, reason: "table-missing" });
@@ -120,7 +126,15 @@ export async function GET(request: NextRequest) {
   const basisKey = summaryBasisKey(lang, sources);
   if (stored && storedKey === basisKey) return noStore({ ok: true, source: "stored", summary: stored });
   if (sources.length < MIN_SUMMARY_SOURCES) {
-    return stored ? noStore({ ok: true, source: "stored", summary: stored }) : noStore({ ok: false, reason: "too-few-sources" });
+    // 검증된 본문·인용문이 있는 자료가 모자라면 LLM을 부르지 않고 차단한다
+    return stored
+      ? noStore({ ok: true, source: "stored", summary: stored })
+      : noStore({
+          ok: false,
+          reason: "insufficient-verified-evidence",
+          verifiedSources: sources.length,
+          requiredSources: MIN_SUMMARY_SOURCES,
+        });
   }
 
   const apiKey = getServerAnthropicApiKey();

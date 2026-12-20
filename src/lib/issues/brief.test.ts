@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fallbackWebBrief, sanitizeWebBriefInput, webBriefSourcesOf } from "@/lib/deepReport/webBrief";
+import { fallbackWebBrief, hasEnoughVerifiedSources, sanitizeWebBriefInput, webBriefSourcesOf } from "@/lib/deepReport/webBrief";
 import { issueBriefInput } from "./brief";
 import type { IssueMaterial } from "./materials";
 import { issueById } from "./registry";
@@ -68,15 +68,31 @@ describe("장기 사안 → 심층 보고서 요청", () => {
   it("서버가 받는 모양이고, 규칙 글도 다섯 장을 다 세운다", () => {
     const input = sanitizeWebBriefInput(issueBriefInput(issue, report(rows), false));
     expect(input).not.toBeNull();
-    const brief = fallbackWebBrief(input!, webBriefSourcesOf(input!));
+    const sources = webBriefSourcesOf(input!);
+    // quote가 있는 공식 문서와 연구기관 글만 남고, 제목만 있던 자료는 빠진다
+    expect(sources.map((s) => s.kind)).toEqual(["official", "research"]);
+    const brief = fallbackWebBrief(input!, sources);
     expect(brief.sections.map((s) => s.paragraphs.length > 0)).toEqual([true, true, true, true, true]);
     // 3장(1차 공식 문서와 연구기관 대조)에 근거 번호가 서고, 확인된 인용문은 본문이 아니라 참고문헌에 있다
     expect(brief.sections[2]!.paragraphs.join(" ")).not.toContain("Tehran has kept enrichment above 60 percent.");
-    expect(brief.sections[2]!.paragraphs.join(" ")).toContain("[3]");
+    expect(brief.sections[2]!.paragraphs.join(" ")).toContain("[2]");
+  });
+
+  it("검증 근거가 셋 미만이면 AI 보고서를 만들지 않고 기준 미만으로 판별한다", () => {
+    const input = sanitizeWebBriefInput(issueBriefInput(issue, report([rows[0]!, rows[1]!]), false))!;
+    const sources = webBriefSourcesOf(input);
+    expect(sources).toHaveLength(2);
+    expect(hasEnoughVerifiedSources(sources)).toBe(false);
   });
 
   it("규칙 글: '가장 최근 자료'는 종류와 상관없이 발행이 가장 늦은 글이다", () => {
-    const newer = material(7, { sourceId: "csis", source: "CSIS", title: "Hormuz after the strikes", publishedAt: "2026-12-11T00:00:00Z" });
+    const newer = material(7, {
+      sourceId: "csis",
+      source: "CSIS",
+      title: "Hormuz after the strikes",
+      publishedAt: "2026-12-11T00:00:00Z",
+      quote: "Transit through Hormuz slowed after the strikes began.",
+    });
     const input = sanitizeWebBriefInput(issueBriefInput(issue, report([...rows, newer]), false))!;
     const brief = fallbackWebBrief(input, webBriefSourcesOf(input));
     expect(brief.summary).toMatch(/가장 최근 자료는 [^.]*CSIS의 글\[\d+\]/);

@@ -34,6 +34,28 @@ const newsPool = [
     trustTier: 1 as const,
     summary: "유조선 두 척이 호르무즈 해협 인근에서 피격됐다.",
   },
+  {
+    id: "news-2",
+    title: item.title,
+    link: "https://example.org/hormuz-2",
+    source: "ap",
+    publisher: "Associated Press",
+    pubDate: "2026-12-09T09:20:00Z",
+    theater: "middle-east" as const,
+    trustTier: 1 as const,
+    summary: "현지 당국은 호르무즈 해협 인근 유조선 피격으로 선원 두 명이 다쳤다고 밝혔다.",
+  },
+  {
+    id: "news-3",
+    title: item.title,
+    link: "https://example.org/hormuz-3",
+    source: "afp",
+    publisher: "Agence France-Presse",
+    pubDate: "2026-12-09T09:30:00Z",
+    theater: "middle-east" as const,
+    trustTier: 1 as const,
+    summary: "예멘 후티 반군은 호르무즈 해협에서 발생한 유조선 공격의 배후를 부인했다.",
+  },
 ] as unknown as NewsStreamItem[];
 
 const render = (props: Record<string, unknown>) =>
@@ -77,7 +99,7 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
   });
 
   it("보고서를 바로 펼치면 안내·요약·다섯 장·한계·출처 차례로 선다", () => {
-    const html = render({ initialAnchor: { kind: "case", id: "flash-1" } });
+    const html = render({ initialAnchor: { kind: "case", id: "flash-1" }, newsPool });
     expect(html).toContain("data-deep-report");
     // 상단 안내 — 기준일과 근거·인용 건수
     expect(html).toContain("data-deep-notice");
@@ -99,7 +121,7 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     expect(html).toContain("이 보고서의 한계");
     expect(html).toContain("data-deep-sources");
     expect(html).toContain("참고문헌");
-    expect(html).toContain("이 사안에 붙은 근거가 없습니다");
+    expect(html).toContain("Reuters");
     // 목록으로 돌아가는 길이 남아 있다
     expect(html).toContain("목록으로 돌아가기");
   });
@@ -113,9 +135,18 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
   });
 
   it("영어 보고서도 다섯 장 이름이 영어로 선다", () => {
-    const html = render({ initialAnchor: { kind: "case", id: "flash-1" }, en: true });
+    const html = render({ initialAnchor: { kind: "case", id: "flash-1" }, newsPool, en: true });
     for (const section of WEB_BRIEF_SECTIONS) expect(html).toContain(section.en);
     expect(html).toContain("Limits of this report");
+    expect(html).not.toContain("이 보고서의 한계");
+  });
+
+  it("검증된 본문·인용문이 부족하면 보고서를 만들지 않고 부족하다고 밝힌다", () => {
+    const html = render({ initialAnchor: { kind: "case", id: "flash-1" }, newsPool: [] });
+    expect(html).toContain("data-deep-insufficient");
+    expect(html).toContain("검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다");
+    expect(html).toContain("본문이나 인용문을 확인할 수 있는 자료가 모자랍니다");
+    expect(html).not.toContain("Thesis and market pricing");
     expect(html).not.toContain("이 보고서의 한계");
   });
 

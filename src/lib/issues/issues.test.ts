@@ -27,7 +27,7 @@ function mat(over: Partial<IssueMaterial> & Pick<IssueMaterial, "id">): IssueMat
     url: `https://example.org/${over.id}`,
     publishedAt: new Date(NOW - DAY).toISOString(),
     firstSeenAt: new Date(NOW - DAY).toISOString(),
-    quote: "",
+    quote: "This material carries a verified sentence for the summary check.",
     docKind: "",
     ...over,
   };
@@ -232,6 +232,43 @@ describe("summary", () => {
     expect(picked.filter((p) => p.source === "CSIS")).toHaveLength(3);
     expect(picked.map((p) => p.materialId)).not.toContain("old");
     expect(picked.map((p) => p.n)).toEqual(picked.map((_, i) => i + 1));
+  });
+
+  it("제목만 있는 자료와 원문 주소가 없는 자료는 요약 근거에서 뺀다", async () => {
+    const { MIN_SUMMARY_SOURCES, isVerifiedSummarySource, summarySources } = await import("./summary");
+    const rows = [
+      mat({ id: "empty", quote: "" }),
+      mat({ id: "short", title: "Hormuz update", quote: "Short." }),
+      mat({ id: "repeat", title: "Hormuz transit update", quote: "Hormuz transit update" }),
+      mat({ id: "badurl", url: "javascript:alert(1)" }),
+      mat({ id: "ok", quote: "Iran said tanker traffic through the strait has slowed since the strikes." }),
+    ];
+    const picked = summarySources(rows, NOW);
+    expect(picked.map((p) => p.materialId)).toEqual(["ok"]);
+    expect(picked).toHaveLength(1);
+    expect(picked.length).toBeLessThan(MIN_SUMMARY_SOURCES);
+    expect(isVerifiedSummarySource(picked[0]!)).toBe(true);
+    expect(isVerifiedSummarySource({ title: "Hormuz update", url: "https://example.org/x", quote: "" })).toBe(false);
+  });
+
+  it("같은 근거라도 캐시 열쇠에 버전을 붙여 옛 캐시와 가른다", async () => {
+    const { SUMMARY_BASIS_VERSION, isCurrentSummaryBasisKey, summaryBasisKey } = await import("./summary");
+    const key = summaryBasisKey("ko", [
+      {
+        n: 1,
+        materialId: "m1",
+        kind: "research",
+        source: "CSIS",
+        title: "t",
+        url: "https://example.org/1",
+        publishedAt: "2026-12-10",
+        quote: "This material carries a verified sentence for the summary check.",
+      },
+    ]);
+    expect(SUMMARY_BASIS_VERSION).toBe("v2");
+    expect(key).toBe(`v2:ko:m1`);
+    expect(isCurrentSummaryBasisKey(key)).toBe(true);
+    expect(isCurrentSummaryBasisKey("ko:m1")).toBe(false);
   });
 
   it("drops sentences without valid references", async () => {

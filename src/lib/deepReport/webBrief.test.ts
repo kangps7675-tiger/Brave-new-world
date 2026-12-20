@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  MIN_BRIEF_SOURCES,
   WEB_BRIEF_ABSTRACT_LABEL,
+  WEB_BRIEF_KEY_VERSION,
   WEB_BRIEF_REFERENCES_LABEL,
   WEB_BRIEF_SECTIONS,
   assembleWebBriefText,
   buildWebBriefSystem,
   buildWebBriefUser,
   fallbackWebBrief,
+  hasEnoughVerifiedSources,
   parseWebBriefResponse,
   sanitizeWebBriefInput,
   webBriefKey,
@@ -31,7 +34,7 @@ function input(patch: Partial<WebBriefInput> = {}): WebBriefInput {
         title: "Statement on Orikhiv",
         date: "2026-12-09",
         url: "https://example.gov/orikhiv",
-        summary: null,
+        summary: "The ministry says the town remains under Ukrainian control.",
       },
     ],
     researchItems: [
@@ -49,12 +52,25 @@ function input(patch: Partial<WebBriefInput> = {}): WebBriefInput {
         date: "2026-11-18",
         url: "https://example.org/rusi",
         quote: null,
+        summary: "RUSI writes that Ukraine faces diverging pressure on its northern and southern fronts.",
         bodySeen: false,
       },
     ],
     articles: [
-      { org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: null },
-      { org: "Ukrainska Pravda", title: "Orikhiv is not occupied", date: "2026-12-09", url: "https://example.org/up", summary: null },
+      {
+        org: "Kyiv Post",
+        title: "Gerasimov claims Orikhiv captured",
+        date: "2026-12-09",
+        url: "https://example.org/kp",
+        summary: "Russia's top general said the town had fallen, though local officials denied it.",
+      },
+      {
+        org: "Ukrainska Pravda",
+        title: "Orikhiv is not occupied",
+        date: "2026-12-09",
+        url: "https://example.org/up",
+        summary: "Ukraine's military says Orikhiv remains under Ukrainian control.",
+      },
     ],
     gaps: ["현장 영상 확인 안 됨"],
     checks: ["12월 7일 이후 ISW 평가", "러시아 측부인 발표", "자포리자 시 공격 기록"],
@@ -101,7 +117,13 @@ function liveInput(patch: Partial<WebBriefInput> = {}): WebBriefInput {
     signalState: "ok",
     snapshotId: "live:m1:abc123",
     officialDocs: [
-      { org: "미국 재무부 해외자산통제국(OFAC)", title: "Iran Sanctions Update", date: "2026-12-18", url: "https://example.gov/ofac", summary: null },
+      {
+        org: "미국 재무부 해외자산통제국(OFAC)",
+        title: "Iran Sanctions Update",
+        date: "2026-12-18",
+        url: "https://example.gov/ofac",
+        summary: "The Treasury Department updated its Iran sanctions designations.",
+      },
     ],
     researchItems: [
       {
@@ -113,7 +135,15 @@ function liveInput(patch: Partial<WebBriefInput> = {}): WebBriefInput {
         bodySeen: false,
       },
     ],
-    articles: [{ org: "Reuters", title: "Iran closes strait", date: "2026-12-19", url: "https://news.test/a", summary: "A report summary." }],
+    articles: [
+      {
+        org: "Reuters",
+        title: "Iran closes strait",
+        date: "2026-12-19",
+        url: "https://news.test/a",
+        summary: "Reuters reports that Iran has moved to close the Strait of Hormuz.",
+      },
+    ],
     gaps: ["촉발 요인이 확인되지 않았습니다."],
     checks: ["확률이 변동 이전 수준으로 되돌아가는지", "해협 통과량 다음 갱신", "새 공식 문서"],
     ...patch,
@@ -179,17 +209,86 @@ describe("웹 심층 보고서 근거 목록", () => {
     expect(signal.summary).toContain("일평균 21.0척");
   });
 
-  it("http(s)가 아닌 주소는 원문 없음으로 두고 인용은 확인된 문장만 남긴다", () => {
+  it("http(s)가 아닌 주소와 발췌 없는 자료는 근거 목록에서 뺀다", () => {
     const sources = webBriefSourcesOf(
       input({
-        articles: [{ org: "Kyiv Post", title: "t", date: "2026-12-09", url: "javascript:alert(1)", summary: null }],
+        articles: [
+          {
+            org: "Kyiv Post",
+            title: "t",
+            date: "2026-12-09",
+            url: "javascript:alert(1)",
+            summary: "This outlet published a summary but has no usable original link.",
+          },
+        ],
         researchItems: [
           { org: "RUSI", title: "r", date: "2026-11-18", url: "https://example.org/r", quote: null, bodySeen: true },
         ],
       }),
     );
-    expect(sources[0]!.url).toBeNull();
-    expect(sources.find((s) => s.kind === "research")!.quote).toBeNull();
+    expect(sources.map((s) => s.kind)).toEqual(["official"]);
+    expect(sources.some((s) => s.url === null)).toBe(false);
+    expect(sources.some((s) => s.org === "RUSI")).toBe(false);
+  });
+
+  it("제목만 있거나 발췌가 제목을 되풀이하는 자료는 거르고, 검증 근거가 모자라면 기준 미만으로 판별한다", () => {
+    const titleOnly = input({
+      anchorKind: "issue",
+      verdict: null,
+      articles: [
+        { org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: null },
+        {
+          org: "Ukrainska Pravda",
+          title: "Orikhiv is not occupied",
+          date: "2026-12-09",
+          url: "https://example.org/up",
+          summary: "Orikhiv is not occupied.",
+        },
+      ],
+      officialDocs: [
+        { org: "우크라이나 국방부", title: "Statement on Orikhiv", date: "2026-12-09", url: "https://example.gov/o", summary: "Statement on Orikhiv" },
+      ],
+      researchItems: [
+        {
+          org: "Critical Threats",
+          title: "Russian Offensive Campaign Assessment",
+          date: "2026-12-06",
+          url: "https://example.org/ct",
+          quote: "Too short.",
+          bodySeen: false,
+        },
+        {
+          org: "RUSI",
+          title: "Ukraine straddles diverging fronts",
+          date: "2026-11-18",
+          url: "https://example.org/rusi",
+          quote: null,
+          bodySeen: false,
+        },
+      ],
+    });
+    const sources = webBriefSourcesOf(titleOnly);
+    expect(sources).toEqual([]);
+    expect(hasEnoughVerifiedSources(sources)).toBe(false);
+    expect(MIN_BRIEF_SOURCES).toBe(3);
+
+    const oneVerified = input({
+      articles: [],
+      officialDocs: [],
+      researchItems: [
+        {
+          org: "Critical Threats",
+          title: "Russian Offensive Campaign Assessment",
+          date: "2026-12-06",
+          url: "https://example.org/ct",
+          quote: "Neither Russian nor Ukrainian sources reported ground activity in the Orikhiv tactical area.",
+          bodySeen: false,
+        },
+      ],
+    });
+    expect(webBriefSourcesOf(oneVerified)).toHaveLength(1);
+    expect(hasEnoughVerifiedSources(webBriefSourcesOf(oneVerified))).toBe(false);
+    expect(hasEnoughVerifiedSources(webBriefSourcesOf(input()))).toBe(true);
   });
 
   it("초록·참고문헌 화면 제목이 있다", () => {
@@ -218,6 +317,7 @@ describe("웹 심층 보고서 프롬프트 — 논문형 6단", () => {
     expect(ko).toContain("[[3]]");
     expect(ko).toContain("{{q:3}}");
     expect(ko).toContain("인용문을 직접 타이핑하지 않고");
+    expect(ko).toContain("제목만 있는 자료는 근거에서 뺐다");
     const en = buildWebBriefSystem("en");
     expect(en).toContain("THESIS-PAPER STRUCTURE");
     expect(en).toContain("1. Thesis and market pricing");
@@ -226,6 +326,7 @@ describe("웹 심층 보고서 프롬프트 — 논문형 6단", () => {
     expect(en).toContain("4. Counter-thesis and falsification");
     expect(en).toContain("5. Conclusion, watchlist and references");
     expect(en).toContain("quote verified");
+    expect(en).toContain("Title-only material is excluded");
     expect(en).toContain('"limits"');
   });
 
@@ -282,7 +383,7 @@ describe("웹 심층 보고서 프롬프트 — 논문형 6단", () => {
     const user = buildWebBriefUser(base, sources);
     expect(user).toContain("[1] Kyiv Post");
     expect(user).toContain("인용 확인");
-    expect(user).toContain("제목만 확인");
+    expect(user).not.toContain("제목만 확인");
     expect(user).toContain("비어 있는 칸");
 
     const live = liveInput();
@@ -631,8 +732,12 @@ describe("웹 심층 보고서 폴백 — 논문형 6단", () => {
     expect(all).toContain("Russia's top general said the town fell");
     expect(all).toContain("The town remains under Ukrainian control");
     expect(all).not.toContain("Neither Russian nor Ukrainian sources");
+    // 발췌가 없는 자료는 제목만으로도 본문에 풀어 쓰지 않고 근거 목록에서 뺀다
     expect(all).not.toContain("Russian advances remain marginal.");
-    expect(all).toContain("본문 문장은 확인하지 못해 제목만 주석에 옮겼습니다");
+    expect(all).not.toContain("Secretary General remarks");
+    expect(all).not.toContain("Ukraine straddles diverging fronts");
+    expect(sources.map((s) => s.org)).not.toContain("NATO");
+    expect(sources.map((s) => s.org)).not.toContain("RUSI");
   });
 
   it("고정 껍데기 문장을 본문에서 걷어 낸다", () => {
@@ -652,10 +757,19 @@ describe("웹 심층 보고서 폴백 — 논문형 6단", () => {
     expect(market).toContain("매체가 직접 단 짧은 설명");
     expect(market).toContain("자료를 날짜 순으로 세우면");
     expect(market).toContain("2026-11-18 RUSI[4]");
-    const plain = fallbackWebBrief(input(), webBriefSourcesOf(input()));
+    const plain = fallbackWebBrief(
+      input({
+        articles: [{ org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: null }],
+      }),
+      webBriefSourcesOf(
+        input({
+          articles: [{ org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: null }],
+        }),
+      ),
+    );
     const plainMarket = plain.sections[0]!.paragraphs.join(" ");
-    expect(plainMarket).toContain("요약이 붙지 않은 자료는");
-    expect(plainMarket).toContain("제목만 주석에 있고");
+    expect(plainMarket).not.toContain("Gerasimov claims Orikhiv captured");
+    expect(plainMarket).not.toContain("Kyiv Post");
   });
 });
 
@@ -711,6 +825,9 @@ describe("웹 심층 보고서 요청 다듬기", () => {
     const c = webBriefKey(input({ articles: [] }), webBriefSourcesOf(input({ articles: [] })));
     expect(a).toBe(b);
     expect(a).not.toBe(c);
+    // 제목만으로 만든 옛 캐시를 버릴 수 있게 열쇠에 버전이 붙는다
+    expect(a).toContain(`webbrief:${WEB_BRIEF_KEY_VERSION}:`);
+    expect(WEB_BRIEF_KEY_VERSION).toBe("v2");
 
     const live = liveInput();
     const liveKey = webBriefKey(live, webBriefSourcesOf(live));

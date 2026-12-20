@@ -42,7 +42,15 @@ const body = {
   dateLabel: "2026-12-09",
   verdict: { label: "유력", tone: "likely", basis: "독립 매체 두 곳이 전했다" },
   counts: { checked: 5, confirmed: 1, likely: 1, noData: 3, articles: 2, official: 1, research: 1 },
-  officialDocs: [{ org: "우크라이나 국방부", title: "Statement on Orikhiv", date: "2026-12-09", url: "https://example.gov/o", summary: null }],
+  officialDocs: [
+    {
+      org: "우크라이나 국방부",
+      title: "Statement on Orikhiv",
+      date: "2026-12-09",
+      url: "https://example.gov/o",
+      summary: "The ministry says the town remains under Ukrainian control.",
+    },
+  ],
   researchItems: [
     {
       org: "Critical Threats",
@@ -54,7 +62,13 @@ const body = {
     },
   ],
   articles: [
-    { org: "Kyiv Post", title: "Gerasimov claims Orikhiv captured", date: "2026-12-09", url: "https://example.org/kp", summary: null },
+    {
+      org: "Kyiv Post",
+      title: "Gerasimov claims Orikhiv captured",
+      date: "2026-12-09",
+      url: "https://example.org/kp",
+      summary: "Russia's top general said the town had fallen, though local officials denied it.",
+    },
   ],
   gaps: ["현장 영상 확인 안 됨"],
   checks: ["현장 영상", "양측 발표", "다음 평가"],
@@ -173,14 +187,58 @@ describe("POST /api/deep-report/brief", () => {
     expect(bad.status).toBe(400);
   });
 
-  it("근거가 하나도 없으면 모델을 부르지 않고 폴백이라고 밝힌다", async () => {
+  it("근거가 하나도 없으면 모델을 부르지 않고 insufficient-verified-evidence로 막는다", async () => {
     env.key = "test-key";
     const { POST } = await import("./route");
     const json = (await (
       await POST(request({ ...body, title: "근거 없는 사안", articles: [], officialDocs: [], researchItems: [] }))
-    ).json()) as { source: string; reason?: string };
-    expect(json.source).toBe("fallback");
-    expect(json.reason).toBe("no-sources");
+    ).json()) as { ok: boolean; source?: string; reason?: string; brief?: unknown; verifiedSources?: number };
+    expect(json.ok).toBe(false);
+    expect(json.source).toBeUndefined();
+    expect(json.brief).toBeNull();
+    expect(json.reason).toBe("insufficient-verified-evidence");
+    expect(json.verifiedSources).toBe(0);
+    expect(claudeCall).not.toHaveBeenCalled();
+    expect(cacheRead).not.toHaveBeenCalled();
+  });
+
+  it("제목만 있는 자료뿐이면 LLM·캐시를 거치지 않고 차단한다", async () => {
+    env.key = "test-key";
+    const titleOnly = {
+      ...body,
+      title: "제목만 있는 사안",
+      officialDocs: [{ ...body.officialDocs[0]!, summary: null }],
+      researchItems: [{ ...body.researchItems[0]!, quote: null }],
+      articles: [{ ...body.articles[0]!, summary: null }],
+    };
+    const { POST } = await import("./route");
+    const json = (await (await POST(request(titleOnly))).json()) as {
+      ok: boolean;
+      reason?: string;
+      brief?: unknown;
+      sources?: unknown[];
+      verifiedSources?: number;
+    };
+    expect(json.ok).toBe(false);
+    expect(json.reason).toBe("insufficient-verified-evidence");
+    expect(json.brief).toBeNull();
+    expect(json.sources).toEqual([]);
+    expect(json.verifiedSources).toBe(0);
+    expect(claudeCall).not.toHaveBeenCalled();
+    expect(cacheRead).not.toHaveBeenCalled();
+    expect(cacheWrite).not.toHaveBeenCalled();
+  });
+
+  it("검증 근거가 둘뿐이면 기준 셋에 미달해 막는다", async () => {
+    env.key = "test-key";
+    const two = { ...body, title: "근거 둘 사안", articles: [] };
+    const { POST } = await import("./route");
+    const json = (await (await POST(request(two))).json()) as { ok: boolean; reason?: string; verifiedSources?: number; requiredSources?: number };
+    expect(json.ok).toBe(false);
+    expect(json.reason).toBe("insufficient-verified-evidence");
+    expect(json.verifiedSources).toBe(2);
+    expect(json.requiredSources).toBe(3);
+    expect(claudeCall).not.toHaveBeenCalled();
   });
 
   it("D1에 같은 사안의 글이 있으면 모델을 부르지 않는다", async () => {
@@ -276,7 +334,15 @@ describe("POST /api/deep-report/brief", () => {
       marketState: "ok",
       signalState: "ok",
       snapshotId: "live:m1:aaa",
-      officialDocs: [{ org: "미국 재무부 해외자산통제국(OFAC)", title: "Iran Sanctions Update", date: "2026-12-18", url: "https://example.gov/ofac", summary: null }],
+      officialDocs: [
+        {
+          org: "미국 재무부 해외자산통제국(OFAC)",
+          title: "Iran Sanctions Update",
+          date: "2026-12-18",
+          url: "https://example.gov/ofac",
+          summary: "The Treasury Department updated its Iran sanctions designations.",
+        },
+      ],
       researchItems: [],
       articles: [{ org: "Reuters", title: "Iran closes strait", date: "2026-12-19", url: "https://news.test/a", summary: null }],
       gaps: [],

@@ -26,6 +26,8 @@ const brief: WebBriefView = {
   hasRemote: true,
   remoteSource: "claude",
   aiWritten: true,
+  insufficientEvidence: false,
+  minSources: 3,
 };
 
 const render = (over: Record<string, unknown> = {}) =>
@@ -67,6 +69,28 @@ describe("모바일 심층 본문", () => {
     const html = render({ isSourceRead: (url: string) => (url.endsWith("/o") ? true : null), onSourceRead: () => {} });
     expect(html).toContain("읽음 ✓");
     expect(html).not.toContain("읽음 표시");
+  });
+
+  it("검증 근거가 부족하면 요약·장을 숨기고 부족하다고 밝히며 확인된 원문만 싣는다", () => {
+    const html = render({
+      brief: {
+        ...brief,
+        body: null,
+        insufficientEvidence: true,
+        aiWritten: false,
+        hasRemote: false,
+        remoteSource: null,
+        sources: [
+          { n: 1, kind: "research", org: "CSIS", title: "Outlook", date: "2026년 12월 9일", url: "https://example.org/o", quote: "The front is static.", bodySeen: false },
+        ],
+      },
+    });
+    expect(html).toContain("data-brief-insufficient");
+    expect(html).toContain("요약을 생성하지 않았습니다");
+    expect(html).toContain("검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다");
+    expect(html).not.toContain("초록 (Abstract)");
+    expect(html).toContain("The front is static.");
+    expect(html).toContain("https://example.org/o");
   });
 
   it("영어 화면은 한국어 틀 말을 남기지 않는다", () => {

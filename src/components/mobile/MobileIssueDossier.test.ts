@@ -24,21 +24,30 @@ const mat = (over: Partial<IssueMaterial> & Pick<IssueMaterial, "id">): IssueMat
 
 const fresh = mat({ id: "a" });
 const older = mat({ id: "b", kind: "official", sourceId: "us", source: "", title: "Readout", titleKo: "", publishedAt: "2026-10-02T00:00:00Z" });
+const middle = mat({
+  id: "c",
+  sourceId: "iiss",
+  source: "IISS",
+  title: "Interceptor stocks run low",
+  titleKo: "요격 미사일 재고 감소",
+  publishedAt: "2026-12-08T08:00:00Z",
+  quote: "Stocks of interceptors remain low on both sides of the front.",
+});
 
 const report: IssueReport = {
   id: "russia-ukraine",
-  timeline: [{ ...fresh, threadIds: [] }, { ...older, threadIds: [] }],
+  timeline: [{ ...fresh, threadIds: [] }, { ...middle, threadIds: [] }, { ...older, threadIds: [] }],
   months: [
-    { month: "2026-12", official: 0, research: 1 },
+    { month: "2026-12", official: 0, research: 2 },
     { month: "2026-10", official: 1, research: 0 },
   ],
   fresh: { since: "2026-12-04T00:00:00Z", rows: [fresh] },
   freshThreads: [],
-  momentum: { recent: { official: 0, research: 1 }, prior: { official: 1, research: 0 }, recentSources: 1, newSources: [], topSources: [{ source: "CSIS", count: 1 }] },
+  momentum: { recent: { official: 0, research: 2 }, prior: { official: 1, research: 0 }, recentSources: 2, newSources: [], topSources: [{ source: "CSIS", count: 1 }, { source: "IISS", count: 1 }] },
   emerging: { state: "thin", baseline: 2, threads: [] },
   links: [{ issueId: "iran-hormuz", shared: 1, examples: [{ title: "Drones", titleKo: "", url: "https://example.org/d", source: "CSIS", sourceId: "csis", kind: "research", publishedAt: "2026-12-01" }] }],
-  recent90: 1,
-  total: 2,
+  recent90: 2,
+  total: 3,
 };
 
 const lineup: Lineup = {
@@ -113,7 +122,7 @@ describe("모바일 장기 사안 보고서", () => {
     const html = render();
     expect(html.match(/data-issue-prose/g)?.length).toBe(4);
     expect(html).toContain("가장 최근 자료는 CSIS가 2026년 12월 9일 낸 「겨울 전선 전망」입니다.");
-    expect(html).toContain("이 사안에는 2026년 10월 2일 자료부터 모두 2건이 쌓였습니다.");
+    expect(html).toContain("이 사안에는 2026년 10월 2일 자료부터 모두 3건이 쌓였습니다.");
   });
 
   it("최근 달만 펼치고 이전 달은 접는다", () => {
@@ -133,6 +142,23 @@ describe("모바일 장기 사안 보고서", () => {
     const html = render({ loaded: { state: "missing" } });
     expect(html).toContain("장기 사안 자료 모으기가 아직 시작되지 않았습니다");
     expect(html).not.toContain("data-mobile-brief");
+  });
+
+  it("검증된 본문·인용문이 부족하면 요약을 만들지 않고 부족하다고 밝힌다", () => {
+    const thin: IssueReport = {
+      ...report,
+      timeline: [
+        { ...fresh, quote: "", threadIds: [] },
+        { ...older, quote: "", threadIds: [] },
+      ],
+      fresh: { since: "2026-12-04T00:00:00Z", rows: [] },
+      recent90: 0,
+      total: 2,
+    };
+    const html = render({ loaded: { state: "ok", report: thin, seenBefore: null } });
+    expect(html).toContain("data-brief-insufficient");
+    expect(html).toContain("검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다");
+    expect(html).not.toContain("초록 (Abstract)");
   });
 
   it("영어 화면은 한국어를 남기지 않는다", () => {

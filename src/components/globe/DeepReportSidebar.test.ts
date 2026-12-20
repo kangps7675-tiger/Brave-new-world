@@ -36,6 +36,28 @@ const newsPool = [
     trustTier: 1 as const,
     summary: "러시아 측이 오리히우 점령을 주장했고 우크라이나 측이 반박했다.",
   },
+  {
+    id: "news-up",
+    title: item.title,
+    link: "https://example.org/up",
+    source: "pravda",
+    publisher: "Ukrainska Pravda",
+    pubDate: "2026-12-09T09:30:00Z",
+    theater: "russia-ukraine" as const,
+    trustTier: 1 as const,
+    summary: "우크라이나 당국은 오리히우 점령 주장을 부인하고 통제를 유지하고 있다고 밝혔다.",
+  },
+  {
+    id: "news-reuters",
+    title: item.title,
+    link: "https://example.org/reuters",
+    source: "reuters",
+    publisher: "Reuters",
+    pubDate: "2026-12-09T09:40:00Z",
+    theater: "russia-ukraine" as const,
+    trustTier: 1 as const,
+    summary: "러시아 국방부가 오리히우 점령을 주장했으나 독립된 확인은 나오지 않았다.",
+  },
 ];
 
 const rawLive = (): TraderIntelRaw => ({
@@ -166,6 +188,19 @@ describe("웹 심층 보고서 사이드바 — 실시간 논문 기본 · 아�
   it("아카이브: 근거가 하나도 없으면 참고문헌 칸에 없다고 적는다", () => {
     const html = render({ newsPool: [] });
     expect(html).toContain("이 사안에 붙은 근거가 없습니다");
+  });
+
+  it("아카이브: 검증된 본문·인용문이 부족하면 보고서를 만들지 않고 부족하다고 밝힌다", () => {
+    live.value = { raw: null, now: Date.parse("2026-12-19T07:20:00Z"), state: "loading" };
+    const html = render({ newsPool: [newsPool[0]!] });
+    expect(html).toContain("data-deep-insufficient");
+    expect(html).toContain("본문이나 인용문을 확인할 수 있는 자료가 모자랍니다");
+    expect(html).toContain("검증된 본문·인용문이 있는 자료가 부족해 요약을 생성하지 않았습니다");
+    expect(html).not.toContain("초록 (Abstract)");
+    expect(html).not.toContain("1. 문제 제기와 시장 가격 반영");
+    // 확인된 원문만 참고문헌에 남는다
+    expect(html).toContain("Kyiv Post");
+    expect(html).toContain("https://example.org/kp");
   });
 
   it("아카이브: 좌표가 있으면 위성 전/후 사진을 실물·거시 장에 싣고, 없으면 열지 않는다", () => {
