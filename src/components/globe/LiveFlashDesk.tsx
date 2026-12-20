@@ -63,6 +63,14 @@ import {
   revealRowsForIndex,
   sliceDeskRows,
 } from "@/lib/liveDesk/progressiveRows";
+import {
+  FLASH_CATEGORY_META,
+  FLASH_CATEGORY_TABS,
+  classifyFlashItem,
+  countFlashCategories,
+  type FlashCategory,
+  type FlashCategoryTab,
+} from "@/lib/liveDesk/flashCategory";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -93,6 +101,16 @@ export type DeskGroupId = DeskCategory | typeof PINNED_MARKET_GROUP;
 export type DeskTab = "flash" | "voices" | "market" | "reports";
 /** 위로 올릴 최대 건수 — 더 많으면 나머지는 제 분류 자리에 그대로 둔다 */
 export const PINNED_MARKET_LIMIT = 6;
+
+/** 속보 탭 목록의 한 묶음 — 속보 갈래(bucket) 또는 예측시장 연동 묶음(cat) */
+type DeskListGroup = {
+  key: string;
+  /** 예측시장 연동 묶음의 분류 이름표 — 속보 갈래 묶음에서는 null */
+  cat: DeskGroupId | null;
+  /** 속보 탭의 갈래 — 예측시장 연동 묶음에서는 null */
+  bucket: FlashCategory | null;
+  items: StackItem[];
+};
 
 /** 판정 칩 색 — Figma 「오른쪽 패널 개선안」의 신호색만 쓴다.
  * 확인 #34d399 · 유력 #f59e0b · 단독 보도 #ef4444 · 자료 없음 #64748b.
@@ -232,6 +250,8 @@ type Props = {
   onOpenMarket?: (marketId: string) => void;
   /** 처음 열리는 탭. 기본은 속보 목록이다 */
   initialTab?: DeskTab;
+  /** 속보 탭에서 처음 열리는 갈래 — 전체·속보 뉴스·피격·전술 전보. 기본은 전체 */
+  initialFlashCategory?: FlashCategoryTab;
 };
 
 /**
@@ -272,6 +292,7 @@ export function LiveFlashDesk({
   marketLinks,
   onOpenMarket,
   initialTab = "flash",
+  initialFlashCategory = "all",
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -279,6 +300,8 @@ export function LiveFlashDesk({
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(t);
   }, []);
+  /** 속보 탭의 갈래 — 전체 / 속보 뉴스 / 피격·전술 전보 */
+  const [flashCat, setFlashCat] = useState<FlashCategoryTab>(initialFlashCategory);
 
   /**
    * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
@@ -320,6 +343,31 @@ export function LiveFlashDesk({
       groups: pinned.length > 0 ? [{ cat: PINNED_MARKET_GROUP as DeskGroupId, items: pinned }, ...gs] : gs,
     };
   }, [items, shipIds, marketLinks, verdictById]);
+
+  /**
+   * 속보 탭의 두 갈래 — 속보 뉴스 / 피격·전술 전보.
+   * 예측시장 연동 묶음은 예측시장 탭이 맡으므로 갈래 건수에서도 뺀다.
+   * 건수는 지금 목록에 실린 비연동 항목만 센다(탭에 보이는 수와 같은 수).
+   */
+  const flashCatItems = useMemo(() => {
+    const out: StackItem[] = [];
+    for (const g of groups) {
+      if (g.cat === PINNED_MARKET_GROUP) continue;
+      out.push(...g.items);
+    }
+    return out;
+  }, [groups]);
+  const flashCatById = useMemo(() => {
+    const out = new Map<string, FlashCategory>();
+    for (const it of flashCatItems) out.set(it.id, classifyFlashItem(it));
+    return out;
+  }, [flashCatItems]);
+  const flashCatCounts = useMemo(() => countFlashCategories(flashCatItems), [flashCatItems]);
+  /** 「지금 가장 중요」 — 고른 갈래 안에서 가장 앞선 한 건(타격 → 속보 → 선박 … 순, 묶음 안은 판정순) */
+  const topFlashItem = useMemo(() => {
+    if (flashCat === "all") return flashCatItems[0] ?? null;
+    return flashCatItems.find((it) => flashCatById.get(it.id) === flashCat) ?? null;
+  }, [flashCat, flashCatItems, flashCatById]);
 
   /**
    * 카드마다 붙는 기관 확인 딱지 — 싱크탱크·의회 청문·정보기관 발표만.
@@ -620,12 +668,12 @@ export function LiveFlashDesk({
   const revealRows = idx >= 0 ? revealRowsForIndex(rowBudget, totalRows, idx) : rowBudget;
 
   // 탭을 바꾸면 그 탭도 앞쪽 몇 장부터 — 새 탭에서 카드가 한 번에 쏟아지지 않게
-  // (목록이 갱신될 때마다 되돌리면 목록이 매번 앞장으로 접힌다 — 탭이 바뀔 때만 되돌린다)
+  // (목록이 갱신될 때마다 되돌리면 목록이 매번 앞장으로 접힌다 — 탭·갈래가 바뀔 때만 되돌린다)
   const totalRowsRef = useRef(totalRows);
   totalRowsRef.current = totalRows;
   useEffect(() => {
     setVisibleRows(initialDeskRows(totalRowsRef.current));
-  }, [tab]);
+  }, [tab, flashCat]);
 
   // 남은 장수는 프레임을 넘겨 한 조각씩 이어 그린다
   useEffect(() => {
@@ -767,14 +815,35 @@ export function LiveFlashDesk({
     );
   }
 
-  const flashGroups = groups.filter((g) => g.cat !== PINNED_MARKET_GROUP);
-  const marketGroups = groups.filter((g) => g.cat === PINNED_MARKET_GROUP);
-  const listGroups = tab === "flash" ? flashGroups : tab === "market" ? marketGroups : [];
+  /**
+   * 속보 탭 목록 — 갈래마다 한 묶음. 전체면 속보 뉴스를 먼저, 피격·전술 전보를 뒤에 세운다.
+   * 전보가 뉴스를 밀어내지 않도록 순서를 갈래로 가른다. 묶음 안은 확인 → 유력 → 단독 → 자료 없음,
+   * 같은 판정이면 최신순이다.
+   */
+  const flashGroups: DeskListGroup[] = (flashCat === "all" ? (["news", "field"] as FlashCategory[]) : [flashCat])
+    .map((bucket) => {
+      const rankOf = (it: StackItem) => VERDICT_ORDER.indexOf(verdictById.get(it.id) ?? "nodata");
+      return {
+        key: bucket,
+        cat: null,
+        bucket,
+        items: flashCatItems
+          .filter((it) => flashCatById.get(it.id) === bucket)
+          .sort((a, b) => rankOf(a) - rankOf(b) || b.at - a.at),
+      };
+    })
+    .filter((g) => g.items.length > 0);
+  const marketGroups: DeskListGroup[] = groups
+    .filter((g) => g.cat === PINNED_MARKET_GROUP)
+    .map((g) => ({ key: g.cat, cat: g.cat, bucket: null, items: g.items }));
+  const listGroups: DeskListGroup[] = tab === "flash" ? flashGroups : tab === "market" ? marketGroups : [];
   /** 그릴 자리만 덜어 낸 묶음 — 머리글 숫자는 원래 묶음 장수를 그대로 적는다 */
-  const visibleList = sliceDeskRows(listGroups, revealRows);
-  /** 「지금 가장 중요」 — 속보 탭 맨 위 한 건. 나머지는 「새 소식」 목록으로 이어진다. */
-  const featuredItem =
-    tab === "flash" && visibleList.rows[0]?.items[0] ? visibleList.rows[0].items[0] : null;
+  const visibleList = sliceDeskRows(
+    listGroups.map((g) => ({ cat: g, items: g.items })),
+    revealRows,
+  );
+  /** 「지금 가장 중요」 — 고른 갈래 안에서 가장 앞선 한 건. 나머지는 「새 소식」 목록으로 이어진다. */
+  const featuredItem = tab === "flash" ? topFlashItem : null;
   const deskTabs: Array<{ id: DeskTab; label: string; count?: number; alert?: boolean }> = [
     { id: "flash", label: en ? "Flashes" : "속보", count: newCount, alert: true },
     { id: "voices", label: en ? "People" : "인물", count: keyVoices.all.length },
@@ -882,6 +951,53 @@ export function LiveFlashDesk({
           })}
         </div>
 
+        {/* 속보 갈래 — 속보 뉴스와 피격·전술 전보를 1클릭으로 오간다. 탭마다 건수를 단다.
+            예전에는 전보가 뉴스보다 훨씬 많이 들어와 한 목록이 전보로 덮였다(2026-12-20).
+            속보 탭에서만 선다. 스크롤 상자 밖에 두어 목록을 내려도 그대로 붙어 있다. */}
+        {tab === "flash" ? (
+          <div
+            className="flex shrink-0 items-stretch gap-1 overflow-x-auto border-b border-cv-termLine bg-cv-termPanel px-2 py-1.5"
+            role="tablist"
+            aria-label={en ? "Flash categories" : "속보 분류"}
+            data-flash-cat-tabs
+          >
+            {FLASH_CATEGORY_TABS.map((id) => {
+              const on = flashCat === id;
+              const meta = FLASH_CATEGORY_META[id];
+              const count = flashCatCounts[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => {
+                    setFlashCat(id);
+                    // CRINK 필터를 보는 중에 갈래를 고르면 그 갈래의 속보 목록으로 돌아간다
+                    if (crinkTag) setCrinkTag(null);
+                  }}
+                  title={en ? meta.hintEn : meta.hintKo}
+                  data-flash-cat-tab={id}
+                  data-flash-cat-count={count}
+                  className={`flex shrink-0 items-baseline gap-1 whitespace-nowrap rounded-[2px] border px-1.5 py-1 font-mono text-micro leading-none transition-colors ${
+                    on
+                      ? "border-cv-amber bg-cv-amber/15 font-bold text-cv-amberText"
+                      : "border-cv-termLine bg-cv-termBg font-medium text-cv-termMuted hover:border-cv-amber/60 hover:text-cv-termText"
+                  }`}
+                >
+                  <span>{en ? meta.tabEn : meta.tabKo}</span>
+                  <span
+                    className="font-mono tabular-nums"
+                    style={{ color: on ? TERM_AMBER : TERM_MUTED, fontWeight: on ? 700 : 400 }}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
         <div
           className="min-h-0 flex-1 overflow-y-auto"
           role="tabpanel"
@@ -952,6 +1068,20 @@ export function LiveFlashDesk({
             <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
           ) : null}
           {tab === "flash" && !crinkTag && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} tone="terminal" /> : null}
+          {/* 고른 갈래에 지금은 한 건도 없을 때 — 빈 화면 대신 어느 갈래가 비었는지 적는다 */}
+          {tab === "flash" && !crinkTag && !loading && !featuredItem && flashCat !== "all" ? (
+            <DeskEmpty
+              text={
+                flashCat === "news"
+                  ? en
+                    ? "No news flashes in the current pool."
+                    : "지금 받은 속보 가운데 뉴스가 없습니다."
+                  : en
+                    ? "No strike or tactical dispatches right now."
+                    : "지금은 피격·전술 전보가 없습니다."
+              }
+            />
+          ) : null}
           {/* 「지금 가장 중요」 — 속보 탭 맨 위 한 건. 올린 표면(#1e293b)에 1px #334155 테두리,
               판정 칩·시각·출처와 두 개의 짧은 길(위치로 가기 → · 보고서함에서 보기 →)을 단다. */}
           {!crinkTag && featuredItem
@@ -1102,18 +1232,47 @@ export function LiveFlashDesk({
               {en ? "Latest" : "새 소식"}
             </p>
           ) : null}
-          {!crinkTag && visibleList.rows.map((g) => {
-            const items = featuredItem ? g.items.filter((it) => it.id !== featuredItem.id) : g.items;
+          {!crinkTag && visibleList.rows.map((row) => {
+            const g = row.cat;
+            const items = featuredItem ? row.items.filter((it) => it.id !== featuredItem.id) : row.items;
             if (items.length === 0) return null;
+            // 속보 탭은 갈래(bucket)가, 예측시장 탭은 분류(cat)가 머리글이다.
+            // 속보 갈래 머리글은 올린 표면(#1e293b)으로 띄워 전보·뉴스의 경계를 분명히 한다.
+            const headInk = g.bucket
+              ? FLASH_CATEGORY_META[g.bucket].ink
+              : g.cat
+                ? CAT_LABEL[g.cat].ink
+                : TERM_MUTED;
+            const headLabel = g.bucket
+              ? en
+                ? FLASH_CATEGORY_META[g.bucket].en
+                : FLASH_CATEGORY_META[g.bucket].ko
+              : g.cat
+                ? en
+                  ? CAT_LABEL[g.cat].en
+                  : CAT_LABEL[g.cat].ko
+                : "";
             return (
-            <div key={g.cat}>
+            <div key={g.key}>
               <p
                 className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b px-3 py-1 font-mono text-micro uppercase tracking-[0.14em]"
-                style={{ borderColor: TERM_LINE, color: TERM_MUTED, background: TERM_PANEL }}
+                style={{
+                  borderColor: TERM_LINE,
+                  color: TERM_MUTED,
+                  background: g.bucket ? TERM_RAISED : TERM_PANEL,
+                }}
+                title={
+                  g.bucket
+                    ? en
+                      ? FLASH_CATEGORY_META[g.bucket].hintEn
+                      : FLASH_CATEGORY_META[g.bucket].hintKo
+                    : undefined
+                }
+                data-flash-bucket={g.bucket ?? undefined}
               >
-                <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: CAT_LABEL[g.cat].ink }} />
-                <span style={{ color: TERM_AMBER }}>{en ? CAT_LABEL[g.cat].en : CAT_LABEL[g.cat].ko}</span>
-                <span className="tabular-nums">{g.count}</span>
+                <span aria-hidden className="h-[6px] w-[6px] shrink-0" style={{ background: headInk }} />
+                <span style={{ color: TERM_AMBER }}>{headLabel}</span>
+                <span className="tabular-nums">{row.count}</span>
                 {g.cat === PINNED_MARKET_GROUP ? (
                   <span className="min-w-0 truncate normal-case tracking-normal" style={{ color: TERM_MUTED }}>
                     {en ? "· same subject and issue as a live market" : "· 지금 열린 마켓과 같은 주체·사안"}

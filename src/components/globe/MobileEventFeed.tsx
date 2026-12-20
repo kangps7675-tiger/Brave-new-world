@@ -8,16 +8,21 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
+import { FLASH_CATEGORY_META, type FlashCategory } from "@/lib/liveDesk/flashCategory";
 import { useTr } from "@/hooks/useTr";
 import {
+  MOBILE_FEED_CATEGORIES,
   MOBILE_FEED_FILTERS,
   MOBILE_FEED_LIMIT,
+  filterMobileFeedByCategory,
+  mobileFeedCategoryCounts,
   mobileFeedCounts,
   mobileFeedEmptyText,
   mobileFeedPaneLabel,
   mobileFeedRowFrom,
   mobileFeedUtcStamp,
   visibleMobileFeedRows,
+  type MobileFeedCategory,
   type MobileFeedFilter,
   type MobileFeedPane,
   type MobileFeedRow,
@@ -65,6 +70,25 @@ function ago(at: number, now: number, en: boolean): string {
 
 function StatusBadge({ verdict, count, en }: { verdict: FlashVerdict; count: number; en: boolean }) {
   return <MobileVerdictBadge verdict={verdict} count={count} en={en} place="feed" />;
+}
+
+/** 카드가 속보 뉴스인지 피격·전술 전보인지 — 「전체」로 볼 때만 카드에 붙는 작은 갈래 표시 */
+function CategoryTag({ category, en }: { category: FlashCategory; en: boolean }) {
+  const meta = FLASH_CATEGORY_META[category];
+  const news = category === "news";
+  return (
+    <span
+      className="rounded-sm border px-1 py-0.5 font-mono text-micro font-semibold leading-none"
+      style={{
+        borderColor: news ? "#B23A2E" : "#B4740A",
+        color: news ? "#8E2A20" : "#8A5A08",
+        background: news ? "rgba(178,58,46,0.08)" : "rgba(180,116,10,0.10)",
+      }}
+      data-mobile-feed-cat={category}
+    >
+      {en ? meta.tabEn : meta.tabKo}
+    </span>
+  );
 }
 
 /** 별표(지켜보기) 단추 — 카드를 여는 단추와 겹치지 않게 카드 위에 따로 얹는다 */
@@ -116,6 +140,7 @@ function FeedCard({
   onOpen,
   watched = false,
   onToggleWatch,
+  showCategory = false,
 }: {
   row: MobileFeedRow;
   title: string;
@@ -126,6 +151,7 @@ function FeedCard({
   onOpen: (id: string) => void;
   watched?: boolean;
   onToggleWatch?: (id: string) => void;
+  showCategory?: boolean;
 }) {
   const sourceText =
     row.sourceCount > 0
@@ -162,6 +188,7 @@ function FeedCard({
       ) : null}
       <span className="flex flex-wrap items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
+        {showCategory && row.category ? <CategoryTag category={row.category} en={en} /> : null}
         {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
         <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
           {mobileFeedUtcStamp(row.at)}
@@ -208,6 +235,7 @@ function HeroCard({
   onOpen,
   watched = false,
   onToggleWatch,
+  showCategory = false,
 }: {
   row: MobileFeedRow;
   title: string;
@@ -218,6 +246,7 @@ function HeroCard({
   onOpen: (id: string) => void;
   watched?: boolean;
   onToggleWatch?: (id: string) => void;
+  showCategory?: boolean;
 }) {
   const sourceText =
     row.sourceCount > 0
@@ -258,6 +287,7 @@ function HeroCard({
       </span>
       <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
+        {showCategory && row.category ? <CategoryTag category={row.category} en={en} /> : null}
         {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
         <span className="min-w-0 truncate text-micro" style={{ color: MUTED }}>
           {row.place}
@@ -336,6 +366,8 @@ export type MobileEventFeedProps = {
    */
   embedded?: boolean;
   className?: string;
+  /** 처음 열리는 갈래 — 전체·속보 뉴스·피격·전술 전보. 기본은 전체 */
+  initialCategory?: MobileFeedCategory;
 };
 
 /**
@@ -366,9 +398,12 @@ export function MobileEventFeed({
   loading = false,
   embedded = false,
   className = "",
+  initialCategory = "all",
 }: MobileEventFeedProps) {
   const en = lang === "en";
   const [filter, setFilter] = useState<MobileFeedFilter>("all");
+  /** 속보 갈래 — 전체 / 속보 뉴스 / 피격·전술 전보. 전보가 뉴스를 밀어내지 않게 따로 거른다 */
+  const [category, setCategory] = useState<MobileFeedCategory>(initialCategory);
   const [now, setNow] = useState(() => Date.now());
   const watchApi = useWatchlist();
   useEffect(() => {
@@ -427,8 +462,10 @@ export function MobileEventFeed({
     return out;
   }, [items, fires, iodaOutages, countries, en]);
 
-  const counts = useMemo(() => mobileFeedCounts(rows), [rows]);
-  const shown = useMemo(() => visibleMobileFeedRows(rows, filter), [rows, filter]);
+  const catCounts = useMemo(() => mobileFeedCategoryCounts(rows), [rows]);
+  const catRows = useMemo(() => filterMobileFeedByCategory(rows, category), [rows, category]);
+  const counts = useMemo(() => mobileFeedCounts(catRows), [catRows]);
+  const shown = useMemo(() => visibleMobileFeedRows(catRows, filter), [catRows, filter]);
 
   /**
    * 카드 사진 — 위쪽 카드부터 찾는다. 기사 풀을 훑는 탐색은 몇 번으로 제한하고
@@ -456,7 +493,20 @@ export function MobileEventFeed({
     shown.map((r) => r.title),
     lang,
   );
-  const empty = mobileFeedEmptyText(filter, en);
+  const empty =
+    rows.length > 0 && catRows.length === 0 && category !== "all"
+      ? category === "news"
+        ? {
+            title: en ? "No news flashes in the current pool" : "지금 받은 사건 가운데 뉴스가 없습니다",
+            note: en
+              ? "Strike and tactical dispatches are in the other tab."
+              : "피격·전술 전보 탭에서 전보를 볼 수 있습니다.",
+          }
+        : {
+            title: en ? "No strike or tactical dispatches right now" : "지금은 피격·전술 전보가 없습니다",
+            note: en ? "News flashes are in the other tab." : "속보 뉴스 탭에서 뉴스를 볼 수 있습니다.",
+          }
+      : mobileFeedEmptyText(filter, en);
   const mapLabel = mobileFeedPaneLabel("map", surface, en);
   const overMap = pane === "map" && !mapNode;
   /** 아직 아무것도 못 받았다 — 빈 목록 문구가 아니라 「불러오는 중」을 세운다 */
@@ -484,6 +534,32 @@ export function MobileEventFeed({
     );
   };
 
+  /** 갈래 칩 — 속보 뉴스와 피격·전술 전보를 간판처럼 가른다(확인 상태 칩보다 위에 선다) */
+  const catChip = (id: MobileFeedCategory) => {
+    const on = category === id;
+    const meta = FLASH_CATEGORY_META[id];
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => setCategory(id)}
+        aria-pressed={on}
+        title={en ? meta.hintEn : meta.hintKo}
+        data-mobile-feed-cat-tab={id}
+        data-mobile-feed-cat-count={catCounts[id]}
+        className="shrink-0 whitespace-nowrap rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold transition-colors motion-reduce:transition-none"
+        style={{
+          borderColor: on ? INK : RULE,
+          background: on ? INK : "transparent",
+          color: on ? PAPER : MUTED,
+        }}
+      >
+        {en ? meta.tabEn : meta.tabKo}
+        <span className="ml-1 tabular-nums opacity-80">{catCounts[id]}</span>
+      </button>
+    );
+  };
+
   return (
     <section
       className={`flex ${embedded ? "flex-col" : "h-full min-h-0 flex-col"} ${overMap ? "pointer-events-none" : ""} ${className}`}
@@ -491,7 +567,7 @@ export function MobileEventFeed({
       aria-label={en ? "Event card feed" : "사건 카드 피드"}
       data-mobile-event-feed
       data-pane={pane}
-      data-feed-count={counts.all}
+      data-feed-count={catCounts.all}
       data-feed-loading={showLoading ? "1" : undefined}
       data-feed-scroll={embedded ? "page" : "self"}
     >
@@ -503,7 +579,7 @@ export function MobileEventFeed({
           <p className="min-w-0 truncate font-mono text-micro font-semibold uppercase tracking-[0.12em]">
             {en ? "Event feed" : "사건 피드"}
             <span className="ml-1.5 font-normal tabular-nums" style={{ color: MUTED }}>
-              {showLoading ? "…" : counts.all}
+              {showLoading ? "…" : catCounts.all}
             </span>
           </p>
           <div
@@ -536,14 +612,25 @@ export function MobileEventFeed({
         </div>
 
         {pane === "feed" ? (
-          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label={en ? "Filter by evidence status" : "확인 상태로 거르기"}>
-            {MOBILE_FEED_FILTERS.map((id) =>
-              chip(
-                id,
-                id === "all" ? (en ? "All" : "전체") : flashVerdictLabel(id, en ? "en" : "ko"),
-              ),
-            )}
-          </div>
+          <>
+            {/* 갈래 — 속보 뉴스와 피격·전술 전보. 전보가 뉴스를 밀어내지 않게 간판처럼 가른다 */}
+            <div
+              className="mt-2 flex gap-1 overflow-x-auto pb-0.5"
+              role="group"
+              aria-label={en ? "Flash categories" : "속보 분류"}
+              data-mobile-feed-cats
+            >
+              {MOBILE_FEED_CATEGORIES.map(catChip)}
+            </div>
+            <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label={en ? "Filter by evidence status" : "확인 상태로 거르기"}>
+              {MOBILE_FEED_FILTERS.map((id) =>
+                chip(
+                  id,
+                  id === "all" ? (en ? "All" : "전체") : flashVerdictLabel(id, en ? "en" : "ko"),
+                ),
+              )}
+            </div>
+          </>
         ) : overMap ? (
           <p className="mt-1 text-micro" style={{ color: MUTED }}>
             {en
@@ -583,6 +670,7 @@ export function MobileEventFeed({
                   onOpen={onOpen}
                   watched={watchedFn(shown[0].id)}
                   onToggleWatch={toggleFn}
+                  showCategory={category === "all"}
                 />
               ) : null}
               <ul className={`space-y-2 ${featureFirst && shown[0] ? "mt-2" : ""}`}>
@@ -598,6 +686,7 @@ export function MobileEventFeed({
                       onOpen={onOpen}
                       watched={watchedFn(row.id)}
                       onToggleWatch={toggleFn}
+                      showCategory={category === "all"}
                     />
                   </li>
                 ))}
