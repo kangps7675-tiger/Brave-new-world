@@ -32,6 +32,7 @@ import {
   crinkInboxBadges,
   crinkInboxTags,
   crinkCountryOfText,
+  europeTurmoilViews,
   filterInboxRowsByTag,
   isCrinkTrendBaseline,
   missileSpecsForSite,
@@ -141,11 +142,25 @@ describe("crinkWatch 데이터 무결성", () => {
     }
   });
 
-  it("외교 탭은 3축(CRINK 공조·균열 / 서방↔반서방 채널 / 서방 내부 균열)으로 묶고 AfD·서방 균열 카드를 각 축에 둔다", () => {
-    expect(CRINK_DIPLOMACY_AXES.map((a) => a.id)).toEqual(["crink", "west-channel", "western-fissure"]);
+  it("외교 탭은 4축(CRINK 공조·균열 / 서방↔반서방 채널 / 서방 내부 균열 / 유럽 정치 격동·각자도생)으로 묶고 AfD·서방 균열 카드를 각 축에 둔다", () => {
+    expect(CRINK_DIPLOMACY_AXES.map((a) => a.id)).toEqual([
+      "crink",
+      "west-channel",
+      "western-fissure",
+      "europe-turmoil",
+    ]);
     expect(CRINK_DIPLOMACY_AXES[0]!.sides).toEqual(["cooperate", "fracture"]);
     expect(CRINK_DIPLOMACY_AXES[1]!.sides).toEqual(["west-channel"]);
     expect(CRINK_DIPLOMACY_AXES[2]!.sides).toEqual(["western-fissure"]);
+    expect(CRINK_DIPLOMACY_AXES[3]!.sides).toEqual(["europe-turmoil"]);
+    expect(CRINK_DIPLOMACY_AXES[3]!.ko).toContain("유럽 정치 격동");
+    expect(CRINK_DIPLOMACY_AXES[3]!.ko).toContain("각자도생");
+    // 연관 자산에 OAT–Bund 금리차가 추가된다
+    const assetIds = CRINK_ASSETS.map((a) => a.id);
+    expect(assetIds).toContain("oat-bund");
+    const oatBund = CRINK_ASSETS.find((a) => a.id === "oat-bund")!;
+    expect(oatBund.labelKo).toContain("OAT");
+    expect(oatBund.noteKo).toContain("국채");
 
     const byId = new Map(CRINK_DIPLOMACY_CARDS.map((c) => [c.id, c]));
     const afd = byId.get("dip-afd-de")!;
@@ -381,6 +396,24 @@ describe("최신 동향 우선 정렬 (2026-12 기준)", () => {
     expect(crinkAgoLabel(null, NOW, false)).toBe("—");
   });
 
+  it("유럽 정치 격동·각자도생 카드는 2026-12 기준으로 정렬돼 최신 동향 다이제스트와 외교 탭 맨 앞에 온다", () => {
+    const board = buildCrinkWatchBoard({ news: [], quakes: [], now: NOW });
+    const europe = europeTurmoilViews(board);
+    expect(europe.length).toBeGreaterThanOrEqual(7);
+    for (const v of europe) {
+      expect(v.card.side, v.card.id).toBe("europe-turmoil");
+      expect(v.isTrend, v.card.id).toBe(true);
+      expect(v.baseline, v.card.id).toBe("2026-12");
+    }
+    // 같은 2026-12 기준에서도 유럽 카드가 외교 동향집 맨 앞줄에 온다(먼저 들어 있는 dip-kp-cn 다음)
+    const sorted = sortCrinkDiplomacyViews(board.diplomacy);
+    const firstEight = sorted.slice(0, 8).map((v) => v.card.id);
+    for (const v of europe) expect(firstEight, v.card.id).toContain(v.card.id);
+    const oldFracture = sorted.findIndex((v) => v.card.id === "west-eu-fracture");
+    const france = sorted.findIndex((v) => v.card.id === "eu-fr-rn-budget");
+    expect(france).toBeLessThan(oldFracture);
+  });
+
   it("최신 동향 카드를 배경 카드보다 앞에 두고, 기준일→최근 매칭→최신 시각 순으로 줄 세운다", () => {
     const trendNew = CRINK_WATCH_CARDS.find((c) => c.id === "ir-iaea-tension")!;
     const trendOld = CRINK_WATCH_CARDS.find((c) => c.id === "ir-pickaxe")!; // 2026-11
@@ -489,6 +522,90 @@ describe("상황실 최신 동향 데이터 무결성", () => {
       expect(item.layers.length, item.id).toBeGreaterThan(2);
       expect(item.signalKo.length, item.id).toBeGreaterThan(5);
     }
+  });
+});
+
+describe("유럽 정치 격동 · 각자도생 (2026-12 최신 동향)", () => {
+  const EUROPE_IDS = [
+    "eu-fr-rn-budget",
+    "eu-de-afd-govt",
+    "eu-hu-sk-ukraine",
+    "eu-it-ukraine-aid",
+    "eu-es-pp-vox",
+    "eu-mff-defence-split",
+    "eu-nato-defence-2026",
+  ];
+  const byId = new Map(CRINK_DIPLOMACY_CARDS.map((c) => [c.id, c]));
+
+  it("프랑스·독일·헝가리·슬로바키아·이탈리아·스페인·EU 예산·NATO 축을 2026-12 카드로 담는다", () => {
+    for (const id of EUROPE_IDS) expect(byId.has(id), id).toBe(true);
+    for (const card of CRINK_DIPLOMACY_CARDS.filter((c) => c.side === "europe-turmoil")) {
+      expect(card.baseline, card.id).toBe("2026-12");
+      expect(card.europeChain, card.id).toBeTruthy();
+      expect(card.primarySources.length, card.id).toBeGreaterThanOrEqual(3);
+      expect(card.deepReads?.length ?? 0, card.id).toBeGreaterThanOrEqual(3);
+      for (const s of card.primarySources) expect(s.url, `${card.id}: ${s.label}`).toMatch(/^https:\/\//);
+      for (const d of card.deepReads ?? []) expect(d.url, `${card.id}: ${d.labelKo}`).toMatch(/^https:\/\//);
+      expect(card.keywords.length, card.id).toBeGreaterThan(8);
+    }
+  });
+
+  it("각 카드는 정치 격동 → 정책 전환 가능성(단정 금지) → 연관 자산 3단 연결을 가진다", () => {
+    for (const id of EUROPE_IDS) {
+      const card = byId.get(id)!;
+      const chain = card.europeChain!;
+      for (const key of ["turmoilKo", "turmoilEn", "policyShiftKo", "policyShiftEn", "assetLinkKo", "assetLinkEn"] as const) {
+        expect(chain[key].length, `${id}:${key}`).toBeGreaterThan(20);
+      }
+      // 정책 전환은 단정이 아니라 가능성·시나리오·조건부 표현으로만 적는다
+      expect(chain.policyShiftKo, id).toMatch(/수 있|가능성|시나리오|달려|확인/);
+      expect(chain.policyShiftEn, id).toMatch(/could|may|might|scenario|depend|not a prediction|no prediction/i);
+      expect(chain.policyShiftKo, id).not.toMatch(/반드시|틀림없이|확실히/);
+      // 미확인 경계를 카드마다 밝힌다
+      expect(card.unconfirmedKo, id).toMatch(/미확인|시나리오/);
+    }
+    // 확인된 사실에 핵심 날짜·사건이 들어 있다
+    expect(byId.get("eu-fr-rn-budget")!.confirmedKo).toContain("르펜");
+    expect(byId.get("eu-fr-rn-budget")!.confirmedKo).toContain("OAT–Bund");
+    expect(byId.get("eu-de-afd-govt")!.confirmedKo).toContain("지크문트");
+    expect(byId.get("eu-de-afd-govt")!.confirmedKo).toContain("AfD");
+    expect(byId.get("eu-hu-sk-ukraine")!.confirmedKo).toContain("450억");
+    expect(byId.get("eu-it-ukraine-aid")!.confirmedKo).toContain("멜로니");
+    expect(byId.get("eu-es-pp-vox")!.confirmedKo).toContain("복스");
+    expect(byId.get("eu-mff-defence-split")!.confirmedKo).toContain("1조 7,800억 유로");
+    expect(byId.get("eu-mff-defence-split")!.confirmedKo).toContain("450억");
+    expect(byId.get("eu-nato-defence-2026")!.confirmedKo).toContain("NATO");
+  });
+
+  it("연관 자산이 프랑스 국채차·유로·TTF 가스·유럽 방산·미 방산을 구조적으로 잇는다", () => {
+    expect(byId.get("eu-fr-rn-budget")!.assets).toEqual(
+      expect.arrayContaining(["oat-bund", "eurusd", "eu-defense"]),
+    );
+    expect(byId.get("eu-de-afd-govt")!.assets).toEqual(expect.arrayContaining(["ttf", "eu-defense"]));
+    expect(byId.get("eu-hu-sk-ukraine")!.assets).toEqual(expect.arrayContaining(["ttf", "gas"]));
+    expect(byId.get("eu-it-ukraine-aid")!.assets).toEqual(expect.arrayContaining(["eu-defense", "ttf"]));
+    expect(byId.get("eu-mff-defence-split")!.assets).toEqual(
+      expect.arrayContaining(["eu-defense", "eurusd", "oat-bund"]),
+    );
+    expect(byId.get("eu-nato-defence-2026")!.assets).toEqual(
+      expect.arrayContaining(["eu-defense", "us-defense", "eurusd"]),
+    );
+    const assetIds = new Set(CRINK_ASSETS.map((a) => a.id));
+    for (const id of EUROPE_IDS) {
+      for (const a of byId.get(id)!.assets) expect(assetIds.has(a), `${id}:${a}`).toBe(true);
+    }
+  });
+
+  it("유럽 격동 보도가 들어오면 외교 카드가 경보로 서고 최근 매칭이 잡힌다", () => {
+    const fr = byId.get("eu-fr-rn-budget")!;
+    const v = buildDiplomacyView(
+      fr,
+      [news({ id: "fr1", title: "Marine Le Pen appeal ruling set for April as RN budget talks continue" })],
+      NOW,
+    );
+    expect(v.status).toBe("alert");
+    expect(v.news).toHaveLength(1);
+    expect(v.recentMatchCount).toBe(1);
   });
 });
 

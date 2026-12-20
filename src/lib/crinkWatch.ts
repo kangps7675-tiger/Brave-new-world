@@ -480,6 +480,11 @@ export function diplomacyBySide(board: CrinkWatchBoard, side: CrinkDiplomacySide
   return sortCrinkDiplomacyViews(board.diplomacy.filter((v) => v.card.side === side));
 }
 
+/** 유럽 정치 격동 · 각자도생 축 — 최신 기준일 → 최근 72시간 매칭 순 */
+export function europeTurmoilViews(board: CrinkWatchBoard): CrinkDiplomacyView[] {
+  return diplomacyBySide(board, "europe-turmoil");
+}
+
 /** 자산 칩이 걸린 카드 — 어느 카드가 이 자산을 같이 보는지 */
 export function cardViewsForAsset(board: CrinkWatchBoard, asset: CrinkAssetId): CrinkCardView[] {
   return board.cards.filter((v) => v.card.assets.includes(asset));

@@ -249,6 +249,28 @@ describe("CrinkWatchWindow — 🎬 영상 연동 (2026-12-20)", () => {
     expect(src).toContain("<ArmsLanesBlock");
   });
 
+  it("유럽 정치 격동·각자도생 다이제스트와 격동→정책 전환→자산 3단 연결고리를 그린다", () => {
+    const src = read("./CrinkWatchWindow.tsx");
+    expect(src).toContain("data-crink-europe-digest");
+    expect(src).toContain("data-crink-europe-digest-item=");
+    expect(src).toContain("data-crink-europe-step=");
+    expect(src).toContain("data-crink-europe-chain-panel=");
+    expect(src).toContain("data-crink-europe-chain-hint=");
+    expect(src).toContain("유럽 정치 격동 · 각자도생 최신 동향 · 2026-12 기준");
+    expect(src).toContain("정치 격동 → 정책 전환 가능성 → 연관 자산");
+    expect(src).toContain("정책 전환 가능성(단정 아님)");
+    expect(src).toContain("europeTurmoilViews");
+    // 요약 첫 화면에서도 유럽 격동 최신 동향이 보인다
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "ko", news, quakes, now: NOW }),
+    );
+    expect(html).toContain('data-crink-europe-digest="summary"');
+    expect(html).toContain("유럽 정치 격동 · 각자도생 최신 동향");
+    expect(html).toContain("data-crink-europe-digest-item=\"eu-fr-rn-budget\"");
+    expect(html).toContain("최신 동향 · 2026-12 기준");
+    expect(html).toContain("data-crink-europe-open");
+  });
+
   it("소스: 카드・상세 영상 단추・「영상만」 필터・VideoPreviewModal 이 연결된다", () => {
     const src = read("./CrinkWatchWindow.tsx");
     expect(src).toContain("import { VideoCountBadge, VideoPreviewModal, VideoThumb }");

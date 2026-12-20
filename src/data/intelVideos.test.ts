@@ -18,15 +18,24 @@ import {
 import { CRINK_DIPLOMACY_CARDS, CRINK_WATCH_CARDS } from "./crinkWatch";
 import { ESPIONAGE_CARDS } from "./espionageBlocs";
 
-const OFFICIAL_YT = new Set(["United Nations", "IAEAvideo", "NATO", "Department of War"]);
+const OFFICIAL_YT = new Set([
+  "United Nations",
+  "IAEAvideo",
+  "NATO",
+  "NATO News",
+  "Department of War",
+  "Council of the EU",
+  "European Parliament",
+  "European Commission",
+]);
 
 describe("intelVideos — 상황실・첩보전 영상 SSOT (2026-12-20)", () => {
-  it("영상 id 는 겹치지 않고 클립 14건 + YouTube 22건이 있다", () => {
+  it("영상 id 는 겹치지 않고 클립 14건 + YouTube 33건이 있다", () => {
     const ids = INTEL_VIDEOS.map((v) => v.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(INTEL_VIDEO_COUNT).toBe(INTEL_VIDEOS.length);
     expect(INTEL_VIDEOS.filter((v) => v.kind === "clip")).toHaveLength(14);
-    expect(INTEL_VIDEOS.filter((v) => v.kind === "youtube")).toHaveLength(22);
+    expect(INTEL_VIDEOS.filter((v) => v.kind === "youtube")).toHaveLength(33);
     expect(INTEL_VIDEO_VERIFIED_AT).toBe("2026-12-20");
     expect(INTEL_VIDEO_LABEL.ko).toContain("🎬 영상");
   });
@@ -45,9 +54,10 @@ describe("intelVideos — 상황실・첩보전 영상 SSOT (2026-12-20)", () =>
     }
   });
 
-  it("YouTube 는 공식 기관 채널(UN·IAEA·NATO·Department of War)만 쓴다", () => {
+  it("YouTube 는 공식 기관 채널(UN·IAEA·NATO·NATO News·미 전쟁부·EU 이사회·유럽의회·집행위)만 쓴다", () => {
     for (const v of INTEL_VIDEOS.filter((x) => x.kind === "youtube")) {
       expect(OFFICIAL_YT.has(v.org), `${v.id} → ${v.org}`).toBe(true);
+      expect(v.date, v.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(v.youtubeId, v.id).toMatch(/^[A-Za-z0-9_-]{11}$/);
       expect(v.sourceUrl, v.id).toBe(`https://www.youtube.com/watch?v=${v.youtubeId}`);
       expect(v.posterUrl, v.id).toBe(`https://i.ytimg.com/vi/${v.youtubeId}/hqdefault.jpg`);
@@ -99,6 +109,28 @@ describe("intelVideos — 상황실・첩보전 영상 SSOT (2026-12-20)", () =>
     expect(espionageRoomVideos().length).toBeGreaterThan(0);
     for (const v of situationRoomVideos()) expect(v.situationCards.length).toBeGreaterThan(0);
     for (const v of espionageRoomVideos()) expect(v.espionageCards.length).toBeGreaterThan(0);
+  });
+
+  it("유럽 정치 격동·각자도생 카드에도 2026년 10~12월 공식 영상이 붙는다", () => {
+    const forCards = (id: string) => intelVideosForSituationCard(id).map((v) => v.id);
+    expect(forCards("eu-mff-defence-split")).toEqual(
+      expect.arrayContaining(["yt-ep-european-council-dec2026", "yt-ec-g20-vonderleyen-ukraine-2026"]),
+    );
+    expect(forCards("eu-nato-defence-2026")).toEqual(
+      expect.arrayContaining(["yt-nato-fm-dec2026", "yt-nato-europe-stepping-up"]),
+    );
+    expect(forCards("eu-hu-sk-ukraine")).toEqual(
+      expect.arrayContaining(["yt-nato-ukraine-council-dec2026", "yt-council-energy-independence-2026"]),
+    );
+    expect(forCards("eu-it-ukraine-aid")).toContain("yt-nato-udcg-nov2026");
+    expect(forCards("eu-de-afd-govt")).toContain("yt-nato-merz-nov2026");
+    const added = INTEL_VIDEOS.filter((v) => v.id.startsWith("yt-nato-fm-") || v.id.startsWith("yt-nato-europe-") || v.id.startsWith("yt-nato-ukraine-council-") || v.id.startsWith("yt-nato-merz-") || v.id.startsWith("yt-nato-udcg-") || v.id.startsWith("yt-council-") || v.id.startsWith("yt-ep-") || v.id.startsWith("yt-ec-"));
+    expect(added).toHaveLength(11);
+    for (const v of added) {
+      expect(v.kind, v.id).toBe("youtube");
+      expect(Date.parse(v.date ?? ""), v.id).toBeGreaterThanOrEqual(Date.parse("2026-10-01"));
+      expect(v.situationCards.length, v.id).toBeGreaterThan(0);
+    }
   });
 
   it("YouTube 임베드는 youtube-nocookie.com 이고 autoplay 는 클릭 시에만 붙는다", () => {

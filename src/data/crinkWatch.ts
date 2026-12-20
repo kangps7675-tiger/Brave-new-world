@@ -92,7 +92,8 @@ export type CrinkAssetId =
   | "eu-defense"
   | "us-defense"
   | "asml"
-  | "eurusd";
+  | "eurusd"
+  | "oat-bund";
 
 export type CrinkAssetDef = {
   id: CrinkAssetId;
@@ -213,6 +214,15 @@ export const CRINK_ASSETS: readonly CrinkAssetDef[] = [
     ticker: "EURUSD=X",
     noteKo: "미-EU 관세·유럽 정권 교체·방위비 갈등과 함께 보는 통화",
     noteEn: "Read together with US–EU tariffs, European government change and defense spending",
+    issueId: "crink-bloc",
+  },
+  {
+    id: "oat-bund",
+    labelKo: "OAT–Bund 금리차",
+    labelEn: "OAT–Bund spread",
+    ticker: "OAT-Bund 10y",
+    noteKo: "프랑스 10년물 국채(OAT)와 독일 10년물(Bund) 금리차 — 프랑스 재정·정치 리스크 프리미엄을 보는 지표",
+    noteEn: "Yield gap between French 10-year OATs and German Bunds — the French fiscal and political risk premium",
     issueId: "crink-bloc",
   },
 ];
@@ -2960,18 +2970,19 @@ export function crinkCardById(id: string): CrinkWatchCard | undefined {
 
 /* ── 외교 · 이합집산 · 협상 채널 ──────────────────────────── */
 
-export type CrinkDiplomacySide = "cooperate" | "fracture" | "west-channel" | "western-fissure";
+export type CrinkDiplomacySide = "cooperate" | "fracture" | "west-channel" | "western-fissure" | "europe-turmoil";
 
 export const CRINK_DIPLOMACY_SIDE_LABEL: Record<CrinkDiplomacySide, { ko: string; en: string }> = {
   cooperate: { ko: "공조", en: "Alignment" },
   fracture: { ko: "균열", en: "Friction" },
   "west-channel": { ko: "서방 접점", en: "West channel" },
   "western-fissure": { ko: "서방 내부 균열", en: "Intra-Western fissure" },
+  "europe-turmoil": { ko: "유럽 정치 격동 · 각자도생", en: "European political turmoil · going it alone" },
 };
 
 /** 「외교 · 이합집산 · 협상 채널」 탭의 3축 — 화면과 테스트가 같은 순서를 공유한다 */
 export const CRINK_DIPLOMACY_AXES: readonly {
-  id: "crink" | "west-channel" | "western-fissure";
+  id: "crink" | "west-channel" | "western-fissure" | "europe-turmoil";
   ko: string;
   en: string;
   sides: readonly CrinkDiplomacySide[];
@@ -2984,11 +2995,32 @@ export const CRINK_DIPLOMACY_AXES: readonly {
     en: "③ Intra-Western fissures",
     sides: ["western-fissure"],
   },
+  {
+    id: "europe-turmoil",
+    ko: "④ 유럽 정치 격동 · 각자도생",
+    en: "④ European political turmoil · going it alone",
+    sides: ["europe-turmoil"],
+  },
 ];
+
+/**
+ * 유럽 정치 격동 · 각자도생 카드의 3단 연결고리.
+ * 정치 격동(확인된 사건) → 정책 전환 가능성(조건·시나리오, 단정 금지) → 연관 자산 구도.
+ */
+export type CrinkEuropeChain = {
+  turmoilKo: string;
+  turmoilEn: string;
+  policyShiftKo: string;
+  policyShiftEn: string;
+  assetLinkKo: string;
+  assetLinkEn: string;
+};
 
 export type CrinkDiplomacyCard = {
   id: string;
   side: CrinkDiplomacySide;
+  /** 유럽 정치 격동 · 각자도생 카드의 3단 연결고리(격동 → 정책 전환 가능성 → 연관 자산) */
+  europeChain?: CrinkEuropeChain;
   /** 관계 표시 — 예: 북↔러, 미↔중 */
   tieKo: string;
   tieEn: string;
@@ -3902,6 +3934,670 @@ export const CRINK_DIPLOMACY_CARDS: readonly CrinkDiplomacyCard[] = [
         url: "https://commission.europa.eu/strategy-and-policy/policies/justice-and-fundamental-rights/upholding-rule-law/rule-law_en",
       },
       { label: "European Parliament", url: "https://www.europarl.europa.eu/portal/en" },
+    ],
+    issueId: "crink-bloc",
+  },
+  /* ── 유럽 정치 격동 · 각자도생 (2026-12 최신 동향) ─────────── */
+  {
+    id: "eu-fr-rn-budget",
+    side: "europe-turmoil",
+    tieKo: "프랑스 ↔ 시장·EU",
+    tieEn: "France ↔ markets/EU",
+    titleKo: "프랑스 르펜·RN — 2027 예산을 쥔 극우, 대선 출마 자격은 법원 손에",
+    titleEn: "France's Le Pen and RN: the far right holding the 2027 budget while the courts hold her candidacy",
+    oneLinerKo:
+      "RN이 불신임을 부결시켜 레코르누 정부와 2027 예산을 살렸습니다. 르펜의 대선 출마 자격과 프랑스 재정 신뢰가 2027년 4월 대선과 항소심 판결에 걸려 있습니다.",
+    oneLinerEn:
+      "RN spared Lecornu's government and the 2027 budget by voting down censure motions. Le Pen's eligibility and France's fiscal credibility hang on an April 2027 ruling and election.",
+    countries: [],
+    lat: 48.862,
+    lng: 2.3189,
+    placeKo: "파리(국민의회)·프랑스",
+    placeEn: "Paris (Assemblée nationale)",
+    photoId: "dip-lepen",
+    stamp: "DIP-EU1 · FR",
+    baseline: "2026-12",
+    europeChain: {
+      turmoilKo:
+        "레코르누 소수 정부가 헌법 49.3조로 2027 예산을 밀어붙였고, 국민의회 최대 단일정당인 RN이 불신임을 부결시켜 정부를 살렸습니다. 르펜은 2027년 대선 1차 여론조사 선두지만, 파기원 항소심 판결이 4월 대선 직전에 나옵니다.",
+      turmoilEn:
+        "Lecornu's minority government forced the 2027 budget through with Article 49.3, and RN, the largest single party in parliament, voted down censure motions to keep it alive. Le Pen leads first-round polls for 2027, but the Court of Cassation ruling lands days before the election in April.",
+      policyShiftKo:
+        "RN이 대선에서 이기거나 의석을 늘리면 우크라이나 재정 지원 중단, EU 예산 분담금 축소 같은 공약이 정책으로 이어질 수 있으나, 대선 결과와 의회 구성, 법원 판단에 달린 시나리오이며 단정하지 않습니다.",
+      policyShiftEn:
+        "If RN wins the presidency or gains seats, pledges to end financial aid to Ukraine and cut France's EU contribution could become policy, but this is a scenario tied to the election, parliament and the courts, not a forecast.",
+      assetLinkKo:
+        "OAT–Bund 금리차는 프랑스 재정·정치 리스크 프리미엄, 유로/달러는 프랑스 재정과 EU 분담 구도, 유럽 방산은 프랑스의 우크라이나 지원과 유럽산 조달 주도권과 함께 봅니다.",
+      assetLinkEn:
+        "Read the OAT–Bund spread as France's fiscal and political risk premium, EUR/USD with French fiscal and EU burden-sharing politics, and European defense with France's Ukraine aid and push for European sourcing.",
+    },
+    keywords: [
+      "marine le pen",
+      "le pen",
+      "르펜",
+      "rassemblement national",
+      "national rally",
+      "lecornu",
+      "49.3",
+      "french election",
+      "프랑스 대선",
+      "lisnard",
+      "mélenchon",
+      "melenchon",
+      "oat-bund",
+      "oat",
+    ],
+    assets: ["oat-bund", "eurusd", "eu-defense"],
+    confirmedKo:
+      "2026년 12월 8일 레코르누 총리는 사회보장예산 1부에 헌법 49.3조를 적용했습니다. 12월 11일 좌익 진영이 낸 불신임안 2건은 RN이 찬성하지 않아 각각 125표·172표로 부결됐습니다(필요 288표). RN은 12월 18일 2027년 예산안 통과까지 묵인해 줬습니다. 예산에는 약 470억 유로 절감이 들어가 내년 적자 목표를 GDP의 5%로 낮추지만, OECD는 성장 부진을 이유로 그 목표가 비현실적이라고 봤습니다. 프랑스 10년물 OAT 금리는 10월 5.08%까지 올랐다가 12월 중순 4.4% 안팎으로 내렸고, OAT–Bund 스프레드는 12월 9일 125bp로 9월 말 이후 가장 좁아졌습니다. 르펜은 1차 투표 여론조사에서 앞서지만 12월 16일 파기원이 헌법 문제 제기를 받아들이지 않아 항소심 심리는 2027년 3월 4일로 잡혔고 판결은 대선 직전인 4월 초로 예정됐습니다.",
+    confirmedEn:
+      "On 8 December 2026 Prime Minister Lecornu used Article 49.3 for the first part of the social security budget. Two censure motions on 11 December failed 125–172 because RN would not back them (288 were needed). RN also let the 2027 budget pass on 18 December. The plan holds about €47 billion in savings and aims to cut next year's deficit to 5% of GDP, though the OECD called that target unrealistic given weak growth. The 10-year OAT yield reached 5.08% in October and fell to around 4.4% in mid-December; the OAT–Bund spread narrowed to 125bp on 9 December, the tightest since late September. Le Pen leads first-round polls, but on 16 December the Court of Cassation declined to refer her constitutional challenge, setting the appeal hearing for 4 March 2027 with a ruling expected in early April, just before the election.",
+    unconfirmedKo:
+      "르펜의 대선 출마 자격이 유지될지, 항소심 결과가 어느 쪽으로 나올지는 미확인입니다. RN이 실제로 정부를 무너뜨릴지, 대선 뒤 정권을 잡으면 공약을 어디까지 실행할지도 시나리오일 뿐입니다. OAT–Bund 스프레드와 유로의 다음 움직임은 실제 발표와 시장 데이터로 확인해야 합니다.",
+    unconfirmedEn:
+      "Whether Le Pen stays eligible and how the appeal turns out are unconfirmed. Whether RN would actually topple the government, and how far it would carry out its pledges if it wins, are scenarios only. The next moves in the OAT–Bund spread and the euro must be checked against actual announcements and market data.",
+    primarySources: [
+      { label: "프랑스 국민의회 (Assemblée nationale)", url: "https://www.assemblee-nationale.fr/" },
+      { label: "프랑스 파기원 (Cour de cassation)", url: "https://www.courdecassation.fr/" },
+      { label: "프랑스 헌법위원회 (Conseil constitutionnel)", url: "https://www.conseil-constitutionnel.fr/" },
+      { label: "유럽중앙은행 (ECB)", url: "https://www.ecb.europa.eu/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "프랑스, 2027 예산 통과했지만 금융위기 그림자 (POLITICO, 2026-12-18)",
+        labelEn: "France passes 2027 budget, but specter of financial crisis remains",
+        url: "https://www.politico.eu/article/france-passes-2027-budget-but-specter-of-financial-crisis-remains/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "르펜의 법적 딜레마 — 죄명을 벗을까, 대선 길을 열까 (POLITICO, 2026-12-16)",
+        labelEn: "Le Pen's legal dilemma: Clear her name or smooth her path to the Élysée",
+        url: "https://www.politico.eu/article/le-pen-legal-dilemma-clear-her-name-or-smooth-her-path-to-the-elysee/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "프랑스 국채 시장, 정치 불확실성과 예산 대결에 다시 출렁 (CNBC, 2026-12-09)",
+        labelEn: "Turbulence returns to French bond markets amid political uncertainty and crunch budget debate",
+        url: "https://www.cnbc.com/2026/12/09/france-bonds-lisnard-election-budget.html",
+        source: "CNBC",
+      },
+      {
+        labelKo: "모든 눈이 르펜에게 — 예산 최후통첩에 흔들리는 프랑스 정부 (POLITICO, 2026-12-08)",
+        labelEn: "All eyes on Le Pen as French government triggers budget ultimatum in parliament",
+        url: "https://www.politico.eu/article/france-eyes-marine-le-pen-government-budget-ultimatum-parliament/",
+        source: "POLITICO",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "eu-de-afd-govt",
+    side: "europe-turmoil",
+    tieKo: "독일 ↔ EU·러시아·우크라이나",
+    tieEn: "Germany ↔ EU/Russia/Ukraine",
+    titleKo: "독일 AfD 첫 주총리 — 연방 여론 1위, 연정은 연금개혁서 멈춰",
+    titleEn: "Germany's first AfD state premier — the party leads national polls while the coalition stalls on pensions",
+    oneLinerKo:
+      "AfD가 작센안할트 주정부를 처음 맡고 연방 여론에서 1위로 올라섰습니다. 메르츠 연정은 연금개혁을 미뤘고, 연방 차원의 AfD 금지 검토까지 시작됐습니다.",
+    oneLinerEn:
+      "AfD has taken its first state government and leads national polls. Merz's coalition delayed pension reform, and a federal-state review of a possible AfD ban has begun.",
+    countries: ["ru"],
+    lat: 52.1205,
+    lng: 11.6276,
+    placeKo: "마그데부르크·베를린",
+    placeEn: "Magdeburg / Berlin",
+    photoId: "eu-de-magdeburg",
+    stamp: "DIP-EU2 · DE",
+    baseline: "2026-12",
+    europeChain: {
+      turmoilKo:
+        "AfD가 작센안할트에서 첫 주총리를 냈고 연방 여론에서 1위로 치고 올라왔습니다. 연정은 연금개혁 지연과 예산 갈등으로 흔들리고, 연방상원은 AfD 금지 가능성 검토에 착수했습니다.",
+      turmoilEn:
+        "AfD produced its first state premier in Saxony-Anhalt and moved into first place in national polls. The coalition is unsettled by the pension reform delay and budget disputes, and the Bundesrat has launched a review of a possible AfD ban.",
+      policyShiftKo:
+        "AfD 주정부는 BSW와 함께 우크라이나 무기 지원과 대러 제재 중단을 촉구하는 결의를 주의회에서 통과시켰습니다. 연방 차원에서도 대러 제재 완화, 러시아 가스 재개, 우크라이나 지원 축소 논쟁이 커질 수 있으나, 주정부 권한과 연정·법원의 제약 때문에 단정하지 않습니다.",
+      policyShiftEn:
+        "With BSW, the AfD state government passed motions in the state parliament calling for an end to arms aid to Ukraine and Russia sanctions. At federal level, too, debate over easing sanctions, reopening Russian gas and cutting Ukraine aid could grow, but state powers and coalition and court constraints rule out any prediction.",
+      assetLinkKo:
+        "TTF 가스는 러시아 가스 재개 논쟁과 유럽 저장고 수준, 유럽 방산은 독일의 국방비 증액(2027년 271억 유로, 2029년 3.5% 목표)과 우크라이나 지원, 유로/달러는 독일 재정 확장과 연정 리스크와 함께 봅니다.",
+      assetLinkEn:
+        "Read TTF gas with the Russian gas reopening debate and European storage, European defense with Germany's €27.1 billion defense increase for 2027 and its 3.5% target for 2029, and EUR/USD with German fiscal expansion and coalition risk.",
+    },
+    keywords: [
+      "afd",
+      "alternative für deutschland",
+      "alternative for germany",
+      "독일 afd",
+      "siegmund",
+      "작센안할트",
+      "saxony-anhalt",
+      "sachsen-anhalt",
+      "merz",
+      "메르츠",
+      "bundestag",
+      "독일 연정",
+      "german coalition",
+      "afd verbot",
+      "afd ban",
+      "rente mit 63",
+      "연금개혁",
+      "russian gas",
+      "러시아 가스",
+    ],
+    assets: ["ttf", "eu-defense", "eurusd"],
+    confirmedKo:
+      "2026년 9월 6일 작센안할트 주의회 선거에서 AfD가 43.8%로 83석 중 39석을 얻었고, 12월 8일 주의회가 2차 투표에서 울리히 지크문트(AfD)를 44표로 주총리로 선출했습니다. 과반은 42표였고 AfD 의석은 39석이어서 다른 당 의원 5명 이상이 비밀투표로 찬성했다는 뜻입니다. 모든 정당이 AfD와의 연정을 배제해 AfD는 소수 정부를 이끕니다. 2026년 12월 연방 여론조사에서 AfD는 28~29%, 기민·기사당 연합(CDU/CSU)은 19~20%, 사민당(SPD)은 13~15%로 연정 합계는 34~35%였습니다. 12월 18일 연방상원은 16개 주 중 12개 주 찬성으로 AfD 해산·정당자금 배제 가능성을 따져볼 연방-주 실무그룹 구성을 의결했습니다(바이에른·작센안할트 반대, 헤센·작센 기권). 연정은 '45년 납부 무감액 조기연금' 개편을 두고 다투다 연금개혁안을 내년으로 미뤘습니다. 11월 27일 통과한 2027년 연방예산은 5,559억 유로, 신규 차입 2,103억 유로이고 국방비를 271억 유로 늘렸습니다.",
+    confirmedEn:
+      "In the 6 September 2026 Saxony-Anhalt state election AfD won 43.8% and 39 of 83 seats; on 8 December the Landtag elected Ulrich Siegmund (AfD) as minister-president with 44 votes in the second round. A majority required 42 votes and AfD holds 39 seats, so at least five deputies from other parties backed him in the secret ballot. Every other party ruled out a coalition with AfD, leaving it a minority government. December 2026 national polls put AfD at 28–29%, CDU/CSU at 19–20% and the SPD at 13–15%, leaving the coalition on 34–35%. On 18 December the Bundesrat voted 12–16 to set up a federal-state working group to examine a possible AfD ban and exclusion from party funding (Bavaria and Saxony-Anhalt against, Hesse and Saxony abstained). The coalition delayed pension reform into next year amid a fight over early retirement after 45 years. The 2027 federal budget passed on 27 November totals €555.9 billion with €210.3 billion in new borrowing and a €27.1 billion defence increase.",
+    unconfirmedKo:
+      "AfD 소수 정부가 예산·법안을 실제로 통과시킬 수 있을지, 연방 차원 정당 해산 절차로 이어질지는 미확인입니다. 다음 연방의회 선거는 2029년이며, AfD가 연방 정부에 들어갈 수 있는지도 그 결과에 달려 있습니다. 대러 제재·러시아 가스 재개 논쟁이 독일 연방 정책으로 바뀌는지는 실제 법안과 발표로 확인해야 합니다.",
+    unconfirmedEn:
+      "Whether the AfD minority government can actually pass budgets and bills, and whether the federal ban review leads to a procedure, are unconfirmed. The next federal election is in 2029, and whether AfD enters a federal government depends on that result. Whether the sanctions and Russian gas debate becomes federal policy must be checked in actual legislation and announcements.",
+    primarySources: [
+      { label: "독일 연방의회 (Bundestag)", url: "https://www.bundestag.de/" },
+      { label: "작센안할트 주의회 (Landtag Sachsen-Anhalt)", url: "https://www.landtag.sachsen-anhalt.de/" },
+      { label: "AfD 공식", url: "https://www.afd.de/" },
+      { label: "독일 연방정부 (Bundesregierung)", url: "https://www.bundesregierung.de/breg-en" },
+    ],
+    deepReads: [
+      {
+        labelKo: "독일: 첫 AfD 주총리 (OSW, 2026-12-09)",
+        labelEn: "Germany: first AfD state premier",
+        url: "https://www.osw.waw.pl/en/publikacje/analyses/2026-12-09/germany-first-afd-state-premier",
+        source: "OSW Centre for Eastern Studies",
+      },
+      {
+        labelKo: "독일 2027년 연방예산, 차입 의존 확대 (OSW, 2026-12-01)",
+        labelEn: "Germany: next year's federal budget to rely more heavily on borrowing",
+        url: "https://www.osw.waw.pl/en/publikacje/analyses/2026-12-01/germany-next-years-federal-budget-to-rely-more-heavily-borrowing",
+        source: "OSW Centre for Eastern Studies",
+      },
+      {
+        labelKo: "연방상원, AfD 금지 가능성 검토하는 연방-주 실무그룹 의결 (tagesschau, 2026-12-18)",
+        labelEn: "Bund-Länder-Arbeitsgruppe prüft: Hätte ein AfD-Verbotsantrag eine Chance?",
+        url: "https://www.tagesschau.de/inland/innenpolitik/faq-afd-verbot-bundesrat-100.html",
+        source: "tagesschau",
+      },
+      {
+        labelKo: "지크문트 AfD 정부의 내각과 100일 계획 (Kölner Stadt-Anzeiger, 2026-12-15)",
+        labelEn: "AfD-Regierung Siegmund: Kabinett, Pläne und Reaktionen",
+        url: "https://www.ksta.de/spezial/trends/afd-regierung-siegmund-in-sachsen-anhalt",
+        source: "Kölner Stadt-Anzeiger",
+      },
+      {
+        labelKo: "AfD, 연합에 10%포인트 앞서…흑적 연정 34% (WELT, 2026-12-16)",
+        labelEn: "Sonntagstrend: AfD mit zweistelligem Vorsprung vor Union – Schwarz-Rot fällt auf 34 Prozent",
+        url: "https://www.welt.de/politik/deutschland/article6b1e5270f3313e1952cca166/sonntagstrend-afd-mit-zweistelligem-vorsprung-vor-union-schwarz-rot-nur-noch-bei-34-prozent.html",
+        source: "WELT",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "eu-hu-sk-ukraine",
+    side: "europe-turmoil",
+    tieKo: "헝가리·슬로바키아 ↔ 우크라이나·EU",
+    tieEn: "Hungary & Slovakia ↔ Ukraine/EU",
+    titleKo: "헝가리·슬로바키아 — 우크라이나 가입문은 열고, 450억 유로 차관·러시아 가스는 버틴다",
+    titleEn: "Hungary and Slovakia: open Ukraine's EU accession door, but balk at the €45 billion loan and Russian gas",
+    oneLinerKo:
+      "12월 16일 EU 정상회의에서 두 나라는 우크라이나 가입 협상 마지막 클러스터 개방 반대를 풀었습니다. 대신 450억 유로 차관과 2028~2034년 EU 예산 협상에서는 발목을 잡고 있습니다.",
+    oneLinerEn:
+      "At the 16 December EU summit Hungary and Slovakia dropped their objections to Ukraine's last accession clusters. They are still holding up a €45 billion loan and the 2028–34 EU budget talks.",
+    countries: [],
+    lat: 47.5071,
+    lng: 19.0452,
+    placeKo: "부다페스트·브라티슬라바",
+    placeEn: "Budapest / Bratislava",
+    photoId: "eu-hu-budapest",
+    stamp: "DIP-EU3 · HU/SK",
+    baseline: "2026-12",
+    europeChain: {
+      turmoilKo:
+        "헝가리는 오르반 정권이 2026년 4월 선거로 물러나고 메자르 정부가 들어섰지만, 슬로바키아 피초 정부와 함께 우크라이나 지원과 러시아 가스 문제에서 EU 주류와 다른 길을 갑니다. 두 나라는 가입 협상 클러스터는 열어 주고도 450억 유로 차관과 다음 EU 예산에는 반대하거나 빠져 있습니다.",
+      turmoilEn:
+        "In Hungary the Orbán government left after the April 2026 election and a Magyar government took over, yet with Slovakia's Fico government it keeps taking a different road from the EU mainstream on Ukraine aid and Russian gas. Both opened the accession clusters while opposing or opting out of the €45 billion loan and the next EU budget.",
+      policyShiftKo:
+        "두 나라가 1월 정상회의에서 우크라이나 2027년 재정 지원을 막거나 조건을 붙일 수 있고, 러시아 가스 수입 비중을 더 늘릴 여지도 있습니다. 다만 메자르 정부의 조건부 승인, EU 금지 일정, 슬로바키아의 대체 공급 계약에 달려 있어 단정하지 않습니다.",
+      policyShiftEn:
+        "In January the two could block or attach conditions to Ukraine's 2027 financing and may lean further on Russian gas. But this depends on Magyar's conditional stance, the EU phase-out timetable and Slovakia's alternative supply contracts, so no prediction is warranted.",
+      assetLinkKo:
+        "TTF 가스는 두 나라의 러시아 가스 의존과 EU 저장고·금지 일정, 유럽 방산은 우크라이나 지원 규모, 유로/달러는 EU 예산·차관 협상의 분열과 함께 봅니다.",
+      assetLinkEn:
+        "Read TTF gas with the two countries' Russian gas dependence and EU storage and phase-out rules, European defense with the scale of Ukraine aid, and EUR/USD with the split over the EU budget and loan.",
+    },
+    keywords: [
+      "hungary",
+      "헝가리",
+      "péter magyar",
+      "peter magyar",
+      "메자르",
+      "magyar",
+      "orban",
+      "오르반",
+      "slovakia",
+      "슬로바키아",
+      "fico",
+      "피초",
+      "visegrad",
+      "비셰그라드",
+      "ukraine accession",
+      "우크라이나 가입",
+      "45 billion",
+      "450억",
+      "russian gas",
+      "러시아 가스",
+    ],
+    assets: ["ttf", "gas", "eu-defense", "eurusd"],
+    confirmedKo:
+      "2026년 12월 16일 EU 정상회의에서 헝가리와 슬로바키아는 우크라이나·몰도바 가입 협상의 마지막 두 클러스터(4·5) 개방 반대를 철회했습니다. 헝가리 총리 페테르 메자르는 2026년 5월 취임했습니다. 우크라이나 2027년 재정 지원을 위한 450억 유로 추가 차관 논의는 2027년 1월 21일 정상회의로 넘어갔습니다. 슬로바키아 피초 총리는 12월 18일 앞서 900억 유로 차관에 이어 450억 유로 차관에도 참여하지 않겠다고 밝혔습니다. 연구기관 CREA에 따르면 헝가리와 슬로바키아는 2026년 1~10월 러시아산 파이프라인 가스 69.3TWh를 수입해 두 나라 합산 수입 비중이 64%로 올랐고, EU의 러시아 파이프라인 가스 수입의 약 71%를 차지합니다. EU는 2027년 가을까지 러시아 파이프라인 가스 수입을 전면 금지합니다.",
+    confirmedEn:
+      "At the 16 December 2026 European Council Hungary and Slovakia withdrew their objections to opening the last two clusters (4 and 5) in Ukraine's and Moldova's EU accession talks. Hungarian Prime Minister Péter Magyar took office in May 2026. Talks on a €45 billion additional loan for Ukraine's 2027 financing were pushed to the next summit on 21 January 2027. Slovak Prime Minister Fico said on 18 December that Slovakia would also opt out of the €45 billion loan, as it did with the €90 billion one. Research group CREA reported that Hungary and Slovakia imported 69.3 TWh of Russian pipeline gas in January–October 2026, lifting its share of their combined imports to 64%, and account for about 71% of EU imports of Russian pipeline gas. The EU bans all Russian pipeline gas imports by autumn 2027.",
+    unconfirmedKo:
+      "메자르 총리가 1월 정상회의에서 어떤 조건을 걸고 승인을 거둘지는 미확인입니다. 슬로바키아가 계속 450억 유로 차관에서 빠질지, 두 나라가 러시아 가스 대체 계약을 언제 끝낼지도 공식 발표로 확인해야 합니다.",
+    unconfirmedEn:
+      "What conditions Magyar will demand or withdraw in January are unconfirmed. Whether Slovakia stays out of the €45 billion loan and when the two countries end their Russian gas contracts must be checked in official announcements.",
+    primarySources: [
+      { label: "헝가리 정부 (Kormány.hu)", url: "https://www.kormany.hu/en" },
+      { label: "슬로바키아 정부 (Úrad vlády SR)", url: "https://www.vlada.gov.sk/" },
+      { label: "유럽의회 (European Parliament)", url: "https://www.europarl.europa.eu/" },
+      { label: "유럽연합 집행위원회 (European Commission)", url: "https://commission.europa.eu/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "EU 정상회의, 어려운 문제는 내년으로 (POLITICO, 2026-12-17)",
+        labelEn: "EU's summit-lite leaves all the tough stuff for next year",
+        url: "https://www.politico.eu/article/eu-summit-tough-stuff-next-year/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "우크라이나 가입 돌파구 — EU가 키이우에 양보한 것 (European Pravda, 2026-12-18)",
+        labelEn: "Ukraine's accession breakthrough: how the EU met Kyiv halfway and what role Hungary played",
+        url: "https://www.eurointegration.com.ua/eng/articles/2026/12/18/7252414/",
+        source: "European Pravda",
+      },
+      {
+        labelKo: "헝가리·슬로바키아, EU 금지 앞두고 러시아 가스에 기대 (Kyiv Independent, 2026-12-16)",
+        labelEn: "Hungary and Slovakia cling to Russian gas despite coming EU ban, report says",
+        url: "https://kyivindependent.com/hungary-and-slovakia-cling-to-russian-gas-despite-coming-eu-ban-report-says/",
+        source: "Kyiv Independent",
+      },
+      {
+        labelKo: "슬로바키아, 우크라이나 450억 유로 차관 불참 (STVR, 2026-12-18)",
+        labelEn: "Slovakia opts out of planned 45-billion-euro loan to Ukraine",
+        url: "https://enrsi.stvr.sk/articles/news/473014/slovakia-opts-out-of-planned-45-billion-euro-loan-to-ukraine",
+        source: "STVR",
+      },
+      {
+        labelKo: "슬로바키아의 국익이 우크라이나에 가깝게 갈 수 있다 (Atlantic Council, 2026-12-18)",
+        labelEn: "Slovakia's national interests could bring it closer to Ukraine",
+        url: "https://www.atlanticcouncil.org/dispatches/slovakias-national-interests-could-bring-it-closer-to-ukraine/",
+        source: "Atlantic Council",
+      },
+      {
+        labelKo: "유럽 가스 브리핑: TTF 69.30유로, EU 저장고 56.5% (GasRadar, 2026-12-18)",
+        labelEn: "European gas briefing, 18 Dec 2026: TTF 69.30 EUR/MWh, EU storage 56.5%",
+        url: "https://gasradar.io/briefing/daily/2026-12-18/",
+        source: "GasRadar",
+      },
+    ],
+    issueId: "russia-ukraine",
+  },
+  {
+    id: "eu-it-ukraine-aid",
+    side: "europe-turmoil",
+    tieKo: "이탈리아 ↔ 우크라이나·EU",
+    tieEn: "Italy ↔ Ukraine/EU",
+    titleKo: "이탈리아 — 멜로니 연정 안에서 우크라이나 무기 지원이 총선 전 쟁점으로",
+    titleEn: "Italy: Ukraine arms aid becomes a coalition fault line before the 2027 election",
+    oneLinerKo:
+      "멜로니 총리는 우크라이나 지원을 이어 간다지만 리그(살비니)가 새 무기 패키지에 제동을 겁니다. 연정은 '법적 틀만 연장, 추가 무기 발송은 총선 뒤' 카드로 버티고 있습니다.",
+    oneLinerEn:
+      "Meloni says Italy stays with Ukraine, but Salvini's League is braking new arms packages. The coalition is leaning toward extending the legal framework while holding new shipments until after the 2027 election.",
+    countries: [],
+    lat: 41.9009,
+    lng: 12.4833,
+    placeKo: "로마(몬테치토리오·팔라초 키지)",
+    placeEn: "Rome (Montecitorio / Palazzo Chigi)",
+    photoId: "eu-it-rome",
+    stamp: "DIP-EU4 · IT",
+    baseline: "2026-12",
+    europeChain: {
+      turmoilKo:
+        "2027년 총선을 앞두고 멜로니의 이탈리아형제당과 포르차 이탈리아는 우크라이나 지원을 이어 가지만, 연정 파트너 리그와 일부 여당 지지층이 무기 지원 축소를 요구합니다. 12월 17일 국방장관은 연내 틀 법령은 통과하되 총선 전 새 무기 발송은 없다는 절충안을 내놨습니다.",
+      turmoilEn:
+        "Before the 2027 election Meloni's Brothers of Italy and Forza Italia back continued Ukraine aid, but coalition partner the League and parts of the right's base want military support scaled back. On 17 December the defence minister offered a compromise: pass the framework decree this year, but send no new packages before the election.",
+      policyShiftKo:
+        "총선 뒤 리그의 영향력이 커지면 우크라이나 무기 지원이 줄거나 끊길 가능성이 있으나, 멜로니의 입장과 연정 구성, 선거 결과에 달린 시나리오입니다. 에너지 가격 대응으로 내놓은 약 25억 유로 지출도 재정 부담으로 이어질 수 있습니다.",
+      policyShiftEn:
+        "If the League's influence grows after the election, arms aid to Ukraine could shrink or stop, but that is a scenario tied to Meloni's stance, the coalition makeup and the vote. The roughly €2.5 billion energy-bill package could also add to fiscal pressure.",
+      assetLinkKo:
+        "유럽 방산은 이탈리아의 우크라이나 지원과 재무장·조달 계획, TTF 가스는 멜로니 정부의 에너지비 지원 약속과 가계·재정 부담, 유로/달러는 이탈리아 재정과 선거 리스크와 함께 봅니다.",
+      assetLinkEn:
+        "Read European defense with Italy's Ukraine aid and rearmament and procurement plans, TTF gas with Meloni's energy-bill package and household and fiscal costs, and EUR/USD with Italian fiscal and election risk.",
+    },
+    keywords: [
+      "italy",
+      "이탈리아",
+      "meloni",
+      "멜로니",
+      "salvini",
+      "살비니",
+      "lega",
+      "league",
+      "crosetto",
+      "크로세토",
+      "ukraine arms",
+      "우크라이나 무기",
+      "milleproroghe",
+      "atreju",
+      "2027 election",
+      "이탈리아 총선",
+    ],
+    assets: ["eu-defense", "ttf", "eurusd"],
+    confirmedKo:
+      "2026년 12월 17일 이탈리아 국방장관 귀도 크로세토는 의회 외교·국방위원회에서 2027년까지 우크라이나에 무기를 보낼 수 있는 틀 법령이 연내 통과될 것이라면서도, 새 무기 패키지 발송은 총선 전에 이뤄지지 않을 것이라고 말했습니다. 리그(살비니)는 우크라이나 무기 지원 축소를 요구해 왔고, 13차 무기 패키지는 약 한 달 전에야 통과했습니다. 멜로니 총리는 12월 14일 G20 마이애미 회의에서도 우크라이나 지원을 이어 가겠다고 밝혔습니다. 멜로니는 아트레주 행사에서 가계 에너지비 부담 완화를 위한 약 25억 유로 패키지도 발표했습니다. 이탈리아 총선은 2027년에 치러지며, 10월 통과한 선거법은 연정이 양원에서 42%를 넘어야 다수 보너스를 줍니다.",
+    confirmedEn:
+      "On 17 December 2026 Defence Minister Guido Crosetto told parliamentary foreign and defence committees that a framework decree allowing arms supplies to Ukraine through 2027 would pass by year-end, but that no new weapons package would be sent before the election. The League (Salvini) has pushed to scale back military support, and the 13th package passed only about a month ago. Meloni reaffirmed continued aid to Kyiv at the G20 in Miami on 14 December. At the Atreju festival she announced a package of about €2.5 billion to curb household energy bills. Italy's general election is due in 2027, and the electoral law approved in October gives a majority bonus only if a coalition clears 42% in both chambers.",
+    unconfirmedKo:
+      "틀 법령이 연내 통과될지, 살비니가 실제로 연정을 깨뜨릴지, 총선이 정확히 언제 치러질지는 미확인입니다. 우크라이나 지원 규모가 이탈리아 정책으로 어떻게 바뀔지는 총선 결과와 연정 협상으로 확인해야 합니다.",
+    unconfirmedEn:
+      "Whether the framework decree passes this year, whether Salvini would actually break the coalition and the exact election date are unconfirmed. How Italy's Ukraine aid changes must be checked against the election result and coalition talks.",
+    primarySources: [
+      { label: "이탈리아 정부 (Palazzo Chigi)", url: "https://www.governo.it/" },
+      { label: "이탈리아 하원 (Camera dei deputati)", url: "https://www.camera.it/" },
+      { label: "이탈리아 국방부", url: "https://www.difesa.it/" },
+      { label: "NATO", url: "https://www.nato.int/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "우크라이나가 멜로니 우파 연정을 가른다 (The Parliament, 2026-12-16)",
+        labelEn: "Atreju 2026: Ukraine is dividing Meloni's right ahead of 2027",
+        url: "https://www.theparliamentmagazine.eu/news/article/ukraine-split-italys-left-now-it-is-dividing-melonis-right",
+        source: "The Parliament Magazine",
+      },
+      {
+        labelKo: "크로세토: 법령은 통과하되 총선 전 무기 발송은 없다 (Rai News, 2026-12-17)",
+        labelEn: "Aiuti a Kiev, Crosetto: \"Il decreto passerà, le armi non partiranno fino al voto\"",
+        url: "https://www.rainews.it/articoli/2026/12/aiuti-a-kiev-crosetto-il-decreto-passera-le-armi-non-partiranno-fino-al-voto-79cb4be7-da60-4f1e-9aa1-49bcf1851263.html",
+        source: "Rai News",
+      },
+      {
+        labelKo: "무기 지원 법령, 멜로니가 살비니와 맞선다 (La Stampa, 2026-12-17)",
+        labelEn: "Armi a Kiev, Meloni sfida Salvini sul nuovo decreto",
+        url: "https://www.lastampa.it/politica/2026/12/17/news/armi_a_kiev_salvini_sfida_meloni_ma_la_premier_tiene_il_punto_nuovo_decreto_entro_fine_anno-15830030/",
+        source: "La Stampa",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "eu-es-pp-vox",
+    side: "europe-turmoil",
+    tieKo: "스페인 ↔ EU·NATO",
+    tieEn: "Spain ↔ EU/NATO",
+    titleKo: "스페인 우파 부상 — PP 1위·복스 캐스팅보트, 1월 연정 협상이 EU 예산을 붙잡았다",
+    titleEn: "Spain's right turns: PP first, Vox kingmaker, and the January coalition talks that stalled the EU budget",
+    oneLinerKo:
+      "11월 29일 총선에서 국민당(PP)이 132석, 복스(Vox)가 52석을 얻어 과반 176석을 넘겼습니다. 산체스 총리는 직무대행으로 남았고, 1월 투자표결과 연정 구성이 EU 예산·우크라이나 지원 일정에 걸려 있습니다.",
+    oneLinerEn:
+      "In the 29 November election the PP won 132 seats and far-right Vox 52, together past the 176 majority. Sánchez stays on as caretaker, and January's investiture and coalition talks are holding up the EU budget and Ukraine aid timetable.",
+    countries: [],
+    lat: 40.4161,
+    lng: -3.7003,
+    placeKo: "마드리드(의회)",
+    placeEn: "Madrid (Congreso de los Diputados)",
+    photoId: "eu-es-congreso",
+    stamp: "DIP-EU5 · ES",
+    baseline: "2026-12",
+    europeChain: {
+      turmoilKo:
+        "스페인 총선에서 PP와 복스가 우파 다수를 만들며 8년 산체스 정부가 막을 내립니다. 복스의 조건부 협상, 1월 투자표결, 직무대행 정부의 권한 제약이 겹치면서 EU 예산 협상 일정까지 밀렸습니다.",
+      turmoilEn:
+        "Spain's election gave the PP and Vox a right-wing majority and ends eight years of Sánchez's government. Vox's conditional bargaining, the January investiture vote and the caretaker government's limited powers have pushed the EU budget timetable as well.",
+      policyShiftKo:
+        "복스가 연정에 들어가면 이민·국경 정책이 강경해지고, 대외정책·방위비·EU 예산에서 스페인의 입장이 달라질 수 있으나, 연정 형태와 조건은 아직 협상 중이라 단정하지 않습니다.",
+      policyShiftEn:
+        "If Vox enters the cabinet, immigration and border policy would harden and Spain's stance on foreign policy, defence spending and the EU budget could shift, but the coalition shape and terms are still under negotiation, so this is not a prediction.",
+      assetLinkKo:
+        "유로/달러는 스페인 연정·재정 리스크와 유럽 정치 불확실성, 유럽 방산은 NATO 방위비와 우크라이나 지원의 연속성, EU 예산 협상은 에너지 지원·TTF와도 이어집니다.",
+      assetLinkEn:
+        "Read EUR/USD with Spanish coalition and fiscal risk and European political uncertainty, European defense with NATO spending and continuity of Ukraine aid, and the EU budget talks with energy support and TTF.",
+    },
+    keywords: [
+      "spain",
+      "스페인",
+      "feijoo",
+      "feijóo",
+      "페이호",
+      "partido popular",
+      "people's party",
+      "vox",
+      "복스",
+      "abascal",
+      "아바스칼",
+      "sanchez",
+      "sánchez",
+      "산체스",
+      "spanish election",
+      "스페인 총선",
+      "investiture",
+    ],
+    assets: ["eurusd", "eu-defense"],
+    confirmedKo:
+      "2026년 11월 29일 스페인 조기 총선에서 보수 국민당(PP)이 132석으로 1위, 극우 복스(Vox)가 52석을 얻었습니다. 두 당 합계 186석으로 과반(176석)을 넘습니다. 페이호 PP 대표는 복스와 연정 구성에 우호적이라고 밝혔고, 복스는 이민자 레미그레이션과 공공서비스에서 스페인 국민 우선 같은 조건을 내걸고 협상 중이라고 보도됐습니다. 복스가 내각에 들어가면 1978년 민주화 이후 처음으로 극우가 각료를 맡게 됩니다. 새 의회는 12월 23일 소집되고 투자표결은 1월 중순으로 예상됩니다. 사회노동당 산체스 총리는 직무대행으로 남았는데, 스페인 법상 직무대행 정부가 후임 정부를 구속하는 EU 예산안을 확정할 수 없다는 이유로 EU 정상회의가 2028~2034년 예산 논의를 2027년 1월 21일로 미루게 한 배경이 됐습니다.",
+    confirmedEn:
+      "In Spain's snap election on 29 November 2026 the conservative People's Party (PP) won the most seats with 132 and far-right Vox took 52, together 186 seats above the 176 majority. PP leader Feijóo said he favoured a coalition with Vox, and Vox is reported to be bargaining on conditions such as remigration and priority for Spaniards in public services. If Vox enters the cabinet, it would be the first far-right presence in cabinet since Spain's return to democracy in 1978. The new Cortes convene on 23 December and the investiture vote is expected in mid-January. Socialist Prime Minister Sánchez remains caretaker; because a caretaker government under Spanish law cannot commit to an EU budget that binds its successor, the EU summit pushed the 2028–34 budget talks to 21 January 2027.",
+    unconfirmedKo:
+      "복스가 연정에 실제로 입각할지, 외부 지지에 머물지, 어떤 조건이 관철될지 미확인입니다. 새 정부의 우크라이나 지원·NATO 방위비·EU 예산 입장과 투자표결 결과도 공식 발표로 확인해야 합니다.",
+    unconfirmedEn:
+      "Whether Vox takes cabinet posts, backs the government from outside, or which conditions it wins are unconfirmed. The new government's stance on Ukraine aid, NATO spending and the EU budget, and the investiture outcome, must be checked in official announcements.",
+    primarySources: [
+      { label: "스페인 정부 (La Moncloa)", url: "https://www.lamoncloa.gob.es/lang/en/Paginas/index.aspx" },
+      { label: "스페인 왕실 (Casa Real)", url: "https://www.casareal.es/ES/Paginas/home.aspx" },
+      { label: "유럽의회 (European Parliament)", url: "https://www.europarl.europa.eu/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "스페인 총선 이후 어떤 일이 벌어지나 (Reuters, 2026-11-29)",
+        labelEn: "What happens now after Spain's general election?",
+        url: "https://www.reuters.com/3fec1b0a85a0/world/europe/what-happens-now-after-spains-general-election-2026-11-29/",
+        source: "Reuters",
+      },
+      {
+        labelKo: "스페인은 언제 새 정부를 갖게 되나 (The Local Spain, 2026-12-10)",
+        labelEn: "When will Spain have a new government?",
+        url: "https://www.thelocal.es/20261210/when-will-spain-have-a-new-government",
+        source: "The Local Spain",
+      },
+      {
+        labelKo: "EU 정상회의, 어려운 문제는 내년으로 (POLITICO, 2026-12-17)",
+        labelEn: "EU's summit-lite leaves all the tough stuff for next year",
+        url: "https://www.politico.eu/article/eu-summit-tough-stuff-next-year/",
+        source: "POLITICO",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "eu-mff-defence-split",
+    side: "europe-turmoil",
+    tieKo: "EU 27 ↔ 예산·방위",
+    tieEn: "EU 27 ↔ budget/defence",
+    titleKo: "EU 2028~2034 예산·방위 분열 — 정상회의는 1월로, 우크라이나 450억 유로 차관은 묶였다",
+    titleEn: "EU 2028–34 budget and defence split — summit pushed to January, Ukraine's €45 billion loan held in the balance",
+    oneLinerKo:
+      "EU 정상들이 7년 예산과 우크라이나 지원을 놓고 11월 26일, 12월 16일 연이어 합의를 미뤘습니다. '작은 예산' 7개국과 농업·지역 우선 국가들의 간극, 분담금 할인·방위비·우크라이나 차관이 한데 얽혀 있습니다.",
+    oneLinerEn:
+      "EU leaders deferred a deal on the seven-year budget and Ukraine financing again on 16 December after the 26 November collapse. Seven small-budget countries, agriculture-first states, rebates, defence and the Ukraine loan are all tangled together.",
+    countries: [],
+    lat: 50.8436,
+    lng: 4.3825,
+    placeKo: "브뤼셀(유럽이사회)",
+    placeEn: "Brussels (European Council)",
+    photoId: "eu-brussels-europa",
+    stamp: "DIP-EU6 · EU27",
+    baseline: "2026-12",
+    europeChain: {
+      turmoilKo:
+        "EU는 11월 26일 특별정상회의에 이어 12월 16일에도 7년 예산과 우크라이나 2027년 지원금 합의를 미루고 1월 21일로 넘겼습니다. 스페인의 직무대행 정부, 작은 예산과 분담금 할인을 요구하는 독일 주도 7개국, 농업·지역 예산을 지키려는 국가들, 우크라이나 차관을 연계한 독일이 서로 다른 계산을 하고 있습니다.",
+      turmoilEn:
+        "After the 26 November special summit failed, EU leaders again deferred a deal on the seven-year budget and Ukraine's 2027 financing on 16 December, pushing it to 21 January. Spain's caretaker government, seven small-budget countries led by Germany demanding rebates, states defending farm and regional funds, and Germany linking the budget to the Ukraine loan all have different calculations.",
+      policyShiftKo:
+        "1월 정상회의에서 예산 규모와 우크라이나 450억 유로 차관이 결정되면 EU의 방위·우크라이나 지원 흐름이 달라질 수 있으나, 아직 합의 전이고 어느 쪽으로 결론 날지는 단정하지 않습니다.",
+      policyShiftEn:
+        "If the January summit settles the budget size and the €45 billion loan, the flow of EU defence and Ukraine support could change, but no deal exists yet and the outcome cannot be predicted.",
+      assetLinkKo:
+        "유럽 방산은 EU 방위기금·재무장 규모, 유로/달러는 EU 재정 통합과 정치 불확실성, OAT–Bund 금리차는 큰 순기여국이자 대선을 앞둔 프랑스의 리스크, TTF 가스는 우크라이나 지원·제재와 에너지 가격 흐름과 함께 봅니다.",
+      assetLinkEn:
+        "Read European defense with the size of EU defence funds and rearmament, EUR/USD with EU fiscal integration and political uncertainty, the OAT–Bund spread with France as a large net contributor heading to an election, and TTF gas with Ukraine support, sanctions and energy prices.",
+    },
+    keywords: [
+      "eu budget",
+      "eu 예산",
+      "mff",
+      "multiannual financial framework",
+      "다년도 재정",
+      "european council",
+      "유럽이사회",
+      "costa",
+      "코스타",
+      "ukraine loan",
+      "우크라이나 차관",
+      "45 billion",
+      "450억",
+      "rebates",
+      "분담금",
+      "1.78 trillion",
+    ],
+    assets: ["eu-defense", "eurusd", "oat-bund", "ttf"],
+    confirmedKo:
+      "유럽이사회는 12월 16일 정상회의에서 우크라이나·몰도바 가입 협상의 마지막 클러스터 개방을 승인하고 러시아 22차 제재 패키지 합의를 환영했지만, 2028~2034년 다년도 재정(7년 예산)과 우크라이나 2027년 지원금은 2027년 1월 21일로 넘겼습니다. 회의는 1시간이 채 안 됐고, 스페인 직무대행 정부가 협상 권한이 없다며 일정이 밀렸습니다. 코스타 이사회 상임의장의 절충안은 7년간 1조 7,800억 유로 규모입니다. 독일이 이끄는 7개국은 더 작은 예산과 자국 분담금 할인(리베이트)을 요구했고, 다른 국가들은 농업·후진 지역 예산을 지키려 합니다. 우크라이나의 2027년 재정 공백은 약 700억 유로로 추산되며, EU는 900억 유로 지원 차관에 이어 450억 유로 추가 차관을 논의 중입니다. TTF 가스는 12월 18일 MWh당 69.30유로로 11월 26일 87.55유로에서 21%가량 내렸지만, EU 가스 저장고는 56.5%로 5년 평균(76.5%)보다 20%포인트 낮습니다.",
+    confirmedEn:
+      "At the 16 December summit the European Council approved opening the last accession clusters for Ukraine and Moldova and welcomed agreement on the EU's 22nd sanctions package, but deferred the 2028–34 multiannual budget and Ukraine's 2027 financing to 21 January 2027. The meeting lasted less than an hour; it slipped because Spain's caretaker government said it lacked a mandate to negotiate. European Council President Costa's compromise is €1.78 trillion over seven years. Seven countries led by Germany want a smaller budget and rebates on their contributions, while others defend farm and poorer-region funding. Ukraine's 2027 financing gap is estimated at about €70 billion; the EU is discussing a €45 billion loan on top of the €90 billion programme. TTF gas closed at €69.30/MWh on 18 December, down about 21% from €87.55 on 26 November, while EU storage stood at 56.5%, 20 points below the five-year average of 76.5%.",
+    unconfirmedKo:
+      "1월 정상회의에서 예산과 450억 유로 차관이 실제로 합의될지, 우크라이나 지원이 2027년에도 끊기지 않을지는 미확인입니다. 프랑스·독일 사이의 방위 조달 기준과 분담금 할인 규모의 최종 문안도 공식 문서로 확인해야 합니다.",
+    unconfirmedEn:
+      "Whether the January summit actually agrees on the budget and the €45 billion loan, and whether Ukraine financing holds through 2027, are unconfirmed. The final texts on France–Germany defence procurement rules and the size of rebates must be checked in official documents.",
+    primarySources: [
+      { label: "유럽의회 (European Parliament)", url: "https://www.europarl.europa.eu/" },
+      { label: "유럽연합 집행위원회 (European Commission)", url: "https://commission.europa.eu/" },
+      { label: "유럽중앙은행 (ECB)", url: "https://www.ecb.europa.eu/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "EU 정상회의, 어려운 문제는 내년으로 (POLITICO, 2026-12-17)",
+        labelEn: "EU's summit-lite leaves all the tough stuff for next year",
+        url: "https://www.politico.eu/article/eu-summit-tough-stuff-next-year/",
+        source: "POLITICO",
+      },
+      {
+        labelKo: "EU 예산 연기, 유럽과 우크라이나에 무슨 뜻인가 (DW, 2026-12-11)",
+        labelEn: "EU delays budget: What does it mean for Europe and Ukraine?",
+        url: "https://www.dw.com/en/eus-delayed-budget-showdown-puts-ukraine-support-in-limbo/a-80202489",
+        source: "Deutsche Welle",
+      },
+      {
+        labelKo: "EU 예산 정상회의, 합의 없이 끝나 (eurotopics, 2026-11-30)",
+        labelEn: "EU budget summit ends without a deal",
+        url: "https://www.eurotopics.net/en/368018/eu-budget-summit-ends-without-a-deal",
+        source: "eurotopics",
+      },
+      {
+        labelKo: "독일 2027년 연방예산, 차입 의존 확대 (OSW, 2026-12-01)",
+        labelEn: "Germany: next year's federal budget to rely more heavily on borrowing",
+        url: "https://www.osw.waw.pl/en/publikacje/analyses/2026-12-01/germany-next-years-federal-budget-to-rely-more-heavily-borrowing",
+        source: "OSW Centre for Eastern Studies",
+      },
+      {
+        labelKo: "유럽 가스 브리핑: TTF 69.30유로, EU 저장고 56.5% (GasRadar, 2026-12-18)",
+        labelEn: "European gas briefing, 18 Dec 2026: TTF 69.30 EUR/MWh, EU storage 56.5%",
+        url: "https://gasradar.io/briefing/daily/2026-12-18/",
+        source: "GasRadar",
+      },
+    ],
+    issueId: "crink-bloc",
+  },
+  {
+    id: "eu-nato-defence-2026",
+    side: "europe-turmoil",
+    tieKo: "유럽 ↔ NATO·미국",
+    tieEn: "Europe ↔ NATO/US",
+    titleKo: "NATO 방위비 2026 — 유럽이 더 내되, 미국 없이는 못 가는 각자도생",
+    titleEn: "NATO burden 2026: Europe pays more, but still cannot go it alone without the US",
+    oneLinerKo:
+      "12월 2일 NATO 외교장관회의와 NATO-우크라이나 이사회가 열렸고, NATO는 유럽 동맹국과 캐나다가 국방 투자를 늘리고 있다고 강조했습니다. 독일은 2029년까지 GDP의 3.5%, 2027년 국방비를 271억 유로 늘렸습니다.",
+    oneLinerEn:
+      "NATO foreign ministers and the NATO-Ukraine Council met on 2 December, with NATO stressing that European allies and Canada are stepping up. Germany is targeting 3.5% of GDP by 2029 and raised its 2027 defence budget by €27.1 billion.",
+    countries: ["ru"],
+    lat: 50.8779,
+    lng: 4.4256,
+    placeKo: "브뤼셀(NATO 본부)",
+    placeEn: "Brussels (NATO HQ)",
+    photoId: "west-nato-burden",
+    stamp: "DIP-EU7 · NATO",
+    baseline: "2026-12",
+    europeChain: {
+      turmoilKo:
+        "유럽 국가들이 국방비를 크게 늘리면서도 미국의 안전보장 없이는 우크라이나와 자체 방어를 유지하기 어렵다는 간극이 드러납니다. NATO는 12월 2일 외교장관회의와 NATO-우크라이나 이사회를 열고 유럽 동맹국과 캐나다의 증액을 강조했습니다.",
+      turmoilEn:
+        "Europe is raising defence spending sharply yet still cannot sustain Ukraine and its own defence without US security guarantees. NATO held a foreign ministers meeting and a NATO-Ukraine Council on 2 December and stressed that European allies and Canada are stepping up.",
+      policyShiftKo:
+        "유럽이 미국 의존을 줄이려 독자 방위·조달을 키울 수 있지만, NATO 안보보장과 우크라이나 지원의 지속 여부는 미국 내 정치와 각국 예산·선거에 달려 있어 단정하지 않습니다.",
+      policyShiftEn:
+        "Europe could build up autonomous defence and procurement to reduce reliance on the US, but whether NATO's security guarantee and Ukraine aid hold depends on US politics and each country's budget and elections, so this is not a prediction.",
+      assetLinkKo:
+        "유럽 방산은 각국 국방비 증액과 조달 계획, 미 방산은 유럽이 미국산 무기를 계속 사는지와 NATO의 미국 관여, 유로/달러는 유럽 재정 확장과 NATO 분담 논쟁과 함께 봅니다.",
+      assetLinkEn:
+        "Read European defense with national spending increases and procurement plans, US defense with whether Europe keeps buying American weapons and US engagement in NATO, and EUR/USD with European fiscal expansion and the burden-sharing debate.",
+    },
+    keywords: [
+      "nato",
+      "나토",
+      "defence spending",
+      "defense spending",
+      "방위비",
+      "국방비",
+      "nato-ukraine council",
+      "nato secretary general",
+      "rutte",
+      "뤼터",
+      "burden sharing",
+      "3.5%",
+    ],
+    assets: ["eu-defense", "us-defense", "eurusd"],
+    confirmedKo:
+      "NATO는 2026년 12월 2일 외교장관회의와 NATO-우크라이나 이사회를 열었고, 공식 영상에서 유럽 동맹국과 캐나다가 국방 투자를 늘리고 있으며 미국도 함께하고 있다고 밝혔습니다. 11월 17일에는 우크라이나 방위접촉그룹 회의 뒤 공동 기자회견이 있었습니다. 독일 연방의회는 11월 27일 2027년 예산에서 국방비를 전년보다 271억 유로 늘려 2029년까지 GDP의 3.5%를 달성하겠다는 목표를 반영했습니다. 같은 예산의 신규 차입은 2,103억 유로입니다.",
+    confirmedEn:
+      "NATO held a foreign ministers meeting and a NATO-Ukraine Council on 2 December 2026, and in an official video said European allies and Canada are stepping up defence investment with the United States right there with them. A joint press conference followed the Ukraine Defence Contact Group meeting on 17 November. On 27 November the Bundestag passed Germany's 2027 budget, raising defence spending by €27.1 billion over the previous year and reflecting a target of at least 3.5% of GDP by 2029. New borrowing in that budget reaches €210.3 billion.",
+    unconfirmedKo:
+      "NATO 방위비 목표(기존 2% 기준 위의 5% 수준 요구)의 구속력과 국가별 이행 시점은 공식 합의문과 각국 예산안으로 확인해야 합니다. 유럽이 미국 없이 어디까지 독자 방위를 할 수 있는지, 회의 공동성명의 구체 문안도 미확인입니다.",
+    unconfirmedEn:
+      "The binding force of the 5%-level demand above the existing 2% benchmark and each country's timeline must be checked in official communiqués and national budgets. How far Europe could defend itself without the US, and the exact text of the meeting's joint statement, are unconfirmed.",
+    primarySources: [
+      { label: "NATO", url: "https://www.nato.int/" },
+      { label: "독일 연방정부 (Bundesregierung)", url: "https://www.bundesregierung.de/breg-en" },
+      { label: "독일 연방의회 (Bundestag)", url: "https://www.bundestag.de/" },
+    ],
+    deepReads: [
+      {
+        labelKo: "독일 2027년 연방예산, 차입 의존 확대 (OSW, 2026-12-01)",
+        labelEn: "Germany: next year's federal budget to rely more heavily on borrowing",
+        url: "https://www.osw.waw.pl/en/publikacje/analyses/2026-12-01/germany-next-years-federal-budget-to-rely-more-heavily-borrowing",
+        source: "OSW Centre for Eastern Studies",
+      },
+      {
+        labelKo: "NATO 국방비 지출 (NATO)",
+        labelEn: "NATO — Defence expenditures",
+        url: "https://www.nato.int/cps/en/natohq/topics_67655.htm",
+        source: "NATO",
+      },
+      {
+        labelKo: "독일: 첫 AfD 주총리 (OSW, 2026-12-09)",
+        labelEn: "Germany: first AfD state premier",
+        url: "https://www.osw.waw.pl/en/publikacje/analyses/2026-12-09/germany-first-afd-state-premier",
+        source: "OSW Centre for Eastern Studies",
+      },
     ],
     issueId: "crink-bloc",
   },
