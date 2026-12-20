@@ -8,6 +8,11 @@
 
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
+import {
+  classifyFlashItem,
+  type FlashCategory,
+  type FlashCategoryTab,
+} from "@/lib/liveDesk/flashCategory";
 import { stripRawUrls } from "@/lib/parchmentText";
 
 /** 상태 필터 — 랜딩이 약속한 세 칸(확인·유력·자료 없음)과 같은 말을 쓴다. */
@@ -30,7 +35,32 @@ export type MobileFeedRow = {
   docCount: number;
   /** 카드에 한두 줄로 붙는 요약 — 비어 있으면 카드에서 줄을 뺀다 */
   summary: string;
+  /** 속보 갈래 — 속보 뉴스 / 피격·전술 전보. 갈래 거르기에만 쓴다(없으면 전체에만 든다) */
+  category?: FlashCategory;
 };
+
+/** 갈래 칩 순서 — 전체 → 속보 뉴스 → 피격·전술 전보 */
+export type MobileFeedCategory = FlashCategoryTab;
+export const MOBILE_FEED_CATEGORIES: readonly MobileFeedCategory[] = ["all", "news", "field"];
+
+/** 갈래로 거르기. "all"이면 전부 */
+export function filterMobileFeedByCategory(
+  rows: readonly MobileFeedRow[],
+  category: MobileFeedCategory,
+): MobileFeedRow[] {
+  if (category === "all") return [...rows];
+  return rows.filter((r) => r.category === category);
+}
+
+/** 갈래 칩에 붙는 숫자 — 거르기 전 목록 기준 */
+export function mobileFeedCategoryCounts(rows: readonly MobileFeedRow[]): Record<MobileFeedCategory, number> {
+  const counts: Record<MobileFeedCategory, number> = { all: rows.length, news: 0, field: 0 };
+  for (const r of rows) {
+    if (r.category === "news") counts.news += 1;
+    else if (r.category === "field") counts.field += 1;
+  }
+  return counts;
+}
 
 /** 필터 칩 순서 — 전체 → 확인 → 유력 → 자료 없음 */
 export const MOBILE_FEED_FILTERS: readonly MobileFeedFilter[] = ["all", "confirmed", "likely", "solo", "nodata"];
@@ -125,7 +155,7 @@ export function mobileFeedSummary(item: Pick<StackItem, "detail" | "liveua">, en
 
 /** 사건 한 건 → 카드 한 장 */
 export function mobileFeedRowFrom(
-  item: Pick<StackItem, "id" | "title" | "place" | "at" | "lat" | "lng" | "detail" | "liveua">,
+  item: Pick<StackItem, "id" | "title" | "source" | "place" | "at" | "lat" | "lng" | "detail" | "liveua">,
   verdict: FlashVerdict,
   sourceCount: number,
   docCount: number,
@@ -142,6 +172,7 @@ export function mobileFeedRowFrom(
     sourceCount: Math.max(0, sourceCount),
     docCount: Math.max(0, docCount),
     summary: mobileFeedSummary(item, en),
+    category: classifyFlashItem(item),
   };
 }
 
