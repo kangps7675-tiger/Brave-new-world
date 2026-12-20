@@ -2,12 +2,15 @@
  * 속보 한 건의 확인 상태를 한 번에 계산한다.
  *
  * 지도 콜아웃·속보 데스크·양피지 사건 파일이 같은 배지(확인·유력·자료 없음)를 달아야 하므로,
- * 판정 계산(독립 매체 수)과 그 근거 기사 목록을 한 곳에서 만든다. 판정 로직은 바꾸지 않는다.
+ * 판정 계산(독립 매체 수)과 그 근거 기사 목록을 한 곳에서 만든다.
+ * 물리 근거(`physical`)를 받으면 같은 자리·시각의 센서 근거로 한 칸까지 올린다(`flashPhysical.ts`).
+ * 화면마다 같은 조회 결과(`useFlashPhysical`)를 넘기므로 배지는 어디서나 같다.
  */
 
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
+import { applyFlashPhysical, type FlashPhysicalLookup } from "@/lib/news/flashPhysical";
 import { articlesForFlash, docsForFlash, type RelatedArticle } from "@/lib/officialDocs/match";
 import { flashMatchText } from "@/lib/news/matchText";
 import type { OfficialDocMeta } from "@/data/officialDocs";
@@ -33,6 +36,7 @@ export function flashVerdictFor(
   item: StackItem,
   newsPool: readonly NewsStreamItem[] = [],
   docs: readonly OfficialDocMeta[] = OFFICIAL_DOCS,
+  physical?: FlashPhysicalLookup | null,
 ): FlashVerdictBundle {
   const ownText = flashMatchText(item);
   const articles = articlesForFlash(ownText, item.at, newsPool, item.liveua?.sourceUrl);
@@ -40,7 +44,7 @@ export function flashVerdictFor(
   const text = [ownText, ...articles.map((row) => row.title)].filter((part) => part.trim()).join(" ");
   const matchedDocs = docsForFlash(text, docs, item.at);
   const docCount = matchedDocs.length;
-  const info = computeFlashVerdict(
+  const media = computeFlashVerdict(
     articles.map((row) => ({
       publisher: row.source,
       source: row.source,
@@ -49,6 +53,7 @@ export function flashVerdictFor(
       summary: row.summary,
     })),
   );
+  const info = applyFlashPhysical(media, physical?.get(item.id));
   const shown = docCount > 0 && info.verdict === "nodata" ? { ...info, partyOnly: true } : info;
   return { info: shown, docs: matchedDocs, docCount, articles, text };
 }

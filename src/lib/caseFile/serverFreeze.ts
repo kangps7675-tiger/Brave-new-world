@@ -410,12 +410,14 @@ function withinFirmsWindow(hit: FirmsCompactHit, centerIso: string | undefined):
 export async function freezeFirmsEvidence(
   db: AppDb,
   query: FirmsFreezeQuery,
+  opts: { archive?: boolean } = {},
 ): Promise<FirmsFreezeResult> {
   const max = Math.min(query.max ?? 80, 200);
 
-  // 과거 사건: NASA API를 날짜로 직접 조회. 키가 없거나 날짜가 없으면 D1(최근 48h) 폴백
+  // 과거 사건: NASA API를 날짜로 직접 조회. 키가 없거나 날짜가 없으면 D1(최근 48h) 폴백.
+  // 48시간 안의 속보를 자동으로 대조할 때는 archive: false로 D1만 읽는다(NASA 호출을 속보마다 하지 않는다)
   const archive =
-    query.fromDate && query.toDate
+    opts.archive !== false && query.fromDate && query.toDate
       ? await fetchFirmsArchive({
           lat: query.lat,
           lng: query.lng,

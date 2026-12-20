@@ -31,6 +31,7 @@ import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
 import { takeFreshCardIds } from "@/lib/liveDesk/cardBlink";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { flashVerdictHint, flashVerdictLabel, flashVerdictRule, type FlashVerdict } from "@/lib/news/flashVerdict";
 import { useDialog } from "@/hooks/useDialog";
 import { CrinkInboxSection } from "@/components/globe/CrinkInboxSection";
@@ -286,11 +287,12 @@ export function LiveFlashDesk({
    * 정렬(묶음 안 확인→유력→단독→자료 없음)과 카드 표시가 같은 값을 쓰므로 여기서
    * 항목당 한 번만 계산해 `sorted/groups`가 재사용한다 — 전수 호출을 두 번 하지 않는다.
    */
+  const physical = useFlashPhysical(items);
   const verdictById = useMemo(() => {
     const out = new Map<string, FlashVerdict>();
-    for (const it of items) out.set(it.id, flashVerdictFor(it, newsPool).info.verdict);
+    for (const it of items) out.set(it.id, flashVerdictFor(it, newsPool, undefined, physical).info.verdict);
     return out;
-  }, [items, newsPool]);
+  }, [items, newsPool, physical]);
 
   // 카테고리별로 묶고(타격 → 선박 → 정세 → 전선), 각 묶음 안은 최신순. 이전/다음·방향키도 이 순서뿐 아니라
   // 수신함 카드 순서도 이 순서를 따른다.

@@ -6,6 +6,7 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import type { CountryFeature, FirmsFire } from "@/data/geoTypes";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
 import { useTr } from "@/hooks/useTr";
 import {
@@ -375,12 +376,14 @@ export function MobileEventFeed({
     return () => window.clearInterval(t);
   }, []);
 
+  const physical = useFlashPhysical(items);
+
   const rows = useMemo<MobileFeedRow[]>(() => {
     // 화면에 놓을 상한만큼만 센다 — 확인 상태 계산(독립 매체 대조)이 사건마다 기사 풀을 훑기 때문이다
     const newest = [...items].sort((a, b) => (Number.isFinite(b.at) ? b.at : 0) - (Number.isFinite(a.at) ? a.at : 0)).slice(0, MOBILE_FEED_LIMIT);
     const out: MobileFeedRow[] = [];
     for (const item of newest) {
-      const verdict = flashVerdictFor(item, newsPool);
+      const verdict = flashVerdictFor(item, newsPool, undefined, physical);
       out.push(
         mobileFeedRowFrom(
           item,
@@ -392,7 +395,7 @@ export function MobileEventFeed({
       );
     }
     return out;
-  }, [items, newsPool, en]);
+  }, [items, newsPool, en, physical]);
 
   /**
    * 카드의 2축 등급 — 확전 계단과 동시 점등. 목록에서 확인되는 축은 위성 열점·통신뿐이라

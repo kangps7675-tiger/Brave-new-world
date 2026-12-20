@@ -21,6 +21,8 @@ import { hydrateLiveuamapStateFromD1 } from "@/lib/liveuamap/persistState";
 import { getLiveuamapStore } from "@/lib/liveuamap/store";
 import { readNewsItemsByTierFromD1 } from "@/lib/news/d1NewsSnapshots";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { flashPhysicalAnchor, flashPhysicalSentence, type FlashPhysicalLookup } from "@/lib/news/flashPhysical";
+import { computeFlashPhysicalBatch, sanitizeAnchors } from "@/lib/news/flashPhysical.server";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { absoluteUrl } from "@/lib/siteUrl";
 import { buildPermalinkEvent, type PermalinkEvent } from "./model";
@@ -65,6 +67,21 @@ async function findCaseItem(id: string): Promise<StackItem | null> {
   }
 }
 
+/** 화면과 같은 물리 근거 대조. 대조할 속보가 아니거나 실패하면 undefined(매체 판정 그대로) */
+async function loadPhysical(item: StackItem): Promise<FlashPhysicalLookup | undefined> {
+  const anchor = flashPhysicalAnchor(item);
+  if (!anchor) return undefined;
+  const anchors = sanitizeAnchors([anchor]);
+  if (anchors.length === 0) return undefined;
+  try {
+    const db = await getDb();
+    const byId = await computeFlashPhysicalBatch(db, anchors);
+    return new Map(Object.entries(byId));
+  } catch {
+    return undefined;
+  }
+}
+
 /** 사건 하나의 공유 모델. 없으면 null. */
 export async function loadPermalinkEvent(rawId: string): Promise<PermalinkEvent | null> {
   const id = normalizePermalinkId(rawId);
@@ -77,7 +94,8 @@ export async function loadPermalinkEvent(rawId: string): Promise<PermalinkEvent 
   const linkId = id.startsWith("case:") ? id.slice("case:".length) : id;
   const url = eventPermalinkUrl(linkId, absoluteUrl("/").replace(/\/+$/, ""));
   const pool = await loadVerdictPool();
-  const verdict = flashVerdictFor(item, pool);
+  const physical = await loadPhysical(item);
+  const verdict = flashVerdictFor(item, pool, undefined, physical);
 
   // 케이스 파일은 자체 판정(확인됨/일부 확인/…)을 들고 있다 — 그건 세 칸으로 옮겨 적는다.
   const verdictThree =
@@ -103,6 +121,8 @@ export async function loadPermalinkEvent(rawId: string): Promise<PermalinkEvent 
     originUrl: item.url ?? item.liveua?.sourceUrl ?? null,
     articles: verdict.articles,
     docs: verdict.docs,
+    physicalNote:
+      item.source === "case" ? null : flashPhysicalSentence(verdict.info.verdict, verdict.info.physical, "ko").trim() || null,
     url,
   });
 }

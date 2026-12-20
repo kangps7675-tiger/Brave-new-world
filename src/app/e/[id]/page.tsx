@@ -284,6 +284,12 @@ export default async function EventPermalinkPage({ params }: PageProps) {
           )}
         </section>
 
+        {event.physicalNote ? (
+          <p className="mt-6 text-meta leading-relaxed" style={{ color: MUTED }} data-event-physical>
+            {event.physicalNote}
+          </p>
+        ) : null}
+
         <p className="mt-6 border-t pt-3 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
           {flashVerdictNote("ko")}
         </p>

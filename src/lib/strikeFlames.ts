@@ -26,6 +26,11 @@ function strikeHit(event: StrikeText): { kind: StrikeFlameKind } | null {
   return liveuaConfirmedStrike(event) ?? strikeBlast(event);
 }
 
+/** 실제로 무언가가 떨어지거나 터진 사건 글인가 — 속보에 물리 근거를 대조할지 가를 때 쓴다 */
+export function isStrikeEventText(event: StrikeText): boolean {
+  return strikeHit(event) !== null;
+}
+
 export type StrikeFlame = {
   id: string;
   lat: number;

@@ -235,6 +235,7 @@ const CrinkWatchWindow = dynamic(
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
 import { CountryImpactPanel } from "@/components/globe/CountryImpactPanel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { getFlashPhysicalLookup } from "@/lib/news/flashPhysicalStore";
 import { flightFiguresOf, missileRangeForText, missileRangeGeoJson } from "@/lib/missileRange";
 import { useJmodLaunches } from "@/hooks/useJmodLaunches";
 import { jmodReportForFlash } from "@/lib/jmodLaunch";
@@ -2820,7 +2821,10 @@ export function GlobeDashboard({
       hoverCalloutHeldRef.current = false;
       // 지도 콜아웃에도 사건 파일과 같은 확인 상태 배지를 단다(독립 매체 수 판정).
       const row = liveDeskItems.find((x) => x.id === c.id);
-      const decorated = row ? { ...c, status: flashVerdictFor(row, deskNewsPool).info.verdict } : c;
+      // 수신함이 받아 둔 물리 근거 표를 같이 넘겨, 콜아웃 배지가 수신함 카드와 같게 한다
+      const decorated = row
+        ? { ...c, status: flashVerdictFor(row, deskNewsPool, undefined, getFlashPhysicalLookup()).info.verdict }
+        : c;
       setEventCallout(decorated);
       if (labelLanguage === "en") return;
       // 영어 원문이면 한글로 번역해 같은 콜아웃에 덮어쓴다 (그 사이 다른 콜아웃으로 바뀌었으면 버린다)
