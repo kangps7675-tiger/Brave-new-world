@@ -18,6 +18,11 @@ import {
   withMilitaryRoles,
 } from "@/lib/milAircraftRole";
 import { detectTankerVipSurges, type TankerVipSurge } from "@/lib/tankerVipSurge";
+import {
+  strategicReconContacts,
+  tagStrategicReconAircraft,
+  type StrategicReconContact,
+} from "@/lib/globalMissileWatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,8 +43,10 @@ function shapeAircraft(
   coreCount: number;
   totalCount: number;
   tankerVipSurges: TankerVipSurge[];
+  /** 지금 전 세계 ADS-B에 잡힌 전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B) — 위치 스냅샷 */
+  strategicReconAircraft: StrategicReconContact[];
 } {
-  const tagged = withMilitaryRoles(aircraft);
+  const tagged = tagStrategicReconAircraft(withMilitaryRoles(aircraft));
   const selected = opts.scope === "core" ? filterCoreOperationalAircraft(tagged) : tagged;
   const limited = selected.slice(0, opts.max);
   return {
@@ -50,6 +57,7 @@ function shapeAircraft(
     totalCount: tagged.length,
     // 화면에 자른 목록이 아니라 받아 온 전체에서 센다 — 권역 밖 기체 때문에 집결이 잘리지 않게
     tankerVipSurges: detectTankerVipSurges(tagged),
+    strategicReconAircraft: strategicReconContacts(tagged),
   };
 }
 
@@ -95,6 +103,7 @@ export async function GET(request: Request) {
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
           tankerVipSurges: shaped.tankerVipSurges,
+          strategicReconAircraft: shaped.strategicReconAircraft,
           scope,
           attribution: `ADS-B (via Cloudflare D1 cron warm) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
           source: "d1",
@@ -119,6 +128,7 @@ export async function GET(request: Request) {
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
           tankerVipSurges: shaped.tankerVipSurges,
+          strategicReconAircraft: shaped.strategicReconAircraft,
           scope,
           attribution: `ADS-B mil (via Cloudflare cron worker) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
           source: "ingest-worker",
@@ -153,6 +163,7 @@ export async function GET(request: Request) {
         coreCount: shaped.coreCount,
         totalCount: shaped.totalCount,
         tankerVipSurges: shaped.tankerVipSurges,
+        strategicReconAircraft: shaped.strategicReconAircraft,
         scope,
         attribution: `${liveAttr} · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
         provider: mil.provider,
@@ -180,6 +191,7 @@ export async function GET(request: Request) {
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
           tankerVipSurges: shaped.tankerVipSurges,
+          strategicReconAircraft: shaped.strategicReconAircraft,
           scope,
           attribution: `ADS-B (via Cloudflare D1 cron warm) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
           source: "d1",
@@ -203,6 +215,7 @@ export async function GET(request: Request) {
         coreCount: 0,
         totalCount: 0,
         tankerVipSurges: [],
+        strategicReconAircraft: shaped.strategicReconAircraft,
         scope,
         attribution: `ADS-B mil (daily paid API cap reached) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
         source: "capped",
@@ -228,6 +241,7 @@ export async function GET(request: Request) {
       totalCount: shaped.totalCount,
       // 데모 시드로는 집결 경보를 만들지 않는다
       tankerVipSurges: [],
+      strategicReconAircraft: shaped.strategicReconAircraft,
       scope,
       attribution: `ADS-B mil demo · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
       source: "demo",

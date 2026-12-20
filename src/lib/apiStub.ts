@@ -203,6 +203,7 @@ function stubBody(route: ApiStubRoute, request?: Request): Record<string, unknow
         aircraft,
         // 데모 기체로는 급유기·VIP 집결 경보를 만들지 않는다
         tankerVipSurges: [],
+        strategicReconAircraft: [],
         stub: true,
         mode: "military",
       };

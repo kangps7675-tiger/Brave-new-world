@@ -31,6 +31,10 @@ import type { PowerGridAlertKind, PowerGridMarket, PowerGridThresholds } from "@
 import type { BgpAnomalyKind, BgpCountrySnapshot } from "@/lib/bgpRouting";
 import { normalizeSignalBaseline } from "@/lib/signalBaseline";
 import { bgpFocusForCountry, powerFocusForMarket } from "@/lib/facilityFocus";
+import {
+  NUCLEAR_SEISMIC_SIGNAL_TEXT,
+  nuclearTestSiteSeismicSignal,
+} from "@/lib/globalMissileWatch";
 
 /** 배너·수신함이 그대로 쓰는 사실 경계 문구 */
 export const PHYSICAL_SIGNAL_CAVEAT = {
@@ -406,6 +410,47 @@ export function buildEnergyAnomalyFlashInputs(
 
   const shallow = Array.isArray(payload.shallowQuakes) ? payload.shallowQuakes : [];
   for (const quake of shallow) {
+    // 핵실험장 · 핵시설 반경의 천발 지진(깊이 0~2km · 규모 4.0+) — 일반 천층 지진과 달리 별도 관측 신호로 표시한다.
+    // 「지진파 포착 · 핵실험 여부 공식 확인 대기」까지만 말하고 핵실험 여부는 단정하지 않는다.
+    const nuclear = nuclearTestSiteSeismicSignal({
+      id: quake.id,
+      mag: quake.mag,
+      depthKm: quake.depthKm,
+      timeMs: quake.timeMs,
+      lat: quake.lat,
+      lng: quake.lng,
+      place: quake.place,
+      url: quake.url,
+      type: quake.type,
+    });
+    if (nuclear) {
+      const subjects = subjectsForPoint(quake.lat, quake.lng, quake.place);
+      const relatedAssets = linkedAssets(subjects, { max: 4 });
+      const depth = quake.depthKm != null ? `${quake.depthKm.toFixed(1)}km` : "깊이 미상";
+      const info: PhysicalAnomalyFlashInfo = {
+        kind: "nuclear-site-seismic",
+        sensor: "USGS",
+        sensorKo: "USGS 핵실험장 천발 지진",
+        sensorEn: "USGS nuclear-site shallow seismic",
+        dedupKey: nuclear.dedupeKey,
+        factKo: nuclear.factKo,
+        factEn: nuclear.factEn,
+        relatedAssets,
+        sourceUrl: quake.url ?? `https://earthquake.usgs.gov/earthquakes/eventpage/${encodeURIComponent(quake.id)}`,
+      };
+      inputs.push({
+        kind: "breaking",
+        category: "flash",
+        title: `${NUCLEAR_SEISMIC_SIGNAL_TEXT.ko} — ${nuclear.site.nameKo} 인근 M${quake.mag.toFixed(1)} (${depth})`,
+        text: nuclear.factKo,
+        source: "USGS",
+        lat: quake.lat,
+        lng: quake.lng,
+        at: nowMs,
+        physicalAnomaly: info,
+      });
+      continue;
+    }
     if (!isShallowQuakeFlashCandidate(quake)) continue;
     const nameKo = quake.place?.trim() || coordText(quake.lat, quake.lng);
     const nameEn = quake.place?.trim() || coordText(quake.lat, quake.lng);

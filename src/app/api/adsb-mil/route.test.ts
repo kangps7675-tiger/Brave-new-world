@@ -241,4 +241,29 @@ describe("GET /api/adsb-mil 유료 가드", () => {
     expect(body.source).toBe("d1");
     expect(body.count).toBe(1);
   });
+
+  it("전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B)를 전 세계 스냅샷에서 별도 식별한다", async () => {
+    readAdsbFromD1.mockResolvedValue({
+      source: "d1",
+      receivedAt: "2026-12-19T02:00:00.000Z",
+      count: 3,
+      aircraft: [
+        { ...snapshotAircraft(), id: "ae01", hex: "ae01", type: "RC135S", callsign: "COBRA 42", lat: 64.5, lng: -150.2 },
+        { ...snapshotAircraft(), id: "ae02", hex: "ae02", type: "WC135R", callsign: "PHOENIX", lat: 74.1, lng: 56.3 },
+        { ...snapshotAircraft(), id: "ae03", hex: "ae03", type: "E6B", callsign: "SHADOW 5", lat: 36.2, lng: -115.9 },
+      ],
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await loadWithStore(fakeStore());
+    const res = await GET(get());
+    const body = (await res.json()) as {
+      aircraft: Array<{ hex: string; strategicRecon?: string | null }>;
+      strategicReconAircraft: Array<{ id: string; hex: string; labelKo: string }>;
+    };
+    expect(body.aircraft.map((a) => a.strategicRecon)).toEqual(["cobra-ball", "constant-phoenix", "mercury"]);
+    expect(body.strategicReconAircraft.map((c) => c.id)).toEqual(["cobra-ball", "constant-phoenix", "mercury"]);
+    expect(body.strategicReconAircraft[0].labelKo).toContain("코브라볼");
+    expect(body.strategicReconAircraft[0].hex).toBe("ae01");
+  });
 });

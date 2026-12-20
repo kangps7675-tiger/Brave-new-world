@@ -23,6 +23,7 @@ import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
 import { isFinanceOnlyBannerItem } from "@/lib/news/financeOnlyNoise";
 import { BANNER_ALERT_MIN_SEVERITY, bannerSeverity, isMajorMacroTitle } from "@/lib/bannerSeverity";
 import { isStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
+import { assessGlobalBallisticLaunch } from "@/lib/globalMissileWatch";
 
 export type ArrivalItem = {
   id: string;
@@ -34,6 +35,12 @@ export type ArrivalItem = {
   source?: string | null;
   /** 속보의 성격(타격·전선·폴리마켓 등) — 배너에 «왜 튀었나»로 붙는다. 모르면 null */
   category?: FlashNewsCategory | null;
+  /** 속보 검증 정보 — 글로벌 탄도미사일·ICBM 발사는 공식 발표·교차확인만 `ballistic_icbm`으로 올린다 */
+  verdict?: "confirmed" | "likely" | "solo" | "nodata" | null;
+  tier1Confirmed?: boolean | null;
+  independentCount?: number | null;
+  trustTier?: number | null;
+  outletVetted?: boolean | null;
   /**
    * 매칭 글 — 제목·본문·원문을 합친 것(`flashMatchText`).
    * 위쪽 배너가 «이 속보가 걸린 예측 마켓»을 찾을 때 쓰고,
@@ -243,14 +250,29 @@ export function noteArrivalSnapshot(snapshot: ArrivalSnapshot, now: number = Dat
         sourceCoords: banner.item.coordsFromSource === false ? null : fallback,
         fallback,
       });
+      // 글로벌 탄도미사일·ICBM 발사 — 공식 국방부·군 발표 또는 Tier 1 교차확인일 때만 `ballistic_icbm` 분류로 올린다.
       // 국책·전략 인프라 투자는 분류를 capex로 바꿔 올린다 — 배지·테두리가 금색(gold)으로 간다.
       // 분류가 «타격»(strike)으로 확정된 속보는 그대로 둔다.
+      const launch = assessGlobalBallisticLaunch([
+        {
+          title: banner.item.title,
+          summary: banner.item.text ?? null,
+          publisher: banner.item.source ?? null,
+          trustTier: banner.item.trustTier ?? null,
+          outletVetted: banner.item.outletVetted ?? null,
+          verdict: banner.item.verdict ?? null,
+          tier1Confirmed: banner.item.tier1Confirmed ?? null,
+          independentCount: banner.item.independentCount ?? null,
+        },
+      ]);
       const category =
         banner.item.category === "strike"
           ? banner.item.category
-          : isStrategicInvestmentFlash(banner.item.title, banner.item.text)
-            ? ("capex" as const)
-            : banner.item.category ?? null;
+          : launch?.allowed
+            ? ("ballistic_icbm" as const)
+            : isStrategicInvestmentFlash(banner.item.title, banner.item.text)
+              ? ("capex" as const)
+              : banner.item.category ?? null;
       // 소리는 배너(또는 가장자리 번쩍임)가 실제로 선 건에만 낸다. 랜딩 막이 덮고 있어 배너가 안 서면 조용히 둔다.
       const pushed = pushFlashAlert(
         {

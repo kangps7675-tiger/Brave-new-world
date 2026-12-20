@@ -697,3 +697,79 @@ describe("국책·전략 인프라 투자 도착 → 금색(gold) 배너", () =>
     expect(flashTone(banner!)).toBe("breaking");
   });
 });
+
+describe("글로벌 탄도미사일·ICBM 발사 도착 → ballistic_icbm 배너", () => {
+  const BASE = 1_000;
+  const afterSettle = BASE + ARRIVAL_SETTLE_MS;
+
+  beforeEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  afterEach(() => {
+    resetArrivalWatch();
+    resetFlashAlert();
+  });
+
+  it("공식 국방부·군 발표는 ballistic_icbm 분류로 서고, 단독·미검증 보도는 배너를 세우지 않는다", () => {
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+
+    // 미검증 단독 보도 — 배너·번쩍임 없음
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "solo-1",
+            title: "Russia test-fires Yars ICBM from Plesetsk",
+            lat: 62.9,
+            lng: 40.5,
+            source: "Some Blog",
+            category: "flash" as const,
+            verdict: "solo" as const,
+            tier1Confirmed: false,
+            independentCount: 1,
+            trustTier: 2,
+            outletVetted: false,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    expect(getFlashAlertState().banner).toBeNull();
+
+    resetArrivalWatch();
+    resetFlashAlert();
+    noteArrivalSnapshot({ news: [item("a")], db: counts() }, BASE);
+
+    // 공식 국방부 발표 — ballistic_icbm 배너
+    noteArrivalSnapshot(
+      {
+        news: [
+          {
+            id: "official-1",
+            title: "Russia test-fires Yars ICBM from Plesetsk",
+            lat: 62.9,
+            lng: 40.5,
+            source: "Russian Ministry of Defence",
+            category: "flash" as const,
+            verdict: "nodata" as const,
+            tier1Confirmed: false,
+            independentCount: 0,
+            trustTier: 3,
+            outletVetted: true,
+          },
+          item("a"),
+        ],
+        db: counts(),
+      },
+      afterSettle,
+    );
+    const banner = getFlashAlertState().banner;
+    expect(banner?.category).toBe("ballistic_icbm");
+    expect(flashTone(banner!)).toBe("breaking");
+    expect(getFlashAlertState().edge?.category).toBe("ballistic_icbm");
+  });
+});

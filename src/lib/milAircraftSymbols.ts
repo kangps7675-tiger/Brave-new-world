@@ -203,6 +203,8 @@ export function buildAircraftSymbolModel(
     const heading = headingDeg(item);
     const index = items.length;
     const selected = selectedHex !== "" && item.hex.toLowerCase() === selectedHex ? 1 : 0;
+    // 전략 정찰 · 핵지휘기(RC-135S · WC-135R · E-6B)는 전 세계 어디서던 눈에 띄게 키운다
+    const strategic = palette === "military" && item.strategicRecon != null;
     const tag = aircraftTag(item);
 
     items.push(item);
@@ -217,9 +219,10 @@ export function buildAircraftSymbolModel(
         rotate: heading ?? -18,
         opacity: selected ? 1 : heading == null ? 0.8 : 1,
         selected,
+        strategicRecon: strategic ? 1 : 0,
         tag,
-        /** 선택 시 살짝 키움 — MapLibre icon-size에 곱함 */
-        scale: selected ? 1.22 : 1,
+        /** 선택 시 살짝 키음 — MapLibre icon-size에 곱함. 전략 정찰기는 상시 확대 */
+        scale: selected ? (strategic ? 1.5 : 1.22) : strategic ? 1.35 : 1,
       },
     });
   };

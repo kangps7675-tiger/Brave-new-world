@@ -7,6 +7,7 @@ import {
   type MilitaryWarningZone,
 } from "@/lib/militaryZonePolygons";
 import { navalCountryLabel, navalKindLabel } from "@/lib/maritime/navalActivity";
+import { classifyLaunchHazardText } from "@/lib/globalMissileWatch";
 
 /** 중·러 훈련 · 북한 미사일 등 안보 직결 NAVAREA */
 export type NavareaSecurityKind = "exercise" | "missile" | "other-security";
@@ -21,7 +22,8 @@ export function classifyNavareaSecurity(
   feature: Pick<NavareaFeaturePoint, "description" | "areaHint">,
 ): NavareaSecurityKind | null {
   const blob = `${feature.areaHint}\n${feature.description}`;
-  if (MISSILE_RE.test(blob)) return "missile";
+  // 글로벌 탄도미사일 · 발사체 낙하 · 재진입 · 위험구역 키워드(globalMissileWatch)까지 미사일 위험으로 본다.
+  if (MISSILE_RE.test(blob) || classifyLaunchHazardText(blob) != null) return "missile";
   if (EXERCISE_RE.test(blob)) return "exercise";
   return null;
 }

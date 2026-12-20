@@ -281,3 +281,73 @@ describe("bannerSeverity — 국책·전략 인프라 대형 투자(금색 경�
     expect(loud("반도체주 급등… CHIPS Act 수혜 기대감")).toBe(false);
   });
 });
+
+describe("bannerSeverity — 글로벌 탄도미사일 · ICBM 발사는 공식·교차확인만 경보", () => {
+  const verified = (title: string, over: Record<string, unknown> = {}) =>
+    bannerSeverity({
+      title,
+      verdict: "likely",
+      tier1Confirmed: true,
+      independentCount: 1,
+      trustTier: 1,
+      outletVetted: true,
+      source: "Reuters",
+      ...over,
+    });
+
+  it("공식 국방부·군 발표는 3이다", () => {
+    expect(
+      verified("Russia test-fires Yars ICBM from Plesetsk", {
+        source: "Russian Ministry of Defence",
+        trustTier: 3,
+        verdict: "nodata",
+        tier1Confirmed: false,
+        independentCount: 0,
+      }),
+    ).toBe(3);
+    expect(
+      verified("북한, 동해로 탄도미사일 발사", {
+        source: "합동참모본부",
+        trustTier: 3,
+        verdict: "nodata",
+        tier1Confirmed: false,
+        independentCount: 0,
+      }),
+    ).toBe(3);
+  });
+
+  it("Tier 1 외신 교차확인은 3이다", () => {
+    expect(
+      verified("Russia test-fires Yars ICBM from Plesetsk", {
+        verdict: "confirmed",
+        tier1Confirmed: true,
+        independentCount: 2,
+      }),
+    ).toBe(3);
+  });
+
+  it("단독·미검증·루머·추정은 경보를 세우지 않는다", () => {
+    expect(
+      verified("Russia test-fires Yars ICBM from Plesetsk", {
+        verdict: "solo",
+        tier1Confirmed: false,
+        independentCount: 1,
+      }),
+    ).toBe(0);
+    expect(
+      verified("Houthis test-fire Palestine-2 ballistic missile", {
+        source: "SABA",
+        trustTier: 3,
+        verdict: "solo",
+        tier1Confirmed: false,
+        independentCount: 1,
+      }),
+    ).toBe(0);
+    expect(
+      verified("Report says Russia may test Sarmat ICBM next week", {
+        verdict: "confirmed",
+        independentCount: 3,
+      }),
+    ).toBe(0);
+  });
+});
