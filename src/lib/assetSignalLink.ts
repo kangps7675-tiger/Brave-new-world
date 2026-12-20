@@ -32,6 +32,18 @@ export type AssetClassId =
   | "vol-broad"
   | "vol-gold"
   | "defense"
+  | "drone"
+  | "cyber"
+  | "uranium"
+  | "rare-earth"
+  | "freight"
+  | "credit"
+  | "financials"
+  | "china-tech"
+  | "nuclear-power"
+  | "shipbuilding"
+  | "grid-infra"
+  | "comms"
   | "semis"
   | "other";
 
@@ -56,6 +68,8 @@ export type AssetProfile = {
   dispatchRegions?: readonly string[];
   /** 전선 속보 주체 id — ["*"]면 모든 격화 속보 */
   frontlineSubjects?: readonly string[];
+  /** 전선 속보 행위 id — 있으면 이 행위(드론·사이버 등)일 때만 붙인다 */
+  frontlineActions?: readonly string[];
   /** 마지막에 여는 장기 사안 id(없으면 null) */
   defaultIssueId?: string | null;
 };
@@ -65,7 +79,7 @@ const GAS_CHOKES = ["hormuz", "iran", "bosporus", "bab-el-mandeb", "suez", "russ
 const MIDEAST_SUBJECTS = ["iran", "israel", "yemen", "houthi", "saudi", "qatar", "uae", "iraq", "oman", "kuwait", "bahrain"];
 const OIL_SUBJECTS = [...MIDEAST_SUBJECTS, "russia", "ukraine"];
 
-const DEFENSE_SYMBOLS = new Set(["ITA", "LMT", "RTX", "NOC", "GD", "012450.KS", "047810.KS"]);
+const DEFENSE_SYMBOLS = new Set(["ITA", "LMT", "RTX", "NOC", "GD", "LHX", "012450.KS", "047810.KS", "RHM.DE", "BA.L"]);
 
 const PROFILES: Record<string, AssetProfile> = {
   // 에너지 선물 — 해협 통항·산유국 제재·전선 속보
@@ -390,6 +404,363 @@ PROFILES["^KS11"] = {
 };
 
 /**
+ * 드론·AI 전장 — 드론 공습·무인기·전장 첩보 사건과 함께 보는 산업군 참고 티커.
+ * (구조적 노출이지 어떤 사건이 주가를 움직였다는 인과는 아니다.)
+ */
+const DRONE_SYMBOLS = ["AVAV", "KTOS", "PLTR", "RKLB"] as const;
+const DRONE_SUBJECTS = [
+  "united-states", "ukraine", "russia", "israel", "iran", "north-korea",
+  "south-korea", "china", "taiwan", "poland", "germany", "saudi", "uae",
+  "japan", "australia",
+] as const;
+for (const symbol of DRONE_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "drone",
+    whyKo: "드론·무인기·전장 첩보",
+    whyEn: "drones, unmanned systems and battlefield intelligence",
+    dispatchBadges: ["DoD", "DSCA", "BIS"],
+    dispatchRegions: DRONE_SUBJECTS,
+    frontlineSubjects: ["*"],
+    frontlineActions: ["drone", "strike", "missile", "attack", "military-action", "airspace"],
+    defaultIssueId: "russia-ukraine",
+  };
+}
+
+/**
+ * 사이버보안 — 해킹·전력망·BGP 라우팅 사건과 함께 보는 산업군 참고 티커.
+ * 전력 프로필(power)과 주요 국가 주체에 구조적으로 닿게 둔다.
+ */
+const CYBER_SYMBOLS = ["CRWD", "PANW"] as const;
+const CYBER_SUBJECTS = [
+  "united-states", "united-kingdom", "europe", "germany", "france", "china",
+  "russia", "iran", "north-korea", "south-korea", "ukraine", "taiwan",
+  "israel", "australia", "japan",
+] as const;
+for (const symbol of CYBER_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "cyber",
+    whyKo: "사이버 공격·전력·라우팅(BGP) 방어",
+    whyEn: "cyberattacks, power and BGP routing defence",
+    power: true,
+    dispatchBadges: ["BIS", "OFAC", "UN", "DoD"],
+    dispatchRegions: CYBER_SUBJECTS,
+    frontlineSubjects: ["*"],
+    frontlineActions: ["cyber", "attack", "strike", "military-action"],
+    defaultIssueId: "crink-bloc",
+  };
+}
+
+/** 우라늄·원전 연료 — 이란·북한·동맹국 핵 사안과 함께 보는 산업군 참고 티커 */
+const URANIUM_SYMBOLS = ["CCJ", "URA"] as const;
+for (const symbol of URANIUM_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "uranium",
+    whyKo: "우라늄·원전 연료 공급",
+    whyEn: "uranium and nuclear fuel supply",
+    dispatchBadges: ["UN", "IAEA", "OFAC", "BIS"],
+    dispatchRegions: [
+      "iran", "north-korea", "south-korea", "japan", "russia",
+      "united-states", "poland", "germany", "saudi", "taiwan", "china", "israel",
+    ],
+    frontlineSubjects: [
+      "iran", "north-korea", "south-korea", "japan", "russia",
+      "united-states", "poland", "germany", "saudi", "taiwan", "china", "israel",
+    ],
+    frontlineActions: ["nuclear", "sanctions", "strike", "missile", "attack", "drone"],
+    defaultIssueId: "allied-nuclear",
+  };
+}
+
+PROFILES["MP"] = {
+  id: "rare-earth",
+  whyKo: "희토류·핵심광물 수출통제",
+  whyEn: "rare earths and critical-mineral export controls",
+  chokepoints: ["taiwan-strait", "taiwan", "china"],
+  dispatchBadges: ["BIS", "OFAC", "DoD"],
+  dispatchRegions: ["china", "united-states", "australia", "taiwan", "japan", "south-korea"],
+  frontlineSubjects: ["china", "taiwan"],
+  frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
+  defaultIssueId: "taiwan-strait",
+};
+
+/** 해운 운임 — 흑해·홍해·호르무즈 우회와 함께 보는 운임 참고 티커 */
+PROFILES["BDRY"] = {
+  id: "freight",
+  whyKo: "해상 운임·우회 항로",
+  whyEn: "seaborne freight and rerouting",
+  chokepoints: [
+    "hormuz", "bab-el-mandeb", "red-sea", "suez", "malacca",
+    "panama-canal", "bosporus", "gibraltar", "good-hope",
+  ],
+  dispatchBadges: ["UN", "OFAC"],
+  dispatchRegions: ["russia", "ukraine", "yemen", "houthi", "iran", "israel", "egypt"],
+  frontlineSubjects: [
+    "russia", "ukraine", "yemen", "houthi", "iran", "israel", "egypt",
+    "red-sea", "black-sea", "suez", "hormuz", "bab-el-mandeb",
+  ],
+  frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "airspace", "sanctions"],
+  defaultIssueId: "red-sea",
+};
+
+/** 비료·곡물 공급 — 흑해 곡물·비료 수출과 홍해 우회에 함께 닿는다 */
+PROFILES["MOS"] = {
+  id: "grains",
+  whyKo: "흑해 곡물·비료 수출",
+  whyEn: "Black Sea grain and fertilizer exports",
+  chokepoints: ["bosporus", "bab-el-mandeb", "suez", "red-sea"],
+  dispatchBadges: ["UN", "OFAC"],
+  dispatchRegions: ["russia", "ukraine", "china", "brazil", "india", "united-states"],
+  frontlineSubjects: ["russia", "ukraine", "black-sea", "yemen", "houthi", "iran", "israel"],
+  frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "sanctions"],
+  defaultIssueId: "russia-ukraine",
+};
+
+/**
+ * 매크로·중앙은행·유동성 — 장기국채·기대인플레·신용·지역은행·금융주.
+ * 모두 무료 Yahoo 시세이고, 기존 macro·treasury 선행신호와 공식 문서 배지에 닿는다.
+ */
+PROFILES["TLT"] = {
+  id: "rates",
+  whyKo: "장기국채 금리·연준 유동성",
+  whyEn: "long-duration Treasury yields and Fed liquidity",
+  macro: true,
+  treasury: true,
+  dispatchRegions: ["united-states", "united-kingdom", "europe", "japan"],
+  defaultIssueId: null,
+};
+PROFILES["TIP"] = {
+  id: "rates",
+  whyKo: "기대인플레·실질금리",
+  whyEn: "inflation expectations and real yields",
+  macro: true,
+  treasury: true,
+  dispatchRegions: ["united-states", "europe"],
+  defaultIssueId: null,
+};
+PROFILES["HYG"] = {
+  id: "credit",
+  whyKo: "신용 스프레드·하이일드 위험",
+  whyEn: "credit spreads and high-yield risk",
+  macro: true,
+  treasury: true,
+  dispatchRegions: ["united-states", "europe"],
+  defaultIssueId: null,
+};
+PROFILES["KRE"] = {
+  id: "financials",
+  whyKo: "지역은행·유동성 스트레스",
+  whyEn: "regional banks and liquidity stress",
+  macro: true,
+  treasury: true,
+  dispatchRegions: ["united-states"],
+  defaultIssueId: null,
+};
+PROFILES["GS"] = {
+  id: "financials",
+  whyKo: "금융시장·유동성",
+  whyEn: "financial markets and liquidity",
+  macro: true,
+  treasury: true,
+  dispatchRegions: ["united-states", "united-kingdom", "europe", "japan"],
+  defaultIssueId: null,
+};
+
+/**
+ * 중국 대표 전략 기업 — 수출통제(BIS)·남중국해·미중 관세·CRINK 사안과 함께 보는 산업군 참고 티커.
+ * (구조적 노출이지 어떤 사건이 주가를 움직였다는 인과는 아니다.)
+ */
+const CHINA_SANCTION_ACTIONS = ["sanctions", "attack", "strike", "military-action", "blockade"] as const;
+const CHINA_TECH_SYMBOLS = ["BABA", "BIDU", "0700.HK", "1211.HK"] as const;
+for (const symbol of CHINA_TECH_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "china-tech",
+    whyKo: "중국 AI·플랫폼·전기차 공급망",
+    whyEn: "Chinese AI, platforms and EV supply chains",
+    chokepoints: ["taiwan-strait", "taiwan", "china"],
+    dispatchBadges: ["BIS", "OFAC"],
+    dispatchRegions: ["china", "taiwan", "united-states", "europe"],
+    frontlineSubjects: ["china", "taiwan"],
+    frontlineActions: CHINA_SANCTION_ACTIONS,
+    defaultIssueId: "taiwan-strait",
+  };
+}
+
+PROFILES["0981.HK"] = {
+  id: "semis",
+  whyKo: "중국 반도체 파운드리·수출통제",
+  whyEn: "Chinese semiconductor foundry and export controls",
+  chokepoints: ["taiwan-strait", "taiwan", "china"],
+  dispatchBadges: ["BIS", "OFAC"],
+  dispatchRegions: ["china", "taiwan", "united-states"],
+  frontlineSubjects: ["china", "taiwan"],
+  frontlineActions: CHINA_SANCTION_ACTIONS,
+  defaultIssueId: "taiwan-strait",
+};
+
+PROFILES["0883.HK"] = {
+  id: "oil",
+  whyKo: "중국 해양 원유·남중국해",
+  whyEn: "Chinese offshore oil and the South China Sea",
+  chokepoints: ["taiwan-strait", "malacca", "hormuz", "suez", "panama-canal"],
+  dispatchBadges: ["OFAC", "UN", "BIS"],
+  dispatchRegions: ["china", "taiwan", "vietnam", "philippines", "japan", "united-states"],
+  frontlineSubjects: ["china", "taiwan", "philippines", "vietnam", "japan"],
+  frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "airspace", "sanctions", "military-action"],
+  defaultIssueId: "south-china-sea",
+};
+
+PROFILES["FXI"] = {
+  id: "index",
+  whyKo: "중국 대형주·수출통제",
+  whyEn: "China large caps and export controls",
+  chokepoints: ["taiwan-strait", "taiwan", "china"],
+  dispatchBadges: ["BIS", "OFAC"],
+  dispatchRegions: ["china", "taiwan", "united-states"],
+  frontlineSubjects: ["china", "taiwan"],
+  frontlineActions: CHINA_SANCTION_ACTIONS,
+  defaultIssueId: "taiwan-strait",
+};
+
+/** 원전·SMR 전력 — 전력 수요·핵연료·발전 설비 사안과 함께 보는 산업군 참고 티커 */
+const NUCLEAR_POWER_SYMBOLS = ["CEG", "VST", "SMR"] as const;
+for (const symbol of NUCLEAR_POWER_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "nuclear-power",
+    whyKo: "원전·SMR 전력",
+    whyEn: "nuclear power and SMRs",
+    power: true,
+    dispatchBadges: ["UN", "IAEA", "DoD"],
+    dispatchRegions: ["united-states", "united-kingdom", "france", "south-korea", "japan", "poland", "ukraine", "russia"],
+    frontlineSubjects: ["ukraine", "russia", "iran", "north-korea", "south-korea", "united-states", "france", "japan", "poland"],
+    frontlineActions: ["nuclear", "strike", "missile", "drone", "attack", "sanctions"],
+    defaultIssueId: "allied-nuclear",
+  };
+}
+
+/** 해군 원전·핵연료 — BWX Technologies */
+PROFILES["BWXT"] = {
+  id: "defense",
+  whyKo: "해군 원전·핵연료",
+  whyEn: "naval nuclear reactors and fuel",
+  dispatchBadges: ["DoD", "DSCA", "UN", "IAEA"],
+  dispatchRegions: ["united-states", "united-kingdom", "australia", "south-korea", "japan", "poland", "germany", "saudi", "taiwan", "north-korea", "iran"],
+  frontlineSubjects: ["*"],
+  frontlineActions: ["nuclear", "strike", "missile", "drone", "attack", "military-action"],
+  defaultIssueId: "allied-nuclear",
+};
+
+/** 조선·해양방산 — 미·한 해군 함정·해상 물류 사안과 함께 보는 산업군 참고 티커 */
+const SHIPBUILDING_SYMBOLS = ["HII", "329180.KS", "042660.KS"] as const;
+for (const symbol of SHIPBUILDING_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "shipbuilding",
+    whyKo: "조선·해군 함정 건조",
+    whyEn: "shipbuilding and naval shipyards",
+    chokepoints: ["taiwan-strait", "taiwan", "malacca", "hormuz", "suez", "panama-canal"],
+    dispatchBadges: ["DoD", "DSCA", "BIS", "OFAC"],
+    dispatchRegions: [
+      "united-states", "south-korea", "north-korea", "china", "taiwan", "japan",
+      "russia", "ukraine", "poland", "united-kingdom", "australia", "india", "philippines",
+    ],
+    frontlineSubjects: ["china", "taiwan", "north-korea", "south-korea", "russia", "ukraine", "philippines", "japan"],
+    frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "airspace", "sanctions", "military-action"],
+    defaultIssueId:
+      symbol === "329180.KS" || symbol === "042660.KS" ? "dprk-nuclear" : "taiwan-strait",
+  };
+}
+
+/** 전력망·변압·데이터센터 인프라 — 전력 도매가·전력망 장애·데이터센터 사안과 함께 보는 참고 티커 */
+const GRID_INFRA_SYMBOLS = ["GEV", "ETN", "PWR", "VRT"] as const;
+for (const symbol of GRID_INFRA_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "grid-infra",
+    whyKo: "전력망·변압·데이터센터 인프라",
+    whyEn: "power grid, transformers and data-centre infrastructure",
+    power: true,
+    dispatchBadges: ["DoD", "BIS", "OFAC", "UN"],
+    dispatchRegions: [
+      "united-states", "europe", "germany", "france", "united-kingdom", "china",
+      "taiwan", "south-korea", "japan", "ukraine", "russia", "saudi", "uae", "india",
+    ],
+    frontlineSubjects: ["*"],
+    frontlineActions: ["strike", "attack", "missile", "drone", "cyber", "military-action"],
+    defaultIssueId: null,
+  };
+}
+
+/** 위성통신·광네트워크 — 위성·해저케이블·통신 인프라 사안과 함께 보는 산업군 참고 티커 */
+const COMMS_SYMBOLS = ["IRDM", "CIEN"] as const;
+for (const symbol of COMMS_SYMBOLS) {
+  PROFILES[symbol] = {
+    id: "comms",
+    whyKo: "위성통신·광네트워크",
+    whyEn: "satellite communications and optical networks",
+    dispatchBadges: ["DoD", "DSCA", "BIS", "OFAC"],
+    dispatchRegions: [
+      "united-states", "ukraine", "russia", "china", "taiwan", "europe",
+      "south-korea", "japan", "australia", "israel", "iran",
+    ],
+    frontlineSubjects: ["*"],
+    frontlineActions: ["cyber", "attack", "strike", "missile", "drone", "blockade", "military-action"],
+    defaultIssueId: "taiwan-strait",
+  };
+}
+
+/** AI 메모리·반도체 장비 — Lam Research */
+PROFILES["LRCX"] = {
+  id: "semis",
+  whyKo: "AI 메모리·반도체 장비",
+  whyEn: "AI memory and semiconductor equipment",
+  chokepoints: ["taiwan-strait", "taiwan", "china"],
+  dispatchBadges: ["BIS"],
+  dispatchRegions: ["china", "taiwan", "south-korea", "north-korea", "united-states", "japan"],
+  frontlineSubjects: ["china", "taiwan", "south-korea", "north-korea"],
+  frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
+  defaultIssueId: "taiwan-strait",
+};
+
+/** 미국 LNG 수출·유럽 가스 — Cheniere Energy */
+PROFILES["LNG"] = {
+  id: "gas",
+  whyKo: "미국 LNG 수출·유럽 가스",
+  whyEn: "US LNG exports and European gas",
+  chokepoints: GAS_CHOKES,
+  gas: true,
+  power: true,
+  dispatchBadges: ["OFAC", "UN"],
+  dispatchRegions: ["united-states", "russia", "ukraine", "europe", "germany", "china", "japan"],
+  frontlineSubjects: ["russia", "ukraine", "iran", "qatar", "united-states", "europe"],
+  frontlineActions: ["attack", "strike", "missile", "drone", "blockade", "closure", "sanctions"],
+  defaultIssueId: "russia-ukraine",
+};
+
+/** 리튬·배터리 광물 — Albemarle (핵심광물·수출통제) */
+PROFILES["ALB"] = {
+  id: "rare-earth",
+  whyKo: "리튬·배터리 광물",
+  whyEn: "lithium and battery minerals",
+  chokepoints: ["taiwan-strait", "taiwan", "china", "malacca"],
+  dispatchBadges: ["BIS", "OFAC"],
+  dispatchRegions: ["china", "australia", "chile", "argentina", "united-states", "south-korea", "japan"],
+  frontlineSubjects: ["china", "taiwan"],
+  frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
+  defaultIssueId: "taiwan-strait",
+};
+
+/** 구리·핵심광물 — Freeport-McMoRan */
+PROFILES["FCX"] = {
+  id: "copper",
+  whyKo: "구리·핵심광물",
+  whyEn: "copper and critical minerals",
+  chokepoints: ["taiwan-strait", "taiwan", "china"],
+  dispatchBadges: ["BIS", "OFAC"],
+  dispatchRegions: ["china", "chile", "peru", "indonesia", "united-states", "taiwan", "japan", "south-korea"],
+  frontlineSubjects: ["china", "taiwan", "chile", "peru", "indonesia"],
+  frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
+  defaultIssueId: "taiwan-strait",
+};
+
+/**
  * 개별 자산 Flash와 물리 신호의 «참고 노출 자산»이 보는 심볼 목록.
  * 모두 `/api/stock-tickers`가 이미 받아 오는 무료 시세다(추가 유료 API 0원).
  */
@@ -412,6 +783,41 @@ export const ASSET_LINK_WATCHLIST: readonly string[] = [
   ...SEMIS_SYMBOLS,
   ...KOREA_SEMIS_SYMBOLS,
   ...DEFENSE_SYMBOLS,
+  ...DRONE_SYMBOLS,
+  ...CYBER_SYMBOLS,
+  ...URANIUM_SYMBOLS,
+  "MP",
+  "MOS",
+  "BDRY",
+  "TLT",
+  "TIP",
+  "HYG",
+  "KRE",
+  "GS",
+  "BABA",
+  "BIDU",
+  "0700.HK",
+  "0981.HK",
+  "1211.HK",
+  "0883.HK",
+  "FXI",
+  "CEG",
+  "VST",
+  "SMR",
+  "BWXT",
+  "HII",
+  "329180.KS",
+  "042660.KS",
+  "GEV",
+  "ETN",
+  "PWR",
+  "VRT",
+  "LRCX",
+  "LNG",
+  "ALB",
+  "FCX",
+  "IRDM",
+  "CIEN",
   "DX-Y.NYB",
   "JPY=X",
   "CHF=X",
@@ -499,6 +905,18 @@ export function assetsLinkedToSubjects(
     "vol-gold",
     "vol-broad",
     "rates",
+    "credit",
+    "financials",
+    "drone",
+    "cyber",
+    "uranium",
+    "rare-earth",
+    "freight",
+    "china-tech",
+    "nuclear-power",
+    "shipbuilding",
+    "grid-infra",
+    "comms",
     "other",
   ];
   const buckets = classOrder.map((id) => byClass.get(id) ?? []).filter((list) => list.length > 0);
@@ -544,6 +962,14 @@ export function signalMatchesAsset(profile: AssetProfile, sig: LeadLagSignal): b
     case "frontline": {
       const subjects = profile.frontlineSubjects;
       if (!subjects) return false;
+      const actions = sig.actions ?? [];
+      if (
+        profile.frontlineActions &&
+        profile.frontlineActions.length > 0 &&
+        !profile.frontlineActions.some((action) => actions.includes(action))
+      ) {
+        return false;
+      }
       if (subjects.includes("*")) return true;
       return sig.subjects.some((id) => subjects.includes(id));
     }
@@ -572,6 +998,13 @@ export function newsMatchesAsset(symbol: string, text: string): boolean {
   if (actions.length === 0) return false;
   const profile = assetProfileFor(symbol);
   if (!profile.frontlineSubjects) return false;
+  if (
+    profile.frontlineActions &&
+    profile.frontlineActions.length > 0 &&
+    !profile.frontlineActions.some((action) => actions.includes(action))
+  ) {
+    return false;
+  }
   if (profile.frontlineSubjects.includes("*")) return true;
   return subjects.some((id) => profile.frontlineSubjects!.includes(id));
 }

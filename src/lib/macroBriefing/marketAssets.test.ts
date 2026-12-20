@@ -55,4 +55,31 @@ describe("macro market assets", () => {
     expect(top!.marketAgeMinutes).toBeGreaterThanOrEqual(0);
     expect(top!.marketNote.length).toBeGreaterThan(0);
   });
+
+  it("macro·shipping·infra·markets 테마에 채권·신용·환율·운임·희토류·금융 심볼을 붙인다", () => {
+    const macro = marketHintForTheme("econ:macro", "ko");
+    expect(macro.symbols).toEqual(expect.arrayContaining(["^TNX", "TLT", "TIP", "HYG", "DX-Y.NYB", "JPY=X"]));
+    expect(macro.symbols.length).toBeLessThanOrEqual(6);
+
+    const shipping = marketHintForTheme("econ:shipping", "en");
+    expect(shipping.symbols).toEqual(expect.arrayContaining(["BDRY", "MOS"]));
+    expect(shipping.note).toMatch(/fertilizer|freight/i);
+
+    const infra = marketHintForTheme("econ:infra", "ko");
+    expect(infra.symbols).toContain("MP");
+
+    const markets = marketHintForTheme("econ:markets", "ko");
+    expect(markets.symbols).toEqual(expect.arrayContaining(["GS", "KRE"]));
+  });
+
+  it("에너지·조선·반도체·인프라 테마에 원전·조선·중국 파운드리·전력망 심볼을 붙인다", () => {
+    const energy = marketHintForTheme("econ:energy", "ko");
+    expect(energy.symbols).toEqual(expect.arrayContaining(["URA", "CEG", "VST"]));
+    const shipping = marketHintForTheme("econ:shipping", "ko");
+    expect(shipping.symbols).toEqual(expect.arrayContaining(["BDRY", "MOS", "HII", "329180.KS"]));
+    const chips = marketHintForTheme("econ:chips", "ko");
+    expect(chips.symbols).toEqual(expect.arrayContaining(["TSM", "0981.HK", "LRCX"]));
+    const infra = marketHintForTheme("econ:infra", "ko");
+    expect(infra.symbols).toEqual(expect.arrayContaining(["GEV", "ETN", "PWR", "VRT", "MP"]));
+  });
 });

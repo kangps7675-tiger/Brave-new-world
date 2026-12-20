@@ -198,6 +198,7 @@ export const ACTIONS: readonly ActionEntry[] = [
   { id: "airspace", ko: "공역", en: "airspace", tone: "escalation", variants: ["airspace", "공역"] },
   { id: "missile", ko: "미사일", en: "missile", tone: "escalation", variants: ["missile", "미사일"] },
   { id: "drone", ko: "드론", en: "drone", tone: "escalation", variants: ["drone", "드론"] },
+  { id: "cyber", ko: "사이버 공격", en: "cyberattack", tone: "escalation", variants: ["cyberattack", "cyber attack", "cyber-attack", "cyber warfare", "cyberwar", "ransomware", "malware", "ddos", "data breach", "hacker", "hacking", "hacked", "해킹", "사이버 공격", "사이버공격", "랜섬웨어", "악성코드"] },
   { id: "troops", ko: "병력", en: "troops", tone: "escalation", variants: ["troops", "deployment", "병력", "파병"] },
   { id: "drill", ko: "훈련", en: "drill", tone: "escalation", variants: ["drill", "military exercise", "훈련"] },
   { id: "regime-fall", ko: "정권 붕괴", en: "regime fall", tone: "escalation", variants: ["regime fall", "regime collapse", "fall of the regime", "정권 붕괴", "정권이 무너"] },
@@ -256,6 +257,7 @@ export const ISSUE_CUES: Readonly<Record<string, readonly string[]>> = {
   attack: ["피격", "raid", "assault", "공격"],
   missile: ["ballistic", "탄도", "rocket", "로켓", "hypersonic", "극초음속"],
   drone: ["uav", "무인기", "drone"],
+  cyber: ["cyberattack", "cyber attack", "cyber-attack", "hacking", "hacked", "ransomware", "malware", "ddos", "data breach", "bgp", "해킹", "사이버 공격", "사이버공격", "랜섬웨어", "악성코드"],
   nuclear: ["enrich", "우라늄", "원심분리", "iaea", "핵"],
   ceasefire: ["cease-fire", "truce", "정전", "휴전", "armistice"],
   talks: ["negotiat", "협상", "대화", "중재", "mediation"],
@@ -552,6 +554,7 @@ const CHOKEPOINT_CUES = [
 const ESCALATION_ISSUE = [
   "strike", "airstrike", "air strike", "공습", "타격", "missile", "미사일", "ballistic",
   "drone", "드론", "attack", "공격", "invasion", "침공", "blockade", "봉쇄",
+  "cyberattack", "cyber attack", "hacking", "ransomware", "data breach", "해킹", "사이버 공격",
   "airspace", "공역", "notam", "closure", "폐쇄", "sanctions", "제재", "offensive",
   "공세", "military operation", "군사작전", "troops", "병력", "deployment", "파병",
 ];

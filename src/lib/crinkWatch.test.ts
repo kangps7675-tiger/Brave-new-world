@@ -695,3 +695,81 @@ describe("AI 사이버 해킹 — 상황실 사이버 카드·속보수신함 �
     expect(countInboxRowsByTag(rows).cyber).toBe(2);
   });
 });
+
+describe("상황실 지정학·매크로 연관 자산 확장", () => {
+  it("사이버·드론·우라늄·희토류·채권·유동성 자산 칩이 등록되어 있다", () => {
+    const byId = new Map(CRINK_ASSETS.map((a) => [a.id, a]));
+    expect(byId.get("cyber")!.ticker).toBe("CRWD·PANW");
+    expect(byId.get("drone")!.ticker).toBe("AVAV·KTOS·PLTR·RKLB");
+    expect(byId.get("uranium")!.ticker).toBe("CCJ·URA");
+    expect(byId.get("rare-earth")!.ticker).toBe("MP");
+    expect(byId.get("bonds")!.ticker).toBe("TLT·TIP·HYG");
+    expect(byId.get("liquidity")!.ticker).toBe("KRE·GS");
+    for (const id of ["cyber", "drone", "uranium", "rare-earth", "bonds", "liquidity"] as const) {
+      const def = byId.get(id)!;
+      expect(def.labelKo.length, id).toBeGreaterThan(0);
+      expect(def.labelEn.length, id).toBeGreaterThan(0);
+      expect(def.noteKo, id).toContain("함께 보는");
+      expect(issueById(def.issueId), `${id}:${def.issueId}`).toBeTruthy();
+      expect(def.noteKo).not.toMatch(/매수|매도|추천|수혜|유망/);
+    }
+  });
+
+  it("사이버·드론·핵·희토류·유럽 재정 카드에 새 자산 칩이 붙는다", () => {
+    const cards = new Map(CRINK_WATCH_CARDS.map((c) => [c.id, c]));
+    expect(cards.get("cn-ai-cyber")!.assets).toContain("cyber");
+    expect(cards.get("ru-winter-grid")!.assets).toEqual(expect.arrayContaining(["cyber", "drone"]));
+    expect(cards.get("kp-west-sea-gps")!.assets).toContain("drone");
+    expect(cards.get("ir-natanz")!.assets).toContain("uranium");
+    expect(cards.get("kp-yongbyon")!.assets).toContain("uranium");
+    expect(cards.get("ru-novaya-zemlya")!.assets).toContain("uranium");
+    expect(cards.get("cn-export-controls")!.assets).toContain("rare-earth");
+
+    const diplomacy = new Map(CRINK_DIPLOMACY_CARDS.map((c) => [c.id, c]));
+    expect(diplomacy.get("eu-fr-rn-budget")!.assets).toEqual(expect.arrayContaining(["bonds", "liquidity"]));
+    expect(diplomacy.get("eu-mff-defence-split")!.assets).toEqual(expect.arrayContaining(["bonds", "liquidity"]));
+    expect(diplomacy.get("dip-arms-cn-dual")!.assets).toEqual(expect.arrayContaining(["drone", "rare-earth"]));
+    expect(diplomacy.get("dip-arms-prolif")!.assets).toEqual(expect.arrayContaining(["drone", "uranium"]));
+    expect(diplomacy.get("dip-cn-us-2026")!.assets).toContain("rare-earth");
+    expect(diplomacy.get("dip-ir-iaea-2026")!.assets).toContain("uranium");
+  });
+});
+
+describe("상황실 중국 전략기업·전략산업 연관 자산 확장", () => {
+  it("중국 전략기업·원전·조선·전력망·핵심광물 자산 칩이 등록되어 있다", () => {
+    const byId = new Map(CRINK_ASSETS.map((a) => [a.id, a]));
+    expect(byId.get("china-tech")!.ticker).toBe("BABA·BIDU·0700.HK·0981.HK·1211.HK·0883.HK·FXI");
+    expect(byId.get("nuclear-power")!.ticker).toBe("CEG·VST·SMR·BWXT");
+    expect(byId.get("shipbuilding")!.ticker).toBe("HII·329180.KS·042660.KS");
+    expect(byId.get("grid-infra")!.ticker).toBe("GEV·ETN·PWR·VRT");
+    expect(byId.get("critical-minerals")!.ticker).toBe("LNG·ALB·FCX");
+    for (const id of ["china-tech", "nuclear-power", "shipbuilding", "grid-infra", "critical-minerals"] as const) {
+      const def = byId.get(id)!;
+      expect(def.labelKo.length, id).toBeGreaterThan(0);
+      expect(def.labelEn.length, id).toBeGreaterThan(0);
+      expect(def.noteKo, id).toContain("함께 보는");
+      expect(issueById(def.issueId), `${id}:${def.issueId}`).toBeTruthy();
+      expect(def.noteKo).not.toMatch(/매수|매도|추천|수혜|유망/);
+    }
+  });
+
+  it("중국 수출통제·대만·남중국해·핵·전력망 카드에 새 자산 칩이 붙는다", () => {
+    const cards = new Map(CRINK_WATCH_CARDS.map((c) => [c.id, c]));
+    expect(cards.get("cn-export-controls")!.assets).toEqual(
+      expect.arrayContaining(["china-tech", "grid-infra", "critical-minerals", "rare-earth"]),
+    );
+    expect(cards.get("cn-taiwan-strait")!.assets).toContain("china-tech");
+    expect(cards.get("cn-south-china-sea")!.assets).toEqual(expect.arrayContaining(["china-tech", "shipbuilding"]));
+    expect(cards.get("cn-fujian-carrier")!.assets).toEqual(expect.arrayContaining(["china-tech", "shipbuilding"]));
+    expect(cards.get("cn-matsu-cable")!.assets).toEqual(expect.arrayContaining(["shipbuilding", "grid-infra"]));
+    expect(cards.get("ir-natanz")!.assets).toContain("nuclear-power");
+    expect(cards.get("ru-winter-grid")!.assets).toEqual(expect.arrayContaining(["grid-infra", "cyber", "drone"]));
+    expect(cards.get("ru-severodvinsk")!.assets).toContain("shipbuilding");
+    expect(cards.get("ir-kharg")!.assets).toContain("shipbuilding");
+    const diplomacy = new Map(CRINK_DIPLOMACY_CARDS.map((c) => [c.id, c]));
+    expect(diplomacy.get("dip-cn-us-2026")!.assets).toEqual(
+      expect.arrayContaining(["china-tech", "critical-minerals", "rare-earth"]),
+    );
+    expect(diplomacy.get("dip-arms-cn-dual")!.assets).toContain("critical-minerals");
+  });
+});
