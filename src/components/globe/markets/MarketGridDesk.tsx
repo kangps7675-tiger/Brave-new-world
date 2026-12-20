@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DESK_HAIRLINE, DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
+import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -202,6 +203,9 @@ export function MarketAssetGridView({
                     lang={lang}
                     onOpenBreaking={() => onSelect?.(expandedRow.symbol)}
                   />
+                  <div className={`border-t ${DESK_HAIRLINE} px-3 pb-2.5 pt-2`}>
+                    <SecFinancialsSection ticker={expandedRow.symbol} lang={lang} />
+                  </div>
                 </div>
               ) : null}
             </div>
