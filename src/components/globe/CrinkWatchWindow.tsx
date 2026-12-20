@@ -70,6 +70,9 @@ import {
 } from "@/lib/crinkWatch";
 import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
 import { PreConflictRadar } from "./PreConflictRadar";
+import { AllianceGreyzoneStrip } from "./AllianceGreyzoneStrip";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
+import type { KalshiMarket } from "@/lib/kalshi/types";
 import { VolFuturesContrastPanel } from "./markets/VolFuturesContrastPanel";
 import { usePreConflictConvergence } from "./hooks/usePreConflictConvergence";
 import {
@@ -124,6 +127,10 @@ export type CrinkWatchWindowProps = {
   lang: LabelLanguage;
   news?: readonly NewsStreamItem[] | null;
   quakes?: readonly UsgsQuakeRow[] | null;
+  /** 회색지대·동맹 조약 스트립의 관련 Polymarket 마켓 링크용 — 화면이 이미 들고 있는 목록만 */
+  polymarketMarkets?: readonly PolymarketMarket[] | null;
+  /** 같은 스트립의 관련 Kalshi 마켓 링크용 — 보유 시에만 */
+  kalshiMarkets?: readonly KalshiMarket[] | null;
   now?: number;
   onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
   onShowRange?: (request: CrinkRangeRequest) => void;
@@ -1080,6 +1087,8 @@ export function CrinkWatchWindow({
   lang,
   news,
   quakes,
+  polymarketMarkets,
+  kalshiMarkets,
   now,
   onFlyTo,
   onShowRange,
@@ -1594,6 +1603,15 @@ export function CrinkWatchWindow({
         {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 화약고 레이더 바로 아래 */}
         <div className="mb-3" data-crink-volfut>
           <VolFuturesContrastPanel lang={lang} />
+        </div>
+        {/* 회색지대 드론·영공 침범 & NATO 4·5조·동맹 조약 공식 발동·완화 신호 — 독립 스트립 */}
+        <div className="mb-3" data-crink-alliance-greyzone>
+          <AllianceGreyzoneStrip
+            en={en}
+            news={news ?? null}
+            polymarketMarkets={polymarketMarkets ?? null}
+            kalshiMarkets={kalshiMarkets ?? null}
+          />
         </div>
         {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
         <section data-crink-digest="summary" className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">

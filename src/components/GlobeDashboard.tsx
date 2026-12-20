@@ -194,6 +194,7 @@ import { missileSpecById } from "@/lib/crinkWatch";
 import { GpsJamDeltaCard } from "@/components/globe/GpsJamDeltaCard";
 import type { MoverNews } from "@/lib/marketMovers";
 import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
+import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { bannerMarketFor } from "@/lib/flashBanner";
 import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { DEEP_REPORT_OPEN_EVENT, openDeepReport, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
@@ -938,6 +939,8 @@ export function GlobeDashboard({
   /** 감시 창의 「지구본에 사거리 띄우기」가 올린 발사 거점·탄종 */
   const [crinkRangeRequest, setCrinkRangeRequest] = useState<CrinkRangeRequest | null>(null);
   const crinkQuakes = useCrinkQuakes(crinkWatchOpen);
+  /** 상황실 회색지대·동맹 조약 스트립의 관련 Kalshi 마켓 링크 — 창을 열 때만 받는다(10분 서버 캐시) */
+  const crinkKalshi = useKalshiFeed({ active: crinkWatchOpen });
   /** HUD 숨기기 — 지구본만 남기고 화면 UI를 감춘다 (H 키 또는 왼쪽 아래 눈 단추) */
   const [hudHidden, setHudHidden] = useState(false);
   /** 768px 미만 — 첫 화면을 지구본 대신 사건 카드 피드로 (폰은 MobileHomeView의 첫 탭) */
@@ -3033,7 +3036,7 @@ export function GlobeDashboard({
    * 수신함 속보 ↔ 예측 마켓 연결. 수신함이 떠 있을 때만 목록을 받는다.
    * 붙은 속보는 수신함 맨 위로 올라가고, 카드에 「Polymarket 42%」 딱지가 붙는다.
    */
-  const deskMarketLinks = usePolymarketNewsLinks(deskItems, { enabled: deskInboxShown });
+  const deskMarketLinks = usePolymarketNewsLinks(deskItems, { enabled: deskInboxShown || crinkWatchOpen });
 
   /** 딱지 아래 줄 — 그 마켓 보고서를 연다(사건 파일의 「추이 보기」와 같은 길) */
   const openDeskMarket = useCallback((marketId: string) => {
@@ -9072,6 +9075,8 @@ export function GlobeDashboard({
             lang={labelLanguage}
             news={deskNewsPool}
             quakes={crinkQuakes.quakes}
+            polymarketMarkets={deskMarketLinks.markets}
+            kalshiMarkets={crinkKalshi.markets}
             onFlyTo={(lat, lng, altitude) => {
               unifiedFlyTo(lat, lng, altitude ?? 0.6);
               setCrinkWatchOpen(false);
