@@ -428,7 +428,7 @@ export function SoundEffectsBridge({
 }: SoundEffectsBridgeProps) {
   const { play, setAmbient, stopAmbient, setCameraAltitude, canPlay, soundEnabled } = useSoundStream();
 
-  // 신규 고래($50K+) 최초 포착 비프 — 음소거 중에는 폴링하지 않고, 첫 응답은 기준선으로만 쓴다
+  // 신규 고래($50K+) 최초 포착 비프 — 음소거·랜딩 중에는 폴링하지 않고, 첫 응답은 기준선으로만 쓴다
   useWhaleIntakeBeep(soundEnabled);
 
   const primedRef = useRef(false);

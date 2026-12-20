@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { useDialog } from "@/hooks/useDialog";
 import { setLandingCurtainActive } from "@/lib/landingCurtainState";
+import { holdLandingSound } from "@/lib/landingSoundGate";
 import { z } from "@/lib/uiStack";
 import { readLangChoiceDone } from "@/components/globe/formatters";
 import { loadLayerPrefs } from "@/lib/layerPrefs";
@@ -133,10 +134,14 @@ export function LandingCurtain({
   /** 걷힘 애니메이션은 한 번만 시작한다 — 재렌더가 되감아 랜딩을 되살리지 못하게. */
   const liftStartedRef = useRef(false);
   const liftedReportedRef = useRef(false);
-  // 막이 떠 있는 동안 속보 팝업·타전음을 막는다 (막이 언마운트되면 풀린다)
+  // 막이 떠 있는 동안 속보 팝업·타전음·본 지구본 소리를 막는다 (막이 언마운트되면 풀린다)
   useLayoutEffect(() => {
     setLandingCurtainActive(true);
-    return () => setLandingCurtainActive(false);
+    const releaseSound = holdLandingSound();
+    return () => {
+      setLandingCurtainActive(false);
+      releaseSound();
+    };
   }, []);
   const onLiftedRef = useRef(onLifted);
   onLiftedRef.current = onLifted;

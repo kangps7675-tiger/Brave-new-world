@@ -9,6 +9,7 @@ import {
   whaleAlertKeys,
 } from "@/lib/tacticalIntake";
 import { playNewIntakeBeep } from "@/lib/tacticalSounds";
+import { useLandingSoundSuspended } from "@/lib/landingSoundGate";
 
 /** 신규 $50K+ 고래 체결 폴링 간격 — tape 라우트 캐시(30초)보다 길게 잡아 서버를 두 번 찌르지 않는다 */
 export const WHALE_INTAKE_POLL_MS = 60_000;
@@ -26,8 +27,10 @@ export const WHALE_INTAKE_URL = `/api/polymarket/tape?min=${WHALE_ALERT_MIN_USD}
  * 음소거 중에는 아예 폴링하지 않는다 — 소리가 꺼져 있으면 테이프를 다시 읽을 이유가 없다.
  */
 export function useWhaleIntakeBeep(enabled: boolean): void {
+  /** 랜딩(언어 게이트·소개 막)이 떠 있는 동안에는 아예 폴링하지 않는다 */
+  const landingSuspended = useLandingSoundSuspended();
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled || landingSuspended) return undefined;
     if (typeof window === "undefined") return undefined;
     const tracker = createNewIntakeTracker();
     let cancelled = false;
@@ -52,5 +55,5 @@ export function useWhaleIntakeBeep(enabled: boolean): void {
       window.clearTimeout(firstTimer);
       stop();
     };
-  }, [enabled]);
+  }, [enabled, landingSuspended]);
 }

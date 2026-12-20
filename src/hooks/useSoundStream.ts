@@ -17,6 +17,7 @@ import {
 } from "@/lib/soundPrefs";
 import { isZoomScaledSound, scaledSoundVolume } from "@/lib/soundDistanceScale";
 import { isWarCombatSound } from "@/lib/warSoundPolicy";
+import { isLandingSoundSuspended, useLandingSoundSuspended } from "@/lib/landingSoundGate";
 
 /** 로컬/스트림 URL — 캐시 버스팅으로 예전 개짖음 MP3 무효화 */
 const AUDIO_URL_BUST = "v19-morse-553739-dark";
@@ -148,6 +149,8 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
   const unlockedRef = useRef(false);
   const enabledOptRef = useRef(enabledOpt);
   const playGenRef = useRef(0);
+  /** 랜딩(언어 게이트·소개 막)이 떠 있는 동안 — 본 지구본 소리를 통째로 막는다 */
+  const landingSuspended = useLandingSoundSuspended();
 
   enabledOptRef.current = enabledOpt;
 
@@ -170,9 +173,15 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
       enabledOptRef.current &&
       soundEnabledRef.current &&
       unlockedRef.current &&
+      !isLandingSoundSuspended() &&
       gen === playGenRef.current
     );
   }, []);
+
+  // 랜딩이 열리면 이미 나고 있던 소리(앰비언트·모스·틱)까지 바로 끊는다
+  useEffect(() => {
+    if (landingSuspended) hardStopAll();
+  }, [landingSuspended, hardStopAll]);
 
   useEffect(() => {
     const initial = readSoundEnabled();
@@ -227,7 +236,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
     [hardStopAll],
   );
 
-  const canPlay = enabledOpt && soundEnabled && unlocked;
+  const canPlay = enabledOpt && soundEnabled && unlocked && !landingSuspended;
 
   const setCameraAltitude = useCallback((altitude: number | null | undefined) => {
     if (typeof altitude === "number" && Number.isFinite(altitude)) {
@@ -246,6 +255,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
 
   const play = useCallback(
     async (eventId: AudioEventId, playOpts?: PlaySoundOptions) => {
+      if (isLandingSoundSuspended()) return;
       if (!enabledOptRef.current || !soundEnabledRef.current || !unlockedRef.current) return;
       if (isWarCombatSound(eventId)) return;
       const gen = playGenRef.current;
@@ -417,6 +427,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
 
   const playBgm = useCallback(
     async (eventId: AudioEventId) => {
+      if (isLandingSoundSuspended()) return;
       if (!enabledOptRef.current || !soundEnabledRef.current || !unlockedRef.current) return;
       const gen = playGenRef.current;
       const def = AUDIO_MANIFEST[eventId] as AudioEventDef | undefined;
@@ -477,5 +488,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
     soundEnabled,
     setSoundEnabled,
     canPlay,
+    /** 랜딩이 소리를 막고 있는가 — 폴링 훅이 같이 쉬게 한다 */
+    suspended: landingSuspended,
   };
 }
