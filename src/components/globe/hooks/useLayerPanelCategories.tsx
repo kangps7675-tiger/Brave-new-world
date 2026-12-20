@@ -22,6 +22,7 @@ import type { VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAi
 import { localizeNewfeedsThreatLabel } from "@/lib/newfeedsI18n";
 import { isClientNeptunEnabled } from "@/lib/runtimeConfig.client";
 import { TELEGRAM_CHANNEL_COUNT } from "@/lib/telegramAlerts";
+import { STRATEGIC_NUCLEAR_SITES } from "@/data/strategicNuclearSites";
 import { SANCTIONS_ENTITY_SUMMARY } from "@/data/sourceCatalog";
 import {
   conflictEventsReplaceLegacy,
@@ -307,6 +308,8 @@ export type UseLayerPanelCategoriesArgs = {
   setShowMissileTestSites: (v: boolean) => void;
   showMissileSiloFields: boolean;
   setShowMissileSiloFields: (v: boolean) => void;
+  showStrategicNuclearSites: boolean;
+  setShowStrategicNuclearSites: (v: boolean) => void;
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
@@ -521,6 +524,8 @@ export function useLayerPanelCategories({
   showResources,
   showNuclearSites,
   showNuclearStockpiles,
+  showStrategicNuclearSites,
+  setShowStrategicNuclearSites,
   setShowResources,
   setShowNuclearSites,
   setShowNuclearStockpiles,
@@ -2167,6 +2172,17 @@ export function useLayerPanelCategories({
             ],
           },
           {
+            id: "strategic-nuclear-sites",
+            label: "전략 핵시설 (군사)",
+            detail: showStrategicNuclearSites
+              ? `시설 ${STRATEGIC_NUCLEAR_SITES.length}곳 · 10개국 · 검은 원·검은 별`
+              : "꺼짐 · 농축·재처리·탄두·SSBN·ICBM·실험장",
+            checked: layerPrefs.showStrategicNuclearSites,
+            onChange: setShowStrategicNuclearSites,
+            accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
             /** 국가별 탄두 수 — 사건이 아니라 배경 지표라 기본 OFF (#502) */
             id: "nuclear-stockpiles",
             label: "핵탄두 보유량",
@@ -2365,6 +2381,7 @@ export function useLayerPanelCategories({
             showStrategicMissileBases: enabled,
             showMissileTestSites: enabled,
             showMissileSiloFields: enabled,
+            showStrategicNuclearSites: enabled,
             showMilitaryActivity: enabled,
             showIntelHotspots: enabled,
             ...(isEconomyViewer
@@ -2623,6 +2640,7 @@ export function useLayerPanelCategories({
     lpg(showStrategicMissileBases, false),
     lpg(showMissileTestSites, false),
     lpg(showMissileSiloFields, false),
+    lpg(showStrategicNuclearSites, false),
     lpg(visibleMissileSiloFields, []),
     lpg(showNuclearSites, false),
     lpg(showOilPipelines, false),

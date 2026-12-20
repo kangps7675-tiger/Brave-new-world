@@ -34,6 +34,15 @@ import {
   GroundInfraLayers,
 } from "@/components/globe/GroundInfraLayers";
 import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
+import {
+  createStrategicNuclearMarkerElement,
+  isDuplicateOfStrategicNuclearSite,
+  strategicNuclearGroundFacilities,
+} from "@/lib/strategicNuclearSites";
+import {
+  STRATEGIC_NUCLEAR_SITES,
+  type StrategicNuclearSite,
+} from "@/data/strategicNuclearSites";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { createPingTracker, PING_BATCH_MAX, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import { getFlashAlertState, subscribeFlashAlert } from "@/lib/flashAlert";
@@ -632,6 +641,8 @@ export interface MapGlobeViewProps {
   /** 지구본 둘레의 해와 달(장식). 기본 켜짐 */
   showCelestial?: boolean;
   showStrikeFlash?: boolean;
+  /** 군사 목적 전략 핵시설 — 검은 원·검은 별 마커 + 검은 3D 매스 + 배선 연동 */
+  showStrategicNuclearSites?: boolean;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -802,6 +813,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const ultraLite = Boolean(props.ultraLite);
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
+  const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -892,6 +904,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [selectedGroundFacilityId, setSelectedGroundFacilityId] = useState<string | null>(null);
   /** 선택한 전략시설 좌표 — 줌 6.5~8.9에서도 이 시설 반경의 4축 배선망을 즉시 조회한다 */
   const [groundFocus, setGroundFocus] = useState<{ lat: number; lng: number } | null>(null);
+  /**
+   * 전략 핵시설 마커 클릭 — 같은 시설의 3D 매스·배선을 선택 상태로 올리고,
+   * OSM 실제 건물이 보이는 줌(11.5~14)까지 날아간다. 선택되면 useGroundInfraData가
+   * 그 좌표 반경의 4축 배선망을 즉시 조회해 하이라이트한다.
+   */
+  const handleSelectStrategicNuclearSite = useCallback((site: StrategicNuclearSite) => {
+    setSelectedGroundFacilityId(`snuc:${site.id}`);
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const targetZoom = Math.max(11.5, Math.min(14, map.getZoom()));
+    map.flyTo({ center: [site.lng, site.lat], zoom: targetZoom, duration: 900, essential: true });
+  }, []);
   /** 지상 시설 3D 자료(파이프라인·OSM 인프라·열점)를 받을 화면 중심 — moveend 때만 갱신 */
   const [groundCenter, setGroundCenter] = useState<{ lat: number; lng: number } | null>(null);
   /** onMove는 프레임마다 오므로 zoom→GeoJSON 재빌드는 idle 시에만 */
@@ -1839,15 +1863,28 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     return Array.isArray(raw) ? raw : EMPTY_GROUND_ANOMALIES;
   }, [props.energyAnomalies]);
 
-  /** 정적 시설 + 뷰포트 비미국 군사기지(정적 목록과 3km 안 중복은 버림) */
+  /** 군사 목적 전략 핵시설 — 토글 ON일 때만 3D 목록에 더한다 */
+  const strategicNuclearFacilities = useMemo<GroundFacility[]>(
+    () => (showStrategicNuclearSites ? [...strategicNuclearGroundFacilities()] : []),
+    [showStrategicNuclearSites],
+  );
+
+  /**
+   * 정적 시설 + 뷰포트 비미국 군사기지(정적 목록과 3km 안 중복은 버림) + 전략 핵시설.
+   * 전략 핵시설 토글이 ON이면 같은 자리(2.5km 안)의 기존 시설은 걸러 3D 블록이 겹치지 않게 한다.
+   */
   const groundFacilitiesAll = useMemo<GroundFacility[]>(() => {
+    const base = showStrategicNuclearSites
+      ? GROUND_FACILITIES.filter((f) => !isDuplicateOfStrategicNuclearSite(f))
+      : GROUND_FACILITIES;
     const dynamic = groundInfra.militaryFacilities;
-    if (dynamic.length === 0) return [...GROUND_FACILITIES];
     const extra = dynamic.filter(
-      (d) => !GROUND_FACILITIES.some((s) => haversineKm(s.lat, s.lng, d.lat, d.lng) <= 3),
+      (d) =>
+        !GROUND_FACILITIES.some((s) => haversineKm(s.lat, s.lng, d.lat, d.lng) <= 3) &&
+        !(showStrategicNuclearSites && isDuplicateOfStrategicNuclearSite(d)),
     );
-    return [...GROUND_FACILITIES, ...extra];
-  }, [groundInfra.militaryFacilities]);
+    return [...base, ...extra, ...strategicNuclearFacilities];
+  }, [groundInfra.militaryFacilities, showStrategicNuclearSites, strategicNuclearFacilities]);
 
   /** 실제 이상·타격·열점 신호 → 시설별 경고(없으면 맵에 아예 없다) */
   const groundSignals = useMemo(
@@ -3817,6 +3854,46 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bearingMarkerIndices, htmlElement, basemapMode, uiLang, htmlMarkerBearing]);
 
+  /** 전략 핵시설 — 검은 원 + 검은 별 마커 (토글 ON · 일반 모드에서만) */
+  const strategicNuclearMarkerNodes = useMemo(() => {
+    if (!showStrategicNuclearSites || ultraLite) return null;
+    return STRATEGIC_NUCLEAR_SITES.map((site) => {
+      const facilityId = `snuc:${site.id}`;
+      const selected = selectedGroundFacilityId === facilityId;
+      const sig = `${site.id}|${uiLang}|${selected ? "1" : "0"}`;
+      return (
+        <Marker
+          key={`strategic-nuclear-${site.id}`}
+          longitude={site.lng}
+          latitude={site.lat}
+          anchor="center"
+          opacityWhenCovered={0}
+        >
+          <div
+            ref={(node) => {
+              if (!node) return;
+              if (node.dataset.markerSig === sig && node.childElementCount > 0) return;
+              node.replaceChildren();
+              node.appendChild(
+                createStrategicNuclearMarkerElement(site, uiLang, {
+                  selected,
+                  onClick: handleSelectStrategicNuclearSite,
+                }),
+              );
+              node.dataset.markerSig = sig;
+            }}
+          />
+        </Marker>
+      );
+    });
+  }, [
+    showStrategicNuclearSites,
+    ultraLite,
+    uiLang,
+    selectedGroundFacilityId,
+    handleSelectStrategicNuclearSite,
+  ]);
+
   /** entryOrbitCamera 와 동일 — 맵 마운트·configureGlobe 사이 카메라 점프 방지 */
   const initialCamera = globeViewToMapLibre(entryOrbitCamera());
 
@@ -5546,6 +5623,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         />
         {htmlMarkerNodes}
         {bearingHtmlMarkerNodes}
+        {strategicNuclearMarkerNodes}
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
       </Map>

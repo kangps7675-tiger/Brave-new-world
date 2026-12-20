@@ -21,6 +21,7 @@ import {
   groundFacilitySelectedFilter,
   GROUND_FACILITY_MAX_ZOOM,
   GROUND_FACILITY_MIN_ZOOM,
+  GROUND_STRATEGIC_NUCLEAR_OUTLINE,
 } from "@/lib/groundFacilities3d";
 import {
   GROUND_WIRING_AXIS_COLOR,
@@ -124,6 +125,19 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
               "fill-extrusion-height": groundFacilityHeightExpression(),
               "fill-extrusion-base": ["get", "baseM"],
               "fill-extrusion-opacity": 0.5,
+            }}
+          />
+          {/* 군사 목적 전략 핵시설 — 검은 3D 매스의 바닥 윤곽 (어두운 지구본 위 가독성) */}
+          <LooseLayer
+            id="ground-facility-strategic-outline"
+            type="line"
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            maxzoom={GROUND_FACILITY_MAX_ZOOM}
+            filter={["==", ["get", "strategic"], 1]}
+            paint={{
+              "line-color": GROUND_STRATEGIC_NUCLEAR_OUTLINE,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 0.8, 12, 1.6],
+              "line-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0.75, 13.5, 0.15],
             }}
           />
         </Source>

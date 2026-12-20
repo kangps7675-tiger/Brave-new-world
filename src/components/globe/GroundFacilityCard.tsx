@@ -188,6 +188,56 @@ export function GroundFacilityCard({
         {lang === "en" ? "Facility source" : "시설 출처"}: {facility.source} · {lang === "en" ? "coordinates snapshot 2026-12-20" : "좌표·분류 스냅샷 2026-12-20"}
       </p>
 
+      {/* ── 군사 목적 전략 핵시설 메타 — 공개 출처·역할·좌표 정밀도·지진파 감시 연결 ── */}
+      {facility.strategicNuclear ? (
+        <section
+          data-testid="ground-facility-strategic-nuclear"
+          className="mt-2 rounded-[2px] border border-white/15 bg-white/[0.04] px-2 py-1.5"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-white/30 bg-black px-1.5 py-0.5 font-mono text-micro font-semibold uppercase tracking-wider text-white">
+              <span aria-hidden className="inline-block h-2 w-2 rounded-full border border-white/80 bg-black" />
+              {lang === "en" ? "Strategic nuclear" : "전략 핵시설"}
+            </span>
+            <span className="font-mono text-micro text-white/65">
+              {lang === "en" ? facility.strategicNuclear.countryEn : facility.strategicNuclear.countryKo}
+            </span>
+          </div>
+          <p className="mt-1 text-meta leading-snug text-white/90">
+            <span className="text-white/50">{lang === "en" ? "Role" : "역할"} · </span>
+            {lang === "en" ? facility.strategicNuclear.roleEn : facility.strategicNuclear.roleKo}
+          </p>
+          <p className="mt-0.5 text-micro text-white/50">
+            {lang === "en" ? "Coord. source" : "좌표 확인"}: {facility.strategicNuclear.coordSource}
+            {facility.strategicNuclear.precisionKm
+              ? ` · ±${facility.strategicNuclear.precisionKm}km`
+              : ""}
+          </p>
+          <p className="mt-0.5 text-micro text-white/55">
+            <a
+              href={facility.strategicNuclear.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-white/40 underline-offset-2 hover:text-white"
+            >
+              {lang === "en" ? "Open public source" : "공개 출처 열기"} ↗
+            </a>
+          </p>
+          {facility.strategicNuclear.seismicWatchId ? (
+            <p className="mt-1 text-micro leading-snug text-white/60">
+              {lang === "en"
+                ? "USGS shallow-seismic watch target (nuclear-site-seismic) — shares the same coordinates."
+                : "USGS 천발 지진파 감시 대상(nuclear-site-seismic)과 같은 좌표 · 지진이 잡히면 관측 신호만 표시(핵실험 단정 안 함)"}
+            </p>
+          ) : null}
+          <p className="mt-1 text-micro leading-relaxed text-white/40">
+            {lang === "en"
+              ? "Verified public-source sites only · weapon presence and operating status follow open sources, not live confirmation"
+              : "공개 출처로 확인된 시설만 수록 · 무기 배치·가동 상태는 공개 자료 기준이며 실시간 확인 아님"}
+          </p>
+        </section>
+      ) : null}
+
       {/* ── 실제 감지된 이상·타격 근거 ── */}
       <section className="mt-2.5 border-t border-white/10 pt-2">
         <h3 className="font-mono text-micro font-semibold uppercase tracking-wider text-white/60">

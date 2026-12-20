@@ -50,6 +50,23 @@ export type GroundFacility = {
   strikeFacilityIds?: readonly string[];
   /** 자료 출처 한 줄 */
   source: string;
+  /**
+   * 군사 목적 전략 핵시설(`data/strategicNuclearSites`) 메타데이터.
+   * 일반 원전·에너지 시설에는 없다.
+   */
+  strategicNuclear?: {
+    siteId: string;
+    roles: readonly import("@/data/strategicNuclearSites").StrategicNuclearRole[];
+    roleKo: string;
+    roleEn: string;
+    countryKo: string;
+    countryEn: string;
+    sourceUrl: string;
+    precisionKm?: number;
+    coordSource: string;
+    /** 기존 USGS 천발 지진파(`nuclear-site-seismic`) 감시 목록과 같은 id이면 그 id */
+    seismicWatchId: string | null;
+  };
 };
 
 export const GROUND_FACILITY_KIND_LABEL: Record<GroundFacilityKind, { ko: string; en: string }> = {
