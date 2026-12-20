@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { SecFinancialsDialog } from "@/components/globe/markets/SecFinancialsPanel";
+import { isSecFinancialsEligibleTicker } from "@/lib/secFinancials";
 import {
   formatTickerChangePercent,
   formatTickerPrice,
@@ -247,6 +250,7 @@ function MarketCard({
 }) {
   const tone = tickerChangeTone(item.changePercent);
   const name = tickerDisplayName(item.symbol, lang);
+  const [secOpen, setSecOpen] = useState(false);
 
   return (
     <div
@@ -293,6 +297,17 @@ function MarketCard({
           {formatTickerPrice(item.price)}
         </span>
         <div className="flex shrink-0 items-center gap-2">
+          {isSecFinancialsEligibleTicker(item.symbol) ? (
+            <button
+              type="button"
+              onClick={() => setSecOpen(true)}
+              data-sec-financials-open={item.symbol}
+              aria-haspopup="dialog"
+              className="shrink-0 rounded border border-emerald-400/30 px-1.5 py-0.5 text-micro font-medium text-emerald-200/90 transition hover:border-emerald-300/60 hover:text-emerald-100"
+            >
+              {lang === "en" ? "SEC financials" : "SEC 재무 요약"}
+            </button>
+          ) : null}
           <a
             href={yahooQuoteUrl(item.symbol)}
             target="_blank"
@@ -314,6 +329,12 @@ function MarketCard({
         </div>
       </div>
       <MarketCardNewsDropdown picks={relatedNews} lang={lang} />
+      {secOpen && typeof document !== "undefined"
+        ? createPortal(
+            <SecFinancialsDialog ticker={item.symbol} lang={lang} onClose={() => setSecOpen(false)} />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

@@ -43,6 +43,10 @@ export const CDN_CACHE = {
   newfeeds: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
   /** Yahoo 증시 티커 ~15min poll */
   stock: { sMaxAge: 300, swr: 600 } satisfies PublicCacheOpts,
+  /** SEC EDGAR 공식 재무 요약 — 공시는 하루 단위로만 바뀐다, CDN 6시간·12시간 */
+  secFinancials: { sMaxAge: 6 * 3600, swr: 12 * 3600 } satisfies PublicCacheOpts,
+  /** 기업 뉴스 RSS — 30분 서버 캐시와 맞춰 CDN 15분·30분 */
+  companyNews: { sMaxAge: 15 * 60, swr: 30 * 60 } satisfies PublicCacheOpts,
   /** 주요국 금리 · FRED 일간/월간 */
   sovereignRates: { sMaxAge: 900, swr: 1800 } satisfies PublicCacheOpts,
   /** SOTW / world-stats */

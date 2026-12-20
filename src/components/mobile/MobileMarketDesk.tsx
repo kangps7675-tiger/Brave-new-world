@@ -19,6 +19,7 @@ import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
 import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
+import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
 import { useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { useTr } from "@/hooks/useTr";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -343,6 +344,11 @@ function MobileAssetRow({
         </span>
       </button>
       {expanded ? <TickerOrderbookChartPanel row={row} lang={lang} /> : null}
+      {expanded ? (
+        <div className="border-t border-cv-termLine/50 px-2.5 pb-2 pt-1.5">
+          <SecFinancialsSection ticker={row.symbol} lang={lang} />
+        </div>
+      ) : null}
     </li>
   );
 }

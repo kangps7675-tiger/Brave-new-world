@@ -2,6 +2,7 @@
 
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
+import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
 import { useDialog } from "@/hooks/useDialog";
 import {
   deepReportTargetForAsset,
@@ -177,6 +178,8 @@ export function AssetDetailCard({
               </p>
             </section>
           )}
+
+          <SecFinancialsSection ticker={row.symbol} lang={lang} />
 
           <TickerOrderbookChartPanel
             row={row}
