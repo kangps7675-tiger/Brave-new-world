@@ -19,6 +19,11 @@ export type MediaOwnership =
 export type MediaEntry = {
   name: string;
   hosts: string[];
+  /**
+   * Google News 중계(news.google.com)처럼 원문 도메인이 가려질 때 발행처 이름으로 찾기 위한 별칭.
+   * 예: "NHK WORLD-JAPAN", "조선일보", "The Chosun Daily".
+   */
+  aliases?: string[];
   /** ISO 3166-1 alpha-2(소문자). 국제 매체는 null. */
   country: string | null;
   ownership: MediaOwnership;
@@ -26,8 +31,16 @@ export type MediaEntry = {
   note?: string;
 };
 
-const e = (name: string, hosts: string[], country: string | null, ownership: MediaOwnership, tier: MediaTrustTier, note?: string): MediaEntry => ({
-  name, hosts, country, ownership, tier, ...(note ? { note } : {}),
+const e = (
+  name: string,
+  hosts: string[],
+  country: string | null,
+  ownership: MediaOwnership,
+  tier: MediaTrustTier,
+  note?: string,
+  aliases?: string[],
+): MediaEntry => ({
+  name, hosts, country, ownership, tier, ...(note ? { note } : {}), ...(aliases ? { aliases } : {}),
 });
 
 export const MEDIA_REGISTRY: readonly MediaEntry[] = [
@@ -39,7 +52,9 @@ export const MEDIA_REGISTRY: readonly MediaEntry[] = [
   e("EFE", ["efe.com"], "es", "wire", 1),
   e("ANSA", ["ansa.it"], "it", "wire", 1),
   e("PTI", ["ptinews.com"], "in", "wire", 1),
-  e("Yonhap", ["yna.co.kr", "yonhapnews.co.kr", "yonhapnews.net"], "kr", "wire", 1, "국가기간통신사이나 편집 독립 인정"),
+  e("Yonhap", ["yna.co.kr", "yonhapnews.co.kr", "yonhapnews.net", "yonhapnewstv.co.kr"], "kr", "wire", 1, "국가기간통신사이나 편집 독립 인정", ["연합뉴스", "연합뉴스TV", "Yonhap News", "Yonhap News Agency", "Yonhap News TV"]),
+  e("Newsis", ["newsis.com"], "kr", "wire", 1, "민영 뉴스 통신사", ["뉴시스", "Newsis Korea"]),
+  e("News1", ["news1.kr"], "kr", "wire", 1, "민영 뉴스 통신사", ["뉴스1", "News1 Korea"]),
   e("Kyodo", ["kyodonews.net", "kyodonews.jp"], "jp", "wire", 1),
   e("Jiji", ["jiji.com"], "jp", "wire", 1),
   // 민간 독립 언론
@@ -59,8 +74,28 @@ export const MEDIA_REGISTRY: readonly MediaEntry[] = [
   e("SCMP", ["scmp.com"], "hk", "independent", 2, "알리바바 소유"),
   // 공영(편집 독립 제도)
   e("BBC", ["bbc.com", "bbc.co.uk"], "gb", "public", 1),
-  e("NHK", ["nhk.or.jp"], "jp", "public", 1),
+  e("NHK", ["nhk.or.jp"], "jp", "public", 1, "Google News 발행처 표기(NHK WORLD · NHK WORLD-JAPAN · NHK NEWS WEB)도 같은 매체로 본다", ["NHK WORLD", "NHK WORLD-JAPAN", "NHK NEWS WEB", "NHKニュース", "NHK 뉴스"]),
   e("Deutsche Welle", ["dw.com"], "de", "public", 1, "정부 재원, 법으로 편집 독립 규정"),
+  e("KBS", ["kbs.co.kr"], "kr", "public", 1, "공영방송(법정 편집 독립). 정권별 편향·인사 개입 논란은 있음", ["KBS News", "KBS World", "KBS 뉴스", "KBS뉴스", "Korean Broadcasting System"]),
+  e("MBC", ["imbc.com", "mbc.co.kr"], "kr", "public", 1, "공영방송(방송문화진흥회 대주주). 정권별 편향 논란은 있음", ["MBC News", "MBC 뉴스", "MBC뉴스", "Munhwa Broadcasting Corporation", "문화방송"]),
+  // 한국 주요 언론 — Google News 중계(news.google.com)는 원문 도메인이 가려져 발행처 이름(publisher)만 남는다.
+  // 2026-12-20: 이름만으로 매체를 못 찾아 정상 언론이 미확인(outletVetted=false)으로 떨어지던 문제를 고친다.
+  // 등급 기준은 위와 같다 — 방송·통신은 편집 독립 구조가 확인돼 1등급, 종합·경제 일간지는 편향 논란으로 2등급.
+  e("YTN", ["ytn.co.kr"], "kr", "independent", 1, "24시간 뉴스 전문 채널", ["YTN News", "YTN 뉴스", "YTN뉴스"]),
+  e("SBS", ["sbs.co.kr"], "kr", "independent", 1, "민영 지상파 방송", ["SBS News", "SBS 뉴스", "SBS뉴스", "Seoul Broadcasting System"]),
+  e("Chosun Ilbo", ["chosun.com", "chosunbiz.com"], "kr", "independent", 2, "종합일간지 — 보수 논조 편향 논란. 영문판 The Chosun Daily 포함", ["조선일보", "조선닷컴", "조선비즈", "ChosunBiz", "The Chosun Ilbo", "Chosun Daily", "The Chosun Daily"]),
+  e("JoongAng Ilbo", ["joongang.co.kr", "joins.com", "koreajoongangdaily.com"], "kr", "independent", 2, "종합일간지 — 편향 논란. 영문판 Korea JoongAng Daily 포함", ["중앙일보", "JoongAng Daily", "Korea JoongAng Daily", "The Korea JoongAng Daily"]),
+  e("The Dong-A Ilbo", ["donga.com"], "kr", "independent", 2, "종합일간지 — 편향 논란", ["동아일보", "Dong-A Ilbo", "DongA Ilbo", "The DongA Ilbo"]),
+  e("The Hankyoreh", ["hani.co.kr"], "kr", "independent", 2, "종합일간지 — 진보 논조 편향 논란", ["한겨레", "한겨레신문", "Hankyoreh"]),
+  e("Kyunghyang Shinmun", ["khan.co.kr"], "kr", "independent", 2, "종합일간지 — 진보 논조 편향 논란", ["경향신문", "The Kyunghyang Shinmun"]),
+  e("The Korea Times", ["koreatimes.co.kr"], "kr", "independent", 2, "영자 일간지 — 편향 논란", ["코리아타임스", "Korea Times"]),
+  e("The Korea Herald", ["koreaherald.com"], "kr", "independent", 2, "영자 일간지 — 편향 논란", ["코리아헤럴드", "Korea Herald"]),
+  e("Maeil Business Newspaper", ["mk.co.kr", "pulsenews.co.kr"], "kr", "independent", 2, "경제 일간지 — 편향 논란. 영문판 Pulse 포함", ["매일경제", "매일경제신문", "Maeil Business", "Maeil Business News Korea", "Pulse by Maeil"]),
+  e("The Korea Economic Daily", ["hankyung.com", "kedglobal.com"], "kr", "independent", 2, "경제 일간지 — 편향 논란. 영문판 KED Global 포함", ["한국경제", "한국경제신문", "Korea Economic Daily", "KED Global", "KEDGlobal"]),
+  e("JTBC", ["jtbc.co.kr"], "kr", "independent", 2, "종합편성채널 — 편향 논란", ["JTBC News", "JTBC 뉴스", "JTBC뉴스"]),
+  e("Hankook Ilbo", ["hankookilbo.com"], "kr", "independent", 2, "종합일간지 — 편향 논란", ["한국일보", "The Hankook Ilbo"]),
+  e("Seoul Shinmun", ["seoul.co.kr"], "kr", "independent", 2, "종합일간지 — 편향 논란", ["서울신문", "The Seoul Shinmun"]),
+  e("Kookmin Ilbo", ["kmib.co.kr"], "kr", "independent", 2, "종합일간지 — 편향 논란", ["국민일보", "Kukmin Ilbo", "The Kukmin Daily"]),
   // 우크라이나·러시아 독립/망명
   e("Kyiv Independent", ["kyivindependent.com"], "ua", "independent", 1),
   e("Kyiv Post", ["kyivpost.com"], "ua", "independent", 1),
@@ -128,4 +163,36 @@ export function mediaByHost(host: string): MediaEntry | null {
   const h = host.toLowerCase().replace(/^www\./, "");
   if (!h) return null;
   return MEDIA_REGISTRY.find((row) => row.hosts.some((domain) => hostMatches(h, domain))) ?? null;
+}
+
+const HANGUL_RE = /[\uac00-\ud7a3]/;
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * 발행처 이름 안에 별칭이 들어 있는가.
+ * - 한글 별칭은 조사가 붙어도 잡히게 부분 문자열로 본다("조선일보는", "연합뉴스TV").
+ * - 라틴 별칭은 낱말 경계로만 본다. "SBS"가 "SBSA"에, "Korea Times"가 "Korea Timeshare"에 걸리지 않게.
+ */
+function aliasMatches(name: string, alias: string): boolean {
+  const needle = alias.trim().toLowerCase();
+  if (!needle) return false;
+  if (HANGUL_RE.test(needle)) return name.includes(needle);
+  return new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(needle)}(?:$|[^a-z0-9])`).test(name);
+}
+
+/**
+ * 매체 이름·별칭으로 등록 매체를 찾는다. Google News 중계처럼 원문 도메인이 가려진 기사의
+ * 발행처 이름(publisher)을 등록 매체로 되돌리는 데 쓴다. 목록에 없으면 null.
+ */
+export function mediaByName(source: string): MediaEntry | null {
+  const name = source.trim().toLowerCase();
+  if (!name) return null;
+  return (
+    MEDIA_REGISTRY.find((row) =>
+      [row.name, ...(row.aliases ?? [])].some((alias) => aliasMatches(name, alias)),
+    ) ?? null
+  );
 }
