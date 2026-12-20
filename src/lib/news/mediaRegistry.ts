@@ -96,6 +96,17 @@ export const MEDIA_REGISTRY: readonly MediaEntry[] = [
   e("Hankook Ilbo", ["hankookilbo.com"], "kr", "independent", 2, "종합일간지 — 편향 논란", ["한국일보", "The Hankook Ilbo"]),
   e("Seoul Shinmun", ["seoul.co.kr"], "kr", "independent", 2, "종합일간지 — 편향 논란", ["서울신문", "The Seoul Shinmun"]),
   e("Kookmin Ilbo", ["kmib.co.kr"], "kr", "independent", 2, "종합일간지 — 편향 논란", ["국민일보", "Kukmin Ilbo", "The Kukmin Daily"]),
+  // 일본 일간지 — 구글 뉴스 경유 글이 판정에서 빠지던 것을 바로잡으며 추가(2026-12-20, 필성 검수 대상)
+  e("Nikkei", ["nikkei.com"], "jp", "independent", 2, "경제 일간지. 영문판 Nikkei Asia 포함", ["日本経済新聞", "日経新聞", "Nikkei Asia"]),
+  e("The Asahi Shimbun", ["asahi.com"], "jp", "independent", 2, "종합일간지", ["朝日新聞", "Asahi Shimbun"]),
+  e("The Yomiuri Shimbun", ["yomiuri.co.jp"], "jp", "independent", 2, "종합일간지. 영문판 The Japan News 포함", ["読売新聞", "Yomiuri Shimbun", "The Japan News"]),
+  e("The Mainichi", ["mainichi.jp"], "jp", "independent", 2, "종합일간지", ["毎日新聞", "Mainichi Shimbun"]),
+  e("The Japan Times", ["japantimes.co.jp"], "jp", "independent", 2, "영자 일간지", ["Japan Times"]),
+  // 그 밖에 구글 뉴스로 자주 들어오는 편집국 있는 매체(2026-12-20, 필성 검수 대상)
+  e("i24NEWS", ["i24news.tv"], "il", "independent", 2, "이스라엘 민영 국제 뉴스 채널", ["i24 News"]),
+  e("Fortune", ["fortune.com"], "us", "independent", 2, "경제 잡지·온라인"),
+  e("The Defense Post", ["thedefensepost.com"], null, "independent", 2, "국방 전문 온라인 매체", ["Defense Post"]),
+  e("The Tribune", ["tribuneindia.com"], "in", "independent", 2, "인도 일간지", ["Tribune India", "The Tribune India"]),
   // 우크라이나·러시아 독립/망명
   e("Kyiv Independent", ["kyivindependent.com"], "ua", "independent", 1),
   e("Kyiv Post", ["kyivpost.com"], "ua", "independent", 1),

@@ -181,3 +181,31 @@ describe("parseRssXml — 사진 자리에는 사진만", () => {
     expect(items[0]!.imageUrl).toBe("https://ex.com/up/odesa-fire.jpg");
   });
 });
+
+describe("parseRssXml — 구글 뉴스의 실제 발행 매체", () => {
+  it("<source url>에서 발행 매체 주소와 이름을 읽는다", () => {
+    const xml = `<rss><channel><item>
+      <title>North Korea fires ballistic missile into East Sea - The Korea Times</title>
+      <link>https://news.google.com/rss/articles/CBMiabc</link>
+      <pubDate>Sun, 20 Dec 2026 01:00:00 GMT</pubDate>
+      <source url="https://www.koreatimes.co.kr">The Korea Times</source>
+    </item></channel></rss>`;
+    const [item] = parseRssXml(xml);
+    expect(item?.publisher).toBe("The Korea Times");
+    expect(item?.publisherUrl).toBe("https://www.koreatimes.co.kr");
+    expect(item?.title).toBe("North Korea fires ballistic missile into East Sea");
+  });
+
+  it("제목에 매체 이름이 없으면 <source> 이름을 쓰고, 절대 주소가 아니면 주소는 버린다", () => {
+    const xml = `<rss><channel><item>
+      <title>Short headline</title>
+      <link>https://news.google.com/rss/articles/xyz</link>
+      <pubDate>Sun, 20 Dec 2026 01:00:00 GMT</pubDate>
+      <source url="javascript:alert(1)">NHKニュース</source>
+    </item></channel></rss>`;
+    const [item] = parseRssXml(xml);
+    expect(item?.publisher).toBe("NHKニュース");
+    expect(item?.publisherUrl).toBeUndefined();
+  });
+});
+

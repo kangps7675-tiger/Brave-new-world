@@ -40,7 +40,9 @@ export type ArrivalItem = {
   verdict?: "confirmed" | "likely" | "solo" | "nodata" | null;
   tier1Confirmed?: boolean | null;
   independentCount?: number | null;
+  /** 데스크 신뢰 등급(1·2·3) — 에너지 Flash 게이트의 신뢰 출처 근거이기도 하다 */
   trustTier?: number | null;
+  /** 데스크 확인 매체 여부 — 에너지 Flash 게이트의 신뢰 출처 근거이기도 하다 */
   outletVetted?: boolean | null;
   /**
    * 매칭 글 — 제목·본문·원문을 합친 것(`flashMatchText`).
@@ -54,12 +56,6 @@ export type ArrivalItem = {
   url?: string | null;
   /** 원문 발행 시각(ISO) — 뉴스 목록에 없을 때 즉석 사건의 발행 시각으로 쓴다. 없으면 null */
   publishedAt?: string | null;
-  /** 데스크 신뢰 등급(1·2) — 에너지 Flash 게이트의 신뢰 출처 근거 */
-  trustTier?: number | null;
-  /** 데스크 확인 매체 여부 — 에너지 Flash 게이트의 신뢰 출처 근거 */
-  outletVetted?: boolean | null;
-  /** 교차검증 판정(confirmed·likely) — 에너지 Flash 게이트의 신뢰 출처 근거 */
-  verdict?: string | null;
 };
 
 /** 속보 한 건에 붙는 예측 마켓 — 부르는 쪽이 마켓 목록을 들고 판단한다 */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeFlashVerdict } from "@/lib/news/flashVerdict";
-import { feedItemOutletVetted, resolveHeroStatus } from "@/lib/news/pipeline";
+import { feedItemOutletVetted, outletLinkFor, resolveHeroStatus } from "@/lib/news/pipeline";
 
 describe("resolveHeroStatus — 판정과 같은 셈", () => {
   it("1등급 한 곳뿐이면 hero도 확인이 아니다(판정은 유력)", () => {
@@ -49,3 +49,33 @@ describe("feedItemOutletVetted", () => {
     ).toBe(false);
   });
 });
+
+describe("구글 뉴스 글은 피드가 밝힌 실제 발행 매체로 가린다", () => {
+  const gn = "https://news.google.com/rss/articles/CBMiabc";
+  const feed = "https://news.google.com/rss/search?q=north+korea";
+
+  it("발행 매체 주소가 등록 매체면 이름이 낯설어도 데스크가 있는 매체다", () => {
+    expect(feedItemOutletVetted("코리아타임스 영문판", gn, feed, "https://www.koreatimes.co.kr")).toBe(true);
+    expect(feedItemOutletVetted("時事ドットコム", gn, feed, "https://www.jiji.com")).toBe(true);
+    expect(feedItemOutletVetted("i24NEWS English", gn, feed, "https://www.i24news.tv")).toBe(true);
+  });
+
+  it("여행 블로그·Facebook 같은 발행처는 계속 빠진다", () => {
+    expect(feedItemOutletVetted("Travel Off Path", gn, feed, "https://www.traveloffpath.com")).toBe(false);
+    expect(feedItemOutletVetted("Some Page", gn, feed, "https://www.facebook.com")).toBe(false);
+  });
+
+  it("발행 매체 주소가 없으면 이름으로만 본다", () => {
+    expect(feedItemOutletVetted("The Korea Times", gn, feed)).toBe(true);
+    expect(feedItemOutletVetted("Palestine Chronicle", gn, feed)).toBe(false);
+  });
+
+  it("구글 뉴스가 아닌 글은 글 주소를 그대로 쓴다", () => {
+    expect(outletLinkFor("https://www.reuters.com/x", "https://www.reuters.com/rss", "https://www.koreatimes.co.kr")).toBe(
+      "https://www.reuters.com/x",
+    );
+    expect(outletLinkFor(gn, feed, "https://www.koreatimes.co.kr")).toBe("https://www.koreatimes.co.kr");
+    expect(outletLinkFor(gn, feed)).toBe(gn);
+  });
+});
+
