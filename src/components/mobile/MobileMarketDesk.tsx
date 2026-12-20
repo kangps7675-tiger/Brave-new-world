@@ -18,6 +18,7 @@ import {
 import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
 import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
+import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
 import { useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { useTr } from "@/hooks/useTr";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -612,6 +613,11 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
         open={openMacro}
         onSelect={selectMacroFold}
       />
+
+      {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 폰 시장 첫머리(핵심 수치 바로 아래) */}
+      <div className="mt-2" data-mobile-market-contrast>
+        <VolFuturesContrastPanel lang={lang} />
+      </div>
 
       <section
         className="mt-2 overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg"

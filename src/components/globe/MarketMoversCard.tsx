@@ -14,6 +14,7 @@ import { PolymarketOrderbookDrawer } from "@/components/globe/markets/Polymarket
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { AssetDetailCard } from "@/components/globe/markets/AssetDetailCard";
 import { LeadLagBadge, LeadLagRadarStrip } from "@/components/globe/markets/LeadLagRadarStrip";
+import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
 import { useLeadPrices } from "@/hooks/useLeadPrices";
 import { useLeadLagSignals } from "@/hooks/useLeadLagSignals";
 import { useDeferredMount } from "@/hooks/useDeferredMount";
@@ -320,6 +321,8 @@ export function MarketMoversCard({
             onOpenMarket={onOpenMarket}
             tr={tr}
           />
+          {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 선행신호 띠 바로 밑에 둔다 */}
+          <VolFuturesContrastPanel lang={lang} flush />
           {leads.length > 0 ? (
             <ul className="divide-y divide-cv-info/25 border-b border-cv-termLine/60 bg-cv-info/10" data-market-leads>
               {leads.map((lead) => (
