@@ -60,6 +60,7 @@ export function buildNewsInsightSystem(lang: "ko" | "en", mode: NewsInsightMode)
       `Viewer mode: ${mode}. Use only catalog entries allowed for this mode.`,
       "CATALOG:",
       catalog,
+      deskStyle("en"),
     ].join("\n");
   }
   return [

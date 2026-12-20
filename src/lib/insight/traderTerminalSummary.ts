@@ -1,4 +1,5 @@
 import type { DispatchDb } from "./dailyBriefingDispatch";
+import { deskStyle } from "@/lib/llm/deskStyle";
 import {
   fallbackTraderSummary,
   kstDateKey,
@@ -121,6 +122,7 @@ export function buildTraderSummaryPrompt(
         "3. 매수·매도 추천, 목표가, 수익 전망, 투자 조언을 쓰지 않는다.",
         "4. 두 문장 이내, 220자 이내, 한국어 평문.",
         "5. 머리말·번호·따옴표·마크다운 없이 본문만 출력한다.",
+        deskStyle("ko"),
       ].join("\n")
     : [
         "You write the one-line cross-check insight for VerdictGlobe's pre-market trader note.",
@@ -131,6 +133,7 @@ export function buildTraderSummaryPrompt(
         "3. No buy/sell recommendations, price targets, return forecasts or investment advice.",
         "4. Two sentences at most, under 220 characters, plain English.",
         "5. Output body text only — no heading, numbering, quotes or markdown.",
+        deskStyle("en"),
       ].join("\n");
   const user = JSON.stringify({
     plan,

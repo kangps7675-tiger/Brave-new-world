@@ -45,13 +45,23 @@
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
 - **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
 - **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
-- **저장소 자체** (1개, `.agents/skills/verification-before-completion/SKILL.md`): `verification-before-completion` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 주장을 확인하는 절차.
+- **저장소 자체** (2개): `verification-before-completion` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 주장을 확인하는 절차. `extreme-fact-insight` — 관측·주장·추론·미확인 분리, 경쟁가설분석(ACH), 극단적 팩트주의 문체 스킬(`.agents/skills/extreme-fact-insight/SKILL.md`).
 
 trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
 
 ## 완료·사실 보고 전 검증 (2026-12-19)
 
 작업이 끝났다고 말하거나 사실을 보고하기 전에 `.agents/skills/verification-before-completion/SKILL.md`를 따른다. 돌리지 않은 테스트를 통과했다고 쓰지 않고, 읽지 않은 파일 내용을 단정하지 않는다. PR·CI 상태는 `gh pr view`·`gh pr checks` 출력으로 확인한다. 확인하지 못한 것은 "미확인"으로 적는다.
+
+## 극단적 팩트주의 ACH 인사이트 (상시, 2026-12-20)
+
+AI가 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 때 `.agents/skills/extreme-fact-insight/SKILL.md`를 따른다. 정보분석의 경쟁가설분석(ACH)과 증거 등급([liberty91ltd/cti-skills](https://github.com/liberty91ltd/cti-skills), MIT)에 관측·주장·추론·미확인 4분류([KhademOHAli1/investigate-and-fact-check](https://github.com/KhademOHAli1/investigate-and-fact-check), MIT)를 VerdictGlobe 자료에 맞게 결합했다.
+
+- **관측·주장·추론·미확인**: 자료에 적힌 사실, 누군가 한 말, 분석가 해석, 자료에 없는 것을 문장마다 구분한다. 확인된 사실이 없으면 `자료 없음`·`미확인`, 인과가 확정되지 않았으면 `연관 가능성`으로만 쓴다.
+- **경쟁가설분석**: 가설을 최소 3개(평시 가동·우연·센서 오류 같은 반증 가설 포함) 세우고 반박 증거로만 지운다. 모든 가설에 맞는 비변별 근거는 버리고, 단일 출처·언론 발(`press_originated`) 보도는 린치핀(결론을 가르는 근거)으로 승격하지 않는다.
+- **문체**: `확실히`·`명백히`·`틀림없이`·`긴장이 고조되고 있다`·`clearly`·`obviously`·`proves`·`definitely` 같은 단정과 수식어를 쓰지 않는다.
+- **적용 범위**: 추가 LLM 호출 0건. 기존의 모든 AI 분석·요약·인사이트 데스크 프롬프트가 `deskStyle()`을 통해 짧은 규칙 네 줄을 싣는다. 번역·RSS 수집·알림·의도 분류처럼 분석 글을 쓰지 않는 경로에는 붙이지 않는다.
+- **코드**: 프롬프트 규칙은 `src/lib/llm/deskStyle.ts`의 `FACT_INSIGHT_KO`·`FACT_INSIGHT_EN`, 출력 가드는 `src/lib/aiGroundingGuard.ts`의 `KO_CLAIM_RULES`·`EN_CLAIM_RULES`, 테스트는 `src/lib/llm/deskStyle.test.ts`·`factInsightSkill.test.ts`·`aiGroundingGuard.test.ts`다.
 
 ## AI 출력 무근거 차단 가드 (2026-12-19)
 
@@ -60,7 +70,7 @@ trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러�
 - **지어낸 URL**: sourceText와 `allowedUrls`에 없는 주소를 지운다. 주소만 남은 문장은 문장째 뺀다. 같은 호스트라도 경로가 다르면 막고, 경로 없는 루트 주소만 같은 호스트를 허용한다.
 - **지어낸 출처**: Reuters·Bloomberg·CSIS·IMF처럼 널리 인용되는 매체·기관 이름이 근거에 없는데 나오면 "공개 자료"로 바꾼다. 목록은 `SOURCE_GROUPS`다.
 - **지어낸 수치**: sourceText에 없는 숫자·퍼센트·날짜·시각을 단 문장은 문장째 뺀다. 숫자는 sourceText 값과 그 값에서 바로 더하고 빼고 평균 낸 값, 반올림 값까지만 허용한다. 비율 계산은 넣지 않았다. 실험에서 34/(34+12.4)*100의 반올림 값 73이 지어낸 73%를 통과시켰다.
-- **미검증 단정**: "확인되었다"·"입증되었다"·"밝혀졌다"·"때문이다"·"원인이다"는 "보도되었지만 아직 확인되지 않았다"·"때문으로 추정된다" 같은 표현으로 바꾼다. "틀림없다"·"명백하다"처럼 바꾸면 문법이 깨지는 표현은 문장을 뺀다. 세부 규칙은 `KO_CLAIM_RULES`·`EN_CLAIM_RULES`다.
+- **미검증 단정**: "확인되었다"·"입증되었다"·"밝혀졌다"·"때문이다"·"원인이다"는 "보도되었지만 아직 확인되지 않았다"·"때문으로 추정된다" 같은 표현으로 바꾼다. "틀림없다"·"명백하다"·"긴장이 고조되고 있다"처럼 바꾸면 문법이 깨지는 표현은 문장을 뺀다. "확실히"·"명백히"는 "잠정적으로", "clearly"·"obviously"는 "apparently"로 바꾼다. 세부 규칙은 `KO_CLAIM_RULES`·`EN_CLAIM_RULES`다.
 - **인용 번호·목록 번호·서수**("1)", "3차", "[4]", "3가지")는 수치로 보지 않는다. 문장 분리는 줄바꿈과 문장부호 기준이다.
 
 이 가드를 거치는 곳: `/api/claude/why-matters`, `/api/claude/news-insight`(insight), `/api/claude/user-analyze`, `/api/deep-report/brief`(문장·신호·한계), `/api/official-docs/brief`(세 칸), `/api/issues/summary`(문장), `/api/dossier-claims`(쟁점표 글), 등불 원고 풀이(`lampNarrative.ts`), 공습경보 브리핑(`airRaidNarrative.ts`). 새 AI 글 생성 경로를 만들면 `sanitizeGroundedText(text, { sourceText, lang })`를 출력 직전에 붙이고, sourceText에는 모델에 건넨 자료를 그대로 넣는다.

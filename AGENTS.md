@@ -11,6 +11,7 @@
 - `.cursor/skills/humanizer/SKILL.md` — 유저가 읽는 글을 쓰거나 고칠 때 적용하는 humanizer 절차.
 - `.agents/skills/README.md` — `.agents/skills`에 둔 핵심 스킬 목록과 출처·라이선스.
 - `.agents/skills/verification-before-completion/SKILL.md` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 확인하는 절차(할루시네이션 방지).
+- `.agents/skills/extreme-fact-insight/SKILL.md` — 관측·주장·추론·미확인 4분류, 경쟁가설분석(ACH), 단정·수식어 금지 문체(극단적 팩트주의 인사이트).
 
 ## 에이전트 스킬 (2026-12-19)
 
@@ -20,7 +21,7 @@
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
 - **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
 - **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
-- **저장소 자체** (1개, `.agents/skills/verification-before-completion/SKILL.md`): `verification-before-completion` — 작업이 끝났다고 말하기 전, 사실을 보고하기 전에 실제 도구 출력으로 확인한다. 테스트를 돌리지 않고 통과했다고 쓰지 않는다.
+- **저장소 자체** (2개): `verification-before-completion` — 작업이 끝났다고 말하기 전, 사실을 보고하기 전에 실제 도구 출력으로 확인한다. `extreme-fact-insight` — 관측·주장·추론·미확인 분리, 경쟁가설분석(ACH), 단정·수식어 금지 문체(`.agents/skills/extreme-fact-insight/SKILL.md`).
 
 trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
 
@@ -48,6 +49,15 @@ UI 카피, 안내 문구, 브리핑·양피지·심층 보고서, 문서, 커밋
 - 한국어 조사·종결이 humanizer 규칙과 부딪히면 `koreanProseRules.ts`가 우선이다.
 
 프롬프트 문체 규칙은 `src/lib/llm/deskStyle.ts`의 `deskStyle()`이 단일 소스다. 보고서·브리핑 프롬프트에는 이 블록을 붙이고, `src/lib/llm/deskStyle.test.ts`로 상시 검사한다.
+
+## 극단적 팩트주의 ACH 인사이트 (상시, 2026-12-20)
+
+AI 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 때는 `.agents/skills/extreme-fact-insight/SKILL.md`를 먼저 읽는다.
+
+- 관측·주장·추론·미확인을 문장마다 구분하고, 확인된 사실이 없으면 `자료 없음`·`미확인`, 인과가 확정되지 않았으면 `연관 가능성`으로 쓴다.
+- 가설은 최소 3개(평시 가동·우연 같은 반증 가설 포함)를 두고 반박 증거로만 지운다. 모든 가설에 맞는 근거는 쓰지 않고, 단일 출처·`press_originated` 보도를 린치핀으로 승격하지 않는다.
+- `확실히`·`명백히`·`틀림없이`·`긴장이 고조되고 있다`·`clearly`·`obviously`·`proves`·`definitely` 같은 단정과 수식어를 쓰지 않는다.
+- 추가 LLM 호출은 0건이다. 기존의 모든 AI 분석·요약·인사이트 데스크 프롬프트에 `deskStyle()`을 통해 짧은 규칙 네 줄(`FACT_INSIGHT_KO`·`FACT_INSIGHT_EN`)이 실린다. 번역·RSS 수집·알림·의도 분류 프롬프트에는 붙이지 않는다.
 
 ## 검증
 

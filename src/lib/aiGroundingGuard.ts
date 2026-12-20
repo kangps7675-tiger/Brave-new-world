@@ -305,6 +305,10 @@ const KO_CLAIM_RULES: ClaimRule[] = [
   { id: "cause-plain", re: /때문이다/g, action: "rewrite", replacement: "때문으로 추정된다" },
   { id: "reason-formal", re: /원인입니다/g, action: "rewrite", replacement: "원인일 가능성이 있습니다" },
   { id: "reason-plain", re: /원인이다/g, action: "rewrite", replacement: "원인일 가능성이 있다" },
+  { id: "certainty-adverb", re: /확실히/g, action: "rewrite", replacement: "잠정적으로" },
+  { id: "manifestly-adverb", re: /명백히/g, action: "rewrite", replacement: "잠정적으로" },
+  // 빈도만 높이고 아무 사실도 더하지 않는 분위기 문구 — 문장째 빼고 근거 문장은 살린다
+  { id: "escalation-cliche", re: /긴장(?:이|은|감이)?\s*(?:고조|격화|악화)(?:되고|되어|돼|된다|됐다|하고)\s*(?:있다|있습니다)?/g, action: "drop" },
   { id: "absolute-certain", re: /틀림없(?:다|습니다|이)|명백(?:하다|합니다)|확실(?:하다|합니다)/g, action: "drop" },
 ];
 
@@ -325,8 +329,10 @@ const EN_CLAIM_RULES: ClaimRule[] = [
   { id: "proves", re: /\bproves\b/gi, action: "rewrite", replacement: "may suggest" },
   { id: "proof-that", re: /\bis proof that\b/gi, action: "rewrite", replacement: "may suggest that" },
   { id: "clearly-demonstrates", re: /\bclearly demonstrates?\b/gi, action: "rewrite", replacement: "may suggest" },
+  { id: "clearly-obviously", re: /\b(?:clearly|obviously)\b/gi, action: "rewrite", replacement: "apparently" },
   { id: "undoubtedly", re: /\bundoubtedly\b/gi, action: "rewrite", replacement: "possibly" },
   { id: "definitely", re: /\bdefinitely\b/gi, action: "rewrite", replacement: "possibly" },
+  { id: "escalation-cliche-en", re: /\btensions?\s+(?:are|is)\s+(?:escalating|rising|mounting|heightening)\b/gi, action: "drop" },
 ];
 
 /* ── 근거 수집 ───────────────────────────────────────────────── */
