@@ -1,6 +1,7 @@
 "use client";
 
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
@@ -145,6 +146,13 @@ export function AssetDetailCard({
               <QuoteStatusBadge status={status} lang={lang} compact={false} className="self-center" />
             </div>
           </div>
+          <TraderWatchlistPinButton
+            kind="ticker"
+            id={row.symbol}
+            label={name}
+            lang={lang}
+            className="mt-0.5"
+          />
           <button
             type="button"
             onClick={onClose}

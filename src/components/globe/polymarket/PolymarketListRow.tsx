@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PolymarketSparkline } from "@/components/globe/polymarket/PolymarketSparkline";
+import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import { useTypedValue } from "@/components/globe/polymarket/useTypedValue";
 import { PM_ALERT, PM_FAINT, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_RULE_ROW } from "@/components/globe/polymarket/paper";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
@@ -80,13 +81,14 @@ export function PolymarketListRow({
 
   return (
     <li className="border-b" style={{ borderColor: PM_RULE_ROW }}>
+      <div className="flex items-start gap-1">
       <button
         type="button"
         onClick={onOpen}
         onMouseEnter={onPrefetch}
         onFocus={onPrefetch}
         aria-pressed={selected}
-        className="block w-full px-3 py-2 text-left transition-colors duration-500"
+        className="block min-w-0 flex-1 px-3 py-2 text-left transition-colors duration-500"
         style={{ background }}
       >
         <div className="flex items-start gap-1.5">
@@ -136,6 +138,14 @@ export function PolymarketListRow({
           </div>
         ) : null}
       </button>
+      <TraderWatchlistPinButton
+        kind="polymarket"
+        id={market.id}
+        label={market.question}
+        lang={en ? "en" : "ko"}
+        className="mr-1 mt-1.5"
+      />
+      </div>
     </li>
   );
 }

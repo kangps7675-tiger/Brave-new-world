@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   MARKET_MOVE_MIN_PP,
@@ -325,6 +326,12 @@ function RadarRow({
                 {en ? `prep ${prep.observedCount}/5` : `사전준비 ${prep.observedCount}/5`}
               </span>
             ) : null}
+            <TraderWatchlistPinButton
+              kind="flashpoint"
+              id={row.id}
+              label={en ? row.nameEn : row.nameKo}
+              lang={en ? "en" : "ko"}
+            />
           </span>
         </summary>
         <div className="border-t border-cv-termLine bg-cv-termBg px-2.5 py-2">
