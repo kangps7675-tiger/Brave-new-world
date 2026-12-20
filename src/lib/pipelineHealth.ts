@@ -1,5 +1,11 @@
 import { buildIodaAlertsUrl, IODA_SITE } from "@/lib/internetOutages";
 import { readPaidApiGuardStatus, type PaidApiGuardStatus } from "@/lib/paidApiGuard";
+import {
+  readDataFreshness,
+  summarizeFreshness,
+  type DataFreshnessCheck,
+  type FreshnessSummary,
+} from "@/lib/dataFreshness";
 
 /**
  * 실시간 파이프라인 생존 상태 — 무료 1차 출처 다섯 곳을 실제로 찔러 결과를 적는다.
@@ -76,7 +82,7 @@ export type PipelineHealthSummary = {
 export type PipelineHealthPayload = {
   /** 상태 보고서를 만들었으면 true. 라우트 자체가 실패하면 false */
   ok: boolean;
-  /** 다섯 곳 모두 ok */
+  /** 다섯 곳 모두 ok 이고, 핵심 데이터 신선도(`freshness`)도 모두 ok */
   allOk: boolean;
   checkedAt: string;
   /** 5분 기억에서 꺼냈는가 */
@@ -89,6 +95,12 @@ export type PipelineHealthPayload = {
    * 가드가 꺼져 있거나 저장소를 못 읽으면 null. 이 필드가 없던 응답도 받는다.
    */
   paidApi?: PaidApiGuardStatus | null;
+  /**
+   * 우리가 받아 둔 핵심 데이터의 신선도 — 핵심 해역 선박 수·가장 새 위치, 에너지 선물 기준일.
+   * 출처에 요청이 닿아도 데이터가 비었거나 묵었으면 여기서 드러난다(2026-12-20). 이 필드가 없던 응답도 받는다.
+   */
+  freshness?: DataFreshnessCheck[];
+  freshnessSummary?: FreshnessSummary;
 };
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -284,6 +296,8 @@ export async function getPipelineHealth(
     nowMs?: number;
     timeoutMs?: number;
     bypassCache?: boolean;
+    /** 테스트가 D1·시세 대신 넣는다 */
+    readFreshness?: (nowMs: number) => Promise<DataFreshnessCheck[]>;
   } = {},
 ): Promise<PipelineHealthPayload> {
   const nowMs = options.nowMs ?? Date.now();
@@ -299,6 +313,9 @@ export async function getPipelineHealth(
 
   const fetchImpl: FetchLike = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const checkedAt = new Date(nowMs).toISOString();
+
+  const readFreshness = options.readFreshness ?? ((now: number) => readDataFreshness(now));
+  const freshnessPromise = readFreshness(nowMs).catch(() => [] as DataFreshnessCheck[]);
 
   const sources = await Promise.all(
     PROBE_SPECS.map(async (spec) => {
@@ -325,15 +342,20 @@ export async function getPipelineHealth(
   // 유료 API 상한 상태는 상류를 찌르지 않고 D1 카운터만 읽는다 (가드 꺼짐·저장소 실패면 null)
   const paidApi = await readPaidApiGuardStatus({ now: nowMs });
 
+  const freshness = await freshnessPromise;
+  const freshnessSummary = summarizeFreshness(freshness);
+
   const payload: PipelineHealthPayload = {
     ok: true,
-    allOk: summary.ok === summary.total,
+    allOk: summary.ok === summary.total && freshnessSummary.ok === freshnessSummary.total,
     checkedAt,
     cached: false,
     cacheTtlMs: HEALTH_CACHE_TTL_MS,
     sources,
     summary,
     paidApi,
+    freshness,
+    freshnessSummary,
   };
   cache = { at: nowMs, payload };
   return payload;

@@ -51,6 +51,8 @@ export function flashVerdictFor(
       trustTier: row.tier,
       title: row.title,
       summary: row.summary,
+      link: row.url,
+      outletVetted: row.outletVetted,
     })),
   );
   const info = applyFlashPhysical(media, physical?.get(item.id));

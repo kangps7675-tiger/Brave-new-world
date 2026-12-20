@@ -64,7 +64,7 @@ export const MEDIA_REGISTRY: readonly MediaEntry[] = [
   // 우크라이나·러시아 독립/망명
   e("Kyiv Independent", ["kyivindependent.com"], "ua", "independent", 1),
   e("Kyiv Post", ["kyivpost.com"], "ua", "independent", 1),
-  e("Ukrinform", ["ukrinform.net", "ukrinform.ua"], "ua", "wire", 1, "국가 통신사이나 직접통제형은 아님(PRESS_FREEDOM_REFERENCE 기준)"),
+  e("Ukrinform", ["ukrinform.net", "ukrinform.ua"], "ua", "wire", 2, "국가 통신사. 직접통제형은 아니지만(PRESS_FREEDOM_REFERENCE UA partly-free) 전시 제약이 있어 2등급(2026-12-20)"),
   e("Ukrainska Pravda", ["pravda.com.ua"], "ua", "independent", 2),
   e("Meduza", ["meduza.io"], "lv", "independent", 1, "러시아어 망명 매체"),
   e("The Moscow Times", ["themoscowtimes.com"], "nl", "independent", 1, "러시아 관련 망명 매체"),

@@ -79,6 +79,8 @@ export type RelatedArticle = {
   labelEn?: string | null;
   /** 본문 요약(통신사 표기를 찾는 데만 쓴다. 화면에 싣지 않는다) */
   summary?: string;
+  /** 편집 데스크가 확인된 매체인가(수집할 때 가린 값). 판정에만 쓴다 */
+  outletVetted?: boolean;
 };
 
 type PreparedPoolRow = {
@@ -186,6 +188,7 @@ export function articlesForFlash(
       label: media.label,
       labelEn: media.labelEn,
       summary: row.row.summary,
+      outletVetted: row.row.outletVetted,
     });
   }
   return out.sort((a, b) => a.tier - b.tier || b.at - a.at).slice(0, MAX_ARTICLES);

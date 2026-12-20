@@ -7,6 +7,7 @@ import { isApiStubMode } from "@/lib/apiStubMode";
 import { fetchStockTickers, stubStockTickers } from "@/lib/stockTickersFetch";
 import { FRED_ATTRIBUTION, hasFredApiKey } from "@/lib/fred";
 import { hasDatabentoApiKey } from "@/lib/databento/env";
+import { STOCK_TICKERS_CACHE_KEY, STOCK_TICKERS_CACHE_TTL_MS } from "@/lib/stockTickersCache";
 import {
   CDN_CACHE,
   NO_STORE_HEADERS,
@@ -16,8 +17,6 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 전일대비 등락 기준 — 서버 메모리 캐시 (Yahoo IP 차단 완화) */
-const TTL_MS = 12 * 60 * 1000;
 const STOCK_CDN = publicCacheHeaders(CDN_CACHE.stock);
 
 function stockAttribution(): string {
@@ -47,8 +46,8 @@ export async function GET(request: Request) {
     }
 
     const { data, cached } = await cachedFetchJson(
-      "stock-tickers-v13-futures-options-fx",
-      TTL_MS,
+      STOCK_TICKERS_CACHE_KEY,
+      STOCK_TICKERS_CACHE_TTL_MS,
       fetchStockTickers,
     );
     return NextResponse.json(

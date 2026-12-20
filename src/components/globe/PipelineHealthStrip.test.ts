@@ -175,6 +175,66 @@ function render(over: Partial<PipelineHealthStripViewProps> & { lang?: "ko" | "e
   return renderToStaticMarkup(createElement(PipelineHealthStripView, props));
 }
 
+const STALE_FRESHNESS: PipelineHealthPayload["freshness"] = [
+  {
+    id: "ais-hormuz",
+    kind: "ais",
+    nameKo: "호르무즈 해협 선박",
+    nameEn: "Strait of Hormuz vessels",
+    status: "down",
+    count: 0,
+    newestAt: null,
+    detailKo: "0척 · 최근 6시간 위치 없음",
+    detailEn: "0 vessels · no position in 6h",
+  },
+  {
+    id: "quote-NG=F",
+    kind: "quote",
+    nameKo: "천연가스 선물",
+    nameEn: "Natural gas futures",
+    status: "ok",
+    count: null,
+    newestAt: "2026-12-18",
+    detailKo: "12/18 기준 · Yahoo",
+    detailEn: "as of 12/18 · Yahoo",
+  },
+];
+
+describe("PipelineHealthStrip 핵심 데이터 신선도", () => {
+  const payload = makePayload(SEEDS, {
+    allOk: false,
+    freshness: STALE_FRESHNESS,
+    freshnessSummary: { total: 2, ok: 1, degraded: 0, down: 1, unknown: 0 },
+  });
+
+  it("출처 다섯 곳이 정상이어도 핵심 데이터 정상 수를 따로 적고, 빈 해역이 있으면 빨간 점이다", () => {
+    const html = render({ payload });
+    expect(html).toContain("1차 출처 5/5 정상");
+    expect(html).toContain("핵심 데이터 1/2 정상");
+    expect(html).toContain("bg-cv-danger");
+  });
+
+  it("패널에 해역·시세 줄을 그대로 싣는다", () => {
+    const html = render({ payload, open: true });
+    expect(html).toContain('data-pipeline-freshness="ais-hormuz"');
+    expect(html).toContain("0척 · 최근 6시간 위치 없음");
+    expect(html).toContain("비었거나 묵음");
+    expect(html).toContain("12/18 기준 · Yahoo");
+  });
+
+  it("영어 화면", () => {
+    const html = render({ payload, open: true, lang: "en" });
+    expect(html).toContain("Core data 1/2 live");
+    expect(html).toContain("Empty or stale");
+    expect(html).not.toContain("핵심 데이터");
+  });
+
+  it("신선도 필드가 없던 응답은 예전처럼 그린다", () => {
+    const html = render();
+    expect(html).not.toContain("data-pipeline-freshness-pill");
+  });
+});
+
 describe("PipelineHealthStrip 알약", () => {
   it("정상이면 「1차 출처 5/5 정상 · 방금 확인 · 가짜 데이터 0건」을 작게 보여 준다", () => {
     const html = render();

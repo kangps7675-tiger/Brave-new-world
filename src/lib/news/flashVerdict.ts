@@ -1,5 +1,6 @@
 import type { MediaTrustTier, NewsStreamItem } from "@/lib/news/types";
 import { flashPhysicalSentence, type FlashPhysicalBasis } from "@/lib/news/flashPhysicalText";
+import { isVettedOutlet } from "@/lib/news/mediaTiers";
 
 /**
  * 속보 한 건에 붙이는 확인 상태. 랜딩이 약속한 세 칸과 같은 말을 쓴다.
@@ -17,6 +18,9 @@ import { flashPhysicalSentence, type FlashPhysicalBasis } from "@/lib/news/flash
  * (`flashPhysical.ts`, 사건 파일과 같은 근거 규칙). 올렸을 때는 `physical`에 무엇이 근거였는지 남는다.
  * 3등급(국영·당사자)은 아무리 많아도 서로를 받쳐 주지 못하므로 센 수에 넣지 않는다.
  *
+ * 편집 데스크가 확인되지 않은 곳(목록 밖 블로그·소셜 게시물·뉴스 모음 서비스)은 독립 매체로 세지 않는다
+ * (`isVettedOutlet`). 그런 곳만 보도했으면 단독 보도까지이고, 유력·확인을 만들지 못한다(2026-12-20 점검).
+ *
  * 같은 통신사 기사를 받아 쓴 매체들은 독립 보도가 아니다. 본문·요약에 통신사 표기(예: "(Reuters)",
  * "according to AP")가 있으면 그 통신사 한 곳으로 합쳐 센다. 합치는 쪽이 항상 보수적이다
  * (확인이 유력으로 내려갈 수는 있어도, 유력이 확인으로 올라가지는 않는다).
@@ -33,6 +37,8 @@ export type FlashVerdictInfo = {
   partyOnly: boolean;
   /** 통신사 기사를 받아 쓴 탓에 그 통신사 한 곳으로 합친 매체 수. 없으면 0이거나 빠져 있다 */
   wireMerged?: number;
+  /** 데스크가 확인되지 않아 독립 보도로 세지 않은 곳의 수. 없으면 0이거나 빠져 있다 */
+  unvettedCount?: number;
   /** 물리 근거를 대조했을 때만 있다. 무엇이 잡혔고, 판정을 어디서 올렸는지 */
   physical?: FlashPhysicalBasis;
 };
@@ -41,7 +47,16 @@ export type FlashVerdictInfo = {
 export type VerdictClusterItem = Pick<NewsStreamItem, "publisher" | "source" | "trustTier"> & {
   title?: string;
   summary?: string;
+  /** 기사 주소 — 소셜·블로그 주소를 가려내는 데 쓴다 */
+  link?: string;
+  /** 수집할 때 이미 가린 결과(`NewsStreamItem.outletVetted`). 없으면 이름·주소로 다시 가린다 */
+  outletVetted?: boolean;
 };
+
+function itemIsVetted(item: VerdictClusterItem): boolean {
+  if (typeof item.outletVetted === "boolean") return item.outletVetted;
+  return isVettedOutlet(item.publisher || item.source || "", item.link ?? "");
+}
 
 function publisherKey(item: Pick<NewsStreamItem, "publisher" | "source">): string {
   const raw = (item.publisher || item.source || "").toLowerCase();
@@ -133,6 +148,7 @@ function originOf(item: VerdictClusterItem): Origin | null {
 export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdictInfo {
   const byKey = new Map<string, { name: string; tier: MediaTrustTier }>();
   const mergedOutlets = new Set<string>();
+  const unvetted = new Map<string, string>();
   let partyOnly = false;
   for (const item of cluster) {
     if (!isIndependent(item.trustTier)) {
@@ -141,6 +157,13 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
     }
     const origin = originOf(item);
     if (!origin) continue;
+    // 통신사 자신의 기사는 늘 센다. 남의 통신사 기사를 받아 썼다는 표기는 데스크가 확인된 곳의 것만 믿는다
+    const ownWire = origin.key.startsWith("wire:") && !origin.viaWire;
+    if (!ownWire && !itemIsVetted(item)) {
+      const key = origin.pubKey || origin.key;
+      if (!unvetted.has(key)) unvetted.set(key, item.publisher || item.source);
+      continue;
+    }
     if (origin.viaWire && origin.pubKey) mergedOutlets.add(origin.pubKey);
     const prev = byKey.get(origin.key);
     // 같은 곳이 두 번 나오면 더 높은 등급으로 남긴다
@@ -153,15 +176,27 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
   const hasTier1 = independent.some((s) => s.tier === 1);
   const sources = independent.slice(0, 4).map((s) => s.name);
   const wireMerged = mergedOutlets.size;
+  const unvettedCount = unvetted.size;
 
   if (independentCount >= 2 && hasTier1) {
-    return { verdict: "confirmed", independentCount, sources, partyOnly: false, wireMerged };
+    return { verdict: "confirmed", independentCount, sources, partyOnly: false, wireMerged, unvettedCount };
   }
   if (hasTier1 || independentCount >= 2) {
-    return { verdict: "likely", independentCount, sources, partyOnly, wireMerged };
+    return { verdict: "likely", independentCount, sources, partyOnly, wireMerged, unvettedCount };
   }
   if (independentCount === 1) {
-    return { verdict: "solo", independentCount, sources, partyOnly, wireMerged };
+    return { verdict: "solo", independentCount, sources, partyOnly, wireMerged, unvettedCount };
+  }
+  if (unvettedCount > 0) {
+    // 데스크가 확인되지 않은 곳만 보도했다 — 한 건이 있다는 사실까지만, 독립 매체 수는 0이다
+    return {
+      verdict: "solo",
+      independentCount: 0,
+      sources: [...unvetted.values()].slice(0, 4),
+      partyOnly,
+      wireMerged: 0,
+      unvettedCount,
+    };
   }
   return { verdict: "nodata", independentCount: 0, sources: [], partyOnly, wireMerged: 0 };
 }
@@ -327,6 +362,11 @@ function mediaBasis(info: FlashVerdictInfo, lang: "ko" | "en"): string {
     return lang === "en"
       ? `${info.independentCount} independent outlets reported it: ${names}.${mergedEn}`
       : `독립 매체 ${info.independentCount}곳이 보도했습니다: ${names}.${mergedKo}`;
+  }
+  if (info.verdict === "solo" && info.independentCount === 0) {
+    return lang === "en"
+      ? `Reported only by outlets without a verified editorial desk: ${names}. These are not counted as independent outlets.`
+      : `편집 데스크가 확인되지 않은 곳만 보도했습니다: ${names}. 독립 매체로 세지 않았습니다.`;
   }
   if (info.verdict === "solo") {
     return lang === "en"

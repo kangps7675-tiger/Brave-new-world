@@ -1614,6 +1614,51 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote:
       "IODA 데이터의 상업 이용 조건(CAIDA 이용약관) 확인 전. ioda.inetintel.cc.gatech.edu 약관을 확인한 뒤에 유료 티어 노출 여부를 올릴 것.",
   },
+  // —— 시세(트레이더 화면·속보 자산 칩·급변 경보) — 2026-12-20 라이선스 목록에 처음 넣음 ——
+  {
+    layerId: "market-quotes-yahoo",
+    source: "Yahoo Finance (quote · 일봉 차트)",
+    url: "/api/stock-tickers",
+    cadence: "Server cache 12 min · 전일 대비",
+    attribution: "Yahoo Finance",
+    notes:
+      "선물·지수·환율·주식 현재가와 일봉 스파크라인. Databento·FRED가 비거나 더 오래된 값일 때의 기본 원천이다. 날짜가 평일 이틀을 넘게 묵은 값은 등락률을 비우고 기준일만 보낸다(quoteFreshness.ts).",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "license-required",
+    commercialNote:
+      "Yahoo 이용약관은 개인·비상업 이용만 허락한다. 유료 화면에 시세를 싣기 전에 거래소 또는 라이선스를 가진 시세 벤더 계약이 필요하다.",
+  },
+  {
+    layerId: "market-quotes-databento-cme",
+    source: "Databento (CME Globex ohlcv-1d · ohlcv-1s)",
+    url: "/api/stock-tickers",
+    cadence: "일봉 12 min cache · 1초봉 1 s cache",
+    attribution: "Databento · CME Group",
+    notes:
+      "원유·가스·금속·곡물 연속 선물(CL·BZ·NG·GC·SI·HG·ZW·ZC). 일봉은 /api/stock-tickers, 1초봉은 /api/stock-tickers/futures-live. JSON 응답의 시각은 hd.ts_event에 있다(jsonRow.ts).",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "license-required",
+    commercialNote:
+      "CME 시세를 화면에 다시 보여 주려면 CME 정보 라이선스(표시·비표시 구분)와 Databento 재배포 조건을 따로 맞춰야 한다. 계약 전까지 유료 티어에 싣지 않는다.",
+  },
+  {
+    layerId: "market-quotes-fred",
+    source: "US Federal Reserve (St. Louis Fed) · FRED® 일간·월간 계열",
+    url: "/api/stock-tickers",
+    cadence: "Daily series (발표가 며칠 늦다) · 월간 FEDFUNDS",
+    attribution: "US Federal Reserve (St. Louis Fed) · FRED®",
+    notes:
+      "WTI·브렌트·헨리허브(EIA), 달러·환율(연준 H.10), 국채 금리(재무부), 연방기금 실효금리. 거래소 시세가 비었거나 FRED 관측일이 더 새로울 때만 쓴다. 헨리허브는 현물이라 NG 선물과 값이 다르다.",
+    status: "shipped",
+    ingest: "cached-api",
+    commercialUse: "allowed",
+    commercialNote:
+      "FRED 약관은 출처 표기를 조건으로 재배포를 허락한다. 쓰는 계열은 EIA·연준·재무부 공공 자료다. 제3자 저작권 계열(LBMA 금 가격 등)은 넣지 않는다 — https://fred.stlouisfed.org/docs/api/terms_of_use.html",
+  },
   {
     layerId: "notam-airspace-alerts",
     source: "FAA Temporary Flight Restrictions (TFR) · FAA NAS Status",

@@ -27,7 +27,7 @@ import type { DollarLiquidityPayload } from "@/lib/dollarLiquidity";
 import type { MacroDeskIndicatorId, MacroDeskPayload } from "@/lib/macroDeskSignals";
 import {
   buildMarketAssetGroups,
-  formatMarketAssetChange,
+  formatMarketAssetChangeFor,
   marketAssetTone,
   type MarketAssetFilter,
   type MarketAssetRow,
@@ -310,7 +310,7 @@ function MobileAssetRow({
 }) {
   const en = lang === "en";
   const name = tickerDisplayName(row.symbol, lang);
-  const change = formatMarketAssetChange(row.changePercent);
+  const change = formatMarketAssetChangeFor(row, lang);
   const tone = marketAssetTone(change.direction);
   const changeLabel = change.arrow ? `${change.arrow} ${change.text}` : change.text;
   return (

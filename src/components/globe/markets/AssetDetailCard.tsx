@@ -10,7 +10,7 @@ import {
   type AssetDeepReportTarget,
 } from "@/lib/assetSignalLink";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { formatMarketAssetChange, MARKET_ASSET_GROUPS, marketAssetTone } from "@/lib/marketAssetBoard";
+import { formatMarketAssetChangeFor, MARKET_ASSET_GROUPS, marketAssetTone } from "@/lib/marketAssetBoard";
 import { buildTickerCatalysts, relativeAgeLabel } from "@/lib/marketCatalysts";
 import type { LeadLagNewsItem, LeadLagSignal, LeadLagSignalKind } from "@/lib/marketLeadLag";
 import { BaselineChip } from "@/components/globe/BaselineChip";
@@ -80,7 +80,7 @@ export function AssetDetailCard({
   const dialogRef = useDialog<HTMLDivElement>({ open: true, onClose });
   const name = tickerDisplayName(row.symbol, lang);
   const groupLabel = groupLabelOf(row.symbol, lang);
-  const change = formatMarketAssetChange(row.changePercent);
+  const change = formatMarketAssetChangeFor(row, lang);
   const tone = marketAssetTone(change.direction);
   const changeText = change.arrow ? `${change.arrow} ${change.text}` : change.text;
   const toneClass = tone === "up" ? "text-cv-up" : tone === "down" ? "text-cv-down" : "text-cv-termMuted";

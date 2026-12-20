@@ -55,7 +55,6 @@ const TIER1_SOURCE = [
   "world bank",
   "kyiv independent",
   "kyiv post",
-  "ukrinform",
   "the moscow times",
   "meduza",
   "mediazona",
@@ -86,6 +85,9 @@ const TIER2_SOURCE = [
   "war on rocks",
   "long war",
   "ukrainska pravda",
+  // 국가 통신사 — 직접통제형은 아니지만(PRESS_FREEDOM_REFERENCE UA partly-free) 전시 제약이 있어
+  // 혼자서 「유력」을 만드는 데스크로 보지 않는다(2026-12-20 점검)
+  "ukrinform",
   "nv",
   "google news",
   "cnbc",
@@ -206,6 +208,46 @@ export function classifyMediaTier(source: string, link = ""): MediaTrustTier {
   if (/google\.com/i.test(host) || /news\.google/i.test(source)) return 2;
 
   return 2;
+}
+
+/**
+ * 판정에서 「데스크가 있는 매체」로 세지 않는 곳.
+ *
+ * 2026-12-20 점검에서 목록에 없는 매체가 기본 2등급으로 들어가 Facebook 게시물·여행 블로그도
+ * 독립 매체 한 곳으로 셌다. 등급(1·2·3)은 화면 표기에 그대로 쓰되, 판정에 독립 보도로 세는 것은
+ * 아래 `isVettedOutlet`을 통과한 곳만이다.
+ */
+const NON_DESK_HOST =
+  /(?:^|\.)(?:facebook\.com|fb\.com|fb\.watch|instagram\.com|threads\.net|x\.com|twitter\.com|t\.me|telegram\.me|tiktok\.com|youtube\.com|youtu\.be|reddit\.com|medium\.com|substack\.com|blogspot\.com|wordpress\.com|tumblr\.com|vk\.com|linkedin\.com|pinterest\.com|quora\.com|tripadvisor\.com|msn\.com|newsbreak\.com|flipboard\.com)$/i;
+
+/** 소셜·블로그 플랫폼·뉴스 모음 서비스 주소인가 */
+export function isNonDeskHost(host: string): boolean {
+  return NON_DESK_HOST.test(host.toLowerCase().replace(/^www\./, ""));
+}
+
+/** 이름만 보고도 데스크가 아닌 곳 — 소셜·블로그 플랫폼과 뉴스 모음 서비스 */
+const NON_DESK_NAME =
+  /^(?:facebook|instagram|threads|x|twitter|telegram|tiktok|youtube|reddit|medium|substack|blogger|blogspot|wordpress|tumblr|vk|linkedin|pinterest|quora|tripadvisor|msn|yahoo news|google news|newsbreak|flipboard)(?:\b|$)/i;
+
+/** 모음 서비스 이름은 2등급 이름 목록에 있어도 데스크로 치지 않는다 */
+const AGGREGATOR_NAMES = new Set(["google news"]);
+const TIER2_DESK_SOURCE = TIER2_SOURCE.filter((name) => !AGGREGATOR_NAMES.has(name));
+
+/**
+ * 편집 데스크가 확인된 매체인가. 판정(`computeFlashVerdict`)이 독립 보도로 셀지 정할 때 쓴다.
+ *  - 소셜·블로그 플랫폼 주소면 이름이 무엇이든 아니다
+ *  - 정부·군·기구 공식 도메인, 도메인으로 등록된 매체면 그렇다
+ *  - 주소로 모르면 이름이 1·2·3등급 목록에 있을 때만 그렇다(모음 서비스 이름은 뺀다)
+ *  - 그 밖의 목록 밖 매체는 아니다. 모른다고 독립 매체로 세지 않는다
+ */
+export function isVettedOutlet(source: string, link = ""): boolean {
+  const host = extractHostname(link);
+  if (host && isNonDeskHost(host)) return false;
+  if (host && officialSiteFromHost(host)) return true;
+  if (host && mediaByHost(host)) return true;
+  const name = source.trim();
+  if (!name || NON_DESK_NAME.test(name)) return false;
+  return matchesAny(name, TIER1_SOURCE) || matchesAny(name, TIER2_DESK_SOURCE) || matchesAny(name, TIER3_SOURCE);
 }
 
 export const TIER_LABELS: Record<MediaTrustTier, string> = {

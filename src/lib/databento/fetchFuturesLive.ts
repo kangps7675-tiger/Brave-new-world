@@ -15,6 +15,11 @@ import {
   FUTURES_LIVE_LOOKBACK_SEC,
 } from "@/lib/databento/futuresLiveConstants";
 import { tickerDisplayName } from "@/lib/stockTickers";
+import {
+  DATABENTO_JSON_PARAMS,
+  databentoRootSymbol,
+  parseDatabentoOhlcvBody,
+} from "@/lib/databento/jsonRow";
 
 export {
   FUTURES_LIVE_CHANGE_WINDOW_SEC,
@@ -33,12 +38,6 @@ export type FuturesLiveTicker = {
   asOf: string | null;
 };
 
-type OhlcvJsonRow = {
-  symbol?: string;
-  close?: number | string;
-  ts_event?: string | number;
-};
-
 type CacheEntry = {
   at: number;
   tickers: FuturesLiveTicker[];
@@ -51,23 +50,9 @@ function basicAuthHeader(apiKey: string): string {
   return `Basic ${Buffer.from(`${apiKey}:`, "utf8").toString("base64")}`;
 }
 
-function finiteNumber(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim()) {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
-}
-
-function normalizePrice(raw: number): number {
-  if (Math.abs(raw) >= 1e6) return raw / 1e9;
-  return raw;
-}
-
-/** Databento continuous symbol → Yahoo */
-function yahooFromDatabentoSymbol(dbSymbol: string): DatabentoFuturesYahooSymbol | null {
-  const bare = dbSymbol.split(".")[0] ?? dbSymbol;
+/** Databento 심볼(연속 "CL.c.0" 또는 실제 월물 "CLF7") → Yahoo */
+export function yahooFromDatabentoSymbol(dbSymbol: string): DatabentoFuturesYahooSymbol | null {
+  const bare = databentoRootSymbol(dbSymbol);
   for (const yahoo of DATABENTO_FUTURES_YAHOO_SYMBOLS) {
     const inst = databentoInstrumentForYahoo(yahoo);
     if (!inst) continue;
@@ -80,18 +65,6 @@ function yahooFromDatabentoSymbol(dbSymbol: string): DatabentoFuturesYahooSymbol
     return guess as DatabentoFuturesYahooSymbol;
   }
   return null;
-}
-
-function parseTsMs(ts: string | number | undefined): number | null {
-  if (ts == null) return null;
-  if (typeof ts === "number" && Number.isFinite(ts)) {
-    // ns → ms if huge
-    if (ts > 1e15) return Math.floor(ts / 1e6);
-    if (ts > 1e12) return Math.floor(ts / 1e3);
-    return ts;
-  }
-  const parsed = Date.parse(String(ts));
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 type Bar = { tsMs: number; close: number };
@@ -116,7 +89,7 @@ async function fetchOhlcv1sBatch(apiKey: string): Promise<Map<DatabentoFuturesYa
     symbols,
     stype_in: "continuous",
     schema: "ohlcv-1s",
-    encoding: "json",
+    ...DATABENTO_JSON_PARAMS,
     start: start.toISOString(),
     end: end.toISOString(),
   });
@@ -133,27 +106,18 @@ async function fetchOhlcv1sBatch(apiKey: string): Promise<Map<DatabentoFuturesYa
       body,
       signal: controller.signal,
     });
-    if (!res.ok) return byYahoo;
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ");
+      console.warn(`[databento] ohlcv-1s HTTP ${res.status} ${detail}`);
+      return byYahoo;
+    }
 
-    const text = await res.text();
-    for (const line of text.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const row = JSON.parse(trimmed) as OhlcvJsonRow;
-        const closeRaw = finiteNumber(row.close);
-        const tsMs = parseTsMs(row.ts_event);
-        if (closeRaw == null || tsMs == null) continue;
-        const yahoo = row.symbol
-          ? yahooFromDatabentoSymbol(row.symbol)
-          : null;
-        if (!yahoo) continue;
-        const list = byYahoo.get(yahoo) ?? [];
-        list.push({ tsMs, close: normalizePrice(closeRaw) });
-        byYahoo.set(yahoo, list);
-      } catch {
-        /* skip */
-      }
+    for (const row of parseDatabentoOhlcvBody(await res.text())) {
+      const yahoo = row.symbol ? yahooFromDatabentoSymbol(row.symbol) : null;
+      if (!yahoo) continue;
+      const list = byYahoo.get(yahoo) ?? [];
+      list.push({ tsMs: row.tsMs, close: row.close });
+      byYahoo.set(yahoo, list);
     }
   } catch {
     return byYahoo;

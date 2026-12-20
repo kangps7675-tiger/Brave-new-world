@@ -38,6 +38,11 @@ export type NewsStreamItem = {
   pubDate: string;
   theater: NewsTheater;
   trustTier: MediaTrustTier;
+  /**
+   * 편집 데스크가 확인된 매체인가 — 판정이 독립 보도로 셀지 정한다(`isVettedOutlet`).
+   * 정해 둔 피드(발행처 자기 도메인)에서 받은 글도 true다. 옛 스냅샷엔 없을 수 있고, 그러면 판정이 이름·주소로 다시 가린다.
+   */
+  outletVetted?: boolean;
   /** RSS 카테고리 */
   category?: string;
   /** feedCatalog defense | economy */

@@ -32,7 +32,7 @@ import { sparklinePoints } from "@/lib/breakingMarketLink";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   buildMarketAssetGroups,
-  formatMarketAssetChange,
+  formatMarketAssetChangeFor,
   marketAssetFilterCount,
   marketAssetFilterLabel,
   marketAssetTone,
@@ -669,7 +669,7 @@ function MarketAssetRowView({
 }) {
   const en = lang === "en";
   const name = tickerDisplayName(row.symbol, lang);
-  const change = formatMarketAssetChange(row.changePercent);
+  const change = formatMarketAssetChangeFor(row, lang);
   const tone = marketAssetTone(change.direction);
   const price = formatTickerPrice(row.price);
   const changeLabel = change.arrow ? `${change.arrow} ${change.text}` : change.text;
