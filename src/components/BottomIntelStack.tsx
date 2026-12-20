@@ -74,6 +74,7 @@ import {
   type MarketMacroFilter,
 } from "@/lib/news/marketMacroNews";
 import { useMarketMacroFeed, type MarketMacroFeedSnapshot } from "@/lib/news/marketMacroStore";
+import { TraderTriggersStrip } from "@/components/globe/TraderTriggersStrip";
 import { shouldFetchNewsLive } from "@/lib/news/newsPendingRetry";
 import { isGeopoliticsOnlyTheater } from "@/lib/news/regionalConflictNews";
 import type { ViewPackageId, ViewerMode } from "@/lib/viewPackages";
@@ -2371,6 +2372,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           />
         ) : sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
           <>
+            {/* 트레이더 선행 트리거 — 선사 우회·공급 불가항력·대사관 철수·금융제재 실사실만. 없으면 없다고 적는다 */}
+            <TraderTriggersStrip
+              items={payload ? [...payload.verified, ...payload.stateMedia] : []}
+              lang={labelLanguage}
+              tone="navy"
+              onOpenSignal={onOpenNewsDossier}
+            />
             {showHero ? (
               <div
                 className={`mx-4 mt-3 shrink-0 rounded-xl border px-3 py-2.5 ${heroShellClass(hero!.heroStatus, preferEconomyNews, brightBackdrop)}`}
