@@ -59,6 +59,13 @@ import {
   type FlashAlert,
 } from "@/lib/flashAlert";
 import { LineIcon } from "@/components/ui/LineIcon";
+import {
+  ALLIANCE_GREYZONE_BADGE,
+  ALLIANCE_GREYZONE_PHASE_LABEL,
+  ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT,
+  detectAllianceGreyzoneSignal,
+  type AllianceGreyzoneSignal,
+} from "@/lib/allianceGreyzoneSignals";
 import { playFlashAlertSound } from "@/lib/flashAlertSound";
 import {
   RETRO_COPY,
@@ -477,6 +484,45 @@ export function BreakingFlashBanner({
   const capex = gold ? capexContextFor(alert.title, alert.text) : null;
   /** 긴급공시·무기수출 — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
   const filing = alert.category === "filing";
+  /** 회색지대 드론·영공 침범 / 동맹 조약·NATO 4·5조·공식 완화 — 전용 배지와 강조 칩 */
+  const allianceGrey: AllianceGreyzoneSignal | null =
+    !retro && !surge && !macro && !physical && !filing && alert.kind === "breaking" && alert.category !== "rule"
+      ? detectAllianceGreyzoneSignal({
+          title: alert.title,
+          titleKo: alert.title,
+          summary: alert.text ?? null,
+          link: alert.url ?? null,
+          source: alert.source ?? null,
+          publisher: alert.source ?? null,
+          category: alert.category,
+        })
+      : null;
+  const allianceGreyPhaseLabel = allianceGrey
+    ? en
+      ? ALLIANCE_GREYZONE_PHASE_LABEL[allianceGrey.phase].en
+      : ALLIANCE_GREYZONE_PHASE_LABEL[allianceGrey.phase].ko
+    : "";
+  const allianceGreyBorder = allianceGrey
+    ? allianceGrey.kind === "alliance_treaty_trigger"
+      ? allianceGrey.phase === "deescalation"
+        ? "rgba(52,211,153,0.65)"
+        : "#ef4444"
+      : "#22d3ee"
+    : "#ef4444";
+  const allianceGreyInk = allianceGrey
+    ? allianceGrey.kind === "alliance_treaty_trigger"
+      ? allianceGrey.phase === "deescalation"
+        ? "#34d399"
+        : "#ef4444"
+      : "#22d3ee"
+    : "#ef4444";
+  const allianceGreyBg = allianceGrey
+    ? allianceGrey.kind === "alliance_treaty_trigger"
+      ? allianceGrey.phase === "deescalation"
+        ? "rgba(52,211,153,0.12)"
+        : "rgba(239,68,68,0.12)"
+      : "rgba(34,211,238,0.12)"
+    : "rgba(239,68,68,0.12)";
   const clickable = hasCoords || macro != null || surge != null || physical != null || opensDossier || filing || ruleAlert;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 해협·자산·예측시장 신호가 걸리면 맥락 한 줄, 없으면 분류 · 발행처 */
@@ -774,12 +820,67 @@ export function BreakingFlashBanner({
     </>
   ) : (
     <>
+      {allianceGrey ? (
+        <span
+          className="mb-1 flex flex-wrap items-center gap-1"
+          data-flash-alliance-grey={allianceGrey.kind}
+          data-flash-alliance-phase={allianceGrey.phase}
+          data-flash-alliance-rule={allianceGrey.matchedRule}
+        >
+          <span
+            className="border px-1.5 py-[2px] font-mono text-micro font-bold leading-none"
+            style={{
+              borderColor: allianceGreyBorder,
+              color: allianceGrey.phase === "triggered" ? "#02040a" : allianceGreyInk,
+              background: allianceGrey.phase === "triggered" ? "#ef4444" : allianceGreyBg,
+            }}
+            data-flash-alliance-chip={allianceGrey.kind}
+          >
+            {en ? ALLIANCE_GREYZONE_BADGE[allianceGrey.kind].en : ALLIANCE_GREYZONE_BADGE[allianceGrey.kind].ko}
+          </span>
+          <span
+            className="border px-1.5 py-[2px] font-mono text-micro font-bold leading-none"
+            style={{
+              borderColor: "rgba(245,158,11,0.6)",
+              color: "#f59e0b",
+              background: "rgba(245,158,11,0.10)",
+            }}
+            data-flash-alliance-phase-chip={allianceGrey.phase}
+          >
+            {allianceGreyPhaseLabel}
+          </span>
+        </span>
+      ) : null}
       <span className="mt-0.5 flex items-start gap-2">
         <span className="min-w-0 flex-1 block font-sans text-body font-bold leading-[1.3] text-cv-text">
           <span className="line-clamp-2">{tr(alert.title)}</span>
         </span>
         {spark ? <FlashBannerSpark data={spark.data} tone={spark.tone} /> : null}
       </span>
+      {allianceGrey ? (
+        <span className="mt-1 flex flex-wrap items-center gap-1" data-flash-alliance-symbols>
+          <span className="shrink-0 bg-cv-layer2 px-1 font-mono text-micro font-extrabold leading-[1.35] text-cv-text2">
+            {en ? "REF" : "참고"}
+          </span>
+          {allianceGrey.relatedSymbols.map((symbol) => (
+            <span
+              key={symbol}
+              className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+              style={{
+                borderColor: "rgba(245,158,11,0.55)",
+                color: "#f59e0b",
+                background: "rgba(245,158,11,0.10)",
+              }}
+              data-flash-alliance-symbol={symbol}
+            >
+              {symbol}
+            </span>
+          ))}
+          <span className="font-sans text-micro leading-snug text-cv-termMuted">
+            {en ? ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.en : ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.ko}
+          </span>
+        </span>
+      ) : null}
       {reasonLine ? (
         <span className="mt-1 flex items-start gap-1" data-breaking-flash-reason data-flash-reason-kind={reason.contextual ? "insight" : "fallback"}>
           <span
@@ -852,6 +953,12 @@ export function BreakingFlashBanner({
           ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
           : ruleAlert
             ? "rounded-[2px] border border-sky-400/55 border-l-4 border-l-[#38bdf8] bg-cv-termBg/95 shadow-[0_0_28px_rgba(56,189,248,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+            : allianceGrey
+              ? allianceGrey.kind === "alliance_treaty_trigger"
+                ? allianceGrey.phase === "deescalation"
+                  ? "rounded-[2px] border border-emerald-400/60 border-l-4 border-l-[#34d399] bg-cv-termBg/95 shadow-[0_0_28px_rgba(52,211,153,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+                  : "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg/95 shadow-[0_0_28px_rgba(239,68,68,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+                : "rounded-[2px] border border-cyan-400/65 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_0_28px_rgba(34,211,238,0.24),0_12px_32px_rgba(0,0,0,0.55)]"
             : gold
             ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
             : `border border-l-4 ${
@@ -930,6 +1037,17 @@ export function BreakingFlashBanner({
         ) : (
           <div className="min-w-0 text-left">{body}</div>
         )}
+        {allianceGrey && alert.market?.url ? (
+          <a
+            href={alert.market.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1 inline-flex items-center gap-1 font-mono text-micro font-bold leading-none text-cv-amberText underline-offset-2 hover:underline"
+            data-flash-alliance-market="polymarket"
+          >
+            {en ? "Open prediction market ↗" : "예측시장 열기 ↗"}
+          </a>
+        ) : null}
         {capex ? (
           <div className="mt-1.5" data-breaking-capex>
             <CapexContextRow

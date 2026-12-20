@@ -77,6 +77,14 @@ import {
   type FlashCategory,
   type FlashCategoryTab,
 } from "@/lib/liveDesk/flashCategory";
+import {
+  ALLIANCE_GREYZONE_CHIP,
+  ALLIANCE_GREYZONE_PHASE_LABEL,
+  ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT,
+  ALLIANCE_GREYZONE_THEATER_LABEL,
+  detectAllianceGreyzoneSignal,
+  type AllianceGreyzoneSignal,
+} from "@/lib/allianceGreyzoneSignals";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -163,7 +171,18 @@ const TERM_AMBER_SOLID = "#f59e0b";
 const TERM_ALERT = "#ef4444";
 const TERM_INFO = "#38bdf8";
 
-/** 이 시간 안에 들어온 속보에 NEW 표시를 단다 (지나면 저절로 사라진다) */
+/** 회색지대·동맹 조약 신호 색 — 선행/발동/완화를 한눈에 가른다 */
+function greyzoneTone(sig: AllianceGreyzoneSignal): { border: string; color: string; bg: string } {
+  if (sig.kind === "alliance_treaty_trigger") {
+    if (sig.phase === "deescalation") {
+      return { border: "rgba(52,211,153,0.65)", color: "#34d399", bg: "rgba(52,211,153,0.12)" };
+    }
+    return { border: "rgba(239,68,68,0.7)", color: "#ef4444", bg: "rgba(239,68,68,0.12)" };
+  }
+  return { border: "rgba(34,211,238,0.65)", color: "#22d3ee", bg: "rgba(34,211,238,0.12)" };
+}
+
+/** 이 시간 안에 속보에 NEW 표시를 단다 (지나면 저절로 사라진다) */
 const NEW_WINDOW_MS = 30 * 60_000;
 /** 수신함에 카드가 쌓일 때 위쪽 카드부터 차례로 내려앉는 간격 */
 const ARRIVE_STAGGER_MS = 70;
@@ -350,6 +369,28 @@ export function LiveFlashDesk({
       groups: pinned.length > 0 ? [{ cat: PINNED_MARKET_GROUP as DeskGroupId, items: pinned }, ...gs] : gs,
     };
   }, [items, shipIds, marketLinks, verdictById]);
+
+  /**
+   * 카드마다 붙는 회색지대 드론·영공 침범 / 동맹 조약·NATO 4·5조 신호 — 검증 매체 보도만.
+   * 추측·논평은 판별기가 먼저 버리고, 여기서는 걸린 카드에만 배지·칩·참고 심볼을 단다.
+   */
+  const greyzoneById = useMemo(() => {
+    const out = new Map<string, AllianceGreyzoneSignal>();
+    for (const it of sorted) {
+      const sig = detectAllianceGreyzoneSignal({
+        title: it.titleEn ?? it.title,
+        titleKo: it.title,
+        summary: it.detailEn ?? it.detail ?? null,
+        bodyKo: it.detail ?? null,
+        link: it.url ?? null,
+        source: it.sourceLabel ?? null,
+        publisher: it.sourceLabel ?? null,
+        category: it.feedTopic ?? null,
+      });
+      if (sig) out.set(it.id, sig);
+    }
+    return out;
+  }, [sorted]);
 
   /**
    * 카드마다 붙는 국책·전략 투자 문맥 — 금색 「국책 투자」 표시와 동일 산업군 참고 상장사·대표 거점.
@@ -1153,6 +1194,8 @@ export function LiveFlashDesk({
                 const hasLoc = hasStackLocation(it);
                 const brief = briefById.get(it.id) ?? null;
                 const flip = flips.get(it.id) ?? null;
+                const greySignal = greyzoneById.get(it.id) ?? null;
+                const greyTone = greySignal ? greyzoneTone(greySignal) : null;
                 return (
                   <article
                     className={`border-b border-cv-termLine p-3 ${landed ? "flash-card-hot" : ""}`}
@@ -1208,6 +1251,17 @@ export function LiveFlashDesk({
                           {en ? "CAPEX" : "국책 투자"}
                         </span>
                       ) : null}
+                      {greySignal && greyTone ? (
+                        <span
+                          className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                          style={{ borderColor: greyTone.border, color: greyTone.color, background: greyTone.bg }}
+                          title={en ? greySignal.summaryEn : greySignal.summaryKo}
+                          data-flash-greyzone-badge={greySignal.kind}
+                          data-flash-greyzone-phase={greySignal.phase}
+                        >
+                          {en ? greySignal.badgeEn : greySignal.badgeKo}
+                        </span>
+                      ) : null}
                       {flip ? (
                         <span
                           className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
@@ -1247,6 +1301,50 @@ export function LiveFlashDesk({
                       {utcStamp(it.at)} UTC · {it.sourceLabel ?? (en ? "source unknown" : "출처 미확인")} ·{" "}
                       {flashVerdictRule(v, en ? "en" : "ko")}
                     </p>
+                    {greySignal && greyTone ? (
+                      <div
+                        className="mt-1.5 flex flex-wrap items-center gap-1"
+                        data-flash-greyzone-row={greySignal.kind}
+                        data-flash-greyzone-phase={greySignal.phase}
+                        data-flash-greyzone-rule={greySignal.matchedRule}
+                      >
+                        <span
+                          className="border px-1 font-mono text-micro font-bold leading-[1.35]"
+                          style={{
+                            borderColor: greyTone.border,
+                            color: greySignal.phase === "triggered" ? "#02040a" : greyTone.color,
+                            background: greySignal.phase === "triggered" ? "#ef4444" : greyTone.bg,
+                          }}
+                          data-flash-greyzone-chip={greySignal.kind}
+                        >
+                          {en ? ALLIANCE_GREYZONE_CHIP[greySignal.kind].en : ALLIANCE_GREYZONE_CHIP[greySignal.kind].ko}
+                        </span>
+                        <span
+                          className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+                          style={{ borderColor: TERM_LINE, color: TERM_BODY, background: TERM_PANEL }}
+                          data-flash-greyzone-phase-chip={greySignal.phase}
+                        >
+                          {en ? ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].en : ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].ko}
+                        </span>
+                        {greySignal.relatedSymbols.map((symbol) => (
+                          <span
+                            key={symbol}
+                            className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+                            style={{
+                              borderColor: "rgba(245,158,11,0.5)",
+                              color: "#f59e0b",
+                              background: "rgba(245,158,11,0.10)",
+                            }}
+                            data-flash-greyzone-symbol={symbol}
+                          >
+                            {symbol}
+                          </span>
+                        ))}
+                        <span className="text-micro leading-snug" style={{ color: TERM_MUTED }}>
+                          {en ? ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.en : ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.ko}
+                        </span>
+                      </div>
+                    ) : null}
                     {it.baseline ? (
                       <span className="mt-1 block">
                         <BaselineChip baseline={it.baseline} lang={lang} />
@@ -1382,6 +1480,8 @@ export function LiveFlashDesk({
                   // 둘을 한 버튼에 넣을 수 없어(버튼 안 링크 금지) 카드만 감싸는 상자를 둔다.
                   const original = deskCardOriginalUrl(it);
                   const leaderHits = leadersById.get(it.id) ?? [];
+                  const greySignal = greyzoneById.get(it.id) ?? null;
+                  const greyTone = greySignal ? greyzoneTone(greySignal) : null;
                   return (
                     <div
                       key={it.id}
@@ -1467,6 +1567,21 @@ export function LiveFlashDesk({
                           <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                             {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                           </span>
+                          {greySignal && greyTone ? (
+                            <span
+                              className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                              style={{
+                                borderColor: greyTone.border,
+                                color: greyTone.color,
+                                background: greyTone.bg,
+                              }}
+                              title={en ? greySignal.summaryEn : greySignal.summaryKo}
+                              data-flash-greyzone-badge={greySignal.kind}
+                              data-flash-greyzone-phase={greySignal.phase}
+                            >
+                              {en ? greySignal.badgeEn : greySignal.badgeKo}
+                            </span>
+                          ) : null}
                           {capexById.get(it.id) ? (
                             <span
                               className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
@@ -1606,6 +1721,82 @@ export function LiveFlashDesk({
                         </div>
                       ) : null}
                       </div>
+                      {greySignal && greyTone ? (
+                        <div
+                          className="flex flex-wrap items-center gap-1 pb-2 pl-3.5 pr-1.5"
+                          data-flash-greyzone-row={greySignal.kind}
+                          data-flash-greyzone-phase={greySignal.phase}
+                          data-flash-greyzone-rule={greySignal.matchedRule}
+                        >
+                          <span
+                            className="border px-1 font-mono text-micro font-bold leading-[1.35]"
+                            style={{
+                              borderColor: greyTone.border,
+                              color: greySignal.phase === "triggered" ? "#02040a" : greyTone.color,
+                              background: greySignal.phase === "triggered" ? "#ef4444" : greyTone.bg,
+                            }}
+                            data-flash-greyzone-chip={greySignal.kind}
+                          >
+                            {en ? ALLIANCE_GREYZONE_CHIP[greySignal.kind].en : ALLIANCE_GREYZONE_CHIP[greySignal.kind].ko}
+                          </span>
+                          <span
+                            className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+                            style={{ borderColor: TERM_LINE, color: TERM_BODY, background: TERM_PANEL }}
+                            data-flash-greyzone-phase-chip={greySignal.phase}
+                          >
+                            {en ? ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].en : ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].ko}
+                          </span>
+                          <span className="font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
+                            {en ? ALLIANCE_GREYZONE_THEATER_LABEL[greySignal.theater].en : ALLIANCE_GREYZONE_THEATER_LABEL[greySignal.theater].ko}
+                          </span>
+                          {greySignal.relatedSymbols.map((symbol) => (
+                            <span
+                              key={symbol}
+                              className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+                              style={{
+                                borderColor: "rgba(245,158,11,0.5)",
+                                color: "#f59e0b",
+                                background: "rgba(245,158,11,0.10)",
+                              }}
+                              data-flash-greyzone-symbol={symbol}
+                            >
+                              {symbol}
+                            </span>
+                          ))}
+                          <span className="text-micro leading-snug" style={{ color: TERM_MUTED }}>
+                            {en ? ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.en : ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.ko}
+                          </span>
+                          {greySignal.sourceUrl ? (
+                            <a
+                              href={greySignal.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="border px-1 font-mono text-micro leading-[1.35] transition-colors hover:border-cv-amber/60 hover:text-cv-amberText"
+                              style={{ borderColor: TERM_LINE, color: TERM_MUTED }}
+                              data-flash-greyzone-source
+                            >
+                              {en ? "Original ↗" : "원문 ↗"}
+                            </a>
+                          ) : null}
+                          {marketLink ? (
+                            <a
+                              href={marketLink.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="max-w-full truncate border px-1 font-mono text-micro leading-[1.35]"
+                              style={{
+                                borderColor: "rgba(245,158,11,0.5)",
+                                color: "#f59e0b",
+                                background: "rgba(245,158,11,0.08)",
+                              }}
+                              title={marketLink.question}
+                              data-flash-greyzone-market="polymarket"
+                            >
+                              Polymarket · {marketLink.question} ↗
+                            </a>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {marketLink && onOpenMarket ? (
                         <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-market-link>
                           <PolymarketNewsLinkRow lang={lang} link={marketLink} onOpen={onOpenMarket} />
