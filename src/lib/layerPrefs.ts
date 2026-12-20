@@ -130,6 +130,12 @@ export type LayerPrefs = {
   showResources: boolean;
   showNuclearSites: boolean;
   /**
+   * 군사 목적 전략 핵시설 — 핵무기 조립·해체·저장, 농축·재처리, SSBN 모항,
+   * ICBM 사일로, 핵실험장을 검은 원·검은 별 마커와 검은 3D 매스로 보여 준다.
+   * 민수 원자력(`showNuclearSites`)과 별개 토글.
+   */
+  showStrategicNuclearSites: boolean;
+  /**
    * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
    * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
    * 레이어 서랍 「군사 · 안보」에서 켠다. (#502)
@@ -411,6 +417,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showMissileSiloFields: false,
   showResources: false,
   showNuclearSites: false,
+  /** 전략 핵시설 — 기본 ON. 레이어 패널 군사·안보에서 끄고 켠다 */
+  showStrategicNuclearSites: true,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
   showNuclearStockpiles: false,
   showInternetExchanges: false,

@@ -38,6 +38,7 @@ const DEMOTED_BACKGROUND = [
   "showEasternNatoMilitaryBases",
   "showMissileSilos", // PLARF 사일로
   "showStrategicMissileBases", // RVSN 전략자세
+  "showStrategicNuclearSites", // 군사 전략 핵시설
   "showNuclearStockpiles", // 핵탄두 보유량
   "showSanctionsEvasionCorridors",
   "showSesChip",

@@ -43,6 +43,11 @@ export const GROUND_ALERT_COLORS = {
   warning: "#ff9a3c",
 } as const;
 
+/** 군사 목적 전략 핵시설 3D 매스 — 검은색 계열(마커의 검은 원·검은 별과 같은 정체성). */
+export const GROUND_STRATEGIC_NUCLEAR_COLOR = "#0c0f15";
+/** 검은 3D 매스 바닥 외곽선 — 어두운 지구본 위에서 윤곽이 읽히게 하는 옅은 은색. */
+export const GROUND_STRATEGIC_NUCLEAR_OUTLINE = "rgba(226, 232, 240, 0.85)";
+
 export type GroundFacilityAlertLevel = "critical" | "warning";
 
 export type FacilityBlockPart =
@@ -415,6 +420,167 @@ function powerBlocks(lat: number, lng: number, rnd: () => number, rot: number): 
 }
 
 /**
+ * 군사 목적 전략 핵시설의 대표 3D 매스.
+ *  - SSBN 모항·ICBM 기지·전략폭격기 기지는 기존 군사기지 블록(부두·사일로·활주로)을 재사용
+ *  - 농축·재처리·탄두 조립·저장·실험장은 역할에 맞는 경화 블록/홀/둔덕으로 구분
+ * 높이는 어디까지나 **상징 치수**이며 실측 도면이 아니다.
+ */
+function strategicNuclearBlocks(
+  lat: number,
+  lng: number,
+  role: string,
+  rnd: () => number,
+  rot: number,
+): FacilityBlock[] {
+  if (role === "ssbn-base") return militaryBlocks(lat, lng, "naval", rnd, rot);
+  if (role === "icbm-base") return militaryBlocks(lat, lng, "missile", rnd, rot);
+  if (role === "bomber-base") return militaryBlocks(lat, lng, "airbase", rnd, rot);
+  if (role === "test-site") {
+    return [
+      {
+        part: "bunker",
+        ring: rectRing(lat, lng, -220, 0, 420, 180, rot),
+        heightM: 26,
+        baseM: 0,
+      },
+      {
+        part: "bunker",
+        ring: rectRing(lat, lng, 230, 60, 320, 150, rot),
+        heightM: 22,
+        baseM: 0,
+      },
+      {
+        part: "depot",
+        ring: rectRing(lat, lng, 10, -230, 260, 110, rot),
+        heightM: 18,
+        baseM: 0,
+      },
+    ];
+  }
+  if (role === "enrichment" || role === "fuel-cycle") {
+    return [
+      {
+        part: "process",
+        ring: rectRing(lat, lng, 0, 120, 560, 230, rot),
+        heightM: 48 + Math.round(rnd() * 10),
+        baseM: 0,
+      },
+      {
+        part: "process",
+        ring: rectRing(lat, lng, 40, -190, 420, 180, rot),
+        heightM: 40,
+        baseM: 0,
+      },
+      {
+        part: "utility",
+        ring: rectRing(lat, lng, -380, -60, 210, 150, rot),
+        heightM: 46,
+        baseM: 0,
+      },
+      {
+        part: "substation",
+        ring: rectRing(lat, lng, 390, -80, 220, 160, rot),
+        heightM: 32,
+        baseM: 0,
+      },
+    ];
+  }
+  if (role === "plutonium" || role === "reprocessing") {
+    return [
+      {
+        part: "reactor",
+        ring: circleRing(lat, lng, -220, 40, 165, 12, rot),
+        heightM: 130,
+        baseM: 0,
+      },
+      {
+        part: "cooling",
+        ring: circleRing(lat, lng, -20, -380, 140, 12, rot),
+        heightM: 170,
+        baseM: 0,
+      },
+      {
+        part: "process",
+        ring: rectRing(lat, lng, 220, 180, 460, 220, rot),
+        heightM: 64,
+        baseM: 0,
+      },
+      {
+        part: "tank",
+        ring: circleRing(lat, lng, 360, -330, 70, 8),
+        heightM: 34,
+        baseM: 0,
+      },
+    ];
+  }
+  if (role === "warhead-storage") {
+    return [
+      {
+        part: "bunker",
+        ring: rectRing(lat, lng, -260, 60, 520, 200, rot),
+        heightM: 34,
+        baseM: 0,
+      },
+      {
+        part: "bunker",
+        ring: rectRing(lat, lng, 180, -210, 460, 180, rot),
+        heightM: 30,
+        baseM: 0,
+      },
+      {
+        part: "depot",
+        ring: rectRing(lat, lng, 220, 240, 300, 130, rot),
+        heightM: 28,
+        baseM: 0,
+      },
+    ];
+  }
+  if (role === "design" || role === "warhead-components") {
+    return [
+      {
+        part: "cleanroom",
+        ring: rectRing(lat, lng, -60, 120, 480, 240, rot),
+        heightM: 58,
+        baseM: 0,
+      },
+      {
+        part: "cleanroom",
+        ring: rectRing(lat, lng, 300, -190, 320, 190, rot),
+        heightM: 46,
+        baseM: 0,
+      },
+      {
+        part: "utility",
+        ring: rectRing(lat, lng, -330, -200, 200, 150, rot),
+        heightM: 40,
+        baseM: 0,
+      },
+    ];
+  }
+  // warhead-assembly 등 기본: 경화 조립·해체 홀 + 저장 벙커
+  return [
+    {
+      part: "cleanroom",
+      ring: rectRing(lat, lng, -40, 110, 540, 250, rot),
+      heightM: 62,
+      baseM: 0,
+    },
+    {
+      part: "bunker",
+      ring: rectRing(lat, lng, 260, -220, 360, 170, rot),
+      heightM: 34,
+      baseM: 0,
+    },
+    {
+      part: "depot",
+      ring: rectRing(lat, lng, -300, -200, 240, 130, rot),
+      heightM: 32,
+      baseM: 0,
+    },
+  ];
+}
+
+/**
  * 시설 하나의 3D 부지 블록 목록.
  * 유형별로 모양이 다르고, 같은 유형 안에서도 id 해시로 회전·배치가 조금씩 다르다.
  */
@@ -424,6 +590,8 @@ export function facilityBlocks(facility: {
   subtype?: GroundMilitarySubtype;
   lat: number;
   lng: number;
+  /** 군사 목적 전략 핵시설이면 역할별 대표 매스를 쓴다 */
+  strategicNuclear?: { roles: readonly string[] };
 }): FacilityBlock[] {
   if (
     !Number.isFinite(facility.lat) ||
@@ -436,23 +604,33 @@ export function facilityBlocks(facility: {
   const rnd = prng(hash);
   const rot = (hash % 360) * (Math.PI / 180);
   let blocks: FacilityBlock[];
-  switch (facility.kind) {
-    case "nuclear":
-      blocks = nuclearBlocks(facility.lat, facility.lng, rnd, rot);
-      break;
-    case "energy":
-      blocks = energyBlocks(facility.lat, facility.lng, rnd, rot);
-      break;
-    case "chip":
-      blocks = chipBlocks(facility.lat, facility.lng, rnd, rot);
-      break;
-    case "military":
-      blocks = militaryBlocks(facility.lat, facility.lng, facility.subtype, rnd, rot);
-      break;
-    case "power":
-    default:
-      blocks = powerBlocks(facility.lat, facility.lng, rnd, rot);
-      break;
+  if (facility.strategicNuclear?.roles?.length) {
+    blocks = strategicNuclearBlocks(
+      facility.lat,
+      facility.lng,
+      facility.strategicNuclear.roles[0],
+      rnd,
+      rot,
+    );
+  } else {
+    switch (facility.kind) {
+      case "nuclear":
+        blocks = nuclearBlocks(facility.lat, facility.lng, rnd, rot);
+        break;
+      case "energy":
+        blocks = energyBlocks(facility.lat, facility.lng, rnd, rot);
+        break;
+      case "chip":
+        blocks = chipBlocks(facility.lat, facility.lng, rnd, rot);
+        break;
+      case "military":
+        blocks = militaryBlocks(facility.lat, facility.lng, facility.subtype, rnd, rot);
+        break;
+      case "power":
+      default:
+        blocks = powerBlocks(facility.lat, facility.lng, rnd, rot);
+        break;
+    }
   }
   return blocks.filter(
     (b) => b.heightM > 0 && b.heightM < 2000 && isValidClosedRing(b.ring),
@@ -472,6 +650,10 @@ export type GroundFacilityFeatureProps = {
   baseM: number;
   /** "" | "warning" | "critical" — 실제 감지된 신호가 있을 때만 채운다 */
   alert: "" | GroundFacilityAlertLevel;
+  /** 1이면 군사 목적 전략 핵시설 — 검은 3D 매스 + 은색 외곽선 */
+  strategic: 0 | 1;
+  /** 주 역할 코드(전략 핵시설만) */
+  role: string;
 };
 
 /**
@@ -488,6 +670,8 @@ export function buildGroundFacilityFeatureCollection(
     if (blocks.length === 0) continue;
     const alert = alertById?.get(f.id) ?? "";
     const kindLabel = GROUND_FACILITY_KIND_LABEL[f.kind];
+    const strategic: 0 | 1 = f.strategicNuclear ? 1 : 0;
+    const role = f.strategicNuclear?.roles[0] ?? "";
     for (const b of blocks) {
       features.push({
         type: "Feature",
@@ -503,6 +687,8 @@ export function buildGroundFacilityFeatureCollection(
           heightM: b.heightM,
           baseM: b.baseM,
           alert,
+          strategic,
+          role,
         },
         geometry: { type: "Polygon", coordinates: [b.ring] },
       });
@@ -559,19 +745,24 @@ export function groundFacilityColorExpression(): unknown[] {
     "warning",
     GROUND_ALERT_COLORS.warning,
     [
-      "match",
-      ["get", "kind"],
-      "nuclear",
-      GROUND_FACILITY_COLORS.nuclear,
-      "energy",
-      GROUND_FACILITY_COLORS.energy,
-      "chip",
-      GROUND_FACILITY_COLORS.chip,
-      "military",
-      GROUND_FACILITY_COLORS.military,
-      "power",
-      GROUND_FACILITY_COLORS.power,
-      GROUND_FACILITY_COLORS.energy,
+      "case",
+      ["==", ["get", "strategic"], 1],
+      GROUND_STRATEGIC_NUCLEAR_COLOR,
+      [
+        "match",
+        ["get", "kind"],
+        "nuclear",
+        GROUND_FACILITY_COLORS.nuclear,
+        "energy",
+        GROUND_FACILITY_COLORS.energy,
+        "chip",
+        GROUND_FACILITY_COLORS.chip,
+        "military",
+        GROUND_FACILITY_COLORS.military,
+        "power",
+        GROUND_FACILITY_COLORS.power,
+        GROUND_FACILITY_COLORS.energy,
+      ],
     ],
   ];
 }

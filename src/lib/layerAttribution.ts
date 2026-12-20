@@ -119,6 +119,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showMissileSilos: { label: "PLARF Silo Study" },
   showStrategicMissileBases: { label: "open-source OOB" },
   showMissileTestSites: { label: "NTI / CNS" },
+  showStrategicNuclearSites: {
+    label: "FAS Nuclear Notebook · NTI · IAEA · 38 North · NNSA",
+    url: "https://fas.org/initiative/fas-nuclear-notebook/",
+  },
   // 정적·공개
   showMilitaryBases: OSM,
   showRokMilitaryBases: OSM,
