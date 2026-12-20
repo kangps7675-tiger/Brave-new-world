@@ -66,9 +66,10 @@ describe("스윙 · BRICS+ 호버 카드", () => {
     expect(resolveHoverLayerId(params)).toBe("swing-blocs");
     const card = buildHoverCard(params);
     expect(card.kind).toBe("polygon");
+    if (card.kind !== "polygon") throw new Error("expected polygon hover card");
     expect(card.title).toContain("인도");
-    expect(card.body).toContain("INDA");
-    expect("badge" in card ? card.badge : "").toContain("스윙 · BRICS+");
+    expect(card.body ?? "").toContain("INDA");
+    expect(card.badge ?? "").toContain("스윙 · BRICS+");
   });
 
   it("알 수 없는 ISO라도 스윙 폴리곤이면 앰버 안내 카드로 떨어진다", () => {
@@ -76,8 +77,9 @@ describe("스윙 · BRICS+ 호버 카드", () => {
       hoveredPolygon: { polygonLayer: "swing-bloc", name: "Atlantis", iso: "ATL" },
     });
     const card = buildHoverCard(params);
+    if (card.kind !== "polygon") throw new Error("expected polygon hover card");
     expect(card.title).toBe("Atlantis");
-    expect(card.body).toContain("앰버");
+    expect(card.body ?? "").toContain("앰버");
   });
 
   it("심볼 한 줄은 참고용 고지를 붙인다", () => {
