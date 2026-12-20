@@ -3117,13 +3117,13 @@ export function GlobeDashboard({
     const top = triggers[0];
     return buildLiveSignalPriority({
       items: liveDeskItems,
-      links: deskMarketLinks,
+      links: deskMarketLinks.links,
       triggerCount: triggers.length,
       triggerLabel: top ? traderTriggerKindLabel(top.kind, labelLanguage === "en" ? "en" : "ko") : null,
       now,
       lang: labelLanguage === "en" ? "en" : "ko",
     });
-  }, [liveDeskItems, deskMarketLinks, deskNewsPool, labelLanguage]);
+  }, [liveDeskItems, deskMarketLinks.links, deskNewsPool, labelLanguage]);
   const handleGoToLiveSignal = useCallback(
     (focus: HeroSignalFocus) => {
       if (isPhoneUi) {
