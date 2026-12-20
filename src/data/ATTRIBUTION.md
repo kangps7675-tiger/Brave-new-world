@@ -74,9 +74,20 @@
 | `yt-dow-kharg-90` | [미군, 하르그섬의 이란 군사 표적 90여 곳 타격](https://www.youtube.com/watch?v=JQPvcUaHhxk) | Department of War | `JQPvcUaHhxk` | `ir-kharg` | — |
 | `yt-dow-cargo-ship` | [미군, 아라비아해에서 이란 국적 화물선 차단](https://www.youtube.com/watch?v=a8DKw94siQs) | Department of War | `a8DKw94siQs` | `ir-hormuz`, `dip-cn-ir` | — |
 | `yt-dow-confucius` | [미 전쟁부, 공자학원을 국가안보 위협으로 지정](https://www.youtube.com/watch?v=InXHkjbMVFc) | Department of War | `InXHkjbMVFc` | — | `cn-mss-isf` |
+| `yt-nato-fm-dec2026` | [NATO 사무총장, 외교장관회의 기자회견 (2026-12-02)](https://www.youtube.com/watch?v=k_Y19poReEY) | NATO News | `k_Y19poReEY` | `eu-mff-defence-split`, `eu-nato-defence-2026` | — |
+| `yt-nato-europe-stepping-up` | [유럽 동맹국과 캐나다, 국방 투자를 늘린다 — 미국과 함께 (2026-12-02)](https://www.youtube.com/watch?v=mNkN0KIXwNU) | NATO News | `mNkN0KIXwNU` | `eu-nato-defence-2026` | — |
+| `yt-nato-ukraine-council-dec2026` | [NATO-우크라이나 이사회 회의 (2026-12-02)](https://www.youtube.com/watch?v=9-W9m4aWTro) | NATO News | `9-W9m4aWTro` | `eu-hu-sk-ukraine`, `eu-it-ukraine-aid`, `eu-nato-defence-2026` | — |
+| `yt-nato-merz-nov2026` | [NATO 사무총장, 메르츠 독일 총리 회담 (2026-11-23)](https://www.youtube.com/watch?v=iqylsyMxCDg) | NATO News | `iqylsyMxCDg` | `eu-de-afd-govt`, `eu-nato-defence-2026` | — |
+| `yt-nato-udcg-nov2026` | [우크라이나 방위접촉그룹 회의 뒤 공동 기자회견 (2026-11-17)](https://www.youtube.com/watch?v=QZngBN5ezpM) | NATO News | `QZngBN5ezpM` | `eu-it-ukraine-aid`, `eu-hu-sk-ukraine` | — |
+| `yt-council-ukraine-support-2026` | [우크라이나 지원이 EU를 더 강하게 하는 이유 (EU 이사회, 2026-10-19)](https://www.youtube.com/watch?v=RST34daJXNk) | Council of the EU | `RST34daJXNk` | `eu-hu-sk-ukraine`, `eu-it-ukraine-aid` | — |
+| `yt-council-energy-independence-2026` | [EU가 에너지 의존을 끊는 방법 (EU 이사회, 2026-12-11)](https://www.youtube.com/watch?v=V1_iqVAt78g) | Council of the EU | `V1_iqVAt78g` | `eu-de-afd-govt`, `eu-hu-sk-ukraine` | — |
+| `yt-ep-european-council-dec2026` | [유럽의회, 유럽이사회 정상회의 준비 (유럽의회, 2026-12-16)](https://www.youtube.com/watch?v=CqdsUcS4vgU) | European Parliament | `CqdsUcS4vgU` | `eu-mff-defence-split` | — |
+| `yt-ep-energy-security-2026` | [EU의 다음 에너지 안보 과제 (유럽의회, 2026-12-16)](https://www.youtube.com/watch?v=LSDLbRHs1dM) | European Parliament | `LSDLbRHs1dM` | `eu-hu-sk-ukraine`, `eu-de-afd-govt` | — |
+| `yt-ec-g20-vonderleyen-ukraine-2026` | [G20: 폰데어라이엔 집행위원장, 푸틴에 우크라이나 전쟁 종식 촉구 (2026-12-15)](https://www.youtube.com/watch?v=AKthlYwMvAI) | European Commission | `AKthlYwMvAI` | `eu-mff-defence-split` | — |
+| `yt-ec-european-leaders-ukraine-g20` | [유럽 정상들, G20에서 푸틴에 맞서 우크라이나를 지지 (2026-12-15)](https://www.youtube.com/watch?v=8yJi58IW6h8) | European Commission | `8yJi58IW6h8` | `eu-mff-defence-split` | — |
 
 ## 확인 기록
 
 - 클립 14건: `curl -sI` → 영상 200 `video/webm`, 포스터 200 `image/jpeg`, Commons 문서 200.
-- YouTube 22건: `youtube.com/oembed` → `author_name`이 United Nations / IAEAvideo / NATO / Department of War, 썸네일 `i.ytimg.com/vi/<id>/hqdefault.jpg` 200, `youtube-nocookie.com/embed/<id>` 200.
+- YouTube 33건: `youtube.com/oembed` → `author_name`이 United Nations / IAEAvideo / NATO / NATO News / Department of War / Council of the EU / European Parliament / European Commission, 썸네일 `i.ytimg.com/vi/<id>/hqdefault.jpg` 200, `youtube-nocookie.com/embed/<id>` 200. 2026-12-20에 각 영상 페이지의 `dateText` 공개일을 확인해 `date`를 채웠다(유럽 정치 격동 카드용 11건은 2026-10~12 공개분).
 - 다시 확인할 때: `curl -sI`로 각 주소를 훑고, 실패한 항목은 데이터에서 뺀 뒤 이 문서를 갱신한다.

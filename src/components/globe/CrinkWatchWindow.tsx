@@ -54,6 +54,7 @@ import {
   crinkAgoLabel,
   crinkCountryMeta,
   diplomacyBySide,
+  europeTurmoilViews,
   isCrinkTrendBaseline,
   kstShort,
   missileSpecsForSite,
@@ -624,6 +625,11 @@ function DiplomacyTile({
             {en ? card.oneLinerEn : card.oneLinerKo}
           </p>
         </button>
+        {card.europeChain ? (
+          <p className="font-mono text-micro" style={{ color: TERM.amber }} data-crink-europe-chain-hint={card.id}>
+            {en ? "Turmoil → policy shift (scenario) → assets" : "격동 → 정책 전환(시나리오) → 자산"}
+          </p>
+        ) : null}
         {latest ? (
           <p className="truncate font-mono text-micro" style={{ color: TERM.green }} title={latest.titleKo || latest.title}>
             ● {(en ? latest.title : latest.titleKo || latest.title).slice(0, 64)}
@@ -657,6 +663,47 @@ function DiplomacyTile({
         </div>
       </div>
     </article>
+  );
+}
+
+/** 유럽 정치 격동 · 각자도생 3단 연결 — 격동 → 정책 전환 가능성(단정 금지) → 연관 자산 */
+function EuropeChainSteps({
+  view,
+  en,
+  compact = false,
+}: {
+  view: CrinkDiplomacyView;
+  en: boolean;
+  compact?: boolean;
+}) {
+  const chain = view.card.europeChain;
+  if (!chain) return null;
+  const steps = [
+    { id: "turmoil", label: en ? "Turmoil" : "정치 격동", text: en ? chain.turmoilEn : chain.turmoilKo, color: TERM.cyan },
+    {
+      id: "policy",
+      label: en ? "Policy shift (scenario)" : "정책 전환 가능성",
+      text: en ? chain.policyShiftEn : chain.policyShiftKo,
+      color: TERM.amber,
+    },
+    { id: "asset", label: en ? "Linked assets" : "연관 자산", text: en ? chain.assetLinkEn : chain.assetLinkKo, color: TERM.green },
+  ];
+  return (
+    <ol data-crink-europe-chain={view.card.id} className="mt-1.5 space-y-1">
+      {steps.map((s) => (
+        <li
+          key={s.id}
+          data-crink-europe-step={s.id}
+          className="border-l-2 pl-2 text-micro leading-relaxed text-cv-termText2"
+          style={{ borderColor: s.color }}
+        >
+          <span className="mr-1 font-mono text-micro font-semibold" style={{ color: s.color }}>
+            {s.label}
+          </span>
+          <span className={compact ? "line-clamp-2" : undefined}>{s.text}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -1388,6 +1435,17 @@ export function CrinkWatchWindow({
             </div>
           </div>
           <div className="min-w-0 space-y-3">
+            {card.europeChain ? (
+              <div
+                className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-3"
+                data-crink-europe-chain-panel={card.id}
+              >
+                <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
+                  {en ? "Turmoil → possible policy shift → assets" : "정치 격동 → 정책 전환 가능성 → 연관 자산"}
+                </p>
+                <EuropeChainSteps view={view} en={en} />
+              </div>
+            ) : null}
             <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-3">
               <p className="font-mono text-micro uppercase tracking-[0.08em]" style={{ color: TERM.cyan }}>
                 {en ? card.tieEn : card.tieKo} · {CRINK_DIPLOMACY_SIDE_LABEL[card.side][langKey]}
@@ -1454,6 +1512,7 @@ export function CrinkWatchWindow({
         .filter((v) => v.isTrend)
         .slice(0, 4),
     }));
+    const europeSummary = europeTurmoilViews(board);
     return (
       <div data-crink-tab-panel="summary">
         {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
@@ -1568,6 +1627,50 @@ export function CrinkWatchWindow({
             </div>
           </div>
         </section>
+
+        {/* 유럽 정치 격동 · 각자도생 최신 동향 — 요약 첫 화면에서도 바로 보이게 */}
+        {europeSummary.length > 0 ? (
+          <section
+            data-crink-europe-digest="summary"
+            className="mt-3 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5"
+          >
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h4 className="text-caption font-semibold text-cv-termText">
+                {en ? "European political turmoil · going it alone" : "유럽 정치 격동 · 각자도생 최신 동향"}
+              </h4>
+              <span className="font-mono text-micro" style={{ color: TERM.amber }}>
+                {en ? "2026-12 basis" : "2026-12 기준"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTab("diplomacy")}
+                data-crink-europe-open
+                className="ml-auto font-mono text-micro text-cv-termMuted underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+              >
+                {en ? "diplomacy tab →" : "외교·이합집산 탭 →"}
+              </button>
+            </div>
+            <ul className="mt-1.5 space-y-1.5">
+              {europeSummary.slice(0, 4).map((v) => (
+                <li key={v.card.id} data-crink-europe-digest-item={v.card.id} className="border-t border-cv-termLine pt-1.5 first:border-t-0 first:pt-0">
+                  <button type="button" onClick={() => openDiplomacy(v.card.id)} className="block w-full text-left">
+                    <span className="font-mono text-micro" style={{ color: TERM.cyan }}>{en ? v.card.tieEn : v.card.tieKo}</span>{" "}
+                    <span className="text-micro font-semibold text-cv-termText hover:text-cv-amberText">
+                      {en ? v.card.titleEn : v.card.titleKo}
+                    </span>
+                    <span className="mt-0.5 line-clamp-1 block text-micro leading-snug text-cv-termText2">
+                      {en ? v.card.oneLinerEn : v.card.oneLinerKo}
+                    </span>
+                  </button>
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <TrendBadge baseline={v.baseline} en={en} />
+                    <LiveMatchChip view={v} now={board.generatedAt} en={en} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/* 4국 최신 동향집 */}
         <div className="mt-3 grid gap-2 sm:grid-cols-2" data-crink-digest-countries>
@@ -1973,9 +2076,50 @@ export function CrinkWatchWindow({
         ? board.diplomacy.filter((v) => v.card.assets.includes(diplomacyAsset))
         : board.diplomacy
     ).filter((v) => !videoOnly || countVideosForSituationCard(v.card.id) > 0);
-    const digestDiplomacy = sortCrinkDiplomacyViews(filtered).filter((v) => v.isTrend);
+    const digestDiplomacy = sortCrinkDiplomacyViews(filtered).filter(
+      (v) => v.isTrend && v.card.side !== "europe-turmoil",
+    );
+    const europeViews = europeTurmoilViews(board).filter((v) => filtered.includes(v));
     return (
       <div data-crink-tab-panel="diplomacy" className="p-3">
+        {europeViews.length > 0 ? (
+          <section
+            className="mb-3 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5"
+            data-crink-europe-digest
+          >
+            <h3 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
+              {en
+                ? "European political turmoil · going it alone · latest trends 2026-12"
+                : "유럽 정치 격동 · 각자도생 최신 동향 · 2026-12 기준"}
+            </h3>
+            <p className="mt-0.5 font-mono text-micro text-cv-termMuted">
+              {en
+                ? "Turmoil → possible policy shift (scenario, not a forecast) → linked assets"
+                : "정치 격동 → 정책 전환 가능성(단정 아님) → 연관 자산"}
+            </p>
+            <ul className="mt-1.5 space-y-2">
+              {europeViews.map((v) => (
+                <li
+                  key={v.card.id}
+                  data-crink-europe-digest-item={v.card.id}
+                  className="border-t border-cv-termLine pt-1.5 first:border-t-0 first:pt-0"
+                >
+                  <button type="button" onClick={() => openDiplomacy(v.card.id)} className="block w-full text-left">
+                    <span className="font-mono text-micro" style={{ color: TERM.cyan }}>{en ? v.card.tieEn : v.card.tieKo}</span>{" "}
+                    <span className="text-micro font-semibold text-cv-termText hover:text-cv-amberText">
+                      {en ? v.card.titleEn : v.card.titleKo}
+                    </span>
+                  </button>
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    <TrendBadge baseline={v.baseline} en={en} />
+                    <LiveMatchChip view={v} now={board.generatedAt} en={en} />
+                  </div>
+                  <EuropeChainSteps view={v} en={en} compact />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <section className="mb-3 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5" data-crink-digest="diplomacy">
           <h3 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
             {en ? "Latest diplomacy digest · 2026-12" : "최신 외교 동향집 · 2026-12 기준"}
