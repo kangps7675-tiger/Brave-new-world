@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { pushFlashAlert } from "@/lib/flashAlert";
 import type { CommodityOverlayPayload } from "@/lib/commodityPolymarketOverlay";
 import { commodityOverlayConfig } from "@/lib/commodityPolymarketOverlay";
+import { qualifyingEnergyEvidence, type EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import {
   buildAssetFlashInput,
@@ -24,12 +25,24 @@ import {
  *
  * 겹침 차트가 있는 다섯 심볼(CL=F·BZ=F·GC=F·DX-Y.NYB·^TNX)은 기존처럼 Polymarket 연결을
  * 덧붙이고, 그 밖의 자산은 자산 상세 카드(차트·선행신호·시차 레이더)로 이어진다.
+ *
+ * 에너지 자산(원유·가스·정유·OVX — `energy` 클래스)은 단순 가격 급등락만으로 Flash가 뜨지 않는다.
+ * `news`로 넘어온 최근 속보 가운데 확인된 트리거 속보(짝·공급 컷 등)가 있을 때만 후보로 올린다.
  */
 
 const REFRESH_MS = 120_000;
 
-export function AssetFlashWatcher({ enabled = true }: { enabled?: boolean }) {
+export function AssetFlashWatcher({
+  enabled = true,
+  news,
+}: {
+  enabled?: boolean;
+  /** 최근 속보 목록 — 에너지 자산 Flash의 «동반 트리거 속보» 후보 */
+  news?: readonly EnergyFlashNewsItem[] | null;
+}) {
   const prevPricesRef = useRef<Record<string, number>>({});
+  const newsRef = useRef<readonly EnergyFlashNewsItem[] | null>(news ?? null);
+  newsRef.current = news ?? null;
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -53,7 +66,9 @@ export function AssetFlashWatcher({ enabled = true }: { enabled?: boolean }) {
         }
         prevPricesRef.current = nextPrices;
 
-        const candidate = selectAssetFlashCandidate(tickers, memory, now, prevPrices);
+        const candidate = selectAssetFlashCandidate(tickers, memory, now, prevPrices, {
+          allowEnergy: qualifyingEnergyEvidence(newsRef.current, now).length > 0,
+        });
         if (!candidate) return;
 
         let linked: { question: string | null; probability: number | null; url: string | null; asOf: string | null } | null = null;
@@ -84,7 +99,12 @@ export function AssetFlashWatcher({ enabled = true }: { enabled?: boolean }) {
         }
         if (!alive) return;
 
-        const pushed = pushFlashAlert(buildAssetFlashInput(candidate, linked), now);
+        const pushed = pushFlashAlert(
+          buildAssetFlashInput(candidate, linked, {
+            evidence: qualifyingEnergyEvidence(newsRef.current, now),
+          }),
+          now,
+        );
         if (pushed) {
           memory = [...memory, { key: candidate.key, symbol: candidate.symbol, at: now }];
           saveAssetFlashMemory(memory, now);

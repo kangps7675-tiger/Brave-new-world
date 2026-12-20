@@ -27,6 +27,7 @@
  * 여기서는 시간만 알려 준다 — 어차피 같은 시간 동안 정지한 테두리를 두르는 데 쓴다.
  */
 
+import { evaluateEnergyFlashGate, type EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import { hasRecentEventAlert, rememberEventAlert, resetEventMemory } from "@/lib/flashAlertEvents";
 import { isLandingCurtainActive } from "@/lib/landingCurtainState";
 import {
@@ -456,6 +457,19 @@ export type FlashAlertInput = {
   sparkline?: number[] | null;
   /** 후속 교차확인 — 선행 신호 ↔ 후속 속보를 나란히 */
   retroactive?: FlashRetroFollowup | null;
+  /**
+   * 에너지 Flash 게이트가 보는 «동반 트리거 속보» — 같은 시각창의 확인된 공격·사보타주·공급 컷 속보.
+   * 센서(열점·전력 도매가·에너지 시세)가 이것 없이 혼자 튀지 않게 한다.
+   */
+  evidence?: readonly EnergyFlashNewsItem[] | null;
+  /** 데스크 신뢰 등급(1·2) — 에너지 Flash 게이트의 신뢰 출처 근거 */
+  trustTier?: number | null;
+  /** 데스크 확인 매체 여부 — 에너지 Flash 게이트의 신뢰 출처 근거 */
+  outletVetted?: boolean | null;
+  /** 교차검증 판정(confirmed·likely) — 에너지 Flash 게이트의 신뢰 출처 근거 */
+  verdict?: string | null;
+  /** 조건 경보의 갈래(legs) — 전력·가스만으로 선 «에너지 전용» 규칙이면 Flash를 막는다 */
+  ruleKinds?: readonly string[] | null;
 };
 
 export type FlashAlertState = {
@@ -721,6 +735,19 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
   if (isLandingCurtainActive()) return null;
   if (bootHold) return null;
   const alert = normalize(input, now);
+  /**
+   * 에너지 이상신호 게이트 — 전력 도매가·가스 저장고·송유관·에너지 시설 이상은 «확인된 트리거»
+   * (공격·사보타주·폭격 피해, OPEC+ 깜짝 감산·증산, 대형 시설 비계획 정지, 중앙은행 긴급 개입,
+   * 해저 케이블 절단, 대형 정전, 원전 강제 정지, 파업·봉쇄, 기상 재난 셧다운, 밸브 잠금·누출,
+   * Tier-1 핵심 시설 운영 이상)와 신뢰 출처가 있을 때만 Flash로 세운다.
+   * 단순 가격·재고·정기 점검·일상 기상은 Flash가 아니라 수신함(물리 신호 기록)에만 남긴다.
+   */
+  const energyGate = evaluateEnergyFlashGate(input, now);
+  if (energyGate.isEnergySignal && !energyGate.allowed) {
+    // 수신함·지표 카드에서는 볼 수 있되 Flash 팝업·테두리·소리는 내지 않는다
+    if (alert.physicalAnomaly) recordPhysicalFlashInbox(alert);
+    return null;
+  }
   /** 후속 교차확인 — 같은 속보가 방금 일반 속보 배너로 떴어도 두 기록을 나란히 다시 띄운다 */
   const isRetro = alert.retroactive != null;
   /**

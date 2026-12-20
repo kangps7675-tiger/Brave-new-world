@@ -198,6 +198,14 @@ export function isMajorMacroTitle(title: string): boolean {
   return PRICE_SHOCK_RE.test(t);
 }
 
+/**
+ * 충돌이 아닌 뜻으로 쓰인 낱말을 지운 뒤 전선 전투·타격·피해·기동 낱말이 남는가.
+ * 에너지 Flash 게이트(`lib/energyFlashGate`)가 같은 키네틱 판별을 쓰도록 내보낸다.
+ */
+export function isKineticEventText(text: string): boolean {
+  return isKineticText(text);
+}
+
 /** 충돌이 아닌 뜻으로 쓰인 낱말을 지운 뒤 전선 전투·타격·피해·기동 낱말이 남는가 */
 function isKineticText(text: string): boolean {
   if (!text) return false;

@@ -432,16 +432,18 @@ describe("실물 시장 급변 — 보라색(violet) 배너", () => {
   it("보라색 배너를 누르면 겹침 차트 창이 열리고 배너는 내려간다", () => {
     resetFlashAlert();
     resetCommodityOverlayFocus();
+    // 에너지 심볼(WTI·브렌트)의 단순 가격 급변은 에너지 Flash 게이트가 막는다 — 여기서는 비에너지 원자재(금)로
+    // 겹침 차트 클릭 동작을 확인한다
     pushFlashAlert(
       {
         kind: "market_surge",
-        title: "market surge CL=F",
+        title: "market surge GC=F",
         marketSurge: {
-          symbol: "CL=F",
-          changePercent: 4.2,
-          price: 83.4,
+          symbol: "GC=F",
+          changePercent: 2.4,
+          price: 3700,
           probability: 0.37,
-          question: "Will WTI hit $85 in December?",
+          question: "Will gold hit $3,800 in December?",
         },
       },
       3_000,
@@ -454,7 +456,7 @@ describe("실물 시장 급변 — 보라색(violet) 배너", () => {
       onFlyTo: () => { flew += 1; },
       onOpenBreakingDossier: () => { opened += 1; },
     });
-    expect(getCommodityOverlayFocus()).toMatchObject({ symbol: "CL=F" });
+    expect(getCommodityOverlayFocus()).toMatchObject({ symbol: "GC=F" });
     expect(getFlashAlertState().banner).toBeNull();
     expect(flew).toBe(0);
     expect(opened).toBe(0);
@@ -671,8 +673,8 @@ describe("속보 배너 → 양피지 사건 파일", () => {
     pushFlashAlert(
       {
         kind: "market_surge",
-        title: "market surge CL=F",
-        marketSurge: { symbol: "CL=F", changePercent: 4.2, price: 83.4, probability: null, question: null },
+        title: "market surge GC=F",
+        marketSurge: { symbol: "GC=F", changePercent: 2.4, price: 3700, probability: null, question: null },
       },
       1_000,
     );

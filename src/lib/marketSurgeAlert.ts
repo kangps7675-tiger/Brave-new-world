@@ -10,6 +10,7 @@
 
 import { commodityOverlayConfig } from "@/lib/commodityPolymarketOverlay";
 import { validSparkline } from "@/lib/breakingMarketLink";
+import { isEnergyAssetSymbol, type EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import type { FlashAlertInput } from "@/lib/flashAlert";
 import type { StockTickerItem } from "@/lib/stockTickers";
 
@@ -46,15 +47,20 @@ export function marketSurgeCandidateKey(
 /**
  * 아직 울리지 않은 후보 중 절댓값 등락률이 가장 큰 하나.
  * 대상은 겹침 그래프가 있는 다섯 심볼(WTI·브렌트·금·달러 인덱스·미 10년물)뿐이다.
+ * `opts.allowEnergy === false`면 에너지 심볼(WTI·브렌트)은 건너뛴다 — 동반된 확인 트리거
+ * 속보가 없을 때 단순 유가 급등락이 Flash로 튀지 않게 한다.
  */
 export function selectMarketSurgeCandidate(
   tickers: readonly StockTickerItem[],
   shown: ReadonlySet<string>,
   now: number = Date.now(),
+  opts?: { allowEnergy?: boolean },
 ): MarketSurgeCandidate | null {
+  const allowEnergy = opts?.allowEnergy !== false;
   let best: MarketSurgeCandidate | null = null;
   for (const ticker of tickers) {
     if (!commodityOverlayConfig(ticker.symbol)) continue;
+    if (!allowEnergy && isEnergyAssetSymbol(ticker.symbol)) continue;
     const change = ticker.changePercent;
     if (change == null || !Number.isFinite(change)) continue;
     if (Math.abs(change) < MARKET_SURGE_THRESHOLD_PCT) continue;
@@ -83,18 +89,22 @@ export function selectMarketSurgeCandidate(
 export function buildMarketSurgeInput(
   candidate: MarketSurgeCandidate,
   linked: { question: string | null; probability: number | null; url: string | null; asOf?: string | null } | null = null,
+  opts?: { evidence?: readonly EnergyFlashNewsItem[] | null },
 ): FlashAlertInput {
   const question = linked?.question?.trim() || null;
   const probability =
     linked?.probability != null && Number.isFinite(linked.probability) ? linked.probability : null;
   const asOf = typeof linked?.asOf === "string" && linked.asOf.trim() ? linked.asOf : null;
   const sparkline = validSparkline(candidate.sparkline);
+  const evidence = Array.isArray(opts?.evidence) ? opts!.evidence! : [];
   return {
     kind: "market_surge",
     title: `market surge ${candidate.symbol}`,
     source: null,
     category: null,
     ...(sparkline ? { sparkline } : {}),
+    // 에너지 심볼(WTI·브렌트) 시세 급변은 «확인된 트리거 속보»를 동반할 때만 Flash로 선다
+    ...(evidence.length > 0 ? { evidence } : {}),
     market: question
       ? { question, probability, change: null, url: linked?.url ?? null, ...(asOf ? { asOf } : {}) }
       : null,

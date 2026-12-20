@@ -11,6 +11,7 @@
  */
 
 import type { FlashAlertInput } from "@/lib/flashAlert";
+import { qualifyingEnergyEvidence, type EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import type {
   PowerGridAlertKind,
   PowerGridMarket,
@@ -75,6 +76,7 @@ export function buildPowerFlashInput(
   kind: PowerGridAlertKind,
   thresholds: PowerGridThresholds,
   nowMs: number,
+  opts?: { evidence?: readonly EnergyFlashNewsItem[] | null },
 ): FlashAlertInput {
   const name = POWER_NAME[market.id] ?? market.nameKo;
   const price = priceTextOf(market);
@@ -96,6 +98,7 @@ export function buildPowerFlashInput(
   );
 
   const focus = powerFocusForMarket(market.id);
+  const evidence = Array.isArray(opts?.evidence) ? opts!.evidence! : [];
   return {
     kind: "market_surge",
     title,
@@ -107,6 +110,9 @@ export function buildPowerFlashInput(
     at: nowMs,
     // 전력망 이상도 «물리 신호» — 연한 주황 배너와 영속 중복 차단(PHYSICAL)을 함께 탄다.
     physicalAnomaly: buildPowerPhysicalInfo(market, kind, thresholds),
+    // 전력 도매가 급등은 «확인된 트리거 속보»(공격·사보타주·Tier-1 운영 이상 등)를 동반할 때만
+    // Flash로 선다 — 동반 속보가 없으면 pushFlashAlert의 에너지 게이트가 막는다.
+    ...(evidence.length > 0 ? { evidence } : {}),
   };
 }
 
@@ -116,6 +122,7 @@ export function ingestPowerGridFlash(
   tracker: GridFlashTracker,
   payload: PowerGridPayload | null | undefined,
   nowMs: number,
+  opts?: { evidenceNews?: readonly EnergyFlashNewsItem[] | null },
 ): { tracker: GridFlashTracker; inputs: FlashAlertInput[] } {
   if (!payload || payload.ok !== true || !Array.isArray(payload.markets) || payload.markets.length === 0) {
     return { tracker, inputs: [] };
@@ -123,6 +130,8 @@ export function ingestPowerGridFlash(
 
   const seen: Record<string, PowerGridAlertKind[]> = { ...tracker.powerSeen };
   const inputs: FlashAlertInput[] = [];
+  // 전력 도매가 입력에 붙일 «동반 트리거 속보» — 신뢰 출처·키워드를 통과한 것만
+  const evidence = qualifyingEnergyEvidence(opts?.evidenceNews, nowMs);
 
   for (const market of payload.markets) {
     if (!market || typeof market.id !== "string") continue;
@@ -133,7 +142,7 @@ export function ingestPowerGridFlash(
       const prevSet = new Set(prev);
       const newly = current.filter((kind) => !prevSet.has(kind));
       const picked = pickByPriority(newly, POWER_PRIORITY);
-      if (picked) inputs.push(buildPowerFlashInput(market, picked, payload.thresholds, nowMs));
+      if (picked) inputs.push(buildPowerFlashInput(market, picked, payload.thresholds, nowMs, { evidence }));
     }
     seen[market.id] = [...current];
   }

@@ -22,6 +22,7 @@
 
 import { assetsLinkedToSubjects, type AssetClassId } from "@/lib/assetSignalLink";
 import { emergencySquawkMeaning, isEmergencySquawk, normalizeSquawk } from "@/lib/adsbEmergency";
+import { qualifyingEnergyEvidence, type EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import type { EnergyAnomaly, UsgsQuake } from "@/lib/energyAnomaly";
 import type { FlashAlertInput, PhysicalAnomalyFlashInfo } from "@/lib/flashAlert";
 import type { SurgeZone } from "@/lib/gpsJamRealtime";
@@ -318,6 +319,7 @@ function buildFacilityFlashInput(
   anomaly: EnergyAnomaly,
   nowMs: number,
   kind: "firms-thermal" | "energy-facility",
+  evidence: readonly EnergyFlashNewsItem[] = [],
 ): FlashAlertInput | null {
   if (!anomaly || !finite(anomaly.lat) || !finite(anomaly.lng)) return null;
   const isThermal = anomaly.kind === "thermal";
@@ -376,30 +378,39 @@ function buildFacilityFlashInput(
     lng,
     at: nowMs,
     physicalAnomaly: info,
+    // 에너지 시설 이상은 «확인된 트리거 속보»(공격·사보타주·Tier-1 운영 이상 등)를 동반할 때만
+    // Flash로 선다 — 동반 속보가 없으면 pushFlashAlert의 에너지 게이트가 막는다.
+    ...(evidence.length > 0 ? { evidence } : {}),
   };
 }
 
 /**
  * 에너지 시설 이상(열점·시설 반경 지진) + 전 지구 천층 지진 → 물리 신호 Flash 입력.
  * 시설 반경 지진과 전 지구 천층 지진은 같은 사건이면 같은 영속 키(`usgs-quake:…`)로 한 번만 울린다.
+ *
+ * `opts.evidenceNews`는 같은 시각창의 최근 속보 목록이다. 그 가운데 트리거 키워드 + 신뢰 출처를
+ * 갖춘 것만 에너지 시설 입력에 «동반 속보»로 붙는다(에너지 Flash 게이트가 이걸 보고 통과시킨다).
+ * 천층 지진(전 지구)은 에너지 시설 이상이 아니므로 이 게이트와 무관하다.
  */
 export function buildEnergyAnomalyFlashInputs(
   payload: EnergyAnomalyFlashPayload | null | undefined,
   nowMs: number,
+  opts?: { evidenceNews?: readonly EnergyFlashNewsItem[] | null },
 ): FlashAlertInput[] {
   if (!payload || payload.ok !== true) return [];
   const inputs: FlashAlertInput[] = [];
+  const evidence = qualifyingEnergyEvidence(opts?.evidenceNews, nowMs);
 
   const anomalies = Array.isArray(payload.anomalies) ? payload.anomalies : [];
   for (const anomaly of anomalies) {
     if (!anomaly || typeof anomaly !== "object") continue;
     if (anomaly.kind === "thermal") {
-      const input = buildFacilityFlashInput(anomaly, nowMs, "firms-thermal");
+      const input = buildFacilityFlashInput(anomaly, nowMs, "firms-thermal", evidence);
       if (input) inputs.push(input);
     } else if (anomaly.kind === "seismic") {
       // 깊이 0~5km 천층 지진만 — 깊은 지진은 지표 물리 신호가 아니다
       // (EnergyAnomaly에는 깊이가 없으므로 전 지구 천층 피드와 중복 키로 한 번만 울리도록 둔다)
-      const input = buildFacilityFlashInput(anomaly, nowMs, "energy-facility");
+      const input = buildFacilityFlashInput(anomaly, nowMs, "energy-facility", evidence);
       if (input && anomaly.magnitudeOrFrp >= 5.0) inputs.push(input);
     }
   }

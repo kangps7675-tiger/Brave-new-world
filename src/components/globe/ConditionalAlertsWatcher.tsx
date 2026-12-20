@@ -156,6 +156,11 @@ export function ConditionalAlertsWatcher({
       const values = result.legs.map((leg) => compactValue(leg.currentKo)).join(" / ");
       const title = `조건 발동 · ${rule.label} — ${values}`;
       const text = result.legs.map((leg) => `${leg.conditionKo} → ${leg.currentKo ?? "자료 없음"}`).join(" 그리고 ");
+      // 조건 갈래를 함께 넘긴다 — 전력 도매가·가스 저장고만으로 선 «에너지 전용» 규칙의 Flash는
+      // 에너지 Flash 게이트(`lib/energyFlashGate`)가 막는다(수신함·지표에는 그대로 남는다).
+      const ruleKinds = rule.legs
+        .filter((leg): leg is NonNullable<typeof leg> => leg != null)
+        .map((leg) => leg.kind);
       pushFlashAlert(
         {
           kind: "breaking",
@@ -163,6 +168,7 @@ export function ConditionalAlertsWatcher({
           title,
           text,
           source: "VerdictGlobe · 조건 경보",
+          ruleKinds,
         },
         now,
       );

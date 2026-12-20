@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { pushFlashAlert } from "@/lib/flashAlert";
+import type { EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import {
   buildAdsbEmergencyFlashInputs,
   buildEnergyAnomalyFlashInputs,
@@ -17,6 +18,9 @@ import {
  * 같은 지역·사건·센서 이상은 `physicalFlashMemory`의 영속 키로 한 번만 울린다(폴링마다 반복 없음).
  * 응답을 못 받으면 이번 차례는 건너뛴다 — 없는 신호를 만들지 않는다.
  *
+ * 에너지 시설 이상(열점·시설 반경 지진)은 `news`로 넘어온 최근 속보 가운데 트리거 키워드 + 신뢰 출처를
+ * 갖춘 것만 «동반 속보»로 붙인다. 동반 속보 없이 혼자 Flash로 튀지 않는다(에너지 Flash 게이트).
+ *
  * 전력 도매가·BGP는 `GridBgpFlashWatcher`가 같은 `physicalAnomaly` 정보를 붙여 보낸다.
  */
 
@@ -24,7 +28,16 @@ const GPS_REFRESH_MS = 5 * 60_000;
 const ENERGY_REFRESH_MS = 5 * 60_000;
 const ADSB_REFRESH_MS = 2 * 60_000;
 
-export function PhysicalAnomalyFlashWatcher({ enabled = true }: { enabled?: boolean }) {
+export function PhysicalAnomalyFlashWatcher({
+  enabled = true,
+  news,
+}: {
+  enabled?: boolean;
+  /** 최근 속보 목록 — 에너지 시설 이상 Flash의 «동반 트리거 속보» 후보 */
+  news?: readonly EnergyFlashNewsItem[] | null;
+}) {
+  const newsRef = useRef<readonly EnergyFlashNewsItem[] | null>(news ?? null);
+  newsRef.current = news ?? null;
   useEffect(() => {
     if (!enabled) return undefined;
     let alive = true;
@@ -49,7 +62,9 @@ export function PhysicalAnomalyFlashWatcher({ enabled = true }: { enabled?: bool
         const payload = await res.json();
         if (!alive) return;
         const now = Date.now();
-        for (const input of buildEnergyAnomalyFlashInputs(payload, now)) pushFlashAlert(input, now);
+        for (const input of buildEnergyAnomalyFlashInputs(payload, now, { evidenceNews: newsRef.current })) {
+          pushFlashAlert(input, now);
+        }
       } catch {
         // 위성 열점·지진 자료를 못 받으면 이번 차례는 건너뛴다
       }
