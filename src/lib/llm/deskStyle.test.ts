@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { deskStyle, deskStyleTells, DESK_STYLE_EN, DESK_STYLE_KO, RETIRED_TEMPLATE_PHRASES } from "./deskStyle";
+import { deskStyle, deskStyleTells, DESK_STYLE_EN, DESK_STYLE_KO, FACT_INSIGHT_EN, FACT_INSIGHT_KO, RETIRED_TEMPLATE_PHRASES } from "./deskStyle";
 import { buildIssueSummarySystem } from "@/lib/issues/summary";
 import { buildRipplePrompt, catalogFor } from "@/lib/insight/koreaRipple";
 import { buildWebBriefSystem, fallbackWebBrief, type WebBriefInput } from "@/lib/deepReport/webBrief";
 import { WRITER_SYSTEM } from "@/lib/deepReport/writer";
 import { buildDeepNarrativeSystem } from "@/lib/insight/deepReportAiNarrative";
 import { buildDocBriefSystem } from "@/lib/llm/docBriefPrompt";
+import { buildDossierClaimsSystem } from "@/lib/llm/dossierClaimsPrompt";
+import { buildNewsInsightSystem } from "@/lib/llm/newsInsightPrompt";
+import { buildUserAnalyzeSystem } from "@/lib/llm/userAnalyzePrompt";
+import { buildWhyMattersQuickSystem, buildWhyMattersSystem } from "@/lib/llm/whyMattersPrompt";
 
 /**
  * 문체 규칙이 상시로 걸리는지 본다.
@@ -29,12 +33,14 @@ const STYLED_PROMPT_MODULES = [
   "src/lib/llm/docBriefPrompt.ts",
   "src/lib/llm/newsInsightPrompt.ts",
   "src/lib/llm/whyMattersPrompt.ts",
+  "src/lib/llm/userAnalyzePrompt.ts",
   "src/lib/llm/dossierClaimsPrompt.ts",
   "src/lib/llm/airRaidNarrative.ts",
   "src/lib/llm/lampNarrative.ts",
   "src/lib/issues/summary.ts",
   "src/lib/insight/koreaRipple.ts",
   "src/lib/insight/deepReportAiNarrative.ts",
+  "src/lib/insight/traderTerminalSummary.ts",
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -74,8 +80,59 @@ describe("공용 문체 규칙", () => {
   it("블록은 머리말을 포함하고 문장마다 한 규칙만 둔다", () => {
     expect(deskStyle("ko").split("\n")[0]).toBe("문체 규칙(모든 보고서 프롬프트 공통):");
     expect(deskStyle("en").split("\n")[0]).toBe("STYLE RULES (shared by every report prompt):");
-    for (const line of [...DESK_STYLE_KO, ...DESK_STYLE_EN]) {
+    for (const line of [...DESK_STYLE_KO, ...DESK_STYLE_EN, ...FACT_INSIGHT_KO, ...FACT_INSIGHT_EN]) {
       expect(line.length).toBeLessThan(220);
+    }
+  });
+});
+
+describe("극단적 팩트주의 ACH 인사이트 규칙", () => {
+  it("공용 블록이 관측·추론 분리, 최소 3개 가설, 반증 가설, 린치핀 금지, 단정 표현 금지를 담는다", () => {
+    const ko = deskStyle("ko");
+    for (const token of ["관측·주장·추론·미확인", "최소 3개", "반증 가설", "모든 가설에 맞는 근거", "단일 출처", "자료 없음·미확인", "연관 가능성", "평시 가동"]) {
+      expect(ko).toContain(token);
+    }
+    for (const banned of ["확실히", "명백히", "틀림없이", "긴장이 고조되고 있다", "clearly", "obviously", "proves", "definitely"]) {
+      expect(ko).toContain(banned);
+    }
+    const en = deskStyle("en");
+    for (const token of ["observation, assertion, inference and unknown", "at least three", "counter-hypothesis", "every hypothesis", "single source", "no material", "possible link"]) {
+      expect(en).toContain(token);
+    }
+  });
+
+  it("주요 AI 인사이트 프롬프트가 모두 이 규칙을 싣는다", () => {
+    const koPrompts: [string, string][] = [
+      ["심층 보고서(웹)", buildWebBriefSystem("ko")],
+      ["심층 보고서(메일)", buildDeepNarrativeSystem("ko")],
+      ["작성기", WRITER_SYSTEM],
+      ["장기 사안 요약", buildIssueSummarySystem("ko")],
+      ["공식 문서 브리핑", buildDocBriefSystem("ko")],
+      ["쟁점 분해", buildDossierClaimsSystem()],
+      ["뉴스 인사이트", buildNewsInsightSystem("ko", "conflict")],
+      ["왜 중요?", buildWhyMattersSystem("ko")],
+      ["왜 중요?(짧은)", buildWhyMattersQuickSystem("ko")],
+      ["사용자 분석", buildUserAnalyzeSystem("ko")],
+    ];
+    for (const [name, prompt] of koPrompts) {
+      expect(`${name}:${prompt.includes("관측·주장·추론·미확인을 구분한다")}`).toBe(`${name}:true`);
+      expect(`${name}:${prompt.includes("가설은 최소 3개")}`).toBe(`${name}:true`);
+      expect(`${name}:${prompt.includes("연관 가능성")}`).toBe(`${name}:true`);
+    }
+    const enPrompts: [string, string][] = [
+      ["심층 보고서(웹)", buildWebBriefSystem("en")],
+      ["심층 보고서(메일)", buildDeepNarrativeSystem("en")],
+      ["장기 사안 요약", buildIssueSummarySystem("en")],
+      ["공식 문서 브리핑", buildDocBriefSystem("en")],
+      ["뉴스 인사이트", buildNewsInsightSystem("en", "conflict")],
+      ["왜 중요?", buildWhyMattersSystem("en")],
+      ["왜 중요?(짧은)", buildWhyMattersQuickSystem("en")],
+      ["사용자 분석", buildUserAnalyzeSystem("en")],
+    ];
+    for (const [name, prompt] of enPrompts) {
+      expect(`${name}:${prompt.includes("Separate observation, assertion, inference and unknown")}`).toBe(`${name}:true`);
+      expect(`${name}:${prompt.includes("at least three")}`).toBe(`${name}:true`);
+      expect(`${name}:${prompt.includes("possible link")}`).toBe(`${name}:true`);
     }
   });
 });

@@ -15,6 +15,30 @@
 
 export type DeskStyleLang = "ko" | "en";
 
+/**
+ * 극단적 팩트주의 ACH 인사이트 규칙 — 한국어 (간결판).
+ * `.agents/skills/extreme-fact-insight/SKILL.md`의 요약이다.
+ *
+ * 적용 대상은 기존의 모든 AI 분석·요약·인사이트 데스크 프롬프트다(추가 LLM 호출 없이 기존 프롬프트에만 붙인다).
+ * 심층보고서, 사안 요약, 공식 문서·교차 신호 브리핑, 쟁점 분해, 뉴스 인사이트, 「왜 중요?」,
+ * 공습경보·등불 원고, 한국 파장, 트레이더 교차 인사이트, 사용자 분석이 `deskStyle()`을 통해 이 규칙을 싣는다.
+ * 번역·RSS 수집·알림 문구처럼 분석·인사이트가 아닌 경로에는 붙이지 않는다. 출력 토큰을 아끼도록 짧게 쓴다.
+ */
+export const FACT_INSIGHT_KO: readonly string[] = [
+  "관측·주장·추론·미확인을 구분한다. 자료에 적힌 사실(관측), 누군가 한 말(주장), 해석(추론), 자료에 없는 것(미확인)을 섞지 않는다.",
+  "가설은 최소 3개를 두고(평시 가동·우연 같은 반증 가설 포함), 반박 증거로만 지운다. 모든 가설에 맞는 근거는 쓰지 않는다.",
+  "단일 출처·언론 보도만으로 결론을 굳히지 않는다. 사실이 없으면 '자료 없음·미확인', 인과가 확정되지 않았으면 '연관 가능성'으로 쓴다.",
+  "단정과 수식어를 쓰지 않는다: '확실히', '명백히', '틀림없이', '긴장이 고조되고 있다', 'clearly', 'obviously', 'proves', 'definitely'. 설명을 늘어놓지 말고 사실만 짧게 쓴다.",
+];
+
+/** 극단적 팩트주의 ACH 인사이트 규칙 — 영어 (간결판) */
+export const FACT_INSIGHT_EN: readonly string[] = [
+  "Separate observation, assertion, inference and unknown: a fact in the material, what someone said, an analyst's reading and a gap are different sentences.",
+  "Keep at least three hypotheses, including a counter-hypothesis such as normal operations or coincidence, and eliminate only by evidence that contradicts them. Drop evidence that fits every hypothesis.",
+  "Do not rest a conclusion on a single source or a press-only report. With no confirmed fact write 'no material' or 'unconfirmed'; when causation is not established write only 'possible link'.",
+  "No certainty or filler words: 'clearly', 'obviously', 'proves', 'definitely', 'tensions are escalating'. Cut modifiers and write only the confirmed fact, short.",
+];
+
 /** 한국어 프롬프트 공용 문체 규칙. 프롬프트 본문에 그대로 붙인다 */
 export const DESK_STYLE_KO: readonly string[] = [
   "문체는 데스크 정례 보고다. 결론과 사실을 먼저 쓰고, 짧은 문장으로 끊는다. 한 문장에 한 가지만 말한다.",
@@ -25,6 +49,7 @@ export const DESK_STYLE_KO: readonly string[] = [
   "'(추정)' 같은 괄호 꼬리표를 붙이지 않는다. 확실하지 않으면 문장으로 밝힌다.",
   "수식어를 덜어 낸다. '혁신적인·압도적인·완벽한·차세대·강력한' 같은 홍보성 형용사를 쓰지 않는다.",
   "숫자·날짜·출처·판정은 넘겨받은 자료의 값 그대로 쓴다. 없는 값을 만들지 않고, 확인하지 못한 것은 확인하지 못했다고 쓴다.",
+  ...FACT_INSIGHT_KO,
 ];
 
 /** 영어 프롬프트 공용 문체 규칙 */
@@ -37,6 +62,7 @@ export const DESK_STYLE_EN: readonly string[] = [
   "Do not attach parenthetical hedges such as '(likely)'. Say in a sentence what is not confirmed.",
   "Cut adjectives. No promotional words such as 'groundbreaking', 'powerful', 'perfect', 'next-generation'.",
   "Numbers, dates, sources and verdicts come from the material as given. Invent nothing, and say plainly what could not be confirmed.",
+  ...FACT_INSIGHT_EN,
 ];
 
 /** 프롬프트에 붙일 블록 한 덩이. 제목 줄까지 포함한다 */
@@ -78,6 +104,9 @@ export const DESK_TELL_PATTERNS: readonly { id: string; re: RegExp }[] = [
   { id: "parenthetical-hedge", re: /\(\s*(추정|예상|사료)\s*\)/ },
   { id: "not-x-but-y", re: /아니라\s+[^.]{0,20}(이다|입니다)/ },
   { id: "stock-notable", re: /주목됩니다|시사하는\s*바가/ },
+  { id: "certainty-adverb", re: /확실히|명백히|틀림없이/ },
+  { id: "escalation-cliche", re: /긴장(?:이|은|감이)?\s*(?:고조|격화|악화)(?:되고|되어|돼|된다|됐다)/ },
+  { id: "certainty-en", re: /\b(?:clearly|obviously|definitely|undoubtedly)\b|\bproves\b/i },
 ];
 
 /** 글에서 걸린 AI 티의 이름 목록. 비어 있으면 통과 */

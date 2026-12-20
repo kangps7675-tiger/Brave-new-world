@@ -9,7 +9,7 @@ AI 에이전트(Claude Code, Codex, Cursor)가 읽는 스킬을 모아 두는 �
 | [trailofbits/skills](https://github.com/trailofbits/skills) | 플러그인 48개, 스킬 98개 | `.agents/skills/trailofbits/<플러그인>/` | CC BY-SA 4.0 (`trailofbits/LICENSE`) |
 | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | 53개 | `.agents/skills/<이름>/` | MIT (스킬마다 `LICENSE`) |
 | blader/humanizer (기존) | 1개 | `.agents/skills/humanizer/` | 원본 `humanizer/LICENSE` |
-| 저장소 자체 | 1개 | `.agents/skills/verification-before-completion/` | 해당 없음(이 저장소 자작) |
+| 저장소 자체 | 2개 | `.agents/skills/verification-before-completion/`, `.agents/skills/extreme-fact-insight/` | 해당 없음(이 저장소 자작, extreme-fact-insight는 MIT 공개 스킬에서 원칙을 가져와 고침) |
 
 trailofbits만 플러그인 폴더 구조를 그대로 둔다. 스킬 여러 개가 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 `../../` 상대 경로로 읽기 때문이다. 나머지 세 팩은 원본 `skills/<이름>/` 폴더를 `.agents/skills/<이름>/`로 바로 옮겼다.
 
@@ -177,4 +177,5 @@ Anthropic이 공개한 스킬. 프런트엔드 디자인, 문서(docx·pdf·pptx
 공개 팩에서 온 것이 아니라 이 저장소가 직접 쓰려고 둔 스킬이다.
 
 - `verification-before-completion` (`.agents/skills/verification-before-completion/SKILL.md`) — 작업 완료·사실 보고 전에 실제 도구 출력, 테스트 결과, 파일 원문으로 주장을 확인하는 절차. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
+- `extreme-fact-insight` (`.agents/skills/extreme-fact-insight/SKILL.md`) — 관측·주장·추론·미확인 4분류, 경쟁가설분석(ACH), 단정·수식어 금지 문체. [liberty91ltd/cti-skills](https://github.com/liberty91ltd/cti-skills)의 `ach`·`quality-of-information-check`(MIT)와 [KhademOHAli1/investigate-and-fact-check](https://github.com/KhademOHAli1/investigate-and-fact-check)(MIT) 원칙을 VerdictGlobe의 물리 센서·예측시장·1차 원문에 맞게 묶었다. 짧은 규칙 네 줄로 `src/lib/llm/deskStyle.ts`에 들어가 모든 AI 분석·요약·인사이트 프롬프트에 실리고, 추가 LLM 호출은 없다. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
 

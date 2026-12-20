@@ -162,6 +162,38 @@ describe("sanitizeGroundedText — 미검증 단정 중립화", () => {
     expect(out.text).toContain("우크라이나 측은 논평을 거부했습니다.");
     expect(kinds(out.violations)).toContain("unverified-claim");
   });
+
+  it("'확실히'·'명백히' 단정 부사를 잠정 표현으로 바꾼다", () => {
+    const text = "이상 징후는 확실히 실제 이탈이다. 전문가들은 명백히 오탐이라고 말했습니다.";
+    const out = sanitizeGroundedText(text, { sourceText: SOURCE, lang: "ko" });
+    expect(out.text).not.toMatch(/확실히|명백히/);
+    expect(out.text).toContain("잠정적으로");
+    expect(kinds(out.violations)).toContain("unverified-claim");
+  });
+
+  it("근거 없는 '긴장이 고조되고 있다' 문장은 뺀다", () => {
+    const text = "호르무즈 정세에 긴장이 고조되고 있다. 항만은 계속 열려 있습니다.";
+    const out = sanitizeGroundedText(text, { sourceText: SOURCE, lang: "ko" });
+    expect(out.text).not.toContain("고조");
+    expect(out.text).toContain("항만은 계속 열려 있습니다.");
+    expect(out.droppedSentences).toBe(1);
+    expect(kinds(out.violations)).toContain("unverified-claim");
+  });
+
+  it("영어 clearly·obviously와 tensions are escalating도 걸러 낸다", () => {
+    const text = "The strike clearly hit the port. Tensions are escalating in the region. The halt was obviously ordered.";
+    const out = sanitizeGroundedText(text, { sourceText: SOURCE, lang: "en" });
+    expect(out.text).not.toMatch(/\bclearly\b|\bobviously\b|escalating/i);
+    expect(out.text).toContain("apparently");
+    expect(kinds(out.violations)).toContain("unverified-claim");
+  });
+
+  it("'미확인'·'자료 없음'·'연관 가능성' 어조는 건드리지 않는다", () => {
+    const text = "피해 규모는 미확인입니다. 정상 가동과의 연관 가능성이 있습니다. 공식 발표는 자료 없음입니다.";
+    const out = sanitizeGroundedText(text, { sourceText: SOURCE, lang: "ko" });
+    expect(out.changed).toBe(false);
+    expect(out.violations).toEqual([]);
+  });
 });
 
 describe("sanitizeGroundedText — 지어낸 출처 차단", () => {
