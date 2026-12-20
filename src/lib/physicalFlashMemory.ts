@@ -13,6 +13,7 @@
  */
 
 import type { FlashAlert, PhysicalAnomalyKind } from "@/lib/flashAlert";
+import type { SignalBaseline } from "@/lib/signalBaseline";
 
 export const PHYSICAL_DEDUP_TTL_MS: Record<PhysicalAnomalyKind, number> = {
   "gps-jam": 12 * 3_600_000,
@@ -153,6 +154,8 @@ export type PhysicalFlashInboxItem = {
   at: number;
   relatedAssets: string[];
   sourceUrl: string | null;
+  /** 평시 대비 배수 — 있으면 수신함 카드에도 같이 보인다 */
+  baseline?: SignalBaseline | null;
 };
 
 let inbox: PhysicalFlashInboxItem[] = [];
@@ -213,6 +216,7 @@ export function recordPhysicalFlashInbox(alert: FlashAlert): void {
     at: alert.at,
     relatedAssets: [...physical.relatedAssets],
     sourceUrl: physical.sourceUrl ?? null,
+    baseline: physical.baseline ?? null,
   };
   inbox = [item, ...inbox].slice(0, PHYSICAL_INBOX_MAX);
   persistInbox();

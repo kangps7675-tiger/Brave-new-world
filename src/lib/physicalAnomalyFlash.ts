@@ -29,6 +29,7 @@ import { COUNTRY_SUBJECT_IDS } from "@/lib/marketLeadLag";
 import { isSubjectId, matchKeywordIds } from "@/lib/polymarket/keywords";
 import type { PowerGridAlertKind, PowerGridMarket, PowerGridThresholds } from "@/lib/powerGrid";
 import type { BgpAnomalyKind, BgpCountrySnapshot } from "@/lib/bgpRouting";
+import { normalizeSignalBaseline } from "@/lib/signalBaseline";
 
 /** 배너·수신함이 그대로 쓰는 사실 경계 문구 */
 export const PHYSICAL_SIGNAL_CAVEAT = {
@@ -251,6 +252,7 @@ export function buildGpsJamFlashInputs(payload: GpsJamFlashPayload | null | unde
       factEn,
       relatedAssets,
       sourceUrl: "https://gpsjam.org/",
+      baseline: normalizeSignalBaseline((zone as { baseline?: unknown }).baseline),
     };
     return {
       kind: "breaking" as const,
@@ -349,6 +351,7 @@ function buildFacilityFlashInput(
     factEn,
     relatedAssets,
     sourceUrl: anomaly.sourceUrl,
+    baseline: normalizeSignalBaseline(anomaly.baseline),
   };
   return {
     kind: "breaking",

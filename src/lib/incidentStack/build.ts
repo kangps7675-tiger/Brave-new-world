@@ -4,6 +4,7 @@ import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
+import type { SignalBaseline } from "@/lib/signalBaseline";
 import { parseTime, type ProvenanceTimes } from "@/lib/provenance";
 import { localizeUkmtoIncidentType, localizeUkmtoPlaceText } from "@/lib/ukmtoHatch";
 import {
@@ -57,6 +58,8 @@ export type StackItem = {
   flameUkmtoBacked?: boolean;
   /** 원문 링크 */
   url?: string;
+  /** 물리 신호 수신함 카드의 평시 대비 배수 칩 — 없으면 그리지 않는다 */
+  baseline?: SignalBaseline | null;
 };
 
 /** 스택 상한 — 최신순으로 자른다 */

@@ -18,6 +18,7 @@ import {
 } from "@/components/globe/desk/DeskPanel";
 import { PowerGridStrip } from "@/components/globe/PowerGridStrip";
 import { EuGasStorageStrip } from "@/components/globe/EuGasStorageStrip";
+import { BaselineChip } from "@/components/globe/BaselineChip";
 
 /**
  * 지구본 옆 상황판 「지진」 — USGS 지진과 NASA FIRMS 열점이 에너지 시설 반경 안에서 잡힐 때만 올린다.
@@ -124,12 +125,12 @@ export function EnergyAnomalyPanel({
 
       <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 text-micro leading-snug text-cv-termMuted`}>
         {en
-          ? `Tracked energy facilities: magnitude 5.0+ within 50 km, FRP 30 MW+ thermal hotspot within 30 km. Cause is not inferred. ${
+          ? `Tracked energy facilities: magnitude 5.0+ within 50 km, FRP 30 MW+ thermal hotspot within 30 km. Thermal multiples are against the facility's last 14 daily max FRP. Cause is not inferred. ${
               onOpenAnomaly || onOpenMajorQuake
                 ? "Tap a row to fly there and open its detail."
                 : "Tap a row to fly to the site."
             }`
-          : `에너지 시설 반경 50km 안의 규모 5.0 이상 지진과 반경 30km 안의 FRP 30MW 이상 열점만 올립니다. 원인은 단정하지 않습니다. ${
+          : `에너지 시설 반경 50km 안의 규모 5.0 이상 지진과 반경 30km 안의 FRP 30MW 이상 열점만 올립니다. 열점의 평시 대비 배수는 그 시설의 최근 14일 일별 최대 FRP 기준입니다. 원인은 단정하지 않습니다. ${
               onOpenAnomaly || onOpenMajorQuake
                 ? "줄을 누르면 그 시설로 날아간 뒤 상세가 열립니다."
                 : "줄을 누르면 그 시설로 이동합니다."
@@ -207,6 +208,9 @@ function AnomalyRow({
           </span>
         </span>
         <span className="mt-0.5 block text-micro font-semibold text-cv-termText">{summary}</span>
+        {anomaly.baseline ? (
+          <BaselineChip baseline={anomaly.baseline} lang={lang} className="mt-0.5" />
+        ) : null}
         <span className="mt-0.5 block text-micro text-cv-termMuted">
           {at != null ? formatUtcFull(at, lang) : anomaly.occurredAt} · {src}
         </span>

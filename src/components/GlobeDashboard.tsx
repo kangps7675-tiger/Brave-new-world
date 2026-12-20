@@ -740,6 +740,7 @@ function physicalInboxToStackItem(item: PhysicalFlashInboxItem): StackItem {
     detailEn: item.factEn,
     sourceLabel: `PHYSICAL · ${item.sensorEn}`,
     url: item.sourceUrl ?? undefined,
+    baseline: item.baseline ?? null,
   };
 }
 

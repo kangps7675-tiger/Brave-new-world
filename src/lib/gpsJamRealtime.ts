@@ -34,6 +34,11 @@ import { cellToLatLng, cellToParent, gridDisk, latLngToCell } from "h3-js";
 import type { GpsJamCell, GpsJamCsvRow, GpsJamLevel } from "@/lib/gpsJam";
 import { gpsJamLevel } from "@/lib/gpsJam";
 import { adsbLolPointUrl } from "@/lib/adsbWorld";
+import {
+  computeSignalBaseline,
+  normalizeSignalBaseline,
+  type SignalBaseline,
+} from "@/lib/signalBaseline";
 
 /** 이 값 이하면 항공기 위치 품질이 저하된 것으로 본다(시작값, 브리프 지정) */
 export const NIC_DEGRADED_MAX = 4;
@@ -45,6 +50,10 @@ export const REALTIME_H3_RES = 2;
 /** 어제 기준선보다 이만큼(%p) 오르면 급증으로 본다 */
 export const SURGE_DELTA_PP = 20;
 export const SURGE_MAX_ZONES = 5;
+/** 평시 대비 배수 기준선에 쓰는 GPSJam 일별 CSV 일수 — 어제까지 거슬러 올라간다 */
+export const GPS_BASELINE_DAYS = 7;
+/** 배수를 만들 최소 일별 표본 수 — 이보다 적으면 「기준선 수집 중」 */
+export const GPS_BASELINE_MIN_SAMPLES = 5;
 /** 실시간 원 조회를 돌릴 어제 핫스팟 권역 수(그 밖에 전 세계 /v2/mil 한 번) */
 export const REALTIME_WATCH_ZONES = 4;
 /** 감시 권역끼리 이 간격(km)보다 가까우면 같은 권역으로 보고 하나만 찍는다 */
@@ -132,6 +141,11 @@ export type SurgeZone = {
   bad: number;
   /** 묶인 급증 셀 수 */
   cells: number;
+  /**
+   * 평시 대비 배수 — 같은 권역의 최근 7일 GPSJam 일별 비율 표본과 지금 실시간 비율을 비교한다.
+   * 표본이 5일 미만이면 status:"collecting"(기준선 수집 중). 이력이 없으면 null.
+   */
+  baseline?: SignalBaseline | null;
 };
 
 export type WatchZone = {
@@ -220,6 +234,25 @@ export function realtimeShare(bad: number, total: number): number {
   return Math.max(0, bad - 1) / total;
 }
 
+/** res-4 hex → res-2 부모 캐시 — 날마다 같은 육각형이 반복돼 h3 호출을 줄인다 */
+const PARENT_CACHE_LIMIT = 250_000;
+const parentCache = new Map<string, string>();
+
+function parentOf(hex: string, res: number): string {
+  const key = `${res}:${hex}`;
+  const hit = parentCache.get(key);
+  if (hit != null) return hit;
+  let parent = "";
+  try {
+    parent = cellToParent(hex, res);
+  } catch {
+    parent = "";
+  }
+  if (parentCache.size >= PARENT_CACHE_LIMIT) parentCache.clear();
+  parentCache.set(key, parent);
+  return parent;
+}
+
 /** 어제 GPSJam res-4 행들을 H3 상위(res 2) 권역 기준선으로 합친다 */
 export function buildBaselineZones(
   rows: readonly GpsJamCsvRow[],
@@ -228,12 +261,7 @@ export function buildBaselineZones(
   const res = opts?.res ?? REALTIME_H3_RES;
   const sum = new Map<string, { good: number; bad: number }>();
   for (const row of rows) {
-    let parent = "";
-    try {
-      parent = cellToParent(row.hex, res);
-    } catch {
-      continue;
-    }
+    const parent = parentOf(row.hex, res);
     if (!parent) continue;
     const cur = sum.get(parent) ?? { good: 0, bad: 0 };
     cur.good += row.good;
@@ -345,13 +373,30 @@ export function selectWatchZones(
  * 실시간 셀 가운데 어제 대비 +20%p 이상 오른 셀을 모으고, 이웃한 셀을 한 권역으로 묶는다.
  * 어제 기준선이 없는 셀은 델타를 만들 수 없으므로 급증에 넣지 않는다.
  */
+export type SurgeZoneOptions = {
+  thresholdPp?: number;
+  maxZones?: number;
+  /**
+   * 평시 대비 배수용 일별 권역 지도 목록 — 하루에 한 맵(어제·그제…).
+   * 같은 권역의 날별 비율을 모아 현재 실시간 비율과 비교한다. 없으면 배수를 만들지 않는다.
+   */
+  historyDays?: readonly ReadonlyMap<string, BaselineZone>[];
+  /** 기준선 창(일). 기본 GPS_BASELINE_DAYS */
+  baselineWindowDays?: number;
+  /** 최소 일별 표본 수. 기본 GPS_BASELINE_MIN_SAMPLES */
+  baselineMinSamples?: number;
+};
+
 export function collectSurgeZones(
   cells: readonly RealtimeCell[],
   baseline: ReadonlyMap<string, BaselineZone>,
-  opts?: { thresholdPp?: number; maxZones?: number },
+  opts?: SurgeZoneOptions,
 ): SurgeZone[] {
   const thresholdPp = opts?.thresholdPp ?? SURGE_DELTA_PP;
   const maxZones = opts?.maxZones ?? SURGE_MAX_ZONES;
+  const historyDays = opts?.historyDays ?? [];
+  const baselineWindowDays = opts?.baselineWindowDays ?? GPS_BASELINE_DAYS;
+  const baselineMinSamples = opts?.baselineMinSamples ?? GPS_BASELINE_MIN_SAMPLES;
   const surge = new Map<string, RealtimeCell>();
   for (const c of cells) {
     if (c.deltaPp == null) continue;
@@ -411,6 +456,26 @@ export function collectSurgeZones(
     const deltaPp = round1((ratio - baseRatio) * 100);
     if (deltaPp < thresholdPp) continue;
     const anchor = [...cluster].sort((a, b) => b.total - a.total || b.ratio - a.ratio)[0]!;
+    // 평시 대비 배수 — 같은 권역(cluster 셀 합)의 날별 비율 표본과 지금 실시간 비율을 비교
+    const daySamples: number[] = [];
+    for (const day of historyDays) {
+      let dGood = 0;
+      let dBad = 0;
+      for (const c of cluster) {
+        const b = day.get(c.hex);
+        if (!b) continue;
+        dGood += b.good;
+        dBad += b.bad;
+      }
+      if (dGood + dBad <= 0) continue;
+      daySamples.push(realtimeShare(dBad, dGood + dBad));
+    }
+    const signalBaseline = computeSignalBaseline({
+      current: ratio,
+      samples: daySamples,
+      windowDays: baselineWindowDays,
+      minSamples: baselineMinSamples,
+    });
     zones.push({
       id: `gps-surge-${anchor.hex}`,
       hex: anchor.hex,
@@ -424,6 +489,7 @@ export function collectSurgeZones(
       total,
       bad,
       cells: cluster.length,
+      baseline: signalBaseline,
     });
   }
   zones.sort((a, b) => b.deltaPp - a.deltaPp || b.total - a.total);
@@ -431,6 +497,11 @@ export function collectSurgeZones(
 }
 
 /** 권역 이름을 못 붙였을 때 쓰는 좌표 표기 */
+/** 밖에서 온 JSON 권역의 baseline을 안전하게 읽는다 */
+export function surgeZoneBaseline(zone: Pick<SurgeZone, "baseline"> | null | undefined): SignalBaseline | null {
+  return normalizeSignalBaseline(zone?.baseline);
+}
+
 export function zoneCoordLabel(lat: number, lng: number): string {
   const latLabel = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? "N" : "S"}`;
   const lngLabel = `${Math.abs(lng).toFixed(1)}°${lng >= 0 ? "E" : "W"}`;

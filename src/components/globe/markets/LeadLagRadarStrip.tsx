@@ -5,6 +5,7 @@ import { openLeadTimeRecord } from "@/lib/leadTimeRecordOpen";
 import { PM_BODY, PM_FAINT, PM_INK, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { MarketLeadLag } from "@/lib/marketLeadLag";
+import { BaselineChip } from "@/components/globe/BaselineChip";
 
 /**
  * 실물 선행신호 ↔ 시장 시차(Lead-Lag) 레이더 — 보드와 예측시장 창 위쪽에 붙는 띠.
@@ -24,6 +25,32 @@ function stateTone(state: MarketLeadLag["state"], variant: LeadLagVariant): { co
 }
 
 /** 줄 안에 붙는 한 덩이 — 배지 한 줄 + 인사이트 한 문단 */
+/** 선행신호에 붙은 평시 대비 배수 칩 — 있는 신호만 최대 2개 */
+export function LeadLagBaselineChips({
+  signals,
+  lang,
+  variant = "terminal",
+}: {
+  signals: MarketLeadLag["signals"];
+  lang: LabelLanguage;
+  variant?: LeadLagVariant;
+}) {
+  const withBaseline = signals.filter((sig) => sig.baseline != null).slice(0, 2);
+  if (withBaseline.length === 0) return null;
+  return (
+    <span className="mt-1 flex flex-wrap gap-1" data-leadlag-baselines>
+      {withBaseline.map((sig) => (
+        <BaselineChip
+          key={`${sig.id}:baseline`}
+          baseline={sig.baseline}
+          lang={lang}
+          variant={variant === "paper" ? "paper" : "terminal"}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function LeadLagBadge({
   evaluation,
   lang,
@@ -68,6 +95,7 @@ export function LeadLagBadge({
           .join(" · ")}
         {evaluation.signals.length > 2 ? ` +${evaluation.signals.length - 2}` : ""}
       </p>
+      <LeadLagBaselineChips signals={evaluation.signals} lang={lang} variant={variant} />
     </div>
   );
 }
@@ -157,6 +185,7 @@ export function LeadLagRadarStrip({
                 {ev.signals[0]?.source ? ` (${ev.signals[0]!.source})` : ""}
                 {ev.signals.length > 1 ? ` · ${en ? `+${ev.signals.length - 1} more` : `외 ${ev.signals.length - 1}건`}` : ""}
               </span>
+              <LeadLagBaselineChips signals={ev.signals} lang={lang} variant={variant} />
             </>
           );
           return (

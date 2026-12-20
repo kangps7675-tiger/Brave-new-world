@@ -11,6 +11,7 @@ import {
   type SurgeZone,
 } from "@/lib/gpsJamRealtime";
 import { zc } from "@/lib/uiStack";
+import { BaselineChip } from "@/components/globe/BaselineChip";
 
 /**
  * GPS 재밍 레이어가 켜졌을 때 지도에 뜨는 작은 급증 권역 카드.
@@ -149,8 +150,8 @@ export function GpsJamDeltaCard({
             <>
               <p className={`mb-1 text-micro leading-snug text-cv-termMuted ${DESK_NUM}`}>
                 {en
-                  ? `Up ${SURGE_DELTA_PP}pp or more vs yesterday (${date ?? "—"})`
-                  : `어제(${date ?? "—"}) 대비 +${SURGE_DELTA_PP}%p 이상`}
+                  ? `Up ${SURGE_DELTA_PP}pp or more vs yesterday (${date ?? "—"}) · multiple vs 7 daily ratios`
+                  : `어제(${date ?? "—"}) 대비 +${SURGE_DELTA_PP}%p 이상 · 배수는 최근 7일 일별 비율 기준`}
               </p>
               <ul className="flex flex-col divide-y divide-cv-termLine/40" data-gps-jam-surge-zones>
                 {surgeZones.slice(0, 5).map((zone) => (
@@ -159,17 +160,22 @@ export function GpsJamDeltaCard({
                       type="button"
                       onClick={() => onFlyTo(zone.lat, zone.lng)}
                       title={en ? "Fly to this zone" : "이 권역으로 이동"}
-                      className="flex w-full items-baseline gap-2 py-1.5 text-left transition hover:text-cv-warn"
+                      className="flex w-full flex-col gap-0.5 py-1.5 text-left transition hover:text-cv-warn"
                     >
-                      <span className="min-w-0 flex-1 truncate text-caption font-semibold">
-                        {(en ? zone.nameEn : zone.name) || zoneCoordLabel(zone.lat, zone.lng)}
+                      <span className="flex w-full items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-caption font-semibold">
+                          {(en ? zone.nameEn : zone.name) || zoneCoordLabel(zone.lat, zone.lng)}
+                        </span>
+                        <span className={`${DESK_NUM} shrink-0 text-caption font-semibold text-cv-danger`}>
+                          +{formatDeltaPp(zone.deltaPp)}%p
+                        </span>
+                        <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
+                          {en ? `${zone.total} ac` : `${zone.total}대`}
+                        </span>
                       </span>
-                      <span className={`${DESK_NUM} shrink-0 text-caption font-semibold text-cv-danger`}>
-                        +{formatDeltaPp(zone.deltaPp)}%p
-                      </span>
-                      <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
-                        {en ? `${zone.total} ac` : `${zone.total}대`}
-                      </span>
+                      {zone.baseline ? (
+                        <BaselineChip baseline={zone.baseline} lang={lang} className="self-start" />
+                      ) : null}
                     </button>
                   </li>
                 ))}

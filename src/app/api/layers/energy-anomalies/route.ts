@@ -24,6 +24,7 @@ import {
   type MajorQuake,
   type UsgsQuake,
 } from "@/lib/energyAnomaly";
+import { attachEnergyAnomalyBaselines } from "@/lib/signalBaselineStore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -96,9 +97,12 @@ async function loadSnapshot(): Promise<Snapshot> {
   if (quakes === null) throw new Error("usgs_invalid_payload");
   const fires = firmsCsv ? parseFirmsCsv(firmsCsv) : [];
   const shallowSource = usgsM25Json ? parseUsgsFeed(usgsM25Json) : null;
+  // 평시 대비 배수 — 열점 경보에는 그 시설의 D1 일별 최대 FRP 표본을 붙인다.
+  // D1을 못 읽으면 baseline:null 로 두고 숫자를 지어내지 않는다.
+  const anomalies = await attachEnergyAnomalyBaselines(detectEnergyAnomalies({ quakes, fires }));
   return {
     earthquakesCount: quakes.length,
-    anomalies: detectEnergyAnomalies({ quakes, fires }),
+    anomalies,
     majorQuakes: buildMajorQuakes(quakes),
     shallowQuakes: shallowSource ? selectShallowQuakes(shallowSource) : [],
     thermalAvailable: firmsCsv !== null,

@@ -17,6 +17,11 @@ import type { OfficialRecord } from "@/lib/officialRecords";
 import { PORTWATCH_CHOKE_LABEL } from "@/lib/portWatch";
 import { closeState } from "@/lib/polymarket/markets";
 import {
+  computeBaselineFromMean,
+  computeSignalBaseline,
+  type SignalBaseline,
+} from "@/lib/signalBaseline";
+import {
   hasVariant,
   isActionId,
   isSubjectId,
@@ -58,6 +63,11 @@ export type LeadLagSignal = {
   recordId?: string;
   /** 공식 문서 배지 — BIS · OFAC · DoD · DSCA · UN · IAEA */
   badge?: string;
+  /**
+   * 평시 대비 배수 — 해협 통과량은 30일 평균(포트워치 baselineAvg) 대비 최근 7일 평균,
+   * 매크로 지표는 같은 계열의 지난 관측(history) 대비 현재 값. 없으면 null/undefined.
+   */
+  baseline?: SignalBaseline | null;
 };
 
 /** 이보다 덜 움직인 마켓은 «아직 잠잠»으로 본다(%p). 기존 「잠잠한 사안」 기준과 같다 */
@@ -140,10 +150,21 @@ function chokepointSignals(portwatch: unknown, lang: LeadLagLang): LeadLagSignal
       ? PORTWATCH_CHOKE_LABEL[id][ko ? "ko" : "en"]
       : id.replace(/^choke-/, "");
     const recent = num(raw.recentAvg);
-    const baseline = num(raw.baselineAvg);
+    const baselineAvg = num(raw.baselineAvg);
     const latestDate = str(raw.latestDate) || null;
     const avgText = recent !== null ? recent.toFixed(1) : null;
-    const baseText = baseline !== null ? baseline.toFixed(1) : null;
+    const baseText = baselineAvg !== null ? baselineAvg.toFixed(1) : null;
+    // 평시 대비 배수 — 최근 7일 일평균 ÷ 30일 평균(포트워치 baselineAvg)
+    const baseline: SignalBaseline | null =
+      recent !== null && baselineAvg !== null
+        ? computeBaselineFromMean({
+            current: recent,
+            mean: baselineAvg,
+            sampleCount: 30,
+            windowDays: 30,
+            minSamples: 7,
+          })
+        : null;
     const detail = ko
       ? `최근 7일 일평균 ${avgText ?? "—"}척 · 기준선 ${baseText ?? "—"}척 대비 ${signed(changePct, 1)}%${latestDate ? ` (${latestDate} 기준)` : ""}`
       : `7-day average ${avgText ?? "—"} ships/day vs baseline ${baseText ?? "—"} (${signed(changePct, 1)}%)${latestDate ? ` as of ${latestDate}` : ""}`;
@@ -165,6 +186,7 @@ function chokepointSignals(portwatch: unknown, lang: LeadLagLang): LeadLagSignal
       tone: Math.abs(changePct) >= 15 ? "alert" : "normal",
       weight: Math.abs(changePct),
       url: null,
+      baseline,
     });
   }
   return out.sort((a, b) => b.weight - a.weight).slice(0, 4);
@@ -504,7 +526,30 @@ type MacroSeries = {
   value?: number | null;
   weeklyChange?: number | null;
   date?: string | null;
+  /** 지난 관측 시계열 — /api/macro-desk가 함께 보낸다 */
+  history?: unknown;
+  stats?: unknown;
 };
+
+/**
+ * 매크로 계열의 지난 관측(history) → 평시 대비 배수.
+ * 마지막 점(현재 값)은 기준선 표본에서 빼고, 표본이 7개 미만이면 collecting.
+ */
+function macroSeriesBaseline(series: MacroSeries | undefined, current: number | null): SignalBaseline | null {
+  if (!series || current === null) return null;
+  const rawHistory = Array.isArray(series.history) ? series.history : [];
+  const points = rawHistory
+    .filter(isObj)
+    .map((p) => ({ date: str(p.date), value: num(p.value) }))
+    .filter((p): p is { date: string; value: number } => p.date !== "" && p.value !== null)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const latestDate = points.length > 0 ? points[points.length - 1]!.date : null;
+  const samples = points.filter((p) => p.date !== latestDate).map((p) => p.value);
+  const stats = isObj(series.stats) ? series.stats : null;
+  const windowParam = stats ? num(stats.windowDays) : null;
+  const windowDays = windowParam !== null && windowParam > 0 ? Math.round(windowParam) : 90;
+  return computeSignalBaseline({ current, samples, windowDays, minSamples: 7 });
+}
 
 function macroSeriesOf(macroDesk: unknown, indicatorId: string): MacroSeries[] {
   if (!isObj(macroDesk) || !Array.isArray(macroDesk.indicators)) return [];
@@ -544,6 +589,7 @@ function macroSignals(macroDesk: unknown, dollarLiquidity: unknown, lang: LeadLa
       tone: weekly < 0 ? "alert" : "normal",
       weight: Math.abs(weekly) * 100,
       url: null,
+      baseline: macroSeriesBaseline(net, value),
     });
   } else if (isObj(dollarLiquidity) && dollarLiquidity.ok === true && isObj(dollarLiquidity.net) && dollarLiquidity.net.ok === true) {
     const drain = num(dollarLiquidity.net.weeklyDrainBn);
@@ -596,6 +642,7 @@ function macroSignals(macroDesk: unknown, dollarLiquidity: unknown, lang: LeadLa
       tone: "alert",
       weight: 20 + (move.value - 110),
       url: null,
+      baseline: macroSeriesBaseline(move, move.value),
     });
   }
   const hy = risk.find((s) => s.sourceId === "fred-hy-oas" && s.ok !== false);
@@ -620,6 +667,7 @@ function macroSignals(macroDesk: unknown, dollarLiquidity: unknown, lang: LeadLa
       tone: "alert",
       weight: 20 + (hy.value - 4) * 10,
       url: null,
+      baseline: macroSeriesBaseline(hy, hy.value),
     });
   }
   return out;

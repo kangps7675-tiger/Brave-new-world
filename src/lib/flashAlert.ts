@@ -37,6 +37,7 @@ import {
 } from "@/lib/physicalFlashMemory";
 import type { MacroCountdownRow } from "@/lib/polymarket/macroMarkets";
 import type { OfficialRecord } from "@/lib/officialRecords";
+import { normalizeSignalBaseline, type SignalBaseline } from "@/lib/signalBaseline";
 
 
 export type FlashAlertKind = "surge" | "drop" | "breaking" | "market_surge";
@@ -171,6 +172,11 @@ export type PhysicalAnomalyFlashInfo = {
    */
   relatedAssets: string[];
   sourceUrl?: string | null;
+  /**
+   * 평시 대비 배수 기준선 — GPS 재밍 권역의 7일 비율 이력, 에너지 시설 열점의 일별 최대 FRP 등.
+   * 표본이 모자라면 status:"collecting"(기준선 수집 중). 없으면 null/undefined.
+   */
+  baseline?: SignalBaseline | null;
 };
 
 export function flashTone(alert: {
@@ -540,6 +546,7 @@ function normalizePhysical(
     factEn,
     relatedAssets,
     sourceUrl: trimOrNull(info.sourceUrl),
+    baseline: normalizeSignalBaseline(info.baseline),
   };
 }
 

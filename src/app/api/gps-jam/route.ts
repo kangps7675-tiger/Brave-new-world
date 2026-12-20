@@ -20,6 +20,7 @@ import {
   collectSurgeZones,
   isLowNavAccuracy,
   realtimeSpacingMs,
+  GPS_BASELINE_DAYS,
   REALTIME_SNAPSHOT_TTL_MS,
   REALTIME_WATCH_ZONES,
   selectWatchZones,
@@ -62,6 +63,8 @@ type GpsJamCsvSnapshot = {
   daysAgo: number;
   cells: GpsJamCell[];
   baselineZones: Map<string, BaselineZone>;
+  /** 평시 대비 배수용 일별 권역 지도 — 최근 GPS_BASELINE_DAYS일까지 거슬러 모은다(하루 1맵) */
+  historyDays: Map<string, BaselineZone>[];
   attribution: string;
 };
 
@@ -82,23 +85,30 @@ type GpsJamRealtimeSnapshot = {
 async function fetchCsv(daysAgo: number): Promise<{ date: string; text: string } | null> {
   const date = gpsJamDateUtc(daysAgo);
   const url = gpsJamCsvUrl(date);
-  const res = await fetch(url, {
-    cache: "no-store",
-    headers: {
-      Accept: "text/csv,text/plain,*/*",
-      "User-Agent": USER_AGENT,
-    },
-  });
-  if (!res.ok) return null;
-  const text = await res.text();
-  if (!text || text.length < 32) return null;
-  // HTML 에러 페이지 방어
-  if (/^\s*</.test(text) || /<!DOCTYPE/i.test(text)) return null;
-  return { date, text };
+  try {
+    const res = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(12_000),
+      headers: {
+        Accept: "text/csv,text/plain,*/*",
+        "User-Agent": USER_AGENT,
+      },
+    });
+    if (!res.ok) return null;
+    const text = await res.text();
+    if (!text || text.length < 32) return null;
+    // HTML 에러 페이지 방어
+    if (/^\s*</.test(text) || /<!DOCTYPE/i.test(text)) return null;
+    return { date, text };
+  } catch {
+    return null;
+  }
 }
 
 /** 전일부터 거슬러 올라가며 가장 최근 가용 CSV 사용 (발행 지연·공백일 대비) */
 const LOOKBACK_DAYS = 10;
+/** 평시 배수용 과거 CSV를 찾을 때 더 거슬러 볼 수 있는 상한(일) */
+const HISTORY_LOOKBACK_DAYS = 16;
 
 async function loadCsvSnapshot(): Promise<GpsJamCsvSnapshot> {
   let hit: { date: string; text: string } | null = null;
@@ -118,11 +128,22 @@ async function loadCsvSnapshot(): Promise<GpsJamCsvSnapshot> {
   const cells = parseGpsJamCsv(hit.text); // MIN_AIRCRAFT + low 제외
   const rows = parseGpsJamCsvRows(hit.text);
   const baselineZones = buildBaselineZones(rows);
+  // 평시 대비 배수 — 오래된 날부터 거슬러 올라가며 가용 CSV를 최대 GPS_BASELINE_DAYS일 모은다.
+  // 공백일·발행 지연은 건너뛰고, 못 받은 날은 표본에서 빠질 뿐 다른 날을 막지 않는다(무료 GPSJam CSV).
+  const historyDays: Map<string, BaselineZone>[] = [];
+  for (let ago = daysAgo + 1; ago <= HISTORY_LOOKBACK_DAYS && historyDays.length < GPS_BASELINE_DAYS; ago += 1) {
+    const past = await fetchCsv(ago);
+    if (!past) continue;
+    const pastRows = parseGpsJamCsvRows(past.text);
+    if (pastRows.length === 0) continue;
+    historyDays.push(buildBaselineZones(pastRows));
+  }
   return {
     date: hit.date,
     daysAgo,
     cells,
     baselineZones,
+    historyDays,
     attribution: ATTRIBUTION,
   };
 }
@@ -153,7 +174,10 @@ async function loadRealtimeSnapshot(csv: GpsJamCsvSnapshot): Promise<GpsJamRealt
       };
     }
     const cells = aggregateRealtimeCells(result.aircraft, csv.baselineZones);
-    const rawZones = collectSurgeZones(cells, csv.baselineZones);
+    const rawZones = collectSurgeZones(cells, csv.baselineZones, {
+      historyDays: csv.historyDays,
+      baselineWindowDays: Math.max(GPS_BASELINE_DAYS, csv.historyDays.length),
+    });
     const surgeZones = await nameSurgeZones(rawZones);
     return {
       status: "ok",

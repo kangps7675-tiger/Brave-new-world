@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cellToChildren, cellToLatLng, latLngToCell } from "h3-js";
+import { gpsJamDateUtc } from "@/lib/gpsJam";
 
 vi.mock("@/lib/gpsJamZoneNames", () => ({
   nameSurgeZones: async (zones: Array<Record<string, unknown>>) =>
@@ -87,6 +88,11 @@ describe("GET /api/gps-jam", () => {
     });
     expect(json.surgeZones[0].deltaPp).toBeGreaterThanOrEqual(20);
     expect(json.surgeZones[0].lat).toBeGreaterThan(0);
+    // 평시 대비 배수 — 같은 CSV가 7일 이력으로 잡혀 배수가 나오고, 일별 비율이 일정해 Z는 만들지 않는다
+    expect(json.surgeZones[0].baseline.status).toBe("ok");
+    expect(json.surgeZones[0].baseline.multiple).toBeGreaterThan(5);
+    expect(json.surgeZones[0].baseline.zScore).toBeNull();
+    expect(json.surgeZones[0].baseline.windowDays).toBe(7);
     expect(json.realtime).toMatchObject({
       status: "ok",
       aircraft: 6,
@@ -98,11 +104,39 @@ describe("GET /api/gps-jam", () => {
     expect(json.realtimeAttribution).toBe("ADS-B NIC/NACp · adsb.lol (ODbL)");
 
     const calledUrls = fetchMock.mock.calls.map((c) => String(c[0]));
-    expect(calledUrls.filter((u) => u.includes("gpsjam.org/data/"))).toHaveLength(1);
+    // 어제 CSV 1회 + 평시 배수용 과거 7일 CSV
+    expect(calledUrls.filter((u) => u.includes("gpsjam.org/data/"))).toHaveLength(8);
     expect(calledUrls.filter((u) => u.includes("api.adsb.lol/v2/mil"))).toHaveLength(1);
     const points = calledUrls.filter((u) => u.includes("api.adsb.lol/v2/point/"));
     expect(points).toHaveLength(1);
     expect(points[0]).toMatch(/\/v2\/point\/[-\d.]+\/[-\d.]+\/250$/);
+  });
+
+  it("과거 CSV가 없으면 배수를 지어내지 않고 기준선 수집 중으로 둔다", async () => {
+    const yesterday = gpsJamDateUtc(1);
+    const fetchMock = stubFetch((url) => {
+      const adsb = adsbOk(url);
+      if (adsb) return adsb;
+      if (url.includes("gpsjam.org/data/")) {
+        return url.includes(yesterday)
+          ? new Response(CSV, { status: 200 })
+          : new Response("not found", { status: 404 });
+      }
+      return null;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await import("./route");
+    const json = await (await GET()).json();
+
+    expect(json.surgeZones).toHaveLength(1);
+    expect(json.surgeZones[0].baseline).toMatchObject({
+      status: "collecting",
+      sampleCount: 0,
+      minSamples: 5,
+      windowDays: 7,
+    });
+    expect(fetchMock.mock.calls.filter((c) => String(c[0]).includes("gpsjam.org/data/")).length)
+      .toBeGreaterThan(1);
   });
 
   it("adsb.lol 이 429·실패여도 CSV만으로 200 을 주고 실시간 목록은 비워 둔다", async () => {
