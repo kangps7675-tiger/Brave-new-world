@@ -8,11 +8,17 @@ import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import {
   WAR_HISTORY_ANALOGS,
   WAR_HISTORY_ERAS,
+  WAR_HISTORY_MARKET_VERDICTS,
+  WAR_HISTORY_OUTCOMES,
   WAR_HISTORY_SIGNAL_DEFS,
   WAR_HISTORY_SIGNAL_ORDER,
   findWarHistoryAnalog,
   matchWarHistoryAnalogs,
   type WarHistoryAnalog,
+  type WarHistoryMarketVerdict,
+  type WarHistoryMatch,
+  type WarHistoryMatchResult,
+  type WarHistoryOutcome,
   type WarHistorySignalTag,
 } from "@/lib/warHistoryAnalogs";
 
@@ -105,14 +111,198 @@ function SignalChip({
   );
 }
 
+function OutcomeBadge({ outcome, en }: { outcome: WarHistoryOutcome; en: boolean }) {
+  const escalated = outcome === "escalated";
+  return (
+    <span
+      data-war-history-outcome={outcome}
+      className="inline-flex shrink-0 items-center rounded-[2px] border px-1.5 py-0.5 font-mono text-micro font-semibold leading-none"
+      style={{
+        borderColor: escalated ? TERM.amber : TERM.cyan,
+        color: escalated ? TERM.amber : TERM.cyan,
+        background: "rgba(2,4,10,0.72)",
+      }}
+    >
+      {WAR_HISTORY_OUTCOMES[outcome][en ? "en" : "ko"]}
+    </span>
+  );
+}
+
+function VerdictBadge({ verdict, en }: { verdict: WarHistoryMarketVerdict; en: boolean }) {
+  const style =
+    verdict === "faded"
+      ? { borderColor: TERM.cyan, color: TERM.cyan }
+      : verdict === "held"
+        ? { borderColor: TERM.amber, color: TERM.amber }
+        : undefined;
+  return (
+    <span
+      data-war-history-verdict={verdict}
+      className={`inline-flex shrink-0 items-center rounded-[2px] border px-1.5 py-0.5 font-mono text-micro font-semibold leading-none ${
+        style ? "" : "border-cv-termLine text-cv-termText2"
+      }`}
+      style={style}
+    >
+      {WAR_HISTORY_MARKET_VERDICTS[verdict][en ? "en" : "ko"]}
+    </span>
+  );
+}
+
+function ComparisonSourceLinks({ match }: { match: WarHistoryMatch }) {
+  const sources = match.analog.marketReaction?.sources ?? [];
+  if (sources.length === 0) return null;
+  return (
+    <ul className="space-y-0.5">
+      {sources.map((source) => {
+        const href = safeHttpUrl(source.url);
+        return (
+          <li key={source.url} className="text-micro leading-snug text-cv-termMuted">
+            {href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-cv-termLine underline-offset-2 hover:text-cv-amberText"
+              >
+                {source.name}
+              </a>
+            ) : (
+              source.name
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** TRADER TABLE — D-Day 충격 vs D+30 되돌림·지속, 확전 사례와 불발·되돌림 사례를 나란히 */
+function MarketComparisonTable({ result, en }: { result: WarHistoryMatchResult; en: boolean }) {
+  const lang = en ? "en" : "ko";
+  const groups: {
+    outcome: WarHistoryOutcome;
+    rows: WarHistoryMatch[];
+    empty: string;
+    caption: string;
+  }[] = [
+    {
+      outcome: "escalated",
+      rows: result.compare.escalated,
+      empty: en ? "No escalated case matches these signals." : "이 신호에 겹치는 확전 사례는 아직 없습니다.",
+      caption: en ? "Cases that went to war" : "터진 경우",
+    },
+    {
+      outcome: "deescalated",
+      rows: result.compare.deescalated,
+      empty: en
+        ? "No de-escalated · pullback case matches these signals."
+        : "이 신호에 겹치는 불발 · 되돌림 사례는 아직 없습니다.",
+      caption: en ? "Cases that pulled back without war" : "안 터지고 되돌린 경우",
+    },
+  ];
+
+  return (
+    <section
+      data-war-history-compare
+      aria-label={en ? "D-Day to D+30 market comparison" : "D-Day에서 D+30까지 시장 등락 비교"}
+      className="mb-4 overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termPanel"
+    >
+      <div className="border-b border-cv-termLine bg-cv-termBg/60 px-3 py-2">
+        <p className="font-mono text-micro font-semibold uppercase tracking-wide text-cv-amberText">
+          {en ? "D-DAY → D+30 MARKET MOVE · ESCALATED VS PULLED BACK" : "D-DAY → D+30 시장 등락 비교 · 터진 경우 vs 안 터진 경우"}
+        </p>
+        <p className="mt-0.5 text-micro leading-snug text-cv-termMuted">
+          {en
+            ? "Compare cases that went to war with counter-cases that pulled back. Market data only from 1970 onward, from the cited sources."
+            : "터진 경우와 안 터지고 되돌린 경우를 나란히 둡니다. 시세는 1970년 이후 사례만 출처와 함께 싣습니다."}
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[46rem] border-collapse text-left">
+          <thead>
+            <tr className="border-b border-cv-termLine font-mono text-micro uppercase text-cv-termMuted">
+              <th className="px-2.5 py-1.5 font-semibold">{en ? "Case" : "사례"}</th>
+              <th className="px-2.5 py-1.5 font-semibold">{en ? "D-Day shock" : "D-Day 충격"}</th>
+              <th className="px-2.5 py-1.5 font-semibold">{en ? "D+30 pullback / hold" : "D+30 되돌림 · 지속"}</th>
+              <th className="px-2.5 py-1.5 font-semibold">{en ? "Source" : "근거"}</th>
+            </tr>
+          </thead>
+          {groups.map((group) => (
+            <tbody key={group.outcome} data-war-history-compare-group={group.outcome}>
+              <tr className="border-y border-cv-termLine bg-cv-termBg/40">
+                <td colSpan={4} className="px-2.5 py-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <OutcomeBadge outcome={group.outcome} en={en} />
+                    <span className="font-mono text-micro text-cv-termText2">{group.caption}</span>
+                  </div>
+                </td>
+              </tr>
+              {group.rows.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-2.5 py-2 text-micro text-cv-termMuted">
+                    {group.empty}
+                  </td>
+                </tr>
+              ) : (
+                group.rows.map((match) => {
+                  const analog = match.analog;
+                  const mr = analog.marketReaction;
+                  const comparison = mr?.comparison;
+                  return (
+                    <tr
+                      key={analog.id}
+                      data-war-history-compare-row={analog.id}
+                      className="border-b border-cv-termLine/60 align-top"
+                    >
+                      <td className="px-2.5 py-2">
+                        <p className="text-micro font-semibold leading-snug text-cv-termText">{analog.title[lang]}</p>
+                        <p className="mt-0.5 font-mono text-micro text-cv-termMuted">{analog.years[lang]}</p>
+                      </td>
+                      {comparison && mr ? (
+                        <>
+                          <td className="px-2.5 py-2">
+                            <p className="font-mono text-micro text-cv-termMuted">{comparison.asset[lang]}</p>
+                            <p className="mt-0.5 text-micro leading-relaxed text-cv-termText">{comparison.dDay[lang]}</p>
+                          </td>
+                          <td className="px-2.5 py-2">
+                            <VerdictBadge verdict={comparison.verdict} en={en} />
+                            <p className="mt-1 text-micro leading-relaxed text-cv-termText">{comparison.d30[lang]}</p>
+                          </td>
+                          <td className="px-2.5 py-2">
+                            <ComparisonSourceLinks match={match} />
+                          </td>
+                        </>
+                      ) : (
+                        <td
+                          colSpan={3}
+                          className="px-2.5 py-2 text-micro text-cv-termMuted"
+                          data-war-history-compare-no-market
+                        >
+                          {en ? "Before 1970 — excluded from market comparison" : "1970년 이전 — 시세 비교 제외"}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function AnalogCard({
   analog,
   en,
   rank,
+  matchedTags = [],
 }: {
   analog: WarHistoryAnalog;
   en: boolean;
   rank?: number;
+  matchedTags?: WarHistorySignalTag[];
 }) {
   const lang = en ? "en" : "ko";
   const mr = analog.marketReaction;
@@ -135,12 +325,31 @@ function AnalogCard({
 
       <div className="flex grow flex-col gap-2.5 p-3">
         <div>
-          <p className="font-mono text-micro uppercase leading-none" style={{ color: TERM.cyan }}>
-            {analog.eraLabel[lang]} · {analog.years[lang]}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <p className="font-mono text-micro uppercase leading-none" style={{ color: TERM.cyan }}>
+              {analog.eraLabel[lang]} · {analog.years[lang]}
+            </p>
+            <OutcomeBadge outcome={analog.outcome} en={en} />
+          </div>
           <h3 className="mt-1 text-body font-semibold leading-snug text-cv-termText">{analog.title[lang]}</h3>
           <p className="mt-0.5 font-mono text-micro text-cv-termMuted">{analog.region[lang]}</p>
         </div>
+
+        {matchedTags.length > 0 ? (
+          <div
+            data-war-history-matched-tags={analog.id}
+            className="rounded-[2px] border border-cv-amber/50 bg-cv-amber/10 px-2 py-1.5"
+          >
+            <p className="font-mono text-micro font-semibold uppercase text-cv-amberText">
+              {en ? `MATCHED SIGNALS · ${matchedTags.length}` : `겹친 신호 ${matchedTags.length}개`}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {matchedTags.map((tag) => (
+                <SignalChip key={tag} tag={tag} en={en} active />
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <p className="text-meta leading-relaxed text-cv-termText2">{analog.lesson[lang]}</p>
 
@@ -150,7 +359,7 @@ function AnalogCard({
           </p>
           <div className="mb-1.5 flex flex-wrap gap-1">
             {analog.tags.map((tag) => (
-              <SignalChip key={tag} tag={tag} en={en} />
+              <SignalChip key={tag} tag={tag} en={en} active={matchedTags.includes(tag)} />
             ))}
           </div>
           <ul className="space-y-1">
@@ -266,9 +475,11 @@ export type WarHistoryAnalogModalProps = {
 /**
  * 인류 전쟁사 패턴 분석 창 — 화면 정중앙에 선다.
  *
- * 위에서부터 두괄식 결론 두 문장, 지금 사안으로 TOP 3를 고르는 입력칸과 신호 칩,
- * 과거 원사료 이미지가 붙은 TOP 3 비교 카드, 전체 사례 목록 순이다.
- * 수치는 1970년 이후 사례에만 출처와 함께 싣고, 1970년 이전 사례는 흐름과 반례만 비교한다.
+ * 위에서부터 두괄식 결론 두 문장, 지금 사안으로 TOP을 고르는 입력칸과 신호 칩,
+ * D-Day → D+30 시장 등락 비교표(확전 사례 vs 불발·되돌림 사례), 겹친 신호를 단 TOP 카드,
+ * 전체 사례 목록 순이다.
+ * 매칭 입력이 있으면 실제로 겹치는 사례만 보여 주고, 3건 미만이면 「일치 사례 N건」을 그대로 알린다.
+ * 수치는 1970년 이후 사례에만 출처와 함께 싣고, 1970년 이전 사례는 비교표에서도 시세 비교에서 뺀다.
  */
 export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarHistoryAnalogModalProps) {
   const en = lang === "en";
@@ -293,18 +504,28 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
 
   if (!open) return null;
 
+  const matchedMode = result.mode === "matched";
+  const hasInput = Boolean(trimmed || presetTags.length > 0 || contextText);
   const basis = trimmed
-    ? en
-      ? "Based on what you typed"
-      : "직접 입력한 사안 기준"
+    ? matchedMode
+      ? en
+        ? "Based on what you typed"
+        : "직접 입력한 사안 기준"
+      : en
+        ? "No clear signal in what you typed"
+        : "입력한 글에서 뚜렷한 신호를 찾지 못함"
     : presetTags.length > 0
       ? en
         ? "Based on the selected signals"
         : "고른 신호 기준"
       : contextText
-        ? en
-          ? "Based on the latest live flashes"
-          : "지금 들어온 속보 기준"
+        ? matchedMode
+          ? en
+            ? "Based on the latest live flashes"
+            : "지금 들어온 속보 기준"
+          : en
+            ? "No clear signal in the live flashes; default three"
+            : "속보에서 뚜렷한 신호를 찾지 못해 대표 3건"
         : en
           ? "Default three from the archive"
           : "아카이브 기본 3건";
@@ -313,8 +534,38 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
     setPresetTags((cur) => (cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]));
 
   const selected = selectedId ? findWarHistoryAnalog(selectedId) : null;
+  const selectedMatch = selectedId ? result.matches.find((m) => m.analog.id === selectedId) ?? null : null;
   const topIds = new Set(result.top.map((m) => m.analog.id));
   const topOne = result.top[0]?.analog ?? null;
+  const topCount = result.top.length;
+  const topHeading = matchedMode
+    ? en
+      ? topCount === 1
+        ? "Closest precedent"
+        : `Closest ${topCount} precedents`
+      : `가장 닮은 과거 ${topCount}건`
+    : en
+      ? "Default three from the archive"
+      : "아카이브 기본 3건";
+  const matchNote = matchedMode
+    ? result.matchCount < 3
+      ? en
+        ? `Only ${result.matchCount} matching ${result.matchCount === 1 ? "case" : "cases"}. Unrelated cases are not added to fill three.`
+        : `일치 사례 ${result.matchCount}건뿐입니다. 3건을 채우려고 무관한 사례를 섞지 않았습니다.`
+      : result.matchCount > topCount
+        ? en
+          ? `${result.matchCount} matching cases; showing the top ${topCount} by overlapping signals.`
+          : `일치 사례 ${result.matchCount}건 중 신호가 많이 겹치는 ${topCount}건입니다.`
+        : en
+          ? `${result.matchCount} matching cases, ordered by overlapping signals.`
+          : `일치 사례 ${result.matchCount}건, 신호가 많이 겹치는 순입니다.`
+    : hasInput
+      ? en
+        ? "No clear signal in the input, so three representative cases are shown. Press a signal chip to match directly."
+        : "입력에서 뚜렷한 신호를 찾지 못해 대표 3건을 보여 줍니다. 신호 칩을 누르면 바로 맞춰서 고릅니다."
+      : en
+        ? "No input yet, so three representative cases are shown. Type an issue above to match."
+        : "아직 입력이 없어 대표 사례 3건을 보여 줍니다. 위에 지금 사안을 적으면 맞춰서 고릅니다.";
 
   return (
     <div
@@ -448,21 +699,37 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
               </div>
             </section>
 
-            {/* TOP 3 비교 카드 */}
-            <section aria-label={en ? "Top three historical analogs" : "가장 닮은 과거 3건"}>
-              <div className="mb-2 flex items-baseline justify-between gap-2">
-                <h3 className="text-body font-semibold text-cv-termText">
-                  {en ? "Closest three precedents" : "가장 닮은 과거 3건"}
-                </h3>
-                <span className="font-mono text-micro text-cv-termMuted">
-                  {en ? "Sorted by how many signals overlap; newer cases come first on ties" : "신호가 많이 겹칠수록 위로 올리고, 같으면 최근 사례를 앞에 둡니다"}
+            {/* 비교표와 TOP 카드 */}
+            <section aria-label={en ? "Closest historical analogs" : "가장 닮은 과거 사례"}>
+              <MarketComparisonTable result={result} en={en} />
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                <h3 className="text-body font-semibold text-cv-termText">{topHeading}</h3>
+                <span className="font-mono text-micro text-cv-termMuted" data-war-history-match-count>
+                  {matchNote}
                 </span>
               </div>
-              <div className="grid gap-3 md:grid-cols-3" data-war-history-top>
-                {result.top.map((match, index) => (
-                  <AnalogCard key={match.analog.id} analog={match.analog} en={en} rank={index + 1} />
-                ))}
-              </div>
+              {result.top.length === 0 ? (
+                <p
+                  data-war-history-no-match
+                  className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-3 py-3 text-meta text-cv-termText2"
+                >
+                  {en
+                    ? "No case in the archive overlaps these signals. Change the signals or pick one from the full list below."
+                    : "이 신호와 겹치는 과거 사례가 아카이브에 없습니다. 신호를 바꾸거나 아래 전체 목록에서 골라 보세요."}
+                </p>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-3" data-war-history-top>
+                  {result.top.map((match, index) => (
+                    <AnalogCard
+                      key={match.analog.id}
+                      analog={match.analog}
+                      en={en}
+                      rank={index + 1}
+                      matchedTags={match.matchedTags}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
 
             {/* 전체 전쟁사 패턴 — 눌러서 자세히 */}
@@ -491,9 +758,13 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
                           : "border-cv-termLine bg-cv-termPanel hover:border-cv-amber/60"
                       }`}
                     >
-                      <span className="flex items-center justify-between gap-2 font-mono text-micro text-cv-termMuted">
-                        <span>{analog.eraLabel[en ? "en" : "ko"]}</span>
-                        <span>{analog.years[en ? "en" : "ko"]}</span>
+                      <span className="flex flex-wrap items-center justify-between gap-x-2 font-mono text-micro text-cv-termMuted">
+                        <span>
+                          {analog.eraLabel[en ? "en" : "ko"]} · {analog.years[en ? "en" : "ko"]}
+                        </span>
+                        <span style={{ color: analog.outcome === "escalated" ? TERM.amber : TERM.cyan }}>
+                          {WAR_HISTORY_OUTCOMES[analog.outcome][en ? "en" : "ko"]}
+                        </span>
                       </span>
                       <span className="text-meta font-semibold leading-snug text-cv-termText">
                         {analog.title[en ? "en" : "ko"]}
@@ -522,7 +793,7 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
                       {en ? "Close card" : "카드 닫기"}
                     </button>
                   </div>
-                  <AnalogCard analog={selected} en={en} />
+                  <AnalogCard analog={selected} en={en} matchedTags={selectedMatch?.matchedTags ?? []} />
                 </div>
               ) : null}
             </section>
@@ -531,10 +802,10 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
               {en
                 ? `Eras: ${Object.values(WAR_HISTORY_ERAS)
                     .map((e) => e.en)
-                    .join(" · ")}. Market and shipping figures appear only for cases from 1970 onward, and only from the cited sources.`
+                    .join(" · ")}. Market and shipping figures appear only for cases from 1970 onward, and only from the cited sources. Escalated cases are paired with counter-cases that pulled back without war.`
                 : `시대 구분: ${Object.values(WAR_HISTORY_ERAS)
                     .map((e) => e.ko)
-                    .join(" · ")}. 시장·해운 수치는 1970년 이후 사례에만, 출처를 밝힌 기록만 싣습니다.`}
+                    .join(" · ")}. 시장·해운 수치는 1970년 이후 사례에만, 출처를 밝힌 기록만 싣습니다. 확전 사례 옆에 불발·되돌림 반례를 함께 둡니다.`}
             </p>
           </div>
         </div>
