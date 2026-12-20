@@ -68,6 +68,8 @@ import {
   type CrinkStatus,
 } from "@/lib/crinkWatch";
 import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
+import { PreConflictRadar } from "./PreConflictRadar";
+import { usePreConflictConvergence } from "./hooks/usePreConflictConvergence";
 import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
@@ -1093,6 +1095,13 @@ export function CrinkWatchWindow({
     [news, quakes, now],
   );
 
+  // 화약고 동시 징후 레이더: 창을 열 때만 기존 무료 라우트를 다시 읽는다(새 유료 호출 없음)
+  const { radar: preConflictRadar, loading: preConflictLoading } = usePreConflictConvergence({
+    enabled: open,
+    news: news ?? null,
+    now,
+  });
+
   if (!open) return null;
 
   const openCard = (id: string) => setFocus({ kind: "card", id });
@@ -1515,6 +1524,15 @@ export function CrinkWatchWindow({
     const europeSummary = europeTurmoilViews(board);
     return (
       <div data-crink-tab-panel="summary">
+        {/* 미발화 잠재 화약고별 동시 선행 징후 레이더. 예측 점수 없이 관측 신호 점등만 센다 */}
+        <div className="mb-3">
+          <PreConflictRadar
+            radar={preConflictRadar}
+            lang={lang}
+            loading={preConflictLoading}
+            onFlyTo={onFlyTo}
+          />
+        </div>
         {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
         <section data-crink-digest="summary" className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">
           <div className="flex flex-wrap items-baseline gap-2">
