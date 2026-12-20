@@ -10,6 +10,8 @@ import {
 } from "@/lib/incidentStack/build";
 import { groupByHormuzAnchorage } from "@/lib/sea/anchorages";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import { ShipIncidentCard } from "@/components/globe/ShipIncidentCard";
 import { IncidentVesselPanel } from "@/components/globe/IncidentVesselPanel";
 import type { AisVessel } from "@/data/geoTypes";
@@ -320,7 +322,8 @@ function IncidentCard({
       ).body
     : (ukmtoText.get(item.id) ?? item.detail ?? "").trim();
   const tr = useTr([item.title, rawBody], en ? "en" : "ko");
-  const body = tr(rawBody);
+  const body = stripRawUrls(tr(rawBody));
+  const sourceHref = item.url || item.liveua?.sourceUrl || null;
   const btn =
     "rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-0.5 text-micro font-medium text-cv-termText transition-colors hover:border-cv-amber/45 hover:text-cv-amberText";
   return (
@@ -328,7 +331,7 @@ function IncidentCard({
       className="mx-2 mb-2 space-y-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 text-cv-termText"
       data-incident-card
     >
-      <p className="text-meta font-semibold leading-snug">{tr(item.title)}</p>
+      <p className="text-meta font-semibold leading-snug">{stripRawUrls(tr(item.title))}</p>
       {body ? <p className="text-micro leading-snug text-cv-termMuted">{body}</p> : null}
       {item.source === "ukmto" ? (
         <p className="text-micro text-cv-termMuted">
@@ -373,6 +376,7 @@ function IncidentCard({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
+        <ParchmentSourceButton href={sourceHref} en={en} tone="terminal" source="incident-stack" />
         {onOpenDossier ? (
           <button
             type="button"

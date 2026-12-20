@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import type { RelatedArticle } from "@/lib/officialDocs/match";
+import { stripRawUrls } from "@/lib/parchmentText";
 import {
   buildDossierTimeline,
   timelineDayOnlyNote,
@@ -110,7 +111,7 @@ export function DossierTimeline({ en, item, articles = [], docs = [] }: DossierT
                 <span className="font-semibold" style={{ color: INK }}>
                   {step.source}
                 </span>
-                {step.label ? <span style={{ color: BODY }}> · {step.label}</span> : null}
+                {step.label ? <span style={{ color: BODY }}> · {stripRawUrls(step.label)}</span> : null}
               </p>
               <p className="mt-0.5 font-mono text-micro leading-[1.4]" style={{ color: FAINT }}>
                 {timelineStepLabel(i, step.kind, en)}
@@ -167,11 +168,11 @@ export function DossierTimeline({ en, item, articles = [], docs = [] }: DossierT
                       className="mt-0.5 line-clamp-2 block text-micro leading-snug underline decoration-1 underline-offset-2"
                       style={{ color: BODY }}
                     >
-                      {step.label}
+                      {stripRawUrls(step.label)}
                     </a>
                   ) : (
                     <p className="mt-0.5 line-clamp-2 text-micro leading-snug" style={{ color: BODY }}>
-                      {step.label}
+                      {stripRawUrls(step.label)}
                     </p>
                   )
                 ) : null}

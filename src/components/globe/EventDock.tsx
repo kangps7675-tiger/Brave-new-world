@@ -9,6 +9,8 @@ import { isMajorConfirmedStrike, type MajorStrike } from "@/lib/liveuamap/majorS
 import { classifyRegionalPosture, type RegionalPosture } from "@/lib/liveuamap/regionalPosture";
 import { liveuaEventOriginNote, liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 import { useTr } from "@/hooks/useTr";
 import { DESK_COLUMN_WIDTH } from "@/components/globe/desk/DeskPanel";
@@ -308,8 +310,8 @@ function EventBody({
       <p className="font-mono text-micro tabular-nums text-cv-termMuted">
         {event.placeLabel?.trim() || event.regionId} · {when} UTC
       </p>
-      <h3 className="text-meta font-semibold leading-snug text-cv-termText">{tr(peeled.title)}</h3>
-      {peeled.body ? <p className="text-micro leading-snug text-cv-text2">{tr(peeled.body)}</p> : null}
+      <h3 className="text-meta font-semibold leading-snug text-cv-termText">{stripRawUrls(tr(peeled.title))}</h3>
+      {peeled.body ? <p className="text-micro leading-snug text-cv-text2">{stripRawUrls(tr(peeled.body))}</p> : null}
       {basis.length > 0 ? (
         <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1">
           <p className="font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-amberText">{basisTitle}</p>
@@ -317,19 +319,10 @@ function EventBody({
         </div>
       ) : null}
       {originNote ? <p className="text-micro leading-snug text-cv-termMuted">{originNote}</p> : null}
-      <p className="font-mono text-micro tabular-nums text-cv-termMuted">
-        {Number.isFinite(event.lat) && Number.isFinite(event.lng)
-          ? `${event.lat.toFixed(3)}, ${event.lng.toFixed(3)} · `
-          : ""}
-        {en ? `Source: ${sourceLabel}` : `출처: ${sourceLabel}`}
-        {event.sourceUrl ? (
-          <>
-            {" · "}
-            <a href={event.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-cv-amberText underline">
-              {en ? "original" : "원문"}
-            </a>
-          </>
-        ) : null}
+      <p className="flex flex-wrap items-center gap-2 font-mono text-micro tabular-nums text-cv-termMuted">
+        <span>{Number.isFinite(event.lat) && Number.isFinite(event.lng) ? `${event.lat.toFixed(3)}, ${event.lng.toFixed(3)}` : ""}</span>
+        <span>{en ? `Source: ${sourceLabel}` : `출처: ${sourceLabel}`}</span>
+        <ParchmentSourceButton href={event.sourceUrl} en={en} tone="terminal" source="event-dock" />
       </p>
     </div>
   );

@@ -2,6 +2,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { stripRawUrls } from "@/lib/parchmentText";
 import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 
@@ -55,12 +56,15 @@ export function calloutFromLiveua(ev: LiveuamapEvent, lang: LabelLanguage): Even
   const peeled = splitLiveuaTitleBody(rawTitle, rawBody, ev.sourceUrl);
   const at = Date.parse(ev.publishedAt);
   const place = ev.placeLabel?.trim();
+  // 지도 콜아웃에도 생 URL은 글자로 띄우지 않는다
+  const titleText = stripRawUrls(peeled.title);
+  const bodyText = stripRawUrls(peeled.body);
   return {
     id: ev.id,
     lat: ev.lat,
     lng: ev.lng,
-    title: clipCalloutText(peeled.title, 70),
-    body: clipCalloutText(peeled.body && peeled.body !== peeled.title ? peeled.body : ""),
+    title: clipCalloutText(titleText, 70),
+    body: clipCalloutText(bodyText && bodyText !== titleText ? bodyText : ""),
     meta: [Number.isFinite(at) ? calloutAgeLabel(at, lang) : "", place].filter(Boolean).join(
       " · ",
     ),
@@ -76,8 +80,8 @@ export function calloutFromStackItem(item: StackItem, lang: LabelLanguage): Even
     id: item.id,
     lat: item.lat,
     lng: item.lng,
-    title: clipCalloutText(item.title, 70),
-    body: clipCalloutText(item.detail ?? ""),
+    title: clipCalloutText(stripRawUrls(item.title), 70),
+    body: clipCalloutText(stripRawUrls(item.detail ?? "")),
     meta: [calloutAgeLabel(item.at, lang), item.place].filter(Boolean).join(" · "),
     at: Number.isFinite(item.at) ? item.at : undefined,
     source:

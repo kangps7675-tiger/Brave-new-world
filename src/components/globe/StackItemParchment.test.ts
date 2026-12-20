@@ -48,3 +48,59 @@ describe("불꽃 카드의 판정 배지", () => {
     expect(html(base)).not.toContain("data-flame-verdict");
   });
 });
+
+describe("속보 양피지의 원문 링크", () => {
+  const liveuaItem: StackItem = {
+    ...base,
+    id: "liveua:1",
+    source: "liveua",
+    title: "Strike near depot",
+    detail: undefined,
+    liveua: {
+      id: "ev-1",
+      regionId: "ukraine",
+      resid: 1,
+      theater: "russia-ukraine",
+      lat: 50.1,
+      lng: 30.2,
+      title: "Strike near depot https://example.com/a",
+      body: "General Staff reports clashes https://example.com/b",
+      sourceUrl: "https://liveuamap.com/en/2026/x",
+      publishedAt: "2026-12-15T08:34:00Z",
+      tags: [],
+    },
+  };
+
+  it("제목·본문에 붙은 생 URL을 글자로 띄우지 않고 「원문 열기」 버튼으로 연다", () => {
+    const out = html(liveuaItem);
+    expect(out).toContain("Strike near depot");
+    expect(out).toContain("General Staff reports clashes");
+    expect(out).not.toContain("example.com/a");
+    expect(out).not.toContain("example.com/b");
+    expect(out).toContain("원문 열기");
+    expect(out).toContain('data-parchment-source-button="stack"');
+    expect(out).toContain('href="https://liveuamap.com/en/2026/x"');
+    expect(out).toContain('target="_blank"');
+  });
+
+  it("영어 양피지에서는 Open Source 버튼이다", () => {
+    const out = html(liveuaItem, "en");
+    expect(out).toContain("Open Source");
+    expect(out).not.toContain("https://example.com/");
+  });
+
+  it("RSS 상세에 들어 있는 주소도 본문에 남기지 않는다", () => {
+    const out = html({
+      ...base,
+      id: "rss:1",
+      source: "rss",
+      title: "Headline",
+      detail: "Body text https://example.com/c",
+      url: "https://reuters.example/story",
+    });
+    expect(out).toContain("Body text");
+    expect(out).not.toContain("example.com/c");
+    expect(out).toContain("원문 열기");
+    expect(out).toContain('href="https://reuters.example/story"');
+  });
+});

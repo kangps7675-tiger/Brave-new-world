@@ -6,6 +6,8 @@ import { useTr } from "@/hooks/useTr";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import { liveuaEventOriginNote, liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import { provenanceLines } from "@/lib/provenance";
 import { stackSourceName, type StackItem } from "@/lib/incidentStack/build";
@@ -66,15 +68,20 @@ export function StackItemParchment({
   const ev = item.liveua;
   let title = item.title;
   let body = "";
+  let sourceHref: string | null = null;
   if (ev) {
     const rawTitle = en ? ev.title : ev.titleKo?.trim() || ev.title;
     const rawBody = en ? ev.body : ev.bodyKo?.trim() || ev.body;
     const peeled = splitLiveuaTitleBody(rawTitle, rawBody, ev.sourceUrl);
-    title = tr(peeled.title);
-    body = tr(peeled.body);
+    // peeled.body 끝에는 주소가 다시 붙어 있다 — 양피지에는 글자로 싣지 않는다
+    title = stripRawUrls(tr(peeled.title));
+    body = stripRawUrls(tr(peeled.body));
+    // 제목·본문에서 걷어 낸 주소가 있으면 그 주소로, 없으면 원 이벤트 주소로 연다
+    sourceHref = peeled.sourceUrl || item.url || null;
   } else {
-    body = (translated.get(item.id) ?? item.detail ?? "").trim();
-    title = tr(title);
+    body = stripRawUrls(translated.get(item.id) ?? item.detail ?? "");
+    title = stripRawUrls(tr(title));
+    sourceHref = item.url || null;
   }
 
   const when = new Date(item.at).toISOString().slice(0, 16).replace("T", " ");
@@ -158,11 +165,7 @@ export function StackItemParchment({
         </section>
       ) : null}
       <section className="flex flex-wrap items-center gap-2">
-        {item.url && /^https?:\/\//i.test(item.url) ? (
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className={btn}>
-            {en ? "Read the source" : "원문 보기"}
-          </a>
-        ) : null}
+        <ParchmentSourceButton href={sourceHref} en={en} tone="parchment" source="stack" />
         {note ? <p className="text-micro text-[#5c4020]/75">{note}</p> : null}
       </section>
       <PolymarketCaseMatch lang={lang} text={`${title} ${body}`} onOpen={onOpenPolymarket} />

@@ -27,7 +27,7 @@ const LAND_EXERCISE: MilitaryExercise = {
 };
 
 describe("buildExerciseBriefingContent — 훈련 상세/브리프", () => {
-  it("구분·참여국·위치·기간과 원문 출처 링크를 적는다", () => {
+  it("구분·참여국·위치·기간을 적고, 원문 주소는 글자 대신 별도 링크 값으로 둔다", () => {
     const brief = buildExerciseBriefingContent(LAND_EXERCISE, "ko");
     expect(brief).not.toBeNull();
     expect(brief!.title).toBe("육상 훈련 · US Army artillery drill at Fort Irwin");
@@ -36,7 +36,9 @@ describe("buildExerciseBriefingContent — 훈련 상세/브리프", () => {
     expect(text).toContain("참여국: 미국");
     expect(text).toContain("위치: 포트 어윈 국립훈련센터");
     expect(text).toContain("기간: 2026-12-15 ~ 12-21");
-    expect(text).toContain("출처: DVIDS — https://www.dvidshub.net/example");
+    expect(text).toContain("출처: DVIDS");
+    expect(text).not.toContain("https://");
+    expect(brief!.sourceUrl).toBe("https://www.dvidshub.net/example");
     expect(text).toContain("지명 기준 대략 위치");
   });
 

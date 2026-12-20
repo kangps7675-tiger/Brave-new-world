@@ -1,8 +1,14 @@
 "use client";
 
 /**
- * 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 레이어 정의.
+ * 지상 전략 시설 3D · 배선 · OSM 온디맨드 4축 배선망(전력·배관·통신·철도) 레이어 정의.
  * MapGlobeView의 `<Map>` 안에 들어가며, 데이터(GeoJSON)는 부모가 useMemo로 만든다.
+ *
+ * OSM 4축 색·선 구분
+ *  - 전력   power    #f59e0b (앰버)   실선
+ *  - 배관   pipeline #22d3ee (시안)   실선
+ *  - 통신   telecom  #a78bfa (바이올렛) 실선
+ *  - 철도   rail     #94a3b8 (슬레이트) 점선
  */
 
 import type { ComponentType } from "react";
@@ -16,6 +22,9 @@ import {
   GROUND_FACILITY_MAX_ZOOM,
   GROUND_FACILITY_MIN_ZOOM,
 } from "@/lib/groundFacilities3d";
+import {
+  GROUND_WIRING_AXIS_COLOR,
+} from "@/lib/groundWiring";
 
 const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 
@@ -27,6 +36,22 @@ export const GROUND_WIRING_SOURCE_ID = "ground-wiring-source";
 export const GROUND_WIRING_HIGHLIGHT_SOURCE_ID = "ground-wiring-highlight-source";
 export const GROUND_OSM_LINES_SOURCE_ID = "ground-osm-lines-source";
 export const GROUND_OSM_SUBSTATION_SOURCE_ID = "ground-osm-substation-source";
+export const GROUND_OSM_TELECOM_SOURCE_ID = "ground-osm-telecom-source";
+
+/** 4축 색 — 전력 앰버 · 배관 시안 · 통신 바이올렛 · 철도 슬레이트 */
+export const GROUND_OSM_AXIS_COLOR_EXPRESSION: unknown[] = [
+  "match",
+  ["get", "axis"],
+  "power",
+  GROUND_WIRING_AXIS_COLOR.power,
+  "pipeline",
+  GROUND_WIRING_AXIS_COLOR.pipeline,
+  "telecom",
+  GROUND_WIRING_AXIS_COLOR.telecom,
+  "rail",
+  GROUND_WIRING_AXIS_COLOR.rail,
+  GROUND_WIRING_AXIS_COLOR.power,
+];
 
 export type GroundInfraLayersProps = {
   facilityFc: FeatureCollection<Polygon>;
@@ -34,10 +59,11 @@ export type GroundInfraLayersProps = {
   highlightWiringFc: FeatureCollection<LineString>;
   osmLinesFc: FeatureCollection<LineString>;
   osmSubstationsFc: FeatureCollection<Point>;
+  osmTelecomSitesFc: FeatureCollection<Point>;
   selectedFacilityId: string | null;
   /** 줌 6.5+ && 일반 모드 — 3D 시설·배선 표시 */
   armed: boolean;
-  /** 줌 11+ && 일반 모드 — OSM 온디맨드 인프라 표시 */
+  /** 줌 9+ 또는 선택 시설 즉시조회 && 일반 모드 — OSM 4축 배선 표시 */
   osmArmed: boolean;
   ultraLite: boolean;
 };
@@ -51,6 +77,7 @@ export function GroundInfraLayers({
   highlightWiringFc,
   osmLinesFc,
   osmSubstationsFc,
+  osmTelecomSitesFc,
   selectedFacilityId,
   armed,
   osmArmed,
@@ -121,6 +148,7 @@ export function GroundInfraLayers({
             id="ground-wiring-core"
             type="line"
             minzoom={GROUND_FACILITY_MIN_ZOOM}
+            filter={["!=", ["get", "kind"], "rail"]}
             layout={{ "line-cap": "round", "line-join": "round" }}
             paint={{
               "line-color": ["get", "color"],
@@ -131,6 +159,24 @@ export function GroundInfraLayers({
                 0.95,
                 hasSelection ? 0.18 : 0.72,
               ],
+            }}
+          />
+          <LooseLayer
+            id="ground-wiring-core-rail"
+            type="line"
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            filter={["==", ["get", "kind"], "rail"]}
+            layout={{ "line-cap": "butt", "line-join": "round" }}
+            paint={{
+              "line-color": ["get", "color"],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 0.6, 10, 1.2, 16, 2.3],
+              "line-opacity": [
+                "case",
+                ["!=", ["get", "alert"], ""],
+                0.95,
+                hasSelection ? 0.18 : 0.72,
+              ],
+              "line-dasharray": [1.4, 0.9],
             }}
           />
         </Source>
@@ -155,12 +201,25 @@ export function GroundInfraLayers({
             id="ground-wiring-highlight-core"
             type="line"
             minzoom={GROUND_FACILITY_MIN_ZOOM}
-            filter={["==", ["get", "alert"], ""]}
+            filter={["all", ["==", ["get", "alert"], ""], ["!=", ["get", "kind"], "rail"]]}
             layout={{ "line-cap": "round", "line-join": "round" }}
             paint={{
               "line-color": ["get", "color"],
               "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 1.2, 12, 2.4, 16, 4],
               "line-opacity": 0.98,
+            }}
+          />
+          <LooseLayer
+            id="ground-wiring-highlight-rail-core"
+            type="line"
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            filter={["all", ["==", ["get", "alert"], ""], ["==", ["get", "kind"], "rail"]]}
+            layout={{ "line-cap": "butt", "line-join": "round" }}
+            paint={{
+              "line-color": ["get", "color"],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 1.1, 12, 2.1, 16, 3.4],
+              "line-opacity": 0.95,
+              "line-dasharray": [1.4, 0.9],
             }}
           />
           <LooseLayer
@@ -179,73 +238,104 @@ export function GroundInfraLayers({
         </Source>
       ) : null}
 
-      {/* ── 줌 11+ OSM Overpass 실제 송전선·배관 ── */}
+      {/* ── OSM Overpass 4축 실제 배선 — 전력·배관·통신·철도 인입선 ── */}
       {osmVisible && osmLinesFc.features.length > 0 ? (
         <Source id={GROUND_OSM_LINES_SOURCE_ID} type="geojson" data={osmLinesFc}>
+          {/* 발광(4축 공통 색) */}
           <LooseLayer
-            id="ground-osm-power-glow"
+            id="ground-osm-line-glow"
             type="line"
-            minzoom={11}
-            filter={["!=", ["get", "kind"], "pipeline"]}
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
             layout={{ "line-cap": "round", "line-join": "round" }}
             paint={{
-              "line-color": "#67e8f9",
-              "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2.2, 14, 4.4, 18, 8],
-              "line-opacity": 0.26,
-              "line-blur": 1.4,
-            }}
-          />
-          <LooseLayer
-            id="ground-osm-power-core"
-            type="line"
-            minzoom={11}
-            filter={["!=", ["get", "kind"], "pipeline"]}
-            layout={{ "line-cap": "round", "line-join": "round" }}
-            paint={{
-              "line-color": ["match", ["get", "kind"], "power-cable", "#a5f3fc", "#e0f7ff"],
-              "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.9, 14, 1.6, 18, 2.8],
-              "line-opacity": 0.86,
-            }}
-          />
-          <LooseLayer
-            id="ground-osm-pipe-glow"
-            type="line"
-            minzoom={11}
-            filter={["==", ["get", "kind"], "pipeline"]}
-            layout={{ "line-cap": "round", "line-join": "round" }}
-            paint={{
-              "line-color": "#fdba74",
-              "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2.2, 14, 4.2, 18, 7],
+              "line-color": GROUND_OSM_AXIS_COLOR_EXPRESSION,
+              "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 2.2, 10, 3.6, 14, 5.6, 18, 8.5],
               "line-opacity": 0.24,
               "line-blur": 1.4,
             }}
           />
+          {/* 실선 코어 — 전력·배관·통신 */}
           <LooseLayer
-            id="ground-osm-pipe-core"
+            id="ground-osm-line-core"
             type="line"
-            minzoom={11}
-            filter={["==", ["get", "kind"], "pipeline"]}
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            filter={["!=", ["get", "axis"], "rail"]}
             layout={{ "line-cap": "round", "line-join": "round" }}
             paint={{
-              "line-color": "#fdba74",
-              "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.9, 14, 1.5, 18, 2.4],
-              "line-opacity": 0.85,
-              "line-dasharray": [1.2, 0.8],
+              "line-color": GROUND_OSM_AXIS_COLOR_EXPRESSION,
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                6.5,
+                0.9,
+                10,
+                1.3,
+                14,
+                2.0,
+                18,
+                3.0,
+              ],
+              "line-opacity": 0.88,
+            }}
+          />
+          {/* 철도 인입선 코어 — 슬레이트 점선 */}
+          <LooseLayer
+            id="ground-osm-rail-core"
+            type="line"
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            filter={["==", ["get", "axis"], "rail"]}
+            layout={{ "line-cap": "butt", "line-join": "round" }}
+            paint={{
+              "line-color": GROUND_WIRING_AXIS_COLOR.rail,
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                6.5,
+                0.9,
+                10,
+                1.3,
+                14,
+                1.9,
+                18,
+                2.7,
+              ],
+              "line-opacity": 0.9,
+              "line-dasharray": [1.4, 0.9],
             }}
           />
         </Source>
       ) : null}
 
-      {/* ── 줌 11+ OSM 변전소 ── */}
+      {/* ── OSM 변전소 (전력) ── */}
       {osmVisible && osmSubstationsFc.features.length > 0 ? (
         <Source id={GROUND_OSM_SUBSTATION_SOURCE_ID} type="geojson" data={osmSubstationsFc}>
           <LooseLayer
             id="ground-osm-substation"
             type="circle"
-            minzoom={11}
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
             paint={{
-              "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2.4, 14, 5.5, 17, 8.5],
-              "circle-color": "#fde68a",
+              "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.2, 12, 3.6, 14, 5.5, 17, 8.5],
+              "circle-color": GROUND_WIRING_AXIS_COLOR.power,
+              "circle-opacity": 0.9,
+              "circle-stroke-color": "rgba(2, 6, 14, 0.85)",
+              "circle-stroke-width": 1.1,
+            }}
+          />
+        </Source>
+      ) : null}
+
+      {/* ── 통신·데이터 거점(교환국·데이터센터·해저케이블 육양지) ── */}
+      {osmVisible && osmTelecomSitesFc.features.length > 0 ? (
+        <Source id={GROUND_OSM_TELECOM_SOURCE_ID} type="geojson" data={osmTelecomSitesFc}>
+          <LooseLayer
+            id="ground-osm-telecom-site"
+            type="circle"
+            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            paint={{
+              "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.0, 12, 3.2, 14, 5.0, 17, 7.8],
+              "circle-color": GROUND_WIRING_AXIS_COLOR.telecom,
               "circle-opacity": 0.9,
               "circle-stroke-color": "rgba(2, 6, 14, 0.85)",
               "circle-stroke-width": 1.1,
