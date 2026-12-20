@@ -34,6 +34,7 @@ import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/f
 import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import { pickHeadlineMarket } from "@/lib/polymarket/markets";
 import { formatSpreadPoints } from "@/lib/kalshi/match";
+import { formatUtcShort } from "@/lib/feedFreshness";
 import type {
   PolymarketEvidencePayload,
   PolymarketHistoryPayload,
@@ -198,6 +199,10 @@ export function PolymarketPanel({
 
   // 실시간 값은 목록 전체가 같은 소켓 한 벌에서 받는다. 이 패널은 그중 한 마켓만 본다.
   const live = feed.live.viewFor(selectedTokenId);
+  const feedStale = feed.stale === true;
+  const feedFetchedAt = feed.fetchedAt ?? payload?.fetchedAt ?? null;
+  const selectedLivePrice = selectedTokenId ? feed.live.prices.get(selectedTokenId) : null;
+  const livePriceStale = selectedLivePrice?.stale === true;
 
   // 보고서 창으로 크게 본 마켓은 팝오버가 닫혀도 계속 받는다
   useEffect(() => {
@@ -418,7 +423,7 @@ export function PolymarketPanel({
         {spikeRule && onChangeSpikeRule ? (
           <SpikeRuleControl rule={spikeRule} onChange={onChangeSpikeRule} en={en} />
         ) : null}
-        <span className="shrink-0 font-mono text-micro" style={{ color: PM_FAINT }}>
+        <span className="shrink-0 font-mono text-micro" style={{ color: livePriceStale || feedStale ? PM_ALERT : PM_FAINT }} data-pm-live-status>
           {liveStatus === "live"
             ? en
               ? `live · ${feed.live.subscribed}`
@@ -431,6 +436,25 @@ export function PolymarketPanel({
                 ? "list"
                 : "목록"}
         </span>
+        {feedStale || payload?.source === "stale" || livePriceStale ? (
+          <span
+            className="shrink-0 border px-1 font-mono text-micro"
+            style={{ borderColor: PM_ALERT, color: PM_ALERT }}
+            data-pm-stale-badge
+            title={
+              feedFetchedAt
+                ? en
+                  ? `Cached or stale value — fetched ${formatUtcShort(feedFetchedAt)}`
+                  : `지연·캐시 값 — 실제 수집 ${formatUtcShort(feedFetchedAt)}`
+                : en
+                  ? "Cached or stale value"
+                  : "지연·캐시 값"
+            }
+          >
+            {en ? "delayed · cached" : "지연 · 캐시"}
+            {feedFetchedAt ? ` ${formatUtcShort(feedFetchedAt)}` : ""}
+          </span>
+        ) : null}
       </div>
 
       {view === "markets" ? (
@@ -636,6 +660,11 @@ export function PolymarketPanel({
               <span className="font-mono text-2xl font-semibold tabular-nums">
                 {formatProbabilityPercent(shownProbability)}
               </span>
+              {livePriceStale ? (
+                <span className="font-mono text-micro" style={{ color: PM_ALERT }} data-pm-price-stale>
+                  {en ? "delayed" : "지연"}
+                </span>
+              ) : null}
               <span className="font-mono text-micro" style={{ color: PM_MUTED }}>
                 {formatChangePoints(selected.change24h)}
               </span>
@@ -652,20 +681,29 @@ export function PolymarketPanel({
               <LeadLagBadge evaluation={leadLagByMarket.get(selected.id) ?? null} lang={lang} variant="paper" />
             ) : null}
             {history ? (
-              <PolymarketChart
-                points={history.points}
-                inflections={history.inflections}
-                pins={history.pins}
-                interval={history.interval}
-                lang={lang}
-                livePrice={live.price}
-                liveAt={live.asOf}
-                selectedPin={null}
-                onSelectPin={() => undefined}
-                emptyText={en ? "No price history." : "시계열이 없습니다."}
-                ariaLabel={en ? "Probability history" : "확률 추이"}
-                height={92}
-              />
+              <>
+                <PolymarketChart
+                  points={history.points}
+                  inflections={history.inflections}
+                  pins={history.pins}
+                  interval={history.interval}
+                  lang={lang}
+                  livePrice={live.price}
+                  liveAt={livePriceStale ? null : live.asOf}
+                  selectedPin={null}
+                  onSelectPin={() => undefined}
+                  emptyText={en ? "No price history." : "시계열이 없습니다."}
+                  ariaLabel={en ? "Probability history" : "확률 추이"}
+                  height={92}
+                />
+                {history.source === "stale" ? (
+                  <p className="mt-0.5 px-1 font-mono text-micro" style={{ color: PM_ALERT }} data-pm-history-stale>
+                    {en
+                      ? `Stale price history — last fetched ${formatUtcShort(history.fetchedAt) ?? "time unknown"}`
+                      : `지연된 시계열 — 마지막 수집 ${formatUtcShort(history.fetchedAt) ?? "시각 미확인"}`}
+                  </p>
+                ) : null}
+              </>
             ) : (
               <p className="px-1 py-1.5 text-micro" style={{ color: PM_MUTED }}>
                 {historyLoading ? (en ? "Loading price history…" : "시계열을 불러오는 중…") : en ? "No price history." : "시계열이 없습니다."}
@@ -680,8 +718,16 @@ export function PolymarketPanel({
               <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-micro" data-pm-spread-strip>
                 {selectedMatch ? (
                   <>
-                    <span style={{ color: PM_MUTED }}>
-                      {en ? "Polymarket" : "폴리마켓"} {formatProbabilityPercent(shownProbability)}
+                    <span
+                      style={{ color: PM_MUTED }}
+                      title={
+                        en
+                          ? "Snapshot basis for the spread — not the live probability shown above"
+                          : "괴리 계산 스냅샷 기준 — 위에 크게 보이는 실시간 확률과 다를 수 있습니다"
+                      }
+                      data-pm-spread-snapshot
+                    >
+                      {en ? "Polymarket (snapshot)" : "폴리마켓(스냅샷)"} {formatProbabilityPercent(selectedMatch.polymarketProbability)}
                     </span>
                     <span aria-hidden style={{ color: PM_RULE }}>
                       ·
@@ -698,6 +744,13 @@ export function PolymarketPanel({
                     <span className="font-semibold tabular-nums" style={{ color: selectedMatch.spreadPp > 0 ? PM_OK : selectedMatch.spreadPp < 0 ? PM_ALERT : PM_FAINT }}>
                       {formatSpreadPoints(selectedMatch.spreadPp)}
                     </span>
+                    {selectedMatch.polymarketAsOf || selectedMatch.kalshiAsOf ? (
+                      <span className="w-full text-micro" style={{ color: PM_FAINT }} data-pm-spread-asof>
+                        {en ? "snapshot" : "스냅샷"} · {en ? "Polymarket" : "폴리"}{" "}
+                        {formatUtcShort(selectedMatch.polymarketAsOf) ?? "?"} · {en ? "Kalshi" : "칼시"}{" "}
+                        {formatUtcShort(selectedMatch.kalshiAsOf) ?? "?"}
+                      </span>
+                    ) : null}
                   </>
                 ) : null}
                 <FuturesStrip

@@ -20,10 +20,12 @@ const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
 const TTL_MS = 10_000;
 const LAST_GOOD_MAX = 60;
 
-const lastGood = new Map<string, OrderBook>();
+type CachedBook = { book: OrderBook; fetchedAt: string };
 
-function remember(tokenId: string, book: OrderBook): void {
-  lastGood.set(tokenId, book);
+const lastGood = new Map<string, CachedBook>();
+
+function remember(tokenId: string, entry: CachedBook): void {
+  lastGood.set(tokenId, entry);
   if (lastGood.size > LAST_GOOD_MAX) {
     const oldest = lastGood.keys().next().value;
     if (oldest) lastGood.delete(oldest);
@@ -42,15 +44,23 @@ export async function GET(request: Request) {
     }
 
     const key = `polymarket:book:v1:${tokenId}`;
-    const hit = getCached<OrderBook>(key);
-    if (hit) {
+    const hit = getCached<CachedBook>(key);
+    if (hit && hit.book) {
       return NextResponse.json(
-        { ok: true, tokenId, source: "cache", fetchedAt: new Date().toISOString(), book: hit },
+        {
+          ok: true,
+          tokenId,
+          source: "cache",
+          stale: false,
+          fetchedAt: hit.fetchedAt,
+          book: hit.book,
+        },
         { headers: publicCacheHeaders({ sMaxAge: 5, swr: 10 }) },
       );
     }
 
     let book: OrderBook | null = null;
+    let fetchedAt = new Date().toISOString();
     try {
       const res = await fetch(`${CLOB_BOOK}?token_id=${encodeURIComponent(tokenId)}`, {
         headers: { "User-Agent": UA, Accept: "application/json" },
@@ -62,8 +72,9 @@ export async function GET(request: Request) {
         if (json) {
           book = normalizeOrderBook(json);
           if (book.bestBid != null || book.bestAsk != null) {
-            setCached(key, book, TTL_MS);
-            remember(tokenId, book);
+            fetchedAt = new Date().toISOString();
+            setCached(key, { book, fetchedAt }, TTL_MS);
+            remember(tokenId, { book, fetchedAt });
           } else {
             book = null;
           }
@@ -76,13 +87,21 @@ export async function GET(request: Request) {
     if (!book) {
       const previous = lastGood.get(tokenId) ?? null;
       return NextResponse.json(
-        { ok: previous != null, tokenId, source: previous ? "stale" : "error", fetchedAt: new Date().toISOString(), book: previous },
+        {
+          ok: previous != null,
+          tokenId,
+          source: previous ? "stale" : "error",
+          stale: true,
+          // 요청 시각이 아니라 마지막으로 실제 받아 둔 호가창 시각
+          fetchedAt: previous?.fetchedAt ?? null,
+          book: previous?.book ?? null,
+        },
         { headers: NO_STORE_HEADERS },
       );
     }
 
     return NextResponse.json(
-      { ok: true, tokenId, source: "clob", fetchedAt: new Date().toISOString(), book },
+      { ok: true, tokenId, source: "clob", stale: false, fetchedAt, book },
       { headers: publicCacheHeaders({ sMaxAge: 5, swr: 10 }) },
     );
   } catch (error) {

@@ -19,6 +19,7 @@ import {
 import { PowerGridStrip } from "@/components/globe/PowerGridStrip";
 import { EuGasStorageStrip } from "@/components/globe/EuGasStorageStrip";
 import { BaselineChip } from "@/components/globe/BaselineChip";
+import { describeObservationTime } from "@/lib/feedFreshness";
 
 /**
  * 지구본 옆 상황판 「지진」 — USGS 지진과 NASA FIRMS 열점이 에너지 시설 반경 안에서 잡힐 때만 올린다.
@@ -112,6 +113,13 @@ export function EnergyAnomalyPanel({
                 : "이번에는 미 항공우주국(NASA) 위성 열점 자료를 받지 못해 지진만 확인했습니다."}
             </p>
           ) : null}
+          {!state.shallowAvailable ? (
+            <p className="border-t border-cv-termLine/30 px-2.5 py-1 text-micro leading-snug text-cv-termMuted" data-energy-anomaly-shallow-unavailable>
+              {en
+                ? "USGS M2.5 shallow-quake feed did not load this cycle — shallow quake alerts are unconfirmed, not zero."
+                : "이번에는 미 지질조사국(USGS) M2.5 천층 지진 피드를 받지 못해 천층 지진 경보는 확인되지 않았습니다(0건 아님)."}
+            </p>
+          ) : null}
           {majorQuakes.length > 0 ? (
             <MajorQuakeList
               quakes={majorQuakes}
@@ -136,6 +144,14 @@ export function EnergyAnomalyPanel({
                 : "줄을 누르면 그 시설로 이동합니다."
             }`}
       </p>
+      {state.kind === "ok" && state.receivedAt ? (
+        <p className={`border-t ${DESK_HAIRLINE} px-2.5 py-1 font-mono text-micro leading-snug text-cv-termMuted`} data-energy-anomaly-asof>
+          {describeObservationTime(state.receivedAt, lang, {
+            label: en ? "snapshot" : "스냅샷",
+            freshWindowMs: 15 * 60_000,
+          })}
+        </p>
+      ) : null}
     </section>
   );
 }

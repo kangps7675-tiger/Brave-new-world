@@ -38,6 +38,7 @@ import {
   axisRelationKindLabel,
 } from "@/data/axisNetwork";
 import { corridorStatusLabel } from "@/data/strategicCorridors";
+import { describeObservationTime } from "@/lib/feedFreshness";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
 import { formatNeptunLocation, getNeptunTypeLabel } from "@/lib/neptun";
 import { aisDisplayTypeLabel } from "@/lib/aisVesselClass";
@@ -455,6 +456,14 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
             ? "민간 선박"
             : "선박";
       const typeLabel = aisDisplayTypeLabel(hoveredPoint, lang);
+      // 위치 시각을 그대로 보여 준다 — D1 스테일·백필 위치를 "지금"으로 오해하지 않게
+      const positionNote = hoveredPoint.disguised
+        ? lang === "en"
+          ? "fixed seed · no position time"
+          : "고정 시드 · 위치 시각 없음"
+        : describeObservationTime(hoveredPoint.timestamp, lang, {
+            label: lang === "en" ? "pos." : "위치",
+          }) ?? (lang === "en" ? "position time unknown" : "위치 시각 미확인");
       return {
         kind: "static",
         title: hoveredPoint.shipName || `MMSI ${hoveredPoint.mmsi}`,
@@ -463,6 +472,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
           : `AIS · ${kind}`,
         meta: [
           typeLabel,
+          positionNote,
           hoveredPoint.speedOverGround != null ? `${hoveredPoint.speedOverGround} kn` : null,
           hoveredPoint.sanctionsMatch
             ? `제재 확인 · ${hoveredPoint.sanctionsMatch.list} · ${hoveredPoint.sanctionsMatch.entityName} · 스냅샷 ${hoveredPoint.sanctionsMatch.asOf} 기준`

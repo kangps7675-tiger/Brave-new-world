@@ -22,15 +22,18 @@ const DATA_API = "https://data-api.polymarket.com/v2/prices-history";
 const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
 const TTL_MS = 3 * 60_000;
 
-const lastGood = new Map<string, unknown>();
+const lastGood = new Map<string, { raw: unknown; fetchedAt: string }>();
 
 function cacheKeyOf(tokenId: string, interval: PolymarketInterval): string {
-  return `polymarket:history:v2:${tokenId}:${interval}`;
+  return `polymarket:history:v3:${tokenId}:${interval}`;
 }
 
-async function fetchSeries(tokenId: string, interval: PolymarketInterval): Promise<unknown | null> {
+async function fetchSeries(
+  tokenId: string,
+  interval: PolymarketInterval,
+): Promise<{ raw: unknown; fetchedAt: string } | null> {
   const key = cacheKeyOf(tokenId, interval);
-  const hit = getCached<unknown>(key);
+  const hit = getCached<{ raw: unknown; fetchedAt: string }>(key);
   if (hit) return hit;
   try {
     const res = await fetch(`${DATA_API}?interval=${interval}&tokenId=${encodeURIComponent(tokenId)}`, {
@@ -41,9 +44,10 @@ async function fetchSeries(tokenId: string, interval: PolymarketInterval): Promi
     if (!res.ok) return null;
     const json: unknown = await res.json().catch(() => null);
     if (json == null) return null;
-    setCached(key, json, TTL_MS);
-    lastGood.set(key, json);
-    return json;
+    const entry = { raw: json, fetchedAt: new Date().toISOString() };
+    setCached(key, entry, TTL_MS);
+    lastGood.set(key, entry);
+    return entry;
   } catch {
     return null;
   }
@@ -69,20 +73,24 @@ export async function GET(request: Request) {
 
     // pins=0이면 뉴스·문서 핀을 붙이지 않는다. 가격 점만 필요한 호출(잠잠한 사안의 시점 읽기)이 쓴다.
     const wantPins = searchParams.get("pins") !== "0";
-    const [raw, ctx] = await Promise.all([
+    const fetched = await Promise.all([
       fetchSeries(tokenId, interval),
       wantPins ? loadEvidenceContext() : Promise.resolve({ news: [], docs: [] }),
     ]);
+    const raw = fetched[0];
+    const ctx = fetched[1];
     const fallback = lastGood.get(cacheKeyOf(tokenId, interval)) ?? null;
     const source = raw ? "data-api" : fallback ? "stale" : "error";
     const payload = buildHistoryPayload({
       interval,
       tokenId,
-      raw: raw ?? fallback,
+      raw: raw?.raw ?? fallback?.raw ?? null,
       market: { keywordIds: kw.ids, subjectIds: kw.subjectIds, theater: kw.theater },
       news: ctx.news,
       docs: ctx.docs,
       source,
+      // 실제로 상류에서 받아 둔 시각 — 캐시·스테일이어도 요청 시각으로 덮지 않는다
+      fetchedAt: raw?.fetchedAt ?? fallback?.fetchedAt ?? null,
       notes: raw == null && fallback != null ? ["시계열 응답이 없어 마지막으로 받아 둔 값을 보여 줍니다."] : [],
       error: raw == null && fallback == null ? "history_unavailable" : undefined,
     });

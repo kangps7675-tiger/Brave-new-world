@@ -641,7 +641,7 @@ import { useAlertDisplayModel } from "@/components/globe/hooks/useAlertDisplayMo
 import { buildWarCountryFeatures, warCountryIsos } from "@/lib/warCountries";
 import { runBreakingFlashGoToLocation } from "@/lib/news/breakingFlashNavigate";
 import { useGlobeOverlayModel } from "@/components/globe/hooks/useGlobeOverlayModel";
-import { useLiveVesselAirPolling } from "@/components/globe/hooks/useLiveVesselAirPolling";
+import { useLiveVesselAirPolling, type VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 import { useLiveOsintPolling } from "@/components/globe/hooks/useLiveOsintPolling";
 import { useDailyLampPipeline } from "@/components/globe/hooks/useDailyLampPipeline";
 import { useLiveuaObserveFeed } from "@/components/globe/hooks/useLiveuaObserveFeed";
@@ -1321,6 +1321,25 @@ export function GlobeDashboard({
   /** 도메인 선택~세부 확정 전: 우크라/NEPTUN/인트로 자동 줌 억제 */
   const suppressAutoRegionZoomRef = useRef(false);
   const [aisVessels, setAisVessels] = useState<AisVessel[]>([]);
+  /** AIS·ADS-B 응답의 실제 기준 시각·스테일 여부 — 레이어 패널에 지연 경고를 띄운다 */
+  const [vesselAirFeed, setVesselAirFeed] = useState<
+    Partial<Record<"ais" | "mil" | "civ", VesselAirFeedMeta>>
+  >({});
+  const handleVesselAirFeed = useCallback((key: "ais" | "mil" | "civ", meta: VesselAirFeedMeta) => {
+    setVesselAirFeed((prev) => {
+      const before = prev[key];
+      if (
+        before &&
+        before.receivedAt === meta.receivedAt &&
+        before.asOf === meta.asOf &&
+        before.stale === meta.stale &&
+        before.demo === meta.demo
+      ) {
+        return prev;
+      }
+      return { ...prev, [key]: meta };
+    });
+  }, []);
   const [disguisedVessels, setDisguisedVessels] = useState<AisVessel[]>([]);
   const [disguisedLoading, setDisguisedLoading] = useState(false);
   const [disguisedError, setDisguisedError] = useState<string | null>(null);
@@ -5056,6 +5075,7 @@ export function GlobeDashboard({
     setCivError,
     setUsCarriers,
     setUsCarriersLoading,
+    onFeedStatus: handleVesselAirFeed,
   });
 
 
@@ -5381,7 +5401,7 @@ export function GlobeDashboard({
     setShowMilitaryWarningZones,
     showMilitaryExercises,
     militaryExercisesStatus:
-      militaryExercisesStatus === "error" && crossStraitSignalStatus === "error"
+      militaryExercisesStatus === "error" || crossStraitSignalStatus === "error"
         ? "error"
         : militaryExercisesStatus === "loading" || crossStraitSignalStatus === "loading"
           ? "loading"
@@ -5498,6 +5518,7 @@ export function GlobeDashboard({
     setShowCriticalNodes,
     showAis,
     aisVessels,
+    aisFeedMeta: vesselAirFeed.ais ?? null,
     setShowAis,
     showWeeklyShipMoves,
     weeklyShipMoveCount: combinedShipMovesMap.length,
@@ -5542,6 +5563,7 @@ export function GlobeDashboard({
     visibleMissileSiloFields,
     showMilitaryActivity,
     milAircraft,
+    milFeedMeta: vesselAirFeed.mil ?? null,
     setShowMilitaryActivity,
     showMilitaryAirCoreOnly,
     setShowMilitaryAirCoreOnly,
@@ -5577,6 +5599,7 @@ export function GlobeDashboard({
     gpsJamStatus,
     showAirTraffic,
     civAircraft,
+    civFeedMeta: vesselAirFeed.civ ?? null,
     setShowAirTraffic,
     showEconomicCenters,
     setShowEconomicCenters,
@@ -8634,6 +8657,9 @@ export function GlobeDashboard({
           aisVesselsCount={aisVessels.length}
           milAircraftCount={milAircraft.length}
           civAircraftCount={civAircraft.length}
+          aisFeedMeta={vesselAirFeed.ais ?? null}
+          milFeedMeta={vesselAirFeed.mil ?? null}
+          civFeedMeta={vesselAirFeed.civ ?? null}
           visibleFirmsFiresCount={visibleFirmsFires.length}
           countriesCount={data.countries.length}
           labelPlacesCount={labelPlaces.length}

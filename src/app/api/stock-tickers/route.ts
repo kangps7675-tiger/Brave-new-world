@@ -45,14 +45,15 @@ export async function GET(request: Request) {
       );
     }
 
-    const { data, cached } = await cachedFetchJson(
+    const { data, cached, fetchedAt } = await cachedFetchJson(
       STOCK_TICKERS_CACHE_KEY,
       STOCK_TICKERS_CACHE_TTL_MS,
       fetchStockTickers,
     );
     return NextResponse.json(
       {
-        receivedAt: new Date().toISOString(),
+        // 요청 시각이 아니라 실제로 시세를 받아 둔 스냅샷 시각(캐시 히트면 그 시점)
+        receivedAt: fetchedAt,
         cached,
         tickers: data,
         changeBasis: "prev-day",

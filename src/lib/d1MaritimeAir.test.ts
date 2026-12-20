@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ADSB_CIV_D1_TTL_MS, ADSB_D1_TTL_MS, selectWorldwideAdsbRows } from "./d1MaritimeAir";
+import {
+  ADSB_CIV_D1_TTL_MS,
+  ADSB_D1_TTL_MS,
+  AIS_D1_TTL_MS,
+  computeAdsbFeedFreshness,
+  computeAisFeedFreshness,
+  selectWorldwideAdsbRows,
+} from "./d1MaritimeAir";
 import { adsbLolHubsPerTick, adsbRotationCycleMs } from "./adsbWorld";
 
 /**
@@ -74,5 +81,52 @@ describe("민항 D1 신선도와 허브 회전", () => {
   it("군용 신선도는 25분 그대로 — /v2/mil 은 매 틱 들어온다", () => {
     expect(ADSB_D1_TTL_MS).toBe(25 * 60_000);
     expect(ADSB_CIV_D1_TTL_MS).toBeGreaterThan(ADSB_D1_TTL_MS);
+  });
+});
+
+/**
+ * 감사 지적: D1 스테일 폴백(AIS 48h·ADS-B 6h)을 receivedAt=요청 시각으로 내려
+ * 48시간 전 위치를 "지금 받은 실시간"으로 오해하게 했다.
+ */
+describe("D1 기준 시각과 스테일 표기", () => {
+  const now = Date.parse("2026-12-20T06:00:00Z");
+
+  it("receivedAt은 요청 시각이 아니라 행의 실제 ingestedAt, asOf는 위치 시각이다", () => {
+    const meta = computeAisFeedFreshness(
+      [
+        { ingestedAt: "2026-12-18T06:00:00Z", timestamp: "2026-12-18T02:00:00Z" },
+        { ingestedAt: "2026-12-18T09:00:00Z", timestamp: "2026-12-18T08:55:00Z" },
+      ],
+      now,
+    );
+    expect(meta.receivedAt).toBe("2026-12-18T09:00:00Z");
+    expect(meta.asOf).toBe("2026-12-18T08:55:00Z");
+    expect(meta.receivedAt).not.toBe(new Date(now).toISOString());
+    expect(meta.stale).toBe(true);
+  });
+
+  it("신선 창 안의 AIS는 stale=false", () => {
+    const meta = computeAisFeedFreshness(
+      [{ ingestedAt: "2026-12-20T05:50:00Z", timestamp: "2026-12-20T05:45:00Z" }],
+      now,
+    );
+    expect(meta.stale).toBe(false);
+    expect(now - Date.parse(meta.asOf!)).toBeLessThanOrEqual(AIS_D1_TTL_MS);
+  });
+
+  it("ADS-B는 군용 25분·민항 55분 창을 각각 쓴다", () => {
+    const row = [{ ingestedAt: "2026-12-20T05:20:00Z", timestamp: "2026-12-20T05:20:00Z" }];
+    expect(computeAdsbFeedFreshness(row, "mil", now).stale).toBe(true);
+    expect(computeAdsbFeedFreshness(row, "civ", now).stale).toBe(false);
+  });
+
+  it("위치 시각이 없으면 ingestedAt을 asOf로 대신하고, 시각이 아예 없으면 stale", () => {
+    const meta = computeAisFeedFreshness(
+      [{ ingestedAt: "2026-12-20T05:55:00Z", timestamp: null }],
+      now,
+    );
+    expect(meta.asOf).toBe("2026-12-20T05:55:00Z");
+    expect(meta.stale).toBe(false);
+    expect(computeAisFeedFreshness([], now).stale).toBe(true);
   });
 });

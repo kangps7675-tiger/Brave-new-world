@@ -16,6 +16,8 @@ import { CRINK_INFRA_LAYERS, isAnyCrinkInfraEnabled } from "@/lib/crinkInfraCata
 import type { CrinkInfraCategory } from "@/lib/crinkInfraLayers";
 import { type LabelLanguage, type LayerPrefs } from "@/lib/layerPrefs";
 import { militaryBaseForceId, type MilitaryBaseForceId } from "@/lib/militaryBaseForces";
+import { describeFeedMeta } from "@/lib/feedFreshness";
+import type { VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 import { localizeNewfeedsThreatLabel } from "@/lib/newfeedsI18n";
 import { isClientNeptunEnabled } from "@/lib/runtimeConfig.client";
 import { TELEGRAM_CHANNEL_COUNT } from "@/lib/telegramAlerts";
@@ -257,6 +259,8 @@ export type UseLayerPanelCategoriesArgs = {
   setShowCriticalNodes: (v: boolean) => void;
   showAis: boolean;
   aisVessels: unknown[];
+  /** AIS 응답의 실제 기준 시각·스테일 여부 (없으면 표시 생략) */
+  aisFeedMeta?: VesselAirFeedMeta | null;
   setShowAis: (v: boolean) => void;
   /** AIS 군함 세부 필터 — 관측 모드에서만 효과 있음 */
   /** AIS 상선·민간 세부 필터 — 관측 모드에서만 효과 있음 */
@@ -303,6 +307,7 @@ export type UseLayerPanelCategoriesArgs = {
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
+  milFeedMeta?: VesselAirFeedMeta | null;
   setShowMilitaryActivity: (v: boolean) => void;
   showMilitaryAirCoreOnly: boolean;
   setShowMilitaryAirCoreOnly: (v: boolean) => void;
@@ -338,6 +343,7 @@ export type UseLayerPanelCategoriesArgs = {
   gpsJamStatus: "idle" | "loading" | "ok" | "error";
   showAirTraffic: boolean;
   civAircraft: unknown[];
+  civFeedMeta?: VesselAirFeedMeta | null;
   setShowAirTraffic: (v: boolean) => void;
   showEconomicCenters: boolean;
   setShowEconomicCenters: (v: boolean) => void;
@@ -562,6 +568,7 @@ export function useLayerPanelCategories({
   setShowCriticalNodes,
   showAis,
   aisVessels,
+  aisFeedMeta = null,
   setShowAis,
   showWeeklyShipMoves,
   weeklyShipMoveCount,
@@ -605,6 +612,7 @@ export function useLayerPanelCategories({
   visibleMissileSiloFields,
   showMilitaryActivity,
   milAircraft,
+  milFeedMeta = null,
   setShowMilitaryActivity,
   showMilitaryAirCoreOnly,
   setShowMilitaryAirCoreOnly,
@@ -640,6 +648,7 @@ export function useLayerPanelCategories({
   gpsJamStatus,
   showAirTraffic,
   civAircraft,
+  civFeedMeta = null,
   setShowAirTraffic,
   showEconomicCenters,
   setShowEconomicCenters,
@@ -1646,9 +1655,16 @@ export function useLayerPanelCategories({
             id: "air-traffic",
             label: labelLanguage === "en" ? "Civil aircraft" : "민항기",
             detail: showAirTraffic
-              ? labelLanguage === "en"
-                ? "Shown"
-                : "표시"
+              ? [
+                  labelLanguage === "en"
+                    ? `${civAircraft.length.toLocaleString()} shown`
+                    : `${civAircraft.length.toLocaleString()}대 표시`,
+                  describeFeedMeta(civFeedMeta, labelLanguage === "en" ? "en" : "ko", {
+                    label: labelLanguage === "en" ? "pos." : "위치",
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               : labelLanguage === "en"
                 ? "Off · Aircraft tracking (OpenSky / ADS-B) global (with key)"
                 : "꺼짐 · 항공기 실시간 항적(OpenSky / ADS-B) 전세계(키 있으면)",
@@ -1660,9 +1676,16 @@ export function useLayerPanelCategories({
             id: "ais",
             label: labelLanguage === "en" ? "Vessels (AIS)" : "선박 (AIS)",
             detail: showAis
-              ? labelLanguage === "en"
-                ? "Shown"
-                : "표시"
+              ? [
+                  labelLanguage === "en"
+                    ? `${aisVessels.length.toLocaleString()} shown`
+                    : `${aisVessels.length.toLocaleString()}척 표시`,
+                  describeFeedMeta(aisFeedMeta, labelLanguage === "en" ? "en" : "ko", {
+                    label: labelLanguage === "en" ? "pos." : "위치",
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               : labelLanguage === "en"
                 ? "Off"
                 : "꺼짐",
@@ -1958,7 +1981,16 @@ export function useLayerPanelCategories({
           {
             id: "military-air",
             label: labelLanguage === "en" ? "Military aircraft" : "군용기",
-            detail: showMilitaryActivity ? `표시 ${milAircraft.length.toLocaleString()}대` : "꺼짐",
+            detail: showMilitaryActivity
+              ? [
+                  `표시 ${milAircraft.length.toLocaleString()}대`,
+                  describeFeedMeta(milFeedMeta, labelLanguage === "en" ? "en" : "ko", {
+                    label: labelLanguage === "en" ? "pos." : "위치",
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "꺼짐",
             checked: layerPrefs.showMilitaryActivity,
             onChange: setShowMilitaryActivity,
             accent: "red",

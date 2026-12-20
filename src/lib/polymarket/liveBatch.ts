@@ -33,6 +33,10 @@ export type PolymarketLive = {
   asOf: number | null;
   /** 이번 구독에서 받은 이벤트 수 */
   events: number;
+  /** 캐시·스테일 응답으로 받은 값인가 — 차트·급변 알림에 쓰지 않는다 */
+  stale: boolean;
+  /** 값의 출처: ws / clob / cache / stale 등 */
+  source: string | null;
 };
 
 export const IDLE_LIVE: PolymarketLive = {
@@ -44,6 +48,8 @@ export const IDLE_LIVE: PolymarketLive = {
   spread: null,
   asOf: null,
   events: 0,
+  stale: false,
+  source: null,
 };
 
 /** 한 연결에 담을 수 있는 토큰 수 — 목록 20건에 여유를 둔다 */
@@ -63,9 +69,12 @@ export function buildMarketSubscribe(tokenIds: readonly string[]): string {
 export type BatchAsset = {
   price: number | null;
   book: OrderBook | null;
-  /** 유닉스 초 */
+  /** 유닉스 초 — 실제 응답의 수집·수신 시각 */
   asOf: number | null;
   events: number;
+  /** 캐시·스테일 응답이면 true */
+  stale?: boolean;
+  source?: string | null;
 };
 
 export type BatchAssets = Map<string, BatchAsset>;
@@ -125,6 +134,8 @@ export function applyWsPayload(
         book,
         asOf: at,
         events: prev.events + 1,
+        stale: false,
+        source: "ws",
       });
       applied += 1;
       continue;
@@ -137,12 +148,21 @@ export function applyWsPayload(
         book,
         asOf: at,
         events: prev.events + 1,
+        stale: false,
+        source: "ws",
       });
       applied += 1;
       continue;
     }
     if (msg.kind === "last_trade_price") {
-      assets.set(assetId, { ...prev, price: msg.price, asOf: at, events: prev.events + 1 });
+      assets.set(assetId, {
+        ...prev,
+        price: msg.price,
+        asOf: at,
+        events: prev.events + 1,
+        stale: false,
+        source: "ws",
+      });
       applied += 1;
     }
   }
@@ -150,13 +170,18 @@ export function applyWsPayload(
 }
 
 /** 확률로 쓸 값만 뽑는다 — 목록·칩이 함께 보는 한 벌 */
-export type LivePrice = { price: number; at: number };
+export type LivePrice = { price: number; at: number; stale?: boolean; source?: string | null };
 
 export function priceMapOf(assets: BatchAssets): Map<string, LivePrice> {
   const out = new Map<string, LivePrice>();
   for (const [assetId, asset] of assets) {
     if (asset.price == null || asset.asOf == null) continue;
-    out.set(assetId, { price: asset.price, at: asset.asOf });
+    out.set(assetId, {
+      price: asset.price,
+      at: asset.asOf,
+      ...(asset.stale ? { stale: true } : {}),
+      ...(asset.source ? { source: asset.source } : {}),
+    });
   }
   return out;
 }
@@ -179,6 +204,8 @@ export function liveViewOf(
     spread: asset.book?.spread ?? null,
     asOf: asset.asOf,
     events: asset.events,
+    stale: Boolean(asset.stale),
+    source: asset.source ?? null,
   };
 }
 

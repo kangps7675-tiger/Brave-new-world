@@ -87,6 +87,8 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           receivedAt: fromD1.receivedAt,
+          asOf: fromD1.asOf,
+          stale: fromD1.stale,
           count: shaped.count,
           aircraft: shaped.aircraft,
           roleCounts: shaped.roleCounts,
@@ -109,6 +111,8 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           receivedAt: fromWorker.receivedAt,
+          asOf: fromWorker.asOf,
+          stale: fromWorker.stale,
           count: shaped.count,
           aircraft: shaped.aircraft,
           roleCounts: shaped.roleCounts,
@@ -137,9 +141,12 @@ export async function GET(request: Request) {
           : String(mil.provider ?? "ADS-B");
     const shaped = shapeAircraft(mil.aircraft, { max, scope });
 
+    const liveReceivedAt = new Date().toISOString();
     return NextResponse.json(
       {
-        receivedAt: new Date().toISOString(),
+        receivedAt: liveReceivedAt,
+        asOf: liveReceivedAt,
+        stale: false,
         count: shaped.count,
         aircraft: shaped.aircraft,
         roleCounts: shaped.roleCounts,
@@ -165,6 +172,8 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           receivedAt: snapshot.receivedAt,
+          asOf: snapshot.asOf,
+          stale: snapshot.stale,
           count: shaped.count,
           aircraft: shaped.aircraft,
           roleCounts: shaped.roleCounts,
@@ -210,6 +219,8 @@ export async function GET(request: Request) {
   return NextResponse.json(
     {
       receivedAt: new Date().toISOString(),
+      asOf: null,
+      stale: true,
       count: shaped.count,
       aircraft: shaped.aircraft,
       roleCounts: shaped.roleCounts,

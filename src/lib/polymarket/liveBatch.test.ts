@@ -225,3 +225,43 @@ describe("미니 그래프 꼬리", () => {
     expect(sparkTrend([0.5])).toBe("flat");
   });
 });
+
+describe("스테일 표기", () => {
+  it("캐시·스테일 폴링 값은 stale을 달고 가격맵·실시간 보기로 전달된다", () => {
+    const assets: BatchAssets = new Map([
+      [
+        YES,
+        {
+          price: 0.43,
+          book: null,
+          asOf: Date.parse("2026-12-20T04:10:00Z") / 1000,
+          events: 1,
+          stale: true,
+          source: "stale",
+        },
+      ],
+    ]);
+    const price = priceMapOf(assets).get(YES);
+    expect(price?.stale).toBe(true);
+    expect(price?.source).toBe("stale");
+    // 기준 시각은 요청 시각이 아니라 응답의 fetchedAt
+    expect(price?.at).toBe(Date.parse("2026-12-20T04:10:00Z") / 1000);
+    expect(liveViewOf(assets, YES, "polling").stale).toBe(true);
+  });
+
+  it("실시간 WS 값은 stale=false로 되돌리고 출처를 ws로 둔다", () => {
+    const assets: BatchAssets = new Map([
+      [YES, { price: 0.43, book: null, asOf: 1, events: 1, stale: true, source: "stale" }],
+    ]);
+    const applied = applyWsPayload(
+      assets,
+      { event_type: "last_trade_price", asset_id: YES, price: "0.48" },
+      1000,
+    );
+    expect(applied).toBeGreaterThan(0);
+    const price = priceMapOf(assets).get(YES);
+    expect(price?.stale).toBeUndefined();
+    expect(price?.source).toBe("ws");
+    expect(liveViewOf(assets, YES, "live").stale).toBe(false);
+  });
+});

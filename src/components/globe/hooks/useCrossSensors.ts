@@ -137,8 +137,15 @@ function notamLoader(): Promise<AirspaceAlert[] | null> {
 }
 
 function emergencyLoader(): Promise<MilitaryAircraft[] | null> {
-  return cachedJson<{ aircraft?: MilitaryAircraft[] }>("cross:emergency", "/api/adsb-emergency", MIN_MS).then(
-    (payload) => (payload && Array.isArray(payload.aircraft) ? payload.aircraft : null),
+  return cachedJson<{ ok?: boolean; aircraft?: MilitaryAircraft[] }>(
+    "cross:emergency",
+    "/api/adsb-emergency",
+    MIN_MS,
+  ).then((payload) =>
+    // ok:false(상류 실패)나 빈 배열을 "비상 코드 없음"으로 확정하지 않는다 — null이면 미확인
+    payload && payload.ok !== false && Array.isArray(payload.aircraft)
+      ? payload.aircraft
+      : null,
   );
 }
 

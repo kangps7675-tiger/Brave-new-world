@@ -215,6 +215,9 @@ export function pickBreakingMarketChips(
  * 봉 시작 시각보다 늦다. 그 점의 값은 지금 가격이므로 시각도 지금으로 두면, 방금 들어온
  * 속보가 「차트 끝 너머」로 밀려 핀을 못 찍는 일이 없다. 응답 시각이 마지막 봉보다
  * 이르거나 없으면 시간축을 그대로 둔다.
+ *
+ * 주말·휴장에는 금요일 종가 봉이 마지막인데 응답 시각은 일요일이라 하루 넘게 벌어진다 —
+ * 그때는 금요일 종가를 일요일 점으로 옮기지 않고 축을 그대로 둔다(24시간 넘게 벌어지면 안 옮김).
  */
 export function axisTimesWithQuote(
   times: readonly number[] | null | undefined,
@@ -225,6 +228,8 @@ export function axisTimesWithQuote(
   if (out.length < 2 || !isFiniteNumber(quoteAtMs)) return out;
   const last = out[out.length - 1];
   if (!isFiniteNumber(last) || !(quoteAtMs > last)) return out;
+  // 주말·휴장: 마지막 봉은 금요일인데 응답 시각은 며칠 뒤 — 옛 종가를 지금 점으로 옮기지 않는다
+  if (quoteAtMs - last > 24 * 60 * 60 * 1000) return out;
   out[out.length - 1] = quoteAtMs;
   return out;
 }

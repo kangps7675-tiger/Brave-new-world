@@ -82,11 +82,12 @@ export function selectMarketSurgeCandidate(
  */
 export function buildMarketSurgeInput(
   candidate: MarketSurgeCandidate,
-  linked: { question: string | null; probability: number | null; url: string | null } | null = null,
+  linked: { question: string | null; probability: number | null; url: string | null; asOf?: string | null } | null = null,
 ): FlashAlertInput {
   const question = linked?.question?.trim() || null;
   const probability =
     linked?.probability != null && Number.isFinite(linked.probability) ? linked.probability : null;
+  const asOf = typeof linked?.asOf === "string" && linked.asOf.trim() ? linked.asOf : null;
   const sparkline = validSparkline(candidate.sparkline);
   return {
     kind: "market_surge",
@@ -95,7 +96,7 @@ export function buildMarketSurgeInput(
     category: null,
     ...(sparkline ? { sparkline } : {}),
     market: question
-      ? { question, probability, change: null, url: linked?.url ?? null }
+      ? { question, probability, change: null, url: linked?.url ?? null, ...(asOf ? { asOf } : {}) }
       : null,
     marketSurge: {
       symbol: candidate.symbol,
@@ -103,6 +104,7 @@ export function buildMarketSurgeInput(
       changePercent: candidate.changePercent,
       probability,
       question,
+      ...(asOf ? { probabilityAt: asOf } : {}),
     },
     lat: null,
     lng: null,

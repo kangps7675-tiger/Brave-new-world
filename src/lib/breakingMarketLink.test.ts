@@ -172,6 +172,10 @@ describe("속보 시점 핀 위치", () => {
     expect(axisTimesWithQuote(times, T0 + DAY)).toEqual(times);
     expect(axisTimesWithQuote(times, null)).toEqual(times);
     expect(axisTimesWithQuote(undefined, quoteAt)).toEqual([]);
+    // 주말·휴장: 마지막 봉이 금요일이고 응답 시각이 이틀 뒤면 금요일 종가를 일요일 점으로 옮기지 않는다
+    const lastBar = T0 + 3 * DAY;
+    const sundayQuote = lastBar + 2 * DAY;
+    expect(axisTimesWithQuote(times, sundayQuote)).toEqual(times);
     // 방금 들어온 속보가 축 끝에 선다
     expect(pinFraction(axis, quoteAt)).toBe(1);
     expect(pinFraction(times, quoteAt)).toBeNull();

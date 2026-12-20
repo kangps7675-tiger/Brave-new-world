@@ -35,6 +35,7 @@ import {
   shouldDeferLiveNetworkRefresh,
 } from "@/lib/liveRenderGuard";
 import { visibleInterval } from "@/lib/visibleInterval";
+import type { FeedFreshness } from "@/lib/feedFreshness";
 
 /** 카메라가 움직여 건너뛴 새로고침을 다시 시도하는 간격(ms) */
 const DEFER_RETRY_MS = 1_500;
@@ -46,6 +47,9 @@ const DEFER_RETRY_MS = 1_500;
 const DEFER_MAX_MS = 8_000;
 
 type LivePollKey = "ais" | "disguised" | "mil" | "civ";
+
+/** 화면이 받은 피드의 기준 시각·스테일 여부 — 레이어 패널이 그대로 보여 준다 */
+export type VesselAirFeedMeta = FeedFreshness & { demo?: boolean };
 
 type UseLiveVesselAirPollingOptions = {
   isCameraMovingRef: MutableRefObject<boolean>;
@@ -77,6 +81,8 @@ type UseLiveVesselAirPollingOptions = {
   setCivError: Dispatch<SetStateAction<string | null>>;
   setUsCarriers: Dispatch<SetStateAction<UsCarrier[]>>;
   setUsCarriersLoading: Dispatch<SetStateAction<boolean>>;
+  /** 응답의 실제 기준 시각·스테일 여부를 알린다 (레이어 패널 표시용) */
+  onFeedStatus?: (key: "ais" | "mil" | "civ", meta: VesselAirFeedMeta) => void;
 };
 
 /**
@@ -110,6 +116,7 @@ export function useLiveVesselAirPolling({
   setCivError,
   setUsCarriers,
   setUsCarriersLoading,
+  onFeedStatus,
 }: UseLiveVesselAirPollingOptions) {
   const retryTimersRef = useRef(new Map<LivePollKey, number>());
   const runnersRef = useRef<Partial<Record<LivePollKey, () => void | Promise<void>>>>({});
@@ -228,6 +235,9 @@ export function useLiveVesselAirPolling({
         error?: string;
         waiting?: boolean;
         demo?: boolean;
+        stale?: boolean;
+        asOf?: string | null;
+        receivedAt?: string;
       };
 
       if (!response.ok && !(payload.vessels && payload.vessels.length > 0)) {
@@ -254,8 +264,15 @@ export function useLiveVesselAirPolling({
         // 위치·식별자·상태가 직전과 같으면 setState를 건너뛴다 (같은 배열을 돌려주면 React가 리렌더를 건너뛴다)
         setAisVessels((prev) => (sameAisVesselList(prev, vessels) ? prev : vessels));
       });
-      // 실제 응답이 왔다 — 지구본 아래 수신 점이 이 순간 번진다
-      recordLivePacket("ais");
+      // 스테일·데모 응답은 "지금 받은 실시간"이 아니다 — 수신 점을 터뜨리지 않는다
+      const stale = payload.stale === true || payload.demo === true;
+      onFeedStatus?.("ais", {
+        receivedAt: payload.receivedAt ?? null,
+        asOf: payload.asOf ?? null,
+        stale,
+        demo: Boolean(payload.demo),
+      });
+      if (!stale) recordLivePacket("ais");
     } catch (error) {
       if (!showAisRef.current) return;
       const message = error instanceof Error ? error.message : "AIS 로드 실패";
@@ -268,6 +285,7 @@ export function useLiveVesselAirPolling({
     isConflictViewer,
     layerAltitudeRef,
     layerCenterRef,
+    onFeedStatus,
     setAisError,
     setAisLoading,
     setAisVessels,
@@ -312,6 +330,9 @@ export function useLiveVesselAirPolling({
         error?: string;
         demo?: boolean;
         stub?: boolean;
+        stale?: boolean;
+        asOf?: string | null;
+        receivedAt?: string;
         tankerVipSurges?: TankerVipSurge[];
       };
 
@@ -322,8 +343,9 @@ export function useLiveVesselAirPolling({
       if (economyRef.current || !showMilRef.current) return;
       const all = (payload.aircraft || []).slice(0, max);
       const nextList = milCoreOnlyRef.current ? filterCoreOperationalAircraft(all) : all;
+      const stale = payload.stale === true || payload.demo === true;
       const nextSurges: TankerVipSurge[] =
-        payload.demo || payload.stub
+        payload.demo || payload.stub || stale
           ? []
           : Array.isArray(payload.tankerVipSurges)
             ? payload.tankerVipSurges
@@ -337,7 +359,13 @@ export function useLiveVesselAirPolling({
           sameTankerVipSurgeList(prev, nextSurges) ? prev : nextSurges,
         );
       });
-      recordLivePacket("adsb");
+      onFeedStatus?.("mil", {
+        receivedAt: payload.receivedAt ?? null,
+        asOf: payload.asOf ?? null,
+        stale,
+        demo: Boolean(payload.demo),
+      });
+      if (!stale) recordLivePacket("adsb");
     } catch (error) {
       if (economyRef.current || !showMilRef.current) return;
       const message = error instanceof Error ? error.message : "ADS-B mil 로드 실패";
@@ -348,6 +376,7 @@ export function useLiveVesselAirPolling({
   }, [
     deferOrRetry,
     isEconomyViewer,
+    onFeedStatus,
     setMilAircraft,
     setMilError,
     setMilLoading,
@@ -394,6 +423,9 @@ export function useLiveVesselAirPolling({
         aircraft?: MilitaryAircraft[];
         error?: string;
         demo?: boolean;
+        stale?: boolean;
+        asOf?: string | null;
+        receivedAt?: string;
       };
 
       if (!response.ok && !(payload.aircraft && payload.aircraft.length > 0)) {
@@ -405,7 +437,14 @@ export function useLiveVesselAirPolling({
         lod === "global"
           ? pickFairByCell(payload.aircraft || [], max)
           : (payload.aircraft || []).slice(0, max);
-      recordLivePacket("adsb");
+      const stale = payload.stale === true || payload.demo === true;
+      onFeedStatus?.("civ", {
+        receivedAt: payload.receivedAt ?? null,
+        asOf: payload.asOf ?? null,
+        stale,
+        demo: Boolean(payload.demo),
+      });
+      if (!stale) recordLivePacket("adsb");
       if (!densify) {
         const prev = civFleetRef.current;
         const now = Date.now();
@@ -450,6 +489,7 @@ export function useLiveVesselAirPolling({
     deferOrRetry,
     layerAltitudeRef,
     layerCenterRef,
+    onFeedStatus,
     setCivAircraft,
     setCivError,
     setCivLoading,

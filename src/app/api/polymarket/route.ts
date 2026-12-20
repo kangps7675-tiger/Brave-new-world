@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     const limitParam = Number(searchParams.get("limit"));
     const limit = Number.isFinite(limitParam) ? Math.min(20, Math.max(5, Math.round(limitParam))) : 18;
 
-    const [{ events, source, notes }, ctx] = await Promise.all([loadGeopoliticsEvents(), loadEvidenceContext()]);
+    const [{ events, source, notes, fetchedAt }, ctx] = await Promise.all([loadGeopoliticsEvents(), loadEvidenceContext()]);
     const now = Date.now();
 
     const payload = buildListPayload({
@@ -39,6 +39,7 @@ export async function GET(request: Request) {
       topic,
       source: events.length === 0 ? "error" : source,
       notes,
+      fetchedAt,
       countEvidence: (market) =>
         countMarketEvidence(
           {

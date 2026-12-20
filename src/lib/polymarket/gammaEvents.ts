@@ -20,9 +20,10 @@ const GAMMA_URL = "https://gamma-api.polymarket.com/events";
 const GAMMA_UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
 const TAGS = ["geopolitics", "ukraine", "middle-east"] as const;
 const TTL_MS = 10 * 60_000;
-const CACHE_KEY = "polymarket:events:v2";
+const CACHE_KEY = "polymarket:events:v3";
 
-let lastGood: GammaEvent[] | null = null;
+type CachedEvents = { events: GammaEvent[]; fetchedAt: string };
+let lastGood: CachedEvents | null = null;
 
 async function fetchTag(tag: string): Promise<GammaEvent[] | null> {
   try {
@@ -44,30 +45,41 @@ export async function loadGeopoliticsEvents(): Promise<{
   events: GammaEvent[];
   source: "gamma" | "cache" | "stale";
   notes: string[];
+  /** 실제로 상류에서 받아 둔 시각. 요청 시각으로 덮지 않는다 */
+  fetchedAt: string | null;
 }> {
-  const hit = getCached<GammaEvent[]>(CACHE_KEY);
-  if (hit) return { events: hit, source: "cache", notes: [] };
+  const hit = getCached<CachedEvents>(CACHE_KEY);
+  if (hit && Array.isArray(hit.events)) {
+    return { events: hit.events, source: "cache", notes: [], fetchedAt: hit.fetchedAt ?? null };
+  }
 
   const batches = await Promise.all(TAGS.map((tag) => fetchTag(tag)));
   const notes: string[] = [];
   const events = mergeEvents(batches);
   if (events.length > 0) {
+    const fetchedAt = new Date().toISOString();
     const missing = TAGS.filter((_, i) => batches[i] == null);
     if (missing.length > 0) {
       notes.push(`일부 태그 응답이 비었습니다: ${missing.join(", ")}`);
     }
-    setCached(CACHE_KEY, events, TTL_MS);
-    lastGood = events;
-    return { events, source: "gamma", notes };
+    setCached(CACHE_KEY, { events, fetchedAt }, TTL_MS);
+    lastGood = { events, fetchedAt };
+    return { events, source: "gamma", notes, fetchedAt };
   }
-  if (lastGood && lastGood.length > 0) {
+  if (lastGood && lastGood.events.length > 0) {
     return {
-      events: lastGood,
+      events: lastGood.events,
       source: "stale",
       notes: ["Polymarket 응답이 없어 마지막으로 받아 둔 목록을 보여 줍니다."],
+      fetchedAt: lastGood.fetchedAt,
     };
   }
-  return { events: [], source: "stale", notes: ["Polymarket 목록을 받지 못했습니다."] };
+  return {
+    events: [],
+    source: "stale",
+    notes: ["Polymarket 목록을 받지 못했습니다."],
+    fetchedAt: null,
+  };
 }
 
 /** 사건 묶음에서 화면 목록과 같은 규칙으로 마켓을 고른다 (테이프가 같은 마켓을 보게) */
@@ -76,8 +88,14 @@ export async function loadGeopoliticsMarkets(options: {
   limit: number;
   topic?: PolymarketTopic | "all";
   countEvidence?: EvidenceCounter;
-}): Promise<{ markets: PolymarketMarket[]; events: GammaEvent[]; source: "gamma" | "cache" | "stale"; notes: string[] }> {
-  const { events, source, notes } = await loadGeopoliticsEvents();
+}): Promise<{
+  markets: PolymarketMarket[];
+  events: GammaEvent[];
+  source: "gamma" | "cache" | "stale";
+  notes: string[];
+  fetchedAt: string | null;
+}> {
+  const { events, source, notes, fetchedAt } = await loadGeopoliticsEvents();
   const markets = buildMarketList({
     events,
     now: options.now,
@@ -85,5 +103,5 @@ export async function loadGeopoliticsMarkets(options: {
     topic: options.topic ?? "all",
     countEvidence: options.countEvidence,
   });
-  return { markets, events, source, notes };
+  return { markets, events, source, notes, fetchedAt };
 }

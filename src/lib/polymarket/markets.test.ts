@@ -191,6 +191,20 @@ describe("buildListPayload", () => {
     const payload = buildListPayload({ events: [], now: NOW, limit: 10, topic: "all", source: "error" });
     expect(payload.ok).toBe(false);
   });
+
+  it("fetchedAt은 실제 상류 수집 시각을 보존한다 — 요청 시각 now로 덮지 않는다", () => {
+    const collectedAt = "2026-12-20T04:10:00.000Z";
+    const payload = buildListPayload({
+      events: [event()],
+      now: NOW,
+      limit: 1,
+      topic: "all",
+      source: "cache",
+      fetchedAt: collectedAt,
+    });
+    expect(payload.fetchedAt).toBe(collectedAt);
+    expect(payload.fetchedAt).not.toBe(new Date(NOW).toISOString());
+  });
 });
 
 describe("pickHeadlineMarket", () => {

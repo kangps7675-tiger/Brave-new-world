@@ -143,6 +143,13 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
       }
     };
 
+    /** 응답의 실제 기준 시각(ISO) → 유닉스 초. 해석할 수 없으면 null */
+    const responseTimeSec = (iso: string | null | undefined): number | null => {
+      if (!iso) return null;
+      const ms = Date.parse(iso);
+      return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+    };
+
     const poll = async () => {
       if (disposed) return;
       try {
@@ -150,16 +157,32 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
           // 한두 마켓만 볼 때는 호가창을 그대로 받아 온다
           for (const id of ids) {
             const res = await fetch(`/api/polymarket/book?tokenId=${id}`);
-            const json = (await res.json()) as { book?: { mid: number | null } | null } | null;
+            const json = (await res.json()) as {
+              book?: { mid: number | null } | null;
+              fetchedAt?: string | null;
+              source?: string;
+              stale?: boolean;
+            } | null;
             if (disposed) return;
             if (json?.book) {
               const prev = assets.get(id) ?? EMPTY_ASSET;
-              const at = Date.now() / 1000;
-              // 호가창 전체 모양을 모르므로 확률만 갈아 끼운다
-              assets.set(id, { ...prev, price: json.book.mid ?? prev.price, asOf: at, events: prev.events + 1 });
-              events += 1;
-              asOf = Math.floor(at);
-              dirty = true;
+              // 응답의 실제 수집 시각을 쓴다 — 요청 시각(Date.now)으로 박으면 캐시·스테일이 차트에 "지금"으로 찍힌다
+              const at = responseTimeSec(json.fetchedAt) ?? prev.asOf ?? 0;
+              const stale = json.stale === true || json.source === "stale";
+              if (at > 0) {
+                // 호가창 전체 모양을 모르므로 확률만 갈아 끼운다
+                assets.set(id, {
+                  ...prev,
+                  price: json.book.mid ?? prev.price,
+                  asOf: at,
+                  events: prev.events + 1,
+                  stale,
+                  source: json.source ?? null,
+                });
+                events += 1;
+                if (!stale) asOf = Math.max(asOf ?? 0, at);
+                dirty = true;
+              }
             }
           }
         } else {
@@ -167,18 +190,24 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
           const res = await fetch("/api/polymarket?limit=20");
           const json = (await res.json()) as PolymarketListPayload;
           if (disposed) return;
-          const at = Date.now() / 1000;
+          if (json.ok === false && !(json.markets && json.markets.length > 0)) return;
+          const at = responseTimeSec(json.fetchedAt);
+          const stale = json.source === "stale" || json.source === "error";
           for (const market of json.markets ?? []) {
             if (!wanted.has(market.tokenId)) continue;
             const prev = assets.get(market.tokenId) ?? EMPTY_ASSET;
+            const asOfSec = at ?? prev.asOf;
+            if (asOfSec == null) continue;
             assets.set(market.tokenId, {
               ...prev,
               price: market.probability,
-              asOf: at,
+              asOf: asOfSec,
               events: prev.events + 1,
+              stale,
+              source: json.source ?? null,
             });
             events += 1;
-            asOf = Math.floor(at);
+            if (!stale) asOf = Math.max(asOf ?? 0, asOfSec);
             dirty = true;
           }
         }

@@ -39,6 +39,8 @@ export type LiquiditySeries = {
   unit: LiquidityUnit;
   sourceId: LiquiditySourceId;
   sourceUrl: string;
+  /** 시계열 점(공통 영업일 정렬용). 실패하면 없다 */
+  points?: LiquidityPoint[];
   /** 화면에는 쓰지 않고 진단에만 쓰는 사유 */
   error?: string;
 };
@@ -47,6 +49,10 @@ export type LiquidityDirection = "drain" | "supply" | "flat";
 
 export type LiquidityNet = {
   ok: boolean;
+  /** 합산 기준 공통 영업일 (YYYY-MM-DD). 합산하지 못하면 null */
+  date?: string | null;
+  /** 합산하지 못한 이유 — missing_series(계열 실패) / date_mismatch(공통 영업일 없음) */
+  reason?: "missing_series" | "date_mismatch";
   /** 일간 TGA·RRP 변화의 합(십억 달러). 양수 = 시중 유동성 흡수, 음수 = 공급. */
   dailyDrainBn: number | null;
   /** 주간 TGA·RRP 변화의 합(십억 달러). 양수 = 흡수, 음수 = 공급. */
@@ -262,24 +268,94 @@ export function summarizeLiquiditySeries(
     unit: meta.unit,
     sourceId: meta.sourceId,
     sourceUrl: meta.sourceUrl,
+    points: points.map((p) => ({ date: p.date, value: p.value })),
   };
 }
 
-/** TGA·RRP 변화의 합으로 순유동성 방향을 정한다. 둘 다 있어야 계산한다. */
+/**
+ * TGA·RRP 변화의 합으로 순유동성 방향을 정한다. 둘 다 있어야 계산한다.
+ *
+ * 두 계열의 날짜가 다르면(예: TGA 12-17, RRP 12-18) 각자의 최신 변화를 그냥 더하지 않는다.
+ * 두 계열에 공통으로 있는 가장 늦은 영업일을 기준으로, 그 날의 값과 그 이전 값·1주 전 값의
+ * 차이끼리 합산한다. 공통 영업일이 없으면 추정하지 않고 `ok:false`·`reason:"date_mismatch"`다.
+ */
 export function computeLiquidityNet(tga: LiquiditySeries, rrp: LiquiditySeries): LiquidityNet {
-  if (!tga.ok || !rrp.ok) {
-    return { ok: false, dailyDrainBn: null, weeklyDrainBn: null, direction: null };
+  const missing = (): LiquidityNet => ({
+    ok: false,
+    date: null,
+    reason: "missing_series",
+    dailyDrainBn: null,
+    weeklyDrainBn: null,
+    direction: null,
+  });
+  if (!tga.ok || !rrp.ok) return missing();
+
+  const mismatch = (): LiquidityNet => ({
+    ok: false,
+    date: null,
+    reason: "date_mismatch",
+    dailyDrainBn: null,
+    weeklyDrainBn: null,
+    direction: null,
+  });
+
+  let date: string | null = null;
+  let tgaDaily: number | null = null;
+  let rrpDaily: number | null = null;
+  let tgaWeekly: number | null = null;
+  let rrpWeekly: number | null = null;
+
+  if (tga.points && tga.points.length > 0 && rrp.points && rrp.points.length > 0) {
+    const tgaByDate = new Map(tga.points.map((p) => [p.date, p.value]));
+    const rrpByDate = new Map(rrp.points.map((p) => [p.date, p.value]));
+    const common = tga.points
+      .map((p) => p.date)
+      .filter((d) => rrpByDate.has(d))
+      .sort((a, b) => a.localeCompare(b));
+    const latest = common[common.length - 1];
+    if (!latest) return mismatch();
+    date = latest;
+    const changeAt = (points: readonly LiquidityPoint[], latestValue: number): { daily: number | null; weekly: number | null } => {
+      const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
+      let previous: LiquidityPoint | null = null;
+      let weekAgo: LiquidityPoint | null = null;
+      const target = shiftIsoDate(latest, -7);
+      for (const p of sorted) {
+        if (p.date >= latest) break;
+        previous = p;
+        if (p.date <= target) weekAgo = p;
+      }
+      return {
+        daily: previous ? latestValue - previous.value : null,
+        weekly: weekAgo ? latestValue - weekAgo.value : null,
+      };
+    };
+    const tChange = changeAt(tga.points, tgaByDate.get(latest)!);
+    const rChange = changeAt(rrp.points, rrpByDate.get(latest)!);
+    tgaDaily = tChange.daily;
+    tgaWeekly = tChange.weekly;
+    rrpDaily = rChange.daily;
+    rrpWeekly = rChange.weekly;
+  } else {
+    // 점 목록 없이 요약만 넘어온 경우: 최신 기준일이 같을 때만 합산한다
+    if (!tga.date || !rrp.date) return mismatch();
+    if (tga.date !== rrp.date) return mismatch();
+    date = tga.date;
+    tgaDaily = tga.change;
+    rrpDaily = rrp.change;
+    tgaWeekly = tga.weeklyChange;
+    rrpWeekly = rrp.weeklyChange;
   }
+
   const dailyDrainBn =
-    tga.change != null && rrp.change != null ? round(tga.change + rrp.change, 3) : null;
+    tgaDaily != null && rrpDaily != null ? round(tgaDaily + rrpDaily, 3) : null;
   const weeklyDrainBn =
-    tga.weeklyChange != null && rrp.weeklyChange != null
-      ? round(tga.weeklyChange + rrp.weeklyChange, 3)
-      : null;
+    tgaWeekly != null && rrpWeekly != null ? round(tgaWeekly + rrpWeekly, 3) : null;
   const direction: LiquidityDirection | null =
     weeklyDrainBn == null ? null : weeklyDrainBn > 0 ? "drain" : weeklyDrainBn < 0 ? "supply" : "flat";
   return {
     ok: dailyDrainBn != null || weeklyDrainBn != null,
+    date,
     dailyDrainBn,
     weeklyDrainBn,
     direction,
@@ -412,7 +488,10 @@ export async function fetchDollarLiquidity(
     "TGA: U.S. Treasury Fiscal Data, Daily Treasury Statement Operating Cash Balance (closing balance, USD millions → USD billions).",
     "ON RRP: FRBNY reverse repo propositions (totalAmtAccepted, USD → USD billions).",
     "SOFR: FRBNY secured overnight financing rate (%).",
-    "Net direction = weekly change of TGA + ON RRP only. Fed balance sheet (WALCL) and other factors are excluded.",
+    "Net direction = weekly change of TGA + ON RRP only, aligned to their latest common business date. Fed balance sheet (WALCL) and other factors are excluded.",
+    ...(net.reason === "date_mismatch"
+      ? ["TGA and ON RRP have no common business date — net liquidity is not summed."]
+      : []),
   ];
 
   return {

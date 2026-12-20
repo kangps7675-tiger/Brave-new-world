@@ -72,6 +72,8 @@ function feedWith(over: Partial<PolymarketFeed> = {}): PolymarketFeed {
       subscribed: 2,
       viewFor: () => IDLE_LIVE,
     },
+    stale: false,
+    fetchedAt: payload.fetchedAt,
     sparkFor: (tokenId) => (tokenId === tokenA ? [0.6, 0.5, 0.254] : [0.2, 0.25, 0.31]),
     ...over,
   };

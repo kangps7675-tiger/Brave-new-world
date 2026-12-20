@@ -19,6 +19,8 @@ export type EnergyAnomaliesState =
       majorQuakes: MajorQuake[];
       earthquakesCount: number;
       thermalAvailable: boolean;
+      /** USGS 2.5 천층 지진 피드를 받았는가 — false면 빈 목록은 「미확인」 */
+      shallowAvailable: boolean;
       receivedAt: string | null;
       source: string | null;
     };
@@ -29,6 +31,7 @@ type Payload = {
   source?: string;
   earthquakesCount?: number;
   thermalAvailable?: boolean;
+  shallowAvailable?: boolean;
   anomalies?: unknown;
   majorQuakes?: unknown;
 };
@@ -106,6 +109,7 @@ export function useEnergyAnomalies(enabled: boolean = true): { state: EnergyAnom
             ? body.earthquakesCount
             : 0,
         thermalAvailable: body.thermalAvailable === true,
+        shallowAvailable: body.shallowAvailable !== false,
         receivedAt: typeof body.receivedAt === "string" ? body.receivedAt : null,
         source: typeof body.source === "string" ? body.source : null,
       };

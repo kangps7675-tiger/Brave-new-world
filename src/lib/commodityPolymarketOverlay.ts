@@ -369,6 +369,30 @@ export function summarizeDivergence(
 
 // ── API 응답 모양 ─────────────────────────────────────────────────
 
+/** epoch 초 → YYYY-MM-DD (UTC) */
+export function utcDateOf(sec: number): string {
+  return new Date(sec * 1000).toISOString().slice(0, 10);
+}
+
+/** 정렬된 점의 첫날·마지막날 (UTC 날짜). 점이 없으면 null */
+export function alignedRangeOf(aligned: readonly AlignedPoint[]): { from: string; to: string } | null {
+  if (aligned.length === 0) return null;
+  const first = aligned[0]!;
+  const last = aligned[aligned.length - 1]!;
+  return { from: utcDateOf(first.t), to: utcDateOf(last.t) };
+}
+
+/** 시간순으로 정리된 시계열의 실제 마지막 점 */
+export function lastPointOf(points: readonly TimePoint[]): TimePoint | null {
+  let best: TimePoint | null = null;
+  for (const point of points) {
+    if (!Number.isFinite(point.t) || !Number.isFinite(point.v)) continue;
+    if (!best || point.t >= best.t) best = point;
+  }
+  return best;
+}
+
+
 export type CommodityOverlayUnavailable = "yahoo" | "polymarket" | "alignment";
 
 export type CommodityOverlayPayload = {
@@ -395,6 +419,16 @@ export type CommodityOverlayPayload = {
     points: TimePoint[];
   } | null;
   aligned: AlignedPoint[];
+  /** 정렬 구간(겹친 UTC 일의 첫날·마지막날, YYYY-MM-DD) — "정렬 구간(12/14~12/18)" 표기 */
+  alignedRange?: { from: string; to: string } | null;
+  /**
+   * 원계열의 실제 최신값과 시각.
+   * `aligned`의 마지막 점은 주말·휴장에 며칠 낡은 금요일 값일 수 있어, 실시간 원계열과 구분해 둔다.
+   */
+  latest?: {
+    commodity: { value: number; at: string } | null;
+    polymarket: { probability: number; at: string } | null;
+  } | null;
   axes: { commodity: SeriesAxis; probability: SeriesAxis } | null;
   divergence: DivergenceSummary | null;
   unavailable: CommodityOverlayUnavailable[];
@@ -511,6 +545,8 @@ export function invalidOverlayPayload(symbol: string, generatedAt: string): Comm
     commodity: null,
     polymarket: null,
     aligned: [],
+    alignedRange: null,
+    latest: null,
     axes: null,
     divergence: null,
     unavailable: ["yahoo", "polymarket"],
@@ -557,6 +593,10 @@ export async function buildCommodityOverlay(
       ? alignDailySeries(commodityPoints, polymarketPoints)
       : [];
 
+  const alignedRange = alignedRangeOf(aligned);
+  const latestCommodity = lastPointOf(commodityPoints);
+  const latestPolymarket = lastPointOf(polymarketPoints);
+
   if (unavailable.length === 0 && aligned.length < 2) unavailable.push("alignment");
 
   const payload: CommodityOverlayPayload = {
@@ -585,6 +625,18 @@ export async function buildCommodityOverlay(
           }
         : null,
     aligned,
+    alignedRange,
+    latest:
+      latestCommodity || latestPolymarket
+        ? {
+            commodity: latestCommodity
+              ? { value: latestCommodity.v, at: new Date(latestCommodity.t * 1000).toISOString() }
+              : null,
+            polymarket: latestPolymarket
+              ? { probability: latestPolymarket.v, at: new Date(latestPolymarket.t * 1000).toISOString() }
+              : null,
+          }
+        : null,
     axes: null,
     divergence: null,
     unavailable,
@@ -599,8 +651,7 @@ export async function buildCommodityOverlay(
   return payload;
 }
 
-// ── 창 상태(전역 하나) ────────────────────────────────────────────
-// `breakingMarketFocus`와 같은 모양 — 배너·시세 띠 어디서든 같은 창을 연다.
+// ── 창 상태(전역 하나) ────────────────────────────────────────────// `breakingMarketFocus`와 같은 모양 — 배너·시세 띠 어디서든 같은 창을 연다.
 
 export type CommodityOverlayFocus = { symbol: string; seq: number };
 

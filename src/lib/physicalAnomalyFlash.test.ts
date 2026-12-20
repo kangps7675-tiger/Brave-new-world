@@ -190,6 +190,28 @@ describe("물리 신호 — 위성 열점(FIRMS)·에너지 시설", () => {
   it("응답이 실패면 아무것도 만들지 않는다", () => {
     expect(buildEnergyAnomalyFlashInputs({ ok: false, anomalies: [facilityAnomaly()] }, NOW)).toEqual([]);
   });
+
+  it("열점 문구에 실제 관측 시각(occurredAt)을 적는다", () => {
+    const [oil] = buildEnergyAnomalyFlashInputs({ ok: true, anomalies: [facilityAnomaly()] }, NOW);
+    expect(oil?.physicalAnomaly?.factKo).toContain("2026-12-20 00:40 UTC");
+    expect(oil?.physicalAnomaly?.factEn).toContain("observed 2026-12-20 00:40 UTC");
+  });
+
+  it("24시간 넘게 묵은 FIRMS 화소는 「방금 발생한 속보」로 울리지 않는다", () => {
+    const old = facilityAnomaly({ occurredAt: "2026-12-18T17:53:00.000Z" });
+    expect(buildEnergyAnomalyFlashInputs({ ok: true, anomalies: [old] }, NOW)).toEqual([]);
+    // 시각을 읽을 수 없는 화소도 울리지 않는다
+    expect(
+      buildEnergyAnomalyFlashInputs({ ok: true, anomalies: [facilityAnomaly({ occurredAt: "bad" })] }, NOW),
+    ).toEqual([]);
+    // 24시간 안이면 울린다
+    expect(
+      buildEnergyAnomalyFlashInputs(
+        { ok: true, anomalies: [facilityAnomaly({ occurredAt: "2026-12-19T07:00:00.000Z" })] },
+        NOW,
+      ),
+    ).toHaveLength(1);
+  });
 });
 
 describe("물리 신호 — 0~5km 천층 지진(USGS)", () => {

@@ -140,6 +140,7 @@ describe("GET /api/layers/energy-anomalies", () => {
     expect(Number.isFinite(Date.parse(body.receivedAt))).toBe(true);
     expect(body.earthquakesCount).toBe(4);
     expect(body.thermalAvailable).toBe(true);
+    expect((body as { shallowAvailable?: boolean }).shallowAvailable).toBe(true);
 
     // 경보 둘: 자포리자 원전 열점(critical) → 아브카이크 지진(warning)
     expect(body.anomalies).toHaveLength(2);
@@ -316,5 +317,29 @@ describe("GET /api/layers/energy-anomalies", () => {
     expect(body.anomalies).toHaveLength(1);
     expect(body.anomalies[0]!.kind).toBe("seismic");
     expect(body.majorQuakes).toHaveLength(2);
+  });
+
+  it("USGS 2.5 천층 피드만 실패하면 shallowAvailable:false — 빈 배열을 「0건」과 구분한다", async () => {
+    vi.stubGlobal("fetch", mockFetch({ m25: () => new Response("nope", { status: 503 }) }));
+    const { GET } = await import("./route");
+    const response = await GET();
+    const body = (await response.json()) as {
+      ok: boolean;
+      shallowAvailable: boolean;
+      shallowQuakes: unknown[];
+    };
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(body.shallowAvailable).toBe(false);
+    expect(body.shallowQuakes).toEqual([]);
+  });
+
+  it("receivedAt은 요청 시각이 아니라 캐시된 스냅샷 시각을 유지한다", async () => {
+    vi.stubGlobal("fetch", mockFetch({}));
+    const { GET } = await import("./route");
+    const first = (await (await GET()).json()) as { receivedAt: string };
+    await new Promise((r) => setTimeout(r, 5));
+    const second = (await (await GET()).json()) as { receivedAt: string; cached?: boolean };
+    expect(second.receivedAt).toBe(first.receivedAt);
   });
 });

@@ -117,6 +117,9 @@ export type KalshiSpreadMatch = {
   kalshiProbability: number;
   /** (Polymarket − Kalshi) × 100, 소수 첫째 자리 */
   spreadPp: number;
+  /** 이 짝을 계산한 두 스냅샷의 실제 수집 시각 (없으면 null) */
+  polymarketAsOf?: string | null;
+  kalshiAsOf?: string | null;
   url: string;
   /** 짝이 맞았다고 본 근거 — 화면 접힘/검증에 쓴다 */
   basis: {

@@ -36,6 +36,7 @@ const RRP_BODY = {
       { operationDate: "2026-12-17", operationType: "Reverse Repo", totalAmtAccepted: 19_502_000_000 },
       { operationDate: "2026-12-16", operationType: "Reverse Repo", totalAmtAccepted: 9_871_000_000 },
       { operationDate: "2026-12-10", operationType: "Reverse Repo", totalAmtAccepted: 2_645_000_000 },
+      { operationDate: "2026-12-09", operationType: "Reverse Repo", totalAmtAccepted: 2_000_000_000 },
     ],
   },
 };
@@ -96,7 +97,7 @@ describe("GET /api/dollar-liquidity", () => {
       tga: { value: number; change: number; weeklyChange: number };
       rrp: { value: number };
       sofr: { value: number };
-      net: { direction: string; weeklyDrainBn: number };
+      net: { direction: string; weeklyDrainBn: number; date?: string };
       sources: Array<{ id: string; ok: boolean }>;
     };
     expect(body.ok).toBe(true);
@@ -106,8 +107,10 @@ describe("GET /api/dollar-liquidity", () => {
     expect(body.tga.weeklyChange).toBe(101.374);
     expect(body.rrp.value).toBe(19.502);
     expect(body.sofr.value).toBe(4.17);
+    // 공통 영업일 12-16 정렬: TGA(-11.306 + 101.374) · RRP(+7.226 + 7.871)
+    expect(body.net.date).toBe("2026-12-16");
     expect(body.net.direction).toBe("drain");
-    expect(body.net.weeklyDrainBn).toBe(118.231);
+    expect(body.net.weeklyDrainBn).toBe(109.245);
     expect(body.sources.every((s) => s.ok)).toBe(true);
   });
 

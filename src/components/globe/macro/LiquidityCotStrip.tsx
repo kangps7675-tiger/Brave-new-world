@@ -247,12 +247,23 @@ function LiquidityBlock({
           en={en}
         />
       </div>
-      <div className="mt-1 border-t border-cv-termLine/20 pt-1" data-liquidity-net data-direction={direction ?? "none"}>
+      <div className="mt-1 border-t border-cv-termLine/20 pt-1" data-liquidity-net data-direction={direction ?? "none"} data-net-date={net.date ?? ""}>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className={DESK_LABEL}>{en ? "Net liquidity · weekly" : "주간 순유동성 방향"}</span>
+          <span className={DESK_LABEL}>
+            {en ? "Net liquidity · weekly" : "주간 순유동성 방향"}
+            {net.ok && net.date ? (
+              <span className="ml-1 font-mono text-micro font-normal text-cv-termMuted" data-liquidity-net-date>
+                {en ? `· as of ${net.date}` : `· ${net.date} 기준`}
+              </span>
+            ) : null}
+          </span>
           {net.ok && direction && net.weeklyDrainBn != null ? (
             <span className={`${DESK_NUM} ml-auto text-meta font-semibold ${DIRECTION_TONE[direction]}`}>
               {en ? DIRECTION_LABEL[direction].en : DIRECTION_LABEL[direction].ko} {formatSignedUsdBn(net.weeklyDrainBn)}
+            </span>
+          ) : net.reason === "date_mismatch" ? (
+            <span className="ml-auto font-mono text-micro text-cv-termMuted" data-liquidity-net-mismatch>
+              {en ? "TGA·ON RRP common date missing — not summed" : "TGA·ON RRP 공통 기준일 없음 — 합산 안 함"}
             </span>
           ) : (
             <span className="ml-auto font-mono text-micro text-cv-termMuted">
@@ -460,7 +471,7 @@ export function LiquidityCotBody({
   const summary: string[] = [];
   if (showNet && net?.direction && net.weeklyDrainBn != null) {
     const dir = en ? DIRECTION_LABEL[net.direction].en : DIRECTION_LABEL[net.direction].ko;
-    summary.push(`${dir} ${formatSignedUsdBn(net.weeklyDrainBn)}`);
+    summary.push(`${dir} ${formatSignedUsdBn(net.weeklyDrainBn)}${net.date ? (en ? ` (as of ${net.date})` : ` (${net.date} 기준)`) : ""}`);
   } else if (!loading && !liqOk) {
     summary.push(en ? "liquidity n/a" : "유동성 자료 없음");
   } else if (!loading && !showNet) {

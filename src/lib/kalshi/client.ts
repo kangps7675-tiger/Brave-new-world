@@ -19,7 +19,9 @@ import type { KalshiV2Event } from "@/lib/kalshi/parse";
 const KALSHI_BASE = "https://api.elections.kalshi.com";
 const KALSHI_UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
 const TTL_MS = 10 * 60_000;
-const CACHE_KEY = "kalshi:events:v1";
+const CACHE_KEY = "kalshi:events:v2";
+
+type CachedKalshiEvents = { events: KalshiV2Event[]; fetchedAt: string };
 
 /** 갈래별로 몇 쪽까지 볼지. Politics는 사건이 많아 두 쪽까지 본다 */
 const DISCOVERY_CATEGORIES: ReadonlyArray<{ category: string; pages: number }> = [
@@ -126,44 +128,59 @@ async function fetchEvents(v2Tickers: string[]): Promise<KalshiV2Event[] | null>
   return out;
 }
 
-let lastGood: KalshiV2Event[] | null = null;
+let lastGood: CachedKalshiEvents | null = null;
 
 /**
  * 지정학·거시 Kalshi 사건을 받아 둔다.
  * `source`는 live(방금 받음) / cache(10분 안) / stale(마지막으로 받아 둔 것).
+ * `fetchedAt`은 실제로 상류에서 받아 둔 시각이다(요청 시각으로 덮지 않는다).
  */
 export async function loadKalshiEvents(): Promise<{
   events: KalshiV2Event[];
   source: "live" | "cache" | "stale" | "error";
   notes: string[];
+  fetchedAt: string | null;
 }> {
-  const hit = getCached<KalshiV2Event[]>(CACHE_KEY);
-  if (hit) return { events: hit, source: "cache", notes: [] };
+  const hit = getCached<CachedKalshiEvents>(CACHE_KEY);
+  if (hit && Array.isArray(hit.events)) {
+    return { events: hit.events, source: "cache", notes: [], fetchedAt: hit.fetchedAt ?? null };
+  }
 
   const notes: string[] = [];
   const rows = await loadBrowseRows();
   if (rows.length === 0) {
-    if (lastGood && lastGood.length > 0) {
-      return { events: lastGood, source: "stale", notes: ["Kalshi 목록을 받지 못해 마지막으로 받아 둔 사건을 보여 줍니다."] };
+    if (lastGood && lastGood.events.length > 0) {
+      return {
+        events: lastGood.events,
+        source: "stale",
+        notes: ["Kalshi 목록을 받지 못해 마지막으로 받아 둔 사건을 보여 줍니다."],
+        fetchedAt: lastGood.fetchedAt,
+      };
     }
-    return { events: [], source: "error", notes: ["Kalshi 목록을 받지 못했습니다."] };
+    return { events: [], source: "error", notes: ["Kalshi 목록을 받지 못했습니다."], fetchedAt: null };
   }
 
   const tickers = selectEventTickers(rows);
   if (tickers.length === 0) {
     notes.push("Kalshi에서 지정학·거시로 볼 만한 사건을 찾지 못했습니다.");
-    return { events: [], source: "error", notes };
+    return { events: [], source: "error", notes, fetchedAt: null };
   }
 
   const events = await fetchEvents(tickers);
   if (!events || events.length === 0) {
-    if (lastGood && lastGood.length > 0) {
-      return { events: lastGood, source: "stale", notes: ["Kalshi 마켓 응답이 없어 마지막으로 받아 둔 사건을 보여 줍니다."] };
+    if (lastGood && lastGood.events.length > 0) {
+      return {
+        events: lastGood.events,
+        source: "stale",
+        notes: ["Kalshi 마켓 응답이 없어 마지막으로 받아 둔 사건을 보여 줍니다."],
+        fetchedAt: lastGood.fetchedAt,
+      };
     }
-    return { events: [], source: "error", notes: ["Kalshi 마켓을 받지 못했습니다."] };
+    return { events: [], source: "error", notes: ["Kalshi 마켓을 받지 못했습니다."], fetchedAt: null };
   }
 
-  setCached(CACHE_KEY, events, TTL_MS);
-  lastGood = events;
-  return { events, source: "live", notes };
+  const fetchedAt = new Date().toISOString();
+  setCached(CACHE_KEY, { events, fetchedAt }, TTL_MS);
+  lastGood = { events, fetchedAt };
+  return { events, source: "live", notes, fetchedAt };
 }

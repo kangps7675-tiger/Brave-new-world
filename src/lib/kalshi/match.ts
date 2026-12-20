@@ -284,6 +284,7 @@ export type PolymarketMatchInput = {
 export function matchPolymarketToKalshi(
   polymarketMarkets: PolymarketMatchInput[],
   events: KalshiV2Event[],
+  snapshot?: { polymarketAsOf?: string | null; kalshiAsOf?: string | null },
 ): KalshiSpreadMatch[] {
   const candidates = spreadCandidates(events);
   if (candidates.length === 0) return [];
@@ -323,6 +324,8 @@ export function matchPolymarketToKalshi(
       kalshiCloseTime: hit.candidate.closeTime,
       kalshiProbability: hit.candidate.probability,
       spreadPp: spreadPoints(pm.probability, hit.candidate.probability),
+      polymarketAsOf: snapshot?.polymarketAsOf ?? null,
+      kalshiAsOf: snapshot?.kalshiAsOf ?? null,
       url: hit.candidate.url,
       basis: {
         similarity: Number(hit.similarity.toFixed(2)),

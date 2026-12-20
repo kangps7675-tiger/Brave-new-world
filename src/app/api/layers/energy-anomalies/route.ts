@@ -43,6 +43,8 @@ type Snapshot = {
   majorQuakes: MajorQuake[];
   /** 0~5km 천층 지진 후보 — 물리 신호 속보(USGS)가 쓴다 */
   shallowQuakes: UsgsQuake[];
+  /** USGS 2.5 천층 피드를 받았는가 — false면 빈 배열은 「0건」이 아니라 「미확인」 */
+  shallowAvailable: boolean;
   thermalAvailable: boolean;
 };
 
@@ -105,22 +107,25 @@ async function loadSnapshot(): Promise<Snapshot> {
     anomalies,
     majorQuakes: buildMajorQuakes(quakes),
     shallowQuakes: shallowSource ? selectShallowQuakes(shallowSource) : [],
+    shallowAvailable: shallowSource !== null,
     thermalAvailable: firmsCsv !== null,
   };
 }
 
 export async function GET() {
   try {
-    const { data } = await cachedFetchJson(CACHE_KEY, CACHE_TTL_MS, loadSnapshot);
+    const { data, fetchedAt } = await cachedFetchJson(CACHE_KEY, CACHE_TTL_MS, loadSnapshot);
     return NextResponse.json(
       {
         ok: true,
-        receivedAt: new Date().toISOString(),
+        // 캐시 히트여도 요청 시각이 아니라 실제로 스냅샷을 받아 둔 시각을 내려준다
+        receivedAt: fetchedAt,
         source: ENERGY_ANOMALY_SOURCE,
         earthquakesCount: data.earthquakesCount,
         anomalies: data.anomalies,
         majorQuakes: data.majorQuakes,
         shallowQuakes: data.shallowQuakes,
+        shallowAvailable: data.shallowAvailable,
         thermalAvailable: data.thermalAvailable,
       },
       { headers: LAYER_CACHE_HEADERS },
@@ -135,6 +140,7 @@ export async function GET() {
         anomalies: [] as EnergyAnomaly[],
         majorQuakes: [] as MajorQuake[],
         shallowQuakes: [] as UsgsQuake[],
+        shallowAvailable: false,
         thermalAvailable: false,
       },
       { headers: NO_STORE_HEADERS },

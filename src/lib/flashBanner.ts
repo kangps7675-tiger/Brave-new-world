@@ -18,6 +18,7 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { FlashMarketMove } from "@/lib/flashAlert";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
+import { formatUtcShort } from "@/lib/feedFreshness";
 import { bestMarketForNewsText, issueMatchOf, prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { relativeTime } from "@/lib/polymarket/spikeTrigger";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
@@ -92,7 +93,10 @@ export function formatMarketQuote(move: FlashMarketMove): string {
   if (move.probability != null) parts.push(formatProbabilityPercent(move.probability));
   if (move.change != null) parts.push(formatChangePoints(move.change));
   const tail = parts.join(" · ");
-  return tail ? `'${move.question}' ${tail}` : `'${move.question}'`;
+  const asOf = move.asOf ? formatUtcShort(move.asOf) : null;
+  const asOfText = asOf ? `기준 ${asOf}` : null;
+  const quote = [tail, asOfText].filter(Boolean).join(" · ");
+  return quote ? `'${move.question}' ${quote}` : `'${move.question}'`;
 }
 
 /**
