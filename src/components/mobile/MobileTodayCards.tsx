@@ -24,6 +24,7 @@ import { MobileVerdictBadge } from "@/components/mobile/MobileVerdictBadge";
 import type { MobileCardPhoto as CardPhoto } from "@/lib/mobileFeed/cardPhoto";
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import type { EscalationAssessment } from "@/lib/intel/escalationAssessment";
+import { summaryRepeatsTitle } from "@/lib/mobileApp/todayCards";
 
 const PAPER = "#F5EFE4";
 const CARD = "#FBF6EA";
@@ -184,11 +185,13 @@ export function MobileTodayCards({
           const width = el.clientWidth || 1;
           setPage(Math.round(el.scrollLeft / width));
         }}
-        className="mt-1.5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-1"
+        className="mt-1.5 flex snap-x snap-mandatory items-start gap-2 overflow-x-auto px-3 pb-1"
       >
         {rows.map((row, index) => {
           const watched = Boolean(watch[row.id]);
           const hint = verdictEvidenceHint(row, en);
+          /** 제목과 사실상 같은 문장이면 요약을 다시 찍지 않는다(2026-12-20) */
+          const summary = row.summary && !summaryRepeatsTitle(row.title, row.summary) ? row.summary : null;
           const status = evidenceStatusOf(row.verdict);
           const photo = photos?.get(row.id) ?? null;
           const intel = intelById?.get(row.id) ?? null;
@@ -217,8 +220,9 @@ export function MobileTodayCards({
                   }
                 >
                   {photo ? <MobileCardPhoto photo={photo} en={en} ratio="wide" /> : null}
-                  <span className={`block px-3 ${photo ? "pt-2" : "pt-2 pr-9"}`}>
-                    <span className="flex items-center gap-1.5">
+                  <span className={`block px-3 ${photo ? "pt-2" : "pt-2 pr-11"}`}>
+                    {/* 배지 줄 — 판정 배지와 축 배지만. 위치·순번은 빼서 좁은 폭에서 한눈에 읽히게(2026-12-20) */}
+                    <span className="flex flex-wrap items-center gap-1.5">
                       <MobileVerdictBadge
                         verdict={row.verdict}
                         count={row.sourceCount}
@@ -226,9 +230,6 @@ export function MobileTodayCards({
                         place="today"
                       />
                       {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
-                      <span className="min-w-0 truncate text-micro" style={{ color: MUTED }}>
-                        {row.place}
-                      </span>
                       <span className="ml-auto shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
                         {index + 1}/{rows.length}
                       </span>
@@ -236,9 +237,9 @@ export function MobileTodayCards({
                     <span className="mt-1.5 block line-clamp-2 text-caption font-bold leading-snug">
                       {row.title}
                     </span>
-                    {row.summary ? (
+                    {summary ? (
                       <span className="mt-1 block line-clamp-2 text-micro leading-relaxed" style={{ color: BODY }}>
-                        {row.summary}
+                        {summary}
                       </span>
                     ) : null}
                     <span
@@ -281,7 +282,7 @@ export function MobileTodayCards({
                       : "이 사건 지켜보기"
                 }
                 data-mobile-today-watch={row.id}
-                className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-sm border text-caption"
+                className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-sm border text-caption"
                 style={{
                   borderColor: watched ? INK : RULE,
                   background: watched ? INK : "rgba(245,239,228,0.94)",

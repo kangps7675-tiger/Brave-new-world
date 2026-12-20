@@ -100,6 +100,22 @@ export function MobileSignalStripView({
   const bgpLine = bgp.kind === "ok" ? bgpHeadline(bgp.payload, en) : null;
   const latest = tier1[0] ?? null;
 
+  /**
+   * 기본은 두 줄만 보이고 나머지는 「더 보기」로 접는다(2026-12-20).
+   * 접힌 줄도 HTML에는 남겨 둔다(검사·스크린리더가 줄 목록을 그대로 읽는다) — 화면에서만 display:none.
+   */
+  const [expanded, setExpanded] = useState(false);
+  const presentKeys: string[] = [];
+  if (tier1.length > 0) presentKeys.push("a4");
+  if (energyLine) presentKeys.push("energy");
+  if (bgpLine) presentKeys.push("bgp");
+  presentKeys.push("filings", "thinktank", "alliednuclear");
+  if (capex.length > 0) presentKeys.push("capex");
+  const previewCount = 2;
+  const shownCount = expanded ? presentKeys.length : Math.min(previewCount, presentKeys.length);
+  const rowDisplay = (key: string): "flex" | "none" =>
+    presentKeys.indexOf(key) < shownCount ? "flex" : "none";
+
   const rowButton =
     "flex w-full items-baseline gap-2 border-t px-3 py-1.5 text-left transition-colors active:bg-[#EDE4D2] motion-reduce:transition-none";
 
@@ -110,7 +126,7 @@ export function MobileSignalStripView({
           type="button"
           onClick={onOpenA4}
           className={rowButton}
-          style={{ borderColor: RULE }}
+          style={{ borderColor: RULE, display: rowDisplay("a4") }}
           data-mobile-signal="official-a4"
           aria-label={
             en
@@ -150,7 +166,7 @@ export function MobileSignalStripView({
           type="button"
           onClick={() => onOpenSheet("energy")}
           className={rowButton}
-          style={{ borderColor: RULE }}
+          style={{ borderColor: RULE, display: rowDisplay("energy") }}
           data-mobile-signal="energy"
         >
           <span className="min-w-0 flex-1">
@@ -183,7 +199,7 @@ export function MobileSignalStripView({
           type="button"
           onClick={() => onOpenSheet("bgp")}
           className={rowButton}
-          style={{ borderColor: RULE }}
+          style={{ borderColor: RULE, display: rowDisplay("bgp") }}
           data-mobile-signal="bgp"
         >
           <span className="min-w-0 flex-1">
@@ -206,7 +222,7 @@ export function MobileSignalStripView({
         type="button"
         onClick={() => onOpenSheet("filings")}
         className={rowButton}
-        style={{ borderColor: RULE }}
+        style={{ borderColor: RULE, display: rowDisplay("filings") }}
         data-mobile-signal="filings"
       >
         <span className="min-w-0 flex-1">
@@ -230,7 +246,7 @@ export function MobileSignalStripView({
         type="button"
         onClick={() => onOpenSheet("thinktank")}
         className={rowButton}
-        style={{ borderColor: RULE }}
+        style={{ borderColor: RULE, display: rowDisplay("thinktank") }}
         data-mobile-signal="thinktank"
       >
         <span className="min-w-0 flex-1">
@@ -254,7 +270,7 @@ export function MobileSignalStripView({
         type="button"
         onClick={() => onOpenSheet("alliednuclear")}
         className={rowButton}
-        style={{ borderColor: RULE }}
+        style={{ borderColor: RULE, display: rowDisplay("alliednuclear") }}
         data-mobile-signal="alliednuclear"
       >
         <span className="min-w-0 flex-1">
@@ -275,7 +291,7 @@ export function MobileSignalStripView({
       </button>
 
       {capex.length > 0 ? (
-        <ul className="border-t" style={{ borderColor: RULE }} data-mobile-signal-capex-list>
+        <ul className="border-t" style={{ borderColor: RULE, display: rowDisplay("capex") }} data-mobile-signal-capex-list>
           {capex.map((signal) => (
             <li key={signal.id}>
               <button
@@ -305,6 +321,25 @@ export function MobileSignalStripView({
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {presentKeys.length > previewCount ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          data-mobile-signal-more-toggle
+          className="flex w-full items-center justify-center gap-1 border-t px-3 py-1.5 text-meta font-semibold"
+          style={{ borderColor: RULE, color: INK }}
+        >
+          {expanded
+            ? en
+              ? "Show less ▴"
+              : "접기 ▴"
+            : en
+              ? `More ${presentKeys.length - previewCount} ▾`
+              : `더 보기 ${presentKeys.length - previewCount}건 ▾`}
+        </button>
       ) : null}
     </div>
   );

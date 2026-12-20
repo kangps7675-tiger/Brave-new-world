@@ -32,6 +32,7 @@ import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { pickTodayCards } from "@/lib/mobileApp/todayCards";
 import { mobileCardPhotos } from "@/lib/mobileFeed/cardPhoto";
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
+import type { FrontChipId } from "@/lib/mobileApp/frontChips";
 import { watchChanges } from "@/lib/mobileApp/watchlist";
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import {
@@ -129,6 +130,8 @@ export function MobileHomeView({
   const [dataAt, setDataAt] = useState<number | null>(null);
   /** 사건 탭의 정보 브리핑 판. 속보 목록이 밀리지 않게 접어 두고 요약 바를 눌러 연다 */
   const [briefingOpen, setBriefingOpen] = useState(false);
+  /** 사건 탭의 전선 칩을 눌러 지도 칸에 들어올 때 먼저 볼 해역(2026-12-20) */
+  const [mapFront, setMapFront] = useState<FrontChipId | null>(null);
   useEffect(() => {
     if (mapItems.length > 0) setDataAt(Date.now());
   }, [mapItems]);
@@ -289,7 +292,10 @@ export function MobileHomeView({
               en={en}
               loading={loading}
               onOpen={onOpenCase}
-              onOpenMap={() => onTabChange("map")}
+              onOpenMap={(front) => {
+                setMapFront(front ?? null);
+                onTabChange("map");
+              }}
             />
             {/*
               상황 한 덩어리(2026-12-12): 요약 바, 지난 확인 이후 변화, 누르면 열리는 정보 브리핑 판.
@@ -303,6 +309,7 @@ export function MobileHomeView({
                 expanded={briefingOpen}
                 onToggle={() => setBriefingOpen((v) => !v)}
                 controlsId="mobile-intel-briefing"
+                stacked
               />
               <MobileNewSince
                 items={mapItems}
@@ -380,7 +387,14 @@ export function MobileHomeView({
         ) : null}
 
         {tab === "map" ? (
-          <MobileMapTab items={mapItems} focusId={focusCaseId} signalFocus={signalFocus} onOpen={onOpenCase} en={en} />
+          <MobileMapTab
+            items={mapItems}
+            focusId={focusCaseId}
+            signalFocus={signalFocus}
+            initialChip={mapFront}
+            onOpen={onOpenCase}
+            en={en}
+          />
         ) : null}
 
         {tab === "country" ? <MobileCountryTab en={en} /> : null}
@@ -399,7 +413,11 @@ export function MobileHomeView({
 
       <MobileAppTabBar
         tab={tab}
-        onTabChange={onTabChange}
+        onTabChange={(next) => {
+          // 하단 탭으로 지도 칸에 들어오면 전선 선택은 초기화한다
+          if (next === "map") setMapFront(null);
+          onTabChange(next);
+        }}
         en={en}
         moreBadge={newDocs.length}
         eventsBadge={watchAlerts.length}
@@ -431,7 +449,7 @@ export function MobileHomeView({
           backLabel={en ? "More" : "더보기"}
           onBack={() => setSub(null)}
         >
-          <div className="h-full overflow-y-auto px-3 pb-4 pt-2">
+          <div className="mobile-war-paper h-full overflow-y-auto px-3 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] pt-2">
             <div className="space-y-3">{warFlows}</div>
           </div>
         </MobileSubScreen>
@@ -451,6 +469,7 @@ export function MobileHomeView({
               newsPool={newsPool}
               onBack={() => setSub(null)}
               backLabel={en ? "← Back to More" : "← 더보기로 돌아가기"}
+              hideRootBack
             />
           </div>
         </MobileSubScreen>

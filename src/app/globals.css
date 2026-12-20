@@ -255,6 +255,32 @@ html[data-device="phone"] {
   --tap-target-min: 44px;
   --intel-sidebar-width: 340px;
   --chrome-right-dock-inset: 0px;
+  /* 2026-12-20 모바일 UI 대청소 — 폰에서 11px 깨알 글씨 남발을 걷어낸다.
+     최소 12px(micro), 라벨 13px(meta), 보조 14px(caption). 본문(body)은 14px 그대로. */
+  --fs-micro: 12px;
+  --fs-meta: 13px;
+  --fs-caption: 14px;
+  --lh-micro: 1.4;
+}
+
+/* 전선 상황판(폰) — 검은 터미널 부품(헌법·분기점)을 종이 결로 다시 칠한다(2026-12-20).
+   컴포넌트는 cv-term 토큰을 쓰므로 토큰만 종이 색으로 바꿔 끼우면 된다. */
+.mobile-war-paper {
+  --cv-term-bg: 245 239 228; /* #F5EFE4 종이 */
+  --cv-term-panel: 251 246 234; /* #FBF6EA 카드 */
+  --cv-term-raised: 237 228 210; /* #EDE4D2 */
+  --cv-term-line: 221 212 195; /* #DDD4C3 괘선 */
+  --cv-term-text: 20 19 16; /* #141310 잉크 */
+  --cv-term-text-2: 58 51 39; /* #3A3327 본문 */
+  --cv-term-text-3: 91 79 61; /* #5B4F3D 보조 */
+  --cv-term-muted: 91 79 61;
+  --cv-amber: 138 90 18; /* #8A5A12 강조 */
+  --cv-amber-text: 138 90 18;
+  --cv-focus: 20 19 16;
+}
+.mobile-war-paper section {
+  max-width: none;
+  box-shadow: none;
 }
 
 /**

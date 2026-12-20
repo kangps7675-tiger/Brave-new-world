@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
@@ -1021,6 +1021,25 @@ export function CrinkWatchWindow({
   useEffect(() => {
     if (!open) setFocus(null);
   }, [open]);
+
+  /** 탭 줄 오른쪽 페이드 — 아직 오른쪽에 더 볼 탭이 있을 때만 띄운다(2026-12-20) */
+  const tabsRef = useRef<HTMLElement | null>(null);
+  const [tabsMoreRight, setTabsMoreRight] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const el = tabsRef.current;
+    if (!el) return undefined;
+    const sync = () => {
+      setTabsMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    };
+    sync();
+    el.addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("resize", sync);
+    return () => {
+      el.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, [open, tab, focus, lang]);
 
   const board = useMemo(
     () => buildCrinkWatchBoard({ news: news ?? null, quakes: quakes ?? null, now }),
@@ -2323,7 +2342,7 @@ export function CrinkWatchWindow({
 
   const content = (
     <div
-      className={`fixed inset-0 flex items-stretch justify-center bg-black/80 p-1.5 sm:p-3 ${zc("gate")}`}
+      className={`fixed inset-0 flex items-stretch justify-center bg-black/80 p-0 md:p-3 ${zc("gate")}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -2336,7 +2355,11 @@ export function CrinkWatchWindow({
         aria-labelledby="crink-watch-title"
         tabIndex={-1}
         data-crink-watch
-        className="flex h-full max-h-[96dvh] w-full max-w-[94rem] flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_24px_64px_rgba(0,0,0,0.8)] outline-none"
+        style={{
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
+        className="flex h-full max-h-none w-full max-w-[94rem] flex-col overflow-hidden rounded-none border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_24px_64px_rgba(0,0,0,0.8)] outline-none md:max-h-[96dvh] md:rounded-[2px]"
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-cv-termLine bg-cv-termPanel px-3 py-2.5">
           <div className="flex min-w-0 items-start gap-2.5">
@@ -2381,19 +2404,25 @@ export function CrinkWatchWindow({
               type="button"
               data-crink-close
               onClick={onClose}
-              aria-label={en ? "Close Situation Room (Esc)" : "상황실 창 닫기 (Esc)"}
-              className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termText transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+              aria-label={en ? "Close Situation Room" : "상황실 창 닫기"}
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termText transition hover:border-cv-amber/60 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
             >
-              ✕ ESC
+              <span aria-hidden>✕</span>
+              {/* 키보드가 없는 폰에는 ESC 안내를 띄우지 않는다 */}
+              <span aria-hidden data-crink-esc-hint className="hidden md:inline">
+                ESC
+              </span>
             </button>
           </div>
         </header>
 
+        <div className="relative shrink-0">
         <nav
+          ref={tabsRef}
           role="tablist"
           aria-label={en ? "Situation Room sections" : "상황실 구획"}
           data-crink-tabs
-          className="flex shrink-0 items-stretch overflow-x-auto border-b border-cv-termLine bg-cv-termPanel px-2"
+          className="flex items-stretch overflow-x-auto border-b border-cv-termLine bg-cv-termPanel px-2 pr-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((t) => {
             const on = !focus && tab === t.id;
@@ -2420,8 +2449,20 @@ export function CrinkWatchWindow({
             );
           })}
         </nav>
+        {/* 오른쪽에 아직 탭이 더 있다는 표시 — 6~7번째 탭이 잘려 보이지 않던 문제(2026-12-20) */}
+        {tabsMoreRight ? (
+          <span
+            aria-hidden
+            data-crink-tabs-fade
+            className="pointer-events-none absolute inset-y-0 right-0 w-9 border-b border-cv-termLine bg-gradient-to-l from-cv-termPanel via-cv-termPanel/90 to-transparent"
+          />
+        ) : null}
+        </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto" data-crink-body>
+        <div
+          className="min-h-0 flex-1 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0"
+          data-crink-body
+        >
           {body}
         </div>
       </div>

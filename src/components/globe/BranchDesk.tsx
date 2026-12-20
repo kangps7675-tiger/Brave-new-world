@@ -96,6 +96,23 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
   const upcoming = selectedId ? nextBranch(selectedId, now) : null;
   const past = selectedId ? aftermathFor(selectedId, now) : [];
   const links = linksForItems(items, now);
+  /**
+   * 같은 문장을 두 번 찍지 않는다(2026-12-20). 분기점이 다른 두 기사가 같은 나라 문서와
+   * 겹치면 「이 기사는 그 나라 문서에 적힌 목표와 겹칩니다.」가 그대로 두 줄 나오던 문제.
+   * 나라가 같고 같은 종류의 연결이면 한 줄만 남긴다.
+   */
+  const linkRows = links
+    .map((link) => {
+      const linkedCard = initiativeById(link.countryId);
+      const goal = linkedCard ? goalOnCard(linkedCard, link.goalId) : null;
+      return {
+        link,
+        linkedCard,
+        goal,
+        key: goal ? `${link.countryId}:goal` : `${link.countryId}:${link.phase}`,
+      };
+    })
+    .filter((row, index, all) => all.findIndex((other) => other.key === row.key) === index);
   const toggle = (nextPanel: "card" | "after") => setPanel((value) => (value === nextPanel ? null : nextPanel));
 
   return (
@@ -136,13 +153,11 @@ export function BranchDesk({ lang, items, now = Date.now(), embedded = false }: 
             : after[0].checks.find((check) => check.status === "cited")?.claimKo || after[0].checks[0]?.promptKo}
         </p>
       ) : null}
-      {links.length > 0 ? (
+      {linkRows.length > 0 ? (
         <ul className="mt-1 grid gap-1 px-1">
-          {links.map((link) => {
-            const linkedCard = initiativeById(link.countryId);
-            const goal = linkedCard ? goalOnCard(linkedCard, link.goalId) : null;
+          {linkRows.map(({ link, linkedCard, goal, key }) => {
             return (
-              <li key={`${link.countryId}:${link.branchId}`} className="text-micro leading-snug">
+              <li key={key} className="text-micro leading-snug">
                 <button type="button" className="underline" onClick={() => { setCountryId(link.countryId); setPanel("card"); }}>
                   {en ? linkedCard?.countryEn : linkedCard?.countryKo}
                 </button>

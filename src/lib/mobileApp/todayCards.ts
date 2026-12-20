@@ -64,3 +64,21 @@ export function pickTodayCards(
 
   return picked;
 }
+
+/**
+ * 카드 요약이 제목과 사실상 같은 문장인지 — 같은 말을 두 번 찍지 않으려고 본다(2026-12-20).
+ *
+ * 속보 원문은 제목을 그대로 요약에 다시 넣는 경우가 많다("…공격했습니다…"가 두 줄로).
+ * 끝의 말줄임·마침표와 공백만 다른 경우, 또는 한쪽이 다른 쪽을 그대로 담고 있으면 같은 문장으로 본다.
+ */
+export function summaryRepeatsTitle(title: string, summary: string | null | undefined): boolean {
+  if (!summary) return false;
+  const norm = (value: string) => value.replace(/\s+/g, " ").replace(/[.…·\s]+$/g, "").trim().toLowerCase();
+  const t = norm(title);
+  const s = norm(summary);
+  if (!s) return true;
+  if (t === s) return true;
+  const shorter = Math.min(t.length, s.length);
+  if (shorter >= 12 && (t.includes(s) || s.includes(t))) return true;
+  return false;
+}

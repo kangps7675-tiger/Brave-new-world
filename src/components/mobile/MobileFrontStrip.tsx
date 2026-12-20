@@ -8,7 +8,7 @@ import {
   MOBILE_FRONT_VIEW_HEIGHT,
   MOBILE_FRONT_VIEW_WIDTH,
 } from "@/data/mobileFrontLand";
-import { FRONT_CHIPS } from "@/lib/mobileApp/frontChips";
+import { FRONT_CHIPS, type FrontChipId } from "@/lib/mobileApp/frontChips";
 import { haptic } from "@/lib/mobileApp/haptics";
 
 const PAPER = "#F5EFE4";
@@ -58,7 +58,11 @@ function project(lat: number, lng: number): { x: number; y: number } {
 }
 
 /**
- * 폰 첫 화면 맨 위의 전선 미니 지도.
+ * 폰 사건 탭 맨 위의 "지금 전선" — 기본은 두 줄 요약이다(2026-12-20).
+ *
+ * 전에 여기 있던 미니 지도(256px)는 지도 탭과 같은 것을 두 번 보여 주면서 첫 화면을
+ * 잡아먹었다. 이제 첫 화면에는 다섯 전선 칩과 「지도에서 보기 →」만 두고, 미니 지도는
+ * 건수 옆 화살표를 눌러야 펼쳐진다(기본 접힘).
  *
  * 타일도 지도 라이브러리도 받지 않는다. 땅 윤곽은 저장소에 미리 잘라 둔 SVG path 한 줄이고
  * (`src/data/mobileFrontLand.ts`), 점은 지금 들고 있는 사건 좌표를 그대로 옮겨 찍는다.
@@ -80,12 +84,14 @@ export function MobileFrontStrip({
   en: boolean;
   /** 점을 눌렀을 때 — 그 사건의 사건 파일 */
   onOpen: (id: string) => void;
-  /** 판을 눌렀을 때 — 지도 칸 */
-  onOpenMap: () => void;
+  /** 판이나 칩을 눌렀을 때 — 지도 칸. 전선 칩이면 그 해역을 가운데에 둔다 */
+  onOpenMap: (front?: FrontChipId) => void;
   /** 첫 속보를 기다리는 중 — 점이 비어 있는 것을 "사건 없음"으로 읽히게 두지 않는다 */
   loading?: boolean;
   now?: number;
 }) {
+  /** 미니 지도는 기본 접힘 — 첫 화면은 칩과 지도 링크만 보여 준다 */
+  const [mapOpen, setMapOpen] = useState(false);
   const [clock, setClock] = useState(() => nowProp ?? Date.now());
   useEffect(() => {
     if (nowProp != null) return;
@@ -120,45 +126,87 @@ export function MobileFrontStrip({
   }, [items, now]);
 
   const tappable = dots.filter((d) => d.strong).slice(0, TAPPABLE);
+  const countText =
+    loading && total === 0
+      ? en
+        ? "loading…"
+        : "불러오는 중…"
+      : total > 0
+        ? en
+          ? `${total} on the board${freshCount > 0 ? ` · ${freshCount} in 6h` : ""}`
+          : `사건 ${total}건${freshCount > 0 ? ` · 6시간 ${freshCount}건` : ""}`
+        : en
+          ? "no event placed yet"
+          : "올릴 사건 없음";
 
   return (
     <section
-      className="border-b px-3 pb-2 pt-2"
+      className="border-b px-3 pb-1.5 pt-1.5"
       style={{ borderColor: RULE, background: PAPER }}
       aria-label={en ? "Fronts right now" : "지금 전선"}
       data-mobile-front-strip
     >
-      <div className="flex items-baseline gap-2">
-        <h2 className="text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+      <div className="flex items-center gap-2">
+        <h2 className="shrink-0 text-meta font-bold uppercase tracking-wider" style={{ color: MUTED }}>
           {en ? "Fronts right now" : "지금 전선"}
         </h2>
-        <span className="min-w-0 truncate text-micro tabular-nums" style={{ color: MUTED }} data-mobile-front-count>
-          {loading && total === 0
-            ? en
-              ? "loading…"
-              : "불러오는 중…"
-            : total > 0
-              ? en
-                ? `${total} on the board${freshCount > 0 ? ` · ${freshCount} in 6h` : ""}`
-                : `사건 ${total}건${freshCount > 0 ? ` · 6시간 ${freshCount}건` : ""}`
-              : en
-                ? "no event placed yet"
-                : "올릴 사건 없음"}
-        </span>
+        <button
+          type="button"
+          onClick={() => {
+            haptic("tap");
+            setMapOpen((v) => !v);
+          }}
+          aria-expanded={mapOpen}
+          aria-controls="mobile-front-mini-map"
+          aria-label={en ? "Show the mini map" : "미니 지도 펼치기"}
+          data-mobile-front-count
+          data-mobile-front-map-toggle
+          className="flex min-h-[44px] min-w-0 items-center gap-1 text-left text-meta tabular-nums"
+          style={{ color: MUTED }}
+        >
+          <span className="min-w-0 truncate">{countText}</span>
+          <span aria-hidden className="shrink-0 text-micro">
+            {mapOpen ? "▴" : "▾"}
+          </span>
+        </button>
         <button
           type="button"
           onClick={() => {
             haptic("front");
             onOpenMap();
           }}
-          className="ml-auto shrink-0 rounded-sm border px-1.5 py-0.5 text-micro font-semibold"
+          className="ml-auto flex min-h-[44px] shrink-0 items-center rounded-sm border px-2.5 text-meta font-semibold"
           style={{ borderColor: INK, color: INK }}
           data-mobile-front-open-map
         >
-          {en ? "Map →" : "지도 열기 →"}
+          {en ? "Map →" : "지도에서 보기 →"}
         </button>
       </div>
 
+      <div
+        role="group"
+        aria-label={en ? "Jump to a front on the map" : "지도에서 전선 보기"}
+        className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+        data-mobile-front-chips
+      >
+        {FRONT_CHIPS.map((front) => (
+          <button
+            key={front.id}
+            type="button"
+            onClick={() => {
+              haptic("front");
+              onOpenMap(front.id);
+            }}
+            data-mobile-front-chip={front.id}
+            className="flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 text-micro font-semibold"
+            style={{ borderColor: RULE, color: INK }}
+          >
+            {en ? front.labelEn : front.labelKo}
+          </button>
+        ))}
+      </div>
+
+      <div id="mobile-front-mini-map" hidden={!mapOpen}>
       <div
         className="relative mt-1.5 overflow-hidden rounded-sm border"
         style={{ borderColor: "#0A1219", background: SEA }}
@@ -233,7 +281,7 @@ export function MobileFrontStrip({
             }}
             aria-label={en ? `Open case file: ${dot.title}` : `사건 파일 열기: ${dot.title}`}
             data-mobile-front-dot={dot.id}
-            className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+            className="absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
             style={{ left: `${dot.x}%`, top: `${dot.y}%` }}
           >
             <span className="relative flex h-3 w-3 items-center justify-center">
@@ -267,6 +315,7 @@ export function MobileFrontStrip({
           ? "Dots are reported events at approximate positions. Tap one to open its case file."
           : "점은 보도된 사건의 대략 위치입니다. 점을 누르면 그 사건 파일이 열립니다."}
       </p>
+      </div>
     </section>
   );
 }

@@ -162,17 +162,27 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
 
   return (
     <section
-      className="pointer-events-auto w-full max-w-3xl rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
+      className="pointer-events-auto w-full max-w-3xl rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 text-cv-termText"
       aria-label={en ? "Constitutions" : "헌법"}
       data-major-schedules
     >
+      {/* 접힌 한 줄 — 제목만 있는 빈 껍데기 상자로 보이지 않게 설명과 화살표를 붙인다(2026-12-20) */}
       <button
         type="button"
-        className="px-1 text-left text-micro underline"
+        className="flex min-h-[44px] w-full items-center gap-2 text-left"
         aria-expanded={lawsOpen}
         onClick={() => setLawsOpen((value) => !value)}
+        data-major-schedules-toggle
       >
-        {lawsOpen ? (en ? "Close constitutions" : "헌법 닫기") : en ? "Constitutions" : "헌법"}
+        <span className="shrink-0 text-meta font-bold" style={{ color: "rgb(var(--cv-term-text))" }}>
+          {en ? "Constitutions" : "헌법"}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-micro text-cv-termMuted">
+          {en ? "Official texts of major countries" : "주요 나라 헌법 원문 보기"}
+        </span>
+        <span aria-hidden className="shrink-0 text-micro text-cv-termMuted">
+          {lawsOpen ? "▴" : "▾"}
+        </span>
       </button>
       {lawsOpen ? <ConstitutionList en={en} /> : null}
     </section>

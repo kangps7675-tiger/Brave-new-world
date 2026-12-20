@@ -13,6 +13,7 @@ import {
   mobileMoreLinkLabel,
   mobileMoreLinkNote,
 } from "@/lib/mobileApp/tabs";
+import { GLOSSARY_TERMS } from "@/lib/mobileApp/glossary";
 import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
 import { MobileGlossaryBar } from "@/components/mobile/MobileGlossaryBar";
 import { MobileGlossarySheet } from "@/components/mobile/MobileGlossarySheet";
@@ -38,6 +39,19 @@ function day(publishedAt: string | null): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** 접이식 구획의 화살표 — 열림 상태는 <details open>을 CSS group-open으로 따라간다 */
+function FoldHint({ en }: { en: boolean }) {
+  return (
+    <span className="ml-auto flex shrink-0 items-center gap-1 text-micro font-semibold" style={{ color: INK }}>
+      <span className="group-open:hidden">{en ? "Open" : "펼치기"}</span>
+      <span className="hidden group-open:inline">{en ? "Close" : "접기"}</span>
+      <span aria-hidden className="inline-block transition-transform group-open:rotate-180 motion-reduce:transition-none">
+        ▾
+      </span>
+    </span>
+  );
+}
+
 export type MobileMoreSub = "markets" | "war" | `doc:${string}`;
 
 export type MobileMoreTabProps = {
@@ -45,7 +59,7 @@ export type MobileMoreTabProps = {
   /** 새로 올라온 공식 문서·성명 */
   docs: readonly PolledDoc[];
   onOpenSub: (sub: MobileMoreSub) => void;
-  /** 언어 전환 — 지금 언어의 반대로 */
+  /** 언어 전환 — 지금 언어의 반대 */
   onLanguageToggle: () => void;
   /** 전선 상황판(헌법·가닥·시나리오)을 열 수 있는지 */
   hasWarFlows: boolean;
@@ -88,7 +102,7 @@ function RowButton({
       </span>
     </>
   );
-  const cls = "flex w-full items-center gap-2 px-3 py-2.5 text-left";
+  const cls = "flex min-h-[44px] w-full items-center gap-2 px-3 py-2.5 text-left";
   if (href) {
     return (
       <Link href={href} className={cls} style={{ color: INK }}>
@@ -105,8 +119,11 @@ function RowButton({
 
 /**
  * 더보기 칸 — 폰에서도 데스크톱의 나머지 화면으로 갈 수 있는 입구.
- * 새 공식 문서·성명을 먼저 놓고, 증시·물류와 전선 상황판은 앱 안에서 열며,
- * 나머지 네 화면(해협·타격·미사일·기사 확인)은 그 페이지로 보낸다.
+ *
+ * 2026-12-20 대청소: 메뉴를 맨 위로 올렸다. 예전에는 메일 신청 카드(473px)와 용어 사전(213px),
+ * 공식 문서 12건(1,277px)이 먼저 쏟아져 「앱 안에서」 메뉴가 스크롤 75%(y≈1,987px) 아래에 묻혔다.
+ * 이제 첫 화면은 메뉴(상황실 · 증시·물류 · 전선 상황판 · 다른 화면 · 설정)만 깔끔히 보여 주고,
+ * 메일 신청·용어 사전·새 공식 문서는 접힌 한 줄로 두어 누를 때만 펼쳐진다.
  * 랜딩(`/landing`)으로 나가는「나가기」는 2026-12-10에 걷어냈다 — 폰의 첫 화면이 곧 앱이라
  * 나갈 곳이 없고, 나가기를 누르면 돌아올 길도 마땅찮았다.
  */
@@ -128,84 +145,12 @@ export function MobileMoreTab({
   });
 
   return (
-    <div className="h-full overflow-y-auto pb-5" data-mobile-more-tab>
-      <MobileEmailSignup en={en} />
-
-      <section className="border-b" style={{ borderColor: RULE }} data-mobile-glossary-section>
-        <MobileGlossaryBar en={en} onOpenAll={() => setGlossaryOpen(true)} />
-      </section>
-
-      <MobileGlossarySheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} en={en} />
-
-      <section className="border-b" style={{ borderColor: RULE }}>
-        <div className="flex items-baseline gap-2 px-3 pb-1 pt-2.5">
-          <h2 className="text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
-            {en ? "New official documents" : "새 공식 문서·성명"}
-          </h2>
-          <span className="text-micro tabular-nums" style={{ color: MUTED }}>
-            {docs.length}
-          </span>
-        </div>
-
-        {docs.length > 6 ? (
-          <div className="px-3 pb-1.5">
-            <input
-              value={docQuery}
-              onChange={(e) => setDocQuery(e.target.value)}
-              placeholder={en ? "Search documents" : "문서 찾기"}
-              aria-label={en ? "Search documents" : "문서 찾기"}
-              className="w-full rounded-sm border px-2 py-1 text-meta"
-              style={{ borderColor: RULE, background: "#FBF6EA", color: INK }}
-            />
-          </div>
-        ) : null}
-
-        {shown.length === 0 ? (
-          <p className="px-3 pb-3 text-micro leading-relaxed" style={{ color: MUTED }}>
-            {en
-              ? "No official statement or document arrived in the last two days."
-              : "최근 이틀 안에 새로 올라온 공식 문서나 성명이 없습니다."}
-          </p>
-        ) : (
-          <ul>
-            {shown.map((d) => {
-              const t = localizedDoc(d, en);
-              const issuer = en ? issuerNameEn(d.issuerId) : issuerNameKo(d.issuerId);
-              const kind = en ? (KIND_EN[d.kind] ?? d.kind) : (KIND_KO[d.kind as DocKind] ?? d.kind);
-              return (
-                <li key={d.id} className="border-t" style={{ borderColor: RULE }}>
-                  <button
-                    type="button"
-                    onClick={() => onOpenSub(`doc:${d.id}`)}
-                    className="block w-full px-3 py-2.5 text-left"
-                    data-mobile-more-doc={d.id}
-                  >
-                    <span className="block text-caption font-semibold leading-snug" style={{ color: INK }}>
-                      <span className="line-clamp-2">{t.title}</span>
-                    </span>
-                    <span className="mt-0.5 block font-parchment text-micro leading-relaxed" style={{ color: BODY }}>
-                      <span className="line-clamp-2">{t.summary || (en ? "Summary not ready" : "요약 준비 중")}</span>
-                    </span>
-                    <span className="mt-1 flex items-center gap-1.5 text-micro" style={{ color: MUTED }}>
-                      <span className="min-w-0 truncate">{issuer}</span>
-                      <span aria-hidden>·</span>
-                      <span className="shrink-0">{kind}</span>
-                      <span aria-hidden>·</span>
-                      <span className="shrink-0 tabular-nums">{day(d.publishedAt)}</span>
-                      <span className="ml-auto shrink-0 font-semibold" style={{ color: INK }}>
-                        {en ? "Read →" : "원문 보기 →"}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section className="mt-2">
-        <h2 className="px-3 pb-1 text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+    <div
+      className="h-full overflow-y-auto pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]"
+      data-mobile-more-tab
+    >
+      <section data-mobile-more-menu>
+        <h2 className="px-3 pb-1 pt-2.5 text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
           {en ? "Inside the app" : "앱 안에서"}
         </h2>
         <ul className="divide-y border-y" style={{ borderColor: RULE }}>
@@ -276,6 +221,98 @@ export function MobileMoreTab({
           </li>
         </ul>
       </section>
+
+      {/* 아래는 보조 — 기본은 한 줄로 접혀 있다 */}
+      <MobileEmailSignup en={en} collapsible />
+
+      <details className="group border-b" style={{ borderColor: RULE }} data-mobile-glossary-section>
+        <summary
+          className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden"
+          style={{ color: INK }}
+        >
+          <span className="shrink-0 text-caption font-semibold">
+            {en ? "Quick glossary" : "지정학 용어 빠른 사전"}
+          </span>
+          <span className="shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
+            {GLOSSARY_TERMS.length}
+          </span>
+          <FoldHint en={en} />
+        </summary>
+        <MobileGlossaryBar en={en} onOpenAll={() => setGlossaryOpen(true)} />
+      </details>
+
+      <MobileGlossarySheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} en={en} />
+
+      <details className="group border-b" style={{ borderColor: RULE }} data-mobile-docs-section>
+        <summary
+          className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden"
+          style={{ color: INK }}
+        >
+          <span className="shrink-0 text-caption font-semibold">
+            {en ? "New official documents" : "새 공식 문서·성명"}
+          </span>
+          <span className="shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
+            {docs.length}
+          </span>
+          <FoldHint en={en} />
+        </summary>
+
+        {docs.length > 6 ? (
+          <div className="px-3 pb-1.5">
+            <input
+              value={docQuery}
+              onChange={(e) => setDocQuery(e.target.value)}
+              placeholder={en ? "Search documents" : "문서 찾기"}
+              aria-label={en ? "Search documents" : "문서 찾기"}
+              className="w-full rounded-sm border px-2 py-1.5 text-meta"
+              style={{ borderColor: RULE, background: "#FBF6EA", color: INK }}
+            />
+          </div>
+        ) : null}
+
+        {shown.length === 0 ? (
+          <p className="px-3 pb-3 text-micro leading-relaxed" style={{ color: MUTED }}>
+            {en
+              ? "No official statement or document arrived in the last two days."
+              : "최근 이틀 안에 새로 올라온 공식 문서나 성명이 없습니다."}
+          </p>
+        ) : (
+          <ul>
+            {shown.map((d) => {
+              const t = localizedDoc(d, en);
+              const issuer = en ? issuerNameEn(d.issuerId) : issuerNameKo(d.issuerId);
+              const kind = en ? (KIND_EN[d.kind] ?? d.kind) : (KIND_KO[d.kind as DocKind] ?? d.kind);
+              return (
+                <li key={d.id} className="border-t" style={{ borderColor: RULE }}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSub(`doc:${d.id}`)}
+                    className="block w-full px-3 py-2.5 text-left"
+                    data-mobile-more-doc={d.id}
+                  >
+                    <span className="block text-caption font-semibold leading-snug" style={{ color: INK }}>
+                      <span className="line-clamp-2">{t.title}</span>
+                    </span>
+                    <span className="mt-0.5 block font-parchment text-micro leading-relaxed" style={{ color: BODY }}>
+                      <span className="line-clamp-2">{t.summary || (en ? "Summary not ready" : "요약 준비 중")}</span>
+                    </span>
+                    <span className="mt-1 flex items-center gap-1.5 text-micro" style={{ color: MUTED }}>
+                      <span className="min-w-0 truncate">{issuer}</span>
+                      <span aria-hidden>·</span>
+                      <span className="shrink-0">{kind}</span>
+                      <span aria-hidden>·</span>
+                      <span className="shrink-0 tabular-nums">{day(d.publishedAt)}</span>
+                      <span className="ml-auto shrink-0 font-semibold" style={{ color: INK }}>
+                        {en ? "Read →" : "원문 보기 →"}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </details>
 
       <p className="px-3 pt-3 text-micro leading-relaxed" style={{ color: MUTED }}>
         {en

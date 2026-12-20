@@ -51,6 +51,8 @@ export type MobileMapTabProps = {
   focusId?: string | null;
   /** 첫 화면 「핵심 선행 신호」 히어로의 「지도에서 보기」가 정한 좌표 — 전선 칩을 누르면 그 해역이 앞선다 */
   signalFocus?: MobileMapSignalFocus | null;
+  /** 사건 탭의 전선 칩을 눌러 들어왔을 때 — 그 해역을 먼저 본다 */
+  initialChip?: FrontChipId | null;
   /** 점을 눌렀을 때 — 그 사건의 양피지 사건 파일을 연다 */
   onOpen: (id: string) => void;
   en: boolean;
@@ -64,9 +66,9 @@ export type MobileMapTabProps = {
  * 미끄러져 간다. 손가락으로 축소·이동하던 사람이 한 번에 돌아올 수 있게,
  * 6시간 안에 들어온 점은 옅게 깜빡여 "지금 벌어지는 일"을 눈으로 먼저 잡게 한다.
  */
-export function MobileMapTab({ items, focusId = null, signalFocus = null, onOpen, en }: MobileMapTabProps) {
+export function MobileMapTab({ items, focusId = null, signalFocus = null, initialChip = null, onOpen, en }: MobileMapTabProps) {
   /** 지금 보고 있는 전선 — null이면 사건 파일이 정한 가운데 사건을 본다 */
-  const [chip, setChip] = useState<FrontChipId | null>(null);
+  const [chip, setChip] = useState<FrontChipId | null>(initialChip ?? null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -214,7 +216,7 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, onOpen
         />
         {signalTarget ? (
           <div
-            className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 shadow-lg"
+            className="absolute inset-x-3 bottom-14 rounded-sm border px-3 py-2 shadow-lg"
             style={{ borderColor: INK, background: "rgba(245,239,228,0.96)", color: INK }}
             data-mobile-map-signal
           >
@@ -232,7 +234,7 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, onOpen
           </div>
         ) : active && !chipFocus ? (
           <p
-            className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 text-center text-micro"
+            className="absolute inset-x-3 bottom-14 rounded-sm border px-3 py-2 text-center text-micro"
             style={{ borderColor: RULE, background: "rgba(245,239,228,0.94)", color: MUTED }}
           >
             {en ? "No recent event on this front." : "이 전선에는 최근 사건이 없습니다."}
@@ -241,7 +243,7 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, onOpen
           <button
             type="button"
             onClick={() => onOpen(cardItem.id)}
-            className="absolute inset-x-3 bottom-3 rounded-sm border px-3 py-2 text-left shadow-lg"
+            className="absolute inset-x-3 bottom-14 rounded-sm border px-3 py-2 text-left shadow-lg"
             style={{ borderColor: INK, background: "rgba(245,239,228,0.96)", color: INK }}
             data-mobile-map-focus
           >

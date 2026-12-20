@@ -27,6 +27,11 @@ const ERR = "#B91C1C";
 
 export type MobileEmailSignupProps = {
   en: boolean;
+  /**
+   * 더보기 탭처럼 목록 안에 놓일 때 — 기본은 한 줄 배너로 접어 두고, 눌러야 신청 칸이 펼쳐진다(2026-12-20).
+   * 접힌 채로도 신청 칸은 DOM에 남는다(검사가 안쪽 칸을 그대로 찾는다).
+   */
+  collapsible?: boolean;
 };
 
 type Phase =
@@ -51,7 +56,8 @@ type Phase =
  * 아침 브리핑 신청은 그대로 되고, 펴면 분야(요일마다 하나)와 심층 보고서 동의를 받는다.
  * 심층 보고서는 아직 만드는 중이므로 보내는 중이라고 적지 않고 신청만 받는다.
  */
-export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
+export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignupProps) {
+  const [cardOpen, setCardOpen] = useState(false);
   const [consent, setConsent] = useState(false);
   const [deepConsent, setDeepConsent] = useState(false);
   const [deepCats, setDeepCats] = useState<string[]>([]);
@@ -158,6 +164,28 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
       aria-label={en ? "Morning briefing email" : "아침 브리핑 메일"}
       data-mobile-email-signup
     >
+      {collapsible ? (
+        <button
+          type="button"
+          onClick={() => setCardOpen((v) => !v)}
+          aria-expanded={cardOpen}
+          aria-controls="mobile-email-signup-body"
+          data-mobile-email-banner
+          className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left"
+          style={{ background: HEAD, color: "#F8FAFC" }}
+        >
+          <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: "#F59E0B" }}>
+            {en ? "MORNING BRIEF" : "아침 브리핑 메일"}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-micro" style={{ color: "#CBD5E1" }}>
+            {en ? "One email at 7 a.m." : "매일 아침 7시 한 통"}
+          </span>
+          <span className="shrink-0 font-mono text-micro font-semibold" style={{ color: "#F8FAFC" }}>
+            {cardOpen ? (en ? "Close ▴" : "접기 ▴") : en ? "Open ▾" : "펼치기 ▾"}
+          </span>
+        </button>
+      ) : null}
+      <div id="mobile-email-signup-body" className={collapsible && !cardOpen ? "hidden" : undefined}>
       <div
         className="flex flex-wrap items-center gap-x-2 border-b px-3 py-2 font-mono text-micro uppercase tracking-[0.12em]"
         style={{ borderColor: "#334155", background: HEAD, color: "#F8FAFC" }}
@@ -421,6 +449,7 @@ export function MobileEmailSignup({ en }: MobileEmailSignupProps) {
           ) : null}
         </p>
       </form>
+      </div>
       </div>
     </section>
   );
