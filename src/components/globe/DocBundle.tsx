@@ -35,12 +35,15 @@ export function DocBundle({
   newsPool,
   onBack,
   backLabel,
+  hideRootBack = false,
 }: {
   doc: PolledDoc;
   en: boolean;
   newsPool: readonly NewsStreamItem[];
   onBack: () => void;
   backLabel?: string;
+  /** 바깥 화면(폰의 공식 문서 하위 화면)에 이미 돌아가기 버튼이 있을 때 — 맨 위 돌아가기는 겹치므로 숨긴다 */
+  hideRootBack?: boolean;
 }) {
   const [trail, setTrail] = useState<PolledDoc[]>([first]);
   const doc = trail[trail.length - 1]!;
@@ -61,14 +64,16 @@ export function DocBundle({
 
   return (
     <div className="space-y-3 text-[#2a1c0a]" data-doc-bundle data-doc-id={doc.id}>
-      <button
-        type="button"
-        onClick={back}
-        className="rounded-sm border border-[#6b4a22]/40 bg-[#efe0bc]/95 px-2.5 py-0.5 text-micro text-[#3d2a12] hover:bg-[#e8d6a8]"
-        data-doc-bundle-back
-      >
-        {trail.length > 1 ? (en ? "← Previous document" : "← 이전 문서") : (backLabel ?? (en ? "← Back" : "← 돌아가기"))}
-      </button>
+      {trail.length > 1 || !hideRootBack ? (
+        <button
+          type="button"
+          onClick={back}
+          className="rounded-sm border border-[#6b4a22]/40 bg-[#efe0bc]/95 px-2.5 py-0.5 text-micro text-[#3d2a12] hover:bg-[#e8d6a8]"
+          data-doc-bundle-back
+        >
+          {trail.length > 1 ? (en ? "← Previous document" : "← 이전 문서") : (backLabel ?? (en ? "← Back" : "← 돌아가기"))}
+        </button>
+      ) : null}
 
       {/* 1. 원문 자체 — 문서 한 장처럼 */}
       <article className="rounded-sm border border-[#6b4a22]/35 bg-[#fffdf6] px-3 py-3 text-[#2a1c0a] shadow-sm" data-doc-face>

@@ -37,6 +37,7 @@ export function SituationSummaryBar({
   onToggle,
   controlsId,
   className = "",
+  stacked = false,
 }: {
   watch: IntelWatch;
   en: boolean;
@@ -46,6 +47,8 @@ export function SituationSummaryBar({
   onToggle?: () => void;
   controlsId?: string;
   className?: string;
+  /** 폰처럼 좁은 화면 — 한 줄에 밀어 넣지 않고 줄을 나눠 정돈한다(2026-12-20) */
+  stacked?: boolean;
 }) {
   const { summary, theaters } = watch;
   const top = theaters[0] ?? null;
@@ -82,6 +85,78 @@ export function SituationSummaryBar({
    * 11px 마이크로 글자는 숫자 여섯 개를 한 줄에 붙여 놓으면 읽히지 않는다.
    * 12px·줄간이 넓은 목록으로 올리고, 칸 사이를 넓혀 두었다(2026-12-13).
    */
+  if (stacked) {
+    /**
+     * 폰(2026-12-20) — 좁은 폭에서 「상황 요약 / 외교·수사 5 국지 교전 6 …」이 단어 중간에서
+     * 끊기고 「징후 평가」가 토막 나던 줄을 세 덩어리로 나눈다.
+     *   ① 제목 + 갈래별 건수(칸마다 통째로) + 펼치기
+     *   ② 갱신 시각 + 새로 확인
+     *   ③ 징후 평가(한 덩어리로 줄바꿈)
+     */
+    const content = (
+      <>
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta leading-[1.5]">
+          <span className="shrink-0 font-bold" style={{ color: INK }}>
+            {en ? "Situation" : "상황 요약"}
+          </span>
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 text-meta">
+            {SITUATION_BUCKETS.map((b) => (
+              <span key={b} className="whitespace-nowrap tabular-nums" data-situation-bucket={b}>
+                {en ? BUCKET_LABEL[b].en : BUCKET_LABEL[b].ko} {summary.counts[b]}
+              </span>
+            ))}
+          </span>
+          {onToggle ? (
+            <span className="ml-auto shrink-0 text-micro font-semibold underline" style={{ color: INK }}>
+              {expanded ? (en ? "Close" : "닫기") : en ? "Open briefing" : "브리핑 열기"}
+            </span>
+          ) : null}
+        </span>
+        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-micro leading-[1.5]" style={{ color: MUTED }}>
+          {time ? (
+            <span className="whitespace-nowrap tabular-nums">{en ? `Updated ${time}` : `${time} 갱신`}</span>
+          ) : null}
+          {summary.newlyConfirmed !== null ? (
+            <span className="whitespace-nowrap tabular-nums" data-situation-newly-confirmed>
+              {en ? `Newly confirmed since last check ${summary.newlyConfirmed}` : `지난 확인 이후 새로 확인 ${summary.newlyConfirmed}건`}
+            </span>
+          ) : null}
+          <span data-situation-warning-head className="min-w-0 basis-full">
+            <span className="font-semibold" style={{ color: top?.changed ? WARM : INK }}>
+              {en ? "Indications: " : "징후 평가: "}
+            </span>
+            {top
+              ? `${en ? top.label.en : top.label.ko} ${en ? top.levelLabel.en : top.levelLabel.ko}${top.changed ? (en ? " (changed)" : " (바뀜)") : ""}`
+              : en
+                ? "no raised step"
+                : "올라간 단계 없음"}
+          </span>
+        </span>
+      </>
+    );
+    if (!onToggle) {
+      return (
+        <div className={`flex flex-col ${className}`} style={{ color: MUTED }} data-situation-summary-bar data-situation-stacked>
+          {content}
+        </div>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls={controlsId}
+        className={`flex w-full flex-col text-left ${className}`}
+        style={{ color: MUTED, borderColor: RULE }}
+        data-situation-summary-bar
+        data-situation-stacked
+      >
+        {content}
+      </button>
+    );
+  }
+
   const cls = `flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-meta leading-[1.5] ${className}`;
   if (!onToggle) {
     return (

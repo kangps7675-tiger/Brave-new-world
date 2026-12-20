@@ -88,6 +88,7 @@ export default function MobileFrontMap({
   const safeDots = dots.filter((d) => Number.isFinite(d.lat) && Number.isFinite(d.lng));
   const safePlaces = places.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
 
+  // 법적 표기는 ⓘ 단추로 접어 둔다 — 지도 위 사건 카드를 가리지 않게(2026-12-20)
   return (
     <Map
       ref={mapRef}
@@ -98,6 +99,14 @@ export default function MobileFrontMap({
       scrollZoom={interactive}
       dragRotate={false}
       touchZoomRotate={{ around: "center" }}
+      attributionControl={{ compact: true }}
+      onLoad={(event) => {
+        // MapLibre는 좁은 지도에서도 속성 고지를 펼친 채로 시작한다. ⓘ 단추만 남기고 접는다.
+        const attrib = event.target.getContainer().querySelector<HTMLDetailsElement>(".maplibregl-ctrl-attrib");
+        if (!attrib) return;
+        attrib.classList.remove("maplibregl-compact-show");
+        attrib.removeAttribute("open");
+      }}
       style={{ width: "100%", height: "100%" }}
       aria-label={ariaLabel}
     >
@@ -110,7 +119,7 @@ export default function MobileFrontMap({
               aria-label={`${ariaLabel}: ${d.id}`}
               data-incident-dot={d.id}
               data-fresh={d.fresh ? "1" : undefined}
-              className="relative flex h-7 w-7 items-center justify-center rounded-full"
+              className="relative flex h-11 w-11 items-center justify-center rounded-full"
             >
               {d.fresh ? (
                 <span

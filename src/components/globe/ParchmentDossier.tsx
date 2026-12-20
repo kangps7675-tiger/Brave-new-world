@@ -224,7 +224,7 @@ function IconButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className={`flex h-6 min-w-6 items-center justify-center px-1 font-mono text-micro leading-none disabled:opacity-30 ${className}`}
+      className={`flex h-11 min-w-11 items-center justify-center px-1 font-mono text-micro leading-none disabled:opacity-30 sm:h-6 sm:min-w-6 ${className}`}
       style={{ color: MUTED }}
     >
       {children}
@@ -891,8 +891,8 @@ export function ParchmentDossier({
     >
       {/* 머리말 — 마스트헤드 · 분류/지역/날짜 · 큰 세리프 제목 · 좌표·시각 한 줄 */}
       <header className={`shrink-0 border-b pb-2.5 ${wide ? "px-4 pt-3 sm:px-8 sm:pt-4" : "px-4 pt-3"}`} style={{ borderColor: RULE }}>
-        <div className="flex items-baseline justify-between gap-2 border-b pb-1.5" style={{ borderColor: "rgba(20,19,16,0.55)" }}>
-          <div className="flex min-w-0 items-baseline gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0 border-b pb-1.5" style={{ borderColor: "rgba(20,19,16,0.55)" }}>
+          <div className="flex min-w-0 items-center gap-2">
             {onBack ? (
               <button
                 type="button"
@@ -909,7 +909,7 @@ export function ParchmentDossier({
               {BRAND_NAME[lang].toUpperCase()}
             </p>
           </div>
-          <span className="flex shrink-0 items-baseline gap-1">
+          <span className="ml-auto flex shrink-0 items-center gap-0.5">
             <span className="hidden font-mono text-micro uppercase tracking-[0.08em] sm:inline" style={{ color: FAINT }}>
               {`${catLabel} · ${stackSourceName(item)}`}
             </span>
