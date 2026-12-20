@@ -162,6 +162,54 @@ export function zonesDue(
 export const MAX_ZONES_PER_TICK = 4;
 
 /**
+ * 핵심 해역(트레이더가 매일 보는 길목). 상태 점검의 CORE_STRAITS(src/lib/dataFreshness.ts)와 같은 세 곳이고,
+ * 구역 중심이 수집기 core 상자(workers/cron-ingest/src/aisAreas.ts) 안에 있다.
+ * 지상 수신(Open Waters)이 이 바다를 못 덮어 0척이 나와서, 위성 AIS 키가 있으면 이 셋을 다른 구역보다 먼저, 더 자주 부른다.
+ */
+export const DATALASTIC_CORE_ZONE_IDS: readonly string[] = ["hormuz", "bab-el-mandeb", "taiwan-strait"];
+
+/** 핵심 해역 폴링 간격 기본값(시간). DATALASTIC_CORE_POLL_HOURS 로 바꾼다 */
+export const DEFAULT_CORE_POLL_HOURS = 3;
+
+/** all = 핵심 해역 먼저 + 나머지 구역, core = 핵심 해역만(작은 요금제에서 크레딧을 세 곳에 몰 때) */
+export type DatalasticZoneSet = "all" | "core";
+
+export function parseZoneSet(raw: string | undefined): DatalasticZoneSet {
+  return (raw ?? "").trim().toLowerCase() === "core" ? "core" : "all";
+}
+
+export function isCoreZone(zone: DatalasticZone): boolean {
+  return DATALASTIC_CORE_ZONE_IDS.includes(zone.id);
+}
+
+/**
+ * 이번 틱에 부를 구역. 핵심 해역은 corePollHours 간격으로 맨 앞에 서고, 나머지는 zonesDue 순서를 그대로 따른다.
+ * zoneSet=core 면 핵심 해역만 돌려준다. 예산 확인은 부르는 쪽(cron-ingest datalastic.ts)이 한다.
+ */
+export function planZones(
+  zones: DatalasticZone[],
+  lastPolledAt: Record<string, string | undefined>,
+  nowMs: number,
+  opts: { pollHours: number; corePollHours: number; zoneSet: DatalasticZoneSet; maxZones?: number },
+): DatalasticZone[] {
+  const max = opts.maxZones ?? MAX_ZONES_PER_TICK;
+  const core = zonesDue(
+    zones.filter(isCoreZone).map((z) => ({ ...z, pollHours: opts.corePollHours })),
+    lastPolledAt,
+    nowMs,
+    opts.corePollHours,
+  );
+  if (opts.zoneSet === "core") return core.slice(0, max);
+  const rest = zonesDue(
+    zones.filter((z) => !isCoreZone(z)),
+    lastPolledAt,
+    nowMs,
+    opts.pollHours,
+  );
+  return [...core, ...rest].slice(0, max);
+}
+
+/**
  * 월 예산 페이싱: 달의 경과 비율만큼만 누적 지출을 허용해 월초에 다 써버리지 않는다.
  * 구역 하나가 최대 500척이라 한 구역분 여유(slack)를 더해 첫 호출이 막히지 않게 한다.
  */

@@ -119,6 +119,10 @@ export type IngestEnv = {
   DATALASTIC_API_KEY?: string;
   DATALASTIC_MONTHLY_CREDITS?: string;
   DATALASTIC_POLL_HOURS?: string;
+  /** 핵심 해역(호르무즈·바브엘만데브·대만해협) 폴링 간격(시간), 기본 3 */
+  DATALASTIC_CORE_POLL_HOURS?: string;
+  /** "core" 면 핵심 해역 세 곳만 부른다. 비우면 전 구역(핵심 해역 먼저) */
+  DATALASTIC_ZONE_SET?: string;
 
   /**
    * FRED API key â ì»¨ë²ì ì¤ ë°í ì´í ìì¥ ë°ì ì¸¡ì ì©.

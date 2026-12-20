@@ -230,7 +230,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     dataLicense: "upstream",
     commercialUse: "license-required",
     commercialNote:
-      "MarineTraffic 상업 라이선스 필요. Open Waters AIS 무료 등급(익명·개인 토큰)은 비상업 전용 — 상업 이용은 Region($99/월)·World($199/월) 또는 기여자 등급. 원천별 조건이 따로 붙는다(AISHub 재배포 금지로 기본 제외, 자원봉사 수신 ODbL). docs/ais-openwaters.md",
+      "MarineTraffic 상업 라이선스 필요. Open Waters AIS 무료 등급(익명·개인 토큰)은 비상업 전용 — 상업 이용은 Region($99/월)·World($199/월) 또는 기여자 등급. 원천별 조건이 따로 붙는다(AISHub 재배포 금지로 기본 제외, 자원봉사 수신 ODbL). docs/ais-openwaters.md. 핵심 해역 위성 보강(Datalastic, 키가 있을 때만)은 약관 8절에서 시각화는 허락하고 원본·API 응답 공개는 막는다. docs/ais-satellite.md",
   },
   {
     layerId: "disguised-vessels",
