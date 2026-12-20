@@ -107,6 +107,14 @@ export const MEDIA_REGISTRY: readonly MediaEntry[] = [
   e("Fortune", ["fortune.com"], "us", "independent", 2, "경제 잡지·온라인"),
   e("The Defense Post", ["thedefensepost.com"], null, "independent", 2, "국방 전문 온라인 매체", ["Defense Post"]),
   e("The Tribune", ["tribuneindia.com"], "in", "independent", 2, "인도 일간지", ["Tribune India", "The Tribune India"]),
+  // 운영 판정에서 정상 언론인데 빠지던 7곳(2026-12-20, 필성 승인 — 2등급)
+  e("Gulf News", ["gulfnews.com"], "ae", "independent", 2, "UAE 영자 일간지. 두바이 기반 민간 소유"),
+  e("The Washington Times", ["washingtontimes.com"], "us", "independent", 2, "미국 일간지. 보수 논조", ["Washington Times"]),
+  e("India Today", ["indiatoday.in"], "in", "independent", 2, "인도 시사 잡지·방송 그룹"),
+  e("Il Sole 24 Ore", ["ilsole24ore.com"], "it", "independent", 2, "이탈리아 경제 일간지. 이탈리아 산업연맹 소유", ["Il Sole 24 ORE", "Sole 24 Ore"]),
+  e("Firstpost", ["firstpost.com"], "in", "independent", 2, "인도 온라인 뉴스. Network18 계열"),
+  e("Seoul Economic Daily", ["sedaily.com"], "kr", "independent", 2, "경제 일간지", ["서울경제", "서울경제신문"]),
+  e("The Media Line", ["themedialine.org"], null, "independent", 2, "중동 전문 비영리 통신", ["Media Line"]),
   // 우크라이나·러시아 독립/망명
   e("Kyiv Independent", ["kyivindependent.com"], "ua", "independent", 1),
   e("Kyiv Post", ["kyivpost.com"], "ua", "independent", 1),

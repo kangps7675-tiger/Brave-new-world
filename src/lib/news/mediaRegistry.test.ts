@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mediaByName } from "@/lib/news/mediaRegistry";
-import { classifyMediaTier, describeMedia } from "@/lib/news/mediaTiers";
+import { mediaByHost, mediaByName } from "@/lib/news/mediaRegistry";
+import { classifyMediaTier, describeMedia, isVettedOutlet } from "@/lib/news/mediaTiers";
 
 describe("도메인 기준 매체 구별", () => {
   it("정부·군 공식 사이트는 이름이 뭐든 당사자(3등급)다", () => {
@@ -75,5 +75,26 @@ describe("도메인 기준 매체 구별", () => {
     expect(mediaByName("조선일보")?.name).toBe("Chosun Ilbo");
     expect(mediaByName("Wanderlust Travel Diaries")).toBeNull();
     expect(mediaByName("Google News")).toBeNull();
+  });
+});
+
+describe("정상 언론 7곳 추가(2026-12-20)", () => {
+  it.each([
+    ["Gulf News", "gulfnews.com"],
+    ["Washington Times", "washingtontimes.com"],
+    ["India Today", "indiatoday.in"],
+    ["Il Sole 24 ORE", "ilsole24ore.com"],
+    ["Firstpost", "firstpost.com"],
+    ["서울경제", "sedaily.com"],
+    ["The Media Line", "themedialine.org"],
+  ])("%s는 이름과 도메인으로 2등급 등록 매체다", (name, host) => {
+    expect(mediaByName(name)?.tier).toBe(2);
+    expect(mediaByHost(host)?.tier).toBe(2);
+    expect(isVettedOutlet(name, "https://news.google.com/rss/articles/x")).toBe(true);
+  });
+
+  it("비슷한 이름의 다른 매체에 걸리지 않는다", () => {
+    expect(mediaByName("The Washington Post")?.name).toBe("The Washington Post");
+    expect(mediaByName("Gulf Times")).toBeNull();
   });
 });
