@@ -659,6 +659,8 @@ import {
   type StackItem,
 } from "@/lib/incidentStack/build";
 import { flashMatchText } from "@/lib/news/matchText";
+import { shouldKeepRssFlashInInbox } from "@/lib/news/marketMacroNews";
+import { useMarketMacroFeed } from "@/lib/news/marketMacroStore";
 import { preloadFlashLocationWorld } from "@/lib/news/flashLocation";
 import { useBreakingFlashController } from "@/components/globe/hooks/useBreakingFlashController";
 import { useMapInteractionHandlers } from "@/components/globe/hooks/useMapInteractionHandlers";
@@ -1614,10 +1616,27 @@ export function GlobeDashboard({
   const flashRssItems = useMemo(
     () =>
       [...(newsStreamPayload?.hero ? [newsStreamPayload.hero] : []), ...(newsStreamPayload?.flashHeroes ?? [])]
+        // 속보수신함 「속보 뉴스」 갈래 — 경제·시장 피드 기사는 급보만 남기고 일상 시황·전망은 거른다
+        .filter((h) => shouldKeepRssFlashInInbox(h))
         .map((h) => stackItemFromFlashHero(h, layerPrefs.labelLanguage !== "en"))
         .filter((x): x is StackItem => x !== null),
     [newsStreamPayload?.hero, newsStreamPayload?.flashHeroes, layerPrefs.labelLanguage],
   );
+  /**
+   * 시장·거시 뉴스 — 하단 뉴스탭과 같은 저장소를 본다. 이 가운데 급보(urgent)만 속보수신함에 합친다.
+   * 무료 RSS(geo-trader·frontline-live) 판별이고, 같은 id는 mergeStackItems가 먼저 들어온 쪽을 남긴다.
+   */
+  const marketMacroFeed = useMarketMacroFeed(layerPrefs.labelLanguage === "en" ? "en" : "ko");
+  const marketMacroDeskItems = useMemo<StackItem[]>(() => {
+    const ko = layerPrefs.labelLanguage !== "en";
+    const out: StackItem[] = [];
+    for (const entry of marketMacroFeed.urgent) {
+      const point = resolveNewsCoords(entry.item);
+      const built = stackItemFromNewsItem(entry.item, ko, point ?? undefined);
+      if (built) out.push(built);
+    }
+    return out;
+  }, [marketMacroFeed.urgent, layerPrefs.labelLanguage]);
   /**
    * 물리 신호 Flash가 실제로 뜨면 «속보수신함 연동» — 수신함 목록에도 한 줄로 합친다.
    * 같은 소식 풀(flash)로 두어 카드를 누르면 다른 속보처럼 사건 파일로 열린다.
@@ -1634,10 +1653,10 @@ export function GlobeDashboard({
   const liveDeskItems = useMemo(
     () =>
       mergeStackItems(
-        [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems],
+        [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems, marketMacroDeskItems],
         INCIDENT_STACK_MAX * 2,
       ),
-    [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems],
+    [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems, marketMacroDeskItems],
   );
   /** 인류 전쟁사 패턴 창 — 지금 들어온 속보 제목을 합쳐 과거 사례 TOP 3를 고른다 */
   const warHistoryContext = useMemo(
@@ -1669,15 +1688,24 @@ export function GlobeDashboard({
    */
   const deskFeedLoading =
     deskItemCount === 0 && (newsStreamPayload === null || newsStreamPayload.pending === true);
-  const deskNewsPool = useMemo(
-    () => [
-      ...(newsStreamPayload?.hero ? [newsStreamPayload.hero] : []),
-      ...(newsStreamPayload?.flashHeroes ?? []),
-      ...(newsStreamPayload?.verified ?? []),
-      ...(newsStreamPayload?.stateMedia ?? []),
-    ],
-    [newsStreamPayload],
-  );
+  const deskNewsPool = useMemo(() => {
+    const seen = new Set<string>();
+    const out: NewsStreamItem[] = [];
+    const push = (n: NewsStreamItem | null | undefined) => {
+      if (!n) return;
+      const key = n.id || n.link;
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push(n);
+    };
+    push(newsStreamPayload?.hero);
+    for (const h of newsStreamPayload?.flashHeroes ?? []) push(h);
+    for (const n of newsStreamPayload?.verified ?? []) push(n);
+    for (const n of newsStreamPayload?.stateMedia ?? []) push(n);
+    // 시장·거시 뉴스도 같은 풀에 — 속보 판정 교차확인·관련 사진에 쓴다
+    for (const entry of marketMacroFeed.items) push(entry.item);
+    return out;
+  }, [newsStreamPayload, marketMacroFeed.items]);
 
   /**
    * 웹 심층 보고 사이드바 — 상단 「심층 보고」와 사건 파일의 버튼이 같은 문을 연다.

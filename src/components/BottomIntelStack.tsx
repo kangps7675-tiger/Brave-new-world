@@ -66,6 +66,14 @@ import {
   type EconomyGenreFilter,
 } from "@/lib/news/economyGenres";
 import { isEconomyNewsMode } from "@/lib/news/feedCatalog";
+import {
+  MARKET_MACRO_FILTERS,
+  filterMarketMacroEntries,
+  marketMacroCategoryLabel,
+  marketMacroFilterLabel,
+  type MarketMacroFilter,
+} from "@/lib/news/marketMacroNews";
+import { useMarketMacroFeed, type MarketMacroFeedSnapshot } from "@/lib/news/marketMacroStore";
 import { shouldFetchNewsLive } from "@/lib/news/newsPendingRetry";
 import { isGeopoliticsOnlyTheater } from "@/lib/news/regionalConflictNews";
 import type { ViewPackageId, ViewerMode } from "@/lib/viewPackages";
@@ -211,6 +219,7 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
 export type IntelSheetTab =
   | "news"
+  | "market-macro"
   | "people"
   | "video"
   | "telegram"
@@ -221,6 +230,7 @@ export type IntelSheetTab =
 /** 경제 Intel 전체화면 — RSS · 증시 · 주요기업 · 테마 · 동영상 */
 export type EconomyIntelTab =
   | "news"
+  | "market-macro"
   | "video"
   | "markets"
   | "majors"
@@ -1486,6 +1496,7 @@ type IntelSheetTabBarProps = {
   onChange: (tab: IntelSheetTab) => void;
   newsCount: number;
   peopleCount: number;
+  marketMacroCount: number;
   telegramCount: number;
   telegramVideoCount: number;
   viinaCount: number;
@@ -1501,6 +1512,7 @@ function IntelSheetTabBar({
   onChange,
   newsCount,
   peopleCount,
+  marketMacroCount,
   telegramCount,
   telegramVideoCount,
   viinaCount,
@@ -1548,6 +1560,7 @@ function IntelSheetTabBar({
           : null}
         {economyBtn("aviation", t("intelSheetAviationTab"))}
         {economyBtn("news", "RSS · 속보")}
+        {economyBtn("market-macro", t("intelSheetMarketMacroTab"))}
         {economyBtn("video", t("intelSheetVideoTab"))}
       </div>
     );
@@ -1571,6 +1584,22 @@ function IntelSheetTabBar({
           {t("hoverSheetNews")}
           {newsCount > 0 ? (
             <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
+          ) : null}
+        </button>
+      </HoverHint>
+      <HoverHint placement="bottom" title={t("hoverSheetMarketMacro")} detail={t("hoverSheetMarketMacroHint")}>
+        <button
+          type="button"
+          onClick={() => onChange("market-macro")}
+          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            active === "market-macro"
+              ? "bg-amber-400/20 text-amber-50 ring-1 ring-amber-300/40"
+              : "text-sky-100/65 hover:bg-white/5 hover:text-amber-100"
+          }`}
+        >
+          {t("intelSheetMarketMacroTab")}
+          {marketMacroCount > 0 ? (
+            <span className="ml-1.5 text-micro font-medium opacity-70">{marketMacroCount}</span>
           ) : null}
         </button>
       </HoverHint>
@@ -1798,6 +1827,8 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     const [sheetTab, setSheetTab] = useState<IntelSheetTab>(initialIntelTab);
     const [economyTab, setEconomyTab] = useState<EconomyIntelTab>("news");
     const [economyGenre, setEconomyGenre] = useState<EconomyGenreFilter>("all");
+    const [marketMacroFilter, setMarketMacroFilter] = useState<MarketMacroFilter>("all");
+    const marketMacroFeed = useMarketMacroFeed(labelLanguage === "en" ? "en" : "ko");
     const [newsSearchQuery, setNewsSearchQuery] = useState("");
     const [marketsSearchQuery, setMarketsSearchQuery] = useState("");
     const autoOpenedRef = useRef(false);
@@ -2144,22 +2175,32 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                       ? t("intelSheetShippingChoke")
                       : economyTab === "aviation"
                         ? t("intelSheetAviation")
-                        : economyTab === "video"
-                          ? t("intelSheetVideo")
-                          : t("intelSheetEconomyNews")
+                        : economyTab === "market-macro"
+                          ? t("intelSheetMarketMacro")
+                          : economyTab === "video"
+                            ? t("intelSheetVideo")
+                            : t("intelSheetEconomyNews")
                 : sheetTab === "news"
                   ? t("intelSheetNews")
-                  : sheetTab === "people"
-                    ? t("intelSheetPeople")
-                    : sheetTab === "video"
-                    ? t("intelSheetVideo")
-                    : sheetTab === "telegram"
-                      ? t("intelSheetTelegram")
-                      : sheetTab === "telegram-video"
-                        ? t("intelSheetTelegramVideo")
-                        : sheetTab === "gdelt"
-                          ? "GDELT"
-                          : t("intelSheetViina")}
+                  : sheetTab === "market-macro"
+                    ? t("intelSheetMarketMacro")
+                    : sheetTab === "people"
+                      ? t("intelSheetPeople")
+                      : sheetTab === "video"
+                      ? t("intelSheetVideo")
+                      : sheetTab === "telegram"
+                        ? t("intelSheetTelegram")
+                        : sheetTab === "telegram-video"
+                          ? t("intelSheetTelegramVideo")
+                          : sheetTab === "gdelt"
+                            ? "GDELT"
+                            : t("intelSheetViina")}
+              {sheetTab === "market-macro" || (preferEconomyNews && economyTab === "market-macro") ? (
+                <span className="ml-2 text-xs text-sky-200/50">
+                  {marketMacroFeed.items.length}
+                  {t("itemsCount")}
+                </span>
+              ) : null}
               {sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
                 <>
                   <span className="ml-2 text-xs text-sky-200/50">
@@ -2220,6 +2261,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           active={sheetTab}
           onChange={setSheetTab}
           peopleCount={peopleNews.length}
+          marketMacroCount={marketMacroFeed.items.length}
           newsCount={
             preferEconomyNews
               ? (payload?.stats.economy ?? payload?.verified.filter((i) => i.feedTopic === "economy").length ?? 0)
@@ -2317,6 +2359,15 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             viewPackages={viewPackages}
             labelLanguage={labelLanguage}
             economyMode={preferEconomyNews}
+          />
+        ) : (preferEconomyNews && economyTab === "market-macro") ||
+          (!preferEconomyNews && sheetTab === "market-macro") ? (
+          <MarketMacroNewsPanel
+            feed={marketMacroFeed}
+            filter={marketMacroFilter}
+            onFilterChange={setMarketMacroFilter}
+            onOpenNewsDossier={onOpenNewsDossier}
+            onOpenNewsInsight={onOpenNewsInsight}
           />
         ) : sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
           <>
@@ -2598,6 +2649,85 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
   },
 );
 
+function MarketMacroNewsPanel({
+  feed,
+  filter,
+  onFilterChange,
+  onOpenNewsDossier,
+  onOpenNewsInsight,
+}: {
+  feed: MarketMacroFeedSnapshot;
+  filter: MarketMacroFilter;
+  onFilterChange: (filter: MarketMacroFilter) => void;
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  onOpenNewsInsight?: (item: NewsStreamItem) => void;
+}) {
+  const { lang, t } = useLocale();
+  const entries = useMemo(() => filterMarketMacroEntries(feed.items, filter), [feed.items, filter]);
+  const loading = feed.pending && feed.items.length === 0;
+
+  return (
+    <>
+      <div className="shrink-0 border-b border-sky-300/10 px-4 py-2">
+        <p className="text-meta leading-snug text-sky-100/65">{t("marketMacroHint")}</p>
+      </div>
+      <div
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-sky-300/10 px-4 py-2"
+        role="tablist"
+        aria-label={t("marketMacroFilterAria")}
+      >
+        {MARKET_MACRO_FILTERS.map((id) => {
+          const on = filter === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onFilterChange(id)}
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-micro font-semibold transition ${
+                on
+                  ? "border-amber-300/45 bg-amber-400/20 text-amber-50"
+                  : "border-sky-300/15 text-sky-100/65 hover:border-amber-300/35 hover:text-amber-100"
+              }`}
+            >
+              {marketMacroFilterLabel(id, lang)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="intel-scroll-y min-h-0 flex-1 px-1 py-2">
+        {loading ? (
+          <div className="mx-3 space-y-3 py-2" aria-busy>
+            <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
+            <p className="text-center text-sm text-slate-500">{t("marketMacroLoading")}</p>
+          </div>
+        ) : entries.length === 0 ? (
+          <div className="mx-3 rounded-xl border border-sky-300/12 bg-[#0a1428]/60 px-4 py-8" data-market-macro-empty>
+            <p className="text-center text-sm text-slate-500">{t("marketMacroEmpty")}</p>
+          </div>
+        ) : (
+          <div className="mx-3 overflow-hidden rounded-xl border border-sky-300/12 bg-[#0a1428]/60">
+            <ul className="divide-y divide-sky-300/8">
+              {entries.map((entry) => (
+                <NewsRow
+                  key={entry.item.id}
+                  item={entry.item}
+                  marker="◆"
+                  onOpenNewsInsight={onOpenNewsInsight}
+                  onOpenNewsDossier={onOpenNewsDossier}
+                  marketCategory={marketMacroCategoryLabel(entry.category, lang)}
+                  showOriginal
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
 function TierSection({
   tier,
   label,
@@ -2680,6 +2810,8 @@ function NewsRow({
   onFlyToMap,
   onOpenNewsInsight,
   onOpenNewsDossier,
+  marketCategory,
+  showOriginal = false,
 }: {
   item: NewsStreamItem;
   marker?: string;
@@ -2689,8 +2821,12 @@ function NewsRow({
   onFlyToMap?: (target: MapFlyTarget) => void;
   onOpenNewsInsight?: (item: NewsStreamItem) => void;
   onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  /** 시장·거시 뉴스 갈래 뱃지 */
+  marketCategory?: string;
+  /** 생 URL 대신 깔끔한 「원문 열기」 버튼 */
+  showOriginal?: boolean;
 }) {
-  const { lang } = useLocale();
+  const { lang, t } = useLocale();
   const { localizedTitle, localizedSummary } = useNewsStreamContext();
   const tierLabel =
     item.trustTier === 1
@@ -2815,6 +2951,11 @@ function NewsRow({
                 {genre}
               </span>
             ) : null}
+            {marketCategory ? (
+              <span className="rounded px-1.5 py-0.5 text-micro font-semibold bg-amber-500/15 text-amber-100">
+                {marketCategory}
+              </span>
+            ) : null}
             {economyFly ? (
               <span className="rounded px-1.5 py-0.5 text-micro text-emerald-200/70">
                 {economyFly.label}
@@ -2875,6 +3016,18 @@ function NewsRow({
       <div className="px-4 pb-2">
         <ArticleReactions articleId={item.id} lang={lang === "en" ? "en" : "ko"} />
       </div>
+      {showOriginal && item.link ? (
+        <div className="px-4 pb-2">
+          <a
+            href={item.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2.5 py-1 text-meta font-medium text-sky-100 transition hover:bg-sky-400/15"
+          >
+            {t("marketMacroOpenOriginal")}
+          </a>
+        </div>
+      ) : null}
     </li>
   );
 }

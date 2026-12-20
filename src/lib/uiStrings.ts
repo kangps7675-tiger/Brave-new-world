@@ -885,6 +885,27 @@ const UI = {
   intelSheetViina: { ko: "전선 · 누가 어디를 잡았나", en: "Fronts · who holds the ground" },
   intelSheetVideo: { ko: "동영상 뉴스 · 공신력 채널", en: "Video news · trusted channels" },
   intelSheetVideoTab: { ko: "동영상 뉴스", en: "Video" },
+  intelSheetMarketMacro: { ko: "시장·거시 뉴스 · 중앙은행·원자재·전략산업", en: "Market & Macro · central banks, commodities, strategic industry" },
+  intelSheetMarketMacroTab: { ko: "시장·거시 뉴스", en: "Market & Macro" },
+  hoverSheetMarketMacro: { ko: "시장·거시 뉴스", en: "Market & Macro" },
+  hoverSheetMarketMacroHint: {
+    ko: "중앙은행·금리·국채·원자재·반도체·원전·조선·방산 대형 계약·국부펀드 사실 보도. 투자 권유 아님",
+    en: "Central banks, rates, bonds, commodities, chips, nuclear, shipbuilding, defense contracts and sovereign funds — factual coverage, not investment advice",
+  },
+  marketMacroHint: {
+    ko: "거시·전략산업 투자 사실 보도만 모읍니다 · 투자 권유 아님",
+    en: "Factual macro & strategic-industry coverage only · not investment advice",
+  },
+  marketMacroEmpty: {
+    ko: "확인된 최신 시장·거시 뉴스 없음",
+    en: "No confirmed market & macro news right now",
+  },
+  marketMacroLoading: {
+    ko: "시장·거시 뉴스 동기화 중",
+    en: "Syncing market & macro news",
+  },
+  marketMacroFilterAria: { ko: "시장·거시 뉴스 갈래", en: "Market & macro categories" },
+  marketMacroOpenOriginal: { ko: "원문 열기 ↗", en: "Open original ↗" },
   intelSheetEconomyNews: { ko: "경제 · RSS · 속보", en: "Economy · RSS · breaking" },
   intelSheetMarkets: { ko: "증시 · 매크로 · 지수", en: "Markets · macro · indices" },
   intelSheetMarketsTab: { ko: "증시", en: "Markets" },
