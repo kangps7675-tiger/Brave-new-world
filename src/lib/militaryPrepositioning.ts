@@ -2,7 +2,7 @@
  * 군사행동·침공 사전 준비(Pre-positioning) 조건 대조 엔진.
  *
  * 「침공 확률 78%」, 「전쟁 임박」 같은 추측 점수·예언 문구를 만들지 않는다.
- * 미발화 화약고 10곳마다 아래 5대 조건이 지금 받은 공개 자료에서
+ * 미발화 화약고 21곳마다 아래 5대 조건이 지금 받은 공개 자료에서
  * 실제로 관측되는지(observed) / 받은 자료에서 걸리지 않았는지(clear) /
  * 자료가 없어 판정할 수 없는지(unknown)만 대조한다.
  *
@@ -87,7 +87,8 @@ export const VOLATILITY_SPIKE_MIN_PCT = { "^VIX": 8, "^OVX": 5 } as const;
 
 /**
  * 바다에 닿은 화약고 — AIS(군함)를 볼 수 있는 곳.
- * 몰도바·서발칸·인도-중국 LAC는 상자 안에 바다가 없어 AIS를 아예 요구하지 않는다.
+ * 몰도바·서발칸·인도-중국 LAC·카슈미르·남코카서스·벨라루스 북부·DRC 동부·중앙아시아/카스피해는
+ * 상자 안에 바다가 없어(카스피해는 내륙 수역으로 본다) AIS를 아예 요구하지 않는다.
  */
 export const MARITIME_FLASHPOINT_IDS: readonly string[] = [
   "fp-taiwan-strait",
@@ -97,6 +98,12 @@ export const MARITIME_FLASHPOINT_IDS: readonly string[] = [
   "fp-venezuela",
   "fp-sahel",
   "fp-baltic",
+  "fp-cuba-caribbean",
+  "fp-red-sea-bab-el-mandeb",
+  "fp-suwalki-kaliningrad",
+  "fp-greenland-giuk",
+  "fp-panama-canal",
+  "fp-east-china-sea",
 ];
 
 export function flashpointHasCoast(id: string): boolean {
@@ -931,6 +938,24 @@ const CONDITION_WAR_HISTORY_TAGS: Record<PrepositioningConditionId, readonly War
 };
 
 /**
+ * 화약고별 전쟁사 대조에 늘 곁들이는 신호 태그.
+ * 관측 조건에서 파생하는 태그와 별개로, 그 지역의 전형적 충돌 양식을 먼저 붙인다.
+ */
+const FLASHPOINT_WAR_HISTORY_TAGS: Readonly<Record<string, readonly WarHistorySignalTag[]>> = {
+  "fp-cuba-caribbean": ["chokepoint_blockade", "troop_buildup", "air_missile_strike"],
+  "fp-red-sea-bab-el-mandeb": ["chokepoint_blockade", "energy_shock", "gray_zone"],
+  "fp-suwalki-kaliningrad": ["alliance_tripwire", "gray_zone"],
+  "fp-greenland-giuk": ["chokepoint_blockade", "gray_zone"],
+  "fp-panama-canal": ["chokepoint_blockade", "sanction_export_control"],
+  "fp-east-china-sea": ["alliance_tripwire", "gray_zone"],
+  "fp-kashmir-loc": ["nuclear_brinkmanship", "gray_zone"],
+  "fp-south-caucasus": ["chokepoint_blockade", "gray_zone"],
+  "fp-belarus-north": ["troop_buildup", "nuclear_brinkmanship"],
+  "fp-drc-great-lakes": ["sanction_export_control", "expeditionary_supply"],
+  "fp-central-asia-caspian": ["energy_shock", "sanction_export_control"],
+};
+
+/**
  * 화약고 상세의 「전쟁사 반례 대조」 버튼이 WarHistoryAnalogModal에 넘기는 프리셋.
  * 관측된 조건에서 파생한 신호 태그를 더하되, 확전 사례와 불발·되돌림 반례가 함께 걸리도록
  * 기본 태그(봉쇄·집결·공중 타격)를 항상 포함한다.
@@ -940,6 +965,7 @@ export function warHistoryPresetForFlashpoint(
   lang: "ko" | "en",
 ): PrepositioningWarHistoryPreset {
   const set = new Set<WarHistorySignalTag>(BASE_WAR_HISTORY_TAGS);
+  for (const tag of FLASHPOINT_WAR_HISTORY_TAGS[row.id] ?? []) set.add(tag);
   for (const c of row.conditions) {
     if (!c.observed) continue;
     for (const tag of CONDITION_WAR_HISTORY_TAGS[c.id]) set.add(tag);

@@ -370,7 +370,7 @@ function conditionOf(row: MilitaryPrepositioningRow, id: string) {
 }
 
 describe("militaryPrepositioning — 군사행동·침공 사전 준비 조건 대조 엔진", () => {
-  it("5대 조건과 10개 화약고를 정의하고, 예측 점수·확률 문구를 만들지 않는다", () => {
+  it("5대 조건과 21개 화약고를 정의하고, 예측 점수·확률 문구를 만들지 않는다", () => {
     expect(PREPOSITIONING_CONDITION_COUNT).toBe(5);
     expect(PREPOSITIONING_CONDITIONS).toHaveLength(5);
     expect(PREPOSITIONING_CONDITIONS.map((c) => c.id)).toEqual([
@@ -390,7 +390,7 @@ describe("militaryPrepositioning — 군사행동·침공 사전 준비 조건 �
     expect(prepositioningStatusLabel("unknown", "en")).toBe("No data");
 
     const board = buildMilitaryPrepositioning(fullSnapshot());
-    expect(board.rows).toHaveLength(10);
+    expect(board.rows).toHaveLength(21);
     const allText = board.rows
       .flatMap((r) => r.conditions)
       .flatMap((c) => [c.detailKo, c.detailEn])
@@ -402,7 +402,7 @@ describe("militaryPrepositioning — 군사행동·침공 사전 준비 조건 �
 
   it("자료가 하나도 없으면 0이 아니라 5조건 모두 미관측(unknown)으로 적는다", () => {
     const board = buildMilitaryPrepositioning(emptyPrepositioningSnapshot(NOW));
-    expect(board.rows).toHaveLength(10);
+    expect(board.rows).toHaveLength(21);
     for (const row of board.rows) {
       expect(row.observedCount).toBe(0);
       expect(row.unknownCount).toBe(5);
@@ -592,6 +592,62 @@ describe("militaryPrepositioning — 군사행동·침공 사전 준비 조건 �
     expect(conditionOf(taiwan, "maritime-chokepoint").detailKo).toContain("AIS 미수신");
   });
 
+  it("신규 화약고 해안/내륙 분류 — 쿠바·홍해·수왈키·그린란드·파나마·동중국해는 해안, 카슈미르·남코카서스·벨라루스·DRC·중앙아시아는 내륙이다", () => {
+    const coastal = [
+      "fp-cuba-caribbean",
+      "fp-red-sea-bab-el-mandeb",
+      "fp-suwalki-kaliningrad",
+      "fp-greenland-giuk",
+      "fp-panama-canal",
+      "fp-east-china-sea",
+    ];
+    const inland = [
+      "fp-kashmir-loc",
+      "fp-south-caucasus",
+      "fp-belarus-north",
+      "fp-drc-great-lakes",
+      "fp-central-asia-caspian",
+    ];
+    for (const id of coastal) expect(flashpointHasCoast(id), id).toBe(true);
+    for (const id of inland) expect(flashpointHasCoast(id), id).toBe(false);
+
+    const base = fullSnapshot();
+    const aisEmpty = Object.fromEntries([...coastal, ...inland].map((id) => [id, []]));
+    // 해안·내륙 모두 AIS가 없거나 0이어도 다른 자료가 모두 0이면: 해안은 AIS 미수신으로 unknown, 내륙은 clear
+    const board = buildMilitaryPrepositioning({
+      ...base,
+      exercises: [],
+      navarea: [],
+      ukmto: [],
+      ais: null,
+    });
+    for (const id of coastal) {
+      const row = board.rows.find((r) => r.id === id)!;
+      const cond = conditionOf(row, "maritime-chokepoint");
+      expect(cond.status, id).toBe("unknown");
+      expect(cond.detailKo, id).toContain("AIS 미수신");
+    }
+    for (const id of inland) {
+      const row = board.rows.find((r) => r.id === id)!;
+      const cond = conditionOf(row, "maritime-chokepoint");
+      expect(cond.status, id).toBe("clear");
+      expect(cond.detailKo, id).not.toContain("AIS");
+    }
+    // AIS를 받았고 군함이 0척이면 해안 화약고도 clear
+    const withEmptyAis = buildMilitaryPrepositioning({
+      ...base,
+      exercises: [],
+      navarea: [],
+      ukmto: [],
+      ais: aisEmpty,
+    });
+    for (const id of coastal) {
+      const row = withEmptyAis.rows.find((r) => r.id === id)!;
+      expect(conditionOf(row, "maritime-chokepoint").status, id).toBe("clear");
+      expect(conditionOf(row, "maritime-chokepoint").detailKo, id).toContain("군함 0척");
+    }
+  });
+
   it("AIS 군함 2척은 관측 없음, 3척은 관측 / 오래된 UKMTO 사건은 세지 않는다", () => {
     expect(AIS_MILITARY_MIN_COUNT).toBe(3);
     const base = fullSnapshot();
@@ -744,5 +800,38 @@ describe("militaryPrepositioning — 군사행동·침공 사전 준비 조건 �
     expect(emptyResult.compare.deescalated.map((m) => m.analog.id)).toEqual(
       expect.arrayContaining(["taiwan-strait-1996", "abqaiq-2019", "soleimani-2020"]),
     );
+  });
+
+  it("신규 화약고의 전쟁사 반례 대조 프리셋은 화약고 이름과 지역별 신호 태그를 붙인다", () => {
+    const board = buildMilitaryPrepositioning(emptyPrepositioningSnapshot(NOW));
+    const byId = new Map(board.rows.map((r) => [r.id, r]));
+    const cuba = warHistoryPresetForFlashpoint(byId.get("fp-cuba-caribbean")!, "ko");
+    expect(cuba.query).toContain("쿠바·카리브해");
+    expect(cuba.noteKo).toContain("0/5 관측");
+    expect(cuba.tags).toEqual(expect.arrayContaining(["chokepoint_blockade", "troop_buildup", "air_missile_strike"]));
+
+    const redSea = warHistoryPresetForFlashpoint(byId.get("fp-red-sea-bab-el-mandeb")!, "en");
+    expect(redSea.query).toContain("Red Sea");
+    expect(redSea.tags).toEqual(expect.arrayContaining(["chokepoint_blockade", "energy_shock", "gray_zone"]));
+
+    const suwalki = warHistoryPresetForFlashpoint(byId.get("fp-suwalki-kaliningrad")!, "ko");
+    expect(suwalki.query).toContain("수왈키 회랑");
+    expect(suwalki.tags).toEqual(expect.arrayContaining(["alliance_tripwire", "gray_zone"]));
+
+    const kashmir = warHistoryPresetForFlashpoint(byId.get("fp-kashmir-loc")!, "en");
+    expect(kashmir.tags).toEqual(expect.arrayContaining(["nuclear_brinkmanship", "gray_zone"]));
+
+    const drc = warHistoryPresetForFlashpoint(byId.get("fp-drc-great-lakes")!, "en");
+    expect(drc.tags).toEqual(expect.arrayContaining(["sanction_export_control", "expeditionary_supply"]));
+
+    const centralAsia = warHistoryPresetForFlashpoint(byId.get("fp-central-asia-caspian")!, "ko");
+    expect(centralAsia.tags).toEqual(expect.arrayContaining(["energy_shock", "sanction_export_control"]));
+
+    // 모든 신규 화약고 프리셋이 기본 태그를 포함하고, 태그 순서는 고정 순서를 따른다
+    for (const id of ["fp-cuba-caribbean", "fp-red-sea-bab-el-mandeb", "fp-suwalki-kaliningrad", "fp-greenland-giuk", "fp-panama-canal", "fp-east-china-sea", "fp-kashmir-loc", "fp-south-caucasus", "fp-belarus-north", "fp-drc-great-lakes", "fp-central-asia-caspian"]) {
+      const p = warHistoryPresetForFlashpoint(byId.get(id)!, "en");
+      expect(p.tags, id).toEqual(expect.arrayContaining(["chokepoint_blockade", "troop_buildup", "air_missile_strike"]));
+      expect(p.query, id).toContain(byId.get(id)!.nameEn);
+    }
   });
 });

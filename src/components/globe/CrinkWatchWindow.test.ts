@@ -226,7 +226,10 @@ describe("CrinkWatchWindow — 🎬 영상 연동 (2026-12-20)", () => {
     expect(html).toContain("data-crink-arms-lane=\"arms-kp-ru\"");
     expect(html).toContain("CRINK 병력·무기·기술 거래 · 확산 고리");
     expect(html).toContain("data-crink-flashpoint=\"fp-moldova\"");
+    expect(html).toContain("data-crink-flashpoint=\"fp-cuba-caribbean\"");
     expect(html).toContain("CRINK 연계 고리");
+    expect(html).toContain("쿠바·카리브해(관타나모·플로리다 해협)");
+    expect(html).toContain("data-crink-flashpoint=\"fp-red-sea-bab-el-mandeb\"");
     expect(html).toContain("data-crink-ops-globe=\"ops-taiwan\"");
     expect(html).toContain("전쟁 징후·군사 움직임 감시");
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   MARKET_MOVE_MIN_PP,
@@ -32,6 +33,9 @@ const TERM = {
   green: "#34d399",
   slate: "#94a3b8",
 } as const;
+
+/** 화약고가 21곳으로 늘어 초기에는 활성 축 순 상위 8곳만 펼쳐 보인다. 나머지는 토글로 펼친다. */
+export const PRECONFLICT_INITIAL_VISIBLE = 8;
 
 const STATE_COLOR: Record<PreConflictAxisState, string> = {
   active: TERM.red,
@@ -70,6 +74,8 @@ export type PreConflictRadarProps = {
   onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
   /** 「전쟁사 반례 대조」 버튼 — 그 화약고의 사전 준비 프리셋으로 WarHistoryAnalogModal을 연다 */
   onOpenWarHistory?: (row: MilitaryPrepositioningRow) => void;
+  /** 초기부터 전체 화약고 목록을 펼쳐 둘지(기본은 상위 N곳만) */
+  defaultExpanded?: boolean;
 };
 
 function AxisRow({ en, axis }: { en: boolean; axis: PreConflictAxisResult }) {
@@ -351,11 +357,18 @@ export function PreConflictRadar({
   loading = false,
   onFlyTo,
   onOpenWarHistory,
+  defaultExpanded = false,
 }: PreConflictRadarProps) {
   const en = lang === "en";
   const rows = radar.rows;
   const topActive = rows.some((r) => r.activeCount > 0);
   const prepById = new Map((prepositioning?.rows ?? []).map((r) => [r.id, r]));
+  const [showAll, setShowAll] = useState(defaultExpanded);
+  const hiddenRows = showAll ? [] : rows.slice(PRECONFLICT_INITIAL_VISIBLE);
+  const visibleRows = showAll ? rows : rows.slice(0, PRECONFLICT_INITIAL_VISIBLE);
+  const hiddenCount = hiddenRows.length;
+  const hiddenActiveCount = hiddenRows.filter((r) => r.activeCount > 0).length;
+  const hiddenPrepCount = hiddenRows.filter((r) => (prepById.get(r.id)?.observedCount ?? 0) > 0).length;
 
   return (
     <section data-preconf-radar className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">
@@ -389,7 +402,7 @@ export function PreConflictRadar({
         </p>
       ) : null}
       <ul className="mt-2 space-y-1.5" data-preconf-rows>
-        {rows.map((row, i) => (
+        {visibleRows.map((row, i) => (
           <RadarRow
             key={row.id}
             row={row}
@@ -402,6 +415,35 @@ export function PreConflictRadar({
           />
         ))}
       </ul>
+      {hiddenCount > 0 || showAll ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-preconf-collapse>
+          <span className="font-mono text-micro text-cv-termMuted" data-preconf-collapse-summary>
+            {showAll
+              ? en
+                ? `Showing all ${rows.length} flashpoints`
+                : `전체 ${rows.length}곳 표시 중`
+              : en
+                ? `Top ${visibleRows.length} shown · ${hiddenCount} collapsed${hiddenActiveCount > 0 ? ` (${hiddenActiveCount} with active axes)` : ""}${hiddenPrepCount > 0 ? ` · ${hiddenPrepCount} with observed prep` : ""}`
+                : `상위 ${visibleRows.length}곳 표시 · 나머지 ${hiddenCount}곳 접힘${hiddenActiveCount > 0 ? ` (활성 ${hiddenActiveCount}곳)` : ""}${hiddenPrepCount > 0 ? ` · 사전준비 관측 ${hiddenPrepCount}곳` : ""}`}
+          </span>
+          <button
+            type="button"
+            data-preconf-toggle
+            data-preconf-expanded={showAll ? "true" : "false"}
+            aria-expanded={showAll}
+            onClick={() => setShowAll((v) => !v)}
+            className={`${FOCUSABLE_BTN} border-cv-amber/60 text-cv-amberText`}
+          >
+            {showAll
+              ? en
+                ? "Collapse list"
+                : "목록 접기"
+              : en
+                ? `Show all ${rows.length} flashpoints`
+                : `전체 ${rows.length}곳 보기`}
+          </button>
+        </div>
+      ) : null}
       <p className="mt-2 font-mono text-micro leading-relaxed text-cv-termMuted" data-preconf-sources>
         {en
           ? "Sources: ADS-B (adsb.lol · ADSBexchange) · GPSJam.org · JHOD/NGA NAVAREA · exercise notices · RIPE NCC RIPEstat (non-commercial) · USGS · NASA FIRMS · Polymarket/Kalshi · FAA TFR · Tier 1 reports. Live snapshots are counted as they are now; reports use the last 48 hours and market moves the last 24 hours. The NOTAM feed covers US FAA airspace only."
