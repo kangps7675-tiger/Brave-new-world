@@ -9,6 +9,7 @@ import { loadPermalinkEvent } from "@/lib/eventPermalink/resolve.server";
 import { eventPermalinkPath, normalizePermalinkId, utcStamp } from "@/lib/eventPermalink/permalink";
 import type { PermalinkEvent } from "@/lib/eventPermalink/model";
 import { absoluteUrl } from "@/lib/siteUrl";
+import { GeoVerifyView, type GeoVerifyPalette } from "@/components/geoVerify/GeoVerifyView";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,19 @@ const loadEvent = cache(async (id: string) => loadPermalinkEvent(id));
 const INK = "#141310";
 const MUTED = "#5B4F3D";
 const RULE = "#DDD4C3";
+
+/** 공유 페이지 종이 톤의 위치·시각 근거 배지 */
+const GEO_PALETTE: GeoVerifyPalette = {
+  ink: INK,
+  muted: MUTED,
+  rule: RULE,
+  tone: {
+    strong: { bg: "#1F4630", fg: "#F2EFE6" },
+    ok: { bg: "#3A342A", fg: "#F2EFE6" },
+    weak: { bg: "#E6DFD0", fg: "#3A342A" },
+    bad: { bg: "#7A2418", fg: "#FBF3E2" },
+  },
+};
 
 const VERDICT_STYLE: Record<PermalinkEvent["verdict"], { bg: string; fg: string }> = {
   confirmed: { bg: "#1F4630", fg: "#F2EFE6" },
@@ -288,6 +302,12 @@ export default async function EventPermalinkPage({ params }: PageProps) {
           <p className="mt-6 text-meta leading-relaxed" style={{ color: MUTED }} data-event-physical>
             {event.physicalNote}
           </p>
+        ) : null}
+
+        {event.geoVerify ? (
+          <div className="mt-6 border-t pt-3" style={{ borderColor: RULE }}>
+            <GeoVerifyView v={event.geoVerify} sourceName={event.geoSourceName} lang="ko" palette={GEO_PALETTE} />
+          </div>
         ) : null}
 
         <p className="mt-6 border-t pt-3 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>

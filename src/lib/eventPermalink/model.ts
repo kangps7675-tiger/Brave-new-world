@@ -15,6 +15,7 @@ import type { OfficialDocMeta } from "@/data/officialDocs";
 import type { RelatedArticle } from "@/lib/officialDocs/match";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import type { CitationEvent, CitationSource } from "@/lib/citationBundle";
+import type { GeoVerification } from "@/lib/geoVerify/geoVerify";
 
 /** 출처 목록 상한 — 인용 묶음이 한 화면을 넘지 않게 */
 export const PERMALINK_SOURCE_MAX = 12;
@@ -44,6 +45,10 @@ export type PermalinkEvent = {
   sources: PermalinkSource[];
   /** 인용 묶음으로 바로 넘기는 모양 */
   citation: CitationEvent;
+  /** 위치·시각을 무엇으로 확인했나(`geoVerify`). 계산하지 않았으면 null */
+  geoVerify: GeoVerification | null;
+  /** 위치·시각 근거 문장에 쓰는 원 출처 이름 */
+  geoSourceName: string;
 };
 
 export type PermalinkEventInput = {
@@ -66,6 +71,8 @@ export type PermalinkEventInput = {
   /** 물리 근거 문장 (flashPhysicalSentence) */
   physicalNote?: string | null;
   url: string;
+  geoVerify?: GeoVerification | null;
+  geoSourceName?: string | null;
 };
 
 function clean(text: string | null | undefined): string {
@@ -147,6 +154,8 @@ export function buildPermalinkEvent(input: PermalinkEventInput): PermalinkEvent 
     physicalNote: clean(input.physicalNote) || null,
     url: input.url,
     sources,
+    geoVerify: input.geoVerify ?? null,
+    geoSourceName: clean(input.geoSourceName) || clean(input.originLabel) || "원 출처",
     citation: {
       title: clean(input.title),
       at: input.at,

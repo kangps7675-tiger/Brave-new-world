@@ -16,7 +16,7 @@
 
 import { getDb } from "@/db";
 import { getCaseFile } from "@/lib/caseFile/store";
-import { stackItemFromCase, stackItemFromLiveua, type StackItem } from "@/lib/incidentStack/build";
+import { stackItemFromCase, stackItemFromLiveua, stackSourceName, type StackItem } from "@/lib/incidentStack/build";
 import { hydrateLiveuamapStateFromD1 } from "@/lib/liveuamap/persistState";
 import { getLiveuamapStore } from "@/lib/liveuamap/store";
 import { readNewsItemsByTierFromD1 } from "@/lib/news/d1NewsSnapshots";
@@ -25,6 +25,9 @@ import { flashPhysicalAnchor, flashPhysicalSentence, type FlashPhysicalLookup } 
 import { computeFlashPhysicalBatch, sanitizeAnchors } from "@/lib/news/flashPhysical.server";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { absoluteUrl } from "@/lib/siteUrl";
+import type { CaseIncident } from "@/lib/caseFile/types";
+import { resolveWorldPlace } from "@/lib/geo/worldPlaceMatch";
+import { verifyIncidentGeo } from "@/lib/geoVerify/geoVerify";
 import { buildPermalinkEvent, type PermalinkEvent } from "./model";
 import { eventPermalinkUrl, normalizePermalinkId } from "./permalink";
 
@@ -54,14 +57,15 @@ async function findLiveuaItem(id: string): Promise<StackItem | null> {
   return stackItemFromLiveua(event, true);
 }
 
-/** 내 케이스 파일 — `case:{id}` 또는 케이스 id 그대로 */
-async function findCaseItem(id: string): Promise<StackItem | null> {
+/** 내 케이스 파일 — `case:{id}` 또는 케이스 id 그대로. 위치·시각 근거용 앵커도 같이 돌려준다 */
+async function findCaseItem(id: string): Promise<{ item: StackItem; incident: CaseIncident } | null> {
   const caseId = id.startsWith("case:") ? id.slice("case:".length) : id;
   try {
     const db = await getDb();
     const found = await getCaseFile(db, caseId);
     if (!found) return null;
-    return stackItemFromCase(found.caseFile);
+    const item = stackItemFromCase(found.caseFile);
+    return item ? { item, incident: found.caseFile.incident } : null;
   } catch {
     return null;
   }
@@ -87,7 +91,9 @@ export async function loadPermalinkEvent(rawId: string): Promise<PermalinkEvent 
   const id = normalizePermalinkId(rawId);
   if (!id) return null;
 
-  const item = (await findLiveuaItem(id)) ?? (await findCaseItem(id));
+  const liveuaItem = await findLiveuaItem(id);
+  const caseHit = liveuaItem ? null : await findCaseItem(id);
+  const item = liveuaItem ?? caseHit?.item ?? null;
   if (!item) return null;
 
   // 케이스는 `case:` 접두어 없이 링크한다 — 받는 사람이 읽기 좋고, 리졸버는 둘 다 받는다.
@@ -96,6 +102,14 @@ export async function loadPermalinkEvent(rawId: string): Promise<PermalinkEvent 
   const pool = await loadVerdictPool();
   const physical = await loadPhysical(item);
   const verdict = flashVerdictFor(item, pool, undefined, physical);
+  // 위치·시각을 무엇으로 확인했는지 — 지구본 양피지와 같은 함수
+  const geoVerify = verifyIncidentGeo({
+    item,
+    physical: physical?.get(item.id) ?? null,
+    sensorApplicable: flashPhysicalAnchor(item) !== null,
+    caseIncident: caseHit?.incident ?? null,
+    world: resolveWorldPlace,
+  });
 
   // 케이스 파일은 자체 판정(확인됨/일부 확인/…)을 들고 있다 — 그건 세 칸으로 옮겨 적는다.
   const verdictThree =
@@ -124,5 +138,7 @@ export async function loadPermalinkEvent(rawId: string): Promise<PermalinkEvent 
     physicalNote:
       item.source === "case" ? null : flashPhysicalSentence(verdict.info.verdict, verdict.info.physical, "ko").trim() || null,
     url,
+    geoVerify,
+    geoSourceName: stackSourceName(item),
   });
 }

@@ -359,6 +359,21 @@ export function matchGazetteer(text: string): GazetteerEntry | null {
   return best?.entry ?? null;
 }
 
+/**
+ * 글에 나온 지명 전부 — 위치 검증(`geoVerify`)이 좌표와 본문 지명을 하나씩 대조할 때 쓴다.
+ * 같은 항목은 한 번만, 나라 단위는 뺀다(나라 중심은 사건 자리가 아니다).
+ */
+export function matchGazetteerAll(text: string): GazetteerEntry[] {
+  const blob = text.trim();
+  if (!blob) return [];
+  const out: GazetteerEntry[] = [];
+  for (const entry of GAZETTEER) {
+    if (entry.precision === "country") continue;
+    if (entry.aliases.some((alias) => aliasHits(blob, alias))) out.push(entry);
+  }
+  return out;
+}
+
 /** newfeedsI18n 하위 호환 — 소문자 키 → ko/en */
 export const LOCATION_I18N: Record<string, { ko: string; en: string }> = (() => {
   const out: Record<string, { ko: string; en: string }> = {};
