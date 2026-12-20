@@ -705,6 +705,7 @@ import { noteFilingSnapshot } from "@/lib/filingWatch";
 import { useEnergyAnomalies } from "@/components/globe/hooks/useEnergyAnomalies";
 import { energyAnomalyToHtmlMarkers } from "@/lib/energyAnomalyMarker";
 import type { EnergyAnomalyHtmlMarker } from "@/lib/energyAnomalyMarker";
+import type { EnergyAnomaly } from "@/lib/energyAnomaly";
 import type { NavalActivityHtmlMarker } from "@/lib/maritime/navalActivityMarkers";
 
 export type { GlobeDashboardProps } from "@/components/globe/types";
@@ -723,6 +724,8 @@ const HOVER_CALLOUT_CLOSE_MS = 1200;
 
 /** 꺼진 레이어에 넘기는 빈 목록. 매번 `[]`를 새로 만들면 지도 속성이 매 렌더 바뀐다. */
 const EMPTY_LIST: never[] = [];
+/** 지상 시설 3D 이상 연동 — 감지된 이상이 없을 때의 고정 빈 목록 */
+const EMPTY_GROUND_ENERGY_ANOMALIES: EnergyAnomaly[] = [];
 
 /** 물리 신호 수신함 스냅샷의 서버 렌더 기본값 — 매번 새 `[]`를 만들면 구독이 무한히 돈다 */
 const EMPTY_PHYSICAL_FLASH_INBOX: PhysicalFlashInboxItem[] = [];
@@ -4906,6 +4909,15 @@ export function GlobeDashboard({
       ),
     [energyAnomalies.state],
   );
+  /** 지상 시설 3D 연동 — 같은 이상 응답을 지도 안 3D 시설 경고색·카드에 내려보낸다.
+   *  매 렌더 새 배열을 만들면 useGlobeMapGlobeProps 메모가 깨지므로 상태별로 고정한다. */
+  const groundEnergyAnomalies = useMemo<EnergyAnomaly[]>(
+    () =>
+      energyAnomalies.state.kind === "ok"
+        ? energyAnomalies.state.anomalies
+        : EMPTY_GROUND_ENERGY_ANOMALIES,
+    [energyAnomalies.state],
+  );
 
   /** 분리 3단계 — points/paths/html 조립 memos → useGlobeOverlayModel */
   const { globePoints, rawGlobePaths, htmlOverlayMarkers } = useGlobeOverlayModel({
@@ -7129,6 +7141,7 @@ export function GlobeDashboard({
     setHoveredPath,
     handleGlobeClick,
     selectedAxisPathId: selectedAxisLink?.pathId ?? null,
+    groundEnergyAnomalies,
     showStrikeFlash,
   });
 

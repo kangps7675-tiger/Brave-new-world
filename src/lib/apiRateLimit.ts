@@ -59,6 +59,8 @@ export const RATE_PRESETS = {
   issueSummary: { key: "issue-summary", limit: 20, windowMs: 60_000 },
   /** 동맹국 핵 임계 감시 — 정적 검증 데이터, CDN 캐시(5분)가 1차 방어 */
   alliedNuclear: { key: "allied-nuclear", limit: 60, windowMs: 60_000 },
+  /** OSM 인프라(줌 11+ 송전선·변전소·배관) — 1시간 서버·CDN 캐시가 1차 방어, Overpass 남용 방지용 */
+  infraOsm: { key: "infra-osm", limit: 20, windowMs: 60_000 },
   /** 적중 기록표 읽기 — 패널을 열 때마다 부르고, 때가 지난 칸을 채우는 쓰기가 같이 돈다 */
   polymarketTrackRecordRead: { key: "pm-track-record-read", limit: 30, windowMs: 60_000 },
   /** 적중 기록표 쓰기 — 급변 알림이 울릴 때만 불린다(마켓당 3분 쉼이 이미 있다) */

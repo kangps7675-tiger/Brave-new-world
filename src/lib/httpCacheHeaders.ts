@@ -62,6 +62,8 @@ export const CDN_CACHE = {
   satellites: { sMaxAge: 6 * 3600, swr: 12 * 3600 } satisfies PublicCacheOpts,
   /** OSM Overpass pipelines — 줌인 보강, 1h */
   pipelinesOsm: { sMaxAge: 3600, swr: 7200 } satisfies PublicCacheOpts,
+  /** OSM Overpass 전력선·변전소·배관 — 줌 11+ 온디맨드, 1h */
+  infraOsm: { sMaxAge: 3600, swr: 7200 } satisfies PublicCacheOpts,
   /** IMF PortWatch 초크 통과량 — 주간(화) 갱신, CDN 6–12h (초·분 폴링 금지) */
   portwatch: { sMaxAge: 6 * 3600, swr: 12 * 3600 } satisfies PublicCacheOpts,
   /** GPSJam 일별 CSV — 하루 1회 갱신, CDN 6–12h */
