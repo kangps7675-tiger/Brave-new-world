@@ -86,6 +86,7 @@ type OverlayHostBreakingEscalationProps = Pick<
   | "breakingFlashGrade"
   | "onBreakingFlashDrill"
   | "onBreakingFlashGoToLocation"
+  | "onBreakingFlashGoToPoint"
   | "escalationOffer"
   | "onDismissEscalationOffer"
   | "escalationDisplayGrade"
@@ -201,6 +202,7 @@ export function buildOverlayHostBreakingEscalationProps(
     breakingFlashGrade: group.breakingFlashGrade,
     onBreakingFlashDrill: group.onBreakingFlashDrill,
     onBreakingFlashGoToLocation: group.onBreakingFlashGoToLocation,
+    onBreakingFlashGoToPoint: group.onBreakingFlashGoToPoint,
     escalationOffer: group.escalationOffer,
     onDismissEscalationOffer: group.onDismissEscalationOffer,
     escalationDisplayGrade: group.escalationDisplayGrade,
