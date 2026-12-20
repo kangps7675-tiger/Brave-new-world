@@ -11,6 +11,7 @@
  *
  *  - `?landing=0`            → 띄우지 않음 (개발·점검용 스위치, 그대로 유지)
  *  - `?landing=1`            → 반드시 띄움 (첫 방문 화면을 다시 보고 싶을 때의 문)
+ *  - `cv-auto-reload-enter`  → 띄우지 않음 (세션 중 자동 리로드가 세우는 단회성 복귀 표식, 2026-12-20)
  *  - `?enter=1`              → 띄우지 않음 (보조 페이지의 `지구본` 버튼이 다는 표식)
  *  - `/landing`              → 이 판단을 쓰지 않음 (독립 랜딩은 그 자체가 랜딩)
  *  - 공유·딥링크             → 띄우지 않음
@@ -63,6 +64,7 @@ export type LandingCurtainReason =
   | "returning"
   | "shared-link"
   | "direct-entry"
+  | "auto-reload-return"
   | "landing-page"
   | "landing-off"
   | "mobile"
@@ -84,6 +86,11 @@ export type LandingCurtainInput = {
    * 판정은 `detectMobileScreen()`이 하고, 화면은 마운트 뒤에 그 값을 넘긴다.
    */
   isMobile?: boolean;
+  /**
+   * 세션 중 자동 리로드(서비스워커 갱신·WebGL 컨텍스트 복구·청크 재시도)로 돌아온 페이지인가.
+   * 이미 랜딩을 지나 지구본을 쓰던 사람이므로 막을 다시 세우지 않는다(2026-12-20).
+   */
+  autoReloadReturn?: boolean;
 };
 
 /** getItem/setItem만 있으면 된다 — 테스트에서 Map을 감싼 가짜 저장소를 넣는다. */
@@ -117,6 +124,78 @@ export function markGlobeVisited(storage: WebStorageLike | null = defaultStorage
   } catch {
     // ignore
   }
+}
+
+/* ── 자동 리로드 복귀 표식 ─────────────────────────────────────── */
+
+/**
+ * 세션 도중 자동 리로드(서비스워커 갱신·WebGL 컨텍스트 복구·청크 재시도) 직전에
+ * `armAutoReloadEnter()`가 세우는 단회성 표식. 다음 페이지 로드에서 랜딩을 건너뛰고
+ * 지구본으로 바로 돌아가게 한다. 사용자가 랜딩에 머물러 있거나 직접 새로고침한 경우에는
+ * 세우지 않으므로 기존 정책(랜딩 표시)이 그대로 유지된다.
+ */
+export const AUTO_RELOAD_ENTER_KEY = "cv-auto-reload-enter";
+
+/** getItem/setItem/removeItem만 있으면 된다 — 테스트에서 Map을 감싼 가짜 저장소를 넣는다. */
+export type SessionStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+function defaultSessionStorage(): SessionStorageLike | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** 자동 리로드 직전에 «랜딩 건너뛰기» 표식을 세운다. 저장소가 막혀 있으면 아무 일도 없다. */
+export function armAutoReloadEnter(storage: SessionStorageLike | null = defaultSessionStorage()): void {
+  if (!storage) return;
+  try {
+    storage.setItem(AUTO_RELOAD_ENTER_KEY, "1");
+  } catch {
+    // 저장소가 막혀 있으면 표식을 못 세운다 — 리로드는 부르는 쪽이 그대로 한다.
+  }
+}
+
+/** 표식이 아직 있는가(소비하지 않는다). */
+export function hasAutoReloadEnter(storage: SessionStorageLike | null = defaultSessionStorage()): boolean {
+  if (!storage) return false;
+  try {
+    return storage.getItem(AUTO_RELOAD_ENTER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 표식을 읽고 지운다(단회성).
+ * 같은 페이지 로드에서 두 번 불려도(개발 모드 StrictMode의 효과 두 번 실행) 짧은 창 안에서는
+ * 계속 true로 답해, 두 번째 판정이 랜딩을 다시 세우지 않게 한다.
+ */
+let autoReloadEnterConsumedAt: number | null = null;
+const AUTO_RELOAD_ENTER_GRACE_MS = 2_000;
+
+export function consumeAutoReloadEnter(
+  storage: SessionStorageLike | null = defaultSessionStorage(),
+  now: number = Date.now(),
+): boolean {
+  if (autoReloadEnterConsumedAt != null && now - autoReloadEnterConsumedAt <= AUTO_RELOAD_ENTER_GRACE_MS) {
+    return true;
+  }
+  if (!hasAutoReloadEnter(storage)) return false;
+  try {
+    storage?.removeItem(AUTO_RELOAD_ENTER_KEY);
+  } catch {
+    // ignore
+  }
+  autoReloadEnterConsumedAt = now;
+  return true;
+}
+
+/** 테스트 전용 — 모듈 수준 소비 시각을 초기화한다. */
+export function resetAutoReloadEnterForTest(): void {
+  autoReloadEnterConsumedAt = null;
 }
 
 function safeParams(search: string): URLSearchParams | null {
@@ -171,6 +250,9 @@ export function decideLandingCurtain(input: LandingCurtainInput): LandingCurtain
   // 다시 보고 싶을 때의 문 — 재방문·딥링크보다 우선한다.
   if (flag === "1") return { show: true, reason: "forced" };
 
+  // 세션 중 자동 리로드로 돌아온 사람 — 쓰던 지구본 화면으로 바로 돌려보낸다(2026-12-20).
+  if (input.autoReloadReturn) return { show: false, reason: "auto-reload-return" };
+
   // 보조 페이지에서 `지구본`을 눌러 온 사람 — 소개가 아니라 지도가 목적지다.
   if (params?.get("enter") === "1") return { show: false, reason: "direct-entry" };
 
@@ -218,6 +300,7 @@ export function landingCurtainDecision(
       hash: window.location.hash,
       returningVisitor: readGlobeVisited(),
       isMobile: options.isMobile ?? detectMobileScreen(),
+      autoReloadReturn: consumeAutoReloadEnter(),
     });
   } catch {
     return { show: true, reason: "first-visit" };

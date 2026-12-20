@@ -30,6 +30,7 @@ import { isSubjectId, matchKeywordIds } from "@/lib/polymarket/keywords";
 import type { PowerGridAlertKind, PowerGridMarket, PowerGridThresholds } from "@/lib/powerGrid";
 import type { BgpAnomalyKind, BgpCountrySnapshot } from "@/lib/bgpRouting";
 import { normalizeSignalBaseline } from "@/lib/signalBaseline";
+import { bgpFocusForCountry, powerFocusForMarket } from "@/lib/facilityFocus";
 
 /** 배너·수신함이 그대로 쓰는 사실 경계 문구 */
 export const PHYSICAL_SIGNAL_CAVEAT = {
@@ -535,14 +536,18 @@ export function buildPowerPhysicalInfo(
         : `wholesale power price ${price}, ${change || "moved"} over 24h`;
   const subjects = POWER_SUBJECTS[market.id] ?? ["europe"];
   const relatedAssets = linkedAssets(subjects, { kinds: ["power"], classes: MACRO_CLASSES, max: 4 });
+  // 배너를 누르면 지구본이 날아갈 곳 — 도시가 아니라 발전소(시설명을 문구에도 적는다)
+  const focus = powerFocusForMarket(market.id);
+  const focusKo = focus ? ` 지도 초점: ${focus.nameKo}.` : "";
+  const focusEn = focus ? ` Map focus: ${focus.nameEn}.` : "";
   return {
     kind: "power-grid",
     sensor: market.sourceName || "power exchange",
     sensorKo: `${nameKo} 전력 도매가(${market.sourceName || "전력거래소"})`,
     sensorEn: `${nameEn} wholesale power (${market.sourceName || "power exchange"})`,
     dedupKey: `power:${market.id}:${kind}`,
-    factKo: `${nameKo} ${whatKo}. 원인이 수요·공급·설비 어느 쪽인지는 미확인.`,
-    factEn: `${nameEn} ${whatEn}. Whether demand, supply, or equipment caused it is unconfirmed.`,
+    factKo: `${nameKo} ${whatKo}. 원인이 수요·공급·설비 어느 쪽인지는 미확인.${focusKo}`,
+    factEn: `${nameEn} ${whatEn}. Whether demand, supply, or equipment caused it is unconfirmed.${focusEn}`,
     relatedAssets,
     sourceUrl: market.sourceUrl ?? null,
   };
@@ -559,14 +564,18 @@ export function buildBgpPhysicalInfo(
     kind === "prefix-drop" ? "BGP prefix drop" : kind === "prefix-surge" ? "BGP prefix surge" : "BGP ASN count change";
   const subjects = subjectsForCountry(snapshot.code, `${snapshot.nameEn} ${snapshot.nameKo}`);
   const relatedAssets = linkedAssets(subjects, { classes: MACRO_CLASSES, max: 4 });
+  // 배너를 누르면 지구본이 날아갈 곳 — 수도 도심이 아니라 그 나라의 핵심 통신 거점
+  const focus = bgpFocusForCountry(snapshot.code);
+  const focusKo = focus ? ` 지도 초점: ${focus.nameKo}.` : "";
+  const focusEn = focus ? ` Map focus: ${focus.nameEn}.` : "";
   return {
     kind: "bgp",
     sensor: "RIPEstat RIS",
     sensorKo: "RIPEstat BGP 집계",
     sensorEn: "RIPEstat BGP stats",
     dedupKey: `bgp:${snapshot.code}:${kind}`,
-    factKo: `${snapshot.nameKo} ${label} · IPv4 ${Math.round(snapshot.v4).toLocaleString("en-US")} · ASN ${Math.round(snapshot.asns).toLocaleString("en-US")}. 원인이 단절·재라우팅·집계 변동인지는 미확인.`,
-    factEn: `${snapshot.nameEn}: ${labelEn} · IPv4 ${Math.round(snapshot.v4).toLocaleString("en-US")} · ASN ${Math.round(snapshot.asns).toLocaleString("en-US")}. Outage, rerouting, or counting change is unconfirmed.`,
+    factKo: `${snapshot.nameKo} ${label} · IPv4 ${Math.round(snapshot.v4).toLocaleString("en-US")} · ASN ${Math.round(snapshot.asns).toLocaleString("en-US")}. 원인이 단절·재라우팅·집계 변동인지는 미확인.${focusKo}`,
+    factEn: `${snapshot.nameEn}: ${labelEn} · IPv4 ${Math.round(snapshot.v4).toLocaleString("en-US")} · ASN ${Math.round(snapshot.asns).toLocaleString("en-US")}. Outage, rerouting, or counting change is unconfirmed.${focusEn}`,
     relatedAssets,
     sourceUrl: snapshot.sourceUrl ?? "https://stat.ripe.net/",
   };

@@ -16,6 +16,8 @@
  * 지금 서비스는 무료 티어만 켜져 있어 출처 표기와 함께 비상업으로 쓴다.
  */
 
+import { BGP_FOCUS } from "@/lib/facilityFocus";
+
 export type BgpCountryCode = "UA" | "IR" | "TW" | "IL" | "RU" | "PS";
 
 export type BgpCountry = {
@@ -26,13 +28,17 @@ export type BgpCountry = {
   lng: number;
 };
 
+/**
+ * BGP 감시 국가 — 좌표는 수도 도심이 아니라 그 나라의 핵심 통신 거점(IXP·통신사 데이터센터·
+ * 해저케이블 육양지)이다. 좌표·출처는 `@/lib/facilityFocus`의 `BGP_FOCUS`가 원천이다.
+ */
 export const BGP_COUNTRIES: readonly BgpCountry[] = [
-  { code: "UA", nameKo: "우크라이나", nameEn: "Ukraine", lat: 50.45, lng: 30.52 },
-  { code: "IR", nameKo: "이란", nameEn: "Iran", lat: 35.69, lng: 51.39 },
-  { code: "TW", nameKo: "대만", nameEn: "Taiwan", lat: 25.03, lng: 121.56 },
-  { code: "IL", nameKo: "이스라엘", nameEn: "Israel", lat: 31.77, lng: 35.21 },
-  { code: "RU", nameKo: "러시아", nameEn: "Russia", lat: 55.75, lng: 37.62 },
-  { code: "PS", nameKo: "팔레스타인", nameEn: "Palestine", lat: 31.95, lng: 35.23 },
+  { code: "UA", nameKo: "우크라이나", nameEn: "Ukraine", lat: BGP_FOCUS.UA.lat, lng: BGP_FOCUS.UA.lng },
+  { code: "IR", nameKo: "이란", nameEn: "Iran", lat: BGP_FOCUS.IR.lat, lng: BGP_FOCUS.IR.lng },
+  { code: "TW", nameKo: "대만", nameEn: "Taiwan", lat: BGP_FOCUS.TW.lat, lng: BGP_FOCUS.TW.lng },
+  { code: "IL", nameKo: "이스라엘", nameEn: "Israel", lat: BGP_FOCUS.IL.lat, lng: BGP_FOCUS.IL.lng },
+  { code: "RU", nameKo: "러시아", nameEn: "Russia", lat: BGP_FOCUS.RU.lat, lng: BGP_FOCUS.RU.lng },
+  { code: "PS", nameKo: "팔레스타인", nameEn: "Palestine", lat: BGP_FOCUS.PS.lat, lng: BGP_FOCUS.PS.lng },
 ];
 
 export const RIPESTAT_BASE = "https://stat.ripe.net/data";

@@ -19,6 +19,7 @@ import type {
 } from "@/lib/powerGrid";
 import type { BgpAnomalyKind, BgpCountrySnapshot, BgpRoutingPayload } from "@/lib/bgpRouting";
 import { buildBgpPhysicalInfo, buildPowerPhysicalInfo } from "@/lib/physicalAnomalyFlash";
+import { POWER_FOCUS, powerFocusForMarket } from "@/lib/facilityFocus";
 
 export type GridFlashTracker = {
   /** 시장 id → 마지막 스냅샷에 있던 경보 종류 */
@@ -33,11 +34,11 @@ export function createGridFlashTracker(): GridFlashTracker {
 
 const POWER_NAME: Record<string, string> = { uk: "영국", de: "독일" };
 
-/** 배너를 누르면 지구본이 옮겨 갈 자리 — 영국은 런던, 독일은 중부 */
-export const POWER_FOCUS: Record<string, { lat: number; lng: number }> = {
-  uk: { lat: 51.51, lng: -0.13 },
-  de: { lat: 51.16, lng: 10.45 },
-};
+/**
+ * 배너를 누르면 지구본이 옮겨 갈 자리 — 도시가 아니라 실제 발전소.
+ * 영국은 사이즈웰 B 원전, 독일은 노이라트 발전소. 좌표·출처는 `@/lib/facilityFocus`가 원천이다.
+ */
+export { POWER_FOCUS };
 
 const POWER_PRIORITY: readonly PowerGridAlertKind[] = ["negative", "spike", "jump"];
 const BGP_PRIORITY: readonly BgpAnomalyKind[] = ["prefix-drop", "prefix-surge", "asn-change"];
@@ -94,7 +95,7 @@ export function buildPowerFlashInput(
     (v): v is string => Boolean(v),
   );
 
-  const focus = POWER_FOCUS[market.id] ?? null;
+  const focus = powerFocusForMarket(market.id);
   return {
     kind: "market_surge",
     title,

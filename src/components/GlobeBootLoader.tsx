@@ -98,8 +98,18 @@ export function GlobeBootLoader({
     const decision: LandingCurtainDecision = needsPickerRef.current
       ? { show: false, reason: "landing-off" }
       : landingCurtainDecision({ isMobile });
-    if (decision.reason === "shared-link" || decision.reason === "returning" || decision.reason === "direct-entry") {
+    if (
+      decision.reason === "shared-link" ||
+      decision.reason === "returning" ||
+      decision.reason === "direct-entry" ||
+      decision.reason === "auto-reload-return"
+    ) {
       markGlobeVisited();
+    }
+    // 자동 리로드로 돌아온 페이지는 이미 랜딩을 지났다 — 막을 걷은 것으로 기록해야
+    // 이 페이지에서 또 자동 리로드가 일어나도 다시 랜딩으로 튕기지 않는다.
+    if (decision.reason === "auto-reload-return") {
+      markLandingCurtainLifted();
     }
     /**
      * PC·태블릿(폭 768px 이상)에서 랜딩을 띄우는 자리는 새 360° 풀스크린 히어로가 맡는다.

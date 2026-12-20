@@ -157,6 +157,7 @@ import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { StrikeFlame } from "@/lib/strikeFlames";
 import { CONTEXT_RESTORE_WAIT_MS, mapTileCacheCap, shouldAutoReloadAfterContextLoss } from "@/lib/webglRecovery";
+import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
 import {
   blocFeatureFromMapProps,
@@ -2230,7 +2231,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    * `webglcontextrestored`를 아예 발화시키지 않아 자동 복구 자체가 불가능해진다.
    */
   const handleContextRetry = useCallback(() => {
-    window.location.reload();
+    // 쓰던 지구본 중이면 다시 열어도 랜딩으로 튕기지 않는다(2026-12-20).
+    reloadPreservingGlobeSession();
   }, []);
 
   /**
@@ -2487,7 +2489,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (autoReloadTimerRef.current == null) {
         autoReloadTimerRef.current = window.setTimeout(() => {
           autoReloadTimerRef.current = null;
-          if (shouldAutoReloadAfterContextLoss()) window.location.reload();
+          if (shouldAutoReloadAfterContextLoss()) reloadPreservingGlobeSession();
         }, CONTEXT_RESTORE_WAIT_MS);
       }
     };
