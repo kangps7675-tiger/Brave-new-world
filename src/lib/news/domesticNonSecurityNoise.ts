@@ -32,6 +32,7 @@
  * 아낀다), `buildNewsStream`은 목록에서 빼며, `translateNews`는 이미 캐시에 들어간 사본에서도 덜어 낸다.
  */
 import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 
 export type DomesticNoiseKind =
   | "weather"
@@ -42,7 +43,9 @@ export type DomesticNoiseKind =
   | "court"
   | "municipal"
   | "sports-crowd"
-  | "domestic-politics";
+  | "domestic-politics"
+  | "review"
+  | "local-tax";
 
 /**
  * 작전·전략 표지 — 이것이 하나라도 있으면 어떤 갈래로도 국내 소음이라 하지 않는다.
@@ -104,6 +107,8 @@ const SOFT_SECURITY_RE =
 const CATEGORY_KINDS: Array<[RegExp, DomesticNoiseKind]> = [
   [/^(?:weather|forecast|기상|날씨)$/i, "weather"],
   [/^(?:health|wellness|fitness|nutrition|건강)$/i, "health"],
+  // JPost 버거집 리뷰는 카테고리·발행처 칸이 `review`로 들어왔다(2026-12-20 점검)
+  [/^(?:reviews?|restaurant reviews?|food reviews?|dining|recipes?|맛집|리뷰)$/i, "review"],
   [
     /^(?:lifestyle|food|travel|fashion|beauty|style|shopping|autos?|motoring|culture|art|music|books?|living|생활|문화)$/i,
     "product",
@@ -145,6 +150,21 @@ const ACCIDENT_ACTOR_RE =
 const ACCIDENT_EVENT_RE =
   /\b(?:crash(?:ed|es)?|collision|accident|hit-and-run|ran over|derail(?:ed|ment)?|overturn\w*|plunged)\b|교통사고|추돌|충돌|접촉사고|역주행|음주운전|전복|급발진|사고로/i;
 const ACCIDENT_VICTIM_RE = /\b(?:killed|dead|dies|died|injured|wounded|hospital)\b|사망|숨져|부상|중상|경상/i;
+/** 전기자전거·킥보드 — 충돌 낱말 없이 「rider seriously injured」로만 나오는 사고(라마트간, 2026-12-20) */
+const PERSONAL_MOBILITY_RE =
+  /\b(?:e-?bikes?|electric (?:bicycles?|bikes?|scooters?)|e-?scooters?|bicycles?)\b|전기\s?자전거|전동\s?킥보드|킥보드/i;
+
+/** 맛집·음식 리뷰 — 가게·음식 낱말에 리뷰·추천 꼴이 붙어야 한다 */
+const REVIEW_PLACE_RE =
+  /\b(?:restaurants?|eatery|eateries|bistro|cafe|caf[eé]s|diner|burgers?|pizzas?|sushi|shawarma|falafel|hummus|bakery|bakeries|brunch|steakhouse|menu|chef|cuisine|dishes|cocktails?|wine bar)\b|맛집|식당|버거|피자|메뉴|셰프/i;
+const REVIEW_SHAPE_RE =
+  /\b(?:reviews?|reviewed|we tried|taste[sd]?|tasting|best|where to eat|worth (?:the|a) (?:visit|trip)|opens?|new spot|kosher|delicious|flavou?rs?)\b|리뷰|후기|추천|맛/i;
+
+/** 지방세·주 세제 — 세금 낱말에 주·시·카운티 의회가 붙은 꼴(유타 데이터센터 세금, 2026-12-20) */
+const LOCAL_TAX_RE =
+  /\b(?:tax (?:breaks?|credits?|incentives?|exemptions?|hikes?|cuts?|abatements?|rebates?)|property tax(?:es)?|sales tax(?:es)?|state income tax|tax bill)\b|재산세|지방세|취득세/i;
+const LOCAL_TAX_PLACE_RE =
+  /\b(?:county|counties|city|cities|municipal|state (?:lawmakers|legislature|senate|house)|lawmakers|legislators?|legislature|governor|school district|utah|texas|ohio|arizona|nevada|idaho|georgia|virginia|indiana|iowa|oregon|wyoming|kansas|nebraska|oklahoma|data cent(?:er|re)s?)\b|시의회|도의회|군의회|지자체/i;
 
 /** 재판·범죄 — 개인이 법정에 선 꼴. 국가 간 소송(강제징용 배상 등)은 여기서 걸러지지 않는다 */
 const COURT_PERSON_RE =
@@ -200,6 +220,7 @@ function strongKind(text: string): DomesticNoiseKind | null {
   if (ACCIDENT_ACTOR_RE.test(text) && ACCIDENT_EVENT_RE.test(text) && ACCIDENT_VICTIM_RE.test(text)) {
     return "accident";
   }
+  if (PERSONAL_MOBILITY_RE.test(text) && ACCIDENT_VICTIM_RE.test(text)) return "accident";
   if (COURT_PERSON_RE.test(text) && (COURT_ORGAN_RE.test(text) || COURT_ACCUSED_RE.test(text))) {
     return "court";
   }
@@ -217,6 +238,8 @@ function weakKind(text: string): DomesticNoiseKind | null {
     return "product";
   }
   if (DOMESTIC_POLITICS_RES.some((re) => re.test(text))) return "domestic-politics";
+  if (REVIEW_PLACE_RE.test(text) && REVIEW_SHAPE_RE.test(text)) return "review";
+  if (LOCAL_TAX_RE.test(text) && LOCAL_TAX_PLACE_RE.test(text)) return "local-tax";
   return null;
 }
 
@@ -263,6 +286,33 @@ export function newsNoiseBlob(item: {
 }
 
 /**
+ * 판정에 쓸 카테고리 — RSS 카테고리가 없고 발행처 칸이 `review` 같은 기사 칸 이름이면 그것을 쓴다.
+ * JPost 버거집 리뷰는 발행처가 `review`로 찍혀 「검증됨」에 앉았다(2026-12-20).
+ */
+export function noiseCategoryOf(item: { category?: string | null; publisher?: string | null }): string | null {
+  const category = (item.category ?? "").trim();
+  if (category) return category;
+  const publisher = (item.publisher ?? "").trim();
+  return kindFromCategory(publisher) ? publisher : null;
+}
+
+/**
+ * 지정학 목록에 올리지 않을 기사인가 — 국내 소음, 또는 스포츠·연예.
+ * 스포츠·연예 판정은 예전에 속보(hero) 후보에만 걸려, 인도 크리켓 기사가 「검증됨」 목록에 남았다(2026-12-20).
+ */
+export function isOffTopicNewsItem(item: {
+  title?: string | null;
+  titleKo?: string | null;
+  summary?: string | null;
+  bodyKo?: string | null;
+  category?: string | null;
+  publisher?: string | null;
+}): boolean {
+  if (isDomesticNonSecurityNoise(newsNoiseBlob(item), noiseCategoryOf(item))) return true;
+  return isSportsOrEntertainmentText(`${item.title ?? ""} ${item.summary ?? ""}`);
+}
+
+/**
  * 목록에서 국내 소음을 덜어 낸다. 지우지 않고 빼는 자리는 부르는 쪽이 정한다.
  * 캐시 사본에 이미 들어간 기사도 여기서 걸러지므로, 배포 직후 옛 사본이 남아 있어도 화면은 깨끗하다.
  */
@@ -273,9 +323,10 @@ export function dropDomesticNonSecurityNoise<
     summary?: string | null;
     bodyKo?: string | null;
     category?: string | null;
+    publisher?: string | null;
   },
 >(items: T[]): T[] {
-  const kept = items.filter((item) => !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category));
+  const kept = items.filter((item) => !isOffTopicNewsItem(item));
   return kept.length === items.length ? items : kept;
 }
 
@@ -319,8 +370,7 @@ export function statsAfterDrop(
  * 뺄 것이 없으면 받은 객체를 그대로 돌려준다(캐시 사본을 새 것으로 오인하지 않게).
  */
 export function dropDomesticNoiseFromPayload(payload: NewsStreamPayload): NewsStreamPayload {
-  const isNoise = (item: NewsStreamItem) =>
-    isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category);
+  const isNoise = (item: NewsStreamItem) => isOffTopicNewsItem(item);
 
   const verified = payload.verified.filter((item) => !isNoise(item));
   const stateMedia = payload.stateMedia.filter((item) => !isNoise(item));

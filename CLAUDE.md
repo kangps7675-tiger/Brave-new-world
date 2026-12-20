@@ -129,6 +129,22 @@ VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거�
 - **확인·유력 동시 표시**: 속보 hero의 `heroStatus`가 판정과 따로 놀아 1등급 한 곳이면 hero는 확인, 판정은 유력이었다. 이제 `resolveHeroStatus`가 판정을 받아 확인일 때만 confirmed를 붙인다.
 - **한계**: 핵심 해역에 실제로 배가 찍히는지는 Open Waters 수신소가 그 바다를 덮는지에 달렸다. 홍해·호르무즈는 지상 수신이 얇아 예전에는 Datalastic(위성 AIS, 유료)으로 메웠는데 구독을 끊었다. 상자를 매번 불러도 0척이면 상태 점검이 그대로 「비었거나 묵음」을 보여 준다. 목록 밖이지만 멀쩡한 지역 매체도 이제 독립 매체로 세지 않으니, 자주 보이는 매체는 `mediaRegistry.ts`에 근거와 함께 넣는다. D1 뉴스 아이템 표(`news_stream_items`)에는 `outletVetted` 칸이 없어 그 표에서 다시 읽은 글은 이름·주소로 다시 가린다.
 
+## 2차 점검에서 나온 무료 정보 오류 (2026-12-21)
+
+2026-12-20 2차 점검(받아오는 정보 C등급)에서 돈 들이지 않고 코드로 고칠 수 있는 것만 고쳤다. 유료 구독·라이선스가 필요한 것(바브엘만데브 AIS, Liveuamap 한도, Databento·Yahoo 약관)은 손대지 않았다.
+
+- **UKMTO 중복·테스트 글**: `src/lib/ukmtoClean.ts`가 같은 해의 같은 사건 번호, 또는 사건 시각(분)과 좌표(소수 둘째 자리)가 같은 글을 한 사건으로 묶고 가장 늦게 게시한 갱신본만 남긴다. 번호가 1~9999 밖(`28082035`)이면 번호로 묶지 않는다. 「TEST TEST」·「this is a test」·유형·선명·장소 칸이 test인 글은 뺀다. 수집기(`workers/cron-ingest/src/ukmto.ts`)는 걸러 낸 id를 표에서 지우고, `/api/ukmto`도 내보내기 전에 같은 정리를 한다.
+- **UKMTO 좌표**: `/api/ukmto`가 `repairMaritimeAlert`(`maritimeAlertCoords.ts`)를 서버에서도 거친다. 지도만 고치던 때는 API를 읽는 점검·다른 화면에 사건 248이 알제리(28.25, 5.04)로 나갔다. D1에는 원천 좌표를 그대로 둔다.
+- **UKMTO 원천**: 공개 API가 없다. 지금 주소는 ukmto.org가 쓰는 Royal Navy 서버이고, 사이트 약관은 Open Government Licence와 「개인 이용」을 함께 적는다. 상업 이용 전에는 UKMTO에 정식 피드와 허락을 받아야 한다(`sourceCatalog.ts` 그대로).
+- **주제 밖 기사**: 스포츠·연예 판정이 속보 후보에만 걸려 크리켓 기사가 「검증됨」 목록에 남았다. 이제 `isOffTopicNewsItem`(`domesticNonSecurityNoise.ts`)이 목록·캐시 사본에서도 국내 소음과 스포츠·연예를 함께 뺀다. 갈래에 맛집 리뷰(`review`, 카테고리가 없으면 발행처 칸도 본다), 주·시 세제(`local-tax`), 전기자전거·킥보드 사고를 더했다. 작전·전략 낱말이 있으면 어느 갈래로도 빼지 않는다.
+- **오역 두 꼴**: 번역기에 넘기기 전에 `prepareEnglishForKoreanMt`(`translationKoPostEdit.ts`)가 "struck naval mines"를 "were damaged by naval mines"로, 나라 이름 뒤의 동사 courts를 woos로 바꾼다. 화면의 원문은 그대로다. 이미 캐시에 든 「기뢰를 공격」은 후처리로 「기뢰에 피격」으로 고치고, courts를 「법원」으로 옮긴 캐시는 쓰지 않고 다시 번역한다.
+- **텔레그램 대체 속보**: Liveuamap 한도가 다 차면 들어오는 텔레그램 글에 채널 성격을 단다(`telegramChannelAffiliation`, `src/data/telegramChannels.ts`). 국영 매체(@rian_ru·@PressTV·Fars·Tasnim·Saberin·WAM)는 「국영 매체」, 정부·군 채널은 「당사자 발표」로 출처 옆에 적고 「독립 보도로 세지 않음」을 붙인다. 빼지는 않는다. 대체 속보는 좌표가 지명 사전의 도시 중심점이라 물리 근거 대조(`flashPhysicalAnchor`)에서 뺀다.
+- **전선 도시 좌표**: `telegramPlaceMatch.ts`에 니코폴·마르하네츠·크리비리흐·포크로우스크 등 전선 도시 29곳을 넣고, 같은 글에 주 이름(Dnipropetrovsk)이 함께 나오면 도시가 이긴다. 예전엔 더 긴 이름인 주 이름이 이겨 니코폴 속보가 100km 떨어진 드니프로 시에 찍혔다.
+- **시세 배지**: 선물·외환은 Yahoo가 `REGULAR`라고 해도 CME 주말 휴장 시간(금 17시~일 17시, 미국 중부)이거나 마지막 체결이 3시간 넘게 묵었으면 「휴장」이다(`isGlobexWeekendClosure`, `quoteStatus.ts`). Databento 값에는 「일봉 종가 · 12/18」 배지를 단다(새 갈래 `daily`).
+- **상태 점검의 시세**: 시세 읽기 제한을 6초에서 20초로 늘렸다(`FRESHNESS_QUOTE_TIMEOUT_MS`). 서버 기억이 빈 인스턴스에서 6초로 끊겨 보드엔 값이 있는데 「받지 못함」이 떴다. 시간을 넘기면 「시세 응답이 늦어 이번 점검에서 확인 못함」으로 적는다.
+- **FIRMS 홍해 묶음**: 전장 상자는 그대로 두고(수집기 기준선이 끊기지 않게) 에티오피아 고원 내륙을 제외 구역으로 뺀다(`FIRMS_THEATER_EXCLUSIONS`). 수집기·`/api/firms-fires`·화면 거르기가 같은 함수를 쓴다. D1에서 900개 상한에 닿으면 관측 시각이 새로운 점부터 남기고 `truncated: true`를 단다.
+- **한계**: 12/15 WTI가 Yahoo 77.73, Databento 75.92로 다른 원인은 실제 키로 응답을 받아 봐야 해서 확인하지 못했다(월물 롤오버 또는 Databento 일봉이 정산가가 아닌 UTC 자정 기준 종가일 가능성). 주제 밖 판정과 오역 교정은 점검에서 본 꼴만 잡는다. 국영 채널 목록은 소유 구조를 확인한 채널만 넣었다. 제외 구역 안의 수단 동부(가다리프·카살라) 열점도 함께 빠진다.
+
 ## 유저 인사이트 / 브리핑 설명 톤
 
 유저에게 보이는 인사이트·브리핑·뉴스/경제 인사이트 문구를 쓰거나 고칠 때는

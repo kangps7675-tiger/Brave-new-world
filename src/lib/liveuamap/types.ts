@@ -52,6 +52,11 @@ export type LiveuamapEvent = {
   origin?: LiveuamapEventOrigin;
   /** 글에서 찾은 지명 — 좌표가 어느 곳인지 화면에 밝힌다 */
   placeLabel?: string;
+  /**
+   * 텔레그램 채널이 국영 매체(`state-media`)이거나 정부·군 공식 채널(`official`)이면 붙는다.
+   * 화면은 출처 옆에 밝히고, 독립 보도로 세지 않는다.
+   */
+  affiliation?: "state-media" | "official";
 };
 
 export type LiveuamapFeedPayload = {

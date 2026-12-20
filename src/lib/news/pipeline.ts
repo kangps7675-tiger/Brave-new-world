@@ -20,7 +20,9 @@ import { demoteLongformNews, isLongformNews } from "@/lib/news/featureAnalysisNo
 import { isRumorTabloidNewsItem } from "@/lib/news/rumorTabloidNoise";
 import {
   isDomesticNonSecurityNoise,
+  isOffTopicNewsItem,
   newsNoiseBlob,
+  noiseCategoryOf,
 } from "@/lib/news/domesticNonSecurityNoise";
 import { enrichNewsStreamImages } from "@/lib/news/enrichArticleImage";
 import { dropRepeatedImages } from "@/lib/news/imageRepeat";
@@ -218,7 +220,7 @@ function pickHero(
       // 스포츠·연예 기사는 제목의 clash·strike 때문에 급보 키워드가 붙어도 속보 후보가 아니다
       !isSportsOrEntertainmentText(`${item.title} ${item.summary ?? ""}`) &&
       // 국내 정치·지역 사건(탄핵 시국선언·빌딩 화재·자전거 사고)은 속보가 아니다
-      !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category) &&
+      !isDomesticNonSecurityNoise(newsNoiseBlob(item), noiseCategoryOf(item)) &&
       // 찌라시·루머·타블로이드·미확인 카더라는 속보 후보가 아니다 (2026-12-20)
       !isRumorTabloidNewsItem(item) &&
       // 주말 특집·인물 기획은 신선해도 속보가 아니다 (2026-12-15 `The hunt for …`)
@@ -440,10 +442,9 @@ export async function buildNewsStream(
 
   // 국내 정치·지역 사건·찌라시·루머·타블로이드는 목록·속보·지구본 사건 핀에서 뺀다.
   // 지구본 핀은 `hero`·`verified`·`stateMedia`에서 모이므로, 여기서 빼면 세 자리가 함께 깨끗해진다.
+  // 스포츠·연예도 목록에서 뺀다(예전엔 속보 후보에서만 뺐다. 크리켓 기사가 「검증됨」에 남았다, 2026-12-20).
   const clean = enriched.filter(
-    (item) =>
-      !isDomesticNonSecurityNoise(newsNoiseBlob(item), item.category) &&
-      !isRumorTabloidNewsItem(item),
+    (item) => !isOffTopicNewsItem(item) && !isRumorTabloidNewsItem(item),
   );
 
   // 교차확인 없는 단독 Tier3(국영·당사자 발표)는 속보 피드·Flash에서 원천 차단한다 (2026-12-20).

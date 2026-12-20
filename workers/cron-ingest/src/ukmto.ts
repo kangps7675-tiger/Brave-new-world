@@ -13,6 +13,7 @@ import type { IngestEnv } from "./env";
 import { readIntVar } from "./db";
 import { broadcastPush } from "./push";
 import { provenanceLines, parseTime } from "../../../src/lib/provenance";
+import { cleanUkmtoIncidents } from "../../../src/lib/ukmtoClean";
 
 const UKMTO_URL_DEFAULT = "https://sccd.royalnavy.mod.uk/api/ukmto/all";
 
@@ -83,6 +84,36 @@ function parseRows(items: UkmtoApiIncident[]): UkmtoIncidentRow[] {
     });
   }
   return out;
+}
+
+/**
+ * 테스트 글과 같은 사건의 갱신 전 글을 걸러 낸다(`src/lib/ukmtoClean.ts`).
+ * 걸러 낸 글의 id는 표에서 지운다 — 예전 수집이 이미 쌓아 둔 중복·테스트 줄도 다음 수집에서 사라진다.
+ */
+export function splitUkmtoRows(rows: UkmtoIncidentRow[]): { keep: UkmtoIncidentRow[]; dropIds: string[] } {
+  const { kept, droppedTest, droppedDuplicate } = cleanUkmtoIncidents(rows, (r) => ({
+    id: r.id,
+    incidentNumber: r.incident_number,
+    incidentTypeName: r.incident_type_name,
+    lat: r.lat,
+    lng: r.lng,
+    place: r.place,
+    vesselName: r.vessel_name,
+    detail: r.detail,
+    utcDateOfIncident: r.utc_date_of_incident,
+    utcDateCreated: r.utc_date_created,
+  }));
+  return { keep: kept, dropIds: [...droppedTest, ...droppedDuplicate].map((r) => r.id) };
+}
+
+async function deleteUkmtoIds(db: D1Database, ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    await db
+      .prepare(`DELETE FROM ukmto_incidents WHERE id IN (${chunk.map(() => "?").join(",")})`)
+      .bind(...chunk)
+      .run();
+  }
 }
 
 async function fetchUkmtoRows(
@@ -285,8 +316,9 @@ export async function fetchAndUpsertUkmto(env: IngestEnv): Promise<{
   }
 
   const errors: string[] = [];
-  const { rows, error } = await fetchUkmtoRows(env);
-  if (error) errors.push(error);
+  const fetched = await fetchUkmtoRows(env);
+  if (fetched.error) errors.push(fetched.error);
+  const { keep: rows, dropIds } = splitUkmtoRows(fetched.rows);
 
   // 새 사건 판별은 적재 전에 — 적재 후에는 모두 '기존'이 된다
   let fresh: UkmtoIncidentRow[] = [];
@@ -314,6 +346,13 @@ export async function fetchAndUpsertUkmto(env: IngestEnv): Promise<{
   const seenAt = new Date().toISOString();
   try {
     count = await upsertUkmtoIncidents(env.DB, rows);
+    if (dropIds.length > 0) {
+      try {
+        await deleteUkmtoIds(env.DB, dropIds);
+      } catch (e) {
+        errors.push(e instanceof Error ? `ukmto cleanup: ${e.message}` : "ukmto cleanup failed");
+      }
+    }
     if (hadRows && fresh.length > 0) {
       try {
         await pushNewIncidents(env, fresh, seenAt);
@@ -327,5 +366,5 @@ export async function fetchAndUpsertUkmto(env: IngestEnv): Promise<{
     );
   }
 
-  return { count, fetched: rows.length, errors, skipped: false };
+  return { count, fetched: fetched.rows.length, errors, skipped: false };
 }

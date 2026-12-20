@@ -92,7 +92,7 @@ export function StackItemParchment({
     : null;
   const originNote = ev ? liveuaEventOriginNote(ev, lang) : null;
   const sourceName = ev
-    ? liveuaEventSourceLabel(ev)
+    ? liveuaEventSourceLabel(ev, lang)
     : item.sourceLabel ?? (en ? SOURCE_LABEL[item.source].en : SOURCE_LABEL[item.source].ko);
   const sourceLine = en
     ? `Source: ${sourceName}${coordinate ? ` · ${coordinate}` : ""}`

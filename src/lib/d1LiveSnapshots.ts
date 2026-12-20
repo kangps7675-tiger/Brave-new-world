@@ -2,6 +2,7 @@ import { and, desc, gte, lte, sql } from "drizzle-orm";
 import type { FirmsFire } from "@/data/geoTypes";
 import { getDb } from "@/db";
 import { firmsFires, gdeltPoints, telegramAlerts } from "@/db/schema";
+import { isFirmsTheaterExcluded } from "@/lib/firmsTheaters";
 import type { TelegramAlert, TelegramAlertRegion } from "@/lib/telegramAlerts";
 
 export type D1FirmsSnapshot = {
@@ -9,6 +10,8 @@ export type D1FirmsSnapshot = {
   count: number;
   source: "d1";
   receivedAt: string;
+  /** 상한(max)에 닿아 더 오래된 관측이 잘렸는가 */
+  truncated?: boolean;
 };
 
 /** Cron ingest 된 FIRMS를 D1에서 읽어 NASA 재호출을 피한다. */
@@ -32,16 +35,21 @@ export async function readFirmsFromD1(options: {
           lte(firmsFires.lng, options.east),
         ),
       )
-      .orderBy(desc(firmsFires.ingestedAt))
+      // 상한에서 잘릴 때 관측이 새로운 점부터 남긴다. 예전엔 적재 시각순이라 한 번 크게 적재된 묶음이
+      // 900개를 채우고, 더 새 관측이 잘려 나갔다(2026-12-20 점검).
+      .orderBy(desc(firmsFires.acqDate), desc(firmsFires.acqTime), desc(firmsFires.frp))
       .limit(options.max);
 
-    if (rows.length === 0) return null;
+    // 전장 상자 안의 내륙 제외 구역(에티오피아 고원 등) — 수집기가 거르기 전 쌓인 줄도 내보내지 않는다
+    const kept = rows.filter((row) => !isFirmsTheaterExcluded(row.lat, row.lng));
+    if (kept.length === 0) return null;
 
     return {
       source: "d1",
       receivedAt: new Date().toISOString(),
-      count: rows.length,
-      fires: rows.map((row) => ({
+      count: kept.length,
+      truncated: rows.length >= options.max,
+      fires: kept.map((row) => ({
         id: row.id,
         lat: row.lat,
         lng: row.lng,

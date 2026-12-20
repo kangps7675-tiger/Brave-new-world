@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatQuoteStamp,
+  isGlobexWeekendClosure,
   normalizeMarketState,
   pickExtendedSessionQuote,
   quoteInstrumentClass,
@@ -52,12 +53,13 @@ describe("quoteStatusOf — 네 갈래와 휴장", () => {
         quoteSource: "yahoo",
         marketState: state,
         exchangeDataDelayedBy: 15,
+        nowMs: WEEKDAY_NOW,
       });
       expect(future?.kind, `CL=F ${state}`).toBe("delayed");
       expect(future?.delayMinutes).toBe(15);
 
       // 지연 값이 응답에 없어도 Yahoo 무료 선물·외환 기본값은 15분
-      const fx = quoteStatusOf({ symbol: "KRW=X", quoteSource: "yahoo", marketState: state });
+      const fx = quoteStatusOf({ symbol: "KRW=X", quoteSource: "yahoo", marketState: state, nowMs: WEEKDAY_NOW });
       expect(fx?.kind, `KRW=X ${state}`).toBe("delayed");
       expect(fx?.delayMinutes).toBe(15);
     }
@@ -125,7 +127,7 @@ describe("quoteStatusOf — 네 갈래와 휴장", () => {
     expect(quoteStatusOf({ symbol: "NVDA" })).toBeNull();
     expect(quoteStatusOf({ symbol: "NVDA", marketState: null })).toBeNull();
     expect(quoteStatusOf({ symbol: "NVDA", marketState: "SOMETHING" })).toBeNull();
-    // FRED 관측치·Databento 일봉에는 장 상태 메타가 없다
+    // FRED 관측치에는 장 상태 메타가 없다. Databento는 기준일이 없을 때만 null
     expect(quoteStatusOf({ symbol: "FEDFUNDS", quoteSource: "fred", marketState: "REGULAR" })).toBeNull();
     expect(quoteStatusOf({ symbol: "CL=F", quoteSource: "databento", marketState: "REGULAR" })).toBeNull();
   });
@@ -236,5 +238,61 @@ describe("배지 문구", () => {
     expect(quoteStatusTitle({ kind: "pre", delayMinutes: null, asOf: null }, "en")).toMatch(/Pre-market/);
     expect(quoteStatusTitle(null, "ko")).toBeNull();
     expect(quoteStatusLabel(null, "ko")).toBeNull();
+  });
+});
+
+/** 2026-12-16(수) 15:00 UTC — CME 거래 중 */
+const WEEKDAY_NOW = Date.parse("2026-12-16T15:00:00Z");
+
+describe("선물 주말 휴장·일봉 종가 (2026-12-20 점검)", () => {
+  const SUNDAY_NOW = Date.parse("2026-12-20T18:31:00Z"); // 일요일 12:31 CST
+  it("주말엔 Yahoo가 REGULAR라고 해도 선물은 휴장이다", () => {
+    const status = quoteStatusOf({
+      symbol: "HO=F",
+      quoteSource: "yahoo",
+      marketState: "REGULAR",
+      exchangeDataDelayedBy: 10,
+      quoteTime: "2026-12-18T21:59:00.000Z",
+      nowMs: SUNDAY_NOW,
+    });
+    expect(status?.kind).toBe("closed");
+    expect(quoteStatusLabel(status, "ko")).toMatch(/^휴장/);
+  });
+
+  it("일요일 17시(CST) 재개장 뒤에는 다시 지연으로 적는다", () => {
+    const status = quoteStatusOf({
+      symbol: "ES=F",
+      quoteSource: "yahoo",
+      marketState: "REGULAR",
+      exchangeDataDelayedBy: 10,
+      quoteTime: "2026-12-20T23:20:00.000Z",
+      nowMs: Date.parse("2026-12-20T23:30:00Z"),
+    });
+    expect(status?.kind).toBe("delayed");
+  });
+
+  it("평일이어도 마지막 체결이 3시간 넘게 묵었으면 휴장(공휴일)이다", () => {
+    const status = quoteStatusOf({
+      symbol: "CL=F",
+      quoteSource: "yahoo",
+      marketState: "REGULAR",
+      quoteTime: "2026-12-16T08:00:00.000Z",
+      nowMs: WEEKDAY_NOW,
+    });
+    expect(status?.kind).toBe("closed");
+  });
+
+  it("Databento 값은 일봉 종가와 기준일을 단다", () => {
+    const status = quoteStatusOf({ symbol: "CL=F", quoteSource: "databento", asOf: "2026-12-18" });
+    expect(status).toEqual({ kind: "daily", delayMinutes: null, asOf: "2026-12-18" });
+    expect(quoteStatusLabel(status, "ko")).toBe("일봉 종가 · 12/18");
+    expect(quoteStatusLabel(status, "en")).toBe("daily close · 12/18");
+  });
+
+  it("CME 주말 창은 금요일 17시부터 일요일 17시(미국 중부)까지다", () => {
+    expect(isGlobexWeekendClosure(Date.parse("2026-12-18T22:59:00Z"))).toBe(false); // 금 16:59 CST
+    expect(isGlobexWeekendClosure(Date.parse("2026-12-18T23:01:00Z"))).toBe(true); // 금 17:01 CST
+    expect(isGlobexWeekendClosure(Date.parse("2026-12-19T12:00:00Z"))).toBe(true); // 토
+    expect(isGlobexWeekendClosure(Date.parse("2026-12-20T23:01:00Z"))).toBe(false); // 일 17:01 CST
   });
 });

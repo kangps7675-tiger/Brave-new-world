@@ -121,3 +121,29 @@ export const TELEGRAM_CATALOG_NOTE =
 export function channelByUsername(username: string): TelegramChannelDef | undefined {
   return BY_USER.get(username.replace(/^@/, "").toLowerCase());
 }
+
+/**
+ * 국가가 운영하거나 국가기관이 직접 내는 채널 — 대체 속보에 섞일 때 「국영」·「당사자 발표」로 밝히고
+ * 독립 보도로 세지 않는다(2026-12-20 점검: Liveuamap 한도 소진 뒤 @rian_ru·@PressTV가 표시 없이 섞였다).
+ *  - state-media: 국영·국가 통제 매체(RIA, PressTV, Fars, Tasnim, WAM, IRGC 계열 Saberin)
+ *  - official: 정부·군 공식 채널(러시아 국방부, IRGC, 이란 국방부, IDF, 우크라이나 총참모부·공군, 대통령)
+ * 소유 구조를 확인한 채널만 넣는다. 확실하지 않으면 넣지 않는다.
+ */
+export type TelegramChannelAffiliation = "state-media" | "official";
+
+const STATE_MEDIA_CHANNELS = new Set(
+  ["rian_ru", "PressTV", "FarsNews_EN", "TasnimNewsEN", "SaberinFa", "wamnews_en"].map((u) => u.toLowerCase()),
+);
+const OFFICIAL_CHANNELS = new Set(
+  ["mod_russia", "sepah", "defapress_ir", "IDFofficial", "GeneralStaffZSU", "kpszsu", "V_Zelenskiy_official"].map((u) =>
+    u.toLowerCase(),
+  ),
+);
+
+export function telegramChannelAffiliation(username: string | null | undefined): TelegramChannelAffiliation | null {
+  const key = (username ?? "").replace(/^@/, "").trim().toLowerCase();
+  if (!key) return null;
+  if (STATE_MEDIA_CHANNELS.has(key)) return "state-media";
+  if (OFFICIAL_CHANNELS.has(key)) return "official";
+  return null;
+}

@@ -98,4 +98,15 @@ describe("readDataFreshness", () => {
     ]);
     expect(summarizeFreshness(checks)).toEqual({ total: 6, ok: 2, degraded: 0, down: 1, unknown: 3 });
   });
+
+  it("시세 읽기가 시간을 넘기면 「받지 못함」이 아니라 「확인 못함」으로 적는다 (2026-12-20 점검)", async () => {
+    const checks = await readDataFreshness(NOW, {
+      readRows: async () => [],
+      loadQuotes: () => new Promise(() => {}),
+      quoteTimeoutMs: 5,
+    });
+    const quote = checks.find((c) => c.id === "quote-CL=F");
+    expect(quote?.status).toBe("unknown");
+    expect(quote?.detailKo).toContain("확인 못함");
+  });
 });

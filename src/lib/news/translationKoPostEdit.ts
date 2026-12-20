@@ -234,6 +234,56 @@ function fixAgentivePassive(out: string): string {
   });
 }
 
+/**
+ * 번역기에 넘기기 전에 영어 원문에서 뜻이 갈리는 동사만 바꿔 둔다(한국어로 번역할 때만).
+ *
+ * 2026-12-20 점검에서 나온 오역 두 꼴:
+ *  - "two oil tankers struck naval mines" → "유조선 2척이 해군 기뢰를 공격". 배가 기뢰에 걸린 것이다.
+ *  - "Iran courts uranium-rich Niger" → "니제르 법원". courts는 「공을 들인다」는 동사다.
+ * 바꾼 문장도 원문과 같은 사실만 담는다. 화면에 보이는 원문은 그대로 두고 번역기 입력만 바꾼다.
+ */
+const MINE_HIT_RE =
+  /\b(struck|hit|hits|strikes|striking|hitting)\s+((?:a|an|one|two|three|several|multiple|\d+)\s+)?((?:naval|sea|land|limpet)\s+)?(mines?)\b/gi;
+
+/** 나라·조직 이름 바로 뒤의 courts는 동사다. 형용사꼴(Iranian·Israeli)·복수 소유(Courts')는 법원이다 */
+const COURTS_VERB_RE =
+  /\b([A-Z][A-Za-z.'-]+)\s+(courts|courted|courting)\s+(?!(?:rule|ruled|rules|ruling|order|orders|ordered|reject|rejects|rejected|sentence|sentences|sentenced|convict|convicts|convicted|block|blocks|blocked|uphold|upholds|upheld|hear|hears|heard|say|says|said|have|has|had|are|were|will|would|can|could|to|of|in|on|for|and|or|as|that|which|who)\b)/g;
+const COURTS_ADJECTIVE_RE = /(?:ian|ean|ese|ish|i|ic|an|'s|s')$/i;
+
+export function prepareEnglishForKoreanMt(source: string): string {
+  if (!source || !/[A-Za-z]/.test(source)) return source;
+  let out = source.replace(MINE_HIT_RE, (_m, _verb: string, count: string | undefined, kind: string | undefined, mine: string) => {
+    const plural = /s$/i.test(mine);
+    return `${plural ? "were damaged by" : "was damaged by"} ${count ?? (plural ? "" : "a ")}${kind ?? ""}${mine}`.replace(/\s+/g, " ");
+  });
+  out = out.replace(COURTS_VERB_RE, (match, subject: string, verb: string) => {
+    if (COURTS_ADJECTIVE_RE.test(subject) && !/^(?:Iran|Oman|Japan|Sudan|Taiwan|Pakistan|Afghanistan|Kazakhstan|Uzbekistan|Turkmenistan|Tajikistan|Kyrgyzstan|Azerbaijan|Bhutan|Yemen|Lebanon|Gabon|Chad|Niger|Mali|Haiti|Brunei|Kuwait|Bahrain|Qatar|Fiji|Hamas|Iraq|Israel)$/.test(subject)) {
+      return match;
+    }
+    const woo = verb === "courts" ? "woos" : verb === "courted" ? "wooed" : "wooing";
+    return `${subject} ${woo} `;
+  });
+  return out;
+}
+
+/**
+ * 예전에 D1 캐시에 들어간 번역 가운데, 위 두 꼴로 틀린 것은 캐시를 쓰지 않고 다시 번역한다.
+ * 후처리로 고칠 수 있는 기뢰 문장은 여기서 다시 번역하지 않는다(`fixKoreanTranslation`이 고친다).
+ */
+export function isKnownMistranslation(source: string, translated: string): boolean {
+  if (!source || !translated) return false;
+  const courtsVerb = !/\bwoo/i.test(source) && /\bwoo(?:s|ed|ing)\b/.test(prepareEnglishForKoreanMt(source));
+  return courtsVerb && /법원|재판소|궁정/.test(translated);
+}
+
+/** "기뢰를 공격했다" → "기뢰에 피격됐다" — 받침 꼴만 맞춰 바꾼다 */
+function fixMineHit(out: string): string {
+  const ending: Record<string, string> = { 했: "됐", 한: "된", 하: "되", 해: "돼" };
+  return out.replace(/(기뢰|지뢰)를\s*(?:공격|타격|강타)(했|한|하|해)?/g, (_m, mine: string, end: string | undefined) => {
+    return `${mine}에 피격${end ? ending[end] ?? "" : ""}`;
+  });
+}
+
 /** 한국어 번역문에서 흔한 오역만 원문과 대조해 바로잡는다. 고칠 것이 없으면 받은 글을 그대로 돌려준다. */
 export function fixKoreanTranslation(source: string, translated: string): string {
   const src = source ?? "";
@@ -247,5 +297,8 @@ export function fixKoreanTranslation(source: string, translated: string): string
     out = out.replace(rule.from, rule.to);
   }
   if (/[A-Za-z]/.test(src)) out = fixAgentivePassive(out);
+  MINE_HIT_RE.lastIndex = 0;
+  if (MINE_HIT_RE.test(src)) out = fixMineHit(out);
+  MINE_HIT_RE.lastIndex = 0;
   return out;
 }

@@ -28,7 +28,46 @@ type PlaceEntry = {
   precision: "city" | "country";
   /** 표시용 라벨 (영문 우선) */
   label: string;
+  /** 주 이름이 아니라 그 안의 도시·읍 — 같은 글에 주 이름이 함께 나오면 이쪽이 이긴다 */
+  town?: boolean;
 };
+
+/**
+ * 우크라이나 전선 도시·읍 — 경보 구역 사전(`ukraineAlertZones.ts`)에는 주 중심 도시만 있어
+ * 「Nikopol district, Dnipropetrovsk region」 글이 더 긴 이름인 Dnipropetrovsk(드니프로 시 좌표)에 꿰였다
+ * (2026-12-20 점검: 니코폴 속보가 100km 떨어진 드니프로에 찍힘). 좌표는 시가지 중심 대략값이다.
+ */
+const UKRAINE_FRONTLINE_TOWNS: Array<{ label: string; lat: number; lng: number; aliases: string[] }> = [
+  { label: "Nikopol", lat: 47.57, lng: 34.4, aliases: ["Nikopol", "Нікополь", "Никополь", "니코폴"] },
+  { label: "Marhanets", lat: 47.64, lng: 34.63, aliases: ["Marhanets", "Marganets", "Марганець", "Марганец"] },
+  { label: "Kryvyi Rih", lat: 47.91, lng: 33.39, aliases: ["Kryvyi Rih", "Krivoy Rog", "Кривий Ріг", "Кривой Рог", "크리비리흐"] },
+  { label: "Pavlohrad", lat: 48.53, lng: 35.87, aliases: ["Pavlohrad", "Pavlograd", "Павлоград"] },
+  { label: "Synelnykove", lat: 48.32, lng: 35.52, aliases: ["Synelnykove", "Синельникове", "Синельниково"] },
+  { label: "Kamianske", lat: 48.51, lng: 34.61, aliases: ["Kamianske", "Кам'янське", "Каменское"] },
+  { label: "Kramatorsk", lat: 48.74, lng: 37.58, aliases: ["Kramatorsk", "Краматорськ", "Краматорск", "크라마토르스크"] },
+  { label: "Sloviansk", lat: 48.85, lng: 37.6, aliases: ["Sloviansk", "Slovyansk", "Слов'янськ", "Славянск", "슬로뱐스크"] },
+  { label: "Kostiantynivka", lat: 48.53, lng: 37.71, aliases: ["Kostiantynivka", "Kostyantynivka", "Костянтинівка", "Константиновка"] },
+  { label: "Druzhkivka", lat: 48.63, lng: 37.53, aliases: ["Druzhkivka", "Дружківка", "Дружковка"] },
+  { label: "Pokrovsk", lat: 48.28, lng: 37.18, aliases: ["Pokrovsk", "Покровськ", "Покровск", "포크로우스크"] },
+  { label: "Dobropillia", lat: 48.47, lng: 37.08, aliases: ["Dobropillia", "Dobropillya", "Добропілля", "Доброполье"] },
+  { label: "Lyman", lat: 48.99, lng: 37.81, aliases: ["Lyman", "Лиман"] },
+  { label: "Kupiansk", lat: 49.71, lng: 37.62, aliases: ["Kupiansk", "Kupyansk", "Куп'янськ", "Купянск", "쿠피안스크"] },
+  { label: "Izium", lat: 49.21, lng: 37.26, aliases: ["Izium", "Izyum", "Ізюм", "Изюм"] },
+  { label: "Chuhuiv", lat: 49.84, lng: 36.69, aliases: ["Chuhuiv", "Чугуїв", "Чугуев"] },
+  { label: "Vovchansk", lat: 50.29, lng: 36.94, aliases: ["Vovchansk", "Вовчанськ", "Волчанск"] },
+  { label: "Lozova", lat: 48.89, lng: 36.32, aliases: ["Lozova", "Лозова", "Лозовая"] },
+  { label: "Bilopillia", lat: 51.15, lng: 34.31, aliases: ["Bilopillia", "Білопілля", "Белополье"] },
+  { label: "Okhtyrka", lat: 50.31, lng: 34.9, aliases: ["Okhtyrka", "Охтирка", "Ахтырка"] },
+  { label: "Shostka", lat: 51.86, lng: 33.48, aliases: ["Shostka", "Шостка"] },
+  { label: "Konotop", lat: 51.24, lng: 33.2, aliases: ["Konotop", "Конотоп"] },
+  { label: "Huliaipole", lat: 47.66, lng: 36.26, aliases: ["Huliaipole", "Hulyaipole", "Гуляйполе"] },
+  { label: "Orikhiv", lat: 47.57, lng: 35.79, aliases: ["Orikhiv", "Оріхів", "Орехов"] },
+  { label: "Enerhodar", lat: 47.5, lng: 34.66, aliases: ["Enerhodar", "Energodar", "Енергодар", "Энергодар"] },
+  { label: "Kremenchuk", lat: 49.07, lng: 33.42, aliases: ["Kremenchuk", "Кременчук"] },
+  { label: "Bila Tserkva", lat: 49.8, lng: 30.12, aliases: ["Bila Tserkva", "Біла Церква", "Белая Церковь"] },
+  { label: "Ochakiv", lat: 46.61, lng: 31.55, aliases: ["Ochakiv", "Очаків", "Очаков"] },
+  { label: "Beryslav", lat: 46.84, lng: 33.43, aliases: ["Beryslav", "Берислав"] },
+];
 
 /** 중동·걸프 주요 지점 — 영·한·현지 별칭 */
 const MIDDLE_EAST_PLACES: Array<{
@@ -325,6 +364,22 @@ function buildGazetteer(): PlaceEntry[] {
     });
   }
 
+  for (const town of UKRAINE_FRONTLINE_TOWNS) {
+    for (const alias of town.aliases) {
+      const key = normalizePlaceKey(alias);
+      if (isTooShortKey(key)) continue;
+      entries.push({
+        name: alias,
+        lat: town.lat,
+        lng: town.lng,
+        source: "ukraine",
+        precision: "city",
+        label: town.label,
+        town: true,
+      });
+    }
+  }
+
   for (const z of israelOrefZones as Array<{ name: string; lat: number; lng: number }>) {
     const key = normalizePlaceKey(z.name);
     if (isTooShortKey(key)) continue;
@@ -453,6 +508,9 @@ export function resolveTelegramPlace(
     } else if (precisionRank(entry.precision) !== precisionRank(best.precision)) {
       // 같은 소스면 도시(city)를 국가(country)보다 우선 — 부수 국가언급 오탐 방지
       better = precisionRank(entry.precision) < precisionRank(best.precision);
+    } else if (Boolean(entry.town) !== Boolean(best.town)) {
+      // 주 이름(Dnipropetrovsk)보다 그 안의 도시(Nikopol)가 사건 자리에 가깝다
+      better = Boolean(entry.town);
     } else {
       better = entry.name.length > best.name.length;
     }

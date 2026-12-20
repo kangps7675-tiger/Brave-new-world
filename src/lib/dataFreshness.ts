@@ -37,6 +37,14 @@ export type FreshnessSummary = { total: number; ok: number; degraded: number; do
 
 /** 상태 점검 응답이 이 신선도 때문에 늦지 않도록 각 읽기에 거는 제한 시간 */
 export const FRESHNESS_READ_TIMEOUT_MS = 6_000;
+/**
+ * 시세 읽기 제한 시간. 서버 기억이 빈 인스턴스에서는 Yahoo·FRED·Databento(18초 제한)를 새로 부른다.
+ * 6초로 끊었더니 보드에는 값이 있는데 점검은 「시세를 받지 못함」이라 했다(2026-12-20 점검).
+ */
+export const FRESHNESS_QUOTE_TIMEOUT_MS = 20_000;
+
+/** 시세를 못 읽은 까닭 — 화면 문구를 가른다 */
+export type QuoteReadFailure = "timeout" | "error";
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -134,10 +142,24 @@ export function assessQuoteFreshness(
   quote: { symbol: string; nameKo: string; nameEn: string },
   item: StockTickerItem | undefined,
   nowMs: number,
+  failure?: QuoteReadFailure | null,
 ): DataFreshnessCheck {
   const base = { id: `quote-${quote.symbol}`, kind: "quote" as const, nameKo: quote.nameKo, nameEn: quote.nameEn, count: null };
+  if (failure === "timeout") {
+    // 원천이 비었다는 뜻이 아니다 — 점검이 기다리다 끊었다
+    return {
+      ...base,
+      status: "unknown",
+      newestAt: null,
+      detailKo: "시세 응답이 늦어 이번 점검에서 확인 못함",
+      detailEn: "Quote read timed out; not checked this time",
+    };
+  }
+  if (failure === "error") {
+    return { ...base, status: "unknown", newestAt: null, detailKo: "시세 원천 응답 오류", detailEn: "Quote source error" };
+  }
   if (!item || item.price == null) {
-    return { ...base, status: "unknown", newestAt: null, detailKo: "시세를 받지 못함", detailEn: "No quote received" };
+    return { ...base, status: "unknown", newestAt: null, detailKo: "이 종목 시세가 응답에 없음", detailEn: "Symbol missing from quote response" };
   }
   const labelKo = quoteAsOfLabel(item.asOf, false);
   const labelEn = quoteAsOfLabel(item.asOf, true);
@@ -199,6 +221,7 @@ export async function readDataFreshness(
   deps: {
     readRows?: (box: SampleBox, nowMs: number) => Promise<AisPositionRow[]>;
     loadQuotes?: () => Promise<StockTickerItem[]>;
+    quoteTimeoutMs?: number;
   } = {},
 ): Promise<DataFreshnessCheck[]> {
   const readRows = deps.readRows ?? readStraitRows;
@@ -224,13 +247,17 @@ export async function readDataFreshness(
   );
 
   let quotes: StockTickerItem[] | null = null;
+  let failure: QuoteReadFailure | null = null;
   try {
-    quotes = await withTimeout(loadQuotes(), FRESHNESS_READ_TIMEOUT_MS);
-  } catch {
+    quotes = await withTimeout(loadQuotes(), deps.quoteTimeoutMs ?? FRESHNESS_QUOTE_TIMEOUT_MS);
+  } catch (error) {
     quotes = null;
+    failure = error instanceof Error && error.message === "timeout" ? "timeout" : "error";
   }
   const bySymbol = new Map((quotes ?? []).map((item) => [item.symbol, item]));
-  const quoteChecks = CORE_QUOTES.map((quote) => assessQuoteFreshness(quote, bySymbol.get(quote.symbol), nowMs));
+  const quoteChecks = CORE_QUOTES.map((quote) =>
+    assessQuoteFreshness(quote, bySymbol.get(quote.symbol), nowMs, failure),
+  );
 
   return [...straits, ...quoteChecks];
 }
