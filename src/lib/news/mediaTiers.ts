@@ -1,5 +1,5 @@
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
-import { mediaByHost, type MediaOwnership } from "@/lib/news/mediaRegistry";
+import { mediaByHost, mediaByName, type MediaOwnership } from "@/lib/news/mediaRegistry";
 import { officialSiteFromHost } from "@/lib/officialSites";
 import type { MediaTrustTier } from "@/lib/news/types";
 
@@ -203,6 +203,9 @@ export function classifyMediaTier(source: string, link = ""): MediaTrustTier {
   if (matchesAny(blob, TIER3_SOURCE)) return 3;
   if (matchesAny(blob, TIER1_SOURCE)) return 1;
   if (matchesAny(blob, TIER2_SOURCE)) return 2;
+  // Google News 중계처럼 도메인이 가려졌을 때 레지스트리 별칭(한국 주요 언론·NHK WORLD-JAPAN 등)으로 찾는다
+  const named = mediaByName(blob);
+  if (named) return named.tier;
 
   // Unknown outlet from Google News aggregation → conservative Tier 2
   if (/google\.com/i.test(host) || /news\.google/i.test(source)) return 2;
@@ -247,6 +250,8 @@ export function isVettedOutlet(source: string, link = ""): boolean {
   if (host && mediaByHost(host)) return true;
   const name = source.trim();
   if (!name || NON_DESK_NAME.test(name)) return false;
+  // 이름 목록(TIER*_SOURCE)에 없는 한국 주요 언론·NHK 별칭도 레지스트리 이름으로 인정한다
+  if (mediaByName(name)) return true;
   return matchesAny(name, TIER1_SOURCE) || matchesAny(name, TIER2_DESK_SOURCE) || matchesAny(name, TIER3_SOURCE);
 }
 
