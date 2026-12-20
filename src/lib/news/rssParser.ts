@@ -6,6 +6,11 @@ export type RawRssItem = {
   pubDate: string;
   category?: string;
   publisher?: string;
+  /**
+   * 발행 매체의 홈 주소 — 구글 뉴스 피드는 `<source url="https://www.koreatimes.co.kr">`로 실제 매체를 준다.
+   * 글 주소(link)가 news.google.com 이라 주소로는 매체를 못 가리므로 판정이 이 값으로 매체를 본다.
+   */
+  publisherUrl?: string;
   imageUrl?: string;
   /** 사진 설명 — 지명 추출 전용. 표시·재배포하지 않는다 */
   imageCaption?: string;
@@ -215,6 +220,22 @@ function extractSummary(block: string, title: string): string | undefined {
   return truncateSummary(plain, RSS_BODY_SNIPPET_MAX);
 }
 
+/**
+ * RSS `<source url="…">매체 이름</source>` — 구글 뉴스 같은 모음 피드가 실제 발행 매체를 적는 자리.
+ * 주소는 http(s) 절대 주소일 때만 받는다.
+ */
+function feedItemSource(block: string): { name?: string; url?: string } {
+  const m = block.match(/<source\b([^>]*)>([\s\S]*?)<\/source>/i);
+  if (!m) return {};
+  const rawUrl = attrOf(m[1] ?? "", "url");
+  const url = rawUrl ? decodeHtmlEntities(rawUrl).trim() : "";
+  const name = decodeEntities(m[2] ?? "");
+  return {
+    ...(name ? { name } : {}),
+    ...(/^https?:\/\/[^\s/]+/i.test(url) ? { url } : {}),
+  };
+}
+
 export function parseRssXml(xml: string): RawRssItem[] {
   if (xml.trimStart().startsWith("<!DOCTYPE") || xml.trimStart().startsWith("<html")) {
     return [];
@@ -245,6 +266,8 @@ export function parseRssXml(xml: string): RawRssItem[] {
       publisher = title.slice(dashIdx + 3).trim();
       title = title.slice(0, dashIdx).trim();
     }
+    const source = feedItemSource(block);
+    if (!publisher && source.name) publisher = source.name;
 
     items.push({
       title,
@@ -252,6 +275,7 @@ export function parseRssXml(xml: string): RawRssItem[] {
       pubDate,
       category,
       publisher,
+      ...(source.url ? { publisherUrl: source.url } : {}),
       imageUrl: extractImageUrl(block, description),
       imageCaption: extractImageCaption(block, description),
       summary: extractSummary(block, title),

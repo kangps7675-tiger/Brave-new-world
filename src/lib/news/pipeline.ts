@@ -123,16 +123,34 @@ function sameSite(a: string, b: string): boolean {
   return tail(a) === tail(b);
 }
 
+/** 남의 글을 모아 주는 피드(구글 뉴스) 주소인가 */
+function isAggregatorHost(host: string): boolean {
+  return /(?:^|\.)google\.com$/i.test(host);
+}
+
+/**
+ * 매체를 가릴 때 볼 주소. 구글 뉴스 글은 주소가 news.google.com 이라 매체를 알 수 없으므로,
+ * 피드가 `<source url>`로 준 실제 발행 매체 주소를 쓴다(2026-12-20). 그 밖에는 글 주소 그대로.
+ */
+export function outletLinkFor(link: string, feedUrl: string, publisherUrl?: string): string {
+  if (!publisherUrl) return link;
+  const linkHost = extractHostname(link);
+  const feedHost = extractHostname(feedUrl);
+  if (isAggregatorHost(linkHost) || (!linkHost && isAggregatorHost(feedHost))) return publisherUrl;
+  return link;
+}
+
 /**
  * 피드에서 받은 글이 데스크가 확인된 매체의 글인가. 정해 둔 피드가 자기 도메인의 글을 내면 그 매체로 본다.
- * 구글 뉴스처럼 남의 글을 모으는 피드는 발행처 이름·주소로만 가린다.
+ * 구글 뉴스처럼 남의 글을 모으는 피드는 피드가 밝힌 실제 발행 매체(이름·주소)로 가린다.
  */
-export function feedItemOutletVetted(source: string, link: string, feedUrl: string): boolean {
-  if (isVettedOutlet(source, link)) return true;
+export function feedItemOutletVetted(source: string, link: string, feedUrl: string, publisherUrl?: string): boolean {
+  const outletLink = outletLinkFor(link, feedUrl, publisherUrl);
+  if (isVettedOutlet(source, outletLink)) return true;
   const feedHost = extractHostname(feedUrl);
-  const linkHost = extractHostname(link);
+  const linkHost = extractHostname(outletLink);
   if (!feedHost || !linkHost) return false;
-  if (/(?:^|\.)google\.com$/i.test(feedHost)) return false;
+  if (isAggregatorHost(feedHost)) return false;
   if (isNonDeskHost(linkHost)) return false;
   return sameSite(feedHost, linkHost);
 }
@@ -510,8 +528,8 @@ async function fetchFeedItems(feed: NewsFeedDef): Promise<NewsStreamItem[]> {
     .map((item) => {
       const publisher = item.publisher || item.title.match(/- ([^-]+)$/)?.[1];
       const source = publisher || feed.name;
-      const trustTier = classifyMediaTier(source, item.link);
-      const outletVetted = feedItemOutletVetted(source, item.link, feed.url);
+      const trustTier = classifyMediaTier(source, outletLinkFor(item.link, feed.url, item.publisherUrl));
+      const outletVetted = feedItemOutletVetted(source, item.link, feed.url, item.publisherUrl);
       const feedTopic: NewsFeedTopic = feed.topic ?? "defense";
       return {
         id: stableId(item.title, item.link, feed.theater),
