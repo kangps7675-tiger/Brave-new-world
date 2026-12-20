@@ -70,12 +70,24 @@ import {
 } from "@/lib/crinkWatch";
 import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
 import {
-  SWING_BLOC_COUNTRIES,
   SWING_BLOC_DISCLAIMER,
+  SWING_BLOC_INDIA_SPLIT_NOTE,
   SWING_BLOC_MODE_LABEL,
+  SWING_BLOC_TAB_COUNTRIES,
   type SwingBlocCountry,
   type SwingBlocSourceKind,
 } from "@/data/swingBlocs";
+import {
+  INDIA_OSINT_AS_OF,
+  INDIA_OSINT_AXES,
+  INDIA_OSINT_COUNTRY,
+  INDIA_OSINT_DISCLAIMER,
+  INDIA_OSINT_FACTS,
+  INDIA_OSINT_HUBS,
+  INDIA_OSINT_LABEL,
+  INDIA_OSINT_SOURCES,
+  INDIA_OSINT_SYMBOLS,
+} from "@/data/indiaDeepOsint";
 import { PreConflictRadar } from "./PreConflictRadar";
 import { AllianceGreyzoneStrip } from "./AllianceGreyzoneStrip";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
@@ -119,7 +131,7 @@ const STATUS_COLOR: Record<CrinkStatus, string> = {
   unknown: TERM.slate,
 };
 
-type CrinkTab = "summary" | CrinkCountryId | "diplomacy" | "nuclear" | "swing";
+type CrinkTab = "summary" | CrinkCountryId | "diplomacy" | "nuclear" | "swing" | "india";
 
 type CrinkFocus =
   | { kind: "card"; id: string }
@@ -1232,6 +1244,212 @@ function SwingBlocDeepCard({
   );
 }
 
+/**
+ * 상황실 ⑥ 🇮🇳 인도 (글로벌 사우스) — 전용 탭의 심층 OSINT 패널.
+ * 5개 심층 축(전략적 자율성 · 에너지/제재·결제 · 방산/핵/해군 · 전선/요충지 · 공급망/반도체/핵심 광물)과
+ * 6번째 축인 지구본 핵심 거점 원클릭 이동 + 연관 시장 참고 심볼을 한 화면에 놓는다.
+ * 매수·매도 의견은 넣지 않고 심볼은 참고용이라고 함께 적는다.
+ */
+function IndiaDeepOsintPanel({
+  en,
+  onFlyTo,
+}: {
+  en: boolean;
+  onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
+}) {
+  const axisColor: Record<string, string> = {
+    autonomy: TERM.cyan,
+    energy: TERM.amber,
+    defense: TERM.green,
+    frontline: TERM.red,
+    supplyChain: TERM.cyan,
+  };
+  return (
+    <div data-crink-tab-panel="india" className="p-3">
+      <section
+        data-crink-india-notice
+        className="mb-3 rounded-[2px] border border-amber-400/40 bg-amber-500/10 p-3"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-[2px] border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-micro font-semibold text-amber-200">
+            {INDIA_OSINT_COUNTRY.flag} {en ? INDIA_OSINT_LABEL.en : INDIA_OSINT_LABEL.ko} — {en ? "DEEP OSINT" : "심층 OSINT"}
+          </span>
+          <span className="font-mono text-micro text-cv-termMuted">
+            {en
+              ? "Dedicated tab split from Swing · BRICS+ core · 6 axes"
+              : "스윙 · BRICS+ 핵심국 탭에서 분리된 인도 전용 탭 · 6대 축"}
+          </span>
+        </div>
+        <p className="mt-1.5 text-meta leading-relaxed text-cv-termText2">
+          {en ? INDIA_OSINT_DISCLAIMER.en : INDIA_OSINT_DISCLAIMER.ko}
+        </p>
+        <p className="mt-1 font-mono text-micro text-cv-termMuted">
+          {en ? "As of" : "기준"} {INDIA_OSINT_AS_OF} · {en ? "verified sources" : "확인된 출처"} {INDIA_OSINT_SOURCES.length}
+        </p>
+      </section>
+
+      <section
+        data-crink-india-overview
+        className="mb-3 flex flex-wrap items-start gap-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-3"
+      >
+        <span aria-hidden className="text-body leading-none">
+          {INDIA_OSINT_COUNTRY.flag}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-caption font-semibold text-cv-termText">
+            {en ? INDIA_OSINT_COUNTRY.nameEn : INDIA_OSINT_COUNTRY.nameKo}
+            <span className="ml-2 font-mono text-micro font-normal text-cv-termMuted">
+              {INDIA_OSINT_COUNTRY.iso} · {en ? INDIA_OSINT_COUNTRY.hubEn : INDIA_OSINT_COUNTRY.hubKo}
+            </span>
+          </h3>
+          <p className="mt-0.5 font-mono text-micro text-amber-200/90">
+            {(en ? INDIA_OSINT_COUNTRY.tagsEn : INDIA_OSINT_COUNTRY.tagsKo).join(" · ")}
+          </p>
+        </div>
+        <button
+          type="button"
+          data-crink-india-globe="new-delhi"
+          onClick={() => onFlyTo?.(INDIA_OSINT_COUNTRY.lat, INDIA_OSINT_COUNTRY.lng, 0.65)}
+          className={FOCUSABLE_BTN}
+        >
+          ⌖ {en ? "View New Delhi on globe" : "지구본에서 뉴델리 보기"}
+        </button>
+      </section>
+
+      <dl
+        data-crink-india-facts
+        className="mb-4 grid gap-x-3 gap-y-1.5 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        {INDIA_OSINT_FACTS.map((fact) => (
+          <div key={fact.labelKo} className="min-w-0">
+            <dt className="font-mono text-micro text-cv-termMuted">{en ? fact.labelEn : fact.labelKo}</dt>
+            <dd className="text-micro leading-snug text-cv-termText">{en ? fact.valueEn : fact.valueKo}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* ①~⑤ 심층 축 */}
+      <section data-crink-india-axes className="grid gap-3 lg:grid-cols-2">
+        {INDIA_OSINT_AXES.map((axis) => {
+          const color = axisColor[axis.id] ?? TERM.cyan;
+          return (
+            <article
+              key={axis.id}
+              data-crink-india-axis={axis.id}
+              className="min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termBg p-3"
+            >
+              <h3 className="border-b border-cv-termLine pb-1.5 text-caption font-semibold text-cv-termText">
+                <span className="mr-1.5 font-mono" style={{ color }}>
+                  {axis.glyph}
+                </span>
+                {en ? axis.titleEn : axis.titleKo}
+              </h3>
+              <p className="mt-1.5 text-meta leading-relaxed text-cv-termText2">
+                {en ? axis.summaryEn : axis.summaryKo}
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {axis.items.map((item, index) => (
+                  <li
+                    key={index}
+                    data-crink-india-item={`${axis.id}-${index}`}
+                    className="flex gap-1.5 text-micro leading-relaxed text-cv-termText2"
+                  >
+                    <span aria-hidden style={{ color }}>
+                      ▪
+                    </span>
+                    <span className="min-w-0">{en ? item.en : item.ko}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
+      </section>
+
+      {/* ⑥ 지구본 핵심 거점 — 원클릭 이동 */}
+      <section data-crink-india-hubs className="mt-4">
+        <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+          {en ? "⑥ Key sites on the globe · one-click fly-to" : "⑥ 지구본 핵심 거점 · 누르면 원클릭 이동"}
+        </h3>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {INDIA_OSINT_HUBS.map((hub) => (
+            <button
+              key={hub.id}
+              type="button"
+              data-crink-india-hub={hub.id}
+              onClick={() => onFlyTo?.(hub.lat, hub.lng, hub.altitude ?? 0.6)}
+              className="group min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 text-left transition hover:border-amber-400/70 hover:bg-cv-termRaised focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+            >
+              <div className="flex items-baseline gap-1.5">
+                <span className="truncate text-caption font-semibold text-cv-termText">
+                  {en ? hub.nameEn : hub.nameKo}
+                </span>
+                <span className="ml-auto shrink-0 font-mono text-micro text-cv-termMuted">
+                  {en ? hub.kindEn : hub.kindKo}
+                </span>
+              </div>
+              <p className="mt-1 text-meta leading-snug text-cv-termText2">{en ? hub.noteEn : hub.noteKo}</p>
+              <p className="mt-1 font-mono text-micro text-cv-termMuted">
+                ⌖ {hub.lat.toFixed(2)}°, {hub.lng.toFixed(2)}° · {en ? "Click → fly to" : "누르면 지구본 이동"}
+              </p>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* ⑥ 연관 시장 참고 심볼 */}
+      <section
+        data-crink-india-symbols
+        className="mt-4 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5"
+      >
+        <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+          {en ? "⑥ Reference market symbols" : "⑥ 연관 시장 참고 심볼"}
+        </h4>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {INDIA_OSINT_SYMBOLS.map((symbol) => (
+            <span
+              key={symbol.symbol}
+              className="inline-flex items-baseline gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro text-cv-termText2"
+            >
+              <span className="font-semibold text-cv-amberText">{symbol.symbol}</span>
+              <span className="text-cv-termMuted">{en ? symbol.labelEn : symbol.labelKo}</span>
+            </span>
+          ))}
+        </div>
+        <p className="mt-1.5 font-mono text-micro leading-relaxed text-cv-termMuted">
+          {en
+            ? "Reference only — not buy/sell advice or a recommendation."
+            : "참고용 — 매수·매도 의견이나 추천이 아닙니다."}
+        </p>
+      </section>
+
+      <div data-crink-india-sources className="mt-4">
+        <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.green }}>
+          {en ? `Verified sources · ${INDIA_OSINT_SOURCES.length}` : `확인된 출처 · ${INDIA_OSINT_SOURCES.length}`}{" "}
+          <span className="text-cv-termMuted">· {en ? "as of" : "기준"} {INDIA_OSINT_AS_OF}</span>
+        </h4>
+        <ul className="mt-1 space-y-1">
+          {INDIA_OSINT_SOURCES.map((source) => (
+            <li key={source.url} className="flex items-start gap-2 text-micro leading-snug">
+              <span className="mt-0.5 shrink-0 rounded-[1px] border border-cv-termLine px-1 font-mono text-micro text-cv-termMuted">
+                {en ? SWING_SOURCE_KIND_LABEL[source.kind].en : SWING_SOURCE_KIND_LABEL[source.kind].ko}
+              </span>
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 break-words text-cv-termText2 underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+              >
+                {en ? source.labelEn : source.labelKo} ↗
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export function CrinkWatchWindow({
   open,
   onClose,
@@ -1378,6 +1596,7 @@ export function CrinkWatchWindow({
     { id: "diplomacy", label: en ? "Diplomacy · realignment · talks" : "외교 · 이합집산 · 협상 채널", emoji: CRINK_TAB_GLYPH.diplomacy },
     { id: "nuclear", label: en ? "Nuclear · quakes · sabotage · missile ranges" : "핵 · 인공지진 · 사보타주 · 미사일 사거리", emoji: CRINK_TAB_GLYPH.nuclear },
     { id: "swing", label: en ? "Swing · BRICS+ core (deep OSINT)" : "스윙 · BRICS+ 핵심국 (심층 OSINT)", emoji: "⚖️" },
+    { id: "india", label: en ? "India (Global South) · deep OSINT" : "인도 (글로벌 사우스) · 심층 OSINT", emoji: "🇮🇳" },
   ];
 
   /* ── 상세 집중 뷰 ──────────────────────────────────────── */
@@ -2744,12 +2963,32 @@ export function CrinkWatchWindow({
           </p>
         </section>
 
+        <section
+          data-crink-swing-india-split
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-cyan-400/40 bg-cyan-500/10 p-2.5"
+        >
+          <span className="text-meta leading-relaxed text-cv-termText2">
+            {en ? SWING_BLOC_INDIA_SPLIT_NOTE.en : SWING_BLOC_INDIA_SPLIT_NOTE.ko}
+          </span>
+          <button
+            type="button"
+            data-crink-swing-india-link
+            onClick={() => {
+              setFocus(null);
+              setTab("india");
+            }}
+            className={`${FOCUSABLE_BTN} ml-auto border-cv-amber/60 text-cv-amberText`}
+          >
+            {en ? "🇮🇳 Open India tab →" : "🇮🇳 인도 전용 탭으로 이동 →"}
+          </button>
+        </section>
+
         <section className="mb-4" data-crink-swing-cards>
           <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
-            {en ? "Country cards · click to fly to the globe" : "국가 카드 · 누르면 지구본 거점으로 이동"}
+            {en ? "Country cards (7) · click to fly to the globe" : "국가 카드 7개국 · 누르면 지구본 거점으로 이동"}
           </h3>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {SWING_BLOC_COUNTRIES.map((country) => (
+            {SWING_BLOC_TAB_COUNTRIES.map((country) => (
               <button
                 key={country.id}
                 type="button"
@@ -2781,12 +3020,17 @@ export function CrinkWatchWindow({
         </section>
 
         <section data-crink-swing-deep-list className="space-y-4">
-          {SWING_BLOC_COUNTRIES.map((country) => (
+          {SWING_BLOC_TAB_COUNTRIES.map((country) => (
             <SwingBlocDeepCard key={country.id} country={country} en={en} onFlyTo={onFlyTo} />
           ))}
         </section>
       </div>
     );
+  }
+
+  /* ── ⑥ 🇮🇳 인도 (글로벌 사우스) — 전용 탭 ─────────────────── */
+  function renderIndia() {
+    return <IndiaDeepOsintPanel en={en} onFlyTo={onFlyTo} />;
   }
 
   let body: ReactNode;
@@ -2800,6 +3044,7 @@ export function CrinkWatchWindow({
   else if (tab === "diplomacy") body = renderDiplomacy();
   else if (tab === "nuclear") body = renderNuclear();
   else if (tab === "swing") body = renderSwing();
+  else if (tab === "india") body = renderIndia();
   else body = renderCountry(tab);
 
   const content = (

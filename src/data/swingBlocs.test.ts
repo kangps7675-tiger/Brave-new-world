@@ -4,7 +4,9 @@ import {
   SWING_BLOC_AS_OF,
   SWING_BLOC_COUNTRIES,
   SWING_BLOC_DISCLAIMER,
+  SWING_BLOC_INDIA_SPLIT_NOTE,
   SWING_BLOC_ISOS,
+  SWING_BLOC_TAB_COUNTRIES,
   swingBlocCountryById,
   swingBlocCountryByIso,
 } from "./swingBlocs";
@@ -139,5 +141,23 @@ describe("스윙 · BRICS+ 핵심국 데이터", () => {
     expect(swingBlocCountryById("egy")?.nameKo).toBe("이집트");
     expect(swingBlocCountryByIso("USA")).toBeNull();
     expect(swingBlocCountryById("zzz")).toBeNull();
+  });
+
+  it("상황실 스윙 탭 목록은 인도를 뺀 7개국이고, 안내 문구에 인도 분리를 적는다", () => {
+    expect(SWING_BLOC_TAB_COUNTRIES).toHaveLength(7);
+    expect(SWING_BLOC_TAB_COUNTRIES.map((c) => c.iso)).toEqual([
+      "SAU",
+      "ARE",
+      "TUR",
+      "BRA",
+      "IDN",
+      "ZAF",
+      "EGY",
+    ]);
+    expect(SWING_BLOC_TAB_COUNTRIES.some((c) => c.id === "ind")).toBe(false);
+    // 지구본 폴리곤·호버 카드는 계속 8개국을 쓴다
+    expect(SWING_BLOC_COUNTRIES).toHaveLength(8);
+    expect(SWING_BLOC_INDIA_SPLIT_NOTE.ko).toContain("인도는 전용 탭으로 분리됨");
+    expect(SWING_BLOC_INDIA_SPLIT_NOTE.en).toContain("India has moved to its own tab");
   });
 });

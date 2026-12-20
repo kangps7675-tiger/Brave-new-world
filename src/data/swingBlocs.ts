@@ -778,6 +778,21 @@ export const SWING_BLOC_COUNTRIES: readonly SwingBlocCountry[] = [
   },
 ];
 
+/**
+ * 상황실 「스윙 · BRICS+ 핵심국」 탭 전용 목록(7개국) — 인도는 2026-12-21 전용 탭
+ * 「🇮🇳 인도 (글로벌 사우스)」로 분리됐다. 지구본 폴리곤·호버 카드·상세 카드는 계속
+ * SWING_BLOC_COUNTRIES(8개국)를 쓴다.
+ */
+export const SWING_BLOC_TAB_COUNTRIES: readonly SwingBlocCountry[] = SWING_BLOC_COUNTRIES.filter(
+  (c) => c.id !== "ind",
+);
+
+/** 「스윙 · BRICS+」 탭 상단의 인도 분리 안내 — 원클릭 이동 버튼과 함께 놓는다 */
+export const SWING_BLOC_INDIA_SPLIT_NOTE = {
+  ko: "인도는 전용 탭으로 분리됨 — 「🇮🇳 인도 (글로벌 사우스)」 탭에서 6대 축 심층 OSINT를 봅니다.",
+  en: "India has moved to its own tab — open 「🇮🇳 India (Global South)」 for the 6-axis deep OSINT.",
+} as const;
+
 export const SWING_BLOC_COUNTRY_BY_ISO: Readonly<Record<string, SwingBlocCountry>> = Object.fromEntries(
   SWING_BLOC_COUNTRIES.map((c) => [c.iso, c]),
 );
