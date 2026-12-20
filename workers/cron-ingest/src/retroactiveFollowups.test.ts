@@ -223,12 +223,17 @@ describe("후속 교차확인 서버 대기열 동기화", () => {
     expect(missingSub.status).toBe(400);
     expect(missingSub.body.error).toBe("push_subscription_missing");
 
-    const first = await syncRetroactiveFollowups(db, {
-      clientKey: CLIENT_KEY,
-      pushEndpoint: PUSH_ENDPOINT,
-      lang: "ko",
-      watches: [AMUAY, HORMUZ],
-    });
+    // 시각을 못 박는다 — 기본값 Date.now()면 고정 NOW가 12시간 TTL을 넘어가는 순간 실패한다
+    const first = await syncRetroactiveFollowups(
+      db,
+      {
+        clientKey: CLIENT_KEY,
+        pushEndpoint: PUSH_ENDPOINT,
+        lang: "ko",
+        watches: [AMUAY, HORMUZ],
+      },
+      NOW,
+    );
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({ ok: true, count: 2 });
     const rows = sqlite
@@ -238,11 +243,15 @@ describe("후속 교차확인 서버 대기열 동기화", () => {
     expect(rows.every((row) => row.enabled === 1 && row.fired_at === null)).toBe(true);
 
     // 브라우저에서 하나가 울려 pending 목록에서 빠지면 서버에서도 빠진다
-    const second = await syncRetroactiveFollowups(db, {
-      clientKey: CLIENT_KEY,
-      pushEndpoint: PUSH_ENDPOINT,
-      watches: [HORMUZ],
-    });
+    const second = await syncRetroactiveFollowups(
+      db,
+      {
+        clientKey: CLIENT_KEY,
+        pushEndpoint: PUSH_ENDPOINT,
+        watches: [HORMUZ],
+      },
+      NOW,
+    );
     expect(second.body).toMatchObject({ ok: true, count: 1 });
     const left = sqlite
       .prepare(`SELECT watch_id FROM retroactive_followup_watches ORDER BY watch_id`)
@@ -271,12 +280,16 @@ describe("후속 교차확인 크론 — 창을 닫아 둔 유저에게 웹 푸�
   it("평시 생산 기사는 울리지 않고, 같은 시설의 화재 속보가 있어야 푸시를 한 번 보낸다", async () => {
     const { db, sqlite } = makeDb();
     addPushSub(sqlite);
-    await syncRetroactiveFollowups(db, {
-      clientKey: CLIENT_KEY,
-      pushEndpoint: PUSH_ENDPOINT,
-      lang: "ko",
-      watches: [AMUAY],
-    });
+    await syncRetroactiveFollowups(
+      db,
+      {
+        clientKey: CLIENT_KEY,
+        pushEndpoint: PUSH_ENDPOINT,
+        lang: "ko",
+        watches: [AMUAY],
+      },
+      NOW,
+    );
 
     // 평시 기사만 있는 스트림 — 반도체 호황으로 풀가동한다는 기사
     const routine = stubFetch({
@@ -340,12 +353,16 @@ describe("후속 교차확인 크론 — 창을 닫아 둔 유저에게 웹 푸�
   it("예측시장 급변은 같은 사안의 후속 속보로 울리고, 푸시 문구에 가능성·미확인이 실린다", async () => {
     const { db, sqlite } = makeDb();
     addPushSub(sqlite);
-    await syncRetroactiveFollowups(db, {
-      clientKey: CLIENT_KEY,
-      pushEndpoint: PUSH_ENDPOINT,
-      lang: "en",
-      watches: [HORMUZ],
-    });
+    await syncRetroactiveFollowups(
+      db,
+      {
+        clientKey: CLIENT_KEY,
+        pushEndpoint: PUSH_ENDPOINT,
+        lang: "en",
+        watches: [HORMUZ],
+      },
+      NOW,
+    );
     const { pushCalls, fn } = stubFetch({
       news: [
         {
@@ -368,11 +385,15 @@ describe("후속 교차확인 크론 — 창을 닫아 둔 유저에게 웹 푸�
   it("푸시 구독이 사라졌으면(410) 발송을 건너뛰고 줄을 닫는다", async () => {
     const { db, sqlite } = makeDb();
     addPushSub(sqlite);
-    await syncRetroactiveFollowups(db, {
-      clientKey: CLIENT_KEY,
-      pushEndpoint: PUSH_ENDPOINT,
-      watches: [HORMUZ],
-    });
+    await syncRetroactiveFollowups(
+      db,
+      {
+        clientKey: CLIENT_KEY,
+        pushEndpoint: PUSH_ENDPOINT,
+        watches: [HORMUZ],
+      },
+      NOW,
+    );
     // 키가 사라진 상황을 흉내 — 발송 전에 push_subscriptions를 비운다
     sqlite.prepare(`DELETE FROM push_subscriptions`).run();
     stubFetch({
