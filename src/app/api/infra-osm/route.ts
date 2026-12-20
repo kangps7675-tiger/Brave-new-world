@@ -4,12 +4,14 @@ import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { CDN_CACHE, NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 import {
   buildInfraOsmQuery,
+  getInfraOsmMemoryCache,
   infraOsmCacheKey,
   INFRA_OSM_ATTRIBUTION,
+  INFRA_OSM_MEMORY_TTL_MS,
   parseInfraOsmBbox,
   parseInfraOsmElements,
+  setInfraOsmMemoryCache,
   type InfraOsmElement,
-  type InfraOsmPayload,
 } from "@/lib/groundOsmInfra";
 
 export const runtime = "nodejs";
@@ -28,11 +30,6 @@ export const maxDuration = 45;
 
 const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 const FETCH_TIMEOUT_MS = 25_000;
-const MEMORY_TTL_MS = 60 * 60 * 1000;
-const MEMORY_MAX_ENTRIES = 200;
-
-type CacheEntry = { at: number; payload: InfraOsmPayload };
-const memoryCache = new Map<string, CacheEntry>();
 
 const OSM_CDN = publicCacheHeaders(CDN_CACHE.infraOsm);
 
@@ -57,16 +54,6 @@ async function queryOverpass(query: string): Promise<InfraOsmElement[]> {
   }
 }
 
-function remember(key: string, payload: InfraOsmPayload, now: number) {
-  memoryCache.set(key, { at: now, payload });
-  if (memoryCache.size <= MEMORY_MAX_ENTRIES) return;
-  // 가장 오래된 것부터 버린다(Map은 삽입 순서 보존)
-  for (const [k, v] of memoryCache) {
-    if (memoryCache.size <= MEMORY_MAX_ENTRIES) break;
-    if (now - v.at >= MEMORY_TTL_MS || memoryCache.size > MEMORY_MAX_ENTRIES) memoryCache.delete(k);
-  }
-}
-
 export async function GET(request: Request) {
   const limited = enforceIpRateLimit(request, RATE_PRESETS.infraOsm);
   if (limited) return limited;
@@ -88,13 +75,13 @@ export async function GET(request: Request) {
 
     const key = infraOsmCacheKey(parsed.bbox);
     const now = Date.now();
-    const hit = memoryCache.get(key);
-    if (hit && now - hit.at < MEMORY_TTL_MS) {
+    const hit = getInfraOsmMemoryCache(key, now, INFRA_OSM_MEMORY_TTL_MS);
+    if (hit) {
       return NextResponse.json(
         {
-          ...hit.payload,
-          count: hit.payload.lines.length,
-          substationCount: hit.payload.substations.length,
+          ...hit,
+          count: hit.lines.length,
+          substationCount: hit.substations.length,
           cached: true,
           attribution: INFRA_OSM_ATTRIBUTION,
         },
@@ -104,7 +91,7 @@ export async function GET(request: Request) {
 
     const elements = await queryOverpass(buildInfraOsmQuery(parsed.bbox));
     const payload = parseInfraOsmElements(elements);
-    remember(key, payload, now);
+    setInfraOsmMemoryCache(key, payload, now);
 
     return NextResponse.json(
       {
@@ -127,9 +114,4 @@ export async function GET(request: Request) {
       { status: 502, headers: NO_STORE_HEADERS },
     );
   }
-}
-
-/** vitest 전용 */
-export function __resetInfraOsmCacheForTests() {
-  memoryCache.clear();
 }

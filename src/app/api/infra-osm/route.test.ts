@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetRateLimitBucketsForTests } from "@/lib/apiRateLimit";
-import { __resetInfraOsmCacheForTests, GET } from "@/app/api/infra-osm/route";
+import { __resetInfraOsmCacheForTests } from "@/lib/groundOsmInfra";
+import { GET } from "@/app/api/infra-osm/route";
 
 /**
  * GET /api/infra-osm — bbox 가드, 1시간 메모리 캐시, Overpass 실패 시 조용한 502, IP 레이트리밋.

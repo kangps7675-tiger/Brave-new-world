@@ -305,3 +305,44 @@ export function infraOsmCacheKey(bbox: InfraOsmBbox): string {
   const q = (n: number) => Math.round(n * 50) / 50; // 0.02° 격자
   return [q(bbox.south), q(bbox.west), q(bbox.north), q(bbox.east)].join(":");
 }
+
+/* ── 서버 라우트가 쓰는 1시간 메모리 캐시 — Next 라우트 파일은 GET 등 정해진 필드만 export할 수 있어서
+      여기(라이브러리)에 둔다. ── */
+export const INFRA_OSM_MEMORY_TTL_MS = 60 * 60 * 1000;
+export const INFRA_OSM_MEMORY_MAX_ENTRIES = 200;
+
+const memoryCache = new Map<string, { at: number; payload: InfraOsmPayload }>();
+
+export function getInfraOsmMemoryCache(
+  key: string,
+  now: number,
+  ttlMs: number = INFRA_OSM_MEMORY_TTL_MS,
+): InfraOsmPayload | null {
+  const hit = memoryCache.get(key);
+  if (!hit) return null;
+  if (now - hit.at >= ttlMs) {
+    memoryCache.delete(key);
+    return null;
+  }
+  return hit.payload;
+}
+
+export function setInfraOsmMemoryCache(
+  key: string,
+  payload: InfraOsmPayload,
+  now: number,
+  maxEntries: number = INFRA_OSM_MEMORY_MAX_ENTRIES,
+): void {
+  memoryCache.set(key, { at: now, payload });
+  while (memoryCache.size > maxEntries) {
+    // 가장 오래된 것부터 버린다(Map은 삽입 순서 보존)
+    const oldest = memoryCache.keys().next().value;
+    if (oldest === undefined) break;
+    memoryCache.delete(oldest);
+  }
+}
+
+/** vitest 전용 */
+export function __resetInfraOsmCacheForTests(): void {
+  memoryCache.clear();
+}
