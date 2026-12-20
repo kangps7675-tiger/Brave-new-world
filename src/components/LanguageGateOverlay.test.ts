@@ -3,6 +3,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
+  LANDING_FACT_STATEMENT_KO,
+  LANDING_FACT_STATEMENT_LINES,
+  LANDING_FLOW_CARDS,
   LANDING_GLOBE_POSTER_SRC,
   LANDING_GLOBE_VIDEO_SRC,
   LANDING_VIDEO_VOLUME,
@@ -29,10 +32,13 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
   });
 
-  it("100vh 첫 화면을 360° 지구본 영상이 온전히 채운다 — 무음·반복·인라인 자동재생 + 포스터", () => {
+  it("100dvh 첫 화면을 360° 지구본 영상이 온전히 채운다 — 무음·반복·인라인 자동재생 + 포스터", () => {
     const html = renderGate();
     expect(html).toContain("data-landing-hero");
-    expect(html).toContain("min-h-screen");
+    expect(html).toContain("h-[100dvh]");
+    // 스크롤 커튼 — 히어로가 뒤에 sticky로 고정되고 본문이 위로 덮는다
+    expect(html).toMatch(/<section[^>]*class="sticky top-0 z-0 h-\[100dvh\][^"]*"[^>]*data-landing-hero/);
+    expect(html).toContain("data-landing-curtain");
     expect(html).toContain(`src="${LANDING_GLOBE_VIDEO_SRC}"`);
     expect(html).toContain(`poster="${LANDING_GLOBE_POSTER_SRC}"`);
     expect(html).toMatch(/<video[^>]*\bautoplay=""/i);
@@ -104,14 +110,25 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(LANDING_VIDEO_VOLUME).toBe(0.4);
   });
 
-  it("분위기는 모노스페이스·tabular-nums·1px 보더·앰버/에메랄드/시안 틱 컬러로만 낸다", () => {
+  it("분위기는 모노스페이스·tabular-nums·1px 헤어라인·다크 베이스 + 앰버 한 점(5% 이하)으로만 낸다", () => {
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("font-mono");
     expect(src).toContain("tabular-nums");
     expect(src).toContain("border-white/10");
-    expect(src).toContain("bg-emerald-400");
     expect(src).toContain("text-amber-300/90");
-    expect(src).toContain("text-sky-300");
+    expect(src).toContain("landing-terminal-panel");
+    expect(src).toContain("landing-terminal-sheen");
+    // 강조색 남발 금지 — 시안·에메랄드·보라 같은 두 번째 포인트 컬러를 쓰지 않는다
+    expect(src).not.toMatch(/sky-|emerald-|purple-|violet-|fuchsia-|rose-|pink-|indigo-/);
+    // 투명도 기반 텍스트 계층 (white/40 ~ white/90)
+    expect(src).toContain("text-white/75");
+    expect(src).toContain("text-white/55");
+    expect(src).toContain("text-white/40");
+    // 상단 1px 빛 반사와 패널 sheen은 globals.css에 정의한다
+    const css = read("src/app/globals.css");
+    expect(css).toContain(".landing-terminal-sheen");
+    expect(css).toContain(".landing-terminal-panel::before");
+    expect(css).toMatch(/height:\s*1px/);
   });
 
   it("아래 3단 스크롤 랜딩 섹션을 첫 화면 아래에 조용히 둔다", () => {
@@ -250,6 +267,99 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain("if (isCompactViewport) {");
     expect(src).toContain('data-language-gate="compact"');
     expect(src).toContain("<LanguagePickButtons lang={lang} onChange={onSelect} size=\"hero\" />");
+  });
+
+  it("스크롤 커튼 — 히어로는 뒤에 고정되고 본문이 z-10으로 덮으며, 영상은 --landing-curtain으로 어두워져 사라진다", () => {
+    const html = renderGate();
+    // 커튼 본문이 히어로보다 높은 층(z-10)에 있고 불투명 배경으로 덮는다
+    expect(html).toMatch(/<div[^>]*class="relative z-10 bg-\[#03070f\]"[^>]*data-landing-curtain/);
+    expect(html).toContain("landing-terminal-hero-media");
+    expect(html).toContain("landing-terminal-hero-shade");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    // 스크롤 연동은 CSS 변수 + requestAnimationFrame + passive 스크롤 리스너
+    expect(src).toContain("window.requestAnimationFrame(update)");
+    expect(src).toContain('container.addEventListener("scroll", schedule, { passive: true })');
+    expect(src).toContain('stage.style.setProperty("--landing-curtain"');
+    expect(src).toContain("container.removeEventListener(\"scroll\", schedule)");
+    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 영상 소리 토글 하나뿐
+    expect((src.match(/useState\(/g) ?? []).length).toBe(1);
+    expect(src).not.toContain("setScroll");
+    expect(src).not.toContain("scrollProgress");
+    // 페이드아웃은 opacity·transform(합성 레이어)만 쓴다
+    expect(css).toMatch(/\.landing-terminal-hero-media\s*\{[^}]*opacity:\s*calc\(1 - var\(--landing-curtain/);
+    expect(css).toMatch(/\.landing-terminal-hero-media\s*\{[^}]*transform:\s*scale\(calc\(1 - 0\.05 \* var\(--landing-curtain/);
+    expect(css).toMatch(/\.landing-terminal-hero-shade\s*\{[^}]*opacity:\s*calc\(var\(--landing-curtain/);
+    expect(css).toContain("will-change: opacity, transform");
+  });
+
+  it("스크롤 텍스트 필 — '극단적인 팩트주의' 선언문이 어두운 회색(0.25)에서 흰색(1.0)으로 한 구절씩 켜진다", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-statement");
+    expect(html).toContain("data-landing-fill-section");
+    expect(html).toContain("data-landing-fill-line");
+    expect(LANDING_FACT_STATEMENT_KO).toBe(
+      "극단적인 팩트주의 — 추측·선동은 빼고 1차 원문·물리 센서·시장 호가만 대조한다",
+    );
+    expect(html).toContain("극단적인 팩트주의 —");
+    expect(html).toContain("추측·선동은 빼고");
+    expect(html).toContain("1차 원문·물리 센서·시장 호가만 대조한다");
+    expect(html).toContain('aria-label="극단적인 팩트주의 — 추측·선동은 빼고 1차 원문·물리 센서·시장 호가만 대조한다"');
+    // 한/영 병기
+    expect(html).toContain("Extreme fact discipline —");
+    expect(html).toContain("no speculation, no incitement");
+    expect(html).toContain("cross-check primary records, physical sensors and market quotes only");
+    expect((html.match(/data-landing-fill-line/g) ?? []).length).toBe(LANDING_FACT_STATEMENT_LINES.length);
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('section.style.setProperty("--landing-fill"');
+    expect(src).toContain("--landing-fill-i");
+    // 0.25(어두운 회색)에서 1(선명한 흰색)까지 clamp
+    expect(css).toMatch(/\.landing-terminal-fill-line\s*\{[^}]*opacity:\s*clamp\(\s*0\.25,/);
+    expect(css).toMatch(/\.landing-terminal-fill-line\s*\{[^}]*var\(--landing-fill, 0\) \* var\(--landing-fill-steps/);
+    expect(css).toMatch(/\.landing-terminal-fill-line\s*\{[^}]*will-change:\s*opacity/);
+  });
+
+  it("고정 카드 스택 — 01 물리 포착 → 02 평시 배수(×N.N) → 03 시장 시차 → 04 1차 원문이 포개지며 이전 카드가 scale 0.94로 물러난다", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-stack");
+    expect(html).toContain("data-landing-stack-card");
+    expect((html.match(/data-landing-stack-card/g) ?? []).length).toBe(4);
+    expect(LANDING_FLOW_CARDS.map((card) => card.n)).toEqual(["01", "02", "03", "04"]);
+    expect(LANDING_FLOW_CARDS[0]!.ko).toBe("물리 포착");
+    expect(LANDING_FLOW_CARDS[1]!.ko).toBe("평시 배수(×N.N)");
+    expect(LANDING_FLOW_CARDS[2]!.ko).toBe("시장 시차");
+    expect(LANDING_FLOW_CARDS[3]!.ko).toBe("1차 원문");
+    for (const card of LANDING_FLOW_CARDS) {
+      expect(html).toContain(card.ko);
+      expect(html).toContain(card.en);
+      expect(html).toContain(card.koBody);
+    }
+    // 카드마다 sticky로 고정되고 층이 쌓인다
+    expect(html).toContain("landing-terminal-stack-card");
+    expect(html).toContain("sticky");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('current.style.setProperty("--stack-recede"');
+    expect(src).toContain('data-landing-stack-card');
+    // scale 1 → 0.94 (1 - 0.06) 물러남
+    expect(css).toMatch(/\.landing-terminal-stack-card\s*\{[^}]*transform:\s*scale\(calc\(1 - 0\.06 \* var\(--stack-recede/);
+    expect(css).toMatch(/\.landing-terminal-stack-card\s*\{[^}]*transform-origin:\s*center top/);
+  });
+
+  it("모션 줄이기 설정에서는 스크롤 연출을 멈추고 정적 상태로 둔다 — 영상 자동재생은 끊지 않는다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
+    expect(src).toContain("writeStaticState");
+    expect(src).toContain('stage.style.setProperty("--landing-fill", "1")');
+    // CSS에서도 정적 상태를 보장한다
+    expect(css).toContain(".landing-terminal-hero-media {\n    opacity: 1;\n    transform: none;");
+    expect(css).toContain(".landing-terminal-fill-line {\n    opacity: 1;");
+    expect(css).toContain(".landing-terminal-stack-card {\n    transform: none;\n    opacity: 1;");
   });
 
   it("랜딩 미디어 자산이 public/media에 있고 워커 25MiB 상한 안에 있다", () => {

@@ -45,7 +45,7 @@
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
 - **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
 - **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
-- **저장소 자체** (2개): `verification-before-completion` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 주장을 확인하는 절차. `extreme-fact-insight` — 관측·주장·추론·미확인 분리, 경쟁가설분석(ACH), 극단적 팩트주의 문체 스킬(`.agents/skills/extreme-fact-insight/SKILL.md`).
+- **저장소 자체** (3개): `verification-before-completion` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 주장을 확인하는 절차. `extreme-fact-insight` — 관측·주장·추론·미확인 분리, 경쟁가설분석(ACH), 극단적 팩트주의 문체 스킬(`.agents/skills/extreme-fact-insight/SKILL.md`). `premium-terminal-landing` — 랜딩 히어로·스크롤 스토리용 프리미엄 터미널 디자인 스킬(`.agents/skills/premium-terminal-landing/SKILL.md`).
 
 trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
 
@@ -62,6 +62,17 @@ AI가 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 �
 - **문체**: `확실히`·`명백히`·`틀림없이`·`긴장이 고조되고 있다`·`clearly`·`obviously`·`proves`·`definitely` 같은 단정과 수식어를 쓰지 않는다.
 - **적용 범위**: 추가 LLM 호출 0건. 기존의 모든 AI 분석·요약·인사이트 데스크 프롬프트가 `deskStyle()`을 통해 짧은 규칙 네 줄을 싣는다. 번역·RSS 수집·알림·의도 분류처럼 분석 글을 쓰지 않는 경로에는 붙이지 않는다.
 - **코드**: 프롬프트 규칙은 `src/lib/llm/deskStyle.ts`의 `FACT_INSIGHT_KO`·`FACT_INSIGHT_EN`, 출력 가드는 `src/lib/aiGroundingGuard.ts`의 `KO_CLAIM_RULES`·`EN_CLAIM_RULES`, 테스트는 `src/lib/llm/deskStyle.test.ts`·`factInsightSkill.test.ts`·`aiGroundingGuard.test.ts`다.
+
+## 프리미엄 터미널 랜딩 (상시, 2026-12-20)
+
+VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거나 고칠 때(`LanguageGateOverlay`, `LandingContent`, `LandingCurtain` 등)는 `.agents/skills/premium-terminal-landing/SKILL.md`를 먼저 읽는다. `anthropics/skills`의 `frontend-design`(Apache-2.0), `MengTo/Skills`의 `cinematic-scroll-storytelling`(MIT), `MiddleSugar7000/premium-saas-web-skill`(MIT) 원칙을 VerdictGlobe 랜딩에 맞게 묶었다.
+
+- **슬롭 금지**: 모든 카드 fade-up, 보라 그라데이션, 두 번째 포인트 컬러(시안·에메랄드·로즈), 뜻 없는 배지·이모지·지어낸 수치를 쓰지 않는다.
+- **조명·절제**: 다크 베이스 + 앰버 한 점(화면 면적 5% 이하), 패널 상단 1px sheen, 1px 헤어라인 보더, 흰색 투명도(100/75/55/40) 기반 텍스트 계층.
+- **스크롤**: `sticky` 히어로를 `z-10` 커튼 본문이 덮고(영상 페이드아웃), 선언문은 `--landing-fill`로 한 구절씩 켜지며, 01→04 카드는 sticky로 포개지며 이전 카드가 `scale 0.94`로 물러난다. 스크롤마다 `useState` 리렌더 없이 DOM ref의 CSS 변수 + `requestAnimationFrame`, 바뀌는 속성은 `transform`·`opacity`만 쓴다.
+- **모션 줄이기**: `prefers-reduced-motion: reduce`에서는 커튼·텍스트 필·카드 스택을 정적 상태로 둔다. 지구본 영상의 무음 자동재생은 설정과 무관하게 유지한다.
+- **보존**: `useLandingVideoAutoplay`·`영상 소리` 토글·`holdLandingSound()`·BETA 칩·SEC 01~04 문구·768px 미만 컴팩트 게이트·`?enter=1` 스킵·e2e 선택자(`/한국어로 들어가기|^한국어$/`).
+- **코드**: `src/components/LanguageGateOverlay.tsx`, `src/app/globals.css`의 `.landing-terminal-*`, 테스트 `src/components/LanguageGateOverlay.test.ts`.
 
 ## AI 출력 무근거 차단 가드 (2026-12-19)
 
