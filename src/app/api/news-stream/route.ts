@@ -1,5 +1,6 @@
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NextResponse } from "next/server";
+import { CDN_CACHE, cdnOnlyCacheHeaders } from "@/lib/httpCacheHeaders";
 import {
   emptyNewsPayload,
   parseLangParam,
@@ -25,10 +26,13 @@ export async function GET(req: Request) {
       preferLive,
     });
 
+    const warming = source === "warming" || Boolean(payload.pending);
     const headers: Record<string, string> = {
-      // 「모으는 중」은 몇 초 뒤면 사본이 바뀐다 — 브라우저가 붙들고 있으면 안 된다
-      "Cache-Control":
-        source === "warming" ? "no-store" : "public, max-age=60, stale-while-revalidate=120",
+      // 「모으는 중」은 몇 초 뒤면 사본이 바뀐다 — 브라우저도 엣지도 붙들고 있으면 안 된다
+      "Cache-Control": warming ? "no-store" : "public, max-age=60, stale-while-revalidate=120",
+      // 같은 묶음·언어는 누구에게나 같은 사본이다. 엣지가 20초 들고 있으면 사용자 수만큼
+      // 함수를 부르지 않는다. 속보가 늦어지는 폭은 엣지 20초 안쪽이다.
+      ...(warming ? {} : cdnOnlyCacheHeaders(CDN_CACHE.newsStream)),
       "X-News-Source": source,
     };
     if (typeof ageMs === "number") headers["X-News-Age-Ms"] = String(ageMs);

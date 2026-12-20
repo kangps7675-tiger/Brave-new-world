@@ -183,6 +183,16 @@ VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거�
 
 빌드 비용을 줄이려고 `vercel.json`의 `git.deploymentEnabled`로 `main`·`dev` 말고는 Vercel 배포를 껐다(필성 결정). PR에는 미리보기 주소가 붙지 않으므로 «Vercel 프리뷰에서 확인한다»고 쓰지 않는다. 화면을 봐야 하면 브랜치를 `dev`에 올리거나 `vercel deploy`로 한 번 배포하자고 필성에게 묻는다. README 자동 갱신 커밋과 문서만 바뀐 `main` 배포도 빌드를 건너뛴다. 자세한 규칙은 `docs/vercel-build-cost.md`에 있다.
 
+## 누구에게나 같은 읽기는 엣지에 둔다 (2026-12-21)
+
+화면이 사용자마다 따로 묻는 읽기 경로가 응답을 엣지(Vercel CDN)에 두지 않으면, 사용자가 늘어난 만큼 함수가 돌고 그 함수가 상류를 친다. 응답이 사용자와 상관없는 곳은 엣지에 둔다. 헤더 값은 `src/lib/httpCacheHeaders.ts`의 `CDN_CACHE`에 모은다.
+- **등불 사진 뉴스**(`/api/lamp-news`): 주 패키지를 `preferLive`로 읽어 접속마다 RSS를 새로 긁고 번역하고 기사 페이지 og:image까지 다시 받았다. 이제 news-stream 사본(메모리 → D1, 크론이 10분마다 데움)을 먼저 읽고, 사본이 「모으는 중」일 때만 끝까지 긁는다. 고른 결과는 인스턴스 메모리(`lampNewsMemo.ts`)와 엣지에 5분 둔다. 빈 결과는 두지 않는다.
+- **속보 계열**(`/api/news-stream`, `/api/market-macro-news`): 브라우저 캐시만 있고 엣지 캐시가 없었다. `Vercel-CDN-Cache-Control`로 엣지에만 20초(유예 20초)를 둔다(`cdnOnlyCacheHeaders`). 브라우저 쪽 `stale-while-revalidate=120`을 엣지가 같이 쓰면 조용하던 뒤 첫 요청이 2분 넘게 묵은 속보를 받으므로 엣지 값은 따로 짧게 잡았다. 「모으는 중」 응답은 엣지에 두지 않는다.
+- **그 밖**: 텔레그램 수집 상태 60초, 동영상 뉴스 120초, 북한 미사일 보도 후보 120초(엣지가 비면 요청마다 Google News RSS 세 곳을 친다).
+- 사용자마다 다른 응답(`deviceId`를 받는 반응 수, 사건 파일, 편집자 경로)과 시각이 생명인 경보(공습 Tzeva Adom은 이미 8초)는 이 목록에 넣지 않는다.
+- `src/lib/edgeCacheSharedReads.test.ts`와 `src/app/api/lamp-news/route.test.ts`가 지킨다.
+- 한계: 실제 엣지 적중률과 함수 호출이 얼마나 줄었는지는 배포 뒤 Vercel 사용량에서 봐야 한다. 이 작업 환경에서는 재지 못했다.
+
 ## 마우스 위치는 대시보드 상태가 아니다 (2026-12-18)
 
 지구본을 돌리고 줌할 때 끊기는 원인 가운데 하나가, 지도 위 마우스 위치(`hoverPointer`)와 그 자리의 위경도(`hoverGlobeCoords`)를 `GlobeDashboard`의 `useState`로 들고 있던 것이었다. 마우스가 움직일 때마다(초당 60~120번) 8천 줄짜리 본문과 훅 75개가 통째로 다시 돌았다. 드래그 중에도 마우스는 움직이므로 돌리는 동안 계속 돌았다.

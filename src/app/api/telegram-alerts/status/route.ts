@@ -5,7 +5,7 @@ import { getTelegramAlertStore } from "@/lib/telegramAlertStore";
 import { TELEGRAM_CHANNEL_COUNT, TELEGRAM_CATALOG_NOTE } from "@/lib/telegramAlerts";
 import { isTelegramEmbedEnabled } from "@/lib/telegramEmbedScrape";
 import { readTelegramAlertsFromD1 } from "@/lib/d1LiveSnapshots";
-import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
+import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,5 +51,6 @@ export async function GET() {
       : sessionExists
         ? "python scripts/telegram-osint/collector.py"
         : "python scripts/telegram-osint/auth.py",
-  }, { headers: NO_STORE_HEADERS });
+  // 수집 방식·채널 수·속보 수는 사용자마다 같고 분 단위로만 바뀐다. 엣지 60초.
+  }, { headers: publicCacheHeaders(CDN_CACHE.telegramStatus) });
 }
