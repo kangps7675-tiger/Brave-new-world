@@ -8,12 +8,23 @@
  *  - 1970년대 이후 사례에만 실제 기록된 시장·원자재·해운 수치를 단다. 출처 URL 없이 수치를 쓰지 않는다.
  *  - 1970년 이전 사례는 시세를 지어내지 않고 구조적 패턴(동맹 연쇄·봉쇄·동원·반례)만 비교한다.
  *  - 모든 사례에 "지금과 다른 점 · 반례"를 붙인다. 과거가 지금의 결과를 보증하지 않는다.
+ *  - 확전으로 간 사례 옆에 강한 충격 뒤 불발·되돌림으로 끝난 반례를 함께 두고, 1970년 이후 사례는
+ *    D-Day 충격과 D+30 되돌림·지속을 비교표로 요약한다.
+ *  - 매칭 입력이 있으면 신호가 실제로 겹치는 사례만 보여 준다. 0점 사례로 3건을 채우지 않는다.
  *  - 이미지는 Wikimedia Commons에서 라이선스가 Public domain으로 확인된 파일만 쓴다.
  */
 
 export type Bilingual = { ko: string; en: string };
 
 export type WarHistoryEra = "ancient" | "early-modern" | "world-war" | "cold-war" | "modern";
+
+/** 개전·확전으로 이어졌는지, 강한 충격 뒤 불발·되돌림으로 끝났는지 */
+export type WarHistoryOutcome = "escalated" | "deescalated";
+
+export const WAR_HISTORY_OUTCOMES: Record<WarHistoryOutcome, Bilingual> = {
+  escalated: { ko: "확전 사례", en: "Escalated case" },
+  deescalated: { ko: "불발 · 되돌림 사례", en: "De-escalated · pullback case" },
+};
 
 export type WarHistorySignalTag =
   | "chokepoint_blockade"
@@ -117,10 +128,30 @@ export type WarHistorySource = {
   url: string;
 };
 
+export type WarHistoryMarketVerdict = "faded" | "held" | "mixed";
+
+export const WAR_HISTORY_MARKET_VERDICTS: Record<WarHistoryMarketVerdict, Bilingual> = {
+  faded: { ko: "되돌림", en: "Faded" },
+  held: { ko: "지속", en: "Held" },
+  mixed: { ko: "혼재", en: "Mixed" },
+};
+
+/** 비교표 한 줄에 쓰는 자산별 D-Day 충격과 D+30 결과 */
+export type WarHistoryMarketComparison = {
+  asset: Bilingual;
+  /** D-Day 무렵 충격 */
+  dDay: Bilingual;
+  /** D+30 무렵 되돌림·지속 */
+  d30: Bilingual;
+  verdict: WarHistoryMarketVerdict;
+};
+
 export type WarHistoryMarketReaction = {
   /** 수치가 가리키는 기간 */
   window: Bilingual;
   facts: WarHistoryMarketFact[];
+  /** 상단 비교표용 요약 — 위 facts와 같은 출처에서만 만든다 */
+  comparison: WarHistoryMarketComparison;
   sources: WarHistorySource[];
 };
 
@@ -137,6 +168,8 @@ export type WarHistoryAnalog = {
   id: string;
   era: WarHistoryEra;
   eraLabel: Bilingual;
+  /** 확전 사례인지, 불발·되돌림 반례인지 */
+  outcome: WarHistoryOutcome;
   title: Bilingual;
   years: Bilingual;
   /** 기원전은 음수. 정렬과 시세 수치 자격 기준(1970년)에 쓴다 */
@@ -180,6 +213,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "peloponnesian-431bc",
     era: "ancient",
     eraLabel: ERAS.ancient,
+    outcome: "escalated",
     title: { ko: "펠로폰네소스 전쟁", en: "Peloponnesian War" },
     years: { ko: "기원전 431–404년", en: "431–404 BC" },
     startedYear: -431,
@@ -232,6 +266,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "punic-wars-264bc",
     era: "ancient",
     eraLabel: ERAS.ancient,
+    outcome: "escalated",
     title: { ko: "포에니 전쟁", en: "Punic Wars" },
     years: { ko: "기원전 264–146년", en: "264–146 BC" },
     startedYear: -264,
@@ -284,6 +319,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "napoleon-russia-1812",
     era: "early-modern",
     eraLabel: ERAS["early-modern"],
+    outcome: "escalated",
     title: { ko: "나폴레옹의 대륙봉쇄와 러시아 원정", en: "Napoleon's Continental System and Russian Campaign" },
     years: { ko: "1806–1812", en: "1806–1812" },
     startedYear: 1806,
@@ -336,6 +372,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "july-crisis-1914",
     era: "world-war",
     eraLabel: ERAS["world-war"],
+    outcome: "escalated",
     title: { ko: "1차 세계대전 7월 위기", en: "July Crisis of 1914" },
     years: { ko: "1914", en: "1914" },
     startedYear: 1914,
@@ -388,6 +425,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "poland-1939",
     era: "world-war",
     eraLabel: ERAS["world-war"],
+    outcome: "escalated",
     title: { ko: "2차 세계대전 직전 · 폴란드 침공", en: "Eve of WWII: Invasion of Poland" },
     years: { ko: "1938–1939", en: "1938–1939" },
     startedYear: 1939,
@@ -440,6 +478,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "suez-1956",
     era: "cold-war",
     eraLabel: ERAS["cold-war"],
+    outcome: "escalated",
     title: { ko: "수에즈 위기", en: "Suez Crisis" },
     years: { ko: "1956–1957", en: "1956–1957" },
     startedYear: 1956,
@@ -492,6 +531,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "cuban-missile-1962",
     era: "cold-war",
     eraLabel: ERAS["cold-war"],
+    outcome: "deescalated",
     title: { ko: "쿠바 미사일 위기", en: "Cuban Missile Crisis" },
     years: { ko: "1962", en: "1962" },
     startedYear: 1962,
@@ -544,6 +584,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "yom-kippur-1973",
     era: "cold-war",
     eraLabel: ERAS["cold-war"],
+    outcome: "escalated",
     title: { ko: "욤키푸르 전쟁과 석유 금수", en: "Yom Kippur War and Oil Embargo" },
     years: { ko: "1973–1974", en: "1973–1974" },
     startedYear: 1973,
@@ -609,6 +650,12 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "원유 게시가격", en: "Posted crude price" },
+        dDay: { ko: "$2.90 (1973년 금수 전) → 10/19 OAPEC 금수", en: "$2.90 before the embargo (1973) → Oct 19 OAPEC embargo" },
+        d30: { ko: "1974년 1월 $11.65 — 넉 배, 상승 지속", en: "$11.65 by January 1974 — nearly 4×, rise held" },
+        verdict: "held",
+      },
       sources: [
         {
           name: "Federal Reserve History — Oil Shock of 1973–74",
@@ -621,6 +668,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "falklands-1982",
     era: "cold-war",
     eraLabel: ERAS["cold-war"],
+    outcome: "escalated",
     title: { ko: "포클랜드 전쟁", en: "Falklands War" },
     years: { ko: "1982", en: "1982" },
     startedYear: 1982,
@@ -694,6 +742,12 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "파운드화 (USD/GBP)", en: "Pound sterling (USD per GBP)" },
+        dDay: { ko: "4월 초 $1.7680 (1977년 10월 이후 최저), 이틀간 실효환율 1%대 하락", en: "$1.7680 in early April (lowest since October 1977); effective rate down more than 1% in two days" },
+        d30: { ko: "5월 5일 $1.8050 — 개전 전 $1.7875 위로 회복", en: "$1.8050 on May 5 — back above the pre-invasion $1.7875" },
+        verdict: "faded",
+      },
       sources: [
         {
           name: "Bank of England Quarterly Bulletin, 1982 Q2",
@@ -703,6 +757,10 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           name: "UPI Archives, 1982-04-06",
           url: "https://www.upi.com/Archives/1982/04/06/Pound-loses-to-dollar-in-Falkland-crisis/8169386917200/",
         },
+        {
+          name: "FRED — U.S. Dollars to U.K. Pound Spot Exchange Rate (DEXUSUK)",
+          url: "https://fred.stlouisfed.org/series/DEXUSUK",
+        },
       ],
     },
   },
@@ -710,6 +768,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "gulf-war-1991",
     era: "modern",
     eraLabel: ERAS.modern,
+    outcome: "escalated",
     title: { ko: "걸프전", en: "Gulf War" },
     years: { ko: "1990–1991", en: "1990–1991" },
     startedYear: 1990,
@@ -782,10 +841,20 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "브렌트유 현물 (EIA)", en: "Brent spot (EIA)" },
+        dDay: { ko: "1/16 $30.28 → 1/17 $21.10 (−30%)", en: "Jan 16 $30.28 → Jan 17 $21.10 (−30%)" },
+        d30: { ko: "2/15 $18.35 — 하락 지속", en: "Feb 15 $18.35 — decline held" },
+        verdict: "held",
+      },
       sources: [
         {
           name: "U.S. EIA — Europe Brent Spot Price FOB",
           url: "https://www.eia.gov/dnav/pet/hist/rbrteD.htm",
+        },
+        {
+          name: "FRED — Crude Oil Prices: Brent — Europe (DCOILBRENTEU)",
+          url: "https://fred.stlouisfed.org/series/DCOILBRENTEU",
         },
         {
           name: "EIA — Petroleum Prices and Profits in the 90 Days Following the Invasion of Kuwait (1990)",
@@ -802,6 +871,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "kosovo-1999",
     era: "modern",
     eraLabel: ERAS.modern,
+    outcome: "escalated",
     title: { ko: "코소보 전쟁", en: "Kosovo War" },
     years: { ko: "1999", en: "1999" },
     startedYear: 1999,
@@ -874,6 +944,12 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "브렌트유 현물 (EIA)", en: "Brent spot (EIA)" },
+        dDay: { ko: "3/24 $13.37 → 3/31 $15.02 (+12.3%)", en: "Mar 24 $13.37 → Mar 31 $15.02 (+12.3%)" },
+        d30: { ko: "4/23 $16.07 — 상승 지속, OPEC 감산 기대가 더 크게 작용", en: "Apr 23 $16.07 — rise held; expected OPEC cuts mattered more" },
+        verdict: "held",
+      },
       sources: [
         {
           name: "Los Angeles Times, 1999-03-27 — Dollar Soars on Kosovo Fears",
@@ -883,6 +959,10 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           name: "The Independent, 1999-03-28 — London Market: Nato onslaught depresses UK stocks",
           url: "https://www.independent.co.uk/news/business/london-market-nato-onslaught-depresses-uk-stocks-1083484.html",
         },
+        {
+          name: "FRED — Crude Oil Prices: Brent — Europe (DCOILBRENTEU)",
+          url: "https://fred.stlouisfed.org/series/DCOILBRENTEU",
+        },
       ],
     },
   },
@@ -890,6 +970,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "georgia-2008",
     era: "modern",
     eraLabel: ERAS.modern,
+    outcome: "escalated",
     title: { ko: "러시아-조지아 전쟁", en: "Russo-Georgian War" },
     years: { ko: "2008", en: "2008" },
     startedYear: 2008,
@@ -962,10 +1043,20 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "브렌트유 현물 (EIA)", en: "Brent spot (EIA)" },
+        dDay: { ko: "8/8 $113.03 → 8/11 $110.54 — 전쟁 중에도 하락", en: "Aug 8 $113.03 → Aug 11 $110.54 — falling during the war" },
+        d30: { ko: "9/8 $101.08 (−10.6%) — 하락 지속", en: "Sep 8 $101.08 (−10.6%) — decline held" },
+        verdict: "held",
+      },
       sources: [
         {
           name: "BBC News, 2008-08-11 — Oil prices ease despite fighting",
           url: "http://news.bbc.co.uk/2/hi/business/7553461.stm",
+        },
+        {
+          name: "FRED — Crude Oil Prices: Brent — Europe (DCOILBRENTEU)",
+          url: "https://fred.stlouisfed.org/series/DCOILBRENTEU",
         },
         {
           name: "Oil & Gas Journal, 2008-08-12 — Market watch: Oil prices fall despite conflict in Georgia",
@@ -982,6 +1073,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "crimea-2014",
     era: "modern",
     eraLabel: ERAS.modern,
+    outcome: "escalated",
     title: { ko: "크림반도 합병", en: "Annexation of Crimea" },
     years: { ko: "2014", en: "2014" },
     startedYear: 2014,
@@ -1054,10 +1146,20 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "브렌트유 현물 (EIA)", en: "Brent spot (EIA)" },
+        dDay: { ko: "3/3 $111.26 (전일 $108.98 대비 +2.1%) — 같은 날 러시아 주가 약 11% 하락", en: "Mar 3 $111.26 (+2.1% from $108.98) — Russian stocks fell about 11% that day" },
+        d30: { ko: "4/2 $103.37 (−7.1%) — 유가의 전쟁 프리미엄 되돌림", en: "Apr 2 $103.37 (−7.1%) — oil's war premium faded" },
+        verdict: "faded",
+      },
       sources: [
         {
           name: "The Guardian, 2014-03-03 — Ukraine crisis sends Russian stock market tumbling",
           url: "https://www.theguardian.com/world/2014/mar/03/ukraine-crisis-russian-stock-market-falls",
+        },
+        {
+          name: "FRED — Crude Oil Prices: Brent — Europe (DCOILBRENTEU)",
+          url: "https://fred.stlouisfed.org/series/DCOILBRENTEU",
         },
         {
           name: "RFE/RL, 2014-03-22 — Crimea Annexation Threatens Already Weakened Russian Economy",
@@ -1074,6 +1176,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "ukraine-2022",
     era: "modern",
     eraLabel: ERAS.modern,
+    outcome: "escalated",
     title: { ko: "러시아-우크라이나 전쟁", en: "Russia–Ukraine War" },
     years: { ko: "2022–", en: "2022–" },
     startedYear: 2022,
@@ -1154,10 +1257,20 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "브렌트유 현물 (EIA)", en: "Brent spot (EIA)" },
+        dDay: { ko: "2/24 $101.29 (+2.0%); 3/8 $133.18 (2/23 $99.29 대비 +34%)", en: "Feb 24 $101.29 (+2.0%); Mar 8 $133.18 (+34% vs $99.29 on Feb 23)" },
+        d30: { ko: "3/25 $122.67 — 고점 대비 −7.9%, 개전 전보다 +23.5%", en: "Mar 25 $122.67 — −7.9% from the peak, +23.5% vs pre-invasion" },
+        verdict: "held",
+      },
       sources: [
         {
           name: "U.S. EIA — Europe Brent Spot Price FOB",
           url: "https://www.eia.gov/dnav/pet/hist/rbrteD.htm",
+        },
+        {
+          name: "FRED — Crude Oil Prices: Brent — Europe (DCOILBRENTEU)",
+          url: "https://fred.stlouisfed.org/series/DCOILBRENTEU",
         },
         {
           name: "AP via CityNews, 2022-03-08 — Oil climbs, stocks yo-yo as US bans Russian crude imports",
@@ -1174,6 +1287,7 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
     id: "red-sea-2023",
     era: "modern",
     eraLabel: ERAS.modern,
+    outcome: "escalated",
     title: { ko: "홍해 위기", en: "Red Sea Crisis" },
     years: { ko: "2023–2024", en: "2023–2024" },
     startedYear: 2023,
@@ -1246,6 +1360,12 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           },
         },
       ],
+      comparison: {
+        asset: { ko: "수에즈 통항·해상 운임", en: "Suez transits and freight rates" },
+        dDay: { ko: "12/18 작전 개시 — 주요 선사 수에즈 우회, 통항 급감", en: "Dec 18 operation begins — major carriers bypass Suez, transits fall" },
+        d30: { ko: "1월 중순까지 우회 지속, 1/26 운임 정점(+120%), 2월 초 컨테이너 톤수 −82%", en: "Rerouting held into mid-January; rates peaked Jan 26 (+120%), container tonnage −82% by early February" },
+        verdict: "held",
+      },
       sources: [
         {
           name: "UNCTAD — Navigating troubled waters (2024-02)",
@@ -1258,6 +1378,324 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
       ],
     },
   },
+  {
+    id: "taiwan-strait-1996",
+    era: "modern",
+    eraLabel: ERAS.modern,
+    outcome: "deescalated",
+    title: { ko: "제3차 대만해협 위기", en: "Third Taiwan Strait Crisis" },
+    years: { ko: "1995–1996", en: "1995–1996" },
+    startedYear: 1995,
+    region: { ko: "대만해협", en: "Taiwan Strait" },
+    tags: ["chokepoint_blockade", "air_missile_strike", "troop_buildup"],
+    image: {
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/USS_Independence_%28CV-62%29_underway_at_sea_on_10_March_1996.jpeg/960px-USS_Independence_%28CV-62%29_underway_at_sea_on_10_March_1996.jpeg",
+      pageUrl: "https://commons.wikimedia.org/wiki/File:USS_Independence_(CV-62)_underway_at_sea_on_10_March_1996.jpeg",
+      alt: {
+        ko: "1996년 3월 10일 대만해협 위기 당시 항공모함 인디펜던스호에서 F-14 전투기가 이륙하는 장면",
+        en: "An F-14 Tomcat launches from the USS Independence during the Taiwan Strait crisis, March 10, 1996",
+      },
+      credit: "U.S. Navy (1996)",
+      license: "Public domain",
+    },
+    lesson: {
+      ko: "중국이 1995년 여름부터 대만 인근 해역에 미사일을 쏘고 1996년 3월 대만 총통 선거를 앞두고 주요 항구 앞바다까지 미사일 시험과 실탄 훈련을 벌였지만, 미국 항모전단이 접근하고 대만 유권자가 리덩후이를 재선하면서 무력 충돌 없이 가라앉았다.",
+      en: "China fired missiles near Taiwan from summer 1995 and held missile tests and live-fire drills close to Taiwan's main ports ahead of the March 1996 presidential election, yet the crisis subsided without war as US carrier groups moved in and voters re-elected Lee Teng-hui.",
+    },
+    phases: {
+      pre: {
+        ko: "D-30 · 1995년 7월 21~26일 중국이 대만 북쪽 해역에 미사일을 시험 발사한다. 1996년 3월 4일 중국이 대만 항구 앞바다 미사일 시험을 예고한다.",
+        en: "D-30 · China test-fired missiles north of Taiwan on July 21–26, 1995. On March 4, 1996 it announced missile tests close to Taiwan's ports.",
+      },
+      onset: {
+        ko: "D-Day · 1996년 3월 8일 중국이 지룽과 가오슝 앞바다 목표 해역에 미사일 3발을 발사하고, 3월 12~20일 실탄 해상·공중 훈련을 예고한다. 미국은 인디펜던스 항모전단을 대만 동쪽 해역으로 보낸다.",
+        en: "D-Day · On March 8, 1996 China fired three missiles into target zones off Keelung and Kaohsiung and announced live-fire sea and air drills for March 12–20. The US ordered the USS Independence carrier group to waters east of Taiwan.",
+      },
+      after: {
+        ko: "D+30 · 3월 13일 마지막 미사일을 쏜 뒤 예정된 2발을 취소하고 3월 23일 대만 총통 선거에서 리덩후이가 54%로 재선된다. 4월 들어 대만 증시는 위기 전 수준을 회복했다.",
+        en: "D+30 · After a last test on March 13, Beijing canceled two further firings, and Lee Teng-hui won re-election on March 23 with 54%. By April Taiwan's stock market had recovered to pre-crisis levels.",
+      },
+    },
+    sharedSignals: [
+      {
+        ko: "미사일 시험과 실탄 훈련으로 항구와 해상 교통로를 겨냥한 봉쇄 위협을 만든다",
+        en: "Missile tests and live-fire drills create a blockade threat against ports and sea lanes",
+      },
+      {
+        ko: "미국 항모전단의 접근이 확전을 막는 억제선으로 작동한다",
+        en: "The approach of US carrier groups works as a deterrent line against escalation",
+      },
+    ],
+    counterThesis: {
+      ko: "1996년 중국의 미사일은 대만 항구에서 20~47마일 떨어진 해역에 떨어졌지만 실제 봉쇄나 상륙은 없었고, 미국은 항모전단을 보내며 군사 충돌을 피했다. 지금은 중국의 미사일 사거리와 해군력이 훨씬 커져 같은 억제가 통할지는 다르다.",
+      en: "In 1996 the Chinese missiles fell 20–47 miles off Taiwan's ports, but there was no actual blockade or landing, and the US sent carrier groups while avoiding a clash. China's missile reach and navy are far larger now, so the same deterrence may not hold.",
+    },
+    marketReaction: {
+      window: { ko: "1996년 3월 ~ 4월", en: "March – April 1996" },
+      facts: [
+        {
+          label: { ko: "대만 가권지수 (발표·발사일)", en: "TAIEX (announcement and launch days)" },
+          value: {
+            ko: "3월 5일 −62.49 내린 4,792.74, 3월 6일 −66.93 내린 4,725.81. 미사일 발사일인 3월 8일에는 +54.35 오른 4,805.09",
+            en: "Mar 5 −62.49 to 4,792.74; Mar 6 −66.93 to 4,725.81. On the launch day, Mar 8, +54.35 to 4,805.09",
+          },
+        },
+        {
+          label: { ko: "대만 가권지수 (D+30)", en: "TAIEX (D+30)" },
+          value: {
+            ko: "4월 8일 5,599.80으로 3월 8일보다 16.6% 올라 위기 전 수준을 회복",
+            en: "5,599.80 on April 8, up 16.6% from March 8 and back above pre-crisis levels",
+          },
+        },
+        {
+          label: { ko: "저점과 4월 말", en: "Low and late April" },
+          value: {
+            ko: "3월 1일 4,877.38 대비 3월 6일 저점 4,725.81 (−3.1%), 4월 30일 6,134.28",
+            en: "From 4,877.38 on March 1 to a low of 4,725.81 on March 6 (−3.1%); 6,134.28 by April 30",
+          },
+        },
+      ],
+      comparison: {
+        asset: { ko: "대만 가권지수 (TAIEX)", en: "TAIEX index" },
+        dDay: { ko: "3/5 −62.49 (4,792.74); 3/8 미사일 발사일 4,805.09", en: "Mar 5 −62.49 (4,792.74); Mar 8 launch day 4,805.09" },
+        d30: { ko: "4/8 5,599.80 (+16.6% vs 3/8) — 위기 전 수준 회복", en: "Apr 8 5,599.80 (+16.6% vs Mar 8) — back above pre-crisis level" },
+        verdict: "faded",
+      },
+      sources: [
+        {
+          name: "Taiwan Stock Exchange — 1996/03 Highlights of Daily Trading (FMTQIK)",
+          url: "https://www.twse.com.tw/en/exchangeReport/FMTQIK?response=json&date=19960301",
+        },
+        {
+          name: "Taiwan Stock Exchange — 1996/04 Highlights of Daily Trading (FMTQIK)",
+          url: "https://www.twse.com.tw/en/exchangeReport/FMTQIK?response=json&date=19960401",
+        },
+        {
+          name: "The Heritage Foundation, 1996-03-12 — China's Missile Diplomacy: A Test of American Resolve in Asia",
+          url: "https://www.heritage.org/report/chinas-missile-diplomacy-test-american-resolve-asia",
+        },
+        {
+          name: "TIME, 1996-03-11 — China Warns U.S. To Steer Clear Of Taiwan",
+          url: "https://time.com/archive/6928363/china-warns-u-s-to-steer-clear-of-taiwan/",
+        },
+      ],
+    },
+  },
+  {
+    id: "abqaiq-2019",
+    era: "modern",
+    eraLabel: ERAS.modern,
+    outcome: "deescalated",
+    title: { ko: "사우디 아브카이크·쿠라이스 유전 피격", en: "Abqaiq–Khurais Oil Facility Attack" },
+    years: { ko: "2019", en: "2019" },
+    startedYear: 2019,
+    region: { ko: "사우디아라비아 동부 · 페르시아만", en: "Eastern Saudi Arabia · Persian Gulf" },
+    tags: ["air_missile_strike", "energy_shock", "gray_zone"],
+    image: {
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Khurais_oil_field_and_Buqyaq_Saudi_Arabia.png/960px-Khurais_oil_field_and_Buqyaq_Saudi_Arabia.png",
+      pageUrl: "https://commons.wikimedia.org/wiki/File:Khurais_oil_field_and_Buqyaq_Saudi_Arabia.png",
+      alt: {
+        ko: "사우디아라비아 지도에 쿠라이스 유전과 부크야크(아브카이크) 위치, 두 곳의 위성 사진을 표시한 그림",
+        en: "Map of Saudi Arabia locating the Khurais oil field and Buqyaq (Abqaiq) with satellite insets of both sites",
+      },
+      credit: "VOA (2019)",
+      license: "Public domain",
+    },
+    lesson: {
+      ko: "드론과 순항미사일이 사우디 원유 처리 시설을 때려 하루 570만 배럴을 멈췄고 유가는 하루 만에 15% 가까이 뛰었지만, 사우디가 약 2주 만에 복구하고 미국이 군사 보복 대신 제재와 방어 병력으로 대응하면서 충격은 한 달을 못 가고 사라졌다.",
+      en: "Drone and cruise-missile strikes knocked out 5.7 million barrels a day of Saudi crude processing and oil jumped nearly 15% in a day, yet the shock faded within a month as Saudi Arabia restored output in about two weeks and the US answered with sanctions and defensive forces instead of a military strike.",
+    },
+    phases: {
+      pre: {
+        ko: "D-30 · 2019년 5월 이후 페르시아만 유조선 공격과 아람코 시설 드론 공격이 이어지며 걸프의 석유 인프라가 표적이 된다.",
+        en: "D-30 · From May 2019 tanker attacks in the Persian Gulf and drone strikes on Aramco sites made Gulf oil infrastructure the target.",
+      },
+      onset: {
+        ko: "D-Day · 2019년 9월 14일 아브카이크 처리 시설과 쿠라이스 유전이 드론·미사일 공격을 받아 하루 570만 배럴(세계 공급 약 5%)이 중단된다. 예멘 후티가 공격을 주장하고 미국은 이란을 지목한다.",
+        en: "D-Day · On September 14, 2019 drone and missile strikes hit the Abqaiq processing plant and Khurais field, shutting 5.7 million barrels a day (about 5% of global supply). Yemen's Houthis claimed the attack and the US blamed Iran.",
+      },
+      after: {
+        ko: "D+30 · 9월 16일 브렌트유 선물이 14.6% 올라 $69.02에 마감했지만, 사우디는 9월 말까지 생산을 거의 복구했다. 미국은 이란 중앙은행 제재와 방어 병력 배치로 대응했고 군사 보복은 없었다. 10월 중순 유가는 공격 전보다 낮아졌다.",
+        en: "D+30 · Brent futures settled at $69.02 on September 16, up 14.6%, but Saudi Arabia had nearly restored output by the end of September. The US responded with sanctions on Iran's central bank and defensive deployments, with no military strike. By mid-October oil was below pre-attack levels.",
+      },
+    },
+    sharedSignals: [
+      {
+        ko: "에너지 핵심 시설이 드론·미사일로 한 번에 타격받는다",
+        en: "A core energy facility is hit in one stroke by drones and missiles",
+      },
+      {
+        ko: "대리 세력의 공격과 원유 공급 불안이 겹쳐 유가가 급등한다",
+        en: "A proxy attack and supply fear together send oil sharply higher",
+      },
+    ],
+    counterThesis: {
+      ko: "이번에는 사우디의 여유 생산 능력과 비축유가 실제로 충격을 메웠고, 미국이 보복 공격을 미루며 확전을 피했다. 같은 유전 피격이라도 복구가 늦거나 호르무즈 통항이 함께 막히면 가격과 확전 위험이 훨씬 오래 남는다.",
+      en: "This time Saudi spare capacity and stored crude actually covered the loss, and Washington held back from a retaliatory strike. If recovery were slower or Hormuz transit were blocked at the same time, the price and escalation risk would last far longer.",
+    },
+    marketReaction: {
+      window: { ko: "2019년 9월 ~ 10월", en: "September – October 2019" },
+      facts: [
+        {
+          label: { ko: "브렌트유 첫 거래일", en: "Brent, first trading day" },
+          value: {
+            ko: "9월 13일 $60.22 → 9월 16일 $69.02 (+14.6%, 1988년 이후 최대 일간 상승). 장중 $71.95",
+            en: "$60.22 on Sept 13 → $69.02 on Sept 16 (+14.6%, largest one-day gain since at least 1988); intraday $71.95",
+          },
+        },
+        {
+          label: { ko: "공급 중단과 복구", en: "Outage and recovery" },
+          value: {
+            ko: "하루 570만 배럴 중단(세계 공급 약 5%). IEA는 생산 복구에 11일이 걸렸다고 기록했고, 9월 말 생산은 거의 하루 1,000만 배럴로 돌아왔다",
+            en: "5.7 million b/d shut in (about 5% of global supply). The IEA recorded an 11-day recovery, and by late September output was back near 10 million b/d",
+          },
+        },
+        {
+          label: { ko: "D+30 무렵 유가", en: "Oil around D+30" },
+          value: {
+            ko: "EIA 브렌트유 현물 9월 16일 $68.42 → 10월 16일 $59.30. EIA는 10월 4일 $58로 공격 전 수준에 돌아왔다고 적었다",
+            en: "EIA Brent spot $68.42 on Sept 16 → $59.30 on Oct 16. The EIA noted it had fallen to $58 on Oct 4, back to pre-attack levels",
+          },
+        },
+      ],
+      comparison: {
+        asset: { ko: "브렌트유", en: "Brent crude" },
+        dDay: { ko: "9/16 선물 $60.22 → $69.02 (+14.6%), 장중 $71.95", en: "Sept 16 futures $60.22 → $69.02 (+14.6%), intraday $71.95" },
+        d30: { ko: "10/16 현물 $59.30 — 공격 전 $61.25 아래로 반납 (10/4 $58)", en: "Oct 16 spot $59.30 — back below the pre-attack $61.25 (EIA: $58 on Oct 4)" },
+        verdict: "faded",
+      },
+      sources: [
+        {
+          name: "CNBC, 2019-09-16 — Brent crude oil jumps the most in history after Saudi attacks",
+          url: "https://www.cnbc.com/2019/09/15/us-crude-oil-jumps-15percent-after-drone-strikes-disrupt-saudi-crude-production.html",
+        },
+        {
+          name: "EIA Short-Term Energy Outlook, October 2019",
+          url: "https://www.eia.gov/outlooks/steo/archives/oct19.pdf",
+        },
+        {
+          name: "IEA Oil Market Report, October 2019",
+          url: "https://iea.blob.core.windows.net/assets/953b7442-bc56-467d-94ef-7cded75d0843/October_2019_OMR.pdf",
+        },
+        {
+          name: "FRED — Crude Oil Prices: Brent — Europe (DCOILBRENTEU)",
+          url: "https://fred.stlouisfed.org/series/DCOILBRENTEU",
+        },
+        {
+          name: "The Straits Times (AFP), 2019-09-21 — Trump announces sanctions but says won't strike Iran",
+          url: "https://www.straitstimes.com/world/united-states/trump-announces-sanctions-but-says-wont-strike-iran",
+        },
+      ],
+    },
+  },
+  {
+    id: "soleimani-2020",
+    era: "modern",
+    eraLabel: ERAS.modern,
+    outcome: "deescalated",
+    title: { ko: "솔레이마니 사살과 아인 알아사드 미사일 보복", en: "Soleimani Killing and Ain al-Asad Missile Strike" },
+    years: { ko: "2020", en: "2020" },
+    startedYear: 2020,
+    region: { ko: "이라크 · 바그다드 · 알아사드 기지", en: "Iraq · Baghdad · Ain al-Asad base" },
+    tags: ["air_missile_strike", "troop_buildup", "sanction_export_control"],
+    image: {
+      url: "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/President_Trump_Meets_with_Senior_White_House_Advisors_%2849351678458%29.jpg/960px-President_Trump_Meets_with_Senior_White_House_Advisors_%2849351678458%29.jpg",
+      pageUrl:
+        "https://commons.wikimedia.org/wiki/File:President_Trump_Meets_with_Senior_White_House_Advisors_(49351678458).jpg",
+      alt: {
+        ko: "2020년 1월 7일 백악관 상황실에서 이란의 이라크 미군기지 미사일 공격을 논의하는 트럼프 대통령과 참모들",
+        en: "President Trump and senior advisers in the White House Situation Room on January 7, 2020, discussing Iran's missile attacks on US bases in Iraq",
+      },
+      credit: "Shealah Craighead, The White House (2020)",
+      license: "Public domain",
+    },
+    lesson: {
+      ko: "미국 드론이 이란 혁명수비대 쿠드스군 사령관 솔레이마니를 바그다드에서 사살하고 이란이 이라크 내 미군 기지에 탄도미사일 12발 넘게 쏘았지만, 양쪽은 미군 사상자 없이 보복을 끝내고 군사 타격 대신 제재로 돌아섰다.",
+      en: "A US drone killed Quds Force commander Qasem Soleimani in Baghdad and Iran fired more than a dozen ballistic missiles at Iraqi bases hosting US troops, yet with no US deaths both sides ended the exchange and turned to sanctions instead of strikes.",
+    },
+    phases: {
+      pre: {
+        ko: "D-30 · 2019년 12월 말 이라크 내 친이란 민병대가 미군 기지를 공격하고 미군이 카타이브 헤즈볼라 거점을 공습한다. 12월 31일 바그다드 미국 대사관이 포위된다.",
+        en: "D-30 · In late December 2019 pro-Iranian militia attacked US bases in Iraq and the US struck Kataib Hezbollah targets. The US Embassy in Baghdad was besieged on December 31.",
+      },
+      onset: {
+        ko: "D-Day · 2020년 1월 3일 미군 드론이 바그다드 공항에서 솔레이마니와 이라크 민병대 지도자 아부 마흐디 알무한디스를 사살한다. 미국은 제82공수사단 병력을 쿠웨이트로 보내며 대비한다.",
+        en: "D-Day · On January 3, 2020 a US drone strike at Baghdad airport killed Soleimani and Iraqi militia leader Abu Mahdi al-Muhandis. The US sent 82nd Airborne troops to Kuwait as reinforcements.",
+      },
+      after: {
+        ko: "D+30 · 1월 8일 이란은 이라크 내 미군 기지 두 곳에 탄도미사일 12발 넘게 쏘았고 미군 사상자는 없었다. 이란은 보복을 '종결'했다고 밝혔고 트럼프는 이란이 물러서고 있다며 새 제재를 발표했다. 브렌트유는 그날 4.2% 하락했다.",
+        en: "D+30 · On January 8 Iran fired more than a dozen ballistic missiles at Ain al-Asad and Erbil and no US troops were killed. Iran called its response concluded, Trump said Iran appeared to be standing down and announced new sanctions, and Brent fell 4.2% that day.",
+      },
+    },
+    sharedSignals: [
+      {
+        ko: "고위 군 지휘관 사살이 보복 공격과 확전 위험을 한꺼번에 끌어올린다",
+        en: "Killing a senior commander raises both retaliation and escalation risk at once",
+      },
+      {
+        ko: "양쪽이 사상자를 내지 않는 제한 보복으로 출구를 만들면 확전이 멈춘다",
+        en: "When both sides shape a limited retaliation without deaths, escalation stops",
+      },
+    ],
+    counterThesis: {
+      ko: "이번에는 이란의 미사일이 미군 사상자 없이 기지만 때렸고 미국도 대규모 보복을 피했다. 같은 사살이라도 사상자가 나거나 에너지 시설이 맞았다면 양쪽이 물러설 출구가 훨씬 좁았을 것이다.",
+      en: "This time Iran's missiles hit bases without killing US troops and Washington avoided a large retaliation. The same killing with American deaths or a hit on energy sites would have left far less room to step back.",
+    },
+    marketReaction: {
+      window: { ko: "2020년 1월 ~ 2월", en: "January – February 2020" },
+      facts: [
+        {
+          label: { ko: "브렌트유 사살 당일", en: "Brent on the killing day" },
+          value: {
+            ko: "1월 3일 $68.60 (+3.5%). 장중 $69.50으로 2019년 9월 이후 최고",
+            en: "$68.60 on Jan 3 (+3.5%); intraday $69.50, highest since September 2019",
+          },
+        },
+        {
+          label: { ko: "미사일 보복 당일", en: "Missile retaliation day" },
+          value: {
+            ko: "1월 8일 장중 $71.75까지 올랐다가 종가 $65.44 (−4.2%). 개전 전보다 낮아졌다",
+            en: "Jan 8 rose to $71.75 intraday, then settled at $65.44 (−4.2%), below pre-crisis levels",
+          },
+        },
+        {
+          label: { ko: "D+30 무렵", en: "Around D+30" },
+          value: {
+            ko: "EIA 브렌트유 현물 2월 3일 $54.00. 위험 프리미엄은 사라졌고 코로나19 수요 충격이 겹쳤다",
+            en: "EIA Brent spot $54.00 on Feb 3. The war premium was gone and the COVID-19 demand shock piled on",
+          },
+        },
+      ],
+      comparison: {
+        asset: { ko: "브렌트유", en: "Brent crude" },
+        dDay: { ko: "1/3 $68.60 (+3.5%); 1/8 장중 $71.75 → 종가 $65.44 (−4.2%)", en: "Jan 3 $68.60 (+3.5%); Jan 8 $71.75 high → $65.44 settle (−4.2%)" },
+        d30: { ko: "2/3 현물 $54.00 — 위험 프리미엄 소멸, 코로나 수요 충격 겹침", en: "Feb 3 spot $54.00 — war premium gone, COVID demand shock added" },
+        verdict: "faded",
+      },
+      sources: [
+        {
+          name: "USA TODAY, 2020-01-03 — Gen. Qasem Soleimani: Dow falls, oil up on fear of Iranian retaliation",
+          url: "https://www.usatoday.com/story/money/2020/01/03/gen-qasem-soleimani-dow-futures-tumble-nearly-300-points-oil-prices-surge-fear-iranian-retaliation-a/2802942001/",
+        },
+        {
+          name: "Reuters via The Straits Times, 2020-01-09 — Oil prices sink over 4% after US, Iran tensions ease",
+          url: "https://www.straitstimes.com/business/companies-markets/oil-prices-sink-over-4-after-us-iran-tensions-ease",
+        },
+        {
+          name: "Al Jazeera/Reuters, 2020-01-09 — Oil, share prices steady as US, Iran defuse Middle East tensions",
+          url: "https://www.aljazeera.com/economy/2020/1/9/oil-share-prices-steady-as-us-iran-defuse-middle-east-tensions",
+        },
+        {
+          name: "FRED — Crude Oil Prices: Brent — Europe (DCOILBRENTEU)",
+          url: "https://fred.stlouisfed.org/series/DCOILBRENTEU",
+        },
+        {
+          name: "AP, 2020-01-05 — On short notice, US fast-response force flies to Mideast",
+          url: "https://apnews.com/article/c9b7169d2cf472b8f643ecd69b47730a",
+        },
+      ],
+    },
+  },
 ];
 
 const ANALOG_BY_ID = new Map(WAR_HISTORY_ANALOGS.map((a) => [a.id, a]));
@@ -1266,7 +1704,7 @@ export function findWarHistoryAnalog(id: string): WarHistoryAnalog | null {
   return ANALOG_BY_ID.get(id) ?? null;
 }
 
-/** 매칭 결과가 비었을 때 보여 줄 기본 3건 — 봉쇄·핵 위기·집결을 고루 담는다 */
+/** 입력·속보가 전혀 없는 순수 둘러보기일 때만 보여 주는 기본 대표 3건 — 봉쇄·핵 위기·집결을 고루 담는다 */
 export const WAR_HISTORY_BROWSE_DEFAULT_IDS = ["cuban-missile-1962", "gulf-war-1991", "red-sea-2023"] as const;
 
 /** 지금 사안 글에서 신호 태그를 뽑는다. 발견 순서는 WAR_HISTORY_SIGNAL_ORDER */
@@ -1296,7 +1734,14 @@ export type WarHistoryMatchResult = {
   /** "matched": 글·태그로 뽑음, "browse": 입력이 없어 기본 3건 */
   mode: "matched" | "browse";
   matchedTags: WarHistorySignalTag[];
+  /** matched에서는 실제로 겹치는 사례만(최대 limit), browse에서는 기본 대표 3건 */
   top: WarHistoryMatch[];
+  /** 글·태그와 실제로 겹치는 전체 사례. browse에서는 빈 배열 */
+  matches: WarHistoryMatch[];
+  /** 실제로 겹친 사례 수. browse에서는 0 */
+  matchCount: number;
+  /** 결과별 대조용 — 확전 사례와 불발·되돌림 사례를 최대 3건씩 */
+  compare: { escalated: WarHistoryMatch[]; deescalated: WarHistoryMatch[] };
   /** 두괄식 결론 두 문장 — 화면 맨 위 배너에 쓴다 */
   insight: Bilingual;
 };
@@ -1306,10 +1751,37 @@ function uniqueTags(tags: WarHistorySignalTag[]): WarHistorySignalTag[] {
   return WAR_HISTORY_SIGNAL_ORDER.filter((t) => set.has(t));
 }
 
+function browseMatches(): WarHistoryMatch[] {
+  return WAR_HISTORY_BROWSE_DEFAULT_IDS.map((id) => findWarHistoryAnalog(id))
+    .filter((analog): analog is WarHistoryAnalog => Boolean(analog))
+    .map((analog) => ({ analog, score: 0, matchedTags: [] }));
+}
+
+function splitByOutcome(matches: WarHistoryMatch[]): { escalated: WarHistoryMatch[]; deescalated: WarHistoryMatch[] } {
+  return {
+    escalated: matches.filter((m) => m.analog.outcome === "escalated").slice(0, 3),
+    deescalated: matches.filter((m) => m.analog.outcome === "deescalated").slice(0, 3),
+  };
+}
+
 export function matchWarHistoryAnalogs(input?: WarHistoryMatchInput, limit = 3): WarHistoryMatchResult {
   const text = typeof input === "string" ? input : input?.text ?? "";
   const manualTags = typeof input === "object" && input?.tags ? input.tags : [];
   const matchedTags = uniqueTags([...manualTags, ...extractWarHistorySignalTags(text)]);
+
+  // 입력·속보가 전혀 없는 순수 둘러보기에서만 기본 대표 3건을 보여 준다
+  if (matchedTags.length === 0) {
+    const top = browseMatches();
+    return {
+      mode: "browse",
+      matchedTags,
+      top,
+      matches: [],
+      matchCount: 0,
+      compare: splitByOutcome(top),
+      insight: buildInsight(matchedTags, top, "browse"),
+    };
+  }
 
   const ranked: WarHistoryMatch[] = WAR_HISTORY_ANALOGS.map((analog) => {
     const hits = analog.tags.filter((t) => matchedTags.includes(t));
@@ -1327,29 +1799,17 @@ export function matchWarHistoryAnalogs(input?: WarHistoryMatchInput, limit = 3):
       return a.analog.id.localeCompare(b.analog.id);
     });
 
-  // 신호가 겹치는 사례가 모자라면(예: 핵 위기는 쿠바 한 건) 기본 3건과 최근 순으로 채워 카드 3장을 맞춘다
-  const hadHits = ranked.length > 0;
-  if (ranked.length < limit) {
-    const picked = new Set(ranked.map((m) => m.analog.id));
-    const pad: WarHistoryMatch[] = [];
-    const push = (id: string) => {
-      if (pad.length >= limit - ranked.length || picked.has(id)) return;
-      const analog = findWarHistoryAnalog(id);
-      if (!analog) return;
-      picked.add(id);
-      pad.push({ analog, score: 0, matchedTags: [] });
-    };
-    for (const id of WAR_HISTORY_BROWSE_DEFAULT_IDS) push(id);
-    const rest = [...WAR_HISTORY_ANALOGS].sort((a, b) => b.startedYear - a.startedYear);
-    for (const analog of rest) push(analog.id);
-    ranked.push(...pad);
-  }
-
+  // 점수 0점인 무관한 사례로 3장을 채우지 않는다. 겹치는 사례만 TOP으로 둔다.
   const top = ranked.slice(0, limit);
-
-  const mode: WarHistoryMatchResult["mode"] = matchedTags.length > 0 && hadHits ? "matched" : "browse";
-  const insight = buildInsight(matchedTags, top, mode);
-  return { mode, matchedTags, top, insight };
+  return {
+    mode: "matched",
+    matchedTags,
+    top,
+    matches: ranked,
+    matchCount: ranked.length,
+    compare: splitByOutcome(ranked),
+    insight: buildInsight(matchedTags, top, "matched"),
+  };
 }
 
 function namesOf(top: WarHistoryMatch[], lang: "ko" | "en"): string {
@@ -1363,13 +1823,36 @@ function koreanCopula(phrase: string): string {
   return hasFinal ? "이다." : "다.";
 }
 
+/** 가장 닮은 사례 한 문장. 확전과 불발·되돌림이 섞이면 둘을 나눠 말한다 */
+function caseNamesSentence(top: WarHistoryMatch[], lang: "ko" | "en"): string {
+  const escalated = top.filter((m) => m.analog.outcome === "escalated").map((m) => m.analog.title[lang]);
+  const deescalated = top.filter((m) => m.analog.outcome === "deescalated").map((m) => m.analog.title[lang]);
+  if (escalated.length > 0 && deescalated.length > 0) {
+    if (lang === "ko") {
+      return `가장 닮은 사례는 터진 쪽이 ${escalated.join(", ")}이고, 불발·되돌림 쪽이 ${deescalated.join(", ")}${koreanCopula(deescalated[deescalated.length - 1])}`;
+    }
+    const escVerb = escalated.length === 1 ? "is" : "are";
+    const deVerb = deescalated.length === 1 ? "is" : "are";
+    return `The closest escalated ${escalated.length === 1 ? "case" : "cases"} ${escVerb} ${escalated.join(", ")}, and the closest de-escalated ${deescalated.length === 1 ? "case" : "cases"} ${deVerb} ${deescalated.join(", ")}.`;
+  }
+  const list = escalated.length > 0 ? escalated : deescalated;
+  if (lang === "ko") return `가장 닮은 사례는 ${list.join(", ")}${koreanCopula(list[list.length - 1])}`;
+  return `The closest ${list.length === 1 ? "case is" : "cases are"} ${list.join(", ")}.`;
+}
+
 function buildInsight(tags: WarHistorySignalTag[], top: WarHistoryMatch[], mode: "matched" | "browse"): Bilingual {
-  const koNames = namesOf(top, "ko");
-  const enNames = namesOf(top, "en");
   if (mode === "browse" || tags.length === 0) {
+    const koNames = namesOf(top, "ko");
+    const enNames = namesOf(top, "en");
     return {
       ko: `인류 전쟁사에서 자주 되풀이된 전조는 해협 봉쇄, 병력 집결, 에너지 금수, 회색지대 침투다. 그중 지금과 가장 닮은 사례는 ${koNames}${koreanCopula(koNames)}`,
       en: `The warning signs that recur most in war history are chokepoint blockades, troop buildups, energy embargoes and gray-zone grabs. The closest cases to today are ${enNames}.`,
+    };
+  }
+  if (top.length === 0) {
+    return {
+      ko: "이 신호와 정확히 겹치는 과거 사례는 아카이브에 없습니다. 신호를 바꾸거나 아래 전체 목록에서 골라 보세요.",
+      en: "No case in the archive overlaps these signals. Change the signals or pick one from the full list below.",
     };
   }
   const primary = tags[0];
@@ -1418,9 +1901,11 @@ function buildInsight(tags: WarHistorySignalTag[], top: WarHistoryMatch[], mode:
     expeditionary_supply:
       "An expedition is decided less by the landing than by holding the supply line.",
   };
+  const koCases = caseNamesSentence(top, "ko");
+  const enCases = caseNamesSentence(top, "en");
   return {
-    ko: `${koLead[primary]} 가장 닮은 사례는 ${koNames}${koreanCopula(koNames)}`,
-    en: `${enLead[primary]} The closest cases are ${enNames}.`,
+    ko: `${koLead[primary]} ${koCases}`,
+    en: `${enLead[primary]} ${enCases}`,
   };
 }
 
