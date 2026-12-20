@@ -2,6 +2,7 @@
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
+  MARKET_MOVE_MIN_PP,
   PRECONFLICT_AXES,
   preConflictAxisDef,
   preConflictStateLabel,
@@ -10,6 +11,17 @@ import {
   type PreConflictRadar as PreConflictRadarData,
   type PreConflictRadarRow,
 } from "@/lib/preConflictConvergence";
+import {
+  AIRLIFT_MIN_HEAVY_COUNT,
+  AIS_MILITARY_MIN_COUNT,
+  PREPOSITIONING_CONDITIONS,
+  VOLATILITY_SPIKE_MIN_PCT,
+  prepositioningStatusLabel,
+  type MilitaryPrepositioningBoard,
+  type MilitaryPrepositioningRow,
+  type PrepositioningConditionResult,
+  type PrepositioningStatus,
+} from "@/lib/militaryPrepositioning";
 
 const TERM = {
   panel: "#0f172a",
@@ -23,6 +35,12 @@ const TERM = {
 
 const STATE_COLOR: Record<PreConflictAxisState, string> = {
   active: TERM.red,
+  clear: TERM.green,
+  unknown: TERM.slate,
+};
+
+const PREP_STATUS_COLOR: Record<PrepositioningStatus, string> = {
+  observed: TERM.red,
   clear: TERM.green,
   unknown: TERM.slate,
 };
@@ -45,9 +63,13 @@ function evidenceTime(at: string | null): string | null {
 
 export type PreConflictRadarProps = {
   radar: PreConflictRadarData;
+  /** 화약고별 군사행동·침공 사전 준비 5대 조건 대조 결과. 없으면 체크리스트를 그리지 않는다 */
+  prepositioning?: MilitaryPrepositioningBoard | null;
   lang: LabelLanguage;
   loading?: boolean;
   onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
+  /** 「전쟁사 반례 대조」 버튼 — 그 화약고의 사전 준비 프리셋으로 WarHistoryAnalogModal을 연다 */
+  onOpenWarHistory?: (row: MilitaryPrepositioningRow) => void;
 };
 
 function AxisRow({ en, axis }: { en: boolean; axis: PreConflictAxisResult }) {
@@ -102,18 +124,136 @@ function AxisRow({ en, axis }: { en: boolean; axis: PreConflictAxisResult }) {
   );
 }
 
+function PrepConditionRow({ condition, en }: { condition: PrepositioningConditionResult; en: boolean }) {
+  const def = PREPOSITIONING_CONDITIONS.find((c) => c.id === condition.id);
+  const color = PREP_STATUS_COLOR[condition.status];
+  return (
+    <li
+      data-prepost-condition={condition.id}
+      data-prepost-status={condition.status}
+      data-prepost-observed={condition.observed ? "true" : "false"}
+      className="border-b border-cv-termLine/60 py-1 last:border-b-0"
+    >
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span
+          className="inline-flex shrink-0 items-center gap-1 font-mono text-micro font-semibold leading-none"
+          style={{ color }}
+        >
+          <span
+            aria-hidden
+            className="inline-block h-1.5 w-1.5 rounded-full"
+            style={condition.observed ? { background: color } : { border: `1px solid ${color}` }}
+          />
+          {prepositioningStatusLabel(condition.status, en ? "en" : "ko")}
+        </span>
+        <span className="text-micro font-semibold text-cv-termText">{en ? def?.labelEn : def?.labelKo}</span>
+      </div>
+      <p
+        data-prepost-detail={condition.id}
+        className="mt-0.5 text-micro leading-snug text-cv-termText2"
+      >
+        {en ? condition.detailEn : condition.detailKo}
+      </p>
+      <p className="font-mono text-micro text-cv-termMuted">
+        [{condition.source}]
+        {condition.url ? (
+          <>
+            {" "}
+            <a
+              href={condition.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+            >
+              {en ? "source" : "근거"} ↗
+            </a>
+          </>
+        ) : null}
+      </p>
+    </li>
+  );
+}
+
+/** 군사행동·침공 사전 준비 5대 조건 체크리스트 — 관측 N/5 와 미관측 항목을 그대로 적는다 */
+function PrepositioningChecklist({
+  row,
+  en,
+  onOpenWarHistory,
+}: {
+  row: MilitaryPrepositioningRow;
+  en: boolean;
+  onOpenWarHistory?: (row: MilitaryPrepositioningRow) => void;
+}) {
+  const strong = row.observedCount >= 3;
+  return (
+    <section
+      data-prepost-checklist={row.id}
+      className="mb-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel/60"
+    >
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-cv-termLine px-2 py-1.5">
+        <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.06em]" style={{ color: TERM.amber }}>
+          {en ? "Military pre-positioning checklist" : "군사행동·침공 사전 준비 조건"}
+        </h4>
+        <span
+          data-prepost-count={row.id}
+          className="font-mono text-micro font-semibold"
+          style={{ color: row.observedCount > 0 ? TERM.red : TERM.slate }}
+        >
+          {en
+            ? `observed ${row.observedCount}/5${row.unknownCount > 0 ? ` · no data ${row.unknownCount}` : ""}`
+            : `관측 ${row.observedCount}/5${row.unknownCount > 0 ? ` · 미관측 ${row.unknownCount}` : ""}`}
+        </span>
+        <span className="ml-auto font-mono text-micro text-cv-termMuted">
+          {en ? "Not a probability" : "확률 아님"}
+        </span>
+      </div>
+      <ul className="px-2 py-1">
+        {row.conditions.map((condition) => (
+          <PrepConditionRow key={condition.id} condition={condition} en={en} />
+        ))}
+      </ul>
+      {onOpenWarHistory ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cv-termLine px-2 py-1.5">
+          <span className="font-mono text-micro leading-snug text-cv-termMuted">
+            {en
+              ? "Compare with past wars that broke out and counter-cases that pulled back."
+              : "발발한 전쟁 사례와 불발·되돌림 반례를 나란히 맞대 봅니다."}
+          </span>
+          <button
+            type="button"
+            data-prepost-warhistory={row.id}
+            data-prepost-warhistory-strong={strong ? "true" : "false"}
+            onClick={() => onOpenWarHistory(row)}
+            className={
+              strong
+                ? `${FOCUSABLE_BTN} border-cv-amber/80 text-cv-amberText`
+                : FOCUSABLE_BTN
+            }
+          >
+            {en ? "Compare war-history counter-cases" : "전쟁사 반례 대조"}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function RadarRow({
   row,
   rank,
   en,
   open,
+  prep,
   onFlyTo,
+  onOpenWarHistory,
 }: {
   row: PreConflictRadarRow;
   rank: number;
   en: boolean;
   open: boolean;
+  prep: MilitaryPrepositioningRow | null;
   onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
+  onOpenWarHistory?: (row: MilitaryPrepositioningRow) => void;
 }) {
   const countLabel = en
     ? `${row.activeCount}/6 on${row.unknownCount > 0 ? ` · ${row.unknownCount} unavailable` : ""}`
@@ -160,9 +300,24 @@ function RadarRow({
             >
               {countLabel}
             </span>
+            {prep ? (
+              <span
+                data-prepost-row-count={row.id}
+                className="rounded-[2px] border border-cv-termLine px-1.5 py-0.5 font-mono text-micro font-semibold leading-none"
+                style={{ color: prep.observedCount > 0 ? TERM.amber : TERM.slate }}
+              >
+                {en ? `prep ${prep.observedCount}/5` : `사전준비 ${prep.observedCount}/5`}
+              </span>
+            ) : null}
           </span>
         </summary>
         <div className="border-t border-cv-termLine bg-cv-termBg px-2.5 py-2">
+          {prep ? (
+            <PrepositioningChecklist row={prep} en={en} onOpenWarHistory={onOpenWarHistory} />
+          ) : null}
+          <p className="mb-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] text-cv-termMuted">
+            {en ? "Simultaneous signal axes" : "동시 징후 6축"}
+          </p>
           <ul className="space-y-0">
             {row.axes.map((axis) => (
               <AxisRow key={axis.id} en={en} axis={axis} />
@@ -189,10 +344,18 @@ function RadarRow({
   );
 }
 
-export function PreConflictRadar({ radar, lang, loading = false, onFlyTo }: PreConflictRadarProps) {
+export function PreConflictRadar({
+  radar,
+  prepositioning = null,
+  lang,
+  loading = false,
+  onFlyTo,
+  onOpenWarHistory,
+}: PreConflictRadarProps) {
   const en = lang === "en";
   const rows = radar.rows;
   const topActive = rows.some((r) => r.activeCount > 0);
+  const prepById = new Map((prepositioning?.rows ?? []).map((r) => [r.id, r]));
 
   return (
     <section data-preconf-radar className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">
@@ -233,7 +396,9 @@ export function PreConflictRadar({ radar, lang, loading = false, onFlyTo }: PreC
             rank={i + 1}
             en={en}
             open={i === 0 && row.activeCount > 0}
+            prep={prepById.get(row.id) ?? null}
             onFlyTo={onFlyTo}
+            onOpenWarHistory={onOpenWarHistory}
           />
         ))}
       </ul>
@@ -242,6 +407,13 @@ export function PreConflictRadar({ radar, lang, loading = false, onFlyTo }: PreC
           ? "Sources: ADS-B (adsb.lol · ADSBexchange) · GPSJam.org · JHOD/NGA NAVAREA · exercise notices · RIPE NCC RIPEstat (non-commercial) · USGS · NASA FIRMS · Polymarket/Kalshi · FAA TFR · Tier 1 reports. Live snapshots are counted as they are now; reports use the last 48 hours and market moves the last 24 hours. The NOTAM feed covers US FAA airspace only."
           : "출처: ADS-B(adsb.lol · ADSBexchange) · GPSJam.org · JHOD·NGA NAVAREA · 훈련 공시 · RIPE NCC RIPEstat(비상업) · USGS · NASA FIRMS · Polymarket·Kalshi · FAA TFR · Tier 1 보도. 항적·GPS·BGP·훈련·NAVAREA는 지금 스냅숏 그대로, 보도는 최근 48시간, 시장 변동은 24시간을 셉니다. NOTAM 피드는 미국 FAA 공역만 다룹니다."}
       </p>
+      {prepositioning ? (
+        <p className="mt-1 font-mono text-micro leading-relaxed text-cv-termMuted" data-prepost-method>
+          {en
+            ? `Pre-positioning checklist counts only facts observed in the same feeds plus DSCA FMS (Federal Register), US official docs, UKMTO, military-only AIS and ^VIX/^OVX. No baseline is kept for a "surge", so fixed thresholds stand in: heavy airlift ${AIRLIFT_MIN_HEAVY_COUNT}+, naval vessels ${AIS_MILITARY_MIN_COUNT}+, 24h market move ±${MARKET_MOVE_MIN_PP}pp, ^VIX +${VOLATILITY_SPIKE_MIN_PCT["^VIX"]}%, ^OVX +${VOLATILITY_SPIKE_MIN_PCT["^OVX"]}%. AIS does not judge a drop or rerouting. Not a probability.`
+            : `사전 준비 체크리스트는 같은 자료에 DSCA FMS(연방관보)·미 공식문서·UKMTO·군함만 추린 AIS·^VIX/^OVX를 더해 실제로 걸린 사실만 셉니다. 「평소 대비 급증」은 기준선을 보관하지 않아 절대 임계값으로 대신합니다: 수송·급유기 ${AIRLIFT_MIN_HEAVY_COUNT}대 이상, 군함 ${AIS_MILITARY_MIN_COUNT}척 이상, 24h 시장 변동 ±${MARKET_MOVE_MIN_PP}%p, ^VIX +${VOLATILITY_SPIKE_MIN_PCT["^VIX"]}%, ^OVX +${VOLATILITY_SPIKE_MIN_PCT["^OVX"]}%. AIS는 통항량 급감·우회를 판정하지 않습니다. 확률이 아닙니다.`}
+        </p>
+      ) : null}
     </section>
   );
 }

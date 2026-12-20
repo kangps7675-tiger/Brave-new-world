@@ -194,6 +194,54 @@ describe("WarHistoryAnalogModal — SSR 렌더", () => {
     expect(html).toContain("MATCHED SIGNALS · 1");
   });
 
+  it("화약고 「전쟁사 반례 대조」 프리셋으로 열면 확전 사례와 대만 1996·아브카이크 2019·솔레이마니 2020 반례가 함께 선다", () => {
+    const html = renderToStaticMarkup(
+      createElement(WarHistoryAnalogModal, {
+        open: true,
+        onClose: noop,
+        lang: "ko",
+        presetQuery: "대만해협 · 사전 준비 체크리스트 5/5 관측",
+        presetTags: [
+          "chokepoint_blockade",
+          "troop_buildup",
+          "energy_shock",
+          "sanction_export_control",
+          "air_missile_strike",
+          "gray_zone",
+          "expeditionary_supply",
+        ],
+        presetNote: "대만해협 사전 준비 5/5 관측 기준 · 확전 사례와 불발·되돌림 반례를 나란히 비교",
+      }),
+    );
+    // 프리셋을 그대로 쓰는 동안에는 입력칸에 프리셋 글이 들어가고 근거 줄에 프리셋 설명이 선다
+    expect(html).toContain('value="대만해협 · 사전 준비 체크리스트 5/5 관측"');
+    expect(html).toContain("대만해협 사전 준비 5/5 관측 기준 · 확전 사례와 불발·되돌림 반례를 나란히 비교");
+    // 비교표: 확전 사례와 불발 반례 3건
+    expect(html).toContain('data-war-history-compare-group="escalated"');
+    expect(html).toContain('data-war-history-compare-group="deescalated"');
+    expect(html).toContain('data-war-history-compare-row="taiwan-strait-1996"');
+    expect(html).toContain('data-war-history-compare-row="abqaiq-2019"');
+    expect(html).toContain('data-war-history-compare-row="soleimani-2020"');
+    expect(html).toContain("지금과 다른 점 · 반례");
+  });
+
+  it("상황실 화약고 체크리스트가 프리셋의 WarHistoryAnalogModal을 지연 로드해 연다", () => {
+    const radar = read("./PreConflictRadar.tsx");
+    expect(radar).toContain("data-prepost-warhistory={row.id}");
+    expect(radar).toContain('onClick={() => onOpenWarHistory(row)}');
+    expect(radar).toContain("전쟁사 반례 대조");
+    const win = read("./CrinkWatchWindow.tsx");
+    expect(win).toContain('import("./WarHistoryAnalogModal")');
+    expect(win).toContain("warHistoryPresetForFlashpoint");
+    expect(win).toContain("onOpenWarHistory={openPrepositioningWarHistory}");
+    expect(win).toContain("presetQuery={warHistoryPreset.query}");
+    expect(win).toContain("presetTags={warHistoryPreset.tags}");
+    expect(win).toContain("presetNote={en ? warHistoryPreset.noteEn : warHistoryPreset.noteKo}");
+    // 전쟁사 창이 위에 뜨는 동안에는 상황실 Esc·포커스 트랩을 잠시 넘긴다
+    expect(win).toContain("closeOnEscape: video === null && warHistoryPreset === null");
+    expect(win).toContain("trapFocus: video === null && warHistoryPreset === null");
+  });
+
   it("닫혀 있으면 아무것도 그리지 않는다", () => {
     expect(
       renderToStaticMarkup(createElement(WarHistoryAnalogModal, { open: false, onClose: noop, lang: "ko" })),
@@ -249,5 +297,13 @@ describe("WarHistoryAnalogModal — 연결과 스타일", () => {
     expect(dash).toContain("const warHistoryContext = useMemo");
     expect(dash).toContain("liveDeskItems");
     expect(dash).toContain("warHistoryContext={warHistoryContext}");
+  });
+
+  it("프리셋 props는 선택 사항이라 기존 호출(독·속보 맥락)은 그대로 동작한다", () => {
+    const src = read("./WarHistoryAnalogModal.tsx");
+    expect(src).toContain("presetQuery?: string | null");
+    expect(src).toContain("presetTags?: readonly WarHistorySignalTag[] | null");
+    expect(src).toContain("presetNote?: string | null");
+    expect(src).toContain("const [query, setQuery] = useState(presetQuery ?? \"\")");
   });
 });
