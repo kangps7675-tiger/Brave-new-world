@@ -167,6 +167,15 @@ describe("mobileFeedRowFrom / mobileFeedSummary", () => {
     expect(out.endsWith("…")).toBe(true);
   });
 
+  it("요약에 섞인 생 URL은 글자로 남기지 않는다", () => {
+    const item = {
+      liveua: { body: "General Staff reports clashes https://example.com/b" },
+    } as unknown as Parameters<typeof mobileFeedSummary>[0];
+    const out = mobileFeedSummary(item);
+    expect(out).toBe("General Staff reports clashes");
+    expect(out).not.toContain("https://");
+  });
+
   it("음수 출처·문서 수는 0으로 막는다", () => {
     const item = {
       id: "x3",

@@ -8,6 +8,7 @@
 
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
+import { stripRawUrls } from "@/lib/parchmentText";
 
 /** 상태 필터 — 랜딩이 약속한 세 칸(확인·유력·자료 없음)과 같은 말을 쓴다. */
 export type MobileFeedFilter = "all" | FlashVerdict;
@@ -115,7 +116,9 @@ export function mobileFeedSummary(item: Pick<StackItem, "detail" | "liveua">, en
     (item.detail ?? "").trim() ||
     "";
   if (!raw) return "";
-  const flat = raw.replace(/\s+/g, " ").trim();
+  // 생 URL은 카드 글자로 싣지 않는다 — 원문은 사건 파일의 「원문 열기」 버튼으로 연다
+  const flat = stripRawUrls(raw).replace(/\s+/g, " ").trim();
+  if (!flat) return "";
   if (flat.length <= SUMMARY_MAX) return flat;
   return `${flat.slice(0, SUMMARY_MAX - 1).trimEnd()}…`;
 }

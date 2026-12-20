@@ -10,6 +10,8 @@ import { hasStackLocation, stackSourceName, type StackItem } from "@/lib/inciden
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
 import { newsAboutVessel, type NewsRef } from "@/lib/news/vesselNews";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -227,8 +229,9 @@ function FeedDetail({
     [item.vesselName, newsRefs],
   );
   const tr = useTr([item.title, peeled?.title, rawBody, related?.articleTitle, ...basis, ...news.map((n) => n.title)], lang);
-  const title = tr(peeled ? peeled.title : item.title);
-  const body = tr(rawBody);
+  const title = stripRawUrls(tr(peeled ? peeled.title : item.title));
+  const body = stripRawUrls(tr(rawBody));
+  const sourceHref = item.url || ev?.sourceUrl || peeled?.sourceUrl || null;
   const shown = photos[Math.min(photoIdx, Math.max(0, photos.length - 1))];
   const kindLabel = en ? CAT[cat].en : CAT[cat].ko;
 
@@ -332,15 +335,12 @@ function FeedDetail({
       <p className="text-micro tabular-nums text-slate-500">
         {en ? "Source" : "출처"}: {stackSourceName(item)} · {new Date(item.at).toISOString().slice(0, 16).replace("T", " ")} UTC ·{" "}
         {hasStackLocation(item) ? `${item.lat.toFixed(3)}, ${item.lng.toFixed(3)}` : null}
-        {item.url && /^https?:\/\//i.test(item.url) ? (
-          <>
-            {" · "}
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="underline">
-              {en ? "original" : "원문"}
-            </a>
-          </>
-        ) : null}
       </p>
+      {sourceHref ? (
+        <div className="mt-2">
+          <ParchmentSourceButton href={sourceHref} en={en} tone="mobile-dark" source="mobile" />
+        </div>
+      ) : null}
     </div>
   );
 }
