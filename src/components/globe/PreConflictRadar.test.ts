@@ -9,6 +9,12 @@ import {
   emptyPreConflictSnapshot,
   type PreConflictSnapshot,
 } from "@/lib/preConflictConvergence";
+import {
+  buildMilitaryPrepositioning,
+  emptyPrepositioningSnapshot,
+  type PrepositioningSnapshot,
+} from "@/lib/militaryPrepositioning";
+import type { MilitaryAircraft } from "@/data/geoTypes";
 
 const NOW = Date.parse("2026-12-20T06:00:00Z");
 const noop = () => {};
@@ -41,6 +47,19 @@ function sampleRadar() {
     ],
   };
   return buildPreConflictConvergence(snap);
+}
+
+function samplePrepositioning() {
+  const planes = ["C17", "C17", "C5M"].map(
+    (type, i) =>
+      ({ id: `p${i}`, hex: `ae${i}`, callsign: `RCH${100 + i}`, lat: 24.5, lng: 119.5, type }) as unknown as MilitaryAircraft,
+  );
+  const snap: PrepositioningSnapshot = {
+    ...emptyPrepositioningSnapshot(NOW),
+    adsbMil: { aircraft: planes, observedAt: "2026-12-20T05:40:00Z" },
+    adsbEmergency: { aircraft: [], observedAt: "2026-12-20T05:40:00Z" },
+  };
+  return buildMilitaryPrepositioning(snap);
 }
 
 describe("PreConflictRadar — 화약고 동시 징후 레이더 UI", () => {
@@ -97,5 +116,77 @@ describe("PreConflictRadar — 화약고 동시 징후 레이더 UI", () => {
     const digestAt = html.indexOf('data-crink-digest="summary"');
     expect(radarAt).toBeGreaterThan(-1);
     expect(digestAt).toBeGreaterThan(radarAt);
+  });
+
+  it("화약고 상세에 군사행동·침공 사전 준비 5조건 체크리스트와 전쟁사 반례 대조 버튼이 열린다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PreConflictRadar, {
+        radar: sampleRadar(),
+        prepositioning: samplePrepositioning(),
+        lang: "ko",
+        onFlyTo: noop,
+        onOpenWarHistory: noop,
+      }),
+    );
+    expect(html).toContain('data-prepost-checklist="fp-taiwan-strait"');
+    expect(html).toContain("군사행동·침공 사전 준비 조건");
+    expect(html).toContain("확률 아님");
+    // 대만해협: 항공·군수 물류만 관측(수송기 3대 ≥ 임계 3대), 나머지 4조건은 자료 없음 → 미관측
+    expect(html).toContain('data-prepost-count="fp-taiwan-strait"');
+    expect(html).toContain("관측 1/5 · 미관측 4");
+    expect(html).toContain('data-prepost-row-count="fp-taiwan-strait"');
+    expect(html).toContain("사전준비 1/5");
+    expect(html).toContain('data-prepost-condition="airlift-logistics"');
+    expect(html).toContain('data-prepost-status="observed"');
+    expect(html).toContain('data-prepost-observed="true"');
+    expect(html).toContain("항공·군수 물류 집결");
+    expect(html).toContain("임계 3대 이상");
+    expect(html).toContain("해상·상륙·초크포인트 통제");
+    expect(html).toContain("공역 폐쇄·전자전 억제");
+    expect(html).toContain("행정·외교·동원 공시");
+    expect(html).toContain("시장 선행 반응");
+    // 자료가 없는 조건은 0이 아니라 미관측으로 적는다
+    expect(html).toContain('data-prepost-status="unknown"');
+    expect(html).toContain("미관측 —");
+    // 모든 화약고 상세에 「전쟁사 반례 대조」 버튼
+    expect(html).toContain('data-prepost-warhistory="fp-taiwan-strait"');
+    expect(html).toContain("전쟁사 반례 대조");
+    expect(html.match(/data-prepost-warhistory=/g)?.length).toBe(10);
+    // 방법론 각주 — 기준선 미보관·임계값·확률 아님
+    expect(html).toContain("data-prepost-method");
+    expect(html).toContain("확률이 아닙니다");
+    expect(html).toContain("기준선을 보관하지 않아 절대 임계값");
+    // 동시 징후 6축은 체크리스트 아래에 그대로 남는다
+    expect(html).toContain("동시 징후 6축");
+    expect(html.indexOf("data-prepost-checklist=\"fp-taiwan-strait\"")).toBeLessThan(
+      html.indexOf('data-preconf-axis="military-air"'),
+    );
+  });
+
+  it("영문 화면은 사전 준비 체크리스트와 반례 대조 버튼도 영어로 그린다", () => {
+    const html = renderToStaticMarkup(
+      createElement(PreConflictRadar, {
+        radar: sampleRadar(),
+        prepositioning: samplePrepositioning(),
+        lang: "en",
+        onOpenWarHistory: noop,
+      }),
+    );
+    expect(html).toContain("Military pre-positioning checklist");
+    expect(html).toContain("observed 1/5 · no data 4");
+    expect(html).toContain("Compare war-history counter-cases");
+    expect(html).toContain("Airlift &amp; logistics buildup");
+    expect(html).toContain("Not observed —");
+    expect(html).toContain("Not a probability");
+  });
+
+  it("상황실 창(자료 수신 전)에도 사전 준비 체크리스트는 모든 조건을 미관측으로 그린다", () => {
+    const html = renderToStaticMarkup(
+      createElement(CrinkWatchWindow, { open: true, onClose: noop, lang: "ko", news: null, quakes: null, now: NOW }),
+    );
+    expect(html).toContain("군사행동·침공 사전 준비 조건");
+    expect(html).toContain("관측 0/5 · 미관측 5");
+    expect(html).toContain("전쟁사 반례 대조");
+    expect(html.match(/data-prepost-warhistory=/g)?.length).toBe(10);
   });
 });

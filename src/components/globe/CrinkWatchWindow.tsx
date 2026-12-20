@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -70,10 +71,24 @@ import {
 import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
 import { PreConflictRadar } from "./PreConflictRadar";
 import { usePreConflictConvergence } from "./hooks/usePreConflictConvergence";
+import {
+  warHistoryPresetForFlashpoint,
+  type MilitaryPrepositioningRow,
+  type PrepositioningWarHistoryPreset,
+} from "@/lib/militaryPrepositioning";
 import type { UsgsQuakeRow } from "@/lib/dossierCrossVerify";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
 import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
+
+/**
+ * 전쟁사 패턴 분석 창은 화약고 체크리스트의 「전쟁사 반례 대조」를 누를 때만 내려받는다
+ * (상황실 첫 화면 번들에 전쟁사 자료 18건을 싣지 않는다).
+ */
+const WarHistoryAnalogModal = dynamic(
+  () => import("./WarHistoryAnalogModal").then((m) => m.WarHistoryAnalogModal),
+  { ssr: false, loading: () => null },
+);
 
 const TERM = {
   bg: "#02040a",
@@ -1056,19 +1071,26 @@ export function CrinkWatchWindow({
   const [missileSpecId, setMissileSpecId] = useState<string>(CRINK_MISSILE_SITES[0]?.specIds[0] ?? "");
   const [video, setVideo] = useState<IntelVideo | null>(null);
   const [videoOnly, setVideoOnly] = useState(false);
+  // 화약고 사전 준비 체크리스트의 「전쟁사 반례 대조」 — 그 화약고 프리셋으로 전쟁사 창을 연다
+  const [warHistoryPreset, setWarHistoryPreset] = useState<
+    (PrepositioningWarHistoryPreset & { key: string }) | null
+  >(null);
 
   const dialogRef = useDialog<HTMLDivElement>({
     open,
     onClose,
     initialFocus: "[data-crink-close]",
-    // 영상 미리보기 창이 위에 떠 있는 동안에는 Esc·Tab 을 영상 창에 넘긴다
-    closeOnEscape: video === null,
-    trapFocus: video === null,
+    // 영상 미리보기 창이나 전쟁사 반례 창이 위에 떠 있는 동안에는 Esc·Tab 을 그 창에 넘긴다
+    closeOnEscape: video === null && warHistoryPreset === null,
+    trapFocus: video === null && warHistoryPreset === null,
   });
 
-  // 닫을 때 상세 집중 뷰도 함께 접는다
+  // 닫을 때 상세 집중 뷰와 위에 뜬 전쟁사 창도 함께 접는다
   useEffect(() => {
-    if (!open) setFocus(null);
+    if (!open) {
+      setFocus(null);
+      setWarHistoryPreset(null);
+    }
   }, [open]);
 
   /** 탭 줄 오른쪽 페이드 — 아직 오른쪽에 더 볼 탭이 있을 때만 띄운다(2026-12-20) */
@@ -1095,12 +1117,21 @@ export function CrinkWatchWindow({
     [news, quakes, now],
   );
 
-  // 화약고 동시 징후 레이더: 창을 열 때만 기존 무료 라우트를 다시 읽는다(새 유료 호출 없음)
-  const { radar: preConflictRadar, loading: preConflictLoading } = usePreConflictConvergence({
+  // 화약고 동시 징후 레이더·사전 준비 조건 대조: 창을 열 때만 기존 무료 라우트를 다시 읽는다(새 유료 호출 없음)
+  const {
+    radar: preConflictRadar,
+    prepositioning: preConflictPrepositioning,
+    loading: preConflictLoading,
+  } = usePreConflictConvergence({
     enabled: open,
     news: news ?? null,
     now,
   });
+
+  const openPrepositioningWarHistory = (row: MilitaryPrepositioningRow) => {
+    const preset = warHistoryPresetForFlashpoint(row, en ? "en" : "ko");
+    setWarHistoryPreset({ ...preset, key: `${row.id}:${Date.now()}` });
+  };
 
   if (!open) return null;
 
@@ -1528,9 +1559,11 @@ export function CrinkWatchWindow({
         <div className="mb-3">
           <PreConflictRadar
             radar={preConflictRadar}
+            prepositioning={preConflictPrepositioning}
             lang={lang}
             loading={preConflictLoading}
             onFlyTo={onFlyTo}
+            onOpenWarHistory={openPrepositioningWarHistory}
           />
         </div>
         {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
@@ -2503,6 +2536,7 @@ export function CrinkWatchWindow({
   else body = renderCountry(tab);
 
   const content = (
+    <>
     <div
       className={`fixed inset-0 flex items-stretch justify-center bg-black/80 p-0 md:p-3 ${zc("gate")}`}
       onMouseDown={(event) => {
@@ -2630,6 +2664,19 @@ export function CrinkWatchWindow({
       </div>
       <VideoPreviewModal video={video} en={en} onClose={() => setVideo(null)} />
     </div>
+    {/* 화약고 체크리스트의 「전쟁사 반례 대조」 — 상황실 포털 안에서 같은 z층의 나중 형제로 그려 위에 뜬다 */}
+    {warHistoryPreset ? (
+      <WarHistoryAnalogModal
+        key={warHistoryPreset.key}
+        open
+        onClose={() => setWarHistoryPreset(null)}
+        lang={lang}
+        presetQuery={warHistoryPreset.query}
+        presetTags={warHistoryPreset.tags}
+        presetNote={en ? warHistoryPreset.noteEn : warHistoryPreset.noteKo}
+      />
+    ) : null}
+    </>
   );
 
   if (typeof document === "undefined") return content;

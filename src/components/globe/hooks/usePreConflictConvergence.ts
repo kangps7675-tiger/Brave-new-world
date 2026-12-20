@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  PRECONFLICT_FLASHPOINTS,
   buildPreConflictConvergence,
   emptyPreConflictSnapshot,
   type AdsbSnapshot,
@@ -9,8 +10,15 @@ import {
   type PreConflictRadar,
   type PreConflictSnapshot,
 } from "@/lib/preConflictConvergence";
+import {
+  buildMilitaryPrepositioning,
+  emptyPrepositioningSnapshot,
+  flashpointHasCoast,
+  type MilitaryPrepositioningBoard,
+  type PrepositioningSnapshot,
+} from "@/lib/militaryPrepositioning";
 import { parseNavareaApiPayload, type NavareaFeaturePoint } from "@/lib/navareaHatch";
-import type { MilitaryAircraft } from "@/data/geoTypes";
+import type { AisVessel, MilitaryAircraft } from "@/data/geoTypes";
 import type { GpsJamCell } from "@/lib/gpsJam";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
 import type { BgpRoutingPayload } from "@/lib/bgpRouting";
@@ -19,13 +27,20 @@ import type { PolymarketListPayload } from "@/lib/polymarket/types";
 import type { KalshiPayload } from "@/lib/kalshi/types";
 import type { AirspaceAlert } from "@/lib/notam";
 import type { NewsStreamItem } from "@/lib/news/types";
+import type { DscaFmsItem } from "@/lib/dscaFms";
+import type { StockTickerItem } from "@/lib/stockTickers";
+import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
+import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 
 /**
- * 화약고 동시 징후 레이더의 자료 묶음.
+ * 화약고 동시 징후 레이더와 군사행동·침공 사전 준비 조건 대조의 자료 묶음.
  *
  * 상황실 창을 열 때만, 지구본·도크가 이미 쓰는 무료 라우트를 한 번씩 다시 읽는다.
  * 새 유료 API는 없다. 응답을 못 받으면 null로 남기고, 판정 함수가 0이 아니라
- * 「확인 불가(unknown)」로 적는다.
+ * 「확인 불가(unknown)」·「미관측」으로 적는다.
+ *
+ * 앞의 10개(레이더)는 먼저 끝나는 대로 화면에 반영하고, 사전 준비용 5종
+ * (DSCA FMS·시세·UKMTO·미 연방관보/공식문서·AIS 군함)은 따로 받아 합류시킨다.
  *
  * 같은 세션에서 창을 닫았다 열어도 서버를 다시 부르지 않게 키마다 TTL을 둔다.
  */
@@ -46,6 +61,16 @@ const EMPTY_FEEDS: Feeds = {
   polymarket: null,
   kalshi: null,
   notam: null,
+};
+
+type ExtraFeeds = Pick<PrepositioningSnapshot, "dscaFms" | "stocks" | "ukmto" | "usDocs" | "ais">;
+
+const EMPTY_EXTRA: ExtraFeeds = {
+  dscaFms: null,
+  stocks: null,
+  ukmto: null,
+  usDocs: null,
+  ais: null,
 };
 
 type CacheEntry = { at: number; value: unknown };
@@ -170,13 +195,72 @@ function notamLoader(): Promise<AirspaceAlert[] | null> {
   );
 }
 
+/* ── 사전 준비 조건용 추가 자료(전부 무료 라우트) ─────────── */
+
+function dscaLoader(): Promise<DscaFmsItem[] | null> {
+  return cachedJson<{ ok?: boolean; items?: DscaFmsItem[] }>("preconf:dsca", "/api/dsca-fms", 5 * MIN_MS).then(
+    (payload) => (payload && payload.ok === true && Array.isArray(payload.items) ? payload.items : null),
+  );
+}
+
+function stocksLoader(): Promise<StockTickerItem[] | null> {
+  return cachedJson<{ tickers?: StockTickerItem[] }>("preconf:stocks", "/api/stock-tickers", 5 * MIN_MS).then(
+    (payload) =>
+      payload && Array.isArray(payload.tickers) && payload.tickers.length > 0 ? payload.tickers : null,
+  );
+}
+
+function ukmtoLoader(): Promise<UkmtoIncidentPoint[] | null> {
+  return cachedJson<{ incidents?: UkmtoIncidentPoint[] }>(
+    "preconf:ukmto",
+    "/api/ukmto?limit=200",
+    5 * MIN_MS,
+  ).then((payload) => (payload && Array.isArray(payload.incidents) ? payload.incidents : null));
+}
+
+function usDocsLoader(): Promise<PolledDoc[] | null> {
+  return cachedJson<{ docs?: PolledDoc[]; dbUnavailable?: boolean }>(
+    "preconf:usdocs",
+    "/api/official-docs?issuer=us&days=7&limit=100",
+    10 * MIN_MS,
+  ).then((payload) =>
+    payload && payload.dbUnavailable !== true && Array.isArray(payload.docs) ? payload.docs : null,
+  );
+}
+
+/**
+ * 해안이 있는 화약고만 AIS를 묻는다(class=military, 반경 400해리).
+ * 라우트가 demo 표본(실측 D1 스냅숏 없음)을 돌려주면 실측이 아니므로 null로 버린다.
+ */
+function aisLoader(): Promise<Record<string, AisVessel[] | null>> {
+  const targets = PRECONFLICT_FLASHPOINTS.filter((fp) => flashpointHasCoast(fp.id));
+  return Promise.all(
+    targets.map((fp) =>
+      cachedJson<{ vessels?: AisVessel[]; demo?: boolean }>(
+        `preconf:ais:${fp.id}`,
+        `/api/ais?lat=${fp.lat}&lng=${fp.lng}&dist=400&max=100&class=military`,
+        3 * MIN_MS,
+      ).then((payload) =>
+        payload && payload.demo !== true && Array.isArray(payload.vessels) ? payload.vessels : null,
+      ),
+    ),
+  ).then((lists) => {
+    const map: Record<string, AisVessel[] | null> = {};
+    targets.forEach((fp, i) => {
+      map[fp.id] = lists[i] ?? null;
+    });
+    return map;
+  });
+}
+
 export function usePreConflictConvergence(args: {
   enabled: boolean;
   news?: readonly NewsStreamItem[] | null;
   now?: number;
-}): { radar: PreConflictRadar; loading: boolean } {
+}): { radar: PreConflictRadar; prepositioning: MilitaryPrepositioningBoard; loading: boolean } {
   const { enabled, news, now } = args;
   const [feeds, setFeeds] = useState<Feeds>(EMPTY_FEEDS);
+  const [extra, setExtra] = useState<ExtraFeeds>(EMPTY_EXTRA);
   // 창을 연 첫 순간에 「활성 없음」으로 읽히지 않게, 켜져 있으면 받는 중으로 시작한다
   const [loading, setLoading] = useState(enabled);
 
@@ -184,6 +268,12 @@ export function usePreConflictConvergence(args: {
     if (!enabled) return undefined;
     let alive = true;
     setLoading(true);
+    let pending = 2;
+    const settle = () => {
+      pending -= 1;
+      if (alive && pending === 0) setLoading(false);
+    };
+
     void Promise.all([
       adsbLoader(),
       emergencyLoader(),
@@ -198,8 +288,17 @@ export function usePreConflictConvergence(args: {
     ]).then(([adsbMil, adsbEmergency, gpsJam, exercises, navarea, bgpRouting, energyAnomalies, polymarket, kalshi, notam]) => {
       if (!alive) return;
       setFeeds({ adsbMil, adsbEmergency, gpsJam, exercises, navarea, bgpRouting, energyAnomalies, polymarket, kalshi, notam });
-      setLoading(false);
+      settle();
     });
+
+    void Promise.all([dscaLoader(), stocksLoader(), ukmtoLoader(), usDocsLoader(), aisLoader()]).then(
+      ([dscaFms, stocks, ukmto, usDocs, ais]) => {
+        if (!alive) return;
+        setExtra({ dscaFms, stocks, ukmto, usDocs, ais });
+        settle();
+      },
+    );
+
     return () => {
       alive = false;
     };
@@ -216,5 +315,17 @@ export function usePreConflictConvergence(args: {
     return buildPreConflictConvergence(snapshot);
   }, [feeds, news, now]);
 
-  return { radar, loading };
+  const prepositioning = useMemo(() => {
+    const nowMs = typeof now === "number" && Number.isFinite(now) ? now : Date.now();
+    const snapshot: PrepositioningSnapshot = {
+      ...emptyPrepositioningSnapshot(nowMs),
+      ...feeds,
+      ...extra,
+      now: nowMs,
+      news: news ?? null,
+    };
+    return buildMilitaryPrepositioning(snapshot);
+  }, [feeds, extra, news, now]);
+
+  return { radar, prepositioning, loading };
 }

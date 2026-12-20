@@ -470,6 +470,14 @@ export type WarHistoryAnalogModalProps = {
   lang: LabelLanguage;
   /** 지금 들어오는 속보·사안 제목을 합친 글. 있으면 검색어가 비었을 때 이것으로 TOP 3를 고른다 */
   liveContext?: string | null;
+  /**
+   * 화약고 사전 준비 체크리스트의 「전쟁사 반례 대조」처럼 다른 화면에서 맥락을 정해 열 때.
+   * 열 때 한 번만 초기값으로 쓰고, 그 뒤에는 사용자가 입력칸·신호 칩을 자유롭게 바꾼다.
+   */
+  presetQuery?: string | null;
+  presetTags?: readonly WarHistorySignalTag[] | null;
+  /** 프리셋을 그대로 쓰는 동안 근거 줄에 보여 줄 설명(예: 「대만해협 사전 준비 2/5 관측 기준」) */
+  presetNote?: string | null;
 };
 
 /**
@@ -481,15 +489,23 @@ export type WarHistoryAnalogModalProps = {
  * 매칭 입력이 있으면 실제로 겹치는 사례만 보여 주고, 3건 미만이면 「일치 사례 N건」을 그대로 알린다.
  * 수치는 1970년 이후 사례에만 출처와 함께 싣고, 1970년 이전 사례는 비교표에서도 시세 비교에서 뺀다.
  */
-export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarHistoryAnalogModalProps) {
+export function WarHistoryAnalogModal({
+  open,
+  onClose,
+  lang,
+  liveContext,
+  presetQuery = null,
+  presetTags: presetTagsProp = null,
+  presetNote = null,
+}: WarHistoryAnalogModalProps) {
   const en = lang === "en";
   const dialogRef = useDialog<HTMLDivElement>({
     open,
     onClose,
     initialFocus: "[data-war-history-close]",
   });
-  const [query, setQuery] = useState("");
-  const [presetTags, setPresetTags] = useState<WarHistorySignalTag[]>([]);
+  const [query, setQuery] = useState(presetQuery ?? "");
+  const [presetTags, setPresetTags] = useState<WarHistorySignalTag[]>(() => [...(presetTagsProp ?? [])]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const trimmed = query.trim();
@@ -506,7 +522,14 @@ export function WarHistoryAnalogModal({ open, onClose, lang, liveContext }: WarH
 
   const matchedMode = result.mode === "matched";
   const hasInput = Boolean(trimmed || presetTags.length > 0 || contextText);
-  const basis = trimmed
+  const presetIntact =
+    Boolean(presetNote) &&
+    trimmed === (presetQuery ?? "").trim() &&
+    (presetQuery ?? "").trim() !== "" &&
+    presetTags.length === (presetTagsProp?.length ?? 0);
+  const basis = presetIntact
+    ? (presetNote as string)
+    : trimmed
     ? matchedMode
       ? en
         ? "Based on what you typed"

@@ -554,7 +554,7 @@ function pointInBox(lat: number, lng: number, box: PreConflictBBox, pad = 0): bo
   );
 }
 
-function pointInFlashpoint(lat: number, lng: number, fp: PreConflictFlashpoint, pad = 0): boolean {
+export function pointInFlashpoint(lat: number, lng: number, fp: PreConflictFlashpoint, pad = 0): boolean {
   if (!isFiniteNum(lat) || !isFiniteNum(lng)) return false;
   return fp.boxes.some((b) => pointInBox(lat, lng, b, pad));
 }
@@ -580,12 +580,12 @@ export function textHasKeyword(text: string, keywords: readonly string[]): strin
   return null;
 }
 
-function shortText(s: string, max: number): string {
+export function shortText(s: string, max: number): string {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length <= max ? t : `${t.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
 }
 
-function geometryCenter(geometry: unknown): { lat: number; lng: number } | null {
+export function geometryCenter(geometry: unknown): { lat: number; lng: number } | null {
   const pts: Array<[number, number]> = [];
   const walk = (node: unknown) => {
     if (!Array.isArray(node)) return;
@@ -747,13 +747,13 @@ function evalGpsJam(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint): P
 
 /* ── 축 3 · 군사훈련·항행경보 ──────────────────────────────── */
 
-function exerciseMatches(fp: PreConflictFlashpoint, ex: MilitaryExercise): boolean {
+export function exerciseMatches(fp: PreConflictFlashpoint, ex: MilitaryExercise): boolean {
   if (ex.lat !== null && ex.lng !== null && pointInFlashpoint(ex.lat, ex.lng, fp)) return true;
   const blob = [ex.title, ex.summary ?? "", ex.locationLabel ?? "", ex.coalition ?? ""].join(" ");
   return textHasKeyword(blob, fp.keywords) !== null;
 }
 
-function navareaMatches(fp: PreConflictFlashpoint, n: NavareaFeaturePoint): boolean {
+export function navareaMatches(fp: PreConflictFlashpoint, n: NavareaFeaturePoint): boolean {
   if (n.lat !== null && n.lng !== null && pointInFlashpoint(n.lat, n.lng, fp)) return true;
   const center = geometryCenter(n.geometry);
   if (center && pointInFlashpoint(center.lat, center.lng, fp)) return true;
@@ -906,7 +906,7 @@ function evalCyberGrid(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint)
 
 /* ── 축 5 · 예측시장 급변 ─────────────────────────────────── */
 
-function marketText(m: { question: string; eventTitle: string; tags?: string | null }): string {
+export function marketText(m: { question: string; eventTitle: string; tags?: string | null }): string {
   return [m.question, m.eventTitle, m.tags ?? ""].join(" ");
 }
 
