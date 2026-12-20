@@ -5,6 +5,7 @@ import { LAB_UI } from "@/lib/labFlag";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useEffect, useState } from "react";
 import { ESPIONAGE_OPEN_EVENT, type EspionageOpenTarget } from "@/lib/espionageOpen";
+import { LEAD_TIME_RECORD_OPEN_EVENT } from "@/lib/leadTimeRecordOpen";
 import { HoverNav } from "@/components/HoverNav";
 import { ViewModeSwitcher } from "@/components/ViewModeSwitcher";
 import { UtilityChromeMenu } from "@/components/UtilityChromeMenu";
@@ -13,9 +14,10 @@ import { ModeGlobalIndexChip } from "@/components/ModeGlobalIndexChip";
 import { HoverSideDrawer } from "@/components/HoverSideDrawer";
 import { TopMenuDropdown } from "@/components/TopMenuDropdown";
 import { FlashIcon, IndexIcon, MarketIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
-import { EspionageIcon, WarHistoryIcon, CrinkWatchIcon } from "@/components/globe/dockIcons";
+import { EspionageIcon, WarHistoryIcon, CrinkWatchIcon, TrackIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
 import { WarHistoryAnalogModal } from "@/components/globe/WarHistoryAnalogModal";
+import { LeadTimeTrackRecordModal } from "@/components/globe/LeadTimeTrackRecordModal";
 import { EspionageModal } from "@/components/globe/espionage/EspionageModal";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
@@ -229,6 +231,13 @@ export function DashboardTopChrome({
   const [routeRiskOpen, setRouteRiskOpen] = useState(false);
   // 인류 전쟁사 패턴 분석 창 — 왼쪽 독 「전쟁사」 칸이 여닫고, 지구본 위 정중앙에 선다
   const [warHistoryOpen, setWarHistoryOpen] = useState(false);
+  // 선행 적중 기록(Track Record) — 독 「적중」 칸·☰ 메뉴·시차 레이더 띠의 「적중 기록」이 같은 창을 연다
+  const [leadTimeRecordOpen, setLeadTimeRecordOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setLeadTimeRecordOpen(true);
+    window.addEventListener(LEAD_TIME_RECORD_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(LEAD_TIME_RECORD_OPEN_EVENT, onOpen);
+  }, []);
   // 「첩보전」 — 3대 진영 정보기관 상황판. 독 칸과 ☰ 메뉴가 같은 창을 연다
   const [espionageOpen, setEspionageOpen] = useState(false);
   // 상황실 동향 카드에서 연결된 첩보전 사건을 바로 열 때 쓰는 초기 대상
@@ -357,6 +366,17 @@ export function DashboardTopChrome({
           } satisfies LeftDockItem,
         ]
       : []),
+    // 선행 적중 기록(Track Record) — 선행신호가 후속 속보보다 얼마나 먼저였는지 실측 로그
+    {
+      id: "dock-lead-time-record",
+      label: en ? "Track" : "적중",
+      hint: en
+        ? "Lead-time track record — how far ahead of the news earlier signals fired"
+        : "선행 적중 기록 — 선행신호가 후속 속보보다 얼마나 먼저였는지 실측 로그",
+      icon: TrackIcon,
+      active: leadTimeRecordOpen,
+      onPress: () => setLeadTimeRecordOpen((open) => !open),
+    },
     // 예측시장은 맨 아래. 숫자가 늘 움직여서 맨 위에 두면 눈이 거기로 먼저 간다
     // 2026-12-19: 예측시장 칸은 여닫는 단추가 됐다 — 누르면 왼쪽 독 바로 오른쪽에 시장 호가창 보드
     // (MarketMoversCard: 오늘 움직인 사안·호가창·선물옵션환율·방산주식·M2·유동성·매크로 데스크)가 열린다.
@@ -415,6 +435,13 @@ export function DashboardTopChrome({
           onClose={() => setWarHistoryOpen(false)}
           lang={labelLanguage}
           liveContext={warHistoryContext}
+        />
+      ) : null}
+      {leadTimeRecordOpen ? (
+        <LeadTimeTrackRecordModal
+          open={leadTimeRecordOpen}
+          onClose={() => setLeadTimeRecordOpen(false)}
+          lang={labelLanguage}
         />
       ) : null}
       {espionageOpen ? (
@@ -535,6 +562,22 @@ export function DashboardTopChrome({
                         <span>{en ? "Situation Room" : "상황실"}</span>
                       </button>
                     ) : null}
+
+                    {/* 선행 적중 기록 — 모바일 ☰ 메뉴에서도 여는 문 (데스크톱은 왼쪽 독 「적중」과 같은 창) */}
+                    <button
+                      type="button"
+                      id="lead-time-record-open"
+                      onClick={() => {
+                        setLeadTimeRecordOpen(true);
+                        closeMenu();
+                      }}
+                      className={menuItem}
+                      aria-haspopup="dialog"
+                      aria-label={en ? "Open the lead-time track record" : "선행 적중 기록 열기"}
+                    >
+                      <LineIcon name="clock" />
+                      <span>{en ? "Lead-time track record" : "선행 적중 기록"}</span>
+                    </button>
 
                     {/* 오늘 한눈에 — 도구 줄의 단추를 메뉴 항목으로 */}
                     {showBriefing ? (

@@ -87,6 +87,16 @@ export const MarketIcon = (
   </Svg>
 );
 
+/** 선행 적중 기록: 초시계 — 신호가 뉴스보다 얼마나 먼저였는지 재는 시계 */
+export const TrackIcon = (
+  <Svg>
+    <circle cx="12" cy="13" r="7.5" />
+    <path d="M12 9.5V13l2.6 1.6" />
+    <path d="M9.5 2.5h5" />
+    <path d="M12 2.5v3" />
+  </Svg>
+);
+
 /** 중·러·이·북 감시: 방사선 표시가 있는 감시판 */
 export const CrinkWatchIcon = (
   <Svg>
