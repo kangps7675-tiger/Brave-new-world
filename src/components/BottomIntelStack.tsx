@@ -42,6 +42,11 @@ import { VideoNewsPanel } from "@/components/VideoNewsPanel";
 import { GdeltAlertPanel } from "@/components/GdeltAlertPanel";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { useCompactUi } from "@/hooks/useCompactUi";
+import { useBasemapTone } from "@/hooks/useBasemapTone";
+import {
+  useBottomNewsBackdropBright,
+  type BottomBackdropProbe,
+} from "@/hooks/useBottomNewsBackdropBright";
 import type { MenuCoreAlert } from "@/lib/regionFilter";
 import type { ViinaFrontEvent } from "@/lib/viinaFrontEvents";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
@@ -402,7 +407,23 @@ function formatPubAge(pubDate: string, lang: LabelLanguage = "ko"): string {
   return formatAge(Math.max(0, Math.round((Date.now() - ts) / 60_000)), lang);
 }
 
-function heroShellClass(status: HeroBreakingItem["heroStatus"], economy = false): string {
+function heroShellClass(
+  status: HeroBreakingItem["heroStatus"],
+  economy = false,
+  brightBackdrop = false,
+): string {
+  // 밝은 지형(주간 위성·사막·설원) 위에서는 92~95% 짙은 바탕으로 자동 전환 — 흰 글자가 지형에 묻히지 않게
+  if (brightBackdrop) {
+    const fade = "bg-slate-950/95 transition-colors duration-300";
+    if (economy) {
+      if (status === "confirmed") return `border-emerald-400/50 ${fade}`;
+      if (status === "unverified") return `border-amber-400/60 ${fade}`;
+      return `border-emerald-300/45 ${fade}`;
+    }
+    if (status === "confirmed") return `border-red-400/55 hero-breaking-confirmed ${fade}`;
+    if (status === "unverified") return `border-amber-400/60 hero-breaking-unverified ${fade}`;
+    return `border-rose-400/50 hero-breaking-breaking ${fade}`;
+  }
   if (economy) {
     if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950/88";
     if (status === "unverified") return "border-amber-400/55 bg-amber-950/88";
@@ -618,6 +639,8 @@ type IntelCompactBarProps = {
   onOpenCurrentLocationNews?: () => void;
   /** 현재 지도 중심 전장 (현위치 태그) */
   currentLocationTheater?: IntelTheaterFilter | null;
+  /** 하단 창 뒤 지구본 밝기 판정용 — 지도 중심·고도·좌표 접근자 */
+  backdropProbe?: BottomBackdropProbe | null;
   /** 오늘 핫한 곳 → 맵 fly-to */
   onFlyToTheater?: (theater: NewsTheater) => void;
   /** 맞춤 칩 → 레이어 ON */
@@ -627,21 +650,27 @@ type IntelCompactBarProps = {
 function TodayHotspotChip({
   briefing,
   economy,
+  brightBackdrop = false,
   onOpen,
   onDismiss,
 }: {
   briefing: TodayBriefing;
   economy?: boolean;
+  brightBackdrop?: boolean;
   onOpen: () => void;
   onDismiss: () => void;
 }) {
   const { t } = useLocale();
   return (
     <div
-      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl ${
+      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl transition-colors duration-300 ${
         economy
-          ? "border-emerald-400/25 bg-[#071018]/92"
-          : "border-amber-400/30 bg-[#120e08]/92"
+          ? brightBackdrop
+            ? "border-emerald-400/35 bg-slate-950/95"
+            : "border-emerald-400/25 bg-[#071018]/92"
+          : brightBackdrop
+            ? "border-amber-400/40 bg-slate-950/95"
+            : "border-amber-400/30 bg-[#120e08]/92"
       }`}
       role="status"
     >
@@ -691,11 +720,13 @@ function HeroHeadlineBanner({
   hero,
   onOpenSheet,
   economy = false,
+  brightBackdrop = false,
   viewerMode = "conflict",
 }: {
   hero: HeroBreakingItem;
   onOpenSheet: (theater?: IntelTheaterFilter) => void;
   economy?: boolean;
+  brightBackdrop?: boolean;
   viewerMode?: ViewerMode;
 }) {
   const { lang, t } = useLocale();
@@ -704,7 +735,7 @@ function HeroHeadlineBanner({
   const title = localizedTitle(hero);
   return (
     <div
-      className={`intel-hero-enter pointer-events-auto overflow-hidden rounded-t-2xl border border-b-0 shadow-2xl ${heroShellClass(hero.heroStatus, economy)}`}
+      className={`intel-hero-enter pointer-events-auto overflow-hidden rounded-t-2xl border border-b-0 shadow-2xl ${heroShellClass(hero.heroStatus, economy, brightBackdrop)}`}
       role="status"
       aria-live="polite"
       aria-label={`${lang === "en" ? "Breaking" : "속보"}: ${title}`}
@@ -793,12 +824,16 @@ export function DynamicIntelStack({
   onOpenSheet,
   onOpenCurrentLocationNews,
   currentLocationTheater = null,
+  backdropProbe = null,
   onFlyToTheater,
   onEnableLayer,
 }: IntelCompactBarProps) {
   const { lang, t } = useLocale();
   const { payload, preferEconomyNews, theaterFilter } = useNewsStreamContext();
   const isEconomy = viewerMode === "economy" || preferEconomyNews;
+  /** 밝은 지형(주간 위성·사막·설원) 위에서 하단 창을 짙은 불투명으로 자동 전환 */
+  const basemapTone = useBasemapTone();
+  const brightBackdrop = useBottomNewsBackdropBright(basemapTone, backdropProbe);
   const locationTheater =
     currentLocationTheater && currentLocationTheater !== "all"
       ? currentLocationTheater
@@ -1027,10 +1062,14 @@ export function DynamicIntelStack({
           className="intel-stack intel-stack--collapsed pointer-events-none flex w-[min(94vw,420px)] flex-col items-stretch"
         >
         <div
-          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border px-3 py-2 shadow-2xl ${
+          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border px-3 py-2 shadow-2xl transition-colors duration-300 ${
             isEconomy
-              ? "border-emerald-300/20 bg-[#071018]/88"
-              : "border-sky-300/20 bg-[#0a1428]/88"
+              ? brightBackdrop
+                ? "border-emerald-300/35 bg-slate-950/95"
+                : "border-emerald-300/20 bg-[#071018]/88"
+              : brightBackdrop
+                ? "border-sky-300/35 bg-slate-950/95"
+                : "border-sky-300/20 bg-[#0a1428]/88"
           }`}
         >
           <button
@@ -1097,10 +1136,14 @@ export function DynamicIntelStack({
         <button
           type="button"
           onClick={onOpenCurrentLocationNews}
-          className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl transition hover:brightness-110 active:scale-[0.99] ${
+          className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl transition-colors duration-300 hover:brightness-110 active:scale-[0.99] ${
             isEconomy
-              ? "border-emerald-400/30 bg-[#071018]/92"
-              : "border-sky-400/35 bg-[#0a1428]/92"
+              ? brightBackdrop
+                ? "border-emerald-400/40 bg-slate-950/95"
+                : "border-emerald-400/30 bg-[#071018]/92"
+              : brightBackdrop
+                ? "border-sky-400/45 bg-slate-950/95"
+                : "border-sky-400/35 bg-[#0a1428]/92"
           }`}
           aria-label={
             lang === "en"
@@ -1137,6 +1180,7 @@ export function DynamicIntelStack({
         <TodayHotspotChip
           briefing={todayBriefing}
           economy={isEconomy}
+          brightBackdrop={brightBackdrop}
           onOpen={handleTodayOpen}
           onDismiss={handleTodayDismiss}
         />
@@ -1152,14 +1196,22 @@ export function DynamicIntelStack({
       ) : null}
 
       <div
-        className={`intel-stack-panel pointer-events-auto flex flex-col overflow-hidden rounded-2xl border shadow-2xl ${
+        className={`intel-stack-panel pointer-events-auto flex flex-col overflow-hidden rounded-2xl border shadow-2xl transition-colors duration-300 ${
           isAlert
             ? isEconomy
-              ? "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]/92"
-              : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]/92"
+              ? brightBackdrop
+                ? "intel-stack-panel--alert border-emerald-400/40 bg-slate-950/95"
+                : "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]/92"
+              : brightBackdrop
+                ? "intel-stack-panel--alert border-rose-400/45 bg-slate-950/95"
+                : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]/92"
             : isEconomy
-              ? "border-emerald-300/15 bg-[#071018]/88"
-              : "border-sky-300/15 bg-[#0a1428]/88"
+              ? brightBackdrop
+                ? "border-emerald-300/25 bg-slate-950/95"
+                : "border-emerald-300/15 bg-[#071018]/88"
+              : brightBackdrop
+                ? "border-sky-300/25 bg-slate-950/95"
+                : "border-sky-300/15 bg-[#0a1428]/88"
         }`}
       >
         <div
@@ -1187,6 +1239,7 @@ export function DynamicIntelStack({
             hero={hero}
             onOpenSheet={onOpenSheet}
             economy={isEconomy}
+            brightBackdrop={brightBackdrop}
             viewerMode={timelineMode}
           />
         ) : null}
@@ -1674,6 +1727,8 @@ type IntelNewsSheetProps = {
   onTelegramFlyToPlace?: (place: { lat: number; lng: number; label: string }) => void;
   /** 뉴스 신뢰도 등급 패널 */
   onOpenTrust?: () => void;
+  /** 하단 창 뒤 지구본 밝기 판정용 — 지도 중심·고도·좌표 접근자 */
+  backdropProbe?: BottomBackdropProbe | null;
 };
 
 export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetProps>(
@@ -1711,6 +1766,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       onCloseTelegramLayer: _onCloseTelegramLayer,
       onTelegramFlyToPlace,
       onOpenTrust,
+      backdropProbe = null,
     },
     ref,
   ) {
@@ -1728,6 +1784,9 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       localizedTitle,
     } = useNewsStreamContext();
     const { lang, t } = useLocale();
+    /** 밝은 지형(주간 위성·사막·설원) 위에서 시트를 더 짙게 — 흰 글자 가독성 */
+    const basemapTone = useBasemapTone();
+    const brightBackdrop = useBottomNewsBackdropBright(basemapTone, backdropProbe);
     const isCompactUi = useCompactUi();
     const { profile: interestProfile } = useInterestProfile(
       preferEconomyNews ? "economy" : "conflict",
@@ -2038,7 +2097,9 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         id="intel-news-sheet"
         className={`intel-news-sheet fixed inset-x-0 bottom-0 z-[600] flex flex-col ${
           open ? "intel-news-sheet--open" : ""
-        } ${sheetDragging ? "intel-news-sheet--dragging" : ""}`}
+        } ${sheetDragging ? "intel-news-sheet--dragging" : ""} ${
+          brightBackdrop ? "intel-news-sheet--bright-backdrop" : ""
+        }`}
         role="dialog"
         aria-modal="false"
         aria-label={preferEconomyNews ? t("intelSheetEconomyNews") : t("intelSheetNews")}
@@ -2261,7 +2322,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           <>
             {showHero ? (
               <div
-                className={`mx-4 mt-3 shrink-0 rounded-xl border px-3 py-2.5 ${heroShellClass(hero!.heroStatus, preferEconomyNews)}`}
+                className={`mx-4 mt-3 shrink-0 rounded-xl border px-3 py-2.5 ${heroShellClass(hero!.heroStatus, preferEconomyNews, brightBackdrop)}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
