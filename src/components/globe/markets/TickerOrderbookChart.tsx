@@ -15,6 +15,8 @@ import { formatMarketAssetChange, marketAssetTone } from "@/lib/marketAssetBoard
 import type { CatalystMarker } from "@/lib/marketCatalysts";
 import { areaChartGeometry, buildPriceLadder, priceSeriesStats } from "@/lib/orderbookChart";
 import { formatTickerPrice, tickerDisplayName, type StockTickerItem } from "@/lib/stockTickers";
+import { quoteStatusOf } from "@/lib/quoteStatus";
+import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 /**
@@ -97,8 +99,11 @@ export function TickerOrderbookChartPanel({
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className={DESK_LABEL}>{en ? "Orderbook-style chart" : "호가창 스타일 차트"}</span>
-        <span className={`${DESK_NUM} truncate text-micro text-cv-termMuted`}>
-          {name} · {row.symbol}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={`${DESK_NUM} truncate text-micro text-cv-termMuted`}>
+            {name} · {row.symbol}
+          </span>
+          <QuoteStatusBadge status={quoteStatusOf(row)} lang={lang} />
         </span>
       </div>
 

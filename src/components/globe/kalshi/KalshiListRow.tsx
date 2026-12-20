@@ -2,11 +2,13 @@
 
 import { PM_ALERT, PM_BODY, PM_FAINT, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_RULE_ROW } from "@/components/globe/polymarket/paper";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
+import { PredictionLiquidityBadge } from "@/components/globe/polymarket/PredictionLiquidityBadge";
 import { kalshiEvidenceLabel } from "@/lib/kalshi/evidence";
 import { formatProbabilityPercent } from "@/lib/polymarket/format";
 import { formatSpreadPoints } from "@/lib/kalshi/match";
 import type { KalshiMarket, KalshiSpreadMatch } from "@/lib/kalshi/types";
 import type { FuturesQuote } from "@/lib/markets/futuresLink";
+import { kalshiSpreadCents } from "@/lib/predictionMarketLiquidity";
 
 /**
  * Kalshi 목록 한 줄.
@@ -93,6 +95,13 @@ export function KalshiListRow({
             {close ? <span className="shrink-0">{close}</span> : null}
             {volume ? <span className="ml-auto shrink-0">{volume}</span> : null}
           </div>
+          {/* 유동성 얇음 경고 — 유동성 값은 Kalshi v2에 없어 24시간 거래대금과 예스 호가 스프레드로 가른다 */}
+          <PredictionLiquidityBadge
+            market={market}
+            en={en}
+            spreadCents={kalshiSpreadCents(market)}
+            className="mt-1"
+          />
           <div className="mt-1 flex flex-wrap items-baseline gap-2 font-mono text-micro">
             <span
               data-kalshi-evidence={hasEvidence ? (zero ? "zero" : "linked") : "unavailable"}

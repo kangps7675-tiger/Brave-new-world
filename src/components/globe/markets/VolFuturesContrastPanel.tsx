@@ -1,6 +1,7 @@
 "use client";
 
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { useVolFuturesContrast } from "@/hooks/useVolFuturesContrast";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
@@ -25,6 +26,7 @@ import {
   type VolFuturesState,
 } from "@/lib/marketVolFuturesContrast";
 import { quoteAsOfLabel } from "@/lib/quoteFreshness";
+import type { QuoteStatus } from "@/lib/quoteStatus";
 import { formatTickerChangePercent, tickerChangeTone, tickerDisplayName } from "@/lib/stockTickers";
 
 /**
@@ -88,6 +90,16 @@ function AxisRow({ evaluation, lang }: { evaluation: VolFuturesAxisEvaluation; l
     evaluation.divergencePp == null
       ? "—"
       : `${evaluation.divergencePp > 0 ? "+" : ""}${evaluation.divergencePp.toFixed(1)}%p`;
+  // 선물 여러 개의 장 상태가 같으면 배지 하나로 합친다(다르면 각각 적는다)
+  const futuresStatuses: QuoteStatus[] = [];
+  const seenStatus = new Set<string>();
+  for (const quote of futures) {
+    if (!quote.status) continue;
+    const key = `${quote.status.kind}:${quote.status.asOf ?? ""}:${quote.status.delayMinutes ?? ""}`;
+    if (seenStatus.has(key)) continue;
+    seenStatus.add(key);
+    futuresStatuses.push(quote.status);
+  }
 
   return (
     <li
@@ -109,10 +121,18 @@ function AxisRow({ evaluation, lang }: { evaluation: VolFuturesAxisEvaluation; l
         >
           {volText}
         </span>
+        <QuoteStatusBadge status={vol.status} lang={lang} />
         <span className="font-mono text-micro leading-tight text-cv-termMuted">{en ? "vs" : "↔"}</span>
         <span data-volfut-futures className="min-w-0 font-mono text-micro leading-tight text-cv-termText2">
           {futuresText}
         </span>
+        {futuresStatuses.map((status) => (
+          <QuoteStatusBadge
+            key={`${status.kind}:${status.asOf ?? ""}:${status.delayMinutes ?? ""}`}
+            status={status}
+            lang={lang}
+          />
+        ))}
         <span
           data-volfut-state-label
           className="ml-auto shrink-0 rounded-[2px] border px-1.5 py-0.5 font-mono text-micro font-semibold leading-none"

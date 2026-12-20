@@ -169,4 +169,28 @@ describe("옵션 변동성 ↔ 선물 괴리 · 물리 신호 대조 카드", ()
     const headline = html.slice(start, html.indexOf("</p>", start));
     expect(headline).not.toMatch(/매수|매도|추천|전망|예측|오를|내릴/);
   });
+
+  it("장 상태 배지 — 주말이어도 선물이 거래 중이면 휴장으로 뭉개지 않고 15m 지연으로 적는다", () => {
+    const trading = [
+      ticker("^OVX", 6.4, { marketState: "CLOSED", exchangeDataDelayedBy: 15, quoteTime: "2026-12-18T21:00:00.000Z" }),
+      ticker("CL=F", 0.3, { marketState: "REGULAR", exchangeDataDelayedBy: 15, quoteTime: "2026-12-21T00:40:00.000Z" }),
+      ticker("BZ=F", -0.1, { marketState: "REGULAR", exchangeDataDelayedBy: 15, quoteTime: "2026-12-21T00:40:00.000Z" }),
+      ticker("^GVZ", 1.2, { marketState: "CLOSED", exchangeDataDelayedBy: 15, quoteTime: "2026-12-18T21:00:00.000Z" }),
+      ticker("GC=F", 0.2, { marketState: "REGULAR", exchangeDataDelayedBy: 15, quoteTime: "2026-12-21T00:40:00.000Z" }),
+      ticker("^VIX", -1.4, { marketState: "CLOSED", exchangeDataDelayedBy: 15, quoteTime: "2026-12-18T21:00:00.000Z" }),
+      ticker("ES=F", 0.4, { marketState: "REGULAR", exchangeDataDelayedBy: 15, quoteTime: "2026-12-21T00:40:00.000Z" }),
+      ticker("NQ=F", 0.5, { marketState: "REGULAR", exchangeDataDelayedBy: 15, quoteTime: "2026-12-21T00:40:00.000Z" }),
+    ];
+    const html = render(model(trading), "ko");
+    // 변동성 지수는 휴장, 선물은 거래 중(15m 지연)으로 갈린다
+    expect(html).toContain('data-quote-status="closed"');
+    expect(html).toContain('data-quote-status="delayed"');
+    expect(html).toContain("15m 지연");
+    expect(html).toContain("휴장 · 12/19 06:00");
+  });
+
+  it("장 상태 메타가 없는 시세에는 배지를 그리지 않는다", () => {
+    const html = render(model(), "ko");
+    expect(html).not.toContain("data-quote-status");
+  });
 });

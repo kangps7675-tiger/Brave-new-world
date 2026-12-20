@@ -30,6 +30,7 @@ import {
 } from "@/lib/orderbookChart";
 import type { PolymarketHistoryPoint, PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { PredictionLiquidityBadge } from "@/components/globe/polymarket/PredictionLiquidityBadge";
 
 /**
  * Polymarket 마켓 행을 펼치면 나오는 호가창 스타일 차트.
@@ -445,6 +446,8 @@ export function PolymarketOrderbookPanel({
           YES {currentProb == null ? "—" : pctLabel(currentProb)}
         </span>
       </div>
+      {/* 유동성 얇음 경고 + 24시간 거래대금·유동성 — 호가 깊이를 보고 판단하도록 */}
+      <PredictionLiquidityBadge market={market} en={en} showOkDetail className="mt-1" />
 
       <div className="mt-1.5" data-ob-book data-ob-book-state={hasBook ? "live" : yesBook.status}>
         <div className="flex items-baseline justify-between gap-2">

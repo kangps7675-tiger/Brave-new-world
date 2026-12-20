@@ -203,6 +203,41 @@ describe("AssetDetailCard — 개별 자산 상세 카드와 심층 보고서 �
     );
   }
 
+  it("현재 숫자가 실시간·지연·프리마켓·휴장 어느 값인지 상세 카드에 배지로 적는다", () => {
+    // 선물이 정규장 밖(프리마켓 시간대)에도 거래 중이면 휴장이 아니라 15분 지연이다
+    const futuresTrading = render({
+      row: ticker({ marketState: "PRE", exchangeDataDelayedBy: 15, quoteTime: "2026-12-19T12:05:00.000Z" }),
+    });
+    expect(futuresTrading).toContain('data-quote-status="delayed"');
+    expect(futuresTrading).toContain("15m 지연");
+    expect(futuresTrading).not.toContain("휴장");
+
+    // 주말 전면 휴장이면 마지막 체결 기준 시각을 붙인다
+    const closed = render({
+      row: ticker({ marketState: "CLOSED", exchangeDataDelayedBy: 15, quoteTime: "2026-12-18T21:00:00.000Z" }),
+    });
+    expect(closed).toContain('data-quote-status="closed"');
+    expect(closed).toContain("휴장 · 12/19 06:00 KST");
+
+    // 상장 종목 프리마켓
+    const pre = render({
+      row: ticker({ symbol: "NVDA", label: "NVIDIA", marketState: "PRE", exchangeDataDelayedBy: 15 }),
+    });
+    expect(pre).toContain('data-quote-status="pre"');
+    expect(pre).toContain("프리마켓");
+
+    // 크립토는 24시간 실시간
+    const live = render({
+      row: ticker({ symbol: "BTC-USD", label: "Bitcoin", marketState: "REGULAR", exchangeDataDelayedBy: 0 }),
+    });
+    expect(live).toContain('data-quote-status="live"');
+    expect(live).toContain("실시간");
+
+    // 메타가 없으면 배지를 지어내지 않는다
+    const noMeta = render();
+    expect(noMeta).not.toContain("data-quote-status");
+  });
+
   it("자산 이름·현재가·등락률과 큰 호가창 차트를 그린다", () => {
     const html = render();
     expect(html).toContain('data-asset-detail-card="CL=F"');

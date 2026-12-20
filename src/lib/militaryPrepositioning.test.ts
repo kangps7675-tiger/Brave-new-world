@@ -715,6 +715,30 @@ describe("militaryPrepositioning — 군사행동·침공 사전 준비 조건 �
     expect(conditionOf(below, "market-lead").observed).toBe(false);
   });
 
+  it("유동성이 얇은 마켓의 ±20%p 급변은 시장 선행 반응 트리거에서 빠진다", () => {
+    const base = fullSnapshot();
+    const noVol = [stock("^VIX", 1.2), stock("^OVX", -2.0)];
+    const thin = { ...polyMarket("tw-thin", "Will China blockade Taiwan in 2027?", 0.2), volume24h: 500, liquidity: 200 };
+    const onlyThin = taiwanRow({
+      ...base,
+      stocks: noVol,
+      polymarket: polymarketPayload([thin]),
+    });
+    const thinCond = conditionOf(onlyThin, "market-lead");
+    expect(thinCond.observed).toBe(false);
+    expect(thinCond.detailKo).toContain("유동성 확인 가능한 마켓 없음 · 유동성 얇아 제외 1개");
+
+    const mixed = taiwanRow({
+      ...base,
+      stocks: noVol,
+      polymarket: polymarketPayload([thin, polyMarket("tw-liquid", "Will China blockade Taiwan in 2027?", -0.06)]),
+    });
+    const mixedCond = conditionOf(mixed, "market-lead");
+    expect(mixedCond.observed).toBe(true);
+    expect(mixedCond.detailKo).toContain("24h 변동 마켓 1개 · 최대 6%p");
+    expect(mixedCond.detailKo).toContain("유동성 얇아 제외 1개");
+  });
+
   it("행정·외교·동원 공시 — Tier 3·루머·오래된 보도·일반 기사는 세지 않고, 절차성 연방관보 문서도 뺀다", () => {
     expect(isOfficialAdminText("US embassy urges citizens to leave Taiwan")).toBe(true);
     expect(isOfficialAdminText("대사관, 자국민 대피 권고")).toBe(true);
