@@ -745,6 +745,7 @@ const INTERACTIVE_LAYERS = [
   "allied-bloc-countries-fill",
   "axis-satellite-countries-fill",
   "axis-hub-countries-fill",
+  "swing-bloc-countries-fill",
   SAFECAST_CIRCLE_LAYER_ID,
   SAFECAST_LABEL_LAYER_ID,
 ] as const;
@@ -1434,6 +1435,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.alliedBlocCountriesGeoJson as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.alliedBlocCountriesGeoJson]);
+  const swingBlocCountriesGeoJson = useMemo(() => {
+    const raw = props.swingBlocCountriesGeoJson as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.swingBlocCountriesGeoJson]);
 
   /**
    * 진영 면이 붙거나 사라지면 야경 불빛 자리를 다시 맞춘다.
@@ -1443,6 +1448,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     axisSatelliteCountriesGeoJson.features.length > 0,
     axisHubCountriesGeoJson.features.length > 0,
     alliedBlocCountriesGeoJson.features.length > 0,
+    swingBlocCountriesGeoJson.features.length > 0,
   ].join("|");
   useEffect(() => {
     if (!mapLoaded) return;
@@ -3199,6 +3205,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
       for (const feature of features) {
         const layerId = feature.layer?.id;
+        // 진영 국토 면(서방/반서방 · 스윙·BRICS+)은 index가 없다 — properties(iso·bloc)로 직접 판정한다
+        if (layerId && isBlocCountryFillLayerId(layerId)) {
+          const blocItem = blocFeatureFromMapProps(layerId, feature.properties);
+          if (blocItem) {
+            onPolygonClick?.(blocItem);
+            return;
+          }
+          continue;
+        }
         const index = feature.properties?.index;
         if (layerId == null || index == null) continue;
         const item = resolveFeature(layerId, Number(index));
@@ -4149,6 +4164,50 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   1.3,
                 ],
                 "line-opacity": blocOutlineOpacity(0.85),
+              }}
+            />
+          </Source>
+        ) : null}
+
+        {/* 진영 모드 ② 스윙 및 브릭스 — 앰버·골드 국토 면(서방/반서방 색과 분리) */}
+        {swingBlocCountriesGeoJson.features.length > 0 ? (
+          <Source
+            id="swing-bloc-countries-source"
+            type="geojson"
+            data={swingBlocCountriesGeoJson}
+            tolerance={0}
+            buffer={64}
+          >
+            <Layer
+              id="swing-bloc-countries-fill"
+              type="fill"
+              paint={{
+                "fill-color": ["coalesce", ["get", "fill"], "#f59e0b"],
+                "fill-opacity": blocFillOpacity(0.2),
+                "fill-antialias": true,
+              }}
+            />
+            <Layer
+              id="swing-bloc-countries-outline"
+              type="line"
+              layout={{
+                "line-join": "round",
+                "line-cap": "round",
+              }}
+              paint={{
+                "line-color": ["coalesce", ["get", "stroke"], "rgba(245,158,11,0.92)"],
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  2,
+                  0.6,
+                  6,
+                  1.0,
+                  10,
+                  1.4,
+                ],
+                "line-opacity": blocOutlineOpacity(0.9),
               }}
             />
           </Source>

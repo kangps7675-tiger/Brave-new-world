@@ -378,8 +378,12 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "CRINK-aligned partner / spoke countries — same red family as hubs, painted lighter to mark the spoke tier.",
   },
   "allied-blocs": {
-    ko: "NATO·AUKUS·QUAD·CRINK 등 진영을 나라 면으로 칠한 배경입니다. Natural Earth 국경을 쓰며 정밀 영유권 주장이 아닙니다.",
-    en: "Alliance/camp country fills (NATO, AUKUS, QUAD, CRINK, etc.) on Natural Earth borders — not a legal boundary claim.",
+    ko: "진영 모드 ① 서방 / 반서방 — 대항 구도입니다. NATO·AUKUS·QUAD·미국 동맹과 CRINK 반서방이 정면으로 맞서고 억제하는 구도를 나라 면으로 칠합니다. Natural Earth 국경을 쓰며 정밀 영유권 주장이 아닙니다.",
+    en: "Faction mode ① West / Anti-West — adversarial blocs: NATO, AUKUS, QUAD and US treaty allies against CRINK. Painted on Natural Earth borders — not a legal boundary claim.",
+  },
+  "swing-blocs": {
+    ko: "진영 모드 ② 스윙 및 브릭스 — 대항 구도가 아니라 실리·줄타기 한 묶음입니다. 인도·사우디아라비아·UAE·튀르키예·브라질·인도네시아·남아공·이집트가 제재 우회·결제 통화·해협·원자재·양다리 방산으로 캐스팅보트를 쥡니다. 앰버/골드 국토 면은 어느 진영에도 속하지 않는다는 표시입니다.",
+    en: "Faction mode ② Swing · BRICS+ — not an adversarial bloc but one hedging basket: India, Saudi Arabia, the UAE, Türkiye, Brazil, Indonesia, South Africa and Egypt hold swing votes through sanctions workarounds, payment currencies, chokepoints, resources and two-way defence ties. Amber/gold fill means it belongs to neither adversarial camp.",
   },
   "island-chains": {
     ko: "중국 도련선과 미국 인도·태평양 방어선·대만 화약고를 선으로 그린 대치 구도입니다. 공식 경계가 아닙니다.",
@@ -475,6 +479,7 @@ export function withLayerExplain(
       next = { ...next, body: explain };
     } else if (
       (layerId === "allied-blocs" ||
+        layerId === "swing-blocs" ||
         layerId === "axis-hub" ||
         layerId === "axis-satellite") &&
       !bodyTrim.includes(explain.slice(0, 12))

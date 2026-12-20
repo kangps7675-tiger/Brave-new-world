@@ -15,6 +15,7 @@ import { LAYER_PANEL_MODE_ONLY } from "@/lib/layerPanel/modeVisibility";
 import { CRINK_INFRA_LAYERS, isAnyCrinkInfraEnabled } from "@/lib/crinkInfraCatalog";
 import type { CrinkInfraCategory } from "@/lib/crinkInfraLayers";
 import { type LabelLanguage, type LayerPrefs } from "@/lib/layerPrefs";
+import { FACTION_MODE_META, factionModeOptions, type FactionMode } from "@/lib/factionModes";
 import { militaryBaseForceId, type MilitaryBaseForceId } from "@/lib/militaryBaseForces";
 import { describeFeedMeta } from "@/lib/feedFreshness";
 import type { VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
@@ -287,6 +288,9 @@ export type UseLayerPanelCategoriesArgs = {
   setShowMilitaryBases: (v: boolean) => void;
   setShowAlliedBlocs: (v: boolean) => void;
   setShowFactionColors: (v: boolean) => void;
+  /** 진영 모드 — ① west 서방/반서방(대항 구도) / ② swing 스윙·BRICS+(실리 한 묶음) */
+  factionMode: FactionMode;
+  setFactionMode: (mode: FactionMode) => void;
   showCstoBloc: boolean;
   setShowCstoBloc: (v: boolean) => void;
   setShowRokMilitaryBases: (v: boolean) => void;
@@ -587,6 +591,8 @@ export function useLayerPanelCategories({
   setShowMilitaryBases,
   setShowAlliedBlocs,
   setShowFactionColors,
+  factionMode,
+  setFactionMode,
   setShowCstoBloc,
   setShowRokMilitaryBases,
   setShowJapanMilitaryBases,
@@ -2225,7 +2231,7 @@ export function useLayerPanelCategories({
             id: "faction-colors",
             label: "진영색",
             detail: layerPrefs.showFactionColors
-              ? "진영별 영토 음영을 보입니다 (전선은 따로)"
+              ? "진영 모드 2분리(① 서방/반서방 ↔ ② 스윙·BRICS+) 영토 음영 (전선은 따로)"
               : "꺼짐 · 진영 음영을 숨김 (전선은 따로 켜짐)",
             checked: layerPrefs.showFactionColors,
             onChange: setShowFactionColors,
@@ -2234,12 +2240,22 @@ export function useLayerPanelCategories({
           },
           {
             id: "allied-blocs",
-            label: "진영 블록 (NATO·AUKUS·QUAD·CRINK·양자동맹)",
-            detail: layerPrefs.showAlliedBlocs
-              ? "국가별 진영 소속 음영 (조약·통칭 기반, 한국·일본·필리핀·태국·카타르·바레인 포함)"
-              : "꺼짐 · NATO·AUKUS·QUAD·CRINK 국가 음영",
-            checked: layerPrefs.showAlliedBlocs,
-            onChange: setShowAlliedBlocs,
+            label: "① 서방 / 반서방 — 대항 구도 (NATO·AUKUS·QUAD·CRINK)",
+            detail:
+              factionMode !== "west"
+                ? "꺼짐 — 지금은 ② 스윙 및 브릭스 모드 (누르면 서방/반서방으로 전환)"
+                : layerPrefs.showAlliedBlocs
+                  ? "NATO·AUKUS·QUAD·동맹 vs CRINK 반서방 정면 충돌·억제 음영 (한국·일본·필리핀·태국·카타르·바레인 포함)"
+                  : "꺼짐 · NATO·AUKUS·QUAD·CRINK 국가 음영",
+            checked: layerPrefs.showAlliedBlocs && factionMode === "west",
+            onChange: (checked) => {
+              if (checked) {
+                if (factionMode !== "west") setFactionMode("west");
+                setShowAlliedBlocs(true);
+              } else {
+                setShowAlliedBlocs(false);
+              }
+            },
             accent: "blue",
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
@@ -2255,6 +2271,25 @@ export function useLayerPanelCategories({
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {
+            id: "swing-blocs",
+            label: "② 스윙 및 브릭스 — 실리 한 묶음 (인도·사우디·UAE·튀르키예·브라질·인도네시아·남아공·이집트)",
+            detail:
+              factionMode === "swing"
+                ? "앰버·골드 국토 — 제재 우회·결제 통화·해협·원자재·양다리 방산 캐스팅보트 (호버·클릭 카드)"
+                : "꺼짐 — 누르면 서방/반서방 대신 스윙·BRICS+ 모드로 전환",
+            checked: factionMode === "swing" && layerPrefs.showFactionColors,
+            onChange: (checked) => {
+              if (checked) {
+                setFactionMode("swing");
+                if (!layerPrefs.showFactionColors) setShowFactionColors(true);
+              } else if (factionMode === "swing") {
+                setFactionMode("west");
+              }
+            },
+            accent: "amber",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
             id: "refugee",
             label: "난민 캠프",
             detail: showRefugeeCamps ? "난민 수용 시설" : "꺼짐",
@@ -2266,6 +2301,45 @@ export function useLayerPanelCategories({
         ],
         footer: (
           <>
+            <div data-faction-mode-panel className="mb-2 space-y-1">
+              <div
+                role="group"
+                aria-label={labelLanguage === "en" ? "Faction mode" : "진영 모드"}
+                className="grid grid-cols-2 gap-1"
+              >
+                {factionModeOptions().map((option) => {
+                  const active = factionMode === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      data-faction-mode-panel-button={option.id}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (active) return;
+                        setFactionMode(option.id);
+                        if (!layerPrefs.showFactionColors) setShowFactionColors(true);
+                      }}
+                      className={`rounded-[2px] border px-2 py-1 text-left font-mono text-micro leading-snug transition ${
+                        active
+                          ? option.id === "swing"
+                            ? "border-amber-400/70 bg-amber-500/20 text-amber-200"
+                            : "border-cv-amber/60 bg-cv-amber/15 text-cv-amberText"
+                          : "border-cv-termLine bg-cv-termBg text-cv-termMuted hover:text-cv-termText"
+                      }`}
+                    >
+                      {active ? "● " : "○ "}
+                      {labelLanguage === "en" ? option.en : option.ko}
+                    </button>
+                  );
+                })}
+              </div>
+              <p data-faction-mode-panel-legend className="text-xs leading-snug text-cv-text3">
+                {labelLanguage === "en"
+                  ? FACTION_MODE_META[factionMode].legendEn
+                  : FACTION_MODE_META[factionMode].legendKo}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => startTransition(() => void refreshMilAircraft())}

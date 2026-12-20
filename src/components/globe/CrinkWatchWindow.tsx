@@ -69,6 +69,13 @@ import {
   type CrinkStatus,
 } from "@/lib/crinkWatch";
 import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
+import {
+  SWING_BLOC_COUNTRIES,
+  SWING_BLOC_DISCLAIMER,
+  SWING_BLOC_MODE_LABEL,
+  type SwingBlocCountry,
+  type SwingBlocSourceKind,
+} from "@/data/swingBlocs";
 import { PreConflictRadar } from "./PreConflictRadar";
 import { AllianceGreyzoneStrip } from "./AllianceGreyzoneStrip";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
@@ -112,7 +119,7 @@ const STATUS_COLOR: Record<CrinkStatus, string> = {
   unknown: TERM.slate,
 };
 
-type CrinkTab = "summary" | CrinkCountryId | "diplomacy" | "nuclear";
+type CrinkTab = "summary" | CrinkCountryId | "diplomacy" | "nuclear" | "swing";
 
 type CrinkFocus =
   | { kind: "card"; id: string }
@@ -132,6 +139,8 @@ export type CrinkWatchWindowProps = {
   /** 같은 스트립의 관련 Kalshi 마켓 링크용 — 보유 시에만 */
   kalshiMarkets?: readonly KalshiMarket[] | null;
   now?: number;
+  /** 처음 열 때 보여 줄 탭 — 기본은 4국 요약("summary"). 딥링크·시험에서 「swing」 등으로 바로 열 수 있다 */
+  initialTab?: CrinkTab;
   onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
   onShowRange?: (request: CrinkRangeRequest) => void;
   onOpenDeepReport?: (issueId: string) => void;
@@ -1081,6 +1090,148 @@ function OpsWatchBlock({ scope, en, onShowOnGlobe }: { scope: "all" | CrinkCount
   );
 }
 
+const SWING_SOURCE_KIND_LABEL: Record<SwingBlocSourceKind, { ko: string; en: string }> = {
+  official: { ko: "공식", en: "Official" },
+  primary: { ko: "1차", en: "Primary" },
+  reliable: { ko: "신뢰", en: "Reliable" },
+};
+
+/**
+ * 상황실 ⑤ 스윙 · BRICS+ 핵심국 — 나라별 심층 OSINT 카드.
+ * 기존 CRINK/서방 탭과 섞지 않고, 제재 우회·결제 통화, 양다리 방산, 해협·원자재 지렛대,
+ * 핵심 수치, 연관 참고 심볼, 확인된 출처를 한 나라씩 따로 적는다.
+ */
+function SwingBlocDeepCard({
+  country,
+  en,
+  onFlyTo,
+}: {
+  country: SwingBlocCountry;
+  en: boolean;
+  onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
+}) {
+  const sections: Array<{ id: string; title: string; items: Array<{ ko: string; en: string }>; color: string }> = [
+    { id: "stance", title: en ? "Identity · official stance" : "정체성 · 공식 입장", items: country.deep.stance, color: TERM.cyan },
+    { id: "sanctions", title: en ? "Sanctions participation · payment-currency workarounds" : "제재 참여/우회 · 결제 통화·이중용도 통제", items: country.deep.sanctions, color: TERM.amber },
+    { id: "defense", title: en ? "Two-way defence & security cross-deals" : "양다리 방산 · 안보 교차 거래", items: country.deep.defense, color: TERM.green },
+    { id: "leverage", title: en ? "Chokepoint · resource · supply-chain leverage" : "해협 · 원자재 · 공급망 지렛대", items: country.deep.leverage, color: TERM.cyan },
+  ];
+  return (
+    <article data-crink-swing-deep={country.id} className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">
+      <header className="flex flex-wrap items-start gap-2 border-b border-cv-termLine pb-2">
+        <span aria-hidden className="text-body leading-none">
+          {country.flag}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-caption font-semibold text-cv-termText">
+            {en ? country.nameEn : country.nameKo}
+            <span className="ml-2 font-mono text-micro font-normal text-cv-termMuted">
+              {country.iso} · {en ? country.hubEn : country.hubKo}
+            </span>
+          </h3>
+          <p className="mt-0.5 font-mono text-micro text-amber-200/90">
+            {(en ? country.tagsEn : country.tagsKo).join(" · ")}
+          </p>
+        </div>
+        <button
+          type="button"
+          data-crink-swing-globe={country.id}
+          onClick={() => onFlyTo?.(country.lat, country.lng, 0.65)}
+          className={FOCUSABLE_BTN}
+        >
+          ⌖ {en ? "View on globe" : "지구본에서 보기"}
+        </button>
+      </header>
+
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        {sections.map((section) => (
+          <section
+            key={section.id}
+            data-crink-swing-section={section.id}
+            className="min-w-0 border-l-2 pl-2.5"
+            style={{ borderColor: section.color }}
+          >
+            <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: section.color }}>
+              {section.title}
+            </h4>
+            <ul className="mt-1 space-y-1.5">
+              {section.items.map((item, index) => (
+                <li key={index} className="flex gap-1.5 text-micro leading-relaxed text-cv-termText2">
+                  <span aria-hidden style={{ color: section.color }}>
+                    ▪
+                  </span>
+                  <span className="min-w-0">{en ? item.en : item.ko}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <dl
+        data-crink-swing-facts={country.id}
+        className="mt-3 grid gap-x-3 gap-y-1.5 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 sm:grid-cols-2"
+      >
+        {country.facts.map((fact) => (
+          <div key={fact.labelKo} className="min-w-0">
+            <dt className="font-mono text-micro text-cv-termMuted">{en ? fact.labelEn : fact.labelKo}</dt>
+            <dd className="text-micro leading-snug text-cv-termText">{en ? fact.valueEn : fact.valueKo}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div
+        data-crink-swing-symbols={country.id}
+        className="mt-3 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5"
+      >
+        <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+          {en ? "Reference market symbols" : "연관 시장 참고 심볼"}
+        </h4>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {country.symbols.map((symbol) => (
+            <span
+              key={symbol.symbol}
+              className="inline-flex items-baseline gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro text-cv-termText2"
+            >
+              <span className="font-semibold text-cv-amberText">{symbol.symbol}</span>
+              <span className="text-cv-termMuted">{en ? symbol.labelEn : symbol.labelKo}</span>
+            </span>
+          ))}
+        </div>
+        <p className="mt-1.5 font-mono text-micro leading-relaxed text-cv-termMuted">
+          {en
+            ? "Reference only — not buy/sell advice or a recommendation."
+            : "참고용 — 매수·매도 의견이나 추천이 아닙니다."}
+        </p>
+      </div>
+
+      <div data-crink-swing-sources={country.id} className="mt-3">
+        <h4 className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.green }}>
+          {en ? `Verified sources · ${country.sources.length}` : `확인된 출처 · ${country.sources.length}`}{" "}
+          <span className="text-cv-termMuted">· {en ? "as of" : "기준"} {country.asOf}</span>
+        </h4>
+        <ul className="mt-1 space-y-1">
+          {country.sources.map((source) => (
+            <li key={source.url} className="flex items-start gap-2 text-micro leading-snug">
+              <span className="mt-0.5 shrink-0 rounded-[1px] border border-cv-termLine px-1 font-mono text-micro text-cv-termMuted">
+                {en ? SWING_SOURCE_KIND_LABEL[source.kind].en : SWING_SOURCE_KIND_LABEL[source.kind].ko}
+              </span>
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 break-words text-cv-termText2 underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+              >
+                {en ? source.labelEn : source.labelKo} ↗
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
+  );
+}
+
 export function CrinkWatchWindow({
   open,
   onClose,
@@ -1090,6 +1241,7 @@ export function CrinkWatchWindow({
   polymarketMarkets,
   kalshiMarkets,
   now,
+  initialTab,
   onFlyTo,
   onShowRange,
   onOpenDeepReport,
@@ -1097,7 +1249,7 @@ export function CrinkWatchWindow({
   onOpenMarkets,
 }: CrinkWatchWindowProps) {
   const en = lang === "en";
-  const [tab, setTab] = useState<CrinkTab>("summary");
+  const [tab, setTab] = useState<CrinkTab>(initialTab ?? "summary");
   const [focus, setFocus] = useState<CrinkFocus | null>(null);
   const [atlasFilter, setAtlasFilter] = useState<"all" | "sites" | "cyber" | "sanctions">("all");
   const [diplomacyAsset, setDiplomacyAsset] = useState<CrinkAssetId | null>(null);
@@ -1225,6 +1377,7 @@ export function CrinkWatchWindow({
     })),
     { id: "diplomacy", label: en ? "Diplomacy · realignment · talks" : "외교 · 이합집산 · 협상 채널", emoji: CRINK_TAB_GLYPH.diplomacy },
     { id: "nuclear", label: en ? "Nuclear · quakes · sabotage · missile ranges" : "핵 · 인공지진 · 사보타주 · 미사일 사거리", emoji: CRINK_TAB_GLYPH.nuclear },
+    { id: "swing", label: en ? "Swing · BRICS+ core (deep OSINT)" : "스윙 · BRICS+ 핵심국 (심층 OSINT)", emoji: "⚖️" },
   ];
 
   /* ── 상세 집중 뷰 ──────────────────────────────────────── */
@@ -2570,6 +2723,72 @@ export function CrinkWatchWindow({
     );
   }
 
+  /* ── ⑤ 스윙 · BRICS+ 핵심국 (심층 OSINT) ─────────────────── */
+  function renderSwing() {
+    return (
+      <div data-crink-tab-panel="swing" className="p-3">
+        <section
+          data-crink-swing-notice
+          className="mb-3 rounded-[2px] border border-amber-400/40 bg-amber-500/10 p-3"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-[2px] border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-micro font-semibold text-amber-200">
+              {en ? `⑤ ${SWING_BLOC_MODE_LABEL.en} — HEDGING BASKET` : `⑤ ${SWING_BLOC_MODE_LABEL.ko} — 실리 한 묶음`}
+            </span>
+            <span className="font-mono text-micro text-cv-termMuted">
+              {en ? "A separate axis from the West / Anti-West adversarial bloc" : "서방 / 반서방 대항 구도와 분리된 별도 축"}
+            </span>
+          </div>
+          <p className="mt-1.5 text-meta leading-relaxed text-cv-termText2">
+            {en ? SWING_BLOC_DISCLAIMER.en : SWING_BLOC_DISCLAIMER.ko}
+          </p>
+        </section>
+
+        <section className="mb-4" data-crink-swing-cards>
+          <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+            {en ? "Country cards · click to fly to the globe" : "국가 카드 · 누르면 지구본 거점으로 이동"}
+          </h3>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {SWING_BLOC_COUNTRIES.map((country) => (
+              <button
+                key={country.id}
+                type="button"
+                data-crink-swing-card={country.id}
+                onClick={() => onFlyTo?.(country.lat, country.lng, 0.65)}
+                className="group min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 text-left transition hover:border-amber-400/70 hover:bg-cv-termRaised focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+              >
+                <div className="flex items-center gap-2">
+                  <span aria-hidden className="text-body leading-none">
+                    {country.flag}
+                  </span>
+                  <span className="truncate text-caption font-semibold text-cv-termText">
+                    {en ? country.nameEn : country.nameKo}
+                  </span>
+                  <span className="ml-auto font-mono text-micro text-cv-termMuted">{country.iso}</span>
+                </div>
+                <p className="mt-1 font-mono text-micro text-amber-200/90">
+                  {(en ? country.tagsEn : country.tagsKo).slice(0, 3).join(" · ")}
+                </p>
+                <p className="mt-1 line-clamp-2 text-meta leading-snug text-cv-termText2">
+                  {en ? country.deep.stance[0]?.en : country.deep.stance[0]?.ko}
+                </p>
+                <p className="mt-1.5 font-mono text-micro text-cv-termMuted">
+                  {en ? "Click → fly to hub" : "누르면 거점으로 이동"} · {en ? country.hubEn : country.hubKo}
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section data-crink-swing-deep-list className="space-y-4">
+          {SWING_BLOC_COUNTRIES.map((country) => (
+            <SwingBlocDeepCard key={country.id} country={country} en={en} onFlyTo={onFlyTo} />
+          ))}
+        </section>
+      </div>
+    );
+  }
+
   let body: ReactNode;
   if (focus?.kind === "card") {
     const found = board.cards.find((v) => v.card.id === focus.id);
@@ -2580,6 +2799,7 @@ export function CrinkWatchWindow({
   } else if (tab === "summary") body = renderSummary();
   else if (tab === "diplomacy") body = renderDiplomacy();
   else if (tab === "nuclear") body = renderNuclear();
+  else if (tab === "swing") body = renderSwing();
   else body = renderCountry(tab);
 
   const content = (

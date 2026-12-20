@@ -110,6 +110,8 @@ import {
   alliedBlocMeaning,
   axisHubDisplayName,
 } from "@/lib/blocCountryHover";
+import { buildSwingBlocHoverCard } from "@/lib/swingBlocCard";
+import { SWING_BLOC_MODE_LABEL, swingBlocCountryByIso } from "@/data/swingBlocs";
 
 export interface HoverCardParams {
   hoveredCarrier: UsCarrier | null;
@@ -178,6 +180,7 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
     const pl = String(params.hoveredPolygon.polygonLayer ?? "");
     // 국가 영토(country)는 호버 대상이 아니다 — 설명 카드가 지도를 가려서 뺐다(2026-12-19).
     if (pl === "allied-bloc") return "allied-blocs";
+    if (pl === "swing-bloc") return "swing-blocs";
     if (pl === "axis-hub") return "axis-hub";
     if (pl === "axis-satellite") return "axis-satellite";
     if (pl.includes("ukmto")) return "ukmto-incidents";
@@ -776,6 +779,22 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
           .filter(Boolean)
           .join(" · ") || undefined,
         body: alliedBlocMeaning(hoveredPolygon.bloc, lang),
+        hint: HOVER.hintDetail(lang),
+      };
+    }
+    if (hoveredPolygon.polygonLayer === "swing-bloc") {
+      const country = swingBlocCountryByIso(hoveredPolygon.iso);
+      if (country) return buildSwingBlocHoverCard(country, lang);
+      return {
+        kind: "polygon",
+        title: hoveredPolygon.name,
+        detail: lang === "en" ? SWING_BLOC_MODE_LABEL.en : SWING_BLOC_MODE_LABEL.ko,
+        badge: lang === "en" ? "Swing · BRICS+ · hedging basket" : "스윙 · BRICS+ · 실리 한 묶음",
+        meta: hoveredPolygon.iso,
+        body:
+          lang === "en"
+            ? "Amber fill marks a Swing · BRICS+ country — a hedging basket separate from the adversarial West / Anti-West mode."
+            : "앰버 채움은 서방 / 반서방 대항 구도와 다른 「스윙 및 브릭스」 한 묶음(실리·줄타기)임을 표시합니다.",
         hint: HOVER.hintDetail(lang),
       };
     }

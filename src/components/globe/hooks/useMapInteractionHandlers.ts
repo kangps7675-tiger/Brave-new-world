@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo } from "react";
+import { swingBlocCountryByIso } from "@/data/swingBlocs";
 import { useStableCallback } from "@/lib/useStableCallback";
 import { buildExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
 import { type AirRaidFocusTarget } from "@/components/TzevaAdomPanel";
@@ -99,6 +100,7 @@ export type UseMapInteractionHandlersOptions = Pick<
   | "flyThenOpen"
   | "openEnergyAnomalyDetail"
   | "openNavalActivityDetail"
+  | "openSwingBlocDetail"
 > & {
   isConflictViewer: boolean;
   /** 최신 레이어 prefs — 공습 사이렌 조건 판정용 */
@@ -203,6 +205,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     flyThenOpen,
     openEnergyAnomalyDetail,
     openNavalActivityDetail,
+    openSwingBlocDetail,
   } = opts;
 
   /** 군사훈련 통제구역 — 항해경보 스냅샷에서 군사성 경보만 골라 묶은 것 */
@@ -409,6 +412,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         flyThenOpen,
         openEnergyAnomalyDetail,
         openNavalActivityDetail,
+        openSwingBlocDetail,
       }),
     [
       activeFrictionEpisode,
@@ -438,6 +442,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       flyThenOpen,
       openEnergyAnomalyDetail,
       openNavalActivityDetail,
+      openSwingBlocDetail,
     ],
   );
 
@@ -691,6 +696,18 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     ) {
       openSelection({ kind: "ukraine-control", item: feature });
       flyTo(feature.center.lat, feature.center.lng, 0.72);
+      return;
+    }
+
+    if (feature.polygonLayer === "swing-bloc") {
+      // 스윙 · BRICS+ 국토 — 거점으로 날아간 뒤 양피지 상세 카드(공식 입장·제재·지렛대·심볼·출처)
+      skipNextGlobeClickRef.current = true;
+      const country = swingBlocCountryByIso(feature.iso);
+      if (country && openSwingBlocDetail) {
+        openSwingBlocDetail(country);
+        return;
+      }
+      if (country) flyTo(country.lat, country.lng, 0.7);
       return;
     }
 

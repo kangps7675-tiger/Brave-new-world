@@ -32,6 +32,9 @@ import type { BgpAnomalyKind, BgpCountrySnapshot } from "@/lib/bgpRouting";
 
 export type MapCardDetailRow = { label: string; value: string };
 
+/** 확인된 출처 링크 한 건 — 여러 출처를 한 카드에 싣는 카드(스윙·BRICS+ 등)용 */
+export type MapCardLink = { label: string; url: string };
+
 export type MapCardDetail = {
   /** 같은 카드를 다시 눌렀을 때를 가르는 키 */
   id: string;
@@ -47,6 +50,8 @@ export type MapCardDetail = {
   /** 원문 링크 — 없으면 버튼도 없다 */
   sourceLabel?: string | null;
   sourceUrl?: string | null;
+  /** 출처가 여러 건일 때의 링크 목록 — 있으면 단일 원문 버튼 대신 이 목록을 그린다 */
+  links?: MapCardLink[];
   lat: number;
   lng: number;
 };

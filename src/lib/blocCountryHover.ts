@@ -31,6 +31,7 @@ export const BLOC_COUNTRY_FILL_LAYER_IDS = [
   "allied-bloc-countries-fill",
   "axis-satellite-countries-fill",
   "axis-hub-countries-fill",
+  "swing-bloc-countries-fill",
 ] as const;
 
 export type BlocCountryFillLayerId = (typeof BLOC_COUNTRY_FILL_LAYER_IDS)[number];
@@ -75,6 +76,15 @@ export function blocFeatureFromMapProps(
     if (!iso) return null;
     return {
       polygonLayer: "axis-satellite",
+      name,
+      iso,
+    };
+  }
+
+  if (layerId === "swing-bloc-countries-fill") {
+    if (!iso) return null;
+    return {
+      polygonLayer: "swing-bloc",
       name,
       iso,
     };
