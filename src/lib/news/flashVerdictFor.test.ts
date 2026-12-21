@@ -66,12 +66,44 @@ describe("한국어 화면의 속보 — 매칭 글에 원문 영어가 함께 �
     expect(v.docs.map((d) => d.id)).toEqual(["doc-hormuz"]);
   });
 
-  it("번역문만 넘기면 같은 사안의 문서도 붙지 않는다(원인 재현)", () => {
+  it("원문 영어가 없어도 한-영 브릿지로 같은 사안의 문서가 붙는다", () => {
     const item = stackItemFromNewsItem(news(), true)!;
     const koreanOnly = { ...item, titleEn: undefined, detailEn: undefined };
-    // 한국어 제목에는 영어 핵심어가 없어 문서와 맞물릴 낱말이 없다 — 빈 자리로 남는다
+    // 원본 `coreTerms`는 여전히 영어 낱말만 센다 — 브릿지는 매칭 글 쪽에서 토큰을 보탠다
     expect([...coreTerms(koreanOnly.title)]).toEqual([]);
-    expect(flashVerdictFor(koreanOnly, [], [HORMUZ_DOC]).docs).toEqual([]);
+    const v = flashVerdictFor(koreanOnly, [], [HORMUZ_DOC]);
+    expect(v.docs.map((d) => d.id)).toEqual(["doc-hormuz"]);
+    // 보탠 토큰은 핵심 지명·해협·선박·나포 낱말이다
+    expect(v.text).toContain("hormuz");
+    expect(v.text).toContain("tanker");
+    expect(v.text).toContain("strait");
+  });
+
+  it("한국어 단신이라도 지역·전선이 다른 문서는 붙지 않는다", () => {
+    const item = stackItemFromNewsItem(news(), true)!;
+    const koreanOnly = { ...item, titleEn: undefined, detailEn: undefined };
+    const odesa: OfficialDocMeta = {
+      ...HORMUZ_DOC,
+      id: "doc-odesa",
+      title: "Missile strike damaged tanker insurance market at Odesa port",
+      sourceUrl: "https://mfa.ir/odesa",
+    };
+    // 한국어 글에 이란·호르무즈가 있어도 우크라이나 전선 문서는 막힌다(`regionMismatch`)
+    expect(flashVerdictFor(koreanOnly, [], [odesa]).docs).toEqual([]);
+  });
+
+  it("한국어 단신에 맞는 핵심어가 없으면 빈 자리로 남는다", () => {
+    const item = stackItemFromNewsItem(news(), true)!;
+    const unrelated = {
+      ...item,
+      title: "제주 시내 버스 노선이 새로 바뀌었다",
+      detail: "",
+      titleEn: undefined,
+      detailEn: undefined,
+      liveua: undefined,
+      url: undefined,
+    };
+    expect(flashVerdictFor(unrelated, [], [HORMUZ_DOC]).docs).toEqual([]);
   });
 
   it("같은 사건을 다룬 기사의 영어 제목도 매칭 글에 들어간다", () => {

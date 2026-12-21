@@ -1329,6 +1329,10 @@ export type GridAxisInput = {
   bgpRouting?: BgpRoutingPayload | null;
   /** 사건 좌표가 속한 나라 ISO2 — 없으면 좌표 거리로만 본다 */
   countryIso2?: string | null;
+  /** 좌표 없는 사건(제재·거시·사이버)에서 사건 글이 가리킨 나라들 — 하나라도 감시 대상이면 본다 */
+  countryIso2s?: readonly string[] | null;
+  /** 좌표 없이 나라 코드만으로 감시 대상과 맞출지. 기본은 거짓(기존 호출 규칙 유지) */
+  allowCoordinateFree?: boolean;
 };
 
 function powerMarketLine(market: PowerGridMarket, lang: CrossLang): { text: string; raw: string } {
@@ -1380,20 +1384,23 @@ export function gridAxis(
       en: "Power grid and BGP data did not load.",
     });
   }
-  if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
+  const isoList = new Set<string>();
+  for (const code of inputs?.countryIso2s ?? []) if (code) isoList.add(code.toUpperCase());
+  if (inputs?.countryIso2) isoList.add(inputs.countryIso2.toUpperCase());
+  const hasPoint = Number.isFinite(item.lat) && Number.isFinite(item.lng);
+  if (!hasPoint && !(inputs?.allowCoordinateFree && isoList.size > 0)) {
     return axis("grid", "unknown", {
       ko: "사건 좌표가 없어 전력·BGP 감시 지역과 맞추지 못했습니다.",
       en: "No event coordinates, so the grid/BGP watch region could not be matched.",
     });
   }
-  const iso2 = inputs?.countryIso2?.toUpperCase() ?? null;
   const powerCover = Object.keys(POWER_MARKET_ANCHOR).filter((id) => {
-    if (iso2) return POWER_MARKET_ISO2[id] === iso2;
+    if (isoList.size > 0) return isoList.has(POWER_MARKET_ISO2[id]!);
     const anchor = POWER_MARKET_ANCHOR[id]!;
     return haversineKm(item.lat, item.lng, anchor.lat, anchor.lng) <= GRID_COORD_RADIUS_KM;
   });
   const bgpCover = BGP_COUNTRIES.filter((country) => {
-    if (iso2) return country.code === iso2;
+    if (isoList.size > 0) return isoList.has(country.code);
     return haversineKm(item.lat, item.lng, country.lat, country.lng) <= GRID_COORD_RADIUS_KM;
   }).map((country) => country.code);
   if (powerCover.length === 0 && bgpCover.length === 0) {
@@ -1501,19 +1508,19 @@ export type FilingsSnapshot = {
   euGas?: EuGasStoragePayload | null;
 };
 
-const DEFENSE_TOPIC =
+export const DEFENSE_TOPIC =
   /\b(?:arms?|weapons?|defen[cs]e|munitions?|missiles?|artillery|howitzers?|ammunition|airstrikes?|fighters?|warships?|submarines?|tanks?|himars|patriot|nasams|tomahawk|f-?16|f-?35|dsca)\b|무기|방산|군수|탄약|미사일|방공|전투기|함정|잠수함|포병|장갑차|전차/i;
-const ENERGY_TOPIC =
+export const ENERGY_TOPIC =
   /\b(?:energy|oil|gas|natural gas|lng|refiner(?:y|ies)|pipeline|power plant|electricity|power grid|crude|petroleum|opec|storage)\b|에너지|가스|천연가스|원유|석유|정유|전력망|발전소|원전|송유관|가스관/i;
-const SANCTIONS_TOPIC =
+export const SANCTIONS_TOPIC =
   /\b(?:sanctions?|export controls?|embargo|blacklist|entity list|tariffs?)\b|제재|수출\s*통제|금수|블랙리스트/i;
-const MACRO_TOPIC =
+export const MACRO_TOPIC =
   /\b(?:interest rates?|rate (?:cut|hike|decision)|central bank|federal reserve|fomc|ecb|boj|inflation|monetary policy|gdp|recession|treasury|yield|currenc(?:y|ies)|dollar|exchange rate)\b|금리|기준금리|연준|중앙은행|물가|인플레이션|통화정책|국채|환율|경기침체|달러/i;
 
-const EUROZONE = new Set([
+export const EUROZONE = new Set([
   "AT", "BE", "CY", "DE", "EE", "ES", "FI", "FR", "GR", "HR", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PT", "SI", "SK",
 ]);
-const EU_MEMBERS = new Set([
+export const EU_MEMBERS = new Set([
   "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
 ]);
 
@@ -1555,7 +1562,12 @@ type FilingHit = {
 export function filingsAxis(
   item: StackItem,
   snapshot: FilingsSnapshot | null | undefined,
-  context: { countryIso2?: string | null; countryName?: string | null },
+  context: {
+    countryIso2?: string | null;
+    /** 사건 글이 가리킨 나라 코드들 — 좌표 없는 사건(제재·거시·사이버)에서 종이 아닌 여러 나라를 본다 */
+    countryIso2s?: readonly string[] | null;
+    countryName?: string | null;
+  },
   lang: CrossLang,
 ): CrossAxis {
   if (!snapshot) {
@@ -1579,11 +1591,11 @@ export function filingsAxis(
   const text = dossierEventText(item);
   const blob = `${text} ${item.place ?? ""}`;
   const placeNorm = normalizePlace(context.countryName) || normalizePlace(item.place);
-  const eventIso2 =
-    context.countryIso2?.toUpperCase() ??
-    iso2ForCountryName(context.countryName) ??
-    iso2ForCountryName(item.place) ??
-    null;
+  const isoSet = new Set<string>();
+  for (const code of context.countryIso2s ?? []) if (code) isoSet.add(code.toUpperCase());
+  if (context.countryIso2) isoSet.add(context.countryIso2.toUpperCase());
+  const nameIso = iso2ForCountryName(context.countryName) ?? iso2ForCountryName(item.place);
+  if (nameIso) isoSet.add(nameIso);
   const topics = {
     defense: DEFENSE_TOPIC.test(blob),
     energy: ENERGY_TOPIC.test(blob),
@@ -1600,7 +1612,7 @@ export function filingsAxis(
         `\\b${escapeRegExp(filing.ticker)}\\b|\\b${escapeRegExp(filing.company)}\\b`,
         "i",
       ).test(blob);
-      const countryMatch = eventIso2 === "US";
+      const countryMatch = isoSet.has("US");
       const sectorTopic =
         (filing.sector === "defense" && topics.defense) || (filing.sector === "energy" && topics.energy);
       if (!mentioned && !(countryMatch && sectorTopic)) continue;
@@ -1626,7 +1638,7 @@ export function filingsAxis(
       const countryIso2 = iso2ForCountryName(notice.country) ?? iso2ForCountryName(notice.purchaser);
       const countryNorm = normalizePlace(notice.country);
       const countryMatch =
-        (eventIso2 != null && countryIso2 != null && eventIso2 === countryIso2) ||
+        (countryIso2 != null && isoSet.has(countryIso2)) ||
         (countryNorm.length >= 3 && placeNorm.length >= 3 && (placeNorm === countryNorm || (placeNorm.includes(countryNorm) && countryNorm.length >= 4) || (countryNorm.includes(placeNorm) && placeNorm.length >= 4)));
       const systemMentioned =
         Boolean(notice.system) && text.toLowerCase().includes(notice.system.toLowerCase());
@@ -1647,12 +1659,19 @@ export function filingsAxis(
       if (release.tier !== "high") continue;
       const at = Date.parse(release.publishedAt);
       if (!Number.isFinite(at) || !withinDays(at, base, FILINGS_WINDOW_DAYS)) continue;
-      const bankMatch =
+      const bankNamed =
         release.bank === "FED"
-          ? eventIso2 === "US"
+          ? /\b(?:federal reserve|fomc|powell)\b|연준|연방준비/i.test(blob)
           : release.bank === "BOJ"
-            ? eventIso2 === "JP"
-            : eventIso2 != null && EUROZONE.has(eventIso2);
+            ? /\b(?:bank of japan|boj|ueda)\b|일본은행/i.test(blob)
+            : /\b(?:european central bank|ecb|lagarde)\b|유럽중앙은행/i.test(blob);
+      const bankMatch =
+        bankNamed ||
+        (release.bank === "FED"
+          ? isoSet.has("US")
+          : release.bank === "BOJ"
+            ? isoSet.has("JP")
+            : [...isoSet].some((code) => EUROZONE.has(code)));
       if (!bankMatch) continue;
       const meta = CENTRAL_BANK_META[release.bank as CentralBankCode];
       const bankName = meta ? meta.name[lang] : release.bankName;
@@ -1672,8 +1691,15 @@ export function filingsAxis(
   }
 
   if (gas && topics.energy) {
-    const countryRow = eventIso2 ? gas.countries.find((row) => row.code === eventIso2) ?? null : null;
-    const euRow = eventIso2 && EU_MEMBERS.has(eventIso2) ? gas.eu : null;
+    let countryRow: (typeof gas.countries)[number] | null = null;
+    for (const code of isoSet) {
+      const row = gas.countries.find((itemRow) => itemRow.code === code) ?? null;
+      if (row && row.fillPct != null) {
+        countryRow = row;
+        break;
+      }
+    }
+    const euRow = !countryRow && [...isoSet].some((code) => EU_MEMBERS.has(code)) ? gas.eu : null;
     const row = countryRow ?? euRow;
     if (row && row.fillPct != null) {
       const gasDay = row.gasDay ?? gas.gasDay;
@@ -1725,8 +1751,7 @@ export function filingsAxis(
   if (topics.macro && !cb) missing.push(lang === "en" ? "central bank releases" : "중앙은행 발표");
   const gasRelevant =
     topics.energy &&
-    eventIso2 != null &&
-    (EU_MEMBERS.has(eventIso2) || (gas?.countries.some((row) => row.code === eventIso2) ?? false));
+    [...isoSet].some((code) => EU_MEMBERS.has(code) || (gas?.countries.some((row) => row.code === code) ?? false));
   if (gasRelevant && !gas) missing.push(lang === "en" ? "EU gas storage" : "EU 가스 저장고");
   if (missing.length > 0) {
     return axis("filings", "unknown", {
@@ -2247,22 +2272,31 @@ export function buildContextCheck(args: {
   bgpRouting?: BgpRoutingPayload | null;
   filings?: FilingsSnapshot | null;
   countryIso2?: string | null;
+  /** 좌표 없는 사건에서 사건 글이 가리킨 나라 코드들 */
+  countryIso2s?: readonly string[] | null;
   countryName?: string | null;
   lang: CrossLang;
 }): ContextCheck | null {
   const { lang } = args;
+  const hasPoint = Number.isFinite(args.item.lat) && Number.isFinite(args.item.lng);
   const all: CrossAxis[] = [
     energyAxis(args.item, args.energyAnomalies, lang),
     exerciseAxis(args.item, args.exercises, lang),
     gridAxis(
       args.item,
-      { powerGrid: args.powerGrid, bgpRouting: args.bgpRouting, countryIso2: args.countryIso2 },
+      {
+        powerGrid: args.powerGrid,
+        bgpRouting: args.bgpRouting,
+        countryIso2: args.countryIso2,
+        countryIso2s: args.countryIso2s,
+        allowCoordinateFree: !hasPoint,
+      },
       lang,
     ),
     filingsAxis(
       args.item,
       args.filings,
-      { countryIso2: args.countryIso2, countryName: args.countryName },
+      { countryIso2: args.countryIso2, countryIso2s: args.countryIso2s, countryName: args.countryName },
       lang,
     ),
   ];
@@ -2289,8 +2323,12 @@ export function buildContextCheck(args: {
           ? { ko: `주변 기록 ${confirmed}/${axisCount}축 확인`, en: `${confirmed}/${axisCount} context axes seen` }
           : { ko: "주변 기록에서 걸리는 신호 없음", en: "No matching context signal" },
       detail: {
-        ko: `에너지 시설 이상·군사훈련 구역·전력/BGP·공시·정책을 같은 좌표와 나라로 대조했습니다.${unknownNoteKo} 같은 자리·같은 때에 잡혔다는 것이지 직접 인과는 미확인입니다.`,
-        en: `Energy facility anomalies, military exercise zones, grid/BGP and filings were compared against the same point and country.${unknownNoteEn} Seen nearby, not a confirmed cause.`,
+        ko: hasPoint
+          ? `에너지 시설 이상·군사훈련 구역·전력/BGP·공시·정책을 같은 좌표와 나라로 대조했습니다.${unknownNoteKo} 같은 자리·같은 때에 잡혔다는 것이지 직접 인과는 미확인입니다.`
+          : `좌표가 없는 사건이라 사건 글이 가리킨 나라와 주제로 전력·BGP·공시·정책을 대조했습니다.${unknownNoteKo} 같은 때에 잡혔다는 것이지 직접 인과는 미확인입니다.`,
+        en: hasPoint
+          ? `Energy facility anomalies, military exercise zones, grid/BGP and filings were compared against the same point and country.${unknownNoteEn} Seen nearby, not a confirmed cause.`
+          : `No event coordinates, so grid/BGP and filings were compared against the country and topic named in the event text.${unknownNoteEn} Seen at the same time, not a confirmed cause.`,
       },
       axes: inScope,
       tone: confirmed > 0 ? "steady" : "muted",
@@ -2597,6 +2635,8 @@ export function buildCrossVerify(args: {
   bgpRouting?: BgpRoutingPayload | null;
   filings?: FilingsSnapshot | null;
   countryIso2?: string | null;
+  /** 좌표 없는 사건에서 사건 글이 가리킨 나라 코드들 */
+  countryIso2s?: readonly string[] | null;
   countryName?: string | null;
   lang: CrossLang;
 }): CrossVerifyResult {
@@ -2681,6 +2721,7 @@ export function buildCrossVerify(args: {
     bgpRouting: args.bgpRouting,
     filings: args.filings,
     countryIso2: args.countryIso2,
+    countryIso2s: args.countryIso2s,
     countryName: args.countryName,
     lang: args.lang,
   });

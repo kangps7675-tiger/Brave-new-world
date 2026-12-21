@@ -8,6 +8,7 @@ import {
   type EventTextMark,
 } from "@/lib/news/eventScenarios";
 import type { NewsStreamItem } from "@/lib/news/types";
+import { bridgeKoToEn } from "@/lib/news/koEnBridge";
 import { coreOverlapPasses, isStandingMeta, regionMismatch, withinMatchWindow } from "@/lib/officialDocs/strictMatch";
 
 const MAX_DOCS = 3;
@@ -40,19 +41,23 @@ export function officialDocBody(doc: OfficialDocMeta): string {
  *  3) 속보 글의 희귀 지명이 문서의 relatedTags와 겹치고, 문서 본문(제목·키워드·초록)과
  *     핵심어가 3개 이상 겹친다. 지명 하나만 같은 문서 — 몇 해 전 조약이든 두 달 전 성명이든 —
  *     는 오늘 사건을 설명하지 않으므로 근거 자리에 앉히지 않는다.
+ *
+ * 원문 영어가 없는 한국어 단신은 먼저 한-영 브릿지(`bridgeKoToEn`)로 핵심어를 보탠다.
+ * 지역·전선·핵심어 문턱은 그대로다.
  */
 export function docsForFlash(
   text: string,
   docs: readonly OfficialDocMeta[],
   at: number | null = null,
 ): OfficialDocMeta[] {
-  const lower = text.toLowerCase();
-  const tags = new Set(rareTagsOf(text));
-  const actors = new Set(actorsOf(text));
+  const bridged = bridgeKoToEn(text);
+  const lower = bridged.toLowerCase();
+  const tags = new Set(rareTagsOf(bridged));
+  const actors = new Set(actorsOf(bridged));
   return docs
     .filter((doc) => {
       const body = officialDocBody(doc);
-      if (regionMismatch(text, body)) return false;
+      if (regionMismatch(bridged, body)) return false;
       if (at != null && !isStandingMeta(doc) && !withinMatchWindow(doc.publishedAt, at)) return false;
 
       if (doc.keywords?.some((phrase) => phrase.trim() && lower.includes(phrase.toLowerCase()))) return true;
@@ -61,7 +66,7 @@ export function docsForFlash(
         return true;
       }
       if (!doc.relatedTags.some((tag) => tags.has(tag))) return false;
-      return coreOverlapPasses(text, body);
+      return coreOverlapPasses(bridged, body);
     })
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, MAX_DOCS);
@@ -118,7 +123,7 @@ function buildNewsPoolIndex(pool: readonly NewsStreamItem[]): NewsPoolIndex {
   const byActorAction = new Map<string, number[]>();
   for (const row of pool) {
     if (!row.title?.trim() || !/^https?:\/\//i.test(row.link)) continue;
-    const m = eventTextMark(row.title);
+    const m = eventTextMark(bridgeKoToEn(row.title));
     const index = rows.length;
     rows.push({
       row,
@@ -156,7 +161,7 @@ export function articlesForFlash(
 ): RelatedArticle[] {
   if (pool.length === 0) return [];
   const index = newsPoolIndex(pool);
-  const query = eventTextMark(text);
+  const query = eventTextMark(bridgeKoToEn(text));
   const candidates = new Set<number>();
   for (const rare of query.rare) {
     const list = index.byRare.get(rare);

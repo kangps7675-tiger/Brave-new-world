@@ -27,6 +27,7 @@ import {
   type UsgsQuakeRow,
 } from "@/lib/dossierCrossVerify";
 import { dossierEventText } from "@/lib/dossierContext";
+import { needsNonCoordSignalSources } from "@/lib/dossier/nonCoordEvidence";
 
 /**
  * 사건 파일의 교차검증 센서 — 파일을 열 때 필요한 것만 한 번씩 읽는다.
@@ -264,6 +265,9 @@ export function useCrossSensors(args: {
   const maritime = Boolean(item.sea) || market;
   const usAirspace = hasPoint(item) && inFaaScope(item.lat, item.lng);
   const point = hasPoint(item);
+  // 좌표 없는 제재·거시·사이버·에너지 사건도 이미 받아 둔 1차 신호(BGP·전력·공시·중앙은행)와
+  // 맞춰 볼 수 있게, 사안이 걸릴 때만 같은 라우트를 읽는다. 좌표 기반 센서는 열지 않는다.
+  const nonCoord = !point && needsNonCoordSignalSources(text);
 
   useEffect(() => {
     if (!enabled) {
@@ -284,15 +288,15 @@ export function useCrossSensors(args: {
     const freight = maritime ? freightLoader() : Promise.resolve(null);
     const stocks = maritime ? stocksLoader() : Promise.resolve(null);
     const quakes = quake && point ? quakeLoader(item.lat, item.lng, item.at) : Promise.resolve(null);
-    // 주변 맥락 4축 — 좌표가 있어야 거리·구역·나라를 맞출 수 있다.
+    // 주변 맥락 4축 — 좌표가 있으면 거리·구역·나라로, 좌표 없는 사건은 글의 나라·사안으로 맞춘다.
     const energy = point ? energyAnomaliesLoader() : Promise.resolve(null);
     const exercises = point ? exercisesLoader() : Promise.resolve(null);
-    const powerGrid = point ? powerGridLoader() : Promise.resolve(null);
-    const bgp = point ? bgpRoutingLoader() : Promise.resolve(null);
-    const sec = point ? secFilingsLoader() : Promise.resolve(null);
-    const dsca = point ? dscaFmsLoader() : Promise.resolve(null);
-    const centralBank = point ? centralBankLoader() : Promise.resolve(null);
-    const euGas = point ? euGasLoader() : Promise.resolve(null);
+    const powerGrid = point || nonCoord ? powerGridLoader() : Promise.resolve(null);
+    const bgp = point || nonCoord ? bgpRoutingLoader() : Promise.resolve(null);
+    const sec = point || nonCoord ? secFilingsLoader() : Promise.resolve(null);
+    const dsca = point || nonCoord ? dscaFmsLoader() : Promise.resolve(null);
+    const centralBank = point || nonCoord ? centralBankLoader() : Promise.resolve(null);
+    const euGas = point || nonCoord ? euGasLoader() : Promise.resolve(null);
 
     void Promise.all([
       gps,

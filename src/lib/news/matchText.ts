@@ -13,6 +13,7 @@
 
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
+import { bridgeKoToEn } from "@/lib/news/koEnBridge";
 
 type MatchTextPart = string | null | undefined;
 
@@ -26,25 +27,29 @@ function join(parts: readonly MatchTextPart[]): string {
 /**
  * 사건 한 건(스택 항목)의 매칭 글 — 화면 제목·본문과 원문 영어 제목·본문을 모두 담는다.
  * 같은 문장이 두 번 들어가도 핵심어는 집합으로 세므로 결과가 달라지지 않는다.
+ * 원문 영어가 없는 한국어 단신은 `bridgeKoToEn`이 한국어 핵심 지명·기관·사안 낱말을
+ * 대응 영문 정규 토큰으로 보태, 핵심어가 비어 근거가 빠지는 자리를 메운다.
  */
 export function flashMatchText(
   item: Pick<StackItem, "title" | "detail" | "liveua"> & Partial<Pick<StackItem, "titleEn" | "detailEn">>,
 ): string {
-  return join([
-    item.title,
-    item.titleEn,
-    item.detail,
-    item.detailEn,
-    item.liveua?.title,
-    item.liveua?.titleKo,
-    item.liveua?.body,
-    item.liveua?.bodyKo,
-  ]);
+  return bridgeKoToEn(
+    join([
+      item.title,
+      item.titleEn,
+      item.detail,
+      item.detailEn,
+      item.liveua?.title,
+      item.liveua?.titleKo,
+      item.liveua?.body,
+      item.liveua?.bodyKo,
+    ]),
+  );
 }
 
 /** 뉴스 기사 한 건의 매칭 글 — 원문 제목·요약과 번역문을 함께 담는다. */
 export function newsItemMatchText(
   item: Pick<NewsStreamItem, "title" | "summary"> & Partial<Pick<NewsStreamItem, "titleKo" | "bodyKo">>,
 ): string {
-  return join([item.title, item.titleKo, item.summary, item.bodyKo]);
+  return bridgeKoToEn(join([item.title, item.titleKo, item.summary, item.bodyKo]));
 }

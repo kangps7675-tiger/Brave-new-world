@@ -12,6 +12,7 @@ import type { DossierDocRow, DossierRow, DossierVault } from "@/lib/dossier/buil
 import type { RelatedArticle } from "@/lib/officialDocs/match";
 import type { PolledDocMatch } from "@/lib/officialDocs/matchPolled";
 import type { AnalysisMatch } from "@/lib/analysis/match";
+import type { NonCoordSignalRow } from "@/lib/dossier/nonCoordEvidence";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
@@ -174,9 +175,11 @@ export function buildDossierEvidence(args: {
   analyses?: readonly AnalysisMatch[];
   /** 문맥에 맞을 때만 붙는 검증 원문 — 동맹국 핵 임계 감시 등 */
   extraResearch?: readonly EvidenceRow[];
+  /** 좌표 없는 사건에 이미 받아 둔 1차 신호로 연결한 줄 — 판정은 바꾸지 않고 근거만 보인다 */
+  primarySignals?: readonly NonCoordSignalRow[];
   en: boolean;
 }): EvidenceGroup[] {
-  const { vault, articles = [], rows = [], polledDocs = [], analyses = [], extraResearch = [], en } = args;
+  const { vault, articles = [], rows = [], polledDocs = [], analyses = [], extraResearch = [], primarySignals = [], en } = args;
 
   const supportsFor = (href: string | null | undefined): string | null => {
     const key = hrefKey(href);
@@ -203,6 +206,11 @@ export function buildDossierEvidence(args: {
   // 검수 전 자동 수집 문서도 1차 발표다 — 붙은 이유를 한 줄로 달아 둔다
   for (const match of polledDocs) {
     const row = polledRow(match, en, supportsFor(match.doc.url));
+    if (take(row)) primary.push(row);
+  }
+  // 좌표 없는 사건도 이미 받아 둔 1차 신호(BGP·전력·중앙은행·공시 등)가 맞으면 근거에 올린다
+  for (const signal of primarySignals) {
+    const row: EvidenceRow = { ...signal, supports: signal.supports ?? supportsFor(signal.href) };
     if (take(row)) primary.push(row);
   }
 

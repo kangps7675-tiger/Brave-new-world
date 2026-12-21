@@ -10,6 +10,7 @@ import {
   type EventFamily,
 } from "@/lib/officialDocs/relevance";
 import { isStandingMeta, coreOverlapNeeded, regionMismatch, sharedCoreTerms, MIN_SHARED_CORE_FLOOR } from "@/lib/officialDocs/strictMatch";
+import { bridgeKoToEn } from "@/lib/news/koEnBridge";
 
 /**
  * 워커가 자동으로 모은 공식 문서(`/api/official-docs`)를 속보에 붙이는 규칙.
@@ -156,7 +157,7 @@ function topicTagsOf(tags: string): string[] {
 
 /** 문서 쪽 글 — 제목과 영어 제목. 사안 유형·고유 낱말은 이 글에서만 읽는다 */
 function docTitleText(doc: PolledDoc): string {
-  return [doc.title, doc.titleEn ?? ""].filter(Boolean).join(" ");
+  return bridgeKoToEn([doc.title, doc.titleEn ?? ""].filter(Boolean).join(" "));
 }
 
 /**
@@ -165,9 +166,11 @@ function docTitleText(doc: PolledDoc): string {
  * 그 낱말로 맞물릴 수 있다(요구하는 겹침 수는 속보 쪽 글에서 정해지므로 느슨해지지 않는다).
  */
 function docCoreText(doc: PolledDoc): string {
-  return [doc.title, doc.titleEn ?? "", doc.summaryEn ?? "", doc.summary ?? ""]
-    .filter((part) => Boolean(part && part.trim()))
-    .join(" ");
+  return bridgeKoToEn(
+    [doc.title, doc.titleEn ?? "", doc.summaryEn ?? "", doc.summary ?? ""]
+      .filter((part) => Boolean(part && part.trim()))
+      .join(" "),
+  );
 }
 
 export function polledDocsForFlash(
@@ -177,13 +180,16 @@ export function polledDocsForFlash(
   opts: { excludeUrls?: ReadonlySet<string> } = {},
 ): PolledDocMatch[] {
   if (!text.trim() || docs.length === 0) return [];
-  const places = new Set(rareTagsOf(text));
-  const actors = new Set(actorsOf(text));
-  const flashTopics = new Set(topicsOf(text, "").filter((t) => t !== "geopolitics"));
+  // 원문 영어가 없는 한국어 단신은 핵심 지명·기관·제재·에너지·해협·무기 낱말을
+  // 대응 영문 토큰으로 보탠다. 아래 엄격한 가드(지역 불일치·회담 당국·거시 기관)는 그대로다.
+  const bridged = bridgeKoToEn(text);
+  const places = new Set(rareTagsOf(bridged));
+  const actors = new Set(actorsOf(bridged));
+  const flashTopics = new Set(topicsOf(bridged, "").filter((t) => t !== "geopolitics"));
   // 속보에 서로 맞서는 두 나라가 함께 나오면, 그 두 나라의 문서는 상대 입장으로서 약간 느슨하게 받는다
   const rivalIssuers = new Set(activeRivalPairs(actors).flat());
   // 회담·협상 속보는 마주 앉은 나라의 문서만 붙인다. 두 나라 이상이 읽힐 때만 적용하고, 당사국으로 읽는 표(TALK_ACTOR_OF_ISSUER)에 없는 발행처 문서는 이 경우 붙이지 않는다
-  const talkSides = eventFamilies(text).includes("talks") ? new Set(participantsOf(text)) : null;
+  const talkSides = eventFamilies(bridged).includes("talks") ? new Set(participantsOf(bridged)) : null;
   const talksOnly = talkSides !== null && talkSides.size >= 2;
 
   const out: PolledDocMatch[] = [];
@@ -191,7 +197,7 @@ export function polledDocsForFlash(
     if (opts.excludeUrls?.has(doc.url)) continue;
     // 거시 기관(연준·EIA·ECB·일본은행) 문서는 금리·물가·경기 갈래의 속보에만 붙는다.
     // 군사·전선 글에는 거시 사안 낱말이 없으므로 이 길로 붙지 않는다(`macroDocFlashMatch`).
-    const macroShared = macroDocFlashMatch(text, {
+    const macroShared = macroDocFlashMatch(bridged, {
       url: doc.url,
       title: [doc.title, doc.titleEn ?? ""].filter(Boolean).join(" "),
       summary: [doc.summary, doc.summaryEn ?? ""].filter(Boolean).join(" "),
@@ -215,14 +221,14 @@ export function polledDocsForFlash(
     if (isMacroAgencyUrl(doc.url)) continue;
     if (talksOnly && !talkSides.has(TALK_ACTOR_OF_ISSUER[doc.issuerId] ?? "")) continue;
     // 지역·주체가 다른 전선을 가리키는 문서는 낱말이 겹쳐도 붙이지 않는다
-    if (regionMismatch(text, docTitleText(doc))) continue;
+    if (regionMismatch(bridged, docTitleText(doc))) continue;
     const standing = isStandingDoc(doc);
     // 핵심어 겹침 — 어느 길로 붙든(맞서는 당사국 예외 포함) 공통 조건이다.
     // 사안 유형(공격·제재)·당사국만 맞고 낱말이 하나도 겹치지 않는 문서는 붙이지 않는다.
     // 조약·관보는 오늘 사건의 낱말을 본문에 드물게 담으므로(UNCLOS 제3부의 transit passage처럼)
     // 문턱을 MIN_SHARED_CORE_FLOOR(2)로 두되, 지명 태그·사안 유형만 겹치는 문서는 여기서 막힌다.
-    const needed = standing ? MIN_SHARED_CORE_FLOOR : coreOverlapNeeded(text);
-    if (needed === 0 || sharedCoreTerms(text, docCoreText(doc)).length < needed) continue;
+    const needed = standing ? MIN_SHARED_CORE_FLOOR : coreOverlapNeeded(bridged);
+    if (needed === 0 || sharedCoreTerms(bridged, docCoreText(doc)).length < needed) continue;
     const published = doc.publishedAt ? Date.parse(doc.publishedAt) : NaN;
     if (!Number.isFinite(published) || published > at + AFTER_MS) continue;
     // 조약·관보는 몇 해 전 것이어도 오늘 사건의 배경이다 — 날짜로 먼저 자르지 않고 아래에서 강한 단서를 따진다
@@ -233,9 +239,9 @@ export function polledDocsForFlash(
     const sameTopics = topicTagsOf(doc.tags).filter((t) => t !== "geopolitics" && flashTopics.has(t));
     const actor = actors.has(ACTOR_OF_ISSUER[doc.issuerId] ?? "");
     // 영어가 아닌 제목은 영어 번역과 요약의 단어로도 맞춰 본다
-    const sameTerms = sharedDistinctiveTerms(text, docTitleText(doc));
-    const families = sharedEventFamilies(text, docTitleText(doc));
-    const flashFamilies = eventFamilies(text);
+    const sameTerms = sharedDistinctiveTerms(bridged, docTitleText(doc));
+    const families = sharedEventFamilies(bridged, docTitleText(doc));
+    const flashFamilies = eventFamilies(bridged);
 
     let score = 0;
     if (samePlaces.length > 0) score += 2;

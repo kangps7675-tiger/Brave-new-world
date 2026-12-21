@@ -291,3 +291,66 @@ describe("polledDocsForFlash — 회담 속보", () => {
     expect(participantsOf("India and Japan hold trade talks")).toEqual(expect.arrayContaining(["india", "japan"]));
   });
 });
+
+describe("한국어 단신 한-영 브릿지 — 엄격한 가드는 그대로", () => {
+  const flash = "이란, 호르무즈 해협 인근에서 유조선 나포";
+  const hormuzDoc = (over: Partial<PolledDoc> = {}) =>
+    doc({
+      id: "ir-hormuz",
+      issuerId: "ir",
+      url: "https://mfa.ir/hormuz",
+      tags: "hormuz",
+      title: "Statement on the seizure of a tanker in the Strait of Hormuz",
+      ...over,
+    });
+
+  it("영어 원문이 없는 한국어 단신도 같은 사안의 수집 문서에 붙는다", () => {
+    const rows = polledDocsForFlash(flash, AT, [hormuzDoc()]);
+    expect(rows.map((m) => m.doc.id)).toEqual(["ir-hormuz"]);
+    expect(rows[0].reasons.places).toContain("hormuz");
+    expect(rows[0].reasons.families).toContain("seizure");
+  });
+
+  it("한국어 단신에 다른 전선 문서는 붙지 않는다(regionMismatch)", () => {
+    const odesa = hormuzDoc({
+      id: "ua-odesa",
+      issuerId: "ua",
+      url: "https://mfa.ua/odesa",
+      title: "Missile strike damaged tanker insurance market at Odesa port",
+    });
+    expect(polledDocsForFlash(flash, AT, [odesa])).toEqual([]);
+  });
+
+  it("지명 태그만 같고 핵심어가 모자라면 한국어 단신에도 붙지 않는다", () => {
+    const vague = hormuzDoc({ id: "vague", title: "Statement on military operations in the region" });
+    expect(polledDocsForFlash(flash, AT, [vague])).toEqual([]);
+  });
+
+  it("한국어 회담 속보도 마주 앉은 나라 문서만 붙인다(talksOnly)", () => {
+    const talks =
+      "미국과 중국이 제네바에서 무역 회담을 열었다. 미국 대표단과 중국 대표단은 관세 휴전 연장에 합의했다. 미국과 중국은 추가 협상을 예고했다. 대만도 언급됐다.";
+    const mk = (id: string, issuerId: string) =>
+      doc({
+        id,
+        issuerId,
+        url: `https://${issuerId}.gov/${id}`,
+        title: "Statement on US-China trade talks in Geneva and the tariff truce",
+      });
+    const ids = polledDocsForFlash(talks, AT, [mk("us1", "us"), mk("cn1", "cn"), mk("tw1", "tw")]).map((m) => m.doc.id);
+    expect(ids).toEqual(expect.arrayContaining(["us1", "cn1"]));
+    expect(ids).not.toContain("tw1");
+  });
+
+  it("한국어 거시 속보는 거시 기관 문서에만 붙고 전선 속보에는 안 붙는다", () => {
+    const fed = doc({
+      id: "fed",
+      issuerId: "us",
+      url: "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261201a.htm",
+      title: "Federal Reserve issues FOMC statement",
+      tags: "topic:monetary-policy,topic:macro",
+    });
+    expect(polledDocsForFlash("연준, 기준금리 25bp 인하", AT, [fed]).map((m) => m.doc.id)).toEqual(["fed"]);
+    expect(polledDocsForFlash("러시아, 우크라이나 하르키우 미사일 공격", AT, [fed])).toEqual([]);
+    expect(polledDocsForFlash("미국, 이란 석유 제재", AT, [fed])).toEqual([]);
+  });
+});
