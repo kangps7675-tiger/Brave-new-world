@@ -194,23 +194,31 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).not.toContain("soundOnRef");
   });
 
-  it("히어로 상단 바 정중앙에 C안 위성 궤도 크레스트를 3단 그리드로 얹는다", () => {
+  it("히어로 상단 바 정중앙에는 C안 엠블럼 심볼 하나만 단독으로 얹고, 이름은 좌상단에 둔다", () => {
     const html = renderGate();
     const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
-    // 3단 그리드: 왼쪽 · 가운데(auto) 크레스트 · 오른쪽 — 좌우 폭이 달라도 정확히 중앙이다
+    // 3단 그리드: 왼쪽 · 가운데(auto) 엠블럼 · 오른쪽 — 좌우 폭이 달라도 정확히 중앙이다
     expect(header).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
     // 정중앙 블록은 누름을 막지 않는다
     expect(header).toMatch(/class="pointer-events-none[^"]*"[^>]*data-landing-emblem="topbar"/);
-    // 크레스트 = 심볼(compact SVG) + 컴팩트 워드마크(H1) + 괘선 + FACT TERMINAL
     const emblemStart = header.indexOf('data-landing-emblem="topbar"');
-    const emblemBlock = header.slice(emblemStart);
     expect(emblemStart).toBeGreaterThan(-1);
+    // 정중앙 블록 = 엠블럼 심볼 하나뿐 — 워드마크(H1)·FACT TERMINAL·괘선을 두지 않는다
+    const emblemEnd = header.indexOf("</div>", header.indexOf("</svg>", emblemStart));
+    const emblemBlock = header.slice(emblemStart, emblemEnd);
     expect(emblemBlock).toContain('data-vg-emblem-symbol="compact"');
-    expect(emblemBlock).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
-    expect(emblemBlock).toContain("FACT TERMINAL");
-    expect(emblemBlock).toContain("uppercase");
-    // 좌(BETA·표어) → 중앙(크레스트) → 우(터미널 상태) 순서
-    expect(emblemStart).toBeGreaterThan(header.indexOf("data-landing-beta-badge"));
+    expect(emblemBlock).toContain("<svg");
+    expect(emblemBlock).not.toContain("<h1");
+    expect(emblemBlock).not.toContain("FACT TERMINAL");
+    expect(emblemBlock).not.toContain("VERDICTGLOBE");
+    expect(emblemBlock).not.toContain("uppercase");
+    // 상단 바 높이 안에서 디테일이 또렷한 44px(md) / 48px(lg)
+    expect(emblemBlock).toMatch(/<svg[^>]*class="h-11 w-11 shrink-0 lg:h-12 lg:w-12"/);
+    // 좌상단: BETA 배지 + VerdictGlobe(H1 #lang-gate-title) + 표어
+    expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
+    expect(header.indexOf("data-landing-beta-badge")).toBeLessThan(header.indexOf("<h1"));
+    expect(header.indexOf("<h1")).toBeLessThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
+    // 좌(BETA·이름·표어) → 중앙(엠블럼 심볼) → 우(터미널 상태) 순서
     expect(emblemStart).toBeGreaterThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
     expect(emblemStart).toBeLessThan(header.indexOf("TERMINAL READY"));
     expect(emblemStart).toBeLessThan(header.indexOf("ACCESS / 01"));
@@ -221,7 +229,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(header).toMatch(/class="hidden tabular-nums[^"]*lg:inline"/);
   });
 
-  it("390px 모바일(컴팩트 게이트)에도 C안 크레스트 심볼을 잘리지 않는 크기로 얹는다", () => {
+  it("390px 모바일(컴팩트 게이트)에도 C안 엠블럼 심볼을 잘리지 않는 크기로 얹는다", () => {
     const src = read("src/components/LanguageGateOverlay.tsx");
     const compactBranch = src.slice(
       src.indexOf("if (isCompactViewport) {"),
