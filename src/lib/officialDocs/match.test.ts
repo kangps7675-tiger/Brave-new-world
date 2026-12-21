@@ -74,6 +74,18 @@ describe("속보에 붙는 근거 문서", () => {
     expect(docsForFlash("Russia strikes Kharkiv", [joint], AT)).toEqual([]);
   });
 
+  it("한국어 단신도 한-영 브릿지로 같은 사안의 문서가 붙고, 다른 전선 문서는 막힌다", () => {
+    const hormuz = doc("h", ["hormuz"], "2026-11-05", "Statement on the seizure of a tanker in the Strait of Hormuz");
+    const odesa = doc("o", ["hormuz"], "2026-11-05", "Missile strike damaged tanker insurance market at Odesa port");
+    // 원문 영어가 없는 한국어 단신
+    const flash = "이란, 호르무즈 해협 인근에서 유조선 나포";
+    expect(docsForFlash(flash, [hormuz], AT).map((d) => d.id)).toEqual(["h"]);
+    // 한국어 글에 이란·호르무즈가 읽혀도 우크라이나 전선 문서는 붙지 않는다
+    expect(docsForFlash(flash, [odesa], AT)).toEqual([]);
+    // 한국어 글에 맞는 핵심어가 없으면 빈 자리로 남는다
+    expect(docsForFlash("제주 시내 버스 노선이 새로 바뀌었다", [hormuz], AT)).toEqual([]);
+  });
+
   it("최신 문서부터 최대 3건", () => {
     const docs = [1, 2, 3, 4].map((n) =>
       doc(`d${n}`, ["gaza"], `2026-11-0${n}`, `Statement on strikes in Gaza and tanker traffic ${n}`),
@@ -200,6 +212,22 @@ describe("articlesForFlash — 뉴스풀 색인이 기존 선형 순회와 같�
         .toEqual(naive.map((r) => ({ title: r.title, source: r.source, at: r.at, tier: r.tier, summary: r.summary })));
     });
   }
+
+  it("한국어 질의도 한-영 브릿지로 같은 사건 영어 기사를 찾는다", () => {
+    const pool = [
+      row("Iran says it seized a ship in the Strait of Hormuz", "https://a.com/1", 2, 3),
+      row("Russia strikes Kharkiv with drones", "https://x.com/9", 2, 1),
+      row("Unrelated football news", "https://d.com/4", 1, 1),
+    ];
+    expect(articlesForFlash("이란, 호르무즈 해협에서 유조선 나포", now, pool).map((r) => r.url)).toEqual(["https://a.com/1"]);
+    expect(articlesForFlash("우크라이나 하르키우 미사일 공격", now, pool).map((r) => r.url)).toEqual(["https://x.com/9"]);
+    expect(articlesForFlash("제주 시내 버스 노선 변경", now, pool)).toEqual([]);
+  });
+
+  it("한국어 기사 제목도 브릿지로 영어 질의와 만난다", () => {
+    const pool = [row("이란, 호르무즈 해협에서 유조선 나포", "https://ko.com/1", 2, 1)];
+    expect(articlesForFlash("Tanker seized in Hormuz", now, pool).map((r) => r.url)).toEqual(["https://ko.com/1"]);
+  });
 
   it("같은 풀을 여러 번 조회해도 색인 캐시가 결과를 바꾸지 않는다", () => {
     const first = articlesForFlash("Tanker seized in Hormuz", now, pool).map((r) => r.url);

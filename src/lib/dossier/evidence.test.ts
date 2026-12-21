@@ -74,6 +74,29 @@ describe("buildDossierEvidence", () => {
     expect(press!.rows.map((r) => r.id)).toEqual([`press:${article().url}`]);
   });
 
+  it("좌표 없는 사건의 비좌표 1차 신호도 1차 발표 묶음에 붙는다", () => {
+    const groups = buildDossierEvidence({
+      vault: vault(),
+      primarySignals: [
+        {
+          id: "nc:bgp:IR",
+          title: "이란 BGP 프리픽스 감소 · 2026-12-06 12:00 UTC",
+          issuer: "RIPE NCC (RIPEstat)",
+          date: "2026-12-06 12:00 UTC",
+          href: "https://stat.ripe.net/data/country-resource-stats/data.json?resource=IR",
+          kindLabel: "1차 신호 · BGP 라우팅",
+          note: "사건 글에 나온 나라(이란)와 통신·사이버 사안이 맞아 연결했습니다. 직접 인과는 미확인입니다.",
+          summaryExcerpt: null,
+          supports: null,
+        },
+      ],
+      en: false,
+    });
+    expect(groups[0]!.rows.map((r) => r.id)).toEqual(["nc:bgp:IR"]);
+    expect(groups[0]!.rows[0]!.kindLabel).toBe("1차 신호 · BGP 라우팅");
+    expect(countEvidence(groups)).toBe(1);
+  });
+
   it("싱크탱크는 받아 둔 것이 없으면 빈 묶음으로 남는다", () => {
     const groups = buildDossierEvidence({ vault: vault({ statements: [doc("s1")] }), en: false });
     expect(groups.find((g) => g.tier === "research")).toEqual({

@@ -1213,3 +1213,37 @@ describe("동맹국 핵 임계·핵확산 도미노 블록", () => {
     expect(block?.axes[0]?.detail.en).not.toMatch(/[가-힣]/);
   });
 });
+
+describe("좌표 없는 사건의 주변 맥락", () => {
+  it("글에 이름으로 나온 나라 코드로 전력·BGP·공시를 대조한다", () => {
+    const result = buildCrossVerify({
+      item: item({ title: "이란, 사이버 공격으로 통신망 장애", lat: NaN, lng: NaN, place: "" }),
+      signals: signalSet(),
+      bgpRouting: bgpPayload({
+        countries: [
+          bgpCountry({ code: "IR", nameKo: "이란", nameEn: "Iran" }),
+        ],
+      }),
+      filings: { sec: [], dsca: [], centralBank: [], euGas: null },
+      countryIso2s: ["IR"],
+      lang: "ko",
+    });
+    const block = result.context?.block;
+    expect(block?.axes.find((axis) => axis.id === "grid")?.state).toBe("hit");
+    expect(block?.axes.find((axis) => axis.id === "grid")?.detail.ko).toContain("이란");
+    expect(block?.axes.find((axis) => axis.id === "filings")?.state).toBe("clear");
+    expect(block?.detail.ko).toContain("좌표가 없는 사건");
+  });
+
+  it("좌표 없는 사건에서도 중앙은행 이름이 글에 있으면 그 발표를 확인으로 센다", () => {
+    const result = buildCrossVerify({
+      item: item({ title: "연준, 기준금리 25bp 인하", lat: NaN, lng: NaN, place: "" }),
+      signals: signalSet(),
+      filings: { sec: [], dsca: [], centralBank: [cbItem()], euGas: null },
+      lang: "ko",
+    });
+    const filings = result.context?.block.axes.find((axis) => axis.id === "filings");
+    expect(filings?.state).toBe("hit");
+    expect(filings?.detail.ko).toContain("FOMC");
+  });
+});

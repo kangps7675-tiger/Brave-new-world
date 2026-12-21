@@ -1,6 +1,7 @@
 import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import type { AnalysisItem } from "@/lib/analysis/feed";
 import { MATCH_WINDOW_DAYS, coreOverlapPasses, regionMismatch } from "@/lib/officialDocs/strictMatch";
+import { bridgeKoToEn } from "@/lib/news/koEnBridge";
 
 /**
  * 속보에 붙일 싱크탱크 분석 글.
@@ -53,23 +54,25 @@ export type AnalysisMatch = { item: AnalysisItem; score: number; reasons: { mode
 
 export function analysisForFlash(text: string, at: number, items: readonly AnalysisItem[]): AnalysisMatch[] {
   if (!text.trim() || items.length === 0) return [];
-  const models = modelTokensOf(text);
-  const places = new Set(rareTagsOf(text));
-  const actors = new Set(actorsOf(text));
-  const flashTerms = termsOf(text);
+  // 한국어 단신은 핵심 낱말을 영문 토큰으로 보태 싱크탱크 분석 글과 맞춘다
+  const bridged = bridgeKoToEn(text);
+  const models = modelTokensOf(bridged);
+  const places = new Set(rareTagsOf(bridged));
+  const actors = new Set(actorsOf(bridged));
+  const flashTerms = termsOf(bridged);
   const out: AnalysisMatch[] = [];
   for (const item of items) {
     const published = item.publishedAt ? Date.parse(item.publishedAt) : NaN;
     if (!Number.isFinite(published) || Math.abs(published - at) > WINDOW_MS) continue;
-    const itemText = `${item.title}. ${item.tags.join(" ")}. ${item.summary}`;
-    if (regionMismatch(text, itemText)) continue;
+    const itemText = bridgeKoToEn(`${item.title}. ${item.tags.join(" ")}. ${item.summary}`);
+    if (regionMismatch(bridged, itemText)) continue;
     const sameModels = [...modelTokensOf(itemText)].filter((t) => models.has(t));
     const samePlaces = rareTagsOf(itemText).filter((t) => places.has(t));
     const actor = actorsOf(itemText).some((a) => actors.has(a));
-    const itemTerms = termsOf(`${item.title} ${item.tags.join(" ")}`);
+    const itemTerms = termsOf(bridgeKoToEn(`${item.title} ${item.tags.join(" ")}`));
     const sameTerms = [...itemTerms].filter((t) => flashTerms.has(t));
     // 그 사안에만 나오는 표지(기종 이름)가 없으면 핵심어가 3개 이상 겹쳐야 한다
-    if (sameModels.length === 0 && !coreOverlapPasses(text, itemText)) continue;
+    if (sameModels.length === 0 && !coreOverlapPasses(bridged, itemText)) continue;
 
     let score = 0;
     if (sameModels.length > 0) score += 3;

@@ -83,6 +83,7 @@ import {
 import { DossierFurtherReading, readingQuery } from "@/components/globe/DossierFurtherReading";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { buildDossierSignals, countryIso2AtPoint } from "@/lib/dossierSignals";
+import { needsNonCoordSignalSources, nonCoordCountryIso2s, nonCoordPrimarySignals } from "@/lib/dossier/nonCoordEvidence";
 import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
 import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
 import { BRAND_NAME } from "@/lib/brand";
@@ -760,19 +761,38 @@ export function ParchmentDossier({
     [item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, verdict.info, verdict.docs, polledMatches, signals],
   );
   const isFlash = depth.depth === "flash";
+  const hasPoint = Number.isFinite(item.lat) && Number.isFinite(item.lng);
   const claim = useClaimMatrix({ en, item, verdict, signals, enabled: !isFlash });
   // 교차검증 센서 — 발언·현장 엇박자, 공습 대 위성 열점, 해상 네 축.
-  // 단신에는 열지 않는다. 센서 자료를 받지 못한 축은 0이 아니라 미확인으로 남긴다.
-  const { sensors: crossSensors, loading: crossLoading } = useCrossSensors({ item, enabled: !isFlash });
-  // 사건 좌표가 속한 나라 — 통신 장애(IODA)와 전력·BGP·공시·정책 매칭에 같이 쓴다. 모르면 미확인으로 남긴다.
-  const eventCountry = useMemo(
-    () =>
-      countries && countries.length > 0 && Number.isFinite(item.lat) && Number.isFinite(item.lng)
-        ? countryIso2AtPoint(item.lat, item.lng, countries)
-        : null,
-    [countries, item.lat, item.lng],
+  // 단신에는 열지 않는다. 다만 좌표 없는 제재·거시·사이버·에너지 단신은
+  // 이미 받아 둔 1차 신호(BGP·전력·공시·중앙은행)와 맞춰 근거 목록에 올린다(판정은 바꾸지 않는다).
+  const nonCoordSignalCheck = !hasPoint && needsNonCoordSignalSources(verdict.text);
+  const { sensors: crossSensors, loading: crossLoading } = useCrossSensors({
+    item,
+    enabled: !isFlash || nonCoordSignalCheck,
+  });
+  // 좌표 없는 사건은 사건 글이 가리킨 나라 코드를 읽는다. 전력·BGP·공시·정책 매칭에 쓴다.
+  const nonCoordIso2s = useMemo(
+    () => (hasPoint ? [] : nonCoordCountryIso2s(verdict.text)),
+    [hasPoint, verdict.text],
   );
-  const countriesKnown = eventCountry != null;
+  // 사건 나라 — 좌표가 있으면 사건 좌표가 속한 나라, 없으면 글에 이름으로 나온 나라. 모르면 미확인으로 남긴다.
+  const eventCountry = useMemo(() => {
+    if (countries && countries.length > 0 && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+      return countryIso2AtPoint(item.lat, item.lng, countries);
+    }
+    if (hasPoint || nonCoordIso2s.length === 0) return null;
+    const iso2 = nonCoordIso2s[0]!;
+    let name = iso2;
+    try {
+      name = new Intl.DisplayNames(["en"], { type: "region" }).of(iso2) ?? iso2;
+    } catch {
+      name = iso2;
+    }
+    return { iso2, name, nameLong: name };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countries, item.lat, item.lng, hasPoint, nonCoordIso2s]);
+  const countriesKnown = hasPoint && eventCountry != null;
   const crossVerify = useMemo(
     () =>
       isFlash
@@ -800,11 +820,47 @@ export function ParchmentDossier({
               euGas: crossSensors.euGas,
             },
             countryIso2: eventCountry?.iso2 ?? null,
+            countryIso2s: hasPoint ? undefined : nonCoordIso2s,
             countryName: eventCountry?.nameLong ?? eventCountry?.name ?? null,
             lang,
           }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, eventCountry, crossSensors, aircraft, lang],
+    [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, eventCountry, nonCoordIso2s, hasPoint, countriesKnown, crossSensors, aircraft, lang],
+  );
+  // 좌표 없는 사건의 비좌표 1차 신호 — 이미 받아 둔 자료 중 시간창·나라·사안이 맞는 것만 근거 줄로 만든다.
+  const nonCoordSignals = useMemo(
+    () =>
+      nonCoordPrimarySignals({
+        item,
+        text: verdict.text,
+        en,
+        powerGrid: crossSensors.powerGrid,
+        bgpRouting: crossSensors.bgpRouting,
+        secFilings: crossSensors.secFilings,
+        dscaFms: crossSensors.dscaFms,
+        centralBank: crossSensors.centralBank,
+        euGas: crossSensors.euGas,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      item.id,
+      item.at,
+      item.title,
+      item.detail,
+      item.liveua?.bodyKo,
+      item.liveua?.body,
+      item.place,
+      item.lat,
+      item.lng,
+      verdict.text,
+      en,
+      crossSensors.powerGrid,
+      crossSensors.bgpRouting,
+      crossSensors.secFilings,
+      crossSensors.dscaFms,
+      crossSensors.centralBank,
+      crossSensors.euGas,
+    ],
   );
   // 러시아 특화 교차감시 — 거점·그림자 유조선단·발트 사보타주·GPS 스푸핑·천층 진동·사이버·아프리카·전시경제·북극·ASAT.
   // 러시아 권역·주제가 아니면 null이고 칸을 열지 않는다.
@@ -912,10 +968,11 @@ export function ParchmentDossier({
         polledDocs: polledMatches,
         analyses: analysisMatches,
         extraResearch: alliedNuclearRows,
+        primarySignals: nonCoordSignals,
         en,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [item.id, vault, verdict.articles, rows, polledMatches, analysisMatches, alliedNuclearRows, en],
+    [item.id, vault, verdict.articles, rows, polledMatches, analysisMatches, alliedNuclearRows, nonCoordSignals, en],
   );
 
   const [openRow, setOpenRow] = useState<string | null>(null);
@@ -1351,8 +1408,9 @@ export function ParchmentDossier({
                 </ul>
               </section>
 
-              {/* 연관 근거 — 사건 파일 하단. 1차 발표 → 주요 매체 → 싱크탱크 순, 기본 펼침. 단신에는 달지 않는다 */}
-              {isFlash ? null : (
+              {/* 연관 근거 — 사건 파일 하단. 1차 발표 → 주요 매체 → 싱크탱크 순, 기본 펼침.
+                  단신에는 달지 않지만, 좌표 없는 단신에 비좌표 1차 신호(전력·BGP·중앙은행 등)가 맞으면 그 근거만 연다 */}
+              {isFlash && countEvidence(evidence) === 0 ? null : (
                 <section
                   aria-label={en ? "Related sources" : "연관 근거"}
                   data-dossier-evidence
