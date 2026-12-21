@@ -212,8 +212,11 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(emblemBlock).not.toContain("FACT TERMINAL");
     expect(emblemBlock).not.toContain("VERDICTGLOBE");
     expect(emblemBlock).not.toContain("uppercase");
-    // 상단 바 높이 안에서 디테일이 또렷한 44px(md) / 48px(lg)
-    expect(emblemBlock).toMatch(/<svg[^>]*class="h-11 w-11 shrink-0 lg:h-12 lg:w-12"/);
+    // 랜딩을 열자마자 시선을 잡는 크기 — 48px(md) / 56px(lg)와 짙은 whites·은은한 앰버 글로우
+    expect(emblemBlock).toContain(
+      'class="relative h-12 w-12 shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.32)] brightness-110 lg:h-14 lg:w-14"',
+    );
+    expect(emblemBlock).toContain("bg-amber-400/25 blur-xl");
     // 좌상단: BETA 배지 + VerdictGlobe(H1 #lang-gate-title) + 표어
     expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
     expect(header.indexOf("data-landing-beta-badge")).toBeLessThan(header.indexOf("<h1"));
@@ -222,8 +225,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(emblemStart).toBeGreaterThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
     expect(emblemStart).toBeLessThan(header.indexOf("TERMINAL READY"));
     expect(emblemStart).toBeLessThan(header.indexOf("ACCESS / 01"));
-    // 상단 바를 과하게 키우지 않는다 — 세로 여백은 py-1.5
-    expect(header).toContain("py-1.5");
+    // 상단 바를 과하게 키우지 않는다 — 세로 여백은 py-1
+    expect(header).toContain("px-4 py-1 backdrop-blur-sm");
     // 좁은 폭(768px)에서 표어·ACCESS 표기는 lg부터 보여 정중앙과 겹치지 않는다
     expect(header).toMatch(/class="hidden truncate font-mono[^"]*lg:inline"/);
     expect(header).toMatch(/class="hidden tabular-nums[^"]*lg:inline"/);
@@ -239,6 +242,9 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(compactBranch).toContain("<VerdictGlobeEmblemSymbol");
     expect(compactBranch).toContain('variant="compact"');
     expect(compactBranch).toContain("h-14 w-14");
+    // 모바일에서도 같은 앰버 글로우·헤일로로 랜딩 첫 화면의 존재감을 유지한다
+    expect(compactBranch).toContain("drop-shadow-[0_0_12px_rgba(245,158,11,0.32)]");
+    expect(compactBranch).toContain("bg-amber-400/25 blur-xl");
     expect(src).toContain(
       'import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";',
     );

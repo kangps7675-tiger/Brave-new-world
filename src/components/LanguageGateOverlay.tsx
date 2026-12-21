@@ -489,8 +489,9 @@ function useLandingScrollStage(
  * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 피그마 시안의 풀스크린 360° 지구본 히어로다.
  * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
  * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·`VerdictGlobe` 이름·표어, 정중앙 C안 위성
- * 궤도 엠블럼 심볼 단독(2026-12-21, `VerdictGlobeEmblemSymbol` 44~48px — 글자 없이 로고만),
- * 우 ● TERMINAL READY. 하단은 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트.
+ * 궤도 엠블럼 심볼 단독(2026-12-21, `VerdictGlobeEmblemSymbol` 48~56px — 글자 없이 로고만,
+ * 랜딩을 열자마자 시선을 잡는 크기·앰버 글로우), 우 ● TERMINAL READY. 하단은
+ * 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트.
  * 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)라 좌우 폭이 달라도 엠블럼이
  * 정확히 화면 한가운데에 선다. 중앙 블록은 `pointer-events-none`이고, 768~1023px에서는
  * 표어와 `ACCESS / 01`을 감춰 중앙과 겹치지 않게 한다. 768px 미만 컴팩트 게이트에는
@@ -587,9 +588,18 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         data-language-gate="compact"
       >
         <div className="landing-terminal-panel my-auto w-full max-w-md rounded-2xl border border-amber-400/25 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
-          {/* 모바일 게이트 머리에도 C안 엠블럼 심볼을 얹는다 — 390px 패널 안에서 잘리지 않는 56px */}
+          {/* 모바일 게이트 머리에도 C안 엠블럼 심볼을 얹는다 — 390px 패널 안에서 잘리지 않는 56px, 은은한 앰버 글로우 */}
           <div className="flex flex-col items-center" data-landing-emblem="compact">
-            <VerdictGlobeEmblemSymbol variant="compact" className="h-14 w-14 shrink-0" />
+            <div className="relative flex items-center justify-center">
+              <span
+                className="pointer-events-none absolute h-24 w-24 rounded-full bg-amber-400/25 blur-xl"
+                aria-hidden="true"
+              />
+              <VerdictGlobeEmblemSymbol
+                variant="compact"
+                className="relative h-14 w-14 shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.32)] brightness-110"
+              />
+            </div>
             <p className="mt-2.5 flex items-center justify-center gap-2 text-meta font-medium tracking-[0.28em] text-amber-200/65">
               <span>{brandName(lang)}</span>
               <span
@@ -667,7 +677,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
           {/* 상단 터미널 바 — 좌: BETA·이름·표어 / 정중앙: C안 위성 궤도 엠블럼 심볼 단독 / 우: 터미널 상태 */}
           <header
-            className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-1.5 backdrop-blur-sm sm:px-7"
+            className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-1 backdrop-blur-sm sm:px-7"
             data-landing-topbar
           >
             <div className="flex min-w-0 items-center gap-2.5">
@@ -690,14 +700,18 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               </span>
             </div>
 
-            {/* 상단 바 정중앙 — 글자 없이 C안 엠블럼 심볼 하나만. pointer-events-none이라 누름을 막지 않는다 */}
+            {/* 상단 바 정중앙 — 글자 없이 C안 엠블럼 심볼 하나만. 크기·앰버 글로우로 랜딩을 열자마자 시선을 잡는다. pointer-events-none이라 누름을 막지 않는다 */}
             <div
-              className="pointer-events-none flex select-none items-center justify-center"
+              className="pointer-events-none relative flex select-none items-center justify-center"
               data-landing-emblem="topbar"
             >
+              <span
+                className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400/25 blur-xl"
+                aria-hidden="true"
+              />
               <VerdictGlobeEmblemSymbol
                 variant="compact"
-                className="h-11 w-11 shrink-0 lg:h-12 lg:w-12"
+                className="relative h-12 w-12 shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.32)] brightness-110 lg:h-14 lg:w-14"
               />
             </div>
 
