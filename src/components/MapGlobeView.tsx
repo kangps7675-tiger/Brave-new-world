@@ -50,6 +50,8 @@ import { shockwaveFrames, SHOCKWAVE_LIFE_MS } from "@/lib/shockwave";
 import { commandOpPulseFrames } from "@/lib/commandOpPulse";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { isSameOperationPoint, militaryOpMarkersOf } from "@/lib/officialDocs/commandOps";
+import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { partyStatementMarkersOf, partyStatementPulseFrames } from "@/lib/officialDocs/partyStatements";
 import { subscribeGlobeFlight } from "@/lib/globeFlightRequest";
 import {
   TARGET_PULSE_COLOR,
@@ -305,6 +307,12 @@ const PING_HEAT_COLOR = "rgba(255, 154, 60, 0.95)";
 /** 새 속보 이중 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
 const SHOCKWAVE_SOURCE = "flash-shockwave-source";
 const SHOCKWAVE_LAYER = "flash-shockwave";
+/** 교전국·당사자 성명이 가리킨 해역·기지·교전지역의 정적 마커와 시뻘건 파동(#dc2626 / #ef4444) */
+const PARTY_STMT_POINT_SOURCE = "party-stmt-point-source";
+const PARTY_STMT_POINT_GLOW_LAYER = "party-stmt-point-glow";
+const PARTY_STMT_POINT_LAYER = "party-stmt-point";
+const PARTY_STMT_PULSE_SOURCE = "party-stmt-pulse-source";
+const PARTY_STMT_PULSE_LAYER = "party-stmt-pulse";
 /** 군 발표문이 가리킨 작전·교전지역 마커와 적색 파동 */
 const OFFICIAL_OP_POINT_SOURCE = "official-op-point-source";
 const OFFICIAL_OP_POINT_GLOW_LAYER = "official-op-point-glow";
@@ -2676,6 +2684,171 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }, 66);
     return () => window.clearInterval(id);
   }, [mapLoaded, ultraLite, commandOps.length]);
+
+  /**
+   * 교전국·당사자 성명 마커 — 러시아·중국·이란/IRGC·후티·북한·이스라엘/헤즈볼라/하마스·우크라이나·쿠바·베네수엘라 측
+   * 성명(`/api/official-docs`)의 제목·요약에 **명시된** 해역·기지·도시 이름만 검증된 지명 사전 좌표로 옮긴 자리다
+   * (추측 좌표를 만들지 않는다 — 사전에 없거나 나라 이름뿐이면 찍지 않는다).
+   * 저사양(ultraLite)·모션 줄이기에서도 정적 마커는 남긴다.
+   */
+  const officialDocsForParty = usePolledOfficialDocs();
+  const partyMarkers = useMemo(() => partyStatementMarkersOf(officialDocsForParty), [officialDocsForParty]);
+  const partyMarkersRef = useRef(partyMarkers);
+  partyMarkersRef.current = partyMarkers;
+  const seenPartyDocsRef = useRef<Set<string>>(new Set());
+  const partyWavesRef = useRef<{ lat: number; lng: number; start: number }[]>([]);
+
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    type Geo = { type: "FeatureCollection"; features: GeoJSON.Feature[] };
+    const empty: Geo = { type: "FeatureCollection", features: [] };
+    const features: GeoJSON.Feature[] = partyMarkers.map((m) => ({
+      type: "Feature",
+      properties: { docId: m.docId, lat: m.lat, lng: m.lng, title: m.title, placeId: m.placeId, side: m.side },
+      geometry: { type: "Point", coordinates: [m.lng, m.lat] },
+    }));
+    try {
+      if (!map.getSource(PARTY_STMT_POINT_SOURCE)) map.addSource(PARTY_STMT_POINT_SOURCE, { type: "geojson", data: empty });
+      if (!map.getLayer(PARTY_STMT_POINT_GLOW_LAYER)) {
+        map.addLayer({
+          id: PARTY_STMT_POINT_GLOW_LAYER,
+          type: "circle",
+          source: PARTY_STMT_POINT_SOURCE,
+          paint: {
+            "circle-radius": 11,
+            "circle-color": "#ef4444",
+            "circle-opacity": 0.28,
+            "circle-pitch-alignment": "viewport",
+          },
+        });
+      }
+      if (!map.getLayer(PARTY_STMT_POINT_LAYER)) {
+        map.addLayer({
+          id: PARTY_STMT_POINT_LAYER,
+          type: "circle",
+          source: PARTY_STMT_POINT_SOURCE,
+          paint: {
+            "circle-radius": 5.5,
+            "circle-color": "#dc2626",
+            "circle-stroke-width": 1.6,
+            "circle-stroke-color": "#fef2f2",
+            "circle-opacity": 0.95,
+            "circle-pitch-alignment": "viewport",
+          },
+        });
+      }
+      (map.getSource(PARTY_STMT_POINT_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+        features.length > 0 ? { type: "FeatureCollection", features } : empty,
+      );
+    } catch {
+      /* 스타일이 바뀌는 중 — 다음 효과에서 다시 */
+    }
+    const onClick = (ev: import("maplibre-gl").MapLayerMouseEvent) => {
+      const feature = ev.features?.[0];
+      const geom = feature?.geometry;
+      if (!geom || geom.type !== "Point") return;
+      const [lng, lat] = geom.coordinates as [number, number];
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      map.flyTo({
+        center: [lng, lat],
+        zoom: Math.max(map.getZoom(), 3.4),
+        duration: prefersReducedMotion() ? 0 : 1200,
+        essential: true,
+      });
+      if (!ultraLiteRef.current && !prefersReducedMotion()) {
+        partyWavesRef.current.push({ lat, lng, start: -1 });
+        if (partyWavesRef.current.length > 4) partyWavesRef.current.shift();
+      }
+    };
+    const onEnter = () => {
+      map.getCanvas().style.cursor = "pointer";
+    };
+    const onLeave = () => {
+      map.getCanvas().style.cursor = "";
+    };
+    map.on("click", PARTY_STMT_POINT_LAYER, onClick as never);
+    map.on("mouseenter", PARTY_STMT_POINT_LAYER, onEnter as never);
+    map.on("mouseleave", PARTY_STMT_POINT_LAYER, onLeave as never);
+    return () => {
+      try {
+        map.off("click", PARTY_STMT_POINT_LAYER, onClick as never);
+        map.off("mouseenter", PARTY_STMT_POINT_LAYER, onEnter as never);
+        map.off("mouseleave", PARTY_STMT_POINT_LAYER, onLeave as never);
+      } catch {
+        /* 지도가 이미 치워졌을 때 */
+      }
+    };
+  }, [mapLoaded, partyMarkers]);
+
+  /** 새로 들어온 최근(48시간) 당사자 성명 자리에서 시뻘건 파동을 울린다 */
+  useEffect(() => {
+    const seen = seenPartyDocsRef.current;
+    const freshCutoff = Date.now() - 48 * 3_600_000;
+    for (const m of partyMarkers) {
+      if (seen.has(m.docId)) continue;
+      seen.add(m.docId);
+      const at = Date.parse(m.publishedAt ?? "");
+      if (!Number.isFinite(at) || at >= freshCutoff) {
+        partyWavesRef.current.push({ lat: m.lat, lng: m.lng, start: -1 });
+        if (partyWavesRef.current.length > 4) partyWavesRef.current.shift();
+      }
+    }
+  }, [partyMarkers]);
+
+  useEffect(() => {
+    // 저사양(ultraLite)·모션 줄이기에서는 파동을 그리지 않는다 — 정적 마커만 남는다
+    if (!mapLoaded || ultraLite || prefersReducedMotion()) return;
+    let drawn = false;
+    const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
+    const id = window.setInterval(() => {
+      const waves = partyWavesRef.current;
+      if (waves.length === 0 && !drawn) return;
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const now = performance.now();
+      const features: GeoJSON.Feature[] = [];
+      for (const wave of waves) {
+        if (wave.start < 0) wave.start = now;
+        for (const ring of partyStatementPulseFrames(now - wave.start)) {
+          features.push({
+            type: "Feature",
+            properties: { r: ring.r, o: ring.o, w: ring.w, color: ring.color },
+            geometry: { type: "Point", coordinates: [wave.lng, wave.lat] },
+          });
+        }
+      }
+      partyWavesRef.current = waves.filter((wave) => wave.start >= 0 && now - wave.start < SHOCKWAVE_LIFE_MS);
+      try {
+        if (!map.getSource(PARTY_STMT_PULSE_SOURCE)) {
+          map.addSource(PARTY_STMT_PULSE_SOURCE, { type: "geojson", data: empty });
+        }
+        if (!map.getLayer(PARTY_STMT_PULSE_LAYER)) {
+          map.addLayer({
+            id: PARTY_STMT_PULSE_LAYER,
+            type: "circle",
+            source: PARTY_STMT_PULSE_SOURCE,
+            paint: {
+              "circle-radius": ["get", "r"],
+              "circle-color": "rgba(0,0,0,0)",
+              "circle-stroke-width": ["get", "w"],
+              "circle-stroke-color": ["get", "color"],
+              "circle-stroke-opacity": ["get", "o"],
+              "circle-pitch-alignment": "viewport",
+            },
+          });
+        }
+        (map.getSource(PARTY_STMT_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+          features.length > 0 ? { type: "FeatureCollection", features } : empty,
+        );
+        drawn = features.length > 0;
+      } catch {
+        /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
+      }
+    }, 66);
+    return () => window.clearInterval(id);
+  }, [mapLoaded, ultraLite, partyMarkers]);
 
   /**
    * 착지 타겟 펄스 그리기 — 프레임 계산은 lib/flyTargetPulse(순수), 여기서는 소스에 쓴다.

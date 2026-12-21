@@ -5,6 +5,7 @@ import { AnalysisSection } from "@/components/globe/AnalysisSection";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
 import { DocMediaPreview } from "@/components/globe/DocMediaPreview";
 import { DocOperationLocationButton } from "@/components/globe/DocOperationLocationButton";
+import { PartyStatementBadge } from "@/components/globe/PartyStatementBadge";
 import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
 import { OriginalLinks, PolledDocsSection } from "@/components/globe/PolledDocsSection";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
@@ -15,6 +16,7 @@ import type { DocKind } from "@/data/officialDocs";
 import { koreaCardFor } from "@/lib/insight/koreaCard";
 import { bundleCount, bundleForDoc, docBundleText } from "@/lib/officialDocs/bundle";
 import { isMilitaryDocSource, militaryDocLocation } from "@/lib/officialDocs/commandOps";
+import { partyStatementOf } from "@/lib/officialDocs/partyStatements";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -66,6 +68,7 @@ export function DocBundle({
   const issuer = en ? issuerNameEn(doc.issuerId) : issuerNameKo(doc.issuerId);
   const kind = en ? (KIND_EN[doc.kind] ?? doc.kind) : (KIND_KO[doc.kind as DocKind] ?? doc.kind);
   const opLocation = isMilitaryDocSource(doc) ? militaryDocLocation(doc) : null;
+  const party = partyStatementOf(doc);
   const back = () => (trail.length > 1 ? setTrail(trail.slice(0, -1)) : onBack());
 
   return (
@@ -91,6 +94,11 @@ export function DocBundle({
         </p>
         <h3 className="mt-2 font-serif text-base font-semibold leading-snug">{shown.title}</h3>
         {shown.original ? <p className="mt-0.5 text-micro text-[#5c4020]/70">{en ? "Original title: " : "원문 제목: "}{shown.original}</p> : null}
+        {party ? (
+          <div className="mt-1.5">
+            <PartyStatementBadge doc={doc} en={en} withSource />
+          </div>
+        ) : null}
         <DocMediaPreview url={doc.mediaUrl} type={doc.mediaType} thumbUrl={doc.mediaThumbUrl} en={en} />
         {opLocation ? <DocOperationLocationButton location={opLocation} en={en} /> : null}
         {doc.fileAvailable ? (

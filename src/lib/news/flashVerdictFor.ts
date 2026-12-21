@@ -9,7 +9,7 @@
 
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
-import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
+import { computeFlashVerdict, applyPartyOnlyGate, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import { applyFlashPhysical, type FlashPhysicalLookup } from "@/lib/news/flashPhysical";
 import { articlesForFlash, docsForFlash, type RelatedArticle } from "@/lib/officialDocs/match";
 import { flashMatchText } from "@/lib/news/matchText";
@@ -55,7 +55,8 @@ export function flashVerdictFor(
       outletVetted: row.outletVetted,
     })),
   );
-  const info = applyFlashPhysical(media, physical?.get(item.id));
+  // 당사자·교전국 성명만 있는 상태(partyOnly)는 확인(confirmed)에 못 올린다 — 물리 센서 교차확인이 붙기 전에는
+  const info = applyFlashPhysical(applyPartyOnlyGate(media), physical?.get(item.id));
   const shown = docCount > 0 && info.verdict === "nodata" ? { ...info, partyOnly: true } : info;
   return { info: shown, docs: matchedDocs, docCount, articles, text };
 }

@@ -8,6 +8,9 @@ import { groupBySide, splitRivalSides, type PolledDocMatch } from "@/lib/officia
 import { EVENT_FAMILY_LABELS } from "@/lib/officialDocs/relevance";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
+import { partyStatementOf } from "@/lib/officialDocs/partyStatements";
+import { safeFeedMediaUrl } from "@/lib/officialDocs/media";
+import { PartyStatementBadge } from "@/components/globe/PartyStatementBadge";
 
 export const TOPIC_KO: Record<string, string> = {
   semiconductor: "반도체", "ai-compute": "AI 연산", "defense-industry": "방산", "export-control": "수출통제", sanctions: "제재",
@@ -133,8 +136,15 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
     ...(reasons.rival ? [en ? "other party named in the report" : "속보에 나온 상대 당사국"] : []),
   ].join(", ");
   const shown = localizedDoc(doc, en);
+  const party = partyStatementOf(doc);
+  const mediaImage = safeFeedMediaUrl(doc.mediaUrl ?? "");
   return (
-    <li className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
+    <li className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1" data-party-only={party ? "1" : undefined} data-verdict={party ? party.verdict : undefined}>
+      {party ? (
+        <div className="mb-0.5">
+          <PartyStatementBadge doc={doc} en={en} withSource />
+        </div>
+      ) : null}
       <p className="text-micro leading-snug">
         {doc.url ? (
           <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
@@ -146,6 +156,12 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
         {shown.translated ? <span className="ml-1 text-[#5c4020]/70">{en ? "(auto-translated)" : "(자동 번역)"}</span> : null}
       </p>
       {shown.summary ? <p className="mt-0.5 line-clamp-2 text-micro leading-snug text-[#5c4020]">{shown.summary}</p> : null}
+      {mediaImage && doc.mediaType !== "video" ? (
+        <a href={mediaImage} target="_blank" rel="noopener noreferrer" className="mt-1 block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={mediaImage} alt="" loading="lazy" referrerPolicy="no-referrer" className="max-h-28 w-full rounded-sm bg-black/80 object-contain" />
+        </a>
+      ) : null}
       {shown.original ? <p className="mt-0.5 text-micro text-[#5c4020]/70">{en ? "Original: " : "원문 제목: "}{shown.original}</p> : null}
       {onOpen ? (
         <button
@@ -160,7 +176,8 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
       <OriginalLinks doc={doc} en={en} />
       <p className="mt-0.5 text-micro text-[#5c4020]">
         {doc.agency ? `${issuer} · ${doc.agency}` : issuer} · {kind} · {doc.publishedAt ?? ""}
-        {/국영/.test(doc.feed) ? <span className="ml-1">{en ? "· state media report" : "· 국영 매체 보도"}</span> : null}
+        {party ? <span className="ml-1">{en ? `· ${party.sourceEn}` : `· ${party.sourceKo}`}</span> : null}
+        {/국영/.test(doc.feed) && !party ? <span className="ml-1">{en ? "· state media report" : "· 국영 매체 보도"}</span> : null}
         {why ? <span className="ml-1 text-[#5c4020]/70">{en ? `matched: ${why}` : `맞은 단서: ${why}`}</span> : null}
       </p>
     </li>

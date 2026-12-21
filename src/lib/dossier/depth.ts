@@ -19,6 +19,7 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import type { DossierSignalSet } from "@/lib/dossierSignals";
 import type { OfficialDocMeta } from "@/data/officialDocs";
+import { partyStatementOf } from "@/lib/officialDocs/partyStatements";
 import { flashMatchText } from "@/lib/news/matchText";
 
 export type DossierDepth = "flash" | "deep";
@@ -86,7 +87,9 @@ export function dossierDepthFor(args: DossierDepthArgs): DossierDepthInfo {
     linesEn.push(`${verdict.independentCount} independent outlets carried the same event.`);
   }
 
-  const firmDoc = docs.find((doc) => doc.weight !== "remarks");
+  // 교전국·당사자(러시아 국방부·IRGC·후티 등) 성명은 「공식 문서」라도 그쪽 주장일 뿐이다 — 단신의 partyOnly 문구로 남기고
+  // 이것만으로 검증표(심층)를 열지 않는다. 독립 교차 보도·물리 신호가 붙어야 연다.
+  const firmDoc = docs.find((doc) => doc.weight !== "remarks" && partyStatementOf({ url: doc.sourceUrl }) === null);
   const collected = (args.collectedDocs ?? 0) > 0;
   if (firmDoc || collected) {
     basis.push("official");

@@ -3,6 +3,7 @@ import type { DocKind, DocWeight, IssuerId } from "@/data/officialDocs";
 import { classifyDocKind, weightOf } from "@/lib/officialDocs/classify";
 import { agencyDocVerdict } from "@/lib/officialDocs/macroAgencies";
 import { extractFeedMedia, type FeedMediaType } from "@/lib/officialDocs/media";
+import { isPartyStatementRelevant } from "@/lib/officialDocs/partyStatements";
 
 export type DocCandidate = {
   issuerId: IssuerId;
@@ -23,6 +24,8 @@ export type DocCandidate = {
   mediaThumbUrl?: string;
   /** 수집원 규칙(작전·계약 필터)이 붙이는 추가 태그. 예: ticker:LMT, contract-usd:250000000 */
   tags?: string[];
+  /** 교전국·당사자 피드로 들어온 문서의 진영(partyStatementFeeds.json). 당사자 피드가 아니면 없음 */
+  partySide?: string;
 };
 
 function tag(block: string, name: string): string {
@@ -100,6 +103,9 @@ export function parseOfficialFeed(xml: string, issuerId: IssuerId, baseUrl?: str
  * 한국도 같다: 정책브리핑 RSS가 중단돼(2026-07-01) 외교부·국방부 보도자료 목록이 유일한 한국 수집원이고, 국문 제목은 분류기가 종류를 못 가른다.
  */
 export function worthKeeping(row: DocCandidate): boolean {
+  // 교전국·당사자 피드(러시아·중국·이란·후티·북한·이스라엘/헤즈볼라/하마스·우크라이나·쿠바·베네수엘라 국영·당 계열 매체 중계)는
+  // 군사·외교·성명·대변인 브리핑 관련 글만 남긴다. 일상 기사는 버린다.
+  if (row.partySide) return isPartyStatementRelevant(row.title, row.summary);
   // 거시 기관(연준·EIA·ECB·일본은행) 문서는 종류와 상관없이 이 기관 규칙으로만 가른다.
   // 통화정책 발표·연설은 분류기가 보도자료·발언으로 떨어뜨리는데, 그걸 버리면 금리·물가 근거가 통째로 사라진다.
   const macro = agencyDocVerdict(row);

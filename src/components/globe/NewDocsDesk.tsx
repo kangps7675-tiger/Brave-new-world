@@ -7,6 +7,7 @@ import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
 import { isFreshDoc, pickNewDocs } from "@/lib/officialDocs/newDocs";
+import { partyStatementOf } from "@/lib/officialDocs/partyStatements";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
@@ -57,6 +58,7 @@ export function NewDocsNavGroup({
       {docs.map((d) => {
         const shown = localizedDoc(d, en);
         const fresh = isFreshDoc(d, now);
+        const party = partyStatementOf(d);
         return (
           <button
             key={d.id}
@@ -70,10 +72,17 @@ export function NewDocsNavGroup({
             aria-pressed={d.id === selectedId}
             aria-haspopup="dialog"
             title={en ? "Open this document full screen" : "전체 화면으로 열기"}
+            data-party-only={party ? "1" : undefined}
+            data-verdict={party ? party.verdict : undefined}
           >
             <span className="flex items-center gap-1 font-mono text-cv-termMuted">
               {issuerLabel(d.issuerId, en)} · {kindLabel(d.kind, en)}
               {fresh ? <span className="rounded-[2px] bg-cv-down px-1 text-white">NEW</span> : null}
+              {party ? (
+                <span className="rounded-[2px] bg-[#dc2626]/20 px-1 text-[#fecaca]" title={en ? party.label.en : party.label.ko}>
+                  {en ? "PARTY" : "당사자"}
+                </span>
+              ) : null}
               <span className="ml-auto tabular-nums">{(d.publishedAt ?? "").slice(5, 10)}</span>
             </span>
             <span className="line-clamp-2 block font-medium">{shown.title}</span>
