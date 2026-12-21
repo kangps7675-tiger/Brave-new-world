@@ -15,6 +15,7 @@ import {
 } from "@/lib/mobileApp/tabs";
 import { GLOSSARY_TERMS } from "@/lib/mobileApp/glossary";
 import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
+import { MobileIosHomeGuide } from "@/components/mobile/MobileIosHomeGuide";
 import { MobileTrackRecordLive } from "@/components/mobile/MobileTrackRecord";
 import { MobileGlossaryBar } from "@/components/mobile/MobileGlossaryBar";
 import { MobileGlossarySheet } from "@/components/mobile/MobileGlossarySheet";
@@ -279,6 +280,8 @@ export function MobileMoreTab({
       className="h-full overflow-y-auto pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]"
       data-mobile-more-tab
     >
+      {/* iOS Safari 사용자에게만 보이는 「홈 화면에 추가」 1줄 안내 (standalone 이면 숨김) */}
+      <MobileIosHomeGuide en={en} />
       <section data-mobile-more-menu>
         <h2 className="px-3 pb-1 pt-2.5 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MT.amber }}>
           {en ? "Inside the app" : "앱 안에서"}
