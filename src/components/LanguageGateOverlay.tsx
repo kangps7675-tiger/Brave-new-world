@@ -128,6 +128,23 @@ export const LANDING_FLOW_CARDS = [
   },
 ] as const;
 
+/**
+ * 랜딩 하단 라이브 파이프라인 상태 바 — 실제 수집 파이프라인 네 단계.
+ * 약 2.4초 간격으로 활성 단계가 옮겨 가며 살아 있는 계기판처럼 보인다.
+ */
+export const LANDING_PIPELINE_STAGES = [
+  { id: "adsb", code: "01", ko: "ADS-B 군용기", en: "ADS-B military" },
+  { id: "ais", code: "02", ko: "AIS 해역", en: "AIS waters" },
+  { id: "primary", code: "03", ko: "1차 원문 교차검증", en: "Primary records" },
+  { id: "market", code: "04", ko: "예측시장·자산 연결", en: "Markets & assets" },
+] as const;
+
+/** 단계 활성 전환 간격(ms) — 2.2~2.5초 범위 */
+export const LANDING_PIPELINE_INTERVAL_MS = 2400;
+
+/** 클릭 시 이동할 작동 구조 섹션(SEC 00-B SIGNAL CHAIN) 제목 id */
+export const LANDING_ARCHITECTURE_ANCHOR_ID = "landing-flow-title";
+
 /** 섹션 1 — 물리 신호가 먼저 움직이는 네 갈래 (제품 레이어에 있는 소스만) */
 const PHYSICAL_SIGNALS = [
   {
@@ -617,6 +634,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     });
   }, [getLoopAudio]);
 
+  // 작동 구조 보기 — 하단 상태 바를 누르면 커튼 아래 SEC 00-B SIGNAL CHAIN 섹션으로 이동한다
+  const openArchitecture = useCallback(() => {
+    const root = dialogRef.current ?? document;
+    const target = root.querySelector<HTMLElement>(`#${LANDING_ARCHITECTURE_ANCHOR_ID}`);
+    if (!target) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [dialogRef]);
+
   const toggleVideoSound = useCallback(() => {
     // 모바일에서는 랜딩 배경 음악을 켤 수 없다(2026-12-21)
     if (isMobileAudioBlocked()) {
@@ -794,11 +820,9 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
           {/* 지구본을 가리지 않는 빈 무대 — 중앙에는 아무것도 얹지 않는다 */}
           <div className="relative z-10 flex-1" aria-hidden="true" />
 
-          {/* 스크롤 유도 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
+          {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
           <div className="relative z-10">
-            <p className="pb-3 text-center font-mono text-meta tracking-wide text-white/75">
-              ↓ 아래에서 작동 구조 보기
-            </p>
+            <LandingPipelineStatusBar lang={lang} onOpenArchitecture={openArchitecture} />
             <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/55 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
                 VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
@@ -1225,6 +1249,116 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       </div>
     </div>
   );
+}
+
+/**
+ * 랜딩 하단 라이브 파이프라인 상태 바.
+ *
+ * 정적인 「↓ 아래에서 작동 구조 보기」 안내문을 대신해, ADS-B 군용기 → AIS 해역 →
+ * 1차 원문 교차검증 → 예측시장·자산 연결 네 단계가 2.4초 간격으로 차례로 점등된다.
+ * 우측 `[작동 구조 ↗]` / `[ARCHITECTURE ↗]` 라벨을 포함한 바 전체가 하나의 버튼이고,
+ * 누르면 커튼 아래 작동 구조 섹션(`#landing-flow-title`)으로 이동한다.
+ * `prefers-reduced-motion: reduce`에서는 타이머를 켜지 않고 첫 단계만 정적으로 강조하며
+ * 펄스 도트 애니메이션도 CSS에서 끈다.
+ */
+function LandingPipelineStatusBar({
+  lang,
+  onOpenArchitecture,
+}: {
+  lang: LabelLanguage;
+  onOpenArchitecture: () => void;
+}) {
+  const isEn = lang === "en";
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      setActiveIndex(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % LANDING_PIPELINE_STAGES.length);
+    }, LANDING_PIPELINE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [prefersReducedMotion]);
+
+  return (
+    <div className="relative z-10 flex justify-center px-3 pb-2.5 pt-1 sm:px-6">
+      <button
+        type="button"
+        onClick={onOpenArchitecture}
+        data-landing-pipeline-bar
+        data-pipeline-motion={prefersReducedMotion ? "reduced" : "live"}
+        data-pipeline-active={LANDING_PIPELINE_STAGES[activeIndex]?.id}
+        aria-label={isEn ? "How it works — open the architecture" : "작동 구조 보기 — 아키텍처 열기"}
+        className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1.5 border border-white/10 bg-[#02040a]/70 px-3 py-1.5 font-mono text-micro uppercase tracking-[0.12em] text-white/80 backdrop-blur-sm transition hover:border-amber-300/50 hover:bg-[#06101f]/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 motion-reduce:transition-none sm:gap-x-2.5 sm:px-4"
+      >
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-amber-300/90" aria-hidden="true">
+          <span
+            className={`landing-pipeline-dot inline-block h-1.5 w-1.5 rounded-full bg-amber-300 ${prefersReducedMotion ? "" : "landing-pipeline-dot--live"}`}
+          />
+          LIVE
+        </span>
+        <span className="hidden h-3 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
+        <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
+          {LANDING_PIPELINE_STAGES.map((stage, index) => {
+            const isActive = index === activeIndex;
+            return (
+              <span key={stage.id} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                {index > 0 ? (
+                  <span
+                    className={index - 1 === activeIndex || isActive ? "text-amber-300/70" : "text-white/25"}
+                    aria-hidden="true"
+                  >
+                    →
+                  </span>
+                ) : null}
+                <span
+                  data-pipeline-stage={stage.id}
+                  data-pipeline-active={isActive ? "true" : "false"}
+                  aria-current={isActive ? "step" : undefined}
+                  className={`inline-flex items-center gap-1.5 border px-1.5 py-0.5 transition-colors motion-reduce:transition-none ${
+                    isActive
+                      ? "border-amber-300/55 bg-amber-300/10 text-amber-100"
+                      : "border-transparent text-white/45"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`landing-pipeline-dot inline-block h-1.5 w-1.5 rounded-full ${
+                      isActive
+                        ? `bg-amber-300${prefersReducedMotion ? "" : " landing-pipeline-dot--live"}`
+                        : "bg-white/20"
+                    }`}
+                  />
+                  <span className="hidden tabular-nums text-white/35 lg:inline">{stage.code}</span>
+                  {isEn ? stage.en : stage.ko}
+                </span>
+              </span>
+            );
+          })}
+        </span>
+        <span className="hidden h-3 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
+        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-amber-200/90 group-hover:text-amber-100">
+          [{isEn ? "ARCHITECTURE" : "작동 구조"} <span aria-hidden="true">↗</span>]
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** `prefers-reduced-motion: reduce` 여부 — SSR에서는 false(움직임 허용)로 시작해 마운트 후 동기화한다 */
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  return reduced;
 }
 
 /** 영상 소리 토글 그림 — 이모지 대신 선 아이콘 (저장소 규칙: 컴포넌트에 이모지 금지) */

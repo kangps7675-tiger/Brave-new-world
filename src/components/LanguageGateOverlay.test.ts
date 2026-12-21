@@ -3,11 +3,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
+  LANDING_ARCHITECTURE_ANCHOR_ID,
   LANDING_FACT_STATEMENT_KO,
   LANDING_FACT_STATEMENT_LINES,
   LANDING_FLOW_CARDS,
   LANDING_GLOBE_POSTER_SRC,
   LANDING_GLOBE_VIDEO_SRC,
+  LANDING_PIPELINE_INTERVAL_MS,
+  LANDING_PIPELINE_STAGES,
   LANDING_SOUND_MUTED_STORAGE_KEY,
   LANDING_VIDEO_VOLUME,
   LanguageGateOverlay,
@@ -83,7 +86,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain("ACCESS / 01");
   });
 
-  it("하단 바에 1클릭 입장 버튼과 스크롤 힌트를 두고 ko/en을 그대로 부른다", () => {
+  it("하단 바에 1클릭 입장 버튼을 두고 ko/en을 그대로 부른다", () => {
     const html = renderGate();
     expect(html).toContain('data-language-cta="ko"');
     expect(html).toContain('data-language-cta="en"');
@@ -91,13 +94,72 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain('data-language-cta="en-bottom"');
     expect(html).toContain("한국어로 들어가기");
     expect(html).toContain("Enter in English");
-    expect(html).toContain("↓ 아래에서 작동 구조 보기");
+    expect(html).not.toContain("↓ 아래에서 작동 구조 보기");
     expect(html).toContain("한국어로 터미널 열기");
     expect(html).toContain("Open Terminal in English");
 
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect((src.match(/onClick=\{\(\) => onSelect\("ko"\)\}/g) ?? []).length).toBe(2);
     expect((src.match(/onClick=\{\(\) => onSelect\("en"\)\}/g) ?? []).length).toBe(2);
+  });
+
+  it("하단 라이브 파이프라인 상태 바가 네 단계를 순서대로 점등하고 클릭 시 작동 구조 섹션으로 이동한다", () => {
+    expect(LANDING_PIPELINE_STAGES.map((stage) => stage.ko)).toEqual([
+      "ADS-B 군용기",
+      "AIS 해역",
+      "1차 원문 교차검증",
+      "예측시장·자산 연결",
+    ]);
+    expect(LANDING_PIPELINE_INTERVAL_MS).toBeGreaterThanOrEqual(2200);
+    expect(LANDING_PIPELINE_INTERVAL_MS).toBeLessThanOrEqual(2500);
+    expect(LANDING_ARCHITECTURE_ANCHOR_ID).toBe("landing-flow-title");
+
+    const html = renderGate("ko");
+    expect(html).toContain("data-landing-pipeline-bar");
+    expect(html).toContain('data-pipeline-motion="live"');
+    expect(html).toContain('data-pipeline-active="adsb"');
+    expect((html.match(/data-pipeline-stage=/g) ?? []).length).toBe(4);
+    // SSR 첫 렌더에서는 첫 단계(ADS-B 군용기)만 활성이어야 한다
+    expect((html.match(/data-pipeline-active="true"/g) ?? []).length).toBe(1);
+    expect((html.match(/aria-current="step"/g) ?? []).length).toBe(1);
+    for (const stage of LANDING_PIPELINE_STAGES) {
+      expect(html).toContain(`data-pipeline-stage="${stage.id}"`);
+      expect(html).toContain(stage.ko);
+    }
+    expect(html).toContain("[작동 구조");
+    expect(html).toContain("aria-label=\"작동 구조 보기 — 아키텍처 열기\"");
+
+    // 영어 모드 — 단계 이름과 우측 라벨이 영문으로 바뀐다
+    const htmlEn = renderGate("en");
+    for (const stage of LANDING_PIPELINE_STAGES) {
+      expect(htmlEn).toContain(stage.en.replace(/&/g, "&amp;"));
+    }
+    expect(htmlEn).toContain("[ARCHITECTURE");
+    expect(htmlEn).toContain("aria-label=\"How it works — open the architecture\"");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("onClick={onOpenArchitecture}");
+    expect(src).toContain('root.querySelector<HTMLElement>(`#${LANDING_ARCHITECTURE_ANCHOR_ID}`)');
+    expect(src).toContain('target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });');
+    expect(src).toContain("window.setInterval(");
+    expect(src).toContain("}, LANDING_PIPELINE_INTERVAL_MS);");
+    expect(src).toContain("window.clearInterval(timer)");
+    // 안내문이 지목하던 섹션 제목 id가 실제로 렌더에 있다
+    expect(html).toContain('id="landing-flow-title"');
+  });
+
+  it("모션 줄이기 설정에서는 파이프라인 타이머를 켜지 않고 정적 강조만 남긴다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('data-pipeline-motion={prefersReducedMotion ? "reduced" : "live"}');
+    expect(src).toContain("if (prefersReducedMotion) {");
+    expect(src).toContain("setActiveIndex(0);");
+    expect(src).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
+    // 모션 줄이기에서는 펄스 클래스를 아예 붙이지 않고, CSS에서도 애니메이션을 끈다
+    expect(src).toContain('bg-amber-300${prefersReducedMotion ? "" : " landing-pipeline-dot--live"}');
+    expect(css).toMatch(/@keyframes landing-pipeline-dot-pulse/);
+    expect(css).toMatch(/\.landing-pipeline-dot--live\s*\{[^}]*animation:\s*landing-pipeline-dot-pulse/);
+    expect(css).toMatch(/\.landing-pipeline-dot--live\s*\{\s*animation:\s*none;/);
   });
 
   it("영상 소리는 자동재생이 기본(켜짐 표시)이고 토글을 누르면 명시적 음소거로 바뀐다", () => {
@@ -381,8 +443,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain('container.addEventListener("scroll", schedule, { passive: true })');
     expect(src).toContain('stage.style.setProperty("--landing-curtain"');
     expect(src).toContain("container.removeEventListener(\"scroll\", schedule)");
-    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 영상 소리 토글 + 모바일 음소거 판별 둘뿐
-    expect((src.match(/useState\(/g) ?? []).length).toBe(2);
+    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 영상 소리 토글 + 모바일 음소거 판별 + 라이브 파이프라인(활성 단계·모션 줄이기) 넷뿐
+    expect((src.match(/useState\(/g) ?? []).length).toBe(4);
     expect(src).not.toContain("setScroll");
     expect(src).not.toContain("scrollProgress");
     // 페이드아웃은 opacity·transform(합성 레이어)만 쓴다

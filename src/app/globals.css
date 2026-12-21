@@ -2974,3 +2974,31 @@ body[data-hud-hidden="true"] .globe-shell {
     opacity: 1;
   }
 }
+/*
+ * 랜딩 하단 라이브 파이프라인 상태 바 (LanguageGateOverlay) — 활성 단계의 펄스 도트만 살아 움직인다.
+ * 단계 전환은 컴포넌트 타이머(2.4초)가 data-pipeline-active를 옮기고, 여기서는 도트 펄스만 맡는다.
+ */
+@keyframes landing-pipeline-dot-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(251 191 36 / 0.55);
+    opacity: 1;
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgb(251 191 36 / 0);
+    opacity: 0.7;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(251 191 36 / 0);
+    opacity: 1;
+  }
+}
+.landing-pipeline-dot--live {
+  animation: landing-pipeline-dot-pulse 1.6s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-pipeline-dot--live {
+    animation: none;
+    box-shadow: none;
+    opacity: 1;
+  }
+}
