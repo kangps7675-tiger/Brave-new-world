@@ -377,6 +377,12 @@ function useLandingVideoAutoplay(videoRef: RefObject<HTMLVideoElement | null>) {
       if (disposed) return;
       // 다시 재생할 때마다 무음으로 고정한다 — 영상 요소는 소리를 내지 않는다
       pinMuted();
+      // 초기에는 preload="metadata"로 대역폭·메인스레드 점유를 낮춰 두고,
+      // 실제 재생을 시작하는 이 시점에 전체 버퍼링(preload="auto")으로 승격한다
+      if (video.preload !== "auto") {
+        video.preload = "auto";
+        video.setAttribute("preload", "auto");
+      }
       if (!video.paused && !video.ended) return;
       let attempt: Promise<void> | undefined;
       try {
@@ -753,7 +759,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               muted
               loop
               playsInline
-              preload="auto"
+              preload="metadata"
               disablePictureInPicture
               aria-hidden="true"
               data-landing-globe-video
@@ -769,7 +775,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
           {/* 상단 터미널 바 — 좌: BETA·이름·표어 / 정중앙: C안 위성 궤도 엠블럼 심볼 단독 / 우: 터미널 상태 */}
           <header
-            className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-1 backdrop-blur-sm sm:px-7"
+            className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-white/10 bg-[#02040a]/90 px-4 py-1 sm:px-7"
             data-landing-topbar
           >
             <div className="flex min-w-0 items-center gap-2.5">
@@ -823,7 +829,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
           {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
           <div className="relative z-10">
             <LandingPipelineStatusBar lang={lang} onOpenArchitecture={openArchitecture} />
-            <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/55 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:px-7">
+            <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
                 VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
               </span>
@@ -1292,7 +1298,7 @@ function LandingPipelineStatusBar({
         data-pipeline-motion={prefersReducedMotion ? "reduced" : "live"}
         data-pipeline-active={LANDING_PIPELINE_STAGES[activeIndex]?.id}
         aria-label={isEn ? "How it works — open the architecture" : "작동 구조 보기 — 아키텍처 열기"}
-        className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1.5 border border-white/10 bg-[#02040a]/70 px-3 py-1.5 font-mono text-micro uppercase tracking-[0.12em] text-white/80 backdrop-blur-sm transition hover:border-amber-300/50 hover:bg-[#06101f]/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 motion-reduce:transition-none sm:gap-x-2.5 sm:px-4"
+        className="group inline-flex max-w-full cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1.5 border border-white/10 bg-[#02040a]/90 px-3 py-1.5 font-mono text-micro uppercase tracking-[0.12em] text-white/80 transition hover:border-amber-300/50 hover:bg-[#06101f]/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 motion-reduce:transition-none sm:gap-x-2.5 sm:px-4"
       >
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-amber-300/90" aria-hidden="true">
           <span

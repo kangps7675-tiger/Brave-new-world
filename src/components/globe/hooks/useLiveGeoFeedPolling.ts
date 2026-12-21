@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
@@ -94,6 +95,78 @@ type UseLiveGeoFeedPollingOptions = {
   setReefWatchStatus: Dispatch<SetStateAction<BasicStatus>>;
 };
 
+const LANDING_COVERED_SELECTOR = '[data-landing-covered="true"]';
+
+/**
+ * 탭이 숨거나 랜딩(360° 히어로·언어 게이트)이 지구본을 덮고 있으면 지오피드 폴링을 쉰다.
+ * GlobeDashboard가 덮개 동안 `<main data-landing-covered="true">`를 달아 준다(PR #1091).
+ * 값없이 안전하게: document가 없는 SSR·테스트에서는 멈추지 않는다.
+ */
+export function isLiveGeoFeedPollingPaused(): boolean {
+  if (typeof document === "undefined") return false;
+  if (document.hidden) return true;
+  return document.querySelector(LANDING_COVERED_SELECTOR) !== null;
+}
+
+/** document.hidden · [data-landing-covered="true"] 변화를 구독해 폴링 정지 여부를 상태로 돌려준다 */
+function useGeoFeedPollingPause(): boolean {
+  const [paused, setPaused] = useState<boolean>(() => isLiveGeoFeedPollingPaused());
+
+  useEffect(() => {
+    const sync = () => {
+      const next = isLiveGeoFeedPollingPaused();
+      setPaused((prev) => (prev === next ? prev : next));
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+
+    if (typeof MutationObserver === "undefined") {
+      return () => document.removeEventListener("visibilitychange", sync);
+    }
+
+    /** 노드 자신이나 하위에 덮개 표식이 있는지 */
+    const hasCover = (node: Node): boolean =>
+      node instanceof Element &&
+      (node.matches(LANDING_COVERED_SELECTOR) ||
+        node.querySelector(LANDING_COVERED_SELECTOR) !== null);
+
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes") {
+          sync();
+          return;
+        }
+        if (record.type !== "childList") continue;
+        for (const node of record.addedNodes) {
+          if (hasCover(node)) {
+            sync();
+            return;
+          }
+        }
+        for (const node of record.removedNodes) {
+          if (hasCover(node)) {
+            sync();
+            return;
+          }
+        }
+      }
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-landing-covered"],
+      childList: true,
+      subtree: true,
+    });
+
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      observer.disconnect();
+    };
+  }, []);
+
+  return paused;
+}
+
 /**
  * 사이버·선거·GDELT · FIRMS 화재 · UKMTO·NAVAREA·군사훈련 라이브 폴링
  * (+ 선박이동·양안 신호·리프워치 페치) — GlobeDashboard에서 추출 (분리 4단계).
@@ -163,9 +236,14 @@ export function useLiveGeoFeedPolling({
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   const OFF = () => !enabledRef.current;
+  /** 숨은 탭·랜딩 덮개 아래에서는 네트워크 요청을 보내지 않는다 */
+  const paused = useGeoFeedPollingPause();
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const PAUSED = () => pausedRef.current;
 
   const refreshCyberEvents = useCallback(async () => {
-    if (OFF()) return;
+    if (OFF() || PAUSED()) return;
     if (isClientApiStubMode()) {
       setCyberEvents([]);
       return;
@@ -186,7 +264,7 @@ export function useLiveGeoFeedPolling({
   }, [setCyberEvents]);
 
   const refreshElectionEvents = useCallback(async () => {
-    if (OFF()) return;
+    if (OFF() || PAUSED()) return;
     if (isClientApiStubMode()) {
       setElectionEvents([]);
       return;
@@ -207,7 +285,7 @@ export function useLiveGeoFeedPolling({
   }, [setElectionEvents]);
 
   const refreshGdeltEvents = useCallback(async () => {
-    if (OFF()) return;
+    if (OFF() || PAUSED()) return;
     if (!viewerChromePreset.fetchGdelt || !shouldFetchGdeltFeed) {
       setGdeltLoading(false);
       return;
@@ -258,7 +336,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   const refreshFirmsFires = useCallback(async () => {
-    if (OFF()) return;
+    if (OFF() || PAUSED()) return;
     if (!showFirmsFires) return;
     if (shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)) return;
     if (firmsFetchBusyRef.current) return;
@@ -319,7 +397,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || paused) return;
     if (isEconomyViewer || !showShipMovesLayer) {
       if (!showShipMovesLayer) {
         setShipMovesMap([]);
@@ -364,8 +442,10 @@ export function useLiveGeoFeedPolling({
       cancelled = true;
     };
   }, [
+    enabled,
     isEconomyViewer,
     labelLanguage,
+    paused,
     setShipMovesDisclaimer,
     setShipMovesLoading,
     setShipMovesMap,
@@ -379,7 +459,7 @@ export function useLiveGeoFeedPolling({
       showEastAsiaAdiz ||
       showChinaTaiwanIncidents ||
       showShipMovesLayer;
-    if (!enabled || isEconomyViewer || !needed) return;
+    if (!enabled || paused || isEconomyViewer || !needed) return;
     let cancelled = false;
     const refresh = async () => {
       setCrossStraitSignalStatus((prev) => (prev === "idle" ? "loading" : prev));
@@ -404,7 +484,9 @@ export function useLiveGeoFeedPolling({
       stop();
     };
   }, [
+    enabled,
     isEconomyViewer,
+    paused,
     setCrossStraitSignal,
     setCrossStraitSignalStatus,
     showChinaTaiwanIncidents,
@@ -414,7 +496,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   useEffect(() => {
-    if (!enabled || isEconomyViewer || !showReefWatch) return;
+    if (!enabled || paused || isEconomyViewer || !showReefWatch) return;
     let cancelled = false;
     const refresh = async () => {
       setReefWatchStatus((prev) => (prev === "idle" ? "loading" : prev));
@@ -439,20 +521,20 @@ export function useLiveGeoFeedPolling({
       cancelled = true;
       stop();
     };
-  }, [isEconomyViewer, setReefWatch, setReefWatchStatus, showReefWatch]);
+  }, [enabled, isEconomyViewer, paused, setReefWatch, setReefWatchStatus, showReefWatch]);
 
   useEffect(() => {
-    if (!showCyberIncidents) return;
+    if (!enabled || paused || !showCyberIncidents) return;
     void refreshCyberEvents();
-  }, [refreshCyberEvents, showCyberIncidents]);
+  }, [enabled, paused, refreshCyberEvents, showCyberIncidents]);
 
   useEffect(() => {
-    if (!showElectionEvents) return;
+    if (!enabled || paused || !showElectionEvents) return;
     void refreshElectionEvents();
-  }, [refreshElectionEvents, showElectionEvents]);
+  }, [enabled, paused, refreshElectionEvents, showElectionEvents]);
 
   useEffect(() => {
-    if (!shouldFetchGdeltFeed || !globeReady) {
+    if (!enabled || paused || !shouldFetchGdeltFeed || !globeReady) {
       // 레이어가 캡·토글로 잠깐 꺼져도 스냅샷은 유지 (다시 켜면 바로 표시)
       return;
     }
@@ -460,17 +542,17 @@ export function useLiveGeoFeedPolling({
       void refreshGdeltEvents();
     });
     return cancel;
-  }, [globeReady, refreshGdeltEvents, shouldFetchGdeltFeed]);
+  }, [enabled, globeReady, paused, refreshGdeltEvents, shouldFetchGdeltFeed]);
 
   useEffect(() => {
-    if (!shouldFetchGdeltFeed || !globeReady) return;
+    if (!enabled || paused || !shouldFetchGdeltFeed || !globeReady) return;
     return visibleInterval(() => {
       void refreshGdeltEvents();
     }, liveGdeltPollMs());
-  }, [globeReady, refreshGdeltEvents, shouldFetchGdeltFeed]);
+  }, [enabled, globeReady, paused, refreshGdeltEvents, shouldFetchGdeltFeed]);
 
   const refreshUkmto = useCallback(async (opts?: { force?: boolean }) => {
-    if (OFF()) return;
+    if (OFF() || PAUSED()) return;
     if (
       !opts?.force &&
       shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)
@@ -501,6 +583,7 @@ export function useLiveGeoFeedPolling({
    * 지정학 입구 fly 중에는 defer로 첫 페치가 스킵되지 않도록 force + idle 재시도.
    */
   useEffect(() => {
+    if (!enabled || paused) return;
     if (!showUkmtoIncidents) {
       setUkmtoIncidents((prev) => (prev.length === 0 ? prev : emptyArray<UkmtoIncidentPoint>()));
       setUkmtoStatus((prev) => (prev === "idle" ? prev : "idle"));
@@ -518,10 +601,10 @@ export function useLiveGeoFeedPolling({
       window.clearTimeout(retryTimer);
       stopInterval();
     };
-  }, [refreshUkmto, setUkmtoIncidents, setUkmtoStatus, showUkmtoIncidents]);
+  }, [enabled, paused, refreshUkmto, setUkmtoIncidents, setUkmtoStatus, showUkmtoIncidents]);
 
   const refreshNavarea = useCallback(async (opts?: { force?: boolean }) => {
-    if (OFF()) return;
+    if (OFF() || PAUSED()) return;
     if (
       !opts?.force &&
       shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)
@@ -546,7 +629,7 @@ export function useLiveGeoFeedPolling({
    * 최신 in-force 경고 위주 · 상류 TXT는 Worker 30분 스로틀.
    */
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || paused) return;
     if (!showNavareaWarnings && !showMilitaryWarningZones) {
       setNavareaFeatures((prev) => (prev.length === 0 ? prev : emptyArray<NavareaFeaturePoint>()));
       setNavareaStatus((prev) => (prev === "idle" ? prev : "idle"));
@@ -564,11 +647,11 @@ export function useLiveGeoFeedPolling({
       window.clearTimeout(retryTimer);
       stop();
     };
-  }, [refreshNavarea, setNavareaFeatures, setNavareaStatus, showNavareaWarnings, showMilitaryWarningZones]);
+  }, [enabled, paused, refreshNavarea, setNavareaFeatures, setNavareaStatus, showNavareaWarnings, showMilitaryWarningZones]);
 
   /** 군사 훈련 — 자동 경보용으로 레이어 OFF여도 폴링 */
   const refreshMilitaryExercises = useCallback(async (opts?: { force?: boolean }) => {
-    if (OFF()) return;
+    if (OFF() || PAUSED()) return;
     if (
       !opts?.force &&
       shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)
@@ -589,7 +672,7 @@ export function useLiveGeoFeedPolling({
   }, [isCameraMovingRef, setMilitaryExercises, setMilitaryExercisesStatus]);
 
   useEffect(() => {
-    if (!enabled || isEconomyViewer) return;
+    if (!enabled || paused || isEconomyViewer) return;
     void refreshMilitaryExercises({ force: true });
     /**
      * ⚠️ 여기에는 원래 cleanup이 아예 없었다 — isEconomyViewer/refresh가 바뀔 때마다
@@ -599,13 +682,14 @@ export function useLiveGeoFeedPolling({
     return visibleInterval(() => {
       void refreshMilitaryExercises();
     }, 3 * 60 * 1000);
-  }, [isEconomyViewer, refreshMilitaryExercises]);
+  }, [enabled, isEconomyViewer, paused, refreshMilitaryExercises]);
 
   /**
    * 안보 직결 해상 경보 — useMaritimeAlertBriefs 훅으로 추출 (분리 3단계).
    * 상태·오퍼·양피지 핸들러는 src/components/globe/hooks/useMaritimeAlertBriefs.ts
    */
   useEffect(() => {
+    if (!enabled || paused) return;
     if (!showFirmsFires) {
       firmsHasDataRef.current = false;
       setFirmsFires((prev) => (prev.length === 0 ? prev : emptyArray<FirmsFire>()));
@@ -613,10 +697,10 @@ export function useLiveGeoFeedPolling({
       return;
     }
     void refreshFirmsFires();
-  }, [firmsBboxRef, refreshFirmsFires, setFirmsFires, showFirmsFires]);
+  }, [enabled, firmsBboxRef, paused, refreshFirmsFires, setFirmsFires, showFirmsFires]);
 
   useEffect(() => {
-    if (!showFirmsFires || (isCameraMoving && Date.now() >= immediateUntilRef.current)) return;
+    if (!enabled || paused || !showFirmsFires || (isCameraMoving && Date.now() >= immediateUntilRef.current)) return;
     const radiusDeg = VIEWPORT_RADIUS_BY_TIER[globeLod.tier];
     const bbox = viewToBbox(layerViewState, radiusDeg);
     const signature = `${bbox.west.toFixed(1)},${bbox.south.toFixed(1)},${bbox.east.toFixed(1)},${bbox.north.toFixed(1)}:${globeLod.tier}`;
@@ -625,21 +709,23 @@ export function useLiveGeoFeedPolling({
     void refreshFirmsFires();
   }, [
     applyGeneration,
+    enabled,
     firmsBboxRef,
     globeLod.tier,
     immediateUntilRef,
     isCameraMoving,
     layerViewState,
+    paused,
     refreshFirmsFires,
     showFirmsFires,
   ]);
 
   useEffect(() => {
-    if (!showFirmsFires) return;
+    if (!enabled || paused || !showFirmsFires) return;
     return visibleInterval(() => {
       void refreshFirmsFires();
     }, liveFirmsPollMs());
-  }, [refreshFirmsFires, showFirmsFires]);
+  }, [enabled, paused, refreshFirmsFires, showFirmsFires]);
 
   return {
     refreshCyberEvents,
