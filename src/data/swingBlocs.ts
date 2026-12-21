@@ -793,6 +793,15 @@ export const SWING_BLOC_INDIA_SPLIT_NOTE = {
   en: "India has moved to its own tab — open 「🇮🇳 India (Global South)」 for the 6-axis deep OSINT.",
 } as const;
 
+/** 스윙 · BRICS+ 탭 → 「말 vs 돈 이중 장부」 탭 연결 안내 (2026-12-21) */
+export const SWING_BLOC_LEDGER_NOTE = {
+  ko: "같은 나라의 공식 입장·표결과 실제 러시아 원유·결제·방산 거래를 한 행에서 나란히 대조한 「말 vs 돈 이중 장부」가 상황실에 따로 있습니다.",
+  en: "The Situation Room's 「Words vs Money · Double Ledger」 sets each country's official stance and votes against its actual Russian oil, payments and defence trade, row by row.",
+} as const;
+
+/** 「말 vs 돈 이중 장부」와 이어지는 스윙 · BRICS+ 5개국 id (diplomacyDoubleLedger.ts와 정렬) */
+export const SWING_BLOC_LEDGER_IDS = ["ind", "sau", "are", "tur", "bra"] as const;
+
 export const SWING_BLOC_COUNTRY_BY_ISO: Readonly<Record<string, SwingBlocCountry>> = Object.fromEntries(
   SWING_BLOC_COUNTRIES.map((c) => [c.iso, c]),
 );
