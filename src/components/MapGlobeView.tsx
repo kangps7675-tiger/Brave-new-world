@@ -141,6 +141,7 @@ import { entryOrbitCamera } from "@/lib/entryOverview";
 import { createMapGlobeMethods, type MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
 import { useGlobeKeyboardNav } from "@/components/globe/hooks/useGlobeKeyboardNav";
+import { useDeferredNightLights } from "@/components/globe/hooks/useDeferredNightLights";
 import {
   asFn,
   buildFirmsFiresGeoJson,
@@ -1054,6 +1055,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   useEffect(() => {
     showNightSideRef.current = showNightSide;
   }, [showNightSide]);
+  /**
+   * 전 세계 야경 GeoJSON 5개(약 17.4MB)은 지도 로드 뒤 유휴 시간에 한 파일씩 붙인다.
+   * 첫 페인트·지구본 초기화 중 메인 스레드 JSON 파싱이 몰리지 않게 하고, 붙는 순서는
+   * 처음 보이는 줌이 낮은 소스부터다(`NIGHT_LIGHTS_DEFERRED_ORDER`).
+   */
+  const mountedNightLights = useDeferredNightLights(
+    mapLoaded && showNightSide,
+    ALL_NIGHT_LIGHTS_SOURCE_KEYS,
+  );
 
   /**
    * 밤 경계·야경 체크박스 — 패널을 열어 둔 채 눌러도 그 자리에서 보여야 한다.
@@ -1223,7 +1233,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       map.off("moveend", update);
       map.off("style.load", onStyleLoad);
     };
-  }, [mapLoaded, showNightSide, liteMode, ultraLite, basemapMode]);
+  }, [mapLoaded, showNightSide, liteMode, ultraLite, basemapMode, mountedNightLights]);
 
   /**
    * 3D 건물용 OpenFreeMap planet 벡터 소스 감지.
@@ -4385,7 +4395,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             약한 기기는 도시 점·면적·큰 고속도로만 받는다. 세기는 아래 effect가 밤의 정도로 맞춘다.
             소스·레이어는 늘 붙여 두고 Ultra-Lite에서는 보이기와 받는 파일만 바꾼다 */}
         {showNightSide
-          ? ALL_NIGHT_LIGHTS_SOURCE_KEYS.map((key) => (
+          ? ALL_NIGHT_LIGHTS_SOURCE_KEYS.map((key) =>
+              !mountedNightLights.includes(key) ? null : (
               <Source
                 key={NIGHT_LIGHTS_SOURCE_IDS[key]}
                 id={NIGHT_LIGHTS_SOURCE_IDS[key]}
@@ -4422,7 +4433,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   ),
                 )}
               </Source>
-            ))
+              ),
+            )
           : null}
 
         {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다 */}

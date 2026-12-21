@@ -2937,7 +2937,7 @@ body[data-hud-hidden="true"] .globe-shell {
   opacity: calc(1 - var(--landing-curtain, 0));
   transform: scale(calc(1 - 0.05 * var(--landing-curtain, 0)));
   transform-origin: center center;
-  will-change: opacity, transform;
+  /* will-change를 상시 걸지 않는다 — 전체화면 영상 레이어가 상시 GPU 층으로 남아 메모리를 먹는다 */
 }
 .landing-terminal-hero-shade {
   background: #02040a;

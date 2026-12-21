@@ -51,6 +51,25 @@ export const NIGHT_LIGHTS_SOURCE_IDS: Record<NightLightsSourceKey, string> = {
   roadsMinor: "night-lights-roads-minor",
 };
 
+/**
+ * 야경 GeoJSON 5개 파일(합계 약 17.4MB)은 첫 페인트와 지도 로드가 끝난 뒤 유휴 시간에
+ * 한 파일씩 나눠 붙인다. 전부 한꺼번에 요청하면 메인 스레드에서 JSON 파싱이 길게 끊긴다.
+ *
+ * 순서는 «처음 보이는 줌이 낮은 레이어 → 높은 레이어»다.
+ *  - heat(5.6MB): 줌 0~5.5 지구 전역 바닥칠 — 로드 직후 가장 먼저 보인다
+ *  - urban(4.1MB): 도시 테두리(줌 0~13) — 지구 전역부터 보인다
+ *  - places(0.8MB): 작은 도시 점(줌 4.5~13)
+ *  - roads(2.0MB): 큰 길(줌 7.5~13)
+ *  - roadsMinor(4.9MB): 작은 길(줌 9.5~13) — 도시로 깊이 들어가야 보이므로 가장 뒤
+ */
+export const NIGHT_LIGHTS_DEFERRED_ORDER: readonly NightLightsSourceKey[] = [
+  "heat",
+  "urban",
+  "places",
+  "roads",
+  "roadsMinor",
+];
+
 /** 아래 레이어 표시에 쓰는 출처 문구 */
 export const NIGHT_LIGHTS_GLOBAL_ATTRIBUTION = "Natural Earth";
 export const NIGHT_LIGHTS_GLOBAL_ATTRIBUTION_URL = "https://www.naturalearthdata.com/";
