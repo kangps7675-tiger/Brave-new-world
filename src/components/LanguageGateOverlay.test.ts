@@ -69,6 +69,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).not.toContain("data-lead-signal-pattern");
     expect(html).not.toContain("VERDICTGLOBE · GEOPOLITICAL LEAD TERMINAL");
     expect(html).not.toContain("backdrop-blur-xl");
+    // 24fps 영상 위 backdrop-blur readback 제거(렌더링 최적화 4차) — 상단·하단 바·파이프라인 바 모두 불투명 단색
+    expect(html).not.toContain("backdrop-blur");
 
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).not.toContain("LeadSignalSparkline");
@@ -247,8 +249,11 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     const html = renderGate();
     expect(html).toContain("data-landing-globe-video");
     expect(html).not.toContain("data-landing-globe-poster");
-    expect(html).toMatch(/<video[^>]*\bpreload="auto"/i);
+    // 초기엔 metadata만 받고 재생 시작 시 tryPlay가 auto로 승격한다(렌더링 최적화 4차)
+    expect(html).toMatch(/<video[^>]*\bpreload="metadata"/i);
     const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain('video.preload = "auto"');
+    expect(src).toContain('video.setAttribute("preload", "auto")');
     // 모션 줄이기 분기로 영상을 정지 포스터로 바꿔치기하지 않는다(2026-12-20 지시)
     expect(src).not.toContain("useReducedMotion");
     expect(src).not.toContain("reducedMotion ? (");
@@ -317,8 +322,10 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(emblemStart).toBeGreaterThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
     expect(emblemStart).toBeLessThan(header.indexOf("TERMINAL READY"));
     expect(emblemStart).toBeLessThan(header.indexOf("ACCESS / 01"));
-    // 상단 바를 과하게 키우지 않는다 — 세로 여백은 py-1
-    expect(header).toContain("px-4 py-1 backdrop-blur-sm");
+    // 상단 바를 과하게 키우지 않는다 — 세로 여백은 py-1, 영상 위 블러 없이 불투명 단색 바
+    expect(header).toContain("px-4 py-1");
+    expect(header).toContain("bg-[#02040a]/90");
+    expect(header).not.toContain("backdrop-blur");
     // 좁은 폭(768px)에서 표어·ACCESS 표기는 lg부터 보여 정중앙과 겹치지 않는다
     expect(header).toMatch(/class="hidden truncate font-mono[^"]*lg:inline"/);
     expect(header).toMatch(/class="hidden tabular-nums[^"]*lg:inline"/);
