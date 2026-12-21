@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { openExternalUrl } from "@/lib/externalLinkGuard";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { flashVerdictLabel, flashVerdictTitle } from "@/lib/news/flashVerdict";
 import {
   createContext,
@@ -59,9 +60,11 @@ import {
   breakingFeedCategoryLabel,
   breakingFeedEntriesFromPayload,
   breakingFeedPulseMs,
+  breakingFeedTranslationEntries,
   formatFeedAge,
   formatFeedClock,
   formatUnreadBadge,
+  localizeBreakingFeedEntries,
   markBreakingFeedRead,
   mergeBreakingFeedEntries,
   pickBreakingHeadline,
@@ -69,6 +72,7 @@ import {
   type BreakingFeedKind,
   type BreakingFeedUnreadState,
 } from "@/lib/news/breakingFeed";
+import { isMostlyKorean } from "@/lib/koreanTranslate";
 import { sameNewsStreamPayload } from "@/lib/pollingDedupe";
 import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
 import {
@@ -372,8 +376,10 @@ function filterNewsByQuery(items: NewsStreamItem[], query: string): NewsStreamIt
   return items.filter(
     (item) =>
       item.title.toLowerCase().includes(q) ||
+      (item.titleKo?.toLowerCase().includes(q) ?? false) ||
       item.source.toLowerCase().includes(q) ||
-      (item.summary?.toLowerCase().includes(q) ?? false),
+      (item.summary?.toLowerCase().includes(q) ?? false) ||
+      (item.bodyKo?.toLowerCase().includes(q) ?? false),
   );
 }
 
@@ -539,10 +545,11 @@ export function NewsStreamProvider({
     return () => window.clearTimeout(timer);
   }, [payload, visible, refresh]);
 
-  /** 영문 모드: 원문 유지. 한글 모드: titleKo/bodyKo 없으면 클라이언트 재번역 */
+  /** 영문 모드: 원문 유지. 한글 모드: titleKo/bodyKo가 없거나 영문이면 클라이언트 재번역 */
   const localizeEntries = useMemo(() => {
-    if (!payload || labelLanguage === "en") return [];
+    if (labelLanguage === "en") return [];
     const entries: Array<{ key: string; text: string }> = [];
+    const payloadIds = new Set<string>();
     const pushItem = (item: {
       id: string;
       title: string;
@@ -552,23 +559,31 @@ export function NewsStreamProvider({
       category?: string | null;
       source?: string | null;
     }) => {
-      // titleKo가 있으면 클라 번역 스킵 — KO 필드가 1차
-      if (!item.titleKo?.trim()) {
+      payloadIds.add(item.id);
+      // titleKo가 한국어면 클라 번역 스킵 — KO 필드가 1차. 영문이 남아 있으면 다시 번역한다
+      const koTitle = item.titleKo?.trim();
+      if (!koTitle || !isMostlyKorean(koTitle)) {
         entries.push({
           key: `t:${item.id}`,
-          text: newsTitleBase(item, "ko"),
+          text: koTitle || newsTitleBase(item, "ko"),
         });
       }
-      if (item.summary?.trim() && !item.bodyKo?.trim()) {
-        entries.push({ key: `s:${item.id}`, text: item.summary });
+      const koBody = item.bodyKo?.trim();
+      if (item.summary?.trim() && !(koBody && isMostlyKorean(koBody))) {
+        entries.push({ key: `s:${item.id}`, text: koBody || item.summary });
       }
     };
-    if (payload.hero) pushItem(payload.hero);
-    for (const h of payload.flashHeroes ?? []) pushItem(h);
-    for (const item of payload.verified) pushItem(item);
-    for (const item of payload.stateMedia) pushItem(item);
+    if (payload) {
+      if (payload.hero) pushItem(payload.hero);
+      for (const h of payload.flashHeroes ?? []) pushItem(h);
+      for (const item of payload.verified) pushItem(item);
+      for (const item of payload.stateMedia) pushItem(item);
+    }
+    // 우측에서 내려온 기사(전선·선박·물리·시장)도 하단 피드에 그대로 섞인다 —
+    // 제목·요약이 영문이면 같은 번역 맵에 올려 배치로 번역한다(이미 한글이면 훅이 거른다).
+    entries.push(...breakingFeedTranslationEntries(extraFeedEntries, payloadIds));
     return entries;
-  }, [payload, labelLanguage]);
+  }, [payload, extraFeedEntries, labelLanguage]);
 
   const localizedMap = useLocalizedTextMap(localizeEntries, "ko");
 
@@ -589,15 +604,13 @@ export function NewsStreamProvider({
       if (labelLanguage === "en") {
         return displayNewsItemTitle(item, "en");
       }
-      // KO: titleKo 우선 — 없으면 클라 번역 맵 / NewFeeds 치환
-      if (item.titleKo?.trim()) {
-        return withUnverifiedTitleMark(item.titleKo.trim(), "ko", markOpts);
+      // KO: 한국어 titleKo가 1차 — 없거나 영문이면 클라 번역 맵 / NewFeeds 치환
+      const koTitle = item.titleKo?.trim();
+      if (koTitle && isMostlyKorean(koTitle)) {
+        return withUnverifiedTitleMark(koTitle, "ko", markOpts);
       }
-      const translated = localizedDisplayText(
-        localizedMap,
-        `t:${item.id}`,
-        newsTitleBase(item, "ko"),
-      );
+      const base = koTitle || newsTitleBase(item, "ko");
+      const translated = localizedDisplayText(localizedMap, `t:${item.id}`, base);
       return withUnverifiedTitleMark(translated, "ko", markOpts);
     },
     [labelLanguage, localizedMap],
@@ -606,9 +619,11 @@ export function NewsStreamProvider({
   const localizedSummary = useCallback(
     (item: { id: string; summary?: string | null; bodyKo?: string | null }) => {
       if (labelLanguage === "en") return displayNewsItemBody(item, "en");
-      if (item.bodyKo?.trim()) return item.bodyKo.trim();
-      if (!item.summary) return undefined;
-      return localizedDisplayText(localizedMap, `s:${item.id}`, item.summary);
+      const koBody = item.bodyKo?.trim();
+      if (koBody && isMostlyKorean(koBody)) return koBody;
+      const base = koBody || item.summary?.trim();
+      if (!base) return undefined;
+      return localizedDisplayText(localizedMap, `s:${item.id}`, base);
     },
     [labelLanguage, localizedMap],
   );
@@ -617,17 +632,27 @@ export function NewsStreamProvider({
    * 하단 「속보 피드」 목록 — 뉴스 스트림(히어로·급보·확인·보완·관영)과 우측에서 내려온
    * 기사 목록(전선·선박·물리·시장)을 id 중복 없이 합친다.
    */
-  const feedEntries = useMemo(
-    () =>
-      mergeBreakingFeedEntries(
-        breakingFeedEntriesFromPayload(payload, {
-          lang: labelLanguage === "en" ? "en" : "ko",
-          localize: localizedTitle,
-        }),
-        extraFeedEntries,
-      ),
-    [payload, labelLanguage, localizedTitle, extraFeedEntries],
-  );
+  const feedEntries = useMemo(() => {
+    const merged = mergeBreakingFeedEntries(
+      breakingFeedEntriesFromPayload(payload, {
+        lang: labelLanguage === "en" ? "en" : "ko",
+        localize: localizedTitle,
+        localizeSummary: localizedSummary,
+      }),
+      extraFeedEntries,
+    );
+    if (labelLanguage === "en") return merged;
+    // 스트림 밖(전선·선박·물리·시장)에서 온 줄의 제목·요약을 클라이언트 번역 맵으로 채운다.
+    // 스트림 항목(newsItem)은 위 localize/localizeSummary가 번역과 미확인 표기까지 이미 마쳤다.
+    return localizeBreakingFeedEntries(merged, "ko", (entry) =>
+      entry.newsItem
+        ? {}
+        : {
+            title: localizedMap.get(`t:${entry.id}`),
+            summary: entry.summary ? localizedMap.get(`s:${entry.id}`) : undefined,
+          },
+    );
+  }, [payload, labelLanguage, localizedTitle, localizedSummary, extraFeedEntries, localizedMap]);
 
   /** 메일함처럼 쌓이는 안읽음 — 첫 응답은 읽은 것으로 보고, 새 id가 들어올 때만 더한다 */
   const unreadStateRef = useRef<BreakingFeedUnreadState>(EMPTY_BREAKING_FEED_UNREAD);
@@ -1004,6 +1029,7 @@ export function DynamicIntelStack({
     payload,
     preferEconomyNews,
     theaterFilter,
+    localizedTitle,
     feedEntries,
     feedUnreadCount,
     feedPulsing,
@@ -1084,8 +1110,8 @@ export function DynamicIntelStack({
 
   const todayBriefing = useMemo(() => {
     if (fabOnly || isAlert || todayHidden || dockCollapsed) return null;
-    return buildTodayBriefing(payload, lang);
-  }, [fabOnly, isAlert, todayHidden, dockCollapsed, payload, lang]);
+    return buildTodayBriefing(payload, lang, localizedTitle);
+  }, [fabOnly, isAlert, todayHidden, dockCollapsed, payload, lang, localizedTitle]);
 
   /** 스택 실측 높이 → clearance. 하드코딩 rem(+today 7.5rem)이 중하단으로 뜨던 원인 제거 */
   useEffect(() => {
@@ -2754,35 +2780,72 @@ function BreakingFeedRow({
       </span>
     </>
   );
+  // 원문 주소는 안전한 http(s)만 — 스크립트 스킴·빈 주소는 링크를 만들지 않는다
+  const originalUrl = safeHttpUrl(entry.url);
   const dossierItem = entry.newsItem && onOpenNewsDossier ? entry.newsItem : null;
   const stackItem = entry.stackItem && onOpenFeedStackItem ? entry.stackItem : null;
+  const hasDossier = Boolean(dossierItem || stackItem);
+  const openDossier = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (dossierItem) onOpenNewsDossier?.(dossierItem);
+    else if (stackItem) onOpenFeedStackItem?.(stackItem);
+  };
+  // 행을 누르면 원문 기사를 새 탭으로 연다. 예전에는 사건 파일 버튼이 행 전체를 덮어
+  // 원문 주소로 갈 길이 없었고, 수신함 필터에 걸린 기사는 시트만 닫히고 아무것도 열리지 않았다.
+  const main = originalUrl ? (
+    <a
+      href={originalUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => event.stopPropagation()}
+      title={lang === "en" ? "Open original article in a new tab" : "새 탭에서 원문 기사 열기"}
+      className={rowClass}
+      data-breaking-feed-original-link
+    >
+      {body}
+    </a>
+  ) : hasDossier ? (
+    <button
+      type="button"
+      onClick={openDossier}
+      title={lang === "en" ? "Open the case file" : "양피지 사건 파일 열기"}
+      className={rowClass}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className={rowClass}>{body}</div>
+  );
   return (
     <li data-breaking-feed-row={entry.kind}>
-      {dossierItem ? (
-        <button
-          type="button"
-          onClick={() => onOpenNewsDossier?.(dossierItem)}
-          title={lang === "en" ? "Open the case file" : "양피지 사건 파일 열기"}
-          className={rowClass}
-        >
-          {body}
-        </button>
-      ) : stackItem ? (
-        <button
-          type="button"
-          onClick={() => onOpenFeedStackItem?.(stackItem)}
-          title={lang === "en" ? "Open the case file" : "양피지 사건 파일 열기"}
-          className={rowClass}
-        >
-          {body}
-        </button>
-      ) : entry.url ? (
-        <a href={entry.url} target="_blank" rel="noopener noreferrer" className={rowClass}>
-          {body}
-        </a>
-      ) : (
-        <div className={rowClass}>{body}</div>
-      )}
+      {main}
+      {originalUrl || hasDossier ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1.5 pl-[calc(0.75rem+3.1rem+4.4rem+1rem)] text-micro">
+          {originalUrl ? (
+            <a
+              href={originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => event.stopPropagation()}
+              data-breaking-feed-open-original
+              className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+            >
+              {lang === "en" ? "Open original ↗" : "원문 열기 ↗"}
+            </a>
+          ) : null}
+          {hasDossier ? (
+            <button
+              type="button"
+              onClick={openDossier}
+              data-breaking-feed-open-dossier
+              className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+            >
+              {lang === "en" ? "Case file" : "사건 파일"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -2803,6 +2866,37 @@ function MarketMacroNewsPanel({
   const { lang, t } = useLocale();
   const entries = useMemo(() => filterMarketMacroEntries(feed.items, filter), [feed.items, filter]);
   const loading = feed.pending && feed.items.length === 0;
+  // 시장·거시 피드는 뉴스 스트림과 패키지가 달라 Provider 번역 맵에 없는 기사가 섞인다 —
+  // 한국어가 아닌 제목·요약만 같은 번역 파이프라인에 올려 배치로 번역한다.
+  const localizeEntries = useMemo(() => {
+    if (lang === "en") return [];
+    const out: Array<{ key: string; text: string }> = [];
+    for (const entry of entries) {
+      const item = entry.item;
+      const koTitle = item.titleKo?.trim();
+      if ((!koTitle || !isMostlyKorean(koTitle)) && (koTitle || item.title?.trim())) {
+        out.push({ key: `t:${item.id}`, text: koTitle || item.title });
+      }
+      const koBody = item.bodyKo?.trim();
+      if (item.summary?.trim() && !(koBody && isMostlyKorean(koBody))) {
+        out.push({ key: `s:${item.id}`, text: koBody || item.summary });
+      }
+    }
+    return out;
+  }, [entries, lang]);
+  const localizedMap = useLocalizedTextMap(localizeEntries, lang === "en" ? "en" : "ko");
+  const displayEntries = useMemo(() => {
+    if (lang === "en") return entries;
+    return entries.map((entry) => {
+      const item = entry.item;
+      const mappedTitle = localizedMap.get(`t:${item.id}`);
+      const mappedBody = localizedMap.get(`s:${item.id}`);
+      const titleKo = mappedTitle ?? item.titleKo;
+      const bodyKo = mappedBody ?? item.bodyKo;
+      if (titleKo === item.titleKo && bodyKo === item.bodyKo) return entry;
+      return { ...entry, item: { ...item, titleKo, bodyKo } };
+    });
+  }, [entries, lang, localizedMap]);
 
   return (
     <>
@@ -2847,7 +2941,7 @@ function MarketMacroNewsPanel({
         ) : (
           <div className="mx-3 overflow-hidden rounded-xl border border-sky-300/12 bg-[#0a1428]/60">
             <ul className="divide-y divide-sky-300/8">
-              {entries.map((entry) => (
+              {displayEntries.map((entry) => (
                 <NewsRow
                   key={entry.item.id}
                   item={entry.item}
@@ -2866,7 +2960,7 @@ function MarketMacroNewsPanel({
   );
 }
 
-function NewsRow({
+export function NewsRow({
   item,
   tier3,
   economyMode,
@@ -2935,6 +3029,8 @@ function NewsRow({
   const showEconomyFly = Boolean(economyFly && onFlyToMap);
   const showConflictFly = Boolean(!economyMode && onFlyToTheater);
   const showInsight = Boolean(onOpenNewsInsight);
+  // 원문 링크는 안전한 http(s)만 — 스크립트 스킴·빈 주소는 링크를 만들지 않는다
+  const safeLink = safeHttpUrl(item.link);
 
   const pubAt = Date.parse(item.pubDate);
   const clock = Number.isFinite(pubAt) ? formatFeedClock(pubAt) : "--:--";
@@ -2955,38 +3051,44 @@ function NewsRow({
         : item.trustTier === 1
           ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
           : "border-sky-400/50 bg-sky-500/15 text-sky-100";
+  const rowBody = (
+    <>
+      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
+      <span
+        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${chipTone}`}
+      >
+        {marketCategory ?? tierLabel}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+          {displayTitle}
+        </span>
+        {secondary ? (
+          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">{secondary}</span>
+        ) : null}
+      </span>
+    </>
+  );
+  const rowGrid =
+    "grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5";
   return (
     <li className="relative" data-news-row>
-      <a
-        href={item.link}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(e) => {
-          // 사건 파일을 여는 길이 있으면 외부 원문으로 나가지 않고 그 사건의 양피지 사건 파일을 연다.
-          // 새 탭·새 창(가운데 클릭·Ctrl/⌘/Shift 클릭)은 원하는 사람을 위해 원문 그대로 둔다.
-          if (!onOpenNewsDossier) return;
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-          e.preventDefault();
-          onOpenNewsDossier(item);
-        }}
-        title={onOpenNewsDossier ? (lang === "en" ? "Open the case file" : "양피지 사건 파일 열기") : undefined}
-        className="grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5"
-      >
-        <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
-        <span
-          className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${chipTone}`}
+      {/* 행 본체는 원문 기사로만 간다 — 사건 파일은 아래 별도 단추로 문을 나둔다 */}
+      {safeLink ? (
+        <a
+          href={safeLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          title={lang === "en" ? "Open original article in a new tab" : "새 탭에서 원문 기사 열기"}
+          data-news-row-original-link
+          className={rowGrid}
         >
-          {marketCategory ?? tierLabel}
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
-            {displayTitle}
-          </span>
-          {secondary ? (
-            <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">{secondary}</span>
-          ) : null}
-        </span>
-      </a>
+          {rowBody}
+        </a>
+      ) : (
+        <div className={rowGrid}>{rowBody}</div>
+      )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 pl-[calc(0.75rem+3.1rem+4.4rem+1rem)] text-micro">
         {showInsight ? (
           <button
@@ -3017,11 +3119,27 @@ function NewsRow({
             {lang === "en" ? `Source documents (${evidenceDocs.length})` : `근거 문서 ${evidenceDocs.length}건`} {docsOpen ? "▲" : "▼"}
           </button>
         ) : null}
-        {showOriginal && item.link ? (
+        {onOpenNewsDossier ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onOpenNewsDossier(item);
+            }}
+            data-news-row-open-dossier
+            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+          >
+            {lang === "en" ? "Case file" : "사건 파일"}
+          </button>
+        ) : null}
+        {showOriginal && safeLink ? (
           <a
-            href={item.link}
+            href={safeLink}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            data-news-row-open-original
             className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
           >
             {t("marketMacroOpenOriginal")}

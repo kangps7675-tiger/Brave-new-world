@@ -89,7 +89,23 @@ function toEpoch(pubDate: string, fallback: number): number {
   return Number.isFinite(ts) ? ts : fallback;
 }
 
-function heroEntry(hero: HeroBreakingItem, lang: "ko" | "en", priority: number, now: number, localize?: (item: NewsStreamItem) => string): BreakingFeedEntry {
+function entrySummary(
+  item: NewsStreamItem,
+  lang: "ko" | "en",
+  localizeSummary?: (item: NewsStreamItem) => string | undefined,
+): string | undefined {
+  if (localizeSummary) return localizeSummary(item) || undefined;
+  return (lang === "ko" ? item.bodyKo?.trim() : item.summary) || item.summary || undefined;
+}
+
+function heroEntry(
+  hero: HeroBreakingItem,
+  lang: "ko" | "en",
+  priority: number,
+  now: number,
+  localize?: (item: NewsStreamItem) => string,
+  localizeSummary?: (item: NewsStreamItem) => string | undefined,
+): BreakingFeedEntry {
   const title = localize ? localize(hero) : newsTitle(hero, lang);
   return {
     id: hero.id,
@@ -99,7 +115,7 @@ function heroEntry(hero: HeroBreakingItem, lang: "ko" | "en", priority: number, 
     theater: hero.theater,
     econGenre: hero.econGenre ?? null,
     source: hero.source,
-    summary: (lang === "ko" ? hero.bodyKo?.trim() : hero.summary) || hero.summary || undefined,
+    summary: entrySummary(hero, lang, localizeSummary),
     at: toEpoch(hero.pubDate, now),
     url: hero.link,
     priority,
@@ -114,6 +130,7 @@ function newsEntry(
   lang: "ko" | "en",
   now: number,
   localize?: (item: NewsStreamItem) => string,
+  localizeSummary?: (item: NewsStreamItem) => string | undefined,
 ): BreakingFeedEntry {
   const title = localize ? localize(item) : newsTitle(item, lang);
   return {
@@ -124,7 +141,7 @@ function newsEntry(
     theater: item.theater,
     econGenre: item.econGenre ?? null,
     source: item.source,
-    summary: (lang === "ko" ? item.bodyKo?.trim() : item.summary) || item.summary || undefined,
+    summary: entrySummary(item, lang, localizeSummary),
     at: toEpoch(item.pubDate, now),
     url: item.link,
     priority,
@@ -138,7 +155,13 @@ function newsEntry(
  */
 export function breakingFeedEntriesFromPayload(
   payload: NewsStreamPayload | null,
-  opts: { lang: "ko" | "en"; localize?: (item: NewsStreamItem) => string; now?: number },
+  opts: {
+    lang: "ko" | "en";
+    localize?: (item: NewsStreamItem) => string;
+    /** 한국어 모드의 부연 설명(요약) 번역 — 없으면 bodyKo·원문 순 */
+    localizeSummary?: (item: NewsStreamItem) => string | undefined;
+    now?: number;
+  },
 ): BreakingFeedEntry[] {
   if (!payload) return [];
   const now = opts.now ?? Date.now();
@@ -149,13 +172,13 @@ export function breakingFeedEntriesFromPayload(
     seen.add(entry.id);
     out.push(entry);
   };
-  if (payload.hero) push(heroEntry(payload.hero, opts.lang, 100, now, opts.localize));
-  for (const hero of payload.flashHeroes ?? []) push(heroEntry(hero, opts.lang, 90, now, opts.localize));
+  if (payload.hero) push(heroEntry(payload.hero, opts.lang, 100, now, opts.localize, opts.localizeSummary));
+  for (const hero of payload.flashHeroes ?? []) push(heroEntry(hero, opts.lang, 90, now, opts.localize, opts.localizeSummary));
   for (const item of payload.verified ?? []) {
-    push(newsEntry(item, item.trustTier === 1 ? "verified" : "secondary", item.trustTier === 1 ? 60 : 50, opts.lang, now, opts.localize));
+    push(newsEntry(item, item.trustTier === 1 ? "verified" : "secondary", item.trustTier === 1 ? 60 : 50, opts.lang, now, opts.localize, opts.localizeSummary));
   }
   for (const item of payload.stateMedia ?? []) {
-    push(newsEntry(item, "state", 40, opts.lang, now, opts.localize));
+    push(newsEntry(item, "state", 40, opts.lang, now, opts.localize, opts.localizeSummary));
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -203,6 +226,42 @@ export function breakingFeedEntriesFromStackItems(
       priority: stackPriority(kind, item),
       stackItem: item,
     };
+  });
+}
+
+/**
+ * 하단 피드로 내려온 기사 목록(전선·선박·물리·시장)에서 클라이언트 번역 맵에 올릴 제목·요약.
+ * 키는 뉴스 스트림 항목과 같은 `t:<id>` · `s:<id>` — 이미 스트림에서 온 id는 건너뛴다.
+ */
+export function breakingFeedTranslationEntries(
+  entries: readonly BreakingFeedEntry[],
+  skipIds?: ReadonlySet<string>,
+): Array<{ key: string; text: string }> {
+  const out: Array<{ key: string; text: string }> = [];
+  for (const entry of entries) {
+    if (!entry.id || skipIds?.has(entry.id)) continue;
+    if (entry.title.trim()) out.push({ key: `t:${entry.id}`, text: entry.title });
+    if (entry.summary?.trim()) out.push({ key: `s:${entry.id}`, text: entry.summary });
+  }
+  return out;
+}
+
+/**
+ * 번역 맵 결과를 속보 피드 항목에 반영한다 — 맵에 번역이 없으면 원문을 그대로 둔다
+ * (번역이 끝나기 전에도 화면이 비지 않고 영문 원문이 보인다). 바뀐 게 없으면 같은 객체를 유지한다.
+ */
+export function localizeBreakingFeedEntries(
+  entries: readonly BreakingFeedEntry[],
+  lang: "ko" | "en",
+  lookup: (entry: BreakingFeedEntry) => { title?: string; summary?: string },
+): BreakingFeedEntry[] {
+  if (lang === "en") return [...entries];
+  return entries.map((entry) => {
+    const next = lookup(entry);
+    const title = next.title?.trim() ? next.title.trim() : entry.title;
+    const summary = next.summary?.trim() ? next.summary.trim() : entry.summary;
+    if (title === entry.title && summary === entry.summary) return entry;
+    return { ...entry, title, summary };
   });
 }
 

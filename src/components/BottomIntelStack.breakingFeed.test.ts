@@ -1,8 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DynamicIntelStack, IntelNewsSheet, NewsStreamProvider } from "@/components/BottomIntelStack";
+import {
+  DynamicIntelStack,
+  IntelNewsSheet,
+  NewsRow,
+  NewsStreamProvider,
+} from "@/components/BottomIntelStack";
 import type { BreakingFeedEntry } from "@/lib/news/breakingFeed";
+import type { NewsStreamItem } from "@/lib/news/types";
+import type { StackItem } from "@/lib/incidentStack/build";
 
 /**
  * 하단 「속보 피드」 — 접힌 바는 옆으로 흐르는 티커가 아니라 정지한 1줄 헤드라인이다.
@@ -112,7 +121,217 @@ describe("하단 속보 피드 — 펼친 목록", () => {
     expect(text).toContain("Strait of Hormuz closed after tanker seizure");
     expect(text).toContain("확인");
     expect(text).toContain("속보");
+    // 출처·요약 보조 줄에는 요약이 함께 붙는다 (번역 전에는 원문을 그대로 안전하게 보인다)
+    expect(text).toContain("Tanker traffic halted.");
     // 출처·요약은 보조 톤(text-slate-500)으로 한 단계 낮춘다
     expect(html).toContain("text-slate-500");
+  });
+
+  it("영문 화면(en)은 원문 제목·요약을 그대로 둔다", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        NewsStreamProvider,
+        {
+          visible: false,
+          theaterFilter: "all",
+          onTheaterFilterChange: () => undefined,
+          labelLanguage: "en",
+          extraFeedEntries: entries,
+        },
+        createElement(IntelNewsSheet, { open: true, onClose: () => undefined }),
+      ),
+    );
+    const text = visibleText(html);
+    expect(text).toContain("Strait of Hormuz closed after tanker seizure");
+    expect(text).toContain("Tanker traffic halted.");
+  });
+});
+
+describe("하단 속보 피드 한국어 번역 배선", () => {
+  const source = readFileSync(join(__dirname, "BottomIntelStack.tsx"), "utf8");
+
+  it("뉴스 스트림·우측에서 내려온 기사·시장·거시 목록의 제목·요약을 모두 클라이언트 번역 맵에 연결한다", () => {
+    // 스트림: 제목(localize)과 부연 설명(요약, localizeSummary)을 모두 번역
+    expect(source).toContain("localizeSummary: localizedSummary");
+    // 스트림 밖(전선·선박·물리·시장) 기사도 같은 번역 맵에 올린다
+    expect(source).toContain("breakingFeedTranslationEntries(extraFeedEntries");
+    expect(source).toContain("localizeBreakingFeedEntries(merged");
+    // 시장·거시 뉴스 패널은 자체 useLocalizedTextMap으로 제목·요약을 채운다
+    expect(source).toContain("useLocalizedTextMap(localizeEntries, lang === \"en\" ? \"en\" : \"ko\")");
+    expect(source).toContain("displayEntries.map((entry) => (");
+    // 오늘 핫한 곳도 번역 제목을 쓴다
+    expect(source).toContain("buildTodayBriefing(payload, lang, localizedTitle)");
+  });
+
+  it("기존 한국어 텍스트는 번역 대상에서 거른다 — 한국어 titleKo·bodyKo는 클라 번역 맵에 올리지 않는다", () => {
+    expect(source).toContain("if (!koTitle || !isMostlyKorean(koTitle))");
+    expect(source).toContain("if (item.summary?.trim() && !(koBody && isMostlyKorean(koBody)))");
+  });
+});
+
+const newsItem: NewsStreamItem = {
+  id: "news-1",
+  title: "Iran closes Strait of Hormuz",
+  link: "https://example.com/news-1",
+  source: "Reuters",
+  pubDate: "2026-12-21T09:00:00Z",
+  theater: "middle-east",
+  trustTier: 1,
+  summary: "Tanker traffic halted.",
+};
+
+function sheetWithItems(items: BreakingFeedEntry[], handlers: {
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  onOpenFeedStackItem?: (item: StackItem) => void;
+} = {}): string {
+  return renderToStaticMarkup(
+    createElement(
+      NewsStreamProvider,
+      {
+        visible: false,
+        theaterFilter: "all",
+        onTheaterFilterChange: () => undefined,
+        extraFeedEntries: items,
+      },
+      createElement(IntelNewsSheet, {
+        open: true,
+        onClose: () => undefined,
+        ...handlers,
+      }),
+    ),
+  );
+}
+
+describe("하단 뉴스 행 클릭 — 원문 기사 접속과 사건 파일 분리", () => {
+  const entryWithNews: BreakingFeedEntry = {
+    id: "news-1",
+    title: "Iran closes Strait of Hormuz",
+    kind: "verified",
+    theater: "middle-east",
+    source: "Reuters",
+    summary: "Tanker traffic halted.",
+    at: Date.parse("2026-12-21T09:00:00Z"),
+    url: "https://example.com/news-1",
+    priority: 60,
+    newsItem,
+  };
+
+  it("행 본체와 「원문 열기 ↗」는 원문 기사를 새 탭으로 연다 — 사건 파일은 별도 버튼이다", () => {
+    const html = sheetWithItems([entryWithNews], {
+      onOpenNewsDossier: () => undefined,
+      onOpenFeedStackItem: () => undefined,
+    });
+    // 행 본체가 실제 원문 앵커다 (예전에는 행 전체가 사건 파일 button이었다)
+    expect(html).toContain("data-breaking-feed-original-link");
+    expect(html).toMatch(/<a[^>]*data-breaking-feed-original-link[^>]*href="https:\/\/example\.com\/news-1"|<a[^>]*href="https:\/\/example\.com\/news-1"[^>]*data-breaking-feed-original-link/);
+    expect(html).toContain('href="https://example.com/news-1"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    // 별도 「원문 열기 ↗」 링크
+    expect(html).toContain("data-breaking-feed-open-original");
+    expect(visibleText(html)).toContain("원문 열기 ↗");
+    // 사건 파일은 행 전체가 아니라 별도 버튼
+    expect(html).toContain("data-breaking-feed-open-dossier");
+    expect(html).toMatch(/<button[^>]*data-breaking-feed-open-dossier[^>]*>사건 파일<\/button>/);
+  });
+
+  it("스크립트 스킴·빈 주소는 링크를 만들지 않는다 — 원문이 없으면 행이 사건 파일 버튼으로 대신한다", () => {
+    const unsafe = sheetWithItems(
+      [{ ...entryWithNews, url: "javascript:alert(1)" }],
+      { onOpenNewsDossier: () => undefined },
+    );
+    expect(unsafe).not.toContain("javascript:");
+    expect(unsafe).not.toContain("data-breaking-feed-original-link");
+    expect(unsafe).not.toContain("data-breaking-feed-open-original");
+    expect(unsafe).toContain("data-breaking-feed-open-dossier");
+    expect(visibleText(unsafe)).toContain("Iran closes Strait of Hormuz");
+
+    const noUrl = sheetWithItems(
+      [{ ...entryWithNews, url: undefined }],
+      { onOpenNewsDossier: () => undefined },
+    );
+    expect(noUrl).not.toContain("data-breaking-feed-original-link");
+    expect(noUrl).toContain("data-breaking-feed-open-dossier");
+  });
+
+  it("우측에서 내려온 StackItem 행도 원문 링크와 사건 파일 버튼을 함께 둔다", () => {
+    const stackItem: StackItem = {
+      id: "stack-1",
+      source: "liveua",
+      at: Date.parse("2026-12-21T08:50:00Z"),
+      title: "Explosions in Kharkiv",
+      place: "Kharkiv",
+      lat: 49.99,
+      lng: 36.23,
+      sea: null,
+      url: "https://example.com/liveua-1",
+    };
+    const html = sheetWithItems(
+      [
+        {
+          id: "stack-1",
+          title: "Explosions in Kharkiv",
+          kind: "field",
+          source: "LiveUA",
+          at: stackItem.at,
+          url: stackItem.url,
+          priority: 70,
+          stackItem,
+        },
+      ],
+      { onOpenFeedStackItem: () => undefined },
+    );
+    expect(html).toContain('href="https://example.com/liveua-1"');
+    expect(html).toContain("data-breaking-feed-original-link");
+    expect(html).toContain("data-breaking-feed-open-dossier");
+  });
+});
+
+describe("시장·거시 뉴스 행(NewsRow) 클릭", () => {
+  function renderRow(item: Partial<NewsStreamItem>, opts: { onOpenNewsDossier?: (item: NewsStreamItem) => void } = {}): string {
+    const full: NewsStreamItem = {
+      id: "macro-1",
+      title: "Fed holds rates steady",
+      link: "https://example.com/macro-1",
+      source: "Reuters",
+      pubDate: "2026-12-21T08:30:00Z",
+      theater: "global",
+      trustTier: 1,
+      summary: "Policy rate unchanged.",
+      ...item,
+    };
+    return renderToStaticMarkup(
+      createElement(
+        NewsStreamProvider,
+        {
+          visible: false,
+          theaterFilter: "all",
+          onTheaterFilterChange: () => undefined,
+        },
+        createElement(NewsRow, {
+          item: full,
+          showOriginal: true,
+          onOpenNewsDossier: opts.onOpenNewsDossier ?? (() => undefined),
+        }),
+      ),
+    );
+  }
+
+  it("행 본체·「원문 열기 ↗」는 원문 링크로 새 탭 이동하고, 사건 파일은 별도 버튼이다", () => {
+    const html = renderRow({});
+    expect(html).toContain('href="https://example.com/macro-1"');
+    expect(html).toContain("data-news-row-original-link");
+    expect(html).toContain("data-news-row-open-original");
+    expect(visibleText(html)).toContain("원문 열기 ↗");
+    expect(html).toContain("data-news-row-open-dossier");
+    expect(html).toMatch(/<button[^>]*data-news-row-open-dossier[^>]*>사건 파일<\/button>/);
+  });
+
+  it("위험한 스킴 주소는 원문 링크로 그리지 않는다", () => {
+    const html = renderRow({ link: "javascript:alert(1)" });
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("data-news-row-original-link");
+    expect(html).not.toContain("data-news-row-open-original");
+    expect(html).toContain("data-news-row-open-dossier");
   });
 });

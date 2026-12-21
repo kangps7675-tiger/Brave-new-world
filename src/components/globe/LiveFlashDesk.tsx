@@ -584,8 +584,19 @@ export function LiveFlashDesk({
     return out;
   }, [sorted]);
 
-  const idx = selectedId == null ? -1 : sorted.findIndex((i) => i.id === selectedId);
-  const item = idx >= 0 ? sorted[idx] : undefined;
+  const eligibleIdx = selectedId == null ? -1 : sorted.findIndex((i) => i.id === selectedId);
+  /**
+   * 수신함 필터(급보 전용)에 걸러 목록에서 빠진 기사라도, 하단 속보 피드·시장·거시 목록에서
+   * 사용자가 직접 열었으면 사건 파일을 연다. 예전에는 선택 id가 sorted에 없어
+   * 시트가 닫힌 뒤 아무 창도 열리지 않았다(「누르면 튕김」).
+   */
+  const pickedOutside = eligibleIdx < 0 && selectedId != null ? items.find((i) => i.id === selectedId) : undefined;
+  const navList = useMemo(
+    () => (pickedOutside ? [pickedOutside, ...sorted] : sorted),
+    [pickedOutside, sorted],
+  );
+  const idx = selectedId == null ? -1 : pickedOutside ? 0 : eligibleIdx;
+  const item = idx >= 0 ? navList[idx] : undefined;
   const iodaOutages = useIodaOutages();
 
   /**
@@ -782,12 +793,12 @@ export function LiveFlashDesk({
         else onClose();
         return;
       }
-      if (item && e.key === "ArrowDown" && sorted[idx + 1]) onSelect(sorted[idx + 1]!.id);
-      if (item && e.key === "ArrowUp" && sorted[idx - 1]) onSelect(sorted[idx - 1]!.id);
+      if (item && e.key === "ArrowDown" && navList[idx + 1]) onSelect(navList[idx + 1]!.id);
+      if (item && e.key === "ArrowUp" && navList[idx - 1]) onSelect(navList[idx - 1]!.id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [idx, item, sorted, onBackToInbox, onClose, onSelect]);
+  }, [idx, item, navList, onBackToInbox, onClose, onSelect]);
 
   const [minimized, setMinimized] = useState(false);
   const [tab, setTab] = useState<DeskTab>(initialTab);
@@ -991,12 +1002,12 @@ export function LiveFlashDesk({
             }}
             nav={{
               index: idx,
-              total: sorted.length,
+              total: navList.length,
               onPrev: () => {
-                if (sorted[idx - 1]) onSelect(sorted[idx - 1]!.id);
+                if (navList[idx - 1]) onSelect(navList[idx - 1]!.id);
               },
               onNext: () => {
-                if (sorted[idx + 1]) onSelect(sorted[idx + 1]!.id);
+                if (navList[idx + 1]) onSelect(navList[idx + 1]!.id);
               },
             }}
           />
