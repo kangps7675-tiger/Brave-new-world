@@ -259,7 +259,7 @@ export type BasemapMapLike = {
  * Style / setProjection에 넣는 3D 지구본 투영 — MapLibre 적응형 `globe` 프리셋.
  *
  * 줌 11 아래는 `vertical-perspective`(3D 구)로, 줌 11~12에서 매끄럽게 mercator로 넘어가
- * 줌 20까지 평면으로 그린다. 구의 곡률은 줌 11(화면 폭 1440px 기준 약 1.5px) 아래에서만 보인다.
+ * 줌 22까지 평면으로 그린다. 구의 곡률은 줌 11(화면 폭 1440px 기준 약 1.5px) 아래에서만 보인다.
  *
  * `vertical-perspective`를 직접 쓰지 않는 이유: MapLibre GL 6.17은 vertical-perspective 위의
  * 3D terrain(DEM)을 지원하지 않는다(`vertical_perspective_transform.ts` — 'terrain is not fully
