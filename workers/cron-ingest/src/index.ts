@@ -90,6 +90,7 @@ import {
 import { refreshUsCarriers } from "./usCarriers";
 import { runDroneWarIngest } from "./droneWarIngest";
 import { issueCollectUrl } from "./issueCollect";
+import { verifyWorkerSecret } from "./secretThrottle";
 
 export type { IngestEnv };
 
@@ -969,19 +970,6 @@ function isAllowedPushEndpoint(raw: string): boolean {
   }
 }
 
-/** 타이밍 세이프 문자열 비교 (Workers 런타임에서 node:crypto 없이 동작). */
-function safeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  const len = Math.max(ab.length, bb.length);
-  let diff = ab.length ^ bb.length;
-  for (let i = 0; i < len; i += 1) {
-    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
-  }
-  return diff === 0;
-}
-
 /**
  * 수동 트리거 인증 게이트 — **fail-closed**.
  *
@@ -1002,7 +990,7 @@ function authorizeManual(request: Request, env: IngestEnv): boolean {
   }
   const header = request.headers.get("authorization") || "";
   const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  return safeEqual(bearer, secret);
+  return verifyWorkerSecret(request, "manual", bearer, secret);
 }
 
 const worker = {

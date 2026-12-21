@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import { NkMissileArcGraphic } from "@/components/missile/NkMissileArcGraphic";
 import {
   buildNkMissileHistoryCards,
@@ -11,7 +12,7 @@ import { zc } from "@/lib/uiStack";
 
 function openReference(card: NkMissileHistoryCard) {
   if (!card.sourceUrl) return;
-  window.open(card.sourceUrl, "_blank", "noopener,noreferrer");
+  openExternalUrl(card.sourceUrl);
 }
 
 export function NkMissileHistoryDock({ lang }: { lang: "ko" | "en" }) {

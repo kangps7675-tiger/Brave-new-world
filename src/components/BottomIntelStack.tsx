@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import { flashVerdictBasis, flashVerdictLabel, flashVerdictNote, flashVerdictTitle } from "@/lib/news/flashVerdict";
 import {
   createContext,
@@ -2300,7 +2301,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                     onOpenNewsDossier(item);
                     return;
                   }
-                  if (item.link) window.open(item.link, "_blank", "noopener,noreferrer");
+                  if (item.link) openExternalUrl(item.link);
                 }}
                 tone="emerald"
               />

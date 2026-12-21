@@ -18,6 +18,7 @@ import {
   truncateExerciseText,
 } from "@/lib/militaryExerciseDisplay";
 import { exerciseAnchor, exerciseDomainStyle } from "@/lib/militaryExerciseHatch";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import {
   exerciseDomain,
   type ExerciseConfidence,
@@ -138,7 +139,7 @@ function toMarker(ex: MilitaryExercise, lat: number, lng: number): MilitaryExerc
   const periodEn = formatExercisePeriod(ex, "en");
   const source = exercisePrimarySource(ex);
   const sourceName = source?.name ?? null;
-  const sourceUrl = source?.url ?? null;
+  const sourceUrl = safeHttpUrl(source?.url ?? null);
   const locationLabel = ex.locationLabel?.trim() || null;
   // 내용이 바뀌면 markerId도 바뀐다 — MapGlobeView가 마커 DOM을 다시 그리게 하려는 것.
   const signature = hashMarkerSignature(
@@ -261,7 +262,7 @@ export function militaryExerciseCalloutModel(
     actors,
     period,
     linkText,
-    linkUrl: marker.sourceUrl,
+    linkUrl: safeHttpUrl(marker.sourceUrl),
     ariaLabel: ariaParts.join(" · "),
   };
 }

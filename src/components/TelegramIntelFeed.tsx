@@ -11,6 +11,7 @@ import {
   type TelegramMediaKind,
 } from "@/lib/telegramAlerts";
 import { telegramPostUrl } from "@/lib/telegramPublicAlert";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import {
   resolveTelegramPlace,
   type TelegramPlaceHit,
@@ -132,8 +133,9 @@ function TelegramAlertCard({
   const mediaKind = inferMediaKind(alert);
   const mediaLabel = mediaBadgeLabel(mediaKind, lang);
   const postUrl = telegramPostUrl(alert);
-  const embedSrc = alert.messageUrl
-    ? `${alert.messageUrl.replace(/\/$/, "")}?embed=1`
+  const embedPostUrl = safeHttpUrl(alert.messageUrl);
+  const embedSrc = embedPostUrl
+    ? `${embedPostUrl.replace(/\/$/, "")}?embed=1`
     : null;
   const sourceText = alert.text?.trim() ?? "";
   const needsTranslate =

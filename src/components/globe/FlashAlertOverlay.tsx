@@ -1,6 +1,7 @@
 "use client";
 
 import { useTr } from "@/hooks/useTr";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -142,7 +143,7 @@ export function activateFlashBanner(
     if (alert.officialRecord) {
       openFilingA4(alert.officialRecord);
     } else if (alert.url) {
-      if (typeof window !== "undefined") window.open(alert.url, "_blank", "noopener,noreferrer");
+      if (typeof window !== "undefined") openExternalUrl(alert.url);
     } else {
       openFilingsDock();
     }

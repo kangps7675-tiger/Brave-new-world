@@ -8,6 +8,7 @@ import {
   unauthorizedResponse,
 } from "@/lib/caseFile/auth";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
+import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import {
   PRO_FUNNEL_EVENTS,
   aggregateProFunnelStats,
@@ -119,6 +120,10 @@ async function readProFunnelRowsFromWorker(): Promise<ProFunnelUiEventRow[] | nu
 }
 
 export async function GET(request: Request) {
+  // 관리자 시크릿 추측 폭주 진입 자체를 IP당 분당 30회로 제한한다.
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.adminSensitive);
+  if (limited) return limited;
+
   // fail-closed — 시크릿이 없으면 개발에서도 열지 않는다
   if (!hasCaseEditorSecret() || !authorizeCaseEditor(request)) {
     return unauthorizedResponse();

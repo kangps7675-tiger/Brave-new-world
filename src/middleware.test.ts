@@ -311,6 +311,17 @@ describe("middleware — /api 읽기 가드 (프로덕션)", () => {
     expect(res.status).toBe(403);
   });
 
+  it("프로덕션에서는 Host/X-Forwarded-Host: localhost 위조로 읽기 가드를 우회할 수 없다", async () => {
+    const res = await middleware(
+      apiGet("/api/news-stream", { "user-agent": "curl/8.5.0", "x-forwarded-host": "localhost" }),
+    );
+    expect(res.status).toBe(403);
+    const hostHeader = await middleware(
+      apiGet("/api/news-stream", { "user-agent": "curl/8.5.0", host: "127.0.0.1:3000" }),
+    );
+    expect(hostHeader.status).toBe(403);
+  });
+
   it("유효한 vg_session 쿠키가 있는 브라우저 GET /api 는 통과", async () => {
     const token = await issueSessionToken();
     expect(token).toBeTruthy();

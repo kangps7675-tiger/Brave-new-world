@@ -25,6 +25,7 @@ import { createChinaTheaterIncidentBadge } from "@/lib/chinaTheaterIncidentMarke
 import { createGdeltLocationTagBadge } from "@/lib/gdeltLocationTagMarker";
 import { createInfraStaticBadge, isHtmlStaticKind } from "@/lib/infraStaticMarkers";
 import { createIranNewsNeonBadge, type IranNewsNeonAttack } from "@/lib/iranNewsNeonMarker";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
   createEnergyAnomalyMarkerElement,
@@ -397,9 +398,7 @@ export function createDashboardHtmlOverlayElement(
         deps.flyTo(item.lat, item.lng, 0.72);
         // 러시아 거점·발트 해저 인프라는 확인 문서(출처)가 있으면 새 탭으로 연다.
         // 출처가 없는 거점(중국 등)은 이 위치의 첨보 패널을 연다.
-        if (item.sourceUrl) {
-          window.open(item.sourceUrl, "_blank", "noopener,noreferrer");
-        } else {
+        if (!openExternalUrl(item.sourceUrl)) {
           deps.openIntelFromCoords(item.lat, item.lng, 0.92);
         }
       },
@@ -426,9 +425,7 @@ export function createDashboardHtmlOverlayElement(
         onClick: (inc) => {
           deps.skipNextGlobeClickRef.current = true;
           deps.flyTo(inc.lat, inc.lng, 0.72);
-          if (inc.sourceUrl) {
-            window.open(inc.sourceUrl, "_blank", "noopener,noreferrer");
-          } else {
+          if (!openExternalUrl(inc.sourceUrl)) {
             deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
           }
         },
@@ -498,9 +495,7 @@ export function createDashboardHtmlOverlayElement(
         onClick: (inc) => {
           deps.skipNextGlobeClickRef.current = true;
           deps.flyTo(inc.lat, inc.lng, 0.72);
-          if (inc.sourceUrl) {
-            window.open(inc.sourceUrl, "_blank", "noopener,noreferrer");
-          } else {
+          if (!openExternalUrl(inc.sourceUrl)) {
             deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
           }
         },
@@ -523,9 +518,7 @@ export function createDashboardHtmlOverlayElement(
           deps.skipNextGlobeClickRef.current = true;
           deps.flyTo(inc.lat, inc.lng, 0.72);
           const url = inc.sources.find((s) => s.url)?.url;
-          if (url) {
-            window.open(url, "_blank", "noopener,noreferrer");
-          } else {
+          if (!openExternalUrl(url)) {
             deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
           }
         },

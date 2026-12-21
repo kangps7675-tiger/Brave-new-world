@@ -1,4 +1,5 @@
 import { getNeptunTypeMeta, type NeptunThreat } from "@/lib/neptun";
+import { safeColor } from "@/lib/svgSafe";
 
 export type NeptunImpactFlash = {
   id: string;
@@ -49,14 +50,15 @@ const IMPACT_ROOT_CLASS = "neptun-impact-flash-root";
 export function createNeptunImpactFlashElement(flash: NeptunImpactFlash): HTMLElement {
   const root = document.createElement("div");
   root.className = IMPACT_ROOT_CLASS;
-  root.dataset.impactId = flash.id;
+  root.dataset.impactId = String(flash.id ?? "");
   root.style.cssText =
     "position:relative;width:56px;height:56px;pointer-events:none;transform:translate(-50%,-50%);";
 
+  const color = safeColor(flash.color, "#94a3b8");
   root.innerHTML = `
-    <span class="neptun-impact-flash__core" style="--impact-color:${flash.color}"></span>
-    <span class="neptun-impact-flash__ring" style="--impact-color:${flash.color}"></span>
-    <span class="neptun-impact-flash__burst" style="--impact-color:${flash.color}"></span>
+    <span class="neptun-impact-flash__core" style="--impact-color:${color}"></span>
+    <span class="neptun-impact-flash__ring" style="--impact-color:${color}"></span>
+    <span class="neptun-impact-flash__burst" style="--impact-color:${color}"></span>
   `;
 
   return root;

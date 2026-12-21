@@ -1,6 +1,7 @@
 "use client";
 
 import { SHOW_TOP_BAR_ASK_BUTTON } from "@/lib/firstScreenChrome";
+import { safeNavigationHref } from "@/lib/safeHttpUrl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getNavMenuGroups } from "@/data/econNavRegions";
 import {
@@ -210,8 +211,9 @@ export function HoverNav({
       return;
     }
     if (row.category === "command") {
-      // 지구본 상태를 잃지 않게 새 탭으로 연다
-      window.open(row.hit.href, "_blank", "noopener");
+      // 지구본 상태를 잃지 않게 새 탭으로 연다 — http(s)·내부 경로만(스크립트 스킴 차단)
+      const safeHref = safeNavigationHref(row.hit.href);
+      if (safeHref) window.open(safeHref, "_blank", "noopener");
     } else if (row.category === "doc") {
       onOpenDoc?.(row.hit.doc);
     } else {

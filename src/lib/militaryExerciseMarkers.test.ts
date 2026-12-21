@@ -344,4 +344,31 @@ describe("createMilitaryExerciseMarkerElement — 에너지 이상신호와 같�
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(stop).toHaveBeenCalledTimes(2);
   });
+
+  it("출처 URL 이 javascript: 면 링크를 만들지 않고 글자만 보여 준다", () => {
+    vi.stubGlobal("document", makeFakeDocument());
+    const [marker] = militaryExerciseHtmlMarkers(
+      [
+        baseEx({
+          sources: [
+            {
+              name: "악성 출처",
+              url: "javascript:alert(document.cookie)",
+              official: false,
+            },
+          ],
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(marker!.sourceUrl).toBeNull();
+    expect(militaryExerciseCalloutModel(marker!, "ko").linkUrl).toBeNull();
+
+    const root = createMilitaryExerciseMarkerElement(marker!, "ko") as unknown as FakeEl;
+    const row2 = root.children[1]!.children[1]!;
+    const link = row2.children[2]!;
+    expect(link.tagName).toBe("span");
+    expect(link.href).toBe("");
+    expect(link.textContent).not.toContain("↗");
+  });
 });

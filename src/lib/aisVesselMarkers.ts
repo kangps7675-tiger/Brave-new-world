@@ -24,6 +24,7 @@ import {
   submarineTopDownIconSvg,
 } from "@/lib/submarineDeckIcon";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
+import { safeColor } from "@/lib/svgSafe";
 
 export const AIS_VESSEL_MARKER_ROOT_CLASS = "ais-vessel-marker-root";
 
@@ -202,7 +203,7 @@ export function aisTrackerArrowSvg(kind: AisTrackerKind, color: string, size: nu
   if (kind === "disguised") return disguisedVesselIconSvg(size);
   const stroke = kind === "military" ? "rgba(255,255,255,0.88)" : "rgba(15,23,42,0.55)";
   const sw = kind === "military" ? 1.35 : 1.05;
-  const fill = color;
+  const fill = safeColor(color, TRACKER_COLOR.other);
   const body = trackerArrowPath(kind);
   return `
     <svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -249,13 +250,14 @@ export function aisShipIconSvg(
   if (military) {
     return warshipProfileIconSvg(color, { width: size + 8, height: Math.round((size + 8) * 0.7) }, "e");
   }
+  const fill = safeColor(color, TRACKER_COLOR.other);
   const w = size;
   const h = size;
   const stroke = 'stroke="rgba(15,23,42,0.6)" stroke-width="1.1" stroke-linejoin="round"';
   // 마린트래픽식: 움직이는 배는 코가 뾰족한 가늘고 긴 오각형(코=+Y 위), 정박·정지는 원.
   const shape = stopped
-    ? `<circle cx="16" cy="16" r="6.2" fill="${color}" ${stroke}/>`
-    : `<path d="M16 1.8 L23 13 L21.5 29.5 L10.5 29.5 L9 13 Z" fill="${color}" ${stroke}/>`;
+    ? `<circle cx="16" cy="16" r="6.2" fill="${fill}" ${stroke}/>`
+    : `<path d="M16 1.8 L23 13 L21.5 29.5 L10.5 29.5 L9 13 Z" fill="${fill}" ${stroke}/>`;
   return `
     <svg width="${w}" height="${h}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       ${shape}

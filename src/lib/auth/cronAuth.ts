@@ -8,7 +8,10 @@
  *    브라우저 히스토리에 평문으로 축적되므로 인증 수단으로 쓰지 않는다.
  * 3. **상수 시간 비교** — 타이밍 사이드채널 차단. Workers/Node 양쪽에서 도는
  *    순수 JS 구현이라 `node:crypto` 의존이 없다.
+ * 4. **브루트포스 잠금** — 같은 IP에서 오답이 쌓이면 잠시 정답도 거부한다.
  */
+
+import { clientIpFromRequest } from "@/lib/apiRateLimit";
 
 /** 타이밍 세이프 문자열 비교. 길이 노출은 불가피하나 내용은 상수 시간. */
 export function safeEqual(a: string, b: string): boolean {
@@ -28,6 +31,80 @@ export function safeEqual(a: string, b: string): boolean {
 export function bearerToken(request: Request): string {
   const header = request.headers.get("authorization") || "";
   return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+}
+
+/**
+ * 브루트포스 완화 — 같은 IP·게이트에서 시크릿 오답이 쌓이면 잠시 더 시도해도
+ * 정답이라도 통과시키지 않는다. 인메모리(인스턴스별)라 근사치지만, 401 라우트를
+ * 두드려 시크릿을 추측하는 흔한 봇은 인스턴스마다 이 한도에 걸린다.
+ * 성공하면 그 IP의 실패 기록을 지운다(정상 크론·워커는 영향 없음).
+ */
+const AUTH_FAIL_MAX = 20;
+const AUTH_FAIL_WINDOW_MS = 10 * 60 * 1000;
+const AUTH_LOCKOUT_MS = 15 * 60 * 1000;
+
+type AuthFailureRow = { count: number; firstAt: number; lockedUntil: number };
+const authFailures = new Map<string, AuthFailureRow>();
+
+function sweepAuthFailures(now: number): void {
+  if (authFailures.size < 512) return;
+  for (const [key, row] of authFailures) {
+    if (row.lockedUntil <= now && now - row.firstAt > AUTH_FAIL_WINDOW_MS) authFailures.delete(key);
+  }
+}
+
+function authThrottleKey(request: Request, scope: string): string {
+  return `${scope}:${clientIpFromRequest(request)}`;
+}
+
+export function isAuthThrottled(request: Request, scope: string, now: number = Date.now()): boolean {
+  const row = authFailures.get(authThrottleKey(request, scope));
+  return Boolean(row && row.lockedUntil > now);
+}
+
+export function recordAuthFailure(request: Request, scope: string, now: number = Date.now()): void {
+  sweepAuthFailures(now);
+  const key = authThrottleKey(request, scope);
+  const row = authFailures.get(key);
+  if (!row || now - row.firstAt > AUTH_FAIL_WINDOW_MS || (row.lockedUntil > 0 && row.lockedUntil <= now)) {
+    authFailures.set(key, { count: 1, firstAt: now, lockedUntil: 0 });
+    return;
+  }
+  row.count += 1;
+  if (row.count >= AUTH_FAIL_MAX) {
+    row.lockedUntil = now + AUTH_LOCKOUT_MS;
+    row.count = 0;
+    row.firstAt = now;
+  }
+}
+
+export function clearAuthFailures(request: Request, scope: string): void {
+  authFailures.delete(authThrottleKey(request, scope));
+}
+
+/**
+ * 시크릿 문자열 하나를 상수 시간 비교 + 브루트포스 잠금과 함께 검사한다.
+ * 커스텀 인증 게이트(텔레그램 수신·VIINA 크론)도 같은 규칙을 쓰도록 내보낸다.
+ */
+export function verifySecretAttempt(
+  request: Request,
+  scope: string,
+  supplied: string,
+  expected: string,
+): boolean {
+  if (isAuthThrottled(request, scope)) return false;
+  if (!supplied) return false;
+  if (safeEqual(supplied, expected)) {
+    clearAuthFailures(request, scope);
+    return true;
+  }
+  recordAuthFailure(request, scope);
+  return false;
+}
+
+/** vitest 전용 */
+export function __resetAuthThrottleForTests(): void {
+  authFailures.clear();
 }
 
 function isProduction(): boolean {
@@ -50,17 +127,19 @@ export function authorizeCronRequest(
   envKeys: readonly string[] = ["INGEST_CRON_SECRET"],
 ): boolean {
   let secret = "";
+  let secretKey = envKeys[0] ?? "INGEST_CRON_SECRET";
   for (const key of envKeys) {
     const value = process.env[key]?.trim();
     if (value) {
       secret = value;
+      secretKey = key;
       break;
     }
   }
 
   if (!secret) return !isProduction();
 
-  return safeEqual(bearerToken(request), secret);
+  return verifySecretAttempt(request, `cron:${secretKey}`, bearerToken(request), secret);
 }
 
 /** 401 응답 헬퍼 — 시크릿 미설정 사유는 클라이언트에 노출하지 않는다. */
