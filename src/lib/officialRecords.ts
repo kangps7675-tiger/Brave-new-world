@@ -28,7 +28,30 @@ export type OfficialSourceId =
   | "dsca"
   | "dod-contracts"
   | "unsc"
-  | "iaea";
+  | "iaea"
+  /** `/api/official-docs`의 다른 정부·기관 원문(백악관·연준·의회 등)을 A4 창에 옮긴 것 */
+  | "official";
+
+/**
+ * 군사 하드 급보 — 같은 A4 양식 안에 군사 보고서 머리말·인장·미디어·작전지역 이동을 얹는 표시.
+ * `OfficialRecordA4Modal`이 이 값이 있는 문서만 군사 급보 머리말로 그린다.
+ */
+export type OfficialHardFlashInfo = {
+  kind: "military-hard";
+  /** 당사자(교군·국방부) 발표 — 「당사자 성명 · 독립 교차확인 대기」 붉은 인장 */
+  partyStatement: boolean;
+  /** 분류기가 잡은 근거 낱말 */
+  hits: string[];
+  /** 검증된 지명 사전(`lib/geo/gazetteer`)에서 온 작전·교전지역 좌표. 없으면 없다 */
+  operationLocation?: {
+    placeId: string;
+    nameKo: string;
+    nameEn: string;
+    lat: number;
+    lng: number;
+    precision: "city" | "region" | "country";
+  };
+};
 
 export type OfficialRecord = {
   id: string;
@@ -59,6 +82,8 @@ export type OfficialRecord = {
   mediaThumbUrl?: string;
   /** DoD 계약 문단에 나온 상장 방산주 티커(LMT·RTX·NOC·GD·BA·HII 등) */
   tickers?: string[];
+  /** 군사 하드 급보면 군사 보고서 머리말·인장·미디어·작전지역 이동을 같은 A4 틀 안에 얹는다 */
+  hardFlash?: OfficialHardFlashInfo;
 };
 
 export type OfficialClassification = {
@@ -92,6 +117,7 @@ export const OFFICIAL_SOURCE_NAME: Record<OfficialSourceId, string> = {
   "dod-contracts": "U.S. DoD Contracts",
   unsc: "UN Security Council",
   iaea: "IAEA",
+  official: "Official Release",
 };
 
 /* ── 국가 이름 → ISO2 ─────────────────────────────────────────── */

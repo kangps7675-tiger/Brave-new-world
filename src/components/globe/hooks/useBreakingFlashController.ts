@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AirRaidBriefingContent } from "@/components/AirRaidBriefingParchment";
 import type { ExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
 import {
@@ -20,6 +20,11 @@ import type { NewsStreamPayload } from "@/lib/news/types";
 import type { PeriodicBriefing } from "@/lib/news/periodicBriefing";
 import type { TheaterSitrepRegionId } from "@/lib/theaterReport/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import {
+  a4AutoPopupGateServerSnapshot,
+  isA4AutoPopupOpen,
+  subscribeA4AutoPopupOpen,
+} from "@/lib/officialDocs/a4AutoPopupGate";
 
 const BREAKING_FLASH_AUTO_ADVANCE_MS = 20_000;
 /** 접속 시점에 이미 있던 속보라도 이 안쪽이면 "방금 난 속보"로 본다 */
@@ -79,6 +84,12 @@ export function useBreakingFlashController({
 }: UseBreakingFlashControllerOptions): UseBreakingFlashControllerResult {
   const [breakingFlash, setBreakingFlash] = useState<BreakingFlashBriefing | null>(null);
   const [breakingFlashGate, setBreakingFlashGate] = useState<GateResult | null>(null);
+  /** A4 자동 팝업(공식 원문·군사 하드 급보)이 화면에 떠 있는 동안 양피지를 겹쳐 열지 않는다 */
+  const a4AutoPopupOpen = useSyncExternalStore(
+    subscribeA4AutoPopupOpen,
+    isA4AutoPopupOpen,
+    a4AutoPopupGateServerSnapshot,
+  );
 
   /** 이 접속에서 첫 스트림에 이미 들어 있던 id — 접속 직후 옛 속보가 튀지 않게 한다 */
   const baselineIdsRef = useRef<Set<string> | null>(null);
@@ -107,6 +118,7 @@ export function useBreakingFlashController({
 
   useEffect(() => {
     if (mobileBlocked) return;
+    if (a4AutoPopupOpen) return;
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceDone) return;
     if (deepDiveBlocksFlash(deepDiveSession)) {
@@ -165,6 +177,7 @@ export function useBreakingFlashController({
     };
   }, [
     mobileBlocked,
+    a4AutoPopupOpen,
     newsStreamPayload?.hero,
     newsStreamPayload?.flashHeroes,
     newsStreamPayload?.hero?.id,

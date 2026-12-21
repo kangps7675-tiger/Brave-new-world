@@ -2625,8 +2625,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     () =>
       subscribeGlobeFlight((target) => {
         const hit = commandOpsRef.current.find((op) => isSameOperationPoint(op, target));
-        if (!hit) return;
-        commandOpWavesRef.current.push({ lat: hit.lat, lng: hit.lng, start: -1 });
+        // A4 군사 하드 급보의 「작전지역 이동 + 시뻘건 파동」은 마커로 묶이지 않은 좌표라도 바로 울린다
+        if (!hit && !target.pulse) return;
+        const at = hit ?? target;
+        commandOpWavesRef.current.push({ lat: at.lat, lng: at.lng, start: -1 });
         if (commandOpWavesRef.current.length > 4) commandOpWavesRef.current.shift();
       }),
     [],

@@ -50,4 +50,14 @@ describe("지구본 이동 요청", () => {
     expect(requestGlobeFlight({ lat: 1, lng: 1, altitude: 9 })?.altitude).toBe(4);
     expect(requestGlobeFlight({ lat: 1, lng: 1 })?.altitude).toBe(0.6);
   });
+
+  it("pulse를 요청한 곳만 적색 작전 파동 표시를 함께 싣는다", () => {
+    expect(requestGlobeFlight({ lat: 20, lng: 38 })).toEqual({ lat: 20, lng: 38, altitude: 0.6 });
+    expect(requestGlobeFlight({ lat: 20, lng: 38, pulse: true })).toEqual({
+      lat: 20,
+      lng: 38,
+      altitude: 0.6,
+      pulse: true,
+    });
+  });
 });

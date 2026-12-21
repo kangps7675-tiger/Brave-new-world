@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -381,5 +382,100 @@ describe("A4 공식 원문 전보 창", () => {
     expect(safeHttpUrl("http://example.com/a")).toBe("http://example.com/a");
     expect(safeHttpUrl("javascript:alert(1)")).toBeNull();
     expect(safeHttpUrl("  ")).toBeNull();
+  });
+});
+
+describe("A4 군사 하드 급보 — 같은 A4 틀 안의 군사 보고서 머리말·인장·미디어·작전지역 이동", () => {
+  function hardFlashRecord(over: Partial<OfficialRecord> = {}): OfficialRecord {
+    return record({
+      id: "docs:mil-1",
+      docNumber: "mil-1",
+      sourceId: "dod",
+      source: "U.S. Central Command Press Release",
+      agency: "U.S. Central Command",
+      title: "U.S. Central Command Conducts Strike Against Houthi Targets",
+      summary: "U.S. Central Command forces conducted a strike on Houthi targets in the Red Sea.",
+      excerpt: "",
+      sourceUrl: "https://www.centcom.mil/MEDIA/PRESS-RELEASES/Article/123/centcom-strike/",
+      mediaUrl: "https://media.defense.gov/2026/Dec/21/2004046735/600/400/0/strike.JPG",
+      mediaType: "image",
+      hardFlash: {
+        kind: "military-hard",
+        partyStatement: true,
+        hits: ["strike", "strikes against"],
+        operationLocation: {
+          placeId: "red sea",
+          nameKo: "홍해",
+          nameEn: "Red Sea",
+          lat: 20.0,
+          lng: 38.0,
+          precision: "region",
+        },
+      },
+      ...over,
+    });
+  }
+
+  it("한국어 화면에 군사 급보 머리말·분류 바·당사자 인장·사진·작전지역 flyTo 버튼을 찍는다", () => {
+    const html = render(false, [hardFlashRecord()]);
+    expect(html).toContain("data-a4-hardflash-head");
+    expect(html).toContain("군사 하드 급보 // 공식 군사 보고서");
+    expect(html).toContain("data-a4-hardflash-class-bar");
+    expect(html).toContain("하드 급보 · 군 공식 발표 · TIER-1");
+    expect(html).toContain("data-a4-hardflash-agency");
+    expect(html).toContain("U.S. Central Command");
+    expect(html).toContain("data-a4-hardflash-date");
+    expect(html).toContain("2026-12-17 00:00 UTC");
+    expect(html).toContain("data-a4-hardflash-doc-number");
+    expect(html).toContain("mil-1");
+    expect(html).toContain("공식 원문 열기 ↗");
+    expect(html).toContain("data-a4-party-seal");
+    expect(html).toContain("당사자 성명 · 독립 교차확인 대기");
+    expect(html).toContain('data-doc-media="image"');
+    expect(html).toContain("media.defense.gov");
+    expect(html).toContain('data-a4-operation-location="red sea"');
+    expect(html).toContain("홍해");
+    expect(html).toContain("data-a4-operation-flyto");
+    expect(html).toContain("작전지역 이동 (flyTo) + 시뻘건 파동");
+    expect(html).toContain("data-a4-close");
+    expect(html).toContain("aspect-[1/1.414]");
+    expect(html).not.toContain("CLASSIFIED");
+  });
+
+  it("영어 화면에는 군사 급보 머리말·인장이 영문만으로 찍힌다", () => {
+    const html = render(true, [hardFlashRecord({ mediaUrl: undefined, mediaType: undefined })]);
+    expect(html).toContain("MILITARY HARD FLASH // OFFICIAL DISPATCH");
+    expect(html).toContain("PARTY STATEMENT · AWAITING INDEPENDENT CONFIRMATION");
+    expect(html).toContain("OPEN OFFICIAL SOURCE ↗");
+    expect(html).toContain("MOVE TO OPERATION AREA (flyTo) + RED PULSE");
+    expect(html).not.toMatch(/[\uac00-\ud7a3]/);
+  });
+
+  it("일반 1차 원문에는 군사 급보 머리말·인장·작전지역 버튼이 붙지 않는다", () => {
+    const html = render(false, [record()]);
+    expect(html).not.toContain("data-a4-hardflash-head");
+    expect(html).not.toContain("data-a4-party-seal");
+    expect(html).not.toContain("data-a4-operation-flyto");
+    expect(html).toContain("PRIMARY RECORD · VERIFIED OSINT");
+  });
+
+  it("당사자 발표가 아니면 붉은 인장을 달지 않고, 좌표·사진이 없으면 그 칸을 비운다", () => {
+    const noSeal = render(false, [
+      hardFlashRecord({
+        mediaUrl: undefined,
+        mediaType: undefined,
+        hardFlash: { kind: "military-hard", partyStatement: false, hits: ["strike"] },
+      }),
+    ]);
+    expect(noSeal).not.toContain("data-a4-party-seal");
+    expect(noSeal).not.toContain("data-a4-operation-location");
+    expect(noSeal).not.toContain("data-doc-media=");
+  });
+
+  it("작전지역 버튼은 창을 닫고 flyTo 요청을 pulse와 함께 남긴다", () => {
+    const src = readFileSync(new URL("./OfficialRecordA4Modal.tsx", import.meta.url), "utf8");
+    expect(src).toContain("requestGlobeFlight({ lat: opLocation.lat, lng: opLocation.lng, pulse: true })");
+    expect(src).toContain("onClose();");
+    expect(src).toContain("<DocMediaPreview");
   });
 });

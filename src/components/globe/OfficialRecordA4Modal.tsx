@@ -13,6 +13,8 @@ import { recordA4Open } from "@/lib/betaFunnel";
 import { splitTranslationChunks } from "@/lib/translationChunks";
 import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
 import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
+import { DocMediaPreview } from "@/components/globe/DocMediaPreview";
+import { requestGlobeFlight } from "@/lib/globeFlightRequest";
 
 export { safeHttpUrl };
 
@@ -270,6 +272,9 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
   const sourceHref = safeHttpUrl(record.sourceUrl);
   const classLabel = en ? "CLASS: TIER-1" : "CLASS: TIER-1 (1등급)";
   const divider = "……………………………………………………………………………………";
+  /** 군사 하드 급보 — 같은 A4 틀 안에 군사 보고서 머리말·인장·미디어·작전지역 이동을 얹는다 */
+  const hardFlash = record.hardFlash ?? null;
+  const opLocation = hardFlash?.operationLocation ?? null;
 
   return (
     <div
@@ -300,6 +305,75 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           borderColor: INK,
         }}
       >
+        {/* 군사 하드 급보 머리말 — 다크 슬레이트 작전실 문서 헤더 + 분류 스탬프 바 + 붉은 당사자 인장 */}
+        {hardFlash ? (
+          <div
+            data-a4-hardflash-head
+            className="shrink-0 border-b-2 px-4 pb-2 pt-2 font-mono sm:px-6"
+            style={{ borderColor: INK, background: "#0f172a", color: "#f1f5f9" }}
+          >
+            <p
+              className="text-micro font-bold uppercase leading-tight tracking-[0.18em]"
+              style={{ color: "#f8fafc" }}
+              data-a4-hardflash-title
+            >
+              {en ? "MILITARY HARD FLASH // OFFICIAL DISPATCH" : "군사 하드 급보 // 공식 군사 보고서"}
+            </p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro leading-tight" style={{ color: "#cbd5e1" }}>
+              <span>
+                {en ? "AGENCY" : "기관"}:{" "}
+                <span className="font-bold" style={{ color: "#f8fafc" }} data-a4-hardflash-agency>
+                  {record.agency}
+                </span>
+              </span>
+              <span aria-hidden>·</span>
+              <span>
+                {en ? "ISSUED" : "발표"}:{" "}
+                <span className="tabular-nums" style={{ color: "#f8fafc" }} data-a4-hardflash-date>
+                  {utcStamp(record.publishedAt)}
+                </span>
+              </span>
+              <span aria-hidden>·</span>
+              <span>
+                {en ? "DOC NO" : "문서번호"}:{" "}
+                <span className="tabular-nums" data-a4-hardflash-doc-number>
+                  {record.docNumber}
+                </span>
+              </span>
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <span
+                data-a4-hardflash-class-bar
+                className="border px-1.5 py-0.5 text-micro font-bold uppercase leading-none tracking-[0.08em]"
+                style={{ borderColor: "#f87171", color: "#fecaca", background: "rgba(220,38,38,0.18)" }}
+              >
+                {en ? "HARD FLASH · OFFICIAL MILITARY RELEASE · TIER-1" : "하드 급보 · 군 공식 발표 · TIER-1"}
+              </span>
+              {sourceHref ? (
+                <a
+                  href={sourceHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 border px-1.5 py-0.5 text-micro font-bold uppercase leading-none tracking-[0.08em]"
+                  style={{ borderColor: "#f8fafc", color: "#f8fafc", background: "rgba(15,23,42,0.6)" }}
+                  data-a4-hardflash-source-link
+                >
+                  {en ? "OPEN OFFICIAL SOURCE ↗" : "공식 원문 열기 ↗"}
+                </a>
+              ) : null}
+            </div>
+            {hardFlash.partyStatement ? (
+              <p
+                data-a4-party-seal
+                className="mt-1.5 inline-block rotate-[-2deg] border-2 px-2 py-0.5 text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                style={{ borderColor: "#f87171", color: "#fecaca", background: "rgba(220,38,38,0.16)" }}
+              >
+                {en ? "PARTY STATEMENT · AWAITING INDEPENDENT CONFIRMATION" : "당사자 성명 · 독립 교차확인 대기"}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* 전보 머리말 — OFFICIAL DISPATCH // PRIMARY RECORD */}
         <div
           className="relative shrink-0 border-b-2 px-4 pb-2.5 pt-2 sm:px-6"
@@ -427,6 +501,47 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           <h2 className="mt-1 font-mono text-caption font-bold uppercase leading-snug sm:text-base" style={{ color: INK }} data-a4-title>
             {titleText}
           </h2>
+
+          {hardFlash ? (
+            <>
+              <DocMediaPreview
+                url={record.mediaUrl}
+                type={record.mediaType ?? null}
+                thumbUrl={record.mediaThumbUrl}
+                en={en}
+                tone="parchment"
+              />
+              {opLocation ? (
+                <div
+                  className="mt-2 flex flex-wrap items-center gap-1.5 border-2 px-2 py-1.5 font-mono text-micro leading-snug"
+                  style={{ borderColor: STAMP_RED, background: "rgba(142,42,32,0.06)", color: INK }}
+                  data-a4-operation-location={opLocation.placeId}
+                >
+                  <span className="font-bold uppercase tracking-[0.08em]" style={{ color: STAMP_RED }}>
+                    {en ? "OPERATION AREA" : "작전·교전지역"}
+                  </span>
+                  <span className="font-bold" data-a4-operation-place>
+                    {en ? opLocation.nameEn : opLocation.nameKo}
+                  </span>
+                  <span className="tabular-nums opacity-70">
+                    {opLocation.lat.toFixed(2)}, {opLocation.lng.toFixed(2)}
+                  </span>
+                  <button
+                    type="button"
+                    data-a4-operation-flyto
+                    onClick={() => {
+                      onClose();
+                      requestGlobeFlight({ lat: opLocation.lat, lng: opLocation.lng, pulse: true });
+                    }}
+                    className="ml-auto border-2 px-2 py-1 text-micro font-bold uppercase leading-tight"
+                    style={{ borderColor: STAMP_RED, background: STAMP_RED, color: PAPER }}
+                  >
+                    {en ? "MOVE TO OPERATION AREA (flyTo) + RED PULSE" : "작전지역 이동 (flyTo) + 시뻘건 파동"}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
 
           {!en ? (
             <div
