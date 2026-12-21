@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import type { DocKind } from "@/data/officialDocs";
@@ -17,6 +17,13 @@ import { GLOSSARY_TERMS } from "@/lib/mobileApp/glossary";
 import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
 import { MobileGlossaryBar } from "@/components/mobile/MobileGlossaryBar";
 import { MobileGlossarySheet } from "@/components/mobile/MobileGlossarySheet";
+import type { VerdictAccuracyPayload } from "@/lib/verdictAccuracy";
+import {
+  verdictAccuracyCountsText,
+  verdictAccuracyHeadline,
+  verdictAccuracyNote,
+  verdictAccuracyVerdictLine,
+} from "@/lib/verdictAccuracy";
 
 const INK = "#141310";
 const BODY = "#3A3327";
@@ -127,6 +134,92 @@ function RowButton({
  * 랜딩(`/landing`)으로 나가는「나가기」는 2026-12-10에 걷어냈다 — 폰의 첫 화면이 곧 앱이라
  * 나갈 곳이 없고, 나가기를 누르면 돌아올 길도 마땅찮았다.
  */
+export type MobileVerdictAccuracyState = "loading" | "ready" | "failed";
+
+/**
+ * 폰 「더보기」의 사건 배지 판정 적중률 — 서버 렌더로도 그릴 수 있는 순수 화면.
+ * 기록이 없거나 채점이 모자라면 비율을 지어내지 않고 「실측 누적 중 (N건 기록 · 채점 대기)」로 둔다.
+ */
+export function MobileVerdictAccuracyBlock({
+  en,
+  accuracy,
+  accuracyState,
+}: {
+  en: boolean;
+  accuracy: VerdictAccuracyPayload | null;
+  accuracyState: MobileVerdictAccuracyState;
+}) {
+  const lang = en ? "en" : "ko";
+  let body: ReactNode;
+  if (accuracyState === "loading") {
+    body = (
+      <p className="text-micro leading-relaxed" style={{ color: MUTED }}>
+        {en ? "Reading measured badge verdicts…" : "실측 배지 판정 기록을 읽는 중…"}
+      </p>
+    );
+  } else if (accuracyState === "failed" || !accuracy || accuracy.ok !== true) {
+    body = (
+      <p className="text-micro leading-relaxed" style={{ color: MUTED }} data-mobile-verdict-accuracy-unavailable>
+        {en
+          ? "Badge verdict accuracy could not be loaded. This is not the same as «no records yet»."
+          : "판정 적중률을 받지 못했습니다. 「기록 없음」과는 다릅니다."}
+      </p>
+    );
+  } else {
+    const summary = accuracy.summary;
+    const collecting = summary.totalRecords === 0 || summary.hitRate == null;
+    body = (
+      <>
+        <p
+          className="text-micro font-semibold leading-relaxed tabular-nums"
+          style={{ color: INK }}
+          data-mobile-verdict-accuracy-collecting={collecting ? "1" : undefined}
+          data-mobile-verdict-accuracy-rate={collecting ? undefined : "1"}
+        >
+          {verdictAccuracyHeadline(summary, lang)}
+        </p>
+        <p className="mt-0.5 text-micro tabular-nums" style={{ color: MUTED }}>
+          {verdictAccuracyCountsText(summary, lang)}
+        </p>
+        {summary.byVerdict.map((entry) => {
+          const line = verdictAccuracyVerdictLine(entry, lang);
+          if (!line) return null;
+          return (
+            <p
+              key={entry.verdict}
+              className="mt-0.5 text-micro leading-relaxed"
+              style={{ color: BODY }}
+              data-mobile-verdict-accuracy-line={entry.verdict}
+            >
+              {line}
+            </p>
+          );
+        })}
+        <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
+          {verdictAccuracyNote(lang)}
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <details className="group border-b" style={{ borderColor: RULE }} data-mobile-verdict-accuracy>
+      <summary
+        className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden"
+        style={{ color: INK }}
+      >
+        <span className="shrink-0 text-caption font-semibold">
+          {en ? "Case badge verdict accuracy" : "사건 배지 판정 적중률"}
+        </span>
+        <FoldHint en={en} />
+      </summary>
+      <div className="px-3 pb-3" data-mobile-verdict-accuracy-body>
+        {body}
+      </div>
+    </details>
+  );
+}
+
 export function MobileMoreTab({
   en,
   docs,
@@ -137,6 +230,32 @@ export function MobileMoreTab({
 }: MobileMoreTabProps) {
   const [docQuery, setDocQuery] = useState("");
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [accuracy, setAccuracy] = useState<VerdictAccuracyPayload | null>(null);
+  const [accuracyState, setAccuracyState] = useState<MobileVerdictAccuracyState>("loading");
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/verdict-accuracy?limit=5", { cache: "no-store" })
+      .then((res) => res.json() as Promise<VerdictAccuracyPayload>)
+      .then((data) => {
+        if (!alive) return;
+        if (data && typeof data === "object" && data.ok === true) {
+          setAccuracy(data);
+          setAccuracyState("ready");
+        } else {
+          setAccuracy(null);
+          setAccuracyState("failed");
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setAccuracy(null);
+        setAccuracyState("failed");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const shown = docs.filter((d) => {
     const q = docQuery.trim();
@@ -313,6 +432,8 @@ export function MobileMoreTab({
           </ul>
         )}
       </details>
+
+      <MobileVerdictAccuracyBlock en={en} accuracy={accuracy} accuracyState={accuracyState} />
 
       <p className="px-3 pt-3 text-micro leading-relaxed" style={{ color: MUTED }}>
         {en

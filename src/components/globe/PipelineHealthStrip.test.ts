@@ -14,6 +14,7 @@ import type {
 } from "@/lib/pipelineHealth";
 import type { PolymarketTrackRecordPayload } from "@/lib/polymarket/types";
 import { emptyTally, type TrackTally } from "@/lib/polymarket/trackRecord";
+import { buildVerdictAccuracyPayload, type VerdictAccuracyRecord } from "@/lib/verdictAccuracy";
 
 /**
  * 1차 출처 생존 상태줄·원천 영수증 패널 가드.
@@ -448,6 +449,117 @@ describe("PipelineHealthStrip 유료 API 상한 표시", () => {
     expect(html).toContain("Paid source cap reached (D1 cache shown)");
     expect(html).toContain("Paid API daily cap (UTC)");
     expect(html).toContain("4000/4000 · capped");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+});
+
+describe("PipelineHealthStrip 사건 배지 판정 적중률", () => {
+  const accuracyRecord = (i: number, over: Partial<VerdictAccuracyRecord> = {}): VerdictAccuracyRecord => ({
+    id: `v1:cluster-${i}`,
+    clusterId: `cluster-${i}`,
+    algoVersion: "v1",
+    verdict: "confirmed",
+    independentCount: 2,
+    sources: ["Reuters", "AP"],
+    title: `Iran seizes tanker near Strait of Hormuz ${i}`,
+    link: null,
+    theater: "middle-east",
+    firstSeenAt: Math.floor((NOW - 24 * 3_600_000) / 1000),
+    recordedAt: new Date(NOW - 24 * 3_600_000).toISOString(),
+    outcome: "held",
+    outcomeReason: "same_verdict",
+    observedVerdict: "confirmed",
+    observedAt: Math.floor((NOW - 16 * 3_600_000) / 1000),
+    evaluatedAt: new Date(NOW - 16 * 3_600_000).toISOString(),
+    ...over,
+  });
+
+  it("판정 기록을 못 받았으면 「기록 없음」과 구분해 적고 비율을 만들지 않는다", () => {
+    const html = render({ open: true, accuracy: null, accuracyState: "failed" });
+    expect(html).toContain("data-pipeline-verdict-accuracy");
+    expect(html).toContain("data-pipeline-verdict-accuracy-unavailable");
+    expect(html).toContain("판정 적중률을 받지 못했습니다");
+    expect(html).not.toContain("data-pipeline-verdict-accuracy-rate");
+  });
+
+  it("읽는 중에는 실측 배지 판정 기록을 읽는 중으로 적는다", () => {
+    const html = render({ open: true, accuracy: null, accuracyState: "loading" });
+    expect(html).toContain("실측 배지 판정 기록을 읽는 중");
+  });
+
+  it("기록이 0건이면 적중률을 지어내지 않고 「실측 누적 중 (0건 기록 · 채점 대기)」로 둔다", () => {
+    const html = render({
+      open: true,
+      accuracy: buildVerdictAccuracyPayload([], { now: NOW }),
+      accuracyState: "ready",
+    });
+    expect(html).toContain("사건 배지 판정 적중률");
+    expect(html).toContain("data-pipeline-verdict-accuracy-collecting=\"1\"");
+    expect(html).toContain("실측 누적 중 (0건 기록 · 채점 대기)");
+    expect(html).not.toContain("data-pipeline-verdict-accuracy-rate");
+    expect(html).not.toContain("data-pipeline-verdict-accuracy-recent");
+  });
+
+  it("채점이 최소 표본 미만이면 건수만 적고 비율은 말하지 않는다", () => {
+    const records = [
+      accuracyRecord(1),
+      accuracyRecord(2, { verdict: "likely", outcome: "upgraded", outcomeReason: "verdict_upgraded", observedVerdict: "confirmed" }),
+      accuracyRecord(3, { verdict: "solo", outcome: "retracted", outcomeReason: "verdict_downgraded", observedVerdict: "nodata" }),
+    ];
+    const html = render({
+      open: true,
+      accuracy: buildVerdictAccuracyPayload(records, { now: NOW }),
+      accuracyState: "ready",
+    });
+    expect(html).toContain("실측 누적 중 (3건 기록 · 채점 대기)");
+    expect(html).toContain("누적 3건 · 채점 3건 · 대기 0건");
+    expect(html).toContain("확인 · 채점 1건(유지 1 · 상향 0 · 오보·철회 0) · 표본 5건 미만이라 적중률 미표시");
+    expect(html).toContain("단독 보도 · 채점 1건(유지 0 · 상향 0 · 오보·철회 1) · 표본 5건 미만이라 적중률 미표시");
+    expect(html).not.toContain("data-pipeline-verdict-accuracy-rate");
+  });
+
+  it("표본이 모이면 적중률·판정별 분해·최근 채점 사례를 실측값만 적는다", () => {
+    const records = [
+      accuracyRecord(1),
+      accuracyRecord(2),
+      accuracyRecord(3),
+      accuracyRecord(4, { outcome: "retracted", outcomeReason: "verdict_downgraded", observedVerdict: "likely" }),
+      accuracyRecord(5, { outcome: "upgraded", outcomeReason: "verdict_upgraded", observedVerdict: "confirmed" }),
+      accuracyRecord(6, { verdict: "likely" }),
+    ];
+    const html = render({
+      open: true,
+      accuracy: buildVerdictAccuracyPayload(records, { now: NOW }),
+      accuracyState: "ready",
+    });
+    expect(html).toContain("data-pipeline-verdict-accuracy-rate=\"1\"");
+    expect(html).toContain("적중률 83% (채점 6건: 유지 4 · 상향 1 · 오보·철회 1)");
+    expect(html).toContain("누적 6건 · 채점 6건 · 대기 0건");
+    expect(html).toContain("확인 · 80% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
+    expect(html).toContain("유력 · 채점 1건(유지 1 · 상향 0 · 오보·철회 0) · 표본 5건 미만이라 적중률 미표시");
+    expect(html).toContain("data-pipeline-verdict-accuracy-recent");
+    expect(html).toContain("확인 → 유지 적중");
+    expect(html).toContain("채점 5건 미만이면 적중률을 표시하지 않습니다");
+  });
+
+  it("영어 화면에는 한국어가 남지 않는다", () => {
+    const records = [
+      accuracyRecord(1),
+      accuracyRecord(2),
+      accuracyRecord(3),
+      accuracyRecord(4),
+      accuracyRecord(5),
+    ];
+    const html = render({
+      lang: "en",
+      open: true,
+      accuracy: buildVerdictAccuracyPayload(records, { now: NOW }),
+      accuracyState: "ready",
+    });
+    expect(html).toContain("Case badge verdict accuracy");
+    expect(html).toContain("Hit rate 100% (5 scored: held 5 · upgraded 0 · retracted 0)");
+    expect(html).toContain("Recorded 5 · scored 5 · pending 0");
+    expect(html).toContain("Confirmed · 100% (5 scored: held 5 · upgraded 0 · retracted 0)");
     expect(html).not.toMatch(/[가-힣]/);
   });
 });

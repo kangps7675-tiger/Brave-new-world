@@ -3,6 +3,7 @@
  * Telegram OSINT는 절대 포함하지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
 import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
+import { newsClusterKey as clusterKey } from "@/lib/news/clusterKey";
 import {
   ALL_NEWS_FEEDS,
   feedsForPackages,
@@ -59,17 +60,6 @@ function stableId(title: string, link: string, theater: NewsTheater): string {
   let hash = 0;
   for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) | 0;
   return `news-${Math.abs(hash).toString(36)}`;
-}
-
-function clusterKey(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length > 3)
-    .slice(0, 6)
-    .sort()
-    .join("-");
 }
 
 /**

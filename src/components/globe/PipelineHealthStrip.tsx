@@ -15,6 +15,15 @@ import type {
 } from "@/lib/polymarket/types";
 import { TRACK_HORIZONS, heldShareText, tallyText } from "@/lib/polymarket/trackRecord";
 import { DESK_LABEL } from "@/components/globe/desk/DeskPanel";
+import type { VerdictAccuracyPayload } from "@/lib/verdictAccuracy";
+import {
+  outcomeLabel,
+  verdictAccuracyCountsText,
+  verdictAccuracyHeadline,
+  verdictAccuracyNote,
+  verdictAccuracyVerdictLine,
+} from "@/lib/verdictAccuracy";
+import { flashVerdictLabel } from "@/lib/news/flashVerdict";
 
 /**
  * 1차 출처 생존 상태줄 + 원천 영수증·정직성 패널.
@@ -110,18 +119,117 @@ export type PipelineHealthStripViewProps = {
   onRefresh?: () => void;
   track?: PolymarketTrackRecordPayload | null;
   trackState?: TrackTransparencyState;
+  accuracy?: VerdictAccuracyPayload | null;
+  accuracyState?: TrackTransparencyState;
 };
+
+/**
+ * 사건 배지 판정 적중률 — 폴리마켓 적중률 바로 아래에 붙는 실측 블록.
+ * 기록이 없거나 채점이 모자라면 비율을 지어내지 않고 「실측 누적 중 (N건 기록 · 채점 대기)」로 둔다.
+ */
+function VerdictAccuracyBlock({
+  en,
+  lang,
+  accuracy,
+  accuracyState,
+}: {
+  en: boolean;
+  lang: LabelLanguage;
+  accuracy: VerdictAccuracyPayload | null;
+  accuracyState: TrackTransparencyState;
+}) {
+  let body: ReactNode;
+
+  if (accuracyState === "idle" || accuracyState === "loading") {
+    body = (
+      <p className="mt-1 text-cv-termMuted">
+        {en ? "Reading measured badge verdicts…" : "실측 배지 판정 기록을 읽는 중…"}
+      </p>
+    );
+  } else if (accuracyState === "failed" || !accuracy || accuracy.ok !== true) {
+    body = (
+      <p className="mt-1 text-cv-termMuted" data-pipeline-verdict-accuracy-unavailable>
+        {en
+          ? "Badge verdict accuracy could not be loaded. This is not the same as «no records yet»."
+          : "판정 적중률을 받지 못했습니다. 「기록 없음」과는 다릅니다."}
+      </p>
+    );
+  } else {
+    const summary = accuracy.summary;
+    const collecting = summary.totalRecords === 0 || summary.hitRate == null;
+    const lines: Array<{ verdict: string; line: string }> = [];
+    for (const entry of summary.byVerdict) {
+      const line = verdictAccuracyVerdictLine(entry, lang);
+      if (line) lines.push({ verdict: entry.verdict, line });
+    }
+    const recent = accuracy.recent.slice(0, 3);
+
+    body = (
+      <>
+        <p
+          className="mt-1 text-cv-termText"
+          data-pipeline-verdict-accuracy-collecting={collecting ? "1" : undefined}
+          data-pipeline-verdict-accuracy-rate={collecting ? undefined : "1"}
+        >
+          {verdictAccuracyHeadline(summary, lang)}
+        </p>
+        <p className="mt-0.5 text-cv-termMuted" data-pipeline-verdict-accuracy-counts>
+          {verdictAccuracyCountsText(summary, lang)}
+        </p>
+        {lines.map(({ verdict, line }) => (
+          <p
+            key={verdict}
+            className="mt-0.5 text-cv-termText2"
+            data-pipeline-verdict-accuracy-line={verdict}
+          >
+            {line}
+          </p>
+        ))}
+        {recent.length > 0 ? (
+          <div className="mt-1" data-pipeline-verdict-accuracy-recent-list>
+            {recent.map((row) => (
+              <p
+                key={row.id}
+                className="mt-0.5 truncate text-cv-termMuted"
+                data-pipeline-verdict-accuracy-recent
+                title={row.title}
+              >
+                {`${flashVerdictLabel(row.verdict, lang === "en" ? "en" : "ko")} → ${outcomeLabel(row.outcome, lang)} · ${row.title}`}
+              </p>
+            ))}
+          </div>
+        ) : null}
+        <p className="mt-1 text-cv-termMuted leading-snug">{verdictAccuracyNote(lang)}</p>
+      </>
+    );
+  }
+
+  return (
+    <div
+      className="mt-2 border-t border-cv-termLine/60 pt-2"
+      data-pipeline-verdict-accuracy
+      data-pipeline-verdict-accuracy-state={accuracyState}
+    >
+      <p className="text-cv-termText2">{en ? "Case badge verdict accuracy" : "사건 배지 판정 적중률"}</p>
+      {body}
+    </div>
+  );
+}
 
 function TransparencyBlock({
   en,
   lang,
   track,
   trackState,
+  accuracy,
+  accuracyState,
 }: {
   en: boolean;
   lang: LabelLanguage;
   track: PolymarketTrackRecordPayload | null;
   trackState: TrackTransparencyState;
+  accuracy: VerdictAccuracyPayload | null;
+  accuracyState: TrackTransparencyState;
 }) {
   let body: ReactNode;
 
@@ -198,6 +306,7 @@ function TransparencyBlock({
         {en ? "Transparency · early calls, false alarms, unconfirmed" : "투명성 · 선행 포착과 오탐"}
       </p>
       {body}
+      <VerdictAccuracyBlock en={en} lang={lang} accuracy={accuracy} accuracyState={accuracyState} />
     </div>
   );
 }
@@ -283,6 +392,8 @@ export function PipelineHealthStripView({
   onRefresh,
   track = null,
   trackState = "idle",
+  accuracy = null,
+  accuracyState = "idle",
 }: PipelineHealthStripViewProps) {
   const en = lang === "en";
   const title = en ? "Primary source health and receipts" : "1차 출처 생존 상태와 영수증";
@@ -501,7 +612,14 @@ export function PipelineHealthStripView({
             </div>
           ) : null}
 
-          <TransparencyBlock en={en} lang={lang} track={track} trackState={trackState} />
+          <TransparencyBlock
+            en={en}
+            lang={lang}
+            track={track}
+            trackState={trackState}
+            accuracy={accuracy}
+            accuracyState={accuracyState}
+          />
 
           <p className="mt-2 text-cv-termMuted leading-snug">
             {en
@@ -525,6 +643,8 @@ export function PipelineHealthStrip({ lang }: { lang: LabelLanguage }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [track, setTrack] = useState<PolymarketTrackRecordPayload | null>(null);
   const [trackState, setTrackState] = useState<TrackTransparencyState>("idle");
+  const [accuracy, setAccuracy] = useState<VerdictAccuracyPayload | null>(null);
+  const [accuracyState, setAccuracyState] = useState<TrackTransparencyState>("idle");
 
   const loadHealth = useCallback(async (): Promise<{
     payload: PipelineHealthPayload | null;
@@ -593,6 +713,32 @@ export function PipelineHealthStrip({ lang }: { lang: LabelLanguage }) {
 
   useEffect(() => {
     if (!open) return;
+    let alive = true;
+    setAccuracyState("loading");
+    fetch("/api/verdict-accuracy?limit=10", { cache: "no-store" })
+      .then((res) => res.json() as Promise<VerdictAccuracyPayload>)
+      .then((data) => {
+        if (!alive) return;
+        if (data && typeof data === "object" && data.ok === true) {
+          setAccuracy(data);
+          setAccuracyState("ready");
+        } else {
+          setAccuracy(null);
+          setAccuracyState("failed");
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setAccuracy(null);
+        setAccuracyState("failed");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
@@ -620,6 +766,8 @@ export function PipelineHealthStrip({ lang }: { lang: LabelLanguage }) {
       onRefresh={handleRefresh}
       track={track}
       trackState={trackState}
+      accuracy={accuracy}
+      accuracyState={accuracyState}
     />
   );
 }
