@@ -2320,6 +2320,7 @@ export function GlobeDashboard({
     mobileBlocked: mobileFlashBlocked,
     isPhoneUi,
   });
+  const officialA4PopupRecord = officialA4AutoPopup.record;
 
   /**
    * 걸프·사우디·이라크 등 이란 외 지역의 공습 소식 — NewFeeds 전체 공격 분류를 10분마다 읽는다.
@@ -9209,10 +9210,10 @@ export function GlobeDashboard({
       {/* 긴급공시·무기수출(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
       <FilingA4Host lang={labelLanguage} />
       {/* 공식 1차 원문·군사 하드 급보 A4 자동 팝업 — 데스크톱 지구본 화면 전용, 모바일에서는 절대 그리지 않는다 */}
-      {officialA4AutoPopup.record && !mobileFlashBlocked && !isPhoneUi ? (
+      {officialA4PopupRecord && !mobileFlashBlocked && !isPhoneUi ? (
         <OfficialRecordA4Modal
           en={labelLanguage === "en"}
-          records={[officialA4AutoPopup.record]}
+          records={[officialA4PopupRecord]}
           onClose={officialA4AutoPopup.dismiss}
         />
       ) : null}

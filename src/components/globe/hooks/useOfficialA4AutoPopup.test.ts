@@ -72,10 +72,11 @@ describe("GlobeDashboard 배선", () => {
 
   it("A4 자동 팝업은 기존 OfficialRecordA4Modal 양식 하나로만 그리고, 모바일에서는 렌더하지 않는다", () => {
     const page = src("../../GlobeDashboard.tsx");
+    expect(page).toContain("const officialA4PopupRecord = officialA4AutoPopup.record;");
     expect(page).toMatch(
-      /officialA4AutoPopup\.record && !mobileFlashBlocked && !isPhoneUi \? \(\s*<OfficialRecordA4Modal/,
+      /officialA4PopupRecord && !mobileFlashBlocked && !isPhoneUi \? \(\s*<OfficialRecordA4Modal/,
     );
-    expect(page).toContain("records={[officialA4AutoPopup.record]}");
+    expect(page).toContain("records={[officialA4PopupRecord]}");
     expect(page).toContain("onClose={officialA4AutoPopup.dismiss}");
     // 새 큰 모달을 따로 만들지 않는다 — A4 양식 하나로 통일
     expect(page).not.toContain("DefenseKaniuReportModal");
