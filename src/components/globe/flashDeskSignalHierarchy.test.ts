@@ -109,7 +109,7 @@ function visibleText(html: string): string {
 }
 
 describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보다 먼저", () => {
-  it("위기 모드: 물리 배수·예측시장 급등락 보드가 최상단에서 「지금 가장 중요」·원문 피드보다 먼저 선다", () => {
+  it("위기 모드: 물리 배수·예측시장 급등락 보드가 최상단에서 트리거·1차 원문보다 먼저 선다", () => {
     const links = new Map<string, NewsMarketLink>([
       ["hormuz-close", marketLink("hormuz-close", "hormuz", "Iran closes Hormuz by Dec 31?", 0.062)],
     ]);
@@ -123,17 +123,20 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     expect(html).toContain("+6.2%p");
     expect(html).toContain("41%");
     const boardAt = html.indexOf("data-flash-signal-board");
-    const featuredAt = html.indexOf("data-flash-featured");
-    const feedLabelAt = html.indexOf("data-flash-feed-section");
     expect(boardAt).toBeGreaterThan(0);
-    expect(boardAt).toBeLessThan(featuredAt);
-    expect(featuredAt).toBeLessThan(feedLabelAt);
-    // 원문 피드는 보조 섹션 이름으로 바뀌었다
-    expect(html).toContain("속보 · 원문 피드");
+    // 일반 속보 기사 목록(「지금 가장 중요」·「속보 · 원문 피드」)은 하단 「속보 피드」로 내려갔다
+    expect(html).not.toContain("data-flash-featured");
+    expect(html).not.toContain("data-flash-feed-section");
+    expect(html).not.toContain("속보 · 원문 피드");
+    expect(html.indexOf("data-trader-triggers-strip")).toBeGreaterThan(boardAt);
+    expect(html.indexOf("data-flash-inbox-primary-feed")).toBeGreaterThan(boardAt);
   });
 
-  it("카드 맨 위에 배지(트리거·에너지) + 연관 참고 지표 한 줄이 제목보다 먼저 온다", () => {
-    const html = renderDesk();
+  it("예측시장 연동 카드 맨 위에 배지(트리거·에너지) + 연관 참고 지표 한 줄이 제목보다 먼저 온다", () => {
+    const links = new Map<string, NewsMarketLink>([
+      ["hormuz-close", marketLink("hormuz-close", "hormuz", "Iran closes Hormuz by Dec 31?", 0.062)],
+    ]);
+    const html = renderDesk({ marketLinks: links, initialTab: "market" });
     expect(html).toContain("data-flash-signal-header");
     expect(html).toContain("data-flash-ref-indicators");
     expect(html).toContain('data-flash-ref-symbol="CL=F"');
@@ -149,18 +152,18 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     expect(visibleText(html)).not.toMatch(/매수|매도|추천주|유망주|수혜주|목표주가/);
   });
 
-  it("일반 기사 목록은 2~3줄 콤팩트 뷰 — 요약은 접혀 있고 「요약 보기」로 펼친다", () => {
+  it("일반 기사 목록은 시그널 데스크에서 빠졌다 — 카드·「요약 보기」를 그리지 않는다", () => {
     const html = renderDesk();
-    expect(html).toContain("data-flash-card-expand");
-    expect(html).toContain("요약 보기 ▾");
-    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("data-flash-card");
+    expect(html).not.toContain("data-flash-card-expand");
+    expect(html).not.toContain("요약 보기 ▾");
   });
 
-  it("위기 모드에서도 목록 아래에 1차 원문·검증 보도·연관 심볼 섹션이 붙어 카테고리별로 풍성하다", () => {
+  it("위기 모드에서도 시그널 보드 아래에 1차 원문·검증 보도·연관 심볼 섹션이 붙는다", () => {
     const html = renderDesk();
     expect(html).toContain("data-flash-inbox-primary-feed");
     expect(html).toContain("1차 원문 · 검증 보도 · 연관 심볼");
-    expect(html.indexOf("data-flash-inbox-primary-feed")).toBeGreaterThan(html.indexOf("data-flash-feed-section"));
+    expect(html.indexOf("data-flash-inbox-primary-feed")).toBeGreaterThan(html.indexOf("data-flash-signal-board"));
   });
 
   it("평시 모드: 확실한 급보가 없으면 「평시 레이더」(D-Day + 미세 변동 TOP 3)와 1차 OSINT 브리프가 선다", () => {
@@ -435,16 +438,18 @@ describe("모바일 — 기사 피드보다 시그널·배수 먼저", () => {
   });
 });
 
-describe("하단 뉴스 패널 — 시그널 요약이 원문 피드보다 먼저", () => {
-  it("IntelNewsSheet 뉴스 탭은 시그널 요약(트리거·동맹 조항) → 원문 피드 순으로 선다", () => {
+describe("하단 「속보 피드」 — 정지 1줄 바 + 안읽음 배지 + 펼친 스캔 목록", () => {
+  it("하단 창은 정지 1줄 헤드라인·안읽음 배지·줄 맞춤 스캔 목록을 쓰고, 시그널 요약은 우측 시그널 데스크로 옮겼다", () => {
     const src = read("../BottomIntelStack.tsx");
-    const summaryAt = src.indexOf("data-intel-signal-summary");
-    const feedLabelAt = src.indexOf("data-intel-original-feed-label");
-    expect(summaryAt).toBeGreaterThan(0);
-    expect(feedLabelAt).toBeGreaterThan(summaryAt);
-    expect(src).toContain("AllianceGreyzoneStrip");
-    expect(src).toContain("<TraderTriggersStrip");
-    // 원문 피드 섹션(TierSection)은 시그널 요약 뒤에 렌더된다
-    expect(src.indexOf("<TierSection")).toBeGreaterThan(feedLabelAt);
+    expect(src).toContain("data-breaking-feed-bar");
+    expect(src).toContain("data-breaking-feed-unread");
+    expect(src).toContain("data-breaking-feed-list");
+    expect(src).toContain("BreakingFeedBar");
+    expect(src).toContain("grid-cols-[3.1rem_4.4rem_minmax(0,1fr)]");
+    expect(src).not.toContain("data-intel-signal-summary");
+    expect(src).not.toContain("marquee");
+    // 신호 요약 스트립은 우측 시그널 데스크가 맡는다
+    expect(read("./LiveFlashDesk.tsx")).toContain("TraderTriggersStrip");
+    expect(read("./LiveFlashDesk.tsx")).toContain("CrinkInboxSection");
   });
 });

@@ -188,6 +188,7 @@ import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { breakingFeedEntriesFromStackItems } from "@/lib/news/breakingFeed";
 import { FirstSignalHero } from "@/components/globe/FirstSignalHero";
 import { initialDeskInboxOpen, isDirectEntrySearch, showGlobeFirstSignalHero, showMobileFirstSignalHero } from "@/lib/firstScreenLayout";
 import { buildLiveSignalPriority, type FirstSignalHeroModel, type FirstSignalLivePriority, type HeroSignalFocus } from "@/lib/firstSignalHero";
@@ -1717,6 +1718,14 @@ export function GlobeDashboard({
     [liveDeskItems, pinnedDeskItem],
   );
   const deskItemCount = deskItems.length;
+  /**
+   * 우측에서 하단 「속보 피드」로 내려가는 기사 목록 — 예전 속보수신함(일반·속보 기사)에
+   * 있던 전선·선박·물리·시장 급보를 하단 바의 안읽음 배지와 펼친 목록이 함께 본다.
+   */
+  const breakingFeedExtra = useMemo(
+    () => breakingFeedEntriesFromStackItems(deskItems, { lang: layerPrefs.labelLanguage === "en" ? "en" : "ko" }),
+    [deskItems, layerPrefs.labelLanguage],
+  );
   /**
    * 첫 속보가 아직 없는 상태. 아예 받기 전(null)이거나, 서버가 「모으는 중」(pending)으로
    * 먼저 내려보낸 빈 사본일 때. 이때는 「소식 없음」 대신 뼈대를 세운다.
@@ -7730,6 +7739,7 @@ export function GlobeDashboard({
         viewPackages={viewPackages}
         labelLanguage={labelLanguage}
         onPayloadChange={setNewsStreamPayload}
+        extraFeedEntries={breakingFeedExtra}
       >
         <div className="relative flex min-h-0 flex-1 flex-col">
           {isPhoneUi ? (
@@ -8566,6 +8576,7 @@ export function GlobeDashboard({
           onFlyToMap={handleIntelFlyTo}
           onOpenNewsInsight={handleOpenNewsInsight}
           onOpenNewsDossier={openNewsDossier}
+          onOpenFeedStackItem={(item) => selectDeskItem(item.id)}
           showTelegram={isConflictViewer}
           telegramAlerts={telegramAlerts}
           telegramLive={telegramLive}

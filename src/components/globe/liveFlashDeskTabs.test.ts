@@ -20,10 +20,11 @@ function desk(lang: "ko" | "en" = "ko") {
 }
 
 describe("속보 데스크 탭", () => {
-  it("속보·인물·예측시장·보고서함 네 탭이 서고 속보가 먼저 열린다", () => {
+  it("속보·인물·예측시장·보고서함 네 탭이 서고 첫 탭이 먼저 열린다", () => {
     const html = desk();
     expect(html).toContain("data-desk-tabs");
     expect(html).toContain("보고서함");
+    expect(html).toContain("<span>시그널</span>");
     for (const id of ["flash", "voices", "market", "reports"]) {
       expect(html).toContain(`data-desk-tab="${id}"`);
     }
@@ -33,7 +34,7 @@ describe("속보 데스크 탭", () => {
 
   it("영어 화면에서도 탭 이름이 영어로 나온다", () => {
     const html = desk("en");
-    expect(html).toContain("Flashes");
+    expect(html).toContain("Signal");
     expect(html).toContain("People");
     expect(html).toContain("Markets");
     expect(html).toContain("Reports");

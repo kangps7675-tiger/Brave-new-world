@@ -2,6 +2,7 @@
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { SIGNAL_DESK_TITLE } from "@/lib/news/breakingFeed";
 
 type Props = {
   lang: LabelLanguage;
@@ -20,8 +21,8 @@ type Props = {
  */
 export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
   const en = lang === "en";
-  // 안에는 타격·외교·정세·해상 속보가 다 들어간다 — 선박만 담는 창이 아니다
-  const label = en ? "Live flashes" : "속보 수신함";
+  // 이름 변경 — 옛 속보수신함은 이제 핵심 시그널만 모은 「시그널 데스크」(2026-12-21)
+  const label = en ? SIGNAL_DESK_TITLE.en : SIGNAL_DESK_TITLE.ko;
   return (
     <button
       type="button"
@@ -29,8 +30,8 @@ export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
       className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[2px] border border-cv-amber/45 bg-cv-termBg px-2.5 py-1.5 text-left shadow-[0_8px_20px_rgba(0,0,0,0.55)] transition hover:border-cv-amber/80 hover:bg-cv-termPanel"
       aria-label={
         en
-          ? `Open live flashes${total > 0 ? `, ${total} items` : ""}`
-          : `속보 수신함 열기${total > 0 ? `, ${total}건` : ""}`
+          ? `Open signal desk${total > 0 ? `, ${total} items` : ""}`
+          : `시그널 데스크 열기${total > 0 ? `, ${total}건` : ""}`
       }
       data-desk-inbox-toggle
     >

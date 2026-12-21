@@ -65,11 +65,13 @@ describe("LiveFlashDesk · 예측 시장 연동", () => {
     expect(html).toContain("data-polymarket-news-link");
   });
 
-  it("속보 탭에는 연동 묶음이 없고, 붙은 카드는 예측시장 탭으로 간다", () => {
+  it("시그널 탭에는 연동 묶음도 기사 목록도 없고, 붙은 카드는 예측시장 탭으로 간다", () => {
     const flash = render("ko", linked, "flash");
     expect(flash).not.toContain("예측시장 연동");
+    // 일반 기사 목록은 하단 속보 피드로 옮겼다 — 시그널 탭에는 시그널 보드만 선다
     expect(count(flash, "Iran closes airspace to all flights")).toBe(0);
-    expect(count(flash, "Tankers rerouted near Hormuz")).toBe(1);
+    expect(count(flash, "Tankers rerouted near Hormuz")).toBe(0);
+    expect(flash).toContain("data-flash-signal-board");
     const market = render("ko", linked, "market");
     expect(count(market, "Iran closes airspace to all flights")).toBe(1);
     expect(count(market, "Tankers rerouted near Hormuz")).toBe(0);
@@ -84,7 +86,10 @@ describe("LiveFlashDesk · 예측 시장 연동", () => {
     const html = render("ko", new Map());
     expect(html).not.toContain("data-polymarket-news-badge");
     expect(html).not.toContain("예측시장 연동");
-    expect(count(html, "Iran closes airspace to all flights")).toBe(1);
+    const market = render("ko", new Map(), "market");
+    expect(market).not.toContain("data-polymarket-news-badge");
+    expect(market).not.toContain("예측시장 연동");
+    expect(market).toContain("지금 열린 마켓과 같은 사안의 속보가 없습니다");
   });
 
   it("영문 화면에는 한글이 섞이지 않는다", () => {
