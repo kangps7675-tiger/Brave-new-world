@@ -67,6 +67,16 @@ export const CDN_CACHE = {
   telegram: { sMaxAge: 12, swr: 30 } satisfies PublicCacheOpts,
   /** Tzeva ~15s */
   tzeva: { sMaxAge: 8, swr: 15 } satisfies PublicCacheOpts,
+  /**
+   * LiveUA ~15s — 응답은 모두 같은 피드다. 엣지에 10초 두어 방문자 수만큼 D1 하이드레이트와
+   * 서버 함수가 돌지 않게 한다(폴링보다 짧게 잡아 속보 지연은 10초 안쪽).
+   */
+  liveuamap: { sMaxAge: 10, swr: 20 } satisfies PublicCacheOpts,
+  /**
+   * 판정 적중 기록표 — 누구에게나 같은 표다. 읽을 때 채우는 채점 칸이 있어
+   * (Polymarket 시계열 조회) 요청마다 함수가 도는 자리를 엣지 60초로 묶는다.
+   */
+  trackRecord: { sMaxAge: 60, swr: 120 } satisfies PublicCacheOpts,
   /** NewFeeds ~5min */
   newfeeds: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
   /** Yahoo 증시 티커 ~15min poll */

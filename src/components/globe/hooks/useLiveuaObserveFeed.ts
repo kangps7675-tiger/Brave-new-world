@@ -22,6 +22,7 @@ import type { LiveuamapEvent, LiveuamapFeedPayload } from "@/lib/liveuamap/types
 import { translateTextsBatch } from "@/lib/koreanTranslate";
 import { applyKoPatches, bodyNeedsKo, titleNeedsKo, type KoPatch } from "@/lib/liveuamap/koFallback";
 import { EMPTY, sameLiveuaFeedContent } from "@/lib/pollingDedupe";
+import { fetchJsonIfChanged } from "@/lib/conditionalPolling";
 import { visibleInterval } from "@/lib/visibleInterval";
 
 const LIVEUA_FEED_POLL_MS = 15_000;
@@ -187,6 +188,8 @@ export function useLiveuaObserveFeed({
   }, [openedLiveuaId, markLiveuaRead]);
   /** 이 접속에서 첫 피드에 이미 들어 있던 id — 자동 오픈 대상이 아니다 */
   const baselineIdsRef = useRef<Set<string> | null>(null);
+  /** 마지막 피드 응답의 ETag — 15초 폴링에서 바뀐 게 없으면 JSON을 다시 읽지 않는다 */
+  const feedEtagRef = useRef<string | null>(null);
 
   const focusedLiveuaEvent = useMemo(
     () =>
@@ -208,10 +211,14 @@ export function useLiveuaObserveFeed({
       // 숨은 탭에서는 요청도 state 갱신도 하지 않는다
       if (typeof document !== "undefined" && document.hidden) return;
       try {
-        const res = await fetch("/api/liveuamap", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const payload = (await res.json()) as LiveuamapFeedPayload;
+        // 조건부 폴링 — 지난 ETag를 보내고, 304(변경 없음)면 본문 파싱·상태 갱신·리렌더를 통째로 건너뛴다.
+        const outcome = await fetchJsonIfChanged<LiveuamapFeedPayload>("/api/liveuamap", {
+          etag: feedEtagRef.current,
+        });
         if (cancelled) return;
+        feedEtagRef.current = outcome.etag;
+        if (!outcome.changed) return;
+        const payload = outcome.data;
         const normalized: LiveuamapFeedPayload = {
           ...payload,
           events: payload.events ?? (EMPTY as unknown as LiveuamapFeedPayload["events"]),

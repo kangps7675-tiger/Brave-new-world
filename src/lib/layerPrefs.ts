@@ -5,7 +5,7 @@ import {
 import { cloudsFitDevice, readCloudDeviceEnv } from "@/lib/cloudAutoPolicy";
 import { detectGpuRenderer } from "@/lib/webglSupport";
 import { enforceLabTier } from "@/lib/layerLab";
-import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON } from "@/lib/firstScreenLayers";
+import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON, readFirstVisitDevice, withLowSpecFirstVisitOff } from "@/lib/firstScreenLayers";
 import { DEFAULT_FACTION_MODE, parseFactionMode, type FactionMode } from "@/lib/factionModes";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
 /*
@@ -766,7 +766,9 @@ export function firstVisitLayerPrefs(base: LayerPrefs): LayerPrefs {
     const env = readCloudDeviceEnv();
     next.showClouds = env != null && cloudsFitDevice({ ...env, renderer: detectGpuRenderer() });
   }
-  return next;
+  // 저사양·모바일 첫 진입만 — 장식·고밀도 보조 레이어를 내리고 시작한다.
+  // 저장된 prefs가 있으면 이 함수를 타지 않으므로 사용자가 켠 값은 건드리지 않는다.
+  return withLowSpecFirstVisitOff(next, readFirstVisitDevice());
 }
 
 /**

@@ -37,4 +37,16 @@ describe("edge cache for shared reads", () => {
     expect(read("app/api/video-news/route.ts")).toMatch(/CDN_CACHE\.videoNews/);
     expect(read("app/api/missile-reports/route.ts")).toMatch(/CDN_CACHE\.missileReports/);
   });
+
+  it("liveuamap 피드와 판정 적중 기록표도 누구에게나 같은 응답 — 엣지에 잠깐 둔다", () => {
+    expect(CDN_CACHE.liveuamap.sMaxAge).toBeLessThanOrEqual(15);
+    expect(CDN_CACHE.trackRecord.sMaxAge).toBeGreaterThanOrEqual(30);
+    const liveua = read("app/api/liveuamap/route.ts");
+    expect(liveua).toMatch(/publicCacheHeaders\(CDN_CACHE\.liveuamap\)/);
+    // 실패·빈 응답은 엣지에 고정하지 않는다
+    expect(liveua).toMatch(/status === "ok" \? publicCacheHeaders\(CDN_CACHE\.liveuamap\) : NO_STORE_HEADERS/);
+    const track = read("app/api/polymarket/track-record/route.ts");
+    expect(track).toMatch(/publicCacheHeaders\(CDN_CACHE\.trackRecord\)/);
+    expect(track).toMatch(/payload\.ok === true/);
+  });
 });

@@ -1,4 +1,5 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
+import { COMPACT_QUERY } from "@/hooks/compactQuery";
 
 type BooleanLayerKey = {
   [K in keyof LayerPrefs]: LayerPrefs[K] extends boolean ? K : never;
@@ -183,3 +184,63 @@ export const FIRST_SCREEN_BREAKING_OFF: BooleanLayerKey[] = [
   "showNeptun",
   "showReefWatch",
 ];
+
+/**
+ * 저사양·모바일(좁은 터치 화면) 첫 진입에서만 내리는 보조 레이어.
+ *
+ * 초경량 모드가 첫 화면에서도 아직 그대로 켜 두는 것 가운데, GPU·메모리를 많이 쓰면서
+ * “지금 어디서 터졌나”를 읽는 데에는 거들지 않는 장식·참조 레이어만 골랐다.
+ * (해·달 장식, 밤 쪽 폭발 섬광, 도시 이름, 항행경보 빗금, 군사훈련 구역 다각형·콘아웃, CRINK 축)
+ *
+ * 지우는 게 아니다 — 레이어 서랍에서 그대로 켤 수 있고, 한 번이라도 저장된
+ * `layerPrefs`에는 적용하지 않는다(사용자 선택 우선).
+ */
+export const LOW_SPEC_FIRST_VISIT_OFF: BooleanLayerKey[] = [
+  "showClouds",
+  "showCelestial",
+  "showStrikeFlash",
+  "showCityLabels",
+  "showMilitaryWarningZones",
+  "showMilitaryExercises",
+  "showAxisNetwork",
+];
+
+export type FirstVisitDevice = {
+  /** 성능 신호가 저사양 쪽 — `estimateWeakDeviceHint()`와 같은 기준 */
+  weak: boolean;
+  /** 최밀 UI(모바일·좁은 터치 화면) — `COMPACT_QUERY`와 같은 기준 */
+  compact: boolean;
+};
+
+/** 첫 방문 기기 신호 — 서버 렌더·테스트(node)에서는 둘 다 false */
+export function readFirstVisitDevice(): FirstVisitDevice {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return { weak: false, compact: false };
+  }
+  let weak = false;
+  const cores = navigator.hardwareConcurrency;
+  if (typeof cores === "number" && Number.isFinite(cores) && cores > 0 && cores <= 4) weak = true;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  if (typeof mem === "number" && Number.isFinite(mem) && mem > 0 && mem <= 4) weak = true;
+
+  let compact = false;
+  try {
+    // 레이아웃 인라인 스크립트가 남긴 판정을 먼저 읽는다(하이드레이션 전 계산된 값)
+    const flag = document.documentElement.getAttribute("data-compact");
+    compact = flag === "1" || (flag !== "0" && window.matchMedia(COMPACT_QUERY).matches);
+  } catch {
+    compact = false;
+  }
+  return { weak, compact };
+}
+
+/** 저사양·모바일이면 첫 진입 보조 레이어를 내린다 — 아니면 받은 객체를 그대로 돌려준다 */
+export function withLowSpecFirstVisitOff<P extends object>(
+  prefs: P,
+  device: FirstVisitDevice,
+): P {
+  if (!device.weak && !device.compact) return prefs;
+  const next: Record<string, unknown> = { ...(prefs as Record<string, unknown>) };
+  for (const key of LOW_SPEC_FIRST_VISIT_OFF) next[key] = false;
+  return next as unknown as P;
+}

@@ -646,6 +646,7 @@ import { useAlertDisplayModel } from "@/components/globe/hooks/useAlertDisplayMo
 import { buildWarCountryFeatures, warCountryIsos } from "@/lib/warCountries";
 import { runBreakingFlashGoToLocation, runBreakingFlashGoToPoint } from "@/lib/news/breakingFlashNavigate";
 import { useGlobeOverlayModel } from "@/components/globe/hooks/useGlobeOverlayModel";
+import { buildGdeltPinSymbolModel } from "@/lib/gdeltPinSymbols";
 import { useLiveVesselAirPolling, type VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 import { useLiveOsintPolling } from "@/components/globe/hooks/useLiveOsintPolling";
 import { useDailyLampPipeline } from "@/components/globe/hooks/useDailyLampPipeline";
@@ -5105,6 +5106,15 @@ export function GlobeDashboard({
   });
 
   /**
+   * GDELT 위치 핀(뉴스 태그·티어 핀) — HTML `<Marker>`에서 MapLibre symbol 레이어로 옮긴 묶음.
+   * useGlobeOverlayModel의 htmlOverlayMarkers에서는 뺐고, 여기서 geojson으로 구워 지도에 넘긴다.
+   */
+  const gdeltPinSymbols = useMemo(
+    () => buildGdeltPinSymbolModel([...globePoints, ...gdeltTagHtmlMarkers]),
+    [globePoints, gdeltTagHtmlMarkers],
+  );
+
+  /**
    * 마커 재스케일·히트맵/라벨/경로 안정화(카메라 이동 중 동결) 묶음.
    * useStableGlobeLayers 훅으로 추출 (분리 Phase D).
    * src/components/globe/hooks/useStableGlobeLayers.ts
@@ -6109,6 +6119,25 @@ export function GlobeDashboard({
     intelStackRef.current?.openNewsPanel(theater, "news");
     flyTo(lat, lng, altitude);
   }, [clearRegionNavSelection, flyTo, isEconomyViewer]);
+
+  /** GDELT 핀 클릭 — 핀 배지와 같은 동작: 그 좌표에서 인텔/근거를 연다 */
+  const handleGdeltPinClick = useCallback(
+    (item: unknown) => {
+      const pin = item as { lat?: unknown; lng?: unknown } | null;
+      const lat = Number(pin?.lat);
+      const lng = Number(pin?.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      openIntelFromCoords(lat, lng, 0.92);
+    },
+    [openIntelFromCoords],
+  );
+  /** GDELT 핀 호버 — 핀 배지와 같은 호버 미리보기 */
+  const handleGdeltPinHover = useCallback(
+    (item: unknown | null) => {
+      handleHtmlMarkerHover((item as GlobeDisplayPoint | null) ?? null);
+    },
+    [handleHtmlMarkerHover],
+  );
 
   /** 카메라가 멈춘 뒤 하단 주요 뉴스 필터를 현위치 전장으로 맞춤 */
   useEffect(() => {
@@ -7244,6 +7273,9 @@ export function GlobeDashboard({
     handleMilAircraftSelect,
     handleCivAircraftSelect,
     setHoveredMilAircraft,
+    gdeltPinSymbols,
+    handleGdeltPinClick,
+    handleGdeltPinHover,
     aisDisplayPoints,
     aisSymbolSelectedMmsi: aisTrackMmsi,
     handleAisSymbolSelect,

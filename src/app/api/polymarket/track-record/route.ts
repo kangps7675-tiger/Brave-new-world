@@ -3,7 +3,8 @@ import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { isD1Unavailable } from "@/db";
 import { insertSnapshot, loadTrackRecord } from "@/lib/polymarket/trackRecordStore";
 import { MAX_ROWS, validateSnapshotInput } from "@/lib/polymarket/trackRecord";
-import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
+import { CDN_CACHE, NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { jsonWithContentEtag } from "@/lib/pollingEtag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,15 @@ export async function GET(request: Request) {
 
   try {
     const payload = await loadTrackRecord({ limit });
-    return NextResponse.json(payload, { headers: NO_STORE_HEADERS });
+    // 누구에게나 같은 표다 — 읽을 때 채우는 채점 칸이 있어 요청마다 함수가 돌지 않게 엣지 60초.
+    // 내용이 같으면 ETag로 304. fetchedAt은 응답마다 달라 지문에서 뺀다.
+    return jsonWithContentEtag(request, payload, {
+      headers:
+        payload.ok === true
+          ? publicCacheHeaders(CDN_CACHE.trackRecord)
+          : NO_STORE_HEADERS,
+      omitKeys: ["fetchedAt"],
+    });
   } catch {
     return NextResponse.json(
       {

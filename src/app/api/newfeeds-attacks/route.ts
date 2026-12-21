@@ -13,6 +13,7 @@ import {
 } from "@/lib/newfeeds/store";
 import { loadNewfeedsSnapshot } from "@/lib/newfeeds/persist";
 import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { jsonWithContentEtag } from "@/lib/pollingEtag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,14 +65,16 @@ export async function GET(request: Request) {
       ? payload.attacks.filter((a) => a.iranRelated)
       : payload.attacks;
 
-    return NextResponse.json(
+    // fetchedAt은 응답마다 새로 붙는다 — 내용 지문(ETag)에서 빼고, 같으면 304.
+    return jsonWithContentEtag(
+      request,
       {
         ...payload,
         attacks,
         iranCount: payload.attacks.filter((a) => a.iranRelated).length,
         stub: false,
       },
-      { headers: publicCacheHeaders(CDN_CACHE.newfeeds) },
+      { headers: publicCacheHeaders(CDN_CACHE.newfeeds), omitKeys: ["fetchedAt"] },
     );
   } catch (error) {
     return NextResponse.json(

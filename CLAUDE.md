@@ -229,6 +229,7 @@ VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거�
 - **등불 사진 뉴스**(`/api/lamp-news`): 주 패키지를 `preferLive`로 읽어 접속마다 RSS를 새로 긁고 번역하고 기사 페이지 og:image까지 다시 받았다. 이제 news-stream 사본(메모리 → D1, 크론이 10분마다 데움)을 먼저 읽고, 사본이 「모으는 중」일 때만 끝까지 긁는다. 고른 결과는 인스턴스 메모리(`lampNewsMemo.ts`)와 엣지에 5분 둔다. 빈 결과는 두지 않는다.
 - **속보 계열**(`/api/news-stream`, `/api/market-macro-news`): 브라우저 캐시만 있고 엣지 캐시가 없었다. `Vercel-CDN-Cache-Control`로 엣지에만 20초(유예 20초)를 둔다(`cdnOnlyCacheHeaders`). 브라우저 쪽 `stale-while-revalidate=120`을 엣지가 같이 쓰면 조용하던 뒤 첫 요청이 2분 넘게 묵은 속보를 받으므로 엣지 값은 따로 짧게 잡았다. 「모으는 중」 응답은 엣지에 두지 않는다.
 - **그 밖**: 텔레그램 수집 상태 60초, 동영상 뉴스 120초, 북한 미사일 보도 후보 120초(엣지가 비면 요청마다 Google News RSS 세 곳을 친다).
+- **폴링 읽기**: `/api/liveuamap`은 정상 피드만 엣지 10초(유예 20초), `/api/polymarket/track-record` GET은 엣지 60초(유예 120초). 둘 다 내용 지문(ETag)으로 변경 없음을 304로 알린다(아래 「폴링은 바뀐 게 없으면 304로 건너뛴다」).
 - 사용자마다 다른 응답(`deviceId`를 받는 반응 수, 사건 파일, 편집자 경로)과 시각이 생명인 경보(공습 Tzeva Adom은 이미 8초)는 이 목록에 넣지 않는다.
 - `src/lib/edgeCacheSharedReads.test.ts`와 `src/app/api/lamp-news/route.test.ts`가 지킨다.
 - 한계: 실제 엣지 적중률과 함수 호출이 얼마나 줄었는지는 배포 뒤 Vercel 사용량에서 봐야 한다. 이 작업 환경에서는 재지 못했다.
@@ -277,6 +278,34 @@ VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거�
 - FIRMS는 카메라 위치를 ref로 읽어 이동할 때마다 인터벌이 해제·재등록되지 않게 했고, 데이터가 한 번 온 뒤에는 폴링 때 loading을 왕복하지 않는다.
 - 수신함 「새 속보」 수는 1분마다 다시 세지 않고 30분 창을 넘기는 시각에만 다시 센다.
 - `pollingDedupe.test.ts`·`paintCache.test.ts`·`idlePulseGate.test.ts`·`pollingDedupeWiring.test.ts`가 비교 규칙과 각 훅의 연결을 지킨다. 실제 화면에서 렌더 횟수가 얼마나 줄었는지는 재지 못했다.
+
+## 폴링은 바뀐 게 없으면 304로 건너뛴다 (2026-12-21)
+
+위 「폴링 응답은 내용이 같으면 state를 덮어쓰지 않는다」로 참조와 재렌더는 줄였지만, 15초·30초 폴러는 여전히 응답을 받아 JSON을 매번 파싱했다. 이제 응답 본문의 내용 지문을 ETag로 붙이고, 브라우저가 `If-None-Match`로 그 지문을 보내면 304로 본문 없이 답한다.
+- 내용 지문: `src/lib/pollingEtag.ts` — 최상위 키 순서를 무시하고 `stableStringify`한 문자열로 만든다. `fetchedAt`·`budget`처럼 응답마다 달라지는 껍데기는 `omitKeys`로 뺀다. `jsonWithContentEtag(request, payload, { headers, omitKeys })`가 ETag를 붙이고, `If-None-Match`가 맞으면 본문 없는 304(같은 Cache-Control 포함)를 돌려준다.
+- 클라이언트: `src/lib/conditionalPolling.ts`의 `fetchJsonIfChanged(url, { etag })` — 지난 ETag를 보내고 304면 `{ changed: false }`로 끝내 JSON 파싱·state 갱신·리렌더를 통째로 건너뛴다. 엣지·프록시가 304 대신 같은 ETag의 200을 주면 본문을 읽지 않고 취소한다. ETag는 훅 인스턴스의 ref가 들고 있다(전역 캐시 아님 — 다시 마운트됐을 때 304만 받고 빈 화면이 남지 않게).
+- 붙인 곳: `/api/liveuamap`, `/api/telegram-alerts`, `/api/telegram-alerts/status`, `/api/tzeva-adom`, `/api/newfeeds-attacks`, `/api/polymarket/track-record` GET. 훅은 `useLiveuaObserveFeed`와 `useLiveOsintPolling`(Tzeva·NewFeeds·텔레그램 속보·수집 상태).
+- 텔레그램 속보는 `setTelegramAlerts(payload.alerts ?? [])`로 30초마다 새 배열을 넣고 있었다. 내용이 같으면 이전 배열을 유지한다(`sameContent`). `syncTelegramEmbed`가 2분마다 상태를 `loading`으로 되돌리던 것도 `idle`일 때만으로 바꿨다.
+- 엣지 캐시: `/api/liveuamap`은 정상 피드만 10초(유예 20초), `/api/polymarket/track-record` GET은 60초(유예 120초) 둔다(`CDN_CACHE.liveuamap`·`CDN_CACHE.trackRecord`). 실패·빈 응답은 두지 않는다. 나머지 폴링 라우트는 이미 `s-maxage`/`CDN_CACHE`가 있었고, 클라이언트 코드가 외부 호스트를 직접 부르는 곳은 없다.
+- 기존 폴링 주기는 그대로다: LiveUA 15초, Tzeva 15초, 텔레그램 속보 30초·수집 상태 120초, NewFeeds 5분. 숨은 탭에서는 `visibleInterval`이 멈춘다.
+- `pollingEtag.test.ts`, `conditionalPolling.test.ts`, 각 라우트의 `route.test.ts`, `pollingDedupeWiring.test.ts`가 지킨다.
+- 한계: 실제로 304가 얼마나 돌아오는지(엣지가 조건부 요청을 처리하는 방식 포함)는 배포 뒤에 확인하지 못했다. 테스트는 라우트 핸들러와 클라이언트 헬퍼 단위로만 돌렸다.
+
+## 저사양·모바일 첫 진입은 보조 레이어를 내리고 시작한다 (2026-12-21)
+
+초경량(Ultra-Lite) 자동 전환·Compact 프리셋·렌더 단계 경량화는 이미 있었다. 남은 자리는 첫 화면 히어로에 들어 있던 장식·참조 레이어였다.
+- `LOW_SPEC_FIRST_VISIT_OFF`(`src/lib/firstScreenLayers.ts`): 해·달 장식(`showCelestial`), 구름, 밤 쪽 폭발 섬광(`showStrikeFlash`), 도시 이름, 항행경보 빗금(`showMilitaryWarningZones`), 군사훈련 구역(`showMilitaryExercises`), CRINK 축(`showAxisNetwork`).
+- 적용: `firstVisitLayerPrefs`(저장된 layerPrefs가 없을 때만 — `readFirstVisitDevice()`가 코어 4개 이하·메모리 4GB 이하 또는 `data-compact`/Compact 미디어쿼리(폭 768px 이하·터치 1024px 이하)일 때), `buildDomainOverviewPrefs`의 `ultraLite` 경로(초경량·Compact 첫 화면), `buildCompactPrefs`(모바일 Compact 칩 프리셋).
+- `ULTRA_LITE_FORCE_OFF`에 `showCelestial`을 추가했다(캔버스 오버레이와 자체 타이머를 돌린다). 첫 진입 기본값이라 사용자가 레이어 패널에서 켜면 저장되어 유지된다.
+- 저장된 `layerPrefs`에는 적용하지 않는다. `lowSpecFirstVisitLayers.test.ts`가 지킨다.
+
+## GDELT 위치 핀을 symbol 레이어로 옮긴다 (2026-12-21)
+
+남아 있던 가장 큰 HTML `<Marker>` 묶음인 GDELT 위치 태그(최대 100)·티어 핀(최대 64)을 `src/lib/gdeltPinSymbols.ts`의 symbol 레이어(`gdelt-pins`)로 옮겼다. 아이콘은 16종(티어 4 × 최신 2 × 링 2)을 `locationPinSvg`로 한 번 굽는다. 호버·클릭은 지도 픽킹(`queryRenderedFeatures`)이 찾은 핀을 `onGdeltPinHover`/`onGdeltPinClick`으로 넘겨 기존과 같은 동작(호버 미리보기·좌표로 인텔 열기)을 한다.
+- `useGlobeOverlayModel`의 `htmlOverlayMarkers`에서 `globePoints`·`gdeltTagHtmlMarkers`를 뺐다 — 다시 넣지 말 것.
+- 항공기·AIS symbol 레이어 id가 상위 `interactiveLayerIds` 목록에 빠져 픽킹이 안 되던 것도 `MapGlobeView`에서 함께 채웠다.
+- 아직 HTML `<Marker>`로 남은 것: 뉴스 네온(최대 72), 충돌 이벤트(최대 64), 정적 인프라(최대 72), 텔레그램 네온(36), 군사훈련·해상·육상 활동·함선 이동·리프워치·전략 자세 등 소규모 단위. 사상자 HTML 마커는 지금 빈 목록이다.
+- `gdeltPinSymbols.test.ts`가 모델·아이콘 등록·배선을 지킨다. 화면에서 아이콘 크기·호버를 직접 보지는 못했다.
 
 ## 사건 파일의 판정 이력 (2026-12-18)
 
