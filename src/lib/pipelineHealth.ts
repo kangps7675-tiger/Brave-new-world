@@ -30,7 +30,7 @@ export const PROBE_TIMEOUT_MS = 7_000;
 /** 이보다 느리면 살아 있지만 `degraded`로 적는다 */
 export const DEGRADED_LATENCY_MS = 4_000;
 
-const USER_AGENT = "StraitDesk/1.0 (+https://conflict-view.vercel.app; primary-source health check)";
+const USER_AGENT = "StraitDesk/1.0 (+https://www.verdictglobe.com; primary-source health check)";
 
 export const PIPELINE_SOURCE_IDS = [
   "usgs",

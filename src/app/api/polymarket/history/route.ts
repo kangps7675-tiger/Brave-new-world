@@ -19,7 +19,7 @@ export const maxDuration = 30;
  * `pins=0`을 주면 핀을 붙이지 않고 가격 점만 돌려준다.
  */
 const DATA_API = "https://data-api.polymarket.com/v2/prices-history";
-const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 const TTL_MS = 3 * 60_000;
 
 const lastGood = new Map<string, { raw: unknown; fetchedAt: string }>();

@@ -317,7 +317,7 @@ export function buildLeveragedCotApiUrl(): string {
 }
 
 const FETCH_TIMEOUT_MS = 20_000;
-const USER_AGENT = "conflict-view/0.2 (+https://conflict-view.vercel.app; CFTC COT feed)";
+const USER_AGENT = "conflict-view/0.2 (+https://www.verdictglobe.com; CFTC COT feed)";
 
 async function fetchJson(fetchImpl: typeof fetch, url: string, label: string): Promise<unknown> {
   const res = await fetchImpl(url, {

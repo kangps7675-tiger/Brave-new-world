@@ -37,6 +37,15 @@ describe("apiOriginGuard", () => {
     expect(isCrossSiteApiRequest(r)).toBe(false);
   });
 
+  it("비-www 와 옛 주소(conflict-view.vercel.app) 출처도 허용 목록에 있다", () => {
+    const r = req("https://www.verdictglobe.com/api/ask-layers", {
+      origin: "https://conflict-view.vercel.app",
+    });
+    expect(isAllowedApiOrigin("https://verdictglobe.com", r)).toBe(true);
+    expect(isAllowedApiOrigin("https://www.verdictglobe.com", r)).toBe(true);
+    expect(isAllowedApiOrigin("https://conflict-view.vercel.app", r)).toBe(true);
+  });
+
   it("허용 목록 밖 Origin 은 차단하고 403 응답을 준다", () => {
     const r = req("https://verdictglobe.com/api/translate-text", {
       origin: "https://evil.example",

@@ -1,6 +1,6 @@
 # Vercel CDN 캐시 · Workers 미러 fs→R2 체크리스트
 
-본진 UI: **Vercel** (`confilct-view.vercel.app`)  
+본진 UI: **Vercel** (`www.verdictglobe.com`)  
 클라우드: **ingest Worker + D1 + R2**  
 Workers 앱(`confilct-view.*.workers.dev`)은 미러/실험 — 본진 아님.
 

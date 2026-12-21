@@ -17,7 +17,7 @@ import type { KalshiHistoryInterval, KalshiHistoryPayload, KalshiHistoryPoint } 
  */
 
 const KALSHI_BASE = "https://api.elections.kalshi.com";
-const KALSHI_UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const KALSHI_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 const TTL_MS = 10 * 60_000;
 const FETCH_TIMEOUT_MS = 8_000;
 

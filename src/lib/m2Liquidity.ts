@@ -24,7 +24,7 @@ export const M2_SPARKLINE_POINTS = 24;
 
 const FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations";
 const FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv";
-const FRED_UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const FRED_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 const FETCH_TIMEOUT_MS = 12_000;
 const MONTHLY_API_LIMIT = 48;
 const WEEKLY_API_LIMIT = 60;

@@ -16,7 +16,7 @@ export const maxDuration = 20;
  * 주문·서명·지갑은 다루지 않는다.
  */
 const CLOB_BOOK = "https://clob.polymarket.com/book";
-const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 const TTL_MS = 10_000;
 const LAST_GOOD_MAX = 60;
 

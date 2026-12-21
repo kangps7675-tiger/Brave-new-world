@@ -12,7 +12,11 @@
  * - Sec-Fetch-Site 가 cross-site 이거나 Origin 이 허용 목록 밖이면 차단
  */
 
-/** 항상 허용하는 운영 출처 */
+/**
+ * 항상 허용하는 운영 출처.
+ * 대표 주소는 www 이고 비-www 는 www 로 308 리다이렉트된다. 둘 다 허용하고,
+ * 옛 주소(conflict-view.vercel.app)는 프리뷰·구주소 호환을 위해 남긴다.
+ */
 const ALLOWED_API_ORIGINS = new Set<string>([
   "https://verdictglobe.com",
   "https://www.verdictglobe.com",

@@ -80,7 +80,7 @@ export type DollarLiquidityPayload = {
 };
 
 const FETCH_TIMEOUT_MS = 12_000;
-const USER_AGENT = "conflict-view/0.2 (+https://conflict-view.vercel.app; dollar liquidity feed)";
+const USER_AGENT = "conflict-view/0.2 (+https://www.verdictglobe.com; dollar liquidity feed)";
 
 /** TGA 종가 잔액 — 최근 30영업일(약 6주). 값은 백만 달러. */
 export const TGA_API_URL =

@@ -25,7 +25,7 @@ export const WALLET_ACTIVITY_LIMIT = 15;
 const REQUEST_TIMEOUT_MS = 3_000;
 const POSITIONS_URL = "https://data-api.polymarket.com/v2/positions";
 const ACTIVITY_URL = "https://data-api.polymarket.com/v2/activity";
-const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 
 export const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
