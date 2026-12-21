@@ -52,15 +52,22 @@ function ring(age: number, delayMs: number, from: number, grow: number, maxO: nu
 /**
  * 한 프레임의 고리들. `age`는 울린 뒤 지난 ms.
  * 아직 바깥 고리가 출발하지 않았으면 한 겹만 돌려준다.
+ *
+ * 색만 바꿔 같은 계산을 쓰는 자리(군 작전·교전지역의 적색 파동)가 있어 색을 인자로 받는다.
  */
-export function shockwaveFrames(age: number): ShockwaveRing[] {
+export function shockwaveFramesColored(age: number, innerColor: string, outerColor: string): ShockwaveRing[] {
   if (!Number.isFinite(age) || age < 0 || age >= SHOCKWAVE_LIFE_MS) return [];
   const rings: ShockwaveRing[] = [];
   // 안쪽: 밝고 두껍게, 지도 절반을 덮을 만큼(110px) 퍼진다
-  const inner = ring(age, 0, 10, 110, 1, 3.6, SHOCKWAVE_INNER_COLOR);
+  const inner = ring(age, 0, 10, 110, 1, 3.6, innerColor);
   if (inner) rings.push(inner);
   // 바깥: 반 박자 늦게, 더 넓게(150px) — 두 겹이 한 원으로 겹쳐 보이지 않게 굵기를 줄인다
-  const outer = ring(age, SHOCKWAVE_TAIL_DELAY_MS, 6, 150, 0.72, 2.4, SHOCKWAVE_OUTER_COLOR);
+  const outer = ring(age, SHOCKWAVE_TAIL_DELAY_MS, 6, 150, 0.72, 2.4, outerColor);
   if (outer) rings.push(outer);
   return rings;
+}
+
+/** 새 속보 자리의 호박빛 이중 고리 */
+export function shockwaveFrames(age: number): ShockwaveRing[] {
+  return shockwaveFramesColored(age, SHOCKWAVE_INNER_COLOR, SHOCKWAVE_OUTER_COLOR);
 }

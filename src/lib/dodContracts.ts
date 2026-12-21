@@ -11,6 +11,7 @@
  */
 
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
+import { defenseTickersOf } from "@/lib/officialDocs/commandFeeds";
 
 export const DOD_CONTRACTS_RSS_URL =
   "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=25";
@@ -47,6 +48,8 @@ export type DodContractAward = {
   /** 계약 문단 전문 */
   text: string;
   systemKeywords: string[];
+  /** 계약 문단에 나온 상장 방산주 티커(LMT·RTX·NOC·GD·BA·HII 등). 없으면 빈 배열 */
+  tickers?: string[];
   urgent: boolean;
 };
 
@@ -308,6 +311,7 @@ export function parseDodAwardParagraph(component: string, text: string): Omit<Do
     amountText: amount.text,
     text: clean,
     systemKeywords: keywords,
+    tickers: defenseTickersOf(clean),
     urgent: high || (amount.usd ?? 0) >= 250_000_000,
   };
 }

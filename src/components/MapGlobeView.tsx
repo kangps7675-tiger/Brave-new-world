@@ -47,6 +47,10 @@ import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { createPingTracker, PING_BATCH_MAX, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import { getFlashAlertState, subscribeFlashAlert } from "@/lib/flashAlert";
 import { shockwaveFrames, SHOCKWAVE_LIFE_MS } from "@/lib/shockwave";
+import { commandOpPulseFrames } from "@/lib/commandOpPulse";
+import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { isSameOperationPoint, militaryOpMarkersOf } from "@/lib/officialDocs/commandOps";
+import { subscribeGlobeFlight } from "@/lib/globeFlightRequest";
 import {
   TARGET_PULSE_COLOR,
   targetPulseFeatures,
@@ -301,6 +305,12 @@ const PING_HEAT_COLOR = "rgba(255, 154, 60, 0.95)";
 /** 새 속보 이중 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
 const SHOCKWAVE_SOURCE = "flash-shockwave-source";
 const SHOCKWAVE_LAYER = "flash-shockwave";
+/** 군 발표문이 가리킨 작전·교전지역 마커와 적색 파동 */
+const OFFICIAL_OP_POINT_SOURCE = "official-op-point-source";
+const OFFICIAL_OP_POINT_GLOW_LAYER = "official-op-point-glow";
+const OFFICIAL_OP_POINT_LAYER = "official-op-point";
+const OFFICIAL_OP_PULSE_SOURCE = "official-op-pulse-source";
+const OFFICIAL_OP_PULSE_LAYER = "official-op-pulse";
 /** 착지 지점 타겟 펄스 — 「먼저 날아간 뒤 창이 열리는」 시퀀스가 부른다 */
 const TARGET_PULSE_SOURCE = "fly-target-pulse-source";
 const TARGET_PULSE_LAYER = "fly-target-pulse";
@@ -2493,6 +2503,179 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }, 66);
     return () => window.clearInterval(id);
   }, [mapLoaded]);
+
+  /**
+   * 군 작전·교전지역 마커 — 군 공식 문서(`/api/official-docs`)의 제목·요약에 명시된 지명을
+   * 검증된 지명 사전 좌표로 옮긴 자리다(좌표를 지어내지 않는다). 마커를 누르면 그 자리로 flyTo.
+   * 저사양(ultraLite)·모션 줄이기에서도 정적 마커는 남긴다.
+   */
+  const officialDocsForOps = usePolledOfficialDocs();
+  const commandOps = useMemo(() => militaryOpMarkersOf(officialDocsForOps), [officialDocsForOps]);
+  const commandOpsRef = useRef(commandOps);
+  commandOpsRef.current = commandOps;
+  const seenCommandOpDocsRef = useRef<Set<string>>(new Set());
+  const commandOpWavesRef = useRef<{ lat: number; lng: number; start: number }[]>([]);
+
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    type Geo = { type: "FeatureCollection"; features: GeoJSON.Feature[] };
+    const empty: Geo = { type: "FeatureCollection", features: [] };
+    const features: GeoJSON.Feature[] = commandOps.map((op) => ({
+      type: "Feature",
+      properties: { docId: op.docId, lat: op.lat, lng: op.lng, title: op.title, placeId: op.placeId },
+      geometry: { type: "Point", coordinates: [op.lng, op.lat] },
+    }));
+    try {
+      if (!map.getSource(OFFICIAL_OP_POINT_SOURCE)) map.addSource(OFFICIAL_OP_POINT_SOURCE, { type: "geojson", data: empty });
+      if (!map.getLayer(OFFICIAL_OP_POINT_GLOW_LAYER)) {
+        map.addLayer({
+          id: OFFICIAL_OP_POINT_GLOW_LAYER,
+          type: "circle",
+          source: OFFICIAL_OP_POINT_SOURCE,
+          paint: {
+            "circle-radius": 11,
+            "circle-color": "#dc2626",
+            "circle-opacity": 0.28,
+            "circle-pitch-alignment": "viewport",
+          },
+        });
+      }
+      if (!map.getLayer(OFFICIAL_OP_POINT_LAYER)) {
+        map.addLayer({
+          id: OFFICIAL_OP_POINT_LAYER,
+          type: "circle",
+          source: OFFICIAL_OP_POINT_SOURCE,
+          paint: {
+            "circle-radius": 5.5,
+            "circle-color": "#dc2626",
+            "circle-stroke-width": 1.6,
+            "circle-stroke-color": "#fef2f2",
+            "circle-opacity": 0.95,
+            "circle-pitch-alignment": "viewport",
+          },
+        });
+      }
+      (map.getSource(OFFICIAL_OP_POINT_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+        features.length > 0 ? { type: "FeatureCollection", features } : empty,
+      );
+    } catch {
+      /* 스타일이 바뀌는 중 — 다음 효과에서 다시 */
+    }
+    const onClick = (ev: import("maplibre-gl").MapLayerMouseEvent) => {
+      const feature = ev.features?.[0];
+      const geom = feature?.geometry;
+      if (!geom || geom.type !== "Point") return;
+      const [lng, lat] = geom.coordinates as [number, number];
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      map.flyTo({
+        center: [lng, lat],
+        zoom: Math.max(map.getZoom(), 3.4),
+        duration: prefersReducedMotion() ? 0 : 1200,
+        essential: true,
+      });
+      if (!ultraLiteRef.current && !prefersReducedMotion()) {
+        commandOpWavesRef.current.push({ lat, lng, start: -1 });
+        if (commandOpWavesRef.current.length > 4) commandOpWavesRef.current.shift();
+      }
+    };
+    const onEnter = () => {
+      map.getCanvas().style.cursor = "pointer";
+    };
+    const onLeave = () => {
+      map.getCanvas().style.cursor = "";
+    };
+    map.on("click", OFFICIAL_OP_POINT_LAYER, onClick as never);
+    map.on("mouseenter", OFFICIAL_OP_POINT_LAYER, onEnter as never);
+    map.on("mouseleave", OFFICIAL_OP_POINT_LAYER, onLeave as never);
+    return () => {
+      try {
+        map.off("click", OFFICIAL_OP_POINT_LAYER, onClick as never);
+        map.off("mouseenter", OFFICIAL_OP_POINT_LAYER, onEnter as never);
+        map.off("mouseleave", OFFICIAL_OP_POINT_LAYER, onLeave as never);
+      } catch {
+        /* 지도가 이미 치워졌을 때 */
+      }
+    };
+  }, [mapLoaded, commandOps]);
+
+  /** 새로 들어온 최근(48시간) 군 문서와, 문서의 "지구본에서 보기"(flyTo 요청)마다 적색 파동을 울린다 */
+  useEffect(() => {
+    const seen = seenCommandOpDocsRef.current;
+    const freshCutoff = Date.now() - 48 * 3_600_000;
+    for (const op of commandOps) {
+      if (seen.has(op.docId)) continue;
+      seen.add(op.docId);
+      const at = Date.parse(op.publishedAt ?? "");
+      if (!Number.isFinite(at) || at >= freshCutoff) {
+        commandOpWavesRef.current.push({ lat: op.lat, lng: op.lng, start: -1 });
+        if (commandOpWavesRef.current.length > 4) commandOpWavesRef.current.shift();
+      }
+    }
+  }, [commandOps]);
+  useEffect(
+    () =>
+      subscribeGlobeFlight((target) => {
+        const hit = commandOpsRef.current.find((op) => isSameOperationPoint(op, target));
+        if (!hit) return;
+        commandOpWavesRef.current.push({ lat: hit.lat, lng: hit.lng, start: -1 });
+        if (commandOpWavesRef.current.length > 4) commandOpWavesRef.current.shift();
+      }),
+    [],
+  );
+  useEffect(() => {
+    // 저사양·모션 줄이기에서는 파동을 그리지 않는다 — 정적 마커만 남는다
+    if (!mapLoaded || ultraLite || prefersReducedMotion()) return;
+    let drawn = false;
+    const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
+    const id = window.setInterval(() => {
+      const waves = commandOpWavesRef.current;
+      if (waves.length === 0 && !drawn) return;
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      const now = performance.now();
+      const features: GeoJSON.Feature[] = [];
+      for (const wave of waves) {
+        if (wave.start < 0) wave.start = now;
+        for (const ring of commandOpPulseFrames(now - wave.start)) {
+          features.push({
+            type: "Feature",
+            properties: { r: ring.r, o: ring.o, w: ring.w, color: ring.color },
+            geometry: { type: "Point", coordinates: [wave.lng, wave.lat] },
+          });
+        }
+      }
+      commandOpWavesRef.current = waves.filter((wave) => wave.start >= 0 && now - wave.start < SHOCKWAVE_LIFE_MS);
+      try {
+        if (!map.getSource(OFFICIAL_OP_PULSE_SOURCE)) {
+          map.addSource(OFFICIAL_OP_PULSE_SOURCE, { type: "geojson", data: empty });
+        }
+        if (!map.getLayer(OFFICIAL_OP_PULSE_LAYER)) {
+          map.addLayer({
+            id: OFFICIAL_OP_PULSE_LAYER,
+            type: "circle",
+            source: OFFICIAL_OP_PULSE_SOURCE,
+            paint: {
+              "circle-radius": ["get", "r"],
+              "circle-color": "rgba(0,0,0,0)",
+              "circle-stroke-width": ["get", "w"],
+              "circle-stroke-color": ["get", "color"],
+              "circle-stroke-opacity": ["get", "o"],
+              "circle-pitch-alignment": "viewport",
+            },
+          });
+        }
+        (map.getSource(OFFICIAL_OP_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+          features.length > 0 ? { type: "FeatureCollection", features } : empty,
+        );
+        drawn = features.length > 0;
+      } catch {
+        /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
+      }
+    }, 66);
+    return () => window.clearInterval(id);
+  }, [mapLoaded, ultraLite, commandOps.length]);
 
   /**
    * 착지 타겟 펄스 그리기 — 프레임 계산은 lib/flyTargetPulse(순수), 여기서는 소스에 쓴다.

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
 import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
+import { DocMediaPreview } from "@/components/globe/DocMediaPreview";
+import { DocOperationLocationButton } from "@/components/globe/DocOperationLocationButton";
 import { OfficialDocBriefPanel } from "@/components/globe/OfficialDocBriefPanel";
 import { OriginalLinks, PolledDocsSection } from "@/components/globe/PolledDocsSection";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
@@ -14,6 +16,7 @@ import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import { bundleCount, bundleForDoc, docBundleText } from "@/lib/officialDocs/bundle";
 import { briefInputOfDoc } from "@/lib/officialDocs/docBrief";
+import { isMilitaryDocSource, militaryDocLocation } from "@/lib/officialDocs/commandOps";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { koreaCardFor } from "@/lib/insight/koreaCard";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -58,6 +61,7 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
   const translationBody = ((en ? doc.summaryEn : doc.summaryKo) ?? "").trim();
   const showTranslatedBody = translationBody.length > 0 && translationBody !== body;
   const hasBody = body.length > 0 || Boolean(doc.fileAvailable) || Boolean(doc.fileSaved);
+  const opLocation = isMilitaryDocSource(doc) ? militaryDocLocation(doc) : null;
 
   return (
     <article
@@ -77,6 +81,8 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
         {en ? "Original" : "원문"}
       </p>
       <h3 className="mt-0.5 font-serif text-base font-semibold leading-snug sm:text-lg">{title}</h3>
+      <DocMediaPreview url={doc.mediaUrl} type={doc.mediaType} thumbUrl={doc.mediaThumbUrl} en={en} />
+      {opLocation ? <DocOperationLocationButton location={opLocation} en={en} /> : null}
       {showTranslatedTitle ? (
         <p className="mt-1 text-micro leading-snug" style={{ color: MUTED }}>
           <span className="mr-1 rounded-sm bg-[#6b4a22]/15 px-1 font-semibold">

@@ -1391,6 +1391,13 @@ export const officialDocFeed = sqliteTable(
      * 0045의 file_source_url은 우리가 R2에 보관한 파일의 출처라 뜻이 다르다.
      */
     pdfUrl: text("pdf_url").notNull().default(""),
+    /**
+     * 발행처 피드가 직접 싣는 공식 사진·영상 주소(`drizzle/0067`). https 주소만 저장하고, 없으면 빈 문자열이다.
+     * media_type은 "image" | "video" | "" 이고 media_thumb_url은 영상의 대표 이미지(있을 때만)다.
+     */
+    mediaUrl: text("media_url").notNull().default(""),
+    mediaType: text("media_type").notNull().default(""),
+    mediaThumbUrl: text("media_thumb_url").notNull().default(""),
     ingestedAt: text("ingested_at").notNull(),
   },
   (t) => ({

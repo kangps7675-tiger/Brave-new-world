@@ -9,6 +9,7 @@ import { congressBillListUrl, parseCongressBills } from "@/lib/officialDocs/cong
 import { securityRelevant } from "@/lib/officialDocs/feedRelevance";
 import { parseListPage } from "@/lib/officialDocs/listPages";
 import { rareTagsOf } from "@/lib/news/eventScenarios";
+import { applyCommandSourceRules } from "@/lib/officialDocs/commandFeeds";
 
 /**
  * 공식 문서 수집의 순수 부분(워커 환경 타입에 기대지 않는다). 워커(workers/cron-ingest/src/officialDocsIngest.ts)와 테스트가 함께 쓴다.
@@ -19,7 +20,9 @@ const MAX_NEW_PER_FEED = 60;
 
 /**
  * page = RSS가 없어 목록 페이지를 직접 읽는 곳(listPages.ts)
- * filter = 일반 피드에서 국방·외교·안보·제재·통상·거시와 닿는 항목만 남긴다(feedRelevance.ts)
+ * filter = 일반 피드에서 국방·외교·안보·제재·통상·거시와 닿는 항목만 남긴다(feedRelevance.ts),
+ *          military-ops = 작전·전개·타격 등만, dod-contracts = 일일 방산 계약 공고만,
+ *          public-briefings = 대변인 브리핑·성명 (commandFeeds.ts)
  * kind = 조사 보고서·브리핑처럼 피드 전체의 문서 종류를 고정한다
  */
 export type OfficialDocFeedSource = {
@@ -28,8 +31,10 @@ export type OfficialDocFeedSource = {
   label: string;
   page?: boolean;
   format?: "federal-register" | "congress-bill";
-  filter?: "security";
+  filter?: "security" | "military-ops" | "dod-contracts" | "public-briefings";
   kind?: "report" | "briefing";
+  /** 문서에 발행 기관 이름이 없을 때 채울 이름(예: govdelivery로 배포되는 해안경비대 소식) */
+  agency?: string;
 };
 
 export function officialFeedSources(): OfficialDocFeedSource[] {
@@ -73,6 +78,10 @@ export type OfficialDocFeedWriteRow = {
   tags: string;
   feed: string;
   agency: string;
+  /** 발행처 피드가 직접 준 공식 사진·영상 주소(https만). 없으면 빈 문자열 */
+  media_url: string;
+  media_type: string;
+  media_thumb_url: string;
 };
 
 async function sha1Hex(s: string): Promise<string> {
@@ -139,7 +148,8 @@ export function appliedSourceRules(parsed: DocCandidate[], source: OfficialDocFe
 export async function rowsFromOfficialFeed(xml: string, source: OfficialDocFeedSource): Promise<OfficialDocFeedWriteRow[]> {
   const rows: OfficialDocFeedWriteRow[] = [];
   const parsed = appliedSourceRules(candidatesOfBody(xml, source), source);
-  const candidates: DocCandidate[] = parsed.filter(worthKeeping);
+  const gated = applyCommandSourceRules(parsed, source);
+  const candidates: DocCandidate[] = gated.filter(worthKeeping);
   for (const c of candidates.slice(0, MAX_NEW_PER_FEED)) {
     rows.push({
       id: await sha1Hex(c.url),
@@ -150,9 +160,12 @@ export async function rowsFromOfficialFeed(xml: string, source: OfficialDocFeedS
       url: c.url,
       published_at: c.publishedAt,
       summary: c.summary,
-      tags: [...rareTagsOf(`${c.title}. ${c.summary}`), ...(c.topics ?? []).map((t) => `topic:${t}`)].join(","),
+      tags: [...rareTagsOf(`${c.title}. ${c.summary}`), ...(c.topics ?? []).map((t) => `topic:${t}`), ...(c.tags ?? [])].join(","),
       feed: source.label,
       agency: c.agency ?? "",
+      media_url: c.mediaUrl ?? "",
+      media_type: c.mediaType ?? "",
+      media_thumb_url: c.mediaThumbUrl ?? "",
     });
   }
   return rows;

@@ -71,33 +71,56 @@ async function shouldPoll(db: D1Database, minIntervalMinutes: number): Promise<b
 async function upsertRows(db: D1Database, rows: OfficialDocFeedWriteRow[]): Promise<void> {
   if (rows.length === 0) return;
   const ingestedAt = new Date().toISOString();
-  const build = (withAgency: boolean) =>
+  // full = agency + media(0067), legacy = agency만(0043), minimal = 옛 칸만
+  const build = (mode: "full" | "legacy" | "minimal") =>
     rows.map((r) =>
-      withAgency
+      mode === "full"
         ? db
             .prepare(
-              `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, agency, ingested_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+              `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, agency, media_url, media_type, media_thumb_url, ingested_at)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
                ON CONFLICT(id) DO NOTHING`,
             )
-            .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, r.agency, ingestedAt)
-        : db
-            .prepare(
-              `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, ingested_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-               ON CONFLICT(id) DO NOTHING`,
+            .bind(
+              r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, r.agency,
+              r.media_url, r.media_type, r.media_thumb_url, ingestedAt,
             )
-            .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, ingestedAt),
+        : mode === "legacy"
+          ? db
+              .prepare(
+                `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, agency, ingested_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                 ON CONFLICT(id) DO NOTHING`,
+              )
+              .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, r.agency, ingestedAt)
+          : db
+              .prepare(
+                `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, ingested_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                 ON CONFLICT(id) DO NOTHING`,
+              )
+              .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, ingestedAt),
     );
   const run = async (stmts: D1PreparedStatement[]) => {
     for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
   };
   try {
-    await run(build(true));
+    await run(build("full"));
   } catch (e) {
-    // 0043(agency 칸)이 아직 적용되지 않은 D1이면 칸 없이 저장한다 — 수집이 멈추지 않게
-    if (e instanceof Error && /agency/i.test(e.message)) await run(build(false));
-    else throw e;
+    const msg = e instanceof Error ? e.message : String(e);
+    // 0067(media 칸)·0043(agency 칸)이 아직 적용되지 않은 D1이면 그 칸 없이 저장한다 — 수집이 멈추지 않게
+    if (/media_/i.test(msg)) {
+      try {
+        await run(build("legacy"));
+      } catch (e2) {
+        if (e2 instanceof Error && /agency/i.test(e2.message)) await run(build("minimal"));
+        else throw e2;
+      }
+    } else if (/agency/i.test(msg)) {
+      await run(build("minimal"));
+    } else {
+      throw e;
+    }
   }
 }
 

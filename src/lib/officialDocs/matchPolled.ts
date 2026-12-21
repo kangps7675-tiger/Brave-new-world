@@ -66,6 +66,12 @@ export type PolledDoc = {
   archiveUrl?: string;
   /** 발행 기관이 올린 원문 PDF 주소(0047 이후). `url`(원문 페이지)과 다른 칸이고, 없으면 빈 문자열 */
   pdfUrl?: string;
+  /** 발행처 피드가 직접 싣는 공식 사진·영상 주소(0067 이후). https 주소만 담긴다 */
+  mediaUrl?: string;
+  /** "image" | "video" | 빈 문자열 */
+  mediaType?: string;
+  /** 영상의 대표 이미지(있을 때만). 사진의 작은 썸네일 */
+  mediaThumbUrl?: string;
 };
 
 export type PolledDocMatch = {

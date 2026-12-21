@@ -53,6 +53,12 @@ export type OfficialRecord = {
   bisExportControl?: BisExportControlSignal;
   /** 급한 항목(무기·탄약·방공 계약, 안보리 제재·휴전·핵, IAEA 핵시설·사찰)이면 켠다. 정렬에만 쓴다 */
   urgent?: boolean;
+  /** 발행처 피드가 준 공식 사진·영상 주소(https만). 없으면 없다 */
+  mediaUrl?: string;
+  mediaType?: "image" | "video";
+  mediaThumbUrl?: string;
+  /** DoD 계약 문단에 나온 상장 방산주 티커(LMT·RTX·NOC·GD·BA·HII 등) */
+  tickers?: string[];
 };
 
 export type OfficialClassification = {
