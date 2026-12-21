@@ -66,7 +66,11 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     const dash = read("../GlobeDashboard.tsx");
     expect(dash).toContain("const [marketBoardOpen, setMarketBoardOpen] = useState(false)");
     expect(dash).toContain("marketBoardOpen={marketBoardOpen}");
-    expect(dash).toContain("onToggleMarketBoard={() => setMarketBoardOpen((open) => !open)}");
+    // React.memo 자식(DashboardTopChrome)에 안정 참조로 넘긴다 — 토글 동작은 그대로다
+    expect(dash).toContain("onToggleMarketBoard={onToggleMarketBoardStable}");
+    expect(dash).toContain(
+      "const onToggleMarketBoardStable = useStableCallback(() => setMarketBoardOpen((open) => !open));",
+    );
     // 닫혀 있으면 아무것도 남기지 않는다 — 열려 있을 때만(그리고 막·폰·사건 창이 없을 때만) 그린다
     expect(dash).toContain(
       "landingCurtainActive || isPhoneUi || anyCaseWindowOpen || !marketBoardOpen ? null : (",

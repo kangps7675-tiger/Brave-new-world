@@ -2202,6 +2202,19 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   animation-play-state: paused !important;
 }
 
+/* ══ 랜딩이 화면을 덮는 동안 대시보드 애니메이션 정지 ══════════════════════
+ *
+ * GlobeDashboard 루트(<main>)가 data-landing-covered="true" 인 구간 — 360° 히어로나 모바일
+ * 소개 막이 지구본 위를 덮고 있을 때다. 루트는 인라인 visibility: hidden 으로 페인트를 건너뛰고,
+ * 그 안의 CSS 애니메이션은 여기서 멈춘다. 언어를 고르는 순간 속성이 빠지며 바로 살아난다.
+ */
+[data-landing-covered="true"],
+[data-landing-covered="true"] *,
+[data-landing-covered="true"] *::before,
+[data-landing-covered="true"] *::after {
+  animation-play-state: paused !important;
+}
+
 /*
  * P0-4: 레이어 토글 거부 피드백.
  *

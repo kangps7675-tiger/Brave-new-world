@@ -1,6 +1,7 @@
 import type { StaticPoint } from "@/data/geoTypes";
 import { isLightTone } from "@/lib/basemapTone";
 import { staticKindLabel } from "@/lib/hoverLabels";
+import { MARKER_DOC_HIDDEN_ATTR, bindMarkerDocumentHidden } from "@/lib/markerDocumentHidden";
 
 /**
  * HTML 실루엣 마커로 그리는 정적 포인트 kinds (globe points와 이중 렌더 금지).
@@ -390,12 +391,14 @@ let stylesReady = false;
 function ensureStyles() {
   if (stylesReady || typeof document === "undefined") return;
   stylesReady = true;
+  bindMarkerDocumentHidden();
   const style = document.createElement("style");
   style.setAttribute("data-infra-static-markers", "1");
   style.textContent = `
+    /* 요충지 호흡 글로우 — opacity·transform 만 움직인다(box-shadow 키프레임은 매 프레임 페인트를 부른다) */
     @keyframes choke-glow-pulse {
-      0%, 100% { box-shadow: 0 0 10px 4px rgba(251,146,60,0.35); }
-      50% { box-shadow: 0 0 18px 8px rgba(249,115,22,0.45); }
+      0%, 100% { opacity: 0.45; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.12); }
     }
     .infra-static-marker-root { pointer-events: auto; }
     .infra-static-marker-root button {
@@ -406,20 +409,50 @@ function ensureStyles() {
       display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.75));
     }
     .infra-static-marker-root[data-kind="chokepoint"] .infra-static-glow {
+      position: relative;
       width: 34px; height: 34px; border-radius: 9999px;
       background: radial-gradient(circle, rgba(251,146,60,0.45) 0%, rgba(249,115,22,0.12) 55%, transparent 72%);
-      animation: choke-glow-pulse 2.8s ease-in-out infinite;
+      box-shadow: 0 0 14px 6px rgba(249,115,22,0.4);
       display: flex; align-items: center; justify-content: center;
+    }
+    .infra-static-marker-root[data-kind="chokepoint"] .infra-static-glow::before {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      background: inherit;
+      opacity: 0.5;
+      transform: scale(0.9);
+      animation: choke-glow-pulse 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .infra-static-marker-root[data-kind="chokepoint"] .infra-static-glow > svg {
+      position: relative;
+      z-index: 1;
     }
     .infra-static-marker-root[data-kind="chokepoint"][data-stress="elevated"] .infra-static-glow {
       background: radial-gradient(circle, rgba(248,113,113,0.55) 0%, rgba(239,68,68,0.18) 55%, transparent 72%);
-      animation: choke-glow-pulse 1.6s ease-in-out infinite;
+      box-shadow: 0 0 16px 7px rgba(239,68,68,0.5);
+    }
+    .infra-static-marker-root[data-kind="chokepoint"][data-stress="elevated"] .infra-static-glow::before {
+      animation-duration: 1.6s;
     }
     .infra-static-marker-root[data-kind="chokepoint"][data-stress="watch"] .infra-static-glow {
       background: radial-gradient(circle, rgba(251,191,36,0.5) 0%, rgba(245,158,11,0.15) 55%, transparent 72%);
     }
     .infra-static-marker-root[data-kind="chokepoint"][data-stress="normal"] .infra-static-glow {
       background: radial-gradient(circle, rgba(52,211,153,0.45) 0%, rgba(16,185,129,0.12) 55%, transparent 72%);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .infra-static-marker-root[data-kind="chokepoint"] .infra-static-glow::before {
+        animation: none;
+        opacity: 0.6;
+        transform: scale(1);
+      }
+    }
+    [data-landing-covered="true"] .infra-static-marker-root[data-kind="chokepoint"] .infra-static-glow::before,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .infra-static-marker-root[data-kind="chokepoint"] .infra-static-glow::before {
+      animation-play-state: paused;
     }
   `;
   document.head.appendChild(style);

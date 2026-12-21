@@ -7,6 +7,7 @@ import {
 } from "@/lib/milAircraftKind";
 import { strategicReconById } from "@/lib/globalMissileWatch";
 import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
+import { MARKER_DOC_HIDDEN_ATTR, bindMarkerDocumentHidden } from "@/lib/markerDocumentHidden";
 
 export const MIL_AIRCRAFT_MARKER_ROOT_CLASS = "mil-aircraft-marker-root";
 
@@ -15,6 +16,7 @@ let stylesReady = false;
 function ensureMilMarkerStyles() {
   if (stylesReady || typeof document === "undefined") return;
   stylesReady = true;
+  bindMarkerDocumentHidden();
   const style = document.createElement("style");
   style.setAttribute("data-mil-aircraft-markers", "1");
   style.textContent = `
@@ -30,17 +32,37 @@ function ensureMilMarkerStyles() {
       filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45));
     }
     .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap {
+      position: relative;
       border-radius: 50%;
-      box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.9), 0 0 10px 2px rgba(251, 146, 60, 0.55);
+      box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.9), 0 0 12px 3px rgba(251, 146, 60, 0.55);
       background: rgba(251, 146, 60, 0.12);
-      animation: mil-strategic-recon-pulse 2.4s ease-in-out infinite;
     }
-    @keyframes mil-strategic-recon-pulse {
-      0%, 100% { box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.9), 0 0 10px 2px rgba(251, 146, 60, 0.4); }
-      50% { box-shadow: 0 0 0 2px rgba(251, 146, 60, 1), 0 0 16px 4px rgba(251, 146, 60, 0.7); }
+    /* 호흡 글로우는 opacity·transform 만 움직인다 — box-shadow 키프레임은 매 프레임 페인트를 부른다 */
+    .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(251, 146, 60, 0.45) 0%, transparent 70%);
+      opacity: 0.4;
+      transform: scale(0.92);
+      animation: mil-strategic-recon-glow 2.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes mil-strategic-recon-glow {
+      0%, 100% { opacity: 0.35; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.08); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap { animation: none; }
+      .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after {
+        animation: none;
+        opacity: 0.65;
+        transform: scale(1);
+      }
+    }
+    [data-landing-covered="true"] .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after {
+      animation-play-state: paused;
     }
   `;
   document.head.appendChild(style);

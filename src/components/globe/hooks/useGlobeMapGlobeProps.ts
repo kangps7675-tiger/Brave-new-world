@@ -153,6 +153,8 @@ import {
 
 export interface UseGlobeMapGlobePropsParams {
   showLeftPanel: boolean;
+  /** 랜딩/부팅 막이 화면을 덮고 있는 동안 — 지도 prop 갱신(GeoJSON 재빌드)을 얼린다 */
+  landingCovered?: boolean;
   globeTextures: GlobeTextureConfig;
   basemapMode: BasemapMode;
   ultraLite: boolean;
@@ -279,6 +281,7 @@ export function buildGlobeMapProps(
 ): GlobeMapPropsResult {
   const {
     showLeftPanel,
+    landingCovered = false,
     globeTextures,
     basemapMode,
     ultraLite,
@@ -365,7 +368,7 @@ export function buildGlobeMapProps(
   } = params;
 
   const baseProps: GlobeMapPropsResult = {
-    interactionPaused: showLeftPanel,
+    interactionPaused: showLeftPanel || landingCovered,
     mapStyleUrl: globeTextures.mapStyleUrl,
     backgroundColor: globeTextures.backgroundColor,
     basemapMode,
