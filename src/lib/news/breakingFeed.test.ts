@@ -11,9 +11,11 @@ import {
   breakingFeedEntriesFromPayload,
   breakingFeedEntriesFromStackItems,
   breakingFeedPulseMs,
+  breakingFeedTranslationEntries,
   formatFeedAge,
   formatFeedClock,
   formatUnreadBadge,
+  localizeBreakingFeedEntries,
   markBreakingFeedRead,
   mergeBreakingFeedEntries,
   pickBreakingHeadline,
@@ -218,6 +220,60 @@ describe("속보 피드 항목 만들기", () => {
     );
     expect(merged.map((e) => e.id)).toEqual(["b", "a"]);
     expect(merged.find((e) => e.id === "a")!.kind).toBe("verified");
+  });
+});
+
+describe("속보 피드 한국어 번역", () => {
+  it("뉴스 스트림 항목은 localizeSummary로 부연 설명(요약)을 번역한다 — 없으면 bodyKo·원문 순", () => {
+    const entries = breakingFeedEntriesFromPayload(
+      payload({ hero: hero({ id: "hero-1", summary: "Tanker traffic halted." }) }),
+      {
+        lang: "ko",
+        now: NOW,
+        localize: () => "호르무즈 해협 봉쇄",
+        localizeSummary: (item) => (item.summary ? `번역: ${item.summary}` : undefined),
+      },
+    );
+    expect(entries[0]!.title).toBe("호르무즈 해협 봉쇄");
+    expect(entries[0]!.summary).toBe("번역: Tanker traffic halted.");
+    // 번역 콜백이 없으면 기존처럼 bodyKo·원문 순
+    const fallback = breakingFeedEntriesFromPayload(
+      payload({ verified: [news({ id: "v1", summary: "Tanker traffic halted." })] }),
+      { lang: "ko", now: NOW },
+    );
+    expect(fallback[0]!.summary).toBe("Tanker traffic halted.");
+  });
+
+  it("우측에서 내려온 기사(StackItem)의 영문 제목·요약을 번역 항목으로 모은다 — 스트림 id는 건너뛴다", () => {
+    const entries = breakingFeedEntriesFromStackItems(
+      [
+        stack({ id: "s1", source: "liveua", title: "Explosions in Kharkiv", detail: "Blasts reported in the city." }),
+        stack({ id: "dup", title: "same id as stream" }),
+      ],
+      { lang: "ko" },
+    );
+    expect(breakingFeedTranslationEntries(entries, new Set(["dup"]))).toEqual([
+      { key: "t:s1", text: "Explosions in Kharkiv" },
+      { key: "s:s1", text: "Blasts reported in the city." },
+    ]);
+  });
+
+  it("번역 맵이 비어 있으면 원문을 그대로 두고, 번역이 오면 제목·요약을 바꾼다", () => {
+    const base = breakingFeedEntriesFromStackItems(
+      [stack({ id: "s1", source: "liveua", title: "Explosions in Kharkiv", detail: "Blasts reported in the city." })],
+      { lang: "ko" },
+    );
+    const pending = localizeBreakingFeedEntries(base, "ko", () => ({}));
+    expect(pending[0]!.title).toBe("Explosions in Kharkiv");
+    expect(pending[0]!.summary).toBe("Blasts reported in the city.");
+    const done = localizeBreakingFeedEntries(base, "ko", () => ({
+      title: "하르키우에서 폭발",
+      summary: "시내 여러 곳에서 폭발이 보고됐다.",
+    }));
+    expect(done[0]!.title).toBe("하르키우에서 폭발");
+    expect(done[0]!.summary).toBe("시내 여러 곳에서 폭발이 보고됐다.");
+    // 영문 모드는 원문 그대로
+    expect(localizeBreakingFeedEntries(base, "en", () => ({ title: "x" }))[0]!.title).toBe("Explosions in Kharkiv");
   });
 });
 

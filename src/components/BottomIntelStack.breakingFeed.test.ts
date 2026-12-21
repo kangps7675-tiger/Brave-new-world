@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -112,7 +114,50 @@ describe("하단 속보 피드 — 펼친 목록", () => {
     expect(text).toContain("Strait of Hormuz closed after tanker seizure");
     expect(text).toContain("확인");
     expect(text).toContain("속보");
+    // 출처·요약 보조 줄에는 요약이 함께 붙는다 (번역 전에는 원문을 그대로 안전하게 보인다)
+    expect(text).toContain("Tanker traffic halted.");
     // 출처·요약은 보조 톤(text-slate-500)으로 한 단계 낮춘다
     expect(html).toContain("text-slate-500");
+  });
+
+  it("영문 화면(en)은 원문 제목·요약을 그대로 둔다", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        NewsStreamProvider,
+        {
+          visible: false,
+          theaterFilter: "all",
+          onTheaterFilterChange: () => undefined,
+          labelLanguage: "en",
+          extraFeedEntries: entries,
+        },
+        createElement(IntelNewsSheet, { open: true, onClose: () => undefined }),
+      ),
+    );
+    const text = visibleText(html);
+    expect(text).toContain("Strait of Hormuz closed after tanker seizure");
+    expect(text).toContain("Tanker traffic halted.");
+  });
+});
+
+describe("하단 속보 피드 한국어 번역 배선", () => {
+  const source = readFileSync(join(__dirname, "BottomIntelStack.tsx"), "utf8");
+
+  it("뉴스 스트림·우측에서 내려온 기사·시장·거시 목록의 제목·요약을 모두 클라이언트 번역 맵에 연결한다", () => {
+    // 스트림: 제목(localize)과 부연 설명(요약, localizeSummary)을 모두 번역
+    expect(source).toContain("localizeSummary: localizedSummary");
+    // 스트림 밖(전선·선박·물리·시장) 기사도 같은 번역 맵에 올린다
+    expect(source).toContain("breakingFeedTranslationEntries(extraFeedEntries");
+    expect(source).toContain("localizeBreakingFeedEntries(merged");
+    // 시장·거시 뉴스 패널은 자체 useLocalizedTextMap으로 제목·요약을 채운다
+    expect(source).toContain("useLocalizedTextMap(localizeEntries, lang === \"en\" ? \"en\" : \"ko\")");
+    expect(source).toContain("displayEntries.map((entry) => (");
+    // 오늘 핫한 곳도 번역 제목을 쓴다
+    expect(source).toContain("buildTodayBriefing(payload, lang, localizedTitle)");
+  });
+
+  it("기존 한국어 텍스트는 번역 대상에서 거른다 — 한국어 titleKo·bodyKo는 클라 번역 맵에 올리지 않는다", () => {
+    expect(source).toContain("if (!koTitle || !isMostlyKorean(koTitle))");
+    expect(source).toContain("if (item.summary?.trim() && !(koBody && isMostlyKorean(koBody)))");
   });
 });
