@@ -1,5 +1,6 @@
 import feedsJson from "@/data/officialFeeds.json";
 import listPagesJson from "@/data/officialListPages.json";
+import partyFeedsJson from "@/data/partyStatementFeeds.json";
 import { ISSUERS } from "@/data/officialDocs";
 import { parseOfficialFeed, worthKeeping, type DocCandidate } from "@/lib/officialDocs/feed";
 import { weightOf } from "@/lib/officialDocs/classify";
@@ -8,6 +9,7 @@ import { parseFederalRegister } from "@/lib/officialDocs/federalRegister";
 import { congressBillListUrl, parseCongressBills } from "@/lib/officialDocs/congressBills";
 import { securityRelevant } from "@/lib/officialDocs/feedRelevance";
 import { parseListPage } from "@/lib/officialDocs/listPages";
+import { parsePartyListPage, type PartyParserKind } from "@/lib/officialDocs/partyListPages";
 import { rareTagsOf } from "@/lib/news/eventScenarios";
 import { applyCommandSourceRules } from "@/lib/officialDocs/commandFeeds";
 
@@ -35,6 +37,10 @@ export type OfficialDocFeedSource = {
   kind?: "report" | "briefing";
   /** 문서에 발행 기관 이름이 없을 때 채울 이름(예: govdelivery로 배포되는 해안경비대 소식) */
   agency?: string;
+  /** 교전국·당사자 피드의 진영(partyStatementFeeds.json). 있으면 「당사자 성명」으로 분리하고 관련성 필터를 탄다 */
+  partySide?: string;
+  /** RSS가 없는 당사자 사이트의 HTML 목록을 읽는 파서(partyListPages.ts): telegram·kcna·sepah·cn81 */
+  partyParser?: PartyParserKind;
 };
 
 export function officialFeedSources(): OfficialDocFeedSource[] {
@@ -47,6 +53,7 @@ export function officialFeedSources(): OfficialDocFeedSource[] {
   };
   for (const f of feedsJson as OfficialDocFeedSource[]) add(f);
   for (const f of listPagesJson as OfficialDocFeedSource[]) add({ ...f, page: true });
+  for (const f of partyFeedsJson as OfficialDocFeedSource[]) add(f);
   for (const issuer of ISSUERS) {
     for (const f of issuer.feeds) if (f.url) add({ issuerId: issuer.id, url: f.url, label: f.label });
   }
@@ -123,8 +130,12 @@ export function candidatesOfBody(body: string, source: OfficialDocFeedSource): D
       return [];
     }
   }
+  if (source.partyParser) {
+    const parsed = parsePartyListPage(body, source.url, source.issuerId, source.partyParser);
+    return parsed.map(withAgencyMeta).map((c) => (source.partySide ? { ...c, partySide: source.partySide } : c));
+  }
   const parsed = source.page ? parseListPage(body, source.url, source.issuerId) : parseOfficialFeed(body, source.issuerId, source.url);
-  return parsed.map(withAgencyMeta);
+  return parsed.map(withAgencyMeta).map((c) => (source.partySide ? { ...c, partySide: source.partySide } : c));
 }
 
 /**

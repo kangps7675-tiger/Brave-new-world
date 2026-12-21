@@ -208,6 +208,21 @@ export function computeFlashVerdict(cluster: VerdictClusterItem[]): FlashVerdict
   return { verdict: "nodata", independentCount: 0, sources: [], partyOnly, tier1Confirmed: false, wireMerged: 0 };
 }
 
+/**
+ * 「당사자/교전국 성명 · 독립 교차확인 대기」(`partyOnly` / `unverified_claim`) 문.
+ *
+ * 러시아 국방부·중국 국방부·IRGC·후티·북한·헤즈볼라·하마스·우크라이나·쿠바·베네수엘라처럼 교전·분쟁의 당사자가 낸
+ * 성명만으로는 독립 Tier 1 매체의 교차 보도나 물리 센서(위성 열점·공습경보·UKMTO 등)의 교차확인이 붙기 전까지
+ * 판정 배지를 `confirmed`(확인)로 올리지 않는다.
+ *
+ * `computeFlashVerdict`는 3등급(국영·당사자) 기사만으로 확인을 만들지 않는다. 여기서는 다른 경로가 `partyOnly`를 채워
+ * 넣더라도 같은 문을 지나게 다시 확인한다(이미 확인된 독립 교차나 물리 근거가 붙으면 `partyOnly`가 false다).
+ */
+export function applyPartyOnlyGate(info: FlashVerdictInfo): FlashVerdictInfo {
+  if (!info.partyOnly || info.verdict !== "confirmed") return info;
+  return { ...info, verdict: "likely", tier1Confirmed: false };
+}
+
 const LABELS: Record<FlashVerdict, { ko: string; en: string }> = {
   confirmed: { ko: "확인", en: "Confirmed" },
   likely: { ko: "유력", en: "Likely" },

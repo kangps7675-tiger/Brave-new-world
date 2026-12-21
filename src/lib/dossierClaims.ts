@@ -18,6 +18,7 @@ import { stripRawUrls } from "@/lib/parchmentText";
 import { stackSourceName } from "@/lib/incidentStack/build";
 import type { OfficialDocMeta } from "@/data/officialDocs";
 import { ACTOR_OF_ISSUER, type RelatedArticle } from "@/lib/officialDocs/match";
+import { PARTY_ONLY_LABEL, partyOnlyDocs, partyStatementOf } from "@/lib/officialDocs/partyStatements";
 import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import type { DossierSignalSet } from "@/lib/dossierSignals";
 import { FIRMS_RADIUS_KM, NAVAREA_RADIUS_KM } from "@/lib/dossierSignals";
@@ -61,6 +62,8 @@ export type ClaimMatrixRow = {
   status: ClaimRowStatus;
   /** 무엇을 보여주나 — 자료가 없으면 "자료 없음 · …"으로 시작한다 */
   summary: string;
+  /** 교전국·당사자 성명만 있어 확인(confirmed)으로 올리지 않은 칸 */
+  partyOnly?: boolean;
 };
 
 export type ClaimNextCheck = {
@@ -294,10 +297,17 @@ function officialRow(args: RuleClaimMatrixArgs & { officialDocs?: readonly Offic
   }`;
   const more = docs.length > 1 ? (lang === "en" ? ` +${docs.length - 1} more` : ` 외 ${docs.length - 1}건`) : "";
   // 발언·논평만 있으면 문서가 확인한 것으로 올리지 않는다
-  const firm = docs.some((d) => d.weight !== "remarks");
+  // 교전국·당사자(러시아 국방부·중국 국방부·IRGC·후티·북한·헤즈볼라/하마스·우크라이나·쿠바·베네수엘라 등) 성명은
+  // 그쪽이 그렇게 말했다는 것뿐이다 — 독립 Tier 1 교차확인이나 물리 센서 근거가 붙기 전에는 확인으로 올리지 않는다.
+  const partyOnly = partyOnlyDocs(docs.map((d) => ({ url: d.sourceUrl })));
+  const firm = docs.some((d) => d.weight !== "remarks" && partyStatementOf({ url: d.sourceUrl }) === null);
   row.status = firm ? "confirmed" : "likely";
-  row.summary =
-    lang === "en"
+  if (partyOnly) row.partyOnly = true;
+  row.summary = partyOnly
+    ? lang === "en"
+      ? `${PARTY_ONLY_LABEL.en} — ${docs.length} statement(s) collected: ${named}${more}. Not raised to confirmed without an independent cross-check.`
+      : `${PARTY_ONLY_LABEL.ko} — 성명 ${docs.length}건을 받아 뒀다: ${named}${more}. 독립 교차확인 전에는 확인으로 올리지 않는다.`
+    : lang === "en"
       ? `${docs.length} official document(s) collected: ${named}${more}.`
       : `공식 문서 ${docs.length}건을 받아 뒀다: ${named}${more}.`;
   return row;
@@ -616,6 +626,44 @@ export function buildRuleBasedClaimMatrix(args: RuleClaimMatrixArgs): ClaimMatri
     nextChecks: nextChecks(args, lang),
     conclusion: conclusionOf(rows, lang),
     actors: buildRuleActors(args, lang),
+  };
+}
+
+/**
+ * 모델이 돌려준 표에 같은 문을 건다 — 맞는 공식 문서가 모두 교전국·당사자 성명뿐이면
+ * 「공식 발표」 칸을 확인(`confirmed`)에서 유력(`likely`)으로 내리고 「당사자/교전국 성명 · 독립 교차확인 대기」를 붙인다.
+ * 확인 칸은 독립 Tier 1 교차 보도나 물리 센서 근거가 있을 때만 남는다.
+ */
+export function applyPartyGateToClaimMatrix(
+  matrix: ClaimMatrix,
+  docs: readonly Pick<OfficialDocMeta, "sourceUrl">[],
+  lang: "ko" | "en",
+): ClaimMatrix {
+  if (!partyOnlyDocs(docs.map((d) => ({ url: d.sourceUrl })))) return matrix;
+  const label = lang === "en" ? PARTY_ONLY_LABEL.en : PARTY_ONLY_LABEL.ko;
+  let changed = false;
+  const rows = matrix.rows.map((row) => {
+    if (row.n !== "02" || row.status !== "confirmed") return row;
+    changed = true;
+    return {
+      ...row,
+      status: "likely" as const,
+      partyOnly: true,
+      summary: row.summary.includes(label) ? row.summary : `${label} — ${row.summary}`,
+    };
+  });
+  if (!changed) return matrix;
+  const counts = claimRowCounts(rows);
+  return {
+    ...matrix,
+    rows,
+    conclusion: {
+      ...counts,
+      summary:
+        lang === "en"
+          ? `${counts.confirmedCount} confirmed row(s), ${counts.likelyCount} likely, ${counts.noDataCount} no data. Party/belligerent statements only are not counted as confirmed.`
+          : `확인 ${counts.confirmedCount}칸, 유력 ${counts.likelyCount}칸, 자료 없음 ${counts.noDataCount}칸. 교전국·당사자 성명만 있는 칸은 확인으로 세지 않는다.`,
+    },
   };
 }
 

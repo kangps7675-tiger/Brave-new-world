@@ -7,6 +7,7 @@ import type { DossierSignalSet } from "@/lib/dossierSignals";
 import {
   buildClaimFacts,
   buildRuleBasedClaimMatrix,
+  applyPartyGateToClaimMatrix,
   claimMatrixFootnote,
   claimMatrixSourceTag,
   CLAIM_ROW_STATUS_LABEL,
@@ -192,7 +193,14 @@ export function useClaimMatrix({ en, item, verdict, signals = null, enabled = tr
   }, [factsKey, enabled]);
 
   // 당사자 칸을 비워 보낸 응답은 규칙 폴백의 당사자를 그대로 쓴다 — 그 칸만 사라지는 것을 막는다
-  const shown = matrix ? { ...matrix, actors: matrix.actors.length > 0 ? matrix.actors : rule.actors } : rule;
+  // 교전국·당사자 성명만 있는 사건은 확인(confirmed)으로 올리지 않는다(같은 문을 모델 응답에도 건다)
+  const shown = matrix
+    ? applyPartyGateToClaimMatrix(
+        { ...matrix, actors: matrix.actors.length > 0 ? matrix.actors : rule.actors },
+        verdict.docs,
+        lang,
+      )
+    : rule;
   const source = state === "loading" ? "loading" : state === "claude" ? "claude" : "rule-fallback";
   return {
     shown,

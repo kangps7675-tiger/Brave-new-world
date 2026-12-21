@@ -10,6 +10,7 @@ import { CURATED_DOC_FEED } from "@/lib/officialDocs/curatedDocs";
 import { DEFAULT_DOC_ROWS, MAX_DOC_DAYS, MAX_DOC_ROWS, STANDING_DOC_KIND_LIST } from "@/lib/officialDocs/docWindows";
 import { serverDocTranslator, translateTitlesOnRead } from "@/lib/officialDocs/translateOnRead";
 import { isPublishableStoredDoc } from "@/lib/officialDocs/federalRegister";
+import { partyStatementOf } from "@/lib/officialDocs/partyStatements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +67,8 @@ function publicDoc(row: Record<string, unknown>): Record<string, unknown> {
   const { fileKey, fileTries, archiveTries, fileType, ...rest } = row;
   void fileTries;
   void archiveTries;
+  // 교전국·당사자 발행처 문서는 판정을 확인(confirmed)으로 올리지 않는다 — 같은 라벨로 분리한다
+  const party = partyStatementOf({ url: String(row.url ?? "") });
   return {
     ...rest,
     fileAvailable: Boolean(fileKey) && fileDisplayAllowed(String(row.issuerId ?? "")),
@@ -73,6 +76,9 @@ function publicDoc(row: Record<string, unknown>): Record<string, unknown> {
     fileSaved: Boolean(fileKey),
     /** 기관이 올린 파일이 아니라 우리가 웹페이지를 PDF로 찍은 사본 */
     fileRendered: isRenderedFileType(fileType),
+    partyOnly: party !== null,
+    partyVerdict: party ? party.verdict : null,
+    partySide: party ? party.side : null,
   };
 }
 
