@@ -29,6 +29,8 @@ import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrde
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
 import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
+import { FlowFactPanel } from "@/components/globe/markets/FlowFactPanel";
+import { HistoricalReactionSummary } from "@/components/globe/markets/HistoricalReactionSummary";
 import { useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { useTr } from "@/hooks/useTr";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -377,6 +379,10 @@ function MobileAssetRow({
       {expanded ? (
         <div className="border-t border-cv-termLine/50 px-2.5 pb-2 pt-1.5">
           <SecFinancialsSection ticker={row.symbol} lang={lang} />
+          <div className="mt-1.5 space-y-1.5">
+            <FlowFactPanel ticker={row.symbol} lang={lang} />
+            <HistoricalReactionSummary symbol={row.symbol} lang={lang} />
+          </div>
         </div>
       ) : null}
     </li>

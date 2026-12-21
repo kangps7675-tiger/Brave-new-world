@@ -9,7 +9,7 @@
  *  - 1970년 이전 사례는 시세를 지어내지 않고 구조적 패턴(동맹 연쇄·봉쇄·동원·반례)만 비교한다.
  *  - 모든 사례에 "지금과 다른 점 · 반례"를 붙인다. 과거가 지금의 결과를 보증하지 않는다.
  *  - 확전으로 간 사례 옆에 강한 충격 뒤 불발·되돌림으로 끝난 반례를 함께 두고, 1970년 이후 사례는
- *    D-Day 충격과 D+30 되돌림·지속을 비교표로 요약한다.
+ *    D-Day 충격과 D+7·D+30 실측(되돌림·지속)을 비교표로 요약한다.
  *  - 매칭 입력이 있으면 신호가 실제로 겹치는 사례만 보여 준다. 0점 사례로 3건을 채우지 않는다.
  *  - 이미지는 Wikimedia Commons에서 라이선스가 Public domain으로 확인된 파일만 쓴다.
  */
@@ -151,6 +151,13 @@ export type WarHistoryMarketComparison = {
   d30Pct?: number;
   /** `d30Pct`의 기준 — 어느 수치에서 어느 수치로인지 */
   d30PctBasis?: Bilingual;
+  /**
+   * D+7 변동률(%) — 사건일(D-Day)에서 7일 뒤 첫 거래일의 실측값을 `d7PctBasis`의 기준가와 비교해 계산한 값만 넣는다.
+   * 일별 시세가 없으면(1973년 게시가격, 2023년 홍해 운임) 넣지 않는다(통계에서 제외).
+   */
+  d7Pct?: number;
+  /** `d7Pct`의 기준 — 어느 수치에서 어느 수치로인지 */
+  d7PctBasis?: Bilingual;
 };
 
 export type WarHistoryMarketReaction = {
@@ -764,6 +771,12 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
           ko: "개전 전 $1.7875 → 5월 5일 $1.8050",
           en: "$1.7875 before the invasion → $1.8050 on May 5",
         },
+        // D+7 = 1982-04-09 (FRED DEXUSUK 1.7540): (1.7540 − 1.7875) / 1.7875 = −1.87%
+        d7Pct: -1.9,
+        d7PctBasis: {
+          ko: "4월 2일 $1.7875 → 4월 9일 $1.7540",
+          en: "$1.7875 on Apr 2 → $1.7540 on Apr 9",
+        },
       },
       sources: [
         {
@@ -865,6 +878,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "held",
         d30Pct: -39.4,
         d30PctBasis: { ko: "1월 16일 $30.28 → 2월 15일 $18.35", en: "Jan 16 $30.28 → Feb 15 $18.35" },
+        // D+7 = 1991-01-24 (FRED DCOILBRENTEU 20.90): (20.90 − 30.28) / 30.28 = −30.98%
+        d7Pct: -31.0,
+        d7PctBasis: { ko: "1월 16일 $30.28 → 1월 24일 $20.90", en: "Jan 16 $30.28 → Jan 24 $20.90" },
       },
       sources: [
         {
@@ -970,6 +986,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "held",
         d30Pct: 20.2,
         d30PctBasis: { ko: "3월 24일 $13.37 → 4월 23일 $16.07", en: "Mar 24 $13.37 → Apr 23 $16.07" },
+        // D+7 = 1999-03-31 (FRED DCOILBRENTEU 15.02): (15.02 − 13.37) / 13.37 = +12.34%
+        d7Pct: 12.3,
+        d7PctBasis: { ko: "3월 24일 $13.37 → 3월 31일 $15.02", en: "Mar 24 $13.37 → Mar 31 $15.02" },
       },
       sources: [
         {
@@ -1071,6 +1090,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "held",
         d30Pct: -10.6,
         d30PctBasis: { ko: "8월 8일 $113.03 → 9월 8일 $101.08", en: "Aug 8 $113.03 → Sep 8 $101.08" },
+        // D+7 = 2008-08-15 (FRED DCOILBRENTEU 108.80): (108.80 − 113.03) / 113.03 = −3.74%
+        d7Pct: -3.7,
+        d7PctBasis: { ko: "8월 8일 $113.03 → 8월 15일 $108.80", en: "Aug 8 $113.03 → Aug 15 $108.80" },
       },
       sources: [
         {
@@ -1176,6 +1198,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "faded",
         d30Pct: -7.1,
         d30PctBasis: { ko: "3월 3일 $111.26 → 4월 2일 $103.37", en: "Mar 3 $111.26 → Apr 2 $103.37" },
+        // D+7 = 2014-03-10 (FRED DCOILBRENTEU 108.27): (108.27 − 111.26) / 111.26 = −2.69%
+        d7Pct: -2.7,
+        d7PctBasis: { ko: "3월 3일 $111.26 → 3월 10일 $108.27", en: "Mar 3 $111.26 → Mar 10 $108.27" },
       },
       sources: [
         {
@@ -1289,6 +1314,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "held",
         d30Pct: 23.5,
         d30PctBasis: { ko: "개전 전 $99.29 → 3월 25일 $122.67", en: "$99.29 before the invasion → $122.67 on Mar 25" },
+        // D+7 = 2022-03-03 (FRED DCOILBRENTEU 115.36): (115.36 − 99.29) / 99.29 = +16.18%
+        d7Pct: 16.2,
+        d7PctBasis: { ko: "개전 전 $99.29 → 3월 3일 $115.36", en: "$99.29 before the invasion → $115.36 on Mar 3" },
       },
       sources: [
         {
@@ -1490,6 +1518,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "faded",
         d30Pct: 16.6,
         d30PctBasis: { ko: "3월 8일 4,805.09 → 4월 8일 5,599.80", en: "Mar 8 4,805.09 → Apr 8 5,599.80" },
+        // D+7 = 1996-03-15 (TWSE FMTQIK 4,936.31): (4,936.31 − 4,805.09) / 4,805.09 = +2.73%
+        d7Pct: 2.7,
+        d7PctBasis: { ko: "3월 8일 4,805.09 → 3월 15일 4,936.31", en: "Mar 8 4,805.09 → Mar 15 4,936.31" },
       },
       sources: [
         {
@@ -1595,6 +1626,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "faded",
         d30Pct: -3.2,
         d30PctBasis: { ko: "공격 전 $61.25 → 10월 16일 $59.30", en: "$61.25 before the attack → $59.30 on Oct 16" },
+        // D+7 = 2019-09-21(토) 다음 거래일 09-23 (FRED DCOILBRENTEU 64.66): (64.66 − 61.25) / 61.25 = +5.57%
+        d7Pct: 5.6,
+        d7PctBasis: { ko: "공격 전 $61.25 → 9월 23일 $64.66", en: "$61.25 before the attack → $64.66 on Sep 23" },
       },
       sources: [
         {
@@ -1705,6 +1739,9 @@ export const WAR_HISTORY_ANALOGS: WarHistoryAnalog[] = [
         verdict: "faded",
         d30Pct: -21.3,
         d30PctBasis: { ko: "1월 3일 $68.60 → 2월 3일 $54.00", en: "Jan 3 $68.60 → Feb 3 $54.00" },
+        // D+7 = 2020-01-10 (FRED DCOILBRENTEU 66.77): (66.77 − 69.08) / 69.08 = −3.34%
+        d7Pct: -3.3,
+        d7PctBasis: { ko: "1월 3일 $69.08 → 1월 10일 $66.77", en: "$69.08 on Jan 3 → $66.77 on Jan 10" },
       },
       sources: [
         {
