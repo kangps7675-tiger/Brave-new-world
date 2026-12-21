@@ -112,6 +112,12 @@ export const metadata: Metadata = {
   other: {
     "mobile-web-app-capable": "yes",
   },
+  // 네이버 서치어드바이저 소유확인 (2026-12-21)
+  verification: {
+    other: {
+      "naver-site-verification": "a71dddb41e8853ca1ab55bd01b459e62d547da7e",
+    },
+  },
   formatDetection: {
     telephone: false,
   },
