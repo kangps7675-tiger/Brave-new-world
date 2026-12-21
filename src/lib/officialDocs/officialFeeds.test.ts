@@ -16,7 +16,7 @@ type FeedRow = {
 
 const feeds = feedsJson as FeedRow[];
 const FORMATS = new Set(["federal-register", "congress-bill"]);
-const FILTERS = new Set(["security", "military-ops", "dod-contracts", "public-briefings"]);
+const FILTERS = new Set(["security", "military-ops", "dod-contracts", "public-briefings", "defense-ops", "spokesperson"]);
 const KINDS = new Set(["report", "briefing"]);
 
 describe("officialFeeds.json 스키마", () => {

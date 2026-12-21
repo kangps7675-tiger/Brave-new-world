@@ -42,8 +42,8 @@ describe("officialDocsIngest", () => {
   it("등록된 피드와 내장 피드를 합쳐 중복 없이 돌려준다", () => {
     const sources = officialFeedSources();
     expect(sources.length).toBeGreaterThanOrEqual(14);
-    // 당사자 피드 중 목록 페이지(중국 국방부 정례 기자회견·정례 뉴스 발표) 2건이 더해져 cn이 6개다
-    expect(sources.filter((s) => s.page).map((s) => s.issuerId).sort()).toEqual(["au", "cn", "cn", "cn", "cn", "cn", "cn", "fr", "fr", "imo", "in", "ir", "jp", "jp", "jp", "kr", "kr", "kr", "kr", "nato", "pk", "pl", "pl", "qa", "qa", "sa", "sa", "tw", "tw", "tw", "tw", "ua"]);
+    // 당사자 피드 목록 페이지 2건 + 주요국 국방부·외교부 목록 2건이 더해져 cn이 8개, 폴란드·나토·라트비아·네덜란드·루마니아가 더해졌다
+    expect(sources.filter((s) => s.page).map((s) => s.issuerId).sort()).toEqual(["au", "cn", "cn", "cn", "cn", "cn", "cn", "cn", "cn", "fr", "fr", "imo", "in", "ir", "jp", "jp", "jp", "kr", "kr", "kr", "kr", "lv", "nato", "nato", "nl", "pk", "pl", "pl", "pl", "qa", "qa", "ro", "sa", "sa", "tw", "tw", "tw", "tw", "ua"]);
     expect(new Set(sources.map((s) => s.url)).size).toBe(sources.length);
   });
 
