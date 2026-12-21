@@ -36,6 +36,26 @@
     "partySide": "russia"
   },
   {
+    "issuerId": "ru",
+    "url": "http://kremlin.ru/events/president/news/feed",
+    "label": "크렘린(러시아 대통령실) 공식 RSS(러시아어) — 연설·성명·회담",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://t.me/s/mod_russia",
+    "label": "러시아 국방부 공식 텔레그램 채널 — 성명·작전 보고·영상·사진",
+    "partySide": "russia",
+    "partyParser": "telegram"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://t.me/s/MID_Russia",
+    "label": "러시아 외무부 공식 텔레그램 채널 — 대변인 브리핑·성명·영상",
+    "partySide": "russia",
+    "partyParser": "telegram"
+  },
+  {
     "issuerId": "cn",
     "url": "https://www.globaltimes.cn/rss/outbrain.xml",
     "label": "중국 글로벌타임스 — 국방부·외교부 대변인 발표 중계(당 관영)",
@@ -86,6 +106,48 @@
     "page": true
   },
   {
+    "issuerId": "cn",
+    "url": "http://www.81.cn/yw_208727/index.html",
+    "label": "중국군망(81.cn) 要闻(주요 소식) — 국방부·해방군 발표 보도(목록 페이지)",
+    "partySide": "china",
+    "partyParser": "cn81"
+  },
+  {
+    "issuerId": "cn",
+    "url": "http://www.81.cn/zq_208553/index.html",
+    "label": "중국군망(81.cn) 战区(전구) — 동부·남부 등 전구 발표·활동 보도(목록 페이지)",
+    "partySide": "china",
+    "partyParser": "cn81"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/",
+    "label": "조선중앙통신(KCNA) 영문 홈 — 최신 보도·성명(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/article/list/6a47505ba5268fd7749c0fe11e4b24b4",
+    "label": "조선중앙통신(KCNA) 영문 Top News — 주요 보도·성명(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/article/list/1afa96195f9b303902490a126ab7285f",
+    "label": "조선중앙통신(KCNA) 영문 Documents — 외무성·국방성 성명·조약 문서(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/article/list/2f7d854121ccbbfbe6feae9fdcc3556e",
+    "label": "조선중앙통신(KCNA) 영문 Home News — 국내 정치·군사 소식(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
     "issuerId": "ir",
     "url": "https://www.irna.ir/rss",
     "label": "이란 국영 IRNA 통신(페르시아어) — 군·혁명수비대 발표 중계",
@@ -102,6 +164,13 @@
     "url": "https://en.isna.ir/rss",
     "label": "이란 학생통신 ISNA(영문) — 군·혁명수비대 발표 중계",
     "partySide": "iran"
+  },
+  {
+    "issuerId": "ir",
+    "url": "https://sepahnews.ir/",
+    "label": "세파 뉴스(Sepah News) — 이란 혁명수비대(IRGC) 공식 발표(목록 페이지)",
+    "partySide": "iran",
+    "partyParser": "sepah"
   },
   {
     "issuerId": "ye",

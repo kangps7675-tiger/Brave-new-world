@@ -115,6 +115,7 @@ const HOST_RULES: readonly HostRule[] = [
   { host: "ecns.cn", side: "china", sourceKo: "중국신문사(中新社·국영)", sourceEn: "China News Service (state-owned)", official: false },
   { host: "chinanews.com.cn", side: "china", sourceKo: "중국신문망(中新网)", sourceEn: "China News Service (Chinanews)", official: false },
   { host: "chinanews.com", side: "china", sourceKo: "중국신문망(中新网)", sourceEn: "China News Service (Chinanews)", official: false },
+  { host: "81.cn", side: "china", sourceKo: "중국군망(81.cn·인민해방군 공식)", sourceEn: "China Military Online (PLA official)", official: true },
   // —— 이란·IRGC ——
   { host: "irna.ir", side: "iran", sourceKo: "이란 국영 IRNA 통신", sourceEn: "IRNA (Iranian state news agency)", official: false },
   { host: "isna.ir", side: "iran", sourceKo: "이란 학생통신 ISNA", sourceEn: "ISNA (Iranian Students' News Agency)", official: false },
@@ -123,6 +124,7 @@ const HOST_RULES: readonly HostRule[] = [
   { host: "mehrnews.com", side: "iran", sourceKo: "메흐르 통신(국영)", sourceEn: "Mehr News Agency (state-linked)", official: false },
   { host: "presstv.ir", side: "iran", sourceKo: "프레스TV(국영)", sourceEn: "Press TV (Iranian state broadcaster)", official: false },
   { host: "sepahnews.com", side: "iran", sourceKo: "세파 뉴스(IRGC 공식)", sourceEn: "Sepah News (IRGC official)", official: true },
+  { host: "sepahnews.ir", side: "iran", sourceKo: "세파 뉴스(IRGC 공식)", sourceEn: "Sepah News (IRGC official)", official: true },
   { host: "president.ir", side: "iran", sourceKo: "이란 대통령실", sourceEn: "Office of the President of Iran", official: true },
   { host: "mfa.ir", side: "iran", sourceKo: "이란 외무부", sourceEn: "Iran Ministry of Foreign Affairs", official: true },
   { host: "khamenei.ir", side: "iran", sourceKo: "이란 최고지도자 사무소", sourceEn: "Office of the Supreme Leader of Iran", official: true },
@@ -183,6 +185,14 @@ export type PartyStatementDocInput = {
   agency?: string | null;
 };
 
+/** 텔레그램 공개 채널(t.me/s/<channel> 의 게시물 주소 t.me/<channel>/<id>) — 공식 채널만 */
+const TELEGRAM_CHANNEL_RULES: Readonly<Record<string, HostRule>> = {
+  mod_russia: { host: "t.me", side: "russia", sourceKo: "러시아 국방부 텔레그램", sourceEn: "Russian Ministry of Defence (Telegram)", official: true },
+  mid_russia: { host: "t.me", side: "russia", sourceKo: "러시아 외무부 텔레그램", sourceEn: "Russian Ministry of Foreign Affairs (Telegram)", official: true },
+  tass_agency: { host: "t.me", side: "russia", sourceKo: "타스 통신 텔레그램", sourceEn: "TASS (Telegram)", official: false },
+  rian_ru: { host: "t.me", side: "russia", sourceKo: "리아노보시티 텔레그램", sourceEn: "RIA Novosti (Telegram)", official: false },
+};
+
 function hostOf(url: string | null | undefined): string {
   try {
     return new URL((url ?? "").trim()).hostname.toLowerCase().replace(/^www\./, "");
@@ -193,11 +203,33 @@ function hostOf(url: string | null | undefined): string {
 
 /**
  * 주소(호스트)로 당사자·교전국 문서인지 가른다. 호스트가 규칙에 없으면 null이다 — 모르는 곳을 당사자로 찍지 않는다.
+ * 텔레그램(t.me/<channel>/<id>)은 공식 채널 이름(mod_russia·MID_Russia…)을 아는 경우에만 당사자로 본다.
  */
 export function partyStatementOf(doc: PartyStatementDocInput | null | undefined): PartyStatementInfo | null {
   if (!doc) return null;
   const host = hostOf(doc.url);
   if (!host) return null;
+  if (host === "t.me" || host === "telegram.me") {
+    let channel = "";
+    try {
+      channel = new URL(doc.url!).pathname.split("/").filter(Boolean)[0]?.toLowerCase() ?? "";
+    } catch {
+      channel = "";
+    }
+    const tg = TELEGRAM_CHANNEL_RULES[channel];
+    if (!tg) return null;
+    const side = PARTY_SIDES[tg.side];
+    return {
+      side: tg.side,
+      sideKo: side.ko,
+      sideEn: side.en,
+      sourceKo: tg.sourceKo,
+      sourceEn: tg.sourceEn,
+      official: tg.official,
+      verdict: PARTY_ONLY_CODE,
+      label: PARTY_ONLY_LABEL,
+    };
+  }
   for (const rule of HOST_RULES) {
     if (host === rule.host || host.endsWith(`.${rule.host}`)) {
       const side = PARTY_SIDES[rule.side];
@@ -230,10 +262,10 @@ export function partyOnlyDocs(docs: readonly PartyStatementDocInput[]): boolean 
  * 스포츠·연예·문화·날씨 같은 일상 기사는 걸러 낸다.
  */
 const PARTY_RELEVANCE_RES: readonly RegExp[] = [
-  /\b(attack|attacks|strikes?|struck|missiles?|ballistic|cruise|drones?|uav|unmanned|air ?defen[cs]e|defen[cs]e ministry|ministry of defen[cs]e|military|armed forces|navy|fleet|warships?|fighter jets?|warplanes?|aircraft|exercises?|drills?|frontline|front line|shelling|artillery|offensive|captured|liberated|ceasefire|truce|nuclear|irgc|revolutionary guards?|sanctions?|ultimatum|statement|spokes(?:man|person|woman)|briefing|press conference|intercept(?:ed|s)?|destroyed|sabotage|provocation|border|maritime|blockade|seized|tankers?|vessels?|combat|troops|deployment|deployed|sorties?|airstrikes?|air strikes?|air raids?|airspace|no-fly|territorial|sovereignty|hypersonic|test-fired|launch(?:ed|es)?|mobiliz|martial law|hostages?|pows?|annex|warns?|warned|warning)\b/i,
-  /(удар|ракет|дрон|бпла|пво|противовоздушн|миноборон|военн|флот|корабл|учени|полигон|фронт|обстрел|артиллер|контрнаступлен|наступлени[ея] (?:вс|войск|сил|врага|противника|украинск|российск)|перехват|ядерн|санкц|заявлен|брифинг|предупрежд|провокац|границ|вмф|вкс|авиац|беспилотн|уничтож|сбит|штаб|спикер|пресс-секрет|совбез|путин|лавров|захарова|песков|операц|боевик|боеприпас|пораз|атак|штурм|позиц|мобилиз|переговор|договор|оборон)/i,
-  /(导弹|火箭|无人机|国防部|军队|解放军|演习|演训|实弹|海警|海军|空军|火箭军|战区|打击|拦截|制裁|发言人|发布会|例行记者会|警告|台湾|南海|钓鱼岛|仁爱礁|黄岩岛|军演|巡航|战备|边境|停火|核|开火|射击|轰炸|航母|护卫舰|驱逐舰|登陆舰|侵犯|驱离|外交|声明|谈判|协议|主权|领海|空域)/,
-  /(موشک|پهپاد|سپاه|ارتش|حمله|دفاع|وزارت دفاع|رزمایش|تحریم|سخنگو|نشست خبری|هواپیما|ناو|شناور|پدافند|انفجار|مذاکره|توافق|آمریکا|اسرائیل|غزه|لبنان|یمن|تنش|بحران|گفتگو|بیانیه|اقدام|پاسخ|تهدید|منطقه|دریا|تنگه|نیرو)/,
+  /\b(attack|attacks|strikes?|struck|missiles?|ballistic|cruise|rockets?|drones?|uav|unmanned|air ?defen[cs]e|defen[cs]e ministry|ministry of defen[cs]e|foreign ministry|foreign minister|military|armed forces|army|navy|fleet|warships?|submarines?|destroyer|frigate|carrier|bomber|fighter jets?|warplanes?|aircraft|air force|exercises?|drills?|live-fire|frontline|front line|shelling|artillery|offensive|captured|liberated|ceasefire|truce|nuclear|denuclear|irgc|revolutionary guards?|sanctions?|ultimatum|statement|spokes(?:man|person|woman)|briefing|press conference|intercept(?:ed|s)?|destroyed|sabotage|provocation|border|maritime|blockade|seized|tankers?|vessels?|combat|troops|deployment|deployed|sorties?|airstrikes?|air strikes?|air raids?|airspace|no-fly|territorial|sovereignty|hypersonic|test-fired|launch(?:ed|es)?|mobiliz|martial law|hostages?|pows?|annex|warns?|warned|warning|treaty|ratified|ratification|plenary|central committee|delegation|bilateral|summit|accord|memorandum|resolution|live-fire|salvo|garrison|outpost|incursion|satellite|aerospace)\b/i,
+  /(удар|ракет|дрон|бпла|пво|противовоздушн|миноборон|военн|флот|корабл|учени|полигон|фронт|обстрел|артиллер|контрнаступлен|наступлени[ея] (?:вс|войск|сил|врага|противника|украинск|российск)|перехват|ядерн|санкц|заявлен|брифинг|предупрежд|провокац|границ|вмф|вкс|авиац|беспилотн|уничтож|сбит|штаб|спикер|пресс-секрет|совбез|путин|лавров|захарова|песков|операц|боевик|боеприпас|пораз|атак|штурм|позиц|мобилиз|переговор|договор|оборон|мид(?![а-яё])|дипломат|посол|саммит|делегац|соглашени|брифинг)/i,
+  /(导弹|火箭|无人机|国防部|国防|军队|解放军|演习|演训|实弹|海警|海军|空军|陆军|火箭军|战区|军委|打击|拦截|制裁|发言人|发布会|例行记者会|例行新闻|记者会|警告|台湾|南海|钓鱼岛|仁爱礁|黄岩岛|军演|巡航|战备|边境|停火|核|开火|射击|轰炸|航母|护卫舰|驱逐舰|登陆舰|侵犯|驱离|外交|声明|谈判|协议|主权|领海|空域|峰会|访问|联合)/,
+  /(موشک|پهپاد|سپاه|ارتش|حمله|دفاع|وزارت دفاع|رزمایش|تحریم|سخنگو|نشست خبری|هواپیما|ناو|شناور|پدافند|انفجار|مذاکره|توافق|آمریکا|اسرائیل|غزه|لبنان|یمن|تنش|بحران|گفتگو|بیانیه|اقدام|پاسخ|تهدید|منطقه|دریا|تنگه|نیرو|نیروهای مسلح|رئیس‌جمهور|وزیر|دیدار|سفر)/,
   /(удар|ракет|дрон|бпла|ппо|міноборон|військ|фронт|контрнаступ|наступальн|наступ(?![а-яіїєґ])|обстр|артилер|перехоп|збит|ядерн|санкц|заява|речник|брифинг|кордон|вмс|повітрян|розвідк|штаб|окупант|ворог|атак|штурм|позиц|безпілотн|операц|оборон|підрозділ|зброя|переговор|договір|територ)/i,
   /(ataque|misil|dron|defensa|ej[ée]rcito|militar|armada|maniobra|sancio|vocero|comunicado|explosi|frontera|bloqueo|buque|avi[oó]n|guerra|conflicto|declaraci|rechaz|condena|denuncia|operaci|combate|tropas|armas|seguridad|soberan|territorio|reuni[oó]n|acuerdo)/i,
   /(هجوم|هجمات|صاروخ|طيران|مسير|مسيرة|الدفاع|الجيش|القوات المسلحة|مناور|عقوبات|الناطق|بيان|معركة|جبهة|استهداف|العدوان|مليشيا|الحوثي|تحرير|عملية|قصف|مدفعية|اشتباك|جندي|جنود|قتلى|جرحى|اسير|أسرى|حدود|سلاح|أسلحة|صاروخي|طائرة|طيران مسير)/,

@@ -5,6 +5,7 @@ import partyFeedsJson from "@/data/partyStatementFeeds.json";
 import { parseOfficialFeed, worthKeeping } from "@/lib/officialDocs/feed";
 import { officialFeedSources, rowsFromOfficialFeed, candidatesOfBody } from "@/lib/officialDocs/ingestRows";
 import { extractFeedMedia, safeFeedMediaUrl } from "@/lib/officialDocs/media";
+import { parsePartyListPage } from "@/lib/officialDocs/partyListPages";
 import {
   PARTY_ONLY_CODE,
   PARTY_ONLY_LABEL,
@@ -48,6 +49,11 @@ describe("교전국·당사자 성명 분류 (partyOnly / unverified_claim)", ()
     ["https://www.plenglish.com/news/1", "cuba", "프렌사 라티나(국영 통신)"],
     ["https://www.cubadebate.cu/1", "cuba", "쿠바데바테(국영 매체)"],
     ["https://mppre.gob.ve/1", "venezuela", "베네수엘라 외무부"],
+    ["https://t.me/mod_russia/70121", "russia", "러시아 국방부 텔레그램"],
+    ["https://t.me/MID_Russia/98564", "russia", "러시아 외무부 텔레그램"],
+    ["https://sepahnews.ir/fa/news/44329/x", "iran", "세파 뉴스(IRGC 공식)"],
+    ["http://www.81.cn/zq_208553/16506606.html", "china", "중국군망(81.cn·인민해방군 공식)"],
+    ["http://www.kcna.kp/en/article/detail/abc123", "dprk", "조선중앙통신(KCNA)"],
   ];
 
   it("교전국·당사자 호스트를 진영별로 가르고, 언제나 unverified_claim 라벨을 단다", () => {
@@ -80,6 +86,8 @@ describe("교전국·당사자 성명 분류 (partyOnly / unverified_claim)", ()
       expect(partyStatementOf({ url }), url).toBeNull();
     }
     expect(partyStatementOf({ url: "https://english.news.cn/20261221/abc/c.html" })?.side).toBe("china");
+    // 텔레그램은 공식 채널 이름을 아는 경우에만 당사자로 본다
+    expect(partyStatementOf({ url: "https://t.me/some_random_channel/123" })).toBeNull();
     expect(partyStatementOf(null)).toBeNull();
   });
 
@@ -162,13 +170,13 @@ describe("공식 보도 사진·영상 추출 (mediaUrl / mediaType)", () => {
     expect(extractFeedMedia(video)).toMatchObject({ mediaUrl: "https://ai-videos.cdn.express/videos/a.mp4", mediaType: "video" });
   });
 
-  it("<media:content>·<media:thumbnail>·Atom enclosure·본문 <video poster>를 읽는다 (CGTN·ArmyInform 모양)", () => {
+  it("<media:content>·<media:thumbnail>·Atom enclosure·본문 <video src>를 읽는다 (CGTN·ArmyInform 모양)", () => {
     const cgtn = `<item><media:content medium="image" type="image/png" url="https://video.cgtn.com/a-1920.png" />
       <content:encoded>&lt;video src='https://video.cgtn.com/a.m3u8' poster='https://video.cgtn.com/a.png'&gt;&lt;/video&gt;</content:encoded></item>`;
     const m = extractFeedMedia(cgtn);
     expect(m.mediaType).toBe("video");
     expect(m.mediaUrl).toBe("https://video.cgtn.com/a.m3u8");
-    expect(m.mediaThumbUrl).toBe("https://video.cgtn.com/a.png"); // 본문 <video poster>가 우선
+    expect(m.mediaThumbUrl).toBe("https://video.cgtn.com/a-1920.png"); // 명시적 media:content 이미지가 썸네일
 
     const withThumb = `<item><enclosure url="https://cdn.example.com/pic.jpg" type="image/jpeg"/>
       <media:thumbnail url="https://cdn.example.com/small.jpg" /></item>`;
@@ -242,6 +250,69 @@ describe("공식 보도 사진·영상 추출 (mediaUrl / mediaType)", () => {
     expect(parsed.filter(worthKeeping).map((r) => r.title)).toEqual(["Defense Ministry statement on missile strikes"]);
     const rows = await rowsFromOfficialFeed(rss, source);
     expect(rows.map((r) => r.url)).toEqual(["https://tass.com/defense/2"]);
+  });
+});
+
+describe("HTML 목록 페이지 파서 — Telegram·KCNA·세파뉴스·중국군망", () => {
+  it("텔레그램 공개 채널 미리보기: 본문·시각·사진을 읽고 이모지 이미지는 버린다", () => {
+    const html = `<div class="tgme_widget_message_wrap"><div class="tgme_widget_message js-widget_message" data-post="mod_russia/70121">
+      <div class="tgme_widget_message_text js-message_text" dir="auto">Russian air defense destroyed 27 UAVs over Voronezh region.<br/><br/>More details follow.</div>
+      <i class="emoji" style="background-image:url('https://telegram.org/img/emoji/40/E29EA1.png')"></i>
+      <a class="tgme_widget_message_photo_wrap" style="width:100%;background-image:url('https://cdn1.telesco.pe/file/abc')"></a>
+      <time datetime="2026-12-20T11:57:30+00:00" class="time">11:57</time>
+    </div></div>`;
+    const c = parsePartyListPage(html, "https://t.me/s/mod_russia", "ru", "telegram");
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({
+      title: "Russian air defense destroyed 27 UAVs over Voronezh region.",
+      url: "https://t.me/mod_russia/70121",
+      publishedAt: "2026-12-20",
+      mediaUrl: "https://cdn1.telesco.pe/file/abc",
+      mediaType: "image",
+    });
+    expect(partyStatementOf({ url: c[0]!.url })?.side).toBe("russia");
+    expect(isPartyStatementRelevant(c[0]!.title, c[0]!.summary)).toBe(true);
+  });
+
+  it("조선중앙통신 영문 목록: 상세 링크·제목·[YYYY.MM.DD.] 날짜를 읽는다", () => {
+    const home = `<h5 class="text-center"><a target="_blank" href="/en/article/detail/27cc9671bb60180bf5cc54d2276880ed">Second-day Sitting Held</a><span class="publish_date"><nobr>[2026.12.20.]</nobr></span></h5>`;
+    const list = `<h5 class="block"><a href="/en/article/detail/a1a5ef77ad568579104ba8f7f60afa00" target="_blank"><i class="fa fa-angle-right"></i> Press Statement of Spokesman for DPRK Foreign Ministry <i class="fa fa-camera"></i> </a> <span><nobr>[2026.12.19.]</nobr></span></h5>`;
+    const a = parsePartyListPage(home, "http://www.kcna.kp/en/", "kp", "kcna");
+    expect(a[0]).toMatchObject({
+      title: "Second-day Sitting Held",
+      url: "http://www.kcna.kp/en/article/detail/27cc9671bb60180bf5cc54d2276880ed",
+      publishedAt: "2026-12-20",
+    });
+    const b = parsePartyListPage(list, "http://www.kcna.kp/en/article/list/1afa", "kp", "kcna");
+    expect(b[0]!.title).toBe("Press Statement of Spokesman for DPRK Foreign Ministry");
+    expect(b[0]!.publishedAt).toBe("2026-12-19");
+    expect(isPartyStatementRelevant(b[0]!.title)).toBe(true);
+  });
+
+  it("세파뉴스(IRGC 공식): 기사 번호가 큰 순으로 정리한다(날짜는 워커가 상세 페이지에서 보충)", () => {
+    const html = `<a href="/fa/news/43961/x">خبر قدیمی درباره موشک</a><a href="/fa/news/44329/y">شب پرخسارت ارتش آمریکا در خلیج فارس؛ انفجار سه نفتکش در تنگه هرمز</a>`;
+    const c = parsePartyListPage(html, "https://sepahnews.ir/", "ir", "sepah");
+    expect(c.map((x) => x.url)).toEqual(["https://sepahnews.ir/fa/news/44329/y", "https://sepahnews.ir/fa/news/43961/x"]);
+    expect(c[0]!.publishedAt).toBeNull();
+    expect(partyStatementOf({ url: c[0]!.url })?.side).toBe("iran");
+    expect(isPartyStatementRelevant(c[0]!.title)).toBe(true);
+  });
+
+  it("중국군망(81.cn): li.article의 제목·시각·링크를 읽는다", () => {
+    const html = `<li data-type="single-manuscript" class="article" data-filter="16506606"><a href="http://www.81.cn/zq_208553/16506606.html" target="_blank">
+      <div class="text"><div class="title"> <!--HTMLMULTIPLE--> 西部战区空军某雷达站与友邻部队完善常态化对抗训练机制 <!--HTMLMULTIPLE--> </div>
+      <small class="time"><i class="icon icon-clock"></i>2026-12-18 06:15</small></div></a></li>`;
+    const c = parsePartyListPage(html, "http://www.81.cn/zq_208553/index.html", "cn", "cn81");
+    expect(c).toHaveLength(1);
+    expect(c[0]!.title).toBe("西部战区空军某雷达站与友邻部队完善常态化对抗训练机制");
+    expect(c[0]!.publishedAt).toBe("2026-12-18");
+    expect(isPartyStatementRelevant(c[0]!.title)).toBe(true);
+    expect(partyStatementOf({ url: c[0]!.url })?.side).toBe("china");
+  });
+
+  it("키워드 예문: KCNA 조약 비준 보도와 rus MFA 텔레그램 글이 관련성 필터를 통과한다", () => {
+    expect(isPartyStatementRelevant("Treaty on Friendship and Cooperation between DPRK and Belarus Ratified")).toBe(true);
+    expect(isPartyStatementRelevant("МИД России: дипломатическое заявление о переговорах")).toBe(true);
   });
 });
 

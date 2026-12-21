@@ -50,7 +50,6 @@ import { shockwaveFrames, SHOCKWAVE_LIFE_MS } from "@/lib/shockwave";
 import { commandOpPulseFrames } from "@/lib/commandOpPulse";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { isSameOperationPoint, militaryOpMarkersOf } from "@/lib/officialDocs/commandOps";
-import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { partyStatementMarkersOf, partyStatementPulseFrames } from "@/lib/officialDocs/partyStatements";
 import { subscribeGlobeFlight } from "@/lib/globeFlightRequest";
 import {

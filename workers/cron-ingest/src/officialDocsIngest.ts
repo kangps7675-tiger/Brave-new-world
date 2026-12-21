@@ -157,6 +157,38 @@ async function refineJapanDates(db: D1Database, rows: OfficialDocFeedWriteRow[])
 }
 
 /**
+ * 세파뉴스(IRGC 공식) 목록에는 날짜가 없다. DB에 아직 없는 새 항목만 상세 페이지를 열어 JSON-LD의 `datePublished`를 읽는다(한 번에 12건까지).
+ * 실패하면 published_at은 비어 있는 채로 둔다 — 날짜를 지어내지 않는다.
+ */
+async function refineSepahDates(db: D1Database, rows: OfficialDocFeedWriteRow[]): Promise<void> {
+  const sepah = rows.filter((r) => /(^|\.)sepahnews\.ir$/i.test(new URL(r.url).hostname) && !r.published_at);
+  if (sepah.length === 0) return;
+  const known = new Set<string>();
+  try {
+    for (let i = 0; i < sepah.length; i += 50) {
+      const ids = sepah.slice(i, i + 50).map((r) => r.id);
+      const res = await db
+        .prepare(`SELECT id FROM official_doc_feed WHERE id IN (${ids.map((_, k) => `?${k + 1}`).join(",")})`)
+        .bind(...ids)
+        .all<{ id: string }>();
+      for (const r of res.results ?? []) known.add(r.id);
+    }
+  } catch {
+    return;
+  }
+  for (const row of sepah.filter((r) => !known.has(r.id)).slice(0, 12)) {
+    try {
+      const res = await fetch(row.url, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) continue;
+      const m = /"datePublished"\s*:\s*"(\d{4}-\d{2}-\d{2})/.exec(await res.text());
+      if (m) row.published_at = m[1]!;
+    } catch {
+      /* 날짜 미상 유지 */
+    }
+  }
+}
+
+/**
  * 번역이 아직 없는 최근 문서를 골라 제목·요약을 한국어·영어로 번역해 채운다. 0044 마이그레이션 전이면 조용히 건너뛴다.
  * 번역이 연속 3번 실패하면(공급자가 막히거나 한도) 이번 실행은 멈춘다.
  */
@@ -447,6 +479,7 @@ export async function fetchAndUpsertOfficialDocs(env: IngestEnv): Promise<{
   const unique = [...new Map(all.map((r) => [r.id, r])).values()];
   try {
     await refineJapanDates(env.DB, unique);
+    await refineSepahDates(env.DB, unique);
     await upsertRows(env.DB, unique);
     // 번역 실패가 수집을 깨면 안 된다
     await translatePending(env.DB, vars).catch(() => 0);
