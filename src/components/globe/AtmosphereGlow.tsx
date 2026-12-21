@@ -11,6 +11,18 @@ const HIDE_ABOVE_ZOOM = 5.5;
 const REFRESH_MS = 60_000;
 /** 약한 기기에서 지도가 움직이는 동안 다시 그리는 최소 간격 */
 const LITE_MOVE_INTERVAL_MS = 200;
+/** 일반 모드에서도 이동 중에는 이 간격으로만 다시 그린다(100~150ms 트레일링) */
+const MOVE_THROTTLE_MS = 120;
+
+/** 랜딩이 대시보드를 덮고 있거나 탭이 숨었으면 다시 그리지 않는다 */
+function isCanvasSuppressed(canvas: HTMLCanvasElement): boolean {
+  if (typeof document !== "undefined" && document.hidden) return true;
+  try {
+    return Boolean(canvas.closest('[data-landing-covered="true"]'));
+  } catch {
+    return false;
+  }
+}
 
 type Props = {
   mapRef: React.RefObject<MapRef | null>;
@@ -38,12 +50,17 @@ export default function AtmosphereGlow({ mapRef, mapLoaded, active = true, lite 
     }
 
     let raf = 0;
+    let trailing = 0;
     let disposed = false;
     let lastKey = "";
+    let lastRunAt = 0;
+    const moveIntervalMs = lite ? LITE_MOVE_INTERVAL_MS : MOVE_THROTTLE_MS;
 
     const render = () => {
       raf = 0;
       if (disposed) return;
+      if (isCanvasSuppressed(canvas)) return;
+      lastRunAt = performance.now();
       if (map.getZoom() > HIDE_ABOVE_ZOOM) {
         canvas.style.display = "none";
         lastKey = "";
@@ -73,36 +90,68 @@ export default function AtmosphereGlow({ mapRef, mapLoaded, active = true, lite 
         canvas.style.display = "none";
       }
     };
-    let lastRunAt = 0;
-    let trailing = 0;
-    const schedule = () => {
-      if (lite) {
-        const wait = LITE_MOVE_INTERVAL_MS - (performance.now() - lastRunAt);
-        if (wait > 0) {
-          if (!trailing) {
-            trailing = window.setTimeout(() => {
-              trailing = 0;
-              schedule();
-            }, wait);
-          }
-          return;
-        }
-        lastRunAt = performance.now();
-      }
+    const queueRender = () => {
       if (!raf) raf = requestAnimationFrame(render);
     };
+    /** immediate=true면 이동이 끝난 뒤 한 번 정밀하게 그린다 */
+    const schedule = (immediate: boolean) => {
+      if (disposed) return;
+      if (isCanvasSuppressed(canvas)) return;
+      if (immediate) {
+        if (trailing) {
+          window.clearTimeout(trailing);
+          trailing = 0;
+        }
+        queueRender();
+        return;
+      }
+      const wait = moveIntervalMs - (performance.now() - lastRunAt);
+      if (wait > 0) {
+        if (!trailing) {
+          trailing = window.setTimeout(() => {
+            trailing = 0;
+            queueRender();
+          }, wait);
+        }
+        return;
+      }
+      queueRender();
+    };
+    const onMove = () => schedule(false);
+    const onMoveEnd = () => schedule(true);
+    const onResize = () => schedule(true);
 
-    schedule();
-    map.on("move", schedule);
-    map.on("resize", schedule);
-    const timer = window.setInterval(schedule, REFRESH_MS);
+    schedule(true);
+    map.on("move", onMove);
+    map.on("moveend", onMoveEnd);
+    map.on("resize", onResize);
+    const timer = window.setInterval(() => schedule(true), REFRESH_MS);
+    const onVisibility = () => {
+      if (!document.hidden) schedule(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    // 랜딩 덮임이 풀리면 그 자리에서 한 번 그린다
+    const coveredRoot = canvas.closest("[data-landing-covered]");
+    const observer =
+      coveredRoot && typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            if (!isCanvasSuppressed(canvas)) schedule(true);
+          })
+        : null;
+    observer?.observe(coveredRoot as Node, {
+      attributes: true,
+      attributeFilter: ["data-landing-covered"],
+    });
     return () => {
       disposed = true;
-      map.off("move", schedule);
-      map.off("resize", schedule);
+      map.off("move", onMove);
+      map.off("moveend", onMoveEnd);
+      map.off("resize", onResize);
       window.clearInterval(timer);
       if (raf) cancelAnimationFrame(raf);
       if (trailing) window.clearTimeout(trailing);
+      document.removeEventListener("visibilitychange", onVisibility);
+      observer?.disconnect();
     };
   }, [mapRef, mapLoaded, active, lite]);
 

@@ -167,6 +167,12 @@ export function nightHeatRadiusPx(zoom: number): number {
 }
 /** 같은 식에서 뽑은 스타일 정지점. 지수 보간(밑 2)이 줌마다 2배 커지는 모양을 그대로 따른다. */
 export const HEAT_RADIUS_STOPS: readonly number[] = [0, 3, 4, 3, 5, Math.max(3, nightHeatRadiusPx(5)), 8, nightHeatRadiusPx(8), 10, 100];
+/**
+ * 히트맵(`night-places-heat`)은 지구 전역을 보는 저배율에서만 쓴다. 이 줌 이상에서는 레이어를 숨긴다.
+ * 히트맵은 점 하나하나를 번짐(블러) 패스로 그려 고배율에서 점이 커질수록 GPU 부담이 커진다.
+ * 그 위 구간의 도시 불빛은 점·도시 테두리·바탕지도 가로등 레이어가 이어받는다.
+ */
+export const NIGHT_HEAT_MAX_ZOOM = 5.5;
 
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
   {
