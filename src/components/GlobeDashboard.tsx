@@ -153,6 +153,7 @@ import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
 import { AssetFlashWatcher } from "@/components/globe/AssetFlashWatcher";
+import { MarketSessionFlashWatcher } from "@/components/globe/MarketSessionFlashWatcher";
 import { PhysicalAnomalyFlashWatcher } from "@/components/globe/PhysicalAnomalyFlashWatcher";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
 import { getAssetCardRequest, subscribeAssetCard } from "@/lib/assetCardFocus";
@@ -9187,6 +9188,8 @@ export function GlobeDashboard({
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <AssetFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
       ) : null}
+      {/* 글로벌 주요 증시 장 시작·장 마감 — 데스크톱은 황금 Flash, 모바일은 푸시·앱 안 기록 */}
+      {deferredHeavyReady ? <MarketSessionFlashWatcher enabled={!landingCurtainActive} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />

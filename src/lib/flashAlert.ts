@@ -41,7 +41,26 @@ import type { OfficialRecord } from "@/lib/officialRecords";
 import { normalizeSignalBaseline, type SignalBaseline } from "@/lib/signalBaseline";
 
 
-export type FlashAlertKind = "surge" | "drop" | "breaking" | "market_surge";
+export type FlashAlertKind = "surge" | "drop" | "breaking" | "market_surge" | "market_session";
+
+/**
+ * 글로벌 주요 증시 정규장 개장·마감 — 황금색(gold) Flash로 선다.
+ * 값은 `lib/marketSessionAlert`가 시장 시간대에서 계산해 그대로 넘긴다.
+ */
+export type MarketSessionFlashInfo = {
+  market: "us" | "kr" | "jp" | "uk" | "de" | "hk";
+  event: "market-open" | "market-close";
+  /** 시장 현지 날짜 YYYY-MM-DD */
+  dayKey: string;
+  /** 현지 시각 + 시간대 약어 — "09:30 ET" */
+  localTime: string;
+  headlineKo: string;
+  headlineEn: string;
+  detailKo: string;
+  detailEn: string;
+};
+
+const MARKET_SESSION_MARKET_IDS = new Set(["us", "kr", "jp", "uk", "de", "hk"]);
 
 /**
  * 속보의 성격 — «왜 이게 맨 위로 튀었나»의 절반이다.
@@ -98,6 +117,7 @@ export const FLASH_PULSE_MS: Record<FlashAlertKind, number> = {
   drop: 400,
   breaking: 460,
   market_surge: 400,
+  market_session: 400,
 };
 
 /**
@@ -109,6 +129,7 @@ export const FLASH_PULSES: Record<FlashAlertKind, number> = {
   drop: 3,
   breaking: 6,
   market_surge: 3,
+  market_session: 3,
 };
 
 /**
@@ -121,6 +142,7 @@ export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
   drop: 2,
   breaking: 1,
   market_surge: 2,
+  market_session: 1,
 };
 
 /**
@@ -130,6 +152,7 @@ export const FLASH_PRIORITY: Record<FlashAlertKind, number> = {
  *  - 거시 일정·결과·연결 시장 급변(`alert.macro`): 파랑
  *  - 원자재·달러·미 10년물 등 실물 시장 급변(`market_surge`): 보라(violet)
  *  - 국책·전략 인프라 대형 투자(`category: "capex"`): 금색(gold) — 호박빛 속보(breaking)와 구별된다
+ *  - 글로벌 주요 증시 장 시작·장 마감(`kind: "market_session"`): 같은 금색(gold) 계열의 황금 팝업
  *  - 1차 공시·FMS (`category: "filing"`): 시안(cyan, #22d3ee)
  *  - 교차 조건 경보 (`category: "rule"`): 하늘색(sky, #38bdf8) — 내가 세운 조건이 맞선 순간
  */
@@ -191,9 +214,11 @@ export function flashTone(alert: {
   category?: FlashNewsCategory | null;
   retroactive?: FlashRetroFollowup | null;
   physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
+  marketSession?: MarketSessionFlashInfo | null;
 }): FlashTone {
   if (alert.retroactive) return "followup";
   if (alert.physicalAnomaly) return "physical";
+  if (alert.kind === "market_session" || alert.marketSession) return "gold";
   if (alert.kind === "market_surge") return "violet";
   if (alert.category === "filing") return "cyan";
   if (alert.category === "rule") return "rule";
@@ -340,6 +365,11 @@ export type FlashAlert = {
    */
   marketSurge: FlashMarketSurge | null;
   /**
+   * 글로벌 주요 증시 장 시작·장 마감(`kind: "market_session"`) — 황금색(gold) 테두리·배지·글로우.
+   * 있으면 배너는 황금 배지와 장 시작/마감 문구만 적는다.
+   */
+  marketSession?: MarketSessionFlashInfo | null;
+  /**
    * 물리 신호 속보 — 있으면 테두리·배너가 연한 주황(orange-300)이 되고,
    * 문구는 «원인 미확인 · 물리 신호 급증» 사실 경계를 그대로 들고 다닌다.
    */
@@ -445,6 +475,8 @@ export type FlashAlertInput = {
   macro?: FlashMacroBanner | null;
   /** 실물 시장 급변 — 있으면 보라색(violet) 테두리·배너 */
   marketSurge?: FlashMarketSurge | null;
+  /** 글로벌 주요 증시 장 시작·장 마감 — 있으면 황금색(gold) 테두리·배지·글로우 */
+  marketSession?: MarketSessionFlashInfo | null;
   /** 물리 신호 속보 — 있으면 연한 주황(orange-300) 테두리·배너, 영속 중복 차단 */
   physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
   /** 1차 공시·FMS A4 원문 레코드 — 있으면 누를 때 A4 창을 먼저 띄운다 */
@@ -677,6 +709,29 @@ function normalizeRetro(
   };
 }
 
+function normalizeMarketSession(
+  info: MarketSessionFlashInfo | null | undefined,
+): MarketSessionFlashInfo | null {
+  if (!info) return null;
+  if (!MARKET_SESSION_MARKET_IDS.has(info.market)) return null;
+  if (info.event !== "market-open" && info.event !== "market-close") return null;
+  const headlineKo = info.headlineKo?.trim() || "";
+  const headlineEn = info.headlineEn?.trim() || headlineKo;
+  const localTime = info.localTime?.trim() || "";
+  const dayKey = info.dayKey?.trim() || "";
+  if (!headlineKo || !localTime || !dayKey) return null;
+  return {
+    market: info.market,
+    event: info.event,
+    dayKey,
+    localTime,
+    headlineKo,
+    headlineEn,
+    detailKo: info.detailKo?.trim() || "",
+    detailEn: info.detailEn?.trim() || info.detailKo?.trim() || "",
+  };
+}
+
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
   const text = input.text?.trim() || null;
@@ -690,6 +745,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     market: normalizeMarket(input.market),
     macro: normalizeMacro(input.macro),
     marketSurge: normalizeMarketSurge(input.marketSurge),
+    marketSession: normalizeMarketSession(input.marketSession),
     physicalAnomaly: normalizePhysical(input.physicalAnomaly),
     officialRecord: input.officialRecord ?? null,
     lat: coord(input.lat),
@@ -767,7 +823,8 @@ export function pushFlashAlert(input: FlashAlertInput, now: number = Date.now())
   if (!isRetro && !physical && hasRecentEventAlert(alert, now)) return null;
   let next = state;
 
-  if (alert.kind === "breaking" || alert.kind === "market_surge") {
+  // 시장 세션(장 시작·마감)은 화면 테두리와 함께 위쪽 황금 배너도 세운다
+  if (alert.kind === "breaking" || alert.kind === "market_surge" || alert.kind === "market_session") {
     const current = state.banner;
     const sameStory =
       !isRetro &&
