@@ -1050,6 +1050,8 @@ main[data-ui-lang="en"]
   .hero-breaking-confirmed,
   .hero-breaking-unverified,
   .hero-open-cta-arrow,
+  .breaking-feed-pulse,
+  .breaking-feed-pulse [data-breaking-feed-unread],
   .neptun-threat-marker--flying .neptun-threat-marker__ring,
   .animate-pulse,
   .animate-ping {
@@ -1560,13 +1562,46 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   overflow: hidden; /* 시트 셸은 스크롤 안 함 — 본문 .intel-scroll-y만 */
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-  border-top: 1px solid rgba(125, 211, 252, 0.16);
-  background: rgba(5, 11, 20, 0.94);
+  /* 지구본 지형 위에서도 묻히지 않는 불투명 다크 바탕 + 선명한 윗선 (slate-950/95 · slate-700/80) */
+  border-top: 1px solid rgba(51, 65, 85, 0.8);
+  background: rgba(2, 6, 14, 0.95);
   box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.45);
   transition:
     transform 0.38s cubic-bezier(0.32, 0, 0.17, 1),
     visibility 0.38s step-end,
     background-color 0.35s ease;
+}
+
+/* 하단 「속보 피드」 — 새 속보가 도착하면 바 테두리와 안읽음 배지가 0.6초만 짧게 점멸한 뒤 조용히 쌓인다 */
+@keyframes breaking-feed-pulse-keyframes {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+    border-color: rgb(51 65 85 / 0.8);
+  }
+  35% {
+    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.55), 0 0 18px rgba(248, 113, 113, 0.45);
+    border-color: rgb(248, 113, 113);
+  }
+}
+
+@keyframes breaking-feed-badge-pulse-keyframes {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.18);
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.75);
+  }
+}
+
+.breaking-feed-pulse {
+  animation: breaking-feed-pulse-keyframes 0.6s ease-out 1;
+}
+
+.breaking-feed-pulse [data-breaking-feed-unread] {
+  animation: breaking-feed-badge-pulse-keyframes 0.6s ease-out 1;
 }
 
 /** 밝은 지형(주간 위성·사막·설원) 위 — 흰 글자가 비치지 않게 거의 불투명 짙은 바탕으로 전환 */

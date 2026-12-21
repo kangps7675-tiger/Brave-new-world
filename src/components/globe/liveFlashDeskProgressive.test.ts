@@ -2,13 +2,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
-import { DESK_INITIAL_ROWS } from "@/lib/liveDesk/progressiveRows";
 import type { StackItem } from "@/lib/incidentStack/build";
 
 /**
- * 부팅 로딩이 걷히는 프레임에 카드가 한꺼번에 서면 지구본이 몇 초 멈춘다.
- * 첫 커밋은 앞쪽 몇 장만 그리고 나머지는 프레임을 넘겨 이어 그린다 —
- * 여기서는 첫 렌더가 정말 그만큼만 그리는지, 남은 장수를 알리는지 본다.
+ * 우측 창은 「시그널 데스크」다 — 일반 속보 기사 목록은 하단 「속보 피드」로 내려갔고,
+ * 우측 첫 탭에는 시그널 보드·트리거·CRINK·1차 원문만 선다.
+ * (예측시장 탭의 연동 카드 목록만 예전처럼 프레임을 넘겨 이어 그린다.)
  */
 
 const now = Date.now();
@@ -42,22 +41,25 @@ function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
 
-describe("LiveFlashDesk · 첫 화면 이어 그리기", () => {
-  it("목록이 길어도 첫 렌더는 앞쪽 몇 장만 그린다", () => {
+describe("시그널 데스크 · 첫 화면", () => {
+  it("일반 속보 기사 카드 목록을 그리지 않는다 — 하단 「속보 피드」로 옮겼다", () => {
     const html = render(60);
-    expect(count(html, "data-flash-card")).toBe(DESK_INITIAL_ROWS);
-    expect(html).toContain("data-desk-more");
-    expect(html).toContain(`${60 - DESK_INITIAL_ROWS} more coming in`);
-  });
-
-  it("묶음 머리글 숫자는 화면에 선 장수가 아니라 전체 장수를 적는다", () => {
-    const html = render(60);
-    expect(count(html, ">60<")).toBeGreaterThan(0);
-  });
-
-  it("목록이 짧으면 남은 장수 줄을 그리지 않는다", () => {
-    const html = render(3);
-    expect(count(html, "data-flash-card")).toBe(3);
+    expect(count(html, "data-flash-card")).toBe(0);
     expect(html).not.toContain("data-desk-more");
+    expect(html).not.toContain("more coming in");
+    expect(html).not.toContain("Strait of Hormuz closed after tanker seizure");
+  });
+
+  it("첫 탭에는 시그널 보드와 1차 원문(PRIMARY RECORD)이 선다", () => {
+    const html = render(60);
+    expect(html).toContain("data-flash-signal-board");
+    expect(html).toContain("PRIMARY RECORD");
+    expect(html).toContain("data-desk-signal-tabs");
+  });
+
+  it("SIGNAL DESK 머리말에 건수를 적는다", () => {
+    const html = render(3);
+    expect(html).toContain("SIGNAL DESK");
+    expect(html).toContain('data-desk-total="true">3');
   });
 });

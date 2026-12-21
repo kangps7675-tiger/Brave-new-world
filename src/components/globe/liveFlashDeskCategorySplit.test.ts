@@ -204,43 +204,43 @@ describe("속보수신함 · 카테고리 탭", () => {
     expect(html).not.toContain("Ukraine and Russia hold peace talks in Istanbul");
   });
 
-  it("전체에서는 확실한 급보(에너지·거시·통상·안보)가 모두 보인다", () => {
+  it("전체 카테고리는 모든 급보를 세고, 일반 기사 목록은 시그널 데스크에서 빠진다", () => {
     const html = desk();
-    expect(html).toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
-    expect(html).toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
-    expect(html).toContain("US imposes export controls on advanced AI chips, effective Dec 31");
-    expect(html).toContain("NATO invokes Article 4 after drone incursion");
-    expect(html).toContain("Merchant vessel attacked off Aden");
-  });
-
-  it("안보·전보 카테고리 — 속보 뉴스 묶음과 피격·전술 전보 묶음이 함께 선다(#1034 녹임)", () => {
-    const html = desk({ initialFlashCategory: "field" });
-    expect(html).toContain('data-desk-cat-tab="security"');
-    expect(html).toContain('data-flash-bucket="news"');
-    expect(html).toContain('data-flash-bucket="field"');
-    expect(html).toContain("NATO invokes Article 4 after drone incursion");
-    expect(html).toContain("Drone struck the airport, fire reported");
-    expect(html).toContain("Explosions reported in Kharkiv");
-    expect(html).toContain("Merchant vessel attacked off Aden");
-    expect(html).toContain("Thermal anomaly at a refinery");
+    // 기사 카드 목록은 하단 「속보 피드」로 옮겼다 — 우측은 시그널 보드가 먼저다
+    expect(html).toContain("data-flash-signal-board");
+    expect(html).not.toContain("data-flash-card");
     expect(html).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
     expect(html).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
+    expect(html).not.toContain("US imposes export controls on advanced AI chips, effective Dec 31");
+    expect(html).not.toContain("Merchant vessel attacked off Aden");
+    // NATO 4조 보도는 일반 기사 카드가 아니라 회색지대·동맹 조항 시그널 줄로만 남는다
+    expect(html).toContain("data-flash-greyzone-signals");
+    expect(html).toContain("data-flash-greyzone-badge");
   });
 
-  it("거시·국채 탭은 거시 급보만, 에너지·해운 탭은 에너지 급보만 보여 준다", () => {
+  it("안보·전보 카테고리 — 속보 뉴스·피격·전술 전보를 합쳐 5건으로 센다", () => {
+    const html = desk({ initialFlashCategory: "field" });
+    expect(html).toContain('data-desk-cat-tab="security"');
+    expect(attr(html, "security", "data-desk-cat-count")).toBe("5");
+    expect(html).toMatch(/data-desk-cat-tab="security"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-desk-cat-tab="security"/);
+    expect(html).not.toContain("data-flash-bucket");
+    expect(html).not.toContain("data-flash-card");
+  });
+
+  it("거시·국채·에너지·해운·통상·제재 탭은 각 급보 건수를 따로 세고 선택한 탭이 켜진다", () => {
     const macro = desk({ initialSignalCategory: "macro" });
-    expect(macro).toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
+    expect(attr(macro, "macro", "data-desk-cat-count")).toBe("1");
+    expect(macro).toContain('data-desk-cat-tab="macro"');
+    expect(macro).not.toContain("data-flash-card");
     expect(macro).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
-    expect(macro).not.toContain("US imposes export controls on advanced AI chips, effective Dec 31");
-    expect(macro).not.toContain("Drone struck the airport, fire reported");
 
     const energy = desk({ initialSignalCategory: "energy" });
-    expect(energy).toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    expect(attr(energy, "energy", "data-desk-cat-count")).toBe("1");
     expect(energy).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
 
     const trade = desk({ initialSignalCategory: "trade" });
-    expect(trade).toContain("US imposes export controls on advanced AI chips, effective Dec 31");
-    expect(trade).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    expect(attr(trade, "trade", "data-desk-cat-count")).toBe("1");
+    expect(trade).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
   });
 
   it("영어 화면에서는 카테고리 탭 이름이 영어로 나오고 한글이 섞이지 않는다", () => {

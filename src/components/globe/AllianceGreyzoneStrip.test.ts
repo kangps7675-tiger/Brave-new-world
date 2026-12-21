@@ -243,10 +243,11 @@ describe("속보 배너·수신함 카드 — 회색지대·동맹 조약 전용
     expect(html).toContain("영공·드론 회색지대 신호");
     expect(html).toContain("선행 협의·폐쇄");
     expect(html).toContain("^VIX");
-    expect(html).toContain("data-flash-featured-original");
+    expect(html).toContain("data-flash-greyzone-signals");
+    expect(html).toContain("data-flash-greyzone-source");
     expect(html).toContain("참고 심볼 · 투자 권유 아님");
 
-    // 두 건 이상이면 목록 카드에도 같은 배지·칩·심볼 줄이 붙는다
+    // 시그널 데스크는 기사 카드 목록을 하단 속보 피드로 내리고, 회색지대 신호는 시그널 줄로 따로 단다
     const newer: StackItem = {
       id: "other-card",
       source: "rss",

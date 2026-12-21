@@ -41,7 +41,7 @@ describe("속보 데스크의 층위", () => {
 
   it("접힌 데스크 단추도 같은 패널 층이다 — 게이트 창 위로 떠서 가리지 않는다", () => {
     const start = src.indexOf("if (minimized && item)");
-    const end = src.indexOf("const flashGroups", start);
+    const end = src.indexOf("const marketGroups", start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const block = src.slice(start, end);

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
 import type { StackItem } from "@/lib/incidentStack/build";
+import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
 
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
@@ -16,12 +17,30 @@ const items: StackItem[] = Array.from({ length: 3 }, (_, i) => ({
   at: now - i * 60_000,
   title: `Fig strait closed after tanker seizure item ${i}`,
   sourceLabel: "Telegram",
+  feedTopic: "defense",
 }));
 
-function desk(): string {
+const links = new Map<string, NewsMarketLink>([
+  [
+    "figma-item-1",
+    {
+      itemId: "figma-item-1",
+      marketId: "figma-market",
+      question: "Strait closed by Dec 31?",
+      url: "https://polymarket.com/event/figma-market",
+      probability: 0.42,
+      change24h: 0.05,
+      topic: "maritime",
+      matched: ["strait"],
+      entity: "subject",
+    },
+  ],
+]);
+
+function desk(props: { lang?: "ko" | "en"; initialTab?: "flash" | "market" } = {}): string {
   return renderToStaticMarkup(
     createElement(LiveFlashDesk, {
-      lang: "ko",
+      lang: props.lang ?? "ko",
       items,
       shipIds: new Set<string>(),
       selectedId: null,
@@ -29,21 +48,24 @@ function desk(): string {
       onClose: () => undefined,
       onBackToInbox: () => undefined,
       onGoToLocation: () => undefined,
+      marketLinks: links,
+      initialTab: props.initialTab,
     }),
   );
 }
 
 /**
- * Figma 「오른쪽 패널 개선안」 — 기본 색 한 벌(#02040a/#0f172a/#1e293b/#334155),
- * 판정 신호색(확인 #34d399 · 유력 #f59e0b · 단독 보도 #ef4444 · 자료 없음 #64748b),
- * 「지금 가장 중요」 카드와 「새 소식」 목록을 고정한다.
+ * 우측 창은 「시그널 데스크」(SIGNAL DESK) — 옛 Figma 「오른쪽 패널 개선안」의 색 한 벌
+ * (#02040a/#0f172a/#1e293b/#334155)과 판정 신호색은 유지하되, 일반 속보 기사 목록은
+ * 하단 「속보 피드」로 내려가고 우측에는 시그널 보드·트리거·CRINK·1차 원문만 남긴다.
  */
-describe("Figma 시안 · 오른쪽 패널", () => {
-  it("머리말은 실시간 속보와 건수만 적는다", () => {
+describe("시그널 데스크 · 오른쪽 패널", () => {
+  it("머리말은 시그널 데스크와 건수만 적는다", () => {
     const html = desk();
-    expect(html).toContain("실시간 속보");
+    expect(html).toContain("시그널 데스크");
     expect(html).toContain('data-desk-total="true">3');
     expect(html).toContain("건");
+    expect(desk({ lang: "en" })).toContain("SIGNAL DESK");
   });
 
   it("판정 막대는 Figma 신호색 네 가지로 확인·유력·단독 보도·자료 없음을 적는다", () => {
@@ -59,37 +81,36 @@ describe("Figma 시안 · 오른쪽 패널", () => {
     expect(html).toContain("자료 없음");
   });
 
-  it("탭은 속보·인물·예측시장·보고서함 네 칸이다", () => {
+  it("탭은 시그널·인물·예측시장·보고서함 네 칸이다", () => {
     const html = desk();
-    expect(html).toContain("<span>속보</span>");
+    expect(html).toContain("<span>시그널</span>");
     expect(html).toContain("<span>인물</span>");
     expect(html).toContain("<span>예측시장</span>");
     expect(html).toContain("<span>보고서함</span>");
   });
 
-  it("맨 위에 「지금 가장 중요」 카드가 올린 표면(#1e293b) 위에 서고, 같은 사건을 목록에 두 번 그리지 않는다", () => {
+  it("시그널 탭에는 시그널 보드·1차 원문만 남기고, 일반 기사 카드·「지금 가장 중요」·원문 피드를 그리지 않는다", () => {
     const html = desk();
-    expect(html).toContain("data-flash-featured");
-    expect(html).toContain("지금 가장 중요");
-    expect(html).toContain("background:#1e293b");
-    expect(html).toContain("data-flash-featured-locate");
-    expect(html).toContain("위치로 가기 →");
-    expect(html).toContain("data-flash-featured-open");
-    expect(html).toContain("보고서함에서 보기 →");
-    // 가장 중요한 한 건은 카드로 한 번만
-    expect(html.split("Fig strait closed after tanker seizure item 0").length - 1).toBe(1);
-    expect(html.split("Fig strait closed after tanker seizure item 1").length - 1).toBe(1);
-    expect(html).toContain("data-flash-latest-label");
-    expect(html).toContain("속보 · 원문 피드");
+    expect(html).toContain("data-flash-signal-board");
+    expect(html).toContain("PRIMARY RECORD");
+    expect(html).not.toContain("data-flash-featured");
+    expect(html).not.toContain("지금 가장 중요");
+    expect(html).not.toContain("data-flash-latest-label");
+    expect(html).not.toContain("속보 · 원문 피드");
+    // 기사 목록은 하단 「속보 피드」로 갔다
+    expect(html).not.toContain("Fig strait closed after tanker seizure item 0");
+    expect(html).not.toContain("data-flash-card");
   });
 
-  it("목록 행은 UTC 시각과 출처를 따로 적고, 세로 구분선은 1px #334155 계열이다", () => {
-    const html = desk();
-    expect(html).toContain("UTC ·");
+  it("예측시장 탭의 연동 카드 목록은 시각과 출처를 따로 적고, 세로 구분선은 1px #334155 계열이다", () => {
+    const html = desk({ initialTab: "market" });
+    expect(html).toContain("data-flash-card");
+    expect(html).toMatch(/\d{2}:\d{2}/);
     expect(html).toContain("Telegram");
+    expect(html).toContain("data-polymarket-news-badge");
     const src = read("./LiveFlashDesk.tsx");
-    expect(src).toContain("const TERM_ROW = \"rgba(51,65,85,0.7)\"");
-    expect(src).toContain("const TERM_RAISED = \"#1e293b\"");
+    expect(src).toContain('const TERM_ROW = "rgba(51,65,85,0.7)"');
+    expect(src).toContain('const TERM_RAISED = "#1e293b"');
   });
 });
 
