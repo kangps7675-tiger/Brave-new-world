@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { LanguagePickButtons } from "@/components/LanguagePickButtons";
+import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";
 import { brandName } from "@/lib/brand";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import { holdLandingSound } from "@/lib/landingSoundGate";
@@ -487,8 +488,13 @@ function useLandingScrollStage(
  *
  * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 피그마 시안의 풀스크린 360° 지구본 히어로다.
  * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
- * 터미널 상·하단 바(로고 · BETA · ● TERMINAL READY, 영상 소리 토글, 한/영 입장 버튼,
- * 스크롤 힌트)만 얹는다.
+ * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·표어, 정중앙 C안 위성 궤도 크레스트(2026-12-21,
+ * `VerdictGlobeEmblemSymbol` 44~48px + 컴팩트 워드마크), 우 ● TERMINAL READY. 하단은
+ * 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트.
+ * 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)라 좌우 폭이 달라도 크레스트가
+ * 정확히 화면 한가운데에 선다. 중앙 블록은 `pointer-events-none`이고, 768~1023px에서는
+ * 표어와 `ACCESS / 01`을 감춰 중앙과 겹치지 않게 한다. 768px 미만 컴팩트 게이트에는
+ * 56px 심볼만 얹는다.
  * 히어로는 `sticky`로 뒤에 고정되고, 아래 커튼 본문(z-10)이 스크롤에 맞춰 위로 덮어 온다.
  * 커튼이 덮이면 스크롤 텍스트 필(선언문)과 고정 카드 스택(01→04)이 이어지고,
  * 그 아래에 기존 4개 섹션(SEC 01 ~ SEC 04)이 그대로 있다.
@@ -569,7 +575,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   }, [getLoopAudio, videoSoundOn]);
 
   if (isCompactViewport) {
-    // 768px 미만 모바일 — 기존 흐름 그대로
+    // 768px 미만 모바일 — 기존 흐름에 C안 크레스트 심볼만 얹는다
     return (
       <div
         ref={dialogRef}
@@ -581,15 +587,19 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         data-language-gate="compact"
       >
         <div className="landing-terminal-panel my-auto w-full max-w-md rounded-2xl border border-amber-400/25 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
-          <p className="flex items-center justify-center gap-2 text-meta font-medium tracking-[0.28em] text-amber-200/65">
-            <span>{brandName(lang)}</span>
-            <span
-              className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200"
-              data-landing-beta-badge
-            >
-              BETA
-            </span>
-          </p>
+          {/* 모바일 게이트에도 C안 크레스트 심볼을 얹는다 — 390px 패널 안에서 잘리지 않는 56px */}
+          <div className="flex flex-col items-center" data-landing-emblem="compact">
+            <VerdictGlobeEmblemSymbol variant="compact" className="h-14 w-14 shrink-0" />
+            <p className="mt-2.5 flex items-center justify-center gap-2 text-meta font-medium tracking-[0.28em] text-amber-200/65">
+              <span>{brandName(lang)}</span>
+              <span
+                className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200"
+                data-landing-beta-badge
+              >
+                BETA
+              </span>
+            </p>
+          </div>
           <h1
             id="lang-gate-title"
             className="mt-3 text-center text-xl font-semibold text-slate-50 sm:text-2xl"
@@ -655,26 +665,12 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
           {/* 스크롤 진행에 맞춰 지구본을 어둡게 덮는 막 (opacity만 바뀐다) */}
           <div className="landing-terminal-hero-shade pointer-events-none absolute inset-0" aria-hidden="true" />
 
-          {/* 상단 터미널 바 — 로고 · BETA · 터미널 상태 */}
-          <header className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-2.5 backdrop-blur-sm sm:px-7">
+          {/* 상단 터미널 바 — 좌: BETA·표어 / 정중앙: C안 위성 궤도 크레스트 / 우: 터미널 상태 */}
+          <header
+            className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-white/10 bg-[#02040a]/40 px-4 py-1.5 backdrop-blur-sm sm:px-7"
+            data-landing-topbar
+          >
             <div className="flex min-w-0 items-center gap-2.5">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-5 w-5 shrink-0 text-amber-300"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18M12 3c2.8 2.6 4.2 5.6 4.2 9s-1.4 6.4-4.2 9c-2.8-2.6-4.2-5.6-4.2-9S9.2 5.6 12 3Z" />
-              </svg>
-              <h1
-                id="lang-gate-title"
-                className="truncate text-[15px] font-semibold tracking-tight text-white"
-              >
-                {brandName(lang)}
-              </h1>
               <span
                 className="inline-flex shrink-0 items-center border border-amber-300/60 bg-amber-300/10 px-1.5 py-[2px] font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200"
                 title="베타 버전 · Beta"
@@ -682,18 +678,46 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               >
                 BETA
               </span>
-              <span className="hidden h-3 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
-              <span className="hidden truncate font-mono text-micro uppercase tracking-[0.2em] text-white/50 sm:inline">
+              <span className="hidden h-3 w-px bg-white/15 lg:inline-block" aria-hidden="true" />
+              <span className="hidden truncate font-mono text-micro uppercase tracking-[0.2em] text-white/50 lg:inline">
                 GEOPOLITICAL INTELLIGENCE
               </span>
             </div>
-            <p className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-micro uppercase tracking-[0.16em] text-white/70">
+
+            {/* 상단 바 정중앙 — pointer-events-none이라 좌·우 요소와 겹쳐도 누름을 막지 않는다 */}
+            <div
+              className="pointer-events-none flex select-none items-center justify-center gap-2 sm:gap-2.5"
+              data-landing-emblem="topbar"
+            >
+              <VerdictGlobeEmblemSymbol
+                variant="compact"
+                className="h-11 w-11 shrink-0 lg:h-12 lg:w-12"
+              />
+              <div className="flex min-w-0 flex-col justify-center">
+                <h1
+                  id="lang-gate-title"
+                  className="whitespace-nowrap text-body font-extrabold uppercase leading-none tracking-[0.2em] text-white"
+                >
+                  {brandName(lang)}
+                </h1>
+                <span className="relative mt-1.5 block h-1 w-full" aria-hidden="true">
+                  <span className="absolute inset-x-0 top-0 h-px bg-white/40" />
+                  <span className="absolute left-[16%] top-0 h-1 w-px bg-amber-400/90" />
+                  <span className="absolute right-[16%] top-0 h-1 w-px bg-amber-400/90" />
+                </span>
+                <span className="mt-1 whitespace-nowrap font-mono text-micro font-semibold uppercase leading-none tracking-[0.32em] text-amber-300/90">
+                  FACT TERMINAL
+                </span>
+              </div>
+            </div>
+
+            <p className="flex shrink-0 items-center justify-end gap-2 whitespace-nowrap font-mono text-micro uppercase tracking-[0.16em] text-white/70">
               <span className="inline-flex items-center gap-1.5 text-amber-200/90">
                 <span className="inline-flex h-1.5 w-1.5 rounded-full bg-amber-300" aria-hidden="true" />
                 TERMINAL READY
               </span>
-              <span className="text-white/25" aria-hidden="true">|</span>
-              <span className="tabular-nums text-amber-300/90">ACCESS / 01</span>
+              <span className="hidden text-white/25 lg:inline" aria-hidden="true">|</span>
+              <span className="hidden tabular-nums text-amber-300/90 lg:inline">ACCESS / 01</span>
             </p>
           </header>
 

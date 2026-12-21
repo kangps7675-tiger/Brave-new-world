@@ -194,6 +194,48 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).not.toContain("soundOnRef");
   });
 
+  it("히어로 상단 바 정중앙에 C안 위성 궤도 크레스트를 3단 그리드로 얹는다", () => {
+    const html = renderGate();
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    // 3단 그리드: 왼쪽 · 가운데(auto) 크레스트 · 오른쪽 — 좌우 폭이 달라도 정확히 중앙이다
+    expect(header).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
+    // 정중앙 블록은 누름을 막지 않는다
+    expect(header).toMatch(/class="pointer-events-none[^"]*"[^>]*data-landing-emblem="topbar"/);
+    // 크레스트 = 심볼(compact SVG) + 컴팩트 워드마크(H1) + 괘선 + FACT TERMINAL
+    const emblemStart = header.indexOf('data-landing-emblem="topbar"');
+    const emblemBlock = header.slice(emblemStart);
+    expect(emblemStart).toBeGreaterThan(-1);
+    expect(emblemBlock).toContain('data-vg-emblem-symbol="compact"');
+    expect(emblemBlock).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
+    expect(emblemBlock).toContain("FACT TERMINAL");
+    expect(emblemBlock).toContain("uppercase");
+    // 좌(BETA·표어) → 중앙(크레스트) → 우(터미널 상태) 순서
+    expect(emblemStart).toBeGreaterThan(header.indexOf("data-landing-beta-badge"));
+    expect(emblemStart).toBeGreaterThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
+    expect(emblemStart).toBeLessThan(header.indexOf("TERMINAL READY"));
+    expect(emblemStart).toBeLessThan(header.indexOf("ACCESS / 01"));
+    // 상단 바를 과하게 키우지 않는다 — 세로 여백은 py-1.5
+    expect(header).toContain("py-1.5");
+    // 좁은 폭(768px)에서 표어·ACCESS 표기는 lg부터 보여 정중앙과 겹치지 않는다
+    expect(header).toMatch(/class="hidden truncate font-mono[^"]*lg:inline"/);
+    expect(header).toMatch(/class="hidden tabular-nums[^"]*lg:inline"/);
+  });
+
+  it("390px 모바일(컴팩트 게이트)에도 C안 크레스트 심볼을 잘리지 않는 크기로 얹는다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const compactBranch = src.slice(
+      src.indexOf("if (isCompactViewport) {"),
+      src.indexOf('data-language-gate="hero"'),
+    );
+    expect(compactBranch).toContain('data-landing-emblem="compact"');
+    expect(compactBranch).toContain("<VerdictGlobeEmblemSymbol");
+    expect(compactBranch).toContain('variant="compact"');
+    expect(compactBranch).toContain("h-14 w-14");
+    expect(src).toContain(
+      'import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";',
+    );
+  });
+
   it("히어로 상단 바에 베타 버전임을 한눈에 보이게 명시한다", () => {
     const html = renderGate();
     const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
