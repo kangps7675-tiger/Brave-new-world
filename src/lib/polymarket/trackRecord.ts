@@ -483,3 +483,39 @@ export function heldShareText(tally: TrackTally, lang: LabelLanguage): string | 
   const pct = Math.round(share * 100);
   return lang === "en" ? `${pct}% kept half or more` : `${pct}%가 절반 이상 남음`;
 }
+
+/** 비율을 말하기 전에 필요한 최소 채점 수 — 표본이 모자라면 「실측 누적 중」으로 둔다 */
+export const TRACK_MIN_DECIDED_FOR_SHARE = 5;
+
+/** 0건·표본 부족일 때 화면이 쓰는 정직한 문구 — 비율을 지어내지 않는다 */
+export function trackRecordCollectingText(total: number, lang: LabelLanguage): string {
+  const n = Number.isFinite(total) ? Math.max(0, Math.round(total)) : 0;
+  return lang === "en"
+    ? `Collecting live measurements (${n} recorded · awaiting scoring)`
+    : `실측 누적 중 (${n}건 기록 · 채점 대기)`;
+}
+
+/**
+ * 모바일 카드의 한 줄 요약.
+ * 기록이 없거나 채점이 모자라면 적중률(비율)을 말하지 않고 「실측 누적 중」으로 둔다.
+ * 표본이 찬 뒤에는 분모(판정 건수)를 숨기지 않는 tallyText와 유지 비율을 함께 적는다.
+ */
+export function trackRecordHeadline(
+  tally: TrackTally,
+  lang: LabelLanguage,
+): { collecting: boolean; text: string } {
+  if (tally.total === 0) return { collecting: true, text: trackRecordCollectingText(0, lang) };
+  if (tally.decided === 0) return { collecting: true, text: trackRecordCollectingText(tally.total, lang) };
+  if (tally.decided < TRACK_MIN_DECIDED_FOR_SHARE) {
+    const en = lang === "en";
+    return {
+      collecting: true,
+      text: en
+        ? `Collecting live measurements (${tally.total} recorded · ${tally.decided} judged · under ${TRACK_MIN_DECIDED_FOR_SHARE} sample, no rate shown)`
+        : `실측 누적 중 (${tally.total}건 기록 · 채점 ${tally.decided}건 · 표본 ${TRACK_MIN_DECIDED_FOR_SHARE}건 미만이라 비율 미표시)`,
+    };
+  }
+  const share = heldShareText(tally, lang);
+  const head = tallyText(tally, lang);
+  return { collecting: false, text: share ? `${head} · ${share}` : head };
+}

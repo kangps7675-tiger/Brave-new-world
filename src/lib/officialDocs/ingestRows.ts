@@ -2,8 +2,11 @@ import feedsJson from "@/data/officialFeeds.json";
 import listPagesJson from "@/data/officialListPages.json";
 import { ISSUERS } from "@/data/officialDocs";
 import { parseOfficialFeed, worthKeeping, type DocCandidate } from "@/lib/officialDocs/feed";
+import { weightOf } from "@/lib/officialDocs/classify";
 import { agencyDocVerdict } from "@/lib/officialDocs/macroAgencies";
 import { parseFederalRegister } from "@/lib/officialDocs/federalRegister";
+import { congressBillListUrl, parseCongressBills } from "@/lib/officialDocs/congressBills";
+import { securityRelevant } from "@/lib/officialDocs/feedRelevance";
 import { parseListPage } from "@/lib/officialDocs/listPages";
 import { rareTagsOf } from "@/lib/news/eventScenarios";
 import { applyCommandSourceRules } from "@/lib/officialDocs/commandFeeds";
@@ -15,15 +18,21 @@ import { applyCommandSourceRules } from "@/lib/officialDocs/commandFeeds";
 
 const MAX_NEW_PER_FEED = 60;
 
-/** page = RSS가 없어 목록 페이지를 직접 읽는 곳(listPages.ts) */
+/**
+ * page = RSS가 없어 목록 페이지를 직접 읽는 곳(listPages.ts)
+ * filter = 일반 피드에서 국방·외교·안보·제재·통상·거시와 닿는 항목만 남긴다(feedRelevance.ts),
+ *          military-ops = 작전·전개·타격 등만, dod-contracts = 일일 방산 계약 공고만,
+ *          public-briefings = 대변인 브리핑·성명 (commandFeeds.ts)
+ * kind = 조사 보고서·브리핑처럼 피드 전체의 문서 종류를 고정한다
+ */
 export type OfficialDocFeedSource = {
   issuerId: string;
   url: string;
   label: string;
   page?: boolean;
-  format?: "federal-register";
-  /** military-ops = 작전·전개·타격 등만, dod-contracts = 일일 방산 계약 공고만, public-briefings = 대변인 브리핑·성명 (commandFeeds.ts) */
-  filter?: "military-ops" | "dod-contracts" | "public-briefings";
+  format?: "federal-register" | "congress-bill";
+  filter?: "security" | "military-ops" | "dod-contracts" | "public-briefings";
+  kind?: "report" | "briefing";
   /** 문서에 발행 기관 이름이 없을 때 채울 이름(예: govdelivery로 배포되는 해안경비대 소식) */
   agency?: string;
 };
@@ -42,6 +51,19 @@ export function officialFeedSources(): OfficialDocFeedSource[] {
     for (const f of issuer.feeds) if (f.url) add({ issuerId: issuer.id, url: f.url, label: f.label });
   }
   return out;
+}
+
+/**
+ * 미 의회 본회의 법안 소스. 열쇠(CONGRESS_API_KEY)가 있는 실행에서만 수집원에 넣는다.
+ * 주소에는 열쇠가 없고, 워커가 요청 직전에 `congressApiRequestUrl`로 붙인다.
+ */
+export function congressBillSource(): OfficialDocFeedSource {
+  return {
+    issuerId: "us",
+    url: congressBillListUrl(),
+    label: "미 의회 본회의 법안(congress.gov · 주요 법안)",
+    format: "congress-bill",
+  };
 }
 
 export type OfficialDocFeedWriteRow = {
@@ -85,7 +107,7 @@ function withAgencyMeta(candidate: DocCandidate): DocCandidate {
   };
 }
 
-/** 응답 본문 → 후보. 소스 종류(RSS·목록 페이지·연방관보 JSON)에 맞는 읽기 함수를 고른다. */
+/** 응답 본문 → 후보. 소스 종류(RSS·목록 페이지·연방관보·의회 법안 JSON)에 맞는 읽기 함수를 고른다. */
 export function candidatesOfBody(body: string, source: OfficialDocFeedSource): DocCandidate[] {
   if (source.format === "federal-register") {
     try {
@@ -94,14 +116,38 @@ export function candidatesOfBody(body: string, source: OfficialDocFeedSource): D
       return [];
     }
   }
+  if (source.format === "congress-bill") {
+    try {
+      return parseCongressBills(JSON.parse(body), source.issuerId);
+    } catch {
+      return [];
+    }
+  }
   const parsed = source.page ? parseListPage(body, source.url, source.issuerId) : parseOfficialFeed(body, source.issuerId, source.url);
   return parsed.map(withAgencyMeta);
+}
+
+/**
+ * 관련성 필터와 고정 문서 종류를 적용한다.
+ * 필터를 건 피드에서는 이미 국방·외교·안보·제재·통상·거시로 거른 것만 남으므로,
+ * 분류기가 보도자료·발언으로 떨어뜨린 항목도 성명과 같은 무게로 둔다(연방관보와 같은 규칙).
+ */
+export function appliedSourceRules(parsed: DocCandidate[], source: OfficialDocFeedSource): DocCandidate[] {
+  let out = parsed;
+  if (source.filter === "security") out = out.filter((c) => securityRelevant(c.title, c.summary));
+  if (source.kind) out = out.map((c) => ({ ...c, kind: source.kind!, weight: weightOf(source.kind!) }));
+  else if (source.filter === "security") {
+    out = out.map((c) =>
+      c.kind === "press-release" || c.kind === "remarks" ? { ...c, kind: "statement" as const, weight: weightOf("statement" as const) } : c,
+    );
+  }
+  return out;
 }
 
 /** 피드 XML → 저장할 행 (테스트용으로 export) */
 export async function rowsFromOfficialFeed(xml: string, source: OfficialDocFeedSource): Promise<OfficialDocFeedWriteRow[]> {
   const rows: OfficialDocFeedWriteRow[] = [];
-  const parsed = candidatesOfBody(xml, source);
+  const parsed = appliedSourceRules(candidatesOfBody(xml, source), source);
   const gated = applyCommandSourceRules(parsed, source);
   const candidates: DocCandidate[] = gated.filter(worthKeeping);
   for (const c of candidates.slice(0, MAX_NEW_PER_FEED)) {

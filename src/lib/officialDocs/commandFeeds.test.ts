@@ -19,7 +19,7 @@ import {
 type FeedRow = { issuerId: string; url: string; label: string; filter?: string; agency?: string; format?: string };
 
 const feeds = feedsJson as FeedRow[];
-const FILTERS = new Set(["military-ops", "dod-contracts", "public-briefings"]);
+const FILTERS = new Set(["security", "military-ops", "dod-contracts", "public-briefings"]);
 const candidate = (title: string, summary = ""): DocCandidate => ({
   issuerId: "us",
   title,

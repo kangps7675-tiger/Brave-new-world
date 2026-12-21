@@ -20,10 +20,13 @@ import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
 import { PolymarketOrderbookDrawer, usePolymarketHistory } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
+import { useKalshiHistory } from "@/components/globe/kalshi/useKalshiHistory";
 import { kalshiEvidenceLabel } from "@/lib/kalshi/evidence";
+import { COMMODITY_OVERLAY_CONFIGS, openCommodityOverlay } from "@/lib/commodityPolymarketOverlay";
 import { formatProbabilityPercent } from "@/lib/polymarket/format";
 import { MobileSparkline } from "@/components/mobile/MobileSparkline";
 import { MobileStockDetail } from "@/components/mobile/MobileStockDetail";
+import { MobileTrackRecordLive } from "@/components/mobile/MobileTrackRecord";
 
 /** 워치리스트 스트립은 사건 탭과 같은 청크를 나눠 쓴다 — 폰 첫 번들에 레이더·시세를 얹지 않는다 */
 const TraderWatchlistStrip = dynamic(
@@ -401,6 +404,9 @@ function MobileKalshiRow({
           ? `$${(market.volume24h / 1000).toFixed(1).replace(/\.0$/, "")}k`
           : `$${Math.round(market.volume24h)}`;
   const question = market.question || market.eventTitle;
+  // Kalshi 공개 캔들 30일 실제 체결 종가 — 2점 미만이면 MobileSparkline이 「차트 대기」로 둔다
+  const history = useKalshiHistory(market.ticker, "1m", market.seriesTicker);
+  const sparkValues = history.points.map((point) => point.p);
   return (
     <li
       data-mobile-kalshi={market.ticker}
@@ -424,10 +430,11 @@ function MobileKalshiRow({
             </span>
           ) : null}
           <MobileSparkline
-            values={[]}
+            values={sparkValues}
             width={48}
             height={16}
             waitingLabel={en ? "chart pending" : "차트 대기"}
+            ariaLabel={en ? `${question} 30-day Yes probability sparkline` : `${question} 30일 Yes 확률 스파크라인`}
           />
         </span>
         <span className="mt-1 block truncate font-mono text-micro leading-snug text-cv-termMuted">
@@ -937,6 +944,44 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
             </p>
           </div>
         ) : null}
+      </section>
+
+      {/* ── 선행 적중 기록 — 데스크톱 예측시장 패널의 Track Record를 폰에서도 한눈에 ── */}
+      <div className="mt-2" data-mobile-market-track-record-host>
+        <MobileTrackRecordLive lang={lang} />
+      </div>
+
+      {/* ── 원자재 × 폴리마켓 겹침 차트 — 누를 때만 두 시계열을 불러온다(부팅 호출 0) ── */}
+      <section
+        className="mt-2 overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg"
+        data-mobile-commodity-overlay-links
+        aria-label={en ? "Commodity and Polymarket overlay chart" : "원자재 × 폴리마켓 상관 차트"}
+      >
+        <div className="flex items-baseline gap-2 bg-cv-termPanel px-2.5 py-1.5">
+          <h3 className={`min-w-0 truncate ${DESK_LABEL}`}>
+            {en ? "Commodity × Polymarket overlay" : "원자재 × 폴리마켓 상관 차트"}
+          </h3>
+          <span className={`${DESK_NUM} ml-auto shrink-0 text-micro text-cv-termMuted`}>Yahoo · Polymarket</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5 border-t border-cv-termLine/60 px-2.5 py-2">
+          {COMMODITY_OVERLAY_CONFIGS.map((config) => (
+            <button
+              key={config.symbol}
+              type="button"
+              onClick={() => openCommodityOverlay(config.symbol)}
+              data-mobile-commodity-overlay-open={config.symbol}
+              className="min-h-[44px] shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2.5 font-mono text-micro leading-none text-cv-termText transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none"
+              aria-label={en ? `Open ${config.name.en} and Polymarket overlay chart` : `${config.name.ko} · 폴리마켓 상관 차트 열기`}
+            >
+              {en ? config.name.en : config.name.ko}
+            </button>
+          ))}
+        </div>
+        <p className="border-t border-cv-termLine/60 px-2.5 py-1.5 font-mono text-micro leading-snug text-cv-termMuted">
+          {en
+            ? "Tap a pair to load its Yahoo daily closes and the linked Polymarket probability together. No request until tapped."
+            : "누르면 원자재 일봉 종가와 연결된 Polymarket 확률을 그때만 같이 불러옵니다."}
+        </p>
       </section>
 
       {/* ── 전체 시장 심볼 — 검색·그룹으로 93개를 훑고, 누르면 종목 상세(차트·재무제표) ── */}

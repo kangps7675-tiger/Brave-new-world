@@ -9,6 +9,8 @@ export type IngestEnv = {
   BROWSER?: Fetcher;
   /** NASA FIRMS map key ??set via `wrangler secret put NASA_FIRMS_API_KEY` */
   NASA_FIRMS_API_KEY?: string;
+  /** 미 의회 API(api.congress.gov) 열쇠 — 공식 문서 수집의 의회 법안(/v3/bill)에만 쓴다. 없으면 법안 수집만 건너뛴다 */
+  CONGRESS_API_KEY?: string;
   FIRMS_MAP_KEY?: string;
   /**
    * ?ë HTTP ?¸ë¦¬ê±°ì© bearer ?í¬ë¦?

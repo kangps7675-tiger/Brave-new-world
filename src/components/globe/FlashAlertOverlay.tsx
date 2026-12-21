@@ -175,6 +175,11 @@ export function activateFlashBanner(
     dismissFlashBanner(alert.id);
     return;
   }
+  // 글로벌 증시 장 시작·장 마감 — 이동할 좌표도, 열 사건 파일도 없다. 배너만 내린다.
+  if (alert.marketSession) {
+    dismissFlashBanner(alert.id);
+    return;
+  }
   if (alert.lat != null && alert.lng != null) handlers.onFlyTo?.(alert.lat, alert.lng);
   // 속보 배너는 지도로 가는 것과 함께 그 속보의 양피지 사건 파일을 바로 연다.
   // 실물 시장 급변인데 값이 비어(정규화에서 버려져) 일반 속보처럼 남은 건은 열지 않는다.
@@ -338,7 +343,7 @@ export function FlashAlertOverlay({
     if (banner.physicalAnomaly) {
       return buildBreakingMarketChipsForSymbols(banner.physicalAnomaly.relatedAssets, tickers ?? [], 4);
     }
-    if (banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive) return [];
+    if (banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive || banner.marketSession) return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
     // 금색 국책투자 배너 — 동일 산업군 참고 상장사 칩에 시세를 붙인다(투자 권유 아님)
     if (flashTone(banner) === "gold") {
@@ -524,13 +529,15 @@ export function BreakingFlashBanner({
   const surge = alert.marketSurge ?? null;
   /** 물리 신호 — 연한 주황(orange-300) 배너, 문구는 «원인 미확인 · 물리 신호 급증» */
   const physical = alert.physicalAnomaly ?? null;
+  /** 글로벌 증시 장 시작·장 마감 — 황금색(gold) 테두리·배지·글로우, 누를 것이 없다 */
+  const session = alert.marketSession ?? null;
   const surgeHasOverlay = surge ? assetHasOverlayChart(surge.symbol) : false;
   const assetInsight = surge ? buildAssetFlashInsight(surge, en ? "en" : "ko") : null;
   /** 보통 속보는 좌표가 없어도 누르면 양피지 사건 파일이 열린다 */
   const ruleAlert = alert.category === "rule";
-  const opensDossier = !surge && !macro && !physical && alert.kind !== "market_surge" && !ruleAlert; 
+  const opensDossier = !surge && !macro && !physical && !session && alert.kind !== "market_surge" && !ruleAlert; 
   /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
-  const gold = !surge && !macro && flashTone(alert) === "gold";
+  const gold = !surge && !macro && !session && flashTone(alert) === "gold";
   /** 금색 국책투자 배너의 동일 산업군 참고 상장사·대표 거점 */
   const capex = gold ? capexContextFor(alert.title, alert.text) : null;
   /** 긴급공시·무기수출 — 시안(cyan) 테두리·배지. 누르면 A4 원문 창(또는 원문·도크) */
@@ -824,8 +831,44 @@ export function BreakingFlashBanner({
     </>
   ) : null;
 
+  /**
+   * 글로벌 증시 장 시작·장 마감 — 황금 배지와 두 줄(제목·거래소). 누를 것이 없다.
+   * 숫자나 전망을 지어내지 않고, 정해진 시각과 거래소 이름만 적는다.
+   */
+  const sessionBody = session ? (
+    <span data-flash-market-session-body={session.event}>
+      <span className="mt-0.5 flex items-start gap-2">
+        <span
+          className="min-w-0 flex-1 block font-sans text-body font-bold leading-[1.3] text-[#fef3c7]"
+          data-flash-market-session-headline
+        >
+          {en ? session.headlineEn : session.headlineKo}
+        </span>
+      </span>
+      <span className="mt-1 flex items-start gap-1">
+        <span
+          aria-hidden
+          className="mt-[1px] shrink-0 bg-yellow-400/15 px-1 font-mono text-micro font-extrabold leading-[1.35] text-yellow-300"
+        >
+          {session.event === "market-open" ? (en ? "OPEN" : "개장") : en ? "CLOSE" : "마감"}
+        </span>
+        <span
+          className="min-w-0 flex-1 font-sans text-micro font-medium leading-snug text-cv-text2"
+          data-flash-market-session-detail
+        >
+          {en ? session.detailEn : session.detailKo}
+        </span>
+      </span>
+      <span className="mt-1 block font-mono text-micro leading-none text-cv-text3">
+        {en ? "Local exchange time" : "거래소 현지 시각"} · {session.localTime}
+      </span>
+    </span>
+  ) : null;
+
   const body = physical ? (
     physicalBody
+  ) : session ? (
+    sessionBody
   ) : surge ? (
     <>
       <span className="mt-0.5 flex items-center gap-2">
@@ -1051,7 +1094,7 @@ export function BreakingFlashBanner({
                   ? "rounded-[2px] border border-emerald-400/60 border-l-4 border-l-[#34d399] bg-cv-termBg/95 shadow-[0_0_28px_rgba(52,211,153,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
                   : "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg/95 shadow-[0_0_28px_rgba(239,68,68,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
                 : "rounded-[2px] border border-cyan-400/65 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_0_28px_rgba(34,211,238,0.24),0_12px_32px_rgba(0,0,0,0.55)]"
-            : gold
+            : gold || session
             ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
             : `border border-l-4 ${
                 surge
@@ -1072,7 +1115,7 @@ export function BreakingFlashBanner({
             ? "border border-cyan-400/60 bg-cyan-400/10 text-cyan-300"
             : ruleAlert
               ? "border border-sky-400/60 bg-sky-400/10 text-sky-300"
-              : gold
+              : gold || session
               ? "rounded-[2px] border border-yellow-400/70 bg-yellow-400/15 text-yellow-300"
               : surge
                 ? "bg-[#a855f7] text-[#160a2a]"
@@ -1081,9 +1124,10 @@ export function BreakingFlashBanner({
                   : "bg-cv-danger text-cv-bg"
         }`}
         data-breaking-flash-badge
-        data-flash-badge-tone={retro ? "followup" : physical ? "physical" : gold ? "gold" : undefined}
+        data-flash-badge-tone={retro ? "followup" : physical ? "physical" : gold || session ? "gold" : undefined}
+        data-flash-market-session={session ? `${session.market}:${session.event}` : undefined}
       >
-        <LineIcon name={retro ? "clock" : gold ? "trend" : "bolt"} size={14} />
+        <LineIcon name={retro ? "clock" : session ? "clock" : gold ? "trend" : "bolt"} size={14} />
         {retro
           ? RETRO_COPY.badge[en ? "en" : "ko"]
           : physical
@@ -1098,6 +1142,14 @@ export function BreakingFlashBanner({
             ? en
               ? "MY RULE"
               : "내 조건"
+            : session
+            ? session.event === "market-open"
+              ? en
+                ? "MARKET OPEN"
+                : "장 시작"
+              : en
+                ? "MARKET CLOSE"
+                : "장 마감"
             : gold
             ? en
               ? "STRATEGIC CAPEX"

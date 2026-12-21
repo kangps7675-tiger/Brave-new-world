@@ -25,6 +25,8 @@ const KIND_EN: Record<string, string> = {
   factsheet: "Fact sheet",
   readout: "Readout",
   statement: "Statement",
+  report: "Report",
+  briefing: "Briefing",
 };
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { officialFeedSources, rowsFromOfficialFeed } from "./ingestRows";
+import { appliedSourceRules, candidatesOfBody, officialFeedSources, rowsFromOfficialFeed } from "./ingestRows";
+import { isValidIssuerId } from "@/data/officialDocs";
 
 const RSS = `<rss><channel>
 <item><title>Joint Statement on the Strait of Hormuz</title><link>https://example.gov/a</link><pubDate>Wed, 11 Nov 2026 10:00:00 GMT</pubDate><description>Ministers discussed Hormuz shipping.</description></item>
@@ -60,7 +61,7 @@ describe("officialDocsIngest", () => {
       expect(source.url).toMatch(/^https?:\/\//);
       expect(() => new URL(source.url)).not.toThrow();
       expect(source.label.trim().length).toBeGreaterThan(0);
-      expect(source.issuerId).toMatch(/^[a-z]{2}$|^(nato|eu|un|iaea|imo)$/);
+      expect(isValidIssuerId(source.issuerId), source.label).toBe(true);
     }
     // 기존 피드 중 http 인 곳(크렘린·중국 국방부)은 사이트가 https 로 안 열린다. 새로 넣은 곳은 https 만 쓴다.
     const added = officialFeedSources().filter((s) => s.url.includes("press.un.org") || s.url.includes("imo.org"));
@@ -78,5 +79,31 @@ describe("officialDocsIngest", () => {
     const sc = rows.find((r) => r.url === "https://press.un.org/en/2026/sc16524.doc.htm");
     expect(sc?.issuer_id).toBe("un");
     expect(sc?.published_at).toBe("2026-12-03");
+  });
+
+  it("filter를 건 피드는 관련 항목만 남기고 보도자료도 성명과 같은 무게로 둔다", async () => {
+    const xml = `<rss><channel>
+<item><title>Council adopts new sanctions package against Russia</title><link>https://example.eu/a</link><pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate></item>
+<item><title>Weekly canteen menu for staff</title><link>https://example.eu/b</link><pubDate>Thu, 17 Dec 2026 11:00:00 GMT</pubDate></item>
+</channel></rss>`;
+    const source = { issuerId: "eu", url: "https://example.eu/rss", label: "테스트", filter: "security" as const };
+    const rows = await rowsFromOfficialFeed(xml, source);
+    expect(rows.map((r) => r.url)).toEqual(["https://example.eu/a"]);
+    expect(rows[0].kind).toBe("statement");
+    expect(rows[0].weight).toBe("unilateral");
+  });
+
+  it("kind를 고정한 피드는 조사 보고서·브리핑으로 분류한다", async () => {
+    const xml = `<rss><channel>
+<item><title>Defence budget outlook 2027</title><link>https://example.org/reports/1</link><pubDate>Thu, 17 Dec 2026 10:00:00 GMT</pubDate></item>
+<item><title>Weekly canteen menu for staff</title><link>https://example.org/reports/2</link><pubDate>Thu, 17 Dec 2026 11:00:00 GMT</pubDate></item>
+</channel></rss>`;
+    const report = { issuerId: "oecd", url: "https://example.org/rss", label: "보고서", filter: "security" as const, kind: "report" as const };
+    const rows = await rowsFromOfficialFeed(xml, report);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].kind).toBe("report");
+    const parsed = candidatesOfBody(xml, { issuerId: "gb", url: "https://example.org/rss", label: "브리핑" });
+    expect(parsed).toHaveLength(2);
+    expect(appliedSourceRules(parsed, { issuerId: "gb", url: "https://example.org/rss", label: "브리핑", kind: "briefing" })[0].kind).toBe("briefing");
   });
 });

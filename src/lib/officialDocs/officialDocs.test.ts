@@ -18,6 +18,11 @@ describe("공식 문서 종류·무게", () => {
     expect(classifyDocKind("Treaty on the Prohibition of Nuclear Weapons enters into force")).toBe("treaty");
     expect(classifyDocKind("Secretary General's press conference")).toBe("remarks");
     expect(classifyDocKind("Weekly update")).toBe("press-release");
+    expect(classifyDocKind("Research briefing: Defence spending in Europe")).toBe("briefing");
+    expect(classifyDocKind("Library briefing paper: Sanctions and Russia")).toBe("briefing");
+    expect(classifyDocKind("BIS working paper: Inflation and tariffs")).toBe("report");
+    expect(classifyDocKind("GAO report to Congress on defence acquisitions")).toBe("report");
+    expect(classifyDocKind("Daily Press Briefing by the Office of the Spokesperson")).toBe("remarks");
     expect(weightOf("joint-statement")).toBe("agreed");
     expect(weightOf("factsheet")).toBe("unilateral");
     expect(weightOf("remarks")).toBe("remarks");

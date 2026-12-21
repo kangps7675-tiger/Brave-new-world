@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  LANDING_LOOP_AUDIO_FALLBACK_SRC,
   LANDING_LOOP_AUDIO_SRC,
   LANDING_LOOP_DEFAULT_GAIN,
   LANDING_LOOP_DURATION_SEC,
@@ -125,7 +126,7 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
   const sources: FakeBufferSource[] = [];
   const gains: FakeGainNode[] = [];
 
-  let decodeResult: "ok" | "fail" = "ok";
+  let decodeResult: "ok" | "fail" | "failFlac" = "ok";
   const ctx = {
     state: "suspended" as AudioContextState,
     currentTime: 0,
@@ -195,34 +196,49 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
       return Promise.resolve();
     },
     decodeAudioData(
+      this: unknown,
       _data: ArrayBuffer,
       ok?: (b: AudioBuffer) => void,
       fail?: (e: Error) => void,
     ): Promise<AudioBuffer> | undefined {
+      // 실제 브라우저의 WebIDL과 같다 — ctx를 this로 묶지 않고 뽑아 쓴 함수를 그대로 부르면
+      // "TypeError: Illegal invocation"이 난다 (2026-12-21 실브라우저에서 확인한 그대로)
+      if (this !== (ctx as unknown)) {
+        throw new TypeError(
+          "Failed to execute 'decodeAudioData' on 'BaseAudioContext': Illegal invocation",
+        );
+      }
       ctx.decodeCalls += 1;
+      // fetch mock이 첫 바이트에 코덱 표시를 넣는다: 1=FLAC, 2=WAV
+      const codecMark = new Uint8Array(_data)[0];
+      const shouldFail =
+        decodeResult === "fail" || (decodeResult === "failFlac" && codecMark === 1);
       if (options.decodeStyle === "callback") {
         // 예전 Safari — Promise 없이 콜백만 부른다
         queueMicrotask(() => {
-          if (decodeResult === "ok") ok?.(buffer as unknown as AudioBuffer);
+          if (!shouldFail) ok?.(buffer as unknown as AudioBuffer);
           else fail?.(new Error("decode"));
         });
         return undefined;
       }
-      if (decodeResult === "ok") return Promise.resolve(buffer as unknown as AudioBuffer);
+      if (!shouldFail) return Promise.resolve(buffer as unknown as AudioBuffer);
       return Promise.reject(new Error("decode"));
     },
   };
 
   let fetchResult: "ok" | "fail" = "ok";
   type FetchImpl = (input: string, init?: RequestInit) => Promise<Response>;
-  const fetchMock = vi.fn<FetchImpl>(async () => {
+  const fetchMock = vi.fn<FetchImpl>(async (input) => {
     if (fetchResult === "fail") {
       return { ok: false, status: 503, arrayBuffer: async () => new ArrayBuffer(0) } as Response;
     }
+    const data = new ArrayBuffer(16);
+    // 첫 바이트로 어느 코덱 후보를 받았는지 표시한다 (1=FLAC, 2=WAV)
+    new Uint8Array(data)[0] = String(input).endsWith(".wav") ? 2 : 1;
     return {
       ok: true,
       status: 200,
-      arrayBuffer: async () => new ArrayBuffer(16),
+      arrayBuffer: async () => data.slice(0),
     } as unknown as Response;
   });
 
@@ -243,7 +259,7 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
     setFetchResult(result: "ok" | "fail") {
       fetchResult = result;
     },
-    setDecodeResult(result: "ok" | "fail") {
+    setDecodeResult(result: "ok" | "fail" | "failFlac") {
       decodeResult = result;
     },
   };
@@ -397,6 +413,57 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(LANDING_VIDEO_VOLUME).toBe(0.4);
   });
 
+  it("회귀: decodeAudioData를 ctx에 묶어 부른다 — this를 잃으면 실브라우저에서 Illegal invocation이 난다", async () => {
+    const env = makeEnv();
+    const audio = makeAudio(env);
+    expect(await audio.enable()).toBe(true);
+    expect(audio.playing).toBe(true);
+    // 뽑아 쓴 메서드를 그대로 부르면 실제 브라우저처럼 죽는다 — 래퍼는 ctx를 this로 넘겨야 한다
+    const unbound = env.ctx.decodeAudioData;
+    expect(() => unbound(new ArrayBuffer(8))).toThrow(/Illegal invocation/);
+    // 소스도 `decode(`로 뽑아 부르지 않고 ctx에 묶어 부른다
+    const src = read("src/lib/landingLoopAudio.ts");
+    expect(src).toContain("decode.call(ctx, data, ok, fail)");
+  });
+
+  it("FLAC 디코드가 실패하는 브라우저에서는 WAV 폴백을 받아 같은 표본 루프로 재생한다", async () => {
+    const env = makeEnv();
+    env.setDecodeResult("failFlac");
+    const audio = makeAudio(env);
+    expect(await audio.enable()).toBe(true);
+    expect(audio.enabled).toBe(true);
+    expect(audio.playing).toBe(true);
+    expect(env.fetch.mock.calls.map((call) => call[0])).toEqual([
+      LANDING_LOOP_AUDIO_SRC,
+      LANDING_LOOP_AUDIO_FALLBACK_SRC,
+    ]);
+    expect(env.ctx.decodeCalls).toBe(2);
+    const source = env.sources[0]!;
+    expect(source.loop).toBe(true);
+    expect(source.loopEnd).toBe(LANDING_LOOP_DURATION_SEC);
+    expect(env.gains[0]!.gain.value).toBe(LANDING_LOOP_DEFAULT_GAIN);
+  });
+
+  it("폴백 WAV는 FLAC과 같은 48kHz·스테레오·16bit PCM 720,000표본(15.000초)이다", () => {
+    expect(LANDING_LOOP_AUDIO_FALLBACK_SRC).toBe("/media/landing-globe-360-loop.wav");
+    const file = `public${LANDING_LOOP_AUDIO_FALLBACK_SRC}`;
+    expect(existsSync(file)).toBe(true);
+    const buf = readFileSync(file);
+    expect(buf.subarray(0, 4).toString("latin1")).toBe("RIFF");
+    expect(buf.subarray(8, 12).toString("latin1")).toBe("WAVE");
+    const fmtAt = buf.indexOf("fmt ");
+    expect(fmtAt).toBeGreaterThanOrEqual(0);
+    expect(buf.readUInt16LE(fmtAt + 8)).toBe(1); // PCM
+    expect(buf.readUInt16LE(fmtAt + 10)).toBe(2); // 스테레오
+    expect(buf.readUInt32LE(fmtAt + 12)).toBe(LANDING_LOOP_SAMPLE_RATE);
+    expect(buf.readUInt16LE(fmtAt + 22)).toBe(16);
+    const dataAt = buf.indexOf("data");
+    expect(dataAt).toBeGreaterThan(fmtAt);
+    // 표본 프레임 수 = data 바이트 / (채널 2 × 2바이트)
+    expect(buf.readUInt32LE(dataAt + 4)).toBe(LANDING_LOOP_SAMPLE_COUNT * 4);
+    expect(buf.length).toBeLessThan(3.5 * 1024 * 1024);
+  });
+
   it("기본 음량은 0.4이고 호출자가 넘긴 gain을 쓴다", async () => {
     const env = makeEnv();
     const audio = makeAudio(env, LANDING_VIDEO_VOLUME);
@@ -544,6 +611,9 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(src).toContain("source.loopEnd = buffer.duration;");
     expect(src).toContain("createBufferSource()");
     expect(src).toContain("decodeAudioData");
+    expect(src).toContain("decode.call(ctx, data, ok, fail)");
+    expect(src).toContain("LANDING_LOOP_AUDIO_FALLBACK_SRC");
+    expect(src).toContain("for (const src of LANDING_LOOP_AUDIO_SOURCES)");
     expect(src).toContain("ctx.resume()");
     expect(src).toContain("ctx.suspend()");
     expect(src).toContain("ctx.close()");

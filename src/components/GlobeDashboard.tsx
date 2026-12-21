@@ -153,6 +153,7 @@ import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
 import { AssetFlashWatcher } from "@/components/globe/AssetFlashWatcher";
+import { MarketSessionFlashWatcher } from "@/components/globe/MarketSessionFlashWatcher";
 import { PhysicalAnomalyFlashWatcher } from "@/components/globe/PhysicalAnomalyFlashWatcher";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
 import { getAssetCardRequest, subscribeAssetCard } from "@/lib/assetCardFocus";
@@ -9187,6 +9188,8 @@ export function GlobeDashboard({
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <AssetFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
       ) : null}
+      {/* 글로벌 주요 증시 장 시작·장 마감 — 데스크톱은 황금 Flash, 모바일은 푸시·앱 안 기록 */}
+      {deferredHeavyReady ? <MarketSessionFlashWatcher enabled={!landingCurtainActive} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
@@ -9199,7 +9202,10 @@ export function GlobeDashboard({
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <ConditionalAlertsWatcher enabled={!landingCurtainActive} markets={bannerMarkets} />
       ) : null}
-      {desktopHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}
+      {/* 원자재 × 폴리마켓 겹침 차트 창 — 데스크톱·모바일 모두 호스트를 둔다.
+          포커스(openCommodityOverlay)가 서기 전에는 null이고 API도 부르지 않는다.
+          모바일 증시 탭의 「원자재 × 폴리마켓 상관 차트」 칩이 이 창을 연다. */}
+      {deferredHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}
       {/*
         왼쪽 독 「예측시장」 칸이 여닫는 시장 보드 — 독 바로 오른쪽(4.5rem: 왼쪽 아이콘 도크 6px + 58px을 가리지 않는 자리)에서
         화면 높이 가운데에 선다. 「오늘 시장이 움직인 사안」·호가창·「선물 · 옵션 · 환율 · 방산주식」·M2·유동성·매크로 데스크를
