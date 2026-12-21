@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { VolFuturesContrastView } from "./VolFuturesContrastPanel";
 import {
   buildPhysicalSignalPresence,
@@ -171,6 +171,11 @@ describe("옵션 변동성 ↔ 선물 괴리 · 물리 신호 대조 카드", ()
   });
 
   it("장 상태 배지 — 주말이어도 선물이 거래 중이면 휴장으로 뭉개지 않고 15m 지연으로 적는다", () => {
+    // 장 상태 배지는 실제 시계(Date.now)로 마지막 체결 경과를 재므로 기준 시각을 고정한다.
+    // (고정하지 않으면 이 테스트는 quoteTime 00:40Z로부터 3시간 뒤에 저절로 깨지는 시한폭탄이었다)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T00:50:00.000Z"));
+    try {
     const trading = [
       ticker("^OVX", 6.4, { marketState: "CLOSED", exchangeDataDelayedBy: 15, quoteTime: "2026-12-18T21:00:00.000Z" }),
       ticker("CL=F", 0.3, { marketState: "REGULAR", exchangeDataDelayedBy: 15, quoteTime: "2026-12-21T00:40:00.000Z" }),
@@ -187,6 +192,9 @@ describe("옵션 변동성 ↔ 선물 괴리 · 물리 신호 대조 카드", ()
     expect(html).toContain('data-quote-status="delayed"');
     expect(html).toContain("15m 지연");
     expect(html).toContain("휴장 · 12/19 06:00");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("장 상태 메타가 없는 시세에는 배지를 그리지 않는다", () => {
