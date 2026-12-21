@@ -15,6 +15,7 @@ import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPa
 import { FlowFactPanel } from "@/components/globe/markets/FlowFactPanel";
 import { HistoricalReactionSummary } from "@/components/globe/markets/HistoricalReactionSummary";
 import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
+import { commodityOverlayConfig, openCommodityOverlay } from "@/lib/commodityPolymarketOverlay";
 import { zc } from "@/lib/uiStack";
 
 /**
@@ -47,6 +48,9 @@ export function MobileStockDetail({
   const tone = row ? tickerChangeTone(row.changePercent) : "flat";
   const status = row ? quoteStatusOf(row) : null;
   const statusText = quoteStatusLabel(status, lang);
+  // WTI·브렌트·금·달러 인덱스·미 10년물은 연결된 Polymarket 확률과 겹침 차트를 열 수 있다
+  // (누를 때만 /api/commodity-overlay를 부른다)
+  const overlayConfig = commodityOverlayConfig(symbol);
 
   return (
     <section
@@ -130,6 +134,29 @@ export function MobileStockDetail({
             </p>
           )}
         </div>
+
+        {overlayConfig ? (
+          <button
+            type="button"
+            onClick={() => openCommodityOverlay(overlayConfig.symbol)}
+            data-mobile-stock-overlay-open={overlayConfig.symbol}
+            className="mt-2 flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2.5 py-2 text-left transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none"
+          >
+            <span className="min-w-0">
+              <span className="block font-mono text-micro font-bold uppercase tracking-[0.1em] text-cv-amberText">
+                {en ? "Commodity × Polymarket overlay" : "원자재 × 폴리마켓 상관 차트"}
+              </span>
+              <span className="mt-0.5 block truncate font-mono text-micro leading-snug text-cv-termMuted">
+                {en
+                  ? `${overlayConfig.name.en} daily closes + linked Polymarket probability`
+                  : `${overlayConfig.name.ko} 일봉 종가 + 연결된 Polymarket ${overlayConfig.polymarket.label.ko}`}
+              </span>
+            </span>
+            <span aria-hidden className="shrink-0 font-mono text-caption text-cv-termMuted">
+              ›
+            </span>
+          </button>
+        ) : null}
 
         {/* ③ SEC EDGAR 재무제표 · 더보기 · 8-K/Form 4 · 기업 뉴스 */}
         <div className="mt-2" data-mobile-stock-detail-sec>
