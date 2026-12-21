@@ -7065,7 +7065,11 @@ export function GlobeDashboard({
       const ko = labelLanguage !== "en";
       const point = options.point !== undefined ? options.point : resolveNewsCoords(article);
       const built = stackItemFromNewsItem(article, ko, point ?? undefined);
-      if (!built) return;
+      if (!built) {
+        // 시간·제목이 없어 사건 파일을 만들 수 없는 기사 — 눌렀는데 아무 일도 없으면 안 된다. 원문이라도 새 탭으로 연다
+        openExternalUrl(article.link);
+        return;
+      }
       dismissLayerPanel(true);
       setIntelSheetOpen(false);
       setSelected(null);
@@ -8576,7 +8580,11 @@ export function GlobeDashboard({
           onFlyToMap={handleIntelFlyTo}
           onOpenNewsInsight={handleOpenNewsInsight}
           onOpenNewsDossier={openNewsDossier}
-          onOpenFeedStackItem={(item) => selectDeskItem(item.id)}
+          onOpenFeedStackItem={(item) => {
+            // 사건 파일은 화면을 덮는 창이다 — 시트를 먼저 접어 창이 시트 뒤에 갈지 않게 한다
+            setIntelSheetOpen(false);
+            selectDeskItem(item.id);
+          }}
           showTelegram={isConflictViewer}
           telegramAlerts={telegramAlerts}
           telegramLive={telegramLive}

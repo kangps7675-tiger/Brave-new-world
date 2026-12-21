@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { openExternalUrl } from "@/lib/externalLinkGuard";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { flashVerdictLabel, flashVerdictTitle } from "@/lib/news/flashVerdict";
 import {
   createContext,
@@ -2779,35 +2780,72 @@ function BreakingFeedRow({
       </span>
     </>
   );
+  // 원문 주소는 안전한 http(s)만 — 스크립트 스킴·빈 주소는 링크를 만들지 않는다
+  const originalUrl = safeHttpUrl(entry.url);
   const dossierItem = entry.newsItem && onOpenNewsDossier ? entry.newsItem : null;
   const stackItem = entry.stackItem && onOpenFeedStackItem ? entry.stackItem : null;
+  const hasDossier = Boolean(dossierItem || stackItem);
+  const openDossier = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (dossierItem) onOpenNewsDossier?.(dossierItem);
+    else if (stackItem) onOpenFeedStackItem?.(stackItem);
+  };
+  // 행을 누르면 원문 기사를 새 탭으로 연다. 예전에는 사건 파일 버튼이 행 전체를 덮어
+  // 원문 주소로 갈 길이 없었고, 수신함 필터에 걸린 기사는 시트만 닫히고 아무것도 열리지 않았다.
+  const main = originalUrl ? (
+    <a
+      href={originalUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => event.stopPropagation()}
+      title={lang === "en" ? "Open original article in a new tab" : "새 탭에서 원문 기사 열기"}
+      className={rowClass}
+      data-breaking-feed-original-link
+    >
+      {body}
+    </a>
+  ) : hasDossier ? (
+    <button
+      type="button"
+      onClick={openDossier}
+      title={lang === "en" ? "Open the case file" : "양피지 사건 파일 열기"}
+      className={rowClass}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className={rowClass}>{body}</div>
+  );
   return (
     <li data-breaking-feed-row={entry.kind}>
-      {dossierItem ? (
-        <button
-          type="button"
-          onClick={() => onOpenNewsDossier?.(dossierItem)}
-          title={lang === "en" ? "Open the case file" : "양피지 사건 파일 열기"}
-          className={rowClass}
-        >
-          {body}
-        </button>
-      ) : stackItem ? (
-        <button
-          type="button"
-          onClick={() => onOpenFeedStackItem?.(stackItem)}
-          title={lang === "en" ? "Open the case file" : "양피지 사건 파일 열기"}
-          className={rowClass}
-        >
-          {body}
-        </button>
-      ) : entry.url ? (
-        <a href={entry.url} target="_blank" rel="noopener noreferrer" className={rowClass}>
-          {body}
-        </a>
-      ) : (
-        <div className={rowClass}>{body}</div>
-      )}
+      {main}
+      {originalUrl || hasDossier ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1.5 pl-[calc(0.75rem+3.1rem+4.4rem+1rem)] text-micro">
+          {originalUrl ? (
+            <a
+              href={originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => event.stopPropagation()}
+              data-breaking-feed-open-original
+              className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+            >
+              {lang === "en" ? "Open original ↗" : "원문 열기 ↗"}
+            </a>
+          ) : null}
+          {hasDossier ? (
+            <button
+              type="button"
+              onClick={openDossier}
+              data-breaking-feed-open-dossier
+              className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+            >
+              {lang === "en" ? "Case file" : "사건 파일"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -2922,7 +2960,7 @@ function MarketMacroNewsPanel({
   );
 }
 
-function NewsRow({
+export function NewsRow({
   item,
   tier3,
   economyMode,
@@ -2991,6 +3029,8 @@ function NewsRow({
   const showEconomyFly = Boolean(economyFly && onFlyToMap);
   const showConflictFly = Boolean(!economyMode && onFlyToTheater);
   const showInsight = Boolean(onOpenNewsInsight);
+  // 원문 링크는 안전한 http(s)만 — 스크립트 스킴·빈 주소는 링크를 만들지 않는다
+  const safeLink = safeHttpUrl(item.link);
 
   const pubAt = Date.parse(item.pubDate);
   const clock = Number.isFinite(pubAt) ? formatFeedClock(pubAt) : "--:--";
@@ -3011,38 +3051,44 @@ function NewsRow({
         : item.trustTier === 1
           ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
           : "border-sky-400/50 bg-sky-500/15 text-sky-100";
+  const rowBody = (
+    <>
+      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
+      <span
+        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${chipTone}`}
+      >
+        {marketCategory ?? tierLabel}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+          {displayTitle}
+        </span>
+        {secondary ? (
+          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">{secondary}</span>
+        ) : null}
+      </span>
+    </>
+  );
+  const rowGrid =
+    "grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5";
   return (
     <li className="relative" data-news-row>
-      <a
-        href={item.link}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(e) => {
-          // 사건 파일을 여는 길이 있으면 외부 원문으로 나가지 않고 그 사건의 양피지 사건 파일을 연다.
-          // 새 탭·새 창(가운데 클릭·Ctrl/⌘/Shift 클릭)은 원하는 사람을 위해 원문 그대로 둔다.
-          if (!onOpenNewsDossier) return;
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-          e.preventDefault();
-          onOpenNewsDossier(item);
-        }}
-        title={onOpenNewsDossier ? (lang === "en" ? "Open the case file" : "양피지 사건 파일 열기") : undefined}
-        className="grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5"
-      >
-        <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
-        <span
-          className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${chipTone}`}
+      {/* 행 본체는 원문 기사로만 간다 — 사건 파일은 아래 별도 단추로 문을 나둔다 */}
+      {safeLink ? (
+        <a
+          href={safeLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          title={lang === "en" ? "Open original article in a new tab" : "새 탭에서 원문 기사 열기"}
+          data-news-row-original-link
+          className={rowGrid}
         >
-          {marketCategory ?? tierLabel}
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
-            {displayTitle}
-          </span>
-          {secondary ? (
-            <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">{secondary}</span>
-          ) : null}
-        </span>
-      </a>
+          {rowBody}
+        </a>
+      ) : (
+        <div className={rowGrid}>{rowBody}</div>
+      )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 pl-[calc(0.75rem+3.1rem+4.4rem+1rem)] text-micro">
         {showInsight ? (
           <button
@@ -3073,11 +3119,27 @@ function NewsRow({
             {lang === "en" ? `Source documents (${evidenceDocs.length})` : `근거 문서 ${evidenceDocs.length}건`} {docsOpen ? "▲" : "▼"}
           </button>
         ) : null}
-        {showOriginal && item.link ? (
+        {onOpenNewsDossier ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onOpenNewsDossier(item);
+            }}
+            data-news-row-open-dossier
+            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+          >
+            {lang === "en" ? "Case file" : "사건 파일"}
+          </button>
+        ) : null}
+        {showOriginal && safeLink ? (
           <a
-            href={item.link}
+            href={safeLink}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            data-news-row-open-original
             className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
           >
             {t("marketMacroOpenOriginal")}
