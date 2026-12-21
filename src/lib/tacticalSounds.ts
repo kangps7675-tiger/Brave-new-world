@@ -15,6 +15,7 @@
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 import type { NewIntakeKind } from "@/lib/tacticalIntake";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 export type TacticalNote = {
   /** Hz */
@@ -73,6 +74,7 @@ function audioContextCtor(): typeof AudioContext | null {
 
 /** 잠긴 AudioContext를 사용자 제스처 안에서 깨워 둔다 — 첫 록온 틱이 조용히 지나가지 않게 */
 export function primeTacticalAudio(): void {
+  if (isMobileAudioBlocked()) return;
   const Ctor = audioContextCtor();
   if (!Ctor) return;
   try {
@@ -150,6 +152,7 @@ function strikeTacticalNotes(ctx: AudioContext, notes: readonly TacticalNote[]):
 
 /** 비행→착지 록온 틱. 실제로 소리를 걸었으면 true */
 export function playLockOnTick(): boolean {
+  if (isMobileAudioBlocked()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled()) return false;
   const ctx = liveContext();
   if (!ctx) return false;
@@ -158,6 +161,7 @@ export function playLockOnTick(): boolean {
 
 /** 교차 조건 경보 이중 확인음. 실제로 소리를 걸었으면 true */
 export function playConditionalAlertSound(): boolean {
+  if (isMobileAudioBlocked()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled()) return false;
   const ctx = liveContext();
   if (!ctx) return false;
@@ -171,6 +175,7 @@ export function playConditionalAlertSound(): boolean {
  * - 15초 안의 두 번째 비프(어느 갈래든) → false
  */
 export function playNewIntakeBeep(options: { kind?: NewIntakeKind; nowMs?: number } = {}): boolean {
+  if (isMobileAudioBlocked()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled()) return false;
   const ctx = liveContext();
   if (!ctx) return false;

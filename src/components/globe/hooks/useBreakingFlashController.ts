@@ -26,6 +26,8 @@ const BREAKING_FLASH_AUTO_ADVANCE_MS = 20_000;
 const BREAKING_FLASH_FRESH_MINUTES = 10;
 
 export type UseBreakingFlashControllerOptions = {
+  /** 모바일 — 신속속보 Flash 양피지를 아예 고르지 않고 내린다(2026-12-21) */
+  mobileBlocked?: boolean;
   entryGate: unknown;
   showModePicker: boolean;
   langChoiceDone: boolean;
@@ -56,6 +58,7 @@ export type UseBreakingFlashControllerResult = {
  * RSS/LIVEUA 신속속보 양피지 pick·publish·강제 순환 — GlobeDashboard에서 추출.
  */
 export function useBreakingFlashController({
+  mobileBlocked = false,
   entryGate,
   showModePicker,
   langChoiceDone,
@@ -95,7 +98,15 @@ export function useBreakingFlashController({
 
   const dismissBreakingFlash = clearBreakingFlash;
 
+  /** 모바일로 바뀌면 이미 서 있던 신속속보 양피지도 내린다 */
   useEffect(() => {
+    if (!mobileBlocked) return;
+    setBreakingFlash(null);
+    setBreakingFlashGate(null);
+  }, [mobileBlocked]);
+
+  useEffect(() => {
+    if (mobileBlocked) return;
     if (entryGate !== null || showModePicker) return;
     if (!langChoiceDone) return;
     if (deepDiveBlocksFlash(deepDiveSession)) {
@@ -153,6 +164,7 @@ export function useBreakingFlashController({
       cancelled = true;
     };
   }, [
+    mobileBlocked,
     newsStreamPayload?.hero,
     newsStreamPayload?.flashHeroes,
     newsStreamPayload?.hero?.id,

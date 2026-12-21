@@ -15,6 +15,7 @@ import { alertVoiceEndMs, strikeAlertVoice, type AlertSoundFamily } from "@/lib/
 import { readSpikeSoundEnabled } from "@/lib/polymarket/spikePrefs";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 export type SpikeChimeKind = "spike" | "drop";
 
@@ -127,6 +128,7 @@ function audioContextCtor(): typeof AudioContext | null {
 
 /** 잠긴 AudioContext를 사용자 제스처 안에서 깨워 둔다 — 첫 알림이 조용히 지나가지 않게 */
 export function primeSpikeAudio(): void {
+  if (isMobileAudioBlocked()) return;
   const Ctor = audioContextCtor();
   if (!Ctor) return;
   try {
@@ -181,6 +183,7 @@ export function resetPolymarketSound(): void {
  * - `force`가 아니면 쿨다운 안의 두 번째 알림은 건너뛴다
  */
 export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean; urgent?: boolean } = {}): boolean {
+  if (isMobileAudioBlocked()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled() || !readSpikeSoundEnabled()) return false;
   if (!options.force && !takeSpikeSoundSlot(Date.now())) return false;
 
@@ -213,6 +216,7 @@ export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean;
  * - 잠겨 있어 소리를 못 걸었을 때는 쿨다운을 쓰지 않는다. 다음 값에서 바로 다시 시도한다
  */
 export function playPolymarketTickSound(direction: TickDirection): boolean {
+  if (isMobileAudioBlocked()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled() || !readSpikeSoundEnabled()) return false;
 
   const Ctor = audioContextCtor();

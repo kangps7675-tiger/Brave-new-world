@@ -38,11 +38,12 @@ import { quickCrossAxisStates } from "@/lib/dossierCrossVerify";
 import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalationAssessment";
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const PAPER = "#F5EFE4";
-const PAPER_RAIL = "#E9DFCC";
+import { MT } from "@/components/mobile/mobileTerminal";
+
+const INK = MT.text;
+const MUTED = MT.text3;
+const RULE = MT.line;
+const PAPER = MT.bg;
 
 /** 목록 카드에 사진을 붙일 때 기사 풀을 훑는 횟수 — 아래쪽 카드는 원 게시물 사진만 본다 */
 const PHOTO_SEARCHES = 10;
@@ -52,9 +53,9 @@ const PHOTO_SEARCHES = 10;
  * 나머지 카드는 양피지 테두리 그대로 두어 이 셋만 눈에 걸린다.
  */
 function strongAccent(verdict: FlashVerdict, intel?: EscalationAssessment | null): string | null {
-  if (intel?.kind === "nuclear") return "#991B1B";
-  if (intel && intel.level === 3) return "#C2410C";
-  if (verdict === "solo") return "#8E2A20";
+  if (intel?.kind === "nuclear") return MT.down;
+  if (intel && intel.level === 3) return "#fb923c";
+  if (verdict === "solo") return MT.down;
   return null;
 }
 
@@ -69,7 +70,7 @@ function ago(at: number, now: number, en: boolean): string {
 }
 
 function StatusBadge({ verdict, count, en }: { verdict: FlashVerdict; count: number; en: boolean }) {
-  return <MobileVerdictBadge verdict={verdict} count={count} en={en} place="feed" />;
+  return <MobileVerdictBadge verdict={verdict} count={count} en={en} place="feed" tone="terminal" />;
 }
 
 /** 카드가 속보 뉴스인지 피격·전술 전보인지 — 「전체」로 볼 때만 카드에 붙는 작은 갈래 표시 */
@@ -78,11 +79,11 @@ function CategoryTag({ category, en }: { category: FlashCategory; en: boolean })
   const news = category === "news";
   return (
     <span
-      className="rounded-sm border px-1 py-0.5 font-mono text-micro font-semibold leading-none"
+      className="rounded-[2px] border px-1 py-0.5 font-mono text-micro font-semibold leading-none"
       style={{
-        borderColor: news ? "#B23A2E" : "#B4740A",
-        color: news ? "#8E2A20" : "#8A5A08",
-        background: news ? "rgba(178,58,46,0.08)" : "rgba(180,116,10,0.10)",
+        borderColor: news ? "rgba(56,189,248,0.55)" : "rgba(245,158,11,0.55)",
+        color: news ? MT.info : MT.amber,
+        background: news ? MT.infoWash : MT.amberWash,
       }}
       data-mobile-feed-cat={category}
     >
@@ -118,11 +119,11 @@ function WatchStar({
             : "이 사건 지켜보기"
       }
       data-mobile-feed-watch={id}
-      className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-sm border text-caption"
+      className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-[2px] border text-caption active:bg-cv-termLine/40 motion-reduce:transition-none"
       style={{
-        borderColor: watched ? INK : RULE,
-        background: watched ? INK : "rgba(245,239,228,0.9)",
-        color: watched ? PAPER : MUTED,
+        borderColor: watched ? "rgba(245,158,11,0.7)" : "rgba(51,65,85,0.9)",
+        background: watched ? MT.amber : "rgba(15,23,42,0.92)",
+        color: watched ? MT.bg : MUTED,
       }}
     >
       {watched ? "★" : "☆"}
@@ -170,11 +171,11 @@ function FeedCard({
         data-mobile-feed-card
         data-mobile-feed-id={row.id}
         data-mobile-feed-strong={accent ? "1" : undefined}
-        className={`w-full overflow-hidden rounded-sm border px-3 py-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
+        className={`w-full overflow-hidden rounded-[2px] border px-3 py-2.5 text-left transition-colors hover:bg-cv-termRaised/60 active:bg-cv-termLine/40 motion-reduce:transition-none ${onToggleWatch ? "pr-12" : ""}`}
         style={{
           borderColor: accent ?? RULE,
           borderLeftWidth: accent ? 3 : 1,
-          background: "#F7F2E7",
+          background: MT.panel,
           color: INK,
         }}
         aria-label={en ? `Open case file: ${title}` : `사건 파일 열기: ${title}`}
@@ -183,13 +184,13 @@ function FeedCard({
         <MobileCardPhoto
           photo={photo}
           en={en}
-          className={`-ml-3 -mt-2.5 mb-2 ${onToggleWatch ? "-mr-9" : "-mr-3"}`}
+          className={`-ml-3 -mt-2.5 mb-2 ${onToggleWatch ? "-mr-12" : "-mr-3"}`}
         />
       ) : null}
       <span className="flex flex-wrap items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
         {showCategory && row.category ? <CategoryTag category={row.category} en={en} /> : null}
-        {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
+        {intel ? <IntelEscalationBadge assessment={intel} en={en} tone="terminal" /> : null}
         <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
           {mobileFeedUtcStamp(row.at)}
         </span>
@@ -201,7 +202,7 @@ function FeedCard({
         <span className="shrink-0 tabular-nums">{ago(row.at, now, en)}</span>
       </span>
       {row.summary ? (
-        <span className="mt-1 block line-clamp-2 text-meta leading-relaxed" style={{ color: "#3A3327" }}>
+        <span className="mt-1 block line-clamp-2 text-meta leading-relaxed" style={{ color: MT.text2 }}>
           {row.summary}
         </span>
       ) : null}
@@ -265,8 +266,8 @@ function HeroCard({
         data-mobile-feed-hero
         data-mobile-feed-id={row.id}
         data-mobile-feed-strong={accent ? "1" : undefined}
-        className={`w-full overflow-hidden rounded-sm border-2 px-3 pb-3 pt-2.5 text-left transition-colors hover:bg-[#F1EADA] active:bg-[#EDE4D2] motion-reduce:transition-none ${onToggleWatch ? "pr-9" : ""}`}
-        style={{ borderColor: INK, background: "#FBF6EA", color: INK }}
+        className={`w-full overflow-hidden rounded-[2px] border px-3 pb-3 pt-2.5 text-left transition-colors hover:bg-cv-termRaised/60 active:bg-cv-termLine/40 motion-reduce:transition-none ${onToggleWatch ? "pr-12" : ""}`}
+        style={{ borderColor: "rgba(245,158,11,0.65)", borderLeftWidth: 3, background: MT.panel, color: INK }}
         aria-label={en ? `Open this case file first: ${title}` : `먼저 볼 사건 파일 열기: ${title}`}
       >
       {photo ? (
@@ -274,7 +275,7 @@ function HeroCard({
           photo={photo}
           en={en}
           ratio="wide"
-          className={`-ml-3 -mt-2.5 mb-2 ${onToggleWatch ? "-mr-9" : "-mr-3"}`}
+          className={`-ml-3 -mt-2.5 mb-2 ${onToggleWatch ? "-mr-12" : "-mr-3"}`}
         />
       ) : null}
       <span className="flex items-center gap-1.5">
@@ -288,7 +289,7 @@ function HeroCard({
       <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <StatusBadge verdict={row.verdict} count={row.sourceCount} en={en} />
         {showCategory && row.category ? <CategoryTag category={row.category} en={en} /> : null}
-        {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
+        {intel ? <IntelEscalationBadge assessment={intel} en={en} tone="terminal" /> : null}
         <span className="min-w-0 truncate text-micro" style={{ color: MUTED }}>
           {row.place}
         </span>
@@ -299,11 +300,11 @@ function HeroCard({
           {ago(row.at, now, en)}
         </span>
       </span>
-      <span className="mt-1.5 block font-sans text-body font-bold leading-snug tracking-[-0.01em]">
+      <span className="mt-1.5 block text-body font-bold leading-snug tracking-[-0.01em]">
         {title}
       </span>
       {row.summary ? (
-        <span className="mt-1 block line-clamp-3 font-parchment text-meta leading-relaxed" style={{ color: "#3A3327" }}>
+        <span className="mt-1 block line-clamp-3 text-meta leading-relaxed" style={{ color: MT.text2 }}>
           {row.summary}
         </span>
       ) : null}
@@ -521,11 +522,11 @@ export function MobileEventFeed({
         onClick={() => setFilter(id)}
         aria-pressed={on}
         data-mobile-feed-filter={id}
-        className="shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-micro font-semibold transition-colors motion-reduce:transition-none"
+        className="shrink-0 rounded-[2px] border px-2.5 py-1.5 font-mono text-micro font-semibold transition-colors motion-reduce:transition-none"
         style={{
-          borderColor: on ? INK : RULE,
-          background: on ? INK : "transparent",
-          color: on ? PAPER : MUTED,
+          borderColor: on ? "rgba(245,158,11,0.7)" : RULE,
+          background: on ? MT.amberWash : "transparent",
+          color: on ? MT.amber : MUTED,
         }}
       >
         {label}
@@ -547,11 +548,11 @@ export function MobileEventFeed({
         title={en ? meta.hintEn : meta.hintKo}
         data-mobile-feed-cat-tab={id}
         data-mobile-feed-cat-count={catCounts[id]}
-        className="shrink-0 whitespace-nowrap rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold transition-colors motion-reduce:transition-none"
+        className="shrink-0 whitespace-nowrap rounded-[2px] border px-2 py-1.5 font-mono text-micro font-semibold transition-colors motion-reduce:transition-none"
         style={{
-          borderColor: on ? INK : RULE,
-          background: on ? INK : "transparent",
-          color: on ? PAPER : MUTED,
+          borderColor: on ? "rgba(245,158,11,0.7)" : RULE,
+          background: on ? MT.amberWash : "transparent",
+          color: on ? MT.amber : MUTED,
         }}
       >
         {en ? meta.tabEn : meta.tabKo}
@@ -573,7 +574,7 @@ export function MobileEventFeed({
     >
       <header
         className="pointer-events-auto shrink-0 border-b px-3 pb-2 pt-2"
-        style={{ borderColor: RULE, background: overMap ? "rgba(245,239,228,0.94)" : PAPER }}
+        style={{ borderColor: RULE, background: overMap ? "rgba(15,23,42,0.94)" : MT.panel }}
       >
         <div className="flex items-center gap-2">
           <p className="min-w-0 truncate font-mono text-micro font-semibold uppercase tracking-[0.12em]">
@@ -586,7 +587,7 @@ export function MobileEventFeed({
             role="group"
             aria-label={en ? "Switch between feed and map" : "피드와 지도 전환"}
             className={`ml-auto flex shrink-0 items-center rounded-[2px] border p-0.5 ${showPaneToggle ? "" : "hidden"}`}
-            style={{ borderColor: INK, background: overMap ? PAPER : PAPER_RAIL }}
+            style={{ borderColor: INK, background: overMap ? PAPER : MT.bg }}
           >
             <button
               type="button"
@@ -594,7 +595,7 @@ export function MobileEventFeed({
               aria-pressed={pane === "feed"}
               data-mobile-feed-toggle="feed"
               className="rounded-[2px] px-2.5 py-1 font-mono text-micro font-semibold"
-              style={{ background: pane === "feed" ? INK : "transparent", color: pane === "feed" ? PAPER : INK }}
+              style={{ background: pane === "feed" ? MT.amber : "transparent", color: pane === "feed" ? MT.bg : INK }}
             >
               {mobileFeedPaneLabel("feed", surface, en)}
             </button>
@@ -604,7 +605,7 @@ export function MobileEventFeed({
               aria-pressed={pane === "map"}
               data-mobile-feed-toggle="map"
               className="rounded-[2px] px-2.5 py-1 font-mono text-micro font-semibold"
-              style={{ background: pane === "map" ? INK : "transparent", color: pane === "map" ? PAPER : INK }}
+              style={{ background: pane === "map" ? MT.amber : "transparent", color: pane === "map" ? MT.bg : INK }}
             >
               {mapLabel}
             </button>
@@ -651,7 +652,7 @@ export function MobileEventFeed({
           {showLoading ? (
             <MobileFeedSkeleton en={en} />
           ) : shown.length === 0 ? (
-            <div className="rounded-sm border border-dashed px-3 py-6" style={{ borderColor: RULE }}>
+            <div className="rounded-[2px] border border-dashed px-3 py-6" style={{ borderColor: RULE, background: MT.panel }}>
               <p className="text-meta font-semibold">{empty.title}</p>
               <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
                 {empty.note}

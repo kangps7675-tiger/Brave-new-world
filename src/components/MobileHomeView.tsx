@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SharedSceneCard } from "@/components/SharedSceneCard";
 import { usePhoneSceneLanding } from "@/hooks/usePhoneSceneLanding";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -10,23 +10,25 @@ import { brandName } from "@/lib/brand";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
+import type { DeepAnchor } from "@/lib/mobileApp/deepReport";
+import type { SceneLinkState } from "@/lib/sceneLink";
 import { useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
 import { DocBundle } from "@/components/globe/DocBundle";
 import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
 import { MobileDeepReportView } from "@/components/mobile/MobileDeepReportView";
 import { MobileMapTab } from "@/components/mobile/MobileMapTab";
-import { MobileNewSince } from "@/components/mobile/MobileNewSince";
 import { MobileCountryTab } from "@/components/mobile/MobileCountryTab";
 import { MobileMarketDesk } from "@/components/mobile/MobileMarketDesk";
+import { MobileMarketAlertsTab } from "@/components/mobile/MobileMarketAlertsTab";
 import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMoreTab";
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
-import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
-import { MobileFrontStrip } from "@/components/mobile/MobileFrontStrip";
-import { MobileRealtimeSignalScan } from "@/components/mobile/MobileRealtimeSignalScan";
-import { MobileFeedSkeleton } from "@/components/mobile/MobileFeedSkeleton";
-import { IntelBriefingPanel } from "@/components/intel/IntelBriefingPanel";
-import { SituationSummaryBar } from "@/components/intel/SituationSummaryBar";
-import { useIntelWatch } from "@/components/intel/useIntelWatch";
+import { MobileEventsTab } from "@/components/mobile/MobileEventsTab";
+import {
+  MobileEventsJumpBar,
+  MOBILE_EVENTS_SECTION_ID,
+  type MobileEventsSection,
+} from "@/components/mobile/MobileEventsJumpBar";
+import { MT } from "@/components/mobile/mobileTerminal";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
@@ -36,34 +38,66 @@ import { assessEscalation, type EscalationAssessment } from "@/lib/intel/escalat
 import type { FrontChipId } from "@/lib/mobileApp/frontChips";
 import { watchChanges } from "@/lib/mobileApp/watchlist";
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
-import {
-  mobileAppEmptyText,
-  mobileAppTabTitle,
-  type MobileAppTab,
-} from "@/lib/mobileApp/tabs";
+import { mobileAppTabTitle, type MobileAppTab } from "@/lib/mobileApp/tabs";
 
 /**
- * 「핵심 신호」 줄(공식 원문 A4·에너지·BGP·공시·싱크탱크·국책 투자) — 첫 화면이 뜬 뒤에만 따로 받는다.
- * 사건 탭 첫 번들에 터미널 컴포넌트들을 얹지 않으려고 코드 분할한다.
+ * 「예측시장 · 자산」 스트립 — 알림·사건 탭 첫 화면에 선다.
+ * 무거운 시세·예측시장 자료는 첫 화면이 뜬 뒤에만 받는다.
  */
-const MobileSignalStrip = dynamic(
-  () => import("@/components/mobile/MobileSignalStrip").then((m) => m.MobileSignalStrip),
+const MobileMarketStrip = dynamic(
+  () => import("@/components/mobile/MobileMarketStrip").then((m) => m.MobileMarketStrip),
   { ssr: false },
 );
 
 /**
  * 「내 포지션 워치리스트」 — 핀 고정한 화약고·티커·예측시장 숫자를 첫 화면 맨 위에 한 줄로.
- * 무거운 자료(레이더·시세)는 핀이 있을 때만 받으므로 사건 탭 첫 번들에서 나눠 싣는다.
+ * 무거운 자료(레이더·시세)는 핀이 있을 때만 받으므로 첫 번들에서 나눠 싣는다.
  */
 const TraderWatchlistStrip = dynamic(
   () => import("@/components/globe/TraderWatchlistStrip").then((m) => m.TraderWatchlistStrip),
   { ssr: false },
 );
 
-const PAPER = "#F5EFE4";
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
+const SECTION_IDS = MOBILE_EVENTS_SECTION_ID;
+
+function hhmm(at: number): string {
+  const d = new Date(at);
+  if (!Number.isFinite(d.getTime())) return "";
+  return d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/** 공유 장면 카드 — 장면 링크로 들어왔을 때만 마운트한다(세계 긴장도 스냅샷 요청을 평소엔 보내지 않는다) */
+function MobileSharedScene({
+  scene,
+  labelLanguage,
+  shareUrl,
+  onDismiss,
+}: {
+  scene: SceneLinkState;
+  labelLanguage: LabelLanguage;
+  shareUrl: string | undefined;
+  onDismiss: () => void;
+}) {
+  const sharedTension = useWorldTensionSnapshot();
+  return (
+    <div
+      className="fixed inset-0 z-[700] overflow-y-auto text-slate-100"
+      style={{
+        background: MT.bg,
+        paddingTop: "env(safe-area-inset-top, 0px)",
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+      }}
+    >
+      <SharedSceneCard
+        scene={scene}
+        lang={labelLanguage}
+        gtiSnapshot={sharedTension.snapshot}
+        shareUrl={shareUrl}
+        onDismiss={onDismiss}
+      />
+    </div>
+  );
+}
 
 export type MobileHomeViewProps = {
   labelLanguage: LabelLanguage;
@@ -94,14 +128,28 @@ export type MobileHomeViewProps = {
    * 이때는 비어 있는 문구 대신 속보를 불러오는 중이라는 안내를 세운다.
    */
   loading?: boolean;
+  /**
+   * 밖(상황실 등)에서 모바일 심층 보고서를 한 사안으로 바로 열 때 —
+   * nonce가 바뀌면 열고, 사건/사안을 지정하지 않으면 목록으로 연다(2026-12-21 P0 수정).
+   */
+  deepReportRequest?: { nonce: number; issueId?: string | null; anchor?: DeepAnchor | null } | null;
 };
 
 /**
- * 폰 첫 화면 — 하단 네 칸 탭(사건 · 지도 · 내 나라 · 더보기)이 붙은 앱 화면.
+ * 폰 첫 화면 — 하단 다섯 칸 탭(알림 · 증시 · 사건 · 지도 · 더보기)이 붙은 앱 화면.
  *
- * 폰에서는 3D 지구본을 열지 않는다. 대신 오늘 사건 카드를 종이 위에 놓고,
- * 카드를 누르면 데스크톱과 같은 양피지 사건 파일이 전체 화면으로 열린다.
- * 지도 칸은 MapLibre 2D 한 장이고, 내 나라 칸은 /korea 브리핑과 같은 데이터를 쓴다.
+ * 2026-12-21 사용자 지시로 모바일의 알맹이를 «증시/거시 알림창»으로 옮겼다.
+ *   알림(첫 탭): 워치리스트 → 예측시장·자산 스트립 → 급보 → 거시 뉴스 → 시장에 꽂히는 지정학 급보 →
+ *               기업 뉴스 → 중요 1차 원문(SEC 8-K·Form 4·연방관보·공식 원문 A4)
+ *   증시: 전체 자산 93개 심볼(검색·그룹·스파크라인) · 예측시장(Polymarket·Kalshi) · 워치리스트 ·
+ *        개별 종목 상세(차트·SEC EDGAR 재무제표·더보기·8-K/Form 4·기업 뉴스)
+ *   사건: 기존 시그널·전선·오늘 3장·피드(보조 탭 — 열 때만 무거운 훅을 마운트한다)
+ *   지도: MapLibre 2D 지도
+ *   더보기: 내 나라(한국 시사점)·상황실·전선 상황판·심층 보고서·공식 문서·용어·설정
+ *
+ * 껍데기는 데스크톱과 같은 IBM Carbon g100 + 블룸버그 터미널 톤이다(바탕 #02040a, 표면 #0f172a,
+ * 1px 헤어라인 #334155, 2px 모서리, 등폭 숫자, 호박색 섹션 머리). 종이색은 사건 파일·공식 원문·
+ * 심층 보고서 안에만 남는다. 폰에서는 웹 소리를 100% 막는다(`lib/mobileAudioBlock`).
  */
 export function MobileHomeView({
   labelLanguage,
@@ -118,34 +166,70 @@ export function MobileHomeView({
   tab,
   onTabChange,
   loading = false,
+  deepReportRequest = null,
 }: MobileHomeViewProps) {
   const { lang: locale } = useLocale();
   const en = labelLanguage === "en";
 
   /** 공유 장면 링크(?scene=)를 폰에서 잡는다 — 훅은 조기 반환보다 위 (P2-3-A) */
   const sceneLanding = usePhoneSceneLanding(true);
-  const sharedTension = useWorldTensionSnapshot();
 
-  /** 더보기에서 한 단계 들어간 화면 — 심층 보고서는 사건 탭에서도 연다 */
-  const [sub, setSub] = useState<MobileMoreSub | "deep-report" | null>(null);
+  /** 더보기·상황실에서 한 단계 들어간 화면 */
+  const [sub, setSub] = useState<MobileMoreSub | null>(null);
+  /** 심층 보고서를 열 때 바로 펼칠 사안·사건 */
+  const [deepInitial, setDeepInitial] = useState<{ issueId?: string | null; anchor?: DeepAnchor | null } | null>(null);
   /** 탭을 옮기면 들어간 화면은 닫는다 */
   useEffect(() => {
     setSub(null);
   }, [tab]);
 
+  /** 밖에서 심층 보고서 열기 요청(상황실 「심층 보고서로 분석」 등) */
+  useEffect(() => {
+    if (!deepReportRequest) return;
+    setDeepInitial({ issueId: deepReportRequest.issueId ?? null, anchor: deepReportRequest.anchor ?? null });
+    setSub("deep-report");
+  }, [deepReportRequest]);
+
   const newDocs = useNewOfficialDocs();
-  /** 징후 평가·주시 신호·이번 주 일정·상황 요약 — 웹 상단 요약 바와 같은 값 */
-  const intel = useIntelWatch(mapItems, newsPool);
   /** 사건 자료를 마지막으로 받은 시각 — 목록이 새로 들어올 때마다 적는다 */
   const [dataAt, setDataAt] = useState<number | null>(null);
-  /** 사건 탭의 정보 브리핑 판. 속보 목록이 밀리지 않게 접어 두고 요약 바를 눌러 연다 */
-  const [briefingOpen, setBriefingOpen] = useState(false);
-  /** 사건 탭의 전선 칩을 눌러 지도 칸에 들어올 때 먼저 볼 해역(2026-12-20) */
+  /** 전선 칩을 눌러 지도 칸에 들어올 때 먼저 볼 해역(2026-12-20) */
   const [mapFront, setMapFront] = useState<FrontChipId | null>(null);
   useEffect(() => {
     if (mapItems.length > 0) setDataAt(Date.now());
   }, [mapItems]);
   const watchApi = useWatchlist();
+
+  /** 사건 탭 스크롤 상자 — 구획 바로가기가 이 안에서 화면을 옮긴다 */
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [activeSection, setActiveSection] = useState<MobileEventsSection | null>("signals");
+
+  const jumpToSection = useCallback((section: MobileEventsSection) => {
+    setActiveSection(section);
+    const host = scrollRef.current;
+    const target = typeof document !== "undefined" ? document.getElementById(SECTION_IDS[section]) : null;
+    if (!host || !target) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const top =
+      target.getBoundingClientRect().top - host.getBoundingClientRect().top + host.scrollTop;
+    host.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+  }, []);
+
+  const onEventsScroll = useCallback(() => {
+    const host = scrollRef.current;
+    if (!host) return;
+    const anchor = host.getBoundingClientRect().top + 96;
+    let current: MobileEventsSection | null = null;
+    for (const key of Object.keys(SECTION_IDS) as MobileEventsSection[]) {
+      const el = document.getElementById(SECTION_IDS[key]);
+      if (!el) continue;
+      if (el.getBoundingClientRect().top <= anchor) current = key;
+    }
+    setActiveSection((prev) => (prev === current ? prev : current));
+  }, []);
 
   /** 물리 근거(위성 열점·공습 위협·UKMTO) — 배지가 수신함·사건 파일과 같아지도록 같은 표를 쓴다 */
   const physical = useFlashPhysical(mapItems);
@@ -170,10 +254,6 @@ export function MobileHomeView({
 
   const todayRows = useMemo(() => pickTodayCards(feedRows, 3), [feedRows]);
 
-  /**
-   * 오늘 3장의 사진과 등급 — 카드 세 장뿐이라 기사 풀 탐색도 세 번이면 끝난다.
-   * 사진이 없는 카드는 사진 칸 없이 종이 카드로 남는다.
-   */
   const itemById = useMemo(() => {
     const map = new Map<string, StackItem>();
     for (const item of mapItems) map.set(item.id, item);
@@ -201,7 +281,7 @@ export function MobileHomeView({
     return map;
   }, [todayRows, itemById]);
 
-  /** 별표 단 사건 중 판정이 바뀌거나 공식 문서가 붙은 것 — 3장에 든 사건만 보지 않는다 */
+  /** 별표 단 사건 중 판정이 바뀌거나 공식 문서가 붙은 것 — 하단 사건 탭 배지에 쓴다 */
   const watchAlerts = useMemo(
     () =>
       watchChanges(
@@ -224,63 +304,64 @@ export function MobileHomeView({
 
   /**
    * 공유 장면 링크가 폰에서 열렸으면 **카드가 먼저다** (P2-3-A).
-   * 닫으면 평소 사건 칸으로 돌아간다.
+   * 닫으면 평소 첫 탭으로 돌아간다.
    */
   if (sceneLanding.scene) {
     return (
-      <div
-        className="fixed inset-0 z-[700] overflow-y-auto bg-[#04070f] text-slate-100"
-        style={{
-          paddingTop: "env(safe-area-inset-top, 0px)",
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        }}
-      >
-        <SharedSceneCard
-          scene={sceneLanding.scene}
-          lang={labelLanguage}
-          gtiSnapshot={sharedTension.snapshot}
-          shareUrl={sceneLanding.shareUrl ?? undefined}
-          onDismiss={sceneLanding.dismiss}
-        />
-      </div>
+      <MobileSharedScene
+        scene={sceneLanding.scene}
+        labelLanguage={labelLanguage}
+        shareUrl={sceneLanding.shareUrl ?? undefined}
+        onDismiss={sceneLanding.dismiss}
+      />
     );
   }
 
-  const emptyEvents = mobileAppEmptyText("events", en);
+  const updatedLabel = dataAt ? `${en ? "Upd" : "갱신"} ${hhmm(dataAt)}` : en ? "LIVE" : "실시간";
 
   return (
     <div
       className="fixed inset-0 z-[700] flex flex-col"
       style={{
-        background: PAPER,
-        color: INK,
+        background: MT.bg,
+        color: MT.text,
         paddingTop: "env(safe-area-inset-top, 0px)",
       }}
       data-mobile-app-shell
+      data-mobile-app-tone="terminal"
       data-tab={tab}
     >
       <header
-        className="flex shrink-0 items-baseline gap-2 border-b px-3 py-1.5"
-        style={{ borderColor: RULE, background: PAPER }}
+        className="flex shrink-0 items-center gap-2 border-b px-3 py-1.5"
+        style={{ borderColor: MT.line, background: MT.panel }}
+        data-mobile-app-header
       >
-        <span
-          className="shrink-0 font-mono text-micro uppercase tracking-[0.18em]"
-          style={{ color: MUTED }}
-        >
+        <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.18em]" style={{ color: MT.amber }}>
           {brandName(locale === "en" ? "en" : "ko").toUpperCase()}
         </span>
-        <h1 className="min-w-0 truncate text-caption font-bold" style={{ color: INK }}>
+        <h1 className="min-w-0 truncate text-caption font-bold" style={{ color: MT.text }}>
           {mobileAppTabTitle(tab, en)}
         </h1>
-        {/* 랜딩으로 나가는 문은 두지 않는다(2026-12-10) — 폰의 첫 화면이 곧 앱이고,
-            나가기를 누르면 돌아올 길도 다시 보게 될 소개도 없다. 앱 안의 다른 화면은
-            더보기 > 다른 화면으로 간다. */}
+        {/* 랜딩으로 나가는 문은 두지 않는다(2026-12-10) */}
+        <span
+          className="ml-auto flex shrink-0 items-center gap-1.5 font-mono text-micro tabular-nums"
+          style={{ color: MT.muted }}
+          data-mobile-header-updated
+        >
+          <span
+            aria-hidden
+            className="inline-block h-1.5 w-1.5 rounded-full"
+            style={{ background: dataAt ? MT.up : MT.muted }}
+          />
+          {updatedLabel}
+        </span>
         <button
           type="button"
           onClick={() => onLabelLanguageChange(en ? "ko" : "en")}
           aria-label={en ? "한국어로 전환" : "Switch to English"}
-          className="tap-target ml-auto shrink-0 rounded-sm border px-2 text-micro font-semibold"
-          style={{ borderColor: RULE, color: INK }}
+          className="tap-target flex shrink-0 items-center justify-center rounded-[2px] border px-2 font-mono text-micro font-semibold text-cv-termText active:bg-cv-termLine/40 motion-reduce:transition-none"
+          style={{ borderColor: MT.line }}
+          data-mobile-lang-toggle
         >
           {en ? "한국어" : "EN"}
         </button>
@@ -288,122 +369,55 @@ export function MobileHomeView({
 
       <div className="relative min-h-0 flex-1">
         {/*
-         * 사건 칸은 이 상자가 통째로 스크롤된다(2026-12-10).
-         * 예전에는 위쪽 「새 사건 · 오늘 3장 · 예측 카드」를 고정하고 남는 높이만
-         * 피드에 주었는데, 일반 폰 세로 화면에서는 그 남는 높이가 거의 0px로 눌려
-         * 속보 목록이 화면에 드러나지 않았다. 이제 카드와 목록을 한 흐름으로 이어 붙여
-         * 위에서 아래로 자연스럽게 내려간다.
+         * 「알림」 — 증시·거시 알림창(2026-12-21 사용자 지시, 첫 탭).
+         * 워치리스트 → 예측시장·자산 스트립 → 거시 뉴스 · 지정학 급보 · 기업 뉴스 · 중요 1차 원문.
          */}
-        {tab === "events" ? (
-          <div className="h-full min-h-0 overflow-y-auto overscroll-contain" data-mobile-events-tab>
-            {/* 첫 뷰포트 헤더 바로 아래 — 실시간 시그널 스캔과 핵심 신호 스트립이 기사·카드보다 먼저 */}
-            <MobileRealtimeSignalScan
-              en={en}
-              items={mapItems}
-              newsPool={newsPool ?? []}
-              onOpenCase={onOpenCase}
-            />
-            {/* 핵심 신호 — 한 줄씩만 보이고 상세 표·원문은 탭했을 때 창으로 연다 */}
-            <MobileSignalStrip
-              en={en}
-              lang={labelLanguage}
-              items={mapItems}
-              onOpenCase={onOpenCase}
-            />
-            <div className="px-3 pt-1.5" data-mobile-watchlist-host>
+        {tab === "alerts" ? (
+          <div
+            className="h-full min-h-0 overflow-y-auto overscroll-contain"
+            data-mobile-alerts-tab
+          >
+            <div className="px-3 pb-1.5 pt-1.5" data-mobile-watchlist-host>
               <TraderWatchlistStrip lang={labelLanguage} variant="mobile" news={mapItems} />
             </div>
-            {firstSignalHero}
-            <MobileFrontStrip
-              items={mapItems}
-              en={en}
-              loading={loading}
-              onOpen={onOpenCase}
-              onOpenMap={(front) => {
-                setMapFront(front ?? null);
-                onTabChange("map");
-              }}
-            />
-            {/*
-              상황 한 덩어리(2026-12-12): 요약 바, 지난 확인 이후 변화, 누르면 열리는 정보 브리핑 판.
-              예전엔 이 셋이 따로 쌓여 속보 목록이 한참 아래로 밀렸다. 브리핑 판은 접어 둔다.
-            */}
-            <div className="border-b px-3 py-1.5" style={{ borderColor: RULE }} data-mobile-situation-block>
-              <SituationSummaryBar
-                watch={intel}
-                en={en}
-                updatedAt={dataAt}
-                expanded={briefingOpen}
-                onToggle={() => setBriefingOpen((v) => !v)}
-                controlsId="mobile-intel-briefing"
-                stacked
-              />
-              <MobileNewSince
-                items={mapItems}
-                en={en}
-                baseline={intel.baseline}
-                verdictChanges={intel.verdictChanges}
-                theaterChanges={intel.theaterChanges}
-                onOpen={onOpenCase}
-                embedded
-              />
-              {briefingOpen ? (
-                <div id="mobile-intel-briefing">
-                  <IntelBriefingPanel watch={intel} en={en} onOpenCase={onOpenCase} className="mt-2" />
-                </div>
-              ) : null}
-            </div>
-            <MobileTodayCards
-              rows={todayRows}
-              en={en}
-              onOpen={onOpenCase}
-              watch={watchApi.watch}
-              onToggleWatch={watchApi.toggle}
-              changes={watchAlerts}
-              onAcknowledge={watchApi.acknowledge}
-              onOpenMail={() => onTabChange("more")}
-              photos={todayPhotos}
-              intelById={todayIntel}
-            />
-            {/* 심층 보고서 — 속보를 원문 근거 위에서 읽는 화면 (2026-12-10) */}
-            <button
-              type="button"
-              onClick={() => setSub("deep-report")}
-              className="mx-3 mb-2 flex shrink-0 items-baseline gap-2 border px-2.5 py-1.5 text-left"
-              style={{ borderColor: RULE, background: "#FBF6EA" }}
-              data-mobile-deep-report-entry
-            >
-              <span className="shrink-0 font-mono text-micro uppercase tracking-[0.16em]" style={{ color: MUTED }}>
-                DEEP
-              </span>
-              <span className="min-w-0">
-                <span className="block text-caption font-bold" style={{ color: INK }}>
-                  {en ? "Deep report · gazettes and research" : "심층 보고서 · 관보·싱크탱크 근거"}
-                </span>
-                <span className="block text-micro leading-snug" style={{ color: MUTED }}>
-                  {en
-                    ? "Read one matter slowly: conclusions, gaps, the original PDFs."
-                    : "한 사안을 결론·미확인·원문 PDF 순서로 천천히 읽습니다."}
-                </span>
-              </span>
-              <span className="ml-auto shrink-0 text-caption" style={{ color: INK }} aria-hidden>
-                →
-              </span>
-            </button>
-            {eventFeed ??
-              (loading ? (
-                <div className="px-3 pt-2.5">
-                  <MobileFeedSkeleton en={en} />
-                </div>
-              ) : (
-                <div className="flex flex-col items-center gap-1 px-6 py-10 text-center">
-                  <p className="text-caption font-semibold">{emptyEvents.title}</p>
-                  <p className="text-micro leading-relaxed" style={{ color: MUTED }}>
-                    {emptyEvents.note}
-                  </p>
-                </div>
-              ))}
+            <MobileMarketStrip lang={labelLanguage} onOpenMarkets={() => onTabChange("markets")} />
+            <MobileMarketAlertsTab lang={labelLanguage} items={mapItems} onOpenCase={onOpenCase} />
           </div>
+        ) : null}
+
+        {tab === "markets" ? <MobileMarketDesk lang={labelLanguage} items={mapItems} /> : null}
+
+        {/*
+         * 사건 탭은 따로 마운트한다 — 알림·증시 탭에서는 사건 전용 훅(useIntelWatch 등)이
+         * 돌지 않아 첫 로드에 naval-activity · military-exercises 요청이 나가지 않는다.
+         */}
+        {tab === "events" ? (
+          <MobileEventsTab
+            en={en}
+            labelLanguage={labelLanguage}
+            mapItems={mapItems}
+            newsPool={newsPool}
+            eventFeed={eventFeed}
+            firstSignalHero={firstSignalHero}
+            loading={loading}
+            onOpenCase={onOpenCase}
+            onOpenMapTab={(front) => {
+              setMapFront(front ?? null);
+              onTabChange("map");
+            }}
+            onOpenMarkets={() => onTabChange("markets")}
+            onOpenMail={() => onTabChange("more")}
+            updatedAt={dataAt}
+            todayRows={todayRows}
+            todayPhotos={todayPhotos}
+            todayIntel={todayIntel}
+            watchAlerts={watchAlerts}
+            watch={watchApi.watch}
+            onToggleWatch={watchApi.toggle}
+            onAcknowledgeWatch={watchApi.acknowledge}
+            scrollRef={scrollRef}
+            onScroll={onEventsScroll}
+          />
         ) : null}
 
         {tab === "map" ? (
@@ -417,19 +431,23 @@ export function MobileHomeView({
           />
         ) : null}
 
-        {tab === "country" ? <MobileCountryTab en={en} /> : null}
-
         {tab === "more" ? (
           <MobileMoreTab
             en={en}
             docs={newDocs}
             onOpenSub={setSub}
+            onOpenMarkets={() => onTabChange("markets")}
             onLanguageToggle={() => onLabelLanguageChange(en ? "ko" : "en")}
             hasWarFlows={Boolean(warFlows)}
             onOpenCrinkWatch={onOpenCrinkWatch}
           />
         ) : null}
       </div>
+
+      {/* 사건 탭 구획 바로가기 — 하단 탭 바 바로 위, 엄지가 닿는 자리 */}
+      {tab === "events" && !sub ? (
+        <MobileEventsJumpBar en={en} onJump={jumpToSection} active={activeSection} />
+      ) : null}
 
       <MobileAppTabBar
         tab={tab}
@@ -448,7 +466,12 @@ export function MobileHomeView({
           en={en}
           items={mapItems}
           newsPool={newsPool}
-          onBack={() => setSub(null)}
+          initialIssueId={deepInitial?.issueId ?? null}
+          initialAnchor={deepInitial?.anchor ?? null}
+          onBack={() => {
+            setSub(null);
+            setDeepInitial(null);
+          }}
         />
       ) : null}
 
@@ -460,6 +483,18 @@ export function MobileHomeView({
           tone="terminal"
         >
           <MobileMarketDesk lang={labelLanguage} items={mapItems} />
+        </MobileSubScreen>
+      ) : null}
+
+      {/* 내 나라 — 2026-12-21부터 더보기 안의 보조 화면 */}
+      {sub === "country" ? (
+        <MobileSubScreen
+          title={en ? "Korea outlook" : "한국 시사점"}
+          backLabel={en ? "More" : "더보기"}
+          onBack={() => setSub(null)}
+          tone="terminal"
+        >
+          <MobileCountryTab en={en} />
         </MobileSubScreen>
       ) : null}
 

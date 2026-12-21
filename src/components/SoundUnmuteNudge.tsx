@@ -6,6 +6,7 @@ import { useSoundEnabled } from "@/hooks/useSoundEnabled";
 import { AUTO_ENTRY_UX_ALERTS } from "@/lib/entryUxAlerts";
 import { canShowNudge, markNudgeShown } from "@/lib/onboardingBudget";
 import { hasSoundChoice } from "@/lib/soundPrefs";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { t } from "@/lib/uiStrings";
 
@@ -29,6 +30,8 @@ export function SoundUnmuteNudge({ lang, ready }: Props) {
 
   useEffect(() => {
     if (!AUTO_ENTRY_UX_ALERTS) return;
+    // 모바일은 소리를 켤 수 없으므로 언뮤트 안내 자체를 띄우지 않는다(2026-12-21)
+    if (isMobileAudioBlocked()) return;
     if (!ready || soundEnabled) return;
     // 유저가 한 번이라도 직접 골랐으면 다시 묻지 않는다
     if (hasSoundChoice()) return;

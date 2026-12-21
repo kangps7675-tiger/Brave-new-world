@@ -26,19 +26,21 @@ import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import type { EscalationAssessment } from "@/lib/intel/escalationAssessment";
 import { summaryRepeatsTitle } from "@/lib/mobileApp/todayCards";
 
-const PAPER = "#F5EFE4";
-const CARD = "#FBF6EA";
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const WARM = "#8A5A12";
+import { MT } from "@/components/mobile/mobileTerminal";
+
+const PAPER = MT.bg;
+const CARD = MT.panel;
+const INK = MT.text;
+const BODY = MT.text2;
+const MUTED = MT.text3;
+const RULE = MT.line;
+const WARM = MT.amber;
 
 /** 세게 보여야 하는 카드의 테두리 색 — 단독 보도, 확전 3단계, 핵·전략 */
 function strongAccent(verdict: FlashVerdict, intel?: EscalationAssessment | null): string | null {
-  if (intel?.kind === "nuclear") return "#991B1B";
-  if (intel && intel.level === 3) return "#C2410C";
-  if (verdict === "solo") return "#8E2A20";
+  if (intel?.kind === "nuclear") return MT.down;
+  if (intel && intel.level === 3) return "#fb923c";
+  if (verdict === "solo") return MT.down;
   return null;
 }
 
@@ -139,7 +141,7 @@ export function MobileTodayCards({
       data-mobile-today-cards
     >
       <div className="flex items-baseline gap-2 px-3">
-        <h2 className="text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+        <h2 className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: WARM }}>
           {en ? "Today, 3 cards" : "오늘 핵심 3장"}
         </h2>
         <span className="text-micro tabular-nums" style={{ color: MUTED }}>
@@ -151,11 +153,11 @@ export function MobileTodayCards({
             onClick={toggleSpeech}
             aria-pressed={speaking}
             data-mobile-briefing-listen
-            className="ml-auto shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold"
+            className="ml-auto flex min-h-[36px] shrink-0 items-center rounded-[2px] border px-2 font-mono text-micro font-semibold active:bg-cv-termLine/40 motion-reduce:transition-none"
             style={{
-              borderColor: speaking ? INK : RULE,
-              background: speaking ? INK : "transparent",
-              color: speaking ? PAPER : INK,
+              borderColor: speaking ? INK : "rgba(245,158,11,0.55)",
+              background: speaking ? MT.amber : "transparent",
+              color: speaking ? MT.bg : MT.amber,
             }}
           >
             {speaking ? (en ? "■ Stop" : "■ 멈춤") : en ? "▶ 1 min" : "▶ 1분 듣기"}
@@ -164,7 +166,7 @@ export function MobileTodayCards({
       </div>
 
       <p
-        className="mt-1 flex flex-wrap items-baseline gap-x-2 px-3 text-micro"
+        className="mt-1 flex flex-wrap items-baseline gap-x-2 px-3 font-mono text-micro tabular-nums"
         style={{ color: MUTED }}
         data-mobile-today-evidence
       >
@@ -205,13 +207,13 @@ export function MobileTodayCards({
               data-mobile-today-card-strong={accent ? "1" : undefined}
             >
               <div
-                className="min-h-[7.5rem] overflow-hidden rounded-sm border pb-1.5"
-                style={{ borderColor: accent ?? INK, borderLeftWidth: accent ? 3 : 1, background: CARD }}
+                className="min-h-[7.5rem] overflow-hidden rounded-[2px] border pb-1.5"
+                style={{ borderColor: accent ?? RULE, borderLeftWidth: accent ? 3 : 1, background: CARD }}
               >
                 <button
                   type="button"
                   onClick={() => onOpen(row.id)}
-                  className="block w-full rounded-t-sm pb-1 text-left transition-colors active:bg-[#EDE4D2] motion-reduce:transition-none"
+                  className="block w-full rounded-t-[2px] pb-1 text-left transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none"
                   style={{ color: INK }}
                   aria-label={
                     en
@@ -228,9 +230,10 @@ export function MobileTodayCards({
                         count={row.sourceCount}
                         en={en}
                         place="today"
+                        tone="terminal"
                       />
-                      {intel ? <IntelEscalationBadge assessment={intel} en={en} /> : null}
-                      <span className="ml-auto shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
+                      {intel ? <IntelEscalationBadge assessment={intel} en={en} tone="terminal" /> : null}
+                      <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
                         {index + 1}/{rows.length}
                       </span>
                     </span>
@@ -282,11 +285,11 @@ export function MobileTodayCards({
                       : "이 사건 지켜보기"
                 }
                 data-mobile-today-watch={row.id}
-                className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-sm border text-caption"
+                className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-[2px] border text-caption active:bg-cv-termLine/40 motion-reduce:transition-none"
                 style={{
-                  borderColor: watched ? INK : RULE,
-                  background: watched ? INK : "rgba(245,239,228,0.94)",
-                  color: watched ? PAPER : MUTED,
+                  borderColor: watched ? "rgba(245,158,11,0.7)" : RULE,
+                  background: watched ? MT.amber : "rgba(15,23,42,0.92)",
+                  color: watched ? MT.bg : MUTED,
                 }}
               >
                 {watched ? "★" : "☆"}
@@ -302,7 +305,7 @@ export function MobileTodayCards({
             <span
               key={row.id}
               className="h-1 w-1 rounded-full"
-              style={{ background: index === page ? INK : RULE }}
+              style={{ background: index === page ? MT.amber : RULE }}
             />
           ))}
         </div>
@@ -317,8 +320,8 @@ export function MobileTodayCards({
             onAcknowledge(first.id, first.now);
             onOpen(first.id);
           }}
-          className="mx-3 mt-1.5 flex w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-sm border px-2 py-1.5 text-left"
-          style={{ borderColor: WARM, background: "#FBF3E2", color: INK }}
+          className="mx-3 mt-1.5 flex w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-[2px] border px-2 py-1.5 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
+          style={{ borderColor: "rgba(245,158,11,0.6)", background: MT.amberWash, color: INK }}
           data-mobile-watch-change
         >
           <span className="shrink-0 text-micro font-bold" style={{ color: WARM }}>
@@ -352,7 +355,7 @@ export function MobileTodayCards({
           haptic("tap");
           onOpenMail();
         }}
-        className="mx-3 mt-1.5 flex w-[calc(100%-1.5rem)] items-center gap-1.5 text-left text-micro"
+        className="mx-3 mb-1.5 mt-1.5 flex min-h-[36px] w-[calc(100%-1.5rem)] items-center gap-1.5 text-left text-micro"
         style={{ color: MUTED }}
         data-mobile-mail-link
       >

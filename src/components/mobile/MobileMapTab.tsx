@@ -13,16 +13,17 @@ import {
   type FrontChipId,
 } from "@/lib/mobileApp/frontChips";
 import { haptic } from "@/lib/mobileApp/haptics";
+import { MT } from "@/components/mobile/mobileTerminal";
 
 const MobileFrontMap = dynamic(() => import("@/components/mobile/MobileFrontMap"), {
   ssr: false,
-  loading: () => <div className="h-full w-full bg-[#0b1724]" />,
+  loading: () => <div className="h-full w-full bg-[#02040a]" />,
 });
 
-const PAPER = "#F5EFE4";
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
+const PAPER = MT.bg;
+const INK = MT.text;
+const MUTED = MT.text3;
+const RULE = MT.line;
 
 /** 지도에 한 번에 올릴 점 수 — 폰에서 마커가 서로 겹치지 않을 만큼만 */
 const MAX_POINTS = 120;
@@ -162,7 +163,7 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-mobile-map-tab>
-      <div className="shrink-0 border-b px-3 pb-1.5 pt-1.5" style={{ borderColor: RULE }}>
+      <div className="shrink-0 border-b px-3 pb-1.5 pt-1.5" style={{ borderColor: RULE, background: MT.panel }}>
         <div
           role="group"
           aria-label={en ? "Jump to a front" : "전선으로 바로 가기"}
@@ -180,11 +181,11 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
                 }}
                 aria-pressed={on}
                 data-mobile-front-chip={front.id}
-                className="shrink-0 rounded-full border px-2.5 py-1 text-micro font-semibold transition-colors motion-reduce:transition-none"
+                className="flex min-h-[44px] shrink-0 items-center rounded-[2px] border px-2.5 text-micro font-semibold transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none"
                 style={{
-                  borderColor: on ? INK : RULE,
-                  background: on ? INK : "transparent",
-                  color: on ? PAPER : INK,
+                  borderColor: on ? "rgba(245,158,11,0.7)" : RULE,
+                  background: on ? MT.amberWash : MT.bg,
+                  color: on ? MT.amber : MT.text2,
                 }}
               >
                 {en ? front.labelEn : front.labelKo}
@@ -192,7 +193,7 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
             );
           })}
         </div>
-        <p className="mt-1 text-micro" style={{ color: MUTED }}>
+        <p className="mt-1 font-mono text-micro leading-snug tabular-nums" style={{ color: MUTED }}>
           {active
             ? en
               ? `Looking at ${active.labelEn}. Tap the chip again to go back.`
@@ -216,8 +217,8 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
         />
         {signalTarget ? (
           <div
-            className="absolute inset-x-3 bottom-14 rounded-sm border px-3 py-2 shadow-lg"
-            style={{ borderColor: INK, background: "rgba(245,239,228,0.96)", color: INK }}
+            className="absolute inset-x-3 bottom-14 rounded-[2px] border px-3 py-2 shadow-2xl"
+            style={{ borderColor: "rgba(245,158,11,0.65)", background: "rgba(15,23,42,0.96)", color: INK }}
             data-mobile-map-signal
           >
             <span className="block text-micro font-semibold" style={{ color: MUTED }}>
@@ -234,8 +235,8 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
           </div>
         ) : active && !chipFocus ? (
           <p
-            className="absolute inset-x-3 bottom-14 rounded-sm border px-3 py-2 text-center text-micro"
-            style={{ borderColor: RULE, background: "rgba(245,239,228,0.94)", color: MUTED }}
+            className="absolute inset-x-3 bottom-14 rounded-[2px] border px-3 py-2 text-center text-micro"
+            style={{ borderColor: RULE, background: "rgba(15,23,42,0.94)", color: MUTED }}
           >
             {en ? "No recent event on this front." : "이 전선에는 최근 사건이 없습니다."}
           </p>
@@ -243,11 +244,11 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
           <button
             type="button"
             onClick={() => onOpen(cardItem.id)}
-            className="absolute inset-x-3 bottom-14 rounded-sm border px-3 py-2 text-left shadow-lg"
-            style={{ borderColor: INK, background: "rgba(245,239,228,0.96)", color: INK }}
+            className="absolute inset-x-3 bottom-14 rounded-[2px] border px-3 py-2 text-left shadow-2xl"
+            style={{ borderColor: "rgba(245,158,11,0.65)", background: "rgba(15,23,42,0.96)", color: INK }}
             data-mobile-map-focus
           >
-            <span className="block text-micro font-semibold" style={{ color: MUTED }}>
+            <span className="block font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: MT.amber }}>
               {active && chipFocus
                 ? en
                   ? `Newest on ${active.labelEn}`
@@ -259,13 +260,13 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
             <span className="mt-0.5 block line-clamp-2 text-meta font-semibold leading-snug">
               {cardItem.title}
             </span>
-            <span className="mt-0.5 block text-micro" style={{ color: MUTED }}>
+            <span className="mt-0.5 block font-mono text-micro" style={{ color: MT.amber }}>
               {en ? "Open case file →" : "사건 파일 열기 →"}
             </span>
           </button>
         ) : null}
       </div>
-      <p className="shrink-0 px-3 py-1.5 text-micro" style={{ color: MUTED, background: PAPER }}>
+      <p className="shrink-0 border-t px-3 py-1.5 text-micro" style={{ color: MT.muted, background: PAPER, borderColor: RULE }}>
         {en
           ? "Dots mark reported events. Their positions are approximate."
           : "점은 보도된 사건의 대략 위치입니다."}

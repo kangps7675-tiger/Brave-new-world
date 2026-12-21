@@ -13,17 +13,20 @@ import {
 import { haptic } from "@/lib/mobileApp/haptics";
 import { EMAIL_HONEYPOT_FIELD, EMAIL_HONEYPOT_PROPS } from "@/lib/emailHoneypot";
 
-/** 2026-12-19 1번 시안 — 맨 위 #02040a 터미널 다크바, 아래는 깔끔한 라이트 카드 */
+/**
+ * 2026-12-19 1번 시안(다크바 + 라이트 카드)을 2026-12-21에 터미널 한 벌로 맞췄다.
+ * 맨 위 #02040a 터미널 바, 아래는 #0f172a 표면 · 1px 헤어라인 #334155 · 호박색 강조.
+ */
 const HEAD = "#02040A";
-const CARD = "#FFFFFF";
-const INK = "#0F172A";
-const MUTED = "#64748B";
-const RULE = "#E2E8F0";
-const BODY = "#334155";
-const DEEP_CARD = "#F8FAFC";
-const ACCENT = "#B45309";
-const OK = "#047857";
-const ERR = "#B91C1C";
+const CARD = "#0f172a";
+const INK = "#f1f5f9";
+const MUTED = "#94a3b8";
+const RULE = "#334155";
+const BODY = "#cbd5e1";
+const DEEP_CARD = "#02040a";
+const ACCENT = "#f59e0b";
+const OK = "#34d399";
+const ERR = "#ef4444";
 
 export type MobileEmailSignupProps = {
   en: boolean;
@@ -159,7 +162,7 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
 
   return (
     <section
-      className="m-2 overflow-hidden rounded-[6px] border"
+      className="m-2 overflow-hidden rounded-[2px] border"
       style={{ borderColor: RULE, background: CARD }}
       aria-label={en ? "Morning briefing email" : "아침 브리핑 메일"}
       data-mobile-email-signup
@@ -171,10 +174,10 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
           aria-expanded={cardOpen}
           aria-controls="mobile-email-signup-body"
           data-mobile-email-banner
-          className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left"
+          className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
           style={{ background: HEAD, color: "#F8FAFC" }}
         >
-          <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: "#F59E0B" }}>
+          <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: ACCENT }}>
             {en ? "MORNING BRIEF" : "아침 브리핑 메일"}
           </span>
           <span className="min-w-0 flex-1 truncate text-micro" style={{ color: "#CBD5E1" }}>
@@ -196,7 +199,7 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
         <span aria-hidden style={{ color: "#22D3EE" }}>
           {"//"}
         </span>
-        <span className="font-bold tracking-[0.14em]" style={{ color: "#F59E0B" }}>
+        <span className="font-bold tracking-[0.14em]" style={{ color: ACCENT }}>
           MORNING BRIEF
         </span>
       </div>
@@ -228,8 +231,8 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
               const next = normalizeEmailLang(e.target.value);
               if (next) setPicked(next);
             }}
-            className="rounded-sm border px-1.5 py-0.5 text-meta"
-            style={{ borderColor: RULE, background: CARD, color: INK }}
+            className="rounded-[2px] border px-1.5 py-1 text-meta"
+            style={{ borderColor: RULE, background: DEEP_CARD, color: INK }}
           >
             {EMAIL_LANGS.map((code) => (
               <option key={code} value={code}>
@@ -254,8 +257,8 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
           placeholder={en ? "you@example.com" : "메일 주소"}
           aria-label={en ? "Email address" : "메일 주소"}
           onChange={() => phase !== "sending" && setPhase("idle")}
-          className="w-full rounded-sm border px-2 py-1.5 text-meta"
-          style={{ borderColor: RULE, background: CARD, color: INK }}
+          className="w-full rounded-[2px] border px-2 py-2 text-meta placeholder:text-slate-500"
+          style={{ borderColor: RULE, background: DEEP_CARD, color: INK }}
         />
 
         <input
@@ -271,7 +274,7 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
               setConsent(e.target.checked);
               if (phase === "consent") setPhase("idle");
             }}
-            className="mt-0.5 h-3.5 w-3.5 shrink-0"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
           />
           <span>{copy.label}</span>
         </label>
@@ -287,7 +290,7 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
         <details
           open={deepOpen}
           onToggle={(e) => setDeepOpen(e.currentTarget.open)}
-          className="mt-1 rounded-sm border"
+          className="mt-1 rounded-[2px] border"
           style={{ borderColor: RULE, background: DEEP_CARD }}
           data-mobile-deep-report
         >
@@ -329,7 +332,7 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
                         setDeepCats(on ? deepCats.filter((id) => id !== c.id) : [...deepCats, c.id]);
                         if (phase === "deepCategories") setPhase("idle");
                       }}
-                      className="h-3.5 w-3.5 shrink-0"
+                      className="h-4 w-4 shrink-0 accent-amber-500"
                     />
                     <span className="w-5 shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
                       {weekdayLabel(c.weekday, langKey)}
@@ -365,7 +368,7 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
                   setDeepConsent(e.target.checked);
                   if (phase === "deepConsent") setPhase("idle");
                 }}
-                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-amber-500"
               />
               <span>{deepCopy.label}</span>
             </label>
@@ -384,8 +387,8 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
               type="button"
               onClick={onDeepRequest}
               disabled={phase === "sending"}
-              className="mt-2 w-full rounded-sm border py-1.5 text-caption font-bold disabled:opacity-60"
-              style={{ borderColor: INK, background: "transparent", color: INK }}
+              className="mt-2 min-h-[44px] w-full rounded-[2px] border text-caption font-bold disabled:opacity-60"
+              style={{ borderColor: "rgba(245,158,11,0.65)", background: "transparent", color: ACCENT }}
               data-mobile-deep-submit
             >
               {en ? "Request in-depth reports too" : "심층 보고서도 함께 신청"}
@@ -396,8 +399,8 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
         <button
           type="submit"
           disabled={phase === "sending"}
-          className="mt-0.5 w-full rounded-[4px] border py-2 font-mono text-caption font-bold uppercase tracking-[0.08em] disabled:opacity-60"
-          style={{ borderColor: "#F59E0B", background: HEAD, color: "#F8FAFC" }}
+          className="mt-0.5 min-h-[44px] w-full rounded-[2px] border py-2 font-mono text-caption font-bold uppercase tracking-[0.08em] transition-colors active:opacity-80 disabled:opacity-60 motion-reduce:transition-none"
+          style={{ borderColor: ACCENT, background: ACCENT, color: HEAD }}
           data-mobile-email-submit
         >
           {phase === "sending"

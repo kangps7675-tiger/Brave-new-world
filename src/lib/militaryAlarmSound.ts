@@ -20,6 +20,7 @@
 
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 /** 공개 경로 — `public/sounds/military-alarm.mp3` */
 export const MILITARY_ALARM_SRC = "/sounds/military-alarm.mp3";
@@ -77,6 +78,7 @@ function createAlarmAudio(): MilitaryAlarmAudio | null {
  * 모스와 사이렌이 어긋나지 않게. 브라우저 밖에서는 조용히 지나간다.
  */
 export function preloadMilitaryAlarm(): void {
+  if (isMobileAudioBlocked()) return;
   if (cached) return;
   cached = createAlarmAudio();
 }
@@ -96,6 +98,7 @@ export function resetMilitaryAlarmSound(): void {
  *   거부는 브라우저 정책이지 오류가 아니다. 대신 다음 경보를 위해 상태는 풀어 둔다.
  */
 export function playMilitaryAlarm(): boolean {
+  if (isMobileAudioBlocked()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled()) return false;
   if (playing) return false;
   const audio = cached ?? createAlarmAudio();

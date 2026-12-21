@@ -5,11 +5,12 @@ import { newSince } from "@/lib/mobileApp/lastVisit";
 import { flashVerdictLabel } from "@/lib/news/flashVerdict";
 import { WARNING_THEATER_LABEL, warningChangeText } from "@/lib/intel/theaterWarnings";
 import type { VerdictChange, TheaterChangeSince } from "@/lib/intel/situationSummary";
+import { MT } from "@/components/mobile/mobileTerminal";
 
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const WARM = "#8A5A12";
+const INK = MT.text;
+const MUTED = MT.text3;
+const RULE = MT.line;
+const WARM = MT.amber;
 
 function ago(ms: number, en: boolean): string {
   const h = Math.max(1, Math.round(ms / 3_600_000));
@@ -62,7 +63,7 @@ export function MobileNewSince({
       data-mobile-new-since
     >
       <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-micro font-bold leading-snug">
+        <p className="min-w-0 flex-1 font-mono text-micro font-bold leading-snug tabular-nums">
           {en ? `Since your last check (${ago(Date.now() - since, true)})` : `지난 확인(${ago(Date.now() - since, false)}) 이후 변화`}
         </p>
         {embedded ? null : (
@@ -82,12 +83,12 @@ export function MobileNewSince({
       </div>
       <ul className="mt-0.5 space-y-0.5 text-micro leading-snug">
         {found ? (
-          <li data-mobile-new-since-count>
+          <li data-mobile-new-since-count className="font-mono tabular-nums" style={{ color: MT.text2 }}>
             {en ? `${found.count}${found.capped ? "+" : ""} new report(s)` : `새 속보 ${found.count}${found.capped ? "+" : ""}건`}
           </li>
         ) : null}
         {theaterChanges.map(({ theater, change }) => (
-          <li key={theater} data-mobile-new-since-theater={theater}>
+          <li key={theater} data-mobile-new-since-theater>
             <span className="font-semibold" style={{ color: WARM }}>
               {en ? "Indication step" : "징후 단계"}
             </span>{" "}
@@ -95,12 +96,16 @@ export function MobileNewSince({
           </li>
         ))}
         {verdictChanges.slice(0, 3).map((c) => (
-          <li key={c.id} className="flex items-baseline gap-1" data-mobile-new-since-verdict={c.id}>
+          <li key={c.id} className="flex items-center gap-1" data-mobile-new-since-verdict={c.id}>
             <span className="shrink-0 font-semibold" style={{ color: WARM }}>
               {en ? "Status" : "판정"} {flashVerdictLabel(c.from, en ? "en" : "ko")} → {flashVerdictLabel(c.to, en ? "en" : "ko")}
             </span>
             {onOpen ? (
-              <button type="button" onClick={() => onOpen(c.id)} className="min-w-0 truncate text-left underline">
+              <button
+                type="button"
+                onClick={() => onOpen(c.id)}
+                className="flex min-h-[44px] min-w-0 items-center truncate text-left underline decoration-dotted underline-offset-2"
+              >
                 {c.title}
               </button>
             ) : (

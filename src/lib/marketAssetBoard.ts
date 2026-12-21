@@ -292,3 +292,20 @@ export function buildMarketAssetGroups(
     };
   });
 }
+
+/** 등락률 절댓값이 큰 순서 — 등락률을 모르는 자산은 뒤로 */
+function moveScore(row: Pick<MarketAssetRow, "changePercent">): number {
+  const pct = row.changePercent;
+  return pct != null && Number.isFinite(pct) ? Math.abs(pct) : -1;
+}
+
+/** 선물·옵션·환율 행을 많이 움직인 순으로 고른다(순수 함수 — 시장 화면·첫 화면 스트립이 함께 쓴다) */
+export function topMovingAssets<T extends Pick<MarketAssetRow, "changePercent">>(
+  rows: readonly T[],
+  limit: number,
+): T[] {
+  return rows
+    .slice()
+    .sort((a, b) => moveScore(b) - moveScore(a))
+    .slice(0, Math.max(0, limit));
+}

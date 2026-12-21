@@ -18,6 +18,7 @@ import {
 import { isZoomScaledSound, scaledSoundVolume } from "@/lib/soundDistanceScale";
 import { isWarCombatSound } from "@/lib/warSoundPolicy";
 import { isLandingSoundSuspended, useLandingSoundSuspended } from "@/lib/landingSoundGate";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 /** 로컬/스트림 URL — 캐시 버스팅으로 예전 개짖음 MP3 무효화 */
 const AUDIO_URL_BUST = "v19-morse-553739-dark";
@@ -173,6 +174,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
       enabledOptRef.current &&
       soundEnabledRef.current &&
       unlockedRef.current &&
+      !isMobileAudioBlocked() &&
       !isLandingSoundSuspended() &&
       gen === playGenRef.current
     );
@@ -228,10 +230,12 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
 
   const setSoundEnabled = useCallback(
     (next: boolean) => {
-      soundEnabledRef.current = next;
-      setSoundEnabledState(next);
-      writeSoundEnabled(next);
-      if (!next) hardStopAll();
+      // 모바일은 켜기 요청도 무음으로 접는다(2026-12-21)
+      const allowed = next && !isMobileAudioBlocked();
+      soundEnabledRef.current = allowed;
+      setSoundEnabledState(allowed);
+      writeSoundEnabled(allowed);
+      if (!allowed) hardStopAll();
     },
     [hardStopAll],
   );
@@ -255,6 +259,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
 
   const play = useCallback(
     async (eventId: AudioEventId, playOpts?: PlaySoundOptions) => {
+      if (isMobileAudioBlocked()) return;
       if (isLandingSoundSuspended()) return;
       if (!enabledOptRef.current || !soundEnabledRef.current || !unlockedRef.current) return;
       if (isWarCombatSound(eventId)) return;

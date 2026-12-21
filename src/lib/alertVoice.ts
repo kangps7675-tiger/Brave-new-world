@@ -23,6 +23,7 @@
  *
  * 음량은 가장 큰 봉우리가 0.3을 넘지 않게 묶었다. 넘으면 헤드폰에서 찌른다.
  */
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 export type AlertSoundFamily = "geo" | "macro" | "schedule" | "crash" | "surge";
 export type AlertSoundGrade = "flash" | "urgent";
@@ -228,6 +229,8 @@ export function strikeAlertVoice(
   family: AlertSoundFamily,
   grade: AlertSoundGrade = "flash",
 ): boolean {
+  // 가장 낮은 합성 지점의 마지막 문 — 모바일이면 어떤 경로로 와도 소리를 만들지 않는다(2026-12-21)
+  if (isMobileAudioBlocked()) return false;
   try {
     const master = alertVoiceMaster(family, grade);
     const start = ctx.currentTime + 0.01;

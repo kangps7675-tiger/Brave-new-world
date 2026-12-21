@@ -13,6 +13,8 @@ import { GameShellGuard } from "@/components/GameShellGuard";
 import { ClientInspectGuard } from "@/components/ClientInspectGuard";
 import { ExternalLinkGuard } from "@/components/ExternalLinkGuard";
 import { UI_FONT_BOOT_SCRIPT } from "@/lib/fontPrefs";
+import { MOBILE_AUDIO_BLOCK_BOOT_SCRIPT } from "@/lib/mobileAudioBlock";
+import { MobileAudioGuard } from "@/components/MobileAudioGuard";
 import { SITE_URL, absoluteUrl } from "@/lib/siteUrl";
 import "./globals.css";
 
@@ -156,7 +158,12 @@ export default function RootLayout({
         <Script id="cv-ui-font-boot" strategy="beforeInteractive">
           {UI_FONT_BOOT_SCRIPT}
         </Script>
+        {/* 모바일 웹 소리 100% 차단 — 하이드레이션 전에 html[data-mobile-audio-blocked]를 박는다 */}
+        <Script id="cv-mobile-audio-boot" strategy="beforeInteractive">
+          {MOBILE_AUDIO_BLOCK_BOOT_SCRIPT}
+        </Script>
         <UiFontBoot />
+        <MobileAudioGuard />
         <GameShellGuard />
         <ClientInspectGuard />
         <ExternalLinkGuard />

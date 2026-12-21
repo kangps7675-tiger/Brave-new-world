@@ -9,6 +9,7 @@ import dynamic from "next/dynamic";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { importWithChunkRetry } from "@/lib/importWithChunkRetry";
 import { NewsTrustTierPanel } from "@/components/NewsTrustTierPanel";
+import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
 
 /* ══ 지연 로드 오버레이 (P-perf) ═══════════════════════════════════════
  *
@@ -421,6 +422,8 @@ export type DashboardOverlayHostProps = {
 
 export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const landingCurtainActive = useLandingCurtainActive();
+  /** 모바일에서는 신속속보 Flash 양피지·배너를 띄우지 않는다(2026-12-21) */
+  const mobileFlashBlocked = useMobileFlashBlocked();
   const {
     labelLanguage,
     isCompactUi,
@@ -1498,7 +1501,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {breakingFlash && !landingCurtainActive && !airRaidBriefing && !uxGuideBrief && !periodicBriefing && !weeklyExpanded ? (
+      {breakingFlash && !mobileFlashBlocked && !landingCurtainActive && !airRaidBriefing && !uxGuideBrief && !periodicBriefing && !weeklyExpanded ? (
         <BreakingFlashParchment
           briefing={breakingFlash}
           lang={labelLanguage}

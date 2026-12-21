@@ -10,11 +10,11 @@ import {
 } from "@/data/mobileFrontLand";
 import { FRONT_CHIPS, type FrontChipId } from "@/lib/mobileApp/frontChips";
 import { haptic } from "@/lib/mobileApp/haptics";
+import { MT } from "@/components/mobile/mobileTerminal";
 
-const PAPER = "#F5EFE4";
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
+const PAPER = MT.bg;
+const MUTED = MT.text3;
+const RULE = MT.line;
 
 /** 판(지도) 바탕·바다·땅·해안선 — 사건 지도(MapLibre 다크)와 같은 결 */
 const SEA = "#0E1A24";
@@ -147,7 +147,7 @@ export function MobileFrontStrip({
       data-mobile-front-strip
     >
       <div className="flex items-center gap-2">
-        <h2 className="shrink-0 text-meta font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+        <h2 className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MT.amber }}>
           {en ? "Fronts right now" : "지금 전선"}
         </h2>
         <button
@@ -175,8 +175,8 @@ export function MobileFrontStrip({
             haptic("front");
             onOpenMap();
           }}
-          className="ml-auto flex min-h-[44px] shrink-0 items-center rounded-sm border px-2.5 text-meta font-semibold"
-          style={{ borderColor: INK, color: INK }}
+          className="ml-auto flex min-h-[44px] shrink-0 items-center rounded-[2px] border px-2.5 font-mono text-micro font-semibold active:bg-cv-termLine/40 motion-reduce:transition-none"
+          style={{ borderColor: "rgba(245,158,11,0.55)", background: MT.amberWash, color: MT.amber }}
           data-mobile-front-open-map
         >
           {en ? "Map →" : "지도에서 보기 →"}
@@ -198,8 +198,8 @@ export function MobileFrontStrip({
               onOpenMap(front.id);
             }}
             data-mobile-front-chip={front.id}
-            className="flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 text-micro font-semibold"
-            style={{ borderColor: RULE, color: INK }}
+            className="flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-[2px] border px-2.5 text-micro font-semibold active:bg-cv-termLine/40 motion-reduce:transition-none"
+            style={{ borderColor: RULE, background: MT.panel, color: MT.text2 }}
           >
             {en ? front.labelEn : front.labelKo}
           </button>
@@ -208,8 +208,8 @@ export function MobileFrontStrip({
 
       <div id="mobile-front-mini-map" hidden={!mapOpen}>
       <div
-        className="relative mt-1.5 overflow-hidden rounded-sm border"
-        style={{ borderColor: "#0A1219", background: SEA }}
+        className="relative mt-1.5 overflow-hidden rounded-[2px] border"
+        style={{ borderColor: RULE, background: SEA }}
       >
         <svg
           viewBox={`0 0 ${MOBILE_FRONT_VIEW_WIDTH} ${MOBILE_FRONT_VIEW_HEIGHT}`}

@@ -25,13 +25,14 @@ import {
  * 버튼을 달지 않는다.
  */
 
-const PAPER = "#F5EFE4";
-const RAISED = "#FBF6EA";
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const WARM = "#8A5A12";
+/** 폰 변형 — 앱 껍데기와 같은 IBM Carbon + 블룸버그 터미널 팔레트(2026-12-21) */
+const MT_BG = "#02040a";
+const MT_PANEL = "#0f172a";
+const MT_LINE = "#334155";
+const MT_TEXT = "#f1f5f9";
+const MT_TEXT2 = "#cbd5e1";
+const MT_TEXT3 = "#94a3b8";
+const MT_AMBER = "#f59e0b";
 
 export type FirstSignalHeroVariant = "globe" | "mobile";
 
@@ -88,22 +89,26 @@ export function FirstSignalHeroView({
         data-first-signal-live={live?.kind}
         aria-label={en ? "Lead signal" : "핵심 선행 신호"}
         className="border-b px-3 py-2.5"
-        style={{ borderColor: RULE, background: hasSignal ? RAISED : PAPER }}
+        style={{
+          borderColor: MT_LINE,
+          borderLeft: hasSignal ? `3px solid ${MT_AMBER}` : undefined,
+          background: hasSignal ? MT_PANEL : MT_BG,
+        }}
       >
         <div className="flex items-baseline gap-1.5">
           <span
             aria-hidden
             className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: hasSignal ? WARM : MUTED }}
+            style={{ background: hasSignal ? MT_AMBER : MT_TEXT3 }}
           />
           <span
             className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.16em]"
-            style={{ color: WARM }}
+            style={{ color: MT_AMBER }}
           >
             {kicker}
           </span>
           {hasSignal ? (
-            <span className="min-w-0 truncate font-mono text-micro" style={{ color: MUTED }} data-first-signal-kind-label>
+            <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT_TEXT3 }} data-first-signal-kind-label>
               {kindLabel}
             </span>
           ) : null}
@@ -111,14 +116,14 @@ export function FirstSignalHeroView({
 
         {hasSignal ? (
           <>
-            <p className="mt-1 text-body font-bold leading-snug" style={{ color: INK }} data-first-signal-label>
+            <p className="mt-1 text-body font-bold leading-snug" style={{ color: MT_TEXT }} data-first-signal-label>
               {mainLabel}
             </p>
-            <p className="mt-0.5 font-mono text-micro leading-snug" style={{ color: BODY }} data-first-signal-meta>
+            <p className="mt-0.5 font-mono text-micro leading-snug tabular-nums" style={{ color: MT_TEXT2 }} data-first-signal-meta>
               {mainMeta}
             </p>
             {mainDetail ? (
-              <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }} data-first-signal-detail>
+              <p className="mt-0.5 text-micro leading-snug" style={{ color: MT_TEXT3 }} data-first-signal-detail>
                 {mainDetail}
               </p>
             ) : null}
@@ -130,8 +135,8 @@ export function FirstSignalHeroView({
                 aria-label={
                   en ? `Show ${mainLabel} on the map` : `${mainLabel} 지도에서 보기`
                 }
-                className="mt-2 inline-flex items-center rounded-sm border px-2.5 py-1 text-micro font-bold transition-colors active:opacity-80 motion-reduce:transition-none"
-                style={{ borderColor: INK, background: INK, color: PAPER }}
+                className="mt-2 inline-flex min-h-[36px] items-center rounded-[2px] border px-2.5 py-1 font-mono text-micro font-bold transition-colors active:opacity-80 motion-reduce:transition-none"
+                style={{ borderColor: MT_AMBER, background: MT_AMBER, color: MT_BG }}
               >
                 {goLabel}
               </button>
@@ -139,10 +144,10 @@ export function FirstSignalHeroView({
           </>
         ) : (
           <>
-            <p className="mt-1 text-body font-bold leading-snug" style={{ color: INK }} data-first-signal-empty>
+            <p className="mt-1 text-body font-bold leading-snug" style={{ color: MT_TEXT }} data-first-signal-empty>
               {emptyText}
             </p>
-            <p className="mt-0.5 text-micro leading-snug" style={{ color: MUTED }}>
+            <p className="mt-0.5 text-micro leading-snug" style={{ color: MT_TEXT3 }}>
               {emptyNote}
             </p>
           </>

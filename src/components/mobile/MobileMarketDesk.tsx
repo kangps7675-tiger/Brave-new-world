@@ -17,20 +17,21 @@ import {
   formatM2Trillion,
 } from "@/components/globe/macro/M2LiquidityChart";
 import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
-import { PolymarketOrderbookDrawer } from "@/components/globe/markets/PolymarketOrderbookChart";
+import { PolymarketOrderbookDrawer, usePolymarketHistory } from "@/components/globe/markets/PolymarketOrderbookChart";
 import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
+import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
+import { kalshiEvidenceLabel } from "@/lib/kalshi/evidence";
+import { formatProbabilityPercent } from "@/lib/polymarket/format";
+import { MobileSparkline } from "@/components/mobile/MobileSparkline";
+import { MobileStockDetail } from "@/components/mobile/MobileStockDetail";
 
 /** 워치리스트 스트립은 사건 탭과 같은 청크를 나눠 쓴다 — 폰 첫 번들에 레이더·시세를 얹지 않는다 */
 const TraderWatchlistStrip = dynamic(
   () => import("@/components/globe/TraderWatchlistStrip").then((m) => m.TraderWatchlistStrip),
   { ssr: false },
 );
-import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { VolFuturesContrastPanel } from "@/components/globe/markets/VolFuturesContrastPanel";
-import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
-import { FlowFactPanel } from "@/components/globe/markets/FlowFactPanel";
-import { HistoricalReactionSummary } from "@/components/globe/markets/HistoricalReactionSummary";
 import { useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import { useTr } from "@/hooks/useTr";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -42,10 +43,14 @@ import {
   buildMarketAssetGroups,
   formatMarketAssetChangeFor,
   marketAssetTone,
+  topMovingAssets,
   type MarketAssetFilter,
   type MarketAssetRow,
   type MarketAssetTone,
 } from "@/lib/marketAssetBoard";
+
+/** 첫 화면 시장 스트립과 같은 정렬 함수를 쓴다 — 기존 호출부 호환을 위해 다시 내보낸다 */
+export { topMovingAssets };
 import { pickMarketMovers, type MarketMover, type MoverNews } from "@/lib/marketMovers";
 import { flashMatchText } from "@/lib/news/matchText";
 import {
@@ -55,6 +60,7 @@ import {
   pickRelatedTickers,
   tickerChangeTone,
   tickerDisplayName,
+  type MarketGroupId,
   type StockTickerItem,
 } from "@/lib/stockTickers";
 import { loadStockTickers } from "@/lib/stockTickersClient";
@@ -122,23 +128,6 @@ function deltaLabel(pp: number): string {
   const abs = Math.abs(pp);
   const text = Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
   return `${pp >= 0 ? "+" : "−"}${text}%p`;
-}
-
-/** 등락률 절댓값이 큰 순서 — 등락률을 모르는 자산은 뒤로 */
-function moveScore(row: Pick<MarketAssetRow, "changePercent">): number {
-  const pct = row.changePercent;
-  return pct != null && Number.isFinite(pct) ? Math.abs(pct) : -1;
-}
-
-/** 선물·옵션·환율 행을 많이 움직인 순으로 고른다(순수 함수 — 테스트용으로 내보낸다) */
-export function topMovingAssets<T extends Pick<MarketAssetRow, "changePercent">>(
-  rows: readonly T[],
-  limit: number,
-): T[] {
-  return rows
-    .slice()
-    .sort((a, b) => moveScore(b) - moveScore(a))
-    .slice(0, Math.max(0, limit));
 }
 
 export type MobileMarketCoreSummaryProps = {
@@ -274,6 +263,9 @@ function MobileMoverRow({
 }) {
   const { market, deltaPp, cause } = mover;
   const up = deltaPp >= 0;
+  /** 30일 확률 이력 — 있을 때만 스파크라인, 없으면 「차트 대기」(가짜 그래프 금지) */
+  const history = usePolymarketHistory(market.tokenId);
+  const sparkValues = history.points.map((pt) => pt.p);
   return (
     <li
       data-mobile-mover={market.id}
@@ -290,13 +282,21 @@ function MobileMoverRow({
         <span className="block text-caption font-semibold leading-snug text-cv-termText">
           {tr(market.question)}
         </span>
-        <span className={`${DESK_NUM} mt-1 flex items-baseline gap-2 text-micro leading-none`}>
+        <span className={`${DESK_NUM} mt-1 flex items-center gap-2 text-micro leading-none`}>
           <span className="text-cv-text2">Yes {Math.round(market.probability * 100)}%</span>
           <span className={`font-bold tabular-nums ${up ? "text-cv-up" : "text-cv-down"}`}>
             {deltaLabel(deltaPp)}
           </span>
           <span className="text-cv-termMuted">{en ? "24h" : "24시간"}</span>
-          <span aria-hidden className="ml-auto shrink-0 text-cv-termMuted">
+          <MobileSparkline
+            values={sparkValues}
+            width={54}
+            height={16}
+            className="ml-auto"
+            waitingLabel={en ? "chart pending" : "차트 대기"}
+            ariaLabel={en ? `${market.question} 30-day probability sparkline` : `${market.question} 30일 확률 스파크라인`}
+          />
+          <span aria-hidden className="shrink-0 text-cv-termMuted">
             {expanded ? "▾" : "▸"}
           </span>
         </span>
@@ -321,13 +321,12 @@ function MobileMoverRow({
 function MobileAssetRow({
   row,
   lang,
-  expanded,
-  onToggle,
+  onOpen,
 }: {
   row: MarketAssetRow;
   lang: LabelLanguage;
-  expanded: boolean;
-  onToggle: () => void;
+  /** 종목 상세(차트·SEC 재무제표·공시·기업 뉴스) 열기 */
+  onOpen: (symbol: string) => void;
 }) {
   const en = lang === "en";
   const name = tickerDisplayName(row.symbol, lang);
@@ -341,18 +340,14 @@ function MobileAssetRow({
     <li
       data-mobile-asset={row.symbol}
       data-asset-tone={tone}
-      data-ob-expanded={expanded ? "1" : undefined}
       className="relative border-t border-cv-termLine/60"
     >
       <button
         type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        aria-label={`${name} ${row.symbol}, ${formatTickerPrice(row.price)}, ${changeLabel}${statusText ? `, ${statusText}` : ""}`}
-        className={`flex w-full items-center gap-2 px-2.5 py-1.5 pr-8 text-left active:bg-cv-termLine/40 ${
-          expanded ? "bg-cv-termPanel/70" : ""
-        }`}
-        title={en ? "Open orderbook-style chart" : "호가창 스타일 차트 열기"}
+        onClick={() => onOpen(row.symbol)}
+        aria-label={`${name} ${row.symbol}, ${formatTickerPrice(row.price)}, ${changeLabel}${statusText ? `, ${statusText}` : ""} — ${en ? "open detail" : "상세 열기"}`}
+        className="flex min-h-[44px] w-full items-center gap-2 px-2.5 py-1.5 pr-10 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
+        title={en ? "Open stock detail: chart, SEC financials, filings, company news" : "종목 상세 열기: 차트·SEC 재무제표·공시·기업 뉴스"}
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
           <span className="min-w-0 truncate text-caption font-semibold leading-tight text-cv-termText">
@@ -360,12 +355,20 @@ function MobileAssetRow({
           </span>
           <QuoteStatusBadge status={status} lang={lang} />
         </span>
+        <MobileSparkline
+          values={Array.isArray(row.sparkline) ? row.sparkline : []}
+          width={48}
+          height={16}
+          directionOverride={tone === "up" ? "up" : tone === "down" ? "down" : "flat"}
+          waitingLabel={en ? "chart pending" : "차트 대기"}
+          showWaiting={false}
+        />
         <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>{formatTickerPrice(row.price)}</span>
         <span className={`${DESK_NUM} w-[4.6rem] shrink-0 text-right text-micro font-bold ${TERM_TONE_TEXT[tone]}`}>
           {changeLabel}
         </span>
         <span aria-hidden className="shrink-0 font-mono text-micro text-cv-termMuted">
-          {expanded ? "▾" : "▸"}
+          ›
         </span>
       </button>
       <TraderWatchlistPinButton
@@ -375,16 +378,69 @@ function MobileAssetRow({
         lang={lang}
         className="absolute right-1 top-1.5"
       />
-      {expanded ? <TickerOrderbookChartPanel row={row} lang={lang} /> : null}
-      {expanded ? (
-        <div className="border-t border-cv-termLine/50 px-2.5 pb-2 pt-1.5">
-          <SecFinancialsSection ticker={row.symbol} lang={lang} />
-          <div className="mt-1.5 space-y-1.5">
-            <FlowFactPanel ticker={row.symbol} lang={lang} />
-            <HistoricalReactionSummary symbol={row.symbol} lang={lang} />
-          </div>
-        </div>
-      ) : null}
+    </li>
+  );
+}
+
+/** Kalshi 예측시장 한 줄 — Polymarket과 같은 자리에 터미널 톤으로 놓는다 */
+function MobileKalshiRow({
+  market,
+  lang,
+}: {
+  market: import("@/lib/kalshi/types").KalshiMarket;
+  lang: LabelLanguage;
+}) {
+  const en = lang === "en";
+  const yes = formatProbabilityPercent(market.probability);
+  const volume =
+    market.volume24h == null || !Number.isFinite(market.volume24h)
+      ? null
+      : market.volume24h >= 1_000_000
+        ? `$${(market.volume24h / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`
+        : market.volume24h >= 1000
+          ? `$${(market.volume24h / 1000).toFixed(1).replace(/\.0$/, "")}k`
+          : `$${Math.round(market.volume24h)}`;
+  const question = market.question || market.eventTitle;
+  return (
+    <li
+      data-mobile-kalshi={market.ticker}
+      className="relative border-t border-cv-termLine/60"
+    >
+      <a
+        href={market.url || undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block min-h-[44px] px-2.5 py-2 pr-10 active:bg-cv-termLine/40 motion-reduce:transition-none"
+      >
+        <span className="block text-caption font-semibold leading-snug text-cv-termText">
+          {question}
+        </span>
+        <span className={`${DESK_NUM} mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro leading-none`}>
+          <span className="text-cv-text2">Yes {yes}</span>
+          {volume ? <span className="text-cv-termMuted">24h {volume}</span> : null}
+          {market.daysToClose != null ? (
+            <span className="text-cv-termMuted">
+              {market.daysToClose <= 0 ? (en ? "past close" : "마감 지남") : `D-${market.daysToClose}`}
+            </span>
+          ) : null}
+          <MobileSparkline
+            values={[]}
+            width={48}
+            height={16}
+            waitingLabel={en ? "chart pending" : "차트 대기"}
+          />
+        </span>
+        <span className="mt-1 block truncate font-mono text-micro leading-snug text-cv-termMuted">
+          {kalshiEvidenceLabel(market, en)}
+        </span>
+      </a>
+      <TraderWatchlistPinButton
+        kind="kalshi"
+        id={market.ticker}
+        label={question}
+        lang={lang}
+        className="absolute right-1 top-1.5"
+      />
     </li>
   );
 }
@@ -427,28 +483,57 @@ function FoldBlock({
   );
 }
 
-function LegacyMarketRow({ item, lang }: { item: StockTickerItem; lang: LabelLanguage }) {
+function LegacyMarketRow({
+  item,
+  lang,
+  onOpen,
+}: {
+  item: StockTickerItem;
+  lang: LabelLanguage;
+  onOpen?: (symbol: string) => void;
+}) {
   const tone = tickerChangeTone(item.changePercent);
   return (
-    <li className="flex items-baseline gap-2 border-t border-cv-termLine/40 px-2.5 py-1.5">
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-        <span className="min-w-0 truncate text-caption font-semibold leading-tight text-cv-termText">
-          {tickerDisplayName(item.symbol, lang)}
-        </span>
-        <QuoteStatusBadge status={quoteStatusOf(item)} lang={lang} />
-      </span>
-      <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>{formatTickerPrice(item.price)}</span>
-      <span
-        className={`${DESK_NUM} w-[4.6rem] shrink-0 text-right text-micro font-bold ${
-          tone === "up" ? "text-cv-up" : tone === "down" ? "text-cv-down" : "text-cv-termMuted"
-        }`}
+    <li className="relative flex items-center gap-2 border-t border-cv-termLine/40 px-2.5 py-1.5 pr-10">
+      <button
+        type="button"
+        onClick={() => onOpen?.(item.symbol)}
+        className="flex min-h-[36px] min-w-0 flex-1 items-center gap-2 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
+        aria-label={`${tickerDisplayName(item.symbol, lang)} ${item.symbol} ${lang === "en" ? "open detail" : "상세 열기"}`}
       >
-        {formatTickerChangePercent(item.changePercent)}
-      </span>
-      <TraderWatchlistPinButton kind="ticker" id={item.symbol} label={tickerDisplayName(item.symbol, lang)} lang={lang} />
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span className="min-w-0 truncate text-caption font-semibold leading-tight text-cv-termText">
+            {tickerDisplayName(item.symbol, lang)}
+          </span>
+          <QuoteStatusBadge status={quoteStatusOf(item)} lang={lang} />
+        </span>
+        <MobileSparkline
+          values={Array.isArray(item.sparkline) ? item.sparkline : []}
+          width={44}
+          height={16}
+          directionOverride={tone === "up" ? "up" : tone === "down" ? "down" : "flat"}
+          showWaiting={false}
+        />
+        <span className={`${DESK_NUM} shrink-0 text-micro text-cv-text2`}>{formatTickerPrice(item.price)}</span>
+        <span
+          className={`${DESK_NUM} w-[4.6rem] shrink-0 text-right text-micro font-bold ${
+            tone === "up" ? "text-cv-up" : tone === "down" ? "text-cv-down" : "text-cv-termMuted"
+          }`}
+        >
+          {formatTickerChangePercent(item.changePercent)}
+        </span>
+      </button>
+      <TraderWatchlistPinButton
+        kind="ticker"
+        id={item.symbol}
+        label={tickerDisplayName(item.symbol, lang)}
+        lang={lang}
+        className="absolute right-1 top-1.5"
+      />
     </li>
   );
 }
+
 
 export type MobileMarketDeskProps = {
   lang: LabelLanguage;
@@ -463,6 +548,12 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
   const en = lang === "en";
   const [tab, setTab] = useState<MobileMarketTab>("all");
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  /** 종목 상세 전체 화면(차트·SEC 재무제표·공시·기업 뉴스) */
+  const [detailSymbol, setDetailSymbol] = useState<string | null>(null);
+  /** 전체 93개 심볼 검색어·그룹 */
+  const [symbolQuery, setSymbolQuery] = useState("");
+  const [symbolGroup, setSymbolGroup] = useState<MarketGroupId | "all">("all");
+  const openDetail = (symbol: string) => setDetailSymbol(symbol);
   const [showAllAssets, setShowAllAssets] = useState(false);
   const [openMacro, setOpenMacro] = useState<Record<MacroFold, boolean>>({
     m2: false,
@@ -479,6 +570,8 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
   const [marketsWaited, setMarketsWaited] = useState(false);
 
   const markets = useBannerMarkets({ enabled: true });
+  /** Kalshi 예측시장 — 증시 탭이 열려 있을 때만 받는다 */
+  const kalshi = useKalshiFeed({ active: true, limit: 20 });
   const m2 = useM2Liquidity();
   const liq = useLiquidityCotFeed();
   const macro = useMacroDeskFeed();
@@ -642,6 +735,31 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
   const moverLimit = tab === "all" ? 3 : 6;
   const moversShown = movers.slice(0, moverLimit);
   const showAssets = tab === "all" || tab === "futures" || tab === "options" || tab === "fx";
+  const kalshiShown = kalshi.markets.slice(0, tab === "all" ? 3 : 6);
+
+  /** 전체 시장 심볼 — 그룹·검색어로 거른다. 값이 없는 심볼도 「미확인」으로 남긴다 */
+  const symbolLookup = useMemo(() => new Map(tickers.map((t) => [t.symbol, t])), [tickers]);
+  const symbolTotal = useMemo(
+    () => MARKET_GROUPS.reduce((sum, group) => sum + group.symbols.length, 0),
+    [],
+  );
+  const symbolGroupsShown = useMemo(() => {
+    const q = symbolQuery.trim().toLowerCase();
+    return MARKET_GROUPS.filter((group) => symbolGroup === "all" || group.id === symbolGroup)
+      .map((group) => ({
+        ...group,
+        rows: group.symbols
+          .map((symbol) => ({ symbol, ticker: symbolLookup.get(symbol) ?? null }))
+          .filter(({ symbol, ticker }) => {
+            if (!q) return true;
+            return `${symbol} ${ticker?.label ?? ""} ${tickerDisplayName(symbol, lang)}`
+              .toLowerCase()
+              .includes(q);
+          }),
+      }))
+      .filter((group) => group.rows.length > 0);
+  }, [symbolQuery, symbolGroup, symbolLookup, lang]);
+  const symbolShownCount = symbolGroupsShown.reduce((sum, group) => sum + group.rows.length, 0);
 
   return (
     <div
@@ -652,21 +770,6 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
     >
       <div className="mb-2">
         <TraderWatchlistStrip lang={lang} variant="mobile" news={items} />
-      </div>
-
-      <MobileMarketCoreSummary
-        lang={lang}
-        m2={m2.payload}
-        macro={macro.payload}
-        liquidity={liq.liquidity}
-        loading={m2.loading && !m2.payload}
-        open={openMacro}
-        onSelect={selectMacroFold}
-      />
-
-      {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 폰 시장 첫머리(핵심 수치 바로 아래) */}
-      <div className="mt-2" data-mobile-market-contrast>
-        <VolFuturesContrastPanel lang={lang} />
       </div>
 
       <section
@@ -746,6 +849,37 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
           </div>
         ) : null}
 
+        {showMovers ? (
+          <div data-mobile-market-kalshi>
+            <p className={`${DESK_LABEL} flex items-baseline gap-2 border-t border-cv-termLine/60 bg-cv-termPanel/40 px-2.5 py-1`}>
+              <span>{en ? "Kalshi prediction markets" : "Kalshi 예측시장"}</span>
+              <span className={`${DESK_NUM} ml-auto font-normal normal-case tracking-normal text-cv-termMuted`}>
+                Kalshi
+              </span>
+            </p>
+            {kalshiShown.length > 0 ? (
+              <ul>
+                {kalshiShown.map((market) => (
+                  <MobileKalshiRow key={market.ticker} market={market} lang={lang} />
+                ))}
+              </ul>
+            ) : (
+              <p
+                className="px-2.5 py-2 font-mono text-micro leading-snug text-cv-termMuted"
+                data-mobile-market-kalshi-empty
+              >
+                {kalshi.loading
+                  ? en
+                    ? "Loading Kalshi prediction markets…"
+                    : "Kalshi 예측시장을 불러오는 중…"
+                  : en
+                    ? "No Kalshi market to show right now — unconfirmed."
+                    : "지금 보여 줄 Kalshi 마켓이 없습니다 — 미확인."}
+              </p>
+            )}
+          </div>
+        ) : null}
+
         {showAssets ? (
           <div data-mobile-market-assets>
             {tab === "all" ? (
@@ -770,13 +904,7 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
             ) : (
               <ul>
                 {assetRowsShown.map((row) => (
-                  <MobileAssetRow
-                    key={row.symbol}
-                    row={row}
-                    lang={lang}
-                    expanded={expandedKey === `sym:${row.symbol}`}
-                    onToggle={() => toggleExpanded(`sym:${row.symbol}`)}
-                  />
+                  <MobileAssetRow key={row.symbol} row={row} lang={lang} onOpen={openDetail} />
                 ))}
               </ul>
             )}
@@ -804,12 +932,143 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
             ) : null}
             <p className="border-t border-cv-termLine/60 px-2.5 py-1 font-mono text-micro leading-snug text-cv-termMuted">
               {en
-                ? "Tap a row to open the orderbook-style chart. Values: prior-day change, Yahoo Finance daily bars and US Federal Reserve data (not live quotes)."
-                : "줄을 누르면 호가창 스타일 차트가 펼쳐집니다. 값: 전일 대비, 야후 파이낸스 일봉 · 미 연준 공식 통계(실시간 호가 아님)."}
+                ? "Tap a row to open the stock detail: chart, SEC EDGAR financials, 8-K/Form 4 filings and company news. Values: prior-day change, Yahoo Finance daily bars and US Federal Reserve data (not live quotes)."
+                : "줄을 누르면 종목 상세(차트·SEC EDGAR 재무제표·8-K/Form 4 공시·기업 뉴스)가 열립니다. 값: 전일 대비, 야후 파이낸스 일봉 · 미 연준 공식 통계(실시간 호가 아님)."}
             </p>
           </div>
         ) : null}
       </section>
+
+      {/* ── 전체 시장 심볼 — 검색·그룹으로 93개를 훑고, 누르면 종목 상세(차트·재무제표) ── */}
+      <section
+        className="mt-2 overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg"
+        data-mobile-market-symbols
+        aria-label={en ? "All market symbols" : "전체 시장 심볼"}
+      >
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 bg-cv-termPanel px-2.5 py-1.5">
+          <h3 className={`min-w-0 truncate ${DESK_LABEL}`}>
+            {en ? "All market symbols" : "전체 시장 심볼"}
+          </h3>
+          <span className={`${DESK_NUM} ml-auto shrink-0 text-micro text-cv-termMuted`} data-mobile-market-symbols-count>
+            {symbolShownCount}/{symbolTotal}
+          </span>
+        </div>
+        <div className="border-t border-cv-termLine/60 px-2.5 py-1.5">
+          <input
+            type="search"
+            value={symbolQuery}
+            onChange={(e) => setSymbolQuery(e.target.value)}
+            placeholder={en ? "Search 93 symbols by name or ticker" : "종목 이름·티커로 검색 (예: NVDA, 호르무즈, 원유)"}
+            aria-label={en ? "Search market symbols" : "시장 심볼 검색"}
+            data-mobile-market-symbol-search
+            className="min-h-[44px] w-full rounded-[2px] border border-cv-termLine bg-cv-termBg px-2.5 font-mono text-meta text-cv-termText placeholder:text-cv-termMuted"
+          />
+        </div>
+        <div
+          role="group"
+          aria-label={en ? "Symbol groups" : "종목 묶음"}
+          className="flex gap-1.5 overflow-x-auto border-t border-cv-termLine/60 px-2.5 py-1.5 [scrollbar-width:none]"
+          data-mobile-market-symbol-groups
+        >
+          {([{ id: "all", labelKo: en ? "All" : "전체", labelEn: en ? "All" : "전체" }] as { id: MarketGroupId | "all"; labelKo: string; labelEn: string }[])
+            .concat(MARKET_GROUPS.map((g) => ({ id: g.id, labelKo: g.label, labelEn: g.labelEn })))
+            .map((group) => {
+              const on = symbolGroup === group.id;
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setSymbolGroup(group.id)}
+                  data-mobile-market-symbol-group={group.id}
+                  className={`flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-[2px] border px-2 font-mono text-micro font-semibold transition-colors motion-reduce:transition-none ${
+                    on
+                      ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+                      : "border-cv-termLine bg-transparent text-cv-text2"
+                  }`}
+                >
+                  {en ? group.labelEn : group.labelKo}
+                </button>
+              );
+            })}
+        </div>
+        {symbolGroupsShown.length === 0 ? (
+          <p
+            className="border-t border-cv-termLine/60 px-2.5 py-2 font-mono text-micro leading-snug text-cv-termMuted"
+            data-mobile-market-symbols-empty
+          >
+            {en ? "No symbol matches this search." : "검색어에 맞는 종목이 없습니다."}
+          </p>
+        ) : (
+          <div data-mobile-market-symbol-list>
+            {symbolGroupsShown.map((group) => (
+              <div key={group.id} data-mobile-market-symbol-block={group.id}>
+                <p className="flex items-baseline justify-between gap-2 border-t border-cv-termLine/60 bg-cv-termPanel/40 px-2.5 py-1 font-mono text-micro uppercase tracking-[0.1em] text-cv-termMuted">
+                  <span>{en ? group.labelEn : group.label}</span>
+                  <span className={`${DESK_NUM} tabular-nums`}>{group.rows.length}</span>
+                </p>
+                <ul>
+                  {group.rows.map(({ symbol, ticker }) =>
+                    ticker ? (
+                      <LegacyMarketRow key={symbol} item={ticker} lang={lang} onOpen={openDetail} />
+                    ) : (
+                      <li
+                        key={symbol}
+                        data-mobile-market-symbol-missing={symbol}
+                        className="relative flex min-h-[44px] items-center gap-2 border-t border-cv-termLine/40 px-2.5 py-1.5 pr-10"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openDetail(symbol)}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
+                          aria-label={`${tickerDisplayName(symbol, lang)} ${symbol} ${en ? "open detail" : "상세 열기"}`}
+                        >
+                          <span className="min-w-0 flex-1 truncate text-caption font-semibold leading-tight text-cv-termText">
+                            {tickerDisplayName(symbol, lang)}
+                          </span>
+                          <span className="shrink-0 font-mono text-micro text-cv-termMuted">—</span>
+                          <span className="w-[4.6rem] shrink-0 text-right font-mono text-micro text-cv-termMuted">
+                            {en ? "unconfirmed" : "미확인"}
+                          </span>
+                        </button>
+                        <TraderWatchlistPinButton
+                          kind="ticker"
+                          id={symbol}
+                          label={tickerDisplayName(symbol, lang)}
+                          lang={lang}
+                          className="absolute right-1 top-1.5"
+                        />
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="border-t border-cv-termLine/60 px-2.5 py-1 font-mono text-micro leading-snug text-cv-termMuted">
+          {en
+            ? "Tap any symbol for its chart, SEC EDGAR financials, 8-K/Form 4 filings and company news. Values: prior-day change, daily bars (not live quotes)."
+            : "종목을 누르면 차트·SEC EDGAR 재무제표·8-K/Form 4 공시·기업 뉴스가 열립니다. 값: 전일 대비 일봉 기준(실시간 호가 아님)."}
+        </p>
+      </section>
+
+      {/* ── 핵심 수치 · 변동성↔선물 괴리 — 급변 시장·전체 종목 아래로 내렸다(첫 화면 서열) ── */}
+      <div className="mt-2" data-mobile-market-contrast>
+        <VolFuturesContrastPanel lang={lang} />
+      </div>
+
+      <div className="mt-2">
+        <MobileMarketCoreSummary
+          lang={lang}
+          m2={m2.payload}
+          macro={macro.payload}
+          liquidity={liq.liquidity}
+          loading={m2.loading && !m2.payload}
+          open={openMacro}
+          onSelect={selectMacroFold}
+        />
+      </div>
 
       {/* ── 상세: 기본은 접힘. 맨 위 핵심 수치 칸을 눌러도 여기서 펼쳐진다 ── */}
       <div id={MACRO_FOLD_IDS.m2} className="mt-2 overflow-hidden rounded-[2px] border border-cv-termLine">
@@ -871,7 +1130,7 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
                 </p>
                 <ul>
                   {group.items.map((item) => (
-                    <LegacyMarketRow key={item.symbol} item={item} lang={lang} />
+                    <LegacyMarketRow key={item.symbol} item={item} lang={lang} onOpen={openDetail} />
                   ))}
                 </ul>
               </div>
@@ -913,7 +1172,7 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
         >
           <ul>
             {economyRelated.slice(0, 12).map((item) => (
-              <LegacyMarketRow key={item.symbol} item={item} lang={lang} />
+              <LegacyMarketRow key={item.symbol} item={item} lang={lang} onOpen={openDetail} />
             ))}
           </ul>
         </FoldBlock>
@@ -944,6 +1203,15 @@ export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
       <div className="px-2.5 pb-3 pt-2">
         <LegalDisclaimerFooter lang={lang} />
       </div>
+
+      {detailSymbol ? (
+        <MobileStockDetail
+          symbol={detailSymbol}
+          row={symbolLookup.get(detailSymbol) ?? null}
+          lang={lang}
+          onBack={() => setDetailSymbol(null)}
+        />
+      ) : null}
     </div>
   );
 }

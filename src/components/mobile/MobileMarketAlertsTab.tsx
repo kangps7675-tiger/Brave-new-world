@@ -1,0 +1,697 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import type { OfficialRecord } from "@/lib/officialRecords";
+import { useOfficialRecords } from "@/hooks/useOfficialRecords";
+import {
+  MARKET_MACRO_FILTERS,
+  filterMarketMacroEntries,
+  marketMacroCategoryLabel,
+  marketMacroFilterLabel,
+  type MarketMacroFilter,
+} from "@/lib/news/marketMacroNews";
+import {
+  ensureMarketMacroFeed,
+  useMarketMacroFeed,
+  type MarketMacroFeedSnapshot,
+} from "@/lib/news/marketMacroStore";
+import { mobileOfficialRecordsOrder } from "@/lib/mobileApp/signalStrip";
+import { useTraderWatchlist } from "@/lib/useTraderWatchlist";
+import { loadStockTickers } from "@/lib/stockTickersClient";
+import { tickerDisplayName, type StockTickerItem } from "@/lib/stockTickers";
+import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
+import { MT, MT_NUM } from "@/components/mobile/mobileTerminal";
+import {
+  alertDay,
+  alertStamp,
+  candidateAlertTickers,
+  collectSecFilingAlerts,
+  macroAlertTitle,
+  mergeCompanyNews,
+  type CompanyNewsFeedItem,
+  type FilingAlertRow,
+} from "@/lib/mobileApp/alerts";
+import type { CompanyNewsItem } from "@/lib/companyNews";
+import type { SecFinancialsResponse } from "@/lib/secFinancials";
+import type { StackItem } from "@/lib/incidentStack/build";
+import {
+  selectMarketMovingGeopolitics,
+  type GeoCatalystRow,
+} from "@/lib/mobileApp/alerts";
+
+/**
+ * 모바일 첫 탭 「알림」 — 증시·거시 알림창 (2026-12-21 사용자 지시).
+ *
+ * 폰의 메인 알맹이는 거시경제 뉴스 · 기업 뉴스 · 관련 중요 1차 원문이다.
+ *  - 급보: `/api/market-macro-news`의 `urgent`(즉시 충격이 큰 거시 속보)
+ *  - 거시 뉴스: 같은 응답의 `items` — 금리·중앙은행 / 원자재·공급망 / 전략산업·대형 계약 /
+ *    국부펀드·국책투자 / 무역·제재 갈래로 거른다
+ *  - 기업 뉴스: 워치리스트에 핀 고정한 티커(없으면 오늘 많이 움직인 티커)의 `/api/company-news`
+ *    확인 매체 보도만 합쳐 최신순으로 적는다
+ *  - 중요 1차 원문: SEC EDGAR 8-K 중대 사건 · Form 4 내부자 공시 · 연방관보 정책·규제 문서,
+ *    그리고 1등급 공식 원문 A4(누르면 원문 창)
+ *
+ * 값을 지어내지 않는다: 못 받았으면 「불러오는 중」·「미확인」으로 두고 0으로 채우지 않는다.
+ * 매수·매도·추천 문구는 어느 줄에도 쓰지 않는다.
+ */
+
+const LABEL = "font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-amberText";
+const CARD = "border-b";
+const PRESS = "active:bg-cv-termLine/40 motion-reduce:transition-none";
+
+function SectionHead({
+  title,
+  right,
+  children,
+}: {
+  title: string;
+  right?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2 px-3 pb-1 pt-2.5">
+      <h2 className={`min-w-0 truncate ${LABEL}`}>{title}</h2>
+      {right ? (
+        <span className={`ml-auto shrink-0 font-mono text-micro tabular-nums ${MT_NUM}`} style={{ color: MT.muted }}>
+          {right}
+        </span>
+      ) : null}
+      {children}
+    </div>
+  );
+}
+
+function CategoryChip({ category, en }: { category: string; en: boolean }) {
+  return (
+    <span
+      className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-semibold leading-none"
+      style={{ borderColor: "rgba(245,158,11,0.55)", background: MT.amberWash, color: MT.amber }}
+      data-mobile-alert-category={category}
+    >
+      {marketMacroCategoryLabel(category as Parameters<typeof marketMacroCategoryLabel>[0], en ? "en" : "ko")}
+    </span>
+  );
+}
+
+function MacroRow({
+  entry,
+  en,
+  urgent = false,
+}: {
+  entry: { item: { id: string; title: string; titleKo?: string; link: string; source: string; pubDate: string; summary?: string; bodyKo?: string }; category: string };
+  en: boolean;
+  urgent?: boolean;
+}) {
+  const { item } = entry;
+  const title = macroAlertTitle(item, en);
+  const summary = en ? item.summary : item.bodyKo || item.summary;
+  return (
+    <li className={CARD} style={{ borderColor: MT.lineSoft }} data-mobile-alert-macro={item.id}>
+      <a
+        href={item.link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`block min-h-[44px] px-3 py-2 ${PRESS}`}
+        data-mobile-alert-macro-link={item.id}
+      >
+        <span className="flex flex-wrap items-center gap-1.5">
+          {urgent ? (
+            <span
+              className="shrink-0 rounded-[2px] px-1 py-0.5 font-mono text-micro font-bold leading-none"
+              style={{ background: MT.down, color: MT.bg }}
+              data-mobile-alert-urgent-badge
+            >
+              {en ? "URGENT" : "급보"}
+            </span>
+          ) : null}
+          <CategoryChip category={entry.category} en={en} />
+          <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
+            {item.source}
+          </span>
+          <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+            {alertStamp(item.pubDate)}
+          </span>
+        </span>
+        <span className="mt-1 block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
+          {title}
+        </span>
+        {summary ? (
+          <span className="mt-0.5 block line-clamp-2 text-micro leading-relaxed" style={{ color: MT.text3 }}>
+            {summary}
+          </span>
+        ) : null}
+      </a>
+    </li>
+  );
+}
+
+export type MobileMarketAlertsViewProps = {
+  lang: LabelLanguage;
+  macro: MarketMacroFeedSnapshot;
+  filter: MarketMacroFilter;
+  onFilterChange: (filter: MarketMacroFilter) => void;
+  companyNews: readonly CompanyNewsFeedItem[];
+  companyNewsState: "idle" | "loading" | "ready" | "failed";
+  companyNewsNote: string;
+  filingAlerts: readonly FilingAlertRow[];
+  officialRecords: readonly OfficialRecord[];
+  /** 시장에 바로 꽂히는 지정학 급보 — 트레이더 급보 필터를 통과한 것만 */
+  geopolitics: readonly GeoCatalystRow[];
+  onOpenCase?: (id: string) => void;
+  onOpenOfficialA4: () => void;
+  onRefresh: () => void;
+};
+
+/** 순수 화면 — 검사는 이 컴포넌트를 SSR로 그린다 */
+export function MobileMarketAlertsView({
+  lang,
+  macro,
+  filter,
+  onFilterChange,
+  companyNews,
+  companyNewsState,
+  companyNewsNote,
+  filingAlerts,
+  officialRecords,
+  geopolitics,
+  onOpenCase,
+  onOpenOfficialA4,
+  onRefresh,
+}: MobileMarketAlertsViewProps) {
+  const en = lang === "en";
+  const [allMacro, setAllMacro] = useState(false);
+  const entries = useMemo(() => filterMarketMacroEntries(macro.items, filter), [macro.items, filter]);
+  const urgent = macro.urgent;
+  const macroLoading = macro.pending && macro.items.length === 0;
+  const shownEntries = allMacro ? entries.slice(0, 80) : entries.slice(0, 8);
+
+  return (
+    <div data-mobile-alerts-tab data-mobile-alert-view>
+      {/* ── 급보 ── */}
+      {urgent.length > 0 ? (
+        <section data-mobile-alert-urgent className="border-b" style={{ borderColor: MT.line, background: "rgba(239,68,68,0.06)" }}>
+          <SectionHead title={en ? "Urgent · market moving" : "급보 · 지금 시장을 움직이는 소식"} right={`${urgent.length}`} />
+          <ul>
+            {urgent.slice(0, 4).map((entry) => (
+              <MacroRow key={entry.item.id} entry={entry} en={en} urgent />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* ── 거시 뉴스 ── */}
+      <section data-mobile-alert-macro-section>
+        <SectionHead title={en ? "Macro news" : "거시 뉴스"} right={macro.fetchedAt ? alertStamp(macro.fetchedAt) : undefined}>
+          <button
+            type="button"
+            onClick={onRefresh}
+            data-mobile-alert-refresh
+            className={`ml-1 flex min-h-[44px] shrink-0 items-center rounded-[2px] border px-2 font-mono text-micro font-semibold ${PRESS}`}
+            style={{ borderColor: MT.line, color: MT.text2 }}
+          >
+            {en ? "Refresh" : "새로고침"}
+          </button>
+        </SectionHead>
+        <div
+          className="flex gap-1.5 overflow-x-auto px-3 pb-1.5 [scrollbar-width:none]"
+          role="group"
+          aria-label={en ? "Macro categories" : "거시 뉴스 갈래"}
+        >
+          {MARKET_MACRO_FILTERS.map((id) => {
+            const on = filter === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onFilterChange(id)}
+                data-mobile-alert-filter={id}
+                className={`flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-[2px] border px-2 font-mono text-micro font-semibold ${PRESS}`}
+                style={{
+                  borderColor: on ? "rgba(245,158,11,0.7)" : MT.line,
+                  background: on ? MT.amberWash : MT.panel,
+                  color: on ? MT.amber : MT.text3,
+                }}
+              >
+                {marketMacroFilterLabel(id, lang)}
+              </button>
+            );
+          })}
+        </div>
+        {macroLoading ? (
+          <p className="px-3 py-3 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-macro-loading>
+            {en ? "Collecting macro news…" : "거시 뉴스를 모으는 중…"}
+          </p>
+        ) : entries.length === 0 ? (
+          <p className="px-3 py-3 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-macro-empty>
+            {en
+              ? "No verified macro news in the last 72 hours for this category."
+              : "이 갈래에서 최근 72시간 확인된 거시 뉴스가 없습니다."}
+          </p>
+        ) : (
+          <>
+            <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-macro-list>
+              {shownEntries.map((entry) => (
+                <MacroRow key={entry.item.id} entry={entry} en={en} />
+              ))}
+            </ul>
+            {entries.length > 8 ? (
+              <button
+                type="button"
+                onClick={() => setAllMacro((v) => !v)}
+                aria-expanded={allMacro}
+                data-mobile-alert-macro-more
+                className={`flex min-h-[44px] w-full items-center justify-center border-t font-mono text-micro font-semibold ${PRESS}`}
+                style={{ borderColor: MT.line, color: MT.text2 }}
+              >
+                {allMacro
+                  ? en
+                    ? "Show less ▴"
+                    : "접기 ▴"
+                  : en
+                    ? `Show all ${entries.length} ▾`
+                    : `${entries.length}건 모두 보기 ▾`}
+              </button>
+            ) : null}
+          </>
+        )}
+      </section>
+
+      {/* ── 지정학 급보 — 시장·자산에 바로 꽂히는 것만 ── */}
+      <section className="mt-2 border-t" style={{ borderColor: MT.line }} data-mobile-alert-geo-section>
+        <SectionHead
+          title={en ? "Geopolitics · market impact" : "지정학 급보 · 시장 영향"}
+          right={`${geopolitics.length}`}
+        />
+        {geopolitics.length === 0 ? (
+          <p className="px-3 py-3 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-geo-empty>
+            {en
+              ? "No geopolitical flash meeting the trader-impact filter right now."
+              : "지금 시장 영향이 확인된 지정학 급보가 없습니다."}
+          </p>
+        ) : (
+          <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-geo-list>
+            {geopolitics.map((row) => (
+              <li key={row.id} className={CARD} style={{ borderColor: MT.lineSoft }} data-mobile-alert-geo={row.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenCase?.(row.id)}
+                  className={`block min-h-[44px] w-full px-3 py-2 text-left ${PRESS}`}
+                >
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none"
+                      style={{ borderColor: "rgba(239,68,68,0.55)", background: MT.downWash, color: MT.down }}
+                      data-mobile-alert-geo-kind={row.kinds[0]}
+                    >
+                      {en ? row.kindLabelEn : row.kindLabelKo}
+                    </span>
+                    <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                      {alertStamp(Number.isFinite(row.at) ? new Date(row.at).toISOString() : null)}
+                    </span>
+                  </span>
+                  <span className="mt-1 block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
+                    {row.title}
+                  </span>
+                  <span className="mt-0.5 block font-mono text-micro" style={{ color: MT.amber }}>
+                    {en ? "Open case →" : "사건 파일 열기 →"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="px-3 py-1.5 text-micro leading-snug" style={{ color: MT.muted }}>
+          {en
+            ? "Only executed, market-moving events: strait closures, supply force majeure, sanctions in force, NATO 4/5, nuclear or ICBM. Local skirmishes and rumours are left out."
+            : "해협 봉쇄·우회, 에너지·공급 불가항력, 발효된 제재·수출통제, NATO 4·5조, 핵·ICBM처럼 실제로 실행된 것만 싣습니다. 단순 국지 교전과 루머는 뺍니다."}
+        </p>
+      </section>
+
+      {/* ── 기업 뉴스 ── */}
+      <section className="mt-2 border-t" style={{ borderColor: MT.line }} data-mobile-alert-company-section>
+        <SectionHead title={en ? "Company news" : "기업 뉴스"} right={companyNewsNote || undefined} />
+        {companyNewsState === "loading" ? (
+          <p className="px-3 py-3 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-company-loading>
+            {en ? "Loading verified company news…" : "확인 매체 기업 뉴스를 불러오는 중…"}
+          </p>
+        ) : companyNewsState === "failed" ? (
+          <p className="px-3 py-3 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-company-failed>
+            {en
+              ? "Could not load company news — unconfirmed. No headlines are filled in."
+              : "기업 뉴스를 불러오지 못했습니다 — 미확인. 제목을 지어내지 않습니다."}
+          </p>
+        ) : companyNews.length === 0 ? (
+          <p className="px-3 py-3 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-company-empty>
+            {en
+              ? "No verified company news for your pinned tickers or today's top movers — unconfirmed."
+              : "핀 고정한 티커나 오늘 급변 티커의 확인된 최신 기업 뉴스가 없습니다 — 미확인."}
+          </p>
+        ) : (
+          <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-company-list>
+            {companyNews.map((item) => (
+              <li key={`${item.ticker}:${item.id}`} className={CARD} style={{ borderColor: MT.lineSoft }}>
+                <a
+                  href={item.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`block min-h-[44px] px-3 py-2 ${PRESS}`}
+                  data-mobile-alert-company-item={item.ticker}
+                >
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none"
+                      style={{ borderColor: "rgba(56,189,248,0.55)", background: MT.infoWash, color: MT.info }}
+                    >
+                      {item.ticker}
+                    </span>
+                    <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
+                      {item.source}
+                      {typeof item.tier === "number" ? ` · T${item.tier}` : ""}
+                    </span>
+                    <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                      {alertDay(item.publishedAt)}
+                    </span>
+                  </span>
+                  <span className="mt-1 block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
+                    {item.title}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="px-3 py-1.5 text-micro leading-snug" style={{ color: MT.muted }}>
+          {en
+            ? "Verified outlets only; rumour and advice wording filtered out. Not investment advice."
+            : "확인 매체 보도만 싣고 루머·매매 의견 문구는 거릅니다. 투자 권유가 아닙니다."}
+        </p>
+      </section>
+
+      {/* ── 중요 1차 원문 ── */}
+      <section className="mt-2 border-t" style={{ borderColor: MT.line }} data-mobile-alert-primary-section>
+        <SectionHead title={en ? "Primary records" : "중요 1차 원문"} right={en ? "SEC · Federal Register · official" : "SEC · 연방관보 · 공식 원문"} />
+
+        {filingAlerts.length > 0 ? (
+          <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-filings>
+            {filingAlerts.map((row) => (
+              <li key={`${row.ticker}:${row.id}`} className={CARD} style={{ borderColor: MT.lineSoft }}>
+                <a
+                  href={row.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`block min-h-[44px] px-3 py-2 ${PRESS}`}
+                  data-mobile-alert-filing={row.ticker}
+                  data-mobile-alert-filing-category={row.category}
+                >
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none"
+                      style={{
+                        borderColor:
+                          row.category === "material"
+                            ? "rgba(245,158,11,0.6)"
+                            : row.category === "insider"
+                              ? "rgba(148,163,184,0.5)"
+                              : "rgba(56,189,248,0.55)",
+                        color: row.category === "material" ? MT.amber : row.category === "insider" ? MT.text3 : MT.info,
+                      }}
+                    >
+                      {en ? row.kindLabelEn : row.kindLabelKo}
+                    </span>
+                    <span className="shrink-0 font-mono text-micro font-bold" style={{ color: MT.text }}>
+                      {row.ticker}
+                    </span>
+                    <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
+                      {row.companyName ?? ""}
+                    </span>
+                    <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                      {alertDay(row.date)} ↗
+                    </span>
+                  </span>
+                  <span className="mt-1 block line-clamp-2 text-micro font-semibold leading-snug" style={{ color: MT.text2 }}>
+                    {row.title}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-3 pb-1 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-filings-empty>
+            {en
+              ? "No recent 8-K, Form 4 or Federal Register document for the pinned or top-moving tickers — unconfirmed."
+              : "핀 고정·급변 티커의 최근 8-K · Form 4 · 연방관보 문서가 없습니다 — 미확인."}
+          </p>
+        )}
+
+        {officialRecords.length > 0 ? (
+          <div className="mt-1 border-t" style={{ borderColor: MT.lineSoft }}>
+            <ul data-mobile-alert-official-list>
+              {officialRecords.map((record) => (
+                <li key={record.id} className={CARD} style={{ borderColor: MT.lineSoft }}>
+                  <button
+                    type="button"
+                    onClick={onOpenOfficialA4}
+                    data-mobile-alert-official={record.id}
+                    className={`block min-h-[44px] w-full px-3 py-2 text-left ${PRESS}`}
+                  >
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.4]"
+                        style={{ borderColor: "rgba(245,158,11,0.55)", color: MT.amber }}
+                      >
+                        A4
+                      </span>
+                      <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
+                        {record.agency || record.source}
+                      </span>
+                      <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                        {alertDay(record.publishedAt)}
+                      </span>
+                    </span>
+                    <span className="mt-1 block line-clamp-2 text-micro font-semibold leading-snug" style={{ color: MT.text }}>
+                      {record.title}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={onOpenOfficialA4}
+              data-mobile-alert-official-open
+              className={`flex min-h-[44px] w-full items-center justify-center border-t font-mono text-micro font-semibold ${PRESS}`}
+              style={{ borderColor: MT.line, color: MT.amber }}
+            >
+              {en ? "Open primary records on A4 →" : "1차 공식 원문 A4로 열기 →"}
+            </button>
+          </div>
+        ) : null}
+
+        <p className="px-3 py-2 text-micro leading-relaxed" style={{ color: MT.muted }}>
+          {en
+            ? "Primary records open from the original filing. Values are not filled in when missing. Not investment advice."
+            : "1차 원문은 발행처 문서로만 엽니다. 값이 없으면 지어내지 않습니다. 투자 권유·매매 의견이 아닙니다."}
+        </p>
+      </section>
+    </div>
+  );
+}
+
+type CompanyNewsPayload = {
+  ok?: boolean;
+  ticker?: string;
+  companyName?: string | null;
+  items?: CompanyNewsItem[];
+};
+
+/**
+ * 붙이는 쪽 — 자료를 받아 순수 화면에 넘긴다.
+ * 거시 뉴스는 `marketMacroStore`가 폴링을 맡고, 기업 뉴스·SEC 공시는 후보 티커가 바뀔 때만 부른다.
+ */
+export function MobileMarketAlertsTab({
+  lang,
+  items = [],
+  onOpenCase,
+}: {
+  lang: LabelLanguage;
+  /** 사건 목록 — 시장에 바로 꽂히는 지정학 급보를 고른다 */
+  items?: readonly StackItem[];
+  onOpenCase?: (id: string) => void;
+}) {
+  const en = lang === "en";
+  const macro = useMarketMacroFeed(lang);
+  const { pins } = useTraderWatchlist();
+  const [filter, setFilter] = useState<MarketMacroFilter>("all");
+  const [tickers, setTickers] = useState<StockTickerItem[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [companyState, setCompanyState] = useState<"idle" | "loading" | "ready" | "failed">("idle");
+  const [companyNews, setCompanyNews] = useState<CompanyNewsFeedItem[]>([]);
+  const [companyNote, setCompanyNote] = useState("");
+  const [secPayloads, setSecPayloads] = useState<{ ticker: string; payload: SecFinancialsResponse | null }[]>([]);
+  const [a4Open, setA4Open] = useState(false);
+
+  const records = useOfficialRecords(true);
+  const officialTop = useMemo(() => mobileOfficialRecordsOrder(records).slice(0, 4), [records]);
+
+  /**
+   * 폴링으로 새 거시 뉴스가 와도 읽던 위치가 튀거나 탭 직전 리스트가 바뀌어 헛탭하지 않게 —
+   * 스크롤을 내려 읽는 동안에는 화면 목록을 그대로 두고 「새 알림 도착」으로 보류한다(2026-12-21 감사).
+   */
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [shownMacro, setShownMacro] = useState<MarketMacroFeedSnapshot>(macro);
+  const [pendingMacro, setPendingMacro] = useState<MarketMacroFeedSnapshot | null>(null);
+  useEffect(() => {
+    if (shownMacro === macro) return undefined;
+    const scroller = (rootRef.current?.closest("[data-mobile-alerts-tab]") ?? null) as HTMLElement | null;
+    const scrolled = (scroller?.scrollTop ?? 0) > 24;
+    if (scrolled) {
+      setPendingMacro(macro);
+      return undefined;
+    }
+    // 탭 중 리스트가 바뀌지 않게 잠깐 기다렸다 적용
+    const timer = window.setTimeout(() => setShownMacro(macro), 350);
+    return () => window.clearTimeout(timer);
+  }, [macro, shownMacro]);
+  useEffect(() => {
+    const scroller = (rootRef.current?.closest("[data-mobile-alerts-tab]") ?? null) as HTMLElement | null;
+    if (!scroller) return undefined;
+    const onScroll = () => {
+      if (scroller.scrollTop <= 4) {
+        setPendingMacro((pending) => {
+          if (pending) setShownMacro(pending);
+          return null;
+        });
+      }
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
+  }, []);
+  const applyPendingMacro = useCallback(() => {
+    setPendingMacro((pending) => {
+      if (pending) setShownMacro(pending);
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void loadStockTickers()
+      .then((snapshot) => {
+        if (alive) setTickers(snapshot.tickers);
+      })
+      .catch(() => {
+        /* 시세를 못 받아도 워치리스트 티커로 기업 뉴스는 모은다 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [refreshKey]);
+
+  const candidates = useMemo(() => candidateAlertTickers(pins, tickers, 3), [pins, tickers]);
+  const candidateKey = candidates.join(",");
+
+  useEffect(() => {
+    if (candidates.length === 0) {
+      setCompanyState("idle");
+      setCompanyNews([]);
+      setCompanyNote("");
+      setSecPayloads([]);
+      return undefined;
+    }
+    let alive = true;
+    setCompanyState("loading");
+    const nameOf = (symbol: string) => {
+      const item = tickers.find((t) => t.symbol === symbol);
+      return item?.label || tickerDisplayName(symbol, "en");
+    };
+    void Promise.all(
+      candidates.map(async (symbol) => {
+        try {
+          const params = new URLSearchParams({ ticker: symbol, name: nameOf(symbol) });
+          const res = await fetch(`/api/company-news?${params.toString()}`, { cache: "no-store" });
+          if (!res.ok) return { ticker: symbol, companyName: null, items: [] as CompanyNewsItem[], ok: false };
+          const json = (await res.json()) as CompanyNewsPayload;
+          return {
+            ticker: symbol,
+            companyName: json.companyName ?? null,
+            items: Array.isArray(json.items) ? json.items : [],
+            ok: json.ok !== false,
+          };
+        } catch {
+          return { ticker: symbol, companyName: null, items: [] as CompanyNewsItem[], ok: false };
+        }
+      }),
+    ).then((results) => {
+      if (!alive) return;
+      const anyOk = results.some((r) => r.ok);
+      setCompanyState(anyOk ? "ready" : "failed");
+      setCompanyNews(mergeCompanyNews(results, 8));
+      setCompanyNote(candidates.join(" · "));
+    });
+    void Promise.all(
+      candidates.map(async (symbol) => {
+        try {
+          const res = await fetch(`/api/sec-financials?ticker=${encodeURIComponent(symbol)}`, { cache: "no-store" });
+          if (!res.ok) return { ticker: symbol, payload: null };
+          const json = (await res.json()) as SecFinancialsResponse;
+          return { ticker: symbol, payload: json };
+        } catch {
+          return { ticker: symbol, payload: null };
+        }
+      }),
+    ).then((results) => {
+      if (alive) setSecPayloads(results);
+    });
+    return () => {
+      alive = false;
+    };
+    // candidateKey가 바뀔 때만 다시 부른다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidateKey, refreshKey]);
+
+  const filingAlerts = useMemo(() => collectSecFilingAlerts(secPayloads, 8), [secPayloads]);
+  const geopolitics = useMemo(() => selectMarketMovingGeopolitics(items, 5), [items]);
+
+  const onRefresh = useCallback(() => {
+    void ensureMarketMacroFeed(lang, { force: true });
+    setRefreshKey((k) => k + 1);
+  }, [lang]);
+
+  return (
+    <div ref={rootRef} data-mobile-alert-root>
+      {pendingMacro ? (
+        <button
+          type="button"
+          onClick={applyPendingMacro}
+          data-mobile-alert-pending
+          className="sticky top-0 z-10 flex min-h-[44px] w-full items-center justify-center gap-1 border-b font-mono text-micro font-bold active:opacity-80 motion-reduce:transition-none"
+          style={{ borderColor: "rgba(245,158,11,0.6)", background: "rgba(245,158,11,0.18)", color: MT.amber }}
+        >
+          {en ? "New alerts arrived · tap to show ↑" : "새 알림 도착 · 눌러서 보기 ↑"}
+        </button>
+      ) : null}
+      <MobileMarketAlertsView
+        lang={lang}
+        macro={shownMacro}
+        filter={filter}
+        onFilterChange={setFilter}
+        companyNews={companyNews}
+        companyNewsState={companyState}
+        companyNewsNote={companyNote || (en ? "pinned · top movers" : "핀 고정 · 급변 종목")}
+        filingAlerts={filingAlerts}
+        officialRecords={officialTop}
+        geopolitics={geopolitics}
+        onOpenCase={onOpenCase}
+        onOpenOfficialA4={() => setA4Open(true)}
+        onRefresh={onRefresh}
+      />
+      {a4Open && officialTop.length > 0 ? (
+        <OfficialRecordA4Modal en={en} records={officialTop} onClose={() => setA4Open(false)} />
+      ) : null}
+    </div>
+  );
+}
+
+export default MobileMarketAlertsTab;

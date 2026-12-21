@@ -5,11 +5,18 @@
  * 여기 한 곳에서 정해 두면, 폰 화면을 고칠 때 문구와 순서가 두 군데로 갈라지지 않는다.
  */
 
-/** 사건 · 지도 · 내 나라 · 더보기 */
-export type MobileAppTab = "events" | "map" | "country" | "more";
+/** 알림 · 증시 · 사건 · 지도 · 더보기 */
+export type MobileAppTab = "alerts" | "markets" | "events" | "map" | "more";
 
-/** 하단 탭 순서 — 왼쪽부터 */
-export const MOBILE_APP_TABS: readonly MobileAppTab[] = ["events", "map", "country", "more"];
+/**
+ * 하단 탭 순서 — 왼쪽부터.
+ *
+ * 2026-12-21 사용자 지시: 모바일은 «증시/거시 알림창»이 알맹이다.
+ * 첫 화면·첫 탭은 「알림」(거시 뉴스 · 기업 뉴스 · 중요 1차 원문 · 시장 영향 지정학 급보),
+ * 두 번째 「증시」는 전체 자산·예측시장·워치리스트. 지구본·전장·사건 피드는 「사건」·「지도」 보조 탭으로,
+ * 「내 나라」는 더보기 안으로 옮겨 메인 동선을 방해하지 않게 했다.
+ */
+export const MOBILE_APP_TABS: readonly MobileAppTab[] = ["alerts", "markets", "events", "map", "more"];
 
 /** 들어온 값이 탭 이름인가 */
 export function isMobileAppTab(value: string): value is MobileAppTab {
@@ -19,26 +26,30 @@ export function isMobileAppTab(value: string): value is MobileAppTab {
 /** 하단 탭에 적히는 짧은 이름 */
 export function mobileAppTabLabel(tab: MobileAppTab, en = false): string {
   switch (tab) {
+    case "alerts":
+      return en ? "Alerts" : "알림";
     case "events":
       return en ? "Cases" : "사건";
     case "map":
       return en ? "Map" : "지도";
-    case "country":
-      return en ? "My country" : "내 나라";
+    case "markets":
+      return en ? "Markets" : "증시";
     case "more":
       return en ? "More" : "더보기";
   }
 }
 
-/** 화면 맨 위 제목. 내 나라 칸은 지금 한국 시사점만 있으므로 무엇을 보는지 밝힌다. */
+/** 화면 맨 위 제목. 「증시·거시 알림」 탭은 시장 알림창이라는 것을 밝힌다. */
 export function mobileAppTabTitle(tab: MobileAppTab, en = false): string {
   switch (tab) {
+    case "alerts":
+      return en ? "Market alerts" : "증시·거시 알림";
     case "events":
       return en ? "Today's cases" : "오늘 사건";
     case "map":
       return en ? "Event map" : "사건 지도";
-    case "country":
-      return en ? "Korea outlook" : "한국 시사점";
+    case "markets":
+      return en ? "Markets and logistics" : "증시·물류";
     case "more":
       return en ? "More" : "더보기";
   }
@@ -47,12 +58,18 @@ export function mobileAppTabTitle(tab: MobileAppTab, en = false): string {
 /** 탭 한 칸을 화면 읽기 프로그램이 어떻게 부를지 */
 export function mobileAppTabHint(tab: MobileAppTab, en = false): string {
   switch (tab) {
+    case "alerts":
+      return en
+        ? "Macro news, company news, primary records and market-moving geopolitics"
+        : "거시·기업 뉴스, 중요 1차 원문, 시장에 꽂히는 지정학 급보를 봅니다";
     case "events":
       return en ? "Today's cases, newest first" : "오늘 사건을 최신순으로 봅니다";
     case "map":
       return en ? "Events on a map" : "사건을 지도에서 봅니다";
-    case "country":
-      return en ? "What events change for Korea" : "사건이 한국에 무엇을 바꾸는지 봅니다";
+    case "markets":
+      return en
+        ? "Prediction markets, M2, liquidity and assets"
+        : "예측시장·M2 유동성·자산 시세를 봅니다";
     case "more":
       return en ? "Official documents and other screens" : "공식 문서와 다른 화면으로 갑니다";
   }
@@ -142,12 +159,20 @@ export function mobileAppEmptyText(tab: MobileAppTab, en = false): { title: stri
         : "위치를 못 찾은 사건은 사건 칸 목록에 그대로 있습니다.",
     };
   }
-  if (tab === "country") {
+  if (tab === "markets") {
     return {
-      title: en ? "Korea outlook is loading" : "한국 시사점을 불러오는 중입니다",
+      title: en ? "Market data is loading" : "시장 자료를 불러오는 중입니다",
       note: en
-        ? "It shows up once news and official documents arrive."
-        : "뉴스와 공식 문서를 받아 오면 여기에 나옵니다.",
+        ? "Prediction markets and prices show up once they arrive. Values are not filled in."
+        : "예측시장과 시세를 받아 오면 여기에 나옵니다. 값이 없으면 지어내지 않습니다.",
+    };
+  }
+  if (tab === "alerts") {
+    return {
+      title: en ? "No market alerts yet" : "아직 시장 알림이 없습니다",
+      note: en
+        ? "Macro news, company news and primary records land here as they arrive."
+        : "거시·기업 뉴스와 1차 원문이 들어오면 여기부터 나옵니다.",
     };
   }
   return {

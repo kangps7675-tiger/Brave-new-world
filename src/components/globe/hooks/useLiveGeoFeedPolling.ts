@@ -41,6 +41,8 @@ import { emptyArray, reuseEmpty, sameContent } from "@/lib/pollingDedupe";
 type BasicStatus = "idle" | "loading" | "ok" | "error";
 
 type UseLiveGeoFeedPollingOptions = {
+  /** false면 어떤 요청도 보내지 않는다 — 폰(지구본 미마운트)에서 부팅 부하를 막는다(2026-12-21) */
+  enabled?: boolean;
   isCameraMovingRef: MutableRefObject<boolean>;
   isEconomyViewer: boolean;
   globeReady: boolean;
@@ -98,6 +100,7 @@ type UseLiveGeoFeedPollingOptions = {
  * 동작 변경 없음: 원본 콜백/이펙트를 그대로 옮김.
  */
 export function useLiveGeoFeedPolling({
+  enabled = true,
   isCameraMovingRef,
   isEconomyViewer,
   globeReady,
@@ -156,8 +159,13 @@ export function useLiveGeoFeedPolling({
   layerAltitudeRef.current = layerAltitude;
   /** 데이터가 한 번 들어온 뒤에는 폴링 중 loading 왕복을 하지 않는다 */
   const firmsHasDataRef = useRef(false);
+  /** 모바일 등에서 꺼 두면 콜백이 close over 없이도 최신 값을 본다 */
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  const OFF = () => !enabledRef.current;
 
   const refreshCyberEvents = useCallback(async () => {
+    if (OFF()) return;
     if (isClientApiStubMode()) {
       setCyberEvents([]);
       return;
@@ -178,6 +186,7 @@ export function useLiveGeoFeedPolling({
   }, [setCyberEvents]);
 
   const refreshElectionEvents = useCallback(async () => {
+    if (OFF()) return;
     if (isClientApiStubMode()) {
       setElectionEvents([]);
       return;
@@ -198,6 +207,7 @@ export function useLiveGeoFeedPolling({
   }, [setElectionEvents]);
 
   const refreshGdeltEvents = useCallback(async () => {
+    if (OFF()) return;
     if (!viewerChromePreset.fetchGdelt || !shouldFetchGdeltFeed) {
       setGdeltLoading(false);
       return;
@@ -248,6 +258,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   const refreshFirmsFires = useCallback(async () => {
+    if (OFF()) return;
     if (!showFirmsFires) return;
     if (shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)) return;
     if (firmsFetchBusyRef.current) return;
@@ -308,6 +319,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (isEconomyViewer || !showShipMovesLayer) {
       if (!showShipMovesLayer) {
         setShipMovesMap([]);
@@ -367,7 +379,7 @@ export function useLiveGeoFeedPolling({
       showEastAsiaAdiz ||
       showChinaTaiwanIncidents ||
       showShipMovesLayer;
-    if (isEconomyViewer || !needed) return;
+    if (!enabled || isEconomyViewer || !needed) return;
     let cancelled = false;
     const refresh = async () => {
       setCrossStraitSignalStatus((prev) => (prev === "idle" ? "loading" : prev));
@@ -402,7 +414,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   useEffect(() => {
-    if (isEconomyViewer || !showReefWatch) return;
+    if (!enabled || isEconomyViewer || !showReefWatch) return;
     let cancelled = false;
     const refresh = async () => {
       setReefWatchStatus((prev) => (prev === "idle" ? "loading" : prev));
@@ -458,6 +470,7 @@ export function useLiveGeoFeedPolling({
   }, [globeReady, refreshGdeltEvents, shouldFetchGdeltFeed]);
 
   const refreshUkmto = useCallback(async (opts?: { force?: boolean }) => {
+    if (OFF()) return;
     if (
       !opts?.force &&
       shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)
@@ -508,6 +521,7 @@ export function useLiveGeoFeedPolling({
   }, [refreshUkmto, setUkmtoIncidents, setUkmtoStatus, showUkmtoIncidents]);
 
   const refreshNavarea = useCallback(async (opts?: { force?: boolean }) => {
+    if (OFF()) return;
     if (
       !opts?.force &&
       shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)
@@ -532,6 +546,7 @@ export function useLiveGeoFeedPolling({
    * 최신 in-force 경고 위주 · 상류 TXT는 Worker 30분 스로틀.
    */
   useEffect(() => {
+    if (!enabled) return;
     if (!showNavareaWarnings && !showMilitaryWarningZones) {
       setNavareaFeatures((prev) => (prev.length === 0 ? prev : emptyArray<NavareaFeaturePoint>()));
       setNavareaStatus((prev) => (prev === "idle" ? prev : "idle"));
@@ -553,6 +568,7 @@ export function useLiveGeoFeedPolling({
 
   /** 군사 훈련 — 자동 경보용으로 레이어 OFF여도 폴링 */
   const refreshMilitaryExercises = useCallback(async (opts?: { force?: boolean }) => {
+    if (OFF()) return;
     if (
       !opts?.force &&
       shouldDeferLiveNetworkRefresh(isCameraMovingRef.current)
@@ -573,7 +589,7 @@ export function useLiveGeoFeedPolling({
   }, [isCameraMovingRef, setMilitaryExercises, setMilitaryExercisesStatus]);
 
   useEffect(() => {
-    if (isEconomyViewer) return;
+    if (!enabled || isEconomyViewer) return;
     void refreshMilitaryExercises({ force: true });
     /**
      * ⚠️ 여기에는 원래 cleanup이 아예 없었다 — isEconomyViewer/refresh가 바뀔 때마다

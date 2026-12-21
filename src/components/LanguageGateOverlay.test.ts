@@ -105,9 +105,12 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain('aria-label="영상 소리 켜기"');
     expect(html).toContain("영상 소리");
     const src = read("src/components/LanguageGateOverlay.tsx");
-    expect(src).toContain('data-video-sound-state={videoSoundOn ? "on" : "muted"}');
-    expect(src).toContain("<SpeakerIcon muted={!videoSoundOn} />");
-    expect(src).toContain('aria-label={videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}');
+    // 2026-12-21: 모바일 웹 소리 100% 차단 — 모바일에서는 토글을 눌러도 「muted」로 접혀 있다
+    expect(src).toContain('data-video-sound-state={videoSoundOn && !mobileAudioMuted ? "on" : "muted"}');
+    expect(src).toContain("<SpeakerIcon muted={!videoSoundOn || mobileAudioMuted} />");
+    expect(src).toContain('aria-label={mobileAudioMuted ? "모바일에서는 영상 소리가 재생되지 않습니다" : videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}');
+    expect(src).toContain("data-video-sound-mobile-blocked");
+    expect(src).toContain("disabled={mobileAudioMuted}");
     expect(LANDING_VIDEO_VOLUME).toBe(0.4);
   });
 
@@ -287,8 +290,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain('container.addEventListener("scroll", schedule, { passive: true })');
     expect(src).toContain('stage.style.setProperty("--landing-curtain"');
     expect(src).toContain("container.removeEventListener(\"scroll\", schedule)");
-    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 영상 소리 토글 하나뿐
-    expect((src.match(/useState\(/g) ?? []).length).toBe(1);
+    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 영상 소리 토글 + 모바일 음소거 판별 둘뿐
+    expect((src.match(/useState\(/g) ?? []).length).toBe(2);
     expect(src).not.toContain("setScroll");
     expect(src).not.toContain("scrollProgress");
     // 페이드아웃은 opacity·transform(합성 레이어)만 쓴다

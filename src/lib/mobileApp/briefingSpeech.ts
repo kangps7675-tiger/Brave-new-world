@@ -8,6 +8,7 @@
 
 import type { MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictLabel } from "@/lib/news/flashVerdict";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 /** 대본 길이 상한 — 한국어 낭독으로 1분 남짓 */
 export const BRIEFING_MAX_KO = 420;
@@ -61,6 +62,8 @@ export function buildBriefingScript(rows: readonly MobileFeedRow[], en = false):
 /** 이 브라우저가 소리 내어 읽기를 지원하는가 */
 export function speechSupported(): boolean {
   if (typeof window === "undefined") return false;
+  // 모바일에서는 읽어 주기(TTS)도 소리다 — 버튼 자체를 세우지 않는다(2026-12-21)
+  if (isMobileAudioBlocked()) return false;
   return typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance !== "undefined";
 }
 

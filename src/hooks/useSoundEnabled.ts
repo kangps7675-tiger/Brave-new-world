@@ -8,6 +8,7 @@ import {
   readSoundEnabled,
   writeSoundEnabled,
 } from "@/lib/soundPrefs";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 /** 오디오 엔진 없이 음소거 선호만 읽고/쓰는 훅 */
 export function useSoundEnabled() {
@@ -47,8 +48,10 @@ export function useSoundEnabled() {
   }, []);
 
   const setSoundEnabled = useCallback((next: boolean) => {
-    setSoundEnabledState(next);
-    writeSoundEnabled(next);
+    // 모바일에서는 켜기 요청을 접는다 — 화면의 음소거 표시도 언제나 꺼짐으로 맞춘다(2026-12-21)
+    const allowed = next && !isMobileAudioBlocked();
+    setSoundEnabledState(allowed);
+    writeSoundEnabled(allowed);
   }, []);
 
   return { soundEnabled, setSoundEnabled };
