@@ -13,7 +13,7 @@ function renderCrest(variant: "compact" | "detail" = "detail"): string {
   return renderToStaticMarkup(createElement(VerdictGlobeEmblem, { variant }));
 }
 
-describe("VerdictGlobeEmblem — C안 위성 궤도 크레스트 (순수 벡터 SVG)", () => {
+describe("VerdictGlobeEmblem — C안 위성 궤도 크레스트 (순수 벡터 SVG · 다크 톤)", () => {
   it("심볼은 지구본 경위선 · 교차하는 위성 궤도 2개 · 네 모서리 타겟팅 브래킷을 그린다", () => {
     const html = renderSymbol("detail");
     expect(html).toContain('viewBox="0 0 240 240"');
@@ -35,13 +35,17 @@ describe("VerdictGlobeEmblem — C안 위성 궤도 크레스트 (순수 벡터 
     expect(html).toContain('d="M 47 22.5 L 21.5 22.5 L 21.5 54"');
   });
 
-  it("모노라인 화이트(#e2e8f0)와 앰버 골드(#f59e0b) 두 색만 쓴다", () => {
+  it("다크 터미널 톤 — 스틸 슬레이트(#cbd5e1)와 딥 앰버(#d97706)·브론즈(#b45309)만 쓴다", () => {
     const html = renderSymbol("detail");
-    expect(html).toContain("#e2e8f0");
-    expect(html).toContain("#f59e0b");
+    expect(html).toContain("#cbd5e1");
+    expect(html).toContain("#d97706");
+    expect(html).toContain("#b45309");
+    // 예전 밝은 화이트·선명한 앰버는 쓰지 않는다
+    expect(html).not.toContain("#e2e8f0");
+    expect(html).not.toContain("#f59e0b");
     // 두 번째 포인트 컬러(시안·에메랄드·보라 등) 금지 — 회색 점선 궤도(#94a3b8)만 예외
     const colors = new Set((html.match(/#[0-9a-fA-F]{6}/g) ?? []).map((c) => c.toLowerCase()));
-    expect([...colors].sort()).toEqual(["#0a1220", "#94a3b8", "#e2e8f0", "#f59e0b"]);
+    expect([...colors].sort()).toEqual(["#0a1220", "#94a3b8", "#b45309", "#cbd5e1", "#d97706"]);
   });
 
   it("compact 판은 작은 크기용으로 선을 굵게 하고 궤도·원호·브래킷은 그대로 남긴다", () => {
@@ -65,7 +69,7 @@ describe("VerdictGlobeEmblem — C안 위성 궤도 크레스트 (순수 벡터 
     expect(html).toContain('role="img"');
     expect(html).toContain(">VERDICTGLOBE</text>");
     expect(html).toContain(">FACT TERMINAL</text>");
-    expect(html).toMatch(/<line[^>]*stroke="#f59e0b"/);
+    expect(html).toMatch(/<line[^>]*stroke="#d97706"/);
     expect(html).toContain("<title>VerdictGlobe — FACT TERMINAL</title>");
   });
 

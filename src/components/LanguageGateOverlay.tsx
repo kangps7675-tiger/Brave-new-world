@@ -514,7 +514,7 @@ function useLandingScrollStage(
  * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
  * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·`VerdictGlobe` 이름·표어, 정중앙 C안 위성
  * 궤도 엠블럼 심볼 단독(2026-12-21, `VerdictGlobeEmblemSymbol` 48~56px — 글자 없이 로고만,
- * 랜딩을 열자마자 시선을 잡는 크기·앰버 글로우), 우 ● TERMINAL READY. 하단은
+ * 밝은 글로우 없이 어두운 슬레이트 음영 위에 묵직하게 가라앉힌 다크 톤), 우 ● TERMINAL READY. 하단은
  * 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트.
  * 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)라 좌우 폭이 달라도 엠블럼이
  * 정확히 화면 한가운데에 선다. 중앙 블록은 `pointer-events-none`이고, 768~1023px에서는
@@ -631,16 +631,16 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         data-language-gate="compact"
       >
         <div className="landing-terminal-panel my-auto w-full max-w-md rounded-2xl border border-amber-400/25 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
-          {/* 모바일 게이트 머리에도 C안 엠블럼 심볼을 얹는다 — 390px 패널 안에서 잘리지 않는 56px, 은은한 앰버 글로우 */}
+          {/* 모바일 게이트 머리에도 C안 엠블럼 심볼을 얹는다 — 390px 패널 안에서 잘리지 않는 56px, 밝은 글로우 대신 어두운 슬레이트 음영 */}
           <div className="flex flex-col items-center" data-landing-emblem="compact">
             <div className="relative flex items-center justify-center">
               <span
-                className="pointer-events-none absolute h-24 w-24 rounded-full bg-amber-400/25 blur-xl"
+                className="pointer-events-none absolute h-20 w-20 rounded-full bg-slate-950/80 ring-1 ring-inset ring-amber-950/40 blur-md"
                 aria-hidden="true"
               />
               <VerdictGlobeEmblemSymbol
                 variant="compact"
-                className="relative h-14 w-14 shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.32)] brightness-110"
+                className="relative h-14 w-14 shrink-0 drop-shadow-[0_1px_3px_rgba(2,6,23,0.9)]"
               />
             </div>
             <p className="mt-2.5 flex items-center justify-center gap-2 text-meta font-medium tracking-[0.28em] text-amber-200/65">
@@ -743,18 +743,18 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               </span>
             </div>
 
-            {/* 상단 바 정중앙 — 글자 없이 C안 엠블럼 심볼 하나만. 크기·앰버 글로우로 랜딩을 열자마자 시선을 잡는다. pointer-events-none이라 누름을 막지 않는다 */}
+            {/* 상단 바 정중앙 — 글자 없이 C안 엠블럼 심볼 하나만. 밝은 글로우 대신 어두운 슬레이트 음영으로 다크 터미널에 가라앉힌다. pointer-events-none이라 누름을 막지 않는다 */}
             <div
               className="pointer-events-none relative flex select-none items-center justify-center"
               data-landing-emblem="topbar"
             >
               <span
-                className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400/25 blur-xl"
+                className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-950/80 ring-1 ring-inset ring-amber-950/40 blur-md"
                 aria-hidden="true"
               />
               <VerdictGlobeEmblemSymbol
                 variant="compact"
-                className="relative h-12 w-12 shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.32)] brightness-110 lg:h-14 lg:w-14"
+                className="relative h-12 w-12 shrink-0 drop-shadow-[0_1px_3px_rgba(2,6,23,0.9)] lg:h-14 lg:w-14"
               />
             </div>
 
