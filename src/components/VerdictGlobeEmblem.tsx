@@ -7,7 +7,10 @@ import { useId } from "react";
  *
  * 2026-12-21 시안 `downloads/vg-emblem-c-orbit.png`를 그대로 옮겼다.
  * 지구본 경위선 + 교차하는 위성 궤도 2개 + 네 모서리 타겟팅 브래킷 +
- * 모노라인 화이트(#e2e8f0)와 앰버 골드(#f59e0b) 포인트.
+ * 다크 터미널 톤 — 스틸 슬레이트(#cbd5e1) · 딥 앰버(#d97706) · 브론즈(#b45309) 포인트.
+ * (2026-12-21 사용자 피드백 "엠블럼 다크한게 나을 듯"으로 밝은 화이트·선명한 앰버에서
+ * 한 톤 이상 눌러 어두운 배경에 묵직하게 가라앉힌다. 선 굵기와 구조는 그대로라
+ * 위성 궤도·지구본·브래킷 실루엣은 유지된다.)
  *
  * - `variant="compact"` : 상단 바처럼 40~64px로 작게 놓는 자리용. 선을 굵게 하고
  *   잔가지를 덜어 작은 크기에서도 지구본·궤도·브래킷이 또렷하게 읽히게 했다.
@@ -17,8 +20,9 @@ import { useId } from "react";
  *   각인을 붙인 전체 크레스트.
  */
 
-const WHITE = "#e2e8f0";
-const AMBER = "#f59e0b";
+const WHITE = "#cbd5e1";
+const AMBER = "#d97706";
+const AMBER_DEEP = "#b45309";
 const SLATE = "#94a3b8";
 const NODE_BG = "#0a1220";
 
@@ -141,7 +145,7 @@ function SymbolShape({ variant, clipId }: { variant: VerdictGlobeEmblemVariant; 
             />
             <path
               d="M 46 24 L 24 24 L 24 54"
-              stroke={AMBER}
+              stroke={AMBER_DEEP}
               strokeWidth={4.2}
               strokeLinecap="butt"
               strokeLinejoin="miter"
@@ -215,8 +219,8 @@ function SymbolShape({ variant, clipId }: { variant: VerdictGlobeEmblemVariant; 
       {/* 대각선 눈금 3개 — 오른쪽 위와 왼쪽 아래에만 */}
       {[40, 45, 50].map((deg) => (
         <g key={`diag-${deg}`}>
-          <path d={radialPath(108, 114, deg)} stroke={AMBER} strokeWidth={1.5} />
-          <path d={radialPath(108, 114, deg + 180)} stroke={AMBER} strokeWidth={1.5} />
+          <path d={radialPath(108, 114, deg)} stroke={AMBER_DEEP} strokeWidth={1.5} />
+          <path d={radialPath(108, 114, deg + 180)} stroke={AMBER_DEEP} strokeWidth={1.5} />
         </g>
       ))}
 
@@ -229,7 +233,7 @@ function SymbolShape({ variant, clipId }: { variant: VerdictGlobeEmblemVariant; 
       {MIRROR_TRANSFORMS.map(({ key, transform }) => (
         <g key={`hook-${key}`} transform={transform}>
           <path d="M 97 17 L 112 17 L 112 8" stroke={WHITE} strokeWidth={1.5} />
-          <path d="M 99 13 L 110 13" stroke={AMBER} strokeWidth={1.4} />
+          <path d="M 99 13 L 110 13" stroke={AMBER_DEEP} strokeWidth={1.4} />
         </g>
       ))}
 
@@ -237,7 +241,7 @@ function SymbolShape({ variant, clipId }: { variant: VerdictGlobeEmblemVariant; 
       {MIRROR_TRANSFORMS.map(({ key, transform }) => (
         <g key={`side-hook-${key}`} transform={transform}>
           <path d="M 14.5 113 L 20.5 113 L 20.5 100" stroke={WHITE} strokeWidth={1.5} />
-          <path d="M 16.5 113 L 16.5 104" stroke={AMBER} strokeWidth={1.4} />
+          <path d="M 16.5 113 L 16.5 104" stroke={AMBER_DEEP} strokeWidth={1.4} />
         </g>
       ))}
 
@@ -253,10 +257,10 @@ function SymbolShape({ variant, clipId }: { variant: VerdictGlobeEmblemVariant; 
           />
           <path d="M 47 17 L 98 17 L 107 6" stroke={WHITE} strokeWidth={1.5} />
           <path d="M 14 50 L 14 69 L 6 80" stroke={WHITE} strokeWidth={1.5} />
-          <path d="M 47 22.5 L 21.5 22.5 L 21.5 54" stroke={AMBER} strokeWidth={1.5} />
+          <path d="M 47 22.5 L 21.5 22.5 L 21.5 54" stroke={AMBER_DEEP} strokeWidth={1.5} />
           <path
             d="M 24.5 33.5 H 28.5 M 33.5 33.5 H 37.5 M 31 27 V 31 M 31 36 V 40"
-            stroke={AMBER}
+            stroke={AMBER_DEEP}
             strokeWidth={1.5}
           />
         </g>

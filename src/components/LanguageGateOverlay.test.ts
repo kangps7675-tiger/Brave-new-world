@@ -236,11 +236,17 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(emblemBlock).not.toContain("FACT TERMINAL");
     expect(emblemBlock).not.toContain("VERDICTGLOBE");
     expect(emblemBlock).not.toContain("uppercase");
-    // 랜딩을 열자마자 시선을 잡는 크기 — 48px(md) / 56px(lg)와 짙은 whites·은은한 앰버 글로우
+    // 랜딩을 열자마자 시선을 잡는 크기 — 48px(md) / 56px(lg). 밝은 글로우·brightness 없이
+    // 어두운 슬레이트 음영과 딥 앰버 링으로 다크 터미널에 묵직하게 가라앉힌다
     expect(emblemBlock).toContain(
-      'class="relative h-12 w-12 shrink-0 drop-shadow-[0_0_12px_rgba(245,158,11,0.32)] brightness-110 lg:h-14 lg:w-14"',
+      'class="relative h-12 w-12 shrink-0 drop-shadow-[0_1px_3px_rgba(2,6,23,0.9)] lg:h-14 lg:w-14"',
     );
-    expect(emblemBlock).toContain("bg-amber-400/25 blur-xl");
+    expect(emblemBlock).toContain("bg-slate-950/80");
+    expect(emblemBlock).toContain("ring-1 ring-inset ring-amber-950/40 blur-md");
+    expect(emblemBlock).not.toContain("brightness-110");
+    expect(emblemBlock).not.toContain("bg-amber-400/25");
+    expect(emblemBlock).not.toContain("blur-xl");
+    expect(emblemBlock).not.toContain("245,158,11");
     // 좌상단: BETA 배지 + VerdictGlobe(H1 #lang-gate-title) + 표어
     expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
     expect(header.indexOf("data-landing-beta-badge")).toBeLessThan(header.indexOf("<h1"));
@@ -266,9 +272,14 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(compactBranch).toContain("<VerdictGlobeEmblemSymbol");
     expect(compactBranch).toContain('variant="compact"');
     expect(compactBranch).toContain("h-14 w-14");
-    // 모바일에서도 같은 앰버 글로우·헤일로로 랜딩 첫 화면의 존재감을 유지한다
-    expect(compactBranch).toContain("drop-shadow-[0_0_12px_rgba(245,158,11,0.32)]");
-    expect(compactBranch).toContain("bg-amber-400/25 blur-xl");
+    // 모바일에서도 같은 다크 톤 — 밝은 글로우 없이 어두운 슬레이트 음영으로 가라앉힌다
+    expect(compactBranch).toContain("drop-shadow-[0_1px_3px_rgba(2,6,23,0.9)]");
+    expect(compactBranch).toContain("bg-slate-950/80");
+    expect(compactBranch).toContain("ring-1 ring-inset ring-amber-950/40 blur-md");
+    expect(compactBranch).not.toContain("bg-amber-400/25");
+    expect(compactBranch).not.toContain("brightness-110");
+    expect(src).not.toContain("bg-amber-400/25 blur-xl");
+    expect(src).not.toContain("drop-shadow-[0_0_12px_rgba(245,158,11,0.32)]");
     expect(src).toContain(
       'import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";',
     );
