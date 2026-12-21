@@ -3,7 +3,8 @@ import {
   weekdayLabel,
   type DeepReportCategoryId,
 } from "../deepReportCategories";
-import { EMAIL_CSS, a, mailBand, mailBytes, MAIL_BYTES_MAX } from "../emailTheme";
+import { EMAIL_CSS, a, mailBand, mailBytes, mailShell, MAIL_BYTES_MAX } from "../emailTheme";
+import { briefHeader } from "../emailLayout";
 import { ukraineEventMailBlock } from "../ukraineEvents/mailBlock";
 import type { UkraineEventSummary } from "../ukraineEvents/summary";
 import { esc } from "../emailLinkCard";
@@ -396,35 +397,42 @@ function renderWith(
 
   const html =
     EMAIL_CSS +
-    `<div ${a("page")}><div ${a("frame")}>` +
-    `<div ${a("pre")}>${esc(preheader)}</div>` +
-    `${mailBand("WEEKLY INTEL", ko ? `심층 보고서 · ${label}` : `In-depth · ${label}`)}` +
-    `<div ${a("body")}>` +
-    `<h1 ${a("mailTitle")}>${esc(label)}</h1>` +
-    (!hasAny ? `<p ${a("quiet")}>${esc(emptyLine)}</p>` : "") +
-    `<div ${a("sumBox")}><p ${a("note")}>${esc(narrative.notice)}</p></div>` +
-    (input.first
-      ? `<p ${a("quiet")}>${esc(
-          ko
-            ? "확인해 주셔서 바로 보내 드리는 첫 보고서입니다. 고르신 나머지 분야도 한 통씩 이어서 도착합니다."
-            : "This is the first report, sent now that you confirmed. The other topics you picked follow, one by one.",
-        )}</p>`
-      : "") +
-    `<h2 ${a("h2")}>${esc(narrative.summaryHeading)}</h2>` +
-    `<p ${a("mailLead")}>${esc(narrative.summary)}</p>` +
-    (ukraineBlock?.html ?? "") +
-    sectionHtml +
-    `<h2 ${a("h2")}>${esc(narrative.sourcesHeading)}</h2>` +
-    sourceHtml +
-    `<p ${a("quiet")}>${esc(nextLine)}</p>` +
-    `<p ${a("ctaWrap")}><a href="${esc(`${base}/?enter=1`)}" ${a("cta")}>${esc(ko ? "실시간 호가창·고래 알림 터미널 열기" : "Open the live terminal — order book & whale alerts")} →</a></p>` +
-    `<hr ${a("hr")}><p ${a("foot")}>${esc(foot)}<br>` +
-    `<a href="${esc(`${base}/korea`)}">${esc(ko ? "웹에서 보기" : "Read on the web")}</a> · ` +
-    (input.prefsUrl
-      ? `<a href="${esc(input.prefsUrl)}">${esc(ko ? "받을 분야 바꾸기" : "Change topics")}</a> · `
-      : "") +
-    `<a href="${esc(input.unsubscribeUrl)}">${esc(ko ? "심층 보고서만 수신 해지" : "Unsubscribe from in-depth reports only")}</a></p>` +
-    `</div></div></div>`;
+    mailShell(
+      `<div ${a("pre")}>${esc(preheader)}</div>` +
+        `${mailBand("WEEKLY INTEL", ko ? `심층 보고서 · ${label}` : `In-depth · ${label}`)}` +
+        `<div ${a("body")}>` +
+        briefHeader({
+          date: ko ? day : dateEn,
+          title: label,
+          subtitle: ko
+            ? `논문형 6단 심층보고서 · ${input.windowDays ? `최근 ${input.windowDays}일` : newsPick.widened ? "최근 7일" : "최근 72시간"} 기준`
+            : `Six-section in-depth report · ${input.windowDays ? `last ${input.windowDays} days` : newsPick.widened ? "last 7 days" : "last 72 hours"}`,
+        }) +
+        (!hasAny ? `<p ${a("quiet")}>${esc(emptyLine)}</p>` : "") +
+        `<div ${a("sumBox")}><p ${a("note")}>${esc(narrative.notice)}</p></div>` +
+        (input.first
+          ? `<p ${a("quiet")}>${esc(
+              ko
+                ? "확인해 주셔서 바로 보내 드리는 첫 보고서입니다. 고르신 나머지 분야도 한 통씩 이어서 도착합니다."
+                : "This is the first report, sent now that you confirmed. The other topics you picked follow, one by one.",
+            )}</p>`
+          : "") +
+        `<h2 ${a("h2")}>${esc(narrative.summaryHeading)}</h2>` +
+        `<p ${a("mailLead")}>${esc(narrative.summary)}</p>` +
+        (ukraineBlock?.html ?? "") +
+        sectionHtml +
+        `<h2 ${a("h2")}>${esc(narrative.sourcesHeading)}</h2>` +
+        sourceHtml +
+        `<p ${a("quiet")}>${esc(nextLine)}</p>` +
+        `<p ${a("ctaWrap")}><a href="${esc(`${base}/?enter=1`)}" ${a("cta")}>${esc(ko ? "실시간 호가창·고래 알림 터미널 열기" : "Open the live terminal — order book & whale alerts")} →</a></p>` +
+        `<hr ${a("hr")}><p ${a("foot")}>${esc(foot)}<br>` +
+        `<a href="${esc(`${base}/korea`)}" ${a("footLink")}>${esc(ko ? "웹에서 보기" : "Read on the web")}</a> · ` +
+        (input.prefsUrl
+          ? `<a href="${esc(input.prefsUrl)}" ${a("footLink")}>${esc(ko ? "받을 분야 바꾸기" : "Change topics")}</a> · `
+          : "") +
+        `<a href="${esc(input.unsubscribeUrl)}" ${a("footLink")}>${esc(ko ? "심층 보고서만 수신 해지" : "Unsubscribe from in-depth reports only")}</a></p>` +
+        `</div>`,
+    );
 
   const text = [
     `${label} — ${ko ? day : dateEn}`,

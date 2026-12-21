@@ -181,3 +181,80 @@ describe("매일 아침 브리핑 메일", () => {
     expect(b.html).toContain("token=b");
   });
 });
+
+describe("가독성 리디자인 — 머리말·4칸 지표·1줄 카운트·CTA·푸터", () => {
+  it("한 통에 고대비 다크 머리말·지표 스트립·카운트·헤드라인·분야 머리·CTA·수신 해지가 다 들어간다", () => {
+    const brief = buildKoreaBrief({ news: [news({ summary: "호르무즈 인근 유조선 통항이 중단됐다." })], docs: [doc()], now: NOW });
+    const mail = buildBriefMail({
+      ...base,
+      brief,
+      now: NOW,
+      unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc",
+      metrics: [
+        { label: "원유 WTI", value: "$72.10", change: "+1.2%", direction: "up" },
+        { label: "반도체/TSMC", value: "$210.00", change: "+3.6%", direction: "up" },
+        { label: "방산", value: "$180.00", change: "-0.8%", direction: "down" },
+        { label: "환율", value: "1,341.2원", change: "-0.04%", direction: "down" },
+      ],
+    })!;
+    // 머리말 — 브랜드·날짜·큰 제목·1줄 설명
+    expect(mail.html).toContain(">VERDICTGLOBE<");
+    expect(mail.html).toContain("cv-headlineTitle");
+    expect(mail.html).toContain("오늘의 지정학 브리핑");
+    expect(mail.html).toContain("한국 시사점 · 공식 원문까지");
+    // 핵심 지표 4칸 가로 스트립 — + 초록 / - 빨강
+    expect(mail.html).toContain("cv-metricTable");
+    for (const label of ["원유 WTI", "반도체/TSMC", "방산", "환율"]) expect(mail.html).toContain(label);
+    expect(mail.html).toContain("cv-metricUp");
+    expect(mail.html).toContain("cv-metricDown");
+    expect(mail.html).toContain("+1.2%");
+    expect(mail.html).toContain("-0.8%");
+    expect(mail.html).toContain("#34d399");
+    expect(mail.html).toContain("#f87171");
+    // 1줄 요약 카운트 — `N건 발령/검증 · M건 속보 · K개 분야` 형식
+    expect(mail.html).toMatch(/\d+건 발령\/검증 · \d+건 속보 · \d+개 분야/);
+    expect(mail.text).toMatch(/\d+건 발령\/검증 · \d+건 속보 · \d+개 분야/);
+    // 대표 헤드라인 1건 + 분야 머리(■ 분야명 N건) + [속보] 빨간 배지
+    expect(mail.html).toContain("cv-headBlock");
+    expect(mail.html).toContain("오늘의 핵심 · 중동");
+    expect(mail.html).toContain("cv-catHead");
+    expect(mail.html).toContain("cv-badgeBreak");
+    expect(mail.html).toContain("■");
+    // 하단 CTA 버튼 + 웹 보기·수신 해지 푸터
+    expect(mail.html).toContain("cv-ctaBox");
+    expect(mail.html).toContain("VerdictGlobe 열기");
+    expect(mail.html).toContain("웹에서 보기");
+    expect(mail.html).toContain(`href="https://site.test/email/unsubscribe?token=abc"`);
+    // 다크 고대비 — 라이트 #ffffff는 남지 않는다
+    expect(mail.html).toContain("#0b0f17");
+    expect(mail.html).toContain("background:#111827");
+    expect(mail.html).toContain("#f8fafc");
+    expect(mail.html).not.toContain("#ffffff");
+  });
+
+  it("지표가 없으면 스트립을 비워 두고 숫자를 지어내지 않는다", () => {
+    const brief = buildKoreaBrief({ news: [news()], docs: [], now: NOW });
+    const mail = buildBriefMail({ ...base, brief, now: NOW, unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc" })!;
+    expect(mail.html).not.toContain('class="cv-metricTable"');
+    expect(mail.html).toContain("cv-headlineTitle");
+  });
+});
+
+describe("주요 일정 칸 — 트레이더 노트가 없는 날에도", () => {
+  it("오늘·이번 주 주요 일정에 날짜·분류 라벨·굵은 제목·관전 포인트를 단다", () => {
+    const wed = Date.parse("2026-12-23T07:30:00+09:00"); // 미 PCE 발표일
+    const fresh = news({ pubDate: new Date(wed - 2 * 3_600_000).toISOString() });
+    const brief = buildKoreaBrief({ news: [fresh], docs: [], now: wed });
+    const mail = buildBriefMail({
+      ...base,
+      brief,
+      now: wed,
+      unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc",
+    })!;
+    expect(mail.html).toContain("오늘 주요 일정");
+    expect(mail.html).toContain("관전 포인트");
+    expect(mail.html).toContain("미 PCE");
+    expect(mail.html).toContain("물가");
+    expect(mail.text).toContain("관전 포인트");
+  });
+});

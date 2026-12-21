@@ -992,6 +992,13 @@ describe("개장 전 트레이더 노트가 붙은 아침 한 통", () => {
     expect(html).toContain(">MORNING BRIEF<");
     expect(html).toContain("#22d3ee");
     expect(html).toContain("#f59e0b");
+    // 가독성 레이아웃 — 큰 머리말·1줄 카운트·하단 CTA가 한 통에 들어간다
+    expect(html).toContain("cv-headlineTitle");
+    expect(html).toContain("오늘의 지정학 브리핑");
+    expect(html).toMatch(/\d+건 발령\/검증 · \d+건 속보 · \d+개 분야/);
+    expect(html).toContain("cv-ctaBox");
+    expect(html).toContain("VerdictGlobe 열기");
+    expect(html).toContain("cv-catHead");
     // 개장 전 트레이더 노트가 전선별 브리핑보다 앞
     const traderAt = html.indexOf("개장 전 트레이더 노트");
     expect(traderAt).toBeGreaterThan(0);

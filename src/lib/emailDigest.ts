@@ -1,5 +1,6 @@
 import { formatUtcFull, parseTime } from "./provenance";
-import { EMAIL_CSS, a, mailBand } from "./emailTheme";
+import { C, EMAIL_CSS, a, mailBand, mailShell } from "./emailTheme";
+import { briefHeader, categoryHead } from "./emailLayout";
 
 /**
  * 이메일 — 순수 함수만 둔다 (워커·테스트 공용, 앱 별칭(@/) import 금지).
@@ -128,11 +129,17 @@ export function buildDigest(
       : `[VerdictGlobe] ${shownIncidents.length} ship incident(s) · ${shownQuotes.length} war-risk figure(s) — ${dateStr}`);
 
   const textParts: string[] = [];
-  const htmlParts: string[] = [];
+  const htmlParts: string[] = [
+    briefHeader({
+      date: dateStr,
+      title: ko ? "해상 안보 요약" : "Maritime security digest",
+      subtitle: ko ? "선박 피격 사건과 전쟁위험 보험료 — 지난 24시간" : "Ship incidents and war-risk premiums — the last 24 hours",
+    }),
+  ];
 
   if (shownIncidents.length > 0) {
     textParts.push(ko ? "■ 새 선박 피격·보안 사건" : "■ New ship incidents");
-    htmlParts.push(`<h2 ${a("h2")}>${ko ? "새 선박 피격·보안 사건" : "New ship incidents"}</h2>`);
+    htmlParts.push(categoryHead(ko ? "새 선박 피격·보안 사건" : "New ship incidents", shownIncidents.length, C.dotRose));
     for (const i of shownIncidents) {
       const times = timeLine(i, lang);
       textParts.push(`- ${i.title}${i.place ? ` (${i.place})` : ""}\n  ${times}`);
@@ -145,7 +152,11 @@ export function buildDigest(
   if (shownQuotes.length > 0) {
     textParts.push("", ko ? "■ 전쟁위험 보험료 (보도 기준, 선가 대비)" : "■ War-risk premium (as reported, % of hull value)");
     htmlParts.push(
-      `<h2 ${a("h2")}>${ko ? "전쟁위험 보험료 (보도 기준, 선가 대비)" : "War-risk premium (as reported, % of hull value)"}</h2>`,
+      categoryHead(
+        ko ? "전쟁위험 보험료 (보도 기준, 선가 대비)" : "War-risk premium (as reported, % of hull value)",
+        shownQuotes.length,
+        C.dotCyan,
+      ),
     );
     for (const q of shownQuotes) {
       const label = REGION_LABEL[q.region]?.[lang] ?? q.region;
@@ -175,13 +186,13 @@ export function buildDigest(
   const unsub = ko ? "수신 해지" : "Unsubscribe";
   textParts.push("", footer, `${unsub}: ${input.unsubscribeUrl}`);
   htmlParts.push(
-    `<hr ${a("hr")}><p ${a("foot")}>${escapeHtml(footer)}<br><a href="${escapeHtml(input.unsubscribeUrl)}">${unsub}</a></p>`,
+    `<hr ${a("hr")}><p ${a("foot")}>${escapeHtml(footer)}<br><a href="${escapeHtml(input.unsubscribeUrl)}" ${a("footLink")}>${unsub}</a></p>`,
   );
 
   return {
     subject,
     text: textParts.join("\n"),
-    html: `${EMAIL_CSS}<div ${a("page")}><div ${a("frame")}>${mailBand("MORNING BRIEF", dateStr)}<div ${a("body")}>${htmlParts.join("")}</div></div></div>`,
+    html: `${EMAIL_CSS}${mailShell(mailBand("MORNING BRIEF", dateStr) + `<div ${a("body")}>${htmlParts.join("")}</div>`)}`,
   };
 }
 
@@ -355,20 +366,21 @@ export function buildConfirmMail(
 
   const html =
     EMAIL_CSS +
-    `<div ${a("page")}><div ${a("frame")}>` +
-    `<div ${a("pre")}>${escapeHtml(pre)}</div>` +
-    `${mailBand(deep ? "WEEKLY INTEL" : "MORNING BRIEF", band)}` +
-    `<div ${a("body")}>` +
-    `<h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
-    `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td ${a("sumBox")}><div ${a("sumTitle")}>${escapeHtml(boxTitle)}</div>${rows}</td></tr></table>` +
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}><a href="${escapeHtml(input.confirmUrl)}" ${a("cta")}>${escapeHtml(linkLabel)} →</a></td></tr></table>` +
-    `<p ${a("ctaSub")}>${escapeHtml(buttonHint)}</p>` +
-    `<p ${a("plainUrl")}>${escapeHtml(input.confirmUrl)}</p>` +
-    `<p ${a("note")}>${escapeHtml(ignore)}</p>` +
-    `<p ${a("quiet")}>${escapeHtml(when)}</p>` +
-    `<p ${a("foot")}>${escapeHtml(foot)}</p>` +
-    `</div></div></div>`;
+    mailShell(
+      `<div ${a("pre")}>${escapeHtml(pre)}</div>` +
+        `${mailBand(deep ? "WEEKLY INTEL" : "MORNING BRIEF", band)}` +
+        `<div ${a("body")}>` +
+        `<h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
+        `<p ${a("mailLead")}>${escapeHtml(lead)}</p>` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td ${a("sumBox")}><div ${a("sumTitle")}>${escapeHtml(boxTitle)}</div>${rows}</td></tr></table>` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}><a href="${escapeHtml(input.confirmUrl)}" ${a("cta")}>${escapeHtml(linkLabel)} →</a></td></tr></table>` +
+        `<p ${a("ctaSub")}>${escapeHtml(buttonHint)}</p>` +
+        `<p ${a("plainUrl")}>${escapeHtml(input.confirmUrl)}</p>` +
+        `<p ${a("note")}>${escapeHtml(ignore)}</p>` +
+        `<p ${a("quiet")}>${escapeHtml(when)}</p>` +
+        `<p ${a("foot")}>${escapeHtml(foot)}</p>` +
+        `</div>`,
+    );
 
   return {
     subject,

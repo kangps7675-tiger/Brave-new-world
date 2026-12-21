@@ -9,6 +9,7 @@ import {
   normalizeTraderMailPlan,
   parseWatchlist,
   renderTraderTerminalMail,
+  terminalMetrics,
   traderPlanAtLeast,
   type TraderDeepReportRef,
   type TraderTerminalRaw,
@@ -426,5 +427,37 @@ describe("개장 전 트레이더 노트 렌더 — 5초 스캔 템플릿", () =
     expect(deepReportDeepLink("https://site.test/", { print: true })).toBe("https://site.test/?enter=1&deep=1&print=1");
     expect(parseWatchlist("CL=F, TSM  choke-hormuz cl=f")).toEqual(["CL=F", "TSM", "choke-hormuz"]);
     expect(parseWatchlist(undefined)).toEqual([]);
+  });
+});
+
+describe("가독성 리디자인 — 핵심 지표 4칸과 주요 일정", () => {
+  it("terminalMetrics는 실제 시세에서 4칸(원유·반도체·방산·환율)을 고르고 등락 방향을 붙인다", () => {
+    const metrics = terminalMetrics(intel(), "ko");
+    expect(metrics.map((m) => m.label)).toEqual(["원유 WTI", "반도체/TSMC", "방산", "환율"]);
+    expect(metrics[0]!.value).toContain("$71.2");
+    expect(metrics[0]!.change).toBe("-1.2%");
+    expect(metrics[0]!.direction).toBe("down");
+    expect(metrics[1]!.direction).toBe("up");
+    expect(metrics[1]!.change).toBe("+3.6%");
+  });
+
+  it("시세를 못 받으면 숫자를 지어내지 않고 「자료 없음」으로 둔다", () => {
+    const metrics = terminalMetrics(intel({ stockTickers: null }), "ko");
+    expect(metrics).toHaveLength(4);
+    expect(metrics.every((m) => m.value === "자료 없음" && m.change === null)).toBe(true);
+  });
+
+  it("일정은 날짜·분류 라벨 + 제목 + 관전 포인트로 그리고, 1위 급변 마켓은 대표 헤드라인으로 단다", () => {
+    const out = renderTraderTerminalMail(intel(), { plan: "signal", lang: "ko", publicBase: "https://site.test", now: NOW })!;
+    expect(out.html).toContain("관전 포인트");
+    expect(out.html).toContain("cv-schedItem");
+    expect(out.html).toContain("고용");
+    expect(out.html).toContain("data-mover-lead");
+    expect(out.html).toContain("cv-headBlock");
+    expect(out.html).toContain("터미널에서 보기 →");
+    expect(out.html).toContain("원문 보기 ↗");
+    const en = renderTraderTerminalMail(intel({}, "en"), { plan: "signal", lang: "en", publicBase: "https://site.test", now: NOW })!;
+    expect(en.html).toContain("Watch");
+    expect(en.html).not.toMatch(/[가-힣]/);
   });
 });

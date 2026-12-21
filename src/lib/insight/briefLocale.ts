@@ -15,13 +15,15 @@
  */
 
 import { LANG_ENGLISH_NAME, RTL_LANGS, localeTag, needsTranslation, type EmailLang } from "../emailGeo";
-import { esc, linkCard } from "../emailLinkCard";
-import { EMAIL_CSS, MAIL_BYTES_MAX, a, mailBand, mailBytes } from "../emailTheme";
+import { esc } from "../emailLinkCard";
+import { C, EMAIL_CSS, MAIL_BYTES_MAX, a, mailBand, mailBytes, mailShell } from "../emailTheme";
+import { actionBox, briefHeader, categoryHead, clampText, headlineBlock, metricStrip, newsItem, type MailMetric } from "../emailLayout";
 import { briefForEmail } from "./briefForEmail";
 import type { BriefDoc, BriefNews, BriefSectionId, KoreaBrief } from "./koreaBrief";
+import { renderScheduleFromCalendar } from "./traderTerminalMail";
 
-/** 한국 판·영어 판과 같은 길이 상한(Gmail 102KB) — 앞쪽 몇 건만 카드로, 나머지는 한 줄 링크(같은 규칙) */
-const MAX = { news: 10, docs: 5, diplomacy: 8, fullCards: 4, fullDocCards: 2, fullDipCards: 3 } as const;
+/** 한국 판·영어 판과 같은 길이 상한(Gmail 102KB) — text-first 레이아웃이라 사진 카드가 없다 */
+const MAX = { news: 10, docs: 5, diplomacy: 8 } as const;
 
 /** 길이가 넘칠 때 차례로 줄여 보는 단계 — 번역문이 원문보다 길어도 Gmail에서 잘리지 않게 */
 const FIT: readonly { news: number; docs: number; diplomacy: number }[] = [
@@ -80,6 +82,13 @@ export const LOCALE_LABEL_KEYS = [
   "foot",
   "openGlobe",
   "unsubscribe",
+  "leadToday",
+  "countDocs",
+  "countReports",
+  "countFronts",
+  "openTerminal",
+  "ctaTitle",
+  "ctaText",
 ] as const;
 
 export type LocaleLabelKey = (typeof LOCALE_LABEL_KEYS)[number];
@@ -110,6 +119,13 @@ export const EN_LOCALE_LABELS: Record<LocaleLabelKey, string> = {
   foot: "One email a day, to subscribers only. Every report links to its original source and every document to the issuing body. A photo is the report's own lead image, not field confirmation. For reference only — not investment or navigation advice.",
   openGlobe: "Open the globe",
   unsubscribe: "Unsubscribe (one click)",
+  leadToday: "Today's lead",
+  countDocs: "official documents",
+  countReports: "reports",
+  countFronts: "fronts",
+  openTerminal: "Open in terminal →",
+  ctaTitle: "Open VerdictGlobe",
+  ctaText: "Live order books, whale alerts and the A4 official record open in the terminal.",
 };
 
 const SECTION_NAME: Record<BriefSectionId, { title: string; subtitle: string; short: string }> = {
@@ -455,73 +471,53 @@ export async function translateLocalePlan(
 
 type Block = { text: string; html: string };
 
-const httpsUrl = (u?: string): u is string => typeof u === "string" && /^https:\/\//i.test(u);
-const absUrl = (base: string, path?: string) => (path ? `${base.replace(/\/+$/, "")}${path}` : undefined);
+const localeSectionDot = (id: BriefSectionId): string =>
+  id === "ukraine" ? C.dotBlue : id === "middle-east" ? C.dotRose : id === "china-taiwan" ? C.dotViolet : C.dotGreen;
 
-function hero(img: string | undefined, caption: string): Block {
-  if (!httpsUrl(img)) return { text: "", html: "" };
+function localeNewsRow(item: BriefNews, title: string, labels: LocalePlan["labels"], now: number): Block {
+  const meta = `${item.source} · ${ageEn(item.at, now)}`;
   return {
-    text: `[Lead photo] ${caption}`,
-    html: `<div ${a("hero")}><img src="${esc(img)}" alt="" width="564" ${a("heroImg")}><div ${a("heroCap")}>${esc(caption)}</div></div>`,
+    text: [`- [${labels.badgeReport}] ${title}`, `  ${meta}`, `  ${labels.openOriginal}: ${item.link}`].join("\n"),
+    html: newsItem({
+      title,
+      href: item.link,
+      meta,
+      badge: labels.badgeReport,
+      badgeKind: "doc",
+      ctaLabel: labels.openOriginal,
+    }),
   };
 }
 
-function sectionHead(labels: LocalePlan["labels"], num: number, title: string, subtitle: string): string {
-  return `<h2 ${a("h2")}><span ${a("num")}>${num}</span>${esc(title)} <span ${a("h2sub")}>${esc(subtitle)}</span></h2>`;
-}
-
-function newsRow(
-  n: BriefNews,
-  title: string,
-  labels: LocalePlan["labels"],
-  now: number,
-  skipImage: boolean,
-): Block {
-  const meta = `${n.source} · ${ageEn(n.at, now)}`;
-  const card = linkCard({
-    href: n.link,
-    title,
-    imageUrl: skipImage ? undefined : n.imageUrl,
-    meta,
-    badge: labels.badgeReport,
-    cta: labels.openOriginal,
-  });
-  return card ?? { text: `- ${title} (${meta})`, html: "" };
-}
-
-/** 카드 대신 한 줄 — 근거 기사 수는 넓히되 메일이 Gmail에서 잘리지 않게 */
-function tailRow(href: string, title: string, meta: string): Block {
-  return {
-    text: `- ${title} (${meta}) ${href}`,
-    html: `<p ${a("line")}><a href="${esc(href)}" ${a("sumLink")}>${esc(title)}</a> <span ${a("where")}>· ${esc(meta)}</span></p>`,
-  };
-}
-
-function docRow(
+function localeDocRow(
   d: BriefDoc,
   title: string,
   excerpt: string | undefined,
   labels: LocalePlan["labels"],
   publicBase: string,
 ): Block {
-  const photo = absUrl(publicBase, d.photoUrl);
-  const file = absUrl(publicBase, d.fileUrl);
-  const main = linkCard({
-    href: d.link,
-    title,
-    imageUrl: photo,
-    badge: labels.badgeDocument,
-    excerpt,
-    meta: `${d.issuer} · ${d.date}`,
-    cta: labels.openOriginal,
-    imageHeight: 150,
-  });
-  const kept = httpsUrl(file)
-    ? linkCard({ href: file, title: labels.keepCopy, badge: labels.badgeArchive, desc: title, cta: labels.openArchived })
-    : null;
+  const file = d.fileUrl ? `${publicBase.replace(/\/+$/, "")}${d.fileUrl}` : undefined;
+  const kept = file && /^https:\/\//i.test(file) ? { label: labels.keepCopy, href: file } : null;
+  const meta = `${d.issuer} · ${d.date}`;
+  const summary = clampText(excerpt, 110);
   return {
-    text: `${main?.text ?? `- [${labels.badgeDocument}] ${title} (${d.issuer} · ${d.date})`}${kept ? `\n${kept.text}` : ""}`,
-    html: `${main?.html ?? ""}${kept?.html ?? ""}`,
+    text: [
+      `- [${labels.badgeDocument}] ${title}`,
+      ...(summary ? [`  ${summary}`] : []),
+      `  ${meta}`,
+      `  ${labels.openOriginal}: ${d.link}`,
+      ...(kept ? [`  ${kept.label}: ${kept.href}`] : []),
+    ].join("\n"),
+    html: newsItem({
+      title,
+      href: d.link,
+      summary: excerpt,
+      meta,
+      badge: labels.badgeDocument,
+      badgeKind: "doc",
+      ctaLabel: labels.openOriginal,
+      altLinks: kept ? [kept] : undefined,
+    }),
   };
 }
 
@@ -530,44 +526,31 @@ function frontSection(plan: LocalePlan, front: LocalePlanFront, num: number, pub
   const text: string[] = [];
   const html: string[] = [];
   const anchor = `<a id="sec-${esc(front.id)}" name="sec-${esc(front.id)}" style="display:block;height:0;line-height:0;font-size:0"></a>`;
-  text.push(`■ ${num}. ${front.title} — ${front.subtitle}`);
-  html.push(anchor, sectionHead(labels, num, front.title, front.subtitle));
+  const count = front.news.length + front.docs.length;
+  text.push(`■ ${num}. ${front.title} — ${front.subtitle} (${count})`);
+  html.push(anchor, categoryHead(front.title, count, localeSectionDot(front.id), num, ""));
+  html.push(`<p ${a("note")}>${esc(front.subtitle)}</p>`);
 
-  const heroIdx = front.news.findIndex((n) => httpsUrl(n.item.imageUrl));
-  if (heroIdx >= 0) {
-    const heroItem = front.news[heroIdx]!;
-    const h = hero(heroItem.item.imageUrl, `${heroItem.item.source} · ${heroItem.title}`);
-    if (h.text) text.push(h.text);
-    if (h.html) html.push(h.html);
-  }
   if (front.news.length === 0) {
     text.push(labels.quietFront);
     html.push(`<p ${a("quiet")}>${esc(labels.quietFront)}</p>`);
   }
-  front.news.forEach((n, i) => {
-    const row =
-      i < MAX.fullCards
-        ? newsRow(n.item, n.title, labels, now, i === heroIdx || i >= 2)
-        : tailRow(n.item.link, n.title, `${n.item.source} · ${ageEn(n.item.at, now)}`);
+  front.news.forEach((n) => {
+    const row = localeNewsRow(n.item, n.title, labels, now);
     text.push(row.text);
     if (row.html) html.push(row.html);
   });
-  front.docs.forEach((doc, i) => {
-    const row =
-      i < MAX.fullDocCards
-        ? docRow(doc.item, doc.title, doc.excerpt, labels, publicBase)
-        : tailRow(doc.item.link, doc.title, `${doc.item.issuer} · ${doc.item.date}`);
+  front.docs.forEach((doc) => {
+    const row = localeDocRow(doc.item, doc.title, doc.excerpt, labels, publicBase);
     text.push(row.text);
     html.push(row.html);
   });
   if (front.read.length > 0) {
     text.push(`  Global read · ${front.title}`);
-    html.push(`<div ${a("imp")}><div ${a("impTitle")}>${esc(front.title)}</div>`);
+    html.push(`<div ${a("imp")}><div ${a("impTitle")}>Global read · ${esc(front.title)}</div>`);
     for (const line of front.read) {
       text.push(`  ${line.text}`);
-      html.push(
-        `<p ${a("impFact")}><span ${a("tagFact")}>${esc(labels[line.tag])}</span> ${esc(line.text)}</p>`,
-      );
+      html.push(`<p ${a("impFact")}><span ${a("tagFact")}>${esc(labels[line.tag])}</span> ${esc(line.text)}</p>`);
     }
     text.push(`  ${labels.readNext}`);
     html.push(`<p ${a("watch")}><span ${a("watchLabel")}>${esc(labels.tagNext)}</span> ${esc(labels.readNext)}</p></div>`);
@@ -587,6 +570,8 @@ export type LocaleMailInput = {
   unsubscribeUrl: string;
   /** 화면에서 같은 브리핑을 보는 주소. 없으면 publicBase의 첫 화면 */
   webUrl?: string;
+  /** 상단 핵심 지표 4칸 스트립 — 트레이더 인텔의 실제 시세를 넘긴다 */
+  metrics?: readonly MailMetric[];
   /** 본문 앞에 붙는 칸(트레이더 인텔리전스 브리핑) — 영어 라벨로 나간다(원문 소스가 영어다) */
   leading?: { text: string; html: string }[];
   /** 본문 뒤에 붙는 칸(내 나라 시사점·오늘의 해협) — 이 칸들은 영어 라벨로 나간다(원문 소스가 영어다) */
@@ -594,7 +579,7 @@ export type LocaleMailInput = {
 };
 
 /**
- * 언어별 브리핑 메일 한 통 — 영어 판과 같은 라이트 카드·터미널 헤더, 라벨과 본문만 구독자 언어다.
+ * 언어별 브리핑 메일 한 통 — 영어 판과 같은 다크·가독성 레이아웃, 라벨과 본문만 구독자 언어다.
  * 실을 것이 없으면 null(빈 메일을 보내지 않는다).
  */
 export function renderLocaleBriefMail(
@@ -619,23 +604,61 @@ function renderLocaleBriefMailOnce(
   const now = input.now ?? plan.now;
   const base = input.publicBase.replace(/\/+$/, "");
   const web = input.webUrl ?? `${base}/`;
+  const terminal = `${base}/?enter=1`;
   const date = localeDateLabel(now, plan.lang);
   const subject = `[VerdictGlobe] ${labels.band} · ${date}`;
   const preheader = labels.lead.length > 140 ? `${labels.lead.slice(0, 137)}…` : labels.lead;
+  const hasBrief = plan.fronts.length > 0 || plan.diploDocs.length > 0;
+
+  // 1줄 카운트 — 발령/검증(공식 문서) · 속보(새 소식) · 분야
+  const docIds = new Set<string>([
+    ...plan.fronts.flatMap((f) => f.docs.map((d) => d.item.id)),
+    ...plan.diploDocs.map((d) => d.item.id),
+  ]);
+  const newsCount = plan.fronts.reduce((n, f) => n + f.news.length, 0);
+  const countStr = `${docIds.size} ${labels.countDocs} · ${newsCount} ${labels.countReports} · ${plan.fronts.length} ${labels.countFronts}`;
 
   const leadHtml = leading.map((s) => s.html).join("");
   const leadText = leading.map((s) => s.text).join("\n\n");
-  const text: string[] = [...(leadText ? [leadText, ""] : []), `${labels.band.toUpperCase()} — ${date}`, "", labels.lead, ""];
+  // 트레이더 노트가 없는 날에도 주요 일정 칸은 남긴다(영어 라벨)
+  const fallbackSchedule = leading.length === 0 ? renderScheduleFromCalendar(now, "en") : { html: "", text: "" };
+  const text: string[] = [...(leadText ? [leadText, ""] : []), `${labels.band.toUpperCase()} — ${date}`, "", labels.lead, "", countStr];
   const html: string[] = [
     `<a id="top" name="top" style="display:block;height:0;line-height:0;font-size:0"></a>`,
+    briefHeader({ date, title: labels.band, subtitle: clampText(labels.lead, 130) }),
+    metricStrip(input.metrics ?? []),
+    `<p ${a("countLine")}>${esc(countStr)}</p>`,
+    fallbackSchedule.html,
     leadHtml,
-    ...(plan.fronts.length === 0 && plan.diploDocs.length === 0
-      ? []
-      : [
-          `<h2 ${a("h2")}>${esc(labels.band)}</h2><p ${a("note")}>${esc(labels.note)}</p>`,
-          `<p ${a("mailLead")}>${esc(labels.lead)}</p>`,
-        ]),
+    ...(hasBrief ? [`<p ${a("note")}>${esc(labels.note)}</p>`] : []),
   ];
+
+  // 대표 헤드라인 1건 — 싣는 범위 안에서 가장 새로운 기사
+  let leadPick: { front: LocalePlanFront; news: { item: BriefNews; title: string } } | null = null;
+  for (const front of plan.fronts) {
+    for (const n of front.news) {
+      if (!/^https?:\/\//i.test(n.item.link)) continue;
+      if (!leadPick || n.item.at > leadPick.news.item.at) leadPick = { front, news: n };
+    }
+  }
+  if (leadPick) {
+    const label = `${labels.leadToday} · ${leadPick.front.title}`;
+    const summary = leadPick.front.read[0]?.text ?? labels.quietFront;
+    const links = [
+      { label: labels.openOriginal, href: leadPick.news.item.link },
+      { label: labels.openTerminal, href: terminal },
+    ];
+    text.push("", `■ ${label}`, leadPick.news.title, summary, ...links.map((l) => `${l.label}: ${l.href}`));
+    html.push(
+      headlineBlock({
+        label,
+        title: leadPick.news.title,
+        summary,
+        meta: `${leadPick.news.item.source} · ${ageEn(leadPick.news.item.at, now)}`,
+        links,
+      }),
+    );
+  }
 
   const rows = [
     ...plan.fronts.map((front, i) => ({
@@ -659,7 +682,6 @@ function renderLocaleBriefMailOnce(
     },
   ];
 
-  const hasBrief = plan.fronts.length > 0 || plan.diploDocs.length > 0;
   if (hasBrief) {
     text.push(
       `■■ ${labels.summaryTitle}`,
@@ -688,20 +710,18 @@ function renderLocaleBriefMailOnce(
 
   if (hasBrief) {
     const dnum = rows.length;
-    text.push("", `■ ${dnum}. ${labels.documents}`);
+    text.push("", `■ ${dnum}. ${labels.documents} (${plan.diploDocs.length})`);
     html.push(
       `<a id="sec-documents" name="sec-documents" style="display:block;height:0;line-height:0;font-size:0"></a>` +
-        sectionHead(labels, dnum, labels.documents, labels.documentsSub),
+        categoryHead(labels.documents, plan.diploDocs.length, C.dotCyan, dnum, "") +
+        `<p ${a("note")}>${esc(labels.documentsSub)}</p>`,
     );
     if (plan.diploDocs.length === 0) {
       text.push(labels.quietNoDocs);
       html.push(`<p ${a("quiet")}>${esc(labels.quietNoDocs)}</p>`);
     }
-    plan.diploDocs.forEach((doc, i) => {
-      const row =
-        i < MAX.fullDipCards
-          ? docRow(doc.item, doc.title, doc.excerpt, labels, base)
-          : tailRow(doc.item.link, doc.title, `${doc.item.issuer} · ${doc.item.date}`);
+    plan.diploDocs.forEach((doc) => {
+      const row = localeDocRow(doc.item, doc.title, doc.excerpt, labels, base);
       text.push(row.text);
       html.push(row.html);
     });
@@ -714,18 +734,36 @@ function renderLocaleBriefMailOnce(
     html.push(section.html);
   }
 
-  text.push("", labels.foot, `${labels.openGlobe}: ${web}`, `${labels.unsubscribe}: ${input.unsubscribeUrl}`);
+  text.push(
+    "",
+    labels.ctaTitle,
+    terminal,
+    "",
+    labels.foot,
+    `${labels.openGlobe}: ${web}`,
+    `${labels.unsubscribe}: ${input.unsubscribeUrl}`,
+  );
+  html.push(
+    actionBox({
+      title: labels.ctaTitle,
+      text: labels.ctaText,
+      href: terminal,
+      label: labels.ctaTitle,
+    }),
+  );
   html.push(`<p ${a("foot")}>${esc(labels.foot)}</p>`);
 
-  const dir = RTL_LANGS.has(plan.lang) ? ' dir="rtl"' : "";
+  const dir = RTL_LANGS.has(plan.lang) ? "rtl" : undefined;
   const htmlDoc =
     EMAIL_CSS +
-    `<div ${a("page")}><div ${a("frame")}${dir}>` +
-    `<div ${a("pre")}>${esc(preheader)}</div>` +
-    mailBand("MORNING BRIEF", `${labels.band} · ${date}`) +
-    `<div ${a("body")}>${html.join("")}` +
-    `<hr ${a("hr")}><p ${a("foot")}><a href="${esc(web)}">${esc(labels.openGlobe)}</a> · <a href="${esc(input.unsubscribeUrl)}">${esc(labels.unsubscribe)}</a></p>` +
-    `</div></div></div>`;
+    mailShell(
+      `<div ${a("pre")}>${esc(preheader)}</div>` +
+        mailBand("MORNING BRIEF", `${labels.band} · ${date}`) +
+        `<div ${a("body")}>${html.join("")}` +
+        `<hr ${a("hr")}><p ${a("foot")}><a href="${esc(web)}" ${a("footLink")}>${esc(labels.openGlobe)}</a> · <a href="${esc(input.unsubscribeUrl)}" ${a("footLink")}>${esc(labels.unsubscribe)}</a></p>` +
+        `</div>`,
+      dir ? { dir } : {},
+    );
 
   return { subject, text: text.join("\n"), html: htmlDoc };
 }

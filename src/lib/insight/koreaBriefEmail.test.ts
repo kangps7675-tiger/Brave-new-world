@@ -44,8 +44,8 @@ describe("한국 시사점 브리핑 메일", () => {
     expect(mail.html).not.toContain("https://gov.test/d2");
     expect(mail.text).not.toContain("https://gov.test/d2");
     expect(mail.html).not.toContain("과거 근거");
-    expect(mail.html).toContain('src="https://site.test/api/official-docs/image/d1"');
-    expect(mail.html).toContain('src="https://img.test/a.jpg"');
+    // 가독성 text-first — 무거운 사진 카드 대신 제목·요약·원문 링크로 읽는다
+    expect(mail.html).not.toContain("<img");
   });
 
   it("새 소식이 없는 전선은 없다고 적고 시사점을 싣지 않는다", () => {
@@ -88,10 +88,27 @@ describe("한국 시사점 브리핑 메일", () => {
     expect(mail.html.indexOf("먼저 결론만")).toBeLessThan(mail.html.indexOf("한국 시점 ·"));
   });
 
-  it("라이트 카드·남색 잉크와 사실/판단 태그, 지켜볼 신호 라벨로 나간다", () => {
-    const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: [n({})], docs: [], now: NOW }), opts)!;
-    expect(mail.html).toContain("background:#ffffff");
-    expect(mail.html).toContain("#0f172a");
+  it("다크 가독성 레이아웃 — 대표 헤드라인·분야 머리·기사 항목과 사실/판단 태그, 지켜볼 신호 라벨로 나간다", () => {
+    const brief = buildKoreaBrief({
+      news: [
+        n({ summary: "호르무즈 부근 유조선 통항이 중단됐다." }),
+        n({ id: "n2", title: "Second item in the strait", link: "https://news.test/n2", pubDate: hAgo(1), summary: "두 번째 기사 요약이다." }),
+      ],
+      docs: [],
+      now: NOW,
+    });
+    const mail = renderKoreaBriefEmail(brief, opts)!;
+    // 다크 바탕(#0f172a) 위 고대비 글자(#f8fafc · #cbd5e1)
+    expect(mail.html).toContain("background:#0f172a");
+    expect(mail.html).toContain("#f8fafc");
+    expect(mail.html).toContain("#cbd5e1");
+    // 대표 헤드라인 1건 → 분야 머리(■ 분야명 N건) → 기사 항목([속보] 배지 + 요약)
+    expect(mail.html).toContain("cv-headBlock");
+    expect(mail.html).toContain("오늘의 핵심 · 중동");
+    expect(mail.html).toContain("터미널에서 보기 →");
+    expect(mail.html).toContain("cv-catHead");
+    expect(mail.html).toContain("cv-item");
+    expect(mail.html).toContain("cv-badgeBreak");
     expect(mail.html).toContain("cv-tagFact");
     expect(mail.html).toContain("cv-tagJudge");
     expect(mail.html).toContain("판단 · 확신도");
@@ -100,6 +117,10 @@ describe("한국 시사점 브리핑 메일", () => {
     expect(mail.html).toContain("먼저 결론만 — 분야별 한 줄");
     expect(mail.html).toContain("근거 출처 · 눌러서 원문 확인");
     expect(mail.html).toContain("원문 보기 ↗");
+    // 요약은 항목에 3~4줄 길이로 들어간다
+    expect(mail.html).toContain("호르무즈 부근 유조선 통항이 중단됐다.");
+    expect(mail.html).toContain("두 번째 기사 요약이다.");
+    expect(mail.html).toContain("line-height:1.68");
   });
 
   it("오늘 사건에 맞는 지난 관보는 싣고(관보 화면으로 올려서), 상관없는 관보는 싣지 않는다", () => {
@@ -141,28 +162,32 @@ describe("한국 시사점 브리핑 메일", () => {
   });
 });
 
-describe("미리보기 사진 채우기", () => {
-  it("기사·문서·출처 카드에 사진이 없으면 images의 대표 사진이 들어가고, 필요한 주소를 알려 준다", () => {
-    const brief = buildKoreaBrief({ news: [n({})], docs: [d({})], now: NOW });
+describe("가독성 text-first — 사진 대신 요약과 원문 링크", () => {
+  it("이미지를 싣지 않고 넘겨받은 요약·링크만으로 읽는다(사진 주소가 있어도 카드 이미지를 그리지 않는다)", () => {
+    const brief = buildKoreaBrief({ news: [n({ summary: "호르무즈 통항 중단 보도 요약" })], docs: [d({})], now: NOW });
     const need = linksNeedingImages(brief, opts);
     expect(need).toContain("https://news.test/n1");
-    expect(need.length).toBeGreaterThan(2);
     const images = Object.fromEntries(need.map((u, i) => [u, `https://img.test/${i}.jpg`]));
     const mail = renderKoreaBriefEmail(brief, { ...opts, images })!;
-    expect((mail.html.match(/<img /g) ?? []).length).toBeGreaterThanOrEqual(need.length);
-    expect(mail.html).toContain(images["https://news.test/n1"]);
+    expect(mail.html).not.toContain("<img");
+    expect(mail.html).not.toContain("img.test");
+    expect(mail.html).toContain("호르무즈 통항 중단 보도 요약");
+    expect(mail.html).toContain("https://news.test/n1");
+    expect(mail.html).toContain("https://gov.test/d1");
   });
 });
 
-describe("길이 상한과 분야 대표 사진", () => {
+describe("길이 상한과 분야 머리", () => {
   const many = Array.from({ length: 12 }, (_, i) => n({ id: `m${i}`, title: `Item ${i}`, link: `https://news.test/m${i}`, imageUrl: `https://img.test/m${i}.jpg`, pubDate: hAgo(1 + i) }));
-  it("분야마다 기사는 8건까지 — 근거를 넓히되 한 분야가 메일을 다 차지하지는 않는다", () => {
+  it("분야마다 기사는 10건까지 — 근거를 넓히되 한 분야가 메일을 다 차지하지는 않는다", () => {
     const mail = renderKoreaBriefEmail(buildKoreaBrief({ news: many, docs: [], now: NOW }), opts)!;
     expect(mail.html).toContain("https://news.test/m0");
     expect(mail.html).toContain(`https://news.test/m${MAIL_MAX.news - 1}`);
     expect(mail.html).not.toContain(`https://news.test/m${MAIL_MAX.news}`);
-    expect((mail.html.match(/https:\/\/img\.test\/m0\.jpg/g) ?? []).length).toBe(1);
-    expect(mail.html).toContain("cv-heroImg");
+    // 가장 새로운 기사는 대표 헤드라인으로 한 번만 싣는다
+    expect((mail.html.match(/https:\/\/news\.test\/m0/g) ?? []).length).toBe(1);
+    expect(mail.html).toContain("cv-headBlock");
+    expect(mail.html).not.toContain("<img");
   });
   it("분야 본문에 이미 실은 공식 문서는 외교 섹션에서 되풀이하지 않는다", () => {
     const brief = buildKoreaBrief({ news: [n({})], docs: [d({})], now: NOW });
