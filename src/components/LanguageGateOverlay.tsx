@@ -24,14 +24,38 @@ type LanguageGateOverlayProps = {
 };
 
 /**
- * 랜딩 배경 — 15초 360° 지구본 루프 영상(항상 무음) + 같은 길이의 무결점 루프 음악(Web Audio).
- * 영상과 음악 트랙 모두 정확히 15.000초(720,000표본 @48kHz)로 맞춰져 있고, 음악은
- * `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
+ * 랜딩 배경 — 15초 360° 지구본 루프 영상(항상 무음) + 웅장한 무결점 루프 음악(Web Audio, 28.5초).
+ * 영상은 정확히 15.000초(720,000표본 @48kHz) 무한 루프이고, 음악은 28.5초(1,368,000표본 @48kHz)
+ * 시네마틱 BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
  */
 export const LANDING_GLOBE_VIDEO_SRC = "/media/landing-globe-360.mp4";
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
 /** 영상 소리를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
 export const LANDING_VIDEO_VOLUME = 0.4;
+
+/** 사용자가 명시적으로 음소거한 선택 — 다음 방문의 자동재생을 막는다 */
+export const LANDING_SOUND_MUTED_STORAGE_KEY = "vg-landing-sound-muted";
+
+/** 명시적 음소거를 기억했는가 (저장소를 못 쓰면 자동재생을 막지 않는다) */
+export function readLandingSoundMuted(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(LANDING_SOUND_MUTED_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** 명시적 음소거 선택을 기억한다 — 끄기를 누르면 다음 방문에도 소리가 나지 않는다 */
+export function writeLandingSoundMuted(muted: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (muted) window.localStorage.setItem(LANDING_SOUND_MUTED_STORAGE_KEY, "1");
+    else window.localStorage.removeItem(LANDING_SOUND_MUTED_STORAGE_KEY);
+  } catch {
+    /* 저장소를 못 쓰는 환경에서는 이번 방문에만 적용된다 */
+  }
+}
 
 /** 스크롤 텍스트 필 — 히어로가 덮인 직후에 한 구절씩 켜지는 선언문 */
 export const LANDING_FACT_STATEMENT_KO =
@@ -496,8 +520,10 @@ function useLandingScrollStage(
  * 그리고 다크 베이스에 앰버 한 점(면적 5% 이하)으로만 낸다.
  * 768px 미만 모바일은 기존 한/영 선택 창을 그대로 둔다.
  * 랜딩이 떠 있는 동안 본 지구본의 속보·전술 사운드는 `holdLandingSound()`로 잠근다.
- * 배경 영상은 항상 무음으로 자동재생·무한 루프하고, `영상 소리` 단추를 누르면 Web Audio
- * `LandingLoopAudio`가 15초 무결점 루프 음악을 표본 단위로 재생한다(처음엔 꺼져 있다).
+ * 배경 영상은 항상 무음으로 자동재생·무한 루프하고, Web Audio `LandingLoopAudio`가
+ * 28.5초 무결점 루프 BGM을 표본 단위로 재생한다. 페이지 로드 즉시 자동재생을 시도하고(2026-12-21 지시),
+ * 자동재생 정책으로 막힌 브라우저에서는 랜딩 화면 어디든 첫 사용자 제스처(스크롤 wheel·touchmove 포함)가
+ * 들어오는 즉시 잠금이 풀려 울린다. `영상 소리` 단추는 명시적 음소거 토글이다.
  * 배경 영상은 모션 줄이기 설정과 무관하게 항상 무음 자동재생한다(2026-12-20 지시 —
  * 움직이지 않는 첫 화면을 멈춘 것으로 보고, 열리자마자 자동으로 움직여야 한다).
  */
@@ -508,12 +534,10 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
-  const [videoSoundOn, setVideoSoundOn] = useState(false);
+  /** 자동재생이 기본(2026-12-21 지시) — 사용자가 명시적으로 음소거를 누르면 false로 바뀐다 */
+  const [videoSoundOn, setVideoSoundOn] = useState(true);
   /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
   const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
-  useEffect(() => {
-    setMobileAudioMuted(isMobileAudioBlocked());
-  }, []);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
@@ -548,6 +572,23 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     };
   }, []);
 
+  // 페이지 로드 즉시 자동재생 시도(2026-12-21 지시) — 브라우저가 허용하는 재방문/MEI 환경에서는 바로 들린다.
+  // 자동재생 정책으로 AudioContext가 suspended로 남으면 LandingLoopAudio가 랜딩 화면 어디든 첫 사용자
+  // 제스처(wheel·touchmove 스크롤 포함)에서 같은 호출 스택 안에 잠금을 푼다.
+  // 모바일 무음 정책과 사용자가 명시적으로 누른 음소거는 자동재생보다 우선한다.
+  useEffect(() => {
+    const mobile = isMobileAudioBlocked();
+    setMobileAudioMuted(mobile);
+    if (mobile || readLandingSoundMuted()) {
+      setVideoSoundOn(false);
+      return;
+    }
+    const audio = getLoopAudio();
+    void audio.enable().then((ok) => {
+      if (!ok && !audio.enabled) setVideoSoundOn(false);
+    });
+  }, [getLoopAudio]);
+
   const toggleVideoSound = useCallback(() => {
     // 모바일에서는 랜딩 배경 음악을 켤 수 없다(2026-12-21)
     if (isMobileAudioBlocked()) {
@@ -556,6 +597,8 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     }
     const next = !videoSoundOn;
     setVideoSoundOn(next);
+    // 사용자가 직접 누른 음소거는 다음 방문에도 유지한다 — 자동재생으로 되살아나지 않는다
+    writeLandingSoundMuted(!next);
     const audio = getLoopAudio();
     if (next) {
       // 클릭(사용자 제스처)과 같은 호출 스택에서 AudioContext를 만들고 깨운다 (Safari·Chrome 정책)
@@ -730,7 +773,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   Enter in English
                   <span aria-hidden="true" className="font-mono">→</span>
                 </button>
-                {/* 영상 소리 토글 — 처음엔 꺼짐, 누르면 Web Audio 무결점 루프로 배경 음악이 켜진다 */}
+                {/* 영상 소리 토글 — 자동재생이 기본, 누르면 명시적으로 음소거한다 */}
                 <button
                   type="button"
                   onClick={toggleVideoSound}

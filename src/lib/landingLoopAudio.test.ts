@@ -7,8 +7,10 @@ import {
   LANDING_LOOP_DURATION_SEC,
   LANDING_LOOP_SAMPLE_COUNT,
   LANDING_LOOP_SAMPLE_RATE,
+  LANDING_UNLOCK_GESTURE_EVENTS,
   LandingLoopAudio,
   decodeLoopAudioData,
+  type LandingGestureTarget,
   type LandingPagehideTarget,
   type LandingVisibilityDoc,
 } from "@/lib/landingLoopAudio";
@@ -115,6 +117,34 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
     emitPageHide(): void;
     listenerCount(): number;
   };
+  // 자동재생이 막혔을 때 걸리는 첫 사용자 제스처 리스너(window) — 이벤트별로 따로 센다
+  const gestureListeners = new Map<string, Set<() => void>>();
+  const gesture = {
+    addEventListener: (type: string, listener: () => void) => {
+      let set = gestureListeners.get(type);
+      if (!set) {
+        set = new Set();
+        gestureListeners.set(type, set);
+      }
+      set.add(listener);
+    },
+    removeEventListener: (type: string, listener: () => void) => {
+      const set = gestureListeners.get(type);
+      if (!set) return;
+      set.delete(listener);
+      if (set.size === 0) gestureListeners.delete(type);
+    },
+    emit(type: string) {
+      [...(gestureListeners.get(type) ?? [])].forEach((listener) => listener());
+    },
+    events: () => [...gestureListeners.keys()].sort(),
+    listenerCount: () =>
+      [...gestureListeners.values()].reduce((sum, set) => sum + set.size, 0),
+  } satisfies LandingGestureTarget & {
+    emit(type: string): void;
+    events(): string[];
+    listenerCount(): number;
+  };
 
   const buffer: FakeAudioBuffer = {
     duration: LANDING_LOOP_DURATION_SEC,
@@ -127,6 +157,8 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
   const gains: FakeGainNode[] = [];
 
   let decodeResult: "ok" | "fail" | "failFlac" = "ok";
+  /** allowed: 제스처 허용 · pending: 자동재생 정책으로 suspended 유지 · reject: 정책상 거부 */
+  let resumeMode: "allowed" | "pending" | "reject" = "allowed";
   const ctx = {
     state: "suspended" as AudioContextState,
     currentTime: 0,
@@ -182,6 +214,8 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
     },
     resume(): Promise<void> {
       ctx.resumeCalls += 1;
+      if (resumeMode === "reject") return Promise.reject(new Error("autoplay blocked"));
+      if (resumeMode === "pending") return new Promise<void>(() => undefined);
       ctx.state = "running";
       return Promise.resolve();
     },
@@ -251,6 +285,7 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
     ctx,
     doc,
     win,
+    gesture,
     buffer,
     sources,
     gains,
@@ -262,6 +297,9 @@ function makeEnv(options: { decodeStyle?: "promise" | "callback" } = {}) {
     setDecodeResult(result: "ok" | "fail" | "failFlac") {
       decodeResult = result;
     },
+    setResumeMode(mode: "allowed" | "pending" | "reject") {
+      resumeMode = mode;
+    },
   };
 }
 
@@ -271,16 +309,17 @@ function makeAudio(env: ReturnType<typeof makeEnv>, gain?: number) {
     createContext: env.createContext,
     visibilityDoc: env.doc,
     pagehideTarget: env.win,
+    gestureTarget: env.gesture,
     gain,
   });
 }
 
-describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio 표본 단위 무한 루프)", () => {
-  it("파일 자체가 48kHz·스테레오·16bit·정확히 720,000표본(15.000초)의 무손실 FLAC이다", () => {
+describe("landingLoopAudio — 웅장한 시네마틱 루프 배경 음악(Web Audio 표본 단위 무한 루프)", () => {
+  it("파일 자체가 48kHz·스테레오·16bit·정확히 1,368,000표본(28.500초)의 무손실 FLAC이다", () => {
     expect(LANDING_LOOP_AUDIO_SRC).toBe("/media/landing-globe-360-loop.flac");
     expect(LANDING_LOOP_SAMPLE_RATE).toBe(48_000);
-    expect(LANDING_LOOP_SAMPLE_COUNT).toBe(720_000);
-    expect(LANDING_LOOP_DURATION_SEC).toBe(15);
+    expect(LANDING_LOOP_SAMPLE_COUNT).toBe(1_368_000);
+    expect(LANDING_LOOP_DURATION_SEC).toBe(28.5);
 
     const file = `public${LANDING_LOOP_AUDIO_SRC}`;
     expect(existsSync(file)).toBe(true);
@@ -301,9 +340,9 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(channels).toBe(2);
     expect(bitsPerSample).toBe(16);
     expect(totalSamples).toBe(LANDING_LOOP_SAMPLE_COUNT);
-    expect(totalSamples / sampleRate).toBe(15);
-    // 토글을 켰을 때만 받는 트랙 — 경량이어야 한다
-    expect(statSync(file).size).toBeLessThan(1.5 * 1024 * 1024);
+    expect(totalSamples / sampleRate).toBe(28.5);
+    // 자동재생으로 페이지 로드 때 바로 받는 트랙 — 무손실이어도 경량이어야 한다
+    expect(statSync(file).size).toBeLessThan(4 * 1024 * 1024);
   });
 
   it("mp4의 비디오 트랙과 오디오 트랙의 표시 길이가 모두 정확히 15.000초다 — 경계 빈틈의 원인이던 16.5ms 불일치가 없다", () => {
@@ -396,6 +435,8 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(ok).toBe(true);
     expect(audio.enabled).toBe(true);
     expect(audio.playing).toBe(true);
+    // 자동재생이 허용되면 첫 제스처 리스너를 걸지 않는다
+    expect(env.gesture.listenerCount()).toBe(0);
 
     expect(env.fetch).toHaveBeenCalledTimes(1);
     expect(env.fetch).toHaveBeenCalledWith(LANDING_LOOP_AUDIO_SRC, { cache: "force-cache" });
@@ -444,7 +485,7 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(env.gains[0]!.gain.value).toBe(LANDING_LOOP_DEFAULT_GAIN);
   });
 
-  it("폴백 WAV는 FLAC과 같은 48kHz·스테레오·16bit PCM 720,000표본(15.000초)이다", () => {
+  it("폴백 WAV는 FLAC과 같은 48kHz·스테레오·16bit PCM 1,368,000표본(28.500초)이고 루프 경계가 표본 단위로 이어진다", () => {
     expect(LANDING_LOOP_AUDIO_FALLBACK_SRC).toBe("/media/landing-globe-360-loop.wav");
     const file = `public${LANDING_LOOP_AUDIO_FALLBACK_SRC}`;
     expect(existsSync(file)).toBe(true);
@@ -460,8 +501,41 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     const dataAt = buf.indexOf("data");
     expect(dataAt).toBeGreaterThan(fmtAt);
     // 표본 프레임 수 = data 바이트 / (채널 2 × 2바이트)
-    expect(buf.readUInt32LE(dataAt + 4)).toBe(LANDING_LOOP_SAMPLE_COUNT * 4);
-    expect(buf.length).toBeLessThan(3.5 * 1024 * 1024);
+    const dataBytes = buf.readUInt32LE(dataAt + 4);
+    expect(dataBytes).toBe(LANDING_LOOP_SAMPLE_COUNT * 4);
+    expect(buf.length).toBeLessThan(6.5 * 1024 * 1024);
+
+    // 루프 경계(마지막 표본 → 첫 표본)의 점프가 평범한 인접 표본 차이와 같은 수준이다 — "뚝" 끊김 없음
+    const frames = dataBytes / 4;
+    const left = (f: number) => buf.readInt16LE(dataAt + 8 + f * 4);
+    const right = (f: number) => buf.readInt16LE(dataAt + 8 + f * 4 + 2);
+    let adjSum = 0;
+    const sampleCount = 48_000;
+    for (let f = 1; f < sampleCount; f += 1) {
+      adjSum += Math.abs(left(f) - left(f - 1)) + Math.abs(right(f) - right(f - 1));
+    }
+    const meanAdjDiff = adjSum / ((sampleCount - 1) * 2);
+    const seamJump = Math.max(
+      Math.abs(left(0) - left(frames - 1)),
+      Math.abs(right(0) - right(frames - 1)),
+    );
+    expect(meanAdjDiff).toBeGreaterThan(0);
+    expect(seamJump).toBeLessThanOrEqual(meanAdjDiff * 6);
+
+    // 웅장한 배경음 — 통합 라우드니스 -13 LUFS급(표본 RMS 약 -14 dBFS)으로 정규화되어 있다.
+    // 예전 15초 트랙(-28.3 LUFS)보다 훨씬 크고, 클리핑(표본 최댓값 32767)까지 가지 않는다.
+    let sumSq = 0;
+    let peak = 0;
+    for (let f = 0; f < frames; f += 1) {
+      const l = left(f);
+      const r = right(f);
+      sumSq += (l * l + r * r) / (32768 * 32768);
+      peak = Math.max(peak, Math.abs(l), Math.abs(r));
+    }
+    const rmsDb = 10 * Math.log10(sumSq / (frames * 2));
+    expect(rmsDb).toBeGreaterThan(-19);
+    expect(rmsDb).toBeLessThan(-9);
+    expect(peak).toBeLessThan(32767);
   });
 
   it("기본 음량은 0.4이고 호출자가 넘긴 gain을 쓴다", async () => {
@@ -593,6 +667,7 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
       createContext: env.createContext,
       visibilityDoc: env.doc,
       pagehideTarget: env.win,
+      gestureTarget: env.gesture,
     });
     const first = audio.enable();
     audio.disable();
@@ -604,7 +679,104 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(audio.playing).toBe(true);
   });
 
-  it("소스 구현이 sample-accurate 루프·정책·정리 계약을 지킨다", () => {
+  it("자동재생이 정책으로 막히면 첫 스크롤(wheel·touchmove)에서 resume을 시도하고, 막히면 리스너를 남겨 pointerdown에서 다시 시도한다", async () => {
+    const env = makeEnv();
+    // 페이지 로드 자동재생 시도 — 컨텍스트는 suspended로 남는다(브라우저 정책)
+    env.setResumeMode("pending");
+    const audio = makeAudio(env);
+    const pending = audio.enable();
+    expect(env.ctx.created).toBe(1);
+    expect(env.ctx.resumeCalls).toBe(1);
+    expect(await pending).toBe(true);
+    expect(audio.playing).toBe(true);
+    expect(env.ctx.state).toBe("suspended");
+    // 디코드 직후 시작 전 한 번 더 깨우기까지 합쳐 두 번 시도했지만 여전히 suspended다
+    expect(env.ctx.resumeCalls).toBe(2);
+    // 스크롤 포함 첫 제스처 이벤트를 모두 듣는다
+    expect(env.gesture.events()).toEqual([...LANDING_UNLOCK_GESTURE_EVENTS].sort());
+    expect(env.gesture.events()).toContain("wheel");
+    expect(env.gesture.events()).toContain("touchmove");
+    expect(env.gesture.events()).toContain("pointerdown");
+    expect(env.gesture.events()).toContain("click");
+    expect(env.gesture.events()).toContain("keydown");
+    expect(env.gesture.events()).toContain("touchend");
+
+    // 스크롤(wheel)에서 바로 같은 호출 스택 안에 resume을 재시도한다
+    env.gesture.emit("wheel");
+    expect(env.ctx.resumeCalls).toBe(3);
+    expect(env.ctx.state).toBe("suspended");
+    // 정책상 거부돼도 리스너를 떼지 않는다
+    expect(env.gesture.listenerCount()).toBe(LANDING_UNLOCK_GESTURE_EVENTS.length);
+
+    // touchmove도 같은 식으로 즉시 시도한다
+    env.gesture.emit("touchmove");
+    expect(env.ctx.resumeCalls).toBe(4);
+    expect(env.gesture.listenerCount()).toBe(LANDING_UNLOCK_GESTURE_EVENTS.length);
+
+    // 이번엔 사용자 활성화(pointerdown)에서 브라우저가 허용한다
+    env.setResumeMode("allowed");
+    env.gesture.emit("pointerdown");
+    expect(env.ctx.resumeCalls).toBe(5);
+    expect(env.ctx.state).toBe("running");
+    expect(audio.playing).toBe(true);
+    // state === "running"을 확인한 뒤에야 리스너를 해제한다
+    expect(env.gesture.listenerCount()).toBe(0);
+    expect(env.gesture.events()).toEqual([]);
+  });
+
+  it("wheel이 정책상 거부(reject)해도 리스너를 유지하고 click·keydown·touchend에서 다시 시도해 켜진다", async () => {
+    const env = makeEnv();
+    env.setResumeMode("reject");
+    const audio = makeAudio(env);
+    await audio.enable();
+    await Promise.resolve();
+    expect(env.ctx.state).toBe("suspended");
+    expect(audio.playing).toBe(true);
+    expect(env.ctx.resumeCalls).toBe(2);
+    expect(env.gesture.listenerCount()).toBe(LANDING_UNLOCK_GESTURE_EVENTS.length);
+
+    env.gesture.emit("wheel");
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(env.ctx.resumeCalls).toBe(3);
+    // wheel이 거부돼도 리스너를 유지한다
+    expect(env.gesture.listenerCount()).toBe(LANDING_UNLOCK_GESTURE_EVENTS.length);
+
+    env.gesture.emit("keydown");
+    await Promise.resolve();
+    expect(env.ctx.resumeCalls).toBe(4);
+    expect(env.gesture.listenerCount()).toBe(LANDING_UNLOCK_GESTURE_EVENTS.length);
+
+    env.setResumeMode("allowed");
+    env.gesture.emit("click");
+    expect(env.ctx.state).toBe("running");
+    expect(env.gesture.listenerCount()).toBe(0);
+  });
+
+  it("사용자가 명시적으로 음소거(disable)하거나 랜딩이 닫히면(dispose) 제스처 리스너를 즉시 뗀다", async () => {
+    const env = makeEnv();
+    env.setResumeMode("pending");
+    const audio = makeAudio(env);
+    await audio.enable();
+    expect(env.gesture.listenerCount()).toBe(LANDING_UNLOCK_GESTURE_EVENTS.length);
+
+    audio.disable();
+    expect(env.gesture.listenerCount()).toBe(0);
+    // 명시적 음소거 뒤에는 제스처가 와도 다시 켜지 않는다
+    env.setResumeMode("allowed");
+    env.gesture.emit("pointerdown");
+    expect(env.ctx.state).toBe("suspended");
+    expect(audio.enabled).toBe(false);
+
+    // 다시 켜서 리스너가 걸린 상태에서 dispose → 정리
+    env.setResumeMode("pending");
+    await audio.enable();
+    expect(env.gesture.listenerCount()).toBe(LANDING_UNLOCK_GESTURE_EVENTS.length);
+    audio.dispose();
+    expect(env.gesture.listenerCount()).toBe(0);
+  });
+
+  it("소스 구현이 sample-accurate 루프·자동재생 잠금 해제·정책·정리 계약을 지킨다", () => {
     const src = read("src/lib/landingLoopAudio.ts");
     expect(src).toContain("source.loop = true;");
     expect(src).toContain("source.loopStart = 0;");
@@ -620,6 +792,15 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(src).toContain('"visibilitychange"');
     expect(src).toContain('"pagehide"');
     expect(src).toContain("sampleRate: LANDING_LOOP_SAMPLE_RATE");
+    // 자동재생이 정책으로 막히면 스크롤 포함 첫 제스처에서 resume — running 확인 뒤에만 리스너를 뗀다
+    for (const eventName of ["wheel", "touchmove", "pointerdown", "click", "keydown", "touchend"]) {
+      expect(src).toContain(`"${eventName}"`);
+    }
+    expect(src).toContain("LANDING_UNLOCK_GESTURE_EVENTS");
+    expect(src).toContain('ctx.state === "running"');
+    expect(src).toContain("this.unbindGestureUnlock();");
+    expect(src).toContain("void this.resumeContext(ctx);");
+    expect(src).toContain('{ capture: true, passive: true }');
   });
 
   it("LanguageGateOverlay는 <video>를 항상 무음으로 두고 소리는 LandingLoopAudio로 낸다", () => {
@@ -636,5 +817,9 @@ describe("landingLoopAudio — 15초 지구본 루프 배경 음악(Web Audio �
     expect(src).toContain("const pinMuted = () => {");
     expect(src).toContain("video.muted = true;");
     expect((src.match(/pinMuted\(\);/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    // 페이지 로드 즉시 자동재생을 시도하고, 명시적 음소거만 기억한다(2026-12-21 지시)
+    expect(src).toContain("const [videoSoundOn, setVideoSoundOn] = useState(true);");
+    expect(src).toContain("readLandingSoundMuted()");
+    expect(src).toContain("writeLandingSoundMuted(!next);");
   });
 });
