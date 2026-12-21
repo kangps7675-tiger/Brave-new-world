@@ -74,6 +74,12 @@ export const INDIA_OSINT_LABEL = {
   en: "India (Global South)",
 } as const;
 
+/** 인도 전용 탭 → 「말 vs 돈 이중 장부」 탭 연결 안내 (2026-12-21) */
+export const INDIA_OSINT_LEDGER_NOTE = {
+  ko: "인도의 유엔 표결·공식 발언과 러시아산 원유 수입·그림자 선단 하역·S-400을 한 화면에서 대조한 「말 vs 돈 이중 장부」가 상황실에 따로 있습니다.",
+  en: "The Situation Room's 「Words vs Money · Double Ledger」 sets India's UN votes and official statements against Russian crude imports, shadow-fleet discharges and the S-400, side by side.",
+} as const;
+
 export const INDIA_OSINT_COUNTRY = {
   flag: "🇮🇳",
   iso: "IND",

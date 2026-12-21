@@ -72,6 +72,7 @@ import { CRINK_CYBER_ACTORS } from "@/lib/crinkUnified";
 import {
   SWING_BLOC_DISCLAIMER,
   SWING_BLOC_INDIA_SPLIT_NOTE,
+  SWING_BLOC_LEDGER_NOTE,
   SWING_BLOC_MODE_LABEL,
   SWING_BLOC_TAB_COUNTRIES,
   type SwingBlocCountry,
@@ -85,9 +86,28 @@ import {
   INDIA_OSINT_FACTS,
   INDIA_OSINT_HUBS,
   INDIA_OSINT_LABEL,
+  INDIA_OSINT_LEDGER_NOTE,
   INDIA_OSINT_SOURCES,
   INDIA_OSINT_SYMBOLS,
 } from "@/data/indiaDeepOsint";
+import {
+  DOUBLE_LEDGER_AS_OF,
+  DOUBLE_LEDGER_COUNTRIES,
+  DOUBLE_LEDGER_DISCLAIMER,
+  DOUBLE_LEDGER_GROUPS,
+  DOUBLE_LEDGER_LABEL,
+  DOUBLE_LEDGER_ROW_COUNT,
+  DOUBLE_LEDGER_SELF_HELP,
+  DOUBLE_LEDGER_SELF_HELP_TITLE,
+  DOUBLE_LEDGER_SOURCE_COUNT,
+  doubleLedgerCountriesByGroup,
+  doubleLedgerCountrySources,
+  selfHelpCardSources,
+  type AllianceSelfHelpCard,
+  type DoubleLedgerCountry,
+  type DoubleLedgerSource,
+  type DoubleLedgerSourceKind,
+} from "@/data/diplomacyDoubleLedger";
 import { PreConflictRadar } from "./PreConflictRadar";
 import { AllianceGreyzoneStrip } from "./AllianceGreyzoneStrip";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
@@ -131,7 +151,7 @@ const STATUS_COLOR: Record<CrinkStatus, string> = {
   unknown: TERM.slate,
 };
 
-type CrinkTab = "summary" | CrinkCountryId | "diplomacy" | "nuclear" | "swing" | "india";
+type CrinkTab = "summary" | CrinkCountryId | "diplomacy" | "nuclear" | "swing" | "india" | "ledger";
 
 type CrinkFocus =
   | { kind: "card"; id: string }
@@ -1253,9 +1273,11 @@ function SwingBlocDeepCard({
 function IndiaDeepOsintPanel({
   en,
   onFlyTo,
+  onOpenLedger,
 }: {
   en: boolean;
   onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
+  onOpenLedger?: () => void;
 }) {
   const axisColor: Record<string, string> = {
     autonomy: TERM.cyan,
@@ -1286,6 +1308,23 @@ function IndiaDeepOsintPanel({
         <p className="mt-1 font-mono text-micro text-cv-termMuted">
           {en ? "As of" : "기준"} {INDIA_OSINT_AS_OF} · {en ? "verified sources" : "확인된 출처"} {INDIA_OSINT_SOURCES.length}
         </p>
+      </section>
+
+      <section
+        data-crink-india-ledger-link-row
+        className="mb-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-cyan-400/40 bg-cyan-500/10 p-2.5"
+      >
+        <span className="min-w-0 flex-1 text-meta leading-relaxed text-cv-termText2">
+          {en ? INDIA_OSINT_LEDGER_NOTE.en : INDIA_OSINT_LEDGER_NOTE.ko}
+        </span>
+        <button
+          type="button"
+          data-crink-india-ledger-link
+          onClick={() => onOpenLedger?.()}
+          className={`${FOCUSABLE_BTN} border-cv-amber/60 text-cv-amberText`}
+        >
+          {en ? "Open Words vs Money ledger →" : "말 vs 돈 이중 장부 열기 →"}
+        </button>
       </section>
 
       <section
@@ -1450,6 +1489,192 @@ function IndiaDeepOsintPanel({
   );
 }
 
+const LEDGER_KIND_LABEL: Record<DoubleLedgerSourceKind, { ko: string; en: string }> = SWING_SOURCE_KIND_LABEL;
+
+/**
+ * 말 vs 돈 이중 장부 — 행마다 붙는 확인된 출처 링크 줄.
+ * 모든 수치·날짜에 1차·공식·신뢰 출처 URL을 직접 붙이고, 새 탭으로 연다.
+ */
+function LedgerSourceLinks({ sources, en }: { sources: readonly DoubleLedgerSource[]; en: boolean }) {
+  return (
+    <ul data-crink-ledger-source-list className="mt-1.5 space-y-1">
+      {sources.map((source) => (
+        <li key={source.url} className="flex items-start gap-1.5 text-micro leading-snug">
+          <span className="mt-0.5 shrink-0 rounded-[1px] border border-cv-termLine px-1 font-mono text-micro text-cv-termMuted">
+            {en ? LEDGER_KIND_LABEL[source.kind].en : LEDGER_KIND_LABEL[source.kind].ko}
+          </span>
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-w-0 break-words text-cv-termText3 underline decoration-1 underline-offset-2 hover:text-cv-amberText"
+          >
+            {en ? source.labelEn : source.labelKo} ↗
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * 나라별 「말 vs 돈」 카드 — 같은 행에 공식 입장(말)과 실제 거래·우회(돈)를 나란히 놓는다.
+ * 데스크톱에서는 두 열, 모바일에서는 한 열로 접혀 같은 내용을 그대로 보여 준다.
+ */
+function LedgerCountryCard({
+  country,
+  en,
+  onFlyTo,
+}: {
+  country: DoubleLedgerCountry;
+  en: boolean;
+  onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
+}) {
+  const sources = doubleLedgerCountrySources(country);
+  return (
+    <article
+      data-crink-ledger-card={country.id}
+      data-crink-ledger-group={country.group}
+      className="min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termBg p-3"
+    >
+      <header className="flex flex-wrap items-start gap-2 border-b border-cv-termLine pb-2">
+        <span aria-hidden className="text-body leading-none">
+          {country.flag}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h4 className="flex flex-wrap items-baseline gap-x-2 text-caption font-semibold text-cv-termText">
+            <span>{en ? country.nameEn : country.nameKo}</span>
+            <span className="font-mono text-micro font-normal text-cv-termMuted">
+              {country.iso} · {en ? country.hubEn : country.hubKo}
+            </span>
+            <span className="rounded-[1px] border border-amber-400/50 bg-amber-500/10 px-1.5 font-mono text-micro font-normal text-amber-200">
+              {en ? country.roleEn : country.roleKo}
+            </span>
+          </h4>
+          <p className="mt-0.5 font-mono text-micro text-amber-200/90">
+            {(en ? country.tagsEn : country.tagsKo).join(" · ")}
+          </p>
+        </div>
+        <button
+          type="button"
+          data-crink-ledger-globe={country.id}
+          onClick={() => onFlyTo?.(country.lat, country.lng, 0.65)}
+          className={FOCUSABLE_BTN}
+        >
+          ⌖ {en ? "View on globe" : "지구본에서 보기"}
+        </button>
+      </header>
+
+      <p className="mt-2 text-meta leading-relaxed text-cv-termText2">
+        {en ? country.summaryEn : country.summaryKo}
+      </p>
+
+      <div data-crink-ledger-rows className="mt-3 space-y-3">
+        {country.rows.map((row) => (
+          <section
+            key={row.id}
+            data-crink-ledger-row={`${country.id}:${row.id}`}
+            className="min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5"
+          >
+            <h5 className="text-caption font-semibold leading-snug text-cv-termText">
+              {en ? row.topicEn : row.topicKo}
+            </h5>
+            <div className="mt-1.5 grid gap-2 md:grid-cols-2">
+              <div
+                data-crink-ledger-words
+                className="min-w-0 border-l-2 pl-2.5"
+                style={{ borderColor: TERM.cyan }}
+              >
+                <p className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
+                  {en ? "Words — official stance · vote · statement" : "말 — 공식 입장 · 표결 · 성명"}
+                </p>
+                <p className="mt-1 text-micro leading-relaxed text-cv-termText2">
+                  {en ? row.wordsEn : row.wordsKo}
+                </p>
+              </div>
+              <div
+                data-crink-ledger-money
+                className="min-w-0 border-l-2 pl-2.5"
+                style={{ borderColor: TERM.amber }}
+              >
+                <p className="font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.amber }}>
+                  {en ? "Money — actual trade · imports · payments · workaround" : "돈 — 실제 거래 · 수입 · 결제 · 우회"}
+                </p>
+                <p className="mt-1 text-micro leading-relaxed text-cv-termText">
+                  {en ? row.moneyEn : row.moneyKo}
+                </p>
+              </div>
+            </div>
+            <div data-crink-ledger-row-sources>
+              <LedgerSourceLinks sources={row.sources} en={en} />
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <dl
+        data-crink-ledger-facts={country.id}
+        className="mt-3 grid gap-x-3 gap-y-1.5 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 sm:grid-cols-2"
+      >
+        {country.facts.map((fact) => (
+          <div key={fact.labelKo} className="min-w-0">
+            <dt className="font-mono text-micro text-cv-termMuted">{en ? fact.labelEn : fact.labelKo}</dt>
+            <dd className="text-micro leading-snug text-cv-termText">{en ? fact.valueEn : fact.valueKo}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <p className="mt-2 font-mono text-micro text-cv-termMuted" data-crink-ledger-counts={country.id}>
+        {en
+          ? `As of ${country.asOf} · verified sources ${sources.length} · comparison rows ${country.rows.length}`
+          : `기준 ${country.asOf} · 확인된 출처 ${sources.length}건 · 대조 행 ${country.rows.length}개`}
+      </p>
+    </article>
+  );
+}
+
+/** 서방 · 동맹권 내부 각자도생 묶음 카드 */
+function SelfHelpCard({ card, en }: { card: AllianceSelfHelpCard; en: boolean }) {
+  const sources = selfHelpCardSources(card);
+  return (
+    <article
+      data-crink-selfhelp-card={card.id}
+      className="min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termBg p-3"
+    >
+      <header className="border-b border-cv-termLine pb-2">
+        <h4 className="text-caption font-semibold text-cv-termText">
+          <span className="mr-1.5 font-mono" style={{ color: TERM.amber }}>
+            {card.glyph}
+          </span>
+          {en ? card.titleEn : card.titleKo}
+        </h4>
+        <p className="mt-1 text-meta leading-relaxed text-cv-termText2">{en ? card.summaryEn : card.summaryKo}</p>
+      </header>
+      <div className="mt-2 space-y-2.5">
+        {card.points.map((point) => (
+          <section
+            key={point.labelKo}
+            data-crink-selfhelp-point={`${card.id}:${point.labelKo}`}
+            className="min-w-0 border-l-2 pl-2.5"
+            style={{ borderColor: TERM.cyan }}
+          >
+            <h5 className="font-mono text-micro font-semibold uppercase tracking-[0.08em]" style={{ color: TERM.cyan }}>
+              {en ? point.labelEn : point.labelKo}
+            </h5>
+            <p className="mt-1 text-micro leading-relaxed text-cv-termText2">{en ? point.textEn : point.textKo}</p>
+            <LedgerSourceLinks sources={point.sources} en={en} />
+          </section>
+        ))}
+      </div>
+      <p className="mt-2 font-mono text-micro text-cv-termMuted" data-crink-selfhelp-counts={card.id}>
+        {en
+          ? `As of ${card.asOf} · verified sources ${sources.length}`
+          : `기준 ${card.asOf} · 확인된 출처 ${sources.length}건`}
+      </p>
+    </article>
+  );
+}
+
 export function CrinkWatchWindow({
   open,
   onClose,
@@ -1597,6 +1822,7 @@ export function CrinkWatchWindow({
     { id: "nuclear", label: en ? "Nuclear · quakes · sabotage · missile ranges" : "핵 · 인공지진 · 사보타주 · 미사일 사거리", emoji: CRINK_TAB_GLYPH.nuclear },
     { id: "swing", label: en ? "Swing · BRICS+ core (deep OSINT)" : "스윙 · BRICS+ 핵심국 (심층 OSINT)", emoji: "⚖️" },
     { id: "india", label: en ? "India (Global South) · deep OSINT" : "인도 (글로벌 사우스) · 심층 OSINT", emoji: "🇮🇳" },
+    { id: "ledger", label: en ? DOUBLE_LEDGER_LABEL.en : DOUBLE_LEDGER_LABEL.ko, emoji: CRINK_TAB_GLYPH.ledger },
   ];
 
   /* ── 상세 집중 뷰 ──────────────────────────────────────── */
@@ -2964,6 +3190,26 @@ export function CrinkWatchWindow({
         </section>
 
         <section
+          data-crink-swing-ledger-link-row
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-cyan-400/40 bg-cyan-500/10 p-2.5"
+        >
+          <span className="min-w-0 flex-1 text-meta leading-relaxed text-cv-termText2">
+            {en ? SWING_BLOC_LEDGER_NOTE.en : SWING_BLOC_LEDGER_NOTE.ko}
+          </span>
+          <button
+            type="button"
+            data-crink-swing-ledger-link
+            onClick={() => {
+              setFocus(null);
+              setTab("ledger");
+            }}
+            className={`${FOCUSABLE_BTN} border-cv-amber/60 text-cv-amberText`}
+          >
+            {en ? "Open Words vs Money ledger →" : "말 vs 돈 이중 장부 열기 →"}
+          </button>
+        </section>
+
+        <section
           data-crink-swing-india-split
           className="mb-3 flex flex-wrap items-center gap-2 rounded-[2px] border border-cyan-400/40 bg-cyan-500/10 p-2.5"
         >
@@ -3028,9 +3274,88 @@ export function CrinkWatchWindow({
     );
   }
 
+  /* ── ⑦ 말 vs 돈 이중 장부 — 공식 입장 vs 실제 거래·우회 & 동맹 내부 각자도생 ── */
+  function renderLedger() {
+    return (
+      <div data-crink-tab-panel="ledger" className="p-3">
+        <section
+          data-crink-ledger-notice
+          className="mb-3 rounded-[2px] border border-amber-400/40 bg-amber-500/10 p-3"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-[2px] border border-amber-400/60 bg-amber-500/15 px-1.5 py-0.5 font-mono text-micro font-semibold text-amber-200">
+              {en ? `${DOUBLE_LEDGER_LABEL.en} — DOUBLE LEDGER` : `${DOUBLE_LEDGER_LABEL.ko} — 이중 장부 대조`}
+            </span>
+            <span className="font-mono text-micro text-cv-termMuted">
+              {en
+                ? "Official stance · votes · statements vs actual trade · imports · payments · workaround"
+                : "공식 입장 · 표결 · 성명 vs 실제 거래 · 수입 · 결제 · 우회"}
+            </span>
+          </div>
+          <p className="mt-1.5 text-meta leading-relaxed text-cv-termText2">
+            {en ? DOUBLE_LEDGER_DISCLAIMER.en : DOUBLE_LEDGER_DISCLAIMER.ko}
+          </p>
+          <p className="mt-1 font-mono text-micro text-cv-termMuted">
+            {en
+              ? `As of ${DOUBLE_LEDGER_AS_OF} · countries ${DOUBLE_LEDGER_COUNTRIES.length} · comparison rows ${DOUBLE_LEDGER_ROW_COUNT} · verified sources ${DOUBLE_LEDGER_SOURCE_COUNT}`
+              : `기준 ${DOUBLE_LEDGER_AS_OF} · 국가 ${DOUBLE_LEDGER_COUNTRIES.length}개 · 대조 행 ${DOUBLE_LEDGER_ROW_COUNT}개 · 확인된 출처 ${DOUBLE_LEDGER_SOURCE_COUNT}건`}
+          </p>
+        </section>
+
+        {DOUBLE_LEDGER_GROUPS.map((group) => {
+          const list = doubleLedgerCountriesByGroup(group.id);
+          return (
+            <section key={group.id} data-crink-ledger-group-section={group.id} className="mb-5">
+              <div className="mb-2 border-b border-cv-termLine pb-1.5">
+                <h3
+                  className="font-mono text-caption font-semibold uppercase tracking-[0.08em]"
+                  style={{ color: TERM.cyan }}
+                >
+                  {en ? group.labelEn : group.labelKo}
+                  <span className="ml-2 text-cv-termMuted">{list.length}</span>
+                </h3>
+                <p className="mt-1 text-meta leading-snug text-cv-termMuted">{en ? group.hintEn : group.hintKo}</p>
+              </div>
+              <div data-crink-ledger-list={group.id} className="space-y-3">
+                {list.map((country) => (
+                  <LedgerCountryCard key={country.id} country={country} en={en} onFlyTo={onFlyTo} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
+
+        <section data-crink-selfhelp className="mb-4">
+          <div className="mb-2 border-b border-cv-termLine pb-1.5">
+            <h3
+              className="font-mono text-caption font-semibold uppercase tracking-[0.08em]"
+              style={{ color: TERM.amber }}
+            >
+              {en ? DOUBLE_LEDGER_SELF_HELP_TITLE.en : DOUBLE_LEDGER_SELF_HELP_TITLE.ko}
+            </h3>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {DOUBLE_LEDGER_SELF_HELP.map((card) => (
+              <SelfHelpCard key={card.id} card={card} en={en} />
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   /* ── ⑥ 🇮🇳 인도 (글로벌 사우스) — 전용 탭 ─────────────────── */
   function renderIndia() {
-    return <IndiaDeepOsintPanel en={en} onFlyTo={onFlyTo} />;
+    return (
+      <IndiaDeepOsintPanel
+        en={en}
+        onFlyTo={onFlyTo}
+        onOpenLedger={() => {
+          setFocus(null);
+          setTab("ledger");
+        }}
+      />
+    );
   }
 
   let body: ReactNode;
@@ -3045,6 +3370,7 @@ export function CrinkWatchWindow({
   else if (tab === "nuclear") body = renderNuclear();
   else if (tab === "swing") body = renderSwing();
   else if (tab === "india") body = renderIndia();
+  else if (tab === "ledger") body = renderLedger();
   else body = renderCountry(tab);
 
   const content = (

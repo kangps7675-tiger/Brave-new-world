@@ -26,7 +26,7 @@ export type CrinkWatchCountry = {
 };
 
 /** 탭 글리프 — `LineIcon.test`가 .tsx의 이모지를 막으므로 데이터에 둔다 */
-export const CRINK_TAB_GLYPH = { diplomacy: "🤝", nuclear: "☢️" } as const;
+export const CRINK_TAB_GLYPH = { diplomacy: "🤝", nuclear: "☢️", ledger: "📒" } as const;
 
 export const CRINK_WATCH_COUNTRIES: readonly CrinkWatchCountry[] = [
   {

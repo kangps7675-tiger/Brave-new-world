@@ -8,6 +8,7 @@ import {
   INDIA_OSINT_HUB_BY_ID,
   INDIA_OSINT_HUBS,
   INDIA_OSINT_LABEL,
+  INDIA_OSINT_LEDGER_NOTE,
   INDIA_OSINT_SOURCES,
   INDIA_OSINT_SYMBOLS,
 } from "./indiaDeepOsint";
@@ -135,6 +136,10 @@ describe("🇮🇳 인도 (글로벌 사우스) 심층 OSINT 자료", () => {
     expect(INDIA_OSINT_AS_OF).toBe("2026-12");
     expect(INDIA_OSINT_LABEL.ko).toBe("인도 (글로벌 사우스)");
     expect(INDIA_OSINT_LABEL.en).toBe("India (Global South)");
+    expect(INDIA_OSINT_LEDGER_NOTE.ko).toContain("말 vs 돈 이중 장부");
+    expect(INDIA_OSINT_LEDGER_NOTE.ko).toContain("유엔 표결");
+    expect(INDIA_OSINT_LEDGER_NOTE.en).toContain("Words vs Money");
+    expect(INDIA_OSINT_LEDGER_NOTE.en).toContain("UN votes");
     expect(INDIA_OSINT_DISCLAIMER.ko).toContain("매수·매도 의견이 아닙니다");
     expect(INDIA_OSINT_DISCLAIMER.en).toContain("not buy/sell advice");
   });

@@ -5,6 +5,8 @@ import {
   SWING_BLOC_COUNTRIES,
   SWING_BLOC_DISCLAIMER,
   SWING_BLOC_INDIA_SPLIT_NOTE,
+  SWING_BLOC_LEDGER_IDS,
+  SWING_BLOC_LEDGER_NOTE,
   SWING_BLOC_ISOS,
   SWING_BLOC_TAB_COUNTRIES,
   swingBlocCountryById,
@@ -159,5 +161,14 @@ describe("스윙 · BRICS+ 핵심국 데이터", () => {
     expect(SWING_BLOC_COUNTRIES).toHaveLength(8);
     expect(SWING_BLOC_INDIA_SPLIT_NOTE.ko).toContain("인도는 전용 탭으로 분리됨");
     expect(SWING_BLOC_INDIA_SPLIT_NOTE.en).toContain("India has moved to its own tab");
+  });
+
+  it("「말 vs 돈 이중 장부」 탭 연결 안내와 5개국 id(인도·사우디·UAE·튀르키예·브라질)를 내보낸다", () => {
+    expect(SWING_BLOC_LEDGER_NOTE.ko).toContain("말 vs 돈 이중 장부");
+    expect(SWING_BLOC_LEDGER_NOTE.en).toContain("Words vs Money");
+    expect([...SWING_BLOC_LEDGER_IDS]).toEqual(["ind", "sau", "are", "tur", "bra"]);
+    for (const id of SWING_BLOC_LEDGER_IDS) {
+      expect(swingBlocCountryById(id), id).toBeTruthy();
+    }
   });
 });
