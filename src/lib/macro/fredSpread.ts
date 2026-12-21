@@ -13,7 +13,7 @@ import type { YieldSpreadFailure, YieldSpreadSignal } from "@/lib/macro/types";
  */
 
 const FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv";
-const FRED_UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const FRED_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 const FETCH_TIMEOUT_MS = 10_000;
 
 /** 10년물 - 2년물 */

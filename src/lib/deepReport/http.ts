@@ -7,7 +7,7 @@ import {
 } from "@/lib/upstreamCooldown";
 
 export const FETCH_TIMEOUT_MS = 20_000;
-export const USER_AGENT = "StraitDesk/1.0 (+https://conflict-view.vercel.app; research feed excerpts with attribution)";
+export const USER_AGENT = "StraitDesk/1.0 (+https://www.verdictglobe.com; research feed excerpts with attribution)";
 
 /** 상류가 응답했지만 오류 — 상태 코드를 그대로 들고 다닌다(403은 차단, 429는 요청 제한) */
 export class UpstreamHttpError extends Error {

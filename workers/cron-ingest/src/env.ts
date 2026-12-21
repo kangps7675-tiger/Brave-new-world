@@ -258,7 +258,7 @@ export type IngestEnv = {
   EMAIL_FROM?: string;
   /**
    * 확인·해지 링크의 공개 주소 (끝 슬래시 없이).
-   * 예: https://conflict-view.vercel.app
+   * 예: https://www.verdictglobe.com
    * 비우면 구독 접수 시점의 워커 주소를 쓰고, 하루 발송은 건너뛴다.
    */
   EMAIL_PUBLIC_BASE?: string;
@@ -272,7 +272,7 @@ export type IngestEnv = {
   EMAIL_DIGEST_ENABLED?: string;
   /**
    * 매일 아침 브리핑의 재료(뉴스·공식 문서)를 받아 올 사이트 주소. 비우면 EMAIL_PUBLIC_BASE를 쓴다.
-   * 예: https://conflict-view.vercel.app — `/api/news-stream`, `/api/official-docs` 두 주소만 부른다.
+   * 예: https://www.verdictglobe.com — `/api/news-stream`, `/api/official-docs` 두 주소만 부른다.
    */
   EMAIL_BRIEF_FEED_BASE?: string;
   /** "false"/"0"/"off"면 브리핑 본문을 만들지 않고 해상 요약만 보낸다(원천 장애 때의 비상 스위치). */

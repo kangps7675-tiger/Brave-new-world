@@ -16,7 +16,7 @@ import { defenseTickersOf } from "@/lib/officialDocs/commandFeeds";
 export const DOD_CONTRACTS_RSS_URL =
   "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=25";
 export const DOD_CONTRACTS_PAGE_URL = "https://www.war.gov/News/Contracts/";
-export const DOD_CONTRACTS_USER_AGENT = "VerdictGlobe/1.0 (+https://conflict-view.vercel.app)";
+export const DOD_CONTRACTS_USER_AGENT = "VerdictGlobe/1.0 (+https://www.verdictglobe.com)";
 export const DOD_CONTRACTS_TIMEOUT_MS = 9_000;
 export const DOD_CONTRACTS_ARTICLE_LIMIT = 2;
 export const DOD_CONTRACTS_TOP_LIMIT = 8;

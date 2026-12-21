@@ -17,7 +17,7 @@ export const maxDuration = 20;
  * 매매 권유가 아니라 참고 논거다. 글은 인용만 하고 요약하지 않는다.
  */
 const GAMMA_COMMENTS = "https://gamma-api.polymarket.com/comments";
-const UA = "conflict-view/0.2 (+https://conflict-view.vercel.app)";
+const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 const TTL_MS = 5 * 60_000;
 const LAST_GOOD_MAX = 40;
 

@@ -6,7 +6,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 /**
  * 구글 플레이·앱스토어용 네이티브 껍데기(Capacitor).
  *
- * 앱은 운영 웹(conflict-view.vercel.app)을 그대로 띄운다. 이 앱은 API 라우트 70여 개와
+ * 앱은 운영 웹(www.verdictglobe.com)을 그대로 띄운다. 이 앱은 API 라우트 70여 개와
  * D1·R2를 서버에서 읽기 때문에 정적 파일로 묶을 수 없고, 웹에 배포하면 앱도 같이 바뀐다.
  * 앱에만 있는 것은 FCM 푸시, 스플래시, 시스템 바 색, 연결이 끊겼을 때 보여 줄 오프라인 화면이다.
  *
@@ -14,7 +14,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  *
  * appId는 스토어에 처음 올린 뒤에는 바꿀 수 없다. 서비스명이 바뀌어도 이 값은 그대로 둔다.
  */
-const APP_URL = (process.env.CAP_SERVER_URL || "https://conflict-view.vercel.app").replace(/\/+$/, "");
+const APP_URL = (process.env.CAP_SERVER_URL || "https://www.verdictglobe.com").replace(/\/+$/, "");
 
 const config: CapacitorConfig = {
   appId: "com.philsolution.conflictview",
