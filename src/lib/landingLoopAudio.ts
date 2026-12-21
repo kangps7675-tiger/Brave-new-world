@@ -12,6 +12,9 @@
  *  - `/media/landing-globe-360-loop.flac` — 48kHz 스테레오 16bit, 정확히 720,000표본(15.000초)의
  *    무손실 트랙. AAC 프라이밍/패딩이 없어 decodeAudioData 결과가 파일 표본 수와 1:1로 같고,
  *    끝 표본이 첫 표본으로 표본 단위로 이어진다.
+ *  - `/media/landing-globe-360-loop.wav` — 같은 표본의 무압축 PCM 폴백. decodeAudioData가
+ *    FLAC을 풀지 못하는 브라우저(구 Safari 등)에서 FLAC 디코드 실패 시에만 받는다.
+ *    WAV PCM은 모든 브라우저의 decodeAudioData가 지원하고 프라이밍/패딩이 없어 루프가 그대로 이어진다.
  *  - AudioContext를 48kHz로 열어(가능하면) 디코드 단계의 리샘플이 버퍼 가장자리를 건드리지 않게 하고,
  *    AudioBufferSourceNode.loop = true로 오디오 스레드가 표본 단위로 무한 루프한다. 경계에서
  *    디코더를 다시 열지 않으므로 갭이 원리적으로 0이다.
@@ -21,6 +24,13 @@
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 export const LANDING_LOOP_AUDIO_SRC = "/media/landing-globe-360-loop.flac";
+/** 폴백 — FLAC 디코드가 실패하는 브라우저용 무압축 PCM WAV(같은 720,000표본 · 48kHz · 스테레오 16bit) */
+export const LANDING_LOOP_AUDIO_FALLBACK_SRC = "/media/landing-globe-360-loop.wav";
+/** 시도 순서 — 앞의 후보가 받기·디코드에 실패하면 다음 후보로 넘어간다 */
+export const LANDING_LOOP_AUDIO_SOURCES = [
+  LANDING_LOOP_AUDIO_SRC,
+  LANDING_LOOP_AUDIO_FALLBACK_SRC,
+] as const;
 export const LANDING_LOOP_SAMPLE_RATE = 48_000;
 export const LANDING_LOOP_SAMPLE_COUNT = 720_000;
 /** 720,000 / 48,000 = 15.000초 — 비디오 루프(360프레임 @24fps)와 표본 단위로 같다 */
@@ -97,9 +107,13 @@ export function decodeLoopAudioData(ctx: AudioContext, data: ArrayBuffer): Promi
     };
     try {
       const decode = ctx.decodeAudioData as (
+        this: AudioContext,
         ...args: unknown[]
       ) => Promise<AudioBuffer> | undefined;
-      const maybe = decode(data, ok, fail);
+      // 반드시 ctx를 this로 묶어 부른다. 메서드를 뽑아 `decode(...)`로 부르면 this가 undefined가 되어
+      // 실제 브라우저의 WebIDL 브랜드 검사에서 "TypeError: Illegal invocation"이 난다
+      // (2026-12-21 실브라우저 재현 — 이 한 줄 때문에 영상 소리 토글이 늘 무음으로 되돌아갔다).
+      const maybe = decode.call(ctx, data, ok, fail);
       if (maybe && typeof maybe.then === "function") {
         void maybe.then(ok, fail);
       }
@@ -180,15 +194,15 @@ export class LandingLoopAudio {
     this.bindVisibility();
     this.resumeContext(ctx);
     if (this.buffer) {
-      this.startSource(ctx);
-      return Promise.resolve(true);
+      return Promise.resolve(this.startSource(ctx));
     }
     return this.loadBuffer(ctx)
       .then((buffer) => {
         if (this.disposed || generation !== this.generation || !this.wantPlaying) return false;
         this.buffer = buffer;
-        this.startSource(ctx);
-        return true;
+        // 디코드가 끝나기를 기다리는 사이 컨텍스트가 잠겼을 수 있으니 시작 직전에 한 번 더 깨운다
+        this.resumeContext(ctx);
+        return this.startSource(ctx);
       })
       .catch(() => {
         if (generation === this.generation) this.wantPlaying = false;
@@ -241,10 +255,19 @@ export class LandingLoopAudio {
   private loadBuffer(ctx: AudioContext): Promise<AudioBuffer> {
     if (this.loadPromise) return this.loadPromise;
     const pending = (async () => {
-      const res = await this.fetchImpl(LANDING_LOOP_AUDIO_SRC, { cache: "force-cache" });
-      if (!res.ok) throw new Error(`landing loop audio HTTP ${res.status}`);
-      const data = await res.arrayBuffer();
-      return decodeLoopAudioData(ctx, data);
+      let lastError: unknown = null;
+      for (const src of LANDING_LOOP_AUDIO_SOURCES) {
+        try {
+          const res = await this.fetchImpl(src, { cache: "force-cache" });
+          if (!res.ok) throw new Error(`landing loop audio HTTP ${res.status}`);
+          const data = await res.arrayBuffer();
+          return await decodeLoopAudioData(ctx, data);
+        } catch (err) {
+          // FLAC을 풀지 못하는 브라우저(Safari 등)거나 일시적 실패 — 다음 후보(WAV)를 시도한다
+          lastError = err;
+        }
+      }
+      throw lastError ?? new Error("landing loop audio unavailable");
     })();
     this.loadPromise = pending;
     // 실패한 요청은 다음 토글에서 다시 시도할 수 있게 비워 둔다(이 분기는 rejection을 삼킨다)
@@ -254,9 +277,9 @@ export class LandingLoopAudio {
     return pending;
   }
 
-  private startSource(ctx: AudioContext): void {
+  private startSource(ctx: AudioContext): boolean {
     const buffer = this.buffer;
-    if (!buffer) return;
+    if (!buffer) return false;
     try {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -271,10 +294,12 @@ export class LandingLoopAudio {
       source.start(0);
       this.source = source;
       this.sourceGain = gain;
+      return true;
     } catch {
       this.wantPlaying = false;
       this.source = null;
       this.sourceGain = null;
+      return false;
     }
   }
 
