@@ -59,6 +59,7 @@ export function dodContractAwardToOfficialRecord(award: DodContractAward): Offic
   }
   if (award.contractorCount > 1) summaryParts.push(`${award.contractorCount} contractors named.`);
   if (award.systemKeywords.length > 0) summaryParts.push(`Systems: ${award.systemKeywords.join(", ")}.`);
+  if (award.tickers && award.tickers.length > 0) summaryParts.push(`Listed defense stocks: ${award.tickers.join(", ")}.`);
   summaryParts.push(`Source: ${award.articleTitle}.`);
   return {
     id: `dod-contracts:${award.articleId}:${awardSeq(award)}`,
@@ -74,7 +75,8 @@ export function dodContractAwardToOfficialRecord(award: DodContractAward): Offic
     excerpt: award.text,
     sourceUrl: award.articleUrl,
     countries: [],
-    matchedKeywords: [...award.systemKeywords, component, "DoD contract"].filter(Boolean).slice(0, 4),
+    matchedKeywords: [...award.systemKeywords, ...(award.tickers ?? []), component, "DoD contract"].filter(Boolean).slice(0, 4),
+    ...(award.tickers && award.tickers.length > 0 ? { tickers: award.tickers } : {}),
     urgent: award.urgent,
   };
 }

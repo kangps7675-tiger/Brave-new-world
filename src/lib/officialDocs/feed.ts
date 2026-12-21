@@ -2,6 +2,7 @@ import { decodeHtmlEntities } from "@/lib/htmlEntities";
 import type { DocKind, DocWeight, IssuerId } from "@/data/officialDocs";
 import { classifyDocKind, weightOf } from "@/lib/officialDocs/classify";
 import { agencyDocVerdict } from "@/lib/officialDocs/macroAgencies";
+import { extractFeedMedia, type FeedMediaType } from "@/lib/officialDocs/media";
 
 export type DocCandidate = {
   issuerId: IssuerId;
@@ -16,6 +17,12 @@ export type DocCandidate = {
   agency?: string;
   /** 안보화된 주제 id(semiconductor·defense-industry…). 연방관보 읽기 함수가 붙인다. */
   topics?: string[];
+  /** 발행처 피드가 직접 싣는 공식 사진·영상 주소(https만). 없으면 비어 있다. */
+  mediaUrl?: string;
+  mediaType?: FeedMediaType;
+  mediaThumbUrl?: string;
+  /** 수집원 규칙(작전·계약 필터)이 붙이는 추가 태그. 예: ticker:LMT, contract-usd:250000000 */
+  tags?: string[];
 };
 
 function tag(block: string, name: string): string {
@@ -67,6 +74,7 @@ export function parseOfficialFeed(xml: string, issuerId: IssuerId, baseUrl?: str
     const url = absoluteUrl(linkOf(block).trim(), baseUrl);
     if (!title || !/^https?:\/\//i.test(url)) continue;
     const kind = classifyDocKind(title);
+    const media = extractFeedMedia(block);
     out.push({
       issuerId,
       title,
@@ -77,6 +85,7 @@ export function parseOfficialFeed(xml: string, issuerId: IssuerId, baseUrl?: str
       summary: decodeHtmlEntities(
         (tag(block, "description") || tag(block, "summary")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
       ).trim().slice(0, 280),
+      ...media,
     });
   }
   return out;

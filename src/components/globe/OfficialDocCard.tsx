@@ -6,6 +6,7 @@ import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO, WEIGHT_KO } from "@/lib/officialDocs/classify";
 import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
 import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
+import { DocMediaPreview } from "@/components/globe/DocMediaPreview";
 
 const WEIGHT_EN = { agreed: "Agreed text", unilateral: "One side's release", remarks: "Personal remarks" } as const;
 const KIND_EN = {
@@ -79,15 +80,7 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
           />
         </div>
       ) : null}
-      {doc.imageUrl ? (
-        <div className="mt-1">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={doc.imageUrl} alt="" className="max-h-40 w-full rounded-sm bg-black/80 object-contain" loading="lazy" />
-          <p className={`mt-0.5 text-micro ${c.faint}`}>
-            {en ? "Image from the original page; rights belong to the publisher." : "원문 페이지의 이미지입니다. 권리는 발행 기관에 있습니다."}
-          </p>
-        </div>
-      ) : null}
+      {doc.imageUrl ? <DocMediaPreview url={doc.imageUrl} type="image" en={en} tone={tone} /> : null}
       <p className={`mt-0.5 text-micro ${c.sub}`}>
         {doc.publishedAt}
         {" · "}

@@ -478,6 +478,31 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
             </section>
           ) : null}
 
+          {record.tickers && record.tickers.length > 0 ? (
+            <section className="mt-3" data-a4-tickers>
+              <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+                {en ? "LISTED DEFENSE STOCKS // CONTRACT TEXT" : "상장 방산주 연계 // 계약 문단"}
+              </p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {record.tickers.map((ticker) => (
+                  <span
+                    key={ticker}
+                    className="border px-1.5 py-0.5 font-mono text-micro font-bold leading-none"
+                    style={{ borderColor: INK, color: INK, background: PAPER }}
+                    data-a4-ticker={ticker}
+                  >
+                    {ticker}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-1 font-mono text-micro leading-snug" style={{ color: FAINT }}>
+                {en
+                  ? "Read from company names and tickers printed in the contract announcement. Not investment advice."
+                  : "계약 공고 문단에 적힌 회사 이름·티커에서 읽은 것입니다. 매도·매수 의견이 아닙니다."}
+              </p>
+            </section>
+          ) : null}
+
           <p className="mt-3 select-none overflow-hidden whitespace-nowrap font-mono text-micro leading-none" style={{ color: RULE }} aria-hidden>
             {divider}
           </p>

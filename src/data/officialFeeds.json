@@ -1,6 +1,121 @@
 [
   {
     "issuerId": "us",
+    "url": "https://www.pacom.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=639&max=20",
+    "label": "미 인도태평양사령부(INDOPACOM) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.c7f.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=757&isdashboardselected=0&max=20",
+    "label": "미 제7함대(C7F) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eucom.mil/syndication-feed/rss/press-releases",
+    "label": "미 유럽사령부(EUCOM) 보도자료",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eucom.mil/syndication-feed/rss/articles",
+    "label": "미 유럽사령부(EUCOM) 기사·작전 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.africom.mil/syndication-feed/rss/press-releases",
+    "label": "미 아프리카사령부(AFRICOM) 보도자료",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.africom.mil/syndication-feed/rss/articles",
+    "label": "미 아프리카사령부(AFRICOM) 기사·작전 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.cybercom.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=848&isdashboardselected=0&max=20",
+    "label": "미 사이버사령부(CYBERCOM) 사이버 작전·소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.spaceforce.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=1060&max=20",
+    "label": "미 우주군(Space Force) 우주 작전·소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=25",
+    "label": "미 국방부 일일 방산 계약(Contracts)",
+    "filter": "dod-contracts"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=20",
+    "label": "미 국방부(DoD) 작전·전개 뉴스",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=13&Site=945&max=20",
+    "label": "미 국방부(펜타곤) 대변인 브리핑·회담 전문",
+    "filter": "public-briefings"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.state.gov/rss-feed/department-press-briefings/feed/",
+    "label": "미 국무부(State) 대변인 브리핑·연설",
+    "filter": "public-briefings"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.whitehouse.gov/briefings-statements/feed/",
+    "label": "백악관 브리핑·성명",
+    "filter": "public-briefings"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=1067&max=20",
+    "label": "미 해군(Navy) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=2&Site=1067&max=20",
+    "label": "미 해군(Navy) 보도자료",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=537&Site=1067&max=20",
+    "label": "미 해군(Navy) 성명",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.af.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=1&max=20",
+    "label": "미 공군(Air Force) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.marines.mil/DesktopModules/ArticleCS/RSS.ashx?max=10&ContentType=1&Site=481",
+    "label": "미 해병대(Marines) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://public.govdelivery.com/topics/USDHSCG_164/feed.rss",
+    "label": "미 해안경비대(USCG) 제7구역 동남부 소식",
+    "filter": "military-ops",
+    "agency": "U.S. Coast Guard"
+  },
+  {
+    "issuerId": "us",
     "url": "https://www.state.gov/rss-feed/press-releases/feed/",
     "label": "미국 국무부 보도자료·성명"
   },
