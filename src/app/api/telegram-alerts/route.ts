@@ -1,6 +1,5 @@
 import fs from "fs";
 import path from "path";
-import { NextResponse } from "next/server";
 import {
   getTelegramAlertStore,
   hydrateTelegramAlerts,
@@ -16,6 +15,7 @@ import {
   NO_STORE_HEADERS,
   publicCacheHeaders,
 } from "@/lib/httpCacheHeaders";
+import { jsonWithContentEtag } from "@/lib/pollingEtag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -116,7 +116,7 @@ function isFetchedAtStale(fetchedAt: string | null | undefined): boolean {
   return Date.now() - t > LOCAL_LIVE_STALE_MS;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const livePayload = readLivePayload();
   if (livePayload) {
     replaceTelegramAlerts(livePayload.alerts, livePayload.fetchedAt);
@@ -130,14 +130,18 @@ export async function GET() {
   const store = getTelegramAlertStore();
   const localFresh = store.alerts.length > 0 && !isFetchedAtStale(store.lastIngestAt);
 
+  // fetchedAt은 응답마다 새로 붙는다 — 내용 지문(ETag)에서 빼고, 변경 없음은 304.
+  const TG_OMIT = ["fetchedAt"] as const;
+
   // 신선한 로컬 캐시만 즉시 반환. 오래된 public/data/live 스냅샷은 cron 피드를 가리지 않는다.
   if (localFresh) {
-    return NextResponse.json(
+    return jsonWithContentEtag(
+      request,
       publicPayload(store.alerts, {
         fetchedAt: store.lastIngestAt ?? new Date().toISOString(),
         live: true,
       }),
-      { headers: TG_CDN },
+      { headers: TG_CDN, omitKeys: TG_OMIT },
     );
   }
 
@@ -146,46 +150,50 @@ export async function GET() {
   if (shared && shared.length > 0) {
     // 워커가 이미 text="" 일 수 있음 — D1 직접 읽기면 전문 있음 → 공개 시 제거
     replaceTelegramAlerts(shared);
-    return NextResponse.json(
+    return jsonWithContentEtag(
+      request,
       publicPayload(shared, {
         live: true,
         source: "embed",
       }),
-      { headers: TG_CDN },
+      { headers: TG_CDN, omitKeys: TG_OMIT },
     );
   }
 
   // 공유 실패 시에만 stale 로컬로 폴백 (빈 화면·영구 대기 방지)
   if (store.alerts.length > 0) {
-    return NextResponse.json(
+    return jsonWithContentEtag(
+      request,
       publicPayload(store.alerts, {
         fetchedAt: store.lastIngestAt ?? new Date().toISOString(),
         live: true,
         source: "stale-local",
       }),
-      { headers: TG_CDN },
+      { headers: TG_CDN, omitKeys: TG_OMIT },
     );
   }
 
   if (telegramOsintEnabled() && !seedAllowed()) {
-    return NextResponse.json(
+    return jsonWithContentEtag(
+      request,
       {
         fetchedAt: new Date().toISOString(),
         live: false,
         alerts: [],
         waiting: true,
       } satisfies TelegramAlertsPayload & { waiting?: boolean },
-      { headers: NO_STORE_HEADERS },
+      { headers: NO_STORE_HEADERS, omitKeys: TG_OMIT },
     );
   }
 
   const seedPayload = readSeedPayload();
-  return NextResponse.json(
+  return jsonWithContentEtag(
+    request,
     publicPayload(seedPayload.alerts, {
       fetchedAt: seedPayload.fetchedAt,
       live: seedPayload.live,
       stub: seedPayload.stub,
     }),
-    { headers: TG_CDN },
+    { headers: TG_CDN, omitKeys: TG_OMIT },
   );
 }

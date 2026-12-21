@@ -125,14 +125,31 @@ describe("POST /api/polymarket/track-record", () => {
 });
 
 describe("GET /api/polymarket/track-record", () => {
-  it("저장된 표를 그대로 내려 준다", async () => {
+  it("저장된 표를 그대로 내려 준다 — 누구에게나 같은 표라 엣지 60초·ETag", async () => {
     const { GET } = await import("./route");
     const res = await GET(new Request("http://localhost/api/polymarket/track-record?limit=10", { headers: { "x-forwarded-for": "203.0.113.11" } }));
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    expect(res.headers.get("Cache-Control")).toContain("s-maxage=60");
+    const etag = res.headers.get("etag");
+    expect(etag).toBeTruthy();
     const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
     expect(loadTrackRecord).toHaveBeenCalledWith({ limit: 10 });
+
+    // fetchedAt만 새로 붙어도 같은 지문 — If-None-Match가 맞으면 304
+    loadTrackRecord.mockResolvedValueOnce({
+      ok: true,
+      fetchedAt: new Date(NOW + 5_000).toISOString(),
+      algoVersion: "v1",
+      rows: [],
+      summary: [],
+    });
+    const res304 = await GET(
+      new Request("http://localhost/api/polymarket/track-record?limit=10", {
+        headers: { "x-forwarded-for": "203.0.113.11", "If-None-Match": etag! },
+      }),
+    );
+    expect(res304.status).toBe(304);
   });
 
   it("limit이 이상하면 기본값으로 돌린다", async () => {

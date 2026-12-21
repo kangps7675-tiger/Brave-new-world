@@ -87,3 +87,67 @@ describe("폴링 응답은 내용이 같으면 state를 덮어쓰지 않는다",
     expect(src).not.toContain("return [] as ReconSatelliteMarker[]");
   });
 });
+
+describe("변경 없음(ETag 304)이면 JSON 파싱·상태 갱신을 건너뛴다", () => {
+  it("LiveUA 15초 폴링 — 조건부 요청 후 changed=false면 즉시 반환", () => {
+    const src = read("components/globe/hooks/useLiveuaObserveFeed.ts");
+    expect(src).toContain("fetchJsonIfChanged<LiveuamapFeedPayload>(\"/api/liveuamap\"");
+    expect(src).toContain("if (!outcome.changed) return;");
+    expect(src).toContain("feedEtagRef");
+    // 본문 파싱은 조건부 결과를 통과한 뒤에만 한다
+    expect(src).not.toContain("await res.json()");
+  });
+
+  it("OSINT 폴러 네 경로(Tzeva·NewFeeds·텔레그램 속보·수집 상태)가 모두 조건부 요청", () => {
+    const src = read("components/globe/hooks/useLiveOsintPolling.ts");
+    expect(src).toContain("fetchJsonIfChanged<TzevaAdomPayload>(\"/api/tzeva-adom\"");
+    expect(src).toContain("fetchJsonIfChanged<NewfeedsAttacksPayload>(");
+    expect(src).toContain("fetchJsonIfChanged<TelegramAlertsPayload>(\"/api/telegram-alerts\"");
+    expect(src).toContain("fetchJsonIfChanged<{");
+    expect(src).toContain("\"/api/telegram-alerts/status\"");
+    expect(src).toContain("tzevaEtagRef");
+    expect(src).toContain("newfeedsEtagRef");
+    expect(src).toContain("telegramEtagRef");
+    expect(src).toContain("telegramStatusEtagRef");
+    // 변경 없음이면 파싱한 본문(payload)을 꺼내지 않는다
+    expect(src.match(/if \(!outcome\.changed\) return;/g)?.length).toBe(2);
+    expect(src).not.toContain("await alertsRes.json()");
+    expect(src).not.toContain("await res.json()");
+    expect(src).not.toContain("await attacksRes.json()");
+  });
+
+  it("텔레그램 속보는 내용이 같으면 새 배열로 덮어쓰지 않는다", () => {
+    const src = read("components/globe/hooks/useLiveOsintPolling.ts");
+    expect(src).toContain("setTelegramAlerts((prev) => (sameContent(prev, nextAlerts) ? prev : nextAlerts))");
+    expect(src).not.toContain("telegramCommitRef.current(() => setTelegramAlerts(payload.alerts ?? []))");
+  });
+
+  it("조건부 응답을 주는 라우트 — liveuamap·telegram(속보·상태)·tzeva·newfeeds·track-record", () => {
+    const routes = [
+      "app/api/liveuamap/route.ts",
+      "app/api/telegram-alerts/route.ts",
+      "app/api/telegram-alerts/status/route.ts",
+      "app/api/tzeva-adom/route.ts",
+      "app/api/newfeeds-attacks/route.ts",
+      "app/api/polymarket/track-record/route.ts",
+    ];
+    for (const relative of routes) {
+      const src = read(relative);
+      expect(src, relative).toContain("jsonWithContentEtag(");
+      expect(src, relative).toMatch(/export async function GET\(request: Request\)/);
+    }
+  });
+
+  it("응답마다 달라지는 fetchedAt은 지문에서 빠져 있다", () => {
+    for (const relative of [
+      "app/api/liveuamap/route.ts",
+      "app/api/telegram-alerts/route.ts",
+      "app/api/tzeva-adom/route.ts",
+      "app/api/newfeeds-attacks/route.ts",
+      "app/api/polymarket/track-record/route.ts",
+    ]) {
+      expect(read(relative), relative).toContain("fetchedAt");
+      expect(read(relative), relative).toMatch(/omitKeys: [\["A-Z_a-z]+|omitKeys: \[/);
+    }
+  });
+});

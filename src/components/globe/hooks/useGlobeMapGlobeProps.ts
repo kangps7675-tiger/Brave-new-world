@@ -12,6 +12,7 @@ import type {
   TransportPath,
 } from "@/data/geoTypes";
 import type { AircraftSymbolModel } from "@/lib/milAircraftSymbols";
+import type { GdeltPinSymbolModel } from "@/lib/gdeltPinSymbols";
 import type { AisSymbolInput } from "@/lib/aisVesselSymbols";
 import type { AisVessel } from "@/data/geoTypes";
 import type {
@@ -199,6 +200,13 @@ export interface UseGlobeMapGlobePropsParams {
   handleCivAircraftSelect: (aircraft: MilitaryAircraft) => void;
   setHoveredMilAircraft: (aircraft: MilitaryAircraft | null) => void;
   /**
+   * GDELT 위치 핀(뉴스 태그·티어 핀)도 symbol 레이어 — htmlOverlayMarkers에 넣지 말 것.
+   * 호버·클릭은 지도 픽킹이 찾은 핀을 그대로 이 핸들러로 넘긴다.
+   */
+  gdeltPinSymbols: GdeltPinSymbolModel;
+  handleGdeltPinClick: (item: unknown) => void;
+  handleGdeltPinHover: (item: unknown | null) => void;
+  /**
    * 선박(AIS)도 항공기와 같은 이유로 symbol 레이어 — htmlOverlayMarkers에 넣지 말 것.
    * mapBearingDeg(옆모습 E/W 판정)는 MapGlobeView가 직접 갖고 있으므로,
    * 여기서는 geojson을 미리 굽지 않고 원본 포인트만 그대로 내려보낸다.
@@ -307,6 +315,9 @@ export function buildGlobeMapProps(
     handleMilAircraftSelect,
     handleCivAircraftSelect,
     setHoveredMilAircraft,
+    gdeltPinSymbols,
+    handleGdeltPinClick,
+    handleGdeltPinHover,
     aisDisplayPoints,
     aisSymbolSelectedMmsi = null,
     handleAisSymbolSelect,
@@ -691,6 +702,11 @@ export function buildGlobeMapProps(
     onAircraftHover: (item: unknown | null) => {
       setHoveredMilAircraft((item as MilitaryAircraft | null) ?? null);
     },
+    /* ── GDELT 위치 핀: symbol 레이어 (DOM Marker 아님) ───────────────── */
+    gdeltPinSymbolsData: gdeltPinSymbols.geojson,
+    gdeltPinSymbolsItems: gdeltPinSymbols.items,
+    onGdeltPinClick: handleGdeltPinClick,
+    onGdeltPinHover: handleGdeltPinHover,
     /* ── 선박(AIS): symbol 레이어 (DOM Marker 아님) ─────────────────────
      * geojson은 MapGlobeView가 mapBearingDeg와 함께 buildAisSymbolModel로 굽는다 —
      * 여기서는 원본 포인트 배열만 전달한다.

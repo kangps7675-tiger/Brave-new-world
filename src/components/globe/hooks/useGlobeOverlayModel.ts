@@ -269,16 +269,16 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
   useDepsProbe("htmlOverlayMarkers", () => ({ airportPortHtmlMarkers, chinaTheaterIncidentMarkers, koreaMissileIncidentMarkers, russiaStrikeIncidentMarkers, europeDroneIncidentMarkers, conflictEventMarkers, reconSatelliteMarkers, visibleCasualtySkullMarkers, exerciseHtmlMarkers, financialHubMarkers, reefWatchFeatureMarkers, reefWatchTrafficMarkers, frictionPinMarkers, frictionStageMarkers, shipMoveHtmlMarkers, navalActivityMarkers, landActivityMarkers, gdeltTagHtmlMarkers, newsStreamNeonMarkers, newsInsightCalloutMarkers, telegramNeonMarkers, globePoints, neptunHtmlMarkers, neptunImpactHtmlMarkers, nuclearStockpileMarkers, situationCalloutMarkers, ukraineSettlementHtmlMarkers, usCarrierHtmlMarkers, strategicPostureMarkers, strategicOverviewCalloutMarkers, energyAnomalyMarkers }));
 
   const htmlOverlayMarkers = useMemo<HtmlOverlayMarker[]>(() => {
+    // GDELT 위치 핀(globePoints·gdeltTagHtmlMarkers)과 군용기·민항기·선박(AIS)은 여기 없다 —
+    // 모두 MapLibre symbol 레이어로 이전됐다(gdeltPinSymbols.ts · milAircraftSymbols.ts · aisVesselSymbols.ts).
+    // 최대 164개의 GDELT 핀 DOM이 되살아나지 않게 다시 넣지 말 것.
     const markers: HtmlOverlayMarker[] = [
-      ...globePoints,
       ...airportPortHtmlMarkers,
       ...situationCalloutMarkers,
       ...visibleCasualtySkullMarkers,
       ...nuclearStockpileMarkers,
       ...ukraineSettlementHtmlMarkers,
       ...usCarrierHtmlMarkers,
-      // 군용기·민항기·선박(AIS)은 여기 없다 — symbol 레이어로 이전됨.
-      ...gdeltTagHtmlMarkers,
       ...newsStreamNeonMarkers,
       ...newsInsightCalloutMarkers,
       ...telegramNeonMarkers,
@@ -330,11 +330,9 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     shipMoveHtmlMarkers,
     navalActivityMarkers,
     landActivityMarkers,
-    gdeltTagHtmlMarkers,
     newsStreamNeonMarkers,
     newsInsightCalloutMarkers,
     telegramNeonMarkers,
-    globePoints,
     neptunHtmlMarkers,
     neptunImpactHtmlMarkers,
     nuclearStockpileMarkers,

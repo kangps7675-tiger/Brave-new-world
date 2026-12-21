@@ -15,6 +15,7 @@ import {
   FIRST_SCREEN_LIVE_ON,
   FIRST_SCREEN_BREAKING_ON,
   FIRST_SCREEN_MARITIME_ON,
+  withLowSpecFirstVisitOff,
 } from "@/lib/firstScreenLayers";
 
 /**
@@ -149,6 +150,9 @@ export function buildDomainOverviewPrefs(
     next = applyUltraLiteToLayerPrefs(next);
     next = { ...next, ...hero };
     next = applyUltraLiteToLayerPrefs(next);
+    // 초경량(저사양·Compact 모바일) 첫 화면 — 히어로 안에 들어 있는 장식·보조 레이어도 내린다.
+    // 레이어 서랍에서 켜면 저장되어 그대로 유지된다. (클램프는 항상 마지막)
+    next = withLowSpecFirstVisitOff(next, { weak: true, compact: false });
   }
 
   const budget = options?.ultraLite

@@ -34,6 +34,8 @@ export const DEFAULT_PERF_PREFS: PerfPrefs = {
 export const ULTRA_LITE_FORCE_OFF: Array<keyof LayerPrefs> = [
   // 구름 타일은 해상도가 큰 래스터라 내장 GPU에서 그래픽 메모리를 많이 쓴다
   "showClouds",
+  // 해·달 장식 — 캔버스 오버레이와 자체 타이머를 돌린다. 데이터 레이어가 아니라 끄고 시작한다
+  "showCelestial",
   "showRailGlow",
   "showDiplomaticTension",
   "showConflictZones",

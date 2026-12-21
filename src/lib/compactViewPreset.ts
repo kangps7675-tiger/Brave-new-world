@@ -9,6 +9,7 @@ import type { ViewerMode } from "@/lib/viewPackages";
 import {
   FIRST_SCREEN_CONFLICT_ON,
   FIRST_SCREEN_ECONOMY_ON,
+  withLowSpecFirstVisitOff,
 } from "@/lib/firstScreenLayers";
 
 export type CompactConflictChipId = "frontline" | "news" | "alert";
@@ -127,5 +128,7 @@ export function buildCompactPrefs(
   let next = allLayersOff({ ...DEFAULT_LAYER_PREFS, labelLanguage });
   next = applyUltraLiteToLayerPrefs(next);
   next = { ...next, ...(chip?.layers ?? {}), labelLanguage };
+  // Compact는 모바일·좁은 터치 화면 전용 — 칩 프리셋에 들어 있는 보조 레이어도 기본 OFF.
+  next = withLowSpecFirstVisitOff(next, { weak: false, compact: true });
   return clampPrefsToActiveCap(stripLegacyConflictPrefs(next), true);
 }

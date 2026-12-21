@@ -200,6 +200,12 @@ import {
 } from "@/lib/aisVesselSymbols";
 import { htmlMarkerBearingDependency, htmlMarkerNeedsBearing } from "@/lib/htmlMarkerBearing";
 import {
+  GDELT_PIN_LAYER_ID,
+  GDELT_PIN_SOURCE_ID,
+  ensureGdeltPinSymbolImages,
+  gdeltPinIconSizeExpression,
+} from "@/lib/gdeltPinSymbols";
+import {
   islandChainsBasesGeoJson,
   islandChainsChinaGeoJson,
   islandChainsChinaHighlightGeoJson,
@@ -660,6 +666,11 @@ export interface MapGlobeViewProps {
   onFlashNeonHover?: (id: string | null) => void;
   /** 타격 마커 호버 — 미리보기. 마커를 벗어나면 null */
   onLiveuaStrikeHover?: (item: LiveuaStrikeMapItem | null) => void;
+  /** GDELT 위치 핀 — symbol 레이어 데이터와 핸들러 */
+  gdeltPinSymbolsData?: GeoJSON.FeatureCollection;
+  gdeltPinSymbolsItems?: unknown[];
+  onGdeltPinClick?: (item: unknown) => void;
+  onGdeltPinHover?: (item: unknown | null) => void;
   [key: string]: unknown;
 }
 
@@ -716,6 +727,8 @@ type LiveuaStrikeMapItem = StrikeFlame;
 const EMPTY_HTML_MARKER_INDICES: number[] = [];
 /** props.aisSymbolVessels가 없을 때 쓰는 고정 빈 배열 */
 const EMPTY_AIS_VESSELS: AisSymbolInput[] = [];
+/** props.gdeltPinSymbolsItems가 없을 때 쓰는 고정 빈 배열 */
+const EMPTY_GDELT_PIN_ITEMS: unknown[] = [];
 /** 지상 시설 3D — 이상 신호가 없을 때 쓰는 고정 빈 배열(props 메모 비교 유지) */
 const EMPTY_GROUND_ANOMALIES: EnergyAnomaly[] = [];
 /** 지상 시설 3D — 배선 GeoJSON이 비었을 때 쓰는 고정 빈 컬렉션 */
@@ -737,6 +750,7 @@ const INTERACTIVE_LAYERS = [
   AIRCRAFT_SYMBOL_LAYER_ID,
   AIS_HEADING_SYMBOL_LAYER_ID,
   AIS_ASPECT_SYMBOL_LAYER_ID,
+  GDELT_PIN_LAYER_ID,
   "map-paths-solid",
   "map-paths-dashed",
   "map-paths-maritime",
@@ -1493,6 +1507,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // 속보 점·불꽃의 눌림 영역(보이지 않는 큰 원). 점 자체는 3~5px라 손가락·마우스로 맞추기 어렵다.
     if (!base.includes("flash-neon-hit")) base.push("flash-neon-hit");
     if (!base.includes("liveua-strikes-hit")) base.push("liveua-strikes-hit");
+    // symbol 레이어는 상위(GlobeDashboard) 목록에 안 들어 있다 — 여기서 항상 더한다.
+    // (목록이 비지 않으면 expandInteractiveLayerIds(fromProps) 결과만 쓰이므로 빠지면 픽킹이 안 된다)
+    for (const symbolLayerId of [
+      AIRCRAFT_SYMBOL_LAYER_ID,
+      AIS_HEADING_SYMBOL_LAYER_ID,
+      AIS_ASPECT_SYMBOL_LAYER_ID,
+      GDELT_PIN_LAYER_ID,
+    ]) {
+      if (!base.includes(symbolLayerId)) base.push(symbolLayerId);
+    }
     // 지상 전력 시설 3D 블록 — 클릭 픽킹 대상(getLayer 가드로 저줌에선 비용 0)
     if (!base.includes(GROUND_FACILITY_LAYER_ID)) base.push(GROUND_FACILITY_LAYER_ID);
     return base;
@@ -2093,6 +2117,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     | undefined;
 
   /**
+   * GDELT 위치 핀 symbol 레이어 — 전에는 HTML `<Marker>`였다. 상위에서 미리 구운
+   * FeatureCollection을 그대로 쓴다. 비면 상수를 돌려줘 메모 입력 참조를 고정한다.
+   */
+  const gdeltPinSymbolsGeoJson = useMemo(() => {
+    const raw = props.gdeltPinSymbolsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.gdeltPinSymbolsData]);
+  const gdeltPinSymbolsItems = useMemo(
+    () => (props.gdeltPinSymbolsItems as unknown[]) ?? EMPTY_GDELT_PIN_ITEMS,
+    [props.gdeltPinSymbolsItems],
+  );
+  const onGdeltPinClick = props.onGdeltPinClick as ((item: unknown) => void) | undefined;
+  const onGdeltPinHover = props.onGdeltPinHover as ((item: unknown | null) => void) | undefined;
+
+  /**
    * 선박(AIS) symbol 레이어 — 항공기와 달리 옆모습(E/W) 판정이 카메라 방위
    * (mapBearingDeg, 바로 아래서 정의)에 좌우되므로 geojson을 여기서 굽는다.
    * 5° 단위로 양자화해 회전 중 재빌드 빈도를 억제한다 (aisSymbolBearingBucket).
@@ -2688,6 +2727,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     void ensureAisSymbolImages(map).catch(() => {
       /* 실패 시 해당 아이콘만 안 그려진다 — 재시도는 스타일 리로드 시 */
     });
+    void ensureGdeltPinSymbolImages(map).catch(() => {
+      /* 실패 시 해당 아이콘만 안 그려진다 — 재시도는 스타일 리로드 시 */
+    });
 
     const applyVisuals = () => {
       applyBasemapGlobeProjection(m);
@@ -3023,6 +3065,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (layerId === AIRCRAFT_SYMBOL_LAYER_ID) {
         return aircraftSymbolsItems[index] ?? null;
       }
+      if (layerId === GDELT_PIN_LAYER_ID) {
+        return gdeltPinSymbolsItems[index] ?? null;
+      }
       if (layerId === AIS_HEADING_SYMBOL_LAYER_ID || layerId === AIS_ASPECT_SYMBOL_LAYER_ID) {
         return aisSymbolModel.items[index] ?? null;
       }
@@ -3034,6 +3079,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       deferredPathsData,
       firmsFiresData,
       flashNeonData,
+      gdeltPinSymbolsItems,
       liveuaStrikesData,
       pointsData,
       polygonsData,
@@ -3277,6 +3323,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onAircraftClick?.(item, aircraftSymbolsIsCivil[Number(index)] ?? false);
           return;
         }
+        if (layerId === GDELT_PIN_LAYER_ID) {
+          onGdeltPinClick?.(item);
+          return;
+        }
         if (layerId === AIS_HEADING_SYMBOL_LAYER_ID || layerId === AIS_ASPECT_SYMBOL_LAYER_ID) {
           onAisSymbolClick?.(item);
           return;
@@ -3302,6 +3352,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       nearestMarker,
       onAisSymbolClick,
       onFlashNeonClick,
+      onGdeltPinClick,
       onGlobeClick,
       onLiveuaStrikeClick,
       onPathClick,
@@ -3427,6 +3478,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onAircraftHover?.(item);
           return;
         }
+        if (layerId === GDELT_PIN_LAYER_ID) {
+          onGdeltPinHover?.(item);
+          return;
+        }
         if (layerId === AIS_HEADING_SYMBOL_LAYER_ID || layerId === AIS_ASPECT_SYMBOL_LAYER_ID) {
           onAisSymbolHover?.(item);
           return;
@@ -3454,6 +3509,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onPathHover?.(null);
           onAircraftHover?.(null);
           onAisSymbolHover?.(null);
+          onGdeltPinHover?.(null);
           return;
         }
         if (isBlocCountryFillLayerId(layerId)) {
@@ -3464,6 +3520,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onPathHover?.(null);
           onAircraftHover?.(null);
           onAisSymbolHover?.(null);
+          onGdeltPinHover?.(null);
           return;
         }
       }
@@ -3473,6 +3530,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       onPolygonHover?.(null);
       onAircraftHover?.(null);
       onAisSymbolHover?.(null);
+      onGdeltPinHover?.(null);
     },
     [
       applyCursor,
@@ -3481,6 +3539,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       onAircraftHover,
       onAisSymbolHover,
       onFlashNeonHover,
+      onGdeltPinHover,
       onLiveuaStrikeHover,
       onPathHover,
       onPointHover,
@@ -3568,10 +3627,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     onPolygonHover?.(null);
     onAircraftHover?.(null);
     onAisSymbolHover?.(null);
+    onGdeltPinHover?.(null);
   }, [
     onAircraftHover,
     onAisSymbolHover,
     onFlashNeonHover,
+    onGdeltPinHover,
     onLiveuaStrikeHover,
     onPathHover,
     onPointHover,
@@ -3603,6 +3664,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     void ensureStrikeFlameImage(map).catch(() => undefined);
     void ensureAircraftSymbolImages(map).catch(() => undefined);
     void ensureAisSymbolImages(map).catch(() => undefined);
+    void ensureGdeltPinSymbolImages(map).catch(() => undefined);
   }, [mapLoaded, mapStyleUrl]);
 
   useEffect(() => {
@@ -3631,6 +3693,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       void ensureStrikeFlameImage(map).catch(() => undefined);
       void ensureAircraftSymbolImages(map).catch(() => undefined);
       void ensureAisSymbolImages(map).catch(() => undefined);
+      void ensureGdeltPinSymbolImages(map).catch(() => undefined);
     };
     map.on("style.load", onStyle);
     return () => {
@@ -4701,6 +4764,32 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "icon-opacity": 0.95,
+              }}
+            />
+          </Source>
+        ) : null}
+
+        {/*
+         * GDELT 위치 핀 — DOM Marker가 아니라 symbol 레이어 (gdeltPinSymbols.ts).
+         * 최대 164개(태그 100 + 핀 64)가 마커마다 SVG·transform을 돌던 것을 GPU 배치 하나로 대체한다.
+         * 호버·클릭은 지도 픽킹(queryRenderedFeatures)이 이 레이어의 피처를 찾아 기존 핸들러로 넘긴다.
+         */}
+        {gdeltPinSymbolsGeoJson.features.length > 0 ? (
+          <Source id={GDELT_PIN_SOURCE_ID} type="geojson" data={gdeltPinSymbolsGeoJson}>
+            <Layer
+              id={GDELT_PIN_LAYER_ID}
+              type="symbol"
+              layout={{
+                "icon-image": ["get", "icon"],
+                "icon-size": gdeltPinIconSizeExpression() as never,
+                "icon-anchor": "bottom",
+                "icon-allow-overlap": true,
+                "icon-ignore-placement": true,
+                "icon-pitch-alignment": "viewport",
+                "icon-rotation-alignment": "viewport",
+              }}
+              paint={{
+                "icon-opacity": 0.96,
               }}
             />
           </Source>
