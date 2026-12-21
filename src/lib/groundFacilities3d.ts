@@ -22,6 +22,13 @@ import { GROUND_FACILITY_KIND_LABEL } from "@/data/groundFacilities";
 
 /** 전략 시설 3D 블록이 올라오는 줌. 지구본 곡면이 찢어지지 않는 근접 구간부터. */
 export const GROUND_FACILITY_MIN_ZOOM = 6.5;
+/**
+ * 3D `fill-extrusion` 블록이 실제로 그려지기 시작하는 줌.
+ * 배선 레이어는 6.5부터 이어 지지만, 저배율(6.5~8)에서는 블록이 지도 위에 겨우 몇 픽셀이고
+ * 기울인 지구본 곡면 위로 3D 지오메트리만 무겁게 얹힌다 — 지역 스케일(8+)부터 올린다.
+ * 8 미만에서도 선택한 시설의 강조 블록은 즉시 보인다(별도 레이어는 GROUND_FACILITY_MIN_ZOOM).
+ */
+export const GROUND_FACILITY_EXTRUSION_MIN_ZOOM = 8;
 /** 이 줌부터는 실제 OSM 건물 외곽선에 자리를 넘기고 사라진다. */
 export const GROUND_FACILITY_MAX_ZOOM = 14;
 /** 실제 건물과 교차하는 구간 — 여기서부터 블록이 옅어진다. */

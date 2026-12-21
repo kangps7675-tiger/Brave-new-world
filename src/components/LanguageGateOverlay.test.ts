@@ -451,7 +451,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(css).toMatch(/\.landing-terminal-hero-media\s*\{[^}]*opacity:\s*calc\(1 - var\(--landing-curtain/);
     expect(css).toMatch(/\.landing-terminal-hero-media\s*\{[^}]*transform:\s*scale\(calc\(1 - 0\.05 \* var\(--landing-curtain/);
     expect(css).toMatch(/\.landing-terminal-hero-shade\s*\{[^}]*opacity:\s*calc\(var\(--landing-curtain/);
-    expect(css).toContain("will-change: opacity, transform");
+    // 전체화면 영상 레이어에 will-change를 상시 걸지 않는다 — GPU 층을 상시 점유한다
+    expect(css).not.toMatch(/\.landing-terminal-hero-media\s*\{[^}]*will-change\s*:/);
   });
 
   it("스크롤 텍스트 필 — '극단적인 팩트주의' 선언문이 어두운 회색(0.25)에서 흰색(1.0)으로 한 구절씩 켜진다", () => {

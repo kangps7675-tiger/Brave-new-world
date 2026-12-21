@@ -19,6 +19,7 @@ import {
   groundFacilityHeightExpression,
   groundFacilityOpacityExpression,
   groundFacilitySelectedFilter,
+  GROUND_FACILITY_EXTRUSION_MIN_ZOOM,
   GROUND_FACILITY_MAX_ZOOM,
   GROUND_FACILITY_MIN_ZOOM,
   GROUND_STRATEGIC_NUCLEAR_OUTLINE,
@@ -104,7 +105,7 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
           <LooseLayer
             id={GROUND_FACILITY_LAYER_ID}
             type="fill-extrusion"
-            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            minzoom={GROUND_FACILITY_EXTRUSION_MIN_ZOOM}
             maxzoom={GROUND_FACILITY_MAX_ZOOM}
             paint={{
               "fill-extrusion-color": groundFacilityColorExpression(),
@@ -114,6 +115,7 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
               "fill-extrusion-vertical-gradient": true,
             }}
           />
+          {/* 선택한 시설은 저배율에서도 즉시 3D 블록으로 되짚어 준다 */}
           <LooseLayer
             id={GROUND_FACILITY_SELECTED_LAYER_ID}
             type="fill-extrusion"
@@ -131,7 +133,7 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
           <LooseLayer
             id="ground-facility-strategic-outline"
             type="line"
-            minzoom={GROUND_FACILITY_MIN_ZOOM}
+            minzoom={GROUND_FACILITY_EXTRUSION_MIN_ZOOM}
             maxzoom={GROUND_FACILITY_MAX_ZOOM}
             filter={["==", ["get", "strategic"], 1]}
             paint={{
@@ -160,7 +162,7 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
                 hasSelection ? 0.42 : 0.5,
                 hasSelection ? 0.08 : 0.24,
               ],
-              "line-blur": ["interpolate", ["linear"], ["zoom"], 6.5, 0.8, 16, 1.8],
+              // line-blur는 매 프레임 GPU 블러 패스를 하나 더 쓴다 — 넓은 반투명 선으로 발광을 대신한다
             }}
           />
           <LooseLayer
@@ -213,7 +215,6 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
               "line-color": ["get", "color"],
               "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 3, 12, 7, 16, 12],
               "line-opacity": 0.55,
-              "line-blur": 1.6,
             }}
           />
           <LooseLayer
@@ -270,7 +271,6 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
               "line-color": GROUND_OSM_AXIS_COLOR_EXPRESSION,
               "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 2.2, 10, 3.6, 14, 5.6, 18, 8.5],
               "line-opacity": 0.24,
-              "line-blur": 1.4,
             }}
           />
           {/* 실선 코어 — 전력·배관·통신 */}
