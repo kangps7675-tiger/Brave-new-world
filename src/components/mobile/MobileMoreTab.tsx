@@ -40,6 +40,8 @@ const KIND_EN: Record<string, string> = {
   factsheet: "Fact sheet",
   readout: "Readout",
   statement: "Statement",
+  report: "Report",
+  briefing: "Briefing",
 };
 
 function day(publishedAt: string | null): string {

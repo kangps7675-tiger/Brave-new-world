@@ -87,6 +87,8 @@ const KIND_EN: Record<string, string> = {
   statement: "Statement",
   "press-release": "Press release",
   remarks: "Remarks",
+  report: "Report",
+  briefing: "Briefing",
 };
 
 export function briefKindLabel(kind: string, en: boolean): string {

@@ -12,7 +12,8 @@
  */
 
 import type { IngestEnv } from "./env";
-import { candidatesOfBody, rowsFromOfficialFeed, officialFeedSources, type OfficialDocFeedWriteRow } from "../../../src/lib/officialDocs/ingestRows";
+import { candidatesOfBody, congressBillSource, rowsFromOfficialFeed, officialFeedSources, type OfficialDocFeedWriteRow } from "../../../src/lib/officialDocs/ingestRows";
+import { congressApiRequestUrl } from "../../../src/lib/officialDocs/congressBills";
 import { japanMofaDetailDate } from "../../../src/lib/officialDocs/listPages";
 import { translateDoc, type Translator } from "../../../src/lib/officialDocs/translate";
 import { translateWithProviders } from "../../../src/lib/translateProviders";
@@ -378,19 +379,27 @@ export async function fetchAndUpsertOfficialDocs(env: IngestEnv): Promise<{
   let feedsOk = 0;
   let feedsFailed = 0;
 
+  // 의회 법안 API는 열쇠가 있을 때만 수집원에 넣는다(없으면 조용히 건너뛴다 — 오류로 세지 않는다)
+  const congressKey = vars.CONGRESS_API_KEY?.trim();
+  const sources = officialFeedSources();
+  if (congressKey) sources.push(congressBillSource());
+
   const results = await Promise.allSettled(
-    officialFeedSources().map(async (source) => {
+    sources.map(async (source) => {
       try {
-        const res = await fetch(source.url, {
-          headers: { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*", "User-Agent": UA },
+        // 열쇠가 붙은 주소는 로그·오류에 남기지 않는다
+        const requestUrl = source.format === "congress-bill" ? congressApiRequestUrl(source.url, congressKey) : source.url;
+        if (!requestUrl) throw new Error("CONGRESS_API_KEY 없음");
+        const res = await fetch(requestUrl, {
+          headers: { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, */*", "User-Agent": UA },
           redirect: "follow",
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = await res.text();
         const rows = await rowsFromOfficialFeed(body, source);
         // 구조가 바뀌거나 막힌 응답(로그인·확인창 HTML)이면 읽는 함수가 한 건도 못 읽는다. 필터 전 0건을 실패로 남겨 조용히 죽지 않게 한다.
-        // 연방관보 주제 검색은 새 문서가 정말 0건일 수 있어서 제외한다.
-        if (source.format !== "federal-register" && candidatesOfBody(body, source).length === 0) {
+        // 연방관보 주제 검색과 의회 법안 목록은 새 문서가 정말 0건일 수 있어서 제외한다.
+        if (source.format !== "federal-register" && source.format !== "congress-bill" && candidatesOfBody(body, source).length === 0) {
           throw new Error("읽힌 항목 0건 — 구조가 바뀌었거나 막힌 응답");
         }
         await recordPoll(env.DB, source.label, true, rows.length, null).catch(() => undefined);

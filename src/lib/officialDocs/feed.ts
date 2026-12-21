@@ -19,10 +19,12 @@ export type DocCandidate = {
 };
 
 function tag(block: string, name: string): string {
-  const m =
+  const raw =
     block.match(new RegExp(`<${name}[^>]*><!\\[CDATA\\[([\\s\\S]*?)\\]\\]><\\/${name}>`, "i")) ||
     block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)<\\/${name}>`, "i"));
-  return m ? decodeHtmlEntities(m[1]).trim() : "";
+  if (!raw) return "";
+  // CDATA 앞뒤에 줄바꿈·공백이 있으면 첫 정규식이 못 잡고 원문 안에 CDATA 껍데기가 남는다(국회예산정책처 피드)
+  return decodeHtmlEntities(raw[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")).trim();
 }
 
 function linkOf(block: string): string {

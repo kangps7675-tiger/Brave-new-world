@@ -209,6 +209,8 @@ const KIND_LABEL: Record<string, { ko: string; en: string }> = {
   remarks: { ko: "발언", en: "remarks" },
   treaty: { ko: "조약", en: "treaty" },
   gazette: { ko: "관보", en: "gazette" },
+  report: { ko: "보고서", en: "report" },
+  briefing: { ko: "조사 브리핑", en: "briefing" },
 };
 
 function kindLabel(kind: string, lang: NarrativeLang): string {
