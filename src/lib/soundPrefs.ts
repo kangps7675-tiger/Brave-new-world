@@ -1,6 +1,8 @@
 /** localStorage key — useSoundStream / 주의 창 / 음소거 토글 공유 */
 export const SOUND_PREF_KEY = "cv-sound-enabled";
 
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+
 /** 같은 탭 내 여러 훅 인스턴스 동기화 */
 export const CV_SOUND_PREF_EVENT = "cv-sound-pref";
 
@@ -17,6 +19,8 @@ export const DEFAULT_SOUND_ENABLED = true;
 
 export function readSoundEnabled(): boolean {
   if (typeof window === "undefined") return DEFAULT_SOUND_ENABLED;
+  // 모바일(Compact <=768 · 터치 모바일 · 모바일 UA · 네이티브)에서는 소리를 100% 막는다(2026-12-21)
+  if (isMobileAudioBlocked()) return false;
   try {
     const raw = localStorage.getItem(SOUND_PREF_KEY);
     if (raw === null) return DEFAULT_SOUND_ENABLED;
@@ -42,12 +46,14 @@ export function hasSoundChoice(): boolean {
 
 export function writeSoundEnabled(next: boolean): void {
   if (typeof window === "undefined") return;
+  // 모바일에서는 켜기 요청도 무음으로 접는다 — UI 음소거 상태가 언제나 꺼짐과 같다
+  const allowed = next && !isMobileAudioBlocked();
   try {
-    localStorage.setItem(SOUND_PREF_KEY, next ? "1" : "0");
+    localStorage.setItem(SOUND_PREF_KEY, allowed ? "1" : "0");
   } catch {
     /* ignore */
   }
   window.dispatchEvent(
-    new CustomEvent(CV_SOUND_PREF_EVENT, { detail: { enabled: next } }),
+    new CustomEvent(CV_SOUND_PREF_EVENT, { detail: { enabled: allowed } }),
   );
 }

@@ -12,6 +12,7 @@ import { LanguagePickButtons } from "@/components/LanguagePickButtons";
 import { brandName } from "@/lib/brand";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import { holdLandingSound } from "@/lib/landingSoundGate";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { zc } from "@/lib/uiStack";
 import { useDialog } from "@/hooks/useDialog";
@@ -508,6 +509,11 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
   const [videoSoundOn, setVideoSoundOn] = useState(false);
+  /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
+  const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
+  useEffect(() => {
+    setMobileAudioMuted(isMobileAudioBlocked());
+  }, []);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
@@ -543,6 +549,11 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   }, []);
 
   const toggleVideoSound = useCallback(() => {
+    // 모바일에서는 랜딩 배경 음악을 켤 수 없다(2026-12-21)
+    if (isMobileAudioBlocked()) {
+      setVideoSoundOn(false);
+      return;
+    }
     const next = !videoSoundOn;
     setVideoSoundOn(next);
     const audio = getLoopAudio();
@@ -723,13 +734,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 <button
                   type="button"
                   onClick={toggleVideoSound}
-                  aria-pressed={videoSoundOn}
-                  aria-label={videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
+                  aria-pressed={videoSoundOn && !mobileAudioMuted}
+                  aria-label={mobileAudioMuted ? "모바일에서는 영상 소리가 재생되지 않습니다" : videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
+                  disabled={mobileAudioMuted}
+                  data-video-sound-mobile-blocked={mobileAudioMuted ? "1" : undefined}
                   className="inline-flex items-center gap-1.5 border border-white/15 bg-black/45 px-2.5 py-2 text-meta text-white/70 transition hover:border-amber-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
                   data-landing-video-sound-toggle
-                  data-video-sound-state={videoSoundOn ? "on" : "muted"}
+                  data-video-sound-state={videoSoundOn && !mobileAudioMuted ? "on" : "muted"}
                 >
-                  <SpeakerIcon muted={!videoSoundOn} />
+                  <SpeakerIcon muted={!videoSoundOn || mobileAudioMuted} />
                   영상 소리
                 </button>
               </div>

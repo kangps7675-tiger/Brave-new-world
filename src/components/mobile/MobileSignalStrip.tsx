@@ -36,16 +36,15 @@ import {
   CAPEX_REFERENCE_VISIBLE_MAX,
 } from "@/lib/capexContext";
 import { tickerDisplayName } from "@/lib/stockTickers";
-import { formatBaselineMultiple } from "@/lib/signalBaseline";
-import { physicalMovesFromItems, type PhysicalMoveRow } from "@/lib/liveDesk/signalBoard";
+import { MT } from "@/components/mobile/mobileTerminal";
 
-const PAPER = "#F5EFE4";
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const WARM = "#8A5A12";
-const WARN = "#B03A2E";
+const PAPER = MT.bg;
+const INK = MT.text;
+const BODY = MT.text2;
+const MUTED = MT.text3;
+const RULE = MT.line;
+const WARM = MT.amber;
+const WARN = MT.down;
 
 /** A4 원문 창에 세울 1등급 공식 원문 수 — 폰에서 이전·다음으로 넘겨 보기 좋은 만큼 */
 export const MOBILE_A4_RECORDS_LIMIT = 12;
@@ -73,8 +72,6 @@ export type MobileSignalStripViewProps = {
   power: PowerGridFeedState;
   bgp: BgpRoutingFeedState;
   capex: readonly MobileCapexSignal[];
-  /** 물리 이상치 — 평시 대비 배수 ×N.N 상위. 없으면 그 줄을 그리지 않는다 */
-  physical?: readonly PhysicalMoveRow[];
   onOpenA4: () => void;
   onOpenSheet: (kind: MobileSignalSheetKind) => void;
   onOpenCase: (id: string) => void;
@@ -99,7 +96,6 @@ export function MobileSignalStripView({
   power,
   bgp,
   capex,
-  physical = [],
   onOpenA4,
   onOpenSheet,
   onOpenCase,
@@ -117,8 +113,7 @@ export function MobileSignalStripView({
    */
   const [expanded, setExpanded] = useState(false);
   const presentKeys: string[] = [];
-  // 핵심 시그널·배수는 기사 피드보다 먼저 스캔되도록 앞에 둔다
-  if (physical.length > 0) presentKeys.push("physical");
+  // 물리 이상치(×N.N)는 바로 위 실시간 시그널 스캔이 보여 주므로 여기서는 겹쳐 찍지 않는다(2026-12-21)
   if (tier1.length > 0) presentKeys.push("a4");
   if (energyLine) presentKeys.push("energy");
   if (bgpLine) presentKeys.push("bgp");
@@ -130,38 +125,12 @@ export function MobileSignalStripView({
     presentKeys.indexOf(key) < shownCount ? "flex" : "none";
 
   const rowButton =
-    "flex w-full items-baseline gap-2 border-t px-3 py-1.5 text-left transition-colors active:bg-[#EDE4D2] motion-reduce:transition-none";
+    "flex w-full items-baseline gap-2 border-t px-3 py-1.5 text-left transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none";
+  const warnWash = "rgba(239,68,68,0.14)";
+  const amberWash = "rgba(245,158,11,0.14)";
 
   return (
     <div data-mobile-signal-rows>
-      {physical.length > 0 ? (
-        <ul className="border-t" style={{ borderColor: RULE, display: rowDisplay("physical") }} data-mobile-signal-physical-list>
-          {physical.slice(0, 2).map((row) => (
-            <li key={row.id}>
-              <button
-                type="button"
-                onClick={() => onOpenCase(row.id)}
-                className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left active:bg-[#EDE4D2] motion-reduce:transition-none"
-                data-mobile-signal="physical"
-              >
-                <span
-                  className="shrink-0 rounded-sm px-1 font-mono text-micro font-bold tabular-nums"
-                  style={{ background: "#FBEAE7", color: WARN }}
-                  data-mobile-signal-multiple
-                >
-                  {formatBaselineMultiple(row.multiple)}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-micro font-semibold" style={{ color: INK }}>
-                  {row.title}
-                </span>
-                <span className="shrink-0 text-micro" style={{ color: MUTED }} aria-hidden>
-                  →
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {tier1.length > 0 ? (
         <button
           type="button"
@@ -217,8 +186,8 @@ export function MobileSignalStripView({
               </span>
               {powerAlerts > 0 ? (
                 <span
-                  className="shrink-0 rounded-sm px-1 font-mono text-micro font-bold"
-                  style={{ background: "#FBEAE7", color: WARN }}
+                  className="shrink-0 rounded-[2px] border px-1 font-mono text-micro font-bold"
+                  style={{ background: warnWash, borderColor: "rgba(239,68,68,0.55)", color: WARN }}
                   data-mobile-signal-alert="power"
                 >
                   {en ? `Alert ${powerAlerts}` : `경보 ${powerAlerts}`}
@@ -338,15 +307,15 @@ export function MobileSignalStripView({
               <button
                 type="button"
                 onClick={() => onOpenCase(signal.id)}
-                className="flex w-full items-start gap-2 px-3 py-1.5 text-left active:bg-[#EDE4D2] motion-reduce:transition-none"
+                className="flex w-full items-start gap-2 px-3 py-1.5 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
                 data-mobile-signal="capex"
                 data-mobile-capex-kind={signal.kind}
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-1.5 text-micro">
                     <span
-                      className="shrink-0 rounded-sm px-1 font-mono text-micro font-bold"
-                      style={{ background: "#FBF0D8", color: WARM }}
+                      className="shrink-0 rounded-[2px] border px-1 font-mono text-micro font-bold"
+                      style={{ background: amberWash, borderColor: "rgba(245,158,11,0.55)", color: WARM }}
                     >
                       {en ? "Capex" : "국책 투자"} · {signal.kindLabel}
                     </span>
@@ -562,7 +531,6 @@ export function MobileSignalStrip({ en, lang, items, onOpenCase }: MobileSignalS
     [records],
   );
   const capex = useMemo(() => selectMobileCapexSignals(items, en, 2), [items, en]);
-  const physical = useMemo(() => physicalMovesFromItems(items, 2), [items]);
 
   if (!ready) return null;
 
@@ -573,7 +541,7 @@ export function MobileSignalStrip({ en, lang, items, onOpenCase }: MobileSignalS
       aria-label={en ? "Core signals" : "핵심 신호"}
       data-mobile-signal-strip
     >
-      <h2 className="px-3 pb-0.5 pt-1.5 text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+      <h2 className="px-3 pb-0.5 pt-1.5 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: WARM }}>
         {en ? "Core signals" : "핵심 신호"}
       </h2>
       <MobileSignalStripView
@@ -583,7 +551,6 @@ export function MobileSignalStrip({ en, lang, items, onOpenCase }: MobileSignalS
         power={power}
         bgp={bgp}
         capex={capex}
-        physical={physical}
         onOpenA4={() => setA4Open(true)}
         onOpenSheet={(kind) => setSheet(kind)}
         onOpenCase={onOpenCase}

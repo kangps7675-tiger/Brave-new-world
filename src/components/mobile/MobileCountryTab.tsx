@@ -12,13 +12,15 @@ import {
   type LearningLang,
 } from "./mobileCountryLearning";
 
-const PAPER = "#F5EFE4";
-const CARD = "#FBF6EA";
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const ALERT = "#8E2A20";
+import { MT } from "@/components/mobile/mobileTerminal";
+
+const PAPER = MT.bg;
+const CARD = MT.panel;
+const INK = MT.text;
+const BODY = MT.text2;
+const MUTED = MT.text3;
+const RULE = MT.line;
+const ALERT = MT.down;
 
 /** 영어 화면에서 쓰는 전선 이름 — 브리핑 데이터의 전선 이름은 한국어다 */
 const SECTION_LABEL_EN: Record<string, string> = {
@@ -170,24 +172,24 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
   ) as string[];
 
   return (
-    <div className="h-full overflow-y-auto px-3 pb-4 pt-2.5" data-mobile-country-tab>
-      <div className="flex items-baseline gap-2">
-        <p className="text-micro" style={{ color: MUTED }}>
+    <div className="h-full overflow-y-auto overscroll-contain px-3 pb-4 pt-2.5" data-mobile-country-tab>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 truncate font-mono text-micro tabular-nums" style={{ color: MUTED }}>
           {t.refreshed(data.fetchedAt ? clock(data.fetchedAt) : null, data.loading)}
         </p>
         <button
           type="button"
           onClick={data.refresh}
           disabled={data.loading}
-          className="tap-target ml-auto shrink-0 rounded-sm border px-2 py-0.5 text-micro font-semibold"
-          style={{ borderColor: RULE, color: INK }}
+          className="tap-target ml-auto flex shrink-0 items-center rounded-[2px] border px-2 font-mono text-micro font-semibold active:bg-cv-termLine/40 disabled:opacity-50 motion-reduce:transition-none"
+          style={{ borderColor: RULE, background: MT.panel, color: INK }}
         >
           {t.refresh}
         </button>
       </div>
 
       {en ? (
-        <p className="mt-2 rounded-sm border px-2 py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
+        <p className="mt-2 rounded-[2px] border px-2 py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, background: MT.panel, color: MUTED }}>
           {t.englishNote}
         </p>
       ) : null}
@@ -205,7 +207,7 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
           const figures = lesson ? learningFigures(lesson, lang) : [];
           return (
             <li key={r.id} data-mobile-country-lesson={r.id}>
-              <div className="rounded-sm border px-3 py-2" style={{ borderColor: RULE, background: CARD, color: INK }}>
+              <div className="rounded-[2px] border px-3 py-2" style={{ borderColor: RULE, background: CARD, color: INK }}>
                 <div className="flex items-start gap-2">
                   <span className="mt-0.5 font-mono text-micro tabular-nums" style={{ color: MUTED }}>
                     {String(i + 1).padStart(2, "0")}
@@ -219,14 +221,14 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
                 </div>
 
                 {r.line ? (
-                  <p className="mt-1.5 line-clamp-3 font-parchment text-meta leading-relaxed" style={{ color: BODY }}>
+                  <p className="mt-1.5 line-clamp-3 text-meta leading-relaxed" style={{ color: BODY }}>
                     {r.line}
                   </p>
                 ) : null}
 
                 {lesson ? (
                   <p className="mt-1.5 text-micro leading-relaxed" style={{ color: MUTED }}>
-                    <span aria-hidden style={{ color: INK }}>
+                    <span aria-hidden style={{ color: MT.amber }}>
                       ▸{" "}
                     </span>
                     {lesson.copy[lang].line}
@@ -238,8 +240,8 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
                   onClick={() => setOpen((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
                   aria-expanded={expanded}
                   aria-controls={panelId}
-                  className="mt-1.5 flex w-full items-center gap-1 text-micro font-semibold"
-                  style={{ color: INK }}
+                  className="mt-1 flex min-h-[44px] w-full items-center gap-1 border-t text-micro font-semibold active:bg-cv-termLine/40 motion-reduce:transition-none"
+                  style={{ color: MT.amber, borderColor: RULE }}
                 >
                   <span aria-hidden>{expanded ? "▴" : "▾"}</span>
                   {expanded ? t.collapse : t.expand}
@@ -248,26 +250,26 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
                 {expanded && lesson ? (
                   <div id={panelId} className="mt-1.5 space-y-2 border-t pt-2" style={{ borderColor: RULE }}>
                     <section>
-                      <h4 className="text-micro font-bold" style={{ color: INK }}>
+                      <h4 className="font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: MT.text3 }}>
                         {t.whatTitle}
                       </h4>
-                      <p className="mt-0.5 font-parchment text-meta leading-relaxed" style={{ color: BODY }}>
+                      <p className="mt-0.5 text-meta leading-relaxed" style={{ color: BODY }}>
                         {lesson.copy[lang].what}
                       </p>
                     </section>
 
                     <section>
-                      <h4 className="text-micro font-bold" style={{ color: INK }}>
+                      <h4 className="font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: MT.text3 }}>
                         {t.whyTitle}
                       </h4>
-                      <p className="mt-0.5 font-parchment text-meta leading-relaxed" style={{ color: BODY }}>
+                      <p className="mt-0.5 text-meta leading-relaxed" style={{ color: BODY }}>
                         {lesson.copy[lang].why}
                       </p>
                     </section>
 
                     {lesson.terms.length ? (
                       <section>
-                        <h4 className="text-micro font-bold" style={{ color: INK }}>
+                        <h4 className="font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: MT.text3 }}>
                           {t.termsTitle}
                         </h4>
                         <dl className="mt-0.5 space-y-1">
@@ -287,12 +289,12 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
 
                     {figures.length ? (
                       <section data-mobile-country-figures={r.id}>
-                        <h4 className="text-micro font-bold" style={{ color: INK }}>
+                        <h4 className="font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: MT.text3 }}>
                           {t.figuresTitle}
                         </h4>
                         <ul className="mt-0.5 space-y-1">
                           {figures.map((f) => (
-                            <li key={f.id} className="rounded-sm border px-2 py-1" style={{ borderColor: RULE, background: PAPER }}>
+                            <li key={f.id} className="rounded-[2px] border px-2 py-1" style={{ borderColor: RULE, background: PAPER }}>
                               <p className="font-mono text-micro font-semibold leading-snug tabular-nums" style={{ color: INK }}>
                                 {f.text}
                               </p>
@@ -308,7 +310,7 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
 
                     {r.gain && r.risk ? (
                       <section>
-                        <h4 className="text-micro font-bold" style={{ color: INK }}>
+                        <h4 className="font-mono text-micro font-bold uppercase tracking-[0.12em]" style={{ color: MT.text3 }}>
                           {t.judgeTitle}
                         </h4>
                         <p className="mt-0.5 text-micro leading-relaxed" style={{ color: BODY }}>
@@ -324,8 +326,8 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
                     ) : null}
 
                     <p
-                      className="rounded-sm border px-2 py-1 text-micro leading-relaxed"
-                      style={{ borderColor: RULE, color: BODY }}
+                      className="rounded-[2px] border px-2 py-1 text-micro leading-relaxed"
+                      style={{ borderColor: RULE, background: MT.bg, color: BODY }}
                       data-mobile-country-point={r.id}
                     >
                       <span className="font-semibold" style={{ color: INK }}>
@@ -336,7 +338,7 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
 
                     <Link
                       href={`/korea#${r.id}`}
-                      className="flex items-center justify-between rounded-sm border px-2 py-1 text-micro font-semibold"
+                      className="flex min-h-[44px] items-center justify-between rounded-[2px] border px-2 text-micro font-semibold active:bg-cv-termLine/40 motion-reduce:transition-none"
                       style={{ borderColor: RULE, color: INK }}
                     >
                       <span>{t.openBrief}</span>
@@ -352,8 +354,8 @@ export function MobileCountryTab({ en }: MobileCountryTabProps) {
 
       <Link
         href="/korea"
-        className="mt-3 flex items-center justify-between rounded-sm border-2 px-3 py-2.5 text-caption font-bold"
-        style={{ borderColor: INK, background: PAPER, color: INK }}
+        className="mt-3 flex min-h-[44px] items-center justify-between rounded-[2px] border px-3 py-2.5 text-caption font-bold active:bg-cv-termLine/40 motion-reduce:transition-none"
+        style={{ borderColor: "rgba(245,158,11,0.65)", background: MT.amberWash, color: MT.amber }}
         data-mobile-country-full
       >
         <span>{t.full}</span>

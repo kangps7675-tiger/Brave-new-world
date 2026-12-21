@@ -25,10 +25,12 @@ import {
   verdictAccuracyVerdictLine,
 } from "@/lib/verdictAccuracy";
 
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
+import { MT } from "@/components/mobile/mobileTerminal";
+
+const INK = MT.text;
+const BODY = MT.text2;
+const MUTED = MT.text3;
+const RULE = MT.line;
 
 /** 문서 종류 이름 — 영어 화면에서만 쓴다 */
 const KIND_EN: Record<string, string> = {
@@ -49,7 +51,7 @@ function day(publishedAt: string | null): string {
 /** 접이식 구획의 화살표 — 열림 상태는 <details open>을 CSS group-open으로 따라간다 */
 function FoldHint({ en }: { en: boolean }) {
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-1 text-micro font-semibold" style={{ color: INK }}>
+    <span className="ml-auto flex shrink-0 items-center gap-1 font-mono text-micro font-semibold" style={{ color: MT.text3 }}>
       <span className="group-open:hidden">{en ? "Open" : "펼치기"}</span>
       <span className="hidden group-open:inline">{en ? "Close" : "접기"}</span>
       <span aria-hidden className="inline-block transition-transform group-open:rotate-180 motion-reduce:transition-none">
@@ -59,13 +61,15 @@ function FoldHint({ en }: { en: boolean }) {
   );
 }
 
-export type MobileMoreSub = "markets" | "war" | `doc:${string}`;
+export type MobileMoreSub = "markets" | "war" | "deep-report" | "country" | `doc:${string}`;
 
 export type MobileMoreTabProps = {
   en: boolean;
   /** 새로 올라온 공식 문서·성명 */
   docs: readonly PolledDoc[];
   onOpenSub: (sub: MobileMoreSub) => void;
+  /** 증시 탭으로 바로 올린다(2026-12-21 하단 탭에 증시가 생겼다). 없으면 예전처럼 하위 화면으로 연다 */
+  onOpenMarkets?: () => void;
   /** 언어 전환 — 지금 언어의 반대 */
   onLanguageToggle: () => void;
   /** 전선 상황판(헌법·가닥·시나리오)을 열 수 있는지 */
@@ -104,12 +108,13 @@ function RowButton({
           {right}
         </span>
       ) : null}
-      <span aria-hidden className="shrink-0 text-caption" style={{ color: MUTED }}>
+      <span aria-hidden className="shrink-0 text-caption" style={{ color: MT.amber }}>
         →
       </span>
     </>
   );
-  const cls = "flex min-h-[44px] w-full items-center gap-2 px-3 py-2.5 text-left";
+  const cls =
+    "flex min-h-[44px] w-full items-center gap-2 px-3 py-2.5 text-left transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none";
   if (href) {
     return (
       <Link href={href} className={cls} style={{ color: INK }}>
@@ -224,6 +229,7 @@ export function MobileMoreTab({
   en,
   docs,
   onOpenSub,
+  onOpenMarkets,
   onLanguageToggle,
   hasWarFlows,
   onOpenCrinkWatch,
@@ -269,7 +275,7 @@ export function MobileMoreTab({
       data-mobile-more-tab
     >
       <section data-mobile-more-menu>
-        <h2 className="px-3 pb-1 pt-2.5 text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+        <h2 className="px-3 pb-1 pt-2.5 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MT.amber }}>
           {en ? "Inside the app" : "앱 안에서"}
         </h2>
         <ul className="divide-y border-y" style={{ borderColor: RULE }}>
@@ -282,11 +288,18 @@ export function MobileMoreTab({
               />
             </li>
           ) : null}
+          <li data-mobile-country-link>
+            <RowButton
+              title={en ? "Korea outlook" : "내 나라 · 한국 시사점"}
+              note={en ? "What events change for Korea — rates, freight, security" : "사건이 한국에 무엇을 바꾸는지 — 환율·물류·안보"}
+              onClick={() => onOpenSub("country")}
+            />
+          </li>
           <li>
             <RowButton
               title={en ? "Markets and logistics" : "증시·물류"}
               note={en ? "Prediction markets, M2, liquidity, Treasury auctions, macro desk" : "예측시장·M2 유동성·국채 입찰·매크로 데스크"}
-              onClick={() => onOpenSub("markets")}
+              onClick={() => (onOpenMarkets ? onOpenMarkets() : onOpenSub("markets"))}
             />
           </li>
           {hasWarFlows ? (
@@ -298,11 +311,18 @@ export function MobileMoreTab({
               />
             </li>
           ) : null}
+          <li data-mobile-deep-report-link>
+            <RowButton
+              title={en ? "Deep report" : "심층 보고서"}
+              note={en ? "One matter read slowly: conclusions, gaps, the original PDFs" : "한 사안을 결론·미확인·원문 PDF 순서로 천천히 읽기"}
+              onClick={() => onOpenSub("deep-report")}
+            />
+          </li>
         </ul>
       </section>
 
       <section className="mt-2">
-        <h2 className="px-3 pb-1 text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+        <h2 className="px-3 pb-1 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MT.amber }}>
           {en ? "Other screens" : "다른 화면"}
         </h2>
         <ul className="divide-y border-y" style={{ borderColor: RULE }}>
@@ -326,7 +346,7 @@ export function MobileMoreTab({
       </section>
 
       <section className="mt-2">
-        <h2 className="px-3 pb-1 text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+        <h2 className="px-3 pb-1 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MT.amber }}>
           {en ? "Settings" : "설정"}
         </h2>
         <ul className="divide-y border-y" style={{ borderColor: RULE }}>
@@ -383,8 +403,8 @@ export function MobileMoreTab({
               onChange={(e) => setDocQuery(e.target.value)}
               placeholder={en ? "Search documents" : "문서 찾기"}
               aria-label={en ? "Search documents" : "문서 찾기"}
-              className="w-full rounded-sm border px-2 py-1.5 text-meta"
-              style={{ borderColor: RULE, background: "#FBF6EA", color: INK }}
+              className="w-full rounded-[2px] border px-2 py-1.5 text-meta placeholder:text-slate-500"
+              style={{ borderColor: RULE, background: MT.bg, color: INK }}
             />
           </div>
         ) : null}
@@ -406,13 +426,13 @@ export function MobileMoreTab({
                   <button
                     type="button"
                     onClick={() => onOpenSub(`doc:${d.id}`)}
-                    className="block w-full px-3 py-2.5 text-left"
+                    className="block w-full px-3 py-2.5 text-left transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none"
                     data-mobile-more-doc={d.id}
                   >
                     <span className="block text-caption font-semibold leading-snug" style={{ color: INK }}>
                       <span className="line-clamp-2">{t.title}</span>
                     </span>
-                    <span className="mt-0.5 block font-parchment text-micro leading-relaxed" style={{ color: BODY }}>
+                    <span className="mt-0.5 block text-micro leading-relaxed" style={{ color: BODY }}>
                       <span className="line-clamp-2">{t.summary || (en ? "Summary not ready" : "요약 준비 중")}</span>
                     </span>
                     <span className="mt-1 flex items-center gap-1.5 text-micro" style={{ color: MUTED }}>
@@ -421,7 +441,7 @@ export function MobileMoreTab({
                       <span className="shrink-0">{kind}</span>
                       <span aria-hidden>·</span>
                       <span className="shrink-0 tabular-nums">{day(d.publishedAt)}</span>
-                      <span className="ml-auto shrink-0 font-semibold" style={{ color: INK }}>
+                      <span className="ml-auto shrink-0 font-semibold" style={{ color: MT.amber }}>
                         {en ? "Read →" : "원문 보기 →"}
                       </span>
                     </span>

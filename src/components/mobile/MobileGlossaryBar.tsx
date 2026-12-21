@@ -7,11 +7,12 @@ import {
 } from "@/lib/mobileApp/glossary";
 import { MobileGlossaryChip } from "@/components/mobile/MobileGlossaryChip";
 import { MobileGlossaryCard } from "@/components/mobile/MobileGlossaryText";
+import { MT } from "@/components/mobile/mobileTerminal";
 
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
+const INK = MT.text;
+const BODY = MT.text2;
+const MUTED = MT.text3;
+const RULE = MT.line;
 
 export type MobileGlossaryBarProps = {
   en: boolean;
@@ -32,7 +33,7 @@ export function MobileGlossaryBar({ en, ids = FEATURED_GLOSSARY_IDS, onOpenAll }
   return (
     <div className="px-3 pb-3 pt-2.5" data-mobile-glossary-bar>
       <div className="flex items-baseline gap-2">
-        <h2 className="text-micro font-bold uppercase tracking-wider" style={{ color: MUTED }}>
+        <h2 className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MT.amber }}>
           {en ? "Quick glossary" : "지정학 용어 빠른 사전"}
         </h2>
         <span className="text-micro tabular-nums" style={{ color: MUTED }}>
@@ -67,7 +68,7 @@ export function MobileGlossaryBar({ en, ids = FEATURED_GLOSSARY_IDS, onOpenAll }
         type="button"
         onClick={onOpenAll}
         data-mobile-glossary-open-all
-        className="mt-2 flex min-h-[2rem] w-full items-center justify-center gap-1 rounded-sm border py-1.5 text-micro font-semibold"
+        className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-1 rounded-[2px] border text-micro font-semibold active:bg-cv-termLine/40 motion-reduce:transition-none"
         style={{ borderColor: RULE, color: INK }}
       >
         {en ? `All ${GLOSSARY_TERMS.length} terms` : `용어 ${GLOSSARY_TERMS.length}개 모두 보기`}

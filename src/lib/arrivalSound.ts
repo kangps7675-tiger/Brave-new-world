@@ -23,6 +23,7 @@ import { strikeAlertVoice, type AlertSoundFamily, type AlertSoundGrade } from "@
 import { playMilitaryAlarm, preloadMilitaryAlarm } from "@/lib/militaryAlarmSound";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 export type ArrivalNote = {
   /** Hz */
@@ -63,7 +64,7 @@ const WAKE_EVENTS = ["pointerdown", "keydown", "touchstart"] as const;
  * 부른 쪽이 돌려받은 함수로 정리한다.
  */
 export function armArrivalAudioWake(): () => void {
-  if (typeof window === "undefined") return () => undefined;
+  if (typeof window === "undefined" || isMobileAudioBlocked()) return () => undefined;
   const stop = () => {
     for (const name of WAKE_EVENTS) window.removeEventListener(name, wake);
   };
@@ -108,6 +109,8 @@ export function resetArrivalSound(): void {
 
 /** 사용자 제스처 안에서 잠긴 AudioContext를 깨워 둔다 — 첫 도착음이 조용히 지나가지 않게 */
 export function primeArrivalAudio(): void {
+  // 모바일에서는 AudioContext를 아예 만들지 않는다(2026-12-21)
+  if (isMobileAudioBlocked()) return;
   // 지정학 Flash 군용 비상경보 음원도 미리 받아 둔다 — 경보 순간 모스와 어긋나지 않게
   preloadMilitaryAlarm();
   const Ctor = audioContextCtor();
@@ -154,6 +157,8 @@ function canSound(): boolean {
   // 소리는 "모션 줄이기"의 대상이 아니다(2026-12-19) — 번짐·펄스 같은 움직임만 줄이고,
   // "알림이 왔다"는 소리는 음소거를 누르지 않은 한 낸다. 예전에는 OS의 모션 줄이기가 켜져
   // 있으면 도착 알림음이 통째로 꺼져 Flash 알림이 조용했다.
+  // 모바일은 어떤 선호와도 상관없이 조용하다(2026-12-21).
+  if (isMobileAudioBlocked()) return false;
   return !isLandingSoundSuspended() && readSoundEnabled();
 }
 
@@ -220,6 +225,7 @@ export function playArrivalVoice(
   family: AlertSoundFamily,
   options: { grade?: AlertSoundGrade; nowMs?: number; alertId?: string | null } = {},
 ): boolean {
+  if (isMobileAudioBlocked()) return false;
   const nowMs = options.nowMs ?? Date.now();
   if (options.alertId && voicedAlertIds.has(options.alertId)) return true;
   if (!canSound()) return false;

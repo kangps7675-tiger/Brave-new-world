@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { MobileCardPhoto as CardPhoto } from "@/lib/mobileFeed/cardPhoto";
 
-const PAPER_WARM = "#E9DFCC";
+const PHOTO_SURFACE = "#0f172a";
 
 /**
  * 사건 카드 맨 위의 사진 한 장 — 기사 사진이거나 원 게시물 사진.
@@ -47,8 +47,8 @@ export function MobileCardPhoto({
 
   return (
     <span
-      className={`relative block w-full overflow-hidden bg-[#E9DFCC] ${className}`}
-      style={{ aspectRatio: ratio === "wide" ? "16 / 9" : "16 / 7", background: PAPER_WARM }}
+      className={`relative block w-full overflow-hidden ${className}`}
+      style={{ aspectRatio: ratio === "wide" ? "16 / 9" : "16 / 7", background: PHOTO_SURFACE }}
       data-mobile-card-photo={photo.kind}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,9 +64,9 @@ export function MobileCardPhoto({
       />
       <span
         className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-2 pb-1 pt-4"
-        style={{ background: "linear-gradient(to top, rgba(10,12,16,0.72), rgba(10,12,16,0))" }}
+        style={{ background: "linear-gradient(to top, rgba(2,4,10,0.82), rgba(2,4,10,0))" }}
       >
-        <span className="min-w-0 truncate font-mono text-micro leading-none text-[#F5EFE4]/95">
+        <span className="min-w-0 truncate font-mono text-micro leading-none text-slate-200/95">
           {caption}
         </span>
       </span>

@@ -12,8 +12,9 @@ import {
 } from "@/lib/mobileApp/tabs";
 
 describe("모바일 앱 탭", () => {
-  it("탭은 사건 · 지도 · 내 나라 · 더보기 네 칸이고 순서가 고정이다", () => {
-    expect([...MOBILE_APP_TABS]).toEqual(["events", "map", "country", "more"]);
+  it("탭은 알림 · 증시 · 사건 · 지도 · 더보기 다섯 칸이고 순서가 고정이다 — 첫 탭은 알림(증시·거시 알림창)", () => {
+    expect([...MOBILE_APP_TABS]).toEqual(["alerts", "markets", "events", "map", "more"]);
+    expect(MOBILE_APP_TABS[0]).toBe("alerts");
   });
 
   it("이름이 비어 있지 않고 한국어·영어가 서로 다르다", () => {
@@ -29,9 +30,11 @@ describe("모바일 앱 탭", () => {
   });
 
   it("탭 이름이 아닌 값은 걸러 낸다", () => {
+    expect(isMobileAppTab("alerts")).toBe(true);
+    expect(isMobileAppTab("markets")).toBe(true);
     expect(isMobileAppTab("events")).toBe(true);
     expect(isMobileAppTab("more")).toBe(true);
-    expect(isMobileAppTab("markets")).toBe(false);
+    expect(isMobileAppTab("country")).toBe(false);
     expect(isMobileAppTab("")).toBe(false);
   });
 
@@ -86,6 +89,11 @@ describe("앱 밖으로 나가는 문", () => {
 });
 
 describe("빈 칸 안내", () => {
+  it("알림 칸 안내는 두 언어 모두 있다", () => {
+    expect(mobileAppEmptyText("alerts", false).title.length).toBeGreaterThan(0);
+    expect(mobileAppEmptyText("alerts", true).note.length).toBeGreaterThan(0);
+  });
+
   it("지도 칸은 좌표가 없다고 말하고 사건 칸으로 돌려보낸다", () => {
     const ko = mobileAppEmptyText("map", false);
     expect(ko.title).toContain("지도");

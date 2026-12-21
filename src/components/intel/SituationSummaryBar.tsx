@@ -8,6 +8,12 @@ const MUTED = "#5B4F3D";
 const RULE = "#DDD4C3";
 const WARM = "#8A5A12";
 
+/** 터미널 — 폰 앱 껍데기와 같은 IBM Carbon + 블룸버그 팔레트(2026-12-21) */
+const TERMINAL_INK = "#f1f5f9";
+const TERMINAL_MUTED = "#94a3b8";
+const TERMINAL_RULE = "#334155";
+const TERMINAL_WARM = "#f59e0b";
+
 const BUCKET_LABEL: Record<SituationBucket, { ko: string; en: string }> = {
   diplomatic: { ko: "외교·수사", en: "Diplomatic" },
   local: { ko: "국지 교전", en: "Local clashes" },
@@ -38,6 +44,7 @@ export function SituationSummaryBar({
   controlsId,
   className = "",
   stacked = false,
+  tone = "paper",
 }: {
   watch: IntelWatch;
   en: boolean;
@@ -49,10 +56,16 @@ export function SituationSummaryBar({
   className?: string;
   /** 폰처럼 좁은 화면 — 한 줄에 밀어 넣지 않고 줄을 나눠 정돈한다(2026-12-20) */
   stacked?: boolean;
+  /** paper — 종이 바탕(요약 데스크). terminal — 흑요석 터미널 바탕(폰 앱) */
+  tone?: "paper" | "terminal";
 }) {
   const { summary, theaters } = watch;
   const top = theaters[0] ?? null;
   const time = hhmm(updatedAt);
+  const stackedInk = tone === "terminal" ? TERMINAL_INK : INK;
+  const stackedMuted = tone === "terminal" ? TERMINAL_MUTED : MUTED;
+  const stackedWarm = tone === "terminal" ? TERMINAL_WARM : WARM;
+  const stackedRule = tone === "terminal" ? TERMINAL_RULE : RULE;
   const body = (
     <>
       <span className="font-bold" style={{ color: INK }}>
@@ -96,23 +109,23 @@ export function SituationSummaryBar({
     const content = (
       <>
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta leading-[1.5]">
-          <span className="shrink-0 font-bold" style={{ color: INK }}>
+          <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: stackedWarm }}>
             {en ? "Situation" : "상황 요약"}
           </span>
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0 text-meta">
             {SITUATION_BUCKETS.map((b) => (
-              <span key={b} className="whitespace-nowrap tabular-nums" data-situation-bucket={b}>
+              <span key={b} className="whitespace-nowrap font-mono tabular-nums" data-situation-bucket={b}>
                 {en ? BUCKET_LABEL[b].en : BUCKET_LABEL[b].ko} {summary.counts[b]}
               </span>
             ))}
           </span>
           {onToggle ? (
-            <span className="ml-auto shrink-0 text-micro font-semibold underline" style={{ color: INK }}>
+            <span className="ml-auto shrink-0 font-mono text-micro font-semibold underline decoration-1 underline-offset-2" style={{ color: stackedInk }}>
               {expanded ? (en ? "Close" : "닫기") : en ? "Open briefing" : "브리핑 열기"}
             </span>
           ) : null}
         </span>
-        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-micro leading-[1.5]" style={{ color: MUTED }}>
+        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-micro leading-[1.5]" style={{ color: stackedMuted }}>
           {time ? (
             <span className="whitespace-nowrap tabular-nums">{en ? `Updated ${time}` : `${time} 갱신`}</span>
           ) : null}
@@ -122,7 +135,7 @@ export function SituationSummaryBar({
             </span>
           ) : null}
           <span data-situation-warning-head className="min-w-0 basis-full">
-            <span className="font-semibold" style={{ color: top?.changed ? WARM : INK }}>
+            <span className="font-semibold" style={{ color: top?.changed ? stackedWarm : stackedInk }}>
               {en ? "Indications: " : "징후 평가: "}
             </span>
             {top
@@ -136,7 +149,7 @@ export function SituationSummaryBar({
     );
     if (!onToggle) {
       return (
-        <div className={`flex flex-col ${className}`} style={{ color: MUTED }} data-situation-summary-bar data-situation-stacked>
+        <div className={`flex flex-col ${className}`} style={{ color: stackedMuted }} data-situation-summary-bar data-situation-stacked>
           {content}
         </div>
       );
@@ -148,9 +161,10 @@ export function SituationSummaryBar({
         aria-expanded={expanded}
         aria-controls={controlsId}
         className={`flex w-full flex-col text-left ${className}`}
-        style={{ color: MUTED, borderColor: RULE }}
+        style={{ color: stackedMuted, borderColor: stackedRule }}
         data-situation-summary-bar
         data-situation-stacked
+        data-situation-tone={tone}
       >
         {content}
       </button>

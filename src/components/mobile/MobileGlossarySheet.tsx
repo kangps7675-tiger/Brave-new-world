@@ -12,13 +12,14 @@ import {
 import { MobileGlossaryCard } from "@/components/mobile/MobileGlossaryText";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
+import { MT } from "@/components/mobile/mobileTerminal";
 
-const PAPER = "#F5EFE4";
-const CARD = "#FBF6EA";
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
+const PAPER = MT.bg;
+const CARD = MT.panel;
+const INK = MT.text;
+const BODY = MT.text2;
+const MUTED = MT.text3;
+const RULE = MT.line;
 
 export type MobileGlossarySheetProps = {
   open: boolean;
@@ -62,7 +63,7 @@ export function MobileGlossarySheet({ open, onClose, en = false }: MobileGlossar
   return (
     <div
       className={`fixed inset-0 flex flex-col justify-end ${zc("panelScrim")}`}
-      style={{ background: "rgba(20,19,16,0.45)" }}
+      style={{ background: "rgba(2,4,10,0.72)" }}
     >
       <button
         type="button"
@@ -78,11 +79,11 @@ export function MobileGlossarySheet({ open, onClose, en = false }: MobileGlossar
         aria-modal="true"
         aria-label={title}
         data-mobile-glossary-sheet
-        className={`relative ${zc("panel")} flex max-h-[88dvh] flex-col rounded-t-md border-t`}
+        className={`relative ${zc("panel")} flex max-h-[88dvh] flex-col rounded-t-[4px] border-t`}
         style={{ background: PAPER, borderColor: RULE, paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <header className="flex shrink-0 items-center gap-2 border-b px-3 pb-2 pt-2" style={{ borderColor: RULE }}>
-          <h2 className="min-w-0 text-caption font-bold" style={{ color: INK }}>
+          <h2 className="min-w-0 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MT.amber }}>
             {title}
           </h2>
           <span className="shrink-0 text-micro tabular-nums" style={{ color: MUTED }}>
@@ -93,7 +94,7 @@ export function MobileGlossarySheet({ open, onClose, en = false }: MobileGlossar
             onClick={onClose}
             aria-label={closeLabel}
             title={closeLabel}
-            className="ml-auto shrink-0 px-1 text-caption leading-none"
+            className="tap-target ml-auto flex shrink-0 items-center justify-center text-caption leading-none"
             style={{ color: INK }}
           >
             ✕
@@ -108,7 +109,7 @@ export function MobileGlossarySheet({ open, onClose, en = false }: MobileGlossar
             data-mobile-glossary-search
             placeholder={en ? "Find a term" : "용어 찾기"}
             aria-label={en ? "Find a term" : "용어 찾기"}
-            className="w-full rounded-sm border px-2 py-1.5 text-meta"
+            className="w-full rounded-[2px] border px-2 py-1.5 text-meta placeholder:text-slate-500"
             style={{ borderColor: RULE, background: CARD, color: INK }}
           />
           <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1">
@@ -116,11 +117,11 @@ export function MobileGlossarySheet({ open, onClose, en = false }: MobileGlossar
               type="button"
               onClick={() => setCategory("all")}
               aria-pressed={category === "all"}
-              className="shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold"
+              className="flex min-h-[44px] shrink-0 items-center rounded-[2px] border px-2 text-micro font-semibold"
               style={{
-                borderColor: category === "all" ? INK : RULE,
-                background: category === "all" ? INK : "transparent",
-                color: category === "all" ? "#F2EFE6" : MUTED,
+                borderColor: category === "all" ? "rgba(245,158,11,0.7)" : RULE,
+                background: category === "all" ? MT.amberWash : "transparent",
+                color: category === "all" ? MT.amber : MUTED,
               }}
             >
               {en ? "All" : "전체"}
@@ -131,11 +132,11 @@ export function MobileGlossarySheet({ open, onClose, en = false }: MobileGlossar
                 type="button"
                 onClick={() => setCategory(c.id)}
                 aria-pressed={category === c.id}
-                className="shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold"
+                className="flex min-h-[44px] shrink-0 items-center rounded-[2px] border px-2 text-micro font-semibold"
                 style={{
-                  borderColor: category === c.id ? INK : RULE,
-                  background: category === c.id ? INK : "transparent",
-                  color: category === c.id ? "#F2EFE6" : MUTED,
+                  borderColor: category === c.id ? "rgba(245,158,11,0.7)" : RULE,
+                  background: category === c.id ? MT.amberWash : "transparent",
+                  color: category === c.id ? MT.amber : MUTED,
                 }}
               >
                 {en ? c.en : c.ko}
@@ -160,7 +161,7 @@ export function MobileGlossarySheet({ open, onClose, en = false }: MobileGlossar
                       onClick={() => setOpenId(expanded ? null : term.id)}
                       aria-expanded={expanded}
                       data-mobile-glossary-row={term.id}
-                      className="flex w-full items-baseline gap-2 px-3 py-2.5 text-left"
+                      className="flex min-h-[44px] w-full items-baseline gap-2 px-3 py-2.5 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
                     >
                       <span className="min-w-0 flex-1 text-caption font-semibold" style={{ color: INK }}>
                         {glossaryLabel(term, en)}

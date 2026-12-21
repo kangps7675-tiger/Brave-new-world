@@ -924,6 +924,12 @@ export function GlobeDashboard({
    * (2026-12-19 "초기 로딩이 체감상 여전히 크다" — 첫 3초에 50개 넘는 API가 겹쳤다).
    */
   const deferredHeavyReady = useDeferredMount({ delayMs: 1_800, timeoutMs: 5_000 });
+  /**
+   * 2026-12-21 P0 감사: 모바일에선 데스크톱 전용 패널 피드(power-grid·eu-gas-storage·bgp-routing·
+   * naval-activity·internet-outages·military-exercises 등)를 부팅 때 부르지 않는다.
+   * 지구본·도크·감시자들은 폰에서 마운트되지 않는데, 이 값이 false일 때 물러난다.
+   */
+  const desktopHeavyReady = deferredHeavyReady && !isPhoneUi;
   /** 조직도·인물동향 창 — 지구본 위에 띄운다(페이지를 옮기지 않아 지구본이 살아 있다) */
   const [leadershipOpen, setLeadershipOpen] = useState(false);
   /** 중·러·이·북 감시에서 인물을 눌러 조직도를 열 때 그 인물 카드를 바로 펼친다 */
@@ -955,11 +961,18 @@ export function GlobeDashboard({
   const isMobileFeedViewport = useMobileFeedViewport();
   const [mobileFeedPane, setMobileFeedPane] = useState<MobileFeedPane>("feed");
   /** 폰 앱 하단 네 칸 탭 — 사건 · 지도 · 내 나라 · 더보기 */
-  const [mobileAppTab, setMobileAppTab] = useState<MobileAppTab>("events");
+  // 2026-12-21: 모바일 첫 탭은 「알림」(증시·거시 알림창)
+  const [mobileAppTab, setMobileAppTab] = useState<MobileAppTab>("alerts");
   /** 사건 파일의 「지도에서 보기」가 가리킬 사건 */
   const [mobileFeedFocusId, setMobileFeedFocusId] = useState<string | null>(null);
   /** 첫 화면 「핵심 선행 신호」 히어로의 「지도에서 보기」가 정한 지도 자리 — 지도 탭이 이 좌표를 본다 */
   const [mobileSignalFocus, setMobileSignalFocus] = useState<MobileMapSignalFocus | null>(null);
+  /** 상황실 「심층 보고서로 분석」 등 밖에서 모바일 심층 보고서를 열 때 (2026-12-21 P0) */
+  const [mobileDeepRequest, setMobileDeepRequest] = useState<{
+    nonce: number;
+    issueId?: string | null;
+    anchor?: DeepAnchor | null;
+  } | null>(null);
   const deviceProfile = useDeviceProfile();
   const isTabletUi = deviceProfile === "tablet";
   const isDesktopWideUi = deviceProfile === "desktop-wide";
@@ -4988,13 +5001,13 @@ export function GlobeDashboard({
 
   /** 에너지 시설 지진·열점 이상 — 지도 마커와 상황판 패널이 같은 응답을 쓴다. 평시에는 빈 목록이다.
    * 첫 화면 뒤로 미룬다(첫 페인트 때 /api/layers/energy-anomalies 요청을 겹치지 않게). */
-  const energyAnomalies = useEnergyAnomalies(deferredHeavyReady);
+  const energyAnomalies = useEnergyAnomalies(desktopHeavyReady);
   /**
    * 긴급공시·무기수출 — 우측 도크 「긴급공시·무기수출」 칸과 시안 Flash 감시자가 같은 응답을 쓴다.
    * 도크 칸을 열지 않아도 새 긴급공시·무기수출 공고가 들어오면 시안 배너로 알리려고 여기서 받는다.
    * 두 응답은 첫 화면이 그려진 뒤로 미룬다.
    */
-  const filingLive = useSecDscaLive(deferredHeavyReady);
+  const filingLive = useSecDscaLive(desktopHeavyReady);
   useEffect(() => {
     noteFilingSnapshot({
       sec: filingLive.sec.kind === "ok" ? filingLive.sec.payload.items : null,
@@ -5288,6 +5301,8 @@ export function GlobeDashboard({
   const {
     refreshGdeltEvents,
   } = useLiveGeoFeedPolling({
+    /** 폰에서는 지구본·레이어 폴링을 돌리지 않는다(2026-12-21 P0 감사) */
+    enabled: !isPhoneUi,
     isCameraMovingRef,
     isEconomyViewer,
     globeReady,
@@ -7687,6 +7702,7 @@ export function GlobeDashboard({
               newsPool={deskNewsPool}
               loading={mobileFeedLoading}
               onOpenCrinkWatch={openCrinkWatch}
+              deepReportRequest={mobileDeepRequest}
               warFlows={
                 viewerMode === "conflict" ? (
                   <>
@@ -9136,7 +9152,7 @@ export function GlobeDashboard({
 
       {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다.
           첫 화면이 그려진 뒤에 켠다 — 마운트 즉시 요청을 쏘는 감시자들이 첫 페인트에 몰리지 않게. */}
-      {deferredHeavyReady ? (
+      {desktopHeavyReady ? (
         <MacroBannerWatcher lang={labelLanguage} enabled={!landingCurtainActive} />
       ) : null}
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
@@ -9151,20 +9167,20 @@ export function GlobeDashboard({
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 개별 자산 급등락 감시자 — 무료 시세(/api/stock-tickers)만 본다(추가 유료 API 0원) */}
-      {deferredHeavyReady ? <AssetFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} /> : null}
+      {desktopHeavyReady ? <AssetFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
-      {deferredHeavyReady ? (
+      {desktopHeavyReady ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
       ) : null}
       {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
-      {deferredHeavyReady ? (
+      {desktopHeavyReady ? (
         <GridBgpFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
       ) : null}
       {/* 교차 조건 경보 — 트레이더가 세운 규칙을 폴링마다 판정한다. 마켓 목록은 지구본이 받은 것을 넘긴다 */}
-      {deferredHeavyReady ? (
+      {desktopHeavyReady ? (
         <ConditionalAlertsWatcher enabled={!landingCurtainActive} markets={bannerMarkets} />
       ) : null}
-      {deferredHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}
+      {desktopHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}
       {/*
         왼쪽 독 「예측시장」 칸이 여닫는 시장 보드 — 독 바로 오른쪽(4.5rem: 왼쪽 아이콘 도크 6px + 58px을 가리지 않는 자리)에서
         화면 높이 가운데에 선다. 「오늘 시장이 움직인 사안」·호가창·「선물 · 옵션 · 환율 · 방산주식」·M2·유동성·매크로 데스크를
@@ -9225,22 +9241,43 @@ export function GlobeDashboard({
             polymarketMarkets={deskMarketLinks.markets}
             kalshiMarkets={crinkKalshi.markets}
             onFlyTo={(lat, lng, altitude) => {
-              unifiedFlyTo(lat, lng, altitude ?? 0.6);
               setCrinkWatchOpen(false);
+              if (isPhoneUi) {
+                // 2026-12-21 P0 수정: 폰에서는 지구본 대신 지도 탭의 그 좌표로 실제 전환한다
+                setMobileSignalFocus({
+                  lat,
+                  lng,
+                  title: labelLanguage === "en" ? "Situation room location" : "상황실에서 본 위치",
+                  subtitle: labelLanguage === "en" ? "From Situation Room" : "상황실",
+                });
+                setMobileAppTab("map");
+                return;
+              }
+              unifiedFlyTo(lat, lng, altitude ?? 0.6);
             }}
             onShowRange={handleCrinkShowRange}
             onOpenDeepReport={(issueId) => {
-              openDeepReport({ kind: "issue", id: issueId });
               setCrinkWatchOpen(false);
+              if (isPhoneUi) {
+                // 2026-12-21 P0 수정: 폰에서는 모바일 심층 보고서를 그 사안으로 바로 연다
+                setMobileDeepRequest({ nonce: Date.now(), issueId });
+                return;
+              }
+              openDeepReport({ kind: "issue", id: issueId });
             }}
             onOpenLeadershipPerson={(id) => {
               setCrinkWatchOpen(false);
               openLeadershipPerson(id);
             }}
             onOpenMarkets={() => {
+              setCrinkWatchOpen(false);
+              if (isPhoneUi) {
+                // 2026-12-21 P0 수정: 폰에서는 증시 탭으로 실제 전환한다
+                setMobileAppTab("markets");
+                return;
+              }
               setMarketWindowRequest({ category: "prediction", nonce: Date.now() });
               setPolymarketPanelOpen(true);
-              setCrinkWatchOpen(false);
             }}
           />
         </Suspense>

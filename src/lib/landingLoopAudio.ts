@@ -18,6 +18,7 @@
  *  - AudioContext 생성·resume은 토글 클릭(사용자 제스처)과 같은 호출 스택에서 한다(Safari·Chrome
  *    자동재생 정책). 탭이 숨겨지면 suspend, 돌아오면 resume, 랜딩이 닫히면 정지·노드 해제·close.
  */
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 
 export const LANDING_LOOP_AUDIO_SRC = "/media/landing-globe-360-loop.flac";
 export const LANDING_LOOP_SAMPLE_RATE = 48_000;
@@ -166,6 +167,8 @@ export class LandingLoopAudio {
    * 성공하면 true, 브라우저가 막았거나 트랙을 받지 못하면 false(소유자가 무음 표시로 되돌린다).
    */
   enable(): Promise<boolean> {
+    // 모바일에서는 랜딩 배경 음악도 켜지지 않는다 — AudioContext를 아예 만들지 않는다(2026-12-21)
+    if (isMobileAudioBlocked()) return Promise.resolve(false);
     if (this.disposed) return Promise.resolve(false);
     this.wantPlaying = true;
     const generation = ++this.generation;

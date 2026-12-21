@@ -10,13 +10,14 @@ import {
   glossaryWhy,
 } from "@/lib/mobileApp/glossary";
 import { MobileGlossaryInlineChip } from "@/components/mobile/MobileGlossaryChip";
+import { MT } from "@/components/mobile/mobileTerminal";
 
-const INK = "#141310";
-const BODY = "#3A3327";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const CARD = "#FBF6EA";
-const GREEN = "#1F4630";
+const INK = MT.text;
+const BODY = MT.text2;
+const MUTED = MT.text3;
+const RULE = MT.line;
+const CARD = MT.panel;
+const GREEN = MT.up;
 
 export type MobileGlossaryCardProps = {
   termId: string;
@@ -36,7 +37,7 @@ export function MobileGlossaryCard({ termId, en = false, onClose }: MobileGlossa
   return (
     <div
       data-mobile-glossary-card={term.id}
-      className="rounded-sm border px-2.5 py-2"
+      className="rounded-[2px] border px-2.5 py-2"
       style={{ borderColor: RULE, background: CARD }}
     >
       <div className="flex items-baseline gap-1.5">
@@ -52,14 +53,14 @@ export function MobileGlossaryCard({ termId, en = false, onClose }: MobileGlossa
             onClick={onClose}
             aria-label={closeLabel}
             title={closeLabel}
-            className="ml-auto shrink-0 px-1 text-micro leading-none"
+            className="tap-target ml-auto flex shrink-0 items-center justify-center text-micro leading-none"
             style={{ color: MUTED }}
           >
             ✕
           </button>
         ) : null}
       </div>
-      <p className="mt-1 font-parchment text-meta leading-relaxed" style={{ color: BODY }}>
+      <p className="mt-1 text-meta leading-relaxed" style={{ color: BODY }}>
         {glossaryMeaning(term, en)}
       </p>
       <p className="mt-1 flex gap-1.5 text-micro leading-relaxed" style={{ color: INK }}>

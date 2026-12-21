@@ -1,11 +1,12 @@
 "use client";
 
 import { glossaryChipLabel, glossaryTerm } from "@/lib/mobileApp/glossary";
+import { MT } from "@/components/mobile/mobileTerminal";
 
-const INK = "#141310";
-const MUTED = "#5B4F3D";
-const RULE = "#DDD4C3";
-const CARD = "#FBF6EA";
+const INK = MT.text;
+const MUTED = MT.text3;
+const RULE = MT.line;
+const CARD = MT.panel;
 
 export type MobileGlossaryChipProps = {
   termId: string;
@@ -28,15 +29,15 @@ export function MobileGlossaryChip({ termId, en = false, expanded = false, onPre
       onClick={onPress}
       aria-expanded={expanded}
       data-mobile-glossary-chip={term.id}
-      className="inline-flex min-h-[1.75rem] items-center gap-1 rounded-full border px-2 text-micro font-semibold transition-colors motion-reduce:transition-none"
+      className="inline-flex min-h-[44px] items-center gap-1 rounded-[2px] border px-2 text-micro font-semibold transition-colors active:bg-cv-termLine/40 motion-reduce:transition-none"
       style={{
-        borderColor: expanded ? INK : RULE,
-        background: expanded ? INK : CARD,
-        color: expanded ? "#F2EFE6" : INK,
+        borderColor: expanded ? "rgba(245,158,11,0.7)" : RULE,
+        background: expanded ? MT.amberWash : CARD,
+        color: expanded ? MT.amber : INK,
       }}
     >
       <span>{glossaryChipLabel(term, en)}</span>
-      <span aria-hidden style={{ color: expanded ? "#DDD4C3" : MUTED }}>
+      <span aria-hidden style={{ color: expanded ? MT.amber : MUTED }}>
         {expanded ? "−" : "+"}
       </span>
     </button>
@@ -67,8 +68,8 @@ export function MobileGlossaryInlineChip({
       onClick={onPress}
       aria-expanded={expanded}
       data-mobile-glossary-inline={termId}
-      className="inline rounded-sm px-0.5 font-semibold underline decoration-dotted decoration-1 underline-offset-2"
-      style={{ color: INK, background: expanded ? "#EDE4D2" : "transparent" }}
+      className="inline-block rounded-[2px] px-1 py-1 -my-1 font-semibold underline decoration-dotted decoration-1 underline-offset-2"
+      style={{ color: MT.amber, background: expanded ? MT.amberWash : "transparent" }}
     >
       {label}
     </button>

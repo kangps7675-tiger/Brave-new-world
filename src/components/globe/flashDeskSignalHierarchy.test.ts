@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
 import { FlashCardSignalHeader } from "@/components/globe/FlashCardSignalHeader";
 import { FlashDeskSignalBoard } from "@/components/globe/FlashDeskSignalBoard";
+import { MobileRealtimeSignalScan } from "@/components/mobile/MobileRealtimeSignalScan";
 import { MobileSignalStripView } from "@/components/mobile/MobileSignalStrip";
 import { MobileLiveFeed } from "@/components/MobileLiveFeed";
 import type { StackItem } from "@/lib/incidentStack/build";
@@ -349,9 +350,9 @@ describe("FlashCardSignalHeader — 실제 등락률", () => {
 });
 
 describe("모바일 — 기사 피드보다 시그널·배수 먼저", () => {
-  it("폰 「핵심 신호」는 물리 배수(×N.N) 줄을 앞 줄에 두고, 없으면 그리지 않는다", () => {
-    const physicalRows = [{ kind: "physical" as const, id: "sensor:1", title: "Thermal anomaly at refinery", multiple: 3.4, at: NOW }];
-    const html = renderToStaticMarkup(
+  it("폰 물리 배수(×N.N)는 「실시간 시그널 스캔」 한 자리에만 찍힌다 — 핵심 신호 줄에서 중복을 걷어냈다", () => {
+    // 2026-12-21: 실시간 시그널 스캔이 물리 배수의 단일 자리다. 핵심 신호 줄은 같은 배수를 다시 그리지 않는다.
+    const signalHtml = renderToStaticMarkup(
       createElement(MobileSignalStripView, {
         en: false,
         tier1: [],
@@ -359,29 +360,48 @@ describe("모바일 — 기사 피드보다 시그널·배수 먼저", () => {
         power: { kind: "error" },
         bgp: { kind: "error" },
         capex: [] as MobileCapexSignal[],
-        physical: physicalRows,
         onOpenA4: () => undefined,
         onOpenSheet: () => undefined,
         onOpenCase: () => undefined,
       }),
     );
-    expect(html).toContain('data-mobile-signal="physical"');
-    expect(html).toContain("×3.4");
-    expect(html).toMatch(/style="[^"]*display:flex[^"]*"[^>]*data-mobile-signal-physical-list/);
-    const noPhysical = renderToStaticMarkup(
-      createElement(MobileSignalStripView, {
-        en: false,
-        tier1: [],
-        gas: { kind: "error" },
-        power: { kind: "error" },
-        bgp: { kind: "error" },
-        capex: [],
-        onOpenA4: () => undefined,
-        onOpenSheet: () => undefined,
-        onOpenCase: () => undefined,
-      }),
+    expect(signalHtml).not.toContain('data-mobile-signal="physical"');
+
+    const items = [
+      {
+        id: "sensor:1",
+        source: "rss",
+        at: NOW,
+        title: "Thermal anomaly at refinery",
+        place: "Abadan",
+        lat: 30.3,
+        lng: 48.3,
+        sea: null,
+        baseline: {
+          status: "ok",
+          multiple: 3.4,
+          zScore: 2.1,
+          mean: 10,
+          median: 10,
+          stdDev: 2,
+          current: 34,
+          sampleCount: 40,
+          windowDays: 14,
+          minSamples: 10,
+          level: "strong",
+        },
+      },
+    ] as unknown as import("@/lib/incidentStack/build").StackItem[];
+    const scanHtml = renderToStaticMarkup(
+      createElement(MobileRealtimeSignalScan, { en: false, items, newsPool: [], onOpenCase: () => undefined, now: NOW }),
     );
-    expect(noPhysical).not.toContain('data-mobile-signal="physical"');
+    expect(scanHtml).toContain('data-mobile-realtime-signal="physical"');
+    expect(scanHtml).toContain("×3.4");
+
+    const emptyScan = renderToStaticMarkup(
+      createElement(MobileRealtimeSignalScan, { en: false, items: [], newsPool: [], onOpenCase: () => undefined, now: NOW }),
+    );
+    expect(emptyScan).not.toContain('data-mobile-realtime-signal="physical"');
   });
 
   it("폰 속보 피드는 시그널 스캔 블록을 실시간 속보 배너보다 먼저 보여 준다", () => {
