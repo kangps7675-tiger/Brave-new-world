@@ -1,5 +1,50 @@
 [
   {
+    "issuerId": "tw", "url": "https://www.mnd.gov.tw/RSS", "label": "대만 국방부 보도·중국 군 활동(중문)", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "kr", "url": "https://www.mnd.go.kr/bbs/mnd/13000005/rssList.do?row=50", "label": "대한민국 국방부 보도자료", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "de", "url": "https://www.bmvg.de/service/rss/de/17680/feed", "label": "독일 연방 국방부(BMVg) 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "de", "url": "https://www.bundeswehr.de/service/rss/de/517054/feed", "label": "독일 연방군(Bundeswehr) 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "no", "url": "https://www.regjeringen.no/en/rss/Rss/2581966/?documentType=aktuelt&owner=380", "label": "노르웨이 정부(국방부 소식, 영문)", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "no", "url": "https://www.regjeringen.no/no/rss/Rss/2581966/?documentType=aktuelt&owner=380", "label": "노르웨이 정부(국방부 소식, 노르웨이어)", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "ee", "url": "https://www.kaitseministeerium.ee/en/rss-feeds/rss.xml", "label": "에스토니아 국방부 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "ee", "url": "https://mil.ee/en/rss/", "label": "에스토니아 방위군 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "es", "url": "https://www.defensa.gob.es/comun/rssChannel/rssNotasPrensa.xml", "label": "스페인 국방부 보도자료", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "jp", "url": "https://www.kantei.go.jp/index-jnews.rdf", "label": "일본 총리관저·내각관방 발표", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "kr", "url": "https://unikorea.go.kr/web/unikorea/rss/bbs_0000000000000004", "label": "대한민국 통일부 보도자료", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "kr", "url": "https://unikorea.go.kr/web/unikorea/rss/bbs_0000000000000164", "label": "대한민국 통일부 소식", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "tw", "url": "https://en.mofa.gov.tw/OpenData.aspx?SN=3273AA376FB01416", "label": "대만 외교부 Press Releases", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "tw", "url": "https://en.mofa.gov.tw/OpenData.aspx?SN=E57623EED610E7DF", "label": "대만 외교부 Statements and Responses", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "tw", "url": "https://en.mofa.gov.tw/OpenData.aspx?SN=07564A7F01D47BAD", "label": "대만 외교부 News and Events", "filter": "spokesperson"
+  },
+  {
     "issuerId": "us",
     "url": "https://www.pacom.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=639&max=20",
     "label": "미 인도태평양사령부(INDOPACOM) 작전·전개 소식",
@@ -690,14 +735,14 @@
   {
     "issuerId": "jp",
     "url": "https://www.mod.go.jp/j/rss/update.xml",
-    "label": "일본 방위성 업데이트",
-    "filter": "security"
+    "label": "일본 방위성 업데이트(방위정책·발표)",
+    "filter": "defense-ops"
   },
   {
     "issuerId": "jp",
     "url": "https://www.mod.go.jp/j/rss/news.xml",
     "label": "일본 방위성 보도·발표",
-    "filter": "security"
+    "filter": "defense-ops"
   },
   {
     "issuerId": "jp",

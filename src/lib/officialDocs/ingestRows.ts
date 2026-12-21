@@ -12,6 +12,7 @@ import { parseListPage } from "@/lib/officialDocs/listPages";
 import { parsePartyListPage, type PartyParserKind } from "@/lib/officialDocs/partyListPages";
 import { rareTagsOf } from "@/lib/news/eventScenarios";
 import { applyCommandSourceRules } from "@/lib/officialDocs/commandFeeds";
+import { defenseOpsRelevant, spokespersonRelevant } from "@/lib/officialDocs/defenseRelevance";
 
 /**
  * 공식 문서 수집의 순수 부분(워커 환경 타입에 기대지 않는다). 워커(workers/cron-ingest/src/officialDocsIngest.ts)와 테스트가 함께 쓴다.
@@ -25,6 +26,8 @@ const MAX_NEW_PER_FEED = 60;
  * filter = 일반 피드에서 국방·외교·안보·제재·통상·거시와 닿는 항목만 남긴다(feedRelevance.ts),
  *          military-ops = 작전·전개·타격 등만, dod-contracts = 일일 방산 계약 공고만,
  *          public-briefings = 대변인 브리핑·성명 (commandFeeds.ts)
+ *          defense-ops = 주요국 국방부·군 피드의 작전·전개·훈련·침범·미사일·무기체계,
+ *          spokesperson = 각국 정부·외교부 대변인 발표 (defenseRelevance.ts)
  * kind = 조사 보고서·브리핑처럼 피드 전체의 문서 종류를 고정한다
  */
 export type OfficialDocFeedSource = {
@@ -33,7 +36,7 @@ export type OfficialDocFeedSource = {
   label: string;
   page?: boolean;
   format?: "federal-register" | "congress-bill";
-  filter?: "security" | "military-ops" | "dod-contracts" | "public-briefings";
+  filter?: "security" | "military-ops" | "dod-contracts" | "public-briefings" | "defense-ops" | "spokesperson";
   kind?: "report" | "briefing";
   /** 문서에 발행 기관 이름이 없을 때 채울 이름(예: govdelivery로 배포되는 해안경비대 소식) */
   agency?: string;
@@ -146,8 +149,10 @@ export function candidatesOfBody(body: string, source: OfficialDocFeedSource): D
 export function appliedSourceRules(parsed: DocCandidate[], source: OfficialDocFeedSource): DocCandidate[] {
   let out = parsed;
   if (source.filter === "security") out = out.filter((c) => securityRelevant(c.title, c.summary));
+  else if (source.filter === "defense-ops") out = out.filter((c) => defenseOpsRelevant(c.title, c.summary));
+  else if (source.filter === "spokesperson") out = out.filter((c) => spokespersonRelevant(c.title, c.summary));
   if (source.kind) out = out.map((c) => ({ ...c, kind: source.kind!, weight: weightOf(source.kind!) }));
-  else if (source.filter === "security") {
+  else if (source.filter) {
     out = out.map((c) =>
       c.kind === "press-release" || c.kind === "remarks" ? { ...c, kind: "statement" as const, weight: weightOf("statement" as const) } : c,
     );

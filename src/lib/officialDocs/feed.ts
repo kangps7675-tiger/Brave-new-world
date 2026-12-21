@@ -121,6 +121,8 @@ export function worthKeeping(row: DocCandidate): boolean {
   if (row.issuerId === "au" && /(^|\.)(foreignminister|defence)\.gov\.au\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
   // 이란 대통령실 소식은 대통령의 회담·성명이고, 국영통신 IRNA는 이란 정부 입장을 전하는 당사자 매체라 모두 남긴다(라벨에 국영 매체임을 표시)
   if (row.issuerId === "ir" && /(^|\.)(president\.ir|en\.irna\.ir)\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
+  // 조선중앙통신(KCNA)은 북한 당·정부의 공식 발표 창구라 영문 목록의 기사를 모두 남긴다
+  if (row.issuerId === "kp" && /(^|\.)kcna\.kp\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
   // 사우디 외교부 성명·소식은 장관 면담·공동선언·성명이 대부분이라 모두 남긴다
   if (row.issuerId === "sa" && /(^|\.)mofa\.gov\.sa\//i.test(row.url.replace(/^https?:\/\//, ""))) return true;
   // 파키스탄 외교부 보도자료는 성명·방문 안내·대변인 브리핑이라 모두 남긴다

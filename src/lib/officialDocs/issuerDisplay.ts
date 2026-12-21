@@ -14,6 +14,31 @@ type Name = { ko: string; en: string };
 
 /** `src/data/officialFeeds.json`과 워커 내장 피드가 쓰는 원문 주소. 하위 도메인까지 맞춘다. */
 const HOSTS: ReadonlyArray<readonly [string, Name]> = [
+  // 주요국 군·국방부·정부 대변인·국영통신 (2026-12-21 추가)
+  ["mnd.go.kr", { ko: "대한민국 국방부", en: "Ministry of National Defense of the Republic of Korea" }],
+  ["jcs.mil.kr", { ko: "대한민국 합동참모본부", en: "Joint Chiefs of Staff of the Republic of Korea" }],
+  ["mofa.go.kr", { ko: "대한민국 외교부", en: "Ministry of Foreign Affairs of the Republic of Korea" }],
+  ["unikorea.go.kr", { ko: "대한민국 통일부", en: "Ministry of Unification of the Republic of Korea" }],
+  ["kantei.go.jp", { ko: "일본 총리관저·내각관방", en: "Prime Minister's Office of Japan" }],
+  ["mofa.go.jp", { ko: "일본 외무성", en: "Ministry of Foreign Affairs of Japan" }],
+  ["mofa.gov.tw", { ko: "대만 외교부", en: "Ministry of Foreign Affairs, Republic of China (Taiwan)" }],
+  ["defense.gouv.fr", { ko: "프랑스 국방부", en: "French Ministry of the Armed Forces" }],
+  ["bmvg.de", { ko: "독일 연방 국방부", en: "German Federal Ministry of Defence" }],
+  ["bundeswehr.de", { ko: "독일 연방군(Bundeswehr)", en: "German Armed Forces (Bundeswehr)" }],
+  ["defensa.gob.es", { ko: "스페인 국방부", en: "Spanish Ministry of Defence" }],
+  ["kaitseministeerium.ee", { ko: "에스토니아 국방부", en: "Estonian Ministry of Defence" }],
+  ["mil.ee", { ko: "에스토니아 방위군", en: "Estonian Defence Forces" }],
+  ["mod.gov.lv", { ko: "라트비아 국방부", en: "Ministry of Defence of the Republic of Latvia" }],
+  ["mod.gov.in", { ko: "인도 국방부", en: "Ministry of Defence of India" }],
+  ["difesa.it", { ko: "이탈리아 국방부", en: "Italian Ministry of Defence" }],
+  ["defensie.nl", { ko: "네덜란드 국방부", en: "Ministry of Defence of the Netherlands" }],
+  ["forsvarsmakten.se", { ko: "스웨덴 방위군", en: "Swedish Armed Forces" }],
+  ["defmin.fi", { ko: "핀란드 국방부", en: "Finnish Ministry of Defence" }],
+  ["puolustusvoimat.fi", { ko: "핀란드 방위군", en: "Finnish Defence Forces" }],
+  ["kam.lt", { ko: "리투아니아 국방부", en: "Lithuanian Ministry of National Defence" }],
+  ["mapn.ro", { ko: "루마니아 국방부", en: "Romanian Ministry of National Defence" }],
+  ["mod.mil.gr", { ko: "그리스 국방부", en: "Hellenic Ministry of National Defence" }],
+  ["mfa.ir", { ko: "이란 외무부", en: "Ministry of Foreign Affairs of Iran" }],
   ["en.irna.ir", { ko: "이란 국영 IRNA 통신", en: "IRNA (Iranian state news agency)" }],
   ["irna.ir", { ko: "이란 국영 IRNA 통신", en: "IRNA (Iranian state news agency)" }],
   ["president.ir", { ko: "이란 대통령실", en: "Office of the President of Iran" }],
@@ -204,6 +229,19 @@ function byHost(url: string): Name | null {
   return null;
 }
 
+/** 같은 호스트라도 부처별 경로가 갈리는 곳(폴란드 정부 포털 gov.pl)은 경로로 먼저 가린다 */
+const PATH_RULES: ReadonlyArray<readonly [RegExp, Name]> = [
+  [
+    /^https?:\/\/(?:www\.)?gov\.pl\/web\/(?:obrona-narodowa|national-defence)\//i,
+    { ko: "폴란드 국방부", en: "Polish Ministry of National Defence" },
+  ],
+];
+
+function byPath(url: string): Name | null {
+  for (const [re, name] of PATH_RULES) if (re.test(url)) return name;
+  return null;
+}
+
 /** 두세 글자 소문자 코드처럼 보이는 값은 이름으로 쓰지 않는다 */
 function looksLikeCode(value: string): boolean {
   return /^[a-z]{2,4}$/.test(value);
@@ -216,6 +254,9 @@ export function docIssuerName(
   const ko = lang === "ko";
   const agency = (doc.agency ?? "").trim();
   if (agency && !looksLikeCode(agency)) return ko ? AGENCY_KO[agency] ?? agency : agency;
+
+  const path = byPath(doc.url ?? "");
+  if (path) return ko ? path.ko : path.en;
 
   const host = byHost(doc.url ?? "");
   if (host) return ko ? host.ko : host.en;
