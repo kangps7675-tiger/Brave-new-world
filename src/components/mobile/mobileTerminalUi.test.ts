@@ -289,6 +289,10 @@ describe("④ 종목 상세 — 차트 · SEC 재무제표 · 더보기 · 8-K/F
     expect(detail).toContain("min-h-[44px]");
     expect(detail).toContain("data-mobile-stock-detail-quote");
     expect(detail).toContain("data-mobile-stock-detail-sec");
+    // PR #1066 수급·포지션 팩트 카드와 과거 유사 사건 실측 반응표가 종목 상세에 그대로 붙는다
+    expect(detail).toContain("data-mobile-stock-detail-flow-history");
+    expect(detail).toContain("data-flow-fact-panel");
+    expect(detail).toContain("data-historical-reaction-panel");
     expect(detail).toContain("SEC");
     expect(detail).toContain("투자 권유");
     expect(detail).not.toMatch(/매수|매도/);
