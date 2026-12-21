@@ -1932,3 +1932,43 @@ export const signalBaselineDaily = sqliteTable(
     dayIdx: index("idx_signal_baseline_daily_day").on(t.day),
   }),
 );
+
+/**
+ * 사건 배지 판정 적중률 (drizzle/0066).
+ *
+ * 속보에 처음 붙은 확인 배지(확인·유력·단독 보도·자료 없음)를 그 순간 저장하고, 나중에 같은
+ * 사건의 배지가 유지·상향·하향했는지 또는 철회·정정·반박 기사가 나왔는지로 채점한다.
+ * `outcome`이 NULL이면 채점 전(대기)이다 — 적중·오보 어느 분모에도 넣지 않는다.
+ * 같은 사건·같은 규칙 판(algo_version)은 한 번만 쌓이고, 채점 값은 처음 한 번만 적는다.
+ */
+export const verdictAccuracyRecords = sqliteTable(
+  "verdict_accuracy_records",
+  {
+    /** `${algo_version}:${cluster_id}` */
+    id: text("id").primaryKey(),
+    clusterId: text("cluster_id").notNull(),
+    algoVersion: text("algo_version").notNull(),
+    /** confirmed | likely | solo | nodata */
+    verdict: text("verdict").notNull(),
+    independentCount: integer("independent_count").notNull().default(0),
+    /** JSON: string[] */
+    sourcesJson: text("sources_json").notNull(),
+    title: text("title").notNull(),
+    link: text("link"),
+    theater: text("theater"),
+    firstSeenAt: integer("first_seen_at").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    /** held | upgraded | retracted | NULL(대기) */
+    outcome: text("outcome"),
+    outcomeReason: text("outcome_reason"),
+    observedVerdict: text("observed_verdict"),
+    observedAt: integer("observed_at"),
+    evaluatedAt: text("evaluated_at"),
+  },
+  (t) => ({
+    uniqueIdx: uniqueIndex("idx_var_cluster_algo").on(t.clusterId, t.algoVersion),
+    outcomeIdx: index("idx_var_outcome").on(t.outcome, t.evaluatedAt),
+    firstSeenIdx: index("idx_var_first_seen").on(t.firstSeenAt),
+    algoIdx: index("idx_var_algo").on(t.algoVersion, t.firstSeenAt),
+  }),
+);

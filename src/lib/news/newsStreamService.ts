@@ -14,6 +14,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 import type { ViewPackageId } from "@/lib/viewPackages";
 import { keepAliveAfterResponse } from "@/lib/server/afterResponse";
+import { recordNewsVerdicts } from "@/lib/verdictAccuracyStore";
 
 export const NEWS_MEMORY_TTL_MS = 90_000;
 
@@ -193,10 +194,12 @@ async function buildAndCacheOnce(
   key: string,
   options: { packages?: ViewPackageId[]; lang: LabelLanguage },
 ): Promise<NewsStreamPayload> {
-  const payload = await translateNewsStreamPayload(
-    await buildNewsStream({ packages: options.packages }),
-    options.lang,
-  );
+  const base = await buildNewsStream({ packages: options.packages });
+  // 사건 배지 판정 스냅샷 기록·사후 채점 — 응답을 막지 않는 best-effort.
+  // 저장소가 실패를 삼키고, D1이 없으면 조용히 ok:false로 돌아간다. 번역 전 원문 제목이라야
+  // 배지 계산(pipeline.ts)과 같은 newsClusterKey가 나온다.
+  void keepAliveAfterResponse(recordNewsVerdicts(base));
+  const payload = await translateNewsStreamPayload(base, options.lang);
   writeNewsMemoryCache(key, payload);
   persistToD1({
     cacheKey: key,

@@ -85,6 +85,8 @@ export const CDN_CACHE = {
   briefing: { sMaxAge: 60, swr: 180 } satisfies PublicCacheOpts,
   /** 공개 선행 적중 기록 — 5분 크론이 쓰는 표를 60초 기억·CDN 캐시 */
   leadTimeRecord: { sMaxAge: 60, swr: 120 } satisfies PublicCacheOpts,
+  /** 사건 배지 판정 적중률 — 뉴스 빌드가 쓰는 표를 60초 기억·CDN 캐시 */
+  verdictAccuracy: { sMaxAge: 60, swr: 120 } satisfies PublicCacheOpts,
   /** 진행형 분쟁 — 일일 갱신, CDN 짧게 */
   livingConflict: { sMaxAge: 120, swr: 600 } satisfies PublicCacheOpts,
   carriers: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
