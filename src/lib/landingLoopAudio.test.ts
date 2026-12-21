@@ -314,7 +314,7 @@ function makeAudio(env: ReturnType<typeof makeEnv>, gain?: number) {
   });
 }
 
-describe("landingLoopAudio — 저음 다크 앰비언트 루프 배경 음악(Web Audio 표본 단위 무한 루프)", () => {
+describe("landingLoopAudio — 첩보 스릴러·냉전 해군 작전실 톤 루프 배경 음악(Web Audio 표본 단위 무한 루프)", () => {
   it("파일 자체가 48kHz·스테레오·16bit·정확히 1,368,000표본(28.500초)의 무손실 FLAC이다", () => {
     expect(LANDING_LOOP_AUDIO_SRC).toBe("/media/landing-globe-360-loop.flac");
     expect(LANDING_LOOP_SAMPLE_RATE).toBe(48_000);
@@ -522,7 +522,7 @@ describe("landingLoopAudio — 저음 다크 앰비언트 루프 배경 음악(W
     expect(meanAdjDiff).toBeGreaterThan(0);
     expect(seamJump).toBeLessThanOrEqual(meanAdjDiff * 6);
 
-    // 저음 다크 앰비언트 배경음 — 통합 라우드니스 -14 LUFS(표본 RMS 약 -14.8 dBFS, 트루피크 -2.5 dBTP)로 정규화되어 있다.
+    // 첩보 스릴러·냉전 해군 작전실 톤 배경음 — 통합 라우드니스 -14 LUFS(표본 RMS 약 -15.3 dBFS, 트루피크 -1.7 dBTP)로 정규화되어 있다.
     // 예전 15초 트랙(-28.3 LUFS)보다 훨씬 크고, 클리핑(표본 최댓값 32767)까지 가지 않는다.
     let sumSq = 0;
     let peak = 0;
