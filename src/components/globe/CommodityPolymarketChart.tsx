@@ -279,7 +279,7 @@ export function CommodityOverlayBody({
         <CommodityOverlayChartSvg payload={payload} axis={axis} en={en} />
       </div>
 
-      <div className="mt-1 flex items-center justify-between gap-2 font-mono text-micro leading-none text-cv-text3">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 font-mono text-micro leading-none text-cv-text3">
         <span className="inline-flex items-center gap-1">
           <span aria-hidden className="inline-block h-1.5 w-3 rounded-[3px]" style={{ background: COMMODITY_LINE_COLOR }} />
           {name}
@@ -395,7 +395,7 @@ export function CommodityPolymarketChart({ lang }: { lang: LabelLanguage }) {
       aria-label={aria}
       data-commodity-overlay-window
       data-commodity-overlay-symbol={focus.symbol}
-      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto w-auto max-w-[26rem] rounded-[3px] border border-cv-line/60 bg-cv-bg/95 text-cv-text shadow-lg sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[26rem] ${zc("panel")}`}
+      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto max-h-[calc(100dvh-5rem)] w-auto max-w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[3px] border border-cv-line/60 bg-cv-bg/95 text-cv-text shadow-lg sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[26rem] ${zc("panel")}`}
     >
       <div className={`flex items-start justify-between gap-2 border-b ${DESK_HAIRLINE} bg-cv-layer/60 px-2.5 py-1.5`}>
         <div className="min-w-0">

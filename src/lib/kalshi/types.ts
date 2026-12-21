@@ -134,3 +134,33 @@ export type KalshiPayload = KalshiListPayload & {
   /** Polymarket 마켓 id → 짝 */
   matches: KalshiSpreadMatch[];
 };
+
+/** Kalshi 캔들이 알려 준 실제 체결 종가 한 점. 시각은 유닉스 초 */
+export type KalshiHistoryPoint = {
+  /** 캔들 종료 시각 (유닉스 초) */
+  t: number;
+  /** 그 캔들의 실제 체결 종가 (0~1 Yes 확률) */
+  p: number;
+};
+
+export type KalshiHistoryInterval = "1d" | "1w" | "1m";
+
+/**
+ * Kalshi 공개 캔들 API(`/trade-api/v2/series/{series}/markets/{ticker}/candlesticks`)를
+ * 읽어 만든 시계열 한 벌. 체결이 없어 종가가 없는 캔들은 점을 만들지 않는다.
+ * 점이 2개 미만이면 `ok:false` — 스파크라인은 2점 이상일 때만 그린다.
+ */
+export type KalshiHistoryPayload = {
+  ok: boolean;
+  ticker: string;
+  seriesTicker: string;
+  interval: KalshiHistoryInterval;
+  points: KalshiHistoryPoint[];
+  pointCount: number;
+  /** live = 방금 Kalshi에서 받음, cache = 10분 캐시, stale = 마지막으로 받아 둔 것 */
+  source: "live" | "cache" | "stale" | "error";
+  /** 실제로 상류에서 받아 둔 시각 — 요청 시각으로 덮지 않는다 */
+  fetchedAt: string | null;
+  notes: string[];
+  error?: string;
+};

@@ -4,6 +4,8 @@ import { PM_ALERT, PM_BODY, PM_FAINT, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, P
 import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
 import { PredictionLiquidityBadge } from "@/components/globe/polymarket/PredictionLiquidityBadge";
+import { KalshiSparkline } from "@/components/globe/kalshi/KalshiSparkline";
+import { useKalshiHistory } from "@/components/globe/kalshi/useKalshiHistory";
 import { kalshiEvidenceLabel } from "@/lib/kalshi/evidence";
 import { formatProbabilityPercent } from "@/lib/polymarket/format";
 import { formatSpreadPoints } from "@/lib/kalshi/match";
@@ -71,6 +73,9 @@ export function KalshiListRow({
 }) {
   const close = closeLabel(market, en);
   const volume = shortUsd(market.volume24h);
+  // 30일 일 캔들 실제 체결 종가 — 2점 미만이면 KalshiSparkline이 아무것도 그리지 않는다
+  const history = useKalshiHistory(market.ticker, "1m", market.seriesTicker);
+  const sparkPoints = history.points.map((point) => point.p);
   const evidence = market.evidence;
   const hasEvidence = evidence != null;
   const zero = hasEvidence && evidence.total === 0;
@@ -88,6 +93,14 @@ export function KalshiListRow({
               {en ? "Kalshi" : "KALSHI"}
             </span>
             <span className="min-w-0 flex-1 text-caption leading-snug">{market.question}</span>
+            <span
+              className="mt-[2px] shrink-0"
+              data-kalshi-history-state={history.status}
+              data-kalshi-history-points={history.points.length}
+              title={en ? "Kalshi 30-day traded-price sparkline" : "Kalshi 30일 실제 체결가 스파크라인"}
+            >
+              <KalshiSparkline points={sparkPoints} />
+            </span>
             <span className="shrink-0 font-mono text-meta font-semibold tabular-nums">
               {formatProbabilityPercent(market.probability)}
             </span>

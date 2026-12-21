@@ -15,6 +15,7 @@ import {
 } from "@/lib/mobileApp/tabs";
 import { GLOSSARY_TERMS } from "@/lib/mobileApp/glossary";
 import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
+import { MobileTrackRecordLive } from "@/components/mobile/MobileTrackRecord";
 import { MobileGlossaryBar } from "@/components/mobile/MobileGlossaryBar";
 import { MobileGlossarySheet } from "@/components/mobile/MobileGlossarySheet";
 import type { VerdictAccuracyPayload } from "@/lib/verdictAccuracy";
@@ -236,6 +237,8 @@ export function MobileMoreTab({
 }: MobileMoreTabProps) {
   const [docQuery, setDocQuery] = useState("");
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  /** 선행 적중 기록 — 펼쳤을 때만 그린다(접힌 동안은 요청도 나가지 않는다) */
+  const [trackRecordOpen, setTrackRecordOpen] = useState(false);
   const [accuracy, setAccuracy] = useState<VerdictAccuracyPayload | null>(null);
   const [accuracyState, setAccuracyState] = useState<MobileVerdictAccuracyState>("loading");
 
@@ -360,6 +363,34 @@ export function MobileMoreTab({
           </li>
         </ul>
       </section>
+
+      {/* 선행 적중 기록 — 더보기에서도 같은 Track Record를 펼쳐 본다. 펼칠 때만 요청 */}
+      <details
+        className="group border-b"
+        style={{ borderColor: RULE }}
+        data-mobile-track-record-more
+        onToggle={(event) => {
+          if (event.currentTarget.open) setTrackRecordOpen(true);
+        }}
+      >
+        <summary
+          className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden"
+          style={{ color: INK }}
+        >
+          <span className="shrink-0 text-caption font-semibold">
+            {en ? "Verdict track record" : "선행 적중 기록"}
+          </span>
+          <span className="shrink-0 font-mono text-micro uppercase tracking-[0.08em]" style={{ color: MUTED }}>
+            Track Record
+          </span>
+          <FoldHint en={en} />
+        </summary>
+        {trackRecordOpen ? (
+          <div className="px-2 pb-2" data-mobile-track-record-more-body>
+            <MobileTrackRecordLive lang={en ? "en" : "ko"} />
+          </div>
+        ) : null}
+      </details>
 
       {/* 아래는 보조 — 기본은 한 줄로 접혀 있다 */}
       <MobileEmailSignup en={en} collapsible />
