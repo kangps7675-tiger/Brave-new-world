@@ -483,3 +483,29 @@ describe("전쟁사 D+30 실측 퀀트 요약", () => {
     }
   });
 });
+
+describe("전쟁사 D+7 실측", () => {
+  const withMarket = WAR_HISTORY_ANALOGS.filter((a) => allowsMarketReaction(a));
+
+  it("일별 시세가 있는 사례에만 d7Pct와 기준(d7PctBasis)을 붙이고 1973 게시가격·홍해 운임은 비운다", () => {
+    for (const analog of WAR_HISTORY_ANALOGS) {
+      const pct = analog.marketReaction?.comparison.d7Pct;
+      if (analog.startedYear < WAR_HISTORY_MARKET_DATA_FROM) {
+        expect(pct, analog.id).toBeUndefined();
+        continue;
+      }
+      if (typeof pct !== "number") continue;
+      expect(Number.isFinite(pct), analog.id).toBe(true);
+      const basis = analog.marketReaction?.comparison.d7PctBasis;
+      expect(basis?.ko.trim().length, analog.id).toBeGreaterThan(3);
+      expect(basis?.en.trim().length, analog.id).toBeGreaterThan(3);
+      expect(/\d/.test(basis!.ko), analog.id).toBe(true);
+      expect(/\d/.test(basis!.en), analog.id).toBe(true);
+    }
+    const withoutD7 = withMarket
+      .filter((a) => typeof a.marketReaction?.comparison.d7Pct !== "number")
+      .map((a) => a.id);
+    expect(withoutD7).toEqual(["yom-kippur-1973", "red-sea-2023"]);
+    expect(withMarket.length - withoutD7.length).toBe(9);
+  });
+});

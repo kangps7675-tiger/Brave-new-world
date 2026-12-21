@@ -4,6 +4,8 @@ import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { TraderWatchlistPinButton } from "@/components/globe/TraderWatchlistPinButton";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
+import { FlowFactPanel } from "@/components/globe/markets/FlowFactPanel";
+import { HistoricalReactionSummary } from "@/components/globe/markets/HistoricalReactionSummary";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { useDialog } from "@/hooks/useDialog";
 import {
@@ -193,6 +195,10 @@ export function AssetDetailCard({
           )}
 
           <SecFinancialsSection ticker={row.symbol} lang={lang} />
+
+          <FlowFactPanel ticker={row.symbol} lang={lang} />
+
+          <HistoricalReactionSummary symbol={row.symbol} lang={lang} />
 
           <TickerOrderbookChartPanel
             row={row}
