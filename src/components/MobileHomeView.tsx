@@ -29,6 +29,7 @@ import {
   type MobileEventsSection,
 } from "@/components/mobile/MobileEventsJumpBar";
 import { MT } from "@/components/mobile/mobileTerminal";
+import { MobileMarketSessionInbox } from "@/components/mobile/MobileMarketSessionInbox";
 import { mobileFeedRowFrom, type MobileFeedRow } from "@/lib/mobileFeed/feedModel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
@@ -381,6 +382,8 @@ export function MobileHomeView({
               <TraderWatchlistStrip lang={labelLanguage} variant="mobile" news={mapItems} />
             </div>
             <MobileMarketStrip lang={labelLanguage} onOpenMarkets={() => onTabChange("markets")} />
+            {/* 증시 장 시작·마감 알림 기록 — 모바일은 Flash 팝업 대신 푸시·이 목록으로 전달한다 */}
+            <MobileMarketSessionInbox en={en} lang={en ? "en" : "ko"} />
             <MobileMarketAlertsTab lang={labelLanguage} items={mapItems} onOpenCase={onOpenCase} />
           </div>
         ) : null}

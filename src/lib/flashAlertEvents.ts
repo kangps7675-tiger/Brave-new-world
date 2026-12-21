@@ -30,7 +30,7 @@ const STOP = new Set(
 const KO_PARTICLE = /(은|는|이|가|을|를|의|에|에서|으로|로|과|와|도|만|까지|부터|에게|한테)$/;
 
 export type EventAlertLike = {
-  kind: "surge" | "drop" | "breaking" | "market_surge";
+  kind: "surge" | "drop" | "breaking" | "market_surge" | "market_session";
   title: string;
   text?: string | null;
   lat?: number | null;

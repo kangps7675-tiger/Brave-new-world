@@ -23,6 +23,8 @@ export type AlertSoundInput = Pick<FlashAlert, "kind" | "title" | "category" | "
 export function alertSoundFamily(alert: AlertSoundInput): AlertSoundFamily {
   if (alert.kind === "surge") return "surge";
   if (alert.kind === "drop") return "crash";
+  // 증시 장 시작·장 마감은 거시 일정 소식이다 — 거시 «차-칭»을 쓴다(모바일은 Flash를 안 세우므로 소리도 없다)
+  if (alert.kind === "market_session") return "macro";
   // 물리 신호 속보(전력망·BGP 포함)는 지정학 속보와 같은 터미널 경보음으로 울린다 —
   // 실물시장 «급등음»이 물리 이상에 붙으면 방향을 잘못 읽힌다.
   if (alert.physicalAnomaly) return "geo";
