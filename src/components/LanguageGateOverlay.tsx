@@ -12,6 +12,13 @@ import { LanguagePickButtons } from "@/components/LanguagePickButtons";
 import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";
 import { brandName } from "@/lib/brand";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
+import {
+  LANDING_VIDEO_FALLBACK_TIER,
+  detectLandingVideoTier,
+  landingVideoSrcForTier,
+  previousLandingVideoTier,
+  type LandingVideoTier,
+} from "@/lib/landingVideoQuality";
 import { holdLandingSound } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -28,8 +35,10 @@ type LanguageGateOverlayProps = {
  * 랜딩 배경 — 15초 360° 지구본 루프 영상(항상 무음) + 웅장한 무결점 루프 음악(Web Audio, 28.5초).
  * 영상은 정확히 15.000초(720,000표본 @48kHz) 무한 루프이고, 음악은 28.5초(1,368,000표본 @48kHz)
  * 시네마틱 BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
+ * 영상 화질은 기기·회선에 따라 720p/1080p/1440p/2160p 4단 트랙에서 자동 선택한다
+ * (`landingVideoQuality.ts`). SSR·감지 전에는 경량 720p로 시작하고, 재생 오류 시 한 단계씩 내려간다.
  */
-export const LANDING_GLOBE_VIDEO_SRC = "/media/landing-globe-360.mp4";
+export { LANDING_GLOBE_VIDEO_SRC } from "@/lib/landingVideoQuality";
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
 /** 영상 소리를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
 export const LANDING_VIDEO_VOLUME = 0.4;
@@ -545,9 +554,21 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const [videoSoundOn, setVideoSoundOn] = useState(true);
   /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
   const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
+  /** 영상 화질 트랙 — SSR·첫 렌더는 720p 경량, 마운트 직후 기기·회선에 맞는 트랙으로 전환한다 */
+  const [videoTier, setVideoTier] = useState<LandingVideoTier>(LANDING_VIDEO_FALLBACK_TIER);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
+
+  // 기기·회선 자동 감지 — 고사양·고해상도일수록 높은 화질(1080p/1440p/2160p) 트랙을 고른다
+  useEffect(() => {
+    setVideoTier(detectLandingVideoTier());
+  }, []);
+
+  // 재생 중 오류(트랙 로드 실패·디코딩 실패)가 나면 한 단계 아래 트랙으로 안전 폴백한다
+  const handleVideoError = useCallback(() => {
+    setVideoTier((current) => previousLandingVideoTier(current) ?? current);
+  }, []);
 
   // 영상 요소가 문서에 붙는 순간 muted 속성까지 박아 둔다 (React는 프로퍼티만 넣는다)
   const handleVideoRef = useCallback((el: HTMLVideoElement | null) => {
@@ -700,7 +721,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             <video
               ref={handleVideoRef}
               className="absolute inset-0 h-full w-full object-cover"
-              src={LANDING_GLOBE_VIDEO_SRC}
+              src={landingVideoSrcForTier(videoTier)}
               poster={LANDING_GLOBE_POSTER_SRC}
               autoPlay
               muted
@@ -710,6 +731,8 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               disablePictureInPicture
               aria-hidden="true"
               data-landing-globe-video
+              data-landing-video-tier={videoTier}
+              onError={handleVideoError}
             />
             {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
