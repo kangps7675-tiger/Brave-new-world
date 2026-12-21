@@ -112,7 +112,7 @@ container.addEventListener("scroll", schedule, { passive: true });
 
 - `useLandingVideoAutoplay`의 무음 자동재생: `muted=""` 속성, `defaultMuted`, `playsInline`, 미디어 이벤트·가시성·첫 입력마다 `play()` 재시도.
 - `영상 소리` 토글(`data-landing-video-sound-toggle`, `data-video-sound-state`), 기본 음량 `LANDING_VIDEO_VOLUME = 0.4`.
-- 랜딩 배경 음악(28.5초 웅장한 시네마틱 루프, Web Audio `LandingLoopAudio`): 페이지 로드 즉시 자동재생을 시도하고(재방문/MEI 허용 브라우저에서는 즉시 재생), 자동재생 정책으로 `AudioContext`가 `suspended`면 랜딩 화면 어디든 첫 사용자 제스처(`wheel`·`touchmove`·`pointerdown`·`click`·`keydown`·`touchend`)에서 같은 호출 스택 안에 잠금을 푼다. `running` 확인 뒤에만 리스너를 해제한다. 토글을 누른 명시적 음소거는 `vg-landing-sound-muted`로 기억해 다음 방문의 자동재생을 막는다. 모바일 무음 정책은 항상 우선한다.
+- 랜딩 배경 음악(28.5초 저음 다크 앰비언트 루프, Web Audio `LandingLoopAudio`): 페이지 로드 즉시 자동재생을 시도하고(재방문/MEI 허용 브라우저에서는 즉시 재생), 자동재생 정책으로 `AudioContext`가 `suspended`면 랜딩 화면 어디든 첫 사용자 제스처(`wheel`·`touchmove`·`pointerdown`·`click`·`keydown`·`touchend`)에서 같은 호출 스택 안에 잠금을 푼다. `running` 확인 뒤에만 리스너를 해제한다. 토글을 누른 명시적 음소거는 `vg-landing-sound-muted`로 기억해 다음 방문의 자동재생을 막는다. 모바일 무음 정책은 항상 우선한다.
 - `useEffect(() => holdLandingSound(), [])` — 랜딩이 떠 있는 동안 본 지구본 소리를 잠근다.
 - `BETA` 칩(`data-landing-beta-badge`), `BETA NOTICE`, `data-landing-beta-note`.
 - 아래 제품 섹션(SEC 01~04)의 구체적인 모듈·원칙 문구와 `data-landing-section` 값(`lead-loop`, `modules`, `primary-record`, `enter-cta`).

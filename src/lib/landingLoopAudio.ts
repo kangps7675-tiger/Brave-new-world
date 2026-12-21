@@ -1,5 +1,5 @@
 /**
- * 랜딩 배경 음악 — 웅장한 시네마틱 BGM(28.5초)용 Web Audio 무결점 루프.
+ * 랜딩 배경 음악 — 저음 다크 앰비언트 BGM(28.5초)용 Web Audio 무결점 루프.
  *
  * 왜 `<video loop>`의 오디오를 쓰지 않는가 (2026-12-20 원본 실측):
  *  - 원본 mp4의 AAC 오디오는 비디오 길이와 어긋나고(14.9835초 vs 15.000초), 브라우저는
@@ -9,9 +9,10 @@
  *
  * 그래서 `<video>`는 항상 muted로 두고(영상만 15초 무한 루프), 소리는 이 모듈이 맡는다:
  *  - `/media/landing-globe-360-loop.flac` — 48kHz 스테레오 16bit, 정확히 1,368,000표본(28.500초)의
- *    무손실 트랙(통합 라우드니스 -13 LUFS · 트루피크 -1.2 dBTP). 105.26 BPM(0.57초/박) 50박이고
- *    끝 1박(0.57초)을 박 경계에서 시작으로 이퀄파워 크로스페이드해, 루프 경계의 파형이 표본 단위로
- *    연속한다. AAC 프라이밍/패딩이 없어 decodeAudioData 결과가 파일 표본 수와 1:1로 같다.
+ *    무손실 트랙(통합 라우드니스 -14.0 LUFS · 트루피크 -2.5 dBTP). 드럼·타악기·박자 없이 깊은
+ *    서브 베이스 드론과 아날로그 신스 패드, 은은한 위성/레이더 펄스만 깔린 다크 앰비언트다.
+ *    끝 2초를 시작 2초에 이퀄파워 크로스페이드해, 루프 경계의 파형이 표본 단위로 연속한다.
+ *    AAC 프라이밍/패딩이 없어 decodeAudioData 결과가 파일 표본 수와 1:1로 같다.
  *  - `/media/landing-globe-360-loop.wav` — 같은 표본의 무압축 PCM 폴백. decodeAudioData가
  *    FLAC을 풀지 못하는 브라우저(구 Safari 등)에서 FLAC 디코드 실패 시에만 받는다.
  *    WAV PCM은 모든 브라우저의 decodeAudioData가 지원하고 프라이밍/패딩이 없어 루프가 그대로 이어진다.
@@ -39,7 +40,7 @@ export const LANDING_LOOP_AUDIO_SOURCES = [
   LANDING_LOOP_AUDIO_FALLBACK_SRC,
 ] as const;
 export const LANDING_LOOP_SAMPLE_RATE = 48_000;
-/** 28.5초 × 48,000 = 1,368,000표본 — 105.26 BPM 50박(0.57초/박) 루프 */
+/** 28.5초 × 48,000 = 1,368,000표본 — 저음 다크 앰비언트(무비트) 루프 */
 export const LANDING_LOOP_SAMPLE_COUNT = 1_368_000;
 /** 1,368,000 / 48,000 = 28.500초 */
 export const LANDING_LOOP_DURATION_SEC = LANDING_LOOP_SAMPLE_COUNT / LANDING_LOOP_SAMPLE_RATE;
