@@ -62,6 +62,7 @@ import {
 
 import { useCompactUi } from "@/hooks/useCompactUi";
 import { usePhoneUi } from "@/hooks/usePhoneUi";
+import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
 import { useDeferredMount } from "@/hooks/useDeferredMount";
 import { useDeviceProfile } from "@/hooks/deviceProfile";
 import {
@@ -920,6 +921,12 @@ export function GlobeDashboard({
   // 폰: 지구본을 mount하지 않고 텍스트/알림 뷰만. 태블릿/데스크톱만 3D 지구본.
   const isPhoneUi = usePhoneUi();
   /**
+   * 모바일(폰 · Compact 모바일 뷰포트 <=768px · 터치 · 모바일 UA · 네이티브 앱)에서는
+   * Flash 경보 팝업·배너·토스트를 아예 띄우지 않는다(2026-12-21 「1067에 flash 경보 빼주고」).
+   * 데스크톱 넓은 화면 동작은 그대로다.
+   */
+  const mobileFlashBlocked = useMobileFlashBlocked();
+  /**
    * 첫 화면이 그려진 뒤에 켜는 무거운 감시자·보조 자료 — 첫 페인트에 요청이 몰리지 않게 한다
    * (2026-12-19 "초기 로딩이 체감상 여전히 크다" — 첫 3초에 50개 넘는 API가 겹쳤다).
    */
@@ -1165,6 +1172,7 @@ export function GlobeDashboard({
    * globeReady를 기다리지 않는다.
    */
   const flashBootHold =
+    mobileFlashBlocked ||
     bootOverlayUp ||
     landingCurtainActive ||
     isLoading ||
@@ -2261,6 +2269,7 @@ export function GlobeDashboard({
     dismissBreakingFlash,
     clearBreakingFlash: clearBreakingFlashFromHook,
   } = useBreakingFlashController({
+    mobileBlocked: mobileFlashBlocked,
     entryGate,
     showModePicker,
     langChoiceDone,
@@ -2965,7 +2974,8 @@ export function GlobeDashboard({
     currentCalloutId: eventCallout?.id ?? null,
     openCallout: openEventCallout,
     closeCallout: dismissEventCallout,
-    phone: isPhoneUi,
+    // 모바일에서는 새 속보 토스트도 띄우지 않는다(Flash 경보 차단과 같은 경계)
+    phone: isPhoneUi || mobileFlashBlocked,
   });
 
   /** 선박 사건 스택 → 큰 양피지 */
@@ -5007,13 +5017,14 @@ export function GlobeDashboard({
    * 도크 칸을 열지 않아도 새 긴급공시·무기수출 공고가 들어오면 시안 배너로 알리려고 여기서 받는다.
    * 두 응답은 첫 화면이 그려진 뒤로 미룬다.
    */
-  const filingLive = useSecDscaLive(desktopHeavyReady);
+  const filingLive = useSecDscaLive(desktopHeavyReady && !mobileFlashBlocked);
   useEffect(() => {
+    if (mobileFlashBlocked) return;
     noteFilingSnapshot({
       sec: filingLive.sec.kind === "ok" ? filingLive.sec.payload.items : null,
       dsca: filingLive.dsca.kind === "ok" ? filingLive.dsca.payload.items : null,
     });
-  }, [filingLive.sec, filingLive.dsca]);
+  }, [filingLive.sec, filingLive.dsca, mobileFlashBlocked]);
   /** 시안 Flash 배너에 원문·A4 레코드가 없으면 「긴급공시·무기수출」 도크 칸을 연다 */
   useEffect(() => {
     return subscribeFilingsDock(() => {
@@ -7182,7 +7193,7 @@ export function GlobeDashboard({
    * 첫 목록은 기준선이라 아무것도 울리지 않는다(규칙은 lib/retroactiveFollowup).
    */
   useRetroactiveFollowupWatcher({
-    enabled: !landingCurtainActive,
+    enabled: !landingCurtainActive && !mobileFlashBlocked,
     news: bannerArrivals,
     energy: energyAnomalies.state,
     firmsFires,
@@ -7195,13 +7206,15 @@ export function GlobeDashboard({
    * 첫 화면은 기준선일 뿐이라 아무 소리도 한 줄도 뜨지 않는다(규칙은 lib/arrivalWatch).
    */
   useEffect(() => {
+    // 모바일에서는 Flash 경보·도착음을 아예 세우지 않는다
+    if (mobileFlashBlocked) return;
     noteArrivalSnapshot({
       news: bannerArrivals,
       db: liveTelemetryCounts,
       /** 이 속보와 걸린 예측 마켓 — 매칭 글은 원문(영어)을 함께 넣어야 걸린다(`flashMatchText`) */
       marketFor: (item) => bannerMarketFor(item.text || item.title, bannerPrepared),
     });
-  }, [bannerArrivals, bannerPrepared, liveTelemetryCounts]);
+  }, [bannerArrivals, bannerPrepared, liveTelemetryCounts, mobileFlashBlocked]);
 
   /** 열린 속보가 미사일 발사 글이고 기종이 읽히면 그 속보 위치 기준 사거리 원을 지구본에 그린다 */
   const autoMissileRanges = useAutoMissileRanges(deskOpenId != null);
@@ -8210,7 +8223,9 @@ export function GlobeDashboard({
           새 속보 토스트 — 화면 기준 fixed라 변형(translate)이 걸린 도크 컬럼 안에 두면
           컬럼 폭 기준으로 작아진다. 도크 밖으로 뺐다.
         */}
-        <LiveuaFlashToast lang={labelLanguage} event={breaking.toast} onDismiss={breaking.dismissToast} />
+        {!mobileFlashBlocked ? (
+          <LiveuaFlashToast lang={labelLanguage} event={breaking.toast} onDismiss={breaking.dismissToast} />
+        ) : null}
 
 
 
@@ -8726,13 +8741,15 @@ export function GlobeDashboard({
         liveTelemetry={
           <>
             {/* 새 소식이 들어오면 화면 테두리가 먼저 반응한다 — 지도 위에 겹치는 고정 층이라 이 자리에서 띄운다 */}
-            <FlashAlertOverlay
-              lang={labelLanguage}
-              suspended={flashBootHold}
-              onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
-              onOpenBreakingDossier={openAlertDossier}
-              onOpenMarket={(marketId) => setPredictFocusId(marketId)}
-            />
+            {!mobileFlashBlocked ? (
+              <FlashAlertOverlay
+                lang={labelLanguage}
+                suspended={flashBootHold}
+                onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
+                onOpenBreakingDossier={openAlertDossier}
+                onOpenMarket={(marketId) => setPredictFocusId(marketId)}
+              />
+            ) : null}
             <LiveTelemetryStrip
               lang={labelLanguage}
               compact={isCompactUi}
@@ -9152,7 +9169,7 @@ export function GlobeDashboard({
 
       {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다.
           첫 화면이 그려진 뒤에 켠다 — 마운트 즉시 요청을 쏘는 감시자들이 첫 페인트에 몰리지 않게. */}
-      {desktopHeavyReady ? (
+      {desktopHeavyReady && !mobileFlashBlocked ? (
         <MacroBannerWatcher lang={labelLanguage} enabled={!landingCurtainActive} />
       ) : null}
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
@@ -9167,17 +9184,19 @@ export function GlobeDashboard({
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
       {/* 개별 자산 급등락 감시자 — 무료 시세(/api/stock-tickers)만 본다(추가 유료 API 0원) */}
-      {desktopHeavyReady ? <AssetFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} /> : null}
+      {desktopHeavyReady && !mobileFlashBlocked ? (
+        <AssetFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
+      ) : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
-      {desktopHeavyReady ? (
+      {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
       ) : null}
       {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
-      {desktopHeavyReady ? (
+      {desktopHeavyReady && !mobileFlashBlocked ? (
         <GridBgpFlashWatcher enabled={!landingCurtainActive} news={bannerArrivals} />
       ) : null}
       {/* 교차 조건 경보 — 트레이더가 세운 규칙을 폴링마다 판정한다. 마켓 목록은 지구본이 받은 것을 넘긴다 */}
-      {desktopHeavyReady ? (
+      {desktopHeavyReady && !mobileFlashBlocked ? (
         <ConditionalAlertsWatcher enabled={!landingCurtainActive} markets={bannerMarkets} />
       ) : null}
       {desktopHeavyReady ? <CommodityPolymarketChart lang={labelLanguage} /> : null}

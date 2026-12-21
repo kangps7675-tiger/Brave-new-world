@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
 import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -199,6 +200,25 @@ export function activateBreakingAsset(
   dismissFlashBanner(alert.id);
 }
 
+/**
+ * Flash 경보 오버레이를 그릴지 — 순수 판단(2026-12-21).
+ * 모바일(mobileBlocked)이면 테두리·배너가 서 있어도 절대 그리지 않는다.
+ * 데스크톱에서는 예전 규칙 그대로다(마운트됨 · 랜딩 막 아님 · 로딩 보류 아님 · 테두리나 배너가 섬).
+ */
+export function shouldRenderFlashAlertOverlay(input: {
+  mounted: boolean;
+  mobileBlocked: boolean;
+  landingCurtainActive: boolean;
+  suspended: boolean;
+  showEdge: boolean;
+  showBanner: boolean;
+}): boolean {
+  if (!input.mounted) return false;
+  if (input.mobileBlocked) return false;
+  if (input.landingCurtainActive || input.suspended) return false;
+  return input.showEdge || input.showBanner;
+}
+
 export function FlashAlertOverlay({
   lang,
   suspended = false,
@@ -220,8 +240,20 @@ export function FlashAlertOverlay({
   const reducedMotion = useReducedMotion();
   const state = useSyncExternalStore(subscribeFlashAlert, getFlashAlertState, getFlashAlertState);
   const landingCurtainActive = useLandingCurtainActive();
+  /**
+   * 모바일(폰 · Compact 모바일 뷰포트 · 터치 · 모바일 UA · 네이티브 앱)에서는 Flash 경보를
+   * 아예 그리지 않는다(2026-12-21 「1067에 flash 경보 빼주고」). 데스크톱은 그대로다.
+   */
+  const mobileFlashBlocked = useMobileFlashBlocked();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // 모바일로 바뀌는 순간 이미 서 있던 배너·테두리도 치운다 — 넓히다 다시 돌아와도 묵은 경보가 남지 않게
+  useEffect(() => {
+    if (!mobileFlashBlocked) return;
+    dismissFlashBanner();
+    clearFlashEdge();
+  }, [mobileFlashBlocked, state.banner, state.edge]);
 
   /**
    * Flash 소리 — 새 Flash가 설 때마다 종류별로 한 번 울린다.
@@ -232,7 +264,7 @@ export function FlashAlertOverlay({
    */
   const soundedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (suspended) return;
+    if (suspended || mobileFlashBlocked) return;
     const alerts = [state.edge, state.banner].filter((a): a is FlashAlert => a != null);
     for (const alert of alerts) {
       if (soundedRef.current.has(alert.id)) continue;
@@ -243,14 +275,14 @@ export function FlashAlertOverlay({
       }
       playFlashAlertSound(alert);
     }
-  }, [state.edge, state.banner, suspended]);
+  }, [state.edge, state.banner, suspended, mobileFlashBlocked]);
 
   // ── 테두리 ────────────────────────────────────────────────────────
   const { edge, edgeSeq } = state;
   /** 지금 그리는 테두리의 seq — 펄스가 다 돈 뒤 스스로 지운다 */
   const [edgeOn, setEdgeOn] = useState(0);
   useEffect(() => {
-    if (!edge) return undefined;
+    if (!edge || mobileFlashBlocked) return undefined;
     setEdgeOn(edgeSeq);
     const total = flashTotalMs(edge.kind);
     const timer = window.setTimeout(() => {
@@ -258,7 +290,7 @@ export function FlashAlertOverlay({
       clearFlashEdge(edge.id);
     }, total + 60);
     return () => window.clearTimeout(timer);
-  }, [edge, edgeSeq]);
+  }, [edge, edgeSeq, mobileFlashBlocked]);
   const showEdge = edge != null && edgeOn === edgeSeq;
   const edgeTone = edge ? flashTone(edge) : "breaking";
 
@@ -266,14 +298,14 @@ export function FlashAlertOverlay({
   const { banner, bannerSeq } = state;
   const [bannerOn, setBannerOn] = useState(0);
   useEffect(() => {
-    if (!banner) return undefined;
+    if (!banner || mobileFlashBlocked) return undefined;
     setBannerOn(bannerSeq);
     const timer = window.setTimeout(() => {
       setBannerOn((cur) => (cur === bannerSeq ? 0 : cur));
       dismissFlashBanner(banner.id);
     }, BREAKING_BANNER_MS);
     return () => window.clearTimeout(timer);
-  }, [banner, bannerSeq]);
+  }, [banner, bannerSeq, mobileFlashBlocked]);
   const showBanner = banner != null && bannerOn === bannerSeq;
   /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다(캐시된 응답을 나눠 쓴다) */
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
@@ -331,10 +363,20 @@ export function FlashAlertOverlay({
     return null;
   }, [banner, tickers]);
 
-  if (!mounted || typeof document === "undefined") return null;
-  // 막이 다시 내려오면(랜딩으로 돌아가면) 이미 서 있던 것도 숨긴다
-  if (landingCurtainActive || suspended) return null;
-  if (!showEdge && !showBanner) return null;
+  if (typeof document === "undefined") return null;
+  // 모바일에서는 어떤 상태여도 Flash 경보를 그리지 않는다
+  if (
+    !shouldRenderFlashAlertOverlay({
+      mounted,
+      mobileBlocked: mobileFlashBlocked,
+      landingCurtainActive,
+      suspended,
+      showEdge,
+      showBanner,
+    })
+  ) {
+    return null;
+  }
 
   return createPortal(
     <>
