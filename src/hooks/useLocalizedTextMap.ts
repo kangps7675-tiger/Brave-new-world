@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { isMostlyEnglish, isMostlyKorean, translateTextsBatch } from "@/lib/koreanTranslate";
+import { groupTranslationBatches } from "@/lib/translationChunks";
 
 type TextEntry = { key: string; text: string };
 
@@ -79,9 +80,9 @@ export function useLocalizedTextMap(
       // 이미 목표 언어인 항목은 즉시 반영 (영문 깜빡임 완화)
       if (!cancelled && next.size > 0) setMap(new Map(next));
 
-      const batchSize = 20;
-      for (let i = 0; i < needsWork.length; i += batchSize) {
-        const slice = needsWork.slice(i, i + batchSize);
+      // 요청 한 번은 항목 20개·4,000자 안으로 묶는다. 긴 A4 원문 전문을 한 호출에 밀어 넣어
+      // 서버 글자 수 상한에서 뒷부분이 번역되지 않고 원문으로 남던 문제를 막는다.
+      for (const slice of groupTranslationBatches(needsWork)) {
         const translated = await translateTextsBatch(
           slice.map((e) => e.text),
           lang,

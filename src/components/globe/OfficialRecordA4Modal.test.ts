@@ -479,3 +479,68 @@ describe("A4 군사 하드 급보 — 같은 A4 틀 안의 군사 보고서 머�
     expect(src).toContain("<DocMediaPreview");
   });
 });
+
+describe("A4 상단 3줄 팩트 고정 블록과 원문 전문", () => {
+  it("한국어 화면에 [⚡ 3줄 팩트] 세 줄과 전문 불러오는 중 표시를 찍는다", () => {
+    const html = render(false, [record()]);
+    expect(html).toContain("data-a4-fact-block");
+    expect(html).toContain("[⚡ 3줄 팩트]");
+    expect(html).toContain('data-a4-fact-line="1"');
+    expect(html).toContain('data-a4-fact-line="2"');
+    expect(html).toContain('data-a4-fact-line="3"');
+    // 1줄: 날짜·출처·제목, 원문에 수치가 없으면 없다고 밝힌다
+    expect(html).toContain("무슨 일: 2026-12-17 · U.S. Treasury OFAC · Venezuela-related Designation Removal");
+    expect(html).toContain("핵심 수치: 원문에 적힌 수치 없음");
+    // 2줄: 매칭된 심볼·시장이 없으면 미연결
+    expect(html).toContain("연관 시장: 미연결 (매칭된 심볼·예측시장 없음)");
+    // 3줄: 단일 공식 출처·독립 교차확인 없음·투자 권유 금지
+    expect(html).toContain("미확인/주의: 단일 공식 출처 · 독립 교차확인 없음");
+    expect(html).toContain("매수·매도 의견 아님");
+    // 원문 페이지의 전문을 아직 받기 전이다
+    expect(html).toContain('data-a4-fulltext-status="loading"');
+    expect(html).toContain("원문 페이지에서 전문 불러오는 중…");
+  });
+
+  it("원문에 적힌 금액·개수는 1줄에 그대로 싣는다", () => {
+    const html = render(false, [
+      record({
+        title: "BIS Entity List addition",
+        summary: "The rule covers 12 entities and a $250 million penalty cap.",
+        excerpt: "",
+      }),
+    ]);
+    expect(html).toContain("핵심 수치: 12 entities / $250 million");
+  });
+
+  it("실제 매칭된 티커·예측시장은 2줄에 적고, 당사자 발표는 교차확인 대기로 찍는다", () => {
+    const tickers = render(false, [record({ tickers: ["LMT", "RTX"] })]);
+    expect(tickers).toContain("연관 자산·예측시장: LMT, RTX (원문에 적힌 티커)");
+    expect(tickers).not.toContain("연관 시장: 미연결");
+
+    const party = render(false, [
+      record({ hardFlash: { kind: "military-hard", partyStatement: true, hits: ["strike"] } }),
+    ]);
+    expect(party).toContain("미확인/주의: 당사자 발표 · 독립 교차확인 대기 · 매수·매도 의견 아님");
+  });
+
+  it("영어 화면에는 [⚡ 3-LINE FACTS]를 영문만으로 찍는다", () => {
+    const html = render(true, [record({ tickers: ["NOC"] })]);
+    expect(html).toContain("[⚡ 3-LINE FACTS]");
+    expect(html).toContain("WHAT: 2026-12-17 · U.S. Treasury OFAC · Venezuela-related Designation Removal");
+    expect(html).toContain("RELATED ASSET / MARKET: NOC (tickers in source text)");
+    expect(html).toContain("not investment advice");
+    expect(html).toContain("Loading full text from the official page…");
+    expect(html).not.toMatch(/[\uac00-\ud7a3]/);
+  });
+
+  it("PDF 원문 주소는 전문을 받으러 가지 않고 기존 발췌를 그대로 둔다", () => {
+    const html = render(false, [
+      record({ sourceUrl: "https://www.war.gov/News/Releases/Release.pdf", excerpt: "Short feed excerpt." }),
+    ]);
+    expect(html).not.toContain('data-a4-fulltext-status="loading"');
+    expect(html).not.toContain("data-a4-fulltext");
+    expect(html).toContain("원문 발췌 // TEXT EXCERPT");
+    expect(html).toContain("Short feed excerpt.");
+    expect(html).toContain("원문 열기 ↗");
+  });
+});
