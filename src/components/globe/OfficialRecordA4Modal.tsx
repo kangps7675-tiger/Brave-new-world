@@ -8,6 +8,8 @@ import { countryDisplayName, type OfficialRecord } from "@/lib/officialRecords";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
+import { useOfficialFulltext } from "@/hooks/useOfficialFulltext";
+import { A4_FACT_LABEL_EN, A4_FACT_LABEL_KO, buildA4FactBlock } from "@/lib/officialRecordA4Fact";
 import { isMostlyEnglish } from "@/lib/koreanTranslate";
 import { recordA4Open } from "@/lib/betaFunnel";
 import { splitTranslationChunks } from "@/lib/translationChunks";
@@ -167,8 +169,14 @@ export type OfficialRecordA4ModalProps = {
   /** 매칭된 1등급 공식 원문 — 한 건 이상 */
   records: readonly OfficialRecord[];
   initialIndex?: number;
+  /** 실제로 매칭된 예측시장 이름 — 있을 때만 넘긴다. 없으면 3줄 팩트 2줄에 「연관 시장: 미연결」을 찍는다 */
+  relatedMarkets?: readonly string[];
   onClose: () => void;
 };
+
+function groupThousands(value: number): string {
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
 
 function utcStamp(iso: string): string {
   const ms = Date.parse(iso);
@@ -187,7 +195,7 @@ export { splitTranslationChunks } from "@/lib/translationChunks";
  * FROM·SOURCE·DOC NO·DATE·CLASS, 잉크 스탬프, 제목·요약·원문 발췌, 아래에 뚜렷한 출처 이름과
  * 원문 확인 링크가 온다. 가짜 기밀 표시(CLASSIFIED)는 쓰지 않는다.
  */
-export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }: OfficialRecordA4ModalProps) {
+export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMarkets, onClose }: OfficialRecordA4ModalProps) {
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, records.length - 1)));
   const open = records.length > 0;
   const dialogRef = useDialog<HTMLDivElement>({ open, onClose });
@@ -224,15 +232,29 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
   // 한국어 모드에서는 제목·요약·발췌를 자동 번역해 먼저 보여 주고, 「원문 보기」로 영어 원문을 그대로 볼 수 있다.
   // 번역은 기존 `/api/translate-text`(D1 캐시·하루 상한)를 타는 `useLocalizedTextMap`으로 부른다.
   const [showOriginal, setShowOriginal] = useState(false);
+  // 원문 HTML 페이지의 전문(최대 24,000자)을 연 때 한 번 받아 온다. 실패하면 기존 발췌를 그대로 쓴다.
+  const fulltext = useOfficialFulltext(record?.sourceUrl, {
+    enabled: open,
+    excerptChars: record?.excerpt.length ?? 0,
+  });
+  const fulltextText = fulltext.status === "ready" ? fulltext.text : "";
+  const fulltextChunks = useMemo(
+    () => (fulltextText ? splitTranslationChunks(fulltextText) : []),
+    [fulltextText],
+  );
   const translationEntries = useMemo(() => {
     if (en || !record) return [] as Array<{ key: string; text: string }>;
     const entries: Array<{ key: string; text: string }> = [];
     if (record.title.trim()) entries.push({ key: "title", text: record.title });
     if (record.summary.trim()) entries.push({ key: "summary", text: record.summary });
-    // 긴 원문 발췌는 문장 덩어리로 나눠 각각 번역한 뒤 이어 붙인다
-    splitTranslationChunks(record.excerpt).forEach((chunk, i) => entries.push({ key: `excerpt:${i}`, text: chunk }));
+    // 긴 원문은 문장 덩어리로 나눠 각각 번역한 뒤 이어 붙인다. 전문이 있으면 전문을, 없으면 발췌를 번역한다
+    if (fulltextText) {
+      fulltextChunks.forEach((chunk, i) => entries.push({ key: `full:${i}`, text: chunk }));
+    } else {
+      splitTranslationChunks(record.excerpt).forEach((chunk, i) => entries.push({ key: `excerpt:${i}`, text: chunk }));
+    }
     return entries;
-  }, [en, record]);
+  }, [en, record, fulltextText, fulltextChunks]);
   const koTranslations = useLocalizedTextMap(translationEntries, "ko");
 
   if (!open || !record) return null;
@@ -243,6 +265,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
   };
   const titleText = translated("title", record.title);
   const summaryText = translated("summary", record.summary);
+  const fact = buildA4FactBlock(record, { en, title: titleText, relatedMarkets });
   const excerptChunks = splitTranslationChunks(record.excerpt);
   const excerptText =
     en || showOriginal
@@ -253,6 +276,16 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
             return out && out.trim() ? out : chunk;
           })
           .join(" ");
+  const fulltextDisplay =
+    en || showOriginal
+      ? fulltextText
+      : fulltextChunks
+          .map((chunk, i) => {
+            const out = koTranslations.get(`full:${i}`);
+            return out && out.trim() ? out : chunk;
+          })
+          .join(" ");
+  const hasFulltext = fulltextText.length > 0;
   let translationHint = "";
   if (!en && !showOriginal && translationEntries.length > 0) {
     const changed = translationEntries.filter((entry) => {
@@ -490,6 +523,23 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
           </dl>
         </div>
 
+        {/* 3줄 팩트 — 원문 위에 고정해 두는 요약. 원문 값만 쓰고 없는 수치는 지어내지 않는다 */}
+        <section
+          className="shrink-0 border-b-2 px-4 py-1.5 font-mono sm:px-6"
+          style={{ borderColor: INK, background: WELL }}
+          data-a4-fact-block
+          aria-label={en ? "3-line facts" : "3줄 팩트"}
+        >
+          <p className="text-micro font-bold uppercase leading-tight tracking-[0.14em]" style={{ color: STAMP_RED }}>
+            {en ? A4_FACT_LABEL_EN : A4_FACT_LABEL_KO}
+          </p>
+          <ol className="mt-0.5 space-y-0.5 text-micro leading-snug" style={{ color: INK }}>
+            <li data-a4-fact-line="1">{fact.line1}</li>
+            <li data-a4-fact-line="2">{fact.line2}</li>
+            <li data-a4-fact-line="3">{fact.line3}</li>
+          </ol>
+        </section>
+
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4">
           <p className="select-none overflow-hidden whitespace-nowrap font-mono text-micro leading-none" style={{ color: RULE }} aria-hidden>
             {divider}
@@ -624,9 +674,35 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, onClose }
 
           <section className="mt-2" data-a4-excerpt>
             <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-              {en ? "TEXT EXCERPT // ORIGINAL" : "원문 발췌 // TEXT EXCERPT"}
+              {hasFulltext
+                ? en
+                  ? "FULL TEXT // OFFICIAL PAGE"
+                  : "원문 전문 // FULL TEXT"
+                : en
+                  ? "TEXT EXCERPT // ORIGINAL"
+                  : "원문 발췌 // TEXT EXCERPT"}
             </p>
-            {record.excerpt ? (
+            {hasFulltext ? (
+              <p className="mt-0.5 font-mono text-micro leading-snug" style={{ color: FAINT }} data-a4-fulltext-meta>
+                {en
+                  ? `Extracted from the official page · ${groupThousands(fulltext.chars)} chars${fulltext.truncated ? " (capped at 24,000)" : ""}`
+                  : `원문 페이지에서 추출 · ${groupThousands(fulltext.chars)}자${fulltext.truncated ? " (24,000자 상한, 뒤 생략)" : ""}`}
+              </p>
+            ) : null}
+            {!hasFulltext && fulltext.status === "loading" ? (
+              <p className="mt-0.5 font-mono text-micro leading-snug" style={{ color: FAINT }} data-a4-fulltext-status="loading">
+                {en ? "Loading full text from the official page…" : "원문 페이지에서 전문 불러오는 중…"}
+              </p>
+            ) : null}
+            {hasFulltext ? (
+              <blockquote
+                className="mt-1 whitespace-pre-wrap border-l-2 pl-2.5 font-mono text-micro leading-relaxed sm:text-meta"
+                style={{ borderColor: QUOTE_BORDER, color: INK }}
+                data-a4-fulltext
+              >
+                {`>> ${fulltextDisplay}`}
+              </blockquote>
+            ) : record.excerpt ? (
               <blockquote
                 className="mt-1 whitespace-pre-wrap border-l-2 pl-2.5 font-mono text-micro leading-relaxed sm:text-meta"
                 style={{ borderColor: QUOTE_BORDER, color: INK }}

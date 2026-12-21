@@ -864,6 +864,15 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 - **번역체 후처리**: `translationKoPostEdit.ts`에 `할 것을 촉구→하도록 촉구`, `에 관한→에 대한`, `에 있어서→에서`, `되어졌다→되었다`, `되어집니다→됩니다`, `되어진→된` 규칙을 더했고, `translateProviders.ts`의 Anthropic 번역 지시문에 외교부·국방부 보도자료 문체와 직역투 금지를 적었다.
 - **한계**: 샌드박스에서 국방부 계약 본문 기사가 403이라 계약 항목(업체·금액)은 브라우저로 받은 실제 본문 구조로 만든 픽스처·단위 테스트로만 확인했다. Vercel 서버에서 본문이 열리는지는 배포 프리뷰에서 `/api/dod-contracts`의 `articleStatus`로 확인해야 한다. 실제 화면(모바일 포함)과 번역 결과 문장은 보지 못했다.
 
+## A4 원문 3줄 팩트와 원문 전문 보강 (2026-12-21)
+
+A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 `[⚡ 3줄 팩트]` 블록과 원문 HTML 페이지 전문(최대 24,000자)을 더했다.
+
+- **3줄 팩트** (`src/lib/officialRecordA4Fact.ts`, 테스트 `officialRecordA4Fact.test.ts`): 1줄은 날짜·출처·제목과 원문 문장에서 정규식으로 그대로 뽑은 금액·비율·개수 수치다. 수치가 없으면 「원문에 적힌 수치 없음」이라고 적는다. 2줄은 `record.tickers`나 호출측이 넘긴 `relatedMarkets`가 실제로 있을 때만 「연관 자산·예측시장」을 적고, 없으면 「연관 시장: 미연결 (매칭된 심볼·예측시장 없음)」이다. 3줄은 「미확인/주의」로 단일 공식 출처(독립 교차확인 없음)·자동 수집(검수 전)·수치는 발행처 발표 그대로·매수·매도 의견 아님을 적고, 당사자 발표(`hardFlash.partyStatement`)면 「당사자 발표 · 독립 교차확인 대기」로 바꾼다. 제목은 기존 `useLocalizedTextMap` 번역과 「원문 보기」 토글을 그대로 따른다. 번개 기호는 컴포넌트 이모지 금지 검사(`LineIcon.test.ts`)와 부딪히지 않게 `officialRecordA4Fact.ts`에서 코드포인트로 둔다.
+- **원문 전문** (`GET /api/official-docs/fulltext?url=<공식 원문 주소>`, `src/lib/officialDocs/fulltext.ts`, `src/hooks/useOfficialFulltext.ts`): A4 모달이 열리면 발췌가 2,000자 미만인 레코드에 한해 원문 HTML을 한 번 청한다. 정부·군·국제기구 도메인(`officialSiteFromHost`)과 `officialFeeds`·`officialListPages` 호스트만 열고, IP 리터럴·localhost·사설 도메인·자격 증명·비기본 포트·PDF는 거부한다. 리다이렉트는 3회까지 매 홉 같은 검사를 하고, 타임아웃 8초, HTML 1.5MB 상한, 403·429는 `upstreamCooldown`에 기억한다. federalregister.gov `#fulltext_content_area` → `<article>` → `<main>` → `<body>` 순으로 본문 영역을 고르고, 속성까지 걷어낸 글을 24,000자 상한에서 줄·문장 경계로 자른다(`truncated`). 실패하면 기존 발췌와 「원문 열기 ↗」를 그대로 보여 준다.
+- **번역 한도**: 원문 전문이 길어도 `splitTranslationChunks`(1,100자)로 나눈 덩어리를 `groupTranslationBatches`(`src/lib/translationChunks.ts`)가 항목 20개·4,000자 안으로 묶어 `/api/translate-text`에 보낸다. `useLocalizedTextMap`이 이 묶음을 쓴다.
+- **한계**: 샌드박스에서 federalregister.gov 실페이지 1건(15,297자)만 추출을 확인했고 ofac.treasury.gov는 8초 안에 응답이 없어 타임아웃 폴백을 확인했다. 화면은 단위 테스트·정적 렌더로만 확인했고 실제 브라우저에서 보지 못했다.
+
 ## 싱크탱크 분석 양피지 리더와 한국어 번역 (2026-12-19)
 
 우측 도크의 싱크탱크 분석 목록·속보 데스크의 싱크탱크 줄·사건 파일의 「싱크탱크·연구」 근거가 모두 같은 양피지 리더(`ThinkTankReaderModal`)를 연다. 리더는 `/api/deep-report-sources/body?url=<글 주소>`로 발행처 본문 문단을 그대로 받아 싣는다. 못 읽으면 지어내지 않고 피드 요약과 원문 링크만 보여 준다.

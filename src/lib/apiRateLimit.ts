@@ -59,6 +59,8 @@ export const RATE_PRESETS = {
   dossierClaims: { key: "dossier-claims", limit: 30, windowMs: 60_000 },
   /** 공식 문서 브리핑 — 서버 캐시(12시간)가 1차 방어, 이 한도는 남용 방지용 */
   officialDocBrief: { key: "official-doc-brief", limit: 30, windowMs: 60_000 },
+  /** A4 원문 전문 추출 — 서버 캐시(30분)가 1차 방어, 이 한도는 상류 페이지 남용 방지용 */
+  officialDocFulltext: { key: "official-doc-fulltext", limit: 30, windowMs: 60_000 },
   /** 웹 심층 보고서 줄글 — 서버 캐시(30분)가 1차 방어, 이 한도는 남용 방지용 */
   deepReportBrief: { key: "deep-report-brief", limit: 12, windowMs: 60_000 },
   /** 장기 사안 짧은 요약 — D1 저장(6시간)이 1차 방어, 이 한도는 남용 방지용 */
