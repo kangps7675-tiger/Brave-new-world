@@ -47,6 +47,7 @@ import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { createPingTracker, PING_BATCH_MAX, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import { getFlashAlertState, subscribeFlashAlert } from "@/lib/flashAlert";
 import { shockwaveFrames, SHOCKWAVE_LIFE_MS } from "@/lib/shockwave";
+import { createGlobePulseScheduler, type GlobePulseScheduler } from "@/lib/globePulseScheduler";
 import { commandOpPulseFrames } from "@/lib/commandOpPulse";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { isSameOperationPoint, militaryOpMarkersOf } from "@/lib/officialDocs/commandOps";
@@ -283,6 +284,7 @@ import {
 import {
   NIGHT_HEAT_LITE_FILTER,
   NIGHT_HEAT_LITE_WEIGHT,
+  NIGHT_HEAT_MAX_ZOOM,
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
@@ -1363,6 +1365,29 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const pointStrokeWidth = isLightBasemap ? 1 : 0.5;
 
   /**
+   * 지도 위 펄스 5종(새 항목 고리·속보 충격파·공식 작전·당사자 성명·착지 타겟)이 함께 쓰는
+   * 단일 스케줄러. 그릴 것이 있을 때만 100ms 틱을 잡고, 다 끝나면 타이머를 아예 지운다.
+   */
+  const pulseSchedulerRef = useRef<GlobePulseScheduler | null>(null);
+  const wakePulses = useCallback(() => {
+    pulseSchedulerRef.current?.wake();
+  }, []);
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const scheduler = createGlobePulseScheduler();
+    pulseSchedulerRef.current = scheduler;
+    const onVisibility = () => {
+      if (!document.hidden) scheduler.wake();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      scheduler.dispose();
+      if (pulseSchedulerRef.current === scheduler) pulseSchedulerRef.current = null;
+    };
+  }, [mapLoaded]);
+
+  /**
    * 착지 타겟 펄스 — 「먼저 날아간 뒤 창이 열리는」 시퀀스(hooks/useFlyThenOpen)가
    * 명령형 핸들(pulseTargetAt)로 부른다. 고리 반지름은 화면 픽셀이라 줌과 무관하게 같은 크기다.
    */
@@ -1371,6 +1396,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     if (prefersReducedMotion()) return;
     targetPulseRef.current = { lat, lng, start: performance.now() };
+    pulseSchedulerRef.current?.wake();
   }, []);
 
   const methods = useMemo(
@@ -2352,7 +2378,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   };
   useEffect(() => {
     pingTrackerRef.current.ingest(flashNeonData);
-  }, [flashNeonData]);
+    wakePulses();
+  }, [flashNeonData, wakePulses]);
   /**
    * 열점은 화면을 옮길 때 통째로 새로 받는다. 그때는 도착이 아니므로 울리지 않는다
    * (`maxNewPerBatch`가 그 선을 긋는다). 지도에 처음 깔릴 때도 기준선이라 조용하다.
@@ -2371,29 +2398,33 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       points.push({ id: `heat-${row.id}`, lat, lng, color: PING_HEAT_COLOR, fresh: 1, kind: "heat" });
     }
     heatPingTrackerRef.current.ingest(points);
-  }, [firmsFiresData]);
+    wakePulses();
+  }, [firmsFiresData, wakePulses]);
   useEffect(() => {
     if (!mapLoaded || prefersReducedMotion()) return;
+    const scheduler = pulseSchedulerRef.current;
+    if (!scheduler) return;
     const tracker = pingTrackerRef.current;
     const heatTracker = heatPingTrackerRef.current;
     let active: { point: PingPoint; start: number }[] = [];
     let drawn = false;
     const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
-    const id = window.setInterval(() => {
+    const hasPending = () => tracker.pending() > 0 || heatTracker.pending() > 0;
+    const tick = (now: number): boolean => {
       if (document.hidden) {
         tracker.clear();
         heatTracker.clear();
-        return;
+        active = [];
+        return false;
       }
       const map = mapRef.current?.getMap();
-      if (!map) return;
-      const now = performance.now();
+      if (!map) return hasPending() || active.length > 0;
       const due = tracker.take(now);
       if (due) active.push({ point: due, start: now });
       const heatDue = heatTracker.take(now);
       if (heatDue) active.push({ point: heatDue, start: now });
-      if (active.length === 0 && !drawn) return;
       active = active.filter((a) => ringFrame(now - a.start, a.point.kind) !== null);
+      if (active.length === 0 && !drawn) return hasPending();
       try {
         if (!map.getSource(PING_SOURCE)) map.addSource(PING_SOURCE, { type: "geojson", data: empty });
         if (!map.getLayer(PING_LAYER)) {
@@ -2422,13 +2453,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             },
           ];
         });
-        (map.getSource(PING_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(features.length > 0 ? { type: "FeatureCollection", features } : empty);
-        drawn = features.length > 0;
+        // 이미 빈 FeatureCollection을 보냈다면 빈 값을 또 보내지 않는다
+        if (features.length > 0 || drawn) {
+          (map.getSource(PING_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(features.length > 0 ? { type: "FeatureCollection", features } : empty);
+          drawn = features.length > 0;
+        }
       } catch {
         /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
       }
-    }, 66);
-    return () => window.clearInterval(id);
+      return active.length > 0 || hasPending();
+    };
+    return scheduler.add(tick);
   }, [mapLoaded]);
 
   /**
@@ -2453,20 +2488,23 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         // start -1 = 아직 지도에 못 그렸다. 첫 프레임에서 기준 시각을 잡는다
         waves.push({ lat: banner.lat, lng: banner.lng, start: -1 });
         if (waves.length > 3) waves.shift();
+        wakePulses();
       }),
-    [],
+    [wakePulses],
   );
   useEffect(() => {
     // 모션 줄이기면 고리를 아예 그리지 않는다 — 지도가 어지러워지는 연출이다
     if (!mapLoaded || prefersReducedMotion()) return;
+    const scheduler = pulseSchedulerRef.current;
+    if (!scheduler) return;
     let drawn = false;
     const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
-    const id = window.setInterval(() => {
+    const tick = (now: number): boolean => {
+      if (document.hidden) return false;
       const waves = shockwavesRef.current;
-      if (waves.length === 0 && !drawn) return;
+      if (waves.length === 0 && !drawn) return false;
       const map = mapRef.current?.getMap();
-      if (!map) return;
-      const now = performance.now();
+      if (!map) return waves.length > 0 || drawn;
       const features: GeoJSON.Feature[] = [];
       for (const wave of waves) {
         if (wave.start < 0) wave.start = now;
@@ -2500,15 +2538,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             },
           });
         }
-        (map.getSource(SHOCKWAVE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
-          features.length > 0 ? { type: "FeatureCollection", features } : empty,
-        );
-        drawn = features.length > 0;
+        // 이미 빈 FeatureCollection을 보냈다면 빈 값을 또 보내지 않는다
+        if (features.length > 0 || drawn) {
+          (map.getSource(SHOCKWAVE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+            features.length > 0 ? { type: "FeatureCollection", features } : empty,
+          );
+          drawn = features.length > 0;
+        }
       } catch {
         /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
       }
-    }, 66);
-    return () => window.clearInterval(id);
+      return shockwavesRef.current.length > 0;
+    };
+    return scheduler.add(tick);
   }, [mapLoaded]);
 
   /**
@@ -2585,6 +2627,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (!ultraLiteRef.current && !prefersReducedMotion()) {
         commandOpWavesRef.current.push({ lat, lng, start: -1 });
         if (commandOpWavesRef.current.length > 4) commandOpWavesRef.current.shift();
+        wakePulses();
       }
     };
     const onEnter = () => {
@@ -2605,7 +2648,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         /* 지도가 이미 치워졌을 때 */
       }
     };
-  }, [mapLoaded, commandOps]);
+  }, [mapLoaded, commandOps, wakePulses]);
 
   /** 새로 들어온 최근(48시간) 군 문서와, 문서의 "지구본에서 보기"(flyTo 요청)마다 적색 파동을 울린다 */
   useEffect(() => {
@@ -2618,9 +2661,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (!Number.isFinite(at) || at >= freshCutoff) {
         commandOpWavesRef.current.push({ lat: op.lat, lng: op.lng, start: -1 });
         if (commandOpWavesRef.current.length > 4) commandOpWavesRef.current.shift();
+        wakePulses();
       }
     }
-  }, [commandOps]);
+  }, [commandOps, wakePulses]);
   useEffect(
     () =>
       subscribeGlobeFlight((target) => {
@@ -2630,20 +2674,23 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         const at = hit ?? target;
         commandOpWavesRef.current.push({ lat: at.lat, lng: at.lng, start: -1 });
         if (commandOpWavesRef.current.length > 4) commandOpWavesRef.current.shift();
+        wakePulses();
       }),
-    [],
+    [wakePulses],
   );
   useEffect(() => {
     // 저사양·모션 줄이기에서는 파동을 그리지 않는다 — 정적 마커만 남는다
     if (!mapLoaded || ultraLite || prefersReducedMotion()) return;
+    const scheduler = pulseSchedulerRef.current;
+    if (!scheduler) return;
     let drawn = false;
     const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
-    const id = window.setInterval(() => {
+    const tick = (now: number): boolean => {
+      if (document.hidden) return false;
       const waves = commandOpWavesRef.current;
-      if (waves.length === 0 && !drawn) return;
+      if (waves.length === 0 && !drawn) return false;
       const map = mapRef.current?.getMap();
-      if (!map) return;
-      const now = performance.now();
+      if (!map) return waves.length > 0 || drawn;
       const features: GeoJSON.Feature[] = [];
       for (const wave of waves) {
         if (wave.start < 0) wave.start = now;
@@ -2675,15 +2722,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             },
           });
         }
-        (map.getSource(OFFICIAL_OP_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
-          features.length > 0 ? { type: "FeatureCollection", features } : empty,
-        );
-        drawn = features.length > 0;
+        // 이미 빈 FeatureCollection을 보냈다면 빈 값을 또 보내지 않는다
+        if (features.length > 0 || drawn) {
+          (map.getSource(OFFICIAL_OP_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+            features.length > 0 ? { type: "FeatureCollection", features } : empty,
+          );
+          drawn = features.length > 0;
+        }
       } catch {
         /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
       }
-    }, 66);
-    return () => window.clearInterval(id);
+      return commandOpWavesRef.current.length > 0;
+    };
+    return scheduler.add(tick);
   }, [mapLoaded, ultraLite, commandOps.length]);
 
   /**
@@ -2761,6 +2812,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (!ultraLiteRef.current && !prefersReducedMotion()) {
         partyWavesRef.current.push({ lat, lng, start: -1 });
         if (partyWavesRef.current.length > 4) partyWavesRef.current.shift();
+        wakePulses();
       }
     };
     const onEnter = () => {
@@ -2781,7 +2833,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         /* 지도가 이미 치워졌을 때 */
       }
     };
-  }, [mapLoaded, partyMarkers]);
+  }, [mapLoaded, partyMarkers, wakePulses]);
 
   /** 새로 들어온 최근(48시간) 당사자 성명 자리에서 시뻘건 파동을 울린다 */
   useEffect(() => {
@@ -2794,21 +2846,24 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (!Number.isFinite(at) || at >= freshCutoff) {
         partyWavesRef.current.push({ lat: m.lat, lng: m.lng, start: -1 });
         if (partyWavesRef.current.length > 4) partyWavesRef.current.shift();
+        wakePulses();
       }
     }
-  }, [partyMarkers]);
+  }, [partyMarkers, wakePulses]);
 
   useEffect(() => {
     // 저사양(ultraLite)·모션 줄이기에서는 파동을 그리지 않는다 — 정적 마커만 남는다
     if (!mapLoaded || ultraLite || prefersReducedMotion()) return;
+    const scheduler = pulseSchedulerRef.current;
+    if (!scheduler) return;
     let drawn = false;
     const empty = { type: "FeatureCollection" as const, features: [] as GeoJSON.Feature[] };
-    const id = window.setInterval(() => {
+    const tick = (now: number): boolean => {
+      if (document.hidden) return false;
       const waves = partyWavesRef.current;
-      if (waves.length === 0 && !drawn) return;
+      if (waves.length === 0 && !drawn) return false;
       const map = mapRef.current?.getMap();
-      if (!map) return;
-      const now = performance.now();
+      if (!map) return waves.length > 0 || drawn;
       const features: GeoJSON.Feature[] = [];
       for (const wave of waves) {
         if (wave.start < 0) wave.start = now;
@@ -2840,15 +2895,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             },
           });
         }
-        (map.getSource(PARTY_STMT_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
-          features.length > 0 ? { type: "FeatureCollection", features } : empty,
-        );
-        drawn = features.length > 0;
+        // 이미 빈 FeatureCollection을 보냈다면 빈 값을 또 보내지 않는다
+        if (features.length > 0 || drawn) {
+          (map.getSource(PARTY_STMT_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource).setData(
+            features.length > 0 ? { type: "FeatureCollection", features } : empty,
+          );
+          drawn = features.length > 0;
+        }
       } catch {
         /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
       }
-    }, 66);
-    return () => window.clearInterval(id);
+      return partyWavesRef.current.length > 0;
+    };
+    return scheduler.add(tick);
   }, [mapLoaded, ultraLite, partyMarkers]);
 
   /**
@@ -2857,15 +2916,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    */
   useEffect(() => {
     if (!mapLoaded) return;
+    const scheduler = pulseSchedulerRef.current;
+    if (!scheduler) return;
     const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
     let drawn = false;
-    const id = window.setInterval(() => {
+    const tick = (now: number): boolean => {
       const req = targetPulseRef.current;
       // 울릴 것도, 지울 것도 없으면 지도는 건드리지 않는다
-      if (!req && !drawn) return;
+      if (!req && !drawn) return false;
+      if (document.hidden) return false;
       const map = mapRef.current?.getMap();
-      if (!map) return;
-      const age = req ? performance.now() - req.start : Number.POSITIVE_INFINITY;
+      if (!map) return Boolean(req) || drawn;
+      const age = req ? now - req.start : Number.POSITIVE_INFINITY;
       const frame = targetPulseFrame(age);
       try {
         if (!map.getSource(TARGET_PULSE_SOURCE)) {
@@ -2900,7 +2962,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             );
             drawn = false;
           }
-          return;
+          return false;
         }
         (
           map.getSource(TARGET_PULSE_SOURCE) as import("maplibre-gl").GeoJSONSource
@@ -2908,9 +2970,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         drawn = true;
       } catch {
         /* 스타일이 바뀌는 중 — 다음 틱에 다시 */
+        return Boolean(targetPulseRef.current) || drawn;
       }
-    }, 60);
-    return () => window.clearInterval(id);
+      return true;
+    };
+    return scheduler.add(tick);
   }, [mapLoaded]);
 
   useEffect(() => {
@@ -4409,6 +4473,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                             : {}),
                           visibility: liteNightLights && !spec.lite ? "none" : "visible",
                         },
+                        // 히트맵은 지구 전역 저배율에서만 그린다 — 고배율에서는 레이어를 숨겨 블러 패스를 아낀다
+                        ...(spec.kind === "heatmap" ? { maxzoom: NIGHT_HEAT_MAX_ZOOM } : {}),
                         ...(spec.filter || (liteNightLights && spec.kind === "heatmap")
                           ? { filter: liteNightLights && spec.kind === "heatmap" ? NIGHT_HEAT_LITE_FILTER : spec.filter }
                           : {}),

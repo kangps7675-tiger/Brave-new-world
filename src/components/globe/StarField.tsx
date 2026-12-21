@@ -9,6 +9,10 @@ import { drawSky, parseSkyData, skyFrameKey, type SkyData } from "@/lib/skyRende
 const HIDE_ABOVE_ZOOM = 7;
 /** 지구가 자전하는 만큼 하늘도 돌아간다. 30초에 0.125도(몇 px)라서 이 주기면 눈에 띄지 않는다. */
 const REFRESH_MS = 30_000;
+/** 이동 중 별 5,000여 개를 매 프레임 다시 그리지 않도록 두는 트레일링 간격 */
+const MOVE_THROTTLE_MS = 120;
+/** 전체화면 2D 캔버스 해상도 상한 — 별·은하수는 2배까지 올릴 이유가 없다 */
+const MAX_DPR = 1.5;
 
 let skyPromise: Promise<SkyData> | null = null;
 
@@ -25,6 +29,16 @@ function loadSky(): Promise<SkyData> {
       });
   }
   return skyPromise;
+}
+
+/** 랜딩이 대시보드를 덮고 있거나 탭이 숨었으면 다시 그리지 않는다 */
+function isCanvasSuppressed(canvas: HTMLCanvasElement): boolean {
+  if (typeof document !== "undefined" && document.hidden) return true;
+  try {
+    return Boolean(canvas.closest('[data-landing-covered="true"]'));
+  } catch {
+    return false;
+  }
 }
 
 type Props = {
@@ -53,13 +67,18 @@ export default function StarField({ mapRef, mapLoaded, active = true }: Props) {
 
     let data: SkyData | null = null;
     let raf = 0;
+    let trailing = 0;
     let disposed = false;
+    let lastRunAt = 0;
     /** 마지막으로 그린 카메라·시간 구간 키 — 같은 상태면 캔버스를 다시 그리지 않는다 */
     let lastFrameKey = "";
 
     const render = () => {
       raf = 0;
       if (disposed || !data) return;
+      // 랜딩 덮임·숨은 탭에서는 그리지도, 다음 예약을 잡지도 않는다
+      if (isCanvasSuppressed(canvas)) return;
+      lastRunAt = performance.now();
       const cam = cameraFromMap(map);
       if (cam.width < 2 || cam.height < 2) return;
       if (map.getZoom() > HIDE_ABOVE_ZOOM) {
@@ -67,7 +86,7 @@ export default function StarField({ mapRef, mapLoaded, active = true }: Props) {
         return;
       }
       canvas.style.display = "block";
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
       const w = Math.round(cam.width * dpr);
       const h = Math.round(cam.height * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -88,28 +107,76 @@ export default function StarField({ mapRef, mapLoaded, active = true }: Props) {
         /* 배경 장식이다. 계산이 틀어져도 지도는 살린다 */
       }
     };
-    const schedule = () => {
+    const queueRender = () => {
       if (!raf) raf = requestAnimationFrame(render);
     };
+    /** immediate=true면 이동이 끝났을 때처럼 바로 그린다. 아니면 MOVE_THROTTLE_MS 트레일링 */
+    const schedule = (immediate: boolean) => {
+      if (disposed) return;
+      if (isCanvasSuppressed(canvas)) return;
+      if (immediate) {
+        if (trailing) {
+          window.clearTimeout(trailing);
+          trailing = 0;
+        }
+        queueRender();
+        return;
+      }
+      const wait = MOVE_THROTTLE_MS - (performance.now() - lastRunAt);
+      if (wait > 0) {
+        if (!trailing) {
+          trailing = window.setTimeout(() => {
+            trailing = 0;
+            queueRender();
+          }, wait);
+        }
+        return;
+      }
+      queueRender();
+    };
+    const onMove = () => schedule(false);
+    const onMoveEnd = () => schedule(true);
+    const onResize = () => schedule(true);
 
     loadSky()
       .then((loaded) => {
         data = loaded;
-        schedule();
+        schedule(true);
       })
       .catch(() => {
         /* 별 목록을 못 받으면 하늘 없이 둔다 */
       });
 
-    map.on("move", schedule);
-    map.on("resize", schedule);
-    const timer = window.setInterval(schedule, REFRESH_MS);
+    map.on("move", onMove);
+    map.on("moveend", onMoveEnd);
+    map.on("resize", onResize);
+    const timer = window.setInterval(() => schedule(true), REFRESH_MS);
+    const onVisibility = () => {
+      if (!document.hidden) schedule(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    // 랜딩 덮임이 풀리면 그 자리에서 한 번 그린다
+    const coveredRoot = canvas.closest("[data-landing-covered]");
+    const observer =
+      coveredRoot && typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            if (!isCanvasSuppressed(canvas)) schedule(true);
+          })
+        : null;
+    observer?.observe(coveredRoot as Node, {
+      attributes: true,
+      attributeFilter: ["data-landing-covered"],
+    });
     return () => {
       disposed = true;
-      map.off("move", schedule);
-      map.off("resize", schedule);
+      map.off("move", onMove);
+      map.off("moveend", onMoveEnd);
+      map.off("resize", onResize);
       window.clearInterval(timer);
       if (raf) cancelAnimationFrame(raf);
+      if (trailing) window.clearTimeout(trailing);
+      document.removeEventListener("visibilitychange", onVisibility);
+      observer?.disconnect();
     };
   }, [mapRef, mapLoaded, active]);
 
