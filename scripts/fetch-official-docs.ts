@@ -25,7 +25,7 @@ import { classifyDocKind, weightOf } from "../src/lib/officialDocs/classify";
 import { htmlToText, pickDate, pickImage, pickTitle, sha256Hex } from "../src/lib/officialDocs/extract";
 import { worthKeeping, type DocCandidate } from "../src/lib/officialDocs/feed";
 import { parseListPage } from "../src/lib/officialDocs/listPages";
-import { candidatesOfBody } from "../src/lib/officialDocs/ingestRows";
+import { appliedSourceRules, candidatesOfBody, type OfficialDocFeedSource } from "../src/lib/officialDocs/ingestRows";
 import { validateDocMeta } from "../src/lib/officialDocs/validate";
 
 const ROOT = path.join(__dirname, "..");
@@ -33,7 +33,7 @@ const DATA_DIR = path.join(ROOT, "scripts", "data");
 const INDEX = path.join(ROOT, "src", "data", "officialDocs.index.json");
 const FEEDS = path.join(ROOT, "src", "data", "officialFeeds.json");
 const LIST_PAGES = path.join(ROOT, "src", "data", "officialListPages.json");
-type ExtraFeed = { issuerId: IssuerId; url: string; label: string; format?: "federal-register" };
+type ExtraFeed = { issuerId: IssuerId; url: string; label: string; format?: "federal-register"; filter?: "security"; kind?: "report" | "briefing" };
 const readExtraFeeds = (): ExtraFeed[] => JSON.parse(fs.readFileSync(FEEDS, "utf8")) as ExtraFeed[];
 const TEXT_DIR = path.join(ROOT, "public", "official-docs");
 
@@ -57,16 +57,17 @@ function headOf(body: string): string {
 async function collect(): Promise<void> {
   const known = new Set(OFFICIAL_DOCS.map((doc) => doc.sourceUrl));
   const all: DocCandidate[] = [];
-  const feeds: Array<{ issuerId: IssuerId; name: string; url: string; label: string; verified: boolean; format?: "federal-register" }> = [];
+  const feeds: Array<{ issuerId: IssuerId; name: string; url: string; label: string; verified: boolean; format?: "federal-register"; filter?: "security"; kind?: "report" | "briefing" }> = [];
   for (const issuer of ISSUERS) {
     if (issuer.feeds.length === 0) console.log(`- ${issuer.nameKo}: 내장 피드 없음`);
     for (const feed of issuer.feeds) if (feed.url) feeds.push({ issuerId: issuer.id, name: issuer.nameKo, url: feed.url, label: feed.label, verified: feed.verified });
   }
-  for (const extra of readExtraFeeds()) feeds.push({ issuerId: extra.issuerId, name: issuerNameKo(extra.issuerId), url: extra.url, label: extra.label, verified: true, format: extra.format });
+  for (const extra of readExtraFeeds()) feeds.push({ issuerId: extra.issuerId, name: issuerNameKo(extra.issuerId), url: extra.url, label: extra.label, verified: true, format: extra.format, filter: extra.filter, kind: extra.kind });
   for (const feed of feeds) {
     try {
       const { body } = await get(feed.url);
-      const rows = candidatesOfBody(body, { issuerId: feed.issuerId, url: feed.url, label: feed.label, format: feed.format });
+      const source: OfficialDocFeedSource = { issuerId: feed.issuerId, url: feed.url, label: feed.label, format: feed.format, filter: feed.filter, kind: feed.kind };
+      const rows = appliedSourceRules(candidatesOfBody(body, source), source);
       // 워커와 같은 기준: 연방관보 주제 검색이 아닌데 한 건도 못 읽었으면 성공이 아니다(막힌 응답이나 형식이 다른 응답)
       if (rows.length === 0 && feed.format !== "federal-register") {
         console.log(`✗ ${feed.name} · ${feed.label}: 0건 — 받은 응답: ${headOf(body)}`);

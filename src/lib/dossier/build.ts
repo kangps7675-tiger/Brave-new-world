@@ -152,6 +152,8 @@ export const DOC_KIND_LABEL: Record<DocKind, { ko: string; en: string }> = {
   "press-release": { ko: "보도자료", en: "Press release" },
   remarks: { ko: "발언", en: "Remarks" },
   treaty: { ko: "조약·합의문", en: "Treaty" },
+  report: { ko: "보고서", en: "Report" },
+  briefing: { ko: "조사 브리핑", en: "Briefing" },
 };
 
 /** 정부 발표문으로 보는 종류 — `정부 관보·PDF` 탭에서 뺀다(중복 방지) */

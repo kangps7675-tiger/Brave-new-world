@@ -86,6 +86,8 @@ const KIND_LABEL: Record<string, { ko: string; en: string }> = {
   remarks: { ko: "발언·기자회견", en: "Remarks" },
   treaty: { ko: "조약·협정", en: "Treaty" },
   gazette: { ko: "관보", en: "Official gazette" },
+  report: { ko: "보고서", en: "Report" },
+  briefing: { ko: "조사 브리핑", en: "Briefing" },
 };
 
 const WEIGHT_LABEL: Record<string, { ko: string; en: string }> = {

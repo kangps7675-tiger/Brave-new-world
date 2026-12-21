@@ -250,6 +250,8 @@ const DOC_KIND_LABEL: Record<string, { ko: string; en: string }> = {
   remarks: { ko: "발언", en: "remarks" },
   "press-release": { ko: "보도자료", en: "press release" },
   factsheet: { ko: "팩트시트", en: "fact sheet" },
+  report: { ko: "보고서", en: "report" },
+  briefing: { ko: "조사 브리핑", en: "briefing" },
 };
 
 export function buildDeepNarrativeUser(input: NarrativeInput, sources: readonly NarrativeSourceRow[]): string {

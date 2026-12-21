@@ -20,6 +20,7 @@ const SPECIAL: Array<[RegExp, string]> = [
   [/(?:^|\.)(?:bund|bundesregierung|bundestag|auswaertiges-amt)\.de$/, "de"],
   [/(?:^|\.)(?:gc|canada)\.ca$/, "ca"],
   [/(?:^|\.)(?:elysee|diplomatie\.gouv)\.fr$/, "fr"],
+  [/(?:^|\.)assemblee-nationale\.fr$/, "fr"],
   [/(?:^|\.)(?:mofa|mod|kantei|mext)\.go\.jp$/, "jp"],
   [/(?:^|\.)(?:mod|parliament|royal)\.uk$/, "gb"],
   [/(?:^|\.)(?:mfa|mod|fmprc)\.gov\.cn$/, "cn"],
@@ -42,6 +43,10 @@ const ORGANIZATIONS: Array<[RegExp, string]> = [
   [/(?:^|\.)europa\.eu$/, "eu"],
   [/(?:^|\.)un\.org$/, "un"],
   [/(?:^|\.)iaea\.org$/, "iaea"],
+  [/(?:^|\.)wto\.org$/, "wto"],
+  [/(?:^|\.)oecd\.org$/, "oecd"],
+  [/(?:^|\.)bis\.org$/, "bis"],
+  [/(?:^|\.)opcw\.org$/, "opcw"],
 ];
 
 export type OfficialSite = { issuerId: string; kind: "government" | "military" | "organization" };

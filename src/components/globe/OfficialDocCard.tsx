@@ -16,6 +16,8 @@ const KIND_EN = {
   "press-release": "Press release",
   remarks: "Remarks",
   treaty: "Treaty",
+  report: "Report",
+  briefing: "Briefing",
 } as const;
 
 type Tone = "parchment" | "dark";

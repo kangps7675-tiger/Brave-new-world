@@ -290,5 +290,226 @@
     "issuerId": "ir",
     "url": "https://www.iranintl.com/en/feed",
     "label": "이란 인터내셔널(영문)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.cbo.gov/publications/all/rss.xml",
+    "label": "미 의회예산처(CBO) 발간물(보고서·비용추정)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.gao.gov/rss/reports.xml",
+    "label": "미 회계감사원(GAO) 보고서",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "gb",
+    "url": "https://bills.parliament.uk/rss/allbills.rss",
+    "label": "영국 의회 법안(전체)",
+    "filter": "security"
+  },
+  {
+    "issuerId": "gb",
+    "url": "https://commonslibrary.parliament.uk/research-briefings/feed/",
+    "label": "영국 하원 도서관 조사 브리핑",
+    "filter": "security",
+    "kind": "briefing"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/pressemitteilungen.rss",
+    "label": "독일 연방의회 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/aktuellethemen.rss",
+    "label": "독일 연방의회 본회의·의안 주제",
+    "filter": "security"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/wissenschaftlichedienste.rss",
+    "label": "독일 연방의회 과학서비스(WD) 분석·감정",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/hib.rss",
+    "label": "독일 연방의회 heute im Bundestag(회의·안건)",
+    "filter": "security"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.assembly.go.kr/portal/rss/rss/meopenRss.do?brd_sctn=B2",
+    "label": "대한민국 국회 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.assembly.go.kr/portal/rss/rss/meopenRss.do?brd_sctn=A4",
+    "label": "대한민국 국회 회기 경과보고서",
+    "kind": "report"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.assembly.go.kr/portal/rss/rss/meopenRss.do?brd_sctn=B7",
+    "label": "대한민국 국회 의회외교 활동보고서",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.nabo.go.kr/rss/publications.do",
+    "label": "국회예산정책처(NABO) 발간물",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.mod.go.jp/j/rss/update.xml",
+    "label": "일본 방위성 업데이트",
+    "filter": "security"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.mod.go.jp/j/rss/news.xml",
+    "label": "일본 방위성 보도·발표",
+    "filter": "security"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.ndl.go.jp/jp/diet/publication/rss/rss.xml",
+    "label": "일본 국립국회도서관 조사및입법고사국 간행물(레퍼런스·ISSUE BRIEF·외국의 입법)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://www.consilium.europa.eu/en/rss/pressreleases.ashx",
+    "label": "EU 이사회 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://commission.europa.eu/node/2/rss_en",
+    "label": "유럽집행위원회 뉴스·보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://eur-lex.europa.eu/EN/display-feed.rss?rssId=161",
+    "label": "EUR-Lex · 유럽집행위원회 제안·관련 문서",
+    "filter": "security"
+  },
+  {
+    "issuerId": "wto",
+    "url": "https://www.wto.org/library/rss/latest_news_e.xml",
+    "label": "세계무역기구(WTO) 최신 뉴스",
+    "filter": "security"
+  },
+  {
+    "issuerId": "bis",
+    "url": "https://www.bis.org/doclist/all_pressrels.rss",
+    "label": "국제결제은행(BIS) 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "bis",
+    "url": "https://www.bis.org/doclist/wppubls.rss",
+    "label": "국제결제은행(BIS) 워킹페이퍼",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "oecd",
+    "url": "https://api.oecd.org/webcms/search/rss?facets=oecd-content-types%3Anews%2Fpress-releases&facets=oecd-languages%3Aen&interfaceLanguage=en&path=%2Fcontent%2Foecd%2Fen%2Fabout%2Fnews&siteName=oecd",
+    "label": "경제협력개발기구(OECD) 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "oecd",
+    "url": "https://api.oecd.org/webcms/search/rss?facets=oecd-languages%3Aen&hiddenFacets=oecd-search-config-pillars%3Apublications&interfaceLanguage=en&siteName=oecd",
+    "label": "경제협력개발기구(OECD) 발간물(보고서·워킹페이퍼)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "opcw",
+    "url": "https://www.opcw.org/rss.xml",
+    "label": "화학무기금지기구(OPCW) 뉴스·성명",
+    "filter": "security"
+  },
+  {
+    "issuerId": "iaea",
+    "url": "https://www.iaea.org/feeds/news",
+    "label": "국제원자력기구(IAEA) 뉴스",
+    "filter": "security"
+  },
+  {
+    "issuerId": "iaea",
+    "url": "https://www.iaea.org/feeds/publications",
+    "label": "국제원자력기구(IAEA) 발간물",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "es",
+    "url": "https://www.exteriores.gob.es/_layouts/15/MAEUEC.SP.PC.Components/RSSComunication.aspx",
+    "label": "스페인 외교부 보도·성명",
+    "filter": "security"
+  },
+  {
+    "issuerId": "es",
+    "url": "https://www.lamoncloa.gob.es/Paginas/rss.aspx",
+    "label": "스페인 정부(라 몽클로아) 주요 소식",
+    "filter": "security"
+  },
+  {
+    "issuerId": "it",
+    "url": "https://www.governo.it/feed/rss",
+    "label": "이탈리아 총리실 뉴스",
+    "filter": "security"
+  },
+  {
+    "issuerId": "fr",
+    "url": "https://www2.assemblee-nationale.fr/feeds/detail/ID_59047/(type)/instance",
+    "label": "프랑스 국민의회 외교위원회 문서",
+    "filter": "security"
+  },
+  {
+    "issuerId": "fr",
+    "url": "https://www2.assemblee-nationale.fr/feeds/detail/ID_59046/(type)/instance",
+    "label": "프랑스 국민의회 국방위원회 문서",
+    "filter": "security"
+  },
+  {
+    "issuerId": "se",
+    "url": "https://www.regeringen.se/Filter/RssFeed?filterType=Taxonomy&filterByType=FilterablePageBase&preFilteredCategories=1334&rootPageReference=0",
+    "label": "스웨덴 정부 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "se",
+    "url": "https://www.regeringen.se/Filter/RssFeed?filterType=Taxonomy&filterByType=FilterablePageBase&preFilteredCategories=1331&rootPageReference=0",
+    "label": "스웨덴 정부 공적 조사(SOU)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "no",
+    "url": "https://www.regjeringen.no/en/rss/Rss/2581966/?documentType=aktuelt&owner=833",
+    "label": "노르웨이 외교부 뉴스·성명(영문)",
+    "filter": "security"
+  },
+  {
+    "issuerId": "ch",
+    "url": "https://www.newsd.admin.ch/newsd/feeds/rss?lang=en&org-nr=1",
+    "label": "스위스 연방정부 뉴스(News Service Bund)",
+    "filter": "security"
   }
 ]

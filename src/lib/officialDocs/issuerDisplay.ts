@@ -61,6 +61,33 @@ const HOSTS: ReadonlyArray<readonly [string, Name]> = [
   ["criticalthreats.org", { ko: "AEI 크리티컬 스레츠", en: "AEI Critical Threats" }],
   ["isis-online.org", { ko: "ISIS(위스콘신 프로젝트)", en: "Institute for Science and International Security" }],
   ["understandingwar.org", { ko: "전쟁연구소(ISW)", en: "Institute for the Study of War" }],
+  // 의회·조사기관·국제기구 (2026-12-21 추가)
+  ["bills.parliament.uk", { ko: "영국 의회 법안", en: "UK Parliament Bills" }],
+  ["commonslibrary.parliament.uk", { ko: "영국 하원 도서관", en: "House of Commons Library" }],
+  ["parliament.uk", { ko: "영국 의회", en: "UK Parliament" }],
+  ["bundestag.de", { ko: "독일 연방의회", en: "German Bundestag" }],
+  ["assembly.go.kr", { ko: "대한민국 국회", en: "National Assembly of the Republic of Korea" }],
+  ["nabo.go.kr", { ko: "국회예산정책처(NABO)", en: "National Assembly Budget Office (NABO)" }],
+  ["shugiin.go.jp", { ko: "일본 중의원", en: "House of Representatives of Japan" }],
+  ["sangiin.go.jp", { ko: "일본 참의원", en: "House of Councillors of Japan" }],
+  ["ndl.go.jp", { ko: "일본 국립국회도서관", en: "National Diet Library of Japan" }],
+  ["cbo.gov", { ko: "미 의회예산처(CBO)", en: "Congressional Budget Office" }],
+  ["gao.gov", { ko: "미 회계감사원(GAO)", en: "U.S. Government Accountability Office" }],
+  ["consilium.europa.eu", { ko: "유럽연합 이사회", en: "Council of the European Union" }],
+  ["commission.europa.eu", { ko: "유럽연합 집행위원회", en: "European Commission" }],
+  ["eur-lex.europa.eu", { ko: "EUR-Lex(유럽연합 법령)", en: "EUR-Lex (European Union law)" }],
+  ["wto.org", { ko: "세계무역기구(WTO)", en: "World Trade Organization" }],
+  ["oecd.org", { ko: "경제협력개발기구(OECD)", en: "OECD" }],
+  ["bis.org", { ko: "국제결제은행(BIS)", en: "Bank for International Settlements" }],
+  ["opcw.org", { ko: "화학무기금지기구(OPCW)", en: "Organisation for the Prohibition of Chemical Weapons" }],
+  ["exteriores.gob.es", { ko: "스페인 외교부", en: "Spanish Ministry of Foreign Affairs" }],
+  ["lamoncloa.gob.es", { ko: "스페인 정부(라 몽클로아)", en: "Government of Spain (La Moncloa)" }],
+  ["governo.it", { ko: "이탈리아 총리실", en: "Italian Presidency of the Council of Ministers" }],
+  ["assemblee-nationale.fr", { ko: "프랑스 국민의회", en: "French National Assembly" }],
+  ["regeringen.se", { ko: "스웨덴 정부", en: "Government of Sweden" }],
+  ["regjeringen.no", { ko: "노르웨이 정부", en: "Government of Norway" }],
+  ["newsd.admin.ch", { ko: "스위스 연방정부", en: "Swiss Federal Government" }],
+  ["admin.ch", { ko: "스위스 연방정부", en: "Swiss Federal Government" }],
 ];
 
 /** `agency` 칸에 영어로 들어오는 기관 이름 가운데 한국어 표기가 정해진 것 */
@@ -71,7 +98,7 @@ const AGENCY_KO: Record<string, string> = {
   "Bank of Japan": "일본은행",
 };
 
-const ORG_IDS = new Set(["nato", "eu", "un", "iaea", "imo", "opec", "imf", "icrc"]);
+const ORG_IDS = new Set(["nato", "eu", "un", "iaea", "imo", "opec", "imf", "icrc", "wto", "oecd", "bis", "opcw"]);
 
 function hostOf(url: string): string {
   try {

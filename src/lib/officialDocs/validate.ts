@@ -1,6 +1,6 @@
 import { isValidIssuerId, type OfficialDocMeta } from "@/data/officialDocs";
 
-const KINDS = ["factsheet", "joint-statement", "readout", "statement", "press-release", "remarks", "treaty"];
+const KINDS = ["factsheet", "joint-statement", "readout", "statement", "press-release", "remarks", "treaty", "report", "briefing"];
 const WEIGHTS = ["agreed", "unilateral", "remarks"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
