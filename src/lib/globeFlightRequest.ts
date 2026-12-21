@@ -19,6 +19,8 @@ export type GlobeFlightTarget = {
   lat: number;
   lng: number;
   altitude: number;
+  /** 착지 지점에 적색 작전 파동을 함께 울린다(A4 군사 하드 급보 「작전지역 이동 + 시뻘건 파동」) */
+  pulse?: boolean;
 };
 
 let pending: GlobeFlightTarget | null = null;
@@ -29,6 +31,7 @@ export function requestGlobeFlight(target: {
   lat: number;
   lng: number;
   altitude?: number;
+  pulse?: boolean;
 }): GlobeFlightTarget | null {
   if (!Number.isFinite(target.lat) || !Number.isFinite(target.lng)) return null;
   if (Math.abs(target.lat) > 85 || Math.abs(target.lng) > 180) return null;
@@ -36,7 +39,12 @@ export function requestGlobeFlight(target: {
     target.altitude != null && Number.isFinite(target.altitude)
       ? Math.min(4, Math.max(0.05, target.altitude))
       : 0.6;
-  const next: GlobeFlightTarget = { lat: target.lat, lng: target.lng, altitude };
+  const next: GlobeFlightTarget = {
+    lat: target.lat,
+    lng: target.lng,
+    altitude,
+    ...(target.pulse ? { pulse: true } : {}),
+  };
   pending = next;
   // 구독 중에 새 요청이 들어와도 한 바퀴는 그대로 돈다
   for (const listener of [...listeners]) listener(next);

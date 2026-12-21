@@ -170,6 +170,7 @@ import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
 import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink";
+import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
 import { subscribeFilingsDock, getFilingsDockRequest } from "@/lib/filingDockStore";
 import { getConditionalRulesPanelRequest, subscribeConditionalRulesPanel } from "@/lib/conditionalRulesFocus";
 import { armAlertAudioWake } from "@/lib/soundWake";
@@ -671,6 +672,7 @@ import { shouldKeepRssFlashInInbox } from "@/lib/news/marketMacroNews";
 import { useMarketMacroFeed } from "@/lib/news/marketMacroStore";
 import { preloadFlashLocationWorld } from "@/lib/news/flashLocation";
 import { useBreakingFlashController } from "@/components/globe/hooks/useBreakingFlashController";
+import { useOfficialA4AutoPopup } from "@/components/globe/hooks/useOfficialA4AutoPopup";
 import { useMapInteractionHandlers } from "@/components/globe/hooks/useMapInteractionHandlers";
 import { useEpisodePostureOverlays } from "@/components/globe/hooks/useEpisodePostureOverlays";
 import { useIncidentMarkers } from "@/components/globe/hooks/useIncidentMarkers";
@@ -2290,6 +2292,35 @@ export function GlobeDashboard({
     labelLanguage,
   });
   clearBreakingFlashRef.current = clearBreakingFlashFromHook;
+
+  /**
+   * 공식 원문·군사 하드 급보 A4 자동 팝업 — 데스크톱 지구본 화면 전용(모바일 0%).
+   * 다른 양피지·게이트·심층 보고가 떠 있으면 미루고, 한 번에 한 건씩만 연다.
+   */
+  const officialA4AutoPopup = useOfficialA4AutoPopup({
+    suspended:
+      landingCurtainActive ||
+      entryGate !== null ||
+      showModePicker ||
+      !langChoiceDone ||
+      !dailyLampSettled ||
+      !weeklyRecapSettled ||
+      issueUiPausedForLamp ||
+      intelSheetOpen ||
+      Boolean(deepDiveSession) ||
+      Boolean(theaterSitrepRegion) ||
+      Boolean(periodicBriefing) ||
+      Boolean(airRaidBriefing) ||
+      Boolean(exerciseBriefing) ||
+      Boolean(breakingFlash) ||
+      Boolean(chokepointStressBriefing) ||
+      Boolean(uxGuideBrief) ||
+      Boolean(hubBriefOpen) ||
+      weeklyExpanded,
+    mobileBlocked: mobileFlashBlocked,
+    isPhoneUi,
+  });
+  const officialA4PopupRecord = officialA4AutoPopup.record;
 
   /**
    * 걸프·사우디·이라크 등 이란 외 지역의 공습 소식 — NewFeeds 전체 공격 분류를 10분마다 읽는다.
@@ -9178,6 +9209,14 @@ export function GlobeDashboard({
       <ThinkTankReaderModal lang={labelLanguage} />
       {/* 긴급공시·무기수출(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
       <FilingA4Host lang={labelLanguage} />
+      {/* 공식 1차 원문·군사 하드 급보 A4 자동 팝업 — 데스크톱 지구본 화면 전용, 모바일에서는 절대 그리지 않는다 */}
+      {officialA4PopupRecord && !mobileFlashBlocked && !isPhoneUi ? (
+        <OfficialRecordA4Modal
+          en={labelLanguage === "en"}
+          records={[officialA4PopupRecord]}
+          onClose={officialA4AutoPopup.dismiss}
+        />
+      ) : null}
       {/* 메일의 「A4로 열기」 링크(/?enter=1&record=<id>) — 그 문서의 A4 전보 창을 바로 연다 */}
       <OfficialRecordA4DeepLink lang={labelLanguage} />
       {/* 메일의 「1줄 근거 대조·심층 보고서」 링크(/?enter=1&market=·&deep=1) — 그 마켓/심층 보고 화면을 바로 연다 */}
