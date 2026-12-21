@@ -6,6 +6,7 @@
 import type { NewfeedsAttackPoint, NewfeedsSeverity } from "@/lib/newfeeds";
 import { severityColor } from "@/lib/newfeeds";
 import { localizeNewfeedsLocation, localizeNewfeedsTitle } from "@/lib/newfeedsI18n";
+import { MARKER_DOC_HIDDEN_ATTR, bindMarkerDocumentHidden } from "@/lib/markerDocumentHidden";
 
 export const IRAN_NEWS_NEON_ROOT = "iran-news-neon-marker";
 
@@ -14,6 +15,7 @@ let stylesReady = false;
 function ensureStyles() {
   if (stylesReady || typeof document === "undefined") return;
   stylesReady = true;
+  bindMarkerDocumentHidden();
   const style = document.createElement("style");
   style.setAttribute("data-iran-news-neon-markers", "1");
   style.textContent = `
@@ -32,16 +34,12 @@ function ensureStyles() {
     }
     @keyframes iran-news-core-glow {
       0%, 100% {
-        box-shadow:
-          0 0 5px 1px rgba(239, 68, 68, 0.95),
-          0 0 12px 4px rgba(220, 38, 38, 0.5),
-          0 0 22px 8px rgba(185, 28, 28, 0.28);
+        opacity: 0.45;
+        transform: scale(0.85);
       }
       50% {
-        box-shadow:
-          0 0 7px 2px rgba(248, 113, 113, 1),
-          0 0 18px 6px rgba(239, 68, 68, 0.7),
-          0 0 28px 10px rgba(220, 38, 38, 0.4);
+        opacity: 1;
+        transform: scale(1.15);
       }
     }
     .${IRAN_NEWS_NEON_ROOT} {
@@ -79,12 +77,24 @@ function ensureStyles() {
       margin: -4px 0 0 -4px;
       border-radius: 9999px;
       background: radial-gradient(circle at 35% 30%, #fecaca 0%, #ef4444 45%, #b91c1c 100%);
+      box-shadow: 0 0 5px 1px rgba(239, 68, 68, 0.95), 0 0 12px 4px rgba(220, 38, 38, 0.5), 0 0 22px 8px rgba(185, 28, 28, 0.28);
+      pointer-events: none;
+    }
+    /* 호흡 글로우 — 방사형 그라데이션을 opacity·transform 만으로 맥동시킨다(합성 전용) */
+    .${IRAN_NEWS_NEON_ROOT} .iran-news-core::after {
+      content: "";
+      position: absolute;
+      inset: -10px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.6) 0%, transparent 68%);
+      opacity: 0.6;
+      transform: scale(0.95);
       animation: iran-news-core-glow 1.9s ease-in-out infinite;
       pointer-events: none;
     }
     @media (prefers-reduced-motion: reduce) {
       .${IRAN_NEWS_NEON_ROOT} .iran-news-ripple,
-      .${IRAN_NEWS_NEON_ROOT} .iran-news-core {
+      .${IRAN_NEWS_NEON_ROOT} .iran-news-core::after {
         animation: none !important;
       }
       .${IRAN_NEWS_NEON_ROOT} .iran-news-ripple:nth-child(n+2) {
@@ -94,6 +104,16 @@ function ensureStyles() {
         opacity: 0.45;
         transform: translate(-50%, -50%) scale(1.1);
       }
+      .${IRAN_NEWS_NEON_ROOT} .iran-news-core::after {
+        opacity: 0.7;
+        transform: scale(1);
+      }
+    }
+    [data-landing-covered="true"] .${IRAN_NEWS_NEON_ROOT} .iran-news-ripple,
+    [data-landing-covered="true"] .${IRAN_NEWS_NEON_ROOT} .iran-news-core::after,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .${IRAN_NEWS_NEON_ROOT} .iran-news-ripple,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .${IRAN_NEWS_NEON_ROOT} .iran-news-core::after {
+      animation-play-state: paused;
     }
   `;
   document.head.appendChild(style);

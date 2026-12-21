@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { hasSourceLocation, hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
 import { isDeskInboxEligible } from "@/lib/news/marketMacroNews";
@@ -315,7 +315,7 @@ type Props = {
  *
  * 사건 파일의 「목록으로」나 닫기(Escape)를 누르면 다시 수신함+지구본으로 돌아온다.
  */
-export function LiveFlashDesk({
+export const LiveFlashDesk = memo(function LiveFlashDesk({
   lang,
   items,
   shipIds,
@@ -1987,7 +1987,7 @@ export function LiveFlashDesk({
       ) : null}
     </>
   );
-}
+});
 
 /** 탭에 보여 줄 것이 없을 때 한 줄 */
 function DeskEmpty({ text }: { text: string }) {

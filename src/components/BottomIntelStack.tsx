@@ -6,6 +6,7 @@ import { flashVerdictLabel, flashVerdictTitle } from "@/lib/news/flashVerdict";
 import {
   createContext,
   forwardRef,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -674,26 +675,45 @@ export function NewsStreamProvider({
     }
   }, []);
 
+  /** 컨텍스트 값은 의존 값이 바뀔 때만 새 객체가 된다 — 프로바이더 재렌더로 소비자가 전부 다시 그려지지 않게 */
+  const contextValue = useMemo<NewsStreamContextValue>(
+    () => ({
+      payload,
+      refresh,
+      showTier3,
+      setShowTier3,
+      theaterFilter,
+      setTheaterFilter: onTheaterFilterChange,
+      preferEconomyNews,
+      viewPackages,
+      labelLanguage,
+      localizedTitle,
+      localizedSummary,
+      feedEntries,
+      feedUnreadCount: feedUnread.length,
+      feedPulsing,
+      markFeedRead,
+    }),
+    [
+      payload,
+      refresh,
+      showTier3,
+      theaterFilter,
+      onTheaterFilterChange,
+      preferEconomyNews,
+      viewPackages,
+      labelLanguage,
+      localizedTitle,
+      localizedSummary,
+      feedEntries,
+      feedUnread.length,
+      feedPulsing,
+      markFeedRead,
+    ],
+  );
+
   return (
-    <NewsStreamContext.Provider
-      value={{
-        payload,
-        refresh,
-        showTier3,
-        setShowTier3,
-        theaterFilter,
-        setTheaterFilter: onTheaterFilterChange,
-        preferEconomyNews,
-        viewPackages,
-        labelLanguage,
-        localizedTitle,
-        localizedSummary,
-        feedEntries,
-        feedUnreadCount: feedUnread.length,
-        feedPulsing,
-        markFeedRead,
-      }}
-    >
+    <NewsStreamContext.Provider value={contextValue}>
       {children}
     </NewsStreamContext.Provider>
   );
@@ -989,7 +1009,7 @@ function BreakingFeedBar({
   );
 }
 
-export function DynamicIntelStack({
+export const DynamicIntelStack = memo(function DynamicIntelStack({
   viewerMode = "conflict",
   fabOnly = false,
   onOpenSheet,
@@ -1490,7 +1510,7 @@ export function DynamicIntelStack({
       ) : null}
     </div>
   );
-}
+});
 
 /** @deprecated alias — use DynamicIntelStack */
 export const IntelCompactBar = DynamicIntelStack;

@@ -182,9 +182,9 @@ describe("하단 뉴스·속보 창 자동 다크 전환 배선", () => {
 
   it("판정은 지도 중심·고도와 globeRef 표본으로 하고 캔버스 픽셀(readPixels·getImageData)은 읽지 않는다", () => {
     expect(stack).toContain("useBottomNewsBackdropBright(basemapTone, backdropProbe)");
-    expect(dashboard).toContain(
-      "backdropProbe={{ center: filterCenter, altitude: layerAltitude, globeRef }}",
-    );
+    // memo 된 하단 바(DynamicIntelStack)에 안정 참조로 넘긴다 — 같은 지도 중심·고도면 같은 객체
+    expect(dashboard).toContain("backdropProbe={intelBackdropProbe}");
+    expect(dashboard).toContain("() => ({ center: filterCenter, altitude: layerAltitude, globeRef })");
     expect(stack).not.toContain("readPixels");
     expect(stack).not.toContain("getImageData");
     expect(readSrc("hooks/useBottomNewsBackdropBright.ts")).not.toContain("readPixels");

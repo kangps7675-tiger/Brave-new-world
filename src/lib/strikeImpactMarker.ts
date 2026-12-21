@@ -6,13 +6,16 @@
  * 지어내지 않는다는 원칙. "어디를 때렸다"(지점)만 불꽃으로 표시한다.
  */
 
+import { MARKER_DOC_HIDDEN_ATTR, bindMarkerDocumentHidden } from "@/lib/markerDocumentHidden";
+
 export const STRIKE_IMPACT_MARKER_ROOT = "strike-impact-marker";
 
-const STYLE_VERSION = "strike-impact-v1";
+const STYLE_VERSION = "strike-impact-v2";
 
 function ensureStyles() {
   if (typeof document === "undefined") return;
   if (document.querySelector(`style[data-strike-impact-markers="${STYLE_VERSION}"]`)) return;
+  bindMarkerDocumentHidden();
   document
     .querySelectorAll("style[data-strike-impact-markers]")
     .forEach((el) => el.remove());
@@ -36,12 +39,15 @@ function ensureStyles() {
         filter: blur(0.2px);
       }
     }
+    /* 중심핵 호흡 글로우 — opacity·transform 만으로 맥동한다(box-shadow 키프레임 제거) */
     @keyframes strike-core {
       0%, 100% {
-        box-shadow: 0 0 5px 1px rgba(255,180,80,0.95), 0 0 12px 4px rgba(255,90,30,0.6);
+        opacity: 0.45;
+        transform: scale(0.85);
       }
       50% {
-        box-shadow: 0 0 8px 2px rgba(255,230,150,1), 0 0 18px 7px rgba(255,110,40,0.85);
+        opacity: 1;
+        transform: scale(1.15);
       }
     }
     .${STRIKE_IMPACT_MARKER_ROOT} {
@@ -100,8 +106,38 @@ function ensureStyles() {
       margin: -3px 0 0 -3px;
       border-radius: 9999px;
       background: radial-gradient(circle at 40% 35%, #fffbe6 0%, #ffcf6b 45%, #ff7a2e 100%);
+      box-shadow: 0 0 5px 1px rgba(255,180,80,0.95), 0 0 12px 4px rgba(255,90,30,0.6);
+      pointer-events: none;
+    }
+    .${STRIKE_IMPACT_MARKER_ROOT} .strike-core::after {
+      content: "";
+      position: absolute;
+      inset: -9px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(255, 170, 70, 0.6) 0%, transparent 68%);
+      opacity: 0.6;
+      transform: scale(0.95);
       animation: strike-core 1.4s ease-in-out infinite;
       pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .${STRIKE_IMPACT_MARKER_ROOT} .strike-shock,
+      .${STRIKE_IMPACT_MARKER_ROOT} .strike-flame,
+      .${STRIKE_IMPACT_MARKER_ROOT} .strike-core::after {
+        animation: none;
+      }
+      .${STRIKE_IMPACT_MARKER_ROOT} .strike-core::after {
+        opacity: 0.7;
+        transform: scale(1);
+      }
+    }
+    [data-landing-covered="true"] .${STRIKE_IMPACT_MARKER_ROOT} .strike-shock,
+    [data-landing-covered="true"] .${STRIKE_IMPACT_MARKER_ROOT} .strike-flame,
+    [data-landing-covered="true"] .${STRIKE_IMPACT_MARKER_ROOT} .strike-core::after,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .${STRIKE_IMPACT_MARKER_ROOT} .strike-shock,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .${STRIKE_IMPACT_MARKER_ROOT} .strike-flame,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .${STRIKE_IMPACT_MARKER_ROOT} .strike-core::after {
+      animation-play-state: paused;
     }
   `;
   document.head.appendChild(style);

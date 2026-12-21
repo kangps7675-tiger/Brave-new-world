@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LAB_UI } from "@/lib/labFlag";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { ESPIONAGE_OPEN_EVENT, type EspionageOpenTarget } from "@/lib/espionageOpen";
 import { LEAD_TIME_RECORD_OPEN_EVENT } from "@/lib/leadTimeRecordOpen";
 import { HoverNav } from "@/components/HoverNav";
@@ -165,7 +165,7 @@ export interface DashboardTopChromeProps {
  * 같은 기능이 두 곳(상단 바·메뉴)에 겹쳐 있었다. 이제 글자 단추는 메뉴와 독으로 나누고,
  * 상단에는 메뉴·검색·상황 알약·시계만 남긴다.
  */
-export function DashboardTopChrome({
+export const DashboardTopChrome = memo(function DashboardTopChrome({
   intelSheetOpen,
   entryGate,
   showModePicker,
@@ -754,4 +754,4 @@ export function DashboardTopChrome({
       ) : null}
     </>
   );
-}
+});
