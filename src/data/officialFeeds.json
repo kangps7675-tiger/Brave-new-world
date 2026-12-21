@@ -13,6 +13,209 @@
   },
   {
     "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/327",
+    "label": "미 남부사령부(SOUTHCOM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Southern Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1433",
+    "label": "미 전략사령부(STRATCOM) 작전·억제 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Strategic Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1251",
+    "label": "주한미군(USFK) 작전·훈련·성명 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Forces Korea"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/7629",
+    "label": "주일미군(USFJ) 작전·훈련 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Forces Japan"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1470",
+    "label": "미 특수작전사령부(USSOCOM) 작전 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Special Operations Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/405",
+    "label": "미 제7함대(C7F) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. 7th Fleet"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/164",
+    "label": "미 중부해군·제5함대(C5F) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Naval Forces Central Command / U.S. 5th Fleet"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/374",
+    "label": "미 유럽·아프리카해군·제6함대(C6F) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Naval Forces Europe-Africa / U.S. Sixth Fleet"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/181",
+    "label": "미 제3해병원정군(III MEF, 오키나와) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "III Marine Expeditionary Force"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/2171",
+    "label": "괌 합동지역사령부(JRM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Joint Region Marianas"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/2833",
+    "label": "미 해군 괌기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Naval Base Guam"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1504",
+    "label": "미 육군 제5군단(V Corps, 폴란드 전진) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Army V Corps"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/238",
+    "label": "아프리카의 뿔 합동전력사령부(CJTF-HOA, 지부티) 작전·훈련 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Combined Joint Task Force – Horn of Africa"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/557",
+    "label": "미 태평양공군(PACAF) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Pacific Air Forces"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/137",
+    "label": "미 유럽·아프리카공군(USAFE-AFAFRICA) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Air Forces in Europe – Air Forces Africa"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/407",
+    "label": "미 중부공군(AFCENT) 작전·타격 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Air Forces Central"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1346",
+    "label": "미 알래스카 NORAD지역·알래스카사령부·제11공군 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Alaskan NORAD Region / Alaskan Command / 11th Air Force"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/6087",
+    "label": "미 북부사령부(NORTHCOM) 작전·경계 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Northern Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/6299",
+    "label": "미 우주사령부(SPACECOM) 작전·경계 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Space Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1777",
+    "label": "미 수송사령부(TRANSCOM) 전개·수송 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Transportation Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1064",
+    "label": "미 유럽사령부(EUCOM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. European Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1015",
+    "label": "미 아프리카사령부(AFRICOM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Africa Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1699",
+    "label": "미 해군 디에고가르시아 지원기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Navy Support Facility Diego Garcia"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/965",
+    "label": "관타나모만 해군기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Naval Station Guantanamo Bay"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/996",
+    "label": "시고넬라 해군항공기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Naval Air Station Sigonella"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/4808",
+    "label": "로타 해군기지(AFN Rota) 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "AFN Rota"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1184",
+    "label": "미 해군 일본지역사령부(CNFJ) 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Commander, Naval Forces Japan"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1450",
+    "label": "미 제8군(주한) 작전·훈련 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "8th Army"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/5649",
+    "label": "미 제7공군(주한) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Seventh Air Force"
+  },
+  {
+    "issuerId": "us",
     "url": "https://www.eucom.mil/syndication-feed/rss/press-releases",
     "label": "미 유럽사령부(EUCOM) 보도자료",
     "filter": "military-ops"

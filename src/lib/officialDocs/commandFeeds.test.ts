@@ -212,6 +212,25 @@ describe("officialFeeds.json — 사령부·군종·방산계약·브리핑 피�
 
     const added = feeds.filter((f) => f.filter === "military-ops" || f.filter === "dod-contracts" || f.filter === "public-briefings");
     expect(added.length).toBeGreaterThanOrEqual(19);
+    // DVIDS 공식 유닛 피드로 Akamai 403·Site ID 비공개로 빠졌던 사령부·기지를 연결한다
+    const dvids = feeds.filter((f) => f.url.startsWith("https://www.dvidshub.net/rss/unit/"));
+    expect(dvids.length).toBeGreaterThanOrEqual(25);
+    for (const f of dvids) {
+      expect(f.filter, f.url).toBe("military-ops");
+      expect((f as { agency?: string }).agency ?? "", f.url).not.toBe("");
+    }
+    const dv = (id: number) => feeds.find((f) => f.url === `https://www.dvidshub.net/rss/unit/${id}`);
+    expect(dv(327)).toMatchObject({ issuerId: "us", agency: "U.S. Southern Command" });
+    expect(dv(1433)).toMatchObject({ agency: "U.S. Strategic Command" });
+    expect(dv(1251)).toMatchObject({ agency: "U.S. Forces Korea" });
+    expect(dv(7629)).toMatchObject({ agency: "U.S. Forces Japan" });
+    expect(dv(1470)).toMatchObject({ agency: "U.S. Special Operations Command" });
+    expect(dv(164)).toMatchObject({ agency: "U.S. Naval Forces Central Command / U.S. 5th Fleet" });
+    expect(dv(374)).toMatchObject({ agency: "U.S. Naval Forces Europe-Africa / U.S. Sixth Fleet" });
+    expect(dv(181)).toMatchObject({ agency: "III Marine Expeditionary Force" });
+    expect(dv(2171)).toMatchObject({ agency: "Joint Region Marianas" });
+    expect(dv(1504)).toMatchObject({ agency: "U.S. Army V Corps" });
+    expect(dv(238)).toMatchObject({ agency: "Combined Joint Task Force – Horn of Africa" });
     // 요청에서 뺀 NORTHCOM·TRANSCOM·SOCOM·육군은 넣지 않는다
     for (const f of feeds) {
       expect(f.url).not.toMatch(/(?:northcom|transcom|socom)\.mil|(?:^|\/\/)(?:www\.)?army\.mil/i);
@@ -241,5 +260,10 @@ describe("officialFeeds.json — 사령부·군종·방산계약·브리핑 피�
     }
     expect(classifyPrimaryRecordUrl("https://www.navy.mil/x")).toMatchObject({ authority: "military" });
     expect(classifyPrimaryRecordUrl("https://www.war.gov/x")).toMatchObject({ authority: "government" });
+    // DVIDS 유닛 피드 항목: 발행처 agency를 한·영 정식 이름으로 적고 군 공식 원문으로 본다
+    expect(docIssuerName({ issuerId: "us", agency: "U.S. Forces Korea", url: "https://www.dvidshub.net/news/1" }, "ko")).toBe("주한미군");
+    expect(docIssuerName({ issuerId: "us", agency: "Joint Region Marianas", url: "https://www.dvidshub.net/news/1" }, "ko")).toBe("괌 합동지역사령부");
+    expect(docIssuerName({ issuerId: "us", agency: "", url: "https://www.dvidshub.net/news/1" }, "en")).toBe("DVIDS (U.S. DoD distribution hub)");
+    expect(classifyPrimaryRecordUrl("https://www.dvidshub.net/news/1")).toMatchObject({ authority: "military" });
   });
 });

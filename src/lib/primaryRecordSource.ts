@@ -47,6 +47,8 @@ const EXTRA_HOST_RULES: readonly HostRule[] = [
   { re: /(?:^|\.)interpol\.int$/, authority: "organization" },
   { re: /(?:^|\.)bis\.org$/, authority: "organization" },
   { re: /(?:^|\.)ukmto\.org$/, authority: "military" },
+  // 미 국방부 공식 배포 허브 DVIDS (각 사령부·기지가 직접 올리는 공식 기록)
+  { re: /(?:^|\.)dvidshub\.net$/, authority: "military" },
   // 국제기구(무역·개발·결제·화학무기) — officialSites.ORGANIZATIONS와 같은 호스트
   { re: /(?:^|\.)wto\.org$/, authority: "organization" },
   { re: /(?:^|\.)oecd\.org$/, authority: "organization" },
@@ -145,6 +147,7 @@ const ISSUER_BY_HOST: Readonly<Record<string, string>> = {
   "centcom.mil": "U.S. Central Command",
   "spaceforce.mil": "U.S. Space Force",
   "navy.mil": "U.S. Navy",
+  "dvidshub.net": "U.S. Department of Defense (DVIDS)",
   "c7f.navy.mil": "U.S. 7th Fleet",
   "c6f.navy.mil": "U.S. 6th Fleet",
   "cusnc.navy.mil": "U.S. Naval Forces Central Command / 5th Fleet",

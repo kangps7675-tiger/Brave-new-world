@@ -34,7 +34,7 @@ export type MilitaryOpMarker = MilitaryDocLocation & {
 };
 
 const MILITARY_HOST_RE =
-  /(?:^|\.)(?:pacom|eucom|africom|southcom|centcom|cybercom|spacecom|stratcom|northcom|socom|usfk|usfj|spaceforce|navy|af|marines|uscg)\.mil$|(?:^|\.)(?:war|defense)\.gov$|(?:^|\.)europeafrica\.army\.mil$/i;
+  /(?:^|\.)(?:pacom|eucom|africom|southcom|centcom|cybercom|spacecom|stratcom|northcom|socom|usfk|usfj|spaceforce|navy|af|marines|uscg)\.mil$|(?:^|\.)(?:war|defense)\.gov$|(?:^|\.)europeafrica\.army\.mil$|(?:^|\.)dvidshub\.net$/i;
 
 /** 미군 사령부·군종·국방부가 낸 공식 문서인가 */
 export function isMilitaryDocSource(doc: Pick<PolledDoc, "url" | "feed"> & { agency?: string }): boolean {
