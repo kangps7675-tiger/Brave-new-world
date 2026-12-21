@@ -2675,7 +2675,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       }
     }, 66);
     return () => window.clearInterval(id);
-  }, [mapLoaded, ultraLite]);
+  }, [mapLoaded, ultraLite, commandOps.length]);
 
   /**
    * 착지 타겟 펄스 그리기 — 프레임 계산은 lib/flyTargetPulse(순수), 여기서는 소스에 쓴다.
