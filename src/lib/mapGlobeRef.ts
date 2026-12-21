@@ -80,7 +80,7 @@ export function createMapGlobeMethods(
   changeListenersRef: MutableRefObject<Set<ChangeListener>>,
   options?: {
     pulseTargetAt?: (lat: number, lng: number) => void;
-    /** 약한 기기에서 줌 상한을 낮춘다. 없으면 상한 없음 */
+    /** 약한 기기에서 줌 상한을 낮춘다(일반 22, 저사양 20). 없으면 상한 없음 */
     getMaxZoomCap?: () => number | undefined;
   },
 ): MapGlobeMethods {

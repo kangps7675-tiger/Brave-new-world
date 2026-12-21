@@ -107,13 +107,14 @@ export interface CityGlowSpec {
 }
 
 /**
- * 약한 기기·초경량 모드의 한도. 길 선 세 종류와 큰 길 가로등만 올리고, 이 줌을 넘으면 레이어가 사라져
- * 그 줌 위로는 바탕지도 타일을 이 소스에서 더 받지 않는다. 타일 원본 줌(14)과 같아서
- * 확대해도 새 타일을 더 받지 않는다. 지도 줌 상한(`MAPLIBRE_LITE_MAX_ZOOM`)도 같은 값이다.
+ * 약한 기기·초경량 모드의 한도. 길 선 세 종류와 큰 길 가로등만 올린다.
+ * 지도 줌 상한(`MAPLIBRE_LITE_MAX_ZOOM`, 20)과 같은 값이다 — 줌 14에서 멈추면 저사양 모드로
+ * 더 들어갔을 때 바탕지도 도로망(숨김)을 대신하던 불빛 길이 끊긴다. 소스의 타일 원본 줌(14)은
+ * 그대로라 줌 14 위는 MapLibre overzoom이고 새 타일을 받지 않는다.
  */
-export const CITY_GLOW_LITE_MAX_ZOOM = 14;
+export const CITY_GLOW_LITE_MAX_ZOOM = 20;
 
-/** 레이어의 `maxzoom`. MapLibre는 이 줌 이상에서 레이어를 숨기므로 상한 줌(14)과 같게 두면 맨 끝 줌에서 불빛이 꺼진다. */
+/** 레이어의 `maxzoom`. MapLibre는 이 줌 이상에서 레이어를 숨기므로 상한 줌(20)과 같게 두면 맨 끝 줌에서 불빛이 꺼진다. */
 export const CITY_GLOW_LITE_LAYER_MAXZOOM = CITY_GLOW_LITE_MAX_ZOOM + 0.5;
 
 /** 기기 등급에 맞는 불빛 레이어 목록 */

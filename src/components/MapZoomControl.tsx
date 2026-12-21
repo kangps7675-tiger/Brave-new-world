@@ -72,7 +72,7 @@ export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
       const pov = methods?.pointOfView();
       if (!methods || !pov || pov.altitude == null) return;
       const dt = Math.min(0.12, Math.max(0, dtSec));
-      // altitude 배수 대신 줌 레벨로 움직인다 — 고줌에서도 멈추지 않고 줌 20까지 같은 속도로 당겨진다
+      // altitude 배수 대신 줌 레벨로 움직인다 — 고줌에서도 멈추지 않고 줌 상한까지 같은 속도로 당겨진다
       const nextZoom = altitudeToMapLibreZoom(pov.altitude) + direction * HOLD_ZOOM_LEVELS_PER_SEC * dt;
       const nextAltitude = mapLibreZoomToAltitude(nextZoom);
       if (nextAltitude === pov.altitude) return;

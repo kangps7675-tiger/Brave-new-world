@@ -399,7 +399,7 @@ describe("확대 시 야경 교체", () => {
     }
   });
 
-  it("약한 기기는 길 선 세 종류와 큰 길 가로등만 올리고 줌 14까지만 그린다", async () => {
+  it("약한 기기는 길 선 세 종류와 큰 길 가로등만 올리고 줌 20까지 그린다", async () => {
     const m = await import("./nightSideLayer");
     const ids = m.cityGlowSpecsFor(true).map((s) => s.id);
     expect(ids).toEqual([
@@ -409,7 +409,7 @@ describe("확대 시 야경 교체", () => {
       "night-lamps-major",
     ]);
     expect(m.cityGlowSpecsFor(false).length).toBe(m.CITY_GLOW_SPECS.length);
-    expect(m.CITY_GLOW_LITE_MAX_ZOOM).toBe(14);
+    expect(m.CITY_GLOW_LITE_MAX_ZOOM).toBe(20);
     // 레이어 maxzoom은 지도 줌 상한보다 커야 맨 끝 줌에서 꺼지지 않는다
     expect(m.CITY_GLOW_LITE_LAYER_MAXZOOM).toBeGreaterThan(m.CITY_GLOW_LITE_MAX_ZOOM);
   });
