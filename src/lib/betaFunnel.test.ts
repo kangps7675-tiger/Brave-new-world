@@ -11,6 +11,9 @@ import {
   getBetaFunnelServerSnapshot,
   getBetaFunnelSnapshot,
   isEmailLeadCoolingDown,
+  noteCaseFile,
+  readCaseOpenCount,
+  CASE_OPEN_COUNT_KEY,
   isEarlyBirdReserved,
   isProPreviewUnlocked,
   markEarlyBirdReserved,
@@ -49,6 +52,39 @@ describe("베타 퍼널 · 확정 가격", () => {
     expect(BETA_FUNNEL.a4LeadThreshold).toBe(3);
     expect(BETA_FUNNEL.dismissCooldownDays).toBe(7);
     expect(DISMISS_COOLDOWN_MS).toBe(7 * 24 * 60 * 60 * 1000);
+  });
+});
+
+describe("2단 · 사건 파일을 한 번 열었다 닫으면 이메일 리드", () => {
+  beforeEach(() => resetBetaFunnelForTests());
+
+  it("열기 전에는 묻지 않고, 한 번 열면 조건이 선다", () => {
+    const storage = memoryStorage();
+    expect(shouldShowEmailLead(NOW, storage)).toBe(false);
+    noteCaseFile(true, { title: "t", verdict: "likely" }, storage);
+    expect(readCaseOpenCount(storage)).toBe(1);
+    expect(storage.getItem(CASE_OPEN_COUNT_KEY)).toBe("1");
+    expect(shouldShowEmailLead(NOW, storage)).toBe(true);
+  });
+
+  it("같은 열림을 여러 번 알려도 한 번으로 센다", () => {
+    const storage = memoryStorage();
+    noteCaseFile(true, { title: "a" }, storage);
+    noteCaseFile(true, { title: "b" }, storage);
+    expect(readCaseOpenCount(storage)).toBe(1);
+    noteCaseFile(false, null, storage);
+    noteCaseFile(true, { title: "c" }, storage);
+    expect(readCaseOpenCount(storage)).toBe(2);
+  });
+
+  it("닫기 쿨다운과 처리 표시를 그대로 따른다", () => {
+    const storage = memoryStorage();
+    noteCaseFile(true, { title: "t" }, storage);
+    dismissEmailLeadPrompt(NOW, storage);
+    expect(shouldShowEmailLead(NOW + 1000, storage)).toBe(false);
+    expect(shouldShowEmailLead(NOW + DISMISS_COOLDOWN_MS, storage)).toBe(true);
+    markEmailLeadHandled(storage);
+    expect(shouldShowEmailLead(NOW + DISMISS_COOLDOWN_MS * 3, storage)).toBe(false);
   });
 });
 

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProFeatureGate } from "@/components/beta/ProFeatureGate";
 import { ProEarlyBirdModal } from "@/components/beta/ProEarlyBirdModal";
-import { EmailLeadBanner } from "@/components/beta/EmailLeadBanner";
+import { EmailLeadModal } from "@/components/beta/EmailLeadModal";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
@@ -211,49 +211,49 @@ describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () =>
   });
 });
 
-describe("EmailLeadBanner — 한 줄 이메일 리드", () => {
-  it("한국어 배너 문구와 받기·닫기 단추", () => {
-    const html = renderToStaticMarkup(
-      createElement(EmailLeadBanner, { lang: "ko", onOpenSignup: () => {}, forceOpen: true }),
-    );
-    expect(html).toContain("data-email-lead-banner");
-    expect(html).toContain("매일 아침 Polymarket 급변 3건 + 1차 원문 A4 브리핑 받기");
-    expect(html).toContain("data-email-lead-accept");
+describe("EmailLeadModal — 가운데 이메일 창", () => {
+  it("한국어 창에 입력칸·동의·큰 닫기 단추가 있다", () => {
+    const html = renderToStaticMarkup(createElement(EmailLeadModal, { lang: "ko", forceOpen: true }));
+    expect(html).toContain("data-email-lead-modal");
+    expect(html).toContain("data-email-lead-input");
+    expect(html).toContain("data-email-lead-consent");
+    expect(html).toContain("data-email-lead-submit");
     expect(html).toContain("data-email-lead-dismiss");
-    expect(html).toContain("받기 →");
     expect(html).toContain("7일간 닫기");
+    expect(html).toContain("이메일 수집·이용에 동의합니다");
+    expect(html).toContain("h-10 w-10");
   });
 
-  it("영어 배너에는 한국어가 새지 않는다", () => {
-    const html = renderToStaticMarkup(
-      createElement(EmailLeadBanner, { lang: "en", onOpenSignup: () => {}, forceOpen: true }),
-    );
-    expect(html).toContain("Morning email: 3 Polymarket jumps + primary-source A4 dispatches");
-    expect(html).toContain("Dismiss for 7 days");
+  it("영어 창에는 한국어가 새지 않는다(동의 문구 제외)", () => {
+    const html = renderToStaticMarkup(createElement(EmailLeadModal, { lang: "en", forceOpen: true }));
+    expect(html).toContain("Close for 7 days");
     expect(html).not.toMatch(/[가-힣]/);
   });
 
-  it("배너는 모달이 아니다 — aria-modal 을 쓰지 않는다", () => {
-    const html = renderToStaticMarkup(
-      createElement(EmailLeadBanner, { lang: "ko", onOpenSignup: () => {}, forceOpen: true }),
-    );
-    expect(html).not.toContain("aria-modal");
-    expect(html).toContain('role="region"');
+  it("모달이다 — aria-modal 과 dialog 역할을 쓴다", () => {
+    const html = renderToStaticMarkup(createElement(EmailLeadModal, { lang: "ko", forceOpen: true }));
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
   });
 
   it("조건이 맞지 않으면 그리지 않는다", () => {
-    const html = renderToStaticMarkup(
-      createElement(EmailLeadBanner, { lang: "ko", onOpenSignup: () => {} }),
-    );
+    const html = renderToStaticMarkup(createElement(EmailLeadModal, { lang: "ko" }));
     expect(html).toBe("");
-    expect(html).not.toContain("data-email-lead-banner");
   });
 
-  it("받기는 기존 메일 신청 창을 열고, 닫기는 7일 쿨다운을 건다", () => {
-    const src = read("src/components/beta/EmailLeadBanner.tsx");
+  it("신청은 랜딩과 같은 API·동의 문구를 쓰고, 닫기는 7일 쿨다운을 건다", () => {
+    const src = read("src/components/beta/EmailLeadModal.tsx");
+    expect(src).toContain('fetch("/api/email/subscribe"');
+    expect(src).toContain("consent: true");
+    expect(src).toContain("EMAIL_CONSENT");
+    expect(src).toContain("EMAIL_HONEYPOT_FIELD");
     expect(src).toContain("markEmailLeadHandled();");
-    expect(src).toContain("onOpenSignup();");
     expect(src).toContain("dismissEmailLeadPrompt()");
+  });
+
+  it("새 hex 색을 쓰지 않고 cv 토큰만 쓴다", () => {
+    const src = read("src/components/beta/EmailLeadModal.tsx");
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });
 
@@ -290,12 +290,12 @@ describe("베타 퍼널 배선 — 이 화면 저 화면 같은 상태를 쓴다
     const dash = read("src/components/GlobeDashboard.tsx");
     expect(dash).toContain('import("@/components/beta/BetaFunnelHost")');
     expect(dash.match(/<BetaFunnelHost/g)?.length).toBe(1);
-    expect(dash).toContain("onOpenBriefingSignup={() => setBriefingSignupOpen(true)}");
+    expect(dash).toContain("noteCaseFile(");
   });
 
-  it("호스트는 이메일 배너와 얼리버드 창을 같은 상태로 연다", () => {
+  it("호스트는 이메일 창과 얼리버드 창을 같은 상태로 연다", () => {
     const src = read("src/components/beta/BetaFunnelHost.tsx");
-    expect(src).toContain("<EmailLeadBanner");
+    expect(src).toContain("<EmailLeadModal");
     expect(src).toContain("<ProEarlyBirdModal");
     expect(src).toContain("snapshot.proModalOpen");
     expect(src).toContain("closeProEarlyBirdModal");
