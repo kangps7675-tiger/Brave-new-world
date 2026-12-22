@@ -169,7 +169,7 @@ describe("선물 · 옵션 · 환율 · 방산주식 보드", () => {
     expect(html).toContain('data-orderbook-panel="ticker"');
     expect(html).toContain('data-ob-symbol="LMT"');
     expect(html).toContain("호가창 스타일 차트");
-    expect(html).toContain("가격 사다리 · 30일 종가");
+    expect(html).toContain("가격 사다리 · 1개월 종가");
     expect(html).toContain('data-ob-chart-svg="ticker"');
     expect(html).toMatch(/data-market-asset="LMT"[^>]*>.*?aria-expanded="true"/);
     expect(html.split("data-orderbook-panel=").length - 1).toBe(1);
@@ -219,7 +219,7 @@ describe("선물 · 옵션 · 환율 · 방산주식 보드", () => {
     expect(html).toContain('data-orderbook-panel="ticker"');
     expect(html).toContain('data-ob-symbol="ES=F"');
     expect(html).toContain("호가창 스타일 차트");
-    expect(html).toContain("가격 사다리 · 30일 종가");
+    expect(html).toContain("가격 사다리 · 1개월 종가");
     expect(html).toContain('data-ob-chart-svg="ticker"');
     expect(html).toMatch(/data-market-asset="ES=F"[^>]*>.*?aria-expanded="true"/);
     // 펴지 않은 다른 행에는 패널이 없다

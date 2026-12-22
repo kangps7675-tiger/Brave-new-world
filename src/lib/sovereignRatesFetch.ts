@@ -4,19 +4,23 @@
 
 import { fetchFredSeriesReading } from "@/lib/fred";
 import { fetchFredObservations as fetchFredSeries } from "@/lib/macroDeskSignals";
+import { downsampleChartPoints } from "@/lib/chartRanges";
 import {
   SOVEREIGN_RATE_COUNTRIES,
   type SovereignRateCountry,
   type SovereignRateRow,
 } from "@/lib/sovereignRates";
 
-/** 일간(미국) 스프레드 그래프 */
-const DAILY_LIMIT = 90;
-/** 월간(OECD) 스프레드 그래프 */
-const MONTHLY_LIMIT = 36;
-/** 일간 계열은 휴장일을 감안해 넉넉히 200일, 월간 계열은 4년 전부터 받는다 */
-const DAILY_LOOKBACK_DAYS = 200;
-const MONTHLY_LOOKBACK_DAYS = 4 * 366;
+/**
+ * 기간 10단 차트를 위해 최대 10년을 받는다. 그래프에 싣는 점은 일간 240개·월간 121개로
+ * 솎아 내고 관측일을 같이 들려보낸다 — 화면이 구간(6시간~10년)으로 잘라 쓴다.
+ */
+const DAILY_POINTS_MAX = 240;
+const MONTHLY_POINTS_MAX = 121;
+const DAILY_FETCH_LIMIT = 3200;
+const MONTHLY_FETCH_LIMIT = 132;
+const DAILY_LOOKBACK_DAYS = 10 * 366 + 30;
+const MONTHLY_LOOKBACK_DAYS = 10 * 366 + 60;
 /** FRED에 한꺼번에 보내는 요청 수. CSV 주소는 몰리면 429를 돌려준다 */
 const FRED_CONCURRENCY = 4;
 
@@ -70,19 +74,21 @@ function latest(obs: Obs[]): Obs | null {
 }
 
 /** 두 시계열을 날짜 교집합으로 맞춰 A−B (오래된→최신) */
-function alignedDiff(longObs: Obs[], shortObs: Obs[], maxPoints: number): number[] {
+function alignedDiff(longObs: Obs[], shortObs: Obs[], maxPoints: number): Obs[] {
   const shortByDate = new Map(shortObs.map((o) => [o.date, o.value]));
-  const diffs: { date: string; value: number }[] = [];
+  const diffs: Obs[] = [];
   for (const lo of longObs) {
     const s = shortByDate.get(lo.date);
     if (s == null) continue;
     diffs.push({ date: lo.date, value: lo.value - s });
   }
   // desc → take newest maxPoints → reverse to ascending for sparkline
-  return diffs
-    .slice(0, maxPoints)
-    .reverse()
-    .map((d) => d.value);
+  return diffs.slice(0, maxPoints).reverse();
+}
+
+/** 값·날짜를 같이 균등하게 솎아 낸다 — 첫 점과 마지막 점은 남긴다 */
+function downsampleObs(obs: Obs[], maxPoints: number): Obs[] {
+  return downsampleChartPoints(obs, maxPoints);
 }
 
 function isDailyCountry(c: SovereignRateCountry): boolean {
@@ -96,7 +102,9 @@ function seriesIdsOf(country: SovereignRateCountry): string[] {
 }
 
 function buildCountryRow(country: SovereignRateCountry, obsMap: ReadonlyMap<string, Obs[]>): SovereignRateRow {
-  const limit = isDailyCountry(country) ? DAILY_LIMIT : MONTHLY_LIMIT;
+  const daily = isDailyCountry(country);
+  const limit = daily ? DAILY_FETCH_LIMIT : MONTHLY_FETCH_LIMIT;
+  const pointsMax = daily ? DAILY_POINTS_MAX : MONTHLY_POINTS_MAX;
 
   const policyObs = country.policySeries ? obsMap.get(country.policySeries) ?? [] : [];
   const shortObs = country.shortSeries ? obsMap.get(country.shortSeries) ?? [] : [];
@@ -110,17 +118,21 @@ function buildCountryRow(country: SovereignRateCountry, obsMap: ReadonlyMap<stri
   let spread: number | null = null;
   let spreadAsOf: string | null = null;
   let spreadSparkline: number[] = [];
+  let spreadSparklineDates: string[] = [];
 
   if (spreadObs.length >= 2) {
     const latestSpread = latest(spreadObs);
     spread = latestSpread?.value ?? null;
     spreadAsOf = latestSpread?.date ?? null;
-    spreadSparkline = spreadObs
-      .slice(0, limit)
-      .reverse()
-      .map((o) => o.value);
+    const asc = spreadObs.slice(0, limit).reverse();
+    const shown = downsampleObs(asc, pointsMax);
+    spreadSparkline = shown.map((o) => o.value);
+    spreadSparklineDates = shown.map((o) => o.date);
   } else if (longObs.length && shortObs.length) {
-    spreadSparkline = alignedDiff(longObs, shortObs, limit);
+    const diff = alignedDiff(longObs, shortObs, limit);
+    const shown = downsampleObs(diff, pointsMax);
+    spreadSparkline = shown.map((o) => o.value);
+    spreadSparklineDates = shown.map((o) => o.date);
     if (spreadSparkline.length) {
       spread = spreadSparkline[spreadSparkline.length - 1] ?? null;
       // asOf = long's latest shared date
@@ -145,6 +157,8 @@ function buildCountryRow(country: SovereignRateCountry, obsMap: ReadonlyMap<stri
     spreadLabelKo: country.spreadLabelKo,
     spreadLabelEn: country.spreadLabelEn,
     spreadSparkline,
+    spreadSparklineDates,
+    spreadCadence: daily ? "daily" : "monthly",
   };
 }
 
@@ -160,7 +174,7 @@ export async function fetchSovereignRates(
   const wanted = new Map<string, { limit: number; cosd: string }>();
   for (const country of SOVEREIGN_RATE_COUNTRIES) {
     const daily = isDailyCountry(country);
-    const limit = daily ? DAILY_LIMIT : MONTHLY_LIMIT;
+    const limit = daily ? DAILY_FETCH_LIMIT : MONTHLY_FETCH_LIMIT;
     const cosd = cosdFor(daily ? DAILY_LOOKBACK_DAYS : MONTHLY_LOOKBACK_DAYS, now);
     for (const id of seriesIdsOf(country)) {
       const prev = wanted.get(id);
@@ -199,6 +213,8 @@ export function stubSovereignRates(): SovereignRateRow[] {
     spreadLabelKo: c.spreadLabelKo,
     spreadLabelEn: c.spreadLabelEn,
     spreadSparkline: [],
+    spreadSparklineDates: [],
+    spreadCadence: isDailyCountry(c) ? "daily" : "monthly",
   }));
 }
 

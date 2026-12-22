@@ -2,6 +2,13 @@
 
 import { useState } from "react";
 import { useLiquidityCotFeed } from "@/components/globe/macro/useLiquidityCotFeed";
+import { ChartTimeframeSelector } from "@/components/globe/charts/ChartTimeframeSelector";
+import {
+  DEFAULT_MACRO_TIMEFRAME,
+  sliceWeeklyValuesByTimeframe,
+  weeklyHistorySpanMs,
+  type ChartTimeframeKey,
+} from "@/lib/chartRanges";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
 import {
   COT_SOURCE_URL,
@@ -363,15 +370,26 @@ function CotPositionLine({
   );
 }
 
-function CotRow({ en, market, sampleLabel }: { en: boolean; market: CotMarket; sampleLabel: string }) {
+function CotRow({
+  en,
+  market,
+  sampleLabel,
+  timeframe,
+}: {
+  en: boolean;
+  market: CotMarket;
+  sampleLabel: string;
+  /** 공용 10단 기간(주봉 계열) — 고른 구간만큼만 스파크라인을 자른다 */
+  timeframe: ChartTimeframeKey;
+}) {
   const position = market.nonCommercial;
   return (
-    <li className="py-1.5" data-cot-market={market.id} data-cot-zone={position.zone}>
+    <li className="py-1.5" data-cot-market={market.id} data-cot-zone={position.zone} data-cot-timeframe={timeframe}>
       <div className="flex items-center gap-1.5">
         <span className="min-w-0 flex-1 truncate text-caption font-semibold text-cv-termText">
           {en ? market.nameEn : market.nameKo}
         </span>
-        <CotSparkline history={position.history} zone={position.zone} />
+        <CotSparkline history={sliceWeeklyValuesByTimeframe(position.history, timeframe)} zone={position.zone} />
       </div>
       <CotPositionLine en={en} label={null} position={position} sampleLabel={sampleLabel} />
       {market.leveraged ? (
@@ -389,6 +407,8 @@ function CotRow({ en, market, sampleLabel }: { en: boolean; market: CotMarket; s
 }
 
 function CotBlock({ en, cot }: { en: boolean; cot: CftcCotPayload | null }) {
+  const lang = en ? "en" : "ko";
+  const [timeframe, setTimeframe] = useState<ChartTimeframeKey>(DEFAULT_MACRO_TIMEFRAME);
   const ok = !!cot && cot.ok && cot.markets.length > 0;
   if (!ok) {
     return (
@@ -403,6 +423,11 @@ function CotBlock({ en, cot }: { en: boolean; cot: CftcCotPayload | null }) {
 
   const sampleLabel = en ? `${cot.windowWeeks}w sample` : `${cot.windowWeeks}주 표본`;
   const sourceOk = cot.sources.find((s) => s.id === "cftc-disaggregated")?.ok ?? false;
+  /** 보유한 주간 보고 수 — 5년 표본(260주)을 넘는 구간(10년)은 「자료 범위 밖」으로 잠근다 */
+  const longestHistory = cot.markets.reduce(
+    (max, market) => Math.max(max, market.nonCommercial.history.length, market.leveraged?.history.length ?? 0),
+    0,
+  );
 
   return (
     <div data-cot-block>
@@ -410,9 +435,18 @@ function CotBlock({ en, cot }: { en: boolean; cot: CftcCotPayload | null }) {
         label={en ? "COT speculative extremes" : "COT 투기 포지션 극단치"}
         right={cot.reportDate ? `${cot.reportDate}${en ? "" : " 기준"}` : "CFTC"}
       />
+      <div className="mb-1" data-cot-timeframe-row>
+        <ChartTimeframeSelector
+          cadence="weekly"
+          value={timeframe}
+          onChange={setTimeframe}
+          lang={lang}
+          dataSpanMs={weeklyHistorySpanMs(longestHistory)}
+        />
+      </div>
       <ul className="divide-y divide-cv-termLine/20">
         {cot.markets.map((market) => (
-          <CotRow key={market.id} en={en} market={market} sampleLabel={sampleLabel} />
+          <CotRow key={market.id} en={en} market={market} sampleLabel={sampleLabel} timeframe={timeframe} />
         ))}
       </ul>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-cv-termLine/20 pt-1">

@@ -21,12 +21,14 @@ export const M2_SERIES_URL = "https://fred.stlouisfed.org/series/M2SL";
 export const M2_WEEKLY_SERIES_URL = "https://fred.stlouisfed.org/series/WM2NS";
 /** 화면 스파크라인·영역 그래프에 싣는 최근 점 수 */
 export const M2_SPARKLINE_POINTS = 24;
+/** 기간 10단(3개월~10년) 그래프용 최근 점 수 — 10년 = 120개월 + 여유 */
+export const M2_LONG_HISTORY_POINTS = 121;
 
 const FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations";
 const FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv";
 const FRED_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
 const FETCH_TIMEOUT_MS = 12_000;
-const MONTHLY_API_LIMIT = 48;
+const MONTHLY_API_LIMIT = 132; // 10년(120개월) + YoY 기준 12개월 여유
 const WEEKLY_API_LIMIT = 60;
 /** 월간 관측일은 매달 1일 — 같은 달 베이스를 찾을 때 이보다 늦으면 다른 달로 본다 */
 const BASE_MAX_LAG_DAYS = 5;
@@ -52,6 +54,8 @@ export type M2MonthlySummary = {
   impulseBaseBn: number | null;
   impulseBaseDate: string | null;
   series: M2SeriesPoint[];
+  /** 기간 10단 그래프용 최근 10년 월간 관측(최대 121점) */
+  longSeries: M2SeriesPoint[];
   sparkline: number[];
 };
 
@@ -93,6 +97,8 @@ export type M2LiquidityPayload = {
   impulseBase: { date: string; valueBn: number } | null;
   /** 최근 24개월 — 오래된 것 → 최신 */
   series: M2SeriesPoint[];
+  /** 최근 최대 10년 월간 관측 — 기간 10단 그래프가 이걸 구간별로 잘라 쓴다 */
+  longSeries?: M2SeriesPoint[];
   /** `series` 값(조 달러)만 뽑은 배열 — 스파크라인용 */
   sparkline: number[];
   weekly: M2WeeklySummary;
@@ -186,7 +192,7 @@ export function findObservationOnOrBefore(
 /** M2SL 월간 관측 → 최신·MoM·YoY·3개월 연환산·최근 24점. 관측이 없으면 null. */
 export function summarizeM2Monthly(
   observations: readonly M2Observation[],
-  options: { points?: number } = {},
+  options: { points?: number; historyPoints?: number } = {},
 ): M2MonthlySummary | null {
   const sorted = observations
     .filter((row) => row && ISO_DATE_RE.test(row.date) && typeof row.value === "number" && Number.isFinite(row.value))
@@ -214,6 +220,11 @@ export function summarizeM2Monthly(
     date: row.date,
     valueTrillion: toTrillion(row.value),
   }));
+  const historyPoints = Math.max(points, options.historyPoints ?? M2_LONG_HISTORY_POINTS);
+  const longSeries = sorted.slice(-historyPoints).map((row) => ({
+    date: row.date,
+    valueTrillion: toTrillion(row.value),
+  }));
 
   return {
     latestBn: latest.value,
@@ -228,6 +239,7 @@ export function summarizeM2Monthly(
     impulseBaseBn: impulseBase?.value ?? null,
     impulseBaseDate: impulseBase?.date ?? null,
     series,
+    longSeries,
     sparkline: series.map((point) => point.valueTrillion),
   };
 }
@@ -311,6 +323,7 @@ export function emptyM2LiquidityPayload(error: string): M2LiquidityPayload {
     impulse3mAnnualizedPct: null,
     impulseBase: null,
     series: [],
+    longSeries: [],
     sparkline: [],
     weekly: emptyM2Weekly(error),
     sources: [
@@ -470,6 +483,7 @@ export async function fetchM2Liquidity(options: { fetchImpl?: typeof fetch } = {
         ? { date: summary.impulseBaseDate, valueBn: summary.impulseBaseBn }
         : null,
     series: summary?.series ?? [],
+    longSeries: summary?.longSeries ?? [],
     sparkline: summary?.sparkline ?? [],
     weekly,
     sources,

@@ -80,6 +80,11 @@ describe("M2 유동성 그래프", () => {
     expect(html).toContain("YoY +4.4%");
     expect(html).toContain("3개월 연환산 +5.2%");
     expect(html).toContain("2026-10");
+    // 공용 기간 10단 — 월간 계열이라 6시간~1개월은 잠그고 3개월부터 연다
+    expect(html).toContain('data-chart-timeframe-selector="monthly"');
+    expect(html).toMatch(/data-chart-timeframe="1M" data-enabled="0"[^>]*disabled=""/);
+    expect(html).toMatch(/data-chart-timeframe="3M" data-enabled="1"/);
+    expect(html).toContain('data-m2-timeframe="1Y"');
     expect(html).toContain("data-m2-chart");
     expect(html).toContain("data-m2-area");
     expect(html).toContain("data-m2-line");

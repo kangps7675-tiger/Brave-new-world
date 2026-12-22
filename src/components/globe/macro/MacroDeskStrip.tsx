@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMacroDeskFeed } from "@/components/globe/macro/useMacroDeskFeed";
+import { ChartTimeframeSelector } from "@/components/globe/charts/ChartTimeframeSelector";
+import {
+  DEFAULT_MACRO_TIMEFRAME,
+  chartTimeframeLabel,
+  slicePointsByTimeframeDate,
+  type ChartTimeframeKey,
+} from "@/lib/chartRanges";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -309,6 +316,22 @@ export function macroChartSeriesFor(indicator: MacroDeskIndicator): MacroChartSe
       break;
   }
   return built.filter((series): series is MacroChartSeries => series != null);
+}
+
+/** 차트 시리즈를 고른 기간으로 자른다 — 기준은 각 계열의 마지막 관측일 */
+export function sliceMacroChartSeries(
+  series: readonly MacroChartSeries[],
+  timeframe: ChartTimeframeKey,
+): MacroChartSeries[] {
+  return series.map((entry) => ({
+    ...entry,
+    points: slicePointsByTimeframeDate(entry.points, timeframe),
+  }));
+}
+
+/** 1년을 넘는 구간(3년·5년·10년)은 그 구간 이력을 따로 받아야 한다 */
+export function needsLongMacroHistory(timeframe: ChartTimeframeKey): boolean {
+  return timeframe === "3Y" || timeframe === "5Y" || timeframe === "10Y";
 }
 
 export function buildMacroChartGeometry(
@@ -658,6 +681,7 @@ export function MacroDeskChart({
   en,
   width,
   height,
+  timeframeLabel,
 }: {
   chartId: string;
   series: readonly MacroChartSeries[];
@@ -665,10 +689,13 @@ export function MacroDeskChart({
   /** 큰 창에서는 넓게 그린다 — 없으면 기본 크기(320×132) */
   width?: number;
   height?: number;
+  /** 고른 기간 표기(기본 1Y) — 접근성 라벨에 쓴다 */
+  timeframeLabel?: string;
 }) {
   const geo = buildMacroChartGeometry(series, width != null || height != null ? { width, height } : undefined);
   if (!geo) return null;
   const lastOf = (s: MacroChartSeries) => s.points[s.points.length - 1]?.value ?? null;
+  const tfName = timeframeLabel ?? (en ? "1Y" : "1년");
 
   return (
     <div className="mt-1" data-macro-desk-chart={chartId}>
@@ -676,7 +703,7 @@ export function MacroDeskChart({
         viewBox={`0 0 ${geo.width} ${geo.height}`}
         className="block h-auto w-full"
         role="img"
-        aria-label={en ? `${chartId} one-year chart` : `${chartId} 1년 추이 차트`}
+        aria-label={en ? `${chartId} ${tfName} chart` : `${chartId} ${tfName} 추이 차트`}
       >
         {geo.grid.map((line, index) => (
           <g key={`grid-${index}`}>
@@ -782,6 +809,119 @@ export function MacroDeskChart({
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+type MacroLongHistoryState =
+  | { status: "idle" }
+  | { status: "loading"; timeframe: ChartTimeframeKey }
+  | { status: "ready"; timeframe: ChartTimeframeKey; indicator: MacroDeskIndicator | null }
+  | { status: "failed"; timeframe: ChartTimeframeKey };
+
+/**
+ * 지표 차트 + 공용 기간 10단(6시간~10년).
+ *
+ * 지표의 계열은 일간·주간 발표라 6시간·1일은 잠그고 1주부터 연다. 1주~1년은 이미 받아 둔
+ * 1년 이력을 기간으로 잘라 그리고, 3년·5년·10년은 `/api/macro-desk?timeframe=…`으로 그 구간
+ * 이력을 따로 받는다. 못 받으면 값을 지어내지 않고 비워 둔다.
+ */
+export function MacroDeskChartPanel({
+  indicator,
+  en,
+  width,
+  height,
+}: {
+  indicator: MacroDeskIndicator;
+  en: boolean;
+  width?: number;
+  height?: number;
+}) {
+  const lang = en ? "en" : "ko";
+  const [timeframe, setTimeframe] = useState<ChartTimeframeKey>(DEFAULT_MACRO_TIMEFRAME);
+  const [longState, setLongState] = useState<MacroLongHistoryState>({ status: "idle" });
+  const wantsLong = needsLongMacroHistory(timeframe);
+
+  useEffect(() => {
+    if (!wantsLong) return;
+    let cancelled = false;
+    setLongState({ status: "loading", timeframe });
+    fetch(`/api/macro-desk?timeframe=${encodeURIComponent(timeframe)}`, { cache: "no-store" })
+      .then(async (res) => {
+        const payload = (await res.json()) as MacroDeskPayload;
+        if (cancelled) return;
+        if (!res.ok || !payload || typeof payload !== "object") {
+          setLongState({ status: "failed", timeframe });
+          return;
+        }
+        const found = Array.isArray(payload.indicators)
+          ? payload.indicators.find((item) => item.id === indicator.id) ?? null
+          : null;
+        setLongState({ status: "ready", timeframe, indicator: found });
+      })
+      .catch(() => {
+        if (!cancelled) setLongState({ status: "failed", timeframe });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsLong, timeframe, indicator.id]);
+
+  const tfLabel = chartTimeframeLabel(timeframe, lang);
+  const longMatches = longState.status !== "idle" && longState.timeframe === timeframe;
+  const loadingLong = wantsLong && (!longMatches || longState.status === "loading");
+  const failedLong = wantsLong && longMatches && (longState.status === "failed" || (longState.status === "ready" && longState.indicator == null));
+
+  const sourceIndicator = !wantsLong
+    ? indicator
+    : longMatches && longState.status === "ready"
+      ? longState.indicator
+      : null;
+  const shownSeries = sourceIndicator ? sliceMacroChartSeries(macroChartSeriesFor(sourceIndicator), timeframe) : [];
+  const usableSeries = shownSeries.filter((entry) => entry.points.length >= 2);
+
+  return (
+    <div data-macro-desk-chart-panel={indicator.id} data-macro-desk-chart-tf={timeframe}>
+      <div className="flex items-baseline justify-between gap-2 border-b border-cv-termLine/20 pb-0.5">
+        <span className={DESK_LABEL}>{en ? `${tfLabel} trend` : `${tfLabel} 추이`}</span>
+        <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
+          {usableSeries.length}
+          {en ? " series" : "개 계열"}
+        </span>
+      </div>
+      <ChartTimeframeSelector
+        cadence="daily"
+        value={timeframe}
+        onChange={setTimeframe}
+        lang={lang}
+        className="mt-1"
+      />
+      {loadingLong ? (
+        <p className="mt-1 text-micro text-cv-termMuted" data-macro-desk-chart-loading>
+          {en ? `Loading ${tfLabel} history…` : `${tfLabel} 이력을 불러오는 중…`}
+        </p>
+      ) : failedLong ? (
+        <p className="mt-1 text-micro leading-snug text-cv-termMuted" data-macro-desk-chart-missing>
+          {en
+            ? `Could not load ${tfLabel} history — left blank.`
+            : `${tfLabel} 이력을 불러오지 못했습니다 — 비워 둡니다.`}
+        </p>
+      ) : usableSeries.length === 0 ? (
+        <p className="mt-1 text-micro leading-snug text-cv-termMuted" data-macro-desk-chart-missing>
+          {en
+            ? `Fewer than 2 points in the ${tfLabel} window — left blank.`
+            : `${tfLabel} 구간에 점이 2개 미만입니다 — 비워 둡니다.`}
+        </p>
+      ) : (
+        <MacroDeskChart
+          chartId={indicator.id}
+          series={shownSeries}
+          en={en}
+          width={width}
+          height={height}
+          timeframeLabel={tfLabel}
+        />
+      )}
     </div>
   );
 }
@@ -893,14 +1033,7 @@ export function IndicatorDetail({
   const chartBlock =
     chartSeries.length > 0 ? (
       <div data-macro-desk-chart-block={indicator.id}>
-        <div className="flex items-baseline justify-between gap-2 border-b border-cv-termLine/20 pb-0.5">
-          <span className={DESK_LABEL}>{en ? "1Y trend" : "1년 추이"}</span>
-          <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
-            {chartSeries.length}
-            {en ? " series" : "개 계열"}
-          </span>
-        </div>
-        <MacroDeskChart chartId={indicator.id} series={chartSeries} en={en} width={chartWidth} height={chartHeight} />
+        <MacroDeskChartPanel indicator={indicator} en={en} width={chartWidth} height={chartHeight} />
       </div>
     ) : null;
 
