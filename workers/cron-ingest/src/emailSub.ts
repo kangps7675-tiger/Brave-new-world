@@ -21,6 +21,7 @@ import {
   EMAIL_LANGS,
   LANG_NATIVE,
   detectEmailGeo,
+  editionLabel,
   langOptionLabel,
   normalizeEmailLang,
   resolveBriefEdition,
@@ -123,6 +124,90 @@ function langOf(raw: unknown): DigestLang {
 async function emailKey(email: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+
+/** 이메일 구독 tier — 지금은 'earlybird'(베타 얼리버드 예약) 하나만 쓴다. 모르는 문자열은 없는 것으로 본다. */
+export function normalizeSubscriberTier(raw: unknown): "earlybird" | null {
+  return typeof raw === "string" && raw.trim().toLowerCase() === "earlybird" ? "earlybird" : null;
+}
+
+type EarlyBirdClaim = "claimed" | "already" | "absent" | "unavailable";
+
+/**
+ * 기존 구독 행에 얼리버드 예약 표를 붙인다 — 처음 예약일 때만 changed > 0 이다.
+ * 새 주소는 아직 행이 없어 "absent"로 오고, INSERT로 행이 생긴 뒤에 한 번 더 부른다.
+ * 0068 이전 DB(칸 없음)에서는 "unavailable"로 돌려주고 구독 흐름은 그대로 간다.
+ */
+async function claimEarlyBird(env: IngestEnv, email: string, nowIso: string): Promise<EarlyBirdClaim> {
+  try {
+    const res = await env.DB.prepare(
+      `UPDATE email_subscribers
+       SET tier = 'earlybird', earlybird_reserved_at = ?1
+       WHERE email = ?2
+         AND (tier IS NULL OR tier != 'earlybird' OR earlybird_reserved_at IS NULL)`,
+    )
+      .bind(nowIso, email)
+      .run();
+    if ((((res.meta as { changes?: number } | undefined)?.changes) ?? 0) > 0) return "claimed";
+    const row = await env.DB.prepare(`SELECT 1 AS x FROM email_subscribers WHERE email = ?1`)
+      .bind(email)
+      .first<{ x: number }>();
+    return row ? "already" : "absent";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/**
+ * 얼리버드 예약이 처음 들어왔을 때 운영자에게 한 통 보낸다.
+ * 받는 주소(EARLYBIRD_NOTIFY_EMAIL)가 없거나 발송이 실패해도 예약·확인 메일 흐름은 건드리지 않는다.
+ */
+async function notifyEarlyBirdReservation(
+  env: IngestEnv,
+  info: { email: string; lang: EmailLang; country?: string | null; edition?: BriefEdition; now: number },
+): Promise<"sent" | "skipped" | "failed"> {
+  const to = env.EARLYBIRD_NOTIFY_EMAIL?.trim();
+  if (!to) {
+    console.warn("[earlybird] EARLYBIRD_NOTIFY_EMAIL is not set; operator notification skipped");
+    return "skipped";
+  }
+  const utc = new Date(info.now).toISOString();
+  const kst = `${new Date(info.now + 9 * 3_600_000).toISOString().slice(0, 19).replace("T", " ")} KST`;
+  const country = info.country?.trim() || "미확인";
+  const edition = info.edition ? editionLabel(info.edition, info.lang) : "미확인";
+  const text = [
+    "베타 얼리버드(첫 2개월 $29/월 → 이후 $49/월) 예약이 들어왔습니다.",
+    "",
+    `예약 주소: ${info.email}`,
+    `언어: ${info.lang}`,
+    `국가: ${country}`,
+    `판: ${edition}`,
+    `시각: ${kst} (${utc})`,
+  ].join("\n");
+  const html =
+    `<div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.6">` +
+    `<p style="margin:0 0 10px"><strong>베타 얼리버드 예약</strong></p>` +
+    `<table cellpadding="4" cellspacing="0" style="border-collapse:collapse">` +
+    `<tr><td style="color:#6b7280">예약 주소</td><td>${escapeHtml(info.email)}</td></tr>` +
+    `<tr><td style="color:#6b7280">언어</td><td>${escapeHtml(info.lang)}</td></tr>` +
+    `<tr><td style="color:#6b7280">국가</td><td>${escapeHtml(country)}</td></tr>` +
+    `<tr><td style="color:#6b7280">판</td><td>${escapeHtml(edition)}</td></tr>` +
+    `<tr><td style="color:#6b7280">시각</td><td>${escapeHtml(kst)} (${escapeHtml(utc)})</td></tr>` +
+    `</table>` +
+    `<p style="margin:10px 0 0;color:#6b7280">첫 2개월 $29/월 · 이후 $49/월</p>` +
+    `</div>`;
+  const sent = await sendMail(env, {
+    to,
+    subject: `[VerdictGlobe] 얼리버드 예약 — ${info.email}`,
+    text,
+    html,
+    idempotencyKey: `earlybird-notify-${await emailKey(info.email)}`,
+  });
+  if (!sent.ok) {
+    console.warn(`[earlybird] operator notification failed: ${sent.error ?? "unknown"}`);
+    return "failed";
+  }
+  return "sent";
 }
 
 /**
@@ -235,6 +320,8 @@ export async function subscribeEmail(
     /** false + deepReport: true 면 심층 보고서만 신청한다(모닝 브리핑은 켜지 않는다) */
     daily?: boolean;
     deepCategories?: unknown;
+    /** "earlybird" — 베타 얼리버드 예약. 모르는 값은 없는 것으로 본다 */
+    tier?: unknown;
   },
   request: Request,
 ): Promise<{ status: number; body: { ok: boolean; error?: string; edition?: string } }> {
@@ -263,6 +350,30 @@ export async function subscribeEmail(
   const deep = input.deepReport === true;
   const deepCats = serializeDeepCategories(input.deepCategories);
   const cooldown = new Date(now - CONFIRM_COOLDOWN_MS).toISOString();
+
+  // 베타 얼리버드 예약 — 확인 메일 흐름은 그대로 두고 표(tier·earlybird_reserved_at)만 붙인다.
+  // 이미 있는 주소는 첫 예약일 때 한 번만 운영자에게 알린다. 새 주소는 INSERT로 행이 생긴 뒤 같은 함수가 맡는다.
+  const earlybird = normalizeSubscriberTier(input.tier) === "earlybird";
+  let earlybirdClaimed = false;
+  let earlybirdUnavailable = false;
+  const applyEarlyBird = async (): Promise<void> => {
+    if (!earlybird || earlybirdClaimed || earlybirdUnavailable) return;
+    const claim = await claimEarlyBird(env, email, nowIso);
+    if (claim === "unavailable") {
+      earlybirdUnavailable = true;
+      return;
+    }
+    if (claim !== "claimed") return;
+    earlybirdClaimed = true;
+    await notifyEarlyBirdReservation(env, {
+      email,
+      lang: geo.lang,
+      country: geo.country,
+      edition: geo.edition,
+      now,
+    });
+  };
+  await applyEarlyBird();
 
   // 이미 있는 주소가 심층 보고서를 신청하면(처음이든 다시든) 그 주소 주인이 맞는지 확인 메일을 한 번 더 보낸다.
   // 폼에 남의 주소를 적어 몰래 신청하거나 분야를 바꾸는 것을 막으려는 것이다.
@@ -345,6 +456,9 @@ export async function subscribeEmail(
     .run();
   const changed = (res.meta as { changes?: number } | undefined)?.changes ?? 0;
   if (changed === 0) return { status: 200, body: { ok: true, edition: geo.edition } };
+
+  // 새 주소는 이제 행이 생겼다 — 얼리버드 예약이면 표를 붙이고 운영자에게 한 통 보낸다
+  await applyEarlyBird();
 
   // 확인 메일은 두 언어로만 있다 — 한국어 판만 한국어, 나머지(번역 대상 포함)는 영어로 보낸다
   const mail = buildConfirmMail(
@@ -891,6 +1005,7 @@ export async function handleEmailRequest(
         deepReport?: unknown;
         daily?: unknown;
         deepCategories?: unknown;
+        tier?: unknown;
       };
       const result = await subscribeEmail(
         env,
@@ -904,6 +1019,7 @@ export async function handleEmailRequest(
           deepReport: body.deepReport === true,
           daily: body.daily === false ? false : undefined,
           deepCategories: body.deepCategories,
+          tier: body.tier,
         },
         request,
       );
