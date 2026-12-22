@@ -5,6 +5,8 @@
  * 함명·함번·함급·소속 국가·상태·확인 해역(모항 기준)·기준 시각·근거 출처를 모두 보여 준다.
  */
 import type { UsCarrier } from "@/data/usCarriers";
+import { US_CARRIER_STATUS_COLORS } from "@/data/usCarriers";
+import { carrierStatusLabel } from "@/lib/hoverLabels";
 import {
   FOREIGN_CARRIER_CLASS_KIND_LABELS,
   FOREIGN_CARRIER_LOCATION_BADGE,
@@ -56,5 +58,47 @@ export function buildForeignCarrierHoverCard(
     body: en
       ? "Reference snapshot from official statements or the home port. Not live tracking."
       : "공개 발표·모항 기준 스냅샷입니다. 실시간 위치 추적이 아닙니다.",
+  };
+}
+
+/**
+ * 미국 항모 호버 카드 — `buildForeignCarrierHoverCard`와 같은 행 모양.
+ * 기존 `buildHoverCard`의 static 카드는 그대로 두고(회귀 방지), 호버 레이어의
+ * 「심층 OSINT 보고서」 CTA를 붙이는 카드만 이 모양을 쓴다.
+ */
+export function buildUsCarrierHoverCard(
+  carrier: UsCarrier,
+  lang: LabelLanguage,
+): ForeignCarrierHoverCard | null {
+  if (carrier.foreign) return null;
+  const en = lang === "en";
+  const liveAis = /^AIS/i.test(carrier.location);
+  const asOf = carrier.asOf ? carrier.asOf.slice(0, 10) : null;
+  return {
+    kind: "carrier",
+    title: carrier.name,
+    badge: en ? "US Navy carrier" : "미 해군 항모",
+    rows: [
+      { label: en ? "Hull no." : "함번", value: carrier.hull },
+      { label: en ? "Status" : "상태", value: carrierStatusLabel(carrier.status, lang) },
+      { label: en ? "Air wing" : "항공단", value: carrier.airwing },
+      { label: en ? "Location" : "확인 해역", value: carrier.location },
+      {
+        label: en ? "As of" : "기준 시각",
+        value: asOf ?? (en ? "Unconfirmed" : "미확인"),
+      },
+    ],
+    hint: liveAis
+      ? en
+        ? "Live AIS position (auto-matched)"
+        : "AIS 실시간 위치(자동 매칭)"
+      : en
+        ? "Published snapshot · not live tracking"
+        : "공개 스냅샷 · 실시간 추적 아님",
+    sourceUrl: carrier.evidenceUrl,
+    accent: US_CARRIER_STATUS_COLORS[carrier.status],
+    body: en
+      ? "Reference snapshot. Not live tracking."
+      : "공개 스냅샷입니다. 실시간 위치 추적이 아닙니다.",
   };
 }

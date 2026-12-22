@@ -87,6 +87,8 @@ export function createUsCarrierBadge(
   handlers: {
     onHover: (carrier: UsCarrier | null) => void;
     onClick: (carrier: UsCarrier) => void;
+    /** 마커의 [심층 OSINT ↗] CTA — 있으면 호버 시 마커 아래에 버튼을 단다 */
+    onOpenDossier?: (carrier: UsCarrier) => void;
   },
   options?: { labelOffsetY?: number; lang?: "ko" | "en" },
 ): HTMLElement {
@@ -229,17 +231,64 @@ export function createUsCarrierBadge(
    */
   const offsetRow = document.createElement("span");
   offsetRow.style.display = "block";
+  offsetRow.style.position = "relative";
   offsetRow.style.transform = `translateY(${stackOffsetY}px)`;
   offsetRow.append(inner);
+
+  /*
+   * [심층 OSINT 보고서 ↗] CTA — 평소엔 숨기고 마커에 호버·포커스할 때만 보인다.
+   * (CSS: globals.css 의 .carrier-osint-cta). 부모가 pointer-events none 이어도 버튼은 받는다.
+   */
+  if (handlers.onOpenDossier) {
+    const cta = document.createElement("button");
+    cta.type = "button";
+    cta.className = "carrier-osint-cta";
+    cta.dataset.carrierOsintCta = carrier.id;
+    cta.textContent = en ? "OSINT ↗" : "심층 OSINT ↗";
+    cta.setAttribute(
+      "aria-label",
+      en ? `Open in-depth OSINT dossier: ${displayName}` : `${displayName} 심층 OSINT 보고서 열기`,
+    );
+    cta.addEventListener("click", (event) => {
+      event.stopPropagation();
+      handlers.onOpenDossier?.(carrier);
+      handlers.onHover(null);
+    });
+    offsetRow.append(cta);
+  }
   outer.append(offsetRow);
 
+  /**
+   * 호버 카드로 포인터를 옮길 수 있게 약간 늦게 숨긴다.
+   * 카드(HoverCardLayer 의 [data-carrier-hover-card]) 위에 포인터가 있으면 숨기지 않는다.
+   * 테스트의 가짜 DOM( window·querySelector 없음)에서는 예전처럼 바로 숨긴다.
+   */
+  let hideTimer: number | null = null;
+  const cancelHide = () => {
+    if (hideTimer != null && typeof window !== "undefined") {
+      window.clearTimeout(hideTimer);
+    }
+    hideTimer = null;
+  };
   inner.addEventListener("mouseenter", () => {
+    cancelHide();
     inner.style.transform = "scale(1.08)";
     handlers.onHover(carrier);
   });
   inner.addEventListener("mouseleave", () => {
     inner.style.transform = "scale(1)";
-    handlers.onHover(null);
+    cancelHide();
+    const canBridge = typeof window !== "undefined" && typeof document.querySelector === "function";
+    if (!canBridge) {
+      handlers.onHover(null);
+      return;
+    }
+    hideTimer = window.setTimeout(() => {
+      hideTimer = null;
+      const card = document.querySelector("[data-carrier-hover-card]");
+      if (card && card.matches(":hover")) return;
+      handlers.onHover(null);
+    }, 180);
   });
   inner.addEventListener("click", (event) => {
     event.stopPropagation();
