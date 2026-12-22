@@ -95,9 +95,10 @@ describe("ReefWatch upstream failures", () => {
     const fetchMock = vi.fn().mockReturnValue(pending);
     vi.stubGlobal("fetch", fetchMock);
     try {
-      const { GET, COLD_WAIT_MS } = await import("./route");
+      const { GET } = await import("./route");
+      const { REEFWATCH_COLD_WAIT_MS } = await import("@/lib/reefWatch");
       const responsePromise = GET(new Request("http://localhost/api/reefwatch"));
-      await vi.advanceTimersByTimeAsync(COLD_WAIT_MS + 10);
+      await vi.advanceTimersByTimeAsync(REEFWATCH_COLD_WAIT_MS + 10);
       const response = await responsePromise;
       const payload = await response.json();
       expect(response.status).toBe(200);

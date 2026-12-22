@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GET, isSyncStatusRunning, RUN_STATUS_MAX_AGE_MS } from "./route";
+import { isSyncStatusRunning, RUN_STATUS_MAX_AGE_MS } from "@/lib/dataSyncStatus";
+import { GET } from "./route";
 
 /**
  * 커밋된 public/data/sync-status.json 은 `running: true` 인 채로 몇 달 전 값이다.

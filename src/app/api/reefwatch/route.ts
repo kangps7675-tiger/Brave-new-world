@@ -8,6 +8,8 @@ import { reservePaidApiCall } from "@/lib/paidApiGuard";
 import { coolingDown, describeCooldown, noteUpstreamFailure, noteUpstreamSuccess } from "@/lib/upstreamCooldown";
 import {
   SCS_BBOX,
+  REEFWATCH_COLD_WAIT_MS,
+  REEFWATCH_FETCH_TIMEOUT_MS,
   buildReefWatchPayload,
   demoReefWatchPayload,
   normalizeReefWatchFeatures,
@@ -26,13 +28,8 @@ const STALE_TTL_MS = 30 * 60_000;
 const OPENSKY_KEY = "opensky-network.org";
 /** Soft cache — stay polite under OpenSky free-tier limits */
 const CACHE_TTL_MS = 90_000;
-export const FETCH_TIMEOUT_MS = 12_000;
-/**
- * 콜드 캐시에서 상류(OpenSky)를 동기로 기다리는 최대 시간.
- * OpenSky가 12초를 꽉 채우면 예전에는 응답도 12.44초가 걸렸다 — 이 시간만 기다리고
- * 정적 features 로 먼저 응답한 뒤, 상류 갱신은 공유 약속이 계속 이어 간다(다음 요청은 캐시).
- */
-export const COLD_WAIT_MS = 3_000;
+const FETCH_TIMEOUT_MS = REEFWATCH_FETCH_TIMEOUT_MS;
+const COLD_WAIT_MS = REEFWATCH_COLD_WAIT_MS;
 
 type CacheEntry = {
   at: number;
