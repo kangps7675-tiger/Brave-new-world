@@ -21,7 +21,6 @@ import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { KalshiMarket } from "@/lib/kalshi/types";
 
 const NOW = Date.parse("2026-12-22T10:00:00Z");
-const DAY = 24 * 60 * 60 * 1000;
 
 function news(id: string, title: string, hoursAgo: number): NewsStreamItem {
   return {
