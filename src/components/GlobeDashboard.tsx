@@ -7782,6 +7782,7 @@ export function GlobeDashboard({
         macroBriefingOpen={macroBriefingOpen}
         onToggleMacroBriefing={onToggleMacroBriefingStable}
         ultraLite={ultraLite}
+        onUltraLiteToggle={handleUltraLiteToggle}
       />
       ) : null}
 

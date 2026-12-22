@@ -990,11 +990,12 @@ describe("SecFinancialsPanelView — 최근 24~72h 동시간대 확인된 단서
     expect(failed).toContain("기업 보도 조회 실패 — 미확인");
   });
 
-  it("Ultra-Lite 모드에서는 추가 조회분(보도·공식 피드)을 빼고 이미 받은 SEC 공시만 보여 준다", () => {
+  it("라이트 모드(저사양)에서는 추가 조회분(보도·공식 피드)을 빼고 이미 받은 SEC 공시만 보여 준다", () => {
     const html = renderClues({ clueUltraLite: true });
     expect(html).toContain("data-stock-window-clues");
     expect(html).toContain("data-stock-window-clues-lite");
-    expect(html).toContain("Ultra-Lite");
+    expect(html).toContain("라이트 모드");
+    expect(html).not.toContain("Ultra-Lite");
     // SEC 8-K·Form 4·연방관보 정책 문서는 남고, 보도·DoD 공식 원문은 빠진다
     expect(html).toMatch(/data-stock-clue-badge[^>]*>8-K</);
     expect(html).toContain("data-stock-clue-kind=\"insider\"");

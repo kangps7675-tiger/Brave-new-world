@@ -16,6 +16,7 @@ import { TopMenuDropdown } from "@/components/TopMenuDropdown";
 import { FlashIcon, IndexIcon, MarketIcon, OrgIcon, ReportIcon, RouteIcon } from "@/components/globe/dockIcons";
 import { EspionageIcon, WarHistoryIcon, CrinkWatchIcon, TrackIcon } from "@/components/globe/dockIcons";
 import { LeftIconDock, type LeftDockItem } from "@/components/globe/LeftIconDock";
+import { LiteModeChip } from "@/components/globe/LiteModeChip";
 import { WarHistoryAnalogModal } from "@/components/globe/WarHistoryAnalogModal";
 import { LeadTimeTrackRecordModal } from "@/components/globe/LeadTimeTrackRecordModal";
 import { EspionageModal } from "@/components/globe/espionage/EspionageModal";
@@ -157,6 +158,11 @@ export interface DashboardTopChromeProps {
   /** 저사양(ultra-lite) 모드 — 예측시장 칸의 시장 Flash 깜빡임을 정지 점으로 바꾼다 */
   ultraLite?: boolean;
   /**
+   * 라이트 모드(저사양) 원클릭 토글 — GlobeDashboard `handleUltraLiteToggle` 그대로.
+   * 넓은 화면은 상단 바 오른쪽 칩, 좁은 화면(compact)은 ☰ 메뉴 안 항목이다.
+   */
+  onUltraLiteToggle?: (on: boolean) => void;
+  /**
    * 인류 전쟁사 패턴 창이 지금 사안으로 TOP 3를 고를 때 쓰는 글 — 최근 속보 제목을 합친 것.
    * 없으면 검색어·신호 칩으로 고르거나 아카이브 기본 3건을 보여 준다.
    */
@@ -239,6 +245,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
   predictionMarketOpen = false,
   onOpenPredictionMarket,
   ultraLite = false,
+  onUltraLiteToggle,
   warHistoryContext = null,
 }: DashboardTopChromeProps) {
   /**
@@ -605,6 +612,17 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
                       <span>{en ? "Lead-time track record" : "선행 적중 기록"}</span>
                     </button>
 
+                    {/* 라이트 모드(저사양) — 좁은 화면(compact)에서는 상단 툴바 대신 이 메뉴 항목이 입구다 */}
+                    {onUltraLiteToggle ? (
+                      <LiteModeChip
+                        lang={labelLanguage}
+                        on={ultraLite}
+                        onToggle={onUltraLiteToggle}
+                        variant="menu"
+                        onAfterToggle={closeMenu}
+                      />
+                    ) : null}
+
                     {/* 오늘 한눈에 — 도구 줄의 단추를 메뉴 항목으로 */}
                     {showBriefing ? (
                       <button
@@ -724,6 +742,14 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
               />
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {/* 라이트 모드(저사양) 상시 칩 — 버벅이면 여기서 바로 켜고 끈다. 좁은 화면은 ☰ 메뉴 안에 있다 */}
+              {!isCompactUi && onUltraLiteToggle ? (
+                <LiteModeChip
+                  lang={labelLanguage}
+                  on={ultraLite}
+                  onToggle={onUltraLiteToggle}
+                />
+              ) : null}
               {/*
                * 예측시장 전체 창·급변 카드의 훅(PolymarketNavChip). 독이 보이는 데스크톱에서는 단추 없이
                * (headless) 숨은 자리에 마운트해 두고 보드 안 「전체 창」이 연다. 독이 숨는
