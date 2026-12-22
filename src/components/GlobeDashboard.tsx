@@ -8526,6 +8526,9 @@ export function GlobeDashboard({
             posts={telegramAlerts}
             front={liveuaControlGeoJson}
             onGoToLocation={dossierGoToLocationStable}
+            ukmtoIncidents={ukmtoIncidents}
+            ukmtoStatus={ukmtoStatus}
+            onOpenUkmtoBrief={openUkmtoBrief}
           />
         ) : null}
 

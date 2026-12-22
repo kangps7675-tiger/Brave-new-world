@@ -1,0 +1,253 @@
+/**
+ * 시그널 데스크 UKMTO 탭 — 상선 피습·나포·의심활동 공식 경보(`/api/ukmto`).
+ *
+ * - 지구본(`GlobeDashboard`)이 이미 받아 둔 UKMTO 목록이 있으면 그대로 prop으로 받아 쓴다(중복 폴링 없음).
+ * - 없을 때(레이어 꺼짐·폰)만 이 파일의 `loadUkmtoDeskIncidents()`로 가볍게 한 번 조회한다.
+ *   `/api/ukmto`가 `s-maxage=45`라 같은 45초 동안은 기억한 응답을 되쓴다.
+ * - 행 표시에 필요한 라벨(사건 유형 한글명·해역명)은 기존 `ukmtoHatch` 유틸을 그대로 재사용한다.
+ *   (`Gulf of 오만` 같은 반한글 깨짐이 여기서 새로 생기지 않게)
+ */
+
+import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
+import { localizeUkmtoIncidentType, localizeUkmtoPlaceText } from "@/lib/ukmtoHatch";
+import { realVesselName } from "@/lib/incidentStack/shipText";
+
+export const UKMTO_DESK_GUIDE = {
+  ko: "UKMTO 상선 피습·나포·의심활동 (공식 경보)",
+  en: "UKMTO merchant vessel attacks, seizures & suspicious activity",
+} as const;
+
+export const UKMTO_DESK_EMPTY = {
+  ko: "현재 집계된 UKMTO 선박 피격·경보가 없습니다.",
+  en: "No UKMTO vessel attacks or alerts are currently collected.",
+} as const;
+
+export const UKMTO_DESK_ERROR = {
+  ko: "UKMTO 경보를 불러오지 못했습니다. 잠시 후 다시 확인하세요.",
+  en: "Could not load UKMTO alerts. Check again shortly.",
+} as const;
+
+/** 「전체」 탭 맨 위에 먼저 보여 줄 UKMTO 최신 건수 */
+export const UKMTO_ALL_TOP_LIMIT = 3;
+
+/** 신호색 — 공격·피격 #ef4444 / 의심·접근 #f59e0b / 권고·기타 #38bdf8 */
+export type UkmtoDeskTone = "attack" | "warn" | "info";
+
+export const UKMTO_DESK_TONE: Record<UkmtoDeskTone, { color: string; border: string; bg: string; ko: string; en: string }> = {
+  attack: { color: "#ef4444", border: "rgba(239,68,68,0.6)", bg: "rgba(239,68,68,0.12)", ko: "공격·피격", en: "Attack" },
+  warn: { color: "#f59e0b", border: "rgba(245,158,11,0.55)", bg: "rgba(245,158,11,0.12)", ko: "의심·접근", en: "Suspicious" },
+  info: { color: "#38bdf8", border: "rgba(56,189,248,0.55)", bg: "rgba(56,189,248,0.10)", ko: "권고·기타", en: "Advisory" },
+};
+
+const ATTACK_TYPES = new Set([
+  "Attack",
+  "Hijack",
+  "Boarding",
+  "Attempted Boarding",
+  "Fired Upon",
+  "Kidnap",
+  "Piracy",
+  "Robbery",
+  "Theft",
+  "Sea Robbery",
+]);
+const WARN_TYPES = new Set(["Suspicious Activity", "Approach"]);
+
+export function ukmtoDeskTone(typeName: string | null | undefined): UkmtoDeskTone {
+  const t = (typeName ?? "").trim().replace(/\s+/g, " ");
+  if (!t) return "info";
+  if (ATTACK_TYPES.has(t)) return "attack";
+  if (WARN_TYPES.has(t)) return "warn";
+  if (/attack|hijack|boarding|fired|kidnap|piracy|robbery|theft/i.test(t)) return "attack";
+  if (/suspicious|approach/i.test(t)) return "warn";
+  return "info";
+}
+
+const VESSEL_TYPE_KO: Record<string, string> = {
+  tanker: "유조선",
+  cargo: "화물선",
+  "container ship": "컨테이너선",
+  container: "컨테이너선",
+  "bulk carrier": "벌크선",
+  bulk: "벌크선",
+  merchant: "상선",
+  "lng tanker": "LNG 운반선",
+  fishing: "어선",
+  yacht: "요트",
+  tug: "예인선",
+};
+
+export function localizeUkmtoVesselType(typeName: string | null | undefined, lang: "ko" | "en"): string | null {
+  const raw = typeName?.trim();
+  if (!raw) return null;
+  if (lang === "en") return raw;
+  return VESSEL_TYPE_KO[raw.toLowerCase()] ?? raw;
+}
+
+/**
+ * UKMTO가 적은 UTC 시각을 epoch ms로.
+ * - `2026-12-19` 같은 날짜만 있으면 UTC 자정으로 본다.
+ * - 시간이 있는데 시간대 표기가 없으면 원천 표기(UTC)대로 `Z`를 붙인다 — 기기 시간대(KST)로 9시간 밀리지 않게.
+ */
+export function parseUkmtoUtcMs(raw: string | null | undefined): number | null {
+  const s = raw?.trim();
+  if (!s) return null;
+  let iso = s;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) iso = `${s}T00:00:00Z`;
+  else if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(s) && !/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(s)) {
+    iso = `${s.replace(" ", "T")}Z`;
+  }
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** 발생 시각(UTC) — 없으면 발표·최초 포착 시각으로 대신한다 */
+export function ukmtoDeskAtMs(incident: UkmtoIncidentPoint): number | null {
+  return (
+    parseUkmtoUtcMs(incident.utcDateOfIncident) ??
+    parseUkmtoUtcMs(incident.utcDateCreated) ??
+    parseUkmtoUtcMs(incident.firstSeenAt)
+  );
+}
+
+/** 최신 사건 순(`utcDateOfIncident` desc). 발생 시각이 없는 건은 뒤로 보낸다. */
+export function sortUkmtoForDesk(incidents: readonly UkmtoIncidentPoint[]): UkmtoIncidentPoint[] {
+  const msOf = (i: UkmtoIncidentPoint) => parseUkmtoUtcMs(i.utcDateOfIncident) ?? -Infinity;
+  return incidents
+    .filter((i): i is UkmtoIncidentPoint => Boolean(i) && typeof i.id === "string")
+    .slice()
+    .sort((a, b) => {
+      const am = msOf(a);
+      const bm = msOf(b);
+      if (am !== bm) {
+        if (am === -Infinity) return 1;
+        if (bm === -Infinity) return -1;
+        return bm - am;
+      }
+      const at = ukmtoDeskAtMs(a) ?? -Infinity;
+      const bt = ukmtoDeskAtMs(b) ?? -Infinity;
+      if (at !== bt) {
+        if (at === -Infinity) return 1;
+        if (bt === -Infinity) return -1;
+        return bt - at;
+      }
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+}
+
+export type UkmtoDeskRow = {
+  id: string;
+  incident: UkmtoIncidentPoint;
+  /** 발생 시각(UTC) epoch ms — 없으면 null */
+  at: number | null;
+  tone: UkmtoDeskTone;
+  typeLabel: string;
+  placeLabel: string;
+  title: string;
+  vesselLabel: string | null;
+  incidentNo: string | null;
+  detail: string | null;
+  /** 지도에 찍을 수 있는 좌표 — `pinHidden`이면 null */
+  coords: { lat: number; lng: number } | null;
+  /** 원천이 육지에 잘못 찍어 해상 좌표를 복원한 건 */
+  coordRepaired: boolean;
+};
+
+export function buildUkmtoDeskRow(incident: UkmtoIncidentPoint, lang: "ko" | "en"): UkmtoDeskRow {
+  const placeRaw = incident.place?.trim() || incident.region?.trim() || "";
+  const placeLabel = localizeUkmtoPlaceText(placeRaw, lang) || (lang === "en" ? "Reported location" : "보고 위치");
+  const typeLabel = localizeUkmtoIncidentType(incident.incidentTypeName, lang);
+  const title = lang === "en" ? `${typeLabel} · ${placeLabel}` : `${placeLabel} ${typeLabel}`;
+
+  const vesselType = localizeUkmtoVesselType(incident.vesselType, lang);
+  const vesselName = realVesselName(incident.vesselName);
+  const vesselLabel = [vesselType, vesselName].filter((v): v is string => Boolean(v)).join(" · ") || null;
+
+  const n = incident.incidentNumber;
+  const incidentNo = typeof n === "number" && Number.isFinite(n) ? String(n) : null;
+  const detail = incident.detail?.trim() || null;
+
+  const finiteCoords = Number.isFinite(incident.lat) && Number.isFinite(incident.lng);
+  const coords = !incident.pinHidden && finiteCoords ? { lat: incident.lat, lng: incident.lng } : null;
+
+  return {
+    id: incident.id,
+    incident,
+    at: ukmtoDeskAtMs(incident),
+    tone: ukmtoDeskTone(incident.incidentTypeName),
+    typeLabel,
+    placeLabel,
+    title,
+    vesselLabel,
+    incidentNo,
+    detail,
+    coords,
+    coordRepaired: incident.coordRepaired === true,
+  };
+}
+
+/** UKMTO 탭에 그릴 행 전체 — 최신순 + 한/영 라벨 */
+export function buildUkmtoDeskRows(incidents: readonly UkmtoIncidentPoint[], lang: "ko" | "en"): UkmtoDeskRow[] {
+  return sortUkmtoForDesk(incidents).map((incident) => buildUkmtoDeskRow(incident, lang));
+}
+
+export type UkmtoDeskOpenHandlers = {
+  onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
+  onFlyToCoords?: (lat: number, lng: number) => void;
+};
+
+/**
+ * UKMTO 행 클릭.
+ *  - `pinHidden`이거나 좌표가 없으면 아무것도 하지 않는다(엉뚱한 곳으로 날아가지 않게).
+ *  - 기존 해상 경보 브리프가 있으면 그쪽이 지구본 비행까지 맡는다 — onFlyToCoords를 또 부르지 않는다(비행 중복 방지).
+ *  - 브리프가 없으면 좌표로만 날아간다.
+ */
+export function openUkmtoDeskRow(row: UkmtoDeskRow, handlers: UkmtoDeskOpenHandlers): boolean {
+  if (!row.coords) return false;
+  if (handlers.onOpenUkmtoBrief) {
+    handlers.onOpenUkmtoBrief(row.incident);
+    return true;
+  }
+  if (handlers.onFlyToCoords) {
+    handlers.onFlyToCoords(row.coords.lat, row.coords.lng);
+    return true;
+  }
+  return false;
+}
+
+/* ── 가벼운 단발 조회(폴백) ─────────────────────────────────────────────
+ * 지구본이 이미 받아 둔 목록이 있으면 쓰지 않는다. 레이어가 꺼져 있거나 폰일 때만 탭을 열 때 한 번.
+ * 응답(또는 실패)을 45초 기억하고, 진행 중 요청은 하나로 합친다. */
+
+const UKMTO_DESK_URL = "/api/ukmto?limit=60";
+const UKMTO_DESK_TTL_MS = 45_000;
+
+let deskCache: { at: number; value: UkmtoIncidentPoint[] | null } | null = null;
+let deskInflight: Promise<UkmtoIncidentPoint[] | null> | null = null;
+
+export function loadUkmtoDeskIncidents(): Promise<UkmtoIncidentPoint[] | null> {
+  if (typeof fetch !== "function") return Promise.resolve(null);
+  if (deskCache && Date.now() - deskCache.at < UKMTO_DESK_TTL_MS) return Promise.resolve(deskCache.value);
+  if (deskInflight) return deskInflight;
+  deskInflight = fetch(UKMTO_DESK_URL, { cache: "default" })
+    .then(async (res) => {
+      if (!res.ok) return null;
+      const payload = (await res.json()) as { incidents?: unknown };
+      return Array.isArray(payload?.incidents) ? (payload.incidents as UkmtoIncidentPoint[]) : null;
+    })
+    .catch(() => null)
+    .then((value) => {
+      deskCache = { at: Date.now(), value };
+      return value;
+    })
+    .finally(() => {
+      deskInflight = null;
+    });
+  return deskInflight;
+}
+
+/** 테스트 전용 — 기억한 응답을 비운다 */
+export function __resetUkmtoDeskCacheForTests(): void {
+  deskCache = null;
+  deskInflight = null;
+}
