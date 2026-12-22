@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { StockWindowCluesView } from "@/components/globe/markets/StockWindowClues";
 import { useDialog } from "@/hooks/useDialog";
-import { useOfficialRecords } from "@/hooks/useOfficialRecords";
+import { useOfficialRecordsState } from "@/hooks/useOfficialRecords";
+import { useSecDscaLive, type DscaFeedState } from "@/components/globe/hooks/useSecDscaLive";
+import { DefenseAwardsLinks } from "@/components/globe/markets/DefenseAwardsLinks";
+import type { DefenseFeedStatus } from "@/lib/defenseCompanyLinks";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { OfficialRecord } from "@/lib/officialRecords";
 import { secItemLabel } from "@/lib/secFilings";
@@ -168,6 +171,8 @@ export function SecFinancialsPanelView({
   clueNewsStatus = "ready",
   clueNow,
   clueUltraLite = false,
+  defenseOfficialStatus,
+  defenseDscaState,
 }: {
   ticker: string;
   lang: LabelLanguage;
@@ -185,6 +190,10 @@ export function SecFinancialsPanelView({
   clueNow?: number;
   /** 경량(Ultra-Lite) 모드 — 이미 받은 SEC 공시만 쓰고 추가 조회분은 표시하지 않는다 */
   clueUltraLite?: boolean;
+  /** 종목 → 국방부 계약·DSCA 연결 요약에 쓰는 공식 원문 피드 상태 */
+  defenseOfficialStatus?: DefenseFeedStatus;
+  /** 종목 → 국방부 계약·DSCA 연결 요약에 쓰는 DSCA 무기판매 피드 상태 */
+  defenseDscaState?: DscaFeedState;
 }) {
   const en = lang === "en";
   const data = payload && payload.ok ? payload : null;
@@ -347,6 +356,19 @@ export function SecFinancialsPanelView({
                 </div>
               )}
             </div>
+
+            {/* 종목 ↔ 국방부 계약·DSCA 무기판매 양방향 연결 — 원문에 겹친 회사명·티커·체계명만 센다 */}
+            {clueUltraLite || defenseDscaState !== undefined || clueOfficialRecords.length > 0 || defenseOfficialStatus !== undefined ? (
+              <DefenseAwardsLinks
+                ticker={ticker}
+                lang={lang}
+                companyName={data.companyName ?? null}
+                officialRecords={clueOfficialRecords}
+                officialRecordsStatus={defenseOfficialStatus}
+                dscaState={defenseDscaState}
+                ultraLite={clueUltraLite}
+              />
+            ) : null}
 
             <dl
               data-sec-financials-summary
@@ -1126,7 +1148,9 @@ export function SecFinancialsSection({
   // 「동시간대 확인된 단서」 — SEC 응답을 받은 뒤에만 보도·1등급 공식 원문을 곁들인다
   // (경량 모드에서는 추가 조회 없이 이미 받은 SEC 공시만 쓴다)
   const secReady = eligible && state.status === "ready" && state.data?.ok === true && state.data.supported === true;
-  const clueOfficialRecords = useOfficialRecords(secReady && !ultraLite);
+  const officialRecordsState = useOfficialRecordsState(secReady && !ultraLite);
+  const clueOfficialRecords = officialRecordsState.records;
+  const { dsca: defenseDsca } = useSecDscaLive(secReady && !ultraLite);
   const clueNews = useCompanyNews(symbol, state.data?.companyName ?? null, secReady && !ultraLite);
 
   if (!eligible) return null;
@@ -1141,6 +1165,8 @@ export function SecFinancialsSection({
       expanded={expanded}
       onToggle={() => setExpanded((prev) => !prev)}
       clueOfficialRecords={clueOfficialRecords}
+      defenseOfficialStatus={secReady && !ultraLite ? officialRecordsState.status : undefined}
+      defenseDscaState={secReady && !ultraLite ? defenseDsca : undefined}
       clueNews={clueNews.items}
       clueNewsStatus={clueNews.status}
       clueNow={Date.now()}
