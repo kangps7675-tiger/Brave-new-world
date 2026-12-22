@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_EQUITY_MOVE_FILTER_MODE,
   EQUITY_DAY_MOVE_THRESHOLD,
   EQUITY_MONTH_TREND_THRESHOLD,
   EQUITY_QUARTER_TREND_THRESHOLD,
   EQUITY_MOVE_CLUE_DISCLAIMER_KO,
+  EQUITY_MOVE_FILTER_MODES,
   classifyCoreEquityMoves,
   containsEquityMoveForbiddenWording,
   equityMoveCopyStrings,
+  equityMoveFilterModeLabel,
   equityMoveReadingOf,
   evaluateEquityMove,
   filterEquityMoveRows,
@@ -118,7 +121,7 @@ describe("equityMoveFilter — 핵심 23개사 분류", () => {
     expect(rows.every((row) => !row.verdict.major)).toBe(true);
   });
 
-  it("기본(주목 변동만) — 임계치를 넘은 종목만, 임계치 대비 큰 순서로 남는다", () => {
+  it("보조 토글(주목 변동만 보기) — 임계치를 넘은 종목만, 임계치 대비 큰 순서로 남는다", () => {
     const tickers: StockTickerItem[] = [
       quote("LMT", 3.9), // 미달
       quote("RTX", -4.2), // 단기 급등락
@@ -132,12 +135,26 @@ describe("equityMoveFilter — 핵심 23개사 분류", () => {
     expect(major.map((row) => row.company.ticker)).toEqual(["012450.KS", "NVDA", "RTX", "ZIM"]);
     expect(hiddenMinorCount(rows)).toBe(19);
 
-    // 전체 보기 — 23개사 전부, 섹터 순서 그대로
+    // 전체 보기(기본) — 23개사 전부. 주목 변동 종목이 맨 위에, 그 아래에 나머지가 섹터 순서대로
     const all = filterEquityMoveRows(rows, "all");
     expect(all.length).toBe(23);
-    expect(all.map((row) => row.company.ticker)).toEqual(CORE_SECTOR_COMPANIES.map((c) => c.ticker));
+    expect(all.slice(0, 4).map((row) => row.company.ticker)).toEqual(["012450.KS", "NVDA", "RTX", "ZIM"]);
+    expect(all.slice(0, 4).every((row) => row.verdict.major)).toBe(true);
+    expect(all.slice(4).every((row) => !row.verdict.major)).toBe(true);
+    expect(all.slice(4).map((row) => row.company.ticker)).toEqual(
+      CORE_SECTOR_COMPANIES.map((c) => c.ticker).filter(
+        (ticker) => !["012450.KS", "NVDA", "RTX", "ZIM"].includes(ticker),
+      ),
+    );
     // 시세가 없는 23개사 중 나머지도 「가격 미확인」으로 남는다 — 행을 지우지 않는다
     expect(all.filter((row) => row.priceUnconfirmed).length).toBe(17);
+  });
+
+  it("기본 모드 상수는 「전체 보기」이고 토글 순서는 전체 보기 → 주목 변동만 보기다", () => {
+    expect(DEFAULT_EQUITY_MOVE_FILTER_MODE).toBe("all");
+    expect(EQUITY_MOVE_FILTER_MODES).toEqual(["all", "major"]);
+    expect(equityMoveFilterModeLabel("all", "ko")).toBe("전체 보기");
+    expect(equityMoveFilterModeLabel("major", "ko")).toBe("주목 변동만 보기");
   });
 
   it("시세 한 줄에서 1일·1개월·3개월을 읽고 없는 값은 null로 둔다", () => {
@@ -161,7 +178,7 @@ describe("equityMoveFilter — 문구와 금지 표현 가드", () => {
     expect(ko).toContain("3개월 추세");
     expect(ko).toContain("장기 이력 미확인");
     expect(ko).toContain("확인된 관련 기록 없음");
-    expect(ko).toContain("급등락 · 장기 변동 종목만 보기");
+    expect(ko).toContain("주목 변동만 보기");
     expect(ko).toContain("전체 보기");
     expect(ko).toContain("기업 뉴스 · SEC 8-K 공시");
     expect(ko).toContain("DoD/DSCA 공고");

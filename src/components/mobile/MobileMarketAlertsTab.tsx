@@ -35,6 +35,13 @@ import {
   type FilingAlertRow,
 } from "@/lib/mobileApp/alerts";
 import type { CompanyNewsItem } from "@/lib/companyNews";
+import {
+  coreCompanyLabel,
+  coreSectorLabel,
+  type CoreCompanyNewsItem,
+  type CoreCompanyNewsPayload,
+} from "@/lib/companyNewsCore";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import type { SecFinancialsResponse } from "@/lib/secFinancials";
 import type { StackItem } from "@/lib/incidentStack/build";
 import {
@@ -62,6 +69,140 @@ const LABEL = "font-mono text-micro font-bold uppercase tracking-[0.14em] text-c
 const PRESS = "active:bg-cv-termLine/40 motion-reduce:transition-none";
 /** 카드 안 구분점 — 가로선을 늘리지 않고 한 줄 메타를 나눈다 */
 const DOT_STYLE = { color: MT.muted } as const;
+/** 모바일 홈 「기업 · 핵심 23개사」 섹션에 먼저 보여 주는 최신 기업보도 최대 건수 */
+export const MOBILE_CORE_COMPANY_NEWS_LIMIT = 5;
+
+/** 핵심 23개사 기업보도 한 장 — 제목 + 메타 한 줄 + [원문 ↗] 2줄 카드 (#1131 톤) */
+function CoreCompanyNewsCard({
+  item,
+  en,
+  lang,
+}: {
+  item: CoreCompanyNewsItem;
+  en: boolean;
+  lang: LabelLanguage;
+}) {
+  const safeLink = safeHttpUrl(item.link);
+  const sectorText = coreSectorLabel(item.sector, lang);
+  const company = coreCompanyLabel(item.ticker, lang);
+  const body = (
+    <>
+      <span className="block line-clamp-2 text-body font-semibold leading-snug" style={{ color: MT.text }}>
+        {item.title}
+      </span>
+      <span className="mt-2 flex items-center gap-1.5">
+        <span
+          data-mobile-alert-core-ticker
+          className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none"
+          style={{ borderColor: "rgba(56,189,248,0.55)", background: MT.infoWash, color: MT.info }}
+        >
+          {item.ticker}
+        </span>
+        <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
+          {sectorText} · {company} · {item.source}
+        </span>
+        <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+          ·
+        </span>
+        <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+          {alertDay(item.publishedAt)}
+        </span>
+        <CtaTag label={en ? "Source ↗" : "원문 ↗"} />
+      </span>
+    </>
+  );
+  return safeLink ? (
+    <a
+      href={safeLink}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`block min-h-[44px] px-3 py-3 ${PRESS}`}
+      data-mobile-alert-core-item={item.ticker}
+    >
+      {body}
+    </a>
+  ) : (
+    <div className="block min-h-[44px] px-3 py-3" data-mobile-alert-core-item={item.ticker}>
+      {body}
+    </div>
+  );
+}
+
+/** 「기업 전체 보기」 시트 — 핵심 23개사 기업보도 전체 목록 */
+function CoreCompanyNewsSheet({
+  items,
+  en,
+  lang,
+  onClose,
+}: {
+  items: readonly CoreCompanyNewsItem[];
+  en: boolean;
+  lang: LabelLanguage;
+  onClose?: () => void;
+}) {
+  return (
+    <div
+      data-mobile-core-news-sheet
+      role="dialog"
+      aria-modal="true"
+      aria-label={en ? "Companies · core 23" : "기업 · 핵심 23개사"}
+      className="fixed inset-0 z-50 flex flex-col justify-end"
+    >
+      <button
+        type="button"
+        aria-label={en ? "Close" : "닫기"}
+        onClick={onClose}
+        data-mobile-core-sheet-backdrop
+        className="absolute inset-0 bg-black/65"
+      />
+      <div
+        className="relative flex max-h-[86vh] min-h-0 flex-col border-t"
+        style={{ background: MT.panel, borderColor: MT.line }}
+      >
+        <div className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: MT.line }}>
+          <h2 className={`min-w-0 truncate ${LABEL}`}>{en ? "Companies · core 23" : "기업 · 핵심 23개사"}</h2>
+          <span className={`shrink-0 text-micro ${MT_NUM}`} style={{ color: MT.muted }}>
+            {items.length}
+            {en ? "" : "건"}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            data-mobile-core-sheet-close
+            className={`ml-auto flex min-h-[44px] shrink-0 items-center justify-center rounded-[2px] border px-2 font-mono text-micro font-semibold ${PRESS}`}
+            style={{ borderColor: MT.line, color: MT.text2 }}
+          >
+            {en ? "Close" : "닫기"}
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {items.length === 0 ? (
+            <p
+              className="px-3 py-4 font-mono text-micro leading-snug"
+              style={{ color: MT.muted }}
+              data-mobile-core-sheet-empty
+            >
+              {en ? "No core-sector company news right now — unconfirmed." : "지금은 핵심 23개사 기업보도가 없습니다 — 미확인."}
+            </p>
+          ) : (
+            <ul data-mobile-core-news-sheet-list>
+              {items.map((item) => (
+                <li key={item.id}>
+                  <CoreCompanyNewsCard item={item} en={en} lang={lang} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <p className="border-t px-3 py-2 text-micro leading-snug" style={{ color: MT.muted, borderColor: MT.line }}>
+          {en
+            ? "Core 23 listed companies (defense · semiconductors · energy · shipping) — free RSS only. Not investment advice."
+            : "방산·반도체·에너지·해운 핵심 23개사 상장사 보도 — 무료 RSS만 씁니다. 투자 권유가 아닙니다."}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function SectionHead({
   title,
@@ -169,6 +310,13 @@ export type MobileMarketAlertsViewProps = {
   officialRecords: readonly OfficialRecord[];
   /** 시장에 바로 꽂히는 지정학 급보 — 트레이더 급보 필터를 통과한 것만 */
   geopolitics: readonly GeoCatalystRow[];
+  /** 핵심 23개사(방산·반도체·에너지·해운) 최신 기업보도 — `/api/company-news/core` 재사용 */
+  coreCompanyNews?: readonly CoreCompanyNewsItem[];
+  coreCompanyNewsState?: "idle" | "loading" | "ready" | "failed";
+  /** 「기업 전체 보기」 시트가 열려 있는가 */
+  coreCompanySheetOpen?: boolean;
+  onOpenCoreCompanySheet?: () => void;
+  onCloseCoreCompanySheet?: () => void;
   onOpenCase?: (id: string) => void;
   onOpenOfficialA4: () => void;
   onRefresh: () => void;
@@ -186,6 +334,11 @@ export function MobileMarketAlertsView({
   filingAlerts,
   officialRecords,
   geopolitics,
+  coreCompanyNews = [],
+  coreCompanyNewsState = "loading",
+  coreCompanySheetOpen = false,
+  onOpenCoreCompanySheet,
+  onCloseCoreCompanySheet,
   onOpenCase,
   onOpenOfficialA4,
   onRefresh,
@@ -410,6 +563,67 @@ export function MobileMarketAlertsView({
         </p>
       </section>
 
+      {/* ── 기업 · 핵심 23개사 — 방산·반도체·에너지·해운 상장사 최신 기업보도(무료 `/api/company-news/core` 재사용) ── */}
+      <section className="mt-2 border-t" style={{ borderColor: MT.line }} data-mobile-alert-core-section>
+        <SectionHead
+          title={en ? "Companies · core 23" : "기업 · 핵심 23개사"}
+          right={coreCompanyNewsState === "ready" ? `${coreCompanyNews.length}${en ? "" : "건"}` : undefined}
+        />
+        {coreCompanyNewsState === "loading" || coreCompanyNewsState === "idle" ? (
+          <p
+            className="px-3 py-3 font-mono text-micro leading-snug"
+            style={{ color: MT.muted }}
+            data-mobile-alert-core-loading
+          >
+            {en ? "Loading core-sector company news…" : "핵심 23개사 기업보도를 불러오는 중…"}
+          </p>
+        ) : coreCompanyNewsState === "failed" ? (
+          <p
+            className="px-3 py-3 font-mono text-micro leading-snug"
+            style={{ color: MT.muted }}
+            data-mobile-alert-core-failed
+          >
+            {en
+              ? "Could not load core-sector company news — unconfirmed. No headlines are filled in."
+              : "핵심 23개사 기업보도를 불러오지 못했습니다 — 미확인. 제목을 지어내지 않습니다."}
+          </p>
+        ) : coreCompanyNews.length === 0 ? (
+          <p
+            className="px-3 py-3 font-mono text-micro leading-snug"
+            style={{ color: MT.muted }}
+            data-mobile-alert-core-empty
+          >
+            {en
+              ? "No confirmed core-sector company news right now — unconfirmed."
+              : "지금은 확인된 핵심 23개사 기업보도가 없습니다 — 미확인."}
+          </p>
+        ) : (
+          <>
+            <ul data-mobile-alert-core-list>
+              {coreCompanyNews.slice(0, MOBILE_CORE_COMPANY_NEWS_LIMIT).map((item) => (
+                <li key={item.id}>
+                  <CoreCompanyNewsCard item={item} en={en} lang={lang} />
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={onOpenCoreCompanySheet}
+              data-mobile-alert-core-more
+              className={`flex min-h-[44px] w-full items-center justify-center font-mono text-micro font-semibold ${PRESS}`}
+              style={{ color: MT.amber }}
+            >
+              {en ? `All company news (${coreCompanyNews.length}) →` : `기업 전체 보기 (${coreCompanyNews.length}) →`}
+            </button>
+          </>
+        )}
+        <p className="px-3 py-1.5 text-micro leading-snug" style={{ color: MT.muted }}>
+          {en
+            ? "Core 23 listed companies (defense · semiconductors · energy · shipping) — free RSS only. Not investment advice."
+            : "방산·반도체·에너지·해운 핵심 23개사 상장사 보도 — 무료 RSS만 씁니다. 투자 권유가 아닙니다."}
+        </p>
+      </section>
+
       {/* ── 중요 1차 원문 ── */}
       <section className="mt-2 border-t" style={{ borderColor: MT.line }} data-mobile-alert-primary-section>
         <SectionHead title={en ? "Primary records" : "중요 1차 원문"} right={en ? "SEC · Federal Register · official" : "SEC · 연방관보 · 공식 원문"} />
@@ -530,6 +744,15 @@ export function MobileMarketAlertsView({
             : "1차 원문은 발행처 문서로만 엽니다. 값이 없으면 지어내지 않습니다. 투자 권유·매매 의견이 아닙니다."}
         </p>
       </section>
+
+      {coreCompanySheetOpen ? (
+        <CoreCompanyNewsSheet
+          items={coreCompanyNews}
+          en={en}
+          lang={lang}
+          onClose={onCloseCoreCompanySheet}
+        />
+      ) : null}
     </div>
   );
 }
@@ -569,6 +792,11 @@ export function MobileMarketAlertsTab({
 
   const records = useOfficialRecords(true);
   const officialTop = useMemo(() => mobileOfficialRecordsOrder(records).slice(0, 4), [records]);
+
+  /** 핵심 23개사 최신 기업보도 — 무료 `/api/company-news/core` 재사용(추가 유료 API 0원) */
+  const [coreNews, setCoreNews] = useState<CoreCompanyNewsItem[]>([]);
+  const [coreNewsState, setCoreNewsState] = useState<"loading" | "ready" | "failed">("loading");
+  const [coreSheetOpen, setCoreSheetOpen] = useState(false);
 
   /**
    * 폴링으로 새 거시 뉴스가 와도 읽던 위치가 튀거나 탭 직전 리스트가 바뀌어 헛탭하지 않게 —
@@ -621,6 +849,39 @@ export function MobileMarketAlertsTab({
       });
     return () => {
       alive = false;
+    };
+  }, [refreshKey]);
+
+  // 핵심 23개사 기업보도 — 무료 RSS 묶음(`/api/company-news/core`, 서버 30분 캐시)을 그대로 쓴다.
+  // 실패하면 0건으로 채우지 않고 「미확인」 상태로 둔다.
+  useEffect(() => {
+    let alive = true;
+    const controller = new AbortController();
+    setCoreNewsState((prev) => (prev === "ready" ? prev : "loading"));
+    fetch("/api/company-news/core", { cache: "no-store", signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`http_${res.status}`);
+        return (await res.json()) as Partial<CoreCompanyNewsPayload>;
+      })
+      .then((data) => {
+        if (!alive) return;
+        if (!data || data.ok === false || !Array.isArray(data.items)) {
+          setCoreNewsState("failed");
+          setCoreNews([]);
+          return;
+        }
+        setCoreNews(data.items);
+        setCoreNewsState("ready");
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        if (error instanceof Error && error.name === "AbortError") return;
+        setCoreNewsState("failed");
+        setCoreNews([]);
+      });
+    return () => {
+      alive = false;
+      controller.abort();
     };
   }, [refreshKey]);
 
@@ -719,6 +980,11 @@ export function MobileMarketAlertsTab({
         filingAlerts={filingAlerts}
         officialRecords={officialTop}
         geopolitics={geopolitics}
+        coreCompanyNews={coreNews}
+        coreCompanyNewsState={coreNewsState}
+        coreCompanySheetOpen={coreSheetOpen}
+        onOpenCoreCompanySheet={() => setCoreSheetOpen(true)}
+        onCloseCoreCompanySheet={() => setCoreSheetOpen(false)}
         onOpenCase={onOpenCase}
         onOpenOfficialA4={() => setA4Open(true)}
         onRefresh={onRefresh}

@@ -8,6 +8,9 @@
  *  - 단기 급등락: 일간 변동 |1d| ≥ 4.0%
  *  - 장기 등락 추세: |1m| ≥ 15.0% 또는 |3m| ≥ 25.0%
  *
+ * 2026-12-23 강필성 확정: [기업] 탭 기본 화면을 「전체 보기」(핵심 23개사 전체)로 바꾼다.
+ * 「주목 변동」 종목은 맨 위에 강조 배지로 올리고, 보조 토글 「주목 변동만 보기」로 좁힌다.
+ *
  * 지키는 것
  *  - 23개사 목록은 `companyNewsCore`의 정본(#1100 [기업] 탭과 같은 목록)을 그대로 쓴다 — 새 목록을 베끼지 않는다.
  *  - 값이 없는 기간은 0으로 채우지 않는다. 1개월·3개월 이력이 없으면 「장기 이력 미확인」으로 정직하게 둔다.
@@ -156,7 +159,11 @@ export type CoreEquityMoveRow = {
 
 export type EquityMoveFilterMode = "major" | "all";
 
-export const EQUITY_MOVE_FILTER_MODES: readonly EquityMoveFilterMode[] = ["major", "all"];
+/** [기업] 탭 기본값 — 핵심 23개사 전체 보기(주목 변동 종목을 맨 위에 올린다) */
+export const DEFAULT_EQUITY_MOVE_FILTER_MODE: EquityMoveFilterMode = "all";
+
+/** 토글 순서 — 기본(전체 보기)을 앞에, 보조(주목 변동만 보기)를 뒤에 둔다 */
+export const EQUITY_MOVE_FILTER_MODES: readonly EquityMoveFilterMode[] = ["all", "major"];
 
 /**
  * 핵심 23개사(방산·반도체·에너지·해운 — #1100 [기업] 탭 정본 목록)를
@@ -181,24 +188,23 @@ export function classifyCoreEquityMoves(tickers: readonly StockTickerItem[]): Co
 }
 
 /**
- * 화면 모드에 맞는 줄만 고른다.
- *  - major: 주목 변동만, 임계치 대비 초과 폭이 큰 순서(같으면 섹터 순서)
- *  - all: 23개사 전체, 섹터 순서 그대로
+ * 화면 모드에 맞는 줄을 고른다.
+ *  - all(기본): 핵심 23개사 전체. 「주목 변동」 종목을 맨 위에(임계치 대비 초과 폭이 큰 순서,
+ *    같으면 섹터 순서) 올리고, 그 아래에 임계치 미만 종목을 섹터 순서대로 둔다.
+ *  - major(보조 토글 「주목 변동만 보기」): 주목 변동만, 임계치 대비 초과 폭이 큰 순서
  */
 export function filterEquityMoveRows(
   rows: readonly CoreEquityMoveRow[],
   mode: EquityMoveFilterMode,
 ): CoreEquityMoveRow[] {
-  if (mode === "all") return [...rows];
   const order = new Map(rows.map((row, index) => [row.company.ticker, index]));
-  return rows
-    .filter((row) => row.verdict.major)
-    .slice()
-    .sort(
-      (a, b) =>
-        b.verdict.strength - a.verdict.strength ||
-        (order.get(a.company.ticker) ?? 0) - (order.get(b.company.ticker) ?? 0),
-    );
+  const byStrength = (a: CoreEquityMoveRow, b: CoreEquityMoveRow) =>
+    b.verdict.strength - a.verdict.strength ||
+    (order.get(a.company.ticker) ?? 0) - (order.get(b.company.ticker) ?? 0);
+  const major = rows.filter((row) => row.verdict.major).slice().sort(byStrength);
+  if (mode === "major") return major;
+  const minor = rows.filter((row) => !row.verdict.major);
+  return [...major, ...minor];
 }
 
 /** 임계치 미달로 기본 화면에서 숨긴 종목 수 */
@@ -220,7 +226,7 @@ export function equityMoveThresholdNote(lang: LabelLanguage): string {
 
 export function equityMoveFilterModeLabel(mode: EquityMoveFilterMode, lang: LabelLanguage): string {
   if (mode === "major") {
-    return lang === "en" ? "Sharp moves & long-term trends only" : "급등락 · 장기 변동 종목만 보기";
+    return lang === "en" ? "Major moves only" : "주목 변동만 보기";
   }
   return lang === "en" ? "Show all" : "전체 보기";
 }
