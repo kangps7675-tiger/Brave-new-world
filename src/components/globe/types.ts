@@ -524,6 +524,10 @@ export type HoverCard =
       sourceUrl?: string;
       /** 국가 테두리 색(FOREIGN_CARRIER_PALETTES.stroke) */
       accent?: string;
+      /** 출처 등급 배지 — 1차 공식 / 검증 매체 / 위성 OSINT / 미검증 */
+      evidenceBadge?: string;
+      /** 30일 초과 노후 경고 — "n일 전 확인 · 최신 변동 가능" */
+      staleNote?: string;
     }
   | { kind: "path"; title: string; detail: string; meta?: string; body?: string; hint?: string }
   | { kind: "ocean"; title: string; detail: string; meta?: string; body?: string; hint?: string };

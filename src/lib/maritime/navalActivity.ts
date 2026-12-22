@@ -27,6 +27,8 @@
  */
 
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
+import type { NavalSourceTier } from "@/data/navalSourceTiers";
+import { validateNavalEvidence } from "./navalEvidenceValidator";
 import {
   classifyNavalReport,
   detectReportCountry,
@@ -132,6 +134,14 @@ export type NavalActivityItem = {
   sourceNameKo: string;
   sourceNameEn: string;
   sourceUrl: string | null;
+  /** 항모 항목 전용 — 출처 등급(1차 공식/검증 매체/위성 OSINT/미검증) */
+  sourceTier?: NavalSourceTier;
+  /** 항모 항목 전용 — URL·asOf·좌표 3요소를 모두 갖췄는지 */
+  evidenceValid?: boolean;
+  /** 항모 항목 전용 — asOf 기준 경과 일수(파싱 불가·미래면 null) */
+  ageDays?: number | null;
+  /** 항모 항목 전용 — ageDays > 30 */
+  isStale?: boolean;
 };
 
 export type NavalWarningInput = {
@@ -724,7 +734,10 @@ export function buildNavalActivity(input: {
   /** 해상군사 보도·군사훈련·공식 발표 후보 — 본문으로 걸러 낸다 */
   digests?: NavalDigestInput[];
   sources?: Partial<NavalActivityResult["sources"]>;
+  /** 노후 판정 기준 시각 — 기본은 현재. 테스트에서 고정한다 */
+  now?: Date | number;
 }): NavalActivityResult {
+  const nowMs = input.now instanceof Date ? input.now.getTime() : (input.now ?? Date.now());
   const items: NavalActivityItem[] = [];
   const exclusions = emptyExclusions();
   let attributed = 0;
@@ -805,6 +818,20 @@ export function buildNavalActivity(input: {
     const statusEn =
       carrier.statusLabelEn ??
       (carrier.status === "deployed" ? "deployed" : carrier.status === "home" ? "in port" : "maintenance");
+    // 항모 항목의 출처 등급·3요소 검증·노후 경고 — 기존 필드는 그대로 두고 메타만 덧붙인다
+    const sourceUrl =
+      carrier.evidenceUrl ??
+      (foreign ? null : "https://news.usni.org/category/fleet-tracker");
+    const evidence = validateNavalEvidence(
+      {
+        evidenceUrl: sourceUrl,
+        asOf: carrier.asOf ?? null,
+        lat,
+        lng,
+        country,
+      },
+      nowMs,
+    );
     items.push({
       id: `carrier-${carrier.id}`,
       sourceType: foreign ? "foreign-carrier" : "usni-carrier",
@@ -829,9 +856,11 @@ export function buildNavalActivity(input: {
         (foreign
           ? "Foreign navy public sources · home-port reference"
           : "US carrier strike group (USNI tracking)"),
-      sourceUrl:
-        carrier.evidenceUrl ??
-        (foreign ? null : "https://news.usni.org/category/fleet-tracker"),
+      sourceUrl,
+      sourceTier: evidence.sourceTier,
+      evidenceValid: evidence.evidenceValid,
+      ageDays: evidence.ageDays,
+      isStale: evidence.isStale,
     });
   }
 

@@ -18,6 +18,10 @@ export type CarrierHoverCardProps = {
   /** [심층 OSINT 보고서 ↗] CTA — 있으면 카드 아래에 버튼을 붙인다 */
   onOpenDossier?: () => void;
   ctaLabel?: string;
+  /** 출처 등급 배지 — 1차 공식 / 검증 매체 / 위성 OSINT / 미검증 */
+  evidenceBadge?: string;
+  /** 30일 초과 노후 경고 — "n일 전 확인 · 최신 변동 가능" */
+  staleNote?: string;
 };
 
 /**
@@ -39,6 +43,8 @@ export function CarrierHoverCard({
   accent = "#64748b",
   onOpenDossier,
   ctaLabel,
+  evidenceBadge,
+  staleNote,
 }: CarrierHoverCardProps) {
   return (
     <div
@@ -54,6 +60,26 @@ export function CarrierHoverCard({
         </span>
       ) : null}
       <p className="mt-1 font-medium text-cv-text">{title}</p>
+      {evidenceBadge || staleNote ? (
+        <div
+          className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+          data-carrier-evidence
+        >
+          {evidenceBadge ? (
+            <span
+              data-carrier-evidence-tier
+              className="inline-flex rounded-[2px] border border-cv-line px-1.5 py-0.5 font-mono text-micro font-semibold leading-none text-cv-text2"
+            >
+              {evidenceBadge}
+            </span>
+          ) : null}
+          {staleNote ? (
+            <span data-carrier-evidence-stale className="text-micro leading-none text-cv-warn">
+              {staleNote}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <dl className="mt-1.5 space-y-0.5">
         {rows.map((row) => (
           <div key={row.label} className="flex gap-2">

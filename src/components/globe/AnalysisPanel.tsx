@@ -47,6 +47,10 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import { coordsFromAnalysisSelection } from "@/lib/selectionNewsCoords";
 import { newsAboutVessel, usableVesselKey, type NewsRef } from "@/lib/news/vesselNews";
 import { fetchShipPhotos, type ShipPhoto } from "@/lib/shipPhoto";
+import {
+  carrierEvidenceDisplay,
+  type CarrierEvidenceDisplay,
+} from "@/lib/maritime/navalEvidenceValidator";
 
 function chokepointTitle(point: StaticPoint, lang: LabelLanguage): string {
   if (lang === "en") {
@@ -78,6 +82,30 @@ function MetaRow({ label, value }: { label: string; value: string }) {
     <div>
       <dt className="text-xs text-cv-text3">{label}</dt>
       <dd className="break-words text-cv-text2">{value}</dd>
+    </div>
+  );
+}
+
+/** 항모 위치 근거 — 출처 등급 배지 + 30일 초과 노후 경고 + 미검증 사유 */
+function CarrierEvidenceLine({ evidence }: { evidence: CarrierEvidenceDisplay }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-carrier-evidence>
+      <span
+        data-carrier-evidence-tier
+        className="inline-flex rounded-[2px] border border-cv-line px-2 py-0.5 font-mono text-micro font-semibold uppercase tracking-wider text-cv-text2"
+      >
+        {evidence.tierLabel}
+      </span>
+      {evidence.staleLabel ? (
+        <span data-carrier-evidence-stale className="text-micro font-semibold text-cv-warn">
+          {evidence.staleLabel}
+        </span>
+      ) : null}
+      {evidence.missingLabel ? (
+        <span data-carrier-evidence-missing className="text-micro text-cv-text3">
+          {evidence.missingLabel}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -414,6 +442,7 @@ export function AnalysisPanel({
       const en = lang === "en";
       const palette = FOREIGN_CARRIER_PALETTES[foreign.country];
       const classKind = FOREIGN_CARRIER_CLASS_KIND_LABELS[foreign.classKind];
+      const evidence = carrierEvidenceDisplay(carrier, en ? "en" : "ko");
       return (
         <div className="flex flex-col gap-4">
           <PanelHeader
@@ -424,6 +453,7 @@ export function AnalysisPanel({
             footer={newsFooter}
           />
           <CarrierDossierCta carrier={carrier} lang={en ? "en" : "ko"} />
+          <CarrierEvidenceLine evidence={evidence} />
           <section
             className="rounded-[3px] border p-4"
             style={{
@@ -483,6 +513,7 @@ export function AnalysisPanel({
     const deckClass = usCarrierDeckClass(carrier);
     const classLabel = US_CARRIER_DECK_CLASS_LABELS[deckClass][en ? "en" : "ko"];
     const fullLoad = US_CARRIER_FULL_LOAD[deckClass][en ? "en" : "ko"];
+    const evidence = carrierEvidenceDisplay(carrier, en ? "en" : "ko");
     return (
       <div className="flex flex-col gap-4">
         <PanelHeader
@@ -493,6 +524,7 @@ export function AnalysisPanel({
           footer={newsFooter}
         />
         <CarrierDossierCta carrier={carrier} lang={lang === "en" ? "en" : "ko"} />
+        <CarrierEvidenceLine evidence={evidence} />
         <section
           className="rounded-[3px] border p-4"
           style={{
