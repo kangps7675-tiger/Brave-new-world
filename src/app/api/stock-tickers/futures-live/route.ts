@@ -9,6 +9,7 @@ import {
 } from "@/lib/databento/futuresLiveConstants";
 import {
   fetchFuturesLiveTickersCached,
+  getFuturesLiveIssue,
   type FuturesLiveTicker,
 } from "@/lib/databento/fetchFuturesLive";
 import { DATABENTO_FUTURES_YAHOO_SYMBOLS } from "@/lib/databento/symbolMap";
@@ -50,13 +51,17 @@ export async function GET(request: Request) {
     }
 
     const tickers = await fetchFuturesLiveTickersCached();
+    // 값이 하나도 없으면 «사용 가능»이라고 적지 않고 이유를 함께 돌려준다(2026-12-23 점검: 8종 모두 null인데 available:true였다)
+    const hasPrice = tickers.some((t) => t.price != null);
+    const issue = hasPrice ? null : getFuturesLiveIssue();
     return NextResponse.json(
       {
         receivedAt: new Date().toISOString(),
         tickers,
         changeWindowSec: FUTURES_LIVE_CHANGE_WINDOW_SEC,
         attribution: "Databento (CME · ohlcv-1s)",
-        available: true,
+        available: hasPrice,
+        ...(hasPrice ? {} : { reason: issue?.reason ?? "no_rows", availableEnd: issue?.availableEnd ?? null }),
       },
       { headers: NO_STORE_HEADERS },
     );
