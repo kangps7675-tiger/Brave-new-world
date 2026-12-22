@@ -270,7 +270,60 @@ function WarningsView({
   );
 }
 
-function SignalRow({ row, en, c }: { row: WatchSignal | AgendaRow; en: boolean; c: BriefingPalette }) {
+function SignalPlace({
+  row,
+  en,
+  c,
+  onFlyTo,
+}: {
+  row: WatchSignal;
+  en: boolean;
+  c: BriefingPalette;
+  onFlyTo?: (lat: number, lng: number) => void;
+}) {
+  const name = row.place ? (en ? row.place.en : row.place.ko) : null;
+  const point = row.lat !== null && row.lng !== null ? { lat: row.lat, lng: row.lng } : null;
+  const label = name
+    ? `${name}${row.coarse ? (en ? " (country-level position)" : " (나라 단위 위치)") : ""}`
+    : point
+      ? en
+        ? "Position given, no place name"
+        : "좌표만 있고 지명은 없음"
+      : en
+        ? "No position in the source"
+        : "자료에 위치 없음";
+  return (
+    <p className="text-micro leading-snug" style={{ color: c.muted }} data-watch-place>
+      {en ? "Where: " : "위치: "}
+      {point && onFlyTo ? (
+        <button
+          type="button"
+          onClick={() => onFlyTo(point.lat, point.lng)}
+          className="underline"
+          style={{ color: c.ink }}
+          data-watch-flyto
+          title={en ? "Fly the globe there" : "지구본을 그 자리로 보냅니다"}
+        >
+          {label} {en ? "· show on globe" : "· 지도에서 보기"}
+        </button>
+      ) : (
+        label
+      )}
+    </p>
+  );
+}
+
+function SignalRow({
+  row,
+  en,
+  c,
+  onFlyTo,
+}: {
+  row: WatchSignal | AgendaRow;
+  en: boolean;
+  c: BriefingPalette;
+  onFlyTo?: (lat: number, lng: number) => void;
+}) {
   const kind = WATCH_KIND_LABEL[row.kind];
   const theater = row.theater ? WARNING_THEATER_LABEL[row.theater] : null;
   return (
@@ -284,6 +337,7 @@ function SignalRow({ row, en, c }: { row: WatchSignal | AgendaRow; en: boolean; 
       <p className="text-micro font-semibold leading-snug" style={{ color: c.ink }}>
         {en ? row.title.en : row.title.ko}
       </p>
+      {"lat" in row ? <SignalPlace row={row} en={en} c={c} onFlyTo={onFlyTo} /> : null}
       <p className="text-micro leading-snug" style={{ color: c.muted }}>
         {en ? "Source: " : "출처: "}
         {row.sourceUrl ? (
@@ -298,7 +352,17 @@ function SignalRow({ row, en, c }: { row: WatchSignal | AgendaRow; en: boolean; 
   );
 }
 
-function WatchView({ watch, en, c }: { watch: IntelWatch; en: boolean; c: BriefingPalette }) {
+function WatchView({
+  watch,
+  en,
+  c,
+  onFlyTo,
+}: {
+  watch: IntelWatch;
+  en: boolean;
+  c: BriefingPalette;
+  onFlyTo?: (lat: number, lng: number) => void;
+}) {
   return (
     <div data-intel-watch-signals>
       {watch.watchSignals.length === 0 ? (
@@ -311,7 +375,7 @@ function WatchView({ watch, en, c }: { watch: IntelWatch; en: boolean; c: Briefi
         <ul className="space-y-1">
           {watch.watchSignals.map((row) => (
             <li key={row.id} className="rounded-[2px] border px-2 py-1.5" style={{ borderColor: c.rule, background: c.card }}>
-              <SignalRow row={row} en={en} c={c} />
+              <SignalRow row={row} en={en} c={c} onFlyTo={onFlyTo} />
             </li>
           ))}
         </ul>
@@ -420,6 +484,7 @@ export function IntelBriefingPanel({
   watch,
   en,
   onOpenCase,
+  onFlyTo,
   initialTab = "warnings",
   className = "",
   tone = "paper",
@@ -427,6 +492,8 @@ export function IntelBriefingPanel({
   watch: IntelWatch;
   en: boolean;
   onOpenCase?: (id: string) => void;
+  /** 주시 신호의 위치를 누르면 부른다. 없으면 위치만 적는다 */
+  onFlyTo?: (lat: number, lng: number) => void;
   initialTab?: IntelBriefingTab;
   className?: string;
   /** paper — 종이 판(기본). terminal — 흑요석 상황 알약 판 */
@@ -463,7 +530,7 @@ export function IntelBriefingPanel({
       </div>
       <div className="mt-2">
         {tab === "warnings" ? <WarningsView watch={watch} en={en} onOpenCase={onOpenCase} c={c} /> : null}
-        {tab === "watch" ? <WatchView watch={watch} en={en} c={c} /> : null}
+        {tab === "watch" ? <WatchView watch={watch} en={en} c={c} onFlyTo={onFlyTo} /> : null}
         {tab === "agenda" ? <AgendaView watch={watch} en={en} onOpenCase={onOpenCase} c={c} /> : null}
       </div>
     </section>

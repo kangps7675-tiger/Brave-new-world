@@ -141,3 +141,31 @@ describe("이번 주 국제 일정", () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe("항행경보 위치 표기", () => {
+  it("대양 이름과 좌표를 함께 적고 날아갈 좌표를 그대로 둔다", () => {
+    const [row] = buildWatchSignals({ now: NOW, naval: [naval({ id: "a", lat: 12.34, lng: 45.67, ocean: "indian" })] });
+    expect(row.place?.ko).toBe("인도양 · 북위 12.3° 동경 45.7°");
+    expect(row.place?.en).toBe("Indian Ocean · 12.3°N 45.7°E");
+    expect([row.lat, row.lng]).toEqual([12.34, 45.67]);
+  });
+
+  it("남반구·서경은 남위·서경으로 적는다", () => {
+    const [row] = buildWatchSignals({ now: NOW, naval: [naval({ id: "b", lat: -33.9, lng: -70.6, ocean: "pacific" })] });
+    expect(row.place?.ko).toBe("태평양 · 남위 33.9° 서경 70.6°");
+  });
+
+  it("관할 구역 글이 있으면 앞에 붙인다", () => {
+    const [row] = buildWatchSignals({
+      now: NOW,
+      naval: [naval({ id: "c", jurisdictionKo: "NAVAREA IV", jurisdictionEn: "NAVAREA IV" })],
+    });
+    expect(row.place?.ko.startsWith("NAVAREA IV · 태평양")).toBe(true);
+  });
+
+  it("좌표가 없으면 위치를 짓지 않는다", () => {
+    const [row] = buildWatchSignals({ now: NOW, naval: [naval({ id: "d", lat: null, lng: null })] });
+    expect(row.place).toBeNull();
+    expect(row.lat).toBeNull();
+  });
+});
