@@ -95,6 +95,7 @@ import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
 import { stripRawUrls } from "@/lib/parchmentText";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
+import { EventReplayScrubber } from "@/components/globe/EventReplayScrubber";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -1292,6 +1293,25 @@ export function ParchmentDossier({
                   />
                 </>
               )}
+
+              {/* 7일 전 리플레이 — 이 사건이 터진 날(D-day)에서 앞선 7일을 하루씩 되감아 본다.
+                  공개 타임스탬프가 확인된 신호만 놓고, 빈 날은 「기록 없음 (미수신 포함)」으로 둔다.
+                  단신(flash)에도 같은 자리로 붙는다 — LLM·유료 호출 없이 무료 라우트만 다시 읽는다 */}
+              <EventReplayScrubber
+                en={en}
+                anchorAt={item.at}
+                anchorLat={Number.isFinite(item.lat) ? item.lat : null}
+                anchorLng={Number.isFinite(item.lng) ? item.lng : null}
+                anchorIso2={eventCountry?.iso2 ?? null}
+                eventTitle={displayTitle}
+                eventSource={stackSourceName(item)}
+                eventUrl={item.url ?? item.liveua?.sourceUrl ?? null}
+                articles={verdict.articles}
+                newsPool={newsPool}
+                newsText={verdict.text}
+                docs={verdict.docs}
+                polledMatches={polledMatches}
+              />
 
               {/*
                * 공유·카드 저장·심층 보고 — 머리말에서 내려 본문을 다 읽은 자리에 둔다(2026-12-13).
