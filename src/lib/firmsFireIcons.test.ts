@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ensureFirmsFireImages,
   FIRMS_FIRE_ICON_IDS,
   FIRMS_FIRE_PALETTES,
   FIRMS_FIRE_SVGS,
   firmsFireIconId,
 } from "./firmsFireIcons";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("NASA FIRMS 불꽃 글로우 스프라이트", () => {
   it("원인별 아이콘 id가 서로 다르고 v3(연기 없는 스타일)다", () => {
@@ -58,5 +63,29 @@ describe("NASA FIRMS 불꽃 글로우 스프라이트", () => {
         expect(g).toBeGreaterThan(b);
       }
     }
+  });
+
+  it("동시에 두 번 불러도 같은 아이콘을 두 번 등록하지 않는다", async () => {
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      width = 0;
+      height = 0;
+      set src(_value: string) {
+        setTimeout(() => this.onload?.(), 0);
+      }
+    }
+    vi.stubGlobal("Image", FakeImage as unknown as typeof Image);
+    const images = new Set<string>();
+    const added: string[] = [];
+    const map = {
+      hasImage: (id: string) => images.has(id),
+      addImage: (id: string, _image: HTMLImageElement | ImageBitmap | ImageData) => {
+        added.push(id);
+        images.add(id);
+      },
+    };
+    await Promise.all([ensureFirmsFireImages(map), ensureFirmsFireImages(map)]);
+    expect(added.sort()).toEqual(Object.values(FIRMS_FIRE_ICON_IDS).sort());
   });
 });
