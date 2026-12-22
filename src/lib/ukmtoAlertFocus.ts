@@ -24,7 +24,7 @@ export const UKMTO_ALERT_FOCUS_ALTITUDE =
 export const UKMTO_ALERT_FOCUS_PITCH = 48;
 export const UKMTO_ALERT_FOCUS_BEARING = -12;
 
-export type UkmtoAlertCoords = { lat?: number | null; lng?: number | null };
+export type UkmtoAlertCoords = { lat?: number | null; lng?: number | null; pinHidden?: boolean | null };
 
 /**
  * 비행해도 되는 UKMTO 좌표인가.
@@ -41,7 +41,7 @@ export function isValidUkmtoAlertCoords(lat: unknown, lng: unknown): boolean {
 }
 
 export type UkmtoAlertOpenPlan =
-  | { kind: "open-only"; reason: "coords-missing" }
+  | { kind: "open-only"; reason: "coords-missing" | "pin-hidden" }
   | {
       kind: "jump";
       lat: number;
@@ -73,6 +73,10 @@ export function planUkmtoAlertOpen(
 ): UkmtoAlertOpenPlan {
   const lat = coords?.lat;
   const lng = coords?.lng;
+  // 지도 핀을 숨긴 사건(pinHidden)은 좌표를 믿을 수 없어 날아가지 않는다 — 공문만 연다
+  if (coords?.pinHidden) {
+    return { kind: "open-only", reason: "pin-hidden" };
+  }
   if (!isValidUkmtoAlertCoords(lat, lng)) {
     return { kind: "open-only", reason: "coords-missing" };
   }

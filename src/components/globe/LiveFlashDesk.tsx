@@ -358,7 +358,9 @@ type Props = {
   ukmtoIncidents?: readonly UkmtoIncidentPoint[] | null;
   /** 지구본의 UKMTO 조회 상태 — 'ok'면 빈 목록도 사실로 받아들인다 */
   ukmtoStatus?: "idle" | "loading" | "ok" | "error";
-  /** UKMTO 행 클릭 — 지구본 이동 + 기존 해상 경보 브리프. 없으면 onFlyToCoords로만 날아간다 */
+  /** UKMTO 행 클릭 — 해역으로 비행·줌인 뒤 UKMTO 공식 공문 A4 (좌표가 없으면 비행 없이 공문만) */
+  onOpenUkmtoAlertA4?: (incident: UkmtoIncidentPoint) => void;
+  /** UKMTO 행 클릭(예전 경로) — 지구본 이동 + 기존 해상 경보 브리프. onOpenUkmtoAlertA4 가 없을 때만 쓴다 */
   onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
 };
 
@@ -405,6 +407,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   defenseDocs = null,
   ukmtoIncidents,
   ukmtoStatus,
+  onOpenUkmtoAlertA4,
   onOpenUkmtoBrief,
 }: Props) {
   const en = lang === "en";
@@ -1220,8 +1223,10 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   ];
 
   const openUkmtoRow = (row: UkmtoDeskRow) => {
-    openUkmtoDeskRow(row, { onOpenUkmtoBrief, onFlyToCoords });
+    openUkmtoDeskRow(row, { onOpenUkmtoAlertA4, onOpenUkmtoBrief, onFlyToCoords });
   };
+  /** 공문 A4 핸들러가 있으면 좌표가 없는 행도 눌러서 원문을 볼 수 있다 */
+  const ukmtoRowOpenable = Boolean(onOpenUkmtoAlertA4);
 
   return (
     <>
@@ -1481,7 +1486,14 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
               {ukmtoRows.length > 0 ? (
                 <ul data-ukmto-list>
                   {(signalCategory === "all" ? ukmtoRows.slice(0, UKMTO_ALL_TOP_LIMIT) : ukmtoRows).map((row) => (
-                    <UkmtoDeskRowItem key={row.id} row={row} en={en} now={now} onOpen={openUkmtoRow} />
+                    <UkmtoDeskRowItem
+                      key={row.id}
+                      row={row}
+                      en={en}
+                      now={now}
+                      openable={ukmtoRowOpenable}
+                      onOpen={openUkmtoRow}
+                    />
                   ))}
                 </ul>
               ) : null}
@@ -2374,10 +2386,23 @@ function DefenseDeskRowItem({
 }
 
 /** UKMTO 한 행 — 유형 배지·UKMTO 번호·UTC/상대 시각·제목(한/영)·선박·원문 요약·좌표 */
-function UkmtoDeskRowItem({ row, en, now, onOpen }: { row: UkmtoDeskRow; en: boolean; now: number; onOpen: (row: UkmtoDeskRow) => void }) {
+function UkmtoDeskRowItem({
+  row,
+  en,
+  now,
+  openable,
+  onOpen,
+}: {
+  row: UkmtoDeskRow;
+  en: boolean;
+  now: number;
+  /** 공문 A4 핸들러가 있으면 좌표가 없어도 눌러서 공문을 연다 */
+  openable: boolean;
+  onOpen: (row: UkmtoDeskRow) => void;
+}) {
   const tone = UKMTO_DESK_TONE[row.tone];
   const at = row.at;
-  const clickable = row.coords != null;
+  const clickable = row.coords != null || openable;
   return (
     <li className="border-b" style={{ borderColor: TERM_ROW }} data-ukmto-row={row.id} data-ukmto-tone={row.tone}>
       <button
@@ -2385,11 +2410,15 @@ function UkmtoDeskRowItem({ row, en, now, onOpen }: { row: UkmtoDeskRow; en: boo
         onClick={() => onOpen(row)}
         disabled={!clickable}
         title={
-          row.coords
-            ? en
-              ? "Fly to this alert on the globe and open the maritime brief"
-              : "지구본을 이 위치로 옮기고 해상 경보 브리프 열기"
-            : undefined
+          !clickable
+            ? undefined
+            : row.coords
+              ? en
+                ? "Fly to this alert on the globe and open the UKMTO official alert"
+                : "지구본을 이 위치로 옮기고 UKMTO 공식 공문 열기"
+              : en
+                ? "Open the UKMTO official alert"
+                : "UKMTO 공식 공문 열기"
         }
         className="flex w-full flex-col px-3.5 py-2 text-left transition-colors hover:bg-[#1e293b] disabled:cursor-default disabled:hover:bg-transparent"
       >

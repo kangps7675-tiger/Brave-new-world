@@ -78,4 +78,12 @@ describe("planUkmtoAlertOpen — 알림 「예」 클릭 시 지도 처리", () 
     // 모션 줄이기여도 좌표가 없으면 open-only
     expect(planUkmtoAlertOpen({ lat: 0, lng: 0 }, { reducedMotion: true }).kind).toBe("open-only");
   });
+
+  it("지도 핀을 숨긴 사건(pinHidden)은 날리지 않고 공문만 연다", () => {
+    expect(planUkmtoAlertOpen({ lat: 28.25, lng: 5.04, pinHidden: true })).toEqual({
+      kind: "open-only",
+      reason: "pin-hidden",
+    });
+    expect(planUkmtoAlertOpen({ lat: 28.25, lng: 5.04, pinHidden: false }).kind).toBe("fly");
+  });
 });

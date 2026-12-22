@@ -93,3 +93,29 @@ describe("GlobeDashboard 배선 — 비행·줌인과 사건 파일(교차검증
     expect(modal).toContain("from \"@/hooks/useDialog\"");
   });
 });
+
+describe("시그널 데스크 UKMTO 항목 → 비행·줌인 + 공문 A4 배선", () => {
+  it("시그널 데스크에 공문 A4 핸들러를 넘긴다", () => {
+    const page = src("../../GlobeDashboard.tsx");
+    expect(page).toContain("onOpenUkmtoAlertA4={openUkmtoAlertA4}");
+  });
+
+  it("selectDeskItem 은 ukmto:<id> 원본을 찾으면 공문 A4 로, 없으면 기존 ParchmentDossier 로 보낸다", () => {
+    const page = src("../../GlobeDashboard.tsx");
+    const fn = page.slice(
+      page.indexOf("const selectDeskItem = useCallback"),
+      page.indexOf("const openIndexEntry"),
+    );
+    expect(fn).toContain("findUkmtoIncidentForDeskItemId(id, ukmtoIncidents)");
+    expect(fn).toContain("openUkmtoAlertA4(ukmtoHit)");
+    // 매칭이 없으면 기존 양피지 사건 파일 경로로 내려간다
+    expect(fn).toContain("const picked = deskItems.find((x) => x.id === id)");
+    expect(fn).toContain("revealDeskItem(id)");
+  });
+
+  it("LiveFlashDesk UKMTO 행 클릭은 공문 A4 핸들러를 먼저 넘긴다", () => {
+    const desk = src("../LiveFlashDesk.tsx");
+    expect(desk).toContain("onOpenUkmtoAlertA4,");
+    expect(desk).toContain("openUkmtoDeskRow(row, { onOpenUkmtoAlertA4, onOpenUkmtoBrief, onFlyToCoords })");
+  });
+});

@@ -195,7 +195,7 @@ export function useMaritimeAlertBriefs({
       setMaritimeOffer(null);
       const show = () => setUkmtoA4Incident(incident);
       const plan = planUkmtoAlertOpen(
-        { lat: incident.lat, lng: incident.lng },
+        { lat: incident.lat, lng: incident.lng, pinHidden: incident.pinHidden === true },
         { reducedMotion: prefersReducedMotion(), liteMode },
       );
       if (plan.kind === "open-only") {

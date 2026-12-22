@@ -192,17 +192,25 @@ export function buildUkmtoDeskRows(incidents: readonly UkmtoIncidentPoint[], lan
 }
 
 export type UkmtoDeskOpenHandlers = {
+  /** UKMTO 행 클릭 — 비행·줌인 뒤 UKMTO 공식 공문 A4. 좌표 판단(비행·즉시 이동·비행 없음)은 이 핸들러가 맡는다 */
+  onOpenUkmtoAlertA4?: (incident: UkmtoIncidentPoint) => void;
   onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
   onFlyToCoords?: (lat: number, lng: number) => void;
 };
 
 /**
  * UKMTO 행 클릭.
- *  - `pinHidden`이거나 좌표가 없으면 아무것도 하지 않는다(엉뚱한 곳으로 날아가지 않게).
+ *  - 공문 A4 핸들러가 있으면 좌표 유무와 상관없이 A4 를 연다 — 좌표가 없거나 `pinHidden`이면
+ *    비행 없이 공문만, 유효한 좌표면 해역으로 비행·줌인한 뒤 공문을 연다(판단은 openUkmtoAlertA4).
+ *  - A4 핸들러가 없을 때는 예전 그대로 — `pinHidden`이거나 좌표가 없으면 아무것도 하지 않는다.
  *  - 기존 해상 경보 브리프가 있으면 그쪽이 지구본 비행까지 맡는다 — onFlyToCoords를 또 부르지 않는다(비행 중복 방지).
  *  - 브리프가 없으면 좌표로만 날아간다.
  */
 export function openUkmtoDeskRow(row: UkmtoDeskRow, handlers: UkmtoDeskOpenHandlers): boolean {
+  if (handlers.onOpenUkmtoAlertA4) {
+    handlers.onOpenUkmtoAlertA4(row.incident);
+    return true;
+  }
   if (!row.coords) return false;
   if (handlers.onOpenUkmtoBrief) {
     handlers.onOpenUkmtoBrief(row.incident);
@@ -213,6 +221,20 @@ export function openUkmtoDeskRow(row: UkmtoDeskRow, handlers: UkmtoDeskOpenHandl
     return true;
   }
   return false;
+}
+
+/**
+ * 시그널 데스크 속보 항목 id `ukmto:<id>` → UKMTO 원본 사건.
+ * 매칭되는 원본이 없으면 null — 부르는 쪽은 기존 양피지 사건 파일(ParchmentDossier)로 연다.
+ */
+export function findUkmtoIncidentForDeskItemId(
+  id: string,
+  incidents: readonly UkmtoIncidentPoint[] | null | undefined,
+): UkmtoIncidentPoint | null {
+  if (!id.startsWith("ukmto:") || !incidents || incidents.length === 0) return null;
+  const rawId = id.slice("ukmto:".length);
+  if (!rawId) return null;
+  return incidents.find((i) => i && String(i.id) === rawId) ?? null;
 }
 
 /* ── 가벼운 단발 조회(폴백) ─────────────────────────────────────────────
