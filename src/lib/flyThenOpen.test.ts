@@ -111,6 +111,61 @@ describe("decideFlyThenOpen — 언제 연기하고 언제 바로 여는가", ()
   });
 });
 
+describe("decideFlyThenOpen zoomIn — UKMTO 알림처럼 줌인이 목적일 때", () => {
+  it("멀리서 오면 지금 고도를 유지하지 않고 요청한 줌 고도로 꽂힌다", () => {
+    const d = decideFlyThenOpen({
+      coords: { lat: HORMUZ.lat, lng: HORMUZ.lng },
+      camera: SEOUL,
+      targetAltitude: 1.882,
+      zoomIn: true,
+      globeReady: true,
+      reducedMotion: false,
+    });
+    expect(d.kind).toBe("fly-then-open");
+    if (d.kind !== "fly-then-open") return;
+    expect(d.altitude).toBe(1.882);
+    expect(d.durationMs).toBeGreaterThanOrEqual(FLY_OPEN.minMs);
+    expect(d.durationMs).toBeLessThanOrEqual(FLY_OPEN.maxMs);
+  });
+
+  it("같은 자리라도 멀리서 보고 있으면 줌인한다", () => {
+    const d = decideFlyThenOpen({
+      coords: { lat: HORMUZ.lat, lng: HORMUZ.lng },
+      camera: { lat: HORMUZ.lat, lng: HORMUZ.lng, altitude: 3.0 },
+      targetAltitude: 1.882,
+      zoomIn: true,
+      globeReady: true,
+      reducedMotion: false,
+    });
+    expect(d.kind).toBe("fly-then-open");
+    if (d.kind === "fly-then-open") expect(d.altitude).toBe(1.882);
+  });
+
+  it("이미 그보다 가까이 보고 있으면 더 당기지 않는다", () => {
+    const d = decideFlyThenOpen({
+      coords: { lat: HORMUZ.lat, lng: HORMUZ.lng },
+      camera: { lat: HORMUZ.lat, lng: HORMUZ.lng, altitude: 0.4 },
+      targetAltitude: 1.882,
+      zoomIn: true,
+      globeReady: true,
+      reducedMotion: false,
+    });
+    expect(d.kind).toBe("open-now");
+  });
+
+  it("zoomIn을 켜지 않으면 예전처럼 지금 고도를 유지한다", () => {
+    const d = decideFlyThenOpen({
+      coords: { lat: HORMUZ.lat, lng: HORMUZ.lng },
+      camera: SEOUL,
+      targetAltitude: 1.882,
+      globeReady: true,
+      reducedMotion: false,
+    });
+    expect(d.kind).toBe("fly-then-open");
+    if (d.kind === "fly-then-open") expect(d.altitude).toBe(SEOUL.altitude);
+  });
+});
+
 describe("resolveOpenFlightMs · resolveLandingPitch", () => {
   it("멀수록 조금 길어지지만 상한을 넘지 않는다", () => {
     const near = resolveOpenFlightMs(200, 1.2, 0.5);

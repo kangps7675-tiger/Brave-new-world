@@ -104,6 +104,13 @@ export type FlyOpenRequest = {
   /** 강제로 정할 착지 틸트·방위. 없으면 거리로 정한다 */
   pitch?: number;
   bearing?: number;
+  /**
+   * true면 지금 보고 있는 고도를 유지하지 않고 targetAltitude 로 줌인한다.
+   * 기본(false)은 2026-12-19 규칙 — 지금 높이를 유지해 콜아웃을 잘못 눌러도
+   * 위성 바닥으로 꽂히지 않는다. UKMTO 피격 알림처럼 「그 해역으로 꽂히는」
+   * 줌인이 목적인 곳에서만 켠다. 이미 그보다 가까이 보고 있으면 더 당기지 않는다.
+   */
+  zoomIn?: boolean;
   globeReady: boolean;
   reducedMotion: boolean;
 };
@@ -154,15 +161,17 @@ export function decideFlyThenOpen(req: FlyOpenRequest): FlyOpenDecision {
    * 인텔(일반) 뷰가 유지된다. requested는 더 멀리서 보게 만드는 데만 쓰고,
    * 그보다 가까이 들어가지 않는다.
    */
+  const cameraAltitude = Number.isFinite(camera.altitude) ? camera.altitude : requested;
   const targetAltitude = Math.max(
     0.14,
-    Number.isFinite(camera.altitude) ? camera.altitude : requested,
+    req.zoomIn === true ? Math.min(requested, cameraAltitude) : cameraAltitude,
   );
   const distanceKm = flightDistanceKm(camera, { lat: lat as number, lng: lng as number });
   const sameSpot =
     Number.isFinite(distanceKm) &&
     distanceKm <= FLY_OPEN.alreadyThereKm &&
-    camera.altitude <= targetAltitude * FLY_OPEN.alreadyThereAltitudeFactor;
+    camera.altitude <=
+      targetAltitude * (req.zoomIn === true ? 1.12 : FLY_OPEN.alreadyThereAltitudeFactor);
   if (sameSpot) {
     return { kind: "open-now", reason: "already-there" };
   }
