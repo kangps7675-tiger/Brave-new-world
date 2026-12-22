@@ -1032,6 +1032,17 @@ main[data-ui-lang="en"]
     animation: none !important;
     filter: none;
   }
+  /*
+   * 예측시장 입구 깜빡임(시장 관련 Flash) — 모션 줄이기면 깜빡이지 않는다.
+   * 대신 부르는 쪽이 정지 점(.pm-flash-pulse-static)으로 바꿔 주고, 그 표시가 없으면 그대로 평소 모습이다.
+   * keyframes가 opacity 1로 끝나 animation:none을 걸어도 화면에 남는 흔적이 없다.
+   */
+  .pm-flash-pulse {
+    animation: none !important;
+  }
+  .pm-flash-pulse-static {
+    animation: none !important;
+  }
   /* 「채널 컷」 문구 — 깜빡임만 제거하고 글자는 그대로 보이게 */
   .tension-spike-cut__cutting-label {
     animation: none !important;
@@ -3014,4 +3025,43 @@ body[data-hud-hidden="true"] .globe-shell {
     box-shadow: none;
     opacity: 1;
   }
+}
+
+/*
+ * 예측시장 입구 깜빡임 — 시장 관련 Flash가 뜬 동안 왼쪽 독 「예측시장」 · 상단 칩 · 모바일 「증시」 탭이
+ * 잠깐 깜빡인다(2026-12-22, 필성 지시 "시장관련된건 예측시장이 깜빡깜빡").
+ *
+ * opacity만 쓴다 — box-shadow · filter · blur는 애니메이션하지 않는다(렌더링 최적화 PR #1089~#1093의 결).
+ * 한 주기 0.8초 × 3번 = 2.4초, 초당 3회를 넘지 않는다(WCAG 2.3.1 / WHO 광과민 기준).
+ * 끝(100%)이 opacity 1이라 애니메이션이 끝나면 평소 모습 그대로 남는다.
+ */
+@keyframes pm-flash-pulse-keyframes {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+
+.pm-flash-pulse {
+  animation: pm-flash-pulse-keyframes 0.8s ease-in-out 3;
+}
+
+/*
+ * 모션 줄이기 · 저사양(ultra-lite)에서 깜빡임 대신 남기는 정지 점 — 호박색 점 하나.
+ * 부르는 쪽(usePredictionMarketFlashPulse)이 이 클래스를 붙이고, 예측시장을 열면 지운다.
+ * 입구 요소는 position: relative여야 한다(독 칸 · 상단 칩 · 모바일 탭 모두 relative).
+ */
+.pm-flash-pulse-static::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgb(var(--cv-amber));
+  pointer-events: none;
 }

@@ -48,29 +48,40 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     expect(renderToStaticMarkup(createElement(LeftIconDock, { en: false, items, hidden: true }))).toBe("");
   });
 
-  it("상단 크롬 독의 「예측시장」 칸은 예측시장 보드 여닫기를 부른다 — 예전처럼 chip을 꽂지 않는다", () => {
+  it("상단 크롬 독의 「예측시장」 칸은 이제 예측시장 큰 창을 바로 연다 — 작은 보드는 큰 창 안 「보조 창」이 여닫는다", () => {
     const chrome = read("./DashboardTopChrome.tsx");
     const item = chrome.slice(chrome.indexOf('id: "dock-polymarket"'), chrome.indexOf("].filter((item)"));
     expect(item).toContain('label: en ? "Markets" : "예측시장"');
     expect(item).toContain("icon: MarketIcon");
-    expect(item).toContain("active: marketBoardOpen");
-    expect(item).toContain("onPress: onToggleMarketBoard");
+    expect(item).toContain("active: marketBoardOpen || predictionMarketOpen");
+    expect(item).toContain("onPress: onOpenPredictionMarket");
+    expect(item).toContain("pulse: pmFlashPulse.mode");
     expect(item).not.toContain("node:");
     expect(chrome).toContain("marketBoardOpen?: boolean");
-    expect(chrome).toContain("onToggleMarketBoard?: () => void");
+    expect(chrome).toContain("predictionMarketOpen?: boolean");
+    expect(chrome).toContain("onOpenPredictionMarket?: () => void");
     expect(chrome).toContain("marketBoardOpen = false");
     expect(chrome).toContain("import { FlashIcon, IndexIcon, MarketIcon, OrgIcon, ReportIcon, RouteIcon }");
   });
 
-  it("GlobeDashboard는 독 칸이 오가 켜는 상태로 보드를 독 옆에 세우고, 닫혀 있으면 그리지 않는다", () => {
+  it("GlobeDashboard는 큰 창을 바로 열고, 작은 보드는 큰 창의 보조 창으로 남겨 둔다", () => {
     const dash = read("../GlobeDashboard.tsx");
     expect(dash).toContain("const [marketBoardOpen, setMarketBoardOpen] = useState(false)");
     expect(dash).toContain("marketBoardOpen={marketBoardOpen}");
-    // React.memo 자식(DashboardTopChrome)에 안정 참조로 넘긴다 — 토글 동작은 그대로다
-    expect(dash).toContain("onToggleMarketBoard={onToggleMarketBoardStable}");
+    expect(dash).toContain("predictionMarketOpen={polymarketPanelOpen}");
+    expect(dash).toContain("onOpenPredictionMarket={onOpenPredictionMarketStable}");
+    // 보조 창 여닫이는 예전 눈금 그대로 — 큰 창 안 「보조 창」 단추가 부른다
     expect(dash).toContain(
       "const onToggleMarketBoardStable = useStableCallback(() => setMarketBoardOpen((open) => !open));",
     );
+    // 「예측시장」 칸 누름 — 큰 창을 「폴리마켓·칼시」 칸으로 바로 연다
+    expect(dash).toContain("const onOpenPredictionMarketStable = useStableCallback(() => {");
+    const opener = dash.slice(
+      dash.indexOf("const onOpenPredictionMarketStable = useStableCallback(() => {"),
+      dash.indexOf("const onOpenPredictionMarketStable = useStableCallback(() => {") + 400,
+    );
+    expect(opener).toContain('setMarketWindowRequest({ category: "prediction", nonce: Date.now() });');
+    expect(opener).toContain("setPolymarketPanelOpen(true);");
     // 닫혀 있으면 아무것도 남기지 않는다 — 열려 있을 때만(그리고 막·폰·사건 창이 없을 때만) 그린다
     expect(dash).toContain(
       "landingCurtainActive || isPhoneUi || anyCaseWindowOpen || !marketBoardOpen ? null : (",
@@ -85,6 +96,15 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     expect(dock).not.toContain("<MarketMoversCard");
   });
 
+  it("작은 보드는 큰 창이 열려 있을 때 스크림·큰 창 위로 올라간다 — 보조 창으로 함께 뜬다", () => {
+    const dash = read("../GlobeDashboard.tsx");
+    expect(dash).toContain("elevated={polymarketPanelOpen}");
+    const card = read("./MarketMoversCard.tsx");
+    expect(card).toContain("elevated?: boolean");
+    expect(card).toContain('data-market-board-elevated={elevated && !stacked ? "1" : undefined}');
+    expect(card).toContain('style={elevated && !stacked ? { zIndex: z("panel") + 1 } : undefined}');
+  });
+
   it("보드를 열어 둔 동안에는 같은 왼쪽 자리의 「내 나라 영향」·GPS 재밍 기둥을 그리지 않는다 — 둘이 겹치지 않는다", () => {
     const dash = read("../GlobeDashboard.tsx");
     const at = dash.indexOf("data-left-markets-dock");
@@ -96,7 +116,7 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     expect(dash.slice(at, at + 300)).toContain("left-[4.5rem]");
   });
 
-  it("큰 창(호가창 격자 · 폴리마켓·칼시)은 독의 칸이 아니라 보드 머리의 「전체 창」이 연다", () => {
+  it("큰 창(호가창 격자 · 폴리마켓·칼시)은 머리의 「보조 창」으로 작은 보드를 함께 띄운다", () => {
     const dash = read("../GlobeDashboard.tsx");
     expect(dash).toContain("const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false)");
     // 독이 보이는 데스크톱에서는 단추 없는 headless로 늘 마운트, 컴팩트 화면은 예전처럼 상단 칩
@@ -104,12 +124,22 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     expect(dash).toContain("open={polymarketPanelOpen}");
     expect(dash).toContain("onOpenChange={setPolymarketPanelOpen}");
     expect(dash).toContain("autoOpen={!landingCurtainActive}");
+    // 보조 창(작은 보드) 토글 — 데스크톱에서만 보이고 컴팩트 화면에서는 단추를 그리지 않는다
+    expect(dash).toContain("companionOpen={marketBoardOpen}");
+    expect(dash).toContain("onToggleCompanion={isCompactUi ? undefined : onToggleMarketBoardStable}");
 
     const chip = read("./PolymarketNavChip.tsx");
     expect(chip).toContain('variant?: "chip" | "rail" | "headless"');
     expect(chip).toContain('{variant === "headless" ? null : (');
     expect(chip).toContain("const open = openProp ?? uncontrolledOpen;");
     expect(chip).toContain("onOpenChange?.(next)");
+    expect(chip).toContain("companionOpen?: boolean");
+    expect(chip).toContain("onToggleCompanion?: () => void");
+    expect(chip).toContain("data-pm-companion-toggle");
+    expect(chip).toContain("aria-pressed={companionOpen}");
+    // 보조 창이 열려 있으면 큰 창이 왼쪽 보드 옆으로 비켜 선다(겹치지 않게)
+    expect(chip).toContain('data-pm-companion-open={companionOpen ? "1" : undefined}');
+    expect(chip).toContain("left-[calc(4.5rem+22rem+0.75rem)] right-3 mx-auto max-w-[64rem]");
     // 화면에 그대로 남는 표식은 건드리지 않았다(팝오버 열림 표시·급변 감시)
     expect(chip).toContain('data-pm-popover-open={open ? "" : undefined}');
     expect(chip).toContain("usePolymarketMarketsFeed({ active: open, focusTokenId, alertWatch: true })");
