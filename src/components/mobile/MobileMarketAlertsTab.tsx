@@ -27,6 +27,8 @@ import {
   alertStamp,
   candidateAlertTickers,
   collectSecFilingAlerts,
+  COMPANY_NEWS_MAX_AGE_HOURS,
+  filterFreshCompanyNews,
   macroAlertTitle,
   mergeCompanyNews,
   type CompanyNewsFeedItem,
@@ -180,6 +182,7 @@ export function MobileMarketAlertsView({
   onRefresh,
 }: MobileMarketAlertsViewProps) {
   const en = lang === "en";
+  const freshDays = Math.round(COMPANY_NEWS_MAX_AGE_HOURS / 24);
   const [allMacro, setAllMacro] = useState(false);
   const entries = useMemo(() => filterMarketMacroEntries(macro.items, filter), [macro.items, filter]);
   const urgent = macro.urgent;
@@ -345,8 +348,8 @@ export function MobileMarketAlertsView({
         ) : companyNews.length === 0 ? (
           <p className="px-3 py-3 font-mono text-micro leading-snug" style={{ color: MT.muted }} data-mobile-alert-company-empty>
             {en
-              ? "No verified company news for your pinned tickers or today's top movers — unconfirmed."
-              : "핀 고정한 티커나 오늘 급변 티커의 확인된 최신 기업 뉴스가 없습니다 — 미확인."}
+              ? `No verified company news in the last ${freshDays} days — unconfirmed.`
+              : `최근 ${freshDays}일 새 확인 매체 기업 뉴스가 없습니다 — 미확인.`}
           </p>
         ) : (
           <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-company-list>
@@ -627,7 +630,8 @@ export function MobileMarketAlertsTab({
       if (!alive) return;
       const anyOk = results.some((r) => r.ok);
       setCompanyState(anyOk ? "ready" : "failed");
-      setCompanyNews(mergeCompanyNews(results, 8));
+      // 7일보다 오래된 기사는 지금 알림으로 싣지 않는다 — 걸러낸 뒤 최신 8건만 (2026-12-22 감사)
+      setCompanyNews(filterFreshCompanyNews(mergeCompanyNews(results, 24), Date.now()).slice(0, 8));
       setCompanyNote(candidates.join(" · "));
     });
     void Promise.all(

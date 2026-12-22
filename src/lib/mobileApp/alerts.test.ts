@@ -4,9 +4,12 @@ import {
   alertStamp,
   candidateAlertTickers,
   collectSecFilingAlerts,
+  COMPANY_NEWS_MAX_AGE_HOURS,
+  filterFreshCompanyNews,
   macroAlertTitle,
   mergeCompanyNews,
   selectMarketMovingGeopolitics,
+  type CompanyNewsFeedItem,
 } from "@/lib/mobileApp/alerts";
 import { sparklineGeometry } from "@/lib/mobileApp/sparkline";
 import type { StackItem } from "@/lib/incidentStack/build";
@@ -192,6 +195,50 @@ describe("시각·제목 도우미", () => {
     expect(alertStamp("2026-12-21T01:30:00Z")).toBe("12.21 01:30Z");
     expect(alertDay("2026-12-21T01:30:00Z")).toBe("12.21");
     expect(alertStamp(null)).toBe("");
+  });
+});
+
+describe("기업 뉴스 신선도 — 7일 창 (2026-12-22 감사)", () => {
+  const news = (id: string, publishedAt: string | null): CompanyNewsFeedItem => ({
+    id,
+    ticker: "BAL",
+    companyName: "BAE Systems",
+    title: `Headline ${id}`,
+    source: "Aviation Week",
+    tier: 1,
+    publishedAt,
+    link: `https://x/${id}`,
+  });
+  /** 2026-12-22 12:00 UTC — 감사 시점 */
+  const AUDIT_NOW = Date.UTC(2026, 11, 22, 12, 0);
+
+  it("11일 오래된 기사(12.11)는 12.22에 걸러진다 — 지금 알림으로 싣지 않는다", () => {
+    const items = [
+      news("stale", "2026-12-11T09:00:00Z"),
+      news("fresh", "2026-12-21T09:00:00Z"),
+    ];
+    const kept = filterFreshCompanyNews(items, AUDIT_NOW);
+    expect(kept.map((i) => i.id)).toEqual(["fresh"]);
+    expect(COMPANY_NEWS_MAX_AGE_HOURS).toBe(168);
+  });
+
+  it("7일 경계 — 7일 이내는 남기고, 넘으면 뺀다", () => {
+    const items = [
+      news("edge-in", new Date(AUDIT_NOW - 168 * 3_600_000).toISOString()),
+      news("edge-out", new Date(AUDIT_NOW - 168 * 3_600_000 - 1).toISOString()),
+    ];
+    expect(filterFreshCompanyNews(items, AUDIT_NOW).map((i) => i.id)).toEqual(["edge-in"]);
+  });
+
+  it("날짜가 없거나 깨진 기사는 신선도를 증명할 수 없어 뺀다", () => {
+    const items = [news("undated", null), news("broken", "not-a-date"), news("ok", "2026-12-22T01:00:00Z")];
+    expect(filterFreshCompanyNews(items, AUDIT_NOW).map((i) => i.id)).toEqual(["ok"]);
+  });
+
+  it("인자 없이도 168시간을 기본으로 쓰고, now가 없으면 빈 배열", () => {
+    const items = [news("a", "2026-12-20T00:00:00Z"), news("b", "2026-12-01T00:00:00Z")];
+    expect(filterFreshCompanyNews(items, AUDIT_NOW).map((i) => i.id)).toEqual(["a"]);
+    expect(filterFreshCompanyNews(items, Number.NaN)).toEqual([]);
   });
 });
 
