@@ -175,3 +175,43 @@ describe("다른 데이터 레이어 호버 카드는 그대로다", () => {
     expect(lane.title).toBe("홍해 항로");
   });
 });
+
+describe("주요국 항모·러시아 키로프급 기함 호버 카드", () => {
+  it("외국 항모는 kind carrier로 상세 행·기준 배지·근거 출처를 싣는다", async () => {
+    const { FOREIGN_CARRIERS_SEED } = await import("@/data/foreignCarriers");
+    const carrier = FOREIGN_CARRIERS_SEED.find((c) => c.id === "ru-080")!;
+    expect(resolveHoverLayerId(baseParams({ hoveredCarrier: carrier }))).toBe("us-carriers");
+    const card = buildHoverCard(baseParams({ hoveredCarrier: carrier }));
+    expect(card.kind).toBe("carrier");
+    if (card.kind !== "carrier") return;
+    expect(card.title).toBe("아드미랄 나히모프");
+    expect(card.badge).toBe("핵추진 미사일순양함 기함");
+    expect(card.rows.find((r) => r.label === "기준 시각")?.value).toBe("2026-07-26");
+    expect(card.rows.find((r) => r.label === "확인 해역")?.value).toContain("세베로모르스크");
+    expect(card.sourceUrl).toBe("https://tass.com/defense/2165487");
+    expect(card.hint).toContain("모항 기준 · 실시간 위치 아님");
+    expect(card.body).toContain("실시간 위치 추적이 아닙니다");
+  });
+
+  it("미국 항모는 기존 static 카드 그대로다 — 메타에 함급·만재배수량을 짧게 붙인다", async () => {
+    const { US_CARRIERS_SEED } = await import("@/data/usCarriers");
+    const us = US_CARRIERS_SEED.find((c) => c.id === "cvn-69")!;
+    const card = buildHoverCard(baseParams({ hoveredCarrier: us }));
+    expect(card.kind).toBe("static");
+    expect(card.title).toBe("USS Dwight D. Eisenhower");
+    expect(card.meta).toContain("CVN 69");
+    expect(card.meta).toContain("니미츠급");
+    expect(card.meta).toContain("만재배수량");
+    expect(card.meta).toContain("10.4만 t");
+
+    const ford = US_CARRIERS_SEED.find((c) => c.id === "cvn-78")!;
+    const fordCard = buildHoverCard(baseParams({ hoveredCarrier: ford }));
+    expect(fordCard.kind).toBe("static");
+    expect(fordCard.meta).toContain("제럴드 R. 포드급");
+    expect(fordCard.meta).toContain("10.2만 t");
+
+    const fordEn = buildHoverCard(baseParams({ hoveredCarrier: ford, labelLanguage: "en" }));
+    expect(fordEn.meta).toContain("Gerald R. Ford-class");
+    expect(fordEn.meta).toContain("Full load");
+  });
+});
