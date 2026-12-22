@@ -94,15 +94,17 @@ export function CursorHoverCard({
             <p className={badge ? "mt-1.5 text-sky-100/85" : "mt-1 text-sky-100/85"}>{detail}</p>
           ) : null}
           {body ? (
-            <div className="mt-1.5 rounded-md border border-sky-400/15 bg-sky-950/40 px-2 py-1.5">
-              <p className="text-micro font-medium uppercase tracking-wide text-sky-300/70">
+            /* bg-cv-layer: 지형(light) 톤에서 전역 CSS가 sky-950/40 배경을 흰 바탕으로 뒤집어
+               밝은 글자가 묻히던 문제를 막는다(2026-12-23). cv 토큰은 톤과 무관하게 짙은 터미널 표면이다. */
+            <div className="mt-1.5 rounded-md border border-sky-400/15 bg-cv-layer/70 px-2 py-1.5">
+              <p className="text-micro font-medium uppercase tracking-wide text-sky-300/80">
                 의미 · What this is
               </p>
               <p className="mt-0.5 whitespace-pre-line text-meta leading-4 text-sky-100/80">{body}</p>
             </div>
           ) : null}
-          {meta ? <p className="mt-1 text-micro text-sky-200/55">{meta}</p> : null}
-          {hint ? <p className="mt-1 text-micro text-sky-200/45">{hint}</p> : null}
+          {meta ? <p className="mt-1 text-micro text-sky-200/75">{meta}</p> : null}
+          {hint ? <p className="mt-1 text-micro text-sky-200/65">{hint}</p> : null}
         </>
       )}
     </div>
