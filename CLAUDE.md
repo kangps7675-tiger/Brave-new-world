@@ -944,6 +944,16 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - `retroMatchToFlashInput`은 미검증 매칭에 null을 돌려주고, `pushFlashAlert`도 미검증 `retroactive` 입력을 일반 속보 배너로 내려보내지 않고 버린다. `scanRetroFollowups`와 크론 `runRetroactiveFollowups`는 검증된 후속 속보에만 발동한다. 미검증 속보는 워치를 소모하지 않고 pending으로 남으며, 감시 루프 모달·`activeWatches`에서만 보인다.
 - 속보 데스크 `StackItem`(`incidentStack/build.ts`)은 기사 원본의 `verdict`·trustTier·outletVetted를 `flashVerdict`·`flashTier1Confirmed`·`flashIndependentCount`·`trustTier`·`outletVetted`로 옮긴다. `GlobeDashboard`의 `bannerArrivals`가 이를 감시자에 넘기고, 크론 쪽은 `buildRetroNewsFromStream`이 `/api/news-stream`의 `hero`·`flashHeroes`·`verified`·`stateMedia`에서 같은 근거를 읽는다.
 
+## 사건 파일 뒤 가운데 이메일 창 (2026-12-23)
+
+베타 퍼널 2단을 바꿨다. 예전에는 A4 1차 원문을 세 번 열어야 지구본 아래 한 줄 배너가 떴다. 지금은 사건 파일을 한 번 열었다 닫으면 화면 가운데에 이메일 창이 한 번 뜬다. A4를 세 번 연 사람과 「알림·브리핑 받기」 손잡이도 같은 창을 연다(`BETA_FUNNEL.caseLeadThreshold` 1, `a4LeadThreshold` 3, 둘 중 하나면 된다).
+- **언제**: `GlobeDashboard`가 양피지 사건 파일(`stackParchmentId`)이 열리고 닫히는 것을 `noteCaseFile`(`src/lib/betaFunnel.ts`)로 알린다. 열릴 때 횟수(`vg_case_open_count`)를 세고 제목과 판정을 기억한다. 파일이 떠 있는 동안에는 창을 띄우지 않고 닫은 뒤에 띄운다. 손잡이로 띄운 경우는 이 조건을 따지지 않는다.
+- **화면**: `src/components/beta/EmailLeadModal.tsx`. 방금 본 사건의 제목과 판정(`flashVerdictLabel`)을 한 줄로 적고, 그 자리에서 이메일 칸·동의 체크·신청 단추를 둔다. 닫기 단추는 40px이고 Escape로도 닫힌다. 색은 `cv-*` 토큰만 쓴다. 옛 `EmailLeadBanner`는 지웠다.
+- **신청**: 랜딩과 같은 `/api/email/subscribe`, 같은 동의 문구(`EMAIL_CONSENT`), 같은 숨은 칸, 같은 확인 메일(이중 동의)이다. 신청하면 `markEmailLeadHandled`로 다시 묻지 않는다. 닫으면 7일 쉰다.
+- **계측**: `trackEmailLeadModal`(`view`·`close`·`sent`·`invalid`·`consent`·`down`, 주소는 담지 않는다).
+- **테스트**: `betaFunnel.test.ts`(열림 횟수·중복·쿨다운), `betaFunnelUi.test.ts`(창 문구·역할·배선·토큰).
+- **한계**: 실제 화면에서 뜨는 모습과 타이밍은 보지 못했다(샌드박스에 WebGL이 없고 PR 브랜치에는 Vercel 미리보기가 없다). 사건 파일을 한 번만 열어도 묻는 것이 너무 이르다는 반응이 나오면 `caseLeadThreshold`를 올린다. 이 임계값은 지표로 정한 것이 아니라 필성의 지시다.
+
 ## 사건 배지 판정 적중률 공개 (2026-12-21)
 
 속보에 붙은 확인 배지(확인·유력·단독 보도·자료 없음)를 처음 받은 순간 그대로 저장해 두고, 나중에 같은 사건의 배지가 어떻게 됐는지로 사후 채점해 공개한다. 배지는 «사실인가»가 아니라 «독립 매체 몇 곳이 받쳐 주나»를 센 값이므로, 적중은 «배지가 버텼거나 올라갔다»에서만 센다.

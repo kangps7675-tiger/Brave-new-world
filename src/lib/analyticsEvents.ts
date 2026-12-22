@@ -75,3 +75,11 @@ export function trackSceneOpen(
 export function trackSceneCardCopy(mode: string | null) {
   safeTrack("scene_card_copy", { mode: mode ?? "unknown" });
 }
+
+/** 사건 파일 뒤 이메일 창 — 떴다, 닫았다, 보냈다를 센다(이메일 주소는 담지 않는다) */
+export function trackEmailLeadModal(
+  step: "view" | "close" | "sent" | "invalid" | "consent" | "down",
+  hasCase: boolean,
+) {
+  safeTrack("email_lead_modal", { step, hasCase });
+}

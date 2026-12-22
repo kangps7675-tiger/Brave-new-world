@@ -2,7 +2,8 @@
  * 베타 4단 계단식 퍼널의 상태·설정 한곳.
  *
  *  1단 · 무벽 체험         랜딩 → `/?enter=1` 그대로 (이 파일과 무관)
- *  2단 · 이메일 리드        A4 1차 원문을 3번 열면 한 줄 브리핑 배너 (7일 닫기 쿨다운)
+ *  2단 · 이메일 리드        사건 파일을 한 번 열었다 닫으면 화면 가운데 이메일 창 (7일 닫기 쿨다운).
+ *                          A4 1차 원문을 3번 열어도 같은 창이 뜬다
  *  3단 · Pro 신호 맛보기 잠금 실제 상단 지표는 보여 주고 전체 이력·드릴다운만 잠근다
  *  4단 · Polar.sh 결제 자리  얼리버드 첫 2개월 $29/월 → 이후 $49/월
  *
@@ -18,6 +19,8 @@ export type BetaFunnelStorage = Pick<Storage, "getItem" | "setItem">;
 export const BETA_FUNNEL = {
   /** A4 1차 원문을 몇 번 열면 이메일 리드를 묻는가 */
   a4LeadThreshold: 3,
+  /** 사건 파일을 몇 번 열었다 닫으면 이메일 리드를 묻는가 */
+  caseLeadThreshold: 1,
   /** 배너를 닫았을 때 다시 묻기까지 쉬는 기간 */
   dismissCooldownDays: 7,
   /** 얼리버드 가격 (첫 2개월) */
@@ -31,6 +34,7 @@ export const BETA_FUNNEL = {
 export const DISMISS_COOLDOWN_MS = BETA_FUNNEL.dismissCooldownDays * 24 * 60 * 60 * 1000;
 
 export const A4_OPEN_COUNT_KEY = "vg_a4_open_count";
+export const CASE_OPEN_COUNT_KEY = "vg_case_open_count";
 export const EMAIL_LEAD_DISMISSED_AT_KEY = "vg_email_lead_dismissed_at";
 export const EMAIL_LEAD_HANDLED_KEY = "vg_email_lead_handled";
 export const PRO_PREVIEW_KEY = "vg_pro_preview_unlocked";
@@ -87,6 +91,35 @@ export function recordA4Open(storage: BetaFunnelStorage | null = safeLocalStorag
   return next;
 }
 
+/** 지금까지 사건 파일을 연 횟수 */
+export function readCaseOpenCount(storage: BetaFunnelStorage | null = safeLocalStorage()): number {
+  return readInt(storage, CASE_OPEN_COUNT_KEY);
+}
+
+export type LeadCaseContext = { title: string; verdict?: string | null };
+
+/**
+ * 사건 파일이 열리고 닫히는 것을 알린다. 열릴 때 횟수를 세고 제목을 기억하며,
+ * 파일이 떠 있는 동안에는 이메일 창을 띄우지 않는다(보던 화면을 가리지 않으려고).
+ * 닫힌 뒤에 조건이 맞으면 창이 뜬다.
+ */
+export function noteCaseFile(
+  open: boolean,
+  context: LeadCaseContext | null = null,
+  storage: BetaFunnelStorage | null = safeLocalStorage(),
+): void {
+  if (open === caseFileOpen) {
+    if (open && context) leadCase = context;
+    return;
+  }
+  caseFileOpen = open;
+  if (open) {
+    if (context) leadCase = context;
+    writeRaw(storage, CASE_OPEN_COUNT_KEY, String(readCaseOpenCount(storage) + 1));
+  }
+  refresh();
+}
+
 /** 배너를 닫은 뒤 7일이 지나지 않았는가 */
 export function isEmailLeadCoolingDown(
   now: number = Date.now(),
@@ -100,14 +133,17 @@ export function isEmailLeadCoolingDown(
 }
 
 /**
- * 이메일 리드 배너를 띄울 때인가 — A4를 3번 이상 열었고, 닫기 쿨다운 중이 아니고,
+ * 이메일 리드 창을 띄울 때인가 — A4를 3번 이상 열었거나 사건 파일을 한 번 이상 열었고, 닫기 쿨다운 중이 아니고,
  * 이미 처리(신청 창을 열어 봄)한 적이 없을 때.
  */
 export function shouldShowEmailLead(
   now: number = Date.now(),
   storage: BetaFunnelStorage | null = safeLocalStorage(),
 ): boolean {
-  if (readA4OpenCount(storage) < BETA_FUNNEL.a4LeadThreshold) return false;
+  const enough =
+    readA4OpenCount(storage) >= BETA_FUNNEL.a4LeadThreshold ||
+    readCaseOpenCount(storage) >= BETA_FUNNEL.caseLeadThreshold;
+  if (!enough) return false;
   if (readFlag(storage, EMAIL_LEAD_HANDLED_KEY)) return false;
   if (isEmailLeadCoolingDown(now, storage)) return false;
   return true;
@@ -185,8 +221,10 @@ export function resolveEarlyBirdMode(
 
 export type BetaFunnelSnapshot = {
   a4OpenCount: number;
-  /** 2단 이메일 리드 배너를 지금 띄울지 */
+  /** 2단 이메일 리드 창을 지금 띄울지 */
   leadPromptOpen: boolean;
+  /** 방금 본 사건 — 창 안에 한 줄로 적는다. 없으면 null */
+  leadCase: LeadCaseContext | null;
   /** 3·4단 Pro 얼리버드 창이 열려 있는지 */
   proModalOpen: boolean;
   /** Beta Pro Preview 무료 열림 */
@@ -199,6 +237,8 @@ export type BetaFunnelSnapshot = {
 
 let proModalOpen = false;
 let manualLeadPrompt = false;
+let caseFileOpen = false;
+let leadCase: LeadCaseContext | null = null;
 let cachedSnapshot: BetaFunnelSnapshot | null = null;
 const listeners = new Set<() => void>();
 
@@ -206,7 +246,8 @@ function computeSnapshot(now: number = Date.now()): BetaFunnelSnapshot {
   const storage = safeLocalStorage();
   return {
     a4OpenCount: readA4OpenCount(storage),
-    leadPromptOpen: manualLeadPrompt || shouldShowEmailLead(now, storage),
+    leadPromptOpen: manualLeadPrompt || (!caseFileOpen && shouldShowEmailLead(now, storage)),
+    leadCase,
     proModalOpen,
     previewUnlocked: isProPreviewUnlocked(storage),
     earlyBirdReserved: isEarlyBirdReserved(storage),
@@ -217,6 +258,7 @@ function computeSnapshot(now: number = Date.now()): BetaFunnelSnapshot {
 const SERVER_SNAPSHOT: BetaFunnelSnapshot = {
   a4OpenCount: 0,
   leadPromptOpen: false,
+  leadCase: null,
   proModalOpen: false,
   previewUnlocked: false,
   earlyBirdReserved: false,
@@ -260,6 +302,8 @@ export function closeProEarlyBirdModal(): void {
 export function resetBetaFunnelForTests(): void {
   proModalOpen = false;
   manualLeadPrompt = false;
+  caseFileOpen = false;
+  leadCase = null;
   cachedSnapshot = null;
   listeners.clear();
 }

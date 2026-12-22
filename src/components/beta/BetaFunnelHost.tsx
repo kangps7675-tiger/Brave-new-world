@@ -8,21 +8,15 @@ import {
   getBetaFunnelSnapshot,
   subscribeBetaFunnel,
 } from "@/lib/betaFunnel";
-import { EmailLeadBanner } from "@/components/beta/EmailLeadBanner";
+import { EmailLeadModal } from "@/components/beta/EmailLeadModal";
 import { ProEarlyBirdModal } from "@/components/beta/ProEarlyBirdModal";
 
 /**
  * 베타 퍼널의 화면 자리 하나 — 지구본 전역에 한 번만 둔다(GlobeDashboard).
- *  - 2단: 한 줄 이메일 리드 배너
+ *  - 2단: 사건 파일을 보고 난 뒤 가운데 이메일 창
  *  - 3·4단: 얼리버드·Pro 비교 창(잠금 줄과 상단 PRO 배지가 같은 창을 연다)
  */
-export function BetaFunnelHost({
-  lang,
-  onOpenBriefingSignup,
-}: {
-  lang: LabelLanguage;
-  onOpenBriefingSignup: () => void;
-}) {
+export function BetaFunnelHost({ lang }: { lang: LabelLanguage }) {
   const snapshot = useSyncExternalStore(
     subscribeBetaFunnel,
     getBetaFunnelSnapshot,
@@ -30,7 +24,7 @@ export function BetaFunnelHost({
   );
   return (
     <>
-      <EmailLeadBanner lang={lang} onOpenSignup={onOpenBriefingSignup} />
+      <EmailLeadModal lang={lang} />
       {snapshot.proModalOpen ? (
         <ProEarlyBirdModal open lang={lang} onClose={closeProEarlyBirdModal} />
       ) : null}

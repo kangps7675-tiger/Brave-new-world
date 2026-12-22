@@ -191,6 +191,7 @@ import { newsStreamItemForAlert } from "@/lib/news/flashAlertDossier";
 import { LiveuaFlashToast } from "@/components/globe/LiveuaFlashToast";
 import { useBreakingCallout } from "@/hooks/useBreakingCallout";
 import { StackItemParchment } from "@/components/globe/StackItemParchment";
+import { noteCaseFile } from "@/lib/betaFunnel";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
@@ -7102,6 +7103,19 @@ export function GlobeDashboard({
     ],
   );
 
+  // 베타 퍼널 2단 — 사건 파일이 열리고 닫히는 것을 알린다(닫힌 뒤에 가운데 이메일 창이 뜬다)
+  useEffect(() => {
+    if (stackParchmentId == null) {
+      noteCaseFile(false);
+      return;
+    }
+    const opened = deskItems.find((x) => x.id === stackParchmentId);
+    noteCaseFile(
+      true,
+      opened ? { title: labelLanguage === "en" ? (opened.titleEn ?? opened.title) : opened.title, verdict: opened.flashVerdict ?? null } : null,
+    );
+  }, [stackParchmentId, deskItems, labelLanguage]);
+
   /** 콜아웃을 눌렀을 때 그 사건의 양피지 사건 파일을 연다 */
   const openDossierFromCallout = openDossierById;
 
@@ -8688,11 +8702,8 @@ export function GlobeDashboard({
           />
         ) : null}
 
-        {/* 베타 4단 퍼널 — A4 3번 열면 한 줄 이메일 배너, 잠금 줄·상단 PRO 배지는 얼리버드 창 */}
-        <BetaFunnelHost
-          lang={labelLanguage}
-          onOpenBriefingSignup={() => setBriefingSignupOpen(true)}
-        />
+        {/* 베타 4단 퍼널 — 사건 파일을 보고 난 뒤 가운데 이메일 창, 잠금 줄·상단 PRO 배지는 얼리버드 창 */}
+        <BetaFunnelHost lang={labelLanguage} />
 
         {/* 창을 닫았을 때 줌인 상태였으면 — 지구 전체로 돌아가는 작은 단추 */}
         {showGlobeReset ? (
