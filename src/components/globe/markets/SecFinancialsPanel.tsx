@@ -2,10 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { StockWindowCluesView } from "@/components/globe/markets/StockWindowClues";
 import { useDialog } from "@/hooks/useDialog";
+import { useOfficialRecords } from "@/hooks/useOfficialRecords";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import type { OfficialRecord } from "@/lib/officialRecords";
 import { secItemLabel } from "@/lib/secFilings";
 import { zc } from "@/lib/uiStack";
+import { loadPerfPrefs } from "@/lib/ultraLiteMode";
 import {
   SEC_FINANCIAL_BALANCE_METRICS,
   SEC_FINANCIAL_INCOME_METRICS,
@@ -25,7 +29,9 @@ import type { CompanyNewsItem } from "@/lib/companyNews";
 /**
  * 「SEC EDGAR 공식 재무 요약」 — 미국 상장 개별주 자산 카드 안에 붙는 1차 공시 수치 판.
  *
- * 기본 화면(5초 스캔): PRIMARY RECORD · SEC EDGAR 배지, 최신 기준 기간, 핵심 5개 지표
+ * 기본 화면(5초 스캔): PRIMARY RECORD · SEC EDGAR 배지, 「최근 24~72h 동시간대 확인된 단서」
+ * (같은 창의 8-K(6-K)·Form 4 공시, Federal Register·DoD 계약 등 1등급 공식 원문, 확인 매체 보도 —
+ * 「상승 이유」 같은 인과 단정 없이 같은 시간대 자료만 나란히), 최신 기준 기간, 핵심 5개 지표
  * (매출·영업이익·순이익·현금성자산·총부채)와 전년 동기 대비 증감, 최근 10-K/10-Q 원문 열기 버튼.
  * 「재무제표 더보기」를 누르면 최근 4개 분기(10-Q·6-K에 분기로 태깅된 기간만)와 최근 3개년
  * (10-K·20-F) 손익계산서·재무상태표 비교표와 함께 「중요 문서 · OSINT 공시 메뉴」 탭
@@ -157,6 +163,11 @@ export function SecFinancialsPanelView({
   expanded = false,
   onToggle,
   initialFilingTab = "periodic",
+  clueOfficialRecords = [],
+  clueNews = [],
+  clueNewsStatus = "ready",
+  clueNow,
+  clueUltraLite = false,
 }: {
   ticker: string;
   lang: LabelLanguage;
@@ -165,6 +176,15 @@ export function SecFinancialsPanelView({
   expanded?: boolean;
   onToggle?: () => void;
   initialFilingTab?: SecFilingTabId;
+  /** 「동시간대 확인된 단서」에 함께 쓰는 1등급 공식 원문(DoD 계약·OFAC 등) */
+  clueOfficialRecords?: readonly OfficialRecord[];
+  /** 「동시간대 확인된 단서」에 함께 쓰는 확인 매체 기사 (/api/company-news) */
+  clueNews?: readonly CompanyNewsItem[];
+  clueNewsStatus?: CompanyNewsViewStatus;
+  /** 창 기준 시각(epoch ms). 없으면 응답의 fetchedAt을 기준으로 삼는다(테스트 결정론) */
+  clueNow?: number;
+  /** 경량(Ultra-Lite) 모드 — 이미 받은 SEC 공시만 쓰고 추가 조회분은 표시하지 않는다 */
+  clueUltraLite?: boolean;
 }) {
   const en = lang === "en";
   const data = payload && payload.ok ? payload : null;
@@ -174,6 +194,8 @@ export function SecFinancialsPanelView({
   const summary = supported ? data!.summary! : null;
   const currency = data?.currency ?? null;
   const geoDigest = secGeoDisclosureDigest(data);
+  const fetchedMs = data?.fetchedAt ? Date.parse(data.fetchedAt) : NaN;
+  const clueNowMs = clueNow ?? (Number.isFinite(fetchedMs) ? fetchedMs : Date.now());
 
   return (
     <section
@@ -225,7 +247,19 @@ export function SecFinancialsPanelView({
       ) : (
         <>
           <div className="px-2.5 pb-2 pt-2">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-micro text-cv-termMuted">
+            {/* 최근 24~72h 동시간대 확인된 단서 — 「상승 이유」 없이 같은 창의 공시·공식 원문·보도만 나란히 */}
+            <StockWindowCluesView
+              ticker={ticker}
+              lang={lang}
+              filings={data.filings ?? []}
+              policyDocs={data.policyDocs ?? []}
+              officialRecords={clueOfficialRecords}
+              news={clueNews}
+              newsStatus={clueNewsStatus}
+              ultraLite={clueUltraLite}
+              now={clueNowMs}
+            />
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-micro text-cv-termMuted">
               <span data-sec-financials-period className="font-bold text-cv-termText">
                 {summary.period.label}
               </span>
@@ -807,6 +841,93 @@ type CompanyNewsState = {
   provider: string | null;
 };
 
+/**
+ * `/api/company-news` 클라이언트 캐시 — 같은 종목을 「동시간대 확인된 단서」와
+ * 펼친 「기업 뉴스」가 함께 쓸 때 요청이 두 번 나가지 않게 묶는다(무료 RSS·30분 서버 캐시).
+ */
+const COMPANY_NEWS_CLIENT_TTL_MS = 3 * 60_000;
+const COMPANY_NEWS_CLIENT_FAIL_TTL_MS = 30_000;
+const companyNewsClientCache = new Map<string, { at: number; state: CompanyNewsState }>();
+const companyNewsInflight = new Map<string, Promise<CompanyNewsState>>();
+
+function companyNewsKey(symbol: string, companyName: string | null): string {
+  return `${symbol}|${(companyName ?? "").trim().toLowerCase()}`;
+}
+
+function freshCompanyNews(key: string): CompanyNewsState | null {
+  const hit = companyNewsClientCache.get(key);
+  if (!hit) return null;
+  const ttl = hit.state.status === "ready" ? COMPANY_NEWS_CLIENT_TTL_MS : COMPANY_NEWS_CLIENT_FAIL_TTL_MS;
+  return Date.now() - hit.at < ttl ? hit.state : null;
+}
+
+function loadCompanyNewsClient(symbol: string, companyName: string | null): Promise<CompanyNewsState> {
+  const key = companyNewsKey(symbol, companyName);
+  const running = companyNewsInflight.get(key);
+  if (running) return running;
+  const params = new URLSearchParams({ ticker: symbol });
+  if (companyName) params.set("name", companyName);
+  const job = fetch(`/api/company-news?${params.toString()}`, { cache: "no-store" })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`http_${res.status}`);
+      return (await res.json()) as {
+        ok?: boolean;
+        items?: CompanyNewsItem[];
+        provider?: string | null;
+      };
+    })
+    .then((data): CompanyNewsState => {
+      if (!data || data.ok === false) return { status: "failed", items: [], provider: null };
+      return {
+        status: "ready",
+        items: Array.isArray(data.items) ? data.items : [],
+        provider: data.provider ?? null,
+      };
+    })
+    .catch((): CompanyNewsState => ({ status: "failed", items: [], provider: null }))
+    .then((next) => {
+      companyNewsClientCache.set(key, { at: Date.now(), state: next });
+      return next;
+    })
+    .finally(() => {
+      companyNewsInflight.delete(key);
+    });
+  companyNewsInflight.set(key, job);
+  return job;
+}
+
+/** 최신 기업 뉴스 상태 — enabled=false면 부르지 않고 loading 상태로 둔다(경량 모드) */
+function useCompanyNews(
+  ticker: string,
+  companyName: string | null,
+  enabled: boolean,
+): CompanyNewsState {
+  const symbol = ticker.trim().toUpperCase();
+  const [state, setState] = useState<CompanyNewsState>(() => {
+    return freshCompanyNews(companyNewsKey(symbol, companyName)) ?? { status: "loading", items: [], provider: null };
+  });
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const key = companyNewsKey(symbol, companyName);
+    const cached = freshCompanyNews(key);
+    if (cached) {
+      setState(cached);
+      return undefined;
+    }
+    let alive = true;
+    setState({ status: "loading", items: [], provider: null });
+    void loadCompanyNewsClient(symbol, companyName).then((next) => {
+      if (alive) setState(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [symbol, companyName, enabled]);
+
+  return state;
+}
+
 /** 모달 하단 「기업 뉴스」 실데이터 판 — `/api/company-news?ticker=…&name=…`를 한 번 부른다 */
 export function CompanyNewsSection({
   ticker,
@@ -818,48 +939,7 @@ export function CompanyNewsSection({
   companyName: string | null;
 }) {
   const symbol = ticker.trim().toUpperCase();
-  const [state, setState] = useState<CompanyNewsState>({ status: "loading", items: [], provider: null });
-
-  useEffect(() => {
-    let alive = true;
-    const controller = new AbortController();
-    setState({ status: "loading", items: [], provider: null });
-    const params = new URLSearchParams({ ticker: symbol });
-    if (companyName) params.set("name", companyName);
-    fetch(`/api/company-news?${params.toString()}`, {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`http_${res.status}`);
-        return (await res.json()) as {
-          ok?: boolean;
-          items?: CompanyNewsItem[];
-          provider?: string | null;
-        };
-      })
-      .then((data) => {
-        if (!alive) return;
-        if (!data || data.ok === false) {
-          setState({ status: "failed", items: [], provider: null });
-          return;
-        }
-        setState({
-          status: "ready",
-          items: Array.isArray(data.items) ? data.items : [],
-          provider: data.provider ?? null,
-        });
-      })
-      .catch((error: unknown) => {
-        if (!alive) return;
-        if (error instanceof Error && error.name === "AbortError") return;
-        setState({ status: "failed", items: [], provider: null });
-      });
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [symbol, companyName]);
+  const state = useCompanyNews(symbol, companyName, true);
 
   return (
     <CompanyNewsList
@@ -1008,6 +1088,11 @@ export function SecFinancialsSection({
   const eligible = isSecFinancialsEligibleTicker(symbol);
   const [state, setState] = useState<LoadState>({ status: "loading", data: null });
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [ultraLite, setUltraLite] = useState(false);
+
+  useEffect(() => {
+    setUltraLite(loadPerfPrefs().ultraLite);
+  }, []);
 
   useEffect(() => {
     if (!eligible) return undefined;
@@ -1038,6 +1123,12 @@ export function SecFinancialsSection({
     };
   }, [symbol, eligible, defaultExpanded]);
 
+  // 「동시간대 확인된 단서」 — SEC 응답을 받은 뒤에만 보도·1등급 공식 원문을 곁들인다
+  // (경량 모드에서는 추가 조회 없이 이미 받은 SEC 공시만 쓴다)
+  const secReady = eligible && state.status === "ready" && state.data?.ok === true && state.data.supported === true;
+  const clueOfficialRecords = useOfficialRecords(secReady && !ultraLite);
+  const clueNews = useCompanyNews(symbol, state.data?.companyName ?? null, secReady && !ultraLite);
+
   if (!eligible) return null;
   // 선물·ETF·비상장으로 API가 확인해 준 뒤에는 빈 껍데기 판을 남기지 않는다
   if (state.status === "ready" && state.data && state.data.ok && !state.data.supported) return null;
@@ -1049,6 +1140,11 @@ export function SecFinancialsSection({
       payload={state.data}
       expanded={expanded}
       onToggle={() => setExpanded((prev) => !prev)}
+      clueOfficialRecords={clueOfficialRecords}
+      clueNews={clueNews.items}
+      clueNewsStatus={clueNews.status}
+      clueNow={Date.now()}
+      clueUltraLite={ultraLite}
     />
   );
 }
