@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { NewsStreamItem } from "@/lib/news/types";
+import type { OfficialDocMeta } from "@/data/officialDocs";
 
 /**
  * 2026-12-22 실서버 스캔에서 잡힌 카니우식 사건 파일 버그 회귀 방지.
@@ -50,9 +51,31 @@ const rssItem: StackItem = {
   outletVetted: true,
 };
 
-function html(item: StackItem, en = false, newsPool: readonly NewsStreamItem[] = []) {
+const iranOfficialDoc: OfficialDocMeta = {
+  id: "doc-un-iran-detain",
+  issuerIds: ["un"],
+  kind: "statement",
+  weight: "unilateral",
+  title: "Statement on the detention of protesters' family members in Iran",
+  summary: "A statement on detentions of family members of slain protesters in Iran.",
+  publishedAt: "2026-12-22",
+  sourceUrl: "https://www.un.org/press/2026/iran-detain",
+  fetchedAt: "2026-12-22",
+  sha256: "a".repeat(64),
+  language: "en",
+  relatedTags: [],
+  keywords: ["detains family members"],
+  terms: "",
+};
+
+function html(
+  item: StackItem,
+  en = false,
+  newsPool: readonly NewsStreamItem[] = [],
+  docs?: readonly OfficialDocMeta[],
+) {
   return renderToStaticMarkup(
-    createElement(ParchmentDossier, { en, item, place: "front", newsPool, onClose: () => {} }),
+    createElement(ParchmentDossier, { en, item, place: "front", newsPool, docs, onClose: () => {} }),
   );
 }
 
@@ -72,12 +95,13 @@ describe("무LLM 사건 파일 — /api/dossier-claims 자동 호출 제거", ()
   });
 
   it("표 아래 각주는 추가 AI 호출 없음 · 규칙 대조라고 밝힌다(한/영)", () => {
-    const ko = html(rssItem);
+    // 공식 문서가 붙어 풀 카니우 보고서로 승격된 상태에서 각주를 확인한다
+    const ko = html(rssItem, false, [iranIntlNews], [iranOfficialDoc]);
     expect(ko).toContain('data-claim-matrix-footnote');
     expect(ko).toContain("추가 AI 호출 없음 · 수신된 공식 문서·센서·보도 기준 규칙 대조");
     expect(ko).not.toContain("기본 틀");
 
-    const en = html(rssItem, true);
+    const en = html(rssItem, true, [iranIntlNews], [iranOfficialDoc]);
     expect(en).toContain("No added AI call · rule-based cross-check of the official documents, sensors and reports received");
   });
 });

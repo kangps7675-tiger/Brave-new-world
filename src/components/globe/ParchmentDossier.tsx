@@ -96,6 +96,8 @@ import { stripRawUrls } from "@/lib/parchmentText";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 import { EventReplayScrubber } from "@/components/globe/EventReplayScrubber";
+import { DossierSingleSourceBrief } from "@/components/globe/DossierSingleSourceBrief";
+import { assessSingleSourceMode } from "@/lib/dossier/singleSourceMode";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -1022,6 +1024,24 @@ export function ParchmentDossier({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item.id, vault, verdict.articles, rows, polledMatches, analysisMatches, alliedNuclearRows, nonCoordSignals, en],
   );
+  /**
+   * 단독 보도 1건짜리 속보인가 — 교차 보도 매체와 공식 원문을 합쳐 1건 이하이면
+   * 빈 카니우 보고서 틀을 씌우지 않고 슬림 「단신 뷰」로 축소한다(2026-12-23).
+   * 후속 보도나 공식 원문이 붙는 순간 자동으로 풀 보고서로 승격된다.
+   */
+  const singleSource = useMemo(
+    () =>
+      assessSingleSourceMode({
+        ownOutlet: stackSourceName(item),
+        articles: verdict.articles,
+        officialDocs: verdict.docs,
+        polledDocs: polledMatches,
+        extraOfficialDocs: nonCoordSignals.map((row) => row.href),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.source, item.sourceLabel, verdict.articles, verdict.docs, polledMatches, nonCoordSignals],
+  );
+  const isSingleSourceFlash = singleSource.isSingleSourceFlash;
 
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -1223,7 +1243,7 @@ export function ParchmentDossier({
         <div className={`pb-4 ${wide ? "px-4 pt-1 sm:px-8" : "px-4 pt-1"}`}>
           <div
             className={
-              wide
+              wide && !isSingleSourceFlash
                 ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
                 : ""
             }
@@ -1231,6 +1251,10 @@ export function ParchmentDossier({
             {/* 주 칸 — 굵직한 사안은 보고서 본문(주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서),
                 단신은 핵심 한 줄과 원문 출처만. 아래 출처 각주는 둘 다 쓴다 */}
             <div className="min-w-0">
+              {isSingleSourceFlash ? (
+                <DossierSingleSourceBrief en={en} item={item} badge={singleSource.badge} />
+              ) : (
+                <>
               <AchHypothesisMatrix matrix={achMatrix} en={en} className="mb-4" />
               {capexCtx ? (
                 <div className="mb-3" data-dossier-capex>
@@ -1293,6 +1317,8 @@ export function ParchmentDossier({
                   />
                 </>
               )}
+                </>
+              )}
 
               {/* 7일 전 리플레이 — 이 사건이 터진 날(D-day)에서 앞선 7일을 하루씩 되감아 본다.
                   공개 타임스탬프가 확인된 신호만 놓고, 빈 날은 「기록 없음 (미수신 포함)」으로 둔다.
@@ -1313,6 +1339,8 @@ export function ParchmentDossier({
                 polledMatches={polledMatches}
               />
 
+              {isSingleSourceFlash ? null : (
+                <>
               {/*
                * 공유·카드 저장·심층 보고 — 머리말에서 내려 본문을 다 읽은 자리에 둔다(2026-12-13).
                * 제목·요약보다 위에 있던 단추와 안내 상자가 첫 화면에서 본문을 밀어내고 있었다.
@@ -1547,11 +1575,14 @@ export function ParchmentDossier({
 
               {/* 종이 아래 독자 토론 — 근거 다음, 각주 끝에 붙인다. 빠른 속보(flash)에는 달지 않는다. */}
               {checkable && isCaseId(item.id) ? <CaseComments caseId={item.id} en={en} /> : null}
+                </>
+              )}
             </div>
 
             {/* 보조 칸 — 자료 사진·위성·지도·주변 신호. 본문 리듬을 끊지 않게 오른쪽(좁으면 아래)에 모은다 */}
             <aside className="mt-6 min-w-0 space-y-5 lg:mt-6">
               {/* 사진·영상 */}
+              {isSingleSourceFlash && !video && !(photo && shownPhoto && failedPhoto !== shownPhoto) ? null : (
               <section aria-label={en ? "Media" : "사진·영상"} data-dossier-media>
                 {video ? (
                   <figure>
@@ -1710,8 +1741,9 @@ export function ParchmentDossier({
                   </div>
                 )}
               </section>
+              )}
 
-              <SatelliteBeforeAfter item={item} en={en} />
+              {isSingleSourceFlash ? null : <SatelliteBeforeAfter item={item} en={en} />}
 
               {/* 사건 발생 지도 — 본문 아래 보조 칸의 한 그림. 좌표가 없으면 그리지 않는다 */}
               <figure data-dossier-map>
@@ -1736,7 +1768,7 @@ export function ParchmentDossier({
               </figure>
 
               {/* 주변 신호 — 단신에는 달지 않는다. 좌표·경보·열원이 없으면 빈칸만 늘어난다 */}
-              {isFlash ? null : (
+              {isFlash || isSingleSourceFlash ? null : (
                 <DossierSignalCard en={en} item={item} fires={fires} navarea={navarea} countries={countries} signals={signals} />
               )}
             </aside>
