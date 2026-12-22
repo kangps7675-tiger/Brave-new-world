@@ -156,6 +156,7 @@ describe("Flash 경보를 세우고 그리는 모든 자리가 모바일을 막�
       "MacroBannerWatcher",
       "AssetFlashWatcher",
       "PhysicalAnomalyFlashWatcher",
+      "TheaterConvergenceFlashWatcher",
       "GridBgpFlashWatcher",
       "ConditionalAlertsWatcher",
     ]) {

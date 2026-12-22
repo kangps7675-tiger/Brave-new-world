@@ -28,6 +28,7 @@ import type { KalshiPayload } from "@/lib/kalshi/types";
 import type { AirspaceAlert } from "@/lib/notam";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { DscaFmsItem } from "@/lib/dscaFms";
+import type { InternetOutageAlert } from "@/lib/internetOutages";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
@@ -48,7 +49,7 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 const SEC = 1000;
 const MIN_MS = 60 * SEC;
 
-type Feeds = Omit<PreConflictSnapshot, "now" | "news">;
+export type Feeds = Omit<PreConflictSnapshot, "now" | "news">;
 
 const EMPTY_FEEDS: Feeds = {
   adsbMil: null,
@@ -63,7 +64,7 @@ const EMPTY_FEEDS: Feeds = {
   notam: null,
 };
 
-type ExtraFeeds = Pick<PrepositioningSnapshot, "dscaFms" | "stocks" | "ukmto" | "usDocs" | "ais" | "aisStale">;
+export type ExtraFeeds = Pick<PrepositioningSnapshot, "dscaFms" | "stocks" | "ukmto" | "usDocs" | "ais" | "aisStale">;
 
 const EMPTY_EXTRA: ExtraFeeds = {
   dscaFms: null,
@@ -264,6 +265,65 @@ function aisLoader(): Promise<{
   });
 }
 
+function internetOutagesLoader(): Promise<InternetOutageAlert[] | null> {
+  return cachedJson<{ alerts?: InternetOutageAlert[] }>(
+    "preconf:ioda",
+    "/api/internet-outages?days=2",
+    5 * MIN_MS,
+  ).then((payload) => (payload && Array.isArray(payload.alerts) ? payload.alerts : null));
+}
+
+/**
+ * 레이더 6축에 필요한 기본 피드 10종 — 캐시를 공유하므로 상황실 훅과 감시자가 같은 응답을 쓴다.
+ */
+export async function loadPreConflictRadarFeeds(): Promise<Feeds> {
+  const [adsbMil, adsbEmergency, gpsJam, exercises, navarea, bgpRouting, energyAnomalies, polymarket, kalshi, notam] =
+    await Promise.all([
+      adsbLoader(),
+      emergencyLoader(),
+      gpsLoader(),
+      exercisesLoader(),
+      navareaLoader(),
+      bgpLoader(),
+      energyLoader(),
+      polymarketLoader(),
+      kalshiLoader(),
+      notamLoader(),
+    ]);
+  return { adsbMil, adsbEmergency, gpsJam, exercises, navarea, bgpRouting, energyAnomalies, polymarket, kalshi, notam };
+}
+
+/** 사전 준비 5대 조건용 추가 피드 5종(DSCA FMS·시세·UKMTO·미 공식문서·AIS) */
+export async function loadPreConflictExtraFeeds(): Promise<ExtraFeeds> {
+  const [dscaFms, stocks, ukmto, usDocs, ais] = await Promise.all([
+    dscaLoader(),
+    stocksLoader(),
+    ukmtoLoader(),
+    usDocsLoader(),
+    aisLoader(),
+  ]);
+  return { dscaFms, stocks, ukmto, usDocs, ais: ais.vessels, aisStale: ais.stale };
+}
+
+/**
+ * 전선 수렴 Flash 감시자가 쓰는 묶음 — 레이더 6축 피드에 UKMTO·시세·IODA 인터넷 장애를 더한다.
+ * 무료 라우트만 쓰고, AIS 13개 요청·DSCA·미 공식문서는 부르지 않는다.
+ */
+export async function loadTheaterConvergenceFeeds(): Promise<{
+  feeds: Feeds;
+  ukmto: UkmtoIncidentPoint[] | null;
+  stocks: StockTickerItem[] | null;
+  internetOutages: InternetOutageAlert[] | null;
+}> {
+  const [feeds, ukmto, stocks, internetOutages] = await Promise.all([
+    loadPreConflictRadarFeeds(),
+    ukmtoLoader(),
+    stocksLoader(),
+    internetOutagesLoader(),
+  ]);
+  return { feeds, ukmto, stocks, internetOutages };
+}
+
 export function usePreConflictConvergence(args: {
   enabled: boolean;
   news?: readonly NewsStreamItem[] | null;
@@ -291,31 +351,18 @@ export function usePreConflictConvergence(args: {
       if (alive && pending === 0) setLoading(false);
     };
 
-    void Promise.all([
-      adsbLoader(),
-      emergencyLoader(),
-      gpsLoader(),
-      exercisesLoader(),
-      navareaLoader(),
-      bgpLoader(),
-      energyLoader(),
-      polymarketLoader(),
-      kalshiLoader(),
-      notamLoader(),
-    ]).then(([adsbMil, adsbEmergency, gpsJam, exercises, navarea, bgpRouting, energyAnomalies, polymarket, kalshi, notam]) => {
+    void loadPreConflictRadarFeeds().then((next) => {
       if (!alive) return;
-      setFeeds({ adsbMil, adsbEmergency, gpsJam, exercises, navarea, bgpRouting, energyAnomalies, polymarket, kalshi, notam });
+      setFeeds(next);
       settle();
     });
 
     if (!radarOnly) {
-      void Promise.all([dscaLoader(), stocksLoader(), ukmtoLoader(), usDocsLoader(), aisLoader()]).then(
-        ([dscaFms, stocks, ukmto, usDocs, ais]) => {
-          if (!alive) return;
-          setExtra({ dscaFms, stocks, ukmto, usDocs, ais: ais.vessels, aisStale: ais.stale });
-          settle();
-        },
-      );
+      void loadPreConflictExtraFeeds().then((next) => {
+        if (!alive) return;
+        setExtra(next);
+        settle();
+      });
     }
 
     return () => {
