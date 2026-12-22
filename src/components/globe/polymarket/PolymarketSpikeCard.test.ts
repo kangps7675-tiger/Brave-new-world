@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PolymarketSpikeCard } from "@/components/globe/polymarket/PolymarketSpikeCard";
+import { PolymarketSpikeCard, shouldShowSpikeCardStack } from "@/components/globe/polymarket/PolymarketSpikeCard";
 import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import { checkingTriggerLine, unknownTriggerLine, type SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
@@ -87,6 +88,29 @@ describe("PolymarketSpikeCard", () => {
     expect(html).toContain("▼");
     expect(html).toContain("-3.8%p");
     expect(html).toContain("급락");
+  });
+
+  it("기준값에 어느 시점 값인지 창 길이를 붙인다 — «이전»만 적지 않는다", () => {
+    // 2026-12-22 점검: 「3.7% 이전 96.2%」만으로는 언제와 견준 값인지 알 수 없었다
+    const ko = render("ko", alertWith("drop", -0.038));
+    expect(ko).toContain("data-polymarket-spike-from");
+    expect(ko).toContain("5분 전 45.8%");
+    expect(ko).not.toContain(">이전 45.8%<");
+
+    const en = render("en", alertWith("drop", -0.038));
+    expect(en).toContain("45.8% · 5 min ago");
+    expect(en).not.toContain("from 45.8%");
+  });
+
+  it("1분 만에 3.7%로 내린 급락 카드가 «1분 전 96.2%»로 기준 시점을 밝힌다", () => {
+    const alert: PolymarketSpikeAlert = {
+      ...alertWith("drop", -0.925),
+      move: { direction: "drop", from: 0.962, to: 0.037, delta: -0.925, windowMs: 60_000, at: 1_800_000_000_000 },
+    };
+    const html = render("ko", alert);
+    expect(html).toContain("3.7%");
+    expect(html).toContain("1분 전 96.2%");
+    expect(html).toContain("-92.5%p");
   });
 
   it("배지가 ▲와 함께 방향을 먼저 읽힌다 — 숫자를 읽기 전에 색과 글자로 안다", () => {
@@ -225,5 +249,25 @@ describe("PolymarketSpikeCard", () => {
       expect(html).toContain("12분 전");
       expect(html).not.toContain("Reuters");
     });
+  });
+});
+
+describe("shouldShowSpikeCardStack — 큰 예측시장 창 위에 카드가 겹치지 않는다 (2026-12-22 점검)", () => {
+  it("큰 창이 열려 있으면 카드가 남아 있어도 띄우지 않는다", () => {
+    expect(shouldShowSpikeCardStack({ dialogOpen: true, alertCount: 3 })).toBe(false);
+    expect(shouldShowSpikeCardStack({ dialogOpen: true, alertCount: 0 })).toBe(false);
+  });
+
+  it("창이 닫혀 있고 카드가 있으면 그대로 띄운다", () => {
+    expect(shouldShowSpikeCardStack({ dialogOpen: false, alertCount: 1 })).toBe(true);
+    expect(shouldShowSpikeCardStack({ dialogOpen: false, alertCount: 0 })).toBe(false);
+  });
+
+  it("큰 창과 카드 묶음은 같은 panel 층이다 — 조건이 빠지면 창 가운데를 가린다", () => {
+    const src = readFileSync(new URL("../PolymarketNavChip.tsx", import.meta.url), "utf8");
+    // 카드 묶음 포털이 큰 창의 열림 상태(open)로 이 판단을 거친다
+    expect(src).toContain("shouldShowSpikeCardStack({ dialogOpen: open, alertCount: alerts.length })");
+    expect(src).toMatch(/data-market-window[\s\S]{0,400}?\$\{zc\("panel"\)\}/);
+    expect(src).toMatch(/\$\{zc\("panel"\)\}[\s\S]{0,120}?data-polymarket-spike-stack/);
   });
 });

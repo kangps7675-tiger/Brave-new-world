@@ -29,12 +29,30 @@ import { BaselineChip } from "@/components/globe/BaselineChip";
  * 질문 아래 한 줄은 «왜 움직였나»다. 카드가 뜬 뒤에 따로 읽어 오므로(usePolymarketSpikeTrigger)
  * 카드가 뜨는 속도는 그대로다. 읽는 동안에는 «원인 확인 중»이 남는다.
  *
- * 층은 panel — 지도·팝오버 위로 뜨지만, 무엇을 읽고 있든 열어 둔 창은 가린다.
+ * 층은 panel — 지도·팝오버 위로 뜬다. 큰 예측시장 창이 열려 있으면 카드 묶음을 아예
+ * 띄우지 않는다(shouldShowSpikeCardStack).
  */
 
 function windowLabel(windowMs: number, en: boolean): string {
   const minutes = Math.max(1, Math.round(windowMs / 60_000));
   return en ? `in ${minutes} min` : `${minutes}분 만에`;
+}
+
+/** 기준값이 언제 것인지 — «이전»만 적으면 어느 시점의 값과 비교했는지 알 수 없다 */
+function agoLabel(windowMs: number, en: boolean): string {
+  const minutes = Math.max(1, Math.round(windowMs / 60_000));
+  return en ? `${minutes} min ago` : `${minutes}분 전`;
+}
+
+/**
+ * 급변 카드 묶음을 화면에 띄울지.
+ *
+ * 큰 예측시장 창(호가창·예측 시장·매크로 데스크)이 열려 있으면 카드를 겹쳐 띄우지 않는다.
+ * 창이 목록과 실시간 확률을 이미 보여 주고, 화면 가운데 카드 세 장이 쌓이면 차트·목록·
+ * 선행 신호를 가린다(2026-12-22 점검). 창을 닫은 뒤 카드 수명(10초)이 남았으면 다시 뜬다.
+ */
+export function shouldShowSpikeCardStack(input: { dialogOpen: boolean; alertCount: number }): boolean {
+  return !input.dialogOpen && input.alertCount > 0;
 }
 
 /** 방향별 네온 색 — 카드 테두리와 배지, 바깥 빛이 모두 이 둘을 쓴다 */
@@ -210,8 +228,10 @@ export function PolymarketSpikeCard({
         ) : null}
         <div className="mt-1 flex items-baseline gap-2">
           <span className="font-mono text-xl font-semibold tabular-nums">{formatProbabilityPercent(alert.move.to)}</span>
-          <span className="font-mono text-micro tabular-nums" style={{ color: PM_FAINT }}>
-            {en ? `from ${formatProbabilityPercent(alert.move.from)}` : `이전 ${formatProbabilityPercent(alert.move.from)}`}
+          <span className="font-mono text-micro tabular-nums" style={{ color: PM_FAINT }} data-polymarket-spike-from>
+            {en
+              ? `${formatProbabilityPercent(alert.move.from)} · ${agoLabel(alert.move.windowMs, true)}`
+              : `${agoLabel(alert.move.windowMs, false)} ${formatProbabilityPercent(alert.move.from)}`}
           </span>
           <span className="ml-auto font-mono text-micro" style={{ color: PM_BODY }}>
             {en ? "Open chart →" : "그래프 열기 →"}

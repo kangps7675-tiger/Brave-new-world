@@ -130,7 +130,11 @@ export function applyWsPayload(
     if (msg.kind === "book") {
       const book = { ...msg.book, asOf: msg.book.asOf ?? Math.floor(at) };
       assets.set(assetId, {
-        price: msg.lastTradePrice ?? book.mid ?? prev.price,
+        // book 이벤트의 `last_trade_price`는 이 토큰이 아니라 반대쪽(No) 결과의 마지막 체결가다.
+        // 2026-12-22 라이브에서 Yes 토큰(호가 중간값 0.037)과 No 토큰(0.963)의 book 이벤트가
+        // 둘 다 0.962를 실어 왔다. 그 값을 확률로 쓰면 Yes 3.7%가 96.2%에서 -92.5%p 급락한
+        // 것처럼 뒤집혀, 없던 급락 Flash가 울렸다. 이 토큰 자기 호가창의 중간값만 확률이다.
+        price: book.mid ?? prev.price,
         book,
         asOf: at,
         events: prev.events + 1,
