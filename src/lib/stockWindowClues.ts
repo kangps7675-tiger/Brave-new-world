@@ -131,8 +131,8 @@ export function stockWindowCluesNewsFailed(lang: LabelLanguage): string {
 
 export function stockWindowCluesLiteNote(lang: LabelLanguage): string {
   return lang === "en"
-    ? "Ultra-Lite mode — only SEC filings already loaded are shown; press and official feeds are not fetched."
-    : "경량(Ultra-Lite) 모드 — 이미 받은 SEC 공시만 표시하며 기업 보도·공식 피드는 조회하지 않습니다.";
+    ? "Lite mode — only SEC filings already loaded are shown; press and official feeds are not fetched."
+    : "라이트 모드 — 이미 받은 SEC 공시만 표시하며 기업 보도·공식 피드는 조회하지 않습니다.";
 }
 
 export function stockWindowCluesTruncatedCopy(shown: number, total: number, lang: LabelLanguage): string {

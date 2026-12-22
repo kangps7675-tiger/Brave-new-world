@@ -173,12 +173,12 @@ const UI = {
   },
   domainGateTitle: { ko: "어느 창으로 들어설까요?", en: "Which window will you enter?" },
   domainUltraLiteOnHint: {
-    ko: "켜짐 · 가벼운 입장 · 설정창 없이 시작",
-    en: "On · light entry · no extra setup screens",
+    ko: "켜짐 · 라이트 모드로 가볍게 입장 · 설정창 없이 시작",
+    en: "On · Lite mode · light entry, no extra setup screens",
   },
   domainUltraLiteOffHint: {
-    ko: "꺼짐 · 많은 레이어를 동시에 켤 수 있음",
-    en: "Off · more layers can stay on together",
+    ko: "꺼짐 · 일반 모드 · 많은 레이어를 동시에 켤 수 있음",
+    en: "Off · Standard mode · more layers can stay on together",
   },
   layerCapWarnTitle: { ko: "성능을 위해 일부 레이어를 껐습니다", en: "Some layers were turned off for performance" },
   layerCapWarnBody: {
@@ -186,7 +186,7 @@ const UI = {
     en: "Less-used layers were briefly turned off to keep the map smooth. Use Undo below to restore.",
   },
   layerCapWarnUltra: {
-    ko: "가벼운 모드에서는 동시에 켤 수 있는 레이어가 더 적습니다.",
+    ko: "라이트 모드에서는 동시에 켤 수 있는 레이어가 더 적습니다.",
     en: "Lite mode keeps fewer layers on at once.",
   },
   layerEvictTitle: { ko: "일부 레이어를 잠시 껐습니다", en: "Some layers paused" },
@@ -584,8 +584,8 @@ const UI = {
   },
   entryCautionLagLabel: { ko: "성능", en: "Performance" },
   entryCautionLagBody: {
-    ko: "레이어를 많이 켜면 지도가 느려질 수 있습니다. 컴퓨터 사양이 낮다면 아래에서 Ultra-Lite를 켜 주십시오. 무거운 레이어를 자동으로 줄입니다. 정확한 상한은 레이어 패널에서 확인할 수 있습니다.",
-    en: "Enabling many layers can slow the map. On a low-spec machine, turn on Ultra-Lite below — it trims the heaviest layers automatically. The exact limit is shown in the layers panel.",
+    ko: "레이어를 많이 켜면 지도가 느려질 수 있습니다. 컴퓨터 사양이 낮다면 아래에서 라이트 모드를 켜 주십시오. 무거운 레이어를 자동으로 줄입니다. 정확한 상한은 레이어 패널에서 확인할 수 있습니다.",
+    en: "Enabling many layers can slow the map. On a low-spec machine, turn on Lite mode below — it trims the heaviest layers automatically. The exact limit is shown in the layers panel.",
   },
   entryCautionSoundLabel: { ko: "소리", en: "Sound" },
   entryCautionSoundBody: {
@@ -618,13 +618,25 @@ const UI = {
     en: "See where the world is tense today — on one map.",
   },
   domainGateDetailHint: {
-    ko: "창을 고르면 바로 입장합니다. 빠른 선택을 원하면 아래 초기화 모드를 켜 주십시오.",
-    en: "Pick a window and enter at once. For a lighter start, turn on Init mode below.",
+    ko: "창을 고르면 바로 입장합니다. 버벅이면 아래 라이트 모드를 켜 주십시오.",
+    en: "Pick a window and enter at once. If it lags, turn on Lite mode below.",
   },
-  domainUltraLiteLabel: { ko: "초기화 모드 (가볍게)", en: "Init mode (lite)" },
+  domainUltraLiteLabel: { ko: "라이트 모드 (저사양)", en: "Lite mode" },
   domainUltraLiteHook: {
-    ko: "설정창 없이 가볍게 즐기기 — 레이어를 줄여 렉을 낮춥니다. 내장 그래픽·8GB도 OK.",
-    en: "Jump in light — fewer layers, less lag. Fine for integrated GPUs & 8GB RAM.",
+    ko: "무거운 레이어·효과를 줄여 렉을 낮춥니다. 설정창 없이 가볍게 입장 — 내장 그래픽·8GB도 OK.",
+    en: "Fewer heavy layers and effects, less lag — light entry with no setup. Fine for integrated GPUs & 8GB RAM.",
+  },
+  /** 상단 상시 토글 칩 — 버벅이면 누르면 무거운 레이어·효과를 끈다 */
+  liteChipLabel: { ko: "라이트", en: "Lite" },
+  liteChipLabelOn: { ko: "라이트 ON", en: "Lite ON" },
+  liteChipAria: {
+    ko: "버벅이면 켜세요 — 무거운 레이어·효과 자동 OFF",
+    en: "Turn on if laggy — turns off heavy layers & effects",
+  },
+  /** 첫 진입 「무엇을 볼까요?」 카드 하단 1줄 안내 */
+  purposeJobLiteHint: {
+    ko: "버벅이면 상단 [라이트] 버튼으로 가볍게 전환할 수 있어요.",
+    en: "If it lags, tap the [Lite] chip at the top to switch to a lighter view.",
   },
   soundOn: { ko: "소리 켜짐", en: "Sound on" },
   soundOff: { ko: "소리 꺼짐", en: "Sound muted" },
@@ -640,14 +652,14 @@ const UI = {
   soundNudgeAccept: { ko: "소리 켜기", en: "Turn on sound" },
   soundNudgeDismiss: { ko: "계속 끄기", en: "Stay muted" },
   /** FPS 프로브 → Ultra-Lite 자동 적용 + 결과 통보 (P2-2) */
-  ultraLiteOfferTitle: { ko: "가벼운 모드로 전환했습니다", en: "Switched to a lighter view" },
+  ultraLiteOfferTitle: { ko: "라이트 모드로 전환했습니다", en: "Switched to Lite mode" },
   ultraLiteOfferBody: {
-    ko: "지도가 느려서 성능을 위해 가벼운 설정을 적용했습니다. 원치 않으면 되돌릴 수 있습니다.",
-    en: "The map was slow, so a lighter setup was applied. You can undo if you prefer.",
+    ko: "지도가 느려서 성능을 위해 라이트 모드를 적용했습니다. 원치 않으면 되돌릴 수 있습니다.",
+    en: "The map was slow, so Lite mode was applied. You can undo if you prefer.",
   },
   ultraLiteOfferBodyCritical: {
-    ko: "프레임이 크게 떨어져 가벼운 모드를 적용했습니다. 지도를 계속 쓸 수 있게 우선 조치했습니다.",
-    en: "Frame rate dropped hard, so lite mode was applied so you can keep using the map.",
+    ko: "프레임이 크게 떨어져 라이트 모드를 적용했습니다. 지도를 계속 쓸 수 있게 우선 조치했습니다.",
+    en: "Frame rate dropped hard, so Lite mode was applied so you can keep using the map.",
   },
   ultraLiteOfferAccept: { ko: "확인", en: "OK" },
   ultraLiteOfferDismiss: { ko: "되돌리기", en: "Undo" },
@@ -655,10 +667,10 @@ const UI = {
   /** 레이어 패널 — 기존 하드코딩 한국어 대체 (EN 모드 누수 해소) */
   layerPerformance: { ko: "성능", en: "Performance" },
   layerUltraLiteHint: {
-    ko: "저사양(내장 GPU·8GB)용 Ultra-Lite — 핀 축소·무거운 레이어 자동 OFF",
-    en: "Ultra-Lite for low-end GPUs — fewer pins, heavy layers auto-off",
+    ko: "저사양(내장 GPU·8GB)용 라이트 모드 — 핀 축소·무거운 레이어 자동 OFF",
+    en: "Lite mode for low-end GPUs — fewer pins, heavy layers auto-off",
   },
-  layerUltraLiteToggle: { ko: "Ultra-Lite 모드", en: "Ultra-Lite mode" },
+  layerUltraLiteToggle: { ko: "라이트 모드 (저사양)", en: "Lite mode" },
   layerCapStatus: {
     ko: "일반 모드 · 현재 활성 {active}/{cap}",
     en: "Standard · active {active}/{cap}",

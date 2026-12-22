@@ -139,6 +139,14 @@ export function PurposeJobOverlay({
         >
           {t("purposeJobBrowse", lang)}
         </button>
+
+        {/* 첫 진입 1줄 안내 — 라이트 모드(저사양) 입구를 알려 준다 */}
+        <p
+          className="mt-3 text-center text-caption leading-snug text-slate-500"
+          data-purpose-job-lite-hint
+        >
+          {t("purposeJobLiteHint", lang)}
+        </p>
       </div>
     </div>
   );
