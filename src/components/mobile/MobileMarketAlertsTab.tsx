@@ -170,9 +170,76 @@ export type MobileMarketAlertsViewProps = {
   /** 시장에 바로 꽂히는 지정학 급보 — 트레이더 급보 필터를 통과한 것만 */
   geopolitics: readonly GeoCatalystRow[];
   onOpenCase?: (id: string) => void;
-  onOpenOfficialA4: () => void;
+  /** 누른 행의 문서 인덱스(0부터)를 넘긴다 — A4 모달이 그 문서부터 연다 */
+  onOpenOfficialA4: (index: number) => void;
   onRefresh: () => void;
 };
+
+/**
+ * 「중요 1차 원문」 목록 — 훅 없는 순수 함수라 SSR·단위 테스트에서 행 클릭을 그대로 확인한다.
+ * 행을 누르면 그 행의 인덱스를 넘긴다(예전에는 어느 행을 눌러도 1번째 문서가 열렸다).
+ */
+export function MobileOfficialRecordsList({
+  en,
+  records,
+  onOpenOfficialA4,
+}: {
+  en: boolean;
+  records: readonly OfficialRecord[];
+  onOpenOfficialA4: (index: number) => void;
+}) {
+  if (records.length === 0) return null;
+  return (
+    <div>
+      <ul data-mobile-alert-official-list>
+        {records.map((record, index) => (
+          <li key={record.id}>
+            <button
+              type="button"
+              onClick={() => onOpenOfficialA4(index)}
+              data-mobile-alert-official={record.id}
+              className={`block min-h-[44px] w-full px-3 py-3 text-left ${PRESS}`}
+            >
+              <span className="block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
+                {record.title}
+              </span>
+              <span className="mt-2 flex items-center gap-1.5">
+                <span
+                  className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.4]"
+                  style={{ borderColor: "rgba(245,158,11,0.55)", color: MT.amber }}
+                >
+                  A4
+                </span>
+                <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                  ·
+                </span>
+                <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
+                  {record.agency || record.source}
+                </span>
+                <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                  ·
+                </span>
+                <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                  {alertDay(record.publishedAt)}
+                </span>
+                <CtaTag label={en ? "View" : "보기"} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        onClick={() => onOpenOfficialA4(0)}
+        data-mobile-alert-official-open
+        className={`flex min-h-[44px] w-full items-center justify-center font-mono text-micro font-semibold ${PRESS}`}
+        style={{ color: MT.amber }}
+      >
+        {en ? "Open primary records on A4 →" : "1차 공식 원문 A4로 열기 →"}
+      </button>
+    </div>
+  );
+}
 
 /** 순수 화면 — 검사는 이 컴포넌트를 SSR로 그린다 */
 export function MobileMarketAlertsView({
@@ -473,56 +540,7 @@ export function MobileMarketAlertsView({
           </p>
         )}
 
-        {officialRecords.length > 0 ? (
-          <div>
-            <ul data-mobile-alert-official-list>
-              {officialRecords.map((record) => (
-                <li key={record.id}>
-                  <button
-                    type="button"
-                    onClick={onOpenOfficialA4}
-                    data-mobile-alert-official={record.id}
-                    className={`block min-h-[44px] w-full px-3 py-3 text-left ${PRESS}`}
-                  >
-                    <span className="block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
-                      {record.title}
-                    </span>
-                    <span className="mt-2 flex items-center gap-1.5">
-                      <span
-                        className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.4]"
-                        style={{ borderColor: "rgba(245,158,11,0.55)", color: MT.amber }}
-                      >
-                        A4
-                      </span>
-                      <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
-                        ·
-                      </span>
-                      <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
-                        {record.agency || record.source}
-                      </span>
-                      <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
-                        ·
-                      </span>
-                      <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
-                        {alertDay(record.publishedAt)}
-                      </span>
-                      <CtaTag label={en ? "View" : "보기"} />
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={onOpenOfficialA4}
-              data-mobile-alert-official-open
-              className={`flex min-h-[44px] w-full items-center justify-center font-mono text-micro font-semibold ${PRESS}`}
-              style={{ color: MT.amber }}
-            >
-              {en ? "Open primary records on A4 →" : "1차 공식 원문 A4로 열기 →"}
-            </button>
-          </div>
-        ) : null}
+        <MobileOfficialRecordsList en={en} records={officialRecords} onOpenOfficialA4={onOpenOfficialA4} />
 
         <p className="px-3 py-2 text-micro leading-relaxed" style={{ color: MT.muted }}>
           {en
@@ -565,7 +583,7 @@ export function MobileMarketAlertsTab({
   const [companyNews, setCompanyNews] = useState<CompanyNewsFeedItem[]>([]);
   const [companyNote, setCompanyNote] = useState("");
   const [secPayloads, setSecPayloads] = useState<{ ticker: string; payload: SecFinancialsResponse | null }[]>([]);
-  const [a4Open, setA4Open] = useState(false);
+  const [a4Open, setA4Open] = useState<number | null>(null);
 
   const records = useOfficialRecords(true);
   const officialTop = useMemo(() => mobileOfficialRecordsOrder(records).slice(0, 4), [records]);
@@ -720,11 +738,11 @@ export function MobileMarketAlertsTab({
         officialRecords={officialTop}
         geopolitics={geopolitics}
         onOpenCase={onOpenCase}
-        onOpenOfficialA4={() => setA4Open(true)}
+        onOpenOfficialA4={(index) => setA4Open(index)}
         onRefresh={onRefresh}
       />
-      {a4Open && officialTop.length > 0 ? (
-        <OfficialRecordA4Modal en={en} records={officialTop} onClose={() => setA4Open(false)} />
+      {a4Open != null && officialTop.length > 0 ? (
+        <OfficialRecordA4Modal en={en} records={officialTop} initialIndex={a4Open} onClose={() => setA4Open(null)} />
       ) : null}
     </div>
   );

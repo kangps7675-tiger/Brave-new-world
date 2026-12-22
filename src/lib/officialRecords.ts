@@ -1,4 +1,5 @@
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
+import { regionMismatch } from "@/lib/officialDocs/strictMatch";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { detectBisExportControl, type BisExportControlSignal } from "@/lib/bisExportControl";
 import { loadDodContractsFeed } from "@/lib/dodContracts";
@@ -1008,14 +1009,57 @@ function eventTimeMs(at: number | string): number {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
+/** 규칙 id는 분류기가 붙인 표지일 뿐 사건의 낱말이 아니다 */
+const RULE_ID_TERMS: ReadonlySet<string> = new Set([
+  ...TIER1_RULES.map((r) => r.id),
+  ...TIER2_RULES.map((r) => r.id),
+  "sanctions-designation",
+  "bis-export-control",
+]);
+
+/**
+ * 매칭에서 세지 않는 흔한 낱말 — 제재·국방·거시 문서 어디에나 붙는 말.
+ * "sanctions"·"ofac"·"missile" 하나만 겹쳤다고 다른 나라·다른 사건의 문서를 붙이지 않는다.
+ */
+const MATCH_GENERIC_TERMS: ReadonlySet<string> = new Set(
+  (
+    "sanctions sanction sanctioned sanctioning designation designations designated ofac sdn specially nationals " +
+    "blocking blocked embargo embargoes magnitsky treasury foreign assets property interests persons person names " +
+    "placed following added publishing related counter terrorism narcotics cyber removal removals general license " +
+    "licenses issuance amended faq frequently asked questions list lists entity entities control controls export " +
+    "exports import imports tariff tariffs duty duties defense defence contract contracts procurement military " +
+    "missile missiles weapon weapons munitions arms sales aid assistance monetary policy policies rate rates " +
+    "interest reserve fomc central bank airspace restriction restrictions prohibited notam flight maritime shipping " +
+    "vessel vessels port ports strait blockade navigation passage joint press readout diplomacy diplomatic " +
+    "bilateral multilateral treaty remarks speech annual quarterly monthly periodic report reports secretary " +
+    "department agency office bureau notice rule rules final proposed document documents action actions update " +
+    "security national international global region regional crisis war conflict government official statement " +
+    "announcement releases release news test success successful oil energy crude gas nuclear chemical biological " +
+    "force forces army navy air troops deployment exercise drills"
+  ).split(/\s+/),
+);
+
+function isCoreMatchTerm(term: string): boolean {
+  if (term.length < 3) return false;
+  if (STOPWORDS.has(term)) return false;
+  if (MATCH_GENERIC_TERMS.has(term) || MATCH_GENERIC_TERMS.has(stem(term))) return false;
+  return true;
+}
+
 function recordTerms(record: OfficialRecord): Set<string> {
   const terms = new Set<string>();
-  for (const kw of record.matchedKeywords) {
+  for (const kw of record.matchedKeywords ?? []) {
+    if (RULE_ID_TERMS.has(kw)) continue;
     for (const t of tokenize(kw)) terms.add(t);
   }
   for (const t of tokenize(record.title)) terms.add(t);
   return terms;
 }
+
+/** 점수 하한 — 이 아래로는 "이 사건의 공식 원문"이라 부르지 않는다 */
+const MIN_MATCH_SCORE = 4;
+/** A4 창 페이저에 담는 최대 건수 */
+const MAX_MATCHED_RECORDS = 4;
 
 const AGENCY_HINTS: ReadonlyArray<{ sourceId: OfficialSourceId; re: RegExp }> = [
   { sourceId: "ofac", re: /\b(ofac|treasury|sdn|sanctions?|designation)\b/i },
@@ -1029,9 +1073,11 @@ const AGENCY_HINTS: ReadonlyArray<{ sourceId: OfficialSourceId; re: RegExp }> = 
 /**
  * 사건 하나에 맞는 1등급 공식 원문을 고른다.
  *
- * 시간 창(기본 ±72시간) 안에 있고, 나라가 맞거나 핵심 낱말이 실제로 겹쳐야 한다.
- * 국가가 양쪽에 다 있는데 서로 다르면 낱말이 겹쳐도 버린다(이란 사건에 러시아 제재가 붙지 않게).
- * 맞는 문서가 없으면 빈 배열이다.
+ * 시간 창(기본 ±72시간) 안에 있고, 상대국(비-US 당사국)이 맞거나 핵심 낱말이 실제로 겹쳐야 한다.
+ *  - 발행국으로 흔한 `US`만 겹치는 것은 국가 일치로 세지 않는다(미 연방 문서에는 "U.S."가 거의 항상 있다).
+ *  - 상대국이 다르거나 다른 전선을 가리키면 낱말이 겹쳐도 버린다(`regionMismatch`).
+ *  - 규칙 id·일반어(제재·국방·에너지 같은 말)는 세지 않고, 핵심어가 국가 일치 시 1개·아니면 2개 이상 필요하다.
+ * 맞는 문서가 없으면 빈 배열이고, 많아도 점수순으로 MAX_MATCHED_RECORDS건만 돌려준다.
  */
 export function matchOfficialRecordsForEvent(
   event: OfficialRecordEvent,
@@ -1055,39 +1101,41 @@ export function matchOfficialRecordsForEvent(
   for (const code of detectCountries(baseText)) eventCountries.add(code);
   const agencyText = `${baseText} ${event.agency ?? ""}`;
 
+  const eventPartyCountries = [...eventCountries].filter((c) => c !== "US");
   const matched: MatchedOfficialRecord[] = [];
   for (const record of records) {
     if (record.tier !== wantTier) continue;
     const recMs = Date.parse(record.publishedAt);
     if (!Number.isFinite(recMs) || Math.abs(recMs - eventMs) > windowMs) continue;
 
+    const recordText = `${record.title} ${record.summary ?? ""} ${record.excerpt ?? ""}`;
+    if (regionMismatch(baseText, recordText)) continue;
+
     const terms = recordTerms(record);
     const hits: string[] = [];
     for (const term of terms) {
-      if (term.length < 3) continue;
+      if (!isCoreMatchTerm(term)) continue;
       if (eventTokens.has(term)) hits.push(term);
     }
     const hitKeywords = [...new Set(hits)];
-    const keywordHits = hitKeywords.length;
+    const coreHits = hitKeywords.length;
 
-    const recCountries = new Set(record.countries.map((c) => c.toUpperCase()));
+    const recCountries = new Set((record.countries ?? []).map((c) => c.toUpperCase()));
+    const recordPartyCountries = [...recCountries].filter((c) => c !== "US");
+    const sharedParty = recordPartyCountries.filter((c) => eventCountries.has(c));
+    const countryMatch = sharedParty.length > 0;
     const bothHaveCountries = eventCountries.size > 0 && recCountries.size > 0;
-    let countryMatch = false;
-    if (bothHaveCountries) {
-      for (const c of recCountries) if (eventCountries.has(c)) countryMatch = true;
-      if (!countryMatch) continue;
+    if (bothHaveCountries && !countryMatch) {
+      // `US`만 겹치는 것은 국가 일치가 아니다. 한쪽에 비-US 당사국이 있는데 상대에게 없으면 다른 나라 사건이다.
+      if (eventPartyCountries.length > 0 || recordPartyCountries.length > 0) continue;
     }
     const agencyMatch = AGENCY_HINTS.some((h) => h.sourceId === record.sourceId && h.re.test(agencyText));
 
-    if (countryMatch) {
-      if (keywordHits < 1) continue;
-    } else if (eventCountries.size > 0 && recCountries.size > 0) {
-      continue;
-    } else if (keywordHits < 2 && !(keywordHits >= 1 && agencyMatch)) {
-      continue;
-    }
+    // 상대국이 맞으면 핵심어 1개(고유명사), 아니면 핵심어 2개 이상이어야 한다.
+    if (coreHits < (countryMatch ? 1 : 2)) continue;
 
-    const matchScore = keywordHits * 2 + (countryMatch ? 3 : 0) + (agencyMatch ? 1 : 0);
+    const matchScore = coreHits * 2 + (countryMatch ? 3 : 0) + (agencyMatch ? 1 : 0);
+    if (matchScore < MIN_MATCH_SCORE) continue;
     matched.push({
       ...record,
       matchScore,
@@ -1095,7 +1143,9 @@ export function matchOfficialRecordsForEvent(
     });
   }
 
-  return matched.sort((a, b) => b.matchScore - a.matchScore || b.publishedAt.localeCompare(a.publishedAt));
+  return matched
+    .sort((a, b) => b.matchScore - a.matchScore || b.publishedAt.localeCompare(a.publishedAt))
+    .slice(0, MAX_MATCHED_RECORDS);
 }
 
 /** 속보·사건 항목에서 매칭 입력을 만든다. 번역 제목만 있을 때도 원문 낱말을 살리려고 원문과 번역을 함께 넣는다 */

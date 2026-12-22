@@ -7,6 +7,7 @@ import {
   macroDocMatchesMarket,
 } from "./macroAgencies";
 import { macroConceptsOf, macroRegionOf } from "./macroTerms";
+import { bridgeKoToEn } from "@/lib/news/koEnBridge";
 
 /** 실제 피드에서 확인한 문서 주소들(2026-12-16 curl) */
 const FOMC_STATEMENT = {
@@ -245,6 +246,36 @@ describe("속보 글에 붙이기", () => {
 
   it("중앙은행이 다르면 속보에도 붙지 않는다", () => {
     expect(macroDocFlashMatch("연준, 금리 동결", ECB_DECISION)).toEqual([]);
+  });
+
+  it("우크라이나 전력망 타격 속보에는 EIA 세계 에너지 가격 전망이 붙지 않는다", () => {
+    const eia = {
+      url: "https://www.eia.gov/pressroom/releases/press596.php",
+      title: "EIA expects global energy prices to rise",
+      summary: "Short-Term Energy Outlook forecasts higher crude oil and natural gas prices.",
+    };
+    expect(
+      macroDocFlashMatch(
+        "Russian missile strikes hit Ukraine energy infrastructure, causing power outages across the country",
+        eia,
+      ),
+    ).toEqual([]);
+    expect(macroDocFlashMatch(bridgeKoToEn("러시아 미사일이 우크라이나 에너지 인프라를 타격해 대규모 정전이 발생했다"), eia)).toEqual([]);
+    expect(macroDocFlashMatch(bridgeKoToEn("러시아, 우크라이나 에너지 시설 미사일 공격 — 발전소 피해"), eia)).toEqual([]);
+    // 대조 — 유가·가스 시장·가격을 말하는 속보에는 그대로 붙는다
+    expect(macroDocFlashMatch("Brent crude prices jump after OPEC cuts production", eia)).toContain("energy");
+  });
+
+  it("전선 타격을 말하는 예측시장 질문에는 에너지 시장 예외로 붙지 않는다", () => {
+    const eia = {
+      url: "https://www.eia.gov/pressroom/releases/press596.php",
+      title: "EIA expects global energy prices to rise",
+      summary: "Short-Term Energy Outlook forecasts higher crude oil and natural gas prices.",
+    };
+    expect(
+      macroDocMatchesMarket("Will Russia's missile strikes on Ukraine's power grid drive Brent crude above $90?", eia),
+    ).toBe(false);
+    expect(macroDocMatchesMarket("Will Brent crude prices rise in March?", eia)).toBe(true);
   });
 
   it("거시 기관 문서가 아니면 이 길로 붙지 않는다", () => {

@@ -50,6 +50,26 @@ describe("polledDocsForFlash", () => {
     expect(polledDocsForFlash(flash, AT, [concrete]).map((m) => m.doc.id)).toEqual(["cn-list"]);
   });
 
+  it("우크라이나 전력망 미사일 타격 속보에는 미 EIA 에너지 가격 전망 문서가 붙지 않는다", () => {
+    const eia = doc({
+      id: "eia-global-prices",
+      issuerId: "us",
+      url: "https://www.eia.gov/pressroom/releases/press596.php",
+      title: "EIA expects global energy prices to rise",
+      summary: "Short-Term Energy Outlook forecasts higher crude oil and natural gas prices.",
+      tags: "topic:energy,topic:macro",
+      agency: "Energy Information Administration",
+    });
+    const en = "Russian missile strikes hit Ukraine energy infrastructure, causing power outages across the country";
+    const ko = "러시아 미사일이 우크라이나 에너지 인프라를 타격해 대규모 정전이 발생했다";
+    expect(polledDocsForFlash(en, AT, [eia])).toEqual([]);
+    expect(polledDocsForFlash(ko, AT, [eia])).toEqual([]);
+    // 대조 — 유가·가스 시장 속보에는 그대로 붙는다
+    expect(
+      polledDocsForFlash("Brent crude prices jump after OPEC cuts production", AT, [eia]).map((m) => m.doc.id),
+    ).toEqual(["eia-global-prices"]);
+  });
+
   it("지역·주체가 다른 전선을 가리키는 문서는 낱말이 겹쳐도 붙지 않는다", () => {
     const flash = "Missile strike damaged tanker insurance market near the Strait of Hormuz";
     const odesa = doc({
