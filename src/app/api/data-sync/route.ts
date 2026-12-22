@@ -34,10 +34,33 @@ function readStatus() {
   }
 }
 
+/** 실행 상태 파일의 `running: true` 를 살아 있는 실행으로 볼 최대 나이 */
+export const RUN_STATUS_MAX_AGE_MS = 20 * 60 * 1000;
+
+/**
+ * 상태 파일은 오래되어도 `running: true` 가 그대로 남는다(커밋된 public/data/sync-status.json 이
+ * 2026-07 처럼 몇 달 전 값). 그걸 살아 있는 실행으로 읽으면 모든 방문자가 `useDataSync` 로
+ * `/api/data-sync` 를 8초마다 40번까지 다시 부른다 — 최신 상태 갱신 시각이 있을 때만 running 으로 친다.
+ */
+export function isSyncStatusRunning(status: Record<string, unknown>, now = Date.now()): boolean {
+  if (status.running !== true) return false;
+  const stamp =
+    typeof status.updatedAt === "string"
+      ? status.updatedAt
+      : typeof status.lastStartAt === "string"
+        ? status.lastStartAt
+        : null;
+  if (!stamp) return false;
+  const at = new Date(stamp).getTime();
+  if (!Number.isFinite(at)) return false;
+  const age = now - at;
+  return age >= -60_000 && age < RUN_STATUS_MAX_AGE_MS;
+}
+
 function isLockActive() {
   if (!fs.existsSync(LOCK_PATH)) return false;
   const age = Date.now() - fs.statSync(LOCK_PATH).mtimeMs;
-  return age < 20 * 60 * 1000;
+  return age < RUN_STATUS_MAX_AGE_MS;
 }
 
 function isStale(status: Record<string, unknown>) {
@@ -60,7 +83,7 @@ export async function GET() {
 
   const status = readStatus();
   const stale = isStale(status);
-  const lock = isLockActive() || status.running === true;
+  const lock = isLockActive() || isSyncStatusRunning(status);
   return NextResponse.json({
     ok: true,
     stale,
@@ -115,7 +138,7 @@ export async function POST(request: Request) {
     (typeof body.mode === "string" ? body.mode : "default");
 
   const status = readStatus();
-  const lock = isLockActive() || status.running === true;
+  const lock = isLockActive() || isSyncStatusRunning(status);
 
   if (lock) {
     return NextResponse.json(
