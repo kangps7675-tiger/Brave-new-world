@@ -2,6 +2,7 @@ import { STRAITDESK_CONFIG } from "@/config/straitdesk.config";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import { FIRMS_FIRE_MAX_BY_TIER } from "@/lib/viewportCull";
 import { isClientApiStubMode } from "@/lib/runtimeConfig.client";
+import { AIS_FETCH_MAX_SAFE } from "@/lib/aisFetchLimits";
 
 const LIVE = STRAITDESK_CONFIG.polling;
 
@@ -114,7 +115,9 @@ export function liveAisPollMs(): number {
 }
 
 export function liveAisFetchMax(): number {
-  return isClientApiStubMode() ? 280 : 3000;
+  // 3000은 /api/ais D1 조회의 9000행·600행 경계에 정확히 걸려 스테일 23척만 돌려주던 값
+  // (aisFetchLimits.ts 참조). 전지구 실데이터(~900척)를 충분히 담는 안전 상한을 쓴다.
+  return isClientApiStubMode() ? 280 : AIS_FETCH_MAX_SAFE;
 }
 
 /** 화면 AIS 마커 상한 (Cesium billboard — LOD 표를 따르고 Ultra-Lite는 0.4배) */

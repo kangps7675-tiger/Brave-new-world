@@ -3,6 +3,7 @@ import {
   ADSB_CIV_D1_TTL_MS,
   ADSB_D1_TTL_MS,
   AIS_D1_TTL_MS,
+  aisD1RowBudget,
   computeAdsbFeedFreshness,
   computeAisFeedFreshness,
   selectWorldwideAdsbRows,
@@ -128,5 +129,33 @@ describe("D1 기준 시각과 스테일 표기", () => {
     expect(meta.asOf).toBe("2026-12-20T05:55:00Z");
     expect(meta.stale).toBe(false);
     expect(computeAisFeedFreshness([], now).stale).toBe(true);
+  });
+});
+
+/**
+ * 2026-12-23 실서버 재현: 전지구 `/api/ais?max=3000`만 19시간 전 싱가포르 23척(stale)을
+ * 돌려주고 max=2999 이하는 888척 신선 데이터를 돌려줬다. max=3000에서만 메인 조회가
+ * 9000행(3*max 상한), 길목 박스 조회가 600행(0.2*max) 경계에 정확히 닿았다.
+ */
+describe("AIS D1 조회 예산 — max=3000 경계", () => {
+  it("max=3000은 안전 상한으로 클램프돼 9000행·600행 경계에 닿지 않는다", () => {
+    const budget = aisD1RowBudget(3000);
+    expect(budget.max).toBe(2500);
+    expect(budget.rowLimit).toBe(7500);
+    expect(budget.perBox).toBe(500);
+    expect(budget.rowLimit).not.toBe(9000);
+    expect(budget.perBox).not.toBe(600);
+  });
+
+  it("max=2999 이하도 같은 상한을 넘지 않는다", () => {
+    const near = aisD1RowBudget(2999);
+    expect(near.max).toBe(2500);
+    expect(near.rowLimit).toBeLessThan(9000);
+    expect(near.perBox).toBeLessThan(600);
+    expect(aisD1RowBudget(1000)).toEqual({ max: 1000, rowLimit: 3000, perBox: 200 });
+  });
+
+  it("작은 max는 기존 하한(메인 2000행·박스 60행)을 지킨다", () => {
+    expect(aisD1RowBudget(1)).toEqual({ max: 1, rowLimit: 2000, perBox: 60 });
   });
 });
