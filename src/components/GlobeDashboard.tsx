@@ -7676,6 +7676,8 @@ export function GlobeDashboard({
         onToggleCompanion={isCompactUi ? undefined : onToggleMarketBoardStable}
         categoryRequest={marketWindowRequest}
         onCategoryRequestConsumed={() => setMarketWindowRequest(null)}
+        flyThenOpen={flyThenOpen}
+        flyTo={flyTo}
       />
     ),
     [
@@ -7690,6 +7692,8 @@ export function GlobeDashboard({
       ultraLite,
       marketBoardOpen,
       onToggleMarketBoardStable,
+      flyThenOpen,
+      flyTo,
     ],
   );
   const belowNavNode = useMemo(

@@ -24,7 +24,14 @@ import { MarketIcon } from "@/components/globe/dockIcons";
 import { MarketGridDesk } from "@/components/globe/markets/MarketGridDesk";
 import { MacroDeskTerminal, type MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
 import { usePredictionMarketFlashPulse } from "@/hooks/usePredictionMarketFlashPulse";
+import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { predictionMarketPulseClass } from "@/lib/predictionMarketFlashPulse";
+import {
+  executePolymarketAlertOpen,
+  planPolymarketAlertOpen,
+  preloadPolymarketAlertFocusDictionaries,
+} from "@/lib/polymarket/alertFocus";
+import type { SequenceRequest } from "@/lib/flyThenOpenSequence";
 
 /**
  * 큰 창의 세 칸(2026-12-19, 필성 지시). 「호가창」은 선물·옵션·환율·방산주식 차트 격자,
@@ -71,9 +78,24 @@ export function PolymarketNavChip({
   onToggleCompanion,
   categoryRequest = null,
   onCategoryRequestConsumed,
+  flyThenOpen,
+  flyTo,
 }: {
   lang: LabelLanguage;
   onGoToLocation?: (lat: number, lng: number) => void;
+  /**
+   * 급변 알림 카드 클릭 → 연관 지역으로 비행·줌인 뒤 보고서 창 — 「먼저 날아간 뒤 → 창」 시퀀스
+   * (useFlyThenOpen). 없으면 flyTo 로 바로 이동한다.
+   */
+  flyThenOpen?: (req: SequenceRequest) => void;
+  /** 급변 알림 클릭의 즉시 이동(모션 줄이기·라이트 모드, duration 0) — useGlobeCamera.flyTo */
+  flyTo?: (
+    lat: number,
+    lng: number,
+    altitude?: number,
+    durationMs?: number,
+    camera?: { pitch?: number; bearing?: number },
+  ) => void;
   focusMarketId?: string | null;
   onFocusConsumed?: () => void;
   /** 첫 진입 자동 열기 허용 — 랜딩 막이 떠 있는 동안에는 false로 받아 대기한다 */
@@ -188,6 +210,35 @@ export function PolymarketNavChip({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
+
+  /**
+   * 급변 알림 클릭용 사전(화약고·세계 도시)을 미리 불러 둔다 — 메인 번들에는 넣지 않고
+   * 클릭할 때 이미 손에 있게 한다(2026-12-23「알림창 누르면 연관 지역으로 FLY to」).
+   */
+  useEffect(() => {
+    void preloadPolymarketAlertFocusDictionaries();
+  }, []);
+
+  /**
+   * 급변 알림 카드 클릭 — 그 마켓 질문의 연관 지역(해역·국가·도시)을 결정론적으로 찾아
+   * 지구본을 그 지역으로 비행·줌인(줌 4.5~6.5)하고 그 마켓 보고서 창을 연다.
+   *  - 연관 지역을 못 찾으면 날아가지 않고 기존처럼 창만 연다
+   *  - 모션 줄이기·라이트 모드(ultraLite)면 긴 애니메이션 없이 즉시 이동
+   */
+  const openSpikeAlert = useCallback(
+    (market: PolymarketMarket) => {
+      const plan = planPolymarketAlertOpen(market, {
+        reducedMotion: prefersReducedMotion(),
+        liteMode: ultraLite,
+      });
+      executePolymarketAlertOpen(plan, {
+        open: () => setAlertMarketId(market.id),
+        flyThenOpen,
+        flyTo,
+      });
+    },
+    [flyThenOpen, flyTo, ultraLite],
+  );
 
   // 큰 창은 body로 포털을 열어야 한다. 칩이 왼쪽 독(transform 상자) 안에 있어 fixed가 화면 기준으로 안 잡힌다
   const [mounted, setMounted] = useState(false);
@@ -477,9 +528,9 @@ export function PolymarketNavChip({
                   autoOpen={autoOpenOnSpike}
                   onToggleAutoOpen={toggleAutoOpen}
                   onOpen={() => {
-                    // 창을 열면 나머지 카드도 내린다
+                    // 창을 열면 나머지 카드도 내린다 — 비행·줌인 뒤 그 마켓 보고서를 연다
                     dismissAll();
-                    setAlertMarketId(alert.market.id);
+                    openSpikeAlert(alert.market);
                   }}
                   onClose={() => dismiss(alert.key)}
                   onHold={() => hold(alert.key)}
