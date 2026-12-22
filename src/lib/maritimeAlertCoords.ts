@@ -209,14 +209,16 @@ function outOfRegion(lat: number, lng: number, region: string | null | undefined
   return lng < range[0] || lng > range[1] || lat < -60 || lat > 45;
 }
 
-/** 이 경보 좌표가 보정이 필요한가 — 육지거나 지역 범위 밖 */
+/** 이 경보 좌표가 보정이 필요한가 — 내륙 깊숙한 육지거나 지역 범위 밖 */
 export function needsMaritimeCoordRepair(input: MaritimeAlertCoordInput): boolean {
   const lat = input.lat;
   const lng = input.lng;
   if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) {
     return false;
   }
-  return isMaritimeLandPoint(lat, lng) || outOfRegion(lat, lng, input.region);
+  // 1° 격자는 해안 바로 앞 바다를 육지 칸으로 읽는다(소하르 앞바다, 지잔 앞바다). 그런 맞는 좌표를
+  // 바다 중심점으로 옮기지 않도록, 주변 8칸까지 모두 육지인 «내륙 깊숙한 곳»일 때만 육지로 본다.
+  return isDeepInlandPoint(lat, lng) || outOfRegion(lat, lng, input.region);
 }
 
 /**

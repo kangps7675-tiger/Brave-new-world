@@ -32,6 +32,9 @@ export type UkmtoCleanView = {
 /** 사건 번호로 묶을 수 있는 범위 — UKMTO 번호는 해마다 1부터 세어 수백 건 안팎이다 */
 const MAX_PLAUSIBLE_INCIDENT_NUMBER = 9_999;
 
+/** 상세 문구로 묶을 최소 길이 — 짧은 문구(«Vessel reported an incident»)는 서로 다른 사건에도 같을 수 있다 */
+const DETAIL_KEY_MIN_CHARS = 60;
+
 const TEST_FIELD_RE = /^\s*(?:ukmto\s+)?test(?:ing)?\s*$/i;
 const TEST_DETAIL_RE =
   /\btest\s+test\b|^\W*(?:ukmto\s+)?test(?:ing)?\W*$|\bthis is a test\b|\btest (?:message|entry|record|post|only|incident|alert)\b/i;
@@ -71,6 +74,12 @@ export function ukmtoDuplicateKeys(view: UkmtoCleanView): string[] {
   const minute = minuteOf(view.utcDateOfIncident);
   if (minute && Number.isFinite(view.lat) && Number.isFinite(view.lng)) {
     keys.push(`e:${minute}:${view.lat.toFixed(2)}:${view.lng.toFixed(2)}`);
+  }
+  // 번호와 좌표가 둘 다 어긋나게 다시 올라온 글(번호 28082035 + 다른 좌표)도 같은 날의 같은 상세 문구면 한 사건이다.
+  const day = typeof view.utcDateOfIncident === "string" ? view.utcDateOfIncident.slice(0, 10) : "";
+  const text = (view.detail ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day) && text.length >= DETAIL_KEY_MIN_CHARS) {
+    keys.push(`d:${day}:${text}`);
   }
   return keys;
 }

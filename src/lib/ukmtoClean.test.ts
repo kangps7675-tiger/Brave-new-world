@@ -52,6 +52,23 @@ describe("UKMTO 같은 사건 중복", () => {
     expect(clean(rows).kept.map((r) => r.id)).toEqual(["b"]);
   });
 
+  it("번호도 좌표도 다르게 다시 올라온 글은 같은 날 같은 상세 문구면 한 사건으로 본다", () => {
+    const detail = "Incident 22NM north of Fujairah, UAE. Master reported a small craft approaching at speed and firing.";
+    const rows = [
+      row({ id: "a", incidentNumber: 253, lat: 25.6, lng: 56.4, detail, utcDateOfIncident: "2026-12-17T20:06:00Z", utcDateCreated: "2026-12-17T21:00:00Z" }),
+      row({ id: "b", incidentNumber: 28082035, lat: 5.6, lng: 6.4, detail, utcDateOfIncident: "2026-12-17T20:30:00Z", utcDateCreated: "2026-12-17T22:00:00Z" }),
+    ];
+    expect(clean(rows).kept.map((r) => r.id)).toEqual(["b"]);
+  });
+
+  it("짧은 상세 문구가 같다고 다른 사건을 묶지 않는다", () => {
+    const rows = [
+      row({ id: "a", incidentNumber: 301, lat: 12, lng: 44, detail: "Vessel reported an incident", utcDateOfIncident: "2026-12-17T01:00:00Z" }),
+      row({ id: "b", incidentNumber: 302, lat: 26, lng: 56, detail: "Vessel reported an incident", utcDateOfIncident: "2026-12-17T05:00:00Z" }),
+    ];
+    expect(clean(rows).kept.map((r) => r.id)).toEqual(["a", "b"]);
+  });
+
   it("다른 해의 같은 번호, 다른 사건은 그대로 둔다", () => {
     const rows = [
       row({ id: "a", incidentNumber: 12, utcDateOfIncident: "2025-02-01T00:00:00Z" }),

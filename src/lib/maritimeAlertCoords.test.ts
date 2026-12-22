@@ -83,3 +83,25 @@ describe("해양 경보 좌표 보정 (#248)", () => {
     expect(fixed.lng).toBeCloseTo(47.5, 1);
   });
 });
+
+describe("해안 바로 앞 해상 좌표는 맞는 좌표라 옮기지 않는다 (2026-12-23 점검, #258·#260)", () => {
+  it("소하르 앞바다(24.5N, 56.9E)는 1° 격자에서 육지 칸이어도 그대로 둔다", () => {
+    const sohar = { lat: 24.5, lng: 56.9, region: "IO", place: "Gulf of Oman", detail: "20NM NE of Sohar, Oman. Vessel reported suspicious approach." };
+    expect(isMaritimeLandPoint(sohar.lat, sohar.lng)).toBe(true);
+    expect(isDeepInlandPoint(sohar.lat, sohar.lng)).toBe(false);
+    const out = repairMaritimeAlert(sohar);
+    expect(out.coordRepaired).toBeUndefined();
+    expect(out.pinHidden).toBeUndefined();
+    expect(out.lat).toBe(24.5);
+    expect(out.lng).toBe(56.9);
+  });
+
+  it("지잔 앞바다(17.1N, 42.3E)도 그대로 둔다", () => {
+    const jazan = { lat: 17.1, lng: 42.3, region: "RED", place: "Southern Red Sea", detail: "Incident 30NM west of Jazan, Saudi Arabia." };
+    expect(isMaritimeLandPoint(jazan.lat, jazan.lng)).toBe(true);
+    const out = repairMaritimeAlert(jazan);
+    expect(out.coordRepaired).toBeUndefined();
+    expect(out.lat).toBe(17.1);
+    expect(out.lng).toBe(42.3);
+  });
+});
