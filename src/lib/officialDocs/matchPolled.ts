@@ -209,6 +209,15 @@ export function polledDocsForFlash(
       summary: [doc.summary, doc.summaryEn ?? ""].filter(Boolean).join(" "),
     });
     if (macroShared.length > 0) {
+      // 거시 분기가 아래의 지역·전선 가드를 우회하지 않게 한다 — 전선 타격·훈련 속보나 다른 전선 문서에는 붙이지 않는다.
+      const macroFamilies = eventFamilies(bridged);
+      if (
+        regionMismatch(bridged, docTitleText(doc)) ||
+        macroFamilies.includes("attack") ||
+        macroFamilies.includes("exercise")
+      ) {
+        continue;
+      }
       // 이유는 화면에 그대로 적힌다 — 사안 이름(금리·물가)을 한국어·영어 라벨로 바꿀 수 있게 태그로 넘긴다
       out.push({
         doc,

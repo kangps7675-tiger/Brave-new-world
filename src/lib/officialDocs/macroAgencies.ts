@@ -30,6 +30,8 @@ import {
   type MacroConcept,
   type MacroRegion,
 } from "@/lib/officialDocs/macroTerms";
+import { eventFamilies } from "@/lib/officialDocs/relevance";
+import { regionMismatch } from "@/lib/officialDocs/strictMatch";
 
 export type AgencyDocInput = {
   url: string;
@@ -192,6 +194,31 @@ export function agencyDocVerdict(doc: AgencyDocInput): AgencyDocVerdict | null {
   return resolveDoc(doc)?.verdict ?? null;
 }
 
+/** 유가·가스 시장·가격 문맥 — 이 말 없이 "energy"만 겹치는 전력망·전선 기사는 시장 근거가 아니다 */
+const ENERGY_MARKET_RE =
+  /\b(?:crude|brent|wti|opec|natural gas|lng|petroleum|gasoline|distillate|heating oil|oil prices?|energy prices?|prices?|pricing|forecast|outlook|inventor(?:y|ies)|barrels?|refin\w*|production|output|supply|demand|stocks?|futures?|shale|rigs?|exports?|imports?)\b|원유|유가|천연가스|가스\s?가격|에너지\s?가격|국제\s?유가|가격|전망|재고|감산|증산/i;
+
+/** 전력망·발전소 타격, 공습·미사일처럼 전선·군사 성격이 강한 글 */
+const FRONTLINE_INFRA_RE =
+  /\b(?:power grid|power plant|power station|substation|electricity grid|blackout|outages?|airstrikes?|missiles?|drones?|shelling|bombard\w*)\b|전력망|발전소|변전소|정전|블랙아웃|공습|미사일|포격|폭격|드론|피격/i;
+
+function isFrontlineConflict(text: string): boolean {
+  const families = eventFamilies(text);
+  if (families.includes("attack") || families.includes("exercise")) return true;
+  return FRONTLINE_INFRA_RE.test(text);
+}
+
+/**
+ * "에너지는 국경이 없다" 예외는 유가·가스 시장·가격을 말할 때만 인정한다.
+ * 다른 전선(regionMismatch)이거나 전선 타격·군사 성격의 글에 우크라이나 전력망 타격 속보에
+ * 미 EIA 세계 에너지 가격 전망이 붙던 길을 막는다.
+ */
+function energyMarketExceptionApplies(text: string, doc: AgencyDocInput): boolean {
+  if (regionMismatch(text, `${doc.title} ${doc.summary ?? ""}`)) return false;
+  if (isFrontlineConflict(text)) return false;
+  return ENERGY_MARKET_RE.test(text);
+}
+
 /**
  * 예측시장 질문에 이 기관 문서를 근거로 붙일지.
  *
@@ -210,7 +237,8 @@ export function macroDocMatchesMarket(question: string, doc: AgencyDocInput): bo
   if (asked.size === 0) return false;
   const shared = sharedConcepts(asked, resolved.concepts);
   if (shared.length === 0) return false;
-  if (shared.includes("energy")) return true;
+  if (shared.includes("energy") && energyMarketExceptionApplies(question, doc)) return true;
+  if (isFrontlineConflict(question)) return false;
   const region = macroRegionOf(question);
   return region !== null && region === resolved.rule.region;
 }
@@ -230,7 +258,8 @@ export function macroDocFlashMatch(text: string, doc: AgencyDocInput): MacroConc
   if (![...said].some((concept) => concept !== "sanctions")) return [];
   const shared = sharedConcepts(said, resolved.concepts);
   if (shared.length === 0) return [];
-  if (shared.includes("energy")) return shared;
+  if (shared.includes("energy") && energyMarketExceptionApplies(text, doc)) return shared;
+  if (isFrontlineConflict(text)) return [];
   const region = macroRegionOf(text);
   if (region === null || region !== resolved.rule.region) return [];
   return shared;

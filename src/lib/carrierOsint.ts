@@ -270,18 +270,24 @@ export function carrierRangeFeatureCollection(active: CarrierRangeOverlay): Carr
 /* ── 키워드 매칭 (예측시장 · 공식 문서 · 뉴스) ────────────────────── */
 
 function normalizeText(text: string): string {
-  return text.toLowerCase().replace(/\s+/g, " ");
+  return text.toLowerCase().replace(/\./g, " ").replace(/\s+/g, " ").trim();
 }
 
-function compactText(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
-}
+/**
+ * 함선 이름 없이 성씨·지명만 남는 별칭 — 문서·기사 어디에나 나오는 말이라 매칭 토큰으로 쓰지 않는다.
+ * ("Washington announces new sanctions"가 USS George Washington 문서로, "Ford Motor recalls"가
+ *  USS Gerald R. Ford 문서로 붙던 substring 오매칭을 막는다.)
+ */
+const GENERIC_STANDALONE_ALIASES: ReadonlySet<string> = new Set([
+  "nimitz", "eisenhower", "vinson", "roosevelt", "lincoln", "washington",
+  "stennis", "truman", "reagan", "bush", "ford",
+]);
 
-/** 함명·함번·별칭 — 기사·문서·마켓 질문에서 찾을 토큰. */
+/** 함명·함번·별칭 — 기사·문서·마켓 질문에서 찾을 토큰. 전체 함명·USS명·CVN 함번을 우선한다. */
 export function carrierMatchTokens(carrier: UsCarrier): string[] {
   const tokens = new Set<string>();
   const add = (value: string | null | undefined) => {
-    const v = normalizeText(value ?? "").trim();
+    const v = normalizeText(value ?? "");
     if (v.length >= 3) tokens.add(v);
   };
   add(carrier.name);
@@ -293,17 +299,40 @@ export function carrierMatchTokens(carrier: UsCarrier): string[] {
     add(carrier.foreign.nameEn);
     add(carrier.foreign.className);
   }
-  for (const alias of carrierOsintEntry(carrier)?.aliases ?? []) add(alias);
+  for (const alias of carrierOsintEntry(carrier)?.aliases ?? []) {
+    const norm = normalizeText(alias);
+    // 일반 지명·성씨 단독 별칭은 버린다 — 전체 함명("George Washington")·함번("CVN-73")만 쓴다
+    if (!norm.includes(" ") && GENERIC_STANDALONE_ALIASES.has(norm)) continue;
+    add(alias);
+  }
   return [...tokens];
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * 토큰을 글에서 찾을 정규식. 라틴 문자·숫자 토큰은 단어 경계를 요구하고
+ * 공백·하이픈 차이(CVN-73 / CVN 73 / CVN73)를 하나로 본다. 한글 이름은 그대로 찾는다.
+ */
+function carrierTokenPattern(token: string): RegExp | null {
+  const norm = normalizeText(token);
+  if (!norm) return null;
+  if (/^[a-z0-9\s-]+$/.test(norm)) {
+    const parts = norm.split(/[\s-]+/).filter(Boolean).map(escapeRegExp);
+    if (parts.length === 0) return null;
+    return new RegExp(`(?<![a-z0-9])${parts.join("[\\s-]*")}(?![a-z0-9])`, "i");
+  }
+  return new RegExp(escapeRegExp(norm), "i");
 }
 
 export function textMentionsCarrier(text: string, tokens: readonly string[]): boolean {
   const hay = normalizeText(text);
-  const compactHay = compactText(text);
+  if (!hay) return false;
   for (const token of tokens) {
-    if (hay.includes(token)) return true;
-    const compact = compactText(token);
-    if (compact.length >= 4 && compactHay.includes(compact)) return true;
+    const pattern = carrierTokenPattern(token);
+    if (pattern && pattern.test(hay)) return true;
   }
   return false;
 }

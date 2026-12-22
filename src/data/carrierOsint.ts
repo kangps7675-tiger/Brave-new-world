@@ -678,17 +678,18 @@ const WIKI_VIKRAMADITYA = "https://en.wikipedia.org/wiki/INS_Vikramaditya";
 
 export const CARRIER_OSINT_BY_ID: Record<string, CarrierOsintEntry> = {
   /* ── 미국 항모 11척 — 날짜가 붙은 타임라인·위기 이력은 시드에 없어 비워 둔다 ── */
-  "cvn-68": { classKey: "nimitz", aliases: ["Nimitz"], timeline: [], history: [] },
-  "cvn-69": { classKey: "nimitz", aliases: ["Eisenhower"], timeline: [], history: [] },
-  "cvn-70": { classKey: "nimitz", aliases: ["Carl Vinson", "Vinson"], timeline: [], history: [] },
-  "cvn-71": { classKey: "nimitz", aliases: ["Theodore Roosevelt", "Roosevelt"], timeline: [], history: [] },
-  "cvn-72": { classKey: "nimitz", aliases: ["Abraham Lincoln", "Lincoln"], timeline: [], history: [] },
-  "cvn-73": { classKey: "nimitz", aliases: ["George Washington", "Washington"], timeline: [], history: [] },
-  "cvn-74": { classKey: "nimitz", aliases: ["John C. Stennis", "Stennis"], timeline: [], history: [] },
-  "cvn-75": { classKey: "nimitz", aliases: ["Harry S. Truman", "Truman"], timeline: [], history: [] },
-  "cvn-76": { classKey: "nimitz", aliases: ["Ronald Reagan", "Reagan"], timeline: [], history: [] },
-  "cvn-77": { classKey: "nimitz", aliases: ["George H.W. Bush", "Bush"], timeline: [], history: [] },
-  "cvn-78": { classKey: "ford", aliases: ["Gerald R. Ford", "Ford"], timeline: [], history: [] },
+  // 별칭은 전체 함명만 둔다 — "Washington"·"Ford"처럼 성씨·지명 단독 별칭은 일반 문서에 substring으로 걸려 오매칭을 만든다.
+  "cvn-68": { classKey: "nimitz", aliases: [], timeline: [], history: [] },
+  "cvn-69": { classKey: "nimitz", aliases: [], timeline: [], history: [] },
+  "cvn-70": { classKey: "nimitz", aliases: ["Carl Vinson"], timeline: [], history: [] },
+  "cvn-71": { classKey: "nimitz", aliases: ["Theodore Roosevelt"], timeline: [], history: [] },
+  "cvn-72": { classKey: "nimitz", aliases: ["Abraham Lincoln"], timeline: [], history: [] },
+  "cvn-73": { classKey: "nimitz", aliases: ["George Washington"], timeline: [], history: [] },
+  "cvn-74": { classKey: "nimitz", aliases: ["John C. Stennis"], timeline: [], history: [] },
+  "cvn-75": { classKey: "nimitz", aliases: ["Harry S. Truman"], timeline: [], history: [] },
+  "cvn-76": { classKey: "nimitz", aliases: ["Ronald Reagan"], timeline: [], history: [] },
+  "cvn-77": { classKey: "nimitz", aliases: ["George H.W. Bush"], timeline: [], history: [] },
+  "cvn-78": { classKey: "ford", aliases: ["Gerald R. Ford"], timeline: [], history: [] },
 
   /* ── 중국 인민해군 ─────────────────────────────────────────────── */
   "cn-cv-16": {

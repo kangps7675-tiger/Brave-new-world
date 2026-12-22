@@ -185,7 +185,7 @@ describe("작전반경 오버레이 — 64각 GeoJSON polygon과 단일 활성 �
 });
 
 describe("키워드 매칭 — 예측시장·문서·뉴스", () => {
-  it("함명·함번·별칭 토큰이 함선마다 만들어진다", () => {
+  it("함명·함번·전체 별칭 토큰이 만들어진다 — 성씨 단독 별칭은 쓰지 않는다", () => {
     const liaoning = FOREIGN_CARRIERS_SEED.find((c) => c.id === "cn-cv-16")!;
     const tokens = carrierMatchTokens(liaoning);
     expect(tokens).toContain("liaoning");
@@ -194,8 +194,35 @@ describe("키워드 매칭 — 예측시장·문서·뉴스", () => {
     const cvn = US_CARRIERS_SEED.find((c) => c.id === "cvn-70")!;
     const usTokens = carrierMatchTokens(cvn);
     expect(usTokens).toContain("uss carl vinson");
-    expect(usTokens).toContain("vinson");
+    expect(usTokens).toContain("carl vinson");
+    expect(usTokens).not.toContain("vinson");
     expect(usTokens).toContain("cvn-70");
+  });
+
+  it("일반 지명·성씨 별칭 substring으로 다른 문서를 함선 문서로 붙이지 않는다", () => {
+    const washington = US_CARRIERS_SEED.find((c) => c.id === "cvn-73")!;
+    const ford = US_CARRIERS_SEED.find((c) => c.id === "cvn-78")!;
+    expect(carrierMatchTokens(washington)).not.toContain("washington");
+    expect(carrierMatchTokens(ford)).not.toContain("ford");
+
+    expect(
+      textMentionsCarrier("Washington announces new sanctions on Iran's oil ministry", carrierMatchTokens(washington)),
+    ).toBe(false);
+    expect(textMentionsCarrier("Ford Motor recalls 200,000 vehicles", carrierMatchTokens(ford))).toBe(false);
+    expect(textMentionsCarrier("Ford-class carrier specifications", carrierMatchTokens(ford))).toBe(false);
+    expect(textMentionsCarrier("washingtonville is not a ship", carrierMatchTokens(washington))).toBe(false);
+
+    // 실제 함명·함번·전체 별칭은 단어 경계로 찾는다
+    expect(textMentionsCarrier("USS George Washington departs Yokosuka", carrierMatchTokens(washington))).toBe(true);
+    expect(textMentionsCarrier("CVN-73 arrived in the Philippine Sea", carrierMatchTokens(washington))).toBe(true);
+    expect(textMentionsCarrier("George Washington Carrier Strike Group operates in the Pacific", carrierMatchTokens(washington))).toBe(true);
+    expect(textMentionsCarrier("USS Gerald R. Ford begins deployment", carrierMatchTokens(ford))).toBe(true);
+
+    const docs = [
+      { id: "wrong", title: "Washington announces new sanctions on Iran's oil ministry" },
+      { id: "right", title: "USS George Washington arrives in Sasebo" },
+    ];
+    expect(filterByCarrierTokens(docs, (d) => d.title, washington, 5).map((d) => d.id)).toEqual(["right"]);
   });
 
   it("뉴스·문서 목록에서 함명이 나온 항목만 고른다", () => {

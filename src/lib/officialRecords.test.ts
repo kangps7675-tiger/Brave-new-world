@@ -365,6 +365,109 @@ describe("사건-공식 원문 매칭", () => {
     );
     expect(matched.map((m) => m.docNumber)).toContain("OFAC-20261208");
   });
+
+  /* ── P0-1 회귀: US 단독 교집합·규칙 id/일반어·다른 전선 오매칭 ── */
+  const AT_1218 = "2026-12-18T06:00:00.000Z";
+  const russiaOfac = toOfficialRecord({
+    sourceId: "federal-register",
+    agency: "Treasury Department · Foreign Assets Control Office",
+    docNumber: "2026-25814",
+    publishedAt: "2026-12-18T00:00:00.000Z",
+    title: "Russia-related Designations; Counter Terrorism Designations",
+    summary:
+      "The U.S. Department of the Treasury's Office of Foreign Assets Control (OFAC) is publishing the names of one or more persons that have been placed on OFAC's Specially Designated Nationals and Blocked Persons List (SDN List).",
+    excerpt: "Russia-related designations of persons and entities.",
+    sourceUrl: "https://www.federalregister.gov/documents/2026/12/18/2026-25814/russia-related-designations",
+    category: "Notice",
+  });
+  const iranOfac = toOfficialRecord({
+    sourceId: "ofac",
+    agency: "U.S. Department of the Treasury · Office of Foreign Assets Control (OFAC)",
+    docNumber: "OFAC-20261218",
+    publishedAt: "2026-12-18T00:00:00.000Z",
+    title: "Iran-related Designations; Counter Terrorism Designations",
+    summary: "OFAC is publishing the names of persons placed on the SDN List for Iran's oil ministry.",
+    excerpt: "The following persons have been added to the SDN List: [IRAN].",
+    sourceUrl: "https://ofac.treasury.gov/recent-actions/20261218",
+    category: "Sanctions List Updates",
+  });
+  const dodMissileTest = toOfficialRecord({
+    sourceId: "dod",
+    agency: "U.S. Department of War (DoD)",
+    docNumber: "DoD-4679999",
+    publishedAt: "2026-12-18T00:00:00.000Z",
+    title: "Department of War Announces Missile Defense Test Success",
+    summary: "The U.S. Department of War announced a successful missile defense test over the Pacific.",
+    excerpt: "The test intercepted a target missile.",
+    sourceUrl: "https://www.war.gov/News/Releases/Release/Article/4679999/",
+    category: "News Release",
+  });
+
+  it("U.S.가 들어간 이란 제재 사건에 러시아 OFAC 문서가 붙지 않는다(US 단독 교집합 금지)", () => {
+    // 두 문서 모두 요약에 "U.S. Department of the Treasury"가 있어 countries에 US가 들어간다
+    expect(russiaOfac.countries).toEqual(expect.arrayContaining(["RU", "US"]));
+    const matched = matchOfficialRecordsForEvent(
+      {
+        title: "U.S. imposes sanctions on Iran's oil ministry over nuclear program",
+        detail: "OFAC adds Iranian entities to the SDN List.",
+        at: AT_1218,
+      },
+      [russiaOfac, iranOfac],
+    );
+    expect(matched.map((m) => m.docNumber)).toEqual(["OFAC-20261218"]);
+    expect(matched[0]!.matchScore).toBeGreaterThanOrEqual(4);
+    // 규칙 id·일반어(sanctions·ofac)는 핵심어로 세지 않는다
+    expect(matched[0]!.matchReason.keywords).toContain("iran");
+    expect(matched[0]!.matchReason.keywords).not.toContain("sanctions");
+    expect(matched[0]!.matchReason.keywords).not.toContain("ofac");
+  });
+
+  it("반대 방향(러시아 사건 ↔ 이란 제재 문서)도 US 공통만으로 붙지 않는다", () => {
+    const matched = matchOfficialRecordsForEvent(
+      {
+        title: "U.S. imposes sanctions on Russia's oil sector over Ukraine war",
+        detail: "OFAC designates Russian oil companies.",
+        at: AT_1218,
+      },
+      [iranOfac, russiaOfac],
+    );
+    expect(matched.map((m) => m.docNumber)).toEqual(["2026-25814"]);
+  });
+
+  it("예멘 후티 미사일 공습에 미 국방부 미사일 방어 시험 성공 문서가 붙지 않는다", () => {
+    expect(dodMissileTest.tier).toBe(1);
+    const matched = matchOfficialRecordsForEvent(
+      {
+        title: "US strikes Iran-backed Houthi missile sites in Yemen",
+        detail: "U.S. military aircraft struck Houthi missile launchers.",
+        at: AT_1218,
+      },
+      [dodMissileTest],
+    );
+    expect(matched).toEqual([]);
+  });
+
+  it("맞는 문서가 많아도 점수순으로 최대 4건만 돌려준다", () => {
+    const many = Array.from({ length: 6 }, (_, i) =>
+      toOfficialRecord({
+        sourceId: "ofac",
+        agency: "U.S. Department of the Treasury · OFAC",
+        docNumber: `OFAC-2026121${i}`,
+        publishedAt: "2026-12-18T00:00:00.000Z",
+        title: `Iran-related Designations ${i}`,
+        summary: "OFAC designates persons in Iran.",
+        excerpt: "[IRAN]",
+        sourceUrl: `https://ofac.treasury.gov/recent-actions/2026121${i}`,
+        category: "Sanctions List Updates",
+      }),
+    );
+    const matched = matchOfficialRecordsForEvent(
+      { title: "U.S. imposes sanctions on Iran's oil ministry", detail: "OFAC designates Iranian entities.", at: AT_1218 },
+      many,
+    );
+    expect(matched).toHaveLength(4);
+    for (const m of matched) expect(m.matchScore).toBeGreaterThanOrEqual(4);
+  });
 });
 
 /* ── 4. 출처 실패 시 graceful fallback ───────────────────────── */
