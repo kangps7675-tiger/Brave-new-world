@@ -194,6 +194,7 @@ import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { findUkmtoIncidentForDeskItemId } from "@/lib/liveDesk/ukmtoDesk";
 import { breakingFeedEntriesFromStackItems } from "@/lib/news/breakingFeed";
 import { FirstSignalHero } from "@/components/globe/FirstSignalHero";
 import { initialDeskInboxOpen, isDirectEntrySearch, showGlobeFirstSignalHero, showMobileFirstSignalHero } from "@/lib/firstScreenLayout";
@@ -6111,6 +6112,7 @@ export function GlobeDashboard({
     navareaBriefing,
     maritimeOffer,
     openUkmtoBrief,
+    openUkmtoAlertA4,
     openNavareaBrief,
     openMilitaryZoneBrief,
     acceptMaritimeOffer,
@@ -6923,6 +6925,13 @@ export function GlobeDashboard({
    * 좌표가 있으면 지도가 먼저 날아가 착지한 뒤 사건 파일이 열린다(창이 지도를 가리기 전에 도착).
    */
   const selectDeskItem = useCallback((id: string) => {
+    // 시그널 데스크 UKMTO 항목(ukmto:<id>) — 원본 사건이 있으면 해역으로 비행·줌인 뒤 UKMTO 공식 공문 A4 를 연다.
+    // 매칭되는 UKMTO 원본이 없으면 아래 기존 양피지 사건 파일(ParchmentDossier) 경로로 내려간다.
+    const ukmtoHit = findUkmtoIncidentForDeskItemId(id, ukmtoIncidents);
+    if (ukmtoHit) {
+      openUkmtoAlertA4(ukmtoHit);
+      return;
+    }
     const picked = deskItems.find((x) => x.id === id);
     // 출처가 보낸 좌표는 0.5, 제목 지명에서 붙인 RSS 좌표는 0.9로 넓게 본다 —
     // 잘못 읽었더라도 엉뚱한 골목이 아니라 그 일대가 보이게 한다.
@@ -6939,7 +6948,7 @@ export function GlobeDashboard({
       altitude,
       open: () => revealDeskItem(id),
     });
-  }, [deskItems, flyThenOpen, revealDeskItem, stackParchmentId, unifiedFlyTo]);
+  }, [deskItems, flyThenOpen, openUkmtoAlertA4, revealDeskItem, stackParchmentId, ukmtoIncidents, unifiedFlyTo]);
 
   /**
    * 내 색인함의 항목 하나를 눌렀을 때.
@@ -8580,6 +8589,7 @@ export function GlobeDashboard({
             onGoToLocation={dossierGoToLocationStable}
             ukmtoIncidents={ukmtoIncidents}
             ukmtoStatus={ukmtoStatus}
+            onOpenUkmtoAlertA4={openUkmtoAlertA4}
             onOpenUkmtoBrief={openUkmtoBrief}
           />
         ) : null}

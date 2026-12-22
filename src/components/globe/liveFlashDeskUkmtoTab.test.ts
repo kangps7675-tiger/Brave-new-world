@@ -8,6 +8,7 @@ import {
   __resetUkmtoDeskCacheForTests,
   buildUkmtoDeskRow,
   buildUkmtoDeskRows,
+  findUkmtoIncidentForDeskItemId,
   loadUkmtoDeskIncidents,
   openUkmtoDeskRow,
   parseUkmtoUtcMs,
@@ -61,6 +62,7 @@ function desk(
     list?: StackItem[];
     ukmtoIncidents?: readonly UkmtoIncidentPoint[] | null;
     ukmtoStatus?: "idle" | "loading" | "ok" | "error";
+    onOpenUkmtoAlertA4?: (incident: UkmtoIncidentPoint) => void;
     onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
     onFlyToCoords?: (lat: number, lng: number) => void;
   } = {},
@@ -78,6 +80,7 @@ function desk(
       initialSignalCategory: props.initialSignalCategory,
       ukmtoIncidents: props.ukmtoIncidents,
       ukmtoStatus: props.ukmtoStatus,
+      onOpenUkmtoAlertA4: props.onOpenUkmtoAlertA4,
       onOpenUkmtoBrief: props.onOpenUkmtoBrief,
       onFlyToCoords: props.onFlyToCoords,
     }),
@@ -219,7 +222,56 @@ describe("시그널 데스크 · UKMTO 탭", () => {
 });
 
 describe("UKMTO 행 클릭 · 데이터 유틸", () => {
-  it("브리프 핸들러가 있으면 브리프만 연다 — onFlyToCoords를 또 부르지 않는다(비행 중복 방지)", () => {
+  it("공문 A4 핸들러가 있으면 좌표가 있어도 A4 로만 보낸다 — onFlyToCoords를 또 부르지 않는다", () => {
+    const row = buildUkmtoDeskRow(inc({ id: "a", lat: 12.5, lng: 45.0 }), "ko");
+    const onOpenUkmtoAlertA4 = vi.fn();
+    const onOpenUkmtoBrief = vi.fn();
+    const onFlyToCoords = vi.fn();
+    expect(openUkmtoDeskRow(row, { onOpenUkmtoAlertA4, onOpenUkmtoBrief, onFlyToCoords })).toBe(true);
+    expect(onOpenUkmtoAlertA4).toHaveBeenCalledTimes(1);
+    expect(onOpenUkmtoAlertA4.mock.calls[0]![0].id).toBe("a");
+    expect(onOpenUkmtoBrief).not.toHaveBeenCalled();
+    expect(onFlyToCoords).not.toHaveBeenCalled();
+  });
+
+  it("좌표가 없는(pinHidden) 행도 공문 A4 핸들러가 있으면 연다 — 비행 판단은 핸들러가 한다", () => {
+    const row = buildUkmtoDeskRow(inc({ id: "hidden", pinHidden: true }), "ko");
+    expect(row.coords).toBeNull();
+    const onOpenUkmtoAlertA4 = vi.fn();
+    const onFlyToCoords = vi.fn();
+    expect(openUkmtoDeskRow(row, { onOpenUkmtoAlertA4, onFlyToCoords })).toBe(true);
+    expect(onOpenUkmtoAlertA4).toHaveBeenCalledTimes(1);
+    expect(onOpenUkmtoAlertA4.mock.calls[0]![0].pinHidden).toBe(true);
+    expect(onFlyToCoords).not.toHaveBeenCalled();
+  });
+
+  it("시그널 데스크 UKMTO 행 — 공문 A4 핸들러가 있으면 좌표 없는 행도 disabled 가 아니다", () => {
+    const hidden = inc({ id: "hidden", pinHidden: true });
+    const html = desk({
+      initialSignalCategory: "ukmto",
+      ukmtoIncidents: [hidden],
+      ukmtoStatus: "ok",
+      onOpenUkmtoAlertA4: () => undefined,
+    });
+    const at = html.indexOf('data-ukmto-row="hidden"');
+    expect(at).toBeGreaterThan(0);
+    const button = html.slice(at, html.indexOf(">", at) + 1);
+    expect(button).not.toContain("disabled");
+    expect(html).toContain("UKMTO 공식 공문 열기");
+  });
+
+  it("ukmto:<id> 속보 항목 id → UKMTO 원본 사건 매칭, 없으면 null(ParchmentDossier 폴백)", () => {
+    const list = [inc({ id: "77", lat: 12.5, lng: 45.0 })];
+    const hit = findUkmtoIncidentForDeskItemId("ukmto:77", list);
+    expect(hit?.id).toBe("77");
+    expect(findUkmtoIncidentForDeskItemId("ukmto:999", list)).toBeNull();
+    expect(findUkmtoIncidentForDeskItemId("ukmto:77", [])).toBeNull();
+    expect(findUkmtoIncidentForDeskItemId("ukmto:77", null)).toBeNull();
+    expect(findUkmtoIncidentForDeskItemId("liveua:77", list)).toBeNull();
+    expect(findUkmtoIncidentForDeskItemId("ukmto:", list)).toBeNull();
+  });
+
+  it("공문 A4 핸들러가 없으면 예전 경로 그대로 — 브리프 핸들러가 좌표 있는 행을 연다", () => {
     const row = buildUkmtoDeskRow(inc({ id: "a", lat: 12.5, lng: 45.0 }), "ko");
     const onOpenUkmtoBrief = vi.fn();
     const onFlyToCoords = vi.fn();

@@ -555,7 +555,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - **에너지 시설 지진·열점 이상**(`EnergyAnomalyPanel` 줄과 대형 지진 줄, 지도 위 energy-anomaly 마커) → `buildEnergyAnomalyDetail` / `buildMajorQuakeDetail`.
 - **5대양 군사 해양활동**(`NavalActivityPanel` 카드, 지도 위 naval-activity 핀) → `buildNavalActivityDetail`. 카드를 누르면 그 자리에서 펼치지 않고 창이 뜬다(예전 inline 펼침은 `onOpenItem`이 없을 때만).
 - **인터넷 차단 경보(IODA)·사전 BGP 라우팅 경보**(`InternetOutagePanel`, `BgpRoutingSection`) → `buildInternetOutageDetail` / `buildBgpRoutingDetail`.
-- **UKMTO·NAVAREA·군사훈련 통제구역 브리프**(`useMaritimeAlertBriefs`의 `openUkmtoBrief`·`openNavareaBrief`·`openMilitaryZoneBrief`) → `flyThenOpen`으로 연다. UKMTO 빗금 클릭·해상 경보 동의 수락 모두 이 길이다. 선박 사건(UKMTO 포함) 줄을 누르면 펼침(`stackSelectedId`)과 양피지가 착지 뒤에 함께 열린다.
+- **UKMTO·NAVAREA·군사훈련 통제구역 브리프**(`useMaritimeAlertBriefs`의 `openUkmtoBrief`·`openNavareaBrief`·`openMilitaryZoneBrief`) → `flyThenOpen`으로 연다. UKMTO 빗금 클릭은 이 길(`openUkmtoBrief`)이고, UKMTO 피격 알림 「예」와 시그널 데스크의 UKMTO 항목(`ukmto:<id>` 카드·UKMTO 탭 행)은 `openUkmtoAlertA4`로 해역에 줌인 비행한 뒤 `UkmtoOfficialA4Modal`을 연다. 좌표가 없거나 `pinHidden`이면 비행 없이 공문만 열고, 매칭되는 UKMTO 원본이 없는 `ukmto:<id>`는 기존 양피지 사건 파일로 내려간다. 선박 사건(UKMTO 포함) 줄을 누르면 펼침(`stackSelectedId`)과 양피지가 착지 뒤에 함께 열린다.
 - **군사 훈련 마커**(`military-exercise-html`) → `flyThenOpen`으로 훈련 브리프 양피지를 연다. 예전에는 창이 먼저 열리고 지도가 따라갔다.
 - 속보 수신함 「핵심 인물」 카드는 `onSelect`만 부른다. `onFlyToCoords`를 함께 부르면 비행이 두 번 걸려 착지 전에 창이 떴다.
 - 창이 열리는 카드는 `onOpen*` 핸들러가 없으면 예전처럼 `onGoToLocation`으로 이동만 한다(SSR 테스트 호환).
