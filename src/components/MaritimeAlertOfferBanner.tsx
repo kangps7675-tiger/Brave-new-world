@@ -26,11 +26,13 @@ type Props = {
 const COPY = {
   ko: {
     ask: "해당 해역으로 이동해 전보 브리프를 열까요?",
+    askUkmto: "해당 해역으로 날아가 UKMTO 공식 공문을 열까요?",
     yes: "예 · 보러가기",
     no: "아니오",
   },
   en: {
     ask: "Fly to these waters and open a telegraph brief?",
+    askUkmto: "Fly to these waters and open the UKMTO alert record?",
     yes: "Yes · Go",
     no: "No",
   },
@@ -111,7 +113,7 @@ export function MaritimeAlertOfferBanner({ offer, lang, onAccept, onDismiss }: P
                 : "text-caption font-medium text-zinc-100"
             }
           >
-            {copy.ask}
+            {offer.source === "ukmto" ? copy.askUkmto : copy.ask}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button

@@ -99,14 +99,19 @@ describe("지도 카드 클릭 → 날아간 뒤 정지 → 창 (연결 확인)"
 
   it("UKMTO·NAVAREA·군사훈련 통제구역 브리프는 모두 flyThenOpen 경로를 탄다", () => {
     const src = read("src/components/globe/hooks/useMaritimeAlertBriefs.ts");
-    // 영문 3곳(UKMTO·NAVAREA·군사훈련 통제구역) 모두 시퀀스로 연다
-    expect(src.match(/if \(flyThenOpen\) \{/g) ?? []).toHaveLength(3);
+    // 영문 3곳(UKMTO·NAVAREA·군사훈련 통제구역) + UKMTO 알림 「예」 공문 A4 — 모두 시퀀스로 연다
+    expect(src.match(/if \(flyThenOpen\) \{/g) ?? []).toHaveLength(4);
     // UKMTO 빗금 클릭 경로가 시퀀스에 경보 좌표를 넘긴다
     const i = src.indexOf("const openUkmtoBrief");
-    const block = src.slice(i, src.indexOf("const openNavareaBrief", i));
+    const block = src.slice(i, src.indexOf("const openUkmtoAlertA4", i));
     expect(block).toContain("flyThenOpen({");
     expect(block).toContain("coords: { lat: incident.lat, lng: incident.lng }");
     expect(block).toContain("open: show");
+    // UKMTO 피격 알림 「예」 → 비행·줌인 뒤 공문 A4
+    const alertBlock = src.slice(src.indexOf("const openUkmtoAlertA4"), src.indexOf("const openNavareaBrief"));
+    expect(alertBlock).toContain("flyThenOpen({");
+    expect(alertBlock).toContain("zoomIn: plan.zoomIn");
+    expect(alertBlock).toContain("open: show");
   });
 
   it("에너지 시설·5대양 마커와 훈련 마커도 창보다 비행이 먼저다", () => {

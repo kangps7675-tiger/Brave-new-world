@@ -176,6 +176,7 @@ import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
 import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink";
 import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
+import { UkmtoOfficialA4Modal } from "@/components/globe/UkmtoOfficialA4Modal";
 import { subscribeFilingsDock, getFilingsDockRequest } from "@/lib/filingDockStore";
 import { getConditionalRulesPanelRequest, subscribeConditionalRulesPanel } from "@/lib/conditionalRulesFocus";
 import { armAlertAudioWake } from "@/lib/soundWake";
@@ -6106,6 +6107,7 @@ export function GlobeDashboard({
   /** 해상 경보 브리프 — useMaritimeAlertBriefs 훅 (분리 3단계) */
   const {
     ukmtoBriefing,
+    ukmtoA4Incident,
     navareaBriefing,
     maritimeOffer,
     openUkmtoBrief,
@@ -6114,6 +6116,7 @@ export function GlobeDashboard({
     acceptMaritimeOffer,
     dismissMaritimeOffer,
     closeUkmtoBriefing,
+    closeUkmtoA4,
     closeNavareaBriefing,
   } = useMaritimeAlertBriefs({
     paused:
@@ -6139,6 +6142,7 @@ export function GlobeDashboard({
     aisVessels,
     flyTo,
     flyThenOpen,
+    liteMode: ultraLite,
     patchLayerPrefsSoft,
     layerPrefsLiveRef,
     skipNextGlobeClickRef,
@@ -7119,6 +7123,47 @@ export function GlobeDashboard({
       labelLanguage,
       liveDeskItems,
       openMobileFeedItem,
+      revealDeskItem,
+    ],
+  );
+
+  /**
+   * UKMTO 고문 A4 「사건 파일(교차검증) 보기」 — A4 를 닫고 그 UKMTO 사건의 양피지 사건 파일
+   * (ParchmentDossier)을 바로 연다. 지도는 이미 그 해역에 착지해 있으므로 다시 날지 않는다.
+   * 속보 목록에 아직 없거나 상한 밖이면 같은 모양의 사건 항목을 만들어 끼워 넣는다.
+   */
+  const openUkmtoDossier = useCallback(
+    (incident: UkmtoIncidentPoint) => {
+      closeUkmtoA4();
+      const built = stackItemFromUkmto(incident, labelLanguage !== "en");
+      if (!built) {
+        // 사건 시각이 없는 등 사건 파일을 만들 수 없는 건 — 기존 UKMTO 양피지 브리프로 넘어간다
+        openUkmtoBrief(incident);
+        return;
+      }
+      dismissLayerPanel(true);
+      setIntelSheetOpen(false);
+      setSelected(null);
+      setFrontParchmentIndex(null);
+      dismissEventCallout();
+      cancelHoverPreviewClose();
+      hoverPreviewIdRef.current = null;
+      const existing = liveDeskItems.find((x) => x.id === built.id);
+      const targetId = existing?.id ?? built.id;
+      if (!existing) setPinnedDeskItem(built);
+      if (isMobileFeedViewport) openMobileFeedItem(targetId);
+      else revealDeskItem(targetId);
+    },
+    [
+      cancelHoverPreviewClose,
+      closeUkmtoA4,
+      dismissEventCallout,
+      dismissLayerPanel,
+      isMobileFeedViewport,
+      labelLanguage,
+      liveDeskItems,
+      openMobileFeedItem,
+      openUkmtoBrief,
       revealDeskItem,
     ],
   );
@@ -9374,6 +9419,16 @@ export function GlobeDashboard({
           en={labelLanguage === "en"}
           records={[officialA4PopupRecord]}
           onClose={officialA4AutoPopup.dismiss}
+        />
+      ) : null}
+      {/* UKMTO 피격 알림 「예」 — 비행·줌인 뒤 열리는 UKMTO 공식 공문 A4.
+          「사건 파일(교차검증) 보기」는 A4 를 닫고 그 사건의 양피지 ParchmentDossier 를 연다 */}
+      {ukmtoA4Incident ? (
+        <UkmtoOfficialA4Modal
+          incident={ukmtoA4Incident}
+          lang={labelLanguage}
+          onClose={closeUkmtoA4}
+          onOpenDossier={() => openUkmtoDossier(ukmtoA4Incident)}
         />
       ) : null}
       {/* 메일의 「A4로 열기」 링크(/?enter=1&record=<id>) — 그 문서의 A4 전보 창을 바로 연다 */}

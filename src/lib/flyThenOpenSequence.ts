@@ -43,6 +43,8 @@ export type SequenceRequest = {
   altitude?: number;
   pitch?: number;
   bearing?: number;
+  /** 지금 고도를 유지하지 않고 altitude 로 줌인한다 (lib/flyThenOpen.zoomIn) */
+  zoomIn?: boolean;
 };
 
 export type SequenceTimers = {
@@ -196,6 +198,7 @@ export function createFlyThenOpenSequencer(
       targetAltitude: req.altitude ?? 0.5,
       pitch: req.pitch,
       bearing: req.bearing,
+      zoomIn: req.zoomIn,
       globeReady: options.isGlobeReady(),
       reducedMotion: options.isReducedMotion(),
     });

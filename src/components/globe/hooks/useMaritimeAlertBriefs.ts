@@ -32,6 +32,8 @@ import {
   type NewIntakeTracker,
 } from "@/lib/tacticalIntake";
 import { playNewIntakeBeep } from "@/lib/tacticalSounds";
+import { isValidUkmtoAlertCoords, planUkmtoAlertOpen } from "@/lib/ukmtoAlertFocus";
+import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 
 type FlyToFn = (
   lat: number,
@@ -73,7 +75,11 @@ type UseMaritimeAlertBriefsOptions = {
     altitude?: number;
     pitch?: number;
     bearing?: number;
+    /** 지금 고도를 유지하지 않고 altitude 로 줌인 */
+    zoomIn?: boolean;
   }) => void;
+  /** 초경량 모드 — UKMTO 알림 비행을 긴 애니메이션 없이 즉시 이동으로 */
+  liteMode?: boolean;
   patchLayerPrefsSoft: (patch: Partial<LayerPrefs>) => void;
   layerPrefsLiveRef: MutableRefObject<LayerPrefs>;
   skipNextGlobeClickRef: MutableRefObject<boolean>;
@@ -101,6 +107,7 @@ export function useMaritimeAlertBriefs({
   aisVessels,
   flyTo,
   flyThenOpen,
+  liteMode = false,
   patchLayerPrefsSoft,
   layerPrefsLiveRef,
   skipNextGlobeClickRef,
@@ -109,6 +116,12 @@ export function useMaritimeAlertBriefs({
   aisVesselsRef.current = aisVessels;
   const [ukmtoBriefing, setUkmtoBriefing] = useState<UkmtoBriefingContent | null>(null);
   const ukmtoBriefTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * UKMTO 피격 알림 「예」 → 비행·줌인 뒤 여는 전용 공식 공문 A4.
+   * 기존 양피지 브리프(ukmtoBriefing — 해칭 클릭)와 나란히 둔다.
+   */
+  const [ukmtoA4Incident, setUkmtoA4Incident] = useState<UkmtoIncidentPoint | null>(null);
+  const ukmtoA4TimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [navareaBriefing, setNavareaBriefing] = useState<NavareaBriefingContent | null>(null);
   const navareaBriefTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [maritimeOffer, setMaritimeOffer] = useState<MaritimeAlertOffer | null>(null);
@@ -135,6 +148,11 @@ export function useMaritimeAlertBriefs({
           buildUkmtoBriefingContent(incident, labelLanguage, aisVesselsRef.current),
         );
       };
+      // 좌표가 없거나 (0,0)이면 엉뚱한 곳으로 날리지 않고 양피지만 연다
+      if (!isValidUkmtoAlertCoords(incident.lat, incident.lng)) {
+        show();
+        return;
+      }
       // 지도가 먼저 그 자리로 날아가 착지하고 타겟 펄스를 두른 뒤 전보 양피지가 열린다
       if (flyThenOpen) {
         flyThenOpen({
@@ -153,6 +171,63 @@ export function useMaritimeAlertBriefs({
       }, 780);
     },
     [flyThenOpen, flyTo, labelLanguage, skipNextGlobeClickRef],
+  );
+
+  /**
+   * UKMTO 피격 알림 「예 · 보러가기」 — 그 해역으로 비행·줌인한 뒤 UKMTO 공식 공문 A4 를 연다.
+   *  - 일반: flyThenOpen(zoomIn) — 착지 펄스를 두른 뒤 A4
+   *  - reduced-motion / 초경량: 애니메이션 없이 flyTo(duration 0) 즉시 이동 + 바로 A4
+   *  - 좌표 없음(NaN·(0,0)): 날리지 않고 A4 만
+   */
+  const openUkmtoAlertA4 = useCallback(
+    (incident: UkmtoIncidentPoint) => {
+      skipNextGlobeClickRef.current = true;
+      if (ukmtoBriefTimerRef.current != null) {
+        clearTimeout(ukmtoBriefTimerRef.current);
+        ukmtoBriefTimerRef.current = null;
+      }
+      if (ukmtoA4TimerRef.current != null) {
+        clearTimeout(ukmtoA4TimerRef.current);
+        ukmtoA4TimerRef.current = null;
+      }
+      setUkmtoBriefing(null);
+      setNavareaBriefing(null);
+      setMaritimeOffer(null);
+      const show = () => setUkmtoA4Incident(incident);
+      const plan = planUkmtoAlertOpen(
+        { lat: incident.lat, lng: incident.lng },
+        { reducedMotion: prefersReducedMotion(), liteMode },
+      );
+      if (plan.kind === "open-only") {
+        show();
+        return;
+      }
+      if (plan.kind === "jump") {
+        flyTo(plan.lat, plan.lng, plan.altitude, plan.durationMs, {
+          pitch: plan.pitch,
+          bearing: plan.bearing,
+        });
+        show();
+        return;
+      }
+      if (flyThenOpen) {
+        flyThenOpen({
+          coords: { lat: plan.lat, lng: plan.lng },
+          altitude: plan.altitude,
+          pitch: plan.pitch,
+          bearing: plan.bearing,
+          zoomIn: plan.zoomIn,
+          open: show,
+        });
+        return;
+      }
+      flyTo(plan.lat, plan.lng, plan.altitude, 900, { pitch: plan.pitch, bearing: plan.bearing });
+      ukmtoA4TimerRef.current = setTimeout(() => {
+        ukmtoA4TimerRef.current = null;
+        show();
+      }, 780);
+    },
+    [flyThenOpen, flyTo, liteMode, skipNextGlobeClickRef],
   );
 
   /** NAVAREA 구역 클릭 또는 동의 수락 — fly → 전보음 양피지 */
@@ -241,20 +316,27 @@ export function useMaritimeAlertBriefs({
       if (!layerPrefsLiveRef.current.showUkmtoIncidents) {
         patchLayerPrefsSoft({ showUkmtoIncidents: true });
       }
-      openUkmtoBrief(payload.ukmto);
+      // 「예」는 기존 양피지 편지가 아니라 UKMTO 공식 공문 A4 — 비행·줌인 뒤 열린다
+      openUkmtoAlertA4(payload.ukmto);
     }
-  }, [layerPrefsLiveRef, openNavareaBrief, openUkmtoBrief, patchLayerPrefsSoft]);
+  }, [layerPrefsLiveRef, openNavareaBrief, openUkmtoAlertA4, patchLayerPrefsSoft]);
 
   const closeUkmtoBriefing = useCallback(() => setUkmtoBriefing(null), []);
+  const closeUkmtoA4 = useCallback(() => setUkmtoA4Incident(null), []);
   const closeNavareaBriefing = useCallback(() => setNavareaBriefing(null), []);
 
-  /** 레이어 OFF 시 해당 양피지·타이머 정리 */
+  /** 레이어 OFF 시 해당 양피지·A4·타이머 정리 */
   useEffect(() => {
     if (showUkmtoIncidents) return;
     setUkmtoBriefing(null);
+    setUkmtoA4Incident(null);
     if (ukmtoBriefTimerRef.current != null) {
       clearTimeout(ukmtoBriefTimerRef.current);
       ukmtoBriefTimerRef.current = null;
+    }
+    if (ukmtoA4TimerRef.current != null) {
+      clearTimeout(ukmtoA4TimerRef.current);
+      ukmtoA4TimerRef.current = null;
     }
   }, [showUkmtoIncidents]);
 
@@ -271,6 +353,7 @@ export function useMaritimeAlertBriefs({
   useEffect(() => {
     return () => {
       if (ukmtoBriefTimerRef.current != null) clearTimeout(ukmtoBriefTimerRef.current);
+      if (ukmtoA4TimerRef.current != null) clearTimeout(ukmtoA4TimerRef.current);
       if (navareaBriefTimerRef.current != null) clearTimeout(navareaBriefTimerRef.current);
     };
   }, []);
@@ -360,7 +443,11 @@ export function useMaritimeAlertBriefs({
 
     const keys = candidates.map((c) => c.key);
     const busy = Boolean(
-      ukmtoBriefing || navareaBriefing || maritimeOffer || maritimeOfferBusyRef.current,
+      ukmtoBriefing ||
+        ukmtoA4Incident ||
+        navareaBriefing ||
+        maritimeOffer ||
+        maritimeOfferBusyRef.current,
     );
     const resolved = resolveAutoAlertKeys(seenMaritimeAlertKeysRef.current, keys, {
       commit: !busy,
@@ -382,20 +469,24 @@ export function useMaritimeAlertBriefs({
     paused,
     showNavareaWarnings,
     showUkmtoIncidents,
+    ukmtoA4Incident,
     ukmtoBriefing,
     ukmtoIncidents,
   ]);
 
   return {
     ukmtoBriefing,
+    ukmtoA4Incident,
     navareaBriefing,
     maritimeOffer,
     openUkmtoBrief,
+    openUkmtoAlertA4,
     openNavareaBrief,
     openMilitaryZoneBrief,
     acceptMaritimeOffer,
     dismissMaritimeOffer,
     closeUkmtoBriefing,
+    closeUkmtoA4,
     closeNavareaBriefing,
   };
 }
