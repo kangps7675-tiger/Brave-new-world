@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useDialog } from "@/hooks/useDialog";
+import { SilenceDetectionCard } from "./SilenceDetectionCard";
+import { useSilenceDetection } from "./hooks/useSilenceDetection";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
@@ -1748,6 +1750,9 @@ export function CrinkWatchWindow({
     [news, quakes, now],
   );
 
+  // 침묵 감지 — 상황실 창을 열 때만 기존 무료 자료를 다시 읽는다(추가 유료 호출 없음)
+  const { board: silenceBoard, loading: silenceLoading } = useSilenceDetection({ enabled: open, now });
+
   // 화약고 동시 징후 레이더·사전 준비 조건 대조: 창을 열 때만 기존 무료 라우트를 다시 읽는다(새 유료 호출 없음)
   const {
     radar: preConflictRadar,
@@ -2231,6 +2236,10 @@ export function CrinkWatchWindow({
             polymarketMarkets={polymarketMarkets ?? null}
             kalshiMarkets={kalshiMarkets ?? null}
           />
+        </div>
+        {/* 침묵 감지 — 평시 대비 신호 급감/미수신 관측(장애·stale 제외) */}
+        <div className="mb-3" data-crink-silence-wrap>
+          <SilenceDetectionCard board={silenceBoard} loading={silenceLoading} lang={lang} />
         </div>
         {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
         <section data-crink-digest="summary" className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">
