@@ -148,6 +148,8 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
               sourceUrl={card.sourceUrl}
               sourceLabel={labelLanguage === "en" ? "Source" : "출처"}
               accent={card.accent}
+              evidenceBadge={card.evidenceBadge}
+              staleNote={card.staleNote}
               ctaLabel={labelLanguage === "en" ? "In-depth OSINT dossier ↗" : "심층 OSINT 보고서 ↗"}
               onOpenDossier={() => {
                 openCarrierDossier(hoveredCarrier);
@@ -198,6 +200,8 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
           sourceUrl={hoverCard.sourceUrl}
           sourceLabel={labelLanguage === "en" ? "Source" : "출처"}
           accent={hoverCard.accent}
+          evidenceBadge={hoverCard.evidenceBadge}
+          staleNote={hoverCard.staleNote}
         />
       </CursorHoverCard>
     );

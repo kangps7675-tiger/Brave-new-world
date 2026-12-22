@@ -14,12 +14,14 @@ import {
 } from "@/data/foreignCarrierMeta";
 import type { HoverCard } from "@/components/globe/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { carrierEvidenceDisplay } from "@/lib/maritime/navalEvidenceValidator";
 
 export type ForeignCarrierHoverCard = Extract<HoverCard, { kind: "carrier" }>;
 
 export function buildForeignCarrierHoverCard(
   carrier: UsCarrier,
   lang: LabelLanguage,
+  now: Date | number = Date.now(),
 ): ForeignCarrierHoverCard | null {
   const foreign = carrier.foreign;
   if (!foreign) return null;
@@ -29,6 +31,7 @@ export function buildForeignCarrierHoverCard(
   const locationBadge = en
     ? FOREIGN_CARRIER_LOCATION_BADGE.en
     : FOREIGN_CARRIER_LOCATION_BADGE.ko;
+  const evidence = carrierEvidenceDisplay(carrier, en ? "en" : "ko", now);
 
   return {
     kind: "carrier",
@@ -55,6 +58,8 @@ export function buildForeignCarrierHoverCard(
     hint: locationBadge,
     sourceUrl: foreign.evidenceUrl,
     accent: palette.stroke,
+    evidenceBadge: evidence.tierLabel,
+    staleNote: evidence.staleLabel ?? undefined,
     body: en
       ? "Reference snapshot from official statements or the home port. Not live tracking."
       : "공개 발표·모항 기준 스냅샷입니다. 실시간 위치 추적이 아닙니다.",
@@ -69,11 +74,13 @@ export function buildForeignCarrierHoverCard(
 export function buildUsCarrierHoverCard(
   carrier: UsCarrier,
   lang: LabelLanguage,
+  now: Date | number = Date.now(),
 ): ForeignCarrierHoverCard | null {
   if (carrier.foreign) return null;
   const en = lang === "en";
   const liveAis = /^AIS/i.test(carrier.location);
   const asOf = carrier.asOf ? carrier.asOf.slice(0, 10) : null;
+  const evidence = carrierEvidenceDisplay(carrier, en ? "en" : "ko", now);
   return {
     kind: "carrier",
     title: carrier.name,
@@ -97,6 +104,8 @@ export function buildUsCarrierHoverCard(
         : "공개 스냅샷 · 실시간 추적 아님",
     sourceUrl: carrier.evidenceUrl,
     accent: US_CARRIER_STATUS_COLORS[carrier.status],
+    evidenceBadge: evidence.tierLabel,
+    staleNote: evidence.staleLabel ?? undefined,
     body: en
       ? "Reference snapshot. Not live tracking."
       : "공개 스냅샷입니다. 실시간 위치 추적이 아닙니다.",

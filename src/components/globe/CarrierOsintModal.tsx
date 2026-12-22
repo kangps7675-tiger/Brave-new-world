@@ -31,6 +31,7 @@ import {
   type CarrierLang,
 } from "@/lib/carrierOsint";
 import { toggleCarrierRangeOverlay, useCarrierRangeOverlay } from "@/lib/carrierRangeStore";
+import { carrierEvidenceDisplay } from "@/lib/maritime/navalEvidenceValidator";
 import {
   closeCarrierDossier,
   getCarrierDossierState,
@@ -153,6 +154,7 @@ export function CarrierOsintSheet({
   const locationBadge = carrierLocationBadge(carrier, lang);
   const asOf = carrierAsOf(carrier);
   const evidenceUrl = carrierEvidenceUrl(carrier);
+  const evidence = carrierEvidenceDisplay(carrier, lang === "en" ? "en" : "ko");
   const specRows = useMemo(() => carrierSpecRows(carrier, lang), [carrier, lang]);
   const timeline = useMemo(() => carrierTimeline(carrier), [carrier]);
   const history = useMemo(() => carrierHistory(carrier), [carrier]);
@@ -235,6 +237,13 @@ export function CarrierOsintSheet({
                 >
                   {carrier.hull} · {carrierKindBadgeLabel(carrier, lang)}
                 </span>
+                <span
+                  data-carrier-dossier-evidence-tier
+                  className="inline-block border px-1.5 py-0.5 font-mono text-micro font-bold leading-tight"
+                  style={{ borderColor: INK, color: INK }}
+                >
+                  {evidence.tierLabel}
+                </span>
               </div>
               <h2
                 className="mt-1.5 font-parchment text-xl font-semibold leading-snug sm:text-2xl"
@@ -259,6 +268,20 @@ export function CarrierOsintSheet({
                 <span>{en ? "As of" : "기준 시각"}: <span style={{ color: INK }}>{asOf ?? (en ? "Unconfirmed" : "미확인")}</span></span>
                 <span aria-hidden>·</span>
                 <span data-carrier-dossier-location-badge>{locationBadge}</span>
+                {evidence.staleLabel ? (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span data-carrier-dossier-evidence-stale className="font-bold" style={{ color: ALERT_INK }}>
+                      {evidence.staleLabel}
+                    </span>
+                  </>
+                ) : null}
+                {evidence.missingLabel ? (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span data-carrier-dossier-evidence-missing>{evidence.missingLabel}</span>
+                  </>
+                ) : null}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
