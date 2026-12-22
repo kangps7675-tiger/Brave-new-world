@@ -13,6 +13,8 @@ import {
   type BatchAssets,
 } from "@/lib/polymarket/liveBatch";
 import { pickHeadlineMarket } from "@/lib/polymarket/markets";
+import { surgeWatchPrices } from "@/lib/predictionMarketLiquidity";
+import { createSpikeBook, observeSpikeBook } from "@/lib/polymarket/spikeWatch";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 
 /**
@@ -162,14 +164,16 @@ describe("상단 칩과 목록은 같은 값을 본다", () => {
           asset_id: YES,
           bids: [{ price: "0.30", size: "100" }],
           asks: [{ price: "0.32", size: "100" }],
-          last_trade_price: "0.29",
+          // 라이브와 같은 모양 — 이 값은 반대쪽(No)의 마지막 체결가라서 확률로 쓰지 않는다
+          last_trade_price: "0.71",
         },
       ],
       1_767_000_000,
     );
     const view = liveViewOf(assets, YES, "live");
     expect(view.status).toBe("live");
-    expect(view.price).toBeCloseTo(0.29, 6);
+    // 이 토큰 자기 호가창의 중간값(0.30·0.32 → 0.31)이다. last_trade_price 0.71이 아니다
+    expect(view.price).toBeCloseTo(0.31, 6);
     expect(view.bestBid).toBeCloseTo(0.3, 6);
     expect(view.book).not.toBeNull();
 
@@ -263,5 +267,125 @@ describe("스테일 표기", () => {
     expect(price?.stale).toBeUndefined();
     expect(price?.source).toBe("ws");
     expect(liveViewOf(assets, YES, "live").stale).toBe(false);
+  });
+});
+
+describe("Yes/No 뒤집힘 — book 이벤트의 last_trade_price (2026-12-22 점검)", () => {
+  // 라이브 2026-12-22: 「Putin out as President of Russia by March 31, 2027?」 (Gamma 6343893, Yes 3.7%).
+  // Yes 토큰(호가 중간값 0.037)과 No 토큰(0.963)의 book 이벤트가 둘 다 last_trade_price 0.962를
+  // 실어 왔다. 그 값은 이 토큰이 아니라 반대쪽(No)의 마지막 체결가다.
+  const PUTIN_YES = "22592715518246517106136111546118923707146365287280547784260589913366032838595";
+  const PUTIN_NO = "102473147541324061452648182475987893832336721826927605307074837063468610310333";
+  const AT = 1_797_910_335.401;
+
+  it("book 스냅샷은 마지막 체결가가 아니라 그 토큰 자기 호가창의 중간값을 확률로 쓴다", () => {
+    const assets: BatchAssets = new Map();
+    applyWsPayload(
+      assets,
+      [
+        {
+          event_type: "book",
+          asset_id: PUTIN_YES,
+          bids: [
+            { price: "0.001", size: "299155.91" },
+            { price: "0.036", size: "50" },
+          ],
+          asks: [
+            { price: "0.999", size: "154388.45" },
+            { price: "0.038", size: "1977.771052" },
+          ],
+          last_trade_price: "0.962",
+        },
+        {
+          event_type: "book",
+          asset_id: PUTIN_NO,
+          bids: [{ price: "0.962", size: "1977.77" }],
+          asks: [{ price: "0.964", size: "100" }],
+          last_trade_price: "0.962",
+        },
+      ],
+      AT,
+    );
+    const prices = priceMapOf(assets);
+    expect(prices.get(PUTIN_YES)?.price).toBeCloseTo(0.037, 6);
+    expect(prices.get(PUTIN_NO)?.price).toBeCloseTo(0.963, 6);
+    // Yes와 No의 합은 1 근처다 — 예전처럼 한쪽 값이 양쪽에 복사되지 않는다
+    expect((prices.get(PUTIN_YES)?.price ?? 0) + (prices.get(PUTIN_NO)?.price ?? 0)).toBeCloseTo(1, 2);
+  });
+
+  it("book 스냅샷 뒤 1분 만에 price_change가 와도 -92.5%p 급락 Flash가 울리지 않는다", () => {
+    const putin = market({
+      id: "6343893",
+      tokenId: PUTIN_YES,
+      probability: 0.037,
+      volume24h: 50_000,
+      liquidity: 20_000,
+      question: "Putin out as President of Russia by March 31, 2027?",
+    });
+    const marketByToken = new Map([[PUTIN_YES, putin]]);
+    const wanted = new Set([PUTIN_YES]);
+    const assets: BatchAssets = new Map();
+    const book = createSpikeBook();
+    const t0 = 1_800_000_000_000;
+
+    // 1) 첫 book 스냅샷. 예전 코드는 last_trade_price 0.962(No 가격)를 Yes 확률로 담았다
+    applyWsPayload(
+      assets,
+      {
+        event_type: "book",
+        asset_id: PUTIN_YES,
+        bids: [{ price: "0.036", size: "50" }],
+        asks: [{ price: "0.038", size: "1977.77" }],
+        last_trade_price: "0.962",
+      },
+      t0 / 1000,
+      wanted,
+    );
+    expect(observeSpikeBook(book, surgeWatchPrices(priceMapOf(assets), marketByToken), t0)).toEqual([]);
+
+    // 2) 1분 뒤 이 토큰의 호가가 그대로 0.036/0.038인 price_change
+    applyWsPayload(
+      assets,
+      {
+        event_type: "price_change",
+        price_changes: [
+          { asset_id: PUTIN_YES, price: "0.038", size: "10", side: "SELL", best_bid: "0.036", best_ask: "0.038" },
+          { asset_id: PUTIN_NO, price: "0.962", size: "10", side: "BUY", best_bid: "0.962", best_ask: "0.964" },
+        ],
+      },
+      t0 / 1000 + 60,
+      wanted,
+    );
+    const prices = surgeWatchPrices(priceMapOf(assets), marketByToken);
+    expect(prices.get(PUTIN_YES)).toBeCloseTo(0.037, 6);
+    expect(observeSpikeBook(book, prices, t0 + 60_000)).toEqual([]);
+  });
+
+  it("예전 코드가 만든 0.962→0.037 짝이면 -92.5%p 급락이 울렸다 — 기준값을 반대쪽 결과에서 끌어오면 안 되는 이유다", () => {
+    const book = createSpikeBook();
+    const t0 = 1_800_000_000_000;
+    observeSpikeBook(book, new Map([[PUTIN_YES, 0.962]]), t0);
+    const moves = observeSpikeBook(book, new Map([[PUTIN_YES, 0.037]]), t0 + 60_000);
+    expect(moves).toHaveLength(1);
+    expect(moves[0]?.direction).toBe("drop");
+    expect(moves[0]?.delta).toBeCloseTo(-0.925, 3);
+  });
+
+  it("price_change의 최우선가는 같은 행의 best_bid·best_ask를 쓴다 — No 행 값이 Yes에 섞이지 않는다", () => {
+    const assets: BatchAssets = new Map();
+    applyWsPayload(
+      assets,
+      {
+        event_type: "price_change",
+        price_changes: [
+          { asset_id: PUTIN_YES, price: "0.20", size: "10", side: "SELL", best_bid: "0.18", best_ask: "0.23" },
+          { asset_id: PUTIN_NO, price: "0.80", size: "10", side: "BUY", best_bid: "0.77", best_ask: "0.82" },
+        ],
+      },
+      AT,
+    );
+    const prices = priceMapOf(assets);
+    expect(prices.get(PUTIN_YES)?.price).toBeCloseTo(0.205, 6);
+    expect(prices.get(PUTIN_NO)?.price).toBeCloseTo(0.795, 6);
   });
 });

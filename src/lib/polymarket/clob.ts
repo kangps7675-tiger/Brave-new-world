@@ -293,6 +293,8 @@ export function parseMarketWsMessage(raw: unknown): MarketWsMessage[] {
         kind: "book",
         assetId,
         book,
+        // 이 값은 이 토큰의 가격이 아니다. 시장의 반대쪽(No) 마지막 체결가라서
+        // applyWsPayload는 book 스냅샷의 확률로 쓰지 않는다(liveBatch.ts).
         lastTradePrice: toNumber(rec.last_trade_price),
       });
       continue;

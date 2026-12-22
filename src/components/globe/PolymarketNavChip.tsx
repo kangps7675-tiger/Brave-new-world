@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
-import { PolymarketSpikeCard, type PolymarketSpikeCardProps } from "@/components/globe/polymarket/PolymarketSpikeCard";
+import {
+  PolymarketSpikeCard,
+  shouldShowSpikeCardStack,
+  type PolymarketSpikeCardProps,
+} from "@/components/globe/polymarket/PolymarketSpikeCard";
 import { usePolymarketMarketsFeed } from "@/components/globe/polymarket/usePolymarketMarketsFeed";
 import { usePolymarketSpikeAlerts } from "@/components/globe/polymarket/usePolymarketSpikeAlerts";
 import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolymarketSpikePrefs";
@@ -456,8 +460,10 @@ export function PolymarketNavChip({
         급변 카드 — 가운데 위에 띄운다. 왼쪽 독·오른쪽 도크·아래 인텔 피드와 겹치지 않는 자리다.
         칩은 왼쪽 독 안(transform이 걸린 상자)에 있어서 fixed가 화면 기준으로 잡히지 않는다.
         그래서 body로 포털을 연다.
+        큰 예측시장 창이 열려 있으면 띄우지 않는다 — 같은 층(panel)이라 창 가운데에 카드가
+        쌓여 차트·목록·선행 신호를 가렸다(2026-12-22 점검).
       */}
-      {typeof document !== "undefined" && alerts.length > 0
+      {typeof document !== "undefined" && shouldShowSpikeCardStack({ dialogOpen: open, alertCount: alerts.length })
         ? createPortal(
             <div
               className={`pointer-events-none fixed inset-x-0 top-16 flex flex-col items-center gap-2 px-3 ${zc("panel")}`}
