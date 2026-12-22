@@ -46,6 +46,53 @@ type CacheEntry = {
 let cache: CacheEntry | null = null;
 let inflight: Promise<FuturesLiveTicker[]> | null = null;
 
+/** 가장 최근 요청이 빈 값으로 끝난 이유. 정상이면 null */
+export type FuturesLiveIssue = {
+  /** Databento 오류 구분(`data_end_after_available_end` 등) 또는 `http_<상태>`·`timeout`·`no_rows` */
+  reason: string;
+  /** HTTP 상태. 요청이 응답 전에 끝났으면 null */
+  status: number | null;
+  /** Databento가 알려 준 이 키로 읽을 수 있는 마지막 시각(ISO). 모르면 null */
+  availableEnd: string | null;
+};
+
+let lastIssue: FuturesLiveIssue | null = null;
+
+export function getFuturesLiveIssue(): FuturesLiveIssue | null {
+  return lastIssue;
+}
+
+/** 지연이 이 안이면 사용 가능한 마지막 시각까지로 줄여 다시 묻는다(시작값) */
+export const FUTURES_LIVE_MAX_CLAMP_LAG_MS = 10 * 60_000;
+
+/**
+ * 422 본문에서 구분(case)과 읽을 수 있는 마지막 시각을 꺼낸다.
+ * 본문은 `{"detail":{"case":"data_end_after_available_end","message":"... available up to '2024-04-30 00:00:00+00:00'..."}}` 꼴이다.
+ */
+export function parseDatabentoErrorBody(text: string): { reason: string | null; availableEnd: string | null } {
+  let reason: string | null = null;
+  let message = text;
+  try {
+    const json = JSON.parse(text) as { detail?: { case?: unknown; message?: unknown } | string };
+    if (json && typeof json.detail === "object" && json.detail) {
+      if (typeof json.detail.case === "string") reason = json.detail.case;
+      if (typeof json.detail.message === "string") message = json.detail.message;
+    } else if (typeof json?.detail === "string") {
+      message = json.detail;
+    }
+  } catch {
+    // 본문이 JSON이 아니면 문자열 그대로 찾는다
+  }
+  const m = /available up to ['"]?(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)/.exec(message);
+  let availableEnd: string | null = null;
+  if (m?.[1]) {
+    const iso = m[1].replace(" ", "T");
+    const ms = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : `${iso}Z`);
+    if (Number.isFinite(ms)) availableEnd = new Date(ms).toISOString();
+  }
+  return { reason, availableEnd };
+}
+
 function basicAuthHeader(apiKey: string): string {
   return `Basic ${Buffer.from(`${apiKey}:`, "utf8").toString("base64")}`;
 }
@@ -69,7 +116,11 @@ export function yahooFromDatabentoSymbol(dbSymbol: string): DatabentoFuturesYaho
 
 type Bar = { tsMs: number; close: number };
 
-async function fetchOhlcv1sBatch(apiKey: string): Promise<Map<DatabentoFuturesYahooSymbol, Bar[]>> {
+async function fetchOhlcv1sBatch(
+  apiKey: string,
+  endAt: Date = new Date(),
+  allowClamp = true,
+): Promise<Map<DatabentoFuturesYahooSymbol, Bar[]>> {
   const byYahoo = new Map<DatabentoFuturesYahooSymbol, Bar[]>();
   const instruments = DATABENTO_FUTURES_YAHOO_SYMBOLS.map((y) => ({
     yahoo: y,
@@ -81,7 +132,7 @@ async function fetchOhlcv1sBatch(apiKey: string): Promise<Map<DatabentoFuturesYa
 
   const dataset = instruments[0]!.inst.dataset;
   const symbols = instruments.map((x) => x.inst.symbol).join(",");
-  const end = new Date();
+  const end = endAt;
   const start = new Date(end.getTime() - FUTURES_LIVE_LOOKBACK_SEC * 1000);
 
   const body = new URLSearchParams({
@@ -107,8 +158,27 @@ async function fetchOhlcv1sBatch(apiKey: string): Promise<Map<DatabentoFuturesYa
       signal: controller.signal,
     });
     if (!res.ok) {
-      const detail = (await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ");
+      const raw = await res.text().catch(() => "");
+      const detail = raw.slice(0, 160).replace(/\s+/g, " ");
       console.warn(`[databento] ohlcv-1s HTTP ${res.status} ${detail}`);
+      const parsed = parseDatabentoErrorBody(raw);
+      const lagMs = parsed.availableEnd ? Date.now() - Date.parse(parsed.availableEnd) : null;
+      // 읽을 수 있는 끝이 몇 분 안으로 가까우면 그 시각까지로 줄여 한 번 더 묻는다
+      if (
+        allowClamp &&
+        res.status === 422 &&
+        parsed.availableEnd &&
+        lagMs != null &&
+        lagMs >= 0 &&
+        lagMs <= FUTURES_LIVE_MAX_CLAMP_LAG_MS
+      ) {
+        return fetchOhlcv1sBatch(apiKey, new Date(parsed.availableEnd), false);
+      }
+      lastIssue = {
+        reason: parsed.reason ?? `http_${res.status}`,
+        status: res.status,
+        availableEnd: parsed.availableEnd,
+      };
       return byYahoo;
     }
 
@@ -119,7 +189,10 @@ async function fetchOhlcv1sBatch(apiKey: string): Promise<Map<DatabentoFuturesYa
       list.push({ tsMs: row.tsMs, close: row.close });
       byYahoo.set(yahoo, list);
     }
-  } catch {
+  } catch (error) {
+    const aborted = error instanceof Error && error.name === "AbortError";
+    console.warn(`[databento] ohlcv-1s ${aborted ? "timeout" : "request failed"}`);
+    lastIssue = { reason: aborted ? "timeout" : "request_failed", status: null, availableEnd: null };
     return byYahoo;
   } finally {
     clearTimeout(timer);
@@ -164,7 +237,11 @@ async function loadFuturesLiveTickers(): Promise<FuturesLiveTicker[]> {
   const apiKey = getDatabentoApiKey();
   if (!apiKey) return [];
 
+  lastIssue = null;
   const byYahoo = await fetchOhlcv1sBatch(apiKey);
+  if (byYahoo.size === 0 && !lastIssue) {
+    lastIssue = { reason: "no_rows", status: 200, availableEnd: null };
+  }
   const out: FuturesLiveTicker[] = [];
   for (const yahoo of DATABENTO_FUTURES_YAHOO_SYMBOLS) {
     const bars = byYahoo.get(yahoo) ?? [];
