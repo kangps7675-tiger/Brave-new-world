@@ -5,6 +5,7 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { apiStubResponse } from "@/lib/apiStub";
 import { authorizeCronRequest } from "@/lib/auth/cronAuth";
+import { isSyncStatusRunning, RUN_STATUS_MAX_AGE_MS } from "@/lib/dataSyncStatus";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ function readStatus() {
 function isLockActive() {
   if (!fs.existsSync(LOCK_PATH)) return false;
   const age = Date.now() - fs.statSync(LOCK_PATH).mtimeMs;
-  return age < 20 * 60 * 1000;
+  return age < RUN_STATUS_MAX_AGE_MS;
 }
 
 function isStale(status: Record<string, unknown>) {
@@ -60,7 +61,7 @@ export async function GET() {
 
   const status = readStatus();
   const stale = isStale(status);
-  const lock = isLockActive() || status.running === true;
+  const lock = isLockActive() || isSyncStatusRunning(status);
   return NextResponse.json({
     ok: true,
     stale,
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
     (typeof body.mode === "string" ? body.mode : "default");
 
   const status = readStatus();
-  const lock = isLockActive() || status.running === true;
+  const lock = isLockActive() || isSyncStatusRunning(status);
 
   if (lock) {
     return NextResponse.json(

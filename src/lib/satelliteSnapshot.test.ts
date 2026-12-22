@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BEFORE_DAYS,
+  GIBS_DATA_PRESENT_HEADER,
   GIBS_LAYER_MODIS,
   GIBS_LAYER_VIIRS_NOAA20,
   SNAPSHOT_HALF_SPAN_KM,
@@ -12,6 +13,8 @@ import {
   copernicusZoom,
   gibsSnapshotUrl,
   hasDailyTrueColor,
+  parseGibsDataPresent,
+  probeGibsDataPresent,
   toUtcDay,
   trueColorLayerForDay,
 } from "@/lib/satelliteSnapshot";
@@ -271,5 +274,50 @@ describe("Copernicus Browser 링크", () => {
   it("서경 좌표도 그대로 넘긴다", () => {
     const url = copernicusBrowserUrl({ lat: 40.7, lng: -74.0, beforeDate: "2026-12-05", afterDate: "2026-12-07" });
     expect(url).toContain("lng=-74.00000");
+  });
+});
+
+describe("GIBS Data-Present 확인 — 당일 검은 타일 방지", () => {
+  it("헤더 이름은 소문자 data-present 로 맞춘다(CORS 노출 헤더)", () => {
+    expect(GIBS_DATA_PRESENT_HEADER).toBe("data-present");
+  });
+
+  it("Data-Present 값을 bool/null 로 읽는다", () => {
+    expect(parseGibsDataPresent("true")).toBe(true);
+    expect(parseGibsDataPresent("TRUE")).toBe(true);
+    expect(parseGibsDataPresent("false")).toBe(false);
+    expect(parseGibsDataPresent(" False ")).toBe(false);
+    expect(parseGibsDataPresent(null)).toBeNull();
+    expect(parseGibsDataPresent("")).toBeNull();
+    expect(parseGibsDataPresent("maybe")).toBeNull();
+  });
+
+  it("장면이 아직 없는 날은 false(200 OK 검은 JPEG), 있는 날은 true", async () => {
+    const make = (value: string | null, status = 200) =>
+      (async () =>
+        new Response(null, {
+          status,
+          headers: value == null ? {} : { [GIBS_DATA_PRESENT_HEADER]: value },
+        })) as unknown as typeof fetch;
+
+    await expect(probeGibsDataPresent("https://example.test/a", { fetchImpl: make("true") })).resolves.toBe(true);
+    await expect(probeGibsDataPresent("https://example.test/a", { fetchImpl: make("false") })).resolves.toBe(false);
+    await expect(probeGibsDataPresent("https://example.test/a", { fetchImpl: make(null) })).resolves.toBeNull();
+    await expect(probeGibsDataPresent("https://example.test/a", { fetchImpl: make("false", 500) })).resolves.toBeNull();
+  });
+
+  it("요청은 HEAD로 보내고, 네트워크 오류면 null을 돌려준다", async () => {
+    let seenMethod = "";
+    const okFetch = (async (_url: string, init?: RequestInit) => {
+      seenMethod = init?.method ?? "";
+      return new Response(null, { status: 200, headers: { [GIBS_DATA_PRESENT_HEADER]: "false" } });
+    }) as unknown as typeof fetch;
+    await expect(probeGibsDataPresent("https://example.test/a", { fetchImpl: okFetch })).resolves.toBe(false);
+    expect(seenMethod).toBe("HEAD");
+
+    const boom = (async () => {
+      throw new Error("network down");
+    }) as unknown as typeof fetch;
+    await expect(probeGibsDataPresent("https://example.test/a", { fetchImpl: boom })).resolves.toBeNull();
   });
 });

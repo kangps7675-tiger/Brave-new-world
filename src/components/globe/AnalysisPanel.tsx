@@ -3,6 +3,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { DisputeArea, DisputeOverview, StaticPoint } from "@/data/geoTypes";
 import { US_CARRIER_STATUS_COLORS, US_CARRIER_STATUS_LABELS } from "@/data/usCarriers";
+import type { UsCarrier } from "@/data/usCarriers";
+import { openCarrierDossier } from "@/lib/carrierDossierStore";
+import {
+  US_CARRIER_DECK_CLASS_LABELS,
+  US_CARRIER_FULL_LOAD,
+  usCarrierDeckClass,
+} from "@/data/usCarrierDeckSilhouette";
+import {
+  FOREIGN_CARRIER_CLASS_KIND_LABELS,
+  FOREIGN_CARRIER_LOCATION_BADGE,
+  FOREIGN_CARRIER_PALETTES,
+} from "@/data/foreignCarrierMeta";
 import { isFreshEvent, TIER_LABELS } from "@/data/eventTiers";
 import { useLocale } from "@/contexts/LocaleContext";
 import { getDisputeHatchStyle, isCombatHazard } from "@/lib/disputeHatch";
@@ -67,6 +79,26 @@ function MetaRow({ label, value }: { label: string; value: string }) {
       <dt className="text-xs text-cv-text3">{label}</dt>
       <dd className="break-words text-cv-text2">{value}</dd>
     </div>
+  );
+}
+
+/** 함선 패널의 [심층 OSINT 보고서 ↗] CTA — 눌리면 양피지 카니우 보고서 창이 열린다 */
+function CarrierDossierCta({ carrier, lang }: { carrier: UsCarrier; lang: "ko" | "en" }) {
+  const en = lang === "en";
+  return (
+    <button
+      type="button"
+      onClick={() => openCarrierDossier(carrier)}
+      data-carrier-osint-cta="analysis-panel"
+      className="w-full rounded-[2px] border border-cv-warn/60 bg-cv-warn/10 px-3 py-2 text-left font-mono text-caption font-semibold text-cv-text transition hover:border-cv-warn hover:bg-cv-warn/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+    >
+      {en ? "In-depth OSINT dossier ↗" : "심층 OSINT 보고서 ↗"}
+      <span className="mt-0.5 block text-micro font-normal leading-snug text-cv-text2">
+        {en
+          ? "Specs · published formation · timeline · crisis history · related items — public sources only"
+          : "제원 · 기준 편제 · 타임라인 · 위기 이력 · 연관 항목 — 공개 출처만"}
+      </span>
+    </button>
   );
 }
 
@@ -377,8 +409,80 @@ export function AnalysisPanel({
 
   if (selection.kind === "us-carrier") {
     const carrier = selection.item;
+    if (carrier.foreign) {
+      const foreign = carrier.foreign;
+      const en = lang === "en";
+      const palette = FOREIGN_CARRIER_PALETTES[foreign.country];
+      const classKind = FOREIGN_CARRIER_CLASS_KIND_LABELS[foreign.classKind];
+      return (
+        <div className="flex flex-col gap-4">
+          <PanelHeader
+            eyebrow={en ? palette.operatorEn : palette.operatorKo}
+            title={en ? foreign.nameEn : foreign.nameKo}
+            badge={`${carrier.hull} · ${en ? classKind.en : classKind.ko}`}
+            onClose={onClose}
+            footer={newsFooter}
+          />
+          <CarrierDossierCta carrier={carrier} lang={en ? "en" : "ko"} />
+          <section
+            className="rounded-[3px] border p-4"
+            style={{
+              borderColor: `${palette.stroke}66`,
+              backgroundColor: `${palette.stroke}14`,
+            }}
+          >
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+              {en ? "Status" : "상태"}
+            </p>
+            <p className="mt-2 text-sm font-medium text-cv-text">
+              {en ? foreign.statusLabelEn : foreign.statusLabelKo}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-cv-text2">
+              {en ? foreign.locationEn : carrier.location}
+            </p>
+            <p className="mt-1 font-mono text-micro text-cv-text3">
+              {en ? FOREIGN_CARRIER_LOCATION_BADGE.en : FOREIGN_CARRIER_LOCATION_BADGE.ko}
+            </p>
+          </section>
+          <section className="grid grid-cols-2 gap-3">
+            <Metric
+              label={en ? "Class" : "함급"}
+              value={en ? foreign.classNameEn : foreign.className}
+            />
+            <Metric
+              label={en ? "Full load" : "만재배수량"}
+              value={en ? foreign.displacementEn : foreign.displacementKo}
+            />
+            <Metric label={en ? "As of" : "기준 시각"} value={foreign.asOf} />
+            <Metric label="Lat" value={carrier.lat.toFixed(2)} />
+            <Metric label="Lng" value={carrier.lng.toFixed(2)} />
+          </section>
+          <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4 text-sm leading-6 text-cv-text2">
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+              {en ? "Notes" : "메모"}
+            </p>
+            <p className="mt-3">{carrier.notes}</p>
+            <p className="mt-3 text-caption leading-5">
+              <span className="text-cv-text3">{en ? "Source: " : "출처: "}</span>
+              <a
+                href={foreign.evidenceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all underline-offset-2 hover:underline"
+              >
+                {foreign.evidenceUrl}
+              </a>
+            </p>
+          </section>
+        </div>
+      );
+    }
     const statusColor = US_CARRIER_STATUS_COLORS[carrier.status];
     const operational = carrier.status === "deployed";
+    const en = lang === "en";
+    const deckClass = usCarrierDeckClass(carrier);
+    const classLabel = US_CARRIER_DECK_CLASS_LABELS[deckClass][en ? "en" : "ko"];
+    const fullLoad = US_CARRIER_FULL_LOAD[deckClass][en ? "en" : "ko"];
     return (
       <div className="flex flex-col gap-4">
         <PanelHeader
@@ -388,6 +492,7 @@ export function AnalysisPanel({
           onClose={onClose}
           footer={newsFooter}
         />
+        <CarrierDossierCta carrier={carrier} lang={lang === "en" ? "en" : "ko"} />
         <section
           className="rounded-[3px] border p-4"
           style={{
@@ -409,6 +514,8 @@ export function AnalysisPanel({
           <p className="mt-2 text-sm leading-6 text-cv-text2">{carrier.location}</p>
         </section>
         <section className="grid grid-cols-2 gap-3">
+          <Metric label={en ? "Class" : "함급"} value={classLabel} />
+          <Metric label={en ? "Full load" : "만재배수량"} value={fullLoad} />
           <Metric label="Air Wing" value={carrier.airwing} />
           <Metric label="Lat" value={carrier.lat.toFixed(2)} />
           <Metric label="Lng" value={carrier.lng.toFixed(2)} />

@@ -85,7 +85,7 @@ import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { buildDossierSignals, countryIso2AtPoint } from "@/lib/dossierSignals";
 import { needsNonCoordSignalSources, nonCoordCountryIso2s, nonCoordPrimarySignals } from "@/lib/dossier/nonCoordEvidence";
 import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
-import { buildSatelliteSnapshots, satelliteLimits } from "@/lib/satelliteSnapshot";
+import { buildSatelliteSnapshots, probeGibsDataPresent, satelliteLimits } from "@/lib/satelliteSnapshot";
 import { BRAND_NAME } from "@/lib/brand";
 import { emitParchmentPageTurnSound } from "@/components/SoundEffectsBridge";
 import { OfficialRecordA4Button } from "@/components/globe/OfficialRecordA4Button";
@@ -527,9 +527,11 @@ function RowPreview({ row, en }: { row: DossierRow; en: boolean }) {
  *
  * NASA GIBS Worldview Snapshots(퍼블릭 도메인, 키 없음)의 하루 한 장 트루컬러를
  * 같은 상자·같은 크기로 두 장 놓는다. 250–500m라 큰 변화만 보이므로 그 한계를 그림 옆에
- * 그대로 적고, 10m 확대는 Copernicus Browser로 넘긴다. 그 날 장면이 없거나 막히면
- * 깨진 아이콘 대신 "이 날짜 영상이 없습니다"를 남긴다 — 없는 것을 있는 듯 그리지 않는다.
- * 좌표가 없거나 시각을 읽을 수 없는 사건은 이 칸 자체를 열지 않는다.
+ * 그대로 적고, 10m 확대는 Copernicus Browser로 넘긴다.
+ * GIBS는 아직 장면이 없는 날(보통 당일 UTC)에게도 200 OK로 전부 검은 JPEG를 준다 —
+ * HEAD로 `Data-Present` 헤더를 먼저 보고, 없으면 검은 타일 대신 「위성 사진 아직 미수신」을 남긴다.
+ * 그 밖에 그 날 장면이 없거나 막히면 깨진 아이콘 대신 "이 날짜 영상이 없습니다"를 남긴다 —
+ * 없는 것을 있는 듯 그리지 않는다. 좌표가 없거나 시각을 읽을 수 없는 사건은 이 칸 자체를 열지 않는다.
  */
 function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
   const snap = useMemo(
@@ -537,6 +539,30 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
     [item.lat, item.lng, item.at],
   );
   const [failed, setFailed] = useState<Record<string, boolean>>({});
+  // "checking" = Data-Present 확인 중 · "present" = 장면 있음 · "missing" = 아직 미수신
+  const [availability, setAvailability] = useState<Record<string, "checking" | "present" | "missing">>({});
+  const probeOk = snap.ok && snap.dailyTrueColorAvailable;
+  const beforeUrl = snap.ok ? snap.beforeUrl : "";
+  const afterUrl = snap.ok ? snap.afterUrl : "";
+
+  useEffect(() => {
+    if (!probeOk) return undefined;
+    const ac = new AbortController();
+    setAvailability({});
+    setFailed({});
+    const entries: Array<[string, string]> = [
+      ["before", beforeUrl],
+      ["after", afterUrl],
+    ];
+    for (const [key, url] of entries) {
+      probeGibsDataPresent(url, { signal: ac.signal }).then((present) => {
+        if (ac.signal.aborted) return;
+        setAvailability((cur) => ({ ...cur, [key]: present === false ? "missing" : "present" }));
+      });
+    }
+    return () => ac.abort();
+  }, [probeOk, beforeUrl, afterUrl]);
+
   if (!snap.ok) return null;
 
   const frames = [
@@ -557,35 +583,55 @@ function SatelliteBeforeAfter({ item, en }: { item: StackItem; en: boolean }) {
 
       {snap.dailyTrueColorAvailable ? (
         <div className="mt-2 grid grid-cols-2 gap-3">
-          {frames.map((frame) => (
-            <figure key={frame.key}>
-              <div className="overflow-hidden" style={{ background: "#E4DACA" }}>
-                {failed[frame.key] ? (
-                  <div className="flex aspect-square items-center justify-center px-2" data-dossier-satellite-missing>
-                    <span className="text-center text-micro leading-snug" style={{ color: MUTED }}>
-                      {en ? "No image for this day." : "이 날짜 영상이 없습니다."}
-                    </span>
-                  </div>
-                ) : (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={frame.url}
-                    alt={en ? `${frame.label} satellite image, ${frame.date}` : `${frame.label} 위성 영상 ${frame.date}`}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={() => setFailed((cur) => ({ ...cur, [frame.key]: true }))}
-                    className="aspect-square w-full object-contain"
-                  />
-                )}
-              </div>
-              <figcaption className="mt-1 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
-                <span className="font-semibold" style={{ color: INK }}>
-                  {frame.label}
-                </span>
-                {` · ${frame.date}`}
-              </figcaption>
-            </figure>
-          ))}
+          {frames.map((frame) => {
+            const state = availability[frame.key] ?? "checking";
+            return (
+              <figure key={frame.key}>
+                <div className="overflow-hidden" style={{ background: "#E4DACA" }}>
+                  {failed[frame.key] ? (
+                    <div className="flex aspect-square items-center justify-center px-2" data-dossier-satellite-missing>
+                      <span className="text-center text-micro leading-snug" style={{ color: MUTED }}>
+                        {en ? "No image for this day." : "이 날짜 영상이 없습니다."}
+                      </span>
+                    </div>
+                  ) : state === "missing" ? (
+                    <div
+                      className="flex aspect-square flex-col items-center justify-center gap-1 px-3"
+                      data-dossier-satellite-pending
+                    >
+                      <span className="text-center text-micro font-semibold leading-snug" style={{ color: BODY }}>
+                        {en ? "Satellite image not received yet" : "위성 사진 아직 미수신"}
+                      </span>
+                      <span className="text-center text-micro leading-snug" style={{ color: MUTED }}>
+                        {en
+                          ? "NASA GIBS has not posted this day's scene yet."
+                          : "NASA GIBS에 이 날짜 장면이 아직 올라오지 않았습니다."}
+                      </span>
+                    </div>
+                  ) : state === "present" ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={frame.url}
+                      alt={en ? `${frame.label} satellite image, ${frame.date}` : `${frame.label} 위성 영상 ${frame.date}`}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailed((cur) => ({ ...cur, [frame.key]: true }))}
+                      className="aspect-square w-full object-contain"
+                    />
+                  ) : (
+                    <div className="aspect-square w-full" data-dossier-satellite-checking aria-hidden />
+                  )}
+                </div>
+                <figcaption className="mt-1 font-mono text-micro tabular-nums" style={{ color: FAINT }}>
+                  <span className="font-semibold" style={{ color: INK }}>
+                    {frame.label}
+                  </span>
+                  {` · ${frame.date}`}
+                  {state === "missing" ? (en ? " · not yet received" : " · 아직 미수신") : ""}
+                </figcaption>
+              </figure>
+            );
+          })}
         </div>
       ) : (
         <p className="mt-1.5 border-y py-1.5 text-micro leading-relaxed" style={{ borderColor: RULE, color: MUTED }}>
@@ -1018,6 +1064,10 @@ export function ParchmentDossier({
   const verdictStatus: DossierStatus =
     verdict.info.verdict === "confirmed" ? "confirmed" : verdict.info.verdict === "likely" || verdict.info.verdict === "solo" ? "likely" : "nodata";
   const placeLine = item.place && !/^[a-z-]+$/.test(item.place) ? item.place : "";
+  // 지도 캡션의 위치 표기 — 장소 이름이 없으면(RSS 속보의 place는 전장 슬러그라 placeLine이 비운다)
+  // 헤더에는 좌표가 있는데 캡션은 「위치 없음」으로 뜨던 불일치를 없앤다(2026-12-22).
+  const mapLocationLine =
+    placeLine || (Number.isFinite(item.lat) && Number.isFinite(item.lng) ? coordLabel(item.lat, item.lng) : "");
 
   return (
     <article
@@ -1643,7 +1693,9 @@ export function ParchmentDossier({
                   style={{ borderColor: RULE, color: FAINT }}
                 >
                   <span>{en ? "Where it happened" : "사건 발생 위치"}</span>
-                  <span style={{ opacity: 0.75 }}>{placeLine || (en ? "location not given" : "위치 없음")}</span>
+                  <span style={{ opacity: 0.75 }} data-dossier-location>
+                    {mapLocationLine || (en ? "location not given" : "위치 없음")}
+                  </span>
                 </figcaption>
                 <div className="mt-2">
                   <IncidentMiniMap

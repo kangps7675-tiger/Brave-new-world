@@ -170,6 +170,8 @@ import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWat
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
 import { CrinkOsintReportModal } from "@/components/globe/CrinkOsintReportModal";
+import { CarrierOsintModal } from "@/components/globe/CarrierOsintModal";
+import { CarrierRangeChip } from "@/components/globe/CarrierRangeChip";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
 import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink";
@@ -315,6 +317,7 @@ import {
   type PirModalityStatus,
 } from "@/lib/intelContract";
 import { LIVEUAMAP_CONTROL_REGION_IDS } from "@/lib/liveuamap/types";
+import { fetchLiveuamapRegionOccupied } from "@/lib/liveuamap/frontlineClientCache";
 import { filterObservePlaceLabels } from "@/lib/cesiumObservePlaceLod";
 import { type PipelineRevealSnap } from "@/lib/flashPipelineReveal";
 import {
@@ -4035,21 +4038,10 @@ export function GlobeDashboard({
       if (typeof document !== "undefined" && document.hidden) return;
       await Promise.all(
         regions.map(async (region) => {
-          try {
-            const res = await fetch(
-              `/api/deepstate/frontlines?region=${region}&liveuaOnly=1`,
-              { cache: "no-store" },
-            );
-            if (!res.ok) return;
-            const body = (await res.json()) as {
-              occupied?: FeatureCollection;
-              source?: string;
-            };
-            if (body.source === "liveuamap" && body.occupied?.features?.length) {
-              liveuaTerritoryByRegionRef.current[region] = body.occupied.features;
-            }
-          } catch {
-            // region optional — last-good 유지
+          // 교차확인 원문 패널(loadFrontMap)과 같은 지역 요청을 나눠 쓴다 — 지역별 2회 중복 방지
+          const body = await fetchLiveuamapRegionOccupied(region);
+          if (body?.source === "liveuamap" && body.occupied?.features?.length) {
+            liveuaTerritoryByRegionRef.current[region] = body.occupied.features as FeatureCollection["features"];
           }
         }),
       );
@@ -7974,6 +7966,9 @@ export function GlobeDashboard({
           {...mapGlobeProps}
         />
 
+        {/* 작전반경 / 사거리 오버레이 범례 칩 — 반경 원이 지도에 떠 있는 동안 항상 함께 보인다 */}
+        <CarrierRangeChip lang={labelLanguage} />
+
         {/*
           첫 3초 핵심 선행 신호 히어로 — 지구본 위 가운데, 상단 검색 줄 바로 아래.
           왼쪽 독과 오른쪽 기둥(도크·수신함) 사이의 빈 자리에만 앉도록 좌우 여백을 비워 둔다.
@@ -8640,6 +8635,7 @@ export function GlobeDashboard({
       />
         <HoverCardLayer
           blocked={showLeftPanel || Boolean(selected) || isCompactUi}
+          onCarrierHoverEnd={() => setHoveredCarrier(null)}
           showLayerHoverInfo={showLayerHoverInfo}
           hoveredChokepointStress={hoveredChokepointStress}
           showLogisticsStress={showLogisticsStress}
@@ -9363,6 +9359,8 @@ export function GlobeDashboard({
       <ThinkTankReaderModal lang={labelLanguage} />
       {/* CRINK 기지·해협 「7일 OSINT 카니우 보고서」 — 3D 블록·해협 마커가 같은 창을 연다 */}
       <CrinkOsintReportModal lang={labelLanguage} />
+      {/* 함선 심층 OSINT 카니우 보고서 — 마커·호버 카드·AnalysisPanel의 CTA가 여는 양피지 시트 */}
+      <CarrierOsintModal lang={labelLanguage} />
       {/* 긴급공시·무기수출(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
       <FilingA4Host lang={labelLanguage} />
       {/* 공식 1차 원문·군사 하드 급보 A4 자동 팝업 — 데스크톱 지구본 화면 전용, 모바일에서는 절대 그리지 않는다 */}

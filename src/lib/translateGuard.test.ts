@@ -21,7 +21,12 @@ import {
   writeSharedTranslation,
   type TranslateBudgetStore,
 } from "@/lib/translateGuard";
-import { __clearTranslationCacheForTests, translateText, translateTextsBatch } from "@/lib/koreanTranslate";
+import {
+  __clearTranslationCacheForTests,
+  __resetTranslationMemoryOnlyForTests,
+  translateText,
+  translateTextsBatch,
+} from "@/lib/koreanTranslate";
 
 function fakeStore() {
   const rows = new Map<string, LlmCacheRow>();
@@ -396,7 +401,7 @@ describe("브라우저 배치 번역 캐시", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("다른 호출이 같은 글을 번역 중이면 그 약속을 기다려 요청을 겹치지 않는다", async () => {
+  it("다른 호출이 같은 글을 번역 중이면 그 약속을 기다리고, 같은 순간 다른 글은 한 요청으로 합친다", async () => {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       const body = JSON.parse(String(init.body)) as { texts: string[] };
@@ -407,7 +412,47 @@ describe("브라우저 배치 번역 캐시", () => {
     expect(a).toEqual(["번역:Alpha"]);
     expect(b).toEqual(["번역:Alpha", "번역:Beta"]);
     const sent = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)).texts);
-    expect(sent).toEqual([["Alpha"], ["Beta"]]);
+    // 40ms 창 안에 들어온 두 호출의 글을 한 요청으로 합친다 — 중복 Alpha 는 한 번만
+    expect(sent).toEqual([["Alpha", "Beta"]]);
+  });
+
+  it("단건 translateText 와 배치 요청이 같은 글을 동시에 불러도 한 번만 보낸다", async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { texts: string[] };
+      return { ok: true, json: async () => ({ translations: body.texts.map((t) => `번역:${t}`) }) } as unknown as Response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const [single, batch] = await Promise.all([
+      translateText("Alpha", "ko"),
+      translateTextsBatch(["Alpha", "Beta"], "ko"),
+    ]);
+    expect(single).toBe("번역:Alpha");
+    expect(batch).toEqual(["번역:Alpha", "번역:Beta"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).texts).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("번역 결과를 세션 캐시에 남겨 새로고침 뒤에도 같은 글을 다시 보내지 않는다", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { texts: string[] };
+      return { ok: true, json: async () => ({ translations: body.texts.map((t) => `번역:${t}`) }) } as unknown as Response;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await translateTextsBatch(["Alpha"], "ko")).toEqual(["번역:Alpha"]);
+    // 세션 저장은 150ms 한 번으로 묶어 쓴다
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(store.size).toBeGreaterThan(0);
+
+    // 페이지를 새로 연 것처럼 메모리만 비우고 다시 부른다 — 세션 캐시가 답한다
+    __resetTranslationMemoryOnlyForTests();
+    expect(await translateTextsBatch(["Alpha"], "ko")).toEqual(["번역:Alpha"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("번역이 실패해 원문이 돌아온 글은 캐시하지 않는다", async () => {

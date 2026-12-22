@@ -7,6 +7,9 @@
  *   모든 인스턴스를 합쳐 하루 Claude 호출 수(LLM_DAILY_CAP, 기본 100)를 넘기면 규칙 폴백으로 돌려준다.
  * - 사건 하나를 쟁점 몇 줄로 나누는 경량 작업이라 경량 모델(ANTHROPIC_LIGHT_MODEL, 기본 Haiku)을 쓴다.
  * - 키 없음·스텁·타임아웃·형식 오류는 모두 `rule-fallback` — 화면은 규칙 표를 그대로 유지한다.
+ *
+ * 2026-12-22: 사건 파일 화면(DossierClaimMatrix)은 이제 LLM을 부르지 않고 규칙 표만
+ * 그린다(클라이언트 호출 제거). 이 엔드포인트는 예전 외부 호환용으로만 남겨 둔다.
  */
 
 import { NextRequest, NextResponse } from "next/server";

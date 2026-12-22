@@ -33,6 +33,42 @@ export const GIBS_ATTRIBUTION = "NASA GIBS · Worldview Snapshots (Public Domain
 export const COPERNICUS_ATTRIBUTION = "Copernicus Browser · Sentinel-2 L2A (ESA, CC BY 4.0)";
 export const COPERNICUS_BROWSER_ENDPOINT = "https://browser.dataspace.copernicus.eu/";
 
+/**
+ * GIBS Worldview Snapshots가 그 날짜 장면을 실제로 가지고 있는지 알려 주는 응답 헤더.
+ * 장면이 아직 없는 날(보통 당일 UTC)은 200 OK에 전부 검은 JPEG를 주면서 `Data-Present: false`를 붙인다.
+ * CORS로 이 헤더를 노출한다(`Access-Control-Expose-Headers: Content-Length, Data-Present, Acquisition-Time`).
+ */
+export const GIBS_DATA_PRESENT_HEADER = "data-present";
+
+/** `Data-Present` 헤더 값 → 장면 존재 여부. true/false, 그 밖의 값이나 헤더 없음은 null(모름) */
+export function parseGibsDataPresent(value: string | null | undefined): boolean | null {
+  if (value == null) return null;
+  const v = value.trim().toLowerCase();
+  if (v === "true") return true;
+  if (v === "false") return false;
+  return null;
+}
+
+/**
+ * GIBS에 그 날짜 장면이 있는지 HEAD로 먼저 확인한다.
+ * - true: 장면 있음 → 이미지를 그린다
+ * - false: 아직 없음 → 검은 타일을 띄우지 않고 「위성 사진 아직 미수신」으로 안내한다
+ * - null: 확인 자체를 못 함(네트워크 오류·헤더 없음) → 예전처럼 이미지 로드에 맡긴다
+ */
+export async function probeGibsDataPresent(
+  url: string,
+  init: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<boolean | null> {
+  const doFetch = init.fetchImpl ?? fetch;
+  try {
+    const res = await doFetch(url, { method: "HEAD", signal: init.signal, cache: "no-store" });
+    if (!res.ok) return null;
+    return parseGibsDataPresent(res.headers.get(GIBS_DATA_PRESENT_HEADER));
+  } catch {
+    return null;
+  }
+}
+
 /** 사건일에서 며칠 앞을 "전"으로 볼지 */
 export const BEFORE_DAYS = 2;
 /** 사건 지점에서 잘라 볼 반경(km) — 그림 한 변의 절반 */

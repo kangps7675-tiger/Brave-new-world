@@ -16,7 +16,7 @@ import {
 
 /**
  * 시그널 데스크 UKMTO(상선 피습·나포·의심활동) 카테고리 탭 (2026-12-22 지시).
- *  - 탭 순서: 전체 → UKMTO → 거시·국채 → 에너지·해운 → 통상·제재 → 안보·전보
+ *  - 탭 순서: 전체 → UKMTO → 국방부 → 거시·국채 → 에너지·해운 → 통상·제재 → 안보·전보
  *  - UKMTO 탭: /api/ukmto 목록을 최신 사건 순으로, 유형 배지(한글)·해역·UTC/상대 시각·UKMTO 번호·좌표.
  *  - 전체 탭: UKMTO 최신 사건이 다른 어떤 묶음보다 먼저(맨 위) 뜬다.
  */
@@ -120,7 +120,7 @@ describe("시그널 데스크 · UKMTO 탭", () => {
   it("카테고리 탭 순서 — 전체 바로 다음 첫 카테고리가 UKMTO다", () => {
     const html = desk();
     const order = [...html.matchAll(/data-desk-cat-tab="([^"]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["all", "ukmto", "macro", "energy", "trade", "security"]);
+    expect(order).toEqual(["all", "ukmto", "defense", "macro", "energy", "trade", "security"]);
     expect(html).toContain('data-desk-cat-tab="ukmto"');
     expect(html).toContain("UKMTO");
   });

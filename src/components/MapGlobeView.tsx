@@ -75,7 +75,16 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import {
+  carrierRangeFeatureCollection,
+  type CarrierRangeOverlay,
+} from "@/lib/carrierOsint";
+import {
+  getCarrierRangeOverlay,
+  subscribeCarrierRangeOverlay,
+} from "@/lib/carrierRangeStore";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
 import { isHoverablePolygonFeature } from "@/lib/globeHoverTargets";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
@@ -169,7 +178,7 @@ import {
   SEA_ALERT_RING_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_RADIUS_BY_ZOOM,
 } from "@/lib/mapGlobeLayers";
-import { firmsFireIconId, ensureFirmsFireImages } from "@/lib/firmsFireIcons";
+import { firmsFireIconId, ensureFirmsFireImages, FIRMS_FIRE_ICON_IDS } from "@/lib/firmsFireIcons";
 import { ensureStrikeFlameImage, STRIKE_FLAME_ICON_ID } from "@/lib/strikeFlameIcon";
 import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
@@ -246,13 +255,14 @@ import {
   BASEMAP_SOURCE_IDS,
   DEFAULT_BASEMAP_MODE,
   INTEL_VECTOR_STYLE_URL,
-  injectGlobeProjection,
   isMercatorProjection,
   OPENFREEMAP_ATTRIBUTION,
   OPENFREEMAP_PLANET_URL,
+  applyBasemapIconAliases,
   parseBasemapMode,
   readMapZoom,
   shouldEnableBasemapTerrain,
+  transformBasemapStyle,
   type BasemapMapLike,
   type BasemapMode,
 } from "@/lib/basemapMode";
@@ -387,6 +397,40 @@ function sunSinForMap(map: BasemapMapLike): number | undefined {
  * v6에는 setFog가 없으므로 setSky를 먼저 시도하고, 없는 빌드에서만 fog로 폴백한다.
  * 산맥 음영의 빛 방향은 지금 지도 중심에 드는 해의 방위각을 따른다.
  */
+/**
+ * MapLibre 6 의 missing-image resolver — 도면이 처음 그 아이콘을 찾는 순간
+ * 돌려준 Promise 를 기다렸다가 addImage 한 뒤 다시 확인하므로, 비동기 SVG 아이콘을
+ * 늦게 올려도 `Image "…" could not be loaded` 경고가 나지 않는다.
+ */
+type MissingStyleIconMap = {
+  hasImage: (id: string) => boolean;
+  addImage: (
+    id: string,
+    image: HTMLImageElement | ImageBitmap | ImageData,
+    options?: { pixelRatio?: number },
+  ) => void;
+  setMissingStyleImageResolver?: (fn: (id: string) => Promise<void> | void) => void;
+};
+
+function installMissingStyleIconResolver(map: MissingStyleIconMap): void {
+  if (!map.setMissingStyleImageResolver) return;
+  try {
+    map.setMissingStyleImageResolver((id) => {
+      if (id === STRIKE_FLAME_ICON_ID) return ensureStrikeFlameImage(map).catch(() => undefined);
+      if (
+        id === FIRMS_FIRE_ICON_IDS.combat ||
+        id === FIRMS_FIRE_ICON_IDS.exercise ||
+        id === FIRMS_FIRE_ICON_IDS.none
+      ) {
+        return ensureFirmsFireImages(map).catch(() => undefined);
+      }
+      return undefined;
+    });
+  } catch {
+    /* 구버전 MapLibre — ensure* 를 style.load·effect 에서 그대로 부른다 */
+  }
+}
+
 function applyBasemapAtmosphere(
   map: BasemapMapLike,
   mode: BasemapMode,
@@ -832,6 +876,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       : INTEL_VECTOR_STYLE_URL;
   const basemapMode = parseBasemapMode(props.basemapMode ?? DEFAULT_BASEMAP_MODE);
   const ultraLite = Boolean(props.ultraLite);
+  /** 함선 작전반경 / 사거리 오버레이 — 단일 활성, 기본 꺼짐. 64각 polygon 하나라 저사양에서도 가볍다. */
+  const carrierRangeActive = useSyncExternalStore<CarrierRangeOverlay | null>(
+    subscribeCarrierRangeOverlay,
+    getCarrierRangeOverlay,
+    () => null,
+  );
+  const carrierRangeFc = useMemo(
+    () => (carrierRangeActive ? carrierRangeFeatureCollection(carrierRangeActive) : null),
+    [carrierRangeActive],
+  );
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
@@ -3087,6 +3141,22 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     [mapLoaded],
   );
 
+  /**
+   * style.json 이 막 들어온 순간 — 아이콘 누락 해결기를 가장 먼저 걸고
+   * 불꽃 아이콘을 미리 올려 둔다. 이후 styledata 가 반복돼도 한 번만 한다.
+   */
+  const styleIconsReadyRef = useRef(false);
+  const handleMapStyleData = useCallback(() => {
+    if (styleIconsReadyRef.current) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    styleIconsReadyRef.current = true;
+    applyBasemapIconAliases(map as unknown as BasemapMapLike);
+    installMissingStyleIconResolver(map as unknown as MissingStyleIconMap);
+    void ensureFirmsFireImages(map).catch(() => undefined);
+    void ensureStrikeFlameImage(map).catch(() => undefined);
+  }, []);
+
   const handleLoad = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map) return;
@@ -3125,9 +3195,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             ...options,
             transformStyle: (prev, next) => {
               const mid = userTransform ? userTransform(prev, next) : next;
-              return injectGlobeProjection(
-                mid as unknown as Record<string, unknown>,
-              ) as typeof next;
+              // globe 투영 주입 + 없는 sprite 아이콘 이름(circle-11 → circle_11) 보정
+              return transformBasemapStyle(prev, mid as unknown as Record<string, unknown>) as typeof next;
             },
           });
         }) as typeof map.setStyle;
@@ -3135,6 +3204,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         /* setStyle wrap unsupported */
       }
     }
+
+    // 스타일 로드 전에 이미 지도가 아이콘을 찾아도 경고 없이 그 자리에서 올린다
+    applyBasemapIconAliases(m);
+    installMissingStyleIconResolver(map as unknown as MissingStyleIconMap);
+    void ensureFirmsFireImages(map).catch(() => undefined);
+    void ensureStrikeFlameImage(map).catch(() => undefined);
 
     methods.applyControls();
     publishZoom(map.getZoom(), true);
@@ -4116,6 +4191,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const onStyle = () => {
       // OpenFreeMap Liberty 등 projection 미포함 스타일은 Mercator로 리셋됨 → 지구본 재적용
       const m = map as unknown as BasemapMapLike;
+      applyBasemapIconAliases(m);
       applyBasemapGlobeProjection(m);
       applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
@@ -4419,6 +4495,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       <Map
         ref={mapRef}
         mapStyle={mapStyleUrl}
+        /**
+         * 초기 style.json 이 커밋되기 전에 한 번 지난다 — 지구본 투영 주입과
+         * OpenFreeMap Dark 의 없는 sprite 이름(circle-11 → circle_11) 보정을 여기서 건다.
+         * setStyle 로 바꿀 때는 handleLoad 의 setStyle 래퍼가 같은 변환을 건다.
+         */
+        transformStyle={(prev, next) =>
+          transformBasemapStyle(prev, next as unknown as Record<string, unknown>) as typeof next
+        }
+        /** style.json 이 막 들어온 순간 — 아이콘 누락 해결기를 가장 먼저 건다 */
+        onStyleData={handleMapStyleData}
         initialViewState={{
           longitude: initialCamera.longitude,
           latitude: initialCamera.latitude,
@@ -5747,6 +5833,34 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="line"
               filter={["==", ["get", "part"], "flown"]}
               paint={{ "line-color": "#fbbf24", "line-width": 2.4, "line-opacity": 0.95 }}
+            />
+          </Source>
+        ) : null}
+
+        {carrierRangeFc ? (
+          <Source
+            id="carrier-range-source"
+            type="geojson"
+            data={carrierRangeFc as unknown as GeoJSON.FeatureCollection}
+          >
+            <Layer
+              id="carrier-range-fill"
+              type="fill"
+              filter={["==", ["get", "part"], "fill"]}
+              paint={{
+                "fill-color": ["get", "color"],
+                "fill-opacity": 0.1,
+              }}
+            />
+            <Layer
+              id="carrier-range-line"
+              type="line"
+              filter={["==", ["get", "part"], "line"]}
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": 1.8,
+                "line-opacity": 0.85,
+              }}
             />
           </Source>
         ) : null}

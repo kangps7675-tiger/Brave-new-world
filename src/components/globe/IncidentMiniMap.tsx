@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useMemo } from "react";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { nearbyPlaces } from "@/lib/nearbyContext";
+import { coordLabel } from "@/lib/dossier/build";
 
 const IncidentFlatMap = dynamic(() => import("@/components/globe/IncidentFlatMap"), {
   ssr: false,
@@ -46,9 +47,13 @@ export function IncidentMiniMap({ item, others = [], lang, kindLabel, heightClas
         .map((o) => ({ id: o.id, lat: o.lat, lng: o.lng })),
     [others, item.id, item.lat, item.lng],
   );
-  const place = item.place && !/^[a-z-]+$/.test(item.place) ? item.place : (places[0]?.name ?? "");
+  const hasPoint = Number.isFinite(item.lat) && Number.isFinite(item.lng);
+  const place =
+    item.place && !/^[a-z-]+$/.test(item.place)
+      ? item.place
+      : (places[0]?.name ?? (hasPoint ? coordLabel(item.lat, item.lng) : ""));
   // 좌표 없는 속보(위치 미상)는 지도를 그리지 않는다 — NaN이 <Marker>로 가면 지구본 전체가 에러 경계로 리마운트된다.
-  if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
+  if (!hasPoint) {
     return (
       <div
         className={`${heightClass} flex w-full items-center justify-center rounded-[3px] border border-cv-line/70 bg-cv-bg text-micro text-cv-text3`}
