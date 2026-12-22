@@ -162,6 +162,7 @@ import { visibleInterval } from "@/lib/visibleInterval";
 import { recordLivePacket } from "@/lib/liveTelemetry";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
 import { LineIcon } from "@/components/ui/LineIcon";
+import { CoreCompanyNewsPanel } from "@/components/CoreCompanyNewsPanel";
 
 const INTEL_DRAG_HINT_KEY = "straitdesk-intel-drag-hint-v1";
 
@@ -258,6 +259,7 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
 export type IntelSheetTab =
   | "news"
+  | "corporate"
   | "market-macro"
   | "people"
   | "video"
@@ -1839,6 +1841,20 @@ function IntelSheetTabBar({
           ) : null}
         </button>
       </HoverHint>
+      <HoverHint placement="bottom" title={t("hoverSheetCorporate")} detail={t("hoverSheetCorporateHint")}>
+        <button
+          type="button"
+          onClick={() => onChange("corporate")}
+          data-intel-sheet-tab="corporate"
+          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            active === "corporate"
+              ? "bg-sky-400/20 text-sky-50 ring-1 ring-sky-300/40"
+              : "text-sky-100/65 hover:bg-white/5 hover:text-sky-100"
+          }`}
+        >
+          {t("intelSheetCorporateTab")}
+        </button>
+      </HoverHint>
       <HoverHint placement="bottom" title={t("hoverSheetMarketMacro")} detail={t("hoverSheetMarketMacroHint")}>
         <button
           type="button"
@@ -2465,7 +2481,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         }`}
         role="dialog"
         aria-modal="false"
-        aria-label={preferEconomyNews ? t("intelSheetEconomyNews") : t("breakingFeedTitle")}
+        aria-label={
+          preferEconomyNews
+            ? t("intelSheetEconomyNews")
+            : sheetTab === "corporate"
+              ? t("intelSheetCorporate")
+              : t("breakingFeedTitle")
+        }
         aria-hidden={!open || suppressed}
         style={
           suppressed
@@ -2514,7 +2536,9 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                             : t("intelSheetEconomyNews")
                 : sheetTab === "news"
                   ? t("breakingFeedTitle")
-                  : sheetTab === "market-macro"
+                  : sheetTab === "corporate"
+                    ? t("intelSheetCorporate")
+                    : sheetTab === "market-macro"
                     ? t("intelSheetMarketMacro")
                     : sheetTab === "people"
                       ? t("intelSheetPeople")
@@ -2787,6 +2811,11 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
               )}
             </div>
           </>
+        ) : sheetTab === "corporate" ? (
+          <CoreCompanyNewsPanel
+            active={open && !suppressed}
+            lang={labelLanguage === "en" ? "en" : "ko"}
+          />
         ) : sheetTab === "telegram" || sheetTab === "telegram-video" ? (
           <TelegramIntelFeed
             alerts={telegramAlerts}
