@@ -158,6 +158,7 @@ export function articlesForFlash(
   at: number,
   pool: readonly NewsStreamItem[],
   ownUrl?: string,
+  ownId?: string,
 ): RelatedArticle[] {
   if (pool.length === 0) return [];
   const index = newsPoolIndex(pool);
@@ -176,12 +177,10 @@ export function articlesForFlash(
   const ordered = Array.from(candidates).sort((a, b) => a - b);
   const seen = new Set<string>();
   const out: RelatedArticle[] = [];
-  for (const i of ordered) {
-    const row = index.rows[i]!;
-    if (row.url === ownUrl || seen.has(row.url)) continue;
+  const pushRow = (row: PreparedPoolRow): void => {
+    if (row.url === ownUrl || seen.has(row.url)) return;
     const rowAt = row.at;
-    if (!Number.isFinite(rowAt) || Math.abs(rowAt - at) > ARTICLE_WINDOW_MS) continue;
-    if (!marksSameEvent(query, row.mark)) continue;
+    if (!Number.isFinite(rowAt) || Math.abs(rowAt - at) > ARTICLE_WINDOW_MS) return;
     seen.add(row.url);
     const media = describeMedia(row.row.source, row.url);
     out.push({
@@ -195,6 +194,21 @@ export function articlesForFlash(
       summary: row.row.summary,
       outletVetted: row.row.outletVetted,
     });
+  };
+  // 속보 자체가 뉴스 스트림 기사(같은 id)면 표식 매칭과 무관하게 근거 목록에 넣는다.
+  // 희귀 지명·행동 낱말이 없는 연성 기사(구금·수사·인사 등)는 marksSameEvent가 자기 자신도
+  // 걸러 내므로, 그대로 두면 자기 출처마저 빠져 「국영·당사자 발표뿐」으로 잘못 판정된다(2026-12-22).
+  if (ownId) {
+    const ownRow = index.rows.find((r) => r.row.id === ownId);
+    if (ownRow) pushRow(ownRow);
+  }
+  for (const i of ordered) {
+    const row = index.rows[i]!;
+    if (row.url === ownUrl || seen.has(row.url)) continue;
+    const rowAt = row.at;
+    if (!Number.isFinite(rowAt) || Math.abs(rowAt - at) > ARTICLE_WINDOW_MS) continue;
+    if (!marksSameEvent(query, row.mark)) continue;
+    pushRow(row);
   }
   return out.sort((a, b) => a.tier - b.tier || b.at - a.at).slice(0, MAX_ARTICLES);
 }

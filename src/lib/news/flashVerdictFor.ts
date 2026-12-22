@@ -39,7 +39,10 @@ export function flashVerdictFor(
   physical?: FlashPhysicalLookup | null,
 ): FlashVerdictBundle {
   const ownText = flashMatchText(item);
-  const articles = articlesForFlash(ownText, item.at, newsPool, item.liveua?.sourceUrl);
+  // ownId: 속보 자체가 뉴스 스트림 기사(RSS 갈래)면 표식 매칭이 실패해도 그 기사를 근거에 넣는다
+  // (연성 기사는 희귀 지명·행동 낱말이 없어 자기 자신도 못 잡는다 — 2026-12-22 Iran International 사례)
+  const ownId = item.source === "rss" ? item.id : undefined;
+  const articles = articlesForFlash(ownText, item.at, newsPool, item.liveua?.sourceUrl, ownId);
   // 기사 제목은 원문 영어라, 사건 본문에 영어가 적은 날에도 문서·분석 매칭의 핵심어를 채워 준다
   const text = [ownText, ...articles.map((row) => row.title)].filter((part) => part.trim()).join(" ");
   const matchedDocs = docsForFlash(text, docs, item.at);

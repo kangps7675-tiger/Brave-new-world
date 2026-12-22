@@ -1,19 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import type { DossierSignalSet } from "@/lib/dossierSignals";
 import {
-  buildClaimFacts,
   buildRuleBasedClaimMatrix,
-  applyPartyGateToClaimMatrix,
   claimMatrixFootnote,
   claimMatrixSourceTag,
   CLAIM_ROW_STATUS_LABEL,
   type ClaimConclusion,
   type ClaimMatrix,
-  type ClaimMatrixResponse,
   type ClaimNextCheck,
   type ClaimRowStatus,
 } from "@/lib/dossierClaims";
@@ -27,9 +24,8 @@ import {
  * 카드처럼 **얇은 가로선과 여백**만 쓴다 — 둥근 상자·이중 테두리로 칸을 가두지 않는다.
  * 표의 행과 행 사이는 `#E8E0D1`, 표의 머리·꼬리는 `#DDD4C3` 한 줄이다.
  *
- * 처음 열면 규칙 표를 즉시 보여주고, `/api/dossier-claims`(서버 Claude)가 오면 그 표로 바꾼다.
- * 표 아래 각주 한 줄로만 규칙 표인지 Claude가 나눈 표인지 밝힌다.
- * 응답이 없거나 형식이 틀리면 규칙 표를 그대로 둔다 — 빈 화면을 만들지 않는다.
+ * LLM을 부르지 않는다. 받아 둔 공식 문서·센서·보도를 규칙으로 대조한 표를 그대로 그린다.
+ * 표 아래 각주 한 줄로 이 표가 규칙 대조라는 것과 추가 AI 호출이 없다는 것을 밝힌다.
  * 자료가 없는 칸은 지우지 않고 `no_data` 빈 칸으로 남긴다.
  */
 
@@ -45,26 +41,6 @@ const STATUS_INK: Record<ClaimRowStatus, { fg: string; dot: string }> = {
   likely: { fg: "#94620B", dot: "#94620B" },
   no_data: { fg: "#665E50", dot: "#8A8275" },
 };
-
-/** 같은 사건·같은 언어를 화면이 다시 열 때 서버를 두 번 부르지 않는다 */
-const CLIENT_TTL_MS = 10 * 60_000;
-type ClientRow = { at: number; promise: Promise<ClaimMatrixResponse | null> };
-const clientCache = new Map<string, ClientRow>();
-
-function loadMatrix(factsKey: string, body: string): Promise<ClaimMatrixResponse | null> {
-  const hit = clientCache.get(factsKey);
-  if (hit && Date.now() - hit.at < CLIENT_TTL_MS) return hit.promise;
-  const promise = fetch("/api/dossier-claims", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body,
-    cache: "no-store",
-  })
-    .then((res) => (res.ok ? (res.json() as Promise<ClaimMatrixResponse>) : null))
-    .catch(() => null);
-  clientCache.set(factsKey, { at: Date.now(), promise });
-  return promise;
-}
 
 /** 카드의 왼쪽 여백 칸 — 작은 모노 라벨이 본문 옆에 선다 */
 function GutterLabel({ children }: { children: React.ReactNode }) {
@@ -107,17 +83,17 @@ export type UseClaimMatrixArgs = {
   /** 지구본이 이미 받아 둔 주변 신호(FIRMS·NAVAREA·IODA) — 없으면 null */
   signals?: DossierSignalSet | null;
   /**
-   * 표를 열지 않을 때 false. 단신 카드는 6칸 표를 그리지 않으므로 서버(Claude)를 부르지 않는다.
-   * 훅은 그대로 돌리고, 요청만 건너뛴다(규칙 표가 그대로 남는다).
+   * 표를 그리는 화면인지. 단신 카드는 6칸 표를 그리지 않는다.
+   * 호환용으로 남긴 값이며, 이제 서버 요청은 없으므로 결과는 규칙 표로 고정이다.
    */
   enabled?: boolean;
 };
 
 /**
- * 쟁점 표의 값 — 규칙 표를 먼저 만들고, 서버(Claude) 응답이 오면 바꾼다.
- * 표를 그리는 화면이 나뉘어도 같은 요청을 두 번 하지 않도록 훅 하나로 모았다.
+ * 쟁점 표의 값 — LLM 호출 없이 규칙 표만 만든다.
+ * 받아 둔 공식 문서·센서·보도를 규칙으로 대조하므로 서버 요청·대기·과금이 없다(2026-12-22).
  */
-export function useClaimMatrix({ en, item, verdict, signals = null, enabled = true }: UseClaimMatrixArgs): ClaimMatrixState {
+export function useClaimMatrix({ en, item, verdict, signals = null }: UseClaimMatrixArgs): ClaimMatrixState {
   const lang: "ko" | "en" = en ? "en" : "ko";
 
   const rule = useMemo(
@@ -147,67 +123,12 @@ export function useClaimMatrix({ en, item, verdict, signals = null, enabled = tr
     ],
   );
 
-  const facts = useMemo(
-    () =>
-      buildClaimFacts({
-        item,
-        verdict: verdict.info,
-        articles: verdict.articles,
-        officialDocs: verdict.docs,
-        dossierSignals: signals,
-        en,
-        claim: rule.targetClaim.claim,
-        context: rule.targetClaim.context,
-        axes: rule.rows,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rule, item.id, item.at, item.title, item.place, verdict.articles, verdict.docs, signals, en],
-  );
-
-  const factsKey = `${facts.lang}|${facts.eventId}`;
-  // 요청 본문은 ref로 둔다 — 같은 사건·같은 언어면 다시 부르지 않는다(캐시가 같은 응답을 준다)
-  const factsRef = useRef(facts);
-  factsRef.current = facts;
-  const [matrix, setMatrix] = useState<ClaimMatrix | null>(null);
-  const [state, setState] = useState<"loading" | "claude" | "rule">(enabled ? "loading" : "rule");
-
-  useEffect(() => {
-    if (!enabled) {
-      setMatrix(null);
-      setState("rule");
-      return;
-    }
-    let alive = true;
-    loadMatrix(factsKey, JSON.stringify(factsRef.current)).then((payload) => {
-      if (!alive) return;
-      if (payload?.matrix) {
-        setMatrix(payload.matrix);
-        setState(payload.source === "claude" || payload.source === "cache" ? "claude" : "rule");
-      } else {
-        setState("rule");
-      }
-    });
-    return () => {
-      alive = false;
-    };
-  }, [factsKey, enabled]);
-
-  // 당사자 칸을 비워 보낸 응답은 규칙 폴백의 당사자를 그대로 쓴다 — 그 칸만 사라지는 것을 막는다
-  // 교전국·당사자 성명만 있는 사건은 확인(confirmed)으로 올리지 않는다(같은 문을 모델 응답에도 건다)
-  const shown = matrix
-    ? applyPartyGateToClaimMatrix(
-        { ...matrix, actors: matrix.actors.length > 0 ? matrix.actors : rule.actors },
-        verdict.docs,
-        lang,
-      )
-    : rule;
-  const source = state === "loading" ? "loading" : state === "claude" ? "claude" : "rule-fallback";
   return {
-    shown,
-    state,
+    shown: rule,
+    state: "rule",
     lang,
-    tag: claimMatrixSourceTag(source, lang),
-    footnote: claimMatrixFootnote(source, lang),
+    tag: claimMatrixSourceTag("rule-fallback", lang),
+    footnote: claimMatrixFootnote("rule-fallback", lang),
   };
 }
 

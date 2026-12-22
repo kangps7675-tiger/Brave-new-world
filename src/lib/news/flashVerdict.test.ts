@@ -128,6 +128,19 @@ describe("computeFlashVerdict", () => {
   it("빈 목록은 자료 없음", () => {
     expect(computeFlashVerdict([]).verdict).toBe("nodata");
   });
+
+  it("자료 없음 근거 문장 — 당사자 발표가 없으면 「국영·당사자 발표뿐」이라고 하지 않는다", () => {
+    const empty = computeFlashVerdict([]);
+    expect(empty.partyOnly).toBe(false);
+    expect(flashVerdictBasis(empty, "ko")).toContain("독립 매체 보도를 아직 찾지 못했습니다");
+    expect(flashVerdictBasis(empty, "ko")).not.toContain("국영·당사자");
+    expect(flashVerdictBasis(empty, "en")).not.toContain("Only state or party");
+
+    const party = computeFlashVerdict([item("TASS", 3)]);
+    expect(party.partyOnly).toBe(true);
+    expect(flashVerdictBasis(party, "ko")).toContain("국영·당사자 발표뿐입니다");
+    expect(flashVerdictBasis(party, "en")).toContain("Only state or party statements");
+  });
 });
 
 describe("통신사 재전재", () => {

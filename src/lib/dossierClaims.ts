@@ -1072,9 +1072,10 @@ export function claimMatrixFootnote(source: ClaimMatrixSource, lang: "ko" | "en"
       ? "Sorted from the material in this file. Nothing was added."
       : "이 파일에 모인 자료만으로 정리했습니다. 없는 자료는 더하지 않았습니다.";
   }
+  // 기본 경로 — 사건 파일은 LLM을 부르지 않고 받아 둔 자료만 규칙으로 대조한다(2026-12-22).
   return lang === "en"
-    ? "Filled from the material we hold, without outside material."
-    : "받아 둔 자료만으로 기본 틀을 채웠습니다.";
+    ? "No added AI call · rule-based cross-check of the official documents, sensors and reports received"
+    : "추가 AI 호출 없음 · 수신된 공식 문서·센서·보도 기준 규칙 대조";
 }
 
 /** AI 티 나는 상투어 — 모델 응답에 하나라도 있으면 그 응답을 버리고 규칙 표를 쓴다. */
