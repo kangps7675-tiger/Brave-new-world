@@ -12,6 +12,7 @@ import {
   useContext,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -45,6 +46,12 @@ import { VideoNewsPanel } from "@/components/VideoNewsPanel";
 import { GdeltAlertPanel } from "@/components/GdeltAlertPanel";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { useCompactUi } from "@/hooks/useCompactUi";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import {
+  estimateWeakDeviceHint,
+  hasStoredPerfPrefs,
+  loadPerfPrefs,
+} from "@/lib/ultraLiteMode";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
 import {
   useBottomNewsBackdropBright,
@@ -73,6 +80,13 @@ import {
   type BreakingFeedKind,
   type BreakingFeedUnreadState,
 } from "@/lib/news/breakingFeed";
+import {
+  BREAKING_FEED_ROW_HIGHLIGHT_MS,
+  EMPTY_BREAKING_FEED_SEEN,
+  advanceBreakingFeedSeen,
+  breakingFeedRowMotionEnabled,
+  type BreakingFeedSeenState,
+} from "@/lib/news/breakingFeedMotion";
 import { isMostlyKorean } from "@/lib/koreanTranslate";
 import { sameNewsStreamPayload } from "@/lib/pollingDedupe";
 import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
@@ -150,6 +164,9 @@ import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
 import { LineIcon } from "@/components/ui/LineIcon";
 
 const INTEL_DRAG_HINT_KEY = "straitdesk-intel-drag-hint-v1";
+
+/** SSR에서는 useEffect, 브라우저에서는 페인트 전에 도는 useLayoutEffect — 새 행 클래스를 한 프레임 늦게 붙이지 않는다 */
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function readIntelDragHintDismissed(): boolean {
   if (typeof window === "undefined") return true;
@@ -2372,6 +2389,67 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           subtitle: t.symbol,
         }));
     }, [lang, marketsSearchQuery, economyThemeTab]);
+    /**
+     * 「속보 피드」 새 행 등장 — 목록 전체를 다시 그리지 않고, 폴링으로 새로 들어온 id만
+     * 위에서 미끄러져 내려앉게 표시한다. 첫 응답의 묶음 전체는 기준선으로만 기억하고,
+     * 이미 본 id는 순서가 바뀌거나 빠졌다 돌아와도 다시 새 행이 되지 않는다.
+     */
+    const reducedMotion = useReducedMotion();
+    const seenFeedStateRef = useRef<BreakingFeedSeenState>(EMPTY_BREAKING_FEED_SEEN);
+    /** 첫 뉴스 스트림 응답(또는 우측에서 먼저 온 목록이 기준선일 때의 그 첫 응답)은 통째로 기준선 — 초기 묶음을 새 소식처럼 튀게 하지 않는다 */
+    const payloadBaselineRef = useRef(false);
+    const [freshRowIds, setFreshRowIds] = useState<ReadonlySet<string>>(() => new Set());
+    const freshRowTimersRef = useRef<Map<string, number>>(new Map());
+    const feedListVisible =
+      open &&
+      !suppressed &&
+      (sheetTab === "news" || (preferEconomyNews && economyTab === "news"));
+    useIsoLayoutEffect(() => {
+      const payloadReady = payload !== null && payload.pending !== true;
+      const firstPayloadBaseline = payloadReady && !payloadBaselineRef.current;
+      if (payloadReady) payloadBaselineRef.current = true;
+      const { state, fresh } = advanceBreakingFeedSeen(
+        seenFeedStateRef.current,
+        feedEntries.map((entry) => entry.id),
+      );
+      seenFeedStateRef.current = state;
+      if (fresh.length === 0 || !feedListVisible || firstPayloadBaseline) return;
+      // 첫 방문은 GlobeDashboard와 같은 기기 힌트로 저사양을 가늠하고, 저장된 설정이 있으면 그 값을 따른다
+      const ultraLite = hasStoredPerfPrefs()
+        ? loadPerfPrefs().ultraLite
+        : estimateWeakDeviceHint();
+      if (!breakingFeedRowMotionEnabled({ reducedMotion, ultraLite })) return;
+      // 지금 화면에 걸러져 보이지 않는 새 id는 기다렸다 애니메이션하지 않는다
+      const visibleIds = new Set(visibleFeedEntries.map((entry) => entry.id));
+      const shown = fresh.filter((id) => visibleIds.has(id));
+      if (shown.length === 0) return;
+      setFreshRowIds((cur) => {
+        const next = new Set(cur);
+        for (const id of shown) next.add(id);
+        return next;
+      });
+      for (const id of shown) {
+        const prevTimer = freshRowTimersRef.current.get(id);
+        if (prevTimer != null) window.clearTimeout(prevTimer);
+        const timer = window.setTimeout(() => {
+          freshRowTimersRef.current.delete(id);
+          setFreshRowIds((cur) => {
+            if (!cur.has(id)) return cur;
+            const next = new Set(cur);
+            next.delete(id);
+            return next;
+          });
+        }, BREAKING_FEED_ROW_HIGHLIGHT_MS);
+        freshRowTimersRef.current.set(id, timer);
+      }
+    }, [feedEntries, visibleFeedEntries, feedListVisible, reducedMotion, payload]);
+    useEffect(
+      () => () => {
+        for (const timer of freshRowTimersRef.current.values()) window.clearTimeout(timer);
+        freshRowTimersRef.current.clear();
+      },
+      [],
+    );
     // 속보 피드를 펼쳐 읽으면 안읽음 배지를 0으로 되돌린다 — 열려 있는 동안 새 속보가 와도 읽은 것으로 본다
     useEffect(() => {
       if (open) markFeedRead();
@@ -2700,6 +2778,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                       key={entry.id}
                       entry={entry}
                       lang={lang}
+                      fresh={freshRowIds.has(entry.id)}
                       onOpenNewsDossier={onOpenNewsDossier}
                       onOpenFeedStackItem={onOpenFeedStackItem}
                     />
@@ -2761,11 +2840,14 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
 function BreakingFeedRow({
   entry,
   lang,
+  fresh = false,
   onOpenNewsDossier,
   onOpenFeedStackItem,
 }: {
   entry: BreakingFeedEntry;
   lang: LabelLanguage;
+  /** 폴링으로 새로 들어와 지금 등장 모션이 걸린 행인가 */
+  fresh?: boolean;
   onOpenNewsDossier?: (item: NewsStreamItem) => void;
   onOpenFeedStackItem?: (item: StackItem) => void;
 }) {
@@ -2838,7 +2920,11 @@ function BreakingFeedRow({
     <div className={rowClass}>{body}</div>
   );
   return (
-    <li data-breaking-feed-row={entry.kind}>
+    <li
+      data-breaking-feed-row={entry.kind}
+      data-breaking-feed-fresh={fresh ? "1" : undefined}
+      className={fresh ? "relative isolate breaking-feed-row--new" : undefined}
+    >
       {main}
       {originalUrl || hasDossier ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1.5 pl-[calc(0.75rem+3.1rem+4.4rem+1rem)] text-micro">
