@@ -7,6 +7,7 @@ import { enrichAisClassification, matchesStoredAisCategory } from "@/lib/aisVess
 import { ADSB_CIV_MAX_AGE_MIN, thinWorldwide } from "@/lib/adsbWorld";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 import { balanceWorldSample, CHOKEPOINT_BOXES } from "@/lib/aisSampling";
+import { clampAisFetchMax } from "@/lib/aisFetchLimits";
 import { computeFeedFreshness } from "@/lib/feedFreshness";
 
 /**
@@ -125,6 +126,22 @@ function ensureMilitaryKind(vessel: AisVessel): AisVessel {
   };
 }
 
+/**
+ * readAisFromD1의 D1 조회 예산 — 크기가 max 하나로만 정해진다.
+ *
+ * max=3000에서만 메인 조회가 9000행(3*max 상한), 길목 박스 조회가 600행(0.2*max)이라는
+ * 경계에 정확히 닿았고, 실서버에서 그 요청만 19시간 전 스테일 23척을 돌려줬다
+ * (aisFetchLimits.ts 참조). 안전 상한으로 클램프해 9000·600 경계에 다시 닿지 않게 한다.
+ */
+export function aisD1RowBudget(max: number): { max: number; rowLimit: number; perBox: number } {
+  const safeMax = clampAisFetchMax(max);
+  return {
+    max: safeMax,
+    rowLimit: Math.min(Math.max(safeMax * 3, 2000), 9000),
+    perBox: Math.max(60, Math.floor(safeMax * 0.2)),
+  };
+}
+
 export async function readAisFromD1(options: {
   category?: "military" | "commercial" | "other" | "all";
   max: number;
@@ -136,6 +153,7 @@ export async function readAisFromD1(options: {
 }): Promise<{ vessels: AisVessel[]; count: number; source: "d1" } & MaritimeFeedMeta | null> {
   try {
     const db = await getDb();
+    const budget = aisD1RowBudget(options.max);
     const maxAge = options.maxAgeMs ?? AIS_D1_TTL_MS;
     const hasBbox =
       options.west != null &&
@@ -157,11 +175,11 @@ export async function readAisFromD1(options: {
       .from(aisVessels)
       .where(whereBbox)
       .orderBy(desc(aisVessels.ingestedAt))
-      .limit(Math.min(Math.max(options.max * 3, 2000), 9000));
+      .limit(budget.rowLimit);
 
     // 전 지구 표본 — 최신순 9000행은 수신국이 촘촘한 유럽에 쏠려 호르무즈·홍해가 비므로 길목을 따로 읽어 합친다
     if (!hasBbox) {
-      const perBox = Math.max(60, Math.floor(options.max * 0.2));
+      const perBox = budget.perBox;
       const boxRows = await Promise.all(
         CHOKEPOINT_BOXES.map((b) =>
           db
@@ -196,7 +214,7 @@ export async function readAisFromD1(options: {
     const fresh = byCategory(rows.filter((r) => isFresh(r.ingestedAt, maxAge)));
     let filtered = fresh;
     // 한 cron 분량이 얇으면 최근 수시간 스냅샷으로 max까지 백필
-    if (filtered.length < options.max) {
+    if (filtered.length < budget.max) {
       const seen = new Set(filtered.map((r) => r.id));
       const backfill = byCategory(
         rows.filter(
@@ -218,7 +236,7 @@ export async function readAisFromD1(options: {
         (r) => isFresh(r.ingestedAt, AIS_D1_STALE_FALLBACK_MS),
       );
     }
-    const picked = hasBbox ? filtered.slice(0, options.max) : balanceWorldSample(filtered, options.max);
+    const picked = hasBbox ? filtered.slice(0, budget.max) : balanceWorldSample(filtered, budget.max);
     const vessels = picked.map(rowToAis);
     if (vessels.length === 0) return null;
     const freshness = computeAisFeedFreshness(picked);
