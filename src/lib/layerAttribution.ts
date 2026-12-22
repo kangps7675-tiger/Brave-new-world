@@ -123,6 +123,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
     label: "FAS Nuclear Notebook · NTI · IAEA · 38 North · NNSA",
     url: "https://fas.org/initiative/fas-nuclear-notebook/",
   },
+  showCrinkBases: {
+    label: "Wikipedia · Wikidata 공개 좌표 (추정·비공개 시설 미포함)",
+    url: "https://en.wikipedia.org/wiki/List_of_People%27s_Liberation_Army_Air_Force_airbases",
+  },
   // 정적·공개
   showMilitaryBases: OSM,
   showRokMilitaryBases: OSM,
