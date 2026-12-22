@@ -83,6 +83,8 @@ export type WeeklyDeepReportOptions = {
   fetchImpl?: typeof fetch;
   retryDelayMs?: number;
   log?: (message: string) => void;
+  /** 내부 워커→사이트 읽기 API 인증 시크릿(INGEST_CRON_SECRET). 브라우저 호출은 비운다 */
+  internalApiSecret?: string | null;
   /** 첨부한 근거로 7단 줄글을 쓰는 모델 호출 — 없으면 규칙 조립으로 내려간다 */
   narrativeWriter?: DeepNarrativeWriter;
   /** 같은 날·분야·언어의 원고를 재사용하는 저장소 — 구독자가 여럿이어도 호출은 한 번 */
@@ -246,6 +248,7 @@ export async function runWeeklyDeepReports(
         lang,
         now,
         retryDelayMs: options.retryDelayMs,
+        internalApiSecret: options.internalApiSecret,
       }),
     );
   }
@@ -263,6 +266,7 @@ export async function runWeeklyDeepReports(
         category,
         days: DEEP_REPORT_WINDOW_DAYS,
         retryDelayMs: options.retryDelayMs,
+        internalApiSecret: options.internalApiSecret,
       }),
     );
   }

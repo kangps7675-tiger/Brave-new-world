@@ -385,6 +385,32 @@ describe("middleware — /api 읽기 가드 (프로덕션)", () => {
     expect(res.status).toBe(403);
   });
 
+  it.each([
+    "/api/news-stream?lang=ko",
+    "/api/official-docs?days=90",
+    "/api/official-docs?standing=1&kinds=treaty,joint-statement&limit=200",
+    "/api/country-brief?country=KR&lang=ko",
+    "/api/stock-tickers",
+    "/api/polymarket?topic=all&limit=20",
+    "/api/kalshi?topic=all&limit=20",
+    "/api/layers/energy-anomalies",
+    "/api/gps-jam",
+    "/api/official-records?tier=1",
+    "/api/deep-report-sources?category=nuclear&days=7&cluster=1&minOrgs=2",
+  ])("브리핑·트레이더 API %s 는 시크릿이 없거나 틀리면 403, Bearer 시크릿이 일치하면 통과", async (path) => {
+    // Cloudflare Workers fetch 처럼 User-Agent 도 쿠키도 없는 요청
+    const noHeader = await middleware(apiGet(path));
+    expect(noHeader.status).toBe(403);
+    expect(noHeader.headers.get("x-api-guard")).toBe("read-session");
+
+    const wrong = await middleware(apiGet(path, { authorization: "Bearer wrong-secret" }));
+    expect(wrong.status).toBe(403);
+
+    const allowed = await middleware(apiGet(path, { authorization: "Bearer middleware-test-secret" }));
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("Cloudflare Workers 인제스트 요청은 통과", async () => {
     const res = await middleware(
       apiGet("/api/polymarket?topic=all&limit=20", { "user-agent": "Cloudflare-Workers" }),

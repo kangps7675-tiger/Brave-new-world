@@ -74,6 +74,8 @@ export async function runDeepReportCron(
     publicBase: base,
     canSend: mailConfigured(env),
     feedBase: env.EMAIL_BRIEF_FEED_BASE?.trim() || undefined,
+    // 워커→사이트 `/api/*` 읽기 가드 통과 — 워커 fetch 는 UA 도 없어 시크릿 Bearer 가 필요하다
+    internalApiSecret: env.INGEST_CRON_SECRET?.trim() || undefined,
     // 첨부한 보도·문서·연구기관 인용만 넘겨 7단 줄글을 쓴다. 같은 날·분야·언어의 원고는 D1에서 다시 쓴다
     narrativeWriter: deepAiEnabled(env)
       ? createAnthropicNarrativeWriter({ apiKey: env.ANTHROPIC_API_KEY, model: env.ANTHROPIC_MODEL })

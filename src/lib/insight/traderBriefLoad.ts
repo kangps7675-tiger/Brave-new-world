@@ -1,6 +1,7 @@
 import { spikeTriggerUrls } from "../polymarket/spikeTrigger";
 import type { PolymarketMarket } from "../polymarket/types";
 import { EMPTY_TRADER_RAW, pickTopMovers, type TraderIntelRaw } from "./traderBrief";
+import { internalApiAuthHeaders } from "./internalApiAuth";
 
 /**
  * 트레이더 인텔리전스 브리핑의 원재료를 사이트의 읽기 API에서 받아 온다(2026-12-19).
@@ -36,18 +37,24 @@ async function getJson(
   timeoutMs: number,
   attempts: number,
   retryDelayMs: number,
+  internalApiSecret?: string | null,
+  log?: (message: string) => void,
 ): Promise<unknown | null> {
   let last: unknown = null;
   for (let i = 0; i < attempts; i += 1) {
     try {
       const res = await fetchImpl(url, {
-        headers: { accept: "application/json" },
+        headers: { accept: "application/json", ...internalApiAuthHeaders(internalApiSecret) },
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
-        last = new Error(`feed ${res.status} ${new URL(url).pathname}`);
+        const pathname = new URL(url).pathname;
+        last = new Error(`feed ${res.status} ${pathname}`);
         // 4xx는 다시 불러도 같은 답이다
-        if (res.status < 500) return null;
+        if (res.status < 500) {
+          log?.(`feed ${res.status} ${pathname}`);
+          return null;
+        }
       } else {
         return await res.json();
       }
@@ -79,13 +86,18 @@ export type TraderIntelLoadOptions = {
   fetchImpl: typeof fetch;
   retryDelayMs?: number;
   log?: (message: string) => void;
+  /** 내부 워커→사이트 읽기 API 인증 시크릿(INGEST_CRON_SECRET). 브라우저 호출은 비운다 */
+  internalApiSecret?: string | null;
 };
 
 export async function loadTraderIntelRaw(options: TraderIntelLoadOptions): Promise<TraderIntelRaw> {
   const base = options.base.replace(/\/+$/, "");
   const fetchImpl = options.fetchImpl;
   const retryDelayMs = options.retryDelayMs ?? 500;
-  const get = (path: string) => getJson(`${base}${path}`, fetchImpl, MAIN_TIMEOUT_MS, MAIN_ATTEMPTS, retryDelayMs);
+  const internalApiSecret = options.internalApiSecret;
+  const feedLog = (message: string) => options.log?.(`trader brief: ${message}`);
+  const get = (path: string) =>
+    getJson(`${base}${path}`, fetchImpl, MAIN_TIMEOUT_MS, MAIN_ATTEMPTS, retryDelayMs, internalApiSecret, feedLog);
 
   const [polymarket, kalshi, portwatch, euGas, powerGrid, treasury, dollarLiquidity, macroDesk, officialRecords] =
     await Promise.all([
@@ -122,10 +134,10 @@ export async function loadTraderIntelRaw(options: TraderIntelLoadOptions): Promi
   await Promise.all(
     top.map(async (m) => {
       const urls = spikeTriggerUrls(m, "en");
-      const evidence = await getJson(`${base}${urls.evidence}`, fetchImpl, DETAIL_TIMEOUT_MS, 1, retryDelayMs).catch(() => null);
+      const evidence = await getJson(`${base}${urls.evidence}`, fetchImpl, DETAIL_TIMEOUT_MS, 1, retryDelayMs, internalApiSecret, feedLog).catch(() => null);
       let whales: unknown = null;
       if (urls.whales && pressEmpty(evidence)) {
-        whales = await getJson(`${base}${urls.whales}`, fetchImpl, DETAIL_TIMEOUT_MS, 1, retryDelayMs).catch(() => null);
+        whales = await getJson(`${base}${urls.whales}`, fetchImpl, DETAIL_TIMEOUT_MS, 1, retryDelayMs, internalApiSecret, feedLog).catch(() => null);
       }
       raw.evidence[m.id] = { evidence, whales };
     }),

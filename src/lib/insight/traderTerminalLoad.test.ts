@@ -172,3 +172,54 @@ describe("개장 전 트레이더 노트 원재료 로더", () => {
     expect(intel.trader.dispatches[0]!.badge).toBe("IAEA");
   });
 });
+
+describe("내부 워커 인증 — 개장 전 트레이더 노트 로더", () => {
+  it("internalApiSecret 을 넘기면 시세·센서·큰손·트레이더 원재료 호출 전부에 Bearer 를 붙인다", async () => {
+    const seen: { path: string; authorization: string | null }[] = [];
+    const fake = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      seen.push({ path: url.pathname, authorization: headers.get("authorization") });
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.pathname === "/api/polymarket") return json({ ok: true, markets: [market("m1", 0.044, 265_000)] });
+      if (url.pathname === "/api/polymarket/evidence") return json(emptyEvidence("none"));
+      if (url.pathname === "/api/polymarket/whales") return json(whales("m1"));
+      if (url.pathname === "/api/stock-tickers") return json({ tickers: [] });
+      if (url.pathname === "/api/layers/energy-anomalies") return json({ anomalies: [], thermalAvailable: false });
+      if (url.pathname === "/api/gps-jam") return json({ surgeZones: [] });
+      return json({ ok: true });
+    }) as unknown as typeof fetch;
+
+    await loadTraderTerminalRaw({
+      base: "https://site.test",
+      now: NOW,
+      fetchImpl: fake,
+      retryDelayMs: 0,
+      internalApiSecret: "terminal-secret",
+    });
+
+    expect(seen.map((c) => c.path)).toEqual(
+      expect.arrayContaining([
+        "/api/stock-tickers",
+        "/api/layers/energy-anomalies",
+        "/api/gps-jam",
+        "/api/polymarket",
+        "/api/polymarket/evidence",
+        "/api/polymarket/whales",
+      ]),
+    );
+    expect(seen.every((c) => c.authorization === "Bearer terminal-secret")).toBe(true);
+  });
+
+  it("시크릿이 없으면 Authorization 헤더를 붙이지 않는다(브라우저 호출은 쿠키·Referer 로 통과)", async () => {
+    const seen: (string | null)[] = [];
+    const fake = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get("authorization"));
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    await loadTraderTerminalRaw({ base: "https://site.test", now: NOW, fetchImpl: fake, retryDelayMs: 0 });
+    expect(seen.length).toBeGreaterThanOrEqual(3);
+    expect(seen.every((value) => value === null)).toBe(true);
+  });
+});

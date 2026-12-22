@@ -323,3 +323,70 @@ describe("확인 직후 1회 발송", () => {
     expect(confirm.html).not.toContain(">MORNING BRIEF<");
   });
 });
+
+describe("워커→사이트 내부 인증 — 확인 직후 브리핑이 /api 읽기 가드를 통과한다", () => {
+  it("INGEST_CRON_SECRET 을 Authorization: Bearer 로 붙여 브리핑 본문이 나간다(없으면 403 으로 브리핑 실패)", async () => {
+    const siteCalls: { path: string; authorization: string | null }[] = [];
+    const resendCalls: (string | null)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: { headers?: Record<string, string>; body?: string }) => {
+        const parsed = new URL(String(url));
+        const headers = new Headers(init?.headers);
+        if (parsed.hostname === "api.resend.com") {
+          resendCalls.push(headers.get("authorization"));
+          mails.push(JSON.parse(String(init?.body)) as Mail);
+          return new Response("{}", { status: 200 });
+        }
+        siteCalls.push({ path: parsed.pathname, authorization: headers.get("authorization") });
+        // 사이트 프로덕션 읽기 가드와 같은 규칙
+        if (headers.get("authorization") !== "Bearer worker-secret") {
+          return Response.json({ error: "api_access_denied" }, { status: 403, headers: { "X-Api-Guard": "read-session" } });
+        }
+        if (parsed.pathname.includes("official-docs")) return Response.json(feeds.docs);
+        if (parsed.pathname.includes("news-stream")) return Response.json(feeds.news);
+        return Response.json({});
+      }),
+    );
+
+    // 1) 시크릿이 설정된 워커 — 모든 사이트 호출에 Bearer 가 붙고 브리핑이 나간다
+    {
+      const { db, sqlite } = makeDb();
+      const withSecret = { ...(env(db) as Record<string, unknown>), INGEST_CRON_SECRET: "worker-secret" } as never;
+      await subscribeEmail(withSecret, { email: "ok@x.test", consent: true, lang: "ko" }, req());
+      const confirm = await confirmEmail(db, confirmTokenFromLastMail());
+      const welcome = await sendConfirmWelcome(withSecret, confirm);
+      expect(welcome.briefing.state).toBe("sent");
+      expect(siteCalls.length).toBeGreaterThan(0);
+      expect(siteCalls.every((call) => call.authorization === "Bearer worker-secret")).toBe(true);
+      expect(siteCalls.map((c) => c.path)).toEqual(expect.arrayContaining(["/api/news-stream", "/api/official-docs"]));
+      expect(resendCalls.every((value) => value !== "Bearer worker-secret")).toBe(true);
+      const row = sqlite.prepare("SELECT status FROM email_subscribers").get() as Record<string, unknown>;
+      expect(row.status).toBe("active");
+    }
+
+    // 2) 시크릿이 없는 워커 — Authorization 헤더를 붙이지 않고, 403 이면 브리핑을 못 만든다
+    siteCalls.length = 0;
+    mails = [];
+    {
+      const { db } = makeDb([
+        "0016_ukmto_incidents",
+        "0017_navarea_features",
+        "0032_ukmto_first_seen",
+        "0032_war_risk_quotes",
+        "0034_email_subscribers",
+        "0046_email_subscriber_country",
+        "0050_email_deep_report",
+        "0051_email_welcome_sent",
+        "0063_trader_mail",
+      ]);
+      const noSecret = env(db);
+      await subscribeEmail(noSecret, { email: "nok@x.test", consent: true, lang: "ko" }, req());
+      const confirm = await confirmEmail(db, confirmTokenFromLastMail());
+      const welcome = await sendConfirmWelcome(noSecret, confirm);
+      expect(welcome.briefing).toMatchObject({ state: "failed", reason: "brief_unavailable" });
+      expect(siteCalls.length).toBeGreaterThan(0);
+      expect(siteCalls.every((call) => call.authorization === null)).toBe(true);
+    }
+  });
+});

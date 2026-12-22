@@ -741,6 +741,8 @@ export async function sendConfirmWelcome(env: IngestEnv, confirm: {
   const dispatch = {
     publicBase: base,
     feedBase: env.EMAIL_BRIEF_FEED_BASE?.trim() || undefined,
+    // 워커→사이트 `/api/*` 읽기 가드 통과 — 워커 fetch 는 UA 도 없어 시크릿 Bearer 가 필요하다
+    internalApiSecret: env.INGEST_CRON_SECRET?.trim() || undefined,
     canSend: true,
     send: (mail: { to: string; subject: string; text: string; html: string; headers?: Record<string, string>; idempotencyKey: string }) =>
       sendMail(env, mail),
@@ -835,6 +837,8 @@ export async function runDailyEmailDigest(
     digestEnabled: digestEnabled(env),
     briefEnabled: briefEnabled(env),
     feedBase: env.EMAIL_BRIEF_FEED_BASE?.trim() || undefined,
+    // 워커→사이트 `/api/*` 읽기 가드 통과 — 워커 fetch 는 UA 도 없어 시크릿 Bearer 가 필요하다
+    internalApiSecret: env.INGEST_CRON_SECRET?.trim() || undefined,
     translation: {
       apiKey: env.ANTHROPIC_API_KEY?.trim() || null,
       model: env.ANTHROPIC_MODEL?.trim() || undefined,
