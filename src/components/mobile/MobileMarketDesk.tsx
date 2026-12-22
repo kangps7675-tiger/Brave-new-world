@@ -89,7 +89,7 @@ const TERM_TONE_TEXT: Record<MarketAssetTone, string> = {
   flat: "text-cv-termMuted",
 };
 
-type MobileMarketTab = "all" | "prediction" | "futures" | "options" | "fx";
+export type MobileMarketTab = "all" | "prediction" | "futures" | "options" | "fx";
 
 const MARKET_TABS: readonly { id: MobileMarketTab; ko: string; en: string }[] = [
   { id: "all", ko: "전체", en: "All" },
@@ -546,14 +546,21 @@ export type MobileMarketDeskProps = {
   lang: LabelLanguage;
   /** 사건 목록 — 폴리마켓 급변에 붙는 같은 시간대 속보를 찾는다 */
   items?: readonly StackItem[];
+  /**
+   * 처음 열 때 보여 줄 갈래 — 기본 「전체」. 시장 Flash로 「증시」 탭이 깜빡이다 눌렸을 때는
+   * 「예측시장」을 바로 연다(2026-12-22 지시 "예측시장은 바로 큰창이 열리도록").
+   * 폰에는 따로 띄우는 보조 창이 없으므로, 이 화면의 갈래 단추(전체·예측시장·선물·옵션·환율)가
+   * 큰 창 옆에 두던 보조 창 몫을 그대로 맡는다.
+   */
+  initialTab?: MobileMarketTab;
 };
 
 /**
  * 폰 「증시·물류」 화면 — 더보기에서 연다(탭을 열 때 마운트되므로 첫 부팅에는 영향이 없다).
  */
-export function MobileMarketDesk({ lang, items = [] }: MobileMarketDeskProps) {
+export function MobileMarketDesk({ lang, items = [], initialTab = "all" }: MobileMarketDeskProps) {
   const en = lang === "en";
-  const [tab, setTab] = useState<MobileMarketTab>("all");
+  const [tab, setTab] = useState<MobileMarketTab>(initialTab);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   /** 종목 상세 전체 화면(차트·SEC 재무제표·공시·기업 뉴스) */
   const [detailSymbol, setDetailSymbol] = useState<string | null>(null);

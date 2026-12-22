@@ -40,6 +40,7 @@ import type { FrontChipId } from "@/lib/mobileApp/frontChips";
 import { watchChanges } from "@/lib/mobileApp/watchlist";
 import { useWatchlist } from "@/lib/mobileApp/useWatchlist";
 import { mobileAppTabTitle, type MobileAppTab } from "@/lib/mobileApp/tabs";
+import { usePredictionMarketFlashPulse } from "@/hooks/usePredictionMarketFlashPulse";
 
 /**
  * 「예측시장 · 자산」 스트립 — 알림·사건 탭 첫 화면에 선다.
@@ -134,6 +135,8 @@ export type MobileHomeViewProps = {
    * nonce가 바뀌면 열고, 사건/사안을 지정하지 않으면 목록으로 연다(2026-12-21 P0 수정).
    */
   deepReportRequest?: { nonce: number; issueId?: string | null; anchor?: DeepAnchor | null } | null;
+  /** 저사양(ultra-lite) 모드 — 「증시」 탭 깜빡임을 정지 점으로 바꾼다 */
+  ultraLite?: boolean;
 };
 
 /**
@@ -168,9 +171,20 @@ export function MobileHomeView({
   onTabChange,
   loading = false,
   deepReportRequest = null,
+  ultraLite = false,
 }: MobileHomeViewProps) {
   const { lang: locale } = useLocale();
   const en = labelLanguage === "en";
+  /**
+   * 예측시장 입구 깜빡임 — 시장 관련 Flash가 뜨면 하단 「증시」 탭(모바일의 예측시장 자리)이 잠깐 깜빡인다.
+   * 증시 탭을 보고 있으면 지운다. 모션 줄이기·저사양이면 정지 점만 남긴다.
+   */
+  const pmFlashPulse = usePredictionMarketFlashPulse({ acknowledged: tab === "markets", ultraLite });
+  /**
+   * 「증시」 탭을 누를 때 처음 보여 줄 갈래 — 시장 Flash로 깜빡이다 눌렀으면 「예측시장」을 바로 연다.
+   * 폰에는 따로 띄우는 보조 창이 없으니, 증시 화면의 갈래 단추(전체·예측시장·선물·옵션·환율)가 그 몫을 맡는다.
+   */
+  const [marketsInitialTab, setMarketsInitialTab] = useState<"all" | "prediction">("all");
 
   /** 공유 장면 링크(?scene=)를 폰에서 잡는다 — 훅은 조기 반환보다 위 (P2-3-A) */
   const sceneLanding = usePhoneSceneLanding(true);
@@ -388,7 +402,9 @@ export function MobileHomeView({
           </div>
         ) : null}
 
-        {tab === "markets" ? <MobileMarketDesk lang={labelLanguage} items={mapItems} /> : null}
+        {tab === "markets" ? (
+          <MobileMarketDesk lang={labelLanguage} items={mapItems} initialTab={marketsInitialTab} />
+        ) : null}
 
         {/*
          * 사건 탭은 따로 마운트한다 — 알림·증시 탭에서는 사건 전용 훅(useIntelWatch 등)이
@@ -457,11 +473,14 @@ export function MobileHomeView({
         onTabChange={(next) => {
           // 하단 탭으로 지도 칸에 들어오면 전선 선택은 초기화한다
           if (next === "map") setMapFront(null);
+          // 시장 Flash로 깜빡이는 중에 「증시」를 누르면 예측시장 갈래를 바로 연다(2026-12-22)
+          if (next === "markets") setMarketsInitialTab(pmFlashPulse.alertId != null ? "prediction" : "all");
           onTabChange(next);
         }}
         en={en}
         moreBadge={newDocs.length}
         eventsBadge={watchAlerts.length}
+        marketsPulse={pmFlashPulse.mode}
       />
 
       {sub === "deep-report" ? (

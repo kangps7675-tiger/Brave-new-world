@@ -38,6 +38,7 @@ import { ExitLinks } from "@/components/nav/ExitLinks";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { openDeepReport } from "@/lib/deepReportOpen";
 import { openProEarlyBirdModal, requestEmailLeadPrompt } from "@/lib/betaFunnel";
+import { usePredictionMarketFlashPulse } from "@/hooks/usePredictionMarketFlashPulse";
 
 export interface DashboardTopChromeProps {
   intelSheetOpen: boolean;
@@ -139,11 +140,22 @@ export interface DashboardTopChromeProps {
   crinkWatchOpen?: boolean;
   onOpenCrinkWatch?: () => void;
   /**
-   * 예측시장 보드(오늘 시장이 움직인 사안 · 호가창 · 선물옵션환율 · 방산주식 · M2 · 유동성 · 매크로 데스크)가
-   * 열려 있는가 — 독 맨 아래 「예측시장」 칸의 선택 표시가 되고, 누르면 여닫는다(2026-12-19).
+   * 예측시장 보조 창(작은 보드 · MarketMoversCard)이 열려 있는가 — 독 「예측시장」 칸의 선택 표시에
+   * 함께 쓴다.
    */
   marketBoardOpen?: boolean;
-  onToggleMarketBoard?: () => void;
+  /**
+   * 예측시장 큰 창(호가창 · 폴리마켓·칼시 · 매크로 데스크)이 열려 있는가 — 독 칸의 선택 표시와
+   * 깜빡임 해제에 쓴다.
+   */
+  predictionMarketOpen?: boolean;
+  /**
+   * 독 「예측시장」 칸 누름 — 2026-12-22 지시 "예측시장은 바로 큰창이 열리도록" —
+   * 작은 보드를 여는 대신 예측시장 큰 창을 바로 연다. 작은 보드는 큰 창 안 「보조 창」 단추가 연다.
+   */
+  onOpenPredictionMarket?: () => void;
+  /** 저사양(ultra-lite) 모드 — 예측시장 칸의 시장 Flash 깜빡임을 정지 점으로 바꾼다 */
+  ultraLite?: boolean;
   /**
    * 인류 전쟁사 패턴 창이 지금 사안으로 TOP 3를 고를 때 쓰는 글 — 최근 속보 제목을 합친 것.
    * 없으면 검색어·신호 칩으로 고르거나 아카이브 기본 3건을 보여 준다.
@@ -224,9 +236,19 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
   liveDeskOpen = false,
   onToggleLiveDesk,
   marketBoardOpen = false,
-  onToggleMarketBoard,
+  predictionMarketOpen = false,
+  onOpenPredictionMarket,
+  ultraLite = false,
   warHistoryContext = null,
 }: DashboardTopChromeProps) {
+  /**
+   * 예측시장 칸 깜빡임 — 시장 관련 Flash가 뜨면 왼쪽 독 「예측시장」이 잠깐 깜빡인다.
+   * 큰 창이나 보조 창을 열면 지운다. 모션 줄이기·저사양이면 정지 점만 남긴다.
+   */
+  const pmFlashPulse = usePredictionMarketFlashPulse({
+    acknowledged: marketBoardOpen || predictionMarketOpen,
+    ultraLite,
+  });
   const [rightMetricsPinned, setRightMetricsPinned] = useState(false);
   // 「항로 위험도」 창 — 독 단추와 메뉴 항목이 같은 창을 열도록 여기서 상태를 쥔다
   const [routeRiskOpen, setRouteRiskOpen] = useState(false);
@@ -379,9 +401,11 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
       onPress: () => setLeadTimeRecordOpen((open) => !open),
     },
     // 예측시장은 맨 아래. 숫자가 늘 움직여서 맨 위에 두면 눈이 거기로 먼저 간다
-    // 2026-12-19: 예측시장 칸은 여닫는 단추가 됐다 — 누르면 왼쪽 독 바로 오른쪽에 시장 호가창 보드
-    // (MarketMoversCard: 오늘 움직인 사안·호가창·선물옵션환율·방산주식·M2·유동성·매크로 데스크)가 열린다.
-    // 전에는 PolymarketNavChip이 이 자리에 꽂혀 전체 창을 바로 열었다(그 창은 보드 안 「전체 창」으로).
+    // 2026-12-22: 이 칸을 누르면 작은 보드가 아니라 예측시장 큰 창(호가창 · 폴리마켓·칼시 · 매크로 데스크)을
+    // 「폴리마켓·칼시」 칸으로 바로 연다(지시 "예측시장은 바로 큰창이 열리도록").
+    // 작은 보드(MarketMoversCard: 오늘 움직인 사안·호가창·선물옵션환율·방산주식·M2·유동성·매크로 데스크)는
+    // 큰 창 머리의 「보조 창」 단추가 여닫는다(지시 "기존 작은 창은 큰 창의 보조창으로 킬 수 있게").
+    // 시장 관련 Flash가 뜨면 이 칸이 잠깐 깜빡인다(pulse).
     {
       id: "dock-polymarket",
       label: en ? "Markets" : "예측시장",
@@ -389,8 +413,9 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
         ? "Prediction markets · orderbook · defense stocks"
         : "예측 시장 · 시장 호가창 · 방산주식",
       icon: MarketIcon,
-      active: marketBoardOpen,
-      onPress: onToggleMarketBoard,
+      active: marketBoardOpen || predictionMarketOpen,
+      onPress: onOpenPredictionMarket,
+      pulse: pmFlashPulse.mode,
     },
   ].filter((item) => Boolean(item.onPress || item.href));
 

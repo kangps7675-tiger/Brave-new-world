@@ -7,6 +7,10 @@ import {
   type MobileAppTab,
 } from "@/lib/mobileApp/tabs";
 import { MT } from "@/components/mobile/mobileTerminal";
+import {
+  predictionMarketPulseClass,
+  type PredictionMarketPulseMode,
+} from "@/lib/predictionMarketFlashPulse";
 
 /** 탭 칸의 그림 — 선으로만 그려 글자가 작아도 무엇인지 알아보게 한다 */
 function TabGlyph({ tab, active }: { tab: MobileAppTab; active: boolean }) {
@@ -73,6 +77,12 @@ export type MobileAppTabBarProps = {
   moreBadge?: number;
   /** 사건 칸에 붙는 숫자 — 별표 단 사건 중 판정이 바뀌거나 문서가 붙은 수 */
   eventsBadge?: number;
+  /**
+   * 「증시」 칸 깜빡임 — 시장 관련 Flash가 뜨면 잠깐 깜빡인다(2026-12-22, 필성 지시
+   * "시장관련된건 예측시장이 깜빡깜빡"). `pulse`는 opacity 애니메이션, `static`은 모션 줄이기·
+   * 저사양에서의 정지 점. 증시 탭을 보고 있으면 지워진다.
+   */
+  marketsPulse?: PredictionMarketPulseMode;
 };
 
 /**
@@ -88,6 +98,7 @@ export function MobileAppTabBar({
   en,
   moreBadge = 0,
   eventsBadge = 0,
+  marketsPulse = "none",
 }: MobileAppTabBarProps) {
   return (
     <nav
@@ -103,6 +114,9 @@ export function MobileAppTabBar({
       >
         {MOBILE_APP_TABS.map((id) => {
           const active = id === tab;
+          // 시장 Flash가 뜬 동안 「증시」 칸만 깜빡인다(이미 보고 있는 중이면 호출 쪽이 none으로 내려준다)
+          const pulseMode = id === "markets" && marketsPulse !== "none" ? marketsPulse : null;
+          const pulseClass = pulseMode ? ` ${predictionMarketPulseClass(pulseMode)}` : "";
           return (
             <li key={id} className="min-w-0">
               <button
@@ -112,9 +126,10 @@ export function MobileAppTabBar({
                 aria-label={`${mobileAppTabLabel(id, en)}. ${mobileAppTabHint(id, en)}`}
                 data-mobile-app-tab={id}
                 data-mobile-app-tab-active={active ? "1" : undefined}
+                data-pm-flash-pulse={pulseMode ?? undefined}
                 className={`relative flex min-h-[3.5rem] w-full flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2 transition-colors motion-reduce:transition-none ${
                   active ? "" : "active:bg-cv-termLine/40"
-                }`}
+                }${pulseClass}`}
                 style={{ color: active ? MT.amber : MT.muted, background: active ? MT.raised : "transparent" }}
               >
                 {active ? (

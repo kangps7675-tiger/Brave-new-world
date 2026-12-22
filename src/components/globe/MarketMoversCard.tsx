@@ -58,7 +58,7 @@ import {
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import { quoteStatusLabel, quoteStatusOf } from "@/lib/quoteStatus";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
-import { zc } from "@/lib/uiStack";
+import { z, zc } from "@/lib/uiStack";
 
 /**
  * 예측시장 보드 — 왼쪽 독의 「예측시장」 칸이 여닫는 「오늘 시장이 움직인 사안」 창.
@@ -142,6 +142,7 @@ export function MarketMoversCard({
   onOpenPolymarket,
   onOpenMacroDesk,
   stacked = false,
+  elevated = false,
 }: {
   markets: readonly PolymarketMarket[];
   news: readonly MoverNews[];
@@ -155,6 +156,11 @@ export function MarketMoversCard({
   onOpenMacroDesk?: (section: MacroDeskSection) => void;
   /** true면 부모 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
   stacked?: boolean;
+  /**
+   * 큰 창(예측시장 전체 창)이 열린 채 보조 창으로 함께 떠 있는가 — 스크림·큰 창(z 500·600) 위로 올린다.
+   * 2026-12-22 지시 "기존 작은 창은 큰 창의 보조창으로 킬 수 있게".
+   */
+  elevated?: boolean;
 }) {
   const en = lang === "en";
   const [tickers, setTickers] = useState<StockTickerItem[]>([]);
@@ -271,12 +277,14 @@ export function MarketMoversCard({
   return (
     <aside
       data-market-movers
+      data-market-board-elevated={elevated && !stacked ? "1" : undefined}
       aria-label={en ? "Prediction market board — markets that moved today, orderbook, defense stocks" : "예측시장 보드 — 오늘 시장이 움직인 사안 · 호가창 · 방산주식"}
       className={`cv-desktop-only pointer-events-auto flex max-h-[min(62dvh,36rem)] min-h-0 w-[min(22rem,calc(100vw-5.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)] ${
         stacked
           ? "relative"
           : `fixed left-[4.5rem] top-1/2 -translate-y-1/2 ${zc("mapControl")}`
       }`}
+      style={elevated && !stacked ? { zIndex: z("panel") + 1 } : undefined}
     >
       <div
         data-market-board-head

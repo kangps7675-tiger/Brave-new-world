@@ -3,6 +3,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { zc } from "@/lib/uiStack";
+import {
+  predictionMarketPulseClass,
+  type PredictionMarketPulseMode,
+} from "@/lib/predictionMarketFlashPulse";
 
 export type LeftDockItem = {
   id: string;
@@ -15,6 +19,11 @@ export type LeftDockItem = {
   href?: string;
   /** 아이콘 모서리에 붙는 숫자. 0이거나 없으면 달지 않는다 */
   badge?: number;
+  /**
+   * 시장 관련 Flash가 뜬 동안의 잠깐 깜빡임(예측시장 칸). `pulse`는 opacity 애니메이션,
+   * `static`은 모션 줄이기·저사양에서의 정지 점, `none`/없음은 평소 모양 그대로.
+   */
+  pulse?: PredictionMarketPulseMode;
   /** 예측 시장처럼 자체 팝오버를 가진 칸은 그 컴포넌트를 그대로 꽂는다 */
   node?: ReactNode;
 };
@@ -88,15 +97,18 @@ export function LeftIconDock({
             </div>
           );
         }
+        const pulseMode = item.pulse && item.pulse !== "none" ? item.pulse : null;
+        const pulseClass = pulseMode ? ` ${predictionMarketPulseClass(pulseMode)}` : "";
         if (item.href) {
           return (
             <Link
               key={item.id}
               href={item.href}
               id={item.id}
-              className={base}
+              className={`${base}${pulseClass}`}
               aria-label={item.hint}
               data-left-dock-item={item.id}
+              data-pm-flash-pulse={pulseMode ?? undefined}
             >
               {body}
               {tooltip}
@@ -109,10 +121,11 @@ export function LeftIconDock({
             type="button"
             id={item.id}
             onClick={item.onPress}
-            className={base}
+            className={`${base}${pulseClass}`}
             aria-label={item.hint}
             aria-pressed={item.active}
             data-left-dock-item={item.id}
+            data-pm-flash-pulse={pulseMode ?? undefined}
           >
             {body}
             {tooltip}

@@ -7486,6 +7486,16 @@ export function GlobeDashboard({
   const onOpenDataStable = useStableCallback(() => openLeftDrawer("data"));
   const onOpenControlsGuideStable = useStableCallback(() => setShowControlsGuide(true));
   const onToggleMarketBoardStable = useStableCallback(() => setMarketBoardOpen((open) => !open));
+  /**
+   * 독 「예측시장」 칸 — 2026-12-22 지시 "예측시장은 바로 큰창이 열리도록".
+   * 작은 보드를 먼저 펼치지 않고 예측시장 큰 창(호가창 · 폴리마켓·칼시 · 매크로 데스크)을
+   * 「폴리마켓·칼시」 칸으로 바로 연다. 작은 보드(오늘 시장이 움직인 사안)는 큰 창 머리의
+   * 「보조 창」 단추가 여닫는다(onToggleMarketBoardStable).
+   */
+  const onOpenPredictionMarketStable = useStableCallback(() => {
+    setMarketWindowRequest({ category: "prediction", nonce: Date.now() });
+    setPolymarketPanelOpen(true);
+  });
   const onOpenSearchMarketStable = useStableCallback((market: PolymarketMarket) =>
     setPredictFocusId(market.id),
   );
@@ -7530,6 +7540,9 @@ export function GlobeDashboard({
         onFocusConsumed={() => setPredictFocusId(null)}
         autoOpen={!landingCurtainActive}
         causeNews={bannerArrivals}
+        ultraLite={ultraLite}
+        companionOpen={marketBoardOpen}
+        onToggleCompanion={isCompactUi ? undefined : onToggleMarketBoardStable}
         categoryRequest={marketWindowRequest}
         onCategoryRequestConsumed={() => setMarketWindowRequest(null)}
       />
@@ -7543,6 +7556,9 @@ export function GlobeDashboard({
       landingCurtainActive,
       bannerArrivals,
       marketWindowRequest,
+      ultraLite,
+      marketBoardOpen,
+      onToggleMarketBoardStable,
     ],
   );
   const belowNavNode = useMemo(
@@ -7733,7 +7749,8 @@ export function GlobeDashboard({
         onOpenControlsGuide={onOpenControlsGuideStable}
         polymarketChip={polymarketChipNode}
         marketBoardOpen={marketBoardOpen}
-        onToggleMarketBoard={onToggleMarketBoardStable}
+        predictionMarketOpen={polymarketPanelOpen}
+        onOpenPredictionMarket={onOpenPredictionMarketStable}
         belowNav={belowNavNode}
         warHistoryContext={warHistoryContext}
         situationPill={situationPillNode}
@@ -7758,6 +7775,7 @@ export function GlobeDashboard({
         showGscpi={showGscpiGauge}
         macroBriefingOpen={macroBriefingOpen}
         onToggleMacroBriefing={onToggleMacroBriefingStable}
+        ultraLite={ultraLite}
       />
       ) : null}
 
@@ -7912,6 +7930,7 @@ export function GlobeDashboard({
               loading={mobileFeedLoading}
               onOpenCrinkWatch={openCrinkWatch}
               deepReportRequest={mobileDeepRequest}
+              ultraLite={ultraLite}
               warFlows={
                 viewerMode === "conflict" ? (
                   <>
@@ -9381,6 +9400,7 @@ export function GlobeDashboard({
             setMarketWindowRequest({ category: "macro", macroSection: section, nonce: Date.now() });
             setPolymarketPanelOpen(true);
           }}
+          elevated={polymarketPanelOpen}
         />
       )}
       {/* 왼쪽 사이드 중앙 아래 — 「내 나라 영향」 국가 칩과 GPS 재밍 급증 권역 카드를 왼쪽 아이콘 도크 오른쪽(4.5rem) 기둥에 쌓는다.

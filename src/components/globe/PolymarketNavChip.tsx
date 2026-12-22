@@ -19,6 +19,8 @@ import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { MarketIcon } from "@/components/globe/dockIcons";
 import { MarketGridDesk } from "@/components/globe/markets/MarketGridDesk";
 import { MacroDeskTerminal, type MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
+import { usePredictionMarketFlashPulse } from "@/hooks/usePredictionMarketFlashPulse";
+import { predictionMarketPulseClass } from "@/lib/predictionMarketFlashPulse";
 
 /**
  * 큰 창의 세 칸(2026-12-19, 필성 지시). 「호가창」은 선물·옵션·환율·방산주식 차트 격자,
@@ -60,6 +62,9 @@ export function PolymarketNavChip({
   causeNews = [],
   open: openProp,
   onOpenChange,
+  ultraLite = false,
+  companionOpen = false,
+  onToggleCompanion,
   categoryRequest = null,
   onCategoryRequestConsumed,
 }: {
@@ -81,6 +86,15 @@ export function PolymarketNavChip({
   /** 전체 창을 열어 두었는가 — 주면 부모가 쥐는 제어 모드(예측시장 보드의 「전체 창」) */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** 저사양(ultra-lite) 모드 — 시장 Flash 깜빡임을 정지 점으로 바꾼다 */
+  ultraLite?: boolean;
+  /**
+   * 보조 창(왼쪽 독 옆 「오늘 시장이 움직인 사안」 작은 보드, MarketMoversCard)이 큰 창 옆에 함께 열려 있는가.
+   * 2026-12-22 지시 "기존 작은 창은 큰 창의 보조창으로 킬 수 있게" — 큰 창 머리의 「보조 창」 단추가 여닫는다.
+   */
+  companionOpen?: boolean;
+  /** 보조 창 여닫기 — 없으면 큰 창 머리에 「보조 창」 단추를 그리지 않는다(컴팩트 화면·폰) */
+  onToggleCompanion?: () => void;
   /** 바깥 매크로 줄의 「전체 창」처럼 특정 칸·구분으로 바로 열라는 요청 */
   categoryRequest?: {
     category: MarketWindowCategory;
@@ -92,6 +106,18 @@ export function PolymarketNavChip({
   const en = lang === "en";
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = openProp ?? uncontrolledOpen;
+  /**
+   * 시장 관련 Flash가 뜨면 칩이 잠깐 깜빡인다(2026-12-22, 필성 지시 "시장관련된건 예측시장이 깜빡깜빡").
+   * 예측시장 창을 열면(open) 지운다. 버튼이 없는 headless(독 화면)는 감시하지 않는다 —
+   * 그 화면의 입구는 왼쪽 독 「예측시장」 칸이 맡는다(DashboardTopChrome).
+   */
+  const pmFlashPulse = usePredictionMarketFlashPulse({
+    acknowledged: open,
+    ultraLite,
+    enabled: variant !== "headless",
+  });
+  const pmFlashClass =
+    pmFlashPulse.mode === "none" ? "" : ` ${predictionMarketPulseClass(pmFlashPulse.mode)}`;
   const setOpen = useCallback(
     (next: boolean) => {
       if (openProp === undefined) setUncontrolledOpen(next);
@@ -180,14 +206,15 @@ export function PolymarketNavChip({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={en ? "Open prediction markets" : "예측 시장 열기"}
+        data-pm-flash-pulse={pmFlashPulse.mode === "none" ? undefined : pmFlashPulse.mode}
         className={
           variant === "rail"
             ? `group relative flex h-11 w-12 flex-col items-center justify-center rounded-[2px] border transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-info ${
                 open
                   ? "border-cv-info/60 bg-cv-termRaised text-cv-termText shadow-[inset_0_0_0_1px_rgb(var(--cv-info)/0.25)]"
                   : "border-transparent text-cv-termMuted hover:border-cv-termLine hover:bg-cv-termPanel hover:text-cv-termText"
-              }`
-            : "flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-meta transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+              }${pmFlashClass}`
+            : `relative flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-meta transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus${pmFlashClass}`
         }
         title={
           variant === "rail" && headline
@@ -277,7 +304,12 @@ export function PolymarketNavChip({
                 aria-label={en ? "Order book, prediction markets and macro desks" : "호가창 · 예측 시장 · 매크로 데스크"}
                 data-market-window
                 data-market-window-category={category}
-                className={`fixed left-1/2 top-1/2 flex max-h-[88vh] w-[min(64rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border shadow-2xl ${zc("panel")} ${
+                data-pm-companion-open={companionOpen ? "1" : undefined}
+                className={`fixed top-1/2 flex max-h-[88vh] -translate-y-1/2 flex-col overflow-hidden border shadow-2xl ${zc("panel")} ${
+                  companionOpen
+                    ? "left-[calc(4.5rem+22rem+0.75rem)] right-3 mx-auto max-w-[64rem]"
+                    : "left-1/2 w-[min(64rem,94vw)] -translate-x-1/2"
+                } ${
                   terminalChrome ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
                 }`}
                 style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
@@ -321,6 +353,40 @@ export function PolymarketNavChip({
                       );
                     })}
                   </div>
+                  {onToggleCompanion ? (
+                    <button
+                      type="button"
+                      onClick={onToggleCompanion}
+                      aria-pressed={companionOpen}
+                      data-pm-companion-toggle
+                      aria-label={
+                        en
+                          ? "Toggle the small prediction market board beside this window"
+                          : "이 창 옆에 작은 예측시장 보드(오늘 시장이 움직인 사안) 함께 열기/닫기"
+                      }
+                      title={
+                        en
+                          ? "Small board beside this window — today's market movers"
+                          : "보조 창 — 오늘 시장이 움직인 사안(작은 보드)"
+                      }
+                      className={`my-1.5 mr-1 shrink-0 border px-2 py-0.5 font-mono text-meta ${
+                        terminalChrome
+                          ? companionOpen
+                            ? "border-cv-amber bg-cv-amber/15 text-cv-amberText"
+                            : "border-cv-termLine bg-cv-termBg text-cv-termText"
+                          : ""
+                      }`}
+                      style={
+                        terminalChrome
+                          ? undefined
+                          : companionOpen
+                            ? { borderColor: PM_INK, color: PM_INK, background: "rgba(245,239,228,0.65)" }
+                            : { borderColor: PM_RULE, color: PM_MUTED, background: PM_PAPER }
+                      }
+                    >
+                      {en ? "Side board" : "보조 창"}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
