@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { emitOfficialRecordTelegraphSound } from "@/components/SoundEffectsBridge";
 import { zc } from "@/lib/uiStack";
@@ -17,6 +17,8 @@ import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
 import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 import { DocMediaPreview } from "@/components/globe/DocMediaPreview";
 import { requestGlobeFlight } from "@/lib/globeFlightRequest";
+import { isDefenseRecord } from "@/lib/liveDesk/defenseDesk";
+import { emitDefenseDocFiledEvent } from "@/lib/liveDesk/defenseDocFiled";
 
 export { safeHttpUrl };
 
@@ -262,8 +264,16 @@ export function A4FactBlock({ en, fact, open, onToggle }: A4FactBlockProps) {
 export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMarkets, onClose }: OfficialRecordA4ModalProps) {
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, records.length - 1)));
   const open = records.length > 0;
-  const dialogRef = useDialog<HTMLDivElement>({ open, onClose });
   const wasOpenRef = useRef(false);
+  // 닫을 때 국방부·군 공식 발표면 시그널 데스크 「국방부」 탭으로 공문 배지가 날아간다(데스크톱만, 나머지는 생략)
+  const activeRecordRef = useRef<OfficialRecord | null>(null);
+  activeRecordRef.current = open ? (records[Math.min(Math.max(0, index), records.length - 1)] ?? null) : null;
+  const handleClose = useCallback(() => {
+    const rec = activeRecordRef.current;
+    if (rec && isDefenseRecord(rec)) emitDefenseDocFiledEvent({ docNumber: rec.docNumber, sourceId: rec.sourceId });
+    onClose();
+  }, [onClose]);
+  const dialogRef = useDialog<HTMLDivElement>({ open, onClose: handleClose });
 
   /**
    * A4 전보가 화면에 뜨는 순간 전보음을 울린다.
@@ -285,11 +295,11 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
-      onClose();
+      handleClose();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
+  }, [open, handleClose]);
 
   const safeIndex = open ? Math.min(Math.max(0, index), records.length - 1) : 0;
   const record = open ? records[safeIndex]! : null;
@@ -383,7 +393,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
     <div
       className={`fixed inset-0 flex items-center justify-center bg-black/70 p-3 ${zc("toast")}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) handleClose();
       }}
       data-official-record-a4-backdrop
     >
@@ -521,7 +531,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               aria-label={en ? "Close official record" : "공식 원문 닫기"}
               className="flex h-7 w-7 shrink-0 items-center justify-center border font-mono text-caption leading-none"
               style={{ borderColor: INK, color: INK }}

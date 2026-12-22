@@ -285,6 +285,99 @@ export function injectGlobeProjection<T extends Record<string, unknown>>(
 }
 
 /**
+ * OpenFreeMap Dark 스타일의 place_town / place_city / place_city_large 는
+ * sprite 에 없는 `circle-11` 을 icon-image 로 부른다(실제 sprite 키는 `circle_11`).
+ * 그대로 두면 지도마다 `Image "circle-11" could not be loaded` 경고가 나고
+ * 도시 점 아이콘이 빠진다 — 스타일을 MapLibre 에 넘기기 전에 이름만 맞춰 준다.
+ */
+export const LEGACY_SPRITE_ICON_ALIASES: Readonly<Record<string, string>> = {
+  "circle-11": "circle_11",
+};
+
+export function patchLegacySpriteIconExpression<T>(expression: T): T {
+  if (typeof expression === "string") {
+    const alias = (LEGACY_SPRITE_ICON_ALIASES as Record<string, string>)[expression];
+    return (alias ?? expression) as T;
+  }
+  if (!Array.isArray(expression)) return expression;
+  let changed = false;
+  const next = expression.map((part) => {
+    const patched = patchLegacySpriteIconExpression(part);
+    if (patched !== part) changed = true;
+    return patched;
+  });
+  return (changed ? next : expression) as T;
+}
+
+export function patchLegacySpriteIconsInStyle<T extends Record<string, unknown>>(style: T): T {
+  const layers = style.layers;
+  if (!Array.isArray(layers) || layers.length === 0) return style;
+  let changed = false;
+  const nextLayers = layers.map((layer) => {
+    if (!layer || typeof layer !== "object") return layer;
+    const layout = (layer as { layout?: Record<string, unknown> }).layout;
+    if (!layout || typeof layout !== "object" || !("icon-image" in layout)) return layer;
+    const previous = layout["icon-image"];
+    const patched = patchLegacySpriteIconExpression(previous);
+    if (patched === previous) return layer;
+    changed = true;
+    return {
+      ...(layer as Record<string, unknown>),
+      layout: { ...layout, "icon-image": patched },
+    };
+  });
+  return (changed ? { ...style, layers: nextLayers } : style) as T;
+}
+
+/**
+ * 초기 스타일 로드(react-map-gl Map transformStyle)와 setStyle 전환에 공통으로 쓰는
+ * style.json 변환 — 지구본 투영 주입 + 없는 sprite 아이콘 이름 보정.
+ */
+export function transformBasemapStyle<T>(
+  _previous: unknown,
+  next: T,
+): T & { projection: typeof BASEMAP_GLOBE_PROJECTION } {
+  const base =
+    next && typeof next === "object"
+      ? patchLegacySpriteIconsInStyle(next as Record<string, unknown>)
+      : (next as Record<string, unknown>);
+  return injectGlobeProjection(base) as unknown as T & {
+    projection: typeof BASEMAP_GLOBE_PROJECTION;
+  };
+}
+
+/** 이미 로드된 스타일에도 같은 보정을 건다(초기 변환을 놓친 경우의 안전망) */
+export function applyBasemapIconAliases(map: BasemapMapLike): boolean {
+  let style: unknown;
+  try {
+    style = map.getStyle();
+  } catch {
+    return false;
+  }
+  const layers = (
+    style as
+      | { layers?: Array<{ id?: string; type?: string; layout?: Record<string, unknown> }> }
+      | undefined
+  )?.layers;
+  if (!Array.isArray(layers)) return false;
+  let changed = false;
+  for (const layer of layers) {
+    if (!layer?.id || layer.type !== "symbol") continue;
+    const previous = layer.layout?.["icon-image"];
+    if (previous === undefined) continue;
+    const patched = patchLegacySpriteIconExpression(previous);
+    if (patched === previous) continue;
+    try {
+      map.setLayoutProperty(layer.id, "icon-image", patched);
+      changed = true;
+    } catch {
+      /* 스타일 교체 중이면 다음 기회에 */
+    }
+  }
+  return changed;
+}
+
+/**
  * 도시 스케일 3D Tiles(OSM Buildings)가 켜진 맵.
  * deck.gl Tile3DLayer는 mercator MapView와 맞춰야 건물이 좌표에 앉는다.
  * 고줌에서는 구면과 평면이 사실상 같고, 줌아웃 시 이 집합에서 빼면 지구본으로 돌아온다.

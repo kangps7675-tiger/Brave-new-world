@@ -63,6 +63,8 @@ export type NavalOceanId = "pacific" | "atlantic" | "indian" | "arctic" | "south
 export type NavalSourceType =
   | "nga-warning"
   | "usni-carrier"
+  /** 미 해군 외 주요국 항모·키로프급 기함 — 공개 발표·모항 기준(실시간 아님) */
+  | "foreign-carrier"
   | "navy-report"
   /** 언론 보도(RSS) — 함정·함대 기동, 해군 훈련, 해경 충돌 */
   | "naval-news"
@@ -153,6 +155,12 @@ export type NavalCarrierInput = {
   location: string;
   asOf?: string | null;
   evidenceUrl?: string | null;
+  /** 미 해군 외 함정이면 ISO 코드(CN·RU·GB·FR·IN·JP). 없으면 기존 USNI 미 항모 */
+  country?: NavalCountryCode;
+  statusLabelKo?: string | null;
+  statusLabelEn?: string | null;
+  sourceNameKo?: string | null;
+  sourceNameEn?: string | null;
 };
 
 /**
@@ -341,6 +349,11 @@ export const NAVAL_SOURCE_LABELS: Record<
     ko: "USNI 항모 추적",
     en: "USNI carrier tracking",
     short: { ko: "항모 추적", en: "Carrier" },
+  },
+  "foreign-carrier": {
+    ko: "주요국 항모·기함 (모항 기준)",
+    en: "Foreign carrier / flagship (home-port ref.)",
+    short: { ko: "항모·기함", en: "Carrier" },
   },
   "navy-report": {
     ko: "해군 동향 보도",
@@ -784,14 +797,18 @@ export function buildNavalActivity(input: {
   for (const carrier of input.carriers) {
     const lat = Number.isFinite(carrier.lat) ? carrier.lat : null;
     const lng = Number.isFinite(carrier.lng) ? carrier.lng : null;
+    const foreign = Boolean(carrier.country && carrier.country !== "US");
+    const country: NavalCountryCode = carrier.country ?? "US";
     const statusKo =
-      carrier.status === "deployed" ? "배치·작전" : carrier.status === "home" ? "항구·주둔" : "정비·대기";
+      carrier.statusLabelKo ??
+      (carrier.status === "deployed" ? "배치·작전" : carrier.status === "home" ? "항구·주둔" : "정비·대기");
     const statusEn =
-      carrier.status === "deployed" ? "deployed" : carrier.status === "home" ? "in port" : "maintenance";
+      carrier.statusLabelEn ??
+      (carrier.status === "deployed" ? "deployed" : carrier.status === "home" ? "in port" : "maintenance");
     items.push({
       id: `carrier-${carrier.id}`,
-      sourceType: "usni-carrier",
-      country: "US",
+      sourceType: foreign ? "foreign-carrier" : "usni-carrier",
+      country,
       ocean: classifyOcean(lat, lng),
       kind: "carrier-deployment",
       lat,
@@ -804,9 +821,17 @@ export function buildNavalActivity(input: {
       jurisdictionKo: null,
       jurisdictionEn: null,
       observedAt: carrier.asOf ?? null,
-      sourceNameKo: "미 해군 항모 전단 (USNI 추적)",
-      sourceNameEn: "US carrier strike group (USNI tracking)",
-      sourceUrl: carrier.evidenceUrl ?? "https://news.usni.org/category/fleet-tracker",
+      sourceNameKo:
+        carrier.sourceNameKo ??
+        (foreign ? "주요국 해군 공개자료 · 모항 기준" : "미 해군 항모 전단 (USNI 추적)"),
+      sourceNameEn:
+        carrier.sourceNameEn ??
+        (foreign
+          ? "Foreign navy public sources · home-port reference"
+          : "US carrier strike group (USNI tracking)"),
+      sourceUrl:
+        carrier.evidenceUrl ??
+        (foreign ? null : "https://news.usni.org/category/fleet-tracker"),
     });
   }
 

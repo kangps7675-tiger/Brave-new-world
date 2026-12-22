@@ -144,6 +144,8 @@ export async function ensureFirmsFireImages(map: MapLike): Promise<void> {
     entries.map(async ([cause, id]) => {
       if (map.hasImage(id)) return;
       const img = await loadSvgImage(FIRMS_FIRE_SVGS[cause], 64, 64);
+      // 동시에 두 곳이 같은 아이콘을 요청했을 수 있다 — 이미 들어갔으면 다시 더하지 않는다
+      if (map.hasImage(id)) return;
       map.addImage(id, img, { pixelRatio: 2 });
     }),
   );

@@ -127,6 +127,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
     label: "공식 발표만 — 국방부·해군·통합막료감부 (실시간 위치 아님)",
     url: "https://www.navy.mil/",
   },
+  showCrinkBases: {
+    label: "Wikipedia · Wikidata 공개 좌표 (추정·비공개 시설 미포함)",
+    url: "https://en.wikipedia.org/wiki/List_of_People%27s_Liberation_Army_Air_Force_airbases",
+  },
   // 정적·공개
   showMilitaryBases: OSM,
   showRokMilitaryBases: OSM,

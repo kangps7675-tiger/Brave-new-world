@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useDialog } from "@/hooks/useDialog";
+import { SilenceDetectionCard } from "./SilenceDetectionCard";
+import { useSilenceDetection } from "./hooks/useSilenceDetection";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import {
@@ -109,11 +111,13 @@ import {
   type DoubleLedgerSourceKind,
 } from "@/data/diplomacyDoubleLedger";
 import { PreConflictRadar } from "./PreConflictRadar";
+import { StatementVsPhysicsCard } from "./StatementVsPhysicsCard";
 import { AllianceGreyzoneStrip } from "./AllianceGreyzoneStrip";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { KalshiMarket } from "@/lib/kalshi/types";
 import { VolFuturesContrastPanel } from "./markets/VolFuturesContrastPanel";
 import { usePreConflictConvergence } from "./hooks/usePreConflictConvergence";
+import { useStatementVsPhysics } from "./hooks/useStatementVsPhysics";
 import {
   warHistoryPresetForFlashpoint,
   type MilitaryPrepositioningRow,
@@ -1746,6 +1750,9 @@ export function CrinkWatchWindow({
     [news, quakes, now],
   );
 
+  // 침묵 감지 — 상황실 창을 열 때만 기존 무료 자료를 다시 읽는다(추가 유료 호출 없음)
+  const { board: silenceBoard, loading: silenceLoading } = useSilenceDetection({ enabled: open, now });
+
   // 화약고 동시 징후 레이더·사전 준비 조건 대조: 창을 열 때만 기존 무료 라우트를 다시 읽는다(새 유료 호출 없음)
   const {
     radar: preConflictRadar,
@@ -1754,6 +1761,16 @@ export function CrinkWatchWindow({
   } = usePreConflictConvergence({
     enabled: open,
     news: news ?? null,
+    now,
+  });
+
+  // 「발표 vs 물리」 어긋남 대조 + 평시 30일 대비 배수 — 같은 창을 열 때만 무료 라우트에서 모은다
+  const {
+    board: statementVsPhysicsBoard,
+    loading: statementVsPhysicsLoading,
+  } = useStatementVsPhysics({
+    enabled: open,
+    radar: preConflictRadar,
     now,
   });
 
@@ -2198,6 +2215,15 @@ export function CrinkWatchWindow({
             onOpenWarHistory={openPrepositioningWarHistory}
           />
         </div>
+        {/* 발표 vs 물리 어긋남 대조 + 평시 30일 대비 배수 — 화약고 레이더 바로 아래 */}
+        <div className="mb-3" data-crink-stmt-physics>
+          <StatementVsPhysicsCard
+            board={statementVsPhysicsBoard}
+            lang={lang}
+            loading={statementVsPhysicsLoading || preConflictLoading}
+            onFlyTo={onFlyTo}
+          />
+        </div>
         {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 화약고 레이더 바로 아래 */}
         <div className="mb-3" data-crink-volfut>
           <VolFuturesContrastPanel lang={lang} />
@@ -2210,6 +2236,10 @@ export function CrinkWatchWindow({
             polymarketMarkets={polymarketMarkets ?? null}
             kalshiMarkets={kalshiMarkets ?? null}
           />
+        </div>
+        {/* 침묵 감지 — 평시 대비 신호 급감/미수신 관측(장애·stale 제외) */}
+        <div className="mb-3" data-crink-silence-wrap>
+          <SilenceDetectionCard board={silenceBoard} loading={silenceLoading} lang={lang} />
         </div>
         {/* 이슈 동향집 — 2026-12 기준 최신 동향을 맨 앞에 */}
         <section data-crink-digest="summary" className="rounded-[2px] border border-cv-termLine bg-cv-termBg p-3">

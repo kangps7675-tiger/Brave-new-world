@@ -8,6 +8,7 @@
 
 import type { FirmsFire } from "@/data/geoTypes";
 import type { StackItem } from "@/lib/incidentStack/build";
+import { fetchLiveuamapRegionOccupied } from "@/lib/liveuamap/frontlineClientCache";
 import { haversineKm } from "@/lib/vesselIncidentMatch";
 
 export type SensorKind = "heat" | "alert" | "track" | "quake" | "statement" | "record";
@@ -334,13 +335,10 @@ export async function loadFrontMap(): Promise<FrontMap> {
   const features: NonNullable<FrontMap>["features"] = [];
   await Promise.all(
     regions.map(async (region) => {
-      try {
-        const res = await fetch(`/api/deepstate/frontlines?region=${region}&liveuaOnly=1`, { cache: "no-store" });
-        if (!res.ok) return;
-        const body = (await res.json()) as { source?: string; occupied?: FrontMap };
-        if (body.source === "liveuamap" && body.occupied?.features?.length) features.push(...body.occupied.features);
-      } catch {
-        // 한 지역이 비어도 나머지는 쓴다
+      // 지도 통제면(GlobeDashboard)과 같은 지역 요청을 나눠 쓴다 — 동시에 두 벌 나가지 않는다
+      const body = await fetchLiveuamapRegionOccupied(region);
+      if (body?.source === "liveuamap" && body.occupied?.features?.length) {
+        features.push(...(body.occupied.features as NonNullable<NonNullable<FrontMap>["features"]>));
       }
     }),
   );

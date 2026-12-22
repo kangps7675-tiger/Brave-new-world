@@ -20,6 +20,10 @@ import {
   filterVisibleCarriers,
   isOperationalCarrier,
 } from "@/lib/usCarrierMarkers";
+import {
+  FOREIGN_CARRIERS_SEED,
+  filterVisibleForeignCarriers,
+} from "@/data/foreignCarriers";
 import { VIEWPORT_RADIUS_BY_TIER, pickInViewOrNearest } from "@/lib/viewportCull";
 import { useIncidentVessels } from "@/components/globe/hooks/useIncidentVessels";
 import type {
@@ -155,24 +159,41 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
     [carrierAisMerge.carriers, isEconomyViewer, showGpsInterference, showUsCarriers],
   );
 
+  /*
+   * 주요국 항모·러시아 키로프급 기함 — 정적 시드(모항 기준).
+   * AIS 매칭(`carrierAisMerge`)은 미 항모에만 걸고, 여기 좌표는 공개 발표·모항 기준 그대로 둔다.
+   */
+  const visibleForeignCarriers = useMemo(
+    () =>
+      isEconomyViewer || showGpsInterference
+        ? []
+        : filterVisibleForeignCarriers(FOREIGN_CARRIERS_SEED, showUsCarriers),
+    [isEconomyViewer, showGpsInterference, showUsCarriers],
+  );
+
+  const markerCarriers = useMemo<UsCarrier[]>(
+    () => [...visibleUsCarriers, ...visibleForeignCarriers],
+    [visibleUsCarriers, visibleForeignCarriers],
+  );
+
   const deployedCarrierCount = useMemo(
     () => usCarriers.filter(isOperationalCarrier).length,
     [usCarriers],
   );
 
   const usCarrierLabelOffsets = useMemo(
-    () => carrierLabelOffsets(visibleUsCarriers),
-    [visibleUsCarriers],
+    () => carrierLabelOffsets(markerCarriers),
+    [markerCarriers],
   );
 
   const usCarrierHtmlMarkers = useMemo<UsCarrierHtmlMarker[]>(
     () =>
-      visibleUsCarriers.map((carrier) => ({
+      markerCarriers.map((carrier) => ({
         ...carrier,
         markerId: `carrier-html-${carrier.id}`,
         displayKind: "us-carrier-html" as const,
       })),
-    [visibleUsCarriers],
+    [markerCarriers],
   );
 
   // ADS-B(군용) — 지정학 지도 심볼 레이어. LOD 티어 상한(최대 1,200대) 안에서 화면 안(없으면 가까운 순)으로 추린다.

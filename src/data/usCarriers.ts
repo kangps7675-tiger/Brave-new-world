@@ -1,3 +1,5 @@
+import type { ForeignCarrierInfo } from "@/data/foreignCarrierMeta";
+
 export type UsCarrierStatus = "deployed" | "home" | "maintenance";
 
 export type UsCarrier = {
@@ -13,6 +15,11 @@ export type UsCarrier = {
   /** 이 위치를 준 공개 보도 시각 (ISO) — 시드 값이면 없음 */
   asOf?: string;
   evidenceUrl?: string;
+  /**
+   * 미 해군 외 함정이면 여기 그려진다. 없으면 기존 US Navy 항모.
+   * 색·실루엣·소속·기준 시각·근거 링크를 이 안에 둔다.
+   */
+  foreign?: ForeignCarrierInfo;
 };
 
 export const US_CARRIER_STATUS_COLORS: Record<UsCarrierStatus, string> = {

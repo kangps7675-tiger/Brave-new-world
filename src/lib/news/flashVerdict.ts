@@ -372,6 +372,13 @@ export function flashVerdictBasis(info: FlashVerdictInfo, lang: "ko" | "en"): st
 
 function mediaBasis(info: FlashVerdictInfo, lang: "ko" | "en"): string {
   if (info.verdict === "nodata") {
+    // 당사자·국영 발표가 실제로 있을 때만 그렇게 말한다. 매칭된 기사가 하나도 없을 때
+    // 「국영·당사자 발표뿐」이라고 쓰면 독립 매체의 단독 보도를 잘못 깎아내린다(2026-12-22).
+    if (!info.partyOnly) {
+      return lang === "en"
+        ? "No independent report for this event has matched yet."
+        : "같은 사건을 다룬 독립 매체 보도를 아직 찾지 못했습니다.";
+    }
     return lang === "en"
       ? "Only state or party statements so far. No independent report."
       : "국영·당사자 발표뿐입니다. 독립 매체 보도는 아직 없습니다.";

@@ -8,6 +8,9 @@ import { DocOperationLocationButton } from "@/components/globe/DocOperationLocat
 import { PartyStatementBadge } from "@/components/globe/PartyStatementBadge";
 import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
 import { OriginalLinks, PolledDocsSection } from "@/components/globe/PolledDocsSection";
+import { SourceLineageBlock } from "@/components/globe/SourceLineageBlock";
+import { DefenseCompanyLinks } from "@/components/globe/DefenseCompanyLinks";
+import { defenseLinksForPolledDoc } from "@/lib/defenseCompanyLinks";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
@@ -70,6 +73,7 @@ export function DocBundle({
   const opLocation = isMilitaryDocSource(doc) ? militaryDocLocation(doc) : null;
   const party = partyStatementOf(doc);
   const back = () => (trail.length > 1 ? setTrail(trail.slice(0, -1)) : onBack());
+  const docCompanyLinks = defenseLinksForPolledDoc(doc);
 
   return (
     <div className="space-y-3 text-[#2a1c0a]" data-doc-bundle data-doc-id={doc.id}>
@@ -137,6 +141,7 @@ export function DocBundle({
           </p>
         )}
         <OriginalLinks doc={doc} en={en} />
+        <DefenseCompanyLinks links={docCompanyLinks} en={en} tone="paper" showHeading />
         <p className="mt-1 text-micro text-[#5c4020]/70">
           {en
             ? "Collected automatically, not reviewed. This records what the body said, not a verified fact."
@@ -188,6 +193,7 @@ export function DocBundle({
               </li>
             ))}
           </ul>
+          <SourceLineageBlock en={en} articles={bundle.articles} />
         </section>
       ) : null}
 

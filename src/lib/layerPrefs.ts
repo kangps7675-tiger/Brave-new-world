@@ -141,6 +141,12 @@ export type LayerPrefs = {
    */
   showNuclearSubWatch: boolean;
   /**
+   * CRINK 공개 핵심 기지 경량 3D — 공개 좌표가 확인된 중·러·이·북 기지 14곳.
+   * 줌 8 이상에서만 fill-extrusion 블록, 그 아래·라이트 모드에서는 평면 점.
+   * 클릭하면 「7일 OSINT 보고서」 모달을 연다.
+   */
+  showCrinkBases: boolean;
+  /**
    * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
    * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
    * 레이어 서랍 「군사 · 안보」에서 켠다. (#502)
@@ -426,6 +432,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showStrategicNuclearSites: true,
   /** 3대 핵잠 공개 확인 72h — 평소엔 0개라 첫 화면에 해가 없다 */
   showNuclearSubWatch: true,
+  /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
+  showCrinkBases: false,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
   showNuclearStockpiles: false,
   showInternetExchanges: false,

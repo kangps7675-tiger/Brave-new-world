@@ -100,8 +100,10 @@ async function loadSnapshot(): Promise<Snapshot> {
   const fires = firmsCsv ? parseFirmsCsv(firmsCsv) : [];
   const shallowSource = usgsM25Json ? parseUsgsFeed(usgsM25Json) : null;
   // 평시 대비 배수 — 열점 경보에는 그 시설의 D1 일별 최대 FRP 표본을 붙인다.
-  // D1을 못 읽으면 baseline:null 로 두고 숫자를 지어내지 않는다.
-  const anomalies = await attachEnergyAnomalyBaselines(detectEnergyAnomalies({ quakes, fires }));
+  // 창은 30일(「발표 vs 물리」 30일 기준선과 같은 창). D1을 못 읽으면 baseline:null 로 두고 숫자를 지어내지 않는다.
+  const anomalies = await attachEnergyAnomalyBaselines(detectEnergyAnomalies({ quakes, fires }), {
+    windowDays: 30,
+  });
   return {
     earthquakesCount: quakes.length,
     anomalies,

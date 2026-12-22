@@ -37,6 +37,14 @@ import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
 import { NuclearSubLayer } from "@/components/globe/NuclearSubLayer";
 import { NuclearSubStatusChip } from "@/components/globe/NuclearSubStatusChip";
 import {
+  CRINK_BASE_DOT_LAYER_ID,
+  CRINK_BASE_EXTRUSION_LAYER_ID,
+  CRINK_BASE_HIT_LAYER_ID,
+  CRINK_BASE_OUTLINE_LAYER_ID,
+  CrinkBasesLayers,
+} from "@/components/globe/CrinkBasesLayers";
+import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
+import {
   createStrategicNuclearMarkerElement,
   isDuplicateOfStrategicNuclearSite,
   strategicNuclearGroundFacilities,
@@ -69,7 +77,16 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import {
+  carrierRangeFeatureCollection,
+  type CarrierRangeOverlay,
+} from "@/lib/carrierOsint";
+import {
+  getCarrierRangeOverlay,
+  subscribeCarrierRangeOverlay,
+} from "@/lib/carrierRangeStore";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
 import { isHoverablePolygonFeature } from "@/lib/globeHoverTargets";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
@@ -163,7 +180,7 @@ import {
   SEA_ALERT_RING_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_RADIUS_BY_ZOOM,
 } from "@/lib/mapGlobeLayers";
-import { firmsFireIconId, ensureFirmsFireImages } from "@/lib/firmsFireIcons";
+import { firmsFireIconId, ensureFirmsFireImages, FIRMS_FIRE_ICON_IDS } from "@/lib/firmsFireIcons";
 import { ensureStrikeFlameImage, STRIKE_FLAME_ICON_ID } from "@/lib/strikeFlameIcon";
 import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
@@ -240,13 +257,14 @@ import {
   BASEMAP_SOURCE_IDS,
   DEFAULT_BASEMAP_MODE,
   INTEL_VECTOR_STYLE_URL,
-  injectGlobeProjection,
   isMercatorProjection,
   OPENFREEMAP_ATTRIBUTION,
   OPENFREEMAP_PLANET_URL,
+  applyBasemapIconAliases,
   parseBasemapMode,
   readMapZoom,
   shouldEnableBasemapTerrain,
+  transformBasemapStyle,
   type BasemapMapLike,
   type BasemapMode,
 } from "@/lib/basemapMode";
@@ -381,6 +399,40 @@ function sunSinForMap(map: BasemapMapLike): number | undefined {
  * v6에는 setFog가 없으므로 setSky를 먼저 시도하고, 없는 빌드에서만 fog로 폴백한다.
  * 산맥 음영의 빛 방향은 지금 지도 중심에 드는 해의 방위각을 따른다.
  */
+/**
+ * MapLibre 6 의 missing-image resolver — 도면이 처음 그 아이콘을 찾는 순간
+ * 돌려준 Promise 를 기다렸다가 addImage 한 뒤 다시 확인하므로, 비동기 SVG 아이콘을
+ * 늦게 올려도 `Image "…" could not be loaded` 경고가 나지 않는다.
+ */
+type MissingStyleIconMap = {
+  hasImage: (id: string) => boolean;
+  addImage: (
+    id: string,
+    image: HTMLImageElement | ImageBitmap | ImageData,
+    options?: { pixelRatio?: number },
+  ) => void;
+  setMissingStyleImageResolver?: (fn: (id: string) => Promise<void> | void) => void;
+};
+
+function installMissingStyleIconResolver(map: MissingStyleIconMap): void {
+  if (!map.setMissingStyleImageResolver) return;
+  try {
+    map.setMissingStyleImageResolver((id) => {
+      if (id === STRIKE_FLAME_ICON_ID) return ensureStrikeFlameImage(map).catch(() => undefined);
+      if (
+        id === FIRMS_FIRE_ICON_IDS.combat ||
+        id === FIRMS_FIRE_ICON_IDS.exercise ||
+        id === FIRMS_FIRE_ICON_IDS.none
+      ) {
+        return ensureFirmsFireImages(map).catch(() => undefined);
+      }
+      return undefined;
+    });
+  } catch {
+    /* 구버전 MapLibre — ensure* 를 style.load·effect 에서 그대로 부른다 */
+  }
+}
+
 function applyBasemapAtmosphere(
   map: BasemapMapLike,
   mode: BasemapMode,
@@ -650,6 +702,8 @@ export interface MapGlobeViewProps {
   showStrategicNuclearSites?: boolean;
   /** 미·중·러 3대 핵잠 — 공식 공개 확인 기록만 72시간 노출(가짜 위치 0건) */
   showNuclearSubWatch?: boolean;
+  /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
+  showCrinkBases?: boolean;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -826,10 +880,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       : INTEL_VECTOR_STYLE_URL;
   const basemapMode = parseBasemapMode(props.basemapMode ?? DEFAULT_BASEMAP_MODE);
   const ultraLite = Boolean(props.ultraLite);
+  /** 함선 작전반경 / 사거리 오버레이 — 단일 활성, 기본 꺼짐. 64각 polygon 하나라 저사양에서도 가볍다. */
+  const carrierRangeActive = useSyncExternalStore<CarrierRangeOverlay | null>(
+    subscribeCarrierRangeOverlay,
+    getCarrierRangeOverlay,
+    () => null,
+  );
+  const carrierRangeFc = useMemo(
+    () => (carrierRangeActive ? carrierRangeFeatureCollection(carrierRangeActive) : null),
+    [carrierRangeActive],
+  );
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
   const showNuclearSubWatch = props.showNuclearSubWatch === true;
+  const showCrinkBases = props.showCrinkBases === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -1554,6 +1619,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }
     // 지상 전력 시설 3D 블록 — 클릭 픽킹 대상(getLayer 가드로 저줌에선 비용 0)
     if (!base.includes(GROUND_FACILITY_LAYER_ID)) base.push(GROUND_FACILITY_LAYER_ID);
+    // CRINK 공개 핵심 기지 — 돌출 블록·점·투명 hit 원 모두 클릭 대상(getLayer 가드로 꺼진 레이어는 비용 0)
+    for (const crinkLayerId of [
+      CRINK_BASE_EXTRUSION_LAYER_ID,
+      CRINK_BASE_OUTLINE_LAYER_ID,
+      CRINK_BASE_DOT_LAYER_ID,
+      CRINK_BASE_HIT_LAYER_ID,
+    ]) {
+      if (!base.includes(crinkLayerId)) base.push(crinkLayerId);
+    }
     return base;
   }, [props.interactiveLayerIds, showIslandChains]);
 
@@ -3072,6 +3146,22 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     [mapLoaded],
   );
 
+  /**
+   * style.json 이 막 들어온 순간 — 아이콘 누락 해결기를 가장 먼저 걸고
+   * 불꽃 아이콘을 미리 올려 둔다. 이후 styledata 가 반복돼도 한 번만 한다.
+   */
+  const styleIconsReadyRef = useRef(false);
+  const handleMapStyleData = useCallback(() => {
+    if (styleIconsReadyRef.current) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    styleIconsReadyRef.current = true;
+    applyBasemapIconAliases(map as unknown as BasemapMapLike);
+    installMissingStyleIconResolver(map as unknown as MissingStyleIconMap);
+    void ensureFirmsFireImages(map).catch(() => undefined);
+    void ensureStrikeFlameImage(map).catch(() => undefined);
+  }, []);
+
   const handleLoad = useCallback(() => {
     const map = mapRef.current?.getMap();
     if (!map) return;
@@ -3110,9 +3200,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             ...options,
             transformStyle: (prev, next) => {
               const mid = userTransform ? userTransform(prev, next) : next;
-              return injectGlobeProjection(
-                mid as unknown as Record<string, unknown>,
-              ) as typeof next;
+              // globe 투영 주입 + 없는 sprite 아이콘 이름(circle-11 → circle_11) 보정
+              return transformBasemapStyle(prev, mid as unknown as Record<string, unknown>) as typeof next;
             },
           });
         }) as typeof map.setStyle;
@@ -3120,6 +3209,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         /* setStyle wrap unsupported */
       }
     }
+
+    // 스타일 로드 전에 이미 지도가 아이콘을 찾아도 경고 없이 그 자리에서 올린다
+    applyBasemapIconAliases(m);
+    installMissingStyleIconResolver(map as unknown as MissingStyleIconMap);
+    void ensureFirmsFireImages(map).catch(() => undefined);
+    void ensureStrikeFlameImage(map).catch(() => undefined);
 
     methods.applyControls();
     publishZoom(map.getZoom(), true);
@@ -3584,7 +3679,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       originalEvent?: { target?: unknown };
       features?: {
         layer?: { id?: string };
-        properties?: { index?: number; id?: unknown; facilityId?: unknown };
+        properties?: { index?: number; id?: unknown; facilityId?: unknown; baseId?: unknown };
       }[];
     }) => {
       /**
@@ -3634,6 +3729,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onLiveuaStrikeClick?.(liveuaStrikesData[near.index]!);
           return;
         }
+      }
+
+      // CRINK 공개 핵심 기지 — 3D 블록이나 저줌 점을 누르면 「7일 OSINT 보고서」 모달을 연다.
+      const crinkBaseHit = features.find((f) => {
+        const id = f.layer?.id;
+        return (
+          id === CRINK_BASE_EXTRUSION_LAYER_ID ||
+          id === CRINK_BASE_OUTLINE_LAYER_ID ||
+          id === CRINK_BASE_DOT_LAYER_ID ||
+          id === CRINK_BASE_HIT_LAYER_ID
+        );
+      });
+      if (crinkBaseHit) {
+        const baseId = String(crinkBaseHit.properties?.baseId ?? "");
+        if (baseId && openCrinkOsintReport({ kind: "base", id: baseId })) return;
       }
 
       // 지상 전력 시설 3D 블록 — 클릭하면 그 시설을 선택한다(배선 하이라이트 + 근거 카드).
@@ -4086,6 +4196,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const onStyle = () => {
       // OpenFreeMap Liberty 등 projection 미포함 스타일은 Mercator로 리셋됨 → 지구본 재적용
       const m = map as unknown as BasemapMapLike;
+      applyBasemapIconAliases(m);
       applyBasemapGlobeProjection(m);
       applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
@@ -4389,6 +4500,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       <Map
         ref={mapRef}
         mapStyle={mapStyleUrl}
+        /**
+         * 초기 style.json 이 커밋되기 전에 한 번 지난다 — 지구본 투영 주입과
+         * OpenFreeMap Dark 의 없는 sprite 이름(circle-11 → circle_11) 보정을 여기서 건다.
+         * setStyle 로 바꿀 때는 handleLoad 의 setStyle 래퍼가 같은 변환을 건다.
+         */
+        transformStyle={(prev, next) =>
+          transformBasemapStyle(prev, next as unknown as Record<string, unknown>) as typeof next
+        }
+        /** style.json 이 막 들어온 순간 — 아이콘 누락 해결기를 가장 먼저 건다 */
+        onStyleData={handleMapStyleData}
         initialViewState={{
           longitude: initialCamera.longitude,
           latitude: initialCamera.latitude,
@@ -5721,6 +5842,34 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           </Source>
         ) : null}
 
+        {carrierRangeFc ? (
+          <Source
+            id="carrier-range-source"
+            type="geojson"
+            data={carrierRangeFc as unknown as GeoJSON.FeatureCollection}
+          >
+            <Layer
+              id="carrier-range-fill"
+              type="fill"
+              filter={["==", ["get", "part"], "fill"]}
+              paint={{
+                "fill-color": ["get", "color"],
+                "fill-opacity": 0.1,
+              }}
+            />
+            <Layer
+              id="carrier-range-line"
+              type="line"
+              filter={["==", ["get", "part"], "line"]}
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": 1.8,
+                "line-opacity": 0.85,
+              }}
+            />
+          </Source>
+        ) : null}
+
         {showIslandChains ? (
           <>
             {/* 상시 표시 — 체크박스만 켜도 전체 선이 은은하게 보인다 */}
@@ -6113,6 +6262,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             </Source>
           ) : null,
         )}
+
+        {/* CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 그 아래·라이트 모드에서는 점 */}
+        <CrinkBasesLayers active={showCrinkBases} lite={ultraLite} />
 
         {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
         <GroundInfraLayers

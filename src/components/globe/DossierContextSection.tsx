@@ -5,12 +5,13 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import { CLAIM_ACTOR_BASIS_LABEL, type ClaimActor } from "@/lib/dossierClaims";
 import { buildRelatedDocs, buildRelatedEvents } from "@/lib/dossierContext";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { DefenseCompanyLinks } from "@/components/globe/DefenseCompanyLinks";
 import { useTr } from "@/hooks/useTr";
 
 /**
  * 사건 파일 아래에 붙는 심층 맥락 3종.
  *
- *  - 당사자 의중·동향: 쟁점 표와 같은 호출(`/api/dossier-claims`)이 만든 actors를 그대로 받는다.
+ *  - 당사자 의중·동향: 쟁점 표와 같은 규칙 대조(LLM 호출 없음)가 만든 actors를 그대로 받는다.
  *    왜 지금 움직였는지, 다음에 어디를 노리는지, 그 문장이 무엇에 기대는지(basis)를 함께 적는다.
  *  - 연관 사건: 대시보드가 들고 있는 다른 사건 중 같은 전선·해역·지명·당사자이거나 7일 안에 붙은 것.
  *    누르면 그 사건의 사건 파일로 넘어간다(onSelect).
@@ -164,6 +165,9 @@ function RelatedDocsBlock({ docs, en }: { docs: ReturnType<typeof buildRelatedDo
               <p className="mt-0.5 text-micro leading-snug" style={{ color: FAINT }}>
                 {doc.original}
               </p>
+            ) : null}
+            {doc.companyLinks && doc.companyLinks.length > 0 ? (
+              <DefenseCompanyLinks links={doc.companyLinks} en={en} tone="paper" showHeading />
             ) : null}
             <p className="mt-0.5 text-micro leading-relaxed" style={{ color: BODY }}>
               {doc.why[lang]}

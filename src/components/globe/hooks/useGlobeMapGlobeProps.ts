@@ -236,6 +236,8 @@ export interface UseGlobeMapGlobePropsParams {
   showStrategicNuclearSites?: boolean;
   /** 미·중·러 3대 핵잠 — 공식 공개 확인 기록만 72시간 노출 */
   showNuclearSubWatch?: boolean;
+  /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
+  showCrinkBases?: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -337,6 +339,7 @@ export function buildGlobeMapProps(
     showStrikeFlash,
     showStrategicNuclearSites = false,
     showNuclearSubWatch = false,
+    showCrinkBases = false,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -384,6 +387,7 @@ export function buildGlobeMapProps(
     showStrikeFlash,
     showStrategicNuclearSites,
     showNuclearSubWatch,
+    showCrinkBases,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,
     missileRangeFc: missileRangeFc,

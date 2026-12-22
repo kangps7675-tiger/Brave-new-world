@@ -67,6 +67,7 @@ import {
 } from "@/lib/infraClickSounds";
 import type { AudioEventId } from "@/data/audioManifest";
 import type { SwingBlocCountry } from "@/data/swingBlocs";
+import { openCarrierDossier } from "@/lib/carrierDossierStore";
 
 /**
  * Everything `createDashboardHtmlOverlayElement` needs from the owning
@@ -193,6 +194,7 @@ export function createDashboardHtmlOverlayElement(
       {
         onHover: deps.setHoveredCarrier,
         onClick: deps.handleCarrierSelect,
+        onOpenDossier: (carrier) => openCarrierDossier(carrier),
       },
       {
         labelOffsetY: deps.usCarrierLabelOffsets.get(item.id) ?? 0,

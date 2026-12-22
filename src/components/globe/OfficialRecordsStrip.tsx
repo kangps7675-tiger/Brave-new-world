@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import { useOfficialRecords } from "@/hooks/useOfficialRecords";
 import { OfficialRecordA4Modal, resolveAgencyDirectBadge } from "@/components/globe/OfficialRecordA4Modal";
 import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
+import { DefenseCompanyLinks } from "@/components/globe/DefenseCompanyLinks";
 import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
 import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { defenseLinksForOfficialRecord } from "@/lib/defenseCompanyLinks";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
 // 터미널 수신함(흑요석) 팔레트 — 종이색은 A4 공식 원문 창 안에만 남긴다
@@ -63,43 +65,49 @@ export function OfficialRecordsStrip({ en }: { en: boolean }) {
           const direct = NEW_OFFICIAL_SOURCE_IDS.has(record.sourceId)
             ? resolveAgencyDirectBadge({ sourceId: record.sourceId, source: record.source, agency: record.agency })
             : null;
+          const companyLinks = defenseLinksForOfficialRecord(record);
           return (
-            <button
-              key={record.id}
-              type="button"
-              onClick={() => setOpenIndex(i)}
-              className="rounded-[2px] border px-2 py-1.5 text-left transition-colors hover:border-cv-amber/45"
-              style={{ borderColor: RULE, background: WELL, color: INK }}
-              title={en ? "Open the A4 official record" : "A4 공식 원문으로 열기"}
-              data-official-record-strip-item
-            >
-              <PrimaryRecordBadge
-                en={en}
-                issuer={record.agency}
-                tone="dark"
-                size="sm"
-                authority={classifyPrimaryRecordUrl(record.sourceUrl)?.authority}
-                className="mb-1"
-              />
-              <span className="flex flex-wrap items-center gap-1.5 font-mono text-micro leading-none" style={{ color: FAINT }}>
-                <span className="border px-1 font-bold" style={{ borderColor: "rgba(245,158,11,0.5)", color: AMBER }}>
-                  A4
-                </span>
-                {record.bisExportControl?.matched ? (
-                  <BisExportControlBadge signal={record.bisExportControl} en={en} />
-                ) : null}
-                {direct ? (
-                  <span className="border px-1 font-bold" style={{ borderColor: direct.ink, color: direct.ink }} data-strip-direct={direct.kind}>
-                    {en ? direct.en : direct.ko}
+            <div key={record.id} data-official-record-strip-item className="rounded-[2px] border" style={{ borderColor: RULE, background: WELL }}>
+              <button
+                type="button"
+                onClick={() => setOpenIndex(i)}
+                className="w-full rounded-[2px] px-2 py-1.5 text-left transition-colors hover:border-cv-amber/45"
+                style={{ color: INK }}
+                title={en ? "Open the A4 official record" : "A4 공식 원문으로 열기"}
+              >
+                <PrimaryRecordBadge
+                  en={en}
+                  issuer={record.agency}
+                  tone="dark"
+                  size="sm"
+                  authority={classifyPrimaryRecordUrl(record.sourceUrl)?.authority}
+                  className="mb-1"
+                />
+                <span className="flex flex-wrap items-center gap-1.5 font-mono text-micro leading-none" style={{ color: FAINT }}>
+                  <span className="border px-1 font-bold" style={{ borderColor: "rgba(245,158,11,0.5)", color: AMBER }}>
+                    A4
                   </span>
-                ) : null}
-                <span className="min-w-0 truncate" style={{ color: MUTED }}>
-                  {record.source}
+                  {record.bisExportControl?.matched ? (
+                    <BisExportControlBadge signal={record.bisExportControl} en={en} />
+                  ) : null}
+                  {direct ? (
+                    <span className="border px-1 font-bold" style={{ borderColor: direct.ink, color: direct.ink }} data-strip-direct={direct.kind}>
+                      {en ? direct.en : direct.ko}
+                    </span>
+                  ) : null}
+                  <span className="min-w-0 truncate" style={{ color: MUTED }}>
+                    {record.source}
+                  </span>
+                  <span className="ml-auto shrink-0 tabular-nums">{record.publishedAt.slice(5, 10)}</span>
                 </span>
-                <span className="ml-auto shrink-0 tabular-nums">{record.publishedAt.slice(5, 10)}</span>
-              </span>
-              <span className="mt-1 line-clamp-2 block text-meta font-semibold leading-snug" style={{ color: INK }}>{record.title}</span>
-            </button>
+                <span className="mt-1 line-clamp-2 block text-meta font-semibold leading-snug" style={{ color: INK }}>{record.title}</span>
+              </button>
+              {companyLinks.length > 0 ? (
+                <div className="px-2 pb-1.5">
+                  <DefenseCompanyLinks links={companyLinks} en={en} tone="dark" />
+                </div>
+              ) : null}
+            </div>
           );
         })}
       </div>

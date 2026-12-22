@@ -7,6 +7,8 @@ import { secItemLabel } from "@/lib/secFilings";
 import type { DscaFmsItem, DscaFmsFeedPayload, DscaNoticeKind } from "@/lib/dscaFms";
 import { formatUsdCompact } from "@/lib/dscaFms";
 import { dscaFmsToOfficialRecord, secFilingToOfficialRecord } from "@/lib/filingA4";
+import { DefenseCompanyLinks } from "@/components/globe/DefenseCompanyLinks";
+import { defenseLinksForDscaItem } from "@/lib/defenseCompanyLinks";
 import { openFilingA4 } from "@/lib/filingA4Store";
 import {
   DESK_HAIRLINE,
@@ -351,6 +353,7 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
         ? "Arms sales notice"
         : "무기수출 공고");
   const value = formatUsdCompact(item.valueUsd);
+  const companyLinks = defenseLinksForDscaItem(item);
 
   return (
     <li data-dsca-document={item.documentNumber} data-dsca-kind={item.kind}>
@@ -416,6 +419,11 @@ function DscaFmsRow({ item, en }: { item: DscaFmsItem; en: boolean }) {
           {en ? "A4 source ↗" : "A4 원문 ↗"}
         </span>
       </button>
+      {companyLinks.length > 0 ? (
+        <div className="px-2.5 pb-1.5 pl-[1.35rem]">
+          <DefenseCompanyLinks links={companyLinks} en={en} tone="dark" />
+        </div>
+      ) : null}
     </li>
   );
 }

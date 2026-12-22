@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { gdeltPoints, militaryExercises, navareaFeatures, officialDocFeed } from "@/db/schema";
 import { US_CARRIERS_SEED } from "@/data/usCarriers";
+import { FOREIGN_CARRIERS_SEED } from "@/data/foreignCarriers";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { apiStubResponse } from "@/lib/apiStub";
 import { localizeNavalTitles, localizeQuoteSummaries } from "@/lib/activityLocalization";
@@ -388,6 +389,32 @@ export async function GET(request: Request) {
   } catch {
     available.carriers = false;
   }
+
+  /*
+   * 주요국 항모·키로프급 기함 — 모항 기준 정적 시드.
+   * 미 항모 스냅샷(D1/USNI)과 무관하게 항상 싣는다. 좌표는 실시간 추적이 아니라
+   * 공개 발표·모항 기준이며, 각 항목의 `asOf`와 출처 URL을 그대로 내려 준다.
+   */
+  carriers = [
+    ...carriers,
+    ...FOREIGN_CARRIERS_SEED.map((carrier) => {
+      const foreign = carrier.foreign;
+      return {
+        id: carrier.id,
+        name: carrier.name,
+        hull: carrier.hull,
+        lat: carrier.lat,
+        lng: carrier.lng,
+        status: carrier.status,
+        location: carrier.location,
+        asOf: carrier.asOf ?? foreign.asOf,
+        evidenceUrl: carrier.evidenceUrl ?? foreign.evidenceUrl,
+        country: foreign.country,
+        statusLabelKo: foreign.statusLabelKo,
+        statusLabelEn: foreign.statusLabelEn,
+      };
+    }),
+  ];
 
   try {
     const db = await getDb();
