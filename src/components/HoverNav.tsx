@@ -17,7 +17,16 @@ import type {
   ChromeSearchNewsHit,
   ChromeSearchPlaceHit,
 } from "@/lib/chromeSearch";
-import { UnifiedSearchResults } from "@/components/search/UnifiedSearchResults";
+import {
+  UnifiedSearchResults,
+  type UnifiedSearchHandle,
+} from "@/components/search/UnifiedSearchResults";
+import {
+  COMMAND_PALETTE_ACTIONS,
+  searchCommandPaletteActions,
+  type CommandPaletteActionDef,
+  type CommandPaletteActionId,
+} from "@/lib/commandPaletteActions";
 import { useUnifiedSearchExtras } from "@/hooks/useUnifiedSearchExtras";
 import {
   createDocSearchIndex,
@@ -79,6 +88,11 @@ type HoverNavProps = {
   /** UI 문구 언어 (이벤트 메뉴 등) */
   labelLanguage?: LabelLanguage;
   /**
+   * ⌘K 자연어 커맨드 팔레트 — 실제 핸들러가 있는 액션만 넘긴다(더미 액션 0건).
+   * 핸들러가 없는 액션은 목록·검색 결과에 절대 나오지 않는다.
+   */
+  paletteActionHandlers?: Partial<Record<CommandPaletteActionId, () => void>>;
+  /**
    * legacy: 호버로 메뉴를 열던 옵션. 항상 클릭(토글 버튼)만 사용 — hoverReveal은 무시.
    * @deprecated
    */
@@ -117,18 +131,42 @@ export function HoverNav({
   onAskLayersOpen,
   askLayersLabel,
   labelLanguage = "ko",
+  paletteActionHandlers,
   hoverReveal: _hoverReveal = false,
 }: HoverNavProps) {
   void _hoverReveal;
   const [navOpen, setNavOpen] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [activeDescendant, setActiveDescendant] = useState<string | null>(null);
+  const [isMac, setIsMac] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<UnifiedSearchHandle>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const isEconomy = viewerMode === "economy";
   const light = useBasemapTone() === "light";
   const chrome = getViewerChrome(viewerMode);
   const navGroups = useMemo(() => getNavMenuGroups(viewerMode), [viewerMode]);
+
+  useEffect(() => {
+    const platform = `${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`;
+    setIsMac(/mac|iphone|ipad|ipod/i.test(platform));
+  }, []);
+
+  /**
+   * 현재 검색어에 맞는 빠른 실행 액션. 핸들러가 실제로 있는 액션만 넣는다.
+   * 라이트 모드는 compact에서 핸들러가 일찍 돌아가므로(no-op) 아예 내보내지 않는다.
+   */
+  const paletteActions = useMemo<CommandPaletteActionDef[]>(() => {
+    const availableIds: CommandPaletteActionId[] = [];
+    for (const def of COMMAND_PALETTE_ACTIONS) {
+      if (typeof paletteActionHandlers?.[def.id] !== "function") continue;
+      if (def.id === "toggle-lite" && compact) continue;
+      availableIds.push(def.id);
+    }
+    return searchCommandPaletteActions(query, { availableIds });
+  }, [query, paletteActionHandlers, compact]);
 
   /**
    * 통합 검색의 두 갈래 — 공식 자료·예측 시장. 검색어가 있을 때만 받아 온다.
@@ -169,6 +207,7 @@ export function HoverNav({
       const isSlash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing;
       if (!isChord && !isSlash) return;
       event.preventDefault();
+      setPaletteOpen(true);
       input.focus();
       input.select();
     }
@@ -181,11 +220,30 @@ export function HoverNav({
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
         setNavOpen(false);
         setOpenKey(null);
+        setPaletteOpen(false);
+        setActiveDescendant(null);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  function closePalette() {
+    setPaletteOpen(false);
+    setActiveDescendant(null);
+  }
+
+  /** 빠른 실행 액션 하나를 골랐을 때 — 검색창은 닫고 실제 핸들러를 부른다 */
+  function handlePaletteActionPick(action: CommandPaletteActionDef) {
+    const run = paletteActionHandlers?.[action.id];
+    if (!run) return;
+    closePalette();
+    onQueryChange("");
+    setNavOpen(false);
+    setOpenKey(null);
+    searchInputRef.current?.blur();
+    run();
+  }
 
   function handleSelect(
     group: NavMenuGroup,
@@ -199,9 +257,11 @@ export function HoverNav({
 
   function handleSearchPick(hit: ChromeSearchHit) {
     onSearchSelect(hit);
+    closePalette();
     onQueryChange("");
     setNavOpen(false);
     setOpenKey(null);
+    searchInputRef.current?.blur();
   }
 
   /** 통합 검색에서 한 줄을 골랐을 때 — 갈래마다 가는 곳이 다르다 */
@@ -219,9 +279,11 @@ export function HoverNav({
     } else {
       onOpenMarket?.(row.hit.market);
     }
+    closePalette();
     onQueryChange("");
     setNavOpen(false);
     setOpenKey(null);
+    searchInputRef.current?.blur();
   }
 
   const borderTone = light
@@ -397,12 +459,40 @@ export function HoverNav({
             <input
               ref={searchInputRef}
               value={query}
+              role="combobox"
+              aria-expanded={paletteOpen}
+              aria-controls="unified-search-listbox"
+              aria-autocomplete="list"
+              aria-activedescendant={paletteOpen && activeDescendant ? activeDescendant : undefined}
+              aria-label={labelLanguage === "en" ? "Search and quick actions" : "검색 및 빠른 실행"}
+              onFocus={() => setPaletteOpen(true)}
               onChange={(event) => {
                 const next = event.target.value;
+                setPaletteOpen(true);
                 onQueryChange(next);
                 if (next.trim()) {
                   setNavOpen(false);
                   setOpenKey(null);
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Escape") {
+                  if (!paletteOpen) return;
+                  event.preventDefault();
+                  closePalette();
+                  onQueryChange("");
+                  searchInputRef.current?.blur();
+                  return;
+                }
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  if (!paletteOpen) setPaletteOpen(true);
+                  event.preventDefault();
+                  resultsRef.current?.moveActive(event.key === "ArrowDown" ? 1 : -1);
+                  return;
+                }
+                if (event.key === "Enter" && paletteOpen) {
+                  if (resultsRef.current?.runActive()) event.preventDefault();
                 }
               }}
               placeholder={
@@ -438,6 +528,29 @@ export function HoverNav({
                 ✕
               </button>
             ) : null}
+            <button
+              type="button"
+              data-search-kbd-trigger
+              onClick={() => {
+                setPaletteOpen(true);
+                searchInputRef.current?.focus();
+              }}
+              aria-label={labelLanguage === "en" ? "Open command palette" : "커맨드 팔레트 열기"}
+              title={labelLanguage === "en" ? "Quick actions (⌘K / Ctrl+K)" : "빠른 실행 (⌘K / Ctrl+K)"}
+              className={`${compact ? "hidden" : "hidden shrink-0 sm:inline-flex"} items-center gap-1 border px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.08em] transition ${
+                isEconomy ? "rounded-lg" : "rounded-[2px]"
+              } ${
+                light
+                  ? "border-slate-400/40 text-slate-500 hover:border-slate-500/60 hover:text-slate-800"
+                  : isEconomy
+                    ? "border-emerald-200/20 text-emerald-100/50 hover:border-emerald-300/40 hover:text-emerald-50"
+                    : "border-cv-termLine text-cv-termMuted hover:border-cv-amber/50 hover:text-cv-amberText"
+              }`}
+            >
+              <kbd data-search-kbd-badge className="font-mono">
+                {isMac ? "⌘K" : "Ctrl+K"}
+              </kbd>
+            </button>
             {SHOW_TOP_BAR_ASK_BUTTON && onAskLayersOpen ? (
               <button
                 type="button"
@@ -481,8 +594,10 @@ export function HoverNav({
             )}
           </div>
 
-          {query.trim() ? (
+          {(paletteOpen || query.trim()) &&
+          (query.trim().length > 0 || paletteActions.length > 0) ? (
             <UnifiedSearchResults
+              ref={resultsRef}
               query={query}
               en={labelLanguage === "en"}
               tone={light ? "light" : "dark"}
@@ -491,12 +606,16 @@ export function HoverNav({
               keywordSuggestions={keywordSuggestions}
               docsLoading={extras.docsLoading}
               marketsLoading={extras.marketsLoading}
+              actions={paletteActions}
               onKeyword={onKeywordSelect}
+              onPickAction={handlePaletteActionPick}
+              onActiveIdChange={setActiveDescendant}
               onAskLayers={
                 onAskLayersOpen
                   ? () => {
                       onAskLayersOpen();
                       onQueryChange("");
+                      closePalette();
                       setNavOpen(false);
                     }
                   : undefined

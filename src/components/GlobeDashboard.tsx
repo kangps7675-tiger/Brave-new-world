@@ -194,7 +194,7 @@ import { StackItemParchment } from "@/components/globe/StackItemParchment";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
-import { findUkmtoIncidentForDeskItemId } from "@/lib/liveDesk/ukmtoDesk";
+import { findUkmtoIncidentForDeskItemId, sortUkmtoForDesk } from "@/lib/liveDesk/ukmtoDesk";
 import { breakingFeedEntriesFromStackItems } from "@/lib/news/breakingFeed";
 import { FirstSignalHero } from "@/components/globe/FirstSignalHero";
 import { initialDeskInboxOpen, isDirectEntrySearch, showGlobeFirstSignalHero, showMobileFirstSignalHero } from "@/lib/firstScreenLayout";
@@ -6168,7 +6168,7 @@ export function GlobeDashboard({
 
   function openIntelSheet(options?: {
     theater?: IntelTheaterFilter;
-    tab?: "news" | "video" | "telegram" | "viina";
+    tab?: "news" | "video" | "telegram" | "viina" | "corporate";
     economyTab?: "news" | "video" | "markets" | "majors" | "shipping-choke" | "aviation";
     lat?: number;
     lng?: number;
@@ -7577,6 +7577,31 @@ export function GlobeDashboard({
       setDeskInboxOpen(true);
     }
   });
+  /** ⌘K 커맨드 팔레트 — 시그널 데스크는 토글이 아니라 «열기»만 한다(이미 열려 있어도 그대로) */
+  const onOpenSignalDeskStable = useStableCallback(() => {
+    setStackParchmentId(null);
+    setFrontParchmentIndex(null);
+    setPinnedDeskItem(null);
+    deskInboxDismissedRef.current = false;
+    setDeskInboxOpen(true);
+  });
+  /** ⌘K 커맨드 팔레트 — 지형 ↔ 인텔 지도 전환 */
+  const onToggleBasemapStable = useStableCallback(() => {
+    handleBasemapModeChange(basemapMode === "terrain" ? "intel" : "terrain");
+  });
+  /** ⌘K 커맨드 팔레트 — 한국어 ↔ English 전환 */
+  const onToggleLanguageStable = useStableCallback(() => {
+    setLabelLanguage(labelLanguage === "en" ? "ko" : "en");
+  });
+  /** ⌘K 커맨드 팔레트 — 하단 속보 피드 확장 창 [기업] 탭(핵심 23개사) */
+  const onOpenCorporateNewsStable = useStableCallback(() => {
+    openIntelSheet({ tab: "corporate" });
+  });
+  /** ⌘K 커맨드 팔레트 — 최신 유효 UKMTO 피격 공문 A4 (최신순, 없으면 버튼 자체가 안 뜬다) */
+  const latestUkmtoIncident = useMemo(() => sortUkmtoForDesk(ukmtoIncidents)[0] ?? null, [ukmtoIncidents]);
+  const onOpenLatestUkmtoA4Stable = useStableCallback(() => {
+    if (latestUkmtoIncident) openUkmtoAlertA4(latestUkmtoIncident);
+  });
   const onToggleMacroBriefingStable = useStableCallback(() => {
     if (macroBriefingOpen) {
       setMacroBriefingOpen(false);
@@ -7840,6 +7865,11 @@ export function GlobeDashboard({
         onToggleMacroBriefing={onToggleMacroBriefingStable}
         ultraLite={ultraLite}
         onUltraLiteToggle={handleUltraLiteToggle}
+        onOpenUkmtoAlertA4={latestUkmtoIncident ? onOpenLatestUkmtoA4Stable : undefined}
+        onToggleBasemap={onToggleBasemapStable}
+        onToggleLanguage={onToggleLanguageStable}
+        onOpenCorporateNews={onOpenCorporateNewsStable}
+        onOpenSignalDesk={onOpenSignalDeskStable}
       />
       ) : null}
 

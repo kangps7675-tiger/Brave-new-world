@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LAB_UI } from "@/lib/labFlag";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { ESPIONAGE_OPEN_EVENT, type EspionageOpenTarget } from "@/lib/espionageOpen";
 import { LEAD_TIME_RECORD_OPEN_EVENT } from "@/lib/leadTimeRecordOpen";
 import { HoverNav } from "@/components/HoverNav";
@@ -23,6 +23,7 @@ import { EspionageModal } from "@/components/globe/espionage/EspionageModal";
 import type { NavSelection } from "@/data/navRegions";
 import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
 import type { SearchDoc } from "@/lib/unifiedSearch";
+import type { CommandPaletteActionId } from "@/lib/commandPaletteActions";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { dockBadgeHint, leadershipDockBadge } from "@/lib/leadership/dockBadge";
 import type { EntryGate } from "@/components/globe/types";
@@ -167,6 +168,16 @@ export interface DashboardTopChromeProps {
    * 없으면 검색어·신호 칩으로 고르거나 아카이브 기본 3건을 보여 준다.
    */
   warHistoryContext?: string | null;
+  /** ⌘K 커맨드 팔레트 — 최신 유효 UKMTO 피격 공문 A4 (없으면 undefined=미노출) */
+  onOpenUkmtoAlertA4?: () => void;
+  /** ⌘K 커맨드 팔레트 — 지형 ↔ 인텔 지도 전환 */
+  onToggleBasemap?: () => void;
+  /** ⌘K 커맨드 팔레트 — 한국어 ↔ English 전환 */
+  onToggleLanguage?: () => void;
+  /** ⌘K 커맨드 팔레트 — 하단 속보 피드 확장 창 [기업] 탭 */
+  onOpenCorporateNews?: () => void;
+  /** ⌘K 커맨드 팔레트 — 시그널 데스크 열기 */
+  onOpenSignalDesk?: () => void;
 }
 
 /**
@@ -247,6 +258,11 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
   ultraLite = false,
   onUltraLiteToggle,
   warHistoryContext = null,
+  onOpenUkmtoAlertA4,
+  onToggleBasemap,
+  onToggleLanguage,
+  onOpenCorporateNews,
+  onOpenSignalDesk,
 }: DashboardTopChromeProps) {
   /**
    * 예측시장 칸 깜빡임 — 시장 관련 Flash가 뜨면 왼쪽 독 「예측시장」이 잠깐 깜빡인다.
@@ -281,6 +297,33 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
     window.addEventListener(ESPIONAGE_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(ESPIONAGE_OPEN_EVENT, onOpen);
   }, []);
+  /**
+   * ⌘K 자연어 커맨드 팔레트에 넘기는 실제 핸들러.
+   * 핸들러가 없는 칸은 아예 넣지 않아 팔레트에 가짜 액션이 뜨지 않는다.
+   */
+  const paletteActionHandlers = useMemo(() => {
+    const handlers: Partial<Record<CommandPaletteActionId, () => void>> = {};
+    if (onOpenUkmtoAlertA4) handlers["ukmto-a4"] = onOpenUkmtoAlertA4;
+    if (onToggleBasemap) handlers["toggle-basemap"] = onToggleBasemap;
+    if (onUltraLiteToggle && !isCompactUi) handlers["toggle-lite"] = () => onUltraLiteToggle(!ultraLite);
+    if (onToggleLanguage) handlers["toggle-language"] = onToggleLanguage;
+    if (onOpenLeadership) handlers["open-leadership"] = onOpenLeadership;
+    if (onOpenPredictionMarket) handlers["open-prediction-market"] = onOpenPredictionMarket;
+    if (onOpenCorporateNews) handlers["open-corporate-news"] = onOpenCorporateNews;
+    if (onOpenSignalDesk) handlers["open-signal-desk"] = onOpenSignalDesk;
+    return handlers;
+  }, [
+    onOpenUkmtoAlertA4,
+    onToggleBasemap,
+    onUltraLiteToggle,
+    ultraLite,
+    isCompactUi,
+    onToggleLanguage,
+    onOpenLeadership,
+    onOpenPredictionMarket,
+    onOpenCorporateNews,
+    onOpenSignalDesk,
+  ]);
   if (intelSheetOpen) return null;
 
   const chromeVisible = entryGate === null && !showModePicker;
@@ -508,6 +551,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
         showDesktopToolsSlot={false}        onAskLayersOpen={() => setAskLayersOpen(true)}
         askLayersLabel={t("askLayersButton", labelLanguage)}
         labelLanguage={labelLanguage}
+        paletteActionHandlers={paletteActionHandlers}
         belowNav={belowNav}
         leadingSlot={
           LAB_UI ? (
