@@ -123,6 +123,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
     label: "FAS Nuclear Notebook · NTI · IAEA · 38 North · NNSA",
     url: "https://fas.org/initiative/fas-nuclear-notebook/",
   },
+  showNuclearSubWatch: {
+    label: "공식 발표만 — 국방부·해군·통합막료감부 (실시간 위치 아님)",
+    url: "https://www.navy.mil/",
+  },
   // 정적·공개
   showMilitaryBases: OSM,
   showRokMilitaryBases: OSM,

@@ -1,11 +1,14 @@
 /**
- * 잠수함 俯視(탑다운) 실루엣 — 매끈한 시가형 선체 · 세일 · 페어워터 플레인 · VLS · 함미 십자타.
+ * 잠수함 옆모습 실루엣 v2 — 오하이오·보레이급 날렵한 측면(OPTION B).
  *
- * 예전에는 8방위 옆모습(E/W 등) 아이콘을 방위마다 갈아 끼웠는데, 지도에서 배가
- * 회전할 때 형태가 튀고 28px에서 흑백 톱니로 보였다. 항모·위장선과 같이
- * **탑다운 헐 하나를 침로만큼 회전**시키는 쪽으로 바꾼다.
+ * 2026-12-22 강필성 님 확정. 예전 탑다운(통통한 헐 + 넓은 페어워터 플레인) 대신
+ * `render_sub_v2.py`의 `draw_predator_sub_side` 좌표를 그대로 정밀 벡터 SVG로 옮겼다.
+ * 코가 오른쪽(+X), 함수가 왼쪽이다. viewBox 100×26 (약 13:1 선체 비율).
  *
- * viewBox 64×64, 코 = 위(+Y). 지도에서는 icon-rotate(heading)가 방향을 맡는다.
+ * 3대 핵잠 국가 다크 팔레트:
+ *  - 미국(US): 스틸 블루  #1d3f5e fill / #4e83b3 stroke
+ *  - 중국(CN): 칠흑 블랙  #09090b fill / #64748b stroke
+ *  - 러시아(RU): 다크 버건디 #6b111c fill / #b53342 stroke
  */
 
 export type SubmarineIconSize = {
@@ -13,72 +16,120 @@ export type SubmarineIconSize = {
   height: number;
 };
 
-export const SUBMARINE_VIEWBOX = { width: 64, height: 64 } as const;
+export type SubmarineNation = "US" | "CN" | "RU";
+
+export type SubmarinePalette = {
+  fill: string;
+  stroke: string;
+  /** 세일·미사일 등·꼬리날개·펌프제트 — 선체보다 어두운 바탕 */
+  sailFill: string;
+  /** 트래틀백·수선 강조선 */
+  accent: string;
+};
+
+export const SUBMARINE_VIEWBOX = { width: 100, height: 26 } as const;
 
 export const SUBMARINE_REFERENCE = {
-  description: "SSN/SSBN cigar hull — sail, fairwater planes, VLS, cruciform stern",
-  sourceNote: "VerdictGlobe original paths (2026)",
-};
+  description: "Ohio / Borei-class side profile v2 — sleek 13:1 hull, swept sail, turtleback, tail fin, pump-jet",
+  sourceNote: "VerdictGlobe original paths (OPTION B · 2026-12-22 confirmed)",
+} as const;
 
-/** AIS 마커 — 28~38px 구간에서 쓰는 기본 크기 */
+/**
+ * AIS 잠수함 마커 기본 크기 — 가로세로 비율을 viewBox(100:26)와 맞춘다.
+ * 예전 34×34 정사각형과 달리 옆모습은 가로로 길다.
+ */
 export const SUBMARINE_MARKER_SIZE: SubmarineIconSize = {
-  width: 34,
-  height: 34,
+  width: 65,
+  height: 17,
 };
 
-export const SUBMARINE_HULL_FILL = "#1e293b";
-export const SUBMARINE_HULL_STROKE = "rgba(226,232,240,0.72)";
-export const SUBMARINE_SAIL_FILL = "#0f172a";
+/** 기존 AIS 잠수함 마커(국적 미상)의 중립 잉크 팔레트 — 예전 색 계열 유지 */
+export const SUBMARINE_DEFAULT_PALETTE: SubmarinePalette = {
+  fill: "#1e293b",
+  stroke: "rgba(226,232,240,0.78)",
+  sailFill: "#0f172a",
+  accent: "rgba(148,163,184,0.42)",
+};
+
+/** 3대 핵잠 국가 다크 팔레트 — 강필성 님 확정(2026-12-22) */
+export const SUBMARINE_NATION_PALETTES: Record<SubmarineNation, SubmarinePalette> = {
+  US: {
+    fill: "#1d3f5e",
+    stroke: "#4e83b3",
+    sailFill: "#0b1d2d",
+    accent: "rgba(148,184,220,0.46)",
+  },
+  CN: {
+    fill: "#09090b",
+    stroke: "#64748b",
+    sailFill: "#030304",
+    accent: "rgba(148,163,184,0.4)",
+  },
+  RU: {
+    fill: "#6b111c",
+    stroke: "#b53342",
+    sailFill: "#2c060b",
+    accent: "rgba(217,120,132,0.46)",
+  },
+};
+
+/* 하위 호환 색 상수 — AIS 쪽 코드가 직접 참조한다 */
+export const SUBMARINE_HULL_FILL = SUBMARINE_DEFAULT_PALETTE.fill;
+export const SUBMARINE_HULL_STROKE = SUBMARINE_DEFAULT_PALETTE.stroke;
+export const SUBMARINE_SAIL_FILL = SUBMARINE_DEFAULT_PALETTE.sailFill;
 export const SUBMARINE_DETAIL_FILL = "#334155";
 export const SUBMARINE_DETAIL_STROKE = "rgba(226,232,240,0.34)";
 
-/** 선체 — 매끈한 시가형. 함수 끝은 둥글게 닫힌다. */
+/**
+ * 선체 — 함수(왼쪽 x=2)에서 코(오른쪽 x=98.5)까지 매끈한 유선형.
+ * 위 모서리 y=13.6, 아래 모서리 y=21 → 두께 7.4, 길이 96.5 (약 13:1).
+ */
 const HULL =
-  "M32,5C36.4,7.4,38.9,13.6,39,23.6C39.1,32.4,38.6,41.6,36.9,47.8" +
-  "C35.3,53.6,33.7,56.8,32,59C30.3,56.8,28.7,53.6,27.1,47.8" +
-  "C25.4,41.6,24.9,32.4,25,23.6C25.1,13.6,27.6,7.4,32,5Z";
+  "M2,16.6" +
+  "C4.2,15.6,6.4,14.8,9.2,14.2" +
+  "C12.8,13.75,17.5,13.6,22,13.6" +
+  "L84,13.6" +
+  "C88,13.6,92,13.8,94.6,14.05" +
+  "C96.3,14.25,97.7,15.2,98.45,16.5" +
+  "C98.8,17.2,98.7,18,98.1,18.75" +
+  "C97.4,19.55,96,20.2,94.2,20.6" +
+  "C92.8,20.9,91,21,89,21" +
+  "L16,21" +
+  "C12.5,21,9.4,20.55,7,19.8" +
+  "C5.2,19.25,3.3,18.4,2,17.6" +
+  "C1.7,17.3,1.7,16.9,2,16.6Z";
 
-/** 세일(코닝타워) — 앞은 유선형, 뒤는 각진 페어링 */
+/** 후방 트래틀백(미사일 등) — 선체 위 가장자리 앞에 놓인 옅은 곡선 */
+const TURTLEBACK = "M28,13.3C36,12.95,52,12.95,60,13.3";
+
+/** 날렵한 세일 — 앞쪽은 앞으로 쓸어내린 곡선, 뒤쪽은 각지게 */
 const SAIL =
-  "M29.2,15.2C29.2,14.1,30.1,13.4,32,13.4C33.9,13.4,34.8,14.1,34.8,15.2" +
-  "L34.8,25.2C34.8,26.9,33.8,27.6,32,27.6C30.2,27.6,29.2,26.9,29.2,25.2Z";
+  "M63,13.6" +
+  "C63.6,11.6,64.2,9.4,64.7,8.2" +
+  "L73.2,8.2" +
+  "C74.1,10,75.3,11.9,76.4,13.6Z";
 
-/** 우현 페어워터 플레인 (좌현은 빌더가 미러) */
-const FAIRWATER_RIGHT =
-  "M37.4,22.9L44.1,23.1C44.7,23.1,44.9,23.5,44.9,24.1L44.9,25.4" +
-  "C44.9,26,44.7,26.4,44.1,26.4L37.4,26.6Z";
+/** 잠망경·마스트 가는 선 */
+const MAST = "M69.2,8.2L69.2,5.4";
 
-/** 함미 수평타 */
-const STERN_PLANE_RIGHT =
-  "M36.6,48.9L42.7,49.6C43.3,49.7,43.5,50.1,43.5,50.6L43.5,51.5" +
-  "C43.5,52,43.2,52.3,42.6,52.3L36.6,51.7Z";
+/** 함수 쪽 키 큰 꼬리날개 */
+const TAIL_FIN = "M4.5,15.8C5.4,13.6,6.4,11.4,7.2,9.8L10.5,9.8C11.5,11.2,12.5,12.7,13.5,14Z";
 
-/** 함미 수직타 (탑다운에서는 가는 띠) */
-const RUDDER = "M31.1,44.6L32.9,44.6L32.9,57.4L31.1,57.4Z";
+/** 펌프제트 추진기 덮개 */
+const PUMP_JET = "M1.2,15.6L3.2,15.6L3.2,18.8L1.2,18.8Z";
 
-/** 갑판 척추선 */
-const SPINE = "M32,8.4L32,56.4";
+/** 수선 강조선 — 선체 가운데 옅게 지나는 선 */
+const WATERLINE = "M12,17.3L92,17.3";
 
-/** VLS 미사일 해치 6기 — 세일 뒤 2열×3행 */
-const VLS_HATCHES: readonly string[] = [
-  "M29.5,29.2L31.1,29.2L31.1,30.6L29.5,30.6Z",
-  "M32.9,29.2L34.5,29.2L34.5,30.6L32.9,30.6Z",
-  "M29.5,32.0L31.1,32.0L31.1,33.4L29.5,33.4Z",
-  "M32.9,32.0L34.5,32.0L34.5,33.4L32.9,33.4Z",
-  "M29.5,34.8L31.1,34.8L31.1,36.2L29.5,36.2Z",
-  "M32.9,34.8L34.5,34.8L34.5,36.2L32.9,36.2Z",
-];
-
-/** 프로펠러 허브 */
-const PROP_HUB = "M32,56.1m-1.5,0a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0Z";
-
-export const SUBMARINE_TOP_DOWN = {
+export const SUBMARINE_SIDE_PROFILE = {
   hull: HULL,
-  spine: SPINE,
-  rudder: RUDDER,
+  turtleback: TURTLEBACK,
   sail: SAIL,
-  fairwaterRight: FAIRWATER_RIGHT,
-  sternPlaneRight: STERN_PLANE_RIGHT,
-  vlsHatches: VLS_HATCHES,
-  propHub: PROP_HUB,
+  mast: MAST,
+  tailFin: TAIL_FIN,
+  pumpJet: PUMP_JET,
+  waterline: WATERLINE,
 } as const;
+
+/** 예전 이름 별칭 — 옛 import가 남아 있어도 같은 측면 실루엣을 가리킨다 */
+export const SUBMARINE_TOP_DOWN = SUBMARINE_SIDE_PROFILE;

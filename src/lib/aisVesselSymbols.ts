@@ -49,7 +49,7 @@ import {
   disguisedVesselHullSvg,
   disguisedVesselMarkSvg,
 } from "@/lib/disguisedVesselIcon";
-import { submarineTopDownIconSvg } from "@/lib/submarineDeckIcon";
+import { submarineSideIconSvg } from "@/lib/submarineDeckIcon";
 import { surfaceCombatantTacticalIconSvg } from "@/lib/surfaceCombatantDeckIcon";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
 
@@ -206,7 +206,7 @@ export async function ensureAisSymbolImages(map: MapLike): Promise<void> {
   const subSize: SubmarineIconSize = SUBMARINE_MARKER_SIZE;
   add(
     AIS_SUBMARINE_ICON_ID,
-    submarineTopDownIconSvg(subSize, subSize.width),
+    submarineSideIconSvg(subSize, subSize.width),
     subSize.width,
     subSize.height,
   );

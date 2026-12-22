@@ -136,6 +136,11 @@ export type LayerPrefs = {
    */
   showStrategicNuclearSites: boolean;
   /**
+   * 미·중·러 3대 핵잠 — 공식 기항·해협 부상 통과가 공개 확인된 때만 72시간 노출.
+   * 평소엔 0개(가짜 위치 없음), 48~72시간 페이드아웃 후 자동 숨김.
+   */
+  showNuclearSubWatch: boolean;
+  /**
    * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
    * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
    * 레이어 서랍 「군사 · 안보」에서 켠다. (#502)
@@ -419,6 +424,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showNuclearSites: false,
   /** 전략 핵시설 — 기본 ON. 레이어 패널 군사·안보에서 끄고 켠다 */
   showStrategicNuclearSites: true,
+  /** 3대 핵잠 공개 확인 72h — 평소엔 0개라 첫 화면에 해가 없다 */
+  showNuclearSubWatch: true,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
   showNuclearStockpiles: false,
   showInternetExchanges: false,

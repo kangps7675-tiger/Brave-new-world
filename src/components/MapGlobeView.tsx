@@ -34,6 +34,8 @@ import {
   GroundInfraLayers,
 } from "@/components/globe/GroundInfraLayers";
 import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
+import { NuclearSubLayer } from "@/components/globe/NuclearSubLayer";
+import { NuclearSubStatusChip } from "@/components/globe/NuclearSubStatusChip";
 import {
   createStrategicNuclearMarkerElement,
   isDuplicateOfStrategicNuclearSite,
@@ -646,6 +648,8 @@ export interface MapGlobeViewProps {
   showStrikeFlash?: boolean;
   /** 군사 목적 전략 핵시설 — 검은 원·검은 별 마커 + 검은 3D 매스 + 배선 연동 */
   showStrategicNuclearSites?: boolean;
+  /** 미·중·러 3대 핵잠 — 공식 공개 확인 기록만 72시간 노출(가짜 위치 0건) */
+  showNuclearSubWatch?: boolean;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -825,6 +829,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
+  const showNuclearSubWatch = props.showNuclearSubWatch === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -6125,12 +6130,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {htmlMarkerNodes}
         {bearingHtmlMarkerNodes}
         {strategicNuclearMarkerNodes}
+        {showNuclearSubWatch && !ultraLite ? <NuclearSubLayer show lang={uiLang} ultraLite={ultraLite} /> : null}
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
       </Map>
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />
       ) : null}
+      <NuclearSubStatusChip show={showNuclearSubWatch} lang={uiLang} />
       {selectedGroundFacility && !ultraLite ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-28 flex justify-center px-3 md:inset-x-auto md:bottom-4 md:left-3 md:justify-start md:px-0">
           <GroundFacilityCard

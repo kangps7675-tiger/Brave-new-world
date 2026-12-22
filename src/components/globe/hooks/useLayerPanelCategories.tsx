@@ -310,6 +310,8 @@ export type UseLayerPanelCategoriesArgs = {
   setShowMissileSiloFields: (v: boolean) => void;
   showStrategicNuclearSites: boolean;
   setShowStrategicNuclearSites: (v: boolean) => void;
+  showNuclearSubWatch: boolean;
+  setShowNuclearSubWatch: (v: boolean) => void;
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
@@ -526,6 +528,8 @@ export function useLayerPanelCategories({
   showNuclearStockpiles,
   showStrategicNuclearSites,
   setShowStrategicNuclearSites,
+  showNuclearSubWatch,
+  setShowNuclearSubWatch,
   setShowResources,
   setShowNuclearSites,
   setShowNuclearStockpiles,
@@ -2183,6 +2187,17 @@ export function useLayerPanelCategories({
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {
+            id: "nuclear-sub-watch",
+            label: "3대 핵잠 (공개 확인 72h)",
+            detail: showNuclearSubWatch
+              ? "미·중·러 SSBN·SSGN·SSN · 공식 기항·통과만 72h 노출 · 실시간 위치 아님"
+              : "꺼짐 · 공식 공개 확인만 72시간 노출 (가짜 위치 없음)",
+            checked: layerPrefs.showNuclearSubWatch,
+            onChange: setShowNuclearSubWatch,
+            accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
             /** 국가별 탄두 수 — 사건이 아니라 배경 지표라 기본 OFF (#502) */
             id: "nuclear-stockpiles",
             label: "핵탄두 보유량",
@@ -2641,6 +2656,7 @@ export function useLayerPanelCategories({
     lpg(showMissileTestSites, false),
     lpg(showMissileSiloFields, false),
     lpg(showStrategicNuclearSites, false),
+    lpg(showNuclearSubWatch, false),
     lpg(visibleMissileSiloFields, []),
     lpg(showNuclearSites, false),
     lpg(showOilPipelines, false),

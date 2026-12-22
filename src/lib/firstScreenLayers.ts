@@ -170,6 +170,7 @@ export const FIRST_SCREEN_BREAKING_OFF: BooleanLayerKey[] = [
   "showMissileTestSites",
   "showMissileSiloFields",
   "showStrategicNuclearSites",
+  "showNuclearSubWatch",
   "showNuclearStockpiles",
   // 회랑·열도선·지경학 캠프 — 참조 오버레이 (축 허브·동맹 블록 면은 2026-12-17에 첫 화면으로 되돌렸다.
   // 지경학 캠프는 2026-12-18에 지웠다)
