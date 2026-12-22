@@ -151,53 +151,78 @@ describe("buildAisSymbolModel", () => {
     expect(f?.rotate).toBe(135);
   });
 
-  it("잠수함은 heading 레이어 — 탑다운 헐을 침로만큼 회전 (항모와 동일)", () => {
+  it("일반/국적 미상 AIS 잠수함(비-미중러 포함)은 지구본 symbol 마커에서 제외된다", () => {
     const m = buildAisSymbolModel(
-      [vessel({ category: "military", militaryKind: "submarine", courseOverGround: 10 })],
+      [
+        vessel({
+          mmsi: "431000001",
+          shipName: "JS TAIGEI SUBMARINE", // 일본 AIS 잠수함
+          category: "military",
+          militaryKind: "submarine",
+          courseOverGround: 10,
+        }),
+        vessel({
+          mmsi: "440000002",
+          shipName: "ROKS SUBMARINE",
+          category: "military",
+          militaryKind: "submarine",
+        }),
+        vessel({
+          mmsi: "367000014",
+          shipName: "USS DEMO SUBMARINE SSN", // AIS로 올라온 미 잠수함도 72h 공개 확인 레이어가 아니다
+          category: "military",
+          militaryKind: "submarine",
+          courseOverGround: 270,
+        }),
+      ],
       0,
     );
+    expect(m.headingGeojson.features).toHaveLength(0);
     expect(m.aspectGeojson.features).toHaveLength(0);
-    expect(m.headingGeojson.features).toHaveLength(1);
-    const f = m.headingGeojson.features[0];
-    expect(f.properties?.icon).toBe(AIS_SUBMARINE_ICON_ID);
-    expect(f.properties?.rotate).toBe(10);
-    expect(f.properties?.opacity).toBe(1);
+    expect(m.items).toHaveLength(0);
   });
 
-  it("잠수함은 저속·정지 중에도 침로를 유지한다 (탑다운 헐이 방향을 담는다)", () => {
+  it("잠수함을 제외해도 나머지 선박의 index 연속성은 유지된다", () => {
     const m = buildAisSymbolModel(
       [
+        vessel({ mmsi: "a" }),
         vessel({
+          mmsi: "sub",
+          shipName: "HMS ASTUTE SUBMARINE",
           category: "military",
           militaryKind: "submarine",
-          speedOverGround: 0.2,
-          courseOverGround: 275,
+          courseOverGround: 30,
         }),
+        vessel({ mmsi: "b", category: "military", militaryKind: "destroyer", courseOverGround: 200 }),
       ],
       0,
     );
-    const f = m.headingGeojson.features[0];
-    expect(f.properties?.rotate).toBe(275);
-    expect(f.properties?.opacity).toBe(1);
+    expect(m.headingGeojson.features).toHaveLength(2);
+    expect(m.items.map((v) => v.mmsi)).toEqual(["a", "b"]);
+    expect(m.headingGeojson.features.map((f) => f.properties?.index)).toEqual([0, 1]);
+    expect(m.headingGeojson.features.map((f) => f.properties?.icon)).toEqual([
+      aisGenericIconId("cargo"),
+      AIS_SURFACE_COMBATANT_ICON_ID,
+    ]);
   });
 
-  it("침로를 모르는 잠수함은 -20°로 기울이고 반투명 — 상선 규칙과 같다", () => {
+  it("사건에 걸린 AIS 잠수함도 지구본 마커에서 숨긴다", () => {
     const m = buildAisSymbolModel(
       [
-        vessel({
-          category: "military",
-          militaryKind: "submarine",
-          speedOverGround: 8,
-          courseOverGround: 400,
-          trueHeading: null,
-        }),
+        {
+          ...vessel({
+            mmsi: "sub-incident",
+            category: "military",
+            militaryKind: "submarine",
+          }),
+          incident: 1,
+        },
       ],
       0,
     );
-    const f = m.headingGeojson.features[0];
-    expect(f.properties?.icon).toBe(AIS_SUBMARINE_ICON_ID);
-    expect(f.properties?.rotate).toBe(-20);
-    expect(f.properties?.opacity).toBe(0.72);
+    expect(m.headingGeojson.features).toHaveLength(0);
+    expect(m.aspectGeojson.features).toHaveLength(0);
+    expect(m.items).toHaveLength(0);
   });
 
   it("위장 상선(disguised)은 heading 레이어 — 俯視 헐을 침로만큼 회전, 느낌표는 회전 없는 레이어", () => {
@@ -438,6 +463,8 @@ describe("ensureAisSymbolImages — B안 전술 화살표형 아이콘 등록", 
     expect(images.has("ais-surface-w-ink3")).toBe(false);
     expect(images.has(AIS_SURFACE_COMBATANT_ICON_ID)).toBe(true);
     expect(images.has(AIS_SURFACE_COMBATANT_NO_HEADING_ICON_ID)).toBe(true);
+    // 잠수함 아이콘 등록은 유지한다 — 지구본 마커에서만 숨기고 submarineSideIconSvg 유틸은 보존
+    expect(images.has(AIS_SUBMARINE_ICON_ID)).toBe(true);
     expect(SURFACE_COMBATANT_TACTICAL_SIZE).toEqual({ width: 36, height: 36 });
     expect(images.get(AIS_SURFACE_COMBATANT_ICON_ID)?.pixelRatio).toBe(2);
     expect(images.get(AIS_SURFACE_COMBATANT_NO_HEADING_ICON_ID)?.pixelRatio).toBe(2);

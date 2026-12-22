@@ -210,6 +210,21 @@ export function isAisAspectHullMarker(kind: AisMilitaryKind | null | undefined):
   return usesSurfaceCombatantDeckIcon(kind);
 }
 
+/**
+ * 지구본 AIS 마커에서 숨길 잠수함인가.
+ *
+ * 미·중·러 3대 핵잠은 공개 확인 72h 레이어(NuclearSubLayer)가 국가별 팔레트로 그린다.
+ * AIS로 들어오는 일반 잠수함(국적 미상·중립 팔레트 옆모습 v2)은 국적·핵추진 여부를
+ * 확인할 수 없으므로 지구본 symbol 마커로 그리지 않는다.
+ */
+export function hidesAisSubmarineOnGlobe(vessel: {
+  category?: AisVesselCategory | null;
+  militaryKind?: AisMilitaryKind | null;
+  disguised?: boolean | null;
+}): boolean {
+  return !vessel.disguised && vessel.category === "military" && vessel.militaryKind === "submarine";
+}
+
 export function militaryKindLabel(
   kind: AisMilitaryKind | null | undefined,
   lang: "ko" | "en" = "ko",
