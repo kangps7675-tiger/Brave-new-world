@@ -209,26 +209,18 @@ export const INTEL_WATERWAY_COLOR = "rgb(20, 40, 64)";
 export const TERRAIN_OCEAN_FILL = "rgb(158, 189, 255)";
 
 /**
+ * 지형(terrain) 바탕 아래깔개 — OpenFreeMap Liberty 기본 background `#f8f4f0`(크림·거의 흰색) 대신
+ * 쓰는 어두운 해수 베이스. 위성·DEM 타일이 아직 안 온 구간이 하얗게 번쩍이는 것을 막고,
+ * Esri 사진(불투명도 0.94~0.95) 밑으로 5~6% 비치던 크림빛도 없앤다.
+ */
+export const BASEMAP_TERRAIN_BASE = "#0b1420";
+
+/**
  * 이 줌 미만에서 globe+DEM 은 수역 fill을 삼키고(지명만 남음)
  * 메인 스레드를 수 초씩 멈춘다. 지구본 전체~대륙이 한눈에 드는 저줌에서는 DEM 메쉬 굽기를
  * 건너뛰고(setTerrain(null)), 산맥·고도가 실제로 눈에 들어오는 확대 구간(줌 6.5)부터 입체로 켠다.
  */
 export const TERRAIN_MIN_ZOOM = 6.5;
-
-/** 저줌 Natural Earth 래스터 — 육지 음영을 살리고 바다는 벡터 fill이 받친다. */
-const TERRAIN_NE_RASTER_OPACITY = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  0,
-  0.52,
-  3,
-  0.34,
-  6,
-  0.12,
-  10,
-  0,
-] as const;
 
 /** MapLibre Map — 구조적 타이핑으로 버전 차이 흡수 */
 export type BasemapMapLike = {
@@ -576,22 +568,47 @@ export function applyBasemapSky(map: BasemapMapLike, mode: BasemapMode, sinEleva
 }
 
 /**
- * 인텔 우주 모드: OpenMapTiles 육지(background)를 fog 우주색과 같게 둔다.
- * 지형은 Liberty 크림 육지를 유지.
+ * 지금 지도에 올라간 스타일이 이 모드의 베이스맵 스타일인지 판별한다.
+ *
+ * 모드를 바꿀 때 react-map-gl은 먼저 `map.setStyle(다른 스타일 URL)`을 부르지만,
+ * 새 스타일 JSON은 비동기로 오기 때문에 그 사이 지도에는 **이전 모드의 스타일**이 살아 있다.
+ * 그 틈에 새 모드의 색(지형의 밝은 해양 `rgb(158,189,255)`)을 이전 스타일에 칠하면
+ * 어두운 지구본의 바다가 하얗게 번쩍인다. 그래서 스타일이 바뀐 모드와 맞을 때만 칠한다.
+ * OpenFreeMap Liberty(지형)에는 `natural_earth`·`label_*` 레이어가 있고 Dark(인텔)에는 없다.
+ */
+export function basemapStyleMatchesMode(map: BasemapMapLike, mode: BasemapMode): boolean {
+  let layers: { id: string }[] | undefined;
+  try {
+    layers = map.getStyle()?.layers;
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(layers) || layers.length === 0) return false;
+  const terrainStyle = layers.some(
+    (layer) => layer.id === "natural_earth" || layer.id.startsWith("label_"),
+  );
+  return mode === "terrain" ? terrainStyle : !terrainStyle;
+}
+
+/**
+ * 바탕(background) 색 — 지도에 타일이 깔리지 않은 구간에 보이는 맨 아래 색.
+ * - 인텔: OpenMapTiles 육지(background)를 딥 슬레이트(#161b23)로.
+ * - 지형: Liberty 기본 크림(#f8f4f0)은 거의 흰색이라 타일 로딩 틈마다 하얗게 튄다.
+ *   어두운 해수 베이스(BASEMAP_TERRAIN_BASE)로 깔아 번쩍임을 없앤다.
  */
 export function applyBasemapSpaceBackground(
   map: BasemapMapLike,
   mode: BasemapMode = "intel",
 ): void {
-  if (mode === "terrain") return;
+  const color = mode === "terrain" ? BASEMAP_TERRAIN_BASE : BASEMAP_INTEL_LAND;
   try {
     const layers = map.getStyle()?.layers ?? [];
     for (const layer of layers) {
       if (layer.type !== "background") continue;
-      map.setPaintProperty?.(layer.id, "background-color", BASEMAP_INTEL_LAND);
+      map.setPaintProperty?.(layer.id, "background-color", color);
     }
     if (map.getLayer("background")) {
-      map.setPaintProperty?.("background", "background-color", BASEMAP_INTEL_LAND);
+      map.setPaintProperty?.("background", "background-color", color);
     }
   } catch {
     /* paint unsupported */
@@ -620,7 +637,8 @@ export function shouldEnableBasemapTerrain(opts: {
 }
 
 /**
- * 지형: Liberty water fill → 밝은 해양. 저줌 NE 음영은 육지 가독용으로 살린다.
+ * 지형: Liberty water fill → 밝은 해양. 흰 Natural Earth 래스터는 위성 타일 로딩 틈에 하얗게 튀므로
+ * applyBasemapSatelliteImagery가 지형 모드에서 숨긴다.
  */
 export function applyBasemapOceanColors(
   map: BasemapMapLike,
@@ -654,14 +672,6 @@ export function applyBasemapOceanColors(
       ) {
         map.setPaintProperty?.(layer.id, "line-color", oceanCss);
       }
-    }
-
-    if (map.getLayer("natural_earth")) {
-      map.setPaintProperty?.(
-        "natural_earth",
-        "raster-opacity",
-        TERRAIN_NE_RASTER_OPACITY,
-      );
     }
   } catch {
     /* paint unsupported */
@@ -1208,8 +1218,8 @@ export const BLUE_MARBLE_TILES = [
 ];
 export const BLUE_MARBLE_ATTRIBUTION = "Blue Marble © NASA Earth Observatory · GIBS";
 export const BLUE_MARBLE_MAX_NATIVE_ZOOM = 8;
-/** 이 줌 위에서는 레이어를 아예 그리지 않아 타일을 더 받지 않는다 */
-export const BLUE_MARBLE_LAYER_MAX_ZOOM = 9;
+/** 이 줌 위에서는 레이어를 아예 그리지 않아 타일을 더 받지 않는다 — 불투명도가 0이 되는 8.5에서 끈다 */
+export const BLUE_MARBLE_LAYER_MAX_ZOOM = 8.5;
 /**
  * 줌 7.5까지 꽉 차고 8.5에서 0. Esri가 0.9 안팎으로 올라온 뒤에 빠져야
  * 두 사진이 겹치는 구간에서 바탕(검정)이 비쳐 순간적으로 어두워지지 않는다.
@@ -1364,6 +1374,18 @@ function setSatelliteLayerVisibility(
 }
 
 /**
+ * OpenFreeMap Liberty의 `natural_earth` 래스터(ne2sr)는 거의 흰색이다. 지형 모드에서는
+ * 위성 타일이 오기 전에 하얀 화면으로 번쩍이고, Blue Marble이 이미 저줌을 덮으므로
+ * 아예 숨긴다 — 타일 요청·디코드도 한 소스만큼 줄어든다.
+ */
+function setNaturalEarthRastersVisible(map: BasemapMapLike, visible: boolean): void {
+  for (const layer of map.getStyle()?.layers ?? []) {
+    if (layer.type !== "raster" || !/natural_earth/i.test(layer.id)) continue;
+    setSatelliteLayerVisibility(map, layer.id, visible);
+  }
+}
+
+/**
  * 저줌 Blue Marble을 Esri 사진 바로 아래에 깐다. 지형(terrain) 모드면 초경량·저사양에서도
  * 켜 두어 저줌 육지·바다 색감을 유지한다. 꺼야 하면 레이어를 지우지 않고 숨김만 한다.
  */
@@ -1428,6 +1450,7 @@ export function applyBasemapSatelliteImagery(
     // 마지막 지형 서명은 지우지 않는다. 레이어가 살아 있으면 지형 복귀 시 visibility만 되살린다.
     setSatelliteLayerVisibility(map, SATELLITE_IMAGERY_LAYER_ID, false);
     setSatelliteLayerVisibility(map, BLUE_MARBLE_LAYER_ID, false);
+    setNaturalEarthRastersVisible(map, true);
     return;
   }
 
@@ -1440,6 +1463,7 @@ export function applyBasemapSatelliteImagery(
     // 숨겨 뒀던 레이어면 보이기만 되살린다 — paint·소스·타일은 손대지 않는다
     setSatelliteLayerVisibility(map, SATELLITE_IMAGERY_LAYER_ID, true);
     setSatelliteLayerVisibility(map, BLUE_MARBLE_LAYER_ID, true);
+    setNaturalEarthRastersVisible(map, false);
     return;
   }
   try {
@@ -1493,7 +1517,8 @@ export function applyBasemapSatelliteImagery(
     for (const layer of layers) {
       if (isOwnMapLayerId(layer.id) || layer.id === SATELLITE_IMAGERY_LAYER_ID) continue;
       if (layer.type === "raster" && /natural_earth/i.test(layer.id)) {
-        map.setPaintProperty?.(layer.id, "raster-opacity", TERRAIN_NE_RASTER_OPACITY);
+        // 흰 Natural Earth 래스터 — 위성 타일이 오기 전 하얀 화면이 되므로 아예 숨긴다
+        setSatelliteLayerVisibility(map, layer.id, false);
         continue;
       }
       if (layer.type !== "fill") continue;
