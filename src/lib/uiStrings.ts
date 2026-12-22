@@ -896,6 +896,33 @@ const UI = {
     ko: "중앙은행·금리·국채·원자재·반도체·원전·조선·방산 대형 계약·국부펀드 사실 보도. 투자 권유 아님",
     en: "Central banks, rates, bonds, commodities, chips, nuclear, shipbuilding, defense contracts and sovereign funds — factual coverage, not investment advice",
   },
+  intelSheetCorporate: { ko: "핵심 섹터 기업 뉴스", en: "Core-sector corporate news" },
+  intelSheetCorporateTab: { ko: "기업", en: "Corporate" },
+  hoverSheetCorporate: { ko: "기업 뉴스", en: "Corporate news" },
+  hoverSheetCorporateHint: {
+    ko: "방산·반도체·에너지·해운 핵심 상장사 보도만 공개 RSS에서 모읍니다. 투자 권유 아님",
+    en: "Public RSS coverage of core listed firms in defense, semiconductors, energy and shipping. Not investment advice",
+  },
+  coreCompanyNewsHint: {
+    ko: "핵심 산업 상장사의 확인 매체 보도만 모읍니다 · 공개 RSS · 투자 권유 아님",
+    en: "Verified-outlet coverage of core-sector listed firms only · public RSS · not investment advice",
+  },
+  coreCompanyNewsLoading: { ko: "핵심 기업 뉴스 동기화 중", en: "Syncing core-sector corporate news" },
+  coreCompanyNewsFailed: {
+    ko: "핵심 기업 뉴스를 불러오지 못했습니다",
+    en: "Could not load core-sector corporate news",
+  },
+  coreCompanyNewsEmpty: {
+    ko: "확인된 최신 핵심 기업 뉴스 없음",
+    en: "No confirmed core-sector corporate news right now",
+  },
+  coreCompanyNewsRetry: { ko: "다시 시도", en: "Try again" },
+  coreCompanyNewsSectorFilterAria: { ko: "핵심 기업 뉴스 섹터", en: "Core corporate news sectors" },
+  coreCompanySectorAll: { ko: "전체", en: "All" },
+  coreCompanyNewsOpenAria: {
+    ko: "새 탭에서 원문 기사 열기",
+    en: "Open original article in a new tab",
+  },
   marketMacroHint: {
     ko: "거시·전략산업 투자 사실 보도만 모읍니다 · 투자 권유 아님",
     en: "Factual macro & strategic-industry coverage only · not investment advice",
