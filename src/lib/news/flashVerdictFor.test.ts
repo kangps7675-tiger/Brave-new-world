@@ -3,6 +3,7 @@ import type { OfficialDocMeta } from "@/data/officialDocs";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { stackItemFromNewsItem } from "@/lib/incidentStack/build";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
+import { flashVerdictBasis } from "@/lib/news/flashVerdict";
 import { flashMatchText } from "@/lib/news/matchText";
 import { coreTerms } from "@/lib/officialDocs/strictMatch";
 
@@ -115,5 +116,56 @@ describe("한국어 화면의 속보 — 매칭 글에 원문 영어가 함께 �
     expect(v.articles.map((a) => a.title)).toEqual(["Tanker seized in the Strait of Hormuz, Iran says"]);
     expect(v.text).toContain("Tanker seized in the Strait of Hormuz, Iran says");
     expect(v.docs.map((d) => d.id)).toEqual(["doc-hormuz"]);
+  });
+});
+
+describe("연성 기사의 자기 출처 — Iran International 오분류 회귀 (2026-12-22)", () => {
+  /** 실제 기사: 희귀 지명도, 행동 낱말(공격·나포 등)도 없어 표식 매칭이 자기 자신조차 거른다 */
+  const iranIntl = news({
+    id: "news-krgnbi",
+    title: "Iran detains family members of slain protesters to block anniversary memorials",
+    titleKo: "이란, 추모식 방해 위해 살해된 시위대 가족 구금",
+    link: "https://www.iranintl.com/en/202612224682",
+    source: "Iran International",
+    publisher: undefined,
+    trustTier: 2,
+    outletVetted: true,
+    pubDate: "Tue, 22 Dec 2026 09:41:48 GMT",
+    summary:
+      "Iranian security forces have detained family members of some protesters killed in the January massacre and are holding them to stop their families from speaking out or holding memorials on the first anniversary, according to information obtained by Iran International.",
+    bodyKo:
+      "이란 보안군은 1월 학살에서 사망한 일부 시위대의 가족을 구금했으며, 그들의 가족이 1주년 기념일에 발언하거나 추도식을 갖는 것을 막기 위해 그들을 억류하고 있다고 밝혔습니다.",
+  });
+
+  it("표식 매칭이 실패해도 자기 기사를 근거로 세어 단독 보도가 된다 — 국영·당사자 발표뿐이 아니다", () => {
+    const item = stackItemFromNewsItem(iranIntl, true)!;
+    const v = flashVerdictFor(item, [iranIntl], undefined, null);
+    expect(v.info.verdict).toBe("solo");
+    expect(v.info.independentCount).toBe(1);
+    expect(v.info.sources).toEqual(["Iran International"]);
+    expect(v.info.partyOnly).toBe(false);
+    expect(flashVerdictBasis(v.info, "ko")).not.toContain("국영·당사자");
+    expect(flashVerdictBasis(v.info, "ko")).toContain("Iran International");
+  });
+
+  it("같은 기사의 trustTier 3 이면 그대로 자료 없음 · 국영·당사자 발표뿐이다", () => {
+    const irna = news({
+      id: "news-irna-1",
+      title: "Iran detains family members of slain protesters",
+      titleKo: "이란, 살해된 시위대 가족 구금",
+      link: "https://en.irna.ir/news/20261222",
+      source: "IRNA",
+      publisher: undefined,
+      trustTier: 3,
+      outletVetted: true,
+      pubDate: "Tue, 22 Dec 2026 09:45:00 GMT",
+      summary: "Iranian security forces detained family members of slain protesters.",
+      bodyKo: "이란 보안군이 살해된 시위대의 가족을 구금했습니다.",
+    });
+    const item = stackItemFromNewsItem(irna, true)!;
+    const v = flashVerdictFor(item, [irna], undefined, null);
+    expect(v.info.verdict).toBe("nodata");
+    expect(v.info.partyOnly).toBe(true);
+    expect(flashVerdictBasis(v.info, "ko")).toContain("국영·당사자 발표뿐입니다");
   });
 });

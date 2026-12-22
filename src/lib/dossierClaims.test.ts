@@ -299,7 +299,11 @@ describe("표 출처 표기", () => {
     expect(claimMatrixSourceTag("rule-fallback", "en")).toBe("basic");
     expect(claimMatrixSourceTag("loading", "ko")).toBe("정리 중…");
     expect(claimMatrixFootnote("claude", "ko")).toContain("정리했습니다");
-    expect(claimMatrixFootnote("rule-fallback", "ko")).toContain("기본 틀");
+    expect(claimMatrixFootnote("rule-fallback", "ko")).toBe("추가 AI 호출 없음 · 수신된 공식 문서·센서·보도 기준 규칙 대조");
+    expect(claimMatrixFootnote("rule-fallback", "en")).toBe(
+      "No added AI call · rule-based cross-check of the official documents, sensors and reports received",
+    );
+    expect(claimMatrixFootnote("rule-fallback", "ko")).not.toContain("기본 틀");
     expect(claimMatrixFootnote("claude", "en")).toContain("Sorted");
     expect(claimMatrixFootnote("loading", "ko")).toContain("기본 표");
   });
