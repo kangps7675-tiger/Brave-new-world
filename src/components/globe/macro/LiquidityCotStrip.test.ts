@@ -242,6 +242,14 @@ describe("달러 유동성 · COT 극단치 줄", () => {
     const html = render({ open: true });
     expect(html).toContain("data-cot-market=\"wti\"");
     expect(html).toContain("data-cot-market=\"spx\"");
+    // 공용 기간 10단 — 주간 보고(COT)라 6시간·1일·1주는 잠그고 1개월부터 연다
+    expect(html).toContain('data-chart-timeframe-selector="weekly"');
+    expect(html).toMatch(/data-chart-timeframe="1W" data-enabled="0"[^>]*disabled=""/);
+    expect(html).toContain("주 1회 발표 지표: 6시간·1일·1주 비활성");
+    // 표본이 4주뿐인 고정 자료 — 1개월 이상은 「자료 범위 밖」으로 잠긴다(지어내지 않는다)
+    expect(html).toMatch(/data-chart-timeframe="1M" data-enabled="0"[^>]*disabled=""/);
+    expect(html).toContain("자료 범위 밖: 1개월");
+    expect(html).toContain('data-cot-timeframe="1Y"');
     expect(html).toContain("2026-12-14 기준");
     expect(html).toContain("+32,008");
     expect(html).toContain("주간 -9,902");

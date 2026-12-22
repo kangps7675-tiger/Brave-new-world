@@ -34,6 +34,8 @@ export const RATE_PRESETS = {
   /** 속보 배지 물리 근거 — 서버 기억(10분)이 1차 방어. 화면 하나가 몇 분마다 한두 번 묶어 보낸다 */
   flashPhysical: { key: "flash-physical", limit: 20, windowMs: 60_000 },
   stock: { key: "stock", limit: 40, windowMs: 60_000 },
+  /** 종목 차트 이력(기간 10단) — 기간·심볼별 3~60분 서버 캐시가 1차 방어, 이 한도는 Yahoo 남용 방지용 */
+  stockHistory: { key: "stock-history", limit: 60, windowMs: 60_000 },
   /** SEC EDGAR 공식 재무 요약 — 6시간 서버·CDN 캐시가 1차 방어, 이 한도는 SEC 요청 남용 방지용 */
   secFinancials: { key: "sec-financials", limit: 30, windowMs: 60_000 },
   /** SEC EDGAR Form 4 내부자 거래 요약 — 6시간 서버·CDN 캐시가 1차 방어, 이 한도는 SEC 요청 남용 방지용 */

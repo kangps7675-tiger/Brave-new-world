@@ -25,6 +25,7 @@ import {
   parseTgaRows,
   shiftIsoDate,
 } from "@/lib/dollarLiquidity";
+import { CHART_DAY_MS, chartTimeframe, downsampleChartPoints, type ChartTimeframeKey } from "@/lib/chartRanges";
 
 export type MacroDeskSourceId =
   | "fred-walcl"
@@ -307,14 +308,56 @@ export function macroFredApiUrl(seriesId: string, apiKey: string, cosd?: string)
   return `${FRED_API_BASE}?${params.toString()}`;
 }
 
-export function macroYahooChartUrl(symbol: string): string {
+export function macroYahooChartUrl(
+  symbol: string,
+  options: { lookbackDays?: number; nowMs?: number } = {},
+): string {
+  const lookbackDays = options.lookbackDays ?? MACRO_DESK_LOOKBACK_DAYS;
+  if (lookbackDays > MACRO_DESK_LOOKBACK_DAYS) {
+    // 1년을 넘는 구간은 날짜 구간(period1·period2)으로 받는다 — range=1y 로는 부족하다
+    const nowMs = options.nowMs ?? Date.now();
+    const endSec = Math.floor(nowMs / 1000);
+    const startSec = endSec - Math.round(lookbackDays * 86_400);
+    return `${YAHOO_CHART_BASE}/${encodeURIComponent(symbol)}?period1=${startSec}&period2=${endSec}&interval=1d`;
+  }
   return `${YAHOO_CHART_BASE}/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
 }
 
-export function macroRrpApiUrl(now: Date): string {
+export function macroRrpApiUrl(now: Date, lookbackDays: number = MACRO_RRP_LOOKBACK_DAYS): string {
   const end = now.toISOString().slice(0, 10);
-  const start = shiftIsoDate(end, -MACRO_RRP_LOOKBACK_DAYS);
+  const start = shiftIsoDate(end, -lookbackDays);
   return `${RRP_API_BASE}?startDate=${start}&endDate=${end}`;
+}
+
+/** TGA URL — 1년 이내는 고정 300영업일 URL, 더 긴 구간은 날짜 필터와 5,000행으로 받는다 */
+export function macroTgaApiUrl(
+  options: { lookbackDays?: number; now?: Date } = {},
+): string {
+  const lookbackDays = options.lookbackDays ?? MACRO_DESK_LOOKBACK_DAYS;
+  if (lookbackDays <= MACRO_DESK_LOOKBACK_DAYS) return MACRO_TGA_API_URL;
+  const now = options.now ?? new Date();
+  const cosd = shiftIsoDate(now.toISOString().slice(0, 10), -lookbackDays);
+  return (
+    "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance" +
+    "?filter=account_type%3Aeq%3ATreasury+General+Account+%28TGA%29+Closing+Balance" +
+    `%2Crecord_date%3Agte%3A${cosd}` +
+    "&sort=-record_date&page%5Bsize%5D=5000" +
+    "&fields=record_date%2Caccount_type%2Cclose_today_bal%2Copen_today_bal"
+  );
+}
+
+/** 3년·5년·10년 차트 이력 — 구간(일)과 점 상한. 1년 이하이면 null(기본 응답으로 충분) */
+export function macroLongHistorySpec(
+  timeframe: ChartTimeframeKey,
+): { chartWindowDays: number; lookbackDays: number; chartHistoryLimit: number } | null {
+  const windowDays = Math.ceil(chartTimeframe(timeframe).windowMs / CHART_DAY_MS);
+  if (windowDays <= MACRO_DESK_WINDOW_DAYS) return null;
+  return {
+    chartWindowDays: windowDays,
+    // FRED 공개 지연(1~2영업일)과 월 경계 여유
+    lookbackDays: windowDays + 35,
+    chartHistoryLimit: timeframe === "10Y" ? 200 : 220,
+  };
 }
 
 function round(value: number, digits: number): number {
@@ -469,6 +512,14 @@ export type MacroDeskSeriesMeta = {
   cadenceId?: MacroDeskCadenceId;
   windowDays?: number;
   historyLimit?: number;
+  /**
+   * 차트에 싣는 `history` 의 구간(일) — 없으면 windowDays(1년)와 같다.
+   * 3년·5년·10년 차트는 이 값만 늘리고, 최신값·직전·주간 변화·래더 분위수는 그대로
+   * 1년 창(`windowDays`)에서 읽는다.
+   */
+  chartWindowDays?: number;
+  /** 차트 `history` 점 상한 — 넘으면 균등하게 솎아 낸다 */
+  chartHistoryLimit?: number;
 };
 
 export function failedMacroSeries(meta: MacroDeskSeriesMeta, error: string): MacroDeskSeries {
@@ -506,11 +557,22 @@ export function summarizeMacroSeries(
   const latestDate = points[points.length - 1]!.date;
   const cutoff = shiftIsoDate(latestDate, -windowDays);
   const inWindow = points.filter((p) => p.date >= cutoff);
-  const history = (inWindow.length > 0 ? inWindow : points).slice(-historyLimit);
-  const latest = history[history.length - 1]!;
-  const previous = history.length >= 2 ? history[history.length - 2]! : null;
-  const weekAgo = pointOnOrBefore(history, shiftIsoDate(latest.date, -7));
-  const stats = computeMacroDeskStats(history, windowDays);
+  /** 최신값·직전·주간 변화·분위수는 늘 정해진 통계 창(기본 1년)에서 읽는다 */
+  const statWindow = (inWindow.length > 0 ? inWindow : points).slice(-historyLimit);
+  const latest = statWindow[statWindow.length - 1]!;
+  const previous = statWindow.length >= 2 ? statWindow[statWindow.length - 2]! : null;
+  const weekAgo = pointOnOrBefore(statWindow, shiftIsoDate(latest.date, -7));
+  const stats = computeMacroDeskStats(statWindow, windowDays);
+  /** 차트에 싣는 history — 요청한 차트 구간이 있으면 그 구간을 솎아 낸다 */
+  const chartWindowDays = meta.chartWindowDays ?? windowDays;
+  const chartLimit = Math.max(2, meta.chartHistoryLimit ?? historyLimit);
+  let history = statWindow;
+  if (chartWindowDays !== windowDays || chartLimit !== historyLimit) {
+    const chartCutoff = shiftIsoDate(latestDate, -chartWindowDays);
+    const chartPoints = points.filter((p) => p.date >= chartCutoff);
+    const source = chartPoints.length > 0 ? chartPoints : statWindow;
+    history = source.length > chartLimit ? downsampleChartPoints(source, chartLimit) : source.slice(-chartLimit);
+  }
 
   return {
     ok: true,
@@ -855,6 +917,12 @@ export type MacroDeskFetchOptions = {
   fredSpacingMs?: number;
   /** 403·429·503 한 번 재시도 전 대기 */
   fredRetryDelayMs?: number;
+  /** 원천 조회 되돌아보기(일). 기본 400일 — 3년·5년·10년 차트는 더 길게 받는다 */
+  lookbackDays?: number;
+  /** 차트 history 구간(일) — 없으면 1년 */
+  chartWindowDays?: number;
+  /** 차트 history 점 상한 — 넘으면 균등하게 솎는다 */
+  chartHistoryLimit?: number;
 };
 
 type FredFetchResult = { observations: FredObservation[]; via: "api" | "csv" };
@@ -955,8 +1023,9 @@ export async function fetchFredObservations(
 export async function fetchYahooChartPoints(
   fetchImpl: typeof fetch,
   symbol: string,
+  options: { lookbackDays?: number; nowMs?: number } = {},
 ): Promise<MacroDeskPoint[]> {
-  const res = await fetchWithTimeout(fetchImpl, macroYahooChartUrl(symbol), {
+  const res = await fetchWithTimeout(fetchImpl, macroYahooChartUrl(symbol, options), {
     Accept: "application/json",
     "User-Agent": HTTP_USER_AGENT,
   });
@@ -967,8 +1036,8 @@ export async function fetchYahooChartPoints(
   return points;
 }
 
-async function fetchTgaPoints(fetchImpl: typeof fetch): Promise<MacroDeskPoint[]> {
-  const res = await fetchWithTimeout(fetchImpl, MACRO_TGA_API_URL, {
+async function fetchTgaPoints(fetchImpl: typeof fetch, url: string = MACRO_TGA_API_URL): Promise<MacroDeskPoint[]> {
+  const res = await fetchWithTimeout(fetchImpl, url, {
     Accept: "application/json",
     "User-Agent": HTTP_USER_AGENT,
   });
@@ -979,8 +1048,12 @@ async function fetchTgaPoints(fetchImpl: typeof fetch): Promise<MacroDeskPoint[]
   return rows.map((row) => ({ date: row.date, value: row.balanceMillion / 1_000_000 }));
 }
 
-async function fetchRrpPoints(fetchImpl: typeof fetch, now: Date): Promise<MacroDeskPoint[]> {
-  const res = await fetchWithTimeout(fetchImpl, macroRrpApiUrl(now), {
+async function fetchRrpPoints(
+  fetchImpl: typeof fetch,
+  now: Date,
+  lookbackDays: number = MACRO_RRP_LOOKBACK_DAYS,
+): Promise<MacroDeskPoint[]> {
+  const res = await fetchWithTimeout(fetchImpl, macroRrpApiUrl(now, lookbackDays), {
     Accept: "application/json",
     "User-Agent": HTTP_USER_AGENT,
   });
@@ -1145,7 +1218,15 @@ export async function fetchMacroDeskSignals(
       : process.env.FRED_API_KEY?.trim() || null;
   const spacingMs = options.fredSpacingMs ?? 120;
   const retryDelayMs = options.fredRetryDelayMs ?? 800;
-  const cosd = shiftIsoDate(now.toISOString().slice(0, 10), -MACRO_DESK_LOOKBACK_DAYS);
+  const lookbackDays = Math.max(MACRO_DESK_LOOKBACK_DAYS, options.lookbackDays ?? MACRO_DESK_LOOKBACK_DAYS);
+  const cosd = shiftIsoDate(now.toISOString().slice(0, 10), -lookbackDays);
+  /** 차트 구간(3년·5년·10년)을 요청했을 때만 계열 history에 싣는다 — 통계·래더 창은 그대로 */
+  const chartMeta =
+    options.chartWindowDays != null
+      ? { chartWindowDays: options.chartWindowDays, chartHistoryLimit: options.chartHistoryLimit }
+      : null;
+  const withChart = (meta: MacroDeskSeriesMeta): MacroDeskSeriesMeta =>
+    chartMeta ? { ...meta, ...chartMeta } : meta;
 
   const fredIds = [
     MACRO_DESK_FRED_SERIES.walcl,
@@ -1170,14 +1251,15 @@ export async function fetchMacroDeskSignals(
     return results;
   };
 
+  const yahooOptions = { lookbackDays, nowMs: now.getTime() };
   const [fredResults, otherResults] = await Promise.all([
     fredRun(),
     Promise.allSettled([
-      fetchYahooChartPoints(fetchImpl, "^MOVE"),
-      fetchYahooChartPoints(fetchImpl, "HG=F"),
-      fetchYahooChartPoints(fetchImpl, "GC=F"),
-      fetchTgaPoints(fetchImpl),
-      fetchRrpPoints(fetchImpl, now),
+      fetchYahooChartPoints(fetchImpl, "^MOVE", yahooOptions),
+      fetchYahooChartPoints(fetchImpl, "HG=F", yahooOptions),
+      fetchYahooChartPoints(fetchImpl, "GC=F", yahooOptions),
+      fetchTgaPoints(fetchImpl, macroTgaApiUrl({ lookbackDays, now })),
+      fetchRrpPoints(fetchImpl, now, lookbackDays),
     ]),
   ]);
 
@@ -1199,36 +1281,36 @@ export async function fetchMacroDeskSignals(
   record("treasury-tga", tgaSettled);
   record("nyfed-rrp", rrpSettled);
 
-  const walcl = seriesFromSettled(walclSettled, {
+  const walcl = seriesFromSettled(walclSettled, withChart({
     sourceId: "fred-walcl",
     sourceUrl: MACRO_DESK_SOURCE_URLS.walcl,
     unit: "usd_tn",
     digits: 2,
-  });
-  const tga = seriesFromSettled(tgaSettled, {
+  }));
+  const tga = seriesFromSettled(tgaSettled, withChart({
     sourceId: "treasury-tga",
     sourceUrl: MACRO_DESK_SOURCE_URLS.tga,
     unit: "usd_tn",
     digits: 3,
-  });
-  const rrp = seriesFromSettled(rrpSettled, {
+  }));
+  const rrp = seriesFromSettled(rrpSettled, withChart({
     sourceId: "nyfed-rrp",
     sourceUrl: MACRO_DESK_SOURCE_URLS.rrp,
     unit: "usd_bn",
     digits: 1,
-  });
+  }));
 
   let net: MacroDeskSeries;
   if (walcl.ok && tga.ok && rrp.ok) {
     // rrp.history는 $B — 순유동성($T) 계산에만 $T로 바꿔 넣는다.
     const rrpInTrillions = rrp.history.map((p) => ({ date: p.date, value: p.value / 1_000 }));
     const netPoints = buildNetLiquidityPoints(walcl.history, tga.history, rrpInTrillions);
-    net = summarizeMacroSeries(netPoints, {
+    net = summarizeMacroSeries(netPoints, withChart({
       sourceId: "derived-net-liquidity",
       sourceUrl: MACRO_DESK_SOURCE_URLS.walcl,
       unit: "usd_tn",
       digits: 2,
-    });
+    }));
     if (!net.ok) {
       net = failedMacroSeries(
         { sourceId: "derived-net-liquidity", sourceUrl: MACRO_DESK_SOURCE_URLS.walcl, unit: "usd_tn", digits: 2 },
@@ -1267,18 +1349,18 @@ export async function fetchMacroDeskSignals(
   record("yahoo-move", moveSettled);
   record("fred-hy-oas", hySettled);
 
-  const move = seriesFromSettled(moveSettled, {
+  const move = seriesFromSettled(moveSettled, withChart({
     sourceId: "yahoo-move",
     sourceUrl: MACRO_DESK_SOURCE_URLS.move,
     unit: "index",
     digits: 1,
-  });
-  const hyOas = seriesFromSettled(hySettled, {
+  }));
+  const hyOas = seriesFromSettled(hySettled, withChart({
     sourceId: "fred-hy-oas",
     sourceUrl: MACRO_DESK_SOURCE_URLS.hyOas,
     unit: "pct",
     digits: 2,
-  });
+  }));
   const moveLadder = buildMacroDeskLadder(move, {
     labelKo: "^MOVE 채권 변동성",
     labelEn: "^MOVE bond volatility",
@@ -1306,18 +1388,18 @@ export async function fetchMacroDeskSignals(
   record("fred-t10y2y", t10y2ySettled);
   record("fred-dfii10", dfii10Settled);
 
-  const t10y2y = seriesFromSettled(t10y2ySettled, {
+  const t10y2y = seriesFromSettled(t10y2ySettled, withChart({
     sourceId: "fred-t10y2y",
     sourceUrl: MACRO_DESK_SOURCE_URLS.t10y2y,
     unit: "bps",
     digits: 0,
-  });
-  const dfii10 = seriesFromSettled(dfii10Settled, {
+  }));
+  const dfii10 = seriesFromSettled(dfii10Settled, withChart({
     sourceId: "fred-dfii10",
     sourceUrl: MACRO_DESK_SOURCE_URLS.dfii10,
     unit: "pct",
     digits: 2,
-  });
+  }));
   const t10y2yLadder = buildMacroDeskLadder(t10y2y, {
     labelKo: "10Y–2Y 금리차",
     labelEn: "10Y–2Y spread",
@@ -1345,34 +1427,34 @@ export async function fetchMacroDeskSignals(
   record("yahoo-copper", copperSettled);
   record("yahoo-gold", goldSettled);
 
-  const t10yie = seriesFromSettled(t10yieSettled, {
+  const t10yie = seriesFromSettled(t10yieSettled, withChart({
     sourceId: "fred-t10yie",
     sourceUrl: MACRO_DESK_SOURCE_URLS.t10yie,
     unit: "pct",
     digits: 2,
-  });
-  const copper = seriesFromSettled(copperSettled, {
+  }));
+  const copper = seriesFromSettled(copperSettled, withChart({
     sourceId: "yahoo-copper",
     sourceUrl: MACRO_DESK_SOURCE_URLS.copper,
     unit: "usd",
     digits: 3,
-  });
-  const gold = seriesFromSettled(goldSettled, {
+  }));
+  const gold = seriesFromSettled(goldSettled, withChart({
     sourceId: "yahoo-gold",
     sourceUrl: MACRO_DESK_SOURCE_URLS.gold,
     unit: "usd",
     digits: 1,
-  });
+  }));
 
   let copperGold: MacroDeskSeries;
   if (copperSettled.ok && goldSettled.ok) {
     const ratioPoints = buildRatioPoints(copperSettled.points, goldSettled.points, 6);
-    copperGold = summarizeMacroSeries(ratioPoints, {
+    copperGold = summarizeMacroSeries(ratioPoints, withChart({
       sourceId: "derived-copper-gold",
       sourceUrl: MACRO_DESK_SOURCE_URLS.copper,
       unit: "ratio",
       digits: 6,
-    });
+    }));
     if (!copperGold.ok) {
       copperGold = failedMacroSeries(
         { sourceId: "derived-copper-gold", sourceUrl: MACRO_DESK_SOURCE_URLS.copper, unit: "ratio", digits: 6 },

@@ -2,6 +2,14 @@
 
 import { useState } from "react";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { ChartTimeframeSelector } from "@/components/globe/charts/ChartTimeframeSelector";
+import {
+  DEFAULT_MACRO_TIMEFRAME,
+  chartTimeframeLabel,
+  dataSpanMsFromDates,
+  slicePointsByTimeframeDate,
+  type ChartTimeframeKey,
+} from "@/lib/chartRanges";
 import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
 import { sparklinePoints } from "@/lib/breakingMarketLink";
 import {
@@ -156,14 +164,25 @@ export function M2LiquidityChartBody({
 }
 
 function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2LiquidityPayload }) {
+  const lang = en ? "en" : "ko";
+  const [timeframe, setTimeframe] = useState<ChartTimeframeKey>(DEFAULT_MACRO_TIMEFRAME);
   const latest = payload.latest!;
-  const geometry = m2ChartGeometry(payload.series);
+  /** 기간 10단 그래프용 — 10년 월간 관측이 있으면 그걸, 없으면 24개월 계열을 쓴다 */
+  const history =
+    payload.longSeries && payload.longSeries.length >= payload.series.length
+      ? payload.longSeries
+      : payload.series;
+  const sliced = slicePointsByTimeframeDate(history, timeframe);
+  const shown = sliced.length >= 2 ? sliced : history;
+  const spanMs = dataSpanMsFromDates(history.map((point) => point.date));
+  const tfLabel = chartTimeframeLabel(timeframe, lang);
+  const geometry = m2ChartGeometry(shown);
   const yoySpark = yoySparklineFromSeries(payload.series);
   const yoyPts = yoySpark.length >= 2 ? sparklinePoints(yoySpark, 46, 14, 1.5) : null;
   const stroke = payload.yoyPct == null ? MUTED : payload.yoyPct >= 0 ? UP : DOWN;
   const yoyTone = payload.yoyPct == null ? "text-cv-termMuted" : payload.yoyPct >= 0 ? "text-cv-up" : "text-cv-down";
-  const firstDate = payload.series[0]?.date ?? "";
-  const lastDate = payload.series[payload.series.length - 1]?.date ?? latest.date;
+  const firstDate = shown[0]?.date ?? "";
+  const lastDate = shown[shown.length - 1]?.date ?? latest.date;
 
   return (
     <>
@@ -182,17 +201,28 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
         </span>
       </div>
 
+      <div className="mt-1.5" data-m2-timeframe-row>
+        <ChartTimeframeSelector
+          cadence="monthly"
+          value={timeframe}
+          onChange={setTimeframe}
+          lang={lang}
+          dataSpanMs={spanMs}
+        />
+      </div>
+
       {geometry ? (
         <svg
           data-m2-chart
+          data-m2-timeframe={timeframe}
           viewBox={`0 0 ${M2_CHART_VIEWBOX.width} ${M2_CHART_VIEWBOX.height}`}
           width="100%"
           height={M2_CHART_VIEWBOX.height}
           role="img"
           aria-label={
             en
-              ? `US M2 money stock, last ${payload.series.length} months, latest ${formatM2Trillion(latest.valueTrillion)}`
-              : `미국 M2 통화량 최근 ${payload.series.length}개월, 최신 ${formatM2Trillion(latest.valueTrillion)}`
+              ? `US M2 money stock, ${tfLabel} (${shown.length} monthly points), latest ${formatM2Trillion(latest.valueTrillion)}`
+              : `미국 M2 통화량 ${tfLabel} 추이 (월간 ${shown.length}점), 최신 ${formatM2Trillion(latest.valueTrillion)}`
           }
           className="mt-1 block overflow-visible"
         >

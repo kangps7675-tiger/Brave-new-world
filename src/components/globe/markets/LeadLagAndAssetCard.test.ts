@@ -249,7 +249,7 @@ describe("AssetDetailCard — 개별 자산 상세 카드와 심층 보고서 �
     expect(html).toContain("81.32");
     expect(html).toContain("−0.85%");
     expect(html).toContain('data-ob-variant="large"');
-    expect(html).toContain("가격 사다리 · 30일 종가");
+    expect(html).toContain("가격 사다리 · 1개월 종가");
     expect(html).toContain('data-ob-chart-svg="ticker"');
   });
 

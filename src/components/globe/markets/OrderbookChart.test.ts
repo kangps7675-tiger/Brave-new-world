@@ -99,7 +99,12 @@ describe("TickerOrderbookChartPanel — 선물·옵션·환율 호가창 스타�
     expect(html).toContain('data-orderbook-panel="ticker"');
     expect(html).toContain('data-ob-symbol="ES=F"');
     expect(html).toContain("호가창 스타일 차트");
-    expect(html).toContain("가격 사다리 · 30일 종가");
+    // 기간 10단(6시간~10년) 공용 선택기 — 거래 자산은 10단 모두 열려 있다
+    expect(html).toContain('data-chart-timeframe-selector="intraday"');
+    expect([...html.matchAll(/data-chart-timeframe="[^"]+" data-enabled="1"/g)]).toHaveLength(10);
+    expect(html).toContain('data-ob-timeframe="1M"');
+    expect(html).toContain('data-chart-timeframe="1M" data-enabled="1" aria-pressed="true"');
+    expect(html).toContain("가격 사다리 · 1개월 종가");
     expect(html).toContain("data-ob-not-live");
     expect(html).toContain("실시간 호가 아님");
     expect(html).toContain('data-ob-level="ask"');
@@ -109,14 +114,14 @@ describe("TickerOrderbookChartPanel — 선물·옵션·환율 호가창 스타�
     expect(html).toContain('data-ob-level="mid"');
     expect(html).toContain("111.00"); // 30일 고가
     expect(html).toContain("100.00"); // 30일 저가
-    expect(html).toContain("최근 30일 가격");
+    expect(html).toContain("최근 1개월 가격");
     expect(html).toContain('data-ob-chart-svg="ticker"');
     expect(html).toContain("data-ob-chart-area");
     expect(html).toContain("data-ob-chart-line");
     expect(html).toContain("▲ +6.00%"); // 100 → 106
     expect(html).toContain("data-ob-stats");
     expect(html).toContain("일간 변동성 σ");
-    expect(html).toContain("일봉(Yahoo Finance · 미 연준 공식 통계)");
+    expect(html).toContain("1개월 일봉 종가(Yahoo Finance · 미 연준 공식 통계)");
     expect(html).not.toContain("FRED");
   });
 
@@ -148,11 +153,26 @@ describe("TickerOrderbookChartPanel — 선물·옵션·환율 호가창 스타�
       createElement(TickerOrderbookChartPanel, { row: ticker(), lang: "en", onOpenBreaking: () => {} }),
     );
     expect(html).toContain("Orderbook-style chart");
-    expect(html).toContain("Price ladder · 30d closes");
+    expect(html).toContain("Price ladder · 1M closes");
     expect(html).toContain("not live quotes");
-    expect(html).toContain("30-day price");
+    expect(html).toContain("1M price");
     expect(html).toContain("Open breaking-time chart");
     expect(html).not.toMatch(/[가-힣]/);
+  });
+
+  it("FRED 월간 전용 심볼(FEDFUNDS)은 월간 주기로 잠그고 「월 1회 발표 지표」라고 적는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(TickerOrderbookChartPanel, {
+        row: ticker({ symbol: "FEDFUNDS", label: "Fed funds (effective)", sparkline: [], sparklineAt: [] }),
+        lang: "ko",
+      }),
+    );
+    expect(html).toContain('data-chart-timeframe-selector="monthly"');
+    expect(html).toMatch(/data-chart-timeframe="6H" data-enabled="0"[^>]*disabled=""/);
+    expect(html).toMatch(/data-chart-timeframe="1M" data-enabled="0"[^>]*disabled=""/);
+    expect(html).toMatch(/data-chart-timeframe="3M" data-enabled="1"/);
+    expect(html).toContain("월 1회 발표 지표: 6시간·1일·1주·1개월 비활성");
+    expect(html).toContain('data-ob-timeframe="3Y"');
   });
 });
 

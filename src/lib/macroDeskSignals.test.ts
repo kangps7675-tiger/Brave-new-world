@@ -18,9 +18,12 @@ import {
   MACRO_DESK_NOTES,
   MACRO_DESK_SOURCE_URLS,
   MACRO_DESK_THRESHOLDS,
+  MACRO_TGA_API_URL,
   macroFredApiUrl,
   macroFredCsvUrl,
+  macroLongHistorySpec,
   macroRrpApiUrl,
+  macroTgaApiUrl,
   macroYahooChartUrl,
   parseYahooChart,
   realRateRegime,
@@ -819,5 +822,106 @@ describe("fetchMacroDeskSignals", () => {
       { date: "2026-12-17", value: 18 },
       { date: "2026-12-18", value: 17 },
     ]);
+  });
+});
+
+// ── 기간 10단 차트 이력(3년·5년·10년) ───────────────────────────
+
+describe("기간 10단 차트 이력 — 긴 구간(3년·5년·10년)", () => {
+  it("1년 이하는 추가 조회가 필요 없고 3년·5년·10년만 기간·조회 폭이 늘어난다", () => {
+    expect(macroLongHistorySpec("6H")).toBeNull();
+    expect(macroLongHistorySpec("1W")).toBeNull();
+    expect(macroLongHistorySpec("1Y")).toBeNull();
+    expect(macroLongHistorySpec("3Y")).toEqual({
+      chartWindowDays: 3 * 365,
+      lookbackDays: 3 * 365 + 35,
+      chartHistoryLimit: 220,
+    });
+    expect(macroLongHistorySpec("10Y")).toEqual({
+      chartWindowDays: 10 * 365,
+      lookbackDays: 10 * 365 + 35,
+      chartHistoryLimit: 200,
+    });
+  });
+
+  it("긴 구간 URL — TGA는 날짜 필터·5,000행, Yahoo는 period1·period2", () => {
+    expect(macroTgaApiUrl()).toBe(MACRO_TGA_API_URL);
+    const longTga = macroTgaApiUrl({ lookbackDays: 1130, now: new Date("2026-12-19T00:00:00Z") });
+    expect(longTga).toContain("record_date%3Agte%3A2023-11-15");
+    expect(longTga).toContain("page%5Bsize%5D=5000");
+    const longYahoo = macroYahooChartUrl("^MOVE", {
+      lookbackDays: 1130,
+      nowMs: Date.parse("2026-12-19T00:00:00Z"),
+    });
+    expect(longYahoo).toContain("period1=");
+    expect(longYahoo).toContain("period2=");
+    expect(longYahoo).toContain("interval=1d");
+    expect(macroRrpApiUrl(new Date("2026-12-19T00:00:00Z"), 1130)).toContain("startDate=2023-11-15");
+  });
+
+  it("차트 history만 긴 창으로 솎고, 최신값·직전·전주·분위수는 1년 통계 창 그대로다", () => {
+    // 2021-01 ~ 2026-12 월간 72점
+    const points: MacroDeskPoint[] = [];
+    for (let i = 0; i < 72; i += 1) {
+      const year = 2021 + Math.floor(i / 12);
+      const month = (i % 12) + 1;
+      points.push({ date: `${year}-${String(month).padStart(2, "0")}-01`, value: 100 + i });
+    }
+    const base = seriesOf(points);
+    // 기본: 1년 창(13점)만
+    expect(base.history).toHaveLength(13);
+    expect(base.history[base.history.length - 1]!.date).toBe("2026-12-01");
+
+    const long = seriesOf(points, { chartWindowDays: 5 * 365, chartHistoryLimit: 30 });
+    expect(long.history).toHaveLength(30); // 5년(61점)을 30점으로 솎음
+    expect(long.history[0]!.date < "2022-02-01").toBe(true); // 1년보다 훨씬 이전까지
+    expect(long.history[long.history.length - 1]!.date).toBe("2026-12-01");
+    // 통계는 1년 창 그대로 — 직전(2026-11)·전주 아님
+    expect(long.value).toBe(base.value);
+    expect(long.previous).toBe(base.previous);
+    expect(long.previousDate).toBe(base.previousDate);
+    expect(long.stats?.count).toBe(base.stats?.count);
+  });
+
+  it("fetchMacroDeskSignals에 긴 구간을 넘기면 조회 시작일이 앞당겨지고 차트 history가 길어진다", async () => {
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.startsWith("https://fred.stlouisfed.org/graph/fredgraph.csv")) {
+        const id = new URL(url).searchParams.get("id") ?? "";
+        if (id === "WALCL") return csvResponse(fredCsvText("WALCL", WALCL_WEEKLY));
+        if (id === "BAMLH0A0HYM2") return csvResponse(fredCsvText("BAMLH0A0HYM2", HY_OAS));
+        if (id === "T10Y2Y") return csvResponse(fredCsvText("T10Y2Y", T10Y2Y));
+        if (id === "DFII10") return csvResponse(fredCsvText("DFII10", DFII10));
+        if (id === "T10YIE") return csvResponse(fredCsvText("T10YIE", T10YIE));
+        return new Response("no", { status: 404 });
+      }
+      if (url.startsWith("https://query1.finance.yahoo.com/v8/finance/chart/")) {
+        const symbol = decodeURIComponent(url.split("/chart/")[1]!.split("?")[0]!);
+        if (symbol === "^MOVE") return jsonResponse(yahooChartBody(MOVE));
+        if (symbol === "HG=F") return jsonResponse(yahooChartBody(COPPER));
+        if (symbol === "GC=F") return jsonResponse(yahooChartBody(GOLD));
+        return new Response("no", { status: 404 });
+      }
+      if (url.includes("api.fiscaldata.treasury.gov")) return jsonResponse(TGA_BODY);
+      if (url.includes("markets.newyorkfed.org")) return jsonResponse(RRP_BODY);
+      return new Response("not found", { status: 404 });
+    });
+
+    const payload = await fetchMacroDeskSignals(
+      baseOptions(fetchImpl as unknown as typeof fetch, {
+        lookbackDays: 3 * 365 + 35,
+        chartWindowDays: 3 * 365,
+        chartHistoryLimit: 220,
+      }),
+    );
+    expect(payload.ok).toBe(true);
+    const fredUrl = urls.find((u) => u.includes("id=T10Y2Y"))!;
+    expect(fredUrl).toContain("cosd=2023-11-15");
+    const yahooUrl = urls.find((u) => u.includes("%5EMOVE"))!;
+    expect(yahooUrl).toContain("period1=");
+    const tgaUrl = urls.find((u) => u.includes("api.fiscaldata.treasury.gov"))!;
+    expect(tgaUrl).toContain("page%5Bsize%5D=5000");
   });
 });

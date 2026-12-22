@@ -1,7 +1,17 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { DESK_LABEL, DESK_NUM, LiveDot } from "@/components/globe/desk/DeskPanel";
+import { ChartTimeframeSelector } from "@/components/globe/charts/ChartTimeframeSelector";
+import {
+  DEFAULT_MACRO_TIMEFRAME,
+  chartTimeframeLabel,
+  dataSpanMsFromDates,
+  slicePointsByTimeframeDate,
+  sliceWeeklyValuesByTimeframe,
+  weeklyHistorySpanMs,
+  type ChartTimeframeKey,
+} from "@/lib/chartRanges";
 import { FreightSupplyDesk, SovereignRatesDesk } from "@/components/globe/macro/RatesFreightDesk";
 import { TreasuryAuctionsBlock } from "@/components/globe/macro/TreasuryAuctionsBlock";
 import { formatM2Month, formatM2SignedPct, formatM2Trillion } from "@/components/globe/macro/M2LiquidityChart";
@@ -152,13 +162,22 @@ export function M2DeskFullView({
   loading?: boolean;
 }) {
   const en = lang === "en";
+  const [timeframe, setTimeframe] = useState<ChartTimeframeKey>(DEFAULT_MACRO_TIMEFRAME);
   const ok = !!payload && payload.ok && payload.latest != null && payload.series.length >= 2;
   const latest = ok && payload ? payload.latest! : null;
   const yoyTone = signedTone(payload?.yoyPct);
   const stroke = signedColor(payload?.yoyPct);
-  const geo = ok && payload
+  const history = payload
+    ? payload.longSeries && payload.longSeries.length >= payload.series.length
+      ? payload.longSeries
+      : payload.series
+    : [];
+  const sliced = slicePointsByTimeframeDate(history, timeframe);
+  const chartPoints = sliced.length >= 2 ? sliced : history;
+  const tfLabel = chartTimeframeLabel(timeframe, lang);
+  const geo = ok && payload && chartPoints.length >= 2
     ? areaChartGeometry(
-        payload.series.map((point) => point.valueTrillion),
+        chartPoints.map((point) => point.valueTrillion),
         {
           width: M2_FULL_VIEW.width,
           height: M2_FULL_VIEW.height,
@@ -166,7 +185,7 @@ export function M2DeskFullView({
           padRight: 66,
           padTop: 18,
           padBottom: 26,
-          labels: payload.series.map((point) => point.date),
+          labels: chartPoints.map((point) => point.date),
         },
       )
     : null;
@@ -241,6 +260,14 @@ export function M2DeskFullView({
           </div>
 
           <div className="border-b border-cv-termLine px-3 py-2" data-m2-full-chart-block>
+            <ChartTimeframeSelector
+              cadence="monthly"
+              value={timeframe}
+              onChange={setTimeframe}
+              lang={lang}
+              dataSpanMs={dataSpanMsFromDates(history.map((point) => point.date))}
+              className="mb-1.5"
+            />
             {geo ? (
               <svg
                 data-m2-full-chart
@@ -249,8 +276,8 @@ export function M2DeskFullView({
                 role="img"
                 aria-label={
                   en
-                    ? `US M2 money stock, last ${payload.series.length} months, latest ${formatM2Trillion(latest.valueTrillion)}`
-                    : `미국 M2 통화량 최근 ${payload.series.length}개월 영역 그래프, 최신 ${formatM2Trillion(latest.valueTrillion)}`
+                    ? `US M2 money stock, ${tfLabel} (${chartPoints.length} monthly points), latest ${formatM2Trillion(latest.valueTrillion)}`
+                    : `미국 M2 통화량 ${tfLabel} 추이 (월간 ${chartPoints.length}점) 영역 그래프, 최신 ${formatM2Trillion(latest.valueTrillion)}`
                 }
                 className="block h-auto w-full overflow-visible"
               >
@@ -604,7 +631,15 @@ function CotFullSpark({ history, zone }: { history: readonly number[]; zone: Cot
   );
 }
 
-function CotFullCells({ position, en }: { position: CotPosition; en: boolean }) {
+function CotFullCells({
+  position,
+  en,
+  timeframe,
+}: {
+  position: CotPosition;
+  en: boolean;
+  timeframe: ChartTimeframeKey;
+}) {
   const tone = ZONE_TONE[position.zone];
   return (
     <>
@@ -630,13 +665,24 @@ function CotFullCells({ position, en }: { position: CotPosition; en: boolean }) 
         </div>
       </td>
       <td className="py-1.5">
-        <CotFullSpark history={position.history} zone={position.zone} />
+        <CotFullSpark
+          history={sliceWeeklyValuesByTimeframe(position.history, timeframe)}
+          zone={position.zone}
+        />
       </td>
     </>
   );
 }
 
-function CotFullRows({ market, en }: { market: CotMarket; en: boolean }) {
+function CotFullRows({
+  market,
+  en,
+  timeframe,
+}: {
+  market: CotMarket;
+  en: boolean;
+  timeframe: ChartTimeframeKey;
+}) {
   return (
     <Fragment>
       <tr data-cot-full-market={market.id} data-cot-zone={market.nonCommercial.zone}>
@@ -646,7 +692,7 @@ function CotFullRows({ market, en }: { market: CotMarket; en: boolean }) {
             {en ? "non-commercial" : "비상업"}
           </span>
         </th>
-        <CotFullCells position={market.nonCommercial} en={en} />
+        <CotFullCells position={market.nonCommercial} en={en} timeframe={timeframe} />
       </tr>
       {market.leveraged ? (
         <tr data-cot-full-leveraged={market.id} data-cot-zone={market.leveraged.zone}>
@@ -654,7 +700,7 @@ function CotFullRows({ market, en }: { market: CotMarket; en: boolean }) {
             <span aria-hidden className="mr-1 text-cv-termMuted">↳</span>
             {en ? "Leveraged money" : "관리형 머니"}
           </th>
-          <CotFullCells position={market.leveraged} en={en} />
+          <CotFullCells position={market.leveraged} en={en} timeframe={timeframe} />
         </tr>
       ) : null}
     </Fragment>
@@ -675,12 +721,17 @@ export function LiquidityCotFullView({
   loading?: boolean;
 }) {
   const en = lang === "en";
+  const [cotTimeframe, setCotTimeframe] = useState<ChartTimeframeKey>(DEFAULT_MACRO_TIMEFRAME);
   const liqOk = !!liquidity && liquidity.ok;
   const cotOk = !!cot && cot.ok && cot.markets.length > 0;
   const net = liquidity?.net;
   const showNet = liqOk && net?.ok && net.direction && net.weeklyDrainBn != null;
   const sourceOk = cot?.sources.find((s) => s.id === "cftc-disaggregated")?.ok ?? false;
   const sampleLabel = cot ? (en ? `${cot.windowWeeks}w sample` : `${cot.windowWeeks}주 표본`) : "";
+  const longestCotHistory = (cot?.markets ?? []).reduce(
+    (max, market) => Math.max(max, market.nonCommercial.history.length, market.leveraged?.history.length ?? 0),
+    0,
+  );
 
   return (
     <section
@@ -786,6 +837,15 @@ export function LiquidityCotFullView({
               </p>
             ) : (
               <div className="px-3 py-2">
+                <div className="mb-1.5" data-cot-full-timeframe-row>
+                  <ChartTimeframeSelector
+                    cadence="weekly"
+                    value={cotTimeframe}
+                    onChange={setCotTimeframe}
+                    lang={lang}
+                    dataSpanMs={weeklyHistorySpanMs(longestCotHistory)}
+                  />
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left" data-cot-full-table>
                     <thead>
@@ -809,7 +869,7 @@ export function LiquidityCotFullView({
                     </thead>
                     <tbody className="divide-y divide-cv-termLine/30">
                       {cot!.markets.map((market) => (
-                        <CotFullRows key={market.id} market={market} en={en} />
+                        <CotFullRows key={market.id} market={market} en={en} timeframe={cotTimeframe} />
                       ))}
                     </tbody>
                   </table>

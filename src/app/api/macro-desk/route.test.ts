@@ -222,6 +222,46 @@ describe("GET /api/macro-desk", () => {
     expect(body.sources.find((s) => s.id === "yahoo-move")?.error).toBeTruthy();
   });
 
+  it("timeframe=3Y는 그 구간 이력을 따로 받아 캐시하고, 기본 캐시와 섞지 않는다", async () => {
+    const fetchMock = stubFetch();
+    const { GET } = await import("./route");
+    const baseRes = await GET(REQUEST);
+    const baseBody = (await baseRes.json()) as RouteBody & { timeframe?: string };
+    expect(baseBody.timeframe).toBeUndefined();
+    const afterBase = fetchMock.mock.calls.length;
+    expect(afterBase).toBe(10);
+
+    const longRequest = new Request("https://conflict-view.vercel.app/api/macro-desk?timeframe=3Y", {
+      headers: { "x-forwarded-for": "198.51.100.7" },
+    });
+    const longRes = await GET(longRequest);
+    expect(longRes.status).toBe(200);
+    const longBody = (await longRes.json()) as RouteBody & { timeframe?: string };
+    expect(longBody.ok).toBe(true);
+    expect(longBody.timeframe).toBe("3Y");
+    expect(longBody.cached).toBe(false);
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(afterBase);
+    const calledUrls = fetchMock.mock.calls.map((call) => String((call as unknown[])[0]));
+    expect(calledUrls.some((u) => u.includes("cosd=2023-"))).toBe(true);
+    expect(calledUrls.some((u) => u.includes("page%5Bsize%5D=5000"))).toBe(true);
+    expect(calledUrls.some((u) => u.includes("period1="))).toBe(true);
+
+    const cachedRes = await GET(longRequest);
+    const cachedBody = (await cachedRes.json()) as RouteBody & { cached: boolean };
+    expect(cachedBody.cached).toBe(true);
+  });
+
+  it("모르는 기간(2Y)은 400으로 거절한다", async () => {
+    stubFetch();
+    const { GET } = await import("./route");
+    const res = await GET(
+      new Request("https://conflict-view.vercel.app/api/macro-desk?timeframe=2Y", {
+        headers: { "x-forwarded-for": "198.51.100.7" },
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
   it("전부 실패하면 ok:false이고 CDN에 붙이지 않는다(no-store)", async () => {
     stubFetch({ failAll: true });
     const { GET } = await import("./route");

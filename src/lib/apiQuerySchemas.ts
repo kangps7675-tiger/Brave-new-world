@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHART_TIMEFRAME_KEYS } from "@/lib/chartRanges";
 
 /** Query flag: live=1 */
 export const liveFlagSchema = z
@@ -127,6 +128,17 @@ export const stockReactionQuerySchema = z.object({
   mode: z.enum(["reaction", "counterfactual"]).optional().default("reaction"),
 });
 
+/** 종목 차트 이력 — 심볼 + 공용 10단 기간(6H·1D·1W·1M·3M·6M·1Y·3Y·5Y·10Y) */
+export const stockHistoryQuerySchema = z.object({
+  symbol: z.string().min(1).max(24),
+  timeframe: z.enum(CHART_TIMEFRAME_KEYS),
+});
+
+/** 매크로 데스크 차트 이력 — 공용 10단 기간(없으면 기본 1년) */
+export const macroDeskQuerySchema = z.object({
+  timeframe: z.enum(CHART_TIMEFRAME_KEYS).optional(),
+});
+
 /**
  * 공습 이력 시각+반경 검색.
  * - at + windowHours: 주장 시각 ±N시간
@@ -167,6 +179,8 @@ export type ViewportPathsQuery = z.infer<typeof viewportPathsQuerySchema>;
 export type ViewportPointsQuery = z.infer<typeof viewportPointsQuerySchema>;
 export type ShipMovementsQuery = z.infer<typeof shipMovementsQuerySchema>;
 export type StockReactionQuery = z.infer<typeof stockReactionQuerySchema>;
+export type StockHistoryQuery = z.infer<typeof stockHistoryQuerySchema>;
+export type MacroDeskQuery = z.infer<typeof macroDeskQuerySchema>;
 export type AirRaidHistoryQueryParams = z.infer<typeof airRaidHistoryQuerySchema>;
 
 /** Parse URLSearchParams with a Zod schema; returns 400 payload on failure. */

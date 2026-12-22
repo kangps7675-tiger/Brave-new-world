@@ -348,6 +348,12 @@ describe("기관 매크로 데스크 — 접힌 줄과 지표 줄", () => {
     expect(html).toContain("data-macro-desk-chart-line=\"derived-net-liquidity\"");
     expect(html).toContain("data-macro-desk-chart-line=\"fred-walcl\"");
     expect(html).toContain("data-macro-desk-chart-line=\"treasury-tga\"");
+    // 공용 기간 10단 — 일간 계열이라 6시간·1일은 잠그고 1주부터 연다
+    expect(html).toContain('data-chart-timeframe-selector="daily"');
+    expect(html).toMatch(/data-chart-timeframe="6H" data-enabled="0"[^>]*disabled=""/);
+    expect(html).toMatch(/data-chart-timeframe="1D" data-enabled="0"[^>]*disabled=""/);
+    expect(html).toMatch(/data-chart-timeframe="1W" data-enabled="1"/);
+    expect(html).toContain('data-macro-desk-chart-tf="1Y"');
     // 구성 계열 값 줄과 원문 링크
     expect(html).toContain("data-macro-desk-series=\"fred-walcl\"");
     expect(html).toContain("data-macro-desk-series=\"treasury-tga\"");
