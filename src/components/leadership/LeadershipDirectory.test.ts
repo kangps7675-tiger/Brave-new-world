@@ -31,6 +31,13 @@ describe("조직도 화면", () => {
     expect(html).toContain("존 랫클리프");
   });
 
+  it("비공식 특사·핵심 협상 창구 섹션을 함께 그린다", () => {
+    expect(html).toContain("data-key-envoys-section");
+    expect(html).toContain("비공식 특사 · 핵심 협상 창구");
+    expect(html).toContain("스티브 위트코프");
+    expect(html).toContain("재러드 쿠슈너");
+  });
+
   it("지역 탭과 나라 탭, 최근 교체 필터를 둔다", () => {
     expect(html).toContain("동아시아");
     expect(html).toContain("중동");

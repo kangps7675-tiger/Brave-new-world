@@ -23,6 +23,7 @@ import { publishLandingLanguage, useLandingLanguage } from "@/lib/landingLanguag
 import { recentDocsQuery } from "@/lib/officialDocs/docWindows";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { NewsStreamPayload } from "@/lib/news/types";
+import { KeyEnvoysCard } from "./KeyEnvoysCard";
 import { PersonPanel } from "./PersonPanel";
 import styles from "./LeadershipDirectory.module.css";
 import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
@@ -361,6 +362,10 @@ export function LeadershipDirectory({
             )}
           </p>
         </header>
+
+        <div className={styles.section}>
+          <KeyEnvoysCard lang={lang} items={items} feedState={loading ? "loading" : failed ? "failed" : "ok"} />
+        </div>
 
         <section className={styles.section} aria-labelledby="moving-title">
           <div className={styles.sectionHead}>
