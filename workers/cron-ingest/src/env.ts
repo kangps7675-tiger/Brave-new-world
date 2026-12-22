@@ -257,6 +257,11 @@ export type IngestEnv = {
   /** 예: VerdictGlobe <digest@example.com> — secret 또는 vars */
   EMAIL_FROM?: string;
   /**
+   * 베타 얼리버드 예약이 들어오면 운영자에게 한 통 보낸다. `npx wrangler secret put EARLYBIRD_NOTIFY_EMAIL -c wrangler.ingest.toml`
+   * 비어 있으면 알림만 건너뛴다(예약 저장과 확인 메일은 그대로).
+   */
+  EARLYBIRD_NOTIFY_EMAIL?: string;
+  /**
    * 확인·해지 링크의 공개 주소 (끝 슬래시 없이).
    * 예: https://www.verdictglobe.com
    * 비우면 구독 접수 시점의 워커 주소를 쓰고, 하루 발송은 건너뛴다.
