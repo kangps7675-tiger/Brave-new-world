@@ -225,6 +225,7 @@ const UKRAINE_STEMS: Array<{ stem: string; zone: string }> = [
   { stem: "київськ", zone: "Kyiv" },
   { stem: "києв", zone: "Kyiv" },
   { stem: "киевщ", zone: "Kyiv" },
+  { stem: "киев", zone: "Kyiv" },
   { stem: "житомир", zone: "Zhytomyr" },
   { stem: "віннич", zone: "Vinnytsia" },
   { stem: "виннич", zone: "Vinnytsia" },
@@ -456,7 +457,11 @@ export function matchUkraineStemPlace(text: string): TelegramPlaceHit | null {
   const haystack = normalizePlaceKey(text ?? "");
   if (haystack.length < 4) return null;
   const zones = new Map(listUkraineAlertZones().map((z) => [z.name, z] as const));
+  // 키이우 시의 «Дніпровський район»(드니프로우스키 구)는 드니프로 시가 아니다.
+  // 짧은 어간 дніпр/днепр는 이 구 이름에 걸리므로, 같은 글에 키이우 어간이 있으면 건너뛴다.
+  const mentionsKyiv = /(?<![\p{Script=Cyrillic}])(?:київ|києв|киев)/iu.test(haystack);
   for (const { stem, zone } of UKRAINE_STEMS) {
+    if (zone === "Dnipro" && mentionsKyiv && (stem === "дніпр" || stem === "днепр")) continue;
     const entry = zones.get(zone);
     if (!entry) continue;
     let re: RegExp;
