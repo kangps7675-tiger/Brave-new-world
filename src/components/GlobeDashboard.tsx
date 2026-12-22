@@ -2176,6 +2176,7 @@ export function GlobeDashboard({
     showNuclearSites,
     showNuclearStockpiles,
     showStrategicNuclearSites,
+    showNuclearSubWatch,
     showCrinkBases,
     showInternetExchanges,
     showRefugeeCamps,
@@ -2597,6 +2598,7 @@ export function GlobeDashboard({
   const setShowNuclearStockpiles = (v: boolean) => togglePref("showNuclearStockpiles", v);
   const setShowStrategicNuclearSites = (v: boolean) =>
     togglePref("showStrategicNuclearSites", v);
+  const setShowNuclearSubWatch = (v: boolean) => togglePref("showNuclearSubWatch", v);
   const setShowCrinkBases = (v: boolean) => togglePref("showCrinkBases", v);
   const setShowInternetExchanges = (v: boolean) => togglePref("showInternetExchanges", v);
   const setShowRefugeeCamps = (v: boolean) => togglePref("showRefugeeCamps", v);
@@ -5670,6 +5672,8 @@ export function GlobeDashboard({
     setShowNuclearStockpiles,
     showStrategicNuclearSites,
     setShowStrategicNuclearSites,
+    showNuclearSubWatch,
+    setShowNuclearSubWatch,
     showCrinkBases,
     setShowCrinkBases,
     isEconomyViewer,
@@ -7405,6 +7409,7 @@ export function GlobeDashboard({
     groundEnergyAnomalies,
     showStrikeFlash,
     showStrategicNuclearSites,
+    showNuclearSubWatch,
     showCrinkBases,
   });
 

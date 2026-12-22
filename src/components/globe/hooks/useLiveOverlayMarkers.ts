@@ -5,6 +5,7 @@ import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import { chokeGlowRingSeed } from "@/data/logisticsRiskPoints";
 import { pickFairByCell, pickFairVesselsByCell } from "@/lib/aisGlobalSample";
 import { mergeCarriersWithAisPositions } from "@/lib/aisCarrierMatch";
+import { hidesAisSubmarineOnGlobe } from "@/lib/aisVesselClass";
 import { isDeepInlandPoint } from "@/lib/maritimeAlertCoords";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import { isHtmlStaticKind } from "@/lib/infraStaticMarkers";
@@ -65,6 +66,19 @@ export type UseLiveOverlayMarkersOptions = {
 };
 
 const AIS_WORLD_RADIUS_DEG = 400; // 뷰포트 컷 해제 — 선박은 symbol 레이어라 LOD 상한까지 전 지구를 그린다
+
+/**
+ * 지구본 AIS 표시 후보 — 항모 AIS 병합분과 일반/국적 미상 AIS 잠수함을 뺀다.
+ * 미·중·러 3대 핵잠은 공개 확인 72h NuclearSubLayer만 그린다.
+ */
+export function filterGlobeAisVessels(
+  aisVessels: readonly AisVessel[],
+  carrierMatchedMmsi: ReadonlySet<string>,
+): AisVessel[] {
+  return aisVessels.filter(
+    (vessel) => !carrierMatchedMmsi.has(vessel.mmsi) && !hidesAisSubmarineOnGlobe(vessel),
+  );
+}
 
 export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
   const {
@@ -228,11 +242,10 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
     // 군·민 세부 토글이 둘 다 꺼진 저장값은 의도된 상태가 아니다 — 전부 걸러 빈 화면이 되므로 둘 다 켠 것으로 본다
     const subBothOff = !showAisMilitary && !showAisCommercial;
     const displayMax = liveAisDisplayMax(globeLodTier, ultraLite);
-    const liveFiltered = aisVessels
-      .filter((vessel) => !carrierAisMerge.matchedMmsi.has(vessel.mmsi))
-      .filter((vessel) =>
+    const liveFiltered = filterGlobeAisVessels(aisVessels, carrierAisMerge.matchedMmsi).filter(
+      (vessel) =>
         subBothOff || (vessel.category === "military" ? showAisMilitary : showAisCommercial),
-      );
+    );
     // 전역뷰는 유럽·동아시아 같은 빽빽한 해역이 400자리를 다 먹지 않게 위경도 셀 균등 표본으로 고른다.
     // 확대(대륙·지역·근접)에서는 카메라 화면 안 우선 → 가까운 순을 그대로 쓴다.
     const live = showAis
@@ -253,7 +266,9 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
     const seen = new Set(live.map((v) => v.mmsi));
     const base = [...live, ...disguised.filter((v) => !seen.has(v.mmsi))].filter((v) => !incidentMmsi.has(v.mmsi));
     // 사건에 걸린 배라도 좌표가 명백히 내륙 깊숙이 있으면(원천 오타) 지도 핀으로 찍지 않는다
-    const incidentSea = incidentVessels.filter((v) => !isDeepInlandPoint(v.lat, v.lng));
+    const incidentSea = incidentVessels.filter(
+      (v) => !isDeepInlandPoint(v.lat, v.lng) && !hidesAisSubmarineOnGlobe(v),
+    );
     return [...base, ...(showAis ? incidentSea : [])].map((vessel) => ({
       ...vessel,
       markerId: vessel.disguised ? `disguised-${vessel.mmsi}` : `ais-${vessel.mmsi}`,

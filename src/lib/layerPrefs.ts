@@ -136,6 +136,11 @@ export type LayerPrefs = {
    */
   showStrategicNuclearSites: boolean;
   /**
+   * 미·중·러 3대 핵잠 — 공식 기항·해협 부상 통과가 공개 확인된 때만 72시간 노출.
+   * 평소엔 0개(가짜 위치 없음), 48~72시간 페이드아웃 후 자동 숨김.
+   */
+  showNuclearSubWatch: boolean;
+  /**
    * CRINK 공개 핵심 기지 경량 3D — 공개 좌표가 확인된 중·러·이·북 기지 14곳.
    * 줌 8 이상에서만 fill-extrusion 블록, 그 아래·라이트 모드에서는 평면 점.
    * 클릭하면 「7일 OSINT 보고서」 모달을 연다.
@@ -425,6 +430,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showNuclearSites: false,
   /** 전략 핵시설 — 기본 ON. 레이어 패널 군사·안보에서 끄고 켠다 */
   showStrategicNuclearSites: true,
+  /** 3대 핵잠 공개 확인 72h — 평소엔 0개라 첫 화면에 해가 없다 */
+  showNuclearSubWatch: true,
   /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
   showCrinkBases: false,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */

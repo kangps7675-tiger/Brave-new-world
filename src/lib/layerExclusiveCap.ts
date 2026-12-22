@@ -55,6 +55,7 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showMissileSilos",
   "showStrategicMissileBases",
   "showStrategicNuclearSites",
+  "showNuclearSubWatch",
   "showGdeltWar",
   "showGdeltOceanCompetition",
   "showFirmsFires",

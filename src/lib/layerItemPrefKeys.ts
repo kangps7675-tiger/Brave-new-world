@@ -95,6 +95,7 @@ export const LAYER_ITEM_PREF_KEYS: Partial<Record<string, keyof LayerPrefs>> = {
   "missile-test-sites": "showMissileTestSites",
   "missile-silo-fields": "showMissileSiloFields",
   "strategic-nuclear-sites": "showStrategicNuclearSites",
+  "nuclear-sub-watch": "showNuclearSubWatch",
   "crink-bases": "showCrinkBases",
   "nuclear-stockpiles": "showNuclearStockpiles",
   "military-air": "showMilitaryActivity",

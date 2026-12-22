@@ -41,6 +41,7 @@ import { CARRIER_MARKER_ICON_SIZE, type CarrierDeckIconSize } from "@/data/usCar
 import {
   aisCommercialPointColor,
   AIS_SURFACE_COMBATANT_FILL,
+  hidesAisSubmarineOnGlobe,
   usesSurfaceCombatantDeckIcon,
 } from "@/lib/aisVesselClass";
 import { aisShipIconSvg, aisVesselHeadingDeg } from "@/lib/aisVesselMarkers";
@@ -49,7 +50,7 @@ import {
   disguisedVesselHullSvg,
   disguisedVesselMarkSvg,
 } from "@/lib/disguisedVesselIcon";
-import { submarineTopDownIconSvg } from "@/lib/submarineDeckIcon";
+import { submarineSideIconSvg } from "@/lib/submarineDeckIcon";
 import { surfaceCombatantTacticalIconSvg } from "@/lib/surfaceCombatantDeckIcon";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
 
@@ -206,7 +207,7 @@ export async function ensureAisSymbolImages(map: MapLike): Promise<void> {
   const subSize: SubmarineIconSize = SUBMARINE_MARKER_SIZE;
   add(
     AIS_SUBMARINE_ICON_ID,
-    submarineTopDownIconSvg(subSize, subSize.width),
+    submarineSideIconSvg(subSize, subSize.width),
     subSize.width,
     subSize.height,
   );
@@ -316,8 +317,11 @@ export function buildAisSymbolModel(
     const disguised = Boolean(vessel.disguised);
     const military = vessel.category === "military";
     const surface = !disguised && military && usesSurfaceCombatantDeckIcon(vessel.militaryKind);
-    const submarine = !disguised && military && vessel.militaryKind === "submarine";
     const carrier = !disguised && military && vessel.militaryKind === "carrier";
+
+    // 미·중·러 3대 핵잠만 노출 — 일반/국적 미상 AIS 잠수함은 지구본 symbol 마커에서 숨긴다.
+    // 3대 핵잠은 공개 확인 72h NuclearSubLayer가 국가별 팔레트로 따로 그린다.
+    if (hidesAisSubmarineOnGlobe(vessel)) continue;
 
     const index = items.length;
     items.push(vessel);
@@ -391,16 +395,14 @@ export function buildAisSymbolModel(
       continue;
     }
 
-    // 일반 상선 + 항모 + 잠수함 — useGlobeMapGlobeProps.htmlRotation과 동일하게
+    // 일반 상선 + 항모 — useGlobeMapGlobeProps.htmlRotation과 동일하게
     // allowStationaryHeading 옵션 없이 계산한다 (항모와 같은 배선).
-    // 잠수함은 저속·정지 중에도 침로를 유지한다(탑다운 헐이 진행 방향을 담는다).
-    const heading = aisVesselHeadingDeg(vessel, submarine ? { allowStationaryHeading: true } : undefined);
-    const stopped = !carrier && !submarine && isStopped(vessel);
+    // (잠수함은 위에서 걸러 지구본 symbol 마커에 들어오지 않는다)
+    const heading = aisVesselHeadingDeg(vessel);
+    const stopped = !carrier && isStopped(vessel);
     const icon = carrier
       ? AIS_CARRIER_ICON_ID
-      : submarine
-        ? AIS_SUBMARINE_ICON_ID
-        : aisGenericIconId(genericBucket(vessel.shipType), stopped);
+      : aisGenericIconId(genericBucket(vessel.shipType), stopped);
     headingFeatures.push({
       type: "Feature",
       geometry: { type: "Point", coordinates: [lng, lat] },

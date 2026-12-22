@@ -17,7 +17,7 @@ import {
 } from "@/lib/disguisedVesselIcon";
 import { surfaceCombatantTacticalIconSvg } from "@/lib/surfaceCombatantDeckIcon";
 import {
-  submarineTopDownIconSvg,
+  submarineSideIconSvg,
 } from "@/lib/submarineDeckIcon";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
 import { safeColor } from "@/lib/svgSafe";
@@ -366,10 +366,10 @@ export function createAisVesselBadge(
       icon.style.opacity = "0.78";
     }
   } else if (submarine) {
-    // 잠수함 — 탑다운 시가형 헐. 회전은 htmlRotation(icon-rotate)이 맡는다.
+    // 잠수함 — 날렵한 옆모습 v2(OPTION B). 회전은 htmlRotation(icon-rotate)이 맡는다.
     icon.style.width = `${SUBMARINE_MARKER_SIZE.width}px`;
     icon.style.height = `${SUBMARINE_MARKER_SIZE.height}px`;
-    icon.innerHTML = submarineTopDownIconSvg(SUBMARINE_MARKER_SIZE, SUBMARINE_MARKER_SIZE.width);
+    icon.innerHTML = submarineSideIconSvg(SUBMARINE_MARKER_SIZE, SUBMARINE_MARKER_SIZE.width);
     if (heading == null) {
       icon.style.transform = "rotate(-20deg)";
       icon.style.opacity = "0.72";
