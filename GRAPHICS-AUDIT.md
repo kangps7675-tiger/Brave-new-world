@@ -489,3 +489,37 @@ FPS가 낮으면 Ultra-Lite를 **자동 적용 후 배너로 통보**(되돌리�
 - 테스트: `disguisedVesselIcon.test.ts` 신규 5개, `aisVesselSymbols.test.ts`
   위장선 3개(heading 레이어·저속 침로 유지·침로 미상), `aisVesselMarkers.test.ts`
   트래커 2개. `vitest` 574파일·`next lint`·`verify:*` 통과.
+
+---
+
+## 2026-12-22 — AIS 수상전투함 표지 B안(전술 화살표형)
+
+수상전투함(구축·호위·초계·순양·상륙·순찰·지원·미분류) 표지를 옆모습(E/W)
+실루엣에서 승인된 **B안 전술 화살표형**으로 바꿨다. 옆모습은 화면 방위에 따라
+E/W만 바뀌고 임의 각도로 돌지 않아 침로를 읽을 수 없었고, 36px에서
+보트·부표처럼 보이고 16px에서는 붉은 덩어리로 뭉쳤다.
+
+- 시안 `.tmp-warship-marker/build.py`의 `icon_b` 기하·팔레트를 그대로 옮겼다
+  (`src/data/surfaceCombatantSilhouette.ts` — `SURFACE_COMBATANT_TACTICAL_*`).
+  64×64 viewBox, 지도 기본 36×36, 크림슨 링(`#ef4444`, 지름 48) · 스틸 그레이
+  화살촉 헐(`#dbe4ee`) · 함교 컷아웃(마스크) · 흰 침로선(`#f8fafc`).
+- 새 아이콘 빌더 `surfaceCombatantTacticalIconSvg()`
+  (`src/lib/surfaceCombatantDeckIcon.ts`). 정적 SVG 하나 — 필터·블러·그림자·
+  애니메이션 없는 저사양 안전. `headingLine:false`는 침로 미상용(침로선 제거).
+- `aisVesselSymbols.ts` — 수상전투함을 `ais-aspect-symbols`에서
+  `ais-heading-symbols`로 옮겼다. 아이콘은 `ais-surface-tactical-ink3`
+  (침로 있음)·`ais-surface-tactical-nohdg-ink3`(침로 미상) 2종을 36×36로 등록.
+  침로가 있으면 `rotate: heading`(연속 회전), 침로가 없으면 침로선 없는
+  아이콘을 -20° 기울이고 opacity 0.72로 그린다 — 방향을 지어내지 않는다.
+  이로써 카메라 방위에 따라 그림이 바뀌는 AIS 표지가 없어져
+  `aisSymbolBearingFor()`는 항상 0을 돌려준다(지도 회전 중 GeoJSON 재빌드 없음).
+  aspect 레이어에는 위장선 느낌표 배지만 남는다.
+- DOM 배지 쪽도 같은 표지로 맞췄다(`aisVesselMarkers.ts`의 군함 가지,
+  `useGlobeMapGlobeProps.ts`의 `htmlRotation`/`htmlRotationAlignment`,
+  `MapGlobeView.tsx`의 `headingKey` — 옆모습 E/W 분기 제거).
+- 옆모습 그리기(`warshipProfileIconSvg`·`surfaceCombatantIconSvg`)는 주간 함정
+  이동기·리스트(`shipMovements/globeOverlay.ts`)용으로 남긴다.
+- 테스트: `surfaceCombatantDeckIcon.test.ts` 신규 8개(B안 기하·팔레트·침로선
+  유무·마스크 id·accent 검증·정적 SVG), `aisVesselSymbols.test.ts` 수상전투함
+  회전·방위 독립·침로 미상·등록 치수(72×72 로드, pixelRatio 2)로 갱신.
+

@@ -499,32 +499,9 @@ function renderHtmlMarkerNode(
                 const alignment = htmlRotationAlignment(enriched);
                 const rotKey =
                   alignment === "map" ? Math.round((((rotation % 360) + 360) % 360) / 5) * 5 : 0;
-                const milKind = String(
-                  (enriched as { militaryKind?: string | null }).militaryKind ?? "",
-                );
-                const disguised = Boolean((enriched as { disguised?: boolean }).disguised);
-                // 수상함만 옆모습 E/W — 항모·잠수함·위장선은 탑다운 헐 + 침로 회전
-                const sideProfileHull =
-                  !disguised &&
-                  (enriched as { category?: string }).category === "military" &&
-                  milKind !== "" &&
-                  milKind !== "unknown" &&
-                  milKind !== "carrier" &&
-                  milKind !== "submarine";
-                const headingRaw = Number(
-                  (enriched as { courseOverGround?: number; trueHeading?: number })
-                    .courseOverGround ??
-                    (enriched as { trueHeading?: number }).trueHeading ??
-                    0,
-                );
-                const relHeading = (((headingRaw - bearingDeg) % 360) + 360) % 360;
-                const headingKey = sideProfileHull
-                  ? relHeading > 180
-                    ? "w"
-                    : "e"
-                  : alignment === "map"
-                    ? String(rotKey)
-                    : "0";
+                // 모든 AIS 표지(수상전투함 B안 포함)가 탑다운 + 침로 회전이라 옆모습 E/W
+                // 분기는 없다 — map-aligned는 5° 양자화 회전값, 나머지는 "0"
+                const headingKey = alignment === "map" ? String(rotKey) : "0";
                 // 전부 viewport — map pitch면 사망자만 기울며 같은 좌표의 콜아웃·네온과 한 덩어리처럼 보임
                 const pitchAlignment = "viewport" as const;
                 // MapLibre는 react-globe htmlAltitude를 무시 → 픽셀 오프셋으로 종류 분리
@@ -2185,16 +2162,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const onGdeltPinHover = props.onGdeltPinHover as ((item: unknown | null) => void) | undefined;
 
   /**
-   * 선박(AIS) symbol 레이어 — 항공기와 달리 옆모습(E/W) 판정이 카메라 방위
-   * (mapBearingDeg, 바로 아래서 정의)에 좌우되므로 geojson을 여기서 굽는다.
-   * 5° 단위로 양자화해 회전 중 재빌드 빈도를 억제한다 (aisSymbolBearingBucket).
+   * 선박(AIS) symbol 레이어 — 항공기와 같은 symbol 레이어다. 모든 AIS 표지가
+   * 카메라 방위가 아니라 배의 침로만큼 `icon-rotate`로 돌므로(수상전투함은 B안
+   * 전술 화살표형) 방위 의존 값(aisSymbolBearing)은 0으로 고정된다.
    */
   const aisSymbolVessels = (props.aisSymbolVessels as AisSymbolInput[] | undefined) ?? EMPTY_AIS_VESSELS;
   const aisSymbolSelectedMmsi =
     typeof props.aisSymbolSelectedMmsi === "string" ? props.aisSymbolSelectedMmsi : null;
   /**
-   * AIS 레이어가 꺼져 있으면(showAis OFF → 표시 선박 0척) 방위 의존 값을 0으로 고정한다.
-   * 지도를 5° 돌릴 때마다 useMemo가 헛돌아 빈 GeoJSON을 다시 굽지 않게 하고,
+   * AIS 레이어가 꺼져 있어도(showAis OFF → 표시 선박 0척) 방위 의존 값은 0이다 —
    * 빈 상태는 모듈 상수 EMPTY_AIS_SYMBOL_MODEL을 그대로 돌려준다.
    */
   const aisSymbolBearing = aisSymbolBearingFor(aisSymbolVessels, mapBearingDeg);
@@ -5324,10 +5300,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {/*
          * 선박(AIS) — DOM Marker가 아니라 symbol 레이어. (aisVesselSymbols.ts)
          * 두 레이어로 나눈다:
-         *   - heading: 일반 상선·항모·잠수함·위장선 — icon-rotate로 실제 회전(항공기와 동일)
-         *   - aspect : 수상전투함 — 옆모습(E/W) 실루엣 교체, 회전은 0 고정
-         *     (viewport 정렬 — 카메라가 돌아도 화면상 좌우가 뒤집히지 않고
-         *      buildAisSymbolModel이 미리 카메라 방위 기준으로 E/W를 골라둔다)
+         *   - heading: 일반 상선·수상전투함(B안 전술 화살표형)·항모·잠수함·위장선 —
+         *     icon-rotate로 실제 회전(항공기와 동일)
+         *   - aspect : 위장선 느낌표 배지 전용 — 회전 고정 0, viewport 정렬
+         *     (수상전투함이 heading 레이어로 빠지면서 옆모습 E/W 교체 레이어가 아니게 됐다)
          */}
         {aisSymbolModel.headingGeojson.features.length > 0 ? (
           <Source
@@ -5443,12 +5419,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   7,
                   ["*", SYMBOL_SCALE, 1],
                 ],
+                // aspect 레이어는 이제 위장선 느낌표 배지 전용 — 회전하지 않도록 viewport 정렬·rotate 0
                 "icon-rotate": ["get", "rotate"],
                 "icon-rotation-alignment": "viewport",
                 "icon-pitch-alignment": "viewport",
                 "icon-allow-overlap": true,
                 "icon-ignore-placement": true,
-                // 옆모습은 세워 두되 선체 바닥(흘수선)이 좌표에 닿게 — 가운데 앵커면 공중에 뜬 것처럼 보인다
+                // 위장선 느낌표 배지 — 기존 레이어 앵커 그대로(바꾸면 배지 위치가 움직인다)
                 "icon-anchor": "bottom",
                 "text-field": [
                   "step",

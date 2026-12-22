@@ -1,6 +1,6 @@
 import type { AisVessel } from "@/data/geoTypes";
 import { SUBMARINE_MARKER_SIZE } from "@/data/submarineSilhouette";
-import { SURFACE_COMBATANT_PROFILE_SIZE } from "@/data/surfaceCombatantSilhouette";
+import { SURFACE_COMBATANT_TACTICAL_SIZE } from "@/data/surfaceCombatantSilhouette";
 import { CARRIER_MARKER_ICON_SIZE } from "@/data/usCarrierDeckSilhouette";
 import {
   aisCommercialPointColor,
@@ -15,11 +15,7 @@ import {
   DISGUISED_ICON_SIZE,
   disguisedVesselIconSvg,
 } from "@/lib/disguisedVesselIcon";
-import {
-  surfaceCombatantFacingFromRelativeHeading,
-  surfaceCombatantRelativeHeading,
-  warshipProfileIconSvg,
-} from "@/lib/surfaceCombatantDeckIcon";
+import { surfaceCombatantTacticalIconSvg } from "@/lib/surfaceCombatantDeckIcon";
 import {
   submarineTopDownIconSvg,
 } from "@/lib/submarineDeckIcon";
@@ -248,7 +244,11 @@ export function aisShipIconSvg(
   stopped = false,
 ): string {
   if (military) {
-    return warshipProfileIconSvg(color, { width: size + 8, height: Math.round((size + 8) * 0.7) }, "e");
+    // 군함(함종 미상 포함) — B안 전술 화살표형 탑다운 표지
+    return surfaceCombatantTacticalIconSvg(
+      { width: size, height: size },
+      { accentColor: color },
+    );
   }
   const fill = safeColor(color, TRACKER_COLOR.other);
   const w = size;
@@ -271,31 +271,22 @@ export function createAisVesselBadge(
     onHover: (vessel: AisVessel | null) => void;
     onClick: (vessel: AisVessel) => void;
   },
-  options?: { lang?: "ko" | "en"; mapBearingDeg?: number },
+  options?: { lang?: "ko" | "en"; /** 예전 옆모습 E/W 판정용 — 남겨 둔 인자(이제 쓰지 않는다) */ mapBearingDeg?: number },
 ): HTMLElement {
   ensureAisMarkerStyles();
   const lang = options?.lang ?? "ko";
-  const mapBearing = options?.mapBearingDeg ?? 0;
   const military = vessel.category === "military";
   const disguised = Boolean(vessel.disguised);
-  /** 구축·호위 등 — 이지스 옆모습 */
+  /** 구축·호위 등 — B안 전술 화살표형 */
   const surface = !disguised && military && usesSurfaceCombatantDeckIcon(vessel.militaryKind);
   const submarine = !disguised && military && vessel.militaryKind === "submarine";
   const carrier = !disguised && military && vessel.militaryKind === "carrier";
-  /** 옆모습 E/W — 항모·잠수함·위장선은 탑다운 + 침로 회전 */
-  const aspectHull = surface;
+  /** 수상전투함·항모·잠수함·위장선 모두 탑다운 + 침로 회전, 저속에서도 침로 유지 */
   const heading = aisVesselHeadingDeg(vessel, {
-    allowStationaryHeading: aspectHull || carrier || submarine || disguised,
+    allowStationaryHeading: surface || carrier || submarine || disguised,
   });
   const color = shipColor(vessel);
   const size = military || disguised ? 28 : 22;
-
-  const relative = aspectHull
-    ? surfaceCombatantRelativeHeading(heading ?? 0, mapBearing)
-    : null;
-  const facing: "e" | "w" | null =
-    aspectHull && relative != null ? surfaceCombatantFacingFromRelativeHeading(relative) : null;
-  const aspect = facing;
 
   const titleBits = [
     vessel.shipName || `MMSI ${vessel.mmsi}`,
@@ -321,7 +312,6 @@ export function createAisVesselBadge(
   if (submarine) outer.dataset.aisSubmarine = "1";
   if (carrier) outer.dataset.aisCarrier = "1";
   if (disguised) outer.dataset.aisShadow = "1";
-  if (aspect) outer.dataset.aisAspect = aspect;
   if (heading != null) outer.dataset.aisHeading = String(Math.round(heading));
 
   const inner = document.createElement("button");
@@ -392,11 +382,17 @@ export function createAisVesselBadge(
       color || AIS_WARSHIP_FILL,
     );
     if (heading == null) icon.style.opacity = "0.72";
-  } else if (surface && facing) {
-    icon.style.width = `${SURFACE_COMBATANT_PROFILE_SIZE.width}px`;
-    icon.style.height = `${SURFACE_COMBATANT_PROFILE_SIZE.height}px`;
-    icon.innerHTML = warshipProfileIconSvg(color, SURFACE_COMBATANT_PROFILE_SIZE, facing);
-    if (heading == null) icon.style.opacity = "0.72";
+  } else if (surface) {
+    icon.style.width = `${SURFACE_COMBATANT_TACTICAL_SIZE.width}px`;
+    icon.style.height = `${SURFACE_COMBATANT_TACTICAL_SIZE.height}px`;
+    icon.innerHTML = surfaceCombatantTacticalIconSvg(SURFACE_COMBATANT_TACTICAL_SIZE, {
+      headingLine: heading != null,
+      accentColor: color,
+    });
+    if (heading == null) {
+      icon.style.transform = "rotate(-20deg)";
+      icon.style.opacity = "0.72";
+    }
   } else {
     icon.style.width = `${size}px`;
     icon.style.height = `${size}px`;
