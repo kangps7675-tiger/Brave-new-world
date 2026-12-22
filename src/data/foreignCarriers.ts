@@ -38,6 +38,9 @@ type ForeignSeedInput = {
   asOf: string;
   evidenceUrl: string;
   locationEn: string;
+  displacementTons: number;
+  displacementKo: string;
+  displacementEn: string;
 };
 
 function seed(input: ForeignSeedInput): ForeignCarrier {
@@ -54,6 +57,9 @@ function seed(input: ForeignSeedInput): ForeignCarrier {
     asOf: input.asOf,
     evidenceUrl: input.evidenceUrl,
     locationEn: input.locationEn,
+    displacementTons: input.displacementTons,
+    displacementKo: input.displacementKo,
+    displacementEn: input.displacementEn,
   };
   return {
     id: input.id,
@@ -96,6 +102,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://www.stripes.com/theaters/asia_pacific/2026-12-22/liaoning-china-carrier-miyako-taiwan-23830300.html",
     locationEn: "Yuchi Naval Base, Qingdao (home-port reference)",
+    displacementTons: 60900,
+    displacementKo: "약 6.1만 t (만재)",
+    displacementEn: "~60,900 t full load",
   }),
   seed({
     id: "cn-cv-17",
@@ -120,6 +129,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://deer.social/profile/did:plc:w6smyrrawj273o6erurcp5jk/post/3n4il2poi422r",
     locationEn: "Yulin Naval Base dry dock, Sanya (home-port reference)",
+    displacementTons: 65000,
+    displacementKo: "약 6.0~7.0만 t (만재)",
+    displacementEn: "~60,000–70,000 t full load",
   }),
   seed({
     id: "cn-cv-18",
@@ -144,6 +156,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://deer.social/profile/did:plc:w6smyrrawj273o6erurcp5jk/post/3n4il2poi422r",
     locationEn: "Yulin Naval Base pier, Sanya (official home port)",
+    displacementTons: 80000,
+    displacementKo: "약 8.0~8.5만 t (만재)",
+    displacementEn: "~80,000–85,000 t full load",
   }),
 
   /* ── 러시아 해군 — 다크 버건디 #6b111c · 키로프급 옆모습 5.0:1 ───── */
@@ -169,6 +184,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     asOf: "2026-07-26",
     evidenceUrl: "https://tass.com/defense/2165487",
     locationEn: "Severomorsk, Northern Fleet home port (home-port reference)",
+    displacementTons: 28000,
+    displacementKo: "약 2.8만 t (만재)",
+    displacementEn: "~28,000 t full load",
   }),
   seed({
     id: "ru-099",
@@ -193,6 +211,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://meduza.io/en/news/2026/10/30/russia-s-most-powerful-warship-the-nuclear-powered-battlecruiser-pyotr-veliky-deemed-too-worn-out-to-repair",
     locationEn: "Severomorsk, Northern Fleet home port (home-port reference)",
+    displacementTons: 28000,
+    displacementKo: "약 2.8만 t (만재)",
+    displacementEn: "~28,000 t full load",
   }),
 
   /* ── 영국 왕립해군 — 다크 스틸 블루 #1d3f5e · 쌍아일랜드 ─────────── */
@@ -218,6 +239,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     asOf: "2026-12-11",
     evidenceUrl: "https://www.royalnavy.mod.uk/news/2026/december/10/20261210-qe-home",
     locationEn: "Portsmouth Naval Base (home-port reference)",
+    displacementTons: 65000,
+    displacementKo: "약 6.5만 t 공표 · 8.1만 t 추정",
+    displacementEn: "65,000 t (RN) · ~80,600 t est.",
   }),
   seed({
     id: "gb-r09",
@@ -241,6 +265,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     asOf: "2026-11-16",
     evidenceUrl: "https://www.forcesnews.com/services/navy/one-one-out",
     locationEn: "Portsmouth Naval Base (home-port reference)",
+    displacementTons: 65000,
+    displacementKo: "약 6.5만 t 공표 · 8.1만 t 추정",
+    displacementEn: "65,000 t (RN) · ~80,600 t est.",
   }),
 
   /* ── 프랑스 해군 — 다크 플럼 #4a2559 ──────────────────────────── */
@@ -267,6 +294,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://fr.linkedin.com/posts/naval-group_le-porte-avions-charles-de-gaulle-vient-dachever-activity-7536475330686074880-dVHS",
     locationEn: "Toulon naval base (home-port reference)",
+    displacementTons: 42500,
+    displacementKo: "약 4.25만 t (만재)",
+    displacementEn: "~42,500 t full load",
   }),
 
   /* ── 인도 해군 — 다크 엄버 #5c3b1e · 스키점프 ─────────────────── */
@@ -293,6 +323,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://www.thehindu.com/news/national/ins-dega-in-visakhapatnam-to-be-home-for-rafale-marine-fighter-jets/article71773081.ece",
     locationEn: "INS Kadamba, Karwar (home-port reference)",
+    displacementTons: 45000,
+    displacementKo: "약 4.5만 t (만재)",
+    displacementEn: "~45,000 t full load",
   }),
   seed({
     id: "in-r33",
@@ -317,6 +350,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://www.thehindu.com/news/cities/Visakhapatnam/enc-chief-pitches-for-third-aircraft-carrier-to-ensure-round-the-clock-readiness-on-both-coasts/article71773100.ece",
     locationEn: "INS Kadamba, Karwar (home-port reference)",
+    displacementTons: 45000,
+    displacementKo: "약 4.5만 t (만재)",
+    displacementEn: "~45,000 t full load",
   }),
 
   /* ── 일본 해상자위대 — 다크 모스 #284038 · 직선 경항모 덱 ────────── */
@@ -343,6 +379,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     evidenceUrl:
       "https://www.navalnews.com/naval-news/2026/12/japan-js-izumo-redesigned-bow-f35b-operations/",
     locationEn: "Yokosuka base (home-port reference)",
+    displacementTons: 27000,
+    displacementKo: "약 2.7만 t (만재)",
+    displacementEn: "~27,000 t full load",
   }),
   seed({
     id: "jp-ddh-184",
@@ -366,6 +405,9 @@ export const FOREIGN_CARRIERS_SEED: ForeignCarrier[] = [
     asOf: "2026-11-21",
     evidenceUrl: "https://www.akinokuni.jp/gun/jsdf/kaga-ddh184-202611",
     locationEn: "Kure base (home-port reference)",
+    displacementTons: 27000,
+    displacementKo: "약 2.7만 t (만재)",
+    displacementEn: "~27,000 t full load",
   }),
 ];
 

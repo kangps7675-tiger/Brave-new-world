@@ -193,12 +193,25 @@ describe("주요국 항모·러시아 키로프급 기함 호버 카드", () => 
     expect(card.body).toContain("실시간 위치 추적이 아닙니다");
   });
 
-  it("미국 항모는 기존 static 카드 그대로다", async () => {
+  it("미국 항모는 기존 static 카드 그대로다 — 메타에 함급·만재배수량을 짧게 붙인다", async () => {
     const { US_CARRIERS_SEED } = await import("@/data/usCarriers");
     const us = US_CARRIERS_SEED.find((c) => c.id === "cvn-69")!;
     const card = buildHoverCard(baseParams({ hoveredCarrier: us }));
     expect(card.kind).toBe("static");
     expect(card.title).toBe("USS Dwight D. Eisenhower");
     expect(card.meta).toContain("CVN 69");
+    expect(card.meta).toContain("니미츠급");
+    expect(card.meta).toContain("만재배수량");
+    expect(card.meta).toContain("10.4만 t");
+
+    const ford = US_CARRIERS_SEED.find((c) => c.id === "cvn-78")!;
+    const fordCard = buildHoverCard(baseParams({ hoveredCarrier: ford }));
+    expect(fordCard.kind).toBe("static");
+    expect(fordCard.meta).toContain("제럴드 R. 포드급");
+    expect(fordCard.meta).toContain("10.2만 t");
+
+    const fordEn = buildHoverCard(baseParams({ hoveredCarrier: ford, labelLanguage: "en" }));
+    expect(fordEn.meta).toContain("Gerald R. Ford-class");
+    expect(fordEn.meta).toContain("Full load");
   });
 });

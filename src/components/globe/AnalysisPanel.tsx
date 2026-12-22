@@ -4,6 +4,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { DisputeArea, DisputeOverview, StaticPoint } from "@/data/geoTypes";
 import { US_CARRIER_STATUS_COLORS, US_CARRIER_STATUS_LABELS } from "@/data/usCarriers";
 import {
+  US_CARRIER_DECK_CLASS_LABELS,
+  US_CARRIER_FULL_LOAD,
+  usCarrierDeckClass,
+} from "@/data/usCarrierDeckSilhouette";
+import {
   FOREIGN_CARRIER_CLASS_KIND_LABELS,
   FOREIGN_CARRIER_LOCATION_BADGE,
   FOREIGN_CARRIER_PALETTES,
@@ -421,6 +426,10 @@ export function AnalysisPanel({
               label={en ? "Class" : "함급"}
               value={en ? foreign.classNameEn : foreign.className}
             />
+            <Metric
+              label={en ? "Full load" : "만재배수량"}
+              value={en ? foreign.displacementEn : foreign.displacementKo}
+            />
             <Metric label={en ? "As of" : "기준 시각"} value={foreign.asOf} />
             <Metric label="Lat" value={carrier.lat.toFixed(2)} />
             <Metric label="Lng" value={carrier.lng.toFixed(2)} />
@@ -447,6 +456,10 @@ export function AnalysisPanel({
     }
     const statusColor = US_CARRIER_STATUS_COLORS[carrier.status];
     const operational = carrier.status === "deployed";
+    const en = lang === "en";
+    const deckClass = usCarrierDeckClass(carrier);
+    const classLabel = US_CARRIER_DECK_CLASS_LABELS[deckClass][en ? "en" : "ko"];
+    const fullLoad = US_CARRIER_FULL_LOAD[deckClass][en ? "en" : "ko"];
     return (
       <div className="flex flex-col gap-4">
         <PanelHeader
@@ -477,6 +490,8 @@ export function AnalysisPanel({
           <p className="mt-2 text-sm leading-6 text-cv-text2">{carrier.location}</p>
         </section>
         <section className="grid grid-cols-2 gap-3">
+          <Metric label={en ? "Class" : "함급"} value={classLabel} />
+          <Metric label={en ? "Full load" : "만재배수량"} value={fullLoad} />
           <Metric label="Air Wing" value={carrier.airwing} />
           <Metric label="Lat" value={carrier.lat.toFixed(2)} />
           <Metric label="Lng" value={carrier.lng.toFixed(2)} />

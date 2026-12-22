@@ -4,7 +4,12 @@ import {
   US_CARRIER_STATUS_LABELS,
   US_CARRIER_STATUS_LABELS_EN,
 } from "@/data/usCarriers";
-import { CARRIER_MARKER_ICON_SIZE } from "@/data/usCarrierDeckSilhouette";
+import {
+  US_CARRIER_DECK_CLASS_LABELS,
+  US_CARRIER_FULL_LOAD,
+  US_CARRIER_MARKER_SIZE,
+  usCarrierDeckClass,
+} from "@/data/usCarrierDeckSilhouette";
 import { FOREIGN_CARRIER_PALETTES } from "@/data/foreignCarrierMeta";
 import { AIS_WARSHIP_POINT } from "@/lib/aisVesselClass";
 import { isLightTone } from "@/lib/basemapTone";
@@ -94,6 +99,8 @@ export function createUsCarrierBadge(
   /** 같은 자리에 겹친 두 번째 항모부터는 함재기 실루엣을 반복하지 않는다(미 항모만) */
   const stacked = stackOffsetY > 0;
   const displayName = foreign ? (en ? foreign.nameEn : foreign.nameKo) : carrier.name;
+  /** 미 항모는 함급별 갑판(니미츠급 CVN-68~77 vs 포드급 CVN-78~)으로 그린다. */
+  const deckClass = foreign ? null : usCarrierDeckClass(carrier);
 
   const outer = document.createElement("div");
   outer.className = [
@@ -109,6 +116,8 @@ export function createUsCarrierBadge(
   if (foreign) {
     outer.dataset.carrierCountry = foreign.country;
     outer.dataset.carrierSilhouette = foreign.silhouette;
+  } else if (deckClass) {
+    outer.dataset.carrierDeckClass = deckClass;
   }
 
   const inner = document.createElement("button");
@@ -121,8 +130,10 @@ export function createUsCarrierBadge(
     .join(" ");
   inner.setAttribute("role", "img");
   inner.setAttribute("aria-label", `${displayName} (${carrier.hull})`);
-  if (!foreign) {
-    inner.title = `${carrier.name} · ${carrier.hull}\n${(en ? US_CARRIER_STATUS_LABELS_EN : US_CARRIER_STATUS_LABELS)[carrier.status]} · ${en ? carrier.location.replace(/^AIS 실시간/, "Live AIS") : carrier.location}`;
+  if (!foreign && deckClass) {
+    const classLabel = US_CARRIER_DECK_CLASS_LABELS[deckClass][en ? "en" : "ko"];
+    const fullLoadLabel = US_CARRIER_FULL_LOAD[deckClass][en ? "en" : "ko"];
+    inner.title = `${carrier.name} · ${carrier.hull}\n${classLabel} · ${(en ? US_CARRIER_STATUS_LABELS_EN : US_CARRIER_STATUS_LABELS)[carrier.status]} · ${en ? carrier.location.replace(/^AIS 실시간/, "Live AIS") : carrier.location}\n${en ? "Full load" : "만재배수량"} · ${fullLoadLabel}`;
   }
 
   inner.style.display = "flex";
@@ -144,10 +155,12 @@ export function createUsCarrierBadge(
     ? foreignCarrierIconSize(foreign.silhouette, deployed)
     : null;
 
+  /** 미 항모(10만 톤급)는 상태와 무관하게 52×24 — 외국 항모는 만재배수량 등급별 고정 크기. */
+  const usIconSize = US_CARRIER_MARKER_SIZE;
   const iconWrap = document.createElement("span");
   iconWrap.style.display = "block";
-  iconWrap.style.width = `${foreignIconSize?.width ?? CARRIER_MARKER_ICON_SIZE.width}px`;
-  iconWrap.style.height = `${foreignIconSize?.height ?? CARRIER_MARKER_ICON_SIZE.height}px`;
+  iconWrap.style.width = `${foreignIconSize?.width ?? usIconSize.width}px`;
+  iconWrap.style.height = `${foreignIconSize?.height ?? usIconSize.height}px`;
   iconWrap.style.flexShrink = "0";
   iconWrap.style.lineHeight = "0";
   iconWrap.style.filter = foreign
@@ -159,11 +172,7 @@ export function createUsCarrierBadge(
         country: foreign.country,
         size: foreignIconSize ?? undefined,
       })
-    : carrierDeckIconSvg(
-        deployed
-          ? { width: CARRIER_MARKER_ICON_SIZE.width + 4, height: CARRIER_MARKER_ICON_SIZE.height + 2 }
-          : CARRIER_MARKER_ICON_SIZE,
-      );
+    : carrierDeckIconSvg(usIconSize, undefined, deckClass ?? "nimitz");
 
   const statusBadge = deployed && !foreign ? document.createElement("span") : null;
   if (statusBadge) {

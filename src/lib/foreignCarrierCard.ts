@@ -36,6 +36,10 @@ export function buildForeignCarrierHoverCard(
       { label: en ? "Hull no." : "함번", value: carrier.hull },
       { label: en ? "Class" : "함급", value: en ? foreign.classNameEn : foreign.className },
       {
+        label: en ? "Full load" : "만재배수량",
+        value: en ? foreign.displacementEn : foreign.displacementKo,
+      },
+      {
         label: en ? "Operator" : "소속 국가",
         value: en ? palette.operatorEn : palette.operatorKo,
       },

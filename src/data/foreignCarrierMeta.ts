@@ -121,4 +121,13 @@ export type ForeignCarrierInfo = {
   evidenceUrl: string;
   /** 확인 해역(또는 모항) 설명 — 카드에는 `carrier.location`(ko)을 쓴다. */
   locationEn: string;
+  /**
+   * 만재배수량(톤) — 탑다운 마커 렌더 크기 등급의 근거다(10만 톤급 미 항모 52×24 제외).
+   *  8만 톤급 49×22 · 6.5만 톤급 46×21 · 4~4.5만 톤급 42×19 · 2.7~2.8만 톤급 38×17
+   * 키로프급은 면적이 커서 이 등급과 무관하게 72×14.4(5.0:1) 그대로 둔다.
+   */
+  displacementTons: number;
+  /** 호버 카드·메타에 짧게 쓰는 만재배수량 표기 */
+  displacementKo: string;
+  displacementEn: string;
 };

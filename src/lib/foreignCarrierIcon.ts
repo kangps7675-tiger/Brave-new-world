@@ -1,9 +1,12 @@
 /**
  * 미 해군 외 주요국 항모·키로프급 마커 SVG.
  *
- * - 탑다운: 미군 항모와 같은 `48×22` 뷰박스(작전중이면 52×24)에 국가 팔레트 채움·테두리.
- * - 키로프급: 옆모습 `100×20`(5.0:1). 미 항모 마커(48×22 = 1056px²)와 같은 면적·존재감이
+ * - 탑다운: 뷰박스 `48×22`는 그대로 두고 **렌더 크기만 실측 만재배수량(톤수) 등급으로 차등**한다.
+ *   8만 톤급 49×22 · 6.5만 톤급 46×21 · 4~4.5만 톤급 42×19 · 2.7~2.8만 톤급 38×17.
+ *   10만 톤급 미 항모(니미츠·포드)는 `US_CARRIER_MARKER_SIZE`(52×24)로 따로 그린다.
+ * - 키로프급: 옆모습 `100×20`(5.0:1). 미 항모 마커와 같은 면적·존재감이
  *   되도록 길이를 1.5배(72px, 작전중 78px)로 잡고 높이는 5.0:1로 따른다 → 72×14.4.
+ *   **키로프급은 만재배수량 등급과 무관하게 이 크기를 절대 바꾸지 않는다.**
  * - 색은 `FOREIGN_CARRIER_PALETTES` 상수에서만 나온다(외부 입력 없음, safeColor로 한 번 더 거른다).
  */
 import {
@@ -35,23 +38,41 @@ export function kirovSideIconHeight(width: number): number {
 }
 
 /**
+ * 탑다운 마커 렌더 크기 — 사용자 확정 「실측 만재배수량(톤수)」 등급별.
+ * 뷰박스 `48×22`는 그대로 두고 width/height만 바꾼다.
+ * - 8만 톤급: 49×22 (중국 푸젠 CV-18)
+ * - 6.5만 톤급: 46×21 (중국 랴오닝 CV-16 · 산둥 CV-17 / 영국 R08 · R09)
+ * - 4~4.5만 톤급: 42×19 (프랑스 샤를 드 골 R91 / 인도 비크란트 R11 · 비크라마디티야 R33)
+ * - 2.7~2.8만 톤급: 38×17 (일본 이즈모 DDH-183 · 가가 DDH-184)
+ * 10만 톤급 미 항모(CVN-68~78)는 이 표가 아니라 `usCarrierMarkers`에서 52×24로 그린다.
+ */
+export const FOREIGN_CARRIER_DECK_SIZES: Record<
+  Exclude<ForeignCarrierSilhouetteKind, "ru-kirov-side">,
+  ForeignIconSize
+> = {
+  "cn-angled-cat": { width: 49, height: 22 },
+  "cn-angled-ski": { width: 46, height: 21 },
+  "gb-twin-island": { width: 46, height: 21 },
+  "fr-angled": { width: 42, height: 19 },
+  "in-ski-jump": { width: 42, height: 19 },
+  "jp-flat-top": { width: 38, height: 17 },
+};
+
+/**
  * 마커 아이콘 크기.
- * - 탑다운: 미군 항모와 같은 48×22, 작전중이면 52×24.
- * - 키로프급: 같은 면적·존재감이 되도록 길이 72(작전중 78), 높이는 5.0:1(14.4/15.6).
+ * - 탑다운: 만재배수량 등급별 고정 크기(위 표) — 상태(deployed)와 무관하게 바뀌지 않는다.
+ * - 키로프급: 같은 면적·존재감이 되도록 길이 72(작전중 78), 높이는 5.0:1(14.4/15.6) 고정.
  */
 export function foreignCarrierIconSize(
   silhouette: ForeignCarrierSilhouetteKind,
   deployed: boolean,
 ): ForeignIconSize {
-  const baseWidth = deployed ? CARRIER_MARKER_ICON_SIZE.width + 4 : CARRIER_MARKER_ICON_SIZE.width;
   if (silhouette === "ru-kirov-side") {
+    const baseWidth = deployed ? CARRIER_MARKER_ICON_SIZE.width + 4 : CARRIER_MARKER_ICON_SIZE.width;
     const width = Math.round(baseWidth * KIROV_MARKER_WIDTH_SCALE * 100) / 100;
     return { width, height: kirovSideIconHeight(width) };
   }
-  return {
-    width: baseWidth,
-    height: deployed ? CARRIER_MARKER_ICON_SIZE.height + 2 : CARRIER_MARKER_ICON_SIZE.height,
-  };
+  return FOREIGN_CARRIER_DECK_SIZES[silhouette];
 }
 
 function deckIconSvg(

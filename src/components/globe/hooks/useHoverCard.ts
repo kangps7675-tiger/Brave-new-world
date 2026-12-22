@@ -112,6 +112,11 @@ import {
 } from "@/lib/blocCountryHover";
 import { buildSwingBlocHoverCard } from "@/lib/swingBlocCard";
 import { buildForeignCarrierHoverCard } from "@/lib/foreignCarrierCard";
+import {
+  US_CARRIER_DECK_CLASS_LABELS,
+  US_CARRIER_FULL_LOAD,
+  usCarrierDeckClass,
+} from "@/data/usCarrierDeckSilhouette";
 import { SWING_BLOC_MODE_LABEL, swingBlocCountryByIso } from "@/data/swingBlocs";
 
 export interface HoverCardParams {
@@ -291,12 +296,17 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     const foreignCard = buildForeignCarrierHoverCard(hoveredCarrier, lang);
     if (foreignCard) return foreignCard;
     const operational = hoveredCarrier.status === "deployed";
+    const deckClass = usCarrierDeckClass(hoveredCarrier);
+    const classLabel = US_CARRIER_DECK_CLASS_LABELS[deckClass][lang === "en" ? "en" : "ko"];
+    const fullLoad = US_CARRIER_FULL_LOAD[deckClass][lang === "en" ? "en" : "ko"];
     return {
       kind: "static",
       title: hoveredCarrier.name,
       detail: HOVER.usCarrierDetail(carrierStatusLabel(hoveredCarrier.status, lang), lang),
       badge: operational ? HOVER.operational(lang) : undefined,
-      meta: `${hoveredCarrier.hull} · ${hoveredCarrier.location}`,
+      meta: `${hoveredCarrier.hull} · ${classLabel} · ${hoveredCarrier.location} · ${
+        lang === "en" ? "Full load" : "만재배수량"
+      } ${fullLoad}`,
     };
   }
   if (hoveredMilAircraft) {

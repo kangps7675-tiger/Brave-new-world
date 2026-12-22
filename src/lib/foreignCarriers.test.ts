@@ -20,12 +20,24 @@ import {
   KIROV_SIDE_SILHOUETTE,
   KIROV_SIDE_VIEWBOX,
 } from "@/data/foreignCarrierSilhouette";
-import { CARRIER_MARKER_ICON_SIZE } from "@/data/usCarrierDeckSilhouette";
 import {
+  CARRIER_HULL_OUTLINE_PATH,
+  CARRIER_ISLAND_PATH,
+  CARRIER_MARKER_ICON_SIZE,
+  FORD_EMALS_PATHS,
+  FORD_HULL_OUTLINE_PATH,
+  FORD_ISLAND_PATH,
+  US_CARRIER_FULL_LOAD,
+  US_CARRIER_MARKER_SIZE,
+  usCarrierDeckClass,
+} from "@/data/usCarrierDeckSilhouette";
+import {
+  FOREIGN_CARRIER_DECK_SIZES,
   foreignCarrierIconSize,
   foreignCarrierIconSvg,
   kirovSideIconHeight,
 } from "@/lib/foreignCarrierIcon";
+import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
 import { buildForeignCarrierHoverCard } from "@/lib/foreignCarrierCard";
 import { createUsCarrierBadge } from "@/lib/usCarrierMarkers";
 import { buildNavalActivity } from "@/lib/maritime/navalActivity";
@@ -230,16 +242,74 @@ describe("실루엣 — 탑다운 48×22 · 키로프급 옆모습 5.0:1", () =>
     expect(kirovSideIconHeight(72) / 72).toBeCloseTo(1 / 5, 5);
   });
 
-  it("렌더링 크기: 탑다운은 미 항모 그대로 48×22(작전중 52×24), 키로프는 같은 면적 72×14.4(5.0:1)", () => {
-    expect(foreignCarrierIconSize("cn-angled-ski", false)).toEqual({ width: 48, height: 22 });
-    expect(foreignCarrierIconSize("cn-angled-ski", true)).toEqual({ width: 52, height: 24 });
-    expect(foreignCarrierIconSize("gb-twin-island", false)).toEqual({ width: 48, height: 22 });
+  it("렌더 크기는 실측 만재배수량 등급: 49×22(8만) ~ 38×17(2.7만) · 미 항모 52×24 · 키로프 72×14.4", () => {
+    // 8만 톤급 — 중국 푸젠 CV-18
+    expect(foreignCarrierIconSize("cn-angled-cat", false)).toEqual({ width: 49, height: 22 });
+    // 6.5만 톤급 — 중국 랴오닝 CV-16 · 산둥 CV-17 · 영국 R08 · R09
+    expect(foreignCarrierIconSize("cn-angled-ski", false)).toEqual({ width: 46, height: 21 });
+    expect(foreignCarrierIconSize("gb-twin-island", false)).toEqual({ width: 46, height: 21 });
+    // 4~4.5만 톤급 — 프랑스 샤를 드 골 R91 · 인도 비크란트 R11 · 비크라마디티야 R33
+    expect(foreignCarrierIconSize("fr-angled", false)).toEqual({ width: 42, height: 19 });
+    expect(foreignCarrierIconSize("in-ski-jump", false)).toEqual({ width: 42, height: 19 });
+    // 2.7~2.8만 톤급 — 일본 이즈모 DDH-183 · 가가 DDH-184
+    expect(foreignCarrierIconSize("jp-flat-top", false)).toEqual({ width: 38, height: 17 });
+    // 탑다운 크기는 상태(deployed)와 무관하게 고정 — 만재배수량 등급만 본다
+    expect(foreignCarrierIconSize("cn-angled-ski", true)).toEqual({ width: 46, height: 21 });
+    expect(FOREIGN_CARRIER_DECK_SIZES).toEqual({
+      "cn-angled-cat": { width: 49, height: 22 },
+      "cn-angled-ski": { width: 46, height: 21 },
+      "gb-twin-island": { width: 46, height: 21 },
+      "fr-angled": { width: 42, height: 19 },
+      "in-ski-jump": { width: 42, height: 19 },
+      "jp-flat-top": { width: 38, height: 17 },
+    });
+    // 러시아 키로프급은 절대 바꾸지 않는다 — 72×14.4 (5.0:1), deployed 78×15.6
     expect(foreignCarrierIconSize("ru-kirov-side", false)).toEqual({ width: 72, height: 14.4 });
     expect(foreignCarrierIconSize("ru-kirov-side", true)).toEqual({ width: 78, height: 15.6 });
-    // 미 항모 마커와 같은 면적(48×22 = 1056 vs 72×14.4 = 1036.8) — 작게 줄이지 않는다
-    const usArea = CARRIER_MARKER_ICON_SIZE.width * CARRIER_MARKER_ICON_SIZE.height;
-    const kirov = foreignCarrierIconSize("ru-kirov-side", false);
-    expect(kirov.width * kirov.height).toBeGreaterThan(usArea * 0.95);
+    // 미 항모(10만 톤급)는 52×24
+    expect(US_CARRIER_MARKER_SIZE).toEqual({ width: 52, height: 24 });
+  });
+
+  it("시드 12척의 렌더 크기가 함번별 만재배수량 등급과 1:1로 맞다", () => {
+    const sizeOf = (hull: string) => {
+      const carrier = FOREIGN_CARRIERS_SEED.find((c) => c.hull === hull)!;
+      return foreignCarrierIconSize(carrier.foreign.silhouette, false);
+    };
+    expect(sizeOf("CV-18")).toEqual({ width: 49, height: 22 });
+    for (const hull of ["CV-16", "CV-17", "R08", "R09"]) {
+      expect(sizeOf(hull)).toEqual({ width: 46, height: 21 });
+    }
+    for (const hull of ["R91", "R11", "R33"]) {
+      expect(sizeOf(hull)).toEqual({ width: 42, height: 19 });
+    }
+    for (const hull of ["DDH-183", "DDH-184"]) {
+      expect(sizeOf(hull)).toEqual({ width: 38, height: 17 });
+    }
+    for (const hull of ["080", "099"]) {
+      expect(sizeOf(hull)).toEqual({ width: 72, height: 14.4 });
+    }
+  });
+
+  it("모든 외국 함정에 만재배수량(톤) 메타가 있고, 등급 순서가 맞다", () => {
+    for (const carrier of FOREIGN_CARRIERS_SEED) {
+      const f = carrier.foreign;
+      expect(f.displacementTons).toBeGreaterThan(0);
+      expect(f.displacementKo).toMatch(/t/);
+      expect(f.displacementEn).toMatch(/t/);
+    }
+    const tons = (hull: string) =>
+      FOREIGN_CARRIERS_SEED.find((c) => c.hull === hull)!.foreign.displacementTons;
+    expect(tons("CV-18")).toBeGreaterThan(tons("CV-16"));
+    expect(tons("CV-16")).toBeGreaterThan(tons("R91"));
+    expect(tons("R91")).toBeGreaterThan(tons("DDH-183"));
+    expect(tons("080")).toBe(28000);
+    // 랴오닝·산둥·푸젠은 중국 공개 수치 범위 안에 있다
+    expect(tons("CV-16")).toBe(60900);
+    expect(tons("CV-17")).toBeGreaterThanOrEqual(60000);
+    expect(tons("CV-18")).toBeLessThanOrEqual(85000);
+    expect(tons("R91")).toBe(42500);
+    expect(tons("R11")).toBe(45000);
+    expect(tons("R33")).toBe(45000);
   });
 });
 
@@ -260,15 +330,24 @@ describe("SVG 아이콘 — 국가 팔레트가 그대로 들어가고 탑다운
     }
   });
 
-  it("탑다운은 viewBox 0 0 48 22, 키로프는 viewBox 0 0 100 20(5.0:1)", () => {
+  it("탑다운은 viewBox 0 0 48 22 유지(렌더 크기만 49×22), 키로프는 viewBox 0 0 100 20(5.0:1)", () => {
     const cn = foreignCarrierIconSvg({
       silhouette: "cn-angled-cat",
       country: "CN",
       size: foreignCarrierIconSize("cn-angled-cat", false),
     });
     expect(cn).toContain('viewBox="0 0 48 22"');
-    expect(cn).toContain('width="48"');
+    expect(cn).toContain('width="49"');
     expect(cn).toContain('height="22"');
+
+    const jp = foreignCarrierIconSvg({
+      silhouette: "jp-flat-top",
+      country: "JP",
+      size: foreignCarrierIconSize("jp-flat-top", false),
+    });
+    expect(jp).toContain('viewBox="0 0 48 22"');
+    expect(jp).toContain('width="38"');
+    expect(jp).toContain('height="17"');
 
     const ru = foreignCarrierIconSvg({
       silhouette: "ru-kirov-side",
@@ -283,6 +362,71 @@ describe("SVG 아이콘 — 국가 팔레트가 그대로 들어가고 탑다운
   });
 });
 
+describe("미국 항공모함 함급별 갑판 — 니미츠급(CVN-68~77) vs 제럴드 R. 포드급(CVN-78~)", () => {
+  it("함번으로 함급을 가른다 — CVN-68~77 니미츠급, CVN-78~ 포드급", () => {
+    for (const c of US_CARRIERS_SEED) {
+      const n = Number(c.hull.replace(/[^0-9]/g, ""));
+      expect(usCarrierDeckClass(c)).toBe(n >= 78 ? "ford" : "nimitz");
+    }
+    expect(usCarrierDeckClass({ hull: "CVN 68" })).toBe("nimitz");
+    expect(usCarrierDeckClass({ hull: "CVN 77" })).toBe("nimitz");
+    expect(usCarrierDeckClass({ hull: "CVN 78" })).toBe("ford");
+    expect(usCarrierDeckClass({ hull: "CVN 79" })).toBe("ford");
+    expect(usCarrierDeckClass({ id: "cvn-80", hull: "" })).toBe("ford");
+  });
+
+  it("니미츠급은 기존 실루엣 그대로 — 중후방 아일랜드·활주로 2본+센터라인", () => {
+    const svg = carrierDeckIconSvg(US_CARRIER_MARKER_SIZE, undefined, "nimitz");
+    expect(svg).toContain('data-deck-class="nimitz"');
+    expect(svg).toContain(CARRIER_HULL_OUTLINE_PATH);
+    expect(svg).toContain(CARRIER_ISLAND_PATH);
+    expect(svg).toContain("M 15.5,17.2 L 39.5,10.6");
+    expect(svg).toContain("M 5.5,11 L 43.5,11");
+    expect(svg).not.toContain(FORD_HULL_OUTLINE_PATH);
+    // 기본값은 니미츠급
+    expect(carrierDeckIconSvg(US_CARRIER_MARKER_SIZE)).toBe(svg);
+  });
+
+  it("포드급은 아일랜드가 훨씬 후방(함미 쪽)이고 더 작고 날렵하며, 후방 갑판 확장 + EMALS 4기", () => {
+    const nimitz = carrierDeckIconSvg(US_CARRIER_MARKER_SIZE, undefined, "nimitz");
+    const ford = carrierDeckIconSvg(US_CARRIER_MARKER_SIZE, undefined, "ford");
+    expect(ford).toContain('data-deck-class="ford"');
+    expect(ford).toContain(FORD_HULL_OUTLINE_PATH);
+    expect(ford).toContain(FORD_ISLAND_PATH);
+    const xs = (d: string) => [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+    const centerX = (d: string) => xs(d).reduce((a, [x]) => a + x, 0) / xs(d).length;
+    const width = (d: string) => Math.max(...xs(d).map(([x]) => x)) - Math.min(...xs(d).map(([x]) => x));
+    // 아일랜드가 함미(왼쪽, x=0) 쪽으로 훨씬 이동
+    expect(centerX(FORD_ISLAND_PATH)).toBeLessThan(centerX(CARRIER_ISLAND_PATH) - 15);
+    // 더 작고 날렵하게
+    expect(width(FORD_ISLAND_PATH)).toBeLessThan(width(CARRIER_ISLAND_PATH));
+    // 후방 갑판 확장 — 함미 쪽 세로 폭이 니미츠보다 넓다
+    const sternHeight = (d: string) => {
+      const stern = xs(d).filter(([x]) => x <= 3);
+      return Math.max(...stern.map(([, y]) => y)) - Math.min(...stern.map(([, y]) => y));
+    };
+    expect(sternHeight(FORD_HULL_OUTLINE_PATH)).toBeGreaterThan(sternHeight(CARRIER_HULL_OUTLINE_PATH));
+    // EMALS 4기 라인
+    expect(FORD_EMALS_PATHS).toHaveLength(4);
+    for (const d of FORD_EMALS_PATHS) expect(ford).toContain(`d="${d}"`);
+    // 좌표는 모두 48×22 뷰박스 안에 있다
+    for (const [, x, y] of ford.matchAll(/[ML]\s+(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)) {
+      expect(Number(x)).toBeGreaterThanOrEqual(0);
+      expect(Number(x)).toBeLessThanOrEqual(48);
+      expect(Number(y)).toBeGreaterThanOrEqual(0);
+      expect(Number(y)).toBeLessThanOrEqual(22);
+    }
+    expect(ford).not.toBe(nimitz);
+  });
+
+  it("미 항모 만재배수량 메타 — 니미츠급 약 10.4만 t · 포드급 약 10.2만 t", () => {
+    expect(US_CARRIER_FULL_LOAD.nimitz.ko).toContain("10.4만 t");
+    expect(US_CARRIER_FULL_LOAD.ford.ko).toContain("10.2만 t");
+    expect(US_CARRIER_FULL_LOAD.nimitz.tons).toBeGreaterThan(100000);
+    expect(US_CARRIER_FULL_LOAD.ford.tons).toBeGreaterThan(100000);
+  });
+});
+
 describe("호버 상세 카드 — 함명·함번·함급·소속·상태·확인 해역·기준 시각·근거 출처", () => {
   it("중국 랴오닝(ko): 카드 행과 출처·기준 배지가 모두 있다", () => {
     const carrier = FOREIGN_CARRIERS_SEED.find((c) => c.id === "cn-cv-16")!;
@@ -291,10 +435,11 @@ describe("호버 상세 카드 — 함명·함번·함급·소속·상태·확�
     expect(card.title).toBe("랴오닝함");
     expect(card.badge).toBe("정규 항모");
     const rowLabels = card.rows.map((r) => r.label);
-    expect(rowLabels).toEqual(["함번", "함급", "소속 국가", "상태", "확인 해역", "기준 시각"]);
+    expect(rowLabels).toEqual(["함번", "함급", "만재배수량", "소속 국가", "상태", "확인 해역", "기준 시각"]);
     const byLabel = Object.fromEntries(card.rows.map((r) => [r.label, r.value]));
     expect(byLabel["함번"]).toBe("CV-16");
     expect(byLabel["함급"]).toContain("Type 001");
+    expect(byLabel["만재배수량"]).toContain("6.1만 t");
     expect(byLabel["소속 국가"]).toBe("중국 인민해군(PLAN)");
     expect(byLabel["상태"]).toContain("현역");
     expect(byLabel["확인 해역"]).toContain("칭다오");
@@ -328,11 +473,13 @@ describe("호버 상세 카드 — 함명·함번·함급·소속·상태·확�
     expect(card.rows.map((r) => r.label)).toEqual([
       "Hull no.",
       "Class",
+      "Full load",
       "Operator",
       "Status",
       "Confirmed area",
       "As of",
     ]);
+    expect(card.rows.find((r) => r.label === "Full load")?.value).toContain("65,000 t");
     expect(card.hint).toBe("Home-port reference · not live position");
   });
 
@@ -395,7 +542,7 @@ function findButtons(node: FakeElement): FakeElement[] {
 }
 
 describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만 상세를 보여 준다", () => {
-  it("랴오닝 마커: 라벨·상태 배지 없이 아이콘 하나만, 국가 팔레트·48×22·aria-label", () => {
+  it("랴오닝 마커: 라벨·상태 배지 없이 아이콘 하나만, 국가 팔레트·46×21(뷰박스 48×22)·aria-label", () => {
     const carrier = FOREIGN_CARRIERS_SEED.find((c) => c.id === "cn-cv-16")!;
     const outer = withFakeDocument(() =>
       createUsCarrierBadge(
@@ -419,9 +566,11 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
     // 아이콘 랩 하나만 붙는다 — 이름 라벨·「작전중」 배지 없음
     expect(inner.children).toHaveLength(1);
     const iconWrap = inner.children[0];
-    expect(iconWrap.style.width).toBe("48px");
-    expect(iconWrap.style.height).toBe("22px");
+    expect(iconWrap.style.width).toBe("46px");
+    expect(iconWrap.style.height).toBe("21px");
     expect(iconWrap.innerHTML).toContain('viewBox="0 0 48 22"');
+    expect(iconWrap.innerHTML).toContain('width="46"');
+    expect(iconWrap.innerHTML).toContain('height="21"');
     expect(iconWrap.innerHTML).toContain('fill="#09090b"');
     expect(iconWrap.innerHTML).toContain('stroke="#64748b"');
     expect(iconWrap.innerHTML).not.toContain("#dc2626");
@@ -461,11 +610,11 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
     ) as unknown as FakeElement;
     const inner = findButtons(outer)[0];
     expect(inner.children).toHaveLength(1);
-    expect(inner.children[0].style.width).toBe("48px");
+    expect(inner.children[0].style.width).toBe("49px");
     expect(outer.dataset.stackOffsetY).toBe("64");
   });
 
-  it("미국 항모는 기존 그대로 — 이름 라벨·작전중 배지·붉은 글로우·52×24 확대", () => {
+  it("미국 항모는 기존 그대로 — 이름 라벨·작전중 배지·붉은 글로우·10만 톤급 52×24 고정", () => {
     const us = US_CARRIERS_SEED.find((c) => c.id === "cvn-69")!;
     const outer = withFakeDocument(() =>
       createUsCarrierBadge(
@@ -476,16 +625,66 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
     ) as unknown as FakeElement;
     expect(outer.className).toContain("carrier-marker-deployed");
     expect(outer.dataset.carrierCountry).toBeUndefined();
+    expect(outer.dataset.carrierDeckClass).toBe("nimitz");
     const inner = findButtons(outer)[0];
     expect(inner.className).toContain("carrier-marker--deployed");
     expect(inner.attrs["aria-label"]).toBe("USS Dwight D. Eisenhower (CVN 69)");
     expect(inner.title).toContain("USS Dwight D. Eisenhower");
+    expect(inner.title).toContain("니미츠급");
+    expect(inner.title).toContain("만재배수량");
     // 아이콘 + 「작전중」 배지 + 이름 라벨
     expect(inner.children).toHaveLength(3);
     expect(inner.children[2].textContent).toBe("USS Dwight D. Eisenhower");
     expect(inner.children[1].textContent).toBe("작전중");
+    expect(inner.children[0].style.width).toBe("52px");
+    expect(inner.children[0].style.height).toBe("24px");
     expect(inner.children[0].innerHTML).toContain('width="52"');
     expect(inner.children[0].innerHTML).toContain('height="24"');
+    expect(inner.children[0].innerHTML).toContain(CARRIER_HULL_OUTLINE_PATH);
+    expect(inner.children[0].innerHTML).toContain(CARRIER_ISLAND_PATH);
+    expect(inner.children[0].innerHTML).toContain('data-deck-class="nimitz"');
+  });
+
+  it("미국 항모는 배치·정비 상태와 무관하게 52×24로 그린다(니미츠 CVN-68 정비중)", () => {
+    const us = US_CARRIERS_SEED.find((c) => c.id === "cvn-68")!;
+    const outer = withFakeDocument(() =>
+      createUsCarrierBadge(
+        us,
+        { onHover: () => {}, onClick: () => {} },
+        { lang: "ko" },
+      ),
+    ) as unknown as FakeElement;
+    const inner = findButtons(outer)[0];
+    expect(inner.children[0].style.width).toBe("52px");
+    expect(inner.children[0].style.height).toBe("24px");
+    expect(inner.children[0].innerHTML).toContain('width="52"');
+    expect(inner.children[0].innerHTML).toContain('height="24"');
+  });
+
+  it("포드급 CVN-78 제럴드 R. 포드 마커는 포드급 갑판(후방 아일랜드·EMALS 4기)으로 그린다", () => {
+    const us = US_CARRIERS_SEED.find((c) => c.id === "cvn-78")!;
+    const outer = withFakeDocument(() =>
+      createUsCarrierBadge(
+        us,
+        { onHover: () => {}, onClick: () => {} },
+        { lang: "ko" },
+      ),
+    ) as unknown as FakeElement;
+    expect(outer.dataset.carrierDeckClass).toBe("ford");
+    const inner = findButtons(outer)[0];
+    expect(inner.title).toContain("제럴드 R. 포드급");
+    expect(inner.title).toContain("10.2만 t");
+    const icon = inner.children[0].innerHTML;
+    expect(inner.children[0].style.width).toBe("52px");
+    expect(inner.children[0].innerHTML).toContain('width="52"');
+    expect(icon).toContain('viewBox="0 0 48 22"');
+    expect(icon).toContain('data-deck-class="ford"');
+    expect(icon).toContain(FORD_HULL_OUTLINE_PATH);
+    expect(icon).toContain(FORD_ISLAND_PATH);
+    expect(icon).not.toContain(CARRIER_HULL_OUTLINE_PATH);
+    expect(icon).not.toContain(CARRIER_ISLAND_PATH);
+    for (const d of FORD_EMALS_PATHS) expect(icon).toContain(`d="${d}"`);
+    expect(FORD_EMALS_PATHS).toHaveLength(4);
   });
 
   it("호버하면 기존과 같이 onHover(항모)가 불리고, 호버 카드 빌더가 상세를 만든다", () => {
