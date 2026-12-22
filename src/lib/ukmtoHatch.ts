@@ -103,6 +103,7 @@ const UKMTO_PLACE_KO: Array<[RegExp, string]> = [
   [/\bBab el[\s-]?Mandeb\b/gi, "바브엘만데브"],
   [/\bStrait of Hormuz\b/gi, "호르무즈 해협"],
   [/\bPersian Gulf\b/gi, "페르시아만"],
+  [/\bArabian Gulf\b/gi, "아라비아만"],
   [/\bArabian Sea\b/gi, "아라비아해"],
   [/\bIndian Ocean\b/gi, "인도양"],
   [/\bSomalia\b/gi, "소말리아"],
@@ -112,13 +113,36 @@ const UKMTO_PLACE_KO: Array<[RegExp, string]> = [
   [/\bOff\b/gi, "앞바다"],
 ];
 
+/** 방위가 앞에 붙은 해역 — 「Southern Red Sea」가 「Southern 홍해」처럼 반한글로 깨지지 않게 통째로 옮긴다 */
+const UKMTO_AREA_KO: Record<string, string> = {
+  "red sea": "홍해",
+  "gulf of aden": "아덴만",
+  "gulf of oman": "오만만",
+  "persian gulf": "페르시아만",
+  "arabian gulf": "아라비아만",
+  "arabian sea": "아라비아해",
+  "indian ocean": "인도양",
+};
+const UKMTO_DIR_KO: Record<string, string> = {
+  southern: "남부",
+  northern: "북부",
+  central: "중부",
+  eastern: "동부",
+  western: "서부",
+};
+const UKMTO_QUALIFIED_PLACE_RE =
+  /\b(Southern|Northern|Central|Eastern|Western)\s+(Red Sea|Gulf of Aden|Gulf of Oman|Persian Gulf|Arabian Gulf|Arabian Sea|Indian Ocean)\b/gi;
+
 export function localizeUkmtoPlaceText(
   text: string | null | undefined,
   lang: "ko" | "en",
 ): string {
   const raw = text?.trim() || "";
   if (!raw || lang === "en") return raw;
-  let out = raw;
+  let out = raw.replace(
+    UKMTO_QUALIFIED_PLACE_RE,
+    (_m, dir: string, area: string) => `${UKMTO_AREA_KO[area.toLowerCase()] ?? area} ${UKMTO_DIR_KO[dir.toLowerCase()] ?? dir}`,
+  );
   for (const [re, ko] of UKMTO_PLACE_KO) out = out.replace(re, ko);
   return out.replace(/\s{2,}/g, " ").trim();
 }

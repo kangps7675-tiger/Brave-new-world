@@ -90,6 +90,18 @@ import {
   type PrimaryAxis,
   type PrimaryAxisFilter,
 } from "@/lib/liveDesk/peacetimeOsintBrief";
+import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
+import {
+  UKMTO_ALL_TOP_LIMIT,
+  UKMTO_DESK_EMPTY,
+  UKMTO_DESK_ERROR,
+  UKMTO_DESK_GUIDE,
+  UKMTO_DESK_TONE,
+  buildUkmtoDeskRows,
+  loadUkmtoDeskIncidents,
+  openUkmtoDeskRow,
+  type UkmtoDeskRow,
+} from "@/lib/liveDesk/ukmtoDesk";
 import { urgentSignalSummary, isUrgentSignalSummary } from "@/lib/liveDesk/signalBoard";
 import {
   ALLIANCE_GREYZONE_BADGE,
@@ -118,14 +130,29 @@ export function deskCategory(item: StackItem, isShip: boolean): DeskCategory {
 
 export const DESK_CATEGORY_ORDER: readonly DeskCategory[] = ["strike", "flash", "ship", "charge", "exercise", "closure", "posture", "front"];
 
+/** 속보수신함 카테고리 — 기존 4축 + UKMTO(상선 피습·나포·의심활동 공식 경보) */
+export type DeskSignalCategory = PrimaryAxisFilter | "ukmto";
+
+/** 속보 카테고리 탭 순서 — 전체 · UKMTO · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보
+ *  UKMTO(함선 피격)는 「전체」 바로 다음 첫 카테고리다(2026-12-22 지시). */
+export const DESK_SIGNAL_CATEGORY_TABS: readonly DeskSignalCategory[] = [
+  PRIMARY_AXIS_FILTERS[0] ?? "all",
+  "ukmto",
+  ...PRIMARY_AXIS_FILTERS.slice(1),
+];
+
 /** 속보수신함 카테고리 탭 이름 — 웹·모바일 공용, 한/영 */
-export const DESK_SIGNAL_CATEGORY_LABEL: Record<PrimaryAxisFilter, { ko: string; en: string }> = {
+export const DESK_SIGNAL_CATEGORY_LABEL: Record<DeskSignalCategory, { ko: string; en: string }> = {
   all: { ko: "전체", en: "All" },
   macro: { ko: "거시·국채", en: "Macro · Rates" },
   energy: { ko: "에너지·해운", en: "Energy · Shipping" },
   trade: { ko: "통상·제재", en: "Trade · Sanctions" },
   security: { ko: "안보·전보", en: "Security · Dispatches" },
+  ukmto: { ko: "UKMTO", en: "UKMTO" },
 };
+
+/** UKMTO 목록이 비었을 때 자리 표시용 — 렌더마다 새 배열을 만들지 않는다 */
+const EMPTY_UKMTO: readonly UkmtoIncidentPoint[] = [];
 
 /**
  * 맨 위 한 묶음 — 지금 올라와 있는 예측 시장과 붙은 속보.
@@ -300,8 +327,18 @@ type Props = {
   initialTab?: DeskTab;
   /** 속보 탭에서 처음 열리는 갈래 — 전체·속보 뉴스·피격·전술 전보. 기본은 전체 */
   initialFlashCategory?: FlashCategoryTab;
-  /** 속보 탭 카테고리 탭의 처음 값 — 전체·거시·국채·에너지·해운·통상·제재·안보·전보. 기본은 전체 */
-  initialSignalCategory?: PrimaryAxisFilter;
+  /** 속보 탭 카테고리 탭의 처음 값 — 전체·거시·국채·에너지·해운·통상·제재·안보·전보·UKMTO. 기본은 전체 */
+  initialSignalCategory?: DeskSignalCategory;
+  /**
+   * 지구본이 이미 받아 둔 UKMTO 상선 피습·나포·의심활동 목록.
+   * UKMTO 탭은 이 목록을 그대로 재사용한다(중복 API 폴링 없음).
+   * 레이어가 꺼져 있거나 폰이라 목록이 없을 때만 탭을 열면 가볍게 한 번 조회한다.
+   */
+  ukmtoIncidents?: readonly UkmtoIncidentPoint[] | null;
+  /** 지구본의 UKMTO 조회 상태 — 'ok'면 빈 목록도 사실로 받아들인다 */
+  ukmtoStatus?: "idle" | "loading" | "ok" | "error";
+  /** UKMTO 행 클릭 — 지구본 이동 + 기존 해상 경보 브리프. 없으면 onFlyToCoords로만 날아간다 */
+  onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
 };
 
 /**
@@ -344,6 +381,9 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   initialTab = "flash",
   initialFlashCategory = "all",
   initialSignalCategory,
+  ukmtoIncidents,
+  ukmtoStatus,
+  onOpenUkmtoBrief,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -355,9 +395,12 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
    * 속보 탭의 카테고리 — 전체 / 거시·국체 / 에너지·해운 / 통상·제재 / 안보·전보.
    * 기존 전술 전보 분리(#1034)는 「안보·전보」 안의 속보 뉴스 / 피격·전술 전보 묶음으로 녹아 있다.
    */
-  const [signalCategory, setSignalCategory] = useState<PrimaryAxisFilter>(
+  const [signalCategory, setSignalCategory] = useState<DeskSignalCategory>(
     initialSignalCategory ?? (initialFlashCategory === "field" ? "security" : "all"),
   );
+  /** 지구본이 UKMTO 목록을 안 갖고 있을 때(레이어 꺼짐·폰)만 UKMTO 탭을 열면 한 번 조회해 채운다 */
+  const [fallbackUkmto, setFallbackUkmto] = useState<UkmtoIncidentPoint[] | null>(null);
+  const [fallbackUkmtoStatus, setFallbackUkmtoStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
 
   /**
    * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
@@ -541,23 +584,76 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     }
     return out;
   }, [flashCatItems]);
+  /**
+   * UKMTO 탭 — 지구본이 받아 둔 목록이 있으면 그대로 쓰고(중복 폴링 없음),
+   * 없거나 빈 채 idle/error면 탭을 열었을 때만 단발 조회(45초 캐시)로 채운다.
+   */
+  const parentUkmto = ukmtoIncidents ?? null;
+  const parentUkmtoState: "idle" | "loading" | "ok" | "error" =
+    ukmtoStatus ?? (parentUkmto && parentUkmto.length > 0 ? "ok" : "idle");
+  const parentUkmtoReady =
+    parentUkmto != null && (parentUkmto.length > 0 || parentUkmtoState === "ok" || parentUkmtoState === "loading");
+  const wantsUkmtoTop = signalCategory === "ukmto" || signalCategory === "all";
+  const needFallbackUkmto = wantsUkmtoTop && !parentUkmtoReady && fallbackUkmto == null;
+  useEffect(() => {
+    if (!needFallbackUkmto) return undefined;
+    let cancelled = false;
+    setFallbackUkmtoStatus((cur) => (cur === "loading" ? cur : "loading"));
+    void loadUkmtoDeskIncidents().then((list) => {
+      if (cancelled) return;
+      if (list) {
+        setFallbackUkmto(list);
+        setFallbackUkmtoStatus("ok");
+      } else {
+        setFallbackUkmtoStatus("error");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needFallbackUkmto]);
+  const ukmtoList = parentUkmtoReady ? (parentUkmto ?? EMPTY_UKMTO) : (fallbackUkmto ?? EMPTY_UKMTO);
+  const ukmtoDeskLoading =
+    signalCategory === "ukmto" &&
+    ukmtoList.length === 0 &&
+    (parentUkmtoReady ? parentUkmtoState === "loading" : fallbackUkmtoStatus !== "ok" && fallbackUkmtoStatus !== "error");
+  const ukmtoDeskError =
+    signalCategory === "ukmto" &&
+    ukmtoList.length === 0 &&
+    !ukmtoDeskLoading &&
+    (parentUkmtoReady ? parentUkmtoState === "error" : fallbackUkmtoStatus === "error");
+  const ukmtoRows = useMemo(
+    () => buildUkmtoDeskRows(ukmtoList, en ? "en" : "ko"),
+    [ukmtoList, en],
+  );
   const categoryCounts = useMemo(() => {
-    const out: Record<PrimaryAxisFilter, number> = { all: flashCatItems.length, macro: 0, energy: 0, trade: 0, security: 0 };
+    const out: Record<DeskSignalCategory, number> = {
+      all: flashCatItems.length,
+      macro: 0,
+      energy: 0,
+      trade: 0,
+      security: 0,
+      ukmto: ukmtoRows.length,
+    };
     for (const it of flashCatItems) {
       const cat = signalCategoryById.get(it.id) ?? "macro";
       out[cat] += 1;
     }
     return out;
-  }, [flashCatItems, signalCategoryById]);
+  }, [flashCatItems, signalCategoryById, ukmtoRows]);
   const categoryItems = useMemo(
     () =>
       signalCategory === "all"
         ? flashCatItems
-        : flashCatItems.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
+        : signalCategory === "ukmto"
+          ? []
+          : flashCatItems.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
     [flashCatItems, signalCategoryById, signalCategory],
   );
+  /** 시그널 보드·1차 원문 피드가 받는 4축 필터 — UKMTO 탭은 자기 목록을 따로 그린다 */
+  const axisCategory: PrimaryAxisFilter = signalCategory === "ukmto" ? "all" : signalCategory;
   /** 지금 카테고리에 급보성 신호가 있는가 — 위기면 목록 아래에도 1차 원문·검증 보도를 풍성하게 붙인다 */
-  const categorySorted = signalCategory === "all" ? sorted : categoryItems;
+  const categorySorted = axisCategory === "all" ? sorted : categoryItems;
   const hasUrgentBoard = useMemo(() => {
     const triggers = categorySorted.filter((it) => traderTriggerById.has(it.id) || greyzoneById.has(it.id)).length;
     if (triggers > 0) return true;
@@ -1051,6 +1147,10 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     { id: "reports", label: en ? "Reports" : "보고서함" },
   ];
 
+  const openUkmtoRow = (row: UkmtoDeskRow) => {
+    openUkmtoDeskRow(row, { onOpenUkmtoBrief, onFlyToCoords });
+  };
+
   return (
     <>
       {/* 수신함 — 지구본 오른쪽에 붙는 사건 목록. 카드는 새 소식부터 위에서 쌓인다.
@@ -1152,8 +1252,9 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
         </div>
 
         {/*
-          속보 카테고리 탭 — 전체 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보.
+          속보 카테고리 탭 — 전체 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보 · UKMTO.
           기존 전술 전보 분리(#1034)는 「안보·전보」 안의 속보 뉴스 / 피격·전술 전보 묶음으로 녹아 있다.
+          UKMTO 탭은 상선 피습·나포·의심활동 공식 경보(/api/ukmto)를 따로 보여 준다.
           속보 탭에서만 선다. 스크롤 상자 밖에 두어 목록을 내려도 그대로 붙어 있다.
         */}
         {tab === "flash" ? (
@@ -1163,7 +1264,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             aria-label={en ? "Flash categories" : "속보 카테고리"}
             data-desk-signal-tabs
           >
-            {PRIMARY_AXIS_FILTERS.map((id) => {
+            {DESK_SIGNAL_CATEGORY_TABS.map((id) => {
               const on = signalCategory === id;
               const count = categoryCounts[id];
               const label = en ? DESK_SIGNAL_CATEGORY_LABEL[id].en : DESK_SIGNAL_CATEGORY_LABEL[id].ko;
@@ -1173,6 +1274,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                   type="button"
                   role="tab"
                   aria-selected={on}
+                  title={id === "ukmto" ? (en ? UKMTO_DESK_GUIDE.en : UKMTO_DESK_GUIDE.ko) : undefined}
                   onClick={() => {
                     setSignalCategory(id);
                     // CRINK 필터를 보는 중에 카테고리를 고르면 그 카테고리의 속보 목록으로 돌아간다
@@ -1245,35 +1347,89 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
               </div>
             </>
           ) : null}
+          {/* UKMTO — 상선 피습·나포·의심활동 공식 경보.
+              · UKMTO 탭: 지구본이 받아 둔 목록 그대로(없을 때만 단발 조회), 최신 사건 순(utcDateOfIncident desc).
+              · 전체 탭: 최신 UKMTO 사건 몇 건을 다른 묶음보다 맨 먼저 세운다(함선 피격이 첫 화면에 먼저 뜨게). */}
+          {tab === "flash" && (signalCategory === "ukmto" || (signalCategory === "all" && ukmtoRows.length > 0)) ? (
+            <section
+              aria-label={en ? UKMTO_DESK_GUIDE.en : UKMTO_DESK_GUIDE.ko}
+              data-ukmto-desk
+              data-ukmto-top={signalCategory === "all" ? "1" : undefined}
+            >
+              <p
+                className="flex items-baseline gap-1.5 border-b px-3 py-1.5 font-mono text-micro font-semibold leading-snug"
+                style={{ borderColor: TERM_LINE, color: TERM_AMBER }}
+              >
+                <span className="min-w-0 flex-1" data-ukmto-guide>
+                  {en ? UKMTO_DESK_GUIDE.en : UKMTO_DESK_GUIDE.ko}
+                </span>
+                {signalCategory === "all" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSignalCategory("ukmto");
+                      if (crinkTag) setCrinkTag(null);
+                    }}
+                    className="shrink-0 border px-1 font-mono text-micro leading-[1.35] transition-colors hover:border-cv-amber/60 hover:text-cv-amberText"
+                    style={{ borderColor: TERM_LINE, color: TERM_MUTED }}
+                    data-ukmto-show-all
+                  >
+                    {en ? `All ${ukmtoRows.length} ↗` : `전체 ${ukmtoRows.length}건 ↗`}
+                  </button>
+                ) : (
+                  <span className="shrink-0 tabular-nums" style={{ color: TERM_MUTED }} data-ukmto-count>
+                    {ukmtoRows.length}
+                  </span>
+                )}
+              </p>
+              {signalCategory === "ukmto" && ukmtoDeskLoading && ukmtoRows.length === 0 ? (
+                <NewsFeedSkeleton en={en} rows={4} tone="terminal" />
+              ) : null}
+              {signalCategory === "ukmto" && ukmtoDeskError && ukmtoRows.length === 0 ? (
+                <DeskEmpty text={en ? UKMTO_DESK_ERROR.en : UKMTO_DESK_ERROR.ko} />
+              ) : null}
+              {signalCategory === "ukmto" && !ukmtoDeskLoading && !ukmtoDeskError && ukmtoRows.length === 0 ? (
+                <DeskEmpty text={en ? UKMTO_DESK_EMPTY.en : UKMTO_DESK_EMPTY.ko} />
+              ) : null}
+              {ukmtoRows.length > 0 ? (
+                <ul data-ukmto-list>
+                  {(signalCategory === "all" ? ukmtoRows.slice(0, UKMTO_ALL_TOP_LIMIT) : ukmtoRows).map((row) => (
+                    <UkmtoDeskRowItem key={row.id} row={row} en={en} now={now} onOpen={openUkmtoRow} />
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
+
           {/*
             최상단 시그널 보드 — 위기 시엔 확실한 급보(물리 배수·예측시장 급등락·트리거)를,
             평시(급보 0건)엔 「평시 레이더」(다가오는 D-Day + 오늘의 미세 변동 TOP 3)를 먼저 보여 준다.
           */}
-          {tab === "flash" && !crinkTag ? (
+          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" ? (
             <FlashDeskSignalBoard
               en={en}
               lang={lang}
               now={now}
-              items={signalCategory === "all" ? sorted : categoryItems}
+              items={axisCategory === "all" ? sorted : categoryItems}
               links={marketLinks}
               triggerCount={
-                signalCategory === "all"
+                axisCategory === "all"
                   ? traderTriggerById.size
                   : categoryItems.filter((it) => traderTriggerById.has(it.id)).length
               }
               greyzoneCount={
-                signalCategory === "all"
+                axisCategory === "all"
                   ? greyzoneById.size
                   : categoryItems.filter((it) => greyzoneById.has(it.id)).length
               }
               newsPool={newsPool}
-              category={signalCategory}
+              category={axisCategory}
               onSelect={onSelect}
             />
           ) : null}
 
           {/* 회색지대 드론·영공 침범 / 동맹 조약·NATO 4·5조 신호 — 카드 목록 대신 시그널 데스크에 한 줄씩 */}
-          {tab === "flash" && !crinkTag && greyzoneById.size > 0 ? (
+          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" && greyzoneById.size > 0 ? (
             <section
               className="border-b border-cv-termLine px-3 py-1.5"
               style={{ background: TERM_RAISED }}
@@ -1378,7 +1534,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             </section>
           ) : null}
           {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
-          {tab === "flash" ? (
+          {tab === "flash" && signalCategory !== "ukmto" ? (
             <p className="flex items-start gap-1.5 border-b px-3 py-1 text-micro leading-snug" style={{ borderColor: TERM_LINE, color: TERM_MUTED }}>
               <span aria-hidden className="mt-[5px] h-1 w-1 shrink-0 rounded-full" style={{ background: TERM_AMBER }} />
               <span className="min-w-0 flex-1">
@@ -1387,7 +1543,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             </p>
           ) : null}
           {/* 트레이더 선행 트리거 — 선사 우회·공급 불가항력·대사관 철수·금융제재 실사실만. 없으면 없다고 적는다 */}
-          {tab === "flash" ? (
+          {tab === "flash" && signalCategory !== "ukmto" ? (
             <TraderTriggersStrip
               items={newsPool ?? []}
               lang={lang}
@@ -1397,7 +1553,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             />
           ) : null}
           {/* 중·러·이·북 · 사이버 · 외교 · 핵/사보타주 필터 칩 — 누르면 그 신호만 모아 본다 */}
-          {tab === "flash" ? (
+          {tab === "flash" && signalCategory !== "ukmto" ? (
             <CrinkInboxSection
               rows={crinkRows}
               counts={crinkCounts}
@@ -1410,9 +1566,16 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           {tab === "market" && marketGroups.length === 0 ? (
             <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
           ) : null}
-          {tab === "flash" && !crinkTag && loading && groups.length === 0 ? <NewsFeedSkeleton en={en} rows={4} tone="terminal" /> : null}
+          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" && loading && groups.length === 0 ? (
+            <NewsFeedSkeleton en={en} rows={4} tone="terminal" />
+          ) : null}
           {/* 고른 카테고리에 지금은 한 건도 없을 때 — 빈 화면 대신 어느 카테고리가 비었는지 적는다 */}
-          {tab === "flash" && !crinkTag && !loading && categoryItems.length === 0 && signalCategory !== "all" ? (
+          {tab === "flash" &&
+          !crinkTag &&
+          !loading &&
+          categoryItems.length === 0 &&
+          signalCategory !== "all" &&
+          signalCategory !== "ukmto" ? (
             <DeskEmpty
               text={
                 en
@@ -1863,7 +2026,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             카테고리별 1차 원문(PRIMARY RECORD) + 교차검증된 속보·보도 + 연관 심볼.
             위기 모드에서는 목록 아래에, 평시에는 최상단 평시 레이더 안에 이미 붙어 있다.
           */}
-          {tab === "flash" && !crinkTag && hasUrgentBoard ? (
+          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" && hasUrgentBoard ? (
             <div className="border-t border-cv-termLine" data-flash-inbox-primary-feed>
               <p className="px-3 pt-2 font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-amberText">
                 {en ? "Primary records · verified reports · reference symbols" : "1차 원문 · 검증 보도 · 연관 심볼"}
@@ -1873,7 +2036,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                 lang={lang}
                 items={sorted}
                 newsPool={newsPool}
-                category={signalCategory}
+                category={axisCategory}
                 limit={5}
                 embedded
               />
@@ -2006,5 +2169,79 @@ function DeskEmpty({ text }: { text: string }) {
     <p className="px-3 py-6 text-center text-micro leading-snug" style={{ color: TERM_MUTED }} data-desk-empty>
       {text}
     </p>
+  );
+}
+
+/** UKMTO 한 행 — 유형 배지·UKMTO 번호·UTC/상대 시각·제목(한/영)·선박·원문 요약·좌표 */
+function UkmtoDeskRowItem({ row, en, now, onOpen }: { row: UkmtoDeskRow; en: boolean; now: number; onOpen: (row: UkmtoDeskRow) => void }) {
+  const tone = UKMTO_DESK_TONE[row.tone];
+  const at = row.at;
+  const clickable = row.coords != null;
+  return (
+    <li className="border-b" style={{ borderColor: TERM_ROW }} data-ukmto-row={row.id} data-ukmto-tone={row.tone}>
+      <button
+        type="button"
+        onClick={() => onOpen(row)}
+        disabled={!clickable}
+        title={
+          row.coords
+            ? en
+              ? "Fly to this alert on the globe and open the maritime brief"
+              : "지구본을 이 위치로 옮기고 해상 경보 브리프 열기"
+            : undefined
+        }
+        className="flex w-full flex-col px-3.5 py-2 text-left transition-colors hover:bg-[#1e293b] disabled:cursor-default disabled:hover:bg-transparent"
+      >
+        <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
+          <span className="shrink-0 tabular-nums text-cv-termMuted" data-ukmto-time>
+            {at != null ? `${utcStamp(at)} UTC` : en ? "Time n/a" : "시각 미상"}
+          </span>
+          <span
+            className="shrink-0 border px-1.5 py-[2px] font-sans text-meta font-bold leading-none"
+            style={{ borderColor: tone.border, color: tone.color, background: tone.bg }}
+            data-ukmto-type-badge
+          >
+            {row.typeLabel}
+          </span>
+          {row.incidentNo ? (
+            <span className="shrink-0 tabular-nums" style={{ color: TERM_MUTED }} data-ukmto-incident-no>
+              UKMTO № {row.incidentNo}
+            </span>
+          ) : null}
+          {at != null ? (
+            <span className="ml-auto shrink-0 tabular-nums" style={{ color: TERM_AMBER_SOLID }} data-ukmto-ago>
+              {ago(at, now, en)}
+            </span>
+          ) : null}
+        </span>
+        <span
+          className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-termText"
+          data-ukmto-title
+        >
+          <span className="line-clamp-2">{row.title}</span>
+        </span>
+        {row.vesselLabel ? (
+          <span className="mt-0.5 block font-mono text-micro leading-snug text-cv-termMuted" data-ukmto-vessel>
+            {row.vesselLabel}
+          </span>
+        ) : null}
+        {row.detail ? (
+          <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }} data-ukmto-detail>
+            <span className="line-clamp-3">{row.detail}</span>
+          </span>
+        ) : null}
+        <span className="mt-1 block font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
+          {row.coords ? (
+            <span className="tabular-nums" data-ukmto-coords>
+              <span aria-hidden>⌖ </span>
+              {coordLabel(row.coords.lat, row.coords.lng)}
+              {row.coordRepaired ? (en ? " · coords repaired" : " · 좌표 보정") : ""}
+            </span>
+          ) : (
+            <span data-ukmto-no-pin>{en ? "Location not plotted" : "지도 위치 없음"}</span>
+          )}
+        </span>
+      </button>
+    </li>
   );
 }
