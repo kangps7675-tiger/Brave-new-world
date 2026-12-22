@@ -2565,6 +2565,32 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
 }
 
 /*
+ * 시그널 데스크 「국방부」 탭 — A4 원문 창이 닫히며 공문 배지가 날아와 착지하면
+ * 300ms 펄스 3회로 짧고 선명하게 반짝인다(opacity 펄스 + 앰버 테두리).
+ */
+@keyframes defense-tab-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+
+.defense-tab-pulse {
+  border-color: #f59e0b;
+  background-color: rgba(245, 158, 11, 0.22);
+  color: #f59e0b;
+  animation: defense-tab-pulse 300ms ease-in-out 3 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .defense-tab-pulse {
+    animation: none;
+  }
+}
+
+/*
  * 사건 파일 — 지도가 그 좌표에 착지한 직후 종이가 "촥" 내려앉는다.
  * 카드를 누르면 지도가 먼저 날아가 착지하고(hooks/useFlyThenOpen), 그 착지에 맞춰 창이 열린다.
  * 창이 먼저 화면을 덮고 지도가 뒤에서 뒤늦게 오던 순서를 뒤집기 위한 전환이다.
