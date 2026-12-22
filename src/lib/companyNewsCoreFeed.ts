@@ -25,6 +25,8 @@ export const CORE_NEWS_CONCURRENCY = 3;
 export const CORE_NEWS_MAX_ITEMS = 40;
 /** 이 묶음 전체를 기다리는 상한 — 넘기면 남은 회사는 실패로 두고 이미 받은 것만 싣는다 */
 export const CORE_NEWS_DEADLINE_MS = 25_000;
+/** 라우트 메모리 캐시 수명 — 기존 `/api/company-news` 와 같은 30분 */
+export const CORE_NEWS_CACHE_TTL_MS = 30 * 60_000;
 
 export type CoreCompanyNewsFetchOptions = {
   fetchImpl?: typeof fetch;

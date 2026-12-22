@@ -5,7 +5,7 @@ import { logApiRoute } from "@/lib/apiRouteLog";
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { CDN_CACHE, NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 import type { CoreCompanyNewsPayload } from "@/lib/companyNewsCore";
-import { fetchCoreCompanyNews } from "@/lib/companyNewsCoreFeed";
+import { CORE_NEWS_CACHE_TTL_MS, fetchCoreCompanyNews } from "@/lib/companyNewsCoreFeed";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,6 @@ export const maxDuration = 60;
  *  - 전부 실패하면 ok:false + no-store (실패를 캐시하지 않는다). 일부 실패는 ok:true + 실패 수 공개.
  */
 
-export const CORE_NEWS_CACHE_TTL_MS = 30 * 60_000;
 const CACHE_KEY = "company-news-core:v1:all";
 const PUBLIC_HEADERS = publicCacheHeaders(CDN_CACHE.companyNews);
 let inflight: Promise<CoreCompanyNewsPayload> | null = null;
