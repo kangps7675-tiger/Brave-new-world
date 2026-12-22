@@ -83,3 +83,26 @@ export function trackEmailLeadModal(
 ) {
   safeTrack("email_lead_modal", { step, hasCase });
 }
+
+/**
+ * 랜딩 증거 카드 퍼널 — 노출 → 사건 열기 → 이메일 제출.
+ * 카드 하나가 입구 역할을 하는지 보려는 계측이라 값은 판정과 차트 유무만 싣는다(개인 정보 없음).
+ *
+ * @param withChart  같은 시간대 시세 차트까지 붙은 카드인가
+ */
+export function trackLandingProofView(verdict: string, withChart: boolean) {
+  safeTrack("landing_proof_view", { verdict, withChart });
+}
+
+/** 증거 카드의 「사건 열기」 */
+export function trackLandingProofOpen(verdict: string, withChart: boolean) {
+  safeTrack("landing_proof_open", { verdict, withChart });
+}
+
+/**
+ * 증거 카드 이메일 칸 제출 결과.
+ * @param result "sent"(요청 성공) | "invalid"(주소 오류) | "consent"(동의 누락) | "down"(서버 실패)
+ */
+export function trackLandingProofEmail(result: "sent" | "invalid" | "consent" | "down") {
+  safeTrack("landing_proof_email", { result });
+}

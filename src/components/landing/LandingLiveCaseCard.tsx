@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { landingCopy, VERDICT_CHIP } from "@/components/landing/landingCopy";
 import { Icon } from "@/components/landing/LandingIcons";
+import { LandingProofCard } from "@/components/landing/LandingProofCard";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { GLOBE_ENTER_HREF } from "@/lib/navExits";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -141,6 +142,11 @@ export function LandingLiveCaseCard({ renderOpen }: { renderOpen?: RenderOpen })
     };
   }, [lang]);
 
-  const card = pickLandingCase(payload, lang) ?? exampleLandingCase(lang);
-  return <LiveCaseRow card={card} lang={lang} loaded={loaded} renderOpen={renderOpen} />;
+  const card = useMemo(() => pickLandingCase(payload, lang) ?? exampleLandingCase(lang), [payload, lang]);
+  return (
+    <>
+      <LiveCaseRow card={card} lang={lang} loaded={loaded} renderOpen={renderOpen} />
+      <LandingProofCard card={card} lang={lang} />
+    </>
+  );
 }
