@@ -710,6 +710,10 @@ import {
   stackInboxOverDock,
   type DeskInboxChromeState,
 } from "@/lib/deskInboxVisibility";
+import {
+  resolveDossierBack,
+  type BottomFeedDossierOrigin,
+} from "@/lib/bottomFeedDossierReturn";
 import { EnergyAnomalyPanel } from "@/components/globe/EnergyAnomalyPanel";
 import { MapCardDetailParchment } from "@/components/globe/MapCardDetailParchment";
 import {
@@ -3065,6 +3069,23 @@ export function GlobeDashboard({
   );
   /** 헤더 ×로 직접 닫았는가 — 새 속보가 들어와도 사용자가 닫은 창을 다시 세우지 않는다 */
   const deskInboxDismissedRef = useRef(false);
+  /**
+   * 하단 「속보 피드」 창(IntelNewsSheet)에서 사건 파일을 열었을 때의 출처 — 「← 목록」이
+   * 오른쪽 수신함·지구본이 아니라 그 하단 속보 리스트로 되돌아가는 데 쓴다(2026-12-23 제보).
+   * 다른 진입점에서 사건 파일을 열면 null로 지운다.
+   */
+  const bottomFeedDossierOriginRef = useRef<BottomFeedDossierOrigin | null>(null);
+  /** 하단 속보창에서 사건 파일을 열기 직전의 화면 상태를 한 묶음으로 남긴다 */
+  const bottomFeedDossierOriginFor = useCallback(
+    (itemId: string): BottomFeedDossierOrigin => ({
+      itemId,
+      deskInboxOpenBefore: deskInboxOpen,
+      deskInboxDismissedBefore: deskInboxDismissedRef.current,
+      theaterFilterBefore: intelTheaterFilter,
+      mobileTabBefore: mobileAppTab,
+    }),
+    [deskInboxOpen, intelTheaterFilter, mobileAppTab],
+  );
 
   /** 촛불(공습 불꽃)을 누르면 사건 설명이 큰 양피지로 */
   const [strikeParchmentId, setStrikeParchmentId] = useState<string | null>(null);
@@ -6929,6 +6950,7 @@ export function GlobeDashboard({
     // 매칭되는 UKMTO 원본이 없으면 아래 기존 양피지 사건 파일(ParchmentDossier) 경로로 내려간다.
     const ukmtoHit = findUkmtoIncidentForDeskItemId(id, ukmtoIncidents);
     if (ukmtoHit) {
+      bottomFeedDossierOriginRef.current = null;
       openUkmtoAlertA4(ukmtoHit);
       return;
     }
@@ -6939,10 +6961,14 @@ export function GlobeDashboard({
     // 이미 사건 파일이 떠 있으면(앞/뒤로 넘기기) 내용은 바로 바꾸고 지도만 뒤에서 따라간다 —
     // 창이 화면을 덮고 있어 연기를 보여 줄 자리가 없다.
     if (stackParchmentId != null) {
+      // 열려 있던 사건 파일의 출처(하단 속보창)는 앞/뒤로 넘겨도 그대로 잇는다
       revealDeskItem(id);
       if (picked && hasStackLocation(picked)) unifiedFlyTo(picked.lat, picked.lng, altitude);
       return;
     }
+    // 다른 진입점이 새 사건 파일을 열면 하단 속보창 출처는 지운다 —
+    // 하단 속보창(onOpenFeedStackItem)은 방금 열 id와 같은 출처를 미리 남겨 두고 이 길로 들어온다.
+    if (bottomFeedDossierOriginRef.current?.itemId !== id) bottomFeedDossierOriginRef.current = null;
     flyThenOpen({
       coords: picked ? { lat: picked.lat, lng: picked.lng } : null,
       altitude,
@@ -6992,6 +7018,7 @@ export function GlobeDashboard({
 
   /** 사건 파일의 「지도에서 보기」 — 폰은 지도 탭, 좁은 창은 지구본 칸으로 넘긴다 */
   const goToLocationFromDossier = (item: StackItem) => {
+    bottomFeedDossierOriginRef.current = null;
     unifiedFlyTo(item.lat, item.lng, 0.5);
     // 폰 여부를 폭과 따로 본다 — 넓은 폰(가로 모드)은 폭이 768px를 넘어도 폰 화면이다
     if (!isPhoneUi && !isMobileFeedViewport) return;
@@ -7015,6 +7042,7 @@ export function GlobeDashboard({
    * 좌표가 있으면 지도가 먼저 착지한 뒤 창이 열린다 — 이미 그 자리를 보고 있으면 그냥 열린다.
    */
   const openDossierById = useCallback((id: string) => {
+    bottomFeedDossierOriginRef.current = null;
     cancelHoverPreviewClose();
     hoverPreviewIdRef.current = null;
     dismissEventCallout();
@@ -7088,13 +7116,19 @@ export function GlobeDashboard({
   const openNewsDossier = useCallback(
     (
       article: NewsStreamItem,
-      options: { point?: { lat: number; lng: number } | null; fly?: boolean } = {},
+      options: {
+        point?: { lat: number; lng: number } | null;
+        fly?: boolean;
+        /** 하단 「속보 피드」 창에서 열었는가 — 「← 목록」이 그 속보 리스트로 돌아간다 */
+        fromBottomFeed?: boolean;
+      } = {},
     ) => {
       const ko = labelLanguage !== "en";
       const point = options.point !== undefined ? options.point : resolveNewsCoords(article);
       const built = stackItemFromNewsItem(article, ko, point ?? undefined);
       if (!built) {
         // 시간·제목이 없어 사건 파일을 만들 수 없는 기사 — 눌렀는데 아무 일도 없으면 안 된다. 원문이라도 새 탭으로 연다
+        bottomFeedDossierOriginRef.current = null;
         openExternalUrl(article.link);
         return;
       }
@@ -7107,6 +7141,10 @@ export function GlobeDashboard({
       hoverPreviewIdRef.current = null;
       const existing = liveDeskItems.find((x) => x.id === built.id);
       const targetId = existing?.id ?? built.id;
+      // 사건 파일을 닫을 때 돌아갈 자리 — 하단 속보창에서 열었으면 그 속보 리스트로 돌아간다
+      bottomFeedDossierOriginRef.current = options.fromBottomFeed
+        ? bottomFeedDossierOriginFor(targetId)
+        : null;
       if (!existing) setPinnedDeskItem(built);
       const after = () => {
         if (isMobileFeedViewport) openMobileFeedItem(targetId);
@@ -7124,6 +7162,7 @@ export function GlobeDashboard({
       });
     },
     [
+      bottomFeedDossierOriginFor,
       cancelHoverPreviewClose,
       dismissEventCallout,
       dismissLayerPanel,
@@ -7144,6 +7183,7 @@ export function GlobeDashboard({
   const openUkmtoDossier = useCallback(
     (incident: UkmtoIncidentPoint) => {
       closeUkmtoA4();
+      bottomFeedDossierOriginRef.current = null;
       const built = stackItemFromUkmto(incident, labelLanguage !== "en");
       if (!built) {
         // 사건 시각이 없는 등 사건 파일을 만들 수 없는 건 — 기존 UKMTO 양피지 브리프로 넘어간다
@@ -7213,6 +7253,7 @@ export function GlobeDashboard({
    * 그 밖은 속보 목록에서 누른 것과 같은 길(selectDeskItem). 지도 이동·읽음 표시는 두 길이 이미 한다.
    */
   const openDeskItemFromEventLink = (item: StackItem) => {
+    bottomFeedDossierOriginRef.current = null;
     const inList = liveDeskItems.some((i) => i.id === item.id);
     if (!inList) setPinnedDeskItem(item);
     flyThenOpen({
@@ -7566,6 +7607,7 @@ export function GlobeDashboard({
   const onToggleLiveDeskStable = useStableCallback(() => {
     // 독 맨 위 「속보」 칸 — 수신함을 열고 닫는다. 닫을 때는 헤더 ×와 같은 길로 닫아
     // 새 속보가 들어와도 다시 세우지 않는다(deskInboxDismissedRef).
+    bottomFeedDossierOriginRef.current = null;
     setStackParchmentId(null);
     setFrontParchmentIndex(null);
     setPinnedDeskItem(null);
@@ -7579,6 +7621,7 @@ export function GlobeDashboard({
   });
   /** ⌘K 커맨드 팔레트 — 시그널 데스크는 토글이 아니라 «열기»만 한다(이미 열려 있어도 그대로) */
   const onOpenSignalDeskStable = useStableCallback(() => {
+    bottomFeedDossierOriginRef.current = null;
     setStackParchmentId(null);
     setFrontParchmentIndex(null);
     setPinnedDeskItem(null);
@@ -7712,17 +7755,22 @@ export function GlobeDashboard({
   const deskBackToInboxStable = useStableCallback(() => {
     // 창을 닫아도 카메라는 그 자리에 둔다 — 돌아갈 사람을 위해 종이 접는 소리만
     offerGlobeResetAfterClose();
+    const origin = bottomFeedDossierOriginRef.current;
+    bottomFeedDossierOriginRef.current = null;
     setStackParchmentId(null);
     setFrontParchmentIndex(null);
-    // 폰은 오른쪽 수신함이 아니라 하단 탭의 사건 칸으로 돌아간다
-    if (isPhoneUi) {
-      setDeskInboxOpen(false);
-      setMobileAppTab("events");
-      return;
-    }
-    setDeskInboxOpen(true);
+    // 하단 속보창에서 연 사건 파일이면: 그 속보 리스트를 다시 펴고(같은 탭·스크롤 그대로)
+    // 열기 전의 전장 필터·수신함 상태로 되돌린다. 다른 진입점이면: 데스크톱은 수신함,
+    // 폰은 하단 탭의 사건 칸으로 돌아간다(resolveDossierBack).
+    const action = resolveDossierBack({ isPhoneUi, origin });
+    if (action.theaterFilter !== null) setIntelTheaterFilter(action.theaterFilter);
+    if (action.deskInboxDismissed !== null) deskInboxDismissedRef.current = action.deskInboxDismissed;
+    if (action.reopenBottomFeed) setIntelSheetOpen(true);
+    setDeskInboxOpen(action.deskInboxOpen);
+    if (action.mobileAppTab !== null) setMobileAppTab(action.mobileAppTab);
   });
   const deskCloseStable = useStableCallback(() => {
+    bottomFeedDossierOriginRef.current = null;
     setStackParchmentId(null);
     setFrontParchmentIndex(null);
     setPinnedDeskItem(null);
@@ -8200,6 +8248,7 @@ export function GlobeDashboard({
               total={deskItems.length}
               fresh={deskFreshCount}
               onOpen={() => {
+                bottomFeedDossierOriginRef.current = null;
                 deskInboxDismissedRef.current = false;
                 setStackParchmentId(null);
                 setFrontParchmentIndex(null);
@@ -8800,8 +8849,10 @@ export function GlobeDashboard({
           onOpen={() => setIntelSheetOpen(true)}
           onFlyToMap={handleIntelFlyTo}
           onOpenNewsInsight={handleOpenNewsInsight}
-          onOpenNewsDossier={openNewsDossier}
+          onOpenNewsDossier={(item) => openNewsDossier(item, { fromBottomFeed: true })}
           onOpenFeedStackItem={(item) => {
+            // 하단 속보창에서 연 사건 파일 — 「← 목록」이 이 속보 리스트로 돌아간다. 열기 전의 화면 상태를 남긴다
+            bottomFeedDossierOriginRef.current = bottomFeedDossierOriginFor(item.id);
             // 사건 파일은 화면을 덮는 창이다 — 시트를 먼저 접어 창이 시트 뒤에 갈지 않게 한다
             setIntelSheetOpen(false);
             selectDeskItem(item.id);
