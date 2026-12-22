@@ -72,6 +72,7 @@ import { achSignalsFromAxes, buildAchHypothesisMatrix } from "@/lib/achHypothesi
 import { alliedNuclearEvidenceRows } from "@/lib/alliedNuclear";
 import { dossierDepthFor } from "@/lib/dossier/depth";
 import { DossierTimeline } from "@/components/globe/DossierTimeline";
+import { SourceLineageBlock } from "@/components/globe/SourceLineageBlock";
 import { PhysicalCorroboration } from "@/components/globe/PhysicalCorroboration";
 import {
   ClaimConclusionBlock,
@@ -1246,7 +1247,10 @@ export function ParchmentDossier({
                 </div>
               ) : null}
               {isFlash ? (
-                <DossierFlashBrief en={en} item={item} verdict={verdict.info} why={depth.why} />
+                <>
+                  <DossierFlashBrief en={en} item={item} verdict={verdict.info} why={depth.why} />
+                  <SourceLineageBlock en={en} articles={verdict.articles} />
+                </>
               ) : (
                 <>
                   <ClaimTargetBand en={en} claim={claim.shown.targetClaim.claim} context={claim.shown.targetClaim.context} />
@@ -1268,6 +1272,9 @@ export function ParchmentDossier({
                   ) : null}
 
                   <DossierTimeline en={en} item={item} articles={verdict.articles} docs={verdict.docs} />
+
+                  {/* 같은 사건 보도 묶음의 선후 관측 — 공개 발행 시각만 비교하고, 시각 없는 기사는 따로 둔다 */}
+                  <SourceLineageBlock en={en} articles={verdict.articles} />
 
                   <div className="mt-4">
                     <ClaimNextChecks en={en} nextChecks={claim.shown.nextChecks} />

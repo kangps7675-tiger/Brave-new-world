@@ -6,6 +6,7 @@ import { SipriArmsRecord } from "@/components/globe/SipriArmsRecord";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
 import { PolledDocsSection } from "@/components/globe/PolledDocsSection";
 import { DocBundle } from "@/components/globe/DocBundle";
+import { SourceLineageBlock } from "@/components/globe/SourceLineageBlock";
 import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
@@ -186,6 +187,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
             </li>
           ))}
         </ul>
+        <SourceLineageBlock en={en} articles={articles} />
       </section>
     ) : null;
 

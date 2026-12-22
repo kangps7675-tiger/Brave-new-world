@@ -24,6 +24,7 @@ import { EVENT_FAMILY_LABELS, sharedEventFamilies } from "@/lib/officialDocs/rel
 import { KIND_KO } from "@/lib/officialDocs/classify";
 import { localizedDoc } from "@/lib/officialDocs/translate";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
+import { defenseLinksForPolledDoc, type DefenseCompanyLink } from "@/lib/defenseCompanyLinks";
 
 const DAY_MS = 86_400_000;
 
@@ -282,6 +283,8 @@ export type RelatedDoc = {
   why: { ko: string; en: string };
   /** 사람이 확인해 둔 문서인가(수집 전 검수 목록) */
   reviewed: boolean;
+  /** 문서 태그·원문 회사명으로 이은 상장 방산사. 없으면 생략 */
+  companyLinks?: DefenseCompanyLink[];
 };
 
 function kindLabel(kind: string, en: boolean): string {
@@ -417,6 +420,7 @@ export function buildRelatedDocs(args: {
     for (const match of polledDocsForFlash(text, at, polled)) {
       const doc = match.doc;
       const shown = localizedDoc(doc, en);
+      const companyLinks = defenseLinksForPolledDoc(doc);
       push({
         id: doc.id,
         title: shown.title,
@@ -428,6 +432,7 @@ export function buildRelatedDocs(args: {
         pdfHref: doc.pdfUrl && doc.pdfUrl !== doc.url ? doc.pdfUrl : null,
         why: polledWhy(match, en),
         reviewed: false,
+        ...(companyLinks.length > 0 ? { companyLinks } : {}),
       });
     }
   }

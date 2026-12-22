@@ -5,6 +5,7 @@ import type { StackItem } from "@/lib/incidentStack/build";
 import { CLAIM_ACTOR_BASIS_LABEL, type ClaimActor } from "@/lib/dossierClaims";
 import { buildRelatedDocs, buildRelatedEvents } from "@/lib/dossierContext";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import { DefenseCompanyLinks } from "@/components/globe/DefenseCompanyLinks";
 import { useTr } from "@/hooks/useTr";
 
 /**
@@ -164,6 +165,9 @@ function RelatedDocsBlock({ docs, en }: { docs: ReturnType<typeof buildRelatedDo
               <p className="mt-0.5 text-micro leading-snug" style={{ color: FAINT }}>
                 {doc.original}
               </p>
+            ) : null}
+            {doc.companyLinks && doc.companyLinks.length > 0 ? (
+              <DefenseCompanyLinks links={doc.companyLinks} en={en} tone="paper" showHeading />
             ) : null}
             <p className="mt-0.5 text-micro leading-relaxed" style={{ color: BODY }}>
               {doc.why[lang]}

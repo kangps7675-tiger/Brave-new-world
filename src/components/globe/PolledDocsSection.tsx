@@ -11,6 +11,8 @@ import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { partyStatementOf } from "@/lib/officialDocs/partyStatements";
 import { safeFeedMediaUrl } from "@/lib/officialDocs/media";
 import { PartyStatementBadge } from "@/components/globe/PartyStatementBadge";
+import { DefenseCompanyLinks } from "@/components/globe/DefenseCompanyLinks";
+import { defenseLinksForPolledDoc } from "@/lib/defenseCompanyLinks";
 
 export const TOPIC_KO: Record<string, string> = {
   semiconductor: "반도체", "ai-compute": "AI 연산", "defense-industry": "방산", "export-control": "수출통제", sanctions: "제재",
@@ -138,6 +140,7 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
   const shown = localizedDoc(doc, en);
   const party = partyStatementOf(doc);
   const mediaImage = safeFeedMediaUrl(doc.mediaUrl ?? "");
+  const companyLinks = defenseLinksForPolledDoc(doc);
   return (
     <li className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1" data-party-only={party ? "1" : undefined} data-verdict={party ? party.verdict : undefined}>
       {party ? (
@@ -156,6 +159,9 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
         {shown.translated ? <span className="ml-1 text-[#5c4020]/70">{en ? "(auto-translated)" : "(자동 번역)"}</span> : null}
       </p>
       {shown.summary ? <p className="mt-0.5 line-clamp-2 text-micro leading-snug text-[#5c4020]">{shown.summary}</p> : null}
+      {companyLinks.length > 0 ? (
+        <DefenseCompanyLinks links={companyLinks} en={en} tone="paper" />
+      ) : null}
       {mediaImage && doc.mediaType !== "video" ? (
         <a href={mediaImage} target="_blank" rel="noopener noreferrer" className="mt-1 block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
