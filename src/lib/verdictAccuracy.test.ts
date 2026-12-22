@@ -179,8 +179,28 @@ describe("배지 관측 뽑기", () => {
 
   it("철회 문구가 있어도 사건 열쇠 낱말이 겹치지 않으면 철회로 보지 않는다", () => {
     expect(isRetractionForCluster(CLUSTER, "Unrelated ministry denies a report about farming")).toBe(false);
-    expect(isRetractionForCluster(CLUSTER, "Iran denies seizing tanker near Strait of Hormuz")).toBe(true);
+    expect(isRetractionForCluster(CLUSTER, "Iran denies report it seized tanker near Strait of Hormuz")).toBe(true);
+    expect(isRetractionForCluster(CLUSTER, "Correction: tanker seizure near Strait of Hormuz was a drill")).toBe(true);
     expect(isRetractionForCluster(CLUSTER, "이란, 호르무즈 유조선 나포 보도 반박")).toBe(false);
+  });
+
+  it("당사자의 흔한 부인(denies 한 낱말)은 철회로 보지 않는다", () => {
+    expect(isRetractionForCluster(CLUSTER, "Iran denies seizing tanker near Strait of Hormuz")).toBe(false);
+  });
+
+  it("러시아·우크라이나 같은 흔한 낱말만 겹치면 철회로 보지 않는다 — 2026-12-23 점검의 거짓 철회", () => {
+    const cluster = newsClusterKey("Russia strikes Ukraine energy grid overnight killing civilians");
+    expect(
+      isRetractionForCluster(cluster, "Russia denied the report of strikes on Ukraine hospital, civilians killed elsewhere"),
+    ).toBe(false);
+    expect(
+      isRetractionForCluster(cluster, "Correction: Ukraine strikes report about energy talks was about earlier overnight attack"),
+    ).toBe(false);
+  });
+
+  it("흔한 낱말을 뺀 열쇠 낱말이 둘보다 적으면 철회로 보지 않는다", () => {
+    const cluster = newsClusterKey("Russia says Ukraine attack killed civilians");
+    expect(isRetractionForCluster(cluster, "Retraction: Russia says Ukraine attack killed civilians claim false")).toBe(false);
   });
 });
 

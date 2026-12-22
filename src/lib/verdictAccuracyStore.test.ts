@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewsStreamPayload } from "@/lib/news/types";
 import { newsClusterKey } from "@/lib/news/clusterKey";
+import { VERDICT_ACCURACY_ALGO_VERSION } from "@/lib/verdictAccuracy";
 import {
   __resetVerdictAccuracyCacheForTests,
   __resetVerdictAccuracyTableReadyForTests,
@@ -93,9 +94,9 @@ vi.mock("@/db", () => ({
 
 function dbRow(over: Partial<DbRow> = {}): DbRow {
   return {
-    id: `v1:${CLUSTER}`,
+    id: `${VERDICT_ACCURACY_ALGO_VERSION}:${CLUSTER}`,
     clusterId: CLUSTER,
-    algoVersion: "v1",
+    algoVersion: VERDICT_ACCURACY_ALGO_VERSION,
     verdict: "likely",
     independentCount: 1,
     sourcesJson: JSON.stringify(["Reuters"]),
@@ -167,9 +168,9 @@ describe("recordNewsVerdicts — 기록과 사후 채점", () => {
     expect(result).toEqual({ ok: true, inserted: 1, updated: 0 });
     expect(state.inserted).toHaveLength(1);
     expect(state.inserted[0]).toMatchObject({
-      id: `v1:${CLUSTER}`,
+      id: `${VERDICT_ACCURACY_ALGO_VERSION}:${CLUSTER}`,
       clusterId: CLUSTER,
-      algoVersion: "v1",
+      algoVersion: VERDICT_ACCURACY_ALGO_VERSION,
       verdict: "likely",
       independentCount: 1,
       sourcesJson: JSON.stringify(["Reuters"]),

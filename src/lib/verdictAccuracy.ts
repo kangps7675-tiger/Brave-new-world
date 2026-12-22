@@ -21,7 +21,7 @@ import { newsClusterKey } from "@/lib/news/clusterKey";
  */
 
 /** 채점 규칙 판. 창·임계값·문구 규칙을 바꾸면 반드시 올린다 */
-export const VERDICT_ACCURACY_ALGO_VERSION = "v1";
+export const VERDICT_ACCURACY_ALGO_VERSION = "v2";
 /** 처음 배지를 저장한 때로부터 이만큼 지나야 배지가 버텼는지 채점한다 */
 export const VERDICT_ACCURACY_MIN_VERIFY_HOURS = 6;
 /** 이만큼 채점이 끝나야 적중률(%)을 표시한다. 그 전에는 건수만 센다 */
@@ -115,15 +115,26 @@ function safeHttpUrl(value: unknown): string | null {
 }
 
 /**
- * 철회·정정·반박으로 읽히는 문구. 공식 부인(denies/denied)과 정정 보도(correction/corrected),
- * 오보·철회(retract/debunk/false report)와 한국어 대응어를 잡는다.
+ * 철회·정정으로 읽히는 문구. 정정 보도(correction/corrected), 오보·철회(retract/debunk/
+ * false report/hoax)와 한국어 대응어, 그리고 «보도·주장 자체를 부인»하는 표현만 잡는다.
+ * 당사자가 사건을 부인하는 일은 흔한 보도 동사라(Russia denies …) «denies» 한 낱말로는
+ * 철회로 보지 않는다. 2026-12-23 점검에서 42건 중 35건이 이 낱말 때문에 거짓 철회였다.
  * 문장 표면만 보는 시작값 규칙이다 — 실제 기사 맥락까지 판별하지 않는다.
  */
 export const RETRACTION_PATTERN =
-  /(?:\b(?:retract(?:s|ed|ion)?|refut(?:e|es|ed|ation)|debunk(?:s|ed)?|false\s+report(?:s|ed)?|hoax|correction\b|corrected\b|denies\b|denied\b|denial\b|withdraw(?:s|n)?\s+(?:the\s+)?(?:report|story|claim))\b)|(?:오보|정정(?:보도|기사)?|철회|반박|부인|사실이\s*아님|사실무근|허위)/i;
+  /(?:\b(?:retract(?:s|ed|ion)?|refut(?:e|es|ed|ation)|debunk(?:s|ed)?|false\s+report(?:s|ed)?|hoax|correction\b|corrected\b|(?:denies|denied)\s+(?:the\s+|that\s+|these\s+)?(?:reports?|claims?|stor(?:y|ies)|allegations?)\b|withdraw(?:s|n)?\s+(?:the\s+)?(?:report|story|claim))\b)|(?:오보|정정(?:보도|기사)?|철회|사실이\s*아님|사실무근|허위)/i;
+
+/** 사건 열쇠로는 구분력이 없는 낱말 — 겹쳐도 같은 사건이라는 근거가 못 된다 */
+const GENERIC_CLUSTER_WORDS = new Set([
+  "russia", "russian", "ukraine", "ukrainian", "israel", "israeli", "iran", "iranian", "china", "chinese",
+  "gaza", "says", "said", "after", "over", "with", "from", "amid", "that", "this", "report", "reports",
+  "reported", "attack", "attacks", "strike", "strikes", "killed", "kills", "forces", "military", "officials",
+  "news", "war", "army", "government", "minister", "president", "denies", "denied", "claims", "claim",
+  "overnight", "latest", "live", "update", "updates", "breaking", "region", "city", "people",
+]);
 
 function clusterTokens(clusterId: string): string[] {
-  return clusterId.split("-").filter((w) => w.length > 3);
+  return clusterId.split("-").filter((w) => w.length > 3 && !GENERIC_CLUSTER_WORDS.has(w));
 }
 
 function titleWords(text: string): Set<string> {
@@ -136,15 +147,15 @@ function titleWords(text: string): Set<string> {
 }
 
 /**
- * 이 글이 이 사건의 철회·정정·반박인가 — 철회 문구가 있고 사건 열쇠 낱말이 겹쳐야 한다.
- * 열쇠 낱말이 하나뿐이면 그 하나, 둘 이상이면 둘 이상 겹칠 때만 인정한다(보수적).
+ * 이 글이 이 사건의 철회·정정인가 — 철회 문구가 있고, 흔한 낱말을 뺀 사건 열쇠 낱말이
+ * 둘 이상이면서 60% 이상 겹쳐야 한다. 구분되는 열쇠 낱말이 둘보다 적으면 철회로 보지 않는다.
  */
 export function isRetractionForCluster(clusterId: string, text: string): boolean {
   if (!RETRACTION_PATTERN.test(text)) return false;
   const tokens = clusterTokens(clusterId);
-  if (tokens.length === 0) return false;
+  if (tokens.length < 2) return false;
   const words = titleWords(text);
-  const need = Math.min(2, tokens.length);
+  const need = Math.max(2, Math.ceil(tokens.length * 0.6));
   let hits = 0;
   for (const token of tokens) {
     if (words.has(token)) hits += 1;
