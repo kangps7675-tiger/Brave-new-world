@@ -120,6 +120,15 @@ const RULES: readonly Rule[] = [
     to: "공습",
   },
   {
+    // 군사 맥락의 그냥 strike(s)도 공습이다. "Russian strikes hit Odesa", "Israeli strike kills 12"를 파업으로 옮기는 오역.
+    // 노동 쟁의 낱말이 하나라도 있으면 건드리지 않는다(2026-12-23 점검).
+    source:
+      /^(?=[\s\S]*\b(?:strikes?|struck)\b)(?=[\s\S]*\b(?:killed?|kills|wounded|injured|dead|casualties|military|army|troops|soldiers|drones?|missiles?|bombs?|bombing|attacks?|Russian?|Ukrain\w*|Israel\w*|Gaza|Iran\w*|Hezbollah|Houthis?|Kyiv|Kharkiv|Odesa|Lebanon|Syria|Yemen|Hamas|IDF|NATO|Pentagon)\b)/i,
+    unless: /\b(?:workers?|unions?|labou?r|wages?|walk-?outs?|general strike|hunger strike|pickets?|teachers?|nurses?|doctors?|pilots?|dockers?|dockworkers?|rail(?:way)? workers?|collective bargaining|strikers?)\b/i,
+    from: /파업/g,
+    to: "공습",
+  },
+  {
     // "urges X to …" → "…할 것을 촉구한다" 직역투를 "…하도록 촉구한다"로
     source: /[A-Za-z]/,
     from: /할 것을\s*(촉구|요구|권고|주문)/g,

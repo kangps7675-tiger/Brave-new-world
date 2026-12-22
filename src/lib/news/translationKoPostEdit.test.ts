@@ -47,6 +47,22 @@ describe("번역 후처리 — 흔한 오역", () => {
     expect(fixKoreanTranslation("Union workers strike at port", "항만에서 노동자 파업")).toBe("항만에서 노동자 파업");
   });
 
+  it("군사 맥락의 그냥 strike(s)도 파업이 아니라 공습이다", () => {
+    expect(fixKoreanTranslation("Russian strikes hit Odesa, killing 3", "러시아 파업이 오데사를 강타, 3명 사망")).toBe(
+      "러시아 공습이 오데사를 강타, 3명 사망",
+    );
+    expect(fixKoreanTranslation("Israeli strike kills 12 in Gaza", "이스라엘 파업으로 가자지구에서 12명 사망")).toBe(
+      "이스라엘 공습으로 가자지구에서 12명 사망",
+    );
+  });
+
+  it("노동 쟁의 낱말이 있으면 군사 낱말이 있어도 파업을 그대로 둔다", () => {
+    expect(
+      fixKoreanTranslation("Dockworkers strike over wages as army deploys at port", "항만 노동자 임금 파업, 군 투입"),
+    ).toBe("항만 노동자 임금 파업, 군 투입");
+    expect(fixKoreanTranslation("Teachers strike enters second week", "교사 파업 2주째")).toBe("교사 파업 2주째");
+  });
+
   it("우크라이나 지명은 러시아식 표기를 우크라이나어 발음으로 되돌린다", () => {
     expect(fixKoreanTranslation("🏍 Київщина: реактивний…", "🏍 키예프 지역: 반응성...")).toBe("🏍 키이우 지역: 제트...");
     expect(fixKoreanTranslation("🏍 Чернігівщина:…", "🏍 체르니히프 지역:...")).toBe("🏍 체르니히우 지역:...");
