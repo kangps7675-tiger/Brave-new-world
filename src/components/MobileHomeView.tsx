@@ -333,7 +333,12 @@ export function MobileHomeView({
     );
   }
 
-  const updatedLabel = dataAt ? `${en ? "Upd" : "갱신"} ${hhmm(dataAt)}` : en ? "LIVE" : "실시간";
+  /**
+   * 헤더 시각 — 랜딩과 같은 [ KO | EN ] 스위치를 넣어도 390·360px에서 제목이 잘리지 않게
+   * 「갱신」 낱말을 빼고 시각만 둔다(전체 문장은 aria-label·title에 남긴다).
+   */
+  const updatedLabel = dataAt ? hhmm(dataAt) : en ? "LIVE" : "실시간";
+  const updatedFull = dataAt ? (en ? `Updated ${hhmm(dataAt)}` : `갱신 ${hhmm(dataAt)}`) : updatedLabel;
 
   return (
     <div
@@ -348,11 +353,11 @@ export function MobileHomeView({
       data-tab={tab}
     >
       <header
-        className="flex shrink-0 items-center gap-2 border-b px-3 py-1.5"
+        className="flex shrink-0 items-center gap-1.5 border-b px-3 py-1.5"
         style={{ borderColor: MT.line, background: MT.panel }}
         data-mobile-app-header
       >
-        <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.18em]" style={{ color: MT.amber }}>
+        <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.08em]" style={{ color: MT.amber }}>
           {brandName(locale === "en" ? "en" : "ko").toUpperCase()}
         </span>
         <h1 className="min-w-0 truncate text-caption font-bold" style={{ color: MT.text }}>
@@ -360,7 +365,9 @@ export function MobileHomeView({
         </h1>
         {/* 랜딩으로 나가는 문은 두지 않는다(2026-12-10) */}
         <span
-          className="ml-auto flex shrink-0 items-center gap-1.5 font-mono text-micro tabular-nums"
+          aria-label={updatedFull}
+          title={updatedFull}
+          className="ml-auto flex shrink-0 items-center gap-1 font-mono text-micro tabular-nums"
           style={{ color: MT.muted }}
           data-mobile-header-updated
         >
@@ -371,16 +378,43 @@ export function MobileHomeView({
           />
           {updatedLabel}
         </span>
-        <button
-          type="button"
-          onClick={() => onLabelLanguageChange(en ? "ko" : "en")}
-          aria-label={en ? "한국어로 전환" : "Switch to English"}
-          className="tap-target flex shrink-0 items-center justify-center rounded-[2px] border px-2 font-mono text-micro font-semibold text-cv-termText active:bg-cv-termLine/40 motion-reduce:transition-none"
-          style={{ borderColor: MT.line }}
-          data-mobile-lang-toggle
+        {/* 랜딩 상단과 같은 슬림 [ KO | EN ] 세그먼트 — 한 번 누르면 번역 제목 ↔ 영문 원문 제목 */}
+        <div
+          role="group"
+          aria-label={en ? "Language — translated titles or original English" : "언어 — 번역 제목 또는 영문 원문"}
+          data-mobile-lang-switch
+          className="inline-flex shrink-0 items-stretch self-center border border-cv-termLine/70 bg-black/40 font-mono text-micro font-semibold uppercase leading-none tracking-[0.12em]"
         >
-          {en ? "한국어" : "EN"}
-        </button>
+          <button
+            type="button"
+            onClick={() => onLabelLanguageChange("ko")}
+            aria-pressed={!en}
+            aria-label={en ? "Korean — translated titles" : "한국어 — 번역 제목"}
+            data-mobile-lang-switch-btn="ko"
+            data-mobile-lang-switch-active={!en ? "true" : "false"}
+            className={`inline-flex min-h-[40px] items-center px-1.5 transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber ${
+              !en ? "bg-cv-termLine/45 text-cv-termText" : "text-cv-termMuted hover:text-cv-termText"
+            }`}
+          >
+            KO
+          </button>
+          <span aria-hidden className="flex items-center text-cv-termLine/70">
+            |
+          </span>
+          <button
+            type="button"
+            onClick={() => onLabelLanguageChange("en")}
+            aria-pressed={en}
+            aria-label={en ? "English — original English titles" : "영어 — 영문 원문 제목"}
+            data-mobile-lang-switch-btn="en"
+            data-mobile-lang-switch-active={en ? "true" : "false"}
+            className={`inline-flex min-h-[40px] items-center px-1.5 transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber ${
+              en ? "bg-cv-termLine/45 text-cv-termText" : "text-cv-termMuted hover:text-cv-termText"
+            }`}
+          >
+            EN
+          </button>
+        </div>
       </header>
 
       <div className="relative min-h-0 flex-1">
@@ -395,7 +429,8 @@ export function MobileHomeView({
           >
             {/* 첫 방문 1~2줄 소개 — 닫으면 이 기기에 저장해 다시 띄우지 않는다 */}
             <MobileFirstVisitIntro en={en} />
-            <div className="px-3 pb-1.5 pt-1.5" data-mobile-watchlist-host>
+            {/* 핀 고정이 없으면 워치리스트 스트립이 스스로 빠진다 — 빈 힌트 줄을 남기지 않는다 */}
+            <div data-mobile-watchlist-host>
               <TraderWatchlistStrip lang={labelLanguage} variant="mobile" news={mapItems} />
             </div>
             <MobileMarketStrip lang={labelLanguage} onOpenMarkets={() => onTabChange("markets")} />

@@ -202,18 +202,27 @@ describe("② 알림 피드 — 급보·거시·지정학·기업·1차 원문",
   it("네 갈래가 모두 그리고, 지정학은 「시장 영향」 전용 칩과 사건 열기 안내를 단다", () => {
     const html = alertsView();
     expect(html).toContain("data-mobile-alert-urgent");
-    expect(html).toContain("data-mobile-alert-urgent-badge");
+    // 2026-12-22 모바일 홈 다이어트 — 섹션 제목이 「급보」라 중복 빨간 배지는 달지 않는다
+    expect(html).not.toContain("data-mobile-alert-urgent-badge");
     expect(html).toContain("data-mobile-alert-macro-item".replace("-item", "")); // li는 data-mobile-alert-macro
     expect(html).toContain("data-mobile-alert-macro=\"m1\"");
     expect(html).toContain("data-mobile-alert-geo=\"geo-1\"");
     expect(html).toContain('data-mobile-alert-geo-kind="shipping_halt"');
     expect(html).toContain("해협·운하 중단·우회");
-    expect(html).toContain("사건 파일 열기 →");
+    expect(html).toContain("사건 파일 열기:");
     expect(html).toContain("data-mobile-alert-company-item=\"LMT\"");
     expect(html).toContain("data-mobile-alert-filing=\"LMT\"");
     expect(html).toContain("8-K 중대 사건");
     expect(html).toContain('data-mobile-alert-official="rec-1"');
     expect(html).toContain("data-mobile-alert-official-open");
+    // 제목 + CTA 2줄 카드 — 회색 요약 본문은 카드에서 뺐다
+    expect(html).toContain("data-mobile-alert-cta");
+    expect(html).toContain("원문 ↗");
+    expect(html).toContain(">보기<");
+    expect(html).not.toContain("브렌트유가 올랐다");
+    expect(html).not.toContain("Brent rose.");
+    // 촘촘한 가로 구분선은 줄이고 패딩으로 나눈다 — 목록 항목에 border-b를 걸지 않는다
+    expect(html).not.toMatch(/<li[^>]*border-b/);
     // 투자 권유 문구 금지
     expect(html).not.toMatch(/매수|매도|추천/);
     // 44px 터치
