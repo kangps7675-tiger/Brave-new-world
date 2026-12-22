@@ -35,6 +35,8 @@ export type UseBreakingFlashControllerOptions = {
   mobileBlocked?: boolean;
   entryGate: unknown;
   showModePicker: boolean;
+  /** 첫 진입 「무엇을 볼까요?」 안내 — 이 동안은 양피지를 열지 않고, 닫힌 직후 옛 속보 폭주도 막는다 */
+  showPurposeJobGate?: boolean;
   langChoiceDone: boolean;
   deepDiveSession: DeepDiveSession | null;
   isEconomyViewer: boolean;
@@ -66,6 +68,7 @@ export function useBreakingFlashController({
   mobileBlocked = false,
   entryGate,
   showModePicker,
+  showPurposeJobGate = false,
   langChoiceDone,
   deepDiveSession,
   isEconomyViewer,
@@ -93,6 +96,11 @@ export function useBreakingFlashController({
 
   /** 이 접속에서 첫 스트림에 이미 들어 있던 id — 접속 직후 옛 속보가 튀지 않게 한다 */
   const baselineIdsRef = useRef<Set<string> | null>(null);
+  /** 첫 진입 안내 중에 이미 떠 있던 속보 — 안내를 닫은 직후에도 기준선으로만 둔다 */
+  const onboardingSkippedIdsRef = useRef<Set<string>>(new Set());
+  const prevOnboardingGateRef = useRef(false);
+  const newsStreamRef = useRef(newsStreamPayload);
+  newsStreamRef.current = newsStreamPayload;
   useEffect(() => {
     if (baselineIdsRef.current || !newsStreamPayload) return;
     baselineIdsRef.current = new Set(
@@ -119,7 +127,28 @@ export function useBreakingFlashController({
   useEffect(() => {
     if (mobileBlocked) return;
     if (a4AutoPopupOpen) return;
-    if (entryGate !== null || showModePicker) return;
+    if (entryGate !== null || showModePicker || showPurposeJobGate) {
+      // 안내가 떠 있는 동안 이미 들어와 있던 속보는 받아 두되, 안내가 닫힌 직후 양피지로 터뜨리지 않는다
+      if (showPurposeJobGate) {
+        prevOnboardingGateRef.current = true;
+        const payload = newsStreamRef.current;
+        if (payload) {
+          for (const h of [payload.hero, ...(payload.flashHeroes ?? [])]) {
+            if (h?.id) onboardingSkippedIdsRef.current.add(h.id);
+          }
+        }
+      }
+      return;
+    }
+    if (prevOnboardingGateRef.current) {
+      prevOnboardingGateRef.current = false;
+      const payload = newsStreamRef.current;
+      if (payload) {
+        for (const h of [payload.hero, ...(payload.flashHeroes ?? [])]) {
+          if (h?.id) onboardingSkippedIdsRef.current.add(h.id);
+        }
+      }
+    }
     if (!langChoiceDone) return;
     if (deepDiveBlocksFlash(deepDiveSession)) {
       if (breakingFlash) setBreakingFlash(null);
@@ -139,6 +168,7 @@ export function useBreakingFlashController({
     // 중대한 속보만 양피지로 연다 — 위쪽 가운데 경보와 같은 문턱(isMajorBreakingFlashHero)
     const isNewHero = (h: Parameters<typeof isMajorBreakingFlashHero>[0] & { id: string; ageMinutes?: number | null }) =>
       isMajorBreakingFlashHero(h) &&
+      !onboardingSkippedIdsRef.current.has(h.id) &&
       (!baseline.has(h.id) ||
         (typeof h.ageMinutes === "number" &&
           h.ageMinutes <= BREAKING_FLASH_FRESH_MINUTES));
@@ -191,6 +221,7 @@ export function useBreakingFlashController({
     labelLanguage,
     entryGate,
     showModePicker,
+    showPurposeJobGate,
     langChoiceDone,
     dailyLampSettled,
     weeklyRecapSettled,

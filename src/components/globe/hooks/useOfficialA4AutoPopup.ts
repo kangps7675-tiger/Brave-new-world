@@ -36,6 +36,11 @@ export type UseOfficialA4AutoPopupOptions = {
   mobileBlocked: boolean;
   /** 폰 셸(MobileHomeView) — 절대 트리거하지 않는다 */
   isPhoneUi: boolean;
+  /**
+   * 첫 진입 「무엇을 볼까요?」가 떠 있는 중. 이 동안 처음 보이는 원문은 기준선으로만 두고
+   * 대기줄에 넣지 않는다 — 안내를 닫은 직후 옛 원문 A4가 우르르 튀어나오지 않게 한다.
+   */
+  onboardingActive?: boolean;
 };
 
 export type UseOfficialA4AutoPopupResult = {
@@ -97,8 +102,11 @@ export function useOfficialA4AutoPopup({
   suspended,
   mobileBlocked,
   isPhoneUi,
+  onboardingActive = false,
 }: UseOfficialA4AutoPopupOptions): UseOfficialA4AutoPopupResult {
   const blocked = mobileBlocked || isPhoneUi;
+  const onboardingActiveRef = useRef(onboardingActive);
+  onboardingActiveRef.current = onboardingActive;
   const [record, setRecord] = useState<OfficialRecord | null>(null);
   const [queueTick, setQueueTick] = useState(0);
   const [cooldownUntil, setCooldownUntil] = useState(0);
@@ -129,17 +137,22 @@ export function useOfficialA4AutoPopup({
       const candidates = collectA4AutoPopupCandidates({ records, docs });
       let baseline = baselineRef.current;
       const fresh: A4AutoPopupCandidate[] = [];
+      const onboarding = onboardingActiveRef.current;
       if (!baseline) {
         // 첫 응답은 기준선 — 접속 전부터 있던 원문은 다시 띄우지 않는다
         baseline = new Set(candidates.map((c) => c.key));
         baselineRef.current = baseline;
-        for (const c of candidates) {
-          if (isA4CandidateFreshEnough(c, now, A4_AUTO_POPUP_FRESH_ON_CONNECT_MS)) fresh.push(c);
+        if (!onboarding) {
+          for (const c of candidates) {
+            if (isA4CandidateFreshEnough(c, now, A4_AUTO_POPUP_FRESH_ON_CONNECT_MS)) fresh.push(c);
+          }
         }
       } else {
         for (const c of candidates) {
           if (baseline.has(c.key)) continue;
           baseline.add(c.key);
+          // 첫 진입 안내가 떠 있는 동안 들어온 원문은 폭주로 열지 않고 기준선에만 넣는다
+          if (onboarding) continue;
           if (isA4CandidateFreshEnough(c, now, A4_AUTO_POPUP_MAX_AGE_MS, { allowUndated: true })) fresh.push(c);
         }
       }

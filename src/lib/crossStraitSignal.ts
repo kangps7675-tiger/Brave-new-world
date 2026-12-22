@@ -24,6 +24,8 @@ export type CrossStraitIncursion = {
 export type CrossStraitSignalPayload = {
   /** 원천 셋을 모두 받았으면 true. 하나라도 실패하면 false(미확인 — 0건 정상과 구분) */
   ok?: boolean;
+  /** 원천 셋을 모두 못 받아 이 응답이 빈 미확인 자료라는 표시 */
+  unavailable?: boolean;
   exercises: MilitaryExercise[];
   incursions: CrossStraitIncursion[];
   escalationIncidents: ChinaTheaterIncident[];

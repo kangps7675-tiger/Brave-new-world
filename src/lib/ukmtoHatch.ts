@@ -96,6 +96,9 @@ export function localizeUkmtoIncidentType(
 /** 흔한 해역·지명 표시용 — 없으면 원문 유지 */
 const UKMTO_PLACE_KO: Array<[RegExp, string]> = [
   [/\bGulf of Aden\b/gi, "아덴만"],
+  // Oman보다 먼저 — 뒤에 두면 "Gulf of Oman"이 "Gulf of 오만"이 된다
+  [/\bGulf of Oman\b/gi, "오만만"],
+  [/Gulf of\s+오만/g, "오만만"],
   [/\bRed Sea\b/gi, "홍해"],
   [/\bBab el[\s-]?Mandeb\b/gi, "바브엘만데브"],
   [/\bStrait of Hormuz\b/gi, "호르무즈 해협"],

@@ -1218,6 +1218,8 @@ export function GlobeDashboard({
     entryGate === null &&
     !showModePicker &&
     !landingCurtainActive;
+  /** 모드 선택기·첫 진입 「무엇을 볼까요?」 중 하나라도 열려 있으면 자동 알림·오퍼·브리핑은 뜨지 않는다 */
+  const autoAlertGateOpen = showModePicker || showPurposeJobGate;
   const [gdeltEvents, setGdeltEvents] = useState<ConflictEvent[]>([]);
   const [gdeltLoading, setGdeltLoading] = useState(false);
   const [gdeltError, setGdeltError] = useState<string | null>(null);
@@ -2292,6 +2294,7 @@ export function GlobeDashboard({
     mobileBlocked: mobileFlashBlocked,
     entryGate,
     showModePicker,
+    showPurposeJobGate,
     langChoiceDone,
     deepDiveSession,
     isEconomyViewer,
@@ -2319,6 +2322,7 @@ export function GlobeDashboard({
       landingCurtainActive ||
       entryGate !== null ||
       showModePicker ||
+      showPurposeJobGate ||
       !langChoiceDone ||
       !dailyLampSettled ||
       !weeklyRecapSettled ||
@@ -2336,6 +2340,7 @@ export function GlobeDashboard({
       weeklyExpanded,
     mobileBlocked: mobileFlashBlocked,
     isPhoneUi,
+    onboardingActive: showPurposeJobGate,
   });
   const officialA4PopupRecord = officialA4AutoPopup.record;
 
@@ -5897,7 +5902,7 @@ export function GlobeDashboard({
     releaseAirRaidAutoBusy,
   } = useAirRaidAutoLayer({
     paused:
-      isEconomyViewer || entryGate !== null || showModePicker || issueUiPausedForLamp,
+      isEconomyViewer || entryGate !== null || autoAlertGateOpen || issueUiPausedForLamp,
     labelLanguage,
     tzevaAdomActive,
     newfeedsAttacks,
@@ -5925,7 +5930,7 @@ export function GlobeDashboard({
     viewerMode,
     isEconomyViewer,
     layerPrefsLiveRef,
-    showModePicker,
+    showModePicker: autoAlertGateOpen,
     entryGate,
     langChoiceDone,
     langChoiceChecked,
@@ -5980,7 +5985,7 @@ export function GlobeDashboard({
   }, [hoveredPoint, labelLanguage, ukmtoIncidents, portWatchByChokeId, assetTickerSnapshot]);
 
   useLogisticsStressSiren({
-    paused: entryGate !== null || showModePicker || issueUiPausedForLamp,
+    paused: entryGate !== null || autoAlertGateOpen || issueUiPausedForLamp,
     ukmtoIncidents,
     aisByChokeId: portWatchByChokeId,
     flyTo,
@@ -5998,7 +6003,7 @@ export function GlobeDashboard({
   }, [assetTickerSnapshot]);
 
   useChokepointStressParchment({
-    paused: entryGate !== null || showModePicker || issueUiPausedForLamp,
+    paused: entryGate !== null || autoAlertGateOpen || issueUiPausedForLamp,
     lang: labelLanguage,
     ukmtoIncidents,
     aisByChokeId: portWatchByChokeId,
@@ -6016,7 +6021,7 @@ export function GlobeDashboard({
     paused:
       isEconomyViewer ||
       entryGate !== null ||
-      showModePicker ||
+      autoAlertGateOpen ||
       issueUiPausedForLamp ||
       Boolean(airRaidBriefing) ||
       Boolean(airRaidOffer) ||
@@ -6030,7 +6035,7 @@ export function GlobeDashboard({
     enabled: isConflictViewer && showNeptun,
     threats: neptunThreats,
     flyTo,
-    hardPaused: entryGate !== null || showModePicker,
+    hardPaused: entryGate !== null || autoAlertGateOpen,
   });
 
   /**
@@ -6066,7 +6071,7 @@ export function GlobeDashboard({
    */
   const screen = useScreenState({
     entryGate,
-    showModePicker,
+    showModePicker: autoAlertGateOpen,
     showLeftPanel,
     intelSheetOpen,
     globeReady,
@@ -6112,7 +6117,7 @@ export function GlobeDashboard({
     paused:
       isEconomyViewer ||
       entryGate !== null ||
-      showModePicker ||
+      autoAlertGateOpen ||
       issueUiPausedForLamp ||
       Boolean(airRaidBriefing) ||
       Boolean(airRaidOffer) ||
@@ -6257,7 +6262,7 @@ export function GlobeDashboard({
     isLoading,
     loadError,
     entryGate,
-    showModePicker,
+    showModePicker: autoAlertGateOpen,
     viewUi,
     initialViewConfig,
     closeLeftPanel,
@@ -6421,7 +6426,7 @@ export function GlobeDashboard({
     isEconomyViewer,
     isCompactUi,
     layerPrefsLiveRef,
-    showModePicker,
+    showModePicker: autoAlertGateOpen,
     setShowModePicker,
     setModePickerLockMode,
     setModePickerInitialMode,
@@ -6510,7 +6515,7 @@ export function GlobeDashboard({
     isEconomyViewer,
     isConflictViewer,
     layerPrefsLiveRef,
-    showModePicker,
+    showModePicker: autoAlertGateOpen,
     entryGate,
     setShowAirRaidCoach,
     setNewsPerspectives,
@@ -6562,7 +6567,7 @@ export function GlobeDashboard({
     setIntelSheetOpen,
     isEconomyViewer,
     layerPrefsLiveRef,
-    showModePicker,
+    showModePicker: autoAlertGateOpen,
     entryGate,
     setNewsPerspectives,
     setNewsInsightCallout,

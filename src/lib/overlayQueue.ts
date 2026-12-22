@@ -45,6 +45,8 @@ export type BuildOverlayBannerCandidatesInput = {
   isEconomyViewer: boolean;
   entryGateOpen: boolean;
   modePickerOpen: boolean;
+  /** 첫 진입 「무엇을 볼까요?」 안내가 열려 있음 — 어떤 자동 배너도 그 위에 겹쳐 띄우지 않는다 */
+  onboardingOpen?: boolean;
 };
 
 /**
@@ -67,17 +69,18 @@ export function buildOverlayBannerCandidates(
     isEconomyViewer,
     entryGateOpen,
     modePickerOpen,
+    onboardingOpen = false,
   } = input;
 
-  const gateClear = !entryGateOpen && !modePickerOpen;
+  const gateClear = !entryGateOpen && !modePickerOpen && !onboardingOpen;
 
   return {
-    airRaid: airRaidOffer && !briefingBusy,
-    adsbEmergency: adsbEmergencyOffer && !briefingBusy,
+    airRaid: airRaidOffer && !briefingBusy && !onboardingOpen,
+    adsbEmergency: adsbEmergencyOffer && !briefingBusy && !onboardingOpen,
     // 확전 신호는 게이트·피커가 열려 있으면 억제한다 (첫 화면 방해 금지)
     escalation: escalationOffer && !briefingBusy && gateClear,
-    exercise: exerciseOffer && !briefingBusy,
-    maritime: maritimeOffer && !briefingBusy,
+    exercise: exerciseOffer && !briefingBusy && !onboardingOpen,
+    maritime: maritimeOffer && !briefingBusy && !onboardingOpen,
     tensionCut: tensionSpike && !briefingBusy && !isEconomyViewer && gateClear,
     coach: coachActive && gateClear,
     intro: introOpen && !briefingBusy && gateClear,
