@@ -292,3 +292,16 @@ describe("검은 원 + 검은 별 마커", () => {
     expect(tip.innerHTML).toContain("Source · iaea.org ↗");
   });
 });
+
+describe("검은 별 마커는 라이트 모드에서도 그려진다", () => {
+  it("MapGlobeView의 strategicNuclearMarkerNodes가 ultraLite로 막히지 않는다", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fs = require("node:fs") as typeof import("node:fs");
+    const src = fs.readFileSync("src/components/MapGlobeView.tsx", "utf8");
+    const start = src.indexOf("const strategicNuclearMarkerNodes = useMemo");
+    expect(start).toBeGreaterThan(0);
+    const end = src.indexOf("entryOrbitCamera 와 동일", start);
+    const block = src.slice(start, end);
+    expect(block).not.toMatch(/ultraLite/);
+  });
+});
