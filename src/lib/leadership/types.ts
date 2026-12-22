@@ -191,6 +191,8 @@ export type LeadershipFeedItem = {
   id: string;
   kind: "news" | "doc" | "report";
   title: string;
+  /** 화면 언어로 옮기기 전 원문 제목. 비공식 특사 이름·별칭 매칭이 번역 제목 밖의 원문 이름도 보게 쓴다 */
+  originalTitle?: string;
   url: string;
   source: string;
   /** ISO 시각. 날짜만 있으면 그날 0시로 둔다 */
