@@ -11,6 +11,7 @@ import {
   RUSSIA_OSINT_PLACES,
   russiaOsintHaversineKm,
 } from "@/data/russiaOsintPlaces";
+import { STRATEGIC_NUCLEAR_SITES } from "@/data/strategicNuclearSites";
 import { BALTIC_INFRA_SEGMENTS } from "@/data/russiaBalticInfra";
 
 const russiaSeeds = russiaOsintFacilitySeeds();
@@ -137,5 +138,18 @@ describe("러시아 전략 거점 — 지구본 「전략 거점」 레이어(�
       expect(Math.abs(s.lat)).toBeLessThanOrEqual(90);
       expect(Math.abs(s.lng)).toBeLessThanOrEqual(180);
     }
+  });
+});
+
+describe("서방 전략기지 파란 별", () => {
+  it("검은 별(전략 핵시설)과 같은 자리(2.5km 안)에 파란 별을 겹쳐 두지 않는다", () => {
+    const blue = ALL_STRATEGIC_POSTURE_SEEDS.filter((s) => s.variant === "facility-allied");
+    expect(blue.length).toBeGreaterThanOrEqual(30);
+    const dup = blue.filter((b) =>
+      STRATEGIC_NUCLEAR_SITES.some(
+        (n) => russiaOsintHaversineKm(b.lat, b.lng, n.lat, n.lng) <= 2.5,
+      ),
+    );
+    expect(dup.map((d) => d.id)).toEqual([]);
   });
 });
