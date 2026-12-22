@@ -1604,6 +1604,69 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   animation: breaking-feed-badge-pulse-keyframes 0.6s ease-out 1;
 }
 
+/*
+ * 하단 「속보 피드」 — 폴링으로 새 소식이 도착하면 목록 전체를 다시 그리지 않고
+ * 새 행만 위에서 미끄러져 내려앉아 위에서부터 차곡차곡 쌓인다(속보 수신함과 같은 결).
+ * 렌더링 최적화 원칙에 맞춰 transform·opacity만 움직인다 — box-shadow·filter 금지.
+ */
+@keyframes breaking-feed-row-enter-keyframes {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 새 행만 잠깐 타오르는 하이라이트 — 배경 판 하나의 opacity만 움직인다 */
+@keyframes breaking-feed-row-highlight-keyframes {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.breaking-feed-row--new {
+  animation: breaking-feed-row-enter-keyframes 340ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  animation-iteration-count: 1;
+}
+
+/* li에 isolation:isolate가 걸려 있어 z-index:-1 판이 행 배경 위·글자 아래에 깔린다 */
+.breaking-feed-row--new::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(251, 113, 133, 0.22) 0%,
+    rgba(245, 158, 11, 0.08) 55%,
+    rgba(15, 23, 42, 0) 100%
+  );
+  animation: breaking-feed-row-highlight-keyframes 2200ms ease-out 1 both;
+  animation-iteration-count: 1;
+}
+
+/* 모션 줄이기·정적 렌더 — 등장 모션과 하이라이트 없이 바로 최종 상태로 보인다 */
+@media (prefers-reduced-motion: reduce) {
+  .breaking-feed-row--new,
+  .breaking-feed-row--new::before {
+    animation: none !important;
+  }
+  .breaking-feed-row--new::before {
+    opacity: 0;
+  }
+}
+
 /** 밝은 지형(주간 위성·사막·설원) 위 — 흰 글자가 비치지 않게 거의 불투명 짙은 바탕으로 전환 */
 .intel-news-sheet--bright-backdrop {
   background: rgba(2, 6, 14, 0.975);

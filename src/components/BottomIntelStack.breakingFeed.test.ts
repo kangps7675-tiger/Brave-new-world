@@ -147,6 +147,33 @@ describe("하단 속보 피드 — 펼친 목록", () => {
   });
 });
 
+describe("하단 속보 피드 — 새 소식 상단 적재 모션", () => {
+  it("첫 목록은 정적으로 그린다 — 모든 행에 등장 모션 클래스나 fresh 표시가 붙지 않는다", () => {
+    const html = sheet();
+    expect(html).toContain("data-breaking-feed-list");
+    expect(html).not.toContain("breaking-feed-row--new");
+    expect(html).not.toContain("data-breaking-feed-fresh");
+  });
+
+  it("기존 행은 key={entry.id}로 고정하고, 새 id만 fresh 표시를 받는다", () => {
+    const source = readFileSync(join(__dirname, "BottomIntelStack.tsx"), "utf8");
+    // 같은 id는 같은 React 키 — 폴링으로 목록이 갱신돼도 기존 DOM 노드를 다시 만들지 않는다
+    expect(source).toContain("key={entry.id}");
+    expect(source).toContain("fresh={freshRowIds.has(entry.id)}");
+    expect(source).toContain("data-breaking-feed-fresh={fresh ? \"1\" : undefined}");
+    expect(source).toContain("breaking-feed-row--new");
+    // 첫 묶음은 기준선으로만 기억하고, 이후 새로 들어온 id만 fresh로 돌려받는다
+    expect(source).toContain("advanceBreakingFeedSeen(");
+    // 첫 뉴스 스트림 응답도 기준선으로만 더해 초기 묶음 전체가 새 소식처럼 튀지 않는다
+    expect(source).toContain("firstPayloadBaseline");
+    // 모션 줄이기·저사양은 정적 렌더
+    expect(source).toContain("useReducedMotion()");
+    expect(source).toContain("loadPerfPrefs().ultraLite");
+    expect(source).toContain("estimateWeakDeviceHint()");
+    expect(source).toContain("breakingFeedRowMotionEnabled({ reducedMotion, ultraLite })");
+  });
+});
+
 describe("하단 속보 피드 한국어 번역 배선", () => {
   const source = readFileSync(join(__dirname, "BottomIntelStack.tsx"), "utf8");
 
