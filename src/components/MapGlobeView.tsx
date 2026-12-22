@@ -4545,9 +4545,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bearingMarkerIndices, htmlElement, basemapMode, uiLang, htmlMarkerBearing]);
 
-  /** 전략 핵시설 — 검은 원 + 검은 별 마커 (토글 ON · 일반 모드에서만) */
+  /** 전략 핵시설 — 검은 원 + 검은 별 마커 (토글 ON이면 라이트·일반 모드 모두) */
   const strategicNuclearMarkerNodes = useMemo(() => {
-    if (!showStrategicNuclearSites || ultraLite) return null;
+    if (!showStrategicNuclearSites) return null;
     return STRATEGIC_NUCLEAR_SITES.map((site) => {
       const facilityId = `snuc:${site.id}`;
       const selected = selectedGroundFacilityId === facilityId;
@@ -4579,7 +4579,6 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     });
   }, [
     showStrategicNuclearSites,
-    ultraLite,
     uiLang,
     selectedGroundFacilityId,
     handleSelectStrategicNuclearSite,
