@@ -234,6 +234,8 @@ export interface UseGlobeMapGlobePropsParams {
   showStrikeFlash: boolean;
   /** 군사 목적 전략 핵시설 — 검은 원·검은 별 마커 + 검은 3D 매스 */
   showStrategicNuclearSites?: boolean;
+  /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
+  showCrinkBases?: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -334,6 +336,7 @@ export function buildGlobeMapProps(
     showCelestial,
     showStrikeFlash,
     showStrategicNuclearSites = false,
+    showCrinkBases = false,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -380,6 +383,7 @@ export function buildGlobeMapProps(
     showNightSide: true,
     showStrikeFlash,
     showStrategicNuclearSites,
+    showCrinkBases,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,
     missileRangeFc: missileRangeFc,

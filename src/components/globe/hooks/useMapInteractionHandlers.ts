@@ -36,6 +36,7 @@ import {
 import { selectedAxisLinkFromPath, type SelectedAxisLink } from "@/lib/axisLinkSelection";
 import { selectedCorridorFromPath, type SelectedCorridor } from "@/lib/corridorSelection";
 import { resolveDisputeCenter } from "@/lib/disputeCenter";
+import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import { recordInterestFromSelection } from "@/lib/interest/recordInterest";
 import {
   CARRIER_CLICK_CUES,
@@ -360,6 +361,8 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     (point: { kind: string; lat: number; lng: number; id?: string; name?: string; meta?: Record<string, string | number | null> }) => {
       emitLayerClickSounds(cuesForStaticKind(point.kind), { altitude: layerAltitude });
       if (point.kind === "chokepoint") {
+        // 해협을 누르면 「7일 OSINT 보고서」 모달을 연다 — 공개 좌표 기준, LLM 0회.
+        if (point.id && openCrinkOsintReport({ kind: "chokepoint", id: point.id })) return;
         openSelection({ kind: "chokepoint", item: point as StaticPoint });
       } else if (point.kind === "airport" || point.kind === "port") {
         openSelection({ kind: "static-infra", item: point as StaticPoint });

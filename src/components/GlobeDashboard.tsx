@@ -169,6 +169,7 @@ import { ConditionalAlertsWatcher } from "@/components/globe/ConditionalAlertsWa
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
+import { CrinkOsintReportModal } from "@/components/globe/CrinkOsintReportModal";
 import { CarrierOsintModal } from "@/components/globe/CarrierOsintModal";
 import { CarrierRangeChip } from "@/components/globe/CarrierRangeChip";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
@@ -2175,6 +2176,7 @@ export function GlobeDashboard({
     showNuclearSites,
     showNuclearStockpiles,
     showStrategicNuclearSites,
+    showCrinkBases,
     showInternetExchanges,
     showRefugeeCamps,
     showUcdpEvents: _showUcdpEventsPref,
@@ -2595,6 +2597,7 @@ export function GlobeDashboard({
   const setShowNuclearStockpiles = (v: boolean) => togglePref("showNuclearStockpiles", v);
   const setShowStrategicNuclearSites = (v: boolean) =>
     togglePref("showStrategicNuclearSites", v);
+  const setShowCrinkBases = (v: boolean) => togglePref("showCrinkBases", v);
   const setShowInternetExchanges = (v: boolean) => togglePref("showInternetExchanges", v);
   const setShowRefugeeCamps = (v: boolean) => togglePref("showRefugeeCamps", v);
   /** UCDP 레이어 제거 — 토글·로드 모두 무시 */
@@ -5667,6 +5670,8 @@ export function GlobeDashboard({
     setShowNuclearStockpiles,
     showStrategicNuclearSites,
     setShowStrategicNuclearSites,
+    showCrinkBases,
+    setShowCrinkBases,
     isEconomyViewer,
     isLiveViewer,
     showUsDfcSupplyChain,
@@ -7400,6 +7405,7 @@ export function GlobeDashboard({
     groundEnergyAnomalies,
     showStrikeFlash,
     showStrategicNuclearSites,
+    showCrinkBases,
   });
 
   /**
@@ -9351,6 +9357,8 @@ export function GlobeDashboard({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
+      {/* CRINK 기지·해협 「7일 OSINT 카니우 보고서」 — 3D 블록·해협 마커가 같은 창을 연다 */}
+      <CrinkOsintReportModal lang={labelLanguage} />
       {/* 함선 심층 OSINT 카니우 보고서 — 마커·호버 카드·AnalysisPanel의 CTA가 여는 양피지 시트 */}
       <CarrierOsintModal lang={labelLanguage} />
       {/* 긴급공시·무기수출(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}

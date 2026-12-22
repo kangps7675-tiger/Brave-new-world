@@ -35,6 +35,14 @@ import {
 } from "@/components/globe/GroundInfraLayers";
 import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
 import {
+  CRINK_BASE_DOT_LAYER_ID,
+  CRINK_BASE_EXTRUSION_LAYER_ID,
+  CRINK_BASE_HIT_LAYER_ID,
+  CRINK_BASE_OUTLINE_LAYER_ID,
+  CrinkBasesLayers,
+} from "@/components/globe/CrinkBasesLayers";
+import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
+import {
   createStrategicNuclearMarkerElement,
   isDuplicateOfStrategicNuclearSite,
   strategicNuclearGroundFacilities,
@@ -690,6 +698,8 @@ export interface MapGlobeViewProps {
   showStrikeFlash?: boolean;
   /** 군사 목적 전략 핵시설 — 검은 원·검은 별 마커 + 검은 3D 매스 + 배선 연동 */
   showStrategicNuclearSites?: boolean;
+  /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
+  showCrinkBases?: boolean;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -879,6 +889,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
+  const showCrinkBases = props.showCrinkBases === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -1603,6 +1614,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }
     // 지상 전력 시설 3D 블록 — 클릭 픽킹 대상(getLayer 가드로 저줌에선 비용 0)
     if (!base.includes(GROUND_FACILITY_LAYER_ID)) base.push(GROUND_FACILITY_LAYER_ID);
+    // CRINK 공개 핵심 기지 — 돌출 블록·점·투명 hit 원 모두 클릭 대상(getLayer 가드로 꺼진 레이어는 비용 0)
+    for (const crinkLayerId of [
+      CRINK_BASE_EXTRUSION_LAYER_ID,
+      CRINK_BASE_OUTLINE_LAYER_ID,
+      CRINK_BASE_DOT_LAYER_ID,
+      CRINK_BASE_HIT_LAYER_ID,
+    ]) {
+      if (!base.includes(crinkLayerId)) base.push(crinkLayerId);
+    }
     return base;
   }, [props.interactiveLayerIds, showIslandChains]);
 
@@ -3654,7 +3674,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       originalEvent?: { target?: unknown };
       features?: {
         layer?: { id?: string };
-        properties?: { index?: number; id?: unknown; facilityId?: unknown };
+        properties?: { index?: number; id?: unknown; facilityId?: unknown; baseId?: unknown };
       }[];
     }) => {
       /**
@@ -3704,6 +3724,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onLiveuaStrikeClick?.(liveuaStrikesData[near.index]!);
           return;
         }
+      }
+
+      // CRINK 공개 핵심 기지 — 3D 블록이나 저줌 점을 누르면 「7일 OSINT 보고서」 모달을 연다.
+      const crinkBaseHit = features.find((f) => {
+        const id = f.layer?.id;
+        return (
+          id === CRINK_BASE_EXTRUSION_LAYER_ID ||
+          id === CRINK_BASE_OUTLINE_LAYER_ID ||
+          id === CRINK_BASE_DOT_LAYER_ID ||
+          id === CRINK_BASE_HIT_LAYER_ID
+        );
+      });
+      if (crinkBaseHit) {
+        const baseId = String(crinkBaseHit.properties?.baseId ?? "");
+        if (baseId && openCrinkOsintReport({ kind: "base", id: baseId })) return;
       }
 
       // 지상 전력 시설 3D 블록 — 클릭하면 그 시설을 선택한다(배선 하이라이트 + 근거 카드).
@@ -6222,6 +6257,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             </Source>
           ) : null,
         )}
+
+        {/* CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 그 아래·라이트 모드에서는 점 */}
+        <CrinkBasesLayers active={showCrinkBases} lite={ultraLite} />
 
         {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
         <GroundInfraLayers

@@ -23,6 +23,7 @@ import { localizeNewfeedsThreatLabel } from "@/lib/newfeedsI18n";
 import { isClientNeptunEnabled } from "@/lib/runtimeConfig.client";
 import { TELEGRAM_CHANNEL_COUNT } from "@/lib/telegramAlerts";
 import { STRATEGIC_NUCLEAR_SITES } from "@/data/strategicNuclearSites";
+import { CRINK_BASES } from "@/data/crinkBases";
 import { SANCTIONS_ENTITY_SUMMARY } from "@/data/sourceCatalog";
 import {
   conflictEventsReplaceLegacy,
@@ -310,6 +311,8 @@ export type UseLayerPanelCategoriesArgs = {
   setShowMissileSiloFields: (v: boolean) => void;
   showStrategicNuclearSites: boolean;
   setShowStrategicNuclearSites: (v: boolean) => void;
+  showCrinkBases: boolean;
+  setShowCrinkBases: (v: boolean) => void;
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
@@ -526,6 +529,8 @@ export function useLayerPanelCategories({
   showNuclearStockpiles,
   showStrategicNuclearSites,
   setShowStrategicNuclearSites,
+  showCrinkBases,
+  setShowCrinkBases,
   setShowResources,
   setShowNuclearSites,
   setShowNuclearStockpiles,
@@ -2183,6 +2188,17 @@ export function useLayerPanelCategories({
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {
+            id: "crink-bases",
+            label: "CRINK 공개 핵심 기지 3D",
+            detail: showCrinkBases
+              ? `기지 ${CRINK_BASES.length}곳 · 줌 8+ 3D · 클릭하면 7일 OSINT 보고서`
+              : "꺼짐 · 중·러·이·북 공개 좌표 기지 · 줌 8+ 3D",
+            checked: layerPrefs.showCrinkBases,
+            onChange: setShowCrinkBases,
+            accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
             /** 국가별 탄두 수 — 사건이 아니라 배경 지표라 기본 OFF (#502) */
             id: "nuclear-stockpiles",
             label: "핵탄두 보유량",
@@ -2382,6 +2398,7 @@ export function useLayerPanelCategories({
             showMissileTestSites: enabled,
             showMissileSiloFields: enabled,
             showStrategicNuclearSites: enabled,
+            showCrinkBases: enabled,
             showMilitaryActivity: enabled,
             showIntelHotspots: enabled,
             ...(isEconomyViewer
@@ -2641,6 +2658,7 @@ export function useLayerPanelCategories({
     lpg(showMissileTestSites, false),
     lpg(showMissileSiloFields, false),
     lpg(showStrategicNuclearSites, false),
+    lpg(showCrinkBases, false),
     lpg(visibleMissileSiloFields, []),
     lpg(showNuclearSites, false),
     lpg(showOilPipelines, false),
