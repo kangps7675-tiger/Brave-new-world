@@ -31,6 +31,7 @@ import {
 } from "@/components/globe/hooks/useGroundInfraData";
 import {
   GROUND_FACILITY_LAYER_ID,
+  GROUND_STRATEGIC_NUCLEAR_LAYER_ID,
   GroundInfraLayers,
 } from "@/components/globe/GroundInfraLayers";
 import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
@@ -1683,6 +1684,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }
     // 지상 전력 시설 3D 블록 — 클릭 픽킹 대상(getLayer 가드로 저줌에선 비용 0)
     if (!base.includes(GROUND_FACILITY_LAYER_ID)) base.push(GROUND_FACILITY_LAYER_ID);
+    // 전략 핵시설 전용 3D 매스(6.5+) — 클릭 픽킹 대상
+    if (!base.includes(GROUND_STRATEGIC_NUCLEAR_LAYER_ID)) {
+      base.push(GROUND_STRATEGIC_NUCLEAR_LAYER_ID);
+    }
     // CRINK 공개 핵심 기지 — 돌출 블록·점·투명 hit 원 모두 클릭 대상(getLayer 가드로 꺼진 레이어는 비용 0)
     for (const crinkLayerId of [
       CRINK_BASE_EXTRUSION_LAYER_ID,
@@ -3844,7 +3849,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
       // 지상 전력 시설 3D 블록 — 클릭하면 그 시설을 선택한다(배선 하이라이트 + 근거 카드).
       // 같은 자리에 점 마커가 정확히 잡혔으면 그쪽(기존 카드)을 먼저 연다.
-      const groundFacilityHit = features.find((f) => f.layer?.id === GROUND_FACILITY_LAYER_ID);
+      const groundFacilityHit = features.find(
+        (f) =>
+          f.layer?.id === GROUND_FACILITY_LAYER_ID ||
+          f.layer?.id === GROUND_STRATEGIC_NUCLEAR_LAYER_ID,
+      );
       if (groundFacilityHit) {
         const markerExact = features.some((f) => {
           const id = f.layer?.id;

@@ -52,8 +52,14 @@ export const GROUND_ALERT_COLORS = {
 
 /** 군사 목적 전략 핵시설 3D 매스 — 검은색 계열(마커의 검은 원·검은 별과 같은 정체성). */
 export const GROUND_STRATEGIC_NUCLEAR_COLOR = "#0c0f15";
-/** 검은 3D 매스 바닥 외곽선 — 어두운 지구본 위에서 윤곽이 읽히게 하는 옅은 은색. */
-export const GROUND_STRATEGIC_NUCLEAR_OUTLINE = "rgba(226, 232, 240, 0.85)";
+/**
+ * 전략 핵시설(검은 매스) 전용 저배율 가시성 하한.
+ * 일반 시설의 3D 블록은 무거워서 8부터 올리지만, 평양~삭간몰이 한 화면에 들어오는
+ * 6.5~7.9 구간에서도 전략 핵시설은 검은 블록과 은백 테두리로 읽혀야 한다.
+ */
+export const GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM = GROUND_FACILITY_MIN_ZOOM;
+/** 검은 3D 매스 바닥 외곽선 — 어두운 인텔 모드(#161b23) 위에서 윤곽이 확 읽히게 하는 은백색. */
+export const GROUND_STRATEGIC_NUCLEAR_OUTLINE = "rgba(226, 232, 240, 0.95)";
 
 export type GroundFacilityAlertLevel = "critical" | "warning";
 
