@@ -7715,6 +7715,7 @@ export function GlobeDashboard({
           newsPool={deskNewsPool}
           updatedAt={liveUpdatedAt || data.generatedAt || null}
           onOpenCase={selectDeskItem}
+          onFlyTo={(lat, lng) => unifiedFlyTo(lat, lng, 0.75)}
         />
       </>
     ),

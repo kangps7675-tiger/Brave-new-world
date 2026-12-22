@@ -19,7 +19,8 @@
 import type { MajorSchedule } from "@/data/majorSchedules";
 import { schedulePhase } from "@/lib/majorSchedule";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
-import type { NavalActivityItem } from "@/lib/maritime/navalActivity";
+import { NAVAL_OCEAN_LABELS, type NavalActivityItem } from "@/lib/maritime/navalActivity";
+import { countryCentroid } from "@/lib/countryCentroids";
 import { newsTheaterFromCoords } from "@/lib/news/theaterMap";
 import type { NewsTheater } from "@/lib/news/types";
 import type { Bilingual } from "@/lib/intel/escalationAssessment";
@@ -55,6 +56,13 @@ export type WatchSignal = {
   sortAt: number;
   sourceName: Bilingual;
   sourceUrl: string | null;
+  /** 지도에서 날아갈 자리. 자료에 좌표가 없고 나라도 못 정하면 null */
+  lat: number | null;
+  lng: number | null;
+  /** 화면에 적는 위치 이름. 없으면 null(날짜·위치를 짓지 않는다) */
+  place: Bilingual | null;
+  /** 나라 중심점으로 잡은 자리인지 — 정확한 현장이 아니라 나라 단위라는 뜻 */
+  coarse: boolean;
 };
 
 export type AgendaRow = {
@@ -140,7 +148,82 @@ function scheduleWindow(row: MajorSchedule): { start: number; end: number | null
   return { start, end: end === null ? null : end + 24 * H - 1 };
 }
 
+const SCHEDULE_COUNTRY_ISO2: Readonly<Record<string, string>> = {
+  Australia: "AU",
+  China: "CN",
+  India: "IN",
+  Iran: "IR",
+  Japan: "JP",
+  Russia: "RU",
+  "South Korea": "KR",
+  Taiwan: "TW",
+  Turkey: "TR",
+  Ukraine: "UA",
+  "United States": "US",
+};
+
+function finitePoint(lat: number | null | undefined, lng: number | null | undefined): { lat: number; lng: number } | null {
+  if (typeof lat !== "number" || typeof lng !== "number") return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+}
+
 /* ── 주시 신호 ────────────────────────────────────────────────── */
+
+type SignalLocation = Pick<WatchSignal, "lat" | "lng" | "place" | "coarse">;
+
+function scheduleLocation(row: MajorSchedule): SignalLocation {
+  const iso = SCHEDULE_COUNTRY_ISO2[row.countryEn];
+  const c = iso ? countryCentroid(iso) : null;
+  const place = { ko: row.countryKo, en: row.countryEn };
+  return c ? { lat: c.lat, lng: c.lng, place, coarse: true } : { lat: null, lng: null, place, coarse: false };
+}
+
+function exerciseLocation(ex: MilitaryExercise): SignalLocation {
+  const p = finitePoint(ex.lat, ex.lng);
+  const label = ex.locationLabel?.trim() || null;
+  return {
+    lat: p?.lat ?? null,
+    lng: p?.lng ?? null,
+    place: label ? { ko: label, en: label } : null,
+    coarse: false,
+  };
+}
+
+/** 위도·경도를 "북위 12.3° 동경 45.6°"처럼 읽기 쉽게 적는다 */
+function coordText(lat: number, lng: number): Bilingual {
+  const a = Math.abs(lat).toFixed(1);
+  const b = Math.abs(lng).toFixed(1);
+  return {
+    ko: `${lat >= 0 ? "북위" : "남위"} ${a}° ${lng >= 0 ? "동경" : "서경"} ${b}°`,
+    en: `${a}°${lat >= 0 ? "N" : "S"} ${b}°${lng >= 0 ? "E" : "W"}`,
+  };
+}
+
+/**
+ * 항행경보·함대 이동의 위치 이름. 원문 관할 구역(NAVAREA 번호)만 적으면 읽을 수 없으므로
+ * 좌표로 가른 대양 이름과 좌표를 함께 적는다. 좌표가 없으면 관할 구역 글만 남기고 위치를 짓지 않는다.
+ */
+function navalLocation(item: NavalActivityItem): SignalLocation {
+  const p = finitePoint(item.lat, item.lng);
+  const ko = item.jurisdictionKo?.trim() || null;
+  const en = item.jurisdictionEn?.trim() || null;
+  const parts: Bilingual[] = [];
+  if (ko || en) parts.push({ ko: ko ?? en ?? "", en: en ?? ko ?? "" });
+  if (p) {
+    if (item.ocean !== "unknown") parts.push(NAVAL_OCEAN_LABELS[item.ocean]);
+    parts.push(coordText(p.lat, p.lng));
+  }
+  return {
+    lat: p?.lat ?? null,
+    lng: p?.lng ?? null,
+    place: parts.length
+      ? { ko: parts.map((x) => x.ko).join(" · "), en: parts.map((x) => x.en).join(" · ") }
+      : null,
+    coarse: false,
+  };
+}
 
 export function buildWatchSignals(input: {
   now: number;
@@ -165,6 +248,7 @@ export function buildWatchSignals(input: {
       sortAt: w.start,
       sourceName: { ko: row.sourceNameKo, en: row.sourceNameEn },
       sourceUrl: row.sourceUrl,
+      ...scheduleLocation(row),
     });
   }
 
@@ -185,6 +269,7 @@ export function buildWatchSignals(input: {
       sortAt: w.start,
       sourceName: { ko: src.name, en: src.name },
       sourceUrl: src.url,
+      ...exerciseLocation(ex),
     });
   }
 
@@ -209,6 +294,7 @@ export function buildWatchSignals(input: {
       sortAt: at,
       sourceName: { ko: item.sourceNameKo, en: item.sourceNameEn },
       sourceUrl: item.sourceUrl,
+      ...navalLocation(item),
     });
   }
 

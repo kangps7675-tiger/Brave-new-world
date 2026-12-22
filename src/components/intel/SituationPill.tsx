@@ -31,6 +31,7 @@ export function SituationPill({
   newsPool,
   updatedAt,
   onOpenCase,
+  onFlyTo,
 }: {
   lang: "ko" | "en";
   items: readonly StackItem[];
@@ -38,6 +39,8 @@ export function SituationPill({
   /** 사건 자료를 마지막으로 받은 시각 — 지금은 개수만 보여 준다(비교용으로 남겨 둔다) */
   updatedAt: string | null;
   onOpenCase: (id: string) => void;
+  /** 주시 신호의 위치를 누르면 지구본을 그 자리로 보낸다 */
+  onFlyTo?: (lat: number, lng: number) => void;
 }) {
   const en = lang === "en";
   const watch = useIntelWatch(items, newsPool);
@@ -111,6 +114,14 @@ export function SituationPill({
             watch={watch}
             en={en}
             tone="terminal"
+            onFlyTo={
+              onFlyTo
+                ? (lat, lng) => {
+                    setOpen(false);
+                    onFlyTo(lat, lng);
+                  }
+                : undefined
+            }
             onOpenCase={(id) => {
               setOpen(false);
               onOpenCase(id);
