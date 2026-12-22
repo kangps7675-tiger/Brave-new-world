@@ -10,8 +10,15 @@ import {
   formatSecFinancialExact,
 } from "@/components/globe/markets/SecFinancialsPanel";
 import { AssetDetailCard } from "@/components/globe/markets/AssetDetailCard";
+import type { OfficialRecord } from "@/lib/officialRecords";
 import type { SecFinancialPeriod, SecFinancialsResponse } from "@/lib/secFinancials";
 import type { CompanyNewsItem } from "@/lib/companyNews";
+import {
+  containsCausalClaimWording,
+  stockWindowCluesEmpty,
+  stockWindowCluesNote,
+  stockWindowCluesTitle,
+} from "@/lib/stockWindowClues";
 import type { StockTickerItem } from "@/lib/stockTickers";
 
 const NOW = Date.parse("2026-12-20T09:00:00Z");
@@ -691,5 +698,356 @@ describe("AssetDetailCard — 미국 상장 개별주만 SEC 재무 요약을 �
       expect(html, symbol).not.toContain("SEC EDGAR 공식 재무 요약");
       expect(html, symbol).not.toContain("재무제표 더보기");
     }
+  });
+});
+
+describe("SecFinancialsPanelView — 최근 24~72h 동시간대 확인된 단서", () => {
+  // NOW = 2026-12-20T09:00Z → 창 시작 = 2026-12-17T09:00Z
+  const IN_WINDOW_PAYLOAD: SecFinancialsResponse = {
+    ...PAYLOAD,
+    filings: [
+      {
+        id: "in-8k",
+        category: "material",
+        form: "8-K",
+        filingDate: "2026-12-19",
+        reportDate: "2026-12-19",
+        items: ["2.02"],
+        documentUrl: "https://www.sec.gov/Archives/edgar/data/936468/in-8k.htm",
+        indexUrl: "https://www.sec.gov/Archives/edgar/data/936468/in-8k-index.htm",
+      },
+      {
+        id: "in-4",
+        category: "insider",
+        form: "4",
+        filingDate: "2026-12-18",
+        reportDate: "2026-12-17",
+        items: [],
+        documentUrl: "https://www.sec.gov/Archives/edgar/data/936468/in-4/doc4.xml",
+        indexUrl: "https://www.sec.gov/Archives/edgar/data/936468/in-4-index.htm",
+      },
+      {
+        id: "old-8k",
+        category: "material",
+        form: "8-K",
+        filingDate: "2026-12-14",
+        reportDate: "2026-12-14",
+        items: ["1.01"],
+        documentUrl: "https://www.sec.gov/Archives/edgar/data/936468/old-8k.htm",
+        indexUrl: "https://www.sec.gov/Archives/edgar/data/936468/old-8k-index.htm",
+      },
+    ],
+    policyDocs: [
+      {
+        id: "in-bis",
+        title: "Export Administration Regulations: Entity List additions",
+        publishedDate: "2026-12-19",
+        agency: "Industry and Security Bureau",
+        type: "Rule",
+        url: "https://www.federalregister.gov/documents/2026/12/19/2026-in-bis/entity-list",
+        summary: "BIS adds entities to the Entity List.",
+        bisExportControl: true,
+      },
+    ],
+  };
+  IN_WINDOW_PAYLOAD.primaryFiling = IN_WINDOW_PAYLOAD.filings[0]!;
+
+  const IN_WINDOW_NEWS: CompanyNewsItem[] = [
+    {
+      id: "https://www.reuters.com/business/aerospace-defense/lmt-in-1/",
+      title: "Lockheed Martin wins Pentagon contract for missile defense sensors",
+      source: "Reuters",
+      tier: 1,
+      publishedAt: "2026-12-19T14:05:00.000Z",
+      link: "https://www.reuters.com/business/aerospace-defense/lmt-in-1/",
+    },
+    {
+      id: "https://www.defensenews.com/industry/2026/12/18/lmt-in-2/",
+      title: "Lockheed Martin delivers first upgraded radar",
+      source: "Defense News",
+      tier: 2,
+      publishedAt: "2026-12-18T08:30:00.000Z",
+      link: "https://www.defensenews.com/industry/2026/12/18/lmt-in-2/",
+    },
+    {
+      id: "https://www.reuters.com/business/aerospace-defense/lmt-in-3/",
+      title: "Lockheed Martin opens new integration line",
+      source: "Reuters",
+      tier: 1,
+      publishedAt: "2026-12-17T10:00:00.000Z",
+      link: "https://www.reuters.com/business/aerospace-defense/lmt-in-3/",
+    },
+    // 72시간 밖(73시간 전)
+    {
+      id: "https://www.reuters.com/business/aerospace-defense/lmt-old/",
+      title: "Stale Article From Last Week",
+      source: "Reuters",
+      tier: 1,
+      publishedAt: "2026-12-17T08:00:00.000Z",
+      link: "https://www.reuters.com/business/aerospace-defense/lmt-old/",
+    },
+    // 발행 시각 없음 — 넣지 않는다
+    {
+      id: "https://www.reuters.com/business/aerospace-defense/lmt-undated/",
+      title: "Undated Article Without Timestamp",
+      source: "Reuters",
+      tier: 1,
+      publishedAt: null,
+      link: "https://www.reuters.com/business/aerospace-defense/lmt-undated/",
+    },
+  ];
+
+  const IN_WINDOW_OFFICIAL: OfficialRecord[] = [
+    {
+      id: "dod-contracts:in-award:01",
+      docNumber: "DOD-in-award-01",
+      agency: "U.S. Department of Defense · Contracts",
+      source: "U.S. DoD Contracts",
+      sourceId: "dod-contracts",
+      publishedAt: "2026-12-18T21:00:00.000Z",
+      tier: 1,
+      importanceTier: 1,
+      title: "U.S. Army · Lockheed Martin Corp — $250.0M",
+      summary: "2026-12-18 Army contract award.",
+      excerpt: "Lockheed Martin Corp was awarded a $250,000,000 contract.",
+      sourceUrl: "https://www.war.gov/News/Contracts/Contract/Article/in-award/",
+      countries: [],
+      matchedKeywords: ["LMT"],
+      tickers: ["LMT"],
+    },
+    {
+      id: "dod-contracts:other:01",
+      docNumber: "DOD-other-01",
+      agency: "U.S. Department of Defense · Contracts",
+      source: "U.S. DoD Contracts",
+      sourceId: "dod-contracts",
+      publishedAt: "2026-12-18T22:00:00.000Z",
+      tier: 1,
+      importanceTier: 1,
+      title: "U.S. Navy · Other Company — $90.0M",
+      summary: "Unrelated contractor award.",
+      excerpt: "Other Company was awarded a contract.",
+      sourceUrl: "https://www.war.gov/News/Contracts/Contract/Article/other/",
+      countries: [],
+      matchedKeywords: ["RTX"],
+      tickers: ["RTX"],
+    },
+    {
+      id: "dod-contracts:old:01",
+      docNumber: "DOD-old-01",
+      agency: "U.S. Department of Defense · Contracts",
+      source: "U.S. DoD Contracts",
+      sourceId: "dod-contracts",
+      publishedAt: "2026-12-10T21:00:00.000Z",
+      tier: 1,
+      importanceTier: 1,
+      title: "U.S. Air Force · Lockheed Martin Corp — old award",
+      summary: "Old award.",
+      excerpt: "Lockheed Martin Corp old award.",
+      sourceUrl: "https://www.war.gov/News/Contracts/Contract/Article/old-award/",
+      countries: [],
+      matchedKeywords: ["LMT"],
+      tickers: ["LMT"],
+    },
+  ];
+
+  function renderClues(over: Partial<Parameters<typeof SecFinancialsPanelView>[0]> = {}): string {
+    return render({
+      payload: IN_WINDOW_PAYLOAD,
+      clueNews: IN_WINDOW_NEWS,
+      clueNewsStatus: "ready",
+      clueOfficialRecords: IN_WINDOW_OFFICIAL,
+      clueNow: NOW,
+      expanded: false,
+      ...over,
+    });
+  }
+
+  it("접힌 기본 화면에서도 72시간 안 공시·공식 원문·보도를 최신순으로 보여 주고, 6건 상한을 적는다", () => {
+    const html = renderClues();
+    expect(html).toContain("data-stock-window-clues");
+    expect(html).toContain('data-stock-window-clues-ticker="LMT"');
+    expect(html).toContain('data-stock-window-clues-state="ready"');
+    expect(html).toContain("최근 24~72h 동시간대 확인된 단서");
+    expect(html).toContain("최근 72시간");
+    // 상세를 펼치지 않아도 붙는다
+    expect(html).not.toContain("data-sec-financials-detail");
+    expect(html).not.toContain("data-company-news");
+
+    // 72시간 창 안 7건(8-K·Form 4·BIS 정책·DoD 계약·보도 3) → 최신 6건만
+    const chunks = html.split("data-stock-clue-item").slice(1);
+    const items = chunks.map((chunk) => chunk.slice(0, chunk.indexOf("</li>")));
+    expect(items).toHaveLength(6);
+    // 최신순: 보도(19일 14:05Z) → 8-K(19일 0시) → BIS 정책(19일 0시) → DoD 계약(18일 21:00Z) → 보도(18일 08:30Z) → Form 4(18일 0시)
+    expect(items[0]).toContain("Lockheed Martin wins Pentagon contract for missile defense sensors");
+    expect(items[0]).toContain('data-stock-clue-kind="news"');
+    expect(items[0]).toContain("Reuters");
+    expect(items[0]).toContain("2026-12-19 14:05 UTC");
+    expect(items[0]).toContain('href="https://www.reuters.com/business/aerospace-defense/lmt-in-1/"');
+    expect(items[1]).toMatch(/data-stock-clue-badge[^>]*>8-K</);
+    expect(items[1]).toContain('data-stock-clue-kind="filing"');
+    expect(items[1]).toContain("SEC EDGAR");
+    expect(items[1]).toContain(">2026-12-19<");
+    expect(items[1]).toContain("실적");
+    expect(items[1]).toContain('href="https://www.sec.gov/Archives/edgar/data/936468/in-8k.htm"');
+    expect(items[2]).toMatch(/data-stock-clue-badge[^>]*>BIS</);
+    expect(items[2]).toContain("Federal Register");
+    expect(items[2]).toContain("Export Administration Regulations: Entity List additions");
+    expect(items[3]).toMatch(/data-stock-clue-badge[^>]*>국방부 계약</);
+    expect(items[3]).toContain("U.S. DoD Contracts");
+    expect(items[3]).toContain("2026-12-18 21:00 UTC");
+    expect(items[3]).toContain("U.S. Army · Lockheed Martin Corp — $250.0M");
+    expect(items[4]).toContain("Lockheed Martin delivers first upgraded radar");
+    expect(items[4]).toContain("Defense News");
+    expect(items[5]).toContain('data-stock-clue-kind="insider"');
+    expect(items[5]).toContain("임원·내부자 지분 변동 보고서");
+    // 창 밖 항목·다른 회사·날짜 없는 기사는 단서 판 안에 없다(복합 패널의 다른 곳에는 있어도 된다)
+    const clueStart = html.indexOf("data-stock-window-clues");
+    const clueHtml = html.slice(clueStart, html.indexOf("</section>", clueStart));
+    expect(clueHtml).not.toContain("Stale Article From Last Week");
+    expect(clueHtml).not.toContain("Undated Article Without Timestamp");
+    expect(clueHtml).not.toContain("lmt-old");
+    expect(clueHtml).not.toContain("old-8k.htm");
+    expect(clueHtml).not.toContain("Other Company");
+    expect(clueHtml).not.toContain("old-award");
+    // 잘렸다는 안내 — 72시간 안 7건 중 최신 6건
+    expect(clueHtml).toContain("data-stock-window-clues-truncated");
+    expect(clueHtml).toContain("최신 6건만 표시 · 72시간 안 7건");
+    // 링크는 새 탭 + noopener
+    expect(items[0]).toContain('target="_blank"');
+    expect(items[0]).toContain('rel="noopener noreferrer"');
+    expect(items[0]).toContain("원문 열기 ↗");
+    // 표시 문구에는 주소를 쓰지 않는다
+    const visibleText = clueHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+    expect(visibleText).not.toContain("http");
+    expect(visibleText).not.toContain("www.");
+    expect(visibleText).not.toContain(".com");
+    // 문구·제목 어디에도 인과 단정·매매 의견이 없다
+    for (const banned of ["상승 이유", "하락 이유", "때문에", "매수", "매도"]) {
+      expect(clueHtml).not.toContain(banned);
+      expect(visibleText).not.toContain(banned);
+    }
+    expect(containsCausalClaimWording(visibleText)).toBe(false);
+    expect(visibleText).toContain(stockWindowCluesNote("ko"));
+  });
+
+  it("72시간 안에 아무것도 없으면 억지로 채우지 않고 「동시간대 확인된 공시·보도 없음」만 적는다", () => {
+    // PAYLOAD의 공시·정책 문서는 모두 72시간 밖(10월~12월 1일) — 기준 시각은 clueNow 12월 20일 09:00Z
+    const empty = renderClues({
+      payload: PAYLOAD,
+      clueNews: [
+        {
+          id: "https://www.reuters.com/business/aerospace-defense/lmt-stale/",
+          title: "Stale Article From Last Week",
+          source: "Reuters",
+          tier: 1,
+          publishedAt: "2026-12-10T12:00:00.000Z",
+          link: "https://www.reuters.com/business/aerospace-defense/lmt-stale/",
+        },
+      ],
+      clueOfficialRecords: [],
+    });
+    expect(empty).toContain('data-stock-window-clues-state="empty"');
+    expect(empty).toContain("data-stock-window-clues-empty");
+    expect(empty).toContain("동시간대 확인된 공시·보도 없음");
+    expect(empty).not.toContain("data-stock-clue-item");
+    expect(empty).not.toContain("data-stock-window-clues-truncated");
+    expect(empty).not.toContain("Stale Article From Last Week");
+    expect(empty).toContain(stockWindowCluesNote("ko"));
+  });
+
+  it("보도를 확인하는 중에는 없음으로 단정하지 않고, 조회 실패는 미확인으로 덧붙인다", () => {
+    const loading = renderClues({
+      payload: { ...PAYLOAD, filings: [], policyDocs: [] },
+      clueNews: [],
+      clueNewsStatus: "loading",
+      clueOfficialRecords: [],
+    });
+    expect(loading).toContain('data-stock-window-clues-state="loading"');
+    expect(loading).toContain("data-stock-window-clues-loading");
+    expect(loading).toContain("동시간대 공시·보도 확인 중…");
+    expect(loading).not.toContain("data-stock-window-clues-empty");
+
+    // 공시 단서가 이미 있으면 항목을 보여 주고, 아래에 보도 확인 중 줄만 붙인다
+    const partial = renderClues({
+      payload: { ...PAYLOAD, filings: IN_WINDOW_PAYLOAD.filings, policyDocs: [] },
+      clueNews: [],
+      clueNewsStatus: "loading",
+      clueOfficialRecords: [],
+    });
+    expect(partial).toContain("data-stock-clue-item");
+    expect(partial).toContain("data-stock-window-clues-news-loading");
+    expect(partial).not.toContain("data-stock-window-clues-empty");
+
+    const failed = renderClues({
+      payload: { ...PAYLOAD, filings: [], policyDocs: [] },
+      clueNews: [],
+      clueNewsStatus: "failed",
+      clueOfficialRecords: [],
+    });
+    expect(failed).toContain("data-stock-window-clues-empty");
+    expect(failed).toContain("data-stock-window-clues-news-failed");
+    expect(failed).toContain("기업 보도 조회 실패 — 미확인");
+  });
+
+  it("Ultra-Lite 모드에서는 추가 조회분(보도·공식 피드)을 빼고 이미 받은 SEC 공시만 보여 준다", () => {
+    const html = renderClues({ clueUltraLite: true });
+    expect(html).toContain("data-stock-window-clues");
+    expect(html).toContain("data-stock-window-clues-lite");
+    expect(html).toContain("Ultra-Lite");
+    // SEC 8-K·Form 4·연방관보 정책 문서는 남고, 보도·DoD 공식 원문은 빠진다
+    expect(html).toMatch(/data-stock-clue-badge[^>]*>8-K</);
+    expect(html).toContain("data-stock-clue-kind=\"insider\"");
+    expect(html).toMatch(/data-stock-clue-badge[^>]*>BIS</);
+    expect(html).not.toContain("Lockheed Martin wins Pentagon contract");
+    expect(html).not.toContain("U.S. Army · Lockheed Martin Corp — $250.0M");
+
+    // 경량 모드에서 창 안 공시가 없으면 없음 문구만 — 보도 확인 중으로 표시하지 않는다
+    const empty = renderClues({
+      clueUltraLite: true,
+      payload: { ...PAYLOAD, filings: [], policyDocs: [] },
+      clueNews: [],
+      clueNewsStatus: "loading",
+      clueOfficialRecords: [],
+    });
+    expect(empty).toContain("data-stock-window-clues-empty");
+    expect(empty).not.toContain("data-stock-window-clues-loading");
+    expect(empty).not.toContain("data-stock-window-clues-news-loading");
+  });
+
+  it("영어 화면 — 제목·빈 상태가 약속한 영문이고 한국어가 남지 않는다", () => {
+    const html = renderClues({ lang: "en" });
+    expect(html).toContain("Verified clues in same 24–72h window");
+    expect(html).toContain("last 72h");
+    expect(html).toContain("Open original ↗");
+    expect(html).not.toMatch(/[가-힣]/);
+
+    const empty = render({ lang: "en", payload: PAYLOAD, clueNews: [], clueNewsStatus: "ready", clueOfficialRecords: [], expanded: false });
+    expect(empty).toContain("No verified filing or press item in this window");
+    expect(empty).toContain(stockWindowCluesTitle("en"));
+    expect(empty).toContain(stockWindowCluesEmpty("en"));
+    expect(empty).not.toMatch(/[가-힣]/);
+    expect(containsCausalClaimWording(stockWindowCluesNote("en"))).toBe(false);
+  });
+
+  it("http(s)가 아닌 주소에는 링크를 만들지 않는다", () => {
+    const html = renderClues({
+      clueNews: [
+        {
+          id: "bad-link",
+          title: "Lockheed Martin statement without a safe link",
+          source: "Reuters",
+          tier: 1,
+          publishedAt: "2026-12-19T10:00:00.000Z",
+          link: "javascript:alert(1)",
+        },
+      ],
+      clueOfficialRecords: [],
+      payload: { ...PAYLOAD, filings: [], policyDocs: [] },
+    });
+    expect(html).toContain("Lockheed Martin statement without a safe link");
+    expect(html).toContain("data-stock-clue-item");
+    expect(html).not.toContain("data-stock-clue-link");
+    expect(html).not.toContain("javascript:");
   });
 });
