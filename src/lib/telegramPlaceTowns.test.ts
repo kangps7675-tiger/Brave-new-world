@@ -19,3 +19,16 @@ describe("우크라이나 전선 도시는 주 이름보다 먼저 잡힌다", (
     expect(resolveTelegramPlace("Drone attack on Dnipropetrovsk region overnight", "ukraine")?.lat).toBeCloseTo(48.46, 1);
   });
 });
+
+describe("키이우의 Дніпровський район은 드니프로 시가 아니다 (2026-12-23 점검)", () => {
+  it("키이우 드니프로우스키 구 피격 경보를 키이우에 찍는다", () => {
+    expect(resolveTelegramPlace("Влучання у Дніпровському районі Києва, пошкоджено багатоповерхівку", "ukraine")?.lat).toBeCloseTo(50.45, 0);
+    expect(resolveTelegramPlace("Київ: Дніпровський район, вибухи", "ukraine")?.lat).toBeCloseTo(50.45, 0);
+    expect(resolveTelegramPlace("Киев: удар по Днепровскому району", "ukraine")?.lat).toBeCloseTo(50.45, 0);
+  });
+
+  it("키이우가 없는 글의 Дніпр 어간은 예전처럼 드니프로로 읽는다", () => {
+    expect(resolveTelegramPlace("Вибухи у Дніпрі, ракетна небезпека", "ukraine")?.lat).toBeCloseTo(48.46, 0);
+    expect(resolveTelegramPlace("Drone attack on Dnipropetrovsk region overnight", "ukraine")?.lat).toBeCloseTo(48.46, 0);
+  });
+});
