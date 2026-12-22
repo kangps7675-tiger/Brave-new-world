@@ -274,6 +274,32 @@ describe("지형(terrain) 위성 — 위성 지형 바탕", () => {
     expect(added[0]!.beforeId).toBe(BASEMAP_HILLSHADE_LAYER_ID);
   });
 
+  it("지형은 흰 natural_earth 래스터를 숨겨 타일 로딩 틈이 하얗게 번쩍이지 않는다", () => {
+    const { map, layouts } = makeMap(LIBERTY_LAYERS);
+    applyBasemapSatelliteImagery(map, "terrain");
+    // Liberty의 ne2sr(Natural Earth)은 평균 RGB 237,239,237인 거의 흰색 래스터 — Blue Marble이 이미 덮으므로 숨긴다
+    expect(layouts.get("natural_earth")?.["visibility"]).toBe("none");
+  });
+
+  it("인텔로 돌아오면 natural_earth를 다시 보이고, 지형으로 다시 오면 또 숨긴다", () => {
+    const layers: LayerDef[] = [...LIBERTY_LAYERS];
+    const { map, layouts } = makeMap(layers);
+    const originalAddLayer = map.addLayer!;
+    map.addLayer = (layer, beforeId) => {
+      originalAddLayer(layer, beforeId);
+      layers.push({ id: String(layer.id), type: layer.type as string });
+    };
+    applyBasemapSatelliteImagery(map, "terrain");
+    expect(layouts.get("natural_earth")?.["visibility"]).toBe("none");
+
+    applyBasemapSatelliteImagery(map, "intel");
+    expect(layouts.get("natural_earth")?.["visibility"]).toBe("visible");
+
+    // 레이어가 살아 있는 상태(따뜻한 경로)로 지형에 돌아와도 natural_earth는 다시 숨긴다
+    applyBasemapSatelliteImagery(map, "terrain");
+    expect(layouts.get("natural_earth")?.["visibility"]).toBe("none");
+  });
+
   it("지형은 육지 피복과 바다를 비우고, 바탕지도 도로망은 숨기며 경계·라벨은 그대로 둔다", () => {
     const { map, paints, layouts } = makeMap(LIBERTY_LAYERS);
     applyBasemapSatelliteImagery(map, "terrain");
@@ -342,7 +368,9 @@ describe("저줌 바탕 — NASA Blue Marble (지형 모드)", () => {
     expect(Number(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 8))).toBeGreaterThan(0);
     expect(Number(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 8))).toBeLessThan(1);
     expect(evalAtZoom(BLUE_MARBLE_RASTER_OPACITY_EXPR, 8.5)).toBe(0);
+    // 불투명도가 0이 되는 8.5에서 레이어를 끈다 — 8.5~9 구간에서 쓸모없는 타일을 더 받지 않는다
     expect(BLUE_MARBLE_LAYER_MAX_ZOOM).toBeGreaterThanOrEqual(8.5);
+    expect(BLUE_MARBLE_LAYER_MAX_ZOOM).toBe(8.5);
   });
 
   it("두 사진이 겹치는 구간에서 바탕이 Esri 단독(0.94)보다 더 비치지 않는다", () => {

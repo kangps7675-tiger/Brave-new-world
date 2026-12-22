@@ -261,6 +261,7 @@ import {
   OPENFREEMAP_ATTRIBUTION,
   OPENFREEMAP_PLANET_URL,
   applyBasemapIconAliases,
+  basemapStyleMatchesMode,
   parseBasemapMode,
   readMapZoom,
   shouldEnableBasemapTerrain,
@@ -1420,6 +1421,68 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     ? "rgba(255,255,255,0.9)"
     : "rgba(2,4,10,0.55)";
   const pointStrokeWidth = isLightBasemap ? 1 : 0.5;
+
+  /**
+   * 도시 야경 불빛 레이어(길·시가지·건물·가로등) — 확대하면 위성 야경이 깨지므로
+   * 길·건물·시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 effect가 밤의 정도로 맞춘다.
+   * `sourceId`를 주면 그 소스를 직접 쓰고(베이스맵 openmaptiles 재사용), 없으면
+   * `<Source id={CITY_FOOTPRINT_SOURCE_ID}>` 안에서 상속받는다.
+   */
+  const renderCityGlowLayers = (sourceId?: string) =>
+    showNightSide
+      ? CITY_GLOW_SPECS.map((spec) => {
+          const visibility = liteCityGlow && !spec.lite ? "none" : "visible";
+          const layerProps: Record<string, unknown> =
+            spec.type === "symbol"
+              ? {
+                  layout: {
+                    visibility,
+                    "icon-image": spec.symbol?.image,
+                    "icon-size": spec.symbol?.size,
+                    "symbol-placement": spec.symbol?.placement ?? "point",
+                    ...(spec.symbol?.spacing ? { "symbol-spacing": spec.symbol.spacing } : {}),
+                    "icon-allow-overlap": true,
+                    "icon-ignore-placement": true,
+                    "icon-rotation-alignment": "map",
+                    "icon-pitch-alignment": "map",
+                  },
+                  paint: { "icon-opacity": cityGlowOpacity(spec, 0) },
+                }
+              : spec.type === "line"
+                ? {
+                    layout: { visibility, "line-cap": "round", "line-join": "round" },
+                    paint: {
+                      "line-color": spec.color ?? CITY_GLOW_COLOR,
+                      "line-opacity": cityGlowOpacity(spec, 0),
+                      "line-width": spec.width,
+                      "line-blur": spec.blur,
+                    },
+                  }
+                : {
+                    layout: { visibility },
+                    paint: {
+                      "fill-color": spec.color ?? CITY_GLOW_COLOR,
+                      "fill-opacity": cityGlowOpacity(spec, 0),
+                      "fill-antialias": true,
+                    },
+                  };
+          return (
+            <LooseLayer
+              key={spec.id}
+              {...({
+                id: spec.id,
+                type: spec.type,
+                ...(sourceId ? { source: sourceId } : {}),
+                "source-layer": spec.sourceLayer,
+                minzoom: spec.minzoom,
+                ...(liteCityGlow ? { maxzoom: CITY_GLOW_LITE_LAYER_MAXZOOM } : {}),
+                ...(spec.filter ? { filter: spec.filter } : {}),
+                ...layerProps,
+              } as Record<string, unknown>)}
+            />
+          );
+        })
+      : null;
 
   /**
    * 지도 위 펄스 5종(새 항목 고리·속보 충격파·공식 작전·당사자 성명·착지 타겟)이 함께 쓰는
@@ -3292,6 +3355,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const apply = () => {
       if (movingRef.current) return;
       const m = map as unknown as BasemapMapLike;
+      // 모드가 바뀌면 react-map-gl이 먼저 setStyle로 새 스타일 URL을 걸지만 JSON은 아직 오는 중이다 —
+      // 그 사이 지도에는 옛 모드의 스타일이 살아 있다. 여기에 새 모드 색(지형의 밝은 해양)을 칠하면
+      // 옛 어두운 지구본의 바다가 하얗게 번쩍이므로, 새 스타일이 실제로 올라온 뒤 style.load 핸들러에 맡긴다.
+      if (!basemapStyleMatchesMode(m, basemapMode)) return;
       applyBasemapGlobeProjection(m);
       applyBasemapAtmosphere(m, basemapMode, ultraLiteRef.current);
       applyTerrainForMap(m, basemapMode, ultraLiteRef.current);
@@ -3345,6 +3412,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const apply = () => {
       if (movingRef.current) return;
       const m = map as unknown as BasemapMapLike;
+      if (!basemapStyleMatchesMode(m, basemapModeRef.current)) return;
       applyBasemapHillshade(m, basemapModeRef.current, {
         sunAzimuthDeg: sunAzimuthForMap(m),
         ultraLite,
@@ -3389,10 +3457,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const tryTerrain = () => {
       if (movingRef.current) return;
       if (settled) return;
+      const m = map as unknown as BasemapMapLike;
+      // 새 스타일 JSON이 아직 안 왔으면(옛 모드 스타일) style.load 핸들러가 적용한다
+      if (!basemapStyleMatchesMode(m, basemapModeRef.current)) return;
       settled = true;
       window.clearTimeout(t);
       map.off("idle", tryTerrain);
-      const m = map as unknown as BasemapMapLike;
       applyBasemapGlobeProjection(m);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
       applyBasemapSatelliteImagery(m, basemapModeRef.current, {
@@ -3407,6 +3477,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       settled = true;
       map.off("idle", tryTerrain);
       const m = map as unknown as BasemapMapLike;
+      if (!basemapStyleMatchesMode(m, basemapModeRef.current)) return;
       applyBasemapGlobeProjection(m);
       applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
       applyBasemapSatelliteImagery(m, basemapModeRef.current, {
@@ -3448,6 +3519,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const sync = () => {
       if (movingRef.current) return;
       const m = map as unknown as BasemapMapLike;
+      if (!basemapStyleMatchesMode(m, basemapModeRef.current)) return;
       applyBasemapGlobeProjection(m);
       applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       // 대기권(해양색)이 water fill을 다시 건드린 뒤에도 위성 페이드가 유지되게
@@ -3476,11 +3548,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const map = mapRef.current?.getMap();
     if (!map) return;
     const m = map as unknown as BasemapMapLike;
-    const apply = () =>
+    const apply = () => {
+      if (!basemapStyleMatchesMode(m, basemapModeRef.current)) return;
       applyBasemapHillshade(m, basemapModeRef.current, {
         sunAzimuthDeg: sunAzimuthForMap(m),
         ultraLite: ultraLiteRef.current,
       });
+    };
     apply();
     map.once("idle", apply);
     map.on("moveend", apply);
@@ -3531,6 +3605,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (movingRef.current) return;
       if (!isMercatorProjection(m)) return;
       applyBasemapGlobeProjection(m);
+      if (!basemapStyleMatchesMode(m, basemapModeRef.current)) return;
       applyBasemapAtmosphere(m, basemapModeRef.current, ultraLiteRef.current);
       applyBasemapSatelliteImagery(m, basemapModeRef.current, {
         ultraLite: ultraLiteRef.current,
@@ -4605,75 +4680,36 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             )
           : null}
 
-        {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다 */}
-        <Source
-          id={CITY_FOOTPRINT_SOURCE_ID}
-          type="vector"
-          url={OPENFREEMAP_PLANET_URL}
-          attribution={OPENFREEMAP_ATTRIBUTION}
-        >
-          <Layer
-            id={CITY_FOOTPRINT_LAYER_ID}
-            type="fill"
-            layout={{ visibility: ultraLite ? "none" : "visible" }}
-            {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
-          />
-          {/* 확대하면 위성 야경이 깨지므로 길·건물·시가지 면(벡터)을 따뜻한 불빛으로 칠한다. 세기는 아래 effect가 밤의 정도로 맞춘다 */}
-          {showNightSide
-            ? CITY_GLOW_SPECS.map((spec) => {
-                const visibility =
-                  liteCityGlow && !spec.lite ? "none" : "visible";
-                const layerProps: Record<string, unknown> =
-                  spec.type === "symbol"
-                    ? {
-                        layout: {
-                          visibility,
-                          "icon-image": spec.symbol?.image,
-                          "icon-size": spec.symbol?.size,
-                          "symbol-placement": spec.symbol?.placement ?? "point",
-                          ...(spec.symbol?.spacing ? { "symbol-spacing": spec.symbol.spacing } : {}),
-                          "icon-allow-overlap": true,
-                          "icon-ignore-placement": true,
-                          "icon-rotation-alignment": "map",
-                          "icon-pitch-alignment": "map",
-                        },
-                        paint: { "icon-opacity": cityGlowOpacity(spec, 0) },
-                      }
-                    : spec.type === "line"
-                      ? {
-                          layout: { visibility, "line-cap": "round", "line-join": "round" },
-                          paint: {
-                            "line-color": spec.color ?? CITY_GLOW_COLOR,
-                            "line-opacity": cityGlowOpacity(spec, 0),
-                            "line-width": spec.width,
-                            "line-blur": spec.blur,
-                          },
-                        }
-                      : {
-                          layout: { visibility },
-                          paint: {
-                            "fill-color": spec.color ?? CITY_GLOW_COLOR,
-                            "fill-opacity": cityGlowOpacity(spec, 0),
-                            "fill-antialias": true,
-                          },
-                        };
-                return (
-                  <LooseLayer
-                    key={spec.id}
-                    {...({
-                      id: spec.id,
-                      type: spec.type,
-                      "source-layer": spec.sourceLayer,
-                      minzoom: spec.minzoom,
-                      ...(liteCityGlow ? { maxzoom: CITY_GLOW_LITE_LAYER_MAXZOOM } : {}),
-                      ...(spec.filter ? { filter: spec.filter } : {}),
-                      ...layerProps,
-                    } as Record<string, unknown>)}
-                  />
-                );
-              })
-            : null}
-        </Source>
+        {/* 도시의 지리적 경계 — 바탕지도 타일의 시가지 면을 흐리게. 줌 6.5부터 나타난다.
+            스타일에 있는 OpenFreeMap planet 벡터 소스(openmaptiles)를 그대로 재사용한다 —
+            같은 타일을 별도 소스(basemap-city-footprint)로 한 번 더 받으면 줌 6.5 이상 팬·줌마다
+            벡터 타일을 두 벌 요청·파싱하게 되어 지형 모드 렌더링이 느려진다. 스타일에 그 소스가
+            없을 때만 폴백 소스를 단다. */}
+        {reusableBuildingSourceId === undefined ? null : reusableBuildingSourceId !== null ? (
+          <>
+            <LooseLayer
+              {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
+              source={reusableBuildingSourceId}
+              layout={{ visibility: ultraLite ? "none" : "visible" }}
+            />
+            {renderCityGlowLayers(reusableBuildingSourceId)}
+          </>
+        ) : (
+          <Source
+            id={CITY_FOOTPRINT_SOURCE_ID}
+            type="vector"
+            url={OPENFREEMAP_PLANET_URL}
+            attribution={OPENFREEMAP_ATTRIBUTION}
+          >
+            <Layer
+              id={CITY_FOOTPRINT_LAYER_ID}
+              type="fill"
+              layout={{ visibility: ultraLite ? "none" : "visible" }}
+              {...(cityFootprintLayer(basemapMode === "terrain" ? "terrain" : "intel") as Record<string, unknown>)}
+            />
+            {renderCityGlowLayers()}
+          </Source>
+        )}
 
         {showOsmBuildings && ionToken ? (
           <OsmBuildingsOverlay accessToken={ionToken} />

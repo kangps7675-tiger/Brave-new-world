@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   TERRAIN_OCEAN_FILL,
   BASEMAP_INTEL_LAND,
+  BASEMAP_TERRAIN_BASE,
   INTEL_OCEAN_FILL,
   INTEL_WATERWAY_COLOR,
   BASEMAP_HILLSHADE_LAYER_ID,
@@ -59,7 +60,8 @@ describe("applyBasemapOceanColors", () => {
     applyBasemapOceanColors(map, "terrain");
     expect(paints.get("water")?.["fill-color"]).toBe(TERRAIN_OCEAN_FILL);
     expect(paints.get("waterway_river")?.["line-color"]).toBe(TERRAIN_OCEAN_FILL);
-    expect(paints.get("natural_earth")?.["raster-opacity"]).toBeTruthy();
+    // 흰 Natural Earth 래스터는 여기서 건드리지 않는다 — 지형 모드에서는 applyBasemapSatelliteImagery가 숨긴다
+    expect(paints.get("natural_earth")).toBeUndefined();
   });
 
   it("paints the intel ocean deep navy instead of near-black", () => {
@@ -110,10 +112,17 @@ describe("fog, sky and space background", () => {
     expect(applyBasemapSky(legacy, "intel")).toBe(false);
   });
 
-  it("does not paint Liberty land background as space in terrain mode", () => {
-    const { map, paints } = makeMap([{ id: "background", type: "background" }]);
+  it("terrain mode paints the Liberty background with the dark sea base instead of cream white", () => {
+    const { map, paints } = makeMap([
+      { id: "background", type: "background" },
+      { id: "water", type: "fill", "source-layer": "water" },
+    ]);
     applyBasemapSpaceBackground(map, "terrain");
-    expect(paints.size).toBe(0);
+    expect(paints.get("background")?.["background-color"]).toBe(BASEMAP_TERRAIN_BASE);
+    expect(paints.get("water")).toBeUndefined();
+    // Liberty 기본 크림(#f8f4f0)보다 확실히 어둡다 — 타일 로딩 틈이 하얗게 번쩍이지 않는다
+    const base = BASEMAP_TERRAIN_BASE.slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+    expect(base[0] + base[1] + base[2]).toBeLessThan(120);
   });
 
   it("lifts the intel land base off the void so it reads as land", () => {
