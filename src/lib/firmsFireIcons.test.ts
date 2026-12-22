@@ -80,7 +80,7 @@ describe("NASA FIRMS 불꽃 글로우 스프라이트", () => {
     const added: string[] = [];
     const map = {
       hasImage: (id: string) => images.has(id),
-      addImage: (id: string, _image: HTMLImageElement | ImageBitmap | ImageData) => {
+      addImage: (id: string) => {
         added.push(id);
         images.add(id);
       },

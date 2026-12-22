@@ -279,8 +279,7 @@ function refreshOnce(
   features: ReturnType<typeof normalizeReefWatchFeatures>,
 ): Promise<ReefWatchOutcome> {
   if (refreshInFlight) return refreshInFlight;
-  let task: Promise<ReefWatchOutcome>;
-  task = runReefWatchRefresh(features).finally(() => {
+  const task = runReefWatchRefresh(features).finally(() => {
     if (refreshInFlight === task) refreshInFlight = null;
   });
   refreshInFlight = task;
