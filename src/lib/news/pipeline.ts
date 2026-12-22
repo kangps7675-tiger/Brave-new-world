@@ -3,7 +3,7 @@
  * Telegram OSINT는 절대 포함하지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
 import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
-import { newsClusterKey as clusterKey } from "@/lib/news/clusterKey";
+import { groupSameEventKeys, newsClusterKey as clusterKey } from "@/lib/news/clusterKey";
 import {
   ALL_NEWS_FEEDS,
   feedsForPackages,
@@ -219,9 +219,15 @@ function pickHero(
   );
   if (eligible.length === 0) return null;
 
+  // 같은 사건을 다르게 쓴 매체도 한 묶음으로 센다(제목 낱말 겹침 + 6시간). 전체 목록으로 만든 열쇠를 같이 쓴다.
+  const eventKeys = new Map<NewsStreamItem, string>();
+  const grouped = groupSameEventKeys(items);
+  items.forEach((item, i) => eventKeys.set(item, grouped[i]!));
+  const keyOf = (item: NewsStreamItem): string => eventKeys.get(item) ?? clusterKey(item.title);
+
   const clusters = new Map<string, NewsStreamItem[]>();
   for (const item of eligible) {
-    const key = clusterKey(item.title);
+    const key = keyOf(item);
     const list = clusters.get(key) || [];
     list.push(item);
     clusters.set(key, list);
@@ -230,7 +236,7 @@ function pickHero(
   // 확인 상태는 전장·신선도 필터 앞의 전체 목록에서 같은 사건을 센다 (다른 전장 피드가 받쳐 줄 수 있다)
   const verdictClusters = new Map<string, NewsStreamItem[]>();
   for (const item of items) {
-    const key = clusterKey(item.title);
+    const key = keyOf(item);
     const list = verdictClusters.get(key) || [];
     list.push(item);
     verdictClusters.set(key, list);
@@ -239,7 +245,7 @@ function pickHero(
   let best: HeroBreakingItem | null = null;
 
   for (const item of eligible) {
-    const key = clusterKey(item.title);
+    const key = keyOf(item);
     const cluster = clusters.get(key) || [item];
     // 교차확인 없는 단독 Tier3는 hero 후보에서도 뺀다 (파이프라인 kept 필터의 이중 방어)
     if (isUnconfirmedTier3Solo(item, cluster)) continue;
