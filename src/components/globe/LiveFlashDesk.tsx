@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { hasSourceLocation, hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
 import { isDeskInboxEligible } from "@/lib/news/marketMacroNews";
@@ -53,6 +53,8 @@ import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { ThinkTankBriefStrip } from "@/components/globe/ThinkTankBriefStrip";
 import { AlliedNuclearWatchPanel } from "@/components/globe/AlliedNuclearWatchPanel";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
+import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
+import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { KeyVoiceStrip } from "@/components/globe/KeyVoiceStrip";
 import { TraderTriggersStrip } from "@/components/globe/TraderTriggersStrip";
@@ -102,6 +104,21 @@ import {
   openUkmtoDeskRow,
   type UkmtoDeskRow,
 } from "@/lib/liveDesk/ukmtoDesk";
+import {
+  DEFENSE_DESK_EMPTY,
+  DEFENSE_DESK_GUIDE,
+  buildDefenseDeskRows,
+  openDefenseDeskRow,
+  type DefenseA4Open,
+  type DefenseDeskRow,
+} from "@/lib/liveDesk/defenseDesk";
+import {
+  DEFENSE_DOC_FILED_EVENT,
+  DEFENSE_TAB_PULSE_CLASS,
+  pulseDefenseTabState,
+  runDefenseDocFiledMotion,
+  type DefenseDocFiledDetail,
+} from "@/lib/liveDesk/defenseDocFiled";
 import { urgentSignalSummary, isUrgentSignalSummary } from "@/lib/liveDesk/signalBoard";
 import {
   ALLIANCE_GREYZONE_BADGE,
@@ -130,14 +147,15 @@ export function deskCategory(item: StackItem, isShip: boolean): DeskCategory {
 
 export const DESK_CATEGORY_ORDER: readonly DeskCategory[] = ["strike", "flash", "ship", "charge", "exercise", "closure", "posture", "front"];
 
-/** 속보수신함 카테고리 — 기존 4축 + UKMTO(상선 피습·나포·의심활동 공식 경보) */
-export type DeskSignalCategory = PrimaryAxisFilter | "ukmto";
+/** 속보수신함 카테고리 — 기존 4축 + UKMTO(상선 피습·나포·의심활동 공식 경보) + 국방부(공식 발표 적재칸) */
+export type DeskSignalCategory = PrimaryAxisFilter | "ukmto" | "defense";
 
-/** 속보 카테고리 탭 순서 — 전체 · UKMTO · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보
- *  UKMTO(함선 피격)는 「전체」 바로 다음 첫 카테고리다(2026-12-22 지시). */
+/** 속보 카테고리 탭 순서 — 전체 · UKMTO · 국방부 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보
+ *  UKMTO(함선 피격)는 「전체」 바로 다음 첫 카테고리, 국방부는 그다음(2026-12-22 지시). */
 export const DESK_SIGNAL_CATEGORY_TABS: readonly DeskSignalCategory[] = [
   PRIMARY_AXIS_FILTERS[0] ?? "all",
   "ukmto",
+  "defense",
   ...PRIMARY_AXIS_FILTERS.slice(1),
 ];
 
@@ -149,6 +167,7 @@ export const DESK_SIGNAL_CATEGORY_LABEL: Record<DeskSignalCategory, { ko: string
   trade: { ko: "통상·제재", en: "Trade · Sanctions" },
   security: { ko: "안보·전보", en: "Security · Dispatches" },
   ukmto: { ko: "UKMTO", en: "UKMTO" },
+  defense: { ko: "국방부", en: "Defense" },
 };
 
 /** UKMTO 목록이 비었을 때 자리 표시용 — 렌더마다 새 배열을 만들지 않는다 */
@@ -327,8 +346,10 @@ type Props = {
   initialTab?: DeskTab;
   /** 속보 탭에서 처음 열리는 갈래 — 전체·속보 뉴스·피격·전술 전보. 기본은 전체 */
   initialFlashCategory?: FlashCategoryTab;
-  /** 속보 탭 카테고리 탭의 처음 값 — 전체·거시·국채·에너지·해운·통상·제재·안보·전보·UKMTO. 기본은 전체 */
+  /** 속보 탭 카테고리 탭의 처음 값 — 전체·UKMTO·국방부·거시·국채·에너지·해운·통상·제재·안보·전보. 기본은 전체 */
   initialSignalCategory?: DeskSignalCategory;
+  /** 국방부 탭에 쓸 공식 문서 목록 — 없으면 이미 받아 둔 `usePolledOfficialDocs()`를 그대로 쓴다(추가 폴링 없음) */
+  defenseDocs?: readonly PolledDoc[] | null;
   /**
    * 지구본이 이미 받아 둔 UKMTO 상선 피습·나포·의심활동 목록.
    * UKMTO 탭은 이 목록을 그대로 재사용한다(중복 API 폴링 없음).
@@ -381,6 +402,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   initialTab = "flash",
   initialFlashCategory = "all",
   initialSignalCategory,
+  defenseDocs = null,
   ukmtoIncidents,
   ukmtoStatus,
   onOpenUkmtoBrief,
@@ -401,6 +423,13 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   /** 지구본이 UKMTO 목록을 안 갖고 있을 때(레이어 꺼짐·폰)만 UKMTO 탭을 열면 한 번 조회해 채운다 */
   const [fallbackUkmto, setFallbackUkmto] = useState<UkmtoIncidentPoint[] | null>(null);
   const [fallbackUkmtoStatus, setFallbackUkmtoStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
+  /** 국방부 탭에서 누른 행으로 연 A4 원문 창 — null이면 닫힌 상태 */
+  const [defenseA4, setDefenseA4] = useState<DefenseA4Open | null>(null);
+  /**
+   * 이미 받아 둔 공식 문서(`/api/official-docs`) — 15분 캐시를 보고서함·국방부 탭이 함께 쓴다.
+   * 국방부 탭을 위해 따로 폴링하지 않는다(중복 폴링 0건, 추가 유료 API 0원).
+   */
+  const officialDocs = usePolledOfficialDocs();
 
   /**
    * 카드마다 붙는 판정 — 같은 계산을 사건 파일도 하지만, 목록에서는 한 번에 모아 계산한다.
@@ -626,6 +655,15 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     () => buildUkmtoDeskRows(ukmtoList, en ? "en" : "ko"),
     [ukmtoList, en],
   );
+  /**
+   * 국방부 탭 — 이미 받아 둔 공식 문서(officialDocs)에서 국방부·군 문서만 골라 최신순으로.
+   * 추가 폴링 없음. 부모가 같은 목록을 넘기면 그대로 쓴다.
+   */
+  const defenseSourceDocs = defenseDocs ?? officialDocs;
+  const defenseRows = useMemo(
+    () => buildDefenseDeskRows(defenseSourceDocs, en ? "en" : "ko"),
+    [defenseSourceDocs, en],
+  );
   const categoryCounts = useMemo(() => {
     const out: Record<DeskSignalCategory, number> = {
       all: flashCatItems.length,
@@ -634,24 +672,27 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       trade: 0,
       security: 0,
       ukmto: ukmtoRows.length,
+      defense: defenseRows.length,
     };
     for (const it of flashCatItems) {
       const cat = signalCategoryById.get(it.id) ?? "macro";
       out[cat] += 1;
     }
     return out;
-  }, [flashCatItems, signalCategoryById, ukmtoRows]);
+  }, [flashCatItems, signalCategoryById, ukmtoRows, defenseRows]);
   const categoryItems = useMemo(
     () =>
       signalCategory === "all"
         ? flashCatItems
-        : signalCategory === "ukmto"
+        : signalCategory === "ukmto" || signalCategory === "defense"
           ? []
           : flashCatItems.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
     [flashCatItems, signalCategoryById, signalCategory],
   );
-  /** 시그널 보드·1차 원문 피드가 받는 4축 필터 — UKMTO 탭은 자기 목록을 따로 그린다 */
-  const axisCategory: PrimaryAxisFilter = signalCategory === "ukmto" ? "all" : signalCategory;
+  /** UKMTO·국방부 탭은 자기 목록(공식 경보·공식 문서)을 따로 그린다 — 나머지 섹션은 숨긴다 */
+  const isDocCategory = signalCategory === "ukmto" || signalCategory === "defense";
+  /** 시그널 보드·1차 원문 피드가 받는 4축 필터 — UKMTO·국방부 탭은 자기 목록을 따로 그린다 */
+  const axisCategory: PrimaryAxisFilter = isDocCategory ? "all" : signalCategory;
   /** 지금 카테고리에 급보성 신호가 있는가 — 위기면 목록 아래에도 1차 원문·검증 보도를 풍성하게 붙인다 */
   const categorySorted = axisCategory === "all" ? sorted : categoryItems;
   const hasUrgentBoard = useMemo(() => {
@@ -898,6 +939,38 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
 
   const [minimized, setMinimized] = useState(false);
   const [tab, setTab] = useState<DeskTab>(initialTab);
+  /** 국방부 탭 반짝임 — A4가 닫히고 공문 배지가 착지하는 순간 2~3회 짧게 켜고 끝낸다 */
+  const [defenseTabPulse, setDefenseTabPulse] = useState(false);
+  const defensePulseRef = useRef<ReturnType<typeof pulseDefenseTabState> | null>(null);
+  const pulseDefenseTab = useCallback(() => {
+    if (!defensePulseRef.current) {
+      defensePulseRef.current = pulseDefenseTabState(setDefenseTabPulse, {
+        setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+        clearTimeout: (id) => window.clearTimeout(id),
+      });
+    }
+    defensePulseRef.current.land();
+  }, []);
+  useEffect(() => () => defensePulseRef.current?.cancel(), []);
+  /**
+   * A4 원문 창이 닫힐 때(국방부 문서) 시그널 데스크 「국방부」 탭으로 공문 배지가 날아온다.
+   * 이미 시그널 탭이면 바로, 다른 상단 탭(인물·예측시장·보고서함)이면 시그널 탭으로 돌아와
+   * 국방부 탭 버튼이 그려진 다음 프레임에 날린다. 모바일·모션 줄이기는 `runDefenseDocFiledMotion`이 생략한다.
+   */
+  useEffect(() => {
+    const onDefenseDocFiled = (event: Event) => {
+      const detail = (event as CustomEvent<DefenseDocFiledDetail>).detail ?? null;
+      const launch = () => runDefenseDocFiledMotion(detail, { en, onLanded: pulseDefenseTab });
+      if (tab !== "flash") {
+        setTab("flash");
+        window.requestAnimationFrame(() => window.requestAnimationFrame(launch));
+      } else {
+        launch();
+      }
+    };
+    window.addEventListener(DEFENSE_DOC_FILED_EVENT, onDefenseDocFiled);
+    return () => window.removeEventListener(DEFENSE_DOC_FILED_EVENT, onDefenseDocFiled);
+  }, [tab, en, pulseDefenseTab]);
   /** 콤팩트 목록 카드의 요약 펼침 — 기본은 2~3줄 콤팩트 뷰 */
   const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(() => new Set());
   const toggleCardSummary = (id: string) =>
@@ -942,7 +1015,6 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   // 신규 공식 문서: 목록에서 고르면 사건 파일 대신 문서(제목·요약·원문)를 보여 준다.
   const newDocs = useNewOfficialDocs();
   // 싱크탱크·정보 브리핑 줄이 붙일 근거 — 공식 문서 모음은 훅 안의 15분 캐시를 같이 쓴다
-  const officialDocs = usePolledOfficialDocs();
   const [docId, setDocId] = useState<string | null>(null);
   useEffect(() => {
     setThreadId(null);
@@ -1252,9 +1324,9 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
         </div>
 
         {/*
-          속보 카테고리 탭 — 전체 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보 · UKMTO.
+          속보 카테고리 탭 — 전체 · UKMTO · 국방부 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보.
           기존 전술 전보 분리(#1034)는 「안보·전보」 안의 속보 뉴스 / 피격·전술 전보 묶음으로 녹아 있다.
-          UKMTO 탭은 상선 피습·나포·의심활동 공식 경보(/api/ukmto)를 따로 보여 준다.
+          UKMTO 탭은 상선 피습·나포·의심활동 공식 경보(/api/ukmto), 국방부 탭은 국방부·군 공식 발표(officialDocs)를 따로 보여 준다.
           속보 탭에서만 선다. 스크롤 상자 밖에 두어 목록을 내려도 그대로 붙어 있다.
         */}
         {tab === "flash" ? (
@@ -1268,13 +1340,25 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
               const on = signalCategory === id;
               const count = categoryCounts[id];
               const label = en ? DESK_SIGNAL_CATEGORY_LABEL[id].en : DESK_SIGNAL_CATEGORY_LABEL[id].ko;
+              // A4가 닫힐 때 공문 배지가 착지하는 탭 — 2~3회 짧게 반짝인다
+              const pulsing = id === "defense" && defenseTabPulse;
               return (
                 <button
                   key={id}
                   type="button"
                   role="tab"
                   aria-selected={on}
-                  title={id === "ukmto" ? (en ? UKMTO_DESK_GUIDE.en : UKMTO_DESK_GUIDE.ko) : undefined}
+                  title={
+                    id === "ukmto"
+                      ? en
+                        ? UKMTO_DESK_GUIDE.en
+                        : UKMTO_DESK_GUIDE.ko
+                      : id === "defense"
+                        ? en
+                          ? DEFENSE_DESK_GUIDE.en
+                          : DEFENSE_DESK_GUIDE.ko
+                        : undefined
+                  }
                   onClick={() => {
                     setSignalCategory(id);
                     // CRINK 필터를 보는 중에 카테고리를 고르면 그 카테고리의 속보 목록으로 돌아간다
@@ -1282,10 +1366,13 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                   }}
                   data-desk-cat-tab={id}
                   data-desk-cat-count={count}
+                  data-desk-cat-pulse={pulsing ? "1" : undefined}
                   className={`flex shrink-0 items-baseline gap-1 whitespace-nowrap rounded-[2px] border px-1.5 py-1 font-mono text-micro leading-none transition-colors ${
-                    on
-                      ? "border-cv-amber bg-cv-amber/15 font-bold text-cv-amberText"
-                      : "border-cv-termLine bg-cv-termBg font-medium text-cv-termMuted hover:border-cv-amber/60 hover:text-cv-termText"
+                    pulsing
+                      ? `${DEFENSE_TAB_PULSE_CLASS}${on ? " font-bold" : ""}`
+                      : on
+                        ? "border-cv-amber bg-cv-amber/15 font-bold text-cv-amberText"
+                        : "border-cv-termLine bg-cv-termBg font-medium text-cv-termMuted hover:border-cv-amber/60 hover:text-cv-termText"
                   }`}
                 >
                   <span>{label}</span>
@@ -1401,11 +1488,47 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             </section>
           ) : null}
 
+          {/* 국방부 — 미 국방부 · DVIDS 사령부 · 주요국 국방부/군 공식 발표.
+              이미 받아 둔 공식 문서(`officialDocs`)를 그대로 쓰고(추가 폴링 0건), 누르면 A4 원문 창이 열린다. */}
+          {tab === "flash" && signalCategory === "defense" ? (
+            <section
+              aria-label={en ? DEFENSE_DESK_GUIDE.en : DEFENSE_DESK_GUIDE.ko}
+              data-defense-desk
+            >
+              <p
+                className="flex items-baseline gap-1.5 border-b px-3 py-1.5 font-mono text-micro font-semibold leading-snug"
+                style={{ borderColor: TERM_LINE, color: TERM_AMBER }}
+              >
+                <span className="min-w-0 flex-1" data-defense-guide>
+                  {en ? DEFENSE_DESK_GUIDE.en : DEFENSE_DESK_GUIDE.ko}
+                </span>
+                <span className="shrink-0 tabular-nums" style={{ color: TERM_MUTED }} data-defense-count>
+                  {defenseRows.length}
+                </span>
+              </p>
+              {defenseRows.length === 0 ? (
+                <DeskEmpty text={en ? DEFENSE_DESK_EMPTY.en : DEFENSE_DESK_EMPTY.ko} />
+              ) : (
+                <ul data-defense-list>
+                  {defenseRows.map((row, i) => (
+                    <DefenseDeskRowItem
+                      key={row.id}
+                      row={row}
+                      en={en}
+                      now={now}
+                      onOpen={() => openDefenseDeskRow(defenseRows, i, { onOpenA4: setDefenseA4 })}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+
           {/*
             최상단 시그널 보드 — 위기 시엔 확실한 급보(물리 배수·예측시장 급등락·트리거)를,
             평시(급보 0건)엔 「평시 레이더」(다가오는 D-Day + 오늘의 미세 변동 TOP 3)를 먼저 보여 준다.
           */}
-          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" ? (
+          {tab === "flash" && !crinkTag && !isDocCategory ? (
             <FlashDeskSignalBoard
               en={en}
               lang={lang}
@@ -1429,7 +1552,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           ) : null}
 
           {/* 회색지대 드론·영공 침범 / 동맹 조약·NATO 4·5조 신호 — 카드 목록 대신 시그널 데스크에 한 줄씩 */}
-          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" && greyzoneById.size > 0 ? (
+          {tab === "flash" && !crinkTag && !isDocCategory && greyzoneById.size > 0 ? (
             <section
               className="border-b border-cv-termLine px-3 py-1.5"
               style={{ background: TERM_RAISED }}
@@ -1534,7 +1657,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             </section>
           ) : null}
           {/* 처음 온 사람이 카드를 누르면 무엇이 열리는지 한 줄로 알려 준다 */}
-          {tab === "flash" && signalCategory !== "ukmto" ? (
+          {tab === "flash" && !isDocCategory ? (
             <p className="flex items-start gap-1.5 border-b px-3 py-1 text-micro leading-snug" style={{ borderColor: TERM_LINE, color: TERM_MUTED }}>
               <span aria-hidden className="mt-[5px] h-1 w-1 shrink-0 rounded-full" style={{ background: TERM_AMBER }} />
               <span className="min-w-0 flex-1">
@@ -1543,7 +1666,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             </p>
           ) : null}
           {/* 트레이더 선행 트리거 — 선사 우회·공급 불가항력·대사관 철수·금융제재 실사실만. 없으면 없다고 적는다 */}
-          {tab === "flash" && signalCategory !== "ukmto" ? (
+          {tab === "flash" && !isDocCategory ? (
             <TraderTriggersStrip
               items={newsPool ?? []}
               lang={lang}
@@ -1553,7 +1676,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             />
           ) : null}
           {/* 중·러·이·북 · 사이버 · 외교 · 핵/사보타주 필터 칩 — 누르면 그 신호만 모아 본다 */}
-          {tab === "flash" && signalCategory !== "ukmto" ? (
+          {tab === "flash" && !isDocCategory ? (
             <CrinkInboxSection
               rows={crinkRows}
               counts={crinkCounts}
@@ -1566,7 +1689,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           {tab === "market" && marketGroups.length === 0 ? (
             <DeskEmpty text={en ? "No flash shares a subject with an open market right now." : "지금 열린 마켓과 같은 사안의 속보가 없습니다."} />
           ) : null}
-          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" && loading && groups.length === 0 ? (
+          {tab === "flash" && !crinkTag && !isDocCategory && loading && groups.length === 0 ? (
             <NewsFeedSkeleton en={en} rows={4} tone="terminal" />
           ) : null}
           {/* 고른 카테고리에 지금은 한 건도 없을 때 — 빈 화면 대신 어느 카테고리가 비었는지 적는다 */}
@@ -1575,7 +1698,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           !loading &&
           categoryItems.length === 0 &&
           signalCategory !== "all" &&
-          signalCategory !== "ukmto" ? (
+          !isDocCategory ? (
             <DeskEmpty
               text={
                 en
@@ -2026,7 +2149,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             카테고리별 1차 원문(PRIMARY RECORD) + 교차검증된 속보·보도 + 연관 심볼.
             위기 모드에서는 목록 아래에, 평시에는 최상단 평시 레이더 안에 이미 붙어 있다.
           */}
-          {tab === "flash" && !crinkTag && signalCategory !== "ukmto" && hasUrgentBoard ? (
+          {tab === "flash" && !crinkTag && !isDocCategory && hasUrgentBoard ? (
             <div className="border-t border-cv-termLine" data-flash-inbox-primary-feed>
               <p className="px-3 pt-2 font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-amberText">
                 {en ? "Primary records · verified reports · reference symbols" : "1차 원문 · 검증 보도 · 연관 심볼"}
@@ -2141,6 +2264,17 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
         </DeskFullscreenSheet>
       ) : null}
 
+      {/* 국방부 탭 행에서 연 A4 원문 창 — 국방부 탭 전체 레코드를 넘겨 이전/다음으로 넘겨 본다.
+          닫으면(국방부 문서) 공문 배지가 국방부 탭으로 날아가 반짝이는 모션이 이어진다. */}
+      {defenseA4 ? (
+        <OfficialRecordA4Modal
+          en={en}
+          records={defenseA4.records}
+          initialIndex={defenseA4.initialIndex}
+          onClose={() => setDefenseA4(null)}
+        />
+      ) : null}
+
       {/* 브리핑 — 사건을 누르면 화면을 가득 채우는 양피지 사건 파일.
           데스크 창(panel 600)과 달리 화면을 막는 모달이므로 게이트(800) 위 alert(900)에 둔다 —
           속보 데스크가 게이트 아래로 내려가도 사건 파일과 문서 창은 그대로 화면을 덮는다. */}
@@ -2169,6 +2303,73 @@ function DeskEmpty({ text }: { text: string }) {
     <p className="px-3 py-6 text-center text-micro leading-snug" style={{ color: TERM_MUTED }} data-desk-empty>
       {text}
     </p>
+  );
+}
+
+/** 국방부 한 행 — UTC/상대 시각·발행기관 배지·공식 사진/영상 표시·제목(한/영). 누르면 A4 원문 창 */
+function DefenseDeskRowItem({
+  row,
+  en,
+  now,
+  onOpen,
+}: {
+  row: DefenseDeskRow;
+  en: boolean;
+  now: number;
+  onOpen: (row: DefenseDeskRow) => void;
+}) {
+  const at = row.at;
+  return (
+    <li className="border-b" style={{ borderColor: TERM_ROW }} data-defense-row={row.id}>
+      <button
+        type="button"
+        onClick={() => onOpen(row)}
+        title={en ? "Open the official document (A4)" : "공식 원문 창(A4) 열기"}
+        className="flex w-full flex-col px-3.5 py-2 text-left transition-colors hover:bg-[#1e293b]"
+      >
+        <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
+          <span className="shrink-0 tabular-nums text-cv-termMuted" data-defense-time>
+            {at != null ? `${utcStamp(at)} UTC` : en ? "Time n/a" : "시각 미상"}
+          </span>
+          <span
+            className="shrink-0 border px-1.5 py-[2px] font-sans text-meta font-bold leading-none"
+            style={{ borderColor: "rgba(245,158,11,0.55)", color: "#f59e0b", background: "rgba(245,158,11,0.10)" }}
+            data-defense-agency
+          >
+            {row.agencyLabel}
+          </span>
+          {row.hardFlash ? (
+            <span
+              className="shrink-0 border px-1 py-[2px] font-mono text-micro font-bold uppercase leading-none"
+              style={{ borderColor: "rgba(239,68,68,0.65)", color: "#fca5a5", background: "rgba(239,68,68,0.14)" }}
+              data-defense-hardflash
+            >
+              {en ? "HARD FLASH" : "하드급보"}
+            </span>
+          ) : null}
+          {row.media ? (
+            <span
+              className="shrink-0 border px-1 py-[2px] font-mono text-micro font-bold leading-none"
+              style={{ borderColor: TERM_LINE, color: TERM_BODY, background: TERM_PANEL }}
+              data-defense-media={row.media}
+            >
+              {row.media === "video" ? (en ? "▶ VIDEO" : "▶ 영상") : en ? "▣ PHOTO" : "▣ 사진"}
+            </span>
+          ) : null}
+          {at != null ? (
+            <span className="ml-auto shrink-0 tabular-nums" style={{ color: TERM_AMBER_SOLID }} data-defense-ago>
+              {ago(at, now, en)}
+            </span>
+          ) : null}
+        </span>
+        <span
+          className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-termText"
+          data-defense-title
+        >
+          <span className="line-clamp-2">{row.title}</span>
+        </span>
+      </button>
+    </li>
   );
 }
 
