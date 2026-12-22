@@ -418,11 +418,48 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
           borderColor: INK,
         }}
       >
+        {/* 고정 상단 바 — 스크롤 바깥에는 슬림 1줄(44px)만: 발행 기관 배지 + 닫기 ×. 긴 제목·메타는 본문과 함께 스크롤한다 */}
+        <div
+          data-a4-topbar
+          className="flex h-11 shrink-0 items-center gap-2 border-b-2 px-3 font-mono sm:px-4"
+          style={{ borderColor: INK, background: PAPER_HEAD }}
+        >
+          <span
+            className="inline-block min-w-0 truncate border-2 px-1.5 py-0.5 text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+            style={{ borderColor: direct.ink, color: direct.ink }}
+            data-agency-direct={directKind}
+            title={directLabel}
+          >
+            {directLabel}
+          </span>
+          {hardFlash ? (
+            <span
+              data-a4-topbar-hardflash
+              className="hidden shrink-0 border px-1.5 py-0.5 text-micro font-bold uppercase leading-none tracking-[0.08em] sm:inline-block"
+              style={{ borderColor: "#b91c1c", color: "#b91c1c", background: "rgba(220,38,38,0.08)" }}
+            >
+              {en ? "HARD FLASH" : "하드 급보"}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label={en ? "Close official record" : "공식 원문 닫기"}
+            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center border font-mono text-caption leading-none"
+            style={{ borderColor: INK, color: INK }}
+            data-a4-close
+          >
+            ×
+          </button>
+        </div>
+
+        {/* 스크롤 본문 — 긴 제목·날짜/번호 메타·3줄 팩트 토글·전문까지 전부 여기서 함께 스크롤된다 */}
+        <div data-a4-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {/* 군사 하드 급보 머리말 — 다크 슬레이트 작전실 문서 헤더 + 분류 스탬프 바 + 붉은 당사자 인장 */}
         {hardFlash ? (
           <div
             data-a4-hardflash-head
-            className="shrink-0 border-b-2 px-4 pb-2 pt-2 font-mono sm:px-6"
+            className="border-b-2 px-4 pb-2 pt-2 font-mono sm:px-6"
             style={{ borderColor: INK, background: "#0f172a", color: "#f1f5f9" }}
           >
             <p
@@ -487,59 +524,49 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
           </div>
         ) : null}
 
-        {/* 전보 머리말 — OFFICIAL DISPATCH // PRIMARY RECORD */}
+        {/* 전보 머리말 — 스크롤 안쪽: 긴 제목·메타가 여기 있어 아래로 스크롤하면 위로 지나간다 */}
         <div
-          className="relative shrink-0 border-b-2 px-4 pb-2.5 pt-2 sm:px-6"
+          data-a4-dispatch-head-block
+          className="relative border-b-2 px-4 pb-2.5 pt-2 sm:px-6"
           style={{ borderColor: INK, borderStyle: "double", borderBottomWidth: 4, background: PAPER_HEAD }}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p
-                className="font-mono text-micro font-bold uppercase leading-tight tracking-[0.16em] sm:text-caption"
-                style={{ color: INK }}
-                data-a4-dispatch-head
-              >
-                OFFICIAL DISPATCH // PRIMARY RECORD
-              </p>
-              <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
-                {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
-              </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span
-                  className="inline-block border-2 px-1.5 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
-                  style={{ borderColor: direct.ink, color: direct.ink }}
-                  data-agency-direct={directKind}
-                >
-                  {directLabel}
-                </span>
-                {record.bisExportControl?.matched ? (
-                  <BisExportControlBadge signal={record.bisExportControl} en={en} />
-                ) : null}
-                {sourceHref ? (
-                  <a
-                    href={sourceHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 border-2 px-2 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
-                    style={{ borderColor: INK, color: INK, background: PAPER }}
-                    data-a4-head-source-link
-                  >
-                    {en ? "OPEN ORIGINAL ↗" : "원문 열기 ↗"}
-                  </a>
-                ) : null}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label={en ? "Close official record" : "공식 원문 닫기"}
-              className="flex h-7 w-7 shrink-0 items-center justify-center border font-mono text-caption leading-none"
-              style={{ borderColor: INK, color: INK }}
-              data-a4-close
+          <div className="min-w-0">
+            <p
+              className="font-mono text-micro font-bold uppercase leading-tight tracking-[0.16em] sm:text-caption"
+              style={{ color: INK }}
+              data-a4-dispatch-head
             >
-              ×
-            </button>
+              OFFICIAL DISPATCH // PRIMARY RECORD
+            </p>
+            <p className="mt-0.5 font-mono text-micro uppercase leading-tight tracking-[0.14em]" style={{ color: MUTED }}>
+              {en ? "U.S. federal primary source · wire copy" : "미 연방 1차 공식 원문 · 전보 사본"}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              {record.bisExportControl?.matched ? (
+                <BisExportControlBadge signal={record.bisExportControl} en={en} />
+              ) : null}
+              {sourceHref ? (
+                <a
+                  href={sourceHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 border-2 px-2 py-0.5 font-mono text-micro font-bold uppercase leading-tight tracking-[0.08em]"
+                  style={{ borderColor: INK, color: INK, background: PAPER }}
+                  data-a4-head-source-link
+                >
+                  {en ? "OPEN ORIGINAL ↗" : "원문 열기 ↗"}
+                </a>
+              ) : null}
+            </div>
           </div>
+
+          {/* 제목 — 고정 헤더에서 내려와 본문과 함께 스크롤된다 */}
+          <p className="mt-2 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
+            {en ? "SUBJECT // TITLE" : "제목 // SUBJECT"}
+          </p>
+          <h2 className="mt-0.5 font-mono text-caption font-bold uppercase leading-snug sm:text-base" style={{ color: INK }} data-a4-title>
+            {titleText}
+          </h2>
 
           {/* 잉크 스탬프 — PRIMARY RECORD · VERIFIED OSINT */}
           <div className="mt-2 flex justify-end pr-1" data-a4-stamp>
@@ -611,17 +638,10 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
           onToggle={() => dispatchFactOpen("toggle")}
         />
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4">
+        <div className="px-4 py-3 sm:px-6 sm:py-4">
           <p className="select-none overflow-hidden whitespace-nowrap font-mono text-micro leading-none" style={{ color: RULE }} aria-hidden>
             {divider}
           </p>
-
-          <p className="mt-2 font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-            {en ? "SUBJECT // TITLE" : "제목 // SUBJECT"}
-          </p>
-          <h2 className="mt-1 font-mono text-caption font-bold uppercase leading-snug sm:text-base" style={{ color: INK }} data-a4-title>
-            {titleText}
-          </h2>
 
           {hardFlash ? (
             <>
@@ -848,6 +868,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
               ? "Collected automatically from the issuer's public record, not reviewed. The excerpt belongs to the publisher."
               : "발행처 공개 원문을 자동 수집한 것이며 검수 전입니다. 발췌의 권리는 발행처에 있습니다."}
           </p>
+        </div>
         </div>
 
         {records.length > 1 ? (

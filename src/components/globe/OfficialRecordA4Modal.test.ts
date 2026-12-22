@@ -611,3 +611,129 @@ describe("A4 상단 3줄 팩트 접힘 토글 블록과 원문 전문", () => {
     expect(html).toContain("원문 열기 ↗");
   });
 });
+
+/** data-* 속성을 단 div 하나의 바깥 HTML을 중첩 깊이를 세어 잘라 낸다 */
+function divSliceByAttr(html: string, attr: string): string {
+  const anchor = html.indexOf(attr);
+  if (anchor < 0) return "";
+  const openStart = html.lastIndexOf("<div", anchor);
+  const tagRe = /<\/?div\b[^>]*>/g;
+  tagRe.lastIndex = openStart;
+  let depth = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html))) {
+    depth += match[0].startsWith("</") ? -1 : 1;
+    if (depth === 0) return html.slice(openStart, match.index + match[0].length);
+  }
+  return "";
+}
+
+describe("A4 원문 고정 상단 바 슬림화 — 긴 제목·메타·3줄 팩트·전문은 본문과 함께 스크롤한다", () => {
+  const longTitle =
+    "Bureau of Industry and Security Designation of Additional Entities Pursuant to the Iran Freedom and Counter-Proliferation Act and Related Sanctions Authorities Affecting Transshipment Networks Across Multiple Jurisdictions";
+
+  it("고정 상단 바는 기관 배지·닫기만 담은 슬림 1줄(h-11)이고 긴 제목·메타·3줄 팩트·전문은 스크롤 영역 안쪽에 있다", () => {
+    const html = render(false, [record({ title: longTitle })]);
+    const topbar = divSliceByAttr(html, "data-a4-topbar");
+    const scroll = divSliceByAttr(html, "data-a4-scroll");
+    expect(topbar).not.toBe("");
+    expect(scroll).not.toBe("");
+
+    // 고정 상단 바 — 44px(h-11) 한 줄, 스크롤 밖(shrink-0)에 기관 배지와 닫기 버튼만 둔다
+    expect(topbar).toMatch(/class="[^"]*\bh-11\b[^"]*\bshrink-0\b/);
+    expect(topbar).toContain("data-agency-direct=\"ofac\"");
+    expect(topbar).toContain("미 재무부(OFAC) 직통");
+    expect(topbar).toContain("data-a4-close");
+    expect(topbar).not.toContain("data-a4-title");
+    expect(topbar).not.toContain(longTitle);
+    expect(topbar).not.toContain("SUBJECT // TITLE");
+    expect(topbar).not.toContain("FROM:");
+    expect(topbar).not.toContain("data-a4-fact-block");
+    expect(topbar).not.toContain("data-a4-fulltext");
+
+    // 스크롤 영역 — 긴 제목·날짜/번호 메타·3줄 팩트 토글·전문이 모두 여기 안에 있다
+    expect(scroll).toMatch(/class="[^"]*overflow-y-auto/);
+    expect(scroll).toContain("data-a4-dispatch-head");
+    expect(scroll).toContain("data-a4-title");
+    expect(scroll).toContain(longTitle);
+    expect(scroll).toContain("제목 // SUBJECT");
+    expect(scroll).toContain("FROM:");
+    expect(scroll).toContain("data-a4-doc-number");
+    expect(scroll).toContain("CLASS: TIER-1");
+    expect(scroll).toContain("data-a4-fact-block");
+    expect(scroll).toContain('data-a4-fact-open="false"');
+    expect(scroll).toContain("data-a4-fulltext-status=\"loading\"");
+    expect(scroll).toContain("data-a4-source-block");
+    expect(scroll).not.toContain("data-a4-pager");
+
+    // 순서 — 고정 상단 바 → 스크롤 영역 → (문서가 여러 건일 때만) 하단 페이저
+    expect(html.indexOf("data-a4-topbar")).toBeLessThan(html.indexOf("data-a4-scroll"));
+    expect(html.indexOf("data-a4-title")).toBeGreaterThan(html.indexOf("data-a4-scroll"));
+  });
+
+  it("영어 화면에서도 긴 제목은 스크롤 영역 안에 있고 고정 상단 바에는 영문 기관 배지만 있다", () => {
+    const html = render(true, [record({ title: longTitle })]);
+    const topbar = divSliceByAttr(html, "data-a4-topbar");
+    const scroll = divSliceByAttr(html, "data-a4-scroll");
+    expect(topbar).toContain("U.S. TREASURY (OFAC) DIRECT");
+    expect(topbar).toContain("data-a4-close");
+    expect(topbar).not.toContain(longTitle);
+    expect(topbar).not.toContain("SUBJECT // TITLE");
+    expect(scroll).toContain("SUBJECT // TITLE");
+    expect(scroll).toContain(longTitle);
+    expect(scroll).toContain("data-a4-title");
+    expect(scroll).not.toMatch(/[\uac00-\ud7a3]/);
+  });
+
+  it("군사 하드 급보 머리말·인장도 고정 바가 아니라 스크롤 영역에서 본문과 함께 올라간다", () => {
+    const html = render(false, [
+      record({
+        id: "docs:mil-1",
+        docNumber: "mil-1",
+        sourceId: "dod",
+        source: "U.S. Central Command Press Release",
+        agency: "U.S. Central Command",
+        title: longTitle,
+        excerpt: "",
+        sourceUrl: "https://www.centcom.mil/MEDIA/PRESS-RELEASES/Article/123/centcom-strike/",
+        hardFlash: { kind: "military-hard", partyStatement: true, hits: ["strike"] },
+      }),
+    ]);
+    const topbar = divSliceByAttr(html, "data-a4-topbar");
+    const scroll = divSliceByAttr(html, "data-a4-scroll");
+    expect(topbar).toContain("data-a4-topbar-hardflash");
+    expect(topbar).not.toContain("data-a4-hardflash-head");
+    expect(topbar).not.toContain(longTitle);
+    expect(scroll).toContain("data-a4-hardflash-head");
+    expect(scroll).toContain("data-a4-hardflash-title");
+    expect(scroll).toContain("data-a4-party-seal");
+    expect(scroll).toContain("data-a4-title");
+    expect(scroll).toContain(longTitle);
+  });
+
+  it("문서가 여러 건이면 하단 페이저만 스크롤 밖에 남고 제목·본문은 스크롤 안쪽이다", () => {
+    const html = render(false, [
+      record({ title: longTitle }),
+      record({ id: "fr:2026-25813", docNumber: "2026-25813", source: "Federal Register", sourceUrl: "https://www.federalregister.gov/d/2026-25813" }),
+    ]);
+    const scroll = divSliceByAttr(html, "data-a4-scroll");
+    expect(scroll).not.toContain("data-a4-pager");
+    expect(html).toContain("data-a4-pager");
+    expect(html.indexOf("data-a4-pager")).toBeGreaterThan(html.indexOf("data-a4-source-block"));
+    expect(scroll).toContain(longTitle);
+  });
+
+  it("닫기 ×·Escape·바깥 클릭은 기존처럼 handleClose로 모여 defense-doc-filed 이벤트(#1116)와 useDialog 접근성을 보존한다", () => {
+    const src = readFileSync(new URL("./OfficialRecordA4Modal.tsx", import.meta.url), "utf8");
+    // #1116 — 닫기 경로는 모두 handleClose를 거치고, 국방부·군 공식 발표면 이벤트를 쏜다
+    expect(src).toContain("const dialogRef = useDialog<HTMLDivElement>({ open, onClose: handleClose });");
+    expect(src).toContain("if (rec && isDefenseRecord(rec)) emitDefenseDocFiledEvent({ docNumber: rec.docNumber, sourceId: rec.sourceId });");
+    expect(src).toMatch(/<button\s+type="button"\s+onClick=\{handleClose\}[\s\S]{0,400}?data-a4-close/);
+    expect(src).toContain("event.stopPropagation();");
+    // #1110 — 3줄 팩트는 기본 접힘 상태로 스크롤 영역 안에 둔다
+    expect(src).toContain("useReducer(a4FactOpenReducer, false)");
+    expect(src).toMatch(/data-a4-scroll[\s\S]*?data-a4-title/);
+    expect(src).toMatch(/data-a4-title[\s\S]*?<A4FactBlock/);
+    expect(src).toMatch(/<A4FactBlock[\s\S]*?<\/div>\s*<\/div>\s*\{records\.length > 1/);
+  });
+});
