@@ -1533,6 +1533,17 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   overflow: visible;
 }
 
+/*
+ * 항모·키로프급 마커 저줌 스케일 — MapGlobeView가 지도 컨테이너의
+ * `--carrier-marker-zoom-scale`을 zoom마다 갱신한다(≤2.5 0.5× · 4.0 0.78× · ≥5.5 1×).
+ * 좌표는 그대로 두고 아이콘 화면 크기만 줄여 전역뷰에서 육지 침범 착시를 없앤다.
+ * 기준점은 마커 중심(anchor "center")이라 축소해도 항구 좌표에 그대로 붙는다.
+ */
+.carrier-marker-root {
+  transform: scale(var(--carrier-marker-zoom-scale, 1));
+  transform-origin: center center;
+}
+
 .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg {
   filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.55));
 }

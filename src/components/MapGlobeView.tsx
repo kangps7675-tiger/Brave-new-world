@@ -225,6 +225,7 @@ import {
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
 import { htmlMarkerBearingDependency, htmlMarkerNeedsBearing } from "@/lib/htmlMarkerBearing";
+import { applyCarrierMarkerZoomScale } from "@/lib/carrierMarkerScale";
 import {
   GDELT_PIN_LAYER_ID,
   GDELT_PIN_SOURCE_ID,
@@ -3505,6 +3506,26 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!map) return;
     const m = map as unknown as BasemapMapLike;
     const apply = () => applyTerrainForMap(m, basemapModeRef.current, ultraLiteRef.current);
+    map.on("zoom", apply);
+    return () => {
+      map.off("zoom", apply);
+    };
+  }, [mapLoaded, mapStyleUrl]);
+
+  /**
+   * 항모·키로프급 마커의 저줌 스케일 — 전역뷰(zoom ≤ 2.5) 0.5×, zoom 4.0 0.78×,
+   * zoom ≥ 5.5 1.0×. 좌표는 그대로 두고 `.carrier-marker-root`가 물려받는 CSS 변수만
+   * 갱신한다(React 상태·재렌더 없음). zoom 이벤트는 이동 중 매 프레임 온다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const container = map.getContainer();
+    const apply = () => {
+      applyCarrierMarkerZoomScale(container, map.getZoom());
+    };
+    apply();
     map.on("zoom", apply);
     return () => {
       map.off("zoom", apply);
