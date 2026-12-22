@@ -2,6 +2,7 @@
 
 import { SHOW_TOP_BAR_ASK_BUTTON } from "@/lib/firstScreenChrome";
 import { safeNavigationHref } from "@/lib/safeHttpUrl";
+import { isImeComposingKey } from "@/lib/imeKeyGuard";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getNavMenuGroups } from "@/data/econNavRegions";
 import {
@@ -196,7 +197,8 @@ export function HoverNav({
    */
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing) return;
+      // 한글 IME 조합 중에는 Ctrl/⌘+K·/ 를 가로채지 않는다(keyCode 229 포함)
+      if (event.defaultPrevented || isImeComposingKey(event)) return;
       const input = searchInputRef.current;
       if (!input) return;
       const isChord = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
@@ -476,7 +478,8 @@ export function HoverNav({
                 }
               }}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
+                // 한글 IME 조합 중 Enter·Arrow·Escape는 입력기 몫으로 남긴다(확정·조합 취소)
+                if (isImeComposingKey(event)) return;
                 if (event.key === "Escape") {
                   if (!paletteOpen) return;
                   event.preventDefault();

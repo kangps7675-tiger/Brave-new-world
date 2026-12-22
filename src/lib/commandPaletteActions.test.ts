@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   COMMAND_PALETTE_ACTIONS,
   COMMAND_PALETTE_RECOMMENDED_LIMIT,
+  HANGUL_CHOSEONG,
+  isHangulChoseongQuery,
   searchCommandPaletteActions,
+  stripKoreanQuery,
+  toHangulChoseong,
   type CommandPaletteActionId,
 } from "@/lib/commandPaletteActions";
 
@@ -144,5 +148,130 @@ describe("결정론적 정렬과 필터", () => {
       expect(action.hintTag.trim()).not.toBe("");
       expect(action.keywords.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("한글 초성 변환 toHangulChoseong", () => {
+  it("경계값: 가(U+AC00)→ㄱ, 힣(U+D7A3)→ㅎ", () => {
+    expect("가".codePointAt(0)).toBe(0xac00);
+    expect("힣".codePointAt(0)).toBe(0xd7a3);
+    expect(toHangulChoseong("가")).toBe("ㄱ");
+    expect(toHangulChoseong("힣")).toBe("ㅎ");
+  });
+
+  it("19개 초성을 모두 맞게 뽑는다", () => {
+    expect([...HANGUL_CHOSEONG]).toHaveLength(19);
+    for (let i = 0; i < 19; i++) {
+      const syllable = String.fromCharCode(0xac00 + i * 588);
+      expect(toHangulChoseong(syllable), syllable).toBe(HANGUL_CHOSEONG[i]);
+    }
+  });
+
+  it("현대 한글 음절 11,172자 전부를 빠짐없이 처리한다", () => {
+    expect(0xd7a3 - 0xac00 + 1).toBe(11172);
+    let checked = 0;
+    for (let code = 0xac00; code <= 0xd7a3; code++) {
+      const syllable = String.fromCharCode(code);
+      const expected = HANGUL_CHOSEONG[Math.floor((code - 0xac00) / 588)];
+      expect(toHangulChoseong(syllable), `U+${code.toString(16)} ${syllable}`).toBe(expected);
+      checked += 1;
+    }
+    expect(checked).toBe(11172);
+  });
+
+  it("예시 낱말의 초성을 뽑는다", () => {
+    expect(toHangulChoseong("가볍게")).toBe("ㄱㅂㄱ");
+    expect(toHangulChoseong("지형")).toBe("ㅈㅎ");
+    expect(toHangulChoseong("피격")).toBe("ㅍㄱ");
+    expect(toHangulChoseong("특사")).toBe("ㅌㅅ");
+    expect(toHangulChoseong("기업")).toBe("ㄱㅇ");
+    expect(toHangulChoseong("영어")).toBe("ㅇㅇ");
+    expect(toHangulChoseong("예측")).toBe("ㅇㅊ");
+    expect(toHangulChoseong("라이트")).toBe("ㄹㅇㅌ");
+    expect(toHangulChoseong("시그널")).toBe("ㅅㄱㄴ");
+  });
+
+  it("비한글은 그대로 통과시키고 NFD·첫가끝 자모도 처리한다", () => {
+    expect(toHangulChoseong("ukmto")).toBe("ukmto");
+    expect(toHangulChoseong("A4 지형!")).toBe("A4 ㅈㅎ!");
+    expect(toHangulChoseong("지형".normalize("NFD"))).toBe("ㅈㅎ");
+    expect(toHangulChoseong("\u1100\u1102\u1112")).toBe("ㄱㄴㅎ");
+    expect(toHangulChoseong("ㄱㅂㄱ")).toBe("ㄱㅂㄱ");
+    expect(toHangulChoseong("")).toBe("");
+  });
+
+  it("초성 검색어 판별은 자모만 친 경우에만 참이다", () => {
+    expect(isHangulChoseongQuery("ㅈㅎ")).toBe(true);
+    expect(isHangulChoseongQuery("ㄱㅂㄱ")).toBe(true);
+    expect(isHangulChoseongQuery("ㅅㄱㄴ ㄷㅅㅋ")).toBe(true);
+    expect(isHangulChoseongQuery("지형")).toBe(false);
+    expect(isHangulChoseongQuery("영어")).toBe(false);
+    expect(isHangulChoseongQuery("ㅈㅎa")).toBe(false);
+    expect(isHangulChoseongQuery("")).toBe(false);
+  });
+});
+
+describe("한글 자연어 — 조사·어미·보조 토큰 제거", () => {
+  it("조사를 떼고 해당 액션을 찾는다", () => {
+    expect(topId("지형으로")).toBe("toggle-basemap");
+    expect(topId("영어로")).toBe("toggle-language");
+    expect(topId("호르무즈로")).toBe("ukmto-a4");
+    expect(topId("기업은")).toBe("open-corporate-news");
+    expect(topId("예측시장을")).toBe("open-prediction-market");
+    expect(topId("시그널에서")).toBe("open-signal-desk");
+    expect(topId("쿠슈너가")).toBe("open-leadership");
+    expect(topId("특사로")).toBe("open-leadership");
+    expect(topId("라이트를")).toBe("toggle-lite");
+    expect(topId("지형에")).toBe("toggle-basemap");
+  });
+
+  it("보조 토큰(보기·켜기·뉴스…)은 떼거나 버리고 찾는다", () => {
+    expect(topId("라이트 켜기")).toBe("toggle-lite");
+    expect(topId("쿠슈너 보기")).toBe("open-leadership");
+    expect(topId("피격 뉴스")).toBe("ukmto-a4");
+    expect(topId("지형으로 보기")).toBe("toggle-basemap");
+    expect(topId("지형전환")).toBe("toggle-basemap");
+    expect(topId("라이트켜기")).toBe("toggle-lite");
+    expect(topId("라이트를켜기")).toBe("toggle-lite");
+    expect(topId("예측시장 열기")).toBe("open-prediction-market");
+    expect(topId("시그널 데스크 보여줘")).toBe("open-signal-desk");
+  });
+
+  it("보조 토큰만 남는 검색어는 원래대로 두고 기존 규칙을 깨지 않는다", () => {
+    expect(stripKoreanQuery("보기")).toBe("보기");
+    expect(stripKoreanQuery("뉴스")).toBe("뉴스");
+    expect(stripKoreanQuery("지형으로")).toBe("지형");
+    expect(stripKoreanQuery("라이트 켜기")).toBe("라이트");
+    expect(stripKoreanQuery("피격 뉴스")).toBe("피격");
+    expect(stripKoreanQuery("라이트 없는말")).toBe("라이트 없는말");
+    expect(searchCommandPaletteActions("라이트 없는말")).toEqual([]);
+    expect(searchCommandPaletteActions("zzzzqqqq")).toEqual([]);
+  });
+});
+
+describe("한글 초성 검색", () => {
+  it("초성만 쳐도 해당 액션을 찾는다", () => {
+    expect(topId("ㄱㅂㄱ")).toBe("toggle-lite");
+    expect(topId("ㅈㅎ")).toBe("toggle-basemap");
+    expect(topId("ㅍㄱ")).toBe("ukmto-a4");
+    expect(topId("ㅌㅅ")).toBe("open-leadership");
+    expect(topId("ㄱㅇ")).toBe("open-corporate-news");
+    expect(topId("ㅇㅇ")).toBe("toggle-language");
+    expect(topId("ㅇㅊ")).toBe("open-prediction-market");
+    expect(topId("ㄹㅇㅌ")).toBe("toggle-lite");
+    expect(topId("ㅅㄱㄴ")).toBe("open-signal-desk");
+  });
+
+  it("띄어쓰기·여러 낱말·첫가끝 자모도 같은 결과다", () => {
+    expect(topId("ㄱ ㅂ ㄱ")).toBe("toggle-lite");
+    expect(topId("ㅅㄱㄴ ㄷㅅㅋ")).toBe("open-signal-desk");
+    expect(topId("\u110c\u1112")).toBe("toggle-basemap");
+  });
+
+  it("초성 검색도 핸들러가 있는 액션 안에서만 고른다", () => {
+    const onlyLite: CommandPaletteActionId[] = ["toggle-lite"];
+    expect(topId("ㅈㅎ", onlyLite)).toBeNull();
+    expect(topId("ㄱㅂㄱ", onlyLite)).toBe("toggle-lite");
+    expect(searchCommandPaletteActions("ㅉㅉㅉ")).toEqual([]);
   });
 });
