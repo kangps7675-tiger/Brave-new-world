@@ -26,6 +26,10 @@ export const SCS_BBOX = {
   lomax: 116.0,
 } as const;
 
+/** OpenSky 응답을 12초까지 기다린다 — 그 안에 안 오면 콜드 응답은 3초 만에 warming 을 내고 갱신은 뒤에서 마저 한다 */
+export const REEFWATCH_FETCH_TIMEOUT_MS = 12_000;
+export const REEFWATCH_COLD_WAIT_MS = 3_000;
+
 /** Per-feature attribution radius (° ≈ 16.7 km) */
 export const FEATURE_BBOX_DEG = 0.15;
 export const FEATURE_ATTR_KM = 16.7;

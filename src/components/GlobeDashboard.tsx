@@ -314,6 +314,7 @@ import {
   type PirModalityStatus,
 } from "@/lib/intelContract";
 import { LIVEUAMAP_CONTROL_REGION_IDS } from "@/lib/liveuamap/types";
+import { fetchLiveuamapRegionOccupied } from "@/lib/liveuamap/frontlineClientCache";
 import { filterObservePlaceLabels } from "@/lib/cesiumObservePlaceLod";
 import { type PipelineRevealSnap } from "@/lib/flashPipelineReveal";
 import {
@@ -4032,21 +4033,10 @@ export function GlobeDashboard({
       if (typeof document !== "undefined" && document.hidden) return;
       await Promise.all(
         regions.map(async (region) => {
-          try {
-            const res = await fetch(
-              `/api/deepstate/frontlines?region=${region}&liveuaOnly=1`,
-              { cache: "no-store" },
-            );
-            if (!res.ok) return;
-            const body = (await res.json()) as {
-              occupied?: FeatureCollection;
-              source?: string;
-            };
-            if (body.source === "liveuamap" && body.occupied?.features?.length) {
-              liveuaTerritoryByRegionRef.current[region] = body.occupied.features;
-            }
-          } catch {
-            // region optional — last-good 유지
+          // 교차확인 원문 패널(loadFrontMap)과 같은 지역 요청을 나눠 쓴다 — 지역별 2회 중복 방지
+          const body = await fetchLiveuamapRegionOccupied(region);
+          if (body?.source === "liveuamap" && body.occupied?.features?.length) {
+            liveuaTerritoryByRegionRef.current[region] = body.occupied.features as FeatureCollection["features"];
           }
         }),
       );
