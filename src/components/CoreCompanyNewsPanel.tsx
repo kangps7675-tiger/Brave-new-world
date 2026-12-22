@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { IntelChipSkeletonRow, PanelSkeletonLines } from "@/components/PanelSkeletons";
+import { EquityMajorMovesPanel } from "@/components/EquityMajorMovesPanel";
+import type { NewsStreamItem } from "@/lib/news/types";
 import {
   CORE_SECTOR_ORDER,
   coreCompanyLabel,
@@ -113,6 +115,7 @@ export function CoreCompanyNewsList({
   sector,
   onSectorChange,
   onRetry,
+  movesSlot,
 }: {
   lang: LabelLanguage;
   status: CoreCompanyNewsStatus;
@@ -122,6 +125,8 @@ export function CoreCompanyNewsList({
   sector: CoreSectorFilter;
   onSectorChange: (next: CoreSectorFilter) => void;
   onRetry?: () => void;
+  /** 목록 맨 위에 끼워지는 「급등락 · 장기 변동 종목」 판(실데이터 판이 넘긴다) */
+  movesSlot?: ReactNode;
 }) {
   const { t } = useLocale();
   const en = lang === "en";
@@ -144,6 +149,7 @@ export function CoreCompanyNewsList({
       data-core-company-news-status={status}
       className="flex min-h-0 flex-1 flex-col"
     >
+      {movesSlot}
       <div className="shrink-0 border-b border-sky-300/10 px-4 py-2">
         <p className="text-meta leading-snug text-sky-100/65">{t("coreCompanyNewsHint")}</p>
       </div>
@@ -249,9 +255,14 @@ const INITIAL_STATE: PanelState = { status: "loading", items: [], fetchedAt: nul
 export function CoreCompanyNewsPanel({
   active,
   lang,
+  newsStream = [],
+  newsStreamStatus = "loading",
 }: {
   active: boolean;
   lang: LabelLanguage;
+  /** [기업] 탭이 받는 지정학 뉴스스트림 — 「동시간대 지정학 이벤트」 단서에만 쓴다 */
+  newsStream?: readonly NewsStreamItem[];
+  newsStreamStatus?: "loading" | "ready" | "failed";
 }) {
   const [state, setState] = useState<PanelState>(INITIAL_STATE);
   const [sector, setSector] = useState<CoreSectorFilter>("all");
@@ -308,6 +319,16 @@ export function CoreCompanyNewsPanel({
       sector={sector}
       onSectorChange={setSector}
       onRetry={retry}
+      movesSlot={
+        <EquityMajorMovesPanel
+          lang={lang}
+          active={active}
+          coreNews={state.items}
+          coreNewsStatus={state.status}
+          newsStream={newsStream}
+          newsStreamStatus={newsStreamStatus}
+        />
+      }
     />
   );
 }

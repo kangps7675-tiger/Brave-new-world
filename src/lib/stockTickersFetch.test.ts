@@ -12,7 +12,13 @@ vi.mock("yahoo-finance2", () => ({
   },
 }));
 
-import { fetchStockTickers, stubStockTickers } from "./stockTickersFetch";
+import {
+  EQUITY_TREND_MONTH_LOOKBACK_DAYS,
+  EQUITY_TREND_QUARTER_LOOKBACK_DAYS,
+  fetchStockTickers,
+  lookbackChangePercent,
+  stubStockTickers,
+} from "./stockTickersFetch";
 import { quoteStatusOf } from "./quoteStatus";
 
 /**
@@ -188,5 +194,64 @@ describe("Yahoo 시세 받기", () => {
     const status = quoteStatusOf(aapl);
     expect(status?.kind).toBe("closed");
     expect(status?.asOf).toBe("2026-12-18T21:00:00.000Z");
+  });
+});
+
+describe("장기 추세 — 1개월·3개월 등락(일봉 이력)", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const LAST = Date.parse("2026-12-22T00:00:00Z");
+
+  it("마지막 봉보다 30일·91일 전의 마지막 봉 종가와 견준다", () => {
+    const times = [LAST - 100 * DAY, LAST - 95 * DAY, LAST - 40 * DAY, LAST - 35 * DAY, LAST - 5 * DAY, LAST];
+    const closes = [80, 90, 100, 110, 120, 125];
+    expect(EQUITY_TREND_MONTH_LOOKBACK_DAYS).toBe(30);
+    expect(EQUITY_TREND_QUARTER_LOOKBACK_DAYS).toBe(91);
+    // 30일 전(LAST-30일) 이전 마지막 봉은 LAST-35일의 110
+    expect(lookbackChangePercent(closes, times, EQUITY_TREND_MONTH_LOOKBACK_DAYS)).toBeCloseTo(((125 - 110) / 110) * 100, 6);
+    // 91일 전 이전 마지막 봉은 LAST-95일의 90
+    expect(lookbackChangePercent(closes, times, EQUITY_TREND_QUARTER_LOOKBACK_DAYS)).toBeCloseTo(((125 - 90) / 90) * 100, 6);
+  });
+
+  it("이력이 목표 시점까지 닿지 않으면 null — 숫자를 지어내지 않는다(장기 이력 미확인)", () => {
+    const times = [LAST - 20 * DAY, LAST - 10 * DAY, LAST];
+    const closes = [100, 105, 110];
+    expect(lookbackChangePercent(closes, times, EQUITY_TREND_MONTH_LOOKBACK_DAYS)).toBeNull();
+    expect(lookbackChangePercent(closes, times, EQUITY_TREND_QUARTER_LOOKBACK_DAYS)).toBeNull();
+    // 봉이 1개뿐이거나 비어 있어도 null
+    expect(lookbackChangePercent([100], [LAST], 30)).toBeNull();
+    expect(lookbackChangePercent([], [], 30)).toBeNull();
+    // 길이가 어긋나거나 값이 깨졌으면 null
+    expect(lookbackChangePercent([100, 101], [LAST], 30)).toBeNull();
+    expect(lookbackChangePercent([0, 0, 110], [LAST - 60 * DAY, LAST - 40 * DAY, LAST], 30)).toBeNull();
+    expect(lookbackChangePercent([100, 105, 0], [LAST - 60 * DAY, LAST - 40 * DAY, LAST], 30)).toBeNull();
+  });
+
+  it("stub 시세에는 장기 추세 값을 지어내지 않고 null로 둔다", () => {
+    const items = stubStockTickers();
+    for (const symbol of ["LMT", "NVDA", "ZIM"]) {
+      const item = items.find((entry) => entry.symbol === symbol)!;
+      expect(item.change1mPercent).toBeNull();
+      expect(item.change3mPercent).toBeNull();
+    }
+  });
+
+  it("일봉 차트에서 스파크라인(최근 40일)과 1개월·3개월 추세를 함께 읽는다", async () => {
+    const bars = Array.from({ length: 120 }, (_, index) => {
+      const t = LAST - (120 - index) * DAY;
+      return { date: new Date(t), close: 100 + index };
+    });
+    chartMock.mockResolvedValue({ quotes: bars });
+    quoteMock.mockResolvedValue([
+      { symbol: "LMT", regularMarketPrice: 179, regularMarketPreviousClose: 178, marketState: "CLOSED" },
+    ]);
+    const items = await fetchStockTickers();
+    const lmt = items.find((item) => item.symbol === "LMT")!;
+    // 스파크라인은 종전처럼 최근 40일 안의 봉만 남긴다
+    expect(lmt.sparkline.length).toBeGreaterThan(20);
+    expect(lmt.sparkline.length).toBeLessThan(45);
+    expect(lmt.sparkline[lmt.sparkline.length - 1]).toBe(219);
+    // 1개월·3개월 추세는 전체 일봉 이력에서 계산한다
+    expect(typeof lmt.change1mPercent).toBe("number");
+    expect(typeof lmt.change3mPercent).toBe("number");
   });
 });

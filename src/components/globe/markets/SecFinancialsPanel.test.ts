@@ -1052,3 +1052,52 @@ describe("SecFinancialsPanelView — 최근 24~72h 동시간대 확인된 단서
     expect(html).not.toContain("javascript:");
   });
 });
+
+describe("SecFinancialsPanelView — 핵심 기업 주식 「주목 변동」 배지", () => {
+  it("일간 |1d| ≥ 4.0% 또는 장기 추세(|1m| ≥ 15% · |3m| ≥ 25%)면 배지와 1일·1개월·3개월 값을 보여 준다", () => {
+    const html = render({ equityMove: { dayPercent: 4.3, monthPercent: 16.2, quarterPercent: null } });
+    expect(html).toContain('data-sec-financials-equity-move="major"');
+    expect(html).toContain("data-equity-move-banner");
+    expect(html).toContain("data-equity-move-banner-badge");
+    expect(html).toContain("주목 변동");
+    expect(html).toContain('data-equity-move-banner-trigger="1d"');
+    expect(html).toContain('data-equity-move-banner-trigger="1m"');
+    expect(html).toContain("단기 급등락");
+    expect(html).toContain("1개월 추세");
+    expect(html).toContain("+4.3%");
+    expect(html).toContain("+16.2%");
+    // 3개월 이력은 없으므로 숫자를 지어내지 않고 「장기 이력 미확인」
+    expect(html).toContain('data-equity-move-banner-unconfirmed="3m"');
+    expect(html).toContain("장기 이력 미확인");
+    expect(html).not.toContain('data-equity-move-banner-value="3m"');
+  });
+
+  it("임계치 미만(일간 3.9% · 1개월 14.9% · 3개월 24.9%)이면 등락 배지를 조용히 숨긴다", () => {
+    const html = render({ equityMove: { dayPercent: 3.9, monthPercent: 14.9, quarterPercent: 24.9 } });
+    expect(html).toContain('data-sec-financials-equity-move="minor"');
+    expect(html).not.toContain("data-equity-move-banner");
+    expect(html).not.toContain("주목 변동");
+  });
+
+  it("등락 읽기가 없으면(비핵심 종목) 배지도 없다", () => {
+    const html = render({ equityMove: null });
+    expect(html).not.toContain("data-equity-move-banner");
+    expect(html).not.toContain("data-sec-financials-equity-move");
+  });
+
+  it("장기 추세만으로도 배지가 붙고, 넘은 임계치만 이름을 단다", () => {
+    const html = render({ equityMove: { dayPercent: 0.8, monthPercent: 2.0, quarterPercent: 26.4 } });
+    expect(html).toContain("data-equity-move-banner");
+    expect(html).toContain("3개월 추세");
+    expect(html).toContain("+26.4%");
+    expect(html).not.toContain('data-equity-move-banner-trigger="1d"');
+  });
+
+  it("배지 문구에는 매매 의견·인과 단정 표현이 없다", () => {
+    const html = render({ equityMove: { dayPercent: -4.5, monthPercent: -16.0, quarterPercent: -30.0 } });
+    const text = html.replace(/<[^>]*>/g, " ");
+    expect(text).toContain("주목 변동");
+    expect(text).not.toContain("악재 때문에");
+    expect(containsAdviceWording("주목 변동 · 단기 급등락 · 1개월 추세 · 3개월 추세")).toBe(false);
+  });
+});

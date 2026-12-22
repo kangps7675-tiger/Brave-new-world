@@ -49,6 +49,13 @@ export type StockTickerItem = {
   /** 최근 일봉 종가 — 전일대비 추세 스파크라인 */
   sparkline: number[];
   /**
+   * 1개월 전 종가 대비 % — 일봉 이력에서 계산(핵심 기업 주식 장기 추세 필터).
+   * 이력이 1개월까지 닿지 않으면 null — 숫자를 지어내지 않는다.
+   */
+  change1mPercent?: number | null;
+  /** 3개월 전 종가 대비 % — 일봉 이력에서 계산. 이력이 모자라면 null */
+  change3mPercent?: number | null;
+  /**
    * 스파크라인 점의 시각(epoch ms) — `sparkline`과 같은 순서·길이.
    * 소스가 시각을 주지 않으면 없거나 빈 배열이다. 속보 시점 핀은 이 값이 있어야만 찍는다.
    */
@@ -143,6 +150,8 @@ export const TICKER_DISPLAY_NAMES: Record<string, { ko: string; en: string }> = 
   JPM: { ko: "JP모건", en: "JPMorgan" },
   XOM: { ko: "엑슨모빌", en: "ExxonMobil" },
   CVX: { ko: "셰브론", en: "Chevron" },
+  SHEL: { ko: "셸", en: "Shell" },
+  TTE: { ko: "토탈에너지스", en: "TotalEnergies" },
   FRO: { ko: "프론트라인 (탱커)", en: "Frontline (tankers)" },
   ZIM: { ko: "짐 통합해운", en: "ZIM Integrated" },
   STNG: { ko: "스콜피오 탱커스", en: "Scorpio Tankers" },
@@ -287,6 +296,8 @@ export const STOCK_TICKER_SYMBOLS: StockTickerSymbol[] = [
   { symbol: "JPM", label: "JPMorgan" },
   { symbol: "XOM", label: "ExxonMobil" },
   { symbol: "CVX", label: "Chevron" },
+  { symbol: "SHEL", label: "Shell plc" },
+  { symbol: "TTE", label: "TotalEnergies SE" },
   { symbol: "FRO", label: "Frontline" },
   { symbol: "ZIM", label: "ZIM Integrated Shipping" },
   { symbol: "STNG", label: "Scorpio Tankers" },

@@ -38,13 +38,35 @@ describe("개별 자산 급등락 후보", () => {
 
   it("전일 대비 문턱을 넘은 개별 자산(TSMC)을 고른다", () => {
     const candidate = selectAssetFlashCandidate(
-      [ticker("TSM", -3.6, 180.5), ticker("NVDA", 1.2), ticker("KRW=X", 0.3)],
+      [ticker("TSM", -4.3, 180.5), ticker("NVDA", 1.2), ticker("KRW=X", 0.3)],
       [],
       NOW,
     );
     expect(candidate).toMatchObject({ symbol: "TSM", direction: "down", basis: "daily" });
-    expect(candidate?.changePercent).toBe(-3.6);
+    expect(candidate?.changePercent).toBe(-4.3);
     expect(candidate?.key).toBe(assetFlashShownKey("TSM", "down", NOW));
+  });
+
+  it("핵심 기업 주식 23개사는 일간 4.0% 미만이면 알리지 않는다 — 단기 등락 신호 무시", () => {
+    // TSM은 기존 묶음 문턱이 3%지만, 핵심 기업 주식은 |1d| ≥ 4.0%일 때만 발동한다
+    expect(selectAssetFlashCandidate([ticker("TSM", -3.6, 180.5)], [], NOW)).toBeNull();
+    expect(selectAssetFlashCandidate([ticker("TSM", 3.9, 180.5)], [], NOW)).toBeNull();
+    expect(selectAssetFlashCandidate([ticker("LMT", 3.8, 520)], [], NOW)).toBeNull();
+    expect(selectAssetFlashCandidate([ticker("TSM", 4.0, 180.5)], [], NOW)).toMatchObject({
+      symbol: "TSM",
+      basis: "daily",
+    });
+    expect(selectAssetFlashCandidate([ticker("LMT", -4.1, 520)], [], NOW)).toMatchObject({
+      symbol: "LMT",
+      direction: "down",
+    });
+    // 직전 관측 대비(short) 단기 변동은 핵심 기업 주식에는 쓰지 않는다
+    expect(
+      selectAssetFlashCandidate([ticker("NVDA", 0.8, 182)], [], NOW, { NVDA: 179.8 }),
+    ).toBeNull();
+    // 장기 추세만으로는 일간 알림을 울리지 않는다 — 그건 [기업] 탭 「주목 변동」 목록이 보여 준다
+    const trendOnly = { ...ticker("NVDA", 2.0, 182), change1mPercent: 18.0, change3mPercent: 34.0 };
+    expect(selectAssetFlashCandidate([trendOnly], [], NOW)).toBeNull();
   });
 
   it("원/달러는 0.8%만 넘어도 후보지만 주식 문턱을 쓰지 않는다", () => {
