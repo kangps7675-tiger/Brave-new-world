@@ -5,13 +5,21 @@ import {
   US_CARRIER_STATUS_LABELS_EN,
 } from "@/data/usCarriers";
 import { CARRIER_MARKER_ICON_SIZE } from "@/data/usCarrierDeckSilhouette";
+import { FOREIGN_CARRIER_PALETTES } from "@/data/foreignCarrierMeta";
 import { AIS_WARSHIP_POINT } from "@/lib/aisVesselClass";
 import { isLightTone } from "@/lib/basemapTone";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
+import {
+  foreignCarrierIconSize,
+  foreignCarrierIconSvg,
+  foreignCarrierGlowShadow,
+} from "@/lib/foreignCarrierIcon";
 
 export const CARRIER_MARKER_ROOT_CLASS = "carrier-marker-root";
 export const CARRIER_MARKER_DEPLOYED_CLASS = "carrier-marker-deployed";
 export const CARRIER_MARKER_HOME_CLASS = "carrier-marker-home";
+/** 미 해군 외 주요국 항모·키로프급 마커 — 라벨을 숨기고 아이콘만 둔다(호버 카드로 상세). */
+export const CARRIER_MARKER_FOREIGN_CLASS = "carrier-marker--foreign";
 
 /*
  * 같은 좌표에 겹친 항모를 세로로 늘어놓는 간격.
@@ -78,31 +86,44 @@ export function createUsCarrierBadge(
   options?: { labelOffsetY?: number; lang?: "ko" | "en" },
 ): HTMLElement {
   const en = options?.lang === "en";
-  const color = US_CARRIER_STATUS_COLORS[carrier.status];
+  const foreign = carrier.foreign;
+  const palette = foreign ? FOREIGN_CARRIER_PALETTES[foreign.country] : null;
+  const color = palette ? palette.stroke : US_CARRIER_STATUS_COLORS[carrier.status];
   const deployed = isOperationalCarrier(carrier);
   const stackOffsetY = options?.labelOffsetY ?? 0;
-  /** 같은 자리에 겹친 두 번째 항모부터는 함재기 실루엣을 반복하지 않는다 */
+  /** 같은 자리에 겹친 두 번째 항모부터는 함재기 실루엣을 반복하지 않는다(미 항모만) */
   const stacked = stackOffsetY > 0;
+  const displayName = foreign ? (en ? foreign.nameEn : foreign.nameKo) : carrier.name;
 
   const outer = document.createElement("div");
   outer.className = [
     CARRIER_MARKER_ROOT_CLASS,
-    deployed ? CARRIER_MARKER_DEPLOYED_CLASS : "",
-    !deployed && carrier.status === "home" ? CARRIER_MARKER_HOME_CLASS : "",
+    foreign ? "carrier-marker-root--foreign" : "",
+    !foreign && deployed ? CARRIER_MARKER_DEPLOYED_CLASS : "",
+    !foreign && !deployed && carrier.status === "home" ? CARRIER_MARKER_HOME_CLASS : "",
   ]
     .filter(Boolean)
     .join(" ");
   outer.dataset.stackOffsetY = String(stackOffsetY);
   outer.dataset.carrierStatus = carrier.status;
+  if (foreign) {
+    outer.dataset.carrierCountry = foreign.country;
+    outer.dataset.carrierSilhouette = foreign.silhouette;
+  }
 
   const inner = document.createElement("button");
   inner.type = "button";
-  inner.className = ["carrier-marker", deployed ? "carrier-marker--deployed" : ""]
+  inner.className = [
+    "carrier-marker",
+    foreign ? CARRIER_MARKER_FOREIGN_CLASS : deployed ? "carrier-marker--deployed" : "",
+  ]
     .filter(Boolean)
     .join(" ");
   inner.setAttribute("role", "img");
-  inner.setAttribute("aria-label", `${carrier.name} (${carrier.hull})`);
-  inner.title = `${carrier.name} · ${carrier.hull}\n${(en ? US_CARRIER_STATUS_LABELS_EN : US_CARRIER_STATUS_LABELS)[carrier.status]} · ${en ? carrier.location.replace(/^AIS 실시간/, "Live AIS") : carrier.location}`;
+  inner.setAttribute("aria-label", `${displayName} (${carrier.hull})`);
+  if (!foreign) {
+    inner.title = `${carrier.name} · ${carrier.hull}\n${(en ? US_CARRIER_STATUS_LABELS_EN : US_CARRIER_STATUS_LABELS)[carrier.status]} · ${en ? carrier.location.replace(/^AIS 실시간/, "Live AIS") : carrier.location}`;
+  }
 
   inner.style.display = "flex";
   inner.style.flexDirection = "column";
@@ -115,25 +136,36 @@ export function createUsCarrierBadge(
   inner.style.cursor = "pointer";
   inner.style.transition = "transform 0.15s ease";
   inner.style.pointerEvents = "auto";
-  if (!deployed) {
+  if (!deployed && !foreign) {
     inner.style.opacity = carrier.status === "maintenance" ? "0.55" : "0.78";
   }
 
+  const foreignIconSize = foreign
+    ? foreignCarrierIconSize(foreign.silhouette, deployed)
+    : null;
+
   const iconWrap = document.createElement("span");
   iconWrap.style.display = "block";
-  iconWrap.style.width = `${CARRIER_MARKER_ICON_SIZE.width}px`;
-  iconWrap.style.height = `${CARRIER_MARKER_ICON_SIZE.height}px`;
+  iconWrap.style.width = `${foreignIconSize?.width ?? CARRIER_MARKER_ICON_SIZE.width}px`;
+  iconWrap.style.height = `${foreignIconSize?.height ?? CARRIER_MARKER_ICON_SIZE.height}px`;
   iconWrap.style.flexShrink = "0";
   iconWrap.style.lineHeight = "0";
-  iconWrap.style.filter =
-    "drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 2.5px rgba(239,68,68,0.38))";
-  iconWrap.innerHTML = carrierDeckIconSvg(
-    deployed
-      ? { width: CARRIER_MARKER_ICON_SIZE.width + 4, height: CARRIER_MARKER_ICON_SIZE.height + 2 }
-      : CARRIER_MARKER_ICON_SIZE,
-  );
+  iconWrap.style.filter = foreign
+    ? foreignCarrierGlowShadow(foreign.country)
+    : "drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 2.5px rgba(239,68,68,0.38))";
+  iconWrap.innerHTML = foreign
+    ? foreignCarrierIconSvg({
+        silhouette: foreign.silhouette,
+        country: foreign.country,
+        size: foreignIconSize ?? undefined,
+      })
+    : carrierDeckIconSvg(
+        deployed
+          ? { width: CARRIER_MARKER_ICON_SIZE.width + 4, height: CARRIER_MARKER_ICON_SIZE.height + 2 }
+          : CARRIER_MARKER_ICON_SIZE,
+      );
 
-  const statusBadge = deployed ? document.createElement("span") : null;
+  const statusBadge = deployed && !foreign ? document.createElement("span") : null;
   if (statusBadge) {
     statusBadge.textContent = en ? "On ops" : "작전중";
     statusBadge.className = "carrier-status-badge";
@@ -173,9 +205,9 @@ export function createUsCarrierBadge(
   label.style.pointerEvents = "none";
 
   inner.append(
-    ...(stacked ? [] : [iconWrap]),
+    ...(stacked && !foreign ? [] : [iconWrap]),
     ...(statusBadge ? [statusBadge] : []),
-    label,
+    ...(foreign ? [] : [label]),
   );
 
   /*

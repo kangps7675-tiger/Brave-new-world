@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { DisputeArea, DisputeOverview, StaticPoint } from "@/data/geoTypes";
 import { US_CARRIER_STATUS_COLORS, US_CARRIER_STATUS_LABELS } from "@/data/usCarriers";
+import {
+  FOREIGN_CARRIER_CLASS_KIND_LABELS,
+  FOREIGN_CARRIER_LOCATION_BADGE,
+  FOREIGN_CARRIER_PALETTES,
+} from "@/data/foreignCarrierMeta";
 import { isFreshEvent, TIER_LABELS } from "@/data/eventTiers";
 import { useLocale } from "@/contexts/LocaleContext";
 import { getDisputeHatchStyle, isCombatHazard } from "@/lib/disputeHatch";
@@ -377,6 +382,69 @@ export function AnalysisPanel({
 
   if (selection.kind === "us-carrier") {
     const carrier = selection.item;
+    if (carrier.foreign) {
+      const foreign = carrier.foreign;
+      const en = lang === "en";
+      const palette = FOREIGN_CARRIER_PALETTES[foreign.country];
+      const classKind = FOREIGN_CARRIER_CLASS_KIND_LABELS[foreign.classKind];
+      return (
+        <div className="flex flex-col gap-4">
+          <PanelHeader
+            eyebrow={en ? palette.operatorEn : palette.operatorKo}
+            title={en ? foreign.nameEn : foreign.nameKo}
+            badge={`${carrier.hull} · ${en ? classKind.en : classKind.ko}`}
+            onClose={onClose}
+            footer={newsFooter}
+          />
+          <section
+            className="rounded-[3px] border p-4"
+            style={{
+              borderColor: `${palette.stroke}66`,
+              backgroundColor: `${palette.stroke}14`,
+            }}
+          >
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+              {en ? "Status" : "상태"}
+            </p>
+            <p className="mt-2 text-sm font-medium text-cv-text">
+              {en ? foreign.statusLabelEn : foreign.statusLabelKo}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-cv-text2">
+              {en ? foreign.locationEn : carrier.location}
+            </p>
+            <p className="mt-1 font-mono text-micro text-cv-text3">
+              {en ? FOREIGN_CARRIER_LOCATION_BADGE.en : FOREIGN_CARRIER_LOCATION_BADGE.ko}
+            </p>
+          </section>
+          <section className="grid grid-cols-2 gap-3">
+            <Metric
+              label={en ? "Class" : "함급"}
+              value={en ? foreign.classNameEn : foreign.className}
+            />
+            <Metric label={en ? "As of" : "기준 시각"} value={foreign.asOf} />
+            <Metric label="Lat" value={carrier.lat.toFixed(2)} />
+            <Metric label="Lng" value={carrier.lng.toFixed(2)} />
+          </section>
+          <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4 text-sm leading-6 text-cv-text2">
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+              {en ? "Notes" : "메모"}
+            </p>
+            <p className="mt-3">{carrier.notes}</p>
+            <p className="mt-3 text-caption leading-5">
+              <span className="text-cv-text3">{en ? "Source: " : "출처: "}</span>
+              <a
+                href={foreign.evidenceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all underline-offset-2 hover:underline"
+              >
+                {foreign.evidenceUrl}
+              </a>
+            </p>
+          </section>
+        </div>
+      );
+    }
     const statusColor = US_CARRIER_STATUS_COLORS[carrier.status];
     const operational = carrier.status === "deployed";
     return (

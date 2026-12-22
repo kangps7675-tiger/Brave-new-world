@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { CursorHoverCard } from "@/components/CursorHoverCard";
 import { LogisticsStressCard } from "@/components/LogisticsStressCard";
 import { MilitaryZoneHoverCard } from "@/components/globe/MilitaryZoneHoverCard";
+import { CarrierHoverCard } from "@/components/globe/CarrierHoverCard";
 import { buildHoverCard, type HoverCardParams } from "@/components/globe/hooks/useHoverCard";
 import { useHoverGlobeCoords, useHoverPointer } from "@/lib/hoverPointerStore";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -119,6 +120,23 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
           meta={hoverCard.meta}
           hint={hoverCard.hint}
           tone={hoverCard.tone}
+        />
+      </CursorHoverCard>
+    );
+  }
+  if (hoverCard.kind === "carrier") {
+    return (
+      <CursorHoverCard visible x={pointer.x} y={pointer.y}>
+        <CarrierHoverCard
+          title={hoverCard.title}
+          badge={hoverCard.badge}
+          rows={hoverCard.rows}
+          meta={hoverCard.meta}
+          hint={hoverCard.hint}
+          body={hoverCard.body}
+          sourceUrl={hoverCard.sourceUrl}
+          sourceLabel={labelLanguage === "en" ? "Source" : "출처"}
+          accent={hoverCard.accent}
         />
       </CursorHoverCard>
     );

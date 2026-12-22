@@ -111,6 +111,7 @@ import {
   axisHubDisplayName,
 } from "@/lib/blocCountryHover";
 import { buildSwingBlocHoverCard } from "@/lib/swingBlocCard";
+import { buildForeignCarrierHoverCard } from "@/lib/foreignCarrierCard";
 import { SWING_BLOC_MODE_LABEL, swingBlocCountryByIso } from "@/data/swingBlocs";
 
 export interface HoverCardParams {
@@ -286,6 +287,9 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
 
   const lang = labelLanguage;
   if (hoveredCarrier) {
+    // 주요국 항모·러시아 키로프급 기함 — 라벨을 숨긴 대신 호버 상세 카드로 모든 사실을 보여 준다
+    const foreignCard = buildForeignCarrierHoverCard(hoveredCarrier, lang);
+    if (foreignCard) return foreignCard;
     const operational = hoveredCarrier.status === "deployed";
     return {
       kind: "static",

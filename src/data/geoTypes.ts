@@ -442,6 +442,8 @@ export type UsCarrier = {
   /** 이 위치를 준 공개 보도 시각 (ISO) — 시드 값이면 없음 */
   asOf?: string;
   evidenceUrl?: string;
+  /** 주요국 항모·러시아 키로프급 기함이면 여기 메타가 붙는다(없으면 US Navy 항모). */
+  foreign?: import("./foreignCarrierMeta").ForeignCarrierInfo;
 };
 
 export type ConflictZoneFeature = {
