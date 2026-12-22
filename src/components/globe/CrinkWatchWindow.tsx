@@ -109,11 +109,13 @@ import {
   type DoubleLedgerSourceKind,
 } from "@/data/diplomacyDoubleLedger";
 import { PreConflictRadar } from "./PreConflictRadar";
+import { StatementVsPhysicsCard } from "./StatementVsPhysicsCard";
 import { AllianceGreyzoneStrip } from "./AllianceGreyzoneStrip";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { KalshiMarket } from "@/lib/kalshi/types";
 import { VolFuturesContrastPanel } from "./markets/VolFuturesContrastPanel";
 import { usePreConflictConvergence } from "./hooks/usePreConflictConvergence";
+import { useStatementVsPhysics } from "./hooks/useStatementVsPhysics";
 import {
   warHistoryPresetForFlashpoint,
   type MilitaryPrepositioningRow,
@@ -1757,6 +1759,16 @@ export function CrinkWatchWindow({
     now,
   });
 
+  // 「발표 vs 물리」 어긋남 대조 + 평시 30일 대비 배수 — 같은 창을 열 때만 무료 라우트에서 모은다
+  const {
+    board: statementVsPhysicsBoard,
+    loading: statementVsPhysicsLoading,
+  } = useStatementVsPhysics({
+    enabled: open,
+    radar: preConflictRadar,
+    now,
+  });
+
   const openPrepositioningWarHistory = (row: MilitaryPrepositioningRow) => {
     const preset = warHistoryPresetForFlashpoint(row, en ? "en" : "ko");
     setWarHistoryPreset({ ...preset, key: `${row.id}:${Date.now()}` });
@@ -2196,6 +2208,15 @@ export function CrinkWatchWindow({
             loading={preConflictLoading}
             onFlyTo={onFlyTo}
             onOpenWarHistory={openPrepositioningWarHistory}
+          />
+        </div>
+        {/* 발표 vs 물리 어긋남 대조 + 평시 30일 대비 배수 — 화약고 레이더 바로 아래 */}
+        <div className="mb-3" data-crink-stmt-physics>
+          <StatementVsPhysicsCard
+            board={statementVsPhysicsBoard}
+            lang={lang}
+            loading={statementVsPhysicsLoading || preConflictLoading}
+            onFlyTo={onFlyTo}
           />
         </div>
         {/* 옵션 변동성 ↔ 선물 괴리 · 물리 신호 동반 대조 — 화약고 레이더 바로 아래 */}
