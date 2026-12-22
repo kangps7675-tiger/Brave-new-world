@@ -169,6 +169,8 @@ import { ConditionalAlertsWatcher } from "@/components/globe/ConditionalAlertsWa
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
+import { CarrierOsintModal } from "@/components/globe/CarrierOsintModal";
+import { CarrierRangeChip } from "@/components/globe/CarrierRangeChip";
 import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
 import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink";
@@ -7958,6 +7960,9 @@ export function GlobeDashboard({
           {...mapGlobeProps}
         />
 
+        {/* 작전반경 / 사거리 오버레이 범례 칩 — 반경 원이 지도에 떠 있는 동안 항상 함께 보인다 */}
+        <CarrierRangeChip lang={labelLanguage} />
+
         {/*
           첫 3초 핵심 선행 신호 히어로 — 지구본 위 가운데, 상단 검색 줄 바로 아래.
           왼쪽 독과 오른쪽 기둥(도크·수신함) 사이의 빈 자리에만 앉도록 좌우 여백을 비워 둔다.
@@ -8624,6 +8629,7 @@ export function GlobeDashboard({
       />
         <HoverCardLayer
           blocked={showLeftPanel || Boolean(selected) || isCompactUi}
+          onCarrierHoverEnd={() => setHoveredCarrier(null)}
           showLayerHoverInfo={showLayerHoverInfo}
           hoveredChokepointStress={hoveredChokepointStress}
           showLogisticsStress={showLogisticsStress}
@@ -9345,6 +9351,8 @@ export function GlobeDashboard({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
+      {/* 함선 심층 OSINT 카니우 보고서 — 마커·호버 카드·AnalysisPanel의 CTA가 여는 양피지 시트 */}
+      <CarrierOsintModal lang={labelLanguage} />
       {/* 긴급공시·무기수출(8-K·DSCA) 양피지 A4 원문 창 — 패널 줄·시안 배너가 같이 연다 */}
       <FilingA4Host lang={labelLanguage} />
       {/* 공식 1차 원문·군사 하드 급보 A4 자동 팝업 — 데스크톱 지구본 화면 전용, 모바일에서는 절대 그리지 않는다 */}

@@ -67,7 +67,16 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import {
+  carrierRangeFeatureCollection,
+  type CarrierRangeOverlay,
+} from "@/lib/carrierOsint";
+import {
+  getCarrierRangeOverlay,
+  subscribeCarrierRangeOverlay,
+} from "@/lib/carrierRangeStore";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
 import { isHoverablePolygonFeature } from "@/lib/globeHoverTargets";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
@@ -857,6 +866,16 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       : INTEL_VECTOR_STYLE_URL;
   const basemapMode = parseBasemapMode(props.basemapMode ?? DEFAULT_BASEMAP_MODE);
   const ultraLite = Boolean(props.ultraLite);
+  /** 함선 작전반경 / 사거리 오버레이 — 단일 활성, 기본 꺼짐. 64각 polygon 하나라 저사양에서도 가볍다. */
+  const carrierRangeActive = useSyncExternalStore<CarrierRangeOverlay | null>(
+    subscribeCarrierRangeOverlay,
+    getCarrierRangeOverlay,
+    () => null,
+  );
+  const carrierRangeFc = useMemo(
+    () => (carrierRangeActive ? carrierRangeFeatureCollection(carrierRangeActive) : null),
+    [carrierRangeActive],
+  );
   const showCityLabels = Boolean(props.showCityLabels);
   const showClouds = Boolean(props.showClouds);
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
@@ -5779,6 +5798,34 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="line"
               filter={["==", ["get", "part"], "flown"]}
               paint={{ "line-color": "#fbbf24", "line-width": 2.4, "line-opacity": 0.95 }}
+            />
+          </Source>
+        ) : null}
+
+        {carrierRangeFc ? (
+          <Source
+            id="carrier-range-source"
+            type="geojson"
+            data={carrierRangeFc as unknown as GeoJSON.FeatureCollection}
+          >
+            <Layer
+              id="carrier-range-fill"
+              type="fill"
+              filter={["==", ["get", "part"], "fill"]}
+              paint={{
+                "fill-color": ["get", "color"],
+                "fill-opacity": 0.1,
+              }}
+            />
+            <Layer
+              id="carrier-range-line"
+              type="line"
+              filter={["==", ["get", "part"], "line"]}
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": 1.8,
+                "line-opacity": 0.85,
+              }}
             />
           </Source>
         ) : null}

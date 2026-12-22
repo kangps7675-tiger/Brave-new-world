@@ -15,6 +15,9 @@ export type CarrierHoverCardProps = {
   sourceLabel?: string;
   /** 국가 테두리 색 — FOREIGN_CARRIER_PALETTES.stroke */
   accent?: string;
+  /** [심층 OSINT 보고서 ↗] CTA — 있으면 카드 아래에 버튼을 붙인다 */
+  onOpenDossier?: () => void;
+  ctaLabel?: string;
 };
 
 /**
@@ -34,10 +37,12 @@ export function CarrierHoverCard({
   sourceUrl,
   sourceLabel = "출처",
   accent = "#64748b",
+  onOpenDossier,
+  ctaLabel,
 }: CarrierHoverCardProps) {
   return (
     <div
-      className="pointer-events-none absolute z-[200] w-[min(88vw,344px)] rounded-[3px] border bg-cv-bg px-3 py-2 text-xs shadow-xl"
+      className={`${onOpenDossier ? "pointer-events-auto relative" : "pointer-events-none absolute"} z-[200] w-[min(88vw,344px)] rounded-[3px] border bg-cv-bg px-3 py-2 text-xs shadow-xl`}
       style={{ borderColor: `${accent}99` }}
     >
       {badge ? (
@@ -64,6 +69,18 @@ export function CarrierHoverCard({
         <p className="mt-1 break-all text-micro leading-4 text-cv-text3">
           {sourceLabel}: <span className="text-cv-text2">{sourceUrl}</span>
         </p>
+      ) : null}
+      {onOpenDossier ? (
+        <button
+          type="button"
+          onClick={onOpenDossier}
+          data-carrier-osint-cta="hover-card"
+          className="pointer-events-auto mt-1.5 flex w-full items-center justify-between gap-2 rounded-[2px] border px-2 py-1.5 text-left font-mono text-micro font-bold uppercase leading-tight tracking-[0.05em] text-cv-text transition"
+          style={{ borderColor: `${accent}cc`, background: `${accent}26` }}
+        >
+          <span>{ctaLabel ?? "심층 OSINT 보고서 ↗"}</span>
+          <span aria-hidden>→</span>
+        </button>
       ) : null}
     </div>
   );
