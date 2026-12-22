@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { emitOfficialRecordTelegraphSound } from "@/components/SoundEffectsBridge";
 import { zc } from "@/lib/uiStack";
@@ -9,7 +9,7 @@ import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { BisExportControlBadge } from "@/components/globe/BisExportControlBadge";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import { useOfficialFulltext } from "@/hooks/useOfficialFulltext";
-import { A4_FACT_LABEL_EN, A4_FACT_LABEL_KO, buildA4FactBlock } from "@/lib/officialRecordA4Fact";
+import { buildA4FactBlock, type A4FactBlock as A4FactBlockData } from "@/lib/officialRecordA4Fact";
 import { isMostlyEnglish } from "@/lib/koreanTranslate";
 import { recordA4Open } from "@/lib/betaFunnel";
 import { splitTranslationChunks } from "@/lib/translationChunks";
@@ -187,6 +187,70 @@ function utcStamp(iso: string): string {
 // 긴 글을 번역 글자 상한 안의 문장 덩어리로 나누는 규칙은 싱크탱크 리더와 함께 쓴다(src/lib/translationChunks.ts)
 export { splitTranslationChunks } from "@/lib/translationChunks";
 
+export type A4FactOpenAction = "toggle" | "record-changed";
+
+/** 3줄 팩트 접힘 상태 전이 — 버튼을 누르면 뒤집고, 다른 문서로 바뀌면 다시 접는다 */
+export function a4FactOpenReducer(open: boolean, action: A4FactOpenAction): boolean {
+  if (action === "record-changed") return false;
+  return !open;
+}
+
+export const A4_FACT_LINES_ID = "a4-fact-lines";
+
+export type A4FactBlockProps = {
+  en: boolean;
+  fact: A4FactBlockData;
+  open: boolean;
+  onToggle: () => void;
+};
+
+/**
+ * A4 전보 상단 3줄 팩트 — 기본은 얇은 한 줄 버튼만 두고, 누를 때만 세 줄을 펼친다.
+ * 접힌 상태에서는 원문 본문 스크롤 영역이 처음부터 넓게 보인다.
+ */
+export function A4FactBlock({ en, fact, open, onToggle }: A4FactBlockProps) {
+  const label = en
+    ? open
+      ? "\u26A1 Hide 3-line facts"
+      : "\u26A1 Show 3-line facts"
+    : open
+      ? "\u26A1 3줄 팩트 접기"
+      : "\u26A1 3줄 팩트 보기";
+  return (
+    <section
+      className="shrink-0 border-b-2 px-4 py-1 font-mono sm:px-6"
+      style={{ borderColor: INK, background: WELL }}
+      data-a4-fact-block
+      data-a4-fact-open={open ? "true" : "false"}
+      aria-label={en ? "3-line facts" : "3줄 팩트"}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={A4_FACT_LINES_ID}
+        data-a4-fact-toggle
+        className="flex w-full items-center justify-between gap-2 text-left text-micro font-bold uppercase leading-tight tracking-[0.14em]"
+        style={{ color: STAMP_RED }}
+      >
+        {label}
+      </button>
+      {open ? (
+        <ol
+          id={A4_FACT_LINES_ID}
+          className="mt-0.5 space-y-0.5 text-micro leading-snug"
+          style={{ color: INK }}
+          data-a4-fact-lines
+        >
+          <li data-a4-fact-line="1">{fact.line1}</li>
+          <li data-a4-fact-line="2">{fact.line2}</li>
+          <li data-a4-fact-line="3">{fact.line3}</li>
+        </ol>
+      ) : null}
+    </section>
+  );
+}
+
 /**
  * A4 공식 원문 창 — 화면 가운데에 세로 A4 비율의 종이를 띄운다.
  *
@@ -229,6 +293,12 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
 
   const safeIndex = open ? Math.min(Math.max(0, index), records.length - 1) : 0;
   const record = open ? records[safeIndex]! : null;
+  // 3줄 팩트는 기본 접힘 — 버튼을 누를 때만 펼치고, 다른 문서로 바뀌면 다시 접는다.
+  const [factOpen, dispatchFactOpen] = useReducer(a4FactOpenReducer, false);
+  const factRecordKey = record ? `${record.id}\u0000${record.sourceUrl}` : "";
+  useEffect(() => {
+    dispatchFactOpen("record-changed");
+  }, [factRecordKey]);
   // 한국어 모드에서는 제목·요약·발췌를 자동 번역해 먼저 보여 주고, 「원문 보기」로 영어 원문을 그대로 볼 수 있다.
   // 번역은 기존 `/api/translate-text`(D1 캐시·하루 상한)를 타는 `useLocalizedTextMap`으로 부른다.
   const [showOriginal, setShowOriginal] = useState(false);
@@ -523,22 +593,13 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
           </dl>
         </div>
 
-        {/* 3줄 팩트 — 원문 위에 고정해 두는 요약. 원문 값만 쓰고 없는 수치는 지어내지 않는다 */}
-        <section
-          className="shrink-0 border-b-2 px-4 py-1.5 font-mono sm:px-6"
-          style={{ borderColor: INK, background: WELL }}
-          data-a4-fact-block
-          aria-label={en ? "3-line facts" : "3줄 팩트"}
-        >
-          <p className="text-micro font-bold uppercase leading-tight tracking-[0.14em]" style={{ color: STAMP_RED }}>
-            {en ? A4_FACT_LABEL_EN : A4_FACT_LABEL_KO}
-          </p>
-          <ol className="mt-0.5 space-y-0.5 text-micro leading-snug" style={{ color: INK }}>
-            <li data-a4-fact-line="1">{fact.line1}</li>
-            <li data-a4-fact-line="2">{fact.line2}</li>
-            <li data-a4-fact-line="3">{fact.line3}</li>
-          </ol>
-        </section>
+        {/* 3줄 팩트 — 기본 접힘. 버튼을 누를 때만 원문 값 세 줄을 펼친다 */}
+        <A4FactBlock
+          en={en}
+          fact={fact}
+          open={factOpen}
+          onToggle={() => dispatchFactOpen("toggle")}
+        />
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-4">
           <p className="select-none overflow-hidden whitespace-nowrap font-mono text-micro leading-none" style={{ color: RULE }} aria-hidden>

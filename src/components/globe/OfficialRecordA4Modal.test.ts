@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OfficialRecordA4Modal, resolveAgencyDirectBadge, resolveDirectAgencyKind, safeHttpUrl, splitTranslationChunks } from "./OfficialRecordA4Modal";
+import { A4FactBlock, OfficialRecordA4Modal, a4FactOpenReducer, resolveAgencyDirectBadge, resolveDirectAgencyKind, safeHttpUrl, splitTranslationChunks } from "./OfficialRecordA4Modal";
+import { buildA4FactBlock } from "@/lib/officialRecordA4Fact";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
 function record(over: Partial<OfficialRecord> = {}): OfficialRecord {
@@ -480,11 +481,47 @@ describe("A4 군사 하드 급보 — 같은 A4 틀 안의 군사 보고서 머�
   });
 });
 
-describe("A4 상단 3줄 팩트 고정 블록과 원문 전문", () => {
-  it("한국어 화면에 [⚡ 3줄 팩트] 세 줄과 전문 불러오는 중 표시를 찍는다", () => {
+describe("A4 상단 3줄 팩트 접힘 토글 블록과 원문 전문", () => {
+  function renderFactBlock(en: boolean, rec: OfficialRecord, open: boolean): string {
+    const fact = buildA4FactBlock(rec, { en, title: rec.title });
+    return renderToStaticMarkup(createElement(A4FactBlock, { en, fact, open, onToggle: () => {} }));
+  }
+
+  it("한국어 화면은 3줄 팩트를 기본 접힘으로 두고 한 줄 버튼만 찍는다", () => {
     const html = render(false, [record()]);
     expect(html).toContain("data-a4-fact-block");
-    expect(html).toContain("[⚡ 3줄 팩트]");
+    expect(html).toContain("data-a4-fact-toggle");
+    expect(html).toContain('data-a4-fact-open="false"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="a4-fact-lines"');
+    expect(html).toContain("⚡ 3줄 팩트 보기");
+    expect(html).not.toContain("⚡ 3줄 팩트 접기");
+    // 접힌 상태에서는 세 줄과 본문을 그리지 않는다
+    expect(html).not.toContain("data-a4-fact-lines");
+    expect(html).not.toContain('data-a4-fact-line="1"');
+    expect(html).not.toContain('data-a4-fact-line="2"');
+    expect(html).not.toContain('data-a4-fact-line="3"');
+    expect(html).not.toContain("무슨 일:");
+    // 원문 페이지의 전문을 아직 받기 전이다
+    expect(html).toContain('data-a4-fulltext-status="loading"');
+    expect(html).toContain("원문 페이지에서 전문 불러오는 중…");
+  });
+
+  it("영어 화면은 3줄 팩트를 기본 접힘으로 두고 영문 버튼만 찍는다", () => {
+    const html = render(true, [record()]);
+    expect(html).toContain("⚡ Show 3-line facts");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("data-a4-fact-line");
+    expect(html).not.toMatch(/[\uac00-\ud7a3]/);
+    expect(html).toContain("Loading full text from the official page…");
+  });
+
+  it("펼치면 [접기] 버튼과 세 줄을 찍는다 — 원문 값만 쓰고 없는 수치는 밝힌다", () => {
+    const html = renderFactBlock(false, record(), true);
+    expect(html).toContain('data-a4-fact-open="true"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain("⚡ 3줄 팩트 접기");
+    expect(html).toContain('id="a4-fact-lines"');
     expect(html).toContain('data-a4-fact-line="1"');
     expect(html).toContain('data-a4-fact-line="2"');
     expect(html).toContain('data-a4-fact-line="3"');
@@ -496,41 +533,71 @@ describe("A4 상단 3줄 팩트 고정 블록과 원문 전문", () => {
     // 3줄: 단일 공식 출처·독립 교차확인 없음·투자 권유 금지
     expect(html).toContain("미확인/주의: 단일 공식 출처 · 독립 교차확인 없음");
     expect(html).toContain("매수·매도 의견 아님");
-    // 원문 페이지의 전문을 아직 받기 전이다
-    expect(html).toContain('data-a4-fulltext-status="loading"');
-    expect(html).toContain("원문 페이지에서 전문 불러오는 중…");
   });
 
   it("원문에 적힌 금액·개수는 1줄에 그대로 싣는다", () => {
-    const html = render(false, [
+    const html = renderFactBlock(
+      false,
       record({
         title: "BIS Entity List addition",
         summary: "The rule covers 12 entities and a $250 million penalty cap.",
         excerpt: "",
       }),
-    ]);
+      true,
+    );
     expect(html).toContain("핵심 수치: 12 entities / $250 million");
   });
 
   it("실제 매칭된 티커·예측시장은 2줄에 적고, 당사자 발표는 교차확인 대기로 찍는다", () => {
-    const tickers = render(false, [record({ tickers: ["LMT", "RTX"] })]);
+    const tickers = renderFactBlock(false, record({ tickers: ["LMT", "RTX"] }), true);
     expect(tickers).toContain("연관 자산·예측시장: LMT, RTX (원문에 적힌 티커)");
     expect(tickers).not.toContain("연관 시장: 미연결");
 
-    const party = render(false, [
+    const party = renderFactBlock(
+      false,
       record({ hardFlash: { kind: "military-hard", partyStatement: true, hits: ["strike"] } }),
-    ]);
+      true,
+    );
     expect(party).toContain("미확인/주의: 당사자 발표 · 독립 교차확인 대기 · 매수·매도 의견 아님");
   });
 
-  it("영어 화면에는 [⚡ 3-LINE FACTS]를 영문만으로 찍는다", () => {
-    const html = render(true, [record({ tickers: ["NOC"] })]);
-    expect(html).toContain("[⚡ 3-LINE FACTS]");
+  it("영어 화면을 펼치면 영문 [Hide] 버튼과 영문 세 줄만 찍는다", () => {
+    const html = renderFactBlock(true, record({ tickers: ["NOC"] }), true);
+    expect(html).toContain("⚡ Hide 3-line facts");
+    expect(html).toContain('aria-expanded="true"');
     expect(html).toContain("WHAT: 2026-12-17 · U.S. Treasury OFAC · Venezuela-related Designation Removal");
     expect(html).toContain("RELATED ASSET / MARKET: NOC (tickers in source text)");
     expect(html).toContain("not investment advice");
-    expect(html).toContain("Loading full text from the official page…");
     expect(html).not.toMatch(/[\uac00-\ud7a3]/);
+  });
+
+  it("토글 클릭은 펼침·접힘을 오가고 문서가 바뀌면 다시 접힌다", () => {
+    let open = false;
+    open = a4FactOpenReducer(open, "toggle");
+    expect(open).toBe(true);
+    open = a4FactOpenReducer(open, "toggle");
+    expect(open).toBe(false);
+    open = a4FactOpenReducer(open, "toggle");
+    expect(open).toBe(true);
+    open = a4FactOpenReducer(open, "record-changed");
+    expect(open).toBe(false);
+
+    // 모달은 초기 접힘으로 두고, 토글 클릭과 문서(id·원문 주소) 변경에 이 전이를 연결한다
+    const src = readFileSync(new URL("./OfficialRecordA4Modal.tsx", import.meta.url), "utf8");
+    expect(src).toContain("useReducer(a4FactOpenReducer, false)");
+    expect(src).toContain("dispatchFactOpen(\"toggle\")");
+    expect(src).toContain("dispatchFactOpen(\"record-changed\")");
+    expect(src).toContain("`${record.id}\\u0000${record.sourceUrl}`");
+    expect(src).toContain("<A4FactBlock");
+  });
+
+  it("문서가 여러 건이어도 각 문서의 3줄 팩트는 기본 접힘이다", () => {
+    const html = render(false, [
+      record(),
+      record({ id: "fr:2026-25813", docNumber: "2026-25813", source: "Federal Register", sourceUrl: "https://www.federalregister.gov/d/2026-25813" }),
+    ]);
+    expect(html).toContain("⚡ 3줄 팩트 보기");
+    expect(html).not.toContain("data-a4-fact-line");
   });
 
   it("PDF 원문 주소는 전문을 받으러 가지 않고 기존 발췌를 그대로 둔다", () => {
