@@ -151,6 +151,12 @@ export function activateFlashBanner(
     dismissFlashBanner(alert.id);
     return;
   }
+  // 전선 수렴 경보 — 지구본을 그 화약고로 옮기고 배너만 내린다(사건 파일은 없다).
+  if (alert.theaterConvergence) {
+    if (alert.lat != null && alert.lng != null) handlers.onFlyTo?.(alert.lat, alert.lng);
+    dismissFlashBanner(alert.id);
+    return;
+  }
   // 물리 신호 — 지구본을 그 자리로 옮기고, 구조적으로 연결된 참고 자산이 있으면
   // 시장 보드의 자산 상세 카드(차트·선행신호·시차 레이더)까지 바로 연다.
   if (alert.physicalAnomaly) {
@@ -315,7 +321,7 @@ export function FlashAlertOverlay({
   /** 속보 배너의 영향 자산 칩이 읽을 시세 — 배너가 설 때만 한 번 받는다(캐시된 응답을 나눠 쓴다) */
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
   useEffect(() => {
-    if (!banner || banner.macro || banner.category === "filing" || banner.retroactive) return undefined;
+    if (!banner || banner.macro || banner.category === "filing" || banner.retroactive || banner.theaterConvergence) return undefined;
     let cancelled = false;
     loadStockTickers()
       .then((snapshot) => {
@@ -343,7 +349,7 @@ export function FlashAlertOverlay({
     if (banner.physicalAnomaly) {
       return buildBreakingMarketChipsForSymbols(banner.physicalAnomaly.relatedAssets, tickers ?? [], 4);
     }
-    if (banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive || banner.marketSession) return [];
+    if (banner.macro || banner.marketSurge || banner.category === "filing" || banner.retroactive || banner.marketSession || banner.theaterConvergence) return [];
     const text = [banner.title, banner.text].filter(Boolean).join("\n");
     // 금색 국책투자 배너 — 동일 산업군 참고 상장사 칩에 시세를 붙인다(투자 권유 아님)
     if (flashTone(banner) === "gold") {
@@ -529,13 +535,15 @@ export function BreakingFlashBanner({
   const surge = alert.marketSurge ?? null;
   /** 물리 신호 — 연한 주황(orange-300) 배너, 문구는 «원인 미확인 · 물리 신호 급증» */
   const physical = alert.physicalAnomaly ?? null;
+  /** 전선 수렴 경보 — 3개 이상 독립 축 동시 활성. 관측 사실과 축 이름만 적는다 */
+  const convergence = alert.theaterConvergence ?? null;
   /** 글로벌 증시 장 시작·장 마감 — 황금색(gold) 테두리·배지·글로우, 누를 것이 없다 */
   const session = alert.marketSession ?? null;
   const surgeHasOverlay = surge ? assetHasOverlayChart(surge.symbol) : false;
   const assetInsight = surge ? buildAssetFlashInsight(surge, en ? "en" : "ko") : null;
   /** 보통 속보는 좌표가 없어도 누르면 양피지 사건 파일이 열린다 */
   const ruleAlert = alert.category === "rule";
-  const opensDossier = !surge && !macro && !physical && !session && alert.kind !== "market_surge" && !ruleAlert; 
+  const opensDossier = !surge && !macro && !physical && !convergence && !session && alert.kind !== "market_surge" && !ruleAlert; 
   /** 국책·전략 인프라 투자 — 금색 테두리·배지·금색 글씨, 누르면 그 자리로 */
   const gold = !surge && !macro && !session && flashTone(alert) === "gold";
   /** 금색 국책투자 배너의 동일 산업군 참고 상장사·대표 거점 */
@@ -544,7 +552,7 @@ export function BreakingFlashBanner({
   const filing = alert.category === "filing";
   /** 회색지대 드론·영공 침범 / 동맹 조약·NATO 4·5조·공식 완화 — 전용 배지와 강조 칩 */
   const allianceGrey: AllianceGreyzoneSignal | null =
-    !retro && !surge && !macro && !physical && !filing && alert.kind === "breaking" && alert.category !== "rule"
+    !retro && !surge && !macro && !physical && !convergence && !filing && alert.kind === "breaking" && alert.category !== "rule"
       ? detectAllianceGreyzoneSignal({
           title: alert.title,
           titleKo: alert.title,
@@ -581,7 +589,7 @@ export function BreakingFlashBanner({
         : "rgba(239,68,68,0.12)"
       : "rgba(34,211,238,0.12)"
     : "rgba(239,68,68,0.12)";
-  const clickable = hasCoords || macro != null || surge != null || physical != null || opensDossier || filing || ruleAlert;
+  const clickable = hasCoords || macro != null || surge != null || physical != null || convergence != null || opensDossier || filing || ruleAlert;
   const coords = hasCoords ? coordLabel(alert.lat as number, alert.lng as number) : null;
   /** «왜 맨 위로 튀었나» — 해협·자산·예측시장 신호가 걸리면 맥락 한 줄, 없으면 분류 · 발행처 */
   const reason = buildFlashReasonLine(alert, { lang: en ? "en" : "ko", chips });
@@ -591,7 +599,7 @@ export function BreakingFlashBanner({
    * 추측·논평·부인은 판별기가 먼저 거른다. 참고 심볼은 투자 권유 아님 문구와 함께만 붙인다.
    */
   const traderTrigger =
-    alert.kind === "breaking" && !surge && !macro && !physical && !retro && alert.category !== "rule"
+    alert.kind === "breaking" && !surge && !macro && !physical && !convergence && !retro && alert.category !== "rule"
       ? classifyTraderTriggerForAlert({ title: alert.title, text: alert.text })
       : null;
   /** 매크로 배너 한 줄 — 임박(D-0·D-1)인지, 연결된 시장의 급변인지 */
@@ -622,6 +630,10 @@ export function BreakingFlashBanner({
       ? en
         ? "Open my rules →"
         : "내 조건 경보 열기 →"
+      : convergence
+    ? en
+      ? "Show on globe →"
+      : "지구본에서 보기 →"
       : physical
     ? physical.relatedAssets.length > 0
       ? en
@@ -653,6 +665,10 @@ export function BreakingFlashBanner({
       ? en
         ? "Open the cross-condition alerts panel"
         : "교차 조건 경보 칸 열기"
+      : convergence
+    ? en
+      ? "Show the zone on the globe"
+      : "지구본에서 이 권역 보기"
       : physical
     ? physical.relatedAssets.length > 0
       ? en
@@ -865,7 +881,39 @@ export function BreakingFlashBanner({
     </span>
   ) : null;
 
-  const body = physical ? (
+  const convergenceBody = convergence ? (
+    <span className="mt-0.5 block" data-flash-convergence data-flash-convergence-tier={convergence.tier}>
+      <span className="block font-sans text-body font-bold leading-[1.3] text-cv-text" data-flash-convergence-title>
+        {en ? convergence.titleEn : convergence.titleKo}
+      </span>
+      <span className="mt-1 flex flex-wrap items-center gap-1" data-flash-convergence-axes>
+        {(en ? convergence.axisLabelsEn : convergence.axisLabelsKo).map((label, i) => (
+          <span
+            key={`${label}:${i}`}
+            className="rounded-[2px] border border-cv-termLine bg-cv-layer2 px-1 font-mono text-micro font-bold leading-[1.5] text-cv-amberText"
+            data-flash-convergence-axis
+          >
+            {label}
+          </span>
+        ))}
+        <span className="ml-1 font-mono text-micro text-cv-termMuted">
+          {en ? `${convergence.axisCount} independent axes` : `독립 축 ${convergence.axisCount}개`}
+        </span>
+      </span>
+      {convergence.factKo || convergence.factEn ? (
+        <span className="mt-1 block font-sans text-micro leading-snug text-cv-text2" data-flash-convergence-fact>
+          {en ? convergence.factEn : convergence.factKo}
+        </span>
+      ) : null}
+      <span className="mt-1 block font-mono text-micro leading-snug text-cv-termMuted" data-flash-convergence-caveat>
+        {en ? "Observed facts and axis names only" : "관측 사실과 축 이름만 표시"}
+      </span>
+    </span>
+  ) : null;
+
+  const body = convergence ? (
+    convergenceBody
+  ) : physical ? (
     physicalBody
   ) : session ? (
     sessionBody
@@ -1079,9 +1127,14 @@ export function BreakingFlashBanner({
       ref={paperRef}
       role="alert"
       data-breaking-flash-banner
+      data-flash-convergence-tier={convergence ? convergence.tier : undefined}
       className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
         physical
           ? "rounded-[2px] border border-orange-300/70 border-l-4 border-l-[#fb923c] bg-cv-termBg/95 shadow-[0_0_28px_rgba(253,186,116,0.30),0_12px_32px_rgba(0,0,0,0.55)]"
+          : convergence
+          ? convergence.tier === "critical"
+            ? "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+            : "rounded-[2px] border border-amber-400/60 border-l-4 border-l-[#f59e0b] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
           : retro
           ? "rounded-[2px] border border-teal-400/55 border-l-4 border-l-[#2dd4bf] bg-cv-termBg/95 shadow-[0_0_28px_rgba(45,212,191,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
           : filing
@@ -1109,6 +1162,10 @@ export function BreakingFlashBanner({
         className={`flex shrink-0 items-center gap-1 self-start px-2 py-1 font-mono text-meta font-extrabold uppercase leading-none tracking-[0.12em] ${
           physical
             ? "rounded-[2px] border border-orange-300/70 bg-[#fdba74] text-[#1f1206]"
+            : convergence
+            ? convergence.tier === "critical"
+              ? "rounded-[2px] border border-red-400/70 bg-[#ef4444] text-[#1a0606]"
+              : "rounded-[2px] border border-amber-400/70 bg-amber-400/15 text-amber-300"
             : retro
             ? "rounded-[2px] border border-teal-400/60 bg-teal-400/10 text-teal-300"
             : filing
@@ -1124,12 +1181,20 @@ export function BreakingFlashBanner({
                   : "bg-cv-danger text-cv-bg"
         }`}
         data-breaking-flash-badge
-        data-flash-badge-tone={retro ? "followup" : physical ? "physical" : gold || session ? "gold" : undefined}
+        data-flash-badge-tone={retro ? "followup" : physical ? "physical" : convergence ? "convergence" : gold || session ? "gold" : undefined}
         data-flash-market-session={session ? `${session.market}:${session.event}` : undefined}
       >
         <LineIcon name={retro ? "clock" : session ? "clock" : gold ? "trend" : "bolt"} size={14} />
         {retro
           ? RETRO_COPY.badge[en ? "en" : "ko"]
+          : convergence
+          ? en
+            ? convergence.tier === "critical"
+              ? "CONVERGENCE · HIGH"
+              : "CONVERGENCE"
+            : convergence.tier === "critical"
+              ? "수렴 경보 · 고강도"
+              : "수렴 경보"
           : physical
           ? en
             ? "PHYSICAL SIGNAL"

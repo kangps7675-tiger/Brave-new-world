@@ -82,7 +82,9 @@ export type FlashNewsCategory =
   /** 교차 조건 경보 — 사용자가 세운 규칙이 맞선 순간(속보가 아니라 «내 조건») */
   | "rule"
   /** 글로벌 탄도미사일 · ICBM 발사 — 공식 국방부·군 발표 또는 Tier 1 교차확인만 붙인다 */
-  | "ballistic_icbm";
+  | "ballistic_icbm"
+  /** 전선 수렴 경보 — 같은 권역에서 3개 이상 독립 축이 동시에 활성일 때 */
+  | "convergence";
 
 /**
  * 분류별 «무슨 속보인가» — 배지 옆 한 줄에 그대로 붙는다.
@@ -102,6 +104,7 @@ export const FLASH_NEWS_REASON: Record<FlashNewsCategory, { ko: string; en: stri
   filing: { ko: "긴급공시·무기수출", en: "Corporate Filings · Arms Sales" },
   rule: { ko: "교차 조건 경보", en: "Cross-condition alert" },
   ballistic_icbm: { ko: "탄도미사일·ICBM 발사", en: "Ballistic missile / ICBM launch" },
+  convergence: { ko: "전선 수렴 경보", en: "Theater convergence alert" },
 };
 
 /**
@@ -208,6 +211,29 @@ export type PhysicalAnomalyFlashInfo = {
   baseline?: SignalBaseline | null;
 };
 
+/**
+ * 전선 수렴 경보 등급 — 3개 독립 축이면 elevated, 4개 이상이면 critical.
+ */
+export type TheaterConvergenceTier = "elevated" | "critical";
+
+/**
+ * 전선 수렴 Flash 정보 — 같은 권역(화약고)에서 3개 이상 독립 축의 관측 신호가 동시에 활성일 때.
+ * 예측 점수·전망·매매 의견을 쓰지 않고, 활성 축 이름과 실측 근거만 적는다.
+ */
+export type TheaterConvergenceFlashInfo = {
+  flashpointId: string;
+  flashpointNameKo: string;
+  flashpointNameEn: string;
+  tier: TheaterConvergenceTier;
+  axisCount: number;
+  axisLabelsKo: readonly string[];
+  axisLabelsEn: readonly string[];
+  titleKo: string;
+  titleEn: string;
+  factKo: string;
+  factEn: string;
+};
+
 export function flashTone(alert: {
   kind: FlashAlertKind;
   macro?: unknown;
@@ -215,9 +241,12 @@ export function flashTone(alert: {
   retroactive?: FlashRetroFollowup | null;
   physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
   marketSession?: MarketSessionFlashInfo | null;
+  theaterConvergence?: TheaterConvergenceFlashInfo | null;
 }): FlashTone {
   if (alert.retroactive) return "followup";
   if (alert.physicalAnomaly) return "physical";
+  // 전선 수렴 경보: 3축(elevated)은 속보 호박빛, 4축 이상(critical)은 붉은 테두리
+  if (alert.theaterConvergence) return alert.theaterConvergence.tier === "critical" ? "drop" : "breaking";
   if (alert.kind === "market_session" || alert.marketSession) return "gold";
   if (alert.kind === "market_surge") return "violet";
   if (alert.category === "filing") return "cyan";
@@ -375,6 +404,11 @@ export type FlashAlert = {
    */
   physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
   /**
+   * 전선 수렴 경보 — 같은 권역에서 3개 이상 독립 축이 동시에 활성일 때.
+   * 있으면 전용 배너(축 칩·등급)를 그리고, 테두리 색은 등급에 따라 갈린다.
+   */
+  theaterConvergence?: TheaterConvergenceFlashInfo | null;
+  /**
    * 1차 공시·FMS 배너를 누르면 여는 A4 원문 레코드. 있으면 외부 링크가 아니라 A4 창을 먼저 띄운다.
    */
   officialRecord?: OfficialRecord | null;
@@ -479,6 +513,8 @@ export type FlashAlertInput = {
   marketSession?: MarketSessionFlashInfo | null;
   /** 물리 신호 속보 — 있으면 연한 주황(orange-300) 테두리·배너, 영속 중복 차단 */
   physicalAnomaly?: PhysicalAnomalyFlashInfo | null;
+  /** 전선 수렴 경보 — 3개 이상 독립 축 동시 활성 */
+  theaterConvergence?: TheaterConvergenceFlashInfo | null;
   /** 1차 공시·FMS A4 원문 레코드 — 있으면 누를 때 A4 창을 먼저 띄운다 */
   officialRecord?: OfficialRecord | null;
   lat?: number | null;
@@ -732,6 +768,48 @@ function normalizeMarketSession(
   };
 }
 
+function normalizeTheaterConvergence(
+  info: TheaterConvergenceFlashInfo | null | undefined,
+): TheaterConvergenceFlashInfo | null {
+  if (!info) return null;
+  const flashpointId = typeof info.flashpointId === "string" ? info.flashpointId.trim() : "";
+  if (!flashpointId) return null;
+  const clean = (list: readonly unknown[] | null | undefined): string[] =>
+    Array.isArray(list)
+      ? list
+          .filter((s): s is string => typeof s === "string")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+  const axisLabelsKo = clean(info.axisLabelsKo);
+  const axisLabelsEn = clean(info.axisLabelsEn);
+  const axisCount =
+    typeof info.axisCount === "number" && Number.isFinite(info.axisCount) ? Math.floor(info.axisCount) : 0;
+  if (axisCount < 3 || axisLabelsKo.length === 0) return null;
+  const tier: TheaterConvergenceTier = info.tier === "critical" ? "critical" : "elevated";
+  const nameKo = info.flashpointNameKo?.trim() || flashpointId;
+  const nameEn = info.flashpointNameEn?.trim() || nameKo;
+  const labelsKo = axisLabelsKo;
+  const labelsEn = axisLabelsEn.length > 0 ? axisLabelsEn : axisLabelsKo;
+  const titleKo = info.titleKo?.trim() || `[${nameKo} · 수렴 경보] ${axisCount}개 독립 축 동시 이상 (${labelsKo.join(" · ")})`;
+  const titleEn = info.titleEn?.trim() || `[${nameEn} · Convergence alert] ${axisCount} independent axes active (${labelsEn.join(" · ")})`;
+  const factKo = info.factKo?.trim() || "";
+  const factEn = info.factEn?.trim() || factKo;
+  return {
+    flashpointId,
+    flashpointNameKo: nameKo,
+    flashpointNameEn: nameEn,
+    tier,
+    axisCount,
+    axisLabelsKo: labelsKo,
+    axisLabelsEn: labelsEn,
+    titleKo,
+    titleEn,
+    factKo,
+    factEn,
+  };
+}
+
 function normalize(input: FlashAlertInput, now: number): FlashAlert {
   const source = input.source?.trim() || null;
   const text = input.text?.trim() || null;
@@ -747,6 +825,7 @@ function normalize(input: FlashAlertInput, now: number): FlashAlert {
     marketSurge: normalizeMarketSurge(input.marketSurge),
     marketSession: normalizeMarketSession(input.marketSession),
     physicalAnomaly: normalizePhysical(input.physicalAnomaly),
+    theaterConvergence: normalizeTheaterConvergence(input.theaterConvergence),
     officialRecord: input.officialRecord ?? null,
     lat: coord(input.lat),
     lng: coord(input.lng),

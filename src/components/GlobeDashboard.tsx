@@ -156,6 +156,7 @@ import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarket
 import { AssetFlashWatcher } from "@/components/globe/AssetFlashWatcher";
 import { MarketSessionFlashWatcher } from "@/components/globe/MarketSessionFlashWatcher";
 import { PhysicalAnomalyFlashWatcher } from "@/components/globe/PhysicalAnomalyFlashWatcher";
+import { TheaterConvergenceFlashWatcher } from "@/components/globe/TheaterConvergenceFlashWatcher";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
 import { getAssetCardRequest, subscribeAssetCard } from "@/lib/assetCardFocus";
 import {
@@ -9375,6 +9376,10 @@ export function GlobeDashboard({
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
+      ) : null}
+      {/* 전선 수렴 Flash — 화약고 3개 이상 독립 축 동시 활성 (3축 elevated · 4축+ critical · 6시간 쿨다운) */}
+      {desktopHeavyReady && !mobileFlashBlocked ? (
+        <TheaterConvergenceFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
       ) : null}
       {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
