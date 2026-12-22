@@ -188,6 +188,23 @@ describe("다이제스트에 넣을 사건", () => {
     expect(items[0]!.title).not.toContain("TKR");
   });
 
+  it("UKMTO 지명 Gulf of Oman은 '오만만'으로 쓴다 — 'Gulf of 오만'을 남기지 않는다", () => {
+    const items = pickDigestIncidents(
+      [{ ...ukmto, place: "Gulf of Oman" }],
+      [],
+      WIN,
+      "ko",
+    );
+    expect(items[0]!.place).toBe("오만만");
+    const already = pickDigestIncidents(
+      [{ ...ukmto, place: "Gulf of 오만" }],
+      [],
+      WIN,
+      "ko",
+    );
+    expect(already[0]!.place).toBe("오만만");
+  });
+
   it("NGA 피습 선박명을 동사 앞에서 자르고, 가까운 UKMTO가 있으면 뺀다", () => {
     const nga = {
       id: "HYDROPAC-26-3002#1",

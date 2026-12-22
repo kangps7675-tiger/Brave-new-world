@@ -140,6 +140,43 @@ describe("overlayQueue", () => {
     });
   });
 
+  it("첫 진입 「무엇을 볼까요?」가 열려 있으면 UKMTO·경보·오퍼 배너를 하나도 띄우지 않는다", () => {
+    const c = buildOverlayBannerCandidates({
+      briefingBusy: false,
+      airRaidOffer: true,
+      adsbEmergencyOffer: true,
+      escalationOffer: true,
+      exerciseOffer: true,
+      maritimeOffer: true,
+      tensionSpike: true,
+      coachActive: true,
+      introOpen: true,
+      isEconomyViewer: false,
+      entryGateOpen: false,
+      modePickerOpen: false,
+      onboardingOpen: true,
+    });
+    expect(Object.values(c).every((v) => v === false)).toBe(true);
+    expect(resolveTopOverlayBanner(c)).toBeNull();
+  });
+
+  it("안내가 닫히면 막혀 있던 UKMTO(maritime) 제안이 그제서야 후보가 된다", () => {
+    const base = {
+      briefingBusy: false,
+      airRaidOffer: false,
+      adsbEmergencyOffer: false,
+      escalationOffer: false,
+      exerciseOffer: false,
+      maritimeOffer: true,
+      tensionSpike: false,
+      coachActive: false,
+      isEconomyViewer: false,
+      entryGateOpen: false,
+      modePickerOpen: false,
+    };
+    expect(resolveTopOverlayBanner(buildOverlayBannerCandidates({ ...base, onboardingOpen: true }))).toBeNull();
+    expect(resolveTopOverlayBanner(buildOverlayBannerCandidates({ ...base, onboardingOpen: false }))).toBe("maritime");
+  });
 });
 
 describe("straitdesk.config SSOT", () => {

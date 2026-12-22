@@ -89,6 +89,43 @@ describe("GlobeDashboard 배선", () => {
   });
 });
 
+describe("첫 진입 「무엇을 볼까요?」 안내와 자동 알림창 겹침 방지", () => {
+  it("안내가 열려 있으면 A4 자동 팝업은 미루고, 안내 중에 처음 본 원문은 폭주로 열지 않는다", () => {
+    const page = src("../../GlobeDashboard.tsx");
+    expect(page).toContain("const autoAlertGateOpen = showModePicker || showPurposeJobGate;");
+    expect(page).toMatch(/useOfficialA4AutoPopup\(\{[\s\S]{0,400}showPurposeJobGate \|\|/);
+    expect(page).toContain("onboardingActive: showPurposeJobGate,");
+    const hook = src("./useOfficialA4AutoPopup.ts");
+    expect(hook).toContain("onboardingActive?: boolean;");
+    expect(hook).toContain("const onboarding = onboardingActiveRef.current;");
+    expect(hook).toContain("if (!onboarding) {");
+    expect(hook).toContain("if (onboarding) continue;");
+  });
+
+  it("UKMTO 경보 제안과 해상 자동 브리프는 안내·모드 선택기가 열려 있으면 멈춘다", () => {
+    const page = src("../../GlobeDashboard.tsx");
+    expect(page).toMatch(/useMaritimeAlertBriefs\(\{[\s\S]{0,200}autoAlertGateOpen \|\|/);
+    expect(page).toMatch(/useAdsbEmergencyAlert\(\{[\s\S]{0,200}autoAlertGateOpen \|\|/);
+    expect(page).toMatch(/useLogisticsStressSiren\(\{[\s\S]{0,120}autoAlertGateOpen \|\|/);
+    expect(page).toMatch(/useAirRaidAutoLayer\(\{[\s\S]{0,160}autoAlertGateOpen \|\|/);
+  });
+
+  it("오버레이 배너 호스트는 안내 중 자동 배너 후보를 모두 막는다", () => {
+    const host = src("../DashboardOverlayHost.tsx");
+    expect(host).toContain("onboardingOpen: showPurposeJobGate,");
+  });
+
+  it("신쇍속보 양피지는 안내 중 열지 않고, 안내 중 이미 떠 있던 속보를 닫힌 직후 다시 열지 않는다", () => {
+    const page = src("../../GlobeDashboard.tsx");
+    expect(page).toMatch(/useBreakingFlashController\(\{[\s\S]{0,200}showPurposeJobGate,/);
+    const controller = src("./useBreakingFlashController.ts");
+    expect(controller).toContain("showPurposeJobGate = false,");
+    expect(controller).toContain("if (entryGate !== null || showModePicker || showPurposeJobGate) {");
+    expect(controller).toContain("onboardingSkippedIdsRef.current.add(h.id);");
+    expect(controller).toContain("!onboardingSkippedIdsRef.current.has(h.id) &&");
+  });
+});
+
 describe("A4 자동 팝업 공유 표지", () => {
   it("열림/닫힘이 바뀔 때만 구독자에게 알린다", () => {
     expect(isA4AutoPopupOpen()).toBe(false);

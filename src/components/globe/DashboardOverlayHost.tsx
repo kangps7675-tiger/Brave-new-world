@@ -812,6 +812,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     isEconomyViewer,
     entryGateOpen: entryGate !== null || landingCurtainActive,
     modePickerOpen: showModePicker,
+    // 첫 진입 「무엇을 볼까요?」 위로 UKMTO 경보 제안 같은 자동 배너를 겹쳐 띄우지 않는다
+    onboardingOpen: showPurposeJobGate,
   });
   /**
    * P2-3: 세션 예산을 **우선순위 계산 이전에** 적용한다.
