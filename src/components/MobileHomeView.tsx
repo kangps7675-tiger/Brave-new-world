@@ -20,6 +20,7 @@ import { MobileMapTab } from "@/components/mobile/MobileMapTab";
 import { MobileCountryTab } from "@/components/mobile/MobileCountryTab";
 import { MobileMarketDesk } from "@/components/mobile/MobileMarketDesk";
 import { MobileMarketAlertsTab } from "@/components/mobile/MobileMarketAlertsTab";
+import { MobileFirstVisitIntro } from "@/components/mobile/MobileFirstVisitIntro";
 import { MobileMoreTab, type MobileMoreSub } from "@/components/mobile/MobileMoreTab";
 import { MobileSubScreen } from "@/components/mobile/MobileSubScreen";
 import { MobileEventsTab } from "@/components/mobile/MobileEventsTab";
@@ -392,6 +393,8 @@ export function MobileHomeView({
             className="h-full min-h-0 overflow-y-auto overscroll-contain"
             data-mobile-alerts-tab
           >
+            {/* 첫 방문 1~2줄 소개 — 닫으면 이 기기에 저장해 다시 띄우지 않는다 */}
+            <MobileFirstVisitIntro en={en} />
             <div className="px-3 pb-1.5 pt-1.5" data-mobile-watchlist-host>
               <TraderWatchlistStrip lang={labelLanguage} variant="mobile" news={mapItems} />
             </div>

@@ -386,12 +386,15 @@ function MobileAssetRow({
 }
 
 /** Kalshi 예측시장 한 줄 — Polymarket과 같은 자리에 터미널 톤으로 놓는다 */
-function MobileKalshiRow({
+export function MobileKalshiRow({
   market,
   lang,
+  tr,
 }: {
   market: import("@/lib/kalshi/types").KalshiMarket;
   lang: LabelLanguage;
+  /** 제목 현지화 — Polymarket 급변 행과 같은 useTr 지도를 넘겨받는다(없으면 원문 그대로) */
+  tr?: (s: string) => string;
 }) {
   const en = lang === "en";
   const yes = formatProbabilityPercent(market.probability);
@@ -404,6 +407,8 @@ function MobileKalshiRow({
           ? `$${(market.volume24h / 1000).toFixed(1).replace(/\.0$/, "")}k`
           : `$${Math.round(market.volume24h)}`;
   const question = market.question || market.eventTitle;
+  // 한국어 화면에서는 Polymarket 제목과 같은 번역 지도를 탄다 — 번역 전·영어 화면은 원문 그대로
+  const questionShown = tr ? tr(question) : question;
   // Kalshi 공개 캔들 30일 실제 체결 종가 — 2점 미만이면 MobileSparkline이 「차트 대기」로 둔다
   const history = useKalshiHistory(market.ticker, "1m", market.seriesTicker);
   const sparkValues = history.points.map((point) => point.p);
@@ -419,7 +424,7 @@ function MobileKalshiRow({
         className="block min-h-[44px] px-2.5 py-2 pr-10 active:bg-cv-termLine/40 motion-reduce:transition-none"
       >
         <span className="block text-caption font-semibold leading-snug text-cv-termText">
-          {question}
+          {questionShown}
         </span>
         <span className={`${DESK_NUM} mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro leading-none`}>
           <span className="text-cv-text2">Yes {yes}</span>
@@ -434,7 +439,7 @@ function MobileKalshiRow({
             width={48}
             height={16}
             waitingLabel={en ? "chart pending" : "차트 대기"}
-            ariaLabel={en ? `${question} 30-day Yes probability sparkline` : `${question} 30일 Yes 확률 스파크라인`}
+            ariaLabel={en ? `${questionShown} 30-day Yes probability sparkline` : `${questionShown} 30일 Yes 확률 스파크라인`}
           />
         </span>
         <span className="mt-1 block truncate font-mono text-micro leading-snug text-cv-termMuted">
@@ -671,7 +676,11 @@ export function MobileMarketDesk({ lang, items = [], initialTab = "all" }: Mobil
   );
 
   const tr = useTr(
-    [...movers.flatMap((mover) => [mover.market.question, mover.cause?.title])],
+    [
+      ...movers.flatMap((mover) => [mover.market.question, mover.cause?.title]),
+      // Kalshi 질문도 Polymarket 제목과 같은 현지화 지도를 탄다(2026-12-22 감사 — 증시 탭 영문 질문)
+      ...kalshi.markets.slice(0, 6).map((market) => market.question || market.eventTitle),
+    ],
     lang,
   );
 
@@ -874,7 +883,7 @@ export function MobileMarketDesk({ lang, items = [], initialTab = "all" }: Mobil
             {kalshiShown.length > 0 ? (
               <ul>
                 {kalshiShown.map((market) => (
-                  <MobileKalshiRow key={market.ticker} market={market} lang={lang} />
+                  <MobileKalshiRow key={market.ticker} market={market} lang={lang} tr={tr} />
                 ))}
               </ul>
             ) : (

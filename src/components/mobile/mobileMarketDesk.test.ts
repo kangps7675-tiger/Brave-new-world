@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  MobileKalshiRow,
   MobileMarketCoreSummary,
   MobileMarketDesk,
   topMovingAssets,
 } from "@/components/mobile/MobileMarketDesk";
+import type { KalshiMarket } from "@/lib/kalshi/types";
 import type { M2LiquidityPayload } from "@/lib/m2Liquidity";
 import type { MacroDeskIndicator, MacroDeskPayload, MacroDeskSeries } from "@/lib/macroDeskSignals";
 import type { DollarLiquidityPayload } from "@/lib/dollarLiquidity";
@@ -164,5 +166,61 @@ describe("폰 시장 화면 — Figma 터미널 팔레트 · 핵심 위주", () 
       { symbol: "D", changePercent: 1.1 },
     ];
     expect(topMovingAssets(rows, 3).map((r) => r.symbol)).toEqual(["B", "D", "A"]);
+  });
+});
+
+describe("Kalshi 카드 한글화 — Polymarket과 같은 번역 지도(2026-12-22 감사)", () => {
+  const QUESTION = "Will Nicolás Maduro be the head of state of Venezuela on Dec 31, 2026?";
+  const market = {
+    ticker: "KXVENPRES-26DEC31",
+    eventTicker: "KXVENPRES",
+    seriesTicker: "KXVENPRES",
+    eventTitle: "Venezuela head of state on Dec 31, 2026?",
+    question: QUESTION,
+    subtitle: null,
+    topic: "geopolitics",
+    category: "politics",
+    probability: 0.974,
+    priceBasis: "mid",
+    yesBid: 0.97,
+    yesAsk: 0.98,
+    lastPrice: 0.97,
+    volume24h: 36800,
+    openInterest: null,
+    closeTime: "2026-12-31T00:00:00Z",
+    daysToClose: 10,
+    url: "https://kalshi.com/markets/kxvenpres",
+    evidence: null,
+  } as unknown as KalshiMarket;
+
+  it("번역 지도에 한국어가 있으면 질문을 한국어로 보여 준다", () => {
+    const koQuestion = "2026년 12월 31일 니콜라스 마두로가 베네수엘라 국가원수인가?";
+    const html = renderToStaticMarkup(
+      createElement(MobileKalshiRow, {
+        market,
+        lang: "ko",
+        tr: (s: string) => (s === QUESTION ? koQuestion : s),
+      }),
+    );
+    expect(html).toContain("data-mobile-kalshi=\"KXVENPRES-26DEC31\"");
+    expect(html).toContain(koQuestion);
+    expect(html).not.toContain(QUESTION);
+  });
+
+  it("번역 전·영어 화면이면 원문 영어 질문 그대로 — 지어내지 않는다", () => {
+    const koFallback = renderToStaticMarkup(
+      createElement(MobileKalshiRow, { market, lang: "ko", tr: (s: string) => s }),
+    );
+    expect(koFallback).toContain(QUESTION);
+    const en = renderToStaticMarkup(createElement(MobileKalshiRow, { market, lang: "en" }));
+    expect(en).toContain(QUESTION);
+  });
+
+  it("증시 탭이 Kalshi 질문을 useTr 입력에 넣고 행에 tr을 넘긴다", () => {
+    const src = read("./MobileMarketDesk.tsx");
+    expect(src).toContain("kalshi.markets.slice(0, 6).map((market) => market.question || market.eventTitle)");
+    expect(src).toContain("<MobileKalshiRow key={market.ticker} market={market} lang={lang} tr={tr} />");
+    // 유료 번역 루프를 새로 붙이지 않는다 — 기존 useTr 지도만 쓴다
+    expect(src).toContain("const tr = useTr(");
   });
 });

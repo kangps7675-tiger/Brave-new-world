@@ -102,7 +102,7 @@ export function MobileMarketSessionInbox({ en, lang }: { en: boolean; lang: "ko"
       </div>
 
       {items.length === 0 ? (
-        <p className="px-3 pb-2.5 text-micro leading-relaxed" style={{ color: MT.muted }}>
+        <p className="break-keep px-3 pb-2.5 text-micro leading-relaxed" style={{ color: MT.muted }}>
           {en
             ? "New York, Seoul, Tokyo, London, Frankfurt and Hong Kong regular-session opens and closes are recorded here."
             : "뉴욕·서울·도쿄·런던·프랑크푸르트·홍콩 정규장의 개장과 마감 알림이 여기에 남습니다."}

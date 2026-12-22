@@ -81,6 +81,31 @@ export function mergeCompanyNews(
   return merged.slice(0, Math.max(0, limit));
 }
 
+/**
+ * 기업 뉴스 신선도 창 — 7일.
+ *
+ * 2026-12-22 실측 감사: 폰 첫 화면 「기업 뉴스」에 11일 전(12.11) 영문 기사가
+ * 지금 벌어지는 소식처럼 버티고 있었다. 확인 매체 보도라도 이 창보다 오래된 것은
+ * 「지금 알림」으로 싣지 않고 빈 상태(「최근 7일 새 기업 뉴스 없음」)로 정직하게 둔다.
+ */
+export const COMPANY_NEWS_MAX_AGE_HOURS = 168;
+
+/** 기업 뉴스에서 신선도 창 안에 든 것만 남긴다 — 날짜를 확인할 수 없는 기사는 뺀다 */
+export function filterFreshCompanyNews<T extends Pick<CompanyNewsItem, "publishedAt">>(
+  items: readonly T[],
+  now: number,
+  maxAgeHours = COMPANY_NEWS_MAX_AGE_HOURS,
+): T[] {
+  if (!Number.isFinite(now) || !Number.isFinite(maxAgeHours) || maxAgeHours <= 0) return [];
+  const maxAgeMs = maxAgeHours * 3_600_000;
+  return items.filter((item) => {
+    const t = newsTime(item);
+    // 날짜가 없거나 깨진 기사는 신선도를 증명할 수 없으므로 싣지 않는다
+    if (t <= 0) return false;
+    return now - t <= maxAgeMs;
+  });
+}
+
 export type FilingAlertCategory = "material" | "insider" | "policy";
 
 export type FilingAlertRow = {

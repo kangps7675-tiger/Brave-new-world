@@ -239,6 +239,15 @@ describe("② 알림 피드 — 급보·거시·지정학·기업·1차 원문",
     const html = alertsView({ lang: "en", companyNewsNote: "", officialRecords: [] });
     expect(html).not.toMatch(/[가-힣]/);
   });
+
+  it("기업 뉴스가 없으면 최근 7일 창을 밝히는 빈 상태다 — 오래된 기사를 지금 알림처럼 싣지 않는다", () => {
+    const ko = alertsView({ companyNews: [], companyNewsState: "ready" });
+    expect(ko).toContain("data-mobile-alert-company-empty");
+    expect(ko).toContain("최근 7일");
+    const en = alertsView({ lang: "en", companyNews: [], companyNewsState: "ready", companyNewsNote: "", officialRecords: [] });
+    expect(en).toContain("last 7 days");
+    expect(en).not.toMatch(/[가-힣]/);
+  });
 });
 
 describe("③ 경량 SVG 스파크라인 — 히스토리 있을 때만, 없으면 차트 대기", () => {
