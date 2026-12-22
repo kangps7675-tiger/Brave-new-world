@@ -395,12 +395,12 @@ function findButtons(node: FakeElement): FakeElement[] {
 }
 
 describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만 상세를 보여 준다", () => {
-  it("랴오닝 마커: 라벨·상태 배지 없이 아이콘 하나만, 국가 팔레트·48×22·aria-label", () => {
+  it("랴오닝 마커: 라벨·상태 배지 없이 아이콘 하나만, 국가 팔레트·48×22·OSINT CTA·aria-label", () => {
     const carrier = FOREIGN_CARRIERS_SEED.find((c) => c.id === "cn-cv-16")!;
     const outer = withFakeDocument(() =>
       createUsCarrierBadge(
         carrier,
-        { onHover: () => {}, onClick: () => {} },
+        { onHover: () => {}, onClick: () => {}, onOpenDossier: () => {} },
         { lang: "ko" },
       ),
     ) as unknown as FakeElement;
@@ -410,8 +410,11 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
     expect(outer.dataset.carrierSilhouette).toBe("cn-angled-ski");
 
     const buttons = findButtons(outer);
-    expect(buttons).toHaveLength(1);
+    expect(buttons).toHaveLength(2);
     const inner = buttons[0];
+    expect(buttons[1].className).toContain("carrier-osint-cta");
+    expect(buttons[1].textContent).toContain("OSINT");
+    expect(buttons[1].attrs["aria-label"]).toContain("심층 OSINT 보고서");
     expect(inner.className).toContain("carrier-marker--foreign");
     expect(inner.className).not.toContain("carrier-marker--deployed");
     expect(inner.attrs["aria-label"]).toBe("랴오닝함 (CV-16)");
