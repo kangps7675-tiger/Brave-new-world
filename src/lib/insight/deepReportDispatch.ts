@@ -42,6 +42,8 @@ export type DeepReportSendOptions = {
   fetchImpl?: typeof fetch;
   retryDelayMs?: number;
   log?: (message: string) => void;
+  /** 내부 워커→사이트 읽기 API 인증 시크릿(INGEST_CRON_SECRET). 브라우저 호출은 비운다 */
+  internalApiSecret?: string | null;
   /** 첨부한 근거로 7단 줄글을 쓰는 모델 호출 — 없으면 규칙 조립으로 내려간다 */
   narrativeWriter?: DeepNarrativeWriter;
   /** 같은 날·분야·언어의 원고를 재사용하는 저장소 — 없으면 매번 쓴다 */
@@ -101,14 +103,16 @@ export async function loadDeepReportFeeds(input: {
   lang: "ko" | "en";
   now: number;
   retryDelayMs?: number;
+  /** 내부 워커→사이트 읽기 API 인증 시크릿(INGEST_CRON_SECRET). 브라우저 호출은 비운다 */
+  internalApiSecret?: string | null;
 }): Promise<DeepReportFeeds> {
   const base = input.base.replace(/\/+$/, "");
   const retryDelayMs = input.retryDelayMs ?? 500;
   const [newsRaw, docsRaw, standingRaw] = await Promise.all([
     // live=1 — 사이트가 아직 모으는 중(warming)이면 빈 목록이 온다. 메일은 기다릴 수 있으니 실제 기사를 받아 온다
-    fetchJson(`${base}/api/news-stream?lang=${input.lang}&live=1`, input.fetchImpl, 20_000, 2, retryDelayMs).catch(() => null),
-    fetchJson(`${base}${recentDocsQuery(DOC_DAYS)}`, input.fetchImpl, 12_000, 2, retryDelayMs).catch(() => null),
-    fetchJson(`${base}${standingDocsQuery()}`, input.fetchImpl, 12_000, 1, retryDelayMs).catch(() => null),
+    fetchJson(`${base}/api/news-stream?lang=${input.lang}&live=1`, input.fetchImpl, 20_000, 2, retryDelayMs, input.internalApiSecret).catch(() => null),
+    fetchJson(`${base}${recentDocsQuery(DOC_DAYS)}`, input.fetchImpl, 12_000, 2, retryDelayMs, input.internalApiSecret).catch(() => null),
+    fetchJson(`${base}${standingDocsQuery()}`, input.fetchImpl, 12_000, 1, retryDelayMs, input.internalApiSecret).catch(() => null),
   ]);
   const news = newsRaw ? newsFromPayload(newsRaw) : [];
   const docs = mergeDocLists(docsFromPayload(docsRaw), docsFromPayload(standingRaw ?? { docs: [] }));
@@ -139,6 +143,8 @@ export async function loadDeepReportResearch(input: {
   retryDelayMs?: number;
   /** 사이트가 연구기관 피드를 모으는 시간. 확인 직후 묶음은 짧게 기다리고 비워 둔다 */
   timeoutMs?: number;
+  /** 내부 워커→사이트 읽기 API 인증 시크릿(INGEST_CRON_SECRET). 브라우저 호출은 비운다 */
+  internalApiSecret?: string | null;
 }): Promise<NarrativeResearch> {
   const base = input.base.replace(/\/+$/, "");
   const days = Math.max(1, Math.min(60, Math.round(input.days)));
@@ -170,7 +176,7 @@ export async function loadDeepReportResearch(input: {
 
   try {
     // 첫 호출은 사이트가 연구기관 피드 40여 곳을 모으느라 늦다. 한 번만 기다리고, 실패하면 그 자리를 비운다
-    const payload = (await fetchJson(clusterUrl, input.fetchImpl, timeoutMs, 1, retryDelayMs)) as {
+    const payload = (await fetchJson(clusterUrl, input.fetchImpl, timeoutMs, 1, retryDelayMs, input.internalApiSecret)) as {
       clusters?: { orgs?: unknown; members?: ResearchMember[] }[];
     };
     const clusters = Array.isArray(payload?.clusters) ? payload.clusters : [];
@@ -184,7 +190,7 @@ export async function loadDeepReportResearch(input: {
     const plainUrl = `${base}/api/deep-report-sources?category=${encodeURIComponent(input.category)}&days=${days}`;
     let plain: { items?: ResearchMember[] };
     try {
-      plain = (await fetchJson(plainUrl, input.fetchImpl, timeoutMs, 1, retryDelayMs)) as { items?: ResearchMember[] };
+      plain = (await fetchJson(plainUrl, input.fetchImpl, timeoutMs, 1, retryDelayMs, input.internalApiSecret)) as { items?: ResearchMember[] };
     } catch {
       // 묶음도 없고 한 곳 목록도 못 받았다 — '자료 없음'이 아니라 '못 받음'이다
       return { state: "unavailable", quotes: [] };
@@ -218,6 +224,7 @@ export async function sendDeepReportBatch(
     lang,
     now,
     retryDelayMs: options.retryDelayMs,
+    internalApiSecret: options.internalApiSecret,
   });
   if (!feeds.newsOk) {
     log("deep report: news feed unavailable — nothing sent");
@@ -235,6 +242,7 @@ export async function sendDeepReportBatch(
       days: 7,
       retryDelayMs: options.retryDelayMs,
       timeoutMs: 6_000,
+      internalApiSecret: options.internalApiSecret,
     });
     // 첨부하는 보도·문서·연구기관 인용만 넘겨 7단 줄글을 쓴다. 같은 날·분야·언어의 원고는 저장소에서 다시 쓴다
     const { mail } = await buildGroundedDeepReportMail(

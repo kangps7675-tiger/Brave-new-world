@@ -2,6 +2,7 @@ import { spikeTriggerUrls } from "../polymarket/spikeTrigger";
 import type { PolymarketMarket } from "../polymarket/types";
 import { EMPTY_TRADER_RAW, pickTopMovers } from "./traderBrief";
 import { loadTraderIntelRaw } from "./traderBriefLoad";
+import { internalApiAuthHeaders } from "./internalApiAuth";
 import { EMPTY_TRADER_TERMINAL_RAW, type TraderTerminalRaw } from "./traderTerminalMail";
 
 /**
@@ -26,17 +27,23 @@ async function getJson(
   timeoutMs: number,
   attempts: number,
   retryDelayMs: number,
+  internalApiSecret?: string | null,
+  log?: (message: string) => void,
 ): Promise<unknown | null> {
   let last: unknown = null;
   for (let i = 0; i < attempts; i += 1) {
     try {
       const res = await fetchImpl(url, {
-        headers: { accept: "application/json" },
+        headers: { accept: "application/json", ...internalApiAuthHeaders(internalApiSecret) },
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
-        last = new Error(`feed ${res.status} ${new URL(url).pathname}`);
-        if (res.status < 500) return null;
+        const pathname = new URL(url).pathname;
+        last = new Error(`feed ${res.status} ${pathname}`);
+        if (res.status < 500) {
+          log?.(`feed ${res.status} ${pathname}`);
+          return null;
+        }
       } else {
         return await res.json();
       }
@@ -58,11 +65,15 @@ export type TraderTerminalLoadOptions = {
   fetchImpl: typeof fetch;
   retryDelayMs?: number;
   log?: (message: string) => void;
+  /** 내부 워커→사이트 읽기 API 인증 시크릿(INGEST_CRON_SECRET). 브라우저 호출은 비운다 */
+  internalApiSecret?: string | null;
 };
 
 export async function loadTraderTerminalRaw(options: TraderTerminalLoadOptions): Promise<TraderTerminalRaw> {
   const base = options.base.replace(/\/+$/, "");
   const retryDelayMs = options.retryDelayMs ?? 500;
+  const internalApiSecret = options.internalApiSecret;
+  const feedLog = (message: string) => options.log?.(`trader terminal: ${message}`);
 
   // 센서 스냅샷은 한 번만, 8초 안에 — 느리면 그 줄만 「받지 못함」으로 비운다(아침 메일을 붙잡지 않는다).
   const SENSOR_TIMEOUT_MS = 8_000;
@@ -73,10 +84,11 @@ export async function loadTraderTerminalRaw(options: TraderTerminalLoadOptions):
       fetchImpl: options.fetchImpl,
       retryDelayMs,
       log: options.log,
+      internalApiSecret,
     }),
-    getJson(`${base}/api/stock-tickers`, options.fetchImpl, MAIN_TIMEOUT_MS, MAIN_ATTEMPTS, retryDelayMs),
-    getJson(`${base}/api/layers/energy-anomalies`, options.fetchImpl, SENSOR_TIMEOUT_MS, 1, retryDelayMs),
-    getJson(`${base}/api/gps-jam`, options.fetchImpl, SENSOR_TIMEOUT_MS, 1, retryDelayMs),
+    getJson(`${base}/api/stock-tickers`, options.fetchImpl, MAIN_TIMEOUT_MS, MAIN_ATTEMPTS, retryDelayMs, internalApiSecret, feedLog),
+    getJson(`${base}/api/layers/energy-anomalies`, options.fetchImpl, SENSOR_TIMEOUT_MS, 1, retryDelayMs, internalApiSecret, feedLog),
+    getJson(`${base}/api/gps-jam`, options.fetchImpl, SENSOR_TIMEOUT_MS, 1, retryDelayMs, internalApiSecret, feedLog),
   ]);
 
   const marketsRaw = isObj(core.polymarket) && Array.isArray(core.polymarket.markets)
@@ -99,6 +111,8 @@ export async function loadTraderTerminalRaw(options: TraderTerminalLoadOptions):
         DETAIL_TIMEOUT_MS,
         1,
         retryDelayMs,
+        internalApiSecret,
+        feedLog,
       ).catch(() => null);
     }),
   );

@@ -1267,3 +1267,99 @@ describe("개장 전 트레이더 노트 — 티어별 섹션·공용 AI 캐시�
     expect(sent[0]!.subject).toContain("매일 브리핑");
   });
 });
+
+describe("내부 워커 인증 — 사이트 /api 읽기 가드 403 차단 해제", () => {
+  const SECRET = "brief-internal-secret";
+
+  function guardedFetch(seen: { path: string; authorization: string | null; apiKey: string | null }[]) {
+    const inner = traderFetch();
+    return (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      if (url.hostname === "api.anthropic.com") {
+        seen.push({ path: "anthropic", authorization: headers.get("authorization"), apiKey: headers.get("x-api-key") });
+        const body = JSON.parse(String(init?.body ?? "{}")) as { messages?: { content?: string }[] };
+        const user = JSON.parse(body.messages?.[0]?.content ?? "{}") as { strings?: string[] };
+        return new Response(
+          JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ strings: (user.strings ?? []).map((s) => `ja:${s}`) }) }] }),
+          { status: 200 },
+        );
+      }
+      seen.push({ path: url.pathname, authorization: headers.get("authorization"), apiKey: headers.get("x-api-key") });
+      // 사이트 프로덕션 읽기 가드와 같은 규칙 — 시크릿 Bearer 가 없으면 403 api_access_denied
+      if (headers.get("authorization") !== `Bearer ${SECRET}`) {
+        return Response.json(
+          { error: "api_access_denied", message: "API reads are only available to the VerdictGlobe site." },
+          { status: 403, headers: { "Cache-Control": "no-store", "X-Api-Guard": "read-session" } },
+        );
+      }
+      return inner(input, init);
+    }) as unknown as typeof fetch;
+  }
+
+  it("시크릿 없이 부르면 읽기 가드가 403 — 해상 요약으로 떨어지고 이유에 상태 코드가 남는다", async () => {
+    const db = new FakeDb([{ email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO }]);
+    db.quotes = [quoteRow];
+    const { sent, send } = recorder();
+    const seen: { path: string; authorization: string | null; apiKey: string | null }[] = [];
+
+    const result = await runDailyBriefing({
+      ...baseOptions(db, send, guardedFetch(seen)),
+      traderSummary: { enabled: false },
+    });
+
+    expect(result.mode).toBe("maritime");
+    expect(result.reason).toBe("sent-maritime-fallback");
+    expect(result.briefError).toContain("feed 403 /api/news-stream");
+    expect(result.sent).toBe(1);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call.authorization === null)).toBe(true);
+    expect(sent[0]!.html).toContain("전쟁위험 보험료");
+  });
+
+  it("internalApiSecret 을 넘기면 브리핑·트레이더 호출 전부에 Bearer 가 붙고, 번역(Anthropic)에는 싣지 않는다", async () => {
+    const db = new FakeDb([
+      { email: "ko@test.com", lang: "ko", country: "KR", status: "active", unsub_token: TOKEN_KO },
+      { email: "ja@test.com", lang: "ja", country: "JP", status: "active", unsub_token: "e".repeat(64) },
+    ]);
+    const { sent, send } = recorder();
+    const seen: { path: string; authorization: string | null; apiKey: string | null }[] = [];
+
+    const result = await runDailyBriefing({
+      ...baseOptions(db, send, guardedFetch(seen)),
+      internalApiSecret: SECRET,
+      traderSummary: { enabled: false },
+      translation: { apiKey: "sk-test", enabled: true },
+    });
+
+    expect(result.mode).toBe("brief");
+    expect(result.reason).toBe("sent");
+    expect(result.sent).toBe(2);
+    expect(result.briefError).toBeUndefined();
+
+    const siteCalls = seen.filter((call) => call.path !== "anthropic");
+    expect(siteCalls.map((call) => call.path)).toEqual(
+      expect.arrayContaining([
+        "/api/news-stream",
+        "/api/official-docs",
+        "/api/polymarket",
+        "/api/kalshi",
+        "/api/stock-tickers",
+        "/api/layers/energy-anomalies",
+        "/api/gps-jam",
+        "/api/official-records",
+      ]),
+    );
+    for (const call of siteCalls) {
+      expect(call.authorization).toBe(`Bearer ${SECRET}`);
+      expect(call.apiKey).toBeNull();
+    }
+
+    // Anthropic 번역에는 사이트 내부 시크릿이 섞이지 않는다 — 자기 키(x-api-key)만 쓴다
+    const anthropicCalls = seen.filter((call) => call.path === "anthropic");
+    expect(anthropicCalls).toHaveLength(1);
+    expect(anthropicCalls[0]!.authorization).toBeNull();
+    expect(anthropicCalls[0]!.apiKey).toBe("sk-test");
+    expect(sent.some((mail) => mail.to === "ja@test.com" && mail.subject.includes("ja:Global briefing"))).toBe(true);
+  });
+});

@@ -173,3 +173,83 @@ describe("트레이더 브리핑 원재료 받기", () => {
     expect(intel.dispatches[0]!.a4Url).toBe("https://site.test/?enter=1&record=iaea%3A380");
   });
 });
+
+describe("내부 워커 인증 — 트레이더 원재료 로더", () => {
+  it("internalApiSecret 을 넘기면 모든 사이트 읽기 API 호출에 Authorization: Bearer 를 붙인다", async () => {
+    const seen: { path: string; authorization: string | null }[] = [];
+    const fake = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      seen.push({ path: url.pathname, authorization: headers.get("authorization") });
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.pathname === "/api/polymarket") return json({ ok: true, markets: [market("m1", 0.044, 265_000), market("m2", 0.041, 201_000)] });
+      if (url.pathname === "/api/polymarket/evidence") return json(evidencePayload(false));
+      if (url.pathname === "/api/polymarket/whales") return json(whalesPayload);
+      return json({ ok: true });
+    }) as unknown as typeof fetch;
+
+    await loadTraderIntelRaw({
+      base: "https://site.test",
+      now: NOW,
+      fetchImpl: fake,
+      retryDelayMs: 0,
+      internalApiSecret: "trader-secret",
+    });
+
+    expect(seen.map((c) => c.path)).toEqual(
+      expect.arrayContaining([
+        "/api/polymarket",
+        "/api/kalshi",
+        "/api/portwatch",
+        "/api/eu-gas-storage",
+        "/api/power-grid",
+        "/api/treasury-auctions",
+        "/api/dollar-liquidity",
+        "/api/macro-desk",
+        "/api/official-records",
+        "/api/polymarket/evidence",
+        "/api/polymarket/whales",
+      ]),
+    );
+    expect(seen.every((c) => c.authorization === "Bearer trader-secret")).toBe(true);
+  });
+
+  it("시크릿이 없으면 Authorization 헤더를 붙이지 않는다(브라우저 호출은 쿠키·Referer 로 통과)", async () => {
+    const seen: (string | null)[] = [];
+    const fake = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      seen.push(new Headers(init?.headers).get("authorization"));
+      if (url.pathname === "/api/polymarket") {
+        return new Response(JSON.stringify({ ok: true, markets: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    await loadTraderIntelRaw({ base: "https://site.test", now: NOW, fetchImpl: fake, retryDelayMs: 0 });
+    expect(seen.length).toBeGreaterThanOrEqual(9);
+    expect(seen.every((value) => value === null)).toBe(true);
+  });
+
+  it("4xx 응답은 상태 코드와 경로를 log 로 남긴다 — 시크릿 값은 남기지 않는다", async () => {
+    const logs: string[] = [];
+    const fake = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/api/polymarket") {
+        return Response.json({ error: "api_access_denied" }, { status: 403, headers: { "X-Api-Guard": "read-session" } });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    await loadTraderIntelRaw({
+      base: "https://site.test",
+      now: NOW,
+      fetchImpl: fake,
+      retryDelayMs: 0,
+      internalApiSecret: "trader-secret-do-not-log",
+      log: (message) => logs.push(message),
+    });
+
+    expect(logs).toContain("trader brief: feed 403 /api/polymarket");
+    expect(logs.join("\n")).not.toContain("trader-secret-do-not-log");
+  });
+});

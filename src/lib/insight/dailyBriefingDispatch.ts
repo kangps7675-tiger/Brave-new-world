@@ -56,6 +56,7 @@ import {
   type TraderTerminalIntel,
 } from "./traderTerminalMail";
 import { loadTraderTerminalRaw } from "./traderTerminalLoad";
+import { internalApiAuthHeaders } from "./internalApiAuth";
 import {
   generateTraderSummary,
   type TraderSummaryLang,
@@ -118,6 +119,12 @@ export type DispatchOptions = {
   send: (mail: OutgoingMail) => Promise<{ ok: boolean; error?: string }>;
   /** 브리핑 재료를 받아 올 사이트. 비우면 publicBase */
   feedBase?: string;
+  /**
+   * 내부 워커→사이트 읽기 API 인증 시크릿 — Cloudflare 크론이 `INGEST_CRON_SECRET` 을 넘긴다.
+   * 사이트 `/api/*` 읽기 가드를 통과하려면 `Authorization: Bearer` 가 필요하다(워커 fetch 는 UA 도 없다).
+   * 브라우저에서 부르는 쪽은 비운다(세션 쿠키·같은 출처로 통과). 로그에 남기지 않는다.
+   */
+  internalApiSecret?: string | null;
   now?: number;
   force?: boolean;
   retryOnly?: boolean;
@@ -206,24 +213,34 @@ export async function fetchJson(
   timeoutMs = 15_000,
   attempts = 3,
   retryDelayMs = 500,
+  internalApiSecret?: string | null,
 ): Promise<unknown> {
   let last: unknown = null;
   for (let i = 0; i < attempts; i += 1) {
+    let res: Response;
     try {
-      const res = await fetchImpl(url, {
-        headers: { accept: "application/json" },
+      res = await fetchImpl(url, {
+        headers: { accept: "application/json", ...internalApiAuthHeaders(internalApiSecret) },
         signal: AbortSignal.timeout(timeoutMs),
       });
-      // 4xx는 다시 불러도 같은 답이다 — 5xx·네트워크 실패만 다시 시도한다
-      if (!res.ok) {
-        const error = new Error(`feed ${res.status} ${new URL(url).pathname}`);
-        if (res.status < 500) throw error;
-        last = error;
-      } else {
-        return res.json();
-      }
     } catch (error) {
       last = error;
+      if (i < attempts - 1 && retryDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs * (i + 1)));
+      }
+      continue;
+    }
+    // 4xx는 다시 불러도 같은 답이다 — 5xx·네트워크 실패만 다시 시도한다
+    if (!res.ok) {
+      const error = new Error(`feed ${res.status} ${new URL(url).pathname}`);
+      if (res.status < 500) throw error;
+      last = error;
+    } else {
+      try {
+        return await res.json();
+      } catch (error) {
+        last = error;
+      }
     }
     if (i < attempts - 1 && retryDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, retryDelayMs * (i + 1)));
@@ -246,6 +263,7 @@ async function loadDailyBrief(
   fetchImpl: typeof fetch,
   lang: DigestLang = "ko",
   retryDelayMs = 500,
+  internalApiSecret?: string | null,
 ): Promise<BriefLoad> {
   // 사이트 읽기 API가 잠깐 식었거나 5xx를 돌려주는 날이 있다 — 한 번 더 본다.
   // 하루 한 번 가는 메일이라 여기서 포기하면 그날 본문은 해상 요약으로 떨어진다.
@@ -253,11 +271,11 @@ async function loadDailyBrief(
   for (let round = 0; round < 2; round += 1) {
     try {
       const [newsRaw, docsRaw, standingRaw] = await Promise.all([
-        fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl, 15_000, 3, retryDelayMs),
+        fetchJson(`${base}/api/news-stream?lang=${lang}`, fetchImpl, 15_000, 3, retryDelayMs, internalApiSecret),
         // 소식은 24시간만 싣지만, 관보·근거법령은 오늘 사건의 배경으로 과거 문서도 쓴다 — 석 달치를 받아 온다.
-        fetchJson(`${base}${recentDocsQuery(BRIEF_DOC_DAYS)}`, fetchImpl, 15_000, 3, retryDelayMs),
+        fetchJson(`${base}${recentDocsQuery(BRIEF_DOC_DAYS)}`, fetchImpl, 15_000, 3, retryDelayMs, internalApiSecret),
         // 몇 해 전 조약·협정은 석 달 창 밖에 있다 — 갈래를 좁혀 10년 창에서 따로 받는다(실패해도 계속).
-        fetchJson(`${base}${standingDocsQuery()}`, fetchImpl, 15_000, 3, retryDelayMs).catch(() => ({ docs: [] })),
+        fetchJson(`${base}${standingDocsQuery()}`, fetchImpl, 15_000, 3, retryDelayMs, internalApiSecret).catch(() => ({ docs: [] })),
       ]);
       const news = newsFromPayload(newsRaw);
       const docs = mergeDocLists(docsFromPayload(docsRaw), docsFromPayload(standingRaw));
@@ -517,9 +535,10 @@ async function loadCountryBrief(
   lang: DigestLang,
   fetchImpl: typeof fetch,
   retryDelayMs = 500,
+  internalApiSecret?: string | null,
 ): Promise<CountryBrief | null> {
   try {
-    const raw = await fetchJson(`${base}/api/country-brief?country=${country}&lang=${lang}`, fetchImpl, 12_000, 2, retryDelayMs);
+    const raw = await fetchJson(`${base}/api/country-brief?country=${country}&lang=${lang}`, fetchImpl, 12_000, 2, retryDelayMs, internalApiSecret);
     const brief = raw as CountryBrief;
     return Array.isArray(brief?.axes) ? brief : null;
   } catch {
@@ -625,16 +644,17 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     const krRecipients = recipients.filter((sub) => resolveBriefEdition(sub.country, sub.lang) === "kr");
     const globalRecipients = recipients.filter((sub) => resolveBriefEdition(sub.country, sub.lang) === "global-en");
     const siteBase = options.feedBase ? trimBase(options.feedBase) : base;
+    const internalApiSecret = options.internalApiSecret;
 
     // 2) 판별 브리핑 — 화면(/korea)과 같은 재료. 글로벌 판은 영어 뉴스 스냅샷(?lang=en)으로 세운다.
     const koLoaded: BriefLoad =
       options.briefEnabled === false || (krRecipients.length === 0 && recipients.length > 0)
         ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
-        : await loadDailyBrief(siteBase, now, fetchImpl, "ko", retryDelayMs);
+        : await loadDailyBrief(siteBase, now, fetchImpl, "ko", retryDelayMs, internalApiSecret);
     const globalLoaded: BriefLoad =
       options.briefEnabled === false || globalRecipients.length === 0
         ? { brief: null, primarySources: [], error: options.briefEnabled === false ? "brief_disabled" : null }
-        : await loadDailyBrief(siteBase, now, fetchImpl, "en", retryDelayMs);
+        : await loadDailyBrief(siteBase, now, fetchImpl, "en", retryDelayMs, internalApiSecret);
     for (const [name, load] of [["kr", koLoaded], ["global-en", globalLoaded]] as const) {
       if (load.error) log(`brief unavailable (${name}): ${load.error}`);
     }
@@ -653,7 +673,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
     const terminalRaw =
       recipients.length === 0 || options.traderBriefEnabled === false
         ? null
-        : await loadTraderTerminalRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
+        : await loadTraderTerminalRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log, internalApiSecret });
     const terminalIntel: Record<"ko" | "en", TraderTerminalIntel | null> = { ko: null, en: null };
     if (terminalRaw) {
       for (const lang of ["ko", "en"] as const) {
@@ -840,7 +860,7 @@ export async function runDailyBriefing(options: DispatchOptions): Promise<DailyD
       await Promise.all(
         [...countryKeys].map(async (key) => {
           const [code, lang] = key.split(":") as [CountryCode, DigestLang];
-          const brief = await loadCountryBrief(siteBase, code, lang, fetchImpl, retryDelayMs);
+          const brief = await loadCountryBrief(siteBase, code, lang, fetchImpl, retryDelayMs, internalApiSecret);
           if (!brief) log(`country brief unavailable (${key})`);
           countryBriefs.set(key, brief);
         }),
@@ -1072,6 +1092,7 @@ export async function sendWelcomeBriefing(
 
   const base = trimBase(publicBase);
   const siteBase = options.feedBase ? trimBase(options.feedBase) : base;
+  const internalApiSecret = options.internalApiSecret;
   const now = options.now ?? Date.now();
   const fetchImpl = options.fetchImpl ?? fetch;
   const retryDelayMs = options.retryDelayMs ?? 500;
@@ -1093,14 +1114,14 @@ export async function sendWelcomeBriefing(
   const loaded: BriefLoad =
     options.briefEnabled === false
       ? { brief: null, primarySources: [], error: "brief_disabled" }
-      : await loadDailyBrief(siteBase, now, fetchImpl, mailLang, retryDelayMs);
+      : await loadDailyBrief(siteBase, now, fetchImpl, mailLang, retryDelayMs, internalApiSecret);
   if (loaded.error) log(`welcome brief unavailable: ${loaded.error}`);
 
   // 1-1) 개장 전 트레이더 노트 — 정기 발송과 같은 재료·같은 렌더러. 전부 못 받으면 leading은 빈 값.
   const terminalRaw =
     options.traderBriefEnabled === false
       ? null
-      : await loadTraderTerminalRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log });
+      : await loadTraderTerminalRaw({ base: siteBase, now, fetchImpl, retryDelayMs, log, internalApiSecret });
   const traderIntel = terminalRaw
     ? buildTraderTerminalIntel(terminalRaw, { lang: mailLang, now, publicBase: base })
     : null;
@@ -1114,7 +1135,7 @@ export async function sendWelcomeBriefing(
   const sections: { text: string; html: string }[] = [];
   const country = subscriberCountry(sub);
   if (country !== null && needsCountrySection(country)) {
-    const brief = await loadCountryBrief(siteBase, country, mailLang, fetchImpl, retryDelayMs);
+    const brief = await loadCountryBrief(siteBase, country, mailLang, fetchImpl, retryDelayMs, internalApiSecret);
     const section = brief ? renderCountryImpactSection(brief, { lang: mailLang, publicBase: base }) : null;
     if (section) sections.push(section);
   }

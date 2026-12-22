@@ -329,3 +329,70 @@ describe("확인 직후 심층 보고서 발송", () => {
     expect(calls.filter((p) => p.includes("official-docs")).length).toBeLessThanOrEqual(2);
   });
 });
+
+describe("내부 워커 인증 — 심층 보고서 원천 로더", () => {
+  it("internalApiSecret 을 넘기면 소식·문서·연구기관 API 호출 전부에 Authorization: Bearer 를 붙인다", async () => {
+    const seen: { path: string; authorization: string | null }[] = [];
+    const inner = feedFetch();
+    const spy = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      seen.push({ path: url.pathname, authorization: new Headers(init?.headers).get("authorization") });
+      return inner(input, init);
+    }) as unknown as typeof fetch;
+
+    const feeds = await loadDeepReportFeeds({
+      base: "https://cv.test",
+      fetchImpl: spy,
+      lang: "ko",
+      now: NOW,
+      retryDelayMs: 0,
+      internalApiSecret: "deep-secret",
+    });
+    expect(feeds.newsOk).toBe(true);
+    await loadDeepReportResearch({
+      base: "https://cv.test",
+      fetchImpl: spy,
+      category: "nuclear",
+      days: 7,
+      retryDelayMs: 0,
+      timeoutMs: 6_000,
+      internalApiSecret: "deep-secret",
+    });
+
+    expect(seen.map((c) => c.path)).toEqual(
+      expect.arrayContaining(["/api/news-stream", "/api/official-docs", "/api/deep-report-sources"]),
+    );
+    expect(seen.every((c) => c.authorization === "Bearer deep-secret")).toBe(true);
+  });
+
+  it("sendDeepReportBatch 도 options.internalApiSecret 을 원천 호출에 넘긴다", async () => {
+    const seen: (string | null)[] = [];
+    const inner = feedFetch({ research: "single" });
+    const spy = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get("authorization"));
+      return inner(input, init);
+    }) as unknown as typeof fetch;
+
+    const { send } = recorder();
+    const result = await sendDeepReportBatch(
+      { ...options(send, spy), internalApiSecret: "batch-secret" },
+      target(["nuclear"]),
+    );
+    expect(result.sent).toBe(1);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((value) => value === "Bearer batch-secret")).toBe(true);
+  });
+
+  it("시크릿이 없으면 Authorization 헤더를 붙이지 않는다", async () => {
+    const seen: (string | null)[] = [];
+    const inner = feedFetch();
+    const spy = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get("authorization"));
+      return inner(input, init);
+    }) as unknown as typeof fetch;
+
+    await loadDeepReportFeeds({ base: "https://cv.test", fetchImpl: spy, lang: "ko", now: NOW, retryDelayMs: 0 });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((value) => value === null)).toBe(true);
+  });
+});
