@@ -22,6 +22,7 @@ import {
   GROUND_FACILITY_EXTRUSION_MIN_ZOOM,
   GROUND_FACILITY_MAX_ZOOM,
   GROUND_FACILITY_MIN_ZOOM,
+  GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM,
   GROUND_STRATEGIC_NUCLEAR_OUTLINE,
 } from "@/lib/groundFacilities3d";
 import {
@@ -32,6 +33,7 @@ const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 
 export const GROUND_FACILITY_SOURCE_ID = "ground-facility-source";
 export const GROUND_FACILITY_LAYER_ID = "ground-facility-extrusion";
+export const GROUND_STRATEGIC_NUCLEAR_LAYER_ID = "ground-facility-strategic-extrusion";
 export const GROUND_FACILITY_SELECTED_LAYER_ID = "ground-facility-selected";
 
 export const GROUND_WIRING_SOURCE_ID = "ground-wiring-source";
@@ -107,6 +109,23 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
             type="fill-extrusion"
             minzoom={GROUND_FACILITY_EXTRUSION_MIN_ZOOM}
             maxzoom={GROUND_FACILITY_MAX_ZOOM}
+            filter={["!=", ["get", "strategic"], 1]}
+            paint={{
+              "fill-extrusion-color": groundFacilityColorExpression(),
+              "fill-extrusion-height": groundFacilityHeightExpression(),
+              "fill-extrusion-base": ["get", "baseM"],
+              "fill-extrusion-opacity": groundFacilityOpacityExpression(),
+              "fill-extrusion-vertical-gradient": true,
+            }}
+          />
+          {/* 군사 목적 전략 핵시설 — 검은 3D 매스. 일반 시설(8+)보다 먼저 6.5부터 그려
+              평양~삭간몰을 한 화면에 담는 저배율에서도 위치가 바로 읽히게 한다 */}
+          <LooseLayer
+            id={GROUND_STRATEGIC_NUCLEAR_LAYER_ID}
+            type="fill-extrusion"
+            minzoom={GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM}
+            maxzoom={GROUND_FACILITY_MAX_ZOOM}
+            filter={["==", ["get", "strategic"], 1]}
             paint={{
               "fill-extrusion-color": groundFacilityColorExpression(),
               "fill-extrusion-height": groundFacilityHeightExpression(),
@@ -129,17 +148,17 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
               "fill-extrusion-opacity": 0.5,
             }}
           />
-          {/* 군사 목적 전략 핵시설 — 검은 3D 매스의 바닥 윤곽 (어두운 지구본 위 가독성) */}
+          {/* 군사 목적 전략 핵시설 — 검은 3D 매스의 바닥 윤곽 (어두운 인텔 모드 위 가독성) */}
           <LooseLayer
             id="ground-facility-strategic-outline"
             type="line"
-            minzoom={GROUND_FACILITY_EXTRUSION_MIN_ZOOM}
+            minzoom={GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM}
             maxzoom={GROUND_FACILITY_MAX_ZOOM}
             filter={["==", ["get", "strategic"], 1]}
             paint={{
               "line-color": GROUND_STRATEGIC_NUCLEAR_OUTLINE,
-              "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 0.8, 12, 1.6],
-              "line-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0.75, 13.5, 0.15],
+              "line-width": ["interpolate", ["linear"], ["zoom"], 6.5, 1.4, 12, 2.4],
+              "line-opacity": 0.95,
             }}
           />
         </Source>

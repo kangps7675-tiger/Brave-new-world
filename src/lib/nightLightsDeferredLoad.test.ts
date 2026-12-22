@@ -17,6 +17,7 @@ import {
   GROUND_FACILITY_EXTRUSION_MIN_ZOOM,
   GROUND_FACILITY_MAX_ZOOM,
   GROUND_FACILITY_MIN_ZOOM,
+  GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM,
 } from "@/lib/groundFacilities3d";
 
 const ROOT = process.cwd();
@@ -122,18 +123,24 @@ describe("렌더링 3차 최적화 배선", () => {
     expect(src).toContain("ground-osm-line-glow");
   });
 
-  it("3D fill-extrusion은 지역 스케일(8+)부터만 올린다 — 선택 시설 강조는 6.5부터 유지", () => {
+  it("일반 3D fill-extrusion은 지역 스케일(8+)부터만 올리고, 선택·전략 핵시설 레이어는 6.5부터 유지", () => {
     expect(GROUND_FACILITY_MIN_ZOOM).toBe(6.5);
     expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(8);
     expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBeGreaterThan(GROUND_FACILITY_MIN_ZOOM);
     expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBeLessThanOrEqual(GROUND_FACILITY_MAX_ZOOM);
+    expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBe(GROUND_FACILITY_MIN_ZOOM);
 
     const src = readFileSync(join(ROOT, "src/components/globe/GroundInfraLayers.tsx"), "utf-8");
     const extrusion = src.slice(
       src.indexOf(`id={GROUND_FACILITY_LAYER_ID}`),
-      src.indexOf(`id={GROUND_FACILITY_SELECTED_LAYER_ID}`),
+      src.indexOf(`id={GROUND_STRATEGIC_NUCLEAR_LAYER_ID}`),
     );
     expect(extrusion).toContain("minzoom={GROUND_FACILITY_EXTRUSION_MIN_ZOOM}");
+    const strategic = src.slice(
+      src.indexOf(`id={GROUND_STRATEGIC_NUCLEAR_LAYER_ID}`),
+      src.indexOf(`id={GROUND_FACILITY_SELECTED_LAYER_ID}`),
+    );
+    expect(strategic).toContain("minzoom={GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM}");
     const selected = src.slice(
       src.indexOf(`id={GROUND_FACILITY_SELECTED_LAYER_ID}`),
       src.indexOf(`id="ground-facility-strategic-outline"`),
@@ -143,7 +150,7 @@ describe("렌더링 3차 최적화 배선", () => {
       src.indexOf(`id="ground-facility-strategic-outline"`),
       src.indexOf(`id={GROUND_WIRING_SOURCE_ID}`),
     );
-    expect(outline).toContain("minzoom={GROUND_FACILITY_EXTRUSION_MIN_ZOOM}");
+    expect(outline).toContain("minzoom={GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM}");
   });
 
   it("MapGlobeView는 야경 소스를 유휴 분산 훅으로 붙이고, 밤 세기 effect가 붙을 때마다 다시 맞춘다", () => {
