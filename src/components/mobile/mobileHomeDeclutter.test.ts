@@ -358,7 +358,7 @@ describe("⑤ 뉴스 카드 다이어트 — 제목 + 메타 + CTA, 구분선 �
   it("가로 구분선은 섹션 경계에만 남는다 — 목록 행 border-b 없음", () => {
     expect(html).not.toMatch(/<li[^>]*border-b/);
     const lines = html.match(/border-(?:t|b)(?!\w)/g) ?? [];
-    // 급보/거시/지정학/기업/1차 원문 5구획 — 구획 경계선만 (종전 행마다 1줄씩 있던 것 제거)
-    expect(lines.length).toBeLessThanOrEqual(4);
+    // 급보/거시/지정학/기업/기업·핵심 23개사/1차 원문 6구획 — 구획 경계선만 (종전 행마다 1줄씩 있던 것 제거)
+    expect(lines.length).toBeLessThanOrEqual(5);
   });
 });

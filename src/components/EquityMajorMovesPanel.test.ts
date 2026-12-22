@@ -105,7 +105,7 @@ function renderView(
       lang: over.lang ?? "ko",
       status: over.status ?? "ready",
       rows,
-      mode: over.mode ?? "major",
+      mode: over.mode ?? "all",
       expandedTicker: over.expandedTicker ?? null,
       bundles: over.bundles ?? {},
       onRetry: over.onRetry,
@@ -117,24 +117,42 @@ function visibleText(html: string): string {
   return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 }
 
-describe("EquityMajorMovesView — 급등락 · 장기 변동 종목", () => {
-  it("기본 화면은 「급등락 · 장기 변동 종목만 보기」 — 임계치 미달 종목은 숨긴다", () => {
+describe("EquityMajorMovesView — 전체 보기(기본) · 주목 변동", () => {
+  it("기본 화면은 「전체 보기」 — 23개사를 모두 보여 주고 「주목 변동」 종목을 맨 위에 올린다", () => {
     const html = renderView();
     expect(html).toContain("data-equity-major-moves");
-    expect(html).toContain('data-equity-major-moves-mode="major"');
+    expect(html).toContain('data-equity-major-moves-mode="all"');
     expect(html).toContain('data-equity-major-moves-major-count="2"');
-    // 토글 두 개 — 기본은 주목 변동만, 보조로 전체 보기
-    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-equity-move-mode="major"[^>]*>급등락 · 장기 변동 종목만 보기<\/button>/);
-    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-equity-move-mode="all"[^>]*>전체 보기<\/button>/);
-    expect(html).toContain("data-equity-move-row=\"LMT\"");
-    expect(html).toContain("data-equity-move-row=\"NVDA\"");
-    // TSM(일간 1.2% · 1개월 2.0% · 3개월 3.0%)은 기본 화면에서 숨는다
-    expect(html).not.toContain("data-equity-move-row=\"TSM\"");
-    expect(visibleText(html)).toContain("임계치 미만 21개 숨김 · 전체 23개");
+    // 토글 두 개 — 기본은 전체 보기, 보조로 주목 변동만 보기 (전체 보기가 앞)
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-equity-move-mode="all"[^>]*>전체 보기<\/button>/);
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*data-equity-move-mode="major"[^>]*>주목 변동만 보기<\/button>/);
+    expect(html.indexOf('data-equity-move-mode="all"')).toBeLessThan(html.indexOf('data-equity-move-mode="major"'));
+    // 23개 줄이 모두 있다
+    expect((html.match(/data-equity-move-row=/g) ?? []).length).toBe(23);
+    // 주목 변동(NVDA·LMT)이 임계치 미만(TSM)보다 위에 온다 — 초과 폭이 큰 NVDA가 먼저
+    const nvdaIdx = html.indexOf('data-equity-move-row="NVDA"');
+    const lmtIdx = html.indexOf('data-equity-move-row="LMT"');
+    const tsmIdx = html.indexOf('data-equity-move-row="TSM"');
+    expect(nvdaIdx).toBeGreaterThan(-1);
+    expect(lmtIdx).toBeGreaterThan(nvdaIdx);
+    expect(tsmIdx).toBeGreaterThan(lmtIdx);
+    expect(html).toContain('data-equity-move-badge="major"');
+    // 전체 보기에서는 숨김 건수 줄을 적지 않는다
+    expect(html).not.toContain("data-equity-major-moves-hidden");
     // 임계치 안내
     expect(visibleText(html)).toContain("4.0%");
     expect(visibleText(html)).toContain("15.0%");
     expect(visibleText(html)).toContain("25.0%");
+  });
+
+  it("「주목 변동만 보기」로 좁히면 주목 변동 종목만 남고, 숨긴 수를 적는다", () => {
+    const html = renderView({ mode: "major" });
+    expect(html).toContain('data-equity-major-moves-mode="major"');
+    expect((html.match(/data-equity-move-row=/g) ?? []).length).toBe(2);
+    expect(html).toContain('data-equity-move-row="LMT"');
+    expect(html).toContain('data-equity-move-row="NVDA"');
+    expect(html).not.toContain('data-equity-move-row="TSM"');
+    expect(visibleText(html)).toContain("임계치 미만 21개 숨김 · 전체 23개");
   });
 
   it("주목 변동 줄은 「주목 변동」 배지 · 넘은 임계치 이름 · 1일/1개월/3개월 값을 단다", () => {
@@ -254,7 +272,7 @@ describe("EquityMajorMovesView — 급등락 · 장기 변동 종목", () => {
     const html = renderView({ lang: "en" });
     const text = visibleText(html);
     expect(text).toContain("Sharp moves");
-    expect(text).toContain("long-term trends only");
+    expect(text).toContain("Major moves only");
     expect(text).toContain("Show all");
     expect(text).toContain("Major move");
     expect(/[가-힣]/.test(text)).toBe(false);

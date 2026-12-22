@@ -19,6 +19,7 @@ import {
   type EquityMoveClueGroup,
 } from "@/lib/markets/equityMoveClues";
 import {
+  DEFAULT_EQUITY_MOVE_FILTER_MODE,
   EQUITY_MOVE_CLUE_GROUP_ORDER,
   EQUITY_MOVE_FILTER_MODES,
   classifyCoreEquityMoves,
@@ -58,8 +59,9 @@ import {
  *
  * 강필성 확정 범위(2026-12-22): "단기 등락신호 무시하고 장기 등락 또는 급등락 위주로 보고 싶어"
  *  - 표시 기준: 일간 |1d| ≥ 4.0% (단기 급등락) 또는 |1m| ≥ 15.0% · |3m| ≥ 25.0% (장기 추세)
- *  - 기본 화면은 「급등락 · 장기 변동 종목만 보기」. 임계치 미만 종목의 등락 배지는 숨기고,
- *    「전체 보기」를 골랐을 때만 조용히 이름만 보여 준다.
+ *  - 2026-12-23 확정: 기본 화면은 「전체 보기」 — 핵심 23개사를 모두 보여 주고
+ *    「주목 변동」 종목을 맨 위에 강조 배지로 올린다. 보조 토글 「주목 변동만 보기」로 좁힌다.
+ *    임계치 미만 종목의 등락 배지는 「전체 보기」에서도 숨기고 「임계치 미만」만 적는다.
  *  - 임계치를 넘은 종목을 누르면 같은 시간대(72시간)에 확인된 3종 단서를 펼친다:
  *      ① 기업 뉴스 · SEC 8-K 공시  ② DoD/DSCA 공고  ③ 동시간대 지정학 이벤트
  *    없으면 「확인된 관련 기록 없음」, 그리고 「동시간대 확인된 공시·보도 · 원인 단정 아님」 고정 문구.
@@ -502,7 +504,7 @@ export function EquityMajorMovesPanel({
 }) {
   const [tickers, setTickers] = useState<StockTickerItem[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [mode, setMode] = useState<EquityMoveFilterMode>("major");
+  const [mode, setMode] = useState<EquityMoveFilterMode>(DEFAULT_EQUITY_MOVE_FILTER_MODE);
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
   const [filingsByTicker, setFilingsByTicker] = useState<Record<string, FilingsState>>({});
   const [reloadKey, setReloadKey] = useState(0);
