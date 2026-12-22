@@ -14,3 +14,74 @@ export function newsClusterKey(title: string): string {
     .sort()
     .join("-");
 }
+
+/** 같은 사건 판단에서 낱말로 치지 않는 흔한 말 — 나라 이름·보도 동사·접속어 */
+const GROUPING_STOPWORDS = new Set([
+  "says", "said", "after", "with", "from", "that", "this", "over", "into", "amid", "about", "their", "them",
+  "been", "were", "will", "would", "could", "have", "more", "than", "news", "live", "update", "updates",
+  "latest", "report", "reports", "reported", "video", "photo", "photos", "what", "when", "where", "which",
+  "russia", "russian", "ukraine", "ukrainian", "israel", "israeli", "iran", "iranian", "china", "chinese",
+  "attack", "attacks", "strike", "strikes", "killed", "dead", "wounded", "injured", "hits", "hit",
+]);
+
+/** 같은 사건으로 묶는 시간 폭 — 시작값 */
+export const SAME_EVENT_WINDOW_MS = 6 * 60 * 60_000;
+/** 겹쳐야 하는 낱말 수와 작은 쪽 대비 비율 — 시작값 */
+export const SAME_EVENT_MIN_SHARED = 2;
+export const SAME_EVENT_MIN_RATIO = 0.6;
+
+function eventTokens(title: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of title.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)) {
+    if (raw.length <= 3 || GROUPING_STOPWORDS.has(raw)) continue;
+    // 복수형 s를 떼어 «apartment»와 «apartments»를 같은 낱말로 본다
+    out.add(raw.length > 4 && raw.endsWith("s") ? raw.slice(0, -1) : raw);
+  }
+  return out;
+}
+
+export function isSameEventTitles(a: Set<string>, b: Set<string>): boolean {
+  const smaller = Math.min(a.size, b.size);
+  if (smaller === 0) return false;
+  let shared = 0;
+  for (const t of a) if (b.has(t)) shared += 1;
+  return shared >= SAME_EVENT_MIN_SHARED && shared / smaller >= SAME_EVENT_MIN_RATIO;
+}
+
+/**
+ * 제목이 다른 매체의 같은 사건을 한 묶음으로 잇는다.
+ * `newsClusterKey`는 제목 앞 낱말 6개가 통째로 같아야 묶여, 같은 공격을 다르게 쓴 두 매체가 따로 서서
+ * 둘 다 «단독 보도»로 읽혔다(2026-12-23 점검: 키이우 아파트 공격, Ukrinform과 Ukrainska Pravda).
+ *
+ * 두 기사가 의미 있는 낱말을 2개 이상, 작은 쪽의 60% 이상 공유하고 발행이 6시간 안이면 같은 사건이다.
+ * 묶음 대표는 처음 만난 기사이고, 낱말 비교는 대표하고만 한다(체인으로 번지지 않게). 대표가 없으면
+ * 예전 열쇠(`newsClusterKey`)를 그대로 쓴다. 반환은 입력 순서와 같은 열쇠 배열이다.
+ */
+export function groupSameEventKeys(items: ReadonlyArray<{ title: string; pubDate?: string }>): string[] {
+  const reps: Array<{ key: string; tokens: Set<string>; ts: number | null }> = [];
+  const keys: string[] = [];
+  for (const item of items) {
+    const own = newsClusterKey(item.title);
+    const tokens = eventTokens(item.title);
+    const parsed = item.pubDate ? Date.parse(item.pubDate) : NaN;
+    const ts = Number.isFinite(parsed) ? parsed : null;
+    let joined: string | null = null;
+    for (const rep of reps) {
+      if (rep.key === own) {
+        joined = rep.key;
+        break;
+      }
+      if (ts != null && rep.ts != null && Math.abs(ts - rep.ts) > SAME_EVENT_WINDOW_MS) continue;
+      if (isSameEventTitles(tokens, rep.tokens)) {
+        joined = rep.key;
+        break;
+      }
+    }
+    if (joined == null) {
+      reps.push({ key: own, tokens, ts });
+      joined = own;
+    }
+    keys.push(joined);
+  }
+  return keys;
+}
