@@ -130,14 +130,33 @@ describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () =>
     expect(html).toContain("베타 Pro");
   });
 
-  it("무료와 베타 Pro가 무엇을 주고 무엇을 잠그는지 줄로 적는다", () => {
+  it("무료 3줄과 베타 Pro 7줄을 줄로 적는다 — 무료 칸이 체크인 줄은 무료 줄뿐이다", () => {
     delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
     const html = modal();
-    expect(html).toContain('data-earlybird-row="free"');
-    expect(html).toContain('data-earlybird-row="pro"');
+    expect(html.match(/data-earlybird-row="free"/g)?.length).toBe(3);
+    expect(html.match(/data-earlybird-row="pro"/g)?.length).toBe(7);
     expect(html).toContain("1차 공식 원문 A4");
-    expect(html).toContain("달러 유동성 · COT 전체 목록");
+    expect(html).toContain("CFTC COT 6개 시장 전체 목록");
     expect(html).toContain("매크로 데스크 레짐 래더 · 1년 추이");
+    expect(html).toContain("화약고 동시 징후 레이더");
+    expect(html).toContain("실시간 군용기 ADS-B");
+    expect(html).toContain("SEC Form 4 내부자 거래");
+    expect(html).toContain("교차 조건 경보");
+  });
+
+  it("베타 기간 중 먼저 열어 둔 Pro 기능은 beta-open · 각주로 솔직하게 밝힌다", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = modal();
+    expect(html.match(/data-earlybird-pro-state="beta-open"/g)?.length).toBe(4);
+    expect(html.match(/data-earlybird-pro-state="gated"/g)?.length).toBe(2);
+    expect(html.match(/data-earlybird-pro-state="limited"/g)?.length).toBe(1);
+    expect(html).toContain("data-earlybird-beta-note");
+    expect(html).toContain("data-earlybird-pro-heading");
+    expect(html).toContain("베타 Pro에서 열리는 것");
+    expect(html).toContain("† 베타 기간 중 먼저 공개");
+    expect(html).toContain("베타 기간 중 먼저 열어 둔 Pro 기능");
+    expect(html).toContain("Polar.sh 결제가 열리면 Pro 전용으로 잠깁니다");
+    expect(html).toContain("지금은 예약만 · 청구 없음");
   });
 
   it("체크아웃 링크가 없으면 이메일 예약 폼을 띄운다 — 주소·동의·숨은 칸", () => {
@@ -177,7 +196,8 @@ describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () =>
     const html = modal({ en: true });
     expect(html).toContain("first 2 months");
     expect(html).toContain("Reserve Early Bird $29");
-    expect(html).toContain("Dollar liquidity · full COT list");
+    expect(html).toContain("full CFTC COT for 6 markets");
+    expect(html).toContain("opened early during the beta");
     expect(html).not.toMatch(/[가-힣]/);
   });
 

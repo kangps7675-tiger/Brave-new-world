@@ -14,6 +14,13 @@ import {
   type EarlyBirdMode,
 } from "@/lib/betaFunnel";
 import {
+  PRO_COMPARISON_BETA_NOTE,
+  PRO_COMPARISON_FREE_ROWS,
+  PRO_COMPARISON_PRO_HEADING,
+  PRO_COMPARISON_PRO_ROWS,
+  type ProCompareRow,
+} from "@/lib/proComparison";
+import {
   trackProCheckoutClick,
   trackProEarlyBirdModalOpen,
   trackProWaitlistSubmit,
@@ -27,24 +34,59 @@ import {
  *  - 아직 없으면 이메일 예약(웨이트리스트)으로 받는다 — 기존 `/api/email/subscribe`(이중 동의 확인 메일)를
  *    그대로 타고 `tier: "earlybird"` 값을 함께 보낸다. 예약 완료는 이 기기에도 남긴다.
  *
+ * 비교표는 `src/lib/proComparison.ts` 한곳에서 온다. 저장소에 실제로 있는 기능만 적고,
+ * 베타 기간 중 먼저 열어 둔 Pro 기능(`state: "beta-open"`)은 † 와 각주로 솔직하게 밝힌다.
+ * 지금 실제로 잠긴 줄(`gated`)은 ProFeatureGate 가 붙은 두 곳, 한도가 있는 줄(`limited`)은
+ * 조건부 경보(무료 규칙 2개)뿐이다.
+ *
+ * 머리줄의 닫기 단추는 흐름 안에 둔다 — 절대 배치라서 가격 글자를 덮던 문제를 없앤다.
  * Escape·닫기·초점 가둠은 `useDialog`가 맡는다(BriefingSignupDialog와 같은 창 결).
  */
 
 const LABEL = "font-mono text-micro uppercase tracking-[0.14em] text-cv-termMuted";
 const FIELD =
-  "w-full rounded-[2px] border border-cv-termLine bg-cv-termBg px-2.5 py-2 font-mono text-meta text-cv-termText outline-none placeholder:text-cv-termMuted focus:border-cv-amber/70";
+  "w-full rounded-[2px] border border-cv-termLine bg-cv-termBg px-2.5 py-1.5 font-mono text-meta text-cv-termText outline-none placeholder:text-cv-termMuted focus:border-cv-amber/70";
 
 type Phase = "idle" | "sending" | "sent" | "consent" | "invalid" | "down";
 
-const COMPARE_ROWS: ReadonlyArray<{ ko: string; en: string; free: string; pro: string }> = [
-  { ko: "지구본 · 실시간 항공 · 화재", en: "Globe · live aircraft · fires", free: "✓", pro: "✓" },
-  { ko: "예측시장 확률 · 속보", en: "Prediction-market odds · flash news", free: "✓", pro: "✓" },
-  { ko: "1차 공식 원문 A4", en: "Primary-source A4 dispatches", free: "✓", pro: "✓" },
-  { ko: "달러 유동성 · COT 요약", en: "Dollar liquidity · COT summary", free: "✓", pro: "✓" },
-  { ko: "매크로 데스크 지표 줄", en: "Macro desk indicator rows", free: "✓", pro: "✓" },
-  { ko: "달러 유동성 · COT 전체 목록", en: "Dollar liquidity · full COT list", free: "—", pro: "✓" },
-  { ko: "매크로 데스크 레짐 래더 · 1년 추이", en: "Macro desk regime ladder · 1Y trend", free: "—", pro: "✓" },
-];
+const ROW_GRID = "grid grid-cols-[1fr_3.5rem_5rem] items-center gap-x-2 sm:grid-cols-[1fr_4rem_5.5rem]";
+
+function CompareRow({ row, en }: { row: ProCompareRow; en: boolean }) {
+  const free = en ? row.freeEn : row.freeKo;
+  const pro = en ? row.proEn : row.proKo;
+  const proOnly = row.state !== "free";
+  return (
+    <li
+      className={`${ROW_GRID} px-2.5 py-[3px] font-mono text-micro ${
+        proOnly ? "bg-cv-amber/[0.04]" : ""
+      }`}
+      data-earlybird-row={proOnly ? "pro" : "free"}
+      data-earlybird-feature={row.id}
+      data-earlybird-pro-state={proOnly ? row.state : undefined}
+    >
+      <span className="min-w-0 text-cv-termText2">
+        {en ? row.en : row.ko}
+        {row.state === "beta-open" ? (
+          <span
+            aria-hidden
+            className="ml-0.5 font-bold text-cv-amberText"
+            title={en ? PRO_COMPARISON_BETA_NOTE.en : PRO_COMPARISON_BETA_NOTE.ko}
+          >
+            †
+          </span>
+        ) : null}
+      </span>
+      <span className={`text-center ${proOnly ? "text-cv-termMuted" : "text-cv-ok"}`}>{free}</span>
+      <span
+        className={`text-center ${
+          proOnly ? "font-bold text-cv-amberText" : "text-cv-ok/70"
+        }`}
+      >
+        {pro}
+      </span>
+    </li>
+  );
+}
 
 export function ProEarlyBirdModal({
   open,
@@ -113,15 +155,15 @@ export function ProEarlyBirdModal({
     <div
       ref={ref}
       tabIndex={-1}
-      className={`pointer-events-auto fixed inset-0 flex items-start justify-center overflow-y-auto bg-[#05080d]/80 px-3 py-6 outline-none ${zc("toast")}`}
+      className={`pointer-events-auto fixed inset-0 flex items-start justify-center overflow-y-auto bg-[#05080d]/80 px-3 py-4 outline-none sm:py-6 ${zc("toast")}`}
       role="dialog"
       aria-modal="true"
       aria-label={en ? "Beta Early Bird — Pro plan" : "베타 얼리버드 — Pro 요금제"}
       data-pro-earlybird-modal
       data-earlybird-mode={mode}
     >
-      <div className="relative my-auto w-full max-w-[42rem]">
-        <div className="flex flex-wrap items-center gap-x-2 border border-b-0 border-cv-termLine bg-cv-termBg px-3 py-2 font-mono text-micro uppercase tracking-[0.12em] text-cv-termText">
+      <div className="relative my-auto w-full max-w-[47rem]" data-earlybird-panel>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border border-b-0 border-cv-termLine bg-cv-termBg py-1.5 pl-3 pr-1.5 font-mono text-micro uppercase tracking-[0.12em] text-cv-termText">
           <span className="border border-cv-termLine px-1 font-bold">VERDICTGLOBE</span>
           <span aria-hidden className="text-[#22d3ee]">
             {"//"}
@@ -129,24 +171,24 @@ export function ProEarlyBirdModal({
           <span className="font-bold tracking-[0.14em] text-cv-amberText">
             {en ? "BETA EARLY BIRD" : "베타 얼리버드"}
           </span>
-          <span className="ml-auto normal-case tracking-[0.04em] text-cv-termMuted">
+          <span className="ml-auto whitespace-nowrap normal-case tracking-[0.04em] text-cv-termMuted">
             {en ? "first 2 months $29/mo → $49/mo" : "첫 2개월 $29/월 → $49/월"}
           </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={en ? "Close the Early Bird window" : "얼리버드 창 닫기"}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-cv-termLine bg-cv-termBg text-base leading-none text-cv-termText2 hover:border-cv-amber/70 hover:bg-cv-amber/10 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+          >
+            ×
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={en ? "Close the Early Bird window" : "얼리버드 창 닫기"}
-          className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-[2px] border border-cv-termLine bg-cv-termBg text-base leading-none text-cv-termText2 hover:border-cv-amber/70 hover:bg-cv-amber/10 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
-        >
-          ×
-        </button>
 
-        <div className="space-y-3 border border-cv-termLine bg-cv-termBg px-4 py-4 sm:px-5">
+        <div className="space-y-2 border border-cv-termLine bg-cv-termBg px-4 py-3 sm:px-5">
           {/* 가격 */}
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-1 border border-cv-amber/35 bg-cv-termPanel/70 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-cv-amber/35 bg-cv-termPanel/70 px-3 py-1.5">
             <div className="flex items-baseline gap-1">
-              <span className="font-mono text-[28px] font-bold leading-none text-cv-amberText">
+              <span className="font-mono text-[26px] font-bold leading-none text-cv-amberText">
                 {`$${BETA_FUNNEL.earlyBirdPriceUsd}`}
               </span>
               <span className="font-mono text-meta text-cv-termText2">{en ? "/mo" : "/월"}</span>
@@ -161,11 +203,21 @@ export function ProEarlyBirdModal({
               <span>{`$${BETA_FUNNEL.regularPriceUsd}`}</span>
               <span className="text-cv-termMuted">{en ? "/mo after" : "/월 이후"}</span>
             </div>
+            {mode === "waitlist" ? (
+              <span
+                className="ml-auto font-mono text-micro uppercase tracking-[0.06em] text-cv-termMuted"
+                data-earlybird-no-charge
+              >
+                {en ? "Reserve only · no charge yet" : "지금은 예약만 · 청구 없음"}
+              </span>
+            ) : null}
           </div>
 
           {/* 무료 vs 베타 Pro */}
-          <div className="border border-cv-termLine/70">
-            <div className="grid grid-cols-[1fr_4rem_5rem] items-center gap-x-2 border-b border-cv-termLine/70 bg-cv-termPanel/60 px-2.5 py-1.5 sm:grid-cols-[1fr_4.5rem_6rem]">
+          <div className="border border-cv-termLine/70" data-earlybird-compare>
+            <div
+              className={`${ROW_GRID} border-b border-cv-termLine/70 bg-cv-termPanel/60 px-2.5 py-1`}
+            >
               <span className={LABEL}>{en ? "What you get" : "무엇이 열리나"}</span>
               <span className={`${LABEL} text-center`}>{en ? "Free" : "무료"}</span>
               <span className="text-center font-mono text-micro font-bold uppercase tracking-[0.1em] text-cv-amberText">
@@ -173,25 +225,28 @@ export function ProEarlyBirdModal({
               </span>
             </div>
             <ul className="divide-y divide-cv-termLine/40">
-              {COMPARE_ROWS.map((row) => {
-                const locked = row.pro === "✓" && row.free === "—";
-                return (
-                  <li
-                    key={row.ko}
-                    className="grid grid-cols-[1fr_4rem_5rem] items-center gap-x-2 px-2.5 py-1 font-mono text-micro sm:grid-cols-[1fr_4.5rem_6rem]"
-                    data-earlybird-row={locked ? "pro" : "free"}
-                  >
-                    <span className="min-w-0 text-cv-termText2">{en ? row.en : row.ko}</span>
-                    <span className="text-center text-cv-termMuted">{row.free}</span>
-                    <span
-                      className={`text-center font-bold ${locked ? "text-cv-amberText" : "text-cv-ok"}`}
-                    >
-                      {row.pro}
-                    </span>
-                  </li>
-                );
-              })}
+              {PRO_COMPARISON_FREE_ROWS.map((row) => (
+                <CompareRow key={row.id} row={row} en={en} />
+              ))}
+              <li
+                className="flex items-center gap-2 bg-cv-amber/10 px-2.5 py-1 font-mono text-micro font-bold uppercase tracking-[0.1em] text-cv-amberText"
+                data-earlybird-pro-heading
+              >
+                <span>{en ? PRO_COMPARISON_PRO_HEADING.en : PRO_COMPARISON_PRO_HEADING.ko}</span>
+                <span className="ml-auto font-normal normal-case tracking-[0.02em] text-cv-termMuted">
+                  {en ? "† open early during beta" : "† 베타 기간 중 먼저 공개"}
+                </span>
+              </li>
+              {PRO_COMPARISON_PRO_ROWS.map((row) => (
+                <CompareRow key={row.id} row={row} en={en} />
+              ))}
             </ul>
+            <p
+              className="border-t border-cv-termLine/40 px-2.5 py-1.5 font-mono text-micro leading-snug text-cv-termMuted"
+              data-earlybird-beta-note
+            >
+              {en ? PRO_COMPARISON_BETA_NOTE.en : PRO_COMPARISON_BETA_NOTE.ko}
+            </p>
           </div>
 
           {safeCheckoutUrl ? (
@@ -215,7 +270,7 @@ export function ProEarlyBirdModal({
             </div>
           ) : (
             /* 4단 · 이메일 예약(웨이트리스트) */
-            <div className="space-y-2 border-t border-cv-termLine/70 pt-2.5" data-earlybird-waitlist>
+            <div className="space-y-2 border-t border-cv-termLine/70 pt-2" data-earlybird-waitlist>
               <p className={LABEL}>{en ? "Reserve Early Bird" : "얼리버드 예약"}</p>
               {phase === "sent" ? (
                 <div
@@ -235,7 +290,7 @@ export function ProEarlyBirdModal({
                 </div>
               ) : (
                 <form onSubmit={onSubmit} noValidate={false} data-earlybird-form>
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-0.5">
                     <label htmlFor="earlybird-email" className={LABEL}>
                       {en ? "Email" : "이메일"}
                     </label>
@@ -255,12 +310,12 @@ export function ProEarlyBirdModal({
                       className="absolute -left-[9999px] h-0 w-0 opacity-0"
                     />
                   </div>
-                  <p className="mt-1.5 text-micro leading-snug text-cv-termMuted">
+                  <p className="mt-1 text-micro leading-snug text-cv-termMuted">
                     {en
                       ? "Early Bird reservations use the same morning-briefing sign-up and confirmation email. Checkout is not charged here — nothing is billed until Polar.sh opens."
                       : "얼리버드 예약도 아침 브리핑 신청과 같은 확인 메일로 마무리됩니다. 여기서는 결제하지 않고, Polar.sh가 열리기 전에는 청구되지 않습니다."}
                   </p>
-                  <label className="mt-2 flex items-start gap-2 text-micro leading-snug text-cv-termText2">
+                  <label className="mt-1.5 flex items-start gap-2 text-micro leading-snug text-cv-termText2">
                     <input
                       type="checkbox"
                       checked={consent}
