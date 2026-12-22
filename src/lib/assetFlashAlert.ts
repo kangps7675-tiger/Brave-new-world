@@ -21,6 +21,8 @@
 
 import { commodityOverlayConfig } from "@/lib/commodityPolymarketOverlay";
 import { validSparkline } from "@/lib/breakingMarketLink";
+import { isCoreCompanyTicker } from "@/lib/companyNewsCore";
+import { EQUITY_DAY_MOVE_THRESHOLD, evaluateEquityMove, equityMoveReadingOf } from "@/lib/markets/equityMoveFilter";
 import type { EnergyFlashNewsItem } from "@/lib/energyFlashGate";
 import type { FlashAlertInput } from "@/lib/flashAlert";
 import { tickerChangeTone, type StockTickerItem } from "@/lib/stockTickers";
@@ -261,18 +263,27 @@ export function selectAssetFlashCandidate(
     if (change == null || !Number.isFinite(change) || change === 0) continue;
     const price = typeof ticker.price === "number" && Number.isFinite(ticker.price) && ticker.price > 0 ? ticker.price : null;
 
+    const coreEquity = isCoreCompanyTicker(ticker.symbol);
     const dailyHit = Math.abs(change) >= rule.dailyPct;
     const prev = prevPrices[ticker.symbol];
     let tickPct: number | null = null;
     if (price != null && typeof prev === "number" && Number.isFinite(prev) && prev > 0) {
       tickPct = ((price - prev) / prev) * 100;
     }
-    const shortHit = tickPct != null && Math.abs(tickPct) >= rule.tickPct;
+    let shortHit = tickPct != null && Math.abs(tickPct) >= rule.tickPct;
 
-    if (!dailyHit && !shortHit) continue;
+    // 핵심 기업 주식 23개사(방산·반도체·에너지·해운) — 자잘한 단기 등락 신호를 무시한다.
+    // 일간 |1d| ≥ 4.0% 급등락일 때만 알림 후보이고, 직전 관측 대비(short) 단기 변동은 보지 않는다.
+    // 장기 추세(|1m| ≥ 15% · |3m| ≥ 25%)는 [기업] 탭 「주목 변동」 목록에서 따로 보여 준다.
+    let coreDayHit = dailyHit;
+    if (coreEquity) {
+      coreDayHit = evaluateEquityMove(ticker.symbol, equityMoveReadingOf(ticker)).dayMove;
+      shortHit = false;
+    }
+    if (!coreDayHit && !shortHit) continue;
 
     // 전일 대비가 문턱을 넘었으면 그쪽을 대표 등락률로 쓴다(더 오래 남는 사실).
-    const basis: "daily" | "short" = dailyHit ? "daily" : "short";
+    const basis: "daily" | "short" = coreDayHit ? "daily" : "short";
     const move = basis === "daily" ? change : (tickPct as number);
     const direction: "up" | "down" = move > 0 ? "up" : "down";
     const key = assetFlashShownKey(ticker.symbol, direction, now);
@@ -281,7 +292,11 @@ export function selectAssetFlashCandidate(
     const last = lastBySymbol.get(ticker.symbol);
     if (last != null && now - last < ASSET_FLASH_COOLDOWN_MS) continue;
 
-    const score = basis === "daily" ? Math.abs(change) / rule.dailyPct : Math.abs(move) / rule.tickPct;
+    // 핵심 기업 주식의 일간 문턱은 4.0% — 묶음 문턱(3%)이 아니라 실제 발동 문턱으로 점수를 낸다
+    const dailyDenominator = coreEquity
+      ? Math.max(rule.dailyPct, EQUITY_DAY_MOVE_THRESHOLD)
+      : rule.dailyPct;
+    const score = basis === "daily" ? Math.abs(change) / dailyDenominator : Math.abs(move) / rule.tickPct;
     if (!best || score > best.score) {
       const sparkline = validSparkline(ticker.sparkline);
       best = {

@@ -3,6 +3,19 @@
 import { useEffect, useState } from "react";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { StockWindowCluesView } from "@/components/globe/markets/StockWindowClues";
+import { isCoreCompanyTicker } from "@/lib/companyNewsCore";
+import { loadStockTickers } from "@/lib/stockTickersClient";
+import {
+  equityMoveBadgeLabel,
+  equityMoveHorizonLabel,
+  equityMoveLongTermUnconfirmed,
+  equityMoveTriggerLabel,
+  evaluateEquityMove,
+  equityMoveReadingOf,
+  formatEquityMovePercent,
+  type EquityMoveReading,
+  type EquityMoveVerdict,
+} from "@/lib/markets/equityMoveFilter";
 import { useDialog } from "@/hooks/useDialog";
 import { useOfficialRecordsState } from "@/hooks/useOfficialRecords";
 import { useSecDscaLive, type DscaFeedState } from "@/components/globe/hooks/useSecDscaLive";
@@ -158,6 +171,72 @@ export function secGeoDisclosureDigest(data: SecFinancialsResponse | null | unde
 
 export type SecFinancialsViewState = "loading" | "failed" | "ready";
 
+function moveToneClass(pct: number | null | undefined): string {
+  if (pct == null || !Number.isFinite(pct) || pct === 0) return "text-cv-termMuted";
+  return pct > 0 ? "text-cv-up" : "text-cv-down";
+}
+
+/**
+ * 「주목 변동」 배지 — 핵심 기업 주식(23개사)이 일간 |1d| ≥ 4.0% 또는
+ * 장기 추세(|1m| ≥ 15% · |3m| ≥ 25%)를 넘었을 때만 붙는다.
+ * 임계치 미만이면 등락 배지를 그리지 않는다(조용히 숨김 — 전체 목록은 [기업] 탭 「전체 보기」).
+ */
+export function EquityMoveBadgeRow({
+  verdict,
+  reading,
+  lang,
+}: {
+  verdict: EquityMoveVerdict;
+  reading: EquityMoveReading;
+  lang: LabelLanguage;
+}) {
+  if (!verdict.major) return null;
+  const cells: Array<{ horizon: "1d" | "1m" | "3m"; value: number | null }> = [
+    { horizon: "1d", value: reading.dayPercent },
+    { horizon: "1m", value: reading.monthPercent },
+    { horizon: "3m", value: reading.quarterPercent },
+  ];
+  return (
+    <div
+      data-equity-move-banner
+      data-equity-move-banner-major="1"
+      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-cv-termLine/70 bg-cv-termPanel/80 px-2.5 py-1 font-mono text-micro"
+    >
+      <span
+        data-equity-move-banner-badge
+        className="shrink-0 rounded-[2px] border border-cv-amber/60 bg-cv-amber/10 px-1.5 py-0.5 font-bold uppercase leading-none tracking-[0.06em] text-cv-amberText"
+      >
+        {equityMoveBadgeLabel(lang)}
+      </span>
+      {verdict.triggers.map((horizon) => (
+        <span
+          key={horizon}
+          data-equity-move-banner-trigger={horizon}
+          className="shrink-0 border border-cv-termLine px-1 leading-none text-cv-text2"
+        >
+          {equityMoveTriggerLabel(horizon, lang)}
+        </span>
+      ))}
+      <span className="flex flex-wrap items-baseline gap-x-2">
+        {cells.map(({ horizon, value }) => (
+          <span key={horizon} className="inline-flex items-baseline gap-1">
+            <span className="text-cv-termMuted">{equityMoveHorizonLabel(horizon, lang)}</span>
+            {value == null ? (
+              <span data-equity-move-banner-unconfirmed={horizon} className="text-cv-termMuted">
+                {equityMoveLongTermUnconfirmed(lang)}
+              </span>
+            ) : (
+              <span data-equity-move-banner-value={horizon} className={`font-bold tabular-nums ${moveToneClass(value)}`}>
+                {formatEquityMovePercent(value)}
+              </span>
+            )}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
 export function SecFinancialsPanelView({
   ticker,
   lang,
@@ -173,6 +252,7 @@ export function SecFinancialsPanelView({
   clueUltraLite = false,
   defenseOfficialStatus,
   defenseDscaState,
+  equityMove,
 }: {
   ticker: string;
   lang: LabelLanguage;
@@ -186,7 +266,7 @@ export function SecFinancialsPanelView({
   /** 「동시간대 확인된 단서」에 함께 쓰는 확인 매체 기사 (/api/company-news) */
   clueNews?: readonly CompanyNewsItem[];
   clueNewsStatus?: CompanyNewsViewStatus;
-  /** 창 기준 시각(epoch ms). 없으면 응답의 fetchedAt을 기준으로 삼는다(테스트 결정론) */
+  /** 창 기간(epoch ms). 없으면 응답의 fetchedAt을 기준으로 삼는다(테스트 결정론) */
   clueNow?: number;
   /** 경량(Ultra-Lite) 모드 — 이미 받은 SEC 공시만 쓰고 추가 조회분은 표시하지 않는다 */
   clueUltraLite?: boolean;
@@ -194,6 +274,8 @@ export function SecFinancialsPanelView({
   defenseOfficialStatus?: DefenseFeedStatus;
   /** 종목 → 국방부 계약·DSCA 연결 요약에 쓰는 DSCA 무기판매 피드 상태 */
   defenseDscaState?: DscaFeedState;
+  /** 핵심 기업 주식(23개사) 등락 읽기 — 주목 변동(임계치 이상)일 때만 배지가 붙는다 */
+  equityMove?: EquityMoveReading | null;
 }) {
   const en = lang === "en";
   const data = payload && payload.ok ? payload : null;
@@ -205,12 +287,14 @@ export function SecFinancialsPanelView({
   const geoDigest = secGeoDisclosureDigest(data);
   const fetchedMs = data?.fetchedAt ? Date.parse(data.fetchedAt) : NaN;
   const clueNowMs = clueNow ?? (Number.isFinite(fetchedMs) ? fetchedMs : Date.now());
+  const equityVerdict = equityMove ? evaluateEquityMove(ticker, equityMove) : null;
 
   return (
     <section
       data-sec-financials
       data-sec-financials-ticker={ticker}
       data-sec-financials-state={effectiveState}
+      data-sec-financials-equity-move={equityVerdict ? (equityVerdict.major ? "major" : "minor") : undefined}
       aria-label={en ? `${ticker} SEC EDGAR official financial summary` : `${ticker} SEC EDGAR 공식 재무 요약`}
       className="overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termPanel/70"
     >
@@ -227,6 +311,10 @@ export function SecFinancialsPanelView({
           {en ? "SEC EDGAR official financial summary" : "SEC EDGAR 공식 재무 요약"}
         </span>
       </header>
+
+      {equityVerdict && equityMove ? (
+        <EquityMoveBadgeRow verdict={equityVerdict} reading={equityMove} lang={lang} />
+      ) : null}
 
       {effectiveState === "loading" ? (
         <p
@@ -1111,10 +1199,33 @@ export function SecFinancialsSection({
   const [state, setState] = useState<LoadState>({ status: "loading", data: null });
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [ultraLite, setUltraLite] = useState(false);
+  const [equityMove, setEquityMove] = useState<EquityMoveReading | null>(null);
 
   useEffect(() => {
     setUltraLite(loadPerfPrefs().ultraLite);
   }, []);
+
+  // 핵심 기업 주식 23개사만 — 이미 받아 둔 /api/stock-tickers 캐시에서 1일·1개월·3개월 등락을 읽는다.
+  // 임계치를 넘으면 「주목 변동」 배지가 붙고, 미만이면 배지를 그리지 않는다(등락 배지 숨김).
+  useEffect(() => {
+    if (!eligible || !isCoreCompanyTicker(symbol)) {
+      setEquityMove(null);
+      return undefined;
+    }
+    let alive = true;
+    void loadStockTickers()
+      .then((snapshot) => {
+        if (!alive) return;
+        const quote = snapshot.tickers.find((item) => item.symbol.trim().toUpperCase() === symbol) ?? null;
+        setEquityMove(quote ? equityMoveReadingOf(quote) : null);
+      })
+      .catch(() => {
+        if (alive) setEquityMove(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [symbol, eligible]);
 
   useEffect(() => {
     if (!eligible) return undefined;
@@ -1171,6 +1282,7 @@ export function SecFinancialsSection({
       clueNewsStatus={clueNews.status}
       clueNow={Date.now()}
       clueUltraLite={ultraLite}
+      equityMove={equityMove}
     />
   );
 }

@@ -20,6 +20,16 @@ const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 const LIVE_FETCH_TIMEOUT_MS = 20_000;
 /** 일봉 스파크라인 — 전일대비 추세용 */
 const DAILY_SPARK_DAYS = 40;
+/**
+ * 일봉 이력 조회 기간 — 스파크라인(40일)에 더해 1개월·3개월 추세를 계산할 만큼 받는다.
+ * Yahoo chart 호출은 심볼당 한 번 그대로라 추가 호출·추가 비용은 없다.
+ */
+const DAILY_TREND_DAYS = 120;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** 1개월 추세 — 마지막 봉보다 이 일수 전의 종가와 견준다 */
+export const EQUITY_TREND_MONTH_LOOKBACK_DAYS = 30;
+/** 3개월 추세 */
+export const EQUITY_TREND_QUARTER_LOOKBACK_DAYS = 91;
 
 let inflightLiveFetch: Promise<StockTickerItem[]> | null = null;
 
@@ -32,6 +42,8 @@ export function stubStockTickers(): StockTickerItem[] {
     changePercent: null,
     changeBasis: "prev-day",
     asOf: null,
+    change1mPercent: null,
+    change3mPercent: null,
     sparkline: [],
   }));
 }
@@ -107,7 +119,65 @@ function prevDayChangePercent(
   return null;
 }
 
-type DatedSparkline = { closes: number[]; times: number[] };
+type DatedSparkline = {
+  closes: number[];
+  times: number[];
+  /** 1개월 전 종가 대비 % — 이력이 모자라면 null */
+  change1mPercent?: number | null;
+  /** 3개월 전 종가 대비 % — 이력이 모자라면 null */
+  change3mPercent?: number | null;
+};
+
+/**
+ * 마지막 봉보다 `lookbackDays`일 전(그 시점 이전의 마지막 봉) 종가 대비 등락률(%).
+ * 이력이 목표 시점까지 닿지 않으면 null — 값을 지어내지 않는다(「장기 이력 미확인」).
+ */
+export function lookbackChangePercent(
+  closes: readonly number[],
+  times: readonly number[],
+  lookbackDays: number,
+): number | null {
+  if (closes.length < 2 || closes.length !== times.length) return null;
+  const lastIdx = closes.length - 1;
+  const lastClose = closes[lastIdx]!;
+  const lastTime = times[lastIdx]!;
+  if (!Number.isFinite(lastClose) || lastClose <= 0 || !Number.isFinite(lastTime)) return null;
+  const target = lastTime - lookbackDays * DAY_MS;
+  // 첫 봉이 목표 시점보다 뒤에 있으면 그만큼 거슬러 갈 이력이 없다
+  if (!(times[0]! <= target)) return null;
+  let baseIdx = -1;
+  for (let i = lastIdx; i >= 0; i -= 1) {
+    if (times[i]! <= target) {
+      baseIdx = i;
+      break;
+    }
+  }
+  if (baseIdx < 0) return null;
+  const baseClose = closes[baseIdx]!;
+  if (!Number.isFinite(baseClose) || baseClose <= 0) return null;
+  return ((lastClose - baseClose) / baseClose) * 100;
+}
+
+/** 스파크라인 창 — 마지막 봉보다 `days`일 안의 봉만 남긴다(예전 40일 창과 같은 모양) */
+function sliceDatedWindow(
+  closes: readonly number[],
+  times: readonly number[],
+  days: number,
+): DatedSparkline {
+  if (closes.length !== times.length || closes.length === 0) return { closes: [...closes], times: [...times] };
+  const lastTime = times[times.length - 1]!;
+  if (!Number.isFinite(lastTime)) return { closes: [...closes], times: [...times] };
+  const cutoff = lastTime - days * DAY_MS;
+  const outCloses: number[] = [];
+  const outTimes: number[] = [];
+  for (let i = 0; i < closes.length; i += 1) {
+    if (times[i]! >= cutoff) {
+      outCloses.push(closes[i]!);
+      outTimes.push(times[i]!);
+    }
+  }
+  return outCloses.length > 0 ? { closes: outCloses, times: outTimes } : { closes: [...closes], times: [...times] };
+}
 
 function barTimeMs(value: unknown): number | null {
   if (value instanceof Date) {
@@ -165,6 +235,7 @@ function toTickerItem(
   quote: Record<string, unknown> | undefined,
   sparkline: number[],
   sparklineAt: number[] = [],
+  trend: { change1mPercent?: number | null; change3mPercent?: number | null } = {},
 ): StockTickerItem {
   const regularPrice = finiteNumber(quote?.regularMarketPrice);
   const marketState = normalizeMarketState(quote?.marketState);
@@ -202,6 +273,8 @@ function toTickerItem(
     ...(quoteTimeMs != null ? { quoteTime: new Date(quoteTimeMs).toISOString() } : {}),
     sparkline,
     sparklineAt,
+    ...(trend.change1mPercent !== undefined ? { change1mPercent: trend.change1mPercent } : {}),
+    ...(trend.change3mPercent !== undefined ? { change3mPercent: trend.change3mPercent } : {}),
   };
 }
 
@@ -325,16 +398,27 @@ function chartQuotes(chart: unknown): Array<{ date?: Date | string | null; close
   return Array.isArray(quotes) ? (quotes as Array<{ date?: Date | string | null; close?: number | null }>) : [];
 }
 
+/** 일봉 이력에서 스파크라인(최근 40일)과 1개월·3개월 추세를 함께 뽑는다 */
+function chartQuotesToTrend(quotes: Array<{ date?: Date | string | null; close?: number | null }>): DatedSparkline {
+  const full = chartQuotesToSparkline(quotes);
+  const spark = sliceDatedWindow(full.closes, full.times, DAILY_SPARK_DAYS);
+  return {
+    ...spark,
+    change1mPercent: lookbackChangePercent(full.closes, full.times, EQUITY_TREND_MONTH_LOOKBACK_DAYS),
+    change3mPercent: lookbackChangePercent(full.closes, full.times, EQUITY_TREND_QUARTER_LOOKBACK_DAYS),
+  };
+}
+
 /** 일봉 종가 스파크라인 — 전일대비 추세와 같은 축. 봉 시각도 같이 들고 온다 */
 async function fetchDailySparkline(symbol: string): Promise<DatedSparkline> {
   try {
     const chart = await yahooFinance.chart(symbol, {
-      period1: new Date(Date.now() - DAILY_SPARK_DAYS * 24 * 60 * 60 * 1000),
+      period1: new Date(Date.now() - DAILY_TREND_DAYS * DAY_MS),
       interval: "1d",
     });
-    return chartQuotesToSparkline(chartQuotes(chart));
+    return chartQuotesToTrend(chartQuotes(chart));
   } catch {
-    return { closes: [], times: [] };
+    return { closes: [], times: [], change1mPercent: null, change3mPercent: null };
   }
 }
 
@@ -408,6 +492,8 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
           fred.sparkline.length > 0
             ? fred.sparklineAt
             : (current?.sparklineAt ?? []),
+        ...(current?.change1mPercent !== undefined ? { change1mPercent: current.change1mPercent } : {}),
+        ...(current?.change3mPercent !== undefined ? { change3mPercent: current.change3mPercent } : {}),
       });
     }
   }
@@ -422,6 +508,8 @@ async function fetchStockTickersLive(): Promise<StockTickerItem[]> {
         changePercent: null,
         changeBasis: "prev-day" as const,
         asOf: null,
+        change1mPercent: null,
+        change3mPercent: null,
         sparkline: [],
       },
   );
@@ -502,6 +590,7 @@ async function fetchYahooTickers(
       quoteBySymbol.get(config.symbol),
       spark.closes,
       spark.times,
+      { change1mPercent: spark.change1mPercent ?? null, change3mPercent: spark.change3mPercent ?? null },
     );
   });
 }

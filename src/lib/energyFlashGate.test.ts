@@ -632,8 +632,9 @@ describe("에너지 Flash 게이트 — 센서·시세의 «동반 트리거 속
   });
 
   it("allowEnergy:false 면 에너지 자산 후보를 건너뛰고 다른 자산을 고른다", () => {
+    // TSM은 핵심 기업 주식이라 일간 |1d| ≥ 4.0%일 때만 후보(equityMoveFilter)
     const asset = selectAssetFlashCandidate(
-      [ticker("CL=F", 9.0, 90), ticker("TSM", -3.6, 180)],
+      [ticker("CL=F", 9.0, 90), ticker("TSM", -4.3, 180)],
       [],
       NOW,
       {},

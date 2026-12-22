@@ -2117,6 +2117,12 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       setSheetTab("news");
     }, []);
 
+    /** [기업] 탭의 「동시간대 지정학 이벤트」 단서 — 이미 받아 둔 뉴스스트림을 그대로 나눠 준다(추가 요청 없음) */
+    const corporateNewsStream = useMemo(
+      () => (payload ? [...(payload.verified ?? []), ...(payload.stateMedia ?? [])] : []),
+      [payload],
+    );
+
     const handleCloseGdeltLayer = useCallback(() => {
       setSheetTab("news");
       onCloseGdeltLayer?.();
@@ -2815,6 +2821,8 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           <CoreCompanyNewsPanel
             active={open && !suppressed}
             lang={labelLanguage === "en" ? "en" : "ko"}
+            newsStream={corporateNewsStream}
+            newsStreamStatus={payload ? "ready" : "loading"}
           />
         ) : sheetTab === "telegram" || sheetTab === "telegram-video" ? (
           <TelegramIntelFeed
