@@ -24,6 +24,7 @@ import { MT, MT_NUM } from "@/components/mobile/mobileTerminal";
  *
  * 값을 지어내지 않는다: 24시간 변동이 실제로 있는 마켓만 쓰고(`pickMarketMovers`),
  * 가격이 없는 자산은 빼고, 자료가 없으면 「불러오는 중」과 「자료 없음」을 가른다(0으로 채우지 않음).
+ * 24시간 5%p 넘게 움직인 예측시장이 없으면 PM 줄은 숨긴다(2026-12-22 모바일 홈 다이어트).
  * 번역 요청은 보내지 않는다 — 예측시장 질문은 받은 원문 그대로 적는다.
  */
 
@@ -82,44 +83,41 @@ export function MobileMarketStripView({
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenMarkets}
-        data-mobile-market-strip-mover
-        data-mobile-market-strip-state={mover ? "ready" : loading ? "loading" : "empty"}
-        className="flex min-h-[44px] w-full items-baseline gap-2 border-t px-0 py-1.5 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
-        style={{ borderColor: MT.lineSoft }}
-      >
-        <span className="shrink-0 border border-cv-amber/60 px-1 font-mono text-micro font-bold leading-[1.4] text-cv-amberText">
-          PM
-        </span>
-        {mover ? (
-          <>
-            <span className="min-w-0 flex-1 truncate text-micro font-semibold" style={{ color: MT.text }}>
-              {mover.market.question}
-            </span>
-            <span className={`${MT_NUM} shrink-0 text-micro`} style={{ color: MT.text2 }}>
-              Yes {Math.round(mover.market.probability * 100)}%
-            </span>
-            <span
-              className={`${MT_NUM} shrink-0 text-micro font-bold ${up ? "text-cv-up" : "text-cv-down"}`}
-              data-mobile-market-strip-delta
-            >
-              {deltaLabel(mover.deltaPp)} · 24h
-            </span>
-          </>
-        ) : (
-          <span className="min-w-0 flex-1 truncate font-mono text-micro" style={{ color: MT.muted }} data-mobile-market-strip-empty>
-            {loading
-              ? en
-                ? "Loading prediction markets…"
-                : "예측시장을 불러오는 중…"
-              : en
-                ? "No prediction market moved more than 5%p in 24h"
-                : "24시간 안에 5%p 넘게 움직인 예측시장 없음"}
+      {/* 24시간 5%p 이상 움직인 예측시장이 있을 때만 줄을 세운다 — 0건이면 빈 줄을 남기지 않고 숨긴다 */}
+      {mover || loading ? (
+        <button
+          type="button"
+          onClick={onOpenMarkets}
+          data-mobile-market-strip-mover
+          data-mobile-market-strip-state={mover ? "ready" : "loading"}
+          className="flex min-h-[44px] w-full items-baseline gap-2 border-t px-0 py-1.5 text-left active:bg-cv-termLine/40 motion-reduce:transition-none"
+          style={{ borderColor: MT.lineSoft }}
+        >
+          <span className="shrink-0 border border-cv-amber/60 px-1 font-mono text-micro font-bold leading-[1.4] text-cv-amberText">
+            PM
           </span>
-        )}
-      </button>
+          {mover ? (
+            <>
+              <span className="min-w-0 flex-1 truncate text-micro font-semibold" style={{ color: MT.text }}>
+                {mover.market.question}
+              </span>
+              <span className={`${MT_NUM} shrink-0 text-micro`} style={{ color: MT.text2 }}>
+                Yes {Math.round(mover.market.probability * 100)}%
+              </span>
+              <span
+                className={`${MT_NUM} shrink-0 text-micro font-bold ${up ? "text-cv-up" : "text-cv-down"}`}
+                data-mobile-market-strip-delta
+              >
+                {deltaLabel(mover.deltaPp)} · 24h
+              </span>
+            </>
+          ) : (
+            <span className="min-w-0 flex-1 truncate font-mono text-micro" style={{ color: MT.muted }} data-mobile-market-strip-loading>
+              {en ? "Loading prediction markets…" : "예측시장을 불러오는 중…"}
+            </span>
+          )}
+        </button>
+      ) : null}
 
       <button
         type="button"

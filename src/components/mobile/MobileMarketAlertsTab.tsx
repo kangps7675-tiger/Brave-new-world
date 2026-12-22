@@ -59,8 +59,9 @@ import {
  */
 
 const LABEL = "font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-amberText";
-const CARD = "border-b";
 const PRESS = "active:bg-cv-termLine/40 motion-reduce:transition-none";
+/** 카드 안 구분점 — 가로선을 늘리지 않고 한 줄 메타를 나눈다 */
+const DOT_STYLE = { color: MT.muted } as const;
 
 function SectionHead({
   title,
@@ -96,53 +97,61 @@ function CategoryChip({ category, en }: { category: string; en: boolean }) {
   );
 }
 
+/** 카드 우측 슬림 CTA — 카드 전체가 링크/버튼이라 한 번에 누른다 */
+function CtaTag({ label }: { label: string }) {
+  return (
+    <span
+      data-mobile-alert-cta
+      className="ml-auto inline-flex shrink-0 items-center whitespace-nowrap rounded-[2px] border px-1.5 py-1 font-mono text-micro font-bold leading-none"
+      style={{ borderColor: "rgba(245,158,11,0.55)", background: MT.amberWash, color: MT.amber }}
+    >
+      {label}
+    </span>
+  );
+}
+
+/**
+ * 뉴스·알림 카드 — 제목 1~2줄 + 하단 메타 1줄(카테고리 · 매체 · 시각) + 우측 CTA.
+ * 회색 요약 본문은 카드에서 뺀다(원문·상세를 열었을 때 읽는다). 섹션 제목이 「급보」라
+ * 같은 말의 빨간 배지도 다시 달지 않는다. 가로 구분선 대신 패딩으로 카드를 나눈다.
+ */
 function MacroRow({
   entry,
   en,
-  urgent = false,
 }: {
   entry: { item: { id: string; title: string; titleKo?: string; link: string; source: string; pubDate: string; summary?: string; bodyKo?: string }; category: string };
   en: boolean;
-  urgent?: boolean;
 }) {
   const { item } = entry;
   const title = macroAlertTitle(item, en);
-  const summary = en ? item.summary : item.bodyKo || item.summary;
   return (
-    <li className={CARD} style={{ borderColor: MT.lineSoft }} data-mobile-alert-macro={item.id}>
+    <li data-mobile-alert-macro={item.id}>
       <a
         href={item.link}
         target="_blank"
         rel="noopener noreferrer"
-        className={`block min-h-[44px] px-3 py-2 ${PRESS}`}
+        className={`block min-h-[44px] px-3 py-3 ${PRESS}`}
         data-mobile-alert-macro-link={item.id}
       >
-        <span className="flex flex-wrap items-center gap-1.5">
-          {urgent ? (
-            <span
-              className="shrink-0 rounded-[2px] px-1 py-0.5 font-mono text-micro font-bold leading-none"
-              style={{ background: MT.down, color: MT.bg }}
-              data-mobile-alert-urgent-badge
-            >
-              {en ? "URGENT" : "급보"}
-            </span>
-          ) : null}
+        <span className="block line-clamp-2 text-body font-semibold leading-snug" style={{ color: MT.text }}>
+          {title}
+        </span>
+        <span className="mt-2 flex items-center gap-1.5">
           <CategoryChip category={entry.category} en={en} />
+          <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+            ·
+          </span>
           <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
             {item.source}
           </span>
-          <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+          <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+            ·
+          </span>
+          <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
             {alertStamp(item.pubDate)}
           </span>
+          <CtaTag label={en ? "Source ↗" : "원문 ↗"} />
         </span>
-        <span className="mt-1 block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
-          {title}
-        </span>
-        {summary ? (
-          <span className="mt-0.5 block line-clamp-2 text-micro leading-relaxed" style={{ color: MT.text3 }}>
-            {summary}
-          </span>
-        ) : null}
       </a>
     </li>
   );
@@ -197,7 +206,7 @@ export function MobileMarketAlertsView({
           <SectionHead title={en ? "Urgent · market moving" : "급보 · 지금 시장을 움직이는 소식"} right={`${urgent.length}`} />
           <ul>
             {urgent.slice(0, 4).map((entry) => (
-              <MacroRow key={entry.item.id} entry={entry} en={en} urgent />
+              <MacroRow key={entry.item.id} entry={entry} en={en} />
             ))}
           </ul>
         </section>
@@ -254,7 +263,7 @@ export function MobileMarketAlertsView({
           </p>
         ) : (
           <>
-            <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-macro-list>
+            <ul data-mobile-alert-macro-list>
               {shownEntries.map((entry) => (
                 <MacroRow key={entry.item.id} entry={entry} en={en} />
               ))}
@@ -265,8 +274,8 @@ export function MobileMarketAlertsView({
                 onClick={() => setAllMacro((v) => !v)}
                 aria-expanded={allMacro}
                 data-mobile-alert-macro-more
-                className={`flex min-h-[44px] w-full items-center justify-center border-t font-mono text-micro font-semibold ${PRESS}`}
-                style={{ borderColor: MT.line, color: MT.text2 }}
+                className={`flex min-h-[44px] w-full items-center justify-center font-mono text-micro font-semibold ${PRESS}`}
+                style={{ color: MT.amber }}
               >
                 {allMacro
                   ? en
@@ -294,15 +303,19 @@ export function MobileMarketAlertsView({
               : "지금 시장 영향이 확인된 지정학 급보가 없습니다."}
           </p>
         ) : (
-          <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-geo-list>
+          <ul data-mobile-alert-geo-list>
             {geopolitics.map((row) => (
-              <li key={row.id} className={CARD} style={{ borderColor: MT.lineSoft }} data-mobile-alert-geo={row.id}>
+              <li key={row.id} data-mobile-alert-geo={row.id}>
                 <button
                   type="button"
                   onClick={() => onOpenCase?.(row.id)}
-                  className={`block min-h-[44px] w-full px-3 py-2 text-left ${PRESS}`}
+                  aria-label={en ? `Open case: ${row.title}` : `사건 파일 열기: ${row.title}`}
+                  className={`block min-h-[44px] w-full px-3 py-3 text-left ${PRESS}`}
                 >
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="block line-clamp-2 text-body font-semibold leading-snug" style={{ color: MT.text }}>
+                    {row.title}
+                  </span>
+                  <span className="mt-2 flex items-center gap-1.5">
                     <span
                       className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none"
                       style={{ borderColor: "rgba(239,68,68,0.55)", background: MT.downWash, color: MT.down }}
@@ -310,15 +323,13 @@ export function MobileMarketAlertsView({
                     >
                       {en ? row.kindLabelEn : row.kindLabelKo}
                     </span>
-                    <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                    <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                      ·
+                    </span>
+                    <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
                       {alertStamp(Number.isFinite(row.at) ? new Date(row.at).toISOString() : null)}
                     </span>
-                  </span>
-                  <span className="mt-1 block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
-                    {row.title}
-                  </span>
-                  <span className="mt-0.5 block font-mono text-micro" style={{ color: MT.amber }}>
-                    {en ? "Open case →" : "사건 파일 열기 →"}
+                    <CtaTag label={en ? "View" : "보기"} />
                   </span>
                 </button>
               </li>
@@ -352,33 +363,40 @@ export function MobileMarketAlertsView({
               : `최근 ${freshDays}일 새 확인 매체 기업 뉴스가 없습니다 — 미확인.`}
           </p>
         ) : (
-          <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-company-list>
+          <ul data-mobile-alert-company-list>
             {companyNews.map((item) => (
-              <li key={`${item.ticker}:${item.id}`} className={CARD} style={{ borderColor: MT.lineSoft }}>
+              <li key={`${item.ticker}:${item.id}`}>
                 <a
                   href={item.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`block min-h-[44px] px-3 py-2 ${PRESS}`}
+                  className={`block min-h-[44px] px-3 py-3 ${PRESS}`}
                   data-mobile-alert-company-item={item.ticker}
                 >
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="block line-clamp-2 text-body font-semibold leading-snug" style={{ color: MT.text }}>
+                    {item.title}
+                  </span>
+                  <span className="mt-2 flex items-center gap-1.5">
                     <span
                       className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none"
                       style={{ borderColor: "rgba(56,189,248,0.55)", background: MT.infoWash, color: MT.info }}
                     >
                       {item.ticker}
                     </span>
+                    <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                      ·
+                    </span>
                     <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
                       {item.source}
-                      {typeof item.tier === "number" ? ` · T${item.tier}` : ""}
+                      {typeof item.tier === "number" ? ` T${item.tier}` : ""}
                     </span>
-                    <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                    <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                      ·
+                    </span>
+                    <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
                       {alertDay(item.publishedAt)}
                     </span>
-                  </span>
-                  <span className="mt-1 block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
-                    {item.title}
+                    <CtaTag label={en ? "Source ↗" : "원문 ↗"} />
                   </span>
                 </a>
               </li>
@@ -397,18 +415,21 @@ export function MobileMarketAlertsView({
         <SectionHead title={en ? "Primary records" : "중요 1차 원문"} right={en ? "SEC · Federal Register · official" : "SEC · 연방관보 · 공식 원문"} />
 
         {filingAlerts.length > 0 ? (
-          <ul className="border-t" style={{ borderColor: MT.lineSoft }} data-mobile-alert-filings>
+          <ul data-mobile-alert-filings>
             {filingAlerts.map((row) => (
-              <li key={`${row.ticker}:${row.id}`} className={CARD} style={{ borderColor: MT.lineSoft }}>
+              <li key={`${row.ticker}:${row.id}`}>
                 <a
                   href={row.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`block min-h-[44px] px-3 py-2 ${PRESS}`}
+                  className={`block min-h-[44px] px-3 py-3 ${PRESS}`}
                   data-mobile-alert-filing={row.ticker}
                   data-mobile-alert-filing-category={row.category}
                 >
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
+                    {row.title}
+                  </span>
+                  <span className="mt-2 flex items-center gap-1.5">
                     <span
                       className="shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none"
                       style={{
@@ -423,18 +444,22 @@ export function MobileMarketAlertsView({
                     >
                       {en ? row.kindLabelEn : row.kindLabelKo}
                     </span>
+                    <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                      ·
+                    </span>
                     <span className="shrink-0 font-mono text-micro font-bold" style={{ color: MT.text }}>
                       {row.ticker}
                     </span>
                     <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
                       {row.companyName ?? ""}
                     </span>
-                    <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
-                      {alertDay(row.date)} ↗
+                    <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                      ·
                     </span>
-                  </span>
-                  <span className="mt-1 block line-clamp-2 text-micro font-semibold leading-snug" style={{ color: MT.text2 }}>
-                    {row.title}
+                    <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                      {alertDay(row.date)}
+                    </span>
+                    <CtaTag label={en ? "Source ↗" : "원문 ↗"} />
                   </span>
                 </a>
               </li>
@@ -449,32 +474,39 @@ export function MobileMarketAlertsView({
         )}
 
         {officialRecords.length > 0 ? (
-          <div className="mt-1 border-t" style={{ borderColor: MT.lineSoft }}>
+          <div>
             <ul data-mobile-alert-official-list>
               {officialRecords.map((record) => (
-                <li key={record.id} className={CARD} style={{ borderColor: MT.lineSoft }}>
+                <li key={record.id}>
                   <button
                     type="button"
                     onClick={onOpenOfficialA4}
                     data-mobile-alert-official={record.id}
-                    className={`block min-h-[44px] w-full px-3 py-2 text-left ${PRESS}`}
+                    className={`block min-h-[44px] w-full px-3 py-3 text-left ${PRESS}`}
                   >
-                    <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="block line-clamp-2 text-caption font-semibold leading-snug" style={{ color: MT.text }}>
+                      {record.title}
+                    </span>
+                    <span className="mt-2 flex items-center gap-1.5">
                       <span
                         className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.4]"
                         style={{ borderColor: "rgba(245,158,11,0.55)", color: MT.amber }}
                       >
                         A4
                       </span>
+                      <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                        ·
+                      </span>
                       <span className="min-w-0 truncate font-mono text-micro" style={{ color: MT.text3 }}>
                         {record.agency || record.source}
                       </span>
-                      <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
+                      <span aria-hidden className="shrink-0 font-mono text-micro" style={DOT_STYLE}>
+                        ·
+                      </span>
+                      <span className="shrink-0 font-mono text-micro tabular-nums" style={{ color: MT.muted }}>
                         {alertDay(record.publishedAt)}
                       </span>
-                    </span>
-                    <span className="mt-1 block line-clamp-2 text-micro font-semibold leading-snug" style={{ color: MT.text }}>
-                      {record.title}
+                      <CtaTag label={en ? "View" : "보기"} />
                     </span>
                   </button>
                 </li>
@@ -484,8 +516,8 @@ export function MobileMarketAlertsView({
               type="button"
               onClick={onOpenOfficialA4}
               data-mobile-alert-official-open
-              className={`flex min-h-[44px] w-full items-center justify-center border-t font-mono text-micro font-semibold ${PRESS}`}
-              style={{ borderColor: MT.line, color: MT.amber }}
+              className={`flex min-h-[44px] w-full items-center justify-center font-mono text-micro font-semibold ${PRESS}`}
+              style={{ color: MT.amber }}
             >
               {en ? "Open primary records on A4 →" : "1차 공식 원문 A4로 열기 →"}
             </button>

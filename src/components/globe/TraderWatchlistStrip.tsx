@@ -87,11 +87,17 @@ export function TraderWatchlistStripView({
   const openPin = openKey != null ? pins.find((pin) => traderWatchPinKey(pin.kind, pin.id) === openKey) ?? null : null;
   const drilldown = openPin ? buildTraderWatchDrilldown(openPin, lang, data, now ?? Date.now()) : null;
 
+  /**
+   * 폰 첫 화면 — 핀 고정이 없으면 빈 힌트 줄을 아예 그리지 않는다(2026-12-22 모바일 홈 다이어트).
+   * 데스크톱은 종전대로 ☆ 힌트를 남긴다.
+   */
+  if (variant === "mobile" && pins.length === 0) return null;
+
   return (
     <div
       data-trader-watchlist-strip
       data-variant={variant}
-      className="relative w-full max-w-full"
+      className={`relative w-full max-w-full ${variant === "mobile" ? "px-3 pb-1.5 pt-1.5" : ""}`}
     >
       {pins.length === 0 ? (
         <p

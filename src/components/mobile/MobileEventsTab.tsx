@@ -124,7 +124,7 @@ export function MobileEventsTab({
       {/* ② 시장·워치 */}
       <div id={SECTION_IDS.markets} data-mobile-section="markets">
         <MobileMarketStrip lang={labelLanguage} onOpenMarkets={onOpenMarkets} />
-        <div className="px-3 pb-1.5 pt-1.5" data-mobile-watchlist-host>
+        <div data-mobile-watchlist-host>
           <TraderWatchlistStrip lang={labelLanguage} variant="mobile" news={mapItems} />
         </div>
       </div>
