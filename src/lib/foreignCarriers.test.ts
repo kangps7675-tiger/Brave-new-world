@@ -225,20 +225,21 @@ describe("실루엣 — 탑다운 48×22 · 키로프급 옆모습 5.0:1", () =>
     expect(KIROV_SIDE_SILHOUETTE.hull).toContain("L 100.0,14.2");
     expect(KIROV_SIDE_SILHOUETTE.hull).toContain("L 91.73,20.0 Z");
     expect(KIROV_SIDE_SILHOUETTE.hull).toContain("L 0.0,17.32");
-    expect(kirovSideIconHeight(48)).toBeCloseTo(9.6, 2);
-    expect(kirovSideIconHeight(52)).toBeCloseTo(10.4, 2);
-    expect(kirovSideIconHeight(48) / 48).toBeCloseTo(1 / 5, 5);
+    expect(kirovSideIconHeight(72)).toBeCloseTo(14.4, 2);
+    expect(kirovSideIconHeight(78)).toBeCloseTo(15.6, 2);
+    expect(kirovSideIconHeight(72) / 72).toBeCloseTo(1 / 5, 5);
   });
 
-  it("렌더링 크기: 탑다운은 미 항모 그대로 48×22(작전중 52×24), 키로프는 같은 너비 48×9.6(5.0:1)", () => {
+  it("렌더링 크기: 탑다운은 미 항모 그대로 48×22(작전중 52×24), 키로프는 같은 면적 72×14.4(5.0:1)", () => {
     expect(foreignCarrierIconSize("cn-angled-ski", false)).toEqual({ width: 48, height: 22 });
     expect(foreignCarrierIconSize("cn-angled-ski", true)).toEqual({ width: 52, height: 24 });
     expect(foreignCarrierIconSize("gb-twin-island", false)).toEqual({ width: 48, height: 22 });
-    expect(foreignCarrierIconSize("ru-kirov-side", false)).toEqual({ width: 48, height: 9.6 });
-    expect(foreignCarrierIconSize("ru-kirov-side", true)).toEqual({ width: 52, height: 10.4 });
-    expect(foreignCarrierIconSize("ru-kirov-side", false).width).toBe(
-      CARRIER_MARKER_ICON_SIZE.width,
-    );
+    expect(foreignCarrierIconSize("ru-kirov-side", false)).toEqual({ width: 72, height: 14.4 });
+    expect(foreignCarrierIconSize("ru-kirov-side", true)).toEqual({ width: 78, height: 15.6 });
+    // 미 항모 마커와 같은 면적(48×22 = 1056 vs 72×14.4 = 1036.8) — 작게 줄이지 않는다
+    const usArea = CARRIER_MARKER_ICON_SIZE.width * CARRIER_MARKER_ICON_SIZE.height;
+    const kirov = foreignCarrierIconSize("ru-kirov-side", false);
+    expect(kirov.width * kirov.height).toBeGreaterThan(usArea * 0.95);
   });
 });
 
@@ -275,8 +276,8 @@ describe("SVG 아이콘 — 국가 팔레트가 그대로 들어가고 탑다운
       size: foreignCarrierIconSize("ru-kirov-side", false),
     });
     expect(ru).toContain('viewBox="0 0 100 20"');
-    expect(ru).toContain('width="48"');
-    expect(ru).toContain('height="9.6"');
+    expect(ru).toContain('width="72"');
+    expect(ru).toContain('height="14.4"');
     expect(ru).toContain('fill="#6b111c"');
     expect(ru).toContain('stroke="#b53342"');
   });
@@ -429,7 +430,7 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
     expect(text).not.toContain("Liaoning");
   });
 
-  it("키로프급 마커는 옆모습 5.0:1(48×9.6)로 그려진다", () => {
+  it("키로프급 마커는 옆모습 5.0:1(72×14.4)로 그려진다", () => {
     const carrier = FOREIGN_CARRIERS_SEED.find((c) => c.id === "ru-080")!;
     const outer = withFakeDocument(() =>
       createUsCarrierBadge(
@@ -442,8 +443,8 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
     const inner = findButtons(outer)[0];
     expect(inner.children).toHaveLength(1);
     const iconWrap = inner.children[0];
-    expect(iconWrap.style.width).toBe("48px");
-    expect(iconWrap.style.height).toBe("9.6px");
+    expect(iconWrap.style.width).toBe("72px");
+    expect(iconWrap.style.height).toBe("14.4px");
     expect(iconWrap.innerHTML).toContain('viewBox="0 0 100 20"');
     expect(iconWrap.innerHTML).toContain('fill="#6b111c"');
     expect(iconWrap.innerHTML).toContain('stroke="#b53342"');

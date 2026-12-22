@@ -2,7 +2,8 @@
  * 미 해군 외 주요국 항모·키로프급 마커 SVG.
  *
  * - 탑다운: 미군 항모와 같은 `48×22` 뷰박스(작전중이면 52×24)에 국가 팔레트 채움·테두리.
- * - 키로프급: 옆모습 `100×20`(5.0:1)을 같은 너비(48 또는 52)로 그린다 — 높이는 너비/5.
+ * - 키로프급: 옆모습 `100×20`(5.0:1). 미 항모 마커(48×22 = 1056px²)와 같은 면적·존재감이
+ *   되도록 길이를 1.5배(72px, 작전중 78px)로 잡고 높이는 5.0:1로 따른다 → 72×14.4.
  * - 색은 `FOREIGN_CARRIER_PALETTES` 상수에서만 나온다(외부 입력 없음, safeColor로 한 번 더 거른다).
  */
 import {
@@ -22,6 +23,12 @@ import { safeColor } from "@/lib/svgSafe";
 
 export type ForeignIconSize = { width: number; height: number };
 
+/**
+ * 키로프급 옆모습 길이 배수 — 미 항모(48×22 = 1056px²)와 같은 면적(72×14.4 = 1036.8px²)이
+ * 되는 길이다. v3 프리뷰의 「72px 표준 항모급」과 같은 값.
+ */
+export const KIROV_MARKER_WIDTH_SCALE = 1.5;
+
 /** 키로프급 옆모습 높이 — 전장:수면 위 높이 = 5.0:1. */
 export function kirovSideIconHeight(width: number): number {
   return Math.round((width / (KIROV_SIDE_VIEWBOX.width / KIROV_SIDE_VIEWBOX.height)) * 100) / 100;
@@ -30,18 +37,19 @@ export function kirovSideIconHeight(width: number): number {
 /**
  * 마커 아이콘 크기.
  * - 탑다운: 미군 항모와 같은 48×22, 작전중이면 52×24.
- * - 키로프급: 너비는 같게(48/52) 두고 높이는 5.0:1(9.6/10.4).
+ * - 키로프급: 같은 면적·존재감이 되도록 길이 72(작전중 78), 높이는 5.0:1(14.4/15.6).
  */
 export function foreignCarrierIconSize(
   silhouette: ForeignCarrierSilhouetteKind,
   deployed: boolean,
 ): ForeignIconSize {
-  const width = deployed ? CARRIER_MARKER_ICON_SIZE.width + 4 : CARRIER_MARKER_ICON_SIZE.width;
+  const baseWidth = deployed ? CARRIER_MARKER_ICON_SIZE.width + 4 : CARRIER_MARKER_ICON_SIZE.width;
   if (silhouette === "ru-kirov-side") {
+    const width = Math.round(baseWidth * KIROV_MARKER_WIDTH_SCALE * 100) / 100;
     return { width, height: kirovSideIconHeight(width) };
   }
   return {
-    width,
+    width: baseWidth,
     height: deployed ? CARRIER_MARKER_ICON_SIZE.height + 2 : CARRIER_MARKER_ICON_SIZE.height,
   };
 }
