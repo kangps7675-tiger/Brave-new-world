@@ -14,6 +14,7 @@ import {
   LANDING_SOUND_MUTED_STORAGE_KEY,
   LANDING_VIDEO_VOLUME,
   LanguageGateOverlay,
+  orderLandingPair,
   readLandingSoundMuted,
   writeLandingSoundMuted,
 } from "@/components/LanguageGateOverlay";
@@ -450,8 +451,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain('container.addEventListener("scroll", schedule, { passive: true })');
     expect(src).toContain('stage.style.setProperty("--landing-curtain"');
     expect(src).toContain("container.removeEventListener(\"scroll\", schedule)");
-    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 영상 소리 토글 + 모바일 음소거 판별 + 라이브 파이프라인(활성 단계·모션 줄이기) 넷뿐
-    expect((src.match(/useState\(/g) ?? []).length).toBe(4);
+    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 랜딩 언어 모드 + 영상 소리 토글 + 모바일 음소거 판별 + 화질 티어 + 라이브 파이프라인(활성 단계·모션 줄이기) 여섯뿐
+    expect((src.match(/useState(?:<[^>]*>)?\(/g) ?? []).length).toBe(6);
     expect(src).not.toContain("setScroll");
     expect(src).not.toContain("scrollProgress");
     // 페이드아웃은 opacity·transform(합성 레이어)만 쓴다
@@ -543,5 +544,144 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(statSync(video).size).toBeLessThan(25 * 1024 * 1024);
     expect(statSync(loopAudio).size).toBeLessThan(25 * 1024 * 1024);
     expect(statSync(poster).size).toBeGreaterThan(10_000);
+  });
+});
+
+describe("랜딩 [ KO | EN ] 세그먼트 스위치 — 스위치·한↔영 크기 반전", () => {
+  it("orderLandingPair — ko 모드는 한국어가 primary, en 모드는 영어가 primary(크기 반전)", () => {
+    expect(orderLandingPair(false, "한국어", "English")).toEqual({
+      primary: "한국어",
+      secondary: "English",
+      primaryLang: "ko",
+      secondaryLang: "en",
+    });
+    expect(orderLandingPair(true, "한국어", "English")).toEqual({
+      primary: "English",
+      secondary: "한국어",
+      primaryLang: "en",
+      secondaryLang: "ko",
+    });
+  });
+
+  it("헤더 상단 바 우측 끝에 슬림 [ KO | EN ] 세그먼트 스위치를 둔다 — 둥근 토글 아님·중앙 엠블럼 대칭 유지", () => {
+    const html = renderGate("ko");
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header).toContain('data-landing-lang-switch');
+    expect(header).toContain('role="group"');
+    expect(header).toContain('aria-label="랜딩 언어"');
+    expect(header).toContain('data-landing-lang-switch-btn="ko"');
+    expect(header).toContain('data-landing-lang-switch-btn="en"');
+    // 헤더 3단 그리드(중앙 C안 엠블럼 대칭) 유지 + 스위치는 상태 표기 오른쪽(우측 끝)
+    expect(header).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
+    expect(header).toContain('data-landing-emblem="topbar"');
+    expect(header.indexOf('data-landing-lang-switch')).toBeGreaterThan(header.indexOf("ACCESS / 01"));
+
+    const btnKo = header.match(/<button[^>]*data-landing-lang-switch-btn="ko"[^>]*>/)?.[0] ?? "";
+    const btnEn = header.match(/<button[^>]*data-landing-lang-switch-btn="en"[^>]*>/)?.[0] ?? "";
+    expect(btnKo).toContain('aria-pressed="true"');
+    expect(btnKo).toContain('aria-label="한국어 — 랜딩을 한국어로 전환"');
+    expect(btnEn).toContain('aria-pressed="false"');
+    expect(btnEn).toContain('aria-label="영어 — 랜딩을 영어로 전환"');
+    expect(btnKo).toContain('data-landing-lang-switch-active="true"');
+    expect(btnEn).toContain('data-landing-lang-switch-active="false"');
+
+    // 슬림 플랫 다크 터미널 세그먼트 — 얇은 slate 박스, 둥근 iOS 알약 아님
+    const start = header.indexOf('role="group"');
+    const end = header.indexOf("</div>", header.indexOf('data-landing-lang-switch-btn="en"'));
+    const switchBlock = header.slice(start, end);
+    expect(switchBlock).toContain("border-slate-700/70");
+    expect(switchBlock).toContain("font-mono");
+    expect(switchBlock).toContain("bg-slate-700/45");
+    expect(switchBlock).toContain("text-slate-100");
+    expect(switchBlock).toContain("text-slate-400/50");
+    expect(switchBlock).toContain("|");
+    expect(switchBlock).not.toMatch(/rounded/);
+
+    // en 모드에서는 EN이 눌림으로 표시되고 라벨도 영어
+    const htmlEn = renderGate("en");
+    const headerEn = htmlEn.slice(htmlEn.indexOf("<header"), htmlEn.indexOf("</header>"));
+    expect(headerEn).toContain('aria-label="Landing page language"');
+    const enBtnKo = headerEn.match(/<button[^>]*data-landing-lang-switch-btn="ko"[^>]*>/)?.[0] ?? "";
+    const enBtnEn = headerEn.match(/<button[^>]*data-landing-lang-switch-btn="en"[^>]*>/)?.[0] ?? "";
+    expect(enBtnKo).toContain('aria-pressed="false"');
+    expect(enBtnEn).toContain('aria-pressed="true"');
+  });
+
+  it("한국어 모드(ko) — 한국어가 큰 primary, 영어가 작은 secondary", () => {
+    const html = renderGate("ko");
+    const primaries = html.match(/data-landing-lang-role="primary" data-landing-lang="ko"/g) ?? [];
+    const secondaries = html.match(/data-landing-lang-role="secondary" data-landing-lang="en"/g) ?? [];
+    expect(primaries.length).toBeGreaterThan(15);
+    expect(secondaries.length).toBe(primaries.length);
+    expect(html).not.toContain('data-landing-lang-role="primary" data-landing-lang="en"');
+    expect(html).not.toContain('data-landing-lang-role="secondary" data-landing-lang="ko"');
+
+    // 스크롤 선언문 — 한국어가 lg:text-5xl 큰 글씨, 영어가 text-meta 작은 글씨
+    const koPrimary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="primary" data-landing-lang="ko">극단적인 팩트주의 —<\/span>/,
+    )?.[1];
+    expect(koPrimary).toContain("lg:text-5xl");
+    expect(koPrimary).not.toContain("font-en");
+    const enSecondary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="secondary" data-landing-lang="en">Extreme fact discipline —<\/span>/,
+    )?.[1];
+    expect(enSecondary).toContain("text-meta");
+    expect(enSecondary).toContain("font-en");
+    expect(enSecondary).not.toContain("text-5xl");
+
+    // 섹션 제목 — 한국어 h2 큼, 영어 p 작음
+    expect(html).toMatch(
+      /<h2 id="landing-why-title" class="mt-4[^"]*text-2xl[^"]*" data-landing-lang-role="primary" data-landing-lang="ko">속보가 나오기 전에, 물리 신호가 먼저 움직입니다<\/h2>/,
+    );
+    expect(html).toMatch(
+      /<p class="mt-1\.5[^"]*text-meta[^"]*font-en" data-landing-lang-role="secondary" data-landing-lang="en">Physical signals move before the headlines do<\/p>/,
+    );
+  });
+
+  it("영어 모드(en) — 영어가 큰 primary, 한국어가 작은 secondary로 한↔영 반전", () => {
+    const html = renderGate("en");
+    const primaries = html.match(/data-landing-lang-role="primary" data-landing-lang="en"/g) ?? [];
+    const secondaries = html.match(/data-landing-lang-role="secondary" data-landing-lang="ko"/g) ?? [];
+    expect(primaries.length).toBeGreaterThan(15);
+    expect(secondaries.length).toBe(primaries.length);
+    expect(html).not.toContain('data-landing-lang-role="primary" data-landing-lang="ko"');
+    expect(html).not.toContain('data-landing-lang-role="secondary" data-landing-lang="en"');
+
+    // 스크롤 선언문 — 영어가 lg:text-5xl 큰 글씨(font-en), 한국어가 text-meta 작은 글씨
+    const enPrimary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="primary" data-landing-lang="en">Extreme fact discipline —<\/span>/,
+    )?.[1];
+    expect(enPrimary).toContain("lg:text-5xl");
+    expect(enPrimary).toContain("font-en");
+    const koSecondary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="secondary" data-landing-lang="ko">극단적인 팩트주의 —<\/span>/,
+    )?.[1];
+    expect(koSecondary).toContain("text-meta");
+    expect(koSecondary).not.toContain("font-en");
+    expect(koSecondary).not.toContain("text-5xl");
+
+    // 섹션 제목 — 영어 h2 큼, 한국어 p 작음
+    expect(html).toMatch(
+      /<h2 id="landing-why-title" class="mt-4[^"]*text-2xl[^"]*font-en" data-landing-lang-role="primary" data-landing-lang="en">Physical signals move before the headlines do<\/h2>/,
+    );
+    expect(html).toMatch(
+      /<p class="mt-1\.5[^"]*text-meta[^"]*" data-landing-lang-role="secondary" data-landing-lang="ko">속보가 나오기 전에, 물리 신호가 먼저 움직입니다<\/p>/,
+    );
+
+    // 카드·모듈·신뢰·CTA 등 paired KO+EN 줄 모두 반전 — 한국어 큰 primary 0건
+    expect(html).toContain("Four desks you open right on the globe");
+    expect(html).toContain("Primary records");
+  });
+
+  it("스위치는 기존 랜딩 언어 저장 경로(publishLandingLanguage)로 즉시 기록한다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain('import { publishLandingLanguage } from "@/lib/landingLanguage";');
+    expect(src).toContain("const handleLandingLangSwitch = useCallback((next: LabelLanguage) => {");
+    expect(src).toContain("publishLandingLanguage(next);");
+    expect(src).toContain('onClick={() => handleLandingLangSwitch("ko")}');
+    expect(src).toContain('onClick={() => handleLandingLangSwitch("en")}');
+    // 입장 버튼은 기존 그대로(onSelect) 유지된다
+    expect((src.match(/onClick=\{\(\) => onSelect\("ko"\)\}/g) ?? []).length).toBe(2);
+    expect((src.match(/onClick=\{\(\) => onSelect\("en"\)\}/g) ?? []).length).toBe(2);
   });
 });

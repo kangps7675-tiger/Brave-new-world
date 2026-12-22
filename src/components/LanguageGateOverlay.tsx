@@ -11,6 +11,7 @@ import {
 import { LanguagePickButtons } from "@/components/LanguagePickButtons";
 import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";
 import { brandName } from "@/lib/brand";
+import { publishLandingLanguage } from "@/lib/landingLanguage";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import {
   LANDING_VIDEO_FALLBACK_TIER,
@@ -334,6 +335,65 @@ const BETA_POINTS = [
   },
 ] as const;
 
+/** SEC 01 — 물리 → 시장 시차 루프 도입 문단 (한/영 짝) */
+const LANDING_WHY_INTRO = {
+  ko: "위성 열점(NASA FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 언론 속보나 예측시장 호가보다 먼저 포착될 때가 있습니다. VerdictGlobe는 그 물리 신호를 평시 대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 역매칭해 교차 알람을 세운 뒤 공개 적중 기록으로 남깁니다.",
+  en: "Satellite hotspots (NASA FIRMS), GPS jamming, maritime anomalies (UKMTO · AIS) and grid/BGP faults can show up before headlines or prediction-market quotes do. VerdictGlobe scores each signal against its own baseline (×N.N), matches follow-up headlines back to it, and keeps a public track record of how far ahead it fired.",
+} as const;
+
+/** SEC 01-C — 움직이는 순서 안내 문단 (한/영 짝) */
+const LANDING_ORDER_NOTE = {
+  ko: "같은 사안이라도 신호마다 움직이는 순서는 다릅니다. 물리 신호가 앞서는 경우가 있고, 예측시장 호가나 언론 속보가 먼저일 때도 있습니다. 그래서 어느 쪽이 먼저였는지 시각과 함께 남겨 두고, 판단은 보는 사람이 합니다. VerdictGlobe는 투자를 권하지 않습니다.",
+  en: "Order is not fixed: sometimes the physical signal leads, sometimes the quote or the headline does. Each signal keeps its timestamp so the reader can judge. This is not investment advice.",
+} as const;
+
+/** SEC 02 — 터미널 모듈 도입 문단 (한/영 짝) */
+const LANDING_MODULES_INTRO = {
+  ko: "속보 하나를 보는 데서 끝나지 않습니다. 상황실 · 첩보전 · 조직도 · 심층보고서가 같은 지구본 위에서 열리고, 사건과 사람과 자산을 서로 이어서 봅니다.",
+  en: "Not just one alert at a time. The Situation Room, Espionage desk, leadership charts and deep reports open over the same globe, so events, people and assets connect.",
+} as const;
+
+/** SEC 03 — 미확인 원칙 도입 문단 (한/영 짝) */
+const LANDING_TRUST_INTRO = {
+  ko: "확인되지 않은 것은 ‘자료 없음 / 미확인’으로 남깁니다. 정부 · 국제기구 1차 원문과 6단 각주 심층보고서로 대조하고, 근거가 없는 주장은 화면에 싣지 않습니다.",
+  en: "Anything unconfirmed stays marked “no data / unconfirmed”. We check against primary government and international-organization records and six-stage cited deep reports, and nothing without a source goes on screen.",
+} as const;
+
+/** SEC 03 BETA 안내 제목 (한/영 짝) */
+const LANDING_BETA_NOTE_TITLE = {
+  ko: "지금은 Beta 버전입니다",
+  en: "VerdictGlobe is in Beta",
+} as const;
+
+/** SEC 04 — 입장 CTA 제목·본문 (한/영 짝) */
+const LANDING_CTA_TITLE = {
+  ko: "지금 열린 선행신호부터 보기",
+  en: "Start from the lead signals that are live right now",
+} as const;
+const LANDING_CTA_BODY = {
+  ko: "지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도 내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.",
+  en: "VerdictGlobe is in Beta and free to use. Picking a language closes this landing and unloads the background video; it does not affect the map.",
+} as const;
+
+/** 한/영 짝 글줄 — 지금 언어 모드에서 큰 글씨(주 언어)와 작은 글씨(보조 언어) */
+export type LandingTextPair = {
+  primary: string;
+  secondary: string;
+  primaryLang: LabelLanguage;
+  secondaryLang: LabelLanguage;
+};
+
+/**
+ * 2026-12-22 지시 — 랜딩 한↔영 크기 반전.
+ * 한국어 모드(ko)는 한국어가 크고(primary) 영어가 작으며(secondary),
+ * 영어 모드(en)는 반대로 영어가 크고 한국어가 작다.
+ */
+export function orderLandingPair(isEn: boolean, ko: string, en: string): LandingTextPair {
+  return isEn
+    ? { primary: en, secondary: ko, primaryLang: "en", secondaryLang: "ko" }
+    : { primary: ko, secondary: en, primaryLang: "ko", secondaryLang: "en" };
+}
+
 function clamp01(value: number): number {
   if (value < 0) return 0;
   if (value > 1) return 1;
@@ -570,6 +630,21 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   /** 언어 선택 게이트 — 고르지 않고 빠져나갈 수 없다 (P1-7) */
   const dialogRef = useDialog<HTMLDivElement>({ open: true, closeOnEscape: false });
   const isCompactViewport = useMobileFeedViewport();
+  /**
+   * 랜딩 언어 모드 — 상단 [ KO | EN ] 스위치가 즉시 바꾼다(2026-12-22 지시).
+   * 부모가 넘긴 lang을 첫 값으로 두고, 스위치를 누르면 publishLandingLanguage로
+   * 기존 언어 저장소(sessionStorage + labelLanguage prefs)에 기록해
+   * 지구본으로 들어갈 때도 고른 언어가 그대로 이어진다.
+   */
+  const [mode, setMode] = useState<LabelLanguage>(lang);
+  useEffect(() => {
+    setMode(lang);
+  }, [lang]);
+  const handleLandingLangSwitch = useCallback((next: LabelLanguage) => {
+    setMode(next);
+    publishLandingLanguage(next);
+  }, []);
+  const isEn = mode === "en";
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
@@ -790,7 +865,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 id="lang-gate-title"
                 className="truncate text-[15px] font-semibold tracking-tight text-white"
               >
-                {brandName(lang)}
+                {brandName(mode)}
               </h1>
               <span className="hidden h-3 w-px bg-white/15 lg:inline-block" aria-hidden="true" />
               <span className="hidden truncate font-mono text-micro uppercase tracking-[0.2em] text-white/50 lg:inline">
@@ -813,14 +888,54 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               />
             </div>
 
-            <p className="flex shrink-0 items-center justify-end gap-2 whitespace-nowrap font-mono text-micro uppercase tracking-[0.16em] text-white/70">
-              <span className="inline-flex items-center gap-1.5 text-amber-200/90">
-                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-amber-300" aria-hidden="true" />
-                TERMINAL READY
-              </span>
-              <span className="hidden text-white/25 lg:inline" aria-hidden="true">|</span>
-              <span className="hidden tabular-nums text-amber-300/90 lg:inline">ACCESS / 01</span>
-            </p>
+            <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
+              <p className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-micro uppercase tracking-[0.16em] text-white/70">
+                <span className="inline-flex items-center gap-1.5 text-amber-200/90">
+                  <span className="inline-flex h-1.5 w-1.5 rounded-full bg-amber-300" aria-hidden="true" />
+                  TERMINAL READY
+                </span>
+                <span className="hidden text-white/25 lg:inline" aria-hidden="true">|</span>
+                <span className="hidden tabular-nums text-amber-300/90 lg:inline">ACCESS / 01</span>
+              </p>
+              {/* 상단 바 우측 끝 — 슬림 플랫 [ KO | EN ] 세그먼트 스위치 (둥근 iOS 토글 아님).
+                  헤더 3단 그리드의 우측 칸에 들어가 중앙 C안 엠블럼 대칭은 그대로다. */}
+              <div
+                role="group"
+                aria-label={isEn ? "Landing page language" : "랜딩 언어"}
+                data-landing-lang-switch
+                className="inline-flex shrink-0 items-stretch border border-slate-700/70 bg-black/40 font-mono text-micro font-semibold uppercase leading-none tracking-[0.12em]"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleLandingLangSwitch("ko")}
+                  aria-pressed={mode === "ko"}
+                  aria-label={isEn ? "Korean — switch landing to Korean" : "한국어 — 랜딩을 한국어로 전환"}
+                  data-landing-lang-switch-btn="ko"
+                  data-landing-lang-switch-active={mode === "ko" ? "true" : "false"}
+                  className={`px-2 py-1 transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+                    mode === "ko" ? "bg-slate-700/45 text-slate-100" : "text-slate-400/50 hover:text-slate-200"
+                  }`}
+                >
+                  KO
+                </button>
+                <span aria-hidden="true" className="flex items-center text-slate-600/70">
+                  |
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleLandingLangSwitch("en")}
+                  aria-pressed={mode === "en"}
+                  aria-label={isEn ? "English — switch landing to English" : "영어 — 랜딩을 영어로 전환"}
+                  data-landing-lang-switch-btn="en"
+                  data-landing-lang-switch-active={mode === "en" ? "true" : "false"}
+                  className={`px-2 py-1 transition-colors motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+                    mode === "en" ? "bg-slate-700/45 text-slate-100" : "text-slate-400/50 hover:text-slate-200"
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+            </div>
           </header>
 
           {/* 지구본을 가리지 않는 빈 무대 — 중앙에는 아무것도 얹지 않는다 */}
@@ -828,7 +943,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
           {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
           <div className="relative z-10">
-            <LandingPipelineStatusBar lang={lang} onOpenArchitecture={openArchitecture} />
+            <LandingPipelineStatusBar lang={mode} onOpenArchitecture={openArchitecture} />
             <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
                 VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
@@ -891,7 +1006,11 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 </p>
                 <h2
                   id="landing-fact-title"
-                  aria-label={LANDING_FACT_STATEMENT_KO}
+                  aria-label={
+                    isEn
+                      ? LANDING_FACT_STATEMENT_LINES.map((line) => line.en).join(" ")
+                      : LANDING_FACT_STATEMENT_KO
+                  }
                   className="mt-6"
                   style={{ "--landing-fill-steps": LANDING_FACT_STATEMENT_LINES.length } as CSSProperties}
                 >
@@ -902,12 +1021,13 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                       style={{ "--landing-fill-i": index } as CSSProperties}
                       data-landing-fill-line
                     >
-                      <span className="block text-balance text-2xl font-semibold leading-[1.16] tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
-                        {line.ko}
-                      </span>
-                      <span className="mt-1 block font-en text-meta text-white/60 sm:text-base">
-                        {line.en}
-                      </span>
+                      <BilingualLines
+                        pair={orderLandingPair(isEn, line.ko, line.en)}
+                        primaryTag="span"
+                        secondaryTag="span"
+                        primaryClassName="block text-balance text-2xl font-semibold leading-[1.16] tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl"
+                        secondaryClassName="mt-1 block text-meta text-white/60 sm:text-base"
+                      />
                     </span>
                   ))}
                 </h2>
@@ -931,6 +1051,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 title="신호가 화면에 오르기까지"
                 titleEn="From physical capture to primary record — four movements"
                 titleId="landing-flow-title"
+                isEn={isEn}
               />
               <ol className="mt-10 space-y-[14vh] pb-[10vh]">
                 {LANDING_FLOW_CARDS.map((card, index) => (
@@ -945,16 +1066,17 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                         <span className="tabular-nums text-amber-300/90">[{card.n}]</span>
                         <span className="text-white/40">{card.tag}</span>
                       </div>
-                      <h3 className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
-                        {card.ko}
-                      </h3>
-                      <p className="mt-1 font-en text-meta text-white/55">{card.en}</p>
-                      <p className="mt-4 max-w-2xl text-body leading-relaxed text-white/75">
-                        {card.koBody}
-                      </p>
-                      <p className="mt-2 max-w-2xl font-en text-meta leading-relaxed text-white/45">
-                        {card.enBody}
-                      </p>
+                      <BilingualLines
+                        pair={orderLandingPair(isEn, card.ko, card.en)}
+                        primaryTag="h3"
+                        primaryClassName="mt-3 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl"
+                        secondaryClassName="mt-1 text-meta text-white/55"
+                      />
+                      <BilingualLines
+                        pair={orderLandingPair(isEn, card.koBody, card.enBody)}
+                        primaryClassName="mt-4 max-w-2xl text-body leading-relaxed text-white/75"
+                        secondaryClassName="mt-2 max-w-2xl text-meta leading-relaxed text-white/45"
+                      />
                     </article>
                   </li>
                 ))}
@@ -975,21 +1097,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 title="속보가 나오기 전에, 물리 신호가 먼저 움직입니다"
                 titleEn="Physical signals move before the headlines do"
                 titleId="landing-why-title"
+                isEn={isEn}
               />
-              <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75">
-                위성 열점(NASA FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 언론
-                속보나 예측시장 호가보다 먼저 포착될 때가 있습니다. VerdictGlobe는 그 물리 신호를
-                평시 대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 역매칭해 교차 알람을 세운 뒤
-                공개 적중 기록으로 남깁니다.
-              </p>
-              <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-white/55">
-                Satellite hotspots (NASA FIRMS), GPS jamming, maritime anomalies (UKMTO · AIS) and
-                grid/BGP faults can show up before headlines or prediction-market quotes do.
-                VerdictGlobe scores each signal against its own baseline (×N.N), matches follow-up
-                headlines back to it, and keeps a public track record of how far ahead it fired.
-              </p>
+              <BilingualLines
+                pair={orderLandingPair(isEn, LANDING_WHY_INTRO.ko, LANDING_WHY_INTRO.en)}
+                primaryClassName="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75"
+                secondaryClassName="mt-2 max-w-3xl text-meta leading-relaxed text-white/55"
+              />
 
-              <SubHead code="01-A // PHYSICAL SIGNALS" ko="포착하는 물리 신호 네 갈래" en="Four physical signal families — sources already in the terminal" />
+              <SubHead code="01-A // PHYSICAL SIGNALS" ko="포착하는 물리 신호 네 갈래" en="Four physical signal families — sources already in the terminal" isEn={isEn} />
               <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
                 {PHYSICAL_SIGNALS.map((signal) => (
                   <li key={signal.detail} className="landing-terminal-panel bg-[#040a14] p-4">
@@ -997,29 +1113,37 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                       <span className="h-1 w-1 bg-amber-300" aria-hidden="true" />
                       {signal.detail}
                     </p>
-                    <p className="mt-2 text-body font-semibold text-white">{signal.ko}</p>
-                    <p className="mt-0.5 font-en text-meta text-white/55">{signal.en}</p>
-                    <p className="mt-2 text-meta leading-relaxed text-white/75">{signal.koDesc}</p>
-                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
-                      {signal.enDesc}
-                    </p>
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, signal.ko, signal.en)}
+                      primaryClassName="mt-2 text-body font-semibold text-white"
+                      secondaryClassName="mt-0.5 text-meta text-white/55"
+                    />
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, signal.koDesc, signal.enDesc)}
+                      primaryClassName="mt-2 text-body leading-relaxed text-white/75"
+                      secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
+                    />
                   </li>
                 ))}
               </ul>
 
-              <SubHead code="01-B // SIGNAL → ALERT" ko="선행신호가 알림이 되기까지" en="From raw signal to cross-checked alert" />
+              <SubHead code="01-B // SIGNAL → ALERT" ko="선행신호가 알림이 되기까지" en="From raw signal to cross-checked alert" isEn={isEn} />
               <ol className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {LEAD_LOOP_STEPS.map((step, index) => (
                   <li key={step.n} className="landing-terminal-panel relative border border-white/10 bg-[#050d1a] p-4">
                     <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-amber-300/85">
                       [{step.n}]
                     </p>
-                    <p className="mt-2 text-body font-medium text-white/90">{step.ko}</p>
-                    <p className="mt-0.5 font-en text-meta text-white/55">{step.en}</p>
-                    <p className="mt-2 text-meta leading-relaxed text-white/75">{step.koDesc}</p>
-                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
-                      {step.enDesc}
-                    </p>
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, step.ko, step.en)}
+                      primaryClassName="mt-2 text-body font-medium text-white/90"
+                      secondaryClassName="mt-0.5 text-meta text-white/55"
+                    />
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, step.koDesc, step.enDesc)}
+                      primaryClassName="mt-2 text-body leading-relaxed text-white/75"
+                      secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
+                    />
                     {index < LEAD_LOOP_STEPS.length - 1 ? (
                       <span
                         className="absolute -right-1.5 top-1/2 hidden -translate-y-1/2 font-mono text-white/35 lg:block"
@@ -1032,31 +1156,29 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 ))}
               </ol>
 
-              <SubHead code="01-C // ORDER OF MOVEMENT" ko="무엇이 먼저 움직이나" en="What tends to move first" />
+              <SubHead code="01-C // ORDER OF MOVEMENT" ko="무엇이 먼저 움직이나" en="What tends to move first" isEn={isEn} />
               <ol className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-3">
                 {MOVEMENT_ORDER.map((stage) => (
                   <li key={stage.n} className="landing-terminal-panel bg-[#040a14] p-4">
                     <p className="font-mono text-micro tabular-nums tracking-[0.16em] text-amber-300/85">
                       [{stage.n}]
                     </p>
-                    <p className="mt-2 text-body font-semibold text-white">{stage.ko}</p>
-                    <p className="mt-0.5 font-en text-meta text-white/55">{stage.en}</p>
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, stage.ko, stage.en)}
+                      primaryClassName="mt-2 text-body font-semibold text-white"
+                      secondaryClassName="mt-0.5 text-meta text-white/55"
+                    />
                     <p className="mt-2 font-mono text-micro tracking-wide text-white/40">
                       {stage.detail}
                     </p>
                   </li>
                 ))}
               </ol>
-              <p className="mt-3 max-w-3xl text-meta leading-relaxed text-white/55">
-                같은 사안이라도 신호마다 움직이는 순서는 다릅니다. 물리 신호가 앞서는 경우가 있고,
-                예측시장 호가나 언론 속보가 먼저일 때도 있습니다. 그래서 어느 쪽이 먼저였는지 시각과
-                함께 남겨 두고, 판단은 보는 사람이 합니다. VerdictGlobe는 투자를 권하지 않습니다.
-              </p>
-              <p className="mt-1 max-w-3xl font-en text-caption leading-relaxed text-white/45">
-                Order is not fixed: sometimes the physical signal leads, sometimes the quote or the
-                headline does. Each signal keeps its timestamp so the reader can judge. This is not
-                investment advice.
-              </p>
+              <BilingualLines
+                pair={orderLandingPair(isEn, LANDING_ORDER_NOTE.ko, LANDING_ORDER_NOTE.en)}
+                primaryClassName="mt-3 max-w-3xl text-body leading-relaxed text-white/70"
+                secondaryClassName="mt-1 max-w-3xl text-meta leading-relaxed text-white/45"
+              />
               <p className="mt-3 font-mono text-micro tracking-wide text-white/40">
                 ×N.N = 평시 대비 배수 계산식 표기. 실제 수치는 각 신호의 실측 기준선으로 계산합니다.
               </p>
@@ -1076,15 +1198,13 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 title="지구본 위에서 바로 여는 네 개의 창"
                 titleEn="Four desks you open right on the globe"
                 titleId="landing-modules-title"
+                isEn={isEn}
               />
-              <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75">
-                속보 하나를 보는 데서 끝나지 않습니다. 상황실 · 첩보전 · 조직도 · 심층보고서가 같은
-                지구본 위에서 열리고, 사건과 사람과 자산을 서로 이어서 봅니다.
-              </p>
-              <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-white/55">
-                Not just one alert at a time. The Situation Room, Espionage desk, leadership charts
-                and deep reports open over the same globe, so events, people and assets connect.
-              </p>
+              <BilingualLines
+                pair={orderLandingPair(isEn, LANDING_MODULES_INTRO.ko, LANDING_MODULES_INTRO.en)}
+                primaryClassName="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75"
+                secondaryClassName="mt-2 max-w-3xl text-meta leading-relaxed text-white/55"
+              />
 
               <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-2">
                 {TERMINAL_MODULES.map((mod) => (
@@ -1093,12 +1213,17 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                       <span>{mod.code}</span>
                       <span className="text-white/30" aria-hidden="true">MOD</span>
                     </p>
-                    <h3 className="mt-2 text-base font-semibold text-white">{mod.ko}</h3>
-                    <p className="mt-0.5 font-en text-meta text-white/55">{mod.en}</p>
-                    <p className="mt-3 text-meta leading-relaxed text-white/75">{mod.koBody}</p>
-                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
-                      {mod.enBody}
-                    </p>
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, mod.ko, mod.en)}
+                      primaryTag="h3"
+                      primaryClassName="mt-2 text-base font-semibold text-white"
+                      secondaryClassName="mt-0.5 text-meta text-white/55"
+                    />
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, mod.koBody, mod.enBody)}
+                      primaryClassName="mt-3 text-body leading-relaxed text-white/75"
+                      secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
+                    />
                     <ul className="mt-3 flex flex-wrap gap-1.5">
                       {mod.items.map((item) => (
                         <li
@@ -1113,12 +1238,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 ))}
               </ul>
 
-              <SubHead code="02-A // ALSO IN THE TERMINAL" ko="그 밖에 같은 화면에서 여는 것들" en="Also inside the terminal" />
+              <SubHead code="02-A // ALSO IN THE TERMINAL" ko="그 밖에 같은 화면에서 여는 것들" en="Also inside the terminal" isEn={isEn} />
               <ul className="mt-4 grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
                 {OTHER_MODULES.map((mod) => (
                   <li key={mod.ko} className="landing-terminal-panel bg-[#040a14] p-4">
-                    <p className="text-body font-medium text-white/90">{mod.ko}</p>
-                    <p className="mt-0.5 font-en text-meta text-white/55">{mod.en}</p>
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, mod.ko, mod.en)}
+                      primaryClassName="text-body font-medium text-white/90"
+                      secondaryClassName="mt-0.5 text-meta text-white/55"
+                    />
                     <p className="mt-2 text-caption leading-relaxed text-white/55">{mod.detail}</p>
                   </li>
                 ))}
@@ -1139,28 +1267,32 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 title="확인되지 않은 것은 확인됐다고 쓰지 않습니다"
                 titleEn="Unconfirmed stays unconfirmed"
                 titleId="landing-trust-title"
+                isEn={isEn}
               />
-              <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75">
-                확인되지 않은 것은 &lsquo;자료 없음 / 미확인&rsquo;으로 남깁니다. 정부 · 국제기구 1차
-                원문과 6단 각주 심층보고서로 대조하고, 근거가 없는 주장은 화면에 싣지 않습니다.
-              </p>
-              <p className="mt-2 max-w-3xl font-en text-meta leading-relaxed text-white/55">
-                Anything unconfirmed stays marked &ldquo;no data / unconfirmed&rdquo;. We check
-                against primary government and international-organization records and six-stage cited
-                deep reports, and nothing without a source goes on screen.
-              </p>
+              <BilingualLines
+                pair={orderLandingPair(isEn, LANDING_TRUST_INTRO.ko, LANDING_TRUST_INTRO.en)}
+                primaryClassName="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75"
+                secondaryClassName="mt-2 max-w-3xl text-meta leading-relaxed text-white/55"
+              />
 
               <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 md:grid-cols-3">
                 {TRUST_ITEMS.map((item) => (
                   <li key={item.head} className="landing-terminal-panel bg-[#040a14] p-5">
                     <p className="font-mono text-micro uppercase tracking-[0.16em] text-white/55">
-                      <span className="tabular-nums text-amber-300/85">[{item.n}]</span> {item.en}
+                      <span className="tabular-nums text-amber-300/85">[{item.n}]</span>{" "}
+                      {isEn ? item.head : item.en}
                     </p>
-                    <h3 className="mt-2 text-base font-semibold text-white">{item.head}</h3>
-                    <p className="mt-2 text-meta leading-relaxed text-white/75">{item.body}</p>
-                    <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
-                      {item.enBody}
-                    </p>
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, item.head, item.en)}
+                      primaryTag="h3"
+                      primaryClassName="mt-2 text-base font-semibold text-white"
+                      secondaryClassName="mt-0.5 text-meta text-white/55"
+                    />
+                    <BilingualLines
+                      pair={orderLandingPair(isEn, item.body, item.enBody)}
+                      primaryClassName="mt-2 text-body leading-relaxed text-white/75"
+                      secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
+                    />
                   </li>
                 ))}
               </ul>
@@ -1175,18 +1307,22 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   <span className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-semibold tracking-[0.18em] text-amber-200">
                     BETA
                   </span>
-                  <span>BETA NOTICE · 지금은 베타 버전입니다</span>
+                  <span>BETA NOTICE · {isEn ? "VerdictGlobe is in Beta" : "지금은 베타 버전입니다"}</span>
                 </p>
-                <h3 className="mt-3 text-base font-semibold text-white sm:text-lg">
-                  지금은 Beta 버전입니다 · VerdictGlobe is in Beta
-                </h3>
+                <BilingualLines
+                  pair={orderLandingPair(isEn, LANDING_BETA_NOTE_TITLE.ko, LANDING_BETA_NOTE_TITLE.en)}
+                  primaryTag="h3"
+                  primaryClassName="mt-3 text-base font-semibold text-white sm:text-lg"
+                  secondaryClassName="mt-0.5 text-meta text-white/55"
+                />
                 <ul className="mt-3 grid gap-2 sm:grid-cols-3">
                   {BETA_POINTS.map((point) => (
                     <li key={point.ko} className="border border-white/10 bg-[#040a14] p-3">
-                      <p className="text-meta leading-relaxed text-white/85">{point.ko}</p>
-                      <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
-                        {point.en}
-                      </p>
+                      <BilingualLines
+                        pair={orderLandingPair(isEn, point.ko, point.en)}
+                        primaryClassName="text-body leading-relaxed text-white/85"
+                        secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
+                      />
                     </li>
                   ))}
                 </ul>
@@ -1210,23 +1346,18 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                 <p className="font-mono text-micro uppercase tracking-[0.18em] text-amber-300/85">
                   SEC 04 // ENTER TERMINAL · BETA
                 </p>
-                <h2
-                  id="landing-enter-title"
-                  className="mt-3 text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl"
-                >
-                  지금 열린 선행신호부터 보기
-                </h2>
-                <p className="mt-1 font-en text-meta text-white/55">
-                  Start from the lead signals that are live right now
-                </p>
-                <p className="mt-3 text-meta leading-relaxed text-white/55">
-                  지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도
-                  내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.
-                </p>
-                <p className="mt-1 font-en text-caption leading-relaxed text-white/45">
-                  VerdictGlobe is in Beta and free to use. Picking a language closes this landing and
-                  unloads the background video; it does not affect the map.
-                </p>
+                <BilingualLines
+                  pair={orderLandingPair(isEn, LANDING_CTA_TITLE.ko, LANDING_CTA_TITLE.en)}
+                  primaryTag="h2"
+                  primaryId="landing-enter-title"
+                  primaryClassName="mt-3 text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl"
+                  secondaryClassName="mt-1 text-meta text-white/55"
+                />
+                <BilingualLines
+                  pair={orderLandingPair(isEn, LANDING_CTA_BODY.ko, LANDING_CTA_BODY.en)}
+                  primaryClassName="mt-3 text-body leading-relaxed text-white/70"
+                  secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
+                />
                 <div className="mt-7 grid gap-2.5 sm:grid-cols-2">
                   <button
                     type="button"
@@ -1393,18 +1524,63 @@ function SpeakerIcon({ muted, className = "h-4 w-4" }: { muted: boolean; classNa
   );
 }
 
+/**
+ * 한/영 짝 글줄 한 벌 — 지금 언어 모드의 주 언어가 위·큰 글씨(primary),
+ * 반대 언어가 아래·작은 글씨(secondary)로 선다. 영어 글줄에만 font-en을 붙인다.
+ * data-landing-lang-role·data-landing-lang으로 어느 언어가 어느 자리인지 표시한다.
+ */
+function BilingualLines({
+  pair,
+  primaryClassName,
+  secondaryClassName,
+  primaryTag = "p",
+  secondaryTag = "p",
+  primaryId,
+}: {
+  pair: LandingTextPair;
+  primaryClassName: string;
+  secondaryClassName: string;
+  primaryTag?: "h2" | "h3" | "p" | "span";
+  secondaryTag?: "p" | "span";
+  primaryId?: string;
+}) {
+  const Primary = primaryTag;
+  const Secondary = secondaryTag;
+  return (
+    <>
+      <Primary
+        id={primaryId}
+        className={`${primaryClassName}${pair.primaryLang === "en" ? " font-en" : ""}`}
+        data-landing-lang-role="primary"
+        data-landing-lang={pair.primaryLang}
+      >
+        {pair.primary}
+      </Primary>
+      <Secondary
+        className={`${secondaryClassName}${pair.secondaryLang === "en" ? " font-en" : ""}`}
+        data-landing-lang-role="secondary"
+        data-landing-lang={pair.secondaryLang}
+      >
+        {pair.secondary}
+      </Secondary>
+    </>
+  );
+}
+
 function SectionHead({
   code,
   tag,
   title,
   titleEn,
   titleId,
+  isEn,
 }: {
   code: string;
   tag: string;
   title: string;
   titleEn: string;
   titleId: string;
+  isEn: boolean;
 }) {
   return (
     <div>
@@ -1412,24 +1588,37 @@ function SectionHead({
         <span className="text-white/60">{code}</span>
         <span className="text-amber-200/80">{tag}</span>
       </div>
-      <h2
-        id={titleId}
-        className="mt-4 max-w-3xl text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl"
-      >
-        {title}
-      </h2>
-      <p className="mt-1.5 max-w-3xl font-en text-meta text-white/55">{titleEn}</p>
+      <BilingualLines
+        pair={orderLandingPair(isEn, title, titleEn)}
+        primaryTag="h2"
+        primaryId={titleId}
+        primaryClassName="mt-4 max-w-3xl text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl"
+        secondaryClassName="mt-1.5 max-w-3xl text-meta text-white/55"
+      />
     </div>
   );
 }
 
-function SubHead({ code, ko, en }: { code: string; ko: string; en: string }) {
+function SubHead({ code, ko, en, isEn }: { code: string; ko: string; en: string; isEn: boolean }) {
+  const pair = orderLandingPair(isEn, ko, en);
   return (
     <div className="mt-9 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-white/10 pb-2">
       <p className="font-mono text-micro uppercase tracking-[0.16em] text-white/55">{code}</p>
-      <p className="text-meta font-medium text-white/85">
-        {ko}
-        <span className="ml-2 font-en text-caption font-normal text-white/45">{en}</span>
+      <p className="text-body font-medium text-white/90">
+        <span
+          data-landing-lang-role="primary"
+          data-landing-lang={pair.primaryLang}
+          className={pair.primaryLang === "en" ? "font-en" : undefined}
+        >
+          {pair.primary}
+        </span>
+        <span
+          data-landing-lang-role="secondary"
+          data-landing-lang={pair.secondaryLang}
+          className={`ml-2 text-meta font-normal text-white/45${pair.secondaryLang === "en" ? " font-en" : ""}`}
+        >
+          {pair.secondary}
+        </span>
       </p>
     </div>
   );
