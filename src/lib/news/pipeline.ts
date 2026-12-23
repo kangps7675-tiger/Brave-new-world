@@ -32,7 +32,8 @@ import { classifyMediaTier, extractHostname, isNonDeskHost, isVettedOutlet } fro
 import { fetchNewfeedsIranNewsItems } from "@/lib/news/newfeedsIranNews";
 import { isIranRelatedBreakingText } from "@/lib/news/breakingFlashNarrative";
 import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
-import { fetchRssFeed } from "@/lib/news/rssParser";
+import { fetchRssFeed, looksLikeOutletName } from "@/lib/news/rssParser";
+import { theaterFromTitle } from "@/lib/news/theaterFromTitle";
 import { resolveBreakingAlertLocation } from "@/lib/news/flashLocation";
 import { resolveWorldPlace } from "@/lib/geo/worldPlaceMatch";
 import type {
@@ -539,7 +540,9 @@ async function fetchFeedItems(feed: NewsFeedDef): Promise<NewsStreamItem[]> {
   const raw = await fetchRssFeed(feed.url);
   return raw
     .map((item) => {
-      const publisher = item.publisher || item.title.match(/- ([^-]+)$/)?.[1];
+      const tail = item.title.match(/- ([^-]+)$/)?.[1];
+      // 제목 끝 「- report」·「- analysis」 같은 꼬리는 발행처가 아니다(rssParser와 같은 기준)
+      const publisher = item.publisher || (tail && looksLikeOutletName(tail) ? tail.trim() : undefined);
       return { item, publisher };
     })
     .filter(({ item, publisher }) =>
@@ -566,7 +569,8 @@ async function fetchFeedItems(feed: NewsFeedDef): Promise<NewsStreamItem[]> {
         source,
         publisher: item.publisher,
         pubDate: item.pubDate!,
-        theater: feed.theater,
+        // 세계면처럼 여러 전장에 실린 피드는 제목으로 전장을 다시 고른다. 낱말이 없으면 global.
+        theater: feed.multiTheater ? (theaterFromTitle(item.title) ?? "global") : feed.theater,
         trustTier,
         outletVetted,
         feedTopic,

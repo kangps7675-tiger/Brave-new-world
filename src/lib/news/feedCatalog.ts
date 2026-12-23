@@ -39,6 +39,11 @@ export type NewsFeedDef = {
   unfiltered?: boolean;
   /** AI 사이버 해킹 전용 — 제목·요약에 AI 낱말과 사이버 낱말이 함께 있어야 통과 */
   aiCyber?: boolean;
+  /**
+   * 같은 주소가 여러 전장 목록에 실린 피드(세계면). `dedupeFeedsByUrl`이 첫 전장만 남기므로
+   * 기사 전장은 제목으로 다시 고른다(`theaterFromTitle`).
+   */
+  multiTheater?: boolean;
 };
 
 const G = (q: string) =>
@@ -2958,12 +2963,20 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
 export const ALL_ECON_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl(SHARED_ECONOMY);
 
 function dedupeFeedsByUrl(feeds: NewsFeedDef[]): NewsFeedDef[] {
+  const theaters = new Map<string, Set<NewsTheater>>();
+  for (const feed of feeds) {
+    const set = theaters.get(feed.url) ?? new Set<NewsTheater>();
+    set.add(feed.theater);
+    theaters.set(feed.url, set);
+  }
   const seen = new Set<string>();
-  return feeds.filter((feed) => {
-    if (seen.has(feed.url)) return false;
+  const out: NewsFeedDef[] = [];
+  for (const feed of feeds) {
+    if (seen.has(feed.url)) continue;
     seen.add(feed.url);
-    return true;
-  });
+    out.push((theaters.get(feed.url)?.size ?? 0) > 1 ? { ...feed, multiTheater: true } : feed);
+  }
+  return out;
 }
 
 /** view 패키지에 따라 defense / economy RSS 목록 선택 */

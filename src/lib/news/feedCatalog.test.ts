@@ -238,3 +238,12 @@ describe("데이터센터 기사는 경제 피드에서만 받는다 (2026-12-23
     expect(isFeedItemRelevant(title, undefined, defense)).toBe(false);
   });
 });
+
+describe("여러 전장에 실린 세계면 피드 (2026-12-23)", () => {
+  it("Reuters 세계면은 한 번만 남고 multiTheater 표시가 붙는다", async () => {
+    const { ALL_NEWS_FEEDS } = await import("@/lib/news/feedCatalog");
+    const reuters = ALL_NEWS_FEEDS.filter((f) => f.url === "https://feeds.reuters.com/Reuters/worldNews");
+    expect(reuters).toHaveLength(1);
+    expect(reuters[0]!.multiTheater).toBe(true);
+  });
+});

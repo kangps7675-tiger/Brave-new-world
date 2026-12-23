@@ -237,6 +237,22 @@ function feedItemSource(block: string): { name?: string; url?: string } {
   };
 }
 
+/**
+ * 「제목 - 꼬리」의 꼬리가 매체 이름처럼 보이는가. 매체 자체 피드의 제목에도 « - »가 들어가,
+ * JPost 제목 끝 「- report」가 발행처 «report»가 되어 독립 출처 하나로 세어지고 Walla 제목 조각
+ * 「…פרסום ראשון」(첫 보도)이 발행처 칸에 들어갔다(2026-12-23 재점검). 그런 꼬리는 제목에 남긴다.
+ */
+const GENERIC_TAIL_RE =
+  /^(?:report|reports|analysis|opinion|op-?ed|editorial|commentary|live|live updates?|updates?|explainer|video|watch|photos?|exclusive|breaking|sources?|official|podcast|interview|review|first publication|פרסום ראשון|בלעדי|דיווח|تقرير|عاجل)$/i;
+
+export function looksLikeOutletName(rawTail: string): boolean {
+  const tail = rawTail.trim();
+  if (!tail || tail.length > 60) return false;
+  if (/^[…."'“‘(]/.test(tail)) return false;
+  if (tail.split(/\s+/).length > 7) return false;
+  return !GENERIC_TAIL_RE.test(tail);
+}
+
 export function parseRssXml(xml: string): RawRssItem[] {
   if (xml.trimStart().startsWith("<!DOCTYPE") || xml.trimStart().startsWith("<html")) {
     return [];
@@ -264,7 +280,7 @@ export function parseRssXml(xml: string): RawRssItem[] {
 
     let publisher: string | undefined;
     const dashIdx = title.lastIndexOf(" - ");
-    if (dashIdx > 20) {
+    if (dashIdx > 20 && looksLikeOutletName(title.slice(dashIdx + 3))) {
       publisher = title.slice(dashIdx + 3).trim();
       title = title.slice(0, dashIdx).trim();
     }

@@ -166,3 +166,11 @@ describe("재점검에서 본 생활·연예·광고 기사 (2026-12-23)", () =>
     expect(isOffTopicNewsItem({ title: "US holiday shopping season sales rise 4%", feedTopic: "economy" })).toBe(false);
   });
 });
+
+describe("번역이 빠진 히브리어 부고 (2026-12-23)", () => {
+  it("원문 제목만 있어도 배우 부고는 뺀다", () => {
+    expect(
+      isOffTopicNewsItem({ title: "השחקן והבמאי זוכה האוסקר קלינט איסטווד הלך לעולמו בגיל 96", feedTopic: "defense" }),
+    ).toBe(true);
+  });
+});
