@@ -7,6 +7,7 @@
  * 같은 한국시간 날짜에는 한 번만 나간다(email_digest_runs의 날짜 키가 잠금이다).
  */
 import type { IngestEnv } from "./env";
+import { resolveMailFrom, warnIfTestSender } from "./mailFrom";
 import {
   EMAIL_DIGEST_CRON,
   buildConfirmMail,
@@ -269,8 +270,10 @@ export async function sendMail(
   },
 ): Promise<{ ok: boolean; error?: string }> {
   const key = env.RESEND_API_KEY?.trim();
-  const from = env.EMAIL_FROM?.trim();
+  const mailFrom = resolveMailFrom(env.EMAIL_FROM);
+  const from = mailFrom.from;
   if (!key || !from) return { ok: false, error: "not_configured" };
+  warnIfTestSender(mailFrom);
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
