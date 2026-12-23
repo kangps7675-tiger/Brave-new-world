@@ -1,5 +1,9 @@
 import type { MetadataRoute } from "next";
+import { isBotGuardOff } from "@/lib/botBlockGuard";
 import { absoluteUrl } from "@/lib/siteUrl";
+
+/** 환경 변수 `BOT_GUARD`를 요청 때 읽는다 */
+export const dynamic = "force-dynamic";
 
 /**
  * robots.txt — `/robots.txt` 로 서빙된다(`public/robots.txt` 는 두지 않는다).
@@ -46,6 +50,13 @@ const SEARCH_AND_PREVIEW_CRAWLERS = [
 ];
 
 export default function robots(): MetadataRoute.Robots {
+  if (isBotGuardOff()) {
+    return {
+      rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/admin/"] }],
+      sitemap: absoluteUrl("/sitemap.xml"),
+      host: absoluteUrl("/"),
+    };
+  }
   return {
     rules: [
       {

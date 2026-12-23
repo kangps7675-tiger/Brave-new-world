@@ -1022,6 +1022,10 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **테스트**: `marketSessionAlert.test.ts`(시간대·서머타임·주말·휴장·5분 창·하루 한 번), `marketSessionDelivery.test.ts`(데스크톱 Flash, 모바일 푸시·기록 분기, Notification 안전 분기, 기록 저장소), `MarketSessionFlashBanner.test.ts`(황금 배지·테두리·글로우 렌더와 영어 화면).
 - **한계**: 실제 브라우저 권한 요청·Service Worker 알림 수신과 Capacitor 앱 화면은 샌드박스에서 확인하지 못했다. 단위 테스트로만 검증했다. 휴장일 목록은 기본값이라 음력 연휴(설·추석, 홍콩 음력설)나 임시 휴장일에는 한 번 울릴 수 있다.
 
+## 봇 차단 임시 해제 스위치 (2026-12-23, 필성 지시)
+
+외부 진단·점검을 받을 때 봇 차단을 잠시 끄는 환경 변수 `BOT_GUARD=off`를 뒀다(`src/lib/botBlockGuard.ts`의 `isBotGuardOff`). 기본값은 그대로 막는다. 값이 `off`일 때만 미들웨어의 UA 403 차단이 빠지고, `/robots.txt`는 AI 크롤러 Disallow 없이 `/api/`·`/admin/`만 막는 한 줄로 바뀐다. 스캐너 경로 차단·API 출처 검사는 이 스위치와 상관없다. Vercel 환경 변수에 넣고 다시 배포하면 켜지고, 점검이 끝나면 변수를 지우고 다시 배포한다. 켜 두는 동안 AI 수집 봇과 스크래퍼가 페이지를 읽을 수 있다. 한계: 운영에서 실제로 풀리는지는 배포 뒤 `curl -A ClaudeBot`으로 확인해야 하고, 여기서는 단위 테스트로만 봤다.
+
 ## 북한 매체(조선중앙통신 등) 표시 원칙
 
 필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.
