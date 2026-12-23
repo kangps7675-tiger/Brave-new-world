@@ -1,7 +1,7 @@
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NextResponse } from "next/server";
 import { CDN_CACHE, cdnOnlyCacheHeaders } from "@/lib/httpCacheHeaders";
-import { newsD1Diagnostics } from "@/lib/news/d1NewsSnapshots";
+import { newsD1Diagnostics, probeNewsSnapshots } from "@/lib/news/d1NewsSnapshots";
 import { runNewsDesk } from "@/lib/news/newsDesk";
 import {
   emptyNewsPayload,
@@ -18,6 +18,13 @@ export const maxDuration = 120;
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
+    // 운영 점검용 — 이 인스턴스의 D1 경로·쓰기 결과와 D1에 든 판마다의 시각만 낸다(기사 내용 없음)
+    if (url.searchParams.get("diag") === "1") {
+      return NextResponse.json(
+        { now: new Date().toISOString(), ...newsD1Diagnostics(), stored: await probeNewsSnapshots() },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const packages = parsePackagesParam(url.searchParams.get("packages"));
     const lang = parseLangParam(url.searchParams.get("lang"));
     const preferLive = url.searchParams.get("live") === "1";
