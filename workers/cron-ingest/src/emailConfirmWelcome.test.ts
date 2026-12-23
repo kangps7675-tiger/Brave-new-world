@@ -290,7 +290,7 @@ describe("확인 직후 1회 발송", () => {
     expect(html).toContain("구독이 확인되었습니다");
     expect(html).toContain("한 통씩 보내 드립니다");
     // 가독성 다크 시안 — #02040a 터미널 머리띠 + #111827 다크 카드
-    expect(html).toContain(">VERDICTGLOBE<");
+    expect(html).toContain(">CROSSCHECKGLOBE<");
     expect(html).toContain(">MORNING BRIEF<");
     expect(html).toContain("background:#02040a");
     expect(html).toContain("background:#111827");
@@ -302,7 +302,7 @@ describe("확인 직후 1회 발송", () => {
     await subscribeEmail(env(db), { email: "new@x.test", consent: true, lang: "ko" }, req());
     const confirm = mails[mails.length - 1]!;
     expect(confirm.subject).toContain("구독 확인해 주세요");
-    expect(confirm.html).toContain(">VERDICTGLOBE<");
+    expect(confirm.html).toContain(">CROSSCHECKGLOBE<");
     expect(confirm.html).toContain(">MORNING BRIEF<");
     expect(confirm.html).toContain("background:#02040a");
     expect(confirm.html).toContain("예측시장 24시간 급변");

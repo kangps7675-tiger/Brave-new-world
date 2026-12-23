@@ -353,7 +353,7 @@ describe("에너지 Flash 게이트 — 단순 가격·재고·정기 점검·�
       category: "rule" as const,
       title: "조건 발동 · EU 가스 바닥 · 영국 전력 급등 — 48.0% / £160",
       text: "EU 가스 충전율 → 48.0% 그리고 영국 전력 도매가 → £160",
-      source: "VerdictGlobe · 조건 경보",
+      source: "CrossCheckGlobe · 조건 경보",
       ruleKinds: ["gas", "power"],
     };
     expect(isEnergyFlashSignal(ruleInput)).toBe(true);

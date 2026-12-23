@@ -46,7 +46,7 @@ export const SOURCE_LIMIT_STATUS_LABEL: Record<SourceLimitStatus, Bilingual> = {
   off: { ko: "꺼짐", en: "Off" },
 };
 
-/** 유료 계약이 없어서 VerdictGlobe에 없는 것. 페이지 맨 위에 둔다. */
+/** 유료 계약이 없어서 CrossCheckGlobe에 없는 것. 페이지 맨 위에 둔다. */
 export const NOT_SUBSCRIBED: readonly Bilingual[] = [
   {
     ko: "통신사 직접 피드(로이터·AP·AFP·연합뉴스 계약)",

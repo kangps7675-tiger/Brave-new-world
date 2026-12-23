@@ -276,7 +276,7 @@ const YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart";
 const RRP_API_BASE = "https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json";
 
 const HTTP_USER_AGENT =
-  "Mozilla/5.0 (compatible; VerdictGlobe/0.2; +https://www.crosscheckglobe.com)";
+  "Mozilla/5.0 (compatible; CrossCheckGlobe/0.2; +https://www.crosscheckglobe.com)";
 const FETCH_TIMEOUT_MS = 12_000;
 
 /** TGA 300영업일(약 14개월) — 1년 순유동성 궤적을 그릴 만큼 받는다. */

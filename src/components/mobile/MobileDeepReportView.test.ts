@@ -105,7 +105,7 @@ describe("모바일 심층 보고서 렌더 스모크", () => {
     expect(html).toContain("data-deep-notice");
     expect(html).toContain("기준일");
     expect(html).toContain("초록 (Abstract)");
-    expect(html).toContain("VerdictGlobe");
+    expect(html).toContain("CrossCheckGlobe");
     expect(html).toContain("근거 0건 중 0건 확인");
     // 다섯 장은 웹 `WEB_BRIEF_SECTIONS`와 같은 이름·같은 순서
     for (const section of WEB_BRIEF_SECTIONS) expect(html).toContain(section.ko);

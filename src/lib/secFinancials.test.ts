@@ -976,7 +976,7 @@ describe("secFinancials — 공식 API 주소와 SEC User-Agent", () => {
   it("무료 공식 SEC EDGAR 주소와 기존 User-Agent 상수를 그대로 쓴다", () => {
     expect(SEC_COMPANY_TICKERS_URL).toBe("https://www.sec.gov/files/company_tickers.json");
     expect(SEC_COMPANY_FACTS_BASE_URL).toBe("https://data.sec.gov/api/xbrl/companyfacts/");
-    expect(SEC_USER_AGENT).toContain("VerdictGlobe/1.0");
+    expect(SEC_USER_AGENT).toContain("CrossCheckGlobe/1.0");
     expect(SEC_USER_AGENT).toContain("@");
   });
 });

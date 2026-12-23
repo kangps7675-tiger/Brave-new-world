@@ -87,9 +87,9 @@ describe("요일별 정기 심층 보고서 — 이메일 모양 (1번 시안)",
       publicBase: "https://site.test",
       unsubscribeUrl: "https://site.test/email/unsubscribe?token=deep",
     });
-    // #02040a 다크 헤더 + 고정폭 배지 VERDICTGLOBE // WEEKLY INTEL
+    // #02040a 다크 헤더 + 고정폭 배지 CROSSCHECKGLOBE // WEEKLY INTEL
     expect(mail.html).toContain("background:#02040a");
-    expect(mail.html).toContain(">VERDICTGLOBE<");
+    expect(mail.html).toContain(">CROSSCHECKGLOBE<");
     expect(mail.html).toContain(">WEEKLY INTEL<");
     // 가독성 다크 본문 — #111827 바탕에 #f8fafc 제목
     expect(mail.html).toContain("background:#111827");

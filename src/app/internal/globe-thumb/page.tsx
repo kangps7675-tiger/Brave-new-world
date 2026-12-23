@@ -67,7 +67,7 @@ export default async function GlobeThumbPage({ searchParams }: PageProps) {
       />
       <div style={{ position: "absolute", left: 20, bottom: 20 }}>
         <div style={{ fontSize: 12, letterSpacing: "0.18em", opacity: 0.55 }}>
-          VERDICTGLOBE · GLOBE THUMB
+          CROSSCHECKGLOBE · GLOBE THUMB
         </div>
         <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>
           {place?.label ?? placeId ?? "Custom"}

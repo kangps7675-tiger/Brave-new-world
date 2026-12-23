@@ -167,7 +167,7 @@ export function ConditionalAlertsWatcher({
           category: "rule",
           title,
           text,
-          source: "VerdictGlobe · 조건 경보",
+          source: "CrossCheckGlobe · 조건 경보",
           ruleKinds,
         },
         now,
@@ -175,7 +175,7 @@ export function ConditionalAlertsWatcher({
       markConditionalRuleTriggered(rule.id, now);
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
         try {
-          new Notification("VerdictGlobe · 조건 경보", { body: title });
+          new Notification("CrossCheckGlobe · 조건 경보", { body: title });
         } catch {
           // 알림을 못 띄워도 배너·소리는 그대로다
         }

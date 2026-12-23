@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * 메일의 「VerdictGlobe에서 A4로 열기」 링크(/?enter=1&record=<id>)가 그 문서의 A4 창을 연다.
+ * 메일의 「CrossCheckGlobe에서 A4로 열기」 링크(/?enter=1&record=<id>)가 그 문서의 A4 창을 연다.
  * 컴포넌트를 렌더하지 않고 소스와 지구본 배치를 읽는다(BriefingSignupDialog.test.ts와 같은 방식).
  */
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");

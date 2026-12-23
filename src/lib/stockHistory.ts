@@ -28,7 +28,7 @@ import { FRED_SERIES_BY_SYMBOL } from "@/lib/fred";
 import { fetchFredObservations } from "@/lib/macroDeskSignals";
 
 export const YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart";
-const HTTP_USER_AGENT = "Mozilla/5.0 (compatible; VerdictGlobe/0.2; +https://www.crosscheckglobe.com)";
+const HTTP_USER_AGENT = "Mozilla/5.0 (compatible; CrossCheckGlobe/0.2; +https://www.crosscheckglobe.com)";
 const FETCH_TIMEOUT_MS = 12_000;
 /** FRED 관측을 받을 때 이 심볼은 월간 공식 금리다 */
 const FRED_HISTORY_MAX_POINTS = 240;

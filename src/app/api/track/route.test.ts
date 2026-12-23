@@ -12,7 +12,7 @@ vi.mock("@/db", async (importOriginal) => {
 
 const SALT = "route-test-salt";
 const IP = "203.0.113.55";
-const UA = "Mozilla/5.0 (Macintosh) VerdictGlobe-Test";
+const UA = "Mozilla/5.0 (Macintosh) CrossCheckGlobe-Test";
 
 function post(body: unknown, headers: Record<string, string> = {}) {
   return new Request("http://localhost/api/track", {

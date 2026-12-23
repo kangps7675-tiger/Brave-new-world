@@ -386,7 +386,7 @@ async function fetchJsonSafe(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetchImpl(url, {
-        headers: { Accept: "application/json", "User-Agent": "VerdictGlobe/1.0 conditional alerts" },
+        headers: { Accept: "application/json", "User-Agent": "CrossCheckGlobe/1.0 conditional alerts" },
         signal: controller.signal,
       });
       if (!res.ok) return null;
@@ -694,8 +694,8 @@ export function composeConditionalAlertMessage(
     ? `Condition triggered · ${rule.label} — ${values}`
     : `조건 발동 · ${rule.label} — ${values}`;
   const emailSubject = en
-    ? `[VerdictGlobe] Condition triggered — ${rule.label}`
-    : `[VerdictGlobe] 조건 발동 — ${rule.label}`;
+    ? `[CrossCheckGlobe] Condition triggered — ${rule.label}`
+    : `[CrossCheckGlobe] 조건 발동 — ${rule.label}`;
   return {
     pushTitle: pushTitle.slice(0, 120),
     pushBody: clauses.slice(0, 400),
@@ -735,8 +735,8 @@ export function renderConditionalAlertEmail(input: {
   const openLabel = ko ? "지구본 열기" : "Open the globe";
   const unsubLabel = ko ? "이 경보 수신 해지" : "Unsubscribe from this alert";
   const foot = ko
-    ? "VerdictGlobe · 창을 닫아도 서버가 5분마다 조건을 보고 한 번만 보냅니다. 매매 지시가 아닙니다."
-    : "VerdictGlobe · the server checks your condition every five minutes while your window is closed, and sends once. Not a trade instruction.";
+    ? "CrossCheckGlobe · 창을 닫아도 서버가 5분마다 조건을 보고 한 번만 보냅니다. 매매 지시가 아닙니다."
+    : "CrossCheckGlobe · the server checks your condition every five minutes while your window is closed, and sends once. Not a trade instruction.";
 
   const html =
     `<!doctype html><html lang="${en ? "en" : "ko"}"><head><meta charset="utf-8">` +
@@ -793,7 +793,7 @@ export function renderConditionalUnsubscribePage(result: ConditionalUnsubscribeR
     `<!doctype html><html lang="${ko ? "ko" : "en"}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">` +
-    `<meta name="color-scheme" content="dark only"><meta name="supported-color-schemes" content="dark only"><title>${escapeHtml(title)} · VerdictGlobe</title>` +
+    `<meta name="color-scheme" content="dark only"><meta name="supported-color-schemes" content="dark only"><title>${escapeHtml(title)} · CrossCheckGlobe</title>` +
     `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#0b0f17!important}}</style></head>` +
     `<body style="margin:0;background:${C.page};font-family:${FONT}">` +
     `<main style="max-width:600px;margin:0 auto;padding:20px 8px 44px">` +
@@ -802,7 +802,7 @@ export function renderConditionalUnsubscribePage(result: ConditionalUnsubscribeR
         `<div ${a("body")}><h1 ${a("mailTitle")}>${escapeHtml(title)}</h1>` +
         `<p ${a("mailLead")}>${escapeHtml(body)}</p></div>`,
     ) +
-    `<p ${a("foot")}>${ko ? "VerdictGlobe · 교차 조건 경보" : "VerdictGlobe · conditional alerts"}</p>` +
+    `<p ${a("foot")}>${ko ? "CrossCheckGlobe · 교차 조건 경보" : "CrossCheckGlobe · conditional alerts"}</p>` +
     `</main></body></html>`
   );
 }

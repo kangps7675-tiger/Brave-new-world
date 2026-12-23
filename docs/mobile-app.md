@@ -1,6 +1,6 @@
 # 스토어 앱 (안드로이드 · iOS)
 
-VerdictGlobe 앱은 Capacitor 8로 만든 껍데기다. 앱을 열면 운영 웹(`https://www.crosscheckglobe.com`)을 그대로 띄우고, 푸시 알림·스플래시·뒤로 가기·시스템 바처럼 웹이 못 하는 부분만 네이티브가 맡는다.
+CrossCheckGlobe 앱은 Capacitor 8로 만든 껍데기다. 앱을 열면 운영 웹(`https://www.crosscheckglobe.com`)을 그대로 띄우고, 푸시 알림·스플래시·뒤로 가기·시스템 바처럼 웹이 못 하는 부분만 네이티브가 맡는다.
 
 ## 왜 웹을 묶어 넣지 않고 주소를 여는가
 

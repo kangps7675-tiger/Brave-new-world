@@ -20,7 +20,7 @@ import { a4DeepLink } from "../officialRecordDeepLink";
  *        해협 통과량(IMF PortWatch) · EU 가스 저장고(GIE) · 영국·독일 전력 도매가(Elexon·SMARD) ·
  *        미 연준 순유동성·MOVE·하이일드 OAS · 미 국채 입찰. 자료가 없는 칸은 숫자를 지어내지 않고 비운다.
  *   03 · OFFICIAL DISPATCH · A4
- *        국방부·재무부(OFAC)·산업안보국(BIS)·유엔 안보리·IAEA 1등급 원문. 제목을 누르면 VerdictGlobe
+ *        국방부·재무부(OFAC)·산업안보국(BIS)·유엔 안보리·IAEA 1등급 원문. 제목을 누르면 CrossCheckGlobe
  *        터미널이 그 문서의 A4 전보를 바로 연다(`/?enter=1&record=<id>`).
  *   CTA · 실시간 호가창·고래 알림 터미널 열기 (`/?enter=1`)
  *
@@ -74,7 +74,7 @@ export type TraderDispatch = {
   /** YYYY-MM-DD */
   date: string;
   sourceUrl: string;
-  /** VerdictGlobe 터미널에서 그 문서의 A4 전보를 여는 주소 */
+  /** CrossCheckGlobe 터미널에서 그 문서의 A4 전보를 여는 주소 */
   a4Url: string;
   urgent: boolean;
 };
@@ -632,9 +632,9 @@ const COPY = {
     dispatchesEmpty: "최근 7일 안에 새 1등급 공식 원문이 없습니다.",
     dispatchesDown: "공식 원문을 받지 못해 이 칸을 비웠습니다.",
     sourceLink: "원문 출처 ↗",
-    a4Link: "VerdictGlobe에서 A4로 열기 →",
+    a4Link: "CrossCheckGlobe에서 A4로 열기 →",
     cta: "실시간 호가창·고래 알림 터미널 열기 →",
-    ctaSub: "예측시장 호가창·큰손 체결·A4 공식 원문은 VerdictGlobe 터미널에서 실시간으로 열립니다.",
+    ctaSub: "예측시장 호가창·큰손 체결·A4 공식 원문은 CrossCheckGlobe 터미널에서 실시간으로 열립니다.",
     openTerminal: "터미널 열기",
   },
   en: {
@@ -658,9 +658,9 @@ const COPY = {
     dispatchesEmpty: "No new tier-1 official record in the last 7 days.",
     dispatchesDown: "Official records were unavailable for this send — section left blank.",
     sourceLink: "Source ↗",
-    a4Link: "Open on A4 in VerdictGlobe →",
+    a4Link: "Open on A4 in CrossCheckGlobe →",
     cta: "Open the live terminal — order book & whale alerts →",
-    ctaSub: "Live order books, whale fills and the A4 official record open in the VerdictGlobe terminal.",
+    ctaSub: "Live order books, whale fills and the A4 official record open in the CrossCheckGlobe terminal.",
     openTerminal: "Open terminal",
   },
 } as const;

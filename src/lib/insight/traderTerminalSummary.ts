@@ -114,7 +114,7 @@ export function buildTraderSummaryPrompt(
   const ko = lang === "ko";
   const system = ko
     ? [
-        "너는 VerdictGlobe의 개장 전 트레이더 노트 편집자다.",
+        "너는 CrossCheckGlobe의 개장 전 트레이더 노트 편집자다.",
         "아래에 주어진 사실과 숫자만으로 오늘의 1줄 교차 인사이트를 쓴다.",
         "규칙:",
         "1. 주어진 값 밖의 숫자·날짜·고유명사를 지어내지 않는다.",
@@ -125,7 +125,7 @@ export function buildTraderSummaryPrompt(
         deskStyle("ko"),
       ].join("\n")
     : [
-        "You write the one-line cross-check insight for VerdictGlobe's pre-market trader note.",
+        "You write the one-line cross-check insight for CrossCheckGlobe's pre-market trader note.",
         "Use only the facts and numbers supplied below.",
         "Rules:",
         "1. Never invent numbers, dates or names beyond the supplied values.",

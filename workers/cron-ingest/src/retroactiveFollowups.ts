@@ -158,7 +158,7 @@ async function fetchJsonSafe(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetchImpl(url, {
-        headers: { Accept: "application/json", "User-Agent": "VerdictGlobe/1.0 retro follow-up" },
+        headers: { Accept: "application/json", "User-Agent": "CrossCheckGlobe/1.0 retro follow-up" },
         signal: controller.signal,
       });
       if (!res.ok) return null;

@@ -106,7 +106,7 @@ function makeEnv(db: D1Database): IngestEnv {
     VAPID_PRIVATE_KEY: VAPID.privateKey,
     VAPID_SUBJECT: "mailto:test@vg.test",
     RESEND_API_KEY: "re_test",
-    EMAIL_FROM: "VerdictGlobe <alerts@vg.test>",
+    EMAIL_FROM: "CrossCheckGlobe <alerts@vg.test>",
     EMAIL_PUBLIC_BASE: WEB_BASE,
     CONDITIONAL_ALERT_FEED_BASE: WEB_BASE,
   } as unknown as IngestEnv;
@@ -578,7 +578,7 @@ describe("피드·문구", () => {
       unsubscribeUrl: `${WEB_BASE}/api/conditional-alerts/unsubscribe?token=${"a".repeat(64)}`,
       now,
     });
-    expect(mail.subject).toContain("[VerdictGlobe] Condition triggered");
+    expect(mail.subject).toContain("[CrossCheckGlobe] Condition triggered");
     expect(mail.html).toContain("Hormuz blockade &lt;signal&gt;");
     expect(mail.html).not.toContain("Hormuz blockade <signal>");
     expect(mail.html).toContain(`token=${"a".repeat(64)}`);

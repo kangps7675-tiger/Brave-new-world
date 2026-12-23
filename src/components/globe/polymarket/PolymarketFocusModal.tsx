@@ -311,7 +311,7 @@ export function PolymarketFocusModal({
     // 큰손 체결은 근거 줄과 따로 한 줄 더 — 타임라인이 있어도 빠지지 않게
     if (whaleLine) q.set("w", whaleLine);
     q.set("lang", en ? "en" : "ko");
-    const name = `verdictglobe-polymarket-${market.id || "market"}.png`;
+    const name = `crosscheckglobe-polymarket-${market.id || "market"}.png`;
     try {
       const res = await fetch(`/api/og/polymarket?${q.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
@@ -358,7 +358,7 @@ export function PolymarketFocusModal({
             </span>
             <span className="h-[1px] flex-1" style={{ background: PM_RULE }} aria-hidden />
             <span className="shrink-0 font-mono text-micro uppercase tracking-[0.12em]" style={{ color: PM_FAINT }}>
-              VerdictGlobe
+              CrossCheckGlobe
             </span>
           </div>
           <div className="mt-1 flex items-start gap-2">

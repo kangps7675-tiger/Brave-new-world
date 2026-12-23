@@ -1498,7 +1498,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           typewriter={false}
           titleId="ux-guide-brief-title"
           backMark={labelLanguage === "en" ? "Guide" : "안내"}
-          backSub={"VerdictGlobe"}
+          backSub={"CrossCheckGlobe"}
           zIndexClass="z-[900]"
         />
       ) : null}

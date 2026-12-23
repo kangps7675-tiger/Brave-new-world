@@ -105,7 +105,7 @@ describe("GET /api/infra-osm", () => {
     expect(url).toBe(INFRA_OSM_OVERPASS_MIRRORS[0]);
     // Overpass 공개 인스턴스는 의미 있는 User-Agent가 없으면 429를 준다
     const headers = (init?.headers ?? {}) as Record<string, string>;
-    expect(String(headers["User-Agent"])).toContain("VerdictGlobe");
+    expect(String(headers["User-Agent"])).toContain("CrossCheckGlobe");
     expect(String(init?.body)).toContain("power%22%3D%22substation");
     expect(String(init?.body)).toContain("telecom_exchange");
     expect(String(init?.body)).toContain("railway");

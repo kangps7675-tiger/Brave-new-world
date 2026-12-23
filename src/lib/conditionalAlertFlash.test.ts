@@ -54,7 +54,7 @@ describe("교차 조건 경보와 Flash 연결", () => {
       id: "breaking:1",
       kind: "breaking",
       title: "조건 발동 · 호르무즈 봉쇄 신호 — −41.2% / 58.0%",
-      source: "VerdictGlobe · 조건 경보",
+      source: "CrossCheckGlobe · 조건 경보",
       category: "rule",
       market: null,
       macro: null,

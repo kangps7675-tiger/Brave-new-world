@@ -24,7 +24,7 @@ export const AGSI_ACCOUNT_URL = "https://agsi.gie.eu/account";
 export const AGSI_PUBLIC_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 /** 키를 보낼 때의 클라이언트 이름 */
-export const AGSI_KEYED_UA = "VerdictGlobe/1.0 eu-gas-storage (agsi.gie.eu)";
+export const AGSI_KEYED_UA = "CrossCheckGlobe/1.0 eu-gas-storage (agsi.gie.eu)";
 
 export const EU_GAS_COUNTRIES = [
   { code: "DE", nameKo: "독일", nameEn: "Germany" },

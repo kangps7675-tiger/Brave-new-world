@@ -148,7 +148,7 @@ export function EmailDoneCopy({ result }: { result?: string }) {
         </Link>
       </div>
       <p className="mt-6 border-t pt-3 font-mono text-micro uppercase tracking-[0.14em]" style={{ borderColor: LINE, color: MUTE }}>
-        <span style={{ color: INK }}>VerdictGlobe</span> · 매일 아침 한 통
+        <span style={{ color: INK }}>CrossCheckGlobe</span> · 매일 아침 한 통
       </p>
     </>
   );

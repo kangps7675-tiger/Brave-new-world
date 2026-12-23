@@ -1,5 +1,7 @@
 # 메일 보내는 주소를 crosscheckglobe.com으로 옮기기
 
+> 2026-12-24 가비아에서 도메인을 `verdictglobe.com` → `crosscheckglobe.com`으로 바꿨다. Resend·DNS 인증은 새 도메인 기준으로 처음부터 다시 해야 한다.
+
 2026-12-23 기준 확인한 상태:
 
 - 아침 브리핑·심층 보고서·확인 메일은 전부 `onboarding@resend.dev`(표시 이름 `conflict-view`)에서 나간다. 이 값은 코드가 아니라 ingest 워커 시크릿 `EMAIL_FROM`에 들어 있다.
@@ -27,15 +29,15 @@
    ```bash
    npx wrangler secret put EMAIL_FROM -c wrangler.ingest.toml
    # 입력값
-   VerdictGlobe <brief@crosscheckglobe.com>
+   CrossCheckGlobe <brief@crosscheckglobe.com>
    ```
 
    `brief@` 부분은 아무 이름이어도 된다. 받는 메일함이 따로 없어도 보낼 수 있다. 시크릿을 넣으면 워커가 바로 새 값으로 돈다(재배포 필요 없음).
-5. **확인.** 다른 메일 주소로 랜딩 이메일 칸에 구독해 확인 메일이 오는지 본다. 받은 메일의 보낸 사람이 `VerdictGlobe <brief@crosscheckglobe.com>`이면 끝이다. Resend 대시보드 Emails 목록에서 `delivered`도 같이 본다.
+5. **확인.** 다른 메일 주소로 랜딩 이메일 칸에 구독해 확인 메일이 오는지 본다. 받은 메일의 보낸 사람이 `CrossCheckGlobe <brief@crosscheckglobe.com>`이면 끝이다. Resend 대시보드 Emails 목록에서 `delivered`도 같이 본다.
 
 ## 코드가 하는 일
 
 `workers/cron-ingest/src/mailFrom.ts`:
 
-- `EMAIL_FROM`에 주소만 있으면 `VerdictGlobe <주소>`로 감싸 보낸다.
+- `EMAIL_FROM`에 주소만 있으면 `CrossCheckGlobe <주소>`로 감싸 보낸다.
 - 주소가 `@resend.dev`면 발송할 때 워커 로그에 경고를 한 번 남긴다. 발송은 막지 않는다.

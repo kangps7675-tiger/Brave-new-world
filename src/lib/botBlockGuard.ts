@@ -67,6 +67,7 @@ const ALLOWED_BOT_UA_PATTERNS: readonly RegExp[] = [
   /\bvercel-cron\b/i,
   /\bcloudflare-workers\b/i,
   /\bcloudflare-healthcheck/i,
+  /\bcrosscheckglobe\b/i,
   /\bverdictglobe\b/i,
   /\bstraitdesk\b/i,
   /\bconflictview(bot|app)?\b/i,

@@ -54,9 +54,9 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function subjectOf(brief: KoreaBrief, now: number): string {
   const { news, docs } = countGlobalBriefItems(brief);
   const date = globalDateLabel(now);
-  if (news > 0) return `[VerdictGlobe] Global briefing — ${plural(news, "new report")} · ${date}`;
-  if (docs > 0) return `[VerdictGlobe] Global briefing — ${plural(docs, "document")} · ${date}`;
-  return `[VerdictGlobe] Global briefing — ${date}`;
+  if (news > 0) return `[CrossCheckGlobe] Global briefing — ${plural(news, "new report")} · ${date}`;
+  if (docs > 0) return `[CrossCheckGlobe] Global briefing — ${plural(docs, "document")} · ${date}`;
+  return `[CrossCheckGlobe] Global briefing — ${date}`;
 }
 
 function preheaderOf(brief: KoreaBrief, hasLeading: boolean): string {
@@ -115,10 +115,10 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
       body.html +
       extraHtml +
       actionBox({
-        title: "Open VerdictGlobe",
+        title: "Open CrossCheckGlobe",
         text: "Live order books, whale alerts and the A4 official record open in the terminal.",
         href: terminal,
-        label: "Open VerdictGlobe",
+        label: "Open CrossCheckGlobe",
         sub: "Prediction markets and physical signals on one screen.",
       }) +
       `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
@@ -145,7 +145,7 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
   const leadText = leading.map((s) => s.text).join("\n\n");
   const extraText = (input.sections ?? []).map((s) => s.text).join("\n\n");
   const text = [
-    `VERDICTGLOBE // MORNING BRIEF — Global briefing · ${date}`,
+    `CROSSCHECKGLOBE // MORNING BRIEF — Global briefing · ${date}`,
     `${date} · ${title}`,
     subtitle,
     ...(metricsText ? [metricsText] : []),
@@ -156,7 +156,7 @@ export function buildGlobalBriefMail(input: GlobalBriefMailInput): { subject: st
     body.text,
     ...(extraText ? ["", extraText] : []),
     "",
-    "Open VerdictGlobe",
+    "Open CrossCheckGlobe",
     terminal,
     "",
     footLine,

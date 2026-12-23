@@ -1,9 +1,9 @@
 ---
-description: VerdictGlobe 보안 전수 점검 — 인증 게이트·시크릿·읽기/쓰기 API 가드·헤더·XSS·SQL·봇 차단을 코드와 게이트로 확인
+description: CrossCheckGlobe 보안 전수 점검 — 인증 게이트·시크릿·읽기/쓰기 API 가드·헤더·XSS·SQL·봇 차단을 코드와 게이트로 확인
 allowed-tools: Bash, Read, Grep, Glob
 ---
 
-VerdictGlobe 저장소(Next.js 14 App Router + Cloudflare Workers/D1 + Vercel)의 보안 점검을 수행한다.
+CrossCheckGlobe 저장소(Next.js 14 App Router + Cloudflare Workers/D1 + Vercel)의 보안 점검을 수행한다.
 인자: `$ARGUMENTS` — 비어 있으면 보고만 하고, `fix` 가 있으면 발견한 항목 중 확실한 것만 고친 뒤 게이트를 다시 돌린다.
 
 먼저 저장소 규칙(`CLAUDE.md`)과 `.agents/skills/verification-before-completion/SKILL.md`를 따른다.

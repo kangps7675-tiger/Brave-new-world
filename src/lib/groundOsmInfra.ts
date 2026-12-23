@@ -84,7 +84,7 @@ export const INFRA_OSM_OVERPASS_MIRRORS = [
 
 /** Overpass 공개 인스턴스는 의미 있는 User-Agent를 요구한다(없으면 429). */
 export const INFRA_OSM_USER_AGENT =
-  "VerdictGlobe/1.0 (geopolitical OSINT terminal; https://www.crosscheckglobe.com)";
+  "CrossCheckGlobe/1.0 (geopolitical OSINT terminal; https://www.crosscheckglobe.com)";
 
 /** 이 이상 넓은 bbox는 거부한다 — 줌 9+ 확대 화면(≈0.7~1.3° 남북)보다 넉넉하다. */
 export const INFRA_OSM_MAX_LAT_SPAN = 2.5;

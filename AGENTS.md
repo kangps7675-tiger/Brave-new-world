@@ -16,7 +16,7 @@
 
 ## 에이전트 스킬 (2026-12-19)
 
-`.agents/skills/`에 공개 스킬 팩 5종에서 VerdictGlobe의 웹·성능·보안·마케팅에 쓰는 핵심 스킬만 골라 넣었다. 원본 파일은 이 저장소 문구 규칙으로 고치지 않았다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있다. 맡은 작업에 맞는 스킬이 있으면 그 폴더의 `SKILL.md`를 먼저 읽는다. Codex는 저장소의 `.agents/skills`를 바로 읽는다.
+`.agents/skills/`에 공개 스킬 팩 5종에서 CrossCheckGlobe의 웹·성능·보안·마케팅에 쓰는 핵심 스킬만 골라 넣었다. 원본 파일은 이 저장소 문구 규칙으로 고치지 않았다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있다. 맡은 작업에 맞는 스킬이 있으면 그 폴더의 `SKILL.md`를 먼저 읽는다. Codex는 저장소의 `.agents/skills`를 바로 읽는다.
 
 - **vercel-labs/agent-skills** (6개, `.agents/skills/<이름>/`): `composition-patterns`, `deploy-to-vercel`, `react-best-practices`, `vercel-optimize`, `web-design-guidelines`, `writing-guidelines`
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
@@ -28,7 +28,7 @@ trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러�
 
 ## 프로젝트
 
-VerdictGlobe는 지정학 속보를 지구본에 찍고 소식마다 출처와 확인 상태를 붙이는 Next.js 앱이다.
+CrossCheckGlobe는 지정학 속보를 지구본에 찍고 소식마다 출처와 확인 상태를 붙이는 Next.js 앱이다.
 `main`은 유저 화면, `dev`는 개발자 화면이다. 사용자에게 보이는 서비스명은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다.
 
 ## AI 문체 방지 (상시)
@@ -62,7 +62,7 @@ AI 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 때�
 
 ## 프리미엄 터미널 랜딩 (상시, 2026-12-20)
 
-VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거나 고칠 때(`LanguageGateOverlay`, `LandingContent`, `LandingCurtain` 등)는 `.agents/skills/premium-terminal-landing/SKILL.md`를 먼저 읽는다.
+CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거나 고칠 때(`LanguageGateOverlay`, `LandingContent`, `LandingCurtain` 등)는 `.agents/skills/premium-terminal-landing/SKILL.md`를 먼저 읽는다.
 
 - AI 양산형 슬롭(모든 카드 fade-up, 보라 그라데이션, 다색 남발)을 쓰지 않는다. 다크 베이스 + 앰버 한 점(화면 면적 5% 이하), 상단 1px sheen, 1px 헤어라인, 투명도 기반 텍스트 계층으로 터미널 질감을 낸다.
 - 스크롤 연동은 `useState` 리렌더 없이 DOM ref의 CSS 변수와 `requestAnimationFrame`으로 갱신하고, 바뀌는 속성은 `transform`·`opacity`만 쓴다. `prefers-reduced-motion: reduce`에서는 정적 상태로 돌린다(지구본 영상의 무음 자동재생은 유지).

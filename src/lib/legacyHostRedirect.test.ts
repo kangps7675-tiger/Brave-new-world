@@ -23,8 +23,17 @@ describe("legacyRedirectTarget", () => {
     expect(legacyRedirectTarget({ ...base, method: "POST", pathname: "/korea" })).toBeNull();
   });
 
+  it("옛 도메인 verdictglobe.com은 www 포함 새 주소로 넘긴다", () => {
+    expect(legacyRedirectTarget({ ...base, hostname: "verdictglobe.com", pathname: "/korea", search: "?tab=1" })).toBe(
+      `${SITE_URL}/korea?tab=1`,
+    );
+    expect(legacyRedirectTarget({ ...base, hostname: "www.verdictglobe.com" })).toBe(`${SITE_URL}/`);
+    expect(legacyRedirectTarget({ ...base, hostname: "verdictglobe.com", pathname: "/api/news-stream" })).toBeNull();
+  });
+
   it("새 주소·미리보기 주소는 건드리지 않는다", () => {
     expect(legacyRedirectTarget({ ...base, hostname: "www.crosscheckglobe.com" })).toBeNull();
+    expect(legacyRedirectTarget({ ...base, hostname: "crosscheckglobe.com" })).toBeNull();
     expect(legacyRedirectTarget({ ...base, hostname: "brave-new-world-git-dev-x.vercel.app" })).toBeNull();
   });
 

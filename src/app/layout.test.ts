@@ -11,7 +11,7 @@ import { VerificationMeta } from "next/dist/lib/metadata/generate/basic";
 import { resolveVerification } from "next/dist/lib/metadata/resolvers/resolve-basics";
 import { metadata } from "./layout";
 
-const NAVER_SITE_VERIFICATION = "a71dddb41e8853ca1ab55bd01b459e62d547da7e";
+const NAVER_SITE_VERIFICATION = "67452f579aeb23d372de82ab285d6bac53d8fbc1";
 
 describe("layout metadata — 네이버 서치어드바이저 소유확인", () => {
   it("verification.other 에 naver-site-verification 토큰을 싣는다", () => {

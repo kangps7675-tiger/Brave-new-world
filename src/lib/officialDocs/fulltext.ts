@@ -40,7 +40,7 @@ const FAILURE_TTL_MS = 2 * 60_000;
 const CACHE_MAX_ENTRIES = 200;
 /** 정부 사이트가 기본 UA를 403으로 막는 곳이 많아 `officialDocs/http.ts`와 같은 브라우저 모양 UA를 쓴다 */
 const BROWSER_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 VerdictGlobeBot/1.0";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 CrossCheckGlobeBot/1.0";
 
 type FeedRow = { url?: unknown };
 

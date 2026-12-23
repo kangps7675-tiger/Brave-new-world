@@ -1,5 +1,5 @@
 /**
- * V-Dem — VerdictGlobe 출처 표기
+ * V-Dem — CrossCheckGlobe 출처 표기
  *
  * 「반서방국간 분쟁 외교사」화면은 전수 V-Dem 연표가 아니라
  * 큐레이션 에피소드이지만, 권위주의·체제 마찰 렌즈의 개념·분류에

@@ -194,7 +194,7 @@ export function MobileEmailSignup({ en, collapsible = false }: MobileEmailSignup
         style={{ borderColor: "#334155", background: HEAD, color: "#F8FAFC" }}
       >
         <span className="border px-1 font-bold" style={{ borderColor: "#334155" }}>
-          VERDICTGLOBE
+          CROSSCHECKGLOBE
         </span>
         <span aria-hidden style={{ color: "#22D3EE" }}>
           {"//"}

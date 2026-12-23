@@ -48,7 +48,7 @@ export function BriefingSignupDialog({
           className="flex flex-wrap items-center gap-x-2 border border-b-0 border-cv-line bg-[#02040a] px-3 py-2 font-mono text-micro uppercase tracking-[0.12em] text-cv-text"
           data-briefing-signup-band
         >
-          <span className="border border-cv-line px-1 font-bold">VERDICTGLOBE</span>
+          <span className="border border-cv-line px-1 font-bold">CROSSCHECKGLOBE</span>
           <span aria-hidden className="text-[#22d3ee]">
             {"//"}
           </span>

@@ -483,7 +483,7 @@ describe("트레이더 브리핑 렌더", () => {
     // 03
     expect(html).toContain("UN Security Council");
     expect(html).toContain("https://site.test/?enter=1&amp;record=unsc%3ASC16550");
-    expect(html).toContain("VerdictGlobe에서 A4로 열기");
+    expect(html).toContain("CrossCheckGlobe에서 A4로 열기");
     // CTA
     expect(html).toContain("실시간 호가창·고래 알림 터미널 열기");
     expect(html).toContain('href="https://site.test/?enter=1"');
@@ -499,7 +499,7 @@ describe("트레이더 브리핑 렌더", () => {
     expect(out.html).toContain("Today&#39;s Trader Brief".replace("&#39;", "'"));
     expect(out.html).toContain("24-hour top movers");
     expect(out.html).toContain("Open the live terminal");
-    expect(out.html).toContain("Open on A4 in VerdictGlobe");
+    expect(out.html).toContain("Open on A4 in CrossCheckGlobe");
   });
 
   it("세 칸을 모두 못 받으면 null — 빈 껍데기를 얹지 않는다", () => {

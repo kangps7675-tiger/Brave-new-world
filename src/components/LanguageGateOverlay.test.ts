@@ -37,7 +37,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain('id="lang-gate-title"');
     expect(html).toContain("overflow-y-auto");
     // 제목은 상단 바의 보이는 브랜드명 — e2e가 #lang-gate-title 가시성으로 게이트를 찾는다
-    expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
   });
 
   it("100dvh 첫 화면을 360° 지구본 영상이 온전히 채운다 — 무음·반복·인라인 자동재생 + 포스터", () => {
@@ -68,7 +68,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).not.toContain("1차 원문 근거 검증");
     expect(html).not.toContain("LEAD SIGNAL PATTERN");
     expect(html).not.toContain("data-lead-signal-pattern");
-    expect(html).not.toContain("VERDICTGLOBE · GEOPOLITICAL LEAD TERMINAL");
+    expect(html).not.toContain("CROSSCHECKGLOBE · GEOPOLITICAL LEAD TERMINAL");
     expect(html).not.toContain("backdrop-blur-xl");
     // 24fps 영상 위 backdrop-blur readback 제거(렌더링 최적화 4차) — 상단·하단 바·파이프라인 바 모두 불투명 단색
     expect(html).not.toContain("backdrop-blur");
@@ -83,7 +83,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
 
   it("얇은 상단 바에 로고·터미널 상태를 얹는다", () => {
     const html = renderGate();
-    expect(html).toContain("VerdictGlobe");
+    expect(html).toContain("CrossCheckGlobe");
     expect(html).toContain("GEOPOLITICAL INTELLIGENCE");
     expect(html).toContain("TERMINAL READY");
     expect(html).toContain("ACCESS / 01");
@@ -302,7 +302,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(emblemBlock).toContain("<svg");
     expect(emblemBlock).not.toContain("<h1");
     expect(emblemBlock).not.toContain("FACT TERMINAL");
-    expect(emblemBlock).not.toContain("VERDICTGLOBE");
+    expect(emblemBlock).not.toContain("CROSSCHECKGLOBE");
     expect(emblemBlock).not.toContain("uppercase");
     // 랜딩을 열자마자 시선을 잡는 크기 — 48px(md) / 56px(lg). 밝은 글로우·brightness 없이
     // 어두운 슬레이트 음영과 딥 앰버 링으로 다크 터미널에 묵직하게 가라앉힌다
@@ -315,8 +315,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(emblemBlock).not.toContain("bg-amber-400/25");
     expect(emblemBlock).not.toContain("blur-xl");
     expect(emblemBlock).not.toContain("245,158,11");
-    // 좌상단: BETA 배지 + VerdictGlobe(H1 #lang-gate-title) + 표어
-    expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
+    // 좌상단: BETA 배지 + CrossCheckGlobe(H1 #lang-gate-title) + 표어
+    expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
     expect(header.indexOf("data-landing-beta-badge")).toBeLessThan(header.indexOf("<h1"));
     expect(header.indexOf("<h1")).toBeLessThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
     // 좌(BETA·이름·표어) → 중앙(엠블럼 심볼) → 우(터미널 상태) 순서
@@ -360,7 +360,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
     expect(header).toContain("data-landing-beta-badge");
     expect(header).toContain(">BETA<");
-    expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>VerdictGlobe<\/h1>/);
+    expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
     // 블룸버그 터미널 톤 — 모노스페이스 · 앰버 틱 컬러 · 1px 보더
     expect(header).toContain("font-mono");
     expect(header).toContain("border-amber-300/60");

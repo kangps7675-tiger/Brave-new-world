@@ -116,7 +116,7 @@ Anthropic이 공개한 스킬. 프런트엔드 디자인, 문서(docx·pdf·pptx
 
 ## agamm/claude-code-owasp
 
-코드 보안 리뷰 스킬 `owasp-security` 하나다. OWASP Top 10:2025, ASVS 5.0, LLM 앱 Top 10(2026), 에이전트 앱 Top 10(2026)을 기준으로 진입점과 신뢰 경계를 짚고, 찾은 후보를 하나씩 걸러 보고한다. VerdictGlobe의 LLM 요약·판정 코드에서 프롬프트 인젝션, LLM 출력 처리, 도구 권한을 볼 때 쓴다. 2026-12-23에 원본 `.claude/skills/owasp-security/`를 그대로 옮겼고, 원본 레포 루트의 MIT `LICENSE`를 폴더 안에 함께 두었다.
+코드 보안 리뷰 스킬 `owasp-security` 하나다. OWASP Top 10:2025, ASVS 5.0, LLM 앱 Top 10(2026), 에이전트 앱 Top 10(2026)을 기준으로 진입점과 신뢰 경계를 짚고, 찾은 후보를 하나씩 걸러 보고한다. CrossCheckGlobe의 LLM 요약·판정 코드에서 프롬프트 인젝션, LLM 출력 처리, 도구 권한을 볼 때 쓴다. 2026-12-23에 원본 `.claude/skills/owasp-security/`를 그대로 옮겼고, 원본 레포 루트의 MIT `LICENSE`를 폴더 안에 함께 두었다.
 
 ## trailofbits/skills
 
@@ -182,6 +182,6 @@ Anthropic이 공개한 스킬. 프런트엔드 디자인, 문서(docx·pdf·pptx
 공개 팩에서 온 것이 아니라 이 저장소가 직접 쓰려고 둔 스킬이다.
 
 - `verification-before-completion` (`.agents/skills/verification-before-completion/SKILL.md`) — 작업 완료·사실 보고 전에 실제 도구 출력, 테스트 결과, 파일 원문으로 주장을 확인하는 절차. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
-- `extreme-fact-insight` (`.agents/skills/extreme-fact-insight/SKILL.md`) — 관측·주장·추론·미확인 4분류, 경쟁가설분석(ACH), 단정·수식어 금지 문체. [liberty91ltd/cti-skills](https://github.com/liberty91ltd/cti-skills)의 `ach`·`quality-of-information-check`(MIT)와 [KhademOHAli1/investigate-and-fact-check](https://github.com/KhademOHAli1/investigate-and-fact-check)(MIT) 원칙을 VerdictGlobe의 물리 센서·예측시장·1차 원문에 맞게 묶었다. 짧은 규칙 네 줄로 `src/lib/llm/deskStyle.ts`에 들어가 모든 AI 분석·요약·인사이트 프롬프트에 실리고, 추가 LLM 호출은 없다. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
-- `premium-terminal-landing` (`.agents/skills/premium-terminal-landing/SKILL.md`) — 랜딩 히어로·스크롤 스토리를 위한 프리미엄 터미널 디자인 스킬. AI 양산형 슬롭 금지, 상단 1px sheen 조명, 다크 베이스 + 앰버 한 점(5% 이하), 투명도 기반 텍스트 계층, `transform`·`opacity` GPU 합성 스크롤 연동과 `prefers-reduced-motion` 대응. [anthropics/skills](https://github.com/anthropics/skills) `frontend-design`(Apache-2.0), [MengTo/Skills](https://github.com/MengTo/Skills) `cinematic-scroll-storytelling`(MIT), [MiddleSugar7000/premium-saas-web-skill](https://github.com/MiddleSugar7000/premium-saas-web-skill)(MIT)의 원칙을 VerdictGlobe `LanguageGateOverlay`(스크롤 커튼·텍스트 필·고정 카드 스택)에 맞게 묶었다. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
+- `extreme-fact-insight` (`.agents/skills/extreme-fact-insight/SKILL.md`) — 관측·주장·추론·미확인 4분류, 경쟁가설분석(ACH), 단정·수식어 금지 문체. [liberty91ltd/cti-skills](https://github.com/liberty91ltd/cti-skills)의 `ach`·`quality-of-information-check`(MIT)와 [KhademOHAli1/investigate-and-fact-check](https://github.com/KhademOHAli1/investigate-and-fact-check)(MIT) 원칙을 CrossCheckGlobe의 물리 센서·예측시장·1차 원문에 맞게 묶었다. 짧은 규칙 네 줄로 `src/lib/llm/deskStyle.ts`에 들어가 모든 AI 분석·요약·인사이트 프롬프트에 실리고, 추가 LLM 호출은 없다. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
+- `premium-terminal-landing` (`.agents/skills/premium-terminal-landing/SKILL.md`) — 랜딩 히어로·스크롤 스토리를 위한 프리미엄 터미널 디자인 스킬. AI 양산형 슬롭 금지, 상단 1px sheen 조명, 다크 베이스 + 앰버 한 점(5% 이하), 투명도 기반 텍스트 계층, `transform`·`opacity` GPU 합성 스크롤 연동과 `prefers-reduced-motion` 대응. [anthropics/skills](https://github.com/anthropics/skills) `frontend-design`(Apache-2.0), [MengTo/Skills](https://github.com/MengTo/Skills) `cinematic-scroll-storytelling`(MIT), [MiddleSugar7000/premium-saas-web-skill](https://github.com/MiddleSugar7000/premium-saas-web-skill)(MIT)의 원칙을 CrossCheckGlobe `LanguageGateOverlay`(스크롤 커튼·텍스트 필·고정 카드 스택)에 맞게 묶었다. `AGENTS.md`와 `CLAUDE.md`가 이 스킬을 가리킨다.
 

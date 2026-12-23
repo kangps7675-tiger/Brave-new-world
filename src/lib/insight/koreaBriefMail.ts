@@ -12,7 +12,7 @@ import { renderScheduleFromCalendar } from "./traderTerminalMail";
  *
  * 2026-12-21 — 모바일 우선·가독성 리디자인(SBHNews 뉴스레터 참고):
  *   터미널 머리띠 → 발행 날짜·큰 제목·1줄 설명 → 핵심 지표 4칸 가로 스트립 → `N건 발령/검증 · M건 속보 · K개 분야`
- *   → 개장 전 트레이더 노트(leading) → 한국 시사점 본문 → 하단 CTA(VerdictGlobe 열기) → 수신 해지 푸터.
+ *   → 개장 전 트레이더 노트(leading) → 한국 시사점 본문 → 하단 CTA(CrossCheckGlobe 열기) → 수신 해지 푸터.
  * `leading`에는 트레이더 인텔리전스 브리핑이 들어온다 — 예측시장 24시간 급변, 선행 물리·매크로 신호,
  * 1차 공식 원문(A4), 리스크 일정, 터미널 CTA. 전선별 뉴스·한국 시사점 본문은 그 뒤에 이어진다.
  * 오늘 전선 소식이 없어 본문이 비어도 `leading`이 있으면 한 통을 만든다(빈 메일은 여전히 보내지 않는다).
@@ -71,9 +71,9 @@ export function mailCounts(brief: KoreaBrief): { official: number; news: number;
 function subjectOf(brief: KoreaBrief, now: number): string {
   const { news, docs } = countBriefItems(brief);
   const date = koreaDateLabel(now);
-  if (news > 0) return `[VerdictGlobe] 매일 브리핑 — 새 소식 ${news}건 · ${date}`;
-  if (docs > 0) return `[VerdictGlobe] 매일 브리핑 — 공식 문서 ${docs}건 · ${date}`;
-  return `[VerdictGlobe] 매일 브리핑 — ${date}`;
+  if (news > 0) return `[CrossCheckGlobe] 매일 브리핑 — 새 소식 ${news}건 · ${date}`;
+  if (docs > 0) return `[CrossCheckGlobe] 매일 브리핑 — 공식 문서 ${docs}건 · ${date}`;
+  return `[CrossCheckGlobe] 매일 브리핑 — ${date}`;
 }
 
 /** 받은편지함 목록에 뜨는 미리보기 한 줄 */
@@ -129,10 +129,10 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
       body.html +
       extraHtml +
       actionBox({
-        title: "VerdictGlobe 열기",
+        title: "CrossCheckGlobe 열기",
         text: "실시간 호가창·고래 알림·A4 공식 원문은 터미널에서 바로 열립니다.",
         href: terminal,
-        label: "VerdictGlobe 열기",
+        label: "CrossCheckGlobe 열기",
         sub: "예측시장과 물리 신호를 같은 화면에서 봅니다.",
       }) +
       `<hr ${a("hr")}><p ${a("foot")}>${esc(footLine)}<br>` +
@@ -159,7 +159,7 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
   const leadText = leading.map((s) => s.text).join("\n\n");
   const extraText = (input.sections ?? []).map((s) => s.text).join("\n\n");
   const text = [
-    `VERDICTGLOBE // MORNING BRIEF — 매일 아침 브리핑 · ${date}`,
+    `CROSSCHECKGLOBE // MORNING BRIEF — 매일 아침 브리핑 · ${date}`,
     `${date} · ${title}`,
     subtitle,
     ...(metricsText ? [metricsText] : []),
@@ -170,7 +170,7 @@ export function buildBriefMail(input: BriefMailInput): { subject: string; text: 
     body.text,
     ...(extraText ? ["", extraText] : []),
     "",
-    "VerdictGlobe 열기",
+    "CrossCheckGlobe 열기",
     terminal,
     "",
     footLine,

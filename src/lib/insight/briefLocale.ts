@@ -124,7 +124,7 @@ export const EN_LOCALE_LABELS: Record<LocaleLabelKey, string> = {
   countReports: "reports",
   countFronts: "fronts",
   openTerminal: "Open in terminal →",
-  ctaTitle: "Open VerdictGlobe",
+  ctaTitle: "Open CrossCheckGlobe",
   ctaText: "Live order books, whale alerts and the A4 official record open in the terminal.",
 };
 
@@ -350,7 +350,7 @@ export function applyLocaleStrings(plan: LocalePlan, translated: unknown): Local
 export function localePromptSystem(lang: EmailLang): string {
   const language = LANG_ENGLISH_NAME[lang];
   return [
-    `You translate a daily geopolitical news briefing into ${language} for subscribers of VerdictGlobe, a service that cross-checks breaking news against primary sources.`,
+    `You translate a daily geopolitical news briefing into ${language} for subscribers of CrossCheckGlobe, a service that cross-checks breaking news against primary sources.`,
     "Write like a wire-service desk editor: plain, dry, factual news-briefing prose in the target language. No marketing adjectives, no exclamation marks, no calls to action you were not given, no editorialising, no added explanation, no apologies or notes about being a translation.",
     "Keep every number, date, URL and organisation name exactly as given. Keep outlet and agency names (Reuters, AP, UKMTO, NATO, Federal Register) untranslated unless the target language has a long-standing conventional form; use the form a local newspaper would print for country and place names.",
     "Short interface labels (24h, Next, On file, Report, Archive) should be the natural short equivalent in the target language, not a sentence.",
@@ -606,7 +606,7 @@ function renderLocaleBriefMailOnce(
   const web = input.webUrl ?? `${base}/`;
   const terminal = `${base}/?enter=1`;
   const date = localeDateLabel(now, plan.lang);
-  const subject = `[VerdictGlobe] ${labels.band} · ${date}`;
+  const subject = `[CrossCheckGlobe] ${labels.band} · ${date}`;
   const preheader = labels.lead.length > 140 ? `${labels.lead.slice(0, 137)}…` : labels.lead;
   const hasBrief = plan.fronts.length > 0 || plan.diploDocs.length > 0;
 

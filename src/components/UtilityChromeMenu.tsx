@@ -126,7 +126,7 @@ export function UtilityChromeMenu({
   onOpenLayers,
   onOpenSettings,
   onOpenData,
-  siteName = "VerdictGlobe",
+  siteName = "CrossCheckGlobe",
   menuAlign = "right",
   flat = false,
   onAction,

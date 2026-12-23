@@ -21,7 +21,7 @@ export const DSCA_MAX_ITEMS = 8;
 export const DSCA_RAW_BATCH = 3;
 export const DSCA_RAW_PAUSE_MS = 120;
 export const DSCA_FETCH_TIMEOUT_MS = 9_000;
-export const DSCA_USER_AGENT = "VerdictGlobe/1.0 (contact@crosscheckglobe.com)";
+export const DSCA_USER_AGENT = "CrossCheckGlobe/1.0 (contact@crosscheckglobe.com)";
 
 export type DscaNoticeKind = "proposed" | "sensitivity" | "other";
 

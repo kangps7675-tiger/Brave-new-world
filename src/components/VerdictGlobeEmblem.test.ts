@@ -62,15 +62,15 @@ describe("VerdictGlobeEmblem — C안 위성 궤도 크레스트 (순수 벡터 
     expect(compact).not.toBe(detail);
   });
 
-  it("전체 크레스트는 VERDICTGLOBE · 괘선 앰버 눈금 · FACT TERMINAL 각인을 벡터로 얹는다", () => {
+  it("전체 크레스트는 CROSSCHECKGLOBE · 괘선 앰버 눈금 · FACT TERMINAL 각인을 벡터로 얹는다", () => {
     const html = renderCrest("detail");
     expect(html).toContain('viewBox="0 0 280 344"');
     expect(html).toContain('data-vg-emblem-crest="detail"');
     expect(html).toContain('role="img"');
-    expect(html).toContain(">VERDICTGLOBE</text>");
+    expect(html).toContain(">CROSSCHECKGLOBE</text>");
     expect(html).toContain(">FACT TERMINAL</text>");
     expect(html).toMatch(/<line[^>]*stroke="#d97706"/);
-    expect(html).toContain("<title>VerdictGlobe — FACT TERMINAL</title>");
+    expect(html).toContain("<title>CrossCheckGlobe — FACT TERMINAL</title>");
   });
 
   it("순수 벡터만 쓴다 — 래스터 <img>·data URL·외부 링크 없음", () => {
@@ -98,9 +98,9 @@ describe("VerdictGlobeEmblem — C안 위성 궤도 크레스트 (순수 벡터 
   it("title이 없으면 장식(aria-hidden)으로, 있으면 접근성 이름이 붙는 그림으로 둔다", () => {
     expect(renderSymbol("compact")).toContain('aria-hidden="true"');
     expect(renderSymbol("compact")).not.toContain('role="img"');
-    const named = renderSymbol("compact", "VerdictGlobe 엠블럼");
+    const named = renderSymbol("compact", "CrossCheckGlobe 엠블럼");
     expect(named).toContain('role="img"');
-    expect(named).toContain('aria-label="VerdictGlobe 엠블럼"');
+    expect(named).toContain('aria-label="CrossCheckGlobe 엠블럼"');
     expect(named).not.toContain('aria-hidden="true"');
   });
 });

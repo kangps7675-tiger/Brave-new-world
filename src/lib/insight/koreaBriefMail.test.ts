@@ -54,7 +54,7 @@ describe("매일 아침 브리핑 메일", () => {
       unsubscribeUrl: "https://site.test/email/unsubscribe?token=abc",
       now: NOW,
     })!;
-    expect(mail.subject).toContain("[VerdictGlobe] 매일 브리핑");
+    expect(mail.subject).toContain("[CrossCheckGlobe] 매일 브리핑");
     expect(mail.subject).toContain("새 소식 1건");
     expect(mail.subject).toContain("12월 9일 (수)");
   });
@@ -198,7 +198,7 @@ describe("가독성 리디자인 — 머리말·4칸 지표·1줄 카운트·CTA
       ],
     })!;
     // 머리말 — 브랜드·날짜·큰 제목·1줄 설명
-    expect(mail.html).toContain(">VERDICTGLOBE<");
+    expect(mail.html).toContain(">CROSSCHECKGLOBE<");
     expect(mail.html).toContain("cv-headlineTitle");
     expect(mail.html).toContain("오늘의 지정학 브리핑");
     expect(mail.html).toContain("한국 시사점 · 공식 원문까지");
@@ -222,7 +222,7 @@ describe("가독성 리디자인 — 머리말·4칸 지표·1줄 카운트·CTA
     expect(mail.html).toContain("■");
     // 하단 CTA 버튼 + 웹 보기·수신 해지 푸터
     expect(mail.html).toContain("cv-ctaBox");
-    expect(mail.html).toContain("VerdictGlobe 열기");
+    expect(mail.html).toContain("CrossCheckGlobe 열기");
     expect(mail.html).toContain("웹에서 보기");
     expect(mail.html).toContain(`href="https://site.test/email/unsubscribe?token=abc"`);
     // 다크 고대비 — 라이트 #ffffff는 남지 않는다

@@ -339,7 +339,7 @@ async function fetchJson(fetchImpl: typeof fetch, url: string, timeoutMs: number
     const res = await fetchImpl(url, {
       headers: {
         Accept: "application/json",
-        "User-Agent": "VerdictGlobe/1.0 power-grid bridge",
+        "User-Agent": "CrossCheckGlobe/1.0 power-grid bridge",
       },
       signal: controller.signal,
       cache: "no-store",

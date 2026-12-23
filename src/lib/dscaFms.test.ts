@@ -341,7 +341,7 @@ describe("loadDscaFmsFeed", () => {
       if (url === DSCA_DIRECT_URL) {
         expect(headers["User-Agent"]).toContain("Mozilla/5.0");
       } else {
-        expect(headers["User-Agent"]).toContain("VerdictGlobe/1.0");
+        expect(headers["User-Agent"]).toContain("CrossCheckGlobe/1.0");
       }
     }
   });

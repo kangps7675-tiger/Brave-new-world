@@ -988,7 +988,7 @@ describe("개장 전 트레이더 노트가 붙은 아침 한 통", () => {
     // 1번 시안 터미널 머리띠
     expect(html).toContain("background:#02040a");
     expect(html).toContain("border-bottom:1px solid #334155");
-    expect(html).toContain(">VERDICTGLOBE<");
+    expect(html).toContain(">CROSSCHECKGLOBE<");
     expect(html).toContain(">MORNING BRIEF<");
     expect(html).toContain("#22d3ee");
     expect(html).toContain("#f59e0b");
@@ -997,7 +997,7 @@ describe("개장 전 트레이더 노트가 붙은 아침 한 통", () => {
     expect(html).toContain("오늘의 지정학 브리핑");
     expect(html).toMatch(/\d+건 발령\/검증 · \d+건 속보 · \d+개 분야/);
     expect(html).toContain("cv-ctaBox");
-    expect(html).toContain("VerdictGlobe 열기");
+    expect(html).toContain("CrossCheckGlobe 열기");
     expect(html).toContain("cv-catHead");
     // 개장 전 트레이더 노트가 전선별 브리핑보다 앞
     const traderAt = html.indexOf("개장 전 트레이더 노트");
@@ -1067,7 +1067,7 @@ describe("개장 전 트레이더 노트가 붙은 아침 한 통", () => {
     expect(byTo.get("en@test.com")!.html).toContain("Pre-market Trader Note");
     expect(byTo.get("en@test.com")!.html).toContain("5-SECOND READ");
     expect(byTo.get("en@test.com")!.html).toContain("Open the live terminal");
-    expect(byTo.get("en@test.com")!.html).toContain("Open on A4 in VerdictGlobe");
+    expect(byTo.get("en@test.com")!.html).toContain("Open on A4 in CrossCheckGlobe");
     expect(byTo.get("ko@test.com")!.html).not.toContain("Pre-market Trader Note");
   });
 
@@ -1289,7 +1289,7 @@ describe("내부 워커 인증 — 사이트 /api 읽기 가드 403 차단 해�
       // 사이트 프로덕션 읽기 가드와 같은 규칙 — 시크릿 Bearer 가 없으면 403 api_access_denied
       if (headers.get("authorization") !== `Bearer ${SECRET}`) {
         return Response.json(
-          { error: "api_access_denied", message: "API reads are only available to the VerdictGlobe site." },
+          { error: "api_access_denied", message: "API reads are only available to the CrossCheckGlobe site." },
           { status: 403, headers: { "Cache-Control": "no-store", "X-Api-Guard": "read-session" } },
         );
       }

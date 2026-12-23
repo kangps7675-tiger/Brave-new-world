@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { EmailDoneCopy } from "./EmailDoneCopy";
 
 export const metadata: Metadata = {
-  title: "Email · VerdictGlobe",
+  title: "Email · CrossCheckGlobe",
   robots: { index: false, follow: false },
 };
 
@@ -32,7 +32,7 @@ export default function EmailDonePage({
           style={{ borderColor: "#334155", background: HEAD, color: "#F8FAFC" }}
         >
           <span className="border px-1.5 py-0.5 font-bold" style={{ borderColor: "#334155" }}>
-            VERDICTGLOBE
+            CROSSCHECKGLOBE
           </span>
           <span aria-hidden style={{ color: "#22D3EE" }}>
             {"//"}
@@ -49,7 +49,7 @@ export default function EmailDonePage({
         </div>
       </div>
       <p className="mx-auto mt-4 w-full max-w-xl px-1 font-mono text-micro uppercase tracking-[0.12em]" style={{ color: MUTE }}>
-        VerdictGlobe · 매일 아침 한 통
+        CrossCheckGlobe · 매일 아침 한 통
       </p>
     </main>
   );

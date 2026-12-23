@@ -64,10 +64,10 @@ describe("메일 테마", () => {
     expect(html).toContain("<p>x</p>");
     expect(mailShell("y")).not.toContain("dir=");
   });
-  it("mailBand는 VERDICTGLOBE // <태그> 고정폭 배지를 단다", () => {
+  it("mailBand는 CROSSCHECKGLOBE // <태그> 고정폭 배지를 단다", () => {
     const band = mailBand("MORNING BRIEF", "매일 아침 브리핑 · 12월 19일 (토)");
     expect(band).toContain("cv-band");
-    expect(band).toContain(">VERDICTGLOBE<");
+    expect(band).toContain(">CROSSCHECKGLOBE<");
     expect(band).toContain(">//<");
     expect(band).toContain(">MORNING BRIEF<");
     expect(band).toContain("매일 아침 브리핑 · 12월 19일 (토)");

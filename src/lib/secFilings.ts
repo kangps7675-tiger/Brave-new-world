@@ -11,7 +11,7 @@
  * 지어내지 않는다. 한 회사가 비어도 나머지는 그대로 싣는다.
  */
 
-export const SEC_USER_AGENT = "VerdictGlobe/1.0 (contact@crosscheckglobe.com)";
+export const SEC_USER_AGENT = "CrossCheckGlobe/1.0 (contact@crosscheckglobe.com)";
 
 export const SEC_SECTOR_LABELS: Record<SecSector, { ko: string; en: string }> = {
   defense: { ko: "방산", en: "Defense" },
