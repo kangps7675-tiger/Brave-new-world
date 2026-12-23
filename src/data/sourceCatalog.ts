@@ -247,6 +247,29 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote: "AIS_Tracker — MIT License (시드 목록).",
   },
   {
+    layerId: "gfw-dark-fleet",
+    source: "Global Fishing Watch v3 Events (AIS 꺼짐 의심·해상 접촉·표류)",
+    url: "https://globalfishingwatch.org/our-apis/documentation/docs/v3/events → /api/dark-fleet",
+    cadence: "레이어 토글 시 1회 · 10분 TTL 캐시 · 서버 토큰(GFW_API_TOKEN) 있을 때만",
+    attribution: "Powered by Global Fishing Watch. (https://globalfishingwatch.org)",
+    notes:
+      "v3 Events API의 public-global-gaps-events:latest(gap-intentional-disabling=true, 12시간 이상·해안 50해리 밖 등 GFW 분류 모델), " +
+      "public-global-encounters-events:latest(500m 이내 2시간 이상, 환적 가능성), public-global-loitering-events:latest를 읽어 " +
+      "위장·그림자 함대 레이어에 이벤트 마커로 섞는다. 토큰은 서버 환경변수 GFW_API_TOKEN 에만 두고 응답·클라이언트에 싣지 않는다. " +
+      "토큰이 없으면 업스트림을 부르지 않고 { available: false, reason: 'token_missing' } — 가짜 데이터를 만들지 않는다. " +
+      "GFW 값은 AIS 궤적으로 추정한 'apparent' 이벤트이며 의도적 AIS 꺼짐·환적의 확정이 아니다. " +
+      "public-global-gaps-events:latest 는 GFW 문서상 시험(prototype) 단계라 틀리거나 빠진 항목이 있을 수 있다. " +
+      "요청 한도는 하루 50,000회·월 1,500,000회(계정 합산).",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "license-required",
+    commercialNote:
+      "GFW API 약관(2026-12-24 확인): 비상업 이용만 허용(CC BY-NC 4.0). 유료·상업 서비스에 쓰려면 GFW와 별도 계약이 필요하다(apis@globalfishingwatch.org). " +
+      "출처 표기 'Powered by Global Fishing Watch.'와 https://globalfishingwatch.org 링크가 필요하다. " +
+      "유료 티어에서는 /api/dark-fleet 이 license_required 로 막고, 토큰이 없으면 빈 값으로 조용히 비활성한다.",
+  },
+  {
     layerId: "tunnels",
     source: "CrossCheckGlobe submarine tunnel seed → D1",
     url: "/api/submarine-tunnels",

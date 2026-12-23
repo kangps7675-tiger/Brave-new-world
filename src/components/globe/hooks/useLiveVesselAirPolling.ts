@@ -10,6 +10,10 @@ import {
 } from "react";
 import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import type { ForeignCarrier } from "@/data/foreignCarriers";
+import {
+  gfwEventsToAisVessels,
+  type GfwDarkFleetEvent,
+} from "@/lib/globalFishingWatch";
 import { isClientApiStubMode } from "@/lib/apiStubMode";
 import { pickFairByCell, pickFairVesselsByCell } from "@/lib/aisGlobalSample";
 import { decideCivFleet } from "@/lib/civFleetKeep";
@@ -72,6 +76,9 @@ type UseLiveVesselAirPollingOptions = {
   setDisguisedVessels: Dispatch<SetStateAction<AisVessel[]>>;
   setDisguisedLoading: Dispatch<SetStateAction<boolean>>;
   setDisguisedError: Dispatch<SetStateAction<string | null>>;
+  /** GFW 다크 선단 이벤트(위장선 마커 모양) — 토큰이 없으면 빈 배열 */
+  setGfwDarkFleetVessels?: Dispatch<SetStateAction<AisVessel[]>>;
+  setGfwDarkFleetAvailable?: Dispatch<SetStateAction<boolean>>;
   setMilAircraft: Dispatch<SetStateAction<MilitaryAircraft[]>>;
   setMilLoading: Dispatch<SetStateAction<boolean>>;
   setMilError: Dispatch<SetStateAction<string | null>>;
@@ -110,6 +117,8 @@ export function useLiveVesselAirPolling({
   setDisguisedVessels,
   setDisguisedLoading,
   setDisguisedError,
+  setGfwDarkFleetVessels,
+  setGfwDarkFleetAvailable,
   setMilAircraft,
   setMilLoading,
   setMilError,
@@ -156,6 +165,8 @@ export function useLiveVesselAirPolling({
   showMilRef.current = showMilitaryActivity;
   const showCivRef = useRef(showAirTraffic);
   showCivRef.current = showAirTraffic;
+  const showDisguisedRef = useRef(showDisguisedVessels);
+  showDisguisedRef.current = showDisguisedVessels;
   const economyRef = useRef(isEconomyViewer);
   economyRef.current = isEconomyViewer;
 
@@ -309,13 +320,37 @@ export function useLiveVesselAirPolling({
       if (!response.ok || payload.error) {
         throw new Error(payload.error || `위장선박 요청 실패: ${response.status}`);
       }
+      if (!showDisguisedRef.current) return;
       disguisedCommitRef.current(() => setDisguisedVessels(payload.vessels || []));
+      // Global Fishing Watch 다크 선단 이벤트 — 토큰이 꺼져 있으면 available:false 로 조용히 빈 목록.
+      // 서버 캐시(10분)가 1차 방어라 레이어를 켤 때만 한 번 부른다.
+      try {
+        const gfwRes = await fetch("/api/dark-fleet", { cache: "no-store" });
+        const gfw = gfwRes.ok
+          ? ((await gfwRes.json()) as {
+              available?: boolean;
+              events?: GfwDarkFleetEvent[];
+            })
+          : null;
+        if (!showDisguisedRef.current) return;
+        if (gfw?.available === true && Array.isArray(gfw.events)) {
+          setGfwDarkFleetVessels?.(gfwEventsToAisVessels(gfw.events));
+          setGfwDarkFleetAvailable?.(true);
+        } else {
+          setGfwDarkFleetVessels?.([]);
+          setGfwDarkFleetAvailable?.(false);
+        }
+      } catch {
+        // GFW 실패는 위장선 시드 표시를 막지 않는다 — 조용히 비활성
+        setGfwDarkFleetVessels?.([]);
+        setGfwDarkFleetAvailable?.(false);
+      }
     } catch (error) {
       setDisguisedError(error instanceof Error ? error.message : "위장선박 로드 실패");
     } finally {
       setDisguisedLoading(false);
     }
-  }, [deferOrRetry, setDisguisedError, setDisguisedLoading, setDisguisedVessels]);
+  }, [deferOrRetry, setDisguisedError, setDisguisedLoading, setDisguisedVessels, setGfwDarkFleetAvailable, setGfwDarkFleetVessels]);
 
   const refreshMilAircraft = useCallback(async () => {
     if (isEconomyViewer || !showMilitaryActivity) return;
@@ -627,10 +662,19 @@ export function useLiveVesselAirPolling({
   useEffect(() => {
     if (isEconomyViewer || !showDisguisedVessels) {
       setDisguisedVessels([]);
+      setGfwDarkFleetVessels?.([]);
+      setGfwDarkFleetAvailable?.(false);
       return;
     }
     void refreshDisguisedVessels();
-  }, [isEconomyViewer, refreshDisguisedVessels, setDisguisedVessels, showDisguisedVessels]);
+  }, [
+    isEconomyViewer,
+    refreshDisguisedVessels,
+    setDisguisedVessels,
+    setGfwDarkFleetAvailable,
+    setGfwDarkFleetVessels,
+    showDisguisedVessels,
+  ]);
 
   useEffect(() => {
     if (isEconomyViewer || !showMilitaryActivity) {

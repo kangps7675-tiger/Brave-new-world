@@ -57,6 +57,7 @@ const PREFS_BY_LAYER: Record<string, string> = {
   "air-traffic": "showAirTraffic",
   ais: "showAis",
   "disguised-vessels": "showDisguisedVessels",
+  "gfw-dark-fleet": "showDisguisedVessels",
   tunnels: "showSubmarineTunnels",
   "firms-fires": "showFirmsFires",
   "tzeva-adom": "showTzevaAdom",
@@ -131,6 +132,14 @@ const OVERRIDES: Record<string, Override> = {
     freshnessClass: "near-real-time",
     caveatKo: "위장·다크플리트 시드 매칭 — 확정 판결이 아닙니다.",
     caveatEn: "Shadow-fleet seed match — not a legal determination.",
+  },
+  "gfw-dark-fleet": {
+    evidenceTier: "model",
+    freshnessClass: "daily",
+    caveatKo:
+      "Global Fishing Watch 알고리즘이 AIS 궤적으로 추정한 이벤트입니다. AIS 꺼짐 의심(GAP)·해상 접촉은 의도적 차단·환적의 확정이 아닙니다.",
+    caveatEn:
+      "Algorithmic estimates from AIS tracks by Global Fishing Watch. AIS disabling (GAP) and encounters are not confirmed intentional disabling or transshipment.",
   },
   "air-traffic": {
     evidenceTier: "observed",

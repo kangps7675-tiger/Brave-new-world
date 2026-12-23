@@ -341,6 +341,11 @@ export type AisVessel = {
   disguised?: boolean;
   disguisedKind?: "arsenal-ship" | "dark-fleet" | null;
   /**
+   * Global Fishing Watch 다크 선단 이벤트(AIS 꺼짐 의심·해상 접촉·표류)를 위장선 레이어에
+   * 섞어 그릴 때의 원천 메타. 있으면 AIS_Tracker 시드가 아니라 GFW 이벤트다.
+   */
+  gfwEvent?: import("@/lib/globalFishingWatch").GfwEventMeta | null;
+  /**
    * OFAC/UN/EU/UK 제재 리스트(sanctions-entities.json) 실매칭 결과.
    * DisguisedVessel.classification의 서술형 "sanctioned" 표기와 달리
    * 실제 제재 엔티티명 대조로 확인된 경우만 채워진다.

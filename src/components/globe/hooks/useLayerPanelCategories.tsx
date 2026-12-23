@@ -278,6 +278,9 @@ export type UseLayerPanelCategoriesArgs = {
   disguisedLoading: boolean;
   disguisedVessels: unknown[];
   disguisedError: string | null;
+  /** GFW 다크 선단 이벤트(토큰 켜짐일 때만) — 0 이면 표시하지 않는다 */
+  gfwDarkFleetCount?: number;
+  gfwDarkFleetAvailable?: boolean;
   setShowDisguisedVessels: (v: boolean) => void;
   showMilitaryBases: boolean;
   showRokMilitaryBases: boolean;
@@ -593,6 +596,8 @@ export function useLayerPanelCategories({
   disguisedLoading,
   disguisedVessels,
   disguisedError,
+  gfwDarkFleetCount = 0,
+  gfwDarkFleetAvailable = false,
   setShowDisguisedVessels,
   showMilitaryBases,
   showRokMilitaryBases,
@@ -1911,9 +1916,18 @@ export function useLayerPanelCategories({
                       ? labelLanguage === "en"
                         ? "Loading…"
                         : "불러오는 중…"
-                      : labelLanguage === "en"
-                        ? `Seed ${disguisedVessels.length.toLocaleString()} · illicit / dark fleet`
-                        : `시드 ${disguisedVessels.length.toLocaleString()}척 · 불법 컨테이너/다크플리트`
+                      : [
+                          labelLanguage === "en"
+                            ? `Seed ${disguisedVessels.length.toLocaleString()} · illicit / dark fleet`
+                            : `시드 ${disguisedVessels.length.toLocaleString()}척 · 불법 컨테이너/다크플리트`,
+                          gfwDarkFleetAvailable
+                            ? labelLanguage === "en"
+                              ? `GFW events ${gfwDarkFleetCount.toLocaleString()}`
+                              : `GFW 이벤트 ${gfwDarkFleetCount.toLocaleString()}건`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
                     : labelLanguage === "en"
                       ? "Off"
                       : "꺼짐",
@@ -2571,6 +2585,8 @@ export function useLayerPanelCategories({
     lpg(disguisedVessels.length, 0),
     lpg(disguisedLoading, false),
     lpg(disguisedError, null),
+    lpg(gfwDarkFleetCount, 0),
+    lpg(gfwDarkFleetAvailable, false),
     lpg(armsEmbargoFramePaths.length, 0),
     lpg(cyberEvents.length, 0),
     lpg(disputeZoneOutlineCount, 0),

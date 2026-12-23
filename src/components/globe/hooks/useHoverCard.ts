@@ -38,6 +38,7 @@ import {
   axisRelationKindLabel,
 } from "@/data/axisNetwork";
 import { corridorStatusLabel } from "@/data/strategicCorridors";
+import { formatGfwEventTime, gfwKindLabel } from "@/lib/globalFishingWatch";
 import { describeObservationTime } from "@/lib/feedFreshness";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
 import { strategicReconById } from "@/lib/globalMissileWatch";
@@ -478,6 +479,45 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       };
     }
     if (hoveredPoint.displayKind === "ais") {
+      const gfw = hoveredPoint.gfwEvent;
+      if (gfw) {
+        const counterpartText = gfw.counterpartName
+          ? lang === "en"
+            ? `Other vessel ${gfw.counterpartName}${gfw.counterpartFlag ? ` (${gfw.counterpartFlag})` : ""}`
+            : `상대 선박 ${gfw.counterpartName}${gfw.counterpartFlag ? ` (${gfw.counterpartFlag})` : ""}`
+          : null;
+        return {
+          kind: "static",
+          title: hoveredPoint.shipName || gfw.vesselSsvid || "Global Fishing Watch event",
+          detail: `Global Fishing Watch · ${gfwKindLabel(gfw.kind, lang === "en" ? "en" : "ko")}`,
+          badge: lang === "en" ? "GFW algorithmic estimate" : "GFW 알고리즘 추정",
+          meta:
+            [
+              gfw.vesselFlag,
+              gfw.vesselSsvid ? `MMSI ${gfw.vesselSsvid}` : null,
+              `${lang === "en" ? "Start" : "시작"} ${formatGfwEventTime(gfw.start)}`,
+              gfw.durationHours != null
+                ? lang === "en"
+                  ? `${gfw.durationHours}h`
+                  : `${gfw.durationHours}시간`
+                : null,
+              gfw.encounterType,
+              counterpartText,
+              gfw.potentialRisk
+                ? lang === "en"
+                  ? "GFW flags potential risk"
+                  : "GFW 위험 가능성 표시"
+                : null,
+              gfw.attribution,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined,
+          hint:
+            lang === "en"
+              ? "Algorithmic estimate from AIS tracks — not proof of intentional disabling or transshipment."
+              : "AIS 궤적으로 추정한 값이며 의도적 차단·환적의 확정이 아닙니다.",
+        };
+      }
       const kind = hoveredPoint.disguised
         ? hoveredPoint.disguisedKind === "arsenal-ship"
           ? "위장·무기고 개조 선박"

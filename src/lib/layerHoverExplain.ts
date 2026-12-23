@@ -278,8 +278,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Vessels broadcasting AIS — military and merchant ships together. Dark or spoofed ships may be missing or wrong.",
   },
   "disguised-vessels": {
-    ko: "위장·다크플리트로 관심 있는 선박 시드입니다. 법적 확정이 아닙니다.",
-    en: "Watchlist matches for disguised / dark-fleet vessels — not a legal finding.",
+    ko: "위장·다크플리트로 관심 있는 선박 시드입니다. GFW 키가 켜져 있으면 Global Fishing Watch의 AIS 꺼짐 의심·해상 접촉 이벤트도 함께 보여 줍니다. 둘 다 알고리즘·목록 추정이며 법적 확정이 아닙니다.",
+    en: "Watchlist matches for disguised / dark-fleet vessels. With a Global Fishing Watch token, GFW AIS-disabling and at-sea encounter estimates are mixed in — algorithmic, not a legal finding.",
   },
   "air-traffic": {
     ko: "민항기 공개 항적(ADS-B)입니다. 수신 범위 밖은 안 보입니다. 항공기를 누르면 국가·기종 정보가 옆에 열립니다.",
