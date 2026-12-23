@@ -58,6 +58,9 @@ describe("편집 데스크 — 주제 밖 기사", () => {
     "Bank of Korea staff vow ‘all-out war’ as government confirms relocation plan",
     "South Korea’s BOK Relocation Plan Prompts Head-Shaving Protest",
     "Japan unveils record 151.7 trillion yen budget for fiscal 2027 By Investing.com",
+    "Cold Moon to light up UAE's skies in celestial Christmas treat",
+    "CN NEA Deploys New-Type Power Grid Construction, Calls on Grid Firms to Step Up Planning, Construction and Investment",
+    "China unveils plan to boost private participation in major national projects",
     "Japan's new government debt for next fiscal year will total 39.5 trillion yen",
     "Ukraine News Today: Breaking Updates & Live Coverage - December 23, 2026 from Kyiv Post",
   ];

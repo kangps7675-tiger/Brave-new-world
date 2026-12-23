@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { looksLikeOutletName, parseRssXml } from "@/lib/news/rssParser";
+import { SECTION_TAIL_RE, looksLikeOutletName, parseRssXml } from "@/lib/news/rssParser";
 
 function feed(itemXml: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -232,5 +232,14 @@ describe("제목 꼬리를 발행처로 떼는 기준 (2026-12-23)", () => {
     );
     expect(items[0]!.publisher).toBeUndefined();
     expect(items[0]!.title).toMatch(/- report$/);
+  });
+});
+
+describe("섹션 꼬리", () => {
+  it("「 | World News」를 뗀다", () => {
+    expect("Pakistan hit by $1.5 billion trade loss from Afghan border closure | World News".replace(SECTION_TAIL_RE, "")).toBe(
+      "Pakistan hit by $1.5 billion trade loss from Afghan border closure",
+    );
+    expect("Israel | Gaza ceasefire holds".replace(SECTION_TAIL_RE, "")).toBe("Israel | Gaza ceasefire holds");
   });
 });

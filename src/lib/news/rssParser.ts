@@ -292,6 +292,8 @@ export function parseRssXml(xml: string): RawRssItem[] {
       publisher = title.slice(dashIdx + 3).trim();
       title = title.slice(0, dashIdx).trim();
     }
+    // 섹션 꼬리 — 「… | World News」(Hindustan Times). 매체 이름을 뗀 뒤 남는 섹션 이름은 기사 내용이 아니다(2026-12-23 10차 점검)
+    title = title.replace(SECTION_TAIL_RE, "").trim();
     const source = feedItemSource(block);
     if (!publisher && source.name) publisher = source.name;
     const sourceUrl = safeHttpUrl(source.url);
@@ -311,6 +313,9 @@ export function parseRssXml(xml: string): RawRssItem[] {
 
   return items;
 }
+
+/** 제목 끝 섹션 이름 꼬리: 「 | World News」「 | India News」「 | Opinion」 */
+export const SECTION_TAIL_RE = /\s+\|\s+(?:[A-Z][A-Za-z]+\s){0,2}(?:News|Opinion|Analysis)\s*$/;
 
 export async function fetchRssFeed(
   url: string,
