@@ -431,6 +431,15 @@ export function withFlashPlace(h: HeroBreakingItem | null): HeroBreakingItem | n
   return { ...h, lat: located.lat, lng: located.lng };
 }
 
+function uniqueById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
 function sortByRecency(items: NewsStreamItem[]): NewsStreamItem[] {
   const now = Date.now();
   return [...items].sort((a, b) => {
@@ -490,7 +499,9 @@ export async function buildNewsStream(
 
   // 교차확인 없는 단독 Tier3(국영·당사자 발표)는 속보 피드·Flash에서 원천 차단한다 (2026-12-20).
   // 같은 사안을 Tier1 매체(또는 검증된 1차 원문)가 함께 보도한 Tier3는 기존처럼 남긴다.
-  const kept = dropUnconfirmedTier3Solo(clean);
+  // 같은 글이 두 피드(예: 연합뉴스 북한 + 연합 전체)에서 같은 id로 들어오면 목록에 두 번 실렸다(2026-12-23 재점검).
+  // D1 아이템 표의 기본 키도 이 id라 쓰기가 UNIQUE 제약에 걸렸다. 처음 나온 것만 남긴다.
+  const kept = uniqueById(dropUnconfirmedTier3Solo(clean));
 
   // 기획·해설은 지우지 않고 최신순 줄의 뒤로 미룬다 — 속보 자리를 먼저 채운다
   const verified = demoteLongformNews(sortByRecency(kept.filter((i) => i.trustTier <= 2)));

@@ -178,7 +178,13 @@ function flattenItems(
   if (payload.hero) push(payload.hero, "hero");
   for (const item of payload.verified) push(item, "verified");
   for (const item of payload.stateMedia) push(item, "stateMedia");
-  return rows;
+  // 같은 기사가 목록에 두 번 있으면 기본 키가 겹쳐 쓰기 전체가 UNIQUE 제약에 걸렸다(2026-12-23 진단)
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
 }
 
 /** RSS 빌드 결과를 D1에 write-through (스냅샷 + 티어 아이템). */

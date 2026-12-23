@@ -236,7 +236,11 @@ async function buildAndCacheOnce(
   void keepAliveAfterResponse(recordNewsVerdicts(base));
   const payload = await translateNewsStreamPayload(base, options.lang);
   writeNewsMemoryCache(key, payload);
-  persistToD1({
+  // D1 쓰기를 빌드 안에서 기다린다. 예전엔 빌드가 끝난 뒤 따로 「응답 뒤 작업」으로 걸었는데, 빌드가
+  // 20~40초 걸리면 그 작업이 응답 뒤 시간 한도(약 30초)에 잘려 D1 사본이 2026-12-22 19:25Z 뒤로
+  // 한 번도 안 바뀌었다(2026-12-23 진단: 빌드 시작만 있고 쓰기 기록이 없음). 한 약속 안에서 이어 가면
+  // 크론 데우기(`/api/news-stream/warm`)가 쓰기까지 기다리고, 사용자 요청의 뒤 빌드도 잘리기 전에 쓴다.
+  await writeNewsStreamToD1({
     cacheKey: key,
     packages: options.packages?.join(",") ?? null,
     lang: options.lang,

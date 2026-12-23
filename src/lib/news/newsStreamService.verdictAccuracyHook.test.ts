@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   payload: null as NewsStreamPayload | null,
   calls: [] as NewsStreamPayload[],
   failRecord: false,
+  writes: [] as string[],
+  releaseWrite: null as null | (() => void),
 }));
 
 vi.mock("@/lib/verdictAccuracyStore", () => ({
@@ -33,7 +35,17 @@ vi.mock("@/lib/news/translateNews", () => ({
 vi.mock("@/lib/news/d1NewsSnapshots", () => ({
   NEWS_D1_TTL_MS: 600_000,
   readNewsStreamFromD1: async () => null,
-  writeNewsStreamToD1: async () => true,
+  writeNewsStreamToD1: async (options: { cacheKey: string }) => {
+    if (state.releaseWrite === null) {
+      state.writes.push(options.cacheKey);
+      return true;
+    }
+    await new Promise<void>((resolve) => {
+      state.releaseWrite = resolve;
+    });
+    state.writes.push(options.cacheKey);
+    return true;
+  },
   noteNewsBuild: () => undefined,
 }));
 
@@ -74,6 +86,8 @@ beforeEach(async () => {
   state.payload = basePayload();
   state.calls = [];
   state.failRecord = false;
+  state.writes = [];
+  state.releaseWrite = null;
   const mod = await import("./newsStreamService");
   mod.resetNewsStreamCacheForTest();
 });
@@ -86,5 +100,22 @@ describe("사건 배지 판정 기록 훅", () => {
     expect(state.calls[0]).toBe(state.payload);
     expect(state.calls[0]!.hero?.clusterId).toBe("hormuz-iran-seizes-strait-tanker");
     expect(state.calls[0]!.hero?.verdict?.verdict).toBe("likely");
+  });
+});
+
+describe("빌드가 D1 쓰기까지 기다린다 (2026-12-23)", () => {
+  it("쓰기가 끝나기 전에는 빌드 약속이 풀리지 않는다", async () => {
+    const mod = await import("./newsStreamService");
+    state.releaseWrite = () => undefined;
+    let done = false;
+    const task = mod.buildAndCacheNewsStream({ lang: "ko" }).then(() => {
+      done = true;
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(done).toBe(false);
+    state.releaseWrite?.();
+    await task;
+    expect(done).toBe(true);
+    expect(state.writes).toEqual(["default:ko"]);
   });
 });
