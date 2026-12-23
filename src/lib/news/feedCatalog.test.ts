@@ -224,3 +224,17 @@ describe("feedCatalog — AI 사이버 해킹 / AI-enabled Cyber Ops RSS", () =>
     expect(isFeedItemRelevant("Pentagon awards missile contract", undefined, other)).toBe(true);
   });
 });
+
+describe("데이터센터 기사는 경제 피드에서만 받는다 (2026-12-23)", () => {
+  const econ = { url: "https://example.test/econ", name: "Econ DC", theater: "global" as const, topic: "economy" as const, econGenre: "infra" as const, unfiltered: true };
+  const defense = { url: "https://example.test/def", name: "Defense", theater: "global" as const, unfiltered: true };
+  const title = "Toronto halts large AI and cloud data center projects for two years";
+
+  it("경제 피드는 데이터센터 건설 기사를 받는다", () => {
+    expect(isFeedItemRelevant(title, undefined, econ)).toBe(true);
+  });
+
+  it("지정학 피드는 받지 않는다", () => {
+    expect(isFeedItemRelevant(title, undefined, defense)).toBe(false);
+  });
+});

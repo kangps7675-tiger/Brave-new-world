@@ -110,3 +110,20 @@ describe("전략 투자 데이터센터 기사는 남긴다", () => {
     ).toBe(false);
   });
 });
+
+describe("데이터센터 기업 투자는 경제 칸에 남긴다 (2026-12-23 필성 지적)", () => {
+  const title = "Toronto halts large AI and cloud data center projects for two years";
+
+  it("경제 피드 글은 빼지 않는다", () => {
+    expect(isOffTopicNewsItem({ title, feedTopic: "economy" })).toBe(false);
+  });
+
+  it("지정학(defense) 피드 글은 여전히 뺀다", () => {
+    expect(isOffTopicNewsItem({ title, feedTopic: "defense" })).toBe(true);
+    expect(isOffTopicNewsItem({ title })).toBe(true);
+  });
+
+  it("경제 피드라도 다른 갈래의 소음은 그대로 뺀다", () => {
+    expect(isOffTopicNewsItem({ title: "Pollution knows no borders: T bears South India’s highest cross-border burden", feedTopic: "economy" })).toBe(true);
+  });
+});

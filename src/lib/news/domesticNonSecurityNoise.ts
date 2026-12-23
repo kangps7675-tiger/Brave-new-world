@@ -294,8 +294,14 @@ export function classifyDomesticNonSecurityNoise(
 export function isDomesticNonSecurityNoise(
   text: string | null | undefined,
   category?: string | null,
+  topic?: string | null,
 ): boolean {
-  return classifyDomesticNonSecurityNoise(text, category) !== null;
+  const kind = classifyDomesticNonSecurityNoise(text, category);
+  if (kind === null) return false;
+  // 데이터센터 건설·기업 투자는 지정학 기사가 아니지만 경제 칸(「인프라·광물」·「AI·빅테크」)에서는 다루는 주제다.
+  // 경제 피드 글은 이 갈래로 빼지 않는다(2026-12-23 필성 지적).
+  if (kind === "data-center" && topic === "economy") return false;
+  return true;
 }
 
 /** 제목 + 요약 — 화면에 싣는 두 칸을 함께 본다. 번역본(titleKo·bodyKo)도 같은 기준으로 읽는다 */
@@ -333,8 +339,9 @@ export function isOffTopicNewsItem(item: {
   category?: string | null;
   publisher?: string | null;
   source?: string | null;
+  feedTopic?: string | null;
 }): boolean {
-  if (isDomesticNonSecurityNoise(newsNoiseBlob(item), noiseCategoryOf(item))) return true;
+  if (isDomesticNonSecurityNoise(newsNoiseBlob(item), noiseCategoryOf(item), item.feedTopic)) return true;
   const text = `${item.title ?? ""} ${item.summary ?? ""}`;
   // 스포츠 전문 매체(NDTV Sports 등)의 글은 종목 이름이 제목에 없어도 스포츠다(2026-12-23: 크리켓 선수 데뷔 기록 기사)
   if (isSportsOutletName(item.publisher) || isSportsOutletName(item.source)) {

@@ -3016,7 +3016,7 @@ export function isFeedItemRelevant(
   // 종목 이름이 없고 `clash`만 있는 스포츠 기사는 NOISE로 안 걸린다 (2026-12-13 크리켓 사례)
   if (isSportsOrEntertainmentText(`${title} ${category || ""}`)) return false;
   // 국내 정치·지역 사건은 전장 피드라도 받지 않는다 — 번역·사진 보강 비용도 아낀다 (2026-12-15)
-  if (isDomesticNonSecurityNoise(title, category)) return false;
+  if (isDomesticNonSecurityNoise(title, category, feed.topic)) return false;
   // 찌라시·루머·타블로이드·미확인 카더라는 받지도 않는다 (2026-12-20)
   if (
     isRumorTabloidNoise({
