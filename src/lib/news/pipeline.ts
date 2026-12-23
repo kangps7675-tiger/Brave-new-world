@@ -3,7 +3,7 @@
  * Telegram OSINT는 절대 포함하지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
 import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
-import { groupSameEventKeys, newsClusterKey as clusterKey } from "@/lib/news/clusterKey";
+import { eventGroupKey as clusterKey, groupSameEventKeys } from "@/lib/news/clusterKey";
 import {
   ALL_NEWS_FEEDS,
   feedsForPackages,

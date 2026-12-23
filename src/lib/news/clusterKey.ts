@@ -32,12 +32,28 @@ export const SAME_EVENT_MIN_RATIO = 0.6;
 
 function eventTokens(title: string): Set<string> {
   const out = new Set<string>();
-  for (const raw of title.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)) {
-    if (raw.length <= 3 || GROUPING_STOPWORDS.has(raw)) continue;
+  for (const raw of title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/)) {
+    if (!raw) continue;
+    // 영문·숫자 낱말은 4자 이상, 한글·히브리어 같은 다른 문자는 2자 이상을 낱말로 센다
+    const latin = /^[a-z0-9]+$/.test(raw);
+    if (latin ? raw.length <= 3 || GROUPING_STOPWORDS.has(raw) : raw.length < 2) continue;
     // 복수형 s를 떼어 «apartment»와 «apartments»를 같은 낱말로 본다
-    out.add(raw.length > 4 && raw.endsWith("s") ? raw.slice(0, -1) : raw);
+    out.add(latin && raw.length > 4 && raw.endsWith("s") ? raw.slice(0, -1) : raw);
   }
   return out;
+}
+
+/**
+ * 묶음 열쇠. `newsClusterKey`는 영문·숫자만 남기므로 한글·히브리어 제목은 열쇠가 비고, 영문 낱말이
+ * 하나뿐인 제목(«NATO»)도 서로 다른 사건이 같은 열쇠가 된다. 그런 제목은 열쇠를 제목 자체로 만들어
+ * 우연히 한 사건으로 묶이지 않게 한다(2026-12-23 점검: 연합뉴스 북한-일본 기사와 Walla 이스라엘 시위 기사가
+ * 한 사건으로 묶여 «확인, 6곳»이 떴다).
+ */
+export function eventGroupKey(title: string): string {
+  const own = newsClusterKey(title);
+  if (own.split("-").filter(Boolean).length >= 2) return own;
+  const normalized = title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  return `u:${normalized}`;
 }
 
 export function isSameEventTitles(a: Set<string>, b: Set<string>): boolean {
@@ -61,7 +77,7 @@ export function groupSameEventKeys(items: ReadonlyArray<{ title: string; pubDate
   const reps: Array<{ key: string; tokens: Set<string>; ts: number | null }> = [];
   const keys: string[] = [];
   for (const item of items) {
-    const own = newsClusterKey(item.title);
+    const own = eventGroupKey(item.title);
     const tokens = eventTokens(item.title);
     const parsed = item.pubDate ? Date.parse(item.pubDate) : NaN;
     const ts = Number.isFinite(parsed) ? parsed : null;
