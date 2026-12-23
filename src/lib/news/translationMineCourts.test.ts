@@ -44,3 +44,40 @@ describe("번역 후 바로잡기", () => {
     expect(isKnownMistranslation("Israeli courts reject petition", "이스라엘 법원, 청원 기각")).toBe(false);
   });
 });
+
+describe("2026-12-23 5차 점검에서 남은 오역", () => {
+  it("midterms의 중간고사를 중간선거로 고친다", () => {
+    const src = "Chastened by the US midterms, data center industry tries to win over wary Americans";
+    expect(
+      fixKoreanTranslation(src, "미국 중간고사 때문에 징계를 받은 데이터 센터 업계는 경계심 많은 미국인들을 설득하려고 노력하고 있습니다."),
+    ).toBe("미국 중간선거 때문에 쓴맛을 본 데이터 센터 업계는 경계심 많은 미국인들을 설득하려고 노력하고 있습니다.");
+  });
+
+  it("학교 시험 기사의 중간고사는 그대로 둔다", () => {
+    expect(fixKoreanTranslation("Students prepare for midterms exams", "학생들이 중간고사를 준비한다")).toBe(
+      "학생들이 중간고사를 준비한다",
+    );
+  });
+
+  it("기뢰 공격으로를 기뢰 피격으로 고친다", () => {
+    expect(
+      fixKoreanTranslation(
+        "Iran says 3rd oil tanker caught fire after striking naval mine east of Strait of Hormuz",
+        "이란 \"호르무즈 해협 동쪽 기뢰 공격으로 세 번째 유조선에 화재 발생\"",
+      ),
+    ).toBe("이란 \"호르무즈 해협 동쪽 기뢰 피격으로 세 번째 유조선에 화재 발생\"");
+  });
+
+  it("기뢰를 깔아 공격한 기사는 건드리지 않는다", () => {
+    expect(fixKoreanTranslation("Houthis claim naval mine attack on ship", "후티, 선박에 기뢰 공격 주장")).toBe(
+      "후티, 선박에 기뢰 공격 주장",
+    );
+  });
+
+  it("핵 증강(buildup)의 건설을 증강으로 고친다", () => {
+    expect(fixKoreanTranslation("Kim Jong Un rejects nuclear freeze, vows further buildup", "김정은, 핵 동결 거부하고 추가 건설 다짐")).toBe(
+      "김정은, 핵 동결 거부하고 추가 증강 다짐",
+    );
+    expect(fixKoreanTranslation("Housing buildup near the base", "기지 근처 주택 건설")).toBe("기지 근처 주택 건설");
+  });
+});
