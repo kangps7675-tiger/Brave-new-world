@@ -56,7 +56,9 @@ export type DomesticNoiseKind =
   | "lifestyle"
   | "corporate"
   | "history"
-  | "notice";
+  | "notice"
+  | "market"
+  | "consumer";
 
 /**
  * 작전·전략 표지 — 이것이 하나라도 있으면 어떤 갈래로도 국내 소음이라 하지 않는다.
@@ -227,6 +229,26 @@ const HISTORY_RE =
 const NOTICE_TITLE_RE =
   /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
 
+/**
+ * 시세 한 줄 — 금·은·유가·주가지수가 오르내렸다는 글. 약한 갈래이고 안보 피드에서만 뺀다
+ * (2026-12-23 6차 점검: 남아시아 안보 피드에 ET Retail 「Gold holds ground ahead of US inflation data」).
+ */
+const MARKET_ASSET_RE =
+  /\b(?:gold|silver|bullion|platinum|copper|crude|brent|oil prices?|rupee|sensex|nifty|kospi|nikkei|stocks?|shares|equities|bitcoin)\b|금값|금\s?시세|유가|코스피|환율/i;
+const MARKET_MOVE_RE =
+  /\b(?:holds? (?:ground|steady)|steady|steadies|edges? (?:up|down|higher|lower)|rises?|rose|falls?|fell|slips?|slipped|gains?|dips?|dipped|climbs?|jumps?|eases?|rall(?:y|ies|ied)|surges?|tumbles?|hits? (?:a )?(?:record|high|low)|ahead of (?:us |fed )?(?:inflation|cpi|jobs|payrolls|fed)\b)|강보합|약보합|상승|하락|보합/i;
+
+/** 식품 안전 단속·통계 — 약한 갈래이고 안보 피드에서만 뺀다(ET Retail 「Over 1 lakh analysed food samples found non-compliant…」) */
+const CONSUMER_RE =
+  /\bfood (?:samples?|safety|adulteration|inspections?|recalls?)\b|\badulterat\w*|\bnon-compliant with (?:food|safety)\b|식품\s?(?:안전|위생|검사)/i;
+
+/**
+ * 절도·사기로 징역을 받은 개인 사건 — 강한 갈래(「Two men jailed in UK over £2.6m car theft network」).
+ * 금액에 점(£2.6m)이 들어 문장 끝 기준 대신 글자 수만 본다.
+ */
+const PETTY_CRIME_RE =
+  /\b(?:jailed|sentenced|convicted|imprisoned)\b.{0,60}\b(?:theft|thefts|thieves|stolen|stole|burglar\w*|shoplift\w*|fraud\w*|scam\w*)\b|\b(?:theft|thieves|burglar\w*|fraudsters?)\b.{0,60}\b(?:jailed|sentenced|convicted)\b/i;
+
 /** 재판·범죄 — 개인이 법정에 선 꼴. 국가 간 소송(강제징용 배상 등)은 여기서 걸러지지 않는다 */
 const COURT_PERSON_RE =
   /\b(?:extradit\w*|indicted|arraign\w*|sentenced|sentencing|convicted|acquitted|plea deal|pleaded|pleads|manslaughter|sexual (?:offense|offence|assault|abuse)|rape|molest\w*|embezzle\w*|smuggl\w*|drug (?:bust|trafficking|ring)|money laundering|murder trial|deported|deportation)\b|송환|기소|선고|유죄|무죄|징역|실형|구속|성범죄|성폭행|마약|밀수|횡령|음주운전/;
@@ -255,6 +277,9 @@ const DOMESTIC_POLITICS_RES: RegExp[] = [
   /\b(?:ombudsman|judicial reform|chief justice)\b/i,
   /(?:국회|여야|원내대표|당대표|전당대회|공천|법사위|상임위|본회의)[^.]{0,30}(?:표결|통과|처리|의결|합의|충돌|파행)/,
   /\b(?:ruling|opposition) party\b[^.]{0,40}\b(?:row|feud|split|revolt|resign\w*|quit|slam\w*|clash\w*)\b/i,
+  // 공공기관 지방 이전(2026-12-23 6차 점검: 「Korea to Unveil Financial Institutions for Relocation From Seoul」).
+  // 같은 날 「…central bank out of Seoul despite protests」는 시위 낱말 때문에 남는다
+  /\b(?:relocat\w*|move|moving)\b[^.]{0,60}\b(?:out of|from)\s+(?:seoul|the capital)\b|(?:공공기관|본사|본점)[^.]{0,20}지방\s?이전/i,
   /\b(?:names?|appoints?|taps?|likely next)\b[^.]{0,40}\b(?:chief|director|spokesperson|spokesman|envoy|aide|secretary)\b[^.]{0,40}\b(?:gov'?t|government|coalition|party|ministry)\b/i,
 ];
 
@@ -285,6 +310,7 @@ function strongKind(text: string): DomesticNoiseKind | null {
   if (COURT_PERSON_RE.test(text) && (COURT_ORGAN_RE.test(text) || COURT_ACCUSED_RE.test(text))) {
     return "court";
   }
+  if (PETTY_CRIME_RE.test(text)) return "court";
   if (MUNICIPAL_RE.test(text) && MUNICIPAL_ACTION_RE.test(text)) return "municipal";
   if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
   if (ENVIRONMENT_RE.test(text) && !ENVIRONMENT_WAR_RE.test(text)) return "environment";
@@ -310,6 +336,8 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (DATA_CENTER_RE.test(text) && !isStrategicInvestmentNews(text)) return "data-center";
   if (LIFESTYLE_RES.some((re) => re.test(text))) return "lifestyle";
   if (CORPORATE_SUBJECT_RE.test(text) && CORPORATE_ACTION_RE.test(text)) return "corporate";
+  if (MARKET_ASSET_RE.test(text) && MARKET_MOVE_RE.test(text)) return "market";
+  if (CONSUMER_RE.test(text)) return "consumer";
   return null;
 }
 
@@ -343,6 +371,8 @@ export function isDomesticNonSecurityNoise(
 ): boolean {
   const kind = classifyDomesticNonSecurityNoise(text, category);
   if (kind === null) return false;
+  // 시세·식품 단속은 안보 피드에 실렸을 때만 뺀다. 피드를 모르는 호출(경제 글이 섞인 속보 후보 판정)과 경제 피드에서는 남긴다
+  if ((kind === "market" || kind === "consumer") && (!topic || topic === "economy")) return false;
   // 데이터센터 건설·기업 투자는 지정학 기사가 아니지만 경제 칸(「인프라·광물」·「AI·빅테크」)에서는 다루는 주제다.
   // 경제 피드 글은 이 갈래로 빼지 않는다(2026-12-23 필성 지적). 연말 쇼핑·소비도 경제 칸에서는 소비 지표다.
   if ((kind === "data-center" || kind === "lifestyle" || kind === "corporate" || kind === "notice") && topic === "economy") {

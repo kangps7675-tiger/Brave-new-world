@@ -81,3 +81,14 @@ describe("2026-12-23 5차 점검에서 남은 오역", () => {
     expect(fixKoreanTranslation("Housing buildup near the base", "기지 근처 주택 건설")).toBe("기지 근처 주택 건설");
   });
 });
+
+describe("holds ground 오역 (2026-12-23 6차 점검)", () => {
+  it("「금은 앞서 나가고 있습니다」를 보합으로 고친다", async () => {
+    const { fixKoreanTranslation } = await import("@/lib/news/translationKoPostEdit");
+    expect(fixKoreanTranslation("Gold holds ground as dollar firms", "금은 앞서 나가고 있습니다")).toBe("금은 보합세를 지키고 있습니다");
+    expect(fixKoreanTranslation("Ukrainian forces hold their ground near Pokrovsk", "우크라이나군이 포크로우스크 근처에서 앞서 나간다")).toBe(
+      "우크라이나군이 포크로우스크 근처에서 보합세를 지킨다",
+    );
+    expect(fixKoreanTranslation("Team takes the lead", "팀이 앞서 나가고 있습니다")).toBe("팀이 앞서 나가고 있습니다");
+  });
+});

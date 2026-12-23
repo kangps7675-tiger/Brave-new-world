@@ -187,3 +187,31 @@ describe("통계·설문 기사는 속보 칸 후보가 아니다 (2026-12-23)",
     expect(isHeroEligible(item({ ...fresh, title: "UN survey: civilian casualties in Ukraine rose in November" }))).toBe(true);
   });
 });
+
+describe("6차 점검 — 안보 피드의 경제면 글", () => {
+  it("「Economy」 칸 투자 소식은 속보 후보가 아니다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "U.S. investment fund Foresight launches $100 million initiative in Ukraine – State Property Fund",
+          category: "Economy",
+          feedTopic: "defense",
+          theater: "russia-ukraine",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("경제면이어도 제재·공격 소식은 그대로 후보다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "Russian drones strike Ukrainian grain terminal in Odesa",
+          category: "Economy",
+          feedTopic: "defense",
+          theater: "russia-ukraine",
+        }),
+      ),
+    ).toBe(true);
+  });
+});

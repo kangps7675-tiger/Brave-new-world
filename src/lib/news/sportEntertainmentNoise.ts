@@ -34,14 +34,14 @@ const SPORT_LEAGUE_EN =
 
 /** 경기 규격·경기 안에서만 쓰는 말 — 크리켓 규격과 기록 */
 const SPORT_FORMAT_EN =
-  /\b(?:ODI|T20I?|T10|IPL|BBL|PSL|CPL|SA20|ILT20|The Ashes|Ranji Trophy|Sheffield Shield|one[-\s]?day international|twenty20|test cricket|test match|test series|wickets?|no[-\s]?ball|powerplay|googly)\b/i;
+  /\b(?:ODI|T20I?|T10|IPL|BBL|PSL|CPL|SA20|ILT20|The Ashes|Ranji Trophy|Sheffield Shield|one[-\s]?day international|twenty20|test cricket|test match|test series|wickets?|no[-\s]?ball|powerplay|googly|(?:leg[-\s]?|off[-\s]?|mystery\s)?spinners?|all[-\s]?rounders?)\b/i;
 
 /** "53rd ton"·"12th century"처럼 서수와 붙은 타격 기록 */
 const SPORT_RECORD_EN = /\b\d{1,3}(?:st|nd|rd|th)\s+(?:ton|century|half[-\s]?century|wicket)\b/i;
 
 /** 이름만으로 종목이 정해지는 선수 — 동명이인이 정치면에 나올 일이 거의 없는 이름만 둔다 */
 const SPORT_PERSON_EN =
-  /\b(?:virat\s?kohli|kohli|rohit\s?sharma|rohit|jasprit\s?bumrah|bumrah|shubman\s?gill|jadeja|kuldeep|ms\s?dhoni|dhoni|sachin\s?tendulkar|tendulkar|gambhir|hardik\s?pandya|rishabh\s?pant|ishan\s?kishan|kl\s?rahul|babar\s?azam|shakib\s?al\s?hasan|kane\s?williamson|pat\s?cummins|lionel\s?messi|cristiano\s?ronaldo|kylian\s?mbapp\w*|erling\s?haaland|lebron\s?james|novak\s?djokovic|rafael\s?nadal|roger\s?federer|carlos\s?alcaraz|max\s?verstappen|shohei\s?ohtani|son\s?heung[-\s]?min)\b/i;
+  /\b(?:virat\s?kohli|kohli|rohit\s?sharma|rohit|jasprit\s?bumrah|bumrah|shubman\s?gill|jadeja|kuldeep|ms\s?dhoni|dhoni|sachin\s?tendulkar|tendulkar|gambhir|hardik\s?pandya|rishabh\s?pant|ishan\s?kishan|kl\s?rahul|babar\s?azam|shakib\s?al\s?hasan|kane\s?williamson|pat\s?cummins|axar\s?patel|varun\s?chakravarthy|suryakumar\s?yadav|lionel\s?messi|cristiano\s?ronaldo|kylian\s?mbapp\w*|erling\s?haaland|lebron\s?james|novak\s?djokovic|rafael\s?nadal|roger\s?federer|carlos\s?alcaraz|max\s?verstappen|shohei\s?ohtani|son\s?heung[-\s]?min)\b/i;
 
 /**
  * 타격 기록을 만든 동작 — "slams a century", "smash centuries".
