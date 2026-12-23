@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { A4FactBlock, OfficialRecordA4Modal, a4FactOpenReducer, resolveAgencyDirectBadge, resolveDirectAgencyKind, safeHttpUrl, splitTranslationChunks } from "./OfficialRecordA4Modal";
+import { A4FactBlock, OfficialRecordA4Modal, a4FactOpenReducer, shouldShowA4Summary, resolveAgencyDirectBadge, resolveDirectAgencyKind, safeHttpUrl, splitTranslationChunks } from "./OfficialRecordA4Modal";
 import { buildA4FactBlock } from "@/lib/officialRecordA4Fact";
 import type { OfficialRecord } from "@/lib/officialRecords";
 
@@ -735,5 +735,20 @@ describe("A4 원문 고정 상단 바 슬림화 — 긴 제목·메타·3줄 팩
     expect(src).toMatch(/data-a4-scroll[\s\S]*?data-a4-title/);
     expect(src).toMatch(/data-a4-title[\s\S]*?<A4FactBlock/);
     expect(src).toMatch(/<A4FactBlock[\s\S]*?<\/div>\s*<\/div>\s*\{records\.length > 1/);
+  });
+});
+
+describe("A4에는 내용 전문만 (2026-12-23 필성 님)", () => {
+  it("원문 전문을 받아 오면 요약 칸은 감춘다", () => {
+    expect(shouldShowA4Summary({ summary: "OFAC removed one person.", excerpt: "", hasFulltext: true })).toBe(false);
+  });
+  it("전문이 없으면 요약을 쓰되, 발췌가 요약을 그대로 담으면 한 번만 보인다", () => {
+    expect(shouldShowA4Summary({ summary: "OFAC removed one person.", excerpt: "", hasFulltext: false })).toBe(true);
+    expect(shouldShowA4Summary({ summary: "OFAC removed one person…", excerpt: "OFAC removed one person from the SDN List today.", hasFulltext: false })).toBe(false);
+    expect(shouldShowA4Summary({ summary: "", excerpt: "x", hasFulltext: false })).toBe(false);
+  });
+  it("발췌가 길어도 늘 원문 전문을 청한다", () => {
+    const src = readFileSync("src/components/globe/OfficialRecordA4Modal.tsx", "utf8");
+    expect(src).toContain("excerptChars: 0");
   });
 });

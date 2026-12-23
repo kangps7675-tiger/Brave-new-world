@@ -22,6 +22,30 @@ type Rule = {
 
 const RULES: readonly Rule[] = [
   {
+    // 바다·배 기사의 mine은 기뢰다. 「hits mine」「hitting mines in Strait of Hormuz」가 「지뢰」로 옮겨졌다(17차 점검)
+    source: /^(?=[\s\S]*\bmines?\b)(?=[\s\S]*\b(?:tankers?|ships?|vessels?|strait|hormuz|ports?|seas?|naval|navy|maritime|freighters?|warships?|gulf|shipping)\b)/i,
+    from: /지뢰/g,
+    to: "기뢰",
+  },
+  {
+    // 「cut power to thousands」의 power는 전기다(17차 점검: 「권력이 수천 명으로 줄어들면서」)
+    source: /\b(?:cuts?|cutting|knock(?:s|ed)?\s+out|restor(?:es|ed|ing)?|without)\s+power\b|\bpower\s+(?:to\s+(?:thousands|millions|homes|households|residents)|cuts?|outages?|restored|supply|blackouts?)\b/i,
+    from: /권력/g,
+    to: "전력",
+  },
+  {
+    // 회사 이름을 낱말로 옮기지 않는다 — 「MP Materials」→「MP 재료」(17차 점검)
+    source: /\bMP Materials\b/,
+    from: /MP\s*(?:재료|소재|자료)/g,
+    to: "MP머티리얼즈",
+  },
+  {
+    // 「No Heat, No Hot Water and Rodents」 — 쥐는 없었던 게 아니라 들끓었다(17차 점검: BYD 헝가리 공장 「설치류도 없다」)
+    source: /\bno\b[^.]{0,60}\band\s+(?:rodents?|rats?|mice|pests|mou?ld|cockroaches)\b/i,
+    from: /(설치류|쥐|해충|곰팡이|바퀴벌레)(?:도|까지)?\s*없(?=다|고|었)/g,
+    to: "$1까지 나왔",
+  },
+  {
     // holds (its) ground = 버티다·보합. 「Gold holds ground」가 「금은 앞서 나가고 있습니다」로 옮겨졌다(2026-12-23 6차 점검).
     source: /\bholds?\s+(?:its\s+|their\s+)?ground\b|\bholding\s+(?:its\s+|their\s+)?ground\b/i,
     from: /앞서\s*나가고\s*있(습니다|다|어요)/g,
@@ -368,6 +392,17 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\bruled\s+out\b/gi, "excluded"],
   [/\bplays?\s+down\b/gi, "downplays"],
   [/\bretreats?\s+from\b/gi, "falls back from"],
+  // 17차 점검: 「Oil Holds Surge」→「석유 공급 급증으로 석유 공급 급증」, 「Hormuz Jolt」→「호르무즈 충격」,
+  // 「cut power to thousands」→「권력이 수천 명으로」, 「bring … under export controls」→「… 허용」
+  [/\bholds?\s+(?:onto\s+|on\s+to\s+)?(?:its\s+|their\s+)?(surge|gains?|rally|jump|advance)\b/gi, "keeps its $1"],
+  [/\bpick-?up\s+in\b/gi, "rise in"],
+  [/\bjolts\b/gi, "shake"],
+  [/\bjolted\b/gi, "shook"],
+  [/\bjolt\b(?=\s+(?:the\s+)?[A-Za-z]+\s+(?:market|markets|stocks|prices|gas|oil|bonds))/gi, "shake"],
+  [/\b(cuts?|cutting|knock(?:s|ed)?\s+out|restor(?:es|ed|ing)?)\s+power\s+to\b/gi, "$1 electricity to"],
+  [/\bpower\s+(cuts?|outages?|restored|supply|supplies|blackouts?)\b/gi, "electricity $1"],
+  [/\bwithout\s+power\b/gi, "without electricity"],
+  [/\bbring(s|ing)?\s+((?:(?!\bunder\b)[^.;:]){1,80}?)\s+under\s+((?:export|tighter|strict|new)\s+)?controls?\b/gi, "subject$1 $2 to $3controls"],
 ];
 
 export function prepareEnglishForKoreanMt(source: string): string {
@@ -406,7 +441,7 @@ export function isKnownMistranslation(source: string, translated: string): boole
 const SRC_NEGATION_RE =
   /\b(?:no|not|never|none|nor|without|rules?\s+out|ruled\s+out|excludes?|excluded|denies|denied|deny|rejects?|rejected|refuses?|refused|downplays?|plays?\s+down|dismiss(?:es|ed)?|halts?|halted|suspends?|suspended|cancels?|cancell?ed|scraps?|scrapped|unlikely)\b|n['’]t\b/i;
 const KO_NEGATION_RE =
-  /않|없|아니|안\s|배제|부인|거부|거절|못|말라|말 것|무시|일축|반대|불가|중단|중지|취소|철회|보류|폐기|낮게|희박|부정|축소|경시|과소|기각|반려|불허|부결|외면|퇴짜|차단|막아|막았|막는|금지|멈춰|멈췄|멈춘|끊|끝내|정지|아직/;
+  /않|없|아니|안\s|배제|제외|부인|거부|거절|못|말라|말 것|무시|일축|반대|불가|중단|중지|취소|철회|보류|폐기|낮게|희박|부정|축소|경시|과소|기각|반려|불허|부결|외면|퇴짜|차단|막아|막았|막는|금지|멈춰|멈췄|멈춘|끊|끝내|정지|아직/;
 const SRC_DOWN_RE =
   /\b(?:falls?|fell|drops?|dropped|declines?|declined|slips?|slipped|retreats?|retreated|eases?|eased|tumbles?|tumbled|sinks?|sank|slides?|slid|plunges?|plunged|slumps?|slumped|dips?|dipped|sags?|sagged|lower|falls?\s+back)\b/i;
 const SRC_UP_RE =
@@ -414,11 +449,32 @@ const SRC_UP_RE =
 const KO_DOWN_RE = /하락|내려|내린|내림|떨어|후퇴|약세|급락|하회|낮아|낮춰|감소|둔화|밀려|빠져|빠지|주춤|반락|떨어|약보합|미끄러/;
 const KO_UP_RE = /상승|오름|오른|올라|올랐|최고치|최고가|급등|랠리|강세|반등|치솟|뛰어|뛰었|높아|증가|경신/;
 
+/** 규제·통제·금지를 말하는 원문 — 번역에 「허용」만 남고 원문에 허락하는 말이 없으면 뜻이 뒤집힌 것이다(17차 점검: 일본 해외 클라우드 수출 통제 편입이 「허용」으로) */
+const SRC_RESTRICT_RE =
+  /\b(?:curbs?|curbed|restricts?|restricted|restrictions?|bans?|banned|controls?|tighten(?:s|ed|ing)?|clamps?\s+down|crack(?:s|ed)?\s+down|blocks?|blocked|limits?|limited|subject(?:s|ed)?\s+to)\b/i;
+const SRC_PERMIT_RE = /\b(?:allow\w*|permit\w*|approv\w*|lets?|authori[sz]\w*|clears?|cleared|green[\s-]?light\w*|grants?|granted|lifts?|lifted|eases?|eased|relax\w*|exempt\w*|waive\w*)\b/i;
+const KO_PERMIT_RE = /허용|허가|승인|풀어|풀었|해제|완화/;
+
+/** 같은 6자 이상 한글 구절이 두 번 나오는 꼴 — 「석유 공급 급증으로 석유 공급 급증」처럼 번역기가 말을 되풀이했다 */
+function hasRepeatedPhrase(ko: string): boolean {
+  const compact = ko.replace(/[\s"'“”‘’(),.·…:;!?-]+/g, "");
+  if (compact.length < 12) return false;
+  for (let i = 0; i + 6 <= compact.length; i += 1) {
+    const chunk = compact.slice(i, i + 6);
+    if (!/^[가-힣]{6}$/.test(chunk)) continue;
+    if (compact.indexOf(chunk, i + 6) >= 0) return true;
+  }
+  return false;
+}
+
 export function isMeaningFlip(source: string, translated: string): boolean {
   const src = source.trim();
   const ko = translated.trim();
   if (!src || !ko || !/[가-힣]/.test(ko) || !/[A-Za-z]/.test(src)) return false;
   if (SRC_NEGATION_RE.test(src) && !KO_NEGATION_RE.test(ko)) return true;
+  if (SRC_RESTRICT_RE.test(src) && !SRC_PERMIT_RE.test(src) && KO_PERMIT_RE.test(ko)) return true;
+  // 제목 길이(70자 이하)에서만 본다 — 긴 본문은 같은 이름·기관을 되풀이해 쓰는 게 자연스럽다
+  if (ko.length <= 70 && hasRepeatedPhrase(ko)) return true;
   const down = SRC_DOWN_RE.test(src);
   const up = SRC_UP_RE.test(src);
   if (down && !up && KO_UP_RE.test(ko) && !KO_DOWN_RE.test(ko)) return true;

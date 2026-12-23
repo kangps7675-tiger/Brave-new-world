@@ -39,7 +39,63 @@ describe("뜻이 뒤집힌 번역 정답지 (15차 점검)", () => {
         "MP Materials Stock And Other Rare Earth Shares In Focus As China Supply Risks Return",
         "중국 공급 위험이 회복됨에 따라 MP 재료 주식 및 기타 희토류 주식에 집중",
       ),
-    ).toBe("중국 공급 위험이 다시 커지면서 MP 재료 주식 및 기타 희토류 주식에 집중");
+    ).toBe("중국 공급 위험이 다시 커지면서 MP머티리얼즈 주식 및 기타 희토류 주식에 집중");
     expect(prepareEnglishForKoreanMt("US rules out strike; oil retreats from high")).toBe("US excludes strike; oil falls back from high");
+  });
+});
+
+describe("17차 점검 — 뜻이 뒤집히거나 망가진 번역", () => {
+  it("규제를 말하는 원문이 「허용」으로 옮겨지면 원문을 둔다", () => {
+    const src = "Japan moves to bring overseas cloud access to AI computing under export controls";
+    expect(isMeaningFlip(src, "일본, 수출 통제 하에 AI 컴퓨팅에 대한 해외 클라우드 액세스 허용")).toBe(true);
+    expect(isMeaningFlip(src, "일본, AI 컴퓨팅 해외 클라우드 접속을 수출 통제 대상에 포함")).toBe(false);
+    expect(prepareEnglishForKoreanMt(src)).toBe("Japan moves to subject overseas cloud access to AI computing to export controls");
+  });
+
+  it("허락하는 말이 원문에 있으면 「허용」은 맞는 번역이다", () => {
+    expect(isMeaningFlip("US eases curbs, allows Nvidia H20 sales to China", "미국, 규제 완화해 엔비디아 H20 대중 판매 허용")).toBe(false);
+  });
+
+  it("같은 구절을 되풀이한 제목 번역은 버린다", () => {
+    expect(isMeaningFlip("Oil Holds Surge as Pick-Up in Vessel Attacks Endangers Supplies", "선박 공격으로 인한 석유 공급 급증으로 석유 공급 급증")).toBe(true);
+    expect(prepareEnglishForKoreanMt("Oil Holds Surge as Pick-Up in Vessel Attacks Endangers Supplies")).toBe(
+      "Oil keeps its Surge as rise in Vessel Attacks Endangers Supplies",
+    );
+  });
+
+  it("긴 본문은 같은 이름이 두 번 나와도 버리지 않는다", () => {
+    const body =
+      "우크라이나 국방부는 러시아군의 공세가 이어지고 있다고 밝혔다. 우크라이나 국방부는 동부 전선에서 방어선을 유지하고 있으며 추가 지원을 요청했다고 덧붙였다.";
+    expect(isMeaningFlip("Ukraine's defence ministry said Russian attacks continue and asked for more aid.", body)).toBe(false);
+  });
+
+  it("「rules out」을 「제외」로 옮긴 번역은 부정으로 본다", () => {
+    expect(isMeaningFlip("Shafaq News..Oil slides after Trump rules out Iran strike", "샤팍 뉴스..트럼프가 이란 공격을 제외한 후 유가 하락")).toBe(false);
+  });
+
+  it("바다의 mine은 기뢰, 끊긴 power는 전력, 회사 이름은 그대로, 들끓은 쥐는 없던 게 아니다", () => {
+    expect(fixKoreanTranslation("Third oil tanker hits mine, burns in Strait of Hormuz", "호르무즈 해협에서 세 번째 유조선이 지뢰로 손상되어 불탔습니다.")).toContain("기뢰");
+    expect(fixKoreanTranslation("Landmine kills two farmers in Kharkiv region", "하르키우 지역에서 지뢰로 농민 2명 사망")).toContain("지뢰");
+    expect(
+      fixKoreanTranslation(
+        "Those killed include a mother and two daughters, as a sustained attack on Kyiv cut power to thousands.",
+        "키이우에 대한 지속적인 공격으로 권력이 수천 명으로 줄어들면서 어머니와 두 딸이 사망했습니다.",
+      ),
+    ).toContain("전력이");
+    expect(fixKoreanTranslation("Opposition seeks power in snap vote", "야당, 조기 선거에서 권력 노려")).toContain("권력");
+    expect(fixKoreanTranslation("MP Materials Stock In Focus As China Supply Risks Return", "MP 재료 주식에 집중")).toContain("MP머티리얼즈");
+    expect(
+      fixKoreanTranslation(
+        "BYD Hungary Plant Workers Cite No Heat, No Hot Water and Rodents Before Halt",
+        "BYD 헝가리 공장 근로자들은 가동 중단 전에 난방도, 온수도 없고 설치류도 없다고 언급",
+      ),
+    ).toBe("BYD 헝가리 공장 근로자들은 가동 중단 전에 난방도, 온수도 없고 설치류까지 나왔다고 언급");
+  });
+
+  it("「cut power to」·「Jolt」는 번역기에 넣기 전에 풀어 둔다", () => {
+    expect(prepareEnglishForKoreanMt("Two LNG Tanker Attacks Near Hormuz Jolt European Gas Market")).toBe(
+      "Two LNG Tanker Attacks Near Hormuz shake European Gas Market",
+    );
+    expect(prepareEnglishForKoreanMt("a sustained attack on Kyiv cut power to thousands.")).toBe("a sustained attack on Kyiv cut electricity to thousands.");
   });
 });

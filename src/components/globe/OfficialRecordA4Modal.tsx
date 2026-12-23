@@ -261,6 +261,18 @@ export function A4FactBlock({ en, fact, open, onToggle }: A4FactBlockProps) {
  * FROM·SOURCE·DOC NO·DATE·CLASS, 잉크 스탬프, 제목·요약·원문 발췌, 아래에 뚜렷한 출처 이름과
  * 원문 확인 링크가 온다. 가짜 기밀 표시(CLASSIFIED)는 쓰지 않는다.
  */
+/**
+ * A4 본문에 요약 칸을 따로 둘지(2026-12-23 필성 님 「A4로 나오는거 모두 내용전문만 나오도록」).
+ * 원문 전문을 받아 왔으면 본문만 보이고 요약은 감춘다. 전문이 없을 때만 요약을 쓰되, 발췌가 요약을 그대로 담고 있으면 한 번만 보인다.
+ */
+export function shouldShowA4Summary({ summary, excerpt, hasFulltext }: { summary: string; excerpt: string; hasFulltext: boolean }): boolean {
+  if (hasFulltext) return false;
+  const s = summary.replace(/\s+/g, " ").trim();
+  if (!s) return false;
+  const e = excerpt.replace(/\s+/g, " ").trim();
+  return !(e && e.startsWith(s.replace(/[.…]+$/, "")));
+}
+
 export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMarkets, onClose }: OfficialRecordA4ModalProps) {
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initialIndex), Math.max(0, records.length - 1)));
   const open = records.length > 0;
@@ -313,9 +325,10 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
   // 번역은 기존 `/api/translate-text`(D1 캐시·하루 상한)를 타는 `useLocalizedTextMap`으로 부른다.
   const [showOriginal, setShowOriginal] = useState(false);
   // 원문 HTML 페이지의 전문(최대 24,000자)을 연 때 한 번 받아 온다. 실패하면 기존 발췌를 그대로 쓴다.
+  // 발췌가 길어도 늘 전문을 청한다 — A4에는 원문 페이지의 본문 전체만 보인다(필성 님, 2026-12-23)
   const fulltext = useOfficialFulltext(record?.sourceUrl, {
     enabled: open,
-    excerptChars: record?.excerpt.length ?? 0,
+    excerptChars: 0,
   });
   const fulltextText = fulltext.status === "ready" ? fulltext.text : "";
   const fulltextChunks = useMemo(
@@ -326,7 +339,8 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
     if (en || !record) return [] as Array<{ key: string; text: string }>;
     const entries: Array<{ key: string; text: string }> = [];
     if (record.title.trim()) entries.push({ key: "title", text: record.title });
-    if (record.summary.trim()) entries.push({ key: "summary", text: record.summary });
+    // 전문을 받아 왔으면 요약은 보이지 않으니 번역하지 않는다(번역 한도 절약)
+    if (!fulltextText && record.summary.trim()) entries.push({ key: "summary", text: record.summary });
     // 긴 원문은 문장 덩어리로 나눠 각각 번역한 뒤 이어 붙인다. 전문이 있으면 전문을, 없으면 발췌를 번역한다
     if (fulltextText) {
       fulltextChunks.forEach((chunk, i) => entries.push({ key: `full:${i}`, text: chunk }));
@@ -723,7 +737,7 @@ export function OfficialRecordA4Modal({ en, records, initialIndex = 0, relatedMa
             </div>
           ) : null}
 
-          {record.summary ? (
+          {shouldShowA4Summary({ summary: record.summary, excerpt: record.excerpt, hasFulltext }) ? (
             <section className="mt-3" data-a4-summary>
               <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
                 {en ? "SUMMARY" : "요약 // SUMMARY"}
