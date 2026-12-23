@@ -17,6 +17,7 @@
  * 세계 도시 사전(≈66KB)은 메인 번들에 넣지 않는다. 부르는 쪽이 필요할 때 미리 불러 두거나
  * (`preloadFlashLocationWorld`) 서버처럼 정적으로 들고 있는 쪽이 `world`로 넘긴다.
  */
+import { pointFitsTitleCountries } from "@/lib/news/titleCountryBounds";
 import { resolveRssFlashPlace, type RssFlashPlace } from "@/lib/news/rssFlashPlace";
 import type { WorldPlaceHit } from "@/lib/geo/worldPlaceMatch";
 import type { NewsTheater } from "@/lib/news/types";
@@ -159,7 +160,8 @@ export function resolveFlashLocationFromContent(input: {
 
   // 2) 본문의 지명 — 도시·해역·시험장·기지 이름만
   const fromBody = placeIn(body, world, false, input.theater);
-  if (fromBody) {
+  // 제목이 나라를 가리키는데(「… in Iraq」) 본문 도시가 그 나라 밖이면(«Tehran denied») 사건 자리가 아니다
+  if (fromBody && pointFitsTitleCountries(title, fromBody.lat, fromBody.lng)) {
     return { ...fromBody, from: "content" };
   }
 
