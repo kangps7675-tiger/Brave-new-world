@@ -32,11 +32,13 @@ describe("fetchFuturesLiveTickersCached", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     process.env.DATABENTO_API_KEY = "db-test";
+    process.env.DATABENTO_ENABLED = "1";
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     delete process.env.DATABENTO_API_KEY;
+    delete process.env.DATABENTO_ENABLED;
   });
 
   it("422로 끝나면 8종 모두 null이고 이유를 남긴다", async () => {
@@ -86,5 +88,15 @@ describe("fetchFuturesLiveTickersCached", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 200 })));
     await mod.fetchFuturesLiveTickersCached();
     expect(mod.getFuturesLiveIssue()?.reason).toBe("no_rows");
+  });
+
+  it("DATABENTO_ENABLED가 없으면 키가 있어도 요청하지 않는다", async () => {
+    delete process.env.DATABENTO_ENABLED;
+    const mod = await import("@/lib/databento/fetchFuturesLive");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const tickers = await mod.fetchFuturesLiveTickersCached();
+    expect(tickers).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
