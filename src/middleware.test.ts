@@ -435,3 +435,29 @@ describe("middleware — /api 읽기 가드 (프로덕션)", () => {
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 });
+
+describe("middleware — 옛 주소 리다이렉트", () => {
+  afterEach(() => {
+    process.env = { ...SAVED };
+  });
+
+  it("conflict-view.vercel.app 페이지 요청은 같은 경로의 새 주소로 308", async () => {
+    const req = new NextRequest("https://conflict-view.vercel.app/korea?tab=1", {
+      method: "GET",
+      headers: { accept: "text/html", "x-forwarded-proto": "https" },
+    });
+    const res = await middleware(req);
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe("https://www.verdictglobe.com/korea?tab=1");
+  });
+
+  it("옛 주소의 /api 요청은 넘기지 않는다", async () => {
+    const req = new NextRequest("https://conflict-view.vercel.app/api/air-raid-brief", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-proto": "https", origin: "https://conflict-view.vercel.app" },
+    });
+    const res = await middleware(req);
+    expect(res.status).not.toBe(308);
+    expect(res.headers.get("location")).toBeNull();
+  });
+});

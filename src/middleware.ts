@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { isForbiddenViinaApiPath } from "@/lib/licensing/viinaPolicy";
 import { rejectCrossSiteApiRequest } from "@/lib/apiOriginGuard";
 import { rejectBlockedBot } from "@/lib/botBlockGuard";
+import { legacyRedirectTarget } from "@/lib/legacyHostRedirect";
 import {
   apiReadBlockedResponse,
   isAllowedApiReadRequest,
@@ -24,6 +25,7 @@ import {
 /**
  * Edge 미들웨어
  *
+ * 0. (맨 앞) 옛 주소 conflict-view.vercel.app 의 페이지 요청은 새 주소로 308 (`legacyHostRedirect.ts`).
  * 1. 민감 파일·스캐너·경로 탐색 프로브(`/.env`, `/.git`, `/wp-login.php`, `..`) 선차단.
  * 2. LLM 크롤러·스크래퍼 UA 차단 — `/robots.txt` 는 봇이 Disallow 를 읽어야 하므로 통과.
  * 3. VIINA 공개 export 경로 선차단(기존). 실제 렌더 게이트(쿠키·origin)는 Node 라우트에서 처리.
@@ -52,6 +54,15 @@ function wantsHtmlDocument(request: NextRequest): boolean {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // 옛 주소(conflict-view.vercel.app)의 페이지 요청은 새 주소로 308. /api는 그대로 둔다.
+  const legacyTarget = legacyRedirectTarget({
+    method: request.method,
+    hostname: request.nextUrl.hostname,
+    pathname,
+    search: request.nextUrl.search,
+  });
+  if (legacyTarget) return NextResponse.redirect(legacyTarget, 308);
 
   if (isScannerProbePath(pathname)) {
     return scannerBlockedResponse();

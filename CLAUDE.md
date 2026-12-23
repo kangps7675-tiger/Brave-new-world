@@ -439,7 +439,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 
 서비스명은 **VerdictGlobe**다. 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch·CONFLICT-VIEW)은 화면에 남기지 않는다.
 - 브랜드 표기(`CONFLICT-VIEW`)는 2026-12-16 PR에서 `VerdictGlobe`로 바꿨다. 코드·테스트·메일 제목·앱 표시 이름·OG 카드가 여기 해당한다.
-- **주소는 `https://www.verdictglobe.com`이다 (2026-12-21 도메인 연결).** `NEXT_PUBLIC_SITE_URL` 기본값이 이 주소이고, canonical·OG·공유·메일 링크·네이티브 앱이 여는 주소·User-Agent에 적힌 URL은 전부 이 값이다. `verdictglobe.com`은 www로 308 리다이렉트된다. 옛 주소 `https://conflict-view.vercel.app`은 API 출처 허용 목록(`src/lib/apiOriginGuard.ts`)과 봇 허용 패턴에 호환용으로 남긴다.
+- **주소는 `https://www.verdictglobe.com`이다 (2026-12-21 도메인 연결).** `NEXT_PUBLIC_SITE_URL` 기본값이 이 주소이고, canonical·OG·공유·메일 링크·네이티브 앱이 여는 주소·User-Agent에 적힌 URL은 전부 이 값이다. `verdictglobe.com`은 www로 308 리다이렉트된다. 옛 주소 `https://conflict-view.vercel.app`으로 들어온 페이지 요청(GET·HEAD, `/api` 제외)은 미들웨어가 같은 경로의 새 주소로 308 넘긴다(`src/lib/legacyHostRedirect.ts`, 끄려면 `LEGACY_HOST_REDIRECT=off`). `/api`는 넘기지 않고, 옛 주소는 API 출처 허용 목록(`src/lib/apiOriginGuard.ts`)과 봇 허용 패턴에 호환용으로 남긴다.
 - 인프라 식별자는 바꾸지 않는다: localStorage·IndexedDB 키 `straitdesk-*`, 설정 파일 `src/config/straitdesk.config.ts`, 도메인 `straitdesk.app`, 외부 호출 User-Agent `StraitDesk/…`·`ConflictViewBot/…`·`conflict-view/0.2`, npm 패키지명 `strait-desk`, Cloudflare 워커 `conflict-view-ingest`, D1 `conflict-view-db`, R2 `conflict-view-data`, 앱 id `com.philsolution.conflictview`. 바꾸면 방문자 설정·배포·스토어 등록이 끊긴다.
 - 이미지로 구워진 이름은 코드로 못 바꾼다. `public/brand/og-1200x630.png`는 2026-12-16에 VerdictGlobe로 다시 그렸다. 같은 방식(Playwright로 1200×630 캡처)으로 다시 만들 수 있다.
 
