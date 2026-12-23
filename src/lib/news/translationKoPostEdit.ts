@@ -29,6 +29,36 @@ const MARKET_DROPS_RE =
 
 const RULES: readonly Rule[] = [
   {
+    // 「ahead of inflation data」(앞두고)가 「데이터보다 앞서」로 남은 본문(21차 점검)
+    source: /\bahead of\b/i,
+    from: /\s*보다\s*앞서(?:서)?/g,
+    to: " 앞두고",
+  },
+  {
+    // 사람 이름 — 「Odd Rune」(노르웨이 이름)→「홀수 룬」(21차 점검)
+    source: /\bOdd Rune\b/,
+    from: /홀수\s*룬은/g,
+    to: "오드 루네는",
+  },
+  {
+    // 사람 이름 — 「Odd Rune」(노르웨이 이름)→「홀수 룬」(21차 점검)
+    source: /\bOdd Rune\b/,
+    from: /홀수\s*룬이(?![가-힣])/g,
+    to: "오드 루네가",
+  },
+  {
+    // 사람 이름 — 「Odd Rune」(노르웨이 이름)→「홀수 룬」(21차 점검)
+    source: /\bOdd Rune\b/,
+    from: /홀수\s*룬을/g,
+    to: "오드 루네를",
+  },
+  {
+    // 사람 이름 — 「Odd Rune」(노르웨이 이름)→「홀수 룬」(21차 점검)
+    source: /\bOdd Rune\b/,
+    from: /홀수\s*룬/g,
+    to: "오드 루네",
+  },
+  {
     // 20차 점검: 「chip stocks」→「칩 재고」 — 주식(종목)이다
     source: /\b(?:chip|chipmaker|semiconductor|tech|ai|defen[cs]e|bank|energy|oil)\s+stocks\b/i,
     from: /(칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s*재고/g,
@@ -515,6 +545,9 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\b(inflation|CPI|PCE|PPI|jobs|payrolls?|GDP)\s+prints?\b/gi, "$1 reading"],
   [/\bcorporate raiders?\b/gi, "activist investor"],
   [/\bfirst (?:three|3) quarters\b/gi, "first nine months"],
+  // 21차 점검: 「Banks Are Cashing In on」→「돈을 쓰고 있다」, 「Oil Exports Hold Up」→「수출은 정체」
+  [/\bcash(?:ing|es|ed)?\s+in\s+on\b/gi, "profiting from"],
+  [/\b(exports?|output|demand|supply|supplies|sales|prices?|shares|stocks)\s+(hold|holds|held|holding)\s+up\b/gi, "$1 remain resilient"],
 ];
 
 export function prepareEnglishForKoreanMt(source: string): string {
@@ -599,6 +632,9 @@ export function isMeaningFlip(source: string, translated: string): boolean {
   if (/\w-annexed\b/i.test(src) && !/(?<![-\w])annex(?:es|ed|ing)\b/i.test(src) && /(?:합병|병합)(?:했|하였|한다|하다|해)/.test(ko)) return true;
   // 「left open how long」(정하지 않았다)가 「공개했다」로(20차 점검) — 원문은 열어 두었다(미정)는 뜻이다
   if (/\bleft open\b|\bleaves? open\b/i.test(src) && /공개(?:했|하였|한다|함)/.test(ko) && !/미정|열어|정하지|밝히지/.test(ko)) return true;
+  // 「cashing in」(이득을 봄)이 「돈을 쓴다」로, 「hold up」(버팀)이 「정체·지연」으로(21차 점검)
+  if (/\bcash(?:ing|es|ed)?\s+in\b/i.test(src) && /(?:돈|현금)[을를]?\s*(?:쓰|지출|소비|쏟)/.test(ko)) return true;
+  if (/\b(?:hold|holds|held|holding)\s+up\b/i.test(src) && /정체|지연|강도|멈춰|막혀|보류/.test(ko) && !/견조|버티|유지|선방/.test(ko)) return true;
   // 「attacks endanger supplies」(공급 위협)가 「석유 공급 급증」으로 — 원문이 공급을 위협·차단하는데 번역은 공급이 늘었다
   if (SRC_SUPPLY_THREAT_RE.test(src) && !SRC_SUPPLY_UP_RE.test(src) && /공급\s*(?:급증|증가|확대|늘)/.test(ko)) return true;
   // 법안(bill)이 「비용·청구서」로 남은 꼴(사후 교정이 못 고친 낱말)
