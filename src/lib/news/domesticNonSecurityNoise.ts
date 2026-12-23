@@ -32,6 +32,7 @@
  * 아낀다), `buildNewsStream`은 목록에서 빼며, `translateNews`는 이미 캐시에 들어간 사본에서도 덜어 낸다.
  */
 import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
+import { isStrategicConstruction } from "@/lib/news/strategicConstruction";
 import { isStrategicInvestmentNews } from "@/lib/news/strategicInvestment";
 import {
   hasHardConflictText,
@@ -290,7 +291,7 @@ const SPORTS_CROWD_RE =
  * 「protest」·「all-out war」가 비유로 붙어 작전 기사로 읽혔다.
  */
 const RELOCATION_RE =
-  /\b(?:relocat\w*|move|moving)\b.{0,60}\b(?:out of|from)\s+(?:seoul|the capital)\b|\b(?:central bank|bank of korea|bok|public institutions?|state[- ]run (?:firms|companies|institutions))\b.{0,60}\brelocat\w*|\brelocat\w*.{0,60}\b(?:central bank|bank of korea|bok|public institutions?)\b|(?:공공기관|본사|본점|한국은행|한은)[^.]{0,20}(?:지방\s?)?이전/i;
+  /\b(?:relocat\w*|move|moving)\b.{0,60}\b(?:out of|from)\s+(?:seoul|the capital)\b|\b(?:central bank|bank of korea|bok|public (?:institutions?|agenc(?:y|ies))|state[- ]run (?:firms|companies|institutions))\b.{0,60}\brelocat\w*|\brelocat\w*.{0,60}\b(?:central bank|bank of korea|bok|public institutions?)\b|(?:공공기관|본사|본점|한국은행|한은)[^.]{0,20}(?:지방\s?)?이전/i;
 const RELOCATION_WAR_RE =
   /\b(?:missiles?|troops?|soldiers?|airstrikes?|drones?|shelling|artillery|military|army|bomb\w*|killed)\b|미사일|병력|공습|폭격|군사/i;
 
@@ -399,6 +400,8 @@ export function classifyDomesticNonSecurityNoise(
 ): DomesticNoiseKind | null {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   if (!t) return null;
+  // 분쟁 지점의 국가 주도 건설(금문도 다리·국경 도로·인공섬)은 지정학 신호다 — 아래 어느 갈래로도 빼지 않는다
+  if (isStrategicConstruction(t)) return null;
   // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
   if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
   // 전력망·민간 투자 정책 — 「Deploys」(배치·도입)가 붙어도 산업 기사다. 공격·정전 같은 낱말이 있을 때만 남긴다

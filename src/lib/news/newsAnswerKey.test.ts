@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { economyGenreContentMatches, isEconomySoftNoise } from "@/lib/news/economyGenres";
+import { runNewsDesk } from "@/lib/news/newsDesk";
+import { isStrategicConstruction } from "@/lib/news/strategicConstruction";
+import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
+
+/**
+ * 넣음/뺌 정답지 — 2026-12-23 실서버 피드(9~11차 점검)에 실제로 나온 제목과, 필성 님 기준
+ * 「국가가 주도한 건설 중 지정학과 맞닿은 것은 남기고 연관 없는 잡기사는 뺀다」로 고른 답이다.
+ * 맞힌 비율을 재서 100%가 아니면 깨진다. 새 오분류를 찾으면 여기 한 줄 더한다.
+ */
+
+const KEEP_DEFENSE = [
+  "China's bridge to Kinmen nears completion as remaining 4.5km section prepares to open",
+  "대만 금문도 코앞까지 다리 놓은 중국. 나머지 4.5km 개통채비",
+  "India achieves full connectivity on 55 of 62 roads along China border",
+  "Parliament panel questions delays in China border roads, seeks ‘world-class’ upkeep",
+  "China reclaims land at Scarborough Shoal and builds new outpost",
+  "Russia loses 1,538 troops in war against Ukraine over 24 hours",
+  "Germany arrests 2 Latvians over alleged arson plot against drone parts firm",
+  "Taiwan tracks 17 Chinese military aircraft, 6 naval ships",
+  "Iran says 3rd oil tanker caught fire after striking naval mine east of Strait of Hormuz",
+  "Report: Japan's defense budget to hit record high for 15th straight year",
+];
+
+const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
+  "Cold Moon to light up UAE's skies in celestial Christmas treat",
+  "CN NEA Deploys New-Type Power Grid Construction, Calls on Grid Firms to Step Up Planning, Construction and Investment",
+  "China unveils plan to boost private participation in major national projects",
+  "Japan unveils record 151.7 trillion yen budget for fiscal 2027",
+  "China unveils its largest hard-rock tunnel boring machine",
+  "Ukraine News Today: Breaking Updates & Live Coverage - December 23, 2026 from Kyiv Post",
+  "Unions Threaten Strike Over Public Agency Relocation Plan",
+  "Gold holds ground ahead of US inflation data",
+  {
+    title: "Macron urges Israeli withdrawal from Lebanon, oil prices climb and UAE amends early prisoner release law",
+    link: "https://www.thenationalnews.com/podcasts/trending-middle-east/2026/12/23/macron-urges-israeli-withdrawal-from-lebanon/",
+  },
+];
+
+/** 경제(트레이더) 판 — [제목, 장르, 남기나] */
+const ECONOMY_CASES: Array<[string, "shipping" | "energy", boolean]> = [
+  ["PT Malacca Trust Wuwungan Insurance Announces Extraordinary GMS for 2 February 2027", "shipping", false],
+  ["A Baltic Christmas is deep and crisp and even", "shipping", false],
+  ["Baltic Dry Index climbs as capesize rates rise", "shipping", true],
+  ["Malacca Strait insurance premiums rise after tanker attack", "shipping", true],
+  ["Oil Holds Surge as Pick-Up in Vessel Attacks Endangers Supplies", "energy", true],
+];
+
+function item(i: number, entry: string | { title: string; link: string }): NewsStreamItem {
+  const { title, link } = typeof entry === "string" ? { title: entry, link: `https://example.com/${i}` } : entry;
+  return {
+    id: `n${i}`,
+    title,
+    link,
+    source: "Reuters",
+    pubDate: new Date(Date.now() - (i + 1) * 60_000).toUTCString(),
+    theater: "global",
+    trustTier: 2,
+    outletVetted: true,
+    feedTopic: "defense",
+  };
+}
+
+function keptByDesk(entries: Array<string | { title: string; link: string }>): boolean[] {
+  return entries.map((entry, i) => {
+    const payload: NewsStreamPayload = {
+      fetchedAt: new Date().toISOString(),
+      hero: null,
+      flashHeroes: [],
+      verified: [item(i, entry)],
+      stateMedia: [],
+      stats: { total: 1, tier1: 0, tier2: 1, tier3: 0, theaters: {} as NewsStreamPayload["stats"]["theaters"] },
+    };
+    return runNewsDesk(payload).verified.length === 1;
+  });
+}
+
+describe("넣음/뺌 정답지 (2026-12-23 실서버 제목)", () => {
+  it("안보 판: 맞힌 비율 100%", () => {
+    const keep = keptByDesk(KEEP_DEFENSE);
+    const drop = keptByDesk(DROP_DEFENSE);
+    const wrong = [
+      ...KEEP_DEFENSE.filter((_, i) => !keep[i]).map((t) => `남겨야 함: ${t}`),
+      ...DROP_DEFENSE.filter((_, i) => drop[i]).map((t) => `빼야 함: ${typeof t === "string" ? t : t.title}`),
+    ];
+    expect(wrong).toEqual([]);
+  });
+
+  it("경제 판: 맞힌 비율 100%", () => {
+    const wrong = ECONOMY_CASES.filter(
+      ([title, genre, keep]) => (!isEconomySoftNoise(title) && economyGenreContentMatches(title, genre)) !== keep,
+    ).map(([title]) => title);
+    expect(wrong).toEqual([]);
+  });
+
+  it("국가 주도 건설은 분쟁 지점이나 상대국 국경에 걸릴 때만 신호다", () => {
+    expect(isStrategicConstruction("China's bridge to Kinmen nears completion")).toBe(true);
+    expect(isStrategicConstruction("China unveils its largest hard-rock tunnel boring machine")).toBe(false);
+    expect(isStrategicConstruction("Developer completes 40-storey apartment tower in Shanghai")).toBe(false);
+  });
+});
