@@ -99,6 +99,8 @@ describe("DefenseAwardsLinks — 종목 카드의 국방부 계약·DSCA 무기�
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("data-defense-awards-note");
+    expect(html).toContain("data-defense-awards-guard");
+    expect(html).toContain("동시간대 확인된 계약 공시 · 원인 단정 아님");
     expect(html).toContain("투자 권유·매매 의견이 아닙니다");
     // 표시 문구에는 주소를 쓰지 않는다
     const visible = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");

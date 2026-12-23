@@ -1,13 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildUsaspendingRequest,
   contractAwardDateFromTitle,
+  DOD_CONTRACTS_GUARD_NOTE,
   extractContractor,
   loadDodContractsFeed,
+  loadSamGovOpportunities,
+  loadUsaspendingDodContracts,
   parseAwardAmount,
   parseDodAwardParagraph,
   parseDodContractArticleHtml,
   parseDodContractsRss,
+  parseSamGovOpportunities,
+  parseUsaspendingAwards,
   selectTopDodAwards,
+  USASPENDING_SEARCH_URL,
+  usaspendingAwardToDodContractAward,
+  usaspendingWindow,
   type DodContractAward,
 } from "./dodContracts";
 
@@ -235,5 +244,289 @@ describe("국방부 계약 피드 로더", () => {
       sampleAward({ id: "c", urgent: true, amountUsd: 500_000_000 }),
     ];
     expect(selectTopDodAwards(rows, 2).map((r) => r.id)).toEqual(["c", "b"]);
+  });
+});
+
+/* 2026-12-24 라이브 응답에서 가져온 구조 — USAspending spending_by_award 미 국방부 신규 대형 계약 */
+const USASPENDING_RESULTS = {
+  spending_level: "awards",
+  limit: 25,
+  results: [
+    {
+      internal_id: 190376998,
+      "Award ID": "N0001926F1211",
+      "Recipient Name": "BAE SYSTEMS INFORMATION & ELECTRONIC SYSTEMS INTEGRATION INC",
+      "Award Amount": 336_919_000,
+      "Awarding Agency": "Department of Defense",
+      "Awarding Sub Agency": "Department of the Navy",
+      "Contract Award Type": "DELIVERY ORDER",
+      "Start Date": "2026-09-23",
+      "End Date": "2028-11-30",
+      "Base Obligation Date": "2026-09-23",
+      Description: "REFERENCE SECTION A, FRP-15 SUMMARY",
+      generated_internal_id: "CONT_AWD_N0001926F1211_9700_N0001925D0018_9700",
+      NAICS: { code: "336414", description: "GUIDED MISSILE AND SPACE VEHICLE MANUFACTURING" },
+      PSC: { code: "1420", description: "GUIDED MISSILE COMPONENTS" },
+    },
+    {
+      internal_id: 190376142,
+      "Award ID": "FA821326FB050",
+      "Recipient Name": "THE BOEING COMPANY",
+      "Award Amount": 234_392_810,
+      "Awarding Sub Agency": "Department of the Air Force",
+      "Contract Award Type": "DELIVERY ORDER",
+      "Start Date": "2026-09-23",
+      "End Date": "2029-02-28",
+      "Base Obligation Date": "2026-09-23",
+      Description: "USAF AND USN JDAM LOT 31",
+      generated_internal_id: "CONT_AWD_FA821326FB050_9700_FA821324DB002_9700",
+      PSC: { code: "1325", description: "BOMBS" },
+    },
+    // generated_internal_id 가 없는 행은 원문 주소를 만들 수 없어 버린다
+    { internal_id: 1, "Award ID": "BAD", "Recipient Name": "NO URL", "Award Amount": 99_000_000 },
+  ],
+  page_metadata: { page: 1, hasNext: true },
+};
+
+const SAM_GOV_RESPONSE = {
+  totalRecords: 2,
+  limit: 25,
+  offset: 0,
+  opportunitiesData: [
+    {
+      noticeId: "abc123notice",
+      title: "Guided Missile Interceptor Production and Integration",
+      solicitationNumber: "N00019-26-R-0001",
+      fullParentPathName: "DEPT OF DEFENSE.DEPT OF THE NAVY.NAVAIR",
+      postedDate: "2026-12-20 10:00:00",
+      reponseDeadLine: "2026-12-31 17:00:00",
+      type: "Solicitation",
+      classificationCode: "1410",
+      naicsCode: "336414",
+      uiLink: "https://sam.gov/opp/abc123notice/view",
+    },
+    {
+      noticeId: "def456notice",
+      title: "Cafeteria and janitorial services for base offices",
+      solicitationNumber: "W91-26-R-0002",
+      fullParentPathName: "DEPT OF DEFENSE.DEPT OF THE ARMY",
+      postedDate: "2026-12-19 09:00:00",
+      classificationCode: "S201",
+      naicsCode: "722310",
+    },
+  ],
+};
+
+describe("USAspending.gov DoD 조달 계약", () => {
+  it("요청 본문은 미 국방부·신규 계약·5천만 달러 이상·국방 PSC·기준 의무일 최신순이다", () => {
+    const body = buildUsaspendingRequest(new Date("2026-12-24T01:40:00.000Z"), 30);
+    expect(body.filters.award_type_codes).toEqual(["A", "B", "C", "D"]);
+    expect(body.filters.agencies).toEqual([{ type: "awarding", tier: "toptier", name: "Department of Defense" }]);
+    expect(body.filters.time_period).toEqual([
+      { start_date: "2026-11-24", end_date: "2026-12-24", date_type: "new_awards_only" },
+    ]);
+    expect(body.filters.award_amounts).toEqual([{ lower_bound: 50_000_000 }]);
+    expect(body.filters.psc_codes.require).toContainEqual(["Product", "14"]);
+    expect(body.filters.psc_codes.require).toContainEqual(["Product", "19"]);
+    expect(body.filters.psc_codes.require).toContainEqual(["Product", "58"]);
+    expect(body.fields).toContain("generated_internal_id");
+    expect(body.fields).toContain("Base Obligation Date");
+    expect(body.sort).toBe("Base Obligation Date");
+    expect(body.order).toBe("desc");
+    expect(body.subawards).toBe(false);
+    expect(usaspendingWindow(new Date("2026-12-24T01:40:00.000Z"), 30)).toEqual({
+      startDate: "2026-11-24",
+      endDate: "2026-12-24",
+    });
+  });
+
+  it("응답의 금액·수주사·기준일·설명·PSC와 원문 주소를 있는 그대로 읽는다", () => {
+    const awards = parseUsaspendingAwards(USASPENDING_RESULTS);
+    expect(awards).toHaveLength(2);
+    expect(awards[0]).toMatchObject({
+      id: "190376998",
+      awardId: "N0001926F1211",
+      recipientName: "BAE SYSTEMS INFORMATION & ELECTRONIC SYSTEMS INTEGRATION INC",
+      amountUsd: 336_919_000,
+      awardingSubAgency: "Department of the Navy",
+      contractAwardType: "DELIVERY ORDER",
+      baseObligationDate: "2026-09-23",
+      description: "REFERENCE SECTION A, FRP-15 SUMMARY",
+      pscCode: "1420",
+      pscDescription: "GUIDED MISSILE COMPONENTS",
+      naicsCode: "336414",
+      url: "https://www.usaspending.gov/award/CONT_AWD_N0001926F1211_9700_N0001925D0018_9700",
+      urgent: true,
+    });
+    // 대문자 수주사 이름도 상장 방산주 티커로 잇는다
+    expect(awards[0]!.tickers).toEqual(["BAESY"]);
+    // 설명이 일반적이어도 공식 PSC 분류(GUIDED MISSILE COMPONENTS)에서 체계 낱말을 읽는다
+    expect(awards[0]!.systemKeywords).toContain("missile");
+    expect(awards[1]).toMatchObject({
+      awardId: "FA821326FB050",
+      tickers: ["BA"],
+      pscCode: "1325",
+    });
+    expect(awards[1]!.systemKeywords).toContain("munitions");
+    expect(parseUsaspendingAwards({ results: "nope" })).toEqual([]);
+    expect(parseUsaspendingAwards(null)).toEqual([]);
+  });
+
+  it("USAspending 계약을 기존 war.gov 계약 항목과 같은 모양으로 옮긴다", () => {
+    const award = parseUsaspendingAwards(USASPENDING_RESULTS)[0]!;
+    const mapped = usaspendingAwardToDodContractAward(award);
+    expect(mapped).toMatchObject({
+      id: "usaspending-N0001926F1211-190376998:1",
+      articleId: "usaspending-N0001926F1211-190376998",
+      articleTitle: "USAspending.gov — N0001926F1211",
+      articleUrl: "https://www.usaspending.gov/award/CONT_AWD_N0001926F1211_9700_N0001925D0018_9700",
+      publishedAt: "2026-09-23T00:00:00.000Z",
+      awardDate: "2026-09-23",
+      component: "Department of the Navy",
+      contractor: "BAE SYSTEMS INFORMATION & ELECTRONIC SYSTEMS INTEGRATION INC",
+      contractorCount: 1,
+      amountUsd: 336_919_000,
+      amountText: "$336,919,000",
+      sourceKind: "usaspending",
+      awardId: "N0001926F1211",
+      pscCode: "1420",
+    });
+  });
+
+  it("30일 창이 비면 90 → 180일로 넓히고 실제로 읽은 창을 남긴다", async () => {
+    const empty = () => new Response(JSON.stringify({ results: [] }), { status: 200 });
+    const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== USASPENDING_SEARCH_URL) return new Response("no", { status: 404 });
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        filters: { time_period: Array<{ start_date: string }> };
+      };
+      // 첫 두 창(30·90일)은 비어 있고 180일 창에서 결과가 나온다
+      if (body.filters.time_period[0]!.start_date === "2026-06-27") {
+        return new Response(JSON.stringify(USASPENDING_RESULTS), { status: 200 });
+      }
+      return empty();
+    });
+    vi.stubGlobal("fetch", fn);
+    const out = await loadUsaspendingDodContracts(new Date("2026-12-24T01:40:00.000Z"));
+    expect(fn).toHaveBeenCalledTimes(3);
+    expect(out.awards).toHaveLength(2);
+    expect(out.status).toMatchObject({
+      available: true,
+      ok: true,
+      count: 2,
+      windowDays: 180,
+      windowStart: "2026-06-27",
+      windowEnd: "2026-12-24",
+      widened: true,
+    });
+    expect(out.status.note).toContain("180일");
+  });
+
+  it("USAspending이 실패하면 그 창의 HTTP 상태만 남기고 빈 목록이다", async () => {
+    const fn = vi.fn(async () => new Response("upstream", { status: 503 }));
+    vi.stubGlobal("fetch", fn);
+    const out = await loadUsaspendingDodContracts(new Date("2026-12-24T01:40:00.000Z"));
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(out.awards).toEqual([]);
+    expect(out.status).toMatchObject({ available: true, ok: false, count: 0, httpStatus: 503, error: "HTTP 503" });
+  });
+});
+
+describe("SAM.gov 미 국방부 입찰 공고(선택 키)", () => {
+  it("API 키가 없으면 요청하지 않고 available:false·api_key_missing만 적는다", async () => {
+    const fn = vi.fn();
+    vi.stubGlobal("fetch", fn);
+    const state = await loadSamGovOpportunities(new Date("2026-12-24T01:40:00.000Z"), "");
+    expect(fn).not.toHaveBeenCalled();
+    expect(state).toMatchObject({ available: false, ok: false, reason: "api_key_missing", count: 0, items: [] });
+  });
+
+  it("키가 있으면 최근 14일·미 국방부로 묻고, PSC·체계 낱말이 닿는 공고만 남긴다", async () => {
+    const fn = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toContain("https://api.sam.gov/opportunities/v2/search?");
+      return new Response(JSON.stringify(SAM_GOV_RESPONSE), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fn);
+    const state = await loadSamGovOpportunities(new Date("2026-12-24T01:40:00.000Z"), "TEST_KEY");
+    const called = String(fn.mock.calls[0]![0]);
+    expect(called).toContain("api_key=TEST_KEY");
+    expect(called).toContain("postedFrom=12%2F10%2F2026");
+    expect(called).toContain("postedTo=12%2F24%2F2026");
+    expect(called).toContain("organizationName=Department+of+Defense");
+    expect(called).toContain("limit=25");
+    expect(state.available).toBe(true);
+    expect(state.ok).toBe(true);
+    expect(state.count).toBe(1);
+    expect(state.items[0]).toMatchObject({
+      noticeId: "abc123notice",
+      title: "Guided Missile Interceptor Production and Integration",
+      solicitationNumber: "N00019-26-R-0001",
+      postedDate: "2026-12-20",
+      responseDeadline: "2026-12-31",
+      classificationCode: "1410",
+      url: "https://sam.gov/opp/abc123notice/view",
+    });
+    expect(state.items[0]!.systemKeywords).toContain("missile");
+    // 식당·청소 용역 공고는 남기지 않는다
+    expect(state.items.some((item) => item.noticeId === "def456notice")).toBe(false);
+    expect(parseSamGovOpportunities({ opportunitiesData: [] })).toEqual([]);
+  });
+
+  it("SAM.gov가 오류를 주면 available:true·ok:false·http_error로 적는다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("forbidden", { status: 403 })));
+    const state = await loadSamGovOpportunities(new Date("2026-12-24T01:40:00.000Z"), "TEST_KEY");
+    expect(state).toMatchObject({ available: true, ok: false, reason: "http_error", httpStatus: 403, count: 0, items: [] });
+  });
+});
+
+describe("USAspending·war.gov 합쳐진 피드", () => {
+  it("두 계약 출처를 합치고 USAspending 상태·SAM.gov 비활성·가드 문구를 싣는다", async () => {
+    const prevKey = process.env.SAM_GOV_API_KEY;
+    delete process.env.SAM_GOV_API_KEY;
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url === USASPENDING_SEARCH_URL) return new Response(JSON.stringify(USASPENDING_RESULTS), { status: 200 });
+          if (url.includes("RSS.ashx")) return jsonless(RSS_XML);
+          if (url.includes("/Article/4681998/")) return new Response(ARTICLE_HTML, { status: 200 });
+          return new Response("denied", { status: 403 });
+        }),
+      );
+      const feed = await loadDodContractsFeed(new Date("2026-12-24T01:40:00.000Z"));
+      expect(feed.ok).toBe(true);
+      expect(feed.items.some((a) => a.sourceKind === "usaspending" && a.articleUrl.startsWith("https://www.usaspending.gov/award/"))).toBe(true);
+      expect(feed.items.some((a) => a.articleId === "4681998")).toBe(true);
+      expect(feed.usaspending).toMatchObject({ available: true, ok: true, count: 2, windowDays: 30, widened: false });
+      expect(feed.samGov).toMatchObject({ available: false, reason: "api_key_missing" });
+      expect(feed.guardNote.ko).toBe("동시간대 확인된 계약 공시 · 원인 단정 아님");
+      expect(feed.guardNote).toEqual(DOD_CONTRACTS_GUARD_NOTE);
+      const status = Object.fromEntries(feed.sources.map((s) => [s.id, s]));
+      expect(status["usaspending-awards"]).toMatchObject({ ok: true, count: 2 });
+      expect(status["war-contracts-rss"]).toMatchObject({ ok: true });
+    } finally {
+      if (prevKey === undefined) delete process.env.SAM_GOV_API_KEY;
+      else process.env.SAM_GOV_API_KEY = prevKey;
+    }
+  });
+
+  it("war.gov RSS가 죽어도 USAspending이 살아 있으면 ok:true와 계약 목록을 준다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input) === USASPENDING_SEARCH_URL) {
+          return new Response(JSON.stringify(USASPENDING_RESULTS), { status: 200 });
+        }
+        return new Response("down", { status: 503 });
+      }),
+    );
+    const feed = await loadDodContractsFeed(new Date("2026-12-24T01:40:00.000Z"));
+    expect(feed.ok).toBe(true);
+    expect(feed.days).toEqual([]);
+    expect(feed.articleStatus).toBe("none");
+    expect(feed.items).toHaveLength(2);
+    expect(feed.items.every((a) => a.sourceKind === "usaspending")).toBe(true);
+    expect(feed.sources.find((s) => s.id === "war-contracts-rss")).toMatchObject({ ok: false, httpStatus: 503 });
   });
 });

@@ -56,6 +56,8 @@ export const RATE_PRESETS = {
   shipMovements: { key: "ship-movements", limit: 60, windowMs: 60_000 },
   /** 5대양 군사 해양활동 — CDN 캐시(5분)가 1차 방어, 이 한도는 남용 방지용 */
   navalActivity: { key: "naval-activity", limit: 40, windowMs: 60_000 },
+  /** 국방부 계약(war.gov + USAspending + SAM.gov 상태) — 서버 캐시(10분)가 1차 방어, 이 한도는 남용 방지용 */
+  dodContracts: { key: "dod-contracts", limit: 30, windowMs: 60_000 },
   worldStats: { key: "world-stats", limit: 60, windowMs: 60_000 },
   /** 사건 파일 쟁점 분해 — 서버 캐시(6시간)가 1차 방어, 이 한도는 남용 방지용 */
   dossierClaims: { key: "dossier-claims", limit: 30, windowMs: 60_000 },
