@@ -18,7 +18,7 @@
  * 뺀 수는 이유별로 `payload.desk`에 남겨 실서버에서 무엇을 걸렀는지 볼 수 있게 한다.
  */
 
-import { dropDomesticNoiseFromPayload } from "@/lib/news/domesticNonSecurityNoise";
+import { dropDomesticNoiseFromPayload, isRelocationNews } from "@/lib/news/domesticNonSecurityNoise";
 import { dropRumorTabloidNoiseFromPayload } from "@/lib/news/rumorTabloidNoise";
 import { dropUnconfirmedTier3FromPayload } from "@/lib/news/breakingGrade";
 import { isEconomySectionItem, isPodcastItem, isRoundupItem, isStatisticsItem } from "@/lib/news/pipeline";
@@ -222,7 +222,8 @@ export function isNotBreakingContent(item: NewsStreamItem): boolean {
     isStatisticsItem(item) ||
     isEconomySectionItem(item) ||
     isRoundupItem(item) ||
-    isLongformNews(item)
+    isLongformNews(item) ||
+    isRelocationNews(item.title)
   );
 }
 

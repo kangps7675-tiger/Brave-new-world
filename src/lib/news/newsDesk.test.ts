@@ -56,6 +56,7 @@ describe("편집 데스크 — 주제 밖 기사", () => {
     "China unveils its largest hard-rock tunnel boring machine",
     "South Korea to move central bank out of Seoul despite protests",
     "Bank of Korea staff vow ‘all-out war’ as government confirms relocation plan",
+    "South Korea’s BOK Relocation Plan Prompts Head-Shaving Protest",
   ];
   it.each(offTopic)("「%s」는 목록에서 빠진다", (title) => {
     const out = runNewsDesk(payload({ verified: [news({ id: "x", title }), KEEP] }));
@@ -244,4 +245,16 @@ it("두 번 돌려도 결과가 같고 수가 두 번 세지지 않는다", () =
   expect(twice.verified).toEqual(once.verified);
   expect(twice.folded).toEqual(once.folded);
   expect(twice.desk).toEqual(once.desk);
+});
+
+it("경제 피드의 한국은행 이전 기사는 목록에는 남고 속보 칸에서는 빠진다(「all-out war」 비유)", () => {
+  const bok = hero({
+    id: "bok",
+    title: "Bank of Korea staff vow ‘all-out war’ as government confirms relocation plan",
+    feedTopic: "economy",
+    source: "Financial Times",
+  });
+  const out = runNewsDesk(payload({ hero: bok, verified: [bok] }));
+  expect(out.hero).toBeNull();
+  expect(out.verified.map((i) => i.id)).toEqual(["bok"]);
 });
