@@ -130,4 +130,16 @@ describe("isFeedItemRelevant economy genre gate", () => {
       isFeedItemRelevant("Australia investment climate improves", undefined, infraFeed),
     ).toBe(false);
   });
+
+  it("18차 점검: 여행 호텔·주류 회사·반려동물 진료비·동네 기름값·낚시성 투자 글은 트레이더 판 잡기사다", () => {
+    expect(isEconomySoftNoise("5 Warm Weather Hotels Where You Can Escape the Cold")).toBe(true);
+    expect(isEconomySoftNoise("Europe’s Booze Makers Can Keep the Good Times Going")).toBe(true);
+    expect(isEconomySoftNoise("China slaps anti-dumping duties on European brandy, spirits makers hit")).toBe(false);
+    expect(isEconomySoftNoise("Pet owners given more information on vet costs as reforms kick in")).toBe(true);
+    expect(isEconomySoftNoise("Gas Price Survey Shows Wide Range Locally - Kicks96news.com")).toBe(true);
+    expect(isEconomySoftNoise("Prediction: A $10,000 Investment in Nvidia Made Now Will Be Worth This Much by the End of 2027")).toBe(true);
+    expect(isEconomySoftNoise("Buy Intel at $57: 3-Tranche Plan From $53 to $75 After a 60% Slide")).toBe(true);
+    expect(isEconomySoftNoise("Nvidia Stock Is Doing Something for Only the 7th Time in History, and It Signals a Big Move in 2027")).toBe(true);
+    expect(isEconomySoftNoise("Hotel stocks slide as oil price jump hits travel demand")).toBe(false);
+  });
 });

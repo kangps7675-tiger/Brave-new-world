@@ -20,7 +20,50 @@ type Rule = {
   to: string;
 };
 
+/** 법안을 뜻하는 bill — 「Until the bill is paid」(청구서)는 걸리지 않는다 */
+const LEGISLATION_BILL_RE =
+  /\b(?:chips?|export|semiconductor|AI|spending|appropriations?|sanctions?|tariff|defen[cs]e|farm|budget|crypto|stablecoin|immigration|tax|energy|special|control|omnibus|infrastructure)\s+bill\b|\bbill\s+(?:passes|passed|would|to (?:ban|curb|restrict|limit|bar))\b/i;
+/** 시세 기사의 drops — 「European Gas Drops」 */
+const MARKET_DROPS_RE =
+  /\b(?:gas|oil|crude|brent|wti|stocks?|shares?|yields?|prices?|bonds?|futures|index|dollar|yen|euro|gold|silver|copper|bitcoin|won|rupee|yuan)\s+drops?\b/i;
+
 const RULES: readonly Rule[] = [
+  {
+    // 법안의 bill은 비용·청구서가 아니다 — 「New US chip bill」「Chip Export Bill」→「칩 수출 비용」(18차 점검)
+    source: LEGISLATION_BILL_RE,
+    from: /(칩|반도체|수출|지출|예산|제재|관세|국방|방위|농업|암호화폐|스테이블코인|이민|세금|세제|에너지|특별|통제|AI|인공지능)\s*(?:비용|청구서|계산서|지폐)/g,
+    to: "$1 법안",
+  },
+  {
+    // 시세 기사의 drops는 하락이다 — 「European Gas Drops as US Rules Out…」→「유럽 가스 투하」(18차 점검)
+    source: MARKET_DROPS_RE,
+    from: /투하/g,
+    to: "하락",
+  },
+  {
+    // 「IMF Clears $1.6 Billion for Ukraine」 — 돈을 내준다는 뜻이다(18차 점검: 「16억 달러 청산」)
+    source: /\bclear(?:s|ed)?\s+(?:about\s+)?(?:US)?\$\s?[\d.,]+/i,
+    from: /청산/g,
+    to: "승인",
+  },
+  {
+    // 공중급유기 — 「China orders Russian Il-78MK-90A tankers」→「유조선」(18차 점검)
+    source: /\b(?:Il-78\w*|KC-\d+\w*|A330\s?MRTT|MRTT|KC-46|tanker (?:aircraft|planes?|jets?)|aerial (?:refuel\w*|tankers?)|refuel(?:ing|ling) (?:aircraft|planes?|tankers?))\b/i,
+    from: /유조선/g,
+    to: "공중급유기",
+  },
+  {
+    // 「heavy price」는 큰 대가다(18차 점검: 「Eisenkot threatened "heavy price"」→「비싼 가격」)
+    source: /\b(?:heavy|high|steep|terrible)\s+price\b/i,
+    from: /비싼\s*가격|높은\s*가격/g,
+    to: "큰 대가",
+  },
+  {
+    // 「mutual settlements」는 결제다(18차 점검: 러시아·인도 「상호 합의 진전」)
+    source: /\b(?:mutual|national[- ]currency|cross-border)\s+settlements?\b/i,
+    from: /상호\s*합의/g,
+    to: "상호 결제",
+  },
   {
     // 바다·배 기사의 mine은 기뢰다. 「hits mine」「hitting mines in Strait of Hormuz」가 「지뢰」로 옮겨졌다(17차 점검)
     source: /^(?=[\s\S]*\bmines?\b)(?=[\s\S]*\b(?:tankers?|ships?|vessels?|strait|hormuz|ports?|seas?|naval|navy|maritime|freighters?|warships?|gulf|shipping)\b)/i,
@@ -403,6 +446,14 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\bpower\s+(cuts?|outages?|restored|supply|supplies|blackouts?)\b/gi, "electricity $1"],
   [/\bwithout\s+power\b/gi, "without electricity"],
   [/\bbring(s|ing)?\s+((?:(?!\bunder\b)[^.;:]){1,80}?)\s+under\s+((?:export|tighter|strict|new)\s+)?controls?\b/gi, "subject$1 $2 to $3controls"],
+  // 18차 점검: 「drones over Russia-annexed Crimea」→「크림 반도를 합병했다」, 「Chip Export Bill」→「칩 수출 비용」,
+  // 「European Gas Drops」→「가스 투하」, 「year on from protests」→「시위 때문에」, 「IMF Clears $1.6 Billion」→「청산」
+  [/\b(Russian?|Chinese|China|Israeli?|Moroccan?|Indian?)-annexed\s+((?:the\s+)?[A-Z][\w-]+(?:\s+[A-Z][\w-]+)?)/g, "$2 (annexed by $1)"],
+  [/\b(chips?|export|semiconductor|AI|spending|appropriations?|sanctions?|tariff|defen[cs]e|farm|budget|crypto|stablecoin|immigration|tax|energy|control)\s+bill\b/gi, "$1 legislation"],
+  [/\b(gas|oil|crude|brent|wti|stocks?|shares?|yields?|prices?|bonds?|futures|gold|silver|copper|dollar|yen|euro)\s+drops\b/gi, "$1 falls"],
+  [/\b(?:a\s+)?year\s+on\s+from\b/gi, "one year after"],
+  [/\bclears\s+(?=(?:about\s+)?(?:US)?\$\s?[\d.,]+)/gi, "approves "],
+  [/\b(?:mutual|national[- ]currency)\s+settlements\b/gi, "mutual payments"],
 ];
 
 export function prepareEnglishForKoreanMt(source: string): string {
@@ -455,6 +506,11 @@ const SRC_RESTRICT_RE =
 const SRC_PERMIT_RE = /\b(?:allow\w*|permit\w*|approv\w*|lets?|authori[sz]\w*|clears?|cleared|green[\s-]?light\w*|grants?|granted|lifts?|lifted|eases?|eased|relax\w*|exempt\w*|waive\w*)\b/i;
 const KO_PERMIT_RE = /허용|허가|승인|풀어|풀었|해제|완화/;
 
+/** 공급을 위협·차단·교란하는 원문 — 「Vessel Attacks Endangers Supplies」 */
+const SRC_SUPPLY_THREAT_RE =
+  /\b(?:endanger\w*|threat\w*|disrupt\w*|imperil\w*|jeopardi[sz]\w*|squeez\w*|chok\w*|cut(?:s|ting)?|hit(?:s|ting)?|halt\w*|block\w*)\b[^.]{0,30}\bsuppl(?:y|ies)\b|\bsuppl(?:y|ies)\s+(?:risks?|fears?|threats?|disruptions?|shock|crunch|squeeze|outage)\b/i;
+const SRC_SUPPLY_UP_RE = /\b(?:supply|supplies|output|production)\s+(?:surge|jump|rise|rises|glut|increase|boost)\w*\b|\b(?:boost|raise|increase|lift)\w*\s+(?:supply|supplies|output|production)\b/i;
+
 /** 같은 6자 이상 한글 구절이 두 번 나오는 꼴 — 「석유 공급 급증으로 석유 공급 급증」처럼 번역기가 말을 되풀이했다 */
 function hasRepeatedPhrase(ko: string): boolean {
   const compact = ko.replace(/[\s"'“”‘’(),.·…:;!?-]+/g, "");
@@ -475,6 +531,12 @@ export function isMeaningFlip(source: string, translated: string): boolean {
   if (SRC_RESTRICT_RE.test(src) && !SRC_PERMIT_RE.test(src) && KO_PERMIT_RE.test(ko)) return true;
   // 제목 길이(70자 이하)에서만 본다 — 긴 본문은 같은 이름·기관을 되풀이해 쓰는 게 자연스럽다
   if (ko.length <= 70 && hasRepeatedPhrase(ko)) return true;
+  // 18차 점검: 「Russia-annexed Crimea」(병합된 크림) → 「크림 반도를 합병했다」 — 원문에는 누가 병합했다는 동사가 없다
+  if (/\w-annexed\b/i.test(src) && !/(?<![-\w])annex(?:es|ed|ing)\b/i.test(src) && /(?:합병|병합)(?:했|하였|한다|하다|해)/.test(ko)) return true;
+  // 「attacks endanger supplies」(공급 위협)가 「석유 공급 급증」으로 — 원문이 공급을 위협·차단하는데 번역은 공급이 늘었다
+  if (SRC_SUPPLY_THREAT_RE.test(src) && !SRC_SUPPLY_UP_RE.test(src) && /공급\s*(?:급증|증가|확대|늘)/.test(ko)) return true;
+  // 법안(bill)이 「비용·청구서」로 남은 꼴(사후 교정이 못 고친 낱말)
+  if (LEGISLATION_BILL_RE.test(src) && /(?:비용|청구서)/.test(ko) && !/법안|법률|입법/.test(ko)) return true;
   const down = SRC_DOWN_RE.test(src);
   const up = SRC_UP_RE.test(src);
   if (down && !up && KO_UP_RE.test(ko) && !KO_DOWN_RE.test(ko)) return true;

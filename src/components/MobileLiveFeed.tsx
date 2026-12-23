@@ -1,5 +1,6 @@
 "use client";
 
+import { withTranslationHeldMark } from "@/lib/newfeedsI18n";
 import { useEffect, useMemo, useState } from "react";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { deskCategory, type DeskCategory } from "@/components/globe/LiveFlashDesk";
@@ -174,7 +175,7 @@ export function MobileLiveFeed({ lang, items, shipIds, newsPool, newsRefs }: Pro
                 {traderTriggerStateLabel(t.state, en ? "en" : "ko")}
               </span>
               <span className="min-w-0 flex-1 truncate text-micro text-slate-100">
-                {t.item.titleKo?.trim() || t.item.title}
+                {t.item.titleKo?.trim() || withTranslationHeldMark(t.item.title, en ? "en" : "ko", t.item.translationHeld)}
               </span>
             </button>
           ))}

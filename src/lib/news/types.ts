@@ -34,6 +34,8 @@ export type NewsStreamItem = {
   title: string;
   /** 한국어 번역 제목 — KO UI에서 우선 */
   titleKo?: string;
+  /** 무료 번역이 뜻을 뒤집어 버린 글 — 한국어 판은 원문 제목 옆에 「번역 보류」를 달고 다시 번역하지 않는다(`newsDesk.ts`) */
+  translationHeld?: boolean;
   /** 편집 데스크가 같은 사건으로 접은 다른 매체 이름(`newsDesk.ts`의 `foldSameEvent`) */
   alsoBy?: string[];
   link: string;

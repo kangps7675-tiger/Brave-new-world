@@ -89,7 +89,7 @@ import {
 } from "@/lib/news/breakingFeedMotion";
 import { isMostlyKorean } from "@/lib/koreanTranslate";
 import { sameNewsStreamPayload } from "@/lib/pollingDedupe";
-import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
+import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withTranslationHeldMark, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
 import {
   localizedDisplayText,
   useLocalizedTextMap,
@@ -578,11 +578,13 @@ export function NewsStreamProvider({
       bodyKo?: string | null;
       category?: string | null;
       source?: string | null;
+      translationHeld?: boolean;
     }) => {
       payloadIds.add(item.id);
-      // titleKo가 한국어면 클라 번역 스킵 — KO 필드가 1차. 영문이 남아 있으면 다시 번역한다
+      // titleKo가 한국어면 클라 번역 스킵 — KO 필드가 1차. 영문이 남아 있으면 다시 번역한다.
+      // 편집 데스크가 뜻이 뒤집혀 버린 제목(translationHeld)은 다시 번역하지 않는다 — 같은 오역이 다시 뜬다
       const koTitle = item.titleKo?.trim();
-      if (!koTitle || !isMostlyKorean(koTitle)) {
+      if (!item.translationHeld && (!koTitle || !isMostlyKorean(koTitle))) {
         entries.push({
           key: `t:${item.id}`,
           text: koTitle || newsTitleBase(item, "ko"),
@@ -616,6 +618,7 @@ export function NewsStreamProvider({
       source?: string | null;
       trustTier?: number | null;
       heroStatus?: string | null;
+      translationHeld?: boolean;
     }) => {
       const markOpts = {
         trustTier: item.trustTier,
@@ -630,6 +633,7 @@ export function NewsStreamProvider({
         return withUnverifiedTitleMark(koTitle, "ko", markOpts);
       }
       const base = koTitle || newsTitleBase(item, "ko");
+      if (item.translationHeld) return withUnverifiedTitleMark(withTranslationHeldMark(base, "ko", true), "ko", markOpts);
       const translated = localizedDisplayText(localizedMap, `t:${item.id}`, base);
       return withUnverifiedTitleMark(translated, "ko", markOpts);
     },

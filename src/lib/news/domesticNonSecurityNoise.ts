@@ -238,6 +238,19 @@ const CORPORATE_ACTION_RE =
 const HISTORY_RE =
   /:\s*archives?\s*$|\b(?:archives? (?:show|reveal)s?|declassified (?:documents?|files?|papers?) (?:show|reveal)s?|on this day)\b|외교문서\s?공개/i;
 
+/**
+ * 낱말 풀이 기사 — 「Meaning of 'aazm', the Arabic word behind UAE's Year of Resilience」(The National 문화면, 18차 점검).
+ * 요약에 「미국-이란 전쟁」이 붙어 군사 낱말 검사보다 먼저 본다.
+ */
+const WORD_EXPLAINER_RE =
+  /^\s*(?:the\s+)?meaning of\b|\b(?:arabic|hebrew|persian|farsi|chinese|japanese|korean|russian|ukrainian|turkish) (?:word|phrase|term) (?:behind|for|that)\b|^\s*what does\b[^?]{0,60}\bmean\b/i;
+/**
+ * 수십 년 전 사건에 대한 사과·배상 — 「Brazil finally says sorry to 9 Chinese citizens jailed and tortured in 1964 coup」(18차 점검).
+ * 1990년 이전 해만 본다. 최근 사건 사과(어제 공습 사과)는 걸리지 않는다.
+ */
+const HISTORIC_APOLOGY_RE =
+  /\b(?:apologi[sz]\w*|says sorry|said sorry|formal apology)\b[^.]{0,100}\b(?:1[89]\d\d)\b(?<!\b199\d\b)|\b(?:19[0-8]\d|18\d\d)\b[^.]{0,60}\b(?:apologi[sz]\w*|says sorry)\b/i;
+
 /** 중앙은행·규제기관의 제도 안내문 — 약한 갈래(러시아 중앙은행 「Условия предоставления кредитов…」) */
 const NOTICE_TITLE_RE =
   /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|решения банка россии в отношении|обеспечение по операциям|инсайдерская информация|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
@@ -318,7 +331,7 @@ const PETTY_CRIME_RE =
 
 /** 재판·범죄 — 개인이 법정에 선 꼴. 국가 간 소송(강제징용 배상 등)은 여기서 걸러지지 않는다 */
 const COURT_PERSON_RE =
-  /\b(?:extradit\w*|indicted|arraign\w*|sentenced|sentencing|convicted|acquitted|plea deal|pleaded|pleads|manslaughter|sexual (?:offense|offence|assault|abuse)|rape|molest\w*|embezzle\w*|smuggl\w*|drug (?:bust|trafficking|ring)|money laundering|murder trial|deported|deportation)\b|송환|기소|선고|유죄|무죄|징역|실형|구속|성범죄|성폭행|마약|밀수|횡령|음주운전/;
+  /\b(?:extradit\w*|indicted|arraign\w*|sentenced|sentencing|convicted|acquitted|plea deal|pleaded|pleads|manslaughter|sexual (?:offense|offence|assault|abuse|harassment)|indecent (?:acts?|assault)|rape|molest\w*|embezzle\w*|smuggl\w*|drug (?:bust|trafficking|ring)|money laundering|murder trial|deported|deportation)\b|송환|기소|선고|유죄|무죄|징역|실형|구속|성범죄|성폭행|추행|음란\s?행위|성희롱|마약|밀수|횡령|음주운전/;
 const COURT_ORGAN_RE = /\b(?:court|judge|trial|prosecutors?|police|magistrate)\b|법원|검찰|재판|경찰/;
 const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|혐의|용의자|피의자|피고인/;
 
@@ -326,7 +339,7 @@ const BUS_VIOLENCE_RE =
   /\b(?:bus(?:es|ses)?|egged|bus drivers?)\b[^.]{0,60}\b(?:assault\w*|attack\w*|violence|beat(?:en)?)\b|\b(?:assault\w*|attack\w*)\b[^.]{0,30}\b(?:bus )?drivers?\b/i;
 const BUS_TERROR_RE = /\b(?:terror\w*|ramming|stabbing|shooting|gunman|militants?|hamas|nationalist)\b/i;
 const HEBREW_LOCAL_CRIME_RE =
-  /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה|התעללות)|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)|הונאת ארנונה|ארנונה|גננת|גן ילדים|אשפוז פסיכיאטרי|מבנה חדש (?:ל|ב)|בית החולים|בתי החולים/;
+  /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה|התעללות|מעשים מגונים|מעשה מגונה|ביצוע מעשים מגונים|עבירות מין|הטרדה מינית|אינוס)|מעשים מגונים|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)|הונאת ארנונה|ארנונה|גננת|גן ילדים|אשפוז פסיכיאטרי|מבנה חדש (?:ל|ב)|בית החולים|בתי החולים/;
 /** 히브리어 총격 체포 — 「חמישה נעצרו בחשד למעורבות בירי במזרח ירושלים」(17차 점검). 사상자·테러 낱말이 없으면 지역 사건이다 */
 const HEBREW_SHOOTING_ARREST_RE = /נעצר(?:ו|ה)? בחשד למעורבות בירי|נעצרו? .{0,40}בעקבות דיווח על ירי/;
 const HEBREW_TERROR_CORE_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|נפצע|הרוג|נהרג|צה"ל|לחימה/;
@@ -470,6 +483,9 @@ export function classifyDomesticNonSecurityNoise(
   if (isNonStrategicCivilConstruction(t)) return "market";
   // 버스 기사 폭행 — 「Egged halts busses in Haifa's Bat Galim after teens assault driver」(14차 점검). 테러 낱말이 있으면 남긴다
   if (BUS_VIOLENCE_RE.test(t) && !BUS_TERROR_RE.test(t)) return "court";
+  // 낱말 풀이·옛 사건 사과 — 요약에 「전쟁」「쿠데타」가 붙어도 지금 일어난 안보 사건이 아니다(18차 점검)
+  if (WORD_EXPLAINER_RE.test(t)) return "lifestyle";
+  if (HISTORIC_APOLOGY_RE.test(t)) return "history";
   // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
   if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
   // 전력망·민간 투자 정책 — 「Deploys」(배치·도입)가 붙어도 산업 기사다. 공격·정전 같은 낱말이 있을 때만 남긴다

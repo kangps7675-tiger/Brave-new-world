@@ -5,7 +5,7 @@ import type { AppDb } from "@/db/client";
 import { configuredProviders, translateWithProviders } from "@/lib/translateProviders";
 import type { TranslateProvider } from "@/lib/translateProviders";
 import { readLlmCache, writeLlmCache } from "@/lib/llm/llmResultCache";
-import { fixKoreanTranslation, isKnownMistranslation } from "@/lib/news/translationKoPostEdit";
+import { fixKoreanTranslation, isKnownMistranslation, isMeaningFlip } from "@/lib/news/translationKoPostEdit";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 
 /**
@@ -141,6 +141,12 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
     }
     guardStats.translated += 1;
     const polished = { ...result, text: polish(result.text) };
+    // 다시 번역해도 뜻이 뒤집히면(부정이 빠짐·오르내림이 거꾸로) 내주지도 남기지도 않는다 — 부르는 쪽이 원문을 둔다.
+    // 화면 번역(클라이언트 재번역)이 편집 데스크가 버린 오역을 다시 띄우던 길을 막는다(18차 점검)
+    if (opts.target === "ko" && isMeaningFlip(text, polished.text)) {
+      guardStats.providerFailed += 1;
+      return null;
+    }
     // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.
     if (result.provider !== "gtx") await writeSharedTranslation(opts.target, text, polished.text);
     return polished;

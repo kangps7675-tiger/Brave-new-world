@@ -1,4 +1,5 @@
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
+import { isMeaningFlip } from "@/lib/news/translationKoPostEdit";
 
 /**
  * 지난 사본의 번역을 이어 쓴다 — 같은 글(주소와 제목이 같음)은 새 빌드에서 번역기를 다시 부르지 않는다.
@@ -23,6 +24,8 @@ function collect(payload: NewsStreamPayload | null | undefined, into: Map<string
   ];
   for (const item of all) {
     if (!item.link || !item.titleKo || !HANGUL_RE.test(item.titleKo)) continue;
+    // 뜻이 뒤집힌 번역은 이어 쓰지 않는다 — 18차 점검: 「석유 공급 급증」이 사본에서 사본으로 계속 넘어갔다
+    if (isMeaningFlip(item.title, item.titleKo)) continue;
     if (into.has(item.link)) continue;
     into.set(item.link, {
       title: item.title,
