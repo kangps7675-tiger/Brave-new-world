@@ -80,3 +80,38 @@ export function filterFirmsToTheaters<T extends { lat: number; lng: number }>(
 export function firmsFireDedupeKey(fire: { lat: number; lng: number; acqDate?: string | null; acqTime?: string | null }): string {
   return `${fire.lat.toFixed(3)}|${fire.lng.toFixed(3)}|${fire.acqDate ?? ""}|${fire.acqTime ?? ""}`;
 }
+
+/**
+ * 전장마다 새 관측부터 줄 세운 묶음에서 한 개씩 돌아가며 뽑아 max까지 채운다.
+ * 900개를 관측 시각순으로 한꺼번에 자르면 불이 많은 전장(우크라이나·중동)이 상한을 다 먹고
+ * 대만·한반도 열점이 잘렸다(2026-12-23 4차 점검). 돌아가며 뽑으면 적은 전장은 다 들어가고
+ * 남는 몫은 많은 전장이 나눠 쓴다. 제외 구역과 상자 겹침 중복은 뽑을 때 건너뛴다.
+ */
+export function allocateFirmsByTheater<T extends { lat: number; lng: number; acqDate?: string | null; acqTime?: string | null }>(
+  groups: readonly (readonly T[])[],
+  max: number,
+): { kept: T[]; truncated: boolean } {
+  const seen = new Set<string>();
+  const cursors = groups.map(() => 0);
+  const kept: T[] = [];
+  let progressed = true;
+  while (kept.length < max && progressed) {
+    progressed = false;
+    for (let g = 0; g < groups.length && kept.length < max; g += 1) {
+      const rows = groups[g]!;
+      while (cursors[g]! < rows.length) {
+        const row = rows[cursors[g]!]!;
+        cursors[g]! += 1;
+        if (isFirmsTheaterExcluded(row.lat, row.lng)) continue;
+        const key = firmsFireDedupeKey(row);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        kept.push(row);
+        progressed = true;
+        break;
+      }
+    }
+  }
+  const truncated = groups.some((rows, g) => cursors[g]! < rows.length);
+  return { kept, truncated };
+}

@@ -99,7 +99,7 @@ describe("UKMTO 사건 248 좌표", () => {
 describe("선명 칸 정리 (2026-12-23)", () => {
   it("선종 약자·문장 부호는 이름이 아니다", async () => {
     const { cleanUkmtoVesselName } = await import("@/lib/ukmtoClean");
-    for (const raw of ["tkr", "Cargo", ".", " - ", "MV", "M/T", "unknown", "N/A", "Bulk Carrier", "tkr."]) {
+    for (const raw of ["tkr", "Cargo", ".", " - ", "MV", "M/T", "unknown", "N/A", "Bulk Carrier", "tkr.", "vsl", "LNG TKR", "LPG tanker", "crude tanker", "general cargo"]) {
       expect(cleanUkmtoVesselName(raw)).toBe(null);
     }
   });

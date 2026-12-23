@@ -1,8 +1,8 @@
-import { and, desc, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import type { FirmsFire } from "@/data/geoTypes";
 import { getDb } from "@/db";
 import { firmsFires, gdeltPoints, telegramAlerts } from "@/db/schema";
-import { firmsFireDedupeKey, isFirmsTheaterExcluded } from "@/lib/firmsTheaters";
+import { allocateFirmsByTheater, FIRMS_THEATER_BBOXES } from "@/lib/firmsTheaters";
 import type { TelegramAlert, TelegramAlertRegion } from "@/lib/telegramAlerts";
 
 export type D1FirmsSnapshot = {
@@ -24,42 +24,37 @@ export async function readFirmsFromD1(options: {
 }): Promise<D1FirmsSnapshot | null> {
   try {
     const db = await getDb();
-    const rows = await db
-      .select()
-      .from(firmsFires)
-      .where(
-        and(
-          gte(firmsFires.lat, options.south),
-          lte(firmsFires.lat, options.north),
-          gte(firmsFires.lng, options.west),
-          lte(firmsFires.lng, options.east),
-        ),
-      )
-      // 상한에서 잘릴 때 관측이 새로운 점부터 남긴다. 예전엔 적재 시각순이라 한 번 크게 적재된 묶음이
-      // 900개를 채우고, 더 새 관측이 잘려 나갔다(2026-12-20 점검).
-      .orderBy(desc(firmsFires.acqDate), desc(firmsFires.acqTime), desc(firmsFires.frp))
-      // 제외 구역과 상자 겹침 중복을 거른 뒤에도 max를 채우도록 넉넉히 읽는다. 예전엔 max만 읽고 걸러,
-      // 겹친 줄과 제외 줄이 상한 900을 먹고 실제 내보내는 점이 그보다 적었다(2026-12-23 4차 점검).
-      .limit(options.max * 2);
-
-    // 전장 상자 안의 내륙 제외 구역(에티오피아 고원 등) — 수집기가 거르기 전 쌓인 줄도 내보내지 않는다
-    const seen = new Set<string>();
-    const kept: typeof rows = [];
-    for (const row of rows) {
-      if (isFirmsTheaterExcluded(row.lat, row.lng)) continue;
-      const key = firmsFireDedupeKey(row);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      kept.push(row);
-      if (kept.length >= options.max) break;
-    }
+    const inBox = and(
+      gte(firmsFires.lat, options.south),
+      lte(firmsFires.lat, options.north),
+      gte(firmsFires.lng, options.west),
+      lte(firmsFires.lng, options.east),
+    );
+    const theaterIds = FIRMS_THEATER_BBOXES.map((box) => box.id);
+    // 전장마다 따로 새 관측부터 읽고 돌아가며 뽑는다. 한꺼번에 관측 시각순으로 자르면 불이 많은
+    // 전장이 상한을 다 먹었다(2026-12-23 4차 점검). 겹침·제외 구역을 건너뛰어도 차도록 max만큼 읽는다.
+    const readGroup = (where: ReturnType<typeof and>) =>
+      db
+        .select()
+        .from(firmsFires)
+        .where(and(inBox, where))
+        .orderBy(desc(firmsFires.acqDate), desc(firmsFires.acqTime), desc(firmsFires.frp))
+        .limit(options.max);
+    const groups = await Promise.all([
+      ...theaterIds.map((id) => readGroup(eq(firmsFires.theater, id))),
+      readGroup(or(isNull(firmsFires.theater), notInArray(firmsFires.theater, theaterIds))),
+    ]);
+    const { kept, truncated } = allocateFirmsByTheater(groups, options.max);
     if (kept.length === 0) return null;
+    kept.sort((a, b) =>
+      `${b.acqDate ?? ""}${b.acqTime ?? ""}`.localeCompare(`${a.acqDate ?? ""}${a.acqTime ?? ""}`),
+    );
 
     return {
       source: "d1",
       receivedAt: new Date().toISOString(),
       count: kept.length,
-      truncated: kept.length >= options.max,
+      truncated,
       fires: kept.map((row) => ({
         id: row.id,
         lat: row.lat,

@@ -45,3 +45,24 @@ describe("2026-12-23 4차 점검 제외 구역", () => {
     );
   });
 });
+
+describe("전장별로 돌아가며 상한 채우기 (2026-12-23)", () => {
+  const pt = (lat: number, lng: number, t: string) => ({ lat, lng, acqDate: "2026-12-22", acqTime: t });
+  it("불이 많은 전장이 상한을 다 먹지 않는다", async () => {
+    const { allocateFirmsByTheater } = await import("@/lib/firmsTheaters");
+    const ukraine = Array.from({ length: 50 }, (_, i) => pt(48 + i * 0.01, 35, String(1000 + i)));
+    const taiwan = [pt(23.5, 119.5, "0900"), pt(23.6, 119.6, "0800")];
+    const { kept, truncated } = allocateFirmsByTheater([ukraine, taiwan], 10);
+    expect(kept).toHaveLength(10);
+    expect(kept.filter((p) => p.lng > 100)).toHaveLength(2);
+    expect(truncated).toBe(true);
+  });
+  it("제외 구역과 겹친 같은 점은 건너뛰고, 다 들어가면 truncated가 아니다", async () => {
+    const { allocateFirmsByTheater } = await import("@/lib/firmsTheaters");
+    const me = [pt(25, 35, "1000"), pt(24.7, 46.7, "1001")]; // 두 번째는 리야드
+    const redSea = [pt(25, 35, "1000"), pt(15, 42, "1002")];
+    const { kept, truncated } = allocateFirmsByTheater([me, redSea], 100);
+    expect(kept).toHaveLength(2);
+    expect(truncated).toBe(false);
+  });
+});
