@@ -110,6 +110,7 @@ import { useGevLiveTrack } from "@/hooks/useGevLiveTrack";
 import { GevTrackHud } from "@/components/globe/GevTrackHud";
 
 import { useGpsJamLayer } from "@/hooks/useGpsJamLayer";
+import { useSpaceWeatherContext } from "@/hooks/useSpaceWeather";
 import { buildDailyTourScenes } from "@/lib/dailyTour";
 import { emitBreakingDispatchSound, emitParchmentCloseSound } from "@/components/SoundEffectsBridge";
 import { entryOrbitCamera } from "@/lib/entryOverview";
@@ -4179,6 +4180,8 @@ export function GlobeDashboard({
     view: layerViewState,
     radiusDeg: VIEWPORT_RADIUS_BY_TIER[globeLod.tier] + 8,
   });
+  /** NOAA SWPC Kp · G 등급 — GPS 재밍을 지자기 폭풍 오탐과 구분하는 문구 */
+  const gpsJamSpaceWeather = useSpaceWeatherContext(showGpsInterference);
 
   /** GPS 재밍 급증 권역 카드 — 누르면 그 권역으로 날아간다 */
   const onGpsJamSurgeFly = useCallback(
@@ -7497,6 +7500,7 @@ export function GlobeDashboard({
     hubHighlightIsos,
     activeHubId,
     gpsJamDate,
+    gpsJamSpaceWeather,
     handlePolygonClick,
     isCompactUi,
     setHoveredPolygon,
@@ -8811,6 +8815,7 @@ export function GlobeDashboard({
           hoveredPath={hoveredPath}
           labelLanguage={labelLanguage}
           gpsJamDate={gpsJamDate}
+          gpsJamSpaceWeather={gpsJamSpaceWeather}
           ukmtoIncidents={ukmtoIncidents}
           navareaFeatures={navareaFeatures}
           displayMilitaryExercises={displayMilitaryExercises}
@@ -8929,6 +8934,7 @@ export function GlobeDashboard({
         gpsJamStatus={gpsJamStatus}
         gpsJamCellCount={gpsJamPolygons.length}
         gpsJamDate={gpsJamDate}
+        gpsJamSpaceWeather={gpsJamSpaceWeather}
         showUsDfcSupplyChain={showUsDfcSupplyChain}
         showBriTradeConnectivity={showBriTradeConnectivity}
         usDfcSupplyPaths={usDfcSupplyPaths}
@@ -9618,6 +9624,7 @@ export function GlobeDashboard({
               status={gpsJamStatus}
               mode={gpsJamMode}
               date={gpsJamDate}
+              spaceWeather={gpsJamSpaceWeather}
               surgeZones={gpsJamSurgeZones}
               realtime={gpsJamRealtime}
               onFlyTo={onGpsJamSurgeFly}

@@ -12,6 +12,10 @@ import {
 } from "@/lib/gpsJamRealtime";
 import { zc } from "@/lib/uiStack";
 import { BaselineChip } from "@/components/globe/BaselineChip";
+import {
+  formatKpObservedUtc,
+  type GpsJamContext,
+} from "@/lib/spaceWeather";
 
 /**
  * GPS 재밍 레이어가 켜졌을 때 지도에 뜨는 작은 급증 권역 카드.
@@ -59,6 +63,8 @@ export type GpsJamDeltaCardProps = {
   date: string | null;
   surgeZones: readonly SurgeZone[];
   realtime: GpsJamRealtimeInfo | null;
+  /** NOAA SWPC Kp · G 등급 — 지자기 폭풍 오탐 판별 문구 */
+  spaceWeather?: GpsJamContext | null;
   onFlyTo: (lat: number, lng: number) => void;
   /** true면 왼쪽 도크 기둥 안에 놓인다 — 스스로 fixed 되지 않는다 */
   stacked?: boolean;
@@ -71,6 +77,7 @@ export function GpsJamDeltaCard({
   date,
   surgeZones,
   realtime,
+  spaceWeather = null,
   onFlyTo,
   stacked = false,
 }: GpsJamDeltaCardProps) {
@@ -92,6 +99,7 @@ export function GpsJamDeltaCard({
   };
 
   const observed = formatUtcTime(realtime?.observedAt);
+  const kpObservedUtc = formatKpObservedUtc(spaceWeather?.observedAt);
   const csvOnly = mode !== "realtime+csv";
   const hasSurge = status === "ok" && surgeZones.length > 0;
 
@@ -130,6 +138,39 @@ export function GpsJamDeltaCard({
 
       {collapsed ? null : (
         <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2 pt-1.5">
+          {spaceWeather ? (
+            <div
+              data-gps-jam-space-weather={spaceWeather.kind}
+              className={`mb-1.5 flex flex-col gap-0.5 border-b ${DESK_HAIRLINE} pb-1.5`}
+            >
+              <div className="flex items-center gap-1.5">
+                <span
+                  data-gps-jam-kp-badge
+                  className={`${DESK_NUM} shrink-0 rounded-[2px] border px-1 py-0.5 text-micro font-semibold leading-none ${
+                    spaceWeather.kind === "storm"
+                      ? "border-cv-danger/45 bg-cv-danger/15 text-cv-danger"
+                      : spaceWeather.kind === "active" || spaceWeather.kind === "unsettled"
+                        ? "border-cv-warn/45 bg-cv-warn/15 text-cv-warn"
+                        : "border-cv-termLine/70 bg-cv-termPanel/60 text-cv-termMuted"
+                  }`}
+                >
+                  {en ? spaceWeather.badgeEn : spaceWeather.badgeKo}
+                </span>
+                {kpObservedUtc ? (
+                  <span className={`${DESK_NUM} shrink-0 text-micro text-cv-termMuted`}>
+                    {kpObservedUtc}
+                    {spaceWeather.stale ? (en ? " · stale" : " · 지연") : ""}
+                  </span>
+                ) : null}
+              </div>
+              <p
+                data-gps-jam-space-weather-warning
+                className="text-micro leading-snug text-cv-termMuted"
+              >
+                {en ? spaceWeather.warningEn : spaceWeather.warningKo}
+              </p>
+            </div>
+          ) : null}
           {status === "loading" ? (
             <p className="text-micro leading-snug text-cv-termMuted">
               {en

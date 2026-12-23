@@ -342,8 +342,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Territorial / diplomatic dispute and tension outlines.",
   },
   "gps-interference": {
-    ko: "항공기 GNSS(위성항법) 이상 비율로 추정한 GPS 간섭 구역입니다. 재머 위치가 아닙니다.",
-    en: "Estimated GPS interference from aircraft GNSS anomalies — not jammer locations.",
+    ko: "항공기 GNSS(위성항법) 이상 비율로 추정한 GPS 간섭 구역입니다. 재머 위치가 아닙니다. 지자기 폭풍(Kp 5 이상) 때는 자연 요인으로도 이상 보고가 늘 수 있습니다.",
+    en: "Estimated GPS interference from aircraft GNSS anomalies — not jammer locations. Geomagnetic storms (Kp 5 or higher) can also raise anomaly reports.",
   },
   "recon-satellites": {
     ko: "정찰 계열로 분류된 위성의 이론상 가시권입니다. 실제 촬영 활동이 아닙니다.",

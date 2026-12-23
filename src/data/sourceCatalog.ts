@@ -473,7 +473,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     attribution:
       "GPS interference: GPSJam.org (John Wiseman) · 항공기 실시간 항적(ADS-B) NIC/NACp",
     notes:
-      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Realtime sample: 항공기 실시간 항적(ADS-B) + 250NM circles at the top 4 yesterday hotspots, NIC<=4 or NACp<=5, H3 res-2, min 5 aircraft, surge = +20pp vs yesterday. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
+      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Realtime sample: 항공기 실시간 항적(ADS-B) + 250NM circles at the top 4 yesterday hotspots, NIC<=4 or NACp<=5, H3 res-2, min 5 aircraft, surge = +20pp vs yesterday. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired. Geomagnetic context (NOAA SWPC planetary K-index / G-scale) is shown with the layer to flag natural-cause overlap; it never attributes a GNSS anomaly to a cause.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",
@@ -689,6 +689,21 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     dataLicense: "public-domain",
     commercialUse: "allowed",
     commercialNote: "NOAA SWPC — 미 정부 저작물, 퍼블릭 도메인.",
+  },
+  {
+    layerId: "noaa-swpc-kp",
+    source: "NOAA SWPC 행성 K 지수 (3시간)",
+    url: "/api/space-weather",
+    cadence: "3 hours (planetary K-index) · 15 min cache (CDN 10 min)",
+    attribution: "Space weather: NOAA SWPC",
+    notes:
+      "NOAA planetary K-index (3-hour) and G-scale (G0–G5) for the GPS jamming layer's natural-cause guard. Flags overlap with geomagnetic storms (Kp >= 5) only; never attributes a GNSS anomaly to a cause.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "NOAA SWPC — 미 정부 저작물, 퍼블릭 도메인. 출처 표기 권장, NOAA 보증처럼 보이게 쓰지 말 것.",
   },
   {
     layerId: "adsb-emergency",
