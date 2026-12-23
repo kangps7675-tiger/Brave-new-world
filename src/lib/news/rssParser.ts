@@ -245,6 +245,11 @@ function feedItemSource(block: string): { name?: string; url?: string } {
 const GENERIC_TAIL_RE =
   /^(?:report|reports|analysis|opinion|op-?ed|editorial|commentary|live|live updates?|updates?|explainer|video|watch|photos?|exclusive|breaking|sources?|official|podcast|interview|review|first publication|פרסום ראשון|בלעדי|דיווח|تقرير|عاجل)$/i;
 
+/** 출처 칸에 들어가면 안 되는 일반 낱말인가(report·analysis·live 등) — 편집 데스크(`newsDesk.ts`)도 쓴다 */
+export function isGenericOutletWord(raw: string | null | undefined): boolean {
+  return GENERIC_TAIL_RE.test((raw ?? "").trim());
+}
+
 export function looksLikeOutletName(rawTail: string): boolean {
   const tail = rawTail.trim();
   if (!tail || tail.length > 60) return false;
