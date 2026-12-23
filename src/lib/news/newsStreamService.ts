@@ -14,7 +14,8 @@ import {
 } from "@/lib/news/d1NewsSnapshots";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamPayload, NewsTheater } from "@/lib/news/types";
-import { usesDefaultNewsBuild } from "@/lib/news/feedCatalog";
+import { isEconomyNewsMode, usesDefaultNewsBuild } from "@/lib/news/feedCatalog";
+import { mergeEconomyHandoff } from "@/lib/news/boardHandoff";
 import type { ViewPackageId } from "@/lib/viewPackages";
 import { keepAliveAfterResponse } from "@/lib/server/afterResponse";
 import { recordNewsVerdicts } from "@/lib/verdictAccuracyStore";
@@ -233,11 +234,27 @@ export function buildAndCacheNewsStream(options: {
   return keepAliveAfterResponse(task);
 }
 
+async function defaultBoardHandoff(lang: LabelLanguage) {
+  const key = newsCacheKey(undefined, lang);
+  const fromMemory = readNewsMemoryCache(key)?.handoff?.economy;
+  if (fromMemory) return fromMemory;
+  try {
+    const snap = await readNewsStreamFromD1(key);
+    return snap?.payload.handoff?.economy;
+  } catch {
+    return undefined;
+  }
+}
+
 async function buildAndCacheOnce(
   key: string,
   options: { packages?: ViewPackageId[]; lang: LabelLanguage },
 ): Promise<NewsStreamPayload> {
-  const base = await buildNewsStream({ packages: options.packages });
+  const built = await buildNewsStream({ packages: options.packages });
+  // 트레이더 판은 같은 언어 기본 판이 넘긴 경제 기사를 받아 섞는다(`boardHandoff.ts`) — 메모리, 없으면 D1 사본
+  const base = isEconomyNewsMode(options.packages ?? [])
+    ? mergeEconomyHandoff(built, await defaultBoardHandoff(options.lang))
+    : built;
   // 사건 배지 판정 스냅샷 기록·사후 채점 — 응답을 막지 않는 best-effort.
   // 저장소가 실패를 삼키고, D1이 없으면 조용히 ok:false로 돌아간다. 번역 전 원문 제목이라야
   // 배지 계산(pipeline.ts)과 같은 newsClusterKey가 나온다.

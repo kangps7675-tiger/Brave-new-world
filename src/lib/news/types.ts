@@ -112,6 +112,11 @@ export type NewsStreamPayload = {
   pending?: boolean;
   /** 편집 데스크가 같은 사건으로 접어 목록에서 뺀 기사 — 속보 판정의 교차확인 풀에만 쓴다 */
   folded?: NewsStreamItem[];
+  /**
+   * 다른 판으로 넘길 기사 — 안보 판에서 경제 갈래로 빠졌지만 트레이더 판 섹터에 맞는 글(`boardHandoff.ts`).
+   * 사본에만 싣고 응답에서는 뺀다.
+   */
+  handoff?: { economy?: NewsStreamItem[] };
   /** 편집 데스크(`newsDesk.ts`)가 나가기 직전에 뺀·고친 수, 이유별 */
   /** 번역 결과 집계 — 이 인스턴스가 뜬 뒤 캐시·번역·하루 상한·공급자 실패 수와 오늘 쓴 글자 수(`translateGuardStats`) */
   translation?: {
