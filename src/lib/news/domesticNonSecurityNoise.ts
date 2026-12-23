@@ -33,6 +33,7 @@
  */
 import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
 import { isNonStrategicCivilConstruction, isStrategicConstruction } from "@/lib/news/strategicConstruction";
+import { isMajorCompanyNews } from "@/lib/news/economyGenres";
 import { isStrategicInvestmentNews } from "@/lib/news/strategicInvestment";
 import {
   hasHardConflictText,
@@ -406,7 +407,7 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (MARKET_ASSET_RE.test(text) && MARKET_MOVE_RE.test(text)) return "market";
   if (FISCAL_RE.test(text)) return "market";
   // 정부·국부펀드·국책기관이 넣는 돈은 전략 투자라 남긴다(필성 님: 「인도 투자 유치(국책투자)… 중요」)
-  if (FUNDING_RE.test(text) && !isStrategicInvestmentNews(text)) return "market";
+  if (FUNDING_RE.test(text) && !isStrategicInvestmentNews(text) && !isMajorCompanyNews(text)) return "market";
   if (REPATRIATION_RE.test(text)) return "lifestyle";
   if (CONSUMER_RE.test(text)) return "consumer";
   return null;
