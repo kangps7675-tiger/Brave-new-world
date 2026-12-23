@@ -134,3 +134,22 @@ describe("D1 묶음 값 100개 상한 (2026-12-23)", () => {
     expect(newsD1Diagnostics().builds?.["default:en"]?.result).toBe("ok");
   });
 });
+
+describe("목록에 같은 기사가 두 번 있어도 쓰기가 깨지지 않는다 (2026-12-23)", () => {
+  it("기본 키가 겹치는 줄은 한 번만 넣는다", async () => {
+    const p = payload();
+    const item = {
+      id: "dup",
+      title: "t",
+      link: "https://example.com/a",
+      source: "연합뉴스",
+      pubDate: p.fetchedAt,
+      theater: "korea",
+      trustTier: 1,
+    } as unknown as NewsStreamPayload["verified"][number];
+    p.verified = [item, { ...item }, { ...item, id: "other" }];
+    const ok = await writeNewsStreamToD1({ cacheKey: "default:ko", lang: "ko", payload: p });
+    expect(ok).toBe(true);
+    expect(state.itemBatches.reduce((a, b) => a + b, 0)).toBe(2);
+  });
+});
