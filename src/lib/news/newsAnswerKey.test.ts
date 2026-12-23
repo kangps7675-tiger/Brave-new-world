@@ -18,6 +18,8 @@ const KEEP_DEFENSE = [
   "Parliament panel questions delays in China border roads, seeks ‘world-class’ upkeep",
   "China reclaims land at Scarborough Shoal and builds new outpost",
   "Russia loses 1,538 troops in war against Ukraine over 24 hours",
+  "Ukraine probes alleged misuse of military aid funds",
+  "Lights amid the rubble: Displaced Christians prepare for Christmas in Gaza",
   "Germany arrests 2 Latvians over alleged arson plot against drone parts firm",
   "Taiwan tracks 17 Chinese military aircraft, 6 naval ships",
   "Iran says 3rd oil tanker caught fire after striking naval mine east of Strait of Hormuz",
@@ -50,6 +52,9 @@ const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
   "גננת נעצרה בחשד להתעללות בפעוטות בגן ילדים בבית שמש",
   "חשד להונאת ארנונה בכ-5 מיליון שקל בירושלים: 18 נעצרו, בהם עובדי עירייה",
   "הממשלה אישרה הקמת מבנה חדש לאשפוז פסיכיאטרי בבית החולים האנגלי בנצרת",
+  "Wil Castro named in CNMI case over alleged misuse of US funds",
+  "백낙청 교수 등 49명·5개 단체 '민간통일운동 유공' 정부포상",
+  "Инсайдерская информация Банка России",
   "Egged halts busses in Haifa's Bat Galim after teens assault driver as wave of violence continues",
   "India look to seal series, but bowling concerns linger as Sri Lanka face must-win challenge",
   "Japan-China Joint EV Maker to Release 1st Model Next Spring",
@@ -86,6 +91,7 @@ const ECONOMY_CASES: Array<[string, EconomyNewsGenre, boolean]> = [
   ["Regional Logistics Co announces warehouse deal in Ohio", "shipping", false],
   ["Singapore: Meetings of creditors, contributories scheduled for Victory Shipping Pte Ltd", "shipping", false],
   ["Обеспечение по операциям РЕПО c Банком России в валюте Российской Федерации", "markets", false],
+  ["Инсайдерская информация Банка России", "markets", false],
   ["Taiwan chipmakers to comply with tighter US export controls on advanced AI chips: Ministry", "chips", true],
 ];
 

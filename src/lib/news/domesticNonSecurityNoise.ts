@@ -240,7 +240,7 @@ const HISTORY_RE =
 
 /** 중앙은행·규제기관의 제도 안내문 — 약한 갈래(러시아 중앙은행 「Условия предоставления кредитов…」) */
 const NOTICE_TITLE_RE =
-  /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|решения банка россии в отношении|обеспечение по операциям|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
+  /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|решения банка россии в отношении|обеспечение по операциям|инсайдерская информация|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
 
 /**
  * 시세 한 줄 — 금·은·유가·주가지수가 오르내렸다는 글. 약한 갈래이고 안보 피드에서만 뺀다
@@ -279,6 +279,22 @@ const FUNDING_RE =
  */
 const REPATRIATION_RE =
   /\b(?:artifacts?|artefacts?|relics?|statues?|(?:stone )?lions?|antiquities|cultural (?:property|heritage|relics?))\b.{0,60}\b(?:returns?|returned|repatriat\w*|handed back)\b|\b(?:repatriat\w*|return of)\b.{0,40}\b(?:artifacts?|relics?|statues?|antiquities)\b|문화재\s?(?:반환|환수)/i;
+
+/**
+ * 지역 공금 유용 사건 — 「Wil Castro named in CNMI case over alleged misuse of US funds」(2026-12-23 15차 점검).
+ * 원조·IMF·군 예산 유용은 나라 사이 문제라 남긴다
+ */
+const LOCAL_GRAFT_RE =
+  /\bmisuse of (?:[\w.-]+ ){0,2}funds\b|\bmisappropriat\w*|\bembezzl\w*|공금\s?(?:유용|횡령)/i;
+const LOCAL_GRAFT_STATE_RE =
+  /\b(?:aid|imf|world bank|military|defen[cs]e|weapons?|arms|sanctions?|ministry of defen[cs]e)\b|원조|군\s?예산|국방/i;
+
+/**
+ * 포상·훈장 수여식 — 「백낙청 교수 등 49명·5개 단체 '민간통일운동 유공' 정부포상」(2026-12-23 15차 점검: 속보 띠에 B급으로 올랐다).
+ * 군 낱말이 있으면 약한 갈래라 앞에서 남는다
+ */
+const AWARD_RE =
+  /정부\s?포상|유공\s?(?:포상|표창|자)|훈장\s?(?:수여|수훈|추서)|표창(?:장)?\s?(?:수여|받)|\b(?:award(?:s|ed)? ceremony|honou?rs list|receives? (?:an? )?(?:award|medal|honorary)|honou?red with (?:an? )?(?:award|medal|prize))\b/i;
 
 /** 식품 안전 단속·통계 — 약한 갈래이고 안보 피드에서만 뺀다(ET Retail 「Over 1 lakh analysed food samples found non-compliant…」) */
 const CONSUMER_RE =
@@ -376,6 +392,7 @@ function strongKind(text: string): DomesticNoiseKind | null {
     return "court";
   }
   if (PETTY_CRIME_RE.test(text)) return "court";
+  if (LOCAL_GRAFT_RE.test(text) && !LOCAL_GRAFT_STATE_RE.test(text)) return "court";
   // 히브리어 원문 지역 폭행·체포 — 「שניים נעצרו בחשד לתקיפת נהגים… בחיפה」(2026-12-23 13차 점검). 테러·민족 동기 낱말이 있으면 남긴다
   if (HEBREW_LOCAL_CRIME_RE.test(text) && !HEBREW_TERROR_RE.test(text)) return "court";
   if (MUNICIPAL_RE.test(text) && MUNICIPAL_ACTION_RE.test(text)) return "municipal";
@@ -413,6 +430,7 @@ function weakKind(text: string): DomesticNoiseKind | null {
   // 정부·국부펀드·국책기관이 넣는 돈은 전략 투자라 남긴다(필성 님: 「인도 투자 유치(국책투자)… 중요」)
   if (FUNDING_RE.test(text) && !isStrategicInvestmentNews(text) && !isMajorCompanyNews(text)) return "market";
   if (REPATRIATION_RE.test(text)) return "lifestyle";
+  if (AWARD_RE.test(text)) return "lifestyle";
   if (CONSUMER_RE.test(text)) return "consumer";
   return null;
 }
