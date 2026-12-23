@@ -68,6 +68,7 @@ import {
   ageNewsMemoryCacheForTest,
   ageNewsStreamBuildForTest,
   buildAndCacheNewsStream,
+  canonicalNewsPackages,
   isLocalizationRepairInFlight,
   isNewsStreamBuildInFlight,
   newsCacheKey,
@@ -411,5 +412,19 @@ describe("resolveNewsStream — D1을 못 읽을 때 (2026-12-23)", () => {
     const result = await resolveNewsStream({ lang: "ko", budgetMs: 40, d1BudgetMs: 1_000 });
     expect(result.source).toBe("d1");
     expect(result.d1?.outcome).toBe("hit");
+  });
+});
+
+describe("기본 판과 같은 빌드는 한 사본을 쓴다", () => {
+  it("분쟁 감시·전선 판은 기본 판 키로 접는다", () => {
+    expect(newsCacheKey(["conflict-watch"], "en")).toBe("default:en");
+    expect(newsCacheKey(["frontline-live"], "ko")).toBe("default:ko");
+    expect(canonicalNewsPackages(["conflict-watch"])).toBeUndefined();
+  });
+
+  it("경제 피드를 부르는 판은 따로 둔다", () => {
+    expect(newsCacheKey(["geo-trader"], "ko")).toBe("geo-trader:ko");
+    expect(newsCacheKey(["maritime"], "en")).toBe("maritime:en");
+    expect(newsCacheKey(["conflict-watch", "geo-trader"], "ko")).toBe("conflict-watch,geo-trader:ko");
   });
 });

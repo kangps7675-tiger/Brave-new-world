@@ -14,12 +14,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const DEFAULT_PACKAGES: Array<ViewPackageId[] | undefined> = [
-  undefined,
-  ["conflict-watch"],
-  ["geo-trader"],
-  ["frontline-live"],
-];
+// 분쟁 감시·전선 판은 기본 판과 같은 빌드라 사본을 함께 쓴다(`canonicalNewsPackages`)
+const DEFAULT_PACKAGES: Array<ViewPackageId[] | undefined> = [undefined, ["geo-trader"]];
 
 const DEFAULT_LANGS: LabelLanguage[] = ["ko", "en"];
 

@@ -31,9 +31,9 @@ export type D1NewsSnapshot = {
  */
 export type NewsD1Diagnostics = {
   lastRead?: { cacheKey: string; at: string; result: string };
-  lastWrite?: { cacheKey: string; at: string; result: string; bytes: number };
+  lastWrite?: { cacheKey: string; at: string; result: string; bytes: number; payloadFetchedAt?: string };
   /** 키마다 마지막 쓰기 — 다른 키의 쓰기가 lastWrite를 덮어 default:ko 결과를 못 봤다 */
-  writes?: Record<string, { at: string; result: string; bytes: number }>;
+  writes?: Record<string, { at: string; result: string; bytes: number; payloadFetchedAt?: string }>;
   /** 키마다 마지막 빌드 시작·끝 — 시작만 있고 끝이 없으면 응답 뒤 작업 시간 안에 못 끝난 것이다 */
   builds?: Record<string, { startedAt: string; finishedAt?: string; result?: string }>;
 };
@@ -187,6 +187,9 @@ function flattenItems(
   });
 }
 
+/** 스냅샷 upsert 조건 — 들어오는 사본이 같거나 더 늦게 긁은 것일 때만 갈아 끼운다 */
+export const SNAPSHOT_NEWER_ONLY = sql`excluded.fetched_at >= ${newsStreamSnapshots.fetchedAt}`;
+
 /** RSS 빌드 결과를 D1에 write-through (스냅샷 + 티어 아이템). */
 export async function writeNewsStreamToD1(options: {
   cacheKey: string;
@@ -196,10 +199,13 @@ export async function writeNewsStreamToD1(options: {
 }): Promise<boolean> {
   const json = JSON.stringify(options.payload);
   const bytes = new TextEncoder().encode(json).length;
+  // 쓴 사본이 언제 긁은 것인지도 남긴다 — 쓰기 ok인데 읽으면 옛 사본인 경우(2026-12-23 10차 점검),
+  // 뒤 번역 보정이 옛 사본을 다시 쓴 것인지 가르려면 쓴 판의 fetchedAt이 있어야 한다
+  const payloadFetchedAt = options.payload.fetchedAt;
   const note = (result: string) => {
     const at = new Date().toISOString();
-    diagnostics.lastWrite = { cacheKey: options.cacheKey, at, result, bytes };
-    (diagnostics.writes ??= {})[options.cacheKey] = { at, result, bytes };
+    diagnostics.lastWrite = { cacheKey: options.cacheKey, at, result, bytes, payloadFetchedAt };
+    (diagnostics.writes ??= {})[options.cacheKey] = { at, result, bytes, payloadFetchedAt };
   };
   let step = "snapshot";
   try {
@@ -234,6 +240,9 @@ export async function writeNewsStreamToD1(options: {
           fetchedAt: payload.fetchedAt || ingestedAt,
           ingestedAt,
         },
+        // 더 늦게 긁은 사본을 앞서 긁은 사본이 덮지 않는다 — 뒤 번역 보정은 옛 사본을 옮겨 다시 쓰는데,
+        // 그 사이 새 빌드가 먼저 써 두었으면 새 사본이 옛것으로 돌아갔다(2026-12-23 10차 점검 의심)
+        setWhere: SNAPSHOT_NEWER_ONLY,
       });
 
     step = "items";
