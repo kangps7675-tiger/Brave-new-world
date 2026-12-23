@@ -27,6 +27,10 @@ const ECONOMY_KINDS: ReadonlySet<DomesticNoiseKind> = new Set([
   "consumer",
 ]);
 
+/** 회사 실적 기사 */
+const COMPANY_EARNINGS_RE =
+  /\b(?:quarterly|q[1-4]|first[- ]half|first (?:three|nine) (?:quarters|months)|full[- ]year|annual) (?:results|earnings|profits?|revenue|sales|net)\b|\b(?:net|operating) (?:profit|income|loss)\b|영업이익|순이익|매출액|당기순|분기\s?실적|사상\s?최대\s?실적/i;
+
 /** 넘겨받는 기사 수 상한 — 트레이더 판 목록을 안보 판 잔여물로 채우지 않는다 */
 export const ECONOMY_HANDOFF_MAX = 30;
 /** 이보다 오래된 넘김 기사는 받지 않는다 */
@@ -35,6 +39,8 @@ const HANDOFF_MAX_AGE_MS = 24 * 60 * 60_000;
 /** 이 글이 맞는 트레이더 판 섹터. 맞는 섹터가 없으면 null */
 export function economyGenreFor(text: string): EconomyNewsGenre | null {
   if (!text.trim() || isEconomySoftNoise(text)) return null;
+  // 대형 기업이 아닌 회사의 실적 기사는 트레이더 판에도 맞지 않는다(20차 점검: 대만 내수 중소 전선회사 다산전선)
+  if (COMPANY_EARNINGS_RE.test(text) && !isMajorCompanyNews(text)) return null;
   for (const genre of ECONOMY_GENRE_ORDER) {
     if (genre === "markets") continue;
     if (economyGenreContentMatches(text, genre)) return genre;

@@ -265,8 +265,13 @@ const EARNINGS_RE =
   /\b(?:quarterly|q[1-4]|first-half|full-year|annual) (?:results|earnings|profits?|revenue|sales)\b|\b(?:net|operating) (?:profit|income|loss)\b|영업이익|순이익|매출액|당기순|실적\s?(?:발표|공시|개선|부진|호조)|사상\s?최대\s?실적/i;
 /** 히브리어 교통사고·의심 차량 — 「תאונת דרכים」「נדרס」「רכב חשוד בכביש 1」 */
 const HEBREW_LOCAL_ROAD_RE =
-  /תאונ(?:ת|ות) דרכים|תאונה ב|נדרס(?:ה|ו)?|נפגע(?:ה)? מרכב|פעוט(?:ה)? נפגע|תינוק(?:ת)? נפגע|רכב חשוד|חפץ חשוד/;
+  /תאונ(?:ת|ות) דרכים|תאונה ב|בתאונ(?:ה|ת)|נדרס(?:ה|ו)?|נפגע(?:ה)? מרכב|פעוט(?:ה)? נפגע|תינוק(?:ת)? נפגע|רכב חשוד|חפץ חשוד/;
 const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה|ירי/;
+const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
+const FESTIVITY_GUIDE_RE =
+  /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
+const DISEASE_EXPLAINER_RE =
+  /\b(?:mers|sars|nipah|h5n1|bird flu|mpox|measles|dengue|ebola|cholera|covid(?:-19)?)\b[^.]{0,80}\b(?:what is|symptoms|explained|explainer|how (?:it )?spreads|causes|everything you need to know|all you need to know)\b|^\s*(?:what is|explained:?)\s[^.]{0,40}\b(?:mers|sars|nipah|h5n1|mpox)\b|(?:메르스|사스|니파|조류독감)[^.]{0,40}(?:란|증상|해설|무엇)/i;
 
 /** 중앙은행·규제기관의 제도 안내문 — 약한 갈래(러시아 중앙은행 「Условия предоставления кредитов…」) */
 const NOTICE_TITLE_RE =
@@ -510,7 +515,11 @@ export function classifyDomesticNonSecurityNoise(
   if (ANIMAL_RESCUE_RE.test(t) || FOSSIL_RE.test(t)) return "lifestyle";
   if (CORPORATE_AWARD_RE.test(t)) return "lifestyle";
   // 히브리어 교통사고·의심 차량 신고 — 테러·폭발 낱말이 없으면 지역 사건이다(19차 점검: 네게브 아기 교통사고, 1번 도로 의심 차량)
-  if (HEBREW_LOCAL_ROAD_RE.test(t) && !HEBREW_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t)) return "accident";
+  // 부상 낱말(נפצע)은 교통사고에도 나오므로 테러 핵심 낱말만 본다(20차 점검: 「נפצע」 때문에 네게브 아기 교통사고가 남았다)
+  if (HEBREW_LOCAL_ROAD_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t)) return "accident";
+  // 새해 불꽃놀이 안내·감염병 해설 — 「UAE New Year's Eve fireworks: where to watch」, 「What is MERS…」(20차 점검)
+  if (FESTIVITY_GUIDE_RE.test(t)) return "lifestyle";
+  if (DISEASE_EXPLAINER_RE.test(t)) return "health";
   // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
   if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
   // 전력망·민간 투자 정책 — 「Deploys」(배치·도입)가 붙어도 산업 기사다. 공격·정전 같은 낱말이 있을 때만 남긴다

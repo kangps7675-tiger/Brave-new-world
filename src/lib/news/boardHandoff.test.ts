@@ -132,4 +132,9 @@ describe("15차 점검: 씨티 사우디 지점은 트레이더 판 아래쪽", 
     });
     expect(out.verified.map((i) => i.id)).toEqual(["b", "c", "a"]);
   });
+
+  it("20차 점검: 대형 기업이 아닌 회사의 실적은 트레이더 판으로 넘기지 않는다", () => {
+    expect(economyGenreFor("Ta Ya Electric posts record net profit in first three quarters on cable demand")).toBeNull();
+    expect(economyGenreFor("TSMC quarterly profit jumps 40% on AI chip demand")).not.toBeNull();
+  });
 });

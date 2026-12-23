@@ -151,4 +151,15 @@ describe("isFeedItemRelevant economy genre gate", () => {
     expect(isEconomySoftNoise("ICICI Life Insurance wins ESG Company of the Year award at India ESG Summit 2026")).toBe(true);
     expect(isEconomySoftNoise("3 Dividend Stocks to Buy and Hold Forever")).toBe(true);
   });
+
+  it("20차 점검: 담배 인수·주택 에너지 환급·CEO 활용법·순자산·공사현장 안전·낚시 제목·시장 토크 묶음은 트레이더 판 잡기사다", () => {
+    expect(isEconomySoftNoise("Altria, Japan Tobacco weigh bids for Imperial Brands")).toBe(true);
+    expect(isEconomySoftNoise("US slaps tariffs on Chinese vapes")).toBe(false);
+    expect(isEconomySoftNoise("States roll out home energy rebates for heat pumps")).toBe(true);
+    expect(isEconomySoftNoise("How 50 CEOs are using AI in their own work")).toBe(true);
+    expect(isEconomySoftNoise("Carl Icahn's net worth falls as IEP slides")).toBe(true);
+    expect(isEconomySoftNoise("Vietnam tightens power grid safety at construction sites")).toBe(true);
+    expect(isEconomySoftNoise("Bad News For Tesla Stock Investors")).toBe(true);
+    expect(isEconomySoftNoise("Auto & Transport Roundup: Market Talk")).toBe(true);
+  });
 });

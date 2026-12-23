@@ -338,4 +338,11 @@ describe("17차 점검 — 다시 들어온 잡기사", () => {
     expect(classifyDomesticNonSecurityNoise("다산전선, 3분기 영업이익 120억원으로 사상 최대 실적")).toBe("market");
     expect(classifyDomesticNonSecurityNoise("Russian strike kills three in Kharkiv; rescuers pull dog from rubble")).toBeNull();
   });
+
+  it("20차 점검: 히브리어 교통사고(부상 낱말 포함)·새해 불꽃놀이 안내·감염병 해설은 안보 판 기사가 아니다", () => {
+    expect(classifyDomesticNonSecurityNoise("תינוק בן שנה נפצע קשה בתאונה בנגב")).toBe("accident");
+    expect(classifyDomesticNonSecurityNoise("פעוט נפצע בפיגוע דריסה בנגב")).toBeNull();
+    expect(classifyDomesticNonSecurityNoise("UAE New Year's Eve fireworks: where to watch the 2027 displays")).toBe("lifestyle");
+    expect(classifyDomesticNonSecurityNoise("What is MERS? Symptoms, causes and how it spreads")).toBe("health");
+  });
 });
