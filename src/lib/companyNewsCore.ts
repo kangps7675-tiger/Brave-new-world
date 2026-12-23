@@ -4,8 +4,8 @@
  * 방산 · 반도체 · 에너지 · 해운 네 섹터의 상장사만 대상으로 한다.
  * 소비자 기술·일반 주식 잡담(애플·테슬라·밈주식 등)은 넣지 않는다.
  * 티커 목록은 저장소의 기존 정본 목록에서 가져온다 — 새 목록을 따로 베끼지 않는다.
- *  - 방산: marketAssetBoard 의 defense 그룹(themeCompanyAssets.defense + 한국항공우주·L3해리스·라인메탈·BAE)
- *  - 반도체: marketAssetBoard 의 semis 그룹 + SEC 공시 피드(SEC_COMPANIES)의 반도체
+ *  - 방산: marketAssetBoard 의 defense 그룹 중 회사 뉴스 대상(coreNewsSymbols — 핵심 23개사 범위)
+ *  - 반도체: marketAssetBoard 의 semis 그룹 중 회사 뉴스 대상 + SEC 공시 피드(SEC_COMPANIES)의 반도체
  *  - 에너지: SEC_COMPANIES 의 energy + 대형 석유 메이저(SHEL·TTE — 승인 범위에 예시로 든 두 곳)
  *  - 해운: themeCompanyAssets 의 shipping-choke 중 에너지 심볼을 뺀 나머지
  * ETF(ITA·SMH 등)는 개별 기업이 아니라서 뺀다.
@@ -15,7 +15,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { CompanyNewsItem } from "@/lib/companyNews";
 import { SEC_COMPANIES } from "@/lib/secFilings";
 import { SEC_FINANCIAL_ETF_TICKERS, SEC_FINANCIAL_UNIVERSE } from "@/lib/secFinancials";
-import { marketAssetSymbols } from "@/lib/marketAssetBoard";
+import { marketAssetCoreNewsSymbols } from "@/lib/marketAssetBoard";
 import { tickerDisplayName } from "@/lib/stockTickers";
 import { companyThemeSymbols } from "@/lib/themeCompanyAssets";
 
@@ -64,9 +64,9 @@ function stocksOnly(symbols: readonly string[]): string[] {
 }
 
 function sectorTickerLists(): Record<CoreCompanySector, string[]> {
-  const defense = stocksOnly(marketAssetSymbols("defense"));
+  const defense = stocksOnly(marketAssetCoreNewsSymbols("defense"));
   const semis = [
-    ...stocksOnly(marketAssetSymbols("semis")),
+    ...stocksOnly(marketAssetCoreNewsSymbols("semis")),
     ...SEC_COMPANIES.filter((company) => company.sector === "semis").map((company) => company.ticker),
   ];
   const energy = [

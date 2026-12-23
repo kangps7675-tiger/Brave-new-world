@@ -20,7 +20,7 @@ import { summarizeSituations } from "@/lib/intel/situationSummary";
 
 /**
  * 2026-12-21 모바일 IBM Carbon g100 + 블룸버그 터미널 개편, 「증시·거시 알림창」 첫 탭,
- * 93개 심볼 보드·검색·스파크라인·종목 상세, 상황실 모바일 버튼 연결의 회귀 방지.
+ * 116개 심볼 보드·검색·스파크라인·종목 상세, 상황실 모바일 버튼 연결의 회귀 방지.
  */
 
 const NOW_ISO = "2026-12-21T01:30:00Z";
@@ -165,7 +165,7 @@ describe("① 모바일 껍데기 — IBM·블룸버그 터미널 톤 + 알림 �
     expect(html).toContain("min-h-[3.5rem]");
   });
 
-  it("증시 탭은 93개 심볼 보드·검색·그룹 칩을 상단(변동성↔선물 대조보다 먼저)에 둔다", () => {
+  it("증시 탭은 116개 심볼 보드·검색·그룹 칩을 상단(변동성↔선물 대조보다 먼저)에 둔다", () => {
     const html = home("markets");
     expect(html).toContain("data-mobile-market-desk");
     expect(html).toContain("data-mobile-market-palette=\"figma-terminal\"");
@@ -173,7 +173,7 @@ describe("① 모바일 껍데기 — IBM·블룸버그 터미널 톤 + 알림 �
     expect(html).toContain("data-mobile-market-symbol-search");
     expect(html).toContain("data-mobile-market-symbol-group=\"all\"");
     expect(html).toContain("data-mobile-market-symbol-group=\"semis\"");
-    expect(html).toContain("/93");
+    expect(html).toContain("/116");
     expect(html).toContain("data-mobile-market-kalshi");
     expect(html).toContain('placeholder="종목 이름·티커로 검색 (예: NVDA, 호르무즈, 원유)"');
     // 첫 화면 서열: 핵심 급변 보드 → 전체 심볼 → 변동성↔선물 대조 → 핵심 수치

@@ -226,6 +226,7 @@ export const SEC_FINANCIAL_ETF_TICKERS: ReadonlySet<string> = new Set([
   "AGG",
   "BND",
   "LQD",
+  "EMB",
   "JNK",
   "SHY",
   "IEF",

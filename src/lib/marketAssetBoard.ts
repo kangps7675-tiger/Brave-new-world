@@ -28,6 +28,11 @@ export type MarketAssetGroup = {
   labelKo: string;
   labelEn: string;
   symbols: readonly string[];
+  /**
+   * 회사 뉴스(`companyNewsCore`) 허용 목록의 기준 — 지정하면 `symbols` 대신 이 목록만 회사 뉴스 대상이 된다.
+   * 시세 보드에 새 티커를 더해도 기존 핵심 23개사 뉴스 수집 범위는 그대로 두려고 따로 적는다(2026-12-24).
+   */
+  coreNewsSymbols?: readonly string[];
 };
 
 export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
@@ -67,7 +72,7 @@ export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
     labelKo: "옵션",
     labelEn: "Options",
     // 변동성 지수와 꼬리위험 지수 — 옵션 가격에 붙는 기대변동성·비대칭도
-    symbols: ["^VIX", "^VXN", "^OVX", "^GVZ", "^SKEW"],
+    symbols: ["^VIX", "^VXN", "^OVX", "^GVZ", "^SKEW", "^VIX3M"],
   },
   {
     id: "fx",
@@ -85,18 +90,38 @@ export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
       "TWD=X",
       "ILS=X",
       "TRY=X",
+      "INR=X",
+      "SAR=X",
+      "MXN=X",
     ],
   },
   {
     // 하단 뉴스 시트 「방산」 탭에 있던 방산 종목을 시장 보드 안으로 옮겼다(2026-12-19).
     // 목록은 테마 정본(`themeCompanyAssets`의 defense)에 한국항공우주를 더한 것이다.
+    // 2026-12-24 누락된 주요 방산주(보잉·엘빗·미쓰비시중공업·탈레스·사브·레오나르도·LIG넥스원·현대로템)를 더했다.
+    // coreNewsSymbols는 회사 뉴스(companyNewsCore)의 기존 핵심 23개사 범위 — 새 티커는 뉴스 수집에 넣지 않는다.
     id: "defense",
     labelKo: "방산·주식",
     labelEn: "Defense stocks",
-    symbols: [...companyThemeSymbols("defense"), "047810.KS", "LHX", "RHM.DE", "BA.L"],
+    symbols: [
+      ...companyThemeSymbols("defense"),
+      "047810.KS",
+      "LHX",
+      "RHM.DE",
+      "BA.L",
+      "BA",
+      "ESLT",
+      "7011.T",
+      "HO.PA",
+      "SAAB-B.ST",
+      "LDO.MI",
+      "079550.KS",
+      "064350.KS",
+    ],
+    coreNewsSymbols: [...companyThemeSymbols("defense"), "047810.KS", "LHX", "RHM.DE", "BA.L"],
   },
   {
-    // 지정학 사안과 함께 보는 산업군 참고 티커 — 드론·사이버·우라늄·희토류·비료·운임.
+    // 지정학 사안과 함께 보는 산업군 참고 티커 — 드론·사이버·우라늄·희토류·비료·운임·에너지 서비스.
     // 시세 팩트 대조용이며 매매 권유가 아니다.
     id: "geopolitics",
     labelKo: "지정학·공급망",
@@ -111,11 +136,17 @@ export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
       "CCJ",
       "URA",
       "MP",
+      "REMX",
       "MOS",
+      "NTR",
       "BDRY",
+      "MAERSK-B.CO",
+      "HLAG.DE",
       "FCX",
       "ALB",
       "LNG",
+      "SLB",
+      "HAL",
       "IRDM",
       "CIEN",
     ],
@@ -148,18 +179,20 @@ export const MARKET_ASSET_GROUPS: readonly MarketAssetGroup[] = [
     ],
   },
   {
-    // AI 메모리·반도체 장비 — 한국 메모리 2사와 미국 장비·파운드리 참고 티커. 매매 권유가 아니다.
+    // AI 메모리·반도체 장비 — 한국 메모리 2사와 미국·일본 장비·파운드리 참고 티커. 매매 권유가 아니다.
+    // coreNewsSymbols는 회사 뉴스(companyNewsCore)의 기존 반도체 범위 — 장비 3사는 뉴스 수집에 넣지 않는다.
     id: "semis",
     labelKo: "AI 메모리·반도체",
     labelEn: "AI memory · Semis",
-    symbols: ["005930.KS", "000660.KS", "LRCX", "TSM", "SMH", "NVDA", "ASML"],
+    symbols: ["005930.KS", "000660.KS", "LRCX", "AMAT", "KLAC", "8035.T", "TSM", "SMH", "NVDA", "ASML"],
+    coreNewsSymbols: ["005930.KS", "000660.KS", "LRCX", "TSM", "SMH", "NVDA", "ASML"],
   },
   {
     // 중앙은행·금리·인플레·신용·지역은행 유동성과 함께 보는 채권·금융 참고 티커.
     id: "macro",
     labelKo: "채권·신용·금융",
     labelEn: "Rates · Credit · Banks",
-    symbols: ["TLT", "TIP", "HYG", "KRE", "GS"],
+    symbols: ["TLT", "TIP", "HYG", "LQD", "EMB", "KRE", "GS"],
   },
 ];
 
@@ -187,6 +220,16 @@ export function marketAssetSymbols(filter: MarketAssetFilter): string[] {
   const groups =
     filter === "all" ? MARKET_ASSET_GROUPS : MARKET_ASSET_GROUPS.filter((group) => group.id === filter);
   return groups.flatMap((group) => [...group.symbols]);
+}
+
+/**
+ * 회사 뉴스(`companyNewsCore`) 허용 목록에 넣을 심볼 — 그룹에 `coreNewsSymbols`가 있으면 그것만.
+ * 시세 보드는 새 티커로 넓히면서 회사 뉴스의 핵심 23개사 범위는 그대로 둔다.
+ */
+export function marketAssetCoreNewsSymbols(filter: MarketAssetFilter): string[] {
+  const groups =
+    filter === "all" ? MARKET_ASSET_GROUPS : MARKET_ASSET_GROUPS.filter((group) => group.id === filter);
+  return groups.flatMap((group) => [...(group.coreNewsSymbols ?? group.symbols)]);
 }
 
 /** 탭에 붙는 심볼 수 — 자료가 아직 없어도 목록 크기는 안다 */

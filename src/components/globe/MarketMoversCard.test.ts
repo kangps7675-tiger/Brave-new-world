@@ -117,10 +117,10 @@ describe("선물 · 옵션 · 환율 · 방산주식 보드", () => {
     expect(html).toContain("data-market-asset-unconfirmed=\"futures\"");
     expect(html).toContain("data-market-asset-unconfirmed=\"defense\"");
     expect(html).toContain("미확인 16");
-    expect(html).toContain("미확인 10");
-    // 선물 16 + 옵션 4 + 환율 10 + 방산·주식 10 + 지정학·공급망 16 + 중국 7 + 전략산업 11 + 반도체 7 + 매크로 5 = 86
+    expect(html).toContain('data-market-asset-unconfirmed="defense">미확인 18');
+    // 선물 16 + 옵션 5 + 환율 13 + 방산·주식 18 + 지정학·공급망 22 + 중국 7 + 전략산업 11 + 반도체 10 + 매크로 7 = 109
     // fixture 가격이 있는 5개(선물 3·옵션 1·환율 1)를 뺀 합계와 일치한다
-    expect(html).toContain("응답 없음 86개 (미확인)");
+    expect(html).toContain("응답 없음 109개 (미확인)");
   });
 
   it("옵션·환율 탭은 그 그룹만 그린다", () => {
@@ -153,7 +153,7 @@ describe("선물 · 옵션 · 환율 · 방산주식 보드", () => {
     expect(html).toContain("한국항공우주");
     expect(html).not.toContain("data-market-asset=\"ES=F\"");
     expect(html).not.toContain("data-market-asset=\"KRW=X\"");
-    expect(html).toContain("미확인 6");
+    expect(html).toContain("미확인 14");
   });
 
   it("방산 종목 줄도 펼치면 같은 호가창 스타일 차트(30일 사다리 + SVG)가 붙는다", () => {
