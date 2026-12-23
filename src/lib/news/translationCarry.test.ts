@@ -56,4 +56,12 @@ describe("carryKoreanTranslations (15차 점검: 사본마다 번역이 빠짐)"
     const out = carryKoreanTranslations(payload([item({ ...oil })]), [before]);
     expect(out.verified[0]!.titleKo).toBeUndefined();
   });
+
+  it("20차 점검: 「ahead of」가 「…보다」로 남은 본문은 이어 쓰지 않는다", () => {
+    const fut = { title: "Treasuries Steady", link: "https://b.com/t", summary: "Treasuries held steady ahead of inflation data." };
+    const before = payload([item({ ...fut, titleKo: "국채 안정", bodyKo: "국채는 인플레이션 데이터보다 앞서 안정세를 유지했다." })]);
+    const out = carryKoreanTranslations(payload([item({ ...fut })]), [before]);
+    expect(out.verified[0]!.titleKo).toBe("국채 안정");
+    expect(out.verified[0]!.bodyKo).toBeUndefined();
+  });
 });

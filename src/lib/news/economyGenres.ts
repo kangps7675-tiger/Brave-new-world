@@ -224,6 +224,13 @@ const PHARMA_MARKET_RE = /\b(?:shares?|stocks?|tariffs?|prices?|earnings|revenue
 const CLUB_RE = /\b(?:fc|football club|soccer club)\b|\b(?:chelsea|arsenal|liverpool|tottenham|manchester (?:united|city)|real madrid|barcelona|juventus|psg|bayern)\b/i;
 const FLUFF_RE =
   /\bbirkin\b|\b(?:company|brand|insurer|bank|employer) of the year\b|\besg (?:award|awards|summit)\b|\b(?:wins?|won|bags?|bagged)\b[^.]{0,60}\bawards?\b|\b(?:\d+ )?(?:dividend )?stocks? to (?:buy|own|hold)\b|\bpassive income\b|\bmillionaire\b|\bretire (?:early|rich|on)\b|\bmy (?:top|favou?rite) (?:stock|pick)s?\b/i;
+/**
+ * 20차 점검 트레이더 판 잡기사 — 담배 회사 인수, 미국 주정부 주택 에너지 환급, 「CEO 50명 AI 활용법」, 칼 아이칸 순자산,
+ * 베트남 공사현장 전력 안전, 「Bad News For Tesla Stock Investors」 낚시 제목, WSJ 「Market Talk」 묶음.
+ */
+const TOBACCO_RE = /\b(?:tobacco|cigarettes?|altria|philip morris|british american tobacco|imperial brands|japan tobacco|vap(?:e|es|ing))\b|담배/i;
+const LISTICLE_FLUFF_RE =
+  /\bhome energy rebates?\b|\benergy (?:efficiency )?rebates?\b[^.]{0,40}\b(?:homeowners?|households?|residents)\b|\b\d+\s+(?:ceos|executives|founders|business leaders)\b|\bhow (?:top )?(?:ceos|executives|founders) (?:are )?us(?:e|ing)\b|\bnet worth\b|\bconstruction sites?\b[^.]{0,60}\b(?:safety|accidents?|electrocut\w*)\b|\b(?:safety|accidents?|electrocut\w*)\b[^.]{0,40}\bconstruction sites?\b|\b(?:bad|good|great|terrible|worrying) news for\b[^.]{0,40}\b(?:investors?|shareholders?|stock)\b|\bmarket talk\b|\broundup:\s/i;
 const BOOZE_RE = /\bbooze\b|\b(?:drinks|spirits|liquor|beer|wine) (?:makers?|groups?|companies)\b/i;
 const TRADE_POLICY_RE = /\b(?:tariffs?|sanctions?|anti-?dumping|export (?:ban|controls?)|duties|retaliat\w*|trade war)\b|관세|제재|보복/i;
 
@@ -232,6 +239,8 @@ export function isEconomySoftNoise(text: string): boolean {
   if (TRAVEL_LIFESTYLE_RE.test(text)) return true;
   if (BOOZE_RE.test(text) && !TRADE_POLICY_RE.test(text)) return true;
   if (FLUFF_RE.test(text) || CLUB_RE.test(text)) return true;
+  if (LISTICLE_FLUFF_RE.test(text)) return true;
+  if (TOBACCO_RE.test(text) && !TRADE_POLICY_RE.test(text)) return true;
   if (PHARMA_RE.test(text) && !PHARMA_MARKET_RE.test(text)) return true;
   if (LOCAL_PRODUCE_PRICE_RE.test(text)) return true;
   if (HEALTH_ONLY_RE.test(text) && !HEALTH_MARKET_RE.test(text)) return true;
