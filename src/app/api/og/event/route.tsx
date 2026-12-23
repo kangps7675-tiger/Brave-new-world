@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
   // 글꼴을 못 받으면 한글이 네모로 나온다 — 그럴 바엔 기본 브랜드 카드로 보낸다.
   // (여기서 또 fetch 하지 않고 302 로 넘긴다: 실패한 경로를 다시 타지 않게)
   if (!font) {
-    return Response.redirect(new URL("/brand/og-1200x630.png", request.url).toString(), 302);
+    return Response.redirect(new URL("/brand/og-1200x630.png?v=2", request.url).toString(), 302);
   }
 
   const metaLine = [place, stamp].filter(Boolean).join(" · ");

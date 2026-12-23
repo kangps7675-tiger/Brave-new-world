@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>CrossCheckGlobe — OG card 1200x630</title>
+    <style>
+      @font-face {
+        font-family: "CCG Inter";
+        src: url("../../src/app/fonts/Inter-latin-wght.woff2") format("woff2");
+        font-weight: 100 900;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "CCG Noto KR";
+        src: url("../../public/og/NotoSansKR-600.woff") format("woff");
+        font-weight: 600;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "CCG Mono";
+        src: url("../../src/app/fonts/JetBrainsMono-latin-wght.woff2") format("woff2");
+        font-weight: 100 800;
+        font-style: normal;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      html, body {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #060b14;
+      }
+
+      .card {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #060b14;
+        color: #fff;
+        font-family: "CCG Inter", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: geometricPrecision;
+      }
+
+      /* ccg-og-bg.png (1344x756) → 1200 폭에 맞춰 덮고 위아래 22px씩 잘라 1200x630 */
+      .bg {
+        position: absolute;
+        left: 0;
+        top: 50%;
+        width: 1200px;
+        height: 675px;
+        transform: translateY(-50%);
+        object-fit: cover;
+      }
+
+      /* 왼쪽 글자 대비를 살짝 올리는 아주 옅은 어둠 */
+      .shade {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(120% 120% at 0% 50%, rgba(3, 6, 12, 0.55) 0%, rgba(3, 6, 12, 0) 58%);
+      }
+
+      .col {
+        position: absolute;
+        left: 64px;
+        top: 0;
+        bottom: 0;
+        width: 560px;
+      }
+
+      /* 좌상단 엠블럼 — 원형 크롭 마스터(1024)를 그대로 줄여 쓴다 */
+      .emblem {
+        position: absolute;
+        left: 0;
+        top: 34px;
+        width: 168px;
+        height: 168px;
+        display: block;
+      }
+
+      .title {
+        position: absolute;
+        left: -2px;
+        top: 214px;
+        font-weight: 800;
+        font-size: 64px;
+        line-height: 1;
+        letter-spacing: -0.034em;
+        color: #ffffff;
+        white-space: nowrap;
+      }
+      .title .g {
+        color: #f6f8fb;
+      }
+
+      .ko {
+        position: absolute;
+        left: 0;
+        top: 300px;
+        font-family: "CCG Noto KR", "CCG Inter", sans-serif;
+        font-weight: 600;
+        font-size: 27px;
+        line-height: 1.44;
+        letter-spacing: -0.01em;
+        color: #e6ecf5;
+        white-space: nowrap;
+      }
+
+      .en {
+        position: absolute;
+        left: 0;
+        top: 389px;
+        font-weight: 500;
+        font-size: 18px;
+        line-height: 1;
+        letter-spacing: 0.002em;
+        color: #93a4ba;
+        white-space: nowrap;
+      }
+
+      .chips {
+        position: absolute;
+        left: 0;
+        top: 433px;
+        display: flex;
+        gap: 12px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 44px;
+        padding: 0 16px;
+        border-radius: 9px;
+        border: 1.5px solid var(--c);
+        background: var(--bg);
+        color: var(--c);
+        font-family: "CCG Noto KR", "CCG Inter", sans-serif;
+        font-weight: 600;
+        font-size: 21px;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+      .chip.confirmed { --c: #4ade80; --bg: rgba(34, 197, 94, 0.11); }
+      .chip.likely    { --c: #fbbf24; --bg: rgba(245, 158, 11, 0.11); }
+      .chip.single    { --c: #fb923c; --bg: rgba(249, 115, 22, 0.12); }
+      .chip.none      { --c: #9fb0c6; --bg: rgba(148, 163, 184, 0.1); }
+
+      .foot {
+        position: absolute;
+        left: 0;
+        bottom: 46px;
+        width: 548px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .rule {
+        position: relative;
+        height: 1px;
+        width: 548px;
+        background: rgba(226, 232, 240, 0.14);
+      }
+      .rule::before,
+      .rule::after {
+        content: "";
+        position: absolute;
+        top: -2px;
+        width: 26px;
+        height: 5px;
+        background: #f0a42a;
+      }
+      .rule::before { left: 0; }
+      .rule::after { right: 0; }
+      .tagline {
+        font-family: "CCG Mono", monospace;
+        font-weight: 600;
+        font-size: 16.5px;
+        line-height: 1;
+        letter-spacing: 0.155em;
+        color: #f3b64b;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card" id="card">
+      <img class="bg" src="./og-bg.png" alt="" />
+      <div class="shade"></div>
+
+      <div class="col">
+        <img class="emblem" src="../../public/brand/emblem-full.png" alt="" />
+        <div class="title" id="title">CrossCheckGlobe</div>
+
+        <div class="ko">지정학 속보를 지구본 위에 찍고,<br />출처와 확인 상태를 붙입니다</div>
+        <div class="en">Geopolitical alerts, each with its sources and check status.</div>
+
+        <div class="chips">
+          <span class="chip confirmed">확인</span>
+          <span class="chip likely">유력</span>
+          <span class="chip single">단독 보도</span>
+          <span class="chip none">자료 없음</span>
+        </div>
+
+        <div class="foot">
+          <div class="rule"></div>
+          <div class="tagline">GEOPOLITICAL ALERTS · SOURCES · CHECK STATUS</div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

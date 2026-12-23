@@ -295,11 +295,13 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(header).toMatch(/class="pointer-events-none[^"]*"[^>]*data-landing-emblem="topbar"/);
     const emblemStart = header.indexOf('data-landing-emblem="topbar"');
     expect(emblemStart).toBeGreaterThan(-1);
-    // 정중앙 블록 = 엠블럼 심볼 하나뿐 — 워드마크(H1)·FACT TERMINAL·괘선을 두지 않는다
-    const emblemEnd = header.indexOf("</div>", header.indexOf("</svg>", emblemStart));
+    // 정중앙 블록 = 엠블럼 표식 하나뿐 — 워드마크(H1)·FACT TERMINAL·괘선을 두지 않는다
+    // (2026-12-24 새 원형 엠블럼부터 인라인 SVG 대신 정적 PNG <img>다)
+    const emblemEnd = header.indexOf("</div>", emblemStart);
     const emblemBlock = header.slice(emblemStart, emblemEnd);
     expect(emblemBlock).toContain('data-vg-emblem-symbol="compact"');
-    expect(emblemBlock).toContain("<svg");
+    expect(emblemBlock).toContain("<img");
+    expect(emblemBlock).toContain('src="/brand/emblem-mark.png"');
     expect(emblemBlock).not.toContain("<h1");
     expect(emblemBlock).not.toContain("FACT TERMINAL");
     expect(emblemBlock).not.toContain("CROSSCHECKGLOBE");

@@ -18,6 +18,16 @@ import { MobileAudioGuard } from "@/components/MobileAudioGuard";
 import { SITE_URL, absoluteUrl } from "@/lib/siteUrl";
 import "./globals.css";
 
+/**
+ * 브랜드 자산(엠블럼·OG 카드·앱 아이콘)을 새로 구울 때마다 올리는 버전.
+ * Discord/X/Kakao는 URL이 그대로면 캐시된 옛 미리보기를 계속 보여 주므로 쿼리로 깬다.
+ * 2026-12-24 새 원형 엠블럼 + CrossCheckGlobe OG 카드 = v2.
+ */
+const BRAND_ASSET_VERSION = "2";
+const OG_IMAGE = `/brand/og-1200x630.png?v=${BRAND_ASSET_VERSION}`;
+const ICON_512 = `/brand/icon-512.png?v=${BRAND_ASSET_VERSION}`;
+const APPLE_ICON_180 = `/brand/apple-icon-180.png?v=${BRAND_ASSET_VERSION}`;
+
 /** Wanted Sans — 상황실 본문·헤드라인. 글자 범위로 쪼갠 woff2라 화면이 쓰는 글자만 받는다. */
 const WANTED_SANS_CSS =
   "https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css";
@@ -86,10 +96,10 @@ export const metadata: Metadata = {
     alternateLocale: ["en_US"],
     images: [
       {
-        url: "/brand/og-1200x630.png",
+        url: OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: "CrossCheckGlobe — a 3D globe of geopolitical alerts with evidence",
+        alt: "CrossCheckGlobe — Geopolitical alerts, each with its sources and check status, on a globe",
       },
     ],
   },
@@ -98,11 +108,11 @@ export const metadata: Metadata = {
     title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
     description:
       "Geopolitical alerts with their sources and check status, on a single interactive 3D globe.",
-    images: ["/brand/og-1200x630.png"],
+    images: [OG_IMAGE],
   },
   icons: {
-    icon: [{ url: "/brand/icon-512.png", sizes: "512x512", type: "image/png" }],
-    apple: [{ url: "/brand/apple-icon-180.png", sizes: "180x180", type: "image/png" }],
+    icon: [{ url: ICON_512, sizes: "512x512", type: "image/png" }],
+    apple: [{ url: APPLE_ICON_180, sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,

@@ -30,3 +30,16 @@ describe("layout metadata — 네이버 서치어드바이저 소유확인", () 
     );
   });
 });
+
+describe("layout metadata — 브랜드 OG 카드·아이콘 캐시 갱신 버전", () => {
+  it("OG·Twitter 이미지와 아이콘 URL에 새 엠블럼 세대(?v=2)가 붙는다", () => {
+    const og = metadata.openGraph?.images;
+    const ogList = Array.isArray(og) ? og : og ? [og] : [];
+    const first = ogList[0] as { url?: string | URL } | string | undefined;
+    const ogUrl = typeof first === "string" ? first : first?.url;
+    expect(String(ogUrl)).toContain("/brand/og-1200x630.png?v=2");
+    expect(metadata.twitter?.images).toEqual(["/brand/og-1200x630.png?v=2"]);
+    expect(JSON.stringify(metadata.icons)).toContain("/brand/icon-512.png?v=2");
+    expect(JSON.stringify(metadata.icons)).toContain("/brand/apple-icon-180.png?v=2");
+  });
+});

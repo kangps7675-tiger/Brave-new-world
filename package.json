@@ -181,7 +181,9 @@
     "cap:sync": "cap sync",
     "cap:open:android": "cap open android",
     "cap:open:ios": "cap open ios",
-    "icons:native": "node scripts/generate-native-icons.js"
+    "icons:native": "python3 scripts/generate-brand-assets.py",
+    "brand:assets": "python3 scripts/generate-brand-assets.py",
+    "og:card": "node scripts/generate-og-card.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
