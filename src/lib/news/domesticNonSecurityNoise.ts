@@ -270,6 +270,14 @@ const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה(?! ראש)|(?:^|\s)ירי(?
 const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל(?!ת ראש)|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
 const FESTIVITY_GUIDE_RE =
   /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
+/** 23차 점검: 히브리어 광견병(자칼) 지역 소식, 음반·합창 문화 기사, 해군·해경의 지역 구조, 군사 낱말 없는 데이터센터 기사 */
+const HEBREW_RABIES_RE = /כלבת|תנים?\b|תן נגוע/;
+const MUSIC_RELEASE_RE =
+  /\b(?:releases?|released|unveils?) (?:a )?new (?:recording|album|single|song|version)\b|\b(?:choir|orchestra|carol|symphony|concert)\b[^.]{0,40}\b(?:records?|recording|performs?|performance|premiere)\b/i;
+const LOCAL_RESCUE_RE =
+  /\b(?:navy|coast ?guard|marine police)\b[^.]{0,20}\brescues?\b[^.]{0,80}\b(?:traffick\w*|fishermen|stranded|boat capsized|trawler|migrants)\b/i;
+const DATA_CENTER_MILITARY_RE =
+  /\b(?:military|defen[cs]e|army|navy|air force|pentagon|attack\w*|strikes?|drones?|sabotage|missiles?|export controls?|sanctions?|bound for|tax(?:es)?|tax breaks?|outage|offline)\b/i;
 /** 22차 점검: 통치자·인사의 가벼운 수술 소식, 사이버보안 업체 인수 */
 const MINOR_SURGERY_RE = /\b(?:minor|routine|successful|successfully)\s+(?:\w+\s+){0,2}surgery\b|\bundergoes?\s+(?:a\s+)?(?:minor|routine|successful)\b/i;
 const SECURITY_VENDOR_DEAL_RE =
@@ -523,6 +531,11 @@ export function classifyDomesticNonSecurityNoise(
   // 부상 낱말(נפצע)은 교통사고에도 나오므로 테러 핵심 낱말만 본다(20차 점검: 「נפצע」 때문에 네게브 아기 교통사고가 남았다)
   if (HEBREW_LOCAL_ROAD_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t)) return "accident";
   if (MINOR_SURGERY_RE.test(t)) return "health";
+  if (HEBREW_RABIES_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "health";
+  if (MUSIC_RELEASE_RE.test(t)) return "lifestyle";
+  if (LOCAL_RESCUE_RE.test(t)) return "accident";
+  // 데이터센터 요금·인허가 — 「nuclear-powered」·「tariffs」가 붙어도 산업 기사다(23차 점검). 군사 낱말이 있으면 남긴다
+  if (DATA_CENTER_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t) && !isStrategicInvestmentNews(t)) return "data-center";
   if (SECURITY_VENDOR_DEAL_RE.test(t) && !CYBER_INCIDENT_RE.test(t)) return "market";
   // 새해 불꽃놀이 안내·감염병 해설 — 「UAE New Year's Eve fireworks: where to watch」, 「What is MERS…」(20차 점검)
   if (FESTIVITY_GUIDE_RE.test(t)) return "lifestyle";

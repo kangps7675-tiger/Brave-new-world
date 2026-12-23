@@ -134,7 +134,7 @@ describe("17차 점검 — 뜻이 뒤집히거나 망가진 번역", () => {
 
   it("20차 점검: 반도체주·발표치·기업 사냥꾼·부스터 회수·1~3분기·궐석(러시아어)·left open", () => {
     expect(fixKoreanTranslation("Chip stocks slide after Nvidia downgrade", "엔비디아 하향 조정 후 칩 재고 하락")).toContain("칩주 하락");
-    expect(prepareEnglishForKoreanMt("Chip stocks slide")).toBe("Chip shares slide");
+    expect(prepareEnglishForKoreanMt("Chip stocks slide")).toBe("Chip equities slide");
     expect(fixKoreanTranslation("Treasuries steady before inflation print", "인플레이션 인쇄를 앞두고 국채 안정")).toContain("인플레이션 발표치");
     expect(fixKoreanTranslation("Corporate raider Carl Icahn", "기업 침입자 칼 아이칸")).toBe("기업 사냥꾼 칼 아이칸");
     expect(fixKoreanTranslation("SpaceX plans Starship booster catch", "스페이스X, 스타십 부스터 포획 계획")).toContain("부스터 회수");

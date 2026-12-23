@@ -29,6 +29,25 @@ const MARKET_DROPS_RE =
 
 const RULES: readonly Rule[] = [
   {
+    // 「indigenous」(국산) 무기·사업이 「원주민」으로(23차 점검: Project 77)
+    source: /\bindigenous(?:ly)?\b[^.]{0,60}\b(?:project|submarines?|frigates?|destroyers?|carriers?|fighters?|missiles?|jets?|aircraft|warships?|systems?|reactors?|engines?|drones?|tanks?|weapons?|production|built|developed|designed)\b/i,
+    from: /원주민(?:의)?/g,
+    to: "국산",
+  },
+  {
+    // 미 국채(Treasury yields)가 「재무부」로(23차 점검)
+    source: /\bTreasur(?:y|ies)\b[^.]{0,40}\byields?\b/i,
+    from: /(?:미국\s*)?재무부(?=\s*(?:와|과|,|및|채권|수익률|금리))/g,
+    to: "미 국채",
+  },
+  {
+    // 주식(stocks·shares)이 「공유」로(23차 점검)
+    source: /\b(?:stocks|shares|equities)\b/i,
+    unless: /\bshar(?:e|es|ed|ing) (?:with|the|a|an|data|information|intelligence|knowledge|border|power)\b/i,
+    from: /(칩|반도체|기술|주식)\s*공유/g,
+    to: "$1주",
+  },
+  {
     // 「ahead of」가 「in the run-up to」를 거쳐 「준비 기간에」·「준비하는 동안」으로 남은 번역(22차 점검)
     source: /\bahead of\b/i,
     from: /(?:[을를의])?\s*준비\s*(?:기간(?:에|에는|동안)?|하는\s*동안(?:에)?)/g,
@@ -550,7 +569,11 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   // 「Oil Returns Gains」(오른 폭을 반납)이 「석유 수익이 상승」으로
   [/\b(returns?|returned|returning|gives? back|gave back|giving back|pares?|pared|paring)\s+((?:its|some|all|most|earlier|early|recent|the)\s+)*gains\b/gi, "erases $2gains"],
   // 20차 점검: 「chip stocks」→「칩 재고」, 「inflation print」→「인쇄」, 「corporate raider」→「침입자」, 「first three quarters」→「1분기」
-  [/\b(chip|chipmaker|semiconductor|tech|AI|defen[cs]e|bank|energy|oil)\s+stocks\b/gi, "$1 shares"],
+  // 23차 점검: 「Hit Chip Stocks Harder」의 Hit을 이름으로, shares를 「공유」로 읽었다 — 주식으로 못 박는다
+  [/\bhit\s+((?:\w+\s+){0,2}(?:stocks|shares))\s+harder\b/gi, "hurt $1 more"],
+  [/\b(chip|chipmaker|semiconductor|tech|AI|defen[cs]e|bank|energy|oil)\s+stocks\b/gi, "$1 equities"],
+  // 「reportedly」가 번역에서 빠져 사실처럼 읽혔다(「이란, … 엔비디아 칩 사용」) — 「Reports say」로 앞에 세운다
+  [/^([^.?!]{0,120}?)\breportedly\s+/i, "Reports say $1"],
   [/\b(inflation|CPI|PCE|PPI|jobs|payrolls?|GDP)\s+prints?\b/gi, "$1 reading"],
   [/\bcorporate raiders?\b/gi, "activist investor"],
   [/\bfirst (?:three|3) quarters\b/gi, "first nine months"],
@@ -586,6 +609,9 @@ export function isKnownMistranslation(source: string, translated: string): boole
   // 「ahead of」(앞두고)가 비교 「…보다」로 남은 캐시 번역은 다시 번역한다(용어집을 거친 새 번역을 쓴다)
   if (/\bahead of\b/i.test(source) && !/\b(?:than|more|less|higher|lower|bigger|smaller)\b/i.test(source) && /[가-힣]보다\s/.test(translated)) return true;
   if (/\bahead of\b/i.test(source) && /준비\s*기간|준비하는\s*동안/.test(translated)) return true;
+  // 「reportedly」·「chip stocks」 오역 캐시는 새 용어집으로 다시 번역한다(23차 점검)
+  if (/\breportedly\b/i.test(source) && source.length <= 160 && !/보도|알려|전해|따르면|것으로|듯|의혹|주장/.test(translated)) return true;
+  if (/\b(?:chip|semiconductor) stocks\b/i.test(source) && /공유/.test(translated)) return true;
   if (/\banalysts?['’]?\s+calls?\b/i.test(source) && /전화|통화/.test(translated)) return true;
   const courtsVerb = !/\bwoo/i.test(source) && /\bwoo(?:s|ed|ing)\b/.test(prepareEnglishForKoreanMt(source));
   return courtsVerb && /법원|재판소|궁정/.test(translated);
