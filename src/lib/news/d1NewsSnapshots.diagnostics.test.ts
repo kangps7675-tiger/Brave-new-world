@@ -28,6 +28,9 @@ vi.mock("@/db", () => ({
           onConflictDoUpdate: async () => {
             if (state.writeError) throw state.writeError;
           },
+          onConflictDoNothing: async () => {
+            if (state.writeError) throw state.writeError;
+          },
         };
       },
     }),
