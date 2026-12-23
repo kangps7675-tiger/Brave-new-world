@@ -84,7 +84,7 @@ export const S = {
   // 바깥 틀 — 다크 카드
   page: css({ background: C.page, padding: "18px 8px" }),
   frame: css({ "font-family": FONT, "max-width": "600px", margin: "auto", color: C.ink, background: C.paper, border: `1px solid ${C.line}`, "border-radius": "8px", overflow: "hidden" }),
-  // 머리띠 — #02040a 터미널 다크바 (고정폭 배지 VERDICTGLOBE // MORNING BRIEF)
+  // 머리띠 — #02040a 터미널 다크바 (고정폭 배지 CROSSCHECKGLOBE // MORNING BRIEF)
   band: css({ background: C.head, color: C.headInk, padding: "11px 18px", "border-bottom": `1px solid ${C.headLine}`, "font-family": FONT_MONO, "font-size": "11px", "letter-spacing": ".12em", "line-height": "1.55", "text-transform": "uppercase" }),
   bandBrand: css({ display: "inline-block", border: `1px solid ${C.headLine}`, padding: "2px 7px", color: C.headInk, "font-weight": 700, "letter-spacing": ".12em" }),
   bandSlash: css({ color: C.accentCyan, margin: "0 7px", "font-weight": 700 }),
@@ -403,13 +403,13 @@ export function mailShell(inner: string, opts: { dir?: "rtl" } = {}): string {
 }
 
 /**
- * 맨 위 터미널 머리띠 — `VERDICTGLOBE // MORNING BRIEF` 배지 + 오른쪽 날짜·판 표기.
+ * 맨 위 터미널 머리띠 — `CROSSCHECKGLOBE // MORNING BRIEF` 배지 + 오른쪽 날짜·판 표기.
  * 메일마다 같은 띠를 쓰도록 한 곳에서 만든다. tag는 고정폭 배지(영문 대문자), meta는 오른쪽 글자.
  */
 export function mailBand(tag: string, meta = ""): string {
   return (
     `<div ${a("band")}>` +
-    `<span ${a("bandBrand")}>VERDICTGLOBE</span>` +
+    `<span ${a("bandBrand")}>CROSSCHECKGLOBE</span>` +
     `<span ${a("bandSlash")}>//</span>` +
     `<span ${a("bandTag")}>${escBand(tag)}</span>` +
     (meta ? `<span ${a("bandDate")}>${escBand(meta)}</span>` : "") +

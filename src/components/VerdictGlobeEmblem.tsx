@@ -3,7 +3,7 @@
 import { useId } from "react";
 
 /**
- * VerdictGlobe C안 — 위성 궤도 크레스트 엠블럼(순수 벡터 SVG).
+ * CrossCheckGlobe C안 — 위성 궤도 크레스트 엠블럼(순수 벡터 SVG).
  *
  * 2026-12-21 시안 `downloads/vg-emblem-c-orbit.png`를 그대로 옮겼다.
  * 지구본 경위선 + 교차하는 위성 궤도 2개 + 네 모서리 타겟팅 브래킷 +
@@ -16,7 +16,7 @@ import { useId } from "react";
  *   잔가지를 덜어 작은 크기에서도 지구본·궤도·브래킷이 또렷하게 읽히게 했다.
  * - `variant="detail"`  : 큰 자리(공유 카드·포스터 등)용. 참조 이미지의 가는 선과
  *   자잘한 눈금·훅·점 노드를 모두 살린다.
- * - `VerdictGlobeEmblem` : 심볼 아래에 `VERDICTGLOBE` / 괘선·앰버 눈금 / `FACT TERMINAL`
+ * - `VerdictGlobeEmblem` : 심볼 아래에 `CROSSCHECKGLOBE` / 괘선·앰버 눈금 / `FACT TERMINAL`
  *   각인을 붙인 전체 크레스트.
  */
 
@@ -356,13 +356,13 @@ export function VerdictGlobeEmblemSymbol({
 }
 
 /**
- * 전체 크레스트 — 심볼 아래에 `VERDICTGLOBE`, 앰버 눈금이 달린 괘선,
+ * 전체 크레스트 — 심볼 아래에 `CROSSCHECKGLOBE`, 앰버 눈금이 달린 괘선,
  * 그리고 앰버 `FACT TERMINAL` 각인을 얹은 순수 벡터 엠블럼.
  */
 export function VerdictGlobeEmblem({
   variant = "detail",
   className,
-  title = "VerdictGlobe — FACT TERMINAL",
+  title = "CrossCheckGlobe — FACT TERMINAL",
 }: {
   variant?: VerdictGlobeEmblemVariant;
   className?: string;
@@ -392,11 +392,11 @@ export function VerdictGlobeEmblem({
         textAnchor="middle"
         fill={WHITE}
         style={{ fontFamily: FONT_SANS }}
-        fontSize="26"
+        fontSize="22"
         fontWeight="800"
-        letterSpacing="2.4"
+        letterSpacing="1.6"
       >
-        VERDICTGLOBE
+        CROSSCHECKGLOBE
       </text>
       <g aria-hidden="true">
         <line x1="20" y1="296" x2="260" y2="296" stroke={WHITE} strokeOpacity="0.45" strokeWidth="1.2" />

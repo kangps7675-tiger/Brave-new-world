@@ -1,20 +1,20 @@
 ---
 name: premium-terminal-landing
 description: >
-  Use when building or redesigning a VerdictGlobe landing page, hero, or
+  Use when building or redesigning a CrossCheckGlobe landing page, hero, or
   scroll-driven product story (LanguageGateOverlay, landing sections, pricing
   or launch pages): premium mini-Bloomberg terminal texture, sticky hero
   curtain and video fade, scroll text fill, sticky card stack, lighting and
   restraint rules, GPU-only scroll motion and prefers-reduced-motion care.
 ---
 
-# Premium Terminal Landing (VerdictGlobe)
+# Premium Terminal Landing (CrossCheckGlobe)
 
-VerdictGlobe의 랜딩은 블룸버그 터미널을 미니어처로 줄인 화면이다. 어두운 베이스 위에
+CrossCheckGlobe의 랜딩은 블룸버그 터미널을 미니어처로 줄인 화면이다. 어두운 베이스 위에
 1px 헤어라인과 앰버 한 점만 두고, 스크롤에 따라 지구본·문장·카드가 하나의 흐름으로
 펼쳐진다. 이 스킬은 `anthropics/skills`의 `frontend-design`, `MengTo/Skills`의
 `cinematic-scroll-storytelling`, `MiddleSugar7000/premium-saas-web-skill`의 원칙을
-VerdictGlobe의 랜딩(`src/components/LanguageGateOverlay.tsx`)에 맞게 묶은 것이다.
+CrossCheckGlobe의 랜딩(`src/components/LanguageGateOverlay.tsx`)에 맞게 묶은 것이다.
 
 - `frontend-design` (anthropics/skills, Apache-2.0) — 주제에서 나오는 고유한 시각 결정, 한 곳에만 힘을 쓰는 절제, 자기 비평.
 - `cinematic-scroll-storytelling` (MengTo/Skills, MIT) — 스크롤 연동 진행도, sticky 카드 스택, 한 줄씩 켜지는 텍스트, 스크롤 하이재킹 금지.

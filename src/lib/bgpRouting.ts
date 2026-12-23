@@ -300,7 +300,7 @@ async function fetchCountry(
     const res = await fetchImpl(url, {
       headers: {
         Accept: "application/json",
-        "User-Agent": "VerdictGlobe/1.0 RIPEstat country-resource-stats bridge",
+        "User-Agent": "CrossCheckGlobe/1.0 RIPEstat country-resource-stats bridge",
       },
       signal: controller.signal,
       cache: "no-store",

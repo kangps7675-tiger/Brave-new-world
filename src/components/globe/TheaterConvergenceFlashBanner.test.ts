@@ -10,7 +10,7 @@ function convergenceAlert(tier: "elevated" | "critical"): FlashAlert {
     kind: "breaking",
     title: "[대만해협 · 수렴 경보] 3개 독립 축 동시 이상 (항공·해상 · 예측시장 · 공식발표)",
     text: "최근 48시간, 대만해협 권역에서 3개 독립 축의 관측 신호가 같은 시점에 잡혔습니다.",
-    source: "VerdictGlobe 수렴 레이더",
+    source: "CrossCheckGlobe 수렴 레이더",
     category: "convergence",
     market: null,
     macro: null,

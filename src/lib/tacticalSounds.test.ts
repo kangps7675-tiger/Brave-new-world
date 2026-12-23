@@ -133,7 +133,7 @@ function ruleAlert(over: Record<string, unknown> = {}): FlashAlert {
     id: "rule-1",
     kind: "breaking",
     title: "조건 발동 · 호르무즈 통행",
-    source: "VerdictGlobe · 조건 경보",
+    source: "CrossCheckGlobe · 조건 경보",
     category: "rule",
     market: null,
     macro: null,

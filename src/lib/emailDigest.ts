@@ -125,8 +125,8 @@ export function buildDigest(
   const subject =
     input.subject ??
     (ko
-      ? `[VerdictGlobe] 선박 피격 ${shownIncidents.length}건 · 전쟁위험 보험료 ${shownQuotes.length}곳 — ${dateStr}`
-      : `[VerdictGlobe] ${shownIncidents.length} ship incident(s) · ${shownQuotes.length} war-risk figure(s) — ${dateStr}`);
+      ? `[CrossCheckGlobe] 선박 피격 ${shownIncidents.length}건 · 전쟁위험 보험료 ${shownQuotes.length}곳 — ${dateStr}`
+      : `[CrossCheckGlobe] ${shownIncidents.length} ship incident(s) · ${shownQuotes.length} war-risk figure(s) — ${dateStr}`);
 
   const textParts: string[] = [];
   const htmlParts: string[] = [
@@ -256,8 +256,8 @@ const CONFIRM_HINT: Record<DigestLang, string> = {
 };
 
 const CONFIRM_FOOT: Record<DigestLang, string> = {
-  ko: "VerdictGlobe · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다.",
-  en: "VerdictGlobe · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.",
+  ko: "CrossCheckGlobe · 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다. 메일 주소는 위 확인을 누른 뒤에만 쓰입니다.",
+  en: "CrossCheckGlobe · For reference only; not a basis for investment or navigation decisions. Your address is used only after you confirm above.",
 };
 
 const CONFIRM_COPY: Record<DigestLang, Record<"briefing" | "deep", ConfirmMailCopy>> = {
@@ -349,11 +349,11 @@ export function buildConfirmMail(
   const deep = input.deepReport === true;
   const subject = deep
     ? ko
-      ? "[VerdictGlobe] 심층 보고서 신청 — 확인해 주세요"
-      : "[VerdictGlobe] In-depth reports — confirm your request"
+      ? "[CrossCheckGlobe] 심층 보고서 신청 — 확인해 주세요"
+      : "[CrossCheckGlobe] In-depth reports — confirm your request"
     : ko
-      ? "[VerdictGlobe] 매일 아침 브리핑 — 구독 확인해 주세요"
-      : "[VerdictGlobe] Your daily briefing — confirm your email";
+      ? "[CrossCheckGlobe] 매일 아침 브리핑 — 구독 확인해 주세요"
+      : "[CrossCheckGlobe] Your daily briefing — confirm your email";
   const copy = CONFIRM_COPY[lang][deep ? "deep" : "briefing"];
   const { band, pre, title, lead, boxTitle, items, linkLabel, note: ignore, when } = copy;
   const buttonHint = CONFIRM_HINT[lang];

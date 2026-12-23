@@ -647,7 +647,7 @@ export function theaterConvergenceFlashInput(
     category: "convergence",
     title: decision.titleKo,
     text: decision.textKo,
-    source: "VerdictGlobe 수렴 레이더",
+    source: "CrossCheckGlobe 수렴 레이더",
     lat: decision.lat,
     lng: decision.lng,
     at: now,

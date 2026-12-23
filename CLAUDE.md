@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-이 프로젝트(VerdictGlobe, 2026-12-16까지 임시 이름은 conflict-view)에서 에이전트가 작업할 때 지켜야 할 규칙.
+이 프로젝트(CrossCheckGlobe, 2026-12-16까지 임시 이름은 conflict-view)에서 에이전트가 작업할 때 지켜야 할 규칙.
 
 ## 이 문서 갱신 (상시, 2026-12-15)
 
@@ -8,7 +8,7 @@
 
 ## 제품 컨셉 (2026-12-23, 필성 지시)
 
-VerdictGlobe는 군사·지정학 사건에 근거 등급(확인·유력·자료 없음)을 붙이고, 그 사건이 닿는 자산과 예측시장을 같은 화면에서 잇는 터미널이다. 방향은 군사 OSINT와 투자 둘이다. 지도만 있는 서비스와 시세만 있는 서비스 사이가 비어 있어서, 둘을 근거로 잇는 데 자리를 잡는다. 속보를 빨리 찍는 경쟁은 하지 않는다. 타깃은 방산·원자재·해운을 보는 트레이더와 리서처다.
+CrossCheckGlobe는 군사·지정학 사건에 근거 등급(확인·유력·자료 없음)을 붙이고, 그 사건이 닿는 자산과 예측시장을 같은 화면에서 잇는 터미널이다. 방향은 군사 OSINT와 투자 둘이다. 지도만 있는 서비스와 시세만 있는 서비스 사이가 비어 있어서, 둘을 근거로 잇는 데 자리를 잡는다. 속보를 빨리 찍는 경쟁은 하지 않는다. 타깃은 방산·원자재·해운을 보는 트레이더와 리서처다.
 - **군사 OSINT 자료**(기지·항모·핵잠·핵시설 등)는 값마다 출처 URL과 확인일을 남기고, 화면에도 출처와 `확인`·`유력`·`자료 없음`·`미확인`을 같이 보인다. 이 셋이 없는 값은 화면에 올리지 않는다. 공용 검사는 `src/data/militaryOsintIntegrity.test.ts`다. 항모용 `validateNavalEvidence`(`src/lib/maritime/navalEvidenceValidator.ts`)로 기지·해외 항모·핵잠 검증 시드·전략 핵시설의 출처 URL·확인일·좌표와 id 중복을 한꺼번에 본다. 새 군사 자료 파일은 이 테스트의 `SETS`에 한 줄을 더한다. 빈 곳 하나: 전략 핵시설(`strategicNuclearSites.ts`)에는 확인일 칸이 없어 확인일 검사에서 빠져 있고, 테스트에 `it.todo`로 적어 뒀다. 자동 수집 자료와 실시간 핵잠 후보는 이 검사 밖이다.
 - **투자 화면**은 사건·속보에 이어질 때 둔다. 예측시장 카드, 시세 보드, 차트, 공시 칸이 그 예다. 사건과 이어지지 않는 시세판은 새로 만들지 않는다. 같은 시간대에 걸린 단서까지만 적고 원인을 단정하지 않으며, 사라·팔라는 말은 쓰지 않는다.
 - 전쟁사 유비·첩보 블록 도감 같은 읽을거리는 사건 판정에 이어지지 않으면 우선순위를 낮춘다.
@@ -48,7 +48,7 @@ VerdictGlobe는 군사·지정학 사건에 근거 등급(확인·유력·자료
 
 ## 에이전트 스킬 (2026-12-19)
 
-`.agents/skills/`에 공개 스킬 팩 5종에서 VerdictGlobe의 웹·성능·보안·마케팅에 쓰는 핵심 스킬만 골라 넣었다. 원본 파일은 이 저장소 문구 규칙으로 고치지 않았다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있다. 맡은 작업에 맞는 스킬이 있으면 그 폴더의 `SKILL.md`를 먼저 읽는다. Codex는 저장소의 `.agents/skills`를 바로 읽는다.
+`.agents/skills/`에 공개 스킬 팩 5종에서 CrossCheckGlobe의 웹·성능·보안·마케팅에 쓰는 핵심 스킬만 골라 넣었다. 원본 파일은 이 저장소 문구 규칙으로 고치지 않았다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있다. 맡은 작업에 맞는 스킬이 있으면 그 폴더의 `SKILL.md`를 먼저 읽는다. Codex는 저장소의 `.agents/skills`를 바로 읽는다.
 
 - **vercel-labs/agent-skills** (6개, `.agents/skills/<이름>/`): `composition-patterns`, `deploy-to-vercel`, `react-best-practices`, `vercel-optimize`, `web-design-guidelines`, `writing-guidelines`
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
@@ -65,7 +65,7 @@ trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러�
 
 ## 극단적 팩트주의 ACH 인사이트 (상시, 2026-12-20)
 
-AI가 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 때 `.agents/skills/extreme-fact-insight/SKILL.md`를 따른다. 정보분석의 경쟁가설분석(ACH)과 증거 등급([liberty91ltd/cti-skills](https://github.com/liberty91ltd/cti-skills), MIT)에 관측·주장·추론·미확인 4분류([KhademOHAli1/investigate-and-fact-check](https://github.com/KhademOHAli1/investigate-and-fact-check), MIT)를 VerdictGlobe 자료에 맞게 결합했다.
+AI가 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 때 `.agents/skills/extreme-fact-insight/SKILL.md`를 따른다. 정보분석의 경쟁가설분석(ACH)과 증거 등급([liberty91ltd/cti-skills](https://github.com/liberty91ltd/cti-skills), MIT)에 관측·주장·추론·미확인 4분류([KhademOHAli1/investigate-and-fact-check](https://github.com/KhademOHAli1/investigate-and-fact-check), MIT)를 CrossCheckGlobe 자료에 맞게 결합했다.
 
 - **관측·주장·추론·미확인**: 자료에 적힌 사실, 누군가 한 말, 분석가 해석, 자료에 없는 것을 문장마다 구분한다. 확인된 사실이 없으면 `자료 없음`·`미확인`, 인과가 확정되지 않았으면 `연관 가능성`으로만 쓴다.
 - **경쟁가설분석**: 가설을 최소 3개(평시 가동·우연·센서 오류 같은 반증 가설 포함) 세우고 반박 증거로만 지운다. 모든 가설에 맞는 비변별 근거는 버리고, 단일 출처·언론 발(`press_originated`) 보도는 린치핀(결론을 가르는 근거)으로 승격하지 않는다.
@@ -75,13 +75,13 @@ AI가 분석·요약·인사이트 글을 쓰거나 그 프롬프트를 고칠 �
 
 ## 프리미엄 터미널 랜딩 (상시, 2026-12-20)
 
-VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거나 고칠 때(`LanguageGateOverlay`, `LandingContent`, `LandingCurtain` 등)는 `.agents/skills/premium-terminal-landing/SKILL.md`를 먼저 읽는다. `anthropics/skills`의 `frontend-design`(Apache-2.0), `MengTo/Skills`의 `cinematic-scroll-storytelling`(MIT), `MiddleSugar7000/premium-saas-web-skill`(MIT) 원칙을 VerdictGlobe 랜딩에 맞게 묶었다.
+CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거나 고칠 때(`LanguageGateOverlay`, `LandingContent`, `LandingCurtain` 등)는 `.agents/skills/premium-terminal-landing/SKILL.md`를 먼저 읽는다. `anthropics/skills`의 `frontend-design`(Apache-2.0), `MengTo/Skills`의 `cinematic-scroll-storytelling`(MIT), `MiddleSugar7000/premium-saas-web-skill`(MIT) 원칙을 CrossCheckGlobe 랜딩에 맞게 묶었다.
 
 - **슬롭 금지**: 모든 카드 fade-up, 보라 그라데이션, 두 번째 포인트 컬러(시안·에메랄드·로즈), 뜻 없는 배지·이모지·지어낸 수치를 쓰지 않는다.
 - **조명·절제**: 다크 베이스 + 앰버 한 점(화면 면적 5% 이하), 패널 상단 1px sheen, 1px 헤어라인 보더, 흰색 투명도(100/75/55/40) 기반 텍스트 계층.
 - **스크롤**: `sticky` 히어로를 `z-10` 커튼 본문이 덮고(영상 페이드아웃), 선언문은 `--landing-fill`로 한 구절씩 켜지며, 01→04 카드는 sticky로 포개지며 이전 카드가 `scale 0.94`로 물러난다. 스크롤마다 `useState` 리렌더 없이 DOM ref의 CSS 변수 + `requestAnimationFrame`, 바뀌는 속성은 `transform`·`opacity`만 쓴다.
 - **모션 줄이기**: `prefers-reduced-motion: reduce`에서는 커튼·텍스트 필·카드 스택을 정적 상태로 둔다. 지구본 영상의 무음 자동재생은 설정과 무관하게 유지한다.
-- **상단 바 엠블럼(2026-12-21)**: 히어로 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)다. 왼쪽에 `BETA` 배지 + `VerdictGlobe` H1(`#lang-gate-title`) + 표어, 정중앙에 C안 위성 궤도 **엠블럼 심볼만 단독**으로(글자·괘선 없이 `VerdictGlobeEmblemSymbol` 48px / `lg` 56px · 밝은 글로우·`brightness` 없이 `bg-slate-950/80` 어두운 링과 얇은 딥 앰버 링으로 가라앉힌 다크 톤, 내부 색은 스틸 `#cbd5e1` · 딥 앰버 `#d97706` · 브론즈 `#b45309`), 오른쪽에 터미널 상태를 두고, 중앙 블록은 `pointer-events-none`이다. 상단 바 세로 여백은 `py-1`(약 57px / 65px), 768~1023px에서는 표어(`GEOPOLITICAL INTELLIGENCE`)와 `ACCESS / 01`을 감춰 중앙과 겹치지 않게 하고, 390px 컴팩트 게이트에는 같은 다크 톤의 56px 심볼만 얹는다.
+- **상단 바 엠블럼(2026-12-21)**: 히어로 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)다. 왼쪽에 `BETA` 배지 + `CrossCheckGlobe` H1(`#lang-gate-title`) + 표어, 정중앙에 C안 위성 궤도 **엠블럼 심볼만 단독**으로(글자·괘선 없이 `VerdictGlobeEmblemSymbol` 48px / `lg` 56px · 밝은 글로우·`brightness` 없이 `bg-slate-950/80` 어두운 링과 얇은 딥 앰버 링으로 가라앉힌 다크 톤, 내부 색은 스틸 `#cbd5e1` · 딥 앰버 `#d97706` · 브론즈 `#b45309`), 오른쪽에 터미널 상태를 두고, 중앙 블록은 `pointer-events-none`이다. 상단 바 세로 여백은 `py-1`(약 57px / 65px), 768~1023px에서는 표어(`GEOPOLITICAL INTELLIGENCE`)와 `ACCESS / 01`을 감춰 중앙과 겹치지 않게 하고, 390px 컴팩트 게이트에는 같은 다크 톤의 56px 심볼만 얹는다.
 - **보존**: `useLandingVideoAutoplay`·`영상 소리` 토글·`holdLandingSound()`·BETA 칩·SEC 01~04 문구·768px 미만 컴팩트 게이트·`?enter=1` 스킵·e2e 선택자(`/한국어로 들어가기|^한국어$/`).
 - **코드**: `src/components/LanguageGateOverlay.tsx`, `src/components/VerdictGlobeEmblem.tsx`(순수 벡터 SVG: `VerdictGlobeEmblemSymbol` compact/detail과 각인까지 들어간 `VerdictGlobeEmblem`), `src/app/globals.css`의 `.landing-terminal-*`, 테스트 `src/components/LanguageGateOverlay.test.ts`·`src/components/VerdictGlobeEmblem.test.ts`.
 
@@ -397,7 +397,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 신규 방문자의 첫 지구본 화면은 속보 중심이다(완료). 기본 패키지 `breaking`(`viewPackages.ts`), 레이어는 `firstScreenLayers.ts`의 `FIRST_SCREEN_BREAKING_ON/OFF`. 지구본은 마운트 때 `loadLayerPrefs()`만 읽으므로 레이어는 `layerPrefs.ts`의 `firstVisitLayerPrefs`에서 정해진다. 해운 패키지(`maritime`)와 그 레이어는 「무엇을 볼까요 → 해운 위험」용으로 남아 있다.
 - `src/lib/firstScreen.test.ts`가 랜딩 약속과 첫 화면 레이어를 맞춰 지킨다. 레이어를 바꾸면 랜딩 문구와 이 테스트를 같이 고친다.
 - 새 레이어·패널은 위 「새 기능·레이어 추가 기준」을 그대로 따른다. 케이스 파일의 증거나 판정에 연결될 때만 노출한다. 군사 OSINT와 투자 방향은 「제품 컨셉」을 따른다.
-- 이메일(2026-12-15 코드 기준): 매일 한국시간 아침 7시(UTC 22:00, `EMAIL_DIGEST_CRON`)에 일간 브리핑이 한 번 나간다. 구독자가 저장한 국가·언어로 한국어 판(`kr`)과 영어 글로벌 판(`global-en`)이 갈리고, 글로벌 판은 고른 언어로 하루 한 번 번역한다. 내용은 전선별 새 소식과 공식 문서 원문이며 한국어 판에는 한국 시사점이 붙는다. 해운 요약은 본 브리핑을 못 만들었을 때의 대체용이다. 분야 7개 심층 보고서는 선택 가입이고 분야마다 정해진 요일에 간다. 코드는 `workers/cron-ingest/src/emailSub.ts`와 `src/lib/insight/dailyBriefingDispatch.ts`다. 베타 얼리버드 예약(`tier: "earlybird"`)은 같은 구독 행에 `tier='earlybird'`·`earlybird_reserved_at`을 남기고(`drizzle/0068_email_subscriber_earlybird.sql`), 같은 주소 첫 예약일 때만 `EARLYBIRD_NOTIFY_EMAIL`로 운영자에게 한 통 보낸다(비어 있으면 알림만 건너뛴다). `RESEND_API_KEY`와 `EMAIL_FROM`이 없으면 아무것도 보내지 않으므로 실제 발송 여부는 Resend 대시보드로 확인한다. 2026-12-23까지 `EMAIL_FROM`은 Resend 시험용 주소 `onboarding@resend.dev`였다. 이 주소는 Resend 계정 주인에게만 배달되므로 구독자 메일이 나가려면 `crosscheckglobe.com` 도메인 인증과 시크릿 교체가 필요하다(`docs/email-sender-domain.md`). `workers/cron-ingest/src/mailFrom.ts`가 주소만 든 값에 `VerdictGlobe` 이름을 붙이고, 시험용 주소면 로그에 경고한다. 동의 문구(`emailConsent.ts`)와 랜딩 설명은 이 내용과 맞춰 둔다. 주 4회 발송은 만들지 않았다(`주 4회`라고 쓰지 않는다).
+- 이메일(2026-12-15 코드 기준): 매일 한국시간 아침 7시(UTC 22:00, `EMAIL_DIGEST_CRON`)에 일간 브리핑이 한 번 나간다. 구독자가 저장한 국가·언어로 한국어 판(`kr`)과 영어 글로벌 판(`global-en`)이 갈리고, 글로벌 판은 고른 언어로 하루 한 번 번역한다. 내용은 전선별 새 소식과 공식 문서 원문이며 한국어 판에는 한국 시사점이 붙는다. 해운 요약은 본 브리핑을 못 만들었을 때의 대체용이다. 분야 7개 심층 보고서는 선택 가입이고 분야마다 정해진 요일에 간다. 코드는 `workers/cron-ingest/src/emailSub.ts`와 `src/lib/insight/dailyBriefingDispatch.ts`다. 베타 얼리버드 예약(`tier: "earlybird"`)은 같은 구독 행에 `tier='earlybird'`·`earlybird_reserved_at`을 남기고(`drizzle/0068_email_subscriber_earlybird.sql`), 같은 주소 첫 예약일 때만 `EARLYBIRD_NOTIFY_EMAIL`로 운영자에게 한 통 보낸다(비어 있으면 알림만 건너뛴다). `RESEND_API_KEY`와 `EMAIL_FROM`이 없으면 아무것도 보내지 않으므로 실제 발송 여부는 Resend 대시보드로 확인한다. 2026-12-23까지 `EMAIL_FROM`은 Resend 시험용 주소 `onboarding@resend.dev`였다. 이 주소는 Resend 계정 주인에게만 배달되므로 구독자 메일이 나가려면 `crosscheckglobe.com` 도메인 인증과 시크릿 교체가 필요하다(`docs/email-sender-domain.md`). `workers/cron-ingest/src/mailFrom.ts`가 주소만 든 값에 `CrossCheckGlobe` 이름을 붙이고, 시험용 주소면 로그에 경고한다. 동의 문구(`emailConsent.ts`)와 랜딩 설명은 이 내용과 맞춰 둔다. 주 4회 발송은 만들지 않았다(`주 4회`라고 쓰지 않는다).
 
 ## 전략 투자 속보 (2026-12-16)
 
@@ -458,13 +458,14 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 
 독 칸의 아이콘은 이모지가 아니라 `src/components/globe/dockIcons.tsx`의 선 아이콘이다(2026-12-16). 새 칸을 달 때도 이모지를 쓰지 않는다. 다른 단추의 이모지는 `src/components/ui/LineIcon.tsx`에서 이름으로 골라 바꾼다(2026-12-16에 `src/components`의 그림 이모지를 모두 바꿨고, `LineIcon.test.ts`가 이 폴더에 다시 들어오는 것을 잡는다. ⚙·✓·▲ 같은 글자 기호는 허용한다). 선택된 칸은 왼쪽 막대와 `cv-layer2` 면으로 보이고, 예측시장 칸은 맨 아래에 둔다. 예측시장 칸(`PolymarketNavChip`의 `rail`)도 같은 `cv-*` 면 색을 쓴다. 칸을 누르면 가운데 큰 창(폭 64rem, 뒤에 막)이 뜬다. 작은 팝오버에는 매크로 신호·일정·목록이 눌려 들어가 읽을 수 없었다. 창과 상단 칩(`chip`)은 아직 베이지다.
 
-## 서비스명 = VerdictGlobe (2026-12-16)
+## 서비스명 = CrossCheckGlobe (2026-12-16 VerdictGlobe → 2026-12-24 CrossCheckGlobe)
 
-서비스명은 **VerdictGlobe**다. 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch·CONFLICT-VIEW)은 화면에 남기지 않는다.
-- 브랜드 표기(`CONFLICT-VIEW`)는 2026-12-16 PR에서 `VerdictGlobe`로 바꿨다. 코드·테스트·메일 제목·앱 표시 이름·OG 카드가 여기 해당한다.
-- **주소는 `https://www.crosscheckglobe.com`이다 (2026-12-23 verdictglobe.com이 DNS에서 빠져 이 주소로 바꿨다).** 배포 환경의 `NEXT_PUBLIC_SITE_URL`·`CAP_SERVER_URL`·`EMAIL_FROM` 값이 옛 주소면 코드 기본값보다 우선하니 같이 바꾼다. `NEXT_PUBLIC_SITE_URL` 기본값이 이 주소이고, canonical·OG·공유·메일 링크·네이티브 앱이 여는 주소·User-Agent에 적힌 URL은 전부 이 값이다. `crosscheckglobe.com`은 www로 308 리다이렉트된다. 옛 주소 `https://conflict-view.vercel.app`으로 들어온 페이지 요청(GET·HEAD, `/api` 제외)은 미들웨어가 같은 경로의 새 주소로 308 넘긴다(`src/lib/legacyHostRedirect.ts`, 끄려면 `LEGACY_HOST_REDIRECT=off`). `/api`는 넘기지 않고, 옛 주소는 API 출처 허용 목록(`src/lib/apiOriginGuard.ts`)과 봇 허용 패턴에 호환용으로 남긴다.
-- 인프라 식별자는 바꾸지 않는다: localStorage·IndexedDB 키 `straitdesk-*`, 설정 파일 `src/config/straitdesk.config.ts`, 도메인 `straitdesk.app`, 외부 호출 User-Agent `StraitDesk/…`·`ConflictViewBot/…`·`conflict-view/0.2`, npm 패키지명 `strait-desk`, Cloudflare 워커 `conflict-view-ingest`, D1 `conflict-view-db`, R2 `conflict-view-data`, 앱 id `com.philsolution.conflictview`. 바꾸면 방문자 설정·배포·스토어 등록이 끊긴다.
-- 이미지로 구워진 이름은 코드로 못 바꾼다. `public/brand/og-1200x630.png`는 2026-12-16에 VerdictGlobe로 다시 그렸다. 같은 방식(Playwright로 1200×630 캡처)으로 다시 만들 수 있다.
+서비스명은 **CrossCheckGlobe**다. 사용자에게 보이는 이름은 `src/lib/brand.ts`(`BRAND_NAME`)만 거쳐 쓴다. 옛 이름(Strait Desk·Brave New World·GeoWatch·CONFLICT-VIEW·VerdictGlobe)은 화면에 남기지 않는다.
+- 브랜드 표기는 2026-12-16에 `CONFLICT-VIEW` → `VerdictGlobe`로, 2026-12-24에 도메인 전환과 함께 `CrossCheckGlobe`로 바꿨다. 코드·테스트·메일 제목·앱 표시 이름·OG 카드가 여기 해당한다. 한글·영문 모두 `CrossCheckGlobe`로 쓴다(공백 없음).
+- **주소는 `https://www.crosscheckglobe.com`이다 (2026-12-24 가비아에서 `verdictglobe.com` → `crosscheckglobe.com` 전환).** `NEXT_PUBLIC_SITE_URL` 기본값이 이 주소이고, canonical·OG·공유·메일 링크·네이티브 앱이 여는 주소·User-Agent에 적힌 URL은 전부 이 값이다. `crosscheckglobe.com`은 www로 308 리다이렉트된다. 옛 주소 `https://conflict-view.vercel.app`과 옛 도메인 `verdictglobe.com`·`www.verdictglobe.com`으로 들어온 페이지 요청(GET·HEAD, `/api` 제외)은 미들웨어가 같은 경로의 새 주소로 308 넘긴다(`src/lib/legacyHostRedirect.ts`, 끄려면 `LEGACY_HOST_REDIRECT=off`). `/api`는 넘기지 않고, 옛 주소·옛 도메인은 API 출처 허용 목록(`src/lib/apiOriginGuard.ts`)과 봇 허용 패턴에 호환용으로 남긴다.
+- 인프라 식별자는 바꾸지 않는다: localStorage·IndexedDB 키 `straitdesk-*`, 설정 파일 `src/config/straitdesk.config.ts`, 도메인 `straitdesk.app`, 외부 호출 User-Agent `StraitDesk/…`·`ConflictViewBot/…`·`conflict-view/0.2`, npm 패키지명 `strait-desk`, Cloudflare 워커 `conflict-view-ingest`, D1 `conflict-view-db`, R2 `conflict-view-data`, 앱 id `com.philsolution.conflictview`, 프리미엄 퍼널 해시 솔트 `verdictglobe-pro-funnel-v1`, 추가 출처 환경변수 `VERDICTGLOBE_ALLOWED_ORIGINS`, 엠블럼 컴포넌트 심볼 `VerdictGlobeEmblem*`·파일명 `VerdictGlobeEmblem.tsx`. 바꾸면 방문자 설정·배포·스토어 등록이 끊긴다.
+- 이미지로 구워진 이름은 코드로 못 바꾼다. `public/brand/og-1200x630.png`는 2026-12-16에 **VerdictGlobe**로 그렸고 아직 다시 굽지 않았다(2026-12-24 기준). 같은 방식(Playwright로 1200×630 캡처)으로 `CrossCheckGlobe`로 다시 만들어야 한다. 앱 아이콘·스플래시·`emblem-symbol.svg`는 글자 없는 엠블럼 심볼이라 그대로 쓴다.
+- 소유확인 메타: `naver-site-verification`은 2026-12-24 `crosscheckglobe.com`용으로 새로 받은 토큰(`67452f579aeb23d372de82ab285d6bac53d8fbc1`)이 `src/app/layout.tsx`에 들어 있다. Google 소유확인 메타 태그는 코드에 없다(Search Console은 새 도메인을 다시 등록해야 한다).
 
 ## 2026-11-06 세슘(위성) 제거
 
@@ -883,7 +884,7 @@ GPS 재밍 레이어(`/api/gps-jam`)에 어제 GPSJam 일별 CSV와 별도로 ad
 
 우측 도크에 「긴급공시·무기수출」 칸(`filings`) 하나를 더했다. 한 패널 안에서 필터 칩 `전체 | 미 상장사 긴급공시 | 미 해외 무기수출 공고`로 두 줄기를 골라 본다.
 - 화면 이름표(2026-12-19, 필성 지시): 생짜 약어 `SEC 8-K` → **미 상장사 긴급공시**(`US Corporate Filings`), `DSCA FMS` → **미 해외 무기수출 공고**(`US Arms Sales Notices`), 패널·도크 제목 `SEC 8-K · DSCA FMS 실시간 공시` → **긴급 공시 · 무기수출 공고**(`Corporate Filings · Arms Sales`), 도크 칸 이름표 `공시·FMS` → `긴급공시·무기수출`(`Filings·Arms`). 같은 이름을 Flash 분류 라벨(`flashAlert.ts`), 시안 배너 배지·버튼(`FlashAlertOverlay.tsx`), Flash 배너 제목(`filingWatch.ts` — `LMT corporate filing · …`, `Australia arms sales notice · …`), 폰 「핵심 신호」 줄·시트 제목(`MobileSignalStrip.tsx`), A4 레코드(`filingA4.ts` — agency `U.S. Securities and Exchange Commission (SEC) · LMT`, `U.S. Defense Security Cooperation Agency (DSCA)`, source `US Corporate Filings (8-K)`, `US Arms Sales Notices`)에도 적용했다. A4 머리말 직통 배지에 SEC·DSCA 규칙을 더했다(`OfficialRecordA4Modal.tsx`). 무기수출 유형 배지는 `수출 제안`/`Sale proposal`, `기술 민감도`/`Sensitivity`다. 행 안의 `8-K`·`6-K` 서식 배지는 사실 표기라 남기고 툴팁에 「긴급공시 양식」이라고 설명한다. 줄을 누르면 외부 링크로 바로 튕기지 않고 양피지 A4 원문 창(`OfficialRecordA4Modal`, 전보음)을 먼저 띄우고, 그 안의 「원문 열기 ↗」가 원문으로 간다(`FilingA4Host` + `filingA4Store`).
-- **SEC 8-K/6-K** (`GET /api/sec-filings`, `src/lib/secFilings.ts`): SEC EDGAR `data.sec.gov/submissions/CIK{cik}.json`에서 방산·반도체·에너지 8곳(LMT·RTX·NOC·NVDA·INTC·TSM·XOM·CVX)의 최근 8-K(TSM은 6-K) 회사당 3건을 읽는다. 모든 요청에 `User-Agent: VerdictGlobe/1.0 (contact@crosscheckglobe.com)`을 붙이고 2곳씩 묶어 150ms 쉬어 SEC 초당 10건 상한 아래로 둔다. 라우트가 10분 메모리 캐시 + CDN 5분. 2026-12-19 라이브에서 8/8 소스, 24건(최신 TSM 6-K 2026-12-17 ~ LMT 8-K 2026-07-23), 0.86초였다. EDGAR 원문 문서 주소(`sec.gov/Archives/edgar/data/...`)는 200을 확인했다. CIK는 SEC `company_tickers.json`에서 확인한 값(XOM은 0002115436 ExxonMobil Holdings).
+- **SEC 8-K/6-K** (`GET /api/sec-filings`, `src/lib/secFilings.ts`): SEC EDGAR `data.sec.gov/submissions/CIK{cik}.json`에서 방산·반도체·에너지 8곳(LMT·RTX·NOC·NVDA·INTC·TSM·XOM·CVX)의 최근 8-K(TSM은 6-K) 회사당 3건을 읽는다. 모든 요청에 `User-Agent: CrossCheckGlobe/1.0 (contact@crosscheckglobe.com)`을 붙이고 2곳씩 묶어 150ms 쉬어 SEC 초당 10건 상한 아래로 둔다. 라우트가 10분 메모리 캐시 + CDN 5분. 2026-12-19 라이브에서 8/8 소스, 24건(최신 TSM 6-K 2026-12-17 ~ LMT 8-K 2026-07-23), 0.86초였다. EDGAR 원문 문서 주소(`sec.gov/Archives/edgar/data/...`)는 200을 확인했다. CIK는 SEC `company_tickers.json`에서 확인한 값(XOM은 0002115436 ExxonMobil Holdings).
 - **DSCA FMS** (`GET /api/dsca-fms`, `src/lib/dscaFms.ts`): `dsca.mil`은 이 환경에서 `/press-media/major-arms-sales`·`/rss.xml` 모두 Akamai **HTTP 403**이다. 그래서 통보 본문은 같은 DSCA 36(b) 통보를 미 국방부가 연방관보에 공식 게재한 「Arms Sales Notification」(Federal Register API + raw text)에서 읽는다 — 최신 8건, 나라·구매자·무기 체계(Policy Justification 제목)·총액·의회 통보일·전달번호. dsca.mil 직접 상태는 `sources`에 그대로 남기고 403이면 화면에도 적는다. 연방관보가 죽으면 `ok:false`·빈 배열이다. 2026-12-19 라이브에서 8건(최신 2026-11-20 게재: Australia Tomahawk $300M·Saudi F-35 $24.3B·Ukraine $2.68B·Sweden 기술 민감도 $900M 등)을 1.0~1.3초에 읽었다. 제목 줄은 본문 앞 문장의 "Policy Justification, and Sensitivity of Technology"가 아니라 한 줄 전체가 `POLICY JUSTIFICATION`인 제목 다음 줄만 읽는다.
 - A4 매핑(`src/lib/filingA4.ts`): SEC는 `agency: "U.S. Securities and Exchange Commission (SEC) · LMT"`, `source: "US Corporate Filings (8-K)"`(6-K는 `US Corporate Filings (6-K)`), `docNumber: accessionNumber`; DSCA는 `agency: "U.S. Defense Security Cooperation Agency (DSCA)"`, `source: "US Arms Sales Notices"`, `docNumber: documentNumber`. `OfficialSourceId`에 `sec`·`dsca`를 넓혔다.
 - 시안 Flash: `flashAlert.ts`에 `FlashNewsCategory "filing"`(라벨 `긴급공시·무기수출` / `Corporate Filings · Arms Sales`)과 `FlashTone "cyan"`(`#22D3EE`·`#67E8F9`·`rgba(34, 211, 238, 0.34)`)을 넣고 `flashTone()`이 `category: "filing"`을 `cyan`으로 보낸다(실물시장 급변 보라가 먼저). `FlashAlertOverlay`의 시안 배너는 `rounded-[3px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-bg/95`, 배지는 `text-cyan-300`. 누르면 A4 레코드 → 없으면 `url` 새 탭 → 둘 다 없으면 「긴급공시·무기수출」 도크 열기 순이다.

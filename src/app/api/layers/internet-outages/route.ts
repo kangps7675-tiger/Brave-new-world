@@ -40,7 +40,7 @@ async function loadOutages(): Promise<Snapshot> {
     res = await fetch(url, {
       headers: {
         Accept: "application/json",
-        "User-Agent": "VerdictGlobe/1.0 IODA outage layer",
+        "User-Agent": "CrossCheckGlobe/1.0 IODA outage layer",
       },
       signal: controller.signal,
       cache: "no-store",

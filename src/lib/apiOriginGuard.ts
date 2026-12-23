@@ -15,15 +15,21 @@
 /**
  * 항상 허용하는 운영 출처.
  * 대표 주소는 www 이고 비-www 는 www 로 308 리다이렉트된다. 둘 다 허용하고,
- * 옛 주소(conflict-view.vercel.app)는 프리뷰·구주소 호환을 위해 남긴다.
+ * 옛 도메인(verdictglobe.com · www.verdictglobe.com)과 옛 주소(conflict-view.vercel.app)는
+ * 구주소 호환을 위해 남긴다(2026-12-24 crosscheckglobe.com으로 전환).
  */
 const ALLOWED_API_ORIGINS = new Set<string>([
   "https://crosscheckglobe.com",
   "https://www.crosscheckglobe.com",
+  "https://verdictglobe.com",
+  "https://www.verdictglobe.com",
   "https://conflict-view.vercel.app",
 ]);
 
-/** 쉼표로 추가 출처를 넣을 수 있다(예: 다른 미리보기 도메인) */
+/**
+ * 쉼표로 추가 출처를 넣을 수 있다(예: 다른 미리보기 도메인).
+ * 환경변수 이름은 브랜드 전환 전에 등록된 이름 그대로 둔다(VERDICTGLOBE_ALLOWED_ORIGINS).
+ */
 function envExtraOrigins(): Set<string> {
   const out = new Set<string>();
   const raw = process.env.VERDICTGLOBE_ALLOWED_ORIGINS?.trim();

@@ -199,7 +199,7 @@ async function notifyEarlyBirdReservation(
     `</div>`;
   const sent = await sendMail(env, {
     to,
-    subject: `[VerdictGlobe] 얼리버드 예약 — ${info.email}`,
+    subject: `[CrossCheckGlobe] 얼리버드 예약 — ${info.email}`,
     text,
     html,
     idempotencyKey: `earlybird-notify-${await emailKey(info.email)}`,
@@ -228,13 +228,13 @@ function htmlPage(
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${a("ctaWrap")}><a href="${escapeHtml(homeUrl)}" ${a("cta")}>${ko ? "지구본 열기" : "Open the globe"} →</a></td></tr></table>`
     : "";
   const foot = ko
-    ? "VerdictGlobe · 하루 한 번만 보냅니다. 메일 맨 아래 「수신 해지」 한 번으로 언제든 그칠 수 있습니다."
-    : "VerdictGlobe · one email a day. One click on “Unsubscribe” in any email stops it.";
+    ? "CrossCheckGlobe · 하루 한 번만 보냅니다. 메일 맨 아래 「수신 해지」 한 번으로 언제든 그칠 수 있습니다."
+    : "CrossCheckGlobe · one email a day. One click on “Unsubscribe” in any email stops it.";
   const html =
     `<!doctype html><html lang="${ko ? "ko" : "en"}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
     `<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">` +
-    `<meta name="color-scheme" content="dark only"><meta name="supported-color-schemes" content="dark only"><title>${escapeHtml(title)} · VerdictGlobe</title>` +
+    `<meta name="color-scheme" content="dark only"><meta name="supported-color-schemes" content="dark only"><title>${escapeHtml(title)} · CrossCheckGlobe</title>` +
     `${EMAIL_CSS}<style>body{margin:0}@media (prefers-color-scheme:dark){body{background:#0b0f17!important}}</style></head>` +
     `<body style="margin:0;background:${C.page};font-family:${FONT}">` +
     `<main style="max-width:600px;margin:0 auto;padding:20px 8px 44px">` +

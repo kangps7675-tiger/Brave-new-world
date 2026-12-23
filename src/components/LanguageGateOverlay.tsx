@@ -337,13 +337,13 @@ const BETA_POINTS = [
 
 /** SEC 01 — 물리 → 시장 시차 루프 도입 문단 (한/영 짝) */
 const LANDING_WHY_INTRO = {
-  ko: "위성 열점(NASA FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 언론 속보나 예측시장 호가보다 먼저 포착될 때가 있습니다. VerdictGlobe는 그 물리 신호를 평시 대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 역매칭해 교차 알람을 세운 뒤 공개 적중 기록으로 남깁니다.",
-  en: "Satellite hotspots (NASA FIRMS), GPS jamming, maritime anomalies (UKMTO · AIS) and grid/BGP faults can show up before headlines or prediction-market quotes do. VerdictGlobe scores each signal against its own baseline (×N.N), matches follow-up headlines back to it, and keeps a public track record of how far ahead it fired.",
+  ko: "위성 열점(NASA FIRMS), GPS 재밍, 해상 항로(UKMTO · AIS), 전력 · BGP 이상은 언론 속보나 예측시장 호가보다 먼저 포착될 때가 있습니다. CrossCheckGlobe는 그 물리 신호를 평시 대비 배수(×N.N)로 계산하고, 뒤따르는 속보와 역매칭해 교차 알람을 세운 뒤 공개 적중 기록으로 남깁니다.",
+  en: "Satellite hotspots (NASA FIRMS), GPS jamming, maritime anomalies (UKMTO · AIS) and grid/BGP faults can show up before headlines or prediction-market quotes do. CrossCheckGlobe scores each signal against its own baseline (×N.N), matches follow-up headlines back to it, and keeps a public track record of how far ahead it fired.",
 } as const;
 
 /** SEC 01-C — 움직이는 순서 안내 문단 (한/영 짝) */
 const LANDING_ORDER_NOTE = {
-  ko: "같은 사안이라도 신호마다 움직이는 순서는 다릅니다. 물리 신호가 앞서는 경우가 있고, 예측시장 호가나 언론 속보가 먼저일 때도 있습니다. 그래서 어느 쪽이 먼저였는지 시각과 함께 남겨 두고, 판단은 보는 사람이 합니다. VerdictGlobe는 투자를 권하지 않습니다.",
+  ko: "같은 사안이라도 신호마다 움직이는 순서는 다릅니다. 물리 신호가 앞서는 경우가 있고, 예측시장 호가나 언론 속보가 먼저일 때도 있습니다. 그래서 어느 쪽이 먼저였는지 시각과 함께 남겨 두고, 판단은 보는 사람이 합니다. CrossCheckGlobe는 투자를 권하지 않습니다.",
   en: "Order is not fixed: sometimes the physical signal leads, sometimes the quote or the headline does. Each signal keeps its timestamp so the reader can judge. This is not investment advice.",
 } as const;
 
@@ -362,7 +362,7 @@ const LANDING_TRUST_INTRO = {
 /** SEC 03 BETA 안내 제목 (한/영 짝) */
 const LANDING_BETA_NOTE_TITLE = {
   ko: "지금은 Beta 버전입니다",
-  en: "VerdictGlobe is in Beta",
+  en: "CrossCheckGlobe is in Beta",
 } as const;
 
 /** SEC 04 — 입장 CTA 제목·본문 (한/영 짝) */
@@ -372,7 +372,7 @@ const LANDING_CTA_TITLE = {
 } as const;
 const LANDING_CTA_BODY = {
   ko: "지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도 내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.",
-  en: "VerdictGlobe is in Beta and free to use. Picking a language closes this landing and unloads the background video; it does not affect the map.",
+  en: "CrossCheckGlobe is in Beta and free to use. Picking a language closes this landing and unloads the background video; it does not affect the map.",
 } as const;
 
 /** 한/영 짝 글줄 — 지금 언어 모드에서 큰 글씨(주 언어)와 작은 글씨(보조 언어) */
@@ -604,7 +604,7 @@ function useLandingScrollStage(
  *
  * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 피그마 시안의 풀스크린 360° 지구본 히어로다.
  * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
- * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·`VerdictGlobe` 이름·표어, 정중앙 C안 위성
+ * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·`CrossCheckGlobe` 이름·표어, 정중앙 C안 위성
  * 궤도 엠블럼 심볼 단독(2026-12-21, `VerdictGlobeEmblemSymbol` 48~56px — 글자 없이 로고만,
  * 밝은 글로우 없이 어두운 슬레이트 음영 위에 묵직하게 가라앉힌 다크 톤), 우 ● TERMINAL READY. 하단은
  * 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트.
@@ -815,7 +815,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
         {/* ── 히어로 (sticky 100dvh) — 지구본이 화면을 채우고, 커튼이 위로 덮는다 ── */}
         <section
           className="sticky top-0 z-0 h-[100dvh] overflow-hidden bg-[#02040a]"
-          aria-label="VerdictGlobe 360° landing hero"
+          aria-label="CrossCheckGlobe 360° landing hero"
           data-landing-hero
         >
           {/* 상단 1px 헤어라인 빛 반사 — 터미널 프레임의 조명 */}
@@ -1307,7 +1307,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   <span className="border border-amber-300/60 bg-amber-300/10 px-1.5 py-px font-semibold tracking-[0.18em] text-amber-200">
                     BETA
                   </span>
-                  <span>BETA NOTICE · {isEn ? "VerdictGlobe is in Beta" : "지금은 베타 버전입니다"}</span>
+                  <span>BETA NOTICE · {isEn ? "CrossCheckGlobe is in Beta" : "지금은 베타 버전입니다"}</span>
                 </p>
                 <BilingualLines
                   pair={orderLandingPair(isEn, LANDING_BETA_NOTE_TITLE.ko, LANDING_BETA_NOTE_TITLE.en)}

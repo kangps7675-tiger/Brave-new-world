@@ -32,7 +32,7 @@ const FIRMS_LOOKBACK_DAYS = 3;
 /** 하루 한 번만 받는 전 지구 FIRMS 24h CSV 표식 — 전장 상자 밖 시설까지 기준선을 쌓는다 */
 const GLOBAL_SNAPSHOT_METRIC = "meta:thermal_global_24h";
 const GLOBAL_CSV_TIMEOUT_MS = 25_000;
-const GLOBAL_FIRMS_UA = "VerdictGlobe/1.0 cron signal baseline (NASA FIRMS public 24h CSV)";
+const GLOBAL_FIRMS_UA = "CrossCheckGlobe/1.0 cron signal baseline (NASA FIRMS public 24h CSV)";
 
 type BaselineRow = { metric: string; day: string; value: number };
 

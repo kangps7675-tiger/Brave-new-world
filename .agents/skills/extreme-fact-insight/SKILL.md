@@ -1,14 +1,14 @@
 ---
 name: extreme-fact-insight
 description: |
-  Use when writing, prompting or reviewing any VerdictGlobe AI analysis, summary or
+  Use when writing, prompting or reviewing any CrossCheckGlobe AI analysis, summary or
   insight: news insight, "why it matters", deep report, issue summary, official-document
   brief, dossier claim table, trader cross-check note, air-raid or lamp narrative, Korea
   ripple, user analysis, and the rule-based lead-signal follow-up and flash banner lines.
   Applies CIA-style Analysis of Competing Hypotheses (ACH) and claim grading from
   liberty91ltd/cti-skills (MIT) together with the observation / assertion / inference /
   unknown separation from KhademOHAli1/investigate-and-fact-check (MIT), adapted to
-  VerdictGlobe's physical sensors, prediction markets and primary documents. Forces
+  CrossCheckGlobe's physical sensors, prediction markets and primary documents. Forces
   every sentence to rest on grounded observations, rejects unsupported certainty words
   and causal claims, requires at least three hypotheses including a mundane or
   coincidence hypothesis, and forbids single-source or press-originated linchpins.
@@ -16,9 +16,9 @@ description: |
 
 # 극단적 팩트주의 ACH 인사이트
 
-VerdictGlobe의 AI 인사이트는 관측된 사실만으로 시작하고, 확인하지 못한 것은 확인하지 못했다고 적는다.
+CrossCheckGlobe의 AI 인사이트는 관측된 사실만으로 시작하고, 확인하지 못한 것은 확인하지 못했다고 적는다.
 이 스킬은 정보분석 실무에서 쓰는 경쟁가설분석(ACH, Analysis of Competing Hypotheses)과 증거 등급,
-그리고 관측·주장·추론·미확인 4분류를 VerdictGlobe의 자료(물리 센서, 예측시장, 1차 원문, 보도)에 맞게 묶은 것이다.
+그리고 관측·주장·추론·미확인 4분류를 CrossCheckGlobe의 자료(물리 센서, 예측시장, 1차 원문, 보도)에 맞게 묶은 것이다.
 
 프롬프트 규칙의 단일 소스는 `src/lib/llm/deskStyle.ts`의 `FACT_INSIGHT_KO`·`FACT_INSIGHT_EN`이고,
 출력 가드는 `src/lib/aiGroundingGuard.ts`의 `sanitizeGroundedText`다. 이 문서는 그 규칙의 이유와
@@ -76,7 +76,7 @@ VerdictGlobe의 AI 인사이트는 관측된 사실만으로 시작하고, 확�
 
 문장마다 어느 칸에 속하는지 분명하게 쓴다.
 
-| 칸 | 정의 | VerdictGlobe 예 | 쓰는 법 |
+| 칸 | 정의 | CrossCheckGlobe 예 | 쓰는 법 |
 | --- | --- | --- | --- |
 | 관측 (Observation) | 센서·거래소·원문에서 직접 읽은 값 | "FIRMS 열점이 12월 19일 03:40 UTC 시설 좌표에서 8km 안에 잡혔다", "Polymarket 확률 34.0%, 24시간 +12.4%p" | 값·시각·출처를 자료 그대로. "관측됐다", "기록됐다" |
 | 주장 (Assertion) | 누군가가 한 말, 문서에 적힌 주장 | "러시아 국방부는 …라고 밝혔다", "소식통 두 명의 말을 로이터가 전했다" | 반드시 누가 말했는지 붙인다. "~라고 밝혔다", "~라는 보도" |
@@ -210,4 +210,4 @@ VerdictGlobe의 AI 인사이트는 관측된 사실만으로 시작하고, 확�
 
 - [liberty91ltd/cti-skills](https://github.com/liberty91ltd/cti-skills): `skills/ach/SKILL.md`, `skills/quality-of-information-check/SKILL.md` (MIT, Copyright (c) 2026 Liberty91 Ltd). 가설 선행, 반박 증거로 소거, 비변별 근거 제거, 가중 불일치, 린치핀 승격 제한, `press_originated` 배제의 뼈대를 가져왔다.
 - [KhademOHAli1/investigate-and-fact-check](https://github.com/KhademOHAli1/investigate-and-fact-check): `skills/investigate-and-fact-check/SKILL.md` (MIT, author KhademOHAli1). 관측·주장·추론·미확인 분리, 근거 사슬 추적, 출처 없는 단정 금지를 가져왔다.
-- 두 스킬 모두 CTI·저널리즘 용도로 쓰였으므로, VerdictGlobe의 자료(물리 센서, 예측시장, 1차 원문)에 맞춘 등급표와 예시, 문체 규칙, 코드 연결은 이 저장소에서 새로 썼다.
+- 두 스킬 모두 CTI·저널리즘 용도로 쓰였으므로, CrossCheckGlobe의 자료(물리 센서, 예측시장, 1차 원문)에 맞춘 등급표와 예시, 문체 규칙, 코드 연결은 이 저장소에서 새로 썼다.

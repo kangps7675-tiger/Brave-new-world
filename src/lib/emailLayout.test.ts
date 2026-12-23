@@ -143,8 +143,8 @@ describe("메일 공용 레이아웃", () => {
   });
 
   it("actionBox는 하단 CTA 버튼을 표 안의 <a>로 만든다", () => {
-    const html = actionBox({ title: "VerdictGlobe 열기", text: "설명", href: "https://site.test/?enter=1", label: "VerdictGlobe 열기", sub: "보조" });
-    expect(html).toContain("VerdictGlobe 열기");
+    const html = actionBox({ title: "CrossCheckGlobe 열기", text: "설명", href: "https://site.test/?enter=1", label: "CrossCheckGlobe 열기", sub: "보조" });
+    expect(html).toContain("CrossCheckGlobe 열기");
     expect(html).toContain('href="https://site.test/?enter=1"');
     expect(html).toContain('class="cv-cta"');
     expect(html).toContain("cv-ctaBox");

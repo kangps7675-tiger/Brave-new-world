@@ -55,7 +55,7 @@ async function loadPortWatchSnapshot(nowMs: number): Promise<StraitTransitSnapsh
           const res = await fetch(buildPortWatchChokepointUrl(Date.now()), {
             headers: {
               Accept: "application/json",
-              "User-Agent": "VerdictGlobe/1.0 silence detection layer",
+              "User-Agent": "CrossCheckGlobe/1.0 silence detection layer",
             },
             signal: controller.signal,
             cache: "no-store",

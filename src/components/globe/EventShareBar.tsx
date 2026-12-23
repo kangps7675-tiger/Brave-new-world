@@ -168,7 +168,7 @@ export function EventShareBar({
 
   /** 카드 저장 — 같은 그림을 파일로 내려받는다. 받아 오지 못하면 조용히 실패 표시만 */
   const downloadCard = useCallback(async () => {
-    const name = `verdictglobe-${eventId.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 80) || "event"}.png`;
+    const name = `crosscheckglobe-${eventId.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 80) || "event"}.png`;
     try {
       const res = await fetch(cardUrl, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));

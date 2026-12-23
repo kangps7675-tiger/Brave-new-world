@@ -1,6 +1,6 @@
 # Data license policy
 
-VerdictGlobe separates its data into three classes.
+CrossCheckGlobe separates its data into three classes.
 The catalog field is `dataLicense` in `src/data/sourceCatalog.ts`.
 
 | Class | `dataLicense` | What it covers |

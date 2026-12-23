@@ -548,7 +548,7 @@ export function buildMarketSessionFlashInput(event: MarketSessionAlertEvent): Fl
     kind: "market_session",
     title: event.headlineKo,
     text: `${event.detailKo}\n${event.detailEn}`,
-    source: "VerdictGlobe · Market hours",
+    source: "CrossCheckGlobe · Market hours",
     category: null,
     market: null,
     macro: null,

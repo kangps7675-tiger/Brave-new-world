@@ -444,7 +444,7 @@ const GAMMA_EVENT_BASE = "https://gamma-api.polymarket.com/events";
 const DATA_API_HISTORY = "https://data-api.polymarket.com/v2/prices-history";
 
 export const YAHOO_USER_AGENT =
-  "Mozilla/5.0 (compatible; VerdictGlobe/0.2; +https://www.crosscheckglobe.com)";
+  "Mozilla/5.0 (compatible; CrossCheckGlobe/0.2; +https://www.crosscheckglobe.com)";
 
 export function yahooChartUrl(symbol: string): string {
   return `${YAHOO_CHART_BASE}/${encodeURIComponent(symbol)}?range=1mo&interval=1d`;

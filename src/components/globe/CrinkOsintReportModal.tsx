@@ -129,7 +129,7 @@ export function CrinkOsintReportSheet({
           style={{ background: PAPER, borderColor: QUOTE_BORDER, color: INK }}
         >
           <p className="font-mono text-micro font-bold uppercase tracking-[0.14em]" style={{ color: MUTED }}>
-            VERDICTGLOBE · CRINK OSINT
+            CROSSCHECKGLOBE · CRINK OSINT
           </p>
           <p className="mt-2 font-parchment text-meta" style={{ color: BODY }}>
             {en ? "This target is not in the public seed." : "이 대상은 공개 시드에 없습니다."}
@@ -187,7 +187,7 @@ export function CrinkOsintReportSheet({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-mono text-micro font-bold uppercase tracking-[0.16em]" style={{ color: MUTED }}>
-                VERDICTGLOBE · CRINK OSINT // 7D
+                CROSSCHECKGLOBE · CRINK OSINT // 7D
               </p>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span

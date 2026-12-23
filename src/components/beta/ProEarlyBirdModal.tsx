@@ -164,7 +164,7 @@ export function ProEarlyBirdModal({
     >
       <div className="relative my-auto w-full max-w-[47rem]" data-earlybird-panel>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border border-b-0 border-cv-termLine bg-cv-termBg py-1.5 pl-3 pr-1.5 font-mono text-micro uppercase tracking-[0.12em] text-cv-termText">
-          <span className="border border-cv-termLine px-1 font-bold">VERDICTGLOBE</span>
+          <span className="border border-cv-termLine px-1 font-bold">CROSSCHECKGLOBE</span>
           <span aria-hidden className="text-[#22d3ee]">
             {"//"}
           </span>
@@ -370,8 +370,8 @@ export function ProEarlyBirdModal({
 
           <p className="text-micro leading-snug text-cv-termMuted">
             {en
-              ? "VerdictGlobe shows data and probabilities, not investment advice. Beta features may change before general release."
-              : "VerdictGlobe는 자료와 확률을 보여 줄 뿐 투자 조언이 아닙니다. 베타 기능은 정식 출시 전에 바뀔 수 있습니다."}
+              ? "CrossCheckGlobe shows data and probabilities, not investment advice. Beta features may change before general release."
+              : "CrossCheckGlobe는 자료와 확률을 보여 줄 뿐 투자 조언이 아닙니다. 베타 기능은 정식 출시 전에 바뀔 수 있습니다."}
           </p>
         </div>
       </div>

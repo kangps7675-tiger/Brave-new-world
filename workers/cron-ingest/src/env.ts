@@ -260,7 +260,7 @@ export type IngestEnv = {
    * 비어 있으면 구독 접수·발송을 하지 않는다.
    */
   RESEND_API_KEY?: string;
-  /** 예: VerdictGlobe <digest@example.com> — secret 또는 vars */
+  /** 예: CrossCheckGlobe <digest@example.com> — secret 또는 vars */
   EMAIL_FROM?: string;
   /**
    * 베타 얼리버드 예약이 들어오면 운영자에게 한 통 보낸다. `npx wrangler secret put EARLYBIRD_NOTIFY_EMAIL -c wrangler.ingest.toml`

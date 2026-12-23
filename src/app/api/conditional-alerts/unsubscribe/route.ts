@@ -22,7 +22,7 @@ function workerBase(): string | null {
 
 function invalidToken(): Response {
   return new Response(
-    "<!doctype html><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\"><title>VerdictGlobe</title>" +
+    "<!doctype html><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\"><title>CrossCheckGlobe</title>" +
       "<p style=\"font-family:sans-serif;padding:24px\">This link is not valid. · 링크가 유효하지 않습니다.</p>",
     { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
   );
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
       method: "GET",
       headers: {
         Accept: wantJson ? "application/json" : "text/html",
-        "User-Agent": request.headers.get("user-agent") || "VerdictGlobe",
+        "User-Agent": request.headers.get("user-agent") || "CrossCheckGlobe",
       },
       signal: AbortSignal.timeout(8000),
     });

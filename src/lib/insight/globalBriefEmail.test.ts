@@ -162,7 +162,7 @@ describe("글로벌 판 가독성 리디자인", () => {
     expect(mail.html).toContain("1 official document · 1 report · 1 front");
     expect(mail.html).toContain("cv-headBlock");
     expect(mail.html).toContain("cv-catHead");
-    expect(mail.html).toContain("Open VerdictGlobe");
+    expect(mail.html).toContain("Open CrossCheckGlobe");
     expect(mail.html).toContain("Unsubscribe (one click)");
     expect(mail.html).not.toContain("#ffffff");
     // 영어 판에는 한국어 단위(건)가 새지 않는다

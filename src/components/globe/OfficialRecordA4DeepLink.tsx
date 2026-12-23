@@ -7,7 +7,7 @@ import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal"
 import { recordIdFromSearch } from "@/lib/officialRecordDeepLink";
 
 /**
- * 메일의 「VerdictGlobe에서 A4로 열기」 링크(`/?enter=1&record=<id>`)를 받는 자리.
+ * 메일의 「CrossCheckGlobe에서 A4로 열기」 링크(`/?enter=1&record=<id>`)를 받는 자리.
  *
  * 아침 메일의 1차 공식 원문 칸은 문서마다 이 주소를 단다. 지구본이 뜬 뒤 1등급 공식 원문 목록에서
  * 그 id의 문서를 찾으면 A4 전보 창을 바로 연다. 문서를 못 찾거나 목록을 못 받으면 아무것도 그리지 않는다

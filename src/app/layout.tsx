@@ -69,14 +69,14 @@ const jetbrainsMono = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "VerdictGlobe — Geopolitical alerts, with the evidence, on a globe",
+  title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
   description:
     "지정학 속보를 출처와 확인 상태와 함께 지구본 위에서 보는 서비스. A 3D globe that pins geopolitical alerts to where they happen, each with its sources and a check status.",
   alternates: { canonical: absoluteUrl("/") },
   openGraph: {
     type: "website",
-    siteName: "VerdictGlobe",
-    title: "VerdictGlobe — Geopolitical alerts, with the evidence, on a globe",
+    siteName: "CrossCheckGlobe",
+    title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
     description:
       "전쟁·외교·선거 소식을 출처와 확인 상태와 함께. Conflict, diplomacy, and election alerts with their sources and a check status, on one globe.",
     url: "/",
@@ -89,13 +89,13 @@ export const metadata: Metadata = {
         url: "/brand/og-1200x630.png",
         width: 1200,
         height: 630,
-        alt: "VerdictGlobe — a 3D globe of geopolitical alerts with evidence",
+        alt: "CrossCheckGlobe — a 3D globe of geopolitical alerts with evidence",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "VerdictGlobe — Geopolitical alerts, with the evidence, on a globe",
+    title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
     description:
       "Geopolitical alerts with their sources and check status, on a single interactive 3D globe.",
     images: ["/brand/og-1200x630.png"],
@@ -107,15 +107,15 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "VerdictGlobe",
+    title: "CrossCheckGlobe",
   },
   other: {
     "mobile-web-app-capable": "yes",
   },
-  // 네이버 서치어드바이저 소유확인 (2026-12-21)
+  // 네이버 서치어드바이저 소유확인 (2026-12-24 crosscheckglobe.com 토큰)
   verification: {
     other: {
-      "naver-site-verification": "a71dddb41e8853ca1ab55bd01b459e62d547da7e",
+      "naver-site-verification": "67452f579aeb23d372de82ab285d6bac53d8fbc1",
     },
   },
   formatDetection: {

@@ -344,15 +344,15 @@ function renderWith(
 
   const subject = pick.news === 0 && pick.docs === 0
     ? ko
-      ? `[VerdictGlobe] 심층 보고서 — ${label} · ${day} · 신규 없음`
-      : `[VerdictGlobe] In-depth — ${label} · ${dateEn} · nothing new`
+      ? `[CrossCheckGlobe] 심층 보고서 — ${label} · ${day} · 신규 없음`
+      : `[CrossCheckGlobe] In-depth — ${label} · ${dateEn} · nothing new`
     : ko
-      ? `[VerdictGlobe] 심층 보고서 — ${label} · ${day} · 소식 ${pick.news}건`
-      : `[VerdictGlobe] In-depth — ${label} · ${dateEn} · ${pick.news} item(s)`;
+      ? `[CrossCheckGlobe] 심층 보고서 — ${label} · ${day} · 소식 ${pick.news}건`
+      : `[CrossCheckGlobe] In-depth — ${label} · ${dateEn} · ${pick.news} item(s)`;
 
   const foot = ko
-    ? "VerdictGlobe · 심층 보고서는 고른 분야의 요일에 한 통씩 갑니다. 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다."
-    : "VerdictGlobe · One in-depth report per weekday of the topics you picked. For reference only; not a basis for investment or navigation decisions.";
+    ? "CrossCheckGlobe · 심층 보고서는 고른 분야의 요일에 한 통씩 갑니다. 정보는 참고용이며 투자·항해 결정의 근거가 될 수 없습니다."
+    : "CrossCheckGlobe · One in-depth report per weekday of the topics you picked. For reference only; not a basis for investment or navigation decisions.";
 
   const hasAny = newsPick.items.length > 0 || docs.length > 0;
   const emptyLine = ko ? "현재 확인된 신규 항목 없음" : "Nothing new confirmed for this report";

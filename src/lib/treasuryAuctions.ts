@@ -309,7 +309,7 @@ export function emptyTreasuryAuctionsPayload(error: string): TreasuryAuctionsPay
 }
 
 const FETCH_TIMEOUT_MS = 12_000;
-const USER_AGENT = "VerdictGlobe/1.0 treasury-auctions (fiscaldata.treasury.gov)";
+const USER_AGENT = "CrossCheckGlobe/1.0 treasury-auctions (fiscaldata.treasury.gov)";
 
 export type LoadTreasuryAuctionsOptions = {
   fetchImpl?: typeof fetch;

@@ -31,7 +31,7 @@ export const SUBMARINE_VIEWBOX = { width: 100, height: 26 } as const;
 
 export const SUBMARINE_REFERENCE = {
   description: "Ohio / Borei-class side profile v2 — sleek 13:1 hull, swept sail, turtleback, tail fin, pump-jet",
-  sourceNote: "VerdictGlobe original paths (OPTION B · 2026-12-22 confirmed)",
+  sourceNote: "CrossCheckGlobe original paths (OPTION B · 2026-12-22 confirmed)",
 } as const;
 
 /**

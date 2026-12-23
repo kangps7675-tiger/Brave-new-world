@@ -55,6 +55,7 @@ const SERVER_SECRET_ENV_KEYS: readonly string[] = [
 const INTERNAL_SERVICE_UA_PATTERNS: readonly RegExp[] = [
   /\bcloudflare-workers\b/i,
   /\bvercel-cron\b/i,
+  /\bcrosscheckglobe\b/i,
   /\bverdictglobe\b/i,
   /\bstraitdesk\b/i,
   /\bconflictview(bot|app)?\b/i,
@@ -158,7 +159,7 @@ export function apiReadBlockedResponse(): Response {
   return Response.json(
     {
       error: "api_access_denied",
-      message: "API reads are only available to the VerdictGlobe site.",
+      message: "API reads are only available to the CrossCheckGlobe site.",
     },
     {
       status: 403,

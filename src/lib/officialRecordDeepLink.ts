@@ -1,5 +1,5 @@
 /**
- * 아침 메일의 「VerdictGlobe에서 A4로 열기」 링크가 싣는 값 — `/?enter=1&record=<id>`.
+ * 아침 메일의 「CrossCheckGlobe에서 A4로 열기」 링크가 싣는 값 — `/?enter=1&record=<id>`.
  * 순수 함수만 둔다(워커의 메일 렌더러·화면의 깊은 링크가 같은 규칙을 쓴다).
  *
  * 메일 쪽: `a4DeepLink(base, recordId)` → `https://…/?enter=1&record=<encodeURIComponent(id)>`

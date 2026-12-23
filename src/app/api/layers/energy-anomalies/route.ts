@@ -35,7 +35,7 @@ const CACHE_KEY = "layers:energy-anomalies";
 const LAYER_CACHE_HEADERS = publicCacheHeaders({ sMaxAge: 300, swr: 600 });
 const USGS_TIMEOUT_MS = 8_000;
 const FIRMS_TIMEOUT_MS = 15_000;
-const USER_AGENT = "VerdictGlobe/1.0 energy-anomaly layer (USGS + NASA FIRMS)";
+const USER_AGENT = "CrossCheckGlobe/1.0 energy-anomaly layer (USGS + NASA FIRMS)";
 
 type Snapshot = {
   earthquakesCount: number;

@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", fontSize: 22, letterSpacing: 5, color: MUTED }}>
-            {lang === "en" ? "PREDICTION MARKET" : "예측 시장"} · VerdictGlobe
+            {lang === "en" ? "PREDICTION MARKET" : "예측 시장"} · CrossCheckGlobe
           </div>
           <div style={{ display: "flex", fontSize: 22, color: MUTED }}>Polymarket</div>
         </div>

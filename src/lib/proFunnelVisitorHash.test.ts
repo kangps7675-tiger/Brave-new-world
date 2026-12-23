@@ -8,7 +8,7 @@ import {
 } from "@/lib/proFunnelVisitorHash";
 
 const IP = "203.0.113.42";
-const UA = "Mozilla/5.0 (Linux; Android 14) VerdictGlobe/1.0";
+const UA = "Mozilla/5.0 (Linux; Android 14) CrossCheckGlobe/1.0";
 const SALT = "test-salt-for-pro-funnel";
 
 describe("Pro 퍼널 방문자 해시 — 익명·단방향", () => {

@@ -1,12 +1,12 @@
 /**
  * 보내는 주소(EMAIL_FROM) 정리.
  *
- * - 주소만 들어 있으면 받는 사람 메일함에 서비스 이름이 보이도록 `VerdictGlobe <주소>`로 감싼다.
+ * - 주소만 들어 있으면 받는 사람 메일함에 서비스 이름이 보이도록 `CrossCheckGlobe <주소>`로 감싼다.
  * - Resend 시험용 주소(`@resend.dev`)는 Resend 계정 주인 메일로만 배달된다. 구독자에게는 가지 않으므로
  *   발송할 때 경고를 남긴다. 발송 자체는 막지 않는다(운영자 확인 메일까지 끊기면 더 모르게 된다).
  */
 
-export const MAIL_FROM_NAME = "VerdictGlobe";
+export const MAIL_FROM_NAME = "CrossCheckGlobe";
 
 export type MailFrom = {
   /** Resend `from`에 그대로 넣을 값. 비어 있으면 null */
