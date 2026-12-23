@@ -57,6 +57,9 @@ describe("편집 데스크 — 주제 밖 기사", () => {
     "South Korea to move central bank out of Seoul despite protests",
     "Bank of Korea staff vow ‘all-out war’ as government confirms relocation plan",
     "South Korea’s BOK Relocation Plan Prompts Head-Shaving Protest",
+    "Japan unveils record 151.7 trillion yen budget for fiscal 2027 By Investing.com",
+    "Japan's new government debt for next fiscal year will total 39.5 trillion yen",
+    "Ukraine News Today: Breaking Updates & Live Coverage - December 23, 2026 from Kyiv Post",
   ];
   it.each(offTopic)("「%s」는 목록에서 빠진다", (title) => {
     const out = runNewsDesk(payload({ verified: [news({ id: "x", title }), KEEP] }));
@@ -257,4 +260,35 @@ it("경제 피드의 한국은행 이전 기사는 목록에는 남고 속보 �
   const out = runNewsDesk(payload({ hero: bok, verified: [bok] }));
   expect(out.hero).toBeNull();
   expect(out.verified.map((i) => i.id)).toEqual(["bok"]);
+});
+
+it("국방 예산 기사는 남긴다", () => {
+  const out = runNewsDesk(
+    payload({ verified: [news({ id: "jdb", title: "Report: Japan's defense budget to hit record high for 15th straight year" }), KEEP] }),
+  );
+  expect(out.verified.map((i) => i.id)).toEqual(["jdb", "keep"]);
+});
+
+it("「BOK」·「머리를 깎는 항의」 캐시 번역을 고친다", () => {
+  const item = news({
+    id: "bokko",
+    title: "South Korea’s BOK Relocation Plan Prompts Head-Shaving Protest",
+    titleKo: "한국의 BOK 이전 계획은 머리를 깎는 항의를 촉발한다",
+    feedTopic: "economy",
+  });
+  const out = runNewsDesk(payload({ verified: [item] }));
+  expect(out.verified[0]!.titleKo).toBe("한국의 한국은행 이전 계획은 삭발 시위를 촉발한다");
+});
+
+it("같이 보도한 곳에는 제목 조각이 아니라 매체 이름이 들어간다", () => {
+  const items = [
+    news({ id: "a", title: "Trump rules out immediate joint Iran offensive after meeting Israeli PM Eisenkot", source: "Yahoo" }),
+    news({
+      id: "b",
+      title: "Trump rules out immediate Iran offensive after meeting Eisenkot",
+      source: "Walla",
+      publisher: "כעת מתקיימת פגישת הצוותים המצומצמים",
+    }),
+  ];
+  expect(foldSameEvent(items).kept[0]!.alsoBy).toEqual(["Walla"]);
 });

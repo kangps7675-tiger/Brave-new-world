@@ -23,7 +23,7 @@ import { dropRumorTabloidNoiseFromPayload } from "@/lib/news/rumorTabloidNoise";
 import { dropUnconfirmedTier3FromPayload } from "@/lib/news/breakingGrade";
 import { isEconomySectionItem, isPodcastItem, isRoundupItem, isStatisticsItem } from "@/lib/news/pipeline";
 import { isLongformNews } from "@/lib/news/featureAnalysisNoise";
-import { isGenericOutletWord } from "@/lib/news/rssParser";
+import { isGenericOutletWord, looksLikeOutletName } from "@/lib/news/rssParser";
 import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
 import { eventTokens, isSameEventTitles, SAME_EVENT_WINDOW_MS } from "@/lib/news/clusterKey";
 
@@ -61,11 +61,34 @@ function itemCount(p: NewsStreamPayload): number {
   return (p.hero ? 1 : 0) + (p.flashHeroes?.length ?? 0) + p.verified.length + p.stateMedia.length;
 }
 
+/**
+ * 하루치 모음·실시간 묶음 페이지 — 날짜가 붙은 「News Today: Breaking Updates & Live Coverage」 같은 글은
+ * 사건 하나가 아니라 그날의 목록이다(2026-12-23 9차 점검: Kyiv Post). 목록과 속보 칸 모두에서 뺀다.
+ */
+const MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december";
+const DAILY_DIGEST_RE = new RegExp(
+  `\\b(?:news today|today's news|live coverage|live updates|daily (?:digest|briefing|roundup))\\b.{0,80}\\b(?:${MONTHS})\\s+\\d{1,2},?\\s+\\d{4}\\b`,
+  "i",
+);
+export function isDailyDigest(item: Pick<NewsStreamItem, "title">): boolean {
+  return DAILY_DIGEST_RE.test(item.title ?? "");
+}
+
 /** 1. 주제 — 기존 거름망을 한곳에서 돌린다 */
 function deskTopic(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
   const before = itemCount(payload);
+  const keep = <T extends NewsStreamItem>(item: T) => !isDailyDigest(item);
+  const flash = payload.flashHeroes?.filter(keep);
+  const heroOk = !payload.hero || keep(payload.hero);
+  const filtered: NewsStreamPayload = {
+    ...payload,
+    hero: heroOk ? payload.hero : (flash?.[0] ?? null),
+    flashHeroes: heroOk ? flash : flash?.slice(1),
+    verified: payload.verified.filter(keep),
+    stateMedia: payload.stateMedia.filter(keep),
+  };
   const out = dropDomesticNoiseFromPayload(
-    dropUnconfirmedTier3FromPayload(dropRumorTabloidNoiseFromPayload(payload)),
+    dropUnconfirmedTier3FromPayload(dropRumorTabloidNoiseFromPayload(filtered)),
   );
   tally("off-topic", Math.max(0, before - itemCount(out)));
   return out;
@@ -102,6 +125,13 @@ function deskDuplicates(payload: NewsStreamPayload, tally: Tally): NewsStreamPay
  * 「No valid visa, no entry: Hasina's return attempt blocked」와 「Sheikh Hasina attempted to enter … Petrapole」은
  * 직접은 덜 겹쳐도 중간 제목들로 이어진다. 먼저 나온(최신) 기사가 줄에 남는다.
  */
+/** 「같이 보도한 곳」에 쓸 매체 이름 — 발행처 칸이 제목 조각이면 피드 이름으로 대신한다 */
+function outletLabel(item: Pick<NewsStreamItem, "publisher" | "source">): string {
+  const publisher = item.publisher?.trim();
+  if (publisher && looksLikeOutletName(publisher)) return publisher;
+  return item.source;
+}
+
 export function foldSameEvent<T extends NewsStreamItem>(
   items: T[],
   tally: Tally = () => {},
@@ -134,11 +164,11 @@ export function foldSameEvent<T extends NewsStreamItem>(
   for (const { members } of groups) {
     const ordered = [...members].sort((a, b) => items.indexOf(a.item) - items.indexOf(b.item));
     const lead = ordered[0]!.item;
-    const leadName = lead.publisher || lead.source;
+    const leadName = outletLabel(lead);
     const alsoBy: string[] = [];
     for (const { item } of ordered.slice(1)) {
       folded.push(item);
-      const name = item.publisher || item.source;
+      const name = outletLabel(item);
       if (name && name !== leadName && !alsoBy.includes(name)) alsoBy.push(name);
     }
     kept.push(alsoBy.length ? { ...lead, alsoBy } : lead);

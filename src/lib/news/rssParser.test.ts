@@ -217,6 +217,8 @@ describe("제목 꼬리를 발행처로 떼는 기준 (2026-12-23)", () => {
     expect(looksLikeOutletName("report")).toBe(false);
     expect(looksLikeOutletName("Analysis")).toBe(false);
     expect(looksLikeOutletName("…פרסום ראשון")).toBe(false);
+    expect(looksLikeOutletName("כעת מתקיימת פגישת הצוותים המצומצמים")).toBe(false);
+    expect(looksLikeOutletName("וואלה")).toBe(true);
   });
 
   it("JPost 「… - report」는 발행처가 report가 되지 않는다", () => {

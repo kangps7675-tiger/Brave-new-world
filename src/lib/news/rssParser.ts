@@ -255,6 +255,9 @@ export function looksLikeOutletName(rawTail: string): boolean {
   if (!tail || tail.length > 60) return false;
   if (/^[…."'“‘(]/.test(tail)) return false;
   if (tail.split(/\s+/).length > 7) return false;
+  // 히브리·아랍 문자 꼬리가 네 낱말 이상이면 매체 이름이 아니라 제목 조각이다
+  // (2026-12-23 9차 점검: Walla 「…- כעת מתקיימת פגישת הצוותים המצומצמים」가 영어판 「같이 보도한 곳」에 들어갔다)
+  if (/[\u0590-\u06FF]/.test(tail) && tail.split(/\s+/).length >= 4) return false;
   return !GENERIC_TAIL_RE.test(tail);
 }
 
