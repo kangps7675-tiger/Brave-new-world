@@ -32,3 +32,12 @@ describe("키이우의 Дніпровський район은 드니프로 시�
     expect(resolveTelegramPlace("Drone attack on Dnipropetrovsk region overnight", "ukraine")?.lat).toBeCloseTo(48.46, 0);
   });
 });
+
+describe("키이우 드니프로 구 (2026-12-23)", () => {
+  it("영어 「Kyiv's Dnipro district」는 키이우", async () => {
+    const { resolveTelegramPlace } = await import("@/lib/telegramPlaceMatch");
+    expect(resolveTelegramPlace("Explosions in Kyiv's Dnipro district, debris fell on a building", "ukraine")?.label).toBe("Kyiv");
+    expect(resolveTelegramPlace("Kyiv: drone debris in Dnipro district", "ukraine")?.label).toBe("Kyiv");
+    expect(resolveTelegramPlace("Russian missile hit Dnipro city", "ukraine")?.label).toBe("Dnipro");
+  });
+});

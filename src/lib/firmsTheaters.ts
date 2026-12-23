@@ -33,6 +33,13 @@ export const FIRMS_THEATER_BBOXES: readonly FirmsTheaterBbox[] = [
 export const FIRMS_THEATER_EXCLUSIONS: readonly FirmsTheaterBbox[] = [
   { id: "ethiopian-highlands", west: 32, south: 10, east: 39, north: 14.8 },
   { id: "ethiopia-tigray-afar-inland", west: 39, south: 10, east: 41.5, north: 13.5 },
+  // 2026-12-23 4차 점검: 남중국해 상자 서쪽 귀퉁이에 캄보디아·베트남 내륙 농경 화재가 잡혔다.
+  // 해상 마찰과 무관하다. 베트남 해안선(동경 108.5~109.4°)과 하이난은 남긴다.
+  { id: "indochina-inland", west: 105, south: 10.5, east: 107.5, north: 23 },
+  { id: "vietnam-central-highlands", west: 107.5, south: 11, east: 108.5, north: 16 },
+  // 같은 점검: 리야드 등 아라비아 내륙의 산업 열원(가스 소각 등)이 「홍해」·「중동」 묶음에 섞였다.
+  // 예멘 국경(북위 19° 남쪽)과 걸프 연안(동경 48.5° 동쪽, 담맘·아브카이크)은 남긴다.
+  { id: "arabia-interior", west: 43.5, south: 19, east: 48.5, north: 27.5 },
 ] as const;
 
 /** 전장 상자 안의 제외 구역인가 */
@@ -64,4 +71,12 @@ export function filterFirmsToTheaters<T extends { lat: number; lng: number }>(
   theaters: readonly FirmsTheaterBbox[] = FIRMS_THEATER_BBOXES,
 ): T[] {
   return fires.filter((fire) => isPointInFirmsTheater(fire.lat, fire.lng, theaters));
+}
+
+/**
+ * 전장 상자가 겹치는 곳(중동∩홍해, 우크라이나∩흑해)에서는 수집기가 같은 열점을 상자마다 한 줄씩 쌓는다.
+ * 기준선(signal_baseline_daily)이 상자별 개수를 세므로 쌓는 쪽은 그대로 두고, 내보낼 때 좌표·관측 시각으로 하나만 남긴다.
+ */
+export function firmsFireDedupeKey(fire: { lat: number; lng: number; acqDate?: string | null; acqTime?: string | null }): string {
+  return `${fire.lat.toFixed(3)}|${fire.lng.toFixed(3)}|${fire.acqDate ?? ""}|${fire.acqTime ?? ""}`;
 }
