@@ -289,3 +289,23 @@ it("한국은행 이전 기사는 경제 피드에서는 남긴다", () => {
   expect(isDomesticNonSecurityNoise(t, null, "economy")).toBe(false);
   expect(isDomesticNonSecurityNoise(t, null, "defense")).toBe(true);
 });
+
+describe("17차 점검 — 다시 들어온 잡기사", () => {
+  it("동예루살렘 총격 용의자 체포(사상자·테러 낱말 없음)는 지역 사건이다", () => {
+    const text =
+      "חמישה נעצרו בחשד למעורבות בירי במזרח ירושלים; נשק נתפס שוטרי מחוז ירושלים ולוחמי מג\"ב עצרו חמישה חשודים בעקבות דיווח על ירי בשכונת צור באהר שבמזרח העיר.";
+    expect(classifyDomesticNonSecurityNoise(text)).toBe("court");
+  });
+
+  it("테러 공격 뒤 체포는 남긴다", () => {
+    expect(classifyDomesticNonSecurityNoise("חמישה נעצרו בחשד למעורבות בירי במזרח ירושלים; פיגוע ירי, שני פצועים")).toBeNull();
+  });
+
+  it("출판사의 책 판매 중단은 안보 기사가 아니다", () => {
+    expect(
+      classifyDomesticNonSecurityNoise(
+        "Издательство АСТ сняло с продажи биографию Петра Чайковского писательницы Нины Берберовой; там обсуждалась ориентация композитора",
+      ),
+    ).toBe("lifestyle");
+  });
+});

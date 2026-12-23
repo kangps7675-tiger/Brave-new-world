@@ -327,6 +327,12 @@ const BUS_VIOLENCE_RE =
 const BUS_TERROR_RE = /\b(?:terror\w*|ramming|stabbing|shooting|gunman|militants?|hamas|nationalist)\b/i;
 const HEBREW_LOCAL_CRIME_RE =
   /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה|התעללות)|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)|הונאת ארנונה|ארנונה|גננת|גן ילדים|אשפוז פסיכיאטרי|מבנה חדש (?:ל|ב)|בית החולים|בתי החולים/;
+/** 히브리어 총격 체포 — 「חמישה נעצרו בחשד למעורבות בירי במזרח ירושלים」(17차 점검). 사상자·테러 낱말이 없으면 지역 사건이다 */
+const HEBREW_SHOOTING_ARREST_RE = /נעצר(?:ו|ה)? בחשד למעורבות בירי|נעצרו? .{0,40}בעקבות דיווח על ירי/;
+const HEBREW_TERROR_CORE_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|נפצע|הרוג|נהרג|צה"ל|לחימה/;
+/** 책 판매 중단·출판사 소식 — 「Издательство АСТ сняло с продажи биографию Чайковского」(17차 점검) */
+const BOOK_RE =
+  /сн(?:ял[оаи]?|имает)\s+с\s+продажи|\bиздательств\w*|\bpublisher\b[^.]{0,40}\b(?:pulls?|pulled|withdr[ae]w\w*)\b|\b(?:biography|novel|memoir|book)\b[^.]{0,40}\b(?:pulled|withdrawn|removed) from (?:sale|shelves)\b|판매(?:를)? 철회|출판사/i;
 const HEBREW_TERROR_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|(?:^|\s)ירי(?:\s|$)|יריות|נפצע|הרוג|צה"ל|לחימה/;
 
 /** 경기장 소동 — 관중·응원석에 다툼이 붙은 꼴 (경기 기록은 `sportEntertainmentNoise`가 따로 본다) */
@@ -404,6 +410,7 @@ function strongKind(text: string): DomesticNoiseKind | null {
   if (LOCAL_GRAFT_RE.test(text) && !LOCAL_GRAFT_STATE_RE.test(text)) return "court";
   // 히브리어 원문 지역 폭행·체포 — 「שניים נעצרו בחשד לתקיפת נהגים… בחיפה」(2026-12-23 13차 점검). 테러·민족 동기 낱말이 있으면 남긴다
   if (HEBREW_LOCAL_CRIME_RE.test(text) && !HEBREW_TERROR_RE.test(text)) return "court";
+  if (HEBREW_SHOOTING_ARREST_RE.test(text) && !HEBREW_TERROR_CORE_RE.test(text)) return "court";
   if (MUNICIPAL_RE.test(text) && MUNICIPAL_ACTION_RE.test(text)) return "municipal";
   if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
   if (ENVIRONMENT_RE.test(text) && !ENVIRONMENT_WAR_RE.test(text)) return "environment";
@@ -440,6 +447,7 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (FUNDING_RE.test(text) && !isStrategicInvestmentNews(text) && !isMajorCompanyNews(text)) return "market";
   if (REPATRIATION_RE.test(text)) return "lifestyle";
   if (AWARD_RE.test(text)) return "lifestyle";
+  if (BOOK_RE.test(text)) return "lifestyle";
   if (BANK_BRANCH_RE.test(text)) return "corporate";
   if (PRODUCE_PRICE_RE.test(text)) return "consumer";
   if (CONSUMER_RE.test(text)) return "consumer";

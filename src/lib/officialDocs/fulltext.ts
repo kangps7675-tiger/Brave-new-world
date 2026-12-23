@@ -277,7 +277,10 @@ function isChromeLine(line: string): boolean {
 
 function isProseLine(line: string): boolean {
   const words = line.split(/\s+/).filter(Boolean).length;
-  if (/[\u3131-\uD7A3\u3040-\u30FF\u4E00-\u9FFF]/.test(line)) return line.length >= 40 && /[.!?。다요]/.test(line);
+  // 한·중·일 문장은 끝이 문장 꼴이어야 한다 — 「정보명, 주요속성, …」 같은 표 머리는 「요」가 들어 있어도 문장이 아니다
+  if (/[\u3131-\uD7A3\u3040-\u30FF\u4E00-\u9FFF]/.test(line)) {
+    return line.length >= 40 && /(?:[.!?。！？]|다|요|음|함|됨)["'”’)\]」』]?\s*$/.test(line);
+  }
   return (words >= 8 && /[.!?。]["'”’)]?\s*$|[.!?]\s/.test(line)) || line.length >= 160;
 }
 

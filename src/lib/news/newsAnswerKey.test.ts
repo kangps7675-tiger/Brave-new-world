@@ -166,3 +166,12 @@ describe("넣음/뺌 정답지 (2026-12-23 실서버 제목)", () => {
     expect(isStrategicConstruction("Developer completes 40-storey apartment tower in Shanghai")).toBe(false);
   });
 });
+
+describe("17차 점검 — 트레이더판 홍보 글", () => {
+  it("「전략가가 이렇게 굴린다」 식 종목 홍보는 뺀다(모더나 주가 글이 전기차 칸에 들어왔다)", () => {
+    expect(
+      isEconomySoftNoise("Moderna Stock’s 745% Surge Beats Tesla’s Historic 2020 Rally — Here’s How One Strategist Is Playing MRNA Into 2027"),
+    ).toBe(true);
+    expect(isEconomySoftNoise("Here's how the US chip bill could hit ASML's China sales")).toBe(false);
+  });
+});
