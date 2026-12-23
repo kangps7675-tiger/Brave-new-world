@@ -226,6 +226,15 @@ describe("14차 점검 오역", () => {
       ),
     ).toBe("일리노이 주 의사가 오토파일럿 충돌로 숨지자 테슬라, 부당 사망 소송에 직면");
   });
+  it("「: Ministry」를 번역기가 특정 부처로 지어내면 「당국」으로 둔다(15차 점검)", () => {
+    expect(
+      fixKoreanTranslation(
+        "Taiwan chipmakers to comply with tighter US export controls on advanced AI chips: Ministry",
+        "대만 칩 제조사들은 첨단 AI 칩에 대한 미국의 더욱 엄격한 수출 통제를 준수할 것이라고 국방부가 밝혔습니다.",
+      ),
+    ).toBe("대만 칩 제조사들은 첨단 AI 칩에 대한 미국의 더욱 엄격한 수출 통제를 준수할 것이라고 당국이 밝혔습니다.");
+    expect(fixKoreanTranslation("Prices to rise: Ministry", "가격이 오를 것이라고 정부가 밝혔습니다")).toBe("가격이 오를 것이라고 정부가 밝혔습니다");
+  });
   it("번역기에 넣기 전 용어집을 적용한다", () => {
     expect(prepareEnglishForKoreanMt("Brent Turns Back as API Shows Surprise Build")).toBe("Brent Turns Back as API Shows unexpected inventory increase");
     expect(prepareEnglishForKoreanMt("Taiwan chipmakers to comply: Ministry")).toBe("Taiwan chipmakers to comply: the ministry said");

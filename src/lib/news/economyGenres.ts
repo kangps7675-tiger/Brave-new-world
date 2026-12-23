@@ -87,7 +87,7 @@ export const ECONOMY_SOFT_NOISE_RE =
  * (2026-12-23 12·13차 점검). 아래 대형·초대형 기업 이름이 붙으면 거르지 않는다(필성 님: 「그 기준에껀 빼지마셈」).
  */
 const ECONOMY_CORPORATE_ROUTINE_RE =
-  /\b(?:(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|egm|agm|meetings? of creditors|creditors'?\s?meetings?|contributories|(?:its|their) own landlord|warehouse (?:deal|purchase|lease))\b|주주총회|решения банка россии в отношении|обеспечение по операциям/i;
+  /\b(?:(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|egm|agm|meetings? of creditors|creditors'?\s?meetings?|contributories|(?:its|their) own landlord|warehouse (?:deal|purchase|lease))\b|주주총회|решения банка россии в отношении|обеспечение по операциям|^\s*инсайдерская информация/i;
 
 /**
  * 섹터별 대형·초대형 기업 — 필성 님이 트레이더 판에 넣은 8개 섹터의 대표 기업(2026-12-23:
