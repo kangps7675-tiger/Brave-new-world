@@ -1011,3 +1011,7 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **모바일·앱**: `deliverMarketSessionEvent`가 `lib/mobileAudioBlock`의 모바일 경계(768px 이하 화면·거친 포인터·모바일 UA·Capacitor 앱)와 같은 판별을 쓰면 `pushFlashAlert`를 부르지 않는다. 권한이 있으면 `ServiceWorkerRegistration.showNotification`을 먼저, 없으면 `new Notification`으로 띄우고, 권한이 없거나 앱 WebView면 조용히 앱 안 기록만 남긴다. 권한은 `MobileMarketSessionInbox`의 「알림 허용」을 누를 때만 묻고, 웹 푸시 구독은 기존 `ensurePushSubscription`·`ensureNativePushToken`을 재사용한다. 앱 안 기록은 `marketSessionInbox.ts`(`localStorage` `cv-market-session-inbox-v1`, 최근 40건)에 두고 폰 알림 탭에 보여 준다. 모바일 Flash 차단으로 `flashBootHold`가 켜져 있어도 감시자는 모바일에서 그 문을 쓰지 않는다.
 - **테스트**: `marketSessionAlert.test.ts`(시간대·서머타임·주말·휴장·5분 창·하루 한 번), `marketSessionDelivery.test.ts`(데스크톱 Flash, 모바일 푸시·기록 분기, Notification 안전 분기, 기록 저장소), `MarketSessionFlashBanner.test.ts`(황금 배지·테두리·글로우 렌더와 영어 화면).
 - **한계**: 실제 브라우저 권한 요청·Service Worker 알림 수신과 Capacitor 앱 화면은 샌드박스에서 확인하지 못했다. 단위 테스트로만 검증했다. 휴장일 목록은 기본값이라 음력 연휴(설·추석, 홍콩 음력설)나 임시 휴장일에는 한 번 울릴 수 있다.
+
+## 북한 매체(조선중앙통신 등) 표시 원칙
+
+필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.

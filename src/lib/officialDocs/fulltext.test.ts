@@ -220,3 +220,9 @@ describe("공식 원문 전문 가져오기", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("북한 매체 본문은 열지 않는다 (2026-12-23)", () => {
+  it("조선중앙통신 주소는 kr-blocked로 거절한다", () => {
+    expect(checkOfficialFulltextUrl("http://www.kcna.kp/en/article/detail/abc")).toEqual({ ok: false, reason: "kr-blocked" });
+  });
+});

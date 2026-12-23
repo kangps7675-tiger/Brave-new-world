@@ -72,6 +72,8 @@ export type PolledDoc = {
   mediaType?: string;
   /** 영상의 대표 이미지(있을 때만). 사진의 작은 썸네일 */
   mediaThumbUrl?: string;
+  /** 국내 접속 차단 북한 매체 문서 — 요약·사진·보관본 없이 제목·원문 링크만(`dprkMedia.ts`) */
+  krBlocked?: boolean;
 };
 
 export type PolledDocMatch = {
