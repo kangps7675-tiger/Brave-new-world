@@ -75,6 +75,17 @@ const PLACE_GAZETTEER: Record<string, [number, number]> = {
   "al khafji port": [28.43, 48.6],
   kuwait: [29.37, 47.98],
   "umm qasr": [29.95, 48.15],
+  // 알파우 반도 끝(샤트알아랍 하구). 259번 «32NM southeast of Al Faw»가 사전에 없어 해역 한가운데로 갔다(2026-12-23 5차 점검)
+  "al faw": [29.97, 48.47],
+  fao: [29.97, 48.47],
+  "ras tanura": [26.64, 50.16],
+  jubail: [27.0, 49.66],
+  "ras al khaimah": [25.79, 55.94],
+  khasab: [26.2, 56.25],
+  limah: [25.94, 56.42],
+  dibba: [25.62, 56.28],
+  jizan: [16.89, 42.55],
+  jazan: [16.89, 42.55],
   "bandar abbas": [27.18, 56.28],
   "kharg island": [29.23, 50.32],
   bushehr: [28.97, 50.84],
@@ -228,7 +239,7 @@ function expectedFromDetail(input: MaritimeAlertCoordInput): { lat: number; lng:
   const target = lookupPlace(m[3]);
   if (!target || !Number.isFinite(nm) || nm <= 0 || nm > 200) return null;
   const p = offsetNm(target.coord[0], target.coord[1], nm, m[2]);
-  return isMaritimeLandPoint(p.lat, p.lng) ? null : p;
+  return isDeepInlandPoint(p.lat, p.lng) ? null : p;
 }
 
 /** 이 경보 좌표가 보정이 필요한가 — 내륙 깊숙한 육지거나 지역 범위 밖 */
@@ -258,7 +269,9 @@ export function repairMaritimeAlertCoords(input: MaritimeAlertCoordInput): Marit
     const target = lookupPlace(m[3]) ?? lookupPlace(detail) ?? null;
     if (target && Number.isFinite(nm) && nm > 0 && nm <= 2000) {
       const p = offsetNm(target.coord[0], target.coord[1], nm, dir);
-      if (!isMaritimeLandPoint(p.lat, p.lng)) {
+      // 문구로 계산한 점은 해안 바로 앞일 때가 많다. 1° 격자는 그런 바다를 육지 칸으로 읽으므로(알파우 남동, 쿠웨이트만)
+      // 주변까지 모두 육지인 내륙 깊숙한 곳일 때만 버린다.
+      if (!isDeepInlandPoint(p.lat, p.lng)) {
         return { lat: p.lat, lng: p.lng, source: `${m[1]}NM ${dir} of ${target.key}` };
       }
     }
