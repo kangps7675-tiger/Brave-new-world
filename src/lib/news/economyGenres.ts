@@ -214,6 +214,16 @@ const HEALTH_MARKET_RE = /\b(?:shares?|stocks?|markets?|vaccine maker|pharma\w*|
  */
 const TRAVEL_LIFESTYLE_RE =
   /\b(?:warm[- ]weather|winter (?:escape|getaway)s?|beach (?:getaway|escape)s?)\b[^.]{0,40}\b(?:hotels?|resorts?|retreats?)\b|\b\d+\s+(?:best\s+|new\s+|warm(?:-weather)?\s+|cozy\s+|luxury\s+)*(?:hotels?|resorts?|getaways?)\s+(?:where|to|for)\b|\bpet owners?\b|\bvet(?:erinary)? (?:costs?|bills?|fees?|prices?)\b|\bgas price survey\b|\b(?:gas|petrol|fuel) prices?\b[^.]{0,40}\blocally\b/i;
+/**
+ * 19차 점검 트레이더 판 잡기사 — J&J 혈액암 신약(제약은 8개 섹터 밖), Apollo 첼시 대출(축구 구단),
+ * Antler CEO 「버킨백」 인터뷰, ICICI 생명 ESG 상. 시장·거래 낱말이 붙은 제약 기사(주가·관세·인수)는 남긴다.
+ */
+const PHARMA_RE =
+  /\b(?:cancer|myeloma|leukemia|lymphoma|tumou?rs?|alzheimer\w*|clinical trials?|late-stage (?:trial|development)|trispecific|bispecific|antibod\w*|blood cancer|new class of drugs)\b|혈액암|임상/i;
+const PHARMA_MARKET_RE = /\b(?:shares?|stocks?|tariffs?|prices?|earnings|revenue|sales|acquir\w*|merger|takeover|buyout|\$[\d.,]+\s*(?:bn|billion|b)\b|billion)\b|주가|관세|인수/i;
+const CLUB_RE = /\b(?:fc|football club|soccer club)\b|\b(?:chelsea|arsenal|liverpool|tottenham|manchester (?:united|city)|real madrid|barcelona|juventus|psg|bayern)\b/i;
+const FLUFF_RE =
+  /\bbirkin\b|\b(?:company|brand|insurer|bank|employer) of the year\b|\besg (?:award|awards|summit)\b|\b(?:wins?|won|bags?|bagged)\b[^.]{0,60}\bawards?\b|\b(?:\d+ )?(?:dividend )?stocks? to (?:buy|own|hold)\b|\bpassive income\b|\bmillionaire\b|\bretire (?:early|rich|on)\b|\bmy (?:top|favou?rite) (?:stock|pick)s?\b/i;
 const BOOZE_RE = /\bbooze\b|\b(?:drinks|spirits|liquor|beer|wine) (?:makers?|groups?|companies)\b/i;
 const TRADE_POLICY_RE = /\b(?:tariffs?|sanctions?|anti-?dumping|export (?:ban|controls?)|duties|retaliat\w*|trade war)\b|관세|제재|보복/i;
 
@@ -221,6 +231,8 @@ export function isEconomySoftNoise(text: string): boolean {
   if (ECONOMY_SOFT_NOISE_RE.test(text) || isEconomyPromoNoise(text)) return true;
   if (TRAVEL_LIFESTYLE_RE.test(text)) return true;
   if (BOOZE_RE.test(text) && !TRADE_POLICY_RE.test(text)) return true;
+  if (FLUFF_RE.test(text) || CLUB_RE.test(text)) return true;
+  if (PHARMA_RE.test(text) && !PHARMA_MARKET_RE.test(text)) return true;
   if (LOCAL_PRODUCE_PRICE_RE.test(text)) return true;
   if (HEALTH_ONLY_RE.test(text) && !HEALTH_MARKET_RE.test(text)) return true;
   return ECONOMY_CORPORATE_ROUTINE_RE.test(text) && !isMajorCompanyNews(text);

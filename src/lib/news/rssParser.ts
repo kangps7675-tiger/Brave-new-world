@@ -62,10 +62,22 @@ const RSS_BODY_SNIPPET_MAX = 220;
 /** 피드당 파싱 상한 — "한 사건, 여러 관점"용 재료 확보 (기존 15) */
 const PER_FEED_MAX_ITEMS = 40; // 모바일 홈·전체 풀링 확대
 
-function truncateSummary(text: string, max = RSS_BODY_SNIPPET_MAX): string {
+/**
+ * 요약 자르기 — 글자 수로 끊으면 낱말·문장 한가운데서 잘려 번역도 「서쪽은…」처럼 끊긴다(2026-12-23 19차 점검).
+ * 상한 안에서 마지막 문장 끝(마침표·물음표·느낌표 + 빈칸)이 100자 넘게 남으면 거기서 끊고 말줄임표를 붙이지 않는다.
+ * 문장 끝이 없으면 마지막 빈칸(낱말 경계)에서 끊는다. 상한(220자, 저작권 인용 범위)은 그대로다.
+ */
+export function truncateSummary(text: string, max = RSS_BODY_SNIPPET_MAX): string {
   const clean = text.trim();
   if (clean.length <= max) return clean;
-  return `${clean.slice(0, max - 1).trim()}…`;
+  const head = clean.slice(0, max - 1);
+  let sentenceEnd = -1;
+  const re = /[.!?。！？](?=["'”’)\]]?\s)/g;
+  for (let m = re.exec(head); m; m = re.exec(head)) sentenceEnd = m.index + 1;
+  if (sentenceEnd >= 100) return head.slice(0, sentenceEnd).trim();
+  const space = head.lastIndexOf(" ");
+  const cut = space >= Math.floor(max * 0.6) ? head.slice(0, space) : head;
+  return `${cut.replace(/[\s,;:—–-]+$/, "").trim()}…`;
 }
 
 function isImageUrl(url: string): boolean {

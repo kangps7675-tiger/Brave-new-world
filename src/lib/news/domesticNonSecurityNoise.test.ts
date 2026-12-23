@@ -323,4 +323,19 @@ describe("17차 점검 — 다시 들어온 잡기사", () => {
     expect(classifyDomesticNonSecurityNoise("Brazil finally says sorry to 9 Chinese citizens jailed and tortured in 1964 coup")).toBe("history");
     expect(classifyDomesticNonSecurityNoise("Israel apologises for strike that killed UN peacekeepers in Syria")).toBeNull();
   });
+
+  it("19차 점검: 동물 구조·화석·히브리어 교통사고·기업 수상·회사 실적은 안보 판 기사가 아니다", () => {
+    expect(classifyDomesticNonSecurityNoise("Tiny owl rescued from cold rain after New York car strike is nearly ready to fly free")).toBe("lifestyle");
+    expect(
+      classifyDomesticNonSecurityNoise(
+        "Straight from the Ice Age: Fossil found on UK beach believed to belong to largest mammoth species — like a mad scientist from Jurassic Park",
+      ),
+    ).toBe("lifestyle");
+    expect(classifyDomesticNonSecurityNoise("פעוט נפגע מרכב בנגב, מצבו קשה")).toBe("accident");
+    expect(classifyDomesticNonSecurityNoise("רכב חשוד נעצר בכביש 1, התנועה נחסמה")).toBe("accident");
+    expect(classifyDomesticNonSecurityNoise("רכב חשוד עם מטען חבלה נעצר בכביש 1")).toBeNull();
+    expect(classifyDomesticNonSecurityNoise("ICICI Life Insurance wins ESG Company of the Year award at India ESG Summit 2026")).toBe("lifestyle");
+    expect(classifyDomesticNonSecurityNoise("다산전선, 3분기 영업이익 120억원으로 사상 최대 실적")).toBe("market");
+    expect(classifyDomesticNonSecurityNoise("Russian strike kills three in Kharkiv; rescuers pull dog from rubble")).toBeNull();
+  });
 });

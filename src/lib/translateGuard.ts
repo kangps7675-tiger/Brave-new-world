@@ -94,6 +94,17 @@ export type GuardedTranslateOptions = {
 const sharedInFlight = new Map<string, Promise<GuardedTranslateResult | null>>();
 
 /**
+ * 뜻이 뒤집혀 내주지 않은 원문(한국어 목표) — 뉴스 번역이 이 글을 「번역 보류」로 표시할 수 있게 남긴다.
+ * 19차 점검: 길목이 뒤집힌 번역을 막자 데스크까지 뒤집힌 제목이 가지 않아 `translationHeld`가 한 번도 붙지 않았다.
+ */
+const heldForFlip = new Set<string>();
+const HELD_FOR_FLIP_MAX = 2000;
+
+export function isTranslationHeldForFlip(text: string): boolean {
+  return heldForFlip.has(text.trim());
+}
+
+/**
  * 서버에서 번역을 부르는 모든 길이 지나야 하는 길목.
  *  1) D1 30일 공용 캐시(같은 글은 어느 인스턴스에서도 다시 번역하지 않는다)
  *  2) 진행 중인 같은 글의 약속 공유(동시 유료 호출 합치기)
@@ -145,6 +156,8 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
     // 화면 번역(클라이언트 재번역)이 편집 데스크가 버린 오역을 다시 띄우던 길을 막는다(18차 점검)
     if (opts.target === "ko" && isMeaningFlip(text, polished.text)) {
       guardStats.providerFailed += 1;
+      if (heldForFlip.size >= HELD_FOR_FLIP_MAX) heldForFlip.clear();
+      heldForFlip.add(text);
       return null;
     }
     // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.

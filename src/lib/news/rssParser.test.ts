@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SECTION_TAIL_RE, looksLikeOutletName, parseRssXml } from "@/lib/news/rssParser";
+import { SECTION_TAIL_RE, looksLikeOutletName, parseRssXml, truncateSummary } from "@/lib/news/rssParser";
 
 function feed(itemXml: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -241,5 +241,25 @@ describe("섹션 꼬리", () => {
       "Pakistan hit by $1.5 billion trade loss from Afghan border closure",
     );
     expect("Israel | Gaza ceasefire holds".replace(SECTION_TAIL_RE, "")).toBe("Israel | Gaza ceasefire holds");
+  });
+});
+
+describe("요약 자르기 (2026-12-23 19차 점검: 낱말 한가운데서 잘림)", () => {
+  it("상한 안의 마지막 문장 끝에서 끊는다", () => {
+    const text =
+      "Ukraine's military has been adapting to its disadvantage in manpower and ammunition by relying on its technological edge. Lord Ashcroft reports on how Ukrainians have radically changed how war is fought. And the West needs to learn from this.";
+    const out = truncateSummary(text);
+    expect(out.length).toBeLessThanOrEqual(220);
+    expect(out.endsWith("how war is fought.")).toBe(true);
+  });
+
+  it("문장 끝이 없으면 낱말 경계에서 끊고 말줄임표를 붙인다", () => {
+    const text = `${"word ".repeat(60)}tail`;
+    const out = truncateSummary(text);
+    expect(out.endsWith("word…")).toBe(true);
+  });
+
+  it("짧은 글은 그대로 둔다", () => {
+    expect(truncateSummary("Short summary.")).toBe("Short summary.");
   });
 });
