@@ -270,9 +270,15 @@ const SPORTS_CROWD_RE =
  * 「protest」·「all-out war」가 비유로 붙어 작전 기사로 읽혔다.
  */
 const RELOCATION_RE =
-  /\b(?:relocat\w*|move|moving)\b.{0,60}\b(?:out of|from)\s+(?:seoul|the capital)\b|\b(?:central bank|bank of korea|public institutions?|state[- ]run (?:firms|companies|institutions))\b.{0,60}\brelocat\w*|\brelocat\w*.{0,60}\b(?:central bank|bank of korea|public institutions?)\b|(?:공공기관|본사|본점|한국은행|한은)[^.]{0,20}(?:지방\s?)?이전/i;
+  /\b(?:relocat\w*|move|moving)\b.{0,60}\b(?:out of|from)\s+(?:seoul|the capital)\b|\b(?:central bank|bank of korea|bok|public institutions?|state[- ]run (?:firms|companies|institutions))\b.{0,60}\brelocat\w*|\brelocat\w*.{0,60}\b(?:central bank|bank of korea|bok|public institutions?)\b|(?:공공기관|본사|본점|한국은행|한은)[^.]{0,20}(?:지방\s?)?이전/i;
 const RELOCATION_WAR_RE =
   /\b(?:missiles?|troops?|soldiers?|airstrikes?|drones?|shelling|artillery|military|army|bomb\w*|killed)\b|미사일|병력|공습|폭격|군사/i;
+
+/** 공공기관 이전 기사인가 — 편집 데스크가 속보 칸에서 뺄 때도 쓴다(경제 피드의 「all-out war」 비유가 속보 A로 올랐다) */
+export function isRelocationNews(text: string | null | undefined): boolean {
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  return RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t);
+}
 
 /** 지방 정치 — 시장·의회·구청 */
 const MUNICIPAL_RE =
