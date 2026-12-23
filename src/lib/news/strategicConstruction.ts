@@ -26,3 +26,22 @@ export function isStrategicConstruction(text: string | null | undefined): boolea
   if (!FACILITY_RE.test(t) || !BUILD_RE.test(t)) return false;
   return HOTSPOT_RE.test(t) || RIVAL_BORDER_RE.test(t);
 }
+
+/** 민간 기반시설 — 다리·터널·도로·철도·공항·댐. 레이더·기지·활주로 같은 군사 시설은 넣지 않는다 */
+const CIVIL_FACILITY_RE =
+  /\b(?:bridges?|tunnels?|roads?|highways?|expressways?|railways?|rail (?:links?|lines?)|metro|airports?|dams?|sea bridge)\b|다리|교량|대교|터널|도로|고속도로|철도|지하철|공항|댐/i;
+const PLAN_RE =
+  /\b(?:plans?|project|proposal|proposed|feasibility|inside the|explained|blueprint|tender)\b|계획|구상|사업|타당성/i;
+const MILITARY_RE =
+  /\b(?:military|army|navy|naval|troops?|soldiers?|missiles?|defen[cs]e|air force|pla\b|strikes?|struck|attacks?|drones?|shelling|bomb\w*|blew up|sabotage|war)\b|군사|군\s|공습|공격|미사일|드론|폭파/i;
+
+/**
+ * 분쟁 지점과 상관없는 민간 기반시설 계획·공사 — 안보 판에는 싣지 않는다
+ * (2026-12-23 12차 점검: 「India to Sri Lanka by road? Inside the 30-km sea bridge plan」).
+ */
+export function isNonStrategicCivilConstruction(text: string | null | undefined): boolean {
+  const t = text ?? "";
+  if (!CIVIL_FACILITY_RE.test(t) || !(BUILD_RE.test(t) || PLAN_RE.test(t))) return false;
+  if (MILITARY_RE.test(t)) return false;
+  return !isStrategicConstruction(t);
+}

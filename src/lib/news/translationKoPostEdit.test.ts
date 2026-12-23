@@ -184,3 +184,14 @@ describe("번역 후처리 — 흔한 오역", () => {
     );
   });
 });
+
+describe("연합뉴스 영문판 「Lee」 (2026-12-23 12차 점검)", () => {
+  it("제목 머리 「Lee」는 이 대통령으로 옮긴다", () => {
+    expect(fixKoreanTranslation("Lee visits frontline unit", "이 최전방부대 방문")).toBe("이 대통령 최전방부대 방문");
+  });
+  it("다른 이씨 이름과 이미 맞게 옮긴 것은 그대로 둔다", () => {
+    expect(fixKoreanTranslation("Lee Jae Myung appoints aide", "이재명, 측근 임명")).toBe("이재명, 측근 임명");
+    expect(fixKoreanTranslation("Lee Sang-min resigns", "이 상민 사퇴")).toBe("이 상민 사퇴");
+    expect(fixKoreanTranslation("Lee visits frontline unit", "이재명 대통령, 최전방부대 방문")).toBe("이재명 대통령, 최전방부대 방문");
+  });
+});

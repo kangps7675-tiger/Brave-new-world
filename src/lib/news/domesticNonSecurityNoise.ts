@@ -32,7 +32,7 @@
  * 아낀다), `buildNewsStream`은 목록에서 빼며, `translateNews`는 이미 캐시에 들어간 사본에서도 덜어 낸다.
  */
 import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
-import { isStrategicConstruction } from "@/lib/news/strategicConstruction";
+import { isNonStrategicCivilConstruction, isStrategicConstruction } from "@/lib/news/strategicConstruction";
 import { isStrategicInvestmentNews } from "@/lib/news/strategicInvestment";
 import {
   hasHardConflictText,
@@ -218,6 +218,8 @@ const LIFESTYLE_RES: RegExp[] = [
   // 히브리어 원문 부고 — 번역이 빠진 빌드에서는 제목이 원문 그대로라 한국어 꼴로는 안 잡힌다(Walla 클린트 이스트우드)
   /(?:השחקן|השחקנית|הזמר|הזמרת|הבמאי|הבמאית)[^.]{0,80}(?:הלך לעולמו|הלכה לעולמה|נפטר|נפטרה)/,
   /\bbrand (?:campaign|film|ambassador)s?\b|\bcampaign film\b|\bad campaign\b|브랜드\s?캠페인/i,
+  // 「올해의 ○○」 선포·기념의 해 — 「President Sheikh Mohamed declares 2027 the Year of Resilience」(2026-12-23 12차 점검)
+  /\bdeclares?\b[^.]{0,30}\b(?:the )?year of\b|\b(?:the )?year of [a-z]+\b[^.]{0,20}\bday of\b|의\s?해로\s?(?:선포|지정)/i,
   /\b(?:characters?|words?)\b[^.]{0,30}\b(?:of|for) (?:the )?year\b|올해의\s?(?:단어|한자|사자성어)/i,
 ];
 
@@ -402,6 +404,7 @@ export function classifyDomesticNonSecurityNoise(
   if (!t) return null;
   // 분쟁 지점의 국가 주도 건설(금문도 다리·국경 도로·인공섬)은 지정학 신호다 — 아래 어느 갈래로도 빼지 않는다
   if (isStrategicConstruction(t)) return null;
+  if (isNonStrategicCivilConstruction(t)) return "market";
   // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
   if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
   // 전력망·민간 투자 정책 — 「Deploys」(배치·도입)가 붙어도 산업 기사다. 공격·정전 같은 낱말이 있을 때만 남긴다
