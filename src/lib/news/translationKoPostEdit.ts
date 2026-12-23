@@ -33,6 +33,13 @@ const RULES: readonly Rule[] = [
     to: "보합세를 지킨다",
   },
   {
+    // 연합뉴스 영문판 제목 머리의 「Lee」는 이재명 대통령이다. 「Lee visits frontline unit」이 「이 최전방부대 방문」으로
+    // 옮겨져 「이」가 지시어처럼 읽혔다(2026-12-23 12차 점검). 다른 이씨 성명(Lee Jae-…·Lee Sang-…)은 건드리지 않는다
+    source: /^\s*Lee\s+(?!Jae|Hae|Sang|Jun|Joon|Jong|Hyun|Ho|Min|Seung|Kyung|Young|Chang|In|Dong|Sung|Su|Soo)[a-z]/,
+    from: /^(\s*)이\s+(?!재명|대통령)/,
+    to: "$1이 대통령 ",
+  },
+  {
     // BOK = 한국은행. 「BOK 이전 계획」으로 줄임말이 그대로 남았다(2026-12-23 9차 점검)
     source: /\bBOK\b/,
     from: /\bBOK\b/g,

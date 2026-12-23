@@ -21,6 +21,9 @@ const KEEP_DEFENSE = [
   "Taiwan tracks 17 Chinese military aircraft, 6 naval ships",
   "Iran says 3rd oil tanker caught fire after striking naval mine east of Strait of Hormuz",
   "Report: Japan's defense budget to hit record high for 15th straight year",
+  "Ukraine: Russia strikes Kyiv ahead of Christmas ceasefire",
+  "Hezbollah supporters block many roads in Lebanon’s Beirut",
+  "US deploys new radar to the Philippines amid South China Sea tensions",
 ];
 
 const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
@@ -32,6 +35,8 @@ const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
   "Ukraine News Today: Breaking Updates & Live Coverage - December 23, 2026 from Kyiv Post",
   "Unions Threaten Strike Over Public Agency Relocation Plan",
   "Gold holds ground ahead of US inflation data",
+  "President Sheikh Mohamed declares 2027 the Year of Resilience",
+  "India to Sri Lanka by road? Inside the 30-km sea bridge plan and a route lost 62 years ago",
   {
     title: "Macron urges Israeli withdrawal from Lebanon, oil prices climb and UAE amends early prisoner release law",
     link: "https://www.thenationalnews.com/podcasts/trending-middle-east/2026/12/23/macron-urges-israeli-withdrawal-from-lebanon/",
@@ -45,6 +50,8 @@ const ECONOMY_CASES: Array<[string, "shipping" | "energy", boolean]> = [
   ["Baltic Dry Index climbs as capesize rates rise", "shipping", true],
   ["Malacca Strait insurance premiums rise after tanker attack", "shipping", true],
   ["Oil Holds Surge as Pick-Up in Vessel Attacks Endangers Supplies", "energy", true],
+  ["Andreessen Horowitz has invested in ‘nudify’ apps and sex chatbots", "shipping", false],
+  ["Cost of living squeeze hitting foodbank donations", "shipping", false],
 ];
 
 function item(i: number, entry: string | { title: string; link: string }): NewsStreamItem {
