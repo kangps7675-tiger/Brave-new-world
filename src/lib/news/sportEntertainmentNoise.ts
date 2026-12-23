@@ -125,3 +125,21 @@ export function classifySoftNews(text: string | null | undefined): SoftNewsKind 
 export function isSportsOrEntertainmentText(text: string | null | undefined): boolean {
   return classifySoftNews(text) !== null;
 }
+
+/**
+ * 스포츠 전문 매체 이름인가 — 구글 뉴스 글은 발행처 칸으로만 매체를 안다.
+ * 「NDTV Sports」 크리켓 데뷔 기사는 제목에 종목 이름이 없어 지정학 목록에 남았다(2026-12-23 5차 점검).
+ */
+const SPORTS_OUTLET_RE =
+  /\bsports?\b|\b(?:espn\w*|cricbuzz|cricinfo|sportstar|sportskeeda|wisden|the athletic|goal\.com|marca|l'?equipe|gazzetta dello sport|bleacher report|sky sports|bbc sport|fox sports|cbs sports|yardbarker)\b|스포츠/i;
+
+export function isSportsOutletName(name: string | null | undefined): boolean {
+  const n = (name ?? "").trim();
+  if (!n) return false;
+  return SPORTS_OUTLET_RE.test(n);
+}
+
+/** 전장·사상 낱말이 있는가 — 스포츠 매체 글이라도 이게 있으면 지정학 기사로 남긴다 */
+export function hasHardConflictText(text: string | null | undefined): boolean {
+  return hasHardConflict((text ?? "").replace(/\s+/g, " "));
+}

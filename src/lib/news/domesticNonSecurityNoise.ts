@@ -32,7 +32,12 @@
  * 아낀다), `buildNewsStream`은 목록에서 빼며, `translateNews`는 이미 캐시에 들어간 사본에서도 덜어 낸다.
  */
 import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
-import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
+import { isStrategicInvestmentNews } from "@/lib/news/strategicInvestment";
+import {
+  hasHardConflictText,
+  isSportsOrEntertainmentText,
+  isSportsOutletName,
+} from "@/lib/news/sportEntertainmentNoise";
 
 export type DomesticNoiseKind =
   | "weather"
@@ -45,7 +50,9 @@ export type DomesticNoiseKind =
   | "sports-crowd"
   | "domestic-politics"
   | "review"
-  | "local-tax";
+  | "local-tax"
+  | "data-center"
+  | "environment";
 
 /**
  * 작전·전략 표지 — 이것이 하나라도 있으면 어떤 갈래로도 국내 소음이라 하지 않는다.
@@ -166,6 +173,21 @@ const LOCAL_TAX_RE =
 const LOCAL_TAX_PLACE_RE =
   /\b(?:county|counties|city|cities|municipal|state (?:lawmakers|legislature|senate|house)|lawmakers|legislators?|legislature|governor|school district|utah|texas|ohio|arizona|nevada|idaho|georgia|virginia|indiana|iowa|oregon|wyoming|kansas|nebraska|oklahoma|data cent(?:er|re)s?)\b|시의회|도의회|군의회|지자체/i;
 
+/**
+ * 데이터센터 건설·투자 — 지역 개발·전력 수요 기사(토론토 2년 중단, 서턴 부지, 「midterms 뒤 업계 설득」, 2026-12-23 5차 점검).
+ * 공격·제재·수출통제 낱말이 함께 있으면 앞의 작전·전략 표지가 먼저 잡아 빼지 않는다.
+ */
+const DATA_CENTER_RE = /\b(?:data ?cent(?:er|re)s?|hyperscale(?:r|rs)?|server farms?)\b|데이터\s?센터/i;
+
+/**
+ * 대기오염·환경 — 「Pollution knows no borders」(Times of India)는 cross-border의 border 때문에 약한 갈래로는 안 잡혔다.
+ * 오염 낱말 자체가 좁아 강한 갈래로 두고, 전쟁 낱말이 있으면 따로 취소한다(유조선 피격 기름 유출 등).
+ */
+const ENVIRONMENT_RE =
+  /\b(?:air pollution|pollution|air quality|\baqi\b|smog|pm\s?2\.5|particulate matter|stubble burning|emissions? (?:burden|levels?|targets?))\b|대기오염|미세먼지|초미세먼지/i;
+const ENVIRONMENT_WAR_RE =
+  /\b(?:military|army|navy|war|wars|attack\w*|strikes?|struck|shelling|missiles?|drones?|tankers?|oil spill|killed)\b|공격|피격|전쟁|군사/i;
+
 /** 재판·범죄 — 개인이 법정에 선 꼴. 국가 간 소송(강제징용 배상 등)은 여기서 걸러지지 않는다 */
 const COURT_PERSON_RE =
   /\b(?:extradit\w*|indicted|arraign\w*|sentenced|sentencing|convicted|acquitted|plea deal|pleaded|pleads|manslaughter|sexual (?:offense|offence|assault|abuse)|rape|molest\w*|embezzle\w*|smuggl\w*|drug (?:bust|trafficking|ring)|money laundering|murder trial|deported|deportation)\b|송환|기소|선고|유죄|무죄|징역|실형|구속|성범죄|성폭행|마약|밀수|횡령|음주운전/;
@@ -226,6 +248,7 @@ function strongKind(text: string): DomesticNoiseKind | null {
   }
   if (MUNICIPAL_RE.test(text) && MUNICIPAL_ACTION_RE.test(text)) return "municipal";
   if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
+  if (ENVIRONMENT_RE.test(text) && !ENVIRONMENT_WAR_RE.test(text)) return "environment";
   return null;
 }
 
@@ -240,6 +263,8 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (DOMESTIC_POLITICS_RES.some((re) => re.test(text))) return "domestic-politics";
   if (REVIEW_PLACE_RE.test(text) && REVIEW_SHAPE_RE.test(text)) return "review";
   if (LOCAL_TAX_RE.test(text) && LOCAL_TAX_PLACE_RE.test(text)) return "local-tax";
+  // 국가·국부펀드·외국 자본이 데이터센터에 돈을 넣는 기사는 「전략 투자 속보」라 남긴다(strategicInvestment.ts)
+  if (DATA_CENTER_RE.test(text) && !isStrategicInvestmentNews(text)) return "data-center";
   return null;
 }
 
@@ -307,9 +332,15 @@ export function isOffTopicNewsItem(item: {
   bodyKo?: string | null;
   category?: string | null;
   publisher?: string | null;
+  source?: string | null;
 }): boolean {
   if (isDomesticNonSecurityNoise(newsNoiseBlob(item), noiseCategoryOf(item))) return true;
-  return isSportsOrEntertainmentText(`${item.title ?? ""} ${item.summary ?? ""}`);
+  const text = `${item.title ?? ""} ${item.summary ?? ""}`;
+  // 스포츠 전문 매체(NDTV Sports 등)의 글은 종목 이름이 제목에 없어도 스포츠다(2026-12-23: 크리켓 선수 데뷔 기록 기사)
+  if (isSportsOutletName(item.publisher) || isSportsOutletName(item.source)) {
+    if (!hasHardConflictText(text)) return true;
+  }
+  return isSportsOrEntertainmentText(text);
 }
 
 /**
