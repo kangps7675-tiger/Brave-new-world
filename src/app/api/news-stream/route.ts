@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     const lang = parseLangParam(url.searchParams.get("lang"));
     const preferLive = url.searchParams.get("live") === "1";
 
-    const { payload, source, ageMs, stale } = await resolveNewsStream({
+    const { payload, source, ageMs, stale, d1 } = await resolveNewsStream({
       packages,
       lang,
       preferLive,
@@ -39,6 +39,8 @@ export async function GET(req: Request) {
     // 지난 사본을 먼저 내려보내고 뒤에서 새로 긁는 중이라는 표시
     if (stale) headers["X-News-Stale"] = "1";
     if (payload.pending) headers["X-News-Pending"] = "1";
+    // D1 사본을 읽은 결과·시간 — 「모으는 중」이 왜 나갔는지 운영에서 가를 수 있게
+    if (d1) headers["X-News-D1"] = `${d1.outcome};${d1.ms}ms`;
 
     return NextResponse.json(payload, { headers });
   } catch (error) {

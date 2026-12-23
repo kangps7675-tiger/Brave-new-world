@@ -6,6 +6,7 @@ import {
   translateNewsStreamPayload,
 } from "@/lib/news/translateNews";
 import {
+  NEWS_D1_STALE_TTL_MS,
   NEWS_D1_TTL_MS,
   readNewsStreamFromD1,
   writeNewsStreamToD1,
@@ -27,9 +28,13 @@ export const NEWS_BUILD_STALE_MS = 150_000;
 
 /**
  * D1 읽기에 주는 시간. 이 안에 못 받으면 기다리지 않고 다음 길로 넘어간다.
- * 만료된 사본을 찾는 쿼리 하나에 첫 화면이 붙잡히면 안 된다.
+ *
+ * 예전 값 700ms는 첫 응답 예산(1초) 안에 들어가도록 잡은 것이었다. 운영에서는 사본 한 줄(번역 포함
+ * 수백 KB)을 읽는 데 그보다 오래 걸려, 메모리 사본(90초)이 없는 요청은 D1에 사본이 있어도 거의 다
+ * 「모으는 중」으로 빈 화면을 받았다(2026-12-23: 배포 직후 12분, 그 뒤에도 몇 분마다 빈 응답).
+ * 빈 화면보다 몇 초 늦은 사본이 낫다. 이 시간은 첫 응답 예산과 따로 센다.
  */
-export const NEWS_CACHED_READ_BUDGET_MS = 700;
+export const NEWS_CACHED_READ_BUDGET_MS = 4_000;
 
 /**
  * 새로 긁을 때 응답에 쓸 수 있는 시간. 넘으면 「모으는 중」으로 먼저 내려보내고
@@ -130,6 +135,17 @@ function readMemoryEntry(cacheKey: string): MemoryEntry | null {
   return hit;
 }
 
+/**
+ * 90초가 지난 메모리 사본. D1도 못 읽었을 때 빈 화면 대신 내려보낸다(뒤에서 새로 긁는다).
+ * D1 지난 사본과 같은 한도(2시간)까지만 쓴다.
+ */
+function readExpiredMemoryEntry(cacheKey: string): MemoryEntry | null {
+  const hit = memoryCache.get(cacheKey);
+  if (!hit) return null;
+  if (Date.now() - hit.at >= NEWS_D1_STALE_TTL_MS) return null;
+  return hit;
+}
+
 export function readNewsMemoryCache(cacheKey: string): NewsStreamPayload | null {
   return readMemoryEntry(cacheKey)?.payload ?? null;
 }
@@ -152,6 +168,12 @@ export function resetNewsStreamCacheForTest() {
 
 export function isNewsStreamBuildInFlight(cacheKey: string): boolean {
   return inFlightBuilds.has(cacheKey);
+}
+
+/** 테스트용 — 메모리 사본의 저장 시각을 과거로 돌린다. */
+export function ageNewsMemoryCacheForTest(cacheKey: string, ageMs: number) {
+  const entry = memoryCache.get(cacheKey);
+  if (entry) entry.at = Date.now() - ageMs;
 }
 
 /** 테스트용 — 진행 중 빌드의 시작 시각을 과거로 돌려 얼어붙은 빌드를 흉내 낸다. */
@@ -265,6 +287,8 @@ export type ResolveNewsStreamResult = {
   ageMs?: number;
   /** 지난 사본을 먼저 내려보내고 뒤에서 새로 긁는 중 */
   stale?: boolean;
+  /** D1을 읽었으면 그 결과와 걸린 시간 — 운영에서 빈 응답의 원인을 가르는 진단값 */
+  d1?: { outcome: "hit" | "miss" | "timeout"; ms: number };
 };
 
 /**
@@ -281,6 +305,8 @@ export async function resolveNewsStream(options: {
   preferLive?: boolean;
   /** 첫 응답에 쓸 수 있는 시간(ms). 0 이하면 예산 없이 끝까지 기다린다. */
   budgetMs?: number;
+  /** D1 읽기에 쓸 수 있는 시간(ms). 첫 응답 예산과 따로 센다. */
+  d1BudgetMs?: number;
 }): Promise<ResolveNewsStreamResult> {
   const startedAt = Date.now();
   const budgetMs = options.preferLive
@@ -313,11 +339,18 @@ export async function resolveNewsStream(options: {
       return { payload, source: "memory", stale: mem.stale };
     }
 
+    const d1StartedAt = Date.now();
     const d1Read = readNewsStreamFromD1(key, NEWS_D1_TTL_MS);
-    const fromD1 = await withTimeout(
-      d1Read,
-      Math.min(NEWS_CACHED_READ_BUDGET_MS, Math.max(1, remaining())),
+    let d1Settled = false;
+    void d1Read.then(
+      () => (d1Settled = true),
+      () => (d1Settled = true),
     );
+    const fromD1 = await withTimeout(d1Read, options.d1BudgetMs ?? NEWS_CACHED_READ_BUDGET_MS);
+    const d1 = {
+      outcome: fromD1?.payload ? ("hit" as const) : d1Settled ? ("miss" as const) : ("timeout" as const),
+      ms: Date.now() - d1StartedAt,
+    };
     if (!fromD1) {
       // 예산 안에 못 받은 D1 사본도 버리지 않는다. 늦게 와도 메모리에 올려 두면
       // 몇 초 뒤 화면이 다시 물을 때 바로 받는다(차가운 인스턴스의 첫 D1 HTTP 왕복)
@@ -346,8 +379,26 @@ export async function resolveNewsStream(options: {
         payload: fromD1.payload,
       });
       if (fromD1.stale) revalidateNewsStream({ packages: options.packages, lang: options.lang });
-      return { payload, source: "d1", ageMs: fromD1.ageMs, stale: fromD1.stale };
+      return { payload, source: "d1", ageMs: fromD1.ageMs, stale: fromD1.stale, d1 };
     }
+
+    // D1도 못 읽었으면 90초 지난 메모리 사본이라도 내려보내고 뒤에서 새로 긁는다
+    const expired = readExpiredMemoryEntry(key);
+    if (expired) {
+      revalidateNewsStream({ packages: options.packages, lang: options.lang });
+      return {
+        payload: localizeCachedPayload(expired.payload, options.lang),
+        source: "memory",
+        ageMs: Date.now() - expired.at,
+        stale: true,
+        d1,
+      };
+    }
+
+    const build = buildAndCacheNewsStream({ packages: options.packages, lang: options.lang });
+    const built = await withTimeout(build, remaining());
+    if (!built) return { payload: warmingNewsPayload(), source: "warming", d1 };
+    return { payload: built, source: "live", d1 };
   }
 
   /** 캐시가 없거나 비었나 — 새로 긁되 첫 응답 예산을 넘기지 않는다 */
