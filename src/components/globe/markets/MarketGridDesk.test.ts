@@ -89,7 +89,7 @@ describe("호가창 칸 — 탭 없는 한 화면 격자", () => {
     expect(html).not.toContain('data-market-grid-cell="NQ=F"');
     expect(html).toContain('data-market-grid-unconfirmed="futures"');
     expect(html).toContain("미확인 16");
-    expect(html).toContain("7/91개 확인");
+    expect(html).toContain("7/114개 확인");
   });
 
   it("시세 상태 배지 — 실시간·프리마켓·애프터마켓·15m 지연·휴장을 갈라 단다", () => {

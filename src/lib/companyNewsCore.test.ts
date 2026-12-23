@@ -76,6 +76,13 @@ describe("핵심 섹터 기업 뉴스 허용 목록", () => {
     }
   });
 
+  it("핵심 기업은 23개사 그대로 — 시세 보드에 더한 새 방산·반도체 티커는 뉴스 수집에 넣지 않는다", () => {
+    expect(CORE_SECTOR_COMPANIES.length).toBe(23);
+    for (const ticker of ["BA", "ESLT", "7011.T", "HO.PA", "SAAB-B.ST", "LDO.MI", "079550.KS", "064350.KS", "AMAT", "KLAC", "8035.T"]) {
+      expect(isCoreCompanyTicker(ticker), ticker).toBe(false);
+    }
+  });
+
   it("티커는 중복 없이 대문자로 정규화되고, 섹터·검색 이름이 채워진다", () => {
     const seen = new Set<string>();
     for (const company of CORE_SECTOR_COMPANIES) {
