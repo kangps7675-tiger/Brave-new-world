@@ -80,6 +80,13 @@ describe("군 사령부·국방부 작전 관련성 게이트", () => {
     expect(amounts.map((a) => a.usd)).toEqual([1_250_000_000, 250_000_000]);
     expect(amounts[0]!.text).toBe("$1.25 billion");
     expect(defenseTickersOf("General Dynamics (GD), Huntington Ingalls (HII), Boeing (BA)")).toEqual(["GD", "BA", "HII"]);
+    // USAspending 수주사 이름은 전부 대문자로 온다 — 대소문자와 관계없이 같은 티커로 잇는다
+    expect(
+      defenseTickersOf(
+        "LOCKHEED MARTIN CORPORATION RAYTHEON COMPANY NORTHROP GRUMMAN SYSTEMS CORPORATION HUNTINGTON INGALLS INCORPORATED",
+      ),
+    ).toEqual(["LMT", "RTX", "NOC", "HII"]);
+    expect(defenseTickersOf("BAE SYSTEMS INFORMATION & ELECTRONIC SYSTEMS INTEGRATION INC")).toEqual(["BAESY"]);
     expect(defenseTickersOf("No company here")).toEqual([]);
     expect(contractAmountsOf("No dollars here")).toEqual([]);
   });

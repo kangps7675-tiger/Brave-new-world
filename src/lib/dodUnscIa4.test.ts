@@ -84,6 +84,42 @@ describe("국방부 계약 → A4 레코드", () => {
     expect(componentDisplayName("NAVY")).toBe("U.S. Navy");
     expect(componentDisplayName("Some New Command")).toBe("Some New Command");
   });
+
+  it("USAspending 계약 항목은 1등급 레코드로 옮겨도 원문 주소·금액·티커·체계 낱말을 그대로 싣는다", () => {
+    const rec = dodContractAwardToOfficialRecord(
+      award({
+        id: "usaspending-N0001926F1211-190376998:1",
+        articleId: "usaspending-N0001926F1211-190376998",
+        articleTitle: "USAspending.gov — N0001926F1211",
+        articleUrl: "https://www.usaspending.gov/award/CONT_AWD_N0001926F1211_9700_N0001925D0018_9700",
+        awardDate: "2026-09-23",
+        publishedAt: "2026-09-23T00:00:00.000Z",
+        component: "Department of the Navy",
+        contractor: "BAE SYSTEMS INFORMATION & ELECTRONIC SYSTEMS INTEGRATION INC",
+        amountUsd: 336_919_000,
+        amountText: "$336,919,000",
+        text: "REFERENCE SECTION A, FRP-15 SUMMARY",
+        systemKeywords: ["missile"],
+        tickers: ["BAESY"],
+        sourceKind: "usaspending",
+        awardId: "N0001926F1211",
+        pscCode: "1420",
+      }),
+    );
+    expect(rec).toMatchObject({
+      id: "dod-contracts:usaspending-N0001926F1211-190376998:01",
+      sourceId: "dod-contracts",
+      sourceUrl: "https://www.usaspending.gov/award/CONT_AWD_N0001926F1211_9700_N0001925D0018_9700",
+      publishedAt: "2026-09-23T00:00:00.000Z",
+      tickers: ["BAESY"],
+      urgent: true,
+    });
+    expect(rec.title).toBe(
+      "Department of the Navy · BAE SYSTEMS INFORMATION & ELECTRONIC SYSTEMS INTEGRATION INC — $336,919,000",
+    );
+    expect(rec.summary).toContain("Source: USAspending.gov — N0001926F1211.");
+    expect(rec.summary).toContain("Listed defense stocks: BAESY.");
+  });
 });
 
 function unscItem(over: Partial<UnscIaeaItem> = {}): UnscIaeaItem {

@@ -19,6 +19,7 @@ import {
   type DefenseAwardsLinkItem,
   type DefenseFeedStatus,
 } from "@/lib/defenseCompanyLinks";
+import { DOD_CONTRACTS_GUARD_NOTE } from "@/lib/dodContracts";
 
 /** 종목 카드에 붙는 최신 링크 수 — 넘치면 건수는 그대로 두고 최신 몇 건만 보여 준다 */
 export const DEFENSE_AWARDS_DISPLAY_LIMIT = 3;
@@ -131,6 +132,14 @@ export function DefenseAwardsLinks({
         {status === "ok" && items.length > shown.length ? (
           <p className="mt-0.5 font-mono text-micro text-cv-termMuted" data-defense-awards-truncated>
             {defenseAwardsTruncatedCopy(shown.length, items.length, en)}
+          </p>
+        ) : null}
+        {kind === "dod-contracts" && status === "ok" ? (
+          <p
+            data-defense-awards-guard
+            className="mt-0.5 font-mono text-micro leading-snug text-cv-termMuted"
+          >
+            {en ? DOD_CONTRACTS_GUARD_NOTE.en : DOD_CONTRACTS_GUARD_NOTE.ko}
           </p>
         ) : null}
       </div>

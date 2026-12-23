@@ -1705,6 +1705,36 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
       "미국 연방정부(국방부) 저작물 — 퍼블릭 도메인(17 U.S.C. §105). 출처(war.gov)를 표기하고 국방부가 보증한다는 식으로 쓰지 말 것.",
   },
   {
+    layerId: "official-records-usaspending-awards",
+    source: "USAspending.gov — U.S. DoD contract awards (U.S. Treasury open API)",
+    url: "/api/dod-contracts",
+    cadence: "Client poll 15 min · server cache 10 min · CDN 5 min",
+    attribution: "USAspending.gov — U.S. Department of the Treasury (api.usaspending.gov)",
+    notes:
+      "미 국방부(기관 코드 097)가 최근 새로 맺은 5천만 달러 이상 계약 중 탄약·미사일·화력통제·레이더·항공·우주·함정·추진(PSC 10~20·28·58) 품목을 USAspending.gov 공식 API `spending_by_award`에서 키 없이 읽는다. 응답의 금액·수주사·기준 의무일·설명·PSC를 있는 그대로 싣고 원문 주소는 `usaspending.gov/award/<generated_internal_id>`다. 최근 30일 창에 결과가 없으면 90 → 180 → 365일로 넓히고 실제로 읽은 창을 `usaspending.windowDays`에 남긴다. 없는 값을 지어내지 않는다.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(재무부 USAspending.gov) 공개 데이터 — 미 정부 저작물, 퍼블릭 도메인(17 U.S.C. §105). 출처(USAspending.gov)를 표기하고 정부가 보증한다는 식으로 쓰지 말 것.",
+  },
+  {
+    layerId: "official-records-sam-gov",
+    source: "SAM.gov — U.S. DoD contract opportunities (Get Opportunities API, API key required)",
+    url: "/api/dod-contracts",
+    cadence: "Client poll 15 min · server cache 10 min · only when SAM_GOV_API_KEY is set",
+    attribution: "SAM.gov — U.S. General Services Administration",
+    notes:
+      "미 국방부 입찰 공고(사전 공고·입찰·낙찰). SAM.gov Get Opportunities API는 무료 공개 API 키(`SAM_GOV_API_KEY`)가 있어야 응답한다. 키가 없으면 응답의 `samGov`가 `{ available: false, reason: \"api_key_missing\" }`으로 비활성 상태만 싣고 공고를 지어내지 않는다. 키를 넣으면 최근 14일 미 국방부 공고 중 PSC 분류나 제목이 무기·탄약·미사일·레이더·항공·함정에 닿는 항목만 싣는다.",
+    status: "planned",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(GSA SAM.gov) 공개 데이터 — 미 정부 저작물, 퍼블릭 도메인(17 U.S.C. §105). 키를 넣기 전까지는 비활성(`api_key_missing`)이며, 출처(SAM.gov)를 표기하고 정부가 보증한다는 식으로 쓰지 말 것.",
+  },
+  {
     layerId: "official-records-unsc-iaea",
     source: "UN Meetings Coverage & Press Releases (press.un.org RSS) · IAEA News / Top News RSS",
     url: "/api/unsc-iaea",

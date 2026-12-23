@@ -18,6 +18,7 @@ import { leaderPanelHref, leadersInNewsText } from "@/lib/leadership/leaderIndex
 import type { FrontMap } from "@/lib/crossCheck/witnessFeeds";
 import { NewDocsNavGroup, useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
 import { OfficialRecordsStrip } from "@/components/globe/OfficialRecordsStrip";
+import { DodContractsPanel } from "@/components/globe/DodContractsPanel";
 import { DiplomacyNavGroup, DiplomacyThreadView, threadTitle, useDiplomacyThreads } from "@/components/globe/DiplomacyThreads";
 import { DocOriginalBlock, DocOriginalReader, OurReadingSection } from "@/components/globe/DocOriginalReader";
 import { DeskFullscreenSheet } from "@/components/globe/DeskFullscreenSheet";
@@ -1518,6 +1519,8 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                   {defenseRows.length}
                 </span>
               </p>
+              {/* 최근 DoD 조달 계약 — USAspending.gov 공식 API(키 불필요), 원문 링크·SAM.gov 비활성 상태 포함 */}
+              <DodContractsPanel en={en} />
               {defenseRows.length === 0 ? (
                 <DeskEmpty text={en ? DEFENSE_DESK_EMPTY.en : DEFENSE_DESK_EMPTY.ko} />
               ) : (

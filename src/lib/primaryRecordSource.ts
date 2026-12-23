@@ -132,6 +132,8 @@ const ISSUER_BY_HOST: Readonly<Record<string, string>> = {
   "sec.gov": "U.S. Securities and Exchange Commission",
   "war.gov": "U.S. Department of War",
   "defense.gov": "U.S. Department of Defense",
+  "usaspending.gov": "USAspending.gov · U.S. Treasury",
+  "sam.gov": "SAM.gov · GSA",
   "pacom.mil": "U.S. Indo-Pacific Command",
   // 주요국 국방부·군·정부 대변인·국영통신 (2026-12-21)
   "mnd.go.kr": "Ministry of National Defense of the Republic of Korea",

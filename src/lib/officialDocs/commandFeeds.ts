@@ -103,12 +103,20 @@ const DEFENSE_TICKER_RULES: ReadonlyArray<{ ticker: string; re: RegExp }> = [
   { ticker: "BAESY", re: /\bBAE Systems\b/ },
 ];
 
+/**
+ * 대소문자를 가리지 않는 판 — USAspending 수주사 이름은 「LOCKHEED MARTIN CORPORATION」처럼
+ * 전부 대문자로 온다. war.gov 공고문 같은 대소문자 혼용 문장과 똑같이 읽으려고 규칙마다 i 플래그를 붙인다.
+ */
+const DEFENSE_TICKER_RULES_CI: ReadonlyArray<{ ticker: string; re: RegExp }> = DEFENSE_TICKER_RULES.map(
+  (rule) => ({ ticker: rule.ticker, re: new RegExp(rule.re.source, rule.re.flags.includes("i") ? rule.re.flags : `${rule.re.flags}i`) }),
+);
+
 /** 글에 나온 상장 방산주 티커(위 목록 순서). 없으면 빈 배열. */
 export function defenseTickersOf(text: string): string[] {
   const blob = plain(text);
   if (!blob) return [];
   const out: string[] = [];
-  for (const rule of DEFENSE_TICKER_RULES) {
+  for (const rule of DEFENSE_TICKER_RULES_CI) {
     if (rule.re.test(blob)) out.push(rule.ticker);
   }
   return out;
