@@ -393,6 +393,91 @@ describe("저장 계획 — 초기 스냅샷과 중복 방지", () => {
   });
 });
 
+describe("저장 계획 — 열쇠가 바뀐 같은 사건", () => {
+  // 속보 묶음 열쇠는 묶음의 가장 새 기사 제목으로 정해진다. 같은 사건에 새 기사가 붙으면 열쇠가 바뀐다.
+  const FIRST_TITLE = "Drone attack damages two apartment buildings in Kyiv";
+  const LATER_TITLE = "Russian attack damages two apartment buildings and shop in Kyiv";
+  const FIRST_ID = buildVerdictAccuracyId(newsClusterKey(FIRST_TITLE));
+  const firstRecord = (over: Partial<VerdictAccuracyRecord> = {}) =>
+    record({ id: FIRST_ID, clusterId: newsClusterKey(FIRST_TITLE), title: FIRST_TITLE, verdict: "solo", ...over });
+  const laterObs = (over: Partial<AccuracyClusterObservation> = {}) =>
+    observation({ clusterId: newsClusterKey(LATER_TITLE), title: LATER_TITLE, verdict: "likely", ...over });
+
+  it("열쇠가 바뀌어도 제목이 같은 사건이면 처음 기록으로 채점하고 새로 저장하지 않는다", () => {
+    const plan = planVerdictAccuracy({
+      existing: [firstRecord()],
+      observations: [laterObs()],
+      payloadTexts: [],
+      now: T0 + 8 * HOUR,
+    });
+    expect(plan.inserts).toEqual([]);
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.updates[0]).toMatchObject({
+      id: FIRST_ID,
+      outcome: "upgraded",
+      outcomeReason: "verdict_upgraded",
+      observedVerdict: "likely",
+    });
+  });
+
+  it("창 전이면 같은 사건으로 붙이기만 하고 새로 저장하지도 채점하지도 않는다", () => {
+    const plan = planVerdictAccuracy({
+      existing: [firstRecord()],
+      observations: [laterObs()],
+      payloadTexts: [],
+      now: T0 + 2 * HOUR,
+    });
+    expect(plan.inserts).toEqual([]);
+    expect(plan.updates).toEqual([]);
+  });
+
+  it("제목 낱말이 겹치지 않는 다른 사건은 붙이지 않고 따로 저장한다", () => {
+    const plan = planVerdictAccuracy({
+      existing: [firstRecord()],
+      observations: [observation()],
+      payloadTexts: [],
+      now: T0 + 8 * HOUR,
+    });
+    expect(plan.inserts).toHaveLength(1);
+    expect(plan.inserts[0]!.title).toBe(TITLE);
+    expect(plan.updates).toEqual([]);
+  });
+
+  it("하루 넘은 기록에는 낱말로 붙이지 않는다 — 같은 도시의 다음 공격일 수 있다", () => {
+    const plan = planVerdictAccuracy({
+      existing: [firstRecord()],
+      observations: [laterObs()],
+      payloadTexts: [],
+      now: T0 + 30 * HOUR,
+    });
+    expect(plan.inserts).toHaveLength(1);
+    expect(plan.updates).toEqual([]);
+  });
+
+  it("열쇠가 그대로인 기록이 있으면 그 기록이 먼저다", () => {
+    const sameKeyRecord = record({ id: buildVerdictAccuracyId(newsClusterKey(LATER_TITLE)), clusterId: newsClusterKey(LATER_TITLE), title: LATER_TITLE, verdict: "likely" });
+    const plan = planVerdictAccuracy({
+      existing: [firstRecord(), sameKeyRecord],
+      observations: [laterObs()],
+      payloadTexts: [],
+      now: T0 + 8 * HOUR,
+    });
+    expect(plan.inserts).toEqual([]);
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.updates[0]).toMatchObject({ id: sameKeyRecord.id, outcome: "held" });
+  });
+
+  it("낱말로 붙인 기록은 철회 문구 대조에서 다시 채점하지 않는다", () => {
+    const plan = planVerdictAccuracy({
+      existing: [firstRecord()],
+      observations: [laterObs()],
+      payloadTexts: ["Kyiv officials retract report that drone attack damaged two apartment buildings"],
+      now: T0 + 8 * HOUR,
+    });
+    expect(plan.updates).toHaveLength(1);
+  });
+});
+
 describe("집계 — 표본이 모자라면 비율을 만들지 않는다", () => {
   const decidedRecord = (verdict: VerdictAccuracyRecord["verdict"], outcome: NonNullable<VerdictAccuracyRecord["outcome"]>, i: number) =>
     record({
