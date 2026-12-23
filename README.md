@@ -57,6 +57,7 @@
 | `/lead-record` | — |
 | `/leadership` | 주요국 조직도 및 인물동향 |
 | `/missile-tracker` | 북한 미사일 발표 추적 |
+| `/sources` | — |
 | `/strikes` | 피격 확인: 어떤 배가 맞았나 |
 <!-- AUTO:pages:end -->
 
