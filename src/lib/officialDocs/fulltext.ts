@@ -263,6 +263,8 @@ const URL_RE = /\bhttps?:\/\/\S+|\bwww\.[\w-]+(?:\.[\w-]+)+\S*/gi;
 
 function isChromeLine(line: string): boolean {
   if (CHROME_PHRASE_RE.test(line)) return true;
+  // 숫자만 있는 짧은 줄은 구독자·조회수 같은 계수다(DVIDS 「Subscribe」 옆 「30」이 본문 첫 줄로 남았다)
+  if (/^\s*[\d,]{1,7}\s*$/.test(line)) return true;
   // 연락처·주소 줄: 짧은 줄만 통째로 버린다. 긴 본문 문장 속 연락처는 scrubContactDebris가 지운다.
   if (line.length <= 160 && (EMAIL_RE.test(line) || PHONE_RE.test(line))) return true;
   if (line.length <= 100 && SHORT_CHROME_RE.test(line)) return true;
