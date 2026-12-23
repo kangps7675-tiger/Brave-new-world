@@ -243,6 +243,13 @@ const MARKET_ASSET_RE =
 const MARKET_MOVE_RE =
   /\b(?:holds? (?:ground|steady)|steady|steadies|edges? (?:up|down|higher|lower)|rises?|rose|falls?|fell|slips?|slipped|gains?|dips?|dipped|climbs?|jumps?|eases?|rall(?:y|ies|ied)|surges?|tumbles?|hits? (?:a )?(?:record|high|low)|ahead of (?:us |fed )?(?:inflation|cpi|jobs|payrolls|fed)\b)|강보합|약보합|상승|하락|보합/i;
 
+/**
+ * 나라 살림 — 예산·국채·세수 기사. 시세 갈래(`market`)로 안보 피드에서만 뺀다. 국방 예산은 작전 표지(defense budget)가 먼저 잡아 남긴다
+ * (2026-12-23 9차 점검: 「Japan unveils record 151.7 trillion yen budget for fiscal 2027」).
+ */
+const FISCAL_RE =
+  /\b(?:record|annual|national|draft|state|government)\b.{0,40}\bbudget\b|\bbudget for (?:fiscal|fy) ?\d{2,4}\b|\bgovernment debt\b|\b(?:new )?bond issuance\b|\btax revenue\b|예산안|국채\s?발행|세수/i;
+
 /** 식품 안전 단속·통계 — 약한 갈래이고 안보 피드에서만 뺀다(ET Retail 「Over 1 lakh analysed food samples found non-compliant…」) */
 const CONSUMER_RE =
   /\bfood (?:samples?|safety|adulteration|inspections?|recalls?)\b|\badulterat\w*|\bnon-compliant with (?:food|safety)\b|식품\s?(?:안전|위생|검사)/i;
@@ -360,6 +367,7 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (LIFESTYLE_RES.some((re) => re.test(text))) return "lifestyle";
   if (CORPORATE_SUBJECT_RE.test(text) && CORPORATE_ACTION_RE.test(text)) return "corporate";
   if (MARKET_ASSET_RE.test(text) && MARKET_MOVE_RE.test(text)) return "market";
+  if (FISCAL_RE.test(text)) return "market";
   if (CONSUMER_RE.test(text)) return "consumer";
   return null;
 }

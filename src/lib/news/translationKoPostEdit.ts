@@ -33,6 +33,18 @@ const RULES: readonly Rule[] = [
     to: "보합세를 지킨다",
   },
   {
+    // BOK = 한국은행. 「BOK 이전 계획」으로 줄임말이 그대로 남았다(2026-12-23 9차 점검)
+    source: /\bBOK\b/,
+    from: /\bBOK\b/g,
+    to: "한국은행",
+  },
+  {
+    // head-shaving protest = 삭발 시위. 「머리를 깎는 항의를 촉발한다」로 옮겨졌다(2026-12-23 9차 점검)
+    source: /\bhead-?shaving\b/i,
+    from: /머리를\s*깎는\s*(?:항의|시위|저항)/g,
+    to: "삭발 시위",
+  },
+  {
     // Pak = 파키스탄(인도·파키스탄 매체 제목 줄임말). 「New Pak Strikes In Afghanistan」이 「박세리의 공습」으로 옮겨졌다(2026-12-23 7차 점검).
     source: /\bPak\b/,
     from: /박세리(?:의)?/g,
