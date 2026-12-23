@@ -103,3 +103,33 @@ describe("목록에서 미루기", () => {
     expect(demoteLongformNews(breakingOnly)).toBe(breakingOnly);
   });
 });
+
+describe("2026-12-23 점검에서 본 기획·전망 제목", () => {
+  it("사건 동사가 없는 관사 시작 제목은 기획이다", () => {
+    expect(classifyLongformNews({ title: "The Costly Fleets of Retired Nuclear Submarines Clogging Up Docks" })).toBe(
+      "feature",
+    );
+  });
+
+  it("사건 동사가 있거나 콜론·인용이 있으면 기획으로 보지 않는다", () => {
+    expect(isLongformNews({ title: "The Pentagon says it will send more destroyers to the Gulf" })).toBe(false);
+    expect(isLongformNews({ title: "The IDF: Hezbollah fired 40 rockets at the Galilee" })).toBe(false);
+    expect(isLongformNews({ title: "A drone attacked a tanker off Fujairah overnight" })).toBe(false);
+    expect(isLongformNews({ title: "The death toll from the Odesa strike rises to 12" })).toBe(false);
+  });
+
+  it("「What X means for Y」와 연도 전망은 해설이다", () => {
+    expect(classifyLongformNews({ title: "What North Korea’s nuclear pledge means for a 2027 Trump summit" })).toBe(
+      "analysis",
+    );
+    expect(classifyLongformNews({ title: "Middle East 2027 outlook: five risks for oil" })).toBe("analysis");
+  });
+
+  it("한국어 대괄호 전망·결산 표지를 읽는다", () => {
+    expect(classifyLongformNews({ title: "[2027전망] 北핵무력 강화·남북단절 고착 속 북미대화 돌파구 찾을까" })).toBe(
+      "analysis",
+    );
+    expect(classifyLongformNews({ title: "[연말결산] 올해 중동 전쟁 10대 장면" })).toBe("analysis");
+    expect(isLongformNews({ title: "전망대 포격 피해 복구 시작" })).toBe(false);
+  });
+});

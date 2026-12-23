@@ -57,7 +57,7 @@ const LABEL_PREFIX_RE =
  * 없으면 `기획재정부`처럼 다른 낱말의 앞부분만 걸린다.
  */
 const LABEL_PREFIX_KO_RE =
-  /^\s*(?:[\[(（［]\s*(?:사설|논설|칼럼|기고|시론|오피니언|만평|분석|기획|심층|특집|인터뷰|좌담|일문일답|르포|재조명|포커스|q\s?&\s?a)\s*[\])）］]|(?:사설|논설|칼럼|기고|시론|오피니언|만평|분석|기획|심층|특집|인터뷰|좌담|일문일답|르포|재조명|포커스)\s*(?:\||｜|:|—|–)\s*\S)/i;
+  /^\s*(?:[\[(（［]\s*(?:사설|논설|칼럼|기고|시론|오피니언|만평|분석|기획|심층|특집|인터뷰|좌담|일문일답|르포|재조명|포커스|q\s?&\s?a|(?:(?:19|20)\d{2}\s*)?(?:전망|결산|연말결산|신년기획|신년특집|송년기획|회고))\s*[\])）］]|(?:사설|논설|칼럼|기고|시론|오피니언|만평|분석|기획|심층|특집|인터뷰|좌담|일문일답|르포|재조명|포커스)\s*(?:\||｜|:|—|–)\s*\S)/i;
 
 /** 제목이 설명·되짚기 꼴인가 — 확신이 덜한 신호라 내리기만 한다 */
 const SHAPE_KINDS: Array<[RegExp, LongformNewsKind]> = [
@@ -69,6 +69,9 @@ const SHAPE_KINDS: Array<[RegExp, LongformNewsKind]> = [
   ],
   [/\b(?:what to know|what we know|everything you need to know|explained|an explainer)\s*$/i, "analysis"],
   [/\btakeaways?\b/i, "analysis"],
+  // 「What X means for Y」·「2027 outlook」·「year in review」 — 앞날·한 해를 짚는 글 (2026-12-23 점검: SCMP 북핵 기사)
+  [/^\s*what\b[^?]{0,90}\bmeans? for\b/i, "analysis"],
+  [/\b(?:year in review|year ahead|(?:19|20)\d{2}\s+(?:outlook|preview|predictions?|in review|forecast))\b/i, "analysis"],
   [/^\s*(?:\d{1,2}|three|four|five|six|seven|eight|nine|ten)\s+(?:things|lessons|ways|questions)\b/i, "analysis"],
   [/^\s*(?:why|how)\b/i, "analysis"],
   // 따옴표 밖에서 끝난 물음표 — `“Why not today?”`처럼 인용으로 끝난 제목은 뺀다
@@ -93,6 +96,42 @@ function kindFromLink(link: string | null | undefined): LongformNewsKind | null 
   return null;
 }
 
+/**
+ * 사건 동사가 없는 명사구 제목 — 「The Costly Fleets of Retired Nuclear Submarines Clogging Up Docks」(WSJ, 2026-12-23).
+ * 오래 이어진 상태를 다루는 기획 기사였는데 nuclear 한 낱말 때문에 A등급 속보 hero로 떴다.
+ * 관사로 시작하는 영어 제목에 말하다·공격하다·발표하다 같은 사건 동사가 하나도 없으면 기획으로 본다.
+ * 동사 목록은 사례로 잡은 시작값이라, 목록 밖 동사를 쓴 속보는 이 판정에 걸릴 수 있다(내리기만 하고 지우지 않는다).
+ */
+const ARTICLE_START_RE = /^\s*(?:the|a|an)\s+[A-Za-z]/i;
+const HARD_NEWS_VERB_RE = new RegExp(
+  "\\b(?:" +
+    [
+      "says?|said|tells?|told|warns?|warned|vows?|vowed|claims?|claimed|denies|denied|confirms?|confirmed",
+      "reports?|reported|announces?|announced|urges?|urged|calls?|called|accuses?|accused|admits?|admitted",
+      "kills?|killed|dies|died|dead|wounds?|wounded|injures?|injured|strikes?|struck|attacks?|attacked",
+      "hits?|launch(?:es|ed)?|fires?|fired|shoots?|shot|downs?|downed|intercepts?|intercepted|bombs?|bombed",
+      "shells?|shelled|invades?|invaded|seizes?|seized|sinks?|sank|sunk|captures?|captured|clash(?:es|ed)",
+      "deploys?|deployed|sends?|sent|orders?|ordered|sanctions?|sanctioned|bans?|banned|blocks?|blocked",
+      "halts?|halted|suspends?|suspended|resigns?|resigned|arrests?|arrested|detains?|detained|expels?|expelled",
+      "signs?|signed|agrees?|agreed|approves?|approved|rejects?|rejected|condemns?|condemned|threatens?|threatened",
+      "meets?|met|backs?|backed|opens?|opened|closes?|closed|reopens?|reopened|evacuates?|evacuated",
+      "retaliates?|retaliated|escalates?|escalated|begins?|began|ends?|ended|starts?|started|returns?|returned",
+      "wins?|won|loses?|lost|tests?|tested|test-fires?|unveils?|unveiled|raises?|raised|cuts?|plans?|planned",
+      "surges?|plunges?|soars?|jumps?|falls?|fell|rises?|rose|is|are|was|were|has|have|had|will|won't|can't",
+    ].join("|") +
+    ")\\b",
+  "i",
+);
+
+function isEventlessHeadline(title: string): boolean {
+  if (!ARTICLE_START_RE.test(title)) return false;
+  if (/[가-힣\u0590-\u05ff\u0600-\u06ff\u0400-\u04ff]/.test(title)) return false;
+  if (title.split(/\s+/).length < 5) return false;
+  // 따옴표 속 발언이나 콜론 뒤 사건 설명이 있으면 기사 제목이다
+  if (/[:"“”‘]/.test(title)) return false;
+  return !HARD_NEWS_VERB_RE.test(title);
+}
+
 function kindFromTitle(title: string): LongformNewsKind | null {
   if (!title) return null;
   const label = LABEL_PREFIX_RE.exec(title) ?? LABEL_PREFIX_KO_RE.exec(title);
@@ -105,6 +144,7 @@ function kindFromTitle(title: string): LongformNewsKind | null {
     return "analysis";
   }
   for (const [re, kind] of SHAPE_KINDS) if (re.test(title)) return kind;
+  if (isEventlessHeadline(title)) return "feature";
   return null;
 }
 

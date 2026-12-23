@@ -87,3 +87,70 @@ describe("팟캐스트·방송 회차는 속보 후보가 아니다", () => {
     ).toBe(true);
   });
 });
+
+/**
+ * 2026-12-23 5차 점검: hero·Flash 자리에 한 사건의 속보가 아닌 글이 올라왔다.
+ * 실서버 `/api/news-stream`에서 본 제목과 요약을 그대로 쓴다.
+ */
+describe("하루치 모음·전망·기획은 속보 후보가 아니다", () => {
+  it("Kyiv Post 「Ukraine War News Today」 모음 페이지를 뺀다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "Ukraine War News Today",
+          link: "https://www.kyivpost.com/thread/93704",
+          source: "Top Stories and Breaking Updates from Kyiv Post",
+          summary:
+            "Stay informed with the most important Ukraine breaking news today. This page compiles the top headlines and critical updates from across Ukraine.",
+          theater: "russia-ukraine",
+          trustTier: 1,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("알자지라 「주요 사건 목록, n일째」도 모음이다", () => {
+    expect(
+      isHeroEligible(item({ title: "Russia-Ukraine war: List of key events, day 1,032", trustTier: 2 })),
+    ).toBe(false);
+  });
+
+  it("연합뉴스 「[2027전망]」은 전망 기사라 뺀다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "[2027전망] 北핵무력 강화·남북단절 고착 속 북미대화 돌파구 찾을까",
+          link: "https://www.yna.co.kr/view/AKR20261222179100504",
+          source: "연합뉴스 북한",
+          trustTier: 1,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("WSJ 퇴역 핵잠 기획처럼 사건 동사가 없는 제목은 뺀다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "The Costly Fleets of Retired Nuclear Submarines Clogging Up Docks",
+          link: "https://www.wsj.com/world/europe/the-costly-fleets-of-retired-nuclear-submarines-clogging-up-docks-586cd9b7",
+          source: "WSJ",
+          summary: "Vessels languish for years, costing the U.S. and other governments billions of dollars.",
+          trustTier: 1,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("사건이 제목에 들어간 생중계와 일반 속보는 남긴다", () => {
+    const reuters = { source: "Reuters", trustTier: 1 as const, link: "https://www.reuters.com/world/x" };
+    expect(
+      isHeroEligible(item({ ...reuters, title: "Iran live updates: 3 Iranians killed in US strike in Iraq, Tehran says" })),
+    ).toBe(true);
+    expect(isHeroEligible(item({ ...reuters, title: "The US strikes Iranian militia targets in Iraq" }))).toBe(true);
+    expect(
+      isHeroEligible(item({ ...reuters, title: "A third oil tanker catches fire after a mine blast near Hormuz" })),
+    ).toBe(true);
+    expect(isHeroEligible(item({ ...reuters, title: "Russia pounds Ukraine’s Kyiv, Zaporizhzhia ahead of Christmas ceasefire" }))).toBe(true);
+  });
+});

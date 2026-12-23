@@ -163,8 +163,25 @@ export function isPodcastItem(item: Pick<NewsStreamItem, "title" | "link">): boo
   return PODCAST_TITLE.test(item.title ?? "") || PODCAST_LINK.test(item.link ?? "");
 }
 
+/**
+ * 하루치 소식을 모은 페이지는 한 사건의 속보가 아니다. Kyiv Post 「Ukraine War News Today」(주소 `/thread/`,
+ * 요약 「This page compiles the top headlines」)가 A등급 Flash로 떴다(2026-12-23 점검).
+ * 제목에 사건이 들어간 생중계(«Iran live updates: 3 Iranians killed …»)는 여기 걸리지 않는다.
+ */
+const ROUNDUP_TITLE =
+  /\b(?:news today|news (?:digest|roundup|round-up|wrap|in brief)|(?:daily|morning|evening|weekly|weekend|week'?s) (?:briefing|digest|roundup|round-up|wrap(?:-up)?|update|recap)|what (?:happened|you missed) (?:today|overnight|this week)|in case you missed it|week in review|top (?:stories|headlines)(?: of| today| this)|list of key events)\b|^\s*[^:]{0,60}\bday\s+[\d,]{2,6}\s*$/i;
+const ROUNDUP_SUMMARY =
+  /\b(?:this page (?:compiles|collects|brings together)|compiles the top headlines|round-?up of (?:the )?(?:day|week|latest)|our daily (?:briefing|digest|newsletter)|here are the (?:key|main) events)\b/i;
+
+export function isRoundupItem(item: Pick<NewsStreamItem, "title" | "summary">): boolean {
+  return ROUNDUP_TITLE.test(item.title ?? "") || ROUNDUP_SUMMARY.test(item.summary ?? "");
+}
+
 export function isHeroEligible(item: NewsStreamItem): boolean {
   if (isPodcastItem(item)) return false;
+  if (isRoundupItem(item)) return false;
+  // 기획·해설·전망(사건 동사 없는 명사구 제목, `[2027전망]`)도 여기서 한 번 더 막는다. pickHero도 같은 검사를 한다.
+  if (isLongformNews(item)) return false;
   // 주간 분석·연구소 글은 속보 hero에 올리지 않음 (허브 모니터 전용).
   // 다만 확인된 싱크탱크·의회 청문·정보기관 발표가 안보 사안을 다루면 속보로 올린다 —
   // 국내 매체보다 먼저 짚어야 하는 사안이고, 출처가 주소나 발행처로 확인된 건만 해당한다.
