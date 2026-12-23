@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { ukmtoIncidents } from "@/db/schema";
 import { apiStubResponse } from "@/lib/apiStub";
 import { repairMaritimeAlert } from "@/lib/maritimeAlertCoords";
-import { cleanUkmtoIncidents } from "@/lib/ukmtoClean";
+import { cleanUkmtoIncidents, cleanUkmtoVesselName } from "@/lib/ukmtoClean";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +37,9 @@ export async function GET(request: Request) {
       .limit(Math.min(MAX_LIMIT * 2, limit * 2));
 
     const { kept } = cleanUkmtoIncidents(rows, (r) => r);
-    const incidents = kept.slice(0, limit).map((row) => repairMaritimeAlert(row));
+    const incidents = kept
+      .slice(0, limit)
+      .map((row) => repairMaritimeAlert({ ...row, vesselName: cleanUkmtoVesselName(row.vesselName) }));
 
     return NextResponse.json(
       { incidents, fetchedAt: new Date().toISOString() },

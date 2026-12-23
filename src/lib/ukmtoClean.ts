@@ -47,6 +47,22 @@ export function isUkmtoTestRecord(view: Pick<UkmtoCleanView, "incidentTypeName" 
   return typeof view.detail === "string" && TEST_DETAIL_RE.test(view.detail);
 }
 
+/**
+ * 선명 칸에 선박 이름이 아닌 값이 들어온 경우를 비운다(2026-12-23 4차 점검: «tkr», «cargo», «.»).
+ * UKMTO가 이름을 밝히지 않을 때 선종 약자나 문장 부호를 칸에 넣는다. 선종은 따로 있으니 이름은 null로 둔다.
+ */
+const GENERIC_VESSEL_NAME_RE =
+  /^(?:m\/?v|m\/?t|tkr|tanker|crude tanker|product tanker|chemical tanker|lpg|lng|cargo|general cargo|bulk(?: carrier)?|bulker|container(?: ship| vessel)?|ro-?ro|dhow|fishing(?: vessel)?|merchant(?: vessel)?|vessel|ship|yacht|tug|unknown|unk|n\/?a|nil|none|tbc|tba|not (?:known|reported|disclosed))$/i;
+
+export function cleanUkmtoVesselName(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!/[\p{L}\p{N}]/u.test(name)) return null;
+  const bare = name.replace(/[.\s]+$/u, "");
+  if (bare.length < 2 || GENERIC_VESSEL_NAME_RE.test(bare)) return null;
+  return name;
+}
+
 function yearOf(view: UkmtoCleanView): string | null {
   for (const raw of [view.utcDateOfIncident, view.utcDateCreated]) {
     if (!raw) continue;

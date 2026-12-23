@@ -483,6 +483,15 @@ export function matchUkraineStemPlace(text: string): TelegramPlaceHit | null {
 }
 
 /**
+ * 영어 경보의 「Kyiv's Dnipro district」·「Dnipro district of Kyiv」는 키이우 시의 구 이름이다.
+ * 정확 일치에서 Dnipro(6자)가 Kyiv(4자)보다 길어 드니프로 시로 찍혔다(2026-12-23 4차 점검).
+ * 같은 글에 키이우가 있고 Dnipro 바로 뒤에 district·raion이 오면 Dnipro 후보를 뺀다.
+ */
+function isKyivDniproDistrict(haystackNorm: string): boolean {
+  return /\b(?:kyiv|kiev)s?\b/.test(haystackNorm) && /\bdnipro(?:vskyi|vskiy|vsky)?\s+(?:district|raion|rayon)\b/.test(haystackNorm);
+}
+
+/**
  * 본문에서 사전 지명이 정확히 잡히면 좌표 반환.
  * 여러 개면 지역 힌트 우선 → 더 긴 이름.
  * 정확 일치가 없으면 우크라이나 주 이름 변화형(어간)까지 본다.
@@ -500,8 +509,10 @@ export function resolveTelegramPlace(
   let bestPri = 99;
 
   const precisionRank = (p: "city" | "country") => (p === "city" ? 0 : 1);
+  const skipDnipro = isKyivDniproDistrict(haystack);
 
   for (const entry of GAZETTEER) {
+    if (skipDnipro && entry.label === "Dnipro") continue;
     const placeNorm = normalizePlaceKey(entry.name);
     if (!textHasExactPlace(haystack, placeNorm)) continue;
     const pri = sourcePriority(regionHint, entry.source);
@@ -525,6 +536,8 @@ export function resolveTelegramPlace(
     }
   }
 
+  // 「Kyiv's」는 정규화 뒤 «kyivs»라 정확 일치에 안 걸린다. 키이우 구 이름 글이면 키이우로 둔다.
+  if (!best && skipDnipro) best = GAZETTEER.find((e) => e.label === "Kyiv" && e.source === "ukraine") ?? null;
   if (!best) return matchUkraineStemPlace(raw);
   return {
     label: best.label,
@@ -559,8 +572,10 @@ function collectPlaceOccurrences(rawText: string): PlaceOccurrence[] {
   const haystack = normalizePlaceKey(rawText);
   if (haystack.length < 3) return [];
   const byLabel = new Map<string, PlaceOccurrence>();
+  const skipDnipro = isKyivDniproDistrict(haystack);
 
   for (const entry of GAZETTEER) {
+    if (skipDnipro && entry.label === "Dnipro") continue;
     const placeNorm = normalizePlaceKey(entry.name);
     if (isTooShortKey(placeNorm)) continue;
     if (!textHasExactPlace(haystack, placeNorm)) continue;

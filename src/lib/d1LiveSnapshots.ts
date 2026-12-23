@@ -2,7 +2,7 @@ import { and, desc, gte, lte, sql } from "drizzle-orm";
 import type { FirmsFire } from "@/data/geoTypes";
 import { getDb } from "@/db";
 import { firmsFires, gdeltPoints, telegramAlerts } from "@/db/schema";
-import { isFirmsTheaterExcluded } from "@/lib/firmsTheaters";
+import { firmsFireDedupeKey, isFirmsTheaterExcluded } from "@/lib/firmsTheaters";
 import type { TelegramAlert, TelegramAlertRegion } from "@/lib/telegramAlerts";
 
 export type D1FirmsSnapshot = {
@@ -38,17 +38,28 @@ export async function readFirmsFromD1(options: {
       // 상한에서 잘릴 때 관측이 새로운 점부터 남긴다. 예전엔 적재 시각순이라 한 번 크게 적재된 묶음이
       // 900개를 채우고, 더 새 관측이 잘려 나갔다(2026-12-20 점검).
       .orderBy(desc(firmsFires.acqDate), desc(firmsFires.acqTime), desc(firmsFires.frp))
-      .limit(options.max);
+      // 제외 구역과 상자 겹침 중복을 거른 뒤에도 max를 채우도록 넉넉히 읽는다. 예전엔 max만 읽고 걸러,
+      // 겹친 줄과 제외 줄이 상한 900을 먹고 실제 내보내는 점이 그보다 적었다(2026-12-23 4차 점검).
+      .limit(options.max * 2);
 
     // 전장 상자 안의 내륙 제외 구역(에티오피아 고원 등) — 수집기가 거르기 전 쌓인 줄도 내보내지 않는다
-    const kept = rows.filter((row) => !isFirmsTheaterExcluded(row.lat, row.lng));
+    const seen = new Set<string>();
+    const kept: typeof rows = [];
+    for (const row of rows) {
+      if (isFirmsTheaterExcluded(row.lat, row.lng)) continue;
+      const key = firmsFireDedupeKey(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      kept.push(row);
+      if (kept.length >= options.max) break;
+    }
     if (kept.length === 0) return null;
 
     return {
       source: "d1",
       receivedAt: new Date().toISOString(),
       count: kept.length,
-      truncated: rows.length >= options.max,
+      truncated: kept.length >= options.max,
       fires: kept.map((row) => ({
         id: row.id,
         lat: row.lat,

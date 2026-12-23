@@ -24,3 +24,24 @@ describe("FIRMS 홍해 묶음 (2026-12-20 점검)", () => {
     expect(filterFirmsToTheaters(fires)).toEqual([{ lat: 14.8, lng: 42.95 }]);
   });
 });
+
+describe("2026-12-23 4차 점검 제외 구역", () => {
+  it("캄보디아·베트남 내륙, 리야드는 빼고 해안·예멘 국경·걸프 연안은 남긴다", async () => {
+    const { isPointInFirmsTheater } = await import("@/lib/firmsTheaters");
+    expect(isPointInFirmsTheater(12.5, 106.0)).toBe(false); // 캄보디아 동부
+    expect(isPointInFirmsTheater(14.3, 108.0)).toBe(false); // 베트남 중부 고원
+    expect(isPointInFirmsTheater(24.7, 46.7)).toBe(false); // 리야드
+    expect(isPointInFirmsTheater(16.0, 113.0)).toBe(true); // 남중국해 해상
+    expect(isPointInFirmsTheater(19.5, 109.5)).toBe(true); // 하이난
+    expect(isPointInFirmsTheater(26.0, 49.7)).toBe(true); // 아브카이크
+    expect(isPointInFirmsTheater(16.9, 42.6)).toBe(true); // 지잔
+    expect(isPointInFirmsTheater(15.4, 44.2)).toBe(true); // 사나
+  });
+
+  it("겹친 상자의 같은 열점은 열쇠가 같다", async () => {
+    const { firmsFireDedupeKey } = await import("@/lib/firmsTheaters");
+    expect(firmsFireDedupeKey({ lat: 25.1234, lng: 35.5678, acqDate: "2026-12-22", acqTime: "1030" })).toBe(
+      firmsFireDedupeKey({ lat: 25.12341, lng: 35.56779, acqDate: "2026-12-22", acqTime: "1030" }),
+    );
+  });
+});
