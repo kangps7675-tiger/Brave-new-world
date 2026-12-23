@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   rows: [] as Array<{ payloadJson: string; fetchedAt: string }>,
   readError: null as null | Error,
   writeError: null as null | Error,
+  itemBatches: [] as number[],
 }));
 
 vi.mock("@/db", () => ({
@@ -21,17 +22,26 @@ vi.mock("@/db", () => ({
       }),
     }),
     insert: () => ({
-      values: () => ({
-        onConflictDoUpdate: async () => {
-          if (state.writeError) throw state.writeError;
-        },
-      }),
+      values: (rows: unknown) => {
+        if (Array.isArray(rows)) state.itemBatches.push(rows.length);
+        return {
+          onConflictDoUpdate: async () => {
+            if (state.writeError) throw state.writeError;
+          },
+        };
+      },
     }),
     delete: () => ({ where: async () => undefined }),
   }),
 }));
 
-import { newsD1Diagnostics, readNewsStreamFromD1, writeNewsStreamToD1 } from "@/lib/news/d1NewsSnapshots";
+import {
+  d1RowsPerInsert,
+  newsD1Diagnostics,
+  noteNewsBuild,
+  readNewsStreamFromD1,
+  writeNewsStreamToD1,
+} from "@/lib/news/d1NewsSnapshots";
 import type { NewsStreamPayload } from "@/lib/news/types";
 
 function payload(ageMs = 0): NewsStreamPayload {
@@ -49,6 +59,7 @@ beforeEach(() => {
   state.rows = [];
   state.readError = null;
   state.writeError = null;
+  state.itemBatches = [];
 });
 
 describe("뉴스 D1 진단값", () => {
@@ -77,5 +88,49 @@ describe("뉴스 D1 진단값", () => {
     const write = newsD1Diagnostics().lastWrite;
     expect(write?.result).toBe("error@snapshot:SQLITE_TOOBIG");
     expect(write?.bytes).toBeGreaterThan(50);
+  });
+});
+
+describe("D1 묶음 값 100개 상한 (2026-12-23)", () => {
+  it("17칸이면 한 번에 5줄", () => {
+    expect(d1RowsPerInsert(17)).toBe(5);
+    expect(d1RowsPerInsert(200)).toBe(1);
+  });
+
+  it("아이템은 한 문장에 묶는 값이 100개를 넘지 않게 나눠 넣는다", async () => {
+    const p = payload();
+    const item = {
+      id: "x",
+      title: "t",
+      link: "https://example.com/a",
+      source: "Reuters",
+      pubDate: p.fetchedAt,
+      theater: "global",
+      trustTier: 1,
+    } as unknown as NewsStreamPayload["verified"][number];
+    p.verified = Array.from({ length: 23 }, (_, i) => ({ ...item, id: `x${i}` }));
+    const ok = await writeNewsStreamToD1({ cacheKey: "default:ko", lang: "ko", payload: p });
+    expect(ok).toBe(true);
+    expect(state.itemBatches.reduce((a, b) => a + b, 0)).toBe(23);
+    expect(Math.max(...state.itemBatches) * 17).toBeLessThanOrEqual(100);
+  });
+
+  it("키마다 쓰기 결과를 따로 남기고, 오류는 cause를 앞에 둔다", async () => {
+    state.writeError = new Error("Failed query: insert into news_stream_snapshots ...", {
+      cause: new Error("D1_ERROR: too many SQL variables"),
+    });
+    await writeNewsStreamToD1({ cacheKey: "default:ko", lang: "ko", payload: payload() });
+    state.writeError = null;
+    await writeNewsStreamToD1({ cacheKey: "geo-trader:ko", lang: "ko", payload: payload() });
+    const d = newsD1Diagnostics();
+    expect(d.writes?.["default:ko"]?.result).toMatch(/^error@snapshot:D1_ERROR: too many SQL variables \| Failed query/);
+    expect(d.writes?.["geo-trader:ko"]?.result).toBe("ok");
+  });
+
+  it("빌드 시작만 있고 끝이 없으면 finishedAt이 비어 있다", () => {
+    noteNewsBuild("default:en", "start");
+    expect(newsD1Diagnostics().builds?.["default:en"]?.finishedAt).toBeUndefined();
+    noteNewsBuild("default:en", "ok");
+    expect(newsD1Diagnostics().builds?.["default:en"]?.result).toBe("ok");
   });
 });

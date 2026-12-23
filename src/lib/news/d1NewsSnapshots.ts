@@ -32,17 +32,52 @@ export type D1NewsSnapshot = {
 export type NewsD1Diagnostics = {
   lastRead?: { cacheKey: string; at: string; result: string };
   lastWrite?: { cacheKey: string; at: string; result: string; bytes: number };
+  /** 키마다 마지막 쓰기 — 다른 키의 쓰기가 lastWrite를 덮어 default:ko 결과를 못 봤다 */
+  writes?: Record<string, { at: string; result: string; bytes: number }>;
+  /** 키마다 마지막 빌드 시작·끝 — 시작만 있고 끝이 없으면 응답 뒤 작업 시간 안에 못 끝난 것이다 */
+  builds?: Record<string, { startedAt: string; finishedAt?: string; result?: string }>;
 };
 
 const diagnostics: NewsD1Diagnostics = {};
 
 export function newsD1Diagnostics(): NewsD1Diagnostics {
-  return { ...diagnostics };
+  return {
+    ...diagnostics,
+    writes: diagnostics.writes ? { ...diagnostics.writes } : undefined,
+    builds: diagnostics.builds ? { ...diagnostics.builds } : undefined,
+  };
 }
 
+/** 빌드 시작·끝을 남긴다(`newsStreamService.ts`) */
+export function noteNewsBuild(cacheKey: string, phase: "start" | "ok" | "error", detail?: unknown): void {
+  const builds = (diagnostics.builds ??= {});
+  const at = new Date().toISOString();
+  if (phase === "start") {
+    builds[cacheKey] = { startedAt: at };
+    return;
+  }
+  const prev = builds[cacheKey] ?? { startedAt: at };
+  builds[cacheKey] = { ...prev, finishedAt: at, result: phase === "ok" ? "ok" : `error:${errorText(detail)}` };
+}
+
+/**
+ * Drizzle은 「Failed query: insert into …」로 감싸고 D1의 실제 오류(D1_ERROR …)는 cause에 둔다.
+ * 앞 160자가 SQL로 다 차서 원인을 못 봤다(2026-12-23). cause가 있으면 cause를 앞에 둔다.
+ */
 function errorText(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
+  const message = error instanceof Error ? error.message : String(error);
+  const cause = error instanceof Error && error.cause != null ? (error.cause instanceof Error ? error.cause.message : String(error.cause)) : "";
+  const raw = cause ? `${cause} | ${message}` : message;
   return raw.replace(/\s+/g, " ").slice(0, 160);
+}
+
+/**
+ * D1은 한 문장에 묶는 값을 100개까지만 받는다. news_stream_items는 17칸이라 40줄(680개)씩 넣던
+ * 쓰기가 한 번도 성공하지 못했다(2026-12-23 진단). 칸 수로 한 번에 넣을 줄 수를 정한다.
+ */
+export const D1_MAX_BOUND_PARAMS = 100;
+export function d1RowsPerInsert(columns: number): number {
+  return Math.max(1, Math.floor(D1_MAX_BOUND_PARAMS / Math.max(1, columns)));
 }
 
 function isFresh(fetchedAt: string, maxAgeMs: number): boolean {
@@ -156,7 +191,9 @@ export async function writeNewsStreamToD1(options: {
   const json = JSON.stringify(options.payload);
   const bytes = new TextEncoder().encode(json).length;
   const note = (result: string) => {
-    diagnostics.lastWrite = { cacheKey: options.cacheKey, at: new Date().toISOString(), result, bytes };
+    const at = new Date().toISOString();
+    diagnostics.lastWrite = { cacheKey: options.cacheKey, at, result, bytes };
+    (diagnostics.writes ??= {})[options.cacheKey] = { at, result, bytes };
   };
   let step = "snapshot";
   try {
@@ -197,7 +234,7 @@ export async function writeNewsStreamToD1(options: {
     await db.delete(newsStreamItems).where(eq(newsStreamItems.cacheKey, cacheKey));
 
     const items = flattenItems(cacheKey, payload, ingestedAt);
-    const chunk = 40;
+    const chunk = items.length > 0 ? d1RowsPerInsert(Object.keys(items[0]!).length) : 1;
     for (let i = 0; i < items.length; i += chunk) {
       await db.insert(newsStreamItems).values(items.slice(i, i + chunk));
     }
