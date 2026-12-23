@@ -1,6 +1,7 @@
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
 import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
+import { isTitleEchoSummary } from "@/lib/news/titleEcho";
 export type RawRssItem = {
   title: string;
   link: string;
@@ -218,6 +219,8 @@ function extractSummary(block: string, title: string): string | undefined {
 
   const plain = stripHtml(description);
   if (!plain || plain.toLowerCase() === title.toLowerCase()) return undefined;
+  // 구글 뉴스 묶음 피드의 「제목 매체이름」 요약은 정보가 없다(번역하면 매체 이름까지 옮겨진다)
+  if (isTitleEchoSummary(plain, title, [feedItemSource(block).name])) return undefined;
   return truncateSummary(plain, RSS_BODY_SNIPPET_MAX);
 }
 

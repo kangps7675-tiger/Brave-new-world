@@ -85,3 +85,51 @@ describe("판 넘기기 (2026-12-23)", () => {
     expect(merged.stats.genres?.macro).toBe(1);
   });
 });
+
+describe("15차 점검: 씨티 사우디 지점은 트레이더 판 아래쪽", () => {
+  it("안보 판에서 빠진 은행 지점 기사를 트레이더 판으로 넘긴다", async () => {
+    const { pickEconomyHandoff } = await import("@/lib/news/boardHandoff");
+    const picked = pickEconomyHandoff([
+      {
+        id: "c1",
+        title: "Citi receives approval to open full-service banking branch in Saudi Arabia",
+        link: "https://example.com/citi",
+        source: "The National",
+        pubDate: new Date().toUTCString(),
+        theater: "middle-east",
+        trustTier: 2,
+        outletVetted: true,
+        feedTopic: "defense",
+      },
+    ]);
+    expect(picked.map((i) => i.econGenre)).toEqual(["markets"]);
+  });
+
+  it("지수에 영향 없는 대형사 소식만 목록 아래로 내린다", async () => {
+    const { sinkLowImpactCorporate } = await import("@/lib/news/boardHandoff");
+    const mk = (id: string, title: string) => ({
+      id,
+      title,
+      link: `https://example.com/${id}`,
+      source: "Reuters",
+      pubDate: new Date().toUTCString(),
+      theater: "global" as const,
+      trustTier: 2 as const,
+      outletVetted: true,
+      feedTopic: "economy" as const,
+    });
+    const out = sinkLowImpactCorporate({
+      fetchedAt: new Date().toISOString(),
+      hero: null,
+      flashHeroes: [],
+      verified: [
+        mk("a", "Citi receives approval to open full-service banking branch in Saudi Arabia"),
+        mk("b", "Oil prices fall as Trump downplays strike"),
+        mk("c", "Oracle Cuts Staff as AI Data Center Bet Grows"),
+      ],
+      stateMedia: [],
+      stats: { total: 3, tier1: 0, tier2: 3, tier3: 0, theaters: {} as never },
+    });
+    expect(out.verified.map((i) => i.id)).toEqual(["b", "c", "a"]);
+  });
+});

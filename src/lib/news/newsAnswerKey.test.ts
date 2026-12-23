@@ -55,6 +55,8 @@ const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
   "Wil Castro named in CNMI case over alleged misuse of US funds",
   "백낙청 교수 등 49명·5개 단체 '민간통일운동 유공' 정부포상",
   "Инсайдерская информация Банка России",
+  "Potato Prices Steady in Pakistan Trade, 23 Dec 2026",
+  "Citi receives approval to open full-service banking branch in Saudi Arabia",
   "Egged halts busses in Haifa's Bat Galim after teens assault driver as wave of violence continues",
   "India look to seal series, but bowling concerns linger as Sri Lanka face must-win challenge",
   "Japan-China Joint EV Maker to Release 1st Model Next Spring",
@@ -92,6 +94,12 @@ const ECONOMY_CASES: Array<[string, EconomyNewsGenre, boolean]> = [
   ["Singapore: Meetings of creditors, contributories scheduled for Victory Shipping Pte Ltd", "shipping", false],
   ["Обеспечение по операциям РЕПО c Банком России в валюте Российской Федерации", "markets", false],
   ["Инсайдерская информация Банка России", "markets", false],
+  ["Potato Prices Steady in Pakistan Trade, 23 Dec 2026", "markets", false],
+  ["Kenya Declares Itself Ebola-Free After 42 Days of No Infections", "markets", false],
+  ["Netflix Stock Has Lost About a Third of Its Value in 2026. Here's Where I Think It Finishes 2027.", "tech", false],
+  ["TSMC: A Strong Buy As The 2nm Ramp Defies Margin Pressure (TSM)", "chips", false],
+  ["Citi receives approval to open full-service banking branch in Saudi Arabia", "markets", true],
+  ["Wheat futures climb as Black Sea supply worries grow", "markets", true],
   ["Taiwan chipmakers to comply with tighter US export controls on advanced AI chips: Ministry", "chips", true],
 ];
 

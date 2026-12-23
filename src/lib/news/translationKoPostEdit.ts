@@ -53,6 +53,12 @@ const RULES: readonly Rule[] = [
     to: "당국이 $1$2$3",
   },
   {
+    // 「Supply Risks Return」(위험이 되살아남)이 「공급 위험이 회복됨에 따라」로 뒤집혔다(15차 점검: MP Materials 기사)
+    source: /\b(?:risks?|fears?|concerns?|worries|tensions?|volatility|threats?|jitters)\s+(?:returns?|resurfaces?)\b/i,
+    from: /(위험|우려|불안|긴장|변동성|위협)(이|가)\s*회복(됨에 따라|되면서|되자|되어|됐다|되었다|된)/g,
+    to: "$1$2 다시 커지면서",
+  },
+  {
     // API 「surprise build」(재고 깜짝 증가)가 「놀라운 상승세」로 옮겨졌다(14차 점검: 유가 전망)
     source: /\bsurprise (?:inventory )?build\b/i,
     from: /놀라운 상승세(?:를 보여주면서|를 보이면서|를 보이며)?|깜짝 빌드/g,
@@ -356,6 +362,12 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\bsurprise (?:inventory )?build\b/gi, "unexpected inventory increase"],
   [/:\s*Ministry\s*$/i, ": the ministry said"],
   [/\bdecapitated\b/gi, "killed"],
+  // 15차 점검: 뜻이 뒤집히던 표현 — 「Supply Risks Return」→「공급 위험이 회복」, 배제·후퇴가 반대로 옮겨짐
+  [/\b(risks?|fears?|concerns?|worries|tensions?|volatility|threats?|jitters)\s+returns?\b/gi, "$1 resurface"],
+  [/\brules?\s+out\b/gi, "excludes"],
+  [/\bruled\s+out\b/gi, "excluded"],
+  [/\bplays?\s+down\b/gi, "downplays"],
+  [/\bretreats?\s+from\b/gi, "falls back from"],
 ];
 
 export function prepareEnglishForKoreanMt(source: string): string {
@@ -381,8 +393,37 @@ export function prepareEnglishForKoreanMt(source: string): string {
  */
 export function isKnownMistranslation(source: string, translated: string): boolean {
   if (!source || !translated) return false;
+  if (isMeaningFlip(source, translated)) return true;
   const courtsVerb = !/\bwoo/i.test(source) && /\bwoo(?:s|ed|ing)\b/.test(prepareEnglishForKoreanMt(source));
   return courtsVerb && /법원|재판소|궁정/.test(translated);
+}
+
+/*
+ * 뜻이 뒤집힌 번역 — 무료 번역기가 부정·배제(「rules out」「no plan」)를 빼먹거나 오르내림을 거꾸로 옮긴 꼴
+ * (2026-12-23 15차 점검: 「트럼프가 이란 공격을 배제하자 유가가 고점에서 내려옴」이 「공격을 명령해 최고치 경신」으로).
+ * 잘못된 뜻을 보여 주느니 원문을 두는 편이 낫다 — 편집 데스크가 이 번역을 버리고, 공용 캐시도 다시 쓰지 않는다.
+ */
+const SRC_NEGATION_RE =
+  /\b(?:no|not|never|none|nor|without|rules?\s+out|ruled\s+out|excludes?|excluded|denies|denied|deny|rejects?|rejected|refuses?|refused|downplays?|plays?\s+down|dismiss(?:es|ed)?|halts?|halted|suspends?|suspended|cancels?|cancell?ed|scraps?|scrapped|unlikely)\b|n['’]t\b/i;
+const KO_NEGATION_RE =
+  /않|없|아니|안\s|배제|부인|거부|거절|못|말라|말 것|무시|일축|반대|불가|중단|중지|취소|철회|보류|폐기|낮게|희박|부정|축소|경시|과소|기각|반려|불허|부결|외면|퇴짜|차단|막아|막았|막는|금지|멈춰|멈췄|멈춘|끊|끝내|정지|아직/;
+const SRC_DOWN_RE =
+  /\b(?:falls?|fell|drops?|dropped|declines?|declined|slips?|slipped|retreats?|retreated|eases?|eased|tumbles?|tumbled|sinks?|sank|slides?|slid|plunges?|plunged|slumps?|slumped|dips?|dipped|sags?|sagged|lower|falls?\s+back)\b/i;
+const SRC_UP_RE =
+  /\b(?:rises?|rose|climbs?|climbed|gains?|gained|jumps?|jumped|surges?|surged|soars?|soared|rall(?:y|ies|ied)|higher|record\s+high|hits?\s+(?:a\s+)?(?:high|record)|spikes?|spiked|advances?|advanced|rebounds?|rebounded)\b/i;
+const KO_DOWN_RE = /하락|내려|내린|내림|떨어|후퇴|약세|급락|하회|낮아|낮춰|감소|둔화|밀려|빠져|빠지|주춤|반락|떨어|약보합|미끄러/;
+const KO_UP_RE = /상승|오름|오른|올라|올랐|최고치|최고가|급등|랠리|강세|반등|치솟|뛰어|뛰었|높아|증가|경신/;
+
+export function isMeaningFlip(source: string, translated: string): boolean {
+  const src = source.trim();
+  const ko = translated.trim();
+  if (!src || !ko || !/[가-힣]/.test(ko) || !/[A-Za-z]/.test(src)) return false;
+  if (SRC_NEGATION_RE.test(src) && !KO_NEGATION_RE.test(ko)) return true;
+  const down = SRC_DOWN_RE.test(src);
+  const up = SRC_UP_RE.test(src);
+  if (down && !up && KO_UP_RE.test(ko) && !KO_DOWN_RE.test(ko)) return true;
+  if (up && !down && KO_DOWN_RE.test(ko) && !KO_UP_RE.test(ko)) return true;
+  return false;
 }
 
 /** "기뢰를 공격했다" → "기뢰에 피격됐다" — 받침 꼴만 맞춰 바꾼다 */

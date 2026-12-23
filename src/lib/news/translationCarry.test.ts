@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { carryKoreanTranslations } from "@/lib/news/translationCarry";
+import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
+
+function item(over: Partial<NewsStreamItem>): NewsStreamItem {
+  return {
+    id: "n1",
+    title: "Russian region warns of internet outages",
+    link: "https://meduza.io/a",
+    source: "Meduza",
+    pubDate: new Date().toUTCString(),
+    theater: "russia-ukraine",
+    trustTier: 1,
+    outletVetted: true,
+    feedTopic: "defense",
+    summary: "Residents could face restrictions.",
+    ...over,
+  };
+}
+
+function payload(verified: NewsStreamItem[]): NewsStreamPayload {
+  return {
+    fetchedAt: new Date().toISOString(),
+    hero: null,
+    flashHeroes: [],
+    verified,
+    stateMedia: [],
+    stats: { total: verified.length, tier1: 0, tier2: 0, tier3: 0, theaters: {} as NewsStreamPayload["stats"]["theaters"] },
+  };
+}
+
+describe("carryKoreanTranslations (15차 점검: 사본마다 번역이 빠짐)", () => {
+  const prev = payload([item({ titleKo: "러시아 지역, 인터넷 중단 경고", bodyKo: "주민들은 제한을 받을 수 있다." })]);
+
+  it("주소와 제목이 같은 글은 앞 사본 번역을 이어 쓴다", () => {
+    const out = carryKoreanTranslations(payload([item({})]), [prev]);
+    expect(out.verified[0]!.titleKo).toBe("러시아 지역, 인터넷 중단 경고");
+    expect(out.verified[0]!.bodyKo).toBe("주민들은 제한을 받을 수 있다.");
+  });
+
+  it("제목이 바뀌었으면 잇지 않고, 요약이 바뀌었으면 본문 번역은 잇지 않는다", () => {
+    expect(carryKoreanTranslations(payload([item({ title: "Updated title" })]), [prev]).verified[0]!.titleKo).toBeUndefined();
+    const out = carryKoreanTranslations(payload([item({ summary: "New summary" })]), [prev]);
+    expect(out.verified[0]!.titleKo).toBe("러시아 지역, 인터넷 중단 경고");
+    expect(out.verified[0]!.bodyKo).toBeUndefined();
+  });
+
+  it("이미 한글 번역이 있으면 그대로 둔다", () => {
+    const out = carryKoreanTranslations(payload([item({ titleKo: "새 번역" })]), [prev]);
+    expect(out.verified[0]!.titleKo).toBe("새 번역");
+  });
+});

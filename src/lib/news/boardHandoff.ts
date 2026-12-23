@@ -152,3 +152,24 @@ export function mergeDefenseHandoff(
     stats: { ...merged.stats, economy: defense.stats.economy, genres: defense.stats.genres },
   };
 }
+
+/**
+ * 지수에 영향 없는 대형사 소식은 트레이더 판 목록 아래쪽에 둔다 — 필성 님 결정(2026-12-23, 씨티 사우디 지점 기사: 「ㅇㅇ그러자」).
+ * 대형 기업 이름이 있지만 주가·실적·거래 규모·공급 같은 시장 낱말이 없는 글(지점 인가, 근무 환경 기사 같은)이다.
+ * 순서만 바꾸고 빼지는 않는다. 같은 무리 안에서는 원래 순서(최신순)를 지킨다.
+ */
+const MARKET_IMPACT_RE =
+  /\b(?:shares?|stocks?|index|indices|earnings|profits?|revenues?|sales|guidance|forecasts?|outlook|results|quarter(?:ly)?|q[1-4]|billion|bn|trillion|tn|mln|million|merger|acquisitions?|acquires?|takeover|stake|ipo|layoffs?|cuts?|job cuts|downgrades?|upgrades?|ratings?|dividends?|buybacks?|tariffs?|sanctions?|export controls?|bans?|investments?|invests?|deals?|contracts?|supply|supplies|production|output|capex|plants?|factory|fabs?|orders?|prices?|rates?|bonds?|yields?|losses|loss|bankrupt\w*|default\w*|lawsuits?|fines?|probes?)\b|%|\$\s?\d/i;
+
+export function isLowImpactCorporate(item: Pick<NewsStreamItem, "title" | "summary">): boolean {
+  const text = `${item.title} ${item.summary ?? ""}`;
+  return isMajorCompanyNews(text) && !MARKET_IMPACT_RE.test(item.title);
+}
+
+export function sinkLowImpactCorporate(payload: NewsStreamPayload): NewsStreamPayload {
+  const keep: NewsStreamItem[] = [];
+  const low: NewsStreamItem[] = [];
+  for (const item of payload.verified) (isLowImpactCorporate(item) ? low : keep).push(item);
+  if (low.length === 0) return payload;
+  return { ...payload, verified: [...keep, ...low] };
+}

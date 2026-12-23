@@ -15,10 +15,11 @@ import {
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 import { isEconomyNewsMode, usesDefaultNewsBuild } from "@/lib/news/feedCatalog";
-import { mergeDefenseHandoff, mergeEconomyHandoff } from "@/lib/news/boardHandoff";
+import { mergeDefenseHandoff, mergeEconomyHandoff, sinkLowImpactCorporate } from "@/lib/news/boardHandoff";
 import type { ViewPackageId } from "@/lib/viewPackages";
 import { keepAliveAfterResponse } from "@/lib/server/afterResponse";
 import { recordNewsVerdicts } from "@/lib/verdictAccuracyStore";
+import { carryKoreanTranslations } from "@/lib/news/translationCarry";
 
 export const NEWS_MEMORY_TTL_MS = 90_000;
 
@@ -234,16 +235,20 @@ export function buildAndCacheNewsStream(options: {
   return keepAliveAfterResponse(task);
 }
 
-/** 다른 판 사본에 실린 넘김 목록 — 메모리, 없으면 D1 */
-async function boardHandoff(key: string): Promise<NewsStreamPayload["handoff"]> {
-  const fromMemory = readNewsMemoryCache(key)?.handoff;
+/** 같은 키의 지난 사본 — 메모리, 없으면 D1 */
+async function previousSnapshot(key: string): Promise<NewsStreamPayload | null> {
+  const fromMemory = readNewsMemoryCache(key);
   if (fromMemory) return fromMemory;
   try {
-    const snap = await readNewsStreamFromD1(key);
-    return snap?.payload.handoff;
+    return (await readNewsStreamFromD1(key))?.payload ?? null;
   } catch {
-    return undefined;
+    return null;
   }
+}
+
+/** 다른 판 사본에 실린 넘김 목록 — 메모리, 없으면 D1 */
+async function boardHandoff(key: string): Promise<NewsStreamPayload["handoff"]> {
+  return (await previousSnapshot(key))?.handoff;
 }
 
 async function buildAndCacheOnce(
@@ -253,7 +258,7 @@ async function buildAndCacheOnce(
   const built = await buildNewsStream({ packages: options.packages });
   // 트레이더 판은 같은 언어 기본 판이 넘긴 경제 기사를 받아 섞는다(`boardHandoff.ts`) — 메모리, 없으면 D1 사본
   const base = isEconomyNewsMode(options.packages ?? [])
-    ? mergeEconomyHandoff(built, (await boardHandoff(newsCacheKey(undefined, options.lang)))?.economy)
+    ? sinkLowImpactCorporate(mergeEconomyHandoff(built, (await boardHandoff(newsCacheKey(undefined, options.lang)))?.economy))
     : usesDefaultNewsBuild(options.packages)
       ? mergeDefenseHandoff(built, (await boardHandoff(newsCacheKey(["geo-trader"], options.lang)))?.defense)
       : built;
@@ -261,7 +266,17 @@ async function buildAndCacheOnce(
   // 저장소가 실패를 삼키고, D1이 없으면 조용히 ok:false로 돌아간다. 번역 전 원문 제목이라야
   // 배지 계산(pipeline.ts)과 같은 newsClusterKey가 나온다.
   void keepAliveAfterResponse(recordNewsVerdicts(base));
-  const payload = await translateNewsStreamPayload(base, options.lang);
+  // 한국어 판은 앞 사본(같은 키와 다른 판)의 번역을 먼저 이어 쓴다 — 하루 상한·무료 공급자 실패로 번역이 사라지지 않게
+  const carried =
+    options.lang === "ko"
+      ? carryKoreanTranslations(base, [
+          await previousSnapshot(key),
+          await previousSnapshot(
+            isEconomyNewsMode(options.packages ?? []) ? newsCacheKey(undefined, "ko") : newsCacheKey(["geo-trader"], "ko"),
+          ),
+        ])
+      : base;
+  const payload = await translateNewsStreamPayload(carried, options.lang);
   writeNewsMemoryCache(key, payload);
   // D1 쓰기를 빌드 안에서 기다린다. 예전엔 빌드가 끝난 뒤 따로 「응답 뒤 작업」으로 걸었는데, 빌드가
   // 20~40초 걸리면 그 작업이 응답 뒤 시간 한도(약 30초)에 잘려 D1 사본이 2026-12-22 19:25Z 뒤로
