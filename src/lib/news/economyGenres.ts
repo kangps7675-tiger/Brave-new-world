@@ -80,7 +80,68 @@ const GENRE_HINTS: Record<LabelLanguage, Record<EconomyNewsGenre, string>> = {
  * (속보 FLASH_SOFT_EXCLUDE_RE와 별도: 카테고리 피드용, 휴먼스토리까지는 넓히지 않음)
  */
 export const ECONOMY_SOFT_NOISE_RE =
-  /\b(?:sport(?:s)?|football|soccer|basketball|baseball|tennis|cricket|golf|rugby|hockey|athletics?|olympi(?:c|cs|ad)|fifa|uefa|premier\s?league|champions\s?league|super\s?bowl|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|formula\s?1|\bf1\b|grand\s?prix|world\s?cup|match\s?(?:day|report)|stadium|athlete|coach|tournament|playoffs?|box\s?office|celebrity|grammy|oscar|\bemmy|eurovision|fashion\s?week|reality\s?tv|(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|\begm\b|\bagm\b|carols?|choirs?|orchestras?|symphon(?:y|ies)|opera|nudify|sex\s?(?:chatbots?|apps?)|porn\w*|food\s?banks?|foodbank\w*)\b|주주총회|스포츠|축구|야구|농구|테니스|올림픽|월드컵|프리미어리그|연예|아이돌|예능|영화제|박스오피스/i;
+  /\b(?:sport(?:s)?|football|soccer|basketball|baseball|tennis|cricket|golf|rugby|hockey|athletics?|olympi(?:c|cs|ad)|fifa|uefa|premier\s?league|champions\s?league|super\s?bowl|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|formula\s?1|\bf1\b|grand\s?prix|world\s?cup|match\s?(?:day|report)|stadium|athlete|coach|tournament|playoffs?|box\s?office|celebrity|grammy|oscar|\bemmy|eurovision|fashion\s?week|reality\s?tv|carols?|choirs?|orchestras?|symphon(?:y|ies)|opera|nudify|sex\s?(?:chatbots?|apps?)|porn\w*|food\s?banks?|foodbank\w*)\b|스포츠|축구|야구|농구|테니스|올림픽|월드컵|프리미어리그|연예|아이돌|예능|영화제|박스오피스/i;
+
+/**
+ * 회사 일상 공고·거래 — 주총·채권자 회의·창고 임대·클라우드 고객 보도자료, 중앙은행 목록·통계 페이지
+ * (2026-12-23 12·13차 점검). 아래 대형·초대형 기업 이름이 붙으면 거르지 않는다(필성 님: 「그 기준에껀 빼지마셈」).
+ */
+const ECONOMY_CORPORATE_ROUTINE_RE =
+  /\b(?:(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|egm|agm|meetings? of creditors|creditors'?\s?meetings?|contributories|(?:its|their) own landlord|warehouse (?:deal|purchase|lease)|modernizes?\b[^.]{0,80}\bwith (?:google cloud|gemini enterprise|aws|amazon web services|microsoft azure|oracle cloud))\b|주주총회|решения банка россии в отношении|обеспечение по операциям/i;
+
+/**
+ * 섹터별 대형·초대형 기업 — 필성 님이 트레이더 판에 넣은 8개 섹터의 대표 기업(2026-12-23:
+ * 「그 기준 기업들 ㅇㅇ 대형 및 초대형, 빅테크 같은 곳들 넣어줘」). 이 이름이 붙은 기사는 그 섹터로 잡고,
+ * 회사 일상 공고 규칙으로 거르지 않는다.
+ */
+export const MAJOR_COMPANIES: Record<Exclude<EconomyNewsGenre, "macro">, string[]> = {
+  tech: [
+    "apple", "microsoft", "alphabet", "google", "amazon", "meta platforms", "meta", "openai", "anthropic", "xai",
+    "oracle", "salesforce", "adobe", "ibm", "netflix", "broadcom", "sap", "tencent", "alibaba", "baidu",
+    "bytedance", "tiktok", "xiaomi", "huawei", "sony", "naver", "kakao", "softbank",
+  ],
+  chips: [
+    "nvidia", "tsmc", "asml", "samsung electronics", "samsung", "sk hynix", "hynix", "intel", "amd", "qualcomm",
+    "micron", "arm holdings", "applied materials", "lam research", "kla", "tokyo electron", "smic", "mediatek",
+    "texas instruments", "infineon", "stmicroelectronics", "nxp",
+  ],
+  auto: [
+    "tesla", "byd", "toyota", "hyundai", "kia", "volkswagen", "bmw", "mercedes-benz", "mercedes", "general motors",
+    "ford", "stellantis", "honda", "nissan", "geely", "nio", "xpeng", "li auto", "rivian", "catl",
+    "lg energy solution", "panasonic", "samsung sdi", "sk on",
+  ],
+  energy: [
+    "exxon", "exxonmobil", "chevron", "shell", "bp", "totalenergies", "aramco", "adnoc", "equinor", "conocophillips",
+    "petrobras", "gazprom", "rosneft", "lukoil", "novatek", "qatarenergy", "sinopec", "petrochina", "cnooc", "eni",
+    "occidental", "kmg", "kazmunaygas",
+  ],
+  shipping: [
+    "maersk", "cosco", "msc", "cma cgm", "hapag-lloyd", "evergreen", "yang ming", "ocean network express", "hmm",
+    "zim", "fedex", "ups", "dhl", "dp world", "kuehne",
+  ],
+  infra: [
+    "bhp", "rio tinto", "vale", "glencore", "anglo american", "freeport", "albemarle", "sqm", "lynas",
+    "mp materials", "zijin", "northern rare earth", "posco", "nippon steel",
+  ],
+  markets: [
+    "jpmorgan", "goldman sachs", "morgan stanley", "blackrock", "berkshire", "citigroup", "bank of america",
+    "hsbc", "ubs", "nomura",
+  ],
+};
+
+function companyRe(names: string[]): RegExp {
+  const parts = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s-]?"));
+  return new RegExp(`\\b(?:${parts.join("|")})\\b`, "i");
+}
+const MAJOR_COMPANY_RE_BY_GENRE = Object.fromEntries(
+  Object.entries(MAJOR_COMPANIES).map(([g, names]) => [g, companyRe(names)]),
+) as Record<Exclude<EconomyNewsGenre, "macro">, RegExp>;
+const MAJOR_COMPANY_RE = companyRe(Object.values(MAJOR_COMPANIES).flat());
+
+/** 대형·초대형 기업 이름이 붙은 기사인가 */
+export function isMajorCompanyNews(text: string): boolean {
+  return MAJOR_COMPANY_RE.test(text);
+}
 
 /** 장르별 본문 관련성 — 피드 태그만으로 통과시키지 않음 */
 export const ECON_GENRE_CONTENT_RE: Record<EconomyNewsGenre, RegExp> = {
@@ -111,7 +172,8 @@ export function economyGenreHint(genre: EconomyNewsGenre, lang: LabelLanguage): 
 }
 
 export function isEconomySoftNoise(text: string): boolean {
-  return ECONOMY_SOFT_NOISE_RE.test(text);
+  if (ECONOMY_SOFT_NOISE_RE.test(text)) return true;
+  return ECONOMY_CORPORATE_ROUTINE_RE.test(text) && !isMajorCompanyNews(text);
 }
 
 /** 제목·카테고리·요약이 해당 장르 키워드와 맞는지 */
@@ -119,7 +181,8 @@ export function economyGenreContentMatches(
   text: string,
   genre: EconomyNewsGenre,
 ): boolean {
-  return ECON_GENRE_CONTENT_RE[genre].test(text);
+  if (ECON_GENRE_CONTENT_RE[genre].test(text)) return true;
+  return genre !== "macro" && MAJOR_COMPANY_RE_BY_GENRE[genre].test(text);
 }
 
 export function matchesEconomyGenreFilter(

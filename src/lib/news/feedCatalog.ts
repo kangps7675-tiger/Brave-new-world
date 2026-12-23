@@ -942,6 +942,8 @@ const RUSSIA_OSINT_FEEDS: NewsFeedDef[] = [
     url: "https://www.cbr.ru/rss/RssNews",
     name: "Bank of Russia · CBR",
     theater: "russia-ukraine",
+    // 기준금리·외환 결정은 트레이더 판 소식이다. 안보 판에 목록·통계 페이지가 섞였다(2026-12-23 13차 점검)
+    topic: "economy",
     unfiltered: true,
   },
   {
@@ -3017,8 +3019,19 @@ function isEconomyFeedItemRelevant(
   const genre = feed.econGenre ?? "markets";
   // 개별 장르(인프라·광물 등)는 피드 태그만으로 통과시키지 않고 본문 키워드를 확인
   if (genre !== "markets" && !economyGenreContentMatches(blob, genre)) return false;
+  if (isNonEconomicHardNews(blob)) return false;
   if (feed.unfiltered) return true;
   return ECON_RELEVANCE.test(blob);
+}
+
+/**
+ * 시장 와이어(거르지 않는 피드)에 실려 온 수사·사법 기사 — 돈·시장 낱말이 하나도 없으면 트레이더 판에서 뺀다
+ * (2026-12-23 13차 점검: CNBC 「U.S. court finds FBI violated domestic surveillance rules」).
+ */
+const NON_ECON_LEGAL_RE =
+  /\b(?:fbi|surveillance|court (?:finds|rules|ruled)|judge (?:rules|ruled|blocks)|indicted|arrested|police|murder|manslaughter|sentenced)\b/i;
+export function isNonEconomicHardNews(text: string): boolean {
+  return NON_ECON_LEGAL_RE.test(text) && !ECON_RELEVANCE.test(text);
 }
 
 export type FeedItemMeta = {

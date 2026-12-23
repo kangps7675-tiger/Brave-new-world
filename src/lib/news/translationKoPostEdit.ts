@@ -40,6 +40,12 @@ const RULES: readonly Rule[] = [
     to: "$1이 대통령 ",
   },
   {
+    // 「1764 Days of … War」의 일수가 「1764년」으로 옮겨졌다(2026-12-23 13차 점검: Defense Express)
+    source: /^\s*\d{2,5}\s+days?\b/i,
+    from: /^(\s*)(\d{2,5})년(?=\s)/,
+    to: "$1$2일째",
+  },
+  {
     // BOK = 한국은행. 「BOK 이전 계획」으로 줄임말이 그대로 남았다(2026-12-23 9차 점검)
     source: /\bBOK\b/,
     from: /\bBOK\b/g,
