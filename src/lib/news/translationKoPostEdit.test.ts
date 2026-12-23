@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixKoreanTranslation } from "./translationKoPostEdit";
+import { fixKoreanTranslation, prepareEnglishForKoreanMt } from "./translationKoPostEdit";
 
 describe("번역 후처리 — 흔한 오역", () => {
   it("outlets(보도 매체)를 매장으로 옮긴 것을 매체로 되돌린다", () => {
@@ -202,5 +202,32 @@ describe("전쟁 일수 (2026-12-23 13차 점검)", () => {
       fixKoreanTranslation("1764 Days of russia-Ukraine War – russian Casualties in Ukraine", "1764년 러시아-우크라이나 전쟁 – 우크라이나의 러시아 사상자"),
     ).toBe("1764일째 러시아-우크라이나 전쟁 – 우크라이나의 러시아 사상자");
     expect(fixKoreanTranslation("1764 Days of War", "전쟁 1764일")).toBe("전쟁 1764일");
+  });
+});
+
+describe("14차 점검 오역", () => {
+  it("출처 표기 「: Ministry」, 「surprise build」, 「decapitated」", () => {
+    expect(
+      fixKoreanTranslation(
+        "Taiwan chipmakers to comply with tighter US export controls on advanced AI chips: Ministry",
+        "대만 칩 제조사들은 첨단 AI 칩에 대한 미국의 더욱 엄격한 수출 통제를 준수할 것입니다: 교육부",
+      ),
+    ).toBe("대만 칩 제조사들은 첨단 AI 칩에 대한 미국의 더욱 엄격한 수출 통제를 준수할 것입니다: 주무 부처");
+    expect(
+      fixKoreanTranslation(
+        "Natural Gas and Oil Forecast: Brent Turns Back at $91.61 as API Shows Surprise Build",
+        "천연 가스 및 석유 전망: 브렌트유는 API가 놀라운 상승세를 보여주면서 $91.61로 반등했습니다",
+      ),
+    ).toBe("천연 가스 및 석유 전망: 브렌트유는 API가 예상 밖 재고 증가를 발표하면서 $91.61로 반등했습니다");
+    expect(
+      fixKoreanTranslation(
+        "Tesla facing wrongful death lawsuit after Illinois doctor decapitated in Autopilot crash",
+        "일리노이 주 의사가 오토파일럿 충돌로 목을 베자 테슬라, 부당 사망 소송에 직면",
+      ),
+    ).toBe("일리노이 주 의사가 오토파일럿 충돌로 숨지자 테슬라, 부당 사망 소송에 직면");
+  });
+  it("번역기에 넣기 전 용어집을 적용한다", () => {
+    expect(prepareEnglishForKoreanMt("Brent Turns Back as API Shows Surprise Build")).toBe("Brent Turns Back as API Shows unexpected inventory increase");
+    expect(prepareEnglishForKoreanMt("Taiwan chipmakers to comply: Ministry")).toBe("Taiwan chipmakers to comply: the ministry said");
   });
 });

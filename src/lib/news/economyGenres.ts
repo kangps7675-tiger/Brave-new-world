@@ -87,7 +87,7 @@ export const ECONOMY_SOFT_NOISE_RE =
  * (2026-12-23 12·13차 점검). 아래 대형·초대형 기업 이름이 붙으면 거르지 않는다(필성 님: 「그 기준에껀 빼지마셈」).
  */
 const ECONOMY_CORPORATE_ROUTINE_RE =
-  /\b(?:(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|egm|agm|meetings? of creditors|creditors'?\s?meetings?|contributories|(?:its|their) own landlord|warehouse (?:deal|purchase|lease)|modernizes?\b[^.]{0,80}\bwith (?:google cloud|gemini enterprise|aws|amazon web services|microsoft azure|oracle cloud))\b|주주총회|решения банка россии в отношении|обеспечение по операциям/i;
+  /\b(?:(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|egm|agm|meetings? of creditors|creditors'?\s?meetings?|contributories|(?:its|their) own landlord|warehouse (?:deal|purchase|lease))\b|주주총회|решения банка россии в отношении|обеспечение по операциям/i;
 
 /**
  * 섹터별 대형·초대형 기업 — 필성 님이 트레이더 판에 넣은 8개 섹터의 대표 기업(2026-12-23:
@@ -148,6 +148,25 @@ export function isMajorCompanyNews(text: string): boolean {
   return MAJOR_COMPANY_RE.test(text);
 }
 
+/**
+ * 홍보성 보도자료·낚시 기사·회사 소개 페이지 — 대형 기업 이름이 붙어도 뺀다(필성 님 2026-12-23 14차 점검: 「ㅇㅇ 그것도 빼」).
+ * 대형사 실적·투자 기사는 이 꼴이 아니라 남는다.
+ */
+const ECONOMY_PROMO_RE =
+  /\bmoderniz\w*\b[^.]{0,80}\bwith (?:google cloud|gemini enterprise|aws|amazon web services|microsoft azure|oracle cloud)\b|\b(?:embassy|university|college|chamber of commerce)\b[^.]{0,100}\b(?:strategic partnership|partnership to advance|modernizes?)\b|\bpresents?\b[^.]{0,80}\bat (?:the )?[\w\s-]{0,30}\b(?:day|summit|expo|conference|forum|show|week)\b|\bgrowing alongside\b|\bbreaks? through the [\w\s-]{1,30}\bwall\b|\bdo you own\b|\bcheck returns\b|\bmultibagger\b|\bpenny stocks?\b/i;
+/** 「Petrobras — Energy company」 같은 회사 소개 페이지 */
+const COMPANY_PROFILE_RE =
+  /^\s*[\p{L}\d&.'-]+(?:\s[\p{L}\d&.'-]+){0,3}\s+[—–-]\s+(?:an?\s)?(?:energy|oil|gas|mining|shipping|logistics|technology|tech|chip|semiconductor|automotive|auto|bank|financial)\s(?:company|firm|group|corporation)\s*$/iu;
+/** 지역 부동산 개발사 파산 — 중국 부동산 위기는 거시라 남긴다(14차 점검: 시드니 Bathla) */
+const LOCAL_PROPERTY_FAIL_RE =
+  /\bfailed developer\b|\b(?:property|real[- ]estate) developer\b[^.]{0,60}\b(?:insolven\w*|administrat\w*|liquidat\w*|collaps\w*)\b/i;
+const CHINA_PROPERTY_RE = /\bchin(?:a|ese)\b|evergrande|country garden|vanke|sunac/i;
+
+function isEconomyPromoNoise(text: string): boolean {
+  if (ECONOMY_PROMO_RE.test(text) || COMPANY_PROFILE_RE.test(text)) return true;
+  return LOCAL_PROPERTY_FAIL_RE.test(text) && !CHINA_PROPERTY_RE.test(text);
+}
+
 /** 장르별 본문 관련성 — 피드 태그만으로 통과시키지 않음 */
 export const ECON_GENRE_CONTENT_RE: Record<EconomyNewsGenre, RegExp> = {
   infra:
@@ -177,7 +196,7 @@ export function economyGenreHint(genre: EconomyNewsGenre, lang: LabelLanguage): 
 }
 
 export function isEconomySoftNoise(text: string): boolean {
-  if (ECONOMY_SOFT_NOISE_RE.test(text)) return true;
+  if (ECONOMY_SOFT_NOISE_RE.test(text) || isEconomyPromoNoise(text)) return true;
   return ECONOMY_CORPORATE_ROUTINE_RE.test(text) && !isMajorCompanyNews(text);
 }
 

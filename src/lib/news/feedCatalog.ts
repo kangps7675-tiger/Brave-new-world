@@ -939,14 +939,6 @@ const RUSSIA_OSINT_FEEDS: NewsFeedDef[] = [
     unfiltered: true,
   },
   {
-    url: "https://www.cbr.ru/rss/RssNews",
-    name: "Bank of Russia · CBR",
-    theater: "russia-ukraine",
-    // 기준금리·외환 결정은 트레이더 판 소식이다. 안보 판에 목록·통계 페이지가 섞였다(2026-12-23 13차 점검)
-    topic: "economy",
-    unfiltered: true,
-  },
-  {
     url: G('("Urals crude" OR "Russian oil revenue" OR "oil price cap" OR "shadow fleet" OR "refinery outage") (Russia OR Russian OR discount OR refinery)'),
     name: "Google News · 우랄유·러시아 정유",
     theater: "russia-ukraine",
@@ -1567,6 +1559,14 @@ const ATLANTIC: NewsFeedDef[] = [
 ];
 
 const SHARED_ECONOMY: NewsFeedDef[] = [
+  {
+    url: "https://www.cbr.ru/rss/RssNews",
+    name: "Bank of Russia · CBR",
+    theater: "russia-ukraine",
+    // 기준금리·외환 결정은 트레이더 판 소식이다. 안보 판에 목록·통계 페이지가 섞였다(2026-12-23 13차 점검). 안보 판 목록(`RUSSIA_OSINT_FEEDS`)에서 옮겼다 — 거기 있으면 기본 판 빌드가 받아 안보 목록에 실렸다(14차 점검)
+    topic: "economy",
+    unfiltered: true,
+  },
   // —— 시장 와이어 (속보 뼈대) ——
   {
     url: "https://feeds.reuters.com/reuters/businessNews",

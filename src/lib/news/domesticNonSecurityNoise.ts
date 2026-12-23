@@ -151,7 +151,7 @@ const HEALTH_SHAPE_RE =
 const PRODUCT_VERB_RE =
   /\b(?:unveils?|unveiled|debuts?|debuted|introduces?|launch(?:es|ed)?|rolls? out|releases?|showcases?|exports?|to export)\b|출시|공개|론칭|선봬|내놔|수출/i;
 const PRODUCT_NOUN_RE =
-  /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera|humanoids?|robots?|wines?|whisk(?:e)?y|sake|liquor|spirits|beer)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차|기념판|출시작/i;
+  /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera|humanoids?|robots?|wines?|whisk(?:e)?y|sake|liquor|spirits|beer|evs?|ev makers?|(?:\d+(?:st|nd|rd|th)|first|new) models?)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차|기념판|출시작/i;
 const HEAVY_EQUIPMENT_RE =
   /\btunnel[-\s]?boring machines?\b|\btbms?\b|\b(?:excavators?|bulldozers?|tower cranes?)\b|터널\s?굴착기|굴착기|굴진기/i;
 const PRODUCT_EVENT_RE =
@@ -297,8 +297,12 @@ const COURT_PERSON_RE =
 const COURT_ORGAN_RE = /\b(?:court|judge|trial|prosecutors?|police|magistrate)\b|법원|검찰|재판|경찰/;
 const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|혐의|용의자|피의자|피고인/;
 
-const HEBREW_LOCAL_CRIME_RE = /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה)|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)/;
-const HEBREW_TERROR_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה/;
+const BUS_VIOLENCE_RE =
+  /\b(?:bus(?:es|ses)?|egged|bus drivers?)\b[^.]{0,60}\b(?:assault\w*|attack\w*|violence|beat(?:en)?)\b|\b(?:assault\w*|attack\w*)\b[^.]{0,30}\b(?:bus )?drivers?\b/i;
+const BUS_TERROR_RE = /\b(?:terror\w*|ramming|stabbing|shooting|gunman|militants?|hamas|nationalist)\b/i;
+const HEBREW_LOCAL_CRIME_RE =
+  /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה|התעללות)|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)|הונאת ארנונה|ארנונה|גננת|גן ילדים|אשפוז פסיכיאטרי|מבנה חדש (?:ל|ב)|בית החולים|בתי החולים/;
+const HEBREW_TERROR_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|(?:^|\s)ירי(?:\s|$)|יריות|נפצע|הרוג|צה"ל|לחימה/;
 
 /** 경기장 소동 — 관중·응원석에 다툼이 붙은 꼴 (경기 기록은 `sportEntertainmentNoise`가 따로 본다) */
 const SPORTS_CROWD_RE =
@@ -427,6 +431,8 @@ export function classifyDomesticNonSecurityNoise(
   // 분쟁 지점의 국가 주도 건설(금문도 다리·국경 도로·인공섬)은 지정학 신호다 — 아래 어느 갈래로도 빼지 않는다
   if (isStrategicConstruction(t)) return null;
   if (isNonStrategicCivilConstruction(t)) return "market";
+  // 버스 기사 폭행 — 「Egged halts busses in Haifa's Bat Galim after teens assault driver」(14차 점검). 테러 낱말이 있으면 남긴다
+  if (BUS_VIOLENCE_RE.test(t) && !BUS_TERROR_RE.test(t)) return "court";
   // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
   if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
   // 전력망·민간 투자 정책 — 「Deploys」(배치·도입)가 붙어도 산업 기사다. 공격·정전 같은 낱말이 있을 때만 남긴다

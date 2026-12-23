@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { economyGenreFor, mergeEconomyHandoff, pickEconomyHandoff } from "@/lib/news/boardHandoff";
+import { economyGenreFor, mergeEconomyHandoff, pickEconomyHandoff, splitDefenseHandoff } from "@/lib/news/boardHandoff";
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 
 /**
@@ -10,6 +10,7 @@ const TO_ECONOMY: Array<[string, string]> = [
   ["Japan unveils record 151.7 trillion yen budget for fiscal 2027", "macro"],
   ["Gold holds ground ahead of US inflation data", "macro"],
   ["CN NEA Deploys New-Type Power Grid Construction, Calls on Grid Firms to Step Up Planning, Construction and Investment", "infra"],
+  ["Japan-China Joint EV Maker to Release 1st Model Next Spring", "auto"],
 ];
 const DISCARD = [
   "After Nearly a Century in Seoul, Two Stone Lions Return to China",
@@ -32,6 +33,20 @@ function item(i: number, title: string, minutesAgo = 10): NewsStreamItem {
     feedTopic: "defense",
   };
 }
+
+describe("판 넘기기 — 트레이더 → 안보 (14차 점검)", () => {
+  const econ = (title: string): NewsStreamItem => ({ ...item(90, title), feedTopic: "economy", econGenre: "markets" });
+  it("시장 와이어의 국제 정치 글은 안보 판으로, 시장·섹터 글은 남긴다", () => {
+    const [keep, out] = splitDefenseHandoff([
+      econ("America's relationships and global order will be tested in 2027's electoral supercycle"),
+      econ("Stock futures fall as release of Fed’s preferred inflation gauge looms: Live updates"),
+      econ("European Gas Fluctuates as US Rules Out Immediate Strike on Iran"),
+    ]);
+    expect(out.map((i) => i.title)).toEqual(["America's relationships and global order will be tested in 2027's electoral supercycle"]);
+    expect(out[0]?.feedTopic).toBe("defense");
+    expect(keep).toHaveLength(2);
+  });
+});
 
 describe("판 넘기기 (2026-12-23)", () => {
   it("안보 판에서 빠진 경제 기사는 맞는 섹터로 넘기고, 어디에도 안 맞으면 버린다", () => {
