@@ -229,6 +229,12 @@ export type IngestEnv = {
    */
   US_CARRIERS_WARM_URL?: string;
   /**
+   * Next 주요국 항모·키로프급 기함 위치 D1 자동 갱신 URL(공식 문서 피드 엄격 매칭 → D1)
+   * e.g. https://your-app.example/api/naval-positions/warm
+   * 비우면 호출하지 않는다.
+   */
+  NAVAL_POSITIONS_WARM_URL?: string;
+  /**
    * Next DeepState occupied-coordinate sync (폴백).
    * LiveUA 우크라 통제면이 있으면 sync가 skipped — URL을 비우면 warm 자체를 끌 수 있음.
    */

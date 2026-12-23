@@ -2,8 +2,10 @@ import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NextResponse } from "next/server";
 import type { UsCarrier } from "@/data/usCarriers";
 import { US_CARRIERS_SEED } from "@/data/usCarriers";
+import { FOREIGN_CARRIERS_SEED } from "@/data/foreignCarriers";
 import { loadCloudStaticJson } from "@/lib/cloudStaticJson";
 import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { loadMergedForeignCarriers } from "@/lib/navalPositions/store";
 import { loadUsCarrierSnapshot } from "@/lib/usCarriers/snapshotStore";
 import { refreshCarriersFromUsniNews } from "@/lib/usCarriers/refreshFromNews";
 import { carrierStaleAfterMs, isCarrierSnapshotStale } from "@/lib/usCarriers/freshness";
@@ -134,6 +136,14 @@ export async function GET(request: Request) {
     const forceRefresh = new URL(request.url).searchParams.get("refresh") === "1";
     const { carriers, updatedAt, source, refreshed, refreshUnsaved } =
       await loadCarrierFile(forceRefresh);
+    // 외국 항모·키로프급 기함 — 시드 기본값 + D1 오버라이드(3요소·출처 등급 통과 행만).
+    // D1 미연결·실패면 loadMergedForeignCarriers가 조용히 시드만 돌려준다.
+    let foreign = null as Awaited<ReturnType<typeof loadMergedForeignCarriers>> | null;
+    try {
+      foreign = await loadMergedForeignCarriers();
+    } catch {
+      foreign = null;
+    }
     return NextResponse.json(
       {
         receivedAt: new Date().toISOString(),
@@ -143,6 +153,9 @@ export async function GET(request: Request) {
         refreshUnsaved: Boolean(refreshUnsaved),
         count: carriers.length,
         carriers,
+        foreignCarriers: foreign?.carriers ?? FOREIGN_CARRIERS_SEED,
+        foreignCarriersSource: foreign?.source ?? "seed-fallback",
+        foreignCarrierOverrideIds: foreign?.appliedIds ?? [],
       },
       { headers: CARRIERS_CDN },
     );
@@ -152,6 +165,7 @@ export async function GET(request: Request) {
         error: publicErrorMessage(error, "항모 데이터 로드 실패"),
         carriers: US_CARRIERS_SEED,
         count: US_CARRIERS_SEED.length,
+        foreignCarriers: FOREIGN_CARRIERS_SEED,
       },
       { status: 500, headers: CARRIERS_CDN },
     );

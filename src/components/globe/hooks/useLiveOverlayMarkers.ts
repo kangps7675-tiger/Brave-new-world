@@ -23,6 +23,7 @@ import {
 import {
   FOREIGN_CARRIERS_SEED,
   filterVisibleForeignCarriers,
+  type ForeignCarrier,
 } from "@/data/foreignCarriers";
 import { VIEWPORT_RADIUS_BY_TIER, pickInViewOrNearest } from "@/lib/viewportCull";
 import { useIncidentVessels } from "@/components/globe/hooks/useIncidentVessels";
@@ -42,6 +43,8 @@ export type UseLiveOverlayMarkersOptions = {
   /** id → CSS color for choke glow rings (stress palette) */
   chokeGlowColorById?: Record<string, string>;
   usCarriers: UsCarrier[];
+  /** 외국 항모·키로프급 — 없으면 정적 시드. 있으면 D1 오버라이드가 병합된 목록 */
+  foreignCarriers?: readonly ForeignCarrier[];
   aisVessels: AisVessel[];
   disguisedVessels: AisVessel[];
   isEconomyViewer: boolean;
@@ -85,6 +88,7 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
     staticGlobePoints,
     showLogisticsRisk,
     usCarriers,
+    foreignCarriers = FOREIGN_CARRIERS_SEED,
     aisVessels,
     disguisedVessels,
     isEconomyViewer,
@@ -160,15 +164,16 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
   );
 
   /*
-   * 주요국 항모·러시아 키로프급 기함 — 정적 시드(모항 기준).
-   * AIS 매칭(`carrierAisMerge`)은 미 항모에만 걸고, 여기 좌표는 공개 발표·모항 기준 그대로 둔다.
+   * 주요국 항모·러시아 키로프급 기함 — 시드가 기본값이고, `/api/us-carriers`가 D1 오버라이드를
+   * 병합해 내려 주면 그 목록을 쓴다. AIS 매칭(`carrierAisMerge`)은 미 항모에만 걸고,
+   * 여기 좌표는 공개 발표·모항 기준 그대로 둔다.
    */
   const visibleForeignCarriers = useMemo(
     () =>
       isEconomyViewer || showGpsInterference
         ? []
-        : filterVisibleForeignCarriers(FOREIGN_CARRIERS_SEED, showUsCarriers),
-    [isEconomyViewer, showGpsInterference, showUsCarriers],
+        : filterVisibleForeignCarriers(foreignCarriers, showUsCarriers),
+    [foreignCarriers, isEconomyViewer, showGpsInterference, showUsCarriers],
   );
 
   const markerCarriers = useMemo<UsCarrier[]>(

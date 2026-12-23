@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { logApiRoute } from "@/lib/apiRouteLog";
 import { isApiStubMode } from "@/lib/apiStubMode";
-import { hasDatabentoApiKey } from "@/lib/databento/env";
+import { hasDatabentoApiKey, isDatabentoEnabled } from "@/lib/databento/env";
 import {
   FUTURES_LIVE_CHANGE_WINDOW_SEC,
 } from "@/lib/databento/futuresLiveConstants";
@@ -41,10 +41,14 @@ export async function GET(request: Request) {
           receivedAt: new Date().toISOString(),
           tickers: stubTickers(),
           changeWindowSec: FUTURES_LIVE_CHANGE_WINDOW_SEC,
+          // Databento는 유료라 기본으로 꺼 둔다(DATABENTO_ENABLED). 꺼진 것을 «키 없음»이라 적지 않는다(2026-12-23 5차 점검)
           attribution: isApiStubMode()
             ? "Stub mode — Databento disabled"
-            : "Databento key missing",
+            : isDatabentoEnabled()
+              ? "Databento key missing"
+              : "Databento off — paid live futures not subscribed",
           available: false,
+          reason: isApiStubMode() ? "stub" : isDatabentoEnabled() ? "key_missing" : "disabled",
         },
         { headers: NO_STORE_HEADERS },
       );

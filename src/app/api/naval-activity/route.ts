@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { gdeltPoints, militaryExercises, navareaFeatures, officialDocFeed } from "@/db/schema";
 import { US_CARRIERS_SEED } from "@/data/usCarriers";
 import { FOREIGN_CARRIERS_SEED } from "@/data/foreignCarriers";
+import { loadMergedForeignCarriers } from "@/lib/navalPositions/store";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { apiStubResponse } from "@/lib/apiStub";
 import { localizeNavalTitles, localizeQuoteSummaries } from "@/lib/activityLocalization";
@@ -391,13 +392,21 @@ export async function GET(request: Request) {
   }
 
   /*
-   * 주요국 항모·키로프급 기함 — 모항 기준 정적 시드.
-   * 미 항모 스냅샷(D1/USNI)과 무관하게 항상 싣는다. 좌표는 실시간 추적이 아니라
-   * 공개 발표·모항 기준이며, 각 항목의 `asOf`와 출처 URL을 그대로 내려 준다.
+   * 주요국 항모·키로프급 기함 — 모항 기준 시드가 기본값이고, D1 오버라이드 표에서
+   * 3요소(HTTPS 출처 URL · asOf · 좌표)와 출처 등급(tier1~3)을 통과한 행만 덮어쓴다.
+   * D1 미연결·실패 시 조용히 정적 시드로 폴백한다(loadMergedForeignCarriers 내부에서 처리).
+   * 좌표는 실시간 추적이 아니라 공개 발표·모항 기준이며, 각 항목의 `asOf`와 출처 URL을 그대로 내려 준다.
    */
+  let foreignCarriers = FOREIGN_CARRIERS_SEED;
+  try {
+    const merged = await loadMergedForeignCarriers();
+    foreignCarriers = merged.carriers;
+  } catch {
+    foreignCarriers = FOREIGN_CARRIERS_SEED;
+  }
   carriers = [
     ...carriers,
-    ...FOREIGN_CARRIERS_SEED.map((carrier) => {
+    ...foreignCarriers.map((carrier) => {
       const foreign = carrier.foreign;
       return {
         id: carrier.id,

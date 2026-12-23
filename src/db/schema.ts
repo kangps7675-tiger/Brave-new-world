@@ -769,6 +769,31 @@ export const usCarrierSnapshots = sqliteTable("us_carrier_snapshots", {
 });
 
 /**
+ * 외국 항모·러시아 키로프급 기함 공개 위치 D1 오버라이드 (`drizzle/0069`).
+ * `foreignCarriers.ts` 시드가 기본값이고, 3요소(HTTPS 출처 URL · 유효 as_of · 유효 좌표)와
+ * 출처 등급(tier1~3, unverified 제외)을 통과한 행만 읽을 때 시드에 병합된다.
+ */
+export const navalPositionOverrides = sqliteTable("naval_position_overrides", {
+  /** `FOREIGN_CARRIERS_SEED`의 id (예: cn-cv-16, ru-080, gb-r08) */
+  shipId: text("ship_id").primaryKey(),
+  status: text("status").notNull(),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+  locationKo: text("location_ko").notNull().default(""),
+  locationEn: text("location_en").notNull().default(""),
+  statusLabelKo: text("status_label_ko").notNull().default(""),
+  statusLabelEn: text("status_label_en").notNull().default(""),
+  noteKo: text("note_ko").notNull().default(""),
+  asOf: text("as_of").notNull(),
+  evidenceUrl: text("evidence_url").notNull(),
+  sourceTier: text("source_tier").notNull(),
+  updatedBy: text("updated_by").notNull().default(""),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+});
+
+/**
  * NAVAREA in-force 경고 (JHOD / NGA TXT → cron 스냅샷 교체).
  * id = `{region}-{yy}-{num}` (예: XI-26-0330, IV-26-0695).
  */
@@ -1301,6 +1326,7 @@ export type ShipMovementObservationRow = typeof shipMovementObservations.$inferS
 export type NewShipMovementObservationRow = typeof shipMovementObservations.$inferInsert;
 export type DeepstateOccupiedSnapshotRow = typeof deepstateOccupiedSnapshots.$inferSelect;
 export type UsCarrierSnapshotRow = typeof usCarrierSnapshots.$inferSelect;
+export type NavalPositionOverrideDbRow = typeof navalPositionOverrides.$inferSelect;
 export type MilitaryExerciseRow = typeof militaryExercises.$inferSelect;
 export type NewMilitaryExerciseRow = typeof militaryExercises.$inferInsert;
 export type StraitEventHistoryRow = typeof straitEventHistory.$inferSelect;
