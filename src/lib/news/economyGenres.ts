@@ -230,7 +230,10 @@ const FLUFF_RE =
  */
 const TOBACCO_RE = /\b(?:tobacco|cigarettes?|altria|philip morris|british american tobacco|imperial brands|japan tobacco|vap(?:e|es|ing))\b|담배/i;
 const LISTICLE_FLUFF_RE =
-  /\bhome energy rebates?\b|\benergy (?:efficiency )?rebates?\b[^.]{0,40}\b(?:homeowners?|households?|residents)\b|\b\d+\s+(?:ceos|executives|founders|business leaders)\b|\bhow (?:top )?(?:ceos|executives|founders) (?:are )?us(?:e|ing)\b|\bnet worth\b|\bconstruction sites?\b[^.]{0,60}\b(?:safety|accidents?|electrocut\w*)\b|\b(?:safety|accidents?|electrocut\w*)\b[^.]{0,40}\bconstruction sites?\b|\b(?:bad|good|great|terrible|worrying) news for\b[^.]{0,40}\b(?:investors?|shareholders?|stock)\b|\bmarket talk\b|\broundup:\s/i;
+  /\bhome energy rebates?\b|\benergy (?:efficiency )?rebates?\b[^.]{0,40}\b(?:homeowners?|households?|residents)\b|\b\d+\s+(?:c\.?e\.?o\.?s|executives|founders|business leaders)\b|\bresults:? date,? time\b|\bdividend news\b|\bresults (?:date|preview)\b|\bhow (?:top )?(?:ceos|executives|founders) (?:are )?us(?:e|ing)\b|\bnet worth\b|\bconstruction sites?\b[^.]{0,60}\b(?:safety|accidents?|electrocut\w*)\b|\b(?:safety|accidents?|electrocut\w*)\b[^.]{0,40}\bconstruction sites?\b|\b(?:bad|good|great|terrible|worrying) news for\b[^.]{0,40}\b(?:investors?|shareholders?|stock)\b|\bmarket talk\b|\broundup:\s/i;
+const SMALL_EARNINGS_RE =
+  /\b(?:quarterly|q[1-4]|first[- ]half|first (?:three|nine) (?:quarters|months)|full[- ]year|annual) (?:results|earnings|profits?|revenue|sales|net)\b|\bfirst (?:three|nine) (?:quarters|months)\b|\b(?:net|operating) (?:profit|income|loss)\b|영업이익|순이익|매출액|분기\s?실적/i;
+const SECTOR_GENRES = ["energy", "shipping", "chips", "tech", "auto", "infra"] as const;
 const BOOZE_RE = /\bbooze\b|\b(?:drinks|spirits|liquor|beer|wine) (?:makers?|groups?|companies)\b/i;
 const TRADE_POLICY_RE = /\b(?:tariffs?|sanctions?|anti-?dumping|export (?:ban|controls?)|duties|retaliat\w*|trade war)\b|관세|제재|보복/i;
 
@@ -240,6 +243,8 @@ export function isEconomySoftNoise(text: string): boolean {
   if (BOOZE_RE.test(text) && !TRADE_POLICY_RE.test(text)) return true;
   if (FLUFF_RE.test(text) || CLUB_RE.test(text)) return true;
   if (LISTICLE_FLUFF_RE.test(text)) return true;
+  // 대형 기업이 아니고 8개 섹터 낱말도 없는 회사 실적 — 대만 내수 전선회사, 네슬레 실적 일정(21차 점검)
+  if (SMALL_EARNINGS_RE.test(text) && !isMajorCompanyNews(text) && !SECTOR_GENRES.some((g) => ECON_GENRE_CONTENT_RE[g].test(text))) return true;
   if (TOBACCO_RE.test(text) && !TRADE_POLICY_RE.test(text)) return true;
   if (PHARMA_RE.test(text) && !PHARMA_MARKET_RE.test(text)) return true;
   if (LOCAL_PRODUCE_PRICE_RE.test(text)) return true;

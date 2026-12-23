@@ -265,13 +265,13 @@ const EARNINGS_RE =
   /\b(?:quarterly|q[1-4]|first-half|full-year|annual) (?:results|earnings|profits?|revenue|sales)\b|\b(?:net|operating) (?:profit|income|loss)\b|영업이익|순이익|매출액|당기순|실적\s?(?:발표|공시|개선|부진|호조)|사상\s?최대\s?실적/i;
 /** 히브리어 교통사고·의심 차량 — 「תאונת דרכים」「נדרס」「רכב חשוד בכביש 1」 */
 const HEBREW_LOCAL_ROAD_RE =
-  /תאונ(?:ת|ות) דרכים|תאונה ב|בתאונ(?:ה|ת)|נדרס(?:ה|ו)?|נפגע(?:ה)? מרכב|פעוט(?:ה)? נפגע|תינוק(?:ת)? נפגע|רכב חשוד|חפץ חשוד/;
-const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה|ירי/;
-const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
+  /תאונ(?:ת|ות) (?:דרכים|עבודה)|תאונה ב|בתאונ(?:ה|ת)|מפגיעת רכב|קריסת (?:מוט )?מנוף|באתר בנייה|נפל מגובה|נדרס(?:ה|ו)?|נפגע(?:ה)? מרכב|פעוט(?:ה)? נפגע|תינוק(?:ת)? נפגע|רכב חשוד|חפץ חשוד/;
+const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה(?! ראש)|(?:^|\s)ירי(?:\s|$)/;
+const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל(?!ת ראש)|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
 const FESTIVITY_GUIDE_RE =
   /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
 const DISEASE_EXPLAINER_RE =
-  /\b(?:mers|sars|nipah|h5n1|bird flu|mpox|measles|dengue|ebola|cholera|covid(?:-19)?)\b[^.]{0,80}\b(?:what is|symptoms|explained|explainer|how (?:it )?spreads|causes|everything you need to know|all you need to know)\b|^\s*(?:what is|explained:?)\s[^.]{0,40}\b(?:mers|sars|nipah|h5n1|mpox)\b|(?:메르스|사스|니파|조류독감)[^.]{0,40}(?:란|증상|해설|무엇)/i;
+  /\b(?:mers|sars|nipah|h5n1|bird flu|mpox|measles|dengue|ebola|cholera|covid(?:-19)?)\b[^.]{0,80}\b(?:what is|symptoms|explained|explainer|how (?:it )?spreads|causes|everything you need to know|all you need to know|how one)\b|\bcamel covid\b|\bmers patients?\b|^\s*(?:what is|explained:?)\s[^.]{0,40}\b(?:mers|sars|nipah|h5n1|mpox)\b|(?:메르스|사스|니파|조류독감)[^.]{0,40}(?:란|증상|해설|무엇)/i;
 
 /** 중앙은행·규제기관의 제도 안내문 — 약한 갈래(러시아 중앙은행 「Условия предоставления кредитов…」) */
 const NOTICE_TITLE_RE =
