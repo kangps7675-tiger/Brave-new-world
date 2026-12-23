@@ -1,4 +1,6 @@
 /**
+ * 엠블럼(public/brand/emblem-symbol.svg, `npx tsx scripts/render-emblem-svg.tsx`로 굽는다)을
+ * 어두운 바탕 위에 올린 PWA·파비콘 PNG.
  * Static PWA/favicon PNGs — avoids next/og ImageResponse prerender
  * failing on Windows OneDrive paths (Invalid URL in @vercel/og).
  *
@@ -11,34 +13,28 @@ const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
 
+/** 엠블럼은 바깥 고리까지 한 변의 78%로 둔다. 마스크 아이콘(원형 자르기) 안전 영역 안이다. */
+const EMBLEM_SCALE = 0.78;
+
 async function make(size, out) {
-  const r = Math.round(size * 0.625);
-  const blur = Math.max(2, Math.round(size / 40));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+  const root = path.join(__dirname, "..");
+  const emblemSvg = fs.readFileSync(path.join(root, "public", "brand", "emblem-symbol.svg"));
+  const emblemSize = Math.round(size * EMBLEM_SCALE);
+  const emblem = await sharp(emblemSvg, { density: 384 }).resize(emblemSize, emblemSize).png().toBuffer();
+  const bg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#02040a"/>
-      <stop offset="55%" stop-color="#0a1830"/>
-      <stop offset="100%" stop-color="#061018"/>
+      <stop offset="0%" stop-color="#05080f"/>
+      <stop offset="100%" stop-color="#0a1220"/>
     </linearGradient>
-    <radialGradient id="globe" cx="35%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#45f3ff"/>
-      <stop offset="28%" stop-color="#0ea5e9"/>
-      <stop offset="62%" stop-color="#0c4a6e"/>
-      <stop offset="100%" stop-color="#02040a"/>
-    </radialGradient>
-    <filter id="glow">
-      <feGaussianBlur stdDeviation="${blur}" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
   </defs>
   <rect width="${size}" height="${size}" fill="url(#bg)"/>
-  <circle cx="${size / 2}" cy="${size / 2}" r="${r / 2}" fill="url(#globe)" filter="url(#glow)"/>
 </svg>`;
-  await sharp(Buffer.from(svg)).png().toFile(out);
+  const offset = Math.round((size - emblemSize) / 2);
+  await sharp(Buffer.from(bg))
+    .composite([{ input: emblem, left: offset, top: offset }])
+    .png()
+    .toFile(out);
   console.log("[generate-app-icons]", out, `${size}x${size}`);
 }
 
