@@ -187,6 +187,9 @@ function flattenItems(
   });
 }
 
+/** 스냅샷 upsert 조건 — 들어오는 사본이 같거나 더 늦게 긁은 것일 때만 갈아 끼운다 */
+export const SNAPSHOT_NEWER_ONLY = sql`excluded.fetched_at >= ${newsStreamSnapshots.fetchedAt}`;
+
 /** RSS 빌드 결과를 D1에 write-through (스냅샷 + 티어 아이템). */
 export async function writeNewsStreamToD1(options: {
   cacheKey: string;
@@ -239,7 +242,7 @@ export async function writeNewsStreamToD1(options: {
         },
         // 더 늦게 긁은 사본을 앞서 긁은 사본이 덮지 않는다 — 뒤 번역 보정은 옛 사본을 옮겨 다시 쓰는데,
         // 그 사이 새 빌드가 먼저 써 두었으면 새 사본이 옛것으로 돌아갔다(2026-12-23 10차 점검 의심)
-        setWhere: sql`excluded.fetched_at >= ${newsStreamSnapshots.fetchedAt}`,
+        setWhere: SNAPSHOT_NEWER_ONLY,
       });
 
     step = "items";
