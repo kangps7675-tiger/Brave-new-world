@@ -52,7 +52,8 @@ export type DomesticNoiseKind =
   | "review"
   | "local-tax"
   | "data-center"
-  | "environment";
+  | "environment"
+  | "lifestyle";
 
 /**
  * 작전·전략 표지 — 이것이 하나라도 있으면 어떤 갈래로도 국내 소음이라 하지 않는다.
@@ -138,9 +139,9 @@ const HEALTH_SHAPE_RE =
 
 /** 제품 출시 — 동작(공개·출시)에 제품·전시회·기념판이 붙어야 한다 */
 const PRODUCT_VERB_RE =
-  /\b(?:unveils?|unveiled|debuts?|debuted|introduces?|launch(?:es|ed)?|rolls? out|releases?|showcases?)\b|출시|공개|론칭|선봬|내놔/i;
+  /\b(?:unveils?|unveiled|debuts?|debuted|introduces?|launch(?:es|ed)?|rolls? out|releases?|showcases?|exports?|to export)\b|출시|공개|론칭|선봬|내놔|수출/i;
 const PRODUCT_NOUN_RE =
-  /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차|기념판|출시작/i;
+  /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera|humanoids?|robots?|wines?|whisk(?:e)?y|sake|liquor|spirits|beer)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차|기념판|출시작/i;
 const PRODUCT_EVENT_RE =
   /\b(?:bauma|auto ?show|motor show|autosalon|\bces\b|\bmwc\b|\bifa\b|expo|trade fair)\b|\b\d{1,3}(?:st|nd|rd|th)\s+anniversary\b|\banniversary edition\b|\blimited edition\b|모터쇼|박람회|바우마|오토살롱/i;
 
@@ -187,6 +188,21 @@ const ENVIRONMENT_RE =
   /\b(?:air pollution|pollution|air quality|\baqi\b|smog|pm\s?2\.5|particulate matter|stubble burning|emissions? (?:burden|levels?|targets?))\b|대기오염|미세먼지|초미세먼지/i;
 const ENVIRONMENT_WAR_RE =
   /\b(?:military|army|navy|war|wars|attack\w*|strikes?|struck|shelling|missiles?|drones?|tankers?|oil spill|killed)\b|공격|피격|전쟁|군사/i;
+
+/**
+ * 생활·연예 — 연말 쇼핑 사기 주의보, 배우·가수 부고, 브랜드 광고 영상, 「올해의 한자」(2026-12-23 재점검).
+ * 「CIA 국장 사망」처럼 직함만 겹치는 글은 배우·가수 낱말이 없어 걸리지 않는다.
+ * 쇼핑 낱말은 좁아서 강한 갈래로 둔다. 쇼핑 사기 기사는 요약에 「cyber security experts」가 붙어 약한 갈래로는 안 잡혔다.
+ */
+const SHOPPING_RE =
+  /\b(?:shoppers?|christmas (?:gifts?|shopping|presents?)|holiday (?:shopping|sales|deals)|festive (?:scams?|shopping|sales)|black friday|gift (?:cards?|guide))\b|연말\s?쇼핑|선물\s?사기/i;
+
+/** 생활·연예의 나머지 꼴 — 약한 갈래 */
+const LIFESTYLE_RES: RegExp[] = [
+  /\b(?:actor|actress|filmmaker|film director|singer|rapper|oscar[- ]winning|grammy[- ]winning|hollywood (?:star|legend|icon))\b[^.]{0,80}\b(?:dies|died|dead at|passed away|death)\b|(?:배우|가수|영화감독|오스카)[^.]{0,40}(?:세상을\s?떠났|별세|숨져|사망)/i,
+  /\bbrand (?:campaign|film|ambassador)s?\b|\bcampaign film\b|\bad campaign\b|브랜드\s?캠페인/i,
+  /\b(?:characters?|words?)\b[^.]{0,30}\b(?:of|for) (?:the )?year\b|올해의\s?(?:단어|한자|사자성어)/i,
+];
 
 /** 재판·범죄 — 개인이 법정에 선 꼴. 국가 간 소송(강제징용 배상 등)은 여기서 걸러지지 않는다 */
 const COURT_PERSON_RE =
@@ -249,6 +265,7 @@ function strongKind(text: string): DomesticNoiseKind | null {
   if (MUNICIPAL_RE.test(text) && MUNICIPAL_ACTION_RE.test(text)) return "municipal";
   if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
   if (ENVIRONMENT_RE.test(text) && !ENVIRONMENT_WAR_RE.test(text)) return "environment";
+  if (SHOPPING_RE.test(text)) return "lifestyle";
   return null;
 }
 
@@ -265,6 +282,7 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (LOCAL_TAX_RE.test(text) && LOCAL_TAX_PLACE_RE.test(text)) return "local-tax";
   // 국가·국부펀드·외국 자본이 데이터센터에 돈을 넣는 기사는 「전략 투자 속보」라 남긴다(strategicInvestment.ts)
   if (DATA_CENTER_RE.test(text) && !isStrategicInvestmentNews(text)) return "data-center";
+  if (LIFESTYLE_RES.some((re) => re.test(text))) return "lifestyle";
   return null;
 }
 
@@ -299,8 +317,8 @@ export function isDomesticNonSecurityNoise(
   const kind = classifyDomesticNonSecurityNoise(text, category);
   if (kind === null) return false;
   // 데이터센터 건설·기업 투자는 지정학 기사가 아니지만 경제 칸(「인프라·광물」·「AI·빅테크」)에서는 다루는 주제다.
-  // 경제 피드 글은 이 갈래로 빼지 않는다(2026-12-23 필성 지적).
-  if (kind === "data-center" && topic === "economy") return false;
+  // 경제 피드 글은 이 갈래로 빼지 않는다(2026-12-23 필성 지적). 연말 쇼핑·소비도 경제 칸에서는 소비 지표다.
+  if ((kind === "data-center" || kind === "lifestyle") && topic === "economy") return false;
   return true;
 }
 

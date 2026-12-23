@@ -127,3 +127,42 @@ describe("데이터센터 기업 투자는 경제 칸에 남긴다 (2026-12-23 �
     expect(isOffTopicNewsItem({ title: "Pollution knows no borders: T bears South India’s highest cross-border burden", feedTopic: "economy" })).toBe(true);
   });
 });
+
+describe("재점검에서 본 생활·연예·광고 기사 (2026-12-23)", () => {
+  const off = (title: string, extra: Record<string, string> = {}) =>
+    isOffTopicNewsItem({ title, feedTopic: "defense", ...extra });
+
+  it("연말 쇼핑 사기 주의보는 요약에 security가 있어도 뺀다", () => {
+    expect(
+      off("UAE shoppers warned about festive scams targeting late rush to buy Christmas gifts", {
+        summary:
+          "A request to pay Dh5 to have a Christmas present redelivered could lead to criminals gaining access to your bank details, cyber security experts have warned.",
+      }),
+    ).toBe(true);
+  });
+
+  it("배우 부고는 번역 제목으로도 뺀다", () => {
+    expect(
+      off("השחקן והבמאי זוכה האוסקר קלינט איסטווד הלך לעולמו בגיל 96", {
+        titleKo: "오스카상을 수상한 배우이자 감독인 클린트 이스트우드가 96세의 나이로 세상을 떠났습니다.",
+      }),
+    ).toBe(true);
+  });
+
+  it("브랜드 광고 영상, 올해의 한자, 와인 수출, 휴머노이드 공개를 뺀다", () => {
+    expect(off('China Moutai Unveils Global Brand Campaign Film "The Art of Nature"')).toBe(true);
+    expect(off("China unveils domestic, int'l characters, words for year 2026")).toBe(true);
+    expect(off("Japan's Mercian to export affordable domestically-produced wine to Taiwan")).toBe(true);
+    expect(off("South Korea's KNR System Unveils Full-Body 'Super Humanoid' Robot That Lifts 600kg")).toBe(true);
+  });
+
+  it("국장·장관 사망이나 무기 수출은 남긴다", () => {
+    expect(off("Former CIA director dies at 81")).toBe(false);
+    expect(off("North Korea to export ballistic missiles to Russia, officials say")).toBe(false);
+    expect(off("Ukraine unveils combat robots for front-line logistics")).toBe(false);
+  });
+
+  it("경제 피드의 연말 소비 기사는 남긴다", () => {
+    expect(isOffTopicNewsItem({ title: "US holiday shopping season sales rise 4%", feedTopic: "economy" })).toBe(false);
+  });
+});
