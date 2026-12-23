@@ -2992,6 +2992,16 @@ export function feedsForPackages(packages: ViewPackageId[]): NewsFeedDef[] {
   return dedupeFeedsByUrl(merged);
 }
 
+/**
+ * 이 묶음이 기본 판과 같은 뉴스 빌드인가 — 경제 피드(지경학·해운)를 부르지 않으면 `feedsForPackages`가
+ * 기본 판과 같은 피드를 돌리고 경제 전용 모드도 아니다. 같은 빌드를 키만 달리해 따로 돌리면 크론·서버가
+ * 같은 일을 여러 번 하고, 분쟁 감시 판은 저장본이 비어 「모으는 중」만 나갔다(2026-12-23 진단).
+ */
+export function usesDefaultNewsBuild(packages: ViewPackageId[] | undefined): boolean {
+  if (!packages?.length) return true;
+  return !packages.includes("geo-trader") && !packages.includes("maritime");
+}
+
 export function isEconomyNewsMode(packages: ViewPackageId[]): boolean {
   const ids = packages.filter((id) => id !== "custom");
   return ids.length > 0 && ids.every((id) => id === "geo-trader");

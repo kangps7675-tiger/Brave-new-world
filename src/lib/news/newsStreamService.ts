@@ -14,6 +14,7 @@ import {
 } from "@/lib/news/d1NewsSnapshots";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamPayload, NewsTheater } from "@/lib/news/types";
+import { usesDefaultNewsBuild } from "@/lib/news/feedCatalog";
 import type { ViewPackageId } from "@/lib/viewPackages";
 import { keepAliveAfterResponse } from "@/lib/server/afterResponse";
 import { recordNewsVerdicts } from "@/lib/verdictAccuracyStore";
@@ -75,8 +76,14 @@ export function parseLangParam(raw: string | null): LabelLanguage {
   return raw === "en" ? "en" : "ko";
 }
 
+/** 기본 판과 같은 빌드를 내는 묶음(분쟁 감시·전선 등)은 패키지 없음으로 접는다 — 한 사본을 함께 쓴다 */
+export function canonicalNewsPackages(packages?: ViewPackageId[]): ViewPackageId[] | undefined {
+  return usesDefaultNewsBuild(packages) ? undefined : packages;
+}
+
 export function newsCacheKey(packages?: ViewPackageId[], lang: LabelLanguage = "ko"): string {
-  const pkg = packages?.length ? packages.join(",") : "default";
+  const canonical = canonicalNewsPackages(packages);
+  const pkg = canonical?.length ? canonical.join(",") : "default";
   return `${pkg}:${lang}`;
 }
 
@@ -201,6 +208,7 @@ export function buildAndCacheNewsStream(options: {
   packages?: ViewPackageId[];
   lang: LabelLanguage;
 }): Promise<NewsStreamPayload> {
+  options = { ...options, packages: canonicalNewsPackages(options.packages) };
   const key = newsCacheKey(options.packages, options.lang);
   const running = inFlightBuilds.get(key);
   if (running && Date.now() - running.startedAt < NEWS_BUILD_STALE_MS) return running.task;
@@ -325,6 +333,7 @@ export async function resolveNewsStream(options: {
   /** D1 읽기에 쓸 수 있는 시간(ms). 첫 응답 예산과 따로 센다. */
   d1BudgetMs?: number;
 }): Promise<ResolveNewsStreamResult> {
+  options = { ...options, packages: canonicalNewsPackages(options.packages) };
   const startedAt = Date.now();
   const budgetMs = options.preferLive
     ? 0

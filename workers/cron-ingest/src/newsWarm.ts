@@ -2,13 +2,10 @@
 export const NEWS_WARM_JOBS: ReadonlyArray<{ packages: string; lang: "ko" | "en" }> = [
   { packages: "default", lang: "ko" },
   { packages: "default", lang: "en" },
-  { packages: "conflict-watch", lang: "ko" },
   { packages: "geo-trader", lang: "ko" },
-  { packages: "frontline-live", lang: "ko" },
-  { packages: "conflict-watch", lang: "en" },
   { packages: "geo-trader", lang: "en" },
-  { packages: "frontline-live", lang: "en" },
 ];
+// 분쟁 감시·전선 판은 앱이 기본 판 사본으로 접는다(2026-12-23) — 따로 데우지 않는다
 
 /** 판마다 쪼갠 데우기 주소. 주소에 이미 packages·lang이 있으면 그대로 한 번만 부른다 */
 export function newsWarmUrls(raw: string | undefined): string[] {
