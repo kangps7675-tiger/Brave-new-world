@@ -148,7 +148,7 @@ describe("번역 비용 방어선", () => {
   it("하루 상한에 막힌 번역은 집계에 따로 남는다", async () => {
     const env = { TRANSLATE_DAILY_CHAR_BUDGET: "0", DEEPL_API_KEY: "k:fx" };
     const fetchImpl = vi.fn();
-    const out = await translateWithGuard({ text: "Oil slides after Trump rules out Iran strike", target: "ko", env, fetchImpl: fetchImpl as unknown as typeof fetch });
+    const out = await translateWithGuard({ text: "Oil slides after Trump rules out Iran strike", target: "ko", userAgent: "test", env, fetchImpl: fetchImpl as unknown as typeof fetch });
     expect(out).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
     const stats = translateGuardStats(env);
