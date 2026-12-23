@@ -167,9 +167,11 @@ export function isPodcastItem(item: Pick<NewsStreamItem, "title" | "link">): boo
  * 하루치 소식을 모은 페이지는 한 사건의 속보가 아니다. Kyiv Post 「Ukraine War News Today」(주소 `/thread/`,
  * 요약 「This page compiles the top headlines」)가 A등급 Flash로 떴다(2026-12-23 점검).
  * 제목에 사건이 들어간 생중계(«Iran live updates: 3 Iranians killed …»)는 여기 걸리지 않는다.
+ * 연구소의 날짜 붙은 정기 보고서(«Iran Update, December 22, 2026», «Ethiopia War Security Review, …»)도
+ * 하루치 모음이다. ISW 이란 보고서가 A등급 대표로 떴다(2026-12-23 재점검). 제목이 날짜로 끝나는 것만 거른다.
  */
 const ROUNDUP_TITLE =
-  /\b(?:news today|news (?:digest|roundup|round-up|wrap|in brief)|(?:daily|morning|evening|weekly|weekend|week'?s) (?:briefing|digest|roundup|round-up|wrap(?:-up)?|update|recap)|what (?:happened|you missed) (?:today|overnight|this week)|in case you missed it|week in review|top (?:stories|headlines)(?: of| today| this)|list of key events)\b|^\s*[^:]{0,60}\bday\s+[\d,]{2,6}\s*$/i;
+  /\b(?:news today|news (?:digest|roundup|round-up|wrap|in brief)|(?:daily|morning|evening|weekly|weekend|week'?s) (?:briefing|digest|roundup|round-up|wrap(?:-up)?|update|recap)|what (?:happened|you missed) (?:today|overnight|this week)|in case you missed it|week in review|top (?:stories|headlines)(?: of| today| this)|list of key events)\b|^\s*[^:]{0,60}\bday\s+[\d,]{2,6}\s*$|^\s*[^:]{0,60}\b(?:update|review|assessment|brief(?:ing)?|sitrep|situation report|campaign assessment)\s*[,:\u2013\u2014-]\s*(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:\s*,\s*(?:19|20)\d{2})?\s*$/i;
 const ROUNDUP_SUMMARY =
   /\b(?:this page (?:compiles|collects|brings together)|compiles the top headlines|round-?up of (?:the )?(?:day|week|latest)|our daily (?:briefing|digest|newsletter)|here are the (?:key|main) events)\b/i;
 

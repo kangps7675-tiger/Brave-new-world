@@ -22,7 +22,15 @@ const GROUPING_STOPWORDS = new Set([
   "latest", "report", "reports", "reported", "video", "photo", "photos", "what", "when", "where", "which",
   "russia", "russian", "ukraine", "ukrainian", "israel", "israeli", "iran", "iranian", "china", "chinese",
   "attack", "attacks", "strike", "strikes", "killed", "dead", "wounded", "injured", "hits", "hit",
+  // 날짜 낱말 — 연구소 일일 보고서는 제목이 «X Update, December 22, 2026»꼴이라 날짜만 겹쳐도
+  // 서로 다른 지역 보고서가 한 사건이 됐다(2026-12-23: ISW 이란 보고서와 Critical Threats 에티오피아 보고서)
+  "january", "february", "march", "april", "june", "july", "august", "september", "october", "november",
+  "december", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "today",
+  "yesterday", "tonight", "week", "weekly", "daily",
 ]);
+
+/** 연도(1900~2099)도 날짜 낱말로 본다 */
+const YEAR_TOKEN = /^(?:19|20)\d{2}$/;
 
 /** 같은 사건으로 묶는 시간 폭 — 시작값 */
 export const SAME_EVENT_WINDOW_MS = 6 * 60 * 60_000;
@@ -36,7 +44,7 @@ function eventTokens(title: string): Set<string> {
     if (!raw) continue;
     // 영문·숫자 낱말은 4자 이상, 한글·히브리어 같은 다른 문자는 2자 이상을 낱말로 센다
     const latin = /^[a-z0-9]+$/.test(raw);
-    if (latin ? raw.length <= 3 || GROUPING_STOPWORDS.has(raw) : raw.length < 2) continue;
+    if (latin ? raw.length <= 3 || GROUPING_STOPWORDS.has(raw) || YEAR_TOKEN.test(raw) : raw.length < 2) continue;
     // 복수형 s를 떼어 «apartment»와 «apartments»를 같은 낱말로 본다
     out.add(latin && raw.length > 4 && raw.endsWith("s") ? raw.slice(0, -1) : raw);
   }

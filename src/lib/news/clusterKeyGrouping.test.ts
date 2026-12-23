@@ -72,4 +72,12 @@ describe("한글·히브리어 제목은 서로 다른 사건을 한 묶음으�
     ]);
     expect(keys[1]).not.toBe(keys[0]);
   });
+
+  it("날짜만 겹치는 연구소 일일 보고서 둘은 묶지 않는다", () => {
+    const keys = groupSameEventKeys([
+      { title: "Iran Update, December 22, 2026", pubDate: T0 },
+      { title: "Ethiopia War Security Review, December 22, 2026", pubDate: T1 },
+    ]);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
 });

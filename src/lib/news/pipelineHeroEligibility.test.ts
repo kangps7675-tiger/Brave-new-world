@@ -115,6 +115,30 @@ describe("하루치 모음·전망·기획은 속보 후보가 아니다", () =>
     ).toBe(false);
   });
 
+  it("연구소의 날짜 붙은 정기 보고서는 하루치 모음이다", () => {
+    for (const title of [
+      "Iran Update, December 22, 2026",
+      "Ethiopia War Security Review, December 22, 2026",
+      "Russian Offensive Campaign Assessment, December 22, 2026",
+      "China-Taiwan Weekly Update, Dec. 19",
+    ]) {
+      expect(isHeroEligible(item({ title, source: "Institute for the Study of War", trustTier: 2 }))).toBe(false);
+    }
+  });
+
+  it("사건이 제목에 든 업데이트는 그대로 후보다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "War update: 88 clashes along front line, 35 Russian troops killed in Pokrovsk sector",
+          link: "https://www.ukrinform.net/rubric-ato/4198042-war-update.html",
+          source: "Ukrinform",
+          theater: "russia-ukraine",
+        }),
+      ),
+    ).toBe(true);
+  });
+
   it("연합뉴스 「[2027전망]」은 전망 기사라 뺀다", () => {
     expect(
       isHeroEligible(
