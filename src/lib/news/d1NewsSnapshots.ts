@@ -24,6 +24,27 @@ export type D1NewsSnapshot = {
   stale: boolean;
 };
 
+/**
+ * 마지막 D1 읽기·쓰기 결과 — 운영에서 「모으는 중」이 왜 나가는지 가르는 진단값(2026-12-23).
+ * 읽기·쓰기 모두 오류를 삼키고 null·false만 돌려줘서, 사본이 없는지·오래됐는지·쓰기가 실패하는지 알 길이 없었다.
+ * 인스턴스(아이솔레이트)마다 따로 남는다. 오류 문구는 앞 160자만 둔다.
+ */
+export type NewsD1Diagnostics = {
+  lastRead?: { cacheKey: string; at: string; result: string };
+  lastWrite?: { cacheKey: string; at: string; result: string; bytes: number };
+};
+
+const diagnostics: NewsD1Diagnostics = {};
+
+export function newsD1Diagnostics(): NewsD1Diagnostics {
+  return { ...diagnostics };
+}
+
+function errorText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  return raw.replace(/\s+/g, " ").slice(0, 160);
+}
+
 function isFresh(fetchedAt: string, maxAgeMs: number): boolean {
   const ts = Date.parse(fetchedAt);
   if (!Number.isFinite(ts)) return false;
@@ -50,6 +71,9 @@ export async function readNewsStreamFromD1(
   maxAgeMs = NEWS_D1_TTL_MS,
   staleMaxAgeMs = NEWS_D1_STALE_TTL_MS,
 ): Promise<D1NewsSnapshot | null> {
+  const note = (result: string) => {
+    diagnostics.lastRead = { cacheKey, at: new Date().toISOString(), result };
+  };
   try {
     const db = await getDb();
     const rows = await db
@@ -58,10 +82,20 @@ export async function readNewsStreamFromD1(
       .where(eq(newsStreamSnapshots.cacheKey, cacheKey))
       .limit(1);
     const row = rows[0];
-    if (!row?.payloadJson) return null;
-    if (!isFresh(row.fetchedAt, staleMaxAgeMs)) return null;
+    if (!row?.payloadJson) {
+      note("no_row");
+      return null;
+    }
+    if (!isFresh(row.fetchedAt, staleMaxAgeMs)) {
+      note(`too_old:${row.fetchedAt}`);
+      return null;
+    }
     const payload = parsePayload(row.payloadJson);
-    if (!payload) return null;
+    if (!payload) {
+      note("parse_failed");
+      return null;
+    }
+    note(`hit:${row.fetchedAt}`);
     return {
       source: "d1",
       cacheKey,
@@ -69,7 +103,8 @@ export async function readNewsStreamFromD1(
       ageMs: Math.max(0, Date.now() - Date.parse(row.fetchedAt)),
       stale: !isFresh(row.fetchedAt, maxAgeMs),
     };
-  } catch {
+  } catch (error) {
+    note(`error:${errorText(error)}`);
     return null;
   }
 }
@@ -118,6 +153,12 @@ export async function writeNewsStreamToD1(options: {
   lang: string;
   payload: NewsStreamPayload;
 }): Promise<boolean> {
+  const json = JSON.stringify(options.payload);
+  const bytes = new TextEncoder().encode(json).length;
+  const note = (result: string) => {
+    diagnostics.lastWrite = { cacheKey: options.cacheKey, at: new Date().toISOString(), result, bytes };
+  };
+  let step = "snapshot";
   try {
     const db = await getDb();
     const ingestedAt = new Date().toISOString();
@@ -129,7 +170,7 @@ export async function writeNewsStreamToD1(options: {
         cacheKey,
         packages: packages ?? null,
         lang,
-        payloadJson: JSON.stringify(payload),
+        payloadJson: json,
         itemCount: payload.stats?.total ?? payload.verified.length + payload.stateMedia.length,
         tier1Count: payload.stats?.tier1 ?? 0,
         tier2Count: payload.stats?.tier2 ?? 0,
@@ -142,7 +183,7 @@ export async function writeNewsStreamToD1(options: {
         set: {
           packages: packages ?? null,
           lang,
-          payloadJson: JSON.stringify(payload),
+          payloadJson: json,
           itemCount: payload.stats?.total ?? payload.verified.length + payload.stateMedia.length,
           tier1Count: payload.stats?.tier1 ?? 0,
           tier2Count: payload.stats?.tier2 ?? 0,
@@ -152,6 +193,7 @@ export async function writeNewsStreamToD1(options: {
         },
       });
 
+    step = "items";
     await db.delete(newsStreamItems).where(eq(newsStreamItems.cacheKey, cacheKey));
 
     const items = flattenItems(cacheKey, payload, ingestedAt);
@@ -159,8 +201,10 @@ export async function writeNewsStreamToD1(options: {
     for (let i = 0; i < items.length; i += chunk) {
       await db.insert(newsStreamItems).values(items.slice(i, i + chunk));
     }
+    note("ok");
     return true;
-  } catch {
+  } catch (error) {
+    note(`error@${step}:${errorText(error)}`);
     return false;
   }
 }

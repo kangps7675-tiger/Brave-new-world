@@ -1,6 +1,7 @@
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NextResponse } from "next/server";
 import { CDN_CACHE, cdnOnlyCacheHeaders } from "@/lib/httpCacheHeaders";
+import { newsD1Diagnostics } from "@/lib/news/d1NewsSnapshots";
 import {
   emptyNewsPayload,
   parseLangParam,
@@ -42,7 +43,10 @@ export async function GET(req: Request) {
     // D1 사본을 읽은 결과·시간 — 「모으는 중」이 왜 나갔는지 운영에서 가를 수 있게
     if (d1) headers["X-News-D1"] = `${d1.outcome};${d1.ms}ms`;
 
-    return NextResponse.json(payload, { headers });
+    // 「모으는 중」 응답에만 D1 진단값을 싣는다 — 빈 화면이 사본 없음·오래됨·읽기 오류·쓰기 실패 중 무엇인지
+    // 브라우저로도 볼 수 있게(응답 머리는 운영 점검 도구로 못 읽는 경우가 있다). 기사 내용은 들어가지 않는다.
+    const body = payload.pending ? { ...payload, diag: { d1, ...newsD1Diagnostics() } } : payload;
+    return NextResponse.json(body, { headers });
   } catch (error) {
     const message = publicErrorMessage(error, "뉴스 스트림 로드 실패");
     return NextResponse.json(emptyNewsPayload(message), {
