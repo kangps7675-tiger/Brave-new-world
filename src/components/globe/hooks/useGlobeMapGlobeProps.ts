@@ -68,6 +68,7 @@ import {
 } from "@/lib/countryColors";
 import { mineralDepositFill, mineralDepositStroke } from "@/lib/resourceDepositStyle";
 import { gpsJamDisclaimer, gpsJamLevelLabel } from "@/lib/gpsJam";
+import type { GpsJamContext } from "@/lib/spaceWeather";
 import {
   isUkraineViinaPolygonLayer,
   polygonFeatureGeometry,
@@ -242,6 +243,8 @@ export interface UseGlobeMapGlobePropsParams {
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
   gpsJamDate: string | null;
+  /** NOAA SWPC Kp · G 등급 — GPS 재밍 폴리곤 팝업의 오탐 판별 문구 */
+  gpsJamSpaceWeather?: GpsJamContext | null;
   handlePolygonClick: (feature: PolygonLayerFeature) => void;
   isCompactUi: boolean;
   setHoveredPolygon: (feature: PolygonLayerFeature | null) => void;
@@ -344,6 +347,7 @@ export function buildGlobeMapProps(
     hubHighlightIsos,
     activeHubId,
     gpsJamDate,
+    gpsJamSpaceWeather = null,
     handlePolygonClick,
     isCompactUi,
     setHoveredPolygon,
@@ -1018,14 +1022,22 @@ export function buildGlobeMapProps(
 
       if (feature.polygonLayer === "gps-jam") {
         const pct = Math.round(feature.ratio * 100);
-        const level = escapeHtml(gpsJamLevelLabel(feature.level, labelLanguage === "en" ? "en" : "ko"));
-        const disc = escapeHtml(gpsJamDisclaimer(labelLanguage === "en" ? "en" : "ko"));
+        const en = labelLanguage === "en";
+        const level = escapeHtml(gpsJamLevelLabel(feature.level, en ? "en" : "ko"));
+        const disc = escapeHtml(gpsJamDisclaimer(en ? "en" : "ko"));
+        const swLine = gpsJamSpaceWeather
+          ? `<br/><span style="opacity:0.85;font-size:10px">${escapeHtml(
+              en ? gpsJamSpaceWeather.badgeEn : gpsJamSpaceWeather.badgeKo,
+            )} · ${escapeHtml(
+              en ? gpsJamSpaceWeather.warningEn : gpsJamSpaceWeather.warningKo,
+            )}</span>`
+          : "";
         return `
                       <div style="max-width: 320px">
-                        <strong>${labelLanguage === "en" ? "GPS interference" : "GPS 재밍 추정"} · ${pct}%</strong><br/>
+                        <strong>${en ? "GPS interference" : "GPS 재밍 추정"} · ${pct}%</strong><br/>
                         ${level}<br/>
-                        ${labelLanguage === "en" ? "Aircraft" : "관측 항공기"} ${feature.total.toLocaleString()}
-                        ${gpsJamDate ? ` · ${escapeHtml(gpsJamDate)}` : ""}
+                        ${en ? "Aircraft" : "관측 항공기"} ${feature.total.toLocaleString()}
+                        ${gpsJamDate ? ` · ${escapeHtml(gpsJamDate)}` : ""}${swLine}
                         <br/><span style="opacity:0.65;font-size:10px">${disc}</span>
                       </div>
                     `;

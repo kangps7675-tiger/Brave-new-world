@@ -10,6 +10,7 @@ import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { importWithChunkRetry } from "@/lib/importWithChunkRetry";
 import { NewsTrustTierPanel } from "@/components/NewsTrustTierPanel";
 import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
+import type { GpsJamContext } from "@/lib/spaceWeather";
 
 /* ══ 지연 로드 오버레이 (P-perf) ═══════════════════════════════════════
  *
@@ -234,6 +235,8 @@ export type DashboardOverlayHostProps = {
   gpsJamStatus: "idle" | "loading" | "ok" | "error";
   gpsJamCellCount: number;
   gpsJamDate: string | null;
+  /** NOAA SWPC Kp · G 등급 — GPS 재밍 토글 툴팁의 오탐 주의 한 줄 */
+  gpsJamSpaceWeather?: GpsJamContext | null;
   showUsDfcSupplyChain: boolean;
   showBriTradeConnectivity: boolean;
   usDfcSupplyPaths: TransportPath[];
@@ -446,6 +449,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     gpsJamStatus,
     gpsJamCellCount,
     gpsJamDate,
+    gpsJamSpaceWeather = null,
     showUsDfcSupplyChain,
     showBriTradeConnectivity,
     usDfcSupplyPaths,
@@ -702,6 +706,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             status={gpsJamStatus}
             cellCount={gpsJamCellCount}
             date={gpsJamDate}
+            spaceWeather={gpsJamSpaceWeather}
             hintPlacement="right"
           />
           {!showGpsInterference ? (

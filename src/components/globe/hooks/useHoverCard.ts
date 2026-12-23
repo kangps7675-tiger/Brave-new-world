@@ -104,6 +104,7 @@ import { findUkmtoIncident } from "@/lib/ukmtoHatch";
 import { isCombatHazard, getDisputeHatchStyle } from "@/lib/disputeHatch";
 import { lookupOceanName } from "@/lib/oceanNames";
 import { gpsJamDisclaimer, gpsJamLevelLabel } from "@/lib/gpsJam";
+import type { GpsJamContext } from "@/lib/spaceWeather";
 import { isUkraineViinaPolygonLayer } from "@/components/globe/overlayPolygons";
 import {
   alliedBlocAffiliationDetail,
@@ -130,6 +131,8 @@ export interface HoverCardParams {
   hoverGlobeCoords: { lat: number; lng: number } | null;
   labelLanguage: LabelLanguage;
   gpsJamDate: string | null;
+  /** NOAA SWPC Kp · G 등급 — GPS 재밍 폴리곤 호버에 붙이는 오탐 판별 문구 */
+  gpsJamSpaceWeather?: GpsJamContext | null;
   ukmtoIncidents: UkmtoIncidentPoint[];
   navareaFeatures: NavareaFeaturePoint[];
   displayMilitaryExercises: MilitaryExercise[];
@@ -283,6 +286,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     hoverGlobeCoords,
     labelLanguage,
     gpsJamDate,
+    gpsJamSpaceWeather,
     ukmtoIncidents,
     navareaFeatures,
     displayMilitaryExercises,
@@ -940,6 +944,9 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     }
     if (hoveredPolygon.polygonLayer === "gps-jam") {
       const pct = Math.round(hoveredPolygon.ratio * 100);
+      const sw = gpsJamSpaceWeather ?? null;
+      const swBadge = sw ? (lang === "en" ? sw.badgeEn : sw.badgeKo) : undefined;
+      const swWarning = sw ? (lang === "en" ? sw.warningEn : sw.warningKo) : null;
       return {
         kind: "polygon",
         title:
@@ -947,11 +954,12 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
             ? `GPS interference · ${pct}%`
             : `GPS 재밍 추정 · ${pct}%`,
         detail: gpsJamLevelLabel(hoveredPolygon.level, lang),
+        badge: swBadge,
         meta:
           lang === "en"
             ? `${hoveredPolygon.total} aircraft · H3 · ${gpsJamDate ?? "—"}`
             : `관측 ${hoveredPolygon.total}대 · H3 · ${gpsJamDate ?? "—"}`,
-        hint: gpsJamDisclaimer(lang),
+        hint: swWarning ? `${swWarning} · ${gpsJamDisclaimer(lang)}` : gpsJamDisclaimer(lang),
       };
     }
     if (isUkraineViinaPolygonLayer(hoveredPolygon.polygonLayer)) {
@@ -1356,6 +1364,7 @@ export function useHoverCard(params: HoverCardParams): HoverCard {
     hoveredPolygon,
     labelLanguage,
     gpsJamDate,
+    gpsJamSpaceWeather,
     ukmtoIncidents,
     navareaFeatures,
     displayMilitaryExercises,
@@ -1376,6 +1385,7 @@ export function useHoverCard(params: HoverCardParams): HoverCard {
         hoveredPolygon,
         labelLanguage,
         gpsJamDate,
+        gpsJamSpaceWeather,
         ukmtoIncidents,
         navareaFeatures,
         displayMilitaryExercises,
@@ -1393,6 +1403,7 @@ export function useHoverCard(params: HoverCardParams): HoverCard {
       hoveredPolygon,
       labelLanguage,
       gpsJamDate,
+      gpsJamSpaceWeather,
       ukmtoIncidents,
       navareaFeatures,
       displayMilitaryExercises,

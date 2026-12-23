@@ -3,6 +3,7 @@
 import { HoverHint } from "@/components/HoverHint";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
+import type { GpsJamContext } from "@/lib/spaceWeather";
 
 type GpsJamFixedToggleProps = {
   checked: boolean;
@@ -10,6 +11,8 @@ type GpsJamFixedToggleProps = {
   status?: "idle" | "loading" | "ok" | "error";
   cellCount?: number;
   date?: string | null;
+  /** NOAA SWPC Kp · G 등급 — 켰을 때 툴팁에 오탐 주의 한 줄 */
+  spaceWeather?: GpsJamContext | null;
   /** 모바일 상단 — 짧은 라벨 */
   compact?: boolean;
   /** 우측 레일에서는 left, 상단 바에서는 bottom */
@@ -23,18 +26,23 @@ export function GpsJamFixedToggle({
   status = "idle",
   cellCount = 0,
   date = null,
+  spaceWeather = null,
   compact = false,
   hintPlacement = "bottom",
 }: GpsJamFixedToggleProps) {
   const { t, lang } = useLocale();
   const light = useBasemapTone() === "light";
-  const detail = checked
+  const baseDetail = checked
     ? status === "loading"
       ? t("hoverGpsJamLoading")
       : status === "error"
         ? t("hoverGpsJamError")
         : t("hoverGpsJamOn")
     : t("hoverGpsJamOff");
+  const detail =
+    checked && spaceWeather
+      ? `${baseDetail} · ${lang === "en" ? spaceWeather.warningEn : spaceWeather.warningKo}`
+      : baseDetail;
 
   return (
     <HoverHint placement={hintPlacement} title={t("hoverGpsJam")} detail={detail}>
