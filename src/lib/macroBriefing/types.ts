@@ -84,7 +84,8 @@ export type MacroBriefingPayload = {
   lang: LabelLanguage;
   topics: MacroTopic[];
   sources: {
-    news: "memory" | "d1" | "live" | "empty";
+    /** warming = 캐시가 비어 뉴스 묶음을 모으는 중에 응답했다 */
+    news: "memory" | "d1" | "live" | "warming" | "empty";
     gdelt: "d1" | "ingest-worker" | "live" | "empty";
   };
   error?: string;

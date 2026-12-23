@@ -1,4 +1,5 @@
 import type { IngestEnv } from "./env";
+import { newsWarmUrls } from "./newsWarm";
 import {
   getAisVesselPositions,
   getAisZoneFlowCounts,
@@ -23,7 +24,8 @@ import {
 import { fetchAisVessels } from "./ais";
 import { spreadByGrid } from "./aisSpread";
 import { buildAisZoneCrossings } from "./aisZones";
-import { fetchAdsbAircraft } from "./adsb";
+import { adsbMaxAgeMinutes, fetchAdsbAircraft } from "./adsb";
+import { runAdsbxDensify } from "./adsbxDensify";
 import { fetchFirmsForTheaters } from "./firms";
 import { fetchGdeltTensionPoints } from "./gdeltExport";
 import { fetchTelegramAlerts } from "./telegram";
@@ -44,15 +46,42 @@ import { fetchAndUpsertOfficialDocs } from "./officialDocsIngest";
 import { fetchAndUpsertMarineWeather } from "./marineWeather";
 import { videoCaption } from "../../../src/lib/telegramVideo";
 import { EMAIL_DIGEST_CRON, handleEmailRequest, runDailyEmailDigest } from "./emailSub";
+import {
+  DEEP_REPORT_CRON,
+  handleDeepReportRequest,
+  runDeepReportCron,
+} from "./emailDeepReportCron";
 import { fetchAndUpsertReferenceMonitor } from "./referenceMonitor";
 import { fetchAndUpsertMilitaryExercises } from "./exerciseIngest";
 import { maybeLightBaselineBackfill, runBaselineBackfill } from "./baselineBackfill";
+import { snapshotSignalBaselines } from "./signalBaselineSnapshot";
 import {
   broadcastPush,
   deletePushSubscription,
+  upsertNativePushToken,
   upsertPushSubscription,
 } from "./push";
+import {
+  isNativePushPlatform,
+  isValidFcmToken,
+  normalizePushLang,
+} from "../../../src/lib/native/pushToken";
 import { dispatchSitrepDigestPush } from "./sitrepPush";
+import {
+  disableConditionalAlerts,
+  listConditionalAlerts,
+  renderConditionalUnsubscribePage,
+  runConditionalAlerts,
+  subscribeConditionalAlert,
+  unsubscribeConditionalAlert,
+  type ConditionalUnsubscribeResult,
+} from "./conditionalAlerts";
+import {
+  runRetroactiveFollowups,
+  syncRetroactiveFollowups,
+} from "./retroactiveFollowups";
+import { readLeadTimeRecord } from "./leadTimeRecord";
+import { unavailableLeadTimeRecord } from "../../../src/lib/leadTimeRecord";
 import {
   appendAisHistory,
   appendMilAdsbHistory,
@@ -60,6 +89,9 @@ import {
   trackHistoryRetentionDays,
 } from "./trackHistory";
 import { refreshUsCarriers } from "./usCarriers";
+import { runDroneWarIngest } from "./droneWarIngest";
+import { issueCollectUrl } from "./issueCollect";
+import { verifyWorkerSecret } from "./secretThrottle";
 
 export type { IngestEnv };
 
@@ -83,6 +115,7 @@ type IngestResult = {
   ukraineHatchWarm?: WarmResult;
   shipMovementsWarm?: WarmResult;
   usCarriersWarm?: WarmResult;
+  navalPositionsWarm?: WarmResult;
   deepstateOccupiedWarm?: WarmResult;
   liveuamapWarm?: WarmResult;
   newfeedsWarm?: WarmResult;
@@ -116,6 +149,14 @@ type IngestResult = {
     ran: boolean;
     rowsUpserted?: number;
     errors?: string[];
+  } | null;
+  droneWar?: {
+    ok: boolean;
+    seeded: boolean;
+    days: number;
+    hours: number;
+    errors: string[];
+    reason?: string;
   } | null;
   briefingStats?: {
     dailyKey: string;
@@ -202,6 +243,39 @@ async function warmEndpoint(
   }
 }
 
+/**
+ * 뉴스 데우기 — 판마다 따로 부른다. 예전에는 한 요청이 여덟 판을 다 빌드해, 기본 판 빌드(1~2분)가
+ * 요청 한도에 잘리면 D1 기본 판 사본이 2026-12-22 밤 뒤로 바뀌지 않았다(2026-12-23 진단:
+ * 패키지 판은 쓰기 ok, 기본 판은 too_old). 판마다 요청을 나누면 판마다 한도를 따로 쓴다. 두 판씩 함께 돈다.
+ */
+async function warmNewsByPack(raw: string | undefined, env: IngestEnv): Promise<WarmResult | undefined> {
+  const urls = newsWarmUrls(raw);
+  if (urls.length === 0) return undefined;
+  if (urls.length === 1) return warmEndpoint(urls[0], env, "news");
+  const results: Array<{ url: string; result: WarmResult | undefined }> = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < urls.length) {
+      const url = urls[cursor++]!;
+      results.push({ url, result: await warmEndpoint(url, env, "news") });
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  const failed = results.filter((r) => !r.result?.ok);
+  const label = (u: string) => {
+    const q = new URL(u).searchParams;
+    return `${q.get("packages")}:${q.get("lang")}`;
+  };
+  return {
+    ok: failed.length === 0,
+    status: failed[0]?.result?.status ?? 200,
+    detail: results
+      .map((r) => `${label(r.url)}=${r.result?.ok ? "ok" : (r.result?.status ?? "fail")}`)
+      .join(" ")
+      .slice(0, 400),
+  };
+}
+
 /** wrangler.ingest.toml 의 빠른 크론 표현식과 같아야 한다 */
 const FAST_ALERT_CRON = "*/5 * * * *";
 
@@ -248,6 +322,31 @@ async function runFastAlerts(env: IngestEnv): Promise<void> {
   if (live) out.push(`liveuamap=${live.ok ? "ok" : "fail"}`);
   const feeds = await warmEndpoint(env.NEWFEEDS_SYNC_URL, env, "newfeeds-iran");
   if (feeds) out.push(`newfeeds=${feeds.ok ? "ok" : "fail"}`);
+  try {
+    // 창을 닫아도 울리는 교차 조건 경보 — 활성 구독이 없으면 D1 한 번 읽고 끝난다
+    const cond = await runConditionalAlerts(env);
+    if (cond.evaluated > 0 || cond.failed > 0 || cond.disabled > 0 || cond.skipped) {
+      out.push(
+        `condAlerts=eval${cond.evaluated} trig${cond.triggered} push${cond.pushSent} mail${cond.emailSent} fail${cond.failed}` +
+          (cond.disabled > 0 ? ` off${cond.disabled}` : "") +
+          (cond.skipped ? ` skip=${cond.skipped}` : ""),
+      );
+    }
+  } catch (error) {
+    out.push(`condAlertsErr=${error instanceof Error ? error.message : "failed"}`);
+  }
+  try {
+    // 원인 미상 선행신호 → 후속 속보 교차확인 — 창을 닫아 둔 유저에게 웹 푸시로 한 통
+    const retro = await runRetroactiveFollowups(env);
+    if (retro.evaluated > 0 || retro.triggered > 0 || retro.skipped) {
+      out.push(
+        `retroAlerts=eval${retro.evaluated} trig${retro.triggered} push${retro.pushSent} gone${retro.pushGone} fail${retro.failed}` +
+          (retro.skipped ? ` skip=${retro.skipped}` : ""),
+      );
+    }
+  } catch (error) {
+    out.push(`retroAlertsErr=${error instanceof Error ? error.message : "failed"}`);
+  }
   console.log(`[fast-alerts] ${out.join(" ")}`);
 }
 
@@ -273,6 +372,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
   let ukraineHatchWarm: IngestResult["ukraineHatchWarm"];
   let shipMovementsWarm: IngestResult["shipMovementsWarm"];
   let usCarriersWarm: IngestResult["usCarriersWarm"];
+  let navalPositionsWarm: IngestResult["navalPositionsWarm"];
   let deepstateOccupiedWarm: IngestResult["deepstateOccupiedWarm"];
   let liveuamapWarm: IngestResult["liveuamapWarm"];
   let newfeedsWarm: IngestResult["newfeedsWarm"];
@@ -293,9 +393,10 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     const milMax = Math.min(2000, Math.max(50, readIntVar(env, "ADSB_MIL_MAX", 1200)));
     const civPerHub = Math.min(80, Math.max(10, readIntVar(env, "ADSB_CIV_PER_HUB", 80)));
     const civMax = Math.min(5000, Math.max(50, readIntVar(env, "ADSB_CIV_MAX", 3000)));
-    // 허브를 2등분해 10분 크론마다 번갈아 호출 — 허브당 20분 주기, 호출량 절반.
-    const hubSlice = Math.floor(Date.now() / (10 * 60_000)) % 2;
-    const adsb = await fetchAdsbAircraft(env, { milMax, civMax, civPerHub, hubSlice, hubSlices: 2 });
+    // 허브(adsb.lol 250NM)는 실행마다 돌려 가며 조금씩 부른다 — 한도가 하루 500회(IP 공유)라서
+    // 슬라이스로 반씩 나누던 방식은 반경 250NM 상한과 함께 의미가 없어졌다.
+    const tickIndex = Math.floor(Date.now() / (10 * 60_000));
+    const adsb = await fetchAdsbAircraft(env, { milMax, civMax, civPerHub, tickIndex });
     adsbErrors.push(...adsb.errors.slice(0, 12));
     // 유료 RapidAPI 보강(해운 위험 해역 3곳) — 허브 행 뒤에 붙여 같은 기체는 더 촘촘한 쪽 위치로 덮어쓴다
     try {
@@ -481,7 +582,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
 
     pruned = await pruneOldRows(env.DB, retentionHours);
     await pruneTrackHistory(env.DB, trackHistoryRetentionDays(env));
-    newsWarm = await warmEndpoint(env.NEWS_WARM_URL, env, "news");
+    newsWarm = await warmNewsByPack(env.NEWS_WARM_URL, env);
     videoNewsWarm = await warmEndpoint(env.VIDEO_NEWS_WARM_URL, env, "video-news");
     aisWarm = await warmEndpoint(env.AIS_WARM_URL, env, "ais");
     adsbWarm = await warmEndpoint(env.ADSB_WARM_URL, env, "adsb");
@@ -539,6 +640,13 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
         };
       }
     }
+    if (env.NAVAL_POSITIONS_WARM_URL?.trim()) {
+      navalPositionsWarm = await warmEndpoint(
+        env.NAVAL_POSITIONS_WARM_URL,
+        env,
+        "naval-positions",
+      );
+    }
     deepstateOccupiedWarm = await warmEndpoint(
       env.DEEPSTATE_SYNC_URL,
       env,
@@ -554,6 +662,11 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       env,
       "newfeeds-iran",
     );
+    // 장기 사안 자료 — 공식 문서 적재 뒤에 불러야 이번 주기에 들어온 문서까지 사안에 붙는다
+    const issueCollect = await warmEndpoint(issueCollectUrl(env) ?? undefined, env, "issue-collect");
+    if (issueCollect) {
+      console.log(`[issue-collect] status=${issueCollect.status} ${issueCollect.detail.slice(0, 200)}`);
+    }
 
     const finishedAt = new Date().toISOString();
     const hardFail =
@@ -575,6 +688,22 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     } catch (error) {
       console.warn(
         "[ingest] daily ranks upsert skipped:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+
+    // 평시 대비 이상 배수(베이스라인) — 이미 받아 둔 FIRMS 행에서 시설별 일별 최대 FRP를 쌓는다(추가 호출 0원).
+    try {
+      const sb = await snapshotSignalBaselines(env.DB);
+      if (sb.rows > 0) {
+        console.log(`[signal-baseline] rows=${sb.rows} facilities=${sb.facilities}`);
+      }
+      if (sb.errors.length > 0) {
+        console.warn(`[signal-baseline] partial: ${sb.errors.join("; ")}`);
+      }
+    } catch (error) {
+      console.warn(
+        "[signal-baseline] snapshot skipped:",
         error instanceof Error ? error.message : error,
       );
     }
@@ -674,6 +803,32 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       );
     }
 
+    let droneWar: IngestResult["droneWar"] = null;
+    try {
+      const dw = await runDroneWarIngest(env);
+      droneWar = {
+        ok: dw.ok,
+        seeded: dw.seeded,
+        days: dw.daysUpserted,
+        hours: dw.hoursUpserted,
+        errors: dw.errors,
+        reason: dw.reason,
+      };
+      if (dw.ok) {
+        console.log(
+          `[drone-war] seeded=${dw.seeded} days=${dw.daysUpserted} hours=${dw.hoursUpserted}` +
+            (dw.errors.length > 0 ? ` errors=${dw.errors[0]}` : ""),
+        );
+      } else if (dw.reason) {
+        console.warn(`[drone-war] skipped: ${dw.reason}`);
+      }
+    } catch (error) {
+      console.warn(
+        "[drone-war] skipped:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+
     const result: IngestResult = {
       ok: !hardFail,
       startedAt,
@@ -692,6 +847,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       ukraineHatchWarm,
       shipMovementsWarm,
       usCarriersWarm,
+      navalPositionsWarm,
       deepstateOccupiedWarm,
       liveuamapWarm,
       newfeedsWarm,
@@ -706,6 +862,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       sitrepPush,
       airRaid,
       baselineBackfill,
+      droneWar,
       livingTaiwan,
       ukmto,
       navarea,
@@ -740,6 +897,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
         ukraineHatchWarm,
         shipMovementsWarm,
         usCarriersWarm,
+        navalPositionsWarm,
         deepstateOccupiedWarm,
         liveuamapWarm,
         newfeedsWarm,
@@ -765,7 +923,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
         gdeltCount,
         ok: false,
         error: message,
-        detail: { firmsErrors, gdeltErrors, telegramErrors, telegramCount, aisCount, adsbCount, aisErrors, adsbErrors, newsWarm, aisWarm, adsbWarm, tunnelsWarm, disputeHatchWarm, ukraineHatchWarm, shipMovementsWarm, usCarriersWarm, deepstateOccupiedWarm, liveuamapWarm, newfeedsWarm },
+        detail: { firmsErrors, gdeltErrors, telegramErrors, telegramCount, aisCount, adsbCount, aisErrors, adsbErrors, newsWarm, aisWarm, adsbWarm, tunnelsWarm, disputeHatchWarm, ukraineHatchWarm, shipMovementsWarm, usCarriersWarm, navalPositionsWarm, deepstateOccupiedWarm, liveuamapWarm, newfeedsWarm },
       });
     } catch {
       // ignore secondary logging failure
@@ -787,6 +945,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       ukraineHatchWarm,
       shipMovementsWarm,
       usCarriersWarm,
+      navalPositionsWarm,
       deepstateOccupiedWarm,
       liveuamapWarm,
       newfeedsWarm,
@@ -827,6 +986,13 @@ const ALLOWED_TRACK_EVENTS = new Set([
   "pwa_installed",
   "push_subscribed",
   "push_subscribe_denied",
+  "push_opened",
+  // Pro 버튼 퍼널(2026-12-19) — Vercel /api/track이 익명 visitorHash를 붙여 넘긴다
+  "pro_gate_click",
+  "pro_free_preview_click",
+  "pro_earlybird_modal_open",
+  "pro_checkout_click",
+  "pro_waitlist_submit",
 ]);
 
 /** 브라우저 벤더 푸시 서비스 호스트 화이트리스트. */
@@ -850,19 +1016,6 @@ function isAllowedPushEndpoint(raw: string): boolean {
   }
 }
 
-/** 타이밍 세이프 문자열 비교 (Workers 런타임에서 node:crypto 없이 동작). */
-function safeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const ab = enc.encode(a);
-  const bb = enc.encode(b);
-  const len = Math.max(ab.length, bb.length);
-  let diff = ab.length ^ bb.length;
-  for (let i = 0; i < len; i += 1) {
-    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
-  }
-  return diff === 0;
-}
-
 /**
  * 수동 트리거 인증 게이트 — **fail-closed**.
  *
@@ -883,7 +1036,7 @@ function authorizeManual(request: Request, env: IngestEnv): boolean {
   }
   const header = request.headers.get("authorization") || "";
   const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  return safeEqual(bearer, secret);
+  return verifyWorkerSecret(request, "manual", bearer, secret);
 }
 
 const worker = {
@@ -892,17 +1045,25 @@ const worker = {
     env: IngestEnv,
     ctx: ExecutionContext,
   ) {
-    // 빠른 경보 크론 — 무거운 전체 수집(AIS·ADS-B·FIRMS·GDELT…)과 분리해 5분마다 돈다
+    // 아침 1통 크론 — 한국시간 07:30(22:30 UTC). 개장 전 트레이더 노트(모닝 브리핑)와 정기 심층 보고서가 같은 시각이다.
+    // 먼저 심층 보고서 원고·요약을 남기고(모닝 브리핑을 받는 active 구독자에게는 따로 보내지 않는다),
+    // 같은 한 통이 그 심층 절을 자기 것으로 싣는다. 두 통이 몰리지 않는다.
     if (controller.cron === EMAIL_DIGEST_CRON) {
       ctx.waitUntil(
-        runDailyEmailDigest(env).then(
-          (result) => {
+        (async () => {
+          try {
+            const deep = await runDeepReportCron(env, { consolidateActive: true });
+            if (!deep.skipped) console.log(`[deep-report] ${JSON.stringify(deep)}`);
+          } catch (error) {
+            console.warn("[deep-report]", error instanceof Error ? error.message : error);
+          }
+          try {
+            const result = await runDailyEmailDigest(env);
             console.log(`[email-digest] ${JSON.stringify(result)}`);
-          },
-          (error) => {
+          } catch (error) {
             console.warn("[email-digest]", error instanceof Error ? error.message : error);
-          },
-        ),
+          }
+        })(),
       );
       return;
     }
@@ -910,15 +1071,23 @@ const worker = {
       ctx.waitUntil(runFastAlerts(env));
       return;
     }
+    // 10분 크론 — 끊긴 아침 실행을 이어서 한다.
+    // 심층 보고서를 먼저 채워야 아침 한 통이 그 요약을 싣는다(순서를 지켜 한 줄로 이어 돌린다).
     ctx.waitUntil(
-      runDailyEmailDigest(env, { retryOnly: true }).then(
-        (result) => {
+      (async () => {
+        try {
+          const deep = await runDeepReportCron(env, { retryOnly: true, consolidateActive: true });
+          if (!deep.skipped) console.log(`[deep-report] retry ${JSON.stringify(deep)}`);
+        } catch (error) {
+          console.warn("[deep-report] retry", error instanceof Error ? error.message : error);
+        }
+        try {
+          const result = await runDailyEmailDigest(env, { retryOnly: true });
           if (!result.skipped) console.log(`[email-digest] retry ${JSON.stringify(result)}`);
-        },
-        (error) => {
+        } catch (error) {
           console.warn("[email-digest] retry", error instanceof Error ? error.message : error);
-        },
-      ),
+        }
+      })(),
     );
     ctx.waitUntil(
       runIngest(env).then((result) => {
@@ -936,13 +1105,18 @@ const worker = {
   async fetch(request: Request, env: IngestEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    const emailResponse = await handleEmailRequest(request, env, url);
+    // 정기 심층 보고서 수동 트리거 — /email/* 의 404 처리보다 먼저 본다
+    const deepReportResponse = await handleDeepReportRequest(request, env, url);
+    if (deepReportResponse) return deepReportResponse;
+
+    const emailResponse = await handleEmailRequest(request, env, url, ctx);
     if (emailResponse) return emailResponse;
 
     if (url.pathname === "/" || url.pathname === "/health") {
       return Response.json({
         service: "conflict-view-ingest",
         cron: "*/10 * * * *", fastAlertCron: FAST_ALERT_CRON, emailDigestCron: EMAIL_DIGEST_CRON,
+        deepReportCron: DEEP_REPORT_CRON,
         endpoints: {
           health: "GET /health",
           run: "POST /run (Bearer INGEST_CRON_SECRET — required)",
@@ -957,18 +1131,32 @@ const worker = {
             "GET /briefing-stats?key=daily-YYYY-MM-DD|weekly-YYYY-Www|monthly-YYYY-MM or ?tier=daily|weekly|monthly",
           dailyRanks:
             "GET /daily-ranks?date=YYYY-MM-DD&kind=theater|chokepoint&limit=5",
-          dailyPredictionStats:
-            "GET /daily-prediction-stats?date=YYYY-MM-DD&kind=theater",
-          dailyPredict:
-            "POST /daily-predict (Bearer INGEST_CRON_SECRET; body targetDate,kind,deviceId,pickEntityId)",
+          leadTimeRecord:
+            "GET /lead-time-record?limit=50 (public read of fired earlier signals vs follow-up news, anonymized)",
           track: "POST /track (Bearer INGEST_CRON_SECRET, D1-less hosts like Vercel forward here)",
+          proFunnelStats:
+            "GET /pro-funnel-stats?limit= (Bearer INGEST_CRON_SECRET; Pro 버튼 퍼널 ui_events 행)",
           pushSubscribe: "POST /push/subscribe (public; body endpoint,keys)",
           pushUnsubscribe: "POST /push/unsubscribe (body endpoint)",
+          pushNativeSubscribe: "POST /push/native/subscribe (public; body token,platform=android|ios,lang)",
           pushSend: "POST /push/send (Bearer INGEST_CRON_SECRET; body title,body,url,tag)",
+          conditionalAlertsSubscribe:
+            "POST /conditional-alerts/subscribe (public; body clientKey,rule,channel=push|email,pushEndpoint?,email?,lang?)",
+          conditionalAlertsList: "GET /conditional-alerts/subscribe?clientKey= (활성 구독 목록)",
+          conditionalAlertsDisable: "DELETE /conditional-alerts/subscribe (body clientKey,ruleId?,channel?)",
+          conditionalAlertsUnsubscribe:
+            "GET or POST /conditional-alerts/unsubscribe?token= (메일 원클릭 해지)",
+          conditionalAlertsEvaluate:
+            "POST /conditional-alerts/evaluate (Bearer INGEST_CRON_SECRET; body dryRun? — 지금 바로 판정·발송)",
           emailSubscribe: "POST /email/subscribe (public; body email,lang)",
-          emailConfirm: "GET /email/confirm?token=",
-          emailUnsubscribe: "GET or POST /email/unsubscribe?token=",
+          emailConfirm: "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다)",
+          emailUnsubscribe: "GET or POST /email/unsubscribe?token= (일간 브리핑 열쇠는 일간만, 심층 보고서 열쇠는 심층만 해지)",
+          emailDeepPrefs: "GET or POST /email/deep-prefs?token= (심층 보고서 받을 분야)",
           emailDigest: "POST /email/digest (Bearer INGEST_CRON_SECRET; ?force=1 resends today)",
+          emailDeepReport:
+            "POST /email/deep-report (Bearer INGEST_CRON_SECRET; body category?,force?,dryRun? — 오늘 요일 분야의 정기 심층 보고서)",
+          droneWar:
+            "POST /drone-war?full=1 (Bearer INGEST_CRON_SECRET; 드론 개전일 집계를 D1에 다시 채운다)",
         },
       });
     }
@@ -1001,6 +1189,34 @@ const worker = {
               ? body.userAgent.slice(0, 256)
               : (request.headers.get("user-agent") || "").slice(0, 256) || null,
           lang: typeof body.lang === "string" ? body.lang.slice(0, 8) : null,
+        });
+        return Response.json({ ok: true });
+      } catch (error) {
+        return Response.json(
+          {
+            ok: false,
+            error: error instanceof Error ? error.message : "subscribe failed",
+          },
+          { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/push/native/subscribe" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          token?: unknown;
+          platform?: unknown;
+          lang?: unknown;
+        };
+        const token = typeof body.token === "string" ? body.token.trim() : "";
+        if (!isValidFcmToken(token) || !isNativePushPlatform(body.platform)) {
+          return Response.json({ ok: false, error: "invalid token" }, { status: 400 });
+        }
+        await upsertNativePushToken(env.DB, {
+          token,
+          platform: body.platform,
+          lang: normalizePushLang(body.lang),
         });
         return Response.json({ ok: true });
       } catch (error) {
@@ -1064,6 +1280,142 @@ const worker = {
       }
     }
 
+    if (url.pathname === "/retroactive-followups/sync" && request.method === "POST") {
+      try {
+        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!body || typeof body !== "object") {
+          return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+        }
+        const result = await syncRetroactiveFollowups(env.DB, body);
+        return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "retro follow-up sync failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
+        );
+      }
+    }
+
+    if (url.pathname === "/retroactive-followups/evaluate" && request.method === "POST") {
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      try {
+        const body = (await request.json().catch(() => null)) as { dryRun?: unknown } | null;
+        const result = await runRetroactiveFollowups(env, { dryRun: body?.dryRun === true });
+        return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "evaluate failed" },
+          { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/lead-time-record" && request.method === "GET") {
+      try {
+        const payload = await readLeadTimeRecord(env.DB, {
+          limit: url.searchParams.get("limit"),
+        });
+        // 발동 줄은 5분 크론이 쓴다 — 60초 캐시로 같은 표를 수십만이 열어도 D1 을 한 번만 읽는다
+        return new Response(JSON.stringify(payload), {
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "access-control-allow-origin": "*",
+            "cache-control": "public, max-age=60, stale-while-revalidate=120",
+          },
+        });
+      } catch {
+        return Response.json(
+          { ...unavailableLeadTimeRecord(), error: "unavailable" },
+          {
+            status: 503,
+            headers: { "cache-control": "no-store" },
+          },
+        );
+      }
+    }
+
+    if (url.pathname === "/conditional-alerts/subscribe") {
+      try {
+        if (request.method === "POST") {
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") {
+            return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+          }
+          const result = await subscribeConditionalAlert(env.DB, body);
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        if (request.method === "GET") {
+          const result = await listConditionalAlerts(env.DB, url.searchParams.get("clientKey") ?? "");
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        if (request.method === "DELETE") {
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") {
+            return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+          }
+          const result = await disableConditionalAlerts(env.DB, body);
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "conditional alerts failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
+        );
+      }
+    }
+
+    if (
+      url.pathname === "/conditional-alerts/unsubscribe" &&
+      (request.method === "GET" || request.method === "POST")
+    ) {
+      try {
+        const token = (url.searchParams.get("token") ?? "").trim();
+        const result: ConditionalUnsubscribeResult = await unsubscribeConditionalAlert(env.DB, token);
+        const wantJson =
+          request.method === "POST" ||
+          url.searchParams.get("format") === "json" ||
+          (request.headers.get("accept") || "").includes("application/json");
+        if (wantJson) {
+          return Response.json(
+            { ok: result.state === "unsubscribed", state: result.state },
+            { status: result.state === "unsubscribed" ? 200 : 404, headers: { "cache-control": "no-store" } },
+          );
+        }
+        return new Response(renderConditionalUnsubscribePage(result), {
+          status: result.state === "unsubscribed" ? 200 : 404,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "referrer-policy": "no-referrer",
+            "cache-control": "no-store",
+          },
+        });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "unsubscribe failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
+        );
+      }
+    }
+
+    if (url.pathname === "/conditional-alerts/evaluate" && request.method === "POST") {
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      try {
+        const body = (await request.json().catch(() => null)) as { dryRun?: unknown } | null;
+        const result = await runConditionalAlerts(env, { dryRun: body?.dryRun === true });
+        return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "evaluate failed" },
+          { status: 500 },
+        );
+      }
+    }
+
     if (url.pathname === "/track" && request.method === "POST") {
       if (!authorizeManual(request, env)) {
         return Response.json({ error: "unauthorized" }, { status: 401 });
@@ -1089,6 +1441,52 @@ const worker = {
       } catch (error) {
         return Response.json(
           { ok: false, error: error instanceof Error ? error.message : "track insert failed" },
+          { status: 500 },
+        );
+      }
+    }
+
+    if (url.pathname === "/pro-funnel-stats" && request.method === "GET") {
+      // 관리자 조회(/api/admin/pro-funnel-stats)가 Vercel에서 D1 없이 부르는 폴백 — Bearer INGEST_CRON_SECRET
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      try {
+        const limitRaw = Number(url.searchParams.get("limit"));
+        const limit =
+          Number.isFinite(limitRaw) && limitRaw > 0
+            ? Math.min(Math.floor(limitRaw), 50000)
+            : 50000;
+        const result = await env.DB.prepare(
+          `SELECT id, event, meta_json, created_at FROM ui_events
+           WHERE event IN (?, ?, ?, ?, ?)
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?`,
+        )
+          .bind(
+            "pro_gate_click",
+            "pro_free_preview_click",
+            "pro_earlybird_modal_open",
+            "pro_checkout_click",
+            "pro_waitlist_submit",
+            limit,
+          )
+          .all<{
+            id: number;
+            event: string;
+            meta_json: string | null;
+            created_at: string;
+          }>();
+        const rows = (result.results ?? []).map((r) => ({
+          id: r.id,
+          event: r.event,
+          metaJson: r.meta_json,
+          createdAt: r.created_at,
+        }));
+        return Response.json({ ok: true, rows }, { headers: { "cache-control": "no-store" } });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "pro funnel stats failed" },
           { status: 500 },
         );
       }
@@ -1149,20 +1547,6 @@ const worker = {
           kind,
           limit: Number.isFinite(limit) ? limit : 5,
         });
-        let yesterdayCorrectPct: number | null = null;
-        try {
-          const { readPredictionStats } = await import("./dailyPredictions");
-          const { prevUtcRankDate } = await import("./dailyRanks");
-          const stats = await readPredictionStats(env.DB, {
-            date: prevUtcRankDate(),
-            kind: "theater",
-          });
-          if (stats && Number(stats.total) > 0) {
-            yesterdayCorrectPct = Number(stats.correct_pct);
-          }
-        } catch {
-          // optional attach
-        }
         let worldTension: Awaited<ReturnType<typeof readWorldTension>> = null;
         try {
           worldTension = await readWorldTension(env.DB, date);
@@ -1176,7 +1560,6 @@ const worker = {
           kind: kind || "all",
           ranks,
           worldTension,
-          yesterdayCorrectPct,
         });
       } catch (error) {
         return jsonPublic({
@@ -1185,139 +1568,6 @@ const worker = {
           ranks: [],
           error: error instanceof Error ? error.message : "daily-ranks failed",
         });
-      }
-    }
-
-    if (url.pathname === "/daily-prediction-stats") {
-      const date = (url.searchParams.get("date") || "").trim() || undefined;
-      const kindRaw = (url.searchParams.get("kind") || "").trim();
-      const kind =
-        kindRaw === "tension-dir" ? "tension-dir" : kindRaw === "theater" ? "theater" : "tension-dir";
-      try {
-        const { readPredictionStats } = await import("./dailyPredictions");
-        const stats = await readPredictionStats(env.DB, { date, kind });
-        return jsonPublic({
-          fetchedAt: new Date().toISOString(),
-          source: "d1-cron",
-          date: date || null,
-          kind,
-          stats: stats
-            ? {
-                targetDate: stats.target_date,
-                kind: stats.kind,
-                total: Number(stats.total) || 0,
-                correct: Number(stats.correct) || 0,
-                correctPct: Number(stats.correct_pct) || 0,
-                winnerEntityId: stats.winner_entity_id,
-                resolvedAt: stats.resolved_at,
-              }
-            : null,
-        });
-      } catch (error) {
-        return jsonPublic({
-          fetchedAt: new Date().toISOString(),
-          source: "d1-cron",
-          stats: null,
-          error:
-            error instanceof Error
-              ? error.message
-              : "daily-prediction-stats failed",
-        });
-      }
-    }
-
-    if (url.pathname === "/daily-prompt") {
-      try {
-        const dateParam = (url.searchParams.get("date") || "").trim();
-        const { nextUtcRankDate, utcRankDate } = await import("./dailyRanks");
-        const { readPrompt, upsertTomorrowPrompt } = await import("./dailyPrompts");
-        const targetDate =
-          /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : nextUtcRankDate();
-        let prompt = await readPrompt(env.DB, targetDate);
-        if (!prompt) {
-          await upsertTomorrowPrompt(env.DB, { rankDate: utcRankDate() });
-          prompt = await readPrompt(env.DB, targetDate);
-        }
-        return Response.json({
-          ok: true,
-          prompt: prompt
-            ? {
-                targetDate: prompt.target_date,
-                subjectKind: prompt.subject_kind,
-                subjectId: prompt.subject_id,
-                labelKo: prompt.label_ko,
-                labelEn: prompt.label_en,
-                baselineScore: Number(prompt.baseline_score) || 0,
-                questionKo: prompt.question_ko,
-                questionEn: prompt.question_en,
-                createdAt: prompt.created_at,
-              }
-            : null,
-        });
-      } catch (error) {
-        return Response.json(
-          {
-            ok: false,
-            error: error instanceof Error ? error.message : "daily-prompt failed",
-          },
-          { status: 500 },
-        );
-      }
-    }
-
-    if (url.pathname === "/daily-predict" && request.method === "POST") {
-      if (!authorizeManual(request, env)) {
-        return Response.json({ error: "unauthorized" }, { status: 401 });
-      }
-      try {
-        const body = (await request.json()) as {
-          targetDate?: string;
-          kind?: string;
-          deviceId?: string;
-          pickEntityId?: string;
-        };
-        const targetDate = (body.targetDate || "").trim();
-        const deviceId = (body.deviceId || "").trim();
-        const pickEntityId = (body.pickEntityId || "").trim();
-        const kind =
-          body.kind === "tension-dir"
-            ? "tension-dir"
-            : body.kind === "theater"
-              ? "theater"
-              : null;
-        const { THEATER_ENTITY_IDS } = await import("./dailyRanks");
-        const pickOk =
-          kind === "tension-dir"
-            ? pickEntityId === "up" || pickEntityId === "down"
-            : Boolean(pickEntityId && THEATER_ENTITY_IDS.includes(pickEntityId));
-        if (
-          !/^\d{4}-\d{2}-\d{2}$/.test(targetDate) ||
-          !kind ||
-          !deviceId ||
-          deviceId.length > 80 ||
-          !pickOk
-        ) {
-          return Response.json({ error: "invalid body" }, { status: 400 });
-        }
-        const { upsertPrediction } = await import("./dailyPredictions");
-        const result = await upsertPrediction(env.DB, {
-          targetDate,
-          kind,
-          deviceId,
-          pickEntityId,
-        });
-        if (!result.ok) {
-          return Response.json({ error: result.error }, { status: 500 });
-        }
-        return Response.json({ ok: true, createdAt: result.createdAt });
-      } catch (error) {
-        return Response.json(
-          {
-            error:
-              error instanceof Error ? error.message : "daily-predict failed",
-          },
-          { status: 500 },
-        );
       }
     }
 
@@ -1453,11 +1703,18 @@ const worker = {
       const south = num("south");
       const east = num("east");
       const north = num("north");
+      // 민항은 허브 회전 한 바퀴(50분)를 기다려야 한다 — 기본 15분으로 자르면 0건이 흔했다
+      const maxAgeParam = num("maxAge");
+      const maxAgeMinutes =
+        maxAgeParam != null && maxAgeParam > 0
+          ? Math.min(24 * 60, Math.floor(maxAgeParam))
+          : adsbMaxAgeMinutes(mode);
       let aircraft: Array<Record<string, unknown>> = [];
       try {
         const rows = await readAdsbAircraft(env.DB, {
           mode,
           limit: max,
+          maxAgeMinutes,
           west: west ?? undefined,
           south: south ?? undefined,
           east: east ?? undefined,
@@ -1628,6 +1885,18 @@ const worker = {
       }
       const result = await runIngest(env);
       ctx.waitUntil(Promise.resolve());
+      return Response.json(result, { status: result.ok ? 200 : 502 });
+    }
+
+    if (
+      url.pathname === "/drone-war" &&
+      (request.method === "POST" || request.method === "GET")
+    ) {
+      if (!authorizeManual(request, env)) {
+        return Response.json({ error: "unauthorized" }, { status: 401 });
+      }
+      const full = url.searchParams.get("full") === "1";
+      const result = await runDroneWarIngest(env, { full });
       return Response.json(result, { status: result.ok ? 200 : 502 });
     }
 

@@ -26,6 +26,8 @@ export function commercialUseForSourceKey(sourceKey: string): CommercialUseFlag 
     return /^sentinel-[12]\b/i.test(sourceKey.trim()) ? "allowed" : "unknown";
   }
   if (kind === "official") return "unknown";
+  // VIINA ODbL — 출처 표기 시 허용(제작물만 내보내는 정책은 viinaPolicy.ts)
+  if (kind === "viina") return "allowed";
   // OpenStreetMap ODbL — 출처 표기 시 허용
   if (kind === "facility") return "allowed";
   // ADS-B 제공처(ADSBExchange·OpenSky)와 DeepState는 상업 이용에 별도 허락 필요

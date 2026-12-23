@@ -8,7 +8,13 @@ import {
   parseInradius,
   zonesDue,
   paceAllowance,
+  DATALASTIC_CORE_ZONE_IDS,
+  DEFAULT_CORE_POLL_HOURS,
+  parseZoneSet,
+  planZones,
 } from "@/lib/datalasticAis";
+import { CORE_STRAITS } from "@/lib/dataFreshness";
+import { AIS_CORE_AREAS } from "../../workers/cron-ingest/src/aisAreas";
 
 // 2026-10-21 실제 응답 (키 제외)
 const REAL = {
@@ -133,5 +139,69 @@ describe("isHistoryKeepPoint", () => {
     expect(isHistoryKeepPoint(26.3, 56.1)).toBe(true);
     expect(isHistoryKeepPoint(20, 38.5)).toBe(true);
     expect(isHistoryKeepPoint(2, 101)).toBe(false);
+  });
+});
+
+describe("planZones — 핵심 해역 위성 AIS", () => {
+  const NOW = Date.parse("2026-12-21T00:00:00Z");
+  const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
+  const base = { pollHours: 72, corePollHours: DEFAULT_CORE_POLL_HOURS, zoneSet: "all" as const };
+
+  it("핵심 해역 세 곳은 상태 점검·수집기 core 상자와 같은 곳이다", () => {
+    expect([...DATALASTIC_CORE_ZONE_IDS].sort()).toEqual(CORE_STRAITS.map((s) => s.boxId).sort());
+    const coreBoxes = AIS_CORE_AREAS.map((a) => a.box);
+    for (const id of DATALASTIC_CORE_ZONE_IDS) {
+      const zone = DATALASTIC_ZONES.find((z) => z.id === id);
+      expect(zone, id).toBeDefined();
+      const inside = coreBoxes.some(
+        ([[s, w], [n, e]]) => zone!.lat >= s && zone!.lat <= n && zone!.lon >= w && zone!.lon <= e,
+      );
+      expect(inside, id).toBe(true);
+    }
+  });
+
+  it("처음엔 핵심 해역이 맨 앞에 온다", () => {
+    const plan = planZones(DATALASTIC_ZONES, {}, NOW, base);
+    expect(plan.slice(0, 3).map((z) => z.id).sort()).toEqual([...DATALASTIC_CORE_ZONE_IDS].sort());
+    expect(plan).toHaveLength(4);
+  });
+
+  it("핵심 해역은 corePollHours 가 지나면 다시 부른다 (대만해협 기본 72시간보다 짧게)", () => {
+    const polled = Object.fromEntries(DATALASTIC_ZONES.map((z) => [z.id, hoursAgo(1)]));
+    polled["taiwan-strait"] = hoursAgo(4);
+    const plan = planZones(DATALASTIC_ZONES, polled, NOW, base);
+    expect(plan.map((z) => z.id)).toEqual(["taiwan-strait"]);
+  });
+
+  it("핵심 해역이 아직이면 나머지 구역을 예전 순서로 부른다", () => {
+    const polled: Record<string, string> = {};
+    for (const id of DATALASTIC_CORE_ZONE_IDS) polled[id] = hoursAgo(1);
+    const plan = planZones(DATALASTIC_ZONES, polled, NOW, base);
+    const rest = zonesDue(
+      DATALASTIC_ZONES.filter((z) => !DATALASTIC_CORE_ZONE_IDS.includes(z.id)),
+      polled,
+      NOW,
+      72,
+    ).slice(0, 4);
+    expect(plan.map((z) => z.id)).toEqual(rest.map((z) => z.id));
+  });
+
+  it("zoneSet=core 면 핵심 해역만 부른다", () => {
+    const plan = planZones(DATALASTIC_ZONES, {}, NOW, { ...base, zoneSet: "core" });
+    expect(plan.every((z) => DATALASTIC_CORE_ZONE_IDS.includes(z.id))).toBe(true);
+    const later = planZones(
+      DATALASTIC_ZONES,
+      Object.fromEntries(DATALASTIC_CORE_ZONE_IDS.map((id) => [id, hoursAgo(1)])),
+      NOW,
+      { ...base, zoneSet: "core" },
+    );
+    expect(later).toEqual([]);
+  });
+
+  it("parseZoneSet 은 core 만 알아듣고 나머지는 all", () => {
+    expect(parseZoneSet("core")).toBe("core");
+    expect(parseZoneSet(" CORE ")).toBe("core");
+    expect(parseZoneSet(undefined)).toBe("all");
+    expect(parseZoneSet("everything")).toBe("all");
   });
 });

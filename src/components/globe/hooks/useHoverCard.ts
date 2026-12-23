@@ -38,7 +38,10 @@ import {
   axisRelationKindLabel,
 } from "@/data/axisNetwork";
 import { corridorStatusLabel } from "@/data/strategicCorridors";
+import { formatGfwEventTime, gfwKindLabel } from "@/lib/globalFishingWatch";
+import { describeObservationTime } from "@/lib/feedFreshness";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
+import { strategicReconById } from "@/lib/globalMissileWatch";
 import { formatNeptunLocation, getNeptunTypeLabel } from "@/lib/neptun";
 import { aisDisplayTypeLabel } from "@/lib/aisVesselClass";
 import {
@@ -79,28 +82,44 @@ import {
   provenanceMetaLine,
   type IncidentProvenance,
 } from "@/lib/eventProvenance";
-import { ACLED_HOME_URL, HAPI_ATTRIBUTION, HAPI_SOURCE_LINE } from "@/lib/hapiConflictCasualties";
 import { isMediazonaCasualtyId } from "@/lib/casualtySkullMarkers";
 import { gdeltNewsAlertLabel, formatGdeltNewsHeadline } from "@/lib/gdeltNewsAlert";
 import { gdeltLocationTagLabel } from "@/lib/gdeltLocationTags";
 import { reconCountryLabel, reconSensorLabel } from "@/lib/reconSatellites";
 import { isFreshEvent } from "@/data/eventTiers";
-import { findNavareaFeature } from "@/lib/navareaHatch";
+import { findNavareaFeature, isMilitaryZonePath } from "@/lib/navareaHatch";
+import {
+  buildMilitaryWarningZones,
+  findMilitaryZone,
+  militaryZoneHoverRows,
+  militaryZoneMetaLine,
+} from "@/lib/militaryZonePolygons";
 import { findMilitaryExercise } from "@/lib/militaryExerciseHatch";
-import { EXERCISE_CONFIDENCE_LABEL } from "@/lib/militaryExercises";
+import {
+  exerciseApproxNote,
+  exerciseDomainLabel,
+  militaryExerciseHoverRows,
+} from "@/lib/militaryExerciseDisplay";
+import { exerciseDomain } from "@/lib/militaryExercises";
 import { findUkmtoIncident } from "@/lib/ukmtoHatch";
 import { isCombatHazard, getDisputeHatchStyle } from "@/lib/disputeHatch";
 import { lookupOceanName } from "@/lib/oceanNames";
 import { gpsJamDisclaimer, gpsJamLevelLabel } from "@/lib/gpsJam";
+import type { GpsJamContext } from "@/lib/spaceWeather";
 import { isUkraineViinaPolygonLayer } from "@/components/globe/overlayPolygons";
 import {
   alliedBlocAffiliationDetail,
   alliedBlocMeaning,
   axisHubDisplayName,
-  geoeconCampDetail,
-  geoeconCampMeaning,
-  geoeconMembershipsMeta,
 } from "@/lib/blocCountryHover";
+import { buildSwingBlocHoverCard } from "@/lib/swingBlocCard";
+import { buildForeignCarrierHoverCard } from "@/lib/foreignCarrierCard";
+import {
+  US_CARRIER_DECK_CLASS_LABELS,
+  US_CARRIER_FULL_LOAD,
+  usCarrierDeckClass,
+} from "@/data/usCarrierDeckSilhouette";
+import { SWING_BLOC_MODE_LABEL, swingBlocCountryByIso } from "@/data/swingBlocs";
 
 export interface HoverCardParams {
   hoveredCarrier: UsCarrier | null;
@@ -113,6 +132,8 @@ export interface HoverCardParams {
   hoverGlobeCoords: { lat: number; lng: number } | null;
   labelLanguage: LabelLanguage;
   gpsJamDate: string | null;
+  /** NOAA SWPC Kp · G 등급 — GPS 재밍 폴리곤 호버에 붙이는 오탐 판별 문구 */
+  gpsJamSpaceWeather?: GpsJamContext | null;
   ukmtoIncidents: UkmtoIncidentPoint[];
   navareaFeatures: NavareaFeaturePoint[];
   displayMilitaryExercises: MilitaryExercise[];
@@ -149,7 +170,7 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
       const id = "id" in p ? String(p.id) : "";
       if (isMediazonaCasualtyId(id)) return "mediazona-casualties";
       if (id.startsWith("ucdp")) return "ucdp-events";
-      return "hapi-conflict-casualties";
+      return null;
     }
     if (p.displayKind === "recon-sat-html") return "recon-satellites";
     if (p.displayKind === "telegram-neon") return "telegram-osint";
@@ -167,10 +188,9 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
       return "viina-ukraine-control";
     }
     const pl = String(params.hoveredPolygon.polygonLayer ?? "");
-    if (pl === "country") return "countries";
-    if (pl === "history-polity") return "history-territory";
+    // 국가 영토(country)는 호버 대상이 아니다 — 설명 카드가 지도를 가려서 뺐다(2026-12-19).
     if (pl === "allied-bloc") return "allied-blocs";
-    if (pl === "geoecon-bloc") return "geoecon-blocs";
+    if (pl === "swing-bloc") return "swing-blocs";
     if (pl === "axis-hub") return "axis-hub";
     if (pl === "axis-satellite") return "axis-satellite";
     if (pl.includes("ukmto")) return "ukmto-incidents";
@@ -183,6 +203,10 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
     if (pl === "missile-silo-field" || pl === "missile-belt") return "missile-silos";
   }
   if (params.hoveredPath) {
+    // 군사훈련 통제구역 — 일반 항행경보·분쟁구역이 아니라 자기 레이어로 센다
+    if (typeof params.hoveredPath.meta?.militaryZoneId === "string") {
+      return "military-warning-zones";
+    }
     return layerIdFromPathKind(params.hoveredPath.kind);
   }
   return null;
@@ -263,6 +287,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     hoverGlobeCoords,
     labelLanguage,
     gpsJamDate,
+    gpsJamSpaceWeather,
     ukmtoIncidents,
     navareaFeatures,
     displayMilitaryExercises,
@@ -272,13 +297,21 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
 
   const lang = labelLanguage;
   if (hoveredCarrier) {
+    // 주요국 항모·러시아 키로프급 기함 — 라벨을 숨긴 대신 호버 상세 카드로 모든 사실을 보여 준다
+    const foreignCard = buildForeignCarrierHoverCard(hoveredCarrier, lang);
+    if (foreignCard) return foreignCard;
     const operational = hoveredCarrier.status === "deployed";
+    const deckClass = usCarrierDeckClass(hoveredCarrier);
+    const classLabel = US_CARRIER_DECK_CLASS_LABELS[deckClass][lang === "en" ? "en" : "ko"];
+    const fullLoad = US_CARRIER_FULL_LOAD[deckClass][lang === "en" ? "en" : "ko"];
     return {
       kind: "static",
       title: hoveredCarrier.name,
       detail: HOVER.usCarrierDetail(carrierStatusLabel(hoveredCarrier.status, lang), lang),
       badge: operational ? HOVER.operational(lang) : undefined,
-      meta: `${hoveredCarrier.hull} · ${hoveredCarrier.location}`,
+      meta: `${hoveredCarrier.hull} · ${classLabel} · ${hoveredCarrier.location} · ${
+        lang === "en" ? "Full load" : "만재배수량"
+      } ${fullLoad}`,
     };
   }
   if (hoveredMilAircraft) {
@@ -286,12 +319,22 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     const isCiv = civAircraft.some(
       (a) => a.id === hoveredMilAircraft.id || a.hex === hoveredMilAircraft.hex,
     );
+    // 전략 정찰 · 핵지휘기 — 기종 이름과 임무를 먼저 적는다(위치 스냅샷이며 출동 목적은 미확인)
+    const recon =
+      !isCiv && hoveredMilAircraft.strategicRecon
+        ? strategicReconById(hoveredMilAircraft.strategicRecon)
+        : null;
+    const reconDetail = recon
+      ? `${lang === "en" ? recon.labelEn : recon.labelKo} · ${lang === "en" ? recon.missionEn : recon.missionKo}`
+      : null;
     return {
       kind: "event",
       title: hoveredMilAircraft.callsign || hoveredMilAircraft.hex.toUpperCase(),
-      detail: `${milAircraftRoleLabel(kind, lang)} · ${
-        isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
-      }`,
+      detail: reconDetail
+        ? `${reconDetail} · ${milAircraftRoleLabel(kind, lang)}`
+        : `${milAircraftRoleLabel(kind, lang)} · ${
+            isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
+          }`,
       meta: [
         hoveredMilAircraft.type,
         hoveredMilAircraft.altitude != null ? `${hoveredMilAircraft.altitude} ft` : null,
@@ -436,6 +479,45 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       };
     }
     if (hoveredPoint.displayKind === "ais") {
+      const gfw = hoveredPoint.gfwEvent;
+      if (gfw) {
+        const counterpartText = gfw.counterpartName
+          ? lang === "en"
+            ? `Other vessel ${gfw.counterpartName}${gfw.counterpartFlag ? ` (${gfw.counterpartFlag})` : ""}`
+            : `상대 선박 ${gfw.counterpartName}${gfw.counterpartFlag ? ` (${gfw.counterpartFlag})` : ""}`
+          : null;
+        return {
+          kind: "static",
+          title: hoveredPoint.shipName || gfw.vesselSsvid || "Global Fishing Watch event",
+          detail: `Global Fishing Watch · ${gfwKindLabel(gfw.kind, lang === "en" ? "en" : "ko")}`,
+          badge: lang === "en" ? "GFW algorithmic estimate" : "GFW 알고리즘 추정",
+          meta:
+            [
+              gfw.vesselFlag,
+              gfw.vesselSsvid ? `MMSI ${gfw.vesselSsvid}` : null,
+              `${lang === "en" ? "Start" : "시작"} ${formatGfwEventTime(gfw.start)}`,
+              gfw.durationHours != null
+                ? lang === "en"
+                  ? `${gfw.durationHours}h`
+                  : `${gfw.durationHours}시간`
+                : null,
+              gfw.encounterType,
+              counterpartText,
+              gfw.potentialRisk
+                ? lang === "en"
+                  ? "GFW flags potential risk"
+                  : "GFW 위험 가능성 표시"
+                : null,
+              gfw.attribution,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined,
+          hint:
+            lang === "en"
+              ? "Algorithmic estimate from AIS tracks — not proof of intentional disabling or transshipment."
+              : "AIS 궤적으로 추정한 값이며 의도적 차단·환적의 확정이 아닙니다.",
+        };
+      }
       const kind = hoveredPoint.disguised
         ? hoveredPoint.disguisedKind === "arsenal-ship"
           ? "위장·무기고 개조 선박"
@@ -446,6 +528,14 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
             ? "민간 선박"
             : "선박";
       const typeLabel = aisDisplayTypeLabel(hoveredPoint, lang);
+      // 위치 시각을 그대로 보여 준다 — D1 스테일·백필 위치를 "지금"으로 오해하지 않게
+      const positionNote = hoveredPoint.disguised
+        ? lang === "en"
+          ? "fixed seed · no position time"
+          : "고정 시드 · 위치 시각 없음"
+        : describeObservationTime(hoveredPoint.timestamp, lang, {
+            label: lang === "en" ? "pos." : "위치",
+          }) ?? (lang === "en" ? "position time unknown" : "위치 시각 미확인");
       return {
         kind: "static",
         title: hoveredPoint.shipName || `MMSI ${hoveredPoint.mmsi}`,
@@ -454,6 +544,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
           : `AIS · ${kind}`,
         meta: [
           typeLabel,
+          positionNote,
           hoveredPoint.speedOverGround != null ? `${hoveredPoint.speedOverGround} kn` : null,
           hoveredPoint.sanctionsMatch
             ? `제재 확인 · ${hoveredPoint.sanctionsMatch.list} · ${hoveredPoint.sanctionsMatch.entityName} · 스냅샷 ${hoveredPoint.sanctionsMatch.asOf} 기준`
@@ -475,7 +566,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         kind: "static",
         title: firmsCauseTitle(soundKind, lang),
         detail: firmsCauseBody(soundKind, lang),
-        badge: `NASA FIRMS · ${firmsFireSoundLabel(soundKind, lang)} · ${evidenceTierLabel("observed", lang)}`,
+        badge: `${lang === "en" ? "NASA Satellite Thermal" : "미 항공우주국(NASA) 위성 열점"} · ${firmsFireSoundLabel(soundKind, lang)} · ${evidenceTierLabel("observed", lang)}`,
         meta: [
           hoveredPoint.frp != null ? `FRP ${hoveredPoint.frp} MW` : null,
           hoveredPoint.confidence ? `신뢰도 ${hoveredPoint.confidence}` : null,
@@ -524,9 +615,6 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
           severityHint(sev, langKey),
           localizeNewfeedsCategory(hoveredPoint.category, labelLanguage),
           localizeNewfeedsLocation(hoveredPoint.location, labelLanguage),
-          hoveredPoint.hapiTag
-            ? `HAPI · ${hoveredPoint.hapiTag}`
-            : null,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -544,7 +632,6 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         title: hoveredPoint.title,
         detail: [
           lang === "en" ? "Ukraine front intensity" : "우크라 전장 강도",
-          hoveredPoint.hapiTag ? `HAPI · ${hoveredPoint.hapiTag}` : null,
         ]
           .filter(Boolean)
           .join(" · "),
@@ -654,11 +741,11 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       }
       return {
         kind: "static",
-        title: lang === "en" ? `Active front · ${place}` : `열린 전선 · ${place}`,
-        detail: HAPI_ATTRIBUTION,
+        title: lang === "en" ? `Casualties · ${place}` : `사상자 · ${place}`,
+        detail: hoveredPoint.sourceAttribution || hoveredPoint.sourceHint,
         body: hoveredPoint.sourceHint,
-        meta: HAPI_SOURCE_LINE,
-        hint: lang === "en" ? `Cite ACLED · ${ACLED_HOME_URL}` : `출처 ACLED · ${ACLED_HOME_URL}`,
+        meta: hoveredPoint.killedLabel,
+        hint: lang === "en" ? "Casualty estimate" : "사상자 추정",
       };
     }
     if (hoveredPoint.displayKind === "ukraine-gdelt-neon") {
@@ -666,12 +753,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         kind: "event",
         badge: gdeltNewsAlertLabel(lang),
         title: formatGdeltNewsHeadline(hoveredPoint),
-        detail: [
-          gdeltLocationTagLabel(hoveredPoint.eventTier, lang),
-          hoveredPoint.hapiTag ? `HAPI · ${hoveredPoint.hapiTag}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        detail: gdeltLocationTagLabel(hoveredPoint.eventTier, lang),
         meta: [hoveredPoint.country, hoveredPoint.eventDate].filter(Boolean).join(" · ") || undefined,
         hint: HOVER.hintView(lang),
       };
@@ -728,6 +810,15 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
   }
 
   if (hoveredPolygon) {
+    // 국가 영토(country) 호버 카드는 띄우지 않는다 — 카드가 지도를 가린다(2026-12-19 필성 지시).
+    // HoverCardLayer가 숨기는 기본(ocean) 카드로 돌려보낸다. 진영·기지·자원·재밍 등 다른 폴리곤 카드는 그대로 둔다.
+    if (hoveredPolygon.polygonLayer === "country") {
+      return {
+        kind: "ocean",
+        title: HOVER.ocean(lang),
+        detail: HOVER.oceanDetail(lang),
+      };
+    }
     if (hoveredPolygon.polygonLayer === "allied-bloc") {
       const affiliation = alliedBlocAffiliationDetail(hoveredPolygon.bloc, lang);
       return {
@@ -749,16 +840,19 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         hint: HOVER.hintDetail(lang),
       };
     }
-    if (hoveredPolygon.polygonLayer === "geoecon-bloc") {
-      const camp = geoeconCampDetail(hoveredPolygon.camp, lang);
-      const mem = geoeconMembershipsMeta(hoveredPolygon.memberships);
+    if (hoveredPolygon.polygonLayer === "swing-bloc") {
+      const country = swingBlocCountryByIso(hoveredPolygon.iso);
+      if (country) return buildSwingBlocHoverCard(country, lang);
       return {
         kind: "polygon",
         title: hoveredPolygon.name,
-        detail: camp,
-        badge: lang === "en" ? "Geoeconomic camp" : "지경학 진영",
-        meta: [hoveredPolygon.iso, mem].filter(Boolean).join(" · ") || undefined,
-        body: geoeconCampMeaning(hoveredPolygon.camp, lang),
+        detail: lang === "en" ? SWING_BLOC_MODE_LABEL.en : SWING_BLOC_MODE_LABEL.ko,
+        badge: lang === "en" ? "Swing · BRICS+ · hedging basket" : "스윙 · BRICS+ · 실리 한 묶음",
+        meta: hoveredPolygon.iso,
+        body:
+          lang === "en"
+            ? "Amber fill marks a Swing · BRICS+ country — a hedging basket separate from the adversarial West / Anti-West mode."
+            : "앰버 채움은 서방 / 반서방 대항 구도와 다른 「스윙 및 브릭스」 한 묶음(실리·줄타기)임을 표시합니다.",
         hint: HOVER.hintDetail(lang),
       };
     }
@@ -795,44 +889,6 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
             ? "Painted in the same red family as CRINK hubs, but lighter — a partner/spoke in the axis sketch, not a formal CRINK member."
             : "CRINK 허브와 같은 빨강 계열이지만 더 옅게 칠합니다. 축 관계망의 연계·협력국이며, CRINK 본국은 아닙니다.",
         hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "country") {
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: hoveredPolygon.nameLong || HOVER.country(lang),
-        meta: [hoveredPolygon.isoA3, hoveredPolygon.continent].filter(Boolean).join(" · ") || undefined,
-        body:
-          lang === "en"
-            ? "Country outline on the basemap. Not an alliance or camp fill — those are separate layers (Allied blocs / Geoeconomic camps)."
-            : "지도 위 국가 윤곽입니다. 진영·지경학 색칠과는 별개이며, 동맹/경제권은 ‘진영 블록’·‘지경학 진영’ 레이어에서 봅니다.",
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "history-polity") {
-      const yearRange =
-        hoveredPolygon.fromYear != null && hoveredPolygon.toYear != null
-          ? lang === "en"
-            ? `${hoveredPolygon.fromYear}–${hoveredPolygon.toYear}`
-            : `${hoveredPolygon.fromYear}–${hoveredPolygon.toYear}`
-          : undefined;
-      const sourceLabel =
-        hoveredPolygon.source === "korea"
-          ? lang === "en"
-            ? "Korea territory overlay"
-            : "한국 영토 오버레이"
-          : lang === "en"
-            ? "Historical polity (Cliopatria)"
-            : "역사 정치체 (Cliopatria)";
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: hoveredPolygon.nameLong || sourceLabel,
-        meta: [yearRange, sourceLabel].filter(Boolean).join(" · ") || undefined,
-        body:
-          lang === "en"
-            ? "Territory name for this history year — modern country borders and names are hidden."
-            : "이 역사 연도의 영토 이름입니다. 현대 국경·국가명은 표시하지 않습니다.",
       };
     }
     if (hoveredPolygon.polygonLayer === "military-base") {
@@ -928,6 +984,9 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     }
     if (hoveredPolygon.polygonLayer === "gps-jam") {
       const pct = Math.round(hoveredPolygon.ratio * 100);
+      const sw = gpsJamSpaceWeather ?? null;
+      const swBadge = sw ? (lang === "en" ? sw.badgeEn : sw.badgeKo) : undefined;
+      const swWarning = sw ? (lang === "en" ? sw.warningEn : sw.warningKo) : null;
       return {
         kind: "polygon",
         title:
@@ -935,11 +994,12 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
             ? `GPS interference · ${pct}%`
             : `GPS 재밍 추정 · ${pct}%`,
         detail: gpsJamLevelLabel(hoveredPolygon.level, lang),
+        badge: swBadge,
         meta:
           lang === "en"
             ? `${hoveredPolygon.total} aircraft · H3 · ${gpsJamDate ?? "—"}`
             : `관측 ${hoveredPolygon.total}대 · H3 · ${gpsJamDate ?? "—"}`,
-        hint: gpsJamDisclaimer(lang),
+        hint: swWarning ? `${swWarning} · ${gpsJamDisclaimer(lang)}` : gpsJamDisclaimer(lang),
       };
     }
     if (isUkraineViinaPolygonLayer(hoveredPolygon.polygonLayer)) {
@@ -960,6 +1020,20 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
   }
 
   if (hoveredPath) {
+    // 군사훈련·통제구역 경로는 일반 항행경보보다 먼저 본다 — 같은 보라색 카드로 묶이면 안 된다
+    if (isMilitaryZonePath(hoveredPath)) {
+      const zone = findMilitaryZone(buildMilitaryWarningZones(navareaFeatures), hoveredPath);
+      if (zone) {
+        return {
+          kind: "military-zone",
+          title: zone.waters || `NAVAREA ${zone.region}`,
+          badge: labelLanguage === "en" ? "Military exercise zone" : "군사훈련 통제구역",
+          rows: militaryZoneHoverRows(zone, labelLanguage),
+          meta: militaryZoneMetaLine(zone, labelLanguage) ?? undefined,
+          hint: labelLanguage === "en" ? "Click for brief" : "클릭 · 전문 브리프",
+        };
+      }
+    }
     const navareaHit = findNavareaFeature(navareaFeatures, hoveredPath);
     if (navareaHit) {
       const shortDesc =
@@ -982,15 +1056,16 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     }
     const exerciseHit = findMilitaryExercise(displayMilitaryExercises, hoveredPath);
     if (exerciseHit) {
-      const conf = EXERCISE_CONFIDENCE_LABEL[exerciseHit.confidence];
+      const lang = labelLanguage === "en" ? "en" : "ko";
+      const domain = exerciseDomain(exerciseHit);
       return {
-        kind: "path",
+        kind: "military-zone",
         title: exerciseHit.title,
-        detail:
-          labelLanguage === "en" ? "Military exercise zone" : "군사 훈련 구역",
-        body: exerciseHit.summary?.slice(0, 160) || exerciseHit.rfGapNote || undefined,
-        meta: labelLanguage === "en" ? conf.en : conf.ko,
-        hint: labelLanguage === "en" ? "Click for brief" : "클릭 · 전보 브리프",
+        badge: exerciseDomainLabel(domain, lang),
+        rows: militaryExerciseHoverRows(exerciseHit, lang),
+        meta: exerciseApproxNote(lang),
+        hint: lang === "en" ? "Click for brief" : "클릭 · 전보 브리프",
+        tone: domain,
       };
     }
     const ukmtoHit = findUkmtoIncident(ukmtoIncidents, hoveredPath);
@@ -1329,6 +1404,7 @@ export function useHoverCard(params: HoverCardParams): HoverCard {
     hoveredPolygon,
     labelLanguage,
     gpsJamDate,
+    gpsJamSpaceWeather,
     ukmtoIncidents,
     navareaFeatures,
     displayMilitaryExercises,
@@ -1349,6 +1425,7 @@ export function useHoverCard(params: HoverCardParams): HoverCard {
         hoveredPolygon,
         labelLanguage,
         gpsJamDate,
+        gpsJamSpaceWeather,
         ukmtoIncidents,
         navareaFeatures,
         displayMilitaryExercises,
@@ -1366,6 +1443,7 @@ export function useHoverCard(params: HoverCardParams): HoverCard {
       hoveredPolygon,
       labelLanguage,
       gpsJamDate,
+      gpsJamSpaceWeather,
       ukmtoIncidents,
       navareaFeatures,
       displayMilitaryExercises,

@@ -4,7 +4,7 @@
  * 유료화는 **레이어 하나만 잘못 섞여도 계약 위반**이다:
  *   adsb.fi  "for personal, non-commercial use only"
  *   ACLED    "Commercial entities may not access or use the Content
- *             without first obtaining a corporate license"
+ *             without first obtaining a corporate license" (제품에서 제거됨)
  *
  * 레이어가 64개고 계속 늘어난다. 사람 기억에 맡길 수 없다.
  */
@@ -48,13 +48,19 @@ describe("commercialGate — 유료 티어 차단", () => {
   });
 
   it("prohibited 는 유료 티어에서 막힌다", () => {
-    const prohibited = NEWS_LAYER_SOURCE_CATALOG.filter(
+    expect(isCommercialSafe("prohibited")).toBe(false);
+    for (const n of NEWS_LAYER_SOURCE_CATALOG.filter(
       (n) => n.commercialUse === "prohibited",
-    );
-    expect(prohibited.length).toBeGreaterThan(0);
-    for (const n of prohibited) {
+    )) {
       expect(canShowInPaidTier(n.layerId), `${n.layerId}`).toBe(false);
     }
+  });
+
+  it("활성 레이어에 상업 금지(prohibited) 소스가 남아 있지 않다", () => {
+    const activeProhibited = NEWS_LAYER_SOURCE_CATALOG.filter(
+      (n) => n.status !== "blocked" && n.commercialUse === "prohibited",
+    ).map((n) => n.layerId);
+    expect(activeProhibited).toEqual([]);
   });
 
   it("license-required 는 라이선스 취득 전까지 막힌다", () => {
@@ -77,7 +83,6 @@ describe("commercialGate — 유료 티어 차단", () => {
 
   it("무료 티어는 라이선스 조건만 지키면 통과한다", () => {
     // 상업 제한이 있어도 무료 열람은 가능하다 — 그게 NC 라이선스의 취지다
-    // (ACLED prohibited 레이어는 blocked 로 내려가 제품에서 제거됨)
     const restricted = NEWS_LAYER_SOURCE_CATALOG.find(
       (n) =>
         (n.commercialUse === "prohibited" || n.commercialUse === "license-required") &&
@@ -132,15 +137,10 @@ describe("commercialGate — 알려진 위험 소스", () => {
     }
   });
 
-  it("ACLED 기반 레이어는 blocked + 상업 이용 불가", () => {
-    const note = NEWS_LAYER_SOURCE_CATALOG.find(
-      (n) => n.layerId === "hapi-conflict-casualties",
-    );
-    expect(note).toBeTruthy();
-    expect(note!.status).toBe("blocked");
-    expect(note!.commercialUse).toBe("prohibited");
-    expect(canShowInTier("hapi-conflict-casualties", "free")).toBe(false);
-    expect(canShowInTier("hapi-conflict-casualties", "paid")).toBe(false);
+  it("ACLED 기반 hapi-conflict-casualties 는 카탈로그에서 제거됐다", () => {
+    expect(
+      NEWS_LAYER_SOURCE_CATALOG.find((n) => n.layerId === "hapi-conflict-casualties"),
+    ).toBeUndefined();
   });
 });
 

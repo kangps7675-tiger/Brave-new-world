@@ -49,7 +49,7 @@ export function AxisRegimePanel({
   return (
     <aside
       id="axis-regime-panel"
-      className="pointer-events-auto absolute right-3 top-20 z-[600] flex max-h-[min(78vh,560px)] w-[min(94vw,340px)] flex-col overflow-hidden rounded-2xl border border-violet-300/20 bg-[#120e18]/92 shadow-2xl backdrop-blur-xl"
+      className="pointer-events-auto absolute right-3 top-20 z-[600] flex max-h-[min(78vh,560px)] w-[min(94vw,340px)] flex-col overflow-hidden rounded-2xl border border-violet-300/20 bg-[#120e18]/92 shadow-2xl"
     >
       <div className="flex items-start justify-between gap-2 border-b border-violet-200/10 px-3 py-2.5">
         <div>

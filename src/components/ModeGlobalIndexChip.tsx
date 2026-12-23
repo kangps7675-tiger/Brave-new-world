@@ -10,8 +10,11 @@ import { SwpcStatusChip } from "@/components/SwpcStatusChip";
 import { FreightStressChip } from "@/components/FreightStressChip";
 import { PortWatchStressChip } from "@/components/PortWatchStressChip";
 import { MarketSessionChip } from "@/components/MarketSessionChip";
+import { StraitTransitChip } from "@/components/StraitTransitChip";
+import { StraitTransitPanel } from "@/components/globe/StraitTransitPanel";
 import { ThemeCompanyBoard } from "@/components/ThemeCompanyBoard";
 import { useSanctionsEvasionSnapshot } from "@/hooks/useSanctionsEvasionSnapshot";
+import { useStraitTransit } from "@/hooks/useStraitTransit";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { MetricExplainId } from "@/lib/metricExplainCopy";
 import type { ViewerMode } from "@/lib/viewPackages";
@@ -35,6 +38,8 @@ type ModeGlobalIndexChipProps = {
   embedded?: boolean;
   /** 설명/SES 패널 열림 — 부모 서랍 forceOpen용 */
   onPanelOpenChange?: (open: boolean) => void;
+  /** 해협 줄을 누를 때 지구본을 그 해협으로 옮긴다 (unifiedFlyTo 연결) */
+  onFlyToCoords?: (lat: number, lng: number, altitude?: number) => void;
 };
 
 /**
@@ -56,22 +61,34 @@ export function ModeGlobalIndexChip({
   className = "",
   embedded = false,
   onPanelOpenChange,
+  onFlyToCoords,
 }: ModeGlobalIndexChipProps) {
   const isEconomy = viewerMode === "economy";
-  const hideForHistory = viewerMode === "history";
   const stackRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [sesPanelOpen, setSesPanelOpen] = useState(false);
   const [explainId, setExplainId] = useState<MetricExplainId | null>(null);
+  const [straitOpen, setStraitOpen] = useState(false);
   const sesEntry = useSanctionsEvasionSnapshot();
+  /* 어느 모드든 상단 지표 더미에 해협 통과량 칩을 둔다 — 마운트 때 한 번 받는다 */
+  const straitTransit = useStraitTransit();
+
+  const showStraitPanel = straitOpen;
 
   useEffect(() => {
-    onPanelOpenChange?.(sesPanelOpen || Boolean(explainId));
-  }, [sesPanelOpen, explainId, onPanelOpenChange]);
+    onPanelOpenChange?.(sesPanelOpen || Boolean(explainId) || showStraitPanel);
+  }, [sesPanelOpen, explainId, showStraitPanel, onPanelOpenChange]);
 
   const openExplain = useCallback((id: MetricExplainId) => {
     setSesPanelOpen(false);
+    setStraitOpen(false);
     setExplainId((prev) => (prev === id ? null : id));
+  }, []);
+
+  const toggleStraitPanel = useCallback(() => {
+    setExplainId(null);
+    setSesPanelOpen(false);
+    setStraitOpen((prev) => !prev);
   }, []);
 
   const publishChromeObstacles = useCallback(() => {
@@ -104,7 +121,7 @@ export function ModeGlobalIndexChip({
 
     let chromeBottom = stackBottom;
     const panelEl = panelRef.current;
-    if ((sesPanelOpen || explainId) && panelEl) {
+    if ((sesPanelOpen || explainId || showStraitPanel) && panelEl) {
       const panelBottom = Math.ceil(panelEl.getBoundingClientRect().bottom);
       chromeBottom = Math.max(stackBottom, panelBottom);
     }
@@ -113,7 +130,7 @@ export function ModeGlobalIndexChip({
     root.style.setProperty("--mode-index-chip-stack-bottom", `${stackBottom}px`);
     root.style.setProperty("--mode-index-chip-bottom", `${chromeBottom}px`);
     root.style.setProperty("--mode-index-chip-width", `${stackWidth}px`);
-  }, [sesPanelOpen, explainId, embedded]);
+  }, [sesPanelOpen, explainId, showStraitPanel, embedded]);
 
   useEffect(() => {
     publishChromeObstacles();
@@ -135,17 +152,13 @@ export function ModeGlobalIndexChip({
       root.style.setProperty("--mode-index-chip-bottom", "0px");
       root.style.setProperty("--mode-index-chip-width", "0px");
     };
-  }, [publishChromeObstacles, sesPanelOpen, explainId]);
+  }, [publishChromeObstacles, sesPanelOpen, explainId, showStraitPanel]);
 
   useEffect(() => {
-    if (!sesPanelOpen && !explainId) return;
+    if (!sesPanelOpen && !explainId && !showStraitPanel) return;
     const id = window.requestAnimationFrame(publishChromeObstacles);
     return () => window.cancelAnimationFrame(id);
-  }, [sesPanelOpen, explainId, publishChromeObstacles]);
-
-  if (hideForHistory) {
-    return null;
-  }
+  }, [sesPanelOpen, explainId, showStraitPanel, publishChromeObstacles]);
 
   const showAuxSwpc = showSwpc && !dense;
   const showSesPanel = !isEconomy && showSesChip && sesPanelOpen;
@@ -189,7 +202,7 @@ export function ModeGlobalIndexChip({
                   aria-expanded={explainId === "gscpi"}
                   aria-label={lang === "en" ? "Explain supply-chain pressure" : "공급망 압력 설명"}
                 >
-                  <GscpiGaugeFromData lang={lang} compact className="shadow-lg backdrop-blur-md" />
+                  <GscpiGaugeFromData lang={lang} compact className="shadow-lg" />
                 </button>
               ) : null}
               <div className="flex flex-wrap justify-end gap-1.5">
@@ -246,7 +259,7 @@ export function ModeGlobalIndexChip({
                   asOf={wtiAsOf}
                   isEstimate={Boolean(wtiIsEstimate)}
                   lang={lang}
-                  className="w-full max-w-full shadow-lg backdrop-blur-md"
+                  className="w-full max-w-full shadow-lg"
                 />
               </button>
               {showSesChip ? (
@@ -260,9 +273,10 @@ export function ModeGlobalIndexChip({
                     active={sesPanelOpen}
                     onClick={() => {
                       setExplainId(null);
+                      setStraitOpen(false);
                       setSesPanelOpen((v) => !v);
                     }}
-                    className="w-full max-w-full shadow-lg backdrop-blur-md"
+                    className="w-full max-w-full shadow-lg"
                   />
                   <button
                     type="button"
@@ -275,6 +289,17 @@ export function ModeGlobalIndexChip({
               ) : null}
             </>
           )}
+          <button
+            type="button"
+            className={chipBtn}
+            onClick={toggleStraitPanel}
+            aria-expanded={straitOpen}
+            aria-label={
+              lang === "en" ? "Strait transit drop index" : "해협 통과량 급감 지수"
+            }
+          >
+            <StraitTransitChip lang={lang} snapshot={straitTransit} active={straitOpen} />
+          </button>
           {showAuxSwpc ? (
             <button
               type="button"
@@ -282,7 +307,7 @@ export function ModeGlobalIndexChip({
               onClick={() => openExplain("swpc")}
               aria-expanded={explainId === "swpc"}
             >
-              <SwpcStatusChip lang={lang} className="shadow-lg backdrop-blur-md" />
+              <SwpcStatusChip lang={lang} className="shadow-lg" />
             </button>
           ) : null}
         </div>
@@ -341,9 +366,41 @@ export function ModeGlobalIndexChip({
           </div>
         ) : null}
 
+        {showStraitPanel ? (
+          <div
+            ref={panelRef}
+            className={`pointer-events-auto w-full max-w-full ${zc("navMenu")} ${
+              embedded ? "relative" : "fixed w-[min(22rem,calc(100vw-1.5rem))]"
+            }`}
+            style={
+              embedded
+                ? {
+                    maxHeight:
+                      "min(24rem, calc(100dvh - var(--bottom-intel-stack-clearance, 8.5rem) - 8rem))",
+                    overflowY: "auto",
+                  }
+                : {
+                    top: "calc(var(--mode-index-chip-stack-bottom, 3.5rem) + 0.4rem)",
+                    right: "clamp(4.75rem, 16vw, 13.5rem)",
+                    maxHeight:
+                      "calc(100dvh - var(--mode-index-chip-stack-bottom, 3.5rem) - var(--bottom-intel-stack-clearance, 8.5rem) - 1.5rem)",
+                    overflowY: "auto",
+                  }
+            }
+            data-chrome-obstacle="strait-transit"
+          >
+            <StraitTransitPanel
+              lang={lang}
+              snapshot={straitTransit}
+              onClose={() => setStraitOpen(false)}
+              onGoToLocation={(lat, lng) => onFlyToCoords?.(lat, lng, 1.2)}
+            />
+          </div>
+        ) : null}
+
         {showShippingRail ? (
           <div
-            className="mt-0.5 w-full max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-[#071018]/88 shadow-lg backdrop-blur-md"
+            className="mt-0.5 w-full max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-[#071018]/88 shadow-lg"
             data-chrome-obstacle="shipping-rail"
           >
             <div className="border-b border-emerald-400/15 px-2.5 py-1.5">

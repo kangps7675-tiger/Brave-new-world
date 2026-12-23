@@ -10,12 +10,16 @@ import {
 } from "@/lib/incidentStack/build";
 import { groupByHormuzAnchorage } from "@/lib/sea/anchorages";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import { ShipIncidentCard } from "@/components/globe/ShipIncidentCard";
 import { IncidentVesselPanel } from "@/components/globe/IncidentVesselPanel";
 import type { AisVessel } from "@/data/geoTypes";
 import { useTr } from "@/hooks/useTr";
 import { useLocalizedTextMap } from "@/hooks/useLocalizedTextMap";
 import { provenanceLines } from "@/lib/provenance";
+import { VERDICT_LABEL as CASE_VERDICT_LABEL } from "@/lib/caseFile/verdict";
+import type { Verdict } from "@/lib/caseFile/types";
 import {
   DESK_HAIRLINE,
   DESK_LABEL,
@@ -45,18 +49,27 @@ type Props = {
   onMarkAllRead?: () => void;
   /** 지도 이동은 이 버튼을 눌렀을 때만 */
   onGoToLocation: (item: StackItem) => void;
+  /** 이 사건을 수신함(보고서함)의 풀스크린 사건 파일로 연다 — 닫으면 수신함으로 돌아간다 */
+  onOpenDossier?: (id: string) => void;
   /** 후보 선박 패널에서 배를 누르면 — 지도에서 그 배를 선택하고 날아간다 */
   onFocusVessel?: (vessel: AisVessel) => void;
   /** 모바일: 처음엔 접힌 채로 하단에 둔다 */
   compact?: boolean;
+  /** 우측 도크 안 — 이름표(제목 줄)는 도크가 들고, 여기서는 내용만 그린다 */
+  embedded?: boolean;
 };
 
-const VERDICT_LABEL = {
-  confirmed: { ko: "확인됨", en: "Confirmed" },
-  partial: { ko: "일부 확인", en: "Partly confirmed" },
-  unconfirmed: { ko: "확인 못 함", en: "Unconfirmed" },
-  refuted: { ko: "반박됨", en: "Refuted" },
-} as const;
+const VERDICT_EN: Record<Verdict, string> = {
+  confirmed: "Confirmed",
+  partial: "Partly confirmed",
+  unconfirmed: "Unconfirmed",
+  refuted: "Refuted",
+};
+
+/** 한국어는 사건 파일(VERDICT_LABEL)과 같은 말을 쓴다 — 화면마다 표기가 갈리지 않게 */
+function verdictText(v: Verdict, en: boolean): string {
+  return en ? VERDICT_EN[v] : CASE_VERDICT_LABEL[v];
+}
 
 function timeLabel(at: number, en: boolean): string {
   const d = new Date(at);
@@ -82,11 +95,13 @@ export function IncidentStack({
   onSelect,
   onMarkAllRead,
   onGoToLocation,
+  onOpenDossier,
   onFocusVessel,
   compact = false,
+  embedded = false,
 }: Props) {
   const en = lang === "en";
-  const [collapsed, setCollapsed] = useState(compact);
+  const [collapsed, setCollapsed] = useState(embedded ? false : compact);
   const [sea, setSea] = useState<StackSea | null>("hormuz");
 
   const presentSeas = useMemo(
@@ -115,37 +130,42 @@ export function IncidentStack({
 
   return (
     <section
-      className={`${DESK_PANEL} flex w-[min(20rem,84vw)] flex-col`}
+      className={
+        embedded ? "flex w-full flex-col" : `${DESK_PANEL} flex w-[min(20rem,84vw)] flex-col`
+      }
       aria-label={en ? "Vessel incident stack" : "선박 사건 스택"}
       data-incident-stack
     >
-      <button
-        type="button"
-        className={`flex w-full items-center justify-between gap-2 bg-amber-500/[0.06] px-2 py-1 text-left transition hover:bg-amber-500/10 ${
-          collapsed ? "" : `border-b ${DESK_HAIRLINE}`
-        }`}
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed((v) => !v)}
-      >
-        <span className={`flex items-center gap-1.5 ${DESK_LABEL}`}>
-          <LiveDot on={items.length > 0} />
-          {en ? "Vessel incidents" : "선박 사건"}
-        </span>
-        <span className={`flex items-center gap-1.5 ${DESK_NUM} text-micro text-amber-200/70`}>
-          {unreadCount > 0 ? (
-            <span className="rounded-sm bg-amber-500 px-1 text-micro font-semibold text-black">
-              {unreadCount}
-            </span>
-          ) : null}
-          {items.length}
-          <span aria-hidden>{collapsed ? "▴" : "▾"}</span>
-        </span>
-      </button>
+      {embedded ? null : (
+        <button
+          type="button"
+          className={`flex w-full items-center justify-between gap-2 bg-cv-termPanel px-2 py-1 text-left transition hover:bg-cv-termLine/40 ${
+            collapsed ? "" : `border-b ${DESK_HAIRLINE}`
+          }`}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((v) => !v)}
+        >
+          <span className={`flex items-center gap-1.5 ${DESK_LABEL}`}>
+            <LiveDot on={items.length > 0} />
+            {en ? "Vessel incidents" : "선박 사건"}
+          </span>
+          <span className={`flex items-center gap-1.5 ${DESK_NUM} text-micro text-cv-termMuted`}>
+            {unreadCount > 0 ? (
+              <span className="rounded-[2px] bg-cv-amber/15 px-1 text-micro font-semibold text-cv-amberText">
+                {unreadCount}
+              </span>
+            ) : null}
+            {items.length}
+            <span aria-hidden>{collapsed ? "▴" : "▾"}</span>
+          </span>
+        </button>
+      )}
 
       {collapsed ? null : (
         <>
-          {(focus ?? visible[0]) ? (
-            <ShipIncidentCard lang={lang} item={(focus ?? visible[0])!} />
+          {/* 우측 도크 안에서는 행을 눌렀을 때만 카드를 편다. 안 누른 최신 건은 위 EventDock이 이미 보여 준다. */}
+          {(embedded ? focus : (focus ?? visible[0])) ? (
+            <ShipIncidentCard lang={lang} item={(embedded ? focus : (focus ?? visible[0]))!} />
           ) : null}
           {focus && focus.source === "ukmto" && onFocusVessel ? (
             <IncidentVesselPanel lang={lang} item={focus} onFocusVessel={onFocusVessel} />
@@ -163,10 +183,10 @@ export function IncidentStack({
                     key={s ?? "all"}
                     type="button"
                     aria-pressed={on}
-                    className={`rounded-[2px] border px-1.5 py-px font-mono text-micro uppercase tracking-wider ${
+                    className={`rounded-[2px] border px-1.5 py-px font-mono text-micro uppercase tracking-wider transition-colors ${
                       on
-                        ? "border-amber-400/70 bg-amber-500/25 text-amber-50"
-                        : "border-amber-700/25 text-amber-200/65 hover:bg-amber-500/10"
+                        ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+                        : "border-cv-termLine text-cv-termMuted hover:bg-cv-termLine/40 hover:text-cv-termText"
                     }`}
                     onClick={() => setSea(s)}
                   >
@@ -178,13 +198,13 @@ export function IncidentStack({
           ) : null}
 
           {onMarkAllRead && unreadCount > 0 ? (
-            <div className={`flex items-center justify-between gap-2 border-b ${DESK_HAIRLINE} px-2 py-0.5 text-micro text-amber-200/60`}>
+            <div className={`flex items-center justify-between gap-2 border-b ${DESK_HAIRLINE} px-2 py-0.5 text-micro text-cv-termMuted`}>
               <span className="tabular-nums">
                 {en ? `${unreadCount} not opened` : `안 연 사건 ${unreadCount}`}
               </span>
               <button
                 type="button"
-                className="rounded-sm px-1 text-amber-200/80 hover:bg-amber-500/15 hover:text-amber-50"
+                className="rounded-[2px] px-1 text-cv-termMuted transition-colors hover:bg-cv-termLine/40 hover:text-cv-amberText"
                 onClick={onMarkAllRead}
               >
                 {en ? "Mark all read" : "모두 읽음 처리"}
@@ -193,16 +213,16 @@ export function IncidentStack({
           ) : null}
 
           {visible.length === 0 ? (
-            <p className="px-2.5 py-2 text-micro text-amber-200/50">
+            <p className="px-2.5 py-2 text-micro text-cv-termMuted">
               {en ? "No vessel incidents." : "선박 사건이 없습니다."}
             </p>
           ) : (
             <ul
-              className={`intel-scroll-y ${compact ? "max-h-[45vh]" : "max-h-[min(60vh,30rem)]"} overflow-y-auto font-sans ${en ? "font-en" : ""}`}
+              className={`intel-scroll-y ${compact ? "max-h-[45vh]" : embedded ? "max-h-[min(48vh,26rem)]" : "max-h-[min(60vh,30rem)]"} overflow-y-auto font-sans ${en ? "font-en" : ""}`}
             >
               {groups.flatMap((g) => [
                 g.name ? (
-                  <li key={`anchorage-${g.id}`} className="border-b border-amber-600/20 px-2 py-1 text-micro font-semibold text-amber-100/90">
+                  <li key={`anchorage-${g.id}`} className="border-b border-cv-termLine/60 bg-cv-termPanel px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-amberText">
                     {g.name}
                   </li>
                 ) : null,
@@ -214,42 +234,40 @@ export function IncidentStack({
                     <button
                       type="button"
                       aria-expanded={open}
-                      className={`flex w-full items-start gap-2 border-b border-amber-600/10 px-2 py-1 text-left hover:bg-amber-500/10 ${
-                        open ? "bg-amber-500/15" : ""
+                      className={`flex w-full items-start gap-2 border-b border-cv-termLine/60 px-2 py-1 text-left transition-colors hover:bg-cv-termLine/30 ${
+                        open ? "bg-cv-termLine/40" : ""
                       } ${isRead && !open ? "opacity-55 hover:opacity-90" : ""}`}
                       onClick={() => onSelect(open ? null : it.id)}
                     >
                       <span className="min-w-0 flex flex-col items-start gap-0.5">
-                        <span className="flex items-center gap-1.5 text-micro font-medium tracking-tight text-amber-300/75">
+                        <span className="flex items-center gap-1.5 text-micro font-medium tracking-tight text-cv-termMuted">
                           {!isRead && it.source === "liveua" ? (
                             <span
                               aria-hidden
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-cv-amber"
                             />
                           ) : null}
-                          <span className={`${DESK_NUM} text-amber-200/90`}>{timeLabel(it.at, en)}</span>
+                          <span className={`${DESK_NUM} text-cv-termMuted`}>{timeLabel(it.at, en)}</span>
                           <span>{it.place}</span>
                           {it.source === "ukmto" ? (
-                            <span className="rounded-sm bg-orange-500/25 px-1 text-orange-100">
+                            <span className="rounded-[2px] bg-cv-amber/15 px-1 text-cv-amberText">
                               UKMTO
                             </span>
                           ) : null}
                           {it.source === "nga" ? (
-                            <span className="rounded-sm bg-sky-500/25 px-1 text-sky-100">NGA</span>
+                            <span className="rounded-[2px] bg-cv-info/20 px-1 text-cv-focus">NGA</span>
                           ) : null}
                           {it.source === "case" ? (
-                            <span className="rounded-sm bg-rose-500/25 px-1 text-rose-100">
+                            <span className="rounded-[2px] bg-cv-danger/20 px-1 text-cv-danger">
                               {en ? "My case" : "내 케이스"}
-                              {it.verdict
-                                ? ` · ${en ? VERDICT_LABEL[it.verdict].en : VERDICT_LABEL[it.verdict].ko}`
-                                : ""}
+                              {it.verdict ? ` · ${verdictText(it.verdict, en)}` : ""}
                             </span>
                           ) : null}
                           {isRead ? (
-                            <span className="text-amber-200/60">✓ {en ? "Read" : "읽음"}</span>
+                            <span className="text-cv-termMuted/70">✓ {en ? "Read" : "읽음"}</span>
                           ) : null}
                         </span>
-                        <span className="line-clamp-1 text-meta font-medium tracking-tight text-amber-50">
+                        <span className="line-clamp-1 text-meta font-medium tracking-tight text-cv-termText">
                           {trRow(it.title)}
                         </span>
                       </span>
@@ -259,6 +277,7 @@ export function IncidentStack({
                         en={en}
                         item={it}
                         onGoToLocation={onGoToLocation}
+                        onOpenDossier={onOpenDossier}
                         onClose={() => onSelect(null)}
                       />
                     ) : null}
@@ -278,11 +297,13 @@ function IncidentCard({
   en,
   item,
   onGoToLocation,
+  onOpenDossier,
   onClose,
 }: {
   en: boolean;
   item: StackItem;
   onGoToLocation: (item: StackItem) => void;
+  onOpenDossier?: (id: string) => void;
   onClose: () => void;
 }) {
   const ev = item.liveua;
@@ -301,32 +322,33 @@ function IncidentCard({
       ).body
     : (ukmtoText.get(item.id) ?? item.detail ?? "").trim();
   const tr = useTr([item.title, rawBody], en ? "en" : "ko");
-  const body = tr(rawBody);
+  const body = stripRawUrls(tr(rawBody));
+  const sourceHref = item.url || item.liveua?.sourceUrl || null;
   const btn =
-    "rounded-sm border border-[#6b4a22]/40 bg-[#efe0bc]/95 px-2 py-0.5 text-micro font-medium text-[#3d2a12] hover:bg-[#e8d6a8]";
+    "rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-0.5 text-micro font-medium text-cv-termText transition-colors hover:border-cv-amber/45 hover:text-cv-amberText";
   return (
     <div
-      className="mx-2 mb-2 space-y-2 rounded-sm border border-[#6b4a22]/45 bg-[#f3e6c8] p-2.5 text-[#2a1c0a]"
+      className="mx-2 mb-2 space-y-2 rounded-[2px] border border-cv-termLine bg-cv-termPanel p-2.5 text-cv-termText"
       data-incident-card
     >
-      <p className="text-meta font-semibold leading-snug">{tr(item.title)}</p>
-      {body ? <p className="text-micro leading-snug text-[#3d2a12]">{body}</p> : null}
+      <p className="text-meta font-semibold leading-snug">{stripRawUrls(tr(item.title))}</p>
+      {body ? <p className="text-micro leading-snug text-cv-termMuted">{body}</p> : null}
       {item.source === "ukmto" ? (
-        <p className="text-micro text-[#5c4020]/80">
+        <p className="text-micro text-cv-termMuted">
           {en
             ? "Source: UKMTO (UK Royal Navy). Vessel names are withheld."
             : "출처: UKMTO(영국 해군). 선박명은 공개되지 않습니다."}
         </p>
       ) : null}
       {item.source === "nga" ? (
-        <p className="text-micro text-[#5c4020]/80">
+        <p className="text-micro text-cv-termMuted">
           {en
             ? "Source: US NGA maritime safety broadcast (HYDROPAC/HYDROLANT/NAVAREA)."
             : "출처: 미 NGA 항행안전 방송(HYDROPAC·HYDROLANT·NAVAREA). 선박명이 공개됩니다."}
         </p>
       ) : null}
       {item.times ? (
-        <dl className="space-y-0.5 text-micro text-[#5c4020]/85">
+        <dl className="space-y-0.5 text-micro text-cv-termMuted">
           {provenanceLines(
             item.times,
             stackSourceName(item),
@@ -342,16 +364,29 @@ function IncidentCard({
       {item.caseId ? (
         <a
           href={`/case/${encodeURIComponent(item.caseId)}`}
-          className="block text-micro text-[#3d2a12] underline underline-offset-2"
+          className="block text-micro text-cv-amberText underline underline-offset-2"
         >
           {en ? "Open case file" : "케이스 파일 열기"}
         </a>
       ) : null}
-      <p className="text-micro tabular-nums text-[#5c4020]/80">
-        {item.lat.toFixed(3)}, {item.lng.toFixed(3)}
-        {en ? " · approximate location" : " · 위치는 근사치"}
-      </p>
+      {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
+        <p className="text-micro tabular-nums text-cv-termMuted">
+          {item.lat.toFixed(3)}, {item.lng.toFixed(3)}
+          {en ? " · approximate location" : " · 위치는 근사치"}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-1.5">
+        <ParchmentSourceButton href={sourceHref} en={en} tone="terminal" source="incident-stack" />
+        {onOpenDossier ? (
+          <button
+            type="button"
+            className={`${btn} font-semibold`}
+            onClick={() => onOpenDossier(item.id)}
+            data-open-dossier
+          >
+            {en ? "Open dossier →" : "보고서함에서 보기 →"}
+          </button>
+        ) : null}
         <button type="button" className={btn} onClick={() => onGoToLocation(item)}>
           {en ? "Go to location" : "위치로 가기"}
         </button>

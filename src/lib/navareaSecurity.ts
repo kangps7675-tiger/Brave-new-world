@@ -1,5 +1,13 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NavareaFeaturePoint } from "@/lib/navareaHatch";
+import {
+  militaryZoneMetaLine,
+  militaryZoneShapeSummary,
+  militaryZoneWindowLabel,
+  type MilitaryWarningZone,
+} from "@/lib/militaryZonePolygons";
+import { navalCountryLabel, navalKindLabel } from "@/lib/maritime/navalActivity";
+import { classifyLaunchHazardText } from "@/lib/globalMissileWatch";
 
 /** 중·러 훈련 · 북한 미사일 등 안보 직결 NAVAREA */
 export type NavareaSecurityKind = "exercise" | "missile" | "other-security";
@@ -14,7 +22,8 @@ export function classifyNavareaSecurity(
   feature: Pick<NavareaFeaturePoint, "description" | "areaHint">,
 ): NavareaSecurityKind | null {
   const blob = `${feature.areaHint}\n${feature.description}`;
-  if (MISSILE_RE.test(blob)) return "missile";
+  // 글로벌 탄도미사일 · 발사체 낙하 · 재진입 · 위험구역 키워드(globalMissileWatch)까지 미사일 위험으로 본다.
+  if (MISSILE_RE.test(blob) || classifyLaunchHazardText(blob) != null) return "missile";
   if (EXERCISE_RE.test(blob)) return "exercise";
   return null;
 }
@@ -140,6 +149,19 @@ export function buildNavareaBriefingContent(
     summarizeBody(feature.description),
     lang,
   );
+  // NAVAREA XI(일본 해상보안청) 탄도미사일·발사체 경보가 한반도 주변 해역이면 북한 특화 맥락을 한 줄 덧붙인다.
+  // 어느 쪽이 쐈는지는 경보 본문이 말하지 않으면 단정하지 않는다.
+  const koreaMissileWarning =
+    feature.region === "XI" &&
+    kind === "missile" &&
+    coords.lat >= 33 &&
+    coords.lat <= 43 &&
+    coords.lng >= 122 &&
+    coords.lng <= 133;
+  const dprkNoteKo =
+    "한반도 주변 해역의 탄도미사일·발사체 경보입니다. 북한 발사·연소·낙하 가능성은 있으나 직접 인과는 미확인입니다.";
+  const dprkNoteEn =
+    "Ballistic missile or launch hazard warning in waters around the Korean Peninsula. A North Korean launch, combustion or splash is possible; a direct link is unconfirmed.";
 
   if (lang === "en") {
     return {
@@ -151,6 +173,7 @@ export function buildNavareaBriefingContent(
           : "Treat as an active military exercise / gunnery closure until cancelled.",
         when ? `Message time (UTC): ${when}.` : "Message time not stated.",
         body || "Full text not available in this snapshot.",
+        ...(koreaMissileWarning ? [dprkNoteEn] : []),
         "Official JHOD/NGA text — verify against primary sources before operational use.",
       ],
       lat: coords.lat,
@@ -169,12 +192,84 @@ export function buildNavareaBriefingContent(
         : "군사 훈련·사격 폐쇄 해역으로 보고 만료·취소될 때까지 유의하세요.",
       when ? `메시지 시각(UTC): ${when}.` : "메시지 시각은 명시되지 않았습니다.",
       body || "본문 스냅샷이 비어 있습니다.",
+      ...(koreaMissileWarning ? [dprkNoteKo] : []),
       "JHOD/NGA 공식 TXT 기반 — 작전에 쓰기 전 1차 출처로 교차확인하세요.",
     ],
     lat: coords.lat,
     lng: coords.lng,
     featureId: feature.id,
     kind,
+  };
+}
+
+/**
+ * 군사훈련 통제구역 클릭 → 양피지 브리프.
+ *
+ * 국가·경보 번호·훈련/통제 내용·발효 일시를 위에서부터 차례로 적는다.
+ * 원문에 없는 수행 주체는 "명시 없음"으로 남기고, 국가를 못 붙이면 관할 구역만 쓴다.
+ */
+export function buildMilitaryZoneBriefingContent(
+  zone: MilitaryWarningZone,
+  lang: LabelLanguage,
+): NavareaBriefingContent | null {
+  const center = zone.center;
+  if (!center) return null;
+  const country =
+    zone.country === "UNKNOWN"
+      ? lang === "en"
+        ? "Unattributed"
+        : "국가 미상"
+      : navalCountryLabel(zone.country, lang);
+  const kind = navalKindLabel(zone.kind, lang);
+  const actorNote =
+    zone.attribution === "stated-country"
+      ? lang === "en"
+        ? ` Named in the text as ${zone.statedName ?? "this country"}; the exercising actor is not stated.`
+        : ` 원문 표기는 ${zone.statedName ?? "해당 국가"}이며, 훈련 주체는 명시되지 않았습니다.`
+      : "";
+  const jurisdiction =
+    zone.country === "UNKNOWN"
+      ? lang === "en"
+        ? `Jurisdiction NAVAREA ${zone.region}${zone.waters ? ` · ${zone.waters}` : ""}.`
+        : `관할은 NAVAREA ${zone.region}${zone.waters ? ` · ${zone.waters}` : ""}입니다.`
+      : "";
+  const where = [zone.waters, zone.region ? `NAVAREA ${zone.region}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  const shape = militaryZoneShapeSummary(zone, lang);
+  const window = militaryZoneWindowLabel(zone, lang);
+  const meta = militaryZoneMetaLine(zone, lang);
+
+  if (lang === "en") {
+    return {
+      title: `${country} · ${kind}`,
+      paragraphs: [
+        `Warning ${zone.id}${where ? ` · ${where}` : ""}.`,
+        `${kind}${shape ? ` · ${shape}` : ""}.${actorNote}${jurisdiction}`,
+        `In force ${window}${zone.schedule.note ? ` (${zone.schedule.note})` : ""}.${meta ? ` ${meta}.` : ""}`,
+        zone.activityLine ?? "Activity line not stated in the warning text.",
+        "Official JHOD/NGA navigational warning text — verify against the primary message before operational use.",
+      ],
+      lat: center.lat,
+      lng: center.lng,
+      featureId: zone.id,
+      kind: zone.kind === "missile-test" ? "missile" : "exercise",
+    };
+  }
+
+  return {
+    title: `${country} · ${kind}`,
+    paragraphs: [
+      `경보 ${zone.id}${where ? ` · ${where}` : ""}.`,
+      `${kind}${shape ? ` · ${shape}` : ""}.${actorNote}${jurisdiction}`,
+      `발효 ${window}${zone.schedule.note ? ` (${zone.schedule.note})` : ""}.${meta ? ` ${meta}.` : ""}`,
+      zone.activityLine ?? "경보 본문에 활동 문장이 없습니다.",
+      "JHOD/NGA 공식 항행경보 원문 기반 — 작전에 쓰기 전 1차 출처로 교차확인하세요.",
+    ],
+    lat: center.lat,
+    lng: center.lng,
+    featureId: zone.id,
+    kind: zone.kind === "missile-test" ? "missile" : "exercise",
   };
 }
 

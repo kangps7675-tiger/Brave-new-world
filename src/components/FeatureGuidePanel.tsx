@@ -38,7 +38,7 @@ const GUIDE_SECTIONS_KO: GuideSection[] = [
   {
     title: "이 화면은 무엇인가요",
     steps: [
-      "지구본 위에 지정학 속보를 찍고, 소식마다 출처와 확인 상태(확인·유력·자료 없음)를 붙여서 그 소식이 믿을 만한지 근거를 보고 직접 따져 볼 수 있게 만든 화면입니다.",
+      "지구본 위에 지정학 속보를 찍고, 소식마다 출처와 확인 상태(확인·유력·단독 보도·자료 없음)를 붙여서 그 소식이 믿을 만한지 근거를 보고 직접 따져 볼 수 있게 만든 화면입니다.",
       "속보를 누르면 그 소식의 원문 출처, 당사국이 낸 공식 문서, 관련 분석과 기사가 한곳에 모입니다. 해운(홍해·호르무즈)은 그중 첫 연재 주제입니다.",
       "모든 판정에는 근거와 한계를 같이 적습니다. 자료가 없는 구간은 「배가 없었다」가 아니라 「자료가 없다」로 표시합니다.",
     ],
@@ -49,16 +49,16 @@ const GUIDE_SECTIONS_KO: GuideSection[] = [
       "UKMTO(영국 해군 해상무역작전본부) 피습·나포 경보가 뜨면 그 위치에 빗금 원이 그려집니다. 지도를 확대할수록 원이 작아져 실제 경보 범위에 가까워집니다.",
       "NAVAREA(해역별로 발령되는 항행경보, 사격훈련·기뢰·위험 구역 알림)는 해당 해역에 면으로 표시됩니다.",
       "AIS(선박이 스스로 쏘는 위치 신호)로 상선·군함 항적을 봅니다. 신호가 끊긴 구간은 비워 두고 추측으로 잇지 않습니다.",
-      "불꽃은 공습·피격 지점입니다. 항구·정유소·에너지 시설이 맞은 경우는 시설 이름과 함께 표시됩니다.",
+      "불꽃은 공습·피격 지점입니다. 같은 사건을 다룬 독립 매체가 많을수록 또렷하게, 적을수록 흐리게 그립니다(확인 > 유력 > 단독 > 자료 없음). 같은 곳·같은 시간에 UKMTO 공격 경보가 있으면 유력 이상으로 칩니다. 항구·정유소·에너지 시설이 맞은 경우는 시설 이름과 함께 표시됩니다.",
       "미 항모와 군용기는 공개 신호(ADS-B, 항공기가 보내는 위치 신호)로 잡힌 것만 보입니다. 안 보인다고 없는 것은 아닙니다.",
     ],
   },
   {
     title: "오른쪽 속보창",
     steps: [
-      "큰 사건이 생기면 화면 오른쪽에 속보창이 알아서 뜹니다. 기준은 세 가지입니다 — 시설·기반시설·인명 피해가 확인된 타격, 선박 피격, 민감 지역의 외교·강경 발언 같은 정세 변화.",
+      "큰 사건이 생기면 화면 오른쪽에 속보창이 알아서 뜹니다. 기준은 세 가지입니다. 시설·기반시설·인명 피해가 확인된 타격, 선박 피격, 민감 지역의 외교·강경 발언 같은 정세 변화.",
       "창 안 왼쪽 목록은 타격 · 선박 · 정세 · 전선으로 묶여 있고, 묶음 안에서는 최신순입니다. 새로 들어온 건 NEW 표시가 붙습니다.",
-      "목록에서 항목을 누르면 그 사건 하나에 대한 사진·본문·근거가 큰 양피지로 열리고, 지도는 그 지역으로 날아가 머뭅니다. 이전·다음 버튼과 위아래 방향키로 넘길 수 있습니다.",
+      "목록에서 항목을 누르면 그 사건의 사진·본문·근거가 큰 양피지로 열리고, 지도는 그 지역으로 날아가 머뭅니다. 이전·다음 버튼과 위아래 방향키로 넘길 수 있습니다.",
       "사진은 속보 원문 사진을 먼저 쓰고, 없으면 같은 사건을 다룬 기사 사진을 출처와 함께 붙입니다. 현장 사진이 아닐 수 있는 경우에는 그렇다고 적습니다.",
       "한글 모드에서는 속보창의 제목·본문·근거가 모두 한글로 나옵니다.",
     ],
@@ -85,7 +85,7 @@ const GUIDE_SECTIONS_KO: GuideSection[] = [
     steps: [
       "왼쪽 「메뉴」의 「무엇을 볼까요」에서 해운 위험 · 전선·분쟁 · 3D 관측 미리보기 중 하나를 고르면 그에 맞는 레이어가 한 번에 켜집니다.",
       "상단 검색창 옆 「묻기」에 홍해·호르무즈·흑해처럼 짧게 적으면 관련 레이어가 켜지고 지도가 그쪽으로 이동합니다. 긴 해설이 아니라 지도를 맞추는 기능입니다.",
-      "상단 「올릴 것」이나 메뉴의 「지도에 올릴 것」에서 레이어를 하나씩 켜고 끌 수 있습니다. 레이어는 지도 위에 겹쳐 보이는 정보층입니다.",
+      "상단 「레이어」나 메뉴의 「레이어」에서 레이어를 하나씩 켜고 끌 수 있습니다. 레이어는 지도 위에 겹쳐 보이는 정보층입니다.",
     ],
   },
   {
@@ -115,8 +115,8 @@ const GUIDE_SECTIONS_KO: GuideSection[] = [
     steps: [
       "드래그하면 지구본이 돌고, 스크롤하면 확대·축소되며, 빈 바다를 두 번 클릭하면 그 지점으로 확대됩니다.",
       "카메라가 사선으로 눕혀졌을 때 Alt를 누른 채 드래그하면 기울기와 회전을 조절합니다. 좌우는 돌리기, 위아래는 눕히기·세우기입니다.",
-      "기사·속보 카드의 🎯(지도) 버튼을 누르면 창을 닫고 그 현장으로 화면이 날아갑니다.",
-      "왼쪽 「메뉴」에는 지도에 올릴 것·화면 설정·데이터 출처·도움말이 들어 있습니다.",
+      "기사·속보 카드의 「지도」 버튼을 누르면 창을 닫고 그 현장으로 화면이 날아갑니다.",
+      "왼쪽 「메뉴」에는 레이어·화면 설정·데이터 출처·도움말이 들어 있습니다.",
     ],
   },
 ];
@@ -125,7 +125,7 @@ const GUIDE_SECTIONS_EN: GuideSection[] = [
   {
     title: "What is this screen?",
     steps: [
-      "A globe that pins geopolitical alerts, each with its sources and a status (confirmed, likely, no data), so you can judge from the evidence whether an alert holds up.",
+      "A globe that pins geopolitical alerts, each with its sources and a status (confirmed, likely, single report, no data), so you can judge from the evidence whether an alert holds up.",
       "Open an alert and its original sources, official documents from the parties involved, and related analysis and press reports are gathered in one place. Shipping (the Red Sea, Hormuz) is the first series topic.",
       "Every judgement shows its basis and its limits. A stretch with no signal reads “no data”, never “no ship was there”.",
     ],
@@ -136,7 +136,7 @@ const GUIDE_SECTIONS_EN: GuideSection[] = [
       "When UKMTO (the UK Royal Navy's maritime trade operations office) reports an attack or seizure, a hatched circle appears there. The circle shrinks as you zoom in, closer to the real alert radius.",
       "NAVAREA warnings (area navigation alerts: firing drills, mines, hazard zones) show as areas on the sea.",
       "AIS (the position signal ships broadcast) draws merchant and naval tracks. Gaps are left empty, not bridged by guesswork.",
-      "Flames mark strikes. When a port, refinery, or energy site is hit, its name is shown with it.",
+      "Flames mark strikes. The more independent outlets cover the same strike, the more solid the flame (confirmed, likely, solo, no data). A UKMTO attack warning for the same place and time counts as likely at least. When a port, refinery, or energy site is hit, its name is shown with it.",
       "US carriers and military aircraft appear only when public signals (ADS-B, the position signal aircraft broadcast) catch them. Not seeing one does not mean none is there.",
     ],
   },
@@ -202,7 +202,7 @@ const GUIDE_SECTIONS_EN: GuideSection[] = [
     steps: [
       "Drag to rotate, scroll to zoom, double-click empty ocean to zoom into that point.",
       "When the camera is tilted, hold Alt and drag to adjust pitch and bearing: left/right spins, up/down tilts.",
-      "The 🎯 (map) button on a story card closes the window and flies to the spot.",
+      "The map button on a story card closes the window and flies to the spot.",
       "Left 「Menu」 holds What to show, Display, data sources, and help.",
     ],
   },
@@ -213,7 +213,7 @@ const ECONOMY_GUIDE_SECTIONS_KO: GuideSection[] = [
     title: "지경학 데스크",
     steps: [
       "같은 터미널의 시장 창입니다. 지정학(GTS·전선·제재 회피)과 짝을 이루며, 초크·에너지·항로로 ‘돈이 어디서 막히는가’를 봅니다.",
-      "GSCPI·PortWatch·해운 프록시는 막힘 강도. 지도는 그 원인이 어디인지 보여 줍니다.",
+      "GSCPI·IMF 항만 물동량·해운 프록시는 막힘 강도. 지도는 그 원인이 어디인지 보여 줍니다.",
     ],
   },
   {
@@ -221,23 +221,23 @@ const ECONOMY_GUIDE_SECTIONS_KO: GuideSection[] = [
     steps: [
       "초크포인트 스트레스 양피지에도 「교차확인 / 얇음」 같은 근거 등급이 붙습니다. 투자 신호가 아니라 공개 관측이 얼마나 겹쳤는지입니다.",
       "「왜?」로 왜 중요한지·얼마나 믿을지를 보고, 「관측에서 보기」로 3D 관측대로 넘어갈 수 있습니다. 전황 보고서는 여기 없습니다.",
-      "근거가 부족한 경보는 큰 양피지에 올리지 않습니다 — 다 보여주기보다, 읽을 만한 것만 강조합니다.",
+      "근거가 부족한 경보는 큰 양피지에 올리지 않습니다. 다 보여주기보다 읽을 만한 것만 강조합니다.",
     ],
   },
   {
     title: "빠른 시작",
     steps: [
       "첫 화면: 초크포인트 · 항로 · 항구 · 가스/LNG · 무역 코리도 · 에너지·결제 축.",
-      "상단 「올릴 것」 또는 왼쪽 「메뉴」에서 BRI/DFC·송유관·민간 AIS·제재 명단은 필요할 때만 켭니다.",
+      "상단 「레이어」 또는 왼쪽 「메뉴」에서 BRI/DFC·송유관·민간 AIS·제재 명단은 필요할 때만 켭니다.",
       "검색 옆 「묻기」로 호르무즈·수에즈를 물으면 물류·초크 레이어를 맞출 수 있습니다.",
-      "하단 📈·티커로 유가·VIX·지수를 보고, 허브를 고르면 관련 시장이 열립니다. (투자 권유 아님)",
+      "하단 시황 버튼·티커로 유가·VIX·지수를 보고, 허브를 고르면 관련 시장이 열립니다. (투자 권유 아님)",
     ],
   },
   {
     title: "일일 공급망 랭킹",
     steps: [
       "좌하단 「공급망 TOP 5」는 초크포인트별 AIS·인근 긴장 신호를 묶어 매일 집계합니다.",
-      "지정학 「위험 지역」카드와 같은 날 한 쌍으로 공유하면 콘텐츠 엔진이 됩니다.",
+      "지정학 「위험 지역」카드와 함께 공유하면 그날 위험 지역과 공급망 순위를 한 번에 볼 수 있습니다.",
     ],
   },
   {
@@ -252,8 +252,8 @@ const ECONOMY_GUIDE_SECTIONS_KO: GuideSection[] = [
     title: "하단 시세줄 · 경제 정보",
     steps: [
       "화면 아래 좁은 패널에 주요 증시·VIX(공포지수)·유가가 흐르는 시세 표시줄(티커)로 나옵니다.",
-      "📈 버튼을 누르면 경제 뉴스와 증시 화면을 모은 정보 요약 창(인텔 시트)이 열립니다.",
-      "뉴스는 신뢰도 등급으로 나뉩니다 — 공식·통신사 / 시장 전문 매체 / 아직 확인 안 된 속보.",
+      "시황 버튼을 누르면 경제 뉴스와 증시 화면을 모은 정보 요약 창(인텔 시트)이 열립니다.",
+      "뉴스는 신뢰도 등급으로 나뉩니다. 공식·통신사, 시장 전문 매체, 아직 확인 안 된 속보.",
     ],
   },
   {
@@ -280,7 +280,7 @@ const ECONOMY_GUIDE_SECTIONS_EN: GuideSection[] = [
     title: "Geoeconomics desk",
     steps: [
       "The markets desk — pairs with geopolitics (GTS, fronts, sanctions-evasion intensity) for chokepoints, energy, and shipping stress.",
-      "GSCPI, PortWatch, and shipping proxies measure congestion; the map shows where it comes from.",
+      "GSCPI, IMF PortWatch, and shipping proxies measure congestion; the map shows where it comes from.",
     ],
   },
   {
@@ -297,7 +297,7 @@ const ECONOMY_GUIDE_SECTIONS_EN: GuideSection[] = [
       "First screen: chokepoints, shipping lanes, ports, gas/LNG, land logistics corridors, energy/payment axes.",
       "Use top 「Show」 or left 「Menu」 for BRI/DFC, oil pipelines, civilian AIS, sanctions list — only when needed.",
       "「Ask」 beside search aligns logistics layers for Hormuz, Suez, and lanes.",
-      "Use 📈 and the ticker for oil, VIX, and indices; hubs open related markets (not investment advice).",
+      "Use the markets button and the ticker for oil, VIX, and indices; hubs open related markets (not investment advice).",
     ],
   },
   {
@@ -319,7 +319,7 @@ const ECONOMY_GUIDE_SECTIONS_EN: GuideSection[] = [
     title: "Ticker strip · economy intel",
     steps: [
       "The bottom strip streams major indices, VIX, and oil as a ticker.",
-      "📈 opens an intel sheet with economy news and markets.",
+      "The markets button opens an intel sheet with economy news and markets.",
       "News is split by trust tier — official/wire · specialist market media · unverified breaking.",
     ],
   },
@@ -369,7 +369,7 @@ export function FeatureGuidePanel({
       <button
         type="button"
         aria-label={en ? "Close guide" : "사용 안내 닫기"}
-        className={`fixed inset-0 ${zc("panelScrim")} bg-[#0a1528]/50 backdrop-blur-[1px]`}
+        className={`fixed inset-0 ${zc("panelScrim")} bg-[#0a1528]/50`}
         onClick={onClose}
       />
       <aside
@@ -492,7 +492,7 @@ export function FeatureGuideButton({
         id="feature-guide-button"
         aria-label={t("hoverHelpOpenAria")}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/55 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-200/30 hover:bg-[#254875]/65"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/88 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
       >
         {t("hoverHelp")}
       </button>

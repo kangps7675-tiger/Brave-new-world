@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   frictionEpisodeById,
   frictionEpisodeWarGeometry,
@@ -10,16 +11,6 @@ import {
   type FrictionEpisode,
 } from "@/data/frictionEpisodes";
 import { frictionDeepDoc } from "@/data/frictionEpisodeDeep";
-import {
-  territorialEpisodeById,
-  type TerritorialDisputeEpisode,
-} from "@/data/territorialDisputeEpisodes";
-import {
-  territorialDeepDoc,
-  territorialEpisodeLat,
-  territorialEpisodeLng,
-  territorialEpisodeWarGeometry,
-} from "@/data/territorialDisputeDeep";
 import { ECONOMY_OVERVIEW_CALLOUTS, economyAxisArrowPaths } from "@/data/economyOverviewFormations";
 import { MARITIME_OVERVIEW_CALLOUTS, STRATEGIC_OVERVIEW_CALLOUTS } from "@/data/strategicFormations";
 import type { MilitaryAircraft, AisVessel, TransportPath } from "@/data/geoTypes";
@@ -36,6 +27,11 @@ import { militaryExercisesToPaths } from "@/lib/militaryExerciseHatch";
 import { militaryExerciseHtmlMarkers } from "@/lib/militaryExerciseMarkers";
 import { applyRfTrackBoost, type MilitaryExercise } from "@/lib/militaryExercises";
 import { navareaFeaturesToPaths, type NavareaFeaturePoint } from "@/lib/navareaHatch";
+import { militaryZoneToPaths } from "@/lib/navareaHatch";
+import {
+  buildMilitaryWarningZones,
+  generalNavareaFeatures,
+} from "@/lib/militaryZonePolygons";
 import type { ReefWatchPayload } from "@/lib/reefWatch";
 import { reefWatchFeatureHtmlMarkers, reefWatchTrafficHtmlMarkers } from "@/lib/reefWatchMarkers";
 import {
@@ -47,6 +43,7 @@ import {
 import { observationsForGroupKey, type ShipTrailMode } from "@/lib/shipMovements/shipMovementBrief";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import { strategicPostureHtmlMarkers, strategicSupportArrowPaths } from "@/lib/strategicFormationMarkers";
+import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
 import { ukmtoIncidentToHatchPaths, ukmtoRadiusDegForZoom, type UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 
 export type UseEpisodePostureOverlaysOptions = {
@@ -57,14 +54,10 @@ export type UseEpisodePostureOverlaysOptions = {
   isConflictViewer: boolean;
   hubFocusMode: NavSelection["focusMode"] | null;
 
-  /** friction / territorial 에피소드 선택 상태 */
+  /** friction 에피소드 선택 상태 */
   frictionEpisodeBrief: FrictionEpisode | null;
   regimeSelectedEpisodeId: string | null;
   frictionActiveStageId: string | null;
-  territorialEpisodeBrief: TerritorialDisputeEpisode | null;
-  disputeEpisodeSelectedId: string | null;
-  territorialActiveStageId: string | null;
-  territorialRevealedStageIds: string[];
 
   /** ship moves / exercises / maritime hatch 입력 */
   shipMovesMap: PublicShipObservation[];
@@ -84,6 +77,8 @@ export type UseEpisodePostureOverlaysOptions = {
   /** 지도 줌 — UKMTO 빗금 원이 줌인할수록 작아지게 한다 */
   mapZoom?: number;
   showNavareaWarnings: boolean;
+  /** 군사훈련·실사격 통제구역 — 앰버 빗금 (일반 항행경보와 분리) */
+  showMilitaryWarningZones: boolean;
   showMilitaryExercises: boolean;
   showEastAsiaAdiz: boolean;
   showMilitaryActivity: boolean;
@@ -105,10 +100,6 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     frictionEpisodeBrief,
     regimeSelectedEpisodeId,
     frictionActiveStageId,
-    territorialEpisodeBrief,
-    disputeEpisodeSelectedId,
-    territorialActiveStageId,
-    territorialRevealedStageIds,
     shipMovesMap,
     shipMovesTimeline,
     shipMovesTrailMode,
@@ -124,6 +115,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     showUkmtoIncidents,
     mapZoom,
     showNavareaWarnings,
+    showMilitaryWarningZones,
     showMilitaryExercises,
     showEastAsiaAdiz,
     showMilitaryActivity,
@@ -131,10 +123,16 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     showReefWatch,
   } = opts;
 
+  /**
+   * 전역 뷰 판정 — 지구 전체가 한 화면일 때 전략태세 알약·개관 콜아웃·동맹 지원선은 끈다.
+   * 겹친 라벨과 굵은 호가 대륙을 가려 지도가 안 읽힌다(줌 3.4부터 다시 켬).
+   */
+  const globalChromeHidden = isGlobalOverviewZoom(mapZoom);
+
   const [financialHubTick, setFinancialHubTick] = useState(0);
   /** 분쟁 외교사 선택 시 — 체크박스 없이 해당 좌표만 전쟁구역 빗금 */
   const activeFrictionEpisode = useMemo<FrictionEpisode | null>(() => {
-    if (hubFocusMode !== "regime" && hubFocusMode !== "disputes") return null;
+    if (hubFocusMode !== "regime") return null;
     if (frictionEpisodeBrief) return frictionEpisodeBrief;
     if (regimeSelectedEpisodeId) return frictionEpisodeById(regimeSelectedEpisodeId) ?? null;
     return null;
@@ -176,7 +174,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
   const frictionStageMarkers = useMemo<FrictionStageHtmlMarker[]>(() => {
     if (
       !activeFrictionEpisode ||
-      (hubFocusMode !== "regime" && hubFocusMode !== "disputes")
+      (hubFocusMode !== "regime")
     ) {
       return [];
     }
@@ -196,73 +194,6 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
           : `${stage.order}. ${stage.titleKo}`,
     }));
   }, [activeFrictionEpisode, frictionActiveStageId, hubFocusMode, labelLanguage]);
-
-  const activeTerritorialEpisode = useMemo<TerritorialDisputeEpisode | null>(() => {
-    if (hubFocusMode !== "disputes") return null;
-    if (territorialEpisodeBrief) return territorialEpisodeBrief;
-    return territorialEpisodeById(disputeEpisodeSelectedId);
-  }, [disputeEpisodeSelectedId, hubFocusMode, territorialEpisodeBrief]);
-
-  const territorialWarZonePaths = useMemo<TransportPath[]>(() => {
-    if (!activeTerritorialEpisode) return [];
-    const style = TENSION_GRADE_STYLES.combat;
-    return geometryToAccentOutlineAndHatch(
-      `territorial-war-${activeTerritorialEpisode.id}`,
-      activeTerritorialEpisode.locationName,
-      territorialEpisodeWarGeometry(activeTerritorialEpisode),
-      {
-        outlineKind: "dispute-zone",
-        hatchKind: "conflict-hatch",
-        outlineColor: "rgba(251,113,133,0.88)",
-        hatchColor: style.hatch,
-        pattern: style.pattern,
-        preferDetailSegments: false,
-      },
-    );
-  }, [activeTerritorialEpisode]);
-
-  const territorialPinMarkers = useMemo(() => {
-    if (!activeTerritorialEpisode) return [];
-    return [
-      {
-        markerId: `territorial-pin-${activeTerritorialEpisode.id}`,
-        displayKind: "friction-pin" as const,
-        id: activeTerritorialEpisode.id,
-        lat: territorialEpisodeLat(activeTerritorialEpisode),
-        lng: territorialEpisodeLng(activeTerritorialEpisode),
-        label: `${activeTerritorialEpisode.title} · ${activeTerritorialEpisode.locationName}`,
-        color: "rgba(251, 113, 133, 0.92)",
-      },
-    ];
-  }, [activeTerritorialEpisode]);
-
-  const territorialStageMarkers = useMemo<FrictionStageHtmlMarker[]>(() => {
-    if (!activeTerritorialEpisode || hubFocusMode !== "disputes") return [];
-    const deep = territorialDeepDoc(activeTerritorialEpisode.id);
-    if (!deep) return [];
-    return deep.stages
-      .filter((stage) => territorialRevealedStageIds.includes(stage.id))
-      .map((stage) => ({
-        markerId: `territorial-stage-${stage.id}`,
-        displayKind: "friction-stage" as const,
-        id: stage.id,
-        lat: stage.coordinates[1],
-        lng: stage.coordinates[0],
-        order: stage.order,
-        active: stage.id === territorialActiveStageId,
-        tone: "rose" as const,
-        label:
-          labelLanguage === "en"
-            ? `${stage.order}. ${stage.titleEn}`
-            : `${stage.order}. ${stage.titleKo}`,
-      }));
-  }, [
-    activeTerritorialEpisode,
-    hubFocusMode,
-    labelLanguage,
-    territorialActiveStageId,
-    territorialRevealedStageIds,
-  ]);
 
   const combinedShipMovesMap = useMemo(() => {
     const byId = new Map<string, PublicShipObservation>();
@@ -339,18 +270,32 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     const radiusDeg = ukmtoRadiusDegForZoom(mapZoom ?? 0);
     const out: TransportPath[] = [];
     for (const incident of ukmtoIncidents) {
+      // 복원 불가능한 육지 좌표(원천 오타)는 지도 핀만 찍지 않는다
+      if (incident.pinHidden) continue;
       out.push(...ukmtoIncidentToHatchPaths(incident, radiusDeg));
     }
     return out;
   }, [showUkmtoIncidents, ukmtoIncidents, mapZoom]);
 
-  /** NAVAREA → 보라색 폴리곤/선 */
+  /** 군사훈련·실사격 통제구역 — 같은 NAVAREA 스냅샷에서 군사성 경보만 뽑아 면으로 되살린다 */
+  const militaryWarningZones = useMemo(
+    () => (showMilitaryWarningZones ? buildMilitaryWarningZones(navareaFeatures) : []),
+    [navareaFeatures, showMilitaryWarningZones],
+  );
+
+  /** NAVAREA → 보라색 폴리곤/선. 군사 구역에 묶인 피처는 뺀다 — 앰버 구역과 겹치지 않게 */
   const navareaHatchPaths = useMemo<TransportPath[]>(() => {
     if (!showNavareaWarnings || navareaFeatures.length === 0) return [];
-    return navareaFeaturesToPaths(navareaFeatures);
-  }, [showNavareaWarnings, navareaFeatures]);
+    return navareaFeaturesToPaths(generalNavareaFeatures(navareaFeatures, militaryWarningZones));
+  }, [showNavareaWarnings, navareaFeatures, militaryWarningZones]);
 
-  /** 군사 훈련 → 청록 폴리곤 */
+  /** 군사훈련 통제구역 → 앰버 외곽선 + 교차 빗금 */
+  const militaryZonePaths = useMemo<TransportPath[]>(() => {
+    if (!showMilitaryWarningZones || militaryWarningZones.length === 0) return [];
+    return militaryWarningZones.flatMap((zone) => militaryZoneToPaths(zone));
+  }, [militaryWarningZones, showMilitaryWarningZones]);
+
+  /** 군사 훈련 → 해상(청록)·육상(주황)·합동(보라) 폴리곤 */
   const exerciseHatchPaths = useMemo<TransportPath[]>(() => {
     if (!showMilitaryExercises || combinedMilitaryExercises.length === 0) return [];
     return militaryExercisesToPaths(combinedMilitaryExercises);
@@ -392,18 +337,19 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     showMilitaryActivity,
   ]);
 
+  /** 훈련 구역 작은 콜아웃 — 레이어를 끄면 마커도 함께 꺼진다. 줌에 맞춰 상위 활성 구역만. */
   const exerciseHtmlMarkers = useMemo(
     () =>
       showMilitaryExercises
-        ? militaryExerciseHtmlMarkers(displayMilitaryExercises)
+        ? militaryExerciseHtmlMarkers(displayMilitaryExercises, { zoom: mapZoom })
         : [],
-    [displayMilitaryExercises, showMilitaryExercises],
+    [displayMilitaryExercises, mapZoom, showMilitaryExercises],
   );
 
   useEffect(() => {
     if (!isEconomyViewer) return;
-    const timer = window.setInterval(() => setFinancialHubTick((n) => n + 1), 60_000);
-    return () => window.clearInterval(timer);
+    // 배경 탭에서는 멈춘다 — 금융 거점 마커 시각은 돌아올 때 한 번 바로 맞춘다
+    return visibleInterval(() => setFinancialHubTick((n) => n + 1), 60_000, { immediateOnResume: false });
   }, [isEconomyViewer]);
 
   const financialHubMarkers = useMemo(
@@ -413,36 +359,40 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     [isEconomyViewer, financialHubTick],
   );
 
-  /** 지정학 개관 — 핵심 거점(동맹/CRINK)·명명된 전략태세 라벨. 지경학 뷰에서는 숨김. */
+  /** 지정학 개관 — 핵심 거점(동맹/CRINK)·명명된 전략태세 라벨. 지경학 뷰·전역 줌에서는 숨김. */
   const strategicPostureMarkers = useMemo(
-    () => (isEconomyViewer || isMaritimeView ? [] : strategicPostureHtmlMarkers()),
-    [isEconomyViewer, isMaritimeView],
+    () =>
+      isEconomyViewer || isMaritimeView || globalChromeHidden
+        ? []
+        : strategicPostureHtmlMarkers(),
+    [globalChromeHidden, isEconomyViewer, isMaritimeView],
   );
 
   /** 지정학 개관 상시 콜아웃 3건 / 지경학 개관 콜아웃 3건 — 기존 situation-callout 뱃지 재사용 */
   const strategicOverviewCalloutMarkers = useMemo(
     () =>
-      (isEconomyViewer
+      globalChromeHidden
+        ? []
+        : (isEconomyViewer
         ? ECONOMY_OVERVIEW_CALLOUTS
         : isMaritimeView
           ? MARITIME_OVERVIEW_CALLOUTS
           : STRATEGIC_OVERVIEW_CALLOUTS
-      ).map((c) => ({
-        ...c,
-        markerId: `${isEconomyViewer ? "economy" : isMaritimeView ? "maritime" : "strategic"}-overview-${c.id}`,
-        displayKind: "situation-callout" as const,
-      })),
-    [isEconomyViewer, isMaritimeView],
+        ).map((c) => ({
+          ...c,
+          markerId: `${isEconomyViewer ? "economy" : isMaritimeView ? "maritime" : "strategic"}-overview-${c.id}`,
+          displayKind: "situation-callout" as const,
+        })),
+    [globalChromeHidden, isEconomyViewer, isMaritimeView],
   );
 
   /** 지정학 전략지원 호 / 지경학 에너지·무역·결제 축 호 */
-  const strategicSupportPaths = useMemo(
-    () =>
-      isEconomyViewer
-        ? economyAxisArrowPaths(labelLanguage)
-        : strategicSupportArrowPaths(labelLanguage),
-    [isEconomyViewer, labelLanguage],
-  );
+  const strategicSupportPaths = useMemo(() => {
+    if (globalChromeHidden) return [];
+    return isEconomyViewer
+      ? economyAxisArrowPaths(labelLanguage)
+      : strategicSupportArrowPaths(labelLanguage);
+  }, [globalChromeHidden, isEconomyViewer, labelLanguage]);
 
   const reefWatchFeatureMarkers = useMemo(
     () =>
@@ -465,10 +415,6 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     frictionWarZonePaths,
     frictionPinMarkers,
     frictionStageMarkers,
-    activeTerritorialEpisode,
-    territorialWarZonePaths,
-    territorialPinMarkers,
-    territorialStageMarkers,
     combinedShipMovesMap,
     combinedMilitaryExercises,
     shipMoveHtmlMarkers,
@@ -476,6 +422,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     shipMoveTrailPaths,
     ukmtoHatchPaths,
     navareaHatchPaths,
+    militaryZonePaths,
     exerciseHatchPaths,
     plaIncursionHeatPaths,
     displayMilitaryExercises,

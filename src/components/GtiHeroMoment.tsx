@@ -14,10 +14,10 @@ type Props = {
 };
 
 const BAND_TONE: Record<ReturnType<typeof gtiBand>, string> = {
-  calm: "text-sky-200 border-sky-400/40 bg-sky-500/10",
-  elevated: "text-amber-100 border-amber-400/45 bg-amber-500/12",
-  high: "text-orange-100 border-orange-400/50 bg-orange-500/14",
-  critical: "text-rose-100 border-rose-400/55 bg-rose-500/16",
+  calm: "text-sky-200 border-sky-400/40 bg-[#0b1626]/90",
+  elevated: "text-amber-100 border-amber-400/45 bg-[#1a1408]/90",
+  high: "text-orange-100 border-orange-400/50 bg-[#1e1208]/90",
+  critical: "text-rose-100 border-rose-400/55 bg-[#200a10]/90",
 };
 
 /**
@@ -60,7 +60,7 @@ export function GtiHeroMoment({ snapshot, lang, visible }: Props) {
       aria-live="polite"
     >
       <div
-        className={`flex flex-col items-center gap-2 rounded-2xl border px-6 py-5 backdrop-blur-md transition-all duration-700 ease-out ${BAND_TONE[band]} ${
+        className={`flex flex-col items-center gap-2 rounded-2xl border px-6 py-5 transition-all duration-700 ease-out ${BAND_TONE[band]} ${
           shrinking ? "scale-90 opacity-0" : "scale-100 opacity-100"
         }`}
         style={{ transitionDuration: reducedMotion ? "0ms" : undefined }}

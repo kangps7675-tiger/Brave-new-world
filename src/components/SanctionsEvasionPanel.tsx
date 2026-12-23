@@ -23,7 +23,7 @@ export function SanctionsEvasionPanel({ lang, onClose }: Props) {
   const { snapshot } = useSanctionsEvasionSnapshot();
   if (!snapshot) {
     return (
-      <div className="rounded-xl border border-amber-400/30 bg-[#120a04]/94 p-3 shadow-2xl backdrop-blur-md">
+      <div className="rounded-xl border border-amber-400/30 bg-[#120a04]/94 p-3 shadow-2xl">
         <p className="text-meta text-amber-100/70">
           {lang === "en" ? "Computing intensity…" : "제재 회피 강도 집계 중…"}
         </p>
@@ -51,7 +51,7 @@ function SanctionsEvasionPanelBody({
 
   return (
     <div
-      className="pointer-events-auto flex max-h-[min(52vh,28rem)] flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-[#120a04]/94 shadow-2xl backdrop-blur-md"
+      className="pointer-events-auto flex max-h-[min(52vh,28rem)] flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-[#120a04]/94 shadow-2xl"
       role="dialog"
       aria-label={formatSesTitle(ko)}
     >

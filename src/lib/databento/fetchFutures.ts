@@ -10,34 +10,14 @@ import {
   type DatabentoFuturesYahooSymbol,
 } from "@/lib/databento/symbolMap";
 import type { StockTickerItem } from "@/lib/stockTickers";
+import { DATABENTO_JSON_PARAMS, parseDatabentoOhlcvBody } from "@/lib/databento/jsonRow";
 
 const HIST_URL = "https://hist.databento.com/v0/timeseries.get_range";
 const FETCH_TIMEOUT_MS = 18_000;
 const SPARK_DAYS = 40;
 
-type OhlcvJsonRow = {
-  symbol?: string;
-  close?: number | string;
-  ts_event?: string;
-};
-
 function basicAuthHeader(apiKey: string): string {
   return `Basic ${Buffer.from(`${apiKey}:`, "utf8").toString("base64")}`;
-}
-
-function finiteNumber(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim()) {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
-}
-
-/** DBN fixed-point 잔여값이면 스케일 다운 */
-function normalizePrice(raw: number): number {
-  if (Math.abs(raw) >= 1e6) return raw / 1e9;
-  return raw;
 }
 
 function isoDateDaysAgo(days: number): string {
@@ -49,9 +29,9 @@ function isoDateDaysAgo(days: number): string {
 async function fetchOhlcv1d(
   apiKey: string,
   yahooSymbol: DatabentoFuturesYahooSymbol,
-): Promise<number[]> {
+): Promise<{ closes: number[]; times: number[] }> {
   const inst = databentoInstrumentForYahoo(yahooSymbol);
-  if (!inst) return [];
+  if (!inst) return { closes: [], times: [] };
 
   const start = isoDateDaysAgo(SPARK_DAYS + 5);
   const end = isoDateDaysAgo(0);
@@ -60,7 +40,7 @@ async function fetchOhlcv1d(
     symbols: inst.symbol,
     stype_in: inst.stypeIn,
     schema: "ohlcv-1d",
-    encoding: "json",
+    ...DATABENTO_JSON_PARAMS,
     start,
     end,
   });
@@ -78,24 +58,18 @@ async function fetchOhlcv1d(
       signal: controller.signal,
     });
     if (!res.ok) {
-      return [];
+      // 조용히 Yahoo로 떨어지면 무엇이 막혔는지 아무도 모른다 — 상태와 본문 앞부분을 남긴다
+      const detail = (await res.text().catch(() => "")).slice(0, 160).replace(/\s+/g, " ");
+      console.warn(`[databento] ohlcv-1d ${inst.symbol} HTTP ${res.status} ${detail}`);
+      return { closes: [], times: [] };
     }
-    const text = await res.text();
-    const closes: number[] = [];
-    for (const line of text.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const row = JSON.parse(trimmed) as OhlcvJsonRow;
-        const close = finiteNumber(row.close);
-        if (close != null) closes.push(normalizePrice(close));
-      } catch {
-        // skip non-json lines
-      }
-    }
-    return closes;
+    const bars = parseDatabentoOhlcvBody(await res.text());
+    return {
+      closes: bars.map((bar) => bar.close),
+      times: bars.map((bar) => bar.tsMs),
+    };
   } catch {
-    return [];
+    return { closes: [], times: [] };
   } finally {
     clearTimeout(timer);
   }
@@ -105,6 +79,7 @@ function toTickerItem(
   yahooSymbol: DatabentoFuturesYahooSymbol,
   label: string,
   sparkline: number[],
+  sparklineAt: number[] = [],
 ): StockTickerItem | null {
   if (sparkline.length < 1) return null;
   const price = sparkline[sparkline.length - 1]!;
@@ -117,8 +92,14 @@ function toTickerItem(
     price,
     changePercent,
     changeBasis: "prev-day",
-    asOf: new Date().toISOString().slice(0, 10),
+    // 마지막 봉의 날짜 — 응답을 받은 날이 아니다. 휴장·지연이면 이 날짜가 묵는다
+    asOf:
+      sparklineAt.length > 0
+        ? new Date(sparklineAt[sparklineAt.length - 1]!).toISOString().slice(0, 10)
+        : null,
+    quoteSource: "databento",
     sparkline,
+    sparklineAt,
   };
 }
 
@@ -135,9 +116,9 @@ export async function fetchDatabentoFuturesTickers(
 
   await Promise.all(
     DATABENTO_FUTURES_YAHOO_SYMBOLS.map(async (yahooSymbol) => {
-      const sparkline = await fetchOhlcv1d(apiKey, yahooSymbol);
+      const { closes, times } = await fetchOhlcv1d(apiKey, yahooSymbol);
       const label = labelBySymbol.get(yahooSymbol) ?? yahooSymbol;
-      const item = toTickerItem(yahooSymbol, label, sparkline);
+      const item = toTickerItem(yahooSymbol, label, closes, times);
       if (item) out.set(yahooSymbol, item);
     }),
   );

@@ -13,6 +13,7 @@ import { ECONOMY_TIER_LABELS } from "@/lib/news/mediaTiers";
 import type { MapFlyTarget } from "@/lib/news/theaterMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { useLocale } from "@/contexts/LocaleContext";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type EconomyRegionPanelProps = {
   selection: NavSelection;
@@ -131,7 +132,7 @@ export function EconomyRegionPanel({
   );
 
   return (
-    <aside className="intel-panel intel-sidebar-right z-[600] flex flex-col overflow-hidden bg-[#071018]/94 p-4 backdrop-blur-md">
+    <aside className="intel-panel intel-sidebar-right z-[600] flex flex-col overflow-hidden bg-[#071018]/94 p-4">
       <div className="flex items-start justify-between gap-3 border-b border-emerald-400/15 pb-3">
         <div className="min-w-0">
           <p className="text-micro uppercase tracking-[0.28em] text-emerald-200/70">
@@ -292,7 +293,7 @@ export function EconomyRegionPanel({
         onClick={onOpenIntel}
         className="mt-3 w-full rounded-xl border border-emerald-400/30 bg-emerald-500/15 py-2.5 text-sm font-semibold text-emerald-50 transition hover:bg-emerald-500/25"
       >
-        📈 전체 경제 Intel
+        <span className="inline-flex items-center justify-center gap-1.5"><LineIcon name="trend" />전체 경제 Intel</span>
       </button>
     </aside>
   );

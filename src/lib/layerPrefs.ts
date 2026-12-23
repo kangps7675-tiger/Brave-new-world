@@ -2,8 +2,11 @@ import {
   finalizeLayerPrefsWithAffinity,
   noteLayerAffinityAttendance,
 } from "@/lib/layerAffinityPrefs";
+import { cloudsFitDevice, readCloudDeviceEnv } from "@/lib/cloudAutoPolicy";
+import { detectGpuRenderer } from "@/lib/webglSupport";
 import { enforceLabTier } from "@/lib/layerLab";
-import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON } from "@/lib/firstScreenLayers";
+import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON, readFirstVisitDevice, withLowSpecFirstVisitOff } from "@/lib/firstScreenLayers";
+import { DEFAULT_FACTION_MODE, parseFactionMode, type FactionMode } from "@/lib/factionModes";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
 /*
  * 상업 게이트 — layerPrefGate 는 LayerPrefs 를 **타입으로만** 가져가므로
@@ -19,6 +22,8 @@ export type LabelLanguage = "en" | "ko";
 /** 축 관계망 — 구 기본 ON·친화도 unlock 잔존을 한 번 OFF로 내린다 */
 const AXIS_NETWORK_DEFAULT_OFF_KEY = "straitdesk-axis-network-default-off-v1";
 const TELEGRAM_DEFAULT_ON_KEY = "straitdesk-telegram-default-on-v1";
+/** 확전 신호 배너 — 실험실에서 빠지며(2026-12-19) 저장본에 남은 OFF를 1회 ON으로 되돌린다 */
+const ESCALATION_DEFAULT_ON_KEY = "straitdesk-escalation-default-on-v1";
 /** 물류망·CRINK 인프라 — 구 기본 ON을 1회 OFF로 정착 (레이어 패널에서 수동 ON) */
 const LOGISTICS_INFRA_DEFAULT_OFF_KEY = "straitdesk-logistics-infra-default-off-v1";
 
@@ -29,6 +34,13 @@ export type LayerPrefs = {
   showDiplomaticTension: boolean;
   /** 도시 이름 강조 (구 showRoadCityGlow). 도로 레이어는 제거됨 */
   showCityLabels: boolean;
+  /**
+   * 실시간 구름 — NOAA/NESDIS GMGSI 위성 적외를 지구본 위에 은은하게 얹는다(기본 OFF).
+   * 지구본 위 「구름」 칩과 레이어 패널 체크박스가 같은 값을 본다.
+   */
+  showClouds: boolean;
+  /** 지구본 둘레에 뜨는 해와 달(장식). 케이스 파일과 무관하다 */
+  showCelestial: boolean;
   showRailGlow: boolean;
   showAis: boolean;
   /** AIS 중 군함만 — 관측(Cesium) 모드 전용 세부 필터. showAis가 꺼져 있으면 무의미. */
@@ -64,8 +76,6 @@ export type LayerPrefs = {
   showGemCement: boolean;
   showGemSteel: boolean;
   showGemChemicals: boolean;
-  showAirports: boolean;
-  showPorts: boolean;
   /** 해상 초크포인트 · 핵심 물류 거점(터널·교량) */
   showLogisticsRisk: boolean;
   /**
@@ -82,8 +92,18 @@ export type LayerPrefs = {
   showAlliedBlocs: boolean;
   /** showAlliedBlocs 안의 CSTO(반서방 연계) 표시 여부 — 아르메니아 등 소속 논쟁 있어 기본 꺼짐, 별도 토글. */
   showCstoBloc: boolean;
-  /** 지경학 진영(서방·반서방·비동맹) 국가 음영 — 지경학 모드 전용, 기본 켜짐. */
-  showGeoEconBlocs: boolean;
+  /**
+   * 진영색 마스터 스위치(2026-12-18). 끄면 진영 블록·CRINK 허브/위성국 음영과
+   * 전선 통제면(점령·빗금)을 한꺼번에 숨긴다. 개별 설정(showAlliedBlocs 등)은 건드리지 않아
+   * 다시 켜면 그대로 돌아온다. 기본 켜짐.
+   */
+  showFactionColors: boolean;
+  /**
+   * 진영 모드 — ① `west` 서방 / 반서방(대항 구도: NATO·동맹 vs CRINK) 과
+   * ② `swing` 스윙 및 브릭스(실리·줄타기 한 묶음: 인도·사우디·UAE·튀르키예·브라질·인도네시아·남아공·이집트).
+   * 두 모드는 서로 배타적이며 `showFactionColors` 마스터가 꺼지면 둘 다 국토 면을 숨긴다.
+   */
+  factionMode: FactionMode;
   /** 한국군 전선 기지 (OSM) — 기본 OFF, 미군과 별도 체크 */
   showRokMilitaryBases: boolean;
   /** 자위대 전선 기지 (OSM) — 주일미군은 showMilitaryBases */
@@ -109,10 +129,38 @@ export type LayerPrefs = {
   showMissileSiloFields: boolean;
   showResources: boolean;
   showNuclearSites: boolean;
+  /**
+   * 군사 목적 전략 핵시설 — 핵무기 조립·해체·저장, 농축·재처리, SSBN 모항,
+   * ICBM 사일로, 핵실험장을 검은 원·검은 별 마커와 검은 3D 매스로 보여 준다.
+   * 민수 원자력(`showNuclearSites`)과 별개 토글.
+   */
+  showStrategicNuclearSites: boolean;
+  /**
+   * 미·중·러 3대 핵잠 — 공식 기항·해협 부상 통과가 공개 확인된 때만 72시간 노출.
+   * 평소엔 0개(가짜 위치 없음), 48~72시간 페이드아웃 후 자동 숨김.
+   */
+  showNuclearSubWatch: boolean;
+  /**
+   * CRINK 공개 핵심 기지 경량 3D — 공개 좌표가 확인된 중·러·이·북 기지 14곳.
+   * 줌 8 이상에서만 fill-extrusion 블록, 그 아래·라이트 모드에서는 평면 점.
+   * 클릭하면 「7일 OSINT 보고서」 모달을 연다.
+   */
+  showCrinkBases: boolean;
+  /**
+   * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
+   * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
+   * 레이어 서랍 「군사 · 안보」에서 켠다. (#502)
+   */
+  showNuclearStockpiles: boolean;
   showInternetExchanges: boolean;
   showRefugeeCamps: boolean;
   showUcdpEvents: boolean;
   showMilitaryActivity: boolean;
+  /**
+   * 군용기를 정찰·공중급유·수송·전투만 볼지. ADS-B에는 헬기·경량기가 절반 넘어서
+   * 기본은 핵심 작전 기체만 보여 주고, 패널에서 끄면 전체로 돌아간다.
+   */
+  showMilitaryAirCoreOnly: boolean;
   /** 민간 항공기 운항 (지경학) — 군용 제외 ADS-B */
   showAirTraffic: boolean;
   /** 미 해군 항공모함 위치 추적 */
@@ -175,8 +223,17 @@ export type LayerPrefs = {
    */
   showNavareaWarnings: boolean;
   /**
+   * 군사훈련·실사격 통제구역 — 같은 NAVAREA 스냅샷에서 군사성 경보만 골라
+   * 앰버 교차 빗금 면으로 다시 그린다. 등대·부표·빙산 경보는 섞이지 않는다.
+   *
+   * 원문 "IN AREA(S) BOUND BY" 좌표를 먼저 읽고, 없으면 `#N.M` 꼭짓점을 다시 잇는다.
+   * 기본 ON — 첫 화면에서 실사격·훈련 구역이 어디인지 바로 보이게.
+   */
+  showMilitaryWarningZones: boolean;
+  /**
    * 군사 훈련 구역 — 공시·OSINT 다층 (항적만으로 북중러이란 “정확” 불가).
-   * 신규 감지 시 자동 ON → fly → 전보 양피지.
+   * 해상(청록)·육상(주황)·합동(보라) 다각형 + 작은 콜아웃 카드.
+   * 2026-12-19부터 기본 ON — 첫 화면부터 각국 해상·육상 훈련 구역이 보인다.
    */
   showMilitaryExercises: boolean;
   /** 중국↔대만 대치 (대만해협·남중국해·서태평양 · 네온 리플) */
@@ -261,6 +318,13 @@ export type LayerPrefs = {
   showCrinkInfraPipeline: boolean;
   /** 고압 송전선·배전선 (power=line/minor_line) 전체 지오메트리. 실추출 전까지 기본 OFF. */
   showCrinkInfraPowerLine: boolean;
+  /**
+   * 밤의 지구 — 실시간 낮/밤 경계 음영과 NASA VIIRS 야경 도시 불빛(기본 ON).
+   * 지구본 위 「밤」 칩과 레이어 패널 「지도 · 지명」이 같은 값을 본다.
+   */
+  showNightSide: boolean;
+  /** 밤 쪽에서 확인된 공습이 뜨면 그 자리에 번지는 은은한 불빛(기본 ON) */
+  showStrikeFlash: boolean;
   labelLanguage: LabelLanguage;
 };
 
@@ -306,7 +370,12 @@ export const PREF_MIGRATIONS: Record<string, (raw: SavedLayerPrefs) => SavedLaye
 export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showWarZones: false,
   showDiplomaticTension: false,
-  showCityLabels: false,
+  /** 도시 이름 — 기본 ON(2026-12-17). 낮 쪽 지도에서 도시가 읽혀야 한다. 저장된 값이 있으면 그대로 따른다 */
+  showCityLabels: true,
+  /** 배경 분위기 레이어 — 기본 OFF. 지구본 위 「구름」 칩·레이어 패널에서 켠다 */
+  showClouds: false,
+  /** 해와 달 — 기본 ON. 레이어 패널 「배경」에서 끈다 */
+  showCelestial: true,
   showRailGlow: false,
   showAis: true,
   showAisMilitary: true,
@@ -338,8 +407,6 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showGemCement: false,
   showGemSteel: false,
   showGemChemicals: false,
-  showAirports: false,
-  showPorts: false,
   showLogisticsRisk: false,
   showLogisticsStress: true,
   showGscpiGauge: true,
@@ -347,7 +414,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showMilitaryBases: true,
   showAlliedBlocs: true,
   showCstoBloc: false,
-  showGeoEconBlocs: true,
+  showFactionColors: true,
+  factionMode: DEFAULT_FACTION_MODE,
   showRokMilitaryBases: true,
   showJapanMilitaryBases: true,
   showTaiwanMilitaryBases: true,
@@ -360,10 +428,19 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showMissileSiloFields: false,
   showResources: false,
   showNuclearSites: false,
+  /** 전략 핵시설 — 기본 ON. 레이어 패널 군사·안보에서 끄고 켠다 */
+  showStrategicNuclearSites: true,
+  /** 3대 핵잠 공개 확인 72h — 평소엔 0개라 첫 화면에 해가 없다 */
+  showNuclearSubWatch: true,
+  /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
+  showCrinkBases: false,
+  /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
+  showNuclearStockpiles: false,
   showInternetExchanges: false,
   showRefugeeCamps: false,
   showUcdpEvents: false,
   showMilitaryActivity: true,
+  showMilitaryAirCoreOnly: true,
   /** 관측·항적 모드에서 민항도 기본 ON — Cesium 빌보드로 표시 */
   showAirTraffic: true,
   showUsCarriers: true,
@@ -392,7 +469,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   // 신호가 없으면 조용하므로 기본 ON 이어도 화면을 방해하지 않는다
   showEscalationSignals: true,
   showNavareaWarnings: false,
-  showMilitaryExercises: false,
+  showMilitaryWarningZones: true,
+  showMilitaryExercises: true,
   showChinaTaiwanIncidents: false,
   showChinaJapanIncidents: false,
   showChinaPhilippinesIncidents: false,
@@ -441,6 +519,10 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showCrinkInfraRoad: false,
   showCrinkInfraPipeline: false,
   showCrinkInfraPowerLine: false,
+  /** 밤 경계·야경 — 바로 켜서 살아 있는 지구본을 보여 준다 */
+  showNightSide: true,
+  /** 밤 쪽 폭발 섬광 — 확인된 공습만, 레이어 패널 「지도 · 지명」에서 끈다 */
+  showStrikeFlash: true,
   labelLanguage: "ko",
 };
 
@@ -504,6 +586,7 @@ function mergeSavedPrefs(parsed: SavedLayerPrefs): LayerPrefs {
           ? showRoadCityGlow
           : DEFAULT_LAYER_PREFS.showCityLabels,
     labelLanguage: parseLabelLanguage(rest.labelLanguage),
+    factionMode: parseFactionMode(rest.factionMode),
     /** UI 체크박스 제거 — 지나간 드론·미사일 궤적 강제 OFF */
     showNeptunPreviousTrails: false,
     /** 자홍 슬롯 → NAVAREA 보라 전용. 동맹 갈등 GDELT 핀 레이어 제거 */
@@ -622,6 +705,23 @@ function settleTelegramDefaultOn(prefs: LayerPrefs): LayerPrefs {
   return prefs;
 }
 
+/**
+ * 확전 신호 배너 — 2026-10~12월에는 실험실 목록이 이 키를 늘 OFF로 덮어써 저장본에도 false가 남았다.
+ * 일반 화면에 다시 올리면서 저장본을 1회 ON으로 맞춘다. 그 뒤 사용자가 끄면 그대로 둔다.
+ */
+function settleEscalationDefaultOn(prefs: LayerPrefs): LayerPrefs {
+  if (!shouldPersistLayerPrefs()) return prefs;
+  try {
+    if (!localStorage.getItem(ESCALATION_DEFAULT_ON_KEY)) {
+      localStorage.setItem(ESCALATION_DEFAULT_ON_KEY, "1");
+      return { ...prefs, showEscalationSignals: true };
+    }
+  } catch {
+    /* ignore */
+  }
+  return prefs;
+}
+
 /** 물류망·CRINK 인프라 — 구 기본 ON 저장본을 1회 OFF (이후 사용자 토글 유지) */
 function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
   if (!shouldPersistLayerPrefs()) return prefs;
@@ -654,7 +754,7 @@ function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
 function settleLayerPrefDefaults(prefs: LayerPrefs): LayerPrefs {
   return stripLegacyConflictPrefs(
     settleLogisticsInfraDefaultOff(
-      settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs)),
+      settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
     ),
   );
 }
@@ -676,7 +776,14 @@ export function firstVisitLayerPrefs(base: LayerPrefs): LayerPrefs {
   for (const [key, on] of Object.entries(FIRST_SCREEN_BREAKING_ON)) {
     if (on === true) (next as Record<string, unknown>)[key] = true;
   }
-  return next;
+  // 구름은 사양이 되는 기기에서만 자동으로 켠다 — 내장 그래픽에서는 그래픽 메모리를 넘긴다
+  if (next.showClouds) {
+    const env = readCloudDeviceEnv();
+    next.showClouds = env != null && cloudsFitDevice({ ...env, renderer: detectGpuRenderer() });
+  }
+  // 저사양·모바일 첫 진입만 — 장식·고밀도 보조 레이어를 내리고 시작한다.
+  // 저장된 prefs가 있으면 이 함수를 타지 않으므로 사용자가 켠 값은 건드리지 않는다.
+  return withLowSpecFirstVisitOff(next, readFirstVisitDevice());
 }
 
 /**

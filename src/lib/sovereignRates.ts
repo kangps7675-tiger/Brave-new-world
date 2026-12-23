@@ -149,9 +149,13 @@ export type SovereignRateRow = {
   spreadAsOf: string | null;
   spreadLabelKo: string;
   spreadLabelEn: string;
-  /** 오래된→최신 스프레드 시계열 (그래프용) */
+  /** 오래된→최신 스프레드 시계열 (그래프용) — 최대 10년을 솎아 낸 것 */
   spreadSparkline: number[];
+  /** 스프레드 그래프 점의 관측일(YYYY-MM-DD) — spreadSparkline과 같은 순서·길이 */
+  spreadSparklineDates?: string[];
+  /** 스프레드 계열 발표 주기 — 미국 daily, 나머지 OECD monthly. 기간 단추를 이 주기로 잠근다 */
+  spreadCadence?: "daily" | "monthly";
 };
 
 export const SOVEREIGN_RATES_ATTRIBUTION =
-  "FRED · St. Louis Fed · OECD interest-rate series · not investment advice";
+  "US Federal Reserve (St. Louis Fed) · OECD interest-rate series · not investment advice";

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CURATED_DOC_FEED } from "./curatedDocs";
 import { buildFeedStatus, feedHealth } from "./health";
 
 const NOW = new Date("2026-11-12T12:00:00Z");
@@ -39,4 +40,18 @@ describe("공식 문서 수집원 건강 상태", () => {
     expect(r.needsAttention.map((f) => f.feed)).toEqual(["B", "C"]);
     expect(r.feeds[0]).toMatchObject({ error: "HTTP 403", health: "failed" });
   });
+
+  it("손으로 넣은 큐레이션 목록은 상태 표에 넣지 않는다(폴링하지 않는 것이 정상)", () => {
+    const r = buildFeedStatus(
+      [{ feed: "A", ...poll(1) }],
+      [
+        { feed: "A", count: 3, newestPublishedAt: "2026-11-12" },
+        { feed: CURATED_DOC_FEED, count: 14, newestPublishedAt: "2024-06-13" },
+      ],
+      NOW,
+    );
+    expect(r.feeds.map((f) => f.feed)).toEqual(["A"]);
+    expect(r.counts.unchecked + r.counts.quiet + r.counts.failed + r.counts.empty).toBe(0);
+  });
+
 });

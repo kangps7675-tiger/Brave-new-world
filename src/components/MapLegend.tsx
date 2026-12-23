@@ -18,7 +18,6 @@ type MapLegendVisible = {
   econChoke?: boolean;
   econCritical?: boolean;
   econPipe?: boolean;
-  econPort?: boolean;
 };
 
 type MapLegendProps = {
@@ -56,11 +55,11 @@ export function MapLegend({
   useEffect(() => onHoverLayerId(setHighlightId), []);
 
   const shell = isEconomy
-    ? "border-emerald-300/15 bg-[#071018]/75 text-emerald-50/90"
-    : "border-sky-300/10 bg-[#0a1830]/65 text-sky-100/85";
+    ? "border-emerald-300/15 bg-[#071018]/90 text-emerald-50/90"
+    : "border-sky-300/10 bg-[#0a1830]/90 text-sky-100/85";
   const btn = isEconomy
-    ? "border-emerald-300/25 bg-emerald-950/70 text-emerald-100 hover:border-emerald-200/40 hover:bg-emerald-900/80"
-    : "border-sky-300/25 bg-[#0a1830]/80 text-sky-100 hover:border-sky-200/40 hover:bg-[#0c2040]/90";
+    ? "border-emerald-300/25 bg-emerald-950/88 text-emerald-100 hover:border-emerald-200/40 hover:bg-emerald-900/80"
+    : "border-sky-300/25 bg-[#0a1830]/90 text-sky-100 hover:border-sky-200/40 hover:bg-[#0c2040]/90";
   const divider = isEconomy ? "border-emerald-300/15" : "border-sky-300/15";
 
   const showCarrier =
@@ -77,8 +76,7 @@ export function MapLegend({
     (visible?.econLane ?? true) ||
     (visible?.econChoke ?? true) ||
     (visible?.econCritical ?? true) ||
-    (visible?.econPipe ?? true) ||
-    (visible?.econPort ?? true);
+    (visible?.econPipe ?? true);
 
   if (isEconomy ? !anyEconVisible : !anyConflictVisible) return null;
 
@@ -92,7 +90,7 @@ export function MapLegend({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((v) => !v)}
-          className={`tap-target inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-meta font-medium shadow-lg backdrop-blur-md transition ${btn}`}
+          className={`tap-target inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-meta font-medium shadow-lg transition ${btn}`}
         >
           <span>{t("legendDropdown")}</span>
           <span className="text-micro opacity-70" aria-hidden>
@@ -106,7 +104,7 @@ export function MapLegend({
           id={panelId}
           role="region"
           aria-label={t("legendDropdown")}
-          className={`flex flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-2xl border px-5 py-2.5 text-meta shadow-lg backdrop-blur-md ${shell}`}
+          className={`flex flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-2xl border px-5 py-2.5 text-meta shadow-lg ${shell}`}
         >
           {isEconomy ? (
             <EconomyLegendBody
@@ -290,16 +288,6 @@ function EconomyLegendBody({
           highlight={
             highlightId === "oil-pipelines" || highlightId === "gas-pipelines"
           }
-        />
-      ) : null}
-      {(visible?.econPort ?? true) ? (
-        <LegendColorSwatch
-          layerId="ports"
-          color="#2dd4bf"
-          label={t("legendEconPort")}
-          detail={t("legendEconPortDetail")}
-          last
-          highlight={highlightId === "ports"}
         />
       ) : null}
     </>

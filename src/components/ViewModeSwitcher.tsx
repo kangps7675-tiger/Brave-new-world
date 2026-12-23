@@ -53,7 +53,7 @@ export function ViewModeSwitcher({
       className={`flex w-full justify-start rounded-full border p-0.5 shadow-lg sm:w-auto ${
         light
           ? "border-slate-300 bg-white"
-          : "border-sky-200/15 bg-[#0f1d35]/88 backdrop-blur-xl"
+          : "border-sky-200/15 bg-[#0f1d35]/88"
       }`}
       role="tablist"
       aria-label={t("viewerModeLabel")}

@@ -106,6 +106,6 @@ describe("ensureLampFeaturedNews", () => {
         imageUrl: "https://cdn.example.com/graphics/brief.svg",
       }),
     ]);
-    expect(kept.map((n) => n.id)).toEqual(["ok", "svg"]);
+    expect(kept.map((n) => n.id)).toEqual(["ok"]);
   });
 });

@@ -75,8 +75,8 @@ export function aircraftSymbolIconId(
   role: MilAircraftRole,
   palette: AircraftPalette,
 ): string {
-  // ink4 — 군용 항모 빨강·민간 FR24 노랑 전환 시 캐시 버스팅
-  return `aircraft-${palette}-${role}-ink4`;
+  // ink7 — 실제 기체 도면의 평면 곡선으로 재작업(LERX·익단·나셀·로터) + 파일런
+  return `aircraft-${palette}-${role}-ink7`;
 }
 
 /** 침로 없음 — 실루엣을 살짝 눕혀 "방향 미상"을 표현 (기존 DOM 마커와 동일 규칙) */
@@ -121,7 +121,8 @@ export async function ensureAircraftSymbolImages(map: MapLike): Promise<void> {
       const svg = milAircraftIconSvg(
         role,
         { width: size.width * 2, height: size.height * 2 },
-        { palette },
+        // 2배로 굽지만 윤곽 두께는 화면에 놓일 1배 크기 기준으로 맞춘다
+        { palette, cssSize: size.width },
       );
       jobs.push(
         loadSvgImage(svg, size).then((img) => {
@@ -202,6 +203,8 @@ export function buildAircraftSymbolModel(
     const heading = headingDeg(item);
     const index = items.length;
     const selected = selectedHex !== "" && item.hex.toLowerCase() === selectedHex ? 1 : 0;
+    // 전략 정찰 · 핵지휘기(RC-135S · WC-135R · E-6B)는 전 세계 어디서던 눈에 띄게 키운다
+    const strategic = palette === "military" && item.strategicRecon != null;
     const tag = aircraftTag(item);
 
     items.push(item);
@@ -216,9 +219,10 @@ export function buildAircraftSymbolModel(
         rotate: heading ?? -18,
         opacity: selected ? 1 : heading == null ? 0.8 : 1,
         selected,
+        strategicRecon: strategic ? 1 : 0,
         tag,
-        /** 선택 시 살짝 키움 — MapLibre icon-size에 곱함 */
-        scale: selected ? 1.22 : 1,
+        /** 선택 시 살짝 키음 — MapLibre icon-size에 곱함. 전략 정찰기는 상시 확대 */
+        scale: selected ? (strategic ? 1.5 : 1.22) : strategic ? 1.35 : 1,
       },
     });
   };

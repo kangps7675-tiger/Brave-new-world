@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { SecFinancialsDialog } from "@/components/globe/markets/SecFinancialsPanel";
+import { isSecFinancialsEligibleTicker } from "@/lib/secFinancials";
 import {
   formatTickerChangePercent,
   formatTickerPrice,
@@ -112,6 +115,8 @@ export function ThemeCompanyBoard({
   const { lang, t } = useLocale();
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
   const [loading, setLoading] = useState(true);
+  /** SEC EDGAR 공식 재무 요약을 띄울 심볼 — 미국 상장 개별주 카드에서만 연다 */
+  const [secSymbol, setSecSymbol] = useState<string | null>(null);
 
   const symbols = useMemo(() => companyThemeSymbols(themeId), [themeId]);
   const symbolSet = useMemo(() => new Set(symbols), [symbols]);
@@ -160,6 +165,7 @@ export function ThemeCompanyBoard({
   const note = companyThemeNote(themeId, lang);
 
   return (
+    <>
     <div
       className={`min-h-0 ${
         rail
@@ -241,16 +247,40 @@ export function ThemeCompanyBoard({
                     >
                       {t("openYahoo")}
                     </a>
+                    {isSecFinancialsEligibleTicker(item.symbol) ? (
+                      <button
+                        type="button"
+                        onClick={() => setSecSymbol(item.symbol)}
+                        data-sec-financials-open={item.symbol}
+                        aria-haspopup="dialog"
+                        className="shrink-0 rounded border border-emerald-400/30 px-1.5 py-0.5 text-micro font-medium text-emerald-200/90 transition hover:border-emerald-300/60 hover:text-emerald-100"
+                      >
+                        {lang === "en" ? "SEC financials" : "SEC 재무 요약"}
+                      </button>
+                    ) : null}
                   </div>
                 ) : (
-                  <a
-                    href={yahooQuoteUrl(item.symbol)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 inline-block text-micro font-medium text-emerald-300/80 underline-offset-2 hover:text-emerald-200 hover:underline"
-                  >
-                    Yahoo
-                  </a>
+                  <div className="mt-1 flex items-center gap-2">
+                    <a
+                      href={yahooQuoteUrl(item.symbol)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-micro font-medium text-emerald-300/80 underline-offset-2 hover:text-emerald-200 hover:underline"
+                    >
+                      Yahoo
+                    </a>
+                    {isSecFinancialsEligibleTicker(item.symbol) ? (
+                      <button
+                        type="button"
+                        onClick={() => setSecSymbol(item.symbol)}
+                        data-sec-financials-open={item.symbol}
+                        aria-haspopup="dialog"
+                        className="inline-block rounded border border-emerald-400/30 px-1.5 py-0.5 text-micro font-medium text-emerald-200/90 transition hover:border-emerald-300/60 hover:text-emerald-100"
+                      >
+                        {lang === "en" ? "SEC financials" : "SEC 재무 요약"}
+                      </button>
+                    ) : null}
+                  </div>
                 )}
               </li>
             );
@@ -264,5 +294,12 @@ export function ThemeCompanyBoard({
         </p>
       ) : null}
     </div>
+    {secSymbol && typeof document !== "undefined"
+      ? createPortal(
+          <SecFinancialsDialog ticker={secSymbol} lang={lang} onClose={() => setSecSymbol(null)} />,
+          document.body,
+        )
+      : null}
+    </>
   );
 }

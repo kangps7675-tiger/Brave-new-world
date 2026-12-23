@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { emailWorkerAction } from "@/lib/emailWorker";
+import { emailWorkerUnsubscribe } from "@/lib/emailWorker";
 
 export const dynamic = "force-dynamic";
 
-async function clear(request: Request): Promise<"unsubscribed" | "invalid"> {
+/** 어느 메일을 해지했는지까지 돌려준다 — 심층 보고서 해지는 일간 브리핑을 멈추지 않는다. */
+async function clear(request: Request): Promise<"unsubscribed" | "unsubscribed-deep" | "invalid"> {
   const token = new URL(request.url).searchParams.get("token") ?? "";
-  const state = await emailWorkerAction("/email/unsubscribe", token);
-  return state === "unsubscribed" ? "unsubscribed" : "invalid";
+  const { state, kind } = await emailWorkerUnsubscribe(token);
+  if (state !== "unsubscribed") return "invalid";
+  return kind === "deep" ? "unsubscribed-deep" : "unsubscribed";
 }
 
 /** 메일 본문의 수신 해지 링크. */

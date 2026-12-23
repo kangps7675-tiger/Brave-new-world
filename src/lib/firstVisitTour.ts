@@ -11,8 +11,6 @@ import type { SpotlightPlacement } from "@/components/UiSpotlightCoachmark";
 import { firstScreenLayersTourBody } from "@/lib/layerOnboarding";
 
 export const FIRST_VISIT_TOUR_KEY = "straitdesk-first-visit-tour-v1";
-/** 둘러보기 권유 배너 — 거절/수락 시 다시 안 뜸 */
-export const TOUR_INVITE_KEY = "straitdesk-tour-invite-v1";
 
 export type FirstVisitTourStepId =
   | "globe"
@@ -21,7 +19,6 @@ export type FirstVisitTourStepId =
   | "mode"
   | "menu"
   | "layers"
-  | "layers-on"
   | "brief"
   | "bottom-intel"
   | "help";
@@ -35,6 +32,8 @@ export type FirstVisitTourStep = {
   openIntel?: boolean;
   /** 레이어 패널 열기 */
   openLayers?: boolean;
+  /** 상단 좌측 「메뉴」 드롭다운 펼치기 */
+  openMenu?: boolean;
   /** 본문을 첫 화면 ON 레이어 목록으로 대체 */
   useFirstScreenLayersBody?: boolean;
   titleKo: string;
@@ -113,36 +112,25 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     targetSelector: "#chrome-menu-peep",
     placement: "below",
     accent: "sky",
+    openMenu: true,
     titleKo: "메뉴",
     titleEn: "Menu",
     bodyKo:
-      "왼쪽 가장자리 「메뉴」탭(또는 연 뒤의 메뉴 버튼)에서 레이어·설정·장면 시작·이용 안내·출처를 엽니다. 이 투어도 나중에 이용 안내에서 다시 볼 수 있어요.",
+      "맨 위 왼쪽 「메뉴」 버튼에서 설정·장면 시작·이용 안내·출처를 엽니다. 지도 위 고정 토글(공습경보·항모 등)도 이 창 안에 모여 있습니다. 이 투어도 나중에 도움말에서 다시 볼 수 있어요.",
     bodyEn:
-      "The left edge Menu peep (or the Menu button when open) holds layers, settings, Scene start, Help, and Sources. Restart this tour from Help anytime.",
+      "The Menu button at top left holds settings, Scene start, Help, and Sources. Map toggles like air alerts and carriers live in the same window. Restart this tour from Help anytime.",
   },
   {
     id: "layers",
-    targetSelector: "#layer-panel-toggle",
-    placement: "below",
+    targetSelector: "#external-layer-chips",
+    placement: "above",
     accent: "violet",
-    titleKo: "레이어(정보층)",
-    titleEn: "Layers",
+    titleKo: "레이어 칩",
+    titleEn: "Layer chips",
     bodyKo:
-      "「레이어」는 지도 위에 무엇을 올릴지 고르는 스위치입니다. 전쟁 구역·뉴스·배·비행기 등을 켜고 끕니다. 언어·글꼴도 여기(또는 메뉴 → 설정)에 있어요.",
+      "지구본 아래 가운데 다섯 칩 — 전선·군용기·민항기·선박·구름입니다. 누르면 그 정보가 바로 지구 위에 켜지고, 다시 누르면 꺼집니다. 나머지 레이어는 「무엇을 볼까요 → 직접 설정」에서 고릅니다.",
     bodyEn:
-      "Layers is the switchboard for what sits on the map — zones, news, ships, aircraft. Language and font live here (or Menu → Settings).",
-  },
-  {
-    id: "layers-on",
-    targetSelector: "#layer-panel-toggle",
-    placement: "below",
-    accent: "violet",
-    openLayers: true,
-    useFirstScreenLayersBody: true,
-    titleKo: "지금 켜져 있는 것",
-    titleEn: "What’s already on",
-    bodyKo: "",
-    bodyEn: "",
+      "Five chips under the globe — front, military aircraft, civilian aircraft, ships, clouds. Tap one to put that layer on the globe; tap again to take it off. Everything else lives under “What do you want to see → Custom”.",
   },
   {
     id: "brief",
@@ -175,12 +163,13 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     targetSelector: "#chrome-menu-peep",
     placement: "below",
     accent: "amber",
+    openMenu: true,
     titleKo: "다시 보는 법",
     titleEn: "How to revisit",
     bodyKo:
-      "왼쪽 「메뉴」→ 이용 안내에서 이 투어를 다시 시작할 수 있고, 출처에서 데이터가 어디서 왔는지 확인할 수 있습니다. 「완료」를 누르면 투어가 끝나요 — 같은 브라우저에서는 자동으로 다시 안 뜹니다.",
+      "위쪽 「메뉴」 → 도움말에서 이 투어를 다시 시작할 수 있고, 데이터 출처에서 데이터가 어디서 왔는지 확인할 수 있습니다. 「완료」를 누르면 투어가 끝나요. 같은 브라우저에서는 자동으로 다시 안 뜹니다.",
     bodyEn:
-      "Restart from left Menu → Help; Sources shows where data comes from. Tap Done to finish — this browser won’t auto-invite again.",
+      "Restart from top-left Menu → Help; Sources shows where data comes from. Tap Done to finish — this browser won’t auto-invite again.",
   },
 ];
 

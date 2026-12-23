@@ -23,6 +23,7 @@ import type { RussiaStrikeIncident } from "@/data/russiaStrikeIncidentsSeed";
 import type { EuropeDroneIncident } from "@/data/europeDroneIncursionSeed";
 import type { ProvenanceFields } from "@/lib/eventProvenance";
 import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
+import type { EnergyAnomalyHtmlMarker } from "@/lib/energyAnomalyMarker";
 import type { SituationCallout } from "@/data/situationCalloutTypes";
 import type { MissileBeltArea } from "@/data/koreaMissileBeltSeed";
 import type { FirmsSoundKind } from "@/lib/firmsSoundClassify";
@@ -42,6 +43,8 @@ import type { ReconSatelliteMarker } from "@/lib/reconSatellitePropagate";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import type { ShipMovementHtmlMarker } from "@/lib/shipMovements/globeOverlay";
 import type { MilitaryExerciseHtmlMarker } from "@/lib/militaryExerciseMarkers";
+import type { NavalActivityHtmlMarker } from "@/lib/maritime/navalActivityMarkers";
+import type { LandActivityHtmlMarker } from "@/lib/land/landActivityMarkers";
 import type { FinancialHubHtmlMarker } from "@/lib/financialMarketHubMarkers";
 import type { StrategicPostureHtmlMarker } from "@/lib/strategicFormationMarkers";
 import type {
@@ -108,13 +111,6 @@ export type PolygonLayerFeature =
       disputed?: boolean;
     }
   | {
-      polygonLayer: "geoecon-bloc";
-      name: string;
-      iso: string;
-      camp: import("@/lib/geoeconBlocCountryPolygons").GeoEconCamp;
-      memberships: string[];
-    }
-  | {
       polygonLayer: "axis-hub";
       name: string;
       iso: string;
@@ -125,13 +121,10 @@ export type PolygonLayerFeature =
       iso: string;
     }
   | {
-      /** 역사 모드 Cliopatria / Korea 영토 호버 */
-      polygonLayer: "history-polity";
+      /** 스윙 · BRICS+ 핵심국 국토 음영(앰버·골드) — 서방/반서방 대항 블록과 다른 「실리 한 묶음」 모드 */
+      polygonLayer: "swing-bloc";
       name: string;
-      nameLong?: string;
-      source?: "cliopatria" | "korea";
-      fromYear?: number | null;
-      toYear?: number | null;
+      iso: string;
     };
 
 export type GlobePoint = ScoredEvent & { markerId: string; displayKind: "event" };
@@ -236,7 +229,6 @@ export type TzevaAdomGlobePoint = Omit<TzevaAdomAlert, "lat" | "lng"> & {
 export type NewfeedsAttackGlobePoint = NewfeedsAttackPoint & {
   markerId: string;
   displayKind: "newfeeds-attack";
-  hapiTag?: string | null;
 };
 
 /** 우크라 전장 — 이란 NewFeeds와 동일 강도 원 스택 (시안) */
@@ -248,7 +240,6 @@ export type UkraineTheaterIntensityGlobePoint = {
   displayKind: "ukraine-theater-intensity";
   severity: import("@/lib/newfeeds").NewfeedsSeverity;
   title: string;
-  hapiTag?: string | null;
 };
 
 export type ChinaTheaterIncidentHtmlMarker = ChinaTheaterIncident &
@@ -318,7 +309,7 @@ export type CasualtySkullHtmlMarker = {
   woundedNote?: string;
   hideWounded?: boolean;
   territorySpanDeg: number;
-  /** 마커에 항상 보이는 출처 한 줄 (ACLED 표기 정책) */
+  /** 마커에 항상 보이는 출처 한 줄 */
   sourceAttribution?: string;
   admin1Name?: string;
 };
@@ -460,6 +451,8 @@ export type HtmlOverlayMarker =
   | FrictionStageHtmlMarker
   | ShipMovementHtmlMarker
   | MilitaryExerciseHtmlMarker
+  | NavalActivityHtmlMarker
+  | LandActivityHtmlMarker
   | FinancialHubHtmlMarker
   | StrategicPostureHtmlMarker
   | ReefWatchFeatureHtmlMarker
@@ -476,7 +469,8 @@ export type HtmlOverlayMarker =
   | NewsStreamNeonMarker
   | TelegramNeonMarker
   | NewsInsightCalloutMarker
-  | ReconSatelliteMarker;
+  | ReconSatelliteMarker
+  | EnergyAnomalyHtmlMarker;
 
 export type HoverCard =
   | {
@@ -498,6 +492,43 @@ export type HoverCard =
       hint?: string;
     }
   | { kind: "polygon"; title: string; detail: string; badge?: string; meta?: string; body?: string; hint?: string }
+  /**
+   * 군사훈련·실사격 통제구역 — 국가·경보 번호·내용·발효를 행으로 보여 준다.
+   * `body` 상자("의미 · What this is")에 밀어 넣으면 라벨이 사실과 안 맞아서
+   * 행 목록을 따로 실어 보낸다.
+   */
+  | {
+      kind: "military-zone";
+      title: string;
+      badge?: string;
+      rows: { label: string; value: string }[];
+      meta?: string;
+      hint?: string;
+      /** 구분 색 — 항행경보 구역은 앰버, 훈련 구역은 해상/육상/합동 색 */
+      tone?: "amber" | "maritime" | "land" | "joint";
+    }
+  /**
+   * 주요국 항모·러시아 키로프급 기함 호버 카드 — 라벨 없이 아이콘만 있는 마커라
+   * 호버할 때 이 카드에서 함번·함급·소속·상태·확인 해역·기준 시각·근거 출처를 보여 준다.
+   */
+  | {
+      kind: "carrier";
+      title: string;
+      detail?: string;
+      badge?: string;
+      rows: { label: string; value: string }[];
+      meta?: string;
+      hint?: string;
+      body?: string;
+      /** 근거 출처 URL — 카드 아래 링크 텍스트로 표시 */
+      sourceUrl?: string;
+      /** 국가 테두리 색(FOREIGN_CARRIER_PALETTES.stroke) */
+      accent?: string;
+      /** 출처 등급 배지 — 1차 공식 / 검증 매체 / 위성 OSINT / 미검증 */
+      evidenceBadge?: string;
+      /** 30일 초과 노후 경고 — "n일 전 확인 · 최신 변동 가능" */
+      staleNote?: string;
+    }
   | { kind: "path"; title: string; detail: string; meta?: string; body?: string; hint?: string }
   | { kind: "ocean"; title: string; detail: string; meta?: string; body?: string; hint?: string };
 
@@ -532,4 +563,11 @@ export type GlobeDashboardProps = {
    * 켜져 있는 동안 등불 사진 뉴스·월요일 회고를 띄우지 않는다 — 막이 다 걷힌 뒤에 시작한다.
    */
   introCurtainActive?: boolean;
+  /**
+   * 부팅 로딩 화면(스플래시·랜딩 막·검은 바탕)이 아직 화면을 덮고 있다.
+   * 이게 꺼지는 순간이 "로딩이 끝났다"는 뜻이다 — 지구본 첫 프레임(globeReady)이나 자료 로딩
+   * (isLoading)은 느린 기기·CI처럼 엔진이 늦게 뜨는 곳에서 영영 안 올 수 있어, 화면을 덮고
+   * 있는지를 직접 받는다. 속보 수신함은 이 값이 꺼진 뒤에만 선다.
+   */
+  bootOverlayUp?: boolean;
 };

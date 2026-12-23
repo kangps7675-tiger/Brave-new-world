@@ -86,31 +86,31 @@ export function TourSequencer({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[700] flex justify-center px-4">
-      <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-amber-200/25 bg-[#0b1020]/90 px-5 py-4 shadow-2xl backdrop-blur-md">
+      <div className="pointer-events-auto w-full max-w-md rounded-[3px] border border-cv-line/70 bg-cv-bg px-5 py-4 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-micro font-semibold tracking-[0.3em] text-amber-200/70">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
             {lang === "en" ? "TODAY'S TOUR" : "오늘의 투어"} · {index + 1}/{scenes.length}
           </p>
           <button
             type="button"
             onClick={() => onStopRef.current()}
-            className="rounded-lg border border-slate-500/40 px-2 py-0.5 text-meta text-slate-300 transition hover:border-slate-300/60 hover:text-slate-100"
+            className="rounded-[2px] border border-cv-line/70 px-2 py-0.5 font-mono text-meta text-cv-text2 transition hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
           >
             {lang === "en" ? "Exit" : "종료"}
           </button>
         </div>
-        <h3 className="mt-2 text-[15px] font-semibold leading-snug text-slate-50">
+        <h3 className="mt-2 text-[15px] font-semibold leading-snug text-cv-text">
           {scene.title}
         </h3>
         {scene.body ? (
-          <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-300/90">{scene.body}</p>
+          <p className="mt-1.5 text-[12.5px] leading-relaxed text-cv-text2">{scene.body}</p>
         ) : null}
         <div className="mt-3 flex gap-1.5">
           {scenes.map((s, i) => (
             <span
               key={s.id}
-              className={`h-1 flex-1 rounded-full transition ${
-                i <= index ? "bg-amber-300/80" : "bg-slate-600/50"
+              className={`h-1 flex-1 rounded-none transition ${
+                i <= index ? "bg-cv-focus" : "bg-cv-line"
               }`}
             />
           ))}

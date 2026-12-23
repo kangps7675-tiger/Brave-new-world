@@ -3,6 +3,7 @@
  * @see docs/retention-markets-roadmap.md
  */
 
+import { flashVerdictLabel } from "@/lib/news/flashVerdict";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { theaterAssetNote, theaterAssetSymbols } from "@/lib/theaterAssets";
 import type { HeroBreakingItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
@@ -68,26 +69,32 @@ export function buildTodayBriefingFromHero(
   hero: HeroBreakingItem,
   payload: NewsStreamPayload | null,
   lang: LabelLanguage,
+  localizeTitle?: (item: HeroBreakingItem) => string,
 ): TodayBriefing {
   const theaterName = THEATER_LABELS[lang][hero.theater];
+  // 한국어 화면에서는 번역 제목(titleKo·클라이언트 번역)을 먼저 쓴다 — 원문 title은 영문 그대로다
+  const displayTitle = localizeTitle
+    ? localizeTitle(hero)
+    : lang === "en"
+      ? hero.title
+      : hero.titleKo?.trim() || hero.title;
   const symbols = theaterAssetSymbols(hero.theater).join(" · ");
   const status =
-    hero.heroStatus === "confirmed"
-      ? lang === "en"
-        ? "Confirmed signal"
-        : "확인 신호"
-      : hero.heroStatus === "unverified"
+    hero.verdict != null
+      ? flashVerdictLabel(hero.verdict.verdict, lang)
+      : hero.heroStatus === "confirmed"
         ? lang === "en"
-          ? "Unverified — cross-check map"
-          : "미확인 — 지도 교차 확인"
-        : lang === "en"
-          ? "Breaking"
-          : "속보";
+          ? "Confirmed"
+          : "확인"
+        : hero.heroStatus === "unverified"
+          ? lang === "en"
+            ? "No data — cross-check map"
+            : "자료 없음 — 지도 교차 확인"
+          : lang === "en"
+            ? "Breaking"
+            : "속보";
 
-  const line1 =
-    lang === "en"
-      ? `${status} · ${theaterName}: ${truncate(hero.title, 90)}`
-      : `${status} · ${theaterName}: ${truncate(hero.title, 90)}`;
+  const line1 = `${status} · ${theaterName}: ${truncate(displayTitle, 90)}`;
   const line2 =
     lang === "en"
       ? `${hero.source} · ${hero.ageMinutes < 60 ? `${hero.ageMinutes}m ago` : `${Math.round(hero.ageMinutes / 60)}h ago`} · Tier ${hero.trustTier}`
@@ -101,7 +108,7 @@ export function buildTodayBriefingFromHero(
 
   return {
     theater: hero.theater,
-    headline: truncate(hero.title, 72),
+    headline: truncate(displayTitle, 72),
     lines: [line1, line2, line3],
     link: hero.link || null,
     source: hero.source,
@@ -113,9 +120,10 @@ export function buildTodayBriefingFromHero(
 export function buildTodayBriefing(
   payload: NewsStreamPayload | null,
   lang: LabelLanguage,
+  localizeTitle?: (item: HeroBreakingItem) => string,
 ): TodayBriefing | null {
   if (payload?.hero) {
-    return buildTodayBriefingFromHero(payload.hero, payload, lang);
+    return buildTodayBriefingFromHero(payload.hero, payload, lang, localizeTitle);
   }
   const theater = hottestTheaterFromStats(payload?.stats.theaters);
   if (!theater) return null;

@@ -37,7 +37,7 @@ export type ViewPackageId =
  * 상단 스위치 — 1 지정학 · 2 3D 라이브(Cesium) · 3 지경학
  * (역사는 역사지도·영토분쟁 아카이브. 주간 함선 독은 삭제.)
  */
-export type ViewerMode = "conflict" | "history" | "economy" | "live";
+export type ViewerMode = "conflict" | "economy" | "live";
 
 export const CONFLICT_VIEWER_PACKAGE = "frontline-live" as const;
 /** 해운 위험 — 랜딩이 약속한 첫 화면. 신규 방문 기본값 (viewerMode 는 conflict 계열) */
@@ -50,7 +50,7 @@ export const LIVE_VIEWER_PACKAGE = "live-tracks" as const;
 
 /** 지정학 계열(실시간 분쟁 + 역사 렌즈 공유 패키지) */
 export function isConflictFamilyMode(mode: ViewerMode): boolean {
-  return mode === "conflict" || mode === "history";
+  return mode === "conflict";
 }
 
 /** peacesciencer 속보 배경 허용 도메인 */
@@ -61,7 +61,7 @@ export function isPeaceScienceViewerMode(mode: ViewerMode): boolean {
 export function packagesForViewerMode(mode: ViewerMode): ViewPackageId[] {
   if (mode === "economy") return [ECONOMY_VIEWER_PACKAGE];
   if (mode === "live") return [LIVE_VIEWER_PACKAGE];
-  // conflict + history → 동일 지정학 패키지 (역사 immersion은 영토분쟁·역사지도)
+  // conflict → 지정학 패키지
   return [CONFLICT_VIEWER_PACKAGE];
 }
 
@@ -176,7 +176,7 @@ export const VIEW_PACKAGES: ViewPackageDef[] = [
     id: "geo-trader",
     label: "경제·물류",
     tagline: "진영 · 항구 · 항로",
-    description: "지경학 진영 폴리곤 · 항구·항로·초크 · 에너지·DC는 패널에서",
+    description: "항구·항로·초크 · 에너지·DC는 패널에서",
     layers: {
       ...FIRST_SCREEN_ECONOMY_ON,
     },
@@ -293,9 +293,8 @@ const ECONOMY_LAYER_DROP_PRIORITY: BooleanLayerKey[] = [
   "showDiplomaticTension",
   "showEconomicCenters",
   "showInternetExchanges",
-  "showAirports",
   "showSubmarineCables",
-  // showPorts · showShippingLanes · showLogisticsRisk · 에너지 파이프 — 지경학 첫 화면 뼈대, 후순위 드롭
+  // showShippingLanes · showLogisticsRisk · 에너지 파이프 — 지경학 첫 화면 뼈대, 후순위 드롭
 ];
 
 export const LAYER_PREF_LABELS: Partial<Record<BooleanLayerKey, string>> = {
@@ -307,6 +306,7 @@ export const LAYER_PREF_LABELS: Partial<Record<BooleanLayerKey, string>> = {
   showGdeltAlliance: "뉴스 · 동맹 갈등",
   showUkmtoIncidents: "상선 피습·나포 경보",
   showNavareaWarnings: "해상 항행경보",
+  showMilitaryWarningZones: "군사훈련 통제구역",
   showGdeltProtests: "뉴스 · 시위",
   showGdeltOceanCompetition: "뉴스 · 대양 경쟁",
   showTelegramOsint: "텔레그램 전장 소식",
@@ -338,8 +338,8 @@ export const LAYER_PREF_LABELS: Partial<Record<BooleanLayerKey, string>> = {
   showShippingLanes: "해상 항로",
   showLogisticsRisk: "해상 요충지·협로",
   showCriticalNodes: "핵심 인프라 노드",
-  showPorts: "항구",
   showFirmsFires: "위성 화재 감지",
+  showNuclearStockpiles: "핵탄두 보유량",
   showArmsEmbargo: "무기 금수 국가",
 };
 
@@ -708,10 +708,6 @@ export function previewModeSelection(
     bullets.push("우크라이나 전선·NEPTUN 드론·미사일 궤적");
     bullets.push("GDELT 전투·외교 뉴스 · Telegram OSINT");
     bullets.push("하단: 속보 + GDELT 범례");
-  } else if (mode === "history") {
-    bullets.push("Cliopatria·한국사 영토 채움 · 연도 스크럽");
-    bullets.push("지정학 하단 독「역사 영토」에서 진입");
-    bullets.push("현대 전선·등불·CRINK fill 숨김");
   } else if (mode === "live") {
     bullets.push("군·민 ADS-B 항공기 · AIS 선박");
     bullets.push("GPSJam — 항공기 GNSS 이상 셀 (재머 위치 아님)");

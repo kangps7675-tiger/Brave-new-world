@@ -22,9 +22,11 @@ import {
 } from "@/lib/news/breakingFlashNarrative";
 
 export { FLASH_KINETIC_RE, FLASH_SOFT_EXCLUDE_RE };
-import { resolveRssFlashPlace } from "@/lib/news/rssFlashPlace";
+import { resolveFlashLocationFromContent } from "@/lib/news/flashLocation";
 import type { HeroBreakingItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
-import { S_GRADE_MIN } from "@/lib/news/breakingGrade";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { S_GRADE_MIN, heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
+import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import {
   isChokepointEconomyNews,
   isChokepointSecurityNews,
@@ -37,6 +39,8 @@ import {
   isSummitDiplomacyText,
 } from "@/lib/news/summitDiplomacyFlash";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import { isStrategicInvestmentNews } from "@/lib/news/strategicInvestment";
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
 
 export { isIranRelatedBreakingText };
 
@@ -643,7 +647,8 @@ export function formatFlashSourceAttribution(
  *   분류 가능한 주제면 전부 타전 (2026-09-22부터 키네틱·초크 한정 폐지). A급은 grade≥7 + 더 짧은 시간창.
  * - 지경학: 같은 S/A·시간창이지만 **국제 지경학 영향** 주제만 (연준·원자재·초크·대형기업·거시·공급망).
  * - 연예·스포츠·사설·휴먼스토리 제외. **45분** 초과 제외 (신속 속보).
- * - Tier3 단독은 S 미만 불가.
+ * - 단독 Tier3(교차확인 없는 국영·당사자 발표)는 열지 않는다(2026-12-20). Tier1 교차확인이 붙은
+ *   Tier3는 기존 등급 창(S/A)을 그대로 따른다.
  * - 공급망과의 연결은 별도 양피지가 아니라 본문 「공급망과의 연결」 단락으로만 붙인다.
  */
 export function shouldOpenBreakingFlash(
@@ -659,6 +664,24 @@ export function shouldOpenBreakingFlash(
 
   const blob = `${hero.title} ${hero.titleKo ?? ""} ${hero.summary ?? ""} ${hero.bodyKo ?? ""}`;
   if (FLASH_SOFT_EXCLUDE_RE.test(blob)) return false;
+  // 연예·스포츠: 목록에 남은 기사가 있어도 양피지로 열지 않는다 (크리켓 clash 사례)
+  if (isSportsOrEntertainmentText(blob)) return false;
+  // 찌라시·루머·타블로이드·미확인 카더라 — Flash로 열지 않는다 (2026-12-20)
+  if (
+    isRumorTabloidNoise({
+      title: hero.title,
+      titleKo: hero.titleKo,
+      link: hero.link,
+      source: hero.source,
+      publisher: hero.publisher,
+      category: hero.category,
+      outletVetted: hero.outletVetted,
+    })
+  ) {
+    return false;
+  }
+  // 단독 Tier3(국영·당사자 발표) — Tier1 교차확인 없는 한 Flash로 열지 않는다 (2026-12-20)
+  if (!heroHasTier1Confirmation(hero)) return false;
   if (FLASH_ROUTINE_SHELLING_RE.test(blob) && !isPriceThreatInfrastructureFlash(blob)) {
     return false;
   }
@@ -692,10 +715,18 @@ export function shouldOpenBreakingFlash(
   }
 
   const priceThreat = isPriceThreatInfrastructureFlash(blob);
+  // 국부펀드·일대일로·미중이 얽힌 전략 분야 투자는 시장 뉴스가 아니라 지정학이다 (2026-12-16)
+  // 출처가 Tier 1·2일 때만 인정한다. 정규식 판별 하나로 단독 출처 기사를 속보로 올리지 않는다.
+  const strategicInvest = hero.trustTier <= 2 && isStrategicInvestmentNews(blob);
 
   if (preferEconomy || hero.feedTopic === "economy") {
-    // 지경학 신속 속보(시장·연준·원자재)는 투자 화면과 함께 일단 내린다 (2026-10-20)
-    if (!SHOW_INVESTMENT_UI) return false;
+    // 지경학 신속 속보(시장·연준·원자재)는 투자 화면과 함께 일단 내린다 (2026-10-20).
+    // 전략 투자만 예외로 지정학 등급 창을 그대로 적용한다.
+    if (!SHOW_INVESTMENT_UI) {
+      if (!strategicInvest) return false;
+      if (rank === "S") return true;
+      return rank === "A" && grade >= 7 && age <= FLASH_A_MAX_AGE_MINUTES;
+    }
     // 지정학과 동일 등급 창 — 주제만 지경학 영향력으로 좁힘
     if (rank === "S") {
       return isGeoeconomicImpactFlash(blob) || priceThreat;
@@ -716,7 +747,7 @@ export function shouldOpenBreakingFlash(
   // 안보 재편·외교까지 분류된 주제는 전부 타전 (키네틱·초크 한정 폐지).
   // 단, 완전히 무관한(unknown) 텍스트는 가격위협이 아닌 한 계속 막는다.
   const conflictClass = detectConflictEventClass(blob);
-  const conflictEligible = conflictClass !== "unknown" || priceThreat;
+  const conflictEligible = conflictClass !== "unknown" || priceThreat || strategicInvest;
   if (rank === "S") {
     return conflictEligible;
   }
@@ -915,13 +946,14 @@ export function buildBreakingFlashBriefing(
   if (signalNote) paragraphs = [signalNote, ...paragraphs];
 
   const liveua = hero.flashSource === "liveuamap";
+  // 기사 머리말(«(서울=연합뉴스)»)의 도시를 사건 자리로 잡지 않도록 flashLocation이 머리말을 걷어 내고 찾는다
   const namedPlace = liveua
     ? null
-    : resolveRssFlashPlace(
-        [titleText, hero.title].filter(Boolean).join("\n"),
-        [summaryRaw, hero.summary].filter(Boolean).join("\n"),
-        hero.theater,
-      );
+    : resolveFlashLocationFromContent({
+        title: [titleText, hero.title].filter(Boolean).join("\n"),
+        text: [summaryRaw, hero.summary].filter(Boolean).join("\n"),
+        theater: hero.theater,
+      });
   const coords = liveua
     ? typeof hero.lat === "number" &&
       typeof hero.lng === "number" &&
@@ -933,10 +965,16 @@ export function buildBreakingFlashBriefing(
       ? { lat: namedPlace.lat, lng: namedPlace.lng }
       : undefined;
 
+  // 생 URL은 양피지 본문에 글자로 싣지 않는다 — 주소는 하단 「원문 열기」 버튼의 href로만 간다
+  const cleanParagraphs = paragraphs
+    .map((p) => stripRawUrls(p))
+    .filter((p) => p.trim().length > 0);
+  const cleanTitle = stripRawUrls(titleText) || titleText;
+
   return {
     id: hero.id,
-    title: `${kicker}\n${titleText}`,
-    paragraphs,
+    title: `${kicker}\n${cleanTitle}`,
+    paragraphs: cleanParagraphs,
     link: hero.link,
     mode: economy ? "economy" : "conflict",
     theater: hero.theater,

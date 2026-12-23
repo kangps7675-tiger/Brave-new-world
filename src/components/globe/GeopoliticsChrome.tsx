@@ -14,10 +14,8 @@ import { ParchmentLetter } from "@/components/ParchmentLetter";
 import { HubMonitorRail } from "@/components/HubMonitorRail";
 import { AxisLinkChip } from "@/components/AxisLinkChip";
 import { CorridorRailChip } from "@/components/CorridorRailChip";
-import type { DisputeHotspotEntry } from "@/lib/disputeHotspots";
 import type { SelectedAxisLink } from "@/lib/axisLinkSelection";
 import type { SelectedCorridor } from "@/lib/corridorSelection";
-import type { TerritorialDisputeEpisode } from "@/data/territorialDisputeEpisodes";
 import type { HubBriefDoc } from "@/data/hubBriefs";
 import type { AxisHubId } from "@/data/axisNetwork";
 import type { NavSelection } from "@/data/navRegions";
@@ -28,7 +26,6 @@ import {
   frictionParchmentParagraphs,
   type FrictionTimelineStage,
 } from "@/data/frictionEpisodeDeep";
-import { territorialParchmentParagraphs } from "@/data/territorialDisputeDeep";
 import { filterArmsForHub, type AxisArmsPayload } from "@/lib/axisArmsPaths";
 import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -48,20 +45,9 @@ const AxisRegimePanel = dynamic(
   () => import("@/components/AxisRegimePanel").then((m) => m.AxisRegimePanel),
   { ssr: false },
 );
-const DisputeHotspotPanel = dynamic(
-  () => import("@/components/DisputeHotspotPanel").then((m) => m.DisputeHotspotPanel),
-  { ssr: false },
-);
 const FrictionHistoryChrome = dynamic(
   () =>
     import("@/components/FrictionHistoryChrome").then((m) => m.FrictionHistoryChrome),
-  { ssr: false },
-);
-const TerritorialHistoryChrome = dynamic(
-  () =>
-    import("@/components/TerritorialHistoryChrome").then(
-      (m) => m.TerritorialHistoryChrome,
-    ),
   { ssr: false },
 );
 const LivingConflictPanel = dynamic(
@@ -97,25 +83,10 @@ export type GeopoliticsHubChromeProps = {
   onSelectFrictionStage: (stage: FrictionTimelineStage) => void;
   onOpenFrictionBrief: () => void;
   onBackToFrictionList: () => void;
-  activeTerritorialEpisode?: TerritorialDisputeEpisode | null;
-  territorialActiveStageId?: string | null;
-  territorialRevealedStageIds?: string[];
-  onSelectTerritorialStage?: (stage: FrictionTimelineStage) => void;
-  onOpenTerritorialBrief?: () => void;
-  onBackToTerritorialList?: () => void;
   isEconomyViewer: boolean;
   livingTaiwanOpen: boolean;
   onLivingTaiwanClose: () => void;
   onLivingTaiwanFlyToMap: (lat: number, lng: number, altitude: number) => void;
-  disputesOverviewOpen: boolean;
-  disputeHotspots: DisputeHotspotEntry[];
-  disputeHotspotSelectedId: string | null;
-  disputeEpisodeSelectedId?: string | null;
-  disputeFrictionSelectedId?: string | null;
-  onSelectDisputeHotspot: (hotspot: DisputeHotspotEntry) => void;
-  onSelectDisputeEpisode?: (episode: TerritorialDisputeEpisode) => void;
-  onSelectDisputeFriction?: (episode: FrictionEpisode) => void;
-  onDisputesOverviewClose: () => void;
   selectedAxisLink?: SelectedAxisLink | null;
   onAxisLinkDismiss?: () => void;
   onAxisLinkHubBrief?: () => void;
@@ -143,25 +114,10 @@ export function GeopoliticsHubChrome({
   onSelectFrictionStage,
   onOpenFrictionBrief,
   onBackToFrictionList,
-  activeTerritorialEpisode = null,
-  territorialActiveStageId = null,
-  territorialRevealedStageIds = [],
-  onSelectTerritorialStage,
-  onOpenTerritorialBrief,
-  onBackToTerritorialList,
   isEconomyViewer,
   livingTaiwanOpen,
   onLivingTaiwanClose,
   onLivingTaiwanFlyToMap,
-  disputesOverviewOpen,
-  disputeHotspots,
-  disputeHotspotSelectedId,
-  disputeEpisodeSelectedId = null,
-  disputeFrictionSelectedId = null,
-  onSelectDisputeHotspot,
-  onSelectDisputeEpisode,
-  onSelectDisputeFriction,
-  onDisputesOverviewClose,
   selectedAxisLink = null,
   onAxisLinkDismiss,
   onAxisLinkHubBrief,
@@ -231,24 +187,6 @@ export function GeopoliticsHubChrome({
         />
       ) : null}
 
-      {LAB_UI &&
-      disputesOverviewOpen &&
-      !hubBriefOpen &&
-      !disputeEpisodeSelectedId &&
-      !disputeFrictionSelectedId ? (
-        <DisputeHotspotPanel
-          hotspots={disputeHotspots}
-          selectedId={disputeHotspotSelectedId}
-          selectedEpisodeId={disputeEpisodeSelectedId}
-          selectedFrictionId={disputeFrictionSelectedId}
-          lang={labelLanguage}
-          onSelect={onSelectDisputeHotspot}
-          onSelectEpisode={onSelectDisputeEpisode}
-          onSelectFriction={onSelectDisputeFriction}
-          onClose={onDisputesOverviewClose}
-        />
-      ) : null}
-
       {historyImmersionActive && activeFrictionEpisode && !hubBriefOpen ? (
         <FrictionHistoryChrome
           episode={activeFrictionEpisode}
@@ -258,22 +196,6 @@ export function GeopoliticsHubChrome({
           onExitHistory={onExitHistoryImmersion}
           onOpenBrief={onOpenFrictionBrief}
           onBackToList={onBackToFrictionList}
-        />
-      ) : null}
-
-      {disputesOverviewOpen &&
-      activeTerritorialEpisode &&
-      !hubBriefOpen &&
-      !activeFrictionEpisode ? (
-        <TerritorialHistoryChrome
-          episode={activeTerritorialEpisode}
-          lang={labelLanguage}
-          activeStageId={territorialActiveStageId}
-          revealedStageIds={territorialRevealedStageIds}
-          onSelectStage={(stage) => onSelectTerritorialStage?.(stage)}
-          onExitHistory={onExitHistoryImmersion}
-          onOpenBrief={() => onOpenTerritorialBrief?.()}
-          onBackToList={onBackToTerritorialList}
         />
       ) : null}
 
@@ -389,7 +311,8 @@ export function GeopoliticsMapChrome({
       !intelSheetOpen &&
       theaterFocusConfig ? (
         <TheaterDetailCta
-          label={theaterFocusConfig.ctaLabel}
+          label={labelLanguage === "en" ? theaterFocusConfig.ctaLabelEn : theaterFocusConfig.ctaLabel}
+          hint={t("theaterCtaHint", labelLanguage)}
           onClick={onTheaterDetailClick}
         />
       ) : null}
@@ -546,13 +469,12 @@ export function GeopoliticsSidebarChrome({
   onFlyToCoords,
   onSelectGdeltEvent,
 }: GeopoliticsSidebarChromeProps) {
-  // 서태평양·영토분쟁은 전용 패널이 관련 기사/에피소드를 담당 — 무관한 GDELT/RSS 사이드바 억제
+  // 서태평양은 전용 패널이 관련 기사/에피소드를 담당 — 무관한 GDELT/RSS 사이드바 억제
   const focus = regionNavSelection?.focusMode;
   if (
     !regionNavSelection ||
     regionNavSelection.hubId ||
     focus === "westpac-pulse" ||
-    focus === "disputes" ||
     isEconomyViewer ||
     selected ||
     showLeftPanel
@@ -599,8 +521,6 @@ export type GeopoliticsParchmentChromeProps = {
   onCloseHubBrief: () => void;
   frictionEpisodeBrief: FrictionEpisode | null;
   onCloseFrictionBrief: () => void;
-  territorialEpisodeBrief?: TerritorialDisputeEpisode | null;
-  onCloseTerritorialBrief?: () => void;
   shipMovementBriefTrack?: PublicShipObservation[] | null;
   shipMovementBriefFocusId?: string | null;
   onCloseShipMovementBrief?: () => void;
@@ -614,8 +534,6 @@ export function GeopoliticsParchmentChrome({
   onCloseHubBrief,
   frictionEpisodeBrief,
   onCloseFrictionBrief,
-  territorialEpisodeBrief = null,
-  onCloseTerritorialBrief,
   shipMovementBriefTrack = null,
   shipMovementBriefFocusId = null,
   onCloseShipMovementBrief,
@@ -675,41 +593,6 @@ export function GeopoliticsParchmentChrome({
           typewriter
           historyHandFont
           titleId="friction-episode-letter-title"
-          zIndexClass="z-[700]"
-        />
-      ) : null}
-
-      {territorialEpisodeBrief ? (
-        <ParchmentLetter
-          lang={labelLanguage}
-          title={
-            labelLanguage === "en"
-              ? territorialEpisodeBrief.titleEn
-              : territorialEpisodeBrief.title
-          }
-          paragraphs={territorialParchmentParagraphs(
-            territorialEpisodeBrief,
-            labelLanguage === "en" ? "en" : "ko",
-          )}
-          signOff={
-            labelLanguage === "en"
-              ? `${territorialEpisodeBrief.historicalYear}${
-                  territorialEpisodeBrief.yearEnd
-                    ? `–${territorialEpisodeBrief.yearEnd}`
-                    : ""
-                }\nGlobe Observatory · territorial brief`
-              : `${territorialEpisodeBrief.historicalYear}${
-                  territorialEpisodeBrief.yearEnd
-                    ? `–${territorialEpisodeBrief.yearEnd}`
-                    : ""
-                }\n지구본 관측대 · 영토분쟁 브리프`
-          }
-          ctaLabel={t("hubBriefCta", labelLanguage)}
-          onContinue={() => onCloseTerritorialBrief?.()}
-          playBreakingDispatch
-          typewriter
-          historyHandFont
-          titleId="territorial-episode-letter-title"
           zIndexClass="z-[700]"
         />
       ) : null}

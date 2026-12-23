@@ -1,8 +1,8 @@
 export function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-      <dt className="text-micro uppercase tracking-[0.2em] text-slate-500">{label}</dt>
-      <dd className="mt-1 text-sm text-slate-100">{value}</dd>
+    <div className="rounded-[2px] border border-cv-line/70 bg-cv-bg p-3">
+      <dt className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{label}</dt>
+      <dd className="mt-1 font-mono text-sm tabular-nums text-cv-text">{value}</dd>
     </div>
   );
 }

@@ -151,11 +151,14 @@ export async function fetchUsniFleetTrackerReports(opts?: {
 }): Promise<{ reports: ShipMovementReportDraft[]; via: "rss" | "archive" | "empty" }> {
   const fetchImpl = opts?.fetchImpl ?? fetch;
   const feedUrl = opts?.feedUrl ?? USNI_FLEET_TRACKER_FEED;
+  // Vercel 요청 안에서 돌 때도 라우트가 매달리지 않도록 외부 호출에 상한을 둔다.
+  const timeout = () => AbortSignal.timeout(8000);
 
   try {
     const res = await fetchImpl(feedUrl, {
       headers: { "User-Agent": UA, Accept: "application/rss+xml, application/xml, text/xml, */*" },
       cache: "no-store",
+      signal: timeout(),
     });
     if (res.ok) {
       const xml = await res.text();
@@ -171,6 +174,7 @@ export async function fetchUsniFleetTrackerReports(opts?: {
     const res = await fetchImpl(archiveUrl, {
       headers: { "User-Agent": UA, Accept: "text/html" },
       cache: "no-store",
+      signal: timeout(),
     });
     if (!res.ok) return { reports: [], via: "empty" };
     const html = await res.text();
@@ -181,6 +185,7 @@ export async function fetchUsniFleetTrackerReports(opts?: {
         const page = await fetchImpl(link.url, {
           headers: { "User-Agent": UA, Accept: "text/html" },
           cache: "no-store",
+          signal: timeout(),
         });
         if (!page.ok) continue;
         const pageHtml = await page.text();

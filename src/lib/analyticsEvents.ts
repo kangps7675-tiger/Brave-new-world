@@ -33,11 +33,6 @@ export function trackLayerToggle(key: string, on: boolean) {
     void import("@/lib/layerTogglePopularity").then((m) => {
       m.recordLayerTogglePopular(key, on);
     });
-    if (on) {
-      void import("@/lib/dailyBriefingProgress").then((m) => {
-        m.markBriefingStep("layer");
-      });
-    }
   } catch {
     /* ignore */
   }
@@ -79,4 +74,35 @@ export function trackSceneOpen(
 /** 폰 카드에서 링크 복사 — 재공유 의도의 대리 지표 */
 export function trackSceneCardCopy(mode: string | null) {
   safeTrack("scene_card_copy", { mode: mode ?? "unknown" });
+}
+
+/** 사건 파일 뒤 이메일 창 — 떴다, 닫았다, 보냈다를 센다(이메일 주소는 담지 않는다) */
+export function trackEmailLeadModal(
+  step: "view" | "close" | "sent" | "invalid" | "consent" | "down",
+  hasCase: boolean,
+) {
+  safeTrack("email_lead_modal", { step, hasCase });
+}
+
+/**
+ * 랜딩 증거 카드 퍼널 — 노출 → 사건 열기 → 이메일 제출.
+ * 카드 하나가 입구 역할을 하는지 보려는 계측이라 값은 판정과 차트 유무만 싣는다(개인 정보 없음).
+ *
+ * @param withChart  같은 시간대 시세 차트까지 붙은 카드인가
+ */
+export function trackLandingProofView(verdict: string, withChart: boolean) {
+  safeTrack("landing_proof_view", { verdict, withChart });
+}
+
+/** 증거 카드의 「사건 열기」 */
+export function trackLandingProofOpen(verdict: string, withChart: boolean) {
+  safeTrack("landing_proof_open", { verdict, withChart });
+}
+
+/**
+ * 증거 카드 이메일 칸 제출 결과.
+ * @param result "sent"(요청 성공) | "invalid"(주소 오류) | "consent"(동의 누락) | "down"(서버 실패)
+ */
+export function trackLandingProofEmail(result: "sent" | "invalid" | "consent" | "down") {
+  safeTrack("landing_proof_email", { result });
 }

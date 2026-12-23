@@ -1,7 +1,7 @@
 "use client";
 
 import type { MissileRangeFeatureCollection } from "@/lib/missileRange";
-import type { MutableRefObject } from "react";
+import { useRef, type MutableRefObject } from "react";
 import type { FeatureCollection } from "geojson";
 import type { PausedMapGlobeProps } from "@/components/globe/PausedMapGlobeView";
 import type {
@@ -12,6 +12,7 @@ import type {
   TransportPath,
 } from "@/data/geoTypes";
 import type { AircraftSymbolModel } from "@/lib/milAircraftSymbols";
+import type { GdeltPinSymbolModel } from "@/lib/gdeltPinSymbols";
 import type { AisSymbolInput } from "@/lib/aisVesselSymbols";
 import type { AisVessel } from "@/data/geoTypes";
 import type {
@@ -32,6 +33,7 @@ import type { AirRaidFocusBox } from "@/lib/airRaidFocus";
 import type { NeptunPathElevationMode } from "@/lib/neptunFlightArc";
 import type { GlobeLod } from "@/lib/globeLod";
 import type { TensionHeatmapLayer } from "@/lib/tensionHeatmap";
+import type { EnergyAnomaly } from "@/lib/energyAnomaly";
 
 import { pathLayerColors, infraColors } from "@/components/globe/constants";
 import { warHeatmapColor, diplomaticHeatmapColor } from "@/lib/tensionHeatmap";
@@ -42,7 +44,6 @@ import {
   aisCommercialPointColor,
   aisDisplayTypeLabel,
   aisMilitaryMapPointColor,
-  isAisAspectHullMarker,
 } from "@/lib/aisVesselClass";
 import { aisVesselHeadingDeg } from "@/lib/aisVesselMarkers";
 import { milAircraftMarkerRotationDeg } from "@/lib/milAircraftMarkers";
@@ -67,6 +68,7 @@ import {
 } from "@/lib/countryColors";
 import { mineralDepositFill, mineralDepositStroke } from "@/lib/resourceDepositStyle";
 import { gpsJamDisclaimer, gpsJamLevelLabel } from "@/lib/gpsJam";
+import type { GpsJamContext } from "@/lib/spaceWeather";
 import {
   isUkraineViinaPolygonLayer,
   polygonFeatureGeometry,
@@ -87,6 +89,7 @@ import {
 import { briTradeStrokeWidth } from "@/lib/briTradePaths";
 import { usDfcSupplyStrokeWidth } from "@/lib/usDfcSupplyPaths";
 import { dimAxisLinkColor } from "@/lib/axisLinkSelection";
+import { shallowPropsEqual } from "@/lib/shallowPropsEqual";
 
 /**
  * 다구간(육로↔해상) 실측 회랑은 leg마다 path.id가 `edgeId--legN`/`arms-...--legN`으로
@@ -112,6 +115,7 @@ import { NEWFEEDS_ATTRIBUTION_SHORT, severityColor, severityHint, severityLabel 
 import {
   theaterIntensityAngularRadius,
 } from "@/lib/theaterIntensityRadius";
+import { changedPropKeys, isMapProbeOn, recordParamChange } from "@/lib/mapRenderProbe";
 import { shippingLaneColor, shippingLaneStroke } from "@/lib/shippingLaneStyle";
 import {
   maritimeRouteColor,
@@ -149,9 +153,13 @@ import {
 
 export interface UseGlobeMapGlobePropsParams {
   showLeftPanel: boolean;
+  /** 랜딩/부팅 막이 화면을 덮고 있는 동안 — 지도 prop 갱신(GeoJSON 재빌드)을 얼린다 */
+  landingCovered?: boolean;
   globeTextures: GlobeTextureConfig;
   basemapMode: BasemapMode;
   ultraLite: boolean;
+  /** WebGL 컨텍스트가 죽었을 때(그래픽 메모리 부족 등) — 가벼운 모드로 내리는 데 쓴다 */
+  onWebglContextLost?: () => void;
   mapInteractiveLayerIds: readonly string[];
   showIslandChains: boolean;
   /** 열린 속보의 미사일 사거리(발사 글에서 기종이 읽힐 때만) */
@@ -165,7 +173,15 @@ export interface UseGlobeMapGlobePropsParams {
   liveuaStrikesMapData: unknown[];
   eventCallout: unknown;
   onDismissEventCallout: () => void;
+  /** 속보 콜아웃을 눌렀을 때 — 그 사건의 양피지 사건 파일을 연다 */
+  onOpenEventCallout: (id: string) => void;
   onLiveuaStrikeClick: (item: unknown) => void;
+  /** 마커 호버 미리보기 — 그 사건의 작은 콜아웃(id). 벗어나면 null */
+  onFlashNeonHover?: (id: string | null) => void;
+  /** 타격 마커 호버 미리보기. 벗어나면 null */
+  onLiveuaStrikeHover?: (item: unknown | null) => void;
+  /** 콜아웃 위에 마우스가 올라가 있는지 — 호버 미리보기 자동 닫기 유예 */
+  onEventCalloutHover?: (hovering: boolean) => void;
   flashNeonData: unknown[];
   onFlashNeonClick: (id: string) => void;
   viewState: ViewState;
@@ -186,6 +202,13 @@ export interface UseGlobeMapGlobePropsParams {
   handleCivAircraftSelect: (aircraft: MilitaryAircraft) => void;
   setHoveredMilAircraft: (aircraft: MilitaryAircraft | null) => void;
   /**
+   * GDELT 위치 핀(뉴스 태그·티어 핀)도 symbol 레이어 — htmlOverlayMarkers에 넣지 말 것.
+   * 호버·클릭은 지도 픽킹이 찾은 핀을 그대로 이 핸들러로 넘긴다.
+   */
+  gdeltPinSymbols: GdeltPinSymbolModel;
+  handleGdeltPinClick: (item: unknown) => void;
+  handleGdeltPinHover: (item: unknown | null) => void;
+  /**
    * 선박(AIS)도 항공기와 같은 이유로 symbol 레이어 — htmlOverlayMarkers에 넣지 말 것.
    * mapBearingDeg(옆모습 E/W 판정)는 MapGlobeView가 직접 갖고 있으므로,
    * 여기서는 geojson을 미리 굽지 않고 원본 포인트만 그대로 내려보낸다.
@@ -205,10 +228,23 @@ export interface UseGlobeMapGlobePropsParams {
   layerAltitudeRef: MutableRefObject<number>;
   globeLabels: GlobeLabel[];
   showCityLabels: boolean;
+  /** 실시간 구름(위성 적외) 체크박스 — 기본 OFF */
+  showClouds: boolean;
+  showCelestial: boolean;
+  /** 밤 쪽 폭발 섬광 체크박스 — 기본 ON */
+  showStrikeFlash: boolean;
+  /** 군사 목적 전략 핵시설 — 검은 원·검은 별 마커 + 검은 3D 매스 */
+  showStrategicNuclearSites?: boolean;
+  /** 미·중·러 3대 핵잠 — 공식 공개 확인 기록만 72시간 노출 */
+  showNuclearSubWatch?: boolean;
+  /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
+  showCrinkBases?: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
   gpsJamDate: string | null;
+  /** NOAA SWPC Kp · G 등급 — GPS 재밍 폴리곤 팝업의 오탐 판별 문구 */
+  gpsJamSpaceWeather?: GpsJamContext | null;
   handlePolygonClick: (feature: PolygonLayerFeature) => void;
   isCompactUi: boolean;
   setHoveredPolygon: (feature: PolygonLayerFeature | null) => void;
@@ -217,18 +253,10 @@ export interface UseGlobeMapGlobePropsParams {
   airRaidFocusBox: AirRaidFocusBox | null;
   ukraineMacroGeoJson: FeatureCollection;
   ukraineMicroGeoJson: FeatureCollection;
-  /** 역사 토글 — Cliopatria worldwide fills (KR excluded) */
-  historyCliopatriaGeoJson?: FeatureCollection;
-  /** 역사 토글 — Korea territory (research-selected; Balhae peak = final) */
-  historyKoreaGeoJson?: FeatureCollection;
-  /** 역사 영토 명칭 (centroid · area rank) */
-  historyLabelGeoJson?: FeatureCollection;
-  /** 역사 모드 — 베이스맵 현대 행정 국경 숨김 */
-  historyTerritoryActive?: boolean;
   axisHubCountriesGeoJson: FeatureCollection;
   axisSatelliteCountriesGeoJson: FeatureCollection;
   alliedBlocCountriesGeoJson: FeatureCollection;
-  geoEconBlocCountriesGeoJson: FeatureCollection;
+  swingBlocCountriesGeoJson: FeatureCollection;
   neptunPathElevation: NeptunPathElevationMode;
   tonedPathColors: ReturnType<typeof pathLayerColors>;
   tonedInfraColors: ReturnType<typeof infraColors>;
@@ -242,18 +270,28 @@ export interface UseGlobeMapGlobePropsParams {
   setHoveredPath: (path: TransportPath | null) => void;
   handleGlobeClick: (coords: { lat: number; lng: number }) => void;
   selectedAxisPathId?: string | null;
+  /** 지상 시설 3D 연동 — 에너지 시설 이상(지진·열점). 없으면 null/undefined. */
+  groundEnergyAnomalies?: EnergyAnomaly[] | null;
 }
 
-/** GlobeDashboard의 PausedMapGlobeView 접근자(pointColor·pathColor·polygon* 등) 전부를 이곳으로 이동.
- *  동작 변경 없이 로직만 이동 — 반환값은 GlobeMapCanvas에 그대로 스프레드된다. */
-export function useGlobeMapGlobeProps(
+type GlobeMapPropsResult = Omit<PausedMapGlobeProps, "ref">;
+
+type GlobeMapPropsCache = {
+  params: UseGlobeMapGlobePropsParams;
+  props: GlobeMapPropsResult;
+};
+
+/** params → MapGlobeView props 순수 빌더. 훅 규칙과 무관하게 테스트할 수 있게 분리했다. */
+export function buildGlobeMapProps(
   params: UseGlobeMapGlobePropsParams,
-): Omit<PausedMapGlobeProps, "ref"> {
+): GlobeMapPropsResult {
   const {
     showLeftPanel,
+    landingCovered = false,
     globeTextures,
     basemapMode,
     ultraLite,
+    onWebglContextLost,
     mapInteractiveLayerIds,
     showIslandChains,
     missileRangeFc,
@@ -266,7 +304,11 @@ export function useGlobeMapGlobeProps(
     liveuaStrikesMapData,
     eventCallout,
     onDismissEventCallout,
+    onOpenEventCallout,
     onLiveuaStrikeClick,
+    onFlashNeonHover,
+    onLiveuaStrikeHover,
+    onEventCalloutHover,
     flashNeonData,
     onFlashNeonClick,
     viewState,
@@ -282,6 +324,9 @@ export function useGlobeMapGlobeProps(
     handleMilAircraftSelect,
     handleCivAircraftSelect,
     setHoveredMilAircraft,
+    gdeltPinSymbols,
+    handleGdeltPinClick,
+    handleGdeltPinHover,
     aisDisplayPoints,
     aisSymbolSelectedMmsi = null,
     handleAisSymbolSelect,
@@ -292,10 +337,17 @@ export function useGlobeMapGlobeProps(
     layerAltitudeRef,
     globeLabels,
     showCityLabels,
+    showClouds,
+    showCelestial,
+    showStrikeFlash,
+    showStrategicNuclearSites = false,
+    showNuclearSubWatch = false,
+    showCrinkBases = false,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
     gpsJamDate,
+    gpsJamSpaceWeather = null,
     handlePolygonClick,
     isCompactUi,
     setHoveredPolygon,
@@ -304,23 +356,10 @@ export function useGlobeMapGlobeProps(
     airRaidFocusBox,
     ukraineMacroGeoJson,
     ukraineMicroGeoJson,
-    historyCliopatriaGeoJson = {
-      type: "FeatureCollection",
-      features: [],
-    },
-    historyKoreaGeoJson = {
-      type: "FeatureCollection",
-      features: [],
-    },
-    historyLabelGeoJson = {
-      type: "FeatureCollection",
-      features: [],
-    },
-    historyTerritoryActive = false,
     axisHubCountriesGeoJson,
     axisSatelliteCountriesGeoJson,
     alliedBlocCountriesGeoJson,
-    geoEconBlocCountriesGeoJson,
+    swingBlocCountriesGeoJson,
     neptunPathElevation,
     tonedPathColors,
     tonedInfraColors,
@@ -334,27 +373,31 @@ export function useGlobeMapGlobeProps(
     setHoveredPath,
     handleGlobeClick,
     selectedAxisPathId = null,
+    groundEnergyAnomalies = null,
   } = params;
 
-  const historyOn = historyTerritoryActive;
-  const emptyHistoryFc: FeatureCollection = {
-    type: "FeatureCollection",
-    features: [],
-  };
-
-  return {
-    interactionPaused: showLeftPanel,
+  const baseProps: GlobeMapPropsResult = {
+    interactionPaused: showLeftPanel || landingCovered,
     mapStyleUrl: globeTextures.mapStyleUrl,
     backgroundColor: globeTextures.backgroundColor,
     basemapMode,
     ultraLite,
-    showCityLabels: historyOn ? false : showCityLabels,
+    onWebglContextLost,
+    showCityLabels,
+    showClouds,
+    showCelestial,
+    // 레이어 패널에서 끄지 못한다. 초경량 모드에서도 켜 두고, 야경 타일 줌만 낮춘다.
+    showNightSide: true,
+    showStrikeFlash,
+    showStrategicNuclearSites,
+    showNuclearSubWatch,
+    showCrinkBases,
     interactiveLayerIds: mapInteractiveLayerIds,
-    showIslandChains: historyOn ? false : showIslandChains,
-    missileRangeFc: historyOn ? null : missileRangeFc,
+    showIslandChains: showIslandChains,
+    missileRangeFc: missileRangeFc,
     onGlobeReady: configureGlobe,
     onGlobeMouseMove: handleGlobeMouseMove,
-    heatmapsData: historyOn ? [] : tensionHeatmaps,
+    heatmapsData: tensionHeatmaps,
     heatmapPoints: (layer: { points: { lat: number; lng: number; weight: number }[] }) =>
       layer.points,
     heatmapPointLat: (point: { lat: number }) => point.lat,
@@ -370,23 +413,25 @@ export function useGlobeMapGlobeProps(
     heatmapBaseAltitude: () => 0.003,
     heatmapTopAltitude: () => (isCameraMoving ? 0.0048 : 0.006),
     heatmapsTransitionDuration: 0,
-    pointsData: historyOn ? [] : globeDisplayPoints,
-    firmsFiresData: historyOn ? [] : firmsDisplayPoints,
-    liveuaStrikesData: historyOn ? [] : liveuaStrikesMapData,
+    pointsData: globeDisplayPoints,
+    firmsFiresData: firmsDisplayPoints,
+    liveuaStrikesData: liveuaStrikesMapData,
+    // 지상 시설 3D — 실제 이상(지진·열점)이 감지된 시설만 경고색으로(평시엔 빈 목록)
+    energyAnomalies: groundEnergyAnomalies ?? null,
     onLiveuaStrikeClick,
-    flashNeonData: historyOn ? [] : flashNeonData,
+    onFlashNeonHover,
+    onLiveuaStrikeHover,
+    onEventCalloutHover,
+    flashNeonData: flashNeonData,
     onFlashNeonClick,
     eventCallout,
     onDismissEventCallout,
+    onOpenEventCallout,
+    labelLanguage,
     firmsLat: (fire: FirmsFireGlobePoint) => fire.lat,
     firmsLng: (fire: FirmsFireGlobePoint) => fire.lng,
     firmsCause: (fire: FirmsFireGlobePoint) => fire.soundKind,
     firmsFrp: (fire: FirmsFireGlobePoint) => fire.frp,
-    firmsAngularRadius: (fire: FirmsFireGlobePoint) => {
-      const frp = fire.frp ?? 0;
-      const base = frp >= 50 ? 0.28 : frp >= 20 ? 0.22 : 0.17;
-      return base * getZoomOutScale(viewState.altitude);
-    },
     pointLat: (point: GlobeDisplayPoint) => point.lat,
     pointLng: (point: GlobeDisplayPoint) => point.lng,
     pointColor: (point: GlobeDisplayPoint) => {
@@ -515,7 +560,7 @@ export function useGlobeMapGlobeProps(
         const isBomb = firmsCombatFireIds.includes(point.id);
         return `
                   <div style="max-width: 280px">
-                    <strong>${isBomb ? "폭격·화재 추정 (NASA FIRMS)" : "위성 화재 탐지 (NASA FIRMS)"}</strong><br/>
+                    <strong>${isBomb ? "폭격·화재 추정 (미 항공우주국(NASA) 위성 열점)" : "위성 화재 탐지 (미 항공우주국(NASA) 위성 열점)"}</strong><br/>
                     ${isBomb ? "전쟁 뉴스 인근 열감지<br/>" : ""}
                     ${point.acqDate ? `관측 ${escapeHtml(point.acqDate)}` : "관측 시각 미상"}
                     ${point.acqTime ? ` ${escapeHtml(point.acqTime)} UTC` : ""}
@@ -573,7 +618,6 @@ export function useGlobeMapGlobeProps(
                     <strong>${escapeHtml(labelLanguage === "en" ? "Ukraine front intensity" : "우크라 전장 강도")}</strong><br/>
                     <span style="opacity:.9">${escapeHtml(sevLabel)}</span><br/>
                     ${escapeHtml(title)}
-                    ${point.hapiTag ? `<br/>HAPI · ${escapeHtml(point.hapiTag)}` : ""}
                   </div>
                 `;
       }
@@ -594,7 +638,7 @@ export function useGlobeMapGlobeProps(
       setHoveredPoint(point);
     },
     onPointClick: (point: GlobeDisplayPoint) => handleGlobePointClick(point),
-    ringsData: historyOn ? [] : conflictClusterRings,
+    ringsData: conflictClusterRings,
     ringLat: (point: PulseRingPoint) => point.lat,
     ringLng: (point: PulseRingPoint) => point.lng,
     ringAltitude: () => 0.005,
@@ -661,9 +705,9 @@ export function useGlobeMapGlobeProps(
       return 2.2;
     },
     /* ── 항공기: symbol 레이어 (DOM Marker 아님) ────────────────────── */
-    aircraftSymbolsData: historyOn ? emptyHistoryFc : aircraftSymbols.geojson,
-    aircraftSymbolsItems: historyOn ? [] : aircraftSymbols.items,
-    aircraftSymbolsIsCivil: historyOn ? [] : aircraftSymbols.isCivil,
+    aircraftSymbolsData: aircraftSymbols.geojson,
+    aircraftSymbolsItems: aircraftSymbols.items,
+    aircraftSymbolsIsCivil: aircraftSymbols.isCivil,
     onAircraftClick: (item: unknown, isCivil: boolean) => {
       const aircraft = item as MilitaryAircraft;
       if (isCivil) handleCivAircraftSelect(aircraft);
@@ -672,11 +716,16 @@ export function useGlobeMapGlobeProps(
     onAircraftHover: (item: unknown | null) => {
       setHoveredMilAircraft((item as MilitaryAircraft | null) ?? null);
     },
+    /* ── GDELT 위치 핀: symbol 레이어 (DOM Marker 아님) ───────────────── */
+    gdeltPinSymbolsData: gdeltPinSymbols.geojson,
+    gdeltPinSymbolsItems: gdeltPinSymbols.items,
+    onGdeltPinClick: handleGdeltPinClick,
+    onGdeltPinHover: handleGdeltPinHover,
     /* ── 선박(AIS): symbol 레이어 (DOM Marker 아님) ─────────────────────
      * geojson은 MapGlobeView가 mapBearingDeg와 함께 buildAisSymbolModel로 굽는다 —
      * 여기서는 원본 포인트 배열만 전달한다.
      */
-    aisSymbolVessels: historyOn ? [] : aisDisplayPoints,
+    aisSymbolVessels: aisDisplayPoints,
     aisSymbolSelectedMmsi,
     onAisSymbolClick: (item: unknown) => {
       handleAisSymbolSelect(item as AisVessel);
@@ -686,9 +735,9 @@ export function useGlobeMapGlobeProps(
     },
 
     /* ── Safecast µSv/h: circle+symbol (DOM Marker 아님) ─────────────── */
-    safecastGaugesGeoJson: historyOn ? emptyHistoryFc : safecastGaugesGeoJson,
+    safecastGaugesGeoJson: safecastGaugesGeoJson,
 
-    htmlElementsData: historyOn ? [] : htmlOverlayMarkers,
+    htmlElementsData: htmlOverlayMarkers,
     htmlLat: (point: HtmlOverlayMarker) =>
       point.displayKind === "recon-sat-html"
         ? (point.orbitLat ?? point.lat)
@@ -712,8 +761,8 @@ export function useGlobeMapGlobeProps(
         return milAircraftMarkerRotationDeg(point);
       }
       if (point.displayKind === "ais-html") {
-        // 수상전투함·잠수함·그림자함대: 8방위 실루엣이 진행 방향을 담음 → Marker 회전 없음
-        if (isAisAspectHullMarker(point.militaryKind) || point.disguised) return 0;
+        // 수상전투함(B안 전술 화살표형)·잠수함·위장선·항모 모두 탑다운 표지 하나이므로
+        // 상선처럼 침로만큼 Marker를 돌린다
         return aisVesselHeadingDeg(point) ?? 0;
       }
       return 0;
@@ -726,9 +775,6 @@ export function useGlobeMapGlobeProps(
         return "map";
       }
       if (point.displayKind === "ais-html") {
-        if (isAisAspectHullMarker(point.militaryKind) || point.disguised) {
-          return "viewport";
-        }
         return "map";
       }
       return "viewport";
@@ -737,10 +783,11 @@ export function useGlobeMapGlobeProps(
       el.style.opacity = isVisible ? "1" : "0";
       applyHtmlOverlayPointerEvents(el, isVisible);
       if (el.classList.contains(CARRIER_MARKER_ROOT_CLASS)) {
-        const stackY = Number(el.dataset.stackOffsetY || 0);
+        // 겹침 오프셋은 마커 안쪽 랩이 이미 들고 있다 (usCarrierMarkers.ts) —
+        // 여기서 더하면 두 번 밀린다.
         el.style.transform = isVisible
-          ? `translate(-50%, calc(-50% + ${stackY}px)) scale(1)`
-          : `translate(-50%, calc(-50% + ${stackY}px)) scale(0.86)`;
+          ? "translate(-50%, -50%) scale(1)"
+          : "translate(-50%, -50%) scale(0.86)";
         return;
       }
       if (el.classList.contains("casualty-skull-marker")) {
@@ -794,7 +841,7 @@ export function useGlobeMapGlobeProps(
         : "translate(-50%, -50%) scale(0.86)";
     },
     htmlTransitionDuration: isViinaCloseZoom && showUkraineControl ? 0 : 280,
-    labelsData: historyOn ? [] : globeLabels,
+    labelsData: globeLabels,
     labelLat: (item: GlobeLabel) => item.lat,
     labelLng: (item: GlobeLabel) => item.lng,
     labelText: (item: GlobeLabel) => getSafePlaceLabel(item, labelLanguage),
@@ -816,7 +863,7 @@ export function useGlobeMapGlobeProps(
     labelResolution: 2,
     labelsTransitionDuration: 0,
     labelAltitude: () => 0.006,
-    polygonsData: historyOn ? [] : polygonDataWithUkraine,
+    polygonsData: polygonDataWithUkraine,
     polygonGeoJsonGeometry: (feature: PolygonLayerFeature) =>
       polygonFeatureGeometry(feature),
     polygonCapColor: (feature: PolygonLayerFeature) => {
@@ -975,14 +1022,22 @@ export function useGlobeMapGlobeProps(
 
       if (feature.polygonLayer === "gps-jam") {
         const pct = Math.round(feature.ratio * 100);
-        const level = escapeHtml(gpsJamLevelLabel(feature.level, labelLanguage === "en" ? "en" : "ko"));
-        const disc = escapeHtml(gpsJamDisclaimer(labelLanguage === "en" ? "en" : "ko"));
+        const en = labelLanguage === "en";
+        const level = escapeHtml(gpsJamLevelLabel(feature.level, en ? "en" : "ko"));
+        const disc = escapeHtml(gpsJamDisclaimer(en ? "en" : "ko"));
+        const swLine = gpsJamSpaceWeather
+          ? `<br/><span style="opacity:0.85;font-size:10px">${escapeHtml(
+              en ? gpsJamSpaceWeather.badgeEn : gpsJamSpaceWeather.badgeKo,
+            )} · ${escapeHtml(
+              en ? gpsJamSpaceWeather.warningEn : gpsJamSpaceWeather.warningKo,
+            )}</span>`
+          : "";
         return `
                       <div style="max-width: 320px">
-                        <strong>${labelLanguage === "en" ? "GPS interference" : "GPS 재밍 추정"} · ${pct}%</strong><br/>
+                        <strong>${en ? "GPS interference" : "GPS 재밍 추정"} · ${pct}%</strong><br/>
                         ${level}<br/>
-                        ${labelLanguage === "en" ? "Aircraft" : "관측 항공기"} ${feature.total.toLocaleString()}
-                        ${gpsJamDate ? ` · ${escapeHtml(gpsJamDate)}` : ""}
+                        ${en ? "Aircraft" : "관측 항공기"} ${feature.total.toLocaleString()}
+                        ${gpsJamDate ? ` · ${escapeHtml(gpsJamDate)}` : ""}${swLine}
                         <br/><span style="opacity:0.65;font-size:10px">${disc}</span>
                       </div>
                     `;
@@ -996,11 +1051,9 @@ export function useGlobeMapGlobeProps(
       : (feature: PolygonLayerFeature | null) => {
           setHoveredPolygon(feature);
         },
-    pathsData: historyOn ? [] : globePaths,
-    priorityPathsData: historyOn ? [] : airRaidFocusPaths,
-    focusFillGeoJson: historyOn
-      ? null
-      : airRaidFocusBox
+    pathsData: globePaths,
+    priorityPathsData: airRaidFocusPaths,
+    focusFillGeoJson: airRaidFocusBox
       ? {
           type: "FeatureCollection",
           features: [
@@ -1015,18 +1068,12 @@ export function useGlobeMapGlobeProps(
           ],
         }
       : null,
-    ukraineMacroGeoJson: historyOn ? emptyHistoryFc : ukraineMacroGeoJson,
-    ukraineMicroGeoJson: historyOn ? emptyHistoryFc : ukraineMicroGeoJson,
-    historyCliopatriaGeoJson,
-    historyKoreaGeoJson,
-    historyLabelGeoJson: historyOn ? historyLabelGeoJson : emptyHistoryFc,
-    historyTerritoryActive,
-    axisHubCountriesGeoJson: historyOn ? emptyHistoryFc : axisHubCountriesGeoJson,
-    axisSatelliteCountriesGeoJson: historyOn
-      ? emptyHistoryFc
-      : axisSatelliteCountriesGeoJson,
-    alliedBlocCountriesGeoJson: historyOn ? emptyHistoryFc : alliedBlocCountriesGeoJson,
-    geoEconBlocCountriesGeoJson: historyOn ? emptyHistoryFc : geoEconBlocCountriesGeoJson,
+    ukraineMacroGeoJson: ukraineMacroGeoJson,
+    ukraineMicroGeoJson: ukraineMicroGeoJson,
+    axisHubCountriesGeoJson: axisHubCountriesGeoJson,
+    axisSatelliteCountriesGeoJson: axisSatelliteCountriesGeoJson,
+    alliedBlocCountriesGeoJson: alliedBlocCountriesGeoJson,
+    swingBlocCountriesGeoJson: swingBlocCountriesGeoJson,
     pathPoints: (path: TransportPath) => path.points,
     pathPointLat: (point: { lat: number; lng: number }) => point.lat,
     pathPointLng: (point: { lat: number; lng: number }) => point.lng,
@@ -1365,4 +1412,63 @@ export function useGlobeMapGlobeProps(
     onPathClick: (path: TransportPath) => handlePathClick(path),
     onGlobeClick: (coords: { lat: number; lng: number }) => handleGlobeClick(coords),
   };
+
+  // 인텔(다크)·지형(위성 지형) 두 베이스맵 모두 열점·속보 핀·항모·뉴스 마커·경로를 그대로 올린다.
+  // 바탕만 basemapMode로 갈리고, 오버레이를 숨기지 않는다.
+  return baseProps;
+}
+
+/** ultraLite를 빼고 나머지 입력이 같은지 본다 — 켜고 끌 때 접근자·콜백 전체를 새로 만들지 않기 위한 판정 */
+function sameParamsExceptUltraLite(
+  prev: UseGlobeMapGlobePropsParams,
+  next: UseGlobeMapGlobePropsParams,
+): boolean {
+  const left = prev as unknown as Record<string, unknown>;
+  const right = next as unknown as Record<string, unknown>;
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) return false;
+  for (const key of leftKeys) {
+    if (key === "ultraLite") continue;
+    if (!Object.prototype.hasOwnProperty.call(right, key)) return false;
+    if (!Object.is(left[key], right[key])) return false;
+  }
+  return true;
+}
+
+/**
+ * params가 얕게 같으면 지난 결과를 그대로 돌려준다.
+ *
+ * GlobeDashboard는 이 훅에 매 렌더 새 객체(함수 100여 개 포함)를 넘긴다. 그대로 두면
+ * 모든 렌더마다 mapGlobeProps 전체가 새 참조가 되어 PausedMapGlobeView의 얕은 비교가
+ * 절대 맞지 않는다 — 즉 지도와 무관한 UI 상태 변화(사이드바·호버·알림)마다 4,750줄짜리
+ * MapGlobeView가 통째로 다시 그려진다. 값이 같으면 여기서 끊는다.
+ *
+ * ultraLite만 달라진 경우에는 나머지 접근자·콜백 참조를 그대로 두고 그 값만 바꾼다.
+ */
+export function selectGlobeMapProps(
+  cache: GlobeMapPropsCache | null,
+  params: UseGlobeMapGlobePropsParams,
+): GlobeMapPropsCache {
+  if (cache && shallowPropsEqual(cache.params, params)) return cache;
+  if (
+    cache &&
+    cache.params.ultraLite !== params.ultraLite &&
+    sameParamsExceptUltraLite(cache.params, params)
+  ) {
+    if (isMapProbeOn()) recordParamChange(["ultraLite"]);
+    return { params, props: { ...cache.props, ultraLite: params.ultraLite } };
+  }
+  if (cache && isMapProbeOn()) recordParamChange(changedPropKeys(cache.params, params));
+  return { params, props: buildGlobeMapProps(params) };
+}
+
+/** GlobeDashboard의 PausedMapGlobeView 접근자(pointColor·pathColor·polygon* 등) 전부를 이곳으로 이동.
+ *  동작 변경 없이 로직만 이동 — 반환값은 GlobeMapCanvas에 그대로 스프레드된다. */
+export function useGlobeMapGlobeProps(
+  params: UseGlobeMapGlobePropsParams,
+): GlobeMapPropsResult {
+  const cacheRef = useRef<GlobeMapPropsCache | null>(null);
+  // 빌더는 params만 보는 순수 함수라 렌더 중 캐시 갱신이 안전하다(StrictMode 이중 렌더 포함).
+  cacheRef.current = selectGlobeMapProps(cacheRef.current, params);
+  return cacheRef.current.props;
 }

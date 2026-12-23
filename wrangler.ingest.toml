@@ -45,12 +45,18 @@ TRACK_HISTORY_RETENTION_DAYS = "60"
 # Web Push VAPID (public — private은 wrangler secret)
 VAPID_PUBLIC_KEY = "BBVEwTmDSfLWMTtvbYbLwJhK_i4ZUvB_yW9aoUtGy80oi5GwIlWE6oVIHJJ0MR9yyGaeKVFEc4_ZvMNEff-PUhk"
 VAPID_SUBJECT = "mailto:kangps7675@gmail.com"
+# 앱 푸시(FCM): 서비스 계정 JSON은 secret으로만 둔다. `wrangler secret put FCM_SERVICE_ACCOUNT_JSON -c wrangler.ingest.toml`
+# 매일 아침 브리핑은 이 사이트의 /api/news-stream·/api/official-docs 에서 재료를 받는다(화면과 같은 자료).
+# 다른 주소에서 받아야 하면 EMAIL_BRIEF_FEED_BASE 로 덮어쓴다. 브리핑 없이 해상 요약만 보내려면 EMAIL_BRIEF_ENABLED="false".
 # 확인·해지 링크의 공개 주소. 실제 사이트와 다르면 이 값만 맞춘다.
 # 보내는 주소·Resend 키는 시크릿이다 (비어 있으면 구독 메일을 보내지 않는다).
 #   npx wrangler secret put RESEND_API_KEY -c wrangler.ingest.toml
 #   npx wrangler secret put EMAIL_FROM -c wrangler.ingest.toml
-# EMAIL_FROM 예: conflict-view <digest@example.com>
-EMAIL_PUBLIC_BASE = "https://conflict-view.vercel.app"
+# EMAIL_FROM 예: CrossCheckGlobe <brief@crosscheckglobe.com> (Resend에서 crosscheckglobe.com 인증 뒤에만. 순서는 docs/email-sender-domain.md)
+# onboarding@resend.dev 같은 Resend 시험용 주소는 Resend 계정 주인에게만 배달된다.
+# 베타 얼리버드 예약이 들어오면 운영자에게 한 통 보낸다. 비우면 알림만 건너뛴다(예약 저장은 그대로).
+#   npx wrangler secret put EARLYBIRD_NOTIFY_EMAIL -c wrangler.ingest.toml
+EMAIL_PUBLIC_BASE = "https://www.crosscheckglobe.com"
 # NAVAREA TXT 폴링 최소 간격(분). 소스 자체는 이벤트 발행이지만 웹훅 없음 →
 # cron이 확인할 때만 지도에 반영. 15~30 권장 (너무 짧으면 봇 취급 위험).
 NAVAREA_POLL_MIN_INTERVAL_MINUTES = "30"
@@ -62,9 +68,12 @@ REFERENCE_MONITOR_MAX_PER_CHANNEL = "20"
 REFERENCE_MONITOR_MIN_RELEVANCE = "2"
 # Optional: SHIP_MOVEMENTS_WARM_URL=https://your-app/api/ship-movements/warm
 # Optional: US_CARRIERS_WARM_URL=https://your-app/api/us-carriers/warm
+# Optional: NAVAL_POSITIONS_WARM_URL=https://your-app/api/naval-positions/warm (공식 문서 피드 → 외국 항모·키로프 위치 D1 오버라이드)
 # Optional throttle (minutes) on Next side: US_CARRIERS_POLL_MIN_INTERVAL_MINUTES=360
 # Optional: DEEPSTATE_SYNC_URL=https://your-app/api/deepstate/sync
 # (3-day occupied-coordinate snapshot; LIVEUAMAP 전 임시. Next 라우트가 TTL 스로틀)
+# Optional: ISSUE_COLLECT_URL=https://your-app/api/issues/collect
+# (장기 사안 자료 모으기. 비우면 NEWS_WARM_URL의 앱 주소로 만든다. "off"면 끔. Next 라우트가 90분 간격으로 스로틀)
 
 [[d1_databases]]
 binding = "DB"
@@ -85,9 +94,12 @@ binding = "BROWSER"
 # NAVAREA는 웹훅이 없는 정적 TXT라 폴링이 필요하지만, 정부기관 예우상
 # navarea.ts 내부 min-interval(기본 30분)로 자체 스로틀한다 (크론을 늦출 필요 없음).
 [triggers]
-# 10분 수집, 5분 경보, 매일 01:00 UTC(한국시간 10:00) 이메일 다이제스트.
-# 세 번째 식은 src/lib/emailDigest.ts 의 EMAIL_DIGEST_CRON 과 같아야 한다.
-crons = ["*/10 * * * *", "*/5 * * * *", "0 1 * * *"]
+# 10분 수집, 5분 경보, 매일 22:30 UTC(한국시간 다음날 07:30) 개장 전 트레이더 노트 = 아침 1통.
+# 세 번째 식은 src/lib/emailDigest.ts 의 EMAIL_DIGEST_CRON 과,
+# src/lib/insight/deepReportWeekly.ts 의 DEEP_REPORT_CRON 과 같아야 한다 — 같은 시각에
+# 정기 심층 보고서 원고·요약을 먼저 남기고, 모닝 브리핑을 받는 구독자는 그 심층 절을
+# 아침 한 통에 실는다(따로 두 통이 가지 않는다). 심층 보고서만 받는 구독자는 따로 한 통을 받는다.
+crons = ["*/10 * * * *", "*/5 * * * *", "30 22 * * *"]
 
 # Local secrets: copy .dev.vars.example → .dev.vars (gitignored)
 # Production: wrangler secret put NASA_FIRMS_API_KEY

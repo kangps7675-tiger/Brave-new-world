@@ -17,8 +17,6 @@ import type {
 import { normalizeLabelText } from "@/components/globe/formatters";
 import { frictionDeepDoc, type FrictionTimelineStage } from "@/data/frictionEpisodeDeep";
 import type { FrictionEpisode } from "@/data/frictionEpisodes";
-import { territorialDeepDoc } from "@/data/territorialDisputeDeep";
-import type { TerritorialDisputeEpisode } from "@/data/territorialDisputeEpisodes";
 import type { MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
 import type { NavSelection } from "@/data/navRegions";
 import { createAisVesselBadge } from "@/lib/aisVesselMarkers";
@@ -27,7 +25,12 @@ import { createChinaTheaterIncidentBadge } from "@/lib/chinaTheaterIncidentMarke
 import { createGdeltLocationTagBadge } from "@/lib/gdeltLocationTagMarker";
 import { createInfraStaticBadge, isHtmlStaticKind } from "@/lib/infraStaticMarkers";
 import { createIranNewsNeonBadge, type IranNewsNeonAttack } from "@/lib/iranNewsNeonMarker";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import {
+  createEnergyAnomalyMarkerElement,
+  type EnergyAnomalyHtmlMarker,
+} from "@/lib/energyAnomalyMarker";
 import { createFrictionPinElement, createFrictionStageCalloutElement, createEventPinElement } from "@/lib/locationPinMarker";
 import { createFinancialHubMarkerElement } from "@/lib/financialMarketHubMarkers";
 import { createStrategicPostureElement } from "@/lib/strategicFormationMarkers";
@@ -49,6 +52,11 @@ import {
 import { createReconSatelliteBadge } from "@/lib/reconSatelliteMarkers";
 import { createReefWatchFeatureMarkerElement, createReefWatchTrafficMarkerElement } from "@/lib/reefWatchMarkers";
 import { createShipMovementPinElement, trailGroupKey } from "@/lib/shipMovements/globeOverlay";
+import {
+  createNavalActivityPinElement,
+  type NavalActivityHtmlMarker,
+} from "@/lib/maritime/navalActivityMarkers";
+import { createLandActivityPinElement } from "@/lib/land/landActivityMarkers";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import { createUkraineGdeltNeonBadge } from "@/lib/ukraineGdeltNeonMarker";
 import { createUkraineSettlementLabelElement } from "@/lib/ukraineSettlementLabels";
@@ -58,6 +66,8 @@ import {
   emitLayerClickSounds,
 } from "@/lib/infraClickSounds";
 import type { AudioEventId } from "@/data/audioManifest";
+import type { SwingBlocCountry } from "@/data/swingBlocs";
+import { openCarrierDossier } from "@/lib/carrierDossierStore";
 
 /**
  * Everything `createDashboardHtmlOverlayElement` needs from the owning
@@ -82,7 +92,6 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   displayMilitaryExercises: MilitaryExercise[];
   combinedShipMovesMap: PublicShipObservation[];
   activeFrictionEpisode: FrictionEpisode | null;
-  activeTerritorialEpisode: TerritorialDisputeEpisode | null;
 
   skipNextGlobeClickRef: { current: boolean };
 
@@ -114,7 +123,6 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   }) => void;
   handleNeptunThreatSelect: (threat: NeptunLiveThreat) => void;
   selectFrictionStage: (stage: FrictionTimelineStage) => void;
-  selectTerritorialStage: (stage: FrictionTimelineStage) => void;
   clearRegionNavSelection: () => void;
   closeEconInsight: () => void;
 
@@ -130,6 +138,25 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   setExerciseBriefing: (content: ExerciseBriefingContent | null) => void;
   setShipMovesSelectedId: (id: string | null) => void;
   setShipMovesFocusGroupKey?: (key: string | null) => void;
+  /** 육상 활동 마커를 누르면 패널에서 그 항목을 고른다 */
+  setLandActivitySelectedId?: (id: string | null) => void;
+  /**
+   * 「먼저 날아간 뒤 → 창」 시퀀스(hooks/useFlyThenOpen). 주면 지도 마커를 누를 때도
+   * 창이 먼저 뜨지 않고 지도가 날아가 착지한 뒤 창이 열린다. 없으면 예전 순서 그대로.
+   */
+  flyThenOpen?: (req: {
+    coords?: { lat?: number | null; lng?: number | null } | null;
+    open: () => void;
+    altitude?: number;
+    pitch?: number;
+    bearing?: number;
+  }) => void;
+  /** 에너지 시설 이상 마커를 누르면 — 좌표로 날아간 뒤 상세 창을 연다 */
+  openEnergyAnomalyDetail?: (marker: EnergyAnomalyHtmlMarker) => void;
+  /** 스윙 · BRICS+ 국토 폴리곤을 누르면 그 나라 상세 카드를 연다(지구본이 거점으로 날아간 뒤 양피지) */
+  openSwingBlocDetail?: (country: SwingBlocCountry) => void;
+  /** 5대양 해양활동 핀을 누르면 — 좌표로 날아간 뒤 상세 창을 연다 */
+  openNavalActivityDetail?: (marker: NavalActivityHtmlMarker) => void;
 };
 
 /**
@@ -167,8 +194,12 @@ export function createDashboardHtmlOverlayElement(
       {
         onHover: deps.setHoveredCarrier,
         onClick: deps.handleCarrierSelect,
+        onOpenDossier: (carrier) => openCarrierDossier(carrier),
       },
-      { labelOffsetY: deps.usCarrierLabelOffsets.get(item.id) ?? 0 },
+      {
+        labelOffsetY: deps.usCarrierLabelOffsets.get(item.id) ?? 0,
+        lang: deps.labelLanguage === "en" ? "en" : "ko",
+      },
     );
   }
   if (item.displayKind === "recon-sat-html") {
@@ -360,10 +391,20 @@ export function createDashboardHtmlOverlayElement(
     );
   }
   if (item.displayKind === "situation-callout") {
-    return createSituationCalloutBadge(item);
+    return createSituationCalloutBadge(item, deps.labelLanguage === "en" ? "en" : "ko");
   }
   if (item.displayKind === "strategic-posture") {
-    return createStrategicPostureElement(item, deps.labelLanguage === "en" ? "en" : "ko");
+    return createStrategicPostureElement(item, deps.labelLanguage === "en" ? "en" : "ko", {
+      onClick: () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.flyTo(item.lat, item.lng, 0.72);
+        // 러시아 거점·발트 해저 인프라는 확인 문서(출처)가 있으면 새 탭으로 연다.
+        // 출처가 없는 거점(중국 등)은 이 위치의 첨보 패널을 연다.
+        if (!openExternalUrl(item.sourceUrl)) {
+          deps.openIntelFromCoords(item.lat, item.lng, 0.92);
+        }
+      },
+    });
   }
   if (item.displayKind === "news-insight-callout") {
     return createNewsInsightCalloutBadge(item);
@@ -386,9 +427,7 @@ export function createDashboardHtmlOverlayElement(
         onClick: (inc) => {
           deps.skipNextGlobeClickRef.current = true;
           deps.flyTo(inc.lat, inc.lng, 0.72);
-          if (inc.sourceUrl) {
-            window.open(inc.sourceUrl, "_blank", "noopener,noreferrer");
-          } else {
+          if (!openExternalUrl(inc.sourceUrl)) {
             deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
           }
         },
@@ -458,9 +497,7 @@ export function createDashboardHtmlOverlayElement(
         onClick: (inc) => {
           deps.skipNextGlobeClickRef.current = true;
           deps.flyTo(inc.lat, inc.lng, 0.72);
-          if (inc.sourceUrl) {
-            window.open(inc.sourceUrl, "_blank", "noopener,noreferrer");
-          } else {
+          if (!openExternalUrl(inc.sourceUrl)) {
             deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
           }
         },
@@ -483,9 +520,7 @@ export function createDashboardHtmlOverlayElement(
           deps.skipNextGlobeClickRef.current = true;
           deps.flyTo(inc.lat, inc.lng, 0.72);
           const url = inc.sources.find((s) => s.url)?.url;
-          if (url) {
-            window.open(url, "_blank", "noopener,noreferrer");
-          } else {
+          if (!openExternalUrl(url)) {
             deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
           }
         },
@@ -557,18 +592,27 @@ export function createDashboardHtmlOverlayElement(
     return createFrictionPinElement(item.color, item.label);
   }
   if (item.displayKind === "military-exercise-html") {
-    return createMilitaryExerciseMarkerElement(item, () => {
-      deps.skipNextGlobeClickRef.current = true;
-      const exercise = deps.displayMilitaryExercises.find((candidate) => candidate.id === item.id);
-      if (exercise) {
-        const brief = buildExerciseBriefingContent(
-          exercise,
-          deps.labelLanguage === "en" ? "en" : "ko",
-        );
+    return createMilitaryExerciseMarkerElement(
+      item,
+      deps.labelLanguage === "en" ? "en" : "ko",
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        const exercise = deps.displayMilitaryExercises.find((candidate) => candidate.id === item.id);
+        const brief = exercise
+          ? buildExerciseBriefingContent(exercise, deps.labelLanguage === "en" ? "en" : "ko")
+          : null;
+        // 훈련 브리프도 지도가 먼저 날아가 착지한 뒤 열린다 — 창이 먼저 지도를 덮지 않게
+        if (brief && deps.flyThenOpen) {
+          deps.flyThenOpen({
+            coords: { lat: item.lat, lng: item.lng },
+            open: () => deps.setExerciseBriefing(brief),
+          });
+          return;
+        }
         if (brief) deps.setExerciseBriefing(brief);
-      }
-      deps.flyTo(item.lat, item.lng, 0.72);
-    });
+        deps.flyTo(item.lat, item.lng, 0.72);
+      },
+    );
   }
   if (item.displayKind === "financial-hub-html") {
     return createFinancialHubMarkerElement(
@@ -608,23 +652,60 @@ export function createDashboardHtmlOverlayElement(
       item.locationStatus,
     );
   }
+  if (item.displayKind === "naval-activity-html") {
+    return createNavalActivityPinElement(
+      item.label,
+      item.color,
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        // 핀을 누르면 그 좌표로 날아가 착지한 뒤 해양활동 상세 창이 열린다
+        if (deps.openNavalActivityDetail) {
+          deps.openNavalActivityDetail(item);
+          return;
+        }
+        deps.flyTo(item.lat, item.lng, 1.0);
+      },
+      item.kind === "hazardous-operations" || item.kind === "carrier-deployment",
+    );
+  }
+  if (item.displayKind === "land-activity-html") {
+    return createLandActivityPinElement(
+      item.label,
+      item.color,
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.setLandActivitySelectedId?.(item.id);
+        deps.flyTo(item.lat, item.lng, 0.85);
+      },
+      item.approx,
+    );
+  }
   if (item.displayKind === "friction-stage") {
     return createFrictionStageCalloutElement(
       item.order,
       item.label,
       item.active,
       () => {
-        if (item.tone === "rose") {
-          const deep = territorialDeepDoc(deps.activeTerritorialEpisode?.id ?? "");
-          const stage = deep?.stages.find((st) => st.id === item.id);
-          if (stage) deps.selectTerritorialStage(stage);
-          return;
-        }
         const deep = frictionDeepDoc(deps.activeFrictionEpisode?.id ?? "");
         const stage = deep?.stages.find((st) => st.id === item.id);
         if (stage) deps.selectFrictionStage(stage);
       },
       item.tone ?? "violet",
+    );
+  }
+  if (item.displayKind === "energy-anomaly-html") {
+    // 시설 좌표에 선 마커 — 누르면 그 시설로 날아가 착지한 뒤 상세 창이 열린다. 출처 링크는 마커 안 앵커가 연다.
+    return createEnergyAnomalyMarkerElement(
+      item,
+      deps.labelLanguage === "en" ? "en" : "ko",
+      () => {
+        deps.skipNextGlobeClickRef.current = true;
+        if (deps.openEnergyAnomalyDetail) {
+          deps.openEnergyAnomalyDetail(item);
+          return;
+        }
+        deps.flyTo(item.lat, item.lng, 0.45);
+      },
     );
   }
   if (item.displayKind === "static" && isHtmlStaticKind(item.kind)) {

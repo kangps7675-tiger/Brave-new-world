@@ -1,4 +1,7 @@
 import type { NewsFeedTopic, NewsTheater } from "@/lib/news/types";
+import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise";
+import { isDomesticNonSecurityNoise } from "@/lib/news/domesticNonSecurityNoise";
+import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import {
   economyGenreContentMatches,
   isEconomySoftNoise,
@@ -21,6 +24,8 @@ import {
   crinkTheaterNewsSources,
   HUB_TO_THEATER,
 } from "@/data/crinkSourceRegistry";
+import { crinkWatchFeedDefs } from "@/data/crinkWatchFeeds";
+import { isAiCyberText } from "@/lib/aiCyber";
 
 export type NewsFeedDef = {
   url: string;
@@ -32,6 +37,13 @@ export type NewsFeedDef = {
   econGenre?: EconomyNewsGenre;
   /** Skip theater keyword filter */
   unfiltered?: boolean;
+  /** AI 사이버 해킹 전용 — 제목·요약에 AI 낱말과 사이버 낱말이 함께 있어야 통과 */
+  aiCyber?: boolean;
+  /**
+   * 같은 주소가 여러 전장 목록에 실린 피드(세계면). `dedupeFeedsByUrl`이 첫 전장만 남기므로
+   * 기사 전장은 제목으로 다시 고른다(`theaterFromTitle`).
+   */
+  multiTheater?: boolean;
 };
 
 const G = (q: string) =>
@@ -57,6 +69,10 @@ const SHARED_DEFENSE: NewsFeedDef[] = [
   { url: G("site:carnegieendowment.org"), name: "Carnegie Endowment", theater: "global", unfiltered: true },
   { url: G("site:janes.com"), name: "Janes", theater: "global", unfiltered: true },
   { url: G("site:iiss.org"), name: "IISS", theater: "global", unfiltered: true },
+  // 의회 정보위 청문 — 공개 RSS가 없어 구글 뉴스 사이트 검색으로 받는다. 한 달 안의 청문·발표만.
+  // 주소가 news.google.com이라 발행처 이름으로 기관을 확인한다(lib/intel/thinkTankSignal).
+  { url: G("site:intelligence.senate.gov when:30d"), name: "Senate Intelligence", theater: "global", unfiltered: true },
+  { url: G("site:intelligence.house.gov when:30d"), name: "House Intelligence", theater: "global", unfiltered: true },
 ];
 
 const MIDDLE_EAST: NewsFeedDef[] = [
@@ -172,6 +188,155 @@ const MIDDLE_EAST: NewsFeedDef[] = [
       '("Northern Cyprus" OR TRNC OR "Turkish Republic of Northern Cyprus" OR Somaliland OR "Hargeisa") (recognition OR diplomacy OR election OR unrecognized OR independence OR Turkey OR Ethiopia OR "United Nations")',
     ),
     name: "Google News · TRNC · Somaliland Recognition",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
+/**
+ * 대이란 심층 OSINT — 핵 사찰·공식 제재·이란 업데이트·사이버 권고·내부 균열·그림자 유조선단·공습 회랑 검색 쿼리.
+ * 무료 Google News RSS와 공개 RSS만 쓴다(추가 유료 API 없음). 발행처가 원문을 감추므로 제목·요약으로만 읽는다.
+ */
+const IRAN_OSINT_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G('site:iaea.org (Iran OR Natanz OR Fordow OR Isfahan OR Parchin OR enrichment OR "verification and monitoring")'),
+    name: "IAEA · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G("site:centcom.mil Iran (IRGC OR Hormuz OR strike OR tanker OR drone)"),
+    name: "CENTCOM · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(OFAC OR "Treasury sanctions") Iran (tanker OR IRGC OR drone OR missile OR oil) (designates OR sanctions OR designated)'),
+    name: "Google News · OFAC Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:understandingwar.org "Iran Update"'),
+    name: "ISW · Iran Update",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:criticalthreats.org "Iran Update"'),
+    name: "CTP · Iran Update",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G("site:isis-online.org (Iran OR Natanz OR Fordow OR Parchin OR Isfahan OR enrichment OR centrifuge)"),
+    name: "ISIS · Iran nuclear",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  { url: "https://www.iranintl.com/en/feed", name: "Iran International", theater: "middle-east", unfiltered: true },
+  { url: "https://en.irna.ir/rss", name: "IRNA", theater: "middle-east", unfiltered: true },
+  {
+    url: G("site:tasnimnews.com/en (IRGC OR nuclear OR missile OR Hormuz OR Iran)"),
+    name: "Tasnim · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:cisa.gov (Iran OR IRGC OR "CyberAv3ngers" OR "APT33" OR "APT34" OR "MOIS")'),
+    name: "CISA · Iran cyber",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:fbi.gov Iran (IRGC OR "CyberAv3ngers" OR plot OR assassination OR smuggling OR drone)'),
+    name: "FBI · Iran",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(CISA OR FBI OR NCSC) Iran (IRGC OR "APT33" OR "APT34" OR "CyberAv3ngers") (advisory OR warning OR hacked OR compromise OR "power grid" OR "water system")'),
+    name: "Google News · Iran Cyber Advisory",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(MI5 OR MI6 OR "Scotland Yard" OR "Crown Prosecution Service") Iran (plot OR assassination OR espionage OR covert OR "terror plot")'),
+    name: "Google News · Iran UK Covert Plots",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Europol OR police OR prosecutor) Iran (IRGC OR plot OR assassination OR espionage OR smuggling) (arrest OR charged OR busted OR seized)'),
+    name: "Google News · Iran Europe Plots",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (crude OR oil) (Malaysia OR Malacca OR "ship-to-ship" OR STS OR Shandong OR teapot) (tanker OR sanctions OR smuggling OR refinery)'),
+    name: "Google News · Iran STS · Shandong",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('("shadow fleet" OR "dark fleet" OR tanker) Iran (OFAC OR sanctions OR designation OR seized) (crude OR oil OR shipment)'),
+    name: "Google News · OFAC Iran Tankers",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (rial OR currency OR "exchange rate") (collapse OR slump OR plunge OR "record low" OR crash)'),
+    name: "Google News · Iran Rial",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (power outage OR blackout OR "power shortage" OR "gas shortage" OR "electricity shortage" OR "energy crisis") (Tehran OR cities OR winter)'),
+    name: "Google News · Iran Power · Gas Shortage",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('Iran (anti-government OR protests OR "general strike" OR unrest OR demonstrations) (Tehran OR cities OR students OR bazaar)'),
+    name: "Google News · Iran Protests",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Iran OR Israel OR Iraq OR Syria OR Jordan) (NOTAM OR "airspace closed" OR "airspace restriction" OR "flight ban" OR diversion) (strike OR missile OR drone OR attack)'),
+    name: "Google News · Iran Strike Corridor NOTAM",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Iraq OR Syria OR Jordan OR Iran) (airspace OR flights OR airlines) (divert OR suspended OR cancelled OR rerouted) (strike OR war OR Israel OR missile)'),
+    name: "Google News · Iran Corridor Flight Diversions",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Shahed OR "Iranian drone" OR IRGC) (smuggling OR "smuggled components" OR procurement OR "export control" OR "Western electronics") (sanctions OR seized OR busted OR charged)'),
+    name: "Google News · Shahed Parts Smuggling",
     theater: "middle-east",
     topic: "defense",
     unfiltered: true,
@@ -348,6 +513,203 @@ const EXERCISES_GOOGLE: NewsFeedDef[] = [
 ];
 
 /**
+ * 실시간 전선·군사작전 — 교전·진격·공세·돌파·반격·역습·탈환·후퇴·철수·기습·침투·포위·도하·상륙.
+ * 기존 지역 피드는 매체 일반 뉴스여서 전선의 작전 소식이 늦게 걸린다. 전술 동작 낱말과
+ * 전선 지역을 함께 묶어 Google News에서 받는다. 제목에 전선 기동 낱말이 있으면
+ * `bannerSeverity`가 4로 올리고, 속보 목록·지구본 핀에도 바로 올라간다.
+ * 지역만 구글이고 사이트는 news.google.com이다 — 발행처는 제목 끝에서 뽑아 매체 등급을 매긴다.
+ */
+const FRONTLINE_OPS_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(
+      '(Ukraine OR Russia OR Ukrainian OR Russian) (frontline OR "front line") (clashes OR clash OR fighting OR battle OR firefight OR skirmish OR assault OR offensive OR advance OR retreat OR counterattack)',
+    ),
+    name: "Google News · Frontline · Ukraine Combat",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Ukraine OR Russia) (advance OR advances OR advancing OR assault OR breakthrough OR encirclement OR encircled OR "river crossing" OR amphibious) (Kupiansk OR Pokrovsk OR Lyman OR Bakhmut OR Avdiivka OR Kharkiv OR Kursk OR Zaporizhzhia OR Donetsk OR Luhansk OR Kherson OR Sumy OR Vovchansk OR Toretsk OR Siversk)',
+    ),
+    name: "Google News · Frontline · Ukraine Maneuver",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Ukraine OR Ukrainian OR Russia OR Russian) ("counter-offensive" OR counteroffensive OR counterattack OR "counter-attack" OR recapture OR recaptured OR liberated OR retreat OR retreating OR withdrew OR withdrawal OR "pulled back" OR "fell back" OR "defense line" OR "defence line")',
+    ),
+    name: "Google News · Frontline · Ukraine Counterattack & Retreat",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Ukraine OR Russia) (ambush OR raid OR "special forces" OR sabotage OR "behind enemy lines" OR infiltration OR "deep strike") (Crimea OR Donetsk OR Zaporizhzhia OR Belgorod OR Kursk OR Kherson OR Luhansk OR frontline OR "front line")',
+    ),
+    name: "Google News · Frontline · Ukraine Raids & Ambush",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Gaza OR Rafah OR "Khan Younis" OR Lebanon OR "south Lebanon" OR "Blue Line") (IDF OR Israel OR Israeli OR Hezbollah OR Hamas) (clashes OR fighting OR raid OR incursion OR airstrike OR ambush OR advance OR withdrawal OR "pulled out" OR "pulled back")',
+    ),
+    name: "Google News · Frontline · Gaza & Lebanon",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("Red Sea" OR Yemen OR Houthi OR Houthis OR Marib OR Taiz OR "Bab el-Mandeb" OR "Saudi-led coalition") (attack OR attacks OR strike OR strikes OR drone OR missile OR raid OR ambush OR offensive OR clashes OR naval OR "military operation")',
+    ),
+    name: "Google News · Frontline · Yemen & Red Sea",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Syria OR Iraq) (clashes OR ambush OR raid OR offensive OR incursion OR airstrike OR "military operation" OR "drone attack") (militia OR army OR SDF OR "Islamic State" OR PKK OR "Turkish military" OR "US troops")',
+    ),
+    name: "Google News · Frontline · Syria & Iraq",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Iran OR IRGC) (retaliation OR counterstrike OR "air defense" OR interception OR "missile strike" OR "drone strike") (Israel OR "United States" OR Gulf OR Hormuz) -talks -negotiations',
+    ),
+    name: "Google News · Frontline · Iran Strikes & Air Defense",
+    theater: "middle-east",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("Taiwan Strait" OR Taiwan OR Kinmen OR Matsu OR Penghu) (PLA OR PLAN OR China OR Chinese) (blockade OR invasion OR "military operation" OR incursion OR "live-fire" OR "amphibious landing" OR "carrier group" OR "war drill" OR "exercise")',
+    ),
+    name: "Google News · Frontline · Taiwan Strait Ops",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("North Korea" OR DPRK OR "South Korean military" OR "South Korea military") (DMZ OR "border" OR "Yellow Sea" OR "NLL" OR "Northern Limit Line" OR "buffer zone") (incursion OR violation OR clashes OR "warning shots" OR "fire" OR "drill" OR "mine") -Xbox -game',
+    ),
+    name: "Google News · Frontline · Korean Peninsula",
+    theater: "korea",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(Myanmar OR Burma OR Tatmadaw OR "Arakan Army" OR "Kachin Independence Army" OR "People's Defence Force" OR "resistance forces") (offensive OR clashes OR ambush OR captured OR recaptured OR retreats OR airstrike OR "military operation" OR siege) ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Myanmar",
+    theater: "southeast-asia",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(Sudan OR RSF OR "Rapid Support Forces" OR "Sudanese army" OR Darfur OR Khartoum OR "El Fasher" OR "El Obeid" OR Kordofan) (offensive OR clashes OR advance OR retreat OR captures OR recaptures OR ambush OR airstrike OR siege OR "military operation") ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Sudan",
+    theater: "africa",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(Mali OR "Burkina Faso" OR Niger OR Nigeria OR "Boko Haram" OR ISWAP OR JNIM OR "al-Shabaab" OR Somalia) (ambush OR offensive OR clashes OR "military operation" OR raid OR attack) (soldiers OR troops OR army OR fighters OR militants) ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Sahel & Somalia",
+    theater: "africa",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      `(M23 OR Goma OR Bukavu OR Sake OR "DR Congo" OR "Congo army" OR "Congolese army") (advance OR offensive OR clashes OR captured OR recaptured OR retreat OR ambush OR airstrike) ${CONFLICT_NEWS_NEGATIVES}`,
+    ),
+    name: "Google News · Frontline · Congo & M23",
+    theater: "africa",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("front line" OR frontline) (advance OR advances OR offensive OR breakthrough OR "push forward" OR "gains ground" OR "gained ground" OR retreat OR "pulled back" OR "fell back") (Ukraine OR Russia OR Gaza OR Sudan OR Myanmar OR Syria OR Lebanon OR Yemen)',
+    ),
+    name: "Google News · Frontline · Global Front Advances",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("counter-offensive" OR counteroffensive OR counterattack OR "counter-attack") (Ukraine OR Ukrainian OR Russia OR Russian OR Syria OR Sudan OR Myanmar OR Gaza)',
+    ),
+    name: "Google News · Frontline · Global Counterattacks",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(ambush OR ambushed OR "special forces raid" OR "commando raid" OR "night raid" OR "behind enemy lines" OR infiltration) (Ukraine OR Russia OR Gaza OR Lebanon OR Yemen OR Syria OR Sudan OR Myanmar OR Iraq OR Mali OR Somalia) (soldiers OR troops OR fighters OR militants OR army OR forces OR rebels) -trial -NFL -"video game"',
+    ),
+    name: "Google News · Frontline · Global Ambush & Raids",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(retreat OR retreating OR "pulled back" OR "fell back" OR "lines collapsed" OR "front collapsed" OR "defense line") (Ukraine OR Russia OR Syria OR Sudan OR Myanmar OR Gaza OR Lebanon OR Yemen) (troops OR forces OR army OR soldiers OR fighters)',
+    ),
+    name: "Google News · Frontline · Global Retreats",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(encirclement OR encircled OR "cauldron" OR "pocket" OR "river crossing" OR "amphibious landing") (Ukraine OR Ukrainian OR Russia OR Russian) (front OR frontline OR Donetsk OR Zaporizhzhia OR Kharkiv OR Kherson OR Kupiansk OR Pokrovsk OR Lyman OR Kursk OR "Dnipro River")',
+    ),
+    name: "Google News · Frontline · Encirclement & River Crossings",
+    theater: "russia-ukraine",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
+/**
+ * 실시간 전선 전문 매체 — 전선·군사작전을 직접 다루는 공개 RSS.
+ * 매체별 RSS 약관은 `sourceCatalog.ts`의 `news-geopolitics-rss` 항목과 같고(제목·220자 요약·링크만),
+ * 유료 노출 전에는 그 항목의 조건을 그대로 따른다.
+ */
+const FRONTLINE_OPS_FEEDS: NewsFeedDef[] = [
+  { url: "https://militarnyi.com/en/feed/", name: "Militarnyi", theater: "russia-ukraine", unfiltered: true },
+  { url: "https://militaryland.net/feed", name: "MilitaryLand", theater: "russia-ukraine", unfiltered: true },
+  { url: "https://www.thedefensepost.com/feed/", name: "The Defense Post", theater: "global" },
+  { url: "https://defence-blog.com/feed/", name: "Defence Blog", theater: "global" },
+  { url: "https://defensescoop.com/feed/", name: "DefenseScoop", theater: "global" },
+  { url: "https://www.irrawaddy.com/feed", name: "The Irrawaddy", theater: "southeast-asia", unfiltered: true },
+  { url: "https://myanmar-now.org/en/feed/", name: "Myanmar Now", theater: "southeast-asia", unfiltered: true },
+  { url: "https://www.dabangasudan.org/en/feed", name: "Radio Dabanga", theater: "africa", unfiltered: true },
+];
+
+/**
  * 하이브리드전·사보타주 — 해저케이블·파이프라인·사이버·GPS재밍·정보작전 등 회색지대.
  * 전쟁 피드만으로는 안 잡히는 인프라 공격·비대칭 위협을 지정학 RSS에 보강.
  */
@@ -448,6 +810,204 @@ const RUSSIA_UKRAINE: NewsFeedDef[] = [
   { url: G("Ukraine front line offensive Russia"), name: "Google News", theater: "russia-ukraine", unfiltered: true },
 ];
 
+/**
+ * 대중국 심층 OSINT — 싱크탱크·공식 발표·정찰/봉쇄 신호 검색 쿼리.
+ * 무료 Google News RSS 검색만 쓴다(유료 API 없음). 발행처가 원문을 감추므로 제목·요약으로만 읽는다.
+ */
+const CHINA_OSINT_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G('site:amti.csis.org (South China Sea OR Taiwan OR Spratly OR Paracel OR "Fiery Cross")'),
+    name: "AMTI (CSIS)",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:chinapower.csis.org (PLA OR Taiwan OR military OR "South China Sea")'),
+    name: "ChinaPower (CSIS)",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:airuniversity.af.edu/CASI (PLA OR China OR "Rocket Force" OR Taiwan)'),
+    name: "CASI (USAF)",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:jamestown.org "China Brief" (PLA OR Taiwan OR military)'),
+    name: "Jamestown China Brief",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:mnd.gov.tw (PLA OR incursion OR "Taiwan Strait" OR ADIZ OR exercise)'),
+    name: "Taiwan MND",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:mod.go.jp (China OR Taiwan OR "Miyako" OR "Osumi" OR "PLA Navy" OR "joint exercise")'),
+    name: "Japan MoD · JS",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:pacom.mil (China OR Taiwan OR "South China Sea" OR "Taiwan Strait")'),
+    name: "INDOPACOM",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('site:mod.gov.cn (Taiwan OR "South China Sea" OR exercise OR "Rocket Force" OR spokesperson)'),
+    name: "China MND · KO",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(MOFCOM OR 商务部) (export control OR rare earth OR gallium OR germanium OR antimony OR graphite OR semiconductor)'),
+    name: "Google News · China Export Controls",
+    theater: "china-taiwan",
+    topic: "economy",
+    econGenre: "macro",
+    unfiltered: true,
+  },
+  {
+    url: G('(MSA OR 海事局 OR 航行警告) (live-fire OR "navigation warning" OR "firing zone" OR Taiwan Strait OR "South China Sea")'),
+    name: "Google News · China Navigation Warnings",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('("Rocket Force" OR PLARF OR "silo field" OR "Yumen" OR "Hami" OR "Jilantai") (missile OR test OR ICBM OR silo)'),
+    name: "Google News · PLARF",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G('(Taiwan OR "Taiwan Strait") ("blockade" OR "quarantine" OR "live-fire" OR ADIZ OR "median line" OR "incursion") (China OR PLA)'),
+    name: "Google News · Taiwan Blockade Signals",
+    theater: "china-taiwan",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
+/**
+ * 대러시아 심층 OSINT 피드 (2026-12-20 추가) — 전문 OSINT·제재·전시경제·사이버·아프리카·북극·우주.
+ * 주소는 src/data/russiaOsintSources.ts에서 이 환경 응답을 확인한 것만 쓴다.
+ * ISW·EU 이사회는 직접 페이지가 403이라 Google News 사이트 질의로 받는다.
+ */
+const RUSSIA_OSINT_FEEDS: NewsFeedDef[] = [
+  {
+    url: G('site:understandingwar.org ("Russian Offensive Campaign Assessment" OR Ukraine OR Russia)'),
+    name: "Google News · ISW 러시아 공세 평가",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('site:csis.org (Russia OR Ukraine OR "Russia and Eurasia") (military OR sanctions OR economy)'),
+    name: "Google News · CSIS 러시아·유라시아",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: G('site:chathamhouse.org (Russia OR Ukraine OR "Russia and Eurasia")'),
+    name: "Google News · Chatham House 러시아",
+    theater: "russia-ukraine",
+    unfiltered: true,
+  },
+  {
+    url: "https://ofac.treasury.gov/rss.xml",
+    name: "OFAC · Recent Actions",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G("site:consilium.europa.eu Russia sanctions OR restrictive measures OR shadow fleet OR price cap"),
+    name: "Google News · EU 대러 제재",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('("Urals crude" OR "Russian oil revenue" OR "oil price cap" OR "shadow fleet" OR "refinery outage") (Russia OR Russian OR discount OR refinery)'),
+    name: "Google News · 우랄유·러시아 정유",
+    theater: "russia-ukraine",
+    topic: "economy",
+    unfiltered: true,
+  },
+  {
+    url: G('(Russia OR Russian) (rupee OR rouble OR dirham OR lira OR vostro OR re-export OR "third-country" OR "shadow insurance" OR Ingosstrakh OR "price cap") (India OR UAE OR Turkey OR Türkiye OR sanctions OR payment)'),
+    name: "Google News · 러시아 우회 결제·그림자 보험",
+    theater: "global",
+    topic: "economy",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.cisa.gov/news.xml",
+    name: "CISA · News",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: "https://www.ncsc.gov.uk/api/1/services/v1/news-rss-feed.xml",
+    name: "UK NCSC · News",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('(Sandworm OR APT28 OR APT29 OR "Fancy Bear" OR "Cozy Bear" OR "Midnight Blizzard" OR "Forest Blizzard") (cyber OR malware OR wiper OR espionage OR "power grid" OR telecom)'),
+    name: "Google News · GRU·SVR 사이버(샌드웜·APT28·APT29)",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('("Africa Corps" OR "Африканский корпус" OR Wagner) (Mali OR Niger OR "Burkina Faso" OR "Central African Republic" OR Libya) (Russia OR Russian OR mercenary OR mining OR gold)'),
+    name: "Google News · 아프리카 군단·바그너",
+    theater: "africa",
+    unfiltered: true,
+  },
+  {
+    url: G('(Tartus OR Khmeimim OR Latakia OR Hmeimim) (Russia OR Russian) (navy OR "air base" OR logistics OR withdrawal OR "Il-76" OR transport)'),
+    name: "Google News · 타르투스·흐메이밈 병참",
+    theater: "middle-east",
+    unfiltered: true,
+  },
+  {
+    url: G('("Northern Sea Route" OR "Северный морской путь" OR NSR OR "nuclear icebreaker" OR Rosatomflot OR "Project 22220") (Russia OR Russian OR transit OR convoy OR sanctions)'),
+    name: "Google News · 북극항로·원자력 쇄빙선",
+    theater: "arctic",
+    unfiltered: true,
+  },
+  {
+    url: G('(Nagurskoye OR "Alexandra Land" OR Kotelny OR Tiksi OR "Franz Josef Land" OR "New Siberian Islands") (Russia OR Russian OR military OR "air base" OR Arctic)'),
+    name: "Google News · 러시아 북극 전진기지",
+    theater: "arctic",
+    unfiltered: true,
+  },
+  {
+    url: G('(Kosmos OR Cosmos) (satellite OR ASAT OR "close approach" OR conjunction OR debris OR inspection) (Russia OR Russian OR military OR space)'),
+    name: "Google News · 코스모스 위성·ASAT",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G('(sabotage OR arson OR "hybrid attack") ("defense plant" OR "drone factory" OR "military logistics" OR railway OR "undersea cable" OR "GPS spoofing") (Russia OR Russian OR Baltic OR Poland OR Germany OR Estonia OR Lithuania)'),
+    name: "Google News · 러시아 하이브리드 사보타주",
+    theater: "global",
+    unfiltered: true,
+  },
+];
+
 const CHINA_TAIWAN: NewsFeedDef[] = [
   { url: "https://feeds.bbci.co.uk/news/world/asia/rss.xml", name: "BBC", theater: "china-taiwan" },
   { url: "https://rss.nytimes.com/services/xml/rss/nyt/AsiaPacific.xml", name: "NYT", theater: "china-taiwan" },
@@ -541,6 +1101,7 @@ const CHINA_TAIWAN: NewsFeedDef[] = [
     topic: "defense",
     unfiltered: true,
   },
+  ...CHINA_OSINT_GOOGLE,
 ];
 
 const KOREA: NewsFeedDef[] = [
@@ -607,6 +1168,76 @@ const KOREA: NewsFeedDef[] = [
     theater: "korea",
     unfiltered: true,
   },
+  // —— 대북한 심층 OSINT·공식 피드 (2026-12-19 추가) ——
+  // 통일부북한정보포털·보도, 합참·국방부 발표, 일본 방위성·해상보안청, 38 North·Beyond Parallel,
+  // UN·OFAC 대북 제재, 핵·미사일 거점 동향을 구글 뉴스 사이트 질의로 받는다.
+  {
+    url: G("site:unikorea.go.kr (북한 OR 대북 OR 통일 OR 북한이탈주민)"),
+    name: "통일부 · 북한정보포털",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(합참 OR "Joint Chiefs of Staff" OR 국방부) (북한 OR 북한군) (미사일 OR 발사 OR 탐지 OR 훈련)'),
+    name: "Google News · 합참·국방부 대북",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("(site:mod.go.jp OR site:kaiho.mlit.go.jp) 北朝鮮 (ミサイル OR 弾道 OR 衛星 OR 航行警報)"),
+    name: "Google News · 일본 방위성·해상보안청",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('("38 North" OR "Beyond Parallel" OR "NK News" OR "Daily NK" OR "NK Leadership Watch") (North Korea OR DPRK) (missile OR nuclear OR satellite OR Kim OR enrichment)'),
+    name: "Google News · DPRK OSINT",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(North Korea OR DPRK) (UN sanctions OR OFAC OR "1718 Committee" OR "Panel of Experts" OR sanctions)'),
+    name: "Google News · 대북 제재",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("북한 (우라늄 농축 OR 핵시설 OR 영변 OR 풍계리 OR 동창리 OR 신포 OR 나진 OR 강선) (위성 OR 열점 OR 움직임 OR 가동 OR 환적)"),
+    name: "Google News · 북한 핵·미사일 거점",
+    theater: "korea",
+    unfiltered: true,
+  },
+  // —— 북한 사이버 자금줄·현지지도·장마당·북중 국경 (2026-12-20) ——
+  {
+    url: G('(CISA OR FBI OR KISA OR "보호나라") (Lazarus OR Andariel OR Kimsuky OR "Hidden Cobra" OR TraderTraitor OR APT38 OR "North Korea") (cyber OR crypto OR ransomware OR advisory OR hacking OR theft)'),
+    name: "Google News · 북한 사이버 권고(CISA·FBI·KISA)",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(Lazarus OR Andariel OR Kimsuky OR TraderTraitor OR "Hidden Cobra" OR BlueNoroff) (crypto OR exchange OR wallet OR "defense" OR hacking OR theft) (North Korea OR DPRK OR 북한)'),
+    name: "Google News · 북한 해킹 자금줄",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("김정은 현지지도 (군수 OR 미사일 OR 핵 OR 경제 OR 공장 OR 농장 OR 민생 OR 주택)"),
+    name: "Google News · 김정은 현지지도",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G('(데일리NK OR RFA OR 자유아시아방송 OR "Daily NK") (북한 OR 장마당 OR 물가 OR 환율 OR 쌀값 OR 국경 OR 밀수 OR 돈주)'),
+    name: "Google News · 북한 장마당·물가",
+    theater: "korea",
+    unfiltered: true,
+  },
+  {
+    url: G("(단둥 OR 신의주 OR 훈춘 OR 원정 OR 두만강 OR 압록강) (통관 OR 국경 OR 물류 OR 교역 OR 화물) (북한 OR 북중)"),
+    name: "Google News · 북중 국경 물류",
+    theater: "korea",
+    unfiltered: true,
+  },
 ];
 
 /** CRINK theater-news 보조 (허브 모니터와 분리 — 속보 스트림용) */
@@ -618,6 +1249,19 @@ const CRINK_THEATER_NEWS: NewsFeedDef[] = crinkTheaterNewsSources()
     theater: HUB_TO_THEATER[s.hub],
     unfiltered: true,
   }));
+
+/**
+ * 중·러·이·북 감시 — 4국을 가로지르는 CRINK 횡단 피드(2026-12-20).
+ * 싱크탱크(CSIS Missile Threat·ChinaPower·Beyond Parallel·AMTI·38 North·RUSI·Bellingcat),
+ * 공식 기관(IAEA·UN·DOJ·FBI·CISA), 협상 채널 질의를 속보 스트림에 함께 싣는다.
+ * 주소 검증은 `src/data/crinkWatchFeeds.ts`에 적어 두었다.
+ */
+const CRINK_WATCH_FEEDS_DEF: NewsFeedDef[] = crinkWatchFeedDefs().map((f) => ({
+  url: f.url,
+  name: f.name,
+  theater: f.theater,
+  unfiltered: true,
+}));
 
 const JAPAN: NewsFeedDef[] = [
   // 와이어는 지정학 키워드 필터 통과분만 (unfiltered 금지)
@@ -915,6 +1559,14 @@ const ATLANTIC: NewsFeedDef[] = [
 ];
 
 const SHARED_ECONOMY: NewsFeedDef[] = [
+  {
+    url: "https://www.cbr.ru/rss/RssNews",
+    name: "Bank of Russia · CBR",
+    theater: "russia-ukraine",
+    // 기준금리·외환 결정은 트레이더 판 소식이다. 안보 판에 목록·통계 페이지가 섞였다(2026-12-23 13차 점검). 안보 판 목록(`RUSSIA_OSINT_FEEDS`)에서 옮겼다 — 거기 있으면 기본 판 빌드가 받아 안보 목록에 실렸다(14차 점검)
+    topic: "economy",
+    unfiltered: true,
+  },
   // —— 시장 와이어 (속보 뼈대) ——
   {
     url: "https://feeds.reuters.com/reuters/businessNews",
@@ -1402,6 +2054,36 @@ const SHARED_ECONOMY: NewsFeedDef[] = [
     theater: "global",
     topic: "economy",
     econGenre: "macro",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("sovereign wealth fund" OR PIF OR "Qatar Investment Authority" OR ADIA OR Mubadala OR "China Investment Corporation" OR Temasek OR "state-owned") (port OR terminal OR semiconductor OR "critical minerals" OR "rare earth" OR "subsea cable" OR "data center" OR shipyard OR pipeline) (stake OR invest OR acquire OR acquisition)',
+    ),
+    name: "Google · Sovereign Funds · Strategic Stakes",
+    theater: "global",
+    topic: "economy",
+    econGenre: "infra",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(CFIUS OR "outbound investment" OR "reverse CFIUS" OR "investment screening" OR divestiture OR "Chinese investment" OR "Chinese acquisition") (China OR Chinese OR Beijing) (semiconductor OR port OR "critical minerals" OR "data center" OR "AI chips" OR shipbuilding OR battery)',
+    ),
+    name: "Google · US–China Investment Screening",
+    theater: "global",
+    topic: "economy",
+    econGenre: "macro",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(Africa OR "Latin America" OR "Central Asia" OR Europe OR ASEAN OR Pacific OR Balkans) (port OR "critical minerals" OR lithium OR "rare earth" OR "data center" OR "subsea cable" OR railway OR "power grid") (Chinese OR Gulf OR Japanese OR Indian OR Turkish OR Korean OR "European Union" OR American) (invest OR stake OR financing OR acquire OR concession)',
+    ),
+    name: "Google · Strategic Investment · Emerging Regions",
+    theater: "global",
+    topic: "economy",
+    econGenre: "infra",
     unfiltered: true,
   },
   {
@@ -1959,6 +2641,20 @@ export const GOOGLE_NEWS_QUERIES: Record<string, string> = {
     '(ASEAN OR Indonesia OR Vietnam OR India OR Malacca OR Hambantota) (FDI OR "supply chain" OR nickel OR semiconductor OR port OR BRI)',
   "economy-middle-east":
     '(Saudi OR Aramco OR ADNOC OR Qatar OR UAE OR Hormuz OR "Red Sea" OR "Vision 2030") (oil OR LNG OR investment OR shipping)',
+  "allied-nuclear-korea":
+    '("South Korea" OR Seoul OR ROK OR "Lee Jae Myung") ("nuclear weapons" OR "nuclear armament" OR "nuclear sharing" OR "nuclear umbrella" OR enrichment OR reprocessing OR "123 agreement" OR "Nuclear Consultative Group" OR NCG OR "extended deterrence")',
+  "allied-nuclear-japan":
+    '(Japan OR Tokyo OR Takaichi OR "Chief Cabinet Secretary") ("non-nuclear principles" OR "nuclear sharing" OR "nuclear-powered submarine" OR Rokkasho OR plutonium OR "nuclear umbrella" OR "extended deterrence")',
+  "allied-nuclear-poland":
+    '(Poland OR Warsaw OR Tusk OR Nawrocki OR Duda) ("nuclear sharing" OR "nuclear umbrella" OR "French nuclear" OR "nuclear deterrent" OR "dual-capable aircraft" OR DCA OR "European nuclear")',
+  "allied-nuclear-germany-eu":
+    '(Germany OR Berlin OR Merz OR Macron OR France OR EU) ("nuclear umbrella" OR "nuclear deterrence" OR "forward deterrence" OR "nuclear sharing" OR "nuclear steering group" OR "European nuclear")',
+  "allied-nuclear-saudi":
+    '(Saudi Arabia OR Riyadh OR "Mohammed bin Salman") ("nuclear weapons" OR "uranium enrichment" OR "civil nuclear" OR "123 agreement" OR "Additional Protocol" OR "nuclear cooperation")',
+  "allied-nuclear-taiwan":
+    '(Taiwan OR Taipei OR "Lai Ching-te") ("nuclear weapons" OR "nuclear deterrence" OR "extended deterrence" OR "nuclear latency" OR "nuclear umbrella" OR "nuclear power" OR SMR)',
+  "allied-nuclear-context":
+    '("extended deterrence" OR "nuclear sharing" OR "nuclear umbrella" OR "nuclear latency" OR "nuclear cascade") ("South Korea" OR Japan OR Poland OR Germany OR "Saudi Arabia" OR Taiwan)',
 };
 
 export const ECON_RELEVANCE =
@@ -1994,9 +2690,252 @@ export const THEATER_RELEVANCE: Record<NewsTheater, RegExp> = {
 const NOISE =
   /world.?cup|\bfifa\b|\bioc\b|olympic|premier.?league|champions.?league|super.?bowl|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|grammy|oscar|\bemmy|box.?office|celebrity|eurovision|\bsport(?:s)?\b|football|soccer|basketball|baseball|tennis|cricket|\bgolf\b|formula\s?1|\bf1\b|스포츠|축구|야구|농구|올림픽|월드컵|연예/i;
 
+/**
+ * 국책·전략 인프라 대형 투자 전용 Google News RSS —
+ * AI/하이퍼스케일 데이터센터 착공, CHIPS Act/IRA 반도체·배터리 보조금,
+ * 국부펀드(PIF·ADIA·GIC·테마섹) 투자, 원전·SMR·전력망 계약 등
+ * `strategicInvestmentFlash`가 골드 Flash 배너로 띄울 1차 소식을 기본 인텔 피드에서도 수신한다.
+ */
+const STRATEGIC_CAPEX_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(
+      '("data center" OR "AI factory" OR "Stargate" OR "sovereign AI") (construction OR "breaks ground" OR billion OR gigawatt OR approved OR contract)',
+    ),
+    name: "Google News · Data Center & Sovereign AI Capex",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '("CHIPS Act" OR "EU Chips" OR "Inflation Reduction Act" OR "Critical Raw Materials") (subsidy OR grant OR award OR billion OR approved OR funding)',
+    ),
+    name: "Google News · CHIPS & Industrial Subsidies",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(PIF OR ADIA OR Mubadala OR Temasek OR GIC OR "sovereign wealth") (invests OR billion OR infrastructure OR "data center" OR semiconductor OR energy)',
+    ),
+    name: "Google News · Sovereign Wealth & State Capex",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(SMR OR "small modular reactor" OR "nuclear plant" OR "power grid" OR "subsea cable" OR HVDC) (contract OR approved OR billion OR construction OR "data center")',
+    ),
+    name: "Google News · Nuclear SMR & Grid Contracts",
+    theater: "global",
+    unfiltered: true,
+  },
+  {
+    url: G(
+      '(데이터센터 OR 반도체 클러스터 OR 원전 수주 OR 전력망 OR 국책사업) (착공 OR 확정 OR 투자 OR 조원 OR 계약)',
+    ),
+    name: "Google News · 국책·데이터센터 투자",
+    theater: "korea",
+    unfiltered: true,
+  },
+];
+
+/**
+ * 미 동맹국 핵 임계·핵확산 도미노 Google News RSS —
+ * 한국·일본·폴란드·독일/EU·사우디·대만의 핵무장·핵공유·재처리·농축·NCG·확장억제 논의를
+ * 추가 유료 API 없이 기본 인텔 피드에서도 받는다.
+ * 전장은 global, unfiltered로 둔다(일본·동남아 같은 별도 필터에 걸려 핵 논의가 빠지지 않게).
+ */
+const ALLIED_NUCLEAR_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-korea"]!),
+    name: "Google News · Allied Nuclear · Korea",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-japan"]!),
+    name: "Google News · Allied Nuclear · Japan",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-poland"]!),
+    name: "Google News · Allied Nuclear · Poland",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-germany-eu"]!),
+    name: "Google News · Allied Nuclear · Germany & EU",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-saudi"]!),
+    name: "Google News · Allied Nuclear · Saudi Arabia",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-taiwan"]!),
+    name: "Google News · Allied Nuclear · Taiwan",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+  {
+    url: G(GOOGLE_NEWS_QUERIES["allied-nuclear-context"]!),
+    name: "Google News · Allied Nuclear · Extended Deterrence",
+    theater: "global",
+    topic: "defense",
+    unfiltered: true,
+  },
+];
+
+/**
+ * AI 사이버 해킹 / AI-enabled Cyber Ops RSS (2026-12-20 추가).
+ *
+ * 국가배후 APT(중국·러시아·이란·북한)의 AI 피싱·자동 익스플로잇·딥페이크 침투·AI 공급망 공격을
+ * 추가 유료 API 0원으로 포착한다. 제목·링크 인용만 한다.
+ *
+ * 직접 RSS 6개는 2026-12-20 이 환경에서 curl로 HTTP 200과 XML 본문을 확인했다:
+ * Google Threat Intelligence(만디언트)·Microsoft Security Blog·The Record·BleepingComputer·
+ * Krebs on Security·The Hacker News. CISA·UK NCSC 권고는 이미 등록된 공개 피드
+ * (CISA · News, UK NCSC · News)가 함께 받고, Google News 질의(영문 7 + 한국어 1)로 보도를 넓힌다.
+ * 질의 모두 2026-12-20 HTTP 200 확인.
+ *
+ * 각 피드는 aiCyber 표시로 제목·요약에 AI 낱말과 사이버 낱말이 함께 있을 때만 통과시킨다.
+ */
+const AI_CYBER_FEEDS: NewsFeedDef[] = [
+  {
+    url: "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/",
+    name: "Google Threat Intelligence · Mandiant",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://www.microsoft.com/en-us/security/blog/feed/",
+    name: "Microsoft Security Blog",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://therecord.media/feed",
+    name: "The Record",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://www.bleepingcomputer.com/feed/",
+    name: "BleepingComputer",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://krebsonsecurity.com/feed/",
+    name: "Krebs on Security",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: "https://feeds.feedburner.com/TheHackersNews",
+    name: "The Hacker News",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+];
+
+const AI_CYBER_GOOGLE: NewsFeedDef[] = [
+  {
+    url: G(
+      '(AI OR LLM OR ChatGPT OR "generative AI" OR deepfake) (cyberattack OR hacking OR phishing OR intrusion OR exploit OR malware) (APT OR "state-sponsored" OR China OR Russia OR Iran OR "North Korea")',
+    ),
+    name: "Google News · AI Cyber · State-Backed AI Attacks",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '("AI-enabled" OR "LLM-assisted" OR "AI-generated" OR "AI-driven") (cyber OR hacking OR phishing OR intrusion OR malware OR espionage) (state-sponsored OR APT OR hackers OR Russia OR China OR Iran OR "North Korea")',
+    ),
+    name: "Google News · AI Cyber · AI-enabled Cyber Ops",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(deepfake OR "voice cloning" OR "AI voice") (hack OR hackers OR fraud OR breach OR intrusion OR espionage) (APT OR "state-sponsored" OR Lazarus OR "North Korea" OR Russia OR China OR Iran)',
+    ),
+    name: "Google News · AI Cyber · Deepfake Intrusion",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '("prompt injection" OR "AI supply chain" OR "model poisoning" OR "AI agent" OR "agentic AI") (attack OR hacking OR exploit OR breach OR vulnerability) (cyber OR security)',
+    ),
+    name: "Google News · AI Cyber · Prompt Injection & AI Supply Chain",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(site:microsoft.com/en-us/security/blog OR site:cloudblog.withgoogle.com/topics/threat-intelligence) (AI OR LLM OR deepfake) (threat OR intrusion OR phishing OR espionage)',
+    ),
+    name: "Google News · AI Cyber · GTI & Microsoft Research",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(AI OR LLM) (phishing OR spearphishing OR "spear-phishing" OR malware OR "cyber operation") (Russia OR China OR Iran OR "North Korea" OR GRU OR SVR OR MSS OR Lazarus OR Kimsuky OR "Volt Typhoon")',
+    ),
+    name: "Google News · AI Cyber · APT AI Phishing",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(site:cisa.gov OR site:ncsc.gov.uk OR site:fbi.gov OR site:ic3.gov) (AI OR LLM OR "AI-generated" OR deepfake OR "AI-enabled") (cyber OR hacking OR phishing OR malware OR advisory)',
+    ),
+    name: "Google News · AI Cyber · Official Advisories",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+  {
+    url: G(
+      '(AI OR 인공지능 OR 딥페이크) (해킹 OR 사이버 공격 OR 피싱 OR 악성코드 OR 침투) (국가배후 OR 북한 OR 중국 OR 러시아 OR 이란 OR APT)',
+    ),
+    name: "Google News · AI Cyber · 한국어 보도",
+    theater: "global",
+    topic: "defense",
+    aiCyber: true,
+  },
+];
+
 export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...MIDDLE_EAST,
+  ...IRAN_OSINT_GOOGLE,
   ...RUSSIA_UKRAINE,
+  ...RUSSIA_OSINT_FEEDS,
   ...CHINA_TAIWAN,
   ...KOREA,
   ...CRINK_THEATER_NEWS,
@@ -2011,20 +2950,35 @@ export const ALL_NEWS_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl([
   ...HYBRID_WARFARE_GOOGLE,
   ...WEAPONS_GOOGLE,
   ...EXERCISES_GOOGLE,
+  ...FRONTLINE_OPS_GOOGLE,
+  ...FRONTLINE_OPS_FEEDS,
   ...CENTRAL_ASIA_GOOGLE,
   ...DIPLOMACY_GOOGLE,
+  ...STRATEGIC_CAPEX_GOOGLE,
+  ...ALLIED_NUCLEAR_GOOGLE,
+  ...AI_CYBER_FEEDS,
+  ...AI_CYBER_GOOGLE,
+  ...CRINK_WATCH_FEEDS_DEF,
   ...SHARED_DEFENSE,
 ]);
 
 export const ALL_ECON_FEEDS: NewsFeedDef[] = dedupeFeedsByUrl(SHARED_ECONOMY);
 
 function dedupeFeedsByUrl(feeds: NewsFeedDef[]): NewsFeedDef[] {
+  const theaters = new Map<string, Set<NewsTheater>>();
+  for (const feed of feeds) {
+    const set = theaters.get(feed.url) ?? new Set<NewsTheater>();
+    set.add(feed.theater);
+    theaters.set(feed.url, set);
+  }
   const seen = new Set<string>();
-  return feeds.filter((feed) => {
-    if (seen.has(feed.url)) return false;
+  const out: NewsFeedDef[] = [];
+  for (const feed of feeds) {
+    if (seen.has(feed.url)) continue;
     seen.add(feed.url);
-    return true;
-  });
+    out.push((theaters.get(feed.url)?.size ?? 0) > 1 ? { ...feed, multiTheater: true } : feed);
+  }
+  return out;
 }
 
 /** view 패키지에 따라 defense / economy RSS 목록 선택 */
@@ -2038,6 +2992,16 @@ export function feedsForPackages(packages: ViewPackageId[]): NewsFeedDef[] {
   if (wantDefense) merged.push(...ALL_NEWS_FEEDS);
   if (wantEcon) merged.push(...ALL_ECON_FEEDS);
   return dedupeFeedsByUrl(merged);
+}
+
+/**
+ * 이 묶음이 기본 판과 같은 뉴스 빌드인가 — 경제 피드(지경학·해운)를 부르지 않으면 `feedsForPackages`가
+ * 기본 판과 같은 피드를 돌리고 경제 전용 모드도 아니다. 같은 빌드를 키만 달리해 따로 돌리면 크론·서버가
+ * 같은 일을 여러 번 하고, 분쟁 감시 판은 저장본이 비어 「모으는 중」만 나갔다(2026-12-23 진단).
+ */
+export function usesDefaultNewsBuild(packages: ViewPackageId[] | undefined): boolean {
+  if (!packages?.length) return true;
+  return !packages.includes("geo-trader") && !packages.includes("maritime");
 }
 
 export function isEconomyNewsMode(packages: ViewPackageId[]): boolean {
@@ -2055,16 +3019,56 @@ function isEconomyFeedItemRelevant(
   const genre = feed.econGenre ?? "markets";
   // 개별 장르(인프라·광물 등)는 피드 태그만으로 통과시키지 않고 본문 키워드를 확인
   if (genre !== "markets" && !economyGenreContentMatches(blob, genre)) return false;
+  if (isNonEconomicHardNews(blob)) return false;
   if (feed.unfiltered) return true;
   return ECON_RELEVANCE.test(blob);
 }
+
+/**
+ * 시장 와이어(거르지 않는 피드)에 실려 온 수사·사법 기사 — 돈·시장 낱말이 하나도 없으면 트레이더 판에서 뺀다
+ * (2026-12-23 13차 점검: CNBC 「U.S. court finds FBI violated domestic surveillance rules」).
+ */
+const NON_ECON_LEGAL_RE =
+  /\b(?:fbi|surveillance|court (?:finds|rules|ruled)|judge (?:rules|ruled|blocks)|indicted|arrested|police|murder|manslaughter|sentenced)\b/i;
+export function isNonEconomicHardNews(text: string): boolean {
+  return NON_ECON_LEGAL_RE.test(text) && !ECON_RELEVANCE.test(text);
+}
+
+export type FeedItemMeta = {
+  /** Google News 중계 기사의 발행처(제목 뒤 «- Reuters») — 발행처 이름으로 타블로이드·Tier 1을 가린다 */
+  publisher?: string;
+  /** 기사 원문 주소 */
+  link?: string;
+  summary?: string;
+};
 
 export function isFeedItemRelevant(
   title: string,
   category: string | undefined,
   feed: NewsFeedDef,
+  meta?: FeedItemMeta,
 ): boolean {
   if (NOISE.test(title)) return false;
+  // 종목 이름이 없고 `clash`만 있는 스포츠 기사는 NOISE로 안 걸린다 (2026-12-13 크리켓 사례)
+  if (isSportsOrEntertainmentText(`${title} ${category || ""}`)) return false;
+  // 국내 정치·지역 사건은 전장 피드라도 받지 않는다 — 번역·사진 보강 비용도 아낀다 (2026-12-15)
+  if (isDomesticNonSecurityNoise(title, category, feed.topic)) return false;
+  // 찌라시·루머·타블로이드·미확인 카더라는 받지도 않는다 (2026-12-20)
+  if (
+    isRumorTabloidNoise({
+      title,
+      category,
+      link: meta?.link,
+      source: feed.name,
+      publisher: meta?.publisher,
+    })
+  ) {
+    return false;
+  }
+  // AI 사이버 해킹 전용 피드 — AI 낱말과 사이버 낱말이 함께 있을 때만 통과 (2026-12-20)
+  if (feed.aiCyber) {
+    return isAiCyberText(`${title} ${category || ""}`);
+  }
   if (feed.topic === "economy") {
     return isEconomyFeedItemRelevant(title, category, feed);
   }

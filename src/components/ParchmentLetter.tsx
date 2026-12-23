@@ -1,5 +1,6 @@
 "use client";
 
+import { arrivalBreakingRecentlyPlayed } from "@/lib/arrivalSound";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import {
   useCallback,
@@ -12,6 +13,7 @@ import {
 } from "react";
 import { BRAND_NAME } from "@/lib/brand";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { stripRawUrls } from "@/lib/parchmentText";
 import { useDialog } from "@/hooks/useDialog";
 import {
   emitBreakingDispatchSound,
@@ -120,6 +122,8 @@ export type ParchmentLetterProps = {
   /** 확인 옆 보조 CTA (예: 위치로 가기) — dismiss 없이 실행 */
   secondaryCtaLabel?: string;
   onSecondaryCta?: () => void;
+  /** 본문 맨 위 추가 슬롯 (ACH 3가설 대조 표 자리 등) — 사진·첫 단락보다 먼저 선다 */
+  topExtra?: ReactNode;
   /** 본문 단락 아래 추가 슬롯 (그래프 자리 등) */
   bodyExtra?: ReactNode;
   /** 본문 맨 위에 크게 싣는 실제 사진들 (속보 원 게시물의 사진) */
@@ -159,6 +163,7 @@ export function ParchmentLetter({
   dropCap = false,
   secondaryCtaLabel,
   onSecondaryCta,
+  topExtra,
   bodyExtra,
   galleryImageUrls,
   galleryCaption,
@@ -192,25 +197,29 @@ export function ParchmentLetter({
           : 'var(--font-wanted), "Wanted Sans Variable", "Wanted Sans", sans-serif';
   const bodyFont = parchmentStack;
   const titleFont = newsFlashFont ? newsHeadlineStack : parchmentStack;
+  // 양피지 위에는 생 URL 문자열을 글자로 띄우지 않는다 — 주소는 「원문 열기」 버튼의 href로만 간다
+  const cleanTitle = useMemo(() => stripRawUrls(title), [title]);
+  const cleanParagraphs = useMemo(() => paragraphs.map((p) => stripRawUrls(p)), [paragraphs]);
   const { flashKicker, flashHeadline } = useMemo(() => {
-    if (!newsFlashFont) return { flashKicker: null as string | null, flashHeadline: title };
-    const nl = title.indexOf("\n");
-    if (nl < 0) return { flashKicker: null as string | null, flashHeadline: title };
-    const k = title.slice(0, nl).trim();
-    const h = title.slice(nl + 1).trim();
-    return { flashKicker: k || null, flashHeadline: h || title };
-  }, [newsFlashFont, title]);
+    if (!newsFlashFont) return { flashKicker: null as string | null, flashHeadline: cleanTitle };
+    const nl = cleanTitle.indexOf("\n");
+    if (nl < 0) return { flashKicker: null as string | null, flashHeadline: cleanTitle };
+    const k = cleanTitle.slice(0, nl).trim();
+    const h = cleanTitle.slice(nl + 1).trim();
+    return { flashKicker: k || null, flashHeadline: h || cleanTitle };
+  }, [newsFlashFont, cleanTitle]);
   const resolvedBackMark = backMark ?? (lang === "en" ? BRAND_NAME.en : BRAND_NAME.ko);
   const resolvedBackSub = backSub ?? (lang === "en" ? BRAND_NAME.ko : BRAND_NAME.en);
 
-  const fullBody = useMemo(() => paragraphs.join("\n\n"), [paragraphs]);
+  const fullBody = useMemo(() => cleanParagraphs.join("\n\n"), [cleanParagraphs]);
   const totalChars = fullBody.length;
   const typingDone = !typewriter || typedChars >= totalChars;
 
   useEffect(() => {
     if (!playUnfoldSound && !playBreakingDispatch) return;
     if (playUnfoldSound) emitParchmentUnfoldSound();
-    if (playBreakingDispatch) {
+    // 속보 도착음이 방금 울렸으면 같은 속보의 타전음은 건너뛴다(소리가 두 번 겹치지 않게)
+    if (playBreakingDispatch && !arrivalBreakingRecentlyPlayed()) {
       emitBreakingDispatchSound({ bed: breakingDispatchBed });
     }
   }, [playUnfoldSound, playBreakingDispatch, breakingDispatchBed]);
@@ -253,10 +262,10 @@ export function ParchmentLetter({
   }, [typewriter, totalChars, fullBody]);
 
   const visibleParagraphs = useMemo(() => {
-    if (!typewriter || typedChars >= totalChars) return paragraphs;
+    if (!typewriter || typedChars >= totalChars) return cleanParagraphs;
     let remaining = typedChars;
     const out: string[] = [];
-    for (const p of paragraphs) {
+    for (const p of cleanParagraphs) {
       if (remaining <= 0) break;
       if (remaining >= p.length) {
         out.push(p);
@@ -269,7 +278,7 @@ export function ParchmentLetter({
       }
     }
     return out.length > 0 ? out : [""];
-  }, [paragraphs, typewriter, typedChars, totalChars]);
+  }, [cleanParagraphs, typewriter, typedChars, totalChars]);
 
   useEffect(() => {
     if (!typewriter) return;
@@ -369,7 +378,7 @@ export function ParchmentLetter({
           }`}
           style={{ fontFamily: bodyFont }}
         >
-          <div className="welcome-parchment welcome-letter-face welcome-letter-face--front relative flex max-h-[min(92vh,880px)] w-full max-w-2xl flex-col overflow-hidden rounded-sm shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+          <div className="welcome-parchment welcome-letter-face welcome-letter-face--front relative flex max-h-[min(92dvh,880px)] w-full max-w-2xl flex-col overflow-hidden rounded-sm shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
             <div className="welcome-parchment-edge pointer-events-none absolute inset-0" aria-hidden />
             <div className="welcome-parchment-filigree pointer-events-none absolute inset-0" aria-hidden />
             <LetterCorner corner="tl" />
@@ -379,12 +388,17 @@ export function ParchmentLetter({
 
             <button
               type="button"
-              onClick={handleContinue}
+              onClick={(event) => {
+                // 닫기는 닫기만 — 닫힌 직후 클릭이 지도로 새서 0.12 줌인이 터지지 않게 한다
+                event.stopPropagation();
+                handleContinue();
+              }}
               disabled={phase !== "idle"}
               className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-sm border border-[#8b6914]/35 bg-[#efe0b8]/90 text-lg leading-none transition hover:bg-[#f7ecd0] disabled:opacity-50 ${
                 blackInk ? "text-black" : "text-[#3d2a18]"
               }`}
               aria-label={lang === "en" ? "Close" : "닫기"}
+              data-ui-dismiss
             >
               ×
             </button>
@@ -429,6 +443,7 @@ export function ParchmentLetter({
                 style={{ fontFamily: bodyFont, fontWeight: newsFlashFont ? 450 : 400 }}
                 aria-live="polite"
               >
+                {topExtra && typingDone ? topExtra : null}
                 {galleryImageUrls && galleryImageUrls.length > 0 ? (
                   <figure className="space-y-2">
                     {galleryImageUrls.map((src) => (

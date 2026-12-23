@@ -231,7 +231,7 @@ export function UiSpotlightCoachmark({
       </svg>
       <div
         ref={bubbleRef}
-        className={`pointer-events-auto absolute max-w-[min(88vw,320px)] rounded-2xl border px-4 py-3 text-sm shadow-2xl backdrop-blur-md ${tone.card}`}
+        className={`pointer-events-auto absolute max-w-[min(88vw,320px)] rounded-2xl border px-4 py-3 text-sm shadow-2xl ${tone.card}`}
         style={{ left: bubbleLeft, top: bubbleTop }}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}

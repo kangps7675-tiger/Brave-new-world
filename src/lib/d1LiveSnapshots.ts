@@ -1,7 +1,8 @@
-import { and, desc, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import type { FirmsFire } from "@/data/geoTypes";
 import { getDb } from "@/db";
 import { firmsFires, gdeltPoints, telegramAlerts } from "@/db/schema";
+import { allocateFirmsByTheater, FIRMS_THEATER_BBOXES } from "@/lib/firmsTheaters";
 import type { TelegramAlert, TelegramAlertRegion } from "@/lib/telegramAlerts";
 
 export type D1FirmsSnapshot = {
@@ -9,6 +10,8 @@ export type D1FirmsSnapshot = {
   count: number;
   source: "d1";
   receivedAt: string;
+  /** 상한(max)에 닿아 더 오래된 관측이 잘렸는가 */
+  truncated?: boolean;
 };
 
 /** Cron ingest 된 FIRMS를 D1에서 읽어 NASA 재호출을 피한다. */
@@ -21,27 +24,38 @@ export async function readFirmsFromD1(options: {
 }): Promise<D1FirmsSnapshot | null> {
   try {
     const db = await getDb();
-    const rows = await db
-      .select()
-      .from(firmsFires)
-      .where(
-        and(
-          gte(firmsFires.lat, options.south),
-          lte(firmsFires.lat, options.north),
-          gte(firmsFires.lng, options.west),
-          lte(firmsFires.lng, options.east),
-        ),
-      )
-      .orderBy(desc(firmsFires.ingestedAt))
-      .limit(options.max);
-
-    if (rows.length === 0) return null;
+    const inBox = and(
+      gte(firmsFires.lat, options.south),
+      lte(firmsFires.lat, options.north),
+      gte(firmsFires.lng, options.west),
+      lte(firmsFires.lng, options.east),
+    );
+    const theaterIds = FIRMS_THEATER_BBOXES.map((box) => box.id);
+    // 전장마다 따로 새 관측부터 읽고 돌아가며 뽑는다. 한꺼번에 관측 시각순으로 자르면 불이 많은
+    // 전장이 상한을 다 먹었다(2026-12-23 4차 점검). 겹침·제외 구역을 건너뛰어도 차도록 max만큼 읽는다.
+    const readGroup = (where: ReturnType<typeof and>) =>
+      db
+        .select()
+        .from(firmsFires)
+        .where(and(inBox, where))
+        .orderBy(desc(firmsFires.acqDate), desc(firmsFires.acqTime), desc(firmsFires.frp))
+        .limit(options.max);
+    const groups = await Promise.all([
+      ...theaterIds.map((id) => readGroup(eq(firmsFires.theater, id))),
+      readGroup(or(isNull(firmsFires.theater), notInArray(firmsFires.theater, theaterIds))),
+    ]);
+    const { kept, truncated } = allocateFirmsByTheater(groups, options.max);
+    if (kept.length === 0) return null;
+    kept.sort((a, b) =>
+      `${b.acqDate ?? ""}${b.acqTime ?? ""}`.localeCompare(`${a.acqDate ?? ""}${a.acqTime ?? ""}`),
+    );
 
     return {
       source: "d1",
       receivedAt: new Date().toISOString(),
-      count: rows.length,
-      fires: rows.map((row) => ({
+      count: kept.length,
+      truncated,
+      fires: kept.map((row) => ({
         id: row.id,
         lat: row.lat,
         lng: row.lng,

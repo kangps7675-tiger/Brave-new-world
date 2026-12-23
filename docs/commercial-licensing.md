@@ -81,7 +81,7 @@
 > ⚠️ **요금제를 켜면 `COMMERCIAL_TIER_ENABLED` 도 반드시 켤 것.**
 > 안 켜면 조용히 약관 위반이 계속된다.
 
-### `hapi-conflict-casualties` — ACLED
+### `hapi-conflict-casualties` — ACLED (제품에서 제거됨)
 
 > "Commercial entities may not access or use the Content and/or Platforms
 > **without first obtaining a corporate license** from ACLED."
@@ -89,7 +89,9 @@
 추가 제약: ACLED 콘텐츠로 **대체재를 만들거나 수익화하는 것**을 명시적으로 금지하고,
 AI/ML 학습 사용도 제한한다.
 
-→ 유료 제품에서 제외하거나 기업 라이선스 취득. 문의: `acleddata.com/eula`
+→ 제품에서 완전히 제거했다. 레이어·UI·API 라우트·`HAPI_APP_IDENTIFIER` 환경변수와
+`sourceCatalog` 항목까지 모두 삭제했으며 `verify:commercial` 기준 `prohibited` 소스는 0개다.
+상업 라이선스를 취득하기 전까지 다시 넣지 않는다. 문의: `acleddata.com/eula`
 
 ---
 

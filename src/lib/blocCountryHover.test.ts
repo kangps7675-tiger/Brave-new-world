@@ -28,19 +28,6 @@ describe("blocCountryHover", () => {
       expect(f.iso).toBe("IND");
     }
   });
-
-  it("parses geoecon memberships", () => {
-    const f = blocFeatureFromMapProps("geoecon-bloc-countries-fill", {
-      iso: "SGP",
-      name: "Singapore",
-      camp: "non-aligned",
-      memberships: ["asean", "rcep"],
-    });
-    expect(f?.polygonLayer).toBe("geoecon-bloc");
-    if (f?.polygonLayer === "geoecon-bloc") {
-      expect(f.memberships).toEqual(["asean", "rcep"]);
-    }
-  });
 });
 
 describe("layerHoverExplain", () => {
@@ -51,7 +38,7 @@ describe("layerHoverExplain", () => {
       "maritime-routes",
       "ko",
     );
-    expect(card.body).toBeTruthy();
+    expect("body" in card ? card.body : undefined).toBeTruthy();
     expect(explainLayer("allied-blocs", "ko")).toMatch(/NATO/);
   });
 });

@@ -11,15 +11,20 @@ import {
   localizeLayerCategories,
   type LayerPanelLang,
 } from "@/lib/layerPanel/layerPanelLabels";
+import { LAYER_PANEL_MODE_ONLY } from "@/lib/layerPanel/modeVisibility";
 import { CRINK_INFRA_LAYERS, isAnyCrinkInfraEnabled } from "@/lib/crinkInfraCatalog";
 import type { CrinkInfraCategory } from "@/lib/crinkInfraLayers";
 import { type LabelLanguage, type LayerPrefs } from "@/lib/layerPrefs";
+import { FACTION_MODE_META, factionModeOptions, type FactionMode } from "@/lib/factionModes";
 import { militaryBaseForceId, type MilitaryBaseForceId } from "@/lib/militaryBaseForces";
+import { describeFeedMeta } from "@/lib/feedFreshness";
+import type { VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 import { localizeNewfeedsThreatLabel } from "@/lib/newfeedsI18n";
 import { isClientNeptunEnabled } from "@/lib/runtimeConfig.client";
 import { TELEGRAM_CHANNEL_COUNT } from "@/lib/telegramAlerts";
+import { STRATEGIC_NUCLEAR_SITES } from "@/data/strategicNuclearSites";
+import { CRINK_BASES } from "@/data/crinkBases";
 import { SANCTIONS_ENTITY_SUMMARY } from "@/data/sourceCatalog";
-import { getCorridorRankPipelineStatus } from "@/lib/corridorRanks";
 import {
   conflictEventsReplaceLegacy,
   LEGACY_CONFLICT_LAYER_IDS,
@@ -44,6 +49,11 @@ export type UseLayerPanelCategoriesArgs = {
   showCityLabels: boolean;
   layerPrefs: LayerPrefs;
   setShowCityLabels: (v: boolean) => void;
+  /** 실시간 구름 체크박스 */
+  showClouds: boolean;
+  showCelestial: boolean;
+  setShowClouds: (v: boolean) => void;
+  setShowCelestial: (v: boolean) => void;
   showRailGlow: boolean;
   railPaths: unknown[];
   setShowRailGlow: (v: boolean) => void;
@@ -111,6 +121,10 @@ export type UseLayerPanelCategoriesArgs = {
   navareaStatus: string;
   navareaFeatures: unknown[];
   setShowNavareaWarnings: (v: boolean) => void;
+  /** 군사훈련·실사격 통제구역 — NAVAREA에서 군사성 경보만 면으로 되살린 레이어 */
+  showMilitaryWarningZones: boolean;
+  militaryWarningZoneCount: number;
+  setShowMilitaryWarningZones: (v: boolean) => void;
   showMilitaryExercises: boolean;
   militaryExercisesStatus: string;
   militaryExercises: unknown[];
@@ -177,8 +191,6 @@ export type UseLayerPanelCategoriesArgs = {
     lngTerminals?: number;
     shipping?: number;
     cables?: number;
-    airports?: number;
-    ports?: number;
     logisticsRisk?: number;
     criticalNodes?: number;
     militaryBases?: number;
@@ -197,8 +209,11 @@ export type UseLayerPanelCategoriesArgs = {
   togglePref: (key: keyof LayerPrefs, v: boolean) => void;
   showResources: boolean;
   showNuclearSites: boolean;
+  /** 핵탄두 보유량(OWID 국가별 탄두 수) — 배경 참조 레이어 */
+  showNuclearStockpiles: boolean;
   setShowResources: (v: boolean) => void;
   setShowNuclearSites: (v: boolean) => void;
+  setShowNuclearStockpiles: (v: boolean) => void;
   isEconomyViewer: boolean;
   /** 항적 모드 — ADS-B·AIS·GPSJam 홈 */
   isLiveViewer?: boolean;
@@ -234,10 +249,6 @@ export type UseLayerPanelCategoriesArgs = {
   setShowSubmarineCables: (v: boolean) => void;
   showSubmarineTunnels: boolean;
   setShowSubmarineTunnels: (v: boolean) => void;
-  showAirports: boolean;
-  setShowAirports: (v: boolean) => void;
-  showPorts: boolean;
-  setShowPorts: (v: boolean) => void;
   showInternetExchanges: boolean;
   setShowInternetExchanges: (v: boolean) => void;
   showLogisticsRisk: boolean;
@@ -250,6 +261,8 @@ export type UseLayerPanelCategoriesArgs = {
   setShowCriticalNodes: (v: boolean) => void;
   showAis: boolean;
   aisVessels: unknown[];
+  /** AIS 응답의 실제 기준 시각·스테일 여부 (없으면 표시 생략) */
+  aisFeedMeta?: VesselAirFeedMeta | null;
   setShowAis: (v: boolean) => void;
   /** AIS 군함 세부 필터 — 관측 모드에서만 효과 있음 */
   /** AIS 상선·민간 세부 필터 — 관측 모드에서만 효과 있음 */
@@ -265,6 +278,9 @@ export type UseLayerPanelCategoriesArgs = {
   disguisedLoading: boolean;
   disguisedVessels: unknown[];
   disguisedError: string | null;
+  /** GFW 다크 선단 이벤트(토큰 켜짐일 때만) — 0 이면 표시하지 않는다 */
+  gfwDarkFleetCount?: number;
+  gfwDarkFleetAvailable?: boolean;
   setShowDisguisedVessels: (v: boolean) => void;
   showMilitaryBases: boolean;
   showRokMilitaryBases: boolean;
@@ -276,10 +292,12 @@ export type UseLayerPanelCategoriesArgs = {
   visibleMilitaryBaseAreas: unknown[];
   setShowMilitaryBases: (v: boolean) => void;
   setShowAlliedBlocs: (v: boolean) => void;
+  setShowFactionColors: (v: boolean) => void;
+  /** 진영 모드 — ① west 서방/반서방(대항 구도) / ② swing 스윙·BRICS+(실리 한 묶음) */
+  factionMode: FactionMode;
+  setFactionMode: (mode: FactionMode) => void;
   showCstoBloc: boolean;
   setShowCstoBloc: (v: boolean) => void;
-  showGeoEconBlocs: boolean;
-  setShowGeoEconBlocs: (v: boolean) => void;
   setShowRokMilitaryBases: (v: boolean) => void;
   setShowJapanMilitaryBases: (v: boolean) => void;
   setShowTaiwanMilitaryBases: (v: boolean) => void;
@@ -294,10 +312,19 @@ export type UseLayerPanelCategoriesArgs = {
   setShowMissileTestSites: (v: boolean) => void;
   showMissileSiloFields: boolean;
   setShowMissileSiloFields: (v: boolean) => void;
+  showStrategicNuclearSites: boolean;
+  setShowStrategicNuclearSites: (v: boolean) => void;
+  showNuclearSubWatch: boolean;
+  setShowNuclearSubWatch: (v: boolean) => void;
+  showCrinkBases: boolean;
+  setShowCrinkBases: (v: boolean) => void;
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
+  milFeedMeta?: VesselAirFeedMeta | null;
   setShowMilitaryActivity: (v: boolean) => void;
+  showMilitaryAirCoreOnly: boolean;
+  setShowMilitaryAirCoreOnly: (v: boolean) => void;
   showIntelHotspots: boolean;
   setShowIntelHotspots: (v: boolean) => void;
   showRefugeeCamps: boolean;
@@ -330,6 +357,7 @@ export type UseLayerPanelCategoriesArgs = {
   gpsJamStatus: "idle" | "loading" | "ok" | "error";
   showAirTraffic: boolean;
   civAircraft: unknown[];
+  civFeedMeta?: VesselAirFeedMeta | null;
   setShowAirTraffic: (v: boolean) => void;
   showEconomicCenters: boolean;
   setShowEconomicCenters: (v: boolean) => void;
@@ -351,6 +379,10 @@ export type UseLayerPanelCategoriesArgs = {
   neptunThreats: unknown[];
   neptunArchivedThreats: unknown[];
   visibleNeptunArchived: unknown[];
+  /** 밤 경계·야경 체크박스 */
+  /** 밤 쪽 폭발 섬광 체크박스 */
+  showStrikeFlash: boolean;
+  setShowStrikeFlash: (v: boolean) => void;
 };
 
 export function useLayerPanelCategories({
@@ -363,6 +395,10 @@ export function useLayerPanelCategories({
   showCityLabels,
   layerPrefs,
   setShowCityLabels,
+  showClouds,
+  setShowClouds,
+  showCelestial,
+  setShowCelestial,
   showRailGlow,
   railPaths,
   setShowRailGlow,
@@ -429,6 +465,9 @@ export function useLayerPanelCategories({
   navareaStatus,
   navareaFeatures,
   setShowNavareaWarnings,
+  showMilitaryWarningZones,
+  militaryWarningZoneCount,
+  setShowMilitaryWarningZones,
   showMilitaryExercises,
   militaryExercisesStatus,
   militaryExercises,
@@ -440,7 +479,6 @@ export function useLayerPanelCategories({
   tzevaAdomHistory,
   setShowTzevaAdom,
   showAxisNetwork,
-  axisNetworkPaths,
   setShowAxisNetwork,
   crinkInfraPathCountByCategory,
   crinkInfraStatus,
@@ -493,27 +531,30 @@ export function useLayerPanelCategories({
   togglePref,
   showResources,
   showNuclearSites,
+  showNuclearStockpiles,
+  showStrategicNuclearSites,
+  setShowStrategicNuclearSites,
+  showNuclearSubWatch,
+  setShowNuclearSubWatch,
+  showCrinkBases,
+  setShowCrinkBases,
   setShowResources,
   setShowNuclearSites,
+  setShowNuclearStockpiles,
   isEconomyViewer,
   isLiveViewer = false,
   showUsDfcSupplyChain,
-  usDfcSupplyPaths,
   setShowUsDfcSupplyChain,
   showBriTradeConnectivity,
-  briTradePaths,
   setShowBriTradeConnectivity,
   showGtaInterventions,
   gtaTradePaths,
   gtaInterventionCount,
   setShowGtaInterventions,
   showStrategicCorridors,
-  strategicCorridorPaths,
   showAlliedLogisticsCorridors,
-  alliedLogisticsCorridorPaths,
   setShowAlliedLogisticsCorridors,
   showSanctionsEvasionCorridors,
-  sanctionsEvasionCorridorPaths,
   setShowSanctionsEvasionCorridors,
   showSesChip,
   setShowSesChip,
@@ -529,10 +570,6 @@ export function useLayerPanelCategories({
   setShowSubmarineCables,
   showSubmarineTunnels,
   setShowSubmarineTunnels,
-  showAirports,
-  setShowAirports,
-  showPorts,
-  setShowPorts,
   showInternetExchanges,
   setShowInternetExchanges,
   showLogisticsRisk,
@@ -545,6 +582,7 @@ export function useLayerPanelCategories({
   setShowCriticalNodes,
   showAis,
   aisVessels,
+  aisFeedMeta = null,
   setShowAis,
   showWeeklyShipMoves,
   weeklyShipMoveCount,
@@ -558,6 +596,8 @@ export function useLayerPanelCategories({
   disguisedLoading,
   disguisedVessels,
   disguisedError,
+  gfwDarkFleetCount = 0,
+  gfwDarkFleetAvailable = false,
   setShowDisguisedVessels,
   showMilitaryBases,
   showRokMilitaryBases,
@@ -569,9 +609,10 @@ export function useLayerPanelCategories({
   visibleMilitaryBaseAreas,
   setShowMilitaryBases,
   setShowAlliedBlocs,
+  setShowFactionColors,
+  factionMode,
+  setFactionMode,
   setShowCstoBloc,
-  showGeoEconBlocs,
-  setShowGeoEconBlocs,
   setShowRokMilitaryBases,
   setShowJapanMilitaryBases,
   setShowTaiwanMilitaryBases,
@@ -589,7 +630,10 @@ export function useLayerPanelCategories({
   visibleMissileSiloFields,
   showMilitaryActivity,
   milAircraft,
+  milFeedMeta = null,
   setShowMilitaryActivity,
+  showMilitaryAirCoreOnly,
+  setShowMilitaryAirCoreOnly,
   showIntelHotspots,
   setShowIntelHotspots,
   showRefugeeCamps,
@@ -622,6 +666,7 @@ export function useLayerPanelCategories({
   gpsJamStatus,
   showAirTraffic,
   civAircraft,
+  civFeedMeta = null,
   setShowAirTraffic,
   showEconomicCenters,
   setShowEconomicCenters,
@@ -643,6 +688,8 @@ export function useLayerPanelCategories({
   neptunThreats,
   neptunArchivedThreats,
   visibleNeptunArchived,
+  showStrikeFlash,
+  setShowStrikeFlash,
 }: UseLayerPanelCategoriesArgs): LayerCategory[] {
   const layerPanelActive = showLeftPanel;
   /** 패널 닫힘 시 deps 고정 — GDELT·카메라 등과 layerCategories 재계산 분리 */
@@ -661,11 +708,6 @@ export function useLayerPanelCategories({
     const off = (count?: number) =>
       count && count > 0 ? `${count.toLocaleString()}곳 · 꺼짐` : "꺼짐";
     const zoom = globeLod.label;
-    const corridorPipe = getCorridorRankPipelineStatus();
-    const corridorRankHint =
-      labelLanguage === "en"
-        ? `PW${corridorPipe.portwatchHits}·rail${corridorPipe.railFreightHits}·CT${corridorPipe.comtradeHits}`
-        : `PW${corridorPipe.portwatchHits}·철도${corridorPipe.railFreightHits}·Comtrade${corridorPipe.comtradeHits}`;
     const milPts = visibleStaticPoints.filter((p) => p.kind === "military-base");
     const milForceCount = (force: MilitaryBaseForceId) =>
       milPts.filter((p) => militaryBaseForceId(p) === force).length;
@@ -682,8 +724,19 @@ export function useLayerPanelCategories({
       {
         id: "map",
         title: "지도 · 지명",
-        hint: "도시명 · 철도 (국경선·해안선은 항상 표시)",
+        hint: "도시명 · 철도 · 구름 (국경선·해안선과 밤 경계·야경은 항상 표시)",
         items: [
+          {
+            id: "strike-flash",
+            label: labelLanguage === "en" ? "Night strike flash" : "밤 쪽 폭발 섬광",
+            detail: showStrikeFlash
+              ? labelLanguage === "en"
+                ? "Confirmed strikes on the night side · fades in 2 s"
+                : "밤 쪽 확인된 공습 · 2초 안에 사그라듦"
+              : "꺼짐",
+            checked: layerPrefs.showStrikeFlash,
+            onChange: setShowStrikeFlash,
+          },
           {
             id: "city-labels",
             label: "도시명",
@@ -702,11 +755,36 @@ export function useLayerPanelCategories({
             checked: layerPrefs.showRailGlow,
             onChange: setShowRailGlow,
           },
+          {
+            id: "clouds",
+            label: labelLanguage === "en" ? "Live clouds" : "실시간 구름",
+            detail: showClouds
+              ? labelLanguage === "en"
+                ? "Satellite IR · 3–4 h old · fades out zoomed in"
+                : "위성 적외 · 3~4시간 전 합성 · 확대하면 사라짐"
+              : "꺼짐",
+            checked: layerPrefs.showClouds,
+            onChange: setShowClouds,
+          },
+          {
+            id: "celestial",
+            label: labelLanguage === "en" ? "Sun and moon" : "해와 달",
+            detail: showCelestial
+              ? labelLanguage === "en"
+                ? "Real position now · beside the globe edge"
+                : "지금 실제 위치 · 지구본 가장자리 곁"
+              : "꺼짐",
+            checked: layerPrefs.showCelestial,
+            onChange: setShowCelestial,
+          },
         ],
         onToggleAll: (enabled) =>
           toggleCategoryPrefs({
             showCityLabels: enabled,
             showRailGlow: enabled,
+            showClouds: enabled,
+            showCelestial: enabled,
+            showStrikeFlash: enabled,
           }),
       },
       {
@@ -983,7 +1061,9 @@ export function useLayerPanelCategories({
                         ? `${threat} · ${newfeedsAttacks.length}건`
                         : `공격 지점 ${newfeedsAttacks.length}건`;
                     })()
-              : "꺼짐 · 이란 국영·공식 매체 · 빨간 점",
+              : labelLanguage === "en"
+                ? "Off · Iranian state/official media · red dots"
+                : "꺼짐 · 이란 국영·공식 매체 · 빨간 점",
             checked: layerPrefs.showNewfeedsIranAttacks,
             onChange: setShowNewfeedsIranAttacks,
             accent: "orange",
@@ -1033,6 +1113,20 @@ export function useLayerPanelCategories({
             accent: "violet",
           },
           {
+            id: "military-warning-zones",
+            label: "군사훈련 통제구역",
+            detail: showMilitaryWarningZones
+              ? navareaStatus === "loading"
+                ? "불러오는 중…"
+                : navareaStatus === "error"
+                  ? "피드 오류"
+                  : `구역 ${militaryWarningZoneCount.toLocaleString()}곳 · 실사격·위험작전 · 앰버 빗금`
+              : "꺼짐 · 항행경보 중 훈련·사격만 골라 면으로",
+            checked: layerPrefs.showMilitaryWarningZones,
+            onChange: setShowMilitaryWarningZones,
+            accent: "amber",
+          },
+          {
             id: "military-exercises",
             label: "군사 훈련 구역",
             detail: showMilitaryExercises
@@ -1040,7 +1134,7 @@ export function useLayerPanelCategories({
                 ? "불러오는 중…"
                 : militaryExercisesStatus === "error"
                   ? "피드 오류"
-                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 청록 구역 · 공시·OSINT`
+                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 해상·육상 구역 · 공시·OSINT`
               : "꺼짐 · 공시·OSINT · 항적은 보너스",
             checked: layerPrefs.showMilitaryExercises,
             onChange: setShowMilitaryExercises,
@@ -1066,16 +1160,11 @@ export function useLayerPanelCategories({
           },
           {
             id: "axis-network",
-            label: "CRINK 축",
-            detail: showAxisNetwork
-              ? isEconomyViewer
-                ? `연결 ${axisNetworkPaths.length.toLocaleString()} · 에너지·제재회피 hybrid`
-                : `연결 ${axisNetworkPaths.length.toLocaleString()} · 외교·군수·하이브리드(군·대리)`
-              : isEconomyViewer
-                ? "꺼짐 · 에너지·제재회피 축"
-                : "꺼짐 · 중·러·이·북 허브·관계선",
-            checked: layerPrefs.showAxisNetwork,
+            label: "CRINK 축 관계망",
+            detail: "지도 선 제거 · 오른쪽 「회랑」 탭에서 텍스트로 봅니다",
+            checked: false,
             onChange: setShowAxisNetwork,
+            disabled: true,
             accent: "emerald",
           },
           {
@@ -1223,7 +1312,7 @@ export function useLayerPanelCategories({
         footer: (
           <>
             {showUkraineControl && !isEconomyViewer ? (
-              <div className="mb-2 rounded-lg border border-red-300/15 bg-red-950/20 px-2.5 py-2.5">
+              <div className="mb-2 rounded-[2px] border border-cv-danger/40 bg-cv-danger/10 px-2.5 py-2.5">
                 <UkraineFrontLegendContent
                   compact
                   controlDate={ukraineControlDate}
@@ -1243,7 +1332,7 @@ export function useLayerPanelCategories({
                   type="button"
                   onClick={() => startTransition(() => void refreshGdeltEvents())}
                   disabled={gdeltLoading}
-                  className="w-full rounded-lg border border-orange-300/30 bg-orange-300/10 px-3 py-2 text-xs text-orange-100 transition hover:border-orange-200 disabled:cursor-wait disabled:opacity-60"
+                  className="w-full rounded-[2px] border border-cv-warn/50 bg-cv-warn/10 px-3 py-2 text-xs text-cv-warn transition hover:border-cv-warn hover:bg-cv-warn/20 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
                 >
                   {gdeltLoading ? "뉴스 불러오는 중…" : "뉴스 새로고침"}
                 </button>
@@ -1276,6 +1365,7 @@ export function useLayerPanelCategories({
             showUkmtoIncidents: enabled,
             showEscalationSignals: enabled,
             showNavareaWarnings: enabled,
+            showMilitaryWarningZones: enabled,
             showMilitaryExercises: enabled,
             showAxisNetwork: enabled,
             showConflictZones: enabled,
@@ -1467,7 +1557,9 @@ export function useLayerPanelCategories({
                         ? `${threat} · ${newfeedsAttacks.length}건`
                         : `공격 지점 ${newfeedsAttacks.length}건 · 유가 민감`;
                     })()
-              : "꺼짐 · 유가 민감 · 이란 국영·공식 · 빨간 점",
+              : labelLanguage === "en"
+                ? "Off · oil-sensitive · Iranian state/official · red dots"
+                : "꺼짐 · 유가 민감 · 이란 국영·공식 · 빨간 점",
             checked: layerPrefs.showNewfeedsIranAttacks,
             onChange: setShowNewfeedsIranAttacks,
             accent: "orange",
@@ -1501,6 +1593,20 @@ export function useLayerPanelCategories({
             accent: "violet",
           },
           {
+            id: "military-warning-zones",
+            label: "군사훈련 통제구역",
+            detail: showMilitaryWarningZones
+              ? navareaStatus === "loading"
+                ? "불러오는 중…"
+                : navareaStatus === "error"
+                  ? "피드 오류"
+                  : `구역 ${militaryWarningZoneCount.toLocaleString()}곳 · 해상 제약 · 앰버 빗금`
+              : "꺼짐 · 항행경보 중 훈련·사격 구역만",
+            checked: layerPrefs.showMilitaryWarningZones,
+            onChange: setShowMilitaryWarningZones,
+            accent: "amber",
+          },
+          {
             id: "military-exercises",
             label: "군사 훈련 구역",
             detail: showMilitaryExercises
@@ -1508,7 +1614,7 @@ export function useLayerPanelCategories({
                 ? "불러오는 중…"
                 : militaryExercisesStatus === "error"
                   ? "피드 오류"
-                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 해상·공역 제약 신호`
+                  : `활성 ${militaryExercises.length.toLocaleString()}건 · 해상·육상 훈련 구역`
               : "꺼짐 · 공시 기반 훈련 구역",
             checked: layerPrefs.showMilitaryExercises,
             onChange: setShowMilitaryExercises,
@@ -1542,6 +1648,7 @@ export function useLayerPanelCategories({
             showUkmtoIncidents: enabled,
             showEscalationSignals: enabled,
             showNavareaWarnings: enabled,
+            showMilitaryWarningZones: enabled,
             showMilitaryExercises: enabled,
           }),
       },
@@ -1549,9 +1656,51 @@ export function useLayerPanelCategories({
         id: "transport",
         title: "운송 · 통신",
         hint: isEconomyViewer
-          ? "초크 · 항로 · 항구 · 코리도 (시장 리스크)"
-          : "항로 · 해저 케이블 · 공항·항구 · 요충지",
+          ? "초크 · 항로 · 코리도 (시장 리스크)"
+          : "민항기 · 선박 · 항로 · 해저 케이블",
         items: [
+          {
+            id: "air-traffic",
+            label: labelLanguage === "en" ? "Civil aircraft" : "민항기",
+            detail: showAirTraffic
+              ? [
+                  labelLanguage === "en"
+                    ? `${civAircraft.length.toLocaleString()} shown`
+                    : `${civAircraft.length.toLocaleString()}대 표시`,
+                  describeFeedMeta(civFeedMeta, labelLanguage === "en" ? "en" : "ko", {
+                    label: labelLanguage === "en" ? "pos." : "위치",
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : labelLanguage === "en"
+                ? "Off · Aircraft tracking (OpenSky / ADS-B) global (with key)"
+                : "꺼짐 · 항공기 실시간 항적(OpenSky / ADS-B) 전세계(키 있으면)",
+            checked: layerPrefs.showAirTraffic,
+            onChange: setShowAirTraffic,
+            accent: "blue",
+          },
+          {
+            id: "ais",
+            label: labelLanguage === "en" ? "Vessels (AIS)" : "선박 (AIS)",
+            detail: showAis
+              ? [
+                  labelLanguage === "en"
+                    ? `${aisVessels.length.toLocaleString()} shown`
+                    : `${aisVessels.length.toLocaleString()}척 표시`,
+                  describeFeedMeta(aisFeedMeta, labelLanguage === "en" ? "en" : "ko", {
+                    label: labelLanguage === "en" ? "pos." : "위치",
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : labelLanguage === "en"
+                ? "Off"
+                : "꺼짐",
+            checked: layerPrefs.showAis,
+            onChange: setShowAis,
+            accent: "blue",
+          },
           {
             id: "shipping",
             label: "해상 항로",
@@ -1567,21 +1716,19 @@ export function useLayerPanelCategories({
                 {
                   id: "us-dfc-supply",
                   label: "미국 개발금융 투자국",
-                  detail: showUsDfcSupplyChain
-                    ? `호 ${usDfcSupplyPaths.length.toLocaleString()} · DFC Active Projects`
-                    : "꺼짐 · 미국 개발금융 투자 대상국",
-                  checked: layerPrefs.showUsDfcSupplyChain,
+                  detail: "지도 선 제거 · 「회랑」 탭 DFC 목록에서 텍스트로 봅니다",
+                  checked: false,
                   onChange: setShowUsDfcSupplyChain,
+                  disabled: true,
                   accent: "blue",
                 },
                 {
                   id: "bri-trade",
                   label: "일대일로 무역 연결",
-                  detail: showBriTradeConnectivity
-                    ? `호 ${briTradePaths.length.toLocaleString()} · World Bank BRI`
-                    : "꺼짐 · 중국→참여국 운송시간 절감",
-                  checked: layerPrefs.showBriTradeConnectivity,
+                  detail: "지도 선 제거 · 「회랑」 탭 BRI 목록에서 텍스트로 봅니다",
+                  checked: false,
                   onChange: setShowBriTradeConnectivity,
+                  disabled: true,
                   accent: "amber",
                 },
                 {
@@ -1597,11 +1744,10 @@ export function useLayerPanelCategories({
                 {
                   id: "strategic-corridors",
                   label: "전략 물류·육상 회랑",
-                  detail: showStrategicCorridors
-                    ? `경로 ${strategicCorridorPaths.length.toLocaleString()} · ${corridorRankHint}`
-                    : "꺼짐 · INSTC·미들 코리도·TSR (해상 항로와 별개)",
-                  checked: layerPrefs.showStrategicCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭에서 INSTC·미들 코리도·TSR 텍스트",
+                  checked: false,
                   onChange: setShowStrategicCorridors,
+                  disabled: true,
                   accent: "amber",
                 },
               ] satisfies LayerToggleItem[])
@@ -1609,31 +1755,28 @@ export function useLayerPanelCategories({
                 {
                   id: "strategic-corridors",
                   label: "전략 물류·육상 회랑",
-                  detail: showStrategicCorridors
-                    ? `경로 ${strategicCorridorPaths.length.toLocaleString()} · ${corridorRankHint}`
-                    : "꺼짐 · INSTC·미들 코리도·TSR (해상 항로와 별개)",
-                  checked: layerPrefs.showStrategicCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭에서 INSTC·미들 코리도·TSR 텍스트",
+                  checked: false,
                   onChange: setShowStrategicCorridors,
+                  disabled: true,
                   accent: "amber",
                 },
                 {
                   id: "allied-logistics-corridors",
                   label: "동맹 물류 회랑",
-                  detail: showAlliedLogisticsCorridors
-                    ? `경로 ${alliedLogisticsCorridorPaths.length.toLocaleString()} · 인도태평양·걸프·FPDA`
-                    : "꺼짐",
-                  checked: layerPrefs.showAlliedLogisticsCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭 군수·보급 회랑 텍스트",
+                  checked: false,
                   onChange: setShowAlliedLogisticsCorridors,
+                  disabled: true,
                   accent: "blue",
                 },
                 {
                   id: "sanctions-evasion-corridors",
                   label: "제재 회피 회랑",
-                  detail: showSanctionsEvasionCorridors
-                    ? `경로 ${sanctionsEvasionCorridorPaths.length.toLocaleString()} · 제재 회피 강도 지도 근거`
-                    : "꺼짐 · 섀도플릿·원유 프록시",
-                  checked: layerPrefs.showSanctionsEvasionCorridors,
+                  detail: "지도 점선 제거 · 「회랑」 탭 제재 회피 회랑 텍스트",
+                  checked: false,
                   onChange: setShowSanctionsEvasionCorridors,
+                  disabled: true,
                   accent: "amber",
                 },
                 {
@@ -1667,24 +1810,6 @@ export function useLayerPanelCategories({
             accent: "blue",
           },
           {
-            id: "airports",
-            label: "공항",
-            detail: showAirports
-              ? `${visibleStaticPoints.filter((p) => p.kind === "airport").length.toLocaleString()}곳 · ${zoom}`
-              : off(staticCounts.airports),
-            checked: layerPrefs.showAirports,
-            onChange: setShowAirports,
-          },
-          {
-            id: "ports",
-            label: "항구",
-            detail: showPorts
-              ? `${visibleStaticPoints.filter((p) => p.kind === "port").length.toLocaleString()}곳 · ${zoom}`
-              : off(staticCounts.ports),
-            checked: layerPrefs.showPorts,
-            onChange: setShowPorts,
-          },
-          {
             id: "ixp",
             label: "인터넷 교환점",
             detail: showInternetExchanges ? "인터넷 거점" : "꺼짐",
@@ -1706,7 +1831,7 @@ export function useLayerPanelCategories({
             id: "logistics-stress",
             label: "혼잡·위험 해협 표시",
             detail: showLogisticsStress
-              ? "위험하거나 막힌 곳을 붉게 (UKMTO·PortWatch 기준)"
+              ? "위험하거나 막힌 곳을 붉게 (UKMTO·IMF 항만 물동량 기준)"
               : "꺼짐 · 모두 주황색",
             checked: layerPrefs.showLogisticsStress,
             onChange: setShowLogisticsStress,
@@ -1734,20 +1859,6 @@ export function useLayerPanelCategories({
             checked: layerPrefs.showCriticalNodes,
             onChange: setShowCriticalNodes,
             accent: "orange",
-          },
-          {
-            id: "ais",
-            label: labelLanguage === "en" ? "Vessels (AIS)" : "선박 (AIS)",
-            detail: showAis
-              ? labelLanguage === "en"
-                ? "Shown"
-                : "표시"
-              : labelLanguage === "en"
-                ? "Off"
-                : "꺼짐",
-            checked: layerPrefs.showAis,
-            onChange: setShowAis,
-            accent: "blue",
           },
           ...(isEconomyViewer || isLiveViewer
             ? []
@@ -1784,8 +1895,8 @@ export function useLayerPanelCategories({
                         ? `${reefWatchFeatureCount} features · ${reefWatchTrafficCount} aircraft`
                         : `관측지 ${reefWatchFeatureCount}곳 · 항적 ${reefWatchTrafficCount}`
                     : labelLanguage === "en"
-                      ? "Off · OpenSky near reefs"
-                      : "꺼짐 · 암초 근접 OpenSky",
+                      ? "Off · Aircraft tracking (OpenSky) near reefs"
+                      : "꺼짐 · 암초 근접 항공기 실시간 항적(OpenSky)",
                   checked: layerPrefs.showReefWatch,
                   onChange: setShowReefWatch,
                   accent: "cyan" as const,
@@ -1805,9 +1916,18 @@ export function useLayerPanelCategories({
                       ? labelLanguage === "en"
                         ? "Loading…"
                         : "불러오는 중…"
-                      : labelLanguage === "en"
-                        ? `Seed ${disguisedVessels.length.toLocaleString()} · illicit / dark fleet`
-                        : `시드 ${disguisedVessels.length.toLocaleString()}척 · 불법 컨테이너/다크플리트`
+                      : [
+                          labelLanguage === "en"
+                            ? `Seed ${disguisedVessels.length.toLocaleString()} · illicit / dark fleet`
+                            : `시드 ${disguisedVessels.length.toLocaleString()}척 · 불법 컨테이너/다크플리트`,
+                          gfwDarkFleetAvailable
+                            ? labelLanguage === "en"
+                              ? `GFW events ${gfwDarkFleetCount.toLocaleString()}`
+                              : `GFW 이벤트 ${gfwDarkFleetCount.toLocaleString()}건`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
                     : labelLanguage === "en"
                       ? "Off"
                       : "꺼짐",
@@ -1817,9 +1937,29 @@ export function useLayerPanelCategories({
                 },
               ]),
         ],
+        footer: (
+          <>
+            <button
+              type="button"
+              onClick={() => startTransition(() => void refreshCivAircraft())}
+              disabled={civLoading || !showAirTraffic}
+              className="w-full rounded-[2px] border border-cv-info/50 bg-cv-info/10 px-3 py-2 text-xs text-cv-info transition hover:border-cv-info hover:bg-cv-info/20 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+            >
+              {civLoading
+                ? labelLanguage === "en"
+                  ? "Loading civil tracks…"
+                  : "민간 항적 불러오는 중…"
+                : labelLanguage === "en"
+                  ? "Refresh civil tracks"
+                  : "민간 항적 새로고침"}
+            </button>
+            {civError ? <p className="mt-2 text-xs leading-5 text-red-200">{civError}</p> : null}
+          </>
+        ),
         onToggleAll: (enabled) =>
           toggleCategoryPrefs({
             showShippingLanes: enabled,
+            showAirTraffic: enabled,
             ...(isEconomyViewer
               ? {
                   showBriTradeConnectivity: enabled,
@@ -1829,8 +1969,6 @@ export function useLayerPanelCategories({
               : {}),
             showSubmarineCables: enabled,
             showSubmarineTunnels: enabled,
-            showAirports: enabled,
-            showPorts: enabled,
             showInternetExchanges: enabled,
             showLogisticsRisk: enabled,
             showCriticalNodes: enabled,
@@ -1851,6 +1989,38 @@ export function useLayerPanelCategories({
         title: "군사 · 안보",
         hint: "기지, 항공, 정찰위성, 난민",
         items: [
+          {
+            id: "military-air",
+            label: labelLanguage === "en" ? "Military aircraft" : "군용기",
+            detail: showMilitaryActivity
+              ? [
+                  `표시 ${milAircraft.length.toLocaleString()}대`,
+                  describeFeedMeta(milFeedMeta, labelLanguage === "en" ? "en" : "ko", {
+                    label: labelLanguage === "en" ? "pos." : "위치",
+                  }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "꺼짐",
+            checked: layerPrefs.showMilitaryActivity,
+            onChange: setShowMilitaryActivity,
+            accent: "red",
+            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
+            /** 세부 필터 — 헬기·경량기를 빼고 정찰·급유·수송·전투만 */
+            id: "military-air-core",
+            label: "핵심 작전 기체만",
+            detail: !showMilitaryActivity
+              ? "군용기를 켜면 적용"
+              : showMilitaryAirCoreOnly
+                ? `정찰·급유·수송·전투 ${milAircraft.length.toLocaleString()}대`
+                : "꺼짐 · 헬기·경량기까지 전부",
+            checked: layerPrefs.showMilitaryAirCoreOnly,
+            onChange: setShowMilitaryAirCoreOnly,
+            accent: "red",
+            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
+          },
           {
             id: "military-bases",
             label: "군사기지",
@@ -2025,13 +2195,49 @@ export function useLayerPanelCategories({
             ],
           },
           {
-            id: "military-air",
-            label: "군사 항공기",
-            detail: showMilitaryActivity ? "표시" : "꺼짐",
-            checked: layerPrefs.showMilitaryActivity,
-            onChange: setShowMilitaryActivity,
+            id: "strategic-nuclear-sites",
+            label: "전략 핵시설 (군사)",
+            detail: showStrategicNuclearSites
+              ? `시설 ${STRATEGIC_NUCLEAR_SITES.length}곳 · 10개국 · 검은 원·검은 별`
+              : "꺼짐 · 농축·재처리·탄두·SSBN·ICBM·실험장",
+            checked: layerPrefs.showStrategicNuclearSites,
+            onChange: setShowStrategicNuclearSites,
             accent: "red",
-            modes: ["conflict", "live"] as Array<"conflict" | "economy" | "live">,
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
+            id: "nuclear-sub-watch",
+            label: "3대 핵잠 (공개 확인 72h)",
+            detail: showNuclearSubWatch
+              ? "미·중·러 SSBN·SSGN·SSN · 공식 기항·통과만 72h 노출 · 실시간 위치 아님"
+              : "꺼짐 · 공식 공개 확인만 72시간 노출 (가짜 위치 없음)",
+            checked: layerPrefs.showNuclearSubWatch,
+            onChange: setShowNuclearSubWatch,
+            accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
+            id: "crink-bases",
+            label: "CRINK 공개 핵심 기지 3D",
+            detail: showCrinkBases
+              ? `기지 ${CRINK_BASES.length}곳 · 줌 8+ 3D · 클릭하면 7일 OSINT 보고서`
+              : "꺼짐 · 중·러·이·북 공개 좌표 기지 · 줌 8+ 3D",
+            checked: layerPrefs.showCrinkBases,
+            onChange: setShowCrinkBases,
+            accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
+            /** 국가별 탄두 수 — 사건이 아니라 배경 지표라 기본 OFF (#502) */
+            id: "nuclear-stockpiles",
+            label: "핵탄두 보유량",
+            detail: showNuclearStockpiles
+              ? "핵보유국 아이콘 · OWID 탄두 수"
+              : "꺼짐 · 국가별 탄두 수 (지도 백과)",
+            checked: layerPrefs.showNuclearStockpiles,
+            onChange: setShowNuclearStockpiles,
+            accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {
             id: "intel",
@@ -2083,13 +2289,34 @@ export function useLayerPanelCategories({
               ]
             : []),
           {
+            id: "faction-colors",
+            label: "진영색",
+            detail: layerPrefs.showFactionColors
+              ? "진영 모드 2분리(① 서방/반서방 ↔ ② 스윙·BRICS+) 영토 음영 (전선은 따로)"
+              : "꺼짐 · 진영 음영을 숨김 (전선은 따로 켜짐)",
+            checked: layerPrefs.showFactionColors,
+            onChange: setShowFactionColors,
+            accent: "blue",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
             id: "allied-blocs",
-            label: "진영 블록 (NATO·AUKUS·QUAD·CRINK·양자동맹)",
-            detail: layerPrefs.showAlliedBlocs
-              ? "국가별 진영 소속 음영 (조약·통칭 기반, 한국·일본·필리핀·태국·카타르·바레인 포함) — 기본 켜짐"
-              : "꺼짐",
-            checked: layerPrefs.showAlliedBlocs,
-            onChange: setShowAlliedBlocs,
+            label: "① 서방 / 반서방 — 대항 구도 (NATO·AUKUS·QUAD·CRINK)",
+            detail:
+              factionMode !== "west"
+                ? "꺼짐 — 지금은 ② 스윙 및 브릭스 모드 (누르면 서방/반서방으로 전환)"
+                : layerPrefs.showAlliedBlocs
+                  ? "NATO·AUKUS·QUAD·동맹 vs CRINK 반서방 정면 충돌·억제 음영 (한국·일본·필리핀·태국·카타르·바레인 포함)"
+                  : "꺼짐 · NATO·AUKUS·QUAD·CRINK 국가 음영",
+            checked: layerPrefs.showAlliedBlocs && factionMode === "west",
+            onChange: (checked) => {
+              if (checked) {
+                if (factionMode !== "west") setFactionMode("west");
+                setShowAlliedBlocs(true);
+              } else {
+                setShowAlliedBlocs(false);
+              }
+            },
             accent: "blue",
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
@@ -2105,6 +2332,25 @@ export function useLayerPanelCategories({
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {
+            id: "swing-blocs",
+            label: "② 스윙 및 브릭스 — 실리 한 묶음 (인도·사우디·UAE·튀르키예·브라질·인도네시아·남아공·이집트)",
+            detail:
+              factionMode === "swing"
+                ? "앰버·골드 국토 — 제재 우회·결제 통화·해협·원자재·양다리 방산 캐스팅보트 (호버·클릭 카드)"
+                : "꺼짐 — 누르면 서방/반서방 대신 스윙·BRICS+ 모드로 전환",
+            checked: factionMode === "swing" && layerPrefs.showFactionColors,
+            onChange: (checked) => {
+              if (checked) {
+                setFactionMode("swing");
+                if (!layerPrefs.showFactionColors) setShowFactionColors(true);
+              } else if (factionMode === "swing") {
+                setFactionMode("west");
+              }
+            },
+            accent: "amber",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
             id: "refugee",
             label: "난민 캠프",
             detail: showRefugeeCamps ? "난민 수용 시설" : "꺼짐",
@@ -2116,11 +2362,50 @@ export function useLayerPanelCategories({
         ],
         footer: (
           <>
+            <div data-faction-mode-panel className="mb-2 space-y-1">
+              <div
+                role="group"
+                aria-label={labelLanguage === "en" ? "Faction mode" : "진영 모드"}
+                className="grid grid-cols-2 gap-1"
+              >
+                {factionModeOptions().map((option) => {
+                  const active = factionMode === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      data-faction-mode-panel-button={option.id}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (active) return;
+                        setFactionMode(option.id);
+                        if (!layerPrefs.showFactionColors) setShowFactionColors(true);
+                      }}
+                      className={`rounded-[2px] border px-2 py-1 text-left font-mono text-micro leading-snug transition ${
+                        active
+                          ? option.id === "swing"
+                            ? "border-amber-400/70 bg-amber-500/20 text-amber-200"
+                            : "border-cv-amber/60 bg-cv-amber/15 text-cv-amberText"
+                          : "border-cv-termLine bg-cv-termBg text-cv-termMuted hover:text-cv-termText"
+                      }`}
+                    >
+                      {active ? "● " : "○ "}
+                      {labelLanguage === "en" ? option.en : option.ko}
+                    </button>
+                  );
+                })}
+              </div>
+              <p data-faction-mode-panel-legend className="text-xs leading-snug text-cv-text3">
+                {labelLanguage === "en"
+                  ? FACTION_MODE_META[factionMode].legendEn
+                  : FACTION_MODE_META[factionMode].legendKo}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => startTransition(() => void refreshMilAircraft())}
               disabled={milLoading || !showMilitaryActivity}
-              className="w-full rounded-lg border border-red-300/30 bg-red-300/10 px-3 py-2 text-xs text-red-100 transition hover:border-red-200 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-[2px] border border-cv-danger/50 bg-cv-danger/10 px-3 py-2 text-xs text-cv-danger transition hover:border-cv-danger hover:bg-cv-danger/20 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
             >
               {milLoading ? "군사 항공기 불러오는 중…" : "군사 항공기 새로고침"}
             </button>
@@ -2141,6 +2426,8 @@ export function useLayerPanelCategories({
             showStrategicMissileBases: enabled,
             showMissileTestSites: enabled,
             showMissileSiloFields: enabled,
+            showStrategicNuclearSites: enabled,
+            showCrinkBases: enabled,
             showMilitaryActivity: enabled,
             showIntelHotspots: enabled,
             ...(isEconomyViewer
@@ -2212,29 +2499,11 @@ export function useLayerPanelCategories({
           : "허브, 데이터센터, 제재",
         items: [
           {
-            id: "air-traffic",
-            label: "항공기 운항",
-            detail: showAirTraffic ? "표시" : "꺼짐 · OpenSky 전세계(자격증 있으면)",
-            checked: layerPrefs.showAirTraffic,
-            onChange: setShowAirTraffic,
-            accent: "blue",
-          },
-          {
             id: "economic",
             label: "경제 중심지",
             detail: showEconomicCenters ? "금융·무역 허브" : "꺼짐",
             checked: layerPrefs.showEconomicCenters,
             onChange: setShowEconomicCenters,
-            accent: "emerald",
-          },
-          {
-            id: "geoecon-blocs",
-            label: "지경학 진영 (서방·반서방·비동맹·혼합)",
-            detail: showGeoEconBlocs
-              ? "G7·EU·Chip4·MSP·I2U2 / EAEU·SCO·BRI·INSTC / ASEAN·NAM·AfCFTA / RCEP혼합 — 기본 켜짐"
-              : "꺼짐",
-            checked: layerPrefs.showGeoEconBlocs,
-            onChange: setShowGeoEconBlocs,
             accent: "emerald",
           },
           {
@@ -2260,28 +2529,8 @@ export function useLayerPanelCategories({
             accent: "fuchsia",
           },
         ],
-        footer: (
-          <>
-            <button
-              type="button"
-              onClick={() => startTransition(() => void refreshCivAircraft())}
-              disabled={civLoading || !showAirTraffic}
-              className="w-full rounded-lg border border-sky-300/30 bg-sky-300/10 px-3 py-2 text-xs text-sky-100 transition hover:border-sky-200 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {civLoading
-                ? labelLanguage === "en"
-                  ? "Loading civil tracks…"
-                  : "민간 항적 불러오는 중…"
-                : labelLanguage === "en"
-                  ? "Refresh civil tracks"
-                  : "민간 항적 새로고침"}
-            </button>
-            {civError ? <p className="mt-2 text-xs leading-5 text-red-200">{civError}</p> : null}
-          </>
-        ),
         onToggleAll: (enabled) =>
           toggleCategoryPrefs({
-            showAirTraffic: enabled,
             showEconomicCenters: enabled,
             showAiDataCenters: enabled,
             showSanctionsEntities: enabled,
@@ -2294,52 +2543,6 @@ export function useLayerPanelCategories({
       : isEconomyViewer
         ? "economy"
         : "conflict";
-    const MODE_ONLY: Record<string, Array<"conflict" | "economy" | "live">> = {
-      "military-bases": ["conflict"],
-      "military-bases-us": ["conflict"],
-      "military-bases-rok": ["conflict"],
-      "military-bases-japan": ["conflict"],
-      "military-bases-philippines": ["conflict"],
-      "military-bases-eastern-nato": ["conflict"],
-      "military-air": ["conflict", "live"],
-      intel: ["conflict"],
-      "recon-satellites": ["conflict"],
-      "gps-interference": ["live"],
-      "disguised-vessels": ["conflict"],
-      "weekly-ship-moves": ["conflict"],
-      "gdelt-war": ["conflict"],
-      "gdelt-protest": ["conflict"],
-      "telegram-osint": ["conflict"],
-      neptun: ["conflict"],
-      "tzeva-adom": ["conflict"],
-      /** 전선·점령·타격 — 지정학 전용 */
-      ukraine: ["conflict"],
-      "ukraine-strikes-russia": ["conflict"],
-      "conflict-events": ["conflict"],
-      "war-zones": ["conflict"],
-      "conflict-zones": ["conflict"],
-      "ai-dc": ["economy"],
-      economic: ["economy"],
-      sanctions: ["economy"],
-      "air-traffic": ["economy", "live"],
-      "us-dfc-supply": ["economy"],
-      "bri-trade": ["economy"],
-      "gta-interventions": ["economy"],
-      "strategic-corridors": ["economy", "conflict"],
-      "sanctions-evasion-corridors": ["conflict"],
-      "ses-gauge": ["conflict"],
-      "gscpi-gauge": ["economy"],
-      ais: ["conflict", "economy", "live"],
-      shipping: ["conflict", "economy"],
-      "critical-nodes": ["conflict", "economy"],
-      "logistics-stress": ["conflict", "economy"],
-      "logistics-risk": ["economy"],
-      ports: ["economy", "conflict"],
-      airports: ["conflict", "economy"],
-      cables: ["conflict", "economy"],
-      "submarine-tunnels": ["conflict"],
-      "lsib-boundary": ["conflict"],
-    };
     const hideLegacy = conflictEventsReplaceLegacy();
     const hideLegacyIds = new Set<string>(LEGACY_CONFLICT_LAYER_IDS);
     const filterItems = (items: LayerToggleItem[]): LayerToggleItem[] =>
@@ -2347,7 +2550,7 @@ export function useLayerPanelCategories({
         .map((item) => {
           if (hideLegacy && hideLegacyIds.has(item.id)) return null;
           if (isLabPanelItem(item.id)) return null;
-          const modes = item.modes ?? MODE_ONLY[item.id];
+          const modes = item.modes ?? LAYER_PANEL_MODE_ONLY[item.id];
           if (modes && !modes.includes(mode)) return null;
           if (item.options?.length) {
             return { ...item, options: filterItems(item.options) };
@@ -2382,6 +2585,8 @@ export function useLayerPanelCategories({
     lpg(disguisedVessels.length, 0),
     lpg(disguisedLoading, false),
     lpg(disguisedError, null),
+    lpg(gfwDarkFleetCount, 0),
+    lpg(gfwDarkFleetAvailable, false),
     lpg(armsEmbargoFramePaths.length, 0),
     lpg(cyberEvents.length, 0),
     lpg(disputeZoneOutlineCount, 0),
@@ -2405,6 +2610,8 @@ export function useLayerPanelCategories({
     lpg(showNavareaWarnings, false),
     lpg(navareaStatus, "idle"),
     lpg(navareaFeatures.length, 0),
+    lpg(showMilitaryWarningZones, false),
+    lpg(militaryWarningZoneCount, 0),
     lpg(showMilitaryExercises, false),
     lpg(militaryExercisesStatus, "idle"),
     lpg(militaryExercises.length, 0),
@@ -2481,10 +2688,12 @@ export function useLayerPanelCategories({
     lpg(showStrategicMissileBases, false),
     lpg(showMissileTestSites, false),
     lpg(showMissileSiloFields, false),
+    lpg(showStrategicNuclearSites, false),
+    lpg(showNuclearSubWatch, false),
+    lpg(showCrinkBases, false),
     lpg(visibleMissileSiloFields, []),
     lpg(showNuclearSites, false),
     lpg(showOilPipelines, false),
-    lpg(showPorts, false),
     lpg(showLogisticsRisk, false),
     lpg(showLogisticsStress, false),
     lpg(showGscpiGauge, false),
@@ -2539,7 +2748,6 @@ export function useLayerPanelCategories({
     lpg(neptunStatus, "idle"),
     lpg(visibleNeptunArchived.length, 0),
     lpg(visibleNeptunThreats.length, 0),
-    lpg(showAirports, false),
     lpg(staticCounts, null),
     lpg(toggleCategoryPrefs, null),
     lpg(visibleCables.length, 0),

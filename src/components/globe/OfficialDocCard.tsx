@@ -4,6 +4,9 @@ import { useState } from "react";
 import { officialDocTextPath, type OfficialDocMeta } from "@/data/officialDocs";
 import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { KIND_KO, WEIGHT_KO } from "@/lib/officialDocs/classify";
+import { classifyPrimaryRecordUrl } from "@/lib/primaryRecordSource";
+import { PrimaryRecordBadge } from "@/components/ui/PrimaryRecordBadge";
+import { DocMediaPreview } from "@/components/globe/DocMediaPreview";
 
 const WEIGHT_EN = { agreed: "Agreed text", unilateral: "One side's release", remarks: "Personal remarks" } as const;
 const KIND_EN = {
@@ -14,24 +17,28 @@ const KIND_EN = {
   "press-release": "Press release",
   remarks: "Remarks",
   treaty: "Treaty",
+  report: "Report",
+  briefing: "Briefing",
 } as const;
 
 type Tone = "parchment" | "dark";
 
 const TONE = {
   parchment: {
-    box: "rounded-sm border border-[#6b4a22]/25 bg-[#f7edd4]/80 px-2 py-1.5",
+    box: "rounded-sm border border-[#6b4a22]/25 bg-[#f7edd4]/80 px-2 py-1.5 text-[#2a1c0a]",
     chip: "ml-1 rounded-sm bg-[#6b4a22]/15 px-1 font-normal",
     sub: "text-[#5c4020]",
     faint: "text-[#5c4020]/70",
     pre: "bg-[#efe0bc]/70",
+    link: "text-[#4a2e10]",
   },
   dark: {
-    box: "rounded-lg border border-slate-600/50 bg-slate-800/60 px-3 py-2 text-slate-200",
-    chip: "ml-1 rounded bg-sky-500/15 px-1 font-normal text-sky-100",
-    sub: "text-slate-400",
-    faint: "text-slate-500",
-    pre: "bg-slate-900/70",
+    box: "rounded-[3px] border border-cv-line/70 bg-cv-bg px-3 py-2 text-cv-text2",
+    chip: "ml-1 rounded-[2px] border border-cv-line/70 bg-cv-layer px-1 font-mono text-micro font-normal uppercase tracking-wider text-cv-text2",
+    sub: "text-cv-text3",
+    faint: "text-cv-text3",
+    pre: "bg-cv-layer",
+    link: "text-cv-focus",
   },
 } as const;
 
@@ -41,6 +48,7 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
   const [text, setText] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const issuers = doc.issuerIds.map((id) => (en ? issuerNameEn(id) : issuerNameKo(id))).join(" · ");
+  const primaryMatch = classifyPrimaryRecordUrl(doc.sourceUrl);
 
   const toggle = () => {
     const next = !open;
@@ -62,21 +70,25 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
         <span className={c.chip}>{en ? WEIGHT_EN[doc.weight] : WEIGHT_KO[doc.weight]}</span>
       </p>
       <p className="mt-0.5 text-micro leading-snug">{doc.title}</p>
-      {doc.imageUrl ? (
+      {primaryMatch ? (
         <div className="mt-1">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={doc.imageUrl} alt="" className="max-h-40 w-full rounded-sm bg-black/80 object-contain" loading="lazy" />
-          <p className={`mt-0.5 text-micro ${c.faint}`}>
-            {en ? "Image from the original page; rights belong to the publisher." : "원문 페이지의 이미지입니다. 권리는 발행 기관에 있습니다."}
-          </p>
+          <PrimaryRecordBadge
+            en={en}
+            issuer={issuers}
+            href={doc.sourceUrl}
+            tone={tone === "dark" ? "dark" : "parchment"}
+            size="sm"
+            authority={primaryMatch.authority}
+          />
         </div>
       ) : null}
+      {doc.imageUrl ? <DocMediaPreview url={doc.imageUrl} type="image" en={en} tone={tone} /> : null}
       <p className={`mt-0.5 text-micro ${c.sub}`}>
         {doc.publishedAt}
         {" · "}
         {doc.sourceUrl ? (
           <>
-            <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+            <a href={doc.sourceUrl} target="_blank" rel="noopener noreferrer" className={`underline ${c.link}`}>
               {en ? "Original" : "원본 링크"}
             </a>
             {" · "}
@@ -87,7 +99,7 @@ export function OfficialDocCard({ doc, en, tone = "parchment" }: { doc: Official
             {" · "}
           </>
         )}
-        <button type="button" className="underline" aria-expanded={open} onClick={toggle}>
+        <button type="button" className={`underline ${c.link}`} aria-expanded={open} onClick={toggle}>
           {open ? (en ? "Hide text" : "원문 접기") : en ? "Read full text" : "원문 전체 보기"}
         </button>
       </p>

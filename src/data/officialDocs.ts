@@ -8,18 +8,21 @@
 import index from "./officialDocs.index.json";
 
 /**
- * 문서를 낸 곳. 나라는 ISO 3166-1 alpha-2 소문자("us", "kr"…), 기구는 "nato"·"eu"·"un"·"iaea".
+ * 문서를 낸 곳. 나라는 ISO 3166-1 alpha-2 소문자("us", "kr"…), 기구는 "nato"·"eu"·"un"·"iaea"·"imo"·"icrc"·"wto"·"oecd"·"bis"·"opcw".
  * 전 세계 어느 정부든 쓸 수 있다. 아래 ISSUERS는 피드 주소를 미리 알고 있는 곳의 목록일 뿐이다.
  */
 export type IssuerId = string;
 
+/** 기구 id는 나라 코드(2글자)와 겹치지 않게 3~4글자다 */
+export const ORG_ISSUER_IDS: readonly IssuerId[] = ["nato", "eu", "un", "iaea", "imo", "icrc", "wto", "oecd", "bis", "opcw"];
+
 export function isValidIssuerId(id: string): boolean {
-  return /^[a-z]{2}$/.test(id) || id === "nato" || id === "eu" || id === "un" || id === "iaea";
+  return /^[a-z]{2}$/.test(id) || ORG_ISSUER_IDS.includes(id);
 }
 
 /** 1차 범위(피드·이름을 미리 정리해 둔 곳) */
 export const ISSUER_IDS: readonly IssuerId[] = [
-  "us", "cn", "ru", "jp", "kr", "tw", "in", "ir", "tr", "ua", "au", "gb", "fr", "de", "it", "il", "sa", "pl", "pk", "qa", "lv", "fi", "md", "nato", "eu", "un", "iaea",
+  "us", "cn", "ru", "jp", "kr", "tw", "in", "ir", "tr", "ua", "au", "gb", "fr", "de", "it", "il", "sa", "pl", "pk", "qa", "lv", "fi", "md", "nato", "eu", "un", "iaea", "imo",
 ];
 
 export type OfficialFeed = {
@@ -46,7 +49,7 @@ function issuer(id: IssuerId, kind: Issuer["kind"], nameKo: string, nameEn: stri
   return { id, kind, nameKo, nameEn, feeds, terms: UNCHECKED };
 }
 
-/** 1차 범위: 지정학 플레이어 19개국 + 나토·EU·유엔·IAEA. 피드가 비어 있는 곳은 수동으로 넣는다. */
+/** 1차 범위: 지정학 플레이어 19개국 + 나토·EU·유엔·IAEA·IMO. 피드가 비어 있는 곳은 수동으로 넣는다. */
 export const ISSUERS: readonly Issuer[] = [
   issuer("us", "country", "미국", "United States"),
   issuer("cn", "country", "중국", "China"),
@@ -74,14 +77,15 @@ export const ISSUERS: readonly Issuer[] = [
   issuer("fi", "country", "핀란드", "Finland"),
   issuer("md", "country", "몰도바", "Moldova"),
   issuer("nato", "organization", "나토", "NATO"),
-  issuer("eu", "organization", "EU", "European Union", [
-    { url: "https://www.consilium.europa.eu/en/rss/pressreleases.ashx", label: "EU 이사회 보도자료", verified: false },
-  ]),
+  // EU 이사회 보도자료는 officialFeeds.json에 검증된 주소로 등록했다
+  issuer("eu", "organization", "EU", "European Union"),
   issuer("un", "organization", "유엔", "United Nations"),
   issuer("iaea", "organization", "IAEA", "International Atomic Energy Agency"),
+  issuer("imo", "organization", "국제해사기구", "International Maritime Organization"),
 ];
 
-export type DocKind = "factsheet" | "joint-statement" | "readout" | "statement" | "press-release" | "remarks" | "treaty";
+/** report = 조사·연구 보고서, briefing = 의회 조사 브리핑·워킹페이퍼 요약 */
+export type DocKind = "factsheet" | "joint-statement" | "readout" | "statement" | "press-release" | "remarks" | "treaty" | "report" | "briefing";
 
 /**
  * agreed = 둘 이상이 합의한 문서(공동성명·조약·나토 정상선언). 한쪽이 그렇게 말했다는 뜻이 아니다.
@@ -111,6 +115,8 @@ export type OfficialDocMeta = {
   relatedTags: string[];
   /** 원문 페이지의 대표 이미지(있을 때만). 권리는 발행 기관에 있다. */
   imageUrl?: string;
+  /** 발행처가 준 초록(SUMMARY). 없으면 비워 둔다 — 우리가 쓰지 않는다. */
+  summary?: string;
   /** 문서에서 가져온 이용 조건 메모 */
   terms: string;
 };

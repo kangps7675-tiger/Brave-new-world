@@ -13,6 +13,57 @@ export type ExerciseConfidence =
   | "announced_osint"
   | "unverified";
 
+/**
+ * 훈련 구역 성격 — 지구본에서 해상(청록) / 육상(주황) / 합동(보라)으로 갈라 그린다.
+ *
+ * DB에 별도 열이 없어도 `exerciseDomain()`이 제목·요약·지명으로 추정한다. 추정은
+ * 표시용 분류이고 확인 수치가 아니다.
+ */
+export type ExerciseDomain = "maritime" | "land" | "joint";
+
+export const EXERCISE_DOMAIN_LABEL: Record<ExerciseDomain, { ko: string; en: string }> = {
+  maritime: { ko: "해상 훈련", en: "Maritime exercise" },
+  land: { ko: "육상 훈련", en: "Land exercise" },
+  joint: { ko: "합동 훈련", en: "Joint exercise" },
+};
+
+export function isExerciseDomain(value: unknown): value is ExerciseDomain {
+  return value === "maritime" || value === "land" || value === "joint";
+}
+
+/**
+ * 해상·육상 단어. 상륙·해병처럼 두 영역에 걸친 말은 양쪽에 넣어 `joint`로 판정되게 한다.
+ * "joint exercise"처럼 수식어만으로는 합동 영역이라 하지 않는다 — 해군 연합훈련은 해상이다.
+ */
+const SEA_DOMAIN_TERMS =
+  /(?:해상|해역|해협|해군|함정|구축함|호위함|상륙함|항모|항공모함|잠수함|대잠|기뢰|상륙|공해상|앞바다|\bnaval\b|\bnavy\b|\bmaritime\b|\bfleet\b|warship|destroyer|frigate|\bcarrier\b|submarine|anti[- ]?submarine|mine\s*counter|\bsea\b|\bstrait\b|\bwaters\b|offshore|\bamphibious\b)/i;
+
+const LAND_DOMAIN_TERMS =
+  /(?:육상|지상|육군|기갑|전차|장갑차|포병|포사격|야포|다연장|천무|\bk9\b|보병|기계화|사단|여단|대대|상륙|기동\s*훈련|\barmy\b|\bground\b|\bland\b|armo(?:u)?red|\btank\b|artillery|infantry|brigade|division|battalion|mechani[sz]ed|howitzer|mortar|\bmlrs\b|\bhimars\b|\bamphibious\b|field\s+(?:exercise|training)|\bftx\b)/i;
+
+const JOINT_DOMAIN_TERMS = /(?:다영역|다해상|합동상륙|multi[- ]?domain|cross[- ]?domain)/i;
+
+/** 문구만 보고 해상·육상·합동을 가른다. 단서가 없으면 fallback(기본 해상 — NAVAREA 기원이 다수). */
+export function inferExerciseDomain(
+  text: string | null | undefined,
+  fallback: ExerciseDomain = "maritime",
+): ExerciseDomain {
+  const blob = text ?? "";
+  const hasSea = SEA_DOMAIN_TERMS.test(blob);
+  const hasLand = LAND_DOMAIN_TERMS.test(blob);
+  if ((hasSea && hasLand) || JOINT_DOMAIN_TERMS.test(blob)) return "joint";
+  if (hasLand) return "land";
+  if (hasSea) return "maritime";
+  return fallback;
+}
+
+/** 훈련 하나의 표시용 구분 — 명시값이 있으면 그대로, 없으면 문구·지명에서 추정한다. */
+export function exerciseDomain(ex: MilitaryExercise): ExerciseDomain {
+  if (isExerciseDomain(ex.domain)) return ex.domain;
+  const blob = [ex.title, ex.summary, ex.locationLabel, ex.exerciseKind].filter(Boolean).join(" ");
+  return inferExerciseDomain(blob, "maritime");
+}
+
 export type ExerciseActor =
   | "nk"
   | "cn"
@@ -40,6 +91,8 @@ export type MilitaryExercise = {
   /** 실사격·합동초계·준비태세 등 원자료 분류 */
   exerciseKind?: string | null;
   locationLabel?: string | null;
+  /** 구역 성격 — 없으면 exerciseDomain()이 문구·지명으로 추정한다 */
+  domain?: ExerciseDomain | null;
   actors: ExerciseActor[];
   coalition: string | null;
   theater: NewsTheater | null;
@@ -148,7 +201,12 @@ export function inferActorsFromText(blob: string): ExerciseActor[] {
   if (/\b(TAIWAN|TAIWANESE|ROC\b)\b/.test(t) || /대만|타이완|중화민국/.test(blob)) out.add("tw");
   if (/\b(RUSSIA|RUSSIAN|RF\b)\b/.test(t) || /러시아/.test(blob)) out.add("ru");
   if (/\b(IRAN|IRGC|IRIAN)\b/.test(t) || /이란/.test(blob)) out.add("ir");
-  if (/\b(UNITED\s*STATES|U\.S\.|USN|USAF|USA)\b/.test(t) || /미국/.test(blob)) out.add("us");
+  if (
+    /\b(?:UNITED\s*STATES|USN|USAF|USA)\b|\bU\.S\.?/.test(t) ||
+    /\bUS\s+(?:Army|Navy|Marines?|Air\s*Force|military|troops|soldiers)\b/i.test(blob) ||
+    /미국/.test(blob)
+  )
+    out.add("us");
   if (/\b(ROK|SOUTH\s*KOREA|REPUBLIC\s*OF\s*KOREA)\b/.test(t) || /한국|대한민국/.test(blob))
     out.add("rok");
   if (/\b(JAPAN|JMSDF|JASDF)\b/.test(t) || /일본/.test(blob)) out.add("jp");

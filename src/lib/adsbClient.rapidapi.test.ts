@@ -57,7 +57,9 @@ describe("헤더·주소", () => {
     vi.stubEnv("ADSB_API_KEY", "");
     vi.stubEnv("ADSBX_API_KEY", "");
     expect(civilianTrafficUrl(1, 2, 100).source).toBe("adsb.lol");
-    expect(adsbLolTrafficUrl(1, 2, 100).url).toBe("https://api.adsb.lol/v2/lat/1/lon/2/dist/100");
+    // adsb.lol 은 `/v2/lat/.../dist/...` 가 deprecated 이고, 반경 250NM 상한이다
+    expect(adsbLolTrafficUrl(1, 2, 100).url).toBe("https://api.adsb.lol/v2/point/1/2/100");
+    expect(adsbLolTrafficUrl(1, 2, 900).url).toBe("https://api.adsb.lol/v2/point/1/2/250");
   });
 
   it("군용기 주소", () => {

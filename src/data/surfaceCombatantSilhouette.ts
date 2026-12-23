@@ -60,6 +60,54 @@ export const SURFACE_COMBATANT_PROFILE_SIZE: SurfaceCombatantIconSize = {
   height: 36,
 };
 
+/**
+ * AIS 수상전투함 지도 표지 — B안 전술 화살표형 (2026-12-22 승인 시안 그대로).
+ *
+ * 64×64 정사각 viewBox 하나를 침로만큼 `icon-rotate`로 연속 회전한다(선수 ↑ = 0°).
+ * 기하·팔레트는 승인 시안(`.tmp-warship-marker/build.py` 의 `icon_b`)과 같은 값이다.
+ */
+export const SURFACE_COMBATANT_TACTICAL_VIEWBOX_SIZE = 64;
+/** 지도 기본 표시 크기(CSS px) — 승인 시안의 실제 지도 크기 36px 박스 */
+export const SURFACE_COMBATANT_TACTICAL_SIZE: SurfaceCombatantIconSize = {
+  width: 36,
+  height: 36,
+};
+export const SURFACE_COMBATANT_TACTICAL_PALETTE = {
+  /** 크림슨 전술 링·함체 테두리·함교 강조 */
+  ring: "#ef4444",
+  /** 스틸 그레이 화살촉 함체 */
+  hull: "#dbe4ee",
+  /** 흰 침로선 */
+  headingLine: "#f8fafc",
+} as const;
+/** 직선 V 함수, 평행한 중앙 함체, V 노치 꼬리의 화살촉 */
+export const SURFACE_COMBATANT_TACTICAL_HULL =
+  "M 32 5.2 L 36.4 14.4 L 40.2 22.6 L 40.2 45.2 L 36.2 55.4 L 32 47.2 L 27.8 55.4 L 23.8 45.2 L 23.8 22.6 L 27.6 14.4 Z";
+/** 함교 자리 — 헐 마스크로 뚫는 각진 컷아웃 */
+export const SURFACE_COMBATANT_TACTICAL_BRIDGE_CUTOUT =
+  "M 30.0 23.8 L 34.0 23.8 L 34.0 35.0 L 32.9 36.4 L 31.1 36.4 L 30.0 35.0 Z";
+/** 컷아웃 아래 크림슨 함교 꺾쇠 */
+export const SURFACE_COMBATANT_TACTICAL_BRIDGE_BAR =
+  "M 30.2 40.2 L 32 42.6 L 33.8 40.2";
+/** 전술 링 — cx=cy=32, 지름 48 */
+export const SURFACE_COMBATANT_TACTICAL_RING = {
+  cx: 32,
+  cy: 32,
+  r: 24,
+  strokeWidth: 2,
+} as const;
+/** 링 바깥 눈금(동·남·서) */
+export const SURFACE_COMBATANT_TACTICAL_TICKS =
+  "M 55.5 32 H 53.1 M 32 55.5 V 53.1 M 8.5 32 H 10.9";
+/** 선수 앞 침로선 — 침로를 모르면 그리지 않는다 */
+export const SURFACE_COMBATANT_TACTICAL_HEADING_LINE = {
+  x1: 32,
+  y1: 16,
+  x2: 32,
+  y2: 0.8,
+  strokeWidth: 2.4,
+} as const;
+
 export type SurfaceRadome = { cx: number; cy: number; r: number };
 
 export type SurfaceAspectDrawing = {

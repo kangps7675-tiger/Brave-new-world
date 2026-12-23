@@ -1,26 +1,33 @@
 import { actorsOf, rareTagsOf } from "@/lib/news/eventScenarios";
 import type { AnalysisItem } from "@/lib/analysis/feed";
+import { MATCH_WINDOW_DAYS, coreOverlapPasses, regionMismatch } from "@/lib/officialDocs/strictMatch";
+import { bridgeKoToEn } from "@/lib/news/koEnBridge";
 
 /**
- * 속보에 붙일 싱크탱크 분석 글. 합계 3점 이상일 때만 붙는다(공식 문서 규칙과 같은 방식).
- *  - 같은 기종 이름(Hwasong-20 = HS-20 = 화성-20): 3 — 발사 속보와 그 기종을 다룬 분석이 가장 확실한 짝이다
- *  - 같은 희귀 지명(hormuz·gaza…): 3
+ * 속보에 붙일 싱크탱크 분석 글.
+ *
+ * 공통 기준(`@/lib/officialDocs/strictMatch`)을 먼저 통과해야 한다.
+ *  - 지역·주체가 다른 전선을 가리키면 붙이지 않는다.
+ *  - 발행일이 사건 시각 앞뒤 30일 밖이면 뺀다.
+ *  - 같은 기종 이름(Hwasong-20 = HS-20 = 화성-20)처럼 그 사안에만 나오는 표지가 있거나,
+ *    범용 낱말을 뺀 핵심어가 3개 이상(짧은 글은 2개, 한 개로는 안 됨) 겹쳐야 한다.
+ *    같은 지명(hormuz·gaza…) 하나로는 붙이지 않는다.
+ * 그 위에 점수를 매겨 3점 이상일 때만 붙인다.
+ *  - 같은 기종 이름: 3
+ *  - 같은 희귀 지명: 3
  *  - 분석 글의 분류·제목에 속보와 같은 고유 단어: 1개 1점, 2개 이상 2점
  *  - 분석이 다루는 당사자가 속보에도 나옴: 1점
- * 분석은 사건 뒤 며칠에 걸쳐 나오므로 발행일 범위는 속보 45일 전 ~ 14일 후로 넓게 둔다.
  */
 
-const BEFORE_MS = 45 * 86_400_000;
-const AFTER_MS = 14 * 86_400_000;
+const WINDOW_MS = MATCH_WINDOW_DAYS * 86_400_000;
 const MIN_SCORE = 3;
 const MAX_ITEMS = 3;
 
 /** 사이트가 모든 글에 붙이는 큰 분류. 같은 단어라고 세지 않는다 */
 const GENERIC = new Set(
   (
-    "wmd military affairs foreign affairs domestic affairs satellite imagery media analysis economy politics " +
-    "north korea korea dprk analysis report series part quick take update new first second third latest " +
-    "statement meeting visit talks missile missiles nuclear weapons launch launches launched test tests"
+    "wmd affairs foreign domestic satellite imagery media economy politics " +
+    "series part quick take new first second third latest meeting visit talks launch launches launched test tests"
   ).split(/\s+/),
 );
 
@@ -47,20 +54,25 @@ export type AnalysisMatch = { item: AnalysisItem; score: number; reasons: { mode
 
 export function analysisForFlash(text: string, at: number, items: readonly AnalysisItem[]): AnalysisMatch[] {
   if (!text.trim() || items.length === 0) return [];
-  const models = modelTokensOf(text);
-  const places = new Set(rareTagsOf(text));
-  const actors = new Set(actorsOf(text));
-  const flashTerms = termsOf(text);
+  // 한국어 단신은 핵심 낱말을 영문 토큰으로 보태 싱크탱크 분석 글과 맞춘다
+  const bridged = bridgeKoToEn(text);
+  const models = modelTokensOf(bridged);
+  const places = new Set(rareTagsOf(bridged));
+  const actors = new Set(actorsOf(bridged));
+  const flashTerms = termsOf(bridged);
   const out: AnalysisMatch[] = [];
   for (const item of items) {
     const published = item.publishedAt ? Date.parse(item.publishedAt) : NaN;
-    if (!Number.isFinite(published) || published < at - BEFORE_MS || published > at + AFTER_MS) continue;
-    const itemText = `${item.title}. ${item.tags.join(" ")}. ${item.summary}`;
+    if (!Number.isFinite(published) || Math.abs(published - at) > WINDOW_MS) continue;
+    const itemText = bridgeKoToEn(`${item.title}. ${item.tags.join(" ")}. ${item.summary}`);
+    if (regionMismatch(bridged, itemText)) continue;
     const sameModels = [...modelTokensOf(itemText)].filter((t) => models.has(t));
     const samePlaces = rareTagsOf(itemText).filter((t) => places.has(t));
     const actor = actorsOf(itemText).some((a) => actors.has(a));
-    const itemTerms = termsOf(`${item.title} ${item.tags.join(" ")}`);
+    const itemTerms = termsOf(bridgeKoToEn(`${item.title} ${item.tags.join(" ")}`));
     const sameTerms = [...itemTerms].filter((t) => flashTerms.has(t));
+    // 그 사안에만 나오는 표지(기종 이름)가 없으면 핵심어가 3개 이상 겹쳐야 한다
+    if (sameModels.length === 0 && !coreOverlapPasses(bridged, itemText)) continue;
 
     let score = 0;
     if (sameModels.length > 0) score += 3;

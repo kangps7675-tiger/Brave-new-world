@@ -32,6 +32,10 @@ export const DEFAULT_PERF_PREFS: PerfPrefs = {
 
 /** ultra-lite ON 시 강제 OFF (슬롯·GPU 부담) */
 export const ULTRA_LITE_FORCE_OFF: Array<keyof LayerPrefs> = [
+  // 구름 타일은 해상도가 큰 래스터라 내장 GPU에서 그래픽 메모리를 많이 쓴다
+  "showClouds",
+  // 해·달 장식 — 캔버스 오버레이와 자체 타이머를 돌린다. 데이터 레이어가 아니라 끄고 시작한다
+  "showCelestial",
   "showRailGlow",
   "showDiplomaticTension",
   "showConflictZones",
@@ -190,6 +194,26 @@ export function applyUltraLiteToLayerPrefs(prefs: LayerPrefs): LayerPrefs {
 /** ultra-lite 끌 때는 캡만 일반(20)으로 재클램프 — 레이어는 사용자 값 유지 */
 export function applyNormalCapToLayerPrefs(prefs: LayerPrefs): LayerPrefs {
   return clampPrefsToActiveCap(prefs, false);
+}
+
+/** 두 레이어 설정의 값이 같은지 본다. 참조가 다르면 새 렌더·저장을 하지 않기 위한 판정이다. */
+export function layerPrefsEqual(a: LayerPrefs, b: LayerPrefs): boolean {
+  if (a === b) return true;
+  const left = a as unknown as Record<string, unknown>;
+  const right = b as unknown as Record<string, unknown>;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) {
+    if (!Object.is(left[key], right[key])) return false;
+  }
+  return true;
+}
+
+/**
+ * Ultra-Lite 토글 때 지도에 적용할 레이어 설정.
+ * 켤 때는 강제 OFF 목록과 상한을 적용하고, 끌 때는 일반 상한으로만 다시 자른다.
+ */
+export function layerPrefsForUltraLiteToggle(prefs: LayerPrefs, on: boolean): LayerPrefs {
+  return on ? applyUltraLiteToLayerPrefs(prefs) : applyNormalCapToLayerPrefs(prefs);
 }
 
 export function ultraLiteGdeltPinScale(): number {

@@ -52,4 +52,33 @@ describe("resolveRssFlashPlace", () => {
     expect(place?.precision).toBe("region");
     expect(place?.lat).toBeCloseTo(26.57, 1);
   });
+
+  it("reads the sea lane named in the body — a vessel incident has no city to name", () => {
+    const bab = resolveRssFlashPlace(
+      "Cargo ship reports being boarded",
+      "The vessel was stopped in the Bab el-Mandeb, the agency said",
+      "middle-east",
+    );
+    expect(bab?.precision).toBe("region");
+    expect(bab?.lat).toBeCloseTo(12.58, 1);
+    expect(bab?.lng).toBeCloseTo(43.33, 1);
+  });
+
+  it("reads the Taiwan Strait as its own place, not as the island", () => {
+    const place = resolveRssFlashPlace("Chinese warships cross the Taiwan Strait", "", "china-taiwan");
+    expect(place?.precision).toBe("region");
+    expect(place?.lat).toBeCloseTo(24.5, 1);
+    expect(place?.lng).toBeCloseTo(119.5, 1);
+  });
+
+  it("reads Gaza and Rafah as the towns they are", () => {
+    expect(resolveRssFlashPlace("Strike hits a school in Gaza", "", "middle-east")?.lat).toBeCloseTo(31.5, 1);
+    expect(resolveRssFlashPlace("Convoy turns back at the Rafah crossing", "", "middle-east")?.lng).toBeCloseTo(34.25, 1);
+  });
+
+  it("still refuses a body that names only a country", () => {
+    expect(
+      resolveRssFlashPlace("Border talks resume", "Officials from Iran and Iraq met on Tuesday", "middle-east"),
+    ).toBeNull();
+  });
 });

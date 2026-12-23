@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
 import type { ScoredEvent } from "@/data/eventTiers";
 import { TIER_LABELS } from "@/data/eventTiers";
 import { LocationPinIcon } from "@/components/LocationPinIcon";
@@ -21,6 +22,7 @@ import { formatRankDelta } from "@/lib/dailyRanks";
 import { formatGtiDeltaLabel, gtiBand, gtiBandLabel } from "@/lib/gti";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import type { TelegramAlertRegion } from "@/lib/telegramAlerts";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type TheaterIntelSidebarProps = {
   selection: NavSelection;
@@ -440,7 +442,7 @@ function TheaterNewsRow({
       onFlyToCoords(matched.lat, matched.lng, 0.72);
       return;
     }
-    window.open(item.link, "_blank", "noopener,noreferrer");
+    openExternalUrl(item.link);
   };
 
   return (
@@ -451,7 +453,7 @@ function TheaterNewsRow({
         className="flex w-full gap-3 px-3 py-3 text-left transition hover:bg-sky-300/5"
       >
         <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center text-micro text-sky-300/80">
-          {matched ? "📍" : "📰"}
+          <LineIcon name={matched ? "pin" : "news"} size={14} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm font-medium leading-snug text-slate-100">

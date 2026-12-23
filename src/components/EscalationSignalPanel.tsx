@@ -96,9 +96,9 @@ const COPY = {
 
 /** 점수 부호에 따른 색 — 감점(가정·전망)을 시각적으로 구분한다 */
 function factorTone(points: number): string {
-  if (points < 0) return "text-sky-300/80";
-  if (points >= 4) return "text-rose-200";
-  return "text-amber-100/90";
+  if (points < 0) return "text-cv-info";
+  if (points >= 4) return "text-cv-danger";
+  return "text-cv-text";
 }
 
 export function EscalationSignalPanel({
@@ -121,19 +121,19 @@ export function EscalationSignalPanel({
 
   return (
     <section
-      className="pointer-events-auto w-[min(94vw,34rem)] overflow-hidden rounded-md border border-amber-400/40 bg-[#12100a]/96 shadow-[0_18px_56px_rgba(60,40,0,0.5)] backdrop-blur-md"
+      className="pointer-events-auto w-[min(94vw,34rem)] overflow-hidden rounded-[2px] border border-cv-warn/55 bg-cv-bg shadow-xl"
       role="region"
       aria-label={copy.kicker}
     >
       {/* ── 헤더: 패턴·차원·점수 ─────────────────────────────── */}
-      <header className="border-b border-amber-400/25 bg-amber-950/40 px-4 py-3">
+      <header className="border-b border-cv-line bg-cv-layer px-4 py-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-meta uppercase tracking-[0.14em] text-amber-300/70">
+            <p className="font-mono text-meta uppercase tracking-[0.14em] text-cv-warn">
               {copy.kicker}
-              {flash ? <span className="ml-2 text-rose-300/90">●</span> : null}
+              {flash ? <span className="ml-2 text-cv-danger">●</span> : null}
             </p>
-            <h2 className="mt-1 text-[15px] font-semibold leading-snug text-amber-50">
+            <h2 className="mt-1 text-body font-semibold leading-snug text-cv-text">
               {headline}
             </h2>
           </div>
@@ -145,7 +145,7 @@ export function EscalationSignalPanel({
               <button
                 type="button"
                 onClick={onDrill}
-                className="rounded-md border border-amber-400/35 px-2 py-1 text-meta text-amber-100/85 transition hover:bg-amber-900/40"
+                className="rounded-[2px] border border-cv-warn/55 px-2 py-1 text-meta text-cv-text transition hover:bg-cv-warn/10"
                 title={
                   ko
                     ? "출처와 등급 이유 보기"
@@ -159,7 +159,7 @@ export function EscalationSignalPanel({
               <button
                 type="button"
                 onClick={onDismiss}
-                className="rounded-md border border-white/15 px-2 py-1 text-meta text-amber-100/70 transition hover:bg-white/5"
+                className="rounded-[2px] border border-cv-line px-2 py-1 text-meta text-cv-text2 transition hover:bg-cv-layer2"
               >
                 {copy.dismiss}
               </button>
@@ -168,11 +168,11 @@ export function EscalationSignalPanel({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-          <span className="rounded border border-amber-400/30 bg-amber-900/30 px-1.5 py-0.5 text-amber-100/90">
+          <span className="rounded-[2px] border border-cv-warn/45 px-1.5 py-0.5 text-cv-warn">
             {ko ? pattern.ko : pattern.en}
           </span>
-          <span className="text-amber-200/60">{copy.dimension[signal.dimension]}</span>
-          <span className="font-mono text-amber-100/80">
+          <span className="text-cv-text2">{copy.dimension[signal.dimension]}</span>
+          <span className="font-mono text-cv-text2">
             {copy.thresholdLine(signal.score)}
           </span>
         </div>
@@ -180,21 +180,21 @@ export function EscalationSignalPanel({
 
       {/* ── 원문 기사 ─────────────────────────────────────────── */}
       {title ? (
-        <div className="border-b border-white/8 px-4 py-2.5">
+        <div className="border-b border-cv-line px-4 py-2.5">
           {link ? (
             <a
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-caption leading-relaxed text-amber-50/90 underline decoration-amber-400/30 underline-offset-2 hover:decoration-amber-300"
+              className="text-caption leading-relaxed text-cv-text underline decoration-cv-line underline-offset-2 hover:decoration-cv-warn"
             >
               {title}
             </a>
           ) : (
-            <p className="text-caption leading-relaxed text-amber-50/90">{title}</p>
+            <p className="text-caption leading-relaxed text-cv-text">{title}</p>
           )}
           {sourceLabel ? (
-            <p className="mt-1 text-meta text-amber-200/55">
+            <p className="mt-1 text-meta text-cv-text2">
               {copy.source}: {sourceLabel}
             </p>
           ) : null}
@@ -202,16 +202,16 @@ export function EscalationSignalPanel({
       ) : null}
 
       {/* ── 이 패턴이 무슨 뜻인가 (해석 아님, 정의) ──────────── */}
-      <div className="border-b border-white/8 px-4 py-3">
-        <p className="text-meta uppercase tracking-[0.12em] text-amber-300/60">{copy.why}</p>
-        <p className="mt-1.5 text-caption leading-relaxed text-amber-50/80">
+      <div className="border-b border-cv-line px-4 py-3">
+        <p className="text-meta uppercase tracking-[0.12em] text-cv-text3">{copy.why}</p>
+        <p className="mt-1.5 text-caption leading-relaxed text-cv-text">
           {ko ? pattern.hintKo : pattern.hintEn}
         </p>
       </div>
 
       {/* ── ★ 판정 근거 — 접지 않는다 ─────────────────────────── */}
       <div className="px-4 py-3">
-        <p className="text-meta uppercase tracking-[0.12em] text-amber-300/60">
+        <p className="text-meta uppercase tracking-[0.12em] text-cv-text3">
           {copy.breakdown}
         </p>
         <ul className="mt-2 space-y-1.5">
@@ -221,28 +221,28 @@ export function EscalationSignalPanel({
                 {f.points >= 0 ? "+" : ""}
                 {f.points}
               </span>
-              <span className="ml-2 text-amber-50/85">{ko ? f.labelKo : f.labelEn}</span>
+              <span className="ml-2 text-cv-text">{ko ? f.labelKo : f.labelEn}</span>
               {f.evidence ? (
-                <span className="ml-1.5 text-amber-200/55">— &ldquo;{f.evidence}&rdquo;</span>
+                <span className="ml-1.5 text-cv-text2">— &ldquo;{f.evidence}&rdquo;</span>
               ) : null}
               {ko && f.basisKo ? (
-                <span className="mt-0.5 block pl-6 text-meta text-amber-300/45">
+                <span className="mt-0.5 block pl-6 text-meta text-cv-text3">
                   {f.basisKo}
                 </span>
               ) : null}
             </li>
           ))}
         </ul>
-        <p className="mt-2.5 border-t border-white/8 pt-2 font-mono text-caption text-amber-100/90">
+        <p className="mt-2.5 border-t border-cv-line pt-2 font-mono text-caption text-cv-text2">
           = {copy.thresholdLine(signal.score)}
         </p>
       </div>
 
       {/* ── 관련 전장·경계국 ──────────────────────────────────── */}
       {(signal.theaters.length > 0 || signal.perimeter.length > 0) ? (
-        <div className="border-t border-white/8 px-4 py-2.5 text-meta">
+        <div className="border-t border-cv-line px-4 py-2.5 text-meta">
           {signal.theaters.length > 0 ? (
-            <p className="text-amber-200/60">
+            <p className="text-cv-text2">
               {copy.theaters}:{" "}
               {signal.theaters.map((t, i) => (
                 <span key={t}>
@@ -251,7 +251,7 @@ export function EscalationSignalPanel({
                     <button
                       type="button"
                       onClick={() => onFocusTheater(t)}
-                      className="underline decoration-dotted underline-offset-2 hover:text-amber-100"
+                      className="underline decoration-dotted underline-offset-2 hover:text-cv-text"
                     >
                       {t}
                     </button>
@@ -263,11 +263,11 @@ export function EscalationSignalPanel({
             </p>
           ) : null}
           {signal.perimeter.length > 0 ? (
-            <p className="mt-1 text-amber-200/60">
+            <p className="mt-1 text-cv-text2">
               {copy.perimeter}:{" "}
               {signal.perimeter.map((p) => (ko ? p.nameKo : p.nameEn)).join(" · ")}
               {signal.flanks.length > 0 ? (
-                <span className="ml-1.5 text-amber-300/40">
+                <span className="ml-1.5 text-cv-text3">
                   ({signal.flanks.map((f) => (ko ? FLANK_LABEL[f].ko : FLANK_LABEL[f].en)).join(", ")})
                 </span>
               ) : null}
@@ -278,28 +278,28 @@ export function EscalationSignalPanel({
 
       {/* ── 보도가 사고성으로 기술한 경우 (의도 판정 아님) ───── */}
       {signal.reportedAsStray ? (
-        <div className="border-t border-white/8 bg-sky-950/20 px-4 py-2">
-          <p className="text-meta leading-relaxed text-sky-200/70">{copy.stray}</p>
+        <div className="border-t border-cv-line bg-cv-layer px-4 py-2">
+          <p className="text-meta leading-relaxed text-cv-info">{copy.stray}</p>
         </div>
       ) : null}
 
       {/* ── 가려진 신호 개수 — "없음"으로 오독하게 두면 안 된다 ─ */}
       {suppressedCount > 0 ? (
-        <div className="border-t border-white/8 px-4 py-2">
-          <p className="text-meta text-amber-300/55">{copy.suppressed(suppressedCount)}</p>
+        <div className="border-t border-cv-line px-4 py-2">
+          <p className="text-meta text-cv-text3">{copy.suppressed(suppressedCount)}</p>
         </div>
       ) : null}
 
       {/* ── ★ 고지 — 접히지 않는다 ────────────────────────────── */}
-      <footer className="border-t border-amber-400/20 bg-amber-950/25 px-4 py-2.5">
-        <p className="text-meta leading-relaxed text-amber-200/70">
+      <footer className="border-t border-cv-line bg-cv-layer px-4 py-2.5">
+        <p className="text-meta leading-relaxed text-cv-text2">
           {ko ? ESCALATION_DISCLAIMER_KO : ESCALATION_DISCLAIMER_EN}
         </p>
         <details className="mt-1.5">
-          <summary className="cursor-pointer text-meta text-amber-300/50 hover:text-amber-200/70">
+          <summary className="cursor-pointer text-meta text-cv-text3 hover:text-cv-text2">
             {copy.method}
           </summary>
-          <p className="mt-1.5 text-meta leading-relaxed text-amber-200/50">
+          <p className="mt-1.5 text-meta leading-relaxed text-cv-text2">
             {ko ? ESCALATION_METHOD_NOTE_KO : ESCALATION_METHOD_NOTE_EN}
           </p>
         </details>

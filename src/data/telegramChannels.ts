@@ -2,7 +2,7 @@
  *  Copyright (c) 2026 Nobler Works · MIT License — public/licenses/ironsight-MIT.txt
  */
 
-export type TelegramTheater = "middle-east" | "ukraine";
+export type TelegramTheater = "middle-east" | "ukraine" | "markets";
 
 export type TelegramChannelDef = {
   username: string;
@@ -90,8 +90,21 @@ const UKRAINE: TelegramChannelDef[] = [
 ];
 
 /** Deduped by username (middle-east list wins on collision) */
+
+/**
+ * Polymarket 큰손 알람 채널 — 공개 t.me/s/ 채널만. 2026-12-13에 응답을 직접 확인했다.
+ * 이 채널들의 글은 마켓 제목과 체결 금액을 담고 있어, 같은 사안·같은 마켓의
+ * 큰손 체결을 시각과 함께 볼 수 있다(보고서 창의 큰손 체결·선행 타임라인).
+ */
+const POLYMARKET_WHALES: TelegramChannelDef[] = [
+  { username: "polymarket_whales", label: "Polymarket Whales", theater: "markets", color: "#8e2a20" },
+  { username: "Poly_Alert", label: "Poly Alerts", theater: "markets", color: "#a9631b" },
+  { username: "whalealerts_polymarket", label: "Whale Bets (Polymarket)", theater: "markets", color: "#1f6b62" },
+  { username: "pday_whales", label: "p.day Whale Alerts", theater: "markets", color: "#6b4a8e" },
+];
+
 const BY_USER = new Map<string, TelegramChannelDef>();
-for (const ch of [...MIDDLE_EAST, ...UKRAINE]) {
+for (const ch of [...MIDDLE_EAST, ...UKRAINE, ...POLYMARKET_WHALES]) {
   const key = ch.username.toLowerCase();
   if (!BY_USER.has(key)) BY_USER.set(key, ch);
 }
@@ -100,9 +113,37 @@ export const TELEGRAM_PUBLIC_CHANNELS: TelegramChannelDef[] = Array.from(BY_USER
 
 export const TELEGRAM_CHANNEL_COUNT = TELEGRAM_PUBLIC_CHANNELS.length;
 
+export const TELEGRAM_WHALE_CHANNELS: TelegramChannelDef[] = POLYMARKET_WHALES;
+
 export const TELEGRAM_CATALOG_NOTE =
   "Public channels only · Telegram embed endpoint · RU/UA set verified Jul 2026";
 
 export function channelByUsername(username: string): TelegramChannelDef | undefined {
   return BY_USER.get(username.replace(/^@/, "").toLowerCase());
+}
+
+/**
+ * 국가가 운영하거나 국가기관이 직접 내는 채널 — 대체 속보에 섞일 때 「국영」·「당사자 발표」로 밝히고
+ * 독립 보도로 세지 않는다(2026-12-20 점검: Liveuamap 한도 소진 뒤 @rian_ru·@PressTV가 표시 없이 섞였다).
+ *  - state-media: 국영·국가 통제 매체(RIA, PressTV, Fars, Tasnim, WAM, IRGC 계열 Saberin)
+ *  - official: 정부·군 공식 채널(러시아 국방부, IRGC, 이란 국방부, IDF, 우크라이나 총참모부·공군, 대통령)
+ * 소유 구조를 확인한 채널만 넣는다. 확실하지 않으면 넣지 않는다.
+ */
+export type TelegramChannelAffiliation = "state-media" | "official";
+
+const STATE_MEDIA_CHANNELS = new Set(
+  ["rian_ru", "PressTV", "FarsNews_EN", "TasnimNewsEN", "SaberinFa", "wamnews_en"].map((u) => u.toLowerCase()),
+);
+const OFFICIAL_CHANNELS = new Set(
+  ["mod_russia", "sepah", "defapress_ir", "IDFofficial", "GeneralStaffZSU", "kpszsu", "V_Zelenskiy_official"].map((u) =>
+    u.toLowerCase(),
+  ),
+);
+
+export function telegramChannelAffiliation(username: string | null | undefined): TelegramChannelAffiliation | null {
+  const key = (username ?? "").replace(/^@/, "").trim().toLowerCase();
+  if (!key) return null;
+  if (STATE_MEDIA_CHANNELS.has(key)) return "state-media";
+  if (OFFICIAL_CHANNELS.has(key)) return "official";
+  return null;
 }

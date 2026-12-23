@@ -10,12 +10,12 @@ import {
 } from "react";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
 import { useLocale } from "@/contexts/LocaleContext";
-import { clampGlobeAltitude } from "@/lib/globeCamera";
+import { altitudeToMapLibreZoom, mapLibreZoomToAltitude } from "@/lib/mapLibreBasemap";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 
 const HIDDEN_KEY = "straitdesk-zoom-control-hidden";
-/** 누르고 있는 동안 초당 altitude 배수 변화 (1보다 작으면 확대, 크면 축소 쪽 속도) */
-const HOLD_ZOOM_FACTOR_PER_SEC = 1.18;
+/** 누르고 있는 동안 초당 줌 레벨 변화(작을수록 천천히 확대). 고줌에서도 같은 속도로 이어진다 */
+const HOLD_ZOOM_LEVELS_PER_SEC = 0.6;
 const HOLD_TICK_MS = 50;
 
 type MapZoomControlProps = {
@@ -71,10 +71,11 @@ export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
       const methods = globeRef.current;
       const pov = methods?.pointOfView();
       if (!methods || !pov || pov.altitude == null) return;
-      const factor = Math.pow(HOLD_ZOOM_FACTOR_PER_SEC, Math.min(0.12, Math.max(0, dtSec)));
-      const nextAltitude = clampGlobeAltitude(
-        direction > 0 ? pov.altitude / factor : pov.altitude * factor,
-      );
+      const dt = Math.min(0.12, Math.max(0, dtSec));
+      // altitude 배수 대신 줌 레벨로 움직인다 — 고줌에서도 멈추지 않고 줌 상한까지 같은 속도로 당겨진다
+      const nextZoom = altitudeToMapLibreZoom(pov.altitude) + direction * HOLD_ZOOM_LEVELS_PER_SEC * dt;
+      const nextAltitude = mapLibreZoomToAltitude(nextZoom);
+      if (nextAltitude === pov.altitude) return;
       methods.pointOfView({ ...pov, altitude: nextAltitude }, 0);
     },
     [globeRef],
@@ -104,7 +105,7 @@ export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
 
   const skin = light
     ? "bg-white text-slate-800 hover:bg-slate-50 active:bg-slate-100"
-    : "bg-[#0c1220]/85 text-slate-100 backdrop-blur-md hover:bg-[#141b2c]/90 active:bg-[#0c1220]";
+    : "bg-[#0c1220]/85 text-slate-100 hover:bg-[#141b2c]/90 active:bg-[#0c1220]";
   const containerSkin = light
     ? "border border-slate-300 divide-y divide-slate-200"
     : "border border-white/15 divide-y divide-white/10";

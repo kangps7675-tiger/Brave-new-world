@@ -3,12 +3,66 @@
 @tailwind utilities;
 
 :root {
-  --background: #0b0c10;
-  --background-deep: #06070a;
-  --foreground: #e8eef7;
-  --panel: rgba(15, 20, 28, 0.82);
-  --panel-border: rgba(69, 243, 255, 0.14);
-  --accent: rgba(0, 255, 204, 0.85);
+  --background: #02040a;
+  --background-deep: #02040a;
+  --foreground: #f1f5f9;
+  --panel: #0f172a;
+  --panel-border: #334155;
+  --accent: #f59e0b;
+  /*
+   * 색 토큰 — Figma 「conflict-view 색 정리 시안」(2026-12-19)의 약 20색 한 벌.
+   * 어두운 크롬은 한 벌로 줄이고(bg #02040a · surface #0f172a · surface-raised #1e293b ·
+   * border #334155 · text #f1f5f9/#cbd5e1/#94a3b8 · muted #64748b), 베이지 종이(cv-paper)는
+   * 사건 파일·A4 관보·심층 보고서 안에서만 쓴다. 신호색(info·warn·danger·ok)은 판정과 경보에만 쓴다.
+   * 새 화면은 hex나 sky-200/15 같은 임의 값을 쓰지 말고 tailwind의 cv-* 이름을 쓴다.
+   * 값은 "R G B" 채널로 두어 bg-cv-layer/60 처럼 투명도를 붙일 수 있다.
+   * 기하(2px 모서리, 1px 헤어라인, 등폭 숫자)는 IBM Carbon g100 그대로다.
+   */
+  --cv-bg: 2 4 10; /* #02040a 배경 */
+  --cv-layer: 15 23 42; /* #0f172a 표면 surface */
+  --cv-layer-2: 30 41 59; /* #1e293b 올린 표면 surface-raised */
+  --cv-line: 51 65 85; /* #334155 1px 헤어라인 border */
+  --cv-line-strong: 100 116 139; /* #64748b muted */
+  --cv-text: 241 245 249; /* #f1f5f9 text-1 */
+  --cv-text-2: 203 213 225; /* #cbd5e1 text-2 */
+  --cv-text-3: 148 163 184; /* #94a3b8 text-3 */
+  --cv-focus: 56 189 248; /* #38bdf8 신호 info */
+  --cv-info: 56 189 248; /* #38bdf8 신호 info */
+  --cv-warn: 245 158 11; /* #f59e0b 신호 warn */
+  --cv-danger: 239 68 68; /* #ef4444 신호 danger */
+  --cv-ok: 52 211 153; /* #34d399 신호 ok */
+  /* 랜딩 전용. 앱 안의 판정색(cv-ok)과 겹치지 않게 이름을 따로 둔다. */
+  --cv-neon: 0 255 65; /* #00ff41 */
+  --cv-void: 2 4 10; /* #02040a */
+  --cv-hairline: 51 65 85; /* #334155 */
+  /* 종이(사건 파일 전용). 어두운 면에서는 쓰지 않는다. */
+  --cv-paper: 245 239 228; /* #f5efe4 */
+  --cv-paper-raised: 251 246 234; /* #fbf6ea */
+  --cv-paper-line: 221 212 195; /* #ddd4c3 */
+  --cv-ink: 20 19 16; /* #141310 */
+  --cv-ink-2: 91 79 61; /* #5b4f3d */
+  --cv-brown: 107 74 34; /* #6b4a22 */
+  --cv-mark: 142 42 32; /* #8e2a20 */
+  /*
+   * Figma 색 정리 시안의 터미널 층(2026-12-19) — 지구본 메인 HUD 전용 이름.
+   * 값은 위 한 벌과 같은 색이다: 바탕 #02040a · 표면 #0f172a · 올린 표면 #1e293b ·
+   * 1px 선 #334155 · 글자 #f1f5f9 / #cbd5e1 / #94a3b8 / #64748b.
+   * 흑요석 바탕 위에 호박색 섹션 머리, 신호색은 판정·경보에만. 기하(2px 모서리,
+   * 1px 선, 등폭 숫자)는 IBM Carbon 그대로다.
+   * 종이색(cv-paper)은 사건 파일·공식 원문·심층 보고서 안에만 남긴다.
+   */
+  --cv-term-bg: 2 4 10; /* #02040a 바탕 */
+  --cv-term-panel: 15 23 42; /* #0f172a 패널 표면 */
+  --cv-term-raised: 30 41 59; /* #1e293b 카드·올린 표면·활성 행 */
+  --cv-term-line: 51 65 85; /* #334155 1px 헤어라인 */
+  --cv-term-text: 241 245 249; /* #f1f5f9 text-1 본문 */
+  --cv-term-text-2: 203 213 225; /* #cbd5e1 text-2 보조 */
+  --cv-term-text-3: 148 163 184; /* #94a3b8 text-3 */
+  --cv-term-muted: 100 116 139; /* #64748b muted 시각·출처 */
+  --cv-amber: 245 158 11; /* #f59e0b warn 호박색 */
+  --cv-amber-text: 245 158 11; /* #f59e0b 호박색 글자 */
+  --cv-up: 52 211 153; /* #34d399 ok 상승 */
+  --cv-down: 239 68 68; /* #ef4444 danger 하락 */
   /* MapLegend + intel stack clearance (collapsed default; expanded via JS measure) */
   --bottom-intel-stack-clearance: 3.5rem;
   --bottom-chrome-floor: calc(0.75rem + env(safe-area-inset-bottom, 0px));
@@ -74,11 +128,7 @@
 
 body {
   color: var(--foreground);
-  background:
-    radial-gradient(ellipse 78% 58% at 50% 40%, rgba(0, 255, 204, 0.04) 0%, transparent 62%),
-    radial-gradient(ellipse 42% 32% at 82% 14%, rgba(69, 243, 255, 0.03) 0%, transparent 54%),
-    radial-gradient(ellipse 38% 28% at 14% 86%, rgba(255, 0, 127, 0.025) 0%, transparent 50%),
-    var(--background);
+  background: var(--background);
   font-family: var(--font-ui);
   letter-spacing: -0.01em;
   min-height: 100vh;
@@ -205,6 +255,32 @@ html[data-device="phone"] {
   --tap-target-min: 44px;
   --intel-sidebar-width: 340px;
   --chrome-right-dock-inset: 0px;
+  /* 2026-12-20 모바일 UI 대청소 — 폰에서 11px 깨알 글씨 남발을 걷어낸다.
+     최소 12px(micro), 라벨 13px(meta), 보조 14px(caption). 본문(body)은 14px 그대로. */
+  --fs-micro: 12px;
+  --fs-meta: 13px;
+  --fs-caption: 14px;
+  --lh-micro: 1.4;
+}
+
+/* 전선 상황판(폰) — 검은 터미널 부품(헌법·분기점)을 종이 결로 다시 칠한다(2026-12-20).
+   컴포넌트는 cv-term 토큰을 쓰므로 토큰만 종이 색으로 바꿔 끼우면 된다. */
+.mobile-war-paper {
+  --cv-term-bg: 245 239 228; /* #F5EFE4 종이 */
+  --cv-term-panel: 251 246 234; /* #FBF6EA 카드 */
+  --cv-term-raised: 237 228 210; /* #EDE4D2 */
+  --cv-term-line: 221 212 195; /* #DDD4C3 괘선 */
+  --cv-term-text: 20 19 16; /* #141310 잉크 */
+  --cv-term-text-2: 58 51 39; /* #3A3327 본문 */
+  --cv-term-text-3: 91 79 61; /* #5B4F3D 보조 */
+  --cv-term-muted: 91 79 61;
+  --cv-amber: 138 90 18; /* #8A5A12 강조 */
+  --cv-amber-text: 138 90 18;
+  --cv-focus: 20 19 16;
+}
+.mobile-war-paper section {
+  max-width: none;
+  box-shadow: none;
 }
 
 /**
@@ -306,34 +382,6 @@ html[data-device="tablet"] .cv-tablet-hide-sitrep {
   font-family: var(--font-letter-hand), "Nanum Myeongjo", Batang, serif;
   font-optical-sizing: auto;
   font-style: normal;
-}
-
-/** 역사 지도 영토 명칭 — 명조 필체 (한글 직립 · 라틴 이탤릭) */
-.history-polity-atlas-label {
-  font-family: var(--font-letter-hand), var(--font-merriweather), Merriweather,
-    "Nanum Myeongjo", "Gowun Batang", "Palatino Linotype", Palatino, serif;
-  font-style: italic;
-  font-weight: 400;
-  font-optical-sizing: auto;
-  letter-spacing: 0.14em;
-  line-height: 1.12;
-  color: #f3e4c1;
-  text-align: center;
-  max-width: 11em;
-  pointer-events: none;
-  user-select: none;
-  white-space: normal;
-  word-break: keep-all;
-  -webkit-font-smoothing: antialiased;
-  text-shadow:
-    0 0 1px rgba(18, 11, 4, 1),
-    0 1px 3px rgba(18, 11, 4, 0.95),
-    0 0 12px rgba(28, 16, 6, 0.72);
-}
-
-.history-polity-atlas-label--ko {
-  font-style: normal;
-  letter-spacing: 0.08em;
 }
 
 /** 뉴스 헤드라인 — Wanted Sans (상황실 고딕) */
@@ -528,8 +576,6 @@ main[data-ui-lang="en"]
     inset 1px 0 0 rgba(255, 255, 255, 0.28),
     inset -1px 0 0 rgba(139, 105, 20, 0.06),
     0 0 0 1px rgba(139, 105, 20, 0.08);
-  backdrop-filter: blur(12px) saturate(1.12);
-  -webkit-backdrop-filter: blur(12px) saturate(1.12);
   opacity: 0.9;
 }
 
@@ -717,18 +763,15 @@ main[data-ui-lang="en"]
 }
 
 .welcome-letter-scrim {
-  /* 편지 뒤 스크림 — 배경을 어둡게 깔고 블러 (전환은 아래 transition) */
-  background: rgba(2, 4, 10, 0.72);
-  backdrop-filter: blur(3px);
+  /* 편지 뒤 스크림 — 배경을 어둡게 깔기만 한다 (전환은 아래 transition) */
+  background: rgba(2, 4, 10, 0.76);
   transition:
     background 0.65s ease,
-    backdrop-filter 0.65s ease,
     opacity 0.85s ease;
 }
 
 .welcome-letter-scrim--exit {
   background: rgba(2, 4, 10, 0);
-  backdrop-filter: blur(0);
   opacity: 0;
   pointer-events: none;
 }
@@ -989,6 +1032,17 @@ main[data-ui-lang="en"]
     animation: none !important;
     filter: none;
   }
+  /*
+   * 예측시장 입구 깜빡임(시장 관련 Flash) — 모션 줄이기면 깜빡이지 않는다.
+   * 대신 부르는 쪽이 정지 점(.pm-flash-pulse-static)으로 바꿔 주고, 그 표시가 없으면 그대로 평소 모습이다.
+   * keyframes가 opacity 1로 끝나 animation:none을 걸어도 화면에 남는 흔적이 없다.
+   */
+  .pm-flash-pulse {
+    animation: none !important;
+  }
+  .pm-flash-pulse-static {
+    animation: none !important;
+  }
   /* 「채널 컷」 문구 — 깜빡임만 제거하고 글자는 그대로 보이게 */
   .tension-spike-cut__cutting-label {
     animation: none !important;
@@ -1002,16 +1056,13 @@ main[data-ui-lang="en"]
   }
 
   /* ② 위험군 C — 무한 펄스·글로우 (①로도 멈추지만 의도를 명시) */
-  .gdelt-location-tag-pin,
-  .location-pin-marker.gdelt-news-pin,
-  .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg,
-  .carrier-marker-root.carrier-marker-deployed .carrier-status-badge,
-  .carrier-legend-deck-swatch,
   .intel-open-fab,
   .hero-breaking-breaking,
   .hero-breaking-confirmed,
   .hero-breaking-unverified,
   .hero-open-cta-arrow,
+  .breaking-feed-pulse,
+  .breaking-feed-pulse [data-breaking-feed-unread],
   .neptun-threat-marker--flying .neptun-threat-marker__ring,
   .animate-pulse,
   .animate-ping {
@@ -1095,7 +1146,6 @@ main[data-ui-lang="en"]
   background: var(--tone-panel);
   border-color: var(--panel-border);
   box-shadow: var(--tone-panel-shadow);
-  backdrop-filter: blur(16px) saturate(1.1);
 }
 
 /* 패널 안 텍스트 — 밝은 지도에서 진한 글자 */
@@ -1184,7 +1234,6 @@ main[data-ui-lang="en"]
   color: #0f172a !important;
   border-color: rgba(15, 23, 42, 0.18) !important;
   box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14) !important;
-  backdrop-filter: none !important;
 }
 
 [data-basemap-tone="light"] .map-chrome-control span,
@@ -1254,8 +1303,22 @@ main[data-ui-lang="en"]
     drop-shadow(0 1px 2px rgba(15, 23, 42, 0.35));
 }
 
+/*
+ * 지도 위 상황 콜아웃 — 기본은 작은 이름표(칩)만 둔다.
+ * 지도를 일정 이상 당겼거나(html[data-callout-detail="on"]) 이름표에 마우스를 올렸을 때만
+ * 설명이 펼쳐진다. 줌아웃 기본 화면에서 큰 설명 상자 여럿이 마커를 덮던 문제(2026-12-08).
+ */
+.situation-callout__body {
+  display: none;
+}
+
+html[data-callout-detail="on"] .situation-callout__body,
+.situation-callout:hover .situation-callout__body {
+  display: block;
+}
+
 /* 지도 위 HTML 콜아웃·핀 — 인텔 짓푸른 패널 유지 (밝은 지도에서도 흰 글자) */
-[data-basemap-tone="light"] .situation-callout,
+[data-basemap-tone="light"] .situation-callout__body,
 [data-basemap-tone="light"] .ua-callout,
 [data-basemap-tone="light"] .friction-episode-pin,
 [data-basemap-tone="light"] .friction-stage-callout,
@@ -1388,6 +1451,21 @@ html[data-layer-drawer="open"][data-device="desktop-wide"] .cv-bottom-chrome-abo
   max-width: calc(100vw - var(--intel-drawer-w) - 2.5rem);
 }
 
+/* 오른쪽 수신함(26rem + 양쪽 여백)이 열려 있고 화면이 좁으면 아래 가운데 크롬을 「패널 왼쪽 남은 공간」의 가운데로 옮긴다.
+   36rem 기둥이 화면 중앙에 서면 폭 1432px 아래에서 패널 밑으로 들어간다. */
+@media (max-width: 1432px) {
+  html[data-desk-inbox="open"][data-device="desktop"] .cv-bottom-chrome-above-stack,
+  html[data-desk-inbox="open"][data-device="desktop-wide"] .cv-bottom-chrome-above-stack {
+    left: calc((100vw - 27.5rem) / 2);
+    max-width: calc(100vw - 27.5rem - 4.5rem);
+  }
+  html[data-layer-drawer="open"][data-desk-inbox="open"][data-device="desktop"] .cv-bottom-chrome-above-stack,
+  html[data-layer-drawer="open"][data-desk-inbox="open"][data-device="desktop-wide"] .cv-bottom-chrome-above-stack {
+    left: calc(0.75rem + var(--intel-drawer-w) + (100vw - 0.75rem - var(--intel-drawer-w) - 27.5rem) / 2);
+    max-width: calc(100vw - var(--intel-drawer-w) - 27.5rem - 3rem);
+  }
+}
+
 /* 유일한 세로 스크롤 포트: 위·아래 터치 스크롤 (중첩 overflow-y-auto 금지) */
 .intel-scroll-y {
   -webkit-overflow-scrolling: touch;
@@ -1401,7 +1479,6 @@ html[data-layer-drawer="open"][data-device="desktop-wide"] .cv-bottom-chrome-abo
   border: 1px solid var(--panel-border);
   background: var(--panel);
   box-shadow: 0 20px 60px rgba(4, 12, 28, 0.55);
-  backdrop-filter: blur(16px);
 }
 
 html[data-device="tablet"] .intel-sidebar-left {
@@ -1411,15 +1488,6 @@ html[data-device="tablet"] .intel-sidebar-left {
 
 html[data-device="desktop-wide"] .intel-sidebar-left {
   width: min(calc(100vw - 2rem), var(--intel-sidebar-width));
-}
-
-.stock-ticker-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.stock-ticker-scroll::-webkit-scrollbar {
-  display: none;
 }
 
 .ua-settlement-label {
@@ -1441,21 +1509,12 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   }
 }
 
-.gdelt-location-tag-pin,
-.location-pin-marker.gdelt-news-pin {
-  animation: cyber-pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes cyber-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 4px rgba(0, 255, 204, 0.35));
-  }
-  50% {
-    filter: drop-shadow(0 0 10px rgba(0, 255, 204, 0.75));
-  }
-}
-
+/*
+ * 실시간 위치 태그·항모 마커는 정적으로 둔다.
+ * 예전엔 opacity·filter를 무한히 흔드는 펄스를 돌렸지만, 가만히 있는 지도에서도
+ * 매 프레임 페인트·합성이 일어나 저사양 내장 그래픽을 갉아먹었다.
+ * 글로우는 각 마커의 정적 drop-shadow(filter)로만 남긴다.
+ */
 .hub-marker {
   will-change: transform, opacity;
 }
@@ -1474,42 +1533,58 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   overflow: visible;
 }
 
-.carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg {
-  animation: carrier-deployed-pulse 2.2s ease-in-out infinite;
+/*
+ * 항모·키로프급 마커 저줌 스케일 — MapGlobeView가 지도 컨테이너의
+ * `--carrier-marker-zoom-scale`을 zoom마다 갱신한다(≤2.5 0.5× · 4.0 0.78× · ≥5.5 1×).
+ * 좌표는 그대로 두고 아이콘 화면 크기만 줄여 전역뷰에서 육지 침범 착시를 없앤다.
+ * 기준점은 마커 중심(anchor "center")이라 축소해도 항구 좌표에 그대로 붙는다.
+ */
+.carrier-marker-root {
+  transform: scale(var(--carrier-marker-zoom-scale, 1));
+  transform-origin: center center;
 }
 
-.carrier-marker-root.carrier-marker-deployed .carrier-status-badge {
-  animation: carrier-badge-pulse 2.2s ease-in-out infinite;
+.carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg {
+  filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.55));
 }
 
 .carrier-marker-root.carrier-marker-home {
   filter: saturate(0.85);
 }
 
+/* 항모 마커 [심층 OSINT ↗] CTA — 마커에 호버·포커스할 때만 보인다 */
+.carrier-marker-root .carrier-osint-cta {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  transform: translateX(-50%);
+  z-index: 2;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border: 1px solid rgba(248, 250, 252, 0.55);
+  border-radius: 2px;
+  background: rgba(8, 13, 24, 0.92);
+  color: rgba(248, 250, 252, 0.96);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.carrier-marker-root:hover .carrier-osint-cta,
+.carrier-marker-root:focus-within .carrier-osint-cta,
+.carrier-osint-cta:focus-visible {
+  display: inline-flex;
+}
+
 .carrier-legend-deck-swatch {
   display: inline-flex;
   line-height: 0;
-  animation: carrier-deployed-pulse 2.2s ease-in-out infinite;
-}
-
-@keyframes carrier-deployed-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 4px rgba(220, 38, 38, 0.45));
-  }
-  50% {
-    filter: drop-shadow(0 0 12px rgba(220, 38, 38, 0.95));
-  }
-}
-
-@keyframes carrier-badge-pulse {
-  0%,
-  100% {
-    opacity: 0.88;
-  }
-  50% {
-    opacity: 1;
-  }
 }
 
 @keyframes intel-stack-focus-flash-keyframes {
@@ -1539,14 +1614,116 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   overflow: hidden; /* 시트 셸은 스크롤 안 함 — 본문 .intel-scroll-y만 */
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-  border-top: 1px solid rgba(125, 211, 252, 0.16);
-  background: rgba(5, 11, 20, 0.94);
+  /* 지구본 지형 위에서도 묻히지 않는 불투명 다크 바탕 + 선명한 윗선 (slate-950/95 · slate-700/80) */
+  border-top: 1px solid rgba(51, 65, 85, 0.8);
+  background: rgba(2, 6, 14, 0.95);
   box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   transition:
     transform 0.38s cubic-bezier(0.32, 0, 0.17, 1),
-    visibility 0.38s step-end;
+    visibility 0.38s step-end,
+    background-color 0.35s ease;
+}
+
+/* 하단 「속보 피드」 — 새 속보가 도착하면 바 테두리와 안읽음 배지가 0.6초만 짧게 점멸한 뒤 조용히 쌓인다 */
+@keyframes breaking-feed-pulse-keyframes {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+    border-color: rgb(51 65 85 / 0.8);
+  }
+  35% {
+    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.55), 0 0 18px rgba(248, 113, 113, 0.45);
+    border-color: rgb(248, 113, 113);
+  }
+}
+
+@keyframes breaking-feed-badge-pulse-keyframes {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.18);
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.75);
+  }
+}
+
+.breaking-feed-pulse {
+  animation: breaking-feed-pulse-keyframes 0.6s ease-out 1;
+}
+
+.breaking-feed-pulse [data-breaking-feed-unread] {
+  animation: breaking-feed-badge-pulse-keyframes 0.6s ease-out 1;
+}
+
+/*
+ * 하단 「속보 피드」 — 폴링으로 새 소식이 도착하면 목록 전체를 다시 그리지 않고
+ * 새 행만 위에서 미끄러져 내려앉아 위에서부터 차곡차곡 쌓인다(속보 수신함과 같은 결).
+ * 렌더링 최적화 원칙에 맞춰 transform·opacity만 움직인다 — box-shadow·filter 금지.
+ */
+@keyframes breaking-feed-row-enter-keyframes {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 새 행만 잠깐 타오르는 하이라이트 — 배경 판 하나의 opacity만 움직인다 */
+@keyframes breaking-feed-row-highlight-keyframes {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.breaking-feed-row--new {
+  animation: breaking-feed-row-enter-keyframes 340ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  animation-iteration-count: 1;
+}
+
+/* li에 isolation:isolate가 걸려 있어 z-index:-1 판이 행 배경 위·글자 아래에 깔린다 */
+.breaking-feed-row--new::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(251, 113, 133, 0.22) 0%,
+    rgba(245, 158, 11, 0.08) 55%,
+    rgba(15, 23, 42, 0) 100%
+  );
+  animation: breaking-feed-row-highlight-keyframes 2200ms ease-out 1 both;
+  animation-iteration-count: 1;
+}
+
+/* 모션 줄이기·정적 렌더 — 등장 모션과 하이라이트 없이 바로 최종 상태로 보인다 */
+@media (prefers-reduced-motion: reduce) {
+  .breaking-feed-row--new,
+  .breaking-feed-row--new::before {
+    animation: none !important;
+  }
+  .breaking-feed-row--new::before {
+    opacity: 0;
+  }
+}
+
+/** 밝은 지형(주간 위성·사막·설원) 위 — 흰 글자가 비치지 않게 거의 불투명 짙은 바탕으로 전환 */
+.intel-news-sheet--bright-backdrop {
+  background: rgba(2, 6, 14, 0.975);
+  border-top-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.6);
 }
 
 .intel-news-sheet--open {
@@ -1555,7 +1732,8 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   pointer-events: auto;
   transition:
     transform 0.38s cubic-bezier(0.22, 1, 0.32, 1),
-    visibility 0s;
+    visibility 0s,
+    background-color 0.35s ease;
 }
 
 .intel-news-sheet--dragging {
@@ -1826,7 +2004,6 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 70% 55% at 50% 45%, rgba(8, 10, 16, 0.72), rgba(2, 3, 6, 0.92));
-  backdrop-filter: blur(2px);
   transition: background 0.35s ease, opacity 0.35s ease;
 }
 .tension-spike-cut--cutting .tension-spike-cut__veil {
@@ -2038,40 +2215,12 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   bottom: max(1.85rem, calc(1.55rem + env(safe-area-inset-bottom, 0px)));
 }
 
-.legal-disclaimer-footer {
-  pointer-events: none;
-  position: fixed;
-  left: 50%;
-  bottom: max(0.2rem, env(safe-area-inset-bottom, 0px));
-  z-index: 46;
-  width: min(96vw, 52rem);
-  transform: translateX(-50%);
-  padding: 0.15rem 0.5rem 0.25rem;
-  text-align: center;
-  font-family: var(--font-data-mono);
-  user-select: none;
-}
-
-.legal-disclaimer-footer__text {
-  margin: 0;
-  font-size: 8px;
-  line-height: 1.35;
-  letter-spacing: 0.02em;
-  color: rgba(148, 163, 184, 0.55);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+/* 확전 신호 창은 속보 배너와 같은 위쪽 가운데에 선다. 배너가 떠 있는 몇 초 동안은 감춰 두 창이 겹치지 않게 한다 */
+body:has([data-flash-banner]) .cv-escalation-slot {
+  visibility: hidden;
 }
 
 @media (max-width: 640px) {
-  .legal-disclaimer-footer {
-    width: min(98vw, 100%);
-    padding-inline: 0.35rem;
-  }
-
-  .legal-disclaimer-footer__text {
-    font-size: 7px;
-    line-height: 1.3;
-  }
-
   .classification-watermark--bottom {
     bottom: max(2.15rem, calc(1.9rem + env(safe-area-inset-bottom, 0px)));
   }
@@ -2139,42 +2288,12 @@ html[data-device="desktop-wide"] .intel-sidebar-left {
   .classification-watermark { font-size: 7px; letter-spacing: 0.14em; }
 }
 
-/* ══ WebKit 블러 하향 (P2-6) ══════════════════════════════════════════
- * Safari는 WebGL 캔버스 위 backdrop-filter 합성 비용이 특히 크다.
- * DEVICE_BOOT_SCRIPT가 html[data-engine="webkit"]를 심는다.
- */
-html[data-engine="webkit"] .glass,
-html[data-engine="webkit"] .intel-panel,
-html[data-engine="webkit"] .tone-panel {
-  backdrop-filter: blur(6px) saturate(1.05);
-  -webkit-backdrop-filter: blur(6px) saturate(1.05);
-}
-
-/* ══ 지도 이동 중 합성 비용 차단 (P-perf) ══════════════════════════════
+/* ══ 지도 이동 중 배경·애니메이션 부하 차단 (P-perf) ══════════════════════
  *
- * 문제: WebGL 지도 캔버스 **위에** 얹힌 `backdrop-filter: blur()`는 최악의
- * 조합이다. 지도가 움직이는 동안 백드롭이 매 프레임 dirty가 되므로, 화면에
- * 떠 있는 패널 수만큼 "백드롭 읽기 + 블러 패스"가 프레임마다 재실행된다.
- * 이 프로젝트는 100개 이상의 컴포넌트가 backdrop-blur를 쓴다.
- *
- * 해법: 카메라가 움직이는 동안만 블러를 끄고 불투명 배경으로 대체한다.
- * 드래그를 멈추면(420ms idle) 원래 유리 질감이 돌아온다. 정지 화면에서는
- * 디자인이 100% 동일하고, 움직이는 중에는 어차피 블러를 인지하기 어렵다.
- *
+ * 지도가 움직이는 동안에는 패널 배경을 불투명하게 올린다.
  * 클래스 토글은 MapGlobeView의 handleMove/idle 타이머가 <html>에 건다.
  * 토글 1회당 스타일 재계산 1회이므로 드래그당 2회로 끝난다.
- *
- * 참고(P2-6): 아래 none !important는 WebKit 하향(blur 6px)보다 우선한다.
- * 지도 드래그 중에는 엔진과 무관하게 블러를  altogether 끄는 것이 의도다.
  */
-html.map-moving *,
-html.map-moving *::before,
-html.map-moving *::after {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-/* 블러가 빠지면 반투명 배경이 옅어 보이므로, 이동 중에는 패널 배경을 올린다 */
 html.map-moving .intel-panel,
 html.map-moving .tone-panel,
 html.map-moving .tone-surface,
@@ -2190,16 +2309,24 @@ html.map-moving .intel-stack-shell {
  *  reduced-motion 블록의 `animation:none 금지 목록`과 달리, 이들은
  *  시작 상태가 "보임"이 아니므로 멈춰도 사라지거나 남지 않는다.)
  */
-html.map-moving .gdelt-location-tag-pin,
-html.map-moving .location-pin-marker.gdelt-news-pin,
-html.map-moving .carrier-marker-root.carrier-marker-deployed .carrier-marker--deployed svg,
-html.map-moving .carrier-marker-root.carrier-marker-deployed .carrier-status-badge,
-html.map-moving .carrier-legend-deck-swatch,
 html.map-moving .intel-open-fab,
 html.map-moving .hero-breaking-breaking,
 html.map-moving .hero-breaking-confirmed,
 html.map-moving .hero-breaking-unverified,
 html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
+  animation-play-state: paused !important;
+}
+
+/* ══ 랜딩이 화면을 덮는 동안 대시보드 애니메이션 정지 ══════════════════════
+ *
+ * GlobeDashboard 루트(<main>)가 data-landing-covered="true" 인 구간 — 360° 히어로나 모바일
+ * 소개 막이 지구본 위를 덮고 있을 때다. 루트는 인라인 visibility: hidden 으로 페인트를 건너뛰고,
+ * 그 안의 CSS 애니메이션은 여기서 멈춘다. 언어를 고르는 순간 속성이 빠지며 바로 살아난다.
+ */
+[data-landing-covered="true"],
+[data-landing-covered="true"] *,
+[data-landing-covered="true"] *::before,
+[data-landing-covered="true"] *::after {
   animation-play-state: paused !important;
 }
 
@@ -2273,6 +2400,21 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
 }
 
 
+/* 화면에는 보이지 않고 화면 읽기 프로그램에만 읽히는 글.
+   글리치처럼 같은 문장을 여러 겹 그리는 장식을 대신해 문장을 한 번만 전달할 때 쓴다. */
+.landing-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── 랜딩 (LandingContent / LandingGlobe) ─────────────────────────────
    카드가 바뀔 때 살짝 떠오르고, 섹션은 화면에 들어올 때 아래에서 올라온다.
    동작 줄이기 설정이면 위쪽 전역 규칙이 애니메이션을 0초로 만든다. */
@@ -2298,10 +2440,6 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
 }
 .landing-cta-glow {
   box-shadow: 0 0 0 0 rgba(245, 196, 81, 0.45), 0 10px 40px -8px rgba(245, 196, 81, 0.55);
-}
-@keyframes landing-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
 }
 @keyframes landing-grid-pan {
   from { transform: translate3d(0, 0, 0); }
@@ -2353,34 +2491,8 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   color: transparent;
   -webkit-text-stroke: 1.5px rgba(230, 237, 242, 0.35);
 }
-.landing-glitch::before,
-.landing-glitch::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-}
-.landing-glitch::before { color: #ff3b6b; }
-.landing-glitch::after { color: #2de2ff; }
-.landing-glitch:hover::before,
-.landing-glitch.is-live::before { animation: landing-glitch-a 2.2s steps(1) 2s infinite; }
-.landing-glitch:hover::after,
-.landing-glitch.is-live::after { animation: landing-glitch-b 2.2s steps(1) 2s infinite; }
-@keyframes landing-glitch-a {
-  0%, 86%, 100% { opacity: 0; transform: none; clip-path: inset(0 0 0 0); }
-  88% { opacity: 0.85; transform: translate(-3px, 1px); clip-path: inset(10% 0 55% 0); }
-  92% { opacity: 0.85; transform: translate(3px, -1px); clip-path: inset(60% 0 8% 0); }
-  95% { opacity: 0.7; transform: translate(-2px, 0); clip-path: inset(35% 0 40% 0); }
-}
-@keyframes landing-glitch-b {
-  0%, 86%, 100% { opacity: 0; transform: none; clip-path: inset(0 0 0 0); }
-  89% { opacity: 0.85; transform: translate(3px, -1px); clip-path: inset(50% 0 20% 0); }
-  93% { opacity: 0.85; transform: translate(-3px, 1px); clip-path: inset(5% 0 70% 0); }
-}
 @media (prefers-reduced-motion: reduce) {
   .landing-grain { animation: none; }
-  .landing-glitch::before, .landing-glitch::after { animation: none !important; opacity: 0 !important; }
 }
 @keyframes landing-fade {
   from { opacity: 0; transform: translateY(6px); }
@@ -2493,6 +2605,399 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   }
 }
 
+/*
+ * 시그널 데스크 「국방부」 탭 — A4 원문 창이 닫히며 공문 배지가 날아와 착지하면
+ * 300ms 펄스 3회로 짧고 선명하게 반짝인다(opacity 펄스 + 앰버 테두리).
+ */
+@keyframes defense-tab-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+
+.defense-tab-pulse {
+  border-color: #f59e0b;
+  background-color: rgba(245, 158, 11, 0.22);
+  color: #f59e0b;
+  animation: defense-tab-pulse 300ms ease-in-out 3 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .defense-tab-pulse {
+    animation: none;
+  }
+}
+
+/*
+ * 사건 파일 — 지도가 그 좌표에 착지한 직후 종이가 "촥" 내려앉는다.
+ * 카드를 누르면 지도가 먼저 날아가 착지하고(hooks/useFlyThenOpen), 그 착지에 맞춰 창이 열린다.
+ * 창이 먼저 화면을 덮고 지도가 뒤에서 뒤늦게 오던 순서를 뒤집기 위한 전환이다.
+ * 150ms — 착지 펄스가 보이던 자리에서 너무 늦지 않게.
+ */
+@keyframes parchment-land {
+  from {
+    opacity: 0;
+    transform: scale(1.012) translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.parchment-land {
+  animation: parchment-land 150ms cubic-bezier(0.2, 0.9, 0.24, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parchment-land {
+    animation: none;
+  }
+}
+
+/* 속보 수신함 — 새 사건 카드가 게임 편지함처럼 위에서 톡 내려앉아 쌓인다. */
+@keyframes flash-card-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.flash-card-arrive {
+  animation: flash-card-arrive 320ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  animation-iteration-count: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-card-arrive {
+    animation: none;
+  }
+}
+
+/*
+ * 실시간 수신 점 — 응답이 도착한 채널의 점이 1.2초 동안 한 번 번진다.
+ * 번짐은 바깥 고리만 맡고, 가운데 점은 늘 그 자리에 있다. 끝나면 고리는 opacity 0으로
+ * 돌아가 흔적을 남기지 않는다(기저 상태가 opacity 0이라 `both`가 필요 없다).
+ */
+@keyframes cv-live-dot-ping {
+  from {
+    transform: scale(0.5);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+.cv-live-dot-ping {
+  animation: cv-live-dot-ping 1200ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  opacity: 0;
+}
+
+/*
+ * 속보 수신함 — 처음 목록을 받은 뒤 새로 도착한 카드가 "팍" 튀어오르며 테두리가 타오른다.
+ * 종이에 잉크가 번지던 예전 표시(2.5초 미색)는 목록을 훑는 눈에 걸리지 않았다.
+ * 지금은 4초 동안 붉은 테두리와 호박빛 안쪽 빛이 함께 살아 있다가 사라진다.
+ */
+@keyframes flash-card-hot {
+  0% {
+    box-shadow:
+      inset 0 0 0 3px #ef4444,
+      inset 0 0 34px 6px rgba(245, 158, 11, 0.45),
+      inset 0 0 0 4px rgba(255, 255, 255, 0.14);
+    background-color: rgba(245, 158, 11, 0.16);
+  }
+  55% {
+    box-shadow:
+      inset 0 0 0 3px rgba(239, 68, 68, 0.8),
+      inset 0 0 26px 4px rgba(245, 158, 11, 0.26),
+      inset 0 0 0 4px rgba(255, 255, 255, 0.06);
+    background-color: rgba(245, 158, 11, 0.08);
+  }
+  100% {
+    box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0), inset 0 0 0 0 rgba(245, 158, 11, 0);
+    background-color: rgba(245, 158, 11, 0);
+  }
+}
+
+.flash-card-hot {
+  animation: flash-card-hot 4000ms cubic-bezier(0.16, 0.84, 0.44, 1) both;
+  animation-iteration-count: 1;
+}
+
+/* 모션을 줄이는 화면에서는 번쩍이지 않고, 같은 4초 동안 같은 색 테두리로만 알린다 */
+@media (prefers-reduced-motion: reduce) {
+  .flash-card-hot {
+    animation: none;
+    box-shadow: inset 0 0 0 2px #f59e0b;
+    background-color: rgba(245, 158, 11, 0.12);
+  }
+}
+
+/*
+ * 새 카드가 목록에 끼어들 때 — 위에서 살짝 넘어왔다가 제자리에 "톡" 붙는다.
+ * 처음 목록(flash-card-arrive)보다 튀는 폭이 크다. 도착한 카드에만 붙는다.
+ */
+@keyframes flash-card-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.94);
+  }
+  52% {
+    opacity: 1;
+    transform: translateY(0) scale(1.022);
+  }
+  64% {
+    transform: translate(-3px, 0) scale(1.008);
+  }
+  74% {
+    transform: translate(3px, 0) scale(1.004);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.flash-card-pop {
+  animation: flash-card-pop 420ms cubic-bezier(0.16, 1.4, 0.32, 1) both;
+  animation-iteration-count: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-card-pop {
+    animation: none;
+  }
+}
+
+/*
+ * 화면 가장자리 번쩍 — 새 소식이 들어온 순간 테두리가 타오른다.
+ * 한 겹을 길게 깜빡이는 대신, 짧은 펄스 여러 겹을 시간차로 겹쳐 "팍, 팍, 팍" 끊어지게 한다.
+ * 테두리 안쪽으로 네 겹을 쌓았다 — 가는 선(0 0 0 5px) → 번지는 빛(70px) → 넓게 번지는 빛(240px)
+ * → 흰 심지(0 0 0 7px, 25%). 마지막 흰 선이 있어야 밝은 지도 위에서도 테두리가 살아 보인다.
+ * 색은 부르는 쪽이 --flash-strong · --flash-soft로 넘긴다(급등 초록 · 급락 붉은색 · 속보 호박빛).
+ * 끝 상태가 opacity 0이라 켜 두지 않아도 흔적이 남지 않는다.
+ */
+@keyframes cv-flash-edge-bump {
+  0% {
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.cv-flash-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 5px var(--flash-strong, #f59e0b),
+    inset 0 0 70px 18px var(--flash-strong, #f59e0b),
+    inset 0 0 160px 40px var(--flash-soft, #ef4444),
+    inset 0 0 0 7px rgba(255, 255, 255, 0.28);
+  animation: cv-flash-edge-bump var(--flash-pulse-ms, 400ms) cubic-bezier(0.08, 0.95, 0.3, 1) both;
+}
+
+/*
+ * 스캔라인 — 테두리가 튀는 동안 화면을 가로로 한 번 훑는다.
+ * 지도가 밝은 대낮 화면이거나 창이 넓으면 테두리만으로는 묻힌다. 아주 옅은 줄무늬가 지나가면
+ * "화면이 반응했다"가 시선 끝에 걸린다. 본문을 가리지 않게 불투명도는 낮게, 두 번만.
+ * 끝 상태가 opacity 0 — 켜 두지 않아도 남지 않는다.
+ */
+@keyframes cv-flash-scan-bump {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.92);
+  }
+  9% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  28% {
+    opacity: 0.06;
+  }
+  46% {
+    opacity: 0.62;
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: scaleY(1.04);
+  }
+}
+
+.cv-flash-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, var(--flash-scan, rgba(245, 158, 11, 0.32)) 0%, transparent 18%),
+    linear-gradient(to top, var(--flash-scan, rgba(245, 158, 11, 0.32)) 0%, transparent 18%);
+  mix-blend-mode: screen;
+  transform-origin: center;
+  opacity: 0;
+  animation: cv-flash-scan-bump var(--flash-pulse-ms, 1200ms) linear both;
+}
+
+/*
+ * 모션 줄이기 — 번쩍이지 않고 같은 시간 동안 같은 색 테두리를 정지 상태로 두른다.
+ * 위 @keyframes는 끝 상태가 opacity 0이라 여기에 `animation: none`을 걸면 시작 상태(보임)에
+ * 멈춰 테두리가 화면에 영구히 남는다. 그래서 끄지 않고 다른 클래스를 따로 둔다
+ * (scripts/check-reduced-motion.mjs의 ⚠️ 목록과 같은 이유).
+ */
+.cv-flash-edge-hold {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.9;
+  box-shadow:
+    inset 0 0 0 5px var(--flash-strong, #f59e0b),
+    inset 0 0 90px 18px var(--flash-soft, #ef4444);
+}
+
+/*
+ * 속보 배너가 위에서 내려앉는다 — 지도 위를 한 번 덮었다가 제자리에 선다.
+ * 0.3초 안에 떨어지고 살짝 튕긴다. 읽기 시작하는 순간 이미 자리에 있다.
+ */
+@keyframes breaking-banner-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.9);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.breaking-banner-pop {
+  animation: breaking-banner-pop 300ms cubic-bezier(0.16, 1.35, 0.3, 1) both;
+}
+
+/* 배지가 숨 쉬듯 밝아졌다 어두워진다 — 글자는 늘 읽히고 빛만 오르내린다 */
+@keyframes breaking-badge-flash {
+  from {
+    filter: brightness(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+  to {
+    filter: brightness(1.35);
+    box-shadow: 0 0 18px 3px rgba(245, 158, 11, 0.75);
+  }
+}
+
+.breaking-badge-flash {
+  animation: breaking-badge-flash 560ms ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breaking-banner-pop,
+  .breaking-badge-flash {
+    animation: none;
+  }
+}
+
+/*
+ * 폴리마켓 급변 카드 — 스프링처럼 튀어나오고, 테두리 밖으로 네온 빛이 숨 쉰다.
+ * 급등은 초록(PM_SURGE) · 급락은 붉은색(PM_DROP)을 카드가 --spike-edge로 넘긴다.
+ */
+@keyframes spike-card-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.72);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(0) scale(1.075);
+  }
+  54% {
+    transform: translate(-5px, 0) scale(1.03);
+  }
+  62% {
+    transform: translate(5px, 0) scale(1.03);
+  }
+  71% {
+    transform: translate(-3px, 0) scale(1.01);
+  }
+  80% {
+    transform: translate(2px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.spike-card-pop {
+  animation: spike-card-pop 480ms cubic-bezier(0.16, 1.5, 0.3, 1) both;
+}
+
+@keyframes spike-card-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--spike-edge, #10b981),
+      0 0 26px 4px var(--spike-soft, rgba(16, 185, 129, 0.55)),
+      0 0 70px 10px var(--spike-soft, rgba(16, 185, 129, 0.4)),
+      0 14px 34px rgba(0, 0, 0, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px var(--spike-edge, #10b981),
+      0 0 56px 16px var(--spike-soft, rgba(16, 185, 129, 0.55)),
+      0 0 108px 20px var(--spike-soft, rgba(16, 185, 129, 0.4)),
+      0 14px 34px rgba(0, 0, 0, 0.55);
+  }
+}
+
+.spike-card-glow {
+  animation: spike-card-glow 760ms ease-in-out infinite;
+}
+
+/* 배지 — 색이 한 박자로 오르내린다. 초당 3회를 넘지 않게 1초 주기 */
+@keyframes spike-badge-flash {
+  from {
+    filter: brightness(1) saturate(1);
+  }
+  to {
+    filter: brightness(1.7) saturate(1.4);
+  }
+}
+
+.spike-badge-flash {
+  animation: spike-badge-flash 560ms ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 위 두 애니메이션은 끝 상태가 보이는 상태다 — 꺼도 남는 것이 없다 */
+  .spike-card-pop,
+  .spike-card-glow,
+  .spike-badge-flash {
+    animation: none;
+  }
+  .spike-card-glow {
+    box-shadow:
+      0 0 0 3px var(--spike-edge, #10b981),
+      0 12px 28px rgba(0, 0, 0, 0.5);
+  }
+}
+
 /* 속보 근거 창 — 사건을 열면 근거 묶음과 항목이 위에서 아래로 차례로 펼쳐진다(촤르륵). */
 @keyframes evidence-cascade-in {
   from {
@@ -2527,4 +3032,166 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   .evidence-cascade li {
     animation: none;
   }
+}
+
+/*
+ * HUD 숨김 (단축키 H, HudHideToggle).
+ * body에 data-hud-hidden이 붙으면 모든 요소를 visibility로 감춘다. display:none과 달리
+ * 언마운트하지 않아 열어 둔 창·레이어 상태가 그대로 남는다. visibility:hidden 요소는
+ * 포인터 입력도 받지 않는다. 지구본 캔버스(.globe-shell)와 복귀 단추(data-hud-keep)만 남는다.
+ */
+body[data-hud-hidden="true"] * {
+  visibility: hidden !important;
+}
+body[data-hud-hidden="true"] [data-hud-keep],
+body[data-hud-hidden="true"] [data-hud-keep] * {
+  visibility: visible !important;
+}
+/* 숨김 중에는 상단 바 높이만큼 내려 둔 지구본을 제자리로 올려 화면을 꽉 채운다 */
+body[data-hud-hidden="true"] .globe-shell {
+  transform: none !important;
+}
+
+/* ═══ 프리미엄 터미널 랜딩 (LanguageGateOverlay, 2026-12-20) ═══════════════
+   스크롤 연동은 CSS 변수(opacity·transform만)와 rAF로 처리한다.
+     --landing-curtain 0→1 : 히어로 지구본 영상 페이드아웃·축소
+     --landing-fill    0→1 : 선언문 한 구절씩 점등 (0.25 → 1.0)
+     --stack-recede    0→1 : 이전 카드가 scale 0.94까지 물러남
+   조명은 패널 상단 1px 헤어라인 반사와 1px 보더로만 낸다. 앰버는 한 점(5% 이하). */
+.landing-terminal-panel {
+  position: relative;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035) 0%, rgb(255 255 255 / 0) 42%);
+}
+.landing-terminal-panel::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(251 191 36 / 0.45) 0%,
+    rgb(255 255 255 / 0.18) 34%,
+    rgb(255 255 255 / 0) 88%
+  );
+}
+.landing-terminal-sheen {
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0) 0%,
+    rgb(251 191 36 / 0.55) 18%,
+    rgb(255 255 255 / 0.34) 50%,
+    rgb(255 255 255 / 0) 86%
+  );
+}
+.landing-terminal-hero-media {
+  opacity: calc(1 - var(--landing-curtain, 0));
+  transform: scale(calc(1 - 0.05 * var(--landing-curtain, 0)));
+  transform-origin: center center;
+  /* will-change를 상시 걸지 않는다 — 전체화면 영상 레이어가 상시 GPU 층으로 남아 메모리를 먹는다 */
+}
+.landing-terminal-hero-shade {
+  background: #02040a;
+  opacity: calc(var(--landing-curtain, 0) * 0.85);
+  pointer-events: none;
+}
+.landing-terminal-fill-line {
+  opacity: clamp(
+    0.25,
+    calc(0.25 + (var(--landing-fill, 0) * var(--landing-fill-steps, 3) - var(--landing-fill-i, 0)) * 1.4),
+    1
+  );
+  will-change: opacity;
+}
+.landing-terminal-stack-card {
+  transform: scale(calc(1 - 0.06 * var(--stack-recede, 0)));
+  transform-origin: center top;
+  opacity: calc(1 - 0.22 * var(--stack-recede, 0));
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-terminal-hero-media {
+    opacity: 1;
+    transform: none;
+  }
+  .landing-terminal-hero-shade {
+    opacity: 0;
+  }
+  .landing-terminal-fill-line {
+    opacity: 1;
+  }
+  .landing-terminal-stack-card {
+    transform: none;
+    opacity: 1;
+  }
+}
+/*
+ * 랜딩 하단 라이브 파이프라인 상태 바 (LanguageGateOverlay) — 활성 단계의 펄스 도트만 살아 움직인다.
+ * 단계 전환은 컴포넌트 타이머(2.4초)가 data-pipeline-active를 옮기고, 여기서는 도트 펄스만 맡는다.
+ */
+@keyframes landing-pipeline-dot-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(251 191 36 / 0.55);
+    opacity: 1;
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgb(251 191 36 / 0);
+    opacity: 0.7;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(251 191 36 / 0);
+    opacity: 1;
+  }
+}
+.landing-pipeline-dot--live {
+  animation: landing-pipeline-dot-pulse 1.6s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-pipeline-dot--live {
+    animation: none;
+    box-shadow: none;
+    opacity: 1;
+  }
+}
+
+/*
+ * 예측시장 입구 깜빡임 — 시장 관련 Flash가 뜬 동안 왼쪽 독 「예측시장」 · 상단 칩 · 모바일 「증시」 탭이
+ * 잠깐 깜빡인다(2026-12-22, 필성 지시 "시장관련된건 예측시장이 깜빡깜빡").
+ *
+ * opacity만 쓴다 — box-shadow · filter · blur는 애니메이션하지 않는다(렌더링 최적화 PR #1089~#1093의 결).
+ * 한 주기 0.8초 × 3번 = 2.4초, 초당 3회를 넘지 않는다(WCAG 2.3.1 / WHO 광과민 기준).
+ * 끝(100%)이 opacity 1이라 애니메이션이 끝나면 평소 모습 그대로 남는다.
+ */
+@keyframes pm-flash-pulse-keyframes {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+
+.pm-flash-pulse {
+  animation: pm-flash-pulse-keyframes 0.8s ease-in-out 3;
+}
+
+/*
+ * 모션 줄이기 · 저사양(ultra-lite)에서 깜빡임 대신 남기는 정지 점 — 호박색 점 하나.
+ * 부르는 쪽(usePredictionMarketFlashPulse)이 이 클래스를 붙이고, 예측시장을 열면 지운다.
+ * 입구 요소는 position: relative여야 한다(독 칸 · 상단 칩 · 모바일 탭 모두 relative).
+ */
+.pm-flash-pulse-static::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgb(var(--cv-amber));
+  pointer-events: none;
 }

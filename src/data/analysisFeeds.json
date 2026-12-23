@@ -5,6 +5,22 @@
     "org": "Stimson Center",
     "url": "https://www.38north.org/feed/",
     "scope": "kp",
-    "label": "38 North · 북한 분석(스팀슨센터)"
+    "label": "38 North"
+  },
+  {
+    "id": "beyond-parallel",
+    "name": "CSIS Beyond Parallel",
+    "org": "CSIS",
+    "url": "https://beyondparallel.csis.org/feed/",
+    "scope": "kp",
+    "label": "Beyond Parallel"
+  },
+  {
+    "id": "nkleadershipwatch",
+    "name": "North Korea Leadership Watch",
+    "org": "NK Leadership Watch",
+    "url": "https://www.nkleadershipwatch.org/feed/",
+    "scope": "kp",
+    "label": "NK Leadership Watch"
   }
 ]

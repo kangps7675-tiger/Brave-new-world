@@ -39,8 +39,8 @@ export function UsCarrierFixedToggle({
               ? "h-10 gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 text-meta text-slate-900 hover:bg-slate-50"
               : "gap-2.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 hover:bg-slate-50"
             : compact
-              ? "h-10 gap-1.5 rounded-xl border border-sky-300/25 bg-[#0a1830]/88 px-2.5 text-meta text-sky-50 backdrop-blur-md hover:border-sky-200/35"
-              : "gap-2.5 rounded-full border border-sky-300/25 bg-[#0a1830]/82 px-3.5 py-2 text-xs text-sky-50 backdrop-blur-md hover:border-sky-200/35"
+              ? "h-10 gap-1.5 rounded-xl border border-sky-300/25 bg-[#0a1830]/88 px-2.5 text-meta text-sky-50 hover:border-sky-200/35"
+              : "gap-2.5 rounded-full border border-sky-300/25 bg-[#0a1830]/88 px-3.5 py-2 text-xs text-sky-50 hover:border-sky-200/35"
         }`}
       >
         <input

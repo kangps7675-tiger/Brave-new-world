@@ -5,6 +5,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import { useDialog } from "@/hooks/useDialog";
 import { t } from "@/lib/uiStrings";
 import { zc } from "@/lib/uiStack";
+import { LineIcon, type LineIconName } from "@/components/ui/LineIcon";
 
 /** 언어 직후 목적(Job) — ViewerMode id와 맞추되 ask/browse는 별도 */
 export type PurposeJobId = "maritime" | "conflict" | "economy" | "ask" | "browse";
@@ -19,7 +20,7 @@ type PurposeJobOverlayProps = {
 
 const JOBS: Array<{
   id: Exclude<PurposeJobId, "browse">;
-  icon: string;
+  icon: LineIconName;
   titleKey: "purposeJobConflict" | "purposeJobEconomy" | "purposeJobAsk";
   hintKey:
     | "purposeJobConflictHint"
@@ -28,19 +29,19 @@ const JOBS: Array<{
 }> = [
   {
     id: "conflict",
-    icon: "⚔",
+    icon: "conflict",
     titleKey: "purposeJobConflict",
     hintKey: "purposeJobConflictHint",
   },
   {
     id: "economy",
-    icon: "📈",
+    icon: "trend",
     titleKey: "purposeJobEconomy",
     hintKey: "purposeJobEconomyHint",
   },
   {
     id: "ask",
-    icon: "💬",
+    icon: "chat",
     titleKey: "purposeJobAsk",
     hintKey: "purposeJobAskHint",
   },
@@ -66,7 +67,7 @@ export function PurposeJobOverlay({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/92 p-4 backdrop-blur-sm outline-none`}
+      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/92 p-4 outline-none`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="purpose-job-title"
@@ -102,8 +103,8 @@ export function PurposeJobOverlay({
           onClick={() => onSelect("maritime")}
           className="mt-5 flex w-full flex-col items-start gap-1 rounded-xl border border-amber-300/40 bg-amber-400/[0.08] px-3.5 py-3 text-left transition hover:border-amber-300/70 hover:bg-amber-400/15"
         >
-          <span className="text-lg" aria-hidden>
-            ⚓
+          <span className="text-amber-200" aria-hidden>
+            <LineIcon name="anchor" size={22} />
           </span>
           <span className="text-sm font-semibold text-slate-50">{t("purposeJobMaritime", lang)}</span>
           <span className="text-caption leading-snug text-slate-300">{t("purposeJobMaritimeHint", lang)}</span>
@@ -118,8 +119,8 @@ export function PurposeJobOverlay({
               onClick={() => onSelect(job.id)}
               className="flex flex-col items-start gap-1 rounded-xl border border-sky-300/15 bg-white/[0.03] px-3.5 py-3 text-left transition hover:border-sky-300/35 hover:bg-sky-400/10"
             >
-              <span className="text-lg" aria-hidden>
-                {job.icon}
+              <span className="text-sky-100" aria-hidden>
+                <LineIcon name={job.icon} size={22} />
               </span>
               <span className="text-sm font-semibold text-slate-50">
                 {t(job.titleKey, lang)}
@@ -138,6 +139,14 @@ export function PurposeJobOverlay({
         >
           {t("purposeJobBrowse", lang)}
         </button>
+
+        {/* 첫 진입 1줄 안내 — 라이트 모드(저사양) 입구를 알려 준다 */}
+        <p
+          className="mt-3 text-center text-caption leading-snug text-slate-500"
+          data-purpose-job-lite-hint
+        >
+          {t("purposeJobLiteHint", lang)}
+        </p>
       </div>
     </div>
   );

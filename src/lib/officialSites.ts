@@ -18,8 +18,17 @@ const SPECIAL: Array<[RegExp, string]> = [
   [/(?:^|\.)mil$/, "us"],
   [/(?:^|\.)(?:kremlin|government|mid|mil|duma|council)\.ru$/, "ru"],
   [/(?:^|\.)(?:bund|bundesregierung|bundestag|auswaertiges-amt)\.de$/, "de"],
+  [/(?:^|\.)(?:bmvg|bundeswehr)\.de$/, "de"],
+  [/(?:^|\.)(?:kaitseministeerium|mil)\.ee$/, "ee"],
+  [/(?:^|\.)defensie\.nl$/, "nl"],
+  [/(?:^|\.)forsvarsmakten\.se$/, "se"],
+  [/(?:^|\.)(?:defmin|puolustusvoimat)\.fi$/, "fi"],
+  [/(?:^|\.)kam\.lt$/, "lt"],
+  [/(?:^|\.)mapn\.ro$/, "ro"],
+  [/(?:^|\.)kcna\.kp$/, "kp"],
   [/(?:^|\.)(?:gc|canada)\.ca$/, "ca"],
   [/(?:^|\.)(?:elysee|diplomatie\.gouv)\.fr$/, "fr"],
+  [/(?:^|\.)assemblee-nationale\.fr$/, "fr"],
   [/(?:^|\.)(?:mofa|mod|kantei|mext)\.go\.jp$/, "jp"],
   [/(?:^|\.)(?:mod|parliament|royal)\.uk$/, "gb"],
   [/(?:^|\.)(?:mfa|mod|fmprc)\.gov\.cn$/, "cn"],
@@ -42,6 +51,10 @@ const ORGANIZATIONS: Array<[RegExp, string]> = [
   [/(?:^|\.)europa\.eu$/, "eu"],
   [/(?:^|\.)un\.org$/, "un"],
   [/(?:^|\.)iaea\.org$/, "iaea"],
+  [/(?:^|\.)wto\.org$/, "wto"],
+  [/(?:^|\.)oecd\.org$/, "oecd"],
+  [/(?:^|\.)bis\.org$/, "bis"],
+  [/(?:^|\.)opcw\.org$/, "opcw"],
 ];
 
 export type OfficialSite = { issuerId: string; kind: "government" | "military" | "organization" };

@@ -6,22 +6,25 @@
  *  - datalastic_usage(월 집계)·datalastic_zone_poll(구역별 마지막 폴링) 테이블이 있어야만 호출한다 (migration 0037).
  *    테이블이 없거나 D1 이 실패하면 예산을 셀 수 없으므로 호출하지 않는다.
  *  - 남은 월 예산이 MIN_REMAINING_CREDITS 미만이면 호출하지 않는다. 월 예산 중 EVENT_RESERVE_CREDITS 는 사건 스냅샷용으로 남긴다.
- *  - 구역마다 pollHours(hot 24~48h, 기본 DATALASTIC_POLL_HOURS=72), 틱당 MAX_ZONES_PER_TICK 구역, 오래 못 본 구역 우선.
+ *  - 핵심 해역(호르무즈·바브엘만데브·대만해협)은 DATALASTIC_CORE_POLL_HOURS(기본 3시간)마다 맨 먼저 부른다.
+ *    DATALASTIC_ZONE_SET=core 면 그 세 곳만 부른다(작은 요금제).
+ *  - 나머지 구역은 pollHours(hot 24~48h, 기본 DATALASTIC_POLL_HOURS=72), 틱당 MAX_ZONES_PER_TICK 구역, 오래 못 본 구역 우선.
  *  - 월 예산은 달의 경과 비율만큼만 쓴다(paceAllowance) — 월초 소진 방지.
  * 키가 없으면 아무것도 하지 않는다.
  */
 
 import {
   DATALASTIC_ZONES,
+  DEFAULT_CORE_POLL_HOURS,
   DEFAULT_MONTHLY_CREDITS,
   DEFAULT_POLL_HOURS,
-  MAX_ZONES_PER_TICK,
   paceAllowance,
   canSpend,
   categoryFromType,
   monthKey,
   parseInradius,
-  zonesDue,
+  parseZoneSet,
+  planZones,
   type DatalasticVessel,
 } from "../../../src/lib/datalasticAis";
 import { EVENT_RESERVE_CREDITS, aisTypeCodeFromDatalastic } from "../../../src/lib/strikeSnapshot";
@@ -67,6 +70,8 @@ export async function fetchDatalasticZones(
   const errors: string[] = [];
   const budget = readPositiveInt(env.DATALASTIC_MONTHLY_CREDITS, DEFAULT_MONTHLY_CREDITS);
   const pollHours = readPositiveInt(env.DATALASTIC_POLL_HOURS, DEFAULT_POLL_HOURS);
+  const corePollHours = readPositiveInt(env.DATALASTIC_CORE_POLL_HOURS, DEFAULT_CORE_POLL_HOURS);
+  const zoneSet = parseZoneSet(env.DATALASTIC_ZONE_SET);
   const now = new Date();
   const month = monthKey(now);
 
@@ -85,7 +90,7 @@ export async function fetchDatalasticZones(
     };
   }
 
-  const due = zonesDue(DATALASTIC_ZONES, lastPolled, now.getTime(), pollHours).slice(0, MAX_ZONES_PER_TICK);
+  const due = planZones(DATALASTIC_ZONES, lastPolled, now.getTime(), { pollHours, corePollHours, zoneSet });
   const rows = new Map<string, AisVesselRow>();
   let creditsSpent = 0;
 

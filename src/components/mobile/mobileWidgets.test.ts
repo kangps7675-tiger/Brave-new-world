@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { MobileTodayCards } from "@/components/mobile/MobileTodayCards";
+import { MobileAppTabBar } from "@/components/mobile/MobileAppTabBar";
+import { MobileEmailSignup } from "@/components/mobile/MobileEmailSignup";
+import { MobileMoreTab } from "@/components/mobile/MobileMoreTab";
+import { DEEP_REPORT_CATEGORIES } from "@/lib/deepReportCategories";
+import type { MobileFeedRow } from "@/lib/mobileFeed/feedModel";
+
+const row: MobileFeedRow = {
+  id: "a",
+  title: "호르무즈 통항 중단",
+  place: "호르무즈",
+  at: Date.now(),
+  lat: 26.6,
+  lng: 56.3,
+  verdict: "confirmed",
+  sourceCount: 2,
+  docCount: 1,
+  summary: "나포.",
+};
+
+describe("모바일 위젯 렌더 스모크", () => {
+  it("오늘 3장", () => {
+    const html = renderToString(
+      createElement(MobileTodayCards, {
+        rows: [row],
+        en: false,
+        onOpen: () => {},
+        watch: {},
+        onToggleWatch: () => {},
+        changes: [],
+        onAcknowledge: () => {},
+        onOpenMail: () => {},
+      }),
+    );
+    expect(html).toContain("오늘 핵심 3장");
+    // 확인 상태를 푸는 해설 힌트 — 카드가 들고 온 매체 수만 말한다
+    expect(html).toContain("왜 이 상태인가요?");
+    expect(html).toContain("서로 다른 매체 2곳이 같은 일을 따로 보도했어요.");
+    // 근거 상태 — 세 장을 상태별로 세고, 카드마다 매체·문서 수를 적는다
+    expect(html).toContain("data-mobile-today-evidence");
+    expect(html).toContain("확인됨 · 매체 2곳 · 정부 문서 1건");
+    expect(html).not.toContain("읽음");
+    expect(html).not.toContain("브리핑 확인");
+  });
+
+  it("오늘 3장 — 영어로도 같은 자리에 같은 설명이 붙는다", () => {
+    const html = renderToString(
+      createElement(MobileTodayCards, {
+        rows: [row],
+        en: true,
+        onOpen: () => {},
+        watch: {},
+        onToggleWatch: () => {},
+        changes: [],
+        onAcknowledge: () => {},
+        onOpenMail: () => {},
+      }),
+    );
+    expect(html).toContain("Why this status?");
+    expect(html).toContain("2 different outlets each reported it.");
+    expect(html).toContain("Confirmed · 2 outlets · 1 gov document");
+    expect(html).not.toContain("cards read today");
+  });
+
+  it("탭 배지", () => {
+    const html = renderToString(
+      createElement(MobileAppTabBar, { tab: "events", onTabChange: () => {}, en: false, eventsBadge: 2 }),
+    );
+    expect(html).toContain("data-mobile-events-badge");
+  });
+
+  it("메일 신청 칸", () => {
+    const html = renderToString(createElement(MobileEmailSignup, { en: false }));
+    expect(html).toContain("아침 브리핑 메일");
+    expect(html).toContain("data-mobile-email-submit");
+  });
+
+  it("메일 신청 칸 — 심층 보고서 신청은 접힌 채로 7개 분야를 모두 담는다", () => {
+    const html = renderToString(createElement(MobileEmailSignup, { en: false }));
+    expect(html).toContain("data-mobile-deep-report");
+    expect(html).toContain("심층 보고서 메일도 받기");
+    expect(html).toContain("받을 분야 (요일마다 하나)");
+    expect(html).toContain("심층 보고서도 함께 신청");
+    expect(html).toContain("data-mobile-deep-submit");
+    // 접힌 상태로 시작한다 — 아침 브리핑만 신청하는 사람의 화면을 가리지 않게
+    expect(html).not.toMatch(/<details[^>]*\sopen/);
+    for (const c of DEEP_REPORT_CATEGORIES) {
+      expect(html).toContain(`data-mobile-deep-category="${c.id}"`);
+      expect(html).toContain(c.ko);
+    }
+    expect(html).toContain("일곱 개 다 고르기 (매일 한 통)");
+  });
+
+  it("메일 신청 칸 — 영어 화면도 같은 7개 분야를 영어로 보여 준다", () => {
+    const html = renderToString(createElement(MobileEmailSignup, { en: true }));
+    expect(html).toContain("In-depth report emails too");
+    expect(html).toContain("Topics (one per weekday)");
+    expect(html).toContain("Request in-depth reports too");
+    expect(html).toContain("Select all seven (one a day)");
+    for (const c of DEEP_REPORT_CATEGORIES) {
+      expect(html).toContain(c.en.replace(/&/g, "&amp;"));
+    }
+    expect(html).toContain(">Mon<");
+    expect(html).toContain(">Sun<");
+  });
+
+  it("더보기 탭은 메일 신청과 심층 보고서 신청을 함께 보여 준다", () => {
+    const html = renderToString(
+      createElement(MobileMoreTab, {
+        en: false,
+        docs: [],
+        onOpenSub: () => {},
+        onLanguageToggle: () => {},
+        hasWarFlows: false,
+      }),
+    );
+    expect(html).toContain("data-mobile-email-signup");
+    expect(html).toContain("data-mobile-deep-report");
+    expect(html).toContain("최근 이틀 안에 새로 올라온 공식 문서나 성명이 없습니다.");
+  });
+});

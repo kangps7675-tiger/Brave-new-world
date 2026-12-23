@@ -1,0 +1,43 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/apiRouteLog", () => ({ logApiRoute: vi.fn() }));
+vi.mock("@/lib/apiRateLimit", () => ({
+  enforceIpRateLimit: () => null,
+  RATE_PRESETS: { usgsQuakes: {} },
+}));
+
+describe("USGS 천층 진동 프록시", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it("좌표가 없으면 400으로 거절한다", async () => {
+    const { GET } = await import("./route");
+    const response = await GET(new Request("http://localhost/api/usgs-quakes"));
+    expect(response.status).toBe(400);
+  });
+
+  it("결과가 없으면 204를 빈 배열로 본다", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const { GET } = await import("./route");
+    const response = await GET(
+      new Request("http://localhost/api/usgs-quakes?lat=34.73&lng=36.72&radiusKm=100&hours=24&at=1796558400000"),
+    );
+    const payload = (await response.json()) as { quakes: unknown[] };
+    expect(response.status).toBe(200);
+    expect(payload.quakes).toEqual([]);
+  });
+
+  it("상류가 실패하면 502와 빈 배열", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network unavailable")));
+    const { GET } = await import("./route");
+    const response = await GET(
+      new Request("http://localhost/api/usgs-quakes?lat=34.73&lng=36.72&radiusKm=100&hours=24&at=1796558400000"),
+    );
+    expect(response.status).toBe(502);
+    const payload = (await response.json()) as { quakes: unknown[] };
+    expect(payload.quakes).toEqual([]);
+  });
+});

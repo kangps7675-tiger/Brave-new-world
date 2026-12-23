@@ -45,6 +45,16 @@ export type UkmtoIncidentPoint = {
   firstSeenAt?: string | null;
   /** 우리가 마지막으로 확인한 시각 */
   ingestedAt?: string | null;
+  /**
+   * 원천 좌표가 육지(예: #248 알제리 사하라)여서 detail·place로 해상 좌표를 복원한 경우.
+   * 지도 핀은 복원한 lat·lng에 찍힌다(maritimeAlertCoords.ts).
+   */
+  coordRepaired?: boolean;
+  /** 복원 전 원천 좌표 — 카드에 작게 표시한다 */
+  rawLat?: number;
+  rawLng?: number;
+  /** 정말 복원할 수 없어 지도 핀만 숨긴다(목록·원문은 그대로) */
+  pinHidden?: boolean;
 };
 
 /** 사건 유형별 기준 강도(0~1) — 1이 가장 진한 검정, 0에 가까울수록 흰색 */
@@ -86,10 +96,14 @@ export function localizeUkmtoIncidentType(
 /** 흔한 해역·지명 표시용 — 없으면 원문 유지 */
 const UKMTO_PLACE_KO: Array<[RegExp, string]> = [
   [/\bGulf of Aden\b/gi, "아덴만"],
+  // Oman보다 먼저 — 뒤에 두면 "Gulf of Oman"이 "Gulf of 오만"이 된다
+  [/\bGulf of Oman\b/gi, "오만만"],
+  [/Gulf of\s+오만/g, "오만만"],
   [/\bRed Sea\b/gi, "홍해"],
   [/\bBab el[\s-]?Mandeb\b/gi, "바브엘만데브"],
   [/\bStrait of Hormuz\b/gi, "호르무즈 해협"],
   [/\bPersian Gulf\b/gi, "페르시아만"],
+  [/\bArabian Gulf\b/gi, "아라비아만"],
   [/\bArabian Sea\b/gi, "아라비아해"],
   [/\bIndian Ocean\b/gi, "인도양"],
   [/\bSomalia\b/gi, "소말리아"],
@@ -99,13 +113,36 @@ const UKMTO_PLACE_KO: Array<[RegExp, string]> = [
   [/\bOff\b/gi, "앞바다"],
 ];
 
+/** 방위가 앞에 붙은 해역 — 「Southern Red Sea」가 「Southern 홍해」처럼 반한글로 깨지지 않게 통째로 옮긴다 */
+const UKMTO_AREA_KO: Record<string, string> = {
+  "red sea": "홍해",
+  "gulf of aden": "아덴만",
+  "gulf of oman": "오만만",
+  "persian gulf": "페르시아만",
+  "arabian gulf": "아라비아만",
+  "arabian sea": "아라비아해",
+  "indian ocean": "인도양",
+};
+const UKMTO_DIR_KO: Record<string, string> = {
+  southern: "남부",
+  northern: "북부",
+  central: "중부",
+  eastern: "동부",
+  western: "서부",
+};
+const UKMTO_QUALIFIED_PLACE_RE =
+  /\b(Southern|Northern|Central|Eastern|Western)\s+(Red Sea|Gulf of Aden|Gulf of Oman|Persian Gulf|Arabian Gulf|Arabian Sea|Indian Ocean)\b/gi;
+
 export function localizeUkmtoPlaceText(
   text: string | null | undefined,
   lang: "ko" | "en",
 ): string {
   const raw = text?.trim() || "";
   if (!raw || lang === "en") return raw;
-  let out = raw;
+  let out = raw.replace(
+    UKMTO_QUALIFIED_PLACE_RE,
+    (_m, dir: string, area: string) => `${UKMTO_AREA_KO[area.toLowerCase()] ?? area} ${UKMTO_DIR_KO[dir.toLowerCase()] ?? dir}`,
+  );
   for (const [re, ko] of UKMTO_PLACE_KO) out = out.replace(re, ko);
   return out.replace(/\s{2,}/g, " ").trim();
 }
@@ -346,6 +383,9 @@ function buildUkmtoBriefingBase(
         when ? `UTC time of incident: ${when}.` : "Incident time not stated.",
         detail ||
           "Treat as an advisory signal from UKMTO reporting; verify against primary sources before operational use.",
+        ...(incident.coordRepaired
+          ? [`Source coordinates (${incident.rawLat}, ${incident.rawLng}) fell on land; the map pin is placed at the sea position read from this detail line.`]
+          : []),
         num ? `UKMTO incident № ${num}.` : "Incident number not assigned in this feed.",
       ],
       lat: incident.lat,
@@ -362,6 +402,9 @@ function buildUkmtoBriefingBase(
       when ? `사건 시각(UTC): ${when}.` : "사건 시각은 명시되지 않았습니다.",
       detail ||
         "UKMTO 보고 신호로 취급하고, 작전에 쓰기 전 1차 출처로 교차확인하세요.",
+      ...(incident.coordRepaired
+        ? [`원천 좌표(위도 ${incident.rawLat}, 경도 ${incident.rawLng})가 육지로 잘못 들어와, 상세 문구의 위치대로 해상 좌표를 보정해 지도에 찍었습니다.`]
+        : []),
       num ? `UKMTO 사건 번호 ${num}.` : "사건 번호는 이 피드에 없습니다.",
     ],
     lat: incident.lat,

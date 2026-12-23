@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 /**
  * 크로스브라우저 스모크 3종 (P0-3).
@@ -42,23 +42,6 @@ async function stubNoisyApis(page: Page) {
       }),
     });
   });
-
-  await page.route("**/api/hapi-conflict-casualties**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ ok: true, data: [], stubbed: true }),
-    });
-  });
-}
-
-/** Playwright CDP click/setChecked는 CI에서 "performing click action"에
- * 멈출 수 있다. DOM HTMLElement.click()은 마우스 프로토콜을 우회한다.
- */
-async function tapCheckbox(box: Locator) {
-  await box.evaluate((el: HTMLInputElement) => {
-    el.click();
-  });
 }
 
 /** 데이터 출처 양피지(입장 게이트) — 8개 책갈피 열람·확인 후 통과 */
@@ -86,7 +69,12 @@ async function completeSourcesGateIfVisible(page: Page) {
 }
 
 /** 입장 게이트·부트 스플래시 통과 — 레이어 패널 등 클릭 가능 상태까지 */
-async function enterGlobe(page: Page, domain: "conflict" | "economy" = "conflict") {
+async function enterGlobe(
+  page: Page,
+  domain: "conflict" | "economy" = "conflict",
+  /** landing: "off" — 첫 방문 랜딩 막 없이 바로 지구본으로(다른 화면에서 「지구본으로 나가기」로 돌아온 길) */
+  options: { landing?: "off" } = {},
+) {
   await stubNoisyApis(page);
 
   // 재방문·언어·도메인 확정 — lang/domain 게이트와 첫 방문 투어를 건너뜀
@@ -129,7 +117,7 @@ async function enterGlobe(page: Page, domain: "conflict" | "economy" = "conflict
     [domain],
   );
 
-  await page.goto("/");
+  await page.goto(options.landing === "off" ? "/?landing=0" : "/");
 
   // WebGL 미지원이면 P0-1 안내 화면이 뜬다.
   // Chromium/WebKit 스모크는 실패. Firefox는 CI·헤드리스에서 WebGL2가 없는
@@ -150,7 +138,11 @@ async function enterGlobe(page: Page, domain: "conflict" | "economy" = "conflict
   // 게이트가 뜨면 순서대로 닫는다 (localStorage 시드 실패·?entry=1 재생 시 대비)
   const langGate = page.locator("#lang-gate-title");
   if (await langGate.isVisible({ timeout: 8_000 }).catch(() => false)) {
-    await page.getByRole("button", { name: "한국어" }).click();
+    // 히어로 하단 바의 「한국어로 들어가기」와 스크롤 영역의 「한국어로 터미널 열기」가
+    // 둘 다 '한국어'를 품고 있어, 첫 화면 입장 버튼(또는 모바일의 「한국어」)만 콕 집는다
+    await page
+      .getByRole("button", { name: /한국어로 들어가기|^한국어$/ })
+      .click();
     await expect(langGate).toHaveCount(0, { timeout: 10_000 });
   }
 
@@ -213,8 +205,8 @@ async function waitForInteractiveChrome(page: Page) {
     }, { timeout: 45_000 })
     .toBe(0);
 
-  // Nullschool chrome — top Layers button is the panel toggle
-  await expect(page.locator("#layer-panel-toggle")).toBeVisible({ timeout: 20_000 });
+  // 지구본 위 레이어 칩 — 레이어 서랍 단추를 대신한다(2026-12-15)
+  await expect(page.locator("#external-layer-chips")).toBeVisible({ timeout: 20_000 });
 }
 
 
@@ -240,53 +232,14 @@ async function dismissBlockingParchmentOverlays(page: Page) {
   }
 }
 
-/**
- * 좌측 레이어 서랍 (LayerPanelHost).
- * GPS Jam·항모 등 고정 토글(h-4)과 구분 — 그쪽은 패널이 닫혀도 남는다.
- */
-function layerPanel(page: Page) {
-  // 서랍은 aside.intel-sidebar-left — 스크롤은 안쪽 .intel-drawer-scroll 로 옮겨 aside 에는 intel-scroll-y 가 없다
-  return page.locator("aside.intel-panel.intel-sidebar-left");
+/** 지구본 아래 레이어 칩 줄 — 레이어 서랍 단추를 대신한다(2026-12-15) */
+function layerChipStrip(page: Page) {
+  return page.locator("#external-layer-chips");
 }
 
-/** 레이어 패널 안의 보이는 체크박스만 */
-function visibleLayerCheckbox(page: Page) {
-  return layerPanel(page).locator('input[type="checkbox"]:visible:not([disabled])').first();
-}
-
-/**
- * 역사 모드 기본은 map 카테고리만·활성 레이어 0 → 아코디언이 접혀 체크가 안 보인다.
- * 접힌 카테고리를 한 번 펼친 뒤 체크박스를 기다린다.
- */
-async function openLayerPanelReady(page: Page) {
-  const toggle = page.locator("#layer-panel-toggle");
-  await expect(toggle).toBeVisible({ timeout: 20_000 });
-  await toggle.evaluate((el) => (el as HTMLButtonElement).click());
-  const panel = layerPanel(page);
-  await expect(panel).toBeVisible({ timeout: 20_000 });
-
-  const advancedDrawer = panel.locator('details[data-testid="layer-panel-advanced"]');
-  if (await advancedDrawer.count()) {
-    const isOpen = await advancedDrawer.evaluate((el) => (el as HTMLDetailsElement).open);
-    if (!isOpen) {
-      await advancedDrawer.locator("summary").first().evaluate((el) => (el as HTMLElement).click());
-    }
-    await expect(advancedDrawer).toHaveJSProperty("open", true);
-  }
-
-  const box = visibleLayerCheckbox(page);
-  if (await box.isVisible().catch(() => false)) return box;
-
-  await expect(async () => {
-    if (await box.isVisible()) return;
-    const collapsed = panel.locator('button[aria-expanded="false"]:visible').first();
-    if (await collapsed.isVisible()) {
-      await collapsed.evaluate((el) => (el as HTMLButtonElement).click(), undefined, { timeout: 2_000 });
-    }
-    // Do not assert against `collapsed`: after expansion it matches a different button.
-    await expect(box).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-  return box;
+/** 그중 한 칩 (전선·군용기·민항기·선박·구름) */
+function layerChip(page: Page, id: "frontline" | "milair" | "civair" | "vessels" | "clouds") {
+  return layerChipStrip(page).locator(`[data-layer-chip="${id}"]`);
 }
 
 test.describe("스모크", () => {
@@ -332,42 +285,155 @@ test.describe("스모크", () => {
     }
   });
 
-  test("② 레이어 토글 — 체크가 즉시 반영된다", async ({ page }) => {
+  test("② 레이어 칩 — 누르면 바로 켜지고 다시 누르면 꺼진다", async ({ page }) => {
     await enterGlobe(page);
     await waitForInteractiveChrome(page);
 
-    const box = await openLayerPanelReady(page);
+    const chip = layerChip(page, "vessels");
+    await expect(chip).toBeVisible({ timeout: 20_000 });
 
-    const before = await box.isChecked();
-    await tapCheckbox(box);
+    const before = await chip.getAttribute("aria-pressed");
+    await chip.evaluate((el) => (el as HTMLButtonElement).click());
 
     /**
-     * P1-1: leading-edge debounce(120ms)로 첫 토글은 즉시 반영된다.
-     * 예전에는 trailing 400ms라 여기서 400ms+를 기다려야 했다 —
-     * 도허티 임계와 같은 값이라 안전 마진이 0이었다.
+     * 칩의 켜짐 표시는 사용자가 방금 누른 값(draft)에서 바로 온다 — 지도(layerPrefs)만
+     * startTransition 에 남아 있다. 그래서 이 1초는 "기다려 주는" 시간이 아니라
+     * 클릭 이벤트가 도착했는지 보는 여유일 뿐이다. 웹킷 CI 에서 상태 갱신이 통째로
+     * 미뤄져 1초를 넘긴 적이 있다(2026-12-16, run 49687450847).
      */
-    await expect(box).toBeChecked({ checked: !before, timeout: 1_000 });
+    await expect(chip).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true", {
+      timeout: 1_000,
+    });
 
-    await tapCheckbox(box);
-    await expect(box).toBeChecked({ checked: before, timeout: 1_000 });
+    // 두 번째 누름은 화면에 보이는 값에서 뒤집혀야 한다 — 늦게 도착한 값에 덮여
+    // 같은 값을 한 번 더 보내면 꺼지지 않고 그대로 켜져 있게 된다
+    await chip.evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(chip).toHaveAttribute("aria-pressed", before ?? "false", { timeout: 1_000 });
 
     // 토글 후에도 지도가 살아 있어야 한다 (레이어 추가로 컨텍스트가 죽는 회귀 방지)
     await expect(mapCanvas(page)).toBeVisible();
   });
 
-  test("③ 레이어 패널 — 열고 닫힌다", async ({ page }) => {
+  test("③ 레이어 칩 — 검색 줄·왼쪽 독·오른쪽 도크와 겹치지 않는다", async ({ page }) => {
     await enterGlobe(page);
     await waitForInteractiveChrome(page);
 
-    await openLayerPanelReady(page);
-    const panel = layerPanel(page);
+    const strip = layerChipStrip(page);
+    await expect(strip).toBeVisible({ timeout: 20_000 });
+
+    const box = await strip.boundingBox();
+    expect(box, "칩 줄에 크기가 없다").not.toBeNull();
+    expect(box!.width).toBeGreaterThan(120);
+    // 칸 여섯과 「UI 숨김」이 25rem 안에서 두 줄로 접힌다(2026-12-19). 한 줄 폭은 오른쪽 도크 쪽으로 넘어가 겹친다.
+    expect(box!.height).toBeLessThan(112);
 
     /**
-     * 백드롭(inset-0) click은 CI에서 CDP "performing click action"에
-     * 멈춘다(지도 메인스레드/거대한 hit target). 패널 헤더 ✕는 작고
-     * dispatchEvent는 마우스 프로토콜을 거치지 않는다.
+     * 2026-12-15 사용자 지시 — "UI 깔끔하게 배치해야해".
+     * 칩 줄은 지구본 아래 가운데에 서고, 위 검색 줄·왼쪽 독·오른쪽 도크 어느 것과도
+     * 사각형이 겹치지 않아야 한다. 겹침은 눈으로만 보면 놓치므로 좌표로 잰다.
      */
-    await panel.getByRole("button", { name: "✕" }).dispatchEvent("click");
-    await expect(panel).toBeHidden({ timeout: 10_000 });
+    const overlaps = async (selector: string) => {
+      const other = page.locator(selector);
+      if (!(await other.count())) return false;
+      const b = await other.first().boundingBox();
+      if (!b) return false;
+      return !(
+        box!.x + box!.width <= b.x ||
+        b.x + b.width <= box!.x ||
+        box!.y + box!.height <= b.y ||
+        b.y + b.height <= box!.y
+      );
+    };
+
+    expect(await overlaps("#app-hover-nav"), "검색 줄과 겹친다").toBe(false);
+    expect(await overlaps("[data-left-icon-dock]"), "왼쪽 독과 겹친다").toBe(false);
+    expect(await overlaps("[data-right-dock]"), "오른쪽 도크와 겹친다").toBe(false);
+
+    // 화면 밖으로 나가지 않는다
+    const viewport = page.viewportSize()!;
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width + 1);
+
+    // 상시 면책 한 줄은 칩 줄 바로 아래 같은 기둥에 서고, 도크·화면 아래 끝과 겹치지 않는다(2026-12-19)
+    const disclaimer = page.locator("[data-legal-disclaimer]");
+    await expect(disclaimer).toBeVisible();
+    const d = (await disclaimer.boundingBox())!;
+    expect(d.y, "면책 줄이 칩 줄보다 위에 있다").toBeGreaterThanOrEqual(box!.y + box!.height);
+    expect(d.y + d.height).toBeLessThanOrEqual(viewport.height + 1);
+    const rightDock = await page.locator("[data-right-dock]").first().boundingBox();
+    if (rightDock) {
+      const hit = !(
+        d.x + d.width <= rightDock.x ||
+        rightDock.x + rightDock.width <= d.x ||
+        d.y + d.height <= rightDock.y ||
+        rightDock.y + rightDock.height <= d.y
+      );
+      expect(hit, "면책 줄이 오른쪽 도크와 겹친다").toBe(false);
+    }
+  });
+
+  /**
+   * ④ 오른쪽 한 줄 — 속보 수신함은 도크 위에 겹쳐 서서 도크를 덮고, 도크는 제자리다.
+   *
+   * 예전에는 수신함이 열리면 도크가 왼쪽(지구본 쪽)으로 밀리거나(#675) 수신함 아래로 내려갔다(#681).
+   * 여기서는 **수신함을 열고 닫아도 도크 상자(x·y)가 그대로인지**와 **열려 있을 때 수신함이 도크를 덮는지**를 본다.
+   */
+  test("④ 오른쪽 한 줄 — 수신함이 도크를 덮고, 닫으면 제자리 도크가 보인다", async ({ page }) => {
+    /**
+     * 랜딩 막 없이 들어온다(`?landing=0`) — /leadership·/korea에서 「지구본으로 나가기」로 돌아온 길과 같다.
+     * 속보 수신함은 부팅 로딩 화면이 걷히기 전에는 서지 않으므로(lib/deskInboxVisibility), 막이 덮인
+     * 첫 방문 대신 이 길로 들어와야 수신함을 볼 수 있다.
+     */
+    await enterGlobe(page, "conflict", { landing: "off" });
+    await waitForInteractiveChrome(page);
+
+    const desk = page.locator("[data-live-flash-desk]");
+    const dock = page.locator("[data-right-dock]");
+    // 헤드리스 CI는 지구본 첫 프레임이 늦어 로딩이 45초 상한에서 풀린다 — 그때까지 기다린다
+    await expect(desk).toBeVisible({ timeout: 90_000 });
+    await expect(dock).toBeVisible({ timeout: 30_000 });
+
+    const viewport = page.viewportSize();
+    expect(viewport, "뷰포트 크기를 읽지 못했다").not.toBeNull();
+    const dockBox = async () => {
+      const box = await dock.boundingBox();
+      expect(box, "도크 상자가 없다").not.toBeNull();
+      return box!;
+    };
+    /** 도크 이름표 줄 한가운데 점에 실제로 맨 위에 그려진 것이 수신함인가 */
+    const deskOnTopOfDock = async () => {
+      const box = await dockBox();
+      return page.evaluate(
+        ({ x, y }) => {
+          const el = document.elementFromPoint(x, y);
+          return el?.closest("[data-live-flash-desk]") != null;
+        },
+        { x: box.x + box.width / 2, y: box.y + 12 },
+      );
+    };
+
+    // 수신함이 열린 채로 시작한다 — 도크 위에 겹쳐 서서 도크를 덮는다
+    await expect(desk).toHaveAttribute("data-desk-stacked", "1");
+    const openBox = await dockBox();
+    // 오른쪽 끝 여백(12px)만 남는다. 스크롤바가 있어도 통과하도록 24px까지는 봐준다
+    expect(viewport!.width - (openBox.x + openBox.width)).toBeLessThanOrEqual(24);
+    expect(await deskOnTopOfDock(), "수신함이 도크를 덮지 않았다").toBe(true);
+
+    // ① 닫기 — 도크는 그 자리 그대로 드러난다
+    await desk.getByRole("button", { name: /속보 데스크 닫기|Close the desk/i }).dispatchEvent("click");
+    await expect(desk).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator("[data-desk-inbox-toggle]")).toBeVisible({ timeout: 10_000 });
+    const closedBox = await dockBox();
+    expect(Math.abs(closedBox.x + closedBox.width - (openBox.x + openBox.width)), "수신함을 닫을 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
+    expect(Math.abs(closedBox.y - openBox.y), "수신함을 닫을 때 도크가 위아래로 움직였다").toBeLessThanOrEqual(1);
+
+    // ② 다시 열기 — 수신함이 다시 도크를 덮고, 도크는 움직이지 않는다
+    await page.locator("[data-desk-inbox-toggle]").dispatchEvent("click");
+    await expect(desk).toBeVisible({ timeout: 10_000 });
+    await expect(desk).toHaveAttribute("data-desk-stacked", "1");
+    const reopenedBox = await dockBox();
+    expect(Math.abs(reopenedBox.x + reopenedBox.width - (openBox.x + openBox.width)), "수신함을 다시 열 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
+    expect(Math.abs(reopenedBox.y - openBox.y), "수신함을 다시 열 때 도크가 위아래로 움직였다").toBeLessThanOrEqual(1);
+    expect(await deskOnTopOfDock(), "다시 연 수신함이 도크를 덮지 않았다").toBe(true);
   });
 });

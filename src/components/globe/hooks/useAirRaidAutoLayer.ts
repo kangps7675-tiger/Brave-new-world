@@ -21,6 +21,11 @@ import {
   isFreshIranAirRaidAttack,
   isIranAirRaidActive,
 } from "@/lib/airRaidAuto";
+import {
+  EMPTY_AUTO_ALERT_BASELINE,
+  resolveAutoAlertKeys,
+  type AutoAlertBaseline,
+} from "@/lib/autoAlertBaseline";
 
 type UseAirRaidAutoLayerOptions = {
   /** 자동 점화 정지 (지경학·게이트·모드픽커·등불) */
@@ -64,7 +69,7 @@ export function useAirRaidAutoLayer({
   clearAirRaidFocus,
 }: UseAirRaidAutoLayerOptions) {
   const [airRaidOffer, setAirRaidOffer] = useState<AirRaidOffer | null>(null);
-  const seenAirRaidKeysRef = useRef<Set<string> | null>(null);
+  const baselineRef = useRef<AutoAlertBaseline>(EMPTY_AUTO_ALERT_BASELINE);
   const airRaidAutoBusyRef = useRef(false);
   const airRaidAutoSeqRef = useRef(0);
   const airRaidAutoEnabledRef = useRef({ tzeva: false, newfeeds: false });
@@ -231,18 +236,18 @@ export function useAirRaidAutoLayer({
       });
     }
 
-    if (seenAirRaidKeysRef.current === null) {
-      seenAirRaidKeysRef.current = new Set(keys);
-      return;
-    }
+    /**
+     * 첫 스냅샷은 기준선만. 피드가 비어 있다가 처음 채워진 경우(0건→N건)도 기준선이다.
+     * 공습경보는 안전 정보라 '방금 토글했다'는 이유로 조용히 넘기지는 않는다
+     * (quiet: false) — 전보 훈련 양피지와 달리 늦게라도 띄우는 편이 맞다.
+     */
+    const resolved = resolveAutoAlertKeys(baselineRef.current, keys, { quiet: false });
+    baselineRef.current = { seen: resolved.seen, count: resolved.count };
+    if (resolved.seeded || resolved.fresh.length === 0) return;
+    if (airRaidAutoBusyRef.current || airRaidBriefing || briefingBlocked) return;
 
-    const seen = seenAirRaidKeysRef.current;
-    const fresh = candidates.find((c) => !seen.has(c.key));
-    for (const k of keys) seen.add(k);
-    if (!fresh || airRaidAutoBusyRef.current || airRaidBriefing || briefingBlocked) {
-      return;
-    }
-
+    const fresh = candidates.find((c) => resolved.fresh.includes(c.key));
+    if (!fresh) return;
     engageAirRaidAlert(fresh);
   }, [
     airRaidBriefing,

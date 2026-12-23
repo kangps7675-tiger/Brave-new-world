@@ -7,13 +7,10 @@ import {
   type SceneMissionId,
 } from "@/lib/sceneMissions";
 import { t } from "@/lib/uiStrings";
-import type { HotTheaterFocus } from "@/lib/hotTheaterLayers";
 import { zc } from "@/lib/uiStack";
 
 type SceneMissionPickerProps = {
   lang: LabelLanguage;
-  /** 오늘의 전선 카드에 표시할 핫존 라벨 (없으면 기본 힌트) */
-  hotFocus: HotTheaterFocus | null;
   onSelect: (id: SceneMissionId) => void;
   onDismiss: () => void;
 };
@@ -23,7 +20,6 @@ type SceneMissionPickerProps = {
  */
 export function SceneMissionPicker({
   lang,
-  hotFocus,
   onSelect,
   onDismiss,
 }: SceneMissionPickerProps) {
@@ -38,7 +34,7 @@ export function SceneMissionPicker({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`pointer-events-auto fixed inset-0 ${zc("gate")} flex items-end justify-center bg-[#02040a]/55 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none backdrop-blur-[2px] sm:items-center`}
+      className={`pointer-events-auto fixed inset-0 ${zc("gate")} flex items-end justify-center bg-[#02040a]/55 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:items-center`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="scene-mission-title"
@@ -61,10 +57,7 @@ export function SceneMissionPicker({
         <div className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
           {SCENE_MISSION_CARDS.map((card) => {
             const title = en ? card.titleEn : card.titleKo;
-            let hint = en ? card.hintEn : card.hintKo;
-            if (card.id === "frontline" && hotFocus) {
-              hint = en ? hotFocus.labelEn : hotFocus.labelKo;
-            }
+            const hint = en ? card.hintEn : card.hintKo;
             return (
               <button
                 key={card.id}
@@ -103,7 +96,7 @@ export function ReturnToGlobeChip({ lang, onClick }: ReturnToGlobeChipProps) {
       <button
         type="button"
         onClick={onClick}
-        className="rounded-full border border-sky-300/40 bg-[#0a1428]/92 px-4 py-2 text-caption font-semibold tracking-wide text-sky-50 shadow-lg backdrop-blur-md hover:border-sky-200/60 hover:bg-sky-500/20"
+        className="rounded-full border border-sky-300/40 bg-[#0a1428]/92 px-4 py-2 text-caption font-semibold tracking-wide text-sky-50 shadow-lg hover:border-sky-200/60 hover:bg-sky-500/20"
       >
         {t("returnToGlobe", lang)}
       </button>

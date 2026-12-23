@@ -23,7 +23,6 @@ export type UseDisputeZoneLayersOptions = {
   data: AppData;
   isEconomyViewer: boolean;
   isConflictViewer: boolean;
-  isHistoryViewer: boolean;
   globeReady: boolean;
   showWarZones: boolean;
   showDiplomaticTension: boolean;
@@ -57,7 +56,6 @@ export function useDisputeZoneLayers(opts: UseDisputeZoneLayersOptions) {
   const {
     data,
     isEconomyViewer,
-    isHistoryViewer,
     globeReady,
     showWarZones,
     showDiplomaticTension,
@@ -82,8 +80,6 @@ export function useDisputeZoneLayers(opts: UseDisputeZoneLayersOptions) {
   } = opts;
 
   const countryPolygonData = useMemo<PolygonLayerFeature[]>(() => {
-    // 역사 모드 — 현대 국가 면(호버·픽용) 전부 제외. Cliopatria/Korea polity만 사용.
-    if (isHistoryViewer) return [];
     const withGeometry = (data.countries ?? []).filter((country) => Boolean(country.geometry));
     if (isVectorBaseMap) {
       return withGeometry.map((country) => ({ ...country, polygonLayer: "country" as const }));
@@ -108,7 +104,6 @@ export function useDisputeZoneLayers(opts: UseDisputeZoneLayersOptions) {
   }, [
     data.countries,
     globeLod.tier,
-    isHistoryViewer,
     isVectorBaseMap,
     layerViewState,
     viewportCountries,
@@ -277,14 +272,14 @@ export function useDisputeZoneLayers(opts: UseDisputeZoneLayersOptions) {
     return disputeByZonePath.get(match[1]);
   }, [disputeByZonePath]);
 
-  function conflictZoneFromPath(path: TransportPath): ConflictZoneFeature | undefined {
+  const conflictZoneFromPath = useCallback((path: TransportPath): ConflictZoneFeature | undefined => {
     const hatchMatch = path.id.match(/^conflict-hatch-(?:combat|gray|high|medium|low)-(.+)-\d+$/);
     if (hatchMatch) return conflictZoneByPath.get(hatchMatch[1]);
     if (path.kind !== "dispute-zone") return undefined;
     const frameMatch = path.id.match(/^dispute-zone-(.+)-\d+$/);
     if (!frameMatch) return undefined;
     return conflictZoneByPath.get(frameMatch[1]);
-  }
+  }, [conflictZoneByPath]);
 
   /** 뷰포트에 잡힌 분쟁 구역 수(고유 id) — MultiPolygon 외곽 path 개수와 구분 */
   const disputeZoneOutlineCount = useMemo(() => {

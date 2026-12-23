@@ -46,7 +46,9 @@ import {
 } from "@/lib/licensing/telegramOsintPolicy";
 import {
   FREESOUND_ATTRIBUTIONS,
+  FREESOUND_CC0_LINK_REQUESTS,
   formatFreesoundCredit,
+  formatFreesoundLinkRequestCredit,
 } from "@/lib/audioAttribution";
 import { FONT_ATTRIBUTIONS } from "@/lib/fontAttribution";
 import {
@@ -104,7 +106,7 @@ export function MethodologySourcesPanel({
       <button
         type="button"
         aria-label={isEn ? "Close sources panel" : "데이터 출처 패널 닫기"}
-        className="absolute inset-0 z-[500] bg-[#0a1528]/50 backdrop-blur-[1px]"
+        className="absolute inset-0 z-[500] bg-[#0a1528]/50"
         onClick={onClose}
       />
       <aside
@@ -123,6 +125,14 @@ export function MethodologySourcesPanel({
                 ? `${catalogStats.shipped} shipped · ${catalogStats.planned} planned · ${catalogStats.blocked} blocked · ${PRIMARY_LIVE_SOURCES.length} live feeds`
                 : `운영 ${catalogStats.shipped} · 계획 ${catalogStats.planned} · 차단 ${catalogStats.blocked} · 실시간 ${PRIMARY_LIVE_SOURCES.length}`}
             </p>
+            <a
+              href={isEn ? "/sources?lang=en" : "/sources"}
+              className="mt-1.5 inline-block text-caption text-sky-100/75 underline underline-offset-2 hover:text-sky-50"
+              data-nav-exit="sources"
+              data-nav-exit-from="sources-panel"
+            >
+              {isEn ? "Refresh intervals and limits by feed" : "원천별 갱신 주기와 한계 보기"}
+            </a>
           </div>
           <button
             type="button"
@@ -168,7 +178,7 @@ export function MethodologySourcesPanel({
                 ).
               </li>
               <li>
-                {isEn ? "Corridor ranks" : "코리도 점수"} — PortWatch {corridorPipeline.portwatchHits} · Eurostat{" "}
+                {isEn ? "Corridor ranks" : "코리도 점수"} — {isEn ? "IMF PortWatch" : "국제통화기금(IMF) 항만 물동량"} {corridorPipeline.portwatchHits} · Eurostat{" "}
                 {corridorPipeline.railFreightHits} · Comtrade {corridorPipeline.comtradeHits} · LSBCI{" "}
                 {corridorPipeline.lsbciHits}
               </li>
@@ -185,7 +195,7 @@ export function MethodologySourcesPanel({
                   onClick={onOpenParchment}
                   className="rounded-lg border border-amber-300/35 bg-amber-500/10 px-3 py-2 text-caption font-medium text-amber-50 transition hover:border-amber-200/50 hover:bg-amber-500/15"
                 >
-                  {isEn ? "8 bookmark parchment guide →" : "8개 책갈피 양피지 →"}
+                  {isEn ? "Source guide →" : "출처 가이드 →"}
                 </button>
               ) : null}
               {onOpenTrust ? (
@@ -194,7 +204,7 @@ export function MethodologySourcesPanel({
                   onClick={onOpenTrust}
                   className="rounded-lg border border-sky-300/25 bg-sky-500/10 px-3 py-2 text-caption font-medium text-sky-50 transition hover:border-sky-200/40 hover:bg-sky-500/15"
                 >
-                  {isEn ? "News trust grades →" : "뉴스 신뢰도 등급 →"}
+                  {isEn ? "Data trust →" : "데이터 신뢰도 →"}
                 </button>
               ) : null}
             </div>
@@ -234,8 +244,8 @@ export function MethodologySourcesPanel({
             </h3>
             <p className="mt-1.5 text-caption leading-5 text-sky-100/80">
               {isEn
-                ? `Built ${corridorPipeline.generatedAt.slice(0, 10)} — PortWatch ${corridorPipeline.portwatchHits}, Eurostat rail ${corridorPipeline.railFreightHits}, Comtrade ${corridorPipeline.comtradeHits}, UNCTAD ${corridorPipeline.unctadHits}, LSBCI ${corridorPipeline.lsbciHits}. Click a corridor for indicator n/m coverage.`
-                : `빌드 ${corridorPipeline.generatedAt.slice(0, 10)} — PortWatch ${corridorPipeline.portwatchHits}건, Eurostat 철도 ${corridorPipeline.railFreightHits}건, Comtrade ${corridorPipeline.comtradeHits}건, UNCTAD ${corridorPipeline.unctadHits}건, LSBCI ${corridorPipeline.lsbciHits}건. 회랑 클릭 시 지표 n/m을 표시합니다.`}
+                ? `Built ${corridorPipeline.generatedAt.slice(0, 10)} — IMF PortWatch ${corridorPipeline.portwatchHits}, Eurostat rail ${corridorPipeline.railFreightHits}, Comtrade ${corridorPipeline.comtradeHits}, UNCTAD ${corridorPipeline.unctadHits}, LSBCI ${corridorPipeline.lsbciHits}. Click a corridor for indicator n/m coverage.`
+                : `빌드 ${corridorPipeline.generatedAt.slice(0, 10)} — 국제통화기금(IMF) 항만 물동량 ${corridorPipeline.portwatchHits}건, Eurostat 철도 ${corridorPipeline.railFreightHits}건, Comtrade ${corridorPipeline.comtradeHits}건, UNCTAD ${corridorPipeline.unctadHits}건, LSBCI ${corridorPipeline.lsbciHits}건. 회랑 클릭 시 지표 n/m을 표시합니다.`}
             </p>
           </section>
 
@@ -267,10 +277,35 @@ export function MethodologySourcesPanel({
             </h3>
             <p className="mt-2 text-caption leading-5 text-sky-100/80">
               {isEn
-                ? "Only CC-BY / CC-BY-NC samples are listed. CC0 (public domain dedication) assets are omitted — no attribution obligation."
-                : "CC-BY · CC-BY-NC 만 수록합니다. CC0(저작권 포기) 음원은 명시 의무가 없어 제외했습니다."}
+                ? "CC-BY / CC-BY-NC samples are listed — attribution required. CC0 needs no credit, but samples whose uploader asks for a page link are listed first."
+                : "CC-BY · CC-BY-NC 음원은 저작물 명시가 필요해 수록합니다. CC0는 명시 의무가 없지만, 업로더가 페이지 링크 표기를 요청한 음원은 함께 적습니다."}
             </p>
             <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto text-meta leading-5 text-sky-100/75">
+              {FREESOUND_CC0_LINK_REQUESTS.map((credit) => (
+                <li key={credit.url}>
+                  <a
+                    href={credit.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline decoration-sky-400/40 underline-offset-2 hover:text-sky-50"
+                  >
+                    {formatFreesoundLinkRequestCredit(credit)}
+                  </a>
+                  <span className="mt-0.5 block text-micro leading-4 text-sky-100/55">
+                    {isEn
+                      ? `Link included at the uploader's request · ${credit.usageEn}`
+                      : `업로더 요청으로 페이지 링크 표기 · ${credit.usageKo}`}{" · "}
+                    <a
+                      href={credit.licenseUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline decoration-sky-400/40 underline-offset-2 hover:text-sky-50"
+                    >
+                      CC0 1.0
+                    </a>
+                  </span>
+                </li>
+              ))}
               {FREESOUND_ATTRIBUTIONS.map((credit) => (
                 <li key={credit.freesoundId}>
                   <a
@@ -350,12 +385,12 @@ export function MethodologySourcesPanel({
             <p className="mt-2 text-caption leading-5 text-sky-100/80">
               {isEn
                 ? "Observation-based estimate at maritime chokepoints. Grade and siren require A-grade (UKMTO) only. B-grade vessel transit comes from IMF PortWatch (live). Oil volatility (C) is not connected yet."
-                : "해상 초크포인트 관측 기반 추정. 등급·사이렌은 A급(UKMTO)만으로 확정합니다. B급 통과량은 IMF PortWatch 실측입니다. 유가 변동성(C)은 아직 미연결입니다."}
+                : "해상 초크포인트 관측 기반 추정. 등급·사이렌은 A급(UKMTO)만으로 확정합니다. B급 통과량은 국제통화기금(IMF) 항만 물동량 실측입니다. 유가 변동성(C)은 아직 미연결입니다."}
             </p>
             <p className="mt-2 text-meta leading-5 text-sky-100/65">
               {isEn
                 ? "Chokepoint transits: IMF PortWatch (IMF/Oxford) · UKMTO(A·live) · oil volatility(C) pending"
-                : "Chokepoint transits: IMF PortWatch (IMF/Oxford) · UKMTO(A·실측) · 유가변동성(C) 미연결"}
+                : "Chokepoint transits: 국제통화기금(IMF) 항만 물동량 (IMF/Oxford) · UKMTO(A·실측) · 유가변동성(C) 미연결"}
             </p>
           </section>
           <section className="rounded-xl border border-violet-800/40 bg-violet-950/20 p-3">
@@ -417,7 +452,7 @@ export function MethodologySourcesPanel({
           <section className="rounded-xl border border-emerald-800/40 bg-emerald-950/20 p-3">
             <h3 className="text-sm font-medium text-emerald-100">주요 출처</h3>
             <p className="mt-1.5 text-meta leading-5 text-sky-100/65">
-              실시간 관측 레이어의 1차 출처입니다. 지도·패널에 NASA FIRMS · ADS-B ·
+              실시간 관측 레이어의 1차 출처입니다. 지도·패널에 미 항공우주국(NASA) 위성 열점 · 항공기 실시간 항적(ADS-B) ·
               MarineTraffic · Liveuamap을 명시합니다.
             </p>
             <ul className="mt-3 space-y-3">
@@ -712,7 +747,7 @@ export function MethodologySourcesPanel({
             <p className="mt-2 text-caption leading-5 text-sky-100/75">
               {isEn
                 ? "Stroke style encodes how we know — not how important it is. Without this legend, dashed rings look like another color."
-                : "선 스타일은 ‘얼마나 중요한가’가 아니라 ‘어떻게 아는가’입니다. 범례 없이는 파선이 그냥 다른 색으로 보입니다."}
+                : "선 모양은 근거의 종류를 나타냅니다. 어떻게 아는지가 선으로 드러나고, 범례 없이는 파선이 그냥 다른 색으로 보입니다."}
             </p>
             <ul className="mt-2.5 space-y-2">
               {EVIDENCE_TIER_LEGEND.map((entry) => (
@@ -842,7 +877,7 @@ export function ParchmentLinkButton({ onClick }: { onClick: () => void }) {
         type="button"
         aria-label={en ? "Open source parchment guide" : "데이터 출처 양피지 열기"}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/20 bg-[#3d2a10]/55 px-2.5 text-meta font-medium text-amber-50/90 shadow-lg backdrop-blur-md transition hover:border-amber-200/35 hover:bg-[#4a3518]/65"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/20 bg-[#3d2a10]/88 px-2.5 text-meta font-medium text-amber-50/90 shadow-lg transition hover:border-amber-200/35 hover:bg-[#4a3518]/95"
       >
         {en ? "Guide" : "양피지"}
       </button>
@@ -858,7 +893,7 @@ export function SourcesLinkButton({ onClick }: { onClick: () => void }) {
         type="button"
         aria-label={t("hoverSourcesAria")}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/55 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-200/30 hover:bg-[#254875]/65"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/88 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
       >
         자료출처
       </button>

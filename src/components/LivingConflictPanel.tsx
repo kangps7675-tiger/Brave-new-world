@@ -133,7 +133,7 @@ export function LivingConflictPanel({
   return (
     <aside
       id="living-conflict-panel"
-      className="pointer-events-auto absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-3 z-[600] flex max-h-[min(58vh,480px)] w-[min(94vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/25 bg-[#100e0a]/94 shadow-2xl backdrop-blur-xl"
+      className="pointer-events-auto absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-3 z-[600] flex max-h-[min(58vh,480px)] w-[min(94vw,360px)] flex-col overflow-hidden rounded-2xl border border-amber-300/25 bg-[#100e0a]/94 shadow-2xl"
       role="complementary"
       aria-label={title}
     >
@@ -325,7 +325,7 @@ export function LivingTaiwanFollowChip({
     <button
       type="button"
       onClick={onOpen}
-      className="pointer-events-auto flex w-full items-start gap-2 overflow-hidden rounded-2xl border border-amber-400/30 bg-[#120e08]/90 px-3 py-2 text-left shadow-lg backdrop-blur-md transition hover:border-amber-300/50"
+      className="pointer-events-auto flex w-full items-start gap-2 overflow-hidden rounded-2xl border border-amber-400/30 bg-[#120e08]/90 px-3 py-2 text-left shadow-lg transition hover:border-amber-300/50"
     >
       <span className="mt-0.5 shrink-0 rounded-md border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-micro font-semibold uppercase tracking-[0.14em] text-amber-200/90">
         {following ? (ko ? "팔로우 중" : "Following") : ko ? "팔로우" : "Follow"}

@@ -107,3 +107,35 @@ export function runBreakingFlashGoToLocation({
     }
   }
 }
+
+/**
+ * 국책·전략 투자 양피지의 「대표 거점 이동」 — 속보 본문과 상관없이 지정한 실존 거점 좌표로 바로 날아간다.
+ * 「위치로 가기」와 같은 관측 진입 카메라를 쓰되 좌표는 호출부가 넘긴 값을 그대로 쓴다.
+ */
+export function runBreakingFlashGoToPoint(
+  { breakingFlash, labelLanguage, incidentEntryAltitude, dismissBreakingFlash, switchToObserveAndFly }: BreakingFlashNavigateDeps,
+  lat: number,
+  lng: number,
+): void {
+  if (!breakingFlash || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const headline =
+    breakingFlash.title
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .pop() || breakingFlash.title;
+  switchToObserveAndFly(lat, lng, {
+    altitude: incidentEntryAltitude,
+    durationMs: LOCATION_LOOK_DOWN.durationMs,
+    camera: resolveCinematicCamera({
+      pitch: LOCATION_LOOK_DOWN.pitch,
+      bearing: LOCATION_LOOK_DOWN.bearing,
+      lookAt: LOCATION_LOOK_DOWN.lookAt,
+    }),
+    descend: true,
+    subtitle: labelLanguage === "en" ? "Reference site" : "대표 거점",
+    title: headline,
+    kicker: labelLanguage === "en" ? "Strategic capex" : "국책 투자",
+  });
+  dismissBreakingFlash();
+}

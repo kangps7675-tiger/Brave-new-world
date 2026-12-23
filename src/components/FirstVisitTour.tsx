@@ -11,6 +11,7 @@ import {
   tourStepCopy,
   type FirstVisitTourStepId,
 } from "@/lib/firstVisitTour";
+import { requestTopMenuClose, requestTopMenuOpen } from "@/lib/topMenu";
 
 type FirstVisitTourProps = {
   active: boolean;
@@ -42,7 +43,6 @@ export function FirstVisitTour({
   const [resolvedSelector, setResolvedSelector] = useState("#map-globe-section");
   const steps = useMemo(() => {
     const hideBrief =
-      viewerMode === "history" ||
       viewerMode === "live";
     return hideBrief
       ? FIRST_VISIT_TOUR_STEPS.filter((s) => s.id !== "brief")
@@ -66,6 +66,7 @@ export function FirstVisitTour({
     markChromeCoachDone();
     onCloseIntelRef.current();
     onCloseLayersRef.current?.();
+    requestTopMenuClose();
     onClose();
   }, [onClose]);
 
@@ -87,6 +88,10 @@ export function FirstVisitTour({
 
     if (step.openLayers) onOpenLayersRef.current?.();
     else if (!step.openIntel) onCloseLayersRef.current?.();
+
+    // 메뉴 단계에서는 드롭다운을 직접 펼쳐 보여 준다 (호버 서랍을 없앤 뒤)
+    if (step.openMenu) requestTopMenuOpen();
+    else requestTopMenuClose();
 
     let cancelled = false;
     let tries = 0;

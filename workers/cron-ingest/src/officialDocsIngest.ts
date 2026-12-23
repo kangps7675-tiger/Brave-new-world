@@ -12,24 +12,37 @@
  */
 
 import type { IngestEnv } from "./env";
-import { candidatesOfBody, rowsFromOfficialFeed, officialFeedSources, type OfficialDocFeedWriteRow } from "../../../src/lib/officialDocs/ingestRows";
+import { candidatesOfBody, congressBillSource, rowsFromOfficialFeed, officialFeedSources, type OfficialDocFeedWriteRow } from "../../../src/lib/officialDocs/ingestRows";
+import { congressApiRequestUrl } from "../../../src/lib/officialDocs/congressBills";
 import { japanMofaDetailDate } from "../../../src/lib/officialDocs/listPages";
 import { translateDoc, type Translator } from "../../../src/lib/officialDocs/translate";
 import { translateWithProviders } from "../../../src/lib/translateProviders";
+import { fixKoreanTranslation } from "../../../src/lib/news/translationKoPostEdit";
 import { rareTagsOf } from "../../../src/lib/news/eventScenarios";
+import { normalizeKoMilitaryTerms, normalizeSourceMilitaryTerms } from "../../../src/lib/militaryTerms";
 import { canFetchArticle } from "../../../src/lib/news/robotsTxt";
 import puppeteer from "@cloudflare/puppeteer";
 import { isShownKind } from "../../../src/lib/officialDocs/newDocs";
+import { CURATED_DOC_FEED } from "../../../src/lib/officialDocs/curatedDocs";
 import { FILE_MAX_BYTES, RENDERED_FILE_TYPE, archiveSaveUrl, archiveUrlOf, fileKeyOf, isPdfBytes, isPdfUrl, pdfLinksOf, renderAllowed, sha256Hex } from "../../../src/lib/officialDocs/capture";
 
 const UA = "Mozilla/5.0 (compatible; StraitDesk-Ingest/1.0; official-docs monitor)";
 const RETENTION_DAYS = 180;
+/**
+ * 오래 보관하는 갈래 — 조약·협정은 몇 해 전에 서 있는 규범이라 오늘 사건의 배경으로 다시 읽힌다(메일·사건 파일의 「과거 근거」).
+ * 일반 성명·보도자료는 저장 공간을 지키려고 180일이 지나면 지우지만, 조약은 지우지 않는다.
+ */
+const KEEP_FOREVER_KINDS = ["treaty"] as const;
 /** 상세 페이지로 연도를 확정하는 일본 외무성 항목: 새로 보는 것만, 한 번에 이 개수까지 */
 const DETAIL_DATE_MAX_PER_RUN = 20;
 /** 한 번 실행에서 번역할 문서 수(문서당 호출 2~4번) — 워커의 하위 요청 한도 안에서 */
 const TRANSLATE_MAX_PER_RUN = 20;
-/** 번역을 이만큼 시도해도 안 되면 포기한다(막힌 문장 때문에 대기열이 멈추지 않게) */
-const TRANSLATE_MAX_TRIES = 3;
+/**
+ * 번역을 이만큼 시도해도 안 되면 포기한다(막힌 문장 때문에 대기열이 멈추지 않게).
+ * 2026-12-08: gtx만 남아 있던 때 막힌 문서(`translate_tries` 3)가 다시 시도되도록 5로 올렸다.
+ * 공급자 목록에 Anthropic(`ANTHROPIC_API_KEY`)이 붙어서, 그 전에 막힌 문서도 이제는 채워진다.
+ */
+const TRANSLATE_MAX_TRIES = 5;
 const TRANSLATE_UA = "ConflictViewBot/1.0 (official-docs title translation)";
 /** 원본 파일·보관본은 이 일수 안에 나온 문서만 받는다(옛 문서를 한꺼번에 긁지 않는다) */
 const CAPTURE_WINDOW_DAYS = 21;
@@ -58,33 +71,56 @@ async function shouldPoll(db: D1Database, minIntervalMinutes: number): Promise<b
 async function upsertRows(db: D1Database, rows: OfficialDocFeedWriteRow[]): Promise<void> {
   if (rows.length === 0) return;
   const ingestedAt = new Date().toISOString();
-  const build = (withAgency: boolean) =>
+  // full = agency + media(0067), legacy = agency만(0043), minimal = 옛 칸만
+  const build = (mode: "full" | "legacy" | "minimal") =>
     rows.map((r) =>
-      withAgency
+      mode === "full"
         ? db
             .prepare(
-              `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, agency, ingested_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+              `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, agency, media_url, media_type, media_thumb_url, ingested_at)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
                ON CONFLICT(id) DO NOTHING`,
             )
-            .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, r.agency, ingestedAt)
-        : db
-            .prepare(
-              `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, ingested_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-               ON CONFLICT(id) DO NOTHING`,
+            .bind(
+              r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, r.agency,
+              r.media_url, r.media_type, r.media_thumb_url, ingestedAt,
             )
-            .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, ingestedAt),
+        : mode === "legacy"
+          ? db
+              .prepare(
+                `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, agency, ingested_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                 ON CONFLICT(id) DO NOTHING`,
+              )
+              .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, r.agency, ingestedAt)
+          : db
+              .prepare(
+                `INSERT INTO official_doc_feed (id, issuer_id, kind, weight, title, url, published_at, summary, tags, feed, ingested_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                 ON CONFLICT(id) DO NOTHING`,
+              )
+              .bind(r.id, r.issuer_id, r.kind, r.weight, r.title, r.url, r.published_at, r.summary, r.tags, r.feed, ingestedAt),
     );
   const run = async (stmts: D1PreparedStatement[]) => {
     for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
   };
   try {
-    await run(build(true));
+    await run(build("full"));
   } catch (e) {
-    // 0043(agency 칸)이 아직 적용되지 않은 D1이면 칸 없이 저장한다 — 수집이 멈추지 않게
-    if (e instanceof Error && /agency/i.test(e.message)) await run(build(false));
-    else throw e;
+    const msg = e instanceof Error ? e.message : String(e);
+    // 0067(media 칸)·0043(agency 칸)이 아직 적용되지 않은 D1이면 그 칸 없이 저장한다 — 수집이 멈추지 않게
+    if (/media_/i.test(msg)) {
+      try {
+        await run(build("legacy"));
+      } catch (e2) {
+        if (e2 instanceof Error && /agency/i.test(e2.message)) await run(build("minimal"));
+        else throw e2;
+      }
+    } else if (/agency/i.test(msg)) {
+      await run(build("minimal"));
+    } else {
+      throw e;
+    }
   }
 }
 
@@ -121,6 +157,38 @@ async function refineJapanDates(db: D1Database, rows: OfficialDocFeedWriteRow[])
 }
 
 /**
+ * 세파뉴스(IRGC 공식) 목록에는 날짜가 없다. DB에 아직 없는 새 항목만 상세 페이지를 열어 JSON-LD의 `datePublished`를 읽는다(한 번에 12건까지).
+ * 실패하면 published_at은 비어 있는 채로 둔다 — 날짜를 지어내지 않는다.
+ */
+async function refineSepahDates(db: D1Database, rows: OfficialDocFeedWriteRow[]): Promise<void> {
+  const sepah = rows.filter((r) => /(^|\.)sepahnews\.ir$/i.test(new URL(r.url).hostname) && !r.published_at);
+  if (sepah.length === 0) return;
+  const known = new Set<string>();
+  try {
+    for (let i = 0; i < sepah.length; i += 50) {
+      const ids = sepah.slice(i, i + 50).map((r) => r.id);
+      const res = await db
+        .prepare(`SELECT id FROM official_doc_feed WHERE id IN (${ids.map((_, k) => `?${k + 1}`).join(",")})`)
+        .bind(...ids)
+        .all<{ id: string }>();
+      for (const r of res.results ?? []) known.add(r.id);
+    }
+  } catch {
+    return;
+  }
+  for (const row of sepah.filter((r) => !known.has(r.id)).slice(0, 12)) {
+    try {
+      const res = await fetch(row.url, { headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) continue;
+      const m = /"datePublished"\s*:\s*"(\d{4}-\d{2}-\d{2})/.exec(await res.text());
+      if (m) row.published_at = m[1]!;
+    } catch {
+      /* 날짜 미상 유지 */
+    }
+  }
+}
+
+/**
  * 번역이 아직 없는 최근 문서를 골라 제목·요약을 한국어·영어로 번역해 채운다. 0044 마이그레이션 전이면 조용히 건너뛴다.
  * 번역이 연속 3번 실패하면(공급자가 막히거나 한도) 이번 실행은 멈춘다.
  */
@@ -139,7 +207,15 @@ async function translatePending(db: D1Database, vars: Record<string, string | un
   } catch {
     return 0; // 0044가 아직 적용되지 않음
   }
-  const tr: Translator = async (text, target) => (await translateWithProviders(text, target, { env: vars, userAgent: TRANSLATE_UA }))?.text ?? null;
+  const tr: Translator = async (text, target) => {
+    // 우크라이나어 약어(БпЛА·КАБ)를 번역 전에 풀어 쓰고, 번역 뒤 남은 약어는 한국어 용어로 바꾼다
+    const source = target === "ko" ? normalizeSourceMilitaryTerms(text) : text;
+    const out = (await translateWithProviders(source, target, { env: vars, userAgent: TRANSLATE_UA, paid: true }))?.text ?? null;
+    if (!out) return null;
+    // 공급자가 남긴 직역투("~에 관한", "~할 것을 촉구한다", "~되어졌다" 등)를 한국어 어문에 맞게 바로잡는다
+    const polished = target === "ko" ? fixKoreanTranslation(source, out) : out;
+    return target === "ko" ? normalizeKoMilitaryTerms(polished) : polished;
+  };
   let done = 0;
   let consecutiveFails = 0;
   for (const row of rows) {
@@ -358,19 +434,27 @@ export async function fetchAndUpsertOfficialDocs(env: IngestEnv): Promise<{
   let feedsOk = 0;
   let feedsFailed = 0;
 
+  // 의회 법안 API는 열쇠가 있을 때만 수집원에 넣는다(없으면 조용히 건너뛴다 — 오류로 세지 않는다)
+  const congressKey = vars.CONGRESS_API_KEY?.trim();
+  const sources = officialFeedSources();
+  if (congressKey) sources.push(congressBillSource());
+
   const results = await Promise.allSettled(
-    officialFeedSources().map(async (source) => {
+    sources.map(async (source) => {
       try {
-        const res = await fetch(source.url, {
-          headers: { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*", "User-Agent": UA },
+        // 열쇠가 붙은 주소는 로그·오류에 남기지 않는다
+        const requestUrl = source.format === "congress-bill" ? congressApiRequestUrl(source.url, congressKey) : source.url;
+        if (!requestUrl) throw new Error("CONGRESS_API_KEY 없음");
+        const res = await fetch(requestUrl, {
+          headers: { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, */*", "User-Agent": UA },
           redirect: "follow",
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body = await res.text();
         const rows = await rowsFromOfficialFeed(body, source);
         // 구조가 바뀌거나 막힌 응답(로그인·확인창 HTML)이면 읽는 함수가 한 건도 못 읽는다. 필터 전 0건을 실패로 남겨 조용히 죽지 않게 한다.
-        // 연방관보 주제 검색은 새 문서가 정말 0건일 수 있어서 제외한다.
-        if (source.format !== "federal-register" && candidatesOfBody(body, source).length === 0) {
+        // 연방관보 주제 검색과 의회 법안 목록은 새 문서가 정말 0건일 수 있어서 제외한다.
+        if (source.format !== "federal-register" && source.format !== "congress-bill" && candidatesOfBody(body, source).length === 0) {
           throw new Error("읽힌 항목 0건 — 구조가 바뀌었거나 막힌 응답");
         }
         await recordPoll(env.DB, source.label, true, rows.length, null).catch(() => undefined);
@@ -395,6 +479,7 @@ export async function fetchAndUpsertOfficialDocs(env: IngestEnv): Promise<{
   const unique = [...new Map(all.map((r) => [r.id, r])).values()];
   try {
     await refineJapanDates(env.DB, unique);
+    await refineSepahDates(env.DB, unique);
     await upsertRows(env.DB, unique);
     // 번역 실패가 수집을 깨면 안 된다
     await translatePending(env.DB, vars).catch(() => 0);
@@ -402,7 +487,12 @@ export async function fetchAndUpsertOfficialDocs(env: IngestEnv): Promise<{
     await capturePending(env).catch(() => 0);
     await archivePending(env).catch(() => 0);
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000).toISOString();
-    await env.DB.prepare(`DELETE FROM official_doc_feed WHERE ingested_at < ?1`).bind(cutoff).run();
+    // 손으로 고른 과거 조약·팩트시트(0047)는 수집분이 아니라 지우지 않는다 — 몇 해 지나도 「과거 근거」로 다시 읽힌다
+    await env.DB.prepare(
+      `DELETE FROM official_doc_feed WHERE ingested_at < ?1 AND kind NOT IN (${KEEP_FOREVER_KINDS.map((_, i) => `?${i + 2}`).join(", ")}) AND feed <> ?${KEEP_FOREVER_KINDS.length + 2}`,
+    )
+      .bind(cutoff, ...KEEP_FOREVER_KINDS, CURATED_DOC_FEED)
+      .run();
   } catch (e) {
     errors.push(e instanceof Error ? `official_doc_feed upsert: ${e.message}` : "official_doc_feed upsert failed (run migration 0042?)");
   }

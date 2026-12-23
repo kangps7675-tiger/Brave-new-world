@@ -2,7 +2,10 @@
  * Freesound 저작권 고지 — CC0은 명시 의무 없음(목록에서 제외).
  * CC-BY / CC-BY-NC 만 수록. URL·저작자·작품명·라이선스 필수.
  *
- * 출처: freesound.org 각 사운드 페이지 (라이선스·업로더 확인일 2026-07).
+ * 예외 — CC0(퍼블릭 도메인)이라 의무는 없지만 업로더가 페이지 링크 표기를 직접
+ * 권고한 음원은 `FREESOUND_CC0_LINK_REQUESTS`에 따로 적어 「출처 ▸」 모달에 함께 보여 준다.
+ *
+ * 출처: freesound.org 각 사운드 페이지 (라이선스·업로더 확인일 2026-07 / 2026-12).
  */
 
 export type FreesoundLicense = "CC-BY" | "CC-BY-NC";
@@ -235,4 +238,43 @@ export const FREESOUND_ATTRIBUTIONS: readonly FreesoundAttribution[] = [
 
 export function formatFreesoundCredit(a: FreesoundAttribution): string {
   return `"${a.title}" by ${a.author} — ${a.url} (${a.license})`;
+}
+
+/** CC0라 명시 의무는 없지만, 업로더가 페이지 링크 표기를 권고한 음원 */
+export type FreesoundLinkRequest = {
+  title: string;
+  author: string;
+  /** 표시용 라이선스 */
+  license: string;
+  /** 라이선스 원문 URL */
+  licenseUrl: string;
+  /** Freesound 페이지 URL */
+  url: string;
+  /** 쓰는 곳 (한국어) */
+  usageKo: string;
+  /** 쓰는 곳 (영어) */
+  usageEn: string;
+};
+
+/**
+ * CC0(퍼블릭 도메인)이지만 업로더가 페이지 링크 표기를 권고해 함께 적는 음원.
+ *  - qubodup (Military Alarm & Noise): "This sound is cc0/public domain but I highly
+ *    recommend that you include a link to this page when using it, to avoid misunderstandings."
+ *    https://freesound.org/people/qubodup/sounds/184357/ (2026-12-19 확인)
+ */
+export const FREESOUND_CC0_LINK_REQUESTS: readonly FreesoundLinkRequest[] = [
+  {
+    title: "Military Alarm & Noise",
+    author: "qubodup",
+    license: "Freesound · CC0 / US Government Public Domain",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    url: "https://freesound.org/people/qubodup/sounds/184357/",
+    usageKo: "지정학 Flash 경보 — 4초 모스 «FLASH»와 동시 재생 (/sounds/military-alarm.mp3)",
+    usageEn:
+      "Geopolitical Flash alert — played with the 4-second FLASH morse (/sounds/military-alarm.mp3)",
+  },
+] as const;
+
+export function formatFreesoundLinkRequestCredit(a: FreesoundLinkRequest): string {
+  return `${a.title} — ${a.author} (${a.license}) — ${a.url}`;
 }

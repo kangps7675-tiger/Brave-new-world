@@ -96,33 +96,33 @@ export type PrimaryLiveSource = {
 export const PRIMARY_LIVE_SOURCES: PrimaryLiveSource[] = [
   {
     id: "nasa-firms",
-    nameKo: "NASA FIRMS",
-    nameEn: "NASA Fire Information for Resource Management System",
+    nameKo: "미 항공우주국(NASA) 위성 열점",
+    nameEn: "NASA Satellite Thermal (FIRMS)",
     product: "VIIRS NRT (NOAA-20 / SNPP)",
     url: "https://firms.modaps.eosdis.nasa.gov/",
     layers: "위성 화재·폭격 추정 (/api/firms-fires)",
     noteKo:
-      "근실시간 위성 열원 탐지. Cron → D1 → 공개 /firms 폴백. 지도 표기: NASA FIRMS.",
+      "근실시간 위성 열원 탐지. Cron → D1 → 공개 /firms 폴백. 지도 표기: 미 항공우주국(NASA) 위성 열점.",
   },
   {
     id: "adsb",
-    nameKo: "ADS-B",
-    nameEn: "Automatic Dependent Surveillance–Broadcast",
-    product: "adsb.lol · ADSBexchange",
+    nameKo: "항공기 실시간 항적(ADS-B)",
+    nameEn: "Aircraft tracking (OpenSky / ADS-B)",
+    product: "항공기 실시간 항적(OpenSky / ADS-B)",
     url: "https://www.adsbexchange.com/",
     layers: "군용기·민간 항적 (/api/adsb-mil, /api/adsb-traffic)",
     noteKo:
-      "ADS-B 항적. 워커는 Worker IP 호환 소스(adsb.lol 등) 우선, 키 있으면 ADSBexchange. 군용 ICAO hex는 Bellingcat Turnstone(adsb-history) modes.csv로 보강. 출처: https://github.com/bellingcat/adsb-history.git · 지도 표기: ADS-B.",
+      "항공기 실시간 항적(ADS-B). 공개 항적망을 우선 쓰고, 키가 있으면 ADSBexchange를 씁니다. 군용 ICAO hex는 Bellingcat Turnstone(adsb-history) modes.csv로 보강. 출처: https://github.com/bellingcat/adsb-history.git · 지도 표기: 항공기 실시간 항적(ADS-B).",
   },
   {
     id: "marinetraffic",
     nameKo: "MarineTraffic",
     nameEn: "MarineTraffic AIS",
-    product: "exportvessels · aisstream.io 폴백",
+    product: "exportvessels · Open Waters AIS 폴백",
     url: "https://www.marinetraffic.com/",
     layers: "선박 AIS (/api/ais) · 위장선박 (/api/ais-disguised)",
     noteKo:
-      "민간 화물·탱커·여객 등. MarineTraffic 키 실패 시 AISstream 폴백. 위장·다크플리트 시드는 AIS_Tracker(https://github.com/arandomguyhere/AIS_Tracker.git). 지도 표기: MarineTraffic · AIS.",
+      "민간 화물·탱커·여객 등. MarineTraffic 키가 없거나 실패하면 Open Waters AIS(openwaters.io) 스냅숏으로 보강한다. 위장·다크플리트 시드는 AIS_Tracker(https://github.com/arandomguyhere/AIS_Tracker.git). 지도 표기: MarineTraffic · Open Waters AIS.",
   },
   {
     id: "liveuamap",
@@ -137,7 +137,7 @@ export const PRIMARY_LIVE_SOURCES: PrimaryLiveSource[] = [
 ];
 
 /**
- * Conflict-view adapted source catalog.
+ * CrossCheckGlobe adapted source catalog.
  * URLs map to `/data/{profile}/*.json` static assets or `/api/*` routes in this app.
  */
 export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
@@ -172,11 +172,11 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "military-activity",
-    source: "ADS-B (군용기) + Bellingcat Turnstone hex DB",
+    source: "항공기 실시간 항적(ADS-B) (군용기) + Bellingcat Turnstone hex DB",
     url: "/api/adsb-mil",
     cadence: "Cron warm ~10m · toggle on-demand D1",
     attribution:
-      "ADS-B · adsb.lol (ODbL) / ADSBexchange · Military hex: https://github.com/bellingcat/adsb-history.git (MIT)",
+      "항공기 실시간 항적(ADS-B) · Military hex: https://github.com/bellingcat/adsb-history.git (MIT)",
     notes:
       "Military aircraft via ADS-B. Cron → D1 `adsb_aircraft` (mode=mil). ICAO hex military flags enriched from Bellingcat/Turnstone modes.csv (adsb-history, MIT). User toggle reads D1 first; ?live=1 forces upstream.",
     status: "shipped",
@@ -188,11 +188,11 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "reef-watch",
-    source: "ReefWatch feature registry + OpenSky Network",
+    source: "ReefWatch feature registry + 항공기 실시간 항적(OpenSky)",
     url: "/api/reefwatch",
     cadence: "Client poll 3 min while ON · server cache 90s · one combined SCS bbox request",
     attribution:
-      "ReefWatch (MIT) https://github.com/NinhGhoster/ReefWatch · OpenSky Network https://opensky-network.org/",
+      "ReefWatch (MIT) https://github.com/NinhGhoster/ReefWatch · 항공기 실시간 항적(OpenSky) https://opensky-network.org/",
     notes:
       "Feature-centric SCS monitoring bridge. Renders 77 Spratly/Paracel features from ReefWatch target_features.json. Polls OpenSky once over the combined bbox (quick_check policy) and attributes aircraft only within ±0.15° (~16.7 km) of a feature. Not a live battlefield truth engine; Planet/imagery ingest stays optional upstream.",
     status: "shipped",
@@ -204,10 +204,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "air-traffic",
-    source: "ADS-B (민간 항적)",
+    source: "항공기 실시간 항적(ADS-B) (민간 항적)",
     url: "/api/adsb-traffic",
     cadence: "Cron hub warm ~10m · toggle on-demand D1",
-    attribution: "ADS-B · adsb.lol (ODbL) / ADSBexchange",
+    attribution: "항공기 실시간 항적(ADS-B)",
     notes:
       "Civilian ADS-B traffic (exclude dbFlags&1 and Bellingcat military hex). Cron warms hub grids into D1; viewport query prefers D1 bbox then live.",
     status: "shipped",
@@ -219,18 +219,18 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "ais",
-    source: "MarineTraffic (AIS)",
+    source: "MarineTraffic (AIS) · Open Waters AIS",
     url: "/api/ais",
     cadence: "Cron ~10m · toggle on-demand D1",
-    attribution: "MarineTraffic · aisstream.io",
+    attribution: "MarineTraffic · Open Waters AIS",
     notes:
-      "Commercial AIS via MarineTraffic → D1 `ais_vessels`. Toggle reads D1 first; AISstream live fallback when MT unavailable.",
+      "Commercial AIS via MarineTraffic → D1 `ais_vessels`. Toggle reads D1 first; Open Waters AIS (/v1/vessels snapshot, area-limited) when MT is unavailable. aisstream.io shut down 2026-12-31 UTC and is legacy fallback only.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",
     commercialUse: "license-required",
     commercialNote:
-      "MarineTraffic 상업 라이선스 필요. AISstream 도 상업 조건 확인 필요.",
+      "MarineTraffic 상업 라이선스 필요. Open Waters AIS 무료 등급(익명·개인 토큰)은 비상업 전용 — 상업 이용은 Region($99/월)·World($199/월) 또는 기여자 등급. 원천별 조건이 따로 붙는다(AISHub 재배포 금지로 기본 제외, 자원봉사 수신 ODbL). docs/ais-openwaters.md. 핵심 해역 위성 보강(Datalastic, 키가 있을 때만)은 약관 8절에서 시각화는 허락하고 원본·API 응답 공개는 막는다. docs/ais-satellite.md",
   },
   {
     layerId: "disguised-vessels",
@@ -247,11 +247,34 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote: "AIS_Tracker — MIT License (시드 목록).",
   },
   {
+    layerId: "gfw-dark-fleet",
+    source: "Global Fishing Watch v3 Events (AIS 꺼짐 의심·해상 접촉·표류)",
+    url: "https://globalfishingwatch.org/our-apis/documentation/docs/v3/events → /api/dark-fleet",
+    cadence: "레이어 토글 시 1회 · 10분 TTL 캐시 · 서버 토큰(GFW_API_TOKEN) 있을 때만",
+    attribution: "Powered by Global Fishing Watch. (https://globalfishingwatch.org)",
+    notes:
+      "v3 Events API의 public-global-gaps-events:latest(gap-intentional-disabling=true, 12시간 이상·해안 50해리 밖 등 GFW 분류 모델), " +
+      "public-global-encounters-events:latest(500m 이내 2시간 이상, 환적 가능성), public-global-loitering-events:latest를 읽어 " +
+      "위장·그림자 함대 레이어에 이벤트 마커로 섞는다. 토큰은 서버 환경변수 GFW_API_TOKEN 에만 두고 응답·클라이언트에 싣지 않는다. " +
+      "토큰이 없으면 업스트림을 부르지 않고 { available: false, reason: 'token_missing' } — 가짜 데이터를 만들지 않는다. " +
+      "GFW 값은 AIS 궤적으로 추정한 'apparent' 이벤트이며 의도적 AIS 꺼짐·환적의 확정이 아니다. " +
+      "public-global-gaps-events:latest 는 GFW 문서상 시험(prototype) 단계라 틀리거나 빠진 항목이 있을 수 있다. " +
+      "요청 한도는 하루 50,000회·월 1,500,000회(계정 합산).",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "license-required",
+    commercialNote:
+      "GFW API 약관(2026-12-24 확인): 비상업 이용만 허용(CC BY-NC 4.0). 유료·상업 서비스에 쓰려면 GFW와 별도 계약이 필요하다(apis@globalfishingwatch.org). " +
+      "출처 표기 'Powered by Global Fishing Watch.'와 https://globalfishingwatch.org 링크가 필요하다. " +
+      "유료 티어에서는 /api/dark-fleet 이 license_required 로 막고, 토큰이 없으면 빈 값으로 조용히 비활성한다.",
+  },
+  {
     layerId: "tunnels",
-    source: "conflict-view submarine tunnel seed → D1",
+    source: "CrossCheckGlobe submarine tunnel seed → D1",
     url: "/api/submarine-tunnels",
     cadence: "On demand (seeded once)",
-    attribution: "conflict-view logistics seed",
+    attribution: "CrossCheckGlobe logistics seed",
     notes:
       "Major undersea tunnels (Eurotunnel, Seikan, Marmaray, …). Stored in D1 `submarine_tunnels`; fetched only when layer toggled ON.",
     status: "shipped",
@@ -262,17 +285,62 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "firms-fires",
-    source: "NASA FIRMS (VIIRS NRT)",
+    source: "미 항공우주국(NASA) 위성 열점 (VIIRS NRT)",
     url: "/api/firms-fires",
     cadence: "Cron ~10m · viewport bbox",
-    attribution: "NASA FIRMS",
+    attribution: "미 항공우주국(NASA) 위성 열점",
     notes:
-      "Near-real-time satellite fire detections (VIIRS NOAA-20 / SNPP NRT). Cron → D1 → /api/firms-fires. Map attribution: NASA FIRMS.",
+      "Near-real-time satellite fire detections (VIIRS NOAA-20 / SNPP NRT). Cron → D1 → /api/firms-fires. Map attribution: 미 항공우주국(NASA) 위성 열점.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "public-domain",
     commercialUse: "allowed",
-    commercialNote: "NASA FIRMS — 미 정부 저작물, 퍼블릭 도메인.",
+    commercialNote: "미 항공우주국(NASA) 위성 열점 — 미 정부 저작물, 퍼블릭 도메인.",
+  },
+  {
+    layerId: "cloud-cover",
+    source: "NOAA/NESDIS GMGSI 전 지구 장파 적외 합성 (nowCOAST GeoServer WMS)",
+    url: "https://nowcoast.noaa.gov/geoserver/observations/satellite/ows (layer=global_longwave_imagery_mosaic)",
+    cadence: "1시간 합성 · 자료 지연 2~3시간 · showClouds ON일 때만 브라우저가 타일 직접 요청",
+    attribution: "NOAA/NESDIS GMGSI",
+    notes:
+      "GOES-18/19 · Meteosat-9/10 · Himawari-9 를 한 장으로 합성한 장파 적외(≈12µm) — 위도 ±72.7°, 약 3km. WMS 타일은 알파가 없는 회색조라, 받은 브라우저 안에서 밝기→알파·높이별 색(낮은 구름은 청회색, 높은 구름은 순백)으로 다시 구워 쓴다(MapLibre 커스텀 프로토콜, src/lib/cloudCoverLayer.ts). 순백(255)은 합성 범위 밖의 자료 없음 채움색이라 지운다. 키·프록시·서버 비용 없음.",
+    status: "shipped",
+    ingest: "live-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "NOAA/NESDIS 위성 합성 — 미국 정부 공개 자료(퍼블릭 도메인). 상업 이용 가능, 출처 표기 요청.",
+  },
+  {
+    layerId: "celestial-sky",
+    source: "Hipparcos 별 목록 · 은하수 등광도선 (d3-celestial 0.7.35 데이터) · 천체력 직접 계산",
+    url: "https://github.com/ofrohn/d3-celestial",
+    cadence: "정적 파일(public/sky) · 해·달·행성 위치는 브라우저가 시각만으로 계산",
+    attribution: "Hipparcos (ESA) · d3-celestial (Olaf Frohn, BSD-3-Clause)",
+    notes:
+      "지구본 뒤 우주와 둘레의 해·달은 장식이 아니라 지금 시각의 실제 하늘이다. 별은 Hipparcos 6등성까지 5,044개(J2000)를 세차·항성시로 돌리고, 은하수는 d3-celestial의 등광도선(José R. Vieira)을 2도 격자로 바꿔 쓴다. 달은 Meeus 『천문 알고리즘』 47장 주요 항, 행성은 Schlyter 궤도요소, 해는 평균 근점이각 식이며 astropy 내장 역표와 0.03도 안쪽으로 맞췄다(src/lib/celestial.test.ts). 외부 호출 없음. 데이터 생성은 scripts/build-sky-data.py.",
+    status: "shipped",
+    ingest: "static-build",
+    dataLicense: "upstream",
+    commercialUse: "allowed",
+    commercialNote:
+      "d3-celestial BSD-3-Clause(public/licenses/d3-celestial-BSD-3-Clause.txt에 원문). Hipparcos 별 위치는 사실 자료.",
+  },
+  {
+    layerId: "night-side",
+    source: "Natural Earth 10m (도시 면적·도로·도시 점) + 바탕지도 벡터 + 자체 태양 위치 계산",
+    url: "https://www.naturalearthdata.com/",
+    cadence:
+      "태양 위치 0.5°마다(2분) 음영 타일 주소 갈아끼움 · 도시 불빛은 저장소의 정적 파일(public/data/night-lights) · 항상 켜짐",
+    attribution: "Natural Earth · World Bank (CC BY 4.0)",
+    notes:
+      "밤 반구는 태양 적위·그리니치 항성시로 직접 계산해 칠한다(외부 호출 0회). 도시 불빛은 위성 야경 타일을 쓰지 않고 Natural Earth의 도시 점·도시 면적·고속도로를 scripts/build-night-lights-vector.py로 줄여 벡터로 칠한다(src/lib/nightLightsGlobal.ts). 줌 7.5부터는 바탕지도 타일의 길·건물이 이어받는다(src/lib/nightSideLayer.ts). 도로 자료가 드문 지역은 도시 점과 면적만 보인다. 나라별 밝기는 World Bank 전력 접근률(CC BY 4.0)과 위성 분석 보도로 줄였다(scripts/data/wb-electricity-access-2024.csv, 근거는 public/data/night-lights/meta.json). 밤 음영은 지형·바다·도로 위, 국경선·지명·통제면 아래에 앉는다.",
+    status: "shipped",
+    ingest: "static-build",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote: "Natural Earth — 퍼블릭 도메인. World Bank 전력 접근률은 CC BY 4.0이라 출처 표기가 필요하고 레이어 출처에 올린다.",
   },
   {
     layerId: "tzeva-adom",
@@ -324,7 +392,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     cadence: "Cron self-throttle ~30 min (worker */10, NAVAREA min-interval) → D1 snapshot replace",
     attribution: "Japan Coast Guard (JHOD) · U.S. NGA Navigational Warnings",
     notes:
-      "Sources publish event-driven into static TXT (no webhook). conflict-view polls; each successful poll recomputes the full in-force snapshot and replaces by region. IDs are region-prefixed (XI-26-0330, IV-26-0695). Optional ?region=XI filter. Prefer 15–30 min poll — not FIRMS/AIS cadence.",
+      "Sources publish event-driven into static TXT (no webhook). CrossCheckGlobe polls; each successful poll recomputes the full in-force snapshot and replaces by region. IDs are region-prefixed (XI-26-0330, IV-26-0695). Optional ?region=XI filter. Prefer 15–30 min poll — not FIRMS/AIS cadence.",
     status: "shipped",
     ingest: "cached-api",
     commercialUse: "allowed",
@@ -424,10 +492,11 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     layerId: "gps-interference",
     source: "GPSJam.org (John Wiseman)",
     url: "/api/gps-jam",
-    cadence: "Daily CSV (~04:00 UTC) · CDN 6–12h",
-    attribution: "GPS interference: GPSJam.org (John Wiseman) · ADS-B Exchange",
-      notes:
-      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired.",
+    cadence: "Daily CSV (~04:00 UTC) · realtime ADS-B NIC/NACp sample every 30 min (CDN 15 min)",
+    attribution:
+      "GPS interference: GPSJam.org (John Wiseman) · 항공기 실시간 항적(ADS-B) NIC/NACp",
+    notes:
+      "Share of aircraft reporting GNSS anomalies per H3 res-4 cell. MIN_AIRCRAFT filter applied. Realtime sample: 항공기 실시간 항적(ADS-B) + 250NM circles at the top 4 yesterday hotspots, NIC<=4 or NACp<=5, H3 res-2, min 5 aircraft, surge = +20pp vs yesterday. Does NOT show jammer/equipment locations. Unofficial static feed. Home mode: live (tracks) with ADS-B/AIS — solo mode retired. Geomagnetic context (NOAA SWPC planetary K-index / G-scale) is shown with the layer to flag natural-cause overlap; it never attributes a GNSS anomaly to a cause.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",
@@ -645,11 +714,26 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote: "NOAA SWPC — 미 정부 저작물, 퍼블릭 도메인.",
   },
   {
+    layerId: "noaa-swpc-kp",
+    source: "NOAA SWPC 행성 K 지수 (3시간)",
+    url: "/api/space-weather",
+    cadence: "3 hours (planetary K-index) · 15 min cache (CDN 10 min)",
+    attribution: "Space weather: NOAA SWPC",
+    notes:
+      "NOAA planetary K-index (3-hour) and G-scale (G0–G5) for the GPS jamming layer's natural-cause guard. Flags overlap with geomagnetic storms (Kp >= 5) only; never attributes a GNSS anomaly to a cause.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "NOAA SWPC — 미 정부 저작물, 퍼블릭 도메인. 출처 표기 권장, NOAA 보증처럼 보이게 쓰지 말 것.",
+  },
+  {
     layerId: "adsb-emergency",
-    source: "adsb.lol /sqk/",
+    source: "항공기 실시간 항적(ADS-B) · 긴급 스쿽",
     url: "/api/adsb-emergency",
     cadence: "~45s poll",
-    attribution: "ADS-B emergency squawk: adsb.lol",
+    attribution: "ADS-B emergency squawk · 항공기 실시간 항적(ADS-B)",
     notes: "Squawk 7700/7600/7500 emergency contacts — auto flyTo + siren + banner.",
     status: "shipped",
     ingest: "cached-api",
@@ -743,10 +827,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "crink-thumb-globe-bake",
-    source: "ConflictView MapLibre capture (Playwright bake)",
+    source: "CrossCheckGlobe MapLibre capture (Playwright bake)",
     url: "/internal/globe-thumb",
     cadence: "CI/local bake → R2 thumbs/globe/{placeId}.jpg",
-    attribution: "ConflictView globe render",
+    attribution: "CrossCheckGlobe globe render",
     notes:
       "가제트 placeId 프리베이크. Workers 요청 경로에서 헤드리스 렌더하지 않음.",
     status: "shipped",
@@ -781,6 +865,20 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     ingest: "mapped-existing",
     commercialUse: "unknown",
     commercialNote: "Esri World Imagery — 출처 표기 필수. 상용 재배포 시 Esri 약관 확인.",
+  },
+  {
+    layerId: "basemap-blue-marble",
+    source: "NASA Blue Marble 음영 기복·해저 지형 (GIBS WMTS)",
+    url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+    cadence: "정적 합성(시간 차원 없음). 타일은 GIBS에서 브라우저가 직접 받는다",
+    attribution: "Blue Marble © NASA Earth Observatory · GIBS",
+    notes:
+      "지구 전체 줌(0~8.5)의 땅·바다 바탕. 한 장짜리 일관된 합성이라 Esri 사진의 지역별 색 얼룩이 없고 바다가 수심에 따라 짙어진다. 줌 3.5부터 Esri 사진이 위로 올라오고 8.5에서 이쪽이 빠진다. 지형 모드와 초경량 모드에서는 받지 않는다.",
+    status: "shipped",
+    ingest: "mapped-existing",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote: "NASA 자료(퍼블릭 도메인). 출처 표기를 유지한다.",
   },
   {
     layerId: "basemap-aws-terrarium",
@@ -841,10 +939,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "logistics-risk",
-    source: "IMF PortWatch (IMF/Oxford) · curated choke atlas",
+    source: "국제통화기금(IMF) 항만 물동량 (IMF/Oxford) · curated choke atlas",
     url: "/api/portwatch",
     cadence: "PortWatch weekly (Tue); atlas project-versioned",
-    attribution: "Chokepoint transits: IMF PortWatch (IMF/Oxford)",
+    attribution: "Chokepoint transits: 국제통화기금(IMF) 항만 물동량 (IMF/Oxford)",
     notes:
       "Maritime chokepoints (Suez, Hormuz, Malacca, etc.). B-grade transit stress from IMF PortWatch daily volumes (7d vs 30d baseline); A-grade from UKMTO. Oil volatility (C) not connected. Hover/click shows LogisticsStressCard.",
     status: "shipped",
@@ -1152,20 +1250,20 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     source: "Static build (mapped to resources)",
     url: "/data/{profile}/resources.json",
     cadence: "Project versioned",
-    attribution: "USGS / public datasets",
+    attribution: "US Geological Survey (USGS) / public datasets",
     notes: "Key critical mineral deposits and processing sites (mapped to resources).",
     status: "shipped",
     ingest: "mapped-existing",
     dataLicense: "public-domain",
     commercialUse: "allowed",
-    commercialNote: "USGS — 미 정부 저작물, 퍼블릭 도메인.",
+    commercialNote: "미 지질조사국(USGS) — 미 정부 저작물, 퍼블릭 도메인.",
   },
   {
     layerId: "resource-deposits",
     source: "Curated strategic deposit footprints",
     url: "/data/{profile}/resource-deposits.json",
     cadence: "Static build (scripts/build-resource-deposits.js)",
-    attribution: "Conflict View curated outlines (approximate extents)",
+    attribution: "CrossCheckGlobe curated outlines (approximate extents)",
     notes:
       "Irregular Polygon footprints for major lithium/REE/uranium/titanium/copper belts. Not cadastral geology — thematic map extents. Shown with showResources.",
     status: "shipped",
@@ -1454,23 +1552,6 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
       "GDELT(공개)·NewFeeds(MIT) 부분은 상업 이용 가능하나, news-stream 병합분은 news-geopolitics-rss 항목과 동일한 매체별 RSS 약관 제약을 그대로 상속한다 — 유료 노출 전 그쪽 확인과 동일 조건 적용.",
   },
   {
-    layerId: "hapi-conflict-casualties",
-    source: "ACLED via HDX HAPI · conflict-events (removed)",
-    url: "/api/hapi-conflict-casualties (410 Gone)",
-    cadence: "Removed from product",
-    attribution: "—",
-    notes:
-      "ACLED / HDX HAPI conflict-events 레이어는 제품에서 제거됨. API는 410으로 빈 응답만 반환.",
-    status: "blocked",
-    blockedReason:
-      "ACLED / HDX HAPI conflict-events 레이어는 제품에서 제거됨 (ACLED EULA 상업 이용 금지). API는 410.",
-    ingest: "cached-api",
-    dataLicense: "upstream",
-    commercialUse: "prohibited",
-    commercialNote:
-      "ACLED EULA — 상업 이용 금지. 제품 노출 중단.",
-  },
-  {
     layerId: "nuclear-warheads",
     source: "Our World in Data — Nuclear warhead stockpiles",
     url: "https://ourworldindata.org/grapher/nuclear-warhead-stockpiles-lines",
@@ -1516,10 +1597,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "strait-replay-portwatch",
-    source: "IMF PortWatch (IMF/Oxford)",
+    source: "국제통화기금(IMF) 항만 물동량 (IMF/Oxford)",
     url: "https://portwatch.imf.org/",
     cadence: "Weekly PortWatch refresh · backfill into D1",
-    attribution: "Chokepoint transits: IMF PortWatch (IMF/Oxford)",
+    attribution: "Chokepoint transits: 국제통화기금(IMF) 항만 물동량 (IMF/Oxford)",
     notes:
       "Strait event history replay — daily vessel counts for Hormuz / Red Sea–Suez / Malacca. Read-only API /api/strait-replay. Outcomes are not EvidenceBundle observations.",
     status: "shipped",
@@ -1530,10 +1611,10 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "strait-replay-fred",
-    source: "FRED (Federal Reserve Bank of St. Louis)",
+    source: "US Federal Reserve (St. Louis Fed)",
     url: "https://fred.stlouisfed.org/",
-    cadence: "Daily series backfill (FRED API)",
-    attribution: "FRED® Federal Reserve Bank of St. Louis",
+    cadence: "Daily series backfill (Federal Reserve economic data)",
+    attribution: "US Federal Reserve (St. Louis Fed) · FRED®",
     notes:
       "Price outcome cache only (Brent DCOILBRENTEU, DTWEXBGS, VIXCLS). Never used as gate/EvidenceBundle observation. Yahoo/CME not used for backfill.",
     status: "shipped",
@@ -1555,6 +1636,141 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialUse: "allowed",
     commercialNote:
       "Curated citations + GDELT public data (citation required). LiveUAMap/Yahoo histories are not ingested.",
+  },
+  {
+    layerId: "internet-outages",
+    source: "조지아텍 인터넷 차단 감시(IODA) (Georgia Tech Internet Outage Detection & Analysis)",
+    url: "/api/internet-outages",
+    cadence: "Client poll · server cache 120s · upstream window 7d (사건 신호) · 5min cache · 24h window (/api/layers/internet-outages 상황판)",
+    attribution: "Georgia Tech IODA · CAIDA https://ioda.inetintel.cc.gatech.edu/",
+    notes:
+      "국가 단위 인터넷 장애 신호. 조지아텍 인터넷 차단 감시(IODA)가 BGP·ping-slash24·merit-nt·gtr 시계열에서 자동 생성한 alert(critical·warning)를 7일 창으로 받아, 정상 표본을 버리고 나라별로 묶어 보여 준다. 장애의 원인·규모를 단정하지 않고 '조지아텍 인터넷 차단 감시(IODA)가 신호를 냈다'까지만 말한다. 상류가 죽으면 마지막 성공 응답을 degraded로 표시해 1시간까지 재사용한다. 지구본 옆 상황판 「차단」은 /api/layers/internet-outages 에서 하루 창 표본을 받아 관측값이 평소값의 절반 아래로 떨어진 국가 단위 경보만 남기고, 국가 좌표와 점수를 붙여 보여 준다.",
+    status: "shipped",
+    ingest: "live-api",
+    dataLicense: "unknown",
+    commercialUse: "unknown",
+    commercialNote:
+      "IODA 데이터의 상업 이용 조건(CAIDA 이용약관) 확인 전. ioda.inetintel.cc.gatech.edu 약관을 확인한 뒤에 유료 티어 노출 여부를 올릴 것.",
+  },
+  // —— 시세(트레이더 화면·속보 자산 칩·급변 경보) — 2026-12-20 라이선스 목록에 처음 넣음 ——
+  {
+    layerId: "market-quotes-yahoo",
+    source: "Yahoo Finance (quote · 일봉 차트)",
+    url: "/api/stock-tickers",
+    cadence: "Server cache 12 min · 전일 대비",
+    attribution: "Yahoo Finance",
+    notes:
+      "선물·지수·환율·주식 현재가와 일봉 스파크라인. Databento·FRED가 비거나 더 오래된 값일 때의 기본 원천이다. 날짜가 평일 이틀을 넘게 묵은 값은 등락률을 비우고 기준일만 보낸다(quoteFreshness.ts).",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "license-required",
+    commercialNote:
+      "Yahoo 이용약관은 개인·비상업 이용만 허락한다. 유료 화면에 시세를 싣기 전에 거래소 또는 라이선스를 가진 시세 벤더 계약이 필요하다.",
+  },
+  {
+    layerId: "market-quotes-databento-cme",
+    source: "Databento (CME Globex ohlcv-1d · ohlcv-1s)",
+    url: "/api/stock-tickers",
+    cadence: "일봉 12 min cache · 1초봉 1 s cache",
+    attribution: "Databento · CME Group",
+    notes:
+      "원유·가스·금속·곡물 연속 선물(CL·BZ·NG·GC·SI·HG·ZW·ZC). 일봉은 /api/stock-tickers, 1초봉은 /api/stock-tickers/futures-live. JSON 응답의 시각은 hd.ts_event에 있다(jsonRow.ts).",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "license-required",
+    commercialNote:
+      "CME 시세를 화면에 다시 보여 주려면 CME 정보 라이선스(표시·비표시 구분)와 Databento 재배포 조건을 따로 맞춰야 한다. 계약 전까지 유료 티어에 싣지 않는다.",
+  },
+  {
+    layerId: "market-quotes-fred",
+    source: "US Federal Reserve (St. Louis Fed) · FRED® 일간·월간 계열",
+    url: "/api/stock-tickers",
+    cadence: "Daily series (발표가 며칠 늦다) · 월간 FEDFUNDS",
+    attribution: "US Federal Reserve (St. Louis Fed) · FRED®",
+    notes:
+      "WTI·브렌트·헨리허브(EIA), 달러·환율(연준 H.10), 국채 금리(재무부), 연방기금 실효금리. 거래소 시세가 비었거나 FRED 관측일이 더 새로울 때만 쓴다. 헨리허브는 현물이라 NG 선물과 값이 다르다.",
+    status: "shipped",
+    ingest: "cached-api",
+    commercialUse: "allowed",
+    commercialNote:
+      "FRED 약관은 출처 표기를 조건으로 재배포를 허락한다. 쓰는 계열은 EIA·연준·재무부 공공 자료다. 제3자 저작권 계열(LBMA 금 가격 등)은 넣지 않는다 — https://fred.stlouisfed.org/docs/api/terms_of_use.html",
+  },
+  {
+    layerId: "notam-airspace-alerts",
+    source: "FAA Temporary Flight Restrictions (TFR) · FAA NAS Status",
+    url: "/api/notam",
+    cadence: "Client poll · server cache 120s · TFR polygon cache 30min",
+    attribution: "FAA — tfr.faa.gov · nasstatus.faa.gov",
+    notes:
+      "미국 FAA 공역 경보만. **전 세계 NOTAM이 아니다.** FAA NOTAM 전체 API(external-api.faa.gov/notamapi)는 키가 필요해(키 없이 401) 붙이지 못했고, 키 없이 열려 있는 두 소스를 쓴다 — ① TFR 목록(tfr.faa.gov/tfrapi/getTfrList)과 GeoServer WFS 폴리곤(V_TFR_LOC): 임시비행제한의 유형(HAZARDS·SECURITY·VIP·SPECIAL 등)·장소·주·발효/만료 날짜(날짜 단위). ② NAS Status(nasstatus.faa.gov): 공항 폐쇄·Ground Stop만, 운영 지연 프로그램은 버린다. 폐쇄 사유 원문에서 NOTAM 번호와 UTC 유효기간을 뽑아 분 단위로 표시한다. 만료된 경보는 응답에서 빼고 개수만 counts.expiredDropped 에 남긴다. 소스가 죽으면 마지막 성공 응답을 degraded·stale 로 1시간까지 재사용하고, 한쪽만 죽으면 다른 쪽은 그대로 보여 준다.",
+    status: "shipped",
+    ingest: "live-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(FAA) 공개 데이터 — 미 정부 저작물, 퍼블릭 도메인(17 U.S.C. §105). 출처(FAA)를 표기하고 FAA가 보증한다는 식으로 쓰지 말 것.",
+  },
+  {
+    layerId: "official-records-dod-contracts",
+    source: "U.S. Department of War — Contracts (war.gov RSS)",
+    url: "/api/dod-contracts",
+    cadence: "Client poll 15 min · server cache 10 min · CDN 5 min",
+    attribution: "U.S. Department of War (war.gov, 옛 defense.gov) — Contracts",
+    notes:
+      "미 국방부 일일 계약 공고. war.gov Contracts RSS(ContentType=400)로 일자별 공고를 받고, 최신 1~2일 본문이 열리면 소단위(Army·Navy·Air Force·DLA·MDA 등) 계약 문단에서 업체·금액·무기 체계 낱말을 뽑아 1등급 공식 원문(A4)으로 싣는다. 이 서버에서 본문 기사와 목록 HTML은 Akamai 403이라 본문이 막히면 일자 공고 제목만 남긴다. defense.gov는 war.gov로 301 넘어간다.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(국방부) 저작물 — 퍼블릭 도메인(17 U.S.C. §105). 출처(war.gov)를 표기하고 국방부가 보증한다는 식으로 쓰지 말 것.",
+  },
+  {
+    layerId: "official-records-usaspending-awards",
+    source: "USAspending.gov — U.S. DoD contract awards (U.S. Treasury open API)",
+    url: "/api/dod-contracts",
+    cadence: "Client poll 15 min · server cache 10 min · CDN 5 min",
+    attribution: "USAspending.gov — U.S. Department of the Treasury (api.usaspending.gov)",
+    notes:
+      "미 국방부(기관 코드 097)가 최근 새로 맺은 5천만 달러 이상 계약 중 탄약·미사일·화력통제·레이더·항공·우주·함정·추진(PSC 10~20·28·58) 품목을 USAspending.gov 공식 API `spending_by_award`에서 키 없이 읽는다. 응답의 금액·수주사·기준 의무일·설명·PSC를 있는 그대로 싣고 원문 주소는 `usaspending.gov/award/<generated_internal_id>`다. 최근 30일 창에 결과가 없으면 90 → 180 → 365일로 넓히고 실제로 읽은 창을 `usaspending.windowDays`에 남긴다. 없는 값을 지어내지 않는다.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(재무부 USAspending.gov) 공개 데이터 — 미 정부 저작물, 퍼블릭 도메인(17 U.S.C. §105). 출처(USAspending.gov)를 표기하고 정부가 보증한다는 식으로 쓰지 말 것.",
+  },
+  {
+    layerId: "official-records-sam-gov",
+    source: "SAM.gov — U.S. DoD contract opportunities (Get Opportunities API, API key required)",
+    url: "/api/dod-contracts",
+    cadence: "Client poll 15 min · server cache 10 min · only when SAM_GOV_API_KEY is set",
+    attribution: "SAM.gov — U.S. General Services Administration",
+    notes:
+      "미 국방부 입찰 공고(사전 공고·입찰·낙찰). SAM.gov Get Opportunities API는 무료 공개 API 키(`SAM_GOV_API_KEY`)가 있어야 응답한다. 키가 없으면 응답의 `samGov`가 `{ available: false, reason: \"api_key_missing\" }`으로 비활성 상태만 싣고 공고를 지어내지 않는다. 키를 넣으면 최근 14일 미 국방부 공고 중 PSC 분류나 제목이 무기·탄약·미사일·레이더·항공·함정에 닿는 항목만 싣는다.",
+    status: "planned",
+    ingest: "cached-api",
+    dataLicense: "public-domain",
+    commercialUse: "allowed",
+    commercialNote:
+      "미국 연방정부(GSA SAM.gov) 공개 데이터 — 미 정부 저작물, 퍼블릭 도메인(17 U.S.C. §105). 키를 넣기 전까지는 비활성(`api_key_missing`)이며, 출처(SAM.gov)를 표기하고 정부가 보증한다는 식으로 쓰지 말 것.",
+  },
+  {
+    layerId: "official-records-unsc-iaea",
+    source: "UN Meetings Coverage & Press Releases (press.un.org RSS) · IAEA News / Top News RSS",
+    url: "/api/unsc-iaea",
+    cadence: "Client poll 15 min · server cache 10 min · CDN 5 min",
+    attribution: "United Nations — press.un.org · International Atomic Energy Agency (IAEA) — iaea.org",
+    notes:
+      "UN 안보리 공식 보도자료·안보리 발언(press.un.org RSS)과 IAEA 핵시설·사찰·확산 관련 발표(iaea.org News·Top News RSS)를 1등급 공식 원문(A4)으로 싣는다. 보도자료 리드(설명)만 쓰고, 없는 본문을 지어내지 않는다. IAEA 개별 기사 HTML은 Cloudflare 403이라 피드가 준 글만 싣는다. 유엔 저작권 안내: 뉴스 자료는 출처를 밝히면 사용할 수 있다. IAEA 약관: 출처를 밝히고 IAEA의 보증을 암시하지 않으면 상업·비상업 제품에 쓸 수 있다.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "allowed",
+    commercialNote:
+      "UN 뉴스 자료는 출처 표기 조건으로 사용 가능(UN Copyright 안내), IAEA 사이트 콘텐츠는 출처를 밝히고 보증을 암시하지 않는 조건으로 상업 제품 이용 가능(IAEA 약관). 출처(UN·IAEA)와 원문 링크를 달고, 두 기관이 이 서비스를 보증한다는 인상을 주지 말 것.",
   },
 ];
 

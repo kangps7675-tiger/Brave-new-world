@@ -26,8 +26,8 @@ function verificationPlain(raw: string | null | undefined, en: boolean): string 
   if (!raw) return en ? "unknown" : "미상";
   const key = raw.trim().toLowerCase();
   const map: Record<string, { ko: string; en: string }> = {
-    confirmed: { ko: "확인됨", en: "confirmed" },
-    verified: { ko: "확인됨", en: "confirmed" },
+    confirmed: { ko: "확인", en: "confirmed" },
+    verified: { ko: "확인", en: "confirmed" },
     likely: { ko: "가능성 높음", en: "likely" },
     possible: { ko: "가능", en: "possible" },
     suspected: { ko: "의심", en: "suspected" },
@@ -104,7 +104,7 @@ export function SitrepLog({ lang }: { lang: LabelLanguage }) {
   if (status === "error") return null;
 
   return (
-    <div className="pointer-events-auto w-[min(88vw,17rem)] overflow-hidden rounded-xl border border-amber-400/25 bg-[#0d0a06]/90 shadow-xl backdrop-blur-md">
+    <div className="pointer-events-auto w-[min(88vw,17rem)] overflow-hidden rounded-xl border border-amber-400/25 bg-cv-bg shadow-xl">
       <button
         type="button"
         onClick={() => setCollapsed((v) => !v)}

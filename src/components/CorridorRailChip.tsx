@@ -126,7 +126,7 @@ export function CorridorRailChip({ corridor, lang = "ko", onDismiss }: Props) {
   return (
     <aside
       id="corridor-rail-chip"
-      className={`pointer-events-auto absolute right-3 top-20 ${zc("panel")} max-h-[min(70vh,520px)] w-[min(92vw,340px)] overflow-y-auto overflow-x-hidden rounded-xl border border-amber-300/25 bg-[#14110c]/92 shadow-2xl backdrop-blur-xl`}
+      className={`pointer-events-auto absolute right-3 top-20 ${zc("panel")} max-h-[min(70vh,520px)] w-[min(92vw,340px)] overflow-y-auto overflow-x-hidden rounded-xl border border-amber-300/25 bg-[#14110c]/92 shadow-2xl`}
     >
       <div className="flex items-start justify-between gap-2 border-b border-amber-200/10 px-3 py-2">
         <div className="min-w-0">

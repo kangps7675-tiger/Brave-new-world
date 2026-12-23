@@ -43,6 +43,8 @@ export type UseIncidentMarkersOptions = {
   layerViewState: ViewState;
   globeLodTier: GlobeLodTier;
   layerPrefs: LayerPrefs;
+  /** 화면 언어 — EN이면 한글 제목이 마커에 섞이지 않게 한다 */
+  lang: "ko" | "en";
 
   showChinaTaiwanIncidents: boolean;
   showChinaJapanIncidents: boolean;
@@ -80,6 +82,7 @@ export function useIncidentMarkers(opts: UseIncidentMarkersOptions) {
     layerViewState,
     globeLodTier,
     layerPrefs,
+    lang,
     showChinaTaiwanIncidents,
     showChinaJapanIncidents,
     showChinaPhilippinesIncidents,
@@ -202,6 +205,7 @@ export function useIncidentMarkers(opts: UseIncidentMarkersOptions) {
         newsItems,
         gdeltEvents: scoredEvents,
         newfeedsAttacks,
+        lang,
       }),
       conflictEventTheaters,
     );
@@ -222,6 +226,7 @@ export function useIncidentMarkers(opts: UseIncidentMarkersOptions) {
     conflictEventTheaters,
     globeLod.tier,
     intelDisconfirmCorpus,
+    lang,
     layerViewState,
     newsStreamPayload?.hero,
     newsStreamPayload?.stateMedia,

@@ -1,19 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useNewsStreamContext } from "@/components/BottomIntelStack";
 import { EventMarketReactionCard } from "@/components/EventMarketReactionCard";
 import { CounterfactualInvestCard } from "@/components/CounterfactualInvestCard";
-import { DailyPredictPanel } from "@/components/DailyPredictPanel";
 import { useLocale } from "@/contexts/LocaleContext";
 import { theaterLabel } from "@/lib/uiStrings";
 import type { NewsStreamItem, NewsTheater } from "@/lib/news/types";
 import type { ViewerMode } from "@/lib/viewPackages";
 import { viewerModeFromPackages } from "@/lib/viewPackages";
+import {
+  RETRO_COPY,
+  buildRetroInsight,
+  formatRetroNewsSource,
+  formatRetroSignalLine,
+  retroKindLabel,
+  retroRelationOf,
+} from "@/lib/retroactiveFollowup";
+import {
+  EMPTY_RETRO_ENTRIES,
+  getRetroFollowupEntries,
+  hydrateRetroFollowup,
+  subscribeRetroFollowup,
+} from "@/lib/retroactiveFollowupStore";
 
 type MobileAlertFeedProps = {
   onClose: () => void;
   viewerMode?: ViewerMode;
+  /** 후속 교차확인 카드에서 선행 신호 자리로 지구본을 옮긴다 */
+  onGoTo?: (lat: number, lng: number) => void;
 };
 
 /** 화면에 한 번에 보여줄 최대 기사 수 (오래된 건 굳이 다 안 당겨옴) */
@@ -34,32 +49,31 @@ function ageMinutesOf(item: NewsStreamItem): number {
  * (EventMarketReactionCard)을 같이 보여준다. 데이터는 이미 떠 있는 NewsStreamContext를
  * 그대로 읽으므로 추가 폴링·호출이 없다.
  */
-export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp }: MobileAlertFeedProps) {
+export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp, onGoTo }: MobileAlertFeedProps) {
+  // 후속 교차확인 — 선행 신호와 뒤늦게 뜬 후속 속보가 맞은 기록(발동한 것만)
+  const retroEntries = useSyncExternalStore(
+    subscribeRetroFollowup,
+    getRetroFollowupEntries,
+    () => EMPTY_RETRO_ENTRIES,
+  );
+  useEffect(() => {
+    hydrateRetroFollowup();
+  }, []);
+  const retroFired = useMemo(
+    () =>
+      retroEntries
+        .filter((entry) => entry.status === "fired" && entry.firedNews != null)
+        .sort((a, b) => (b.firedAt ?? 0) - (a.firedAt ?? 0))
+        .slice(0, 6),
+    [retroEntries],
+  );
+  const retroNow = Date.now();
   const { payload, viewPackages, preferEconomyNews, localizedTitle } = useNewsStreamContext();
   const { lang } = useLocale();
   const viewerMode: ViewerMode =
     viewerModeProp ??
     (preferEconomyNews ? "economy" : viewerModeFromPackages(viewPackages));
   const isEconomy = viewerMode === "economy";
-  /** 어제 정답률 — "나 말고도 하고 있다"는 사회적 신호라 예측 참여율에 영향이 큼 */
-  const [yesterdayCorrectPct, setYesterdayCorrectPct] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch("/api/daily-ranks?limit=1", { cache: "no-store" });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { yesterdayCorrectPct?: number | null };
-        if (!cancelled) setYesterdayCorrectPct(data.yesterdayCorrectPct ?? null);
-      } catch {
-        /* 실패해도 패널은 "집계 중"으로 표시됨 */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const groups = useMemo(() => {
     const items = (payload?.verified ?? [])
@@ -82,7 +96,7 @@ export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp }: MobileA
 
   return (
     <div
-      className="cv-compact-only pointer-events-auto fixed inset-x-0 bottom-0 z-[600] flex max-h-[55vh] flex-col rounded-t-2xl border-t border-sky-300/20 bg-[#050b18]/97 shadow-2xl backdrop-blur-xl"
+      className="cv-compact-only pointer-events-auto fixed inset-x-0 bottom-0 z-[600] flex max-h-[55vh] flex-col rounded-t-2xl border-t border-sky-300/20 bg-[#050b18]/97 shadow-2xl"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       role="dialog"
       aria-modal="false"
@@ -107,14 +121,88 @@ export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp }: MobileA
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {/*
-          오늘의 UP/DOWN 예측 — 모바일 유저가 63%인데 이 리텐션 엔진이 데스크톱 전용이라
-          대부분이 접근을 못 하던 상태였다. 시트 최상단에 둬서 열면 바로 보이게 한다.
-          (프롬프트가 없으면 컴포넌트가 스스로 null을 반환해 자리를 안 차지함)
-        */}
-        <div className="px-2.5 pt-2.5">
-          <DailyPredictPanel lang={lang} yesterdayCorrectPct={yesterdayCorrectPct} />
-        </div>
+        {/* 후속 교차확인 — 언젠가 떴던 선행 신호와 방금 뜬 후속 속보를 나란히. 인과는 단정하지 않는다 */}
+        {retroFired.length > 0 ? (
+          <div className="border-b border-teal-400/20 px-3 py-2" data-retro-inbox-section>
+            <p className="pb-1.5 text-meta font-semibold uppercase tracking-[0.14em] text-teal-200/85">
+              {RETRO_COPY.badge[lang === "en" ? "en" : "ko"]}
+            </p>
+            <ul className="space-y-2">
+              {retroFired.map((entry) => {
+                const news = entry.firedNews;
+                if (!news) return null;
+                const en = lang === "en";
+                const relation = retroRelationOf(entry);
+                const hasCoords = entry.lat != null && entry.lng != null;
+                const insight = buildRetroInsight(entry, news, en);
+                return (
+                  <li
+                    key={entry.id}
+                    data-retro-inbox-card
+                    className="rounded-lg border border-teal-400/30 bg-teal-400/[0.06] px-2.5 py-2"
+                  >
+                    <p className="text-micro font-semibold uppercase tracking-[0.08em] text-teal-200/85">
+                      {en ? retroKindLabel(entry, true) : retroKindLabel(entry, false)}
+                    </p>
+                    <div className="mt-1 grid grid-cols-1 gap-1">
+                      <p className="text-caption leading-snug text-slate-200" data-retro-inbox-signal>
+                        <span className="mr-1 rounded-[2px] bg-teal-400/15 px-1 font-mono text-micro font-bold text-teal-200">
+                          {RETRO_COPY.signalLabel[en ? "en" : "ko"]}
+                        </span>
+                        {formatRetroSignalLine(entry, retroNow, en)}
+                      </p>
+                      <p className="text-caption leading-snug text-slate-100" data-retro-inbox-news>
+                        <span className="mr-1 rounded-[2px] bg-teal-400/15 px-1 font-mono text-micro font-bold text-teal-200">
+                          {RETRO_COPY.newsLabel[en ? "en" : "ko"]}
+                        </span>
+                        {news.title}
+                        <span className="mt-0.5 block font-mono text-micro text-slate-400">
+                          {formatRetroNewsSource(news, retroNow, en)}
+                        </span>
+                      </p>
+                    </div>
+                    <p className="mt-1 text-micro font-semibold leading-snug text-teal-200" data-retro-inbox-relation>
+                      {RETRO_COPY.relation[relation][en ? "en" : "ko"]}
+                    </p>
+                    {insight ? (
+                      <p className="mt-0.5 text-caption leading-snug text-teal-50/90" data-retro-inbox-insight>
+                        {insight}
+                      </p>
+                    ) : null}
+                    <p className="text-micro leading-snug text-slate-400" data-retro-inbox-caveat>
+                      {RETRO_COPY.caveat[en ? "en" : "ko"]}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {hasCoords && onGoTo ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onGoTo(entry.lat as number, entry.lng as number);
+                            onClose();
+                          }}
+                          className="font-mono text-micro font-bold text-amber-200 underline-offset-2 hover:underline"
+                          data-retro-inbox-goto
+                        >
+                          {RETRO_COPY.openCrossCheck[en ? "en" : "ko"]} →
+                        </button>
+                      ) : null}
+                      {news.url ? (
+                        <a
+                          href={news.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono text-micro font-bold text-amber-200 underline-offset-2 hover:underline"
+                        >
+                          {RETRO_COPY.openOriginal[en ? "en" : "ko"]} ↗
+                        </a>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
 
         {payload?.hero ? (
           <div
@@ -122,21 +210,14 @@ export function MobileAlertFeed({ onClose, viewerMode: viewerModeProp }: MobileA
               isEconomy ? "border-emerald-400/15" : "border-amber-400/15"
             }`}
           >
-            <div className="px-3 pb-1 pt-1">
-              <span
-                className={`text-micro font-semibold uppercase tracking-[0.14em] ${
-                  isEconomy ? "text-emerald-200/80" : "text-amber-200/80"
-                }`}
-              >
-                {isEconomy
-                  ? lang === "en"
-                    ? "Markets ↔ Timeline"
-                    : "시장 ↔ 타임테이블"
-                  : lang === "en"
-                    ? "War ↔ Markets"
-                    : "전쟁 ↔ 이익"}
-              </span>
-            </div>
+            {/* 분쟁 모드는 판정 카드가 「사건 ↔ 시장」 이름표를 스스로 단다 — 같은 머리를 두 번 쓰지 않는다 */}
+            {isEconomy ? (
+              <div className="px-3 pb-1 pt-1">
+                <span className="text-micro font-semibold uppercase tracking-[0.14em] text-emerald-200/80">
+                  {lang === "en" ? "Markets ↔ Timeline" : "시장 ↔ 타임테이블"}
+                </span>
+              </div>
+            ) : null}
             {!isEconomy ? (
               <EventMarketReactionCard
                 theater={payload.hero.theater}

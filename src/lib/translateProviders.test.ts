@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  ANTHROPIC_MESSAGES_URL,
+  ANTHROPIC_SYSTEM,
+  DEFAULT_TRANSLATE_MODEL,
+  KOREAN_TRANSLATION_RULES,
+  cleanTranslatedText,
   configuredProviders,
   isUsableTranslation,
   translateWithProviders,
@@ -18,6 +23,22 @@ describe("configuredProviders", () => {
       "google-cloud",
       "gtx",
     ]);
+  });
+
+  it("Anthropic 키만 있으면 gtx보다 앞에 둔다 — gtx가 막힌 워커에서 제목 번역이 비지 않게", () => {
+    expect(configuredProviders({ ANTHROPIC_API_KEY: "sk-ant-x" }, { paid: true })).toEqual(["anthropic", "gtx"]);
+    // 화면 요청 번역(기본)은 Anthropic을 쓰지 않는다
+    expect(configuredProviders({ ANTHROPIC_API_KEY: "sk-ant-x" })).toEqual(["gtx"]);
+  });
+
+  it("공식 번역 키가 있으면 Anthropic은 그 뒤에 둔다(값이 드는 호출)", () => {
+    expect(
+      configuredProviders({ DEEPL_API_KEY: "k", GOOGLE_TRANSLATE_API_KEY: "g", ANTHROPIC_API_KEY: "sk-ant-x" }, { paid: true }),
+    ).toEqual(["deepl", "google-cloud", "anthropic", "gtx"]);
+  });
+
+  it("빈 문자열·공백 키는 없는 것으로 본다", () => {
+    expect(configuredProviders({ ANTHROPIC_API_KEY: "   " }, { paid: true })).toEqual(["gtx"]);
   });
 });
 
@@ -67,5 +88,116 @@ describe("translateWithProviders", () => {
       userAgent: "t",
     });
     expect(r).toBeNull();
+  });
+});
+
+describe("Anthropic 폴백", () => {
+  const anth = (text: string) => json({ content: [{ type: "text", text }] });
+
+  it("paid를 켜지 않은 화면 요청 번역은 키가 있어도 Anthropic을 부르지 않는다", async () => {
+    const f = vi.fn().mockResolvedValue(json([[["안녕", "hello"]]]));
+    await translateWithProviders("hello", "ko", {
+      env: { ANTHROPIC_API_KEY: "sk-ant-test" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+    });
+    expect(f.mock.calls.every((call) => String(call[0]) !== ANTHROPIC_MESSAGES_URL)).toBe(true);
+  });
+
+  it("공식 번역 키가 없으면 Anthropic으로 제목을 번역한다 — 워커의 gtx 차단을 피하는 길", async () => {
+    const f = vi.fn().mockResolvedValue(anth("호르무즈 해협 공동성명"));
+    const r = await translateWithProviders("Joint Statement on the Strait of Hormuz", "ko", {
+      env: { ANTHROPIC_API_KEY: "sk-ant-test" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+      paid: true,
+    });
+    expect(r).toEqual({ text: "호르무즈 해협 공동성명", provider: "anthropic" });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0][0])).toBe(ANTHROPIC_MESSAGES_URL);
+    const init = f.mock.calls[0][1] as RequestInit;
+    expect((init.headers as Record<string, string>)["x-api-key"]).toBe("sk-ant-test");
+    expect((init.headers as Record<string, string>)["anthropic-version"]).toBe("2023-06-01");
+    expect(JSON.parse(String(init.body))).toMatchObject({ model: DEFAULT_TRANSLATE_MODEL, temperature: 0 });
+  });
+
+  it("ANTHROPIC_LIGHT_MODEL 이 있으면 그 모델로 부른다", async () => {
+    const f = vi.fn().mockResolvedValue(anth("안녕"));
+    await translateWithProviders("hello", "ko", {
+      env: { ANTHROPIC_API_KEY: "k", ANTHROPIC_LIGHT_MODEL: "claude-test-model" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+      paid: true,
+    });
+    expect(JSON.parse(String((f.mock.calls[0][1] as RequestInit).body)).model).toBe("claude-test-model");
+  });
+
+  it("Anthropic이 실패하면 gtx로 넘어간다", async () => {
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(json({}, false))
+      .mockResolvedValueOnce(json([[["안녕"]]]));
+    const r = await translateWithProviders("hello", "ko", {
+      env: { ANTHROPIC_API_KEY: "k" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+      paid: true,
+    });
+    expect(r?.provider).toBe("gtx");
+  });
+
+  it("Anthropic이 원문을 그대로 돌려주면 실패로 보고 넘어간다", async () => {
+    const f = vi
+      .fn()
+      .mockResolvedValueOnce(anth("hello"))
+      .mockResolvedValueOnce(json([[["안녕"]]]));
+    const r = await translateWithProviders("hello", "ko", {
+      env: { ANTHROPIC_API_KEY: "k" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+      paid: true,
+    });
+    expect(r?.provider).toBe("gtx");
+  });
+
+  it("키가 없으면 Anthropic을 부르지 않는다", async () => {
+    const f = vi.fn().mockResolvedValue(json([[["안녕"]]]));
+    await translateWithProviders("hello", "ko", { env: {}, fetchImpl: f as unknown as typeof fetch, userAgent: "t", paid: true });
+    expect(String(f.mock.calls[0][0])).toContain("translate.googleapis.com");
+  });
+});
+
+describe("cleanTranslatedText", () => {
+  it("모델이 붙인 따옴표·코드 펜스·머리말을 걷어 낸다", () => {
+    expect(cleanTranslatedText('"안녕하세요"')).toBe("안녕하세요");
+    expect(cleanTranslatedText("```\n안녕하세요\n```")).toBe("안녕하세요");
+    expect(cleanTranslatedText("번역: 안녕하세요")).toBe("안녕하세요");
+    expect(cleanTranslatedText("  안녕하세요  ")).toBe("안녕하세요");
+  });
+});
+
+describe("한국어 번역 프롬프트 — 번역체 금지", () => {
+  it("시스템 프롬프트에 어순·대명사·피동·직역투 금지 규칙이 들어간다", () => {
+    expect(ANTHROPIC_SYSTEM).toContain("자연스러운 한국어 어문");
+    expect(ANTHROPIC_SYSTEM).toContain(KOREAN_TRANSLATION_RULES[0]);
+    expect(ANTHROPIC_SYSTEM).toMatch(/영어 어순/);
+    expect(ANTHROPIC_SYSTEM).toMatch(/그것은·그것이·그들은·당신은/);
+    expect(ANTHROPIC_SYSTEM).toMatch(/에 의해/);
+    expect(ANTHROPIC_SYSTEM).toMatch(/에 관한/);
+  });
+
+  it("한국어 번역 요청에 자연스러운 한국어 어문과 원문 유지 지시를 넣는다", async () => {
+    const f = vi.fn().mockResolvedValue(json({ content: [{ type: "text", text: "호르무즈 해협 봉쇄 경고" }] }));
+    await translateWithProviders("Iran warns it may close the Strait of Hormuz", "ko", {
+      env: { ANTHROPIC_API_KEY: "sk-ant-test" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+      paid: true,
+    });
+    const init = f.mock.calls[0][1] as RequestInit;
+    const body = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
+    expect(body.messages[0].content).toContain("자연스러운 한국어 어문");
+    expect(body.messages[0].content).toContain("번역투");
+    expect(body.messages[0].content).toContain("Iran warns it may close the Strait of Hormuz");
   });
 });

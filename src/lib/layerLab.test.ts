@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LAYER_PREFS } from "@/lib/layerPrefs";
-import { enforceLabTier, isLabLayerKey, LAB_LAYER_KEYS } from "./layerLab";
+import { enforceLabTier, isLabLayerKey, isLabPanelItem, LAB_LAYER_KEYS } from "./layerLab";
 
 const KEEP = [
   "showAis", "showAisMilitary", "showAisCommercial", "showDisguisedVessels", "showAirTraffic",
   "showMilitaryActivity", "showGpsInterference", "showFirmsFires", "showUkraineControl",
-  "showNeptun", "showTzevaAdom", "showUkmtoIncidents", "showNavareaWarnings", "showConflictEvents",
-  "showPorts", "showUsCarriers", "showAlliedBlocs",
+  "showNeptun", "showTzevaAdom", "showUkmtoIncidents", "showNavareaWarnings", "showMilitaryWarningZones", "showConflictEvents",
+  "showUsCarriers", "showAlliedBlocs",
   "showAxisNetwork", "showConflictTheaterIran", "showConflictTheaterUkraine",
+  // 확전 신호 배너 — 2026-12-19 일반 화면으로 올렸다
+  "showEscalationSignals",
 ];
 
 describe("layerLab", () => {
@@ -18,6 +20,11 @@ describe("layerLab", () => {
   });
   it("증거·맥락·승격 레이어는 실험실에 없다", () => {
     for (const k of KEEP) expect(isLabLayerKey(k)).toBe(false);
+  });
+  it("확전 신호는 레이어 패널에서도 숨기지 않는다", () => {
+    expect(isLabPanelItem("escalation-signals")).toBe(false);
+    const out = enforceLabTier({ ...DEFAULT_LAYER_PREFS, showEscalationSignals: true }, false);
+    expect(out.showEscalationSignals).toBe(true);
   });
   it("뺀 레이어는 lab 플래그가 켜져도 OFF, 증거 키는 유지", () => {
     const on = { ...DEFAULT_LAYER_PREFS, showAis: true, showGemSolar: true, showCrinkInfraRoad: true };

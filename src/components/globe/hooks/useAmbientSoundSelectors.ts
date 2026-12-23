@@ -37,7 +37,6 @@ type AmbientSoundInputs = {
   showGasPipelines: boolean;
   showAiDataCenters: boolean;
   showInternetExchanges: boolean;
-  showPorts: boolean;
   showShippingLanes: boolean;
   showLngTerminals: boolean;
   showEconomicCenters: boolean;
@@ -70,7 +69,6 @@ export function useAmbientSoundSelectors(inputs: AmbientSoundInputs): {
     showGasPipelines,
     showAiDataCenters,
     showInternetExchanges,
-    showPorts,
     showShippingLanes,
     showLngTerminals,
     showEconomicCenters,
@@ -165,7 +163,7 @@ export function useAmbientSoundSelectors(inputs: AmbientSoundInputs): {
     if (!isEconomyViewer) return null;
     if (showOilPipelines || showGasPipelines) return "pipeline";
     if (showAiDataCenters || showInternetExchanges) return "datacenter";
-    if (showPorts || showShippingLanes) return "port";
+    if (showShippingLanes) return "port";
     if (showLngTerminals) return "lng";
     if (showEconomicCenters) return "construction";
     return null;
@@ -177,7 +175,6 @@ export function useAmbientSoundSelectors(inputs: AmbientSoundInputs): {
     showInternetExchanges,
     showLngTerminals,
     showOilPipelines,
-    showPorts,
     showShippingLanes,
   ]);
 

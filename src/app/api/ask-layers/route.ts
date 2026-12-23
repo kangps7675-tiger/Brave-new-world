@@ -1,4 +1,6 @@
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
+import { checkIpRateLimit, RATE_PRESETS, rateLimitJsonResponse } from "@/lib/apiRateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getCached, setCached } from "@/lib/apiCache";
 import { isApiStubMode } from "@/lib/apiStubMode";
@@ -13,7 +15,7 @@ import {
   type AskLayersResolved,
 } from "@/lib/askLayersIntent";
 import { loadDailyRanks, utcRankDate } from "@/lib/dailyRanks";
-import { getServerAnthropicApiKey } from "@/lib/llm/anthropicEnv";
+import { getAnthropicLightModel, getServerAnthropicApiKey } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 
 export const runtime = "nodejs";
@@ -21,8 +23,7 @@ export const dynamic = "force-dynamic";
 
 const CACHE_MS = 30 * 60 * 1000;
 const SERVER_MAX_PER_DAY = 8;
-const HAIKU_MODEL =
-  process.env.ASK_LAYERS_MODEL?.trim() || "claude-haiku-4-5-20251001";
+const HAIKU_MODEL = process.env.ASK_LAYERS_MODEL?.trim() || getAnthropicLightModel();
 
 const serverDayHits = new Map<string, { count: number; day: string }>();
 
@@ -107,6 +108,11 @@ function toResponse(
  * 질문 → 의도 → 레이어 패치. 규칙은 무료, LLM은 IP당 일 8회.
  */
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
+  const limited = checkIpRateLimit(request, RATE_PRESETS.askLayers);
+  if (!limited.ok) return rateLimitJsonResponse(limited, "Too many layer questions");
+
   let body: Record<string, unknown> = {};
   try {
     body = (await request.json()) as Record<string, unknown>;

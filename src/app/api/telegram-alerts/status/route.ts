@@ -1,11 +1,11 @@
 import fs from "fs";
 import path from "path";
-import { NextResponse } from "next/server";
 import { getTelegramAlertStore } from "@/lib/telegramAlertStore";
 import { TELEGRAM_CHANNEL_COUNT, TELEGRAM_CATALOG_NOTE } from "@/lib/telegramAlerts";
 import { isTelegramEmbedEnabled } from "@/lib/telegramEmbedScrape";
 import { readTelegramAlertsFromD1 } from "@/lib/d1LiveSnapshots";
-import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
+import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import { jsonWithContentEtag } from "@/lib/pollingEtag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ const SESSION_FILE = path.join(
 );
 const LIVE_FILE = path.join(process.cwd(), "public", "data", "live", "telegram-alerts.json");
 
-export async function GET() {
+export async function GET(request: Request) {
   const embedMode = isTelegramEmbedEnabled();
   const sessionExists = fs.existsSync(SESSION_FILE);
   let alertCount = getTelegramAlertStore().alerts.length;
@@ -39,17 +39,23 @@ export async function GET() {
     if (fromD1) alertCount = fromD1.count;
   }
 
-  return NextResponse.json({
-    embedMode,
-    sessionExists,
-    alertCount,
-    channelCount: TELEGRAM_CHANNEL_COUNT,
-    catalogNote: TELEGRAM_CATALOG_NOTE,
-    needsAuth: embedMode ? false : !sessionExists,
-    collectorHint: embedMode
-      ? "POST /api/telegram-alerts/sync (public embed, no login)"
-      : sessionExists
-        ? "python scripts/telegram-osint/collector.py"
-        : "python scripts/telegram-osint/auth.py",
-  }, { headers: NO_STORE_HEADERS });
+  // 수집 방식·채널 수·속보 수는 사용자마다 같고 분 단위로만 바뀐다. 엣지 60초.
+  // 내용이 같으면 ETag로 304 — 30초 폴링이 JSON을 다시 파싱하지 않는다.
+  return jsonWithContentEtag(
+    request,
+    {
+      embedMode,
+      sessionExists,
+      alertCount,
+      channelCount: TELEGRAM_CHANNEL_COUNT,
+      catalogNote: TELEGRAM_CATALOG_NOTE,
+      needsAuth: embedMode ? false : !sessionExists,
+      collectorHint: embedMode
+        ? "POST /api/telegram-alerts/sync (public embed, no login)"
+        : sessionExists
+          ? "python scripts/telegram-osint/collector.py"
+          : "python scripts/telegram-osint/auth.py",
+    },
+    { headers: publicCacheHeaders(CDN_CACHE.telegramStatus) },
+  );
 }

@@ -26,6 +26,59 @@ export const CHOKE_TO_PORTWATCH: Record<string, string> = {
 export const PORTWATCH_CHOKEPOINTS_URL =
   "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query";
 
+/**
+ * 무역로 노드(seaRoutes) ↔ PortWatch 초크. 항로가 어느 해협을 지나는지 그대로 통과량 카드로 잇는다.
+ */
+export const SEA_NODE_TO_PORTWATCH: Record<string, string> = {
+  "hormuz-w": "choke-hormuz",
+  "hormuz-e": "choke-hormuz",
+  "gulf-mid": "choke-hormuz",
+  "gulf-n": "choke-hormuz",
+  suez: "choke-suez",
+  "suez-gulf": "choke-suez",
+  "port-said": "choke-suez",
+  "red-sea-n": "choke-suez",
+  bab: "choke-bab-el-mandeb",
+  aden: "choke-bab-el-mandeb",
+  malacca: "choke-malacca",
+  "malacca-s": "choke-malacca",
+  "malacca-w": "choke-malacca",
+  singapore: "choke-malacca",
+  "taiwan-strait": "choke-taiwan",
+  "taiwan-n": "choke-taiwan",
+  "taiwan-e": "choke-taiwan",
+  "panama-n": "choke-panama",
+  "panama-s": "choke-panama",
+  bosphorus: "choke-bosporus",
+  dardanelles: "choke-bosporus",
+  gibraltar: "choke-gibraltar",
+  agulhas: "choke-good-hope",
+  cape: "choke-good-hope",
+};
+
+/** 지나는 길목에 해당하는 PortWatch 초크 id (순서 유지·중복 제거) */
+export function chokesForRouteNodes(nodeIds: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const id of nodeIds) {
+    const choke = SEA_NODE_TO_PORTWATCH[id];
+    if (choke && !out.includes(choke)) out.push(choke);
+  }
+  return out;
+}
+
+/** 화면에 쓰는 초크 이름 */
+export const PORTWATCH_CHOKE_LABEL: Record<string, { ko: string; en: string }> = {
+  "choke-hormuz": { ko: "호르무즈", en: "Hormuz" },
+  "choke-suez": { ko: "수에즈", en: "Suez" },
+  "choke-bab-el-mandeb": { ko: "바브엘만데브", en: "Bab el-Mandeb" },
+  "choke-malacca": { ko: "말라카", en: "Malacca" },
+  "choke-taiwan": { ko: "대만해협", en: "Taiwan Strait" },
+  "choke-panama": { ko: "파나마", en: "Panama" },
+  "choke-bosporus": { ko: "보스포루스", en: "Bosporus" },
+  "choke-gibraltar": { ko: "지브롤터", en: "Gibraltar" },
+  "choke-good-hope": { ko: "희망봉", en: "Cape of Good Hope" },
+};
+
 export type PortWatchDaily = {
   portid: string;
   date: string; // ISO date

@@ -26,6 +26,17 @@ const CAP_EXEMPT_KEYS = new Set<keyof LayerPrefs>([
   "showGscpiGauge",
   "showSesChip",
   "showLogisticsStress",
+  /** 레이어가 아니라 군사 항공기 안의 표시 필터 */
+  "showMilitaryAirCoreOnly",
+  /** 진영색 마스터 스위치 — 지도 데이터가 아니라 음영 표시를 한꺼번에 끄는 스위치 */
+  "showFactionColors",
+  /**
+   * 밤 경계·야경 — 화면 위 데이터가 아니라 배경 조명이다. 슬롯을 쓰면 기본 ON이라
+   * 모든 사용자가 레이어 하나를 잃는다(일반 30 · Ultra 16 상한).
+   */
+  "showNightSide",
+  /** 밤 쪽 폭발 섬광 — 불꽃에 딸린 효과라 슬롯을 쓰지 않는다 */
+  "showStrikeFlash",
   ...Object.values(CONFLICT_THEATER_PREF_KEY),
 ]);
 
@@ -38,12 +49,13 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showWarZones",
   "showDiplomaticTension",
   "showAlliedBlocs",
-  "showGeoEconBlocs",
   "showEastAsiaAdiz",
   "showIslandChains",
   "showAxisNetwork",
   "showMissileSilos",
   "showStrategicMissileBases",
+  "showStrategicNuclearSites",
+  "showNuclearSubWatch",
   "showGdeltWar",
   "showGdeltOceanCompetition",
   "showFirmsFires",
@@ -51,6 +63,8 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showWeeklyShipMoves",
   "showUkmtoIncidents",
   "showNavareaWarnings",
+  "showMilitaryWarningZones",
+  "showMilitaryExercises",
   "showMilitaryActivity",
   "showMilitaryBases",
   "showRokMilitaryBases",
@@ -60,7 +74,6 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showAustraliaMilitaryBases",
   "showEasternNatoMilitaryBases",
   "showShippingLanes",
-  "showPorts",
   "showLogisticsRisk",
   "showOilPipelines",
   "showGasPipelines",
@@ -103,6 +116,8 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showGemIronOre",
   "showNuclearSites",
   "showCityLabels",
+  "showClouds",
+  "showCelestial",
 ];
 
 export function isLayerCapCountedKey(key: keyof LayerPrefs): boolean {

@@ -1,0 +1,876 @@
+[
+  {
+    "id": "industry.defense.export.annual",
+    "channel": "industry",
+    "labelKo": "방산 수출액(연간)",
+    "labelEn": "Defense exports, annual",
+    "value": {
+      "2022": 17.3,
+      "2023": 13.5,
+      "2024": 9.5,
+      "2025": 15.4
+    },
+    "unit": "USD billion",
+    "asOf": "2022-2025",
+    "note": "2025 up 60.4% y/y (23.2 trillion won). Reported by a newspaper citing DAPA; DAPA original not opened.",
+    "sources": [
+      {
+        "name": "Seoul Economic Daily (citing DAPA)",
+        "url": "https://en.sedaily.com/politics/2026/03/25/koreas-defense-exports-hit-154b-in-2025-set-to-grow-further",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.defense.export.2026forecast",
+    "channel": "industry",
+    "labelKo": "2026 방산 수출 전망",
+    "labelEn": "Defense exports 2026 forecast",
+    "value": 27,
+    "unit": "USD billion (forecast)",
+    "asOf": "2026 (forecast)",
+    "note": "Forecast of over $27bn based on Export-Import Bank of Korea data per Korea Times; not an actual figure and no 2026 actuals found.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/business/companies/20260919/k-defense-exports-enter-new-phase",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.defense.buyers.poland",
+    "channel": "industry",
+    "labelKo": "폴란드 비중",
+    "labelEn": "Poland share of Korean arms exports",
+    "value": {
+      "sipri_2020_24_share_pct": 46,
+      "dapa_2025_share_pct_over": 40
+    },
+    "unit": "percent",
+    "asOf": "SIPRI 2020-24; 2025",
+    "note": "SIPRI: Poland took 46% of Korea's 2020-24 exports; newspaper citing DAPA says over 40% of 2025 exports. Over half of 2020-24 exports went to Europe.",
+    "sources": [
+      {
+        "name": "SIPRI commentary",
+        "url": "https://www.sipri.org/commentary/topical-backgrounder/2025/can-growth-trend-south-koreas-arms-industry-last",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "Seoul Economic Daily (citing DAPA)",
+        "url": "https://en.sedaily.com/politics/2026/03/25/koreas-defense-exports-hit-154b-in-2025-set-to-grow-further",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "verified",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.defense.sipri.rank",
+    "channel": "industry",
+    "labelKo": "SIPRI 무기수출 순위",
+    "labelEn": "South Korea rank among arms exporters (SIPRI 2020-24)",
+    "value": {
+      "rank": 10,
+      "global_share_pct": 2.2
+    },
+    "unit": "rank / percent",
+    "asOf": "2020-2024",
+    "note": "Share was 0.9% a decade earlier. SIPRI's 2021-25 release (March 2026) press page did not state Korea's rank or share; the fact sheet PDF was not opened, so the 2021-25 figure is missing.",
+    "sources": [
+      {
+        "name": "SIPRI",
+        "url": "https://www.sipri.org/commentary/topical-backgrounder/2025/can-growth-trend-south-koreas-arms-industry-last",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "verified",
+    "refreshDays": 365
+  },
+  {
+    "id": "industry.defense.sipri.europe_nato",
+    "channel": "industry",
+    "labelKo": "유럽 NATO 2위 공급국",
+    "labelEn": "Korea as supplier to European NATO members (SIPRI 2021-25)",
+    "value": 8.6,
+    "unit": "percent of European NATO arms imports",
+    "asOf": "2021-2025",
+    "note": "Second behind the US (58%), ahead of Israel (7.7%) and France (7.4%).",
+    "sources": [
+      {
+        "name": "SIPRI press release",
+        "url": "https://www.sipri.org/media/press-release/2026/global-arms-flows-jump-nearly-10-cent-european-demand-soars",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "verified",
+    "refreshDays": 365
+  },
+  {
+    "id": "industry.defense.contract.poland_chunmoo3",
+    "channel": "industry",
+    "labelKo": "폴란드 천무 3차 계약",
+    "labelEn": "Poland Chunmoo 3rd execution contract",
+    "value": {
+      "value_krw_tn": 5.6,
+      "value_usd_bn": 4.1,
+      "date": "2025-12-29/30"
+    },
+    "unit": "KRW trillion / USD billion",
+    "asOf": "2025-12",
+    "note": "CGR-080 missiles, deliveries from 2030, produced in Poland by a Hanwha-WB JV. Sources disagree by a day on signing date (Dec 29 vs Dec 30). Cumulative Chunmoo deals about 12.6 trillion won.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/southkorea/globalcommunity/20251230/hanwha-aerospace-signs-4-bil-chunmoo-missile-contract-with-poland",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "Seoul Economic Daily (citing DAPA)",
+        "url": "https://en.sedaily.com/politics/2026/03/25/koreas-defense-exports-hit-154b-in-2025-set-to-grow-further",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.defense.contract.poland_k2_2",
+    "channel": "industry",
+    "labelKo": "폴란드 K2 2차 계약",
+    "labelEn": "Poland K2 second contract (180 tanks)",
+    "value": {
+      "date": "2025-07-02",
+      "tanks": 180,
+      "value_usd_bn_estimate": 6.7
+    },
+    "unit": "date / USD billion",
+    "asOf": "2025-07",
+    "note": "Official value not disclosed; $6.7bn is an industry estimate. Signing date inferred from a July 2 article saying Wednesday.",
+    "sources": [
+      {
+        "name": "Daum/Yonhap",
+        "url": "https://v.daum.net/v/20250702193532637",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.defense.poland.cumulative",
+    "channel": "industry",
+    "labelKo": "폴란드 누적 계약",
+    "labelEn": "Poland signed execution contracts, cumulative",
+    "value": 31,
+    "unit": "KRW trillion",
+    "asOf": "as of 2025-12",
+    "note": "Signed execution contracts only, per Korea Times.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/southkorea/globalcommunity/20251230/hanwha-aerospace-signs-4-bil-chunmoo-missile-contract-with-poland",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.defense.contract.other_2025",
+    "channel": "industry",
+    "labelKo": "루마니아 K9·UAE·사우디 등",
+    "labelEn": "Other reported deals: Romania K9/K10, Peru ships, Gulf Cheongung-II",
+    "value": {
+      "romania_k9_k10_krw_tn": 1.3,
+      "peru_navy_krw_bn": 640,
+      "saudi_uae_cheongung_maint_krw_tn_approx": 5
+    },
+    "unit": "KRW",
+    "asOf": "2025",
+    "note": "Dates not given by the source. FA-50 Poland and Middle East flagship contract dates not verified.",
+    "sources": [
+      {
+        "name": "Seoul Economic Daily (citing DAPA)",
+        "url": "https://en.sedaily.com/politics/2026/03/25/koreas-defense-exports-hit-154b-in-2025-set-to-grow-further",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.nuclear.dukovany.contract",
+    "channel": "industry",
+    "labelKo": "두코바니 계약",
+    "labelEn": "Dukovany EPC contract (KHNP, 2x APR1000)",
+    "value": {
+      "signed": "2025-06-04",
+      "value_czk_bn": 407,
+      "value_usd_bn": 18.6
+    },
+    "unit": "CZK billion / USD billion",
+    "asOf": "2025-06",
+    "note": "Owner EDU II (80% Czech state, 20% CEZ). Signed after a Czech court lifted an EDF-related injunction; EU preliminary foreign-subsidy review noted at the time.",
+    "sources": [
+      {
+        "name": "World Nuclear News",
+        "url": "https://world-nuclear-news.org/articles/khnp-sets-out-plans-for-usd186bn-czech-nuclear-project",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "NEI Magazine",
+        "url": "https://www.neimagazine.com/news/dukovany-deal-signed/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 60
+  },
+  {
+    "id": "industry.nuclear.dukovany.status",
+    "channel": "industry",
+    "labelKo": "두코바니 현황",
+    "labelEn": "Dukovany status as of Dec 2026",
+    "value": {
+      "status": "contract with Czech owner signed; KHNP ended talks with Daewoo E&C-Doosan Enerbility construction consortium on 2026-10-29 and is drafting an alternative plan to pick a new builder; on 2026-11-03 KHNP told ČTK the agreed schedule is unchanged, with construction starting in 2029"
+    },
+    "unit": "text",
+    "asOf": "2026-11-03",
+    "note": "Dispute over price and cost-overrun risk allocation. KHNP says the schedule is unchanged and work on key parts continues; a replacement builder is not yet chosen. Original plan: permit 2029, commissioning late 2036.",
+    "sources": [
+      {
+        "name": "Korea JoongAng Daily",
+        "url": "https://www.koreajoongangdaily.com/business/khnp-drops-daewoo-eampc-doosan-enerbility-from-czech-nuclear-construction/12944515",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "oEnergetice.cz (ČTK)",
+        "url": "https://oenergetice.cz/en/nuclear-power/khnp-reassures-schedule-for-the-czech-dukovany-project-unchanged-construction-set-to-begin-in-2029",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 30
+  },
+  {
+    "id": "industry.nuclear.westinghouse.settlement",
+    "channel": "industry",
+    "labelKo": "웨스팅하우스 IP 합의",
+    "labelEn": "KHNP/KEPCO-Westinghouse IP settlement",
+    "value": {
+      "date": "2025-01-16/17",
+      "official_terms": "confidential"
+    },
+    "unit": "text",
+    "asOf": "2025-01",
+    "note": "Official announcement said disputes were resolved and details confidential. Reported unofficially (one outlet): about $650m goods/services plus $175m licence fee per exported reactor, 50 years, bars on bidding in North America, EU (ex-Czech), UK, Japan, Ukraine. Treat terms as unconfirmed.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/business/companies/20250117/khnp-kepco-agree-with-westinghouse-to-settle-intellectual-property-dispute",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "Neutron Bytes",
+        "url": "https://neutronbytes.com/2026/10/08/how-westinghouse-and-korea-carve-up-the-nuclear-reactor-export-market/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.nuclear.barakah",
+    "channel": "industry",
+    "labelKo": "바라카",
+    "labelEn": "UAE Barakah (4x APR1400)",
+    "value": {
+      "units": 4,
+      "share_of_uae_electricity_pct": 25
+    },
+    "unit": "units / percent",
+    "asOf": "2026",
+    "note": "Operating; about 25% of UAE electricity per a blog-type outlet. Contract date and value not verified.",
+    "sources": [
+      {
+        "name": "Neutron Bytes",
+        "url": "https://neutronbytes.com/2026/10/08/how-westinghouse-and-korea-carve-up-the-nuclear-reactor-export-market/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.nuclear.poland_egypt",
+    "channel": "industry",
+    "labelKo": "폴란드·이집트 원전",
+    "labelEn": "Poland and Egypt nuclear projects",
+    "value": null,
+    "unit": "n/a",
+    "asOf": "2026",
+    "note": "Neutron Bytes says KHNP effectively withdrew from a Polish project; Egypt El Dabaa not verified (not Korean-led in any source opened).",
+    "sources": [
+      {
+        "name": "Neutron Bytes",
+        "url": "https://neutronbytes.com/2026/10/08/how-westinghouse-and-korea-carve-up-the-nuclear-reactor-export-market/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "unverified",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.ship.orders.2026ytd",
+    "channel": "industry",
+    "labelKo": "신규 수주 점유율 2026 1~11월",
+    "labelEn": "Korea share of new ship orders, Jan-Nov 2026",
+    "value": {
+      "korea_pct": 14,
+      "korea_cgt_m": 12.89,
+      "china_pct": 78,
+      "global_cgt_m": 91.22
+    },
+    "unit": "percent / million CGT",
+    "asOf": "2026-01 to 2026-11",
+    "note": "Clarksons data via Herald Business. Global orders up 58% y/y; China up 94%.",
+    "sources": [
+      {
+        "name": "Herald Business (Clarksons)",
+        "url": "https://mbiz.heraldcorp.com/article/10959633",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 30
+  },
+  {
+    "id": "industry.ship.orders.2025",
+    "channel": "industry",
+    "labelKo": "신규 수주 점유율 2025",
+    "labelEn": "Korea share of new ship orders, 2025",
+    "value": {
+      "korea_pct": 21,
+      "korea_cgt_m": 11.6,
+      "china_pct": 63,
+      "global_cgt_m": 56.43
+    },
+    "unit": "percent / million CGT",
+    "asOf": "2025",
+    "note": "Clarksons via Asiae (article marked AI-translated, dated oddly).",
+    "sources": [
+      {
+        "name": "Asiae (Clarksons)",
+        "url": "https://view.asiae.co.kr/en/article/2026010709203304033",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.ship.backlog",
+    "channel": "industry",
+    "labelKo": "수주잔량",
+    "labelEn": "Order backlog, end Nov 2026",
+    "value": {
+      "korea_cgt_m": 38.56,
+      "korea_pct": 16,
+      "china_cgt_m": 161.91,
+      "china_pct": 69,
+      "global_cgt_m": 235.07
+    },
+    "unit": "million CGT / percent",
+    "asOf": "2026-11-30",
+    "note": "Clarksons via Herald Business.",
+    "sources": [
+      {
+        "name": "Herald Business (Clarksons)",
+        "url": "https://mbiz.heraldcorp.com/article/10959633",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 30
+  },
+  {
+    "id": "industry.ship.lng.share2026",
+    "channel": "industry",
+    "labelKo": "LNG선 수주 점유율",
+    "labelEn": "Korea share of LNG carrier orders",
+    "value": {
+      "korea_pct": 61.2,
+      "korea_vessels": 40,
+      "china_pct": 38.8,
+      "china_vessels": 26,
+      "global_vessels": 66
+    },
+    "unit": "percent / vessels",
+    "asOf": "2026-01-01 to 2026-09-18",
+    "note": "Clarksons via Business Korea/Hellenic Shipping News; same article reports China share was 42.8% in 2024 and 8.1% in 2025. No Jan-Nov LNG figure found.",
+    "sources": [
+      {
+        "name": "Hellenic Shipping News",
+        "url": "https://www.hellenicshippingnews.com/koreas-lng-carrier-edge-faces-chinas-rise/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 30
+  },
+  {
+    "id": "industry.ship.masga.framework",
+    "channel": "industry",
+    "labelKo": "MASGA 1,500억 달러",
+    "labelEn": "MASGA $150bn shipbuilding cooperation",
+    "value": {
+      "agreed": "2025-07",
+      "reaffirmed": "2025-10-29 summit (350bn pledge = 200bn cash + 150bn shipbuilding; 20bn/yr cap)"
+    },
+    "unit": "USD billion",
+    "asOf": "2025-07 to 2025-10",
+    "note": "Tariff on Korean goods cut from 25% to 15% under the Oct 29 2025 deal.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/foreignaffairs/20251029/seoul-and-washington-agree-on-details-of-tariff-deal",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/business/companies/20250826/summit-us-to-buy-korean-ships-as-korean-firms-rebuild-its-yards",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.ship.masga.hanwha",
+    "channel": "industry",
+    "labelKo": "한화 필리조선소",
+    "labelEn": "Hanwha Philly Shipyard and first US Navy order",
+    "value": {
+      "first_navy_order_usd_m": 269,
+      "announced": "2026-11-01 (approx)",
+      "philly_purchase_usd_m": 100,
+      "planned_invest_usd_bn": 5
+    },
+    "unit": "USD",
+    "asOf": "2024-2026",
+    "note": "Landing ship medium via TOTE Services, options for three more; construction from Q4 2027. Also White House summit documents (Aug 25 2025): HD Hyundai-KDB-Cerberus fund MOU, Samsung Heavy-Vigor MOU, no amounts.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/business/companies/20261101/hanwha-bags-1st-us-navy-shipbuilding-order",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/business/companies/20250826/summit-us-to-buy-korean-ships-as-korean-firms-rebuild-its-yards",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 60
+  },
+  {
+    "id": "industry.semi.dram.share",
+    "channel": "industry",
+    "labelKo": "DRAM 점유율 3Q26",
+    "labelEn": "DRAM revenue share 3Q26 (TrendForce)",
+    "value": {
+      "samsung_pct": 37.8,
+      "sk_hynix_pct": 28.7,
+      "micron_pct": 20.6,
+      "korea_combined_pct": 66.5,
+      "industry_usd_bn": 192.6
+    },
+    "unit": "percent",
+    "asOf": "2026-Q3",
+    "note": "Korea combined is my sum of the two reported shares. Private research firm. Counterpoint reports Samsung 38%, CXMT 9%.",
+    "sources": [
+      {
+        "name": "TrendForce",
+        "url": "https://www.trendforce.com/presscenter/news/20261201-13333.html",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "Counterpoint",
+        "url": "https://www.counterpointresearch.com/en/insights/dram-super-cycle-nears-dollar-200b",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.semi.nand.share",
+    "channel": "industry",
+    "labelKo": "NAND 점유율 3Q26",
+    "labelEn": "NAND revenue share 3Q26 (TrendForce)",
+    "value": {
+      "samsung_pct": 27.9,
+      "samsung_usd_bn": 28,
+      "sk_group_usd_bn": 17.7,
+      "kioxia_pct": 15,
+      "micron_pct": 14.5,
+      "sandisk_pct": 11.0
+    },
+    "unit": "percent / USD billion",
+    "asOf": "2026-Q3",
+    "note": "SK group (SK hynix + Solidigm) share not stated; revenue implies about 17-18% of the 5-firm total only, not computed here. Private research firm.",
+    "sources": [
+      {
+        "name": "TrendForce",
+        "url": "https://www.trendforce.com/presscenter/news/20261202-13336.html",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.semi.hbm.share",
+    "channel": "industry",
+    "labelKo": "HBM 점유율 2Q26",
+    "labelEn": "HBM revenue share Q2 2026 (Counterpoint)",
+    "value": {
+      "sk_hynix_pct": 50,
+      "samsung_pct": 33,
+      "micron_pct": 18
+    },
+    "unit": "percent",
+    "asOf": "2026-Q2",
+    "note": "SK hynix was 64% in Q2 2025. Sum exceeds 100 by rounding as reported. Q3 2026 HBM share not found. Private research firm.",
+    "sources": [
+      {
+        "name": "Counterpoint",
+        "url": "https://counterpointresearch.com/en/insights/global-hbm-market-share-q2-2026",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.semi.foundry.share",
+    "channel": "industry",
+    "labelKo": "파운드리 점유율 3Q26",
+    "labelEn": "Foundry share Q3 2026 (Counterpoint, pure-play basis)",
+    "value": {
+      "tsmc_pct": 75,
+      "samsung_pct": 6,
+      "smic_pct": 5
+    },
+    "unit": "percent",
+    "asOf": "2026-Q3",
+    "note": "Rounded figures from page summary; text elsewhere gives Samsung 6.4%. Basis is pure-foundry, not all foundry. TrendForce 3Q26 ranking page was not readable. Private research firm.",
+    "sources": [
+      {
+        "name": "Counterpoint",
+        "url": "https://www.counterpointresearch.com/global-semiconductor-foundry-market-share/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.semi.memory.global_production",
+    "channel": "industry",
+    "labelKo": "세계 메모리 생산 비중",
+    "labelEn": "Korea share of global memory production (wafer capacity)",
+    "value": null,
+    "unit": "percent",
+    "asOf": "n/a",
+    "note": "No source opened gives Korea's share of physical memory production; only revenue shares above. Reported: China accounts for about 30% of global NAND output (Asia Business Daily via TrendForce).",
+    "sources": [
+      {
+        "name": "TrendForce News",
+        "url": "https://www.trendforce.com/news/2025/04/18/news-chip-tariffs-loom-samsung-sk-hynix-brace-as-china-reportedly-makes-up-40-30-of-nand-output/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "unverified",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.battery.global",
+    "channel": "industry",
+    "labelKo": "배터리 글로벌 점유율",
+    "labelEn": "Korean EV-battery share, global, Jan-Sep 2026 (SNE Research)",
+    "value": {
+      "korea_three_combined_pct": 12.6,
+      "lges_pct": 8.2,
+      "sk_on_pct": 2.8,
+      "catl_pct": 39.1,
+      "byd_pct": 15.2,
+      "global_gwh": 994.5
+    },
+    "unit": "percent / GWh",
+    "asOf": "2026-01 to 2026-09",
+    "note": "Combined share down 4.1 points y/y. Samsung SDI figure not given in the article. Private research firm via Herald Business.",
+    "sources": [
+      {
+        "name": "Herald Business (SNE)",
+        "url": "https://biz.heraldcorp.com/article/10922254",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 30
+  },
+  {
+    "id": "industry.battery.exchina",
+    "channel": "industry",
+    "labelKo": "배터리 중국 제외 점유율",
+    "labelEn": "Korean EV-battery share excluding China, Jan-Oct 2026 (SNE Research)",
+    "value": {
+      "korea_three_combined_pct": 25.5,
+      "prior_year_pct": 37.3,
+      "lges_pct": 15.7,
+      "sk_on_pct": 6.4,
+      "samsung_sdi_pct": 3.4,
+      "catl_pct": 32.9,
+      "non_china_gwh": 488.3
+    },
+    "unit": "percent / GWh",
+    "asOf": "2026-01 to 2026-10",
+    "note": "Six Chinese firms combined 57.1% (44.3% a year earlier). Private research firm.",
+    "sources": [
+      {
+        "name": "Herald Business (SNE)",
+        "url": "https://biz.heraldcorp.com/article/10958901",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 30
+  },
+  {
+    "id": "industry.us.pledge.total",
+    "channel": "industry",
+    "labelKo": "대미 투자 3,500억 달러",
+    "labelEn": "Korea-US investment pledge",
+    "value": {
+      "total_usd_bn": 350,
+      "cash_usd_bn": 200,
+      "shipbuilding_usd_bn": 150,
+      "annual_cap_usd_bn": 20,
+      "date": "2025-10-29"
+    },
+    "unit": "USD billion",
+    "asOf": "2025-10-29",
+    "note": "Government-level pledge, not corporate capex.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/foreignaffairs/20251029/seoul-and-washington-agree-on-details-of-tariff-deal",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.us.pledge.hyundai",
+    "channel": "industry",
+    "labelKo": "현대차그룹 대미 투자",
+    "labelEn": "Hyundai Motor Group US investment 2025-2028",
+    "value": {
+      "usd_bn": 26,
+      "date": "2025-08-26",
+      "prior_usd_bn": 21
+    },
+    "unit": "USD billion",
+    "asOf": "2025-2028",
+    "note": "Company newsroom: steel mill in Louisiana, expanded auto capacity, robotics plant.",
+    "sources": [
+      {
+        "name": "Hyundai newsroom",
+        "url": "https://www.hyundai.com/worldwide/en/newsroom/detail/0000001003",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "verified",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.us.pledge.semis",
+    "channel": "industry",
+    "labelKo": "삼성 테일러·SK 인디애나",
+    "labelEn": "Samsung Taylor and SK hynix Indiana US investments",
+    "value": {
+      "samsung_taylor_usd_bn": 37,
+      "sk_hynix_indiana_usd_bn": 3.87
+    },
+    "unit": "USD billion",
+    "asOf": "as reported 2026-07",
+    "note": "Announcement dates not given in the source.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/amp/business/companies/20260705/samsung-sk-hyundais-investment-plans-fuel-us-trade-pressure-concerns",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.china.memory.footprint",
+    "channel": "industry",
+    "labelKo": "중국 생산 비중",
+    "labelEn": "Share of Korean memory output made in China",
+    "value": {
+      "samsung_xian_nand_pct": 40,
+      "sk_hynix_wuxi_dram_pct_over": 30,
+      "sk_hynix_wuxi_dram_pct_2024_alt": 40,
+      "sk_hynix_dalian_nand_pct": 29,
+      "samsung_dram_in_china": "none"
+    },
+    "unit": "percent of company output",
+    "asOf": "2024-2026",
+    "note": "Figures conflict: Wuxi DRAM over 30% (Korea Times 2026) vs nearly 40% (Sisa Journal via TrendForce 2025). Not from company filings.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/business/companies/20260330/korean-chip-giants-step-up-china-investments-to-combat-ai-memory-shortage",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "TrendForce News",
+        "url": "https://www.trendforce.com/news/2025/04/18/news-chip-tariffs-loom-samsung-sk-hynix-brace-as-china-reportedly-makes-up-40-30-of-nand-output/",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 180
+  },
+  {
+    "id": "industry.china.memory.capex2025",
+    "channel": "industry",
+    "labelKo": "중국 공장 투자 2025",
+    "labelEn": "China fab investment 2025 (company annual reports)",
+    "value": {
+      "samsung_xian_krw_bn": 465.4,
+      "sk_hynix_wuxi_krw_bn": 581.1,
+      "sk_hynix_dalian_krw_bn": 440.6
+    },
+    "unit": "KRW billion",
+    "asOf": "2025",
+    "note": "From annual reports filed with FSS as reported by Korea Times; filings not opened.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/business/companies/20260330/korean-chip-giants-step-up-china-investments-to-combat-ai-memory-shortage",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 365
+  },
+  {
+    "id": "industry.export.2025.items",
+    "channel": "industry",
+    "labelKo": "2025 품목별 수출",
+    "labelEn": "Exports by item, 2025",
+    "value": {
+      "total": 709.7,
+      "semiconductors": 173.4,
+      "cars": 72,
+      "ships": 32,
+      "petrochemical": 42.5,
+      "steel": 30.3,
+      "semis_share_pct_derived": 24.4,
+      "cars_share_pct_derived": 10.1,
+      "ships_share_pct_derived": 4.5
+    },
+    "unit": "USD billion / percent",
+    "asOf": "2025",
+    "note": "Shares are my division of reported values. Petroleum products value not found in sources opened (petrochemicals reported instead).",
+    "sources": [
+      {
+        "name": "Korea JoongAng Daily",
+        "url": "https://www.koreajoongangdaily.com/news/2026-01-01/business/economy/Koreas-exports-reach-alltime-high-of-7097-billion-in-2025/2490918",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.export.2026.nov",
+    "channel": "industry",
+    "labelKo": "2026년 11월 수출",
+    "labelEn": "November 2026 exports and chip share (MOTIE)",
+    "value": {
+      "total_usd_bn": 121.64,
+      "semis_usd_bn": 62.98,
+      "semis_share_pct": 51.8,
+      "jan_nov_total_usd_tn": 1.0518
+    },
+    "unit": "USD billion / percent",
+    "asOf": "2026-11",
+    "note": "First month with chips above 50% of exports; total exports doubled y/y. Reported via DigitalToday citing MOTIE; ministry release not opened.",
+    "sources": [
+      {
+        "name": "DigitalToday",
+        "url": "https://www.digitaltoday.co.kr/en/view/133349/november-exports-hit-record-121-64-billion-dollars-semiconductors-share-tops-50-percent-for-first-time",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 30
+  },
+  {
+    "id": "industry.export.petroleum",
+    "channel": "industry",
+    "labelKo": "석유제품 수출",
+    "labelEn": "Petroleum products exports",
+    "value": null,
+    "unit": "USD billion",
+    "asOf": "n/a",
+    "note": "Not found in opened sources.",
+    "sources": [],
+    "confidence": "unverified",
+    "refreshDays": 90
+  },
+  {
+    "id": "industry.rd.gdp",
+    "channel": "industry",
+    "labelKo": "R&D 비중",
+    "labelEn": "R&D spending share of GDP",
+    "value": {
+      "2025_pct": 5.2,
+      "2025_krw_tn": 139.3,
+      "2025_rank": 2,
+      "2024_pct": 5.13,
+      "2024_krw_tn": 131.0,
+      "2024_rank_of_24": 2
+    },
+    "unit": "percent of GDP",
+    "asOf": "2024-2025",
+    "note": "Second after Israel in both. 2025 figure from MSIT via Korea Times (OECD data as of March); 2024 from Japan NISTEP report via Asiae.",
+    "sources": [
+      {
+        "name": "Korea Times",
+        "url": "https://www.koreatimes.co.kr/southkorea/20261129/koreas-rd-spending-up-6-year-on-year-in-2025-report",
+        "retrievedAt": "2026-12-06"
+      },
+      {
+        "name": "Asiae (NISTEP)",
+        "url": "https://view.asiae.co.kr/en/article/2026090908462467388",
+        "retrievedAt": "2026-12-06"
+      }
+    ],
+    "confidence": "secondary",
+    "refreshDays": 365
+  }
+]

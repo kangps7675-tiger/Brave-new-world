@@ -1,13 +1,18 @@
 "use client";
 
-import { flashVerdictBasis, flashVerdictLabel, flashVerdictNote } from "@/lib/news/flashVerdict";
+import Link from "next/link";
+import { openExternalUrl } from "@/lib/externalLinkGuard";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
+import { flashVerdictLabel, flashVerdictTitle } from "@/lib/news/flashVerdict";
 import {
   createContext,
   forwardRef,
+  memo,
   useCallback,
   useContext,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,7 +37,6 @@ import { HoverHint } from "@/components/HoverHint";
 import { PanelSkeletonLines, IntelChipSkeletonRow } from "@/components/PanelSkeletons";
 import { EventMarketReactionCard } from "@/components/EventMarketReactionCard";
 import { CounterfactualInvestCard } from "@/components/CounterfactualInvestCard";
-import { StockTickerStrip } from "@/components/StockTickerStrip";
 import { IntelRelatedMarketsPanel } from "@/components/IntelRelatedMarketsPanel";
 import { ThemeCompanyBoard } from "@/components/ThemeCompanyBoard";
 import { IntelSheetSearchBar, type IntelSearchResult } from "@/components/IntelSheetSearchBar";
@@ -40,12 +44,52 @@ import { TelegramIntelFeed, alertMatchesMediaFilter } from "@/components/Telegra
 import { ViinaFrontEventsPanel } from "@/components/ViinaFrontEventsPanel";
 import { VideoNewsPanel } from "@/components/VideoNewsPanel";
 import { GdeltAlertPanel } from "@/components/GdeltAlertPanel";
+import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { useCompactUi } from "@/hooks/useCompactUi";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import {
+  estimateWeakDeviceHint,
+  hasStoredPerfPrefs,
+  loadPerfPrefs,
+} from "@/lib/ultraLiteMode";
+import { useBasemapTone } from "@/hooks/useBasemapTone";
+import {
+  useBottomNewsBackdropBright,
+  type BottomBackdropProbe,
+} from "@/hooks/useBottomNewsBackdropBright";
 import type { MenuCoreAlert } from "@/lib/regionFilter";
 import type { ViinaFrontEvent } from "@/lib/viinaFrontEvents";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
 import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
-import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
+import type { StackItem } from "@/lib/incidentStack/build";
+import {
+  EMPTY_BREAKING_FEED_UNREAD,
+  advanceBreakingFeedUnread,
+  breakingFeedCategoryLabel,
+  breakingFeedEntriesFromPayload,
+  breakingFeedPulseMs,
+  breakingFeedTranslationEntries,
+  formatFeedAge,
+  formatFeedClock,
+  formatUnreadBadge,
+  localizeBreakingFeedEntries,
+  markBreakingFeedRead,
+  mergeBreakingFeedEntries,
+  pickBreakingHeadline,
+  type BreakingFeedEntry,
+  type BreakingFeedKind,
+  type BreakingFeedUnreadState,
+} from "@/lib/news/breakingFeed";
+import {
+  BREAKING_FEED_ROW_HIGHLIGHT_MS,
+  EMPTY_BREAKING_FEED_SEEN,
+  advanceBreakingFeedSeen,
+  breakingFeedRowMotionEnabled,
+  type BreakingFeedSeenState,
+} from "@/lib/news/breakingFeedMotion";
+import { isMostlyKorean } from "@/lib/koreanTranslate";
+import { sameNewsStreamPayload } from "@/lib/pollingDedupe";
+import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withTranslationHeldMark, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
 import {
   localizedDisplayText,
   useLocalizedTextMap,
@@ -59,16 +103,28 @@ import {
   type EconomyGenreFilter,
 } from "@/lib/news/economyGenres";
 import { isEconomyNewsMode } from "@/lib/news/feedCatalog";
+import {
+  MARKET_MACRO_FILTERS,
+  filterMarketMacroEntries,
+  marketMacroCategoryLabel,
+  marketMacroFilterLabel,
+  type MarketMacroFilter,
+} from "@/lib/news/marketMacroNews";
+import { useMarketMacroFeed, type MarketMacroFeedSnapshot } from "@/lib/news/marketMacroStore";
+import { shouldFetchNewsLive } from "@/lib/news/newsPendingRetry";
 import { isGeopoliticsOnlyTheater } from "@/lib/news/regionalConflictNews";
 import type { ViewPackageId, ViewerMode } from "@/lib/viewPackages";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { useLocale } from "@/contexts/LocaleContext";
 import { theaterLabel } from "@/lib/uiStrings";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
-import { ECONOMY_TIER_LABELS, describeMedia } from "@/lib/news/mediaTiers";
+import { describeMedia } from "@/lib/news/mediaTiers";
 import { OfficialDocCard } from "@/components/globe/OfficialDocCard";
+import { LeadershipTrendsPanel } from "@/components/leadership/LeadershipTrendsPanel";
+import { leaderPanelHref, leadersInNewsText, peopleNewsFrom } from "@/lib/leadership/leaderIndex";
 import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { docsForFlash } from "@/lib/officialDocs/match";
+import { newsItemMatchText } from "@/lib/news/matchText";
 import {
   FRED_ONLY_TICKER_SYMBOLS,
   STOCK_TICKER_SYMBOLS,
@@ -76,13 +132,11 @@ import {
 } from "@/lib/stockTickers";
 import {
   clampIntelStackClearancePx,
-  heroHighlightSymbols,
   INTEL_STACK_CLEARANCE_COLLAPSED,
   readIntelDockCollapsed,
   resolveBreakingSos,
   resolveIntelStackClearance,
   resolveIntelStackMode,
-  TICKER_SPIKE_THRESHOLD_PERCENT,
   writeIntelDockCollapsed,
 } from "@/lib/news/intelStackMode";
 import {
@@ -91,14 +145,12 @@ import {
   isTodayBriefingDismissed,
   type TodayBriefing,
 } from "@/lib/news/todayBriefing";
-import { theaterAssetSymbols } from "@/lib/theaterAssets";
 import {
   companyThemeSymbols,
   type CompanyThemeId,
 } from "@/lib/themeCompanyAssets";
 import { liveNewsPollMs } from "@/lib/liveRenderGuard";
 import {
-  flyTargetForTheater,
   matchesTheaterFilter,
   THEATER_CHIP_ORDER,
   type IntelTheaterFilter,
@@ -107,9 +159,15 @@ import {
 import { resolveEconomyArticleFlyTarget } from "@/lib/news/economyMapFly";
 import { canShowNudge, markNudgeShown } from "@/lib/onboardingBudget";
 import { visibleInterval } from "@/lib/visibleInterval";
+import { recordLivePacket } from "@/lib/liveTelemetry";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import { LineIcon } from "@/components/ui/LineIcon";
+import { CoreCompanyNewsPanel } from "@/components/CoreCompanyNewsPanel";
 
 const INTEL_DRAG_HINT_KEY = "straitdesk-intel-drag-hint-v1";
+
+/** SSR에서는 useEffect, 브라우저에서는 페인트 전에 도는 useLayoutEffect — 새 행 클래스를 한 프레임 늦게 붙이지 않는다 */
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function readIntelDragHintDismissed(): boolean {
   if (typeof window === "undefined") return true;
@@ -169,8 +227,8 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
   if (!visible) return null;
 
   const tone = economy
-    ? "border-emerald-300/28 bg-emerald-950/55 text-emerald-50"
-    : "border-sky-300/30 bg-sky-950/60 text-sky-50";
+    ? "border-emerald-300/28 bg-emerald-950/88 text-emerald-50"
+    : "border-sky-300/30 bg-sky-950/88 text-sky-50";
   const subTone = economy ? "text-emerald-100/78" : "text-sky-100/78";
   const btnTone = economy
     ? "border-emerald-300/35 text-emerald-100/90 hover:bg-emerald-400/12"
@@ -178,7 +236,7 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
   return (
     <div
-      className={`mx-3 flex shrink-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 shadow-lg backdrop-blur-sm ${tone}`}
+      className={`mx-3 flex shrink-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 shadow-lg ${tone}`}
       role="note"
     >
       <span className="mt-0.5 shrink-0 text-sm leading-none opacity-85" aria-hidden>
@@ -201,16 +259,19 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
 export type IntelSheetTab =
   | "news"
+  | "corporate"
+  | "market-macro"
+  | "people"
   | "video"
   | "telegram"
   | "telegram-video"
   | "viina"
-  | "gdelt"
-  | "defense";
+  | "gdelt";
 
 /** 경제 Intel 전체화면 — RSS · 증시 · 주요기업 · 테마 · 동영상 */
 export type EconomyIntelTab =
   | "news"
+  | "market-macro"
   | "video"
   | "markets"
   | "majors"
@@ -227,39 +288,15 @@ export type BottomIntelStackHandle = {
 };
 const POLL_MS_FALLBACK = 90_000;
 
-const THEATER_LABELS: Record<
-  NewsStreamItem["theater"],
-  { ko: string; en: string }
-> = {
-  "middle-east": { ko: "중동", en: "Middle East" },
-  "russia-ukraine": { ko: "러·우", en: "RU–UA" },
-  "china-taiwan": { ko: "중·대", en: "CN–TW" },
-  korea: { ko: "한반도", en: "Korea" },
-  japan: { ko: "일본", en: "Japan" },
-  "south-asia": { ko: "남아시아", en: "South Asia" },
-  "southeast-asia": { ko: "동남아", en: "SE Asia" },
-  "south-america": { ko: "남미", en: "LatAm" },
-  africa: { ko: "아프리카", en: "Africa" },
-  arctic: { ko: "북극", en: "Arctic" },
-  atlantic: { ko: "대서양", en: "Atlantic" },
-  global: { ko: "글로벌", en: "Global" },
-};
-
-function newsStreamTheaterLabel(
-  theater: NewsStreamItem["theater"],
-  lang: LabelLanguage,
-): string {
-  const entry = THEATER_LABELS[theater];
-  return lang === "en" ? entry.en : entry.ko;
-}
-
 const HERO_STATUS_LABELS: Record<
   HeroBreakingItem["heroStatus"],
   { ko: string; en: string }
 > = {
-  confirmed: { ko: "확인됨", en: "Confirmed" },
+  // 판정(확인·유력·단독 보도·자료 없음)이 없는 옛 스냅샷의 대체 표기 — 같은 단어를 쓴다.
+  // heroStatus 의 unverified 는 "독립 보도 없이 국영·당사자 발표뿐"이라는 뜻이라 자료 없음과 같은 칸이다.
+  confirmed: { ko: "확인", en: "Confirmed" },
   breaking: { ko: "속보", en: "Breaking" },
-  unverified: { ko: "미확인", en: "Unverified" },
+  unverified: { ko: "자료 없음", en: "No source" },
 };
 
 const ECONOMY_HERO_STATUS_LABELS: Record<
@@ -268,7 +305,7 @@ const ECONOMY_HERO_STATUS_LABELS: Record<
 > = {
   confirmed: { ko: "시장 반영", en: "Priced in" },
   breaking: { ko: "속보", en: "Breaking" },
-  unverified: { ko: "미확인", en: "Unverified" },
+  unverified: { ko: "자료 없음", en: "No source" },
 };
 
 function heroStatusLabel(
@@ -277,7 +314,7 @@ function heroStatusLabel(
   economy = false,
   verdict?: HeroBreakingItem["verdict"],
 ): string {
-  // 지정학 속보는 확인·유력·자료 없음(독립 매체 수)로 말한다. 시장 뉴스는 기존 표기 유지.
+  // 지정학 속보는 확인·유력·단독 보도·자료 없음(독립 매체 수)로 말한다. 시장 뉴스는 기존 표기 유지.
   if (!economy && verdict) return flashVerdictLabel(verdict.verdict, lang === "en" ? "en" : "ko");
   const map = economy ? ECONOMY_HERO_STATUS_LABELS : HERO_STATUS_LABELS;
   return lang === "en" ? map[status].en : map[status].ko;
@@ -308,6 +345,14 @@ type NewsStreamContextValue = {
     summary?: string | null;
     bodyKo?: string | null;
   }) => string | undefined;
+  /** 하단 「속보 피드」 — 뉴스 스트림과 우측에서 내려온 기사 목록을 한 줄 목록으로 합친 것 */
+  feedEntries: readonly BreakingFeedEntry[];
+  /** 안읽음 속보 수 — 하단 바 배지 `+N` / `99+` */
+  feedUnreadCount: number;
+  /** 새 속보가 막 도착해 짧게 점멸하는 중인가 */
+  feedPulsing: boolean;
+  /** 하단 창을 펼쳐 읽었을 때 안읽음을 0으로 */
+  markFeedRead: () => void;
 };
 
 const NewsStreamContext = createContext<NewsStreamContextValue | null>(null);
@@ -351,8 +396,10 @@ function filterNewsByQuery(items: NewsStreamItem[], query: string): NewsStreamIt
   return items.filter(
     (item) =>
       item.title.toLowerCase().includes(q) ||
+      (item.titleKo?.toLowerCase().includes(q) ?? false) ||
       item.source.toLowerCase().includes(q) ||
-      (item.summary?.toLowerCase().includes(q) ?? false),
+      (item.summary?.toLowerCase().includes(q) ?? false) ||
+      (item.bodyKo?.toLowerCase().includes(q) ?? false),
   );
 }
 
@@ -389,20 +436,31 @@ function formatAge(minutes: number, lang: LabelLanguage = "ko"): string {
   return en ? `${Math.floor(hours / 24)}d ago` : `${Math.floor(hours / 24)}일 전`;
 }
 
-function formatPubAge(pubDate: string, lang: LabelLanguage = "ko"): string {
-  const ts = Date.parse(pubDate);
-  if (!Number.isFinite(ts)) return "";
-  return formatAge(Math.max(0, Math.round((Date.now() - ts) / 60_000)), lang);
-}
 
-function heroShellClass(status: HeroBreakingItem["heroStatus"], economy = false): string {
+function heroShellClass(
+  status: HeroBreakingItem["heroStatus"],
+  economy = false,
+  brightBackdrop = false,
+): string {
+  // 밝은 지형(주간 위성·사막·설원) 위에서는 92~95% 짙은 바탕으로 자동 전환 — 흰 글자가 지형에 묻히지 않게
+  if (brightBackdrop) {
+    const fade = "bg-slate-950/95 transition-colors duration-300";
+    if (economy) {
+      if (status === "confirmed") return `border-emerald-400/50 ${fade}`;
+      if (status === "unverified") return `border-amber-400/60 ${fade}`;
+      return `border-emerald-300/45 ${fade}`;
+    }
+    if (status === "confirmed") return `border-red-400/55 hero-breaking-confirmed ${fade}`;
+    if (status === "unverified") return `border-amber-400/60 hero-breaking-unverified ${fade}`;
+    return `border-rose-400/50 hero-breaking-breaking ${fade}`;
+  }
   if (economy) {
-    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950/30";
-    if (status === "unverified") return "border-amber-400/55 bg-amber-950/25";
-    return "border-emerald-300/40 bg-emerald-950/20";
+    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950/88";
+    if (status === "unverified") return "border-amber-400/55 bg-amber-950/88";
+    return "border-emerald-300/40 bg-emerald-950/88";
   }
   if (status === "confirmed") return "border-red-400/45 bg-[#140a0a]/90 hero-breaking-confirmed";
-  if (status === "unverified") return "border-amber-400/55 bg-amber-950/25 hero-breaking-unverified";
+  if (status === "unverified") return "border-amber-400/55 bg-amber-950/88 hero-breaking-unverified";
   return "border-rose-400/45 bg-[#140f0a]/88 hero-breaking-breaking";
 }
 
@@ -419,13 +477,15 @@ function heroBadgeClass(status: HeroBreakingItem["heroStatus"], economy = false)
 
 type NewsStreamProviderProps = {
   visible: boolean;
-  children: ReactNode;
+  children?: ReactNode;
   theaterFilter: IntelTheaterFilter;
   onTheaterFilterChange: (v: IntelTheaterFilter) => void;
   viewPackages?: ViewPackageId[];
   labelLanguage?: LabelLanguage;
   /** 지도 네온 태그용 — 폴링 페이로드 동기화 */
   onPayloadChange?: (payload: NewsStreamPayload | null) => void;
+  /** 우측 시그널 데스크에서 하단 속보 피드로 내려온 기사 목록 */
+  extraFeedEntries?: readonly BreakingFeedEntry[];
 };
 
 export function NewsStreamProvider({
@@ -436,6 +496,7 @@ export function NewsStreamProvider({
   viewPackages = [],
   labelLanguage = "ko",
   onPayloadChange,
+  extraFeedEntries = [],
 }: NewsStreamProviderProps) {
   const [payload, setPayload] = useState<NewsStreamPayload | null>(null);
   const [showTier3, setShowTier3] = useState(true);
@@ -444,8 +505,10 @@ export function NewsStreamProvider({
   const langKey = labelLanguage;
   const onPayloadChangeRef = useRef(onPayloadChange);
   onPayloadChangeRef.current = onPayloadChange;
+  /** 마지막으로 화면에 올린 응답 — fetchedAt만 다른 응답은 다시 올리지 않는다 */
+  const lastPayloadRef = useRef<NewsStreamPayload | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { live?: boolean }) => {
     try {
       const params = new URLSearchParams();
       if (viewPackages.length > 0) {
@@ -453,18 +516,26 @@ export function NewsStreamProvider({
       }
       // 지정학·지경학 모두 — 한글 모드면 서버가 제목/요약을 KO로 번역
       params.set("lang", labelLanguage === "en" ? "en" : "ko");
+      if (options?.live === true) params.set("live", "1");
       const qs = params.toString() ? `?${params.toString()}` : "";
       const newsRes = await fetch(`/api/news-stream${qs}`, { cache: "no-store" });
       const data = (await newsRes.json()) as NewsStreamPayload;
       const next = newsRes.ok ? data : { ...emptyPayload(), error: data.error };
-      setPayload(next);
-      onPayloadChangeRef.current?.(next);
-    } catch {
-      setPayload((prev) => {
-        const next = prev ?? emptyPayload();
+      // 받은 응답이 실제로 있을 때만 수신 시각을 적는다(오류 응답은 세지 않는다)
+      if (newsRes.ok) recordLivePacket("news");
+      // 내용이 같으면(대기 중 재시도 응답은 예외) 이전 payload 참조를 유지한다
+      if (!sameNewsStreamPayload(lastPayloadRef.current, next)) {
+        lastPayloadRef.current = next;
+        setPayload(next);
         onPayloadChangeRef.current?.(next);
-        return next;
-      });
+      }
+    } catch {
+      if (lastPayloadRef.current == null) {
+        const next = emptyPayload();
+        lastPayloadRef.current = next;
+        setPayload(next);
+        onPayloadChangeRef.current?.(next);
+      }
     }
   }, [labelLanguage, viewPackages]);
 
@@ -474,10 +545,31 @@ export function NewsStreamProvider({
     return visibleInterval(() => void refresh(), liveNewsPollMs() || POLL_MS_FALLBACK);
   }, [refresh, visible, packagesKey, langKey]);
 
-  /** 영문 모드: 원문 유지. 한글 모드: titleKo/bodyKo 없으면 클라이언트 재번역 */
+  /**
+   * 「모으는 중」(pending)으로 먼저 온 응답은 몇 초 뒤 다시 묻는다.
+   * 기본 폴링(2분 30초)을 기다리면 뼈대가 그동안 서 있게 된다.
+   * 두 번 연달아 「모으는 중」이면 짧게 다시 묻지 않고 `live=1`로 빌드가 끝날 때까지
+   * 기다려 받는다. 서버 쪽 빌드가 멈춰 있어도 뼈대가 끝없이 서 있지 않게 한다.
+   */
+  const pendingRetriesRef = useRef(0);
+  useEffect(() => {
+    if (!payload?.pending) {
+      pendingRetriesRef.current = 0;
+      return;
+    }
+    if (!visible || pendingRetriesRef.current >= 6) return;
+    const timer = window.setTimeout(() => {
+      pendingRetriesRef.current += 1;
+      void refresh({ live: shouldFetchNewsLive(pendingRetriesRef.current) });
+    }, 4_000);
+    return () => window.clearTimeout(timer);
+  }, [payload, visible, refresh]);
+
+  /** 영문 모드: 원문 유지. 한글 모드: titleKo/bodyKo가 없거나 영문이면 클라이언트 재번역 */
   const localizeEntries = useMemo(() => {
-    if (!payload || labelLanguage === "en") return [];
+    if (labelLanguage === "en") return [];
     const entries: Array<{ key: string; text: string }> = [];
+    const payloadIds = new Set<string>();
     const pushItem = (item: {
       id: string;
       title: string;
@@ -486,24 +578,34 @@ export function NewsStreamProvider({
       bodyKo?: string | null;
       category?: string | null;
       source?: string | null;
+      translationHeld?: boolean;
     }) => {
-      // titleKo가 있으면 클라 번역 스킵 — KO 필드가 1차
-      if (!item.titleKo?.trim()) {
+      payloadIds.add(item.id);
+      // titleKo가 한국어면 클라 번역 스킵 — KO 필드가 1차. 영문이 남아 있으면 다시 번역한다.
+      // 편집 데스크가 뜻이 뒤집혀 버린 제목(translationHeld)은 다시 번역하지 않는다 — 같은 오역이 다시 뜬다
+      const koTitle = item.titleKo?.trim();
+      if (!item.translationHeld && (!koTitle || !isMostlyKorean(koTitle))) {
         entries.push({
           key: `t:${item.id}`,
-          text: newsTitleBase(item, "ko"),
+          text: koTitle || newsTitleBase(item, "ko"),
         });
       }
-      if (item.summary?.trim() && !item.bodyKo?.trim()) {
-        entries.push({ key: `s:${item.id}`, text: item.summary });
+      const koBody = item.bodyKo?.trim();
+      if (item.summary?.trim() && !(koBody && isMostlyKorean(koBody))) {
+        entries.push({ key: `s:${item.id}`, text: koBody || item.summary });
       }
     };
-    if (payload.hero) pushItem(payload.hero);
-    for (const h of payload.flashHeroes ?? []) pushItem(h);
-    for (const item of payload.verified) pushItem(item);
-    for (const item of payload.stateMedia) pushItem(item);
+    if (payload) {
+      if (payload.hero) pushItem(payload.hero);
+      for (const h of payload.flashHeroes ?? []) pushItem(h);
+      for (const item of payload.verified) pushItem(item);
+      for (const item of payload.stateMedia) pushItem(item);
+    }
+    // 우측에서 내려온 기사(전선·선박·물리·시장)도 하단 피드에 그대로 섞인다 —
+    // 제목·요약이 영문이면 같은 번역 맵에 올려 배치로 번역한다(이미 한글이면 훅이 거른다).
+    entries.push(...breakingFeedTranslationEntries(extraFeedEntries, payloadIds));
     return entries;
-  }, [payload, labelLanguage]);
+  }, [payload, extraFeedEntries, labelLanguage]);
 
   const localizedMap = useLocalizedTextMap(localizeEntries, "ko");
 
@@ -516,6 +618,7 @@ export function NewsStreamProvider({
       source?: string | null;
       trustTier?: number | null;
       heroStatus?: string | null;
+      translationHeld?: boolean;
     }) => {
       const markOpts = {
         trustTier: item.trustTier,
@@ -524,15 +627,14 @@ export function NewsStreamProvider({
       if (labelLanguage === "en") {
         return displayNewsItemTitle(item, "en");
       }
-      // KO: titleKo 우선 — 없으면 클라 번역 맵 / NewFeeds 치환
-      if (item.titleKo?.trim()) {
-        return withUnverifiedTitleMark(item.titleKo.trim(), "ko", markOpts);
+      // KO: 한국어 titleKo가 1차 — 없거나 영문이면 클라 번역 맵 / NewFeeds 치환
+      const koTitle = item.titleKo?.trim();
+      if (koTitle && isMostlyKorean(koTitle)) {
+        return withUnverifiedTitleMark(koTitle, "ko", markOpts);
       }
-      const translated = localizedDisplayText(
-        localizedMap,
-        `t:${item.id}`,
-        newsTitleBase(item, "ko"),
-      );
+      const base = koTitle || newsTitleBase(item, "ko");
+      if (item.translationHeld) return withUnverifiedTitleMark(withTranslationHeldMark(base, "ko", true), "ko", markOpts);
+      const translated = localizedDisplayText(localizedMap, `t:${item.id}`, base);
       return withUnverifiedTitleMark(translated, "ko", markOpts);
     },
     [labelLanguage, localizedMap],
@@ -541,41 +643,134 @@ export function NewsStreamProvider({
   const localizedSummary = useCallback(
     (item: { id: string; summary?: string | null; bodyKo?: string | null }) => {
       if (labelLanguage === "en") return displayNewsItemBody(item, "en");
-      if (item.bodyKo?.trim()) return item.bodyKo.trim();
-      if (!item.summary) return undefined;
-      return localizedDisplayText(localizedMap, `s:${item.id}`, item.summary);
+      const koBody = item.bodyKo?.trim();
+      if (koBody && isMostlyKorean(koBody)) return koBody;
+      const base = koBody || item.summary?.trim();
+      if (!base) return undefined;
+      return localizedDisplayText(localizedMap, `s:${item.id}`, base);
     },
     [labelLanguage, localizedMap],
   );
 
+  /**
+   * 하단 「속보 피드」 목록 — 뉴스 스트림(히어로·급보·확인·보완·관영)과 우측에서 내려온
+   * 기사 목록(전선·선박·물리·시장)을 id 중복 없이 합친다.
+   */
+  const feedEntries = useMemo(() => {
+    const merged = mergeBreakingFeedEntries(
+      breakingFeedEntriesFromPayload(payload, {
+        lang: labelLanguage === "en" ? "en" : "ko",
+        localize: localizedTitle,
+        localizeSummary: localizedSummary,
+      }),
+      extraFeedEntries,
+    );
+    if (labelLanguage === "en") return merged;
+    // 스트림 밖(전선·선박·물리·시장)에서 온 줄의 제목·요약을 클라이언트 번역 맵으로 채운다.
+    // 스트림 항목(newsItem)은 위 localize/localizeSummary가 번역과 미확인 표기까지 이미 마쳤다.
+    return localizeBreakingFeedEntries(merged, "ko", (entry) =>
+      entry.newsItem
+        ? {}
+        : {
+            title: localizedMap.get(`t:${entry.id}`),
+            summary: entry.summary ? localizedMap.get(`s:${entry.id}`) : undefined,
+          },
+    );
+  }, [payload, labelLanguage, localizedTitle, localizedSummary, extraFeedEntries, localizedMap]);
+
+  /** 메일함처럼 쌓이는 안읽음 — 첫 응답은 읽은 것으로 보고, 새 id가 들어올 때만 더한다 */
+  const unreadStateRef = useRef<BreakingFeedUnreadState>(EMPTY_BREAKING_FEED_UNREAD);
+  const [feedUnread, setFeedUnread] = useState<readonly string[]>([]);
+  const [feedPulsing, setFeedPulsing] = useState(false);
+  const pulseTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    const { state, added } = advanceBreakingFeedUnread(
+      unreadStateRef.current,
+      feedEntries.map((entry) => entry.id),
+    );
+    unreadStateRef.current = state;
+    if (added.length === 0 || state.unread.length === 0) return;
+    setFeedUnread(state.unread);
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const ms = breakingFeedPulseMs(reducedMotion);
+    if (ms <= 0) return;
+    setFeedPulsing(true);
+    if (pulseTimerRef.current != null) window.clearTimeout(pulseTimerRef.current);
+    pulseTimerRef.current = window.setTimeout(() => {
+      pulseTimerRef.current = null;
+      setFeedPulsing(false);
+    }, ms);
+  }, [feedEntries]);
+  useEffect(
+    () => () => {
+      if (pulseTimerRef.current != null) window.clearTimeout(pulseTimerRef.current);
+    },
+    [],
+  );
+  const markFeedRead = useCallback(() => {
+    const prev = unreadStateRef.current;
+    const next = markBreakingFeedRead(prev);
+    if (next === prev) return;
+    unreadStateRef.current = next;
+    setFeedUnread([]);
+    setFeedPulsing(false);
+    if (pulseTimerRef.current != null) {
+      window.clearTimeout(pulseTimerRef.current);
+      pulseTimerRef.current = null;
+    }
+  }, []);
+
+  /** 컨텍스트 값은 의존 값이 바뀔 때만 새 객체가 된다 — 프로바이더 재렌더로 소비자가 전부 다시 그려지지 않게 */
+  const contextValue = useMemo<NewsStreamContextValue>(
+    () => ({
+      payload,
+      refresh,
+      showTier3,
+      setShowTier3,
+      theaterFilter,
+      setTheaterFilter: onTheaterFilterChange,
+      preferEconomyNews,
+      viewPackages,
+      labelLanguage,
+      localizedTitle,
+      localizedSummary,
+      feedEntries,
+      feedUnreadCount: feedUnread.length,
+      feedPulsing,
+      markFeedRead,
+    }),
+    [
+      payload,
+      refresh,
+      showTier3,
+      theaterFilter,
+      onTheaterFilterChange,
+      preferEconomyNews,
+      viewPackages,
+      labelLanguage,
+      localizedTitle,
+      localizedSummary,
+      feedEntries,
+      feedUnread.length,
+      feedPulsing,
+      markFeedRead,
+    ],
+  );
+
   return (
-    <NewsStreamContext.Provider
-      value={{
-        payload,
-        refresh,
-        showTier3,
-        setShowTier3,
-        theaterFilter,
-        setTheaterFilter: onTheaterFilterChange,
-        preferEconomyNews,
-        viewPackages,
-        labelLanguage,
-        localizedTitle,
-        localizedSummary,
-      }}
-    >
+    <NewsStreamContext.Provider value={contextValue}>
       {children}
     </NewsStreamContext.Provider>
   );
 }
 
 type IntelCompactBarProps = {
-  showTicker?: boolean;
   viewerMode?: ViewerMode;
-  /** 카메라 tween/드래그 중 티커 폴링·스크롤 일시정지 */
-  pauseUpdates?: boolean;
   /**
-   * 모바일 우크라 전선 등 — 티커·투데이칩을 숨기고 📰/📈 FAB만 유지.
+   * 모바일 우크라 전선 등 — 투데이칩을 숨기고 뉴스·시황 FAB만 유지한다.
    * 전선 지도 가독성을 지키면서 Intel 시트 진입 경로를 남긴다.
    */
   fabOnly?: boolean;
@@ -584,6 +779,8 @@ type IntelCompactBarProps = {
   onOpenCurrentLocationNews?: () => void;
   /** 현재 지도 중심 전장 (현위치 태그) */
   currentLocationTheater?: IntelTheaterFilter | null;
+  /** 하단 창 뒤 지구본 밝기 판정용 — 지도 중심·고도·좌표 접근자 */
+  backdropProbe?: BottomBackdropProbe | null;
   /** 오늘 핫한 곳 → 맵 fly-to */
   onFlyToTheater?: (theater: NewsTheater) => void;
   /** 맞춤 칩 → 레이어 ON */
@@ -593,21 +790,27 @@ type IntelCompactBarProps = {
 function TodayHotspotChip({
   briefing,
   economy,
+  brightBackdrop = false,
   onOpen,
   onDismiss,
 }: {
   briefing: TodayBriefing;
   economy?: boolean;
+  brightBackdrop?: boolean;
   onOpen: () => void;
   onDismiss: () => void;
 }) {
   const { t } = useLocale();
   return (
     <div
-      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl backdrop-blur-md ${
+      className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl transition-colors duration-300 ${
         economy
-          ? "border-emerald-400/25 bg-[#071018]/92"
-          : "border-amber-400/30 bg-[#120e08]/92"
+          ? brightBackdrop
+            ? "border-emerald-400/35 bg-slate-950/95"
+            : "border-emerald-400/25 bg-[#071018]/92"
+          : brightBackdrop
+            ? "border-amber-400/40 bg-slate-950/95"
+            : "border-amber-400/30 bg-[#120e08]/92"
       }`}
       role="status"
     >
@@ -657,23 +860,32 @@ function HeroHeadlineBanner({
   hero,
   onOpenSheet,
   economy = false,
+  brightBackdrop = false,
   viewerMode = "conflict",
+  unreadCount = 0,
+  pulsing = false,
 }: {
   hero: HeroBreakingItem;
   onOpenSheet: (theater?: IntelTheaterFilter) => void;
   economy?: boolean;
+  brightBackdrop?: boolean;
   viewerMode?: ViewerMode;
+  unreadCount?: number;
+  pulsing?: boolean;
 }) {
   const { lang, t } = useLocale();
   const { localizedTitle } = useNewsStreamContext();
   const statusText = heroStatusLabel(hero.heroStatus, lang, economy, hero.verdict);
   const title = localizedTitle(hero);
+  const unreadBadge = formatUnreadBadge(unreadCount);
   return (
     <div
-      className={`intel-hero-enter pointer-events-auto overflow-hidden rounded-t-2xl border border-b-0 shadow-2xl backdrop-blur-md ${heroShellClass(hero.heroStatus, economy)}`}
+      className={`intel-hero-enter pointer-events-auto overflow-hidden rounded-t-2xl border border-b-0 border-t-2 border-slate-700/80 shadow-2xl ${pulsing ? "breaking-feed-pulse" : ""} ${heroShellClass(hero.heroStatus, economy, brightBackdrop)}`}
       role="status"
       aria-live="polite"
       aria-label={`${lang === "en" ? "Breaking" : "속보"}: ${title}`}
+      data-breaking-feed-banner
+      data-breaking-feed-pulse={pulsing ? "1" : undefined}
     >
       <div className="flex items-center justify-between gap-2 border-b border-white/12 bg-black/20 px-3 py-1.5">
         <span className="text-micro font-bold uppercase tracking-[0.22em] text-red-200/90">
@@ -699,7 +911,7 @@ function HeroHeadlineBanner({
           <span
             title={
               !economy && hero.verdict
-                ? flashVerdictBasis(hero.verdict, lang === "en" ? "en" : "ko")
+                ? flashVerdictTitle(hero.verdict, lang === "en" ? "en" : "ko")
                 : undefined
             }
             className={`shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold uppercase tracking-wide ${heroBadgeClass(hero.heroStatus, economy)}`}
@@ -717,6 +929,15 @@ function HeroHeadlineBanner({
           <span className="shrink-0 text-micro text-slate-500">
             {formatAge(hero.ageMinutes, lang)}
           </span>
+          {unreadBadge ? (
+            <span
+              data-breaking-feed-unread
+              className="shrink-0 rounded-full bg-red-500 px-1.5 py-0.5 font-mono text-micro font-bold leading-none text-white"
+              aria-label={lang === "en" ? `${unreadCount} unread` : `안읽음 ${unreadCount}건`}
+            >
+              {unreadBadge}
+            </span>
+          ) : null}
           <span className="hero-open-cta-arrow shrink-0 text-micro font-bold uppercase tracking-wider text-sky-300">
             {t("openPanel")}
           </span>
@@ -753,20 +974,114 @@ function HeroHeadlineBanner({
   );
 }
 
-export function DynamicIntelStack({
-  showTicker = true,
+const FEED_CHIP_TONE: Record<BreakingFeedKind, string> = {
+  breaking: "border-rose-400/60 bg-rose-500/25 text-rose-50",
+  verified: "border-emerald-400/55 bg-emerald-500/20 text-emerald-50",
+  secondary: "border-sky-400/55 bg-sky-500/20 text-sky-50",
+  state: "border-amber-400/55 bg-amber-500/20 text-amber-50",
+  economy: "border-emerald-300/55 bg-emerald-500/20 text-emerald-50",
+  field: "border-rose-400/55 bg-rose-500/20 text-rose-50",
+  shipping: "border-sky-400/55 bg-sky-500/20 text-sky-50",
+  physical: "border-orange-400/55 bg-orange-500/20 text-orange-50",
+};
+
+/**
+ * 하단 「속보 피드」 접힌 바 — 옆으로 흐르는 티커가 아니라 정지한 1줄 헤드라인.
+ * `[속보/카테고리 칩] + 굵은 제목 한 줄 + 경과 시간 + [+N 안읽음]`을 0.5초 만에 읽게 둔다.
+ * 지구본 지형과 분리되도록 불투명한 다크 바탕(bg-slate-950/95)과 선명한 윗선을 쓴다.
+ */
+function BreakingFeedBar({
+  entry,
+  unreadCount,
+  pulsing,
+  lang,
+  onOpen,
+}: {
+  entry: BreakingFeedEntry | null;
+  unreadCount: number;
+  pulsing: boolean;
+  lang: LabelLanguage;
+  onOpen: () => void;
+}) {
+  const badge = formatUnreadBadge(unreadCount);
+  const age = entry ? formatFeedAge(entry.at, Date.now(), lang === "en" ? "en" : "ko") : "";
+  const ariaLabel = entry
+    ? lang === "en"
+      ? `Breaking feed: ${entry.title}${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`
+      : `속보 피드: ${entry.title}${unreadCount > 0 ? `, 안읽음 ${unreadCount}건` : ""}`
+    : lang === "en"
+      ? "Open breaking feed"
+      : "속보 피드 열기";
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-breaking-feed-bar
+      data-breaking-feed-pulse={pulsing ? "1" : undefined}
+      aria-label={ariaLabel}
+      className={`flex min-h-[44px] w-full items-center gap-2 border-t border-slate-700/80 bg-slate-950/95 px-3 py-2 text-left transition-colors hover:bg-slate-900/95 ${pulsing ? "breaking-feed-pulse" : ""}`}
+    >
+      <span className="hidden shrink-0 font-mono text-micro font-bold uppercase tracking-[0.14em] text-rose-300 sm:inline">
+        {lang === "en" ? "BREAKING FEED" : "속보 피드"}
+      </span>
+      {entry ? (
+        <>
+          <span
+            data-breaking-feed-kind={entry.kind}
+            className={`shrink-0 rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${FEED_CHIP_TONE[entry.kind]}`}
+          >
+            {breakingFeedCategoryLabel(entry.kind, lang === "en" ? "en" : "ko")}
+          </span>
+          <span className="min-w-0 flex-1 truncate font-news-headline text-sm font-bold leading-snug text-slate-50">
+            {entry.title}
+          </span>
+          <span className="shrink-0 font-mono text-micro tabular-nums leading-none text-slate-400">
+            {age}
+          </span>
+        </>
+      ) : (
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-300">
+          {lang === "en" ? "No new flash yet" : "아직 새 속보 없음"}
+        </span>
+      )}
+      {badge ? (
+        <span
+          data-breaking-feed-unread
+          aria-label={lang === "en" ? `${unreadCount} unread` : `안읽음 ${unreadCount}건`}
+          className="shrink-0 rounded-full bg-red-500 px-1.5 py-0.5 font-mono text-micro font-bold leading-none text-white"
+        >
+          {badge}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+export const DynamicIntelStack = memo(function DynamicIntelStack({
   viewerMode = "conflict",
-  pauseUpdates = false,
   fabOnly = false,
   onOpenSheet,
   onOpenCurrentLocationNews,
   currentLocationTheater = null,
+  backdropProbe = null,
   onFlyToTheater,
   onEnableLayer,
 }: IntelCompactBarProps) {
   const { lang, t } = useLocale();
-  const { payload, preferEconomyNews, theaterFilter } = useNewsStreamContext();
+  const {
+    payload,
+    preferEconomyNews,
+    theaterFilter,
+    localizedTitle,
+    feedEntries,
+    feedUnreadCount,
+    feedPulsing,
+    markFeedRead,
+  } = useNewsStreamContext();
   const isEconomy = viewerMode === "economy" || preferEconomyNews;
+  /** 밝은 지형(주간 위성·사막·설원) 위에서 하단 창을 짙은 불투명으로 자동 전환 */
+  const basemapTone = useBasemapTone();
+  const brightBackdrop = useBottomNewsBackdropBright(basemapTone, backdropProbe);
   const locationTheater =
     currentLocationTheater && currentLocationTheater !== "all"
       ? currentLocationTheater
@@ -777,15 +1092,13 @@ export function DynamicIntelStack({
   const hero = payload?.hero ?? null;
   const mode = resolveIntelStackMode(hero);
   const isAlert = mode === "alert";
-  const highlightSymbols = useMemo(() => {
-    const mode = isEconomy ? "economy" : "conflict";
-    if (isAlert && hero) return heroHighlightSymbols(hero, undefined, mode);
-    if (hero) return theaterAssetSymbols(hero.theater, mode);
-    if (theaterFilter && theaterFilter !== "all") {
-      return theaterAssetSymbols(theaterFilter, mode);
-    }
-    return [];
-  }, [hero, isAlert, isEconomy, theaterFilter]);
+  /** 접힌 바에 세우는 정지 1줄 헤드라인 — 가장 중요하고 같은 순위면 최신 */
+  const feedHeadline = useMemo(() => pickBreakingHeadline(feedEntries), [feedEntries]);
+  /** 하단 바를 눌러 펼쳐 읽으면 안읽음을 0으로 되돌린다 */
+  const openFeed = useCallback(() => {
+    markFeedRead();
+    onOpenSheet("all");
+  }, [markFeedRead, onOpenSheet]);
   const [todayHidden, setTodayHidden] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const lastBreakingHeroIdRef = useRef<string | null>(null);
@@ -840,8 +1153,8 @@ export function DynamicIntelStack({
 
   const todayBriefing = useMemo(() => {
     if (fabOnly || isAlert || todayHidden || dockCollapsed) return null;
-    return buildTodayBriefing(payload, lang);
-  }, [fabOnly, isAlert, todayHidden, dockCollapsed, payload, lang]);
+    return buildTodayBriefing(payload, lang, localizedTitle);
+  }, [fabOnly, isAlert, todayHidden, dockCollapsed, payload, lang, localizedTitle]);
 
   /** 스택 실측 높이 → clearance. 하드코딩 rem(+today 7.5rem)이 중하단으로 뜨던 원인 제거 */
   useEffect(() => {
@@ -894,7 +1207,6 @@ export function DynamicIntelStack({
     };
   }, [fabOnly, dockCollapsed, mode, viewerMode, todayBriefing, isAlert]);
 
-  const showCompactTicker = !fabOnly && !dockCollapsed && (viewerMode === "economy" || showTicker);
   const showFab = fabOnly || !isAlert || dockCollapsed;
 
   const handleTodayOpen = useCallback(() => {
@@ -979,14 +1291,14 @@ export function DynamicIntelStack({
             type="button"
             onClick={() => onOpenSheet("all")}
             aria-label={isEconomy ? t("hoverEconomyFabOpenAria") : t("hoverIntelFabOpenAria")}
-            className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg backdrop-blur-md transition ${
+            className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
               isEconomy
                 ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
                 : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
             }`}
           >
             <span className="text-xl leading-none" aria-hidden>
-                {isEconomy ? "📈" : "📰"}
+                <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
                 {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
@@ -1005,11 +1317,7 @@ export function DynamicIntelStack({
           className="intel-stack intel-stack--collapsed pointer-events-none flex w-[min(94vw,420px)] flex-col items-stretch"
         >
         <div
-          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border px-3 py-2 shadow-2xl backdrop-blur-md ${
-            isEconomy
-              ? "border-emerald-300/20 bg-[#071018]/88"
-              : "border-sky-300/20 bg-[#0a1428]/88"
-          }`}
+          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border border-t-2 border-slate-700/80 bg-slate-950/95 px-3 py-2 shadow-2xl transition-colors duration-300 ${feedPulsing ? "breaking-feed-pulse" : ""}`}
         >
           <button
             type="button"
@@ -1026,6 +1334,15 @@ export function DynamicIntelStack({
                 {t("intelDockExpandHint")}
               </span>
             </span>
+            {formatUnreadBadge(feedUnreadCount) ? (
+              <span
+                data-breaking-feed-unread
+                aria-label={lang === "en" ? `${feedUnreadCount} unread` : `안읽음 ${feedUnreadCount}건`}
+                className="ml-auto shrink-0 rounded-full bg-red-500 px-1.5 py-0.5 font-mono text-micro font-bold leading-none text-white"
+              >
+                {formatUnreadBadge(feedUnreadCount)}
+              </span>
+            ) : null}
           </button>
           <HoverHint
             placement="top"
@@ -1036,7 +1353,7 @@ export function DynamicIntelStack({
               type="button"
               onClick={() => {
                 expandDock();
-                onOpenSheet("all");
+                openFeed();
               }}
               aria-label={isEconomy ? t("hoverEconomyFabOpenAria") : t("hoverIntelFabOpenAria")}
               className={`intel-mini-fab tap-target flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm transition ${
@@ -1046,7 +1363,7 @@ export function DynamicIntelStack({
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
-                {isEconomy ? "📈" : "📰"}
+                <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
                 {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
@@ -1075,10 +1392,14 @@ export function DynamicIntelStack({
         <button
           type="button"
           onClick={onOpenCurrentLocationNews}
-          className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl backdrop-blur-md transition hover:brightness-110 active:scale-[0.99] ${
+          className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl transition-colors duration-300 hover:brightness-110 active:scale-[0.99] ${
             isEconomy
-              ? "border-emerald-400/30 bg-[#071018]/92"
-              : "border-sky-400/35 bg-[#0a1428]/92"
+              ? brightBackdrop
+                ? "border-emerald-400/40 bg-slate-950/95"
+                : "border-emerald-400/30 bg-[#071018]/92"
+              : brightBackdrop
+                ? "border-sky-400/45 bg-slate-950/95"
+                : "border-sky-400/35 bg-[#0a1428]/92"
           }`}
           aria-label={
             lang === "en"
@@ -1115,6 +1436,7 @@ export function DynamicIntelStack({
         <TodayHotspotChip
           briefing={todayBriefing}
           economy={isEconomy}
+          brightBackdrop={brightBackdrop}
           onOpen={handleTodayOpen}
           onDismiss={handleTodayDismiss}
         />
@@ -1130,42 +1452,63 @@ export function DynamicIntelStack({
       ) : null}
 
       <div
-        className={`intel-stack-panel pointer-events-auto flex flex-col overflow-hidden rounded-2xl border shadow-2xl backdrop-blur-md ${
+        className={`intel-stack-panel pointer-events-auto flex flex-col overflow-hidden rounded-2xl shadow-2xl transition-colors duration-300 ${
           isAlert
-            ? isEconomy
-              ? "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]/92"
-              : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]/92"
-            : isEconomy
-              ? "border-emerald-300/15 bg-[#071018]/88"
-              : "border-sky-300/15 bg-[#0a1428]/88"
+            ? `border ${
+                isEconomy
+                  ? brightBackdrop
+                    ? "intel-stack-panel--alert border-emerald-400/40 bg-slate-950/95"
+                    : "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]/92"
+                  : brightBackdrop
+                    ? "intel-stack-panel--alert border-rose-400/45 bg-slate-950/95"
+                    : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]/92"
+              } border-t-2 border-slate-700/80`
+            : "border-t-2 border-slate-700/80 bg-slate-950/95"
         }`}
       >
-        <div
-          className="intel-drag-handle flex cursor-grab touch-pan-y flex-col items-center gap-1 px-3 pb-1 pt-2 active:cursor-grabbing"
-          onPointerDown={onDockHandlePointerDown}
-          onPointerMove={onDockHandlePointerMove}
-          onPointerUp={onDockHandlePointerUp}
-          onPointerCancel={onDockHandlePointerUp}
-          role="slider"
-          aria-valuemin={0}
-          aria-valuemax={1}
-          aria-valuenow={0}
-          aria-label={t("intelDockCollapseAria")}
-          title={t("intelDockCollapseHint")}
-        >
-          <span className="intel-news-sheet__handle" aria-hidden />
-          <span className="text-micro tracking-wide text-sky-200/45">
-            {t("intelDockCollapseHint")}
-          </span>
-        </div>
-        <IntelDragDismissHint economy={isEconomy} />
+        {isAlert ? (
+          <>
+            <div
+              className="intel-drag-handle flex cursor-grab touch-pan-y flex-col items-center gap-1 px-3 pb-1 pt-2 active:cursor-grabbing"
+              onPointerDown={onDockHandlePointerDown}
+              onPointerMove={onDockHandlePointerMove}
+              onPointerUp={onDockHandlePointerUp}
+              onPointerCancel={onDockHandlePointerUp}
+              role="slider"
+              aria-valuemin={0}
+              aria-valuemax={1}
+              aria-valuenow={0}
+              aria-label={t("intelDockCollapseAria")}
+              title={t("intelDockCollapseHint")}
+            >
+              <span className="intel-news-sheet__handle" aria-hidden />
+              <span className="text-micro tracking-wide text-sky-200/60">
+                {t("intelDockCollapseHint")}
+              </span>
+            </div>
+            <IntelDragDismissHint economy={isEconomy} />
+          </>
+        ) : null}
 
         {isAlert && hero ? (
           <HeroHeadlineBanner
             hero={hero}
             onOpenSheet={onOpenSheet}
             economy={isEconomy}
+            brightBackdrop={brightBackdrop}
             viewerMode={timelineMode}
+            unreadCount={feedUnreadCount}
+            pulsing={feedPulsing}
+          />
+        ) : null}
+
+        {!isAlert ? (
+          <BreakingFeedBar
+            entry={feedHeadline}
+            unreadCount={feedUnreadCount}
+            pulsing={feedPulsing}
+            lang={lang}
+            onOpen={openFeed}
           />
         ) : null}
 
@@ -1185,40 +1528,6 @@ export function DynamicIntelStack({
             />
           </>
         ) : null}
-
-        {showCompactTicker ? (
-          <HoverHint
-            placement="top"
-            title={t("hoverStockTickerTheater")}
-            detail={
-              isAlert
-                ? isEconomy
-                  ? lang === "en"
-                    ? `Futures · macro · SPIKE at ${TICKER_SPIKE_THRESHOLD_PERCENT}%+ (10m refresh) · not advice`
-                    : `선물·매크로 · ${TICKER_SPIKE_THRESHOLD_PERCENT}%↑ 변동 시 SPIKE (10분 갱신) · 투자 권유 아님`
-                  : lang === "en"
-                    ? `Theater equities · SPIKE at ${TICKER_SPIKE_THRESHOLD_PERCENT}%+ (10m refresh) · not advice`
-                    : `전장 민감 equity · ${TICKER_SPIKE_THRESHOLD_PERCENT}%↑ 변동 시 SPIKE (10분 갱신) · 투자 권유 아님`
-                : isEconomy
-                  ? lang === "en"
-                    ? "Futures & macro beside supply routes (10m refresh) · not advice"
-                    : "공급망과 나란히 보는 선물·매크로 (10분 갱신) · 투자 권유 아님"
-                  : lang === "en"
-                    ? "Defense & theater equities incl. semis (10m refresh) · not advice"
-                    : "방산·전장 equity(반도체 포함) (10분 갱신) · 투자 권유 아님"
-            }
-            className="w-full"
-          >
-            <StockTickerStrip
-              mode={mode}
-              viewerMode={isEconomy ? "economy" : "conflict"}
-              highlightSymbols={highlightSymbols}
-              alertTone={isAlert && hero ? hero.heroStatus : undefined}
-              showHeader
-              paused={pauseUpdates}
-            />
-          </HoverHint>
-        ) : null}
       </div>
 
       {showFab ? (
@@ -1232,14 +1541,14 @@ export function DynamicIntelStack({
               type="button"
               onClick={() => onOpenSheet("all")}
               aria-label={isEconomy ? t("hoverEconomyFabOpenAria") : t("hoverIntelFabOpenAria")}
-              className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg backdrop-blur-md transition ${
+              className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
                   : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
-                {isEconomy ? "📈" : "📰"}
+                <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
                 {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
@@ -1250,7 +1559,7 @@ export function DynamicIntelStack({
       ) : null}
     </div>
   );
-}
+});
 
 /** @deprecated alias — use DynamicIntelStack */
 export const IntelCompactBar = DynamicIntelStack;
@@ -1412,12 +1721,13 @@ function EconomyGenreChipBar({
 
 function FlyToMapButton({
   onClick,
-  label = "지도보러가기",
+  label,
 }: {
   onClick: () => void;
   label?: string;
 }) {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
+  const buttonLabel = label ?? (lang === "en" ? "View on map" : "지도보러가기");
   return (
     <HoverHint
       placement="top"
@@ -1433,7 +1743,7 @@ function FlyToMapButton({
         }}
         className="shrink-0 rounded-lg border border-sky-400/25 bg-sky-950/40 px-2 py-1 text-micro font-medium text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-900/50"
       >
-        {label}
+        {buttonLabel}
       </button>
     </HoverHint>
   );
@@ -1443,6 +1753,8 @@ type IntelSheetTabBarProps = {
   active: IntelSheetTab;
   onChange: (tab: IntelSheetTab) => void;
   newsCount: number;
+  peopleCount: number;
+  marketMacroCount: number;
   telegramCount: number;
   telegramVideoCount: number;
   viinaCount: number;
@@ -1457,6 +1769,8 @@ function IntelSheetTabBar({
   active,
   onChange,
   newsCount,
+  peopleCount,
+  marketMacroCount,
   telegramCount,
   telegramVideoCount,
   viinaCount,
@@ -1504,6 +1818,7 @@ function IntelSheetTabBar({
           : null}
         {economyBtn("aviation", t("intelSheetAviationTab"))}
         {economyBtn("news", "RSS · 속보")}
+        {economyBtn("market-macro", t("intelSheetMarketMacroTab"))}
         {economyBtn("video", t("intelSheetVideoTab"))}
       </div>
     );
@@ -1520,13 +1835,59 @@ function IntelSheetTabBar({
           onClick={() => onChange("news")}
           className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
             active === "news"
-              ? "bg-sky-400/20 text-sky-50 ring-1 ring-sky-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-sky-50"
+              ? "bg-rose-400/20 text-rose-50 ring-1 ring-rose-300/40"
+              : "text-sky-100/65 hover:bg-white/5 hover:text-rose-50"
           }`}
         >
-          뉴스
+          {t("breakingFeedTab")}
           {newsCount > 0 ? (
             <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
+          ) : null}
+        </button>
+      </HoverHint>
+      <HoverHint placement="bottom" title={t("hoverSheetCorporate")} detail={t("hoverSheetCorporateHint")}>
+        <button
+          type="button"
+          onClick={() => onChange("corporate")}
+          data-intel-sheet-tab="corporate"
+          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            active === "corporate"
+              ? "bg-sky-400/20 text-sky-50 ring-1 ring-sky-300/40"
+              : "text-sky-100/65 hover:bg-white/5 hover:text-sky-100"
+          }`}
+        >
+          {t("intelSheetCorporateTab")}
+        </button>
+      </HoverHint>
+      <HoverHint placement="bottom" title={t("hoverSheetMarketMacro")} detail={t("hoverSheetMarketMacroHint")}>
+        <button
+          type="button"
+          onClick={() => onChange("market-macro")}
+          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            active === "market-macro"
+              ? "bg-amber-400/20 text-amber-50 ring-1 ring-amber-300/40"
+              : "text-sky-100/65 hover:bg-white/5 hover:text-amber-100"
+          }`}
+        >
+          {t("intelSheetMarketMacroTab")}
+          {marketMacroCount > 0 ? (
+            <span className="ml-1.5 text-micro font-medium opacity-70">{marketMacroCount}</span>
+          ) : null}
+        </button>
+      </HoverHint>
+      <HoverHint placement="bottom" title={t("hoverSheetPeople")} detail={t("hoverSheetPeopleHint")}>
+        <button
+          type="button"
+          onClick={() => onChange("people")}
+          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+            active === "people"
+              ? "bg-rose-400/20 text-rose-50 ring-1 ring-rose-300/40"
+              : "text-sky-100/65 hover:bg-white/5 hover:text-rose-100"
+          }`}
+        >
+          {t("intelSheetPeopleTab")}
+          {peopleCount > 0 ? (
+            <span className="ml-1.5 text-micro font-medium opacity-70">{peopleCount}</span>
           ) : null}
         </button>
       </HoverHint>
@@ -1625,34 +1986,23 @@ function IntelSheetTabBar({
           </button>
         </HoverHint>
       ) : null}
-      <HoverHint
-        placement="bottom"
-        title={t("intelSheetDefenseTab")}
-        detail={t("hoverSheetDefenseHint")}
-      >
-        <button
-          type="button"
-          onClick={() => onChange("defense")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "defense"
-              ? "bg-amber-400/20 text-amber-50 ring-1 ring-amber-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-amber-100"
-          }`}
-        >
-          {t("intelSheetDefenseTab")}
-        </button>
-      </HoverHint>
     </div>
   );
 }
 
 type IntelNewsSheetProps = {
   open: boolean;
+  /** 다른 하단 패널(항로 위험도 스트립)이 열려 있는 동안 이 시트를 아래로 물린다 */
+  suppressed?: boolean;
   onClose: () => void;
   onOpen?: () => void;
   onFlyToMap?: (target: MapFlyTarget) => void;
   /** 뉴스 인사이트 우측 패널 */
   onOpenNewsInsight?: (item: NewsStreamItem) => void;
+  /** 뉴스 항목·검색 결과를 눌렀을 때 — 외부 원문 대신 그 사건의 양피지 사건 파일을 연다 */
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  /** 하단으로 내려온 우측 기사(전선·선박·물리·시장)를 눌렀을 때 — 그 사건 파일을 연다 */
+  onOpenFeedStackItem?: (item: StackItem) => void;
   showTelegram?: boolean;
   telegramAlerts?: TelegramAlert[];
   telegramLive?: boolean;
@@ -1680,16 +2030,20 @@ type IntelNewsSheetProps = {
   onTelegramFlyToPlace?: (place: { lat: number; lng: number; label: string }) => void;
   /** 뉴스 신뢰도 등급 패널 */
   onOpenTrust?: () => void;
+  /** 하단 창 뒤 지구본 밝기 판정용 — 지도 중심·고도·좌표 접근자 */
+  backdropProbe?: BottomBackdropProbe | null;
 };
 
 export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetProps>(
   function IntelNewsSheet(
     {
       open,
+      suppressed = false,
       onClose,
       onOpen,
-      onFlyToMap,
       onOpenNewsInsight,
+      onOpenNewsDossier,
+      onOpenFeedStackItem,
       showTelegram = false,
       telegramAlerts = [],
       telegramLive = false,
@@ -1715,6 +2069,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       onCloseTelegramLayer: _onCloseTelegramLayer,
       onTelegramFlyToPlace,
       onOpenTrust,
+      backdropProbe = null,
     },
     ref,
   ) {
@@ -1730,8 +2085,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       viewPackages,
       labelLanguage,
       localizedTitle,
+      feedEntries,
+      markFeedRead,
     } = useNewsStreamContext();
     const { lang, t } = useLocale();
+    /** 밝은 지형(주간 위성·사막·설원) 위에서 시트를 더 짙게 — 흰 글자 가독성 */
+    const basemapTone = useBasemapTone();
+    const brightBackdrop = useBottomNewsBackdropBright(basemapTone, backdropProbe);
     const isCompactUi = useCompactUi();
     const { profile: interestProfile } = useInterestProfile(
       preferEconomyNews ? "economy" : "conflict",
@@ -1743,6 +2103,8 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     const [sheetTab, setSheetTab] = useState<IntelSheetTab>(initialIntelTab);
     const [economyTab, setEconomyTab] = useState<EconomyIntelTab>("news");
     const [economyGenre, setEconomyGenre] = useState<EconomyGenreFilter>("all");
+    const [marketMacroFilter, setMarketMacroFilter] = useState<MarketMacroFilter>("all");
+    const marketMacroFeed = useMarketMacroFeed(labelLanguage === "en" ? "en" : "ko");
     const [newsSearchQuery, setNewsSearchQuery] = useState("");
     const [marketsSearchQuery, setMarketsSearchQuery] = useState("");
     const autoOpenedRef = useRef(false);
@@ -1758,6 +2120,12 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     const handleLeaveTelegramTab = useCallback(() => {
       setSheetTab("news");
     }, []);
+
+    /** [기업] 탭의 「동시간대 지정학 이벤트」 단서 — 이미 받아 둔 뉴스스트림을 그대로 나눠 준다(추가 요청 없음) */
+    const corporateNewsStream = useMemo(
+      () => (payload ? [...(payload.verified ?? []), ...(payload.stateMedia ?? [])] : []),
+      [payload],
+    );
 
     const handleCloseGdeltLayer = useCallback(() => {
       setSheetTab("news");
@@ -1922,7 +2290,6 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       setMarketsSearchQuery("");
     }, [preferEconomyNews, setTheaterFilter]);
 
-    const hero = payload?.hero ?? null;
     const matchesEconomyItem = useCallback(
       (item: NewsStreamItem) => {
         if (preferEconomyNews) {
@@ -1936,6 +2303,43 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       },
       [theaterFilter, preferEconomyNews, economyGenre],
     );
+    /**
+     * 펼친 「속보 피드」 목록 — 뉴스 스트림과 우측에서 내려온 기사(전선·선박·물리·시장)를
+     * 한 목록으로 합치고, 검색어·전장/장르 필터·관영 토글만 적용한다.
+     */
+    const visibleFeedEntries = useMemo(() => {
+      const q = newsSearchQuery.trim().toLowerCase();
+      const base = feedEntries.filter((entry) => {
+        const item = entry.newsItem;
+        if (preferEconomyNews) {
+          const economyEntry = entry.kind === "economy" || item?.feedTopic === "economy";
+          if (!economyEntry) return false;
+          if (entry.theater && isGeopoliticsOnlyTheater(entry.theater)) return false;
+          if (item && economyGenre !== "all" && !matchesEconomyGenreItem(item, economyGenre)) return false;
+        } else if (theaterFilter !== "all") {
+          if (!entry.theater || !matchesTheaterFilter(entry.theater, theaterFilter)) return false;
+        }
+        if (entry.kind === "state" && !showTier3) return false;
+        if (!q) return true;
+        return `${entry.title} ${entry.source} ${entry.summary ?? ""}`.toLowerCase().includes(q);
+      });
+      // 최신순 — 1시간 안쪽에서만 관심 전장 가점을 tie-break로 쓴다
+      return [...base].sort((a, b) => {
+        const at = b.at - a.at;
+        if (Math.abs(at) > 60 * 60_000) return at;
+        const boost = (entry: BreakingFeedEntry) =>
+          entry.theater ? interestTheaterBoost[entry.theater] ?? 0 : 0;
+        return at || boost(b) - boost(a);
+      });
+    }, [
+      feedEntries,
+      newsSearchQuery,
+      preferEconomyNews,
+      economyGenre,
+      theaterFilter,
+      showTier3,
+      interestTheaterBoost,
+    ]);
     const tier1Items = sortNewsItems(
       payload?.verified.filter((i) => i.trustTier === 1 && matchesEconomyItem(i)) ?? [],
       preferEconomyNews,
@@ -1951,9 +2355,6 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       preferEconomyNews,
       interestTheaterBoost,
     );
-    const displayTier1 = filterNewsByQuery(tier1Items, newsSearchQuery);
-    const displayTier2 = filterNewsByQuery(tier2Items, newsSearchQuery);
-    const displayTier3 = filterNewsByQuery(tier3Items, newsSearchQuery);
     const allEconomyNews = useMemo(
       () => [...tier1Items, ...tier2Items, ...(showTier3 ? tier3Items : [])],
       [showTier3, tier1Items, tier2Items, tier3Items],
@@ -1963,6 +2364,26 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       [allEconomyNews, newsSearchQuery, lang, localizedTitle],
     );
     const newsById = useMemo(() => new Map(allEconomyNews.map((i) => [i.id, i])), [allEconomyNews]);
+    /**
+     * 인물동향 탭 — 지구본이 이미 받은 속보 중 조직도 인물의 이름이 제목에 나온 것만.
+     * 새로 수집하지 않고, 확인·보완·속보를 한 목록으로 합쳤다.
+     */
+    const peopleNews = useMemo(
+      () =>
+        peopleNewsFrom(
+          payload
+            ? [
+                ...(payload.flashHeroes ?? []),
+                ...(payload.hero ? [payload.hero] : []),
+                ...payload.verified,
+                ...payload.stateMedia,
+              ]
+            : [],
+          lang,
+          40,
+        ),
+      [payload, lang],
+    );
     const economyThemeTab: CompanyThemeId | null =
       economyTab === "majors" ||
       economyTab === "shipping-choke" ||
@@ -1974,11 +2395,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       const q = marketsSearchQuery.trim().toLowerCase();
       if (!q) return [];
       const themeSymbols =
-        economyThemeTab != null
-          ? new Set(companyThemeSymbols(economyThemeTab))
-          : sheetTab === "defense" && !preferEconomyNews
-            ? new Set(companyThemeSymbols("defense"))
-            : null;
+        economyThemeTab != null ? new Set(companyThemeSymbols(economyThemeTab)) : null;
       const catalog = [...STOCK_TICKER_SYMBOLS, ...FRED_ONLY_TICKER_SYMBOLS].filter((t) =>
         themeSymbols ? themeSymbols.has(t.symbol) : true,
       );
@@ -1997,35 +2414,97 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           title: tickerDisplayName(t.symbol, lang),
           subtitle: t.symbol,
         }));
-    }, [lang, marketsSearchQuery, economyThemeTab, sheetTab, preferEconomyNews]);
-    const showHero =
-      hero != null &&
-      (preferEconomyNews
-        ? hero.feedTopic === "economy"
-        : theaterFilter === "all" || matchesTheaterFilter(hero.theater, theaterFilter));
-
-    const flyToTheater = useCallback(
-      (theater: NewsTheater) => {
-        onClose();
-        onFlyToMap?.(flyTargetForTheater(theater));
+    }, [lang, marketsSearchQuery, economyThemeTab]);
+    /**
+     * 「속보 피드」 새 행 등장 — 목록 전체를 다시 그리지 않고, 폴링으로 새로 들어온 id만
+     * 위에서 미끄러져 내려앉게 표시한다. 첫 응답의 묶음 전체는 기준선으로만 기억하고,
+     * 이미 본 id는 순서가 바뀌거나 빠졌다 돌아와도 다시 새 행이 되지 않는다.
+     */
+    const reducedMotion = useReducedMotion();
+    const seenFeedStateRef = useRef<BreakingFeedSeenState>(EMPTY_BREAKING_FEED_SEEN);
+    /** 첫 뉴스 스트림 응답(또는 우측에서 먼저 온 목록이 기준선일 때의 그 첫 응답)은 통째로 기준선 — 초기 묶음을 새 소식처럼 튀게 하지 않는다 */
+    const payloadBaselineRef = useRef(false);
+    const [freshRowIds, setFreshRowIds] = useState<ReadonlySet<string>>(() => new Set());
+    const freshRowTimersRef = useRef<Map<string, number>>(new Map());
+    const feedListVisible =
+      open &&
+      !suppressed &&
+      (sheetTab === "news" || (preferEconomyNews && economyTab === "news"));
+    useIsoLayoutEffect(() => {
+      const payloadReady = payload !== null && payload.pending !== true;
+      const firstPayloadBaseline = payloadReady && !payloadBaselineRef.current;
+      if (payloadReady) payloadBaselineRef.current = true;
+      const { state, fresh } = advanceBreakingFeedSeen(
+        seenFeedStateRef.current,
+        feedEntries.map((entry) => entry.id),
+      );
+      seenFeedStateRef.current = state;
+      if (fresh.length === 0 || !feedListVisible || firstPayloadBaseline) return;
+      // 첫 방문은 GlobeDashboard와 같은 기기 힌트로 저사양을 가늠하고, 저장된 설정이 있으면 그 값을 따른다
+      const ultraLite = hasStoredPerfPrefs()
+        ? loadPerfPrefs().ultraLite
+        : estimateWeakDeviceHint();
+      if (!breakingFeedRowMotionEnabled({ reducedMotion, ultraLite })) return;
+      // 지금 화면에 걸러져 보이지 않는 새 id는 기다렸다 애니메이션하지 않는다
+      const visibleIds = new Set(visibleFeedEntries.map((entry) => entry.id));
+      const shown = fresh.filter((id) => visibleIds.has(id));
+      if (shown.length === 0) return;
+      setFreshRowIds((cur) => {
+        const next = new Set(cur);
+        for (const id of shown) next.add(id);
+        return next;
+      });
+      for (const id of shown) {
+        const prevTimer = freshRowTimersRef.current.get(id);
+        if (prevTimer != null) window.clearTimeout(prevTimer);
+        const timer = window.setTimeout(() => {
+          freshRowTimersRef.current.delete(id);
+          setFreshRowIds((cur) => {
+            if (!cur.has(id)) return cur;
+            const next = new Set(cur);
+            next.delete(id);
+            return next;
+          });
+        }, BREAKING_FEED_ROW_HIGHLIGHT_MS);
+        freshRowTimersRef.current.set(id, timer);
+      }
+    }, [feedEntries, visibleFeedEntries, feedListVisible, reducedMotion, payload]);
+    useEffect(
+      () => () => {
+        for (const timer of freshRowTimersRef.current.values()) window.clearTimeout(timer);
+        freshRowTimersRef.current.clear();
       },
-      [onClose, onFlyToMap],
+      [],
     );
+    // 속보 피드를 펼쳐 읽으면 안읽음 배지를 0으로 되돌린다 — 열려 있는 동안 새 속보가 와도 읽은 것으로 본다
+    useEffect(() => {
+      if (open) markFeedRead();
+    }, [open, feedEntries, markFeedRead]);
 
     return (
       <div
         id="intel-news-sheet"
         className={`intel-news-sheet fixed inset-x-0 bottom-0 z-[600] flex flex-col ${
           open ? "intel-news-sheet--open" : ""
-        } ${sheetDragging ? "intel-news-sheet--dragging" : ""}`}
+        } ${sheetDragging ? "intel-news-sheet--dragging" : ""} ${
+          brightBackdrop ? "intel-news-sheet--bright-backdrop" : ""
+        }`}
         role="dialog"
         aria-modal="false"
-        aria-label={preferEconomyNews ? t("intelSheetEconomyNews") : t("intelSheetNews")}
-        aria-hidden={!open}
+        aria-label={
+          preferEconomyNews
+            ? t("intelSheetEconomyNews")
+            : sheetTab === "corporate"
+              ? t("intelSheetCorporate")
+              : t("breakingFeedTitle")
+        }
+        aria-hidden={!open || suppressed}
         style={
-          open && sheetDragY > 0
-            ? { transform: `translateY(${sheetDragY}px)` }
-            : undefined
+          suppressed
+            ? { transform: "translateY(110%)", pointerEvents: "none" }
+            : open && sheetDragY > 0
+              ? { transform: `translateY(${sheetDragY}px)` }
+              : undefined
         }
       >
         <div
@@ -2049,7 +2528,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         {open ? <IntelDragDismissHint economy={preferEconomyNews} /> : null}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sky-300/10 px-4 pb-3 pt-1.5">
           <div className="min-w-0">
-            <p className="text-micro uppercase tracking-[0.28em] text-sky-200/70">Intel Stack</p>
+            <p className="text-micro uppercase tracking-[0.28em] text-rose-300/90">BREAKING FEED</p>
             <p className="text-sm text-sky-50/95">
               {preferEconomyNews
                 ? economyTab === "markets"
@@ -2060,22 +2539,34 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                       ? t("intelSheetShippingChoke")
                       : economyTab === "aviation"
                         ? t("intelSheetAviation")
-                        : economyTab === "video"
-                          ? t("intelSheetVideo")
-                          : t("intelSheetEconomyNews")
+                        : economyTab === "market-macro"
+                          ? t("intelSheetMarketMacro")
+                          : economyTab === "video"
+                            ? t("intelSheetVideo")
+                            : t("intelSheetEconomyNews")
                 : sheetTab === "news"
-                  ? t("intelSheetNews")
-                  : sheetTab === "video"
-                    ? t("intelSheetVideo")
-                    : sheetTab === "telegram"
-                      ? t("intelSheetTelegram")
-                      : sheetTab === "telegram-video"
-                        ? t("intelSheetTelegramVideo")
-                        : sheetTab === "gdelt"
-                          ? "GDELT"
-                          : sheetTab === "defense"
-                            ? t("intelSheetDefense")
+                  ? t("breakingFeedTitle")
+                  : sheetTab === "corporate"
+                    ? t("intelSheetCorporate")
+                    : sheetTab === "market-macro"
+                    ? t("intelSheetMarketMacro")
+                    : sheetTab === "people"
+                      ? t("intelSheetPeople")
+                      : sheetTab === "video"
+                      ? t("intelSheetVideo")
+                      : sheetTab === "telegram"
+                        ? t("intelSheetTelegram")
+                        : sheetTab === "telegram-video"
+                          ? t("intelSheetTelegramVideo")
+                          : sheetTab === "gdelt"
+                            ? "GDELT"
                             : t("intelSheetViina")}
+              {sheetTab === "market-macro" || (preferEconomyNews && economyTab === "market-macro") ? (
+                <span className="ml-2 text-xs text-sky-200/50">
+                  {marketMacroFeed.items.length}
+                  {t("itemsCount")}
+                </span>
+              ) : null}
               {sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
                 <>
                   <span className="ml-2 text-xs text-sky-200/50">
@@ -2103,7 +2594,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                     onClick={onOpenTrust}
                     className="text-micro font-medium text-sky-200/80 underline-offset-2 transition hover:text-sky-100 hover:underline"
                   >
-                    등급이란?
+                    {lang === "en" ? "What are tiers?" : "등급이란?"}
                   </button>
                 ) : null}
                 <HoverHint
@@ -2135,6 +2626,8 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         <IntelSheetTabBar
           active={sheetTab}
           onChange={setSheetTab}
+          peopleCount={peopleNews.length}
+          marketMacroCount={marketMacroFeed.items.length}
           newsCount={
             preferEconomyNews
               ? (payload?.stats.economy ?? payload?.verified.filter((i) => i.feedTopic === "economy").length ?? 0)
@@ -2165,7 +2658,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                 results={newsSearchResults}
                 onSelect={(result) => {
                   const item = newsById.get(result.id);
-                  if (item?.link) window.open(item.link, "_blank", "noopener,noreferrer");
+                  if (!item) return;
+                  // 외부 원문 대신 그 사건의 양피지 사건 파일을 연다(원문은 사건 파일 안에서)
+                  if (onOpenNewsDossier) {
+                    onOpenNewsDossier(item);
+                    return;
+                  }
+                  if (item.link) openExternalUrl(item.link);
                 }}
                 tone="emerald"
               />
@@ -2179,17 +2678,6 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                 tone="emerald"
               />
             )}
-          </div>
-        ) : !preferEconomyNews && sheetTab === "defense" ? (
-          <div className="shrink-0 border-b border-sky-300/10 px-4 py-2.5">
-            <IntelSheetSearchBar
-              placeholder="방산 종목·티커 검색…"
-              query={marketsSearchQuery}
-              onQueryChange={setMarketsSearchQuery}
-              results={marketsSearchResults}
-              onSelect={(result) => setMarketsSearchQuery(result.subtitle ?? result.title)}
-              tone="sky"
-            />
           </div>
         ) : null}
 
@@ -2223,6 +2711,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             fullPage
             searchQuery={marketsSearchQuery}
           />
+        ) : !preferEconomyNews && sheetTab === "people" ? (
+          <LeadershipTrendsPanel
+            lang={lang}
+            peopleNews={peopleNews}
+            now={Date.now()}
+            onOpenNewsDossier={onOpenNewsDossier}
+          />
         ) : (preferEconomyNews && economyTab === "video") ||
           (!preferEconomyNews && sheetTab === "video") ? (
           <VideoNewsPanel
@@ -2231,183 +2726,108 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             labelLanguage={labelLanguage}
             economyMode={preferEconomyNews}
           />
+        ) : (preferEconomyNews && economyTab === "market-macro") ||
+          (!preferEconomyNews && sheetTab === "market-macro") ? (
+          <MarketMacroNewsPanel
+            feed={marketMacroFeed}
+            filter={marketMacroFilter}
+            onFilterChange={setMarketMacroFilter}
+            onOpenNewsDossier={onOpenNewsDossier}
+            onOpenNewsInsight={onOpenNewsInsight}
+          />
         ) : sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
           <>
-            {showHero ? (
-              <div
-                className={`mx-4 mt-3 shrink-0 rounded-xl border px-3 py-2.5 ${heroShellClass(hero!.heroStatus, preferEconomyNews)}`}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-700/60 bg-slate-950/95 px-3 py-1.5">
+              <p
+                className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-rose-300"
+                data-intel-original-feed-label
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-micro font-semibold ${heroBadgeClass(hero!.heroStatus, preferEconomyNews)}`}
-                      >
-                        {heroStatusLabel(hero!.heroStatus, lang, preferEconomyNews, hero!.verdict)}
-                      </span>
-                      <span className="text-meta text-slate-400">
-                        {newsStreamTheaterLabel(hero!.theater, lang)}
-                      </span>
-                      <span className="text-meta text-slate-500">{formatAge(hero!.ageMinutes, lang)}</span>
-                    </div>
-                    <p className="mt-1.5 text-sm font-semibold leading-snug text-slate-50">
-                      {localizedTitle(hero!)}
-                    </p>
-                    {!preferEconomyNews && hero!.verdict ? (
-                      <p className="mt-1 text-meta leading-snug text-slate-400">
-                        {flashVerdictBasis(hero!.verdict, lang === "en" ? "en" : "ko")}
-                        <span className="mt-0.5 block text-micro text-slate-500">
-                          {flashVerdictNote(lang === "en" ? "en" : "ko")}
-                        </span>
-                      </p>
-                    ) : null}
-                    <ArticleReactions articleId={hero!.id} lang={lang === "en" ? "en" : "ko"} />
-                  </div>
-                  {(() => {
-                    if (!onFlyToMap) return null;
-                    if (preferEconomyNews) {
-                      const target = resolveEconomyArticleFlyTarget(
-                        hero!.title,
-                        hero!.summary,
-                      );
-                      if (!target) return null;
-                      return (
-                        <FlyToMapButton
-                          label="지도보러가기"
-                          onClick={() => onFlyToMap(target)}
-                        />
-                      );
-                    }
-                    return (
-                      <FlyToMapButton
-                        label="지도보러가기"
-                        onClick={() => flyToTheater(hero!.theater)}
-                      />
-                    );
-                  })()}
-                </div>
-              </div>
-            ) : null}
-
-            <div className="intel-scroll-y min-h-0 flex-1 px-1 py-2">
-              {!payload ? (
+                {lang === "en" ? "BREAKING FEED" : "속보 피드"}
+              </p>
+              <p className="font-mono text-micro tabular-nums text-slate-400">
+                {visibleFeedEntries.length}
+                {t("itemsCount")}
+              </p>
+            </div>
+            <div className="intel-scroll-y min-h-0 flex-1 bg-slate-950/95 py-1">
+              {!payload && feedEntries.length === 0 ? (
                 <div className="mx-3 space-y-3 py-2" aria-busy>
                   <IntelChipSkeletonRow count={4} />
                   <PanelSkeletonLines rows={6} />
                   <p className="text-center text-sm text-slate-500">{t("intelStreamSyncing")}</p>
                 </div>
-              ) : (
-                <div className="mx-3 flex flex-col gap-3">
-                  <TierSection
-                    label={
-                      preferEconomyNews
-                        ? lang === "en"
-                          ? ECONOMY_TIER_LABELS[1].labelEn
-                          : ECONOMY_TIER_LABELS[1].label
-                        : lang === "en"
-                          ? "Verified"
-                          : "확인 보도"
-                    }
-                    detail={
-                      preferEconomyNews
-                        ? lang === "en"
-                          ? ECONOMY_TIER_LABELS[1].detailEn
-                          : ECONOMY_TIER_LABELS[1].detail
-                        : lang === "en"
-                          ? "Major outlets & official wires"
-                          : "주요 언론·공식 보도 등 신뢰도 높은 출처"
-                    }
-                    items={preferEconomyNews ? displayTier1 : tier1Items}
-                    marker="✓"
-                    tier={1}
-                    delay={1}
-                    economyMode={preferEconomyNews}
-                    onFlyToTheater={preferEconomyNews ? undefined : onFlyToMap ? flyToTheater : undefined}
-                    onFlyToMap={preferEconomyNews ? onFlyToMap : undefined}
-                    onOpenNewsInsight={onOpenNewsInsight}
-                  />
-                  <TierSection
-                    label={
-                      preferEconomyNews
-                        ? lang === "en"
-                          ? ECONOMY_TIER_LABELS[2].labelEn
-                          : ECONOMY_TIER_LABELS[2].label
-                        : lang === "en"
-                          ? "Supporting"
-                          : "보완 보도"
-                    }
-                    detail={
-                      preferEconomyNews
-                        ? lang === "en"
-                          ? ECONOMY_TIER_LABELS[2].detailEn
-                          : ECONOMY_TIER_LABELS[2].detail
-                        : lang === "en"
-                          ? "Complements verified coverage"
-                          : "확인 보도를 보완 · 가중치 낮음"
-                    }
-                    items={preferEconomyNews ? displayTier2 : tier2Items}
-                    marker="○"
-                    tier={2}
-                    delay={2}
-                    economyMode={preferEconomyNews}
-                    onFlyToTheater={preferEconomyNews ? undefined : onFlyToMap ? flyToTheater : undefined}
-                    onFlyToMap={preferEconomyNews ? onFlyToMap : undefined}
-                    onOpenNewsInsight={onOpenNewsInsight}
-                  />
-                  {showTier3 && (preferEconomyNews ? displayTier3 : tier3Items).length > 0 ? (
-                    <TierSection
-                      label={
-                        preferEconomyNews
-                          ? lang === "en"
-                            ? ECONOMY_TIER_LABELS[3].labelEn
-                            : ECONOMY_TIER_LABELS[3].label
-                          : lang === "en"
-                            ? "Flash / state media"
-                            : "속보·관영매체"
-                      }
-                      detail={
-                        preferEconomyNews
-                          ? lang === "en"
-                            ? ECONOMY_TIER_LABELS[3].detailEn
-                            : ECONOMY_TIER_LABELS[3].detail
-                          : lang === "en"
-                            ? "⚠ Unverified — for reference"
-                            : "⚠ 미검증 속보 · 참고용"
-                      }
-                      items={preferEconomyNews ? displayTier3 : tier3Items}
-                      marker="⚠"
-                      tier={3}
-                      delay={3}
-                      tier3
-                      economyMode={preferEconomyNews}
-                      onFlyToTheater={preferEconomyNews ? undefined : onFlyToMap ? flyToTheater : undefined}
-                      onFlyToMap={preferEconomyNews ? onFlyToMap : undefined}
-                      onOpenNewsInsight={onOpenNewsInsight}
-                    />
-                  ) : null}
-                  {(preferEconomyNews ? displayTier1 : tier1Items).length === 0 &&
-                  (preferEconomyNews ? displayTier2 : tier2Items).length === 0 &&
-                  (preferEconomyNews ? displayTier3 : tier3Items).length === 0 ? (
-                    <p className="py-8 text-center text-sm text-slate-500">
+              ) : visibleFeedEntries.length === 0 ? (
+                !payload || payload.pending ? (
+                  <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
+                ) : (
+                  <div className="px-4 py-8" data-news-empty>
+                    <p className="text-center text-sm text-slate-500">
                       {newsSearchQuery.trim()
-                        ? `"${newsSearchQuery.trim()}" 검색 결과가 없습니다.`
-                        : preferEconomyNews && economyGenre !== "all"
+                        ? lang === "en"
+                          ? `Nothing matched “${newsSearchQuery.trim()}”.`
+                          : `"${newsSearchQuery.trim()}" 검색 결과가 없습니다.`
+                        : economyGenre !== "all"
                           ? lang === "en"
                             ? `No news in ${economyGenreLabel(economyGenre, lang)}.`
                             : `${economyGenreLabel(economyGenre, lang)} 카테고리 뉴스가 없습니다.`
-                          : preferEconomyNews || theaterFilter === "all"
+                          : theaterFilter !== "all"
                             ? lang === "en"
-                              ? "No news to display."
-                              : "표시할 뉴스가 없습니다."
-                            : lang === "en"
-                              ? `No news for ${theaterLabel(theaterFilter, lang)}.`
-                              : `${theaterLabel(theaterFilter, lang)} 전장 뉴스가 없습니다.`}
+                              ? `No news for ${theaterLabel(theaterFilter, lang)} right now. This batch may not cover it.`
+                              : `${theaterLabel(theaterFilter, lang)} 전장 뉴스가 지금은 없습니다. 이번 묶음에 그 전장 소식이 없었습니다.`
+                            : t("breakingFeedEmpty")}
                     </p>
-                  ) : null}
-                </div>
+                    {/* 0건에서 돌아 나갈 문 — 칩을 다시 찾지 않아도 된다 */}
+                    {newsSearchQuery.trim() ? (
+                      <div className="mt-3 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => setNewsSearchQuery("")}
+                          className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
+                          data-news-empty-reset="search"
+                        >
+                          {lang === "en" ? "Clear the search" : "검색 지우기"}
+                        </button>
+                      </div>
+                    ) : economyGenre !== "all" || theaterFilter !== "all" ? (
+                      <div className="mt-3 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEconomyGenre("all");
+                            setTheaterFilter("all");
+                          }}
+                          className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
+                          data-news-empty-reset="filter"
+                        >
+                          {lang === "en" ? "Back to all news" : "전체 보기로 돌아가기"}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              ) : (
+                <ul className="divide-y divide-slate-700/40 bg-slate-950/95" data-breaking-feed-list>
+                  {visibleFeedEntries.map((entry) => (
+                    <BreakingFeedRow
+                      key={entry.id}
+                      entry={entry}
+                      lang={lang}
+                      fresh={freshRowIds.has(entry.id)}
+                      onOpenNewsDossier={onOpenNewsDossier}
+                      onOpenFeedStackItem={onOpenFeedStackItem}
+                    />
+                  ))}
+                </ul>
               )}
             </div>
           </>
+        ) : sheetTab === "corporate" ? (
+          <CoreCompanyNewsPanel
+            active={open && !suppressed}
+            lang={labelLanguage === "en" ? "en" : "ko"}
+            newsStream={corporateNewsStream}
+            newsStreamStatus={payload ? "ready" : "loading"}
+          />
         ) : sheetTab === "telegram" || sheetTab === "telegram-video" ? (
           <TelegramIntelFeed
             alerts={telegramAlerts}
@@ -2442,15 +2862,9 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             loading={viinaLoading}
             onFlyTo={onViinaFlyTo}
           />
-        ) : sheetTab === "defense" ? (
-          <ThemeCompanyBoard
-            themeId="defense"
-            fullPage
-            searchQuery={marketsSearchQuery}
-          />
         ) : null}
 
-        <div className="flex shrink-0 items-center justify-center border-t border-sky-300/15 bg-[#050b14]/80 px-4 py-3 backdrop-blur-md">
+        <div className="flex shrink-0 items-center justify-center border-t border-sky-300/15 bg-[#050b14]/90 px-4 py-3">
           <HoverHint placement="top" title={t("closeNewsDock")} detail={t("hoverCloseNewsHint")}>
             <IntelNewsCloseButton
               onClick={closeNewsPanel}
@@ -2464,84 +2878,245 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
   },
 );
 
-function TierSection({
-  tier,
-  label,
-  detail,
-  items,
-  marker,
-  delay,
-  tier3,
-  economyMode,
-  onFlyToTheater,
-  onFlyToMap,
-  onOpenNewsInsight,
+function BreakingFeedRow({
+  entry,
+  lang,
+  fresh = false,
+  onOpenNewsDossier,
+  onOpenFeedStackItem,
 }: {
-  tier: 1 | 2 | 3;
-  label: string;
-  detail: string;
-  items: NewsStreamItem[];
-  marker: string;
-  delay: number;
-  tier3?: boolean;
-  economyMode?: boolean;
-  onFlyToTheater?: (theater: NewsTheater) => void;
-  onFlyToMap?: (target: MapFlyTarget) => void;
-  onOpenNewsInsight?: (item: NewsStreamItem) => void;
+  entry: BreakingFeedEntry;
+  lang: LabelLanguage;
+  /** 폴링으로 새로 들어와 지금 등장 모션이 걸린 행인가 */
+  fresh?: boolean;
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  onOpenFeedStackItem?: (item: StackItem) => void;
 }) {
-  if (items.length === 0) return null;
-
-  return (
-    <section
-      className={`intel-tier-section overflow-hidden rounded-xl border ${
-        tier3
-          ? "border-amber-400/25 bg-amber-950/10"
-          : economyMode
-            ? "border-emerald-400/20 bg-emerald-950/10"
-            : "border-sky-300/12 bg-[#0a1428]/60"
-      }`}
-      style={{ animationDelay: `${delay * 70}ms` }}
-    >
-      <div
-        className={`border-b px-4 py-2.5 ${
-          tier3
-            ? "border-amber-400/20 bg-amber-950/30"
-            : economyMode && tier === 1
-              ? "border-emerald-400/20 bg-emerald-950/25"
-              : tier === 1
-              ? "border-emerald-400/15 bg-emerald-950/15"
-              : "border-sky-300/10 bg-sky-950/20"
-        }`}
+  const clock = formatFeedClock(entry.at);
+  const secondary = [
+    entry.source,
+    entry.theater ? theaterLabel(entry.theater, lang) : null,
+    entry.summary?.trim() || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const rowClass =
+    "grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5";
+  const body = (
+    <>
+      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
+      <span
+        data-breaking-feed-kind={entry.kind}
+        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${FEED_CHIP_TONE[entry.kind]}`}
       >
-        <p className="text-xs font-semibold text-sky-50/95">{label}</p>
-        <p className="mt-0.5 text-meta text-sky-100/50">{detail}</p>
-      </div>
-      <ul className="divide-y divide-sky-300/8">
-        {items.map((item) => (
-          <NewsRow
-            key={item.id}
-            item={item}
-            marker={marker}
-            tier3={tier3}
-            economyMode={economyMode}
-            onFlyToTheater={onFlyToTheater}
-            onFlyToMap={onFlyToMap}
-            onOpenNewsInsight={onOpenNewsInsight}
-          />
-        ))}
-      </ul>
-    </section>
+        {breakingFeedCategoryLabel(entry.kind, lang === "en" ? "en" : "ko")}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+          {entry.title}
+        </span>
+        {secondary ? (
+          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">
+            {secondary}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  // 원문 주소는 안전한 http(s)만 — 스크립트 스킴·빈 주소는 링크를 만들지 않는다
+  const originalUrl = safeHttpUrl(entry.url);
+  const dossierItem = entry.newsItem && onOpenNewsDossier ? entry.newsItem : null;
+  const stackItem = entry.stackItem && onOpenFeedStackItem ? entry.stackItem : null;
+  const hasDossier = Boolean(dossierItem || stackItem);
+  const openDossier = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (dossierItem) onOpenNewsDossier?.(dossierItem);
+    else if (stackItem) onOpenFeedStackItem?.(stackItem);
+  };
+  // 행을 누르면 원문 기사를 새 탭으로 연다. 예전에는 사건 파일 버튼이 행 전체를 덮어
+  // 원문 주소로 갈 길이 없었고, 수신함 필터에 걸린 기사는 시트만 닫히고 아무것도 열리지 않았다.
+  const main = originalUrl ? (
+    <a
+      href={originalUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => event.stopPropagation()}
+      title={lang === "en" ? "Open original article in a new tab" : "새 탭에서 원문 기사 열기"}
+      className={rowClass}
+      data-breaking-feed-original-link
+    >
+      {body}
+    </a>
+  ) : hasDossier ? (
+    <button
+      type="button"
+      onClick={openDossier}
+      title={lang === "en" ? "Open the case file" : "양피지 사건 파일 열기"}
+      className={rowClass}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className={rowClass}>{body}</div>
+  );
+  return (
+    <li
+      data-breaking-feed-row={entry.kind}
+      data-breaking-feed-fresh={fresh ? "1" : undefined}
+      className={fresh ? "relative isolate breaking-feed-row--new" : undefined}
+    >
+      {main}
+      {originalUrl || hasDossier ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1.5 pl-[calc(0.75rem+3.1rem+4.4rem+1rem)] text-micro">
+          {originalUrl ? (
+            <a
+              href={originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => event.stopPropagation()}
+              data-breaking-feed-open-original
+              className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+            >
+              {lang === "en" ? "Open original ↗" : "원문 열기 ↗"}
+            </a>
+          ) : null}
+          {hasDossier ? (
+            <button
+              type="button"
+              onClick={openDossier}
+              data-breaking-feed-open-dossier
+              className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+            >
+              {lang === "en" ? "Case file" : "사건 파일"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
   );
 }
 
-function NewsRow({
+function MarketMacroNewsPanel({
+  feed,
+  filter,
+  onFilterChange,
+  onOpenNewsDossier,
+  onOpenNewsInsight,
+}: {
+  feed: MarketMacroFeedSnapshot;
+  filter: MarketMacroFilter;
+  onFilterChange: (filter: MarketMacroFilter) => void;
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  onOpenNewsInsight?: (item: NewsStreamItem) => void;
+}) {
+  const { lang, t } = useLocale();
+  const entries = useMemo(() => filterMarketMacroEntries(feed.items, filter), [feed.items, filter]);
+  const loading = feed.pending && feed.items.length === 0;
+  // 시장·거시 피드는 뉴스 스트림과 패키지가 달라 Provider 번역 맵에 없는 기사가 섞인다 —
+  // 한국어가 아닌 제목·요약만 같은 번역 파이프라인에 올려 배치로 번역한다.
+  const localizeEntries = useMemo(() => {
+    if (lang === "en") return [];
+    const out: Array<{ key: string; text: string }> = [];
+    for (const entry of entries) {
+      const item = entry.item;
+      const koTitle = item.titleKo?.trim();
+      if ((!koTitle || !isMostlyKorean(koTitle)) && (koTitle || item.title?.trim())) {
+        out.push({ key: `t:${item.id}`, text: koTitle || item.title });
+      }
+      const koBody = item.bodyKo?.trim();
+      if (item.summary?.trim() && !(koBody && isMostlyKorean(koBody))) {
+        out.push({ key: `s:${item.id}`, text: koBody || item.summary });
+      }
+    }
+    return out;
+  }, [entries, lang]);
+  const localizedMap = useLocalizedTextMap(localizeEntries, lang === "en" ? "en" : "ko");
+  const displayEntries = useMemo(() => {
+    if (lang === "en") return entries;
+    return entries.map((entry) => {
+      const item = entry.item;
+      const mappedTitle = localizedMap.get(`t:${item.id}`);
+      const mappedBody = localizedMap.get(`s:${item.id}`);
+      const titleKo = mappedTitle ?? item.titleKo;
+      const bodyKo = mappedBody ?? item.bodyKo;
+      if (titleKo === item.titleKo && bodyKo === item.bodyKo) return entry;
+      return { ...entry, item: { ...item, titleKo, bodyKo } };
+    });
+  }, [entries, lang, localizedMap]);
+
+  return (
+    <>
+      <div className="shrink-0 border-b border-sky-300/10 px-4 py-2">
+        <p className="text-meta leading-snug text-sky-100/65">{t("marketMacroHint")}</p>
+      </div>
+      <div
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-sky-300/10 px-4 py-2"
+        role="tablist"
+        aria-label={t("marketMacroFilterAria")}
+      >
+        {MARKET_MACRO_FILTERS.map((id) => {
+          const on = filter === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onFilterChange(id)}
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-micro font-semibold transition ${
+                on
+                  ? "border-amber-300/45 bg-amber-400/20 text-amber-50"
+                  : "border-sky-300/15 text-sky-100/65 hover:border-amber-300/35 hover:text-amber-100"
+              }`}
+            >
+              {marketMacroFilterLabel(id, lang)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="intel-scroll-y min-h-0 flex-1 px-1 py-2">
+        {loading ? (
+          <div className="mx-3 space-y-3 py-2" aria-busy>
+            <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
+            <p className="text-center text-sm text-slate-500">{t("marketMacroLoading")}</p>
+          </div>
+        ) : entries.length === 0 ? (
+          <div className="mx-3 rounded-xl border border-sky-300/12 bg-[#0a1428]/60 px-4 py-8" data-market-macro-empty>
+            <p className="text-center text-sm text-slate-500">{t("marketMacroEmpty")}</p>
+          </div>
+        ) : (
+          <div className="mx-3 overflow-hidden rounded-xl border border-sky-300/12 bg-[#0a1428]/60">
+            <ul className="divide-y divide-sky-300/8">
+              {displayEntries.map((entry) => (
+                <NewsRow
+                  key={entry.item.id}
+                  item={entry.item}
+                  marker="◆"
+                  onOpenNewsInsight={onOpenNewsInsight}
+                  onOpenNewsDossier={onOpenNewsDossier}
+                  marketCategory={marketMacroCategoryLabel(entry.category, lang)}
+                  showOriginal
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function NewsRow({
   item,
-  marker,
   tier3,
   economyMode,
   onFlyToTheater,
   onFlyToMap,
   onOpenNewsInsight,
+  onOpenNewsDossier,
+  marketCategory,
+  showOriginal = false,
 }: {
   item: NewsStreamItem;
   marker?: string;
@@ -2550,8 +3125,13 @@ function NewsRow({
   onFlyToTheater?: (theater: NewsTheater) => void;
   onFlyToMap?: (target: MapFlyTarget) => void;
   onOpenNewsInsight?: (item: NewsStreamItem) => void;
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  /** 시장·거시 뉴스 갈래 뱃지 */
+  marketCategory?: string;
+  /** 생 URL 대신 깔끔한 「원문 열기」 버튼 */
+  showOriginal?: boolean;
 }) {
-  const { lang } = useLocale();
+  const { lang, t } = useLocale();
   const { localizedTitle, localizedSummary } = useNewsStreamContext();
   const tierLabel =
     item.trustTier === 1
@@ -2567,8 +3147,14 @@ function NewsRow({
           : "속보";
   const displayTitle = localizedTitle(item);
   const displaySummary = localizedSummary(item);
-  const mediaLabel = describeMedia(item.source, item.link).label;
-  const evidenceDocs = docsForFlash(`${item.title} ${item.summary ?? ""}`, OFFICIAL_DOCS);
+  const mediaProfile = describeMedia(item.source, item.link);
+  const mediaLabel = lang === "en" ? mediaProfile.labelEn : mediaProfile.label;
+  const evidenceText = newsItemMatchText(item);
+  const evidenceDocs = docsForFlash(
+    evidenceText,
+    OFFICIAL_DOCS,
+    Number.isFinite(Date.parse(item.pubDate)) ? Date.parse(item.pubDate) : null,
+  );
   const [docsOpen, setDocsOpen] = useState(false);
   const genre =
     economyMode && item.econGenre
@@ -2578,6 +3164,11 @@ function NewsRow({
     `${item.title} ${item.summary ?? ""}`,
     lang === "en" ? "en" : "ko",
   );
+  /** 카드에 붙는 인물 뱃지 — 속보 제목에 이름이 나온 사람만, 최대 두 명 */
+  const leaderHits = useMemo(
+    () => leadersInNewsText(`${displayTitle} ${item.source}`),
+    [displayTitle, item.source],
+  );
 
   const economyFly = economyMode
     ? resolveEconomyArticleFlyTarget(item.title, item.summary)
@@ -2585,124 +3176,145 @@ function NewsRow({
   const showEconomyFly = Boolean(economyFly && onFlyToMap);
   const showConflictFly = Boolean(!economyMode && onFlyToTheater);
   const showInsight = Boolean(onOpenNewsInsight);
+  // 원문 링크는 안전한 http(s)만 — 스크립트 스킴·빈 주소는 링크를 만들지 않는다
+  const safeLink = safeHttpUrl(item.link);
 
-  return (
-    <li className="relative">
-      {(showInsight || showEconomyFly || showConflictFly) ? (
-        <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-1">
-          {showInsight ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onOpenNewsInsight?.(item);
-              }}
-              className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-1 text-micro font-semibold text-amber-100 transition hover:bg-amber-500/25"
-            >
-              {lang === "en" ? "Insight" : "인사이트"}
-            </button>
-          ) : null}
-          {showEconomyFly && economyFly ? (
-            <FlyToMapButton
-              label="지도보러가기"
-              onClick={() => onFlyToMap?.(economyFly)}
-            />
-          ) : showConflictFly ? (
-            <FlyToMapButton
-              label="지도보러가기"
-              onClick={() => onFlyToTheater?.(item.theater)}
-            />
-          ) : null}
-        </div>
-      ) : null}
-      <a
-        href={item.link}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`flex gap-3 px-4 py-3 pr-24 transition hover:bg-white/5 ${tier3 ? "hover:bg-amber-400/5" : ""}`}
+  const pubAt = Date.parse(item.pubDate);
+  const clock = Number.isFinite(pubAt) ? formatFeedClock(pubAt) : "--:--";
+  const secondary = [
+    item.source,
+    mediaLabel || null,
+    genre,
+    chokeTag ? (lang === "en" ? `Choke · ${chokeTag}` : `초크 · ${chokeTag}`) : null,
+    displaySummary || null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const chipTone =
+    marketCategory || genre
+      ? "border-amber-400/50 bg-amber-500/15 text-amber-100"
+      : tier3
+        ? "border-amber-400/50 bg-amber-500/15 text-amber-100"
+        : item.trustTier === 1
+          ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
+          : "border-sky-400/50 bg-sky-500/15 text-sky-100";
+  const rowBody = (
+    <>
+      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
+      <span
+        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${chipTone}`}
       >
-        {item.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.imageUrl}
-            alt=""
-            className="h-16 w-24 shrink-0 rounded-lg object-cover"
-            loading="lazy"
-          />
-        ) : (
-          <span className="flex h-16 w-8 shrink-0 items-center justify-center text-sm text-slate-400">
-            {marker}
-          </span>
-        )}
-        <span className="min-h-0 min-w-0 flex-1">
-          <span className="mb-1 inline-flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded px-1.5 py-0.5 text-micro font-bold ${
-                item.trustTier === 1
-                  ? "bg-emerald-500/20 text-emerald-100"
-                  : tier3
-                    ? "bg-amber-500/20 text-amber-100"
-                    : "bg-sky-500/15 text-sky-100"
-              }`}
-            >
-              {tierLabel}
-            </span>
-            {chokeTag ? (
-              <span className="rounded px-1.5 py-0.5 text-micro font-semibold bg-rose-500/20 text-rose-100">
-                {lang === "en" ? `Choke · ${chokeTag}` : `초크 · ${chokeTag}`}
-              </span>
-            ) : null}
-            {genre ? (
-              <span className="rounded px-1.5 py-0.5 text-micro font-semibold bg-teal-500/15 text-teal-100">
-                {genre}
-              </span>
-            ) : null}
-            {economyFly ? (
-              <span className="rounded px-1.5 py-0.5 text-micro text-emerald-200/70">
-                {economyFly.label}
-              </span>
-            ) : null}
-            <span className="text-meta text-slate-500">{item.source}</span>
-            {mediaLabel ? (
-              <span className="rounded px-1.5 py-0.5 text-micro text-slate-300 ring-1 ring-slate-600/60">{mediaLabel}</span>
-            ) : null}
-          </span>
-          <span className="line-clamp-2 text-sm font-medium leading-5 text-slate-100">
-            {displayTitle}
-          </span>
-          {displaySummary ? (
-            <span className="mt-1 line-clamp-2 block text-xs leading-5 text-slate-400">
-              {displaySummary}
-            </span>
-          ) : null}
-          <span className="mt-1 block text-meta text-slate-500">
-            {newsStreamTheaterLabel(item.theater, lang)} · {formatPubAge(item.pubDate, lang)}
-          </span>
+        {marketCategory ?? tierLabel}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+          {displayTitle}
         </span>
-      </a>
-      {evidenceDocs.length > 0 ? (
-        <div className="px-4 pb-2">
+        {secondary ? (
+          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">{secondary}</span>
+        ) : null}
+      </span>
+    </>
+  );
+  const rowGrid =
+    "grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5";
+  return (
+    <li className="relative" data-news-row>
+      {/* 행 본체는 원문 기사로만 간다 — 사건 파일은 아래 별도 단추로 문을 나둔다 */}
+      {safeLink ? (
+        <a
+          href={safeLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          title={lang === "en" ? "Open original article in a new tab" : "새 탭에서 원문 기사 열기"}
+          data-news-row-original-link
+          className={rowGrid}
+        >
+          {rowBody}
+        </a>
+      ) : (
+        <div className={rowGrid}>{rowBody}</div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 pl-[calc(0.75rem+3.1rem+4.4rem+1rem)] text-micro">
+        {showInsight ? (
           <button
             type="button"
-            className="text-meta text-sky-300 underline"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onOpenNewsInsight?.(item);
+            }}
+            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+          >
+            {lang === "en" ? "Insight" : "인사이트"}
+          </button>
+        ) : null}
+        {showEconomyFly && economyFly ? (
+          <FlyToMapButton onClick={() => onFlyToMap?.(economyFly)} />
+        ) : showConflictFly ? (
+          <FlyToMapButton onClick={() => onFlyToTheater?.(item.theater)} />
+        ) : null}
+        <ArticleReactions articleId={item.id} lang={lang === "en" ? "en" : "ko"} />
+        {evidenceDocs.length > 0 ? (
+          <button
+            type="button"
+            className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
             aria-expanded={docsOpen}
             onClick={() => setDocsOpen((value) => !value)}
           >
             {lang === "en" ? `Source documents (${evidenceDocs.length})` : `근거 문서 ${evidenceDocs.length}건`} {docsOpen ? "▲" : "▼"}
           </button>
-          {docsOpen ? (
-            <ul className="mt-1.5 grid gap-1.5">
-              {evidenceDocs.map((doc) => (
-                <OfficialDocCard key={doc.id} doc={doc} en={lang === "en"} tone="dark" />
-              ))}
-            </ul>
-          ) : null}
+        ) : null}
+        {onOpenNewsDossier ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onOpenNewsDossier(item);
+            }}
+            data-news-row-open-dossier
+            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+          >
+            {lang === "en" ? "Case file" : "사건 파일"}
+          </button>
+        ) : null}
+        {showOriginal && safeLink ? (
+          <a
+            href={safeLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            data-news-row-open-original
+            className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+          >
+            {t("marketMacroOpenOriginal")}
+          </a>
+        ) : null}
+      </div>
+      {leaderHits.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2" data-news-leaders>
+          <span className="text-micro text-slate-500">{lang === "en" ? "People" : "인물"}</span>
+          {leaderHits.map((hit) => (
+            <Link
+              key={hit.leader.id}
+              href={leaderPanelHref(hit.leader.id)}
+              title={lang === "en" ? hit.leader.titleEn : hit.leader.titleKo}
+              className="rounded-full border border-rose-400/35 bg-rose-500/12 px-2 py-0.5 text-micro font-semibold text-rose-50 transition hover:border-rose-200/60 hover:bg-rose-400/20"
+            >
+              {lang === "en" ? hit.leader.nameEn : hit.leader.nameKo}
+            </Link>
+          ))}
         </div>
       ) : null}
-      <div className="px-4 pb-2">
-        <ArticleReactions articleId={item.id} lang={lang === "en" ? "en" : "ko"} />
-      </div>
+      {docsOpen && evidenceDocs.length > 0 ? (
+        <ul className="grid gap-1.5 px-3 pb-2">
+          {evidenceDocs.map((doc) => (
+            <OfficialDocCard key={doc.id} doc={doc} en={lang === "en"} tone="dark" />
+          ))}
+        </ul>
+      ) : null}
     </li>
   );
 }

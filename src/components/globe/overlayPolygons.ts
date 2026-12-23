@@ -4,18 +4,18 @@ import type { PolygonLayerFeature } from "@/components/globe/types";
 
 type BlocCountryPolygonLayer =
   | "allied-bloc"
-  | "geoecon-bloc"
   | "axis-hub"
-  | "axis-satellite";
+  | "axis-satellite"
+  | "swing-bloc";
 
 export function isBlocCountryPolygonLayer(
   layer: PolygonLayerFeature["polygonLayer"],
 ): layer is BlocCountryPolygonLayer {
   return (
     layer === "allied-bloc" ||
-    layer === "geoecon-bloc" ||
     layer === "axis-hub" ||
-    layer === "axis-satellite"
+    layer === "axis-satellite" ||
+    layer === "swing-bloc"
   );
 }
 
@@ -23,12 +23,10 @@ export function isBlocCountryPolygonLayer(
 export function polygonFeatureKey(feature: PolygonLayerFeature): string {
   switch (feature.polygonLayer) {
     case "allied-bloc":
-    case "geoecon-bloc":
     case "axis-hub":
     case "axis-satellite":
+    case "swing-bloc":
       return feature.iso;
-    case "history-polity":
-      return `history:${feature.source ?? "polity"}:${feature.name}`;
     default:
       return feature.id;
   }
@@ -40,10 +38,9 @@ export function polygonFeatureGeometry(
 ): GeoJsonGeometry | null {
   switch (feature.polygonLayer) {
     case "allied-bloc":
-    case "geoecon-bloc":
     case "axis-hub":
     case "axis-satellite":
-    case "history-polity":
+    case "swing-bloc":
       return null;
     default:
       return feature.geometry;

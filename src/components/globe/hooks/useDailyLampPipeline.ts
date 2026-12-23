@@ -13,7 +13,6 @@ import {
   buildLampMacroTable,
   ensureLampFeaturedNews,
   hasFoldedLamp,
-  hasFoldedWeeklyRecap,
   hasLampAutoOpenedThisSession,
   lampSeenKey,
   localizePeriodicBriefing,
@@ -25,6 +24,7 @@ import {
   type PeriodicBriefing,
 } from "@/lib/news/periodicBriefing";
 import { utcRankDate, type WorldTensionSnapshot } from "@/lib/dailyRanks";
+import { isLandingEntryFresh, chooseLampSurface } from "@/lib/landingCurtainEntry";
 import {
   getWorldTensionEntry,
   refreshWorldTension,
@@ -42,7 +42,6 @@ type UseDailyLampPipelineOptions = {
   /** 6시간 슬롯 — 등불 사진·뉴스 재점화 */
   lampContentSlot: string;
   viewerMode: ViewerMode;
-  isHistoryViewer: boolean;
   labelLanguage: LabelLanguage;
   // 부팅 게이트 플래그
   globeReady: boolean;
@@ -108,11 +107,13 @@ type UseDailyLampPipelineResult = {
  * 동작 변경 없음: Dashboard 인라인 상태·이펙트와 동일.
  * (히스토리 라이브 레이어 prefs 복원 이펙트는 포함하지 않는다.)
  */
+/** 오늘의 등불 노출 스위치 — 끄면 자동 점화와 접힌 탭이 모두 사라진다 */
+const DAILY_LAMP_RETIRED = true;
+
 export function useDailyLampPipeline({
   calendarDayKey,
   lampContentSlot,
   viewerMode,
-  isHistoryViewer,
   labelLanguage,
   globeReady,
   isLoading,
@@ -224,12 +225,6 @@ export function useDailyLampPipeline({
     if (!langChoiceChecked || !langChoiceDone) return;
     if (chromeCoachStep || showAirRaidCoach) return;
     if (hubBriefOpen || frictionEpisodeBrief || econInsightOpen) return;
-    // 역사 모드 — 주간 등불/회고 점화 안 함
-    if (isHistoryViewer) {
-      if (weeklyRecap) setWeeklyRecap(null);
-      if (!weeklyRecapSettled) setWeeklyRecapSettled(true);
-      return;
-    }
     // 인가 칩과 병렬 — 칩 dismiss 대기로 주간·등불이 영구 정지되지 않게
 
     const offer = resolveMondayWeeklyRecap();
@@ -279,8 +274,9 @@ export function useDailyLampPipeline({
         };
         content = await localizePeriodicBriefing(content, labelLanguage);
         if (!cancelled) {
-          const startCollapsed = hasFoldedWeeklyRecap(storageKey);
-          setWeeklyRecapCollapsed(startCollapsed);
+          // 2026-12-21 — 월요일 첫 진입에 전체 화면 회고 모달이 대시보드 시그널을 덮지 않게
+          // 자동으로는 컴팩트 「회고」 탭(왼쪽 가장자리)으로만 접어 두고, 눌러서 펼친다.
+          setWeeklyRecapCollapsed(true);
           if (featuredNews.length > 0) {
             setWeeklyRecap(content);
           } else {
@@ -314,7 +310,6 @@ export function useDailyLampPipeline({
     watchFocusLine,
     weeklyRecap,
     weeklyRecapSettled,
-    isHistoryViewer,
   ]);
 
   /**
@@ -324,18 +319,22 @@ export function useDailyLampPipeline({
    * SLA: 게이트 해제 후 /api/lamp-news 응답까지 대기 — 카드 없으면 등불 생략.
    */
   useEffect(() => {
-    if (isLoading || loadError || !globeReady) return;
-    if (entryGate !== null || showModePicker) return;
-    if (!langChoiceChecked || !langChoiceDone) return;
-    if (chromeCoachStep || showAirRaidCoach) return;
-    // 역사 모드 — 등불(지정학/지경학 lamp-news)은 점화 안 함
-    if (isHistoryViewer) {
+    /**
+     * 오늘의 등불은 2026-12-13에 화면에서 뺐다.
+     * 지구본을 덮고, 첫 진입에 자동으로 열리는 Polymarket 분석 창과 겹쳤다.
+     * 여기서 점화만 멈춘다 — 주간 회고(weeklyRecap)와 나머지 파이프라인은 그대로 돈다.
+     */
+    if (DAILY_LAMP_RETIRED) {
       lampModeSwitchPendingRef.current = false;
       if (periodicBriefing) setPeriodicBriefing(null);
       if (foldedPeriodicBriefing) setFoldedPeriodicBriefing(null);
       if (!dailyLampSettled) setDailyLampSettled(true);
       return;
     }
+    if (isLoading || loadError || !globeReady) return;
+    if (entryGate !== null || showModePicker) return;
+    if (!langChoiceChecked || !langChoiceDone) return;
+    if (chromeCoachStep || showAirRaidCoach) return;
     const forceModeSwitchLamp = lampModeSwitchPendingRef.current;
     // 모드 전환 직후 — 주간 회고 대기 없이 바로 등불 (지정학↔지경학 뙇!)
     if (!forceModeSwitchLamp && (!weeklyRecapSettled || weeklyExpanded)) return;
@@ -404,7 +403,18 @@ export function useDailyLampPipeline({
         lampModeSwitchPendingRef.current = false;
       }
       markLampAutoOpenedThisSession(viewerMode);
-      if (lampWasFolded) {
+      /**
+       * 랜딩 막을 막 걷힌 창(입장 직후)에는 전체 화면 양피지로 덮지 않고 접힌 탭으로만 낸다.
+       * 순서는 그대로다 — 막이 걷힌 뒤에야 점화한다. 다만 걷힌 직후에 화면을 또 덮으면
+       * "눌러서 들어갔는데 소개가 다시 덮인다"로 읽힌다(2026-12-13). 등불은 왼쪽 탭에 남아
+       * 한 번 누르면 그대로 펼쳐지므로 기능은 잃지 않는다.
+       */
+      const surface = chooseLampSurface({
+        forceModeSwitch: forceModeSwitchLamp,
+        lampWasFolded,
+        entryJustHappened: isLandingEntryFresh(),
+      });
+      if (surface === "folded") {
         setFoldedPeriodicBriefing(content);
       } else {
         setPeriodicBriefing(content);
@@ -552,7 +562,6 @@ export function useDailyLampPipeline({
     viewerMode,
     weeklyExpanded,
     weeklyRecapSettled,
-    isHistoryViewer,
   ]);
 
   // 오늘의 WTI — 사운드 강도·등불 기축 (등불보다 먼저 확보) · asOf 스크럽 시 해당일

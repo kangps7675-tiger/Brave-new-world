@@ -28,16 +28,27 @@ export type { EconomyNewsGenre, EconomyGenreFilter } from "@/lib/news/economyGen
 
 export type NewsStreamItem = {
   id: string;
+  /** 국내 접속 차단 북한 매체 글 — 본문·사진 없이 제목·원문 링크만 싣는다(`dprkMedia.ts`) */
+  krBlocked?: boolean;
   /** 원문 제목 (EN 또는 소스 언어) */
   title: string;
   /** 한국어 번역 제목 — KO UI에서 우선 */
   titleKo?: string;
+  /** 무료 번역이 뜻을 뒤집어 버린 글 — 한국어 판은 원문 제목 옆에 「번역 보류」를 달고 다시 번역하지 않는다(`newsDesk.ts`) */
+  translationHeld?: boolean;
+  /** 편집 데스크가 같은 사건으로 접은 다른 매체 이름(`newsDesk.ts`의 `foldSameEvent`) */
+  alsoBy?: string[];
   link: string;
   source: string;
   publisher?: string;
   pubDate: string;
   theater: NewsTheater;
   trustTier: MediaTrustTier;
+  /**
+   * 편집 데스크가 확인된 매체인가 — 판정이 독립 보도로 셀지 정한다(`isVettedOutlet`).
+   * 정해 둔 피드(발행처 자기 도메인)에서 받은 글도 true다. 옛 스냅샷엔 없을 수 있고, 그러면 판정이 이름·주소로 다시 가린다.
+   */
+  outletVetted?: boolean;
   /** RSS 카테고리 */
   category?: string;
   /** feedCatalog defense | economy */
@@ -98,4 +109,30 @@ export type NewsStreamPayload = {
     genres?: Partial<Record<EconomyNewsGenre, number>>;
   };
   error?: string;
+  /**
+   * 아직 모으는 중 — 캐시가 비었고 새 RSS를 긁는 데 응답 시간을 다 쓰지 않았을 때.
+   * 화면은 빈 목록이 아니라 뼈대(스켈레톤)를 세우고 곧 다시 묻는다.
+   */
+  pending?: boolean;
+  /** 편집 데스크가 같은 사건으로 접어 목록에서 뺀 기사 — 속보 판정의 교차확인 풀에만 쓴다 */
+  folded?: NewsStreamItem[];
+  /**
+   * 다른 판으로 넘길 기사 — 안보 판에서 경제 갈래로 빠졌지만 트레이더 판 섹터에 맞는 글(`boardHandoff.ts`).
+   * 사본에만 싣고 응답에서는 뺀다.
+   */
+  handoff?: { economy?: NewsStreamItem[]; defense?: NewsStreamItem[] };
+  /** 편집 데스크(`newsDesk.ts`)가 나가기 직전에 뺀·고친 수, 이유별 */
+  /** 번역 결과 집계 — 이 인스턴스가 뜬 뒤 캐시·번역·하루 상한·공급자 실패 수와 오늘 쓴 글자 수(`translateGuardStats`) */
+  translation?: {
+    cache: number;
+    translated: number;
+    budgetDenied: number;
+    providerFailed: number;
+    since: string;
+    day: string;
+    usedChars: number;
+    cap: number;
+    paid: boolean;
+  };
+  desk?: Partial<Record<"off-topic" | "duplicate" | "same-event" | "bad-source" | "translation-fixed" | "not-breaking" | "bad-pin", number>>;
 };

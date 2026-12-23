@@ -101,7 +101,7 @@ describe("buildAircraftSymbolModel", () => {
   /**
    * properties는 MapLibre가 타일마다 직렬화하므로 최소로 유지한다.
    * 원본 객체를 통째로 넣으면 그 비용이 그대로 프레임에 실린다.
-   * 선택 강조용 scale/selected/tag만 추가로 허용.
+   * 선택 강조용 scale/selected/tag, 전략 정찰·핵지휘기 표시용 strategicRecon만 추가로 허용.
    */
   it("properties는 index/icon/rotate/opacity + selection 메타를 담는다", () => {
     const m = buildAircraftSymbolModel([ac("a", 1, 1, 0)], []);
@@ -112,7 +112,20 @@ describe("buildAircraftSymbolModel", () => {
       "rotate",
       "scale",
       "selected",
+      "strategicRecon",
       "tag",
     ]);
+    expect(m.geojson.features[0].properties?.strategicRecon).toBe(0);
+  });
+
+  it("전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B)는 표식 속성과 확대 배율을 받는다", () => {
+    const rc = { ...ac("s", 38.5, 128.0, 90), type: "RC-135S", strategicRecon: "cobra-ball" as const };
+    const m = buildAircraftSymbolModel([rc], []);
+    const props = m.geojson.features[0].properties ?? {};
+    expect(props.strategicRecon).toBe(1);
+    expect(Number(props.scale)).toBeGreaterThan(1.22);
+    // 민항 팔레트에는 전략 정찰 표시가 붙지 않는다
+    const civ = buildAircraftSymbolModel([], [rc]);
+    expect(civ.geojson.features[0].properties?.strategicRecon).toBe(0);
   });
 });

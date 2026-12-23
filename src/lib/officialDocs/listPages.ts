@@ -9,6 +9,7 @@ import type { DocCandidate } from "@/lib/officialDocs/feed";
  * 수집이 조용히 멈추지 않게 호출한 쪽이 0건을 실패로 기록한다.
  *
  * 읽지 못하는 곳: 인도 MEA(목록이 자바스크립트로 뜬다), 중국(대변인 브리핑만 있다). 러시아 외교부는 Atom 피드가 있어 officialFeeds.json에 있다.
+ * IMO는 RSS 주소를 안내하지만 그 주소가 죽어 있어(2026-12-07 "Page not found") 보도브리핑 목록을 직접 읽는다.
  */
 
 const MONTHS: Record<string, string> = {
@@ -53,6 +54,154 @@ function natoOfficialTexts(html: string, pageUrl: string, issuerId: IssuerId): D
     const url = absolute(m[1], pageUrl);
     const title = clean(m[5]);
     if (url && title) out.push(candidate(issuerId, title, url, `${m[2]}-${m[3]}-${m[4]}`, "statement"));
+  }
+  return out;
+}
+
+/**
+ * 나토 뉴스·보도자료: 새 사이트(nato.int/en/...)는 목록을 JS가 채우므로, 페이지가 부르는 공식 검색 JSON을 수집 주소로 쓴다
+ * (`.../general_search.search.json?searchText=&searchType=wcm&sortBy=dateDesc&pageSize=25&page=1`).
+ * 응답은 `{ pages: [{ title, link, pageDate: "18 December 2026", description }] }` 꼴(2026-12-21 확인).
+ * JSON이 아니면 기존 공식문서 목록 HTML 읽기로 돌아간다.
+ */
+function natoNews(body: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  if (body.trimStart().startsWith("{")) {
+    try {
+      const data = JSON.parse(body) as { pages?: Array<{ title?: string; link?: string; pageDate?: string; description?: string }> };
+      if (Array.isArray(data.pages)) {
+        const out: DocCandidate[] = [];
+        const seen = new Set<string>();
+        for (const p of data.pages) {
+          const raw = (p.link ?? "").replace(/[?&]selectedLocale=null$/i, "");
+          const url = absolute(raw, pageUrl);
+          const title = clean(p.title ?? "");
+          if (!url || !title || seen.has(url)) continue;
+          seen.add(url);
+          const d = (p.pageDate ?? "").match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+          const month = d ? MONTHS[d[2].toLowerCase()] : undefined;
+          out.push({
+            ...candidate(issuerId, title, url, d && month ? `${d[3]}-${month}-${pad(d[1])}` : null),
+            summary: clean(p.description ?? "").slice(0, 280),
+          });
+        }
+        return out;
+      }
+    } catch {
+      /* JSON이 아니면 아래 HTML 읽기로 */
+    }
+  }
+  return natoOfficialTexts(body, pageUrl, issuerId);
+}
+
+/**
+ * 조선중앙통신(KCNA) 첫 화면: `<div class="article">` 막대 안의 `/en/article/detail/<해시>` 링크와
+ * `<span class="publish_date"><nobr>[2026.12.20.]</nobr></span>`(2026-12-21 확인). 영문·국문 모두 같은 구조다.
+ */
+function kcna(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const seen = new Set<string>();
+  const re = /<div class="article">[\s\S]*?<a[^>]*href="((?:\/en|\/kp)\/article\/detail\/[0-9a-f]+)"[^>]*>([\s\S]*?)<\/a>\s*<span class="publish_date"><nobr>\[(\d{4})\.(\d{2})\.(\d{2})\.\]<\/nobr><\/span>/gi;
+  for (const m of html.matchAll(re)) {
+    const url = absolute(m[1], pageUrl);
+    const title = clean(m[2]);
+    if (!url || !title || seen.has(url)) continue;
+    seen.add(url);
+    out.push(candidate(issuerId, title, url, `${m[3]}-${m[4]}-${m[5]}`));
+  }
+  return out;
+}
+
+/**
+ * 크렘린 대통령 일정·발표(러시아어 목록): `<a href="/events/president/news/81587" rel="bookmark" itemprop="url">` 안의
+ * `entry-title p-name` 제목과 `<time class="published dt-published" datetime="2026-12-20">`(2026-12-21 확인).
+ * 영문 Atom 피드(`en.kremlin.ru/.../feed`)와 달리 러시아어 원문 목록을 그대로 읽는다.
+ */
+function kremlin(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const seen = new Set<string>();
+  const re = /<a href="(\/events\/president\/news\/\d+)" rel="bookmark" itemprop="url">\s*<span class="entry-title p-name"[^>]*>([\s\S]*?)<\/span>[\s\S]*?<time class="published dt-published" datetime="(\d{4}-\d{2}-\d{2})"/gi;
+  for (const m of html.matchAll(re)) {
+    const url = absolute(m[1], pageUrl);
+    const title = clean(m[2]);
+    if (!url || !title || seen.has(url)) continue;
+    seen.add(url);
+    out.push(candidate(issuerId, title, url, m[3]));
+  }
+  return out;
+}
+
+/**
+ * 중국 외교부 중문 "领导人活动" 목록: `./202612/t20261220_12083152.shtml` 링크의 글자가
+ * 제목이고 끝에 `（2026-12-20）` 꼴 날짜가 붙는다(2026-12-21 확인). 영문 Top Stories(`chinaMfa`)와 달리
+ * 링크가 상대 경로 `./`로 시작한다.
+ */
+function chinaMfaLeaders(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const seen = new Set<string>();
+  const re = /<a\b[^>]*href="(\.\/\d{6}\/t(\d{4})(\d{2})(\d{2})_\d+\.shtml)"[^>]*>([\s\S]*?)<\/a>/gi;
+  for (const m of html.matchAll(re)) {
+    const url = absolute(m[1], pageUrl);
+    const title = clean(m[5]).replace(/[（(]\s*\d{4}-\d{2}-\d{2}\s*[)）]\s*$/, "").trim();
+    if (!url || title.length < 5 || seen.has(url)) continue;
+    seen.add(url);
+    out.push(candidate(issuerId, title, url, `${m[2]}-${m[3]}-${m[4]}`));
+  }
+  return out;
+}
+
+/**
+ * 라트비아 국방부 소식 목록(/lv/zinas): `<article class="node node--type-news">` 안에
+ * `<h2><a href="/lv/zinas/…" rel="bookmark">제목</a></h2>`와 `<div class="date">18.12.2026</div>`(2026-12-21 확인).
+ */
+function latviaMod(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const seen = new Set<string>();
+  const re = /<article class="node[^"]*node--type-news[\s\S]*?<h2>\s*<a href="([^"]+)"[^>]*rel="bookmark">([\s\S]*?)<\/a>[\s\S]*?<div class="date">\s*(\d{2})\.(\d{2})\.(\d{4})\s*<\/div>/gi;
+  for (const m of html.matchAll(re)) {
+    const url = absolute(m[1], pageUrl);
+    const title = clean(m[2]);
+    if (!url || !title || seen.has(url)) continue;
+    seen.add(url);
+    out.push(candidate(issuerId, title, url, `${m[5]}-${m[4]}-${m[3]}`));
+  }
+  return out;
+}
+
+/**
+ * 루마니아 국방부 보도자료 목록(/presa/): `<div class="recent-single-post">` 안의 링크 글자가
+ * "제목 , din 19.12.2026" 모양이다(2026-12-21 확인). 날짜를 떼어 제목만 쓴다.
+ */
+function romaniaMapn(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const seen = new Set<string>();
+  for (const block of html.split(/<div class="recent-single-post">/i).slice(1)) {
+    const a = /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    if (!a) continue;
+    const url = absolute(a[1], pageUrl);
+    const raw = clean(a[2]);
+    const d = raw.match(/,\s*din\s+(\d{2})\.(\d{2})\.(\d{4})\s*$/i);
+    const title = raw.replace(/,\s*din\s+\d{2}\.\d{2}\.\d{4}\s*$/i, "").trim();
+    if (!url || !title || seen.has(url)) continue;
+    seen.add(url);
+    out.push(candidate(issuerId, title, url, d ? `${d[3]}-${d[2]}-${d[1]}` : null));
+  }
+  return out;
+}
+
+/**
+ * 네덜란드 국방부 뉴스 목록(/nieuws): `<li><a href="/nieuws/…">` 카드 안의
+ * `<time datetime="2026-12-19T20:32:37.000Z">`와 `<h2 …><span>제목</span></h2>`(2026-12-21 확인).
+ */
+function netherlandsDefense(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const parts = html.split(/<li><a href="(\/nieuws\/[^"]+)"/i);
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const url = absolute(parts[i], pageUrl);
+    const block = parts[i + 1];
+    const t = /<h2[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>[\s\S]*?<\/h2>/i.exec(block);
+    const d = /<time[^>]*datetime="(\d{4}-\d{2}-\d{2})/i.exec(block);
+    const title = t ? clean(t[1]) : "";
+    if (url && title) out.push(candidate(issuerId, title, url, d ? d[1] : null));
   }
   return out;
 }
@@ -199,6 +348,12 @@ function chinaMod(html: string, pageUrl: string, issuerId: IssuerId): DocCandida
     const title = clean(m[2]);
     if (url && title) out.push(candidate(issuerId, title, url, m[3]));
   }
+  // "权威发布" 같은 새 목록: <li><a href="http://www.mod.gov.cn/gfbw/…/16507144.html">제목</a><div class="float_right"><span class="time">2026-12-21 10:26</span></div></li>
+  for (const m of html.matchAll(/<li>\s*<a\s+href="(https?:\/\/www\.mod\.gov\.cn\/gfbw\/[^"]+\/\d{6,}\.html)"[^>]*>([\s\S]*?)<\/a>\s*<div class="float_right"><span class="time">\s*(\d{4}-\d{2}-\d{2})[^<]*<\/span><\/div>\s*<\/li>/gi)) {
+    const url = absolute(m[1], pageUrl);
+    const title = clean(m[2]);
+    if (url && title) out.push(candidate(issuerId, title, url, m[3]));
+  }
   return out;
 }
 
@@ -260,6 +415,37 @@ function japanKantei(html: string, pageUrl: string, issuerId: IssuerId): DocCand
 /** 링크 하나의 글자에서 태그를 걷어 낸 제목 */
 function anchorText(raw: string): string {
   return clean(raw);
+}
+
+/**
+ * IMO 보도브리핑 첫 화면(/en/MediaCentre/PressBriefings/Pages/Default.aspx). 카드 하나가
+ * `<div class="card shadow">` 안에 `<span class="badge …">25 November 2026</span>`(날짜),
+ * `<h3 class="card-title"><a href="…/xxx.aspx">제목</a></h3>`, `<p class="card-text">한 줄 요약</p>` 순서다
+ * (2026-12-07 실제 페이지 확인). 최신 8건씩 보이고 `default.aspx?page=N`으로 더 볼 수 있다.
+ *
+ * IMO는 자사 RSS 목록(imo.org/en/about/pages/rss.aspx)에서 "RSS for IMO Press Briefings"를 안내하지만,
+ * 그 주소(/en/pages/pressbriefingsrss.aspx)는 지금 "Page not found"(200 HTML)이고 예전 주소는 500 "Coming Soon"을
+ * 돌려준다 — 2026-12-07 확인. 그래서 목록 페이지를 직접 읽는다.
+ */
+function imoPressBriefings(html: string, pageUrl: string, issuerId: IssuerId): DocCandidate[] {
+  const out: DocCandidate[] = [];
+  const seen = new Set<string>();
+  for (const card of html.split(/<div\s+class="card shadow"/i).slice(1)) {
+    const link = /<h3[^>]*class="card-title"[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(card);
+    if (!link) continue;
+    const url = absolute(link[1], pageUrl);
+    const title = clean(link[2]);
+    if (!url || !title || seen.has(url)) continue;
+    seen.add(url);
+    const d = /class="badge[^"]*"[^>]*>\s*(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/i.exec(card);
+    const month = d ? MONTHS[d[2].toLowerCase()] : undefined;
+    const summary = /class="card-text"[^>]*>([\s\S]*?)<\/p>/i.exec(card);
+    out.push({
+      ...candidate(issuerId, title, url, d && month ? `${d[3]}-${month}-${pad(d[1])}` : null),
+      summary: summary ? clean(summary[1]).slice(0, 280) : "",
+    });
+  }
+  return out;
 }
 
 /**
@@ -501,7 +687,7 @@ export function japanMofaDetailDate(html: string): string | null {
 }
 
 const READERS: Array<[RegExp, (html: string, pageUrl: string, issuerId: IssuerId, now: Date) => DocCandidate[]]> = [
-  [/(^|\.)nato\.int$/i, natoOfficialTexts],
+  [/(^|\.)nato\.int$/i, natoNews],
   [/(^|\.)mofa\.gov\.tw$/i, taiwanMofa],
   [/(^|\.)diplomatie\.gouv\.fr$/i, franceDiplomatie],
   [/(^|\.)mofa\.go\.kr$/i, (html, pageUrl, issuerId) => (/\/www\//.test(pageUrl) ? koreaMofaKo(html, pageUrl, issuerId) : koreaMofa(html, pageUrl, issuerId))],
@@ -515,7 +701,12 @@ const READERS: Array<[RegExp, (html: string, pageUrl: string, issuerId: IssuerId
   [/(^|\.)mod\.go\.jp$/i, japanMod],
   [/(^|\.)kantei\.go\.jp$/i, japanKantei],
   [/(^|\.)elysee\.fr$/i, elysee],
-  [/(^|\.)(fmprc|mfa)\.gov\.cn$/i, chinaMfa],
+  [/(^|\.)(fmprc|mfa)\.gov\.cn$/i, (html, pageUrl, issuerId) => (/\/web\//.test(pageUrl) ? chinaMfaLeaders(html, pageUrl, issuerId) : chinaMfa(html, pageUrl, issuerId))],
+  [/(^|\.)kcna\.kp$/i, kcna],
+  [/(^|\.)kremlin\.ru$/i, kremlin],
+  [/(^|\.)mod\.gov\.lv$/i, latviaMod],
+  [/(^|\.)mapn\.ro$/i, romaniaMapn],
+  [/(^|\.)defensie\.nl$/i, netherlandsDefense],
   [/(^|\.)mofcom\.gov\.cn$/i, chinaMofcom],
   [/(^|\.)mfa\.ir$/i, iranMfa],
   [/(^|\.)mofa\.go\.jp$/i, japanMofa],
@@ -524,6 +715,7 @@ const READERS: Array<[RegExp, (html: string, pageUrl: string, issuerId: IssuerId
   [/(^|\.)mofa\.gov\.qa$/i, qatarMofa],
   [/(^|\.)mfa\.gov\.ua$/i, ukraineMfa],
   [/(^|\.)gov\.pl$/i, polandGov],
+  [/(^|\.)imo\.org$/i, imoPressBriefings],
 ];
 
 /** 이 주소의 목록 페이지를 읽는 함수가 있는가 */

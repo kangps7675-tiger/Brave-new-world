@@ -26,7 +26,7 @@ const UI = {
     ko: "레이어 목록·지도 위 피처에 마우스를 올리면 출처·설명이 뜹니다.",
     en: "Hover a layer row or map feature to see source & explanation.",
   },
-  layers: { ko: "지도에 올릴 것", en: "What to show" },
+  layers: { ko: "레이어", en: "Layers" },
   layerApplyConfirm: { ko: "설정하시겠습니까?", en: "Apply these layer settings?" },
   layerApplyConfirmHint: {
     ko: "이미 지도에 반영된 선택을 저장합니다.",
@@ -173,12 +173,12 @@ const UI = {
   },
   domainGateTitle: { ko: "어느 창으로 들어설까요?", en: "Which window will you enter?" },
   domainUltraLiteOnHint: {
-    ko: "켜짐 · 가벼운 입장 · 설정창 없이 시작",
-    en: "On · light entry · no extra setup screens",
+    ko: "켜짐 · 라이트 모드로 가볍게 입장 · 설정창 없이 시작",
+    en: "On · Lite mode · light entry, no extra setup screens",
   },
   domainUltraLiteOffHint: {
-    ko: "꺼짐 · 많은 레이어를 동시에 켤 수 있음",
-    en: "Off · more layers can stay on together",
+    ko: "꺼짐 · 일반 모드 · 많은 레이어를 동시에 켤 수 있음",
+    en: "Off · Standard mode · more layers can stay on together",
   },
   layerCapWarnTitle: { ko: "성능을 위해 일부 레이어를 껐습니다", en: "Some layers were turned off for performance" },
   layerCapWarnBody: {
@@ -186,7 +186,7 @@ const UI = {
     en: "Less-used layers were briefly turned off to keep the map smooth. Use Undo below to restore.",
   },
   layerCapWarnUltra: {
-    ko: "가벼운 모드에서는 동시에 켤 수 있는 레이어가 더 적습니다.",
+    ko: "라이트 모드에서는 동시에 켤 수 있는 레이어가 더 적습니다.",
     en: "Lite mode keeps fewer layers on at once.",
   },
   layerEvictTitle: { ko: "일부 레이어를 잠시 껐습니다", en: "Some layers paused" },
@@ -247,9 +247,11 @@ const UI = {
   sceneCardCopied: { ko: "복사했습니다", en: "Copied" },
   sceneCardDismiss: { ko: "오늘의 브리핑 보기", en: "See today's briefing" },
   /** 레이어 패널 탭 (P1-3) */
-  layerTabLayers: { ko: "지도에 올릴 것", en: "What to show" },
+  layerTabLayers: { ko: "레이어", en: "Layers" },
+  layerTabMain: { ko: "레이어 · 전선", en: "Layers · Front lines" },
+  theaterCtaHint: { ko: "클릭하면 해당 전장 구역으로 확대됩니다", en: "Click to zoom into this theater" },
   layerTabSettings: { ko: "화면 설정", en: "Display" },
-  layerTabData: { ko: "데이터·출처", en: "Sources" },
+  layerTabData: { ko: "데이터 레이어", en: "Data layers" },
   /** 레이어 패널 — 심화 카테고리(지도 바탕·항적 등) */
   layerAdvanced: { ko: "고급", en: "Advanced" },
   layerAdvancedHint: {
@@ -288,8 +290,8 @@ const UI = {
   hoverHelpOpenAria: { ko: "도움말 열기", en: "Open help" },
   hoverSources: { ko: "자료출처", en: "Sources" },
   hoverSourcesHint: {
-    ko: "NASA FIRMS · ADS-B · MarineTraffic · Liveuamap 및 GDELT, VIINA 등 데이터 라이선스·출처·면책 안내를 봅니다.",
-    en: "Licenses and attribution for NASA FIRMS, ADS-B, MarineTraffic, Liveuamap, GDELT, VIINA, and more.",
+    ko: "미 항공우주국(NASA) 위성 열점 · ADS-B · MarineTraffic · Liveuamap, GDELT·VIINA 등 데이터 라이선스·출처·면책 안내를 봅니다.",
+    en: "Licenses and attribution for NASA Satellite Thermal, ADS-B, MarineTraffic, Liveuamap, GDELT, VIINA, and more.",
   },
   hoverSourcesAria: { ko: "자료출처 및 라이선스", en: "Sources and licenses" },
   shareView: { ko: "공유", en: "Share" },
@@ -341,8 +343,8 @@ const UI = {
   },
   marketsStripTitle: { ko: "시장", en: "Markets" },
   marketsStripCalmHint: {
-    ko: "등락은 전일 대비 · Yahoo·Databento·FRED · 투자 권유 아님",
-    en: "Change vs prior day · Yahoo/Databento/FRED · not advice",
+    ko: "등락은 전일 대비 · Yahoo Finance·Databento·미 연준(세인트루이스 연은) · 투자 권유 아님",
+    en: "Change vs prior day · Yahoo Finance/Databento/US Federal Reserve (St. Louis Fed) · not advice",
   },
   marketsStripTheaterHint: {
     ko: "이 전장/권역 연관 시세 · 등락은 전일 대비 · 투자 권유 아님",
@@ -477,8 +479,6 @@ const UI = {
   legendEconCriticalDetail: { ko: "공급망 거점", en: "Supply hub" },
   legendEconPipe: { ko: "에너지", en: "Energy" },
   legendEconPipeDetail: { ko: "파이프·LNG", en: "Pipe · LNG" },
-  legendEconPort: { ko: "항구", en: "Port" },
-  legendEconPortDetail: { ko: "항만·허브", en: "Port · hub" },
   legendUaTitle: { ko: "우크라이나 점령·주장", en: "Ukraine control · claims" },
   legendUaRuOcc: { ko: "RU 점령", en: "RU occupied" },
   legendUaUaOcc: { ko: "UA 점령", en: "UA controlled" },
@@ -533,7 +533,7 @@ const UI = {
   },
   welcomeLetterCta: { ko: "편지를 접고 출처 고지로", en: "Fold — sources disclosure next" },
   welcomeBriefBody: {
-    ko: "전쟁과 이익이 한 화면을 나눠 쓰는 관측대.\n다음 양피지에서 데이터 출처·한계를 반드시 읽은 뒤—지정학·지경학 창을 고르십시오.",
+    ko: "전쟁과 이익이 한 화면을 나눠 쓰는 관측대.\n다음 양피지에서 데이터 출처·한계를 반드시 읽은 뒤 지정학·지경학 창을 고르십시오.",
     en: "An observatory where war and profit share one screen. Next you must read data sources and limits — then choose geopolitics or geoeconomics.",
   },
   welcomeBriefQuote: {
@@ -584,18 +584,18 @@ const UI = {
   },
   entryCautionLagLabel: { ko: "성능", en: "Performance" },
   entryCautionLagBody: {
-    ko: "레이어를 많이 켜면 지도가 느려질 수 있습니다. 컴퓨터 사양이 낮다면 아래에서 Ultra-Lite를 켜 주십시오. 무거운 레이어를 자동으로 줄입니다. 정확한 상한은 레이어 패널에서 확인할 수 있습니다.",
-    en: "Enabling many layers can slow the map. On a low-spec machine, turn on Ultra-Lite below — it trims the heaviest layers automatically. The exact limit is shown in the layers panel.",
+    ko: "레이어를 많이 켜면 지도가 느려질 수 있습니다. 컴퓨터 사양이 낮다면 아래에서 라이트 모드를 켜 주십시오. 무거운 레이어를 자동으로 줄입니다. 정확한 상한은 레이어 패널에서 확인할 수 있습니다.",
+    en: "Enabling many layers can slow the map. On a low-spec machine, turn on Lite mode below — it trims the heaviest layers automatically. The exact limit is shown in the layers panel.",
   },
   entryCautionSoundLabel: { ko: "소리", en: "Sound" },
   entryCautionSoundBody: {
-    ko: "체크박스만 켠다고 바로 소리가 나지는 않습니다. 전장·긴장 앰비언트는 카메라가 해당 지역에 들어올 때, 공항·항모·선박·파이프 등 인프라는 지도에서 누를 때 납니다. 공습 사이렌은 칩·버튼 fly 전용입니다. 이어폰을 쓰시거나, 원치 않으면 아래에서 소리를 꺼 주십시오.",
-    en: "A checkbox alone does not play sound. Theater/tension ambients start when the camera enters the area; airports, carriers, ships, pipelines and other infrastructure play when you click them on the map. Air-raid sirens play only on alert-chip fly. Use headphones, or mute below.",
+    ko: "체크박스만 켠다고 바로 소리가 나지는 않습니다. 전장·긴장 앰비언트는 카메라가 해당 지역에 들어올 때, 항모·선박·파이프 등 인프라는 지도에서 누를 때 납니다. 공습 사이렌은 칩·버튼 fly 전용입니다. 이어폰을 쓰시거나, 원치 않으면 아래에서 소리를 꺼 주십시오.",
+    en: "A checkbox alone does not play sound. Theater/tension ambients start when the camera enters the area; carriers, ships, pipelines and other infrastructure play when you click them on the map. Air-raid sirens play only on alert-chip fly. Use headphones, or mute below.",
   },
   entryCautionSoundWhenTitle: { ko: "언제 소리가 나는가", en: "When sound plays" },
   entryCautionSoundWhen: {
-    ko: "• 공습 사이렌: 경보 칩·버튼으로 그곳으로 날아갈 때만\n• 큰 속보만 SOS 모스 (작은 배너는 소리 없음)\n• 드론·미사일·화재음: 해당 레이어가 켜져 있고 화면에 들어올 때\n• 전선 교전음(우크라·중동만): 카메라가 실제 전쟁 전장에 들어와야 포격·총성 · 대만·한반도에서는 자동 무음\n• 대만해협: 시계 틱 · 한반도/고긴장: 낮은 울림 (긴장 지역 — 교전음 없음)\n• 멀리 볼 때: 도시 먼 뇌우 분위기음\n• 항모·공항·선박·송유관 등: 지도에서 클릭할 때\n• 산호초 근처 항적: 화면에 보이면 아주 미세하게\n• 경제 분위기음: 송유관 > 데이터센터 > 항구 > LNG > 경제 중심 순\n• 선물 급등락: 상승/하락 모스 전보 · 일반 버튼 클릭은 무음",
-    en: "• Air-raid siren: only when you fly to an alert chip/button\n• SOS Morse for major flashes only (small banners stay silent)\n• Drone / missile / fire sounds: layer on and in view\n• Frontline gunfire (Ukraine / Middle East only): camera over an active war theater — silent over Taiwan / Korea\n• Taiwan Strait tick · Korea / high-tension rumble (tension — no combat audio)\n• Zoomed out: distant city thunder mood\n• Carriers, airports, ships, pipelines: on map click\n• Near-reef traffic: subtle auto when visible\n• Economy mood: pipelines > datacenters > ports > LNG > hubs\n• Futures spikes: up/down Morse · normal UI clicks stay silent",
+    ko: "• 공습 사이렌: 경보 칩·버튼으로 그곳으로 날아갈 때만\n• 큰 속보만 SOS 모스 (작은 배너는 소리 없음)\n• 드론·미사일·화재음: 해당 레이어가 켜져 있고 화면에 들어올 때\n• 전선 교전음(우크라·중동만): 카메라가 실제 전쟁 전장에 들어와야 포격·총성 · 대만·한반도에서는 자동 무음\n• 대만해협: 시계 틱 · 한반도/고긴장: 낮은 울림 (긴장 지역 — 교전음 없음)\n• 멀리 볼 때: 도시 먼 뇌우 분위기음\n• 항모·선박·송유관 등: 지도에서 클릭할 때\n• 산호초 근처 항적: 화면에 보이면 아주 미세하게\n• 경제 분위기음: 송유관 > 데이터센터 > 항로 > LNG > 경제 중심 순\n• 선물 급등락: 상승/하락 모스 전보 · 일반 버튼 클릭은 무음",
+    en: "• Air-raid siren: only when you fly to an alert chip/button\n• SOS Morse for major flashes only (small banners stay silent)\n• Drone / missile / fire sounds: layer on and in view\n• Frontline gunfire (Ukraine / Middle East only): camera over an active war theater — silent over Taiwan / Korea\n• Taiwan Strait tick · Korea / high-tension rumble (tension — no combat audio)\n• Zoomed out: distant city thunder mood\n• Carriers, ships, pipelines: on map click\n• Near-reef traffic: subtle auto when visible\n• Economy mood: pipelines > datacenters > sea lanes > LNG > hubs\n• Futures spikes: up/down Morse · normal UI clicks stay silent",
   },
   entryCautionPhase4: {
     ko: "본 피드는 공개 소스·와이어·위성·선박 오픈데이터를 가공한 상황판입니다. 공식 경보를 대체하지 않으며, 무단으로 반출하거나 왜곡하면 노드 접근이 차단될 수 있습니다. 벙커의 불빛이 꺼지지 않도록 감시 임무에 동참하시겠습니까?",
@@ -618,13 +618,25 @@ const UI = {
     en: "See where the world is tense today — on one map.",
   },
   domainGateDetailHint: {
-    ko: "창을 고르면 바로 입장합니다. 빠른 선택을 원하면 아래 초기화 모드를 켜 주십시오.",
-    en: "Pick a window and enter at once. For a lighter start, turn on Init mode below.",
+    ko: "창을 고르면 바로 입장합니다. 버벅이면 아래 라이트 모드를 켜 주십시오.",
+    en: "Pick a window and enter at once. If it lags, turn on Lite mode below.",
   },
-  domainUltraLiteLabel: { ko: "초기화 모드 (가볍게)", en: "Init mode (lite)" },
+  domainUltraLiteLabel: { ko: "라이트 모드 (저사양)", en: "Lite mode" },
   domainUltraLiteHook: {
-    ko: "설정창 없이 가볍게 즐기기 — 레이어를 줄여 렉을 낮춥니다. 내장 그래픽·8GB도 OK.",
-    en: "Jump in light — fewer layers, less lag. Fine for integrated GPUs & 8GB RAM.",
+    ko: "무거운 레이어·효과를 줄여 렉을 낮춥니다. 설정창 없이 가볍게 입장 — 내장 그래픽·8GB도 OK.",
+    en: "Fewer heavy layers and effects, less lag — light entry with no setup. Fine for integrated GPUs & 8GB RAM.",
+  },
+  /** 상단 상시 토글 칩 — 버벅이면 누르면 무거운 레이어·효과를 끈다 */
+  liteChipLabel: { ko: "라이트", en: "Lite" },
+  liteChipLabelOn: { ko: "라이트 ON", en: "Lite ON" },
+  liteChipAria: {
+    ko: "버벅이면 켜세요 — 무거운 레이어·효과 자동 OFF",
+    en: "Turn on if laggy — turns off heavy layers & effects",
+  },
+  /** 첫 진입 「무엇을 볼까요?」 카드 하단 1줄 안내 */
+  purposeJobLiteHint: {
+    ko: "버벅이면 상단 [라이트] 버튼으로 가볍게 전환할 수 있어요.",
+    en: "If it lags, tap the [Lite] chip at the top to switch to a lighter view.",
   },
   soundOn: { ko: "소리 켜짐", en: "Sound on" },
   soundOff: { ko: "소리 꺼짐", en: "Sound muted" },
@@ -639,44 +651,15 @@ const UI = {
   },
   soundNudgeAccept: { ko: "소리 켜기", en: "Turn on sound" },
   soundNudgeDismiss: { ko: "계속 끄기", en: "Stay muted" },
-  /** 자동 순회(구 SENTINEL) — 한/영 친화 표기 */
-  sentinelIdleLabel: { ko: "자동 순회", en: "Auto tour" },
-  sentinelActiveLabel: { ko: "순회 중", en: "Touring" },
-  sentinelTitleConflict: {
-    ko: "자동 순회 — 긴장 전장을 스스로 돌아봅니다",
-    en: "Auto tour — fly through hot theaters on its own",
-  },
-  sentinelTitleEconomy: {
-    ko: "자동 순회 — 물류·에너지·금융 중심지를 스스로 돌아봅니다",
-    en: "Auto tour — fly through logistics, energy & finance hubs",
-  },
-  sentinelHudConflict: { ko: "자동 순회", en: "Auto tour" },
-  sentinelHudEconomy: { ko: "허브 순회", en: "Hub tour" },
-  sentinelPreparing: { ko: "순회 준비 중…", en: "Getting ready…" },
-  sentinelExit: { ko: "종료", en: "Exit" },
-  sentinelIntroTitle: {
-    ko: "자동 순회가 뭔가요?",
-    en: "What is Auto tour?",
-  },
-  sentinelIntroBodyConflict: {
-    ko: "버튼을 누르면 지도가 긴장 높은 전장과 해협을 스스로 옮겨 다닙니다. 상황실을 켜 둔 채 두고 싶을 때 쓰세요. 언제든 끌 수 있어요.",
-    en: "One tap and the map flies itself through hot theaters and chokepoints — like a situation-room screensaver. Turn it off anytime.",
-  },
-  sentinelIntroBodyEconomy: {
-    ko: "버튼을 누르면 지도가 물류·에너지·금융 중심지를 스스로 옮겨 다닙니다. 켜 두고 지켜보거나, 원치 않으면 언제든 끄세요.",
-    en: "One tap and the map flies itself through logistics, energy, and finance hubs. Leave it on, or turn it off anytime.",
-  },
-  sentinelIntroTry: { ko: "한번 켜보기", en: "Try it" },
-  sentinelIntroDismiss: { ko: "나중에", en: "Later" },
   /** FPS 프로브 → Ultra-Lite 자동 적용 + 결과 통보 (P2-2) */
-  ultraLiteOfferTitle: { ko: "가벼운 모드로 전환했습니다", en: "Switched to a lighter view" },
+  ultraLiteOfferTitle: { ko: "라이트 모드로 전환했습니다", en: "Switched to Lite mode" },
   ultraLiteOfferBody: {
-    ko: "지도가 느려서 성능을 위해 가벼운 설정을 적용했습니다. 원치 않으면 되돌릴 수 있습니다.",
-    en: "The map was slow, so a lighter setup was applied. You can undo if you prefer.",
+    ko: "지도가 느려서 성능을 위해 라이트 모드를 적용했습니다. 원치 않으면 되돌릴 수 있습니다.",
+    en: "The map was slow, so Lite mode was applied. You can undo if you prefer.",
   },
   ultraLiteOfferBodyCritical: {
-    ko: "프레임이 크게 떨어져 가벼운 모드를 적용했습니다. 지도를 계속 쓸 수 있게 우선 조치했습니다.",
-    en: "Frame rate dropped hard, so lite mode was applied so you can keep using the map.",
+    ko: "프레임이 크게 떨어져 라이트 모드를 적용했습니다. 지도를 계속 쓸 수 있게 우선 조치했습니다.",
+    en: "Frame rate dropped hard, so Lite mode was applied so you can keep using the map.",
   },
   ultraLiteOfferAccept: { ko: "확인", en: "OK" },
   ultraLiteOfferDismiss: { ko: "되돌리기", en: "Undo" },
@@ -684,10 +667,10 @@ const UI = {
   /** 레이어 패널 — 기존 하드코딩 한국어 대체 (EN 모드 누수 해소) */
   layerPerformance: { ko: "성능", en: "Performance" },
   layerUltraLiteHint: {
-    ko: "저사양(내장 GPU·8GB)용 Ultra-Lite — 핀 축소·무거운 레이어 자동 OFF",
-    en: "Ultra-Lite for low-end GPUs — fewer pins, heavy layers auto-off",
+    ko: "저사양(내장 GPU·8GB)용 라이트 모드 — 핀 축소·무거운 레이어 자동 OFF",
+    en: "Lite mode for low-end GPUs — fewer pins, heavy layers auto-off",
   },
-  layerUltraLiteToggle: { ko: "Ultra-Lite 모드", en: "Ultra-Lite mode" },
+  layerUltraLiteToggle: { ko: "라이트 모드 (저사양)", en: "Lite mode" },
   layerCapStatus: {
     ko: "일반 모드 · 현재 활성 {active}/{cap}",
     en: "Standard · active {active}/{cap}",
@@ -818,9 +801,7 @@ const UI = {
   focusedSpaceKicker: { ko: "이 창", en: "This window" },
   focusedSpaceTitle: { ko: "이 위치", en: "This place" },
   historyWindowKicker: { ko: "역사 창", en: "History window" },
-  territorialWindowKicker: { ko: "영토분쟁 창", en: "Territorial window" },
   historyWindowTitle: { ko: "분쟁사", en: "Conflict history" },
-  territorialWindowTitle: { ko: "영토분쟁", en: "Territorial disputes" },
   cesiumRecordClip: { ko: "짧은 녹화", en: "Short clip" },
   cesiumRecordClipBusy: { ko: "녹화 중…", en: "Recording…" },
   cesiumRecordClipFail: { ko: "녹화 불가", en: "Record failed" },
@@ -869,13 +850,24 @@ const UI = {
   basemapModeLabel: { ko: "지도 표시 모드", en: "Basemap mode" },
   basemapIntel: { ko: "인텔", en: "Intel" },
   basemapIntelHint: {
-    ko: "다크 벡터 · 레이어 가독성 우선",
-    en: "Dark vector · layer readability first",
+    ko: "위성 지형색 없이 시커먼 다크 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Dark globe without terrain color · night lights, clouds, hotspots, flash pins, carriers",
   },
   basemapTerrain: { ko: "지형", en: "Terrain" },
   basemapTerrainHint: {
-    ko: "밝은 벡터 · DEM 기복 · 고줌 OSM 3D 건물",
-    en: "Light vector · DEM relief · OSM 3D buildings at high zoom",
+    ko: "위성 지형(Blue Marble) 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Satellite terrain (Blue Marble) · night lights, clouds, hotspots, flash pins, carriers",
+  },
+  globeViewModeLabel: { ko: "지구본 보기 모드", en: "Globe view mode" },
+  globeViewIntel: { ko: "인텔", en: "Intel" },
+  globeViewIntelHint: {
+    ko: "위성 지형색 없이 시커먼 다크 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Dark globe without terrain color · night lights, clouds, hotspots, flash pins, carriers",
+  },
+  globeViewTerrain: { ko: "지형", en: "Terrain" },
+  globeViewTerrainHint: {
+    ko: "위성 지형(Blue Marble) 지구본 · 야경·구름·열점·속보 핀·항모",
+    en: "Satellite terrain (Blue Marble) · night lights, clouds, hotspots, flash pins, carriers",
   },
 
   intelNews: { ko: "Intel 뉴스", en: "Intel news" },
@@ -888,6 +880,17 @@ const UI = {
   itemsCount: { ko: "건", en: " items" },
   economyCount: { ko: "경제", en: "economy" },
   intelSheetNews: { ko: "Tier별 뉴스 · 분석", en: "Tier news · analysis" },
+  breakingFeedTitle: { ko: "속보 피드", en: "Breaking feed" },
+  breakingFeedTab: { ko: "속보 피드", en: "Breaking feed" },
+  breakingFeedUnread: { ko: "안읽음", en: "Unread" },
+  breakingFeedEmpty: { ko: "이번 묶음에 들어온 속보가 없습니다.", en: "No flash in this batch yet." },
+  intelSheetPeople: { ko: "주요국 조직도 및 인물동향", en: "Org chart & people watch" },
+  intelSheetPeopleTab: { ko: "인물동향", en: "People" },
+  hoverSheetPeople: { ko: "인물동향", en: "People watch" },
+  hoverSheetPeopleHint: {
+    ko: "속보 제목에 이름이 나온 조직도 인물과 최근 인사 교체. 이름을 누르면 그 사람의 칸이 열립니다.",
+    en: "Leaders named in flash headlines, plus recent personnel changes. Open a name for the person's file.",
+  },
   intelSheetTelegram: { ko: "텔레그램 OSINT · 절반", en: "Telegram OSINT · half" },
   intelSheetTelegramVideo: {
     ko: "텔레그램 영상 · 전선 미디어",
@@ -898,6 +901,54 @@ const UI = {
   intelSheetViina: { ko: "전선 · 누가 어디를 잡았나", en: "Fronts · who holds the ground" },
   intelSheetVideo: { ko: "동영상 뉴스 · 공신력 채널", en: "Video news · trusted channels" },
   intelSheetVideoTab: { ko: "동영상 뉴스", en: "Video" },
+  intelSheetMarketMacro: { ko: "시장·거시 뉴스 · 중앙은행·원자재·전략산업", en: "Market & Macro · central banks, commodities, strategic industry" },
+  intelSheetMarketMacroTab: { ko: "시장·거시 뉴스", en: "Market & Macro" },
+  hoverSheetMarketMacro: { ko: "시장·거시 뉴스", en: "Market & Macro" },
+  hoverSheetMarketMacroHint: {
+    ko: "중앙은행·금리·국채·원자재·반도체·원전·조선·방산 대형 계약·국부펀드 사실 보도. 투자 권유 아님",
+    en: "Central banks, rates, bonds, commodities, chips, nuclear, shipbuilding, defense contracts and sovereign funds — factual coverage, not investment advice",
+  },
+  intelSheetCorporate: { ko: "핵심 섹터 기업 뉴스", en: "Core-sector corporate news" },
+  intelSheetCorporateTab: { ko: "기업", en: "Corporate" },
+  hoverSheetCorporate: { ko: "기업 뉴스", en: "Corporate news" },
+  hoverSheetCorporateHint: {
+    ko: "방산·반도체·에너지·해운 핵심 상장사 보도만 공개 RSS에서 모읍니다. 투자 권유 아님",
+    en: "Public RSS coverage of core listed firms in defense, semiconductors, energy and shipping. Not investment advice",
+  },
+  coreCompanyNewsHint: {
+    ko: "핵심 산업 상장사의 확인 매체 보도만 모읍니다 · 공개 RSS · 투자 권유 아님",
+    en: "Verified-outlet coverage of core-sector listed firms only · public RSS · not investment advice",
+  },
+  coreCompanyNewsLoading: { ko: "핵심 기업 뉴스 동기화 중", en: "Syncing core-sector corporate news" },
+  coreCompanyNewsFailed: {
+    ko: "핵심 기업 뉴스를 불러오지 못했습니다",
+    en: "Could not load core-sector corporate news",
+  },
+  coreCompanyNewsEmpty: {
+    ko: "확인된 최신 핵심 기업 뉴스 없음",
+    en: "No confirmed core-sector corporate news right now",
+  },
+  coreCompanyNewsRetry: { ko: "다시 시도", en: "Try again" },
+  coreCompanyNewsSectorFilterAria: { ko: "핵심 기업 뉴스 섹터", en: "Core corporate news sectors" },
+  coreCompanySectorAll: { ko: "전체", en: "All" },
+  coreCompanyNewsOpenAria: {
+    ko: "새 탭에서 원문 기사 열기",
+    en: "Open original article in a new tab",
+  },
+  marketMacroHint: {
+    ko: "거시·전략산업 투자 사실 보도만 모읍니다 · 투자 권유 아님",
+    en: "Factual macro & strategic-industry coverage only · not investment advice",
+  },
+  marketMacroEmpty: {
+    ko: "확인된 최신 시장·거시 뉴스 없음",
+    en: "No confirmed market & macro news right now",
+  },
+  marketMacroLoading: {
+    ko: "시장·거시 뉴스 동기화 중",
+    en: "Syncing market & macro news",
+  },
+  marketMacroFilterAria: { ko: "시장·거시 뉴스 갈래", en: "Market & macro categories" },
+  marketMacroOpenOriginal: { ko: "원문 열기 ↗", en: "Open original ↗" },
   intelSheetEconomyNews: { ko: "경제 · RSS · 속보", en: "Economy · RSS · breaking" },
   intelSheetMarkets: { ko: "증시 · 매크로 · 지수", en: "Markets · macro · indices" },
   intelSheetMarketsTab: { ko: "증시", en: "Markets" },
@@ -995,10 +1046,6 @@ const UI = {
   westpacShipMovesNavHint: {
     ko: "공개 관측",
     en: "Public obs.",
-  },
-  historyMapNavHint: {
-    ko: "연도 영토",
-    en: "Year territories",
   },
   disputesOverviewNav: {
     ko: "영토분쟁",
@@ -1180,26 +1227,6 @@ export const MODE_PICKER_CHROME: Record<
       ],
     },
   },
-  history: {
-    ko: {
-      title: "역사",
-      tagline: "맥락 · 오늘과 잇기 · 에피소드 심화",
-      bullets: [
-        "시간 스크럽·연표로 왜 오늘인지 본다",
-        "지정학과 같은 지도 뼈대, 렌즈만 역사",
-        "Cliopatria 연도 채움은 이 모드에서",
-      ],
-    },
-    en: {
-      title: "History",
-      tagline: "Context · today’s link · episode deepen",
-      bullets: [
-        "Scrub the timeline to see why today connects",
-        "Same map spine as geopolitics — history lens",
-        "Cliopatria year fills live here",
-      ],
-    },
-  },
   live: {
     ko: {
       title: "항적",
@@ -1232,9 +1259,9 @@ export const MODE_PICKER_CHROME: Record<
     },
     en: {
       title: "Geoeconomics",
-      tagline: "Blocs · ports · lanes",
+      tagline: "Blocs · lanes · chokepoints",
       bullets: [
-        "Bloc polygons with ports, sea lanes, chokepoints, and airports by default",
+        "Bloc polygons with sea lanes and chokepoints by default",
         "Pipes · DCs · AIS — from the layer panel",
         "Bottom: ticker + market headlines (no GDELT/TG)",
       ],
@@ -1251,7 +1278,7 @@ export function previewModeSelectionLocalized(
   isAutoHub: boolean,
 ): string[] {
   const bullets = [...MODE_PICKER_CHROME[mode][lang].bullets];
-  if (mode === "conflict" || mode === "history") {
+  if (mode === "conflict") {
     bullets.push(
       isAutoTheater
         ? lang === "ko"

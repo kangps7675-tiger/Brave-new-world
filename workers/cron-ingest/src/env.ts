@@ -9,6 +9,8 @@ export type IngestEnv = {
   BROWSER?: Fetcher;
   /** NASA FIRMS map key ??set via `wrangler secret put NASA_FIRMS_API_KEY` */
   NASA_FIRMS_API_KEY?: string;
+  /** 미 의회 API(api.congress.gov) 열쇠 — 공식 문서 수집의 의회 법안(/v3/bill)에만 쓴다. 없으면 법안 수집만 건너뛴다 */
+  CONGRESS_API_KEY?: string;
   FIRMS_MAP_KEY?: string;
   /**
    * ?ë HTTP ?¸ë¦¬ê±°ì© bearer ?í¬ë¦?
@@ -72,12 +74,57 @@ export type IngestEnv = {
   ADSBEXCHANGE_API_KEY?: string;
   ADSB_API_KEY?: string;
   ADSBX_API_KEY?: string;
-  /** AISstream WebSocket (MarineTraffic ?¤í¨ ???´ë°±) */
+  /**
+   * OpenSky OAuth2 — 전 세계 민항 스냅숏(`/states/all`) 한 번으로 지구를 채운다.
+   * `npx wrangler secret put OPENSKY_CLIENT_ID -c wrangler.ingest.toml`
+   * (없으면 전 세계 층이 비고 지정 해역(RapidAPI 보강)만 남는다)
+   */
+  OPENSKY_CLIENT_ID?: string;
+  OPENSKY_CLIENT_SECRET?: string;
+  /** adsb.lol API 키(선택). 무료는 IP당 하루 500회 — 키가 있으면 허브를 매 실행 돌 수 있다 */
+  ADSB_LOL_API_KEY?: string;
+  /** adsb.lol 하루 요청 한도(기본 500, 키 없음) — 한 틱에 몇 허브를 부를지 정한다 */
+  ADSB_LOL_DAILY_REQUESTS?: string;
+  /**
+   * adsb.lol 원 조회 사이 간격(ms, 기본 1100).
+   * 몰아 부르면 429 로 틱 전체가 날아간다. 테스트·시운전에서 0 으로 줄 때만 쓴다.
+   */
+  ADSB_LOL_MIN_INTERVAL_MS?: string;
+  /** AISstream WebSocket (MarineTraffic 보조 — 2026-12-31 서비스 종료). 레거시 폴백으로만 쓴다 */
   AISSTREAM_API_KEY?: string;
+  /**
+   * AIS 원천 선택 — "openwaters"(기본) | "aisstream"(레거시) | "auto"(Open Waters 우선, 실패하면 aisstream).
+   * aisstream.io 가 2026-12-31 UTC 에 문을 닫아 기본은 Open Waters 다.
+   */
+  AIS_PROVIDER?: string;
+  /**
+   * Open Waters AIS 토큰 — `npx wrangler secret put OPENWATERS_AIS_API_KEY -c wrangler.ingest.toml`.
+   * 없으면 익명(100 제곱도·주소당 분 20회)으로 돈다. Worker 는 다른 고객과 IP 를 공유해 429 가 잦다.
+   * 무료 개인 토큰은 비상업용 — 상업 이용은 Region($99/월)·World($199/월) 플랜. docs/ais-openwaters.md
+   */
+  OPENWATERS_AIS_API_KEY?: string;
+  /** 같은 토큰의 다른 이름 */
+  OPENWATERS_AIS_TOKEN?: string;
+  /** Open Waters API 주소(기본 https://ais.openwaters.io) */
+  OPENWATERS_AIS_BASE_URL?: string;
+  /** 한 요청이 담을 수 있는 면적(제곱도). 익명 100 · 개인 400 · Region 2500 · World 는 "unlimited" */
+  OPENWATERS_AIS_AREA_DEG2?: string;
+  /** 마지막 보고가 이보다 오래된 배는 뺀다(기본 30m). "all" 이면 오래된 정박 배까지 */
+  OPENWATERS_AIS_MAX_AGE?: string;
+  /** 한 회차에 부를 bbox 요청 수(기본 8, 최대 60). 면적 상한이 작으면 회차를 나눠 한 바퀴 돈다 */
+  OPENWATERS_AIS_REQUESTS_PER_RUN?: string;
+  /** 이 원천은 빼고 받는다(쉼표 목록, 기본 aishub — 재배포 금지 조항) */
+  OPENWATERS_AIS_EXCLUDE_SOURCES?: string;
+  /** User-Agent 에 넣는 연락처(URL 또는 메일). Open Waters 가 앱 이름·버전·연락처를 요구한다 */
+  OPENWATERS_AIS_CONTACT?: string;
   /** Datalastic — 홍해 등 AISstream 공백 해역 보강 (없으면 건너뜀). 크레딧 월 예산·폴링 주기는 아래 */
   DATALASTIC_API_KEY?: string;
   DATALASTIC_MONTHLY_CREDITS?: string;
   DATALASTIC_POLL_HOURS?: string;
+  /** 핵심 해역(호르무즈·바브엘만데브·대만해협) 폴링 간격(시간), 기본 3 */
+  DATALASTIC_CORE_POLL_HOURS?: string;
+  /** "core" 면 핵심 해역 세 곳만 부른다. 비우면 전 구역(핵심 해역 먼저) */
+  DATALASTIC_ZONE_SET?: string;
 
   /**
    * FRED API key â ì»¨ë²ì ì¤ ë°í ì´í ìì¥ ë°ì ì¸¡ì ì©.
@@ -105,6 +152,11 @@ export type IngestEnv = {
   VAPID_PUBLIC_KEY?: string;
   /** mailto: or https: contact for VAPID JWT */
   VAPID_SUBJECT?: string;
+  /**
+   * 앱 푸시(FCM HTTP v1) 서비스 계정 JSON 전체. `wrangler secret put FCM_SERVICE_ACCOUNT_JSON`
+   * 비어 있으면 앱 푸시는 건너뛰고 웹 푸시만 보낸다.
+   */
+  FCM_SERVICE_ACCOUNT_JSON?: string;
   /**
    * OREF(?´ì¤?¼ì ê³µìµê²½ë³´) ?ë¡????CF Workerê° 403?´ë©´ ?´ì¤?¼ì IP ê²½ì  URL.
    * ?? https://your-proxy.example/oref/history.json
@@ -177,10 +229,22 @@ export type IngestEnv = {
    */
   US_CARRIERS_WARM_URL?: string;
   /**
+   * Next 주요국 항모·키로프급 기함 위치 D1 자동 갱신 URL(공식 문서 피드 엄격 매칭 → D1)
+   * e.g. https://your-app.example/api/naval-positions/warm
+   * 비우면 호출하지 않는다.
+   */
+  NAVAL_POSITIONS_WARM_URL?: string;
+  /**
    * Next DeepState occupied-coordinate sync (폴백).
    * LiveUA 우크라 통제면이 있으면 sync가 skipped — URL을 비우면 warm 자체를 끌 수 있음.
    */
   DEEPSTATE_SYNC_URL?: string;
+  /**
+   * 장기 사안 자료 모으기(Next `/api/issues/collect`). 예: https://your-app.example/api/issues/collect
+   * 비우면 NEWS_WARM_URL(없으면 VIDEO_NEWS_WARM_URL·SHIP_MOVEMENTS_WARM_URL)의 앱 주소로 만든다. "off"면 끈다.
+   * 사이트 쪽이 90분 간격으로 스스로 건너뛰므로 매 수집 주기마다 불러도 된다.
+   */
+  ISSUE_COLLECT_URL?: string;
   /**
    * Next LIVEUAMAP mpts sync (budgeted resid rotation)
    * e.g. https://your-app.example/api/liveuamap/sync
@@ -196,16 +260,63 @@ export type IngestEnv = {
    * 비어 있으면 구독 접수·발송을 하지 않는다.
    */
   RESEND_API_KEY?: string;
-  /** 예: conflict-view <digest@example.com> — secret 또는 vars */
+  /** 예: CrossCheckGlobe <digest@example.com> — secret 또는 vars */
   EMAIL_FROM?: string;
   /**
+   * 베타 얼리버드 예약이 들어오면 운영자에게 한 통 보낸다. `npx wrangler secret put EARLYBIRD_NOTIFY_EMAIL -c wrangler.ingest.toml`
+   * 비어 있으면 알림만 건너뛴다(예약 저장과 확인 메일은 그대로).
+   */
+  EARLYBIRD_NOTIFY_EMAIL?: string;
+  /**
    * 확인·해지 링크의 공개 주소 (끝 슬래시 없이).
-   * 예: https://conflict-view.vercel.app
+   * 예: https://www.crosscheckglobe.com
    * 비우면 구독 접수 시점의 워커 주소를 쓰고, 하루 발송은 건너뛴다.
    */
   EMAIL_PUBLIC_BASE?: string;
+  /**
+   * 교차 조건 경보가 판정에 쓰는 시세·통계·공고를 받아 올 사이트 주소.
+   * 비우면 EMAIL_BRIEF_FEED_BASE, 그것도 비면 EMAIL_PUBLIC_BASE를 쓴다.
+   * 부르는 곳은 사이트가 이미 화면에 뿌리는 읽기 전용 API(같은 캐시)라 추가 유료 호출이 없다.
+   */
+  CONDITIONAL_ALERT_FEED_BASE?: string;
   /** "false"/"0"/"off"면 하루 다이제스트를 보내지 않는다. 구독 접수·확인은 그대로다. */
   EMAIL_DIGEST_ENABLED?: string;
+  /**
+   * 매일 아침 브리핑의 재료(뉴스·공식 문서)를 받아 올 사이트 주소. 비우면 EMAIL_PUBLIC_BASE를 쓴다.
+   * 예: https://www.crosscheckglobe.com — `/api/news-stream`, `/api/official-docs` 두 주소만 부른다.
+   */
+  EMAIL_BRIEF_FEED_BASE?: string;
+  /** "false"/"0"/"off"면 브리핑 본문을 만들지 않고 해상 요약만 보낸다(원천 장애 때의 비상 스위치). */
+  EMAIL_BRIEF_ENABLED?: string;
+  /**
+   * "false"/"0"/"off"면 요일별 정기 심층 보고서 발송을 멈춘다(신청·해지·확인 직후 1통은 그대로).
+   * 원천이 오래 죽어 있을 때 빈 메일이 나가는 것을 막는 스위치다.
+   */
+  EMAIL_DEEP_REPORT_ENABLED?: string;
+  /**
+   * 언어별 브리핑 번역에 쓰는 서버 Anthropic 키 — `npx wrangler secret put ANTHROPIC_API_KEY -c wrangler.ingest.toml`.
+   * 비어 있으면 비영어 구독자는 글로벌 영어 판을 그대로 받는다(발송은 그대로 나간다).
+   * 심층 보고서 메일의 자동 해설도 이 키를 쓴다(같은 키, 같은 모델).
+   */
+  ANTHROPIC_API_KEY?: string;
+  /** 긴 서사(심층 보고서 등) 모델 — 비우면 claude-sonnet-4-6. 번역 백업에는 쓰지 않는다 */
+  ANTHROPIC_MODEL?: string;
+  /** 번역·요약 같은 경량 작업 모델 — 비우면 claude-haiku-4-5-20251001. 공식문서 제목 번역 백업도 이 모델 */
+  ANTHROPIC_LIGHT_MODEL?: string;
+  /**
+   * "false"/"0"/"off"면 심층 보고서 메일의 자동 해설(모델 글)을 끈다. 규칙 조립으로 내려간다.
+   * 키가 없거나 호출이 실패해도 같은 자리로 내려가고, 메일 5번 절에 그 사실을 적는다.
+   */
+  EMAIL_DEEP_REPORT_AI_ENABLED?: string;
+  /**
+   * 개장 전 트레이더 노트의 AI 1줄 교차 인사이트(플랜·언어별 공용 캐시 1회) — 기본 켬.
+   * `false`/`0`/`off` 이면 모델을 부르지 않고 규칙 1줄로 내려간다(과금 0원).
+   */
+  EMAIL_TRADER_SUMMARY_AI_ENABLED?: string;
+  /**
+   * "false"/"0"/"off"면 언어별 번역을 끈다(비용 점검용). 구독자가 있는 언어만 하루 한 번 부르는 것이 기본이다.
+   */
+  EMAIL_LOCALE_TRANSLATION_ENABLED?: string;
   /** "false"/"0"/"off"면 NOAA GFS-Wave 해상 기상 수집 끔. 기본 켜짐 */
   MARINE_WEATHER_INGEST_ENABLED?: string;
   /** 한 틱(10분)에 처리할 GFS-Wave 파일 수 (기본 2, 최대 13). 사이클 하나 = 13개 파일 */

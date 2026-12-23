@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { logApiRoute } from "@/lib/apiRouteLog";
+import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
 import {
   CROSS_STRAIT_SIGNAL_ATTRIBUTION,
   normalizeCrossStraitExercises,
@@ -106,7 +107,11 @@ export async function GET(request: Request) {
   const exerciseRows = objectValue(values.get("exercises"), "rows");
   const incursionRows = objectValue(values.get("incursions"), "rows");
   const articleRows = objectValue(values.get("articles"), "articles");
+  const succeeded = settled.filter((result) => result.status === "fulfilled").length;
+  const allFailed = succeeded === 0;
+  const partialFailure = errors.length > 0;
   const payload: CrossStraitSignalPayload = {
+    ok: !partialFailure,
     exercises: normalizeCrossStraitExercises(exerciseRows),
     incursions: normalizeCrossStraitIncursions(incursionRows),
     escalationIncidents: normalizeEscalationIncidents(articleRows),
@@ -122,10 +127,34 @@ export async function GET(request: Request) {
     });
   }
 
+  // 실패를 「0건 정상」으로 캐시하지 않는다 — 전 원천 실패는 ok:false·unavailable:true + no-store,
+  // 부분 실패는 ok:false + no-store(공유 캐시 금지).
+  //
+  // 전 원천 실패를 HTTP 503으로 내지 않는 이유: 상류(strait-signal.net)는 Cloudflare 뒤에 있어
+  // Vercel 서버의 fetch가 403 챌린지를 받으면 사이트를 열 때마다 브라우저 콘솔에 빨간 503이 찍혔다.
+  // 응답 자체(ok:false·unavailable:true·빈 배열·errors)로 미확인을 분명히 하고, no-store로 캐시도 막는다.
+  if (allFailed) {
+    return NextResponse.json(
+      { ...payload, unavailable: true },
+      {
+        status: 200,
+        headers: {
+          ...NO_STORE_HEADERS,
+          "X-Data-Attribution": "Cross-Strait Signal (GPL-3.0 software; public API data)",
+        },
+      },
+    );
+  }
+
   return NextResponse.json(payload, {
-    headers: {
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
-      "X-Data-Attribution": "Cross-Strait Signal (GPL-3.0 software; public API data)",
-    },
+    headers: partialFailure
+      ? {
+          ...NO_STORE_HEADERS,
+          "X-Data-Attribution": "Cross-Strait Signal (GPL-3.0 software; public API data)",
+        }
+      : {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
+          "X-Data-Attribution": "Cross-Strait Signal (GPL-3.0 software; public API data)",
+        },
   });
 }

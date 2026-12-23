@@ -1,8 +1,17 @@
-import { safeColor } from "@/lib/svgSafe";
+import { safeColor, safeNumber } from "@/lib/svgSafe";
 import {
   SURFACE_COMBATANT_ASPECT_DRAWINGS,
   SURFACE_COMBATANT_MARKER_SIZE,
   SURFACE_COMBATANT_PROFILE_SIZE,
+  SURFACE_COMBATANT_TACTICAL_BRIDGE_BAR,
+  SURFACE_COMBATANT_TACTICAL_BRIDGE_CUTOUT,
+  SURFACE_COMBATANT_TACTICAL_HEADING_LINE,
+  SURFACE_COMBATANT_TACTICAL_HULL,
+  SURFACE_COMBATANT_TACTICAL_PALETTE,
+  SURFACE_COMBATANT_TACTICAL_RING,
+  SURFACE_COMBATANT_TACTICAL_SIZE,
+  SURFACE_COMBATANT_TACTICAL_TICKS,
+  SURFACE_COMBATANT_TACTICAL_VIEWBOX_SIZE,
   SURFACE_COMBATANT_VIEWBOX,
   surfaceCombatantAspectFromRelativeHeading,
   surfaceCombatantFacingFromRelativeHeading,
@@ -18,13 +27,82 @@ export {
   surfaceCombatantFacingFromRelativeHeading,
   surfaceCombatantRelativeHeading,
   SURFACE_COMBATANT_PROFILE_SIZE,
+  SURFACE_COMBATANT_TACTICAL_SIZE,
   type SurfaceCombatantAspect,
+  type SurfaceCombatantIconSize,
 };
+
+let tacticalMaskSeq = 0;
+
+/**
+ * 같은 문서에 여러 장을 innerHTML로 꽂아도 마스크가 서로 겹치지 않게 매번 새 id를 쓴다.
+ * (MapLibre symbol 이미지는 SVG 한 장이 독립 문서로 로드되지만 DOM 배지는 아니다)
+ */
+function nextTacticalMaskId(): string {
+  tacticalMaskSeq = (tacticalMaskSeq + 1) % 1_000_000;
+  return `surface-combatant-tactical-cutout-${tacticalMaskSeq}`;
+}
+
+export type SurfaceCombatantTacticalIconOptions = {
+  /**
+   * 침로선을 그릴지. 침로를 모르는 배는 false로 그려 없는 방향을 북쪽으로 단정하지 않는다.
+   * 기본값 true.
+   */
+  headingLine?: boolean;
+  /** 링·함체 테두리·함교 강조색. 기본 크림슨 #ef4444 */
+  accentColor?: string;
+};
+
+/**
+ * AIS 수상전투함 지도 표지 — B안 전술 화살표형 (2026-12-22 승인 시안).
+ *
+ * 64×64 정사각 viewBox, 선수 ↑(+0°). 크림슨 전술 링 + 함교 컷아웃이 뚫린
+ * 스틸 화살촉 함체 + 흰 침로선. 정적 SVG 하나로 끝낸다 — 필터·블러·그림자·애니메이션
+ * 없음(저사양 모드에서도 그대로 안전하다). 회전은 지도 레이어의 `icon-rotate`가 맡는다.
+ */
+export function surfaceCombatantTacticalIconSvg(
+  size: SurfaceCombatantIconSize = SURFACE_COMBATANT_TACTICAL_SIZE,
+  options: SurfaceCombatantTacticalIconOptions = {},
+): string {
+  const accent = safeColor(
+    options.accentColor,
+    SURFACE_COMBATANT_TACTICAL_PALETTE.ring,
+  );
+  const showHeadingLine = options.headingLine ?? true;
+  const width = safeNumber(size.width, SURFACE_COMBATANT_TACTICAL_SIZE.width);
+  const height = safeNumber(size.height, SURFACE_COMBATANT_TACTICAL_SIZE.height);
+  const vb = SURFACE_COMBATANT_TACTICAL_VIEWBOX_SIZE;
+  const ring = SURFACE_COMBATANT_TACTICAL_RING;
+  const line = SURFACE_COMBATANT_TACTICAL_HEADING_LINE;
+  const maskId = nextTacticalMaskId();
+
+  return `
+    <svg width="${width}" height="${height}" viewBox="0 0 ${vb} ${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <mask id="${maskId}">
+          <rect x="0" y="0" width="${vb}" height="${vb}" fill="#fff"/>
+          <path d="${SURFACE_COMBATANT_TACTICAL_BRIDGE_CUTOUT}" fill="#000"/>
+        </mask>
+      </defs>
+      <circle cx="${ring.cx}" cy="${ring.cy}" r="${ring.r}" fill="none" stroke="${accent}" stroke-width="${ring.strokeWidth}" opacity="0.96"/>
+      <path d="${SURFACE_COMBATANT_TACTICAL_TICKS}" fill="none" stroke="${accent}" stroke-width="1.4" stroke-linecap="square" opacity="0.9"/>
+      ${
+        showHeadingLine
+          ? `<line x1="${line.x1}" y1="${line.y1}" x2="${line.x2}" y2="${line.y2}" stroke="${SURFACE_COMBATANT_TACTICAL_PALETTE.headingLine}" stroke-width="${line.strokeWidth}" stroke-linecap="round"/>`
+          : ""
+      }
+      <path d="${SURFACE_COMBATANT_TACTICAL_HULL}" fill="${SURFACE_COMBATANT_TACTICAL_PALETTE.hull}" mask="url(#${maskId})"/>
+      <path d="${SURFACE_COMBATANT_TACTICAL_HULL}" fill="none" stroke="${accent}" stroke-width="1.9" stroke-linejoin="miter"/>
+      <path d="${SURFACE_COMBATANT_TACTICAL_BRIDGE_BAR}" fill="none" stroke="${accent}" stroke-width="1.1" stroke-linejoin="miter"/>
+    </svg>
+  `.trim();
+}
 
 /**
  * 화면 상대 침로에 맞는 수상전투함 실루엣.
  * 호위·구축·초계·순양·미분류 군함 공용 (항모·잠수함 제외).
- * AIS 지도는 옆모습(E/W)만 — 조감·대각 미사용.
+ * 옆모습(E/W) — 주간 함정 이동기·리스트(shipMovements)용으로 남긴다.
+ * AIS 지도 표지는 B안 전술 화살표형(`surfaceCombatantTacticalIconSvg`)을 쓴다.
  */
 export function surfaceCombatantIconSvg(
   fillColor: string = DEFAULT_FILL,

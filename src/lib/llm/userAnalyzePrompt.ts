@@ -1,5 +1,7 @@
 /** 유저 BYOK 분석용 프롬프트 — Telegram 텍스트 주입 금지 */
 
+import { deskStyle } from "@/lib/llm/deskStyle";
+
 export type UserAnalyzeArticleInput = {
   title: string;
   source?: string | null;
@@ -16,6 +18,7 @@ export function buildUserAnalyzeSystem(lang: "ko" | "en"): string {
       "Do not invent facts. Mark uncertainty. No trading advice.",
       "Output exactly 3 short bullet lines, then one caution line.",
       "Never claim Telegram or unverified social posts as fact.",
+      deskStyle("en"),
     ].join(" ");
   }
   return [
@@ -23,6 +26,7 @@ export function buildUserAnalyzeSystem(lang: "ko" | "en"): string {
     "사실 단정·환각 금지. 불확실하면 명시. 매매 권유 금지.",
     "정확히 3줄 요약 + 주의 한 줄.",
     "Telegram·미검증 SNS를 사실로 쓰지 말 것.",
+    deskStyle("ko"),
   ].join(" ");
 }
 

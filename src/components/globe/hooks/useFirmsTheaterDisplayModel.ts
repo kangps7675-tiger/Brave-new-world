@@ -1,6 +1,8 @@
 "use client";
 
+import { useDepsProbe } from "@/lib/useDepsProbe";
 import { useMemo } from "react";
+import { useStableArray } from "@/lib/useStableArray";
 import type {
   ConflictZoneFeature,
   DisputeArea,
@@ -12,7 +14,7 @@ import { isFreshEvent, type ScoredEvent } from "@/data/eventTiers";
 import type { NewfeedsAttackPoint } from "@/lib/newfeeds";
 import type { TzevaAdomAlert } from "@/lib/tzevaAdom";
 import { conflictEventsReplaceLegacy } from "@/lib/conflictEvents/flags";
-import { pickGdeltTensionTags } from "@/lib/gdeltLocationTags";
+import { GDELT_TAG_DISPLAY_CAP, pickGdeltTensionTags } from "@/lib/gdeltLocationTags";
 import {
   isUkraineTheaterGdeltWar,
   type UkraineGdeltNeonMarker,
@@ -55,6 +57,10 @@ import type {
   ViewState,
 } from "@/components/globe/types";
 
+/** 레이어가 꺼졌을 때 매번 새 []를 만들지 않는다 — 파생 목록의 참조를 고정한다 */
+const EMPTY_TZEVA_ADOM_POINTS: TzevaAdomGlobePoint[] = [];
+const EMPTY_NEWFEEDS_ATTACK_POINTS: NewfeedsAttackGlobePoint[] = [];
+
 export type UseFirmsTheaterDisplayModelOptions = {
   milDisplayPoints: MilGlobePoint[];
   civDisplayPoints: MilitaryAircraft[];
@@ -87,7 +93,6 @@ export type UseFirmsTheaterDisplayModelOptions = {
   chokeGlowRings: PulseRingPoint[];
   selected: Selection | null;
   isCompactUi: boolean;
-  isHistoryViewer: boolean;
   isEconomyViewer: boolean;
   newsStreamPayload: NewsStreamPayload | null;
   newsInsightCallout: NewsInsightCalloutMarker | null;
@@ -126,7 +131,6 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
     chokeGlowRings,
     selected,
     isCompactUi,
-    isHistoryViewer,
     isEconomyViewer,
     newsStreamPayload,
     newsInsightCallout,
@@ -153,7 +157,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
     [milDisplayPoints, civDisplayPoints, selectedHex],
   );
 
-  const visibleFirmsFires = useMemo(() => {
+  const visibleFirmsFiresRaw = useMemo(() => {
     if (!showFirmsFires) return [];
     const radiusDeg = VIEWPORT_RADIUS_BY_TIER[globeLodTier];
     const maxCount = FIRMS_FIRE_MAX_BY_TIER[globeLodTier];
@@ -164,6 +168,8 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
       .sort((a, b) => (b.frp ?? 0) - (a.frp ?? 0))
       .slice(0, maxCount);
   }, [firmsFires, globeLodTier, layerViewState, showFirmsFires]);
+  // 화면에 든 화재 점이 그대로여도 카메라가 움직이면 새 배열이 된다. 내용이 같으면 이전 배열을 쓴다.
+  const visibleFirmsFires = useStableArray(visibleFirmsFiresRaw);
 
   const firmsCombatHotspots = useMemo(() => {
     // bomb 링·전투 분류는 FIRMS/전장 기하만 — GDELT war는 빨간 MapLibre 점으로만 표시
@@ -219,7 +225,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
   );
 
   const tzevaAdomDisplayPoints = useMemo<TzevaAdomGlobePoint[]>(() => {
-    if (!showTzevaAdom) return [];
+    if (!showTzevaAdom) return EMPTY_TZEVA_ADOM_POINTS;
     // 활성 경보만 — history fallback은 해제 후에도 빨간 마커가 남는 원인
     // 좌표 없는 경보(사전 미매칭)는 지도에 찍지 않음 — 가짜 좌표 금지
     return tzevaAdomActive
@@ -235,7 +241,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
   }, [showTzevaAdom, tzevaAdomActive]);
 
   const newfeedsAttackDisplayPoints = useMemo<NewfeedsAttackGlobePoint[]>(() => {
-    if (conflictEventsReplaceLegacy() || !showNewfeedsIranAttacks) return [];
+    if (conflictEventsReplaceLegacy() || !showNewfeedsIranAttacks) return EMPTY_NEWFEEDS_ATTACK_POINTS;
     // NewFeeds = 이란 국영·공식 매체 → 빨간 구체
     return newfeedsAttacks.map((attack) => ({
       ...attack,
@@ -254,7 +260,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
       showOceanCompetition: showGdeltOceanCompetition,
       view: layerViewState,
     });
-    if (!ultraLite) return tags;
+    if (!ultraLite) return tags.slice(0, GDELT_TAG_DISPLAY_CAP);
     const max = Math.max(6, Math.ceil(tags.length * ultraLiteGdeltPinScale()));
     return tags.slice(0, Math.min(50, max));
   }, [
@@ -293,6 +299,7 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
 
   /** 정적 포인트 + AI 전쟁지역 (FIRMS는 전용 불꽃 레이어) + 이란/우크라 전장 강도 원
    * UCDP는 원(네온점) 대신 사상자 HTML 라벨로만 표시 */
+  useDepsProbe("globeDisplayPoints", () => ({ conflictClusterPoints, newfeedsAttackDisplayPoints, staticGlobePoints, tzevaAdomDisplayPoints, ukraineTheaterIntensityPoints, tzevaAdomActive, newfeedsAttacks, ukraineGdeltNeonMarkers, gdeltTensionTags, scoredEvents }));
   const globeDisplayPoints = useMemo<GlobeDisplayPoint[]>(() => {
     const points: GlobeDisplayPoint[] = [
       ...staticGlobePoints.filter(
@@ -393,14 +400,14 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
 
   const newsStreamNeonMarkers = useMemo<NewsStreamNeonMarker[]>(() => {
     // 지정학=빨간 네온(전쟁·긴장), 지경학=초록 네온(거시·시장만)
-    if (isCompactUi || isHistoryViewer) return [];
+    if (isCompactUi) return [];
     const payload = newsStreamPayload;
     if (!payload) return [];
     const pool: NewsStreamItem[] = [...payload.verified, ...payload.stateMedia];
     return buildNewsStreamMapTags(pool, {
       mode: isEconomyViewer ? "economy" : "conflict",
     });
-  }, [isCompactUi, isEconomyViewer, isHistoryViewer, newsStreamPayload]);
+  }, [isCompactUi, isEconomyViewer, newsStreamPayload]);
 
   const newsInsightCalloutMarkers = useMemo<NewsInsightCalloutMarker[]>(() => {
     if (!newsInsightCallout || selected?.kind !== "news-insight") return [];

@@ -55,11 +55,11 @@ export function ControlsGuidePanel({ open, lang, onClose }: Props) {
       <button
         type="button"
         aria-label={en ? "Close controls guide" : "조작 안내 닫기"}
-        className={`fixed inset-0 ${zc("panelScrim")} bg-[#061018]/55 backdrop-blur-[2px]`}
+        className={`fixed inset-0 ${zc("panelScrim")} bg-[#061018]/55`}
         onClick={dismiss}
       />
       <aside
-        className={`intel-panel fixed left-1/2 top-[min(12vh,5.5rem)] ${zc("panel")} flex max-h-[min(78vh,36rem)] w-[min(calc(100vw-1.5rem),26rem)] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-sky-300/25 bg-[#071422]/96 shadow-2xl backdrop-blur-md`}
+        className={`intel-panel fixed left-1/2 top-[min(12vh,5.5rem)] ${zc("panel")} flex max-h-[min(78vh,36rem)] w-[min(calc(100vw-1.5rem),26rem)] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-sky-300/25 bg-[#071422]/96 shadow-2xl`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="controls-guide-title"
@@ -96,9 +96,9 @@ export function ControlsGuidePanel({ open, lang, onClose }: Props) {
                       {row.keys.map((k, i) => (
                         <span key={`${k}-${i}`} className="inline-flex items-center gap-1">
                           {i > 0 ? (
-                            <span className="text-[10px] text-sky-200/45">+</span>
+                            <span className="text-micro text-sky-200/45">+</span>
                           ) : null}
-                          <KeyCap label={k} />
+                          <KeyCap label={en && k === "입력창" ? "Text field" : k} />
                         </span>
                       ))}
                     </div>
@@ -110,7 +110,7 @@ export function ControlsGuidePanel({ open, lang, onClose }: Props) {
               </ul>
             </section>
           ))}
-          <p className="text-[10px] leading-snug text-sky-200/50">
+          <p className="text-micro leading-snug text-sky-200/60">
             {copy.reopenHint}
           </p>
         </div>

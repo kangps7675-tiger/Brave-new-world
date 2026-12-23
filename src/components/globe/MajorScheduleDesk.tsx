@@ -5,7 +5,6 @@ import { NATIONAL_CONSTITUTIONS } from "@/data/nationalConstitutions";
 import { BranchDesk } from "@/components/globe/BranchDesk";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamItem } from "@/lib/news/types";
-import { nextSchedule, orderedSchedules } from "@/lib/majorSchedule";
 import { zc } from "@/lib/uiStack";
 
 type Props = {
@@ -19,22 +18,20 @@ type Props = {
    *       창은 쪽지 아래에 떠서 위쪽 크롬 높이를 바꾸지 않는다(지구본이 밀려 내려가지 않는다).
    */
   variant?: "inline" | "note";
+  /**
+   * 메뉴 안에 넣을 때 — 창을 쪽지 아래에 띄우지 않고 **제자리에서 펼친다**.
+   * 메뉴 판은 overflow-hidden이라 뜬 창은 오른쪽이 잘린다. 메뉴 몸통은 이미 스크롤되므로
+   * 안에서 펼치는 편이 잘리지 않고, 크롬 높이도 바꾸지 않는다.
+   */
+  embedded?: boolean;
 };
 
-type Panel = "dates" | "laws";
-type NoteTab = Panel | "branch";
-
-function nextLine(en: boolean, next: ReturnType<typeof nextSchedule>): string {
-  if (!next) return en ? "No upcoming official date is on this list." : "이 목록에 다가오는 공식 일정이 없습니다.";
-  return en
-    ? `Next official date: ${next.titleEn}, ${next.whenEn}.`
-    : `다음 공식 일정은 ${next.titleKo}, ${next.whenKo}입니다.`;
-}
+type NoteTab = "branch" | "laws";
 
 function ConstitutionList({ en }: { en: boolean }) {
   return (
     <>
-      <p className="mt-1.5 px-1 text-micro leading-snug text-[#5c4020]">
+      <p className="mt-1.5 px-1 text-micro leading-snug text-cv-termMuted">
         {en
           ? "Constitutions of the main countries. The text opens on an official site. Where there is no single constitution, only the basic document named in that country's law is opened."
           : "주요 나라의 헌법입니다. 원문은 공식 사이트에서 엽니다. 한 권의 헌법전이 없는 나라는 그 법에 적힌 기본 문서만 엽니다."}
@@ -43,21 +40,21 @@ function ConstitutionList({ en }: { en: boolean }) {
         {[...NATIONAL_CONSTITUTIONS]
           .sort((a, b) => (en ? a.countryEn : a.countryKo).localeCompare(en ? b.countryEn : b.countryKo, en ? "en" : "ko"))
           .map((row) => (
-            <li key={row.id} className="rounded-sm border border-[#6b4a22]/25 bg-[#efe0bc]/80 px-2 py-1.5">
+            <li key={row.id} className="rounded-[2px] border border-cv-termLine bg-cv-termPanel px-2 py-1.5 text-cv-termText">
               <p className="text-micro font-semibold">
                 {en ? row.countryEn : row.countryKo}
                 {" · "}
                 {en ? row.titleEn : row.titleKo}
               </p>
               {row.noteKo || row.noteEn ? (
-                <p className="mt-0.5 text-micro leading-snug">{en ? row.noteEn : row.noteKo}</p>
+                <p className="mt-0.5 text-micro leading-snug text-cv-termMuted">{en ? row.noteEn : row.noteKo}</p>
               ) : null}
-              <p className="mt-0.5 text-micro">
+              <p className="mt-0.5 text-micro text-cv-termMuted">
                 {en ? row.sourceNameEn : row.sourceNameKo}
                 {row.links.map((link) => (
                   <span key={link.url}>
                     {" · "}
-                    <a href={link.url} target="_blank" rel="noreferrer" className="underline">
+                    <a href={link.url} target="_blank" rel="noreferrer" className="underline hover:text-cv-amberText">
                       {en ? link.labelEn : link.labelKo}
                     </a>
                   </span>
@@ -70,51 +67,20 @@ function ConstitutionList({ en }: { en: boolean }) {
   );
 }
 
-function DateList({ en, now }: { en: boolean; now: number }) {
-  const rows = orderedSchedules(now);
-  return (
-    <>
-      <p className="mt-1.5 px-1 text-micro leading-snug text-[#5c4020]">
-        {en
-          ? "Upcoming elections and party congresses for the main countries. A passed date leaves this list. Ukraine's presidential election stays until a new date is set."
-          : "주요 나라의 예정된 선거와 당대회입니다. 날짜가 지나면 목록에서 빠집니다. 우크라이나 대통령 선거만, 새 날짜가 나오기 전까지 지난 날을 남겨 둡니다."}
-      </p>
-      <ul className="mt-1.5 grid gap-1.5">
-        {rows.map((row) => (
-          <li key={row.id} className="rounded-sm border border-[#6b4a22]/25 bg-[#efe0bc]/80 px-2 py-1.5">
-            <p className="text-micro font-semibold">
-              {en ? row.countryEn : row.countryKo}
-              {" · "}
-              {en ? row.titleEn : row.titleKo}
-            </p>
-            <p className="mt-0.5 text-micro leading-snug">{en ? row.whenEn : row.whenKo}</p>
-            <p className="mt-0.5 text-micro">
-              {en ? row.sourceNameEn : row.sourceNameKo}
-              {" · "}
-              <a href={row.sourceUrl} target="_blank" rel="noreferrer" className="underline">
-                {en ? "Open" : "열기"}
-              </a>
-            </p>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-/** 지정학 화면의 국가 중대 일정. 지도 핀은 만들지 않는다. */
-export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", items = [] }: Props) {
+/**
+ * 지정학 화면의 분기점·헌법 쪽지. 지도 핀은 만들지 않는다.
+ * 선거·당대회 날짜는 정보 브리핑 판의 「이번 주 일정」으로 옮겼다(2026-12-12). 같은 일정이 두 군데 나오지 않게 한다.
+ */
+export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", items = [], embedded = false }: Props) {
   const en = lang === "en";
-  const next = nextSchedule(now);
   const windowId = useId();
 
-  // inline: 일정·헌법 중 하나만 펼친다 (null = 둘 다 접힘)
-  const [panel, setPanel] = useState<Panel | null>(null);
-  const toggle = (nextPanel: Panel) => setPanel((value) => (value === nextPanel ? null : nextPanel));
+  // inline: 헌법 목록을 펼쳤는지
+  const [lawsOpen, setLawsOpen] = useState(false);
 
   // note: 창이 열렸는지, 열렸다면 어느 탭인지
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<NoteTab>("dates");
+  const [tab, setTab] = useState<NoteTab>("branch");
 
   useEffect(() => {
     if (variant !== "note" || !open) return;
@@ -126,13 +92,13 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
   }, [variant, open]);
 
   if (variant === "note") {
-    const label = en ? "Political calendars · branch points" : "각국 정치일정·분기점 바로보기";
+    const label = en ? "Branch points · constitutions" : "분기점·헌법 바로보기";
     return (
-      <section className="pointer-events-auto relative shrink-0" aria-label={en ? "Major national dates" : "국가 중대 일정"} data-major-schedules>
+      <section className="pointer-events-auto relative shrink-0" aria-label={en ? "Branch points and constitutions" : "분기점과 헌법"} data-major-schedules>
         {/* 접힌 상태: 크기가 늘 고정인 쪽지. 창이 열려도 높이가 바뀌지 않는다. */}
         <button
           type="button"
-          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[3px] border border-[#6b4a22]/45 bg-[#f3e6c8]/95 px-3 text-micro font-semibold text-[#2a1c0a] shadow-md hover:bg-[#f7ecd3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9923a]"
+          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-cv-amber/45 bg-cv-termBg px-3 font-mono text-micro font-semibold uppercase tracking-[0.06em] text-cv-amberText transition hover:border-cv-amber/80 hover:bg-cv-amber/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
           aria-expanded={open}
           aria-controls={windowId}
           onClick={() => setOpen((value) => !value)}
@@ -144,15 +110,23 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
           <div
             id={windowId}
             role="dialog"
-            aria-label={en ? "Political calendars and branch points" : "각국 정치일정과 분기점"}
-            className={`absolute left-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/98 p-2 text-[#2a1c0a] shadow-xl`}
+            aria-label={en ? "Branch points and constitutions" : "분기점과 헌법"}
+            className={`${
+              embedded
+                ? "relative mt-1 max-h-[min(46vh,26rem)] w-full"
+                : `absolute left-0 top-full ${zc("panel")} mt-1 max-h-[min(70vh,40rem)] w-[min(44rem,calc(100vw-2rem))]`
+            } overflow-y-auto rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 text-cv-termText shadow-[0_12px_32px_rgba(0,0,0,0.65)]`}
             data-major-schedules-window
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="px-1 text-micro font-semibold leading-snug">{nextLine(en, next)}</p>
+              <p className="px-1 text-micro font-semibold leading-snug text-cv-termText">
+                {en
+                  ? "Election and party congress dates are in the briefing's This week tab."
+                  : "선거·당대회 날짜는 정보 브리핑의 「이번 주 일정」에 있습니다."}
+              </p>
               <button
                 type="button"
-                className="-mt-0.5 shrink-0 rounded-sm px-2 py-0.5 text-sm leading-none text-[#2a1c0a] hover:bg-[#6b4a22]/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#c9923a]"
+                className="-mt-0.5 shrink-0 rounded-[2px] px-2 py-0.5 text-sm leading-none text-cv-termMuted transition-colors hover:bg-cv-termLine/40 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
                 aria-label={en ? "Close" : "닫기"}
                 onClick={() => setOpen(false)}
                 data-major-schedules-close
@@ -161,32 +135,23 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
               </button>
             </div>
             <div className="mt-1.5 flex gap-1" role="tablist">
-              {(["dates", "branch", "laws"] as const).map((id) => (
+              {(["branch", "laws"] as const).map((id) => (
                 <button
                   key={id}
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  className={`rounded-sm px-2 py-0.5 text-micro ${
-                    tab === id ? "bg-[#6b4a22]/20 font-semibold" : "underline"
+                  className={`rounded-[2px] border px-2 py-0.5 font-mono text-micro uppercase tracking-[0.06em] transition-colors ${
+                    tab === id
+                      ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+                      : "border-cv-termLine text-cv-termMuted hover:text-cv-termText"
                   }`}
                   onClick={() => setTab(id)}
                 >
-                  {id === "dates"
-                    ? en
-                      ? "Dates"
-                      : "일정"
-                    : id === "branch"
-                      ? en
-                        ? "Branch points"
-                        : "분기점"
-                      : en
-                        ? "Constitutions"
-                        : "헌법"}
+                  {id === "branch" ? (en ? "Branch points" : "분기점") : en ? "Constitutions" : "헌법"}
                 </button>
               ))}
             </div>
-            {tab === "dates" ? <DateList en={en} now={now} /> : null}
             {tab === "branch" ? <BranchDesk lang={lang} items={[...items]} now={now} embedded /> : null}
             {tab === "laws" ? <ConstitutionList en={en} /> : null}
           </div>
@@ -197,29 +162,29 @@ export function MajorScheduleDesk({ lang, now = Date.now(), variant = "inline", 
 
   return (
     <section
-      className="pointer-events-auto w-full max-w-3xl rounded-md border border-[#6b4a22]/35 bg-[#f3e6c8]/95 p-2 text-[#2a1c0a] shadow-lg"
-      aria-label={en ? "Major national dates" : "국가 중대 일정"}
+      className="pointer-events-auto w-full max-w-3xl rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 text-cv-termText"
+      aria-label={en ? "Constitutions" : "헌법"}
       data-major-schedules
     >
+      {/* 접힌 한 줄 — 제목만 있는 빈 껍데기 상자로 보이지 않게 설명과 화살표를 붙인다(2026-12-20) */}
       <button
         type="button"
-        className="w-full px-1 text-left text-micro leading-snug"
-        aria-expanded={panel === "dates"}
-        onClick={() => toggle("dates")}
+        className="flex min-h-[44px] w-full items-center gap-2 text-left"
+        aria-expanded={lawsOpen}
+        onClick={() => setLawsOpen((value) => !value)}
+        data-major-schedules-toggle
       >
-        <span className="font-semibold">{nextLine(en, next)}</span>
-        <span className="ml-2 underline">{panel === "dates" ? (en ? "Close" : "닫기") : en ? "List" : "목록"}</span>
+        <span className="shrink-0 text-meta font-bold" style={{ color: "rgb(var(--cv-term-text))" }}>
+          {en ? "Constitutions" : "헌법"}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-micro text-cv-termMuted">
+          {en ? "Official texts of major countries" : "주요 나라 헌법 원문 보기"}
+        </span>
+        <span aria-hidden className="shrink-0 text-micro text-cv-termMuted">
+          {lawsOpen ? "▴" : "▾"}
+        </span>
       </button>
-      <button
-        type="button"
-        className="mt-1 px-1 text-left text-micro underline"
-        aria-expanded={panel === "laws"}
-        onClick={() => toggle("laws")}
-      >
-        {panel === "laws" ? (en ? "Close constitutions" : "헌법 닫기") : en ? "Constitutions" : "헌법"}
-      </button>
-      {panel === "laws" ? <ConstitutionList en={en} /> : null}
-      {panel === "dates" ? <DateList en={en} now={now} /> : null}
+      {lawsOpen ? <ConstitutionList en={en} /> : null}
     </section>
   );
 }

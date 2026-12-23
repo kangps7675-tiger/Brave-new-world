@@ -287,15 +287,19 @@ export const LABEL_DOT_RADIUS_BY_ZOOM: ZoomExpr = (() => {
 })();
 
 /**
- * FIRMS — 기준 배율 × 줌.
+ * FIRMS — 줌별 불꽃 글로우 기준 크기(32px 스프라이트의 icon-size 배율).
+ * 지구 전체(줌 1.5~4)에서는 적당히 작게, 확대할수록 부드럽게 키워
+ * 개별 열점이 뭉개지지 않고 또렷이 구분되게 한다(외곽 번짐 지름 ≈ 32 × icon-size px).
  * 이전 코드는 zoom interpolate를 `*`/`max`/`min` **안에** 넣어 위반이었다.
  * 줌 계수는 feature와 무관하므로 JS에서 평가해 스톱에 상수로 박는다.
  */
 const FIRMS_ZOOM_TABLE: Array<[number, number]> = [
-  [1.5, 0.55],
-  [4, 1],
-  [7, 1.35],
-  [10, 1.55],
+  [1.5, 0.34],
+  [4, 0.42],
+  [7, 0.54],
+  [10, 0.68],
+  [14, 0.84],
+  [18, 0.96],
 ];
 
 export const FIRMS_ICON_SIZE_BY_ZOOM: ZoomExpr = (() => {
@@ -304,8 +308,8 @@ export const FIRMS_ICON_SIZE_BY_ZOOM: ZoomExpr = (() => {
     const factor = lerpTable(FIRMS_ZOOM_TABLE, z);
     stops.push(z, [
       "min",
-      0.72,
-      ["max", 0.22, ["*", ["get", "iconSizeFactor"], factor]],
+      1.05,
+      ["max", 0.26, ["*", ["get", "iconSizeFactor"], factor]],
     ]);
   }
   return ["interpolate", ["linear"], ["zoom"], ...stops];
@@ -547,7 +551,10 @@ export function buildRingsGeoJson<T>(
   };
 }
 
-/** NASA FIRMS — 불꽃·연기 symbol (크기는 줌 표현식) */
+/**
+ * NASA FIRMS — 불꽃 글로우 symbol용 GeoJSON (연기 없음, 크기는 줌 표현식).
+ * FRP 강도가 불꽃 크기(iconSizeFactor)와 밝기(iconOpacity)를 정한다.
+ */
 export function buildFirmsFiresGeoJson<T>(
   items: T[],
   accessors: {
@@ -555,7 +562,6 @@ export function buildFirmsFiresGeoJson<T>(
     lng: Accessor<T, number>;
     cause: Accessor<T, string>;
     frp: Accessor<T, number | null | undefined>;
-    angularRadius: Accessor<T, number>;
     iconId: Accessor<T, string>;
   },
 ): FeatureCollection<Point> {
@@ -563,10 +569,8 @@ export function buildFirmsFiresGeoJson<T>(
     type: "FeatureCollection",
     features: items.map((item, index) => {
       const frp = accessors.frp(item) ?? 0;
-      const intensity = frp >= 50 ? 1.2 : frp >= 20 ? 1.08 : 1;
-      const angular = accessors.angularRadius(item);
-      /** zoom≈4 근처에서 이전 baked 크기와 비슷한 기준 배율 */
-      const iconSizeFactor = Math.min(0.55, Math.max(0.18, (angular * 14 * intensity) / 22));
+      /** FRP 강도 — 20MW 이상 중간, 50MW 이상 강한 불꽃 */
+      const intensity = frp >= 50 ? 1.28 : frp >= 20 ? 1.14 : 1;
       return {
         type: "Feature" as const,
         geometry: {
@@ -578,8 +582,8 @@ export function buildFirmsFiresGeoJson<T>(
           cause: accessors.cause(item),
           phase: index % 3,
           icon: accessors.iconId(item),
-          iconSizeFactor,
-          iconOpacity: Math.min(0.82, 0.58 + intensity * 0.1),
+          iconSizeFactor: intensity,
+          iconOpacity: Math.min(0.98, 0.86 + intensity * 0.08),
         },
       };
     }),

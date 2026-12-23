@@ -4,40 +4,55 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { useDialog } from "@/hooks/useDialog";
 import { setLandingCurtainActive } from "@/lib/landingCurtainState";
+import { holdLandingSound } from "@/lib/landingSoundGate";
+import { z } from "@/lib/uiStack";
 import { readLangChoiceDone } from "@/components/globe/formatters";
 import { loadLayerPrefs } from "@/lib/layerPrefs";
 import { landingCopy } from "@/components/landing/landingCopy";
-import { LandingContent, type EnterPlace } from "@/components/landing/LandingContent";
+import { LandingContent, type EnterPlace, type FlyPointHandler } from "@/components/landing/LandingContent";
+import { LANDING_FLY_ALTITUDE, type LandingFlyTarget } from "@/lib/landingFly";
+import { requestGlobeFlight } from "@/lib/globeFlightRequest";
+import { armKeyboardGuide } from "@/lib/keyboardGuide";
 import { publishLandingLanguage, readLandingLanguageChoice, useLandingLanguage } from "@/lib/landingLanguage";
+import {
+  isLandingCurtainLifted,
+  markLandingCurtainLifted,
+  nextLandingCurtainPhase,
+  type LandingCurtainEvent,
+  type LandingCurtainPhase,
+} from "@/lib/landingCurtainEntry";
 
 /**
- * 첫 화면 — 로딩 창 자리에 랜딩을 덮는다. 처음 온 사람뿐 아니라 매번 보인다:
+ * 첫 화면 — 로딩 창 자리에 랜딩을 덮는다. 첫 방문이든 재방문이든 매번 보인다(2026-12-07).
+ * 공유 링크로 온 사람에게만 덮지 않는다(판단은 `@/lib/landingCurtainPolicy`).
  * 지구본만 봐서는 반짝이는 게 무슨 뜻인지 모르고 닫아 버리기 때문이다(2026-10-20 결정).
  *
  * 지구본(GlobeDashboard)은 이 막 아래에서 평소처럼 부팅한다. 사람이 랜딩을 읽는 동안
  * 로딩이 끝나고, "지구본 열기"를 누르면 안개가 걷히듯 막이 사라지면서 이미 떠 있는 지구본이 드러난다.
  * 준비 전에 누르면 예약해 두었다가 준비되는 즉시 걷는다.
  *
+ * ── 진입은 한 방향이다 (2026-12-13) ─────────────────────────────
+ * "지구본 열기"를 누른 뒤 로딩이 18%에서 88%로 오르거나 리렌더가 일어나도 막이 다시
+ * 덮이면 안 된다. 그래서 상태를 `@/lib/landingCurtainEntry`의 표 하나로만 움직이고,
+ * 걷었다는 사실은 컴포넌트가 아니라 **모듈 래치**에 남긴다 — 이 페이지 로드에서
+ * 막이 어떤 이유로 다시 마운트되어도 걷힌 막은 두 번 다시 서지 않는다.
+ *
  * 안개는 WebGL이 아니라 저해상도 2D 캔버스다(약 200×110 픽셀을 CSS로 늘리고 blur).
  * 지구본이 GPU를 쓰는 순간에 셰이더를 하나 더 띄우면 저사양 기기에서 끊긴다.
+ *
+ * ── 눌렀으면 그 자리로 간다 (2026-12-15) ─────────────────────
+ * 막 위의 사건 카드·길목 점은 "어디서 났는지"를 보여 주는 자리다. 눌러도 기본 자리에 서면
+ * 보여 준 것과 도착한 곳이 달라진다. 그래서 누를 때 좌표를 `requestGlobeFlight`로 남기고
+ * 막을 걷는다. 지구본이 아직 부팅 중이면 그 훅이 들고 있다가 준비되는 순간 날아간다
+ * (`@/components/globe/hooks/useGlobeFlightRequest`).
  */
-
-const LIFT_MS = 4600;
-const REDUCED_LIFT_MS = 250;
-const FOG_W = 260;
 
 /**
- * 랜딩을 띄울지. 기본은 항상 띄운다. 공유된 장면 링크(?scene=1)도 마찬가지 — 링크를 받은 사람이
- * 가장 이 서비스를 모르는 사람이다. ?landing=0 은 개발·점검용으로만 끈다.
+ * 안개가 걷히는 시간. 누르고 나서 지구본이 드러나기까지 1초 안쪽이어야 "눌렀더니 열렸다"로 읽힌다.
  */
-export function shouldShowLandingCurtain(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return new URLSearchParams(window.location.search).get("landing") !== "0";
-  } catch {
-    return true;
-  }
-}
+const LIFT_MS = 1000;
+const REDUCED_LIFT_MS = 250;
+const FOG_W = 260;
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -79,10 +94,15 @@ function buildNoise(w: number, h: number): Float32Array {
   return out;
 }
 
+/**
+ * 막 위의 「지구본 열기」 — 랜딩 본문(LandingContent의 ENTER_CLASS)과 같은 관제판 단추다.
+ * 막이 걷히는 1초 동안에도 같은 자리에 같은 색이 남아야 "눌렀더니 열렸다"로 읽힌다.
+ */
 const ENTER_CLASS: Record<EnterPlace, string> = {
-  nav: "rounded-md bg-[#f5c451] px-[18px] py-3 font-bold text-[#05080d] hover:bg-[#ffd772]",
-  hero: "landing-cta-glow inline-flex h-[54px] items-center rounded-md bg-[#f5c451] px-7 text-[17px] font-bold text-[#05080d] hover:bg-[#ffd772]",
-  footer: "inline-flex h-[54px] items-center rounded-md bg-[#f5c451] px-7 text-[17px] font-bold text-[#05080d] hover:bg-[#ffd772]",
+  nav: "inline-flex cursor-pointer items-center gap-1.5 border border-cv-neon/50 bg-cv-neon/10 px-3 py-2 font-mono text-meta uppercase tracking-[0.12em] text-cv-neon no-underline transition-colors hover:bg-cv-neon/20 motion-reduce:transition-none",
+  hero: "group inline-flex cursor-pointer items-center justify-center gap-2 bg-cv-neon px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void no-underline transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] motion-reduce:transition-none",
+  footer:
+    "group inline-flex cursor-pointer items-center justify-center gap-2 bg-cv-neon px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void no-underline transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] motion-reduce:transition-none",
 };
 
 export function LandingCurtain({
@@ -97,19 +117,31 @@ export function LandingCurtain({
   /** 막이 완전히 사라진 뒤 — 부모가 언마운트한다 */
   onLifted: () => void;
 }) {
-  const [queued, setQueued] = useState(false);
-  /** 걷히는 방식 — 안개(지구본 열기). null이면 아직 덮여 있다. */
-  const [lift, setLift] = useState<null | "fog">(null);
-  const lifting = lift !== null;
+  /**
+   * 진입 칸. 이미 걷힌 페이지 로드라면(재마운트) 곧바로 종착점에서 시작해
+   * 한 프레임도 다시 덮지 않는다.
+   */
+  const [phase, setPhase] = useState<LandingCurtainPhase>(() =>
+    isLandingCurtainLifted() ? "lifted" : "covered",
+  );
+  const lifting = phase === "lifting";
+  const queued = phase === "queued";
   const originRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
   const contentRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<HTMLCanvasElement>(null);
   /** 막이 떠 있는 동안 Tab이 아래 지구본 컨트롤로 새지 않게 가둔다. Esc로는 닫지 않는다. */
-  const dialogRef = useDialog<HTMLDivElement>({ open: !lifting, closeOnEscape: false });
-  // 막이 떠 있는 동안 속보 팝업·타전음을 막는다 (막이 언마운트되면 풀린다)
+  const dialogRef = useDialog<HTMLDivElement>({ open: phase === "covered" || queued, closeOnEscape: false });
+  /** 걷힘 애니메이션은 한 번만 시작한다 — 재렌더가 되감아 랜딩을 되살리지 못하게. */
+  const liftStartedRef = useRef(false);
+  const liftedReportedRef = useRef(false);
+  // 막이 떠 있는 동안 속보 팝업·타전음·본 지구본 소리를 막는다 (막이 언마운트되면 풀린다)
   useLayoutEffect(() => {
     setLandingCurtainActive(true);
-    return () => setLandingCurtainActive(false);
+    const releaseSound = holdLandingSound();
+    return () => {
+      setLandingCurtainActive(false);
+      releaseSound();
+    };
   }, []);
   const onLiftedRef = useRef(onLifted);
   onLiftedRef.current = onLifted;
@@ -117,8 +149,12 @@ export function LandingCurtain({
   const copy = landingCopy(useLandingLanguage());
   const pct = Math.min(100, Math.max(0, Math.round(progress)));
 
+  const send = useCallback((event: LandingCurtainEvent) => {
+    setPhase((cur) => nextLandingCurtainPhase(cur, event));
+  }, []);
+
   const requestLift = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>) => {
+    (event: React.MouseEvent<HTMLElement>, target?: LandingFlyTarget | null) => {
       if (!readLangChoiceDone()) {
         publishLandingLanguage(readLandingLanguageChoice() ?? loadLayerPrefs().labelLanguage);
       }
@@ -127,24 +163,44 @@ export function LandingCurtain({
         x: (r.left + r.width / 2) / window.innerWidth,
         y: (r.top + r.height / 2) / window.innerHeight,
       };
-      if (ready) setLift("fog");
-      else setQueued(true);
+      // 눌러서 고른 자리 — 막이 걷히는 동안 지구본이 미리 거기로 간다
+      if (target) {
+        requestGlobeFlight({
+          lat: target.lat,
+          lng: target.lng,
+          altitude: target.altitude ?? LANDING_FLY_ALTITUDE,
+        });
+      }
+      // 누른 시각을 적어 둔다. 2초 뒤 키보드 안내 창이 같이 열린다(`@/lib/keyboardGuide`)
+      armKeyboardGuide();
+      send({ type: "click", ready });
     },
-    [ready],
+    [ready, send],
   );
 
-  useEffect(() => {
-    if (queued && ready) setLift((cur) => cur ?? "fog");
-  }, [queued, ready]);
+  /** 길목 점·칩 — 막을 걷으며 그 자리로 간다 */
+  const flyToPoint = useCallback<FlyPointHandler>(
+    (target, event) => requestLift(event, target),
+    [requestLift],
+  );
 
-  const finish = useCallback(() => onLiftedRef.current(), []);
+  /** 예약해 둔 사람 — 준비가 끝나는 순간 함께 걷는다. 진행률은 여기에 닿지 않는다. */
+  useEffect(() => {
+    if (ready) send({ type: "boot-ready" });
+  }, [ready, send]);
 
   useEffect(() => {
-    if (!lift) return;
+    if (phase !== "lifting" || liftStartedRef.current) return;
+    liftStartedRef.current = true;
     const content = contentRef.current;
     const reduced = prefersReducedMotion();
     const start = performance.now();
     let raf = 0;
+
+    const finish = () => {
+      markLandingCurtainLifted();
+      send({ type: "lift-finished" });
+    };
 
     if (reduced) {
       const tick = (now: number) => {
@@ -216,7 +272,14 @@ export function LandingCurtain({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [lift, finish, dialogRef]);
+  }, [phase, send]);
+
+  /** 걷힘 끝 — 부모에게 알린다. 한 번만. */
+  useEffect(() => {
+    if (phase !== "lifted" || liftedReportedRef.current) return;
+    liftedReportedRef.current = true;
+    onLiftedRef.current();
+  }, [phase]);
 
   const label = (place: EnterPlace) => {
     if (ready || lifting) return copy.openGlobe;
@@ -224,17 +287,28 @@ export function LandingCurtain({
     return place === "nav" ? copy.curtainPct(pct) : copy.curtainPrep(pct);
   };
 
+  // 걷힌 페이지 로드 — 덮는 것은 아무것도 그리지 않는다(부모가 곧 언마운트한다).
+  if (phase === "lifted") return null;
+
   return (
     <>
       <div
         ref={dialogRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal={lifting ? undefined : true}
         aria-label={copy.curtainAria}
+        /**
+         * 걷히는 동안 이 막은 이미 장식이다 — 클릭은 아래 지구본으로 통과시키고,
+         * 포커스·스크린리더에는 보이지 않게 한다. 걷히는 1초 사이에 Tab이
+         * 사라지는 랜딩 버튼으로 빨려 들어가는 일을 막는다.
+         */
+        {...(lifting ? ({ inert: "" } as Record<string, string>) : {})}
+        aria-hidden={lifting || undefined}
         style={{
           position: "fixed",
           inset: 0,
-          zIndex: 700,
+          // 양피지·전체화면 창(immersive 700)이 막 위로 뜨지 않게 한 칸 위, 진입 게이트(800) 아래
+          zIndex: z("gate") - 2,
           overflowX: "hidden",
           overflowY: lifting ? "hidden" : "auto",
           pointerEvents: lifting ? "none" : "auto",
@@ -243,6 +317,7 @@ export function LandingCurtain({
       >
         <div ref={contentRef} style={{ transformOrigin: "50% 30%", willChange: lifting ? "opacity, filter, transform" : undefined }}>
           <LandingContent
+            onFlyPoint={flyToPoint}
             renderEnter={(place) => (
               <button
                 type="button"
@@ -253,10 +328,20 @@ export function LandingCurtain({
                 {label(place)}
               </button>
             )}
+            renderCaseOpen={(className, children, target) => (
+              <button
+                type="button"
+                onClick={(event) => requestLift(event, target)}
+                aria-busy={!ready}
+                className={`${className} cursor-pointer border-0 font-[inherit] tabular-nums`}
+              >
+                {ready || lifting ? children : queued ? copy.curtainSoon(pct) : copy.curtainPrep(pct)}
+              </button>
+            )}
           />
         </div>
       </div>
-      {lift === "fog" ? (
+      {lifting ? (
         <canvas
           ref={fogRef}
           aria-hidden
@@ -266,7 +351,7 @@ export function LandingCurtain({
             top: "-3%",
             width: "106%",
             height: "106%",
-            zIndex: 701,
+            zIndex: z("gate") - 1,
             pointerEvents: "none",
             filter: "blur(18px)",
           }}

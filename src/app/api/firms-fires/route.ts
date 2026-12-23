@@ -52,6 +52,7 @@ export async function GET(request: Request) {
           receivedAt: fromD1.receivedAt,
           cached: true,
           count: fromD1.count,
+          truncated: fromD1.truncated === true,
           fires: fromD1.fires,
           source: "d1",
           bbox,

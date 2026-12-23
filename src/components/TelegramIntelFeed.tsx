@@ -11,6 +11,7 @@ import {
   type TelegramMediaKind,
 } from "@/lib/telegramAlerts";
 import { telegramPostUrl } from "@/lib/telegramPublicAlert";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import {
   resolveTelegramPlace,
   type TelegramPlaceHit,
@@ -132,8 +133,9 @@ function TelegramAlertCard({
   const mediaKind = inferMediaKind(alert);
   const mediaLabel = mediaBadgeLabel(mediaKind, lang);
   const postUrl = telegramPostUrl(alert);
-  const embedSrc = alert.messageUrl
-    ? `${alert.messageUrl.replace(/\/$/, "")}?embed=1`
+  const embedPostUrl = safeHttpUrl(alert.messageUrl);
+  const embedSrc = embedPostUrl
+    ? `${embedPostUrl.replace(/\/$/, "")}?embed=1`
     : null;
   const sourceText = alert.text?.trim() ?? "";
   const needsTranslate =
@@ -401,7 +403,7 @@ export function TelegramIntelFeed({
   const isVideoDesk = mediaFilter === "video" || mediaFilter === "media";
   const shellClass = fullPage
     ? "flex min-h-0 flex-1 flex-col"
-    : "overflow-hidden rounded-2xl border border-sky-300/20 bg-[#0a1428]/88 shadow-2xl backdrop-blur-md";
+    : "overflow-hidden rounded-2xl border border-sky-300/20 bg-[#0a1428]/88 shadow-2xl";
 
   return (
     <div className={shellClass}>

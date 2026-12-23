@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "@/contexts/LocaleContext";
 import {
   CATEGORY_SEED_RECOMMENDED,
+  pickCollapsedVisibleItems,
   topLayerItemIds,
 } from "@/lib/layerTogglePopularity";
 
@@ -106,27 +107,27 @@ function accentClass(accent: LayerToggleAccent) {
 
 function tagAccentClasses(accent: LayerToggleAccent, checked: boolean) {
   if (!checked) {
-    return "border-slate-700/90 bg-slate-950/30 text-slate-400 hover:border-slate-600 hover:text-slate-300";
+    return "border-cv-line/90 bg-cv-layer/30 text-cv-text3 hover:border-cv-line hover:text-cv-text2";
   }
   switch (accent) {
     case "red":
-      return "border-red-400/45 bg-red-500/15 text-red-100 shadow-[0_0_12px_rgba(239,68,68,0.12)]";
+      return "border-cv-danger/45 bg-cv-danger/15 text-cv-danger shadow-[0_0_12px_rgba(239,68,68,0.12)]";
     case "orange":
-      return "border-orange-400/45 bg-orange-500/15 text-orange-100 shadow-[0_0_12px_rgba(251,146,60,0.12)]";
+      return "border-cv-warn/45 bg-cv-warn/15 text-cv-warn shadow-[0_0_12px_rgba(251,146,60,0.12)]";
     case "amber":
-      return "border-amber-400/45 bg-amber-500/15 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.12)]";
+      return "border-cv-warn/45 bg-cv-warn/15 text-cv-warn shadow-[0_0_12px_rgba(251,191,36,0.12)]";
     case "yellow":
       return "border-yellow-400/45 bg-yellow-500/15 text-yellow-100 shadow-[0_0_12px_rgba(250,204,21,0.12)]";
     case "fuchsia":
       return "border-fuchsia-400/45 bg-fuchsia-500/15 text-fuchsia-100";
     case "violet":
-      return "border-violet-400/45 bg-violet-500/15 text-violet-100 shadow-[0_0_12px_rgba(168,85,247,0.14)]";
+      return "border-cv-info/45 bg-cv-info/15 text-cv-info shadow-[0_0_12px_rgba(168,85,247,0.14)]";
     case "blue":
       return "border-blue-400/45 bg-blue-500/15 text-blue-100";
     case "cyan":
       return "border-cyan-400/50 bg-cyan-500/15 text-cyan-50 shadow-[0_0_12px_rgba(34,211,238,0.14)]";
     default:
-      return "border-sky-400/45 bg-sky-500/15 text-sky-100";
+      return "border-cv-focus/45 bg-cv-focus/15 text-cv-text";
   }
 }
 
@@ -178,20 +179,20 @@ function LayerCautionTag({ tag, hint }: { tag: string; hint: string }) {
         tabIndex={0}
         role="note"
         aria-label={hint}
-        className="cursor-help rounded border border-amber-400/55 bg-amber-500/25 px-1.5 py-px text-micro font-semibold tracking-wide text-amber-50 outline-none ring-amber-300/40 focus-visible:ring-2"
+        className="cursor-help rounded border border-cv-warn/55 bg-cv-warn/25 px-1.5 py-px text-micro font-semibold tracking-wide text-cv-warn outline-none ring-cv-warn/40 focus-visible:ring-2"
       >
         {tag}
       </span>
       <span
         role="tooltip"
         aria-hidden={!open}
-        className={`pointer-events-none absolute left-0 bottom-full z-[300] mb-1.5 w-max max-w-[min(72vw,220px)] rounded-lg border border-amber-300/35 bg-[#2a1a08]/97 px-2.5 py-2 text-left shadow-xl backdrop-blur-md transition-all duration-200 ${
+        className={`pointer-events-none absolute left-0 bottom-full z-[300] mb-1.5 w-max max-w-[min(72vw,220px)] rounded-lg border border-cv-warn/35 bg-cv-layer/97 px-2.5 py-2 text-left shadow-xl transition-all duration-200 ${
           open
             ? "translate-y-0 scale-100 opacity-100"
             : "pointer-events-none translate-y-0.5 scale-[0.96] opacity-0"
         }`}
       >
-        <span className="block text-meta font-medium leading-snug text-amber-50">{hint}</span>
+        <span className="block text-meta font-medium leading-snug text-cv-warn">{hint}</span>
       </span>
     </span>
   );
@@ -285,18 +286,18 @@ export function LayerToggle({
        */}
       <label
         className={`flex min-h-[var(--tap-target-min)] items-center justify-between gap-3 rounded-lg px-2 py-2 transition ${
-          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-slate-900/40"
-        } ${rejected ? "layer-reject-shake bg-amber-500/10" : ""}`}
+          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-cv-layer/40"
+        } ${rejected ? "layer-reject-shake bg-cv-warn/10" : ""}`}
         {...(id ? { "data-layer-toggle": id } : {})}
       >
         <span className="min-w-0">
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="block truncate text-slate-200">{label}</span>
+            <span className="block truncate text-cv-text">{label}</span>
             {cautionTag && cautionHint ? (
               <LayerCautionTag tag={cautionTag} hint={cautionHint} />
             ) : null}
           </span>
-          <span className="block truncate text-xs text-slate-500">{detail}</span>
+          <span className="block truncate text-xs text-cv-text3">{detail}</span>
         </span>
         <input
           type="checkbox"
@@ -308,7 +309,7 @@ export function LayerToggle({
       </label>
       {/* 거부 사유는 목록 맨 위 배너가 아니라 **누른 행 바로 아래**에 둔다 */}
       {rejected && rejectedNote ? (
-        <p role="alert" className="px-2 pb-1.5 text-xs leading-snug text-amber-300/90">
+        <p role="alert" className="px-2 pb-1.5 text-xs leading-snug text-cv-warn/90">
           {rejectedNote}
         </p>
       ) : null}
@@ -384,13 +385,13 @@ export function LayerDropdownToggle({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-[var(--tap-target-min)] w-full items-center justify-between gap-3 rounded-lg px-1 py-2 text-left transition hover:bg-slate-900/40"
+        className="flex min-h-[var(--tap-target-min)] w-full items-center justify-between gap-3 rounded-lg px-1 py-2 text-left transition hover:bg-cv-layer/40"
       >
         <span className="min-w-0">
-          <span className="block truncate text-slate-200">{label}</span>
-          <span className="block truncate text-xs text-slate-500">{detail}</span>
+          <span className="block truncate text-cv-text">{label}</span>
+          <span className="block truncate text-xs text-cv-text3">{detail}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+        <span className="flex shrink-0 items-center gap-2 text-xs text-cv-text3">
           <span
             className={
               leaf.on > 0
@@ -398,27 +399,27 @@ export function LayerDropdownToggle({
                     accent === "fuchsia"
                       ? "bg-fuchsia-500/15 text-fuchsia-200"
                       : accent === "violet"
-                        ? "bg-violet-500/15 text-violet-200"
+                        ? "bg-cv-info/15 text-cv-info"
                       : accent === "orange"
-                        ? "bg-orange-500/15 text-orange-200"
+                        ? "bg-cv-warn/15 text-cv-warn"
                         : accent === "amber"
-                          ? "bg-amber-500/15 text-amber-200"
+                          ? "bg-cv-warn/15 text-cv-warn"
                           : accent === "green"
                             ? "bg-green-500/15 text-green-200"
-                            : "bg-sky-500/15 text-sky-200"
+                            : "bg-cv-focus/15 text-cv-text2"
                   }`
                 : ""
             }
           >
             {leaf.on}/{leaf.total}
           </span>
-          <span className="text-slate-400" aria-hidden>
+          <span className="text-cv-text3" aria-hidden>
             {open ? "▾" : "▸"}
           </span>
         </span>
       </button>
       {open ? (
-        <div className="ml-2 space-y-0.5 border-l border-slate-700/70 pl-2.5">
+        <div className="ml-2 space-y-0.5 border-l border-cv-line/70 pl-2.5">
           {options.map((opt) =>
             opt.presentation === "dropdown" && opt.options?.length ? (
               <LayerDropdownToggle
@@ -585,7 +586,7 @@ export function LayerCategoryPanel({
         return (
           <div
             key={category.id}
-            className={`rounded-lg border border-slate-800/90 bg-slate-950/30 ${
+            className={`rounded-lg border border-cv-line/60 bg-cv-layer/30 ${
               isOpen ? "overflow-visible" : "overflow-hidden"
             }`}
           >
@@ -596,25 +597,25 @@ export function LayerCategoryPanel({
                 className="min-w-0 flex-1 text-left transition hover:opacity-90"
                 aria-expanded={isOpen}
               >
-                <span className="block text-sm font-medium text-slate-100">{category.title}</span>
+                <span className="block text-sm font-medium text-cv-text">{category.title}</span>
                 {category.hint ? (
-                  <span className="block text-meta text-slate-500">{category.hint}</span>
+                  <span className="block text-meta text-cv-text3">{category.hint}</span>
                 ) : null}
               </button>
-              <div className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+              <div className="flex shrink-0 items-center gap-2 text-xs text-cv-text3">
                 {category.onToggleAll ? (
                   <span className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => category.onToggleAll?.(true)}
-                      className="rounded border border-slate-700/80 px-1.5 py-0.5 text-micro text-slate-400 transition hover:border-sky-400/40 hover:text-sky-200"
+                      className="rounded border border-cv-line/80 px-1.5 py-0.5 text-micro text-cv-text3 transition hover:border-cv-focus/40 hover:text-cv-text2"
                     >
                       {t("layerToggleAll")}
                     </button>
                     <button
                       type="button"
                       onClick={() => category.onToggleAll?.(false)}
-                      className="rounded border border-slate-700/80 px-1.5 py-0.5 text-micro text-slate-400 transition hover:border-slate-600 hover:text-slate-300"
+                      className="rounded border border-cv-line/80 px-1.5 py-0.5 text-micro text-cv-text3 transition hover:border-cv-line hover:text-cv-text2"
                     >
                       {t("layerToggleOff")}
                     </button>
@@ -623,18 +624,18 @@ export function LayerCategoryPanel({
                 <button
                   type="button"
                   onClick={() => toggleCategory(category.id)}
-                  className="flex items-center gap-2 transition hover:text-slate-300"
+                  className="flex items-center gap-2 transition hover:text-cv-text2"
                   aria-expanded={isOpen}
                   aria-label={`${category.title} ${isOpen ? t("layerCategoryCollapse") : t("layerCategoryExpand")}`}
                 >
                   <span
                     className={
-                      activeCount > 0 ? "rounded-full bg-sky-500/15 px-2 py-0.5 text-sky-200" : ""
+                      activeCount > 0 ? "rounded-full bg-cv-focus/15 px-2 py-0.5 text-cv-text2" : ""
                     }
                   >
                     {activeCount}/{totalCount}
                   </span>
-                  <span className="text-slate-400" aria-hidden>
+                  <span className="text-cv-text3" aria-hidden>
                     {isOpen ? "▾" : "▸"}
                   </span>
                 </button>
@@ -642,7 +643,7 @@ export function LayerCategoryPanel({
             </div>
 
             {isOpen ? (
-              <div className="space-y-0.5 overflow-visible border-t border-slate-800/80 px-2 py-2">
+              <div className="space-y-0.5 overflow-visible border-t border-cv-line/60 px-2 py-2">
                 {category.items.some((item) => item.presentation === "tag") ? (
                   <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {category.items
@@ -678,7 +679,7 @@ export function LayerCategoryPanel({
                     leafItems.length <= RECOMMENDED_N;
                   const visible = expanded
                     ? leafItems
-                    : leafItems.filter((i) => recommended.has(i.id) || i.checked);
+                    : pickCollapsedVisibleItems(leafItems, recommended);
                   const hiddenCount = leafItems.length - visible.length;
                   return (
                     <>
@@ -713,7 +714,7 @@ export function LayerCategoryPanel({
                       {!expanded && hiddenCount > 0 ? (
                         <button
                           type="button"
-                          className="mt-1 w-full rounded-md border border-white/10 bg-white/[0.03] px-2 py-1.5 text-meta text-slate-300 transition hover:bg-white/[0.06]"
+                          className="mt-1 w-full rounded-md border border-cv-line/10 bg-white/[0.03] px-2 py-1.5 text-meta text-cv-text2 transition hover:bg-white/[0.06]"
                           onClick={() =>
                             setShowAllMap((prev) => ({ ...prev, [category.id]: true }))
                           }
@@ -727,7 +728,7 @@ export function LayerCategoryPanel({
                       showAllMap[category.id] ? (
                         <button
                           type="button"
-                          className="mt-1 w-full rounded-md border border-white/10 bg-white/[0.03] px-2 py-1.5 text-meta text-slate-400 transition hover:bg-white/[0.06]"
+                          className="mt-1 w-full rounded-md border border-cv-line/10 bg-white/[0.03] px-2 py-1.5 text-meta text-cv-text3 transition hover:bg-white/[0.06]"
                           onClick={() =>
                             setShowAllMap((prev) => ({ ...prev, [category.id]: false }))
                           }
@@ -739,7 +740,7 @@ export function LayerCategoryPanel({
                   );
                 })()}
                 {category.footer ? (
-                  <div className="mt-2 border-t border-slate-800/60 pt-2">{category.footer}</div>
+                  <div className="mt-2 border-t border-cv-line/60 pt-2">{category.footer}</div>
                 ) : null}
               </div>
             ) : null}
@@ -757,53 +758,53 @@ export function LayerCategoryPanel({
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("layerSearchPlaceholder")}
           aria-label={t("layerSearchPlaceholder")}
-          className="min-h-[var(--tap-target-min)] w-full rounded-lg border border-slate-700/80 bg-black/30 px-3 py-2 pr-9 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
+          className="min-h-[var(--tap-target-min)] w-full rounded-lg border border-cv-line/80 bg-black/30 px-3 py-2 pr-9 text-sm text-cv-text placeholder:text-cv-text3 focus:border-cv-focus/50 focus:outline-none"
         />
         {searching ? (
           <button
             type="button"
             onClick={() => setQuery("")}
             aria-label={t("layerSearchClear")}
-            className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-slate-400 transition hover:text-slate-100"
+            className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-cv-text3 transition hover:text-cv-text"
           >
             ✕
           </button>
         ) : null}
       </div>
       {searching ? (
-        <p className="px-1 text-meta text-slate-500">
+        <p className="px-1 text-meta text-cv-text3">
           {matchCount > 0
             ? t("layerSearchCount").replace("{n}", String(matchCount))
             : t("layerSearchEmpty")}
         </p>
       ) : null}
       {batchStatus ? (
-        <p className="rounded-lg border border-sky-400/25 bg-sky-500/10 px-2.5 py-2 text-meta leading-4 text-sky-100/90">
+        <p className="rounded-lg border border-cv-focus/25 bg-cv-focus/10 px-2.5 py-2 text-meta leading-4 text-cv-text">
           {batchStatus}
         </p>
       ) : null}
       {(foldAdvanced ? primaryCategories : visibleCategories).map(renderCategory)}
       {foldAdvanced ? (
         <details
-          className="rounded-lg border border-slate-800/70 bg-slate-950/20"
+          className="rounded-lg border border-cv-line/60 bg-cv-layer/20"
           open={advancedHasActive || undefined}
         >
           <summary className="cursor-pointer list-none px-3 py-2.5 marker:content-none [&::-webkit-details-marker]:hidden">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <span className="block text-sm font-medium text-slate-200">
+                <span className="block text-sm font-medium text-cv-text">
                   {t("layerAdvanced")}
                 </span>
-                <span className="block text-meta text-slate-500">
+                <span className="block text-meta text-cv-text3">
                   {t("layerAdvancedHint")}
                 </span>
               </div>
-              <span className="shrink-0 text-xs text-slate-500">
+              <span className="shrink-0 text-xs text-cv-text3">
                 {advancedCategories.length}
               </span>
             </div>
           </summary>
-          <div className="space-y-2 border-t border-slate-800/70 px-2 py-2">
+          <div className="space-y-2 border-t border-cv-line/60 px-2 py-2">
             {advancedCategories.map(renderCategory)}
           </div>
         </details>

@@ -45,7 +45,7 @@ export function TimeScrubberBar({
     <div
       role="region"
       aria-label={t("timeScrubberAria", lang)}
-      className={`pointer-events-auto rounded-2xl border shadow-xl backdrop-blur-md ${
+      className={`pointer-events-auto rounded-2xl border shadow-xl ${
         historical
           ? "border-amber-400/40 bg-[#1a1208]/92"
           : "border-sky-200/20 bg-[#0c1528]/90"

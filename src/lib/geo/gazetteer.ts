@@ -55,6 +55,36 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
   e("tel aviv", ["텔아비브"], "텔아비브", "Tel Aviv", 32.0853, 34.7818, "iran"),
   e("jerusalem", ["예루살렘"], "예루살렘", "Jerusalem", 31.7683, 35.2137, "iran"),
   e("red sea", ["홍해"], "홍해", "Red Sea", 20.0, 38.5, "iran", "region"),
+  e(
+    "bab",
+    ["bab el-mandeb", "bab el mandeb", "bab-el-mandeb", "바브엘만데브", "바브 엘 만데브", "バブ・エル・マンデブ", "曼德海峡", "Баб-эль-Мандеб", "باب المندب"],
+    "바브엘만데브",
+    "Bab el-Mandeb",
+    12.5833,
+    43.3333,
+    "iran",
+    "region",
+  ),
+  e(
+    "gulf of aden",
+    ["아덴만", "gulf of aden", "アデン湾", "亚丁湾", "Аденский залив"],
+    "아덴만",
+    "Gulf of Aden",
+    12.5,
+    47.5,
+    "iran",
+    "region",
+  ),
+  e(
+    "gaza",
+    ["가자", "gaza strip", "가자지구", "ガザ", "加沙", "сектор газа", "غزة"],
+    "가자",
+    "Gaza",
+    31.5017,
+    34.4668,
+    "iran",
+  ),
+  e("rafah", ["라파", "ラファ", "拉法", "Рафах"], "라파", "Rafah", 31.2968, 34.2455, "iran"),
   e("yemen", ["예멘"], "예멘", "Yemen", 15.5527, 48.5164, "iran", "country"),
   e("saudi arabia", ["사우디아라비아", "saudi"], "사우디아라비아", "Saudi Arabia", 23.8859, 45.0792, "iran", "country"),
   e("bahrain", ["바레인"], "바레인", "Bahrain", 26.0667, 50.5577, "iran", "country"),
@@ -116,7 +146,17 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
   e("tuapse", ["투압세"], "투압세", "Tuapse", 44.1053, 39.0803, "ukraine"),
 
   // —— 대만·동아시아 (중국 전장 시드 재사용) ——
-  e("taiwan", ["대만", "taiwan strait", "대만 해협"], "대만", "Taiwan", 23.6978, 120.9605, "taiwan", "country"),
+  e("taiwan", ["대만"], "대만", "Taiwan", 23.6978, 120.9605, "taiwan", "country"),
+  e(
+    "taiwan strait",
+    ["taiwan strait", "대만해협", "대만 해협", "台湾海峡", "台灣海峽", "Тайваньский пролив", "タイワン海峡"],
+    "대만해협",
+    "Taiwan Strait",
+    24.5,
+    119.5,
+    "taiwan",
+    "region",
+  ),
   e("taipei", ["타이베이"], "타이베이", "Taipei", 25.033, 121.5654, "taiwan"),
   e("kaohsiung", ["가오슝"], "가오슝", "Kaohsiung", 22.6273, 120.3014, "taiwan"),
   e("kinmen", ["진먼"], "진먼", "Kinmen", 24.432, 118.317, "taiwan"),
@@ -143,6 +183,26 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
   e("punggye-ri", ["풍계리"], "풍계리", "Punggye-ri", 41.28, 129.09, "korea"),
   e("hwadae", ["화대"], "화대", "Hwadae", 40.8, 129.5, "korea"),
   e("kittaeryong", ["깃대령"], "깃대령", "Kittaeryong", 38.65, 127.1, "korea"),
+  // —— 대북한 전략 거점 (좌표 출처는 src/data/dprkStrategicSites.ts) ——
+  e("yongbyon", ["nyongbyon", "영변", "녕변", "영변 핵시설"], "영변", "Yongbyon", 39.8, 125.754, "korea"),
+  // 동창리(서해위성발사장)는 worldPlaceMatch의 landmark(Sohae)가 이미 잡으므로 여기서는 두지 않는다.
+  e("kangson", ["강선", "kangson enrichment"], "강선", "Kangson", 38.9292, 125.5781, "korea"),
+  e("pyongsong", ["평성시", "pyongsong"], "평성", "Pyongsong", 39.2483, 125.8722, "korea"),
+  e("kusong", ["구성시", "kusong"], "구성", "Kusong", 39.9792, 125.2521, "korea"),
+  e("banghyon", ["방현동", "banghyon"], "방현", "Banghyon", 39.8912, 125.2347, "korea"),
+  e("mayang-do", ["마양도", "mayangdo", "mayang-do"], "마양도", "Mayang-do", 39.9965, 128.1954, "korea"),
+  e("kalma", ["갈마", "갈마비행장", "kalma airport", "kalma"], "갈마 비행장", "Kalma Airport", 39.1626, 127.4837, "korea"),
+  e("rajin", ["나진", "나진항", "라진", "rason", "나선", "rajin port", "najin"], "나진", "Rajin (Najin)", 42.34, 130.3897, "korea"),
+  e("khasan", ["하산", "하산역", "khasan border", "북러 국경"], "하산", "Khasan", 42.4308, 130.6434, "korea"),
+  e("nampo", ["남포", "남포항", "남포시", "nampo port"], "남포", "Nampo", 38.7356, 125.4089, "korea"),
+  e("chongjin", ["청진", "청진시", "청진항", "chongjin port"], "청진", "Chongjin", 41.7669, 129.7233, "korea"),
+  e("manpo", ["만포", "만포시", "만포선"], "만포", "Manpo", 41.1547, 126.2877, "korea"),
+  e("kanggye", ["강계", "강계시"], "강계", "Kanggye", 40.9704, 126.5806, "korea"),
+  e("sinuiju", ["신의주", "신의주시", "신의주 국경"], "신의주", "Sinuiju", 40.1073, 124.4021, "korea"),
+  e("dandong", ["단둥", "단둥시", "신압록강대교"], "단둥", "Dandong", 40.1211, 124.3943, "korea"),
+  e("baengnyeong", ["백령도", "백령", "baengnyeongdo"], "백령도", "Baengnyeongdo", 37.9667, 124.65, "korea"),
+  e("nll-west", ["northern limit line", "서해5도", "서해 NLL", "nll"], "서해5도·NLL", "West Sea NLL", 37.75, 124.9, "korea", "region"),
+  e("taechon", ["태천", "태천군"], "태천", "Taechon", 39.9215, 125.4943, "korea"),
   e("seoul", ["서울"], "서울", "Seoul", 37.5665, 126.978, "korea"),
   e("yeonpyeong", ["연평"], "연평도", "Yeonpyeong", 37.667, 125.7, "korea"),
   e("dmz", ["demilitarized zone", "비무장지대"], "DMZ", "DMZ", 38.0, 127.0, "korea", "region"),
@@ -227,6 +287,35 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
   e("almaty", ["알마티"], "알마티", "Almaty", 43.222, 76.8512, "central-asia"),
   e("tashkent", ["타슈켄트"], "타슈켄트", "Tashkent", 41.2995, 69.2401, "central-asia"),
   e("bishkek", ["비슈케크"], "비슈케크", "Bishkek", 42.8746, 74.5698, "central-asia"),
+
+  // —— 대러시아 전략 거점 (좌표 출처는 src/data/russiaOsintPlaces.ts, 2026-12-20 확인) ——
+  e("severomorsk", ["североморск", "세베로모르스크", "northern fleet hq"], "세베로모르스크", "Severomorsk", 69.0667, 33.4167, "ukraine"),
+  e("gadzhiyevo", ["гаджиево", "가지예보", "yagelnaya"], "가지예보", "Gadzhiyevo", 69.2503, 33.315, "ukraine"),
+  e("vidyayevo", ["видиево", "비댜예보", "ura bay"], "비댜예보", "Vidyayevo", 69.3167, 32.8, "ukraine"),
+  e("murmansk", ["мурманск", "무르만스크"], "무르만스크", "Murmansk", 68.9706, 33.075, "ukraine"),
+  e("olenya", ["оленья", "올레냐", "olenya air base"], "올레냐 기지", "Olenya air base", 68.1517, 33.465, "ukraine"),
+  e("plesetsk", ["плесецк", "플레세츠크"], "플레세츠크", "Plesetsk", 62.9256, 40.5778, "ukraine"),
+  e("kapustin-yar", ["капустин яр", "카푸스틴야르"], "카푸스틴야르", "Kapustin Yar", 48.59, 45.72, "ukraine"),
+  e("vostochny", ["восточный", "보스토치니", "vostochny cosmodrome"], "보스토치니 우주기지", "Vostochny Cosmodrome", 51.8846, 128.3348, "ukraine"),
+  e("dombarovsky", ["домбаровский", "돔바롭스키", "yasny", "ясный"], "돔바롭스키", "Dombarovsky", 51.0489, 59.8533, "ukraine"),
+  e("alabuga", ["алабуга", "알라부가", "yelabuga", "елабуга", "옐라부가"], "알라부가", "Alabuga", 55.8214, 52.0482, "ukraine"),
+  e("uralvagonzavod", ["уралвагонзавод", "우랄바곤자보드", "nizhny tagil", "нижний тагил"], "우랄바곤자보드", "Uralvagonzavod", 57.9246, 60.0954, "ukraine"),
+  e("sarov", ["саров", "사로프", "vniief"], "사로프", "Sarov", 54.9236, 43.3417, "ukraine"),
+  e("severodvinsk", ["северодвинск", "세베로드빈스크", "sevmash", "севмаш"], "세베로드빈스크", "Severodvinsk", 64.5667, 39.8667, "ukraine"),
+  e("izhevsk", ["ижевск", "이젭스크", "kalashnikov"], "이젭스크", "Izhevsk", 56.8375, 53.1825, "ukraine"),
+  e("vilyuchinsk", ["вилючинск", "빌류친스크", "rybachiy", "рыбачий"], "빌류친스크", "Vilyuchinsk", 52.9306, 158.4028, "ukraine"),
+  e("petropavlovsk-kamchatsky", ["петропавловск-камчатский", "페트로파블롭스크"], "페트로파블롭스크캄차츠키", "Petropavlovsk-Kamchatsky", 53.0167, 158.65, "ukraine"),
+  e("vladivostok", ["владивосток", "블라디보스토크", "pacific fleet"], "블라디보스토크", "Vladivostok", 43.115, 131.8853, "ukraine"),
+  e("ust-luga", ["усть-луга", "우스트루가"], "우스트루가", "Ust-Luga", 59.6603, 28.2769, "baltic"),
+  e("primorsk", ["приморск", "프리모르스크"], "프리모르스크", "Primorsk", 60.3667, 28.6167, "baltic"),
+  e("sabetta", ["сабетта", "사베타", "yamal lng"], "사베타", "Sabetta", 71.2733, 72.0725, "ukraine"),
+  e("nagurskoye", ["нагурское", "나구르스코예", "alexandra land"], "나구르스코예", "Nagurskoye", 80.7986, 47.4797, "ukraine"),
+  e("kotelny-temp", ["котельный", "코텔니", "temp air base"], "코텔니(템프)", "Kotelny (Temp air base)", 75.7667, 137.58, "ukraine"),
+  e("tiksi", ["тикси", "틱시"], "틱시", "Tiksi", 71.65, 128.8667, "ukraine"),
+  e("astrakhan", ["астрахань", "아스트라한"], "아스트라한", "Astrakhan", 46.35, 48.035, "ukraine"),
+  e("iturup", ["итуруп", "이투루프", "burevestnik", "буревестник"], "이투루프", "Iturup", 44.92, 147.6217, "kuril"),
+  e("tartus", ["тартус", "타르투스"], "타르투스", "Tartus", 34.8833, 35.8833, "syria"),
+  e("khmeimim", ["хмеймим", "흐메이밈", "hmeimim"], "흐메이밈", "Khmeimim", 35.4117, 35.945, "syria"),
 ];
 
 const SPECIFICITY: Record<GazetteerPrecision, number> = {
@@ -270,6 +359,21 @@ export function matchGazetteer(text: string): GazetteerEntry | null {
   return best?.entry ?? null;
 }
 
+/**
+ * 글에 나온 지명 전부 — 위치 검증(`geoVerify`)이 좌표와 본문 지명을 하나씩 대조할 때 쓴다.
+ * 같은 항목은 한 번만, 나라 단위는 뺀다(나라 중심은 사건 자리가 아니다).
+ */
+export function matchGazetteerAll(text: string): GazetteerEntry[] {
+  const blob = text.trim();
+  if (!blob) return [];
+  const out: GazetteerEntry[] = [];
+  for (const entry of GAZETTEER) {
+    if (entry.precision === "country") continue;
+    if (entry.aliases.some((alias) => aliasHits(blob, alias))) out.push(entry);
+  }
+  return out;
+}
+
 /** newfeedsI18n 하위 호환 — 소문자 키 → ko/en */
 export const LOCATION_I18N: Record<string, { ko: string; en: string }> = (() => {
   const out: Record<string, { ko: string; en: string }> = {};
@@ -296,3 +400,22 @@ export const PLACE_TITLE_PHRASE_KO: [RegExp, string][] = GAZETTEER.flatMap((entr
 export function gazetteerById(id: string): GazetteerEntry | undefined {
   return GAZETTEER.find((entry) => entry.id === id);
 }
+
+/**
+ * 해역·해협처럼 "지명 하나가 곳 사건의 자리"가 되는 곳.
+ * 도시가 아니어도 속보 본문에서 이 이름이 보이면 그 자리를 속보 위치로 쓴다.
+ * 나라 이름(중심 좌표)은 여기에 넣지 않는다 — 나라 하나로 지도 핀을 찍으면 사건 자리가 아니다.
+ */
+export const MARITIME_PLACE_IDS: ReadonlySet<string> = new Set([
+  "hormuz",
+  "bab",
+  "gulf of aden",
+  "red sea",
+  "persian gulf",
+  "gulf of oman",
+  "black sea",
+  "baltic",
+  "taiwan strait",
+  "bashi",
+  "south china sea",
+]);

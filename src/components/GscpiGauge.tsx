@@ -112,7 +112,7 @@ export function GscpiGauge({ reading, lang, compact = false, className = "" }: G
   const legacyColor = gscpiLevelColor(reading.level);
   return (
     <div
-      className={`gscpi-gauge tone-chip min-w-0 overflow-hidden rounded-2xl border border-slate-600/30 bg-[#0b1020]/90 px-3 py-3 shadow-lg backdrop-blur-md sm:px-4 ${className}`}
+      className={`gscpi-gauge tone-chip min-w-0 overflow-hidden rounded-2xl border border-slate-600/30 bg-[#0b1020]/90 px-3 py-3 shadow-lg sm:px-4 ${className}`}
     >
       <div className="flex min-w-0 items-center justify-between gap-2">
         <p className="min-w-0 truncate text-meta font-semibold tracking-wide text-slate-300">

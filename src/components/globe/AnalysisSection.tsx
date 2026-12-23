@@ -17,7 +17,7 @@ function hostOf(url: string): string {
 export function AnalysisSection({ matches, en }: { matches: readonly AnalysisMatch[]; en: boolean }) {
   if (matches.length === 0) return null;
   return (
-    <section data-analysis>
+    <section className="text-[#2a1c0a]" data-analysis>
       <p className="px-0.5 text-micro font-semibold text-[#5c4020]">
         {en ? "Think-tank analysis" : "싱크탱크 분석"}
         <span className="ml-1 font-normal text-[#5c4020]/70">{en ? "expert interpretation, not an official document" : "전문가 해석 · 공식 문서 아님"}</span>
@@ -28,7 +28,7 @@ export function AnalysisSection({ matches, en }: { matches: readonly AnalysisMat
           return (
             <li key={item.url} className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
               <p className="text-micro leading-snug">
-                <a href={item.url} target="_blank" rel="noopener noreferrer" className="underline">
+                <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                   {item.title}
                 </a>
               </p>
@@ -38,7 +38,7 @@ export function AnalysisSection({ matches, en }: { matches: readonly AnalysisMat
                 {why ? <span className="ml-1 text-[#5c4020]/70">{en ? `matched: ${why}` : `맞은 단서: ${why}`}</span> : null}
               </p>
               <p className="mt-0.5 text-micro">
-                <a href={item.url} target="_blank" rel="noopener noreferrer" className="underline">
+                <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                   {en ? `Read the original on ${item.source.name} ↗` : `${item.source.name} 원문 분석 보기 ↗`}
                 </a>
                 <span className="ml-1 text-[#5c4020]/70">{hostOf(item.url)}</span>

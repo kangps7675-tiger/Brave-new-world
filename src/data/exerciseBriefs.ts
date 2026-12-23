@@ -24,6 +24,7 @@ export const CURATED_EXERCISES: MilitaryExercise[] = [
     performer: "MULTI",
     exerciseKind: "named_exercise",
     locationLabel: "제주 동·남방 공해상",
+    domain: "maritime",
     actors: ["rok", "us", "jp"],
     coalition: "rok-us-jp",
     theater: "korea",
@@ -59,6 +60,8 @@ export const CURATED_EXERCISES: MilitaryExercise[] = [
     performer: "ROC",
     exerciseKind: "named_exercise",
     locationLabel: "대만 전역",
+    // 상륙 차단·전차·드론까지 아우르는 전역 방어 훈련 — 해·공·지를 같이 본다
+    domain: "joint",
     actors: ["tw"],
     coalition: null,
     theater: "china-taiwan",

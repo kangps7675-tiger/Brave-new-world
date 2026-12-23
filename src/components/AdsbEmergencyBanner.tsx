@@ -1,10 +1,8 @@
 "use client";
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import {
-  adsbEmergencyHeadline,
-  type AdsbEmergencyOffer,
-} from "@/components/globe/hooks/useAdsbEmergencyAlert";
+import type { AdsbEmergencyOffer } from "@/components/globe/hooks/useAdsbEmergencyAlert";
+import { adsbEmergencyCopy } from "@/lib/adsbEmergency";
 
 type Props = {
   offer: AdsbEmergencyOffer;
@@ -17,28 +15,13 @@ type Props = {
   onGoToObserve?: () => void;
 };
 
-const COPY = {
-  ko: {
-    headline: "ADS-B 비상 스쿼크",
-    body: "비상 스쿼크 기체로 이동했습니다. 사이렌은 설정에서 끌 수 있습니다.",
-    bodyNeedsObserve:
-      "비상 스쿼크 기체가 감지됐습니다. 항적은 관측(Cesium) 모드에서만 보여요.",
-    dismiss: "닫기",
-    goToObserve: "관측 모드로 이동",
-  },
-  en: {
-    headline: "ADS-B emergency squawk",
-    body: "Flown to the emergency squawk aircraft. Mute sirens in settings if needed.",
-    bodyNeedsObserve:
-      "Emergency squawk detected. Live tracks only render in Observe (Cesium) mode.",
-    dismiss: "Dismiss",
-    goToObserve: "Go to Observe",
-  },
-} as const;
-
 export function AdsbEmergencyBanner({ offer, lang, onDismiss, onGoToObserve }: Props) {
-  const copy = lang === "en" ? COPY.en : COPY.ko;
   const ko = lang !== "en";
+  const copy = adsbEmergencyCopy(
+    { squawk: offer.squawk, activeCount: offer.activeCount },
+    ko,
+    Boolean(onGoToObserve),
+  );
   const callsign =
     offer.aircraft.callsign?.trim() ||
     offer.aircraft.registration ||
@@ -46,35 +29,23 @@ export function AdsbEmergencyBanner({ offer, lang, onDismiss, onGoToObserve }: P
 
   return (
     <div
-      className="pointer-events-auto fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] z-[800] w-[min(94vw,32rem)] -translate-x-1/2"
+      className="pointer-events-auto fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] z-[800] w-[min(94vw,32rem)] -translate-x-1/2"
       role="alert"
       aria-live="assertive"
     >
-      <div className="relative overflow-hidden rounded-md border border-amber-400/55 bg-[#1a1205]/95 shadow-[0_18px_56px_rgba(80,40,0,0.55)] backdrop-blur-md">
+      <div className="relative overflow-hidden rounded-md border border-amber-400/55 bg-[#1a1205]/95 shadow-[0_18px_56px_rgba(80,40,0,0.55)]">
         <div
           className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-r from-amber-700/25 via-transparent to-orange-600/20"
           aria-hidden
         />
         <div className="relative border-b border-amber-400/30 bg-amber-950/55 px-4 py-3">
-          <p className="text-[14px] font-semibold tracking-wide text-amber-50">
-            {copy.headline}
-            <span className="ml-2 text-meta font-medium text-amber-200/80">
-              {adsbEmergencyHeadline(offer.squawk, ko)}
-            </span>
-          </p>
+          <p className="text-[14px] font-semibold tracking-wide text-amber-50">{copy.headline}</p>
+          <p className="mt-1 text-meta font-medium text-amber-200/85">{copy.badge}</p>
           <p className="mt-1 truncate text-[16px] font-semibold text-white">{callsign}</p>
-          {offer.activeCount > 1 ? (
-            <p className="mt-0.5 text-meta text-amber-200/70">
-              {ko
-                ? `비상 스쿼크 ${offer.activeCount}기`
-                : `${offer.activeCount} emergency contacts`}
-            </p>
-          ) : null}
+          <p className="mt-0.5 text-meta text-amber-200/70">{copy.count}</p>
         </div>
         <div className="relative flex items-start gap-3 px-4 py-3">
-          <p className="min-w-0 flex-1 text-caption leading-relaxed text-amber-50/85">
-            {onGoToObserve ? copy.bodyNeedsObserve : copy.body}
-          </p>
+          <p className="min-w-0 flex-1 text-caption leading-relaxed text-amber-50/85">{copy.body}</p>
         </div>
         <div className="relative flex flex-wrap items-center gap-2 px-4 pb-3">
           {onGoToObserve ? (

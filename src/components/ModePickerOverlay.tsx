@@ -95,7 +95,7 @@ export function ModePickerOverlay({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[800] flex items-center justify-center overflow-y-auto bg-[#02040a]/95 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[800] flex items-center justify-center overflow-y-auto bg-[#02040a]/95 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="mode-picker-title"

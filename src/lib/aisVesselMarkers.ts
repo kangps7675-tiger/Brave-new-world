@@ -1,6 +1,6 @@
 import type { AisVessel } from "@/data/geoTypes";
-import { SUBMARINE_PROFILE_SIZE } from "@/data/submarineSilhouette";
-import { SURFACE_COMBATANT_PROFILE_SIZE } from "@/data/surfaceCombatantSilhouette";
+import { SUBMARINE_MARKER_SIZE } from "@/data/submarineSilhouette";
+import { SURFACE_COMBATANT_TACTICAL_SIZE } from "@/data/surfaceCombatantSilhouette";
 import { CARRIER_MARKER_ICON_SIZE } from "@/data/usCarrierDeckSilhouette";
 import {
   aisCommercialPointColor,
@@ -11,21 +11,16 @@ import {
   usesSurfaceCombatantDeckIcon,
 } from "@/lib/aisVesselClass";
 import {
-  SHADOW_FLEET_MARKER_SIZE,
-  shadowFleetFacingFromRelativeHeading,
-  shadowFleetIconSvg,
-  shadowFleetRelativeHeading,
-} from "@/lib/shadowFleetDeckIcon";
+  DISGUISED_HULL_FILL,
+  DISGUISED_ICON_SIZE,
+  disguisedVesselIconSvg,
+} from "@/lib/disguisedVesselIcon";
+import { surfaceCombatantTacticalIconSvg } from "@/lib/surfaceCombatantDeckIcon";
 import {
-  surfaceCombatantFacingFromRelativeHeading,
-  surfaceCombatantRelativeHeading,
-  warshipProfileIconSvg,
-} from "@/lib/surfaceCombatantDeckIcon";
-import {
-  submarineFacingFromRelativeHeading,
-  submarineProfileIconSvg,
+  submarineSideIconSvg,
 } from "@/lib/submarineDeckIcon";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
+import { safeColor } from "@/lib/svgSafe";
 
 export const AIS_VESSEL_MARKER_ROOT_CLASS = "ais-vessel-marker-root";
 
@@ -70,10 +65,10 @@ function ensureAisMarkerStyles() {
       filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 4px rgba(239,68,68,0.48));
     }
     .${AIS_VESSEL_MARKER_ROOT_CLASS}[data-ais-shadow="1"] .ais-vessel-icon {
-      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 3px rgba(239,68,68,0.45));
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 3px rgba(245,158,11,0.5));
     }
     .${AIS_VESSEL_MARKER_ROOT_CLASS}[data-ais-shadow="1"] button:hover .ais-vessel-icon {
-      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 5px rgba(239,68,68,0.55));
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 5px rgba(245,158,11,0.62));
     }
   `;
   document.head.appendChild(style);
@@ -81,7 +76,7 @@ function ensureAisMarkerStyles() {
 
 /**
  * COG 우선, 없으면 true heading.
- * 8방위 헐 표지(수상·잠수함·그림자함대)는 저속에서도 침로 유지.
+ * 침로 회전 표지(수상전투함 8방위·탑다운 잠수함·그림자함대)는 저속에서도 침로 유지.
  */
 export function aisVesselHeadingDeg(
   vessel: AisVessel,
@@ -94,13 +89,14 @@ export function aisVesselHeadingDeg(
   const allowStopped =
     options?.allowStationaryHeading ||
     isAisAspectHullMarker(vessel.militaryKind) ||
+    vessel.militaryKind === "submarine" ||
     Boolean(vessel.disguised);
   if (!allowStopped && sog != null && Number.isFinite(sog) && sog < 0.4) return null;
   return ((raw % 360) + 360) % 360;
 }
 
 function shipColor(vessel: AisVessel): string {
-  if (vessel.disguised) return "#c45c5c";
+  if (vessel.disguised) return DISGUISED_HULL_FILL;
   if (vessel.category === "military") {
     return AIS_SURFACE_COMBATANT_FILL;
   }
@@ -192,15 +188,18 @@ export function aisTrackerMark(vessel: {
     kind,
     color: TRACKER_COLOR[kind],
     px: TRACKER_PX[kind],
-    hollow: kind === "disguised",
+    hollow: false,
   };
 }
 
 /** 코가 위인 화살. kind마다 실루엣이 다르다. */
 export function aisTrackerArrowSvg(kind: AisTrackerKind, color: string, size: number): string {
+  // 위장선은 화살 대신 지구본과 같은 俯視 헐 — 어두운 헐 + 주황 경고 테두리.
+  // (예전 fill="none" + 짙은 테두리는 어두운 바다에서 거의 보이지 않았다)
+  if (kind === "disguised") return disguisedVesselIconSvg(size);
   const stroke = kind === "military" ? "rgba(255,255,255,0.88)" : "rgba(15,23,42,0.55)";
   const sw = kind === "military" ? 1.35 : 1.05;
-  const fill = kind === "disguised" ? "none" : color;
+  const fill = safeColor(color, TRACKER_COLOR.other);
   const body = trackerArrowPath(kind);
   return `
     <svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -230,8 +229,6 @@ function trackerArrowPath(kind: AisTrackerKind): string {
       return `<path ${common} d="M16 5 L22.5 29 L16 24.5 L9.5 29 Z"/>`;
     case "military":
       return `<path ${common} d="M16 1 L26 13.5 L16 10 L6 13.5 Z"/><path ${common} d="M16 13 L26 28.5 L16 23.2 L6 28.5 Z"/>`;
-    case "disguised":
-      return `<path ${common} d="M16 2 L26 29 L16 23 L6 29 Z"/>`;
     case "other":
       return `<path ${common} d="M16 4 L26 28 L6 28 Z"/>`;
     case "cargo":
@@ -247,15 +244,20 @@ export function aisShipIconSvg(
   stopped = false,
 ): string {
   if (military) {
-    return warshipProfileIconSvg(color, { width: size + 8, height: Math.round((size + 8) * 0.7) }, "e");
+    // 군함(함종 미상 포함) — B안 전술 화살표형 탑다운 표지
+    return surfaceCombatantTacticalIconSvg(
+      { width: size, height: size },
+      { accentColor: color },
+    );
   }
+  const fill = safeColor(color, TRACKER_COLOR.other);
   const w = size;
   const h = size;
   const stroke = 'stroke="rgba(15,23,42,0.6)" stroke-width="1.1" stroke-linejoin="round"';
   // 마린트래픽식: 움직이는 배는 코가 뾰족한 가늘고 긴 오각형(코=+Y 위), 정박·정지는 원.
   const shape = stopped
-    ? `<circle cx="16" cy="16" r="6.2" fill="${color}" ${stroke}/>`
-    : `<path d="M16 1.8 L23 13 L21.5 29.5 L10.5 29.5 L9 13 Z" fill="${color}" ${stroke}/>`;
+    ? `<circle cx="16" cy="16" r="6.2" fill="${fill}" ${stroke}/>`
+    : `<path d="M16 1.8 L23 13 L21.5 29.5 L10.5 29.5 L9 13 Z" fill="${fill}" ${stroke}/>`;
   return `
     <svg width="${w}" height="${h}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       ${shape}
@@ -269,37 +271,22 @@ export function createAisVesselBadge(
     onHover: (vessel: AisVessel | null) => void;
     onClick: (vessel: AisVessel) => void;
   },
-  options?: { lang?: "ko" | "en"; mapBearingDeg?: number },
+  options?: { lang?: "ko" | "en"; /** 예전 옆모습 E/W 판정용 — 남겨 둔 인자(이제 쓰지 않는다) */ mapBearingDeg?: number },
 ): HTMLElement {
   ensureAisMarkerStyles();
   const lang = options?.lang ?? "ko";
-  const mapBearing = options?.mapBearingDeg ?? 0;
   const military = vessel.category === "military";
   const disguised = Boolean(vessel.disguised);
-  /** 구축·호위 등 — 이지스 옆모습 */
+  /** 구축·호위 등 — B안 전술 화살표형 */
   const surface = !disguised && military && usesSurfaceCombatantDeckIcon(vessel.militaryKind);
   const submarine = !disguised && military && vessel.militaryKind === "submarine";
   const carrier = !disguised && military && vessel.militaryKind === "carrier";
-  /** 옆모습 E/W — 항모는 俯視+침로 회전 */
-  const aspectHull = disguised || surface || submarine;
-  const heading = aisVesselHeadingDeg(vessel, { allowStationaryHeading: aspectHull || carrier });
+  /** 수상전투함·항모·잠수함·위장선 모두 탑다운 + 침로 회전, 저속에서도 침로 유지 */
+  const heading = aisVesselHeadingDeg(vessel, {
+    allowStationaryHeading: surface || carrier || submarine || disguised,
+  });
   const color = shipColor(vessel);
   const size = military || disguised ? 28 : 22;
-
-  const relative = aspectHull
-    ? disguised
-      ? shadowFleetRelativeHeading(heading ?? 0, mapBearing)
-      : surfaceCombatantRelativeHeading(heading ?? 0, mapBearing)
-    : null;
-  const facing: "e" | "w" | null =
-    aspectHull && relative != null
-      ? disguised
-        ? shadowFleetFacingFromRelativeHeading(relative)
-        : submarine
-          ? submarineFacingFromRelativeHeading(relative)
-          : surfaceCombatantFacingFromRelativeHeading(relative)
-      : null;
-  const aspect = facing;
 
   const titleBits = [
     vessel.shipName || `MMSI ${vessel.mmsi}`,
@@ -325,7 +312,6 @@ export function createAisVesselBadge(
   if (submarine) outer.dataset.aisSubmarine = "1";
   if (carrier) outer.dataset.aisCarrier = "1";
   if (disguised) outer.dataset.aisShadow = "1";
-  if (aspect) outer.dataset.aisAspect = aspect;
   if (heading != null) outer.dataset.aisHeading = String(Math.round(heading));
 
   const inner = document.createElement("button");
@@ -334,8 +320,8 @@ export function createAisVesselBadge(
   inner.setAttribute("role", "img");
   const roleLabel = disguised
     ? lang === "en"
-      ? "Shadow-fleet cargo"
-      : "그림자 함대 화물선"
+      ? "Disguised vessel"
+      : "위장 선박"
     : submarine
       ? lang === "en"
         ? "Submarine"
@@ -370,16 +356,24 @@ export function createAisVesselBadge(
 
   const icon = document.createElement("span");
   icon.className = "ais-vessel-icon";
-  if (disguised && facing) {
-    icon.style.width = `${SHADOW_FLEET_MARKER_SIZE.width}px`;
-    icon.style.height = `${SHADOW_FLEET_MARKER_SIZE.height}px`;
-    icon.innerHTML = shadowFleetIconSvg(color, SHADOW_FLEET_MARKER_SIZE, facing);
-    if (heading == null) icon.style.opacity = "0.78";
-  } else if (submarine && facing) {
-    icon.style.width = `${SUBMARINE_PROFILE_SIZE.width}px`;
-    icon.style.height = `${SUBMARINE_PROFILE_SIZE.height}px`;
-    icon.innerHTML = submarineProfileIconSvg(color, SUBMARINE_PROFILE_SIZE, facing);
-    if (heading == null) icon.style.opacity = "0.72";
+  if (disguised) {
+    icon.style.width = `${DISGUISED_ICON_SIZE.width}px`;
+    icon.style.height = `${DISGUISED_ICON_SIZE.height}px`;
+    icon.innerHTML = disguisedVesselIconSvg(DISGUISED_ICON_SIZE.width);
+    // 침로 미상 — 상선과 같은 -20° 기울임 + 반투명
+    if (heading == null) {
+      icon.style.transform = "rotate(-20deg)";
+      icon.style.opacity = "0.78";
+    }
+  } else if (submarine) {
+    // 잠수함 — 날렵한 옆모습 v2(OPTION B). 회전은 htmlRotation(icon-rotate)이 맡는다.
+    icon.style.width = `${SUBMARINE_MARKER_SIZE.width}px`;
+    icon.style.height = `${SUBMARINE_MARKER_SIZE.height}px`;
+    icon.innerHTML = submarineSideIconSvg(SUBMARINE_MARKER_SIZE, SUBMARINE_MARKER_SIZE.width);
+    if (heading == null) {
+      icon.style.transform = "rotate(-20deg)";
+      icon.style.opacity = "0.72";
+    }
   } else if (carrier) {
     icon.style.width = `${CARRIER_MARKER_ICON_SIZE.width}px`;
     icon.style.height = `${CARRIER_MARKER_ICON_SIZE.height}px`;
@@ -388,11 +382,17 @@ export function createAisVesselBadge(
       color || AIS_WARSHIP_FILL,
     );
     if (heading == null) icon.style.opacity = "0.72";
-  } else if (surface && facing) {
-    icon.style.width = `${SURFACE_COMBATANT_PROFILE_SIZE.width}px`;
-    icon.style.height = `${SURFACE_COMBATANT_PROFILE_SIZE.height}px`;
-    icon.innerHTML = warshipProfileIconSvg(color, SURFACE_COMBATANT_PROFILE_SIZE, facing);
-    if (heading == null) icon.style.opacity = "0.72";
+  } else if (surface) {
+    icon.style.width = `${SURFACE_COMBATANT_TACTICAL_SIZE.width}px`;
+    icon.style.height = `${SURFACE_COMBATANT_TACTICAL_SIZE.height}px`;
+    icon.innerHTML = surfaceCombatantTacticalIconSvg(SURFACE_COMBATANT_TACTICAL_SIZE, {
+      headingLine: heading != null,
+      accentColor: color,
+    });
+    if (heading == null) {
+      icon.style.transform = "rotate(-20deg)";
+      icon.style.opacity = "0.72";
+    }
   } else {
     icon.style.width = `${size}px`;
     icon.style.height = `${size}px`;

@@ -57,12 +57,14 @@ const PREFS_BY_LAYER: Record<string, string> = {
   "air-traffic": "showAirTraffic",
   ais: "showAis",
   "disguised-vessels": "showDisguisedVessels",
+  "gfw-dark-fleet": "showDisguisedVessels",
   tunnels: "showSubmarineTunnels",
   "firms-fires": "showFirmsFires",
   "tzeva-adom": "showTzevaAdom",
   "ukmto-incidents": "showUkmtoIncidents",
   "escalation-signals": "showEscalationSignals",
   "navarea-warnings": "showNavareaWarnings",
+  "military-warning-zones": "showMilitaryWarningZones",
   "military-exercises": "showMilitaryExercises",
   "newfeeds-iran": "showNewfeedsAttacks",
   neptun: "showNeptun",
@@ -102,7 +104,6 @@ const PREFS_BY_LAYER: Record<string, string> = {
   "korea-missile-incidents": "showKoreaMissileIncidents",
   "ukraine-strikes-russia": "showRussiaStrikes",
   "china-theater-incidents": "showChinaTheaterIncidents",
-  "hapi-conflict-casualties": "showHapiCasualties",
   "nuclear-warheads": "showNuclearWarheads",
   "mediazona-casualties": "showMediazonaCasualties",
   "living-conflict-taiwan": "showLivingConflictTaiwan",
@@ -132,6 +133,14 @@ const OVERRIDES: Record<string, Override> = {
     caveatKo: "위장·다크플리트 시드 매칭 — 확정 판결이 아닙니다.",
     caveatEn: "Shadow-fleet seed match — not a legal determination.",
   },
+  "gfw-dark-fleet": {
+    evidenceTier: "model",
+    freshnessClass: "daily",
+    caveatKo:
+      "Global Fishing Watch 알고리즘이 AIS 궤적으로 추정한 이벤트입니다. AIS 꺼짐 의심(GAP)·해상 접촉은 의도적 차단·환적의 확정이 아닙니다.",
+    caveatEn:
+      "Algorithmic estimates from AIS tracks by Global Fishing Watch. AIS disabling (GAP) and encounters are not confirmed intentional disabling or transshipment.",
+  },
   "air-traffic": {
     evidenceTier: "observed",
     freshnessClass: "live",
@@ -141,8 +150,8 @@ const OVERRIDES: Record<string, Override> = {
   "adsb-emergency": {
     evidenceTier: "observed",
     freshnessClass: "live",
-    caveatKo: "비상 스쿼크는 기계 신호입니다. 원인 해석은 별개.",
-    caveatEn: "Emergency squawk is a machine signal — cause is separate.",
+    caveatKo: "항공기가 보낸 비상 신호(코드)만 받습니다. 사유는 코드에 없습니다.",
+    caveatEn: "Only the code the aircraft sent. It does not carry the reason.",
   },
   "gps-interference": {
     evidenceTier: "observed",
@@ -231,17 +240,11 @@ const OVERRIDES: Record<string, Override> = {
     caveatKo: "VIINA 기반 전선 표현(Produced Work). 원본 export 없음.",
     caveatEn: "VIINA-derived front rendering (Produced Work) — no raw export.",
   },
-  "hapi-conflict-casualties": {
-    evidenceTier: "reported",
-    freshnessClass: "daily",
-    caveatKo: "제품에서 제거됨 (ACLED/HAPI).",
-    caveatEn: "Removed from product (ACLED/HAPI).",
-  },
   "mediazona-casualties": {
     evidenceTier: "reported",
     freshnessClass: "daily",
-    caveatKo: "Mediazona 명의 전사(하한)+CSIS 부상 추정. HAPI 전선 사망과 정의가 다릅니다.",
-    caveatEn: "Mediazona named KIA (lower bound) + CSIS WIA est. — not HAPI front fatalities.",
+    caveatKo: "Mediazona 명의 전사(하한)+CSIS 부상 추정. 명의 확인분 기준이라 실제보다 적을 수 있습니다.",
+    caveatEn: "Mediazona named KIA (lower bound) + CSIS WIA est.",
   },
   "ucdp-events": {
     evidenceTier: "reported",

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReconTleSatellite } from "@/lib/reconSatelliteTypes";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   applyReconOrbitLift,
   cullReconSatellites,
@@ -14,6 +15,8 @@ const TICK_MS_MAP = 45_000;
 /** 전역 궤도 연출 — 지상 궤적보다 움직임이 눈에 띄게 */
 const TICK_MS_ORBIT = 8_000;
 const MAX_VISIBLE = 140;
+/** 궤도 레이어가 꺼져 있을 때 돌려주는 같은 배열 — 매 렌더 새 []를 만들면 부모·자식이 필요 없이 다시 그려진다 */
+const EMPTY_SATELLITES: ReconSatelliteMarker[] = [];
 
 type Status = "idle" | "loading" | "ok" | "error";
 
@@ -81,12 +84,12 @@ export function useReconSatelliteLayer(opts: {
 
   useEffect(() => {
     if (!enabled || tle.length === 0) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), tickMs);
-    return () => window.clearInterval(id);
+    // 궤도 레이어가 켜져 있고 탭이 보일 때만 시간을 흘린다 — 배경 탭에서는 멈추고 돌아오면 바로 맞춘다
+    return visibleInterval(() => setTick((n) => n + 1), tickMs);
   }, [enabled, tickMs, tle.length]);
 
   const satellites = useMemo(() => {
-    if (!enabled || tle.length === 0) return [] as ReconSatelliteMarker[];
+    if (!enabled || tle.length === 0) return EMPTY_SATELLITES;
     void tick;
     const now = new Date();
     const all = propagateReconSatellites(tle, now);

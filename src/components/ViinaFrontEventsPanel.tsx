@@ -3,6 +3,7 @@
 import type { ViinaFrontEvent } from "@/lib/viinaFrontEvents";
 import { viinaEventDetail, viinaEventKindLabel } from "@/lib/viinaFrontEvents";
 import { formatViinaControlDate } from "@/lib/viinaFrontEvents";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type ViinaFrontEventsPanelProps = {
   events: ViinaFrontEvent[];
@@ -55,7 +56,7 @@ export function ViinaFrontEventsPanel({
                     onClick={() => onFlyTo(event)}
                     className="absolute right-3 top-3 z-10 rounded-lg border border-sky-400/25 bg-sky-950/40 px-2 py-1 text-micro font-medium text-sky-100 hover:border-sky-300/50"
                   >
-                    🎯 지도
+                    <span className="inline-flex items-center gap-1"><LineIcon name="pin" size={12} />지도</span>
                   </button>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-2 pr-16">

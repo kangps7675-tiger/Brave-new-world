@@ -31,6 +31,14 @@ const MAX_PINS_BY_TIER: Record<GlobeLodTier, Record<PinTier, number>> = {
   village: { alliance: 80, protest: 0 },
 };
 
+/**
+ * 일반 모드에서 한 번에 그릴 GDELT 위치 태그·핀의 총 상한.
+ * 티어별 상한을 그대로 더하면 village에서 태그가 200개를 넘어 HTML 마커(/BN) 부담이 커진다.
+ * Ultra-Lite(태그 50·핀 50 상한)보다는 넉넉하게 둬 두 모드의 체감 차이를 줄인다.
+ */
+export const GDELT_TAG_DISPLAY_CAP = 100;
+export const GDELT_PIN_DISPLAY_CAP = 64;
+
 const TAG_LABELS: Partial<Record<EventTier, { ko: string; en: string }>> = {
   war: { ko: "전투·충돌", en: "Combat / clash" },
   diplomatic: { ko: "외교 긴장", en: "Diplomatic tension" },

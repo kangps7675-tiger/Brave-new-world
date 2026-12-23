@@ -231,7 +231,7 @@ function toAlert(
     id: `embed-${channel.username}-${postId}`,
     channelUsername: channel.username,
     channelTitle: channel.label,
-    region: channel.theater === "ukraine" ? "ukraine" : "middle-east",
+    region: channel.theater === "ukraine" ? "ukraine" : channel.theater === "markets" ? "global" : "middle-east",
     text: post.text.slice(0, 4096),
     receivedAt: post.date,
     messageUrl: `https://t.me/${channel.username}/${postId}`,
@@ -240,7 +240,7 @@ function toAlert(
 }
 
 export async function syncTelegramEmbedAlerts(options?: {
-  theaters?: Array<"middle-east" | "ukraine">;
+  theaters?: Array<"middle-east" | "ukraine" | "markets">;
   channelLimit?: number;
 }): Promise<{ alerts: TelegramAlert[]; channelCount: number }> {
   const state = loadState();

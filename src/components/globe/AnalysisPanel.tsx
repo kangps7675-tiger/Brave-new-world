@@ -3,6 +3,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { DisputeArea, DisputeOverview, StaticPoint } from "@/data/geoTypes";
 import { US_CARRIER_STATUS_COLORS, US_CARRIER_STATUS_LABELS } from "@/data/usCarriers";
+import type { UsCarrier } from "@/data/usCarriers";
+import { openCarrierDossier } from "@/lib/carrierDossierStore";
+import {
+  US_CARRIER_DECK_CLASS_LABELS,
+  US_CARRIER_FULL_LOAD,
+  usCarrierDeckClass,
+} from "@/data/usCarrierDeckSilhouette";
+import {
+  FOREIGN_CARRIER_CLASS_KIND_LABELS,
+  FOREIGN_CARRIER_LOCATION_BADGE,
+  FOREIGN_CARRIER_PALETTES,
+} from "@/data/foreignCarrierMeta";
 import { isFreshEvent, TIER_LABELS } from "@/data/eventTiers";
 import { useLocale } from "@/contexts/LocaleContext";
 import { getDisputeHatchStyle, isCombatHazard } from "@/lib/disputeHatch";
@@ -27,6 +39,7 @@ import {
 } from "@/lib/reconSatellites";
 import { reconCountryAccent } from "@/lib/reconSatellitePropagate";
 import { LogisticsStressCard } from "@/components/LogisticsStressCard";
+import { AisShadowCrossObservationCard } from "@/components/globe/AisShadowCrossObservationCard";
 import { CountryEconomicRiskCard } from "@/components/CountryEconomicRiskCard";
 import { stressForChokepoint, type ChokepointAisObservation } from "@/lib/chokepointStressForUi";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -34,6 +47,10 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import { coordsFromAnalysisSelection } from "@/lib/selectionNewsCoords";
 import { newsAboutVessel, usableVesselKey, type NewsRef } from "@/lib/news/vesselNews";
 import { fetchShipPhotos, type ShipPhoto } from "@/lib/shipPhoto";
+import {
+  carrierEvidenceDisplay,
+  type CarrierEvidenceDisplay,
+} from "@/lib/maritime/navalEvidenceValidator";
 
 function chokepointTitle(point: StaticPoint, lang: LabelLanguage): string {
   if (lang === "en") {
@@ -63,9 +80,53 @@ function formatCategories(categories: DisputeArea["categories"], lang: "ko" | "e
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="break-words text-slate-200">{value}</dd>
+      <dt className="text-xs text-cv-text3">{label}</dt>
+      <dd className="break-words text-cv-text2">{value}</dd>
     </div>
+  );
+}
+
+/** 항모 위치 근거 — 출처 등급 배지 + 30일 초과 노후 경고 + 미검증 사유 */
+function CarrierEvidenceLine({ evidence }: { evidence: CarrierEvidenceDisplay }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-carrier-evidence>
+      <span
+        data-carrier-evidence-tier
+        className="inline-flex rounded-[2px] border border-cv-line px-2 py-0.5 font-mono text-micro font-semibold uppercase tracking-wider text-cv-text2"
+      >
+        {evidence.tierLabel}
+      </span>
+      {evidence.staleLabel ? (
+        <span data-carrier-evidence-stale className="text-micro font-semibold text-cv-warn">
+          {evidence.staleLabel}
+        </span>
+      ) : null}
+      {evidence.missingLabel ? (
+        <span data-carrier-evidence-missing className="text-micro text-cv-text3">
+          {evidence.missingLabel}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** 함선 패널의 [심층 OSINT 보고서 ↗] CTA — 눌리면 양피지 카니우 보고서 창이 열린다 */
+function CarrierDossierCta({ carrier, lang }: { carrier: UsCarrier; lang: "ko" | "en" }) {
+  const en = lang === "en";
+  return (
+    <button
+      type="button"
+      onClick={() => openCarrierDossier(carrier)}
+      data-carrier-osint-cta="analysis-panel"
+      className="w-full rounded-[2px] border border-cv-warn/60 bg-cv-warn/10 px-3 py-2 text-left font-mono text-caption font-semibold text-cv-text transition hover:border-cv-warn hover:bg-cv-warn/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
+    >
+      {en ? "In-depth OSINT dossier ↗" : "심층 OSINT 보고서 ↗"}
+      <span className="mt-0.5 block text-micro font-normal leading-snug text-cv-text2">
+        {en
+          ? "Specs · published formation · timeline · crisis history · related items — public sources only"
+          : "제원 · 기준 편제 · 타임라인 · 위기 이력 · 연관 항목 — 공개 출처만"}
+      </span>
+    </button>
   );
 }
 
@@ -87,9 +148,9 @@ function PanelHeader({
     <header className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.32em] text-sky-300/80">{eyebrow}</p>
-          <h2 className="mt-2 text-2xl font-semibold text-slate-50">{title}</h2>
-          <span className="mt-3 inline-flex rounded-full border border-sky-300/30 bg-sky-300/10 px-3 py-1 text-xs text-sky-100">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{eyebrow}</p>
+          <h2 className="mt-2 text-2xl font-semibold text-cv-text">{title}</h2>
+          <span className="mt-3 inline-flex rounded-[2px] border border-cv-line/70 bg-cv-layer px-3 py-1 font-mono text-micro uppercase tracking-wider text-cv-text2">
             {badge}
           </span>
         </div>
@@ -98,7 +159,7 @@ function PanelHeader({
             type="button"
             onClick={onClose}
             aria-label={t("ariaCloseInfoPanel")}
-            className="rounded-lg border border-slate-700 px-2 py-1 text-xs text-slate-400 transition hover:border-slate-500 hover:text-slate-100"
+            className="rounded-[2px] border border-cv-line/70 px-2 py-1 font-mono text-micro text-cv-text2 transition hover:border-cv-focus hover:bg-cv-focus/15 hover:text-cv-text focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
           >
             ✕
           </button>
@@ -120,7 +181,7 @@ function RelatedNewsButton({
     <button
       type="button"
       onClick={onClick}
-      className="w-full rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-left text-sm text-amber-50 transition hover:border-amber-300/55 hover:bg-amber-500/20"
+      className="w-full rounded-[2px] border border-cv-warn/50 bg-cv-warn/10 px-3 py-2 text-left font-mono text-caption text-cv-warn transition hover:border-cv-warn hover:bg-cv-warn/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
     >
       {lang === "en" ? "Related news →" : "관련 뉴스 보기 →"}
     </button>
@@ -263,14 +324,15 @@ export function AnalysisPanel({
           footer={newsFooter}
         />
         <LogisticsStressCard title={title} stress={stress} lang={labelLang} />
+        <AisShadowCrossObservationCard chokeId={point.id} lang={labelLang} />
         {(typeof riskNote === "string" && riskNote) ||
         (typeof throughput === "string" && throughput) ||
         (typeof relatedTickers === "string" && relatedTickers) ? (
-          <section className="rounded-xl border border-slate-800 bg-black/25 p-4">
-            <p className="text-xs uppercase tracking-[0.24em] text-slate-500">
+          <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
               {labelLang === "en" ? "Atlas note" : "아틀라스 메모"}
             </p>
-            <dl className="mt-3 space-y-3 text-sm leading-6 text-slate-300">
+            <dl className="mt-3 space-y-3 text-sm leading-6 text-cv-text2">
               {typeof riskNote === "string" && riskNote ? (
                 <MetaRow
                   label={labelLang === "en" ? "Risk" : "리스크"}
@@ -321,8 +383,8 @@ export function AnalysisPanel({
     return (
       <div className="flex flex-col gap-4">
         <PanelHeader eyebrow={eyebrow} title={title} badge={eyebrow} onClose={onClose} footer={newsFooter} />
-        <section className="rounded-xl border border-slate-800 bg-black/25 p-4">
-          <dl className="space-y-3 text-sm leading-6 text-slate-300">
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <dl className="space-y-3 text-sm leading-6 text-cv-text2">
             <MetaRow
               label={labelLang === "en" ? "Coordinates" : "좌표"}
               value={`${point.lat.toFixed(3)}, ${point.lng.toFixed(3)}`}
@@ -362,8 +424,8 @@ export function AnalysisPanel({
           <Metric label="Lat" value={country.center.lat.toString()} />
           <Metric label="Lng" value={country.center.lng.toString()} />
         </section>
-        <section className="rounded-xl border border-slate-800 bg-black/25 p-4 text-sm leading-6 text-slate-300">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{t("analysisOriginalName")}</p>
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4 text-sm leading-6 text-cv-text2">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisOriginalName")}</p>
           <p className="mt-3">{country.nameLong}</p>
         </section>
         <div className="mt-auto">
@@ -375,8 +437,83 @@ export function AnalysisPanel({
 
   if (selection.kind === "us-carrier") {
     const carrier = selection.item;
+    if (carrier.foreign) {
+      const foreign = carrier.foreign;
+      const en = lang === "en";
+      const palette = FOREIGN_CARRIER_PALETTES[foreign.country];
+      const classKind = FOREIGN_CARRIER_CLASS_KIND_LABELS[foreign.classKind];
+      const evidence = carrierEvidenceDisplay(carrier, en ? "en" : "ko");
+      return (
+        <div className="flex flex-col gap-4">
+          <PanelHeader
+            eyebrow={en ? palette.operatorEn : palette.operatorKo}
+            title={en ? foreign.nameEn : foreign.nameKo}
+            badge={`${carrier.hull} · ${en ? classKind.en : classKind.ko}`}
+            onClose={onClose}
+            footer={newsFooter}
+          />
+          <CarrierDossierCta carrier={carrier} lang={en ? "en" : "ko"} />
+          <CarrierEvidenceLine evidence={evidence} />
+          <section
+            className="rounded-[3px] border p-4"
+            style={{
+              borderColor: `${palette.stroke}66`,
+              backgroundColor: `${palette.stroke}14`,
+            }}
+          >
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+              {en ? "Status" : "상태"}
+            </p>
+            <p className="mt-2 text-sm font-medium text-cv-text">
+              {en ? foreign.statusLabelEn : foreign.statusLabelKo}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-cv-text2">
+              {en ? foreign.locationEn : carrier.location}
+            </p>
+            <p className="mt-1 font-mono text-micro text-cv-text3">
+              {en ? FOREIGN_CARRIER_LOCATION_BADGE.en : FOREIGN_CARRIER_LOCATION_BADGE.ko}
+            </p>
+          </section>
+          <section className="grid grid-cols-2 gap-3">
+            <Metric
+              label={en ? "Class" : "함급"}
+              value={en ? foreign.classNameEn : foreign.className}
+            />
+            <Metric
+              label={en ? "Full load" : "만재배수량"}
+              value={en ? foreign.displacementEn : foreign.displacementKo}
+            />
+            <Metric label={en ? "As of" : "기준 시각"} value={foreign.asOf} />
+            <Metric label="Lat" value={carrier.lat.toFixed(2)} />
+            <Metric label="Lng" value={carrier.lng.toFixed(2)} />
+          </section>
+          <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4 text-sm leading-6 text-cv-text2">
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+              {en ? "Notes" : "메모"}
+            </p>
+            <p className="mt-3">{carrier.notes}</p>
+            <p className="mt-3 text-caption leading-5">
+              <span className="text-cv-text3">{en ? "Source: " : "출처: "}</span>
+              <a
+                href={foreign.evidenceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all underline-offset-2 hover:underline"
+              >
+                {foreign.evidenceUrl}
+              </a>
+            </p>
+          </section>
+        </div>
+      );
+    }
     const statusColor = US_CARRIER_STATUS_COLORS[carrier.status];
     const operational = carrier.status === "deployed";
+    const en = lang === "en";
+    const deckClass = usCarrierDeckClass(carrier);
+    const classLabel = US_CARRIER_DECK_CLASS_LABELS[deckClass][en ? "en" : "ko"];
+    const fullLoad = US_CARRIER_FULL_LOAD[deckClass][en ? "en" : "ko"];
+    const evidence = carrierEvidenceDisplay(carrier, en ? "en" : "ko");
     return (
       <div className="flex flex-col gap-4">
         <PanelHeader
@@ -386,33 +523,37 @@ export function AnalysisPanel({
           onClose={onClose}
           footer={newsFooter}
         />
+        <CarrierDossierCta carrier={carrier} lang={lang === "en" ? "en" : "ko"} />
+        <CarrierEvidenceLine evidence={evidence} />
         <section
-          className="rounded-xl border p-4"
+          className="rounded-[3px] border p-4"
           style={{
             borderColor: `${statusColor}66`,
             backgroundColor: `${statusColor}14`,
           }}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs uppercase tracking-[0.24em] text-slate-300/80">{t("analysisStatus")}</p>
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisStatus")}</p>
             {operational ? (
-              <span className="rounded-full border border-red-400/40 bg-red-500/20 px-2 py-0.5 text-micro font-semibold text-red-100">
+              <span className="rounded-[2px] border border-cv-danger/50 bg-cv-danger/10 px-2 py-0.5 font-mono text-micro font-semibold uppercase tracking-wider text-cv-danger">
                 작전중
               </span>
             ) : null}
           </div>
-          <p className="mt-2 text-sm font-medium text-slate-100">
+          <p className="mt-2 text-sm font-medium text-cv-text">
             {US_CARRIER_STATUS_LABELS[carrier.status]}
           </p>
-          <p className="mt-2 text-sm leading-6 text-slate-300">{carrier.location}</p>
+          <p className="mt-2 text-sm leading-6 text-cv-text2">{carrier.location}</p>
         </section>
         <section className="grid grid-cols-2 gap-3">
+          <Metric label={en ? "Class" : "함급"} value={classLabel} />
+          <Metric label={en ? "Full load" : "만재배수량"} value={fullLoad} />
           <Metric label="Air Wing" value={carrier.airwing} />
           <Metric label="Lat" value={carrier.lat.toFixed(2)} />
           <Metric label="Lng" value={carrier.lng.toFixed(2)} />
         </section>
-        <section className="rounded-xl border border-slate-800 bg-black/25 p-4 text-sm leading-6 text-slate-300">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Notes</p>
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4 text-sm leading-6 text-cv-text2">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">Notes</p>
           <p className="mt-3">{carrier.notes}</p>
         </section>
       </div>
@@ -436,14 +577,14 @@ export function AnalysisPanel({
           footer={newsFooter}
         />
         <section
-          className="rounded-xl border p-4"
+          className="rounded-[3px] border p-4"
           style={{ borderColor: `${accent}55`, backgroundColor: `${accent}12` }}
         >
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-300/80">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
             {langKey === "en" ? "Family (inferred)" : "계열(추정)"}
           </p>
-          <p className="mt-2 text-sm leading-6 text-slate-100">{family}</p>
-          <p className="mt-3 text-sm leading-6 text-slate-300">
+          <p className="mt-2 text-sm leading-6 text-cv-text">{family}</p>
+          <p className="mt-3 text-sm leading-6 text-cv-text2">
             {langKey === "en"
               ? "Passing overhead → theoretical horizon footprint (not an imaging tasking)."
               : "이 상공을 지남 → 이론상 가시권(촬영 임무가 아님)."}
@@ -455,10 +596,10 @@ export function AnalysisPanel({
           <Metric label="Lat" value={sat.lat.toFixed(2)} />
           <Metric label="Lng" value={sat.lng.toFixed(2)} />
         </section>
-        <section className="rounded-xl border border-amber-500/25 bg-amber-950/20 p-4 text-caption leading-5 text-amber-50/90">
+        <section className="rounded-[3px] border border-cv-warn/50 bg-cv-warn/10 p-4 text-caption leading-5 text-cv-text2">
           {reconDisclaimer(langKey)}
         </section>
-        <p className="text-micro leading-4 text-slate-500">
+        <p className="text-micro leading-4 text-cv-text3">
           Orbital elements: CelesTrak (T.S. Kelso) · SGP4 in-browser
         </p>
       </div>
@@ -476,9 +617,9 @@ export function AnalysisPanel({
           onClose={onClose}
           footer={newsFooter}
         />
-        <section className="rounded-xl border border-red-900/50 bg-red-950/20 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-red-200/70">{t("analysisSituation")}</p>
-          <p className="mt-3 text-sm leading-6 text-slate-300">
+        <section className="rounded-[3px] border border-cv-danger/50 bg-cv-danger/10 p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisSituation")}</p>
+          <p className="mt-3 text-sm leading-6 text-cv-text2">
             VIINA 거주지 단위 영토 통제 데이터입니다. 화면 렌더링 전용이며 원본 데이터는 공개 API로
             제공되지 않습니다 (ODbL Produced Work).
           </p>
@@ -505,24 +646,24 @@ export function AnalysisPanel({
           footer={newsFooter}
         />
         {disputeOverview?.overviewKo && (
-          <section className="rounded-xl border border-amber-900/35 bg-amber-950/15 p-4">
-            <p className="text-xs uppercase tracking-[0.24em] text-amber-200/70">{t("analysisRegionOverview")}</p>
-            <p className="mt-3 text-sm leading-6 text-slate-200">{disputeOverview.overviewKo}</p>
+          <section className="rounded-[3px] border border-cv-warn/40 bg-cv-warn/10 p-4">
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisRegionOverview")}</p>
+            <p className="mt-3 text-sm leading-6 text-cv-text2">{disputeOverview.overviewKo}</p>
             {disputeOverview.parties.length > 0 && (
-              <p className="mt-3 text-xs text-slate-400">
+              <p className="mt-3 text-xs text-cv-text3">
                 관련 당사자: {disputeOverview.parties.join(" · ")}
               </p>
             )}
             {disputeOverview.updatedAt && (
-              <p className="mt-1 text-micro text-slate-500">갱신 {disputeOverview.updatedAt}</p>
+              <p className="mt-1 text-micro text-cv-text3">갱신 {disputeOverview.updatedAt}</p>
             )}
           </section>
         )}
-        <section className="rounded-xl border border-slate-800 bg-black/25 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
             {disputeOverview ? "원본 메모" : "설명"}
           </p>
-          <p className="mt-3 text-sm leading-6 text-slate-300">
+          <p className="mt-3 text-sm leading-6 text-cv-text2">
             {area.note || "Natural Earth 원본에 별도 메모가 없습니다."}
           </p>
         </section>
@@ -535,8 +676,8 @@ export function AnalysisPanel({
           <Metric label="GDELT 매칭" value={`${area.matchedEventCount}건`} />
           <Metric label="관리 주체" value={area.admin || "N/A"} />
         </section>
-        <p className="mt-auto text-xs leading-5 text-slate-500">
-          빗금 박스에 마우스를 올리면 요약을, 클릭하면 이 패널을 볼 수 있습니다. 색·패턴 의미는 지도 하단 범례를 참고하세요.
+        <p className="mt-auto text-xs leading-5 text-cv-text3">
+          빗금 상자에 마우스를 올리면 요약이 뜨고, 누르면 이 패널이 열립니다. 색과 무늬의 뜻은 지도 아래 범례에 있습니다.
         </p>
       </div>
     );
@@ -553,9 +694,9 @@ export function AnalysisPanel({
           onClose={onClose}
           footer={newsFooter}
         />
-        <section className="rounded-xl border border-red-900/35 bg-red-950/15 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-red-200/70">{t("analysisAiWarZone")}</p>
-          <p className="mt-3 text-sm leading-6 text-slate-200">
+        <section className="rounded-[3px] border border-cv-danger/40 bg-cv-danger/10 p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisAiWarZone")}</p>
+          <p className="mt-3 text-sm leading-6 text-cv-text2">
             {zone.aiSummary ||
               "외부 AI API 없음 · 분쟁 구역 + GDELT 전투 뉴스 밀도 휴리스틱 데모입니다."}
           </p>
@@ -621,14 +762,14 @@ export function AnalysisPanel({
         </section>
         <VesselPhotoBlock name={vessel.shipName} lang={lang} />
         <VesselNewsBlock names={[vessel.shipName]} pool={newsPool} lang={lang} />
-        <section className="rounded-xl border border-slate-800 bg-black/25 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{t("analysisLivePosition")}</p>
-          <dl className="mt-3 space-y-3 text-sm leading-6 text-slate-300">
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisLivePosition")}</p>
+          <dl className="mt-3 space-y-3 text-sm leading-6 text-cv-text2">
             <MetaRow label="좌표" value={`${vessel.lat}, ${vessel.lng}`} />
             <MetaRow label="수신 시각" value={vessel.timestamp || "N/A"} />
           </dl>
         </section>
-        <p className="mt-auto text-xs leading-5 text-slate-500">
+        <p className="mt-auto text-xs leading-5 text-cv-text3">
           출처: MarineTraffic · AIS. 지정학 창은 군용, 지경학 창은 민간(화물·탱커·여객)을 표시합니다.
         </p>
       </div>
@@ -670,9 +811,15 @@ export function AnalysisPanel({
           eyebrow={
             isCivil
               ? fromOpenSky
-                ? "OpenSky Civilian"
-                : "ADS-B Civilian"
-              : "ADS-B Military"
+                ? lang === "en"
+                  ? "Aircraft tracking (OpenSky) · Civilian"
+                  : "항공기 실시간 항적(OpenSky) · 민항기"
+                : lang === "en"
+                  ? "Aircraft tracking (ADS-B) · Civilian"
+                  : "항공기 실시간 항적(ADS-B) · 민항기"
+              : lang === "en"
+                ? "Aircraft tracking (ADS-B) · Military"
+                : "항공기 실시간 항적(ADS-B) · 군용"
           }
           title={ac.callsign || ac.hex.toUpperCase()}
           badge={milAircraftRoleLabel(kind, "ko")}
@@ -684,7 +831,7 @@ export function AnalysisPanel({
             href={aircraftEnrichment.photoLink || undefined}
             target="_blank"
             rel="noreferrer"
-            className="block overflow-hidden rounded-xl border border-slate-800 bg-black/25"
+            className="block overflow-hidden rounded-[3px] border border-cv-line/70 bg-cv-bg"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -693,16 +840,16 @@ export function AnalysisPanel({
               className="h-40 w-full object-cover"
               loading="lazy"
             />
-            <p className="px-3 py-1.5 text-micro text-slate-500">
+            <p className="px-3 py-1.5 text-micro text-cv-text3">
               {lang === "en" ? "Photo · planespotters.net" : "사진 출처 · planespotters.net"}
             </p>
           </a>
         ) : null}
         <section
-          className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-sm text-slate-200 ${
+          className={`flex items-center gap-3 rounded-[3px] border px-3 py-2 text-sm text-cv-text2 ${
             isCivil
-              ? "border-sky-500/30 bg-sky-950/20"
-              : "border-red-500/30 bg-red-950/20"
+              ? "border-cv-info/50 bg-cv-info/10"
+              : "border-cv-danger/50 bg-cv-danger/10"
           }`}
         >
           <span
@@ -711,28 +858,29 @@ export function AnalysisPanel({
             dangerouslySetInnerHTML={{
               __html: milAircraftIconSvg(kind.role, { width: 36, height: 36 }, {
                 palette: isCivil ? "civil" : "military",
+                cssSize: 36,
               }),
             }}
           />
           <span>
             {milAircraftRoleLabel(kind, "ko")}
             {ac.type ? ` · ${ac.type}` : ""}
-            <span className="mt-0.5 block text-micro text-slate-500">
+            <span className="mt-0.5 block text-micro text-cv-text3">
               {isCivil
                 ? fromOpenSky
-                  ? "민간 운항 · OpenSky Network state vector"
+                  ? "민간 운항 · 항공기 실시간 항적(OpenSky / ADS-B)"
                   : "민간 운항 · 군용(dbFlags&1) 제외 · 출처 ADS-B"
                 : "탑다운 실루엣 · 출처 ADS-B"}
             </span>
           </span>
         </section>
         {ac.emergency ? (
-          <section className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-100">
+          <section className="rounded-[3px] border border-cv-danger/50 bg-cv-danger/10 p-3 text-sm text-cv-text2">
             Emergency: {ac.emergency}
           </section>
         ) : null}
         {ac.acasAdvisory ? (
-          <section className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+          <section className="rounded-[3px] border border-cv-warn/50 bg-cv-warn/10 p-3 text-sm text-cv-text2">
             ACAS RA: {ac.acasAdvisory}
           </section>
         ) : null}
@@ -741,7 +889,7 @@ export function AnalysisPanel({
           <Metric label="등록" value={ac.registration || "N/A"} />
           <Metric label={lang === "en" ? "Flag" : "국적"} value={nationalityValue} />
           <Metric
-            label={lang === "en" ? "Origin country" : "등록국(OpenSky)"}
+            label={lang === "en" ? "Origin country" : "등록국(항공기 실시간 항적)"}
             value={openSkyCountry || "N/A"}
           />
           <Metric label={lang === "en" ? "Route" : "출발→도착"} value={routeValue} />
@@ -782,9 +930,9 @@ export function AnalysisPanel({
         {!isCivil ? (
           <VesselNewsBlock names={[ac.callsign, ac.registration]} pool={newsPool} lang={lang} />
         ) : null}
-        <section className="rounded-xl border border-slate-800 bg-black/25 p-4">
-          <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{t("analysisDetail")}</p>
-          <dl className="mt-3 space-y-3 text-sm leading-6 text-slate-300">
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisDetail")}</p>
+          <dl className="mt-3 space-y-3 text-sm leading-6 text-cv-text2">
             <MetaRow label="좌표" value={`${ac.lat.toFixed(4)}, ${ac.lng.toFixed(4)}`} />
             <MetaRow
               label="dbFlags"
@@ -840,9 +988,9 @@ export function AnalysisPanel({
         <Metric label="Country" value={event.country || "N/A"} />
         <Metric label="Goldstein" value={event.goldsteinScale?.toString() || "N/A"} />
       </section>
-      <section className="rounded-xl border border-slate-800 bg-black/25 p-4">
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{t("analysisEventMeta")}</p>
-        <dl className="mt-3 space-y-3 text-sm leading-6 text-slate-300">
+      <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+        <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisEventMeta")}</p>
+        <dl className="mt-3 space-y-3 text-sm leading-6 text-cv-text2">
           <MetaRow label="좌표" value={`${event.lat}, ${event.lng}`} />
           <MetaRow label="카테고리" value={event.category} />
           {(event.actor1Country || event.actor2Country) && (
@@ -855,22 +1003,22 @@ export function AnalysisPanel({
           <MetaRow label="출처 호스트" value={hostFromUrl(event.sourceUrl)} />
         </dl>
       </section>
-      <section className="rounded-xl border border-slate-800 bg-black/25 p-4">
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">{t("analysisSourceLink")}</p>
+      <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+        <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">{t("analysisSourceLink")}</p>
         {event.sourceUrl ? (
           <a
             href={event.sourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 block break-all rounded-lg border border-slate-800 bg-slate-950/40 p-3 text-sm leading-6 text-emerald-200 transition hover:border-emerald-300/50"
+            className="mt-3 block break-all rounded-[2px] border border-cv-line/70 bg-cv-bg p-3 text-sm leading-6 text-cv-ok transition hover:border-cv-ok"
           >
             {event.sourceUrl}
           </a>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">{t("analysisNoSourceUrl")}</p>
+          <p className="mt-3 text-sm text-cv-text3">{t("analysisNoSourceUrl")}</p>
         )}
       </section>
-      <p className="mt-auto text-xs leading-5 text-slate-500">
+      <p className="mt-auto text-xs leading-5 text-cv-text3">
         mock AI 요약은 제거했습니다. 실제 3줄 요약은 화이트리스트 뉴스/LLM 파이프라인을 붙인 뒤 다시 추가하는 영역입니다.
       </p>
     </div>
@@ -897,11 +1045,11 @@ function VesselPhotoBlock({ name, lang }: { name: string | null | undefined; lan
       href={photo.pageUrl}
       target="_blank"
       rel="noreferrer"
-      className="block overflow-hidden rounded-xl border border-slate-800 bg-black/25"
+      className="block overflow-hidden rounded-[3px] border border-cv-line/70 bg-cv-bg"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photo.url} alt={name ?? ""} className="h-40 w-full object-cover" loading="lazy" />
-      <p className="px-3 py-1.5 text-micro text-slate-500">
+      <p className="px-3 py-1.5 text-micro text-cv-text3">
         {lang === "en" ? "Reference photo · Wikimedia Commons" : "참고 사진 · 위키미디어 커먼즈"}
         {photo.artist ? ` · ${photo.artist}` : ""}
         {photo.license ? ` (${photo.license})` : ""}
@@ -923,17 +1071,17 @@ function VesselNewsBlock({
   const hits = useMemo(() => newsAboutVessel(names, pool), [names, pool]);
   if (hits.length === 0) return null;
   return (
-    <section className="rounded-xl border border-amber-700/30 bg-amber-950/10 p-4">
-      <p className="text-xs uppercase tracking-[0.24em] text-amber-200/70">
+    <section className="rounded-[3px] border border-cv-warn/50 bg-cv-warn/10 p-4">
+      <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
         {lang === "en" ? "Related reports" : "관련 기사"}
       </p>
-      <ul className="mt-2 space-y-2 text-sm leading-5 text-slate-200">
+      <ul className="mt-2 space-y-2 text-sm leading-5 text-cv-text2">
         {hits.map((h) => (
           <li key={h.link}>
             <a href={h.link} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
               {h.title}
             </a>
-            <span className="ml-1 text-micro text-slate-500">
+            <span className="ml-1 text-micro text-cv-text3">
               {h.source} · {new Date(h.at).toISOString().slice(0, 10)}
             </span>
           </li>

@@ -1,10 +1,14 @@
 /**
- * NAVAREA (JHOD / NGA) in-force maritime warnings → D1 snapshot replace.
+ * NAVAREA (NGA / JHOD) in-force maritime warnings → D1 snapshot replace.
  *
- * 소스(JHOD/NGA)는 상황이 생기면 그때 TXT에 추가하는 이벤트 발행이지만
- * 웹훅/푸시가 없어 conflict-view가 주기적으로 fetch해야만 지도에 반영된다.
- * Worker cron(매 15분)은 다른 레이어 때문에 자주 돌고, 이 모듈은
+ * 소스는 상황이 생기면 그때 추가되는 발행물이지만 웹훅/푸시가 없어
+ * conflict-view가 주기적으로 fetch해야만 지도에 반영된다.
+ * Worker cron(매 10분)은 다른 레이어 때문에 자주 돌고, 이 모듈은
  * NAVAREA_POLL_MIN_INTERVAL_MINUTES(기본 30)로 자체 스로틀한다.
+ *
+ * 소스 두 곳
+ *  · NGA Daily Memo — NAVAREA IV·XII, HYDROLANT/PAC/ARC (포털 점검 중에는 점검 원문으로 폴백)
+ *  · JHOD NAVAREA XI — 공개 CGI 목록 + 본문(2026-12-08 기준, 예전 TXT는 404)
  *
  * TXT → parseNavareaText → region 단위 DELETE + INSERT (append-only 금지).
  * 실패해도 메인 인제스트는 깨지지 않게 try/catch로 감싼다.
@@ -18,12 +22,13 @@ import {
 } from "../../../src/lib/navarea/parseNavareaText";
 import { navAreaRegionCode, ngaWarningsToNavareaCollection } from "../../../src/lib/navarea/ngaMsi";
 import { fetchNavWarnMemos } from "../../../src/lib/navarea/msiNga";
+import { fetchJhodXiSnapshot, type JhodXiExisting } from "../../../src/lib/navarea/jhodXi";
 import type { IngestEnv } from "./env";
 import { readIntVar } from "./db";
 
-/** JHOD NAVAREA XI 공개 TXT (일본 해상보안청). URL은 env로 덮어쓰기. */
-const JHOD_XI_URL_DEFAULT =
-  "https://www1.kaiho.mlit.go.jp/TUHO/freetext/NavareaXI.txt";
+/** JHOD NAVAREA XI — 예전 공개 TXT(/TUHO/freetext/NavareaXI.txt)는 404가 되었다(2023 개편).
+ *  지금은 공개 CGI 두 개에서 받는다(src/lib/navarea/jhodXi.ts). */
+const JHOD_XI_SOURCE_DEFAULT = "cgi";
 
 export type NavareaFeatureRow = {
   id: string;
@@ -96,8 +101,8 @@ function featureCollectionToRows(fc: FeatureCollection): NavareaFeatureRow[] {
 
 type NavareaFeed = {
   url: string;
-  /** "ngaMemo" = NGA MSI Daily Memo(in-force 전체 텍스트). broadcast-warn JSON API는 2024-05 이후 갱신이 멈췄다. */
-  kind?: "text" | "ngaMemo";
+  /** "ngaMemo" = NGA MSI Daily Memo(in-force 전체 텍스트). "jhodCgi" = JHOD XI 공개 CGI. "text" = TXT 한 파일. */
+  kind?: "text" | "ngaMemo" | "jhodCgi";
   sourceHint?: "jhod" | "nga";
   jhodRegion?: NavareaRegionCode;
   label: string;
@@ -105,14 +110,15 @@ type NavareaFeed = {
 
 function resolveFeeds(env: IngestEnv): NavareaFeed[] {
   const feeds: NavareaFeed[] = [];
-  const jhodUrl = (env.NAVAREA_JHOD_XI_URL || "").trim() || JHOD_XI_URL_DEFAULT;
-  if (jhodUrl && jhodUrl !== "off") {
-    feeds.push({
-      url: jhodUrl,
-      sourceHint: "jhod",
-      jhodRegion: "XI",
-      label: "JHOD XI",
-    });
+  const jhodRaw = (env.NAVAREA_JHOD_XI_URL || "").trim() || JHOD_XI_SOURCE_DEFAULT;
+  if (jhodRaw !== "off") {
+    // TXT 주소를 직접 준 경우에만 예전 방식으로 읽고, 기본(cgi)은 CGI 수집기를 쓴다
+    const isTxt = /^https?:\/\//i.test(jhodRaw) && /\.txt(\?|$)/i.test(jhodRaw);
+    feeds.push(
+      isTxt
+        ? { url: jhodRaw, kind: "text", sourceHint: "jhod", jhodRegion: "XI", label: "JHOD XI" }
+        : { url: jhodRaw, kind: "jhodCgi", sourceHint: "jhod", jhodRegion: "XI", label: "JHOD XI" },
+    );
   }
   const ngaRaw = (env.NAVAREA_NGA_TXT_URLS || "").trim();
   if (ngaRaw) {
@@ -160,11 +166,85 @@ async function fetchNgaMemoRows(
     const fc = ngaWarningsToNavareaCollection(warnings);
     // 좌표가 없거나 이미 종료된 경보만 남은 리전도 교체 대상 — 안 그러면 죽은 지오메트리가 남는다
     const regions = [...new Set(warnings.map((w) => navAreaRegionCode(w.navArea)))];
+    // 0건은 정상일 수 없는데 오류도 아니면 코드가 점검 페이지를 원문으로 착각한 것이다 — 숨기지 않는다
+    if (warnings.length === 0) {
+      return { rows: [], regions: [], error: `${feed.label}: in-force 경보 0건(포털 응답 확인 필요)` };
+    }
     return { rows: featureCollectionToRows(fc), regions };
   } catch (error) {
     return {
       rows: [],
       regions: [],
+      error: `${feed.label}: ${error instanceof Error ? error.message : "fetch failed"}`,
+    };
+  }
+}
+
+/** D1에 있는 한 리전의 행 — JHOD 본문 재사용·교체 판정에 쓴다 */
+async function readRegionRows(db: D1Database, region: string): Promise<NavareaFeatureRow[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT id, region, source, warning_date, area_hint, description,
+                geometry_type, geojson, radius_nm, lat, lng
+           FROM navarea_features WHERE region = ?1`,
+      )
+      .bind(region)
+      .all<NavareaFeatureRow>();
+    return results ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * JHOD NAVAREA XI → 행. 새로 받은 본문만 파서에 돌리고,
+ * D1에 이미 있는 경보는 다시 받지 않고 그대로 재사용한다(경보 본문은 발행 뒤 바뀌지 않는다).
+ * replace=false면 호출부가 그 리전을 지우지 않는다(빈 목록·오류로 죽은 데이터가 남지 않게).
+ */
+async function fetchJhodXiRows(
+  feed: NavareaFeed,
+  db: D1Database,
+): Promise<{ rows: NavareaFeatureRow[]; replace: boolean; error?: string }> {
+  const region = feed.jhodRegion ?? "XI";
+  try {
+    const stored = await readRegionRows(db, region);
+    const storedById = new Map<string, NavareaFeatureRow>();
+    const existing = new Map<string, JhodXiExisting>();
+    for (const row of stored) {
+      storedById.set(row.id, row);
+      existing.set(row.id, { description: row.description, dateIso: row.warning_date });
+    }
+
+    const snap = await fetchJhodXiSnapshot(existing, {
+      tries: 1,
+      gapMs: 1_200,
+      maxNewMessages: 24,
+    });
+    const fresh = new Map(featureCollectionToRows({ type: "FeatureCollection", features: snap.newFeatures }).map((r) => [r.id, r]));
+    const rows: NavareaFeatureRow[] = [];
+    for (const id of snap.activeIds) {
+      const row = fresh.get(id) ?? storedById.get(id);
+      if (row) rows.push(row);
+    }
+
+    const messages: string[] = [];
+    if (snap.missingBulletin) messages.push("유효목록(有効一覧)을 찾지 못함");
+    messages.push(...snap.errors);
+
+    // 유효 경보가 0건이면 지우지 않는다 — 목록·본문이 반쯤 들어온 경우가 있다
+    const replace = rows.length > 0;
+    if (!replace) messages.push("JHOD XI 유효 경보 0건(기존 스냅샷 유지)");
+
+    return {
+      rows: replace ? rows : [],
+      replace,
+      error: messages.length ? `${feed.label}: ${messages.slice(0, 4).join("; ")}` : undefined,
+    };
+  } catch (error) {
+    return {
+      rows: [],
+      replace: false,
       error: `${feed.label}: ${error instanceof Error ? error.message : "fetch failed"}`,
     };
   }
@@ -271,6 +351,19 @@ export async function fetchAndReplaceNavarea(env: IngestEnv): Promise<{
       fetched += 1;
       for (const region of json.regions) regions.add(region);
       for (const row of json.rows) {
+        regions.add(row.region);
+        allRows.push(row);
+      }
+      continue;
+    }
+    if (feed.kind === "jhodCgi") {
+      const jhod = await fetchJhodXiRows(feed, env.DB);
+      if (jhod.error) errors.push(jhod.error);
+      if (!jhod.replace) continue;
+      fetched += 1;
+      // 유효 경보가 있던 리전은 feature 0건이어도 교체 대상에 넣는다
+      if (feed.jhodRegion) regions.add(feed.jhodRegion);
+      for (const row of jhod.rows) {
         regions.add(row.region);
         allRows.push(row);
       }

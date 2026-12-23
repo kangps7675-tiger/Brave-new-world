@@ -205,10 +205,24 @@ export function usesSurfaceCombatantDeckIcon(
   return true;
 }
 
-/** 옆모습 실루엣 표지 (수상전투함·잠수함·항모) */
-/** 옆모습 E/W 표지 — 항모는 俯視+침로 회전이라 제외 */
+/** 옆모습 E/W 표지 — 항모·잠수함은 탑다운 헐 + 침로 회전이라 제외 */
 export function isAisAspectHullMarker(kind: AisMilitaryKind | null | undefined): boolean {
-  return usesSurfaceCombatantDeckIcon(kind) || kind === "submarine";
+  return usesSurfaceCombatantDeckIcon(kind);
+}
+
+/**
+ * 지구본 AIS 마커에서 숨길 잠수함인가.
+ *
+ * 미·중·러 3대 핵잠은 공개 확인 72h 레이어(NuclearSubLayer)가 국가별 팔레트로 그린다.
+ * AIS로 들어오는 일반 잠수함(국적 미상·중립 팔레트 옆모습 v2)은 국적·핵추진 여부를
+ * 확인할 수 없으므로 지구본 symbol 마커로 그리지 않는다.
+ */
+export function hidesAisSubmarineOnGlobe(vessel: {
+  category?: AisVesselCategory | null;
+  militaryKind?: AisMilitaryKind | null;
+  disguised?: boolean | null;
+}): boolean {
+  return !vessel.disguised && vessel.category === "military" && vessel.militaryKind === "submarine";
 }
 
 export function militaryKindLabel(

@@ -1,5 +1,5 @@
 /**
- * conflict-view — 사운드 지휘소(Manifest)
+ * CrossCheckGlobe — 사운드 지휘소(Manifest)
  *
  * Freesound HQ mp3는 `/api/sound-stream` 프록시. `freesoundId`가 있으면 텍스트 검색보다 우선
  * (오매칭·잡음 차단). ID는 페이지 설명·태그를 기준으로 큐레이션한 값.
@@ -801,6 +801,19 @@ export const AUDIO_MANIFEST = {
 
   // ── UI ───────────────────────────────────────────────────────────
 
+  /**
+   * Fly-to 비행 바람 — 날아가는 동안 한 번 스치는 짧은 whoosh
+   * https://freesound.org/s/789840/ · FartCTO · CC0
+   */
+  "flyto-wind": {
+    eventId: "flyto-wind",
+    freesoundQuery: "short whoosh wind",
+    freesoundId: 789840,
+    volume: 0.14,
+    category: "ui",
+    note: "FS#789840 FartCTO Whoosh Short · CC0 · 0.53s · 비행 시작에 한 번, 낮게",
+  },
+
   /** Fly-to 착지 — 짧은 UI 핑 (시네마틱 과장 금지) */
   "flyto-arrive": {
     eventId: "flyto-arrive",
@@ -869,6 +882,20 @@ export const AUDIO_MANIFEST = {
     volume: 0.24,
     category: "ui",
     note: "FS#524205 · 무전 끊김 스퀠치",
+  },
+
+  /**
+   * 사건 파일 창이 열릴 때 — 종이 한 장 넘기는 소리
+   * https://freesound.org/s/151220/ · OwlStorm · CC0
+   */
+  "parchment-page-turn": {
+    eventId: "parchment-page-turn",
+    freesoundQuery: "page turn paper",
+    freesoundId: 151220,
+    /** 원본이 조용하다(peak −24.5 dBFS). 매니페스트 상한까지 올려 써야 들린다 */
+    volume: 1,
+    category: "ui",
+    note: "FS#151220 OwlStorm Page Turn (1) · CC0 · 0.59s · 사건 파일 창이 열릴 때",
   },
 
   /**

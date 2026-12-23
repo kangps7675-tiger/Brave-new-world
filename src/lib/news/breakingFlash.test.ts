@@ -67,8 +67,8 @@ describe("breakingFlashNarrative", () => {
     expect(a.passive).toBe("우크라이나");
     const line = formatActorsLine(a, "ko");
     expect(line).toBeTruthy();
-    expect(line!).toMatch(/능동/);
-    expect(line!).toMatch(/피동/);
+    expect(line!).toMatch(/가해/);
+    expect(line!).toMatch(/피해/);
   });
 
   it("why-important mentions theater stakes", () => {
@@ -102,7 +102,7 @@ describe("breakingFlashNarrative", () => {
       "Houthi strike raises Red Sea freight and war-risk insurance",
       "ko",
     );
-    expect(line).toMatch(/^공급망과의 연결입니다/);
+    expect(line).toMatch(/^공급망에도 영향을 줍니다/);
     expect(line).toMatch(/통항|운임|보험/);
   });
 });
@@ -127,7 +127,7 @@ describe("buildBreakingFlashBriefing prose essay", () => {
     expect(text.split(title)).toHaveLength(2);
     expect(text).toContain("12번째 브리핑");
     expect(text).not.toMatch(/긴장이 높아진|보험·운임·외교|교차확인/);
-    expect(briefing.paragraphs.at(-1)).toBe("이번 보도는 이란과 역내 관련 세력을 둘러싼 중동 안보 상황과 맞닿아 있습니다.");
+    expect(briefing.paragraphs.at(-1)).toBe("이번 보도는 이란과 중동 역내 세력을 둘러싼 안보 정세와 이어집니다.");
   });
 
   it("writes 3 unlabeled inverse-pyramid paragraphs of pure news", () => {
@@ -719,5 +719,32 @@ describe("conflict security lens", () => {
         false,
       ).dispatchBed,
     ).toBe("dark");
+  });
+});
+
+describe("스포츠·연예 기사는 양피지로 열지 않는다", () => {
+  it("크리켓 clash 기사 — S급·20분 전이어도 열지 않는다 (2026-12-13 실사례)", () => {
+    const h = hero({
+      title: "IND vs SL: Virat Kohli's 53rd ODI ton lights up India-Sri Lanka clash",
+      source: "The Economic Times",
+      theater: "south-asia",
+      breakingGrade: 9,
+      breakingRank: "S",
+      ageMinutes: 20,
+    });
+    expect(shouldOpenBreakingFlash(h, false)).toBe(false);
+    expect(
+      pickNextBreakingFlashHero({ hero: h, flashHeroes: [] }, false),
+    ).toBeNull();
+  });
+
+  it("같은 clash라도 국경 교전이면 연다", () => {
+    const h = hero({
+      title: "Clashes erupt along India-Pakistan border, two soldiers killed",
+      breakingGrade: 9,
+      breakingRank: "S",
+      ageMinutes: 20,
+    });
+    expect(shouldOpenBreakingFlash(h, false)).toBe(true);
   });
 });

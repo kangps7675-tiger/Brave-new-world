@@ -5,7 +5,9 @@ import {
   milAircraftRoleLabel,
   type MilAircraftKindInfo,
 } from "@/lib/milAircraftKind";
-import { milAircraftGlowShadow, milAircraftIconSvg } from "@/lib/milAircraftIcon";
+import { strategicReconById } from "@/lib/globalMissileWatch";
+import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
+import { MARKER_DOC_HIDDEN_ATTR, bindMarkerDocumentHidden } from "@/lib/markerDocumentHidden";
 
 export const MIL_AIRCRAFT_MARKER_ROOT_CLASS = "mil-aircraft-marker-root";
 
@@ -14,6 +16,7 @@ let stylesReady = false;
 function ensureMilMarkerStyles() {
   if (stylesReady || typeof document === "undefined") return;
   stylesReady = true;
+  bindMarkerDocumentHidden();
   const style = document.createElement("style");
   style.setAttribute("data-mil-aircraft-markers", "1");
   style.textContent = `
@@ -23,10 +26,43 @@ function ensureMilMarkerStyles() {
     .${MIL_AIRCRAFT_MARKER_ROOT_CLASS} .mil-aircraft-icon {
       display: block;
       transform-origin: 50% 50%;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.75));
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
     }
     .${MIL_AIRCRAFT_MARKER_ROOT_CLASS} button:hover .mil-aircraft-icon {
-      filter: drop-shadow(0 0 10px rgba(248,113,113,0.55)) drop-shadow(0 2px 4px rgba(0,0,0,0.75));
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45));
+    }
+    .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap {
+      position: relative;
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.9), 0 0 12px 3px rgba(251, 146, 60, 0.55);
+      background: rgba(251, 146, 60, 0.12);
+    }
+    /* 호흡 글로우는 opacity·transform 만 움직인다 — box-shadow 키프레임은 매 프레임 페인트를 부른다 */
+    .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(251, 146, 60, 0.45) 0%, transparent 70%);
+      opacity: 0.4;
+      transform: scale(0.92);
+      animation: mil-strategic-recon-glow 2.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes mil-strategic-recon-glow {
+      0%, 100% { opacity: 0.35; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.08); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after {
+        animation: none;
+        opacity: 0.65;
+        transform: scale(1);
+      }
+    }
+    [data-landing-covered="true"] .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after,
+    html[${MARKER_DOC_HIDDEN_ATTR}="true"] .${MIL_AIRCRAFT_MARKER_ROOT_CLASS}[data-strategic-recon] .mil-aircraft-icon-wrap::after {
+      animation-play-state: paused;
     }
   `;
   document.head.appendChild(style);
@@ -75,10 +111,19 @@ export function createMilAircraftBadge(
         ? "Airliner"
         : "여객기"
       : milAircraftRoleLabel(kind, lang);
+  // 전략 정찰 · 핵지휘기(RC-135S · WC-135R · E-6B) — 전역에서도 별도 하이라이트
+  const recon =
+    palette === "military" && aircraft.strategicRecon
+      ? strategicReconById(aircraft.strategicRecon)
+      : null;
+  const reconLabel = recon ? (lang === "en" ? recon.labelEn : recon.labelKo) : null;
+  const reconMission = recon ? (lang === "en" ? recon.missionEn : recon.missionKo) : null;
   const track = headingDeg(aircraft);
   // B-52 / Tu-95 급은 전투기보다 확실히 크게 (장폭 전략폭격기)
   const iconSize =
-    kind.role === "bomber"
+    recon
+      ? { width: 40, height: 40 }
+      : kind.role === "bomber"
       ? { width: 46, height: 46 }
       : kind.role === "transport" || kind.role === "tanker" || kind.role === "awacs"
         ? { width: 34, height: 34 }
@@ -88,6 +133,8 @@ export function createMilAircraftBadge(
 
   const titleBits = [
     aircraft.callsign || aircraft.hex.toUpperCase(),
+    reconLabel,
+    reconMission,
     roleLabel,
     aircraft.type,
     aircraft.altitude != null ? `${aircraft.altitude} ft` : null,
@@ -99,6 +146,7 @@ export function createMilAircraftBadge(
   outer.className = MIL_AIRCRAFT_MARKER_ROOT_CLASS;
   outer.dataset.milRole = kind.role;
   outer.dataset.milHex = aircraft.hex;
+  if (recon) outer.dataset.strategicRecon = recon.id;
   if (track != null) outer.dataset.milTrack = String(Math.round(track));
 
   const inner = document.createElement("button");
@@ -107,7 +155,7 @@ export function createMilAircraftBadge(
   inner.setAttribute("role", "img");
   inner.setAttribute(
     "aria-label",
-    `${roleLabel} ${aircraft.callsign || aircraft.hex}`,
+    `${reconLabel ? `${reconLabel} ` : ""}${roleLabel} ${aircraft.callsign || aircraft.hex}`,
   );
   inner.title = titleBits.join(" · ");
 
@@ -139,8 +187,7 @@ export function createMilAircraftBadge(
     icon.style.transform = "rotate(-18deg)";
     icon.style.opacity = "0.8";
   }
-  icon.style.boxShadow = milAircraftGlowShadow(kind.role, palette);
-  icon.innerHTML = milAircraftIconSvg(kind.role, iconSize, { palette });
+  icon.innerHTML = milAircraftIconSvg(kind.role, iconSize, { palette, cssSize: iconSize.width });
   iconWrap.appendChild(icon);
 
   // 캐릭터(역할 배지·콜사인) 없이 실루엣만

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { KR_BLOCKED_LABEL_EN, KR_BLOCKED_LABEL_KO } from "@/lib/dprkMedia";
 import { useNewsStreamContext } from "@/components/BottomIntelStack";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { resolveEconomyArticleFlyTarget } from "@/lib/news/economyMapFly";
@@ -123,7 +124,7 @@ export function NewsArticleCard({
 
   return (
     <article
-      className={`news-article-card group flex shrink-0 flex-col overflow-hidden rounded-xl border bg-[#0a1428]/90 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-xl ${
+      className={`news-article-card group flex shrink-0 flex-col overflow-hidden rounded-xl border bg-[#0a1428]/90 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${
         hubMode ? "w-[min(92vw,280px)]" : "w-[min(72vw,220px)]"
       } ${
         tier3
@@ -170,13 +171,19 @@ export function NewsArticleCard({
           )}
           <div className="absolute left-2 top-2 flex items-center gap-1.5">
             <span
-              className={`rounded-full border px-1.5 py-0.5 text-micro font-bold backdrop-blur-sm ${tierBadgeClass(item.trustTier, tier3)}`}
+              className={`rounded-full border px-1.5 py-0.5 text-micro font-bold ${tierBadgeClass(item.trustTier, tier3)}`}
             >
               {tierLabel}
             </span>
             {tier3 ? (
-              <span className="rounded-full border border-amber-400/35 bg-black/45 px-1.5 py-0.5 text-micro text-amber-100 backdrop-blur-sm">
+              <span className="rounded-full border border-amber-400/35 bg-black/85 px-1.5 py-0.5 text-micro text-amber-100">
                 {lang === "en" ? "Unverified" : "미확인"}
+              </span>
+            ) : null}
+            {item.krBlocked ? (
+              // 북한 매체 — 국내 접속 차단(정보통신망법 44조의7). 본문·사진은 싣지 않고 원문 링크만 둔다(`dprkMedia.ts`)
+              <span className="rounded-full border border-rose-400/40 bg-black/85 px-1.5 py-0.5 text-micro text-rose-100">
+                {lang === "en" ? KR_BLOCKED_LABEL_EN : KR_BLOCKED_LABEL_KO}
               </span>
             ) : null}
           </div>

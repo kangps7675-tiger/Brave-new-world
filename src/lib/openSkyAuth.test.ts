@@ -58,3 +58,13 @@ describe("OpenSky OAuth client", () => {
     expect(headers.get("Authorization")).toBe("Bearer fresh");
   });
 });
+
+describe("describeFetchError", () => {
+  it("연결 오류의 원인 코드를 이름 뒤에 붙인다", async () => {
+    const { describeFetchError } = await import("@/lib/openSkyAuth");
+    const error = new TypeError("fetch failed", { cause: { code: "UND_ERR_CONNECT_TIMEOUT" } });
+    expect(describeFetchError(error)).toBe("TypeError/UND_ERR_CONNECT_TIMEOUT");
+    expect(describeFetchError(new Error("x"))).toBe("Error");
+    expect(describeFetchError("x")).toBe("unknown");
+  });
+});

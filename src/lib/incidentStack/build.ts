@@ -1,7 +1,16 @@
+import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import { peelUrlsFromText } from "@/lib/liveuamap/peelTitleUrls";
+import { liveuaEventSourceLabel } from "@/lib/liveuamap/sourceLabel";
 import type { CaseFile, Verdict } from "@/lib/caseFile/types";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
-import type { HeroBreakingItem } from "@/lib/news/types";
+import type { HeroBreakingItem, MediaTrustTier, NewsStreamItem } from "@/lib/news/types";
+import { heroHasTier1Confirmation } from "@/lib/news/breakingGrade";
+import {
+  isEconomyMarketFeedItem,
+  isMarketMacroInboxFlash,
+  isMarketMacroUrgentFlash,
+} from "@/lib/news/marketMacroNews";
+import type { SignalBaseline } from "@/lib/signalBaseline";
 import { parseTime, type ProvenanceTimes } from "@/lib/provenance";
 import { localizeUkmtoIncidentType, localizeUkmtoPlaceText } from "@/lib/ukmtoHatch";
 import {
@@ -24,6 +33,11 @@ export type StackItem = {
   /** epoch ms */
   at: number;
   title: string;
+  /**
+   * 원문(영어) 제목 — 한국어 화면에서도 근거 매칭은 원문으로 한다.
+   * 번역 제목만 있으면 영어 핵심어가 빠져 엉뚱한 문서가 붙거나 아무것도 붙지 않는다(`lib/news/matchText`).
+   */
+  titleEn?: string;
   place: string;
   lat: number;
   lng: number;
@@ -32,6 +46,8 @@ export type StackItem = {
   liveua?: LiveuamapEvent;
   /** source가 ukmto일 때 — 선박명·사건 유형 등 카드 본문 */
   detail?: string | null;
+  /** 원문(영어) 요약·본문 — 매칭용. 화면에는 `detail`을 쓴다 */
+  detailEn?: string;
   /** 사진 찾기·카드 머리글용 (UKMTO) */
   vesselName?: string | null;
   vesselType?: string | null;
@@ -42,8 +58,32 @@ export type StackItem = {
   times?: ProvenanceTimes;
   /** 출처 표기를 그대로 쓰고 싶을 때 (예: "NewFeeds · Reuters") */
   sourceLabel?: string;
+  /** 공습 불꽃의 확인 상태(확인·유력·단독·자료 없음). 속보 데스크와 같은 판정 */
+  flameVerdict?: FlashVerdict;
+  /** 같은 곳·같은 시간의 UKMTO 공격 경보가 판정을 받쳐 준 경우 */
+  flameUkmtoBacked?: boolean;
   /** 원문 링크 */
   url?: string;
+  /** 물리 신호 수신함 카드의 평시 대비 배수 칩 — 없으면 그리지 않는다 */
+  baseline?: SignalBaseline | null;
+  /**
+   * 원 뉴스 피드 주제 — 경제·시장 피드 기사만 속보수신함에서 급보 여부를 따진다.
+   * (`shouldKeepRssFlashInInbox` · LiveFlashDesk 가드)
+   */
+  feedTopic?: "defense" | "economy";
+  /** 시장·거시 급보 판정을 통과한 RSS 기사인가 — 경제 기사 가운데 급보만 수신함에 남긴다 */
+  marketMacroUrgent?: boolean;
+  /**
+   * 속보 확인 상태 — 히어로 급보의 `verdict`(확인·유력·단독·자료 없음)를 그대로 옮긴 값.
+   * 후속 교차확인 Flash 게이트(`isRetroNewsVerified`)가 이 값으로 검증 여부를 가린다.
+   */
+  flashVerdict?: FlashVerdict;
+  flashTier1Confirmed?: boolean;
+  flashIndependentCount?: number;
+  /** 출처 등급(1·2·3) — NewsStreamItem에서 온다. LiveUA 등엔 없다 */
+  trustTier?: MediaTrustTier;
+  /** 편집 데스크가 확인된 매체인가 */
+  outletVetted?: boolean;
 };
 
 /** 스택 상한 — 최신순으로 자른다 */
@@ -86,30 +126,73 @@ export function hasStackLocation(item: Pick<StackItem, "lat" | "lng">): boolean 
 }
 
 /**
+ * 출처가 직접 준 좌표인가 — 수신함 카드에 좌표를 적고 그 자리로 날아가도 되는 건.
+ * RSS 속보의 좌표는 제목·요약에서 지명을 찾아 붙인 값(withFlashPlace)이라 잘못 읽을 때가 있어 뺀다.
+ * Liveuamap·UKMTO·NGA·사건 파일은 출처가 위치를 함께 보낸다.
+ */
+export function hasSourceLocation(item: Pick<StackItem, "lat" | "lng" | "source">): boolean {
+  return item.source !== "rss" && hasStackLocation(item);
+}
+
+/**
+ * 뉴스 한 건(RSS·속보 목록의 기사) → 사건 파일 한 건.
+ *
+ * 하단 뉴스 창에서 기사를 누르면 외부 원문으로 나가는 대신 이 모양으로 양피지 사건 파일을 연다.
+ * 좌표를 아는 기사만 지도 핀을 찍고, 모르면 NaN으로 두어 지도 이동만 생략한다(사건 파일은 열린다).
+ * 원문은 사건 파일 안의 URL·`원문 열기`로 그대로 열 수 있다.
+ */
+export function stackItemFromNewsItem(
+  n: NewsStreamItem,
+  ko: boolean,
+  point?: { lat?: number; lng?: number } | null,
+): StackItem | null {
+  const at = Date.parse(n.pubDate);
+  if (!Number.isFinite(at)) return null;
+  const raw = (ko ? n.titleKo?.trim() : "") || n.title;
+  if (!raw?.trim()) return null;
+  const lat = point && Number.isFinite(point.lat) ? (point.lat as number) : Number.NaN;
+  const lng = point && Number.isFinite(point.lng) ? (point.lng as number) : Number.NaN;
+  const titleEn = n.title?.trim();
+  const hero = n as Partial<HeroBreakingItem>;
+  return {
+    id: n.id,
+    source: "rss",
+    at,
+    title: peelUrlsFromText(raw).text || raw,
+    titleEn: titleEn || undefined,
+    place: n.theater,
+    lat,
+    lng,
+    sea: seaForPoint(lat, lng),
+    detail: (ko ? n.bodyKo?.trim() : "") || n.summary || null,
+    detailEn: n.summary?.trim() || undefined,
+    sourceLabel: n.publisher || n.source,
+    url: n.link,
+    times: { publishedAt: at },
+    feedTopic: n.feedTopic,
+    // 경제·시장 피드 기사만 급보 여부를 기록한다 — 장기 국책투자(capex) 계획은 급보 배지에는 남기되
+    // 속보수신함에는 넣지 않는다(2026-12-21). 하단 「시장·거시 뉴스」 탭이 전체 목록을 따로 보여 준다.
+    marketMacroUrgent: isEconomyMarketFeedItem(n)
+      ? isMarketMacroUrgentFlash(n) && isMarketMacroInboxFlash(n)
+      : undefined,
+    // 확인 상태·출처 등급 — 교차확인 Flash 검증 게이트가 쓴다
+    flashVerdict: hero.verdict?.verdict,
+    flashTier1Confirmed: hero.verdict?.tier1Confirmed,
+    flashIndependentCount: hero.verdict?.independentCount,
+    trustTier: n.trustTier,
+    outletVetted: n.outletVetted,
+  };
+}
+
+/**
  * RSS 신속속보 → 스택 한 건. 좌표를 모르면 NaN으로 두고 지도 핀만 생략한다(속보창에는 들어간다).
  * liveuamap 출신 히어로는 이미 liveua 항목으로 들어오므로 중복을 피해 null.
  */
 export function stackItemFromFlashHero(h: HeroBreakingItem, ko: boolean): StackItem | null {
   if (h.flashSource === "liveuamap") return null;
-  const at = Date.parse(h.pubDate);
-  if (!Number.isFinite(at)) return null;
-  const raw = (ko ? h.titleKo?.trim() : "") || h.title;
-  const lat = typeof h.lat === "number" && Number.isFinite(h.lat) ? h.lat : Number.NaN;
-  const lng = typeof h.lng === "number" && Number.isFinite(h.lng) ? h.lng : Number.NaN;
-  return {
-    id: h.id,
-    source: "rss",
-    at,
-    title: peelUrlsFromText(raw).text || raw,
-    place: h.theater,
-    lat,
-    lng,
-    sea: seaForPoint(lat, lng),
-    detail: (ko ? h.bodyKo?.trim() : "") || h.summary || null,
-    sourceLabel: h.publisher || h.source,
-    url: h.link,
-    times: { publishedAt: at },
-  };
+  // 교차확인 없는 단독 Tier3(국영·당사자 발표)는 수신함에 싣지 않는다 (2026-12-20)
+  if (!heroHasTier1Confirmation(h)) return null;
+  return stackItemFromNewsItem(h, ko, { lat: h.lat, lng: h.lng });
 }
 
 /** 속보 텍스트에서 읽은 선박명·선종 — 확실하지 않으면 비운다 */
@@ -122,16 +205,22 @@ export function stackItemFromLiveua(ev: LiveuamapEvent, ko: boolean): StackItem 
   const at = Date.parse(ev.publishedAt);
   if (!Number.isFinite(at)) return null;
   const raw = ko ? ev.titleKo?.trim() || ev.title : ev.title;
+  const origin = ev.origin ?? "liveuamap";
   return {
     id: ev.id,
     source: "liveua",
     at,
     title: peelUrlsFromText(raw).text || raw,
-    place: ev.regionId,
+    titleEn: ev.title?.trim() || undefined,
+    place: ev.placeLabel?.trim() || ev.regionId,
     lat: ev.lat,
     lng: ev.lng,
     sea: seaForPoint(ev.lat, ev.lng),
     liveua: ev,
+    detailEn: ev.body?.trim() || undefined,
+    // 텔레그램·mapa.ua에서 온 속보는 출처를 그대로 적는다(Liveuamap으로 뭉뚱그리지 않는다)
+    sourceLabel: origin === "liveuamap" ? undefined : liveuaEventSourceLabel(ev),
+    url: origin === "liveuamap" ? undefined : ev.sourceUrl,
     ...liveuaVesselHints(ev, raw),
     times: { publishedAt: at, firstSeenAt: parseTime(ev.seenAt) },
   };

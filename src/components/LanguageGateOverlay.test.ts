@@ -1,0 +1,689 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  LANDING_ARCHITECTURE_ANCHOR_ID,
+  LANDING_FACT_STATEMENT_KO,
+  LANDING_FACT_STATEMENT_LINES,
+  LANDING_FLOW_CARDS,
+  LANDING_GLOBE_POSTER_SRC,
+  LANDING_GLOBE_VIDEO_SRC,
+  LANDING_PIPELINE_INTERVAL_MS,
+  LANDING_PIPELINE_STAGES,
+  LANDING_SOUND_MUTED_STORAGE_KEY,
+  LANDING_VIDEO_VOLUME,
+  LanguageGateOverlay,
+  orderLandingPair,
+  readLandingSoundMuted,
+  writeLandingSoundMuted,
+} from "@/components/LanguageGateOverlay";
+import { LANDING_LOOP_AUDIO_SRC } from "@/lib/landingLoopAudio";
+
+const read = (rel: string) => readFileSync(rel, "utf8");
+
+function renderGate(lang: "ko" | "en" = "ko"): string {
+  return renderToStaticMarkup(
+    createElement(LanguageGateOverlay, { lang, onSelect: () => undefined }),
+  );
+}
+
+describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 블룸버그 터미널)", () => {
+  it("기존 대화상자 계약(role·aria-modal·aria-labelledby·overflow-y-auto)을 유지한다", () => {
+    const html = renderGate();
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain('aria-labelledby="lang-gate-title"');
+    expect(html).toContain('id="lang-gate-title"');
+    expect(html).toContain("overflow-y-auto");
+    // 제목은 상단 바의 보이는 브랜드명 — e2e가 #lang-gate-title 가시성으로 게이트를 찾는다
+    expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
+  });
+
+  it("100dvh 첫 화면을 360° 지구본 영상이 온전히 채운다 — 무음·반복·인라인 자동재생 + 포스터", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-hero");
+    expect(html).toContain("h-[100dvh]");
+    // 스크롤 커튼 — 히어로가 뒤에 sticky로 고정되고 본문이 위로 덮는다
+    expect(html).toMatch(/<section[^>]*class="sticky top-0 z-0 h-\[100dvh\][^"]*"[^>]*data-landing-hero/);
+    expect(html).toContain("data-landing-curtain");
+    expect(html).toContain(`src="${LANDING_GLOBE_VIDEO_SRC}"`);
+    expect(html).toContain(`poster="${LANDING_GLOBE_POSTER_SRC}"`);
+    expect(html).toMatch(/<video[^>]*\bautoplay=""/i);
+    expect(html).toMatch(/<video[^>]*\bmuted=""/i);
+    expect(html).toMatch(/<video[^>]*\bloop=""/i);
+    expect(html).toMatch(/<video[^>]*\bplaysinline=""/i);
+    expect(html).toContain("object-cover");
+    // 상·하단 가장자리만 살짝 어둡게 — 가운데 지구본을 덮는 비네트 카드 없음
+    expect(html).toContain("bg-gradient-to-b");
+    expect(html).toContain("bg-gradient-to-t");
+  });
+
+  it("중앙을 가리는 큰 카드·아이브로우·3대 핵심 칩·스파크라인 HUD를 첫 화면에 두지 않는다", () => {
+    const html = renderGate();
+    expect(html).not.toContain("뉴스보다 먼저 움직이는");
+    expect(html).not.toContain("Physical &amp; Market Lead Signals");
+    expect(html).not.toContain("5축 물리 교차검증");
+    expect(html).not.toContain("예측시장 시차 레이더");
+    expect(html).not.toContain("1차 원문 근거 검증");
+    expect(html).not.toContain("LEAD SIGNAL PATTERN");
+    expect(html).not.toContain("data-lead-signal-pattern");
+    expect(html).not.toContain("CROSSCHECKGLOBE · GEOPOLITICAL LEAD TERMINAL");
+    expect(html).not.toContain("backdrop-blur-xl");
+    // 24fps 영상 위 backdrop-blur readback 제거(렌더링 최적화 4차) — 상단·하단 바·파이프라인 바 모두 불투명 단색
+    expect(html).not.toContain("backdrop-blur");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).not.toContain("LeadSignalSparkline");
+    expect(src).not.toContain("HERO_CHIPS");
+    expect(src).not.toContain("cv-lead-signal");
+    // 지구본을 가리지 않는 빈 무대가 중앙을 맡는다
+    expect(html).toContain('class="relative z-10 flex-1"');
+  });
+
+  it("얇은 상단 바에 로고·터미널 상태를 얹는다", () => {
+    const html = renderGate();
+    expect(html).toContain("CrossCheckGlobe");
+    expect(html).toContain("GEOPOLITICAL INTELLIGENCE");
+    expect(html).toContain("TERMINAL READY");
+    expect(html).toContain("ACCESS / 01");
+  });
+
+  it("하단 바에 1클릭 입장 버튼을 두고 ko/en을 그대로 부른다", () => {
+    const html = renderGate();
+    expect(html).toContain('data-language-cta="ko"');
+    expect(html).toContain('data-language-cta="en"');
+    expect(html).toContain('data-language-cta="ko-bottom"');
+    expect(html).toContain('data-language-cta="en-bottom"');
+    expect(html).toContain("한국어로 들어가기");
+    expect(html).toContain("Enter in English");
+    expect(html).not.toContain("↓ 아래에서 작동 구조 보기");
+    expect(html).toContain("한국어로 터미널 열기");
+    expect(html).toContain("Open Terminal in English");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect((src.match(/onClick=\{\(\) => onSelect\("ko"\)\}/g) ?? []).length).toBe(2);
+    expect((src.match(/onClick=\{\(\) => onSelect\("en"\)\}/g) ?? []).length).toBe(2);
+  });
+
+  it("하단 라이브 파이프라인 상태 바가 네 단계를 순서대로 점등하고 클릭 시 작동 구조 섹션으로 이동한다", () => {
+    expect(LANDING_PIPELINE_STAGES.map((stage) => stage.ko)).toEqual([
+      "ADS-B 군용기",
+      "AIS 해역",
+      "1차 원문 교차검증",
+      "예측시장·자산 연결",
+    ]);
+    expect(LANDING_PIPELINE_INTERVAL_MS).toBeGreaterThanOrEqual(2200);
+    expect(LANDING_PIPELINE_INTERVAL_MS).toBeLessThanOrEqual(2500);
+    expect(LANDING_ARCHITECTURE_ANCHOR_ID).toBe("landing-flow-title");
+
+    const html = renderGate("ko");
+    expect(html).toContain("data-landing-pipeline-bar");
+    expect(html).toContain('data-pipeline-motion="live"');
+    expect(html).toContain('data-pipeline-active="adsb"');
+    expect((html.match(/data-pipeline-stage=/g) ?? []).length).toBe(4);
+    // SSR 첫 렌더에서는 첫 단계(ADS-B 군용기)만 활성이어야 한다
+    expect((html.match(/data-pipeline-active="true"/g) ?? []).length).toBe(1);
+    expect((html.match(/aria-current="step"/g) ?? []).length).toBe(1);
+    for (const stage of LANDING_PIPELINE_STAGES) {
+      expect(html).toContain(`data-pipeline-stage="${stage.id}"`);
+      expect(html).toContain(stage.ko);
+    }
+    expect(html).toContain("[작동 구조");
+    expect(html).toContain("aria-label=\"작동 구조 보기 — 아키텍처 열기\"");
+
+    // 영어 모드 — 단계 이름과 우측 라벨이 영문으로 바뀐다
+    const htmlEn = renderGate("en");
+    for (const stage of LANDING_PIPELINE_STAGES) {
+      expect(htmlEn).toContain(stage.en.replace(/&/g, "&amp;"));
+    }
+    expect(htmlEn).toContain("[ARCHITECTURE");
+    expect(htmlEn).toContain("aria-label=\"How it works — open the architecture\"");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("onClick={onOpenArchitecture}");
+    expect(src).toContain('root.querySelector<HTMLElement>(`#${LANDING_ARCHITECTURE_ANCHOR_ID}`)');
+    expect(src).toContain('target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });');
+    expect(src).toContain("window.setInterval(");
+    expect(src).toContain("}, LANDING_PIPELINE_INTERVAL_MS);");
+    expect(src).toContain("window.clearInterval(timer)");
+    // 안내문이 지목하던 섹션 제목 id가 실제로 렌더에 있다
+    expect(html).toContain('id="landing-flow-title"');
+  });
+
+  it("모션 줄이기 설정에서는 파이프라인 타이머를 켜지 않고 정적 강조만 남긴다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('data-pipeline-motion={prefersReducedMotion ? "reduced" : "live"}');
+    expect(src).toContain("if (prefersReducedMotion) {");
+    expect(src).toContain("setActiveIndex(0);");
+    expect(src).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
+    // 모션 줄이기에서는 펄스 클래스를 아예 붙이지 않고, CSS에서도 애니메이션을 끈다
+    expect(src).toContain('bg-amber-300${prefersReducedMotion ? "" : " landing-pipeline-dot--live"}');
+    expect(css).toMatch(/@keyframes landing-pipeline-dot-pulse/);
+    expect(css).toMatch(/\.landing-pipeline-dot--live\s*\{[^}]*animation:\s*landing-pipeline-dot-pulse/);
+    expect(css).toMatch(/\.landing-pipeline-dot--live\s*\{\s*animation:\s*none;/);
+  });
+
+  it("영상 소리는 자동재생이 기본(켜짐 표시)이고 토글을 누르면 명시적 음소거로 바뀐다", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-video-sound-toggle");
+    // 2026-12-21 지시: 누를 때 켜지는 게 아니라 페이지 로드 자동재생이 기본 — SSR부터 켜짐 의도를 드러낸다
+    expect(html).toContain('data-video-sound-state="on"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-label="영상 소리 끄기"');
+    expect(html).toContain("영상 소리");
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("const [videoSoundOn, setVideoSoundOn] = useState(true);");
+    // 2026-12-21: 모바일 웹 소리 100% 차단 — 모바일에서는 토글을 눌러도 「muted」로 접혀 있다
+    expect(src).toContain('data-video-sound-state={videoSoundOn && !mobileAudioMuted ? "on" : "muted"}');
+    expect(src).toContain("<SpeakerIcon muted={!videoSoundOn || mobileAudioMuted} />");
+    expect(src).toContain('aria-label={mobileAudioMuted ? "모바일에서는 영상 소리가 재생되지 않습니다" : videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}');
+    expect(src).toContain("data-video-sound-mobile-blocked");
+    expect(src).toContain("disabled={mobileAudioMuted}");
+    expect(LANDING_VIDEO_VOLUME).toBe(0.4);
+  });
+
+  it("페이지 로드 즉시 자동재생을 시도하고, 명시적 음소거는 저장해 다음 방문의 자동재생을 막는다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    // 마운트 이펙트에서 바로 enable() 시도 — 브라우저가 허용하는 재방문/MEI에서는 즉시 들린다
+    expect(src).toContain("// 페이지 로드 즉시 자동재생 시도");
+    expect(src).toContain("const audio = getLoopAudio();\n    void audio.enable().then((ok) => {");
+    // 모바일 차단과 사용자의 명시적 음소거가 자동재생보다 우선한다
+    expect(src).toContain("if (mobile || readLandingSoundMuted()) {");
+    expect(src).toContain("writeLandingSoundMuted(!next);");
+    expect(src).toContain('export const LANDING_SOUND_MUTED_STORAGE_KEY = "vg-landing-sound-muted";');
+    expect(src).toContain("window.localStorage.getItem(LANDING_SOUND_MUTED_STORAGE_KEY) === \"1\"");
+    // 토글 클릭은 같은 호출 스택에서 enable/disable — 사용자가 직접 끄면 disable()이 제스처 언락도 뗀다
+    expect(src).toContain("// 클릭(사용자 제스처)과 같은 호출 스택에서 AudioContext를 만들고 깨운다 (Safari·Chrome 정책)");
+    // SSR(window 없음)에서는 안전하게 기본값(음소거 아님)으로 돌아간다
+    expect(LANDING_SOUND_MUTED_STORAGE_KEY).toBe("vg-landing-sound-muted");
+    expect(readLandingSoundMuted()).toBe(false);
+    expect(() => writeLandingSoundMuted(true)).not.toThrow();
+    expect(() => writeLandingSoundMuted(false)).not.toThrow();
+  });
+
+  it("분위기는 모노스페이스·tabular-nums·1px 헤어라인·다크 베이스 + 앰버 한 점(5% 이하)으로만 낸다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("font-mono");
+    expect(src).toContain("tabular-nums");
+    expect(src).toContain("border-white/10");
+    expect(src).toContain("text-amber-300/90");
+    expect(src).toContain("landing-terminal-panel");
+    expect(src).toContain("landing-terminal-sheen");
+    // 강조색 남발 금지 — 시안·에메랄드·보라 같은 두 번째 포인트 컬러를 쓰지 않는다
+    expect(src).not.toMatch(/sky-|emerald-|purple-|violet-|fuchsia-|rose-|pink-|indigo-/);
+    // 투명도 기반 텍스트 계층 (white/40 ~ white/90)
+    expect(src).toContain("text-white/75");
+    expect(src).toContain("text-white/55");
+    expect(src).toContain("text-white/40");
+    // 상단 1px 빛 반사와 패널 sheen은 globals.css에 정의한다
+    const css = read("src/app/globals.css");
+    expect(css).toContain(".landing-terminal-sheen");
+    expect(css).toContain(".landing-terminal-panel::before");
+    expect(css).toMatch(/height:\s*1px/);
+  });
+
+  it("아래 3단 스크롤 랜딩 섹션을 첫 화면 아래에 조용히 둔다", () => {
+    const html = renderGate();
+    expect(html).toContain('data-landing-section="lead-loop"');
+    expect(html).toContain('data-landing-section="primary-record"');
+    expect(html).toContain('data-landing-section="enter-cta"');
+
+    // 섹션 1 — 물리 → 시장 시차 루프 (실제 소스만)
+    expect(html).toContain("FIRMS");
+    expect(html).toContain("GPS 재밍");
+    expect(html).toContain("UKMTO · AIS");
+    expect(html).toContain("BGP");
+    expect(html).toContain("×N.N");
+    expect(html).toContain("공개 적중 기록");
+
+    // 섹션 2 — 신뢰 장치
+    expect(html).toContain("PRIMARY RECORD");
+    expect(html).toContain("미확인 원칙");
+    expect(html).toContain("자료 없음 / 미확인");
+    expect(html).toContain("1차 원문");
+    expect(html).toContain("6단 각주 심층보고서");
+  });
+
+  it("모션 줄이기 설정과 무관하게 영상이 항상 무음 자동재생된다 — 정지 포스터로 멈추지 않는다", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-globe-video");
+    expect(html).not.toContain("data-landing-globe-poster");
+    // 초기엔 metadata만 받고 재생 시작 시 tryPlay가 auto로 승격한다(렌더링 최적화 4차)
+    expect(html).toMatch(/<video[^>]*\bpreload="metadata"/i);
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain('video.preload = "auto"');
+    expect(src).toContain('video.setAttribute("preload", "auto")');
+    // 모션 줄이기 분기로 영상을 정지 포스터로 바꿔치기하지 않는다(2026-12-20 지시)
+    expect(src).not.toContain("useReducedMotion");
+    expect(src).not.toContain("reducedMotion ? (");
+    expect(src).not.toContain("!reducedMotion ? (");
+    // 영상 소리 토글도 항상 보인다
+    expect(src).toContain("data-landing-video-sound-toggle");
+  });
+
+  it("무음 자동재생을 속성과 명시적 play() 재시도로 보강한다 — <video>는 항상 무음이다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    // React는 muted를 프로퍼티로만 넣는다 → HTML 속성까지 박는다 (Safari·iOS·인앱 브라우저)
+    expect(src).toContain('el.setAttribute("muted", "")');
+    expect(src).toContain("el.defaultMuted = true;");
+    expect(src).toContain("el.playsInline = true;");
+    expect(src).toContain("video.setAttribute(\"muted\", \"\");");
+    expect(src).toContain("video.defaultMuted = true;");
+    // autoplay 속성에만 맡기지 않고 즉시·미디어 이벤트·가시성 복귀·첫 입력마다 다시 시도
+    expect(src).toContain("video.play()");
+    expect(src).toContain('"loadedmetadata"');
+    expect(src).toContain('"canplay"');
+    expect(src).toContain('"visibilitychange"');
+    expect(src).toContain('"pointerdown"');
+    expect(src).toContain('"touchstart"');
+    expect(src).toContain('video.addEventListener("pause", onPause)');
+    // 소리를 켜도 영상 요소는 절대 무음을 풀지 않는다 — 배경 음악은 Web Audio 무결점 루프가 맡는다
+    expect(src).toContain("const pinMuted = () => {");
+    expect(src).toContain("video.muted = true;");
+    expect(src).not.toContain("video.muted = !videoSoundOn");
+    expect(src).not.toContain("soundOnRef");
+  });
+
+  it("히어로 상단 바 정중앙에는 C안 엠블럼 심볼 하나만 단독으로 얹고, 이름은 좌상단에 둔다", () => {
+    const html = renderGate();
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    // 3단 그리드: 왼쪽 · 가운데(auto) 엠블럼 · 오른쪽 — 좌우 폭이 달라도 정확히 중앙이다
+    expect(header).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
+    // 정중앙 블록은 누름을 막지 않는다
+    expect(header).toMatch(/class="pointer-events-none[^"]*"[^>]*data-landing-emblem="topbar"/);
+    const emblemStart = header.indexOf('data-landing-emblem="topbar"');
+    expect(emblemStart).toBeGreaterThan(-1);
+    // 정중앙 블록 = 엠블럼 표식 하나뿐 — 워드마크(H1)·FACT TERMINAL·괘선을 두지 않는다
+    // (2026-12-24 새 원형 엠블럼부터 인라인 SVG 대신 정적 PNG <img>다)
+    const emblemEnd = header.indexOf("</div>", emblemStart);
+    const emblemBlock = header.slice(emblemStart, emblemEnd);
+    expect(emblemBlock).toContain('data-vg-emblem-symbol="compact"');
+    expect(emblemBlock).toContain("<img");
+    expect(emblemBlock).toContain('src="/brand/emblem-mark.png"');
+    expect(emblemBlock).not.toContain("<h1");
+    expect(emblemBlock).not.toContain("FACT TERMINAL");
+    expect(emblemBlock).not.toContain("CROSSCHECKGLOBE");
+    expect(emblemBlock).not.toContain("uppercase");
+    // 랜딩을 열자마자 시선을 잡는 크기 — 48px(md) / 56px(lg). 밝은 글로우·brightness 없이
+    // 어두운 슬레이트 음영과 딥 앰버 링으로 다크 터미널에 묵직하게 가라앉힌다
+    expect(emblemBlock).toContain(
+      'class="relative h-12 w-12 shrink-0 drop-shadow-[0_1px_3px_rgba(2,6,23,0.9)] lg:h-14 lg:w-14"',
+    );
+    expect(emblemBlock).toContain("bg-slate-950/80");
+    expect(emblemBlock).toContain("ring-1 ring-inset ring-amber-950/40 blur-md");
+    expect(emblemBlock).not.toContain("brightness-110");
+    expect(emblemBlock).not.toContain("bg-amber-400/25");
+    expect(emblemBlock).not.toContain("blur-xl");
+    expect(emblemBlock).not.toContain("245,158,11");
+    // 좌상단: BETA 배지 + CrossCheckGlobe(H1 #lang-gate-title) + 표어
+    expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
+    expect(header.indexOf("data-landing-beta-badge")).toBeLessThan(header.indexOf("<h1"));
+    expect(header.indexOf("<h1")).toBeLessThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
+    // 좌(BETA·이름·표어) → 중앙(엠블럼 심볼) → 우(터미널 상태) 순서
+    expect(emblemStart).toBeGreaterThan(header.indexOf("GEOPOLITICAL INTELLIGENCE"));
+    expect(emblemStart).toBeLessThan(header.indexOf("TERMINAL READY"));
+    expect(emblemStart).toBeLessThan(header.indexOf("ACCESS / 01"));
+    // 상단 바를 과하게 키우지 않는다 — 세로 여백은 py-1, 영상 위 블러 없이 불투명 단색 바
+    expect(header).toContain("px-4 py-1");
+    expect(header).toContain("bg-[#02040a]/90");
+    expect(header).not.toContain("backdrop-blur");
+    // 좁은 폭(768px)에서 표어·ACCESS 표기는 lg부터 보여 정중앙과 겹치지 않는다
+    expect(header).toMatch(/class="hidden truncate font-mono[^"]*lg:inline"/);
+    expect(header).toMatch(/class="hidden tabular-nums[^"]*lg:inline"/);
+  });
+
+  it("390px 모바일(컴팩트 게이트)에도 C안 엠블럼 심볼을 잘리지 않는 크기로 얹는다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const compactBranch = src.slice(
+      src.indexOf("if (isCompactViewport) {"),
+      src.indexOf('data-language-gate="hero"'),
+    );
+    expect(compactBranch).toContain('data-landing-emblem="compact"');
+    expect(compactBranch).toContain("<VerdictGlobeEmblemSymbol");
+    expect(compactBranch).toContain('variant="compact"');
+    expect(compactBranch).toContain("h-14 w-14");
+    // 모바일에서도 같은 다크 톤 — 밝은 글로우 없이 어두운 슬레이트 음영으로 가라앉힌다
+    expect(compactBranch).toContain("drop-shadow-[0_1px_3px_rgba(2,6,23,0.9)]");
+    expect(compactBranch).toContain("bg-slate-950/80");
+    expect(compactBranch).toContain("ring-1 ring-inset ring-amber-950/40 blur-md");
+    expect(compactBranch).not.toContain("bg-amber-400/25");
+    expect(compactBranch).not.toContain("brightness-110");
+    expect(src).not.toContain("bg-amber-400/25 blur-xl");
+    expect(src).not.toContain("drop-shadow-[0_0_12px_rgba(245,158,11,0.32)]");
+    expect(src).toContain(
+      'import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";',
+    );
+  });
+
+  it("히어로 상단 바에 베타 버전임을 한눈에 보이게 명시한다", () => {
+    const html = renderGate();
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header).toContain("data-landing-beta-badge");
+    expect(header).toContain(">BETA<");
+    expect(header).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
+    // 블룸버그 터미널 톤 — 모노스페이스 · 앰버 틱 컬러 · 1px 보더
+    expect(header).toContain("font-mono");
+    expect(header).toContain("border-amber-300/60");
+    expect(header).toContain("text-amber-200");
+    // 하단 바·모바일 압축 게이트에도 베타 표기
+    expect(html).toContain("VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA");
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect((src.match(/data-landing-beta-badge/g) ?? []).length).toBe(2);
+    expect(src).toContain("BETA NOTICE");
+    expect(src).toContain("data-landing-beta-note");
+    expect(src).toContain("지금은 Beta 버전입니다");
+    expect(src).toContain("is in Beta");
+  });
+
+  it("SEC 02 터미널 핵심 모듈 네 가지와 그 밖의 창을 한영으로 적는다", () => {
+    const html = renderGate();
+    expect(html).toContain('data-landing-section="modules"');
+    // 상황실 · 첩보전 · 조직도 · 6단 논문형 심층보고서
+    expect(html).toContain("SITUATION ROOM");
+    expect(html).toContain("상황실");
+    expect(html).toContain("중국 · 러시아 · 이란 · 북한(CRINK)");
+    expect(html).toContain("유럽 정치 격동");
+    expect(html).toContain("잠재 화약고");
+    expect(html).toContain("연관 자산 구도");
+    expect(html).toContain("ESPIONAGE");
+    expect(html).toContain("첩보전");
+    expect(html).toContain("서방 · 중립지대 · 반서방");
+    expect(html).toContain("PEOPLE");
+    expect(html).toContain("조직도");
+    expect(html).toContain("주요국과 국제기구");
+    expect(html).toContain("DEEP REPORT");
+    expect(html).toContain("6단 논문형 심층보고서");
+    expect(html).toContain("근거 · 한계 · 출처 각주");
+    // 그 밖의 창 — 실제 모듈명만
+    expect(html).toContain("예측시장");
+    expect(html).toContain("Polymarket · Kalshi");
+    expect(html).toContain("전쟁사 패턴");
+    expect(html).toContain("항로 위험도");
+    expect(html).toContain("색인함");
+    // 영어 문장도 함께
+    expect(html).toContain("Four desks you open right on the globe");
+    expect(html).toContain("Public activity from three blocs of intelligence services");
+  });
+
+  it("SEC 01 물리 → 시장 시차 구조를 FIRMS · GPS · UKMTO/AIS · BGP 와 예측시장까지 구체적으로 잇는다", () => {
+    const html = renderGate();
+    expect(html).toContain("NASA FIRMS");
+    expect(html).toContain("GPS JAM");
+    expect(html).toContain("UKMTO · AIS");
+    expect(html).toContain("GRID · BGP");
+    expect(html).toContain("평시 기준선");
+    expect(html).toContain("역매칭");
+    expect(html).toContain("공개 적중 기록");
+    // 움직이는 순서 — 물리 신호 → 예측시장 호가(Polymarket · Kalshi) → 언론 속보
+    expect(html).toContain('data-landing-section="lead-loop"');
+    expect(html).toContain("물리 신호");
+    expect(html).toContain("예측시장 호가");
+    expect(html).toContain("Polymarket · Kalshi");
+    expect(html).toContain("언론 속보");
+    // 과장하지 않는다 — 투자 조언 아님을 명시
+    expect(html).toContain("투자를 권하지 않습니다");
+    expect(html).toContain("This is not");
+    expect(html).toContain("investment advice");
+    // 한영 제목 짝
+    expect(html).toContain("Physical signals move before the headlines do");
+  });
+
+  it("768px 미만 모바일은 기존 언어 선택 창(LanguagePickButtons)을 그대로 둔다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain('import { LanguagePickButtons } from "@/components/LanguagePickButtons";');
+    expect(src).toContain("const isCompactViewport = useMobileFeedViewport();");
+    expect(src).toContain("if (isCompactViewport) {");
+    expect(src).toContain('data-language-gate="compact"');
+    expect(src).toContain("<LanguagePickButtons lang={lang} onChange={onSelect} size=\"hero\" />");
+  });
+
+  it("스크롤 커튼 — 히어로는 뒤에 고정되고 본문이 z-10으로 덮으며, 영상은 --landing-curtain으로 어두워져 사라진다", () => {
+    const html = renderGate();
+    // 커튼 본문이 히어로보다 높은 층(z-10)에 있고 불투명 배경으로 덮는다
+    expect(html).toMatch(/<div[^>]*class="relative z-10 bg-\[#03070f\]"[^>]*data-landing-curtain/);
+    expect(html).toContain("landing-terminal-hero-media");
+    expect(html).toContain("landing-terminal-hero-shade");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    // 스크롤 연동은 CSS 변수 + requestAnimationFrame + passive 스크롤 리스너
+    expect(src).toContain("window.requestAnimationFrame(update)");
+    expect(src).toContain('container.addEventListener("scroll", schedule, { passive: true })');
+    expect(src).toContain('stage.style.setProperty("--landing-curtain"');
+    expect(src).toContain("container.removeEventListener(\"scroll\", schedule)");
+    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 랜딩 언어 모드 + 영상 소리 토글 + 모바일 음소거 판별 + 화질 티어 + 라이브 파이프라인(활성 단계·모션 줄이기) 여섯뿐
+    expect((src.match(/useState(?:<[^>]*>)?\(/g) ?? []).length).toBe(6);
+    expect(src).not.toContain("setScroll");
+    expect(src).not.toContain("scrollProgress");
+    // 페이드아웃은 opacity·transform(합성 레이어)만 쓴다
+    expect(css).toMatch(/\.landing-terminal-hero-media\s*\{[^}]*opacity:\s*calc\(1 - var\(--landing-curtain/);
+    expect(css).toMatch(/\.landing-terminal-hero-media\s*\{[^}]*transform:\s*scale\(calc\(1 - 0\.05 \* var\(--landing-curtain/);
+    expect(css).toMatch(/\.landing-terminal-hero-shade\s*\{[^}]*opacity:\s*calc\(var\(--landing-curtain/);
+    // 전체화면 영상 레이어에 will-change를 상시 걸지 않는다 — GPU 층을 상시 점유한다
+    expect(css).not.toMatch(/\.landing-terminal-hero-media\s*\{[^}]*will-change\s*:/);
+  });
+
+  it("스크롤 텍스트 필 — '극단적인 팩트주의' 선언문이 어두운 회색(0.25)에서 흰색(1.0)으로 한 구절씩 켜진다", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-statement");
+    expect(html).toContain("data-landing-fill-section");
+    expect(html).toContain("data-landing-fill-line");
+    expect(LANDING_FACT_STATEMENT_KO).toBe(
+      "극단적인 팩트주의 — 추측·선동은 빼고 1차 원문·물리 센서·시장 호가만 대조한다",
+    );
+    expect(html).toContain("극단적인 팩트주의 —");
+    expect(html).toContain("추측·선동은 빼고");
+    expect(html).toContain("1차 원문·물리 센서·시장 호가만 대조한다");
+    expect(html).toContain('aria-label="극단적인 팩트주의 — 추측·선동은 빼고 1차 원문·물리 센서·시장 호가만 대조한다"');
+    // 한/영 병기
+    expect(html).toContain("Extreme fact discipline —");
+    expect(html).toContain("no speculation, no incitement");
+    expect(html).toContain("cross-check primary records, physical sensors and market quotes only");
+    expect((html.match(/data-landing-fill-line/g) ?? []).length).toBe(LANDING_FACT_STATEMENT_LINES.length);
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('section.style.setProperty("--landing-fill"');
+    expect(src).toContain("--landing-fill-i");
+    // 0.25(어두운 회색)에서 1(선명한 흰색)까지 clamp
+    expect(css).toMatch(/\.landing-terminal-fill-line\s*\{[^}]*opacity:\s*clamp\(\s*0\.25,/);
+    expect(css).toMatch(/\.landing-terminal-fill-line\s*\{[^}]*var\(--landing-fill, 0\) \* var\(--landing-fill-steps/);
+    expect(css).toMatch(/\.landing-terminal-fill-line\s*\{[^}]*will-change:\s*opacity/);
+  });
+
+  it("고정 카드 스택 — 01 물리 포착 → 02 평시 배수(×N.N) → 03 시장 시차 → 04 1차 원문이 포개지며 이전 카드가 scale 0.94로 물러난다", () => {
+    const html = renderGate();
+    expect(html).toContain("data-landing-stack");
+    expect(html).toContain("data-landing-stack-card");
+    expect((html.match(/data-landing-stack-card/g) ?? []).length).toBe(4);
+    expect(LANDING_FLOW_CARDS.map((card) => card.n)).toEqual(["01", "02", "03", "04"]);
+    expect(LANDING_FLOW_CARDS[0]!.ko).toBe("물리 포착");
+    expect(LANDING_FLOW_CARDS[1]!.ko).toBe("평시 배수(×N.N)");
+    expect(LANDING_FLOW_CARDS[2]!.ko).toBe("시장 시차");
+    expect(LANDING_FLOW_CARDS[3]!.ko).toBe("1차 원문");
+    for (const card of LANDING_FLOW_CARDS) {
+      expect(html).toContain(card.ko);
+      expect(html).toContain(card.en);
+      expect(html).toContain(card.koBody);
+    }
+    // 카드마다 sticky로 고정되고 층이 쌓인다
+    expect(html).toContain("landing-terminal-stack-card");
+    expect(html).toContain("sticky");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('current.style.setProperty("--stack-recede"');
+    expect(src).toContain('data-landing-stack-card');
+    // scale 1 → 0.94 (1 - 0.06) 물러남
+    expect(css).toMatch(/\.landing-terminal-stack-card\s*\{[^}]*transform:\s*scale\(calc\(1 - 0\.06 \* var\(--stack-recede/);
+    expect(css).toMatch(/\.landing-terminal-stack-card\s*\{[^}]*transform-origin:\s*center top/);
+  });
+
+  it("모션 줄이기 설정에서는 스크롤 연출을 멈추고 정적 상태로 둔다 — 영상 자동재생은 끊지 않는다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain('window.matchMedia("(prefers-reduced-motion: reduce)")');
+    expect(src).toContain("writeStaticState");
+    expect(src).toContain('stage.style.setProperty("--landing-fill", "1")');
+    // CSS에서도 정적 상태를 보장한다
+    expect(css).toContain(".landing-terminal-hero-media {\n    opacity: 1;\n    transform: none;");
+    expect(css).toContain(".landing-terminal-fill-line {\n    opacity: 1;");
+    expect(css).toContain(".landing-terminal-stack-card {\n    transform: none;\n    opacity: 1;");
+  });
+
+  it("랜딩 미디어 자산이 public/media에 있고 워커 25MiB 상한 안에 있다", () => {
+    expect(LANDING_GLOBE_VIDEO_SRC).toBe("/media/landing-globe-360.mp4");
+    expect(LANDING_GLOBE_POSTER_SRC).toBe("/media/landing-globe-poster.jpg");
+    expect(LANDING_LOOP_AUDIO_SRC).toBe("/media/landing-globe-360-loop.flac");
+    const video = `public${LANDING_GLOBE_VIDEO_SRC}`;
+    const poster = `public${LANDING_GLOBE_POSTER_SRC}`;
+    const loopAudio = `public${LANDING_LOOP_AUDIO_SRC}`;
+    expect(existsSync(video)).toBe(true);
+    expect(existsSync(poster)).toBe(true);
+    expect(existsSync(loopAudio)).toBe(true);
+    expect(statSync(video).size).toBeLessThan(25 * 1024 * 1024);
+    expect(statSync(loopAudio).size).toBeLessThan(25 * 1024 * 1024);
+    expect(statSync(poster).size).toBeGreaterThan(10_000);
+  });
+});
+
+describe("랜딩 [ KO | EN ] 세그먼트 스위치 — 스위치·한↔영 크기 반전", () => {
+  it("orderLandingPair — ko 모드는 한국어가 primary, en 모드는 영어가 primary(크기 반전)", () => {
+    expect(orderLandingPair(false, "한국어", "English")).toEqual({
+      primary: "한국어",
+      secondary: "English",
+      primaryLang: "ko",
+      secondaryLang: "en",
+    });
+    expect(orderLandingPair(true, "한국어", "English")).toEqual({
+      primary: "English",
+      secondary: "한국어",
+      primaryLang: "en",
+      secondaryLang: "ko",
+    });
+  });
+
+  it("헤더 상단 바 우측 끝에 슬림 [ KO | EN ] 세그먼트 스위치를 둔다 — 둥근 토글 아님·중앙 엠블럼 대칭 유지", () => {
+    const html = renderGate("ko");
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    expect(header).toContain('data-landing-lang-switch');
+    expect(header).toContain('role="group"');
+    expect(header).toContain('aria-label="랜딩 언어"');
+    expect(header).toContain('data-landing-lang-switch-btn="ko"');
+    expect(header).toContain('data-landing-lang-switch-btn="en"');
+    // 헤더 3단 그리드(중앙 C안 엠블럼 대칭) 유지 + 스위치는 상태 표기 오른쪽(우측 끝)
+    expect(header).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
+    expect(header).toContain('data-landing-emblem="topbar"');
+    expect(header.indexOf('data-landing-lang-switch')).toBeGreaterThan(header.indexOf("ACCESS / 01"));
+
+    const btnKo = header.match(/<button[^>]*data-landing-lang-switch-btn="ko"[^>]*>/)?.[0] ?? "";
+    const btnEn = header.match(/<button[^>]*data-landing-lang-switch-btn="en"[^>]*>/)?.[0] ?? "";
+    expect(btnKo).toContain('aria-pressed="true"');
+    expect(btnKo).toContain('aria-label="한국어 — 랜딩을 한국어로 전환"');
+    expect(btnEn).toContain('aria-pressed="false"');
+    expect(btnEn).toContain('aria-label="영어 — 랜딩을 영어로 전환"');
+    expect(btnKo).toContain('data-landing-lang-switch-active="true"');
+    expect(btnEn).toContain('data-landing-lang-switch-active="false"');
+
+    // 슬림 플랫 다크 터미널 세그먼트 — 얇은 slate 박스, 둥근 iOS 알약 아님
+    const start = header.indexOf('role="group"');
+    const end = header.indexOf("</div>", header.indexOf('data-landing-lang-switch-btn="en"'));
+    const switchBlock = header.slice(start, end);
+    expect(switchBlock).toContain("border-slate-700/70");
+    expect(switchBlock).toContain("font-mono");
+    expect(switchBlock).toContain("bg-slate-700/45");
+    expect(switchBlock).toContain("text-slate-100");
+    expect(switchBlock).toContain("text-slate-400/50");
+    expect(switchBlock).toContain("|");
+    expect(switchBlock).not.toMatch(/rounded/);
+
+    // en 모드에서는 EN이 눌림으로 표시되고 라벨도 영어
+    const htmlEn = renderGate("en");
+    const headerEn = htmlEn.slice(htmlEn.indexOf("<header"), htmlEn.indexOf("</header>"));
+    expect(headerEn).toContain('aria-label="Landing page language"');
+    const enBtnKo = headerEn.match(/<button[^>]*data-landing-lang-switch-btn="ko"[^>]*>/)?.[0] ?? "";
+    const enBtnEn = headerEn.match(/<button[^>]*data-landing-lang-switch-btn="en"[^>]*>/)?.[0] ?? "";
+    expect(enBtnKo).toContain('aria-pressed="false"');
+    expect(enBtnEn).toContain('aria-pressed="true"');
+  });
+
+  it("한국어 모드(ko) — 한국어가 큰 primary, 영어가 작은 secondary", () => {
+    const html = renderGate("ko");
+    const primaries = html.match(/data-landing-lang-role="primary" data-landing-lang="ko"/g) ?? [];
+    const secondaries = html.match(/data-landing-lang-role="secondary" data-landing-lang="en"/g) ?? [];
+    expect(primaries.length).toBeGreaterThan(15);
+    expect(secondaries.length).toBe(primaries.length);
+    expect(html).not.toContain('data-landing-lang-role="primary" data-landing-lang="en"');
+    expect(html).not.toContain('data-landing-lang-role="secondary" data-landing-lang="ko"');
+
+    // 스크롤 선언문 — 한국어가 lg:text-5xl 큰 글씨, 영어가 text-meta 작은 글씨
+    const koPrimary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="primary" data-landing-lang="ko">극단적인 팩트주의 —<\/span>/,
+    )?.[1];
+    expect(koPrimary).toContain("lg:text-5xl");
+    expect(koPrimary).not.toContain("font-en");
+    const enSecondary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="secondary" data-landing-lang="en">Extreme fact discipline —<\/span>/,
+    )?.[1];
+    expect(enSecondary).toContain("text-meta");
+    expect(enSecondary).toContain("font-en");
+    expect(enSecondary).not.toContain("text-5xl");
+
+    // 섹션 제목 — 한국어 h2 큼, 영어 p 작음
+    expect(html).toMatch(
+      /<h2 id="landing-why-title" class="mt-4[^"]*text-2xl[^"]*" data-landing-lang-role="primary" data-landing-lang="ko">속보가 나오기 전에, 물리 신호가 먼저 움직입니다<\/h2>/,
+    );
+    expect(html).toMatch(
+      /<p class="mt-1\.5[^"]*text-meta[^"]*font-en" data-landing-lang-role="secondary" data-landing-lang="en">Physical signals move before the headlines do<\/p>/,
+    );
+  });
+
+  it("영어 모드(en) — 영어가 큰 primary, 한국어가 작은 secondary로 한↔영 반전", () => {
+    const html = renderGate("en");
+    const primaries = html.match(/data-landing-lang-role="primary" data-landing-lang="en"/g) ?? [];
+    const secondaries = html.match(/data-landing-lang-role="secondary" data-landing-lang="ko"/g) ?? [];
+    expect(primaries.length).toBeGreaterThan(15);
+    expect(secondaries.length).toBe(primaries.length);
+    expect(html).not.toContain('data-landing-lang-role="primary" data-landing-lang="ko"');
+    expect(html).not.toContain('data-landing-lang-role="secondary" data-landing-lang="en"');
+
+    // 스크롤 선언문 — 영어가 lg:text-5xl 큰 글씨(font-en), 한국어가 text-meta 작은 글씨
+    const enPrimary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="primary" data-landing-lang="en">Extreme fact discipline —<\/span>/,
+    )?.[1];
+    expect(enPrimary).toContain("lg:text-5xl");
+    expect(enPrimary).toContain("font-en");
+    const koSecondary = html.match(
+      /<span class="([^"]*)" data-landing-lang-role="secondary" data-landing-lang="ko">극단적인 팩트주의 —<\/span>/,
+    )?.[1];
+    expect(koSecondary).toContain("text-meta");
+    expect(koSecondary).not.toContain("font-en");
+    expect(koSecondary).not.toContain("text-5xl");
+
+    // 섹션 제목 — 영어 h2 큼, 한국어 p 작음
+    expect(html).toMatch(
+      /<h2 id="landing-why-title" class="mt-4[^"]*text-2xl[^"]*font-en" data-landing-lang-role="primary" data-landing-lang="en">Physical signals move before the headlines do<\/h2>/,
+    );
+    expect(html).toMatch(
+      /<p class="mt-1\.5[^"]*text-meta[^"]*" data-landing-lang-role="secondary" data-landing-lang="ko">속보가 나오기 전에, 물리 신호가 먼저 움직입니다<\/p>/,
+    );
+
+    // 카드·모듈·신뢰·CTA 등 paired KO+EN 줄 모두 반전 — 한국어 큰 primary 0건
+    expect(html).toContain("Four desks you open right on the globe");
+    expect(html).toContain("Primary records");
+  });
+
+  it("스위치는 기존 랜딩 언어 저장 경로(publishLandingLanguage)로 즉시 기록한다", () => {
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain('import { publishLandingLanguage } from "@/lib/landingLanguage";');
+    expect(src).toContain("const handleLandingLangSwitch = useCallback((next: LabelLanguage) => {");
+    expect(src).toContain("publishLandingLanguage(next);");
+    expect(src).toContain('onClick={() => handleLandingLangSwitch("ko")}');
+    expect(src).toContain('onClick={() => handleLandingLangSwitch("en")}');
+    // 입장 버튼은 기존 그대로(onSelect) 유지된다
+    expect((src.match(/onClick=\{\(\) => onSelect\("ko"\)\}/g) ?? []).length).toBe(2);
+    expect((src.match(/onClick=\{\(\) => onSelect\("en"\)\}/g) ?? []).length).toBe(2);
+  });
+});

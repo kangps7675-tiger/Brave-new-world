@@ -98,7 +98,7 @@ export function nearestScenePlace(
 const LAYER_TOPICS: Array<{ keys: string[]; ko: string; en: string }> = [
   { keys: ["showWarZones", "showGdeltWar", "showMilitaryActivity"], ko: "전선·교전", en: "Fronts & combat" },
   { keys: ["showUkraineControl", "showNeptun"], ko: "우크라이나 전황", en: "Ukraine front" },
-  { keys: ["showAis", "showShippingLanes", "showLogisticsRisk", "showPorts"], ko: "해상 물류", en: "Maritime logistics" },
+  { keys: ["showAis", "showShippingLanes", "showLogisticsRisk"], ko: "해상 물류", en: "Maritime logistics" },
   { keys: ["showUkmtoIncidents", "showNavareaWarnings"], ko: "해상 경보", en: "Maritime alerts" },
   { keys: ["showOilPipelines", "showGasPipelines", "showLngTerminals", "showSubseaPipelines"], ko: "에너지 배관", en: "Energy pipelines" },
   { keys: ["showSubmarineCables", "showInternetExchanges"], ko: "해저 케이블", en: "Subsea cables" },

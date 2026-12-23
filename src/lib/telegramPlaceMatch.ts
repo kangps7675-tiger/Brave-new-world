@@ -11,7 +11,7 @@ export type TelegramPlaceHit = {
   label: string;
   lat: number;
   lng: number;
-  source: "ukraine" | "israel" | "middle-east";
+  source: "ukraine" | "israel" | "middle-east" | "east-asia";
   /**
    * 매칭 정밀도.
    *  - "city": 도시·오블라스트·해협 등 좁은 지점 (사건 발생지로 신뢰)
@@ -28,7 +28,46 @@ type PlaceEntry = {
   precision: "city" | "country";
   /** 표시용 라벨 (영문 우선) */
   label: string;
+  /** 주 이름이 아니라 그 안의 도시·읍 — 같은 글에 주 이름이 함께 나오면 이쪽이 이긴다 */
+  town?: boolean;
 };
+
+/**
+ * 우크라이나 전선 도시·읍 — 경보 구역 사전(`ukraineAlertZones.ts`)에는 주 중심 도시만 있어
+ * 「Nikopol district, Dnipropetrovsk region」 글이 더 긴 이름인 Dnipropetrovsk(드니프로 시 좌표)에 꿰였다
+ * (2026-12-20 점검: 니코폴 속보가 100km 떨어진 드니프로에 찍힘). 좌표는 시가지 중심 대략값이다.
+ */
+const UKRAINE_FRONTLINE_TOWNS: Array<{ label: string; lat: number; lng: number; aliases: string[] }> = [
+  { label: "Nikopol", lat: 47.57, lng: 34.4, aliases: ["Nikopol", "Нікополь", "Никополь", "니코폴"] },
+  { label: "Marhanets", lat: 47.64, lng: 34.63, aliases: ["Marhanets", "Marganets", "Марганець", "Марганец"] },
+  { label: "Kryvyi Rih", lat: 47.91, lng: 33.39, aliases: ["Kryvyi Rih", "Krivoy Rog", "Кривий Ріг", "Кривой Рог", "크리비리흐"] },
+  { label: "Pavlohrad", lat: 48.53, lng: 35.87, aliases: ["Pavlohrad", "Pavlograd", "Павлоград"] },
+  { label: "Synelnykove", lat: 48.32, lng: 35.52, aliases: ["Synelnykove", "Синельникове", "Синельниково"] },
+  { label: "Kamianske", lat: 48.51, lng: 34.61, aliases: ["Kamianske", "Кам'янське", "Каменское"] },
+  { label: "Kramatorsk", lat: 48.74, lng: 37.58, aliases: ["Kramatorsk", "Краматорськ", "Краматорск", "크라마토르스크"] },
+  { label: "Sloviansk", lat: 48.85, lng: 37.6, aliases: ["Sloviansk", "Slovyansk", "Слов'янськ", "Славянск", "슬로뱐스크"] },
+  { label: "Kostiantynivka", lat: 48.53, lng: 37.71, aliases: ["Kostiantynivka", "Kostyantynivka", "Костянтинівка", "Константиновка"] },
+  { label: "Druzhkivka", lat: 48.63, lng: 37.53, aliases: ["Druzhkivka", "Дружківка", "Дружковка"] },
+  { label: "Pokrovsk", lat: 48.28, lng: 37.18, aliases: ["Pokrovsk", "Покровськ", "Покровск", "포크로우스크"] },
+  { label: "Dobropillia", lat: 48.47, lng: 37.08, aliases: ["Dobropillia", "Dobropillya", "Добропілля", "Доброполье"] },
+  { label: "Lyman", lat: 48.99, lng: 37.81, aliases: ["Lyman", "Лиман"] },
+  { label: "Kupiansk", lat: 49.71, lng: 37.62, aliases: ["Kupiansk", "Kupyansk", "Куп'янськ", "Купянск", "쿠피안스크"] },
+  { label: "Izium", lat: 49.21, lng: 37.26, aliases: ["Izium", "Izyum", "Ізюм", "Изюм"] },
+  { label: "Chuhuiv", lat: 49.84, lng: 36.69, aliases: ["Chuhuiv", "Чугуїв", "Чугуев"] },
+  { label: "Vovchansk", lat: 50.29, lng: 36.94, aliases: ["Vovchansk", "Вовчанськ", "Волчанск"] },
+  { label: "Lozova", lat: 48.89, lng: 36.32, aliases: ["Lozova", "Лозова", "Лозовая"] },
+  { label: "Bilopillia", lat: 51.15, lng: 34.31, aliases: ["Bilopillia", "Білопілля", "Белополье"] },
+  { label: "Okhtyrka", lat: 50.31, lng: 34.9, aliases: ["Okhtyrka", "Охтирка", "Ахтырка"] },
+  { label: "Shostka", lat: 51.86, lng: 33.48, aliases: ["Shostka", "Шостка"] },
+  { label: "Konotop", lat: 51.24, lng: 33.2, aliases: ["Konotop", "Конотоп"] },
+  { label: "Huliaipole", lat: 47.66, lng: 36.26, aliases: ["Huliaipole", "Hulyaipole", "Гуляйполе"] },
+  { label: "Orikhiv", lat: 47.57, lng: 35.79, aliases: ["Orikhiv", "Оріхів", "Орехов"] },
+  { label: "Enerhodar", lat: 47.5, lng: 34.66, aliases: ["Enerhodar", "Energodar", "Енергодар", "Энергодар"] },
+  { label: "Kremenchuk", lat: 49.07, lng: 33.42, aliases: ["Kremenchuk", "Кременчук"] },
+  { label: "Bila Tserkva", lat: 49.8, lng: 30.12, aliases: ["Bila Tserkva", "Біла Церква", "Белая Церковь"] },
+  { label: "Ochakiv", lat: 46.61, lng: 31.55, aliases: ["Ochakiv", "Очаків", "Очаков"] },
+  { label: "Beryslav", lat: 46.84, lng: 33.43, aliases: ["Beryslav", "Берислав"] },
+];
 
 /** 중동·걸프 주요 지점 — 영·한·현지 별칭 */
 const MIDDLE_EAST_PLACES: Array<{
@@ -70,6 +109,145 @@ const MIDDLE_EAST_PLACES: Array<{
   { label: "Iran", lat: 32.4279, lng: 53.688, aliases: ["Iran", "إيران", "이란"] },
   { label: "Yemen", lat: 15.5527, lng: 48.5164, aliases: ["Yemen", "Houthi", "اليمن", "예멘"] },
   { label: "Iraq", lat: 33.2232, lng: 43.6793, aliases: ["Iraq", "Iraqi", "العراق", "이라크"] },
+];
+
+/**
+ * 동아시아 전선 — 대만해협·남중국해·한반도.
+ * 텔레그램 경보에서 이 지역이 나오는 일은 드물지만, 나올 때 좌표가 없으면
+ * 전선 속보 목록에 올릴 수 없어 사전에 둔다. 바다 이름은 해역 중심점이라
+ * "대략 이 해역"이라는 뜻이고, 화면에는 해역 이름을 그대로 쓴다.
+ * 나라 단위(대만·북한)는 다른 지명이 없을 때만 쓰는 낮은 정밀도로 둔다.
+ */
+const EAST_ASIA_PLACES: Array<{
+  label: string;
+  lat: number;
+  lng: number;
+  /** 지도·속보에서 쓸 지역 갈래 */
+  regionId: "taiwan" | "korea";
+  precision?: "city" | "country";
+  aliases: string[];
+}> = [
+  { label: "Taipei", lat: 25.033, lng: 121.5654, regionId: "taiwan", aliases: ["Taipei", "臺北", "台北", "타이베이"] },
+  { label: "Kaohsiung", lat: 22.6273, lng: 120.3014, regionId: "taiwan", aliases: ["Kaohsiung", "高雄", "가오슝"] },
+  { label: "Keelung", lat: 25.1283, lng: 121.7419, regionId: "taiwan", aliases: ["Keelung", "基隆", "지룽"] },
+  { label: "Taichung", lat: 24.1477, lng: 120.6736, regionId: "taiwan", aliases: ["Taichung", "臺中", "台中", "타이중"] },
+  { label: "Tainan", lat: 22.9999, lng: 120.227, regionId: "taiwan", aliases: ["Tainan", "臺南", "台南", "타이난"] },
+  { label: "Hualien", lat: 23.9911, lng: 121.6111, regionId: "taiwan", aliases: ["Hualien", "花蓮", "화롄"] },
+  { label: "Hsinchu", lat: 24.8138, lng: 120.9675, regionId: "taiwan", aliases: ["Hsinchu", "新竹", "신주"] },
+  { label: "Kinmen", lat: 24.4368, lng: 118.3171, regionId: "taiwan", aliases: ["Kinmen", "Quemoy", "金門", "金门", "진먼", "금문도"] },
+  { label: "Matsu Islands", lat: 26.1605, lng: 119.9499, regionId: "taiwan", aliases: ["Matsu Islands", "Matsu", "馬祖", "마쭈"] },
+  { label: "Penghu", lat: 23.5711, lng: 119.5793, regionId: "taiwan", aliases: ["Penghu", "Pescadores", "澎湖", "펑후"] },
+  { label: "Pratas Island", lat: 20.7, lng: 116.72, regionId: "taiwan", aliases: ["Pratas Island", "Pratas", "Dongsha", "東沙", "둥사"] },
+  { label: "Taiping Island", lat: 10.377, lng: 114.365, regionId: "taiwan", aliases: ["Taiping Island", "Itu Aba", "太平島", "太平岛", "타이핑"] },
+  {
+    label: "Taiwan Strait",
+    lat: 24.5,
+    lng: 119.5,
+    regionId: "taiwan",
+    aliases: ["Taiwan Strait", "Taiwan Straits", "臺灣海峽", "台灣海峽", "台湾海峡", "대만해협", "대만 해협"],
+  },
+  { label: "South China Sea", lat: 14.0, lng: 114.0, regionId: "taiwan", aliases: ["South China Sea", "남중국해", "南中國海", "南海"] },
+  { label: "Scarborough Shoal", lat: 15.15, lng: 117.75, regionId: "taiwan", aliases: ["Scarborough Shoal", "Huangyan Dao", "Bajo de Masinloc", "黃岩島", "黄岩岛", "황옌다오", "스카버러"] },
+  { label: "Second Thomas Shoal", lat: 9.75, lng: 115.85, regionId: "taiwan", aliases: ["Second Thomas Shoal", "Ayungin", "Ren'ai Reef", "仁愛暗沙", "仁爱暗沙", "아윙긴"] },
+  { label: "Spratly Islands", lat: 9.5, lng: 114.0, regionId: "taiwan", aliases: ["Spratly Islands", "Spratlys", "南沙群島", "南沙群岛", "스프래틀리"] },
+  { label: "Paracel Islands", lat: 16.5, lng: 112.0, regionId: "taiwan", aliases: ["Paracel Islands", "Paracels", "西沙群島", "西沙群岛", "서사군도"] },
+  { label: "Senkaku Islands", lat: 25.75, lng: 123.48, regionId: "taiwan", aliases: ["Senkaku Islands", "Senkaku", "Diaoyu Islands", "Diaoyu", "尖閣諸島", "钓鱼岛", "釣魚台", "센카쿠", "댜오위다오"] },
+  { label: "East China Sea", lat: 28.0, lng: 125.0, regionId: "taiwan", aliases: ["East China Sea", "동중국해", "東中國海", "东海"] },
+  { label: "Yellow Sea", lat: 35.0, lng: 123.0, regionId: "korea", aliases: ["Yellow Sea", "황해", "서해", "黃海", "黄海"] },
+  { label: "Seoul", lat: 37.5665, lng: 126.978, regionId: "korea", aliases: ["Seoul", "서울", "ソウル"] },
+  { label: "Incheon", lat: 37.4563, lng: 126.7052, regionId: "korea", aliases: ["Incheon", "인천", "仁川"] },
+  { label: "Pyongyang", lat: 39.0392, lng: 125.7625, regionId: "korea", aliases: ["Pyongyang", "평양", "平壤"] },
+  { label: "Yeonpyeong Island", lat: 37.66, lng: 125.7, regionId: "korea", aliases: ["Yeonpyeong Island", "Yeonpyeong", "연평도", "延坪島"] },
+  { label: "Baengnyeong Island", lat: 37.97, lng: 124.63, regionId: "korea", aliases: ["Baengnyeong Island", "Baengnyeong", "백령도", "白翎島"] },
+  { label: "DMZ", lat: 38.32, lng: 127.2, regionId: "korea", aliases: ["DMZ", "Demilitarized Zone", "비무장지대"] },
+  {
+    label: "North Korea",
+    lat: 40.34,
+    lng: 127.51,
+    regionId: "korea",
+    precision: "country",
+    aliases: ["North Korea", "DPRK", "북한", "조선민주주의인민공화국"],
+  },
+  {
+    label: "Taiwan",
+    lat: 23.7,
+    lng: 120.96,
+    regionId: "taiwan",
+    precision: "country",
+    aliases: ["Taiwan", "대만", "臺灣", "台灣", "台湾"],
+  },
+];
+
+const EAST_ASIA_REGION_BY_LABEL = new Map<string, "taiwan" | "korea">(
+  EAST_ASIA_PLACES.map((p) => [p.label, p.regionId]),
+);
+
+/** 동아시아 지명이면 지도·속보 지역 갈래(대만·한반도)를 돌려준다 */
+export function eastAsiaRegionForLabel(label: string): "taiwan" | "korea" | null {
+  return EAST_ASIA_REGION_BY_LABEL.get(label) ?? null;
+}
+
+/**
+ * 우크라이나 경보문은 지명을 변화형으로 쓴다 — "Одеської області", "Дніпропетровщина",
+ * "на Київщині". 정확 일치 사전으로는 절반이 걸리지 않아, 어간이 긴 것만 골라
+ * 뒤에 변화 어미가 붙은 형태까지 찾는다. 정확 일치가 하나도 없을 때만 쓴다.
+ */
+const UKRAINE_STEMS: Array<{ stem: string; zone: string }> = [
+  { stem: "дніпропетров", zone: "Dnipro" },
+  { stem: "днепропетров", zone: "Dnipro" },
+  { stem: "дніпр", zone: "Dnipro" },
+  { stem: "днепр", zone: "Dnipro" },
+  { stem: "запорізьк", zone: "Zaporizhzhia" },
+  { stem: "запоріж", zone: "Zaporizhzhia" },
+  { stem: "запорож", zone: "Zaporizhzhia" },
+  { stem: "кіровоград", zone: "Kirovohrad" },
+  { stem: "кировоград", zone: "Kirovohrad" },
+  { stem: "кропивниц", zone: "Kropyvnytskyi" },
+  { stem: "миколаїв", zone: "Mykolaiv" },
+  { stem: "миколаєв", zone: "Mykolaiv" },
+  { stem: "николаев", zone: "Mykolaiv" },
+  { stem: "одещ", zone: "Odesa" },
+  { stem: "одес", zone: "Odesa" },
+  { stem: "харків", zone: "Kharkiv" },
+  { stem: "харков", zone: "Kharkiv" },
+  { stem: "харьков", zone: "Kharkiv" },
+  { stem: "чернігів", zone: "Chernihiv" },
+  { stem: "чернігов", zone: "Chernihiv" },
+  { stem: "чернигов", zone: "Chernihiv" },
+  { stem: "полтав", zone: "Poltava" },
+  { stem: "херсон", zone: "Kherson" },
+  { stem: "донеч", zone: "Donetsk" },
+  { stem: "донец", zone: "Donetsk" },
+  { stem: "луганщ", zone: "Luhansk" },
+  { stem: "луганськ", zone: "Luhansk" },
+  { stem: "луганск", zone: "Luhansk" },
+  { stem: "київщ", zone: "Kyiv" },
+  { stem: "київськ", zone: "Kyiv" },
+  { stem: "києв", zone: "Kyiv" },
+  { stem: "киевщ", zone: "Kyiv" },
+  { stem: "киев", zone: "Kyiv" },
+  { stem: "житомир", zone: "Zhytomyr" },
+  { stem: "віннич", zone: "Vinnytsia" },
+  { stem: "виннич", zone: "Vinnytsia" },
+  { stem: "львівщ", zone: "Lviv" },
+  { stem: "львовск", zone: "Lviv" },
+  { stem: "тернопіл", zone: "Ternopil" },
+  { stem: "тернопол", zone: "Ternopil" },
+  { stem: "рівнен", zone: "Rivne" },
+  { stem: "ровен", zone: "Rivne" },
+  { stem: "волин", zone: "Volyn" },
+  { stem: "хмельнич", zone: "Khmelnytskyi" },
+  { stem: "черкащ", zone: "Cherkasy" },
+  { stem: "черкас", zone: "Cherkasy" },
+  { stem: "чернівеч", zone: "Chernivtsi" },
+  { stem: "чернівц", zone: "Chernivtsi" },
+  { stem: "черновц", zone: "Chernivtsi" },
+  { stem: "закарпат", zone: "Zakarpattia" },
+  { stem: "ужгород", zone: "Uzhhorod" },
+  { stem: "івано-франків", zone: "Ivano-Frankivsk" },
+  { stem: "сумськ", zone: "Sumy" },
+  { stem: "сумщин", zone: "Sumy" },
+  { stem: "крим", zone: "Crimea" },
 ];
 
 const UA_LABEL_BY_NORM = new Map<string, string>([
@@ -187,6 +365,22 @@ function buildGazetteer(): PlaceEntry[] {
     });
   }
 
+  for (const town of UKRAINE_FRONTLINE_TOWNS) {
+    for (const alias of town.aliases) {
+      const key = normalizePlaceKey(alias);
+      if (isTooShortKey(key)) continue;
+      entries.push({
+        name: alias,
+        lat: town.lat,
+        lng: town.lng,
+        source: "ukraine",
+        precision: "city",
+        label: town.label,
+        town: true,
+      });
+    }
+  }
+
   for (const z of israelOrefZones as Array<{ name: string; lat: number; lng: number }>) {
     const key = normalizePlaceKey(z.name);
     if (isTooShortKey(key)) continue;
@@ -218,6 +412,22 @@ function buildGazetteer(): PlaceEntry[] {
     }
   }
 
+  for (const place of EAST_ASIA_PLACES) {
+    const precision: "city" | "country" = place.precision ?? "city";
+    for (const alias of place.aliases) {
+      const key = normalizePlaceKey(alias);
+      if (isTooShortKey(key)) continue;
+      entries.push({
+        name: alias,
+        lat: place.lat,
+        lng: place.lng,
+        source: "east-asia",
+        precision,
+        label: place.label,
+      });
+    }
+  }
+
   // 긴 이름 우선 (Kharkiv Oblast > Kharkiv, Strait of Hormuz > Hormuz)
   entries.sort((a, b) => b.name.length - a.name.length);
   return entries;
@@ -228,20 +438,63 @@ const GAZETTEER = buildGazetteer();
 function sourcePriority(regionHint: TelegramAlertRegion | undefined, source: PlaceEntry["source"]): number {
   if (regionHint === "ukraine") {
     if (source === "ukraine") return 0;
-    if (source === "middle-east" || source === "israel") return 1;
+    if (source === "middle-east" || source === "israel" || source === "east-asia") return 1;
     return 2;
   }
   if (regionHint === "middle-east") {
     if (source === "israel" || source === "middle-east") return 0;
-    if (source === "ukraine") return 1;
+    if (source === "ukraine" || source === "east-asia") return 1;
     return 2;
   }
   return 0;
 }
 
 /**
+ * 우크라이나 주 이름 변화형 매칭 — 정확 일치 사전이 놓친 "Одеської області" 같은 표기를 잡는다.
+ * 어간 뒤에는 키릴 문자 어미만 붙을 수 있고, 앞에는 키릴 문자가 붙으면 안 된다.
+ */
+export function matchUkraineStemPlace(text: string): TelegramPlaceHit | null {
+  const haystack = normalizePlaceKey(text ?? "");
+  if (haystack.length < 4) return null;
+  const zones = new Map(listUkraineAlertZones().map((z) => [z.name, z] as const));
+  // 키이우 시의 «Дніпровський район»(드니프로우스키 구)는 드니프로 시가 아니다.
+  // 짧은 어간 дніпр/днепр는 이 구 이름에 걸리므로, 같은 글에 키이우 어간이 있으면 건너뛴다.
+  const mentionsKyiv = /(?<![\p{Script=Cyrillic}])(?:київ|києв|киев)/iu.test(haystack);
+  for (const { stem, zone } of UKRAINE_STEMS) {
+    if (zone === "Dnipro" && mentionsKyiv && (stem === "дніпр" || stem === "днепр")) continue;
+    const entry = zones.get(zone);
+    if (!entry) continue;
+    let re: RegExp;
+    try {
+      re = new RegExp(`(?<![\\p{Script=Cyrillic}])${stem}[\\p{Script=Cyrillic}]*(?![\\p{Script=Cyrillic}])`, "iu");
+    } catch {
+      re = new RegExp(`(^|[^а-яіїєґё])${stem}[а-яіїєґё]*`, "iu");
+    }
+    if (!re.test(haystack)) continue;
+    return {
+      label: UA_LABEL_BY_NORM.get(normalizePlaceKey(entry.name)) ?? entry.name.replace(/\s+Oblast$/i, ""),
+      lat: entry.lat,
+      lng: entry.lng,
+      source: "ukraine",
+      precision: "city",
+    };
+  }
+  return null;
+}
+
+/**
+ * 영어 경보의 「Kyiv's Dnipro district」·「Dnipro district of Kyiv」는 키이우 시의 구 이름이다.
+ * 정확 일치에서 Dnipro(6자)가 Kyiv(4자)보다 길어 드니프로 시로 찍혔다(2026-12-23 4차 점검).
+ * 같은 글에 키이우가 있고 Dnipro 바로 뒤에 district·raion이 오면 Dnipro 후보를 뺀다.
+ */
+function isKyivDniproDistrict(haystackNorm: string): boolean {
+  return /\b(?:kyiv|kiev)s?\b/.test(haystackNorm) && /\bdnipro(?:vskyi|vskiy|vsky)?\s+(?:district|raion|rayon)\b/.test(haystackNorm);
+}
+
+/**
  * 본문에서 사전 지명이 정확히 잡히면 좌표 반환.
  * 여러 개면 지역 힌트 우선 → 더 긴 이름.
+ * 정확 일치가 없으면 우크라이나 주 이름 변화형(어간)까지 본다.
  */
 export function resolveTelegramPlace(
   text: string,
@@ -256,8 +509,10 @@ export function resolveTelegramPlace(
   let bestPri = 99;
 
   const precisionRank = (p: "city" | "country") => (p === "city" ? 0 : 1);
+  const skipDnipro = isKyivDniproDistrict(haystack);
 
   for (const entry of GAZETTEER) {
+    if (skipDnipro && entry.label === "Dnipro") continue;
     const placeNorm = normalizePlaceKey(entry.name);
     if (!textHasExactPlace(haystack, placeNorm)) continue;
     const pri = sourcePriority(regionHint, entry.source);
@@ -269,6 +524,9 @@ export function resolveTelegramPlace(
     } else if (precisionRank(entry.precision) !== precisionRank(best.precision)) {
       // 같은 소스면 도시(city)를 국가(country)보다 우선 — 부수 국가언급 오탐 방지
       better = precisionRank(entry.precision) < precisionRank(best.precision);
+    } else if (Boolean(entry.town) !== Boolean(best.town)) {
+      // 주 이름(Dnipropetrovsk)보다 그 안의 도시(Nikopol)가 사건 자리에 가깝다
+      better = Boolean(entry.town);
     } else {
       better = entry.name.length > best.name.length;
     }
@@ -278,7 +536,9 @@ export function resolveTelegramPlace(
     }
   }
 
-  if (!best) return null;
+  // 「Kyiv's」는 정규화 뒤 «kyivs»라 정확 일치에 안 걸린다. 키이우 구 이름 글이면 키이우로 둔다.
+  if (!best && skipDnipro) best = GAZETTEER.find((e) => e.label === "Kyiv" && e.source === "ukraine") ?? null;
+  if (!best) return matchUkraineStemPlace(raw);
   return {
     label: best.label,
     lat: best.lat,
@@ -312,8 +572,10 @@ function collectPlaceOccurrences(rawText: string): PlaceOccurrence[] {
   const haystack = normalizePlaceKey(rawText);
   if (haystack.length < 3) return [];
   const byLabel = new Map<string, PlaceOccurrence>();
+  const skipDnipro = isKyivDniproDistrict(haystack);
 
   for (const entry of GAZETTEER) {
+    if (skipDnipro && entry.label === "Dnipro") continue;
     const placeNorm = normalizePlaceKey(entry.name);
     if (isTooShortKey(placeNorm)) continue;
     if (!textHasExactPlace(haystack, placeNorm)) continue;
@@ -334,6 +596,14 @@ function collectPlaceOccurrences(rawText: string): PlaceOccurrence[] {
     });
   }
   return [...byLabel.values()];
+}
+
+/**
+ * 글에 나온 도시·지역 이름이 몇 갈래인지. 여러 도시를 늘어놓은 하루치 정리 글이나
+ * 여러 곳을 맞힌 보도를 한 점에 꿰지 않으려고 센다.
+ */
+export function countPlaceLabels(text: string): number {
+  return new Set(collectPlaceOccurrences(text).map((o) => o.hit.label)).size;
 }
 
 /** 지명 바로 뒤에 붙은 한국어 조사 하나 (없으면 null) */

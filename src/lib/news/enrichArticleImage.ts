@@ -4,6 +4,7 @@
  */
 
 import { isArticleUrl } from "@/lib/news/articleLink";
+import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
 import { hasLampPhoto, normalizeLampImageUrl } from "@/lib/news/lampThumbnail";
 import { canFetchArticle } from "@/lib/news/robotsTxt";
 import type { NewsStreamItem } from "@/lib/news/types";
@@ -161,6 +162,10 @@ export async function enrichNewsStreamImages(
 
   const stripped = items.map((item) => {
     if (!item.imageUrl) return item;
+    // 로고·배너·워터마크 스톡 미리보기는 사진이 아니다 — 보강 전에 버린다
+    if (!isPlausibleArticleImageUrl(item.imageUrl)) {
+      return { ...item, imageUrl: undefined };
+    }
     try {
       const host = extractHostname(item.imageUrl) || extractHostname(item.link);
       if (host && isCrinkBlockedImageHost(host)) {

@@ -4,7 +4,6 @@ import { coerceBootViewerMode, coerceViewerMode } from "./viewerModePolicy";
 describe("viewerModePolicy", () => {
   it("지정학 외 모드는 지정학으로", () => {
     expect(coerceViewerMode("economy", false)).toBe("conflict");
-    expect(coerceViewerMode("history", false)).toBe("conflict");
     expect(coerceViewerMode("live", false)).toBe("conflict");
     expect(coerceViewerMode("conflict", false)).toBe("conflict");
   });

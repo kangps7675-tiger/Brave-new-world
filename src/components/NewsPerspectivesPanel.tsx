@@ -9,6 +9,7 @@ import {
   useLocalizedTextMap,
 } from "@/hooks/useLocalizedTextMap";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 export type NewsPerspectiveView = {
   title: string;
@@ -80,7 +81,7 @@ export function NewsPerspectivesPanel({
 
   return (
     <aside
-      className="pointer-events-auto absolute right-3 top-[5.75rem] z-[600] flex max-h-[min(72vh,560px)] w-[min(94vw,380px)] flex-col overflow-hidden rounded-2xl border border-slate-500/25 bg-[#0b1020]/95 shadow-2xl backdrop-blur-xl"
+      className="pointer-events-auto absolute right-3 top-[5.75rem] z-[600] flex max-h-[min(72vh,560px)] w-[min(94vw,380px)] flex-col overflow-hidden rounded-2xl border border-slate-500/25 bg-[#0b1020]/95 shadow-2xl"
       role="dialog"
       aria-modal="false"
       aria-label={en ? "News perspectives" : "사건 관점 모음"}
@@ -95,7 +96,7 @@ export function NewsPerspectivesPanel({
               {en ? k.en : k.ko}
             </span>
             {placeLabel ? (
-              <span className="text-meta text-slate-400">📍 {placeLabel}</span>
+              <span className="text-meta text-slate-400"><span className="inline-flex items-center gap-0.5"><LineIcon name="pin" size={12} />{placeLabel}</span></span>
             ) : null}
             <span className="text-meta text-slate-500">
               · {en ? `${perspectives.length} sources` : `${perspectives.length}개 매체`}

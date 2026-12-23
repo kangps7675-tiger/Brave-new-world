@@ -16,7 +16,6 @@ import type {
   TransportPath,
   UkraineSettlement,
 } from "@/data/geoTypes";
-import type { HapiConflictCasualtiesPayload } from "@/lib/hapiConflictCasualties";
 import type { MediazonaCasualtySnapshot } from "@/lib/mediazonaCasualties";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { GlobeLodTier } from "@/lib/globeLod";
@@ -49,7 +48,6 @@ export interface SituationHtmlMarkersParams {
   isEconomyViewer: boolean;
   /** 해운 위험 첫 화면 — 핵탄두 보유량 같은 지정학 개관 마커를 숨긴다 */
   isMaritimeView?: boolean;
-  isHistoryViewer?: boolean;
   isCompactUi: boolean;
   labelLanguage: LabelLanguage;
 
@@ -66,7 +64,6 @@ export interface SituationHtmlMarkersParams {
   showTzevaAdom: boolean;
   showNewfeedsIranAttacks: boolean;
 
-  hapiCasualties: HapiConflictCasualtiesPayload;
   mediazonaCasualties: MediazonaCasualtySnapshot | null;
   showUcdpEvents: boolean;
   staticGlobePoints: StaticGlobePoint[];
@@ -75,6 +72,8 @@ export interface SituationHtmlMarkersParams {
   hoveredPath: TransportPath | null;
 
   showNuclearSites: boolean;
+  /** 핵탄두 보유량(OWID) — 배경 참조 레이어, 기본 OFF (#502) */
+  showNuclearStockpiles?: boolean;
 
   mapZoom: number;
   ukraineSettlements: UkraineSettlement[];
@@ -101,7 +100,6 @@ export function useSituationHtmlMarkers(
   const {
     isEconomyViewer,
     isMaritimeView = false,
-    isHistoryViewer = false,
     isCompactUi,
     labelLanguage,
     gdeltTensionTags,
@@ -114,20 +112,19 @@ export function useSituationHtmlMarkers(
     showDiplomaticTension,
     showTzevaAdom,
     showNewfeedsIranAttacks,
-    hapiCasualties,
     mediazonaCasualties,
     showUcdpEvents,
     staticGlobePoints,
     hoveredPolygon,
     hoveredPath,
     showNuclearSites,
+    showNuclearStockpiles = false,
     mapZoom,
     ukraineSettlements,
     viinaDisplay,
     layerViewState,
   } = params;
   // 전선 사상자·UCDP 레이어 제거 — 호출부 시그니처 호환용
-  void hapiCasualties;
   void mediazonaCasualties;
   void showUcdpEvents;
   void staticGlobePoints;
@@ -148,12 +145,12 @@ export function useSituationHtmlMarkers(
 
   /** 텔레그램 속보 → 지명 hit 흰 네온 */
   const telegramNeonMarkers = useMemo<TelegramNeonMarker[]>(() => {
-    if (isEconomyViewer || isHistoryViewer || isCompactUi || !showTelegramOsint) return [];
+    if (isEconomyViewer || isCompactUi || !showTelegramOsint) return [];
     return buildTelegramMapDots(telegramAlerts);
-  }, [isCompactUi, isEconomyViewer, isHistoryViewer, showTelegramOsint, telegramAlerts]);
+  }, [isCompactUi, isEconomyViewer, showTelegramOsint, telegramAlerts]);
 
   const situationCalloutMarkers = useMemo<SituationCalloutMarker[]>(() => {
-    if (isEconomyViewer || isHistoryViewer) return [];
+    if (isEconomyViewer) return [];
     const nearEnough =
       globeLodTier === "continent" ||
       globeLodTier === "regional" ||
@@ -219,7 +216,6 @@ export function useSituationHtmlMarkers(
     filterCenter.lng,
     globeLodTier,
     isEconomyViewer,
-    isHistoryViewer,
     showDiplomaticTension,
     showNewfeedsIranAttacks,
     showTzevaAdom,
@@ -232,14 +228,16 @@ export function useSituationHtmlMarkers(
   const visibleCasualtySkullMarkers = useMemo<CasualtySkullHtmlMarker[]>(() => [], []);
 
   /**
-   * OWID 핵탄두 보유량 — 각국 좌표 위 ICBM 아이콘 + 탄두 수 (지정학 뷰 자동 표시).
+   * OWID 핵탄두 보유량 — 각국 좌표 위 ICBM 아이콘 + 탄두 수.
+   * 배경 참조 레이어라 기본 OFF (#502) — 레이어 서랍에서 켜야 나온다.
    */
   const safecastReadings = useSafecastNearNuclear(
-    showNuclearSites && !isEconomyViewer && !isHistoryViewer,
+    showNuclearSites && !isEconomyViewer,
   );
 
   const nuclearStockpileMarkers = useMemo<NuclearStockpileHtmlMarker[]>(() => {
-    if (isEconomyViewer || isHistoryViewer || isMaritimeView) return [];
+    if (!showNuclearStockpiles) return [];
+    if (isEconomyViewer || isMaritimeView) return [];
     const casualtyPts = casualtySkullMarkers.map((m) => ({ lat: m.lat, lng: m.lng }));
     const MIN_SEP_DEG = 2.1; // 마커 간 최소 간격(°)
     const MAX_SHIFT_DEG = 4.0; // 국가에서 벗어나는 최대 이동량 상한
@@ -297,10 +295,10 @@ export function useSituationHtmlMarkers(
         year: seed.year,
       };
     });
-  }, [casualtySkullMarkers, isEconomyViewer, isHistoryViewer, isMaritimeView]);
+  }, [casualtySkullMarkers, isEconomyViewer, isMaritimeView, showNuclearStockpiles]);
 
   const safecastGaugesGeoJson = useMemo(() => {
-    if (!showNuclearSites || isEconomyViewer || isHistoryViewer) {
+    if (!showNuclearSites || isEconomyViewer) {
       return {
         type: "FeatureCollection" as const,
         features: [],
@@ -310,7 +308,7 @@ export function useSituationHtmlMarkers(
       safecastReadings,
       labelLanguage === "en" ? "en" : "ko",
     );
-  }, [isEconomyViewer, isHistoryViewer, labelLanguage, safecastReadings, showNuclearSites]);
+  }, [isEconomyViewer, labelLanguage, safecastReadings, showNuclearSites]);
 
   const ukraineSettlementHtmlMarkers = useMemo<UkraineSettlementHtmlMarker[]>(() => {
     if (!showUkraineControl) return [];

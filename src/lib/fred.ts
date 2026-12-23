@@ -25,7 +25,7 @@ export const FRED_SERIES_BY_SYMBOL: Record<string, string> = {
   "CL=F": "DCOILWTICO", // WTI Crude Oil (Cushing)
   "BZ=F": "DCOILBRENTEU", // Brent Crude (Europe)
   "NG=F": "DHHNGSP", // Henry Hub Natural Gas Spot
-  "GC=F": "GOLDAMGBD228NLBM", // Gold, London PM fixing (USD)
+  // 금(LBMA 고시가)은 FRED에서 2022년에 빠졌고 LBMA 저작권 계열이라 쓰지 않는다 — 금은 Databento·Yahoo
   "DX-Y.NYB": "DTWEXBGS", // Nominal Broad USD Index
   "KRW=X": "DEXKOUS", // South Korean Won to One U.S. Dollar
   "JPY=X": "DEXJPUS", // Japanese Yen to One U.S. Dollar
@@ -59,6 +59,8 @@ export type FredReading = {
   changePercent: number | null;
   /** 오래된→최신 순 종가 (스파크라인용) */
   sparkline: number[];
+  /** 스파크라인 점의 관측일(UTC 자정 기준 epoch ms) — sparkline과 같은 순서·길이 */
+  sparklineAt: number[];
   /** 최신 관측 날짜 (YYYY-MM-DD) */
   asOf: string | null;
 };
@@ -118,15 +120,15 @@ export async function fetchFredSeriesReading(
       prev && prev.value !== 0 ? ((latest.value - prev.value) / prev.value) * 100 : null;
 
     // 스파크라인은 오름차순(과거→현재)
-    const sparkline = valid
-      .slice()
-      .reverse()
-      .map((o) => o.value);
+    const ascending = valid.slice().reverse();
+    const sparkline = ascending.map((o) => o.value);
+    const sparklineAt = ascending.map((o) => Date.parse(`${o.date}T00:00:00Z`));
 
     return {
       price: latest.value,
       changePercent: changePercent != null && Number.isFinite(changePercent) ? changePercent : null,
       sparkline,
+      sparklineAt,
       asOf: latest.date,
     };
   } catch {

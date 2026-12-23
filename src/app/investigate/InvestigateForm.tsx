@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { brandName } from "@/lib/brand";
+import { GLOBE_ENTER_HREF } from "@/lib/navExits";
 import { pick } from "@/components/landing/landingCopy";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 
@@ -159,7 +160,7 @@ export function InvestigateForm() {
           <>
             {brandName("ko")}는 기사를 사실로 단정하지 않습니다. 장소·시각을 뽑고,
             지도 근거가 있으면 확인·일부 확인으로 나눕니다. 근거가 없으면{" "}
-            <strong className="font-medium text-slate-300">확인 못 함</strong>으로
+            <strong className="font-medium text-slate-300">확인 못함</strong>으로
             남깁니다.
           </>
         )}
@@ -169,7 +170,7 @@ export function InvestigateForm() {
         {lang === "en" ? (
           <>
             If you already have a result link, go back to the{" "}
-            <Link href="/" className="text-rose-200/80 underline underline-offset-2">
+            <Link href={GLOBE_ENTER_HREF} className="text-rose-200/80 underline underline-offset-2">
               globe
             </Link>{" "}
             and keep reading the case.
@@ -177,10 +178,10 @@ export function InvestigateForm() {
         ) : (
           <>
             이미 있는 결과 링크가 있으면{" "}
-            <Link href="/" className="text-rose-200/80 underline underline-offset-2">
+            <Link href={GLOBE_ENTER_HREF} className="text-rose-200/80 underline underline-offset-2">
               지구본으로
             </Link>
-            돌아가 사건을 이어서 볼 수 있습니다.
+            돌아가면 사건을 이어서 볼 수 있습니다.
           </>
         )}
       </p>

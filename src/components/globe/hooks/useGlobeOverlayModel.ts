@@ -1,9 +1,11 @@
 "use client";
 
+import { useDepsProbe } from "@/lib/useDepsProbe";
 import { useMemo } from "react";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { TransportPath } from "@/data/geoTypes";
 import { deconflictTheaterHtmlOverlays } from "@/lib/htmlOverlayDeconflict";
+import { stripCorridorOverlayPaths } from "@/lib/corridorOverlayPolicy";
 import type { GlobePoint, HtmlOverlayMarker } from "@/components/globe/types";
 
 export type UseGlobeOverlayModelOptions = {
@@ -19,13 +21,11 @@ export type UseGlobeOverlayModelOptions = {
   visibleLsibBoundary: TransportPath[];
   disputeZonePaths: TransportPath[];
   frictionWarZonePaths: TransportPath[];
-  territorialWarZonePaths: TransportPath[];
   eastAsiaAdizPaths: TransportPath[];
   plaIncursionHeatPaths: TransportPath[];
   axisNetworkPaths: TransportPath[];
   briTradePaths: TransportPath[];
   gtaTradePaths: TransportPath[];
-  strategicCorridorBackgroundPaths: TransportPath[];
   strategicCorridorPaths: TransportPath[];
   alliedLogisticsCorridorPaths: TransportPath[];
   sanctionsEvasionCorridorPaths: TransportPath[];
@@ -41,6 +41,8 @@ export type UseGlobeOverlayModelOptions = {
   armsEmbargoFramePaths: TransportPath[];
   ukmtoHatchPaths: TransportPath[];
   navareaHatchPaths: TransportPath[];
+  /** 군사훈련·실사격 통제구역 (앰버 빗금) */
+  militaryZonePaths: TransportPath[];
   exerciseHatchPaths: TransportPath[];
   shipMoveTrailPaths: TransportPath[];
   gevTrackPath: TransportPath | null;
@@ -61,13 +63,13 @@ export type UseGlobeOverlayModelOptions = {
   neptunImpactHtmlMarkers: HtmlOverlayMarker[];
   frictionPinMarkers: HtmlOverlayMarker[];
   frictionStageMarkers: HtmlOverlayMarker[];
-  territorialPinMarkers: HtmlOverlayMarker[];
-  territorialStageMarkers: HtmlOverlayMarker[];
   exerciseHtmlMarkers: HtmlOverlayMarker[];
   financialHubMarkers: HtmlOverlayMarker[];
   reefWatchFeatureMarkers: HtmlOverlayMarker[];
   reefWatchTrafficMarkers: HtmlOverlayMarker[];
   shipMoveHtmlMarkers: HtmlOverlayMarker[];
+  navalActivityMarkers: HtmlOverlayMarker[];
+  landActivityMarkers: HtmlOverlayMarker[];
   chinaTheaterIncidentMarkers: HtmlOverlayMarker[];
   koreaMissileIncidentMarkers: HtmlOverlayMarker[];
   russiaStrikeIncidentMarkers: HtmlOverlayMarker[];
@@ -76,6 +78,8 @@ export type UseGlobeOverlayModelOptions = {
   reconSatelliteMarkers: HtmlOverlayMarker[];
   strategicPostureMarkers: HtmlOverlayMarker[];
   strategicOverviewCalloutMarkers: HtmlOverlayMarker[];
+  /** 에너지 시설 지진·열점 이상 — 이상이 잡힌 시설 좌표에만 선다(평시 빈 배열) */
+  energyAnomalyMarkers: HtmlOverlayMarker[];
 };
 
 export type UseGlobeOverlayModelResult = {
@@ -107,13 +111,11 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     visibleLsibBoundary,
     disputeZonePaths,
     frictionWarZonePaths,
-    territorialWarZonePaths,
     eastAsiaAdizPaths,
     plaIncursionHeatPaths,
     axisNetworkPaths,
     briTradePaths,
     gtaTradePaths,
-    strategicCorridorBackgroundPaths,
     strategicCorridorPaths,
     alliedLogisticsCorridorPaths,
     sanctionsEvasionCorridorPaths,
@@ -129,6 +131,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     armsEmbargoFramePaths,
     ukmtoHatchPaths,
     navareaHatchPaths,
+    militaryZonePaths,
     exerciseHatchPaths,
     shipMoveTrailPaths,
     gevTrackPath,
@@ -148,13 +151,13 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     neptunImpactHtmlMarkers,
     frictionPinMarkers,
     frictionStageMarkers,
-    territorialPinMarkers,
-    territorialStageMarkers,
     exerciseHtmlMarkers,
     financialHubMarkers,
     reefWatchFeatureMarkers,
     reefWatchTrafficMarkers,
     shipMoveHtmlMarkers,
+    navalActivityMarkers,
+    landActivityMarkers,
     chinaTheaterIncidentMarkers,
     koreaMissileIncidentMarkers,
     russiaStrikeIncidentMarkers,
@@ -163,6 +166,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     reconSatelliteMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
+    energyAnomalyMarkers,
   } = options;
 
   const globePoints = useMemo<GlobePoint[]>(() => {
@@ -202,22 +206,16 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
   ]);
 
   const rawGlobePaths = useMemo<TransportPath[]>(
-    () => [
+    // 전략 회랑 계열(점선 회랑·축 관계망·BRI·DFC 호)은 지도에 그리지 않는다 —
+    // 데이터는 오른쪽 「회랑」 탭의 텍스트 목록(`CorridorTextPanel`)으로만 보여 준다.
+    () => stripCorridorOverlayPaths([
       ...visibleDisputeBoundaries,
       ...visibleLsibBoundary,
       ...disputeZonePaths,
       ...frictionWarZonePaths,
-      ...territorialWarZonePaths,
       ...eastAsiaAdizPaths,
       ...plaIncursionHeatPaths,
-      ...axisNetworkPaths,
-      ...briTradePaths,
       ...gtaTradePaths,
-      ...strategicCorridorBackgroundPaths,
-      ...strategicCorridorPaths,
-      ...alliedLogisticsCorridorPaths,
-      ...sanctionsEvasionCorridorPaths,
-      ...usDfcSupplyPaths,
       ...crinkInfraPaths,
       ...visibleShipping,
       ...maritimeRoutePaths,
@@ -229,17 +227,17 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...armsEmbargoFramePaths,
       ...ukmtoHatchPaths,
       ...navareaHatchPaths,
+      ...militaryZonePaths,
       ...exerciseHatchPaths,
       ...shipMoveTrailPaths,
       ...(gevTrackPath ? [gevTrackPath] : []),
       ...strategicSupportPaths,
-    ],
+    ]),
     [
       armsEmbargoFramePaths,
       axisNetworkPaths,
       briTradePaths,
       gtaTradePaths,
-      strategicCorridorBackgroundPaths,
       strategicCorridorPaths,
       alliedLogisticsCorridorPaths,
       sanctionsEvasionCorridorPaths,
@@ -249,10 +247,10 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       eastAsiaAdizPaths,
       plaIncursionHeatPaths,
       frictionWarZonePaths,
-      territorialWarZonePaths,
       railPaths,
       ukmtoHatchPaths,
       navareaHatchPaths,
+      militaryZonePaths,
       exerciseHatchPaths,
       shipMoveTrailPaths,
       gevTrackPath,
@@ -268,17 +266,19 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     ],
   );
 
+  useDepsProbe("htmlOverlayMarkers", () => ({ airportPortHtmlMarkers, chinaTheaterIncidentMarkers, koreaMissileIncidentMarkers, russiaStrikeIncidentMarkers, europeDroneIncidentMarkers, conflictEventMarkers, reconSatelliteMarkers, visibleCasualtySkullMarkers, exerciseHtmlMarkers, financialHubMarkers, reefWatchFeatureMarkers, reefWatchTrafficMarkers, frictionPinMarkers, frictionStageMarkers, shipMoveHtmlMarkers, navalActivityMarkers, landActivityMarkers, gdeltTagHtmlMarkers, newsStreamNeonMarkers, newsInsightCalloutMarkers, telegramNeonMarkers, globePoints, neptunHtmlMarkers, neptunImpactHtmlMarkers, nuclearStockpileMarkers, situationCalloutMarkers, ukraineSettlementHtmlMarkers, usCarrierHtmlMarkers, strategicPostureMarkers, strategicOverviewCalloutMarkers, energyAnomalyMarkers }));
+
   const htmlOverlayMarkers = useMemo<HtmlOverlayMarker[]>(() => {
+    // GDELT 위치 핀(globePoints·gdeltTagHtmlMarkers)과 군용기·민항기·선박(AIS)은 여기 없다 —
+    // 모두 MapLibre symbol 레이어로 이전됐다(gdeltPinSymbols.ts · milAircraftSymbols.ts · aisVesselSymbols.ts).
+    // 최대 164개의 GDELT 핀 DOM이 되살아나지 않게 다시 넣지 말 것.
     const markers: HtmlOverlayMarker[] = [
-      ...globePoints,
       ...airportPortHtmlMarkers,
       ...situationCalloutMarkers,
       ...visibleCasualtySkullMarkers,
       ...nuclearStockpileMarkers,
       ...ukraineSettlementHtmlMarkers,
       ...usCarrierHtmlMarkers,
-      // 군용기·민항기·선박(AIS)은 여기 없다 — symbol 레이어로 이전됨.
-      ...gdeltTagHtmlMarkers,
       ...newsStreamNeonMarkers,
       ...newsInsightCalloutMarkers,
       ...telegramNeonMarkers,
@@ -286,13 +286,13 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...neptunImpactHtmlMarkers,
       ...frictionPinMarkers,
       ...frictionStageMarkers,
-      ...territorialPinMarkers,
-      ...territorialStageMarkers,
       ...exerciseHtmlMarkers,
       ...financialHubMarkers,
       ...reefWatchFeatureMarkers,
       ...reefWatchTrafficMarkers,
       ...shipMoveHtmlMarkers,
+      ...navalActivityMarkers,
+      ...landActivityMarkers,
       ...chinaTheaterIncidentMarkers,
       ...koreaMissileIncidentMarkers,
       ...russiaStrikeIncidentMarkers,
@@ -301,9 +301,17 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...reconSatelliteMarkers,
       ...strategicPostureMarkers,
       ...strategicOverviewCalloutMarkers,
+      ...energyAnomalyMarkers,
     ];
     // MapLibre는 htmlAltitude 미지원 — 사망자·콜아웃·뉴스네온이 한 좌표에 묶이지 않게 분리
-    return deconflictTheaterHtmlOverlays(markers);
+    // 좌표가 NaN/∞인 마커가 하나라도 <Marker>까지 가면 MapLibre setLngLat이 던져
+    // ErrorBoundary(globe-boot)가 지구본 전체를 다시 띄운다 → 화면이 튄다. 여기서 걸러낸다.
+    const valid = markers.filter((m) => {
+      const lat = m.displayKind === "recon-sat-html" ? (m.orbitLat ?? m.lat) : m.lat;
+      const lng = m.displayKind === "recon-sat-html" ? (m.orbitLng ?? m.lng) : m.lng;
+      return Number.isFinite(lat) && Number.isFinite(lng);
+    });
+    return deconflictTheaterHtmlOverlays(valid);
   }, [
     airportPortHtmlMarkers,
     chinaTheaterIncidentMarkers,
@@ -319,14 +327,12 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     reefWatchTrafficMarkers,
     frictionPinMarkers,
     frictionStageMarkers,
-    territorialPinMarkers,
-    territorialStageMarkers,
     shipMoveHtmlMarkers,
-    gdeltTagHtmlMarkers,
+    navalActivityMarkers,
+    landActivityMarkers,
     newsStreamNeonMarkers,
     newsInsightCalloutMarkers,
     telegramNeonMarkers,
-    globePoints,
     neptunHtmlMarkers,
     neptunImpactHtmlMarkers,
     nuclearStockpileMarkers,
@@ -335,6 +341,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     usCarrierHtmlMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
+    energyAnomalyMarkers,
   ]);
 
   return { globePoints, rawGlobePaths, htmlOverlayMarkers };

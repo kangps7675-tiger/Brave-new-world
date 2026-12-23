@@ -27,7 +27,7 @@ export function MapInitFailedOverlay({ onRetry }: { onRetry: () => void }) {
     lang === "ko"
       ? {
           title: "지도를 불러오지 못했습니다",
-          body: "그래픽(WebGL) 초기화에 실패했습니다. 브라우저를 최신 버전으로 업데이트하거나 다른 브라우저에서 시도해보세요.",
+          body: "화면을 그리는 그래픽 기능(WebGL)을 켜지 못했습니다. 브라우저를 최신 버전으로 올리거나 다른 브라우저에서 열어 보세요.",
           retry: "다시 시도",
         }
       : {
@@ -40,7 +40,7 @@ export function MapInitFailedOverlay({ onRetry }: { onRetry: () => void }) {
     <div
       role="alert"
       aria-live="assertive"
-      className="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-[#04070f]/92 px-6 text-center backdrop-blur-sm"
+      className="absolute inset-0 z-[600] flex flex-col items-center justify-center gap-3 bg-[#04070f]/92 px-6 text-center"
     >
       <p className="text-sm font-semibold text-slate-100">{copy.title}</p>
       <p className="max-w-xs text-xs leading-relaxed text-slate-400">{copy.body}</p>

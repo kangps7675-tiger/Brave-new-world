@@ -7,11 +7,26 @@ import { DEVICE_BOOT_SCRIPT } from "@/hooks/deviceQueries";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { PushOptInBanner } from "@/components/PushOptInBanner";
 import { ServiceWorkerBoot } from "@/components/ServiceWorkerBoot";
+import { NativeAppBoot } from "@/components/NativeAppBoot";
 import { UiFontBoot } from "@/components/UiFontBoot";
 import { GameShellGuard } from "@/components/GameShellGuard";
+import { ClientInspectGuard } from "@/components/ClientInspectGuard";
+import { ExternalLinkGuard } from "@/components/ExternalLinkGuard";
 import { UI_FONT_BOOT_SCRIPT } from "@/lib/fontPrefs";
+import { MOBILE_AUDIO_BLOCK_BOOT_SCRIPT } from "@/lib/mobileAudioBlock";
+import { MobileAudioGuard } from "@/components/MobileAudioGuard";
 import { SITE_URL, absoluteUrl } from "@/lib/siteUrl";
 import "./globals.css";
+
+/**
+ * 브랜드 자산(엠블럼·OG 카드·앱 아이콘)을 새로 구울 때마다 올리는 버전.
+ * Discord/X/Kakao는 URL이 그대로면 캐시된 옛 미리보기를 계속 보여 주므로 쿼리로 깬다.
+ * 2026-12-24 새 원형 엠블럼 + CrossCheckGlobe OG 카드 = v2.
+ */
+const BRAND_ASSET_VERSION = "2";
+const OG_IMAGE = `/brand/og-1200x630.png?v=${BRAND_ASSET_VERSION}`;
+const ICON_512 = `/brand/icon-512.png?v=${BRAND_ASSET_VERSION}`;
+const APPLE_ICON_180 = `/brand/apple-icon-180.png?v=${BRAND_ASSET_VERSION}`;
 
 /** Wanted Sans — 상황실 본문·헤드라인. 글자 범위로 쪼갠 woff2라 화면이 쓰는 글자만 받는다. */
 const WANTED_SANS_CSS =
@@ -64,14 +79,14 @@ const jetbrainsMono = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "conflict-view — Geopolitical alerts, with the evidence, on a globe",
+  title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
   description:
     "지정학 속보를 출처와 확인 상태와 함께 지구본 위에서 보는 서비스. A 3D globe that pins geopolitical alerts to where they happen, each with its sources and a check status.",
   alternates: { canonical: absoluteUrl("/") },
   openGraph: {
     type: "website",
-    siteName: "conflict-view",
-    title: "conflict-view — Geopolitical alerts, with the evidence, on a globe",
+    siteName: "CrossCheckGlobe",
+    title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
     description:
       "전쟁·외교·선거 소식을 출처와 확인 상태와 함께. Conflict, diplomacy, and election alerts with their sources and a check status, on one globe.",
     url: "/",
@@ -81,31 +96,37 @@ export const metadata: Metadata = {
     alternateLocale: ["en_US"],
     images: [
       {
-        url: "/brand/og-1200x630.png",
+        url: OG_IMAGE,
         width: 1200,
         height: 630,
-        alt: "conflict-view — a 3D globe of geopolitical alerts with evidence",
+        alt: "CrossCheckGlobe — Geopolitical alerts, each with its sources and check status, on a globe",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "conflict-view — Geopolitical alerts, with the evidence, on a globe",
+    title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
     description:
       "Geopolitical alerts with their sources and check status, on a single interactive 3D globe.",
-    images: ["/brand/og-1200x630.png"],
+    images: [OG_IMAGE],
   },
   icons: {
-    icon: [{ url: "/brand/icon-512.png", sizes: "512x512", type: "image/png" }],
-    apple: [{ url: "/brand/apple-icon-180.png", sizes: "180x180", type: "image/png" }],
+    icon: [{ url: ICON_512, sizes: "512x512", type: "image/png" }],
+    apple: [{ url: APPLE_ICON_180, sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "conflict-view",
+    title: "CrossCheckGlobe",
   },
   other: {
     "mobile-web-app-capable": "yes",
+  },
+  // 네이버 서치어드바이저 소유확인 (2026-12-24 crosscheckglobe.com 토큰)
+  verification: {
+    other: {
+      "naver-site-verification": "67452f579aeb23d372de82ab285d6bac53d8fbc1",
+    },
   },
   formatDetection: {
     telephone: false,
@@ -153,10 +174,18 @@ export default function RootLayout({
         <Script id="cv-ui-font-boot" strategy="beforeInteractive">
           {UI_FONT_BOOT_SCRIPT}
         </Script>
+        {/* 모바일 웹 소리 100% 차단 — 하이드레이션 전에 html[data-mobile-audio-blocked]를 박는다 */}
+        <Script id="cv-mobile-audio-boot" strategy="beforeInteractive">
+          {MOBILE_AUDIO_BLOCK_BOOT_SCRIPT}
+        </Script>
         <UiFontBoot />
+        <MobileAudioGuard />
         <GameShellGuard />
+        <ClientInspectGuard />
+        <ExternalLinkGuard />
         {children}
         <ServiceWorkerBoot />
+        <NativeAppBoot />
         <PushOptInBanner />
         <PwaInstallPrompt />
         <Analytics />

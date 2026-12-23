@@ -160,7 +160,7 @@ export function createNuclearStockpileElement(
   tip.style.pointerEvents = "none";
   tip.style.boxShadow = "0 4px 12px rgba(0,0,0,0.5)";
   tip.innerHTML = `<div style="font-weight:700">${escapeHtml(name)}</div>
-    <div>${escapeHtml(input.warheads.toLocaleString("en-US"))} ${escapeHtml(countLabel)} · ${input.year}</div>
+    <div>${escapeHtml(input.warheads.toLocaleString("en-US"))} ${escapeHtml(countLabel)} · ${escapeHtml(String(input.year))}</div>
     <div style="opacity:0.7;font-size:9px;margin-top:2px">Our World in Data</div>`;
 
   el.append(tip, iconWrap, num);

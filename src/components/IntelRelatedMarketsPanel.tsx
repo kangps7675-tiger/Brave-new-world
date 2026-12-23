@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { SecFinancialsDialog } from "@/components/globe/markets/SecFinancialsPanel";
+import { isSecFinancialsEligibleTicker } from "@/lib/secFinancials";
 import {
   formatTickerChangePercent,
   formatTickerPrice,
@@ -31,9 +34,21 @@ import { SovereignRatesPanel } from "@/components/SovereignRatesPanel";
 import { listDatabentoSpikes } from "@/lib/tickerSpikeTelegraph";
 import { TICKER_SPIKE_THRESHOLD_PERCENT } from "@/lib/news/intelStackMode";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
+import {
+  getBreakingMarketFocus,
+  subscribeBreakingMarketFocus,
+} from "@/lib/breakingMarketFocus";
+import {
+  axisTimesWithQuote,
+  breakingPinLabel,
+  eventPinPoint,
+  pinFraction,
+  sparklinePoints,
+} from "@/lib/breakingMarketLink";
 
 type StockTickersResponse = {
   tickers?: StockTickerItem[];
+  receivedAt?: string;
   error?: string;
 };
 
@@ -53,10 +68,17 @@ function TickerSparkline({
   data,
   tone,
   large,
+  pinAt,
+  pinTimes,
+  lang = "ko",
 }: {
   data: number[];
   tone: keyof typeof SPARKLINE_STROKE;
   large?: boolean;
+  /** 속보 핀 시각(epoch ms) — 이 카드가 지금 가리키는 자산일 때만 넘어온다 */
+  pinAt?: number | null;
+  pinTimes?: number[];
+  lang?: "ko" | "en";
 }) {
   const width = large ? 120 : 72;
   const height = large ? 36 : 28;
@@ -65,35 +87,66 @@ function TickerSparkline({
     return <span className={`block w-full rounded bg-white/5 ${large ? "h-9" : "h-7"}`} />;
   }
 
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const range = max - min || 1;
-  const points = data
-    .map((value, index) => {
-      const x = (index / (data.length - 1)) * width;
-      const y = height - ((value - min) / range) * (height - 4) - 2;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  const points = sparklinePoints(data, width, height, 2);
+  if (!points) {
+    return <span className={`block w-full rounded bg-white/5 ${large ? "h-9" : "h-7"}`} />;
+  }
+  const pin =
+    pinAt != null && large
+      ? eventPinPoint(data, pinTimes, pinAt, width, height, 2)
+      : null;
+  const fraction = pinAt != null ? pinFraction(pinTimes, pinAt) : null;
+  const pinLabel = pinAt != null ? breakingPinLabel(pinAt, lang) : null;
+  const pointList = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
   return (
-    <svg
-      width="100%"
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
-      className="w-full"
-      aria-hidden
-    >
-      <polyline
-        fill="none"
-        stroke={SPARKLINE_STROKE[tone]}
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={points}
-      />
-    </svg>
+    <div className="relative">
+      <svg
+        width="100%"
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        className="w-full"
+        aria-hidden
+      >
+        <polyline
+          fill="none"
+          stroke={SPARKLINE_STROKE[tone]}
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={pointList}
+        />
+        {pin ? (
+          <g data-market-card-pin>
+            <title>{pinLabel}</title>
+            <line
+              x1={pin.x}
+              x2={pin.x}
+              y1={0}
+              y2={height}
+              stroke="#f59e0b"
+              strokeWidth="1.2"
+              strokeDasharray="3 2"
+            />
+            <circle cx={pin.x} cy={pin.y} r="2.4" fill="#f59e0b" />
+          </g>
+        ) : null}
+      </svg>
+      {pin && fraction != null && pinLabel ? (
+        <span
+          data-market-card-pin-label
+          className="pointer-events-none absolute -top-0.5 whitespace-nowrap text-micro font-bold leading-none text-amber-300"
+          style={{
+            left: `${(fraction * 100).toFixed(2)}%`,
+            transform:
+              fraction < 0.25 ? "translateX(0)" : fraction > 0.75 ? "translateX(-100%)" : "translateX(-50%)",
+          }}
+        >
+          {pinLabel}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -181,6 +234,7 @@ function MarketCard({
   yahooLabel,
   lang,
   relatedNews,
+  pin,
 }: {
   item: StockTickerItem;
   highlight?: boolean;
@@ -191,9 +245,12 @@ function MarketCard({
   yahooLabel: string;
   lang: "ko" | "en";
   relatedNews: TickerRelatedNewsPick[];
+  /** 속보 배너의 자산 칩에서 부른 자산이면 그 속보 시점 — 스파크라인에 핀을 꽂는다 */
+  pin?: { at: number; times: number[] } | null;
 }) {
   const tone = tickerChangeTone(item.changePercent);
   const name = tickerDisplayName(item.symbol, lang);
+  const [secOpen, setSecOpen] = useState(false);
 
   return (
     <div
@@ -227,12 +284,30 @@ function MarketCard({
           </span>
         </div>
       </div>
-      <TickerSparkline data={item.sparkline} tone={tone} large />
+      <TickerSparkline
+        data={item.sparkline}
+        tone={tone}
+        large
+        lang={lang}
+        pinAt={pin?.at ?? null}
+        pinTimes={pin?.times}
+      />
       <div className="flex items-end justify-between gap-2">
         <span className="font-mono text-base font-medium text-slate-50">
           {formatTickerPrice(item.price)}
         </span>
         <div className="flex shrink-0 items-center gap-2">
+          {isSecFinancialsEligibleTicker(item.symbol) ? (
+            <button
+              type="button"
+              onClick={() => setSecOpen(true)}
+              data-sec-financials-open={item.symbol}
+              aria-haspopup="dialog"
+              className="shrink-0 rounded border border-emerald-400/30 px-1.5 py-0.5 text-micro font-medium text-emerald-200/90 transition hover:border-emerald-300/60 hover:text-emerald-100"
+            >
+              {lang === "en" ? "SEC financials" : "SEC 재무 요약"}
+            </button>
+          ) : null}
           <a
             href={yahooQuoteUrl(item.symbol)}
             target="_blank"
@@ -254,6 +329,12 @@ function MarketCard({
         </div>
       </div>
       <MarketCardNewsDropdown picks={relatedNews} lang={lang} />
+      {secOpen && typeof document !== "undefined"
+        ? createPortal(
+            <SecFinancialsDialog ticker={item.symbol} lang={lang} onClose={() => setSecOpen(false)} />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
@@ -299,8 +380,14 @@ function IntelRelatedMarketsPanelInner({
 }: IntelRelatedMarketsPanelProps) {
   const { lang, t } = useLocale();
   const [tickers, setTickers] = useState<StockTickerItem[] | null>(null);
+  const [quoteAt, setQuoteAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [watchSymbols, setWatchSymbols] = useState<string[]>([]);
+  const marketFocus = useSyncExternalStore(
+    subscribeBreakingMarketFocus,
+    getBreakingMarketFocus,
+    getBreakingMarketFocus,
+  );
 
   useEffect(() => {
     setWatchSymbols(loadWatchSymbols());
@@ -316,6 +403,8 @@ function IntelRelatedMarketsPanelInner({
       const data = (await res.json()) as StockTickersResponse;
       if (res.ok && Array.isArray(data.tickers) && data.tickers.length > 0) {
         setTickers(data.tickers);
+        const receivedAtMs = data.receivedAt ? Date.parse(data.receivedAt) : NaN;
+        setQuoteAt(Number.isFinite(receivedAtMs) ? receivedAtMs : null);
       }
     } catch {
       // keep last good values
@@ -351,6 +440,7 @@ function IntelRelatedMarketsPanelInner({
         price: null,
         changePercent: null,
         sparkline: [],
+        sparklineAt: [],
       })),
     [tickers],
   );
@@ -382,15 +472,24 @@ function IntelRelatedMarketsPanelInner({
     theaterFilter === "all" ? "" : ` · ${THEATER_CHIP_LABELS[theaterFilter]}`;
 
   const cardPropsFor = useCallback(
-    (symbol: string) => ({
-      onToggleWatch: handleToggleWatch,
-      watchLabel: t("addWatch"),
-      unwatchLabel: t("removeWatch"),
-      yahooLabel: t("openYahoo"),
-      lang,
-      relatedNews: newsBySymbol.get(symbol) ?? [],
-    }),
-    [handleToggleWatch, t, lang, newsBySymbol],
+    (symbol: string) => {
+      const focused = marketFocus && marketFocus.symbol === symbol ? marketFocus : null;
+      return {
+        onToggleWatch: handleToggleWatch,
+        watchLabel: t("addWatch"),
+        unwatchLabel: t("removeWatch"),
+        yahooLabel: t("openYahoo"),
+        lang,
+        relatedNews: newsBySymbol.get(symbol) ?? [],
+        pin: focused
+          ? {
+              at: focused.at,
+              times: axisTimesWithQuote(bySymbol.get(symbol)?.sparklineAt, quoteAt),
+            }
+          : null,
+      };
+    },
+    [handleToggleWatch, t, lang, newsBySymbol, marketFocus, bySymbol, quoteAt],
   );
 
   const marketBody = (

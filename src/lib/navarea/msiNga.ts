@@ -1,9 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- 소스마다 응답 필드가 달라 느슨하게 받는다 */
-// NGA MSI(msi.nga.mil) 수집기 — conflict-view ingest Worker용  [실응답 확인 2026-10-18]
+// NGA MSI(msi.nga.mil) 수집기 — conflict-view ingest Worker용  [실응답 확인 2026-12-08]
 //
 // ⚠ 항행 경보: /api/publications/broadcast-warn JSON API는 2024-05-10 이후 갱신 중단
 //   (/broadcast-warn/latest-warning → {"date":"2024-05-10T15:42:00Z"}).
 //   최신 데이터는 NGA가 매일 올리는 "Daily Memo" 텍스트(in-force 전체)에서 받는다 → fetchNavWarn()
+// ⚠ 2026-12-01부터 msi.nga.mil이 점검 상태다. /api/media는 503 + 점검 HTML을 주고,
+//   원문은 /apology_objects/DailyMem*.txt 로만 200으로 나온다(내용은 매일 갱신됨,
+//   2026-12-08 확인 시 as-of 071850Z DEC 26). 그래서 목록이 막히면 점검 원문으로,
+//   목록은 살아 있는데 다운로드만 막히면 그 시리즈만 점검 원문으로 받는다.
+//   점검 HTML을 원문으로 착각해 "경보 0건"으로 넘기지 않도록 본문을 보고 판별한다.
 // ⚠ ASAM: /api/publications/asam → 404, 남은 건 2024-07 shapefile뿐. 최신 선박 공격 데이터는 NGA에 없음
 //   → UKMTO 레이어로 대체 (ASAM 코드는 제거)
 // MODU · World Port Index는 JSON API 정상
@@ -59,6 +64,25 @@ export type MsiFetchOptions = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * 점검 안내 페이지·WAF 차단 페이지는 200으로도 온다. 본문으로 판별한다.
+ * (2026-12-08: 포털이 점검 중이라 /api/media 가 503 + "MSI IS CURRENTLY UNDER MAINTENANCE"
+ *  HTML을 주고, 원문 파일은 /apology_objects/ 아래에서만 200으로 나온다.)
+ */
+export function looksLikePortalHtml(body: string): boolean {
+  const head = body.slice(0, 8_000);
+  return (
+    /<!doctype\s+html|<html[\s>]/i.test(head) ||
+    /MSI IS CURRENTLY UNDER MAINTENANCE/i.test(head) ||
+    /Request Rejected/i.test(head) ||
+    /apology_objects\//i.test(head)
+  );
+}
+
+function isMaintenancePage(body: string): boolean {
+  return /MSI IS CURRENTLY UNDER MAINTENANCE/i.test(body) || /apology_objects\//i.test(body);
+}
+
 async function getJson(url: string, opts: MsiFetchOptions = {}): Promise<any> {
   const tries = Math.max(1, opts.tries ?? 3);
   const blockedWaitMs = opts.blockedWaitMs ?? 60_000;
@@ -67,24 +91,40 @@ async function getJson(url: string, opts: MsiFetchOptions = {}): Promise<any> {
       headers: { Accept: "application/json", "User-Agent": "StraitDesk-ingest/1.0" },
     });
     const ct = res.headers.get("content-type") ?? "";
-    if (res.ok && ct.includes("json")) return res.json();
+    const body = res.ok ? await res.text() : "";
+    const html = ct.includes("html") || looksLikePortalHtml(body);
+    if (res.ok && !html) {
+      try {
+        return JSON.parse(body);
+      } catch {
+        // JSON이 아니면 아래에서 실패로 처리한다
+      }
+    }
     // WAF 차단은 200 + text/html로 온다
-    const blocked = ct.includes("html");
-    if (i < tries - 1) await sleep(blocked ? blockedWaitMs : 5_000 * (i + 1));
-    else throw new Error(`NGA ${res.status} ${blocked ? "WAF rejected" : ct} ${url}`);
+    if (i < tries - 1) await sleep(html ? blockedWaitMs : 5_000 * (i + 1));
+    else
+      throw new Error(
+        `NGA ${res.status} ${
+          html ? (isMaintenancePage(body) ? "WAF rejected (portal maintenance)" : "WAF rejected") : ct
+        } ${url}`,
+      );
   }
 }
 
 async function getText(url: string, opts: MsiFetchOptions = {}): Promise<string> {
   const tries = Math.max(1, opts.tries ?? 3);
   const blockedWaitMs = opts.blockedWaitMs ?? 60_000;
+  let lastStatus = 0;
   for (let i = 0; i < tries; i++) {
     const res = await fetch(url, { headers: { "User-Agent": "StraitDesk-ingest/1.0" } });
+    lastStatus = res.status;
     const body = res.ok ? await res.text() : "";
-    if (res.ok && !body.includes("Request Rejected")) return body;
+    if (res.ok && !looksLikePortalHtml(body)) return body;
+    // 점검 페이지가 원문 자리에 오면 기다려도 그대로다 — 바로 실패로 넘긴다
+    if (looksLikePortalHtml(body)) throw new Error(`NGA text fetch failed (portal page) ${url}`);
     if (i < tries - 1) await sleep(blockedWaitMs);
   }
-  throw new Error(`NGA text fetch failed ${url}`);
+  throw new Error(`NGA text fetch failed ${lastStatus} ${url}`);
 }
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? NaN : Number(v));
@@ -229,7 +269,13 @@ export function classifySecurity(text: string): SecurityClass | null {
 
 const ALL_SERIES: NavSeries[] = ["NAVAREA IV", "NAVAREA XII", "HYDROLANT", "HYDROPAC", "HYDROARC"];
 
-type MemoFileNote = { lastModified?: string; warnings: number; stale?: boolean; via?: "api" | "apology" };
+type MemoFileNote = {
+  lastModified?: string;
+  warnings: number;
+  stale?: boolean;
+  via?: "api" | "apology";
+  error?: string;
+};
 
 function memoIsFresh(asOfIso: string | undefined, now: number, maxAgeMs: number): boolean {
   if (!asOfIso) return false;
@@ -246,6 +292,7 @@ function memoIsFresh(asOfIso: string | undefined, now: number, maxAgeMs: number)
 async function fetchApologyMemos(series: NavSeries[], opts: MsiFetchOptions) {
   const warnings: MemoWarning[] = [];
   const files: Record<string, MemoFileNote> = {};
+  const errors: string[] = [];
   const gapMs = opts.gapMs ?? 3_000;
   const maxAgeMs = (opts.maxAgeDays ?? 7) * 86_400_000;
   const now = opts.now ?? Date.now();
@@ -254,58 +301,105 @@ async function fetchApologyMemos(series: NavSeries[], opts: MsiFetchOptions) {
   for (const s of series) {
     if (fetched && gapMs > 0) await sleep(gapMs);
     fetched++;
-    const raw = await getText(`${ORIGIN}/apology_objects/${MEMO_FILES[s]}`, opts);
-    const parsed = parseDailyMemo(raw);
-    const asOfIso = memoAsOfIso(raw);
-    if (!memoIsFresh(asOfIso, now, maxAgeMs) || parsed.warnings.length === 0) {
-      files[s] = { lastModified: asOfIso, warnings: 0, stale: true, via: "apology" };
-      continue;
+    // 파일 하나가 막혀도 나머지 해역은 살린다
+    try {
+      const raw = await getText(`${ORIGIN}/apology_objects/${MEMO_FILES[s]}`, opts);
+      const parsed = parseDailyMemo(raw);
+      const asOfIso = memoAsOfIso(raw);
+      if (!memoIsFresh(asOfIso, now, maxAgeMs) || parsed.warnings.length === 0) {
+        files[s] = { lastModified: asOfIso, warnings: 0, stale: true, via: "apology" };
+        continue;
+      }
+      fresh = true;
+      files[s] = { lastModified: asOfIso, warnings: parsed.warnings.length, via: "apology" };
+      warnings.push(...parsed.warnings);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : `apology ${s} fetch failed`;
+      files[s] = { warnings: 0, via: "apology", error: message };
+      errors.push(message);
     }
-    fresh = true;
-    files[s] = { lastModified: asOfIso, warnings: parsed.warnings.length, via: "apology" };
-    warnings.push(...parsed.warnings);
   }
-  return { warnings, files, fresh };
+  return { warnings, files, fresh, errors };
 }
 
 /** Daily Memo 파일을 받아 경보 목록으로. 크론 어댑터(ngaWarningsToNavareaCollection)가 이걸 그대로 쓴다. */
 export async function fetchNavWarnMemos(series: NavSeries[] = ALL_SERIES, opts: MsiFetchOptions = {}) {
-  // 파일 key는 media 목록에서 받아옴 (경로가 바뀌어도 따라가도록)
-  let media: { s3Key: string; filenameBase: string; lastModified: string }[];
-  try {
-    media = (await getJson(SOURCES.navWarnMedia, opts)) as typeof media;
-  } catch (error) {
-    const apology = await fetchApologyMemos(series, opts).catch(() => null);
-    if (apology?.fresh) return { warnings: apology.warnings, files: apology.files };
-    throw error;
-  }
-  const warnings: MemoWarning[] = [];
-  const files: Record<string, MemoFileNote> = {};
   const gapMs = opts.gapMs ?? 3_000;
   const maxAgeMs = (opts.maxAgeDays ?? 7) * 86_400_000;
   const now = opts.now ?? Date.now();
-  let fetched = 0;
-  for (const s of series) {
-    const m = media.find((x) => `${x.filenameBase}.txt` === MEMO_FILES[s]);
-    if (!m) continue;
-    // 오래된 파일은 받지 않는다 — 그 리전은 교체 대상에서도 빠져 D1의 기존 스냅샷이 유지된다
-    const modified = Date.parse(m.lastModified);
-    if (Number.isFinite(modified) && now - modified > maxAgeMs) {
-      files[s] = { lastModified: m.lastModified, warnings: 0, stale: true, via: "api" };
-      continue;
-    }
-    if (fetched && gapMs > 0) await sleep(gapMs);
-    fetched++;
-    const raw = await getText(`${BASE}/download?key=${encodeURIComponent(m.s3Key)}&type=view`, opts);
-    const parsed = parseDailyMemo(raw).warnings;
-    files[s] = { lastModified: m.lastModified, warnings: parsed.length, via: "api" };
-    warnings.push(...parsed);
+
+  // 파일 key는 media 목록에서 받아옴 (경로가 바뀌어도 따라가도록)
+  type MediaFile = { s3Key: string; filenameBase: string; lastModified: string };
+  let media: MediaFile[] | null = null;
+  let mediaError: unknown = null;
+  try {
+    media = (await getJson(SOURCES.navWarnMedia, opts)) as MediaFile[];
+  } catch (error) {
+    mediaError = error;
   }
-  return { warnings, files };
+
+  const warnings: MemoWarning[] = [];
+  const files: Record<string, MemoFileNote> = {};
+  const errors: string[] = [];
+
+  if (media) {
+    const failed: NavSeries[] = [];
+    let fetched = 0;
+    for (const s of series) {
+      const m = media.find((x) => `${x.filenameBase}.txt` === MEMO_FILES[s]);
+      if (!m) continue;
+      // 오래된 파일은 받지 않는다 — 그 리전은 교체 대상에서도 빠져 D1의 기존 스냅샷이 유지된다
+      const modified = Date.parse(m.lastModified);
+      if (Number.isFinite(modified) && now - modified > maxAgeMs) {
+        files[s] = { lastModified: m.lastModified, warnings: 0, stale: true, via: "api" };
+        continue;
+      }
+      if (fetched && gapMs > 0) await sleep(gapMs);
+      fetched++;
+      try {
+        const raw = await getText(`${BASE}/download?key=${encodeURIComponent(m.s3Key)}&type=view`, opts);
+        const parsed = parseDailyMemo(raw).warnings;
+        if (parsed.length === 0) throw new Error(`${s}: Daily Memo에 경보가 없습니다`);
+        files[s] = { lastModified: m.lastModified, warnings: parsed.length, via: "api" };
+        warnings.push(...parsed);
+      } catch (error) {
+        // 목록은 살아 있는데 원문 다운로드만 막히는 경우가 있다(포털 점검 중)
+        failed.push(s);
+        const message = error instanceof Error ? error.message : `${s} download failed`;
+        files[s] = { lastModified: m.lastModified, warnings: 0, via: "api", error: message };
+        errors.push(message);
+      }
+    }
+
+    if (failed.length > 0) {
+      const apology = await fetchApologyMemos(failed, opts).catch(() => null);
+      if (apology) {
+        Object.assign(files, apology.files);
+        warnings.push(...apology.warnings);
+        errors.push(...apology.errors);
+        if (apology.fresh) return { warnings, files, via: "maintenance" as const, errors };
+      }
+      throw new Error(`NGA Daily Memo download failed: ${errors.join("; ") || "unknown"}`);
+    }
+
+    return { warnings, files, via: "api" as const, errors };
+  }
+
+  // 목록 자체가 막히면(포털 점검) 점검 안내 페이지가 가리키는 원문으로 받는다
+  const apology = await fetchApologyMemos(series, opts).catch(() => null);
+  if (apology?.fresh) {
+    return {
+      warnings: apology.warnings,
+      files: apology.files,
+      via: "maintenance" as const,
+      errors: apology.errors,
+    };
+  }
+  throw mediaError;
 }
 
 export async function fetchNavWarn(series: NavSeries[] = ALL_SERIES, opts: MsiFetchOptions = {}) {
-  const { warnings, files } = await fetchNavWarnMemos(series, opts);
+  const { warnings, files, via, errors } = await fetchNavWarnMemos(series, opts);
   const feats: any[] = [];
   let skipped = 0;
   for (const w of warnings) {
@@ -319,7 +413,7 @@ export async function fetchNavWarn(series: NavSeries[] = ALL_SERIES, opts: MsiFe
     feats.push(...f);
   }
   const fc = wrap("navWarn", feats, skipped);
-  return { ...fc, meta: { ...fc.meta, files } };
+  return { ...fc, meta: { ...fc.meta, files, via, errors } };
 }
 
 // NGA 출처 보안 사건만 (ASAM 대체 레이어). 항행 경보를 이미 받았다면 그 결과를 넘겨서 재요청 없이 거름

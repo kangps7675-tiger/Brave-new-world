@@ -1,18 +1,18 @@
 "use client";
 
-import { forwardRef, memo, type Ref } from "react";
+import { forwardRef, memo } from "react";
 import { MapGlobeView } from "@/components/MapGlobeView";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
+import {
+  arePausedMapGlobePropsEqual,
+  type PausedMapGlobeInnerProps,
+} from "@/components/globe/pausedMapGlobePropsEqual";
 
 export type PausedMapGlobeProps = React.ComponentProps<typeof MapGlobeView> & {
   interactionPaused: boolean;
 };
 
-type InnerProps = {
-  forwardedRef: Ref<MapGlobeMethods>;
-  interactionPaused: boolean;
-  mapProps: React.ComponentProps<typeof MapGlobeView>;
-};
+type InnerProps = PausedMapGlobeInnerProps;
 
 /**
  * memo(forwardRef) + `{...spread}` 뒤에 ref가 덮이면, 얼린 props가
@@ -27,21 +27,7 @@ const PausedMapGlobeViewInner = memo(function PausedMapGlobeViewInner({
 }: InnerProps) {
   void interactionPaused;
   return <MapGlobeView {...mapProps} ref={forwardedRef} />;
-}, (prev, next) => {
-  if (prev.forwardedRef !== next.forwardedRef) return false;
-  if (
-    prev.mapProps.basemapMode !== next.mapProps.basemapMode ||
-    prev.mapProps.ultraLite !== next.mapProps.ultraLite ||
-    prev.mapProps.showCityLabels !== next.mapProps.showCityLabels ||
-    prev.mapProps.mapStyleUrl !== next.mapProps.mapStyleUrl
-  ) {
-    return false;
-  }
-  if (next.interactionPaused && prev.interactionPaused) {
-    return true;
-  }
-  return false;
-});
+}, arePausedMapGlobePropsEqual);
 
 /** 레이어 패널 열림 동안 지도 GeoJSON 재빌드 차단 — 메인 스레드 UI 멈춤 방지.
  *  basemapMode / ultraLite는 패널이 열려 있어도 즉시 반영. */

@@ -6,10 +6,11 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 /**
- * D1 schema (Drizzle) — conflict-view
+ * D1 schema (Drizzle) — CrossCheckGlobe
  *
  * - firms_fires: Cron ingest 라이브 산불/열원 (NASA FIRMS)
  * - ukraine_control_paths: 점령/주장 테두리·빗금 사전계산 path
@@ -139,6 +140,7 @@ export const newsStreamSnapshots = sqliteTable(
     /** e.g. conflict-watch:ko | default:en */
     cacheKey: text("cache_key").primaryKey(),
     packages: text("packages"),
+    /** 브리핑 언어 — `ko`(KR 브리핑)·`en`(글로벌 영어) 또는 번역 언어(ja·de·fr·es·pt·it·zh-TW·zh-CN·ar·tr·vi·th·id·pl·uk·nl·sv·ru·he·fa). `src/lib/emailGeo.ts` */
     lang: text("lang").notNull().default("ko"),
     /** JSON: NewsStreamPayload */
     payloadJson: text("payload_json").notNull(),
@@ -443,6 +445,7 @@ export const videoNewsSnapshots = sqliteTable(
     /** e.g. video:defense:ko | video:economy:en */
     cacheKey: text("cache_key").primaryKey(),
     topic: text("topic").notNull(),
+    /** 브리핑 언어 — `ko`(KR 브리핑)·`en`(글로벌 영어) 또는 번역 언어(ja·de·fr·es·pt·it·zh-TW·zh-CN·ar·tr·vi·th·id·pl·uk·nl·sv·ru·he·fa). `src/lib/emailGeo.ts` */
     lang: text("lang").notNull().default("ko"),
     packages: text("packages"),
     /** JSON: VideoNewsPayload */
@@ -766,6 +769,31 @@ export const usCarrierSnapshots = sqliteTable("us_carrier_snapshots", {
 });
 
 /**
+ * 외국 항모·러시아 키로프급 기함 공개 위치 D1 오버라이드 (`drizzle/0069`).
+ * `foreignCarriers.ts` 시드가 기본값이고, 3요소(HTTPS 출처 URL · 유효 as_of · 유효 좌표)와
+ * 출처 등급(tier1~3, unverified 제외)을 통과한 행만 읽을 때 시드에 병합된다.
+ */
+export const navalPositionOverrides = sqliteTable("naval_position_overrides", {
+  /** `FOREIGN_CARRIERS_SEED`의 id (예: cn-cv-16, ru-080, gb-r08) */
+  shipId: text("ship_id").primaryKey(),
+  status: text("status").notNull(),
+  lat: real("lat").notNull(),
+  lng: real("lng").notNull(),
+  locationKo: text("location_ko").notNull().default(""),
+  locationEn: text("location_en").notNull().default(""),
+  statusLabelKo: text("status_label_ko").notNull().default(""),
+  statusLabelEn: text("status_label_en").notNull().default(""),
+  noteKo: text("note_ko").notNull().default(""),
+  asOf: text("as_of").notNull(),
+  evidenceUrl: text("evidence_url").notNull(),
+  sourceTier: text("source_tier").notNull(),
+  updatedBy: text("updated_by").notNull().default(""),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+});
+
+/**
  * NAVAREA in-force 경고 (JHOD / NGA TXT → cron 스냅샷 교체).
  * id = `{region}-{yy}-{num}` (예: XI-26-0330, IV-26-0695).
  */
@@ -950,12 +978,15 @@ export const cases = sqliteTable(
     verdict: text("verdict").notNull(),
     rev: integer("rev").notNull().default(1),
     snapshotJson: text("snapshot_json").notNull(),
+    /** 1이면 검색에 나온다. 편집자만 켠다(기본 0) */
+    isPublic: integer("is_public").notNull().default(0),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
   (t) => ({
     updatedIdx: index("idx_cases_updated").on(t.updatedAt),
     verdictIdx: index("idx_cases_verdict").on(t.verdict, t.updatedAt),
+    publicIdx: index("idx_cases_public").on(t.isPublic, t.updatedAt),
   }),
 );
 
@@ -1123,6 +1154,27 @@ export const pushSubscriptions = sqliteTable(
   }),
 );
 
+/**
+ * 앱 푸시 토큰 — FCM 등록 토큰 단위. 기기 식별 정보는 두지 않는다.
+ */
+export const nativePushTokens = sqliteTable(
+  "native_push_tokens",
+  {
+    token: text("token").primaryKey(),
+    platform: text("platform").notNull(),
+    lang: text("lang"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (t) => ({
+    updatedIdx: index("idx_native_push_tokens_updated").on(t.updatedAt),
+  }),
+);
+
 /** Cron / 빌드 실행 로그 */
 export const ingestRuns = sqliteTable("ingest_runs", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -1274,6 +1326,7 @@ export type ShipMovementObservationRow = typeof shipMovementObservations.$inferS
 export type NewShipMovementObservationRow = typeof shipMovementObservations.$inferInsert;
 export type DeepstateOccupiedSnapshotRow = typeof deepstateOccupiedSnapshots.$inferSelect;
 export type UsCarrierSnapshotRow = typeof usCarrierSnapshots.$inferSelect;
+export type NavalPositionOverrideDbRow = typeof navalPositionOverrides.$inferSelect;
 export type MilitaryExerciseRow = typeof militaryExercises.$inferSelect;
 export type NewMilitaryExerciseRow = typeof militaryExercises.$inferInsert;
 export type StraitEventHistoryRow = typeof straitEventHistory.$inferSelect;
@@ -1359,6 +1412,18 @@ export const officialDocFeed = sqliteTable(
     /** 웹 아카이브(archive.org) 보관본 주소 — 시각이 찍힌 제3자 사본 */
     archiveUrl: text("archive_url").notNull().default(""),
     archiveTries: integer("archive_tries").notNull().default(0),
+    /**
+     * 발행 기관이 올린 원문 PDF 주소(`drizzle/0047`). `url`(원문 페이지)과 다른 칸이다. 빈 문자열이면 PDF가 없다.
+     * 0045의 file_source_url은 우리가 R2에 보관한 파일의 출처라 뜻이 다르다.
+     */
+    pdfUrl: text("pdf_url").notNull().default(""),
+    /**
+     * 발행처 피드가 직접 싣는 공식 사진·영상 주소(`drizzle/0067`). https 주소만 저장하고, 없으면 빈 문자열이다.
+     * media_type은 "image" | "video" | "" 이고 media_thumb_url은 영상의 대표 이미지(있을 때만)다.
+     */
+    mediaUrl: text("media_url").notNull().default(""),
+    mediaType: text("media_type").notNull().default(""),
+    mediaThumbUrl: text("media_thumb_url").notNull().default(""),
     ingestedAt: text("ingested_at").notNull(),
   },
   (t) => ({
@@ -1401,12 +1466,17 @@ export const vesselIdentity = sqliteTable(
 /**
  * 이메일 다이제스트 구독 — 확인 메일 전 pending (`drizzle/0034_email_subscribers.sql`).
  * 발송: workers/cron-ingest/src/emailSub.ts. 주소는 소문자.
+ * 국가·언어는 브리핑 판(kr | global-en)과 발송 언어를 가른다 — `src/lib/emailGeo.ts`.
+ * 글로벌 판은 영어 원문이고, `en`이 아닌 언어 구독자에게는 언어당 하루 한 번 번역해 보낸다(`src/lib/insight/briefLocale.ts`).
  */
 export const emailSubscribers = sqliteTable(
   "email_subscribers",
   {
     email: text("email").primaryKey(),
+    /** 브리핑 언어 — `ko`(KR 브리핑)·`en`(글로벌 영어) 또는 번역 언어(ja·de·fr·es·pt·it·zh-TW·zh-CN·ar·tr·vi·th·id·pl·uk·nl·sv·ru·he·fa). `src/lib/emailGeo.ts` */
     lang: text("lang").notNull().default("ko"),
+    /** 접속 국가 ISO 3166-1 alpha-2 대문자 두 글자. 모르면 빈 문자열(`drizzle/0046`) */
+    country: text("country").notNull().default(""),
     /** pending | active | unsubscribed */
     status: text("status").notNull().default("pending"),
     confirmToken: text("confirm_token"),
@@ -1417,9 +1487,48 @@ export const emailSubscribers = sqliteTable(
     confirmSentAt: text("confirm_sent_at"),
     /** 수집·이용 동의를 체크하고 신청한 시각 */
     consentAt: text("consent_at"),
+    /** 아침 트레이더 노트에서 어느 절까지 싣는지 — free | signal | pro | desk (`drizzle/0063_trader_mail`) */
+    plan: text("plan").notNull().default("free"),
+    /** Desk — 찍어둔 자산·거점 토큰(쉼표 구분) */
+    deskWatchlist: text("desk_watchlist").notNull().default(""),
   },
   (t) => ({
     statusIdx: index("idx_email_sub_status").on(t.status),
+  }),
+);
+
+/** 아침 트레이더 노트의 공용 AI 1줄 캐시 — (날짜, 플랜, 언어) 하나에 한 줄 (`drizzle/0063_trader_mail`) */
+export const traderMailSummaries = sqliteTable(
+  "trader_mail_summaries",
+  {
+    dateKey: text("date_key").notNull(),
+    plan: text("plan").notNull(),
+    lang: text("lang").notNull(),
+    summaryText: text("summary_text").notNull(),
+    source: text("source").notNull().default("ai"),
+    model: text("model"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    keyIdx: uniqueIndex("idx_trader_mail_summaries_key").on(t.dateKey, t.plan, t.lang),
+  }),
+);
+
+/** 정기 심층 보고서가 남기는 아침용 요약 — 모닝 메일 한 통이 이 절을 싣는다 (`drizzle/0063_trader_mail`) */
+export const traderMailDeepDigests = sqliteTable(
+  "trader_mail_deep_digests",
+  {
+    dateKey: text("date_key").notNull(),
+    category: text("category").notNull(),
+    lang: text("lang").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    sections: integer("sections").notNull().default(6),
+    source: text("source").notNull().default("rules"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    keyIdx: uniqueIndex("idx_trader_mail_deep_digests_key").on(t.dateKey, t.category, t.lang),
   }),
 );
 
@@ -1466,3 +1575,433 @@ export const marineWeather = sqliteTable(
 );
 
 export type MarineWeatherDbRow = typeof marineWeather.$inferSelect;
+
+/**
+ * 사안 하단 토론 — 댓글·답글 (`drizzle/0048_case_comments.sql`).
+ * 답글은 parent_id 한 단계만. 지운 글은 행을 지우지 않고 deleted_at만 채운다.
+ * 브라우저 토큰·접속 IP는 원문 대신 해시만 남긴다.
+ */
+export const caseComments = sqliteTable(
+  "case_comments",
+  {
+    id: text("id").primaryKey(),
+    caseId: text("case_id").notNull(),
+    parentId: text("parent_id"),
+    nickname: text("nickname").notNull(),
+    body: text("body").notNull(),
+    clientTokenHash: text("client_token_hash").notNull(),
+    clientIpHash: text("client_ip_hash").notNull(),
+    createdAt: text("created_at").notNull(),
+    deletedAt: text("deleted_at"),
+  },
+  (t) => ({
+    caseIdx: index("idx_case_comments_case").on(t.caseId, t.createdAt),
+    parentIdx: index("idx_case_comments_parent").on(t.parentId, t.createdAt),
+    tokenIdx: index("idx_case_comments_token").on(t.clientTokenHash, t.createdAt),
+    ipIdx: index("idx_case_comments_ip").on(t.clientIpHash, t.createdAt),
+  }),
+);
+
+export type CaseCommentDbRow = typeof caseComments.$inferSelect;
+export type NewCaseCommentDbRow = typeof caseComments.$inferInsert;
+
+/**
+ * 드론 공격 자동기록 — 개전일 기준 하루 한 줄 (`drizzle/0049_drone_war_stats.sql`).
+ * uav_kills 는 총참모부 일일 UAV 격추, launched 는 공군 발표(또는 mapa.ua) 기준
+ * 장거리 공격 드론 발사 수. 값이 없는 칸은 0이 아니라 NULL 로 둔다.
+ */
+export const droneDailyStats = sqliteTable(
+  "drone_daily_stats",
+  {
+    day: text("day").primaryKey(),
+    warDay: integer("war_day"),
+    uavKills: integer("uav_kills"),
+    uavTotal: integer("uav_total"),
+    launched: integer("launched"),
+    launchedDestroyed: integer("launched_destroyed"),
+    hitLocations: integer("hit_locations"),
+    mapaLaunched: integer("mapa_launched"),
+    mapaShotDown: integer("mapa_shot_down"),
+    mapaDrones: integer("mapa_drones"),
+    source: text("source"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    dayIdx: index("idx_drone_daily_stats_day").on(t.day),
+  }),
+);
+
+export type DroneDailyStatsRow = typeof droneDailyStats.$inferSelect;
+
+/** 시간별 자동기록 — 10분 크론이 그 시간 칸에 늘어난 격추 누계와 시작된 공습을 더한다. */
+export const droneHourlyLogs = sqliteTable(
+  "drone_hourly_logs",
+  {
+    hourBucket: text("hour_bucket").primaryKey(),
+    startedAttacks: integer("started_attacks").notNull().default(0),
+    launched: integer("launched"),
+    launchedDestroyed: integer("launched_destroyed"),
+    hitLocations: integer("hit_locations"),
+    uavKills: integer("uav_kills"),
+    uavTotal: integer("uav_total"),
+    mapaDrones: integer("mapa_drones"),
+    source: text("source"),
+    recordedAt: text("recorded_at").notNull(),
+  },
+  (t) => ({
+    hourIdx: index("idx_drone_hourly_logs_hour").on(t.hourBucket),
+  }),
+);
+
+export type DroneHourlyLogRow = typeof droneHourlyLogs.$inferSelect;
+
+/**
+ * 장기 사안에 쌓이는 자료(`drizzle/0052_issue_materials.sql`). 추가만 하고 지우지 않는다.
+ * 원본(official_doc_feed 180일, 연구기관 피드 60일)이 지워져도 사안의 기록은 남는다. 적재: `/api/issues/collect`.
+ */
+export const issueMaterials = sqliteTable(
+  "issue_materials",
+  {
+    id: text("id").primaryKey(),
+    issueId: text("issue_id").notNull(),
+    kind: text("kind").notNull(),
+    sourceId: text("source_id").notNull(),
+    source: text("source").notNull(),
+    title: text("title").notNull(),
+    titleKo: text("title_ko").notNull().default(""),
+    url: text("url").notNull(),
+    publishedAt: text("published_at").notNull().default(""),
+    firstSeenAt: text("first_seen_at").notNull(),
+    quote: text("quote").notNull().default(""),
+    docKind: text("doc_kind").notNull().default(""),
+  },
+  (t) => ({
+    issuePubIdx: index("idx_issue_materials_issue_pub").on(t.issueId, t.publishedAt),
+    issueSeenIdx: index("idx_issue_materials_issue_seen").on(t.issueId, t.firstSeenAt),
+  }),
+);
+
+/** 장기 사안 자료 모으기 실행 기록 — 너무 자주 돌지 않게 마지막 실행 시각을 본다 */
+export const issueCollectRuns = sqliteTable("issue_collect_runs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  startedAt: text("started_at").notNull(),
+  officialSeen: integer("official_seen").notNull().default(0),
+  researchSeen: integer("research_seen").notNull().default(0),
+  inserted: integer("inserted").notNull().default(0),
+  error: text("error"),
+});
+
+/**
+ * 장기 사안 짧은 요약(AI) — 사안·언어마다 한 줄. 읽은 자료 묶음(basis_key)이 바뀌어도 6시간 안에는 다시 쓰지 않는다.
+ * sentences는 [{text, refs}] JSON, sources는 읽은 자료 목록 JSON.
+ */
+export const issueSummaries = sqliteTable(
+  "issue_summaries",
+  {
+    issueId: text("issue_id").notNull(),
+    lang: text("lang").notNull(),
+    basisKey: text("basis_key").notNull(),
+    sentences: text("sentences").notNull(),
+    sources: text("sources").notNull(),
+    model: text("model").notNull().default(""),
+    generatedAt: text("generated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.issueId, t.lang] }),
+  }),
+);
+
+/**
+ * LLM 결과 캐시 (D1) — 웹에서 클릭할 때 서버 키로 만든 짧은 글을 인스턴스 사이에서 재사용한다.
+ * 프로세스 메모리 캐시는 워커 인스턴스마다 따로라서, 같은 사건·문서를 다시 열면
+ * 다른 인스턴스가 같은 글을 또 사 오는 일이 있었다. 그 중복 과금을 막는 표다.
+ * payload_json 은 응답 본문(JSON), expires_at 은 epoch 밀리초.
+ */
+export const llmResultCache = sqliteTable(
+  "llm_result_cache",
+  {
+    cacheKey: text("cache_key").primaryKey(),
+    /** 어느 경로가 쓴 값인지 — deep-report-brief, official-doc-brief, dossier-claims, lamp-narrative */
+    kind: text("kind").notNull(),
+    model: text("model"),
+    payloadJson: text("payload_json").notNull(),
+    createdAt: text("created_at").notNull(),
+    /** epoch ms. 지나면 읽지 않고 지운다 */
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresIdx: index("idx_llm_result_cache_expires").on(t.expiresAt),
+    kindIdx: index("idx_llm_result_cache_kind").on(t.kind),
+  }),
+);
+
+/**
+ * 유료 API 원천별 UTC 일자 호출 수 (drizzle/0058).
+ * 트래픽 폭증 때 유료 원천 호출이 방문자 수만큼 늘지 않게, upstream 요청 직전에
+ * src/lib/paidApiGuard.ts 가 calls 를 1 늘리고 상한(cap)에 닿으면 호출을 멈춘다.
+ * 인메모리가 아니라 D1 이라 서버리스 인스턴스가 함께 쓴다.
+ */
+export const paidApiDailyUsage = sqliteTable(
+  "paid_api_daily_usage",
+  {
+    /** adsb | marinetraffic | datalastic | opensky */
+    source: text("source").notNull(),
+    /** UTC YYYY-MM-DD */
+    day: text("day").notNull(),
+    calls: integer("calls").notNull().default(0),
+    /** 처음 상한에 닿은 시각 (UTC ISO). 안 닿았으면 null */
+    cappedAt: text("capped_at"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.source, t.day] }),
+    dayIdx: index("idx_paid_api_daily_usage_day").on(t.day),
+  }),
+);
+
+/**
+ * 유료 번역 API의 UTC 일자 글자 수 사용량 (drizzle/0059).
+ * src/lib/translateGuard.ts 가 유료 공급자(DeepL·Google Cloud)를 부르기 직전에 used_chars 를
+ * 원자적으로 늘리고, 하루 상한(TRANSLATE_DAILY_CHAR_BUDGET)에 닿으면 번역하지 않는다.
+ * 인메모리가 아니라 D1 이라 서버리스·워커 인스턴스가 여럿이어도 한도를 함께 센다.
+ */
+export const translateDailyUsage = sqliteTable("translate_daily_usage", {
+  /** UTC YYYY-MM-DD */
+  day: text("day").primaryKey().notNull(),
+  /** 그날 예약한 글자 수 합 */
+  usedChars: integer("used_chars").notNull().default(0),
+  /** 처음 상한에 닿은 시각 (UTC ISO). 안 닿았으면 null */
+  cappedAt: text("capped_at"),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
+ * 서버 키 Claude 호출의 UTC 일자 사용량 (drizzle/0060).
+ * src/lib/llm/llmCallGuard.ts 가 Anthropic 을 부르기 직전에 calls 를 원자적으로 1 늘리고,
+ * 하루 상한(LLM_DAILY_CAP)에 닿으면 호출하지 않고 규칙 폴백을 돌려준다.
+ * 인메모리가 아니라 D1 이라 서버리스 인스턴스가 여럿이어도 한도를 함께 센다.
+ */
+export const llmDailyUsage = sqliteTable("llm_daily_usage", {
+  /** UTC YYYY-MM-DD */
+  day: text("day").primaryKey().notNull(),
+  /** 그날 예약한 Claude 호출 수 */
+  calls: integer("calls").notNull().default(0),
+  /** 처음 상한에 닿은 시각 (UTC ISO). 안 닿았으면 null */
+  cappedAt: text("capped_at"),
+  updatedAt: text("updated_at").notNull(),
+});
+
+/**
+ * 속보·급변 판정 적중 기록표 — 알림이 울린 순간의 판정과 그때의 확률 (drizzle/0056).
+ *
+ * append-only. 고치지 않고, 채점 결과는 `verdict_track_checkpoint`에 따로 쌓는다.
+ * 판정 글자만이 아니라 판정의 입력(보도·큰손 사실)을 함께 두어, 규칙이 바뀌어도 다시 채점할 수 있다.
+ */
+export const verdictTrackRecord = sqliteTable(
+  "verdict_track_record",
+  {
+    /** `${marketId}:${spikeAt}:${algoVersion}` */
+    id: text("id").primaryKey(),
+    source: text("source").notNull(),
+    marketId: text("market_id").notNull(),
+    conditionId: text("condition_id"),
+    tokenId: text("token_id").notNull(),
+    question: text("question").notNull(),
+    marketUrl: text("market_url"),
+    endDate: text("end_date"),
+    /** spike | drop */
+    direction: text("direction").notNull(),
+    pFrom: real("p_from").notNull(),
+    pTo: real("p_to").notNull(),
+    deltaPp: real("delta_pp").notNull(),
+    windowSec: integer("window_sec").notNull(),
+    spikeAt: integer("spike_at").notNull(),
+    /** news | whale | unknown — 입력에서 서버가 다시 뽑은 글자 */
+    verdictKind: text("verdict_kind").notNull(),
+    /** JSON: { hasNews, newsAt, newsSource, pressEmpty, whaleUsd, whaleAt, whaleSide } */
+    verdictInputs: text("verdict_inputs").notNull(),
+    algoVersion: text("algo_version").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => ({
+    spikeAtIdx: index("idx_vtr_spike_at").on(t.spikeAt),
+    marketIdx: index("idx_vtr_market").on(t.marketId, t.spikeAt),
+  }),
+);
+
+/**
+ * 창 닫아도 울리는 교차 조건 경보 구독 (drizzle/0061).
+ *
+ * 규칙 하나 × 채널 하나(push | email) = 한 행. `rule_json`은 화면의 ConditionalRule JSON이고,
+ * 서버 크론이 같은 판정 함수(evaluateConditionalRule)로 이 조건을 대신 본다.
+ * `cooldown_until`은 UTC ISO 문자열 — 발송 뒤 6시간으로 갱신해 중복 발송을 막는다.
+ */
+export const conditionalAlertSubscriptions = sqliteTable(
+  "conditional_alert_subscriptions",
+  {
+    id: text("id").primaryKey(),
+    clientKey: text("client_key").notNull(),
+    ruleId: text("rule_id").notNull(),
+    ruleJson: text("rule_json").notNull(),
+    /** push | email */
+    channel: text("channel").notNull(),
+    pushEndpoint: text("push_endpoint"),
+    email: text("email"),
+    lang: text("lang").notNull().default("ko"),
+    unsubscribeToken: text("unsubscribe_token").notNull(),
+    enabled: integer("enabled").notNull().default(1),
+    lastTriggeredAt: text("last_triggered_at"),
+    cooldownUntil: text("cooldown_until"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (t) => ({
+    uniqueIdx: uniqueIndex("idx_cond_alert_subs_unique").on(t.clientKey, t.ruleId, t.channel),
+    activeIdx: index("idx_cond_alert_subs_active").on(t.enabled, t.cooldownUntil),
+    tokenIdx: index("idx_cond_alert_subs_token").on(t.unsubscribeToken),
+    endpointIdx: index("idx_cond_alert_subs_endpoint").on(t.pushEndpoint),
+    emailIdx: index("idx_cond_alert_subs_email").on(t.email),
+  }),
+);
+
+/**
+ * 원인 미상 선행신호 → 후속 속보 교차확인 재알림 대기열 (drizzle/0062).
+ *
+ * 브라우저 localStorage의 대기열(`vg_retroactive_followup_v1`)이 원본이고, 아직 안 울린
+ * 신호만 여기에 올라온다. 5분 크론이 사이트의 기존 읽기 API만 읽어 같은 순수 판정 함수로
+ * 후속 속보를 찾고, 맞으면 `push_subscriptions`의 키로 웹 푸시를 한 통 보낸다.
+ */
+export const retroactiveFollowupWatches = sqliteTable(
+  "retroactive_followup_watches",
+  {
+    id: text("id").primaryKey(),
+    clientKey: text("client_key").notNull(),
+    watchId: text("watch_id").notNull(),
+    watchJson: text("watch_json").notNull(),
+    pushEndpoint: text("push_endpoint").notNull(),
+    lang: text("lang").notNull().default("ko"),
+    enabled: integer("enabled").notNull().default(1),
+    firedAt: text("fired_at"),
+    firedNewsJson: text("fired_news_json"),
+    expiresAt: text("expires_at").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (t) => ({
+    uniqueIdx: uniqueIndex("idx_retro_followup_unique").on(t.clientKey, t.watchId),
+    dueIdx: index("idx_retro_followup_due").on(t.enabled, t.firedAt, t.expiresAt),
+    endpointIdx: index("idx_retro_followup_endpoint").on(t.pushEndpoint),
+  }),
+);
+/**
+ * 5분 크론이 선행신호 대기열(`retroactive_followup_watches`)을 마지막으로 훑은 시각 (drizzle/0065).
+ *
+ * 대기열이 비어 있으면 크론이 아무것도 쓰지 않아 「지금 돌고 있는지」를 밖에서 볼 수 없었다.
+ * 크론(`runRetroactiveFollowups`)이 실행 때마다 `id='retro_followup'` 한 줄의 `last_scan_at`을
+ * 덮어쓴다. 표가 없으면(마이그레이션 전) 읽는 쪽은 null을 돌려주고 「스캔 시각 미기록」으로 적는다.
+ */
+export const leadTimeScanState = sqliteTable(
+  "lead_time_scan_state",
+  {
+    id: text("id").primaryKey(),
+    lastScanAt: text("last_scan_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+);
+
+
+/** 체크포인트 채점 — 24시간·7일. 값이 없거나 때가 안 됐으면 행이 없다(0으로 채우지 않는다) */
+export const verdictTrackCheckpoint = sqliteTable(
+  "verdict_track_checkpoint",
+  {
+    recordId: text("record_id").notNull(),
+    horizonHours: integer("horizon_hours").notNull(),
+    checkpointAt: integer("checkpoint_at").notNull(),
+    /** held | partial | reverted | resolved | unknown */
+    status: text("status").notNull(),
+    pAt: real("p_at"),
+    priceAt: integer("price_at"),
+    deltaPp: real("delta_pp"),
+    retention: real("retention"),
+    /** yes | no */
+    resolvedOutcome: text("resolved_outcome"),
+    /** data-api | gamma | none */
+    source: text("source").notNull(),
+    note: text("note"),
+    evaluatedAt: text("evaluated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.recordId, t.horizonHours] }),
+    statusIdx: index("idx_vtc_status").on(t.status, t.evaluatedAt),
+  }),
+);
+
+/**
+ * 신호별 일별 기준선 표본 (drizzle/0064) — 평시 대비 이상 배수(×N.N) 계산용.
+ *
+ * `metric` 예: `thermal_frp:zaporizhzhia-npp` (시설 반경 30km의 그날 최대 FRP, MW).
+ * 크론 워커가 이미 수집한 무료 자료에서 하루 한 행씩 쌓고, API 라우트가 지난 날들만
+ * 평균·표준편차로 읽어 현재 값과 비교한다. 표본이 모자라면 화면은 「기준선 수집 중」이다.
+ */
+export const signalBaselineDaily = sqliteTable(
+  "signal_baseline_daily",
+  {
+    metric: text("metric").notNull(),
+    /** YYYY-MM-DD (UTC) */
+    day: text("day").notNull(),
+    value: real("value").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.metric, t.day] }),
+    dayIdx: index("idx_signal_baseline_daily_day").on(t.day),
+  }),
+);
+
+/**
+ * 사건 배지 판정 적중률 (drizzle/0066).
+ *
+ * 속보에 처음 붙은 확인 배지(확인·유력·단독 보도·자료 없음)를 그 순간 저장하고, 나중에 같은
+ * 사건의 배지가 유지·상향·하향했는지 또는 철회·정정·반박 기사가 나왔는지로 채점한다.
+ * `outcome`이 NULL이면 채점 전(대기)이다 — 적중·오보 어느 분모에도 넣지 않는다.
+ * 같은 사건·같은 규칙 판(algo_version)은 한 번만 쌓이고, 채점 값은 처음 한 번만 적는다.
+ */
+export const verdictAccuracyRecords = sqliteTable(
+  "verdict_accuracy_records",
+  {
+    /** `${algo_version}:${cluster_id}` */
+    id: text("id").primaryKey(),
+    clusterId: text("cluster_id").notNull(),
+    algoVersion: text("algo_version").notNull(),
+    /** confirmed | likely | solo | nodata */
+    verdict: text("verdict").notNull(),
+    independentCount: integer("independent_count").notNull().default(0),
+    /** JSON: string[] */
+    sourcesJson: text("sources_json").notNull(),
+    title: text("title").notNull(),
+    link: text("link"),
+    theater: text("theater"),
+    firstSeenAt: integer("first_seen_at").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    /** held | upgraded | retracted | NULL(대기) */
+    outcome: text("outcome"),
+    outcomeReason: text("outcome_reason"),
+    observedVerdict: text("observed_verdict"),
+    observedAt: integer("observed_at"),
+    evaluatedAt: text("evaluated_at"),
+  },
+  (t) => ({
+    uniqueIdx: uniqueIndex("idx_var_cluster_algo").on(t.clusterId, t.algoVersion),
+    outcomeIdx: index("idx_var_outcome").on(t.outcome, t.evaluatedAt),
+    firstSeenIdx: index("idx_var_first_seen").on(t.firstSeenAt),
+    algoIdx: index("idx_var_algo").on(t.algoVersion, t.firstSeenAt),
+  }),
+);

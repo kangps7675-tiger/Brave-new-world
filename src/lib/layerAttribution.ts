@@ -8,7 +8,7 @@ const GEM: SourceCredit = {
   label: "Global Energy Monitor",
   url: "https://globalenergymonitor.org/",
 };
-const ADSB: SourceCredit = { label: "ADS-B", url: "https://www.adsbexchange.com/" };
+const ADSB: SourceCredit = { label: "항공기 실시간 항적(ADS-B)", url: "https://www.adsbexchange.com/" };
 const OSM: SourceCredit = {
   label: "OpenStreetMap",
   url: "https://www.openstreetmap.org/copyright",
@@ -19,13 +19,16 @@ const OSM: SourceCredit = {
  * 상시 노출 바가 짧게 유지되도록 라벨은 짧게, 같은 출처는 상수로 공유해 dedupe한다.
  * 매핑 없는 키(도시라벨·철도 등 기본 표시)는 표기 생략.
  */
-const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
+const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[]>> = {
   // 실시간·이벤트
-  showFirmsFires: { label: "NASA FIRMS", url: "https://firms.modaps.eosdis.nasa.gov/" },
+  showFirmsFires: { label: "미 항공우주국(NASA) 위성 열점", url: "https://firms.modaps.eosdis.nasa.gov/" },
   showMilitaryActivity: ADSB,
   showAirTraffic: ADSB,
   showAis: { label: "MarineTraffic · AIS", url: "https://www.marinetraffic.com/" },
-  showDisguisedVessels: { label: "AIS_Tracker (OSINT)" },
+  showDisguisedVessels: [
+    { label: "AIS_Tracker (OSINT)" },
+    { label: "Powered by Global Fishing Watch.", url: "https://globalfishingwatch.org" },
+  ],
   showUcdpEvents: { label: "UCDP", url: "https://ucdp.uu.se/" },
   showGdeltWar: GDELT,
   showGdeltDiplomatic: GDELT,
@@ -51,16 +54,37 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
   showNewfeedsIranAttacks: { label: "NewFeeds" },
   showUkmtoIncidents: { label: "UKMTO (Royal Navy)" },
   showNavareaWarnings: { label: "NGA · JHOD NAVAREA" },
+  showMilitaryWarningZones: { label: "NGA · JHOD NAVAREA (훈련·사격 구역)" },
   showMilitaryExercises: { label: "NAVAREA · open reporting" },
   showTelegramOsint: { label: "Telegram (IRONSIGHT)" },
-  showReefWatch: { label: "ReefWatch · OpenSky" },
+  showReefWatch: { label: "ReefWatch · 항공기 실시간 항적(OpenSky)" },
+  showClouds: {
+    label: "NOAA/NESDIS GMGSI",
+    url: "https://www.ospo.noaa.gov/products/imagery/gmgsi/",
+  },
+  showNightSide: [
+    {
+      label: "Natural Earth",
+      url: "https://www.naturalearthdata.com/",
+    },
+    {
+      // 도시 점·면적·길의 밝기 비율(e)에 쓴 위성 값
+      label: "NASA Black Marble VNP46A4 · Román 외 2018",
+      url: "https://blackmarble.gsfc.nasa.gov/",
+    },
+    {
+      // 나라별 불빛 보정(전력 접근률)에 쓴 자료
+      label: "World Bank 전력 접근률 SDG 7.1.1 (CC BY 4.0)",
+      url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS",
+    },
+  ],
   // 우주·간섭
   showReconSatellites: { label: "CelesTrak", url: "https://celestrak.org/" },
   showSpaceLaunches: { label: "The Space Devs", url: "https://thespacedevs.com/" },
   showGpsInterference: { label: "GPSJam.org", url: "https://gpsjam.org/" },
   // 물류·경제
-  showLogisticsRisk: { label: "IMF PortWatch", url: "https://portwatch.imf.org/" },
-  showLogisticsStress: { label: "IMF PortWatch · UKMTO" },
+  showLogisticsRisk: { label: "국제통화기금(IMF) 항만 물동량", url: "https://portwatch.imf.org/" },
+  showLogisticsStress: { label: "국제통화기금(IMF) 항만 물동량 · UKMTO" },
   showGscpiGauge: {
     label: "NY Fed GSCPI",
     url: "https://www.newyorkfed.org/research/policy/gscpi",
@@ -98,6 +122,18 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
   showMissileSilos: { label: "PLARF Silo Study" },
   showStrategicMissileBases: { label: "open-source OOB" },
   showMissileTestSites: { label: "NTI / CNS" },
+  showStrategicNuclearSites: {
+    label: "FAS Nuclear Notebook · NTI · IAEA · 38 North · NNSA",
+    url: "https://fas.org/initiative/fas-nuclear-notebook/",
+  },
+  showNuclearSubWatch: {
+    label: "공식 발표만 — 국방부·해군·통합막료감부 (실시간 위치 아님)",
+    url: "https://www.navy.mil/",
+  },
+  showCrinkBases: {
+    label: "Wikipedia · Wikidata 공개 좌표 (추정·비공개 시설 미포함)",
+    url: "https://en.wikipedia.org/wiki/List_of_People%27s_Liberation_Army_Air_Force_airbases",
+  },
   // 정적·공개
   showMilitaryBases: OSM,
   showRokMilitaryBases: OSM,
@@ -106,11 +142,9 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit>> = {
   showPhilippinesMilitaryBases: OSM,
   showAustraliaMilitaryBases: OSM,
   showEasternNatoMilitaryBases: OSM,
-  showAirports: OSM,
-  showPorts: OSM,
   showSubmarineCables: { label: "public datasets" },
   showNuclearSites: { label: "IAEA · NTI" },
-  showResources: { label: "USGS" },
+  showResources: { label: "미 지질조사국(USGS)" },
   showRefugeeCamps: { label: "UNHCR" },
   // ⚠️ shipped 데이터가 PeeringDB 로 교체될 때까지 표기하지 않는다 (P0-3).
   // `npm run peeringdb:fetch` 실행 후 label 을 "PeeringDB (CC BY 4.0)" 로 되돌릴 것.
@@ -126,9 +160,10 @@ export function activeSourceCredits(prefs: LayerPrefs | null | undefined): Sourc
   if (!prefs) return [];
   const seen = new Set<string>();
   const out: SourceCredit[] = [];
-  for (const [key, credit] of Object.entries(PREF_SOURCE)) {
-    if (!credit) continue;
-    if ((prefs as Record<string, unknown>)[key] === true && !seen.has(credit.label)) {
+  for (const [key, entry] of Object.entries(PREF_SOURCE)) {
+    if (!entry || (prefs as Record<string, unknown>)[key] !== true) continue;
+    for (const credit of Array.isArray(entry) ? entry : [entry]) {
+      if (seen.has(credit.label)) continue;
       seen.add(credit.label);
       out.push(credit);
     }

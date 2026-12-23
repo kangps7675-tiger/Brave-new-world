@@ -2,18 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCrinkInfraLayers } from "@/components/globe/hooks/useCrinkInfraLayers";
-import type { AxisHubId } from "@/data/axisNetwork";
 import type { TransportPath } from "@/data/geoTypes";
-import { filterArmsForHub, armsPairsToPaths } from "@/lib/axisArmsPaths";
-import { axisNetworkToPaths } from "@/lib/axisNetworkPaths";
-import { briTradePathsToTransport } from "@/lib/briTradePaths";
-import { getCorridorLod } from "@/lib/corridorLod";
 import { isEastAsiaAdizVisibleAtAltitude, eastAsiaAdizToPaths } from "@/lib/eastAsiaAdiz";
 import type { GtaIntervention } from "@/lib/gta";
 import { gtaInterventionsToTransport } from "@/lib/gtaTradePaths";
-import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
-import { strategicCorridorPathsForLod, strategicCorridorBackgroundPathsForLod, sanctionsEvasionCorridorPathsForLod } from "@/lib/strategicCorridorPaths";
-import { usDfcSupplyPathsToTransport } from "@/lib/usDfcSupplyPaths";
 
 import type { AxisArmsPayload } from "@/lib/axisArmsPaths";
 import type { BasemapMode } from "@/lib/basemapMode";
@@ -47,28 +39,29 @@ export type UseStrategicPathLayersOptions = {
 };
 
 /**
+ * 지구본 경로 위에서 제거한 전략 회랑 계열의 빈 목록.
+ * 매 렌더 새 배열을 만들지 않고 모듈 상수로 고정한다.
+ */
+const NO_CORRIDOR_PATHS: TransportPath[] = [];
+
+/**
  * ADIZ·축 네트워크·BRI/GTA 교역·전략 회랑·CRINK 인프라 경로 memo 묶음.
  * GlobeDashboard에서 추출 (분리 Phase D).
+ *
+ * 2026-12-21: 지구본을 가로지르는 점선 회랑(전략 회랑·CRINK 축 관계망·BRI·DFC 호)은
+ * 선형 렌더링을 걷어 냈다. 데이터는 지우지 않았고 오른쪽 「회랑」 탭의 텍스트 목록
+ * (`CorridorTextPanel`)에서만 본다. 교전 전선·미사일 궤적·도련선·CRINK 인프라 배선은
+ * 그대로 둔다.
  */
 export function useStrategicPathLayers(opts: UseStrategicPathLayersOptions) {
   const {
-    isEconomyViewer,
     eastAsiaAdizFc,
     ultraLite,
     basemapMode,
     layerPrefs,
     showGtaInterventions,
     showEastAsiaAdiz,
-    showAxisNetwork,
-    showBriTradeConnectivity,
-    showStrategicCorridors,
-    showAlliedLogisticsCorridors,
-    showSanctionsEvasionCorridors,
-    showUsDfcSupplyChain,
     labelLanguage,
-    activeHubId,
-    hubFocusMode,
-    axisArmsPayload,
     layerViewState,
     mapZoom,
     globeLod,
@@ -79,40 +72,6 @@ export function useStrategicPathLayers(opts: UseStrategicPathLayersOptions) {
     if (!isEastAsiaAdizVisibleAtAltitude(layerViewState.altitude)) return [];
     return eastAsiaAdizToPaths(eastAsiaAdizFc);
   }, [eastAsiaAdizFc, layerViewState.altitude, showEastAsiaAdiz]);
-
-  const axisNetworkPaths = useMemo<TransportPath[]>(() => {
-    if (!showAxisNetwork) return [];
-    const hub = (activeHubId ?? "all") as AxisHubId | "all";
-    const axisViewerMode = isEconomyViewer ? "economy" : "conflict";
-    if (
-      SIPRI_ARMS_LENS_ENABLED &&
-      hubFocusMode === "arms" &&
-      activeHubId &&
-      axisArmsPayload
-    ) {
-      const { pairs } = filterArmsForHub(axisArmsPayload, activeHubId);
-      return armsPairsToPaths(pairs, labelLanguage);
-    }
-    if (hubFocusMode === "arms" && !SIPRI_ARMS_LENS_ENABLED) {
-      // SIPRI 렌즈 OFF — 정적 축 관계망만
-      return axisNetworkToPaths(hub, labelLanguage, axisViewerMode);
-    }
-    if (hubFocusMode === "regime") return [];
-    // 허브 미선택(all)이어도 전체 축 스포크 표시 — ON인데 빈 화면 방지
-    return axisNetworkToPaths(hub, labelLanguage, axisViewerMode);
-  }, [
-    showAxisNetwork,
-    activeHubId,
-    hubFocusMode,
-    axisArmsPayload,
-    isEconomyViewer,
-    labelLanguage,
-  ]);
-
-  const briTradePaths = useMemo<TransportPath[]>(() => {
-    if (!showBriTradeConnectivity) return [];
-    return briTradePathsToTransport(labelLanguage);
-  }, [showBriTradeConnectivity, labelLanguage]);
 
   const [gtaInterventions, setGtaInterventions] = useState<GtaIntervention[]>([]);
   const [gtaCentroids, setGtaCentroids] = useState<Record<string, { lat: number; lng: number }>>(
@@ -175,76 +134,6 @@ export function useStrategicPathLayers(opts: UseStrategicPathLayersOptions) {
     return gtaInterventionsToTransport(gtaInterventions, gtaCentroidLookup, labelLanguage);
   }, [showGtaInterventions, gtaInterventions, gtaCentroids, gtaCentroidLookup, labelLanguage]);
 
-  const corridorLod = useMemo(
-    () => getCorridorLod(layerViewState.altitude),
-    [layerViewState.altitude],
-  );
-
-  const strategicCorridorPaths = useMemo<TransportPath[]>(() => {
-    if (!showStrategicCorridors) return [];
-    return strategicCorridorPathsForLod(corridorLod, {
-      lat: layerViewState.lat,
-      lng: layerViewState.lng,
-    });
-  }, [
-    showStrategicCorridors,
-    corridorLod,
-    layerViewState.lat,
-    layerViewState.lng,
-  ]);
-
-  /**
-   * 전략 회랑 상시 배경 레이어 — 토글(showStrategicCorridors 등)과 무관하게 항상 켜져
-   * 있는 영구 인프라 배경. 위 토글 레이어들과 달리 체크박스로 끄고 켤 수 없고, 무채색
-   * 톤이라 CRINK 축·무기거래 등 토글 레이어와 시각적으로 경쟁하지 않는다.
-   */
-  const strategicCorridorBackgroundPaths = useMemo<TransportPath[]>(
-    () =>
-      strategicCorridorBackgroundPathsForLod(corridorLod, {
-        lat: layerViewState.lat,
-        lng: layerViewState.lng,
-      }),
-    [corridorLod, layerViewState.lat, layerViewState.lng],
-  );
-
-  /**
-   * 동맹 물류 회랑(military-logistics) — 기본 꺼짐.
-   * 북-이란·예멘·쿠바 등 추정 군수해상로가 첫 화면을 어지럽혀서 레이어 패널에서 켠다.
-   */
-  const alliedLogisticsCorridorPaths = useMemo<TransportPath[]>(() => {
-    if (!showAlliedLogisticsCorridors) return [];
-    return strategicCorridorPathsForLod(
-      corridorLod,
-      { lat: layerViewState.lat, lng: layerViewState.lng },
-      { categories: ["military-logistics"] },
-    );
-  }, [
-    showAlliedLogisticsCorridors,
-    corridorLod,
-    layerViewState.lat,
-    layerViewState.lng,
-  ]);
-
-  /** 제재 회피 회랑 — SES 지도 근거 (지정학 전용) */
-  const sanctionsEvasionCorridorPaths = useMemo<TransportPath[]>(() => {
-    if (isEconomyViewer || !showSanctionsEvasionCorridors) return [];
-    return sanctionsEvasionCorridorPathsForLod(corridorLod, {
-      lat: layerViewState.lat,
-      lng: layerViewState.lng,
-    });
-  }, [
-    isEconomyViewer,
-    showSanctionsEvasionCorridors,
-    corridorLod,
-    layerViewState.lat,
-    layerViewState.lng,
-  ]);
-
-  const usDfcSupplyPaths = useMemo<TransportPath[]>(() => {
-    if (!showUsDfcSupplyChain) return [];
-    return usDfcSupplyPathsToTransport(labelLanguage);
-  }, [showUsDfcSupplyChain, labelLanguage]);
-
   const {
     paths: crinkInfraPaths,
     pathCountByCategory: crinkInfraPathCountByCategory,
@@ -262,15 +151,15 @@ export function useStrategicPathLayers(opts: UseStrategicPathLayersOptions) {
 
   return {
     eastAsiaAdizPaths,
-    axisNetworkPaths,
-    briTradePaths,
+    /** 지도 선 제거 — 텍스트 목록(CorridorTextPanel)에서 열람 */
+    axisNetworkPaths: NO_CORRIDOR_PATHS,
+    briTradePaths: NO_CORRIDOR_PATHS,
     gtaInterventions,
     gtaTradePaths,
-    strategicCorridorPaths,
-    strategicCorridorBackgroundPaths,
-    alliedLogisticsCorridorPaths,
-    sanctionsEvasionCorridorPaths,
-    usDfcSupplyPaths,
+    strategicCorridorPaths: NO_CORRIDOR_PATHS,
+    alliedLogisticsCorridorPaths: NO_CORRIDOR_PATHS,
+    sanctionsEvasionCorridorPaths: NO_CORRIDOR_PATHS,
+    usDfcSupplyPaths: NO_CORRIDOR_PATHS,
     crinkInfraPaths,
     crinkInfraPathCountByCategory,
     crinkInfraStatus,

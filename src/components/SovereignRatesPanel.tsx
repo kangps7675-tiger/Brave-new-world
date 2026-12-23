@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import type { SovereignRateRow } from "@/lib/sovereignRates";
 import { useLocale } from "@/contexts/LocaleContext";
+import { ChartTimeframeSelector } from "@/components/globe/charts/ChartTimeframeSelector";
+import {
+  dataSpanMsFromDates,
+  slicePointsByTimeframeDate,
+  type ChartTimeframeKey,
+} from "@/lib/chartRanges";
 
 type RatesResponse = {
   countries?: SovereignRateRow[];
@@ -97,6 +103,17 @@ function CountryRateCard({
   const name = lang === "en" ? row.nameEn : row.nameKo;
   const spreadLabel = lang === "en" ? row.spreadLabelEn : row.spreadLabelKo;
   const inverted = row.spread != null && row.spread < 0;
+  const cadence = row.spreadCadence ?? "daily";
+  // 기본 기간 — 미국(일간)은 3개월, 월간 OECD 계열은 3년(옛 그래프 창과 비슷하게)
+  const [timeframe, setTimeframe] = useState<ChartTimeframeKey>(cadence === "monthly" ? "3Y" : "3M");
+  const dates =
+    Array.isArray(row.spreadSparklineDates) && row.spreadSparklineDates.length === row.spreadSparkline.length
+      ? row.spreadSparklineDates
+      : [];
+  const points = row.spreadSparkline.map((value, index) => ({ date: dates[index] ?? "", value }));
+  const shown = dates.length > 0 ? slicePointsByTimeframeDate(points, timeframe) : points;
+  const spreadData = shown.map((point) => point.value);
+  const spanMs = dates.length > 0 ? dataSpanMsFromDates(dates) : null;
   const spreadTone =
     row.spread == null
       ? "text-slate-400"
@@ -120,8 +137,25 @@ function CountryRateCard({
             : " · 역전"
           : ""}
       </p>
+      <div className="mt-1.5" data-sovereign-rate-timeframe={row.id}>
+        <ChartTimeframeSelector
+          cadence={cadence}
+          value={timeframe}
+          onChange={setTimeframe}
+          lang={lang}
+          dataSpanMs={spanMs}
+        />
+      </div>
       <div className="mt-1.5">
-        <SpreadChart data={row.spreadSparkline} inverted={inverted} />
+        {spreadData.length >= 2 ? (
+          <SpreadChart data={spreadData} inverted={inverted} />
+        ) : (
+          <p className="font-mono text-micro leading-snug text-slate-500" data-sovereign-spread-missing>
+            {lang === "en"
+              ? "Fewer than 2 points in this window — left blank."
+              : "이 구간에 점이 2개 미만입니다 — 비워 둡니다."}
+          </p>
+        )}
       </div>
       <dl className="mt-2 grid grid-cols-3 gap-1.5 text-center">
         <div className="rounded-md bg-white/[0.04] px-1 py-1.5">
@@ -220,15 +254,11 @@ export function SovereignRatesPanel({ compact }: { compact?: boolean }) {
             <div key={i} className="h-36 animate-pulse rounded-xl bg-white/5" />
           ))}
         </div>
-      ) : needsFredKey ? (
-        <p className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100/90">
+      ) : needsFredKey || error ? (
+        <p className="rounded-[2px] border border-cv-line bg-cv-bg px-3 py-2 text-xs text-cv-text2" data-sovereign-rates-missing>
           {lang === "en"
-            ? "Set FRED_API_KEY on the server to load official policy/bond rates and spreads."
-            : "서버에 FRED_API_KEY 를 넣으면 주요국 기준·채권금리와 장단기차 그래프가 채워집니다."}
-        </p>
-      ) : error ? (
-        <p className="rounded-lg border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-100/85">
-          {error}
+            ? "Sovereign rate data was not received. Left blank."
+            : "주요국 금리 자료를 받지 못했습니다. 비워 둡니다."}
         </p>
       ) : rows && rows.length > 0 ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import type { ViinaRenderMeta } from "@/data/geoTypes";
 import type { RuntimeConfig } from "@/lib/runtimeConfig.types";
 import { initRuntimeConfig } from "@/lib/runtimeConfig.client";
@@ -11,7 +11,19 @@ import {
   waitingGlobeCrawlBonus,
 } from "@/lib/bootLoadingProgress";
 import { GlobeLoadingScreen } from "@/components/GlobeLoadingScreen";
-import { LandingCurtain, shouldShowLandingCurtain } from "@/components/landing/LandingCurtain";
+import { LandingCurtain } from "@/components/landing/LandingCurtain";
+import { LanguageGateOverlay } from "@/components/LanguageGateOverlay";
+import { setLandingCurtainActive } from "@/lib/landingCurtainState";
+import { loadLayerPrefs, type LabelLanguage } from "@/lib/layerPrefs";
+import { publishLandingLanguage, readLandingLanguageChoice } from "@/lib/landingLanguage";
+import { KeyboardGuide } from "@/components/globe/KeyboardGuide";
+import {
+  detectMobileScreen,
+  landingCurtainDecision,
+  markGlobeVisited,
+  type LandingCurtainDecision,
+} from "@/lib/landingCurtainPolicy";
+import { isLandingCurtainLifted, markLandingCurtainLifted } from "@/lib/landingCurtainEntry";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UnsupportedBrowserNotice } from "@/components/UnsupportedBrowserNotice";
 import { detectWebglSupport, type WebglSupport } from "@/lib/webglSupport";
@@ -67,16 +79,61 @@ export function GlobeBootLoader({
   /**
    * 로딩 창 대신 랜딩 막(LandingCurtain)을 띄운다. 지구본은 그 아래에서 그대로 부팅하고,
    * 준비가 끝나도 막은 사람이 "지구본 보기"를 누를 때까지 남는다.
-   * localStorage를 읽으므로 마운트 후에 정한다 — 그 전 한 프레임은 같은 바탕색만 칠한다.
+   * localStorage·URL을 읽으므로 마운트 후에 정한다 — 그 전 한 프레임은 같은 바탕색만 칠한다.
+   *
+   * 공유 링크로 왔으면 막을 건너뛰고 바로 지구본을 보여 준다(`landingCurtainDecision`).
+   * 재방문자에게도 막을 띄운다(2026-12-07) — 재접속하면 소개부터 본다.
+   * 모바일(폰·폭 768px 미만)은 첫 화면이 앱 화면(MobileHomeView)이므로 막을 세우지 않는다(2026-12-10).
+   * 폰 여부는 마운트 뒤에만 알 수 있으니 여기(effect)에서 판정해 결정 함수에 넘긴다.
    */
   const [curtainMode, setCurtainMode] = useState<boolean | null>(null);
   const curtainModeRef = useRef(false);
+  /** PC·태블릿 `/` 랜딩 — 2026-12-20부터 Base44 소개 막 대신 새 360° 히어로(LanguageGateOverlay)가 맡는다 */
+  const [heroLanding, setHeroLanding] = useState(false);
+  const [heroLandingDone, setHeroLandingDone] = useState(false);
+  const [heroLang, setHeroLang] = useState<LabelLanguage>("ko");
   const [globeBootDone, setGlobeBootDone] = useState(false);
   useEffect(() => {
-    const on = !needsPickerRef.current && shouldShowLandingCurtain();
-    curtainModeRef.current = on;
-    setCurtainMode(on);
+    const isMobile = detectMobileScreen();
+    const decision: LandingCurtainDecision = needsPickerRef.current
+      ? { show: false, reason: "landing-off" }
+      : landingCurtainDecision({ isMobile });
+    if (
+      decision.reason === "shared-link" ||
+      decision.reason === "returning" ||
+      decision.reason === "direct-entry" ||
+      decision.reason === "auto-reload-return"
+    ) {
+      markGlobeVisited();
+    }
+    // 자동 리로드로 돌아온 페이지는 이미 랜딩을 지났다 — 막을 걷은 것으로 기록해야
+    // 이 페이지에서 또 자동 리로드가 일어나도 다시 랜딩으로 튕기지 않는다.
+    if (decision.reason === "auto-reload-return") {
+      markLandingCurtainLifted();
+    }
+    /**
+     * PC·태블릿(폭 768px 이상)에서 랜딩을 띄우는 자리는 새 360° 풀스크린 히어로가 맡는다.
+     * Base44 소개 막(LandingCurtain)은 모바일에서 `?landing=1`로 명시적으로 다시 열 때만 남는다.
+     * 둘 다 지구본 위를 덮고, 언어를 고르면 닫히며 배경 영상도 함께 언마운트된다.
+     */
+    const useHero = decision.show && !isMobile;
+    const useCurtain = decision.show && isMobile;
+    curtainModeRef.current = useCurtain;
+    setCurtainMode(useCurtain);
+    setHeroLanding(useHero);
+    if (useHero) {
+      setHeroLang(readLandingLanguageChoice() ?? loadLayerPrefs().labelLanguage);
+    }
   }, []);
+
+  /** 새 히어로 랜딩에서 언어를 고르면 곧장 입장한다 — 예전 소개 막의 「지구본 열기」와 같은 길 */
+  const handleHeroSelect = useCallback((lang: LabelLanguage) => {
+    publishLandingLanguage(lang);
+    markLandingCurtainLifted();
+    markGlobeVisited();
+    setHeroLandingDone(true);
+  }, []);
+  const heroLandingUp = heroLanding && !heroLandingDone;
 
   const [Dashboard, setDashboard] = useState<DashboardComponent | null>(null);
   const [bundleProgress, setBundleProgress] = useState(0);
@@ -323,20 +380,26 @@ export function GlobeBootLoader({
           initialViewConfig={viewConfig}
           onBootProgress={setDashboardProgress}
           onBootReady={handleBootReady}
-          introCurtainActive={showLoadingOverlay && curtainMode !== false}
+          introCurtainActive={heroLandingUp || (showLoadingOverlay && curtainMode !== false)}
+          bootOverlayUp={showLoadingOverlay}
         />
       ) : null}
       {showLoadingOverlay && curtainMode == null ? (
         <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 700, background: "#06070a" }} />
       ) : null}
-      {showLoadingOverlay && curtainMode === true ? (
+      {showLoadingOverlay && curtainMode === true && !isLandingCurtainLifted() ? (
         <LandingCurtain
           progress={displayProgress}
           ready={globeBootDone}
-          onLifted={() => setOverlayVisible(false)}
+          onLifted={() => {
+            // 막을 걷었다 = 지구본에 들어갔다 — 다음 방문부터는 같은 막을 다시 세우지 않는다.
+            markGlobeVisited();
+            setOverlayVisible(false);
+          }}
         />
       ) : null}
-      {showLoadingOverlay && curtainMode === false ? (
+      <KeyboardGuide />
+      {showLoadingOverlay && curtainMode === false && !heroLandingUp ? (
         <GlobeLoadingScreen
           progress={displayProgress}
           fading={fading}
@@ -346,6 +409,26 @@ export function GlobeBootLoader({
           }
         />
       ) : null}
+      {heroLandingUp ? <HeroLandingLayer lang={heroLang} onSelect={handleHeroSelect} /> : null}
     </ErrorBoundary>
   );
+}
+
+/**
+ * PC·태블릿 첫 화면을 덮는 새 360° 랜딩 — LanguageGateOverlay를 그대로 쓴다.
+ * 떠 있는 동안에는 소개 막(LandingCurtain)과 같은 표시를 세워 속보 팝업·양피지·본 지구본 소리를 막는다.
+ * (본 지구본 소리 잠금 자체는 LanguageGateOverlay가 연다)
+ */
+function HeroLandingLayer({
+  lang,
+  onSelect,
+}: {
+  lang: LabelLanguage;
+  onSelect: (lang: LabelLanguage) => void;
+}) {
+  useLayoutEffect(() => {
+    setLandingCurtainActive(true);
+    return () => setLandingCurtainActive(false);
+  }, []);
+  return <LanguageGateOverlay lang={lang} onSelect={onSelect} />;
 }

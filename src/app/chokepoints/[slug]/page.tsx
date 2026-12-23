@@ -2,6 +2,8 @@ import { safeJsonLd } from "@/lib/svgSafe";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ExitLinks } from "@/components/nav/ExitLinks";
+import { NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import {
   CHOKEPOINTS,
   FLOW_SOURCE,
@@ -10,6 +12,7 @@ import {
 } from "@/data/chokepoints";
 import { absoluteUrl } from "@/lib/siteUrl";
 import WarRiskQuotes from "@/components/chokepoints/WarRiskQuotes";
+import ChokepointLive from "@/components/chokepoints/ChokepointLive";
 import SeaConditions from "@/components/chokepoints/SeaConditions";
 import { KoOnly } from "@/components/i18n/Tx";
 
@@ -119,12 +122,21 @@ export default function ChokepointPage({ params }: { params: { slug: string } })
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
-      <nav className="mb-8 text-xs text-white/40">
+      <nav
+        aria-label={NAV_EXIT_GROUP_LABEL.chokepoint.en}
+        className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/40"
+      >
         <Link href="/chokepoints" className="underline underline-offset-4 hover:text-white/70">
           Chokepoints
         </Link>
-        <span className="mx-2">/</span>
+        <span aria-hidden="true">/</span>
         <span>{cp.name.en}</span>
+        <span aria-hidden="true" className="mx-1 h-3 w-px bg-white/15" />
+        <ExitLinks
+          screen="chokepoint"
+          lang="en"
+          linkClassName="underline underline-offset-4 hover:text-white/70"
+        />
       </nav>
 
       <header>
@@ -182,6 +194,8 @@ export default function ChokepointPage({ params }: { params: { slug: string } })
           </KoOnly>
         </article>
       </section>
+
+      <ChokepointLive cp={{ slug: cp.slug, name: cp.name, aliases: cp.aliases }} />
 
       <SeaConditions slug={cp.slug} />
 

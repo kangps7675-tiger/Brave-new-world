@@ -48,36 +48,36 @@ const CHOKE_THEATER: Partial<Record<ChokepointId, NewsTheater>> = {
 
 /** 지경학 장르 → 선물·매크로 (Yahoo allowlist 심볼만) */
 const ECON_GENRE_SYMBOLS: Record<EconomyNewsGenre, readonly string[]> = {
-  energy: ["CL=F", "BZ=F", "NG=F", "GC=F", "^VIX"],
-  shipping: ["BDRY", "CL=F", "BZ=F", "^VIX", "GC=F"],
-  chips: ["TSM", "SMH", "^TWII", "^VIX", "BZ=F"],
-  markets: ["^VIX", "^GSPC", "^IXIC", "GC=F", "DX-Y.NYB", "CL=F"],
-  macro: ["^TNX", "^VIX", "DX-Y.NYB", "GC=F", "CL=F"],
+  energy: ["CL=F", "BZ=F", "NG=F", "URA", "CEG", "VST", "SMR", "GC=F", "^VIX"],
+  shipping: ["BDRY", "MOS", "HII", "329180.KS", "CL=F", "BZ=F", "^VIX", "GC=F"],
+  chips: ["TSM", "SMH", "^TWII", "0981.HK", "LRCX", "^VIX", "BZ=F"],
+  markets: ["^VIX", "^GSPC", "^IXIC", "GS", "KRE", "GC=F", "DX-Y.NYB", "CL=F"],
+  macro: ["^TNX", "TLT", "TIP", "HYG", "DX-Y.NYB", "JPY=X", "CNY=X", "EURUSD=X", "KRE", "GS", "^VIX", "GC=F", "CL=F"],
   tech: ["^IXIC", "^VIX", "GC=F", "DX-Y.NYB"],
   auto: ["^VIX", "^GSPC", "CL=F", "GC=F"],
-  infra: ["HG=F", "GC=F", "^VIX", "CL=F", "BDRY"],
+  infra: ["GEV", "ETN", "PWR", "VRT", "MP", "HG=F", "GC=F", "^VIX", "CL=F", "BDRY"],
 };
 
 const ECON_GENRE_NOTE: Record<EconomyNewsGenre, { ko: string; en: string }> = {
   energy: {
-    ko: "원유·가스·금·VIX — 에너지 트리거 관측 (해석용 · 투자 권유 아님)",
-    en: "Oil · gas · gold · VIX — energy trigger watch (interpretive · not advice)",
+    ko: "원유·가스·우라늄·원전·VIX — 에너지 트리거 관측 (해석용 · 투자 권유 아님)",
+    en: "Oil · gas · uranium · nuclear power · VIX — energy trigger watch (interpretive · not advice)",
   },
   shipping: {
-    ko: "운임·유가·VIX — 물류 트리거 관측 (해석용 · 투자 권유 아님)",
-    en: "Freight · oil · VIX — logistics trigger watch (interpretive · not advice)",
+    ko: "운임·비료·조선·유가·VIX — 물류·식량 트리거 관측 (해석용 · 투자 권유 아님)",
+    en: "Freight · fertilizer · shipbuilding · oil · VIX — logistics and food trigger watch (interpretive · not advice)",
   },
   chips: {
-    ko: "반도체·가권·VIX — 칩 서플라이 트리거 (해석용 · 투자 권유 아님)",
-    en: "Semis · TWII · VIX — chip-supply trigger (interpretive · not advice)",
+    ko: "반도체·가권·중국 파운드리·장비·VIX — 칩 서플라이 트리거 (해석용 · 투자 권유 아님)",
+    en: "Semis · TWII · China foundry · equipment · VIX — chip-supply trigger (interpretive · not advice)",
   },
   markets: {
-    ko: "증시·공포·금·달러 — 시장 트리거 관측 (해석용 · 투자 권유 아님)",
-    en: "Equities · fear · gold · dollar — market trigger (interpretive · not advice)",
+    ko: "증시·금융·공포·금·달러 — 시장 트리거 관측 (해석용 · 투자 권유 아님)",
+    en: "Equities · financials · fear · gold · dollar — market trigger (interpretive · not advice)",
   },
   macro: {
-    ko: "금리·VIX·달러·금 — 거시 정책 트리거 (해석용 · 투자 권유 아님)",
-    en: "Yields · VIX · dollar · gold — macro-policy trigger (interpretive · not advice)",
+    ko: "금리·채권·기대인플레·신용·달러·엔 — 거시 정책 트리거 (해석용 · 투자 권유 아님)",
+    en: "Yields · bonds · inflation expectations · credit · dollar · yen — macro-policy trigger (interpretive · not advice)",
   },
   tech: {
     ko: "나스닥·VIX·금 — 빅테크·리스크 관측 (해석용 · 투자 권유 아님)",
@@ -88,8 +88,8 @@ const ECON_GENRE_NOTE: Record<EconomyNewsGenre, { ko: string; en: string }> = {
     en: "Equities · oil · gold — mobility macro (interpretive · not advice)",
   },
   infra: {
-    ko: "구리·금·운임·유가 — 인프라·원자재 관측 (해석용 · 투자 권유 아님)",
-    en: "Copper · gold · freight · oil — infra / commodities (interpretive · not advice)",
+    ko: "전력망·데이터센터·희토류·구리·운임 — 인프라·원자재 관측 (해석용 · 투자 권유 아님)",
+    en: "Power grid · data centres · rare earths · copper · freight — infra / commodities (interpretive · not advice)",
   },
 };
 

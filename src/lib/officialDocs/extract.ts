@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
+import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
 
 export function sha256Hex(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
@@ -87,5 +88,5 @@ export function pickDate(html: string): string | null {
 /** 페이지의 대표 이미지 주소(og:image). https만 받는다. */
 export function pickImage(html: string): string | null {
   const url = metaContent(html, "og:image");
-  return url && /^https:\/\//i.test(url) ? url : null;
+  return url && /^https:\/\//i.test(url) && isPlausibleArticleImageUrl(url) ? url : null;
 }

@@ -68,6 +68,22 @@ npm run cf:ingest:deploy
 
 자세한 내용은 [`workers/cron-ingest/README.md`](workers/cron-ingest/README.md)를 참고하세요.
 
+### main 머지 시 자동 배포
+
+`main`에 워커 코드(`workers/cron-ingest/`), 마이그레이션(`drizzle/`), 공용 모듈(`src/lib/`), `wrangler.ingest.toml`, `package.json` 중 하나가 바뀌어 머지되면 [`.github/workflows/deploy-ingest.yml`](../.github/workflows/deploy-ingest.yml)이 D1 원격 마이그레이션을 적용하고 워커를 배포합니다. 손으로 돌릴 때는 Actions 탭에서 `Deploy ingest worker`를 고르고 **Run workflow**를 누릅니다.
+
+저장소 Settings → Secrets and variables → Actions 에 아래 두 개를 넣어야 동작합니다.
+
+| 시크릿 | 값 | 토큰 권한 |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API 토큰 | Account → Workers Scripts: Edit, D1: Edit, Account Settings: Read |
+| `CLOUDFLARE_ACCOUNT_ID` | 계정 ID(32자리) | — |
+
+- `wrangler.ingest.toml`에 `account_id`가 없어서 계정 ID를 따로 넣습니다. 계정 ID는 대시보드 Workers & Pages 첫 화면 오른쪽에서 볼 수 있습니다.
+- 토큰은 `My Profile → API Tokens → Create Token`에서 만들고, Account Resources를 이 계정 하나로 제한합니다.
+- 배포가 R2 바인딩 권한 오류로 멈추면 Account → Workers R2 Storage: Edit 를 더합니다.
+- `CLOUDFLARE_API_TOKEN`을 아직 안 넣었으면 push 실행은 배포를 건너뛰고 안내만 남깁니다. 수동 실행은 토큰이 없을 때 오류로 끝납니다.
+
 **전체 데이터 계층(2층 + 가드):** [`docs/data-architecture-2tier.md`](./data-architecture-2tier.md)
 
 **stub OFF 배포 게이트:** [`docs/stub-off-checklist.md`](./stub-off-checklist.md) · `npm run verify:stub-off-gate` (`API_STUB_MODE=false` 시 `cf:ci-deploy`가 강제).

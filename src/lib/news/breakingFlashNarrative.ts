@@ -133,7 +133,7 @@ export function formatActorsLine(actors: FlashActors, lang: LabelLanguage): stri
   const ko = lang !== "en";
   if (actors.active && actors.passive) {
     return ko
-      ? `능동 ${actors.active} → 피동 ${actors.passive}`
+      ? `가해 ${actors.active} → 피해 ${actors.passive}`
       : `Active ${actors.active} → Passive ${actors.passive}`;
   }
   if (actors.mentioned.length >= 2) {
@@ -161,7 +161,7 @@ export function formatCausalLine(
       : `Reporting frames ${actors.active}'s military or coercive action as directly affecting ${actors.passive}. 「${clean}」`;
   }
   return ko
-    ? `통신사가 「${clean}」라고 전했습니다.`
+    ? `통신사는 「${clean}」라고 전했습니다.`
     : `Wires report 「${clean}」.`;
 }
 
@@ -178,7 +178,7 @@ const WHY_BY_THEATER: Record<
     en: "Why it matters: it touches Europe’s front and Black Sea grain/energy prices.",
   },
   "china-taiwan": {
-    ko: "대만해협을 지나는 반도체 공급이 흔들릴 수 있고, 동맹이 ‘막을 수 있다’고 보내는 메시지도 함께 흔들립니다.",
+    ko: "대만해협을 지나는 반도체 공급이 흔들릴 수 있고, 동맹의 억제 메시지도 약해집니다.",
     en: "Why it matters: Taiwan Strait chip supply and alliance deterrence signals move together.",
   },
   korea: {
@@ -316,7 +316,7 @@ export function formatSupplyChainBridge(
   const ko = lang !== "en";
   const bits = kinds.map((k) => (ko ? SUPPLY_BRIDGE_COPY[k].ko : SUPPLY_BRIDGE_COPY[k].en));
   if (ko) {
-    return `공급망과의 연결입니다. ${bits.join(" ")}`;
+    return `공급망에도 영향을 줍니다. ${bits.join(" ")}`;
   }
   return `Supply-chain link: ${bits.join(" ")}`;
 }
@@ -393,7 +393,7 @@ export function formatWhyImportant(
   }
   if (/\bnuclear|missile|warhead|핵|미사일|핵탄두\b/i.test(text)) {
     line = ko
-      ? `${line} 핵이나 미사일이 언급되면, 상대를 말릴 힘의 계산이 바뀌는 가장 높은 수위의 신호입니다.`
+      ? `${line} 핵이나 미사일이 거론되면 억제력 계산이 달라지는 가장 강한 신호입니다.`
       : `${line} Nuclear/missile language is a top-tier signal that changes deterrence math.`;
   }
   return line;
@@ -403,7 +403,7 @@ export function formatSceneLine(theater: NewsTheater, lang: LabelLanguage): stri
   const ko = lang !== "en";
   const name = theaterLabel(theater, lang);
   return ko
-    ? `현장: ${name} — 지도가 이 전장으로 이동합니다.`
+    ? `현장은 ${name}입니다. 지도도 이 전장으로 이동합니다.`
     : `Scene: ${name} — map flies to this theater.`;
 }
 
@@ -447,7 +447,7 @@ function formatFlashWhenPhrase(
         : ko
           ? `약 ${Math.round(m / 60)}시간 전`
           : `about ${Math.round(m / 60)} hours ago`;
-    return ko ? `${age} 시각 기준으로 ${outlet}` : `As of ${age}, ${outlet}`;
+    return ko ? `${age} 시각 기준, ${outlet}` : `As of ${age}, ${outlet}`;
   }
   return outlet;
 }
@@ -462,7 +462,7 @@ function formatFlashWhoPhrase(actors: FlashActors, ko: boolean): string {
   if (actors.mentioned.length > 0) {
     const names = actors.mentioned.slice(0, 4).join(ko ? "·" : " · ");
     return ko
-      ? `보도에 등장하는 관련 주체는 ${names}입니다.`
+      ? `보도에 나온 주체는 ${names}입니다.`
       : `Names in the reporting are ${names}.`;
   }
   return ko
@@ -531,7 +531,7 @@ export function buildFlashCausalEssay(input: {
     const cleanHeadline = title.replace(/\s+\|\s+[^|]+$/, "").trim();
     const lead = [
       input.source?.trim() ? `${input.source.trim()} 보도에 따르면,` : "",
-      `이번 속보는 「${cleanHeadline}」에 관한 내용입니다.`,
+      `「${cleanHeadline}」라는 속보입니다.`,
     ].filter(Boolean).join(" ");
     const key = (text: string) => text.toLocaleLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
     const titleKey = key(cleanHeadline);
@@ -559,8 +559,8 @@ export function buildFlashCausalEssay(input: {
       const background = input.economy
         ? formatEconomyWhyImportant(`${title} ${summary}`, input.lang)
         : isIranRelatedBreakingText(`${title} ${summary}`)
-          ? "이번 보도는 이란과 역내 관련 세력을 둘러싼 중동 안보 상황과 맞닿아 있습니다."
-          : `${josa(theaterName, "은/는")} 이번 사건의 지역적 배경입니다.`;
+          ? "이번 보도는 이란과 중동 역내 세력을 둘러싼 안보 정세와 이어집니다."
+          : `이번 사건이 벌어진 곳은 ${theaterName}입니다.`;
       paragraphs.push(background);
     }
     return paragraphs;

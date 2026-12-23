@@ -37,8 +37,18 @@ describe("layerHoverExplain", () => {
       detail: "송유관 (GEM)",
     };
     const next = withLayerExplain(card, "oil-pipelines", "ko");
-    expect(next.body).toBeTruthy();
-    expect(next.body!).toContain("GEM");
+    const body = "body" in next ? next.body : undefined;
+    expect(body).toBeTruthy();
+    expect(body).toContain("GEM");
+  });
+
+  it("국가 윤곽 설명에 삭제된 지경학 색칠을 언급하지 않는다", () => {
+    const ko = explainLayer("countries", "ko");
+    const en = explainLayer("countries", "en");
+    expect(ko).toContain("진영");
+    expect(ko).not.toContain("지경학");
+    expect(en).toContain("alliance");
+    expect(en).not.toContain("geoeconomic");
   });
 
   it("does not overwrite existing body", () => {
@@ -49,6 +59,6 @@ describe("layerHoverExplain", () => {
       body: "이미 있는 설명",
     };
     const next = withLayerExplain(card, "axis-network", "ko");
-    expect(next.body).toBe("이미 있는 설명");
+    expect("body" in next ? next.body : undefined).toBe("이미 있는 설명");
   });
 });

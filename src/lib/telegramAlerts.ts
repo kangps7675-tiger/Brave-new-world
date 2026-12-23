@@ -56,5 +56,6 @@ export const TELEGRAM_REGION_LABELS: Record<TelegramAlertRegion, string> = {
 export function regionForChannel(username: string): TelegramAlertRegion {
   const ch = channelByUsername(username);
   if (!ch) return "global";
+  if (ch.theater === "markets") return "global";
   return ch.theater === "ukraine" ? "ukraine" : "middle-east";
 }

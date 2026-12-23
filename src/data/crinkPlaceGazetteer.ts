@@ -4,8 +4,11 @@
  */
 
 import type { AxisHubId } from "@/data/axisNetwork";
-import { SAFECAST_PRIORITY_SITES } from "@/lib/safecast";
 import rawReef from "@/data/reefWatchTargetFeatures.raw.json";
+import { DPRK_STRATEGIC_SITES, type DprkSite } from "@/data/dprkStrategicSites";
+import { CHINA_OSINT_PLACES } from "@/data/chinaOsintPlaces";
+import { IRAN_CRINK_DEDUPE_IDS, IRAN_OSINT_PLACES } from "@/data/iranOsintPlaces";
+import { RUSSIA_OSINT_PLACES } from "@/data/russiaOsintPlaces";
 
 export type CrinkPlace = {
   id: string;
@@ -20,18 +23,29 @@ export type CrinkPlace = {
   layers?: ("nuclear" | "military" | "reef" | "missile")[];
 };
 
-function yongbyon(): CrinkPlace {
-  const site = SAFECAST_PRIORITY_SITES.find((s) => s.id === "yongbyon")!;
-  return {
-    id: "yongbyon",
-    hub: "PRK",
-    label: "Yongbyon",
-    labelKo: "영변",
+/**
+ * 북한 전략 거점 25곳 — `dprkStrategicSites.ts`가 SSOT다.
+ * 영변·풍계리·동창리(서해위성발사장)도 여기서 함께 만들어진다.
+ */
+function dprkPlaces(): CrinkPlace[] {
+  const layersOf = (site: DprkSite): CrinkPlace["layers"] => {
+    if (site.kind === "nuclear" || site.kind === "enrichment") return ["nuclear"];
+    if (site.kind === "launch" || site.kind === "missile") return ["missile"];
+    if (site.kind === "submarine") return ["military", "missile"];
+    if (site.kind === "airbase" || site.kind === "munitions") return ["military"];
+    if (site.kind === "port") return ["military"];
+    return undefined;
+  };
+  return DPRK_STRATEGIC_SITES.map((site) => ({
+    id: site.id,
+    hub: "PRK" as const,
+    label: site.labelEn,
+    labelKo: site.labelKo,
     lat: site.lat,
     lng: site.lng,
-    aliases: ["yongbyon", "영변", "nyongbyon"],
-    layers: ["nuclear"],
-  };
+    aliases: [...site.aliases],
+    ...(layersOf(site) ? { layers: layersOf(site) } : {}),
+  }));
 }
 
 function reefPlaces(): CrinkPlace[] {
@@ -69,28 +83,60 @@ function reefPlaces(): CrinkPlace[] {
     }));
 }
 
+/**
+ * 대중국 OSINT 거점(위성 열점·로켓군·대만해협·남중국해·해외기지)을 CRINK 장소 사전에 합친다.
+ * 환초 5곳은 아래 reefPlaces()가 이미 같은 좌표로 갖고 있어 뺀다.
+ */
+const CHINA_OSINT_IN_REEF = new Set([
+  "cn-fiery-cross",
+  "cn-woody-island",
+  "cn-mischief-reef",
+  "cn-subi-reef",
+  "cn-scarborough",
+  "cn-second-thomas",
+]);
+
+function chinaOsintPlaces(): CrinkPlace[] {
+  return CHINA_OSINT_PLACES.filter(
+    (p) => p.precision !== "region" && !CHINA_OSINT_IN_REEF.has(p.id),
+  ).map((p) => ({
+    id: p.id,
+    hub: "CHN" as const,
+    label: p.nameEn,
+    labelKo: p.nameKo,
+    lat: p.lat,
+    lng: p.lng,
+
+    aliases: p.aliases.filter((a) => a.length >= 3),
+    layers: p.group === "rocket" ? ["missile" as const] : ["military" as const],
+  }));
+}
+
+/**
+ * 대러시아 전략 거점 — `russiaOsintPlaces.ts`가 SSOT다.
+ * 아프리카·시리아 거점은 유럽·중동 뉴스 매칭에 섞이지 않게 제외한다.
+ */
+function russiaCrinkPlaces(): CrinkPlace[] {
+  const layersOf = (group: string): CrinkPlace["layers"] => {
+    if (group === "nuclear-strategic") return ["nuclear", "missile"];
+    if (group === "defense-industry" || group === "pacific-far-east" || group === "arctic-nsr") return ["military"];
+    return undefined;
+  };
+  return RUSSIA_OSINT_PLACES.filter((p) => p.group !== "africa-syria").map((p) => ({
+    id: p.id,
+    hub: "RUS" as const,
+    label: p.nameEn,
+    labelKo: p.nameKo,
+    lat: p.lat,
+    lng: p.lng,
+
+    aliases: [...p.aliases],
+    ...(layersOf(p.group) ? { layers: layersOf(p.group) } : {}),
+  }));
+}
+
 export const CRINK_PLACES: CrinkPlace[] = [
-  yongbyon(),
-  {
-    id: "punggye-ri",
-    hub: "PRK",
-    label: "Punggye-ri",
-    labelKo: "풍계리",
-    lat: 41.28,
-    lng: 129.09,
-    aliases: ["punggye", "punggye-ri", "풍계리", "punggyeri"],
-    layers: ["nuclear", "missile"],
-  },
-  {
-    id: "sohae",
-    hub: "PRK",
-    label: "Sohae",
-    labelKo: "서해위성발사장",
-    lat: 39.66,
-    lng: 124.71,
-    aliases: ["sohae", "서해", "tongchang", "동창리", "tongchang-ri"],
-    layers: ["missile"],
-  },
+  ...dprkPlaces(),
   {
     id: "natanz",
     hub: "IRN",
@@ -162,7 +208,34 @@ export const CRINK_PLACES: CrinkPlace[] = [
     layers: ["military"],
   },
   ...reefPlaces(),
+  ...chinaOsintPlaces(),
+  ...iranOsintPlaces(),
+  ...russiaCrinkPlaces(),
 ];
+
+/**
+ * 대이란 OSINT 거점(핵·원유/해상·미사일/우주·저항의 축·방공·공습 회랑·그림자 유조선단)을
+ * CRINK 장소 사전에 합친다. 나탄즈·포르도·이스파한·부셰르 4곳은 위에 이미 같은 시설이 있어 뺀다.
+ */
+function iranOsintPlaces(): CrinkPlace[] {
+  return IRAN_OSINT_PLACES.filter(
+    (p) => p.precision !== "region" && !IRAN_CRINK_DEDUPE_IDS.has(p.id),
+  ).map((p) => ({
+    id: p.id,
+    hub: "IRN" as const,
+    label: p.nameEn,
+    labelKo: p.nameKo,
+    lat: p.lat,
+    lng: p.lng,
+    aliases: p.aliases.filter((a) => a.length >= 3),
+    layers:
+      p.group === "nuclear"
+        ? (["nuclear"] as const)
+        : p.group === "missile-space"
+          ? (["missile"] as const)
+          : (["military"] as const),
+  }));
+}
 
 export type CrinkPlaceHit = {
   placeId: string;

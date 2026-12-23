@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { navareaFeatures } from "@/db/schema";
 import { apiStubResponse } from "@/lib/apiStub";
+import { buildLaunchHazardPrecursors } from "@/lib/globalMissileWatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,8 +38,7 @@ export async function GET(request: Request) {
           .orderBy(desc(navareaFeatures.warningDate))
           .limit(LIMIT);
 
-    const features = rows.map((row) => {
-      let geometry: GeoJSON.Geometry;
+    const features = rows.map((row) => {      let geometry: GeoJSON.Geometry;
       try {
         geometry = JSON.parse(row.geojson) as GeoJSON.Geometry;
       } catch {
@@ -62,11 +62,34 @@ export async function GET(request: Request) {
       };
     });
 
+    // 지금 응답한 시각(fetchedAt)과 자료가 실제로 언제 것인지(dataAsOf)를 나눈다.
+    // 수집이 밀리면 fetchedAt은 계속 최신이라 화면이 최신인 줄 알 수 있다.
+    const dataAsOf = rows.reduce<string | null>((latest, row) => {
+      const d = row.warningDate;
+      if (!d) return latest;
+      return !latest || d > latest ? d : latest;
+    }, null);
+
+    // 탄도미사일 · 발사체 낙하 · 재진입 · 우주발사 위험구역 — 글로벌 발사 사전 징후
+    const launchHazards = buildLaunchHazardPrecursors({
+      navareas: features.map((f) => ({
+        id: f.properties.id,
+        region: f.properties.region,
+        areaHint: f.properties.areaHint,
+        description: f.properties.description,
+        date: f.properties.date,
+        lat: f.properties.lat,
+        lng: f.properties.lng,
+      })),
+    });
+
     return NextResponse.json(
       {
         type: "FeatureCollection",
         features,
+        launchHazards,
         fetchedAt: new Date().toISOString(),
+        dataAsOf,
       },
       { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } },
     );
@@ -75,6 +98,7 @@ export async function GET(request: Request) {
       {
         type: "FeatureCollection",
         features: [],
+        launchHazards: [],
         fetchedAt: new Date().toISOString(),
       },
       { status: 200, headers: { "Cache-Control": "public, s-maxage=60" } },

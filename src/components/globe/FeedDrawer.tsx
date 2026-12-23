@@ -31,6 +31,8 @@ type Props = {
   counts?: Partial<Record<FeedTabId, number>>;
   /** 펼쳐진 서랍의 내용 */
   renderTab: (id: FeedTabId) => ReactNode;
+  /** 우측 도크 안 — 이름표는 도크가 들고, 여기서는 전선 속보 내용만 그린다 */
+  embedded?: boolean;
 };
 
 /**
@@ -43,6 +45,7 @@ export function FeedDrawer({
   signatures,
   counts,
   renderTab,
+  embedded = false,
 }: Props) {
   const en = lang === "en";
   const [openTab, setOpenTab] = useState<FeedTabId | null>(null);
@@ -53,7 +56,8 @@ export function FeedDrawer({
   }, []);
 
   const tabs = FEED_TABS;
-  const activeTab = openTab;
+  /** 도크 안에서는 펼친 상태로 시작한다 — 칸을 여는 것 자체가 펼치기다 */
+  const activeTab = embedded ? tabs[0].id : openTab;
 
   /** 열려 있는 서랍은 보고 있는 중이니 새 내용이 와도 점을 찍지 않는다 */
   const activeSig = activeTab ? signatures[activeTab] ?? null : null;
@@ -67,9 +71,21 @@ export function FeedDrawer({
     });
   }, [activeTab, activeSig]);
 
+  if (embedded) {
+    return (
+      <div
+        className="intel-scroll-y max-h-[min(52vh,28rem)] overflow-y-auto"
+        aria-label={en ? "Feeds" : "피드 서랍"}
+        data-feed-drawer
+      >
+        {renderTab(tabs[0].id)}
+      </div>
+    );
+  }
+
   return (
     <section
-      className="pointer-events-auto flex min-h-0 w-[min(20rem,84vw)] flex-col overflow-hidden rounded-md border border-teal-500/35 bg-[#041018]/92 shadow-lg backdrop-blur-md"
+      className="pointer-events-auto flex min-h-0 w-[min(20rem,84vw)] flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
       aria-label={en ? "Feeds" : "피드 서랍"}
       data-feed-drawer
     >
@@ -81,13 +97,13 @@ export function FeedDrawer({
           return (
             <li
               key={tab.id}
-              className={`flex min-h-0 flex-col border-t border-teal-500/15 first:border-t-0 ${open ? "flex-1" : ""}`}
+              className={`flex min-h-0 flex-col border-t border-cv-termLine first:border-t-0 ${open ? "flex-1" : ""}`}
             >
               <button
                 type="button"
                 aria-expanded={open}
-                className={`flex w-full shrink-0 items-center justify-between gap-2 px-2.5 py-1.5 text-left text-micro transition hover:bg-teal-500/10 ${
-                  open ? "bg-teal-500/15 text-cyan-50" : "text-teal-100/85"
+                className={`flex w-full shrink-0 items-center justify-between gap-2 px-2.5 py-1.5 text-left text-micro transition hover:bg-cv-amber/10 ${
+                  open ? "bg-cv-focus/15 text-cv-termText" : "text-cv-text2"
                 }`}
                 onClick={() => {
                   const next = nextOpenTab(activeTab, tab.id);
@@ -103,7 +119,7 @@ export function FeedDrawer({
                     />
                   ) : null}
                 </span>
-                <span className="flex items-center gap-1.5 tabular-nums text-teal-200/60">
+                <span className="flex items-center gap-1.5 tabular-nums text-cv-termMuted">
                   {typeof count === "number" && count > 0 ? count : null}
                   <span aria-hidden className={`transition-transform ${open ? "rotate-90" : ""}`}>
                     ›
@@ -111,7 +127,7 @@ export function FeedDrawer({
                 </span>
               </button>
               {open ? (
-                <div className="intel-scroll-y max-h-[min(40vh,22rem)] min-h-0 overflow-y-auto border-t border-teal-500/15">
+                <div className="intel-scroll-y max-h-[min(40vh,22rem)] min-h-0 overflow-y-auto border-t border-cv-termLine">
                   {renderTab(tab.id)}
                 </div>
               ) : null}

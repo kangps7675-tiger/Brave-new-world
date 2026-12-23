@@ -1,4 +1,5 @@
 import type { FirmsFireRow } from "./env";
+import { isFirmsTheaterExcluded } from "../../../src/lib/firmsTheaters";
 
 const DEFAULT_SOURCE = "VIIRS_SNPP_NRT";
 
@@ -161,8 +162,10 @@ export async function fetchFirmsForTheaters(options: {
           }
           continue;
         }
-        const parsed = parseFirmsCsv(csv, theater.id, source, remaining);
+        // 제외 구역(에티오피아 고원 등)을 거른 뒤에 상한을 채우도록 넉넉히 읽는다
+        const parsed = parseFirmsCsv(csv, theater.id, source, remaining * 4);
         for (const fire of parsed) {
+          if (isFirmsTheaterExcluded(fire.lat, fire.lng)) continue;
           const dedupeKey = `${theater.id}|${fire.lat.toFixed(3)}|${fire.lng.toFixed(3)}|${fire.acq_date || ""}|${fire.acq_time || ""}`;
           if (seen.has(dedupeKey)) continue;
           seen.add(dedupeKey);

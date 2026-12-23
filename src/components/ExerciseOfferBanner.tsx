@@ -23,7 +23,7 @@ export function ExerciseOfferBanner({ offer, lang, onDismiss }: Props) {
   return (
     <div
       role="status"
-      className="pointer-events-auto fixed left-1/2 top-[4.6rem] z-[800] flex w-[min(92vw,420px)] -translate-x-1/2 items-start gap-3 rounded-2xl border border-cyan-400/35 bg-[#041016]/92 px-3.5 py-2.5 shadow-xl backdrop-blur-md"
+      className="pointer-events-auto fixed left-1/2 top-[4.6rem] z-[800] flex w-[min(92vw,420px)] -translate-x-1/2 items-start gap-3 rounded-2xl border border-cyan-400/35 bg-[#041016]/92 px-3.5 py-2.5 shadow-xl"
     >
       <div className="min-w-0 flex-1">
         <p className="text-micro font-semibold uppercase tracking-[0.18em] text-cyan-200/80">

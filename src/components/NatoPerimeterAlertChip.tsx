@@ -25,11 +25,11 @@ export function NatoPerimeterAlertChip({ cross, lang, onDismiss }: Props) {
 
   return (
     <div
-      className={`pointer-events-auto fixed left-1/2 top-[max(0.65rem,env(safe-area-inset-top))] ${zc("gate")} w-[min(92vw,28rem)] -translate-x-1/2`}
+      className={`pointer-events-auto fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] ${zc("gate")} w-[min(92vw,28rem)] -translate-x-1/2`}
       role="status"
       aria-live="polite"
     >
-      <div className="flex items-start gap-2 rounded-md border border-rose-400/45 bg-[#1a080c]/92 px-3 py-2 shadow-[0_12px_36px_rgba(60,0,10,0.45)] backdrop-blur-md">
+      <div className="flex items-start gap-2 rounded-md border border-rose-400/45 bg-[#1a080c]/92 px-3 py-2 shadow-[0_12px_36px_rgba(60,0,10,0.45)]">
         <div className="min-w-0 flex-1">
           <p className="text-meta font-semibold tracking-wide text-rose-100">{headline}</p>
           <p className="mt-0.5 text-meta leading-snug text-rose-100/75">{body}</p>

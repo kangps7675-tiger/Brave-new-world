@@ -1,12 +1,15 @@
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { NextRequest, NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import {
+  getAnthropicLightModel,
   getAnthropicModel,
   getServerAnthropicApiKey,
   isLlmWhyMattersServerEnabled,
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { sanitizeGroundedText, summarizeGroundingViolations } from "@/lib/aiGroundingGuard";
 import {
   buildWhyMattersQuickSystem,
   buildWhyMattersSystem,
@@ -78,6 +81,8 @@ function extractUserKey(request: NextRequest, body: Record<string, unknown>): st
  * - 없으면 서버 키로 짧은 인과 해설 (일일 한도) → 없으면 템플릿
  */
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
   // 신뢰할 IP 출처가 없으면(프로덕션) 레이트리밋이 무의미하므로 LLM 경로를 막고
   // 템플릿 폴백으로 응답한다 — 기능은 유지, 서버 쿼터는 보호.
   const ip = clientIp(request);
@@ -114,6 +119,38 @@ export async function POST(request: NextRequest) {
       billing: "none",
     });
   }
+
+  // 모델에 넘긴 기사 자료 밖의 링크·수치·단정 표현을 출력 직전에 걷어 낸다
+  const groundingSource = [input.title, input.source ?? "", input.link ?? "", input.focusLabel ?? "", input.excerpt ?? ""].join("\n");
+  const ground = (text: string, billing: string): string => {
+    const grounded = sanitizeGroundedText(text, {
+      sourceText: groundingSource,
+      allowedUrls: input.link ? [input.link] : [],
+      lang,
+    });
+    if (grounded.changed) {
+      console.warn(
+        JSON.stringify({
+          route: "/api/claude/why-matters",
+          level: "warn",
+          message: "ai-grounding",
+          billing,
+          violations: summarizeGroundingViolations(grounded.violations),
+          droppedSentences: grounded.droppedSentences,
+        }),
+      );
+    }
+    return grounded.text;
+  };
+  const templateResponse = () =>
+    NextResponse.json({
+      ok: true,
+      stub: false,
+      mode: "template",
+      text: templateWhyMattersText(input),
+      model: "template",
+      billing: "none",
+    });
 
   const userKey = extractUserKey(request, body);
 
@@ -167,11 +204,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const text = ground(result.text, "user-byok");
+    if (!text) return templateResponse();
+
     return NextResponse.json({
       ok: true,
       stub: false,
       mode: "deep",
-      text: result.text,
+      text,
       model: result.model,
       billing: "user-byok",
       usage: {
@@ -203,16 +243,19 @@ export async function POST(request: NextRequest) {
       apiKey: serverKey,
       system: buildWhyMattersQuickSystem(lang),
       user: buildWhyMattersUserMessage(input, "quick"),
-      model: getAnthropicModel(),
+      // 키 없는 방문자에게 주는 짧은 해설 한 토막 — 경량 모델로 충분하다
+      model: getAnthropicLightModel(),
       maxTokens: 420,
     });
 
     if (result.ok) {
+      const text = ground(result.text, "server-short");
+      if (!text) return templateResponse();
       return NextResponse.json({
         ok: true,
         stub: false,
         mode: "quick",
-        text: result.text,
+        text,
         model: result.model,
         billing: "server-short",
         usage: {

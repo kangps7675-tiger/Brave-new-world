@@ -3,10 +3,19 @@ import { getAdsbApiKey } from "./db";
 import milHexPayload from "./data/bellingcat-mil-hexes.json";
 import {
   ADSB_LOL_RADIUS_NM,
+  ADSB_LOL_FREE_DAILY_REQUESTS,
+  ADSB_CIV_MAX_AGE_MIN,
+  ADSB_CORE_HUBS,
+  adsbLolSpacingMs,
   ADSB_WORLD_HUBS,
-  mapPool,
+  adsbLolHubsPerTick,
+  adsbLolPointUrl,
+  pickHubBatch,
   thinWorldwide,
 } from "../../../src/lib/adsbWorld";
+import { fetchOpenSkyWorldwideCivil } from "../../../src/lib/openSkyWorld";
+import type { MilitaryAircraft } from "../../../src/data/geoTypes";
+import type { OpenSkyCredentials } from "../../../src/lib/openSkyAuth";
 
 const BELLINGCAT_MIL_HEX = new Set(
   (milHexPayload.hexes as string[]).map((h) => h.toLowerCase()),
@@ -18,7 +27,17 @@ const ADSB_LOL_MIL_URL = "https://api.adsb.lol/v2/mil";
 const ADSBX_MIL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/mil";
 const ADSBX_ALL_URL = "https://gateway.adsbexchange.com/api/aircraft/v2/all";
 
+/** 키가 있을 때 도는 전체 거점 — 극지·대양까지 넓힌다 */
 const CIV_HUBS = ADSB_WORLD_HUBS;
+/** 무료 한도에서 도는 전 대륙 15거점 — 3곳씩 5틱이면 한 바퀴(50분) */
+const CIV_CORE_HUBS = ADSB_CORE_HUBS;
+/** OpenSky 전세계 스냅숏에서 D1에 남기는 최대 기체 수 — 쓰기량 보호 */
+const OPENSKY_WORLD_MAX = 2000;
+/**
+ * 이만큼 받았으면 이번 틱은 OpenSky 로 충분하다 — adsb.lol 허브(무료 500회/일)를 아낀다.
+ * 적게 왔다면(부분 응답) 허브로 지역을 채운다.
+ */
+const OPENSKY_HUB_SKIP_MIN = 200;
 
 type RawAc = {
   hex?: string;
@@ -178,6 +197,75 @@ function normalizeAircraft(
   return aircraft;
 }
 
+/** OpenSky state vector(이미 MilitaryAircraft 로 파싱된 것) → D1 행 */
+export function openSkyAircraftToRow(ac: MilitaryAircraft, hub = "opensky-world"): AdsbAircraftRow {
+  return {
+    id: `civ:${ac.hex.toLowerCase()}`,
+    hex: ac.hex.toLowerCase(),
+    mode: "civ",
+    callsign: ac.callsign,
+    registration: ac.registration,
+    lat: ac.lat,
+    lng: ac.lng,
+    altitude: ac.altitude,
+    altitude_geom: ac.altitudeGeom,
+    ground_speed: ac.groundSpeed,
+    track: ac.track,
+    type: ac.type,
+    category: ac.category,
+    db_flags: ac.dbFlags,
+    squawk: ac.squawk,
+    emergency: ac.emergency,
+    payload_json: JSON.stringify(ac),
+    hub,
+  };
+}
+
+function openSkyCredentials(env: IngestEnv): OpenSkyCredentials | null {
+  const clientId = env.OPENSKY_CLIENT_ID?.trim();
+  const clientSecret = env.OPENSKY_CLIENT_SECRET?.trim();
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
+/**
+ * 전 세계 민항 — OpenSky 스냅숏 한 번.
+ *
+ * 예전에는 adsb.lol 허브(반경 1000NM)만으로 지구를 덮으려 했다. 그 반경이 250NM 로
+ * 조여지면서 모든 허브가 403 이 됐고, 남는 민항은 RapidAPI 보강 3곳(호르무즈·홍해)뿐이라
+ * 지구본에 중동만 떴다. 전 세계 층은 여기서 받는다.
+ *
+ * OAuth 자격증명이 있으면 그것으로 먼저 부른다(익명보다 한도가 넓고, 익명이 막혀도 통한다).
+ * 자격증명이 있어도 매 틱(144회 × 4크레딧 = 576/일)은 인증 한도 4,000 안이지만,
+ * 자격증명이 없으면 익명 400/일이라 두 틱에 한 번(20분)만 부른다 — 민항 D1 신선도 55분 안이다.
+ */
+async function fetchCivFromOpenSky(
+  env: IngestEnv,
+  max: number,
+  errors: string[],
+): Promise<AdsbAircraftRow[]> {
+  try {
+    const result = await fetchOpenSkyWorldwideCivil({
+      credentials: openSkyCredentials(env),
+      max,
+    });
+    if (result.error) {
+      // result.error 에는 이미 (anonymous) 가 붙는 경우가 있다 — 자격 표기는 한 번만 붙인다
+      errors.push(`opensky-world: ${result.error}${result.authenticated ? " (oauth)" : ""}`);
+      return [];
+    }
+    const rows: AdsbAircraftRow[] = [];
+    for (const ac of result.aircraft) {
+      // OpenSky 에는 dbFlags 가 없다 — 벨링캣 군용 hex 로만 걸러 낸다(민항 레이어 오염 방지)
+      if (BELLINGCAT_MIL_HEX.has(ac.hex.toLowerCase())) continue;
+      rows.push(openSkyAircraftToRow(ac));
+    }
+    return thinWorldwide(rows, { cellDeg: 6, perCell: 20, max });
+  } catch (error) {
+    errors.push(`opensky-world: ${error instanceof Error ? error.message : "fetch failed"}`);
+    return [];
+  }
+}
+
 /**
  * ADS-B 폴백 소스 정책 — **무료·유료 구분 없이 동일하다.**
  *
@@ -206,22 +294,6 @@ function milUrlCandidates(apiKey: string | null): string[] {
   return urls;
 }
 
-function civUrlCandidates(
-  apiKey: string | null,
-  lat: number,
-  lng: number,
-  distNm: number,
-): string[] {
-  const dist = Math.min(ADSB_LOL_RADIUS_NM, Math.max(25, Math.round(distNm)));
-  const adsbLol = `https://api.adsb.lol/v2/lat/${lat}/lon/${lng}/dist/${dist}`;
-  const adsbx = `https://gateway.adsbexchange.com/api/aircraft/v2/lat/${lat}/lon/${lng}/dist/${dist}`;
-
-  const urls: string[] = [];
-  if (apiKey) urls.push(adsbx);
-  urls.push(adsbLol); // ODbL
-  return urls;
-}
-
 async function fetchAdsbJson(
   url: string,
   apiKey: string | null,
@@ -246,80 +318,103 @@ async function fetchAdsbJson(
   }
 }
 
-async function fetchCivWorldwide(
+async function fetchCivFromAdsbxAll(
   apiKey: string | null,
-  civPerHub: number,
   civMax: number,
-  hubs: readonly (typeof CIV_HUBS)[number][],
   errors: string[],
 ): Promise<AdsbAircraftRow[]> {
-  if (apiKey) {
-    try {
-      const result = await fetchAdsbJson(ADSBX_ALL_URL, apiKey);
-      if (result.ok) {
-        const payload = result.payload as { ac?: RawAc[]; aircraft?: RawAc[] };
-        const all: AdsbAircraftRow[] = [];
-        for (const raw of extractList(payload)) {
-          const row = normalizeAircraft(raw, "civ");
-          if (row) all.push({ ...row, hub: "world" });
-        }
-        if (all.length > 0) {
-          return thinWorldwide(all, { cellDeg: 8, perCell: 12, max: civMax });
-        }
-      } else if (result.status !== 401 && result.status !== 403) {
+  if (!apiKey) return [];
+  try {
+    const result = await fetchAdsbJson(ADSBX_ALL_URL, apiKey);
+    if (!result.ok) {
+      if (result.status !== 401 && result.status !== 403) {
         errors.push(`civ-all: HTTP ${result.status}`);
       }
+      return [];
+    }
+    const payload = result.payload as { ac?: RawAc[]; aircraft?: RawAc[] };
+    const all: AdsbAircraftRow[] = [];
+    for (const raw of extractList(payload)) {
+      const row = normalizeAircraft(raw, "civ");
+      if (row) all.push({ ...row, hub: "world" });
+    }
+    return thinWorldwide(all, { cellDeg: 8, perCell: 12, max: civMax });
+  } catch (error) {
+    errors.push(`civ-all: ${error instanceof Error ? error.message : "fetch failed"}`);
+    return [];
+  }
+}
+
+/**
+ * adsb.lol 지역 원(반경 250NM — 서버 상한)으로 지정 해역 밀도를 올린다.
+ *
+ * 허브에는 한도가 있다: 키가 없으면 하루 500회(IP 공유)라 10분 크론에서 3곳 남짓.
+ * 그래서 실행마다 허브를 돌려 가며 조금씩 받는다 — 앞에서만 자르면 매번 같은 대륙만 남는다.
+ */
+async function fetchCivFromHubs(
+  hubs: readonly (typeof CIV_HUBS)[number][],
+  civPerHub: number,
+  civMax: number,
+  adsbLolKey: string,
+  errors: string[],
+  spacingMs: number = adsbLolSpacingMs(),
+): Promise<AdsbAircraftRow[]> {
+  if (hubs.length === 0) return [];
+  const byId = new Map<string, AdsbAircraftRow>();
+
+  // 한 허브씩, 간격을 벌려 부른다. 동시에 여러 개를 부르면 adsb.lol 이 곧 429 를 준다
+  // (2026-12-15 실측: 1초 간격 11번째에서 429, 3초 간격은 계속 200).
+  // 429 를 한 번 받으면 이번 틱을 통째로 접어야 했고, 그 틱의 민항이 D1 에 안 들어왔다.
+  for (let i = 0; i < hubs.length; i += 1) {
+    const hub = hubs[i]!;
+    if (i > 0 && spacingMs > 0) await new Promise((r) => setTimeout(r, spacingMs));
+    const url = adsbLolPointUrl(hub.lat, hub.lng, ADSB_LOL_RADIUS_NM);
+    try {
+      const result = await fetchAdsbJson(url, adsbLolKey || null);
+      if (!result.ok) {
+        if (result.status === 403) {
+          // 반경·약관 거부는 모든 허브에 똑같이 걸린다 — 한 번만 남기고 이번 틱은 접는다
+          if (!errors.some((e) => e.startsWith("adsb.lol: HTTP 403"))) {
+            errors.push(
+              `adsb.lol: HTTP 403 — 원 조회 거부 (반경 ${ADSB_LOL_RADIUS_NM}NM 상한·약관 확인)`,
+            );
+          }
+          break;
+        }
+        errors.push(`${hub.id}: HTTP ${result.status}`);
+        if (result.status === 429) break;
+        continue;
+      }
+      const payload = result.payload as { ac?: RawAc[]; aircraft?: RawAc[] };
+      let n = 0;
+      for (const raw of extractList(payload)) {
+        const row = normalizeAircraft(raw, "civ");
+        if (!row) continue;
+        byId.set(row.id, { ...row, hub: hub.id });
+        n += 1;
+        if (n >= civPerHub) break;
+      }
     } catch (error) {
-      errors.push(`civ-all: ${error instanceof Error ? error.message : "fetch failed"}`);
+      errors.push(`${hub.id}: ${error instanceof Error ? error.message : "fetch failed"}`);
     }
   }
-
-  const byId = new Map<string, AdsbAircraftRow>();
-  let stop = false;
-  await mapPool(hubs, 2, async (hub) => {
-    if (stop) return;
-    await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
-    const urls = civUrlCandidates(apiKey, hub.lat, hub.lng, ADSB_LOL_RADIUS_NM);
-    for (let i = 0; i < urls.length; i += 1) {
-      const url = urls[i]!;
-      const isLast = i === urls.length - 1;
-      try {
-        const useKey = apiKey && url.includes("adsbexchange") ? apiKey : null;
-        const result = await fetchAdsbJson(url, useKey);
-        if (!result.ok) {
-          if (result.status === 401 || result.status === 403) {
-            if (url.includes("adsbexchange") && !errors.some((e) => e.startsWith("adsbx"))) {
-              errors.push(`adsbx: key rejected (HTTP ${result.status}) — falling back to adsb.lol`);
-            }
-            continue;
-          }
-          errors.push(`${hub.id}: HTTP ${result.status}`);
-          if (result.status === 429) stop = true;
-          if (isLast) break;
-          continue;
-        }
-        const payload = result.payload as { ac?: RawAc[]; aircraft?: RawAc[] };
-        let n = 0;
-        for (const raw of extractList(payload)) {
-          const row = normalizeAircraft(raw, "civ");
-          if (!row) continue;
-          byId.set(row.id, { ...row, hub: hub.id });
-          n += 1;
-          if (n >= civPerHub) break;
-        }
-        if (n > 0 || isLast) break;
-      } catch (error) {
-        errors.push(`${hub.id}: ${error instanceof Error ? error.message : "fetch failed"}`);
-        if (isLast) break;
-      }
-    }
-  });
 
   return thinWorldwide(Array.from(byId.values()), {
     cellDeg: 8,
     perCell: 20,
     max: civMax,
   });
+}
+
+/**
+ * `/adsb` 가 D1 에서 읽을 때 쓸 신선도(분).
+ *
+ * 민항은 허브 회전 한 바퀴(50분)가 끝날 때까지 기다려야 하므로 55분이다. 예전에는
+ * 민항도 15분이라, 마지막 틱이 429 로 비면 엔드포인트가 0건을 돌려주고 앱은 폴백을
+ * 포기했다(운영에서 `/adsb?mode=civ` 가 0건, 앱은 55분짜리 D1 로 476건).
+ */
+export function adsbMaxAgeMinutes(mode: "mil" | "civ"): number {
+  return mode === "civ" ? ADSB_CIV_MAX_AGE_MIN : 15;
 }
 
 export async function fetchAdsbAircraft(
@@ -329,18 +424,22 @@ export async function fetchAdsbAircraft(
     civMax?: number;
     civPerHub?: number;
     maxHubs?: number;
-    /** 허브를 `hubSlices` 등분해 이번 실행은 `hubSlice` 번째만 호출 (rate limit 완화) */
-    hubSlice?: number;
-    hubSlices?: number;
+    /** 허브를 돌려 가는 기준 — 보통 `Date.now() / 크론간격` (10분 크론이면 144/일) */
+    tickIndex?: number;
   },
 ): Promise<{ aircraft: AdsbAircraftRow[]; errors: string[] }> {
   const apiKey = getAdsbApiKey(env);
   const milMax = Math.min(2000, Math.max(50, options?.milMax ?? 1200));
   const civMax = Math.min(5000, Math.max(50, options?.civMax ?? 3000));
-  const civPerHub = Math.min(80, Math.max(10, options?.civPerHub ?? 40));
+  const civPerHub = Math.min(80, Math.max(10, options?.civPerHub ?? 80));
+  // adsb.lol 키(피더)가 있으면 허브 전체를 매번 돌 수 있고, 없으면 IP당 하루 500회뿐이다.
+  // 무료일 때는 전 대륙 12거점만 3곳씩 돌려 한 바퀴를 40분에 맞춘다 — 32거점을 돌면
+  // 한 바퀴 110분이라 D1 신선도 안에서 동아시아·호주·남미가 만료됐다.
+  const adsbLolKey = (env.ADSB_LOL_API_KEY || "").trim();
+  const rotationHubs = adsbLolKey ? CIV_HUBS : CIV_CORE_HUBS;
   const hubLimit = Math.min(
-    CIV_HUBS.length,
-    Math.max(1, options?.maxHubs ?? CIV_HUBS.length),
+    rotationHubs.length,
+    Math.max(1, options?.maxHubs ?? rotationHubs.length),
   );
   const errors: string[] = [];
   const byId = new Map<string, AdsbAircraftRow>();
@@ -356,6 +455,7 @@ export async function fetchAdsbAircraft(
       if (!result.ok) {
         if (result.status === 401 || result.status === 403) {
           if (url === ADSBX_MIL_URL) errors.push(`adsbx: key rejected (HTTP ${result.status}) — falling back to adsb.lol`);
+          else errors.push(`mil: adsb.lol HTTP ${result.status} — 군용 피드 거부`);
           continue;
         }
         errors.push(`mil: HTTP ${result.status}`);
@@ -378,11 +478,55 @@ export async function fetchAdsbAircraft(
     }
   }
 
-  const slices = Math.max(1, options?.hubSlices ?? 1);
-  const slice = ((options?.hubSlice ?? 0) % slices + slices) % slices;
-  const hubs = CIV_HUBS.slice(0, hubLimit).filter((_, i) => i % slices === slice);
-  const civ = await fetchCivWorldwide(apiKey, civPerHub, civMax, hubs, errors);
-  for (const row of civ) byId.set(row.id, row);
+  // 전 세계 민항 — OpenSky 한 번, 그다음 지정 해역 밀도(adsb.lol 250NM)
+  // OAuth 자격증명이 있으면 매 틱 부른다(4크레딧 × 144 = 576/일, 인증 한도 4,000 안).
+  // 익명뿐이면 하루 400크레딧이라 두 틱에 한 번(20분)만 — 민항 D1 신선도 55분 안이다.
+  const tickIndex = Math.floor(options?.tickIndex ?? 0);
+  const hasOpenSkyOauth = openSkyCredentials(env) != null;
+  const openSkyEveryTicks = hasOpenSkyOauth ? 1 : 2;
+  const worldMax = Math.min(civMax, OPENSKY_WORLD_MAX);
+  let openSkyRows = 0;
+  let openSkyRan = false;
+  if (tickIndex % openSkyEveryTicks === 0) {
+    openSkyRan = true;
+    const rows = await fetchCivFromOpenSky(env, worldMax, errors);
+    openSkyRows = rows.length;
+    for (const row of rows) byId.set(row.id, row);
+  }
+
+  const adsbxAll = await fetchCivFromAdsbxAll(apiKey, civMax, errors);
+  for (const row of adsbxAll) byId.set(row.id, row);
+
+  const rawLolBudget = Number((env.ADSB_LOL_DAILY_REQUESTS || "").trim());
+  const adsbLolDailyBudget =
+    Number.isFinite(rawLolBudget) && rawLolBudget > 0
+      ? Math.floor(rawLolBudget)
+      : ADSB_LOL_FREE_DAILY_REQUESTS;
+  const hubsPerTick = Math.min(
+    hubLimit,
+    Math.max(
+      1,
+      options?.maxHubs ??
+        adsbLolHubsPerTick({ hasKey: Boolean(adsbLolKey), dailyBudget: adsbLolDailyBudget }),
+    ),
+  );
+  // OpenSky 가 이번 틱에 전세계를 채웠으면 허브는 접는다 — 유료·무료 예산이 둘 다 남는다.
+  // 못 채웠으면(막힌 회선·빈 응답) 허브가 이번 틱의 주력이다.
+  const openSkyCovered = openSkyRan && openSkyRows >= OPENSKY_HUB_SKIP_MIN;
+  if (openSkyCovered) {
+    errors.push(`adsb.lol: OpenSky 우선 — 이번 틱 허브 생략(opensky ${openSkyRows}대)`);
+  } else {
+    const hubs = pickHubBatch(rotationHubs.slice(0, hubLimit), tickIndex, hubsPerTick);
+    const civ = await fetchCivFromHubs(
+      hubs,
+      civPerHub,
+      civMax,
+      adsbLolKey,
+      errors,
+      adsbLolSpacingMs(env.ADSB_LOL_MIN_INTERVAL_MS),
+    );
+    for (const row of civ) byId.set(row.id, row);
+  }
 
   return { aircraft: Array.from(byId.values()), errors };
 }

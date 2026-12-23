@@ -5,12 +5,14 @@ import { OfficialDocCard } from "@/components/globe/OfficialDocCard";
 import { SipriArmsRecord } from "@/components/globe/SipriArmsRecord";
 import { AnalysisSection } from "@/components/globe/AnalysisSection";
 import { PolledDocsSection } from "@/components/globe/PolledDocsSection";
+import { DocBundle } from "@/components/globe/DocBundle";
+import { SourceLineageBlock } from "@/components/globe/SourceLineageBlock";
 import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { useAnalysisItems } from "@/hooks/useAnalysisItems";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { analysisForFlash } from "@/lib/analysis/match";
 import { articlesForFlash, docsForFlash } from "@/lib/officialDocs/match";
-import { polledDocsForFlash } from "@/lib/officialDocs/matchPolled";
+import { polledDocsForFlash, type PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { useAutoMissileRanges } from "@/hooks/useAutoMissileRanges";
 import { useJmodLaunches } from "@/hooks/useJmodLaunches";
 import { jmodReportForFlash } from "@/lib/jmodLaunch";
@@ -55,7 +57,9 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
     }
   };
 
-  const docs = docsForFlash(text, OFFICIAL_DOCS);
+  // 자동 수집 공식 문서 카드를 누르면 같은 자리에서 그 원문과 연관 자료 묶음으로 바뀐다
+  const [openDoc, setOpenDoc] = useState<PolledDoc | null>(null);
+  const docs = docsForFlash(text, OFFICIAL_DOCS, at);
   const articles = articlesForFlash(text, at, newsPool, ownUrl);
   const autoRanges = useAutoMissileRanges();
   const missile = missileRangeForText(text, autoRanges);
@@ -84,7 +88,9 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
   ].filter(Boolean);
 
   const officialN = docs.length + polledMatches.length;
-  const officialBody = (
+  const officialBody = openDoc ? (
+    <DocBundle doc={openDoc} en={en} newsPool={newsPool} onBack={() => setOpenDoc(null)} backLabel={en ? "← Back to this flash's documents" : "← 이 속보의 공식 문서 목록"} />
+  ) : (
     <>
       {docs.length > 0 ? (
         <section>
@@ -114,7 +120,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
             ) : null}
             {jmod ? (
               <p className="mt-0.5 text-micro leading-snug">
-                <a href={jmod.url} target="_blank" rel="noopener noreferrer" className="underline">
+                <a href={jmod.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                   {en ? "Japan Ministry of Defense report" : "일본 방위성 발표"}
                 </a>
                 {jmod.launchPlace ? `: ${en ? "launched from" : "발사"} ${jmod.launchPlace}` : ""}
@@ -135,7 +141,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
                 {missile.spec.auto.links.map((l, i) => (
                   <span key={l.url}>
                     {i > 0 ? " · " : ""}
-                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="underline">{l.title.slice(0, 40)}</a>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">{l.title.slice(0, 40)}</a>
                   </span>
                 ))}
               </p>
@@ -145,14 +151,14 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
               {en
                 ? "On the globe, the red area is the maximum range from this report's location (treated as the launch point) and the amber line is the distance actually reported. The line shows distance only, not direction. Estimates differ by source."
                 : "지구본의 붉은 면은 이 속보의 위치를 발사 지점으로 보고 최대 사거리로 그린 것이고, 노란 선은 발표된 실제 비행거리입니다. 노란 선은 거리만 보여 주며 낙하 방향은 알려 주지 않습니다. 출처마다 추정이 다릅니다."}{" "}
-              <a href={missile.spec.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+              <a href={missile.spec.source.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                 {missile.spec.source.name}
               </a>
             </p>
           </div>
         </section>
       ) : null}
-      <PolledDocsSection matches={polledMatches} en={en} />
+      <PolledDocsSection matches={polledMatches} en={en} onOpen={setOpenDoc} />
     </>
   );
 
@@ -165,7 +171,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
             <li key={row.url} className="rounded-sm border border-[#6b4a22]/20 bg-[#f7edd4]/70 px-2 py-1">
               <p className="text-micro leading-snug">
                 {row.url ? (
-                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="underline">
+                  <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-[#4a2e10] underline decoration-[#6b4a22]/50 hover:text-[#2a1c0a]">
                     {row.title}
                   </a>
                 ) : (
@@ -174,13 +180,14 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
               </p>
               <p className="mt-0.5 text-micro text-[#5c4020]">
                 {row.source}
-                {row.label || row.tier === 3 ? (
-                  <span className="ml-1 rounded-sm bg-[#6b4a22]/15 px-1">{row.label ?? (en ? "Party outlet" : "당사자 매체")}</span>
+                {(en ? row.labelEn : row.label) || row.tier === 3 ? (
+                  <span className="ml-1 rounded-sm bg-[#6b4a22]/15 px-1">{(en ? row.labelEn : row.label) ?? (en ? "Party outlet" : "당사자 매체")}</span>
                 ) : null}
               </p>
             </li>
           ))}
         </ul>
+        <SourceLineageBlock en={en} articles={articles} />
       </section>
     ) : null;
 
@@ -196,7 +203,7 @@ export function FlashEvidence({ en, text, at, ownUrl, newsPool, media, mediaCoun
   const nothing = firstFilled < 0;
 
   return (
-    <div className="evidence-cascade space-y-2 empty:hidden" data-flash-evidence data-evidence-order={reversed ? "official-first" : "article-first"}>
+    <div className="evidence-cascade space-y-2 text-[#2a1c0a] empty:hidden" data-flash-evidence data-evidence-order={reversed ? "official-first" : "article-first"}>
       {counts.length > 0 ? (
         <div className="rounded-sm bg-[#6b4a22]/10 px-2 py-1" data-flash-evidence-head>
           <p className="text-meta font-semibold text-[#3d2a12]">

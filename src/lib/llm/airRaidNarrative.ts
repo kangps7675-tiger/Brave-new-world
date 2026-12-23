@@ -2,15 +2,17 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { getCached, setCached } from "@/lib/apiCache";
 import {
-  getAnthropicModel,
+  getAnthropicLightModel,
   getServerAnthropicApiKey,
   isLlmDailyLampEnabled,
 } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
+import { sanitizeGroundedText } from "@/lib/aiGroundingGuard";
 import {
   formatAlertIssuedAt,
   inferIsraelApproachHint,
 } from "@/lib/airRaidBriefHints";
+import { deskStyle } from "@/lib/llm/deskStyle";
 
 export type AirRaidBriefInput = {
   kind: "tzeva" | "neptun" | "newfeeds";
@@ -153,12 +155,13 @@ export async function rewriteAirRaidBrief(
   const korean = input.lang === "ko";
   const system = korean
     ? [
-        "당신은 국가 상황실의 공습경보 속보 브리핑관이다.",
+        "국가 상황실의 공습경보 속보 브리핑이다.",
         "단순 정보 나열이 아니라, 확인된 핵심을 짧은 줄글로 이어 쓰라.",
         "반드시 다음을 본문에 자연스럽게 녹여라: (1) 언제부터 발령됐는지 (2) 경보 위치는 어디인지 (3) 어느 쪽에서 날아오는지·접근 방면(미확인이면 미확인이라고) (4) 위협 유형이 무엇인지.",
         "입력에 없는 발사 주체·무기·전과를 단정하지 마라. 모르는 것은 '미확인'으로 명시하라.",
         "좌표는 문장 속에 녹이되 '위도 n, 경도 n'만 단독 나열하지 마라.",
         "건조한 공식 문체. 감상적 비유 금지. JSON만 출력 {title, paragraphs}.",
+        deskStyle("ko"),
       ].join("\n")
     : [
         "You are the duty officer delivering an air-raid flash briefing.",
@@ -167,30 +170,35 @@ export async function rewriteAirRaidBrief(
         "Do not invent attackers, launchers, or battle outcomes. Mark gaps as unverified.",
         "Embed coordinates in prose; do not dump bare lat/lng lines.",
         "Official tone only. Return JSON only {title, paragraphs}.",
+        deskStyle("en"),
       ].join("\n");
+
+  const facts = {
+    kind: input.kind,
+    region: input.region,
+    locationDetail: input.locationDetail ?? null,
+    title: input.title ?? null,
+    issuedAt: formatAlertIssuedAt(input.since, input.lang),
+    lat: input.lat,
+    lng: input.lng,
+    threatLabel: input.threatLabel ?? null,
+    approachFrom: input.approachFrom ?? null,
+    activeCount: input.activeCount ?? null,
+  };
+  const draftFacts = { title: draft.title, paragraphs: draft.paragraphs };
 
   const result = await callClaudeMessages({
     apiKey,
-    model: getAnthropicModel(),
+    // 제목 한 줄과 문단 2~4개짜리 속보 요약 — 매번 여러 건 나가는 경량 작업이다
+    model: getAnthropicLightModel(),
     maxTokens: 1100,
     system,
     user: JSON.stringify({
       task: korean
         ? "제목 1개와 문단 2~4개. 언제·어디·방면·위협유형을 줄글로."
         : "One title and 2-4 paragraphs weaving when/where/approach/threat type.",
-      facts: {
-        kind: input.kind,
-        region: input.region,
-        locationDetail: input.locationDetail ?? null,
-        title: input.title ?? null,
-        issuedAt: formatAlertIssuedAt(input.since, input.lang),
-        lat: input.lat,
-        lng: input.lng,
-        threatLabel: input.threatLabel ?? null,
-        approachFrom: input.approachFrom ?? null,
-        activeCount: input.activeCount ?? null,
-      },
-      draft: { title: draft.title, paragraphs: draft.paragraphs },
+      facts,
+      draft: draftFacts,
     }),
   });
 
@@ -198,8 +206,17 @@ export async function rewriteAirRaidBrief(
 
   try {
     const parsed = outputSchema.parse(extractJson(result.text));
+    // 입력 사실·초안 밖의 URL·수치·출처·단정 표현을 출력 직전에 걷어 낸다
+    const sourceText = JSON.stringify({ facts, draft: draftFacts });
+    const lang = input.lang === "en" ? "en" : "ko";
+    const groundedTitle = sanitizeGroundedText(parsed.title, { sourceText, lang }).text.slice(0, 200);
+    const groundedParagraphs = parsed.paragraphs
+      .map((p) => sanitizeGroundedText(p, { sourceText, lang }).text.slice(0, 1_100))
+      .filter(Boolean);
+    if (groundedParagraphs.length < 2) return draft;
     const enhanced: AirRaidBriefResult = {
-      ...parsed,
+      title: groundedTitle || draft.title,
+      paragraphs: groundedParagraphs,
       llmEnhanced: true,
       model: result.model,
     };

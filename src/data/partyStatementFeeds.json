@@ -1,0 +1,223 @@
+[
+  {
+    "issuerId": "ru",
+    "url": "https://tass.com/rss/v2.xml",
+    "label": "러시아 타스(TASS) — 국방부·외무부 발표 중계(국영 통신)",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://tass.ru/rss/v2.xml",
+    "label": "러시아 타스(TASS·러시아어) — 국방부·외무부 발표 중계(국영 통신)",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://ria.ru/export/rss2/archive/index.xml",
+    "label": "러시아 리아노보시티(RIA) — 국방부·외무부 발표 중계(국영)",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://sputnikglobe.com/export/rss2/archive/index.xml",
+    "label": "러시아 스푸트니크 — 국방부·외무부 발표 중계(국영)",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://tvzvezda.ru/export/rss.xml",
+    "label": "러시아 즈베즈다 TV(국방부 채널) — 국방부 발표·작전 보도",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://rg.ru/xml/index.xml",
+    "label": "러시아 로시스카야 가제타(정부 기관지) — 국방부·외무부·크렘린 발표 중계",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "http://kremlin.ru/events/president/news/feed",
+    "label": "크렘린(러시아 대통령실) 공식 RSS(러시아어) — 연설·성명·회담",
+    "partySide": "russia"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://t.me/s/mod_russia",
+    "label": "러시아 국방부 공식 텔레그램 채널 — 성명·작전 보고·영상·사진",
+    "partySide": "russia",
+    "partyParser": "telegram"
+  },
+  {
+    "issuerId": "ru",
+    "url": "https://t.me/s/MID_Russia",
+    "label": "러시아 외무부 공식 텔레그램 채널 — 대변인 브리핑·성명·영상",
+    "partySide": "russia",
+    "partyParser": "telegram"
+  },
+  {
+    "issuerId": "cn",
+    "url": "https://www.globaltimes.cn/rss/outbrain.xml",
+    "label": "중국 글로벌타임스 — 국방부·외교부 대변인 발표 중계(당 관영)",
+    "partySide": "china"
+  },
+  {
+    "issuerId": "cn",
+    "url": "https://www.cgtn.com/subscribe/rss/section/world.xml",
+    "label": "중국 CGTN 세계 — 외교부·국방부 대변인 발표 기사·영상(국영)",
+    "partySide": "china"
+  },
+  {
+    "issuerId": "cn",
+    "url": "https://www.cgtn.com/subscribe/rss/section/china.xml",
+    "label": "중국 CGTN 중국 — 외교부·국방부 대변인 발표 기사·영상(국영)",
+    "partySide": "china"
+  },
+  {
+    "issuerId": "cn",
+    "url": "https://www.cgtn.com/subscribe/rss/section/politics.xml",
+    "label": "중국 CGTN 정치 — 외교부·국방부 대변인 발표 기사·영상(국영)",
+    "partySide": "china"
+  },
+  {
+    "issuerId": "cn",
+    "url": "https://www.ecns.cn/rss/rss.xml",
+    "label": "중국신문사(中新社) 영문 — 외교부·국방부 발표 중계(국영)",
+    "partySide": "china"
+  },
+  {
+    "issuerId": "cn",
+    "url": "https://www.chinanews.com.cn/rss/scroll-news.xml",
+    "label": "중국신문망(中新网) — 외교부·국방부 발표 중계(국영)",
+    "partySide": "china"
+  },
+  {
+    "issuerId": "cn",
+    "url": "http://www.mod.gov.cn/gfbw/xwfyr/lxjzh_246940/index.html",
+    "label": "중국 국방부 例行记者会(정례 기자회견) — 대변인 발표 전문(목록 페이지)",
+    "partySide": "china",
+    "page": true
+  },
+  {
+    "issuerId": "cn",
+    "url": "http://www.mod.gov.cn/gfbw/xwfyr/yzxwfb/index.html",
+    "label": "중국 국방부 例行新闻发布(정례 뉴스 발표) — 대변인 발표(목록 페이지)",
+    "partySide": "china",
+    "page": true
+  },
+  {
+    "issuerId": "cn",
+    "url": "http://www.81.cn/yw_208727/index.html",
+    "label": "중국군망(81.cn) 要闻(주요 소식) — 국방부·해방군 발표 보도(목록 페이지)",
+    "partySide": "china",
+    "partyParser": "cn81"
+  },
+  {
+    "issuerId": "cn",
+    "url": "http://www.81.cn/zq_208553/index.html",
+    "label": "중국군망(81.cn) 战区(전구) — 동부·남부 등 전구 발표·활동 보도(목록 페이지)",
+    "partySide": "china",
+    "partyParser": "cn81"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/",
+    "label": "조선중앙통신(KCNA) 영문 홈 — 최신 보도·성명(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/article/list/6a47505ba5268fd7749c0fe11e4b24b4",
+    "label": "조선중앙통신(KCNA) 영문 Top News — 주요 보도·성명(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/article/list/1afa96195f9b303902490a126ab7285f",
+    "label": "조선중앙통신(KCNA) 영문 Documents — 외무성·국방성 성명·조약 문서(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
+    "issuerId": "kp",
+    "url": "http://www.kcna.kp/en/article/list/2f7d854121ccbbfbe6feae9fdcc3556e",
+    "label": "조선중앙통신(KCNA) 영문 Home News — 국내 정치·군사 소식(목록 페이지)",
+    "partySide": "dprk",
+    "partyParser": "kcna"
+  },
+  {
+    "issuerId": "ir",
+    "url": "https://www.irna.ir/rss",
+    "label": "이란 국영 IRNA 통신(페르시아어) — 군·혁명수비대 발표 중계",
+    "partySide": "iran"
+  },
+  {
+    "issuerId": "ir",
+    "url": "https://www.isna.ir/rss",
+    "label": "이란 학생통신 ISNA(페르시아어) — 군·혁명수비대 발표 중계",
+    "partySide": "iran"
+  },
+  {
+    "issuerId": "ir",
+    "url": "https://en.isna.ir/rss",
+    "label": "이란 학생통신 ISNA(영문) — 군·혁명수비대 발표 중계",
+    "partySide": "iran"
+  },
+  {
+    "issuerId": "ir",
+    "url": "https://sepahnews.ir/",
+    "label": "세파 뉴스(Sepah News) — 이란 혁명수비대(IRGC) 공식 발표(목록 페이지)",
+    "partySide": "iran",
+    "partyParser": "sepah"
+  },
+  {
+    "issuerId": "ye",
+    "url": "https://www.26sepnews.net/feed",
+    "label": "예멘 정부군 '26 September' — 군 대변인 성명(아랍어)",
+    "partySide": "yemen-gov"
+  },
+  {
+    "issuerId": "lb",
+    "url": "https://english.almanar.com.lb/rss",
+    "label": "레바논 알마나르(영문) — 헤즈볼라 계열",
+    "partySide": "hezbollah"
+  },
+  {
+    "issuerId": "ps",
+    "url": "https://english.palinfo.com/feed",
+    "label": "팔레스타인 인포메이션 센터(영문) — 하마스 계열",
+    "partySide": "hamas"
+  },
+  {
+    "issuerId": "ua",
+    "url": "https://mod.gov.ua/feed",
+    "label": "우크라이나 국방부 공식 RSS",
+    "partySide": "ukraine"
+  },
+  {
+    "issuerId": "ua",
+    "url": "https://armyinform.com.ua/feed/",
+    "label": "우크라이나 아미인폼(국방부 통신) — 국방부·총참모부 발표",
+    "partySide": "ukraine"
+  },
+  {
+    "issuerId": "cu",
+    "url": "https://www.plenglish.com/feed/",
+    "label": "쿠바 프렌사 라티나(국영 통신)",
+    "partySide": "cuba"
+  },
+  {
+    "issuerId": "cu",
+    "url": "http://www.cubadebate.cu/feed/",
+    "label": "쿠바 쿠바데바테(국영 매체)",
+    "partySide": "cuba"
+  },
+  {
+    "issuerId": "cu",
+    "url": "https://www.radiohc.cu/en/rss",
+    "label": "쿠바 라디오 아바나 쿠바(영문, 국영)",
+    "partySide": "cuba"
+  }
+]

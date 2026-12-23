@@ -32,7 +32,6 @@ export const ENERGY_AXIS_PATCH: HotTheaterLayerPatch = {
   showLngTerminals: true,
   showShippingLanes: true,
   showLogisticsRisk: true,
-  showPorts: true,
   showStrategicCorridors: true,
   showResources: true,
   showConflictEvents: true,

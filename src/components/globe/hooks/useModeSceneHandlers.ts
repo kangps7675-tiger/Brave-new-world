@@ -4,8 +4,6 @@ import { coerceViewerMode } from "@/lib/viewerModePolicy";
 import { useCallback, useEffect, startTransition, type MutableRefObject, type Dispatch, type SetStateAction } from "react";
 import { shouldOfferAirRaidCoach } from "@/components/AirRaidOnboardingCoach";
 import { AUTO_ENTRY_UX_ALERTS } from "@/lib/entryUxAlerts";
-import { markQuickStartDone } from "@/components/QuickStartCoach";
-import { markViewerIntroDone } from "@/components/ViewerIntroOverlay";
 import type { LayerPanelTab } from "@/components/globe/LayerPanelHost";
 import { INTRO_SESSION_KEY, INTRO_CAMERA_DURATION_MS, INTRO_CAMERA_DELAY_MS } from "@/components/globe/constants";
 import { markWelcomeGateDone, markPurposeJobDone, readLangChoiceDone } from "@/components/globe/formatters";
@@ -19,11 +17,10 @@ import type { EconomyHubChoice } from "@/lib/autoFlyTarget";
 import type { BattlefieldZone } from "@/lib/battlefieldPresets";
 import { entryOrbitCamera, ENTRY_GATE, buildDomainOverviewPrefs } from "@/lib/entryOverview";
 import { getGlobeLod, type GlobeLodTier } from "@/lib/globeLod";
-import { markHotTheaterSessionApplied, type HotTheaterFocus } from "@/lib/hotTheaterLayers";
+import { markHotTheaterSessionApplied } from "@/lib/hotTheaterLayers";
 import type { DeskFocus } from "@/lib/intelContract";
 import { recordInterestMode } from "@/lib/interest/recordInterest";
 import type { LayerPrefs } from "@/lib/layerPrefs";
-import type { PeriodicBriefing } from "@/lib/news/periodicBriefing";
 import type { IntelTheaterFilter } from "@/lib/news/theaterMap";
 import { type SceneMissionId, sceneMissionApply, asLayerPatch, softZoneForMission } from "@/lib/sceneMissions";
 import type { TelegramAlert } from "@/lib/telegramAlerts";
@@ -69,7 +66,6 @@ export type UseModeSceneHandlersOptions = {
   showFirstVisitTour: boolean;
   showAirRaidCoach: boolean;
   setShowAirRaidCoach: Dispatch<SetStateAction<boolean>>;
-  hotTheaterOffer: HotTheaterFocus | null;
   setShowSceneMissionPicker: Dispatch<SetStateAction<boolean>>;
   setSceneMissionActive: Dispatch<SetStateAction<boolean>>;
   quietOverviewAppliedRef: MutableRefObject<boolean>;
@@ -79,9 +75,7 @@ export type UseModeSceneHandlersOptions = {
   battlefieldSoftZoneRef: MutableRefObject<BattlefieldZone | null>;
   battlefieldManualUntilRef: MutableRefObject<number>;
   unpinUserLayers: () => void;
-  setShowViewerIntro: Dispatch<SetStateAction<boolean>>;
   setAskLayersOpen: Dispatch<SetStateAction<boolean>>;
-  setShowQuickStart: Dispatch<SetStateAction<boolean>>;
   setShowDisputeLegendPanel: Dispatch<SetStateAction<boolean>>;
   setSelected: Dispatch<SetStateAction<Selection | null>>;
   isLoading: boolean;
@@ -102,13 +96,8 @@ export type UseModeSceneHandlersOptions = {
   setUltraLite: Dispatch<SetStateAction<boolean>>;
   applyLayerPrefs: (next: LayerPrefs) => void;
   patchLayerPrefsSoft: (patch: Partial<LayerPrefs>) => void;
-  setPeriodicBriefing: Dispatch<SetStateAction<PeriodicBriefing | null>>;
-  setFoldedPeriodicBriefing: Dispatch<SetStateAction<PeriodicBriefing | null>>;
-  setDailyLampSettled: Dispatch<SetStateAction<boolean>>;
-  lampModeSwitchPendingRef: MutableRefObject<boolean>;
   issueUiPausedForLamp: boolean;
   prepareLampForModeSwitch: () => void;
-  clearBreakingFlash: () => void;
   hasPendingScene: () => boolean;
   showUkraineControl: boolean;
   setRegionNavSelection: Dispatch<SetStateAction<NavSelection | null>>;
@@ -174,7 +163,6 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     showFirstVisitTour,
     showAirRaidCoach,
     setShowAirRaidCoach,
-    hotTheaterOffer,
     setShowSceneMissionPicker,
     setSceneMissionActive,
     quietOverviewAppliedRef,
@@ -184,9 +172,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     battlefieldSoftZoneRef,
     battlefieldManualUntilRef,
     unpinUserLayers,
-    setShowViewerIntro,
     setAskLayersOpen,
-    setShowQuickStart,
     setShowDisputeLegendPanel,
     setSelected,
     isLoading,
@@ -207,13 +193,8 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     setUltraLite,
     applyLayerPrefs,
     patchLayerPrefsSoft,
-    setPeriodicBriefing,
-    setFoldedPeriodicBriefing,
-    setDailyLampSettled,
-    lampModeSwitchPendingRef,
     issueUiPausedForLamp,
     prepareLampForModeSwitch,
-    clearBreakingFlash,
     hasPendingScene,
     showUkraineControl,
     setRegionNavSelection,
@@ -296,22 +277,15 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
       sessionStorage.setItem(INTRO_SESSION_KEY, "1");
     }
     const effectiveTheater =
-      mode === "conflict" || mode === "history" ? theater : "auto";
+      mode === "conflict" ? theater : "auto";
     const effectiveHub = mode === "economy" ? economyHub : "auto";
     const { merged, packages } = applyViewerMode(mode, effectiveTheater, effectiveHub);
     setViewerMode(mode);
     applyMergedViewConfig(merged, packages, effectiveTheater, effectiveHub);
-    if ((mode === "conflict" || mode === "history") && effectiveTheater !== "auto") {
+    if (mode === "conflict" && effectiveTheater !== "auto") {
       rememberConflictTheater(effectiveTheater);
     } else if (mode === "economy" && effectiveHub !== "auto") {
       rememberEconomyHub(effectiveHub, String(effectiveHub), String(effectiveHub));
-    }
-    if (mode === "history") {
-      setPeriodicBriefing(null);
-      setFoldedPeriodicBriefing(null);
-      clearBreakingFlash();
-      setDailyLampSettled(true);
-      lampModeSwitchPendingRef.current = false;
     }
     if (mode === "economy") {
       setUkraineFrontLegendEngaged(false);
@@ -339,15 +313,10 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
         autoEnterTheaterNavId: null,
         autoEnterEconNavId: null,
         autoOpenIntelSheet: false,
-        openLayerPanel: true,
       }));
-      if (!isCompactUi) {
-        setLeftPanelTab("layers");
-        setShowLeftPanel(true);
-      }
     }
     // 지정학 + 자동 전장: 전역 궤도 하드코딩 (우크라·핫알림 자동 fly 금지)
-    if ((mode === "conflict" || mode === "history") && effectiveTheater === "auto") {
+    if (mode === "conflict" && effectiveTheater === "auto") {
       packageTheaterFocusPlayedRef.current = true;
       setViewUi((prev) => ({
         ...prev,
@@ -428,7 +397,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     setDeskFocus(null);
     handleModeApply(
       mode,
-      mode === "conflict" || mode === "history" ? viewTheater : "auto",
+      mode === "conflict" ? viewTheater : "auto",
       mode === "economy" ? viewEconomyHub : "auto",
     );
   }
@@ -635,7 +604,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
 
   function applySceneMission(id: SceneMissionId) {
     setShowSceneMissionPicker(false);
-    const apply = sceneMissionApply(id, hotTheaterOffer);
+    const apply = sceneMissionApply(id, null);
     if (id === "stay-global") {
       markHotTheaterSessionApplied();
       return;
@@ -648,7 +617,7 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     if (Object.keys(patch).length > 0) {
       patchLayerPrefsSoft(patch);
     }
-    const soft = softZoneForMission(apply, hotTheaterOffer);
+    const soft = softZoneForMission(apply, null);
     if (soft) {
       battlefieldSoftZoneRef.current = soft;
       battlefieldManualUntilRef.current = Date.now() + 24_000;
@@ -731,11 +700,6 @@ export function useModeSceneHandlers(opts: UseModeSceneHandlersOptions) {
     setModePickerInitialMode(null);
     setEntryGate(null);
     markWelcomeGateDone();
-    // 첫 진입 연쇄 축소: 모드 인트로·퀵스타트는 자동으로 띄우지 않음
-    markViewerIntroDone(mode);
-    markQuickStartDone(mode);
-    setShowViewerIntro(false);
-    setShowQuickStart(false);
     if (domainThenDetailTimerRef.current != null) {
       window.clearTimeout(domainThenDetailTimerRef.current);
       domainThenDetailTimerRef.current = null;

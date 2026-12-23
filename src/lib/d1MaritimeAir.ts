@@ -4,12 +4,71 @@ import { SUBMARINE_TUNNEL_SEED } from "@/data/submarineTunnels";
 import { getDb } from "@/db";
 import { adsbAircraft, aisVessels, submarineTunnels } from "@/db/schema";
 import { enrichAisClassification, matchesStoredAisCategory } from "@/lib/aisVesselClass";
+import { ADSB_CIV_MAX_AGE_MIN, thinWorldwide } from "@/lib/adsbWorld";
 import { ingestWorkerBase } from "@/lib/d1LiveSnapshots";
 import { balanceWorldSample, CHOKEPOINT_BOXES } from "@/lib/aisSampling";
+import { clampAisFetchMax } from "@/lib/aisFetchLimits";
+import { computeFeedFreshness } from "@/lib/feedFreshness";
+
+/**
+ * D1·워커 응답의 기준 시각.
+ * - `receivedAt`: 행이 실제로 수집된 시각(최신 ingestedAt). 요청 시각으로 덮지 않는다.
+ * - `asOf`: 데이터가 가리키는 실제 위치·관측 시각(최신 timestamp).
+ * - `stale`: 신선 창을 넘긴 오래된 스냅샷·백필·스테일 폴백이면 true.
+ */
+type MaritimeFeedMeta = { receivedAt: string; asOf: string | null; stale: boolean };
+
+/** D1 AIS 행의 기준 시각·스테일 계산 — 테스트가 직접 본다 */
+export function computeAisFeedFreshness(
+  rows: ReadonlyArray<{ ingestedAt: string; timestamp: string | null }>,
+  nowMs?: number,
+): MaritimeFeedMeta {
+  const freshness = computeFeedFreshness({
+    snapshotTimes: rows.map((r) => r.ingestedAt),
+    observationTimes: rows.map((r) => r.timestamp),
+    freshWindowMs: AIS_D1_TTL_MS,
+    nowMs,
+  });
+  return {
+    receivedAt: freshness.receivedAt ?? rows[0]?.ingestedAt ?? "",
+    asOf: freshness.asOf,
+    stale: freshness.stale,
+  };
+}
+
+/** D1 ADS-B 행의 기준 시각·스테일 계산 — 군용/민항 신선도 창이 다르다 */
+export function computeAdsbFeedFreshness(
+  rows: ReadonlyArray<{ ingestedAt: string; timestamp: string | null }>,
+  mode: "mil" | "civ",
+  nowMs?: number,
+): MaritimeFeedMeta {
+  const freshness = computeFeedFreshness({
+    snapshotTimes: rows.map((r) => r.ingestedAt),
+    observationTimes: rows.map((r) => r.timestamp),
+    freshWindowMs: mode === "civ" ? ADSB_CIV_D1_TTL_MS : ADSB_D1_TTL_MS,
+    nowMs,
+  });
+  return {
+    receivedAt: freshness.receivedAt ?? rows[0]?.ingestedAt ?? "",
+    asOf: freshness.asOf,
+    stale: freshness.stale,
+  };
+}
 
 /** AIS/ADS-B D1 신선도 (Cron 15분 주기보다 길게 — 같거나 짧으면 매번 스태일로 취급된다) */
 export const AIS_D1_TTL_MS = 25 * 60_000;
+/** 군용 D1 신선도 — `/v2/mil` 은 매 틱(10분) 들어오므로 짧게 잡아 위치가 낡지 않게 한다 */
 export const ADSB_D1_TTL_MS = 25 * 60_000;
+/**
+ * 민항 D1 신선도.
+ *
+ * 무료 회전은 15거점(`ADSB_CORE_HUBS`)을 3곳씩 5틱(50분)에 한 바퀴 돈다. 신선도를 군용과
+ * 같이 25분으로 두면, 한 바퀴 중 마지막 두 틱의 허브가 만료돼 지구본에 동아시아·호주·
+ * 남미가 통째로 사라졌다 — OpenSky 가 타임아웃할 때 보이던 증상이다.
+ * 한 바퀴(50분)에 틱 하나 반을 더한 55분을 창으로 잡는다: 한 틱이 429·403 으로
+ * 비어도 15거점이 거의 살아 있고, 위치가 한 시간을 넘게 낡지도 않는다.
+ */
+export const ADSB_CIV_D1_TTL_MS = ADSB_CIV_MAX_AGE_MIN * 60_000;
 /** 신선 샘플이 얇을 때 최근 스냅샷으로 max까지 채움 (위치는 수시간 이내) */
 export const AIS_D1_BACKFILL_MS = 3 * 60 * 60_000;
 /** 신선 데이터 없을 때 체크박스 빈 화면 방지용 스태일 허용 상한 */
@@ -67,6 +126,22 @@ function ensureMilitaryKind(vessel: AisVessel): AisVessel {
   };
 }
 
+/**
+ * readAisFromD1의 D1 조회 예산 — 크기가 max 하나로만 정해진다.
+ *
+ * max=3000에서만 메인 조회가 9000행(3*max 상한), 길목 박스 조회가 600행(0.2*max)이라는
+ * 경계에 정확히 닿았고, 실서버에서 그 요청만 19시간 전 스테일 23척을 돌려줬다
+ * (aisFetchLimits.ts 참조). 안전 상한으로 클램프해 9000·600 경계에 다시 닿지 않게 한다.
+ */
+export function aisD1RowBudget(max: number): { max: number; rowLimit: number; perBox: number } {
+  const safeMax = clampAisFetchMax(max);
+  return {
+    max: safeMax,
+    rowLimit: Math.min(Math.max(safeMax * 3, 2000), 9000),
+    perBox: Math.max(60, Math.floor(safeMax * 0.2)),
+  };
+}
+
 export async function readAisFromD1(options: {
   category?: "military" | "commercial" | "other" | "all";
   max: number;
@@ -75,9 +150,10 @@ export async function readAisFromD1(options: {
   south?: number;
   east?: number;
   north?: number;
-}): Promise<{ vessels: AisVessel[]; count: number; source: "d1"; receivedAt: string } | null> {
+}): Promise<{ vessels: AisVessel[]; count: number; source: "d1" } & MaritimeFeedMeta | null> {
   try {
     const db = await getDb();
+    const budget = aisD1RowBudget(options.max);
     const maxAge = options.maxAgeMs ?? AIS_D1_TTL_MS;
     const hasBbox =
       options.west != null &&
@@ -99,11 +175,11 @@ export async function readAisFromD1(options: {
       .from(aisVessels)
       .where(whereBbox)
       .orderBy(desc(aisVessels.ingestedAt))
-      .limit(Math.min(Math.max(options.max * 3, 2000), 9000));
+      .limit(budget.rowLimit);
 
     // 전 지구 표본 — 최신순 9000행은 수신국이 촘촘한 유럽에 쏠려 호르무즈·홍해가 비므로 길목을 따로 읽어 합친다
     if (!hasBbox) {
-      const perBox = Math.max(60, Math.floor(options.max * 0.2));
+      const perBox = budget.perBox;
       const boxRows = await Promise.all(
         CHOKEPOINT_BOXES.map((b) =>
           db
@@ -138,7 +214,7 @@ export async function readAisFromD1(options: {
     const fresh = byCategory(rows.filter((r) => isFresh(r.ingestedAt, maxAge)));
     let filtered = fresh;
     // 한 cron 분량이 얇으면 최근 수시간 스냅샷으로 max까지 백필
-    if (filtered.length < options.max) {
+    if (filtered.length < budget.max) {
       const seen = new Set(filtered.map((r) => r.id));
       const backfill = byCategory(
         rows.filter(
@@ -160,12 +236,15 @@ export async function readAisFromD1(options: {
         (r) => isFresh(r.ingestedAt, AIS_D1_STALE_FALLBACK_MS),
       );
     }
-    const picked = hasBbox ? filtered.slice(0, options.max) : balanceWorldSample(filtered, options.max);
+    const picked = hasBbox ? filtered.slice(0, budget.max) : balanceWorldSample(filtered, budget.max);
     const vessels = picked.map(rowToAis);
     if (vessels.length === 0) return null;
+    const freshness = computeAisFeedFreshness(picked);
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt,
+      asOf: freshness.asOf,
+      stale: freshness.stale,
       count: vessels.length,
       vessels,
     };
@@ -295,51 +374,63 @@ export async function readAdsbFromD1(options: {
   aircraft: MilitaryAircraft[];
   count: number;
   source: "d1";
-  receivedAt: string;
-} | null> {
+} & MaritimeFeedMeta | null> {
   try {
     const db = await getDb();
-    const maxAge = options.maxAgeMs ?? ADSB_D1_TTL_MS;
+    const maxAge =
+      options.maxAgeMs ??
+      (options.mode === "civ" ? ADSB_CIV_D1_TTL_MS : ADSB_D1_TTL_MS);
     const hasBbox =
       options.west != null &&
       options.south != null &&
       options.east != null &&
       options.north != null;
 
-    const rows = hasBbox
-      ? await db
-          .select()
-          .from(adsbAircraft)
-          .where(
-            and(
-              eq(adsbAircraft.mode, options.mode),
-              gte(adsbAircraft.lat, options.south!),
-              lte(adsbAircraft.lat, options.north!),
-              gte(adsbAircraft.lng, options.west!),
-              lte(adsbAircraft.lng, options.east!),
-            ),
-          )
-          .orderBy(desc(adsbAircraft.ingestedAt))
-          .limit(options.max)
-      : await db
-          .select()
-          .from(adsbAircraft)
-          .where(eq(adsbAircraft.mode, options.mode))
-          .orderBy(desc(adsbAircraft.ingestedAt))
-          .limit(options.max);
+    // 최신 N행만 읽고 자르면, 마지막 틱이 한 지역(예: 보강 수집 3곳)만 담았을 때
+    // 그 지역만 남고 다른 지역 행은 신선도 안에 있는데도 통째로 빠졌다.
+    // 신선도 창 전체(＋여유분)를 읽고 나중에 위경도로 고르게 추린다.
+    const candidateLimit = Math.min(Math.max(options.max * 3, 2_500), 9_000);
+    const whereFor = (cutoffIso: string) => {
+      const modeFilter = eq(adsbAircraft.mode, options.mode);
+      const freshFilter = gte(adsbAircraft.ingestedAt, cutoffIso);
+      if (!hasBbox) return and(modeFilter, freshFilter);
+      return and(
+        modeFilter,
+        freshFilter,
+        gte(adsbAircraft.lat, options.south!),
+        lte(adsbAircraft.lat, options.north!),
+        gte(adsbAircraft.lng, options.west!),
+        lte(adsbAircraft.lng, options.east!),
+      );
+    };
+    const load = (cutoffMs: number) =>
+      db
+        .select()
+        .from(adsbAircraft)
+        .where(whereFor(new Date(Date.now() - cutoffMs).toISOString()))
+        .orderBy(desc(adsbAircraft.ingestedAt))
+        .limit(candidateLimit);
 
-    let aircraft = rows
-      .filter((r) => isFresh(r.ingestedAt, maxAge))
-      .map(rowToAircraft);
-    if (aircraft.length === 0) {
-      aircraft = rows
-        .filter((r) => isFresh(r.ingestedAt, ADSB_D1_STALE_FALLBACK_MS))
-        .map(rowToAircraft);
-    }
+    let rows = await load(maxAge);
+    if (rows.length === 0) rows = await load(ADSB_D1_STALE_FALLBACK_MS);
+    if (rows.length === 0) return null;
+
+    const picked = hasBbox ? rows.slice(0, options.max) : selectWorldwideAdsbRows(rows, options.max);
+    const aircraft = picked.map(rowToAircraft);
     if (aircraft.length === 0) return null;
+    // 항공기 payload의 timestamp는 관측 시각, 행의 ingestedAt은 수집 시각이다.
+    const freshness = computeAdsbFeedFreshness(
+      picked.map((r) => ({
+        ingestedAt: r.ingestedAt,
+        timestamp: parsePayload(r.payloadJson)?.timestamp ?? null,
+      })),
+      options.mode,
+    );
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt,
+      asOf: freshness.asOf,
+      stale: freshness.stale,
       count: aircraft.length,
       aircraft,
     };
@@ -348,11 +439,25 @@ export async function readAdsbFromD1(options: {
   }
 }
 
+/**
+ * 전 세계 민항 표본 고르기.
+ *
+ * D1에는 여러 틱이 섞여 있고(민항 신선도 55분 ≈ 5~6틱), 틱마다 담긴 지역이 다르다.
+ * 정렬 순서대로 `max` 만 자르면 뒤 틱의 지역이 사라지므로 위경도 셀에 상한을 두고
+ * 라운드로빈으로 전 세계에 나눠 담는다(대륙·대양이 한쪽에 몰리지 않게).
+ */
+export function selectWorldwideAdsbRows<T extends { lat: number; lng: number }>(
+  rows: readonly T[],
+  max: number,
+): T[] {
+  return thinWorldwide(rows, { cellDeg: 8, perCell: 24, max });
+}
+
 /** Vercel 등 D1 바인딩 없을 때 cron 워커 /ais 로 폴백 */
 export async function readAisFromIngestWorker(options: {
   category?: "military" | "commercial" | "other" | "all";
   max: number;
-}): Promise<{ vessels: AisVessel[]; count: number; source: "d1"; receivedAt: string } | null> {
+}): Promise<{ vessels: AisVessel[]; count: number; source: "d1" } & MaritimeFeedMeta | null> {
   const base = ingestWorkerBase();
   if (!base) return null;
   const category = options.category ?? "all";
@@ -367,7 +472,7 @@ export async function readAisFromIngestWorker(options: {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
-    const payload = (await res.json()) as { vessels?: AisVessel[] };
+    const payload = (await res.json()) as { vessels?: AisVessel[]; receivedAt?: string; asOf?: string };
     if (!Array.isArray(payload.vessels) || payload.vessels.length === 0) return null;
     const vessels = payload.vessels
       .map(ensureMilitaryKind)
@@ -376,9 +481,16 @@ export async function readAisFromIngestWorker(options: {
         return v.category === options.category;
       });
     if (vessels.length === 0) return null;
+    const freshness = computeFeedFreshness({
+      snapshotTimes: [payload.receivedAt ?? null],
+      observationTimes: vessels.map((v) => v.timestamp),
+      freshWindowMs: AIS_D1_TTL_MS,
+    });
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt ?? payload.receivedAt ?? vessels[0]?.timestamp ?? "",
+      asOf: freshness.asOf ?? payload.asOf ?? null,
+      stale: freshness.stale,
       count: vessels.length,
       vessels,
     };
@@ -399,8 +511,7 @@ export async function readAdsbFromIngestWorker(options: {
   aircraft: MilitaryAircraft[];
   count: number;
   source: "d1";
-  receivedAt: string;
-} | null> {
+} & MaritimeFeedMeta | null> {
   const base = ingestWorkerBase();
   if (!base) return null;
   try {
@@ -418,11 +529,22 @@ export async function readAdsbFromIngestWorker(options: {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
-    const payload = (await res.json()) as { aircraft?: MilitaryAircraft[] };
+    const payload = (await res.json()) as {
+      aircraft?: MilitaryAircraft[];
+      receivedAt?: string;
+      asOf?: string;
+    };
     if (!Array.isArray(payload.aircraft) || payload.aircraft.length === 0) return null;
+    const freshness = computeFeedFreshness({
+      snapshotTimes: [payload.receivedAt ?? null],
+      observationTimes: payload.aircraft.map((ac) => ac.timestamp),
+      freshWindowMs: options.mode === "civ" ? ADSB_CIV_D1_TTL_MS : ADSB_D1_TTL_MS,
+    });
     return {
       source: "d1",
-      receivedAt: new Date().toISOString(),
+      receivedAt: freshness.receivedAt ?? payload.receivedAt ?? payload.aircraft[0]?.timestamp ?? "",
+      asOf: freshness.asOf ?? payload.asOf ?? null,
+      stale: freshness.stale,
       count: payload.aircraft.length,
       aircraft: payload.aircraft,
     };

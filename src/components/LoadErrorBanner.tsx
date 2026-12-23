@@ -30,7 +30,7 @@ export function LoadErrorBanner({ message, compact = false, className = "" }: Lo
 
   return (
     <div
-      className={`rounded-xl border border-rose-400/35 bg-rose-950/85 text-rose-50 shadow-lg backdrop-blur-md ${
+      className={`rounded-xl border border-rose-400/35 bg-rose-950/85 text-rose-50 shadow-lg ${
         compact ? "px-3 py-2 text-xs" : "p-3 text-sm"
       } ${className}`}
       role="alert"

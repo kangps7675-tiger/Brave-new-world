@@ -7,6 +7,7 @@ import { gazetteerById, GAZETTEER } from "@/lib/geo/gazetteer";
 import { LLM_DISAMBIGUATE_MAX_PER_BATCH } from "@/lib/conflictEvents/clusterConfig";
 import { ambiguousUnlocatedEvents } from "@/lib/conflictEvents/extractRawEvents";
 import type { RawConflictEvent } from "@/lib/conflictEvents/types";
+import { getAnthropicLightModel } from "@/lib/llm/anthropicEnv";
 import { callClaudeMessages } from "@/lib/llm/claudeMessages";
 
 export type LlmDisambiguateBudget = {
@@ -61,6 +62,8 @@ export async function disambiguateUnlocatedEvents(
     apiKey: budget.apiKey,
     maxTokens: 400,
     signal: budget.signal,
+    // 카탈로그 id 하나를 고르는 분류 작업이다 — 경량 모델이면 충분하고, ingest마다 여러 건 나간다
+    model: getAnthropicLightModel(),
     system:
       "You map news headlines to a gazetteer id. Return JSON {\"matches\":[{\"id\",\"placeId\"}]}. " +
       "placeId MUST be one of the catalog ids. If unsure, omit the row. Never invent coordinates.",

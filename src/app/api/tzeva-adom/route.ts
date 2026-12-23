@@ -1,6 +1,5 @@
 import fs from "fs";
 import path from "path";
-import { NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import { isTzevaAdomEnabled } from "@/lib/serverEnv";
 import { geocodeOrefRegion } from "@/lib/israelAlertZones";
@@ -12,6 +11,7 @@ import {
   NO_STORE_HEADERS,
   publicCacheHeaders,
 } from "@/lib/httpCacheHeaders";
+import { jsonWithContentEtag } from "@/lib/pollingEtag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,12 +77,15 @@ function enrichPayload(payload: TzevaAdomPayload): TzevaAdomPayload {
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  // fetchedAt은 응답마다 새로 붙는다 — 내용 지문(ETag)에서 빼고, 같으면 304.
+  const TZEVA_OMIT = ["fetchedAt"] as const;
   if (!tzevaAdomEnabled()) {
     const seed = readSeedPayload();
-    return NextResponse.json(
+    return jsonWithContentEtag(
+      request,
       { ...seed, live: false, stub: true },
-      { headers: NO_STORE_HEADERS },
+      { headers: NO_STORE_HEADERS, omitKeys: TZEVA_OMIT },
     );
   }
 
@@ -90,16 +93,19 @@ export async function GET() {
   if (livePayload) {
     const enriched = enrichPayload(livePayload);
     replaceTzevaAdomData(enriched.active ?? [], enriched.history ?? [], enriched.fetchedAt);
-    return NextResponse.json(enriched, { headers: TZEVA_CDN });
+    return jsonWithContentEtag(request, enriched, { headers: TZEVA_CDN, omitKeys: TZEVA_OMIT });
   }
 
   if (isApiStubMode()) {
-    return NextResponse.json(readSeedPayload(), { headers: NO_STORE_HEADERS });
+    return jsonWithContentEtag(request, readSeedPayload(), {
+      headers: NO_STORE_HEADERS,
+      omitKeys: TZEVA_OMIT,
+    });
   }
 
   const now = Date.now();
   if (cachePayload && now - cacheAt < CACHE_MS) {
-    return NextResponse.json(cachePayload, { headers: TZEVA_CDN });
+    return jsonWithContentEtag(request, cachePayload, { headers: TZEVA_CDN, omitKeys: TZEVA_OMIT });
   }
 
   const result = await fetchOrefAlerts({
@@ -128,7 +134,8 @@ export async function GET() {
 
   cachePayload = enrichPayload(payload);
   cacheAt = now;
-  return NextResponse.json(cachePayload, {
+  return jsonWithContentEtag(request, cachePayload, {
     headers: result.error ? NO_STORE_HEADERS : TZEVA_CDN,
+    omitKeys: TZEVA_OMIT,
   });
 }

@@ -4,7 +4,8 @@ import path from "path";
 import { NextResponse } from "next/server";
 import { getTelegramAlertStore, pushTelegramAlert } from "@/lib/telegramAlertStore";
 import { regionForChannel, type TelegramAlert } from "@/lib/telegramAlerts";
-import { bearerToken, safeEqual } from "@/lib/auth/cronAuth";
+import { bearerToken, verifySecretAttempt } from "@/lib/auth/cronAuth";
+import { safeHttpUrl } from "@/lib/safeHttpUrl";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ function persistToFile(alerts: TelegramAlert[]) {
 function isAuthorized(request: Request): boolean {
   const secret = process.env.TELEGRAM_INGEST_SECRET?.trim();
   if (!secret) return false;
-  return safeEqual(bearerToken(request), secret);
+  return verifySecretAttempt(request, "telegram-ingest", bearerToken(request), secret);
 }
 
 export async function POST(request: Request) {
@@ -58,7 +59,8 @@ export async function POST(request: Request) {
       region: body.region ?? regionForChannel(username),
       text,
       receivedAt: body.receivedAt || new Date().toISOString(),
-      messageUrl: body.messageUrl ?? `https://t.me/${username}`,
+      // 외부 수신 데이터 — http(s) 주소만 받는다(임베드 iframe·출처 링크 싱크 보호).
+      messageUrl: safeHttpUrl(body.messageUrl) ?? `https://t.me/${encodeURIComponent(username)}`,
     };
 
     pushTelegramAlert(alert);

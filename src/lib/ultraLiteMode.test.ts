@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { estimateWeakDeviceHint, hasStoredPerfPrefs } from "@/lib/ultraLiteMode";
+import {
+  applyUltraLiteToLayerPrefs,
+  estimateWeakDeviceHint,
+  hasStoredPerfPrefs,
+  layerPrefsEqual,
+  layerPrefsForUltraLiteToggle,
+} from "@/lib/ultraLiteMode";
+import { DEFAULT_LAYER_PREFS, type LayerPrefs } from "@/lib/layerPrefs";
 
 function setHardwareConcurrency(value: number | undefined) {
   Object.defineProperty(navigator, "hardwareConcurrency", {
@@ -59,5 +66,48 @@ describe("hasStoredPerfPrefs", () => {
   it("window가 없으면(SSR) false — 재수화 시 안전한 기본값", () => {
     expect(typeof window).toBe("undefined");
     expect(hasStoredPerfPrefs()).toBe(false);
+  });
+});
+
+describe("가벼운 모드의 구름", () => {
+  it("구름 레이어를 끈다 — 내장 GPU에서 그래픽 메모리를 많이 쓴다", () => {
+    const next = applyUltraLiteToLayerPrefs({ ...DEFAULT_LAYER_PREFS, showClouds: true });
+    expect(next.showClouds).toBe(false);
+  });
+});
+
+describe("Ultra-Lite 토글 때 레이어 설정 비교", () => {
+  function fewActivePrefs(): LayerPrefs {
+    const prefs = { ...DEFAULT_LAYER_PREFS } as unknown as Record<string, unknown>;
+    for (const key of Object.keys(prefs)) {
+      if (typeof prefs[key] === "boolean") prefs[key] = false;
+    }
+    prefs.showUkraineControl = true;
+    prefs.showNeptun = true;
+    prefs.showConflictEvents = true;
+    return prefs as unknown as LayerPrefs;
+  }
+
+  it("끌 때는 강제 OFF를 되살리지 않고 캡 안이면 값이 그대로다", () => {
+    const before = fewActivePrefs();
+    const next = layerPrefsForUltraLiteToggle(before, false);
+    expect(layerPrefsEqual(next, before)).toBe(true);
+    expect(next.showUkraineControl).toBe(true);
+    expect(next.showNeptun).toBe(true);
+  });
+
+  it("켤 때는 값이 바뀌므로 비교에서 걸린다", () => {
+    const before = { ...fewActivePrefs(), showClouds: true };
+    const next = layerPrefsForUltraLiteToggle(before, true);
+    expect(layerPrefsEqual(next, before)).toBe(false);
+    expect(next.showClouds).toBe(false);
+  });
+
+  it("참조가 달라도 값이 같으면 같은 설정으로 본다", () => {
+    const a = fewActivePrefs();
+    const b = { ...a };
+    expect(layerPrefsEqual(a, b)).toBe(true);
+    b.showNeptun = false;
+    expect(layerPrefsEqual(a, b)).toBe(false);
   });
 });

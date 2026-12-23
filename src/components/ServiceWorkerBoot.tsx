@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { ensurePushSubscription } from "@/lib/pushClient";
 import { trackEvent } from "@/lib/trackClient";
+import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 
 const RELOAD_AT_KEY = "cv-sw-reload-at";
 /** 같은 세션에서 연속 리로드 루프 방지 */
@@ -18,7 +19,8 @@ function reloadOnceForNewSw() {
   } catch {
     /* private mode */
   }
-  window.location.reload();
+  // 쓰던 지구본 중이면 새 SW 갱신 뒤에도 랜딩으로 튕기지 않는다(2026-12-20).
+  reloadPreservingGlobeSession();
 }
 
 /**

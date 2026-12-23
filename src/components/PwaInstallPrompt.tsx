@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { trackEvent } from "@/lib/trackClient";
 import { bumpVisitCountOncePerSession, getVisitCount } from "@/lib/visitPrefs";
 import { zc } from "@/lib/uiStack";
+import { isNativeApp } from "@/lib/native/nativeApp";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 /**
  * 홈 화면 추가 유도 (모바일 컴팩트 UI 전용).
@@ -13,6 +15,7 @@ import { zc } from "@/lib/uiStack";
  *  - 2번째 이상 방문
  *  - dwell 후 (온보딩과 겹치지 않게)
  *  - standalone이면 숨김
+ *  - 스토어 앱(Capacitor) 안이면 숨김
  */
 
 const DISMISS_KEY = "cv-pwa-prompt-dismissed-at";
@@ -56,7 +59,8 @@ export function PwaInstallPrompt() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (isStandalone() || recentlyDismissed()) return;
+    // 스토어 앱 안에서는 이미 앱이다.
+    if (isNativeApp() || isStandalone() || recentlyDismissed()) return;
 
     bumpVisitCountOncePerSession();
     if (getVisitCount() < MIN_VISITS) return;
@@ -130,9 +134,9 @@ export function PwaInstallPrompt() {
       aria-modal="false"
       aria-label="홈 화면에 추가"
     >
-      <div className="mx-auto flex w-[min(96vw,440px)] items-start gap-3 rounded-2xl border border-sky-300/25 bg-[#0a1428]/97 p-3.5 shadow-2xl backdrop-blur-xl">
-        <span aria-hidden className="mt-0.5 shrink-0 text-[20px]">
-          🛰️
+      <div className="mx-auto flex w-[min(96vw,440px)] items-start gap-3 rounded-2xl border border-sky-300/25 bg-[#0a1428]/97 p-3.5 shadow-2xl">
+        <span aria-hidden className="mt-0.5 shrink-0 text-sky-100">
+          <LineIcon name="globe" size={20} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-body font-semibold text-sky-50">홈 화면에 추가</p>

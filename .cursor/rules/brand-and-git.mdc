@@ -7,7 +7,7 @@ alwaysApply: true
 
 ## Brand
 
-- Public product name is **conflict-view** (temporary; user-facing name goes through `src/lib/brand.ts`). Do not show earlier names (Strait Desk, Brave New World, GeoWatch) on screen. Infra identifiers (`straitdesk-*`, config file, domain, User-Agent, npm name) stay.
+- Public product name is **CrossCheckGlobe** (user-facing name goes through `src/lib/brand.ts`). Do not show earlier names (Strait Desk, Brave New World, GeoWatch) on screen. Infra identifiers (`straitdesk-*`, config file, domain, User-Agent, npm name) stay.
 - Prefer `@/lib/brand` (`BRAND_NAME`, `brandName()`, `BRAND_USER_AGENT`) for user-visible strings.
 
 ## Branches

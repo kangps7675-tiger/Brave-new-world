@@ -1,17 +1,10 @@
 "use client";
 
+import { SHOW_TOP_BAR_ASK_BUTTON } from "@/lib/firstScreenChrome";
+import { safeNavigationHref } from "@/lib/safeHttpUrl";
+import { isImeComposingKey } from "@/lib/imeKeyGuard";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getNavMenuGroups } from "@/data/econNavRegions";
-import {
-  HUB_DEFINITIONS,
-  selectionForAlly,
-  selectionForArms,
-  selectionForClaim,
-  selectionForHubNetwork,
-  selectionForDisputesOverview,
-  type HubDefinition,
-} from "@/data/hubNav";
-import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
 import {
   toNavSelection,
   type NavMenuGroup,
@@ -19,9 +12,37 @@ import {
   type NavSelection,
   type NavSubItem,
 } from "@/data/navRegions";
-import type { ChromeKeywordSuggestion, ChromeSearchHit } from "@/lib/chromeSearch";
+import type {
+  ChromeKeywordSuggestion,
+  ChromeSearchHit,
+  ChromeSearchNewsHit,
+  ChromeSearchPlaceHit,
+} from "@/lib/chromeSearch";
+import {
+  UnifiedSearchResults,
+  type UnifiedSearchHandle,
+} from "@/components/search/UnifiedSearchResults";
+import {
+  COMMAND_PALETTE_ACTIONS,
+  searchCommandPaletteActions,
+  type CommandPaletteActionDef,
+  type CommandPaletteActionId,
+} from "@/lib/commandPaletteActions";
+import { useUnifiedSearchExtras } from "@/hooks/useUnifiedSearchExtras";
+import {
+  createDocSearchIndex,
+  createMarketSearchIndex,
+  searchDocHits,
+  searchMarketHits,
+  type SearchDoc,
+  type UnifiedHit,
+  type UnifiedResult,
+} from "@/lib/unifiedSearch";
+import { searchCommands } from "@/lib/searchCommands";
+import { searchPublicCases } from "@/lib/caseFile/publicCaseSearch";
+import { usePublicCases } from "@/lib/caseFile/usePublicCases";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { t } from "@/lib/uiStrings";
 import { getViewerChrome } from "@/lib/viewerChrome";
 import type { ViewerMode } from "@/lib/viewPackages";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
@@ -38,6 +59,10 @@ type HoverNavProps = {
   /** 기사 말뭉치에서 뽑은 키워드 자동완성 */
   keywordSuggestions?: ChromeKeywordSuggestion[];
   onSearchSelect: (hit: ChromeSearchHit) => void;
+  /** 공식 문서 결과를 골랐을 때 — 원문으로 보낸다 */
+  onOpenDoc?: (doc: SearchDoc) => void;
+  /** 예측 시장 결과를 골랐을 때 — 그 마켓을 연다 */
+  onOpenMarket?: (market: PolymarketMarket) => void;
   /** 키워드 클릭 → 검색어 채움 (결과 패널 유지) */
   onKeywordSelect?: (keyword: string) => void;
   /** 좁은 화면 — 패딩·드롭다운 하단 슬롯(전장·프리셋) 등 모바일 전용 */
@@ -64,13 +89,26 @@ type HoverNavProps = {
   /** UI 문구 언어 (이벤트 메뉴 등) */
   labelLanguage?: LabelLanguage;
   /**
+   * ⌘K 자연어 커맨드 팔레트 — 실제 핸들러가 있는 액션만 넘긴다(더미 액션 0건).
+   * 핸들러가 없는 액션은 목록·검색 결과에 절대 나오지 않는다.
+   */
+  paletteActionHandlers?: Partial<Record<CommandPaletteActionId, () => void>>;
+  /**
    * legacy: 호버로 메뉴를 열던 옵션. 항상 클릭(토글 버튼)만 사용 — hoverReveal은 무시.
    * @deprecated
    */
   hoverReveal?: boolean;
-  /** 역사지도 — Cliopatria 연도 영토 (영토분쟁과 별도 카테고리) */
-  onHistoryMapOpen?: () => void;
 };
+
+/**
+ * 도구 줄(예측 시장 칩·분기점 쪽지)은 검색 줄보다 낮은 층(200 < 300)이라, 거기서 내려오는
+ * 팝오버가 검색창 뒤로 깔려 겹쳐 보였다. 팝오버가 열려 있는 동안만 줄 전체를 검색 줄 위로 올린다.
+ * 도구 줄은 검색 줄 위쪽에 있고 검색 결과는 아래로 열려서, 올려도 검색 드롭다운을 가리지 않는다.
+ * 열린 팝오버는 각자 표식을 단다: [data-pm-popover-open](예측 시장), [data-major-schedules-window](분기점),
+ * [data-situation-window](상단 상황 알약의 브리핑 판 — 이게 빠져 있어 판이 검색창 뒤에 깔렸다).
+ */
+export const NAV_STRIP_RAISE_WHEN_POPOVER_OPEN =
+  "has-[[data-pm-popover-open]]:z-[500] has-[[data-major-schedules-window]]:z-[500] has-[[data-situation-window]]:z-[500] has-[[data-trader-watch-drilldown]]:z-[500]";
 
 export function HoverNav({
   viewerMode,
@@ -82,6 +120,8 @@ export function HoverNav({
   searchResults,
   keywordSuggestions = [],
   onSearchSelect,
+  onOpenDoc,
+  onOpenMarket,
   onKeywordSelect,
   compact = false,
   compactMenuExtra,
@@ -92,15 +132,18 @@ export function HoverNav({
   onAskLayersOpen,
   askLayersLabel,
   labelLanguage = "ko",
+  paletteActionHandlers,
   hoverReveal: _hoverReveal = false,
-  onHistoryMapOpen,
 }: HoverNavProps) {
   void _hoverReveal;
   const [navOpen, setNavOpen] = useState(false);
-  const [hubMenuOpen, setHubMenuOpen] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [openHubId, setOpenHubId] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [activeDescendant, setActiveDescendant] = useState<string | null>(null);
+  const [isMac, setIsMac] = useState(false);
   const navRef = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<UnifiedSearchHandle>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const isEconomy = viewerMode === "economy";
   const light = useBasemapTone() === "light";
@@ -108,17 +151,101 @@ export function HoverNav({
   const navGroups = useMemo(() => getNavMenuGroups(viewerMode), [viewerMode]);
 
   useEffect(() => {
+    const platform = `${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`;
+    setIsMac(/mac|iphone|ipad|ipod/i.test(platform));
+  }, []);
+
+  /**
+   * 현재 검색어에 맞는 빠른 실행 액션. 핸들러가 실제로 있는 액션만 넣는다.
+   * 라이트 모드는 compact에서 핸들러가 일찍 돌아가므로(no-op) 아예 내보내지 않는다.
+   */
+  const paletteActions = useMemo<CommandPaletteActionDef[]>(() => {
+    const availableIds: CommandPaletteActionId[] = [];
+    for (const def of COMMAND_PALETTE_ACTIONS) {
+      if (typeof paletteActionHandlers?.[def.id] !== "function") continue;
+      if (def.id === "toggle-lite" && compact) continue;
+      availableIds.push(def.id);
+    }
+    return searchCommandPaletteActions(query, { availableIds });
+  }, [query, paletteActionHandlers, compact]);
+
+  /**
+   * 통합 검색의 두 갈래 — 공식 자료·예측 시장. 검색어가 있을 때만 받아 온다.
+   * 지명·속보는 부모(GlobeDashboard)가 이미 색인을 들고 있어 그대로 받는다.
+   */
+  const extras = useUnifiedSearchExtras({
+    query,
+    active: !isEconomy && query.trim().length > 0,
+  });
+  const publicCases = usePublicCases(!isEconomy && query.trim().length >= 2);
+  const docIndex = useMemo(() => createDocSearchIndex(extras.docs), [extras.docs]);
+  const marketIndex = useMemo(() => createMarketSearchIndex(extras.markets), [extras.markets]);
+  const unifiedResults = useMemo<UnifiedResult>(
+    () => ({
+      place: searchResults.filter((hit): hit is ChromeSearchPlaceHit => hit.kind === "place").slice(0, 6),
+      news: searchResults.filter((hit): hit is ChromeSearchNewsHit => hit.kind === "news").slice(0, 6),
+      doc: searchDocHits(query, docIndex, 5),
+      market: searchMarketHits(query, marketIndex, 4),
+      command: [...searchCommands(query, 4), ...searchPublicCases(publicCases, query, 4)],
+    }),
+    [searchResults, query, docIndex, marketIndex, publicCases],
+  );
+
+  /**
+   * 검색창으로 바로 가는 키: Ctrl/⌘+K 와 «/».
+   * 입력칸·글상자에 글을 쓰는 중이면 «/»는 그대로 글자로 들어가게 둔다(Ctrl/⌘+K는 어디서나).
+   */
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      // 한글 IME 조합 중에는 Ctrl/⌘+K·/ 를 가로채지 않는다(keyCode 229 포함)
+      if (event.defaultPrevented || isImeComposingKey(event)) return;
+      const input = searchInputRef.current;
+      if (!input) return;
+      const isChord = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
+      const target = event.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
+      const isSlash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing;
+      if (!isChord && !isSlash) return;
+      event.preventDefault();
+      setPaletteOpen(true);
+      input.focus();
+      input.select();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (navRef.current && !navRef.current.contains(event.target as Node)) {
         setNavOpen(false);
-        setHubMenuOpen(false);
         setOpenKey(null);
-        setOpenHubId(null);
+        setPaletteOpen(false);
+        setActiveDescendant(null);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  function closePalette() {
+    setPaletteOpen(false);
+    setActiveDescendant(null);
+  }
+
+  /** 빠른 실행 액션 하나를 골랐을 때 — 검색창은 닫고 실제 핸들러를 부른다 */
+  function handlePaletteActionPick(action: CommandPaletteActionDef) {
+    const run = paletteActionHandlers?.[action.id];
+    if (!run) return;
+    closePalette();
+    onQueryChange("");
+    setNavOpen(false);
+    setOpenKey(null);
+    searchInputRef.current?.blur();
+    run();
+  }
 
   function handleSelect(
     group: NavMenuGroup,
@@ -127,25 +254,38 @@ export function HoverNav({
   ) {
     onNavigate(toNavSelection(item, group.id, parentLabel));
     setOpenKey(null);
-    setOpenHubId(null);
     setNavOpen(false);
-    setHubMenuOpen(false);
-  }
-
-  function handleHubNavigate(selection: NavSelection) {
-    onNavigate(selection);
-    setOpenHubId(null);
-    setNavOpen(false);
-    setHubMenuOpen(false);
   }
 
   function handleSearchPick(hit: ChromeSearchHit) {
     onSearchSelect(hit);
+    closePalette();
     onQueryChange("");
     setNavOpen(false);
-    setHubMenuOpen(false);
     setOpenKey(null);
-    setOpenHubId(null);
+    searchInputRef.current?.blur();
+  }
+
+  /** 통합 검색에서 한 줄을 골랐을 때 — 갈래마다 가는 곳이 다르다 */
+  function handleUnifiedPick(row: UnifiedHit) {
+    if (row.category === "place" || row.category === "news") {
+      handleSearchPick(row.hit);
+      return;
+    }
+    if (row.category === "command") {
+      // 지구본 상태를 잃지 않게 새 탭으로 연다 — http(s)·내부 경로만(스크립트 스킴 차단)
+      const safeHref = safeNavigationHref(row.hit.href);
+      if (safeHref) window.open(safeHref, "_blank", "noopener");
+    } else if (row.category === "doc") {
+      onOpenDoc?.(row.hit.doc);
+    } else {
+      onOpenMarket?.(row.hit.market);
+    }
+    closePalette();
+    onQueryChange("");
+    setNavOpen(false);
+    setOpenKey(null);
+    searchInputRef.current?.blur();
   }
 
   const borderTone = light
@@ -154,46 +294,48 @@ export function HoverNav({
       : "border-slate-400/25"
     : isEconomy
       ? "border-emerald-200/10"
-      : "border-sky-200/10";
+      : "border-cv-termLine";
   const bgTone = light
     ? "bg-white"
     : isEconomy
-      ? "bg-[#0a1f18]/45"
-      : "bg-[#162a48]/45";
+      ? "bg-[#0a1f18]/88"
+      : "bg-cv-termBg/95";
   const menuBg = light
     ? "bg-white"
     : isEconomy
-      ? "bg-[#0a1f18]/75"
-      : "bg-[#162a48]/75";
+      ? "bg-[#0a1f18]/90"
+      : "bg-cv-termBg";
   const accentHover = light
     ? isEconomy
       ? "hover:bg-emerald-700/10"
       : "hover:bg-cyan-700/10"
     : isEconomy
       ? "hover:bg-emerald-400/10"
-      : "hover:bg-sky-400/10";
+      : "hover:bg-cv-amber/10";
   const accentActive = light
     ? isEconomy
       ? "bg-emerald-700/12 text-emerald-950 shadow-[inset_0_0_0_1px_rgba(4,120,87,0.35)]"
       : "bg-cyan-700/12 text-slate-900 shadow-[inset_0_0_0_1px_rgba(14,116,144,0.35)]"
     : isEconomy
       ? "bg-emerald-400/15 text-emerald-50 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
-      : "bg-sky-400/15 text-sky-50 shadow-[inset_0_0_0_1px_rgba(125,211,252,0.25)]";
+      : "bg-cv-amber/10 text-cv-amberText shadow-[inset_0_0_0_1px_rgb(var(--cv-amber)/0.35)]";
 
-  const menuExpanded = isEconomy ? navOpen : hubMenuOpen;
+  const menuExpanded = isEconomy && navOpen;
 
   /** 데스크톱: 접힌 크롬(검색+leading+belowNav) 높이만 — 드롭다운은 absolute라 inset/지구본에 미포함 */
   useEffect(() => {
     const root = document.documentElement;
+    const el = chromeRef.current;
     if (compact) {
       root.style.setProperty("--hover-nav-height", "0px");
       root.style.setProperty("--hover-nav-base-height", "0px");
-      return;
     }
-    const el = chromeRef.current;
     if (!el) return;
     const publish = () => {
       const h = Math.max(0, Math.ceil(el.getBoundingClientRect().height));
+      // 컴팩트에서도 실제로 보이는 크롬 높이는 따로 적어 둔다 — 첫 화면 히어로가 그 아래에 앉는다
+      root.style.setProperty("--hover-nav-visible-height", `${h}px`);
+      if (compact) return;
       root.style.setProperty("--hover-nav-height", `${h}px`);
       root.style.setProperty("--hover-nav-base-height", `${h}px`);
     };
@@ -203,13 +345,18 @@ export function HoverNav({
     return () => ro.disconnect();
   }, [compact, aboveNav, leadingSlot, belowNav, showDesktopToolsSlot]);
 
+  /**
+   * 검색 줄 폭 — 예전에는 데스크톱에서도 24rem이라, 안내문(Place · country · conflict · article)이
+   * 「Ask」·「Territorial disputes」 단추 밑에서 잘렸다(2026-12-13 가독성 지적). 칩 폭을 뺀 만큼을
+   * 34rem까지 열어 두고, 그래도 좁으면 칩이 다음 줄로 내려가게 한다.
+   */
   const searchMaxClass = compact
     ? "max-w-full"
     : isEconomy
-      ? `max-w-[min(20rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))] ${
-          menuExpanded ? "max-w-[min(42rem,calc(100vw-3rem))] sm:max-w-[min(48rem,calc(100vw-4rem))]" : ""
+      ? `max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(34rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))] ${
+          menuExpanded ? "sm:max-w-[min(48rem,calc(100vw-4rem))]" : ""
         }`
-      : "max-w-[min(20rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))]";
+      : "max-w-[min(24rem,calc(100vw-var(--mode-index-chip-width,12rem)-3rem))] sm:max-w-[min(34rem,calc(100vw-var(--mode-index-chip-width,14rem)-3.5rem))]";
 
   return (
     <div
@@ -239,11 +386,11 @@ export function HoverNav({
       >
       <div className="mx-auto flex w-full max-w-6xl flex-col items-stretch gap-1">
       {/* 최상단 스트립 — LTR: 도구(좌) → 시계(우) */}
-      {aboveNav || showDesktopToolsSlot ? (
+      {aboveNav || showDesktopToolsSlot || belowNav ? (
         <div
           className={`pointer-events-auto flex w-full flex-col gap-1 bg-transparent ${
             menuExpanded ? "relative z-[100]" : "relative z-[200]"
-          }`}
+          } ${NAV_STRIP_RAISE_WHEN_POPOVER_OPEN}`}
         >
           {aboveNav ? (
             <div className="flex w-full items-center bg-transparent px-1 sm:px-2">
@@ -253,8 +400,18 @@ export function HoverNav({
           {showDesktopToolsSlot ? (
             <div
               id="hover-nav-desktop-tools"
-              className="flex w-full flex-wrap items-center justify-start gap-3 bg-transparent px-1 sm:px-2"
+              className="flex w-full flex-wrap items-center justify-start gap-2 bg-transparent px-1 sm:px-2"
             />
+          ) : null}
+          {/*
+           * 보조 줄(정치일정·상황 요약)은 검색 줄 아래가 아니라 도구 줄 바로 밑에 둔다.
+           * 예전에는 검색 줄 다음에 따로 떨어져 왼쪽 위 버튼이 세 줄로 흩어지고
+           * 둘째 줄과 셋째 줄 사이가 60px 넘게 벌어졌다(2026-12-11).
+           */}
+          {belowNav ? (
+            <div className="relative flex w-full flex-wrap items-start justify-start gap-2 bg-transparent px-1 sm:px-2">
+              {belowNav}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -282,65 +439,122 @@ export function HoverNav({
           menuExpanded ? zc("navMenu") : zc("nav")
         } ${
           leadingSlot
-            ? "max-w-full sm:max-w-[min(28rem,calc(100vw-var(--mode-index-chip-width,14rem)-12rem))]"
+            ? "max-w-full sm:max-w-[min(36rem,calc(100vw-var(--mode-index-chip-width,14rem)-12rem))]"
             : searchMaxClass
         } ${isEconomy ? "hover-nav--economy font-nav-economy" : "hover-nav--conflict"}`}
       >
         <div
-          className={`relative rounded-2xl border ${borderTone} ${bgTone} shadow-lg backdrop-blur-xl transition-all duration-300 ${
+          className={`relative border ${isEconomy ? "rounded-2xl" : "rounded-[2px]"} ${borderTone} ${bgTone} shadow-[0_8px_24px_rgba(0,0,0,0.55)] transition-all duration-300 ${
             menuExpanded ? "rounded-b-none border-b-0" : ""
           }`}
         >
-          <div className="flex items-center gap-1 px-2 py-1 sm:gap-1.5 sm:px-2.5 sm:py-1.5">
+          <div className="flex flex-wrap items-center gap-1 px-2 py-1 sm:gap-x-2 sm:gap-y-1 sm:px-3 sm:py-1.5">
             <SearchIcon
               className={`shrink-0 ${
                 light
                   ? "text-slate-500"
                   : isEconomy
                     ? "text-emerald-200/50"
-                    : "text-sky-200/50"
+                    : "text-cv-amberText"
               }`}
             />
             <input
+              ref={searchInputRef}
               value={query}
+              role="combobox"
+              aria-expanded={paletteOpen}
+              aria-controls="unified-search-listbox"
+              aria-autocomplete="list"
+              aria-activedescendant={paletteOpen && activeDescendant ? activeDescendant : undefined}
+              aria-label={labelLanguage === "en" ? "Search and quick actions" : "검색 및 빠른 실행"}
+              onFocus={() => setPaletteOpen(true)}
               onChange={(event) => {
                 const next = event.target.value;
+                setPaletteOpen(true);
                 onQueryChange(next);
                 if (next.trim()) {
                   setNavOpen(false);
-                  setHubMenuOpen(false);
                   setOpenKey(null);
-                  setOpenHubId(null);
                 }
               }}
-              placeholder={chrome.searchPlaceholder}
+              onKeyDown={(event) => {
+                // 한글 IME 조합 중 Enter·Arrow·Escape는 입력기 몫으로 남긴다(확정·조합 취소)
+                if (isImeComposingKey(event)) return;
+                if (event.key === "Escape") {
+                  if (!paletteOpen) return;
+                  event.preventDefault();
+                  closePalette();
+                  onQueryChange("");
+                  searchInputRef.current?.blur();
+                  return;
+                }
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  if (!paletteOpen) setPaletteOpen(true);
+                  event.preventDefault();
+                  resultsRef.current?.moveActive(event.key === "ArrowDown" ? 1 : -1);
+                  return;
+                }
+                if (event.key === "Enter" && paletteOpen) {
+                  if (resultsRef.current?.runActive()) event.preventDefault();
+                }
+              }}
+              placeholder={
+                labelLanguage === "en" && chrome.searchPlaceholder === "지명 · 국가 · 분쟁 · 기사"
+                  ? "Place · country · conflict · article"
+                  : chrome.searchPlaceholder
+              }
               autoComplete="off"
               spellCheck={false}
-              className={`min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:opacity-35 sm:text-sm ${
+              className={`min-w-[5.5rem] flex-1 bg-transparent outline-none placeholder:opacity-60 ${
                 light
-                  ? "text-slate-800 placeholder:text-slate-500"
+                  ? "text-xs text-slate-800 placeholder:text-slate-500 sm:text-sm"
                   : isEconomy
-                    ? "text-emerald-50/90 placeholder:text-emerald-100/35"
-                    : "text-sky-50/90 placeholder:text-sky-100/35"
+                    ? "text-xs text-emerald-50/90 placeholder:text-emerald-100/35 sm:text-sm"
+                    : "font-mono text-meta tracking-wide text-cv-termText placeholder:text-cv-termMuted"
               }`}
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => onQueryChange("")}
-                className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs transition hover:opacity-90 ${
+                className={`shrink-0 px-1.5 py-0.5 text-xs transition hover:opacity-90 ${
+                  isEconomy ? "rounded-full" : "rounded-[2px]"
+                } ${
                   light
                     ? "text-slate-500 hover:text-slate-800"
                     : isEconomy
                       ? "text-emerald-100/40 hover:text-emerald-50"
-                      : "text-sky-100/40 hover:text-sky-50"
+                      : "text-cv-termMuted hover:text-cv-amberText"
                 }`}
                 aria-label="검색어 지우기"
               >
                 ✕
               </button>
             ) : null}
-            {onAskLayersOpen ? (
+            <button
+              type="button"
+              data-search-kbd-trigger
+              onClick={() => {
+                setPaletteOpen(true);
+                searchInputRef.current?.focus();
+              }}
+              aria-label={labelLanguage === "en" ? "Open command palette" : "커맨드 팔레트 열기"}
+              title={labelLanguage === "en" ? "Quick actions (⌘K / Ctrl+K)" : "빠른 실행 (⌘K / Ctrl+K)"}
+              className={`${compact ? "hidden" : "hidden shrink-0 sm:inline-flex"} items-center gap-1 border px-1.5 py-0.5 font-mono text-micro uppercase tracking-[0.08em] transition ${
+                isEconomy ? "rounded-lg" : "rounded-[2px]"
+              } ${
+                light
+                  ? "border-slate-400/40 text-slate-500 hover:border-slate-500/60 hover:text-slate-800"
+                  : isEconomy
+                    ? "border-emerald-200/20 text-emerald-100/50 hover:border-emerald-300/40 hover:text-emerald-50"
+                    : "border-cv-termLine text-cv-termMuted hover:border-cv-amber/50 hover:text-cv-amberText"
+              }`}
+            >
+              <kbd data-search-kbd-badge className="font-mono">
+                {isMac ? "⌘K" : "Ctrl+K"}
+              </kbd>
+            </button>
+            {SHOW_TOP_BAR_ASK_BUTTON && onAskLayersOpen ? (
               <button
                 type="button"
                 id="ask-layers-button"
@@ -348,14 +562,16 @@ export function HoverNav({
                 aria-haspopup="dialog"
                 aria-label={askLayersLabel || (isEconomy ? "Ask layers" : "묻기")}
                 title={askLayersLabel || (isEconomy ? "Ask → layers" : "묻기 → 레이어")}
-                className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
+                className={`flex h-7 shrink-0 items-center gap-1 border px-1.5 font-mono text-micro font-semibold uppercase tracking-[0.06em] transition sm:text-micro ${
+                  isEconomy ? "rounded-lg" : "rounded-[2px]"
+                } ${
                   light
                     ? isEconomy
                       ? "border-emerald-700/35 bg-emerald-700/10 text-emerald-950 hover:border-emerald-700/55 hover:bg-emerald-700/15"
                       : "border-cyan-700/35 bg-cyan-700/10 text-slate-900 hover:border-cyan-700/55 hover:bg-cyan-700/15"
                     : isEconomy
                       ? "border-emerald-300/35 bg-emerald-400/15 text-emerald-50 hover:border-emerald-300/55 hover:bg-emerald-400/25"
-                      : "border-sky-300/35 bg-sky-400/15 text-sky-50 hover:border-sky-300/55 hover:bg-sky-400/25"
+                      : "border-cv-amber/45 bg-cv-amber/10 text-cv-amberText hover:border-cv-amber/70 hover:bg-cv-amber/20"
                 }`}
               >
                 <span aria-hidden>✧</span>
@@ -364,63 +580,7 @@ export function HoverNav({
                 </span>
               </button>
             ) : null}
-            {!isEconomy ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="영토분쟁 아카이브"
-                  title="영토분쟁"
-                  onClick={() => handleHubNavigate(selectionForDisputesOverview())}
-                  className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-rose-300/30 bg-rose-500/15 px-1.5 text-meta font-medium text-rose-50 transition hover:border-rose-200/45 hover:bg-rose-500/25 sm:text-xs"
-                >
-                  <span className="hidden xs:inline sm:inline">
-                    {t("disputesOverviewNav", labelLanguage)}
-                  </span>
-                </button>
-                {onHistoryMapOpen ? (
-                <button
-                  type="button"
-                  aria-label="역사지도 · 연도 영토"
-                  title="역사지도"
-                  aria-pressed={viewerMode === "history"}
-                  onClick={() => {
-                    setHubMenuOpen(false);
-                    setOpenHubId(null);
-                    onHistoryMapOpen?.();
-                  }}
-                  className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
-                    viewerMode === "history"
-                      ? "border-amber-300/45 bg-amber-400/25 text-amber-50"
-                      : "border-amber-300/30 bg-amber-500/15 text-amber-50 hover:border-amber-200/45 hover:bg-amber-500/25"
-                  }`}
-                >
-                  <span className="hidden xs:inline sm:inline">
-                    {t("navPowderKeg", labelLanguage)}
-                  </span>
-                </button>
-                ) : null}
-                <button
-                  type="button"
-                  aria-expanded={hubMenuOpen}
-                  aria-label="허브 메뉴"
-                  title="허브"
-                  onClick={() => {
-                    setHubMenuOpen((v) => !v);
-                    setOpenHubId(null);
-                  }}
-                  className={`flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-meta font-medium transition sm:text-xs ${
-                    hubMenuOpen
-                      ? "border-sky-300/40 bg-sky-400/20 text-sky-50"
-                      : "border-sky-200/20 bg-sky-400/10 text-sky-100/80 hover:border-sky-300/35"
-                  }`}
-                >
-                  <span className="hidden xs:inline sm:inline">
-                    {t("navHubsMenu", labelLanguage)}
-                  </span>
-                  <ChevronDown className={`transition ${hubMenuOpen ? "rotate-180" : ""}`} />
-                </button>
-              </>
-            ) : (
+            {!isEconomy ? null : (
               <button
                 type="button"
                 aria-expanded={navOpen}
@@ -437,245 +597,41 @@ export function HoverNav({
             )}
           </div>
 
-          {query.trim() ? (
-            <div
-              className={`absolute left-0 right-0 top-full z-[400] max-h-72 overflow-y-auto rounded-b-2xl border border-t-0 ${borderTone} ${menuBg} shadow-2xl backdrop-blur-xl`}
-              role="listbox"
-              aria-label={labelLanguage === "en" ? "Search results" : "검색 결과"}
-            >
-              {keywordSuggestions.length > 0 ? (
-                <div
-                  className={`border-b ${borderTone} px-3 py-2`}
-                  role="group"
-                  aria-label={
-                    labelLanguage === "en" ? "Keyword suggestions" : "키워드 자동완성"
-                  }
-                >
-                  <p
-                    className={`mb-1.5 text-micro uppercase tracking-[0.16em] ${
-                      light
-                        ? "text-slate-500"
-                        : isEconomy
-                          ? "text-emerald-100/45"
-                          : "text-sky-100/45"
-                    }`}
-                  >
-                    {labelLanguage === "en" ? "Keywords" : "키워드"}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {keywordSuggestions.map((tip) => (
-                      <button
-                        key={`kw-${tip.keyword}`}
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        onClick={() => onKeywordSelect?.(tip.keyword)}
-                        className={`rounded-full border px-2.5 py-1 text-meta transition ${
-                          light
-                            ? isEconomy
-                              ? "border-emerald-700/30 bg-emerald-700/10 text-emerald-950 hover:bg-emerald-700/15"
-                              : "border-cyan-700/30 bg-cyan-700/10 text-slate-900 hover:bg-cyan-700/15"
-                            : isEconomy
-                              ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-50 hover:bg-emerald-400/20"
-                              : "border-sky-300/30 bg-sky-400/10 text-sky-50 hover:bg-sky-400/20"
-                        }`}
-                      >
-                        <span className="font-medium">{tip.keyword}</span>
-                        <span className="ml-1 opacity-50">{tip.count}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-              {searchResults.length > 0 ? (
-                searchResults.map((hit) => {
-                  if (hit.kind === "news") {
-                    const article = hit.article;
-                    return (
-                      <button
-                        key={`news-${article.id}`}
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        onClick={() => handleSearchPick(hit)}
-                        className={`flex w-full items-center justify-between border-b ${borderTone} px-4 py-2.5 text-left text-sm transition last:border-b-0 ${accentHover}`}
-                      >
-                        <span className="min-w-0">
-                          <span
-                            className={`block truncate ${
-                              light
-                                ? "text-slate-900"
-                                : isEconomy
-                                  ? "text-emerald-50/95"
-                                  : "text-sky-50/95"
-                            }`}
-                          >
-                            {article.title}
-                          </span>
-                          <span
-                            className={`block truncate text-xs ${
-                              light
-                                ? "text-slate-500"
-                                : isEconomy
-                                  ? "text-emerald-100/40"
-                                  : "text-sky-100/40"
-                            }`}
-                          >
-                            {(article.publisher || article.source) +
-                              (labelLanguage === "en"
-                                ? " · open in insight"
-                                : " · 인사이트로 열기")}
-                          </span>
-                        </span>
-                        <span
-                          className={`ml-2 shrink-0 rounded-full border px-2 py-0.5 text-micro uppercase ${
-                            light
-                              ? "border-amber-600/40 text-amber-800"
-                              : isEconomy
-                                ? "border-emerald-200/25 text-emerald-100/70"
-                                : "border-amber-200/30 text-amber-100/80"
-                          }`}
-                        >
-                          {labelLanguage === "en" ? "news" : "기사"}
-                        </span>
-                      </button>
-                    );
-                  }
-
-                  const place = hit.place;
-                  const primary =
-                    labelLanguage === "ko" && place.nameKo?.trim()
-                      ? place.nameKo
-                      : place.name;
-                  const secondary =
-                    labelLanguage === "ko" && place.nameKo?.trim() && place.nameKo !== place.name
-                      ? `${place.name} · ${place.country}`
-                      : place.country;
-                  return (
-                    <button
-                      key={place.id}
-                      type="button"
-                      role="option"
-                      aria-selected={false}
-                      onClick={() => handleSearchPick(hit)}
-                      className={`flex w-full items-center justify-between border-b ${borderTone} px-4 py-2.5 text-left text-sm transition last:border-b-0 ${accentHover}`}
-                    >
-                      <span className="min-w-0">
-                        <span
-                          className={`block truncate ${
-                            light
-                              ? "text-slate-900"
-                              : isEconomy
-                                ? "text-emerald-50/95"
-                                : "text-sky-50/95"
-                          }`}
-                        >
-                          {primary}
-                        </span>
-                        <span
-                          className={`block truncate text-xs ${
-                            light
-                              ? "text-slate-500"
-                              : isEconomy
-                                ? "text-emerald-100/40"
-                                : "text-sky-100/40"
-                          }`}
-                        >
-                          {secondary}
-                        </span>
-                      </span>
-                      <span
-                        className={`ml-2 shrink-0 rounded-full border px-2 py-0.5 text-micro uppercase ${
-                          light
-                            ? "border-slate-300/60 text-slate-500"
-                            : isEconomy
-                              ? "border-emerald-200/15 text-emerald-100/45"
-                              : "border-sky-200/15 text-sky-100/45"
-                        }`}
-                      >
-                        {place.type}
-                      </span>
-                    </button>
-                  );
-                })
-              ) : keywordSuggestions.length === 0 ? (
-                <div
-                  className={`px-4 py-3 text-xs ${
-                    light
-                      ? "text-slate-500"
-                      : isEconomy
-                        ? "text-emerald-100/45"
-                        : "text-sky-100/45"
-                  }`}
-                >
-                  <p>
-                    {labelLanguage === "en"
-                      ? `No places or articles match “${query.trim()}”. Try a city, country, dispute, or headline.`
-                      : `“${query.trim()}”에 맞는 장소·기사가 없습니다. 지명·국가·분쟁·기사 제목으로 검색해 보세요.`}
-                  </p>
-                  {onAskLayersOpen ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onAskLayersOpen();
-                        onQueryChange("");
-                        setNavOpen(false);
-                      }}
-                      className={`mt-2 rounded-lg border px-2.5 py-1.5 text-meta font-medium transition ${
-                        light
-                          ? isEconomy
-                            ? "border-emerald-700/40 bg-emerald-700/10 text-emerald-950 hover:bg-emerald-700/15"
-                            : "border-cyan-700/40 bg-cyan-700/10 text-slate-900 hover:bg-cyan-700/15"
-                          : isEconomy
-                            ? "border-emerald-300/40 bg-emerald-400/15 text-emerald-50 hover:bg-emerald-400/25"
-                            : "border-sky-300/40 bg-sky-400/15 text-sky-50 hover:bg-sky-400/25"
-                      }`}
-                    >
-                      {askLayersLabel ||
-                        (labelLanguage === "en"
-                          ? "Try Ask to turn on layers"
-                          : "묻기로 레이어 켜기")}
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+          {(paletteOpen || query.trim()) &&
+          (query.trim().length > 0 || paletteActions.length > 0) ? (
+            <UnifiedSearchResults
+              ref={resultsRef}
+              query={query}
+              en={labelLanguage === "en"}
+              tone={light ? "light" : "dark"}
+              economy={isEconomy}
+              results={unifiedResults}
+              keywordSuggestions={keywordSuggestions}
+              docsLoading={extras.docsLoading}
+              marketsLoading={extras.marketsLoading}
+              actions={paletteActions}
+              onKeyword={onKeywordSelect}
+              onPickAction={handlePaletteActionPick}
+              onActiveIdChange={setActiveDescendant}
+              onAskLayers={
+                onAskLayersOpen
+                  ? () => {
+                      onAskLayersOpen();
+                      onQueryChange("");
+                      closePalette();
+                      setNavOpen(false);
+                    }
+                  : undefined
+              }
+              askLayersLabel={askLayersLabel}
+              onPick={handleUnifiedPick}
+            />
           ) : null}
         </div>
 
-        {!isEconomy ? (
-          <div
-            className={`absolute left-0 right-0 top-full z-[400] overflow-hidden rounded-b-2xl border ${borderTone} border-t-0 ${menuBg} shadow-xl backdrop-blur-xl transition-all duration-300 ease-out ${
-              hubMenuOpen
-                ? "max-h-[min(78vh,36rem)] opacity-100"
-                : "pointer-events-none max-h-0 border-transparent opacity-0 shadow-none"
-            }`}
-          >
-            <div className="max-h-[min(78vh,36rem)] space-y-2 overflow-y-auto px-2 py-2">
-              <ul className="space-y-1">
-                {HUB_DEFINITIONS.map((hub) => (
-                  <HubDropdown
-                    key={hub.id}
-                    hub={hub}
-                    open={openHubId === hub.id}
-                    labelLanguage={labelLanguage}
-                    onToggle={() =>
-                      setOpenHubId((prev) => (prev === hub.id ? null : hub.id))
-                    }
-                    onNavigate={handleHubNavigate}
-                  />
-                ))}
-              </ul>
-              {compact && compactMenuExtra ? (
-                <div className="space-y-2 border-t border-sky-200/10 pt-2">{compactMenuExtra}</div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
         {isEconomy ? (
           <div
-            className={`absolute left-0 right-0 top-full z-[400] overflow-hidden rounded-b-2xl border ${borderTone} border-t-0 ${menuBg} shadow-xl backdrop-blur-xl transition-all duration-300 ease-out ${
+            className={`absolute left-0 right-0 top-full z-[400] overflow-hidden rounded-b-2xl border ${borderTone} border-t-0 ${menuBg} shadow-xl transition-all duration-300 ease-out ${
               navOpen ? "max-h-[80vh] opacity-100" : "pointer-events-none max-h-0 opacity-0"
             }`}
           >
@@ -767,125 +723,10 @@ export function HoverNav({
       </nav>
       </div>
 
-      {/* 보조 슬롯 — 렌즈는 leadingSlot 사용 권장 */}
-      {belowNav ? (
-        <div className="relative z-[100] mt-0.5 flex justify-start">
-          {belowNav}
-        </div>
-      ) : null}
       </div>
       </div>
       </div>
     </div>
-  );
-}
-
-function HubDropdown({
-  hub,
-  open,
-  labelLanguage,
-  onToggle,
-  onNavigate,
-}: {
-  hub: HubDefinition;
-  open: boolean;
-  labelLanguage: LabelLanguage;
-  onToggle: () => void;
-  onNavigate: (selection: NavSelection) => void;
-}) {
-  return (
-    <li className="min-w-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className={`flex w-full items-center justify-between gap-2 rounded-full border px-3 py-2 text-left text-xs transition ${
-          open
-            ? "border-sky-300/35 bg-sky-400/15 text-sky-50"
-            : "border-sky-200/15 bg-sky-400/5 text-sky-100/85 hover:border-sky-300/30 hover:bg-sky-400/10"
-        }`}
-        style={open ? { boxShadow: `inset 0 0 0 1px ${hub.color}` } : undefined}
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span
-            className="h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: hub.color }}
-            aria-hidden
-          />
-          <span className="truncate font-medium">{hub.label}</span>
-        </span>
-        <ChevronDown className={`shrink-0 opacity-50 transition ${open ? "rotate-180" : ""}`} />
-      </button>
-
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-out ${
-          open ? "mt-1 max-h-[28rem] opacity-100" : "max-h-0 opacity-0"
-        }`}
-      >
-        <div className="space-y-0.5 rounded-xl border border-sky-200/10 bg-[#0c1a30]/75 py-1.5 pl-2 pr-1.5">
-          <button
-            type="button"
-            onClick={() => onNavigate(selectionForHubNetwork(hub))}
-            className="w-full rounded-lg px-2.5 py-2 text-left text-xs text-sky-50 transition hover:bg-sky-400/10"
-          >
-            <span className="font-medium">{hub.label} · 국경 · 우군 관계망</span>
-            <span className="mt-0.5 block text-micro leading-4 text-sky-100/45">{hub.description}</span>
-          </button>
-
-          <p className="mt-1.5 px-2 text-micro uppercase tracking-[0.18em] text-sky-200/45">
-            {t("navAllyCountries", labelLanguage)}
-          </p>
-          <div className="mt-0.5 space-y-0.5">
-            {hub.allies.map((ally) => (
-              <button
-                key={ally.code}
-                type="button"
-                onClick={() => onNavigate(selectionForAlly(hub, ally))}
-                className="block w-full rounded-md px-2.5 py-1.5 text-left text-meta text-sky-100/90 transition hover:bg-white/5"
-              >
-                {ally.nameKo}
-              </button>
-            ))}
-          </div>
-
-          <p className="mt-1.5 px-2 text-micro uppercase tracking-[0.18em] text-sky-200/45">
-            영유권 주장 및 영향
-          </p>
-          <div className="mt-0.5 space-y-0.5">
-            {hub.claims.map((claim) => (
-              <button
-                key={claim.id}
-                type="button"
-                onClick={() => onNavigate(selectionForClaim(hub, claim))}
-                className="block w-full rounded-md px-2.5 py-1.5 text-left text-meta transition hover:bg-white/5"
-              >
-                <span className="text-sky-50/95">{claim.label}</span>
-                <span className="mt-0.5 block text-micro leading-4 text-sky-100/40">{claim.description}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-1.5 grid grid-cols-1 gap-0.5 border-t border-sky-200/10 pt-1.5">
-            {SIPRI_ARMS_LENS_ENABLED ? (
-              <button
-                type="button"
-                onClick={() => onNavigate(selectionForArms(hub))}
-                className="rounded-md px-2.5 py-2 text-left text-meta text-orange-100/90 transition hover:bg-orange-400/10"
-              >
-                무기거래 (SIPRI)
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => onNavigate(selectionForDisputesOverview())}
-              className="rounded-md px-2.5 py-2 text-left text-meta text-rose-100/90 transition hover:bg-rose-400/10"
-            >
-              영토분쟁 아카이브
-            </button>
-          </div>
-        </div>
-      </div>
-    </li>
   );
 }
 

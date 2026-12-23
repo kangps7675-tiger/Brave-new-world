@@ -74,21 +74,25 @@ const ASIA_TECH = ["000001.SS", "^HSI", "^IXIC", "^VIX"] as const;
 const KOREA_ASIA = ["^KS11", "^IXIC", "^HSI", "^VIX"] as const;
 /** 경제 타임테이블 — 증시·공포·달러·금 */
 const ECONOMY_MARKETS = ["^VIX", "^GSPC", "^IXIC", "GC=F", "DX-Y.NYB", "CL=F"] as const;
+/** 금리·인플레·신용·달러 — 중앙은행 금리 결정·물가 국면 */
+const RATES_MACRO = ["TLT", "TIP", "HYG", "DX-Y.NYB", "^TNX", "^VIX"] as const;
+/** 은행·유동성 스트레스 — 지역은행·금융주·장기국채·신용·안전자산 */
+const BANK_STRESS = ["KRE", "GS", "TLT", "HYG", "^VIX", "^GSPC", "GC=F"] as const;
 
 /** 호르무즈 — 원유·LNG 관문 */
 const CHOKE_HORMUZ = ["CL=F", "BZ=F", "NG=F", "^VIX"] as const;
 /** 수에즈 — 컨테이너·에너지 우회 → 운임(BDRY)·유가 */
 const CHOKE_SUEZ = ["BDRY", "BZ=F", "CL=F", "^VIX"] as const;
 /** 바브엘만데브 — 홍해 우회·안전자산 */
-const CHOKE_BAB = ["BDRY", "BZ=F", "GC=F", "^VIX"] as const;
+const CHOKE_BAB = ["BDRY", "MOS", "BZ=F", "GC=F", "^VIX"] as const;
 /** 말라카 — 동아시아 수출·에너지 병목 */
 const CHOKE_MALACCA = ["^HSI", "000001.SS", "BZ=F", "BDRY"] as const;
 /** 대만해협 — 반도체·대만·나스닥 (공급망 에피소드 TSM축과 정렬) */
 const CHOKE_TAIWAN = ["TSM", "SMH", "^TWII", "^IXIC"] as const;
 /** 파나마 — 미–아시아 컨테이너 재배치 */
 const CHOKE_PANAMA = ["BDRY", "BZ=F", "^GSPC", "^VIX"] as const;
-/** 보스포루스 — 흑해 곡물·에너지 */
-const CHOKE_BOSPORUS = ["ZW=F", "ZC=F", "BZ=F", "^VIX"] as const;
+/** 보스포루스 — 흑해 곡물·비료·에너지 */
+const CHOKE_BOSPORUS = ["ZW=F", "ZC=F", "MOS", "BZ=F", "^VIX"] as const;
 /** 지브롤터 — 지중해–대서양 에너지·LNG·달러 */
 const CHOKE_GIBRALTAR = ["BZ=F", "NG=F", "DX-Y.NYB", "^VIX"] as const;
 /** 희망봉 — 홍해 우회 벤치마크(운임·유가·달러) */
@@ -149,7 +153,7 @@ export const MAJOR_EVENT_TIMELINE: MajorEventTimelineEntry[] = [
     labelEn: "Fed hiking cycle begins",
     summaryKo: "긴축 국면 개막. 달러·증시·금 재가격.",
     summaryEn: "Tightening cycle starts — dollar, equities, gold reprice.",
-    preferredSymbols: [...ECONOMY_MARKETS],
+    preferredSymbols: [...RATES_MACRO],
   },
   {
     id: "us-cpi-peak-2022",
@@ -161,7 +165,7 @@ export const MAJOR_EVENT_TIMELINE: MajorEventTimelineEntry[] = [
     labelEn: "US CPI peak print phase",
     summaryKo: "인플레 피크 인식. 금리·실물·리스크 자산 변동.",
     summaryEn: "Inflation-peak narrative — rates and risk assets move.",
-    preferredSymbols: [...ECONOMY_MARKETS],
+    preferredSymbols: [...RATES_MACRO],
   },
   {
     id: "svb-collapse-2023",
@@ -173,7 +177,7 @@ export const MAJOR_EVENT_TIMELINE: MajorEventTimelineEntry[] = [
     labelEn: "Silicon Valley Bank collapse",
     summaryKo: "지역은행 위기. VIX·금융주·안전자산 동시 반응.",
     summaryEn: "Regional bank crisis — VIX, financials, and safe havens reacted.",
-    preferredSymbols: [...ECONOMY_MARKETS],
+    preferredSymbols: [...BANK_STRESS],
     primaryForEconomy: true,
   },
   {
@@ -186,7 +190,7 @@ export const MAJOR_EVENT_TIMELINE: MajorEventTimelineEntry[] = [
     labelEn: "Fed pivot expectations rise",
     summaryKo: "금리 정점 인식. 증시·금·달러 동반 재배열.",
     summaryEn: "Peak-rate narrative — equities, gold, dollar rearrange.",
-    preferredSymbols: [...ECONOMY_MARKETS],
+    preferredSymbols: [...RATES_MACRO],
   },
 
   // —— Logistics / chokepoints ——

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { pick } from "@/components/landing/landingCopy";
+import { ExitLinks } from "@/components/nav/ExitLinks";
 import { useLandingLanguage } from "@/lib/landingLanguage";
+import { GLOBE_ENTER_HREF, NAV_EXIT_GROUP_LABEL } from "@/lib/navExits";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
 export function InvestigateChrome({ children }: { children: React.ReactNode }) {
@@ -11,13 +13,24 @@ export function InvestigateChrome({ children }: { children: React.ReactNode }) {
     <div className="relative mx-auto flex min-h-screen max-w-xl flex-col px-4 pb-16 pt-10 sm:px-6">
       <header className="mb-10">
         <Link
-          href="/"
+          href={GLOBE_ENTER_HREF}
           className="inline-block text-2xl font-semibold tracking-tight text-white sm:text-3xl"
           style={{ fontFamily: "var(--font-merriweather), Georgia, serif" }}
         >
           {BRAND_NAME[lang]}
         </Link>
         <p className="mt-2 max-w-[36ch] text-sm text-slate-400">{BRAND_TAGLINE[lang]}</p>
+        {/* 기사 확인은 지구본으로만 나갈 수 있었다 — 한국 시사점·나가기로도 나가게 한다 */}
+        <nav
+          aria-label={NAV_EXIT_GROUP_LABEL.investigate[lang]}
+          className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400"
+        >
+          <ExitLinks
+            screen="investigate"
+            lang={lang}
+            linkClassName="underline underline-offset-4 hover:text-slate-200"
+          />
+        </nav>
       </header>
       <section className="flex flex-1 flex-col">
         <h1
@@ -45,14 +58,14 @@ export function InvestigateChrome({ children }: { children: React.ReactNode }) {
             "Paste a URL or the body. Place and time are pulled out, then split into what the map can check and what it cannot.",
           )}
         </p>
-        <div className="mt-8 rounded-lg border border-white/10 bg-black/45 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] backdrop-blur-sm sm:p-5">
+        <div className="mt-8 rounded-lg border border-white/10 bg-black/85 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:p-5">
           {children}
         </div>
         <ul className="mt-8 space-y-2 text-sm text-slate-500">
           <li>
             {pick(
               lang,
-              "· 자동 결과는 대부분 「확인 못 함」에서 시작합니다.",
+              "· 자동 결과는 대부분 「확인 못함」에서 시작합니다.",
               "· An automatic result usually starts as “not confirmed”.",
             )}
           </li>

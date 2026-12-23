@@ -15,6 +15,7 @@ import {
   FIRST_SCREEN_LIVE_ON,
   FIRST_SCREEN_BREAKING_ON,
   FIRST_SCREEN_MARITIME_ON,
+  withLowSpecFirstVisitOff,
 } from "@/lib/firstScreenLayers";
 
 /**
@@ -89,7 +90,7 @@ const CONFLICT_HERO_ON: Partial<LayerPrefs> = {
   ...FIRST_SCREEN_CONFLICT_ON,
 };
 
-/** 경제·물류 첫 화면 — 진영 · 항구 · 항로 · 초크 */
+/** 경제·물류 첫 화면 — 진영 · 항로 · 초크 */
 const ECONOMY_HERO_ON: Partial<LayerPrefs> = {
   ...FIRST_SCREEN_ECONOMY_ON,
 };
@@ -114,7 +115,7 @@ const LIVE_HERO_ON: Partial<LayerPrefs> = {
  *
  * 장면 칩 + 기지·에너지 히어로.
  * CRINK OSM·배관·DC·AIS는 기본 OFF(레이어 패널에서 켠다).
- * 지경학 첫 화면은 항구·항로·초크를 FIRST_SCREEN_ECONOMY_ON으로 켠다.
+ * 지경학 첫 화면은 항로·초크를 FIRST_SCREEN_ECONOMY_ON으로 켠다.
  */
 export function buildDomainOverviewPrefs(
   mode: ViewerMode,
@@ -149,6 +150,9 @@ export function buildDomainOverviewPrefs(
     next = applyUltraLiteToLayerPrefs(next);
     next = { ...next, ...hero };
     next = applyUltraLiteToLayerPrefs(next);
+    // 초경량(저사양·Compact 모바일) 첫 화면 — 히어로 안에 들어 있는 장식·보조 레이어도 내린다.
+    // 레이어 서랍에서 켜면 저장되어 그대로 유지된다. (클램프는 항상 마지막)
+    next = withLowSpecFirstVisitOff(next, { weak: true, compact: false });
   }
 
   const budget = options?.ultraLite

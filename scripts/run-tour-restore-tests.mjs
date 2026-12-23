@@ -36,40 +36,17 @@ globalThis.sessionStorage = {
 
 // Resolve @/ via dynamic import of compiled-free TS is hard; test via source text + duplicated gate logic.
 const FIRST_VISIT_TOUR_KEY = "straitdesk-first-visit-tour-v1";
-const TOUR_INVITE_KEY = "straitdesk-tour-invite-v1";
 
 function readTourDone() {
   return localStorage.getItem(FIRST_VISIT_TOUR_KEY) === "1";
 }
-function readInviteDismissed() {
-  return localStorage.getItem(TOUR_INVITE_KEY) === "1";
-}
-function shouldOffer() {
-  if (readTourDone()) return false;
-  if (readInviteDismissed()) return false;
-  return true;
-}
 
-function reset() {
-  store.clear();
-}
-
-reset();
-assert.equal(shouldOffer(), true, "fresh browser offers invite");
-
-localStorage.setItem(TOUR_INVITE_KEY, "1");
-assert.equal(shouldOffer(), false, "dismissed invite blocks");
-
-reset();
+store.clear();
+assert.equal(readTourDone(), false, "fresh browser has no finished tour");
 localStorage.setItem(FIRST_VISIT_TOUR_KEY, "1");
-assert.equal(shouldOffer(), false, "completed tour blocks");
-
-reset();
-localStorage.setItem(TOUR_INVITE_KEY, "1");
-localStorage.setItem(FIRST_VISIT_TOUR_KEY, "1");
+assert.equal(readTourDone(), true, "completed tour is remembered");
 localStorage.removeItem(FIRST_VISIT_TOUR_KEY);
-assert.equal(readTourDone(), false);
-assert.equal(shouldOffer(), false, "invite key alone still blocks auto");
+assert.equal(readTourDone(), false, "clearing allows manual replay");
 
 const tourSrc = fs.readFileSync(path.join(root, "src/lib/firstVisitTour.ts"), "utf8");
 for (const s of [
@@ -86,14 +63,8 @@ for (const s of ["#exploration-theater-dropdown", "#feature-guide-button"]) {
 assert.ok(tourSrc.includes("지정학") && tourSrc.includes("지경학") && tourSrc.includes("3D"));
 
 const budget = fs.readFileSync(path.join(root, "src/lib/onboardingBudget.ts"), "utf8");
-const chromeBlock = budget.slice(budget.indexOf("chromeCoach:"), budget.indexOf("tourInvite:"));
+const chromeBlock = budget.slice(budget.indexOf("chromeCoach:"), budget.indexOf("sentinelIntro:"));
 assert.ok(!chromeBlock.includes("eager: true"), "chromeCoach must not be eager");
-const inviteBlock = budget.slice(budget.indexOf("tourInvite:"), budget.indexOf("sentinelIntro:"));
-assert.ok(inviteBlock.includes("exempt: true"), "tourInvite must be exempt");
-
-const dash = fs.readFileSync(path.join(root, "src/components/GlobeDashboard.tsx"), "utf8");
-assert.ok(dash.includes('from "@/lib/tourInvite"'));
-assert.ok(dash.includes("setShowTourInvite(true)"));
 
 const hover = fs.readFileSync(path.join(root, "src/components/HoverNav.tsx"), "utf8");
 assert.ok(hover.includes('id="ask-layers-button"'));

@@ -97,10 +97,6 @@ export function layerIdFromPathKind(kind: TransportPath["kind"]): string | null 
 /** static point.kind → 설명 키 */
 export function layerIdFromStaticKind(kind: string): string | null {
   switch (kind) {
-    case "airport":
-      return "airports";
-    case "port":
-      return "ports";
     case "military-base":
       return "military-bases";
     case "nuclear-site":
@@ -186,8 +182,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Sample maritime routes between ports/chokepoints (animated dashes) — not a live AIS track of one ship.",
   },
   countries: {
-    ko: "국가 영토 윤곽입니다. 진영(NATO·CRINK 등)이나 지경학 색칠과는 다른 기본 지도 레이어입니다.",
-    en: "Country territory outline — separate from alliance or geoeconomic camp fills.",
+    ko: "국가 영토 윤곽입니다. 진영(NATO·CRINK 등) 색칠과는 다른 기본 지도 레이어입니다.",
+    en: "Country territory outline — separate from alliance bloc fills.",
   },
   "crink-osm-infra": {
     ko: "CRINK권 OpenStreetMap 인프라(송전·파이프·철도·도로 등)입니다. 공개 지도 기반 스냅샷입니다.",
@@ -238,20 +234,12 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Nuclear-related sites from public lists (IAEA, NTI, and similar).",
   },
   "critical-minerals": {
-    ko: "주요 광물·자원 관련 지점입니다. USGS(미국지질조사소) 등 공개 자료를 참고합니다.",
-    en: "Mineral / resource points informed by USGS and public datasets.",
+    ko: "주요 광물·자원 관련 지점입니다. 미 지질조사국(USGS) 등 공개 자료를 참고합니다.",
+    en: "Mineral / resource points informed by the US Geological Survey (USGS) and public datasets.",
   },
   "resource-deposits": {
     ko: "자원 매장 범위의 개략 윤곽입니다. 우리가 정리한 외곽선이며 정확한 매장량이 아닙니다.",
     en: "Approximate deposit outlines we curated — not reserve estimates.",
-  },
-  airports: {
-    ko: "주요 공항 위치입니다. 공개 지도 데이터 기반입니다.",
-    en: "Major airports from public map data.",
-  },
-  ports: {
-    ko: "주요 항구 위치입니다. 공개 지도 데이터 기반입니다.",
-    en: "Major ports from public map data.",
   },
   "internet-exchanges": {
     ko: "인터넷 교환점(IXP) 등 네트워크 거점입니다.",
@@ -282,23 +270,23 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Historical conflict events from UCDP (Uppsala Conflict Data Program) — not live breaking news.",
   },
   "firms-fires": {
-    ko: "NASA FIRMS 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
-    en: "NASA FIRMS satellite heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
+    ko: "미 항공우주국(NASA) 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
+    en: "NASA Satellite Thermal heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
   },
   ais: {
-    ko: "AIS로 위치를 보내는 선박입니다. 지정학 모드에서는 군함만, 지경학 모드에서는 민간·상선만 보입니다. 끈 배나 위장 송신은 빠지거나 틀릴 수 있습니다.",
-    en: "Vessels broadcasting AIS. Conflict mode shows military ships only; economy mode shows civilian/commercial. Dark or spoofed ships may be missing or wrong.",
+    ko: "AIS로 위치를 보내는 선박입니다. 군함·상선을 함께 보여 주며, 끈 배나 위장 송신은 빠지거나 틀릴 수 있습니다.",
+    en: "Vessels broadcasting AIS — military and merchant ships together. Dark or spoofed ships may be missing or wrong.",
   },
   "disguised-vessels": {
-    ko: "위장·다크플리트로 관심 있는 선박 시드입니다. 법적 확정이 아닙니다.",
-    en: "Watchlist matches for disguised / dark-fleet vessels — not a legal finding.",
+    ko: "위장·다크플리트로 관심 있는 선박 시드입니다. GFW 키가 켜져 있으면 Global Fishing Watch의 AIS 꺼짐 의심·해상 접촉 이벤트도 함께 보여 줍니다. 둘 다 알고리즘·목록 추정이며 법적 확정이 아닙니다.",
+    en: "Watchlist matches for disguised / dark-fleet vessels. With a Global Fishing Watch token, GFW AIS-disabling and at-sea encounter estimates are mixed in — algorithmic, not a legal finding.",
   },
   "air-traffic": {
-    ko: "민간 항공기 공개 항적(ADS-B)입니다. 수신 범위 밖은 안 보입니다. 항공기를 누르면 국가·기종 정보가 옆에 열립니다.",
+    ko: "민항기 공개 항적(ADS-B)입니다. 수신 범위 밖은 안 보입니다. 항공기를 누르면 국가·기종 정보가 옆에 열립니다.",
     en: "Public civilian ADS-B tracks — outside coverage may be missing. Click an aircraft for country and airframe info.",
   },
   "military-activity": {
-    ko: "군사 항공기 공개 항적입니다. 항공기를 누르면 국가와 군사자산 정보가 옆에 열립니다.",
+    ko: "군용기 공개 항적입니다. 항공기를 누르면 국가와 군사자산 정보가 옆에 열립니다.",
     en: "Military aircraft on public tracks. Click one for country and asset details.",
   },
   neptun: {
@@ -354,8 +342,8 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Territorial / diplomatic dispute and tension outlines.",
   },
   "gps-interference": {
-    ko: "항공기 GNSS(위성항법) 이상 비율로 추정한 GPS 간섭 구역입니다. 재머 위치가 아닙니다.",
-    en: "Estimated GPS interference from aircraft GNSS anomalies — not jammer locations.",
+    ko: "항공기 GNSS(위성항법) 이상 비율로 추정한 GPS 간섭 구역입니다. 재머 위치가 아닙니다. 지자기 폭풍(Kp 5 이상) 때는 자연 요인으로도 이상 보고가 늘 수 있습니다.",
+    en: "Estimated GPS interference from aircraft GNSS anomalies — not jammer locations. Geomagnetic storms (Kp 5 or higher) can also raise anomaly reports.",
   },
   "recon-satellites": {
     ko: "정찰 계열로 분류된 위성의 이론상 가시권입니다. 실제 촬영 활동이 아닙니다.",
@@ -390,12 +378,12 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "CRINK-aligned partner / spoke countries — same red family as hubs, painted lighter to mark the spoke tier.",
   },
   "allied-blocs": {
-    ko: "NATO·AUKUS·QUAD·CRINK 등 진영을 나라 면으로 칠한 배경입니다. Natural Earth 국경을 쓰며 정밀 영유권 주장이 아닙니다.",
-    en: "Alliance/camp country fills (NATO, AUKUS, QUAD, CRINK, etc.) on Natural Earth borders — not a legal boundary claim.",
+    ko: "진영 모드 ① 서방 / 반서방 — 대항 구도입니다. NATO·AUKUS·QUAD·미국 동맹과 CRINK 반서방이 정면으로 맞서고 억제하는 구도를 나라 면으로 칠합니다. Natural Earth 국경을 쓰며 정밀 영유권 주장이 아닙니다.",
+    en: "Faction mode ① West / Anti-West — adversarial blocs: NATO, AUKUS, QUAD and US treaty allies against CRINK. Painted on Natural Earth borders — not a legal boundary claim.",
   },
-  "geoecon-blocs": {
-    ko: "서방·반서방·비동맹·혼합 경제협력 진영을 나라 면으로 보여 줍니다. G7·EU·EAEU·ASEAN·RCEP 등 회원 기준입니다.",
-    en: "Geoeconomic camp fills (Western, anti-Western, non-aligned, mixed) by bloc membership such as G7, EU, EAEU, ASEAN, RCEP.",
+  "swing-blocs": {
+    ko: "진영 모드 ② 스윙 및 브릭스 — 대항 구도가 아니라 실리·줄타기 한 묶음입니다. 인도·사우디아라비아·UAE·튀르키예·브라질·인도네시아·남아공·이집트가 제재 우회·결제 통화·해협·원자재·양다리 방산으로 캐스팅보트를 쥡니다. 앰버/골드 국토 면은 어느 진영에도 속하지 않는다는 표시입니다.",
+    en: "Faction mode ② Swing · BRICS+ — not an adversarial bloc but one hedging basket: India, Saudi Arabia, the UAE, Türkiye, Brazil, Indonesia, South Africa and Egypt hold swing votes through sanctions workarounds, payment currencies, chokepoints, resources and two-way defence ties. Amber/gold fill means it belongs to neither adversarial camp.",
   },
   "island-chains": {
     ko: "중국 도련선과 미국 인도·태평양 방어선·대만 화약고를 선으로 그린 대치 구도입니다. 공식 경계가 아닙니다.",
@@ -410,8 +398,12 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     en: "Regional news dens — conflict mode shows war/tension (red neon); economy mode shows macro/market only (green neon).",
   },
   firms: {
-    ko: "NASA FIRMS 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
-    en: "NASA FIRMS satellite heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
+    ko: "미 항공우주국(NASA) 위성 열점입니다. 산불·공장·폭격 흔적이 섞일 수 있어, 전투로 단정하지 마십시오.",
+    en: "NASA Satellite Thermal heat detections — wildfire, industry, and strikes can mix; not confirmed combat.",
+  },
+  "cloud-cover": {
+    ko: "NOAA/NESDIS GMGSI 장파 적외(약 12µm) 전 지구 구름 합성입니다. 구름 꼭대기가 차가울수록 밝게 나오고, 맑은 하늘은 비워 둔니다. 1시간 간격이며 자료 지연은 2~3시간, 위성 고도 한계로 위도 ±72° 너머는 비어 있습니다.",
+    en: "NOAA/NESDIS GMGSI longwave infrared (~12 µm) global cloud composite. Colder cloud tops show brighter; clear sky is left transparent. Hourly composite, pinned to the whole hour 3 h back (data lag 2–3 h); latitudes beyond ±72° are outside the geostationary view.",
   },
   "ai-dc": {
     ko: "대형 AI·클라우드 데이터센터로 알려진 거점입니다. 공개 자료 기반입니다.",
@@ -445,10 +437,6 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     ko: "우크라이나가 러시아를 때렸다고 보도된 핫스팟입니다. 뉴스 스트림이 갱신되면 같이 최신화됩니다. 궤적은 미확인일 수 있습니다.",
     en: "Reported Ukraine→Russia strike hotspots. Updates with the news stream; trajectories may be unverified.",
   },
-  "hapi-conflict-casualties": {
-    ko: "ACLED/HAPI 전선 사망 레이어는 제품에서 제거되었습니다.",
-    en: "The ACLED/HAPI frontline fatalities layer has been removed from the product.",
-  },
   "reef-watch": {
     ko: "남중국해 암초·시설 관심 지점입니다. ReefWatch 공개 피처 기반입니다.",
     en: "South China Sea reef / feature watch points from ReefWatch.",
@@ -468,6 +456,7 @@ export function explainLayer(layerId: string | null | undefined, lang: LabelLang
     "gdelt-diplomatic": "gdelt-war",
     "gdelt-protest": "gdelt-war",
     "allied-logistics-corridors": "strategic-corridors",
+    clouds: "cloud-cover",
   };
   const resolved = aliases[layerId] ?? layerId;
   const bi = LAYER_EXPLAIN[resolved] ?? LAYER_EXPLAIN[layerId];
@@ -480,7 +469,7 @@ export function withLayerExplain(
   layerId: string | null,
   lang: LabelLanguage,
 ): HoverCard {
-  if (!layerId || card.kind === "ocean") return card;
+  if (!layerId || card.kind === "ocean" || card.kind === "military-zone") return card;
   const explain = explainLayer(layerId, lang);
   const note = getSourceNote(layerId);
   let next = card;
@@ -490,7 +479,7 @@ export function withLayerExplain(
       next = { ...next, body: explain };
     } else if (
       (layerId === "allied-blocs" ||
-        layerId === "geoecon-blocs" ||
+        layerId === "swing-blocs" ||
         layerId === "axis-hub" ||
         layerId === "axis-satellite") &&
       !bodyTrim.includes(explain.slice(0, 12))

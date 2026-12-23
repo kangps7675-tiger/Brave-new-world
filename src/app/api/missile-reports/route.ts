@@ -1,6 +1,7 @@
 import { MISSILE_EVENTS } from "@/data/missileReports";
 import { isDprkMissileArticle, mentionedAgencies, safeArticleUrl, type MissileArticleCandidate, type MissileAgency } from "@/lib/missileTrack";
 import { parseRssXml } from "@/lib/news/rssParser";
+import { CDN_CACHE, cdnOnlyCacheHeaders } from "@/lib/httpCacheHeaders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,5 +47,13 @@ export async function GET() {
     .sort((a, b) => Date.parse(b.pubDate) - Date.parse(a.pubDate)).slice(0, 30);
   return Response.json({
     events: MISSILE_EVENTS, candidates, fetchedAt: new Date().toISOString(), failedFeeds,
-  }, { headers: { "Cache-Control": failedFeeds ? "no-store" : "public, max-age=60, stale-while-revalidate=300" } });
+  }, {
+    headers: failedFeeds
+      ? { "Cache-Control": "no-store" }
+      : {
+          "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+          // 엣지에 없으면 요청마다 Google News RSS 세 곳을 다시 친다
+          ...cdnOnlyCacheHeaders(CDN_CACHE.missileReports),
+        },
+  });
 }

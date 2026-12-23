@@ -12,7 +12,8 @@ import {
 } from "@/lib/caseFile/procedureChecklists";
 import { evidenceSourceKind } from "@/lib/caseFile/sourceKind";
 import { getCaseFile } from "@/lib/caseFile/store";
-import { effectiveClaimVerdict, explainCaseVerdict } from "@/lib/caseFile/verdict";
+import { buildVerdictHistory, formatElapsed, stepTitle } from "@/lib/caseFile/verdictHistory";
+import { effectiveClaimVerdict, explainCaseVerdict, VERDICT_LABEL as VERDICT_KO } from "@/lib/caseFile/verdict";
 import type { ClaimKind, Verdict } from "@/lib/caseFile/types";
 import { absoluteUrl } from "@/lib/siteUrl";
 
@@ -26,13 +27,6 @@ const CLAIM_KO: Record<ClaimKind, string> = {
   damage: "피해",
   means: "수단",
   actor: "주체",
-};
-
-const VERDICT_KO: Record<Verdict, string> = {
-  confirmed: "확인됨",
-  partial: "일부 확인",
-  unconfirmed: "확인 못 함",
-  refuted: "반박됨",
 };
 
 const ROLE_KO: Record<string, string> = {
@@ -118,6 +112,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
 
   const { caseFile, revisions } = found;
   const explanation = explainCaseVerdict(caseFile);
+  const history = buildVerdictHistory(revisions);
   const evidenceCount = caseFile.claims.reduce(
     (n, c) => n + c.evidence.length,
     0,
@@ -171,7 +166,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
           <p className="mt-4 rounded-md border border-amber-400/25 bg-amber-950/30 px-3 py-2 text-sm leading-relaxed text-amber-100/90">
             자동으로 뽑은 초안입니다. 열점·공습·위성 같은{" "}
             <strong className="font-medium">지도 근거는 아직 없습니다</strong>.
-            그래서 전체가 「확인 못 함」인 경우가 많습니다.
+            그래서 전체가 「확인 못함」인 경우가 많습니다.
           </p>
         ) : null}
 
@@ -379,6 +374,49 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
           })}
         </section>
 
+        {history.steps.length > 0 ? (
+          <section className="mt-8" data-case-verdict-history>
+            <h2 className="text-sm font-semibold text-slate-100">판정이 바뀐 기록</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              수정할 때마다 그때의 판정이 남습니다. 지우거나 고쳐 쓰지 않고 뒤에 이어 붙입니다.
+              {history.msToFirstConfirmed !== null
+                ? ` 처음 기록에서 「확인」까지 ${formatElapsed(history.msToFirstConfirmed)} 걸렸습니다.`
+                : " 아직 「확인」에 이르지 못했습니다."}
+              {history.downgrades > 0 ? ` 「확인」에서 내려간 적이 ${history.downgrades}번 있습니다.` : ""}
+            </p>
+            <ol className="mt-3 space-y-3">
+              {history.steps.map((step) => (
+                <li key={step.rev} className="rounded-lg border border-white/8 bg-black/20 p-3">
+                  <p className="text-sm font-medium text-slate-100">{stepTitle(step)}</p>
+                  <p className="mt-0.5 font-mono text-xs text-slate-500">
+                    rev {step.rev} · {step.at}
+                  </p>
+                  {step.reason ? <p className="mt-1 text-xs text-slate-400">{step.reason}</p> : null}
+                  {step.addedEvidence.length > 0 ? (
+                    <ul className="mt-2 space-y-1 text-xs text-slate-400">
+                      {step.addedEvidence.map((e, i) => (
+                        <li key={`${step.rev}-${i}`}>
+                          {ROLE_KO[e.role] ?? e.role} ·{" "}
+                          {e.sourceKey} · 강도 {STRENGTH_KO[e.strength] ?? e.strength}
+                          {e.shows ? ` · ${e.shows}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {step.removedEvidenceCount > 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">빠진 근거 {step.removedEvidenceCount}건</p>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+            {history.unreadable > 0 ? (
+              <p className="mt-2 text-xs text-slate-500">
+                읽지 못한 수정 기록 {history.unreadable}건은 건너뛰었습니다.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
         {caseFile.article.text ? (
           <section className="mt-8">
             <h2 className="text-sm font-semibold text-slate-100">넣은 기사·본문</h2>
@@ -411,7 +449,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
         <footer className="mt-10 border-t border-white/10 pt-6 text-sm text-slate-500">
           <p>
             {brandName("ko")}의 자동 결과는 기사 텍스트에서 뽑은 초안입니다.
-            확인됨으로 바뀌려면 관측 모드에서 지도 근거가 붙어야 합니다.
+            확인으로 바뀌려면 관측 모드에서 지도 근거가 붙어야 합니다.
           </p>
           <p className="mt-3">
             <Link

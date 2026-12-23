@@ -90,7 +90,7 @@ export const PREF_TO_LAYER_ID: Partial<Record<LayerPrefKey, string>> = {
    * 유료화 시 각 소비 지점에서 별도로 막아야 한다:
    *
    *   gta-interventions · world-stats · mediazona-casualties ·
-   *   living-conflict-taiwan · hapi-conflict-casualties · reference-monitor ·
+   *   living-conflict-taiwan · reference-monitor ·
    *   crink-hub-monitor · basemap-esri-world-imagery ·
    *   news-geopolitics-rss · news-economy-rss · news-video-youtube ·
    *   mof-port-flows · korea-macro-ecos · korea-macro-kosis · kcs-trade ·

@@ -1,5 +1,368 @@
 [
   {
+    "issuerId": "tw", "url": "https://www.mnd.gov.tw/RSS", "label": "대만 국방부 보도·중국 군 활동(중문)", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "kr", "url": "https://www.mnd.go.kr/bbs/mnd/13000005/rssList.do?row=50", "label": "대한민국 국방부 보도자료", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "de", "url": "https://www.bmvg.de/service/rss/de/17680/feed", "label": "독일 연방 국방부(BMVg) 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "de", "url": "https://www.bundeswehr.de/service/rss/de/517054/feed", "label": "독일 연방군(Bundeswehr) 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "no", "url": "https://www.regjeringen.no/en/rss/Rss/2581966/?documentType=aktuelt&owner=380", "label": "노르웨이 정부(국방부 소식, 영문)", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "no", "url": "https://www.regjeringen.no/no/rss/Rss/2581966/?documentType=aktuelt&owner=380", "label": "노르웨이 정부(국방부 소식, 노르웨이어)", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "ee", "url": "https://www.kaitseministeerium.ee/en/rss-feeds/rss.xml", "label": "에스토니아 국방부 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "ee", "url": "https://mil.ee/en/rss/", "label": "에스토니아 방위군 소식", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "es", "url": "https://www.defensa.gob.es/comun/rssChannel/rssNotasPrensa.xml", "label": "스페인 국방부 보도자료", "filter": "defense-ops"
+  },
+  {
+    "issuerId": "jp", "url": "https://www.kantei.go.jp/index-jnews.rdf", "label": "일본 총리관저·내각관방 발표", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "kr", "url": "https://unikorea.go.kr/web/unikorea/rss/bbs_0000000000000004", "label": "대한민국 통일부 보도자료", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "kr", "url": "https://unikorea.go.kr/web/unikorea/rss/bbs_0000000000000164", "label": "대한민국 통일부 소식", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "tw", "url": "https://en.mofa.gov.tw/OpenData.aspx?SN=3273AA376FB01416", "label": "대만 외교부 Press Releases", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "tw", "url": "https://en.mofa.gov.tw/OpenData.aspx?SN=E57623EED610E7DF", "label": "대만 외교부 Statements and Responses", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "tw", "url": "https://en.mofa.gov.tw/OpenData.aspx?SN=07564A7F01D47BAD", "label": "대만 외교부 News and Events", "filter": "spokesperson"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.pacom.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=639&max=20",
+    "label": "미 인도태평양사령부(INDOPACOM) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.c7f.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=757&isdashboardselected=0&max=20",
+    "label": "미 제7함대(C7F) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/327",
+    "label": "미 남부사령부(SOUTHCOM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Southern Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1433",
+    "label": "미 전략사령부(STRATCOM) 작전·억제 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Strategic Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1251",
+    "label": "주한미군(USFK) 작전·훈련·성명 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Forces Korea"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/7629",
+    "label": "주일미군(USFJ) 작전·훈련 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Forces Japan"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1470",
+    "label": "미 특수작전사령부(USSOCOM) 작전 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Special Operations Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/405",
+    "label": "미 제7함대(C7F) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. 7th Fleet"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/164",
+    "label": "미 중부해군·제5함대(C5F) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Naval Forces Central Command / U.S. 5th Fleet"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/374",
+    "label": "미 유럽·아프리카해군·제6함대(C6F) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Naval Forces Europe-Africa / U.S. Sixth Fleet"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/181",
+    "label": "미 제3해병원정군(III MEF, 오키나와) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "III Marine Expeditionary Force"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/2171",
+    "label": "괌 합동지역사령부(JRM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Joint Region Marianas"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/2833",
+    "label": "미 해군 괌기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Naval Base Guam"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1504",
+    "label": "미 육군 제5군단(V Corps, 폴란드 전진) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Army V Corps"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/238",
+    "label": "아프리카의 뿔 합동전력사령부(CJTF-HOA, 지부티) 작전·훈련 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Combined Joint Task Force – Horn of Africa"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/557",
+    "label": "미 태평양공군(PACAF) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Pacific Air Forces"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/137",
+    "label": "미 유럽·아프리카공군(USAFE-AFAFRICA) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Air Forces in Europe – Air Forces Africa"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/407",
+    "label": "미 중부공군(AFCENT) 작전·타격 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Air Forces Central"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1346",
+    "label": "미 알래스카 NORAD지역·알래스카사령부·제11공군 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Alaskan NORAD Region / Alaskan Command / 11th Air Force"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/6087",
+    "label": "미 북부사령부(NORTHCOM) 작전·경계 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Northern Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/6299",
+    "label": "미 우주사령부(SPACECOM) 작전·경계 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Space Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1777",
+    "label": "미 수송사령부(TRANSCOM) 전개·수송 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Transportation Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1064",
+    "label": "미 유럽사령부(EUCOM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. European Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1015",
+    "label": "미 아프리카사령부(AFRICOM) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Africa Command"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1699",
+    "label": "미 해군 디에고가르시아 지원기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "U.S. Navy Support Facility Diego Garcia"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/965",
+    "label": "관타나모만 해군기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Naval Station Guantanamo Bay"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/996",
+    "label": "시고넬라 해군항공기지 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Naval Air Station Sigonella"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/4808",
+    "label": "로타 해군기지(AFN Rota) 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "AFN Rota"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1184",
+    "label": "미 해군 일본지역사령부(CNFJ) 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Commander, Naval Forces Japan"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/1450",
+    "label": "미 제8군(주한) 작전·훈련 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "8th Army"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.dvidshub.net/rss/unit/5649",
+    "label": "미 제7공군(주한) 작전·전개 소식 (DVIDS)",
+    "filter": "military-ops",
+    "agency": "Seventh Air Force"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eucom.mil/syndication-feed/rss/press-releases",
+    "label": "미 유럽사령부(EUCOM) 보도자료",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eucom.mil/syndication-feed/rss/articles",
+    "label": "미 유럽사령부(EUCOM) 기사·작전 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.africom.mil/syndication-feed/rss/press-releases",
+    "label": "미 아프리카사령부(AFRICOM) 보도자료",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.africom.mil/syndication-feed/rss/articles",
+    "label": "미 아프리카사령부(AFRICOM) 기사·작전 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.cybercom.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=848&isdashboardselected=0&max=20",
+    "label": "미 사이버사령부(CYBERCOM) 사이버 작전·소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.spaceforce.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=1060&max=20",
+    "label": "미 우주군(Space Force) 우주 작전·소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=25",
+    "label": "미 국방부 일일 방산 계약(Contracts)",
+    "filter": "dod-contracts"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=945&max=20",
+    "label": "미 국방부(DoD) 작전·전개 뉴스",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=13&Site=945&max=20",
+    "label": "미 국방부(펜타곤) 대변인 브리핑·회담 전문",
+    "filter": "public-briefings"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.state.gov/rss-feed/department-press-briefings/feed/",
+    "label": "미 국무부(State) 대변인 브리핑·연설",
+    "filter": "public-briefings"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.whitehouse.gov/briefings-statements/feed/",
+    "label": "백악관 브리핑·성명",
+    "filter": "public-briefings"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=1067&max=20",
+    "label": "미 해군(Navy) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=2&Site=1067&max=20",
+    "label": "미 해군(Navy) 보도자료",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.navy.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=537&Site=1067&max=20",
+    "label": "미 해군(Navy) 성명",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.af.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=1&max=20",
+    "label": "미 공군(Air Force) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.marines.mil/DesktopModules/ArticleCS/RSS.ashx?max=10&ContentType=1&Site=481",
+    "label": "미 해병대(Marines) 작전·전개 소식",
+    "filter": "military-ops"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://public.govdelivery.com/topics/USDHSCG_164/feed.rss",
+    "label": "미 해안경비대(USCG) 제7구역 동남부 소식",
+    "filter": "military-ops",
+    "agency": "U.S. Coast Guard"
+  },
+  {
     "issuerId": "us",
     "url": "https://www.state.gov/rss-feed/press-releases/feed/",
     "label": "미국 국무부 보도자료·성명"
@@ -115,6 +478,11 @@
     "issuerId": "un",
     "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
     "label": "유엔 뉴스"
+  },
+  {
+    "issuerId": "un",
+    "url": "https://press.un.org/en/rss.xml",
+    "label": "유엔 프레스 — 안보리 회의·보도자료(영문, UN Meetings Coverage)"
   },
   {
     "issuerId": "iaea",
@@ -240,5 +608,271 @@
     "issuerId": "md",
     "url": "https://mfa.gov.md/en/press/feed.xml",
     "label": "몰도바 외교부 보도자료(영문)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.federalreserve.gov/feeds/press_monetary.xml",
+    "label": "미국 연준 · 통화정책 발표(FOMC 성명·의사록·경제전망)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.federalreserve.gov/feeds/speeches.xml",
+    "label": "미국 연준 · 이사 연설"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eia.gov/rss/press_rss.xml",
+    "label": "미국 에너지정보청(EIA) · 보도자료(단기 에너지 전망)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.eia.gov/rss/todayinenergy.xml",
+    "label": "미국 에너지정보청(EIA) · Today in Energy(세계·가격·전망만)"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://www.ecb.europa.eu/rss/press.html",
+    "label": "유럽중앙은행(ECB) · 보도자료·연설(통화정책·경제만)"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.boj.or.jp/en/rss/whatsnew.xml",
+    "label": "일본은행(BOJ) · 신착(통화정책·단칸만)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.centcom.mil/DesktopModules/ArticleCS/RSS.ashx?ContentType=1&Site=808&max=20",
+    "label": "미 중부사령부(CENTCOM) 보도자료(대이란·호르무즈 작전)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://ofac.treasury.gov/rss.xml",
+    "label": "미 재무부 해외자산통제국(OFAC) 제재·지정 공시"
+  },
+  {
+    "issuerId": "ir",
+    "url": "https://www.iranintl.com/en/feed",
+    "label": "이란 인터내셔널(영문)"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.cbo.gov/publications/all/rss.xml",
+    "label": "미 의회예산처(CBO) 발간물(보고서·비용추정)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "us",
+    "url": "https://www.gao.gov/rss/reports.xml",
+    "label": "미 회계감사원(GAO) 보고서",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "gb",
+    "url": "https://bills.parliament.uk/rss/allbills.rss",
+    "label": "영국 의회 법안(전체)",
+    "filter": "security"
+  },
+  {
+    "issuerId": "gb",
+    "url": "https://commonslibrary.parliament.uk/research-briefings/feed/",
+    "label": "영국 하원 도서관 조사 브리핑",
+    "filter": "security",
+    "kind": "briefing"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/pressemitteilungen.rss",
+    "label": "독일 연방의회 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/aktuellethemen.rss",
+    "label": "독일 연방의회 본회의·의안 주제",
+    "filter": "security"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/wissenschaftlichedienste.rss",
+    "label": "독일 연방의회 과학서비스(WD) 분석·감정",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "de",
+    "url": "https://www.bundestag.de/static/appdata/includes/rss/hib.rss",
+    "label": "독일 연방의회 heute im Bundestag(회의·안건)",
+    "filter": "security"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.assembly.go.kr/portal/rss/rss/meopenRss.do?brd_sctn=B2",
+    "label": "대한민국 국회 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.assembly.go.kr/portal/rss/rss/meopenRss.do?brd_sctn=A4",
+    "label": "대한민국 국회 회기 경과보고서",
+    "kind": "report"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.assembly.go.kr/portal/rss/rss/meopenRss.do?brd_sctn=B7",
+    "label": "대한민국 국회 의회외교 활동보고서",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "kr",
+    "url": "https://www.nabo.go.kr/rss/publications.do",
+    "label": "국회예산정책처(NABO) 발간물",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.mod.go.jp/j/rss/update.xml",
+    "label": "일본 방위성 업데이트(방위정책·발표)",
+    "filter": "defense-ops"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.mod.go.jp/j/rss/news.xml",
+    "label": "일본 방위성 보도·발표",
+    "filter": "defense-ops"
+  },
+  {
+    "issuerId": "jp",
+    "url": "https://www.ndl.go.jp/jp/diet/publication/rss/rss.xml",
+    "label": "일본 국립국회도서관 조사및입법고사국 간행물(레퍼런스·ISSUE BRIEF·외국의 입법)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://www.consilium.europa.eu/en/rss/pressreleases.ashx",
+    "label": "EU 이사회 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://commission.europa.eu/node/2/rss_en",
+    "label": "유럽집행위원회 뉴스·보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "eu",
+    "url": "https://eur-lex.europa.eu/EN/display-feed.rss?rssId=161",
+    "label": "EUR-Lex · 유럽집행위원회 제안·관련 문서",
+    "filter": "security"
+  },
+  {
+    "issuerId": "wto",
+    "url": "https://www.wto.org/library/rss/latest_news_e.xml",
+    "label": "세계무역기구(WTO) 최신 뉴스",
+    "filter": "security"
+  },
+  {
+    "issuerId": "bis",
+    "url": "https://www.bis.org/doclist/all_pressrels.rss",
+    "label": "국제결제은행(BIS) 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "bis",
+    "url": "https://www.bis.org/doclist/wppubls.rss",
+    "label": "국제결제은행(BIS) 워킹페이퍼",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "oecd",
+    "url": "https://api.oecd.org/webcms/search/rss?facets=oecd-content-types%3Anews%2Fpress-releases&facets=oecd-languages%3Aen&interfaceLanguage=en&path=%2Fcontent%2Foecd%2Fen%2Fabout%2Fnews&siteName=oecd",
+    "label": "경제협력개발기구(OECD) 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "oecd",
+    "url": "https://api.oecd.org/webcms/search/rss?facets=oecd-languages%3Aen&hiddenFacets=oecd-search-config-pillars%3Apublications&interfaceLanguage=en&siteName=oecd",
+    "label": "경제협력개발기구(OECD) 발간물(보고서·워킹페이퍼)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "opcw",
+    "url": "https://www.opcw.org/rss.xml",
+    "label": "화학무기금지기구(OPCW) 뉴스·성명",
+    "filter": "security"
+  },
+  {
+    "issuerId": "iaea",
+    "url": "https://www.iaea.org/feeds/news",
+    "label": "국제원자력기구(IAEA) 뉴스",
+    "filter": "security"
+  },
+  {
+    "issuerId": "iaea",
+    "url": "https://www.iaea.org/feeds/publications",
+    "label": "국제원자력기구(IAEA) 발간물",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "es",
+    "url": "https://www.exteriores.gob.es/_layouts/15/MAEUEC.SP.PC.Components/RSSComunication.aspx",
+    "label": "스페인 외교부 보도·성명",
+    "filter": "security"
+  },
+  {
+    "issuerId": "es",
+    "url": "https://www.lamoncloa.gob.es/Paginas/rss.aspx",
+    "label": "스페인 정부(라 몽클로아) 주요 소식",
+    "filter": "security"
+  },
+  {
+    "issuerId": "it",
+    "url": "https://www.governo.it/feed/rss",
+    "label": "이탈리아 총리실 뉴스",
+    "filter": "security"
+  },
+  {
+    "issuerId": "fr",
+    "url": "https://www2.assemblee-nationale.fr/feeds/detail/ID_59047/(type)/instance",
+    "label": "프랑스 국민의회 외교위원회 문서",
+    "filter": "security"
+  },
+  {
+    "issuerId": "fr",
+    "url": "https://www2.assemblee-nationale.fr/feeds/detail/ID_59046/(type)/instance",
+    "label": "프랑스 국민의회 국방위원회 문서",
+    "filter": "security"
+  },
+  {
+    "issuerId": "se",
+    "url": "https://www.regeringen.se/Filter/RssFeed?filterType=Taxonomy&filterByType=FilterablePageBase&preFilteredCategories=1334&rootPageReference=0",
+    "label": "스웨덴 정부 보도자료",
+    "filter": "security"
+  },
+  {
+    "issuerId": "se",
+    "url": "https://www.regeringen.se/Filter/RssFeed?filterType=Taxonomy&filterByType=FilterablePageBase&preFilteredCategories=1331&rootPageReference=0",
+    "label": "스웨덴 정부 공적 조사(SOU)",
+    "filter": "security",
+    "kind": "report"
+  },
+  {
+    "issuerId": "no",
+    "url": "https://www.regjeringen.no/en/rss/Rss/2581966/?documentType=aktuelt&owner=833",
+    "label": "노르웨이 외교부 뉴스·성명(영문)",
+    "filter": "security"
+  },
+  {
+    "issuerId": "ch",
+    "url": "https://www.newsd.admin.ch/newsd/feeds/rss?lang=en&org-nr=1",
+    "label": "스위스 연방정부 뉴스(News Service Bund)",
+    "filter": "security"
   }
 ]

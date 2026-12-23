@@ -76,13 +76,13 @@ const BLOC_STROKE: Record<AlliedBloc, string> = {
 };
 
 const BLOC_FILL_OPACITY: Record<AlliedBloc, number> = {
-  nato: 0.16,
-  aukus: 0.26,
-  quad: 0.24,
-  crink: 0.2,
-  "crink-aligned": 0.18,
-  "us-bilateral-treaty": 0.18,
-  "us-security-partner": 0.16,
+  nato: 0.18,
+  aukus: 0.22,
+  quad: 0.2,
+  crink: 0.22,
+  "crink-aligned": 0.19,
+  "us-bilateral-treaty": 0.19,
+  "us-security-partner": 0.17,
 };
 
 function isAlliedBloc(value: unknown): value is AlliedBloc {

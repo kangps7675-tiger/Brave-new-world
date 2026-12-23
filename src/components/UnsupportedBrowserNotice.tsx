@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import type { WebglSupport } from "@/lib/webglSupport";
 import { zc } from "@/lib/uiStack";
+import { formatCaseTime } from "@/lib/landingLiveCase";
+import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
+import { fetchSettledNewsStream } from "@/lib/news/newsPendingRetry";
 
 /**
  * WebGL2 미지원 안내 (P0-1).
@@ -21,7 +24,46 @@ type Props = {
   support: WebglSupport;
 };
 
-type Brief = { title: string; source: string; at: string };
+type Brief = { title: string; source: string; at: string | null; verdict: FlashVerdict | null };
+
+type RawBrief = {
+  title?: string;
+  titleKo?: string;
+  source?: string;
+  pubDate?: string;
+  verdict?: { verdict?: string } | null;
+};
+
+const VERDICTS: FlashVerdict[] = ["confirmed", "likely", "nodata"];
+
+/**
+ * 속보 행을 글 브리핑 줄로 바꾼다. 같은 제목(재송고·다른 판)은 한 줄만 두고,
+ * 시각은 원문 RSS 문자열(시간대가 제각각) 대신 한국 시간 한 가지로 적는다. 최근 것이 먼저.
+ */
+export function toBriefRows(rows: RawBrief[], lang: "ko" | "en", limit = 6): Brief[] {
+  const seen = new Set<string>();
+  const out: (Brief & { ms: number })[] = [];
+  for (const it of rows) {
+    const title = ((lang === "ko" && it.titleKo) || it.title || "").trim();
+    if (!title) continue;
+    const key = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const ms = it.pubDate ? Date.parse(it.pubDate) : NaN;
+    const v = it.verdict?.verdict;
+    out.push({
+      title,
+      source: (it.source ?? "").trim(),
+      at: Number.isFinite(ms) ? formatCaseTime(ms, lang) : null,
+      verdict: VERDICTS.includes(v as FlashVerdict) ? (v as FlashVerdict) : null,
+      ms: Number.isFinite(ms) ? ms : -Infinity,
+    });
+  }
+  return out
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, limit)
+    .map((b) => ({ title: b.title, source: b.source, at: b.at, verdict: b.verdict }));
+}
 
 function detectLang(): "ko" | "en" {
   if (typeof navigator === "undefined") return "ko";
@@ -85,25 +127,16 @@ export function UnsupportedBrowserNotice({ support }: Props) {
     void (async () => {
       try {
         const briefLang = detectLang();
-        const res = await fetch(`/api/news-stream?lang=${briefLang}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(String(res.status));
         // NewsStreamPayload — hero + verified. 구조 변경에 대비해 전부 optional 취급.
-        const json = (await res.json()) as {
-          hero?: { title?: string; source?: string; pubDate?: string } | null;
-          verified?: Array<{ title?: string; source?: string; pubDate?: string }>;
-        };
+        // 「모으는 중」이면 사본이 찰 때까지 다시 묻는다
+        const json = await fetchSettledNewsStream<{
+          pending?: boolean;
+          hero?: RawBrief | null;
+          verified?: RawBrief[];
+        }>(`/api/news-stream?lang=${briefLang}`);
         if (cancelled) return;
         const rows = [...(json.hero ? [json.hero] : []), ...(json.verified ?? [])];
-        setBriefs(
-          rows
-            .slice(0, 6)
-            .map((it) => ({
-              title: it.title ?? "",
-              source: it.source ?? "",
-              at: it.pubDate ?? "",
-            }))
-            .filter((b) => b.title),
-        );
+        setBriefs(toBriefRows(rows, briefLang));
       } catch {
         if (!cancelled) setBriefFailed(true);
       }
@@ -134,7 +167,7 @@ export function UnsupportedBrowserNotice({ support }: Props) {
       />
 
       <div className="relative mx-auto flex min-h-full w-[min(92vw,44rem)] flex-col justify-center gap-6 py-12">
-        <div className="rounded-2xl border border-amber-400/35 bg-[#0b1020]/90 p-6 shadow-[0_24px_64px_rgba(0,0,0,.6)] backdrop-blur-md">
+        <div className="rounded-2xl border border-amber-400/35 bg-[#0b1020]/90 p-6 shadow-[0_24px_64px_rgba(0,0,0,.6)]">
           <span className="inline-block rounded-full border border-amber-400/45 bg-amber-500/15 px-3 py-1 text-meta font-semibold tracking-widest text-amber-200">
             {c.badge}
           </span>
@@ -164,7 +197,7 @@ export function UnsupportedBrowserNotice({ support }: Props) {
         </div>
 
         {/* 지도 대신 텍스트로라도 */}
-        <div className="rounded-2xl border border-slate-500/25 bg-[#080d1a]/85 p-6 backdrop-blur-md">
+        <div className="rounded-2xl border border-slate-500/25 bg-[#080d1a]/85 p-6">
           <h2 className="text-sm font-semibold tracking-wide text-slate-200">
             {c.briefTitle}
           </h2>
@@ -180,7 +213,9 @@ export function UnsupportedBrowserNotice({ support }: Props) {
                 <li key={`${b.title}-${i}`} className="border-l-2 border-sky-500/40 pl-3">
                   <p className="text-sm leading-snug text-slate-100">{b.title}</p>
                   <p className="mt-1 text-meta text-slate-500">
-                    {[b.source, b.at].filter(Boolean).join(" · ")}
+                    {[b.verdict ? flashVerdictLabel(b.verdict, lang) : null, b.source, b.at]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </li>
               ))}

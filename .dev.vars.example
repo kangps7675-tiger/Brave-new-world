@@ -26,6 +26,15 @@ NASA_FIRMS_API_KEY=your_nasa_firms_map_key_here
 # ADS-B mil + civ hubs → D1
 # ADSB_WARM_URL=http://127.0.0.1:3000/api/adsb/warm
 
+# OpenSky OAuth2 — 워커가 전 세계 민항 스냅숏(/states/all)을 직접 받을 때.
+# 없으면 전 세계 층이 비고 RapidAPI 보강 지역(호르무즈·홍해)만 남는다.
+# OPENSKY_CLIENT_ID=
+# OPENSKY_CLIENT_SECRET=
+
+# adsb.lol API 키(선택). 없으면 IP당 하루 500회 — 해역 허브를 하루 몇 곳만 돌 수 있다.
+# ADSB_LOL_API_KEY=
+# ADSB_LOL_DAILY_REQUESTS=500
+
 # 해저터널 시드 → D1
 # TUNNELS_WARM_URL=http://127.0.0.1:3000/api/submarine-tunnels/warm
 
@@ -44,7 +53,10 @@ NASA_FIRMS_API_KEY=your_nasa_firms_map_key_here
 # NewFeeds Iran (attacks + iran.json) — 프로덕션 ingest, stub 아님
 # NEWFEEDS_SYNC_URL=http://127.0.0.1:3000/api/newfeeds/sync
 
-# 이메일 다이제스트 (Resend). 키와 보내는 주소가 없으면 구독을 받지 않는다.
+# 매일 아침 브리핑 메일 (Resend). 키와 보내는 주소가 없으면 구독을 받지 않는다.
 # RESEND_API_KEY=re_xxxxxxxx
-# EMAIL_FROM=conflict-view <digest@example.com>
+# EMAIL_FROM=CrossCheckGlobe <digest@example.com>
+# 확인·해지 링크의 공개 주소. 브리핑 재료(뉴스·공식 문서)도 이 주소의 /api/news-stream·/api/official-docs 에서 받는다.
 # EMAIL_PUBLIC_BASE=http://127.0.0.1:3000
+# 다른 주소에서 재료를 받으려면: EMAIL_BRIEF_FEED_BASE=https://www.crosscheckglobe.com
+# 브리핑 없이 해상 요약만 보내려면: EMAIL_BRIEF_ENABLED=false

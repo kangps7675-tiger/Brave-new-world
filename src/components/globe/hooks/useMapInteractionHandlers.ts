@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { swingBlocCountryByIso } from "@/data/swingBlocs";
+import { useStableCallback } from "@/lib/useStableCallback";
 import { buildExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
 import { type AirRaidFocusTarget } from "@/components/TzevaAdomPanel";
 import { createDashboardHtmlOverlayElement } from "@/components/globe/markers/createDashboardHtmlOverlayElement";
@@ -34,6 +36,7 @@ import {
 import { selectedAxisLinkFromPath, type SelectedAxisLink } from "@/lib/axisLinkSelection";
 import { selectedCorridorFromPath, type SelectedCorridor } from "@/lib/corridorSelection";
 import { resolveDisputeCenter } from "@/lib/disputeCenter";
+import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import { recordInterestFromSelection } from "@/lib/interest/recordInterest";
 import {
   CARRIER_CLICK_CUES,
@@ -45,8 +48,18 @@ import {
   MIL_BASE_CUES,
 } from "@/lib/infraClickSounds";
 import type { LayerPrefs } from "@/lib/layerPrefs";
+import { isUiDismissQuiet } from "@/lib/mapClickSuppression";
 import { findMilitaryExercise } from "@/lib/militaryExerciseHatch";
-import { findNavareaFeature, type NavareaFeaturePoint } from "@/lib/navareaHatch";
+import {
+  findNavareaFeature,
+  isMilitaryZonePath,
+  type NavareaFeaturePoint,
+} from "@/lib/navareaHatch";
+import {
+  buildMilitaryWarningZones,
+  findMilitaryZone,
+  type MilitaryWarningZone,
+} from "@/lib/militaryZonePolygons";
 import { localizeNewfeedsLocation, localizeNewfeedsTitle } from "@/lib/newfeedsI18n";
 import { trackEvent } from "@/lib/trackClient";
 import { findUkmtoIncident, type UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -64,14 +77,12 @@ export type UseMapInteractionHandlersOptions = Pick<
   | "displayMilitaryExercises"
   | "combinedShipMovesMap"
   | "activeFrictionEpisode"
-  | "activeTerritorialEpisode"
   | "skipNextGlobeClickRef"
   | "handleHtmlMarkerHover"
   | "openIntelFromCoords"
   | "flyTo"
   | "handleNeptunThreatSelect"
   | "selectFrictionStage"
-  | "selectTerritorialStage"
   | "clearRegionNavSelection"
   | "closeEconInsight"
   | "setHoveredCarrier"
@@ -86,6 +97,11 @@ export type UseMapInteractionHandlersOptions = Pick<
   | "setExerciseBriefing"
   | "setShipMovesSelectedId"
   | "setShipMovesFocusGroupKey"
+  | "setLandActivitySelectedId"
+  | "flyThenOpen"
+  | "openEnergyAnomalyDetail"
+  | "openNavalActivityDetail"
+  | "openSwingBlocDetail"
 > & {
   isConflictViewer: boolean;
   /** 최신 레이어 prefs — 공습 사이렌 조건 판정용 */
@@ -105,6 +121,8 @@ export type UseMapInteractionHandlersOptions = Pick<
   openCriticalNodeInsight: (criticalNodeId: string, compact: boolean) => void;
   openUkmtoBrief: (incident: UkmtoIncidentPoint) => void;
   openNavareaBrief: (feature: NavareaFeaturePoint) => void;
+  /** 군사훈련 통제구역 브리프 — 국가·경보 번호·발효까지 담는다 */
+  openMilitaryZoneBrief?: (zone: MilitaryWarningZone) => void;
   disputeFromPath: (path: TransportPath) => DisputeArea | undefined;
 
   setAirRaidFocusBox: (box: AirRaidFocusBox | null) => void;
@@ -138,7 +156,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     displayMilitaryExercises,
     combinedShipMovesMap,
     activeFrictionEpisode,
-    activeTerritorialEpisode,
     skipNextGlobeClickRef,
     layerPrefsLiveRef,
     historyImmersionRef,
@@ -154,13 +171,13 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     flyTo,
     handleNeptunThreatSelect,
     selectFrictionStage,
-    selectTerritorialStage,
     clearRegionNavSelection,
     closeEconInsight,
     dismissLayerPanel,
     openCriticalNodeInsight,
     openUkmtoBrief,
     openNavareaBrief,
+    openMilitaryZoneBrief,
     disputeFromPath,
     setAirRaidFocusBox,
     setAirRaidFocusPaths,
@@ -185,7 +202,18 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     setExerciseBriefing,
     setShipMovesSelectedId,
     setShipMovesFocusGroupKey,
+    setLandActivitySelectedId,
+    flyThenOpen,
+    openEnergyAnomalyDetail,
+    openNavalActivityDetail,
+    openSwingBlocDetail,
   } = opts;
+
+  /** 군사훈련 통제구역 — 항해경보 스냅샷에서 군사성 경보만 골라 묶은 것 */
+  const militaryWarningZones = useMemo(
+    () => buildMilitaryWarningZones(navareaFeatures),
+    [navareaFeatures],
+  );
 
   const handleAirRaidFocus = useCallback(
     (
@@ -333,6 +361,8 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     (point: { kind: string; lat: number; lng: number; id?: string; name?: string; meta?: Record<string, string | number | null> }) => {
       emitLayerClickSounds(cuesForStaticKind(point.kind), { altitude: layerAltitude });
       if (point.kind === "chokepoint") {
+        // 해협을 누르면 「7일 OSINT 보고서」 모달을 연다 — 공개 좌표 기준, LLM 0회.
+        if (point.id && openCrinkOsintReport({ kind: "chokepoint", id: point.id })) return;
         openSelection({ kind: "chokepoint", item: point as StaticPoint });
       } else if (point.kind === "airport" || point.kind === "port") {
         openSelection({ kind: "static-infra", item: point as StaticPoint });
@@ -355,7 +385,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         displayMilitaryExercises,
         combinedShipMovesMap,
         activeFrictionEpisode,
-        activeTerritorialEpisode,
         skipNextGlobeClickRef,
         handleHtmlMarkerHover,
         openIntelFromCoords,
@@ -368,7 +397,6 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         handleInfraStaticClick,
         handleNeptunThreatSelect,
         selectFrictionStage,
-        selectTerritorialStage,
         clearRegionNavSelection,
         closeEconInsight,
         setHoveredCarrier,
@@ -383,10 +411,14 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         setExerciseBriefing,
         setShipMovesSelectedId,
         setShipMovesFocusGroupKey,
+        setLandActivitySelectedId,
+        flyThenOpen,
+        openEnergyAnomalyDetail,
+        openNavalActivityDetail,
+        openSwingBlocDetail,
       }),
     [
       activeFrictionEpisode,
-      activeTerritorialEpisode,
       combinedShipMovesMap,
       displayMilitaryExercises,
       flyTo,
@@ -406,14 +438,18 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       clearRegionNavSelection,
       closeEconInsight,
       selectFrictionStage,
-      selectTerritorialStage,
       usCarrierLabelOffsets,
       layerAltitude,
       setShipMovesFocusGroupKey,
+      setLandActivitySelectedId,
+      flyThenOpen,
+      openEnergyAnomalyDetail,
+      openNavalActivityDetail,
+      openSwingBlocDetail,
     ],
   );
 
-  function handleGlobePointClick(point: GlobeDisplayPoint) {
+  function handleGlobePointClickImpl(point: GlobeDisplayPoint) {
     if (
       point.displayKind === "static" ||
       point.displayKind === "mil" ||
@@ -508,7 +544,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
   }
 
-  function handlePathClick(path: TransportPath) {
+  function handlePathClickImpl(path: TransportPath) {
     const pathCues = cuesForPathKind(path.kind);
     if (pathCues) {
       emitLayerClickSounds(pathCues, { altitude: layerAltitude });
@@ -575,6 +611,14 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
 
     if (path.kind === "dispute-zone" || path.kind === "conflict-hatch") {
+      // 군사훈련 통제구역 경로는 meta에 구역 id를 달고 온다 — 일반 항행경보보다 먼저 본다
+      if (openMilitaryZoneBrief && isMilitaryZonePath(path)) {
+        const zone = findMilitaryZone(militaryWarningZones, path);
+        if (zone) {
+          openMilitaryZoneBrief(zone);
+          return;
+        }
+      }
       const incident = findUkmtoIncident(ukmtoIncidents, path);
       if (incident) {
         openUkmtoBrief(incident);
@@ -607,9 +651,10 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     openIntelFromCoords(center.lat, center.lng, 0.88);
   }
 
-  function handlePolygonClick(feature: PolygonLayerFeature) {
+  function handlePolygonClickImpl(feature: PolygonLayerFeature) {
     if (feature.polygonLayer === "country") {
-      openSelection({ kind: "country", item: feature });
+      // 국가 영토를 눌러도 하단 정보창은 열지 않는다 — 그 나라로 확대만 한다(2026-12-19 필성 지시).
+      // 나라 정보는 호버 카드·검색·「내 나라 영향」에서 본다.
       flyTo(feature.center.lat, feature.center.lng, 1.05);
       return;
     }
@@ -657,15 +702,39 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       return;
     }
 
+    if (feature.polygonLayer === "swing-bloc") {
+      // 스윙 · BRICS+ 국토 — 거점으로 날아간 뒤 양피지 상세 카드(공식 입장·제재·지렛대·심볼·출처)
+      skipNextGlobeClickRef.current = true;
+      const country = swingBlocCountryByIso(feature.iso);
+      if (country && openSwingBlocDetail) {
+        openSwingBlocDetail(country);
+        return;
+      }
+      if (country) flyTo(country.lat, country.lng, 0.7);
+      return;
+    }
+
     if (feature.polygonLayer === "gps-jam") {
       skipNextGlobeClickRef.current = true;
       flyTo(feature.center.lat, feature.center.lng, 1.15);
     }
   }
 
-  function handleGlobeClick(coords: { lat: number; lng: number }) {
+  function handleGlobeClickImpl(coords: { lat: number; lng: number }) {
+    void coords;
     if (skipNextGlobeClickRef.current) {
       skipNextGlobeClickRef.current = false;
+      return;
+    }
+
+    /**
+     * 방금 창(양피지·레이어 패널·모달)을 닫은 클릭은 지도 클릭이 아니다.
+     * 닫기 버튼이 사라지며 click 이 지도로 배달되면, 그 클릭이 더블클릭으로 세어져
+     * 0.12 초근접 줌인이 터졌다(사용자 보고, 2026-12-13). 닫기는 닫기만 한다.
+     * 더블클릭 타이머도 끊어, 다음 클릭이 이 클릭과 짝지어지지 않게 한다.
+     */
+    if (isUiDismissQuiet()) {
+      lastGlobeClickAt.current = 0;
       return;
     }
 
@@ -680,12 +749,22 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     setSelectedCorridor(null);
     setArmsHighlightPair(null);
 
-    const now = Date.now();
-    if (now - lastGlobeClickAt.current < 320) {
-      flyTo(coords.lat, coords.lng, 0.12);
-    }
-    lastGlobeClickAt.current = now;
+    /**
+     * 320ms 안의 두 번 클릭을 더블클릭으로 보고 0.12(지도 줌 ~16, 위성 사진 바닥)까지
+     * 꽂히던 길을 걷었다(2026-12-19 사용자 보고 "콜아웃창 잘못 누르면 위성뷰로 빠진다").
+     * 콜아웃·카드를 잘못 눌러 닫힌 바로 그 클릭이 지도로 떨어지면, 두 번 클릭으로 세어져
+     * 화면이 위성 사진으로 내려앉았다. 명시적으로 확대(휠·확대 버튼)를 누르기 전에는
+     * 지금 보고 있는 인텔 뷰를 유지한다. 더블클릭 확대는 지도 라이브러리 기본 동작
+     * (한 단계씩)에만 맡긴다.
+     */
+    lastGlobeClickAt.current = Date.now();
   }
+
+  // 지도 속성으로 넘기는 클릭 처리 함수는 겉모양을 고정한다. 매 렌더 새 함수면 지도 전체가 다시 그려진다.
+  const handleGlobePointClick = useStableCallback(handleGlobePointClickImpl);
+  const handlePathClick = useStableCallback(handlePathClickImpl);
+  const handlePolygonClick = useStableCallback(handlePolygonClickImpl);
+  const handleGlobeClick = useStableCallback(handleGlobeClickImpl);
 
   return {
     openSelection,

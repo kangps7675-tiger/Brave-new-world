@@ -1,543 +1,954 @@
 "use client";
 
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
-import { CrossCheckDemo } from "@/components/landing/CrossCheckDemo";
-import { LandingGlobe } from "@/components/landing/LandingGlobe";
-import {
-  CountUp,
-  DecodeText,
-  FaqItem,
-  HeroBackdrop,
-  LiveTicker,
-  Reveal,
-  SectionDots,
-  TiltCard,
-} from "@/components/landing/LandingMotion";
-import { Grain, Magnetic, MegaMarquee, StraitRail } from "@/components/landing/LandingHip";
-import { LandingFrontPage } from "@/components/landing/LandingFrontPage";
-import { ExtraEdition } from "@/components/landing/LandingExtra";
-import { LandingSignup } from "@/components/landing/LandingSignup";
+import { ExitLinks } from "@/components/nav/ExitLinks";
+import { Icon, type IconName } from "@/components/landing/LandingIcons";
+import { LandingCasePreview, LandingClaimTable } from "@/components/landing/LandingCasePreview";
 import { LandingLanguageNav } from "@/components/landing/LandingLanguageNav";
+import { LandingLiveCaseCard } from "@/components/landing/LandingLiveCaseCard";
+import { LandingSignup } from "@/components/landing/LandingSignup";
+import { landingCopy, VERDICT_CHIP, type LandingChokepoint } from "@/components/landing/landingCopy";
 import { LandingOpenLink } from "@/components/landing/LandingOpenLink";
-import { landingCopy } from "@/components/landing/landingCopy";
+import type { LandingFlyTarget } from "@/lib/landingFly";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { BRAND_NAME } from "@/lib/brand";
+import { SURVEY_URL } from "@/lib/survey";
 
-/** 지구본으로 들어가는 버튼 자리. 독립 페이지(/landing)와 첫 화면 막(LandingCurtain)이 서로 다른 버튼을 넣는다. */
+/**
+ * 랜딩 — 2026-12-15 Base44 시안(`shaggy-geopol-market-pulse.base44.app`)의 관제판 짜임을 옮겼다.
+ *
+ * 검정 바탕 위 격자, 형광 초록 한 점, 모노 라벨, 그리고 오른쪽 사건 파일 카드.
+ * 시안의 문구·수치는 그대로 쓰지 않았다. 시안에는 `111 live data endpoints`, `/case/1042`,
+ * `Six chokepoints`처럼 이 제품에 없는 것이 섞여 있어서, 숫자와 축은 코드에서 확인한 값으로 바꿨다
+ * (길목 8곳, 근거 축 5개, 판정 4칸, 07:00 브리핑과 07:30 심층).
+ *
+ * 지구본으로 들어가는 버튼, 언어 전환, 설문조사 링크, 한국 시사점 출구, 메일 신청 폼은
+ * 전과 같은 부품을 그대로 쓴다. 그래서 첫 화면 막(LandingCurtain)이 버튼만 갈아 끼우면 된다.
+ *
+ * 화면 차례: 첫 화면 → 빈틈 → 판정 기준 → 사건 파일 → 기사 확인 → 길목 → 지구본 위 → 브리핑 → 묻는 말.
+ */
+
 export type EnterPlace = "nav" | "hero" | "footer";
 
 /**
- * 랜딩 본문 — 전선, 다음 공식 일정, 헌법을 한 화면에서 읽게 한다.
- * 속보가 뜬 순간 어느 전선인지, 다음 일정은 언제인지, 헌법에는 뭐라고 적혀 있는지를 먼저 보여 준다.
- * 구성(One Page Love식 한 장짜리): 첫 화면 → 경보 하나에 질문 넷 → 경보가 뜨면(반복 데모) → 화면 읽는 법
- * → 누가 쓰나 → 해협별 안내 → 출처·근거 → 자주 묻는 질문 → 마지막 버튼.
- *
- * 움직임은 One Page Love 후보에서 골랐다: DCS AML(천천히 도는 지구본·내비 점·버튼 빛),
- * World Pollution(누를 수 있는 지구본 지점), Flashform(스크롤로 떠오르는 섹션·반복 데모·FAQ 접기).
+ * 길목 점·칩을 눌렀을 때.
+ * 소개 막 위에서는 막을 걷으며 그 좌표로 날아가고(`onFlyPoint`),
+ * 독립 랜딩(`/landing`)에서는 그 길목의 장면 주소로 건너뛴다.
  */
+export type FlyPointHandler = (target: LandingFlyTarget, event: React.MouseEvent<HTMLElement>) => void;
 
-const MONO = "font-[family-name:var(--font-jetbrains-mono)]";
-const EYEBROW = "m-0 text-[14px] font-semibold tracking-[0.02em] text-[#5eead4]";
-const H2 = "mt-4 mb-0 uppercase text-[clamp(30px,3.7vw,50px)] font-extrabold leading-[1.2] tracking-[-0.035em] text-white";
-const WRAP = "mx-auto max-w-[1200px] px-6";
-const MUTED = "text-[#a3b3bf]";
+const WRAP = "mx-auto max-w-[1240px] px-5 sm:px-8";
+
+/** 모노 라벨의 자간 — 한글은 자간을 덜 벌려야 읽힌다 */
+function labelTrack(lang: "ko" | "en", wide = false) {
+  if (lang === "ko") return "tracking-[0.08em]";
+  return wide ? "tracking-[0.22em]" : "tracking-[0.16em]";
+}
+
 const ENTER_CLASS: Record<EnterPlace, string> = {
-  nav: "rounded-md bg-[#f5c451] px-[18px] py-3 font-bold text-[#05080d] no-underline hover:bg-[#ffd772]",
-  hero: "landing-cta-glow inline-flex h-[54px] items-center rounded-md bg-[#f5c451] px-7 text-[17px] font-bold text-[#05080d] no-underline hover:bg-[#ffd772]",
+  nav: "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-cv-neon/50 bg-cv-neon/10 px-3 py-2 font-mono text-meta uppercase tracking-[0.12em] text-cv-neon no-underline transition-colors hover:bg-cv-neon/20 motion-reduce:transition-none",
+  hero: "group inline-flex items-center justify-center gap-2 bg-cv-neon px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void no-underline transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] motion-reduce:transition-none",
   footer:
-    "inline-flex h-[54px] items-center rounded-md bg-[#f5c451] px-7 text-[17px] font-bold text-[#05080d] no-underline hover:bg-[#ffd772]",
+    "group inline-flex items-center justify-center gap-2 bg-cv-neon px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void no-underline transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] motion-reduce:transition-none",
 };
 
 function defaultEnter(place: EnterPlace) {
   return <LandingOpenLink className={ENTER_CLASS[place]} />;
 }
 
-const READ_CARDS: { title: string; body: string; mark: ReactNode }[] = [
-  {
-    title: "배 — 공격받은 배와 항공모함",
-    body: "해상 피습 경보가 난 자리에 배 표시가 뜨고, 주변 배들의 위치 신호도 같이 보입니다. 이름이 붙은 큰 배는 항공모함이에요.",
-    mark: (
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r="15" fill="none" stroke="#f87171" strokeWidth="1.6" strokeDasharray="3 3" />
-        <path d="M10 21 L30 21 L26.5 27 L13.5 27 Z M14.5 21 L14.5 14 L23 14 L25.5 21" fill="#e2e8f0" />
-      </svg>
-    ),
-  },
-  {
-    title: "불꽃 — 드론·미사일이 떨어진 곳",
-    body: "발사나 요격이 아니라 실제로 맞았다고 보도된 곳만 켭니다. 항구, 정유소, 군 시설이 그 대상입니다.",
-    mark: (
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="22" r="16" fill="#ff6a00" fillOpacity="0.25" />
-        <path d="M20 6 C21.6 12 27 16 27 23 C27 28 24 32 20 32 C16 32 13 28 13 23 C13 18.6 16.4 16 17.8 12 C18.6 13.8 19.2 14 19.8 13.2 C20.3 11.2 20 8.6 20 6 Z" fill="#ffb02a" />
-        <path d="M20 19 C21 21.4 23 22.8 23 25.6 C23 27.6 21.7 29 20 29 C18.3 29 17 27.6 17 25.6 C17 23.2 19 21.8 20 19 Z" fill="#fff" />
-      </svg>
-    ),
-  },
-  {
-    title: "붉은 면 — 전쟁 중인 땅",
-    body: "우크라이나 점령 지역, 예멘·레바논의 무장세력 통제 구역처럼 해안을 누가 쥐고 있는지 칠합니다. 그 앞바다가 왜 위험한지 바로 보여요.",
-    mark: (
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <defs>
-          <pattern id="rd-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="5" height="5" fill="#e5484d" fillOpacity="0.3" />
-            <line x1="0" y1="0" x2="0" y2="5" stroke="#ff6b6f" strokeWidth="1.6" />
-          </pattern>
-        </defs>
-        <path d="M6 12 C14 6 28 8 34 14 C36 22 30 32 20 33 C10 32 4 22 6 12 Z" fill="url(#rd-hatch)" stroke="#ff6b6f" strokeWidth="1.5" />
-      </svg>
-    ),
-  },
-  {
-    title: "비행기 — 지금 떠 있는 군용기",
-    body: "항공기 위치 신호(ADS-B)로 해협 위를 나는 정찰기·급유기 같은 군용기를 보여 줍니다. 신호를 끈 비행기는 보이지 않아요.",
-    mark: (
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <path transform="translate(20 20) rotate(-30)" d="M0 -14 L2.3 -5 L13 1 L13 4.5 L2.3 1.2 L1.8 9 L6 12.5 L6 14.5 L0 13 L-6 14.5 L-6 12.5 L-1.8 9 L-2.3 1.2 L-13 4.5 L-13 1 L-2.3 -5 Z" fill="#e2e8f0" />
-      </svg>
-    ),
-  },
-  {
-    title: "깜빡이는 점 — 방금 들어온 속보",
-    body: "해상·전선 속보가 가리키는 자리입니다. 테두리 색은 출처가 얼마나 탄탄한지를 뜻해요.",
-    mark: (
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r="14" fill="none" stroke="#2dd4bf" strokeOpacity="0.45" strokeWidth="1.5" />
-        <circle cx="20" cy="20" r="5" fill="#2dd4bf" />
-      </svg>
-    ),
-  },
-  {
-    title: "빛나는 선 — 누가 누구를 돕나",
-    body: "이란·러시아처럼 같은 편끼리 무기와 에너지를 주고받는 관계를 곡선으로 잇습니다. 공격하는 쪽이 어디서 힘을 얻는지 보여요.",
-    mark: (
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-        <path d="M5 30 C12 8 28 8 35 28" fill="none" stroke="#a78bfa" strokeOpacity="0.4" strokeWidth="5" />
-        <path d="M5 30 C12 8 28 8 35 28" fill="none" stroke="#c4b5fd" strokeWidth="1.8" strokeDasharray="4 3" />
-      </svg>
-    ),
-  },
+/** 길목 점·칩 하나 — 막 위면 그 자리로 날아가고, 랜딩이면 장면 링크로 건너뛴다 */
+function ChokePointAction({
+  point,
+  aria,
+  className,
+  style,
+  onFly,
+  children,
+}: {
+  point: LandingChokepoint;
+  aria: string;
+  className: string;
+  style?: CSSProperties;
+  onFly?: FlyPointHandler;
+  children?: ReactNode;
+}) {
+  if (onFly) {
+    return (
+      <button
+        type="button"
+        title={aria}
+        aria-label={aria}
+        style={style}
+        className={`${className} cursor-pointer appearance-none border-0 bg-transparent p-0 font-[inherit] text-[inherit]`}
+        onClick={(event) =>
+          onFly({ lat: point.lat, lng: point.lng, altitude: point.altitude, label: point.name }, event)
+        }
+      >
+        {children}
+      </button>
+    );
+  }
+  return (
+    <Link href={point.href} title={aria} aria-label={aria} style={style} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+/** 절 제목 앞의 짧은 초록 줄과 모노 라벨 */
+function Eyebrow({ children, lang }: { children: ReactNode; lang: "ko" | "en" }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="h-px w-6 bg-cv-neon/60" aria-hidden="true" />
+      <span className={`font-mono text-micro uppercase ${labelTrack(lang, true)} text-cv-neon/80`}>{children}</span>
+    </div>
+  );
+}
+
+/** 절마다 같은 리듬 — 라벨, 제목, 한 문단 */
+function SectionHead({
+  eyebrow,
+  title,
+  body,
+  lang,
+}: {
+  eyebrow: string;
+  title: string;
+  body?: string;
+  lang: "ko" | "en";
+}) {
+  return (
+    <div className="max-w-2xl">
+      <Eyebrow lang={lang}>{eyebrow}</Eyebrow>
+      <h2 className="mt-4 text-balance text-2xl font-semibold leading-[1.15] tracking-[-0.02em] text-cv-text sm:text-[2.15rem]">
+        {title}
+      </h2>
+      {body ? (
+        <p className="mt-3.5 text-[15px] leading-relaxed text-cv-text/55">{body}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** 화면 배경 격자 — 56px 칸. 위쪽으로 갈수록 옅어진다 */
+const GRID_STYLE: CSSProperties = {
+  backgroundImage:
+    "linear-gradient(90deg, rgba(42,45,50,0.55) 1px, transparent 1px), linear-gradient(rgba(42,45,50,0.55) 1px, transparent 1px)",
+  backgroundSize: "56px 56px",
+};
+
+const MASK_TOP: CSSProperties = {
+  maskImage: "radial-gradient(ellipse 90% 70% at 50% 0%, black, transparent 75%)",
+  WebkitMaskImage: "radial-gradient(ellipse 90% 70% at 50% 0%, black, transparent 75%)",
+};
+
+/** 길목 여덟 — 위치는 장식이다. 이름만 맞춰 둔다. `side`는 이름표가 점의 왼쪽·오른쪽 중 어디로 붙는지 */
+const GLOBE_MARKERS: Array<{
+  x: number;
+  y: number;
+  slug: string;
+  label: string;
+  tone: "warn" | "radar" | "signal";
+  side: "left" | "right";
+}> = [
+  { x: 120, y: 74, slug: "danish-straits", label: "DANISH", tone: "radar", side: "right" },
+  { x: 84, y: 86, slug: "turkish-straits", label: "TURKISH", tone: "signal", side: "left" },
+  { x: 92, y: 106, slug: "suez-canal", label: "SUEZ", tone: "warn", side: "left" },
+  { x: 122, y: 96, slug: "strait-of-hormuz", label: "HORMUZ", tone: "warn", side: "right" },
+  { x: 106, y: 128, slug: "bab-el-mandeb", label: "BAB-EL", tone: "warn", side: "right" },
+  { x: 186, y: 78, slug: "taiwan-strait", label: "TAIWAN", tone: "radar", side: "right" },
+  { x: 196, y: 124, slug: "strait-of-malacca", label: "MALACCA", tone: "radar", side: "right" },
+  { x: 174, y: 152, slug: "panama-canal", label: "PANAMA", tone: "radar", side: "right" },
 ];
 
-export function LandingContent({ renderEnter = defaultEnter }: { renderEnter?: (place: EnterPlace) => ReactNode }) {
+const MARKER_COLOR = {
+  warn: "rgb(var(--cv-warn))",
+  radar: "rgb(var(--cv-neon))",
+  signal: "rgb(var(--cv-text))",
+} as const;
+
+/** 「길목」 절의 지구본 — 시안의 SVG(정사영·경위선)를 그대로 옮기고 표시만 여덟 개로 늘렸다 */
+function TheaterGlobe({
+  foot,
+  points,
+  ariaFor,
+  onFly,
+}: {
+  foot: [string, string];
+  points: LandingChokepoint[];
+  /** 길목 단추의 읽어 주기 이름 */
+  ariaFor: (name: string) => string;
+  onFly?: FlyPointHandler;
+}) {
+  const bySlug = new Map(points.map((point) => [point.slug, point]));
+  return (
+    <div className="relative border border-cv-hairline bg-[#0A0C0E] p-4 sm:p-6">
+      <div className="relative mx-auto w-full max-w-[420px]">
+        <svg viewBox="0 0 280 280" className="h-auto w-full" aria-hidden="true">
+          <defs>
+            <radialGradient id="landing-globe-body" cx="38%" cy="32%" r="75%">
+              <stop offset="0%" stopColor="#101418" />
+              <stop offset="70%" stopColor="#0A0C0E" />
+              <stop offset="100%" stopColor="#060708" />
+            </radialGradient>
+            <clipPath id="landing-globe-clip">
+              <circle cx="140" cy="140" r="104" />
+            </clipPath>
+          </defs>
+          <circle cx="140" cy="140" r="104" fill="url(#landing-globe-body)" />
+          <circle cx="140" cy="140" r="104" fill="none" stroke="#2A2D32" strokeWidth="0.75" />
+          <g clipPath="url(#landing-globe-clip)" stroke="#2A2D32" strokeWidth="0.5" fill="none">
+            {[24.96, 46.8, 67.6, 85.28, 104, 85.28, 67.6, 46.8, 24.96].map((rx, i) => (
+              <ellipse key={`m${i}`} cx="140" cy="140" rx={rx} ry="104" />
+            ))}
+            {[
+              [84, 87.64, 14.02],
+              [106, 98.29, 15.73],
+              [128, 103.31, 16.53],
+              [152, 103.31, 16.53],
+              [174, 98.29, 15.73],
+              [196, 87.64, 14.02],
+            ].map(([cy, rx, ry], i) => (
+              <ellipse key={`p${i}`} cx="140" cy={cy} rx={rx} ry={ry} opacity="0.9" />
+            ))}
+          </g>
+          <g clipPath="url(#landing-globe-clip)">
+            <path d="M118 96 Q150 60 186 78" fill="none" stroke="rgb(var(--cv-neon))" strokeWidth="0.9" opacity="0.5" strokeDasharray="3 3" />
+            <path d="M118 96 Q132 128 150 150" fill="none" stroke="rgb(var(--cv-warn))" strokeWidth="0.9" opacity="0.45" strokeDasharray="3 3" />
+            <path d="M186 78 Q205 96 196 122" fill="none" stroke="rgb(var(--cv-neon))" strokeWidth="0.9" opacity="0.35" strokeDasharray="3 3" />
+          </g>
+          {GLOBE_MARKERS.map((m) => (
+            <g key={m.slug}>
+              <circle cx={m.x} cy={m.y} r="6" fill={MARKER_COLOR[m.tone]} opacity="0.09" />
+              <circle cx={m.x} cy={m.y} r="2" fill={MARKER_COLOR[m.tone]} />
+              <text
+                x={m.side === "left" ? m.x - 7 : m.x + 7}
+                y={m.y + 2.5}
+                textAnchor={m.side === "left" ? "end" : "start"}
+                fill="#F2F4F7"
+                fillOpacity="0.42"
+                fontSize="5.5"
+                fontFamily="var(--font-jetbrains-mono), monospace"
+                letterSpacing="0.9"
+              >
+                {m.label}
+              </text>
+            </g>
+          ))}
+          <circle cx="140" cy="140" r="120" fill="none" stroke="rgb(var(--cv-neon))" strokeOpacity="0.12" strokeWidth="0.6" strokeDasharray="1 5" />
+        </svg>
+        {/* 점 위에 앉는 진짜 단추 — SVG는 그림이고, 누르는 것은 이 동그라미다 (키보드·읽어 주기 포함) */}
+        <div className="absolute inset-0">
+          {GLOBE_MARKERS.map((m) => {
+            const point = bySlug.get(m.slug);
+            if (!point) return null;
+            return (
+              <ChokePointAction
+                key={m.slug}
+                point={point}
+                aria={ariaFor(point.name)}
+                onFly={onFly}
+                style={{ left: `${(m.x / 280) * 100}%`, top: `${(m.y / 280) * 100}%` }}
+                className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-transparent text-transparent transition-colors hover:border-cv-neon/70 hover:bg-cv-neon/10 focus-visible:border-cv-neon focus-visible:outline-none motion-reduce:transition-none"
+              >
+                <span className="sr-only">{point.label}</span>
+              </ChokePointAction>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-between border-t border-cv-hairline/60 pt-3 font-mono text-micro uppercase tracking-[0.14em] text-cv-text/55">
+        <span>{foot[0]}</span>
+        <span className="text-cv-neon/70">{foot[1]}</span>
+      </div>
+    </div>
+  );
+}
+
+export function LandingContent({
+  renderEnter = defaultEnter,
+  renderCaseOpen,
+  onFlyPoint,
+}: {
+  renderEnter?: (place: EnterPlace) => ReactNode;
+  /**
+   * 「오늘 확인된 사건」의 첫 버튼. 첫 화면 막(커튼)에서는 같은 자리에서 막을 걷어야 하므로
+   * 부모가 버튼을 갈아 끼운다. 없으면 지구본 링크.
+   * 세 번째 인자는 그 사건의 좌표다 — 막 위에서 누르면 이 자리로 날아가야 한다.
+   */
+  renderCaseOpen?: (className: string, children: ReactNode, target: LandingFlyTarget | null) => ReactNode;
+  /**
+   * 길목 점·칩을 눌렀을 때. 막이 이 함수를 건네면 그 좌표로 날아가며 막을 걷고,
+   * 없으면(독립 랜딩 `/landing`) 길목 장면 링크로 건너뛴다.
+   */
+  onFlyPoint?: FlyPointHandler;
+}) {
   const lang = useLandingLanguage();
   const copy = landingCopy(lang);
+  const mono = "font-mono";
+
   useEffect(() => {
     document.title = copy.pageTitle;
   }, [copy.pageTitle]);
+
   return (
     <div
-      className="min-h-[100dvh] w-full bg-[#05080d] text-[#e6edf2] font-[family-name:var(--font-ui),system-ui,sans-serif]"
+      className="min-h-[100dvh] w-full bg-cv-void font-en text-cv-text antialiased"
       style={{ wordBreak: lang === "en" ? "normal" : "keep-all" }}
     >
       {/* NAV */}
-      <header className="border-b border-white/10">
-        <nav aria-label={copy.navAria} className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-[18px]`}>
-          <a href="#top" className="flex items-center gap-2.5 text-white no-underline">
-            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-              <circle cx="14" cy="14" r="12" fill="none" stroke="#5eead4" strokeWidth="2" />
-              <circle cx="14" cy="14" r="6" fill="none" stroke="#5eead4" strokeWidth="2" strokeDasharray="3 3" />
-              <circle cx="14" cy="14" r="2" fill="#f5c451" />
-            </svg>
-            <span className="text-lg font-bold tracking-[-0.01em]">{BRAND_NAME[lang]}</span>
+      <header className="sticky top-0 z-40 border-b border-cv-hairline/80 bg-cv-void/85">
+        <div className={`${WRAP} flex h-14 items-center gap-4`}>
+          <a href="#top" className="group flex shrink-0 items-center gap-2.5 text-cv-text no-underline">
+            <span className="relative flex h-6 w-6 items-center justify-center border border-cv-neon/40">
+              <span className="h-1.5 w-1.5 rounded-full bg-cv-neon shadow-[0_0_10px_2px_rgb(var(--cv-neon)/0.55)]" />
+              <span className="absolute inset-0 border border-cv-neon/10" aria-hidden="true" />
+            </span>
+            <span className={`hidden sm:inline ${mono} text-meta font-semibold tracking-[0.2em] text-cv-text`}>
+              VERDICT<span className="text-cv-neon">·</span>GLOBE
+            </span>
+            <span className="sr-only">{BRAND_NAME[lang]}</span>
           </a>
-          <div className="flex flex-wrap items-center gap-6 text-[15px]">
-            <a href="#ask" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navAsk}</a>
-            <a href="#who" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navWho}</a>
-            <a href="#trust" className="hidden text-[#c9d5dd] no-underline hover:text-white md:inline">{copy.navTrust}</a>
+
+          <nav aria-label={copy.navAria} className="ml-3 hidden items-center gap-0.5 lg:flex">
+            {copy.nav.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                className={`whitespace-nowrap rounded-sm px-2.5 py-1.5 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <span
+              className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-neon/70 xl:flex`}
+            >
+              <Icon name="radio" className="h-3 w-3" width={2} />
+              {copy.navPublicBeta}
+            </span>
+            {/* 구글 폼은 새 탭에서 연다 */}
+            <a
+              href={SURVEY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={copy.navSurveyHint}
+              className={`hidden shrink-0 whitespace-nowrap sm:inline ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+            >
+              {copy.navSurvey}
+              <span className="sr-only"> ({copy.navSurveyHint})</span>
+            </a>
+            {/* 375px 폭에서는 이 출구까지 넣으면 머리줄이 401px로 늘어나 가로로 밀린다. 640px부터 보인다 */}
+            <span className="hidden sm:contents">
+              <ExitLinks
+                screen="landing"
+                lang={lang}
+                linkClassName={`whitespace-nowrap ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+              />
+            </span>
             <LandingLanguageNav />
             {renderEnter("nav")}
           </div>
-        </nav>
+        </div>
       </header>
 
-      <SectionDots sections={copy.sections} />
-      <Grain />
+      <main>
+        {/* HERO */}
+        <section id="top" className="relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 opacity-[0.35]" style={{ ...GRID_STYLE, ...MASK_TOP }} aria-hidden="true" />
+          <div className="pointer-events-none absolute -left-40 top-0 h-[420px] w-[420px] rounded-full bg-cv-neon/[0.06] blur-[120px]" aria-hidden="true" />
+          <div className="pointer-events-none absolute -right-32 top-40 h-[380px] w-[380px] rounded-full bg-cv-warn/[0.05] blur-[120px]" aria-hidden="true" />
 
-      {/* HERO */}
-      <section id="top" className="relative overflow-hidden">
-        <HeroBackdrop />
-        <div className={`${WRAP} relative flex flex-wrap items-center gap-x-12 gap-y-10 pb-20 pt-14`}>
-        <div className="min-w-0 flex-[1.1_1_480px]">
-          <p className={EYEBROW}>{copy.heroEyebrow}</p>
-          <h1 className="mb-0 mt-5 uppercase text-[clamp(38px,4.6vw,64px)] font-bold leading-[1.14] tracking-[-0.035em] text-white">
-            <DecodeText key={`${lang}-1`} text={copy.heroLine1} />
-            <br className="hidden sm:block" />{" "}
-            <span className="landing-glitch is-live text-[#f5c451]" data-text={copy.heroLine2}>
-              <DecodeText key={`${lang}-2`} text={copy.heroLine2} delay={350} />
-            </span>
-          </h1>
-          <p className={`mt-6 max-w-[560px] text-[19px] leading-[1.75] ${MUTED}`}>
-            {copy.heroBody}
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Magnetic>{renderEnter("hero")}</Magnetic>
-            <a
-              href="#read"
-              className="inline-flex h-[54px] items-center rounded-md border border-white/25 px-6 text-base font-semibold text-white no-underline hover:border-white/60"
-            >
-              {copy.heroRead}
-            </a>
-          </div>
-          <p className={`mt-4 text-sm ${MUTED}`}>{copy.heroBeta}</p>
-        </div>
-
-        <div className="min-w-0 flex-[1_1_440px]">
-          <LandingGlobe />
-        </div>
-        </div>
-      </section>
-
-      <LiveTicker />
-
-      {/* STATS — 숫자로 보는 범위 */}
-      <section className={`${WRAP} grid gap-px py-14 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]`}>
-        {copy.stats.map((x) => (
-          <div key={x.label} className="px-2 py-4 sm:px-6">
-            <div className="text-[clamp(40px,4.4vw,58px)] font-bold leading-none tracking-[-0.03em] text-white">
-              <CountUp to={x.n} />
-              <span className="ml-1 text-[0.45em] font-semibold text-[#f5c451]">{x.s}</span>
-            </div>
-            <div className={`mt-2 text-[15px] ${MUTED}`}>{x.label}</div>
-          </div>
-        ))}
-      </section>
-
-      <MegaMarquee />
-
-      {/* ASK — 경보 하나에 질문 넷 */}
-      <section id="ask" className="border-y border-white/10 bg-[#081019]">
-        <div className={`${WRAP} py-24`}>
-          <p className={EYEBROW}>{copy.askEyebrow}</p>
-          <h2 className={`${H2} max-w-[1080px]`}>
-            {copy.askTitle1}
-            <br className="hidden md:block" /> {copy.askTitle2}
-          </h2>
-          <div className="mt-12 grid gap-px border border-white/10 bg-white/10 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
-            {copy.questions.map((x, i) => (
-              <Reveal key={x.q} delay={i * 90} className="bg-[#081019] p-7">
-                <div className={`text-sm text-[#f5c451] ${MONO}`}>{String(i + 1).padStart(2, "0")}</div>
-                <h3 className="mb-0 mt-3 text-xl font-bold leading-snug text-white">{x.q}</h3>
-                <p className={`mb-0 mt-3 text-[15px] leading-[1.75] ${MUTED}`}>{x.a}</p>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FLOW — 경보가 뜨면 (스크롤로 넘기는 데모) */}
-      <section id="flow" className={`${WRAP} pb-4 pt-24`}>
-        <Reveal>
-          <p className={EYEBROW}>{copy.flowEyebrow}</p>
-          <h2 className={`${H2} max-w-[820px]`}>{copy.flowTitle}</h2>
-          <p className={`mt-4 mb-0 max-w-[720px] text-base leading-[1.7] ${MUTED}`}>{copy.flowNote}</p>
-        </Reveal>
-        <div className="mt-16">
-          <CrossCheckDemo />
-        </div>
-      </section>
-
-      {/* FRONT — 오늘의 지정학 1면 (이메일 브리핑의 모양) */}
-      <section id="front" className={`${WRAP} pb-8 pt-20`}>
-        <Reveal>
-          <p className={EYEBROW}>{copy.frontEyebrow}</p>
-          <h2 className={`${H2} max-w-[860px]`}>{copy.frontTitle}</h2>
-          <p className={`mt-4 mb-0 max-w-[720px] text-[17px] leading-[1.75] ${MUTED}`}>{copy.frontLead}</p>
-        </Reveal>
-        <Reveal className="mt-12" delay={120}>
-          <LandingFrontPage />
-        </Reveal>
-      </section>
-
-      {/* READ — 화면 읽는 법 */}
-      <section id="read" className={`${WRAP} pb-20 pt-24`}>
-        <p className={EYEBROW}>{copy.readEyebrow}</p>
-        <h2 className={`${H2} max-w-[780px]`}>
-          {copy.readTitle1}
-          <br />
-          {copy.readTitle2}
-        </h2>
-        <div className="mt-12 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
-          {copy.read.map((card, i) => (
-            <Reveal key={card.title} delay={(i % 3) * 90}>
-              <TiltCard className="flex h-full gap-4 rounded-xl border border-white/10 bg-[#0a141f] p-6">
-                <div className="flex-none">{READ_CARDS[i].mark}</div>
-                <div className="min-w-0">
-                  <h3 className="m-0 text-[18px] font-bold leading-snug text-white">{card.title}</h3>
-                  <p className={`mb-0 mt-2 text-[15px] leading-[1.7] ${MUTED}`}>{card.body}</p>
-                </div>
-              </TiltCard>
-            </Reveal>
-          ))}
-        </div>
-        <p className={`mt-8 text-[15px] leading-relaxed ${MUTED}`}>
-          {copy.readFoot}
-        </p>
-      </section>
-
-      {/* EXTRA — 호외: 공식 일정 */}
-      <ExtraEdition />
-
-      {/* BREAKING — 속보 기능 설명 */}
-      <section id="breaking" className="border-t border-white/10 bg-[#0b0f14]">
-        <div className={`${WRAP} py-24`}>
-          <Reveal>
-            <p className={EYEBROW}>{copy.breakingEyebrow}</p>
-            <h2 className={`${H2} max-w-[820px]`}>{copy.breakingTitle}</h2>
-            <p className={`mt-5 mb-0 max-w-[720px] text-[17px] leading-[1.75] ${MUTED}`}>
-              {copy.breakingLead}
-            </p>
-          </Reveal>
-          <div className="mt-10 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
-            {copy.breakingKinds.map((k, i) => (
-              <Reveal key={k.title} delay={(i % 3) * 80}>
-                <div className="h-full rounded-xl border border-[#f5c451]/25 bg-[#0a141f] p-6">
-                  <span className="block text-caption font-semibold text-[#f5c451]">{k.tag}</span>
-                  <h3 className="mb-0 mt-2 text-[19px] font-bold leading-snug text-white">{k.title}</h3>
-                  <p className={`mb-0 mt-2 text-[15px] leading-[1.7] ${MUTED}`}>{k.body}</p>
-                  <p className="mb-0 mt-4 border-t border-white/10 pt-3 text-[14px] leading-[1.6] text-[#5eead4]">{k.flow}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-          <Reveal>
-            <p className={`mb-0 mt-14 max-w-[720px] text-[17px] leading-[1.75] ${MUTED}`}>
-              {copy.breakingNote}
-            </p>
-          </Reveal>
-          <div className="mt-12 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
-            {copy.breaking.map((b, i) => (
-              <Reveal key={b.title} delay={(i % 3) * 80}>
-                <TiltCard className="h-full rounded-xl">
-                  <div className="h-full rounded-xl border border-white/10 bg-[#0a141f] p-6">
-                    <span className="block text-caption font-semibold text-[#f5c451]">{b.tag}</span>
-                    <h3 className="mb-0 mt-2 text-[19px] font-bold leading-snug text-white">{b.title}</h3>
-                    <p className={`mb-0 mt-2 text-[15px] leading-[1.7] ${MUTED}`}>{b.body}</p>
-                  </div>
-                </TiltCard>
-              </Reveal>
-            ))}
-          </div>
-          <Reveal>
-            <p className={`mt-8 mb-0 max-w-[820px] rounded-xl border border-white/10 bg-white/[0.03] p-5 text-[15px] leading-[1.7] ${MUTED}`}>
-              <strong className="text-white">{lang === "en" ? "Not yet." : "아직 없는 것."}</strong> {lang === "en" ? copy.breakingLimit.replace(/^Not yet\. /, "") : copy.breakingLimit.replace(/^아직 없는 것\. /, "")}
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* FEATURES — 상세 기능 */}
-      <section id="features" className="border-t border-white/10 bg-[#081019]">
-        <div className={`${WRAP} py-24`}>
-          <Reveal>
-            <p className={EYEBROW}>{copy.featuresEyebrow}</p>
-            <h2 className={`${H2} max-w-[820px]`}>{copy.featuresTitle}</h2>
-          </Reveal>
-          <div className="mt-12 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
-            {copy.features.map((f, i) => {
-              const inner = (
-                <>
-                  <span className="block text-caption font-semibold text-[#5eead4]">{f.where}</span>
-                  <span className="mt-2 flex items-center justify-between gap-2 text-[19px] font-bold text-white">
-                    {f.title}
-                    {f.href ? <span aria-hidden="true" className="text-[#5eead4]">→</span> : null}
+          <div
+            className={`relative ${WRAP} grid items-center gap-12 pb-16 pt-14 sm:pb-24 sm:pt-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14`}
+          >
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span
+                  className={`inline-flex items-center gap-2 border border-cv-hairline bg-white/[0.02] px-2.5 py-1 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}
+                >
+                  <span className="relative flex h-1.5 w-1.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cv-neon opacity-60 motion-reduce:animate-none" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cv-neon" />
                   </span>
-                  <span className={`mt-2 block text-[15px] leading-[1.7] ${MUTED}`}>{f.body}</span>
-                </>
-              );
-              return (
-                <Reveal key={f.title} delay={(i % 3) * 80}>
-                  <TiltCard className="h-full rounded-xl">
-                  {f.href ? (
-                    <Link
-                      href={f.href}
-                      className="block h-full rounded-xl border border-white/10 bg-[#0a141f] p-6 no-underline hover:border-[#5eead4]/60"
+                  {copy.hero.badgeBeta}
+                </span>
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                  {copy.hero.badgeLang}
+                </span>
+              </div>
+
+              <h1 className="mt-6 text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.03em] text-cv-text sm:text-5xl lg:text-[3.5rem]">
+                {copy.hero.titleLead}
+                <span className="whitespace-nowrap text-cv-neon">{copy.hero.titleAccent}</span>
+                {copy.hero.titleTrail}
+              </h1>
+              <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-cv-text/60 sm:text-base">
+                {copy.hero.body}
+              </p>
+
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                {renderEnter("hero")}
+                <a
+                  href="#briefing"
+                  className={`group inline-flex items-center justify-center gap-2 border border-cv-hairline px-5 py-3 ${mono} text-meta uppercase tracking-[0.12em] text-cv-text/65 no-underline transition-colors hover:border-cv-text/25 hover:text-cv-text motion-reduce:transition-none`}
+                >
+                  {copy.hero.ctaBriefing}
+                  <Icon name="arrowDown" className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5 motion-reduce:transition-none" width={2} />
+                </a>
+                <a
+                  href="#delivers"
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap ${mono} text-micro uppercase tracking-[0.12em] text-cv-neon/70 no-underline hover:text-cv-neon`}
+                >
+                  {copy.hero.ctaAll}
+                  <span aria-hidden="true">↓</span>
+                </a>
+              </div>
+
+              <div
+                className={`mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}
+              >
+                {copy.hero.meta.map((item, i) => (
+                  <span key={item} className="flex items-center gap-5">
+                    {i > 0 ? <span className="hidden h-3 w-px bg-cv-hairline sm:block" aria-hidden="true" /> : null}
+                    {item}
+                  </span>
+                ))}
+              </div>
+
+              {/* 오늘 실제로 판정이 끝난 사건 한 줄 — 지구본 로딩을 기다리지 않고 읽는다 */}
+              <LandingLiveCaseCard renderOpen={renderCaseOpen} />
+              <a
+                href="#deep-report"
+                data-hero-deep-report
+                className={`group mt-5 inline-flex items-center gap-2 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-warn/80 no-underline hover:text-cv-warn`}
+              >
+                {copy.hero.deepLink}
+                <span aria-hidden="true" className="transition-transform group-hover:translate-y-0.5 motion-reduce:transition-none">
+                  ↓
+                </span>
+              </a>
+            </div>
+
+            <div className="min-w-0">
+              <LandingCasePreview />
+            </div>
+          </div>
+        </section>
+
+        {/* GAP — 속보 하나에 판이 셋 */}
+        <section id="gap" className="scroll-mt-14 border-t border-cv-hairline/70 bg-[#08090B]">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <SectionHead eyebrow={copy.gap.eyebrow} title={copy.gap.title} body={copy.gap.body} lang={lang} />
+            <div className="mt-10 grid gap-px border border-cv-hairline/70 bg-cv-hairline/70 sm:grid-cols-3">
+              {copy.gap.cards.map((card) => (
+                <div key={card.tag} className="bg-cv-void p-5 sm:p-6">
+                  <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-neon/80`}>{card.tag}</span>
+                  <p className="mt-3 text-caption leading-relaxed text-cv-text/55">{card.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* VERIFICATION — 판정 기준 */}
+        <section id="verification" className="scroll-mt-14 border-t border-cv-hairline/70">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <SectionHead
+              eyebrow={copy.grading.eyebrow}
+              title={copy.grading.title}
+              body={copy.grading.body}
+              lang={lang}
+            />
+
+            <div className="mt-10 grid gap-4 lg:grid-cols-3">
+              {/* 축 01 */}
+              <div className="border border-cv-hairline bg-[#0B0D0F] p-5 sm:p-6">
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                  {copy.grading.axis1.kicker}
+                </span>
+                <h3 className="mt-3 text-lg font-medium tracking-tight text-cv-text">{copy.grading.axis1.title}</h3>
+                <ul className="mt-4 space-y-3">
+                  {copy.grading.axis1.steps.map((step) => (
+                    <li key={step.n}>
+                      <div className="flex items-baseline gap-2">
+                        <span className={`${mono} text-micro text-cv-text/25`}>{step.n}</span>
+                        <span className="text-meta text-cv-text/65">{step.label}</span>
+                      </div>
+                      <div className="mt-1.5 h-[2px] w-full bg-cv-hairline/50">
+                        <div className={`h-full ${step.width} bg-cv-neon/60`} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p className={`mt-4 border-t border-cv-hairline/50 pt-3 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                  {copy.grading.axis1.foot}
+                </p>
+              </div>
+
+              {/* 축 02 */}
+              <div className="border border-cv-hairline bg-[#0B0D0F] p-5 sm:p-6">
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                  {copy.grading.axis2.kicker}
+                </span>
+                <h3 className="mt-3 text-lg font-medium tracking-tight text-cv-text">{copy.grading.axis2.title}</h3>
+                <ul className="mt-4 divide-y divide-cv-hairline/40">
+                  {copy.grading.axis2.rows.map((row) => (
+                    <li key={row.id} className="flex items-start gap-2.5 py-2">
+                      <Icon name={AXIS_ICON[row.id] ?? "activity"} className="mt-0.5 h-3.5 w-3.5 text-cv-text/35" />
+                      <div className="min-w-0">
+                        <div className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>{row.label}</div>
+                        <div className="text-meta leading-snug text-cv-text/55">{row.note}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* 판정 네 칸 */}
+              <div className="border border-cv-hairline bg-[#0B0D0F] p-5 sm:p-6">
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                  {copy.grading.labels.kicker}
+                </span>
+                <h3 className="mt-3 text-lg font-medium tracking-tight text-cv-text">{copy.grading.labels.title}</h3>
+                <div className="mt-4 space-y-2.5">
+                  {copy.grading.labels.badges.map((badge) => (
+                    <div key={badge.tag} className="border border-cv-hairline/60 p-2.5">
+                      <span
+                        className={`border px-1.5 py-0.5 ${mono} text-micro uppercase tracking-[0.12em] ${VERDICT_CHIP[badge.tone]}`}
+                      >
+                        {badge.tag}
+                      </span>
+                      <p className="mt-1.5 text-meta leading-snug text-cv-text/55">{badge.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 하지 않는 것 */}
+            <div className="mt-px border border-cv-hairline/70 bg-[#0B0D0F] p-5 sm:p-6">
+              <p className={`${mono} text-micro uppercase ${labelTrack(lang, true)} text-cv-neon/80`}>
+                {copy.grading.refuse.kicker}
+              </p>
+              <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                {copy.grading.refuse.items.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <span className="mt-[7px] h-1 w-1 shrink-0 bg-cv-neon/60" aria-hidden="true" />
+                    <span className="text-meta leading-relaxed text-cv-text/55">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* DELIVERS — 제공 범위: 이 사이트가 지금 하는 일을 네 묶음으로 전부 적는다 */}
+        <section id="delivers" className="scroll-mt-14 border-t border-cv-hairline/70 bg-[#08090B]">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <SectionHead
+              eyebrow={copy.delivers.eyebrow}
+              title={copy.delivers.title}
+              body={copy.delivers.body}
+              lang={lang}
+            />
+            <div className="mt-10 grid items-start gap-4 lg:grid-cols-2">
+              {copy.delivers.modules.map((mod) => (
+                <div key={mod.no} className="border border-cv-hairline bg-[#0B0D0F]">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-cv-hairline/70 px-4 py-3">
+                    <span className={`${mono} text-micro text-cv-text/25`}>{mod.no}</span>
+                    <h3 className="text-lg font-medium tracking-tight text-cv-text">{mod.title}</h3>
+                    <span
+                      className={`ml-auto border border-cv-hairline px-1.5 py-0.5 ${mono} text-micro uppercase tracking-[0.12em] text-cv-neon/70`}
                     >
-                      {inner}
-                    </Link>
-                  ) : (
-                    <div className="h-full rounded-xl border border-white/10 bg-[#0a141f] p-6">{inner}</div>
-                  )}
-                  </TiltCard>
-                </Reveal>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* DEVICES — 데스크톱은 상황실, 휴대폰은 알림창 */}
-      <section id="devices" className={`${WRAP} py-24`}>
-        <Reveal>
-          <p className={EYEBROW}>{copy.devicesEyebrow}</p>
-          <h2 className={`${H2} max-w-[820px]`}>
-            {copy.devicesTitle1}
-            <br className="hidden md:block" /> {copy.devicesTitle2}
-          </h2>
-        </Reveal>
-        <div className="mt-12 grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))]">
-          <Reveal className="rounded-xl border border-[#f5c451]/35 bg-[#0a141f] p-7">
-            <svg width="64" height="48" viewBox="0 0 64 48" aria-hidden="true" fill="none" stroke="#f5c451" strokeWidth="1.8">
-              <rect x="4" y="4" width="56" height="32" rx="3" />
-              <circle cx="32" cy="20" r="9" stroke="#5eead4" />
-              <path d="M24 44 H40 M32 36 V44" />
-            </svg>
-            <h3 className="mb-0 mt-5 text-[21px] font-bold text-white">{copy.deskTitle}</h3>
-            <ul className={`mb-0 mt-3 list-disc space-y-1.5 pl-5 text-[15px] leading-[1.7] ${MUTED}`}>
-              {copy.desk.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </Reveal>
-          <Reveal delay={90} className="rounded-xl border border-white/10 bg-[#0a141f] p-7">
-            <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#5eead4" strokeWidth="1.8">
-              <rect x="13" y="3" width="22" height="42" rx="4" />
-              <path d="M20 39 H28" />
-              <path d="M31 8 C35 9 38 12 39 16" stroke="#f5c451" />
-              <circle cx="31" cy="12" r="3" fill="#f5c451" stroke="none" />
-            </svg>
-            <h3 className="mb-0 mt-5 text-[21px] font-bold text-white">{copy.phoneTitle}</h3>
-            <ul className={`mb-0 mt-3 list-disc space-y-1.5 pl-5 text-[15px] leading-[1.7] ${MUTED}`}>
-              {copy.phone.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* WHO — 누가 쓰나 */}
-      <section id="who" className="bg-[#081019]">
-        <div className={`${WRAP} py-24`}>
-          <p className={EYEBROW}>{copy.whoEyebrow}</p>
-          <h2 className={`${H2} max-w-[820px]`}>
-            {copy.whoTitle1}
-            <br className="hidden md:block" /> {copy.whoTitle2}
-          </h2>
-          <div className="mt-12 grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
-            {copy.audiences.map((a, i) => (
-              <Reveal key={a.who} delay={i * 90} className="rounded-xl border border-white/10 bg-[#0a141f] px-7 py-8">
-                <h3 className="m-0 text-[21px] font-bold text-white">{a.who}</h3>
-                <p className={`mb-0 mt-3 text-base leading-[1.75] ${MUTED}`}>{a.body}</p>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* STRAITS — 세로 스크롤을 가로로 넘기는 해협 카드 */}
-      <section className="pt-16">
-        <StraitRail
-          cards={copy.straits}
-          heading={
-            <>
-              <p className={EYEBROW}>{copy.straitsEyebrow}</p>
-              <h2 className={`${H2} max-w-[820px]`}>{copy.straitsTitle}</h2>
-            </>
-          }
-        />
-      </section>
-
-      {/* NAME — 서비스 소개 */}
-      <section id="name" className="border-y border-white/10 bg-[#081019]">
-        <div className={`${WRAP} flex flex-wrap items-start gap-x-16 gap-y-8 py-24`}>
-          <Reveal className="min-w-0 flex-[1_1_360px]">
-            <p className={EYEBROW}>{copy.nameEyebrow}</p>
-            <h2 className={H2}>
-              {copy.nameTitle}
-            </h2>
-            <p className={`mt-4 text-sm ${MUTED}`}>{copy.nameSub}</p>
-          </Reveal>
-          <Reveal delay={100} className="min-w-0 flex-[1.4_1_440px] space-y-5 text-[17px] leading-[1.85] text-[#d7e0e6]">
-            <p className="m-0">{copy.name1}</p>
-            <p className="m-0">{copy.name2}</p>
-            <p className="m-0 font-semibold text-white">{copy.name3}</p>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* TRUST — 출처와 근거 등급 */}
-      <section id="trust" className={`${WRAP} flex flex-wrap gap-14 pb-20 pt-20`}>
-        <div className="min-w-0 flex-[1_1_380px]">
-          <p className={EYEBROW}>{copy.trustEyebrow}</p>
-          <h2 className={H2}>
-            {copy.trustTitle1}
-            <br />
-            {copy.trustTitle2}
-          </h2>
-          <p className={`mt-6 text-[17px] leading-[1.75] ${MUTED}`}>
-            {copy.trustBody}
-          </p>
-          <ul className="mt-8 grid list-none gap-x-6 gap-y-4 p-0 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
-            {copy.sources.map(([name, what]) => (
-              <li key={name}>
-                <div className="text-[15px] font-semibold text-white">{name}</div>
-                <div className={`text-sm ${MUTED}`}>{what}</div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3">
-          <p className={`mb-1 mt-0 text-sm font-semibold ${MUTED}`}>{copy.badgeTitle}</p>
-          {copy.badges.map((b) => (
-            <div key={b.tag} className="flex flex-wrap items-center gap-4 rounded-lg border border-white/10 bg-[#0a141f] px-5 py-4">
-              <span className={`flex-none rounded px-2.5 py-1 text-sm font-bold ${b.cls}`}>{b.tag}</span>
-              <span className="text-[15px] text-[#d7e0e6]">{b.body}</span>
-            </div>
-          ))}
-          <p className={`mt-2 text-sm leading-relaxed ${MUTED}`}>
-            {copy.badgeFoot}
-          </p>
-        </div>
-      </section>
-
-      {/* FAQ — 접었다 펴는 질문 */}
-      <section id="faq" className="border-t border-white/10">
-        <div className={`${WRAP} py-20`}>
-          <div className="max-w-[900px]">
-            <p className={EYEBROW}>{copy.faqEyebrow}</p>
-            <div className="mt-6">
-              {copy.faq.map((f) => (
-                <FaqItem key={f.q} q={f.q} a={f.a} />
+                      {mod.tag}
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-cv-hairline/40">
+                    {mod.items.map((item) => (
+                      <li key={item.name} className="flex items-start gap-2.5 px-4 py-2.5">
+                        <span className="mt-[7px] h-1 w-1 shrink-0 bg-cv-neon/60" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <div className="text-caption font-medium text-cv-text/85">{item.name}</div>
+                          <div className="mt-1 text-meta leading-relaxed text-cv-text/55">{item.note}</div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className={`border-t border-cv-hairline/60 px-4 py-2.5 ${mono} text-micro leading-relaxed tracking-[0.06em] text-cv-text/55`}>
+                    {mod.foot}
+                  </p>
+                </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <MegaMarquee reverse />
-
-      {/* CTA */}
-      <section id="join" className="border-t border-white/10 bg-[#081019]">
-        <div className={`${WRAP} flex flex-wrap items-start gap-12 pb-24 pt-20`}>
-          <div className="min-w-0 flex-[1_1_420px]">
-            <h2 className="m-0 uppercase text-[clamp(30px,3.8vw,48px)] font-bold leading-[1.28] tracking-[-0.03em] text-white">
-              {copy.ctaTitle1}
-              <br />
-              {copy.ctaTitle2}
-            </h2>
-            <p className={`mt-5 max-w-[520px] text-lg leading-[1.7] ${MUTED}`}>
-              {copy.ctaBody}
-            </p>
-            <div className="mt-8">{renderEnter("footer")}</div>
+        {/* CASE — 사건 파일 */}
+        <section id="case" className="scroll-mt-14 border-t border-cv-hairline/70 bg-[#08090B]">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <SectionHead
+              eyebrow={copy.caseSection.eyebrow}
+              title={copy.caseSection.title}
+              body={copy.caseSection.body}
+              lang={lang}
+            />
+            <div className="mt-10 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+              <LandingClaimTable />
+              <div className="grid gap-px border border-cv-hairline/70 bg-cv-hairline/70 sm:grid-cols-2 lg:grid-cols-1">
+                {copy.caseSection.points.map((point, i) => (
+                  <div key={point.title} className="flex items-start gap-3 bg-cv-void p-4">
+                    <Icon name={CASE_POINT_ICONS[i]} className="mt-0.5 h-3.5 w-3.5 text-cv-neon/70" />
+                    <div>
+                      <h3 className="text-caption font-medium text-cv-text">{point.title}</h3>
+                      <p className="mt-1 text-meta leading-relaxed text-cv-text/55">{point.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-          <LandingSignup />
-        </div>
-      </section>
+        </section>
+
+        {/* INVESTIGATE — 기사 확인 */}
+        <section id="investigate" className="scroll-mt-14 border-t border-cv-hairline/70">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <div className="grid items-center gap-12 lg:grid-cols-[0.95fr_1.05fr]">
+              <div>
+                <SectionHead
+                  eyebrow={copy.investigate.eyebrow}
+                  title={copy.investigate.title}
+                  body={copy.investigate.body}
+                  lang={lang}
+                />
+                <ul className="mt-7 space-y-3 border-t border-cv-hairline/60 pt-6">
+                  {copy.investigate.points.map((point) => (
+                    <li key={point} className="flex items-start gap-2.5">
+                      <span className="mt-[7px] h-1 w-1 shrink-0 bg-cv-neon/60" aria-hidden="true" />
+                      <span className="text-caption leading-relaxed text-cv-text/55">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="relative border border-cv-hairline bg-[#0B0D0F]">
+                <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                  <span className="absolute -left-px -top-px h-2 w-2 border-l border-t border-cv-neon/45" />
+                  <span className="absolute -right-px -top-px h-2 w-2 border-r border-t border-cv-neon/45" />
+                  <span className="absolute -bottom-px -left-px h-2 w-2 border-b border-l border-cv-neon/45" />
+                  <span className="absolute -bottom-px -right-px h-2 w-2 border-b border-r border-cv-neon/45" />
+                </div>
+                <div className="flex items-center justify-between border-b border-cv-hairline/70 px-4 py-2.5">
+                  <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                    {copy.investigate.panel.title}
+                  </span>
+                  <span className={`${mono} text-micro tracking-[0.14em] text-cv-text/55`}>
+                    {copy.investigate.panel.path}
+                  </span>
+                </div>
+                <div className="p-4">
+                  <div className="border border-cv-hairline bg-cv-void p-3">
+                    <p className={`${mono} text-micro uppercase tracking-[0.16em] text-cv-text/55`}>
+                      {copy.investigate.panel.pastedLabel}
+                    </p>
+                    <p className="mt-1.5 text-meta leading-relaxed text-cv-text/60">
+                      {copy.investigate.panel.pasted}
+                    </p>
+                  </div>
+                  <div className="mt-3 divide-y divide-cv-hairline/40 border border-cv-hairline/60">
+                    {copy.investigate.panel.rows.map((row) => (
+                      <div key={row.label} className="flex items-center gap-2.5 px-3 py-2">
+                        <Icon
+                          name={row.state === "ok" ? "check" : row.state === "warn" ? "warn" : "minus"}
+                          className={`h-3 w-3 ${
+                            row.state === "ok" ? "text-cv-neon" : row.state === "warn" ? "text-cv-warn" : "text-cv-text/55"
+                          }`}
+                          width={2.4}
+                        />
+                        <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                          {row.label}
+                        </span>
+                        <span className="ml-auto truncate text-right font-mono text-meta text-cv-text/55">
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 border border-cv-warn/40 bg-cv-warn/[0.05] px-3 py-2.5">
+                    <p className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-warn`}>
+                      {copy.investigate.panel.resultLabel}
+                    </p>
+                    <p className="mt-1 text-meta leading-relaxed text-cv-text/60">
+                      {copy.investigate.panel.result}
+                    </p>
+                  </div>
+                  <p className={`mt-3 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/55`}>
+                    {copy.investigate.panel.note}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* MARITIME — 길목 */}
+        <section id="maritime" className="scroll-mt-14 relative overflow-hidden border-t border-cv-hairline/70">
+          <div className="pointer-events-none absolute inset-0 opacity-20" style={GRID_STYLE} aria-hidden="true" />
+          <div className={`relative ${WRAP} py-14 sm:py-20`}>
+            <div className="grid items-center gap-12 lg:grid-cols-[0.95fr_1.05fr]">
+              <div className="order-2 lg:order-1">
+                <TheaterGlobe
+                  foot={copy.maritime.globeFoot as [string, string]}
+                  points={copy.maritime.chips}
+                  ariaFor={copy.maritime.chipAria}
+                  onFly={onFlyPoint}
+                />
+                <div className="mt-4 grid grid-cols-3 gap-px border border-cv-hairline/70 bg-cv-hairline/70">
+                  {copy.maritime.stats.map((stat) => (
+                    <div key={stat.label} className="bg-cv-void px-3 py-3 text-center">
+                      <div className={`${mono} text-base text-cv-text`}>{stat.n}</div>
+                      <div className={`mt-0.5 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/55`}>
+                        {stat.label}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="order-1 lg:order-2">
+                <SectionHead
+                  eyebrow={copy.maritime.eyebrow}
+                  title={copy.maritime.title}
+                  body={copy.maritime.body}
+                  lang={lang}
+                />
+                <div className="mt-6 flex flex-wrap gap-1.5">
+                  {copy.maritime.chips.map((chip) => (
+                    <ChokePointAction
+                      key={chip.slug}
+                      point={chip}
+                      aria={copy.maritime.chipAria(chip.name)}
+                      onFly={onFlyPoint}
+                      className={`border border-cv-hairline px-2 py-1 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/55 no-underline transition-colors hover:border-cv-neon/60 hover:text-cv-text motion-reduce:transition-none`}
+                    >
+                      {chip.label}
+                    </ChokePointAction>
+                  ))}
+                </div>
+                <div className="mt-5 border border-cv-hairline/70">
+                  <div className="flex items-center gap-2 border-b border-cv-hairline/60 px-3.5 py-2.5">
+                    <Icon name="anchor" className="h-3.5 w-3.5 text-cv-text/35" />
+                    <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                      {copy.maritime.insideTitle}
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-cv-hairline/40">
+                    {copy.maritime.inside.map((line) => (
+                      <li key={line} className="px-3.5 py-2.5 text-meta leading-relaxed text-cv-text/55">
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <p className="mt-4 text-meta leading-relaxed text-cv-text/55">{copy.maritime.note}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* BRIEFING — 브리핑 */}
+        <section id="briefing" className="scroll-mt-14 relative overflow-hidden border-t border-cv-hairline/70">
+          <div className="pointer-events-none absolute inset-0 opacity-20" style={GRID_STYLE} aria-hidden="true" />
+          <div className="pointer-events-none absolute left-1/2 top-0 h-[300px] w-[600px] -translate-x-1/2 rounded-full bg-cv-neon/[0.06] blur-[120px]" aria-hidden="true" />
+          <span id="email-signup" aria-hidden className="block h-0 scroll-mt-24" />
+          <div className={`relative ${WRAP} py-16 sm:py-24`}>
+            <SectionHead
+              eyebrow={copy.briefing.eyebrow}
+              title={copy.briefing.title}
+              body={copy.briefing.body}
+              lang={lang}
+            />
+            <div className="mt-10 grid items-start gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+              <div className="border border-cv-hairline bg-[#0B0D0F]">
+                <div className="flex items-center gap-2 border-b border-cv-hairline/70 px-4 py-2.5">
+                  <Icon name="mail" className="h-3.5 w-3.5 text-cv-text/35" />
+                  <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                    {copy.briefing.schedule.title}
+                  </span>
+                </div>
+                <div className="border-b border-cv-hairline/50 px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className={`${mono} text-meta text-cv-neon`}>{copy.briefing.schedule.dailyTime}</span>
+                    <span className="flex-1 text-meta text-cv-text/70">{copy.briefing.schedule.dailyTitle}</span>
+                  </div>
+                  <p className="mt-1 text-meta leading-relaxed text-cv-text/55">
+                    {copy.briefing.schedule.dailyBody}
+                  </p>
+                </div>
+                <div className="px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className={`${mono} text-meta text-cv-text/55`}>{copy.briefing.schedule.deepTime}</span>
+                    <span className="flex-1 text-meta text-cv-text/70">{copy.briefing.schedule.deepTitle}</span>
+                  </div>
+                  <div className="mt-2.5 divide-y divide-cv-hairline/40">
+                    {copy.briefing.schedule.days.map((day) => (
+                      <div key={day.day} className="flex items-center gap-3 py-1.5">
+                        <span className={`w-7 shrink-0 ${mono} text-micro uppercase tracking-[0.1em] text-cv-text/55`}>
+                          {day.day}
+                        </span>
+                        <span className="text-meta text-cv-text/55">{day.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 border-t border-cv-hairline/60 px-4 py-3">
+                  <Icon name="smartphone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cv-text/30" />
+                  <p className="text-meta leading-relaxed text-cv-text/55">{copy.briefing.schedule.pwa}</p>
+                </div>
+                <div className="grid grid-cols-3 gap-px border-t border-cv-hairline/70 bg-cv-hairline/70">
+                  {copy.briefing.schedule.facts.map((fact) => (
+                    <div key={fact} className="bg-cv-void px-3 py-2.5 text-center">
+                      <span className={`${mono} text-micro leading-relaxed text-cv-text/55`}>{fact}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <LandingSignup />
+                <p
+                  className={`mt-4 border-t border-cv-hairline/50 pt-3 ${mono} text-micro uppercase leading-relaxed tracking-[0.12em] text-cv-text/55`}
+                >
+                  {copy.briefing.betaNote}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ — 묻는 말 */}
+        <section id="faq" className="scroll-mt-14 border-t border-cv-hairline/70 bg-[#08090B]">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+              <div className="max-w-2xl">
+                <Eyebrow lang={lang}>{copy.faq.eyebrow}</Eyebrow>
+                <h2 className="mt-4 text-balance text-2xl font-semibold leading-[1.15] tracking-[-0.02em] text-cv-text sm:text-[2.15rem]">
+                  {copy.faq.title}
+                </h2>
+              </div>
+              <div className="divide-y divide-cv-hairline/60 border-y border-cv-hairline/60">
+                {copy.faq.items.map((item) => (
+                  <details key={item.q} className="group py-4">
+                    <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-caption font-medium text-cv-text/85 transition-colors hover:text-cv-text motion-reduce:transition-none">
+                      {item.q}
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1 shrink-0 ${mono} text-caption leading-none text-cv-text/30 transition-transform group-open:rotate-45 motion-reduce:transition-none`}
+                      >
+                        +
+                      </span>
+                    </summary>
+                    <p className="mt-2.5 max-w-xl text-caption leading-relaxed text-cv-text/55">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
 
       {/* FOOTER */}
-      <footer className="border-t border-white/10 bg-[#05080d] text-[#8796a3]">
-        <div className={`${WRAP} flex flex-wrap justify-between gap-5 py-10 text-sm leading-[1.7]`}>
-          <div>
-            <span className="font-semibold text-[#e6edf2]">{BRAND_NAME[lang]}</span> · PhilSolution
+      <footer className="border-t border-cv-hairline/70 bg-[#060708]">
+        <div className={`${WRAP} py-10`}>
+          <div className="grid gap-8 sm:grid-cols-[1.2fr_1fr]">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="relative flex h-5 w-5 items-center justify-center border border-cv-neon/40">
+                  <span className="h-1 w-1 rounded-full bg-cv-neon" />
+                </span>
+                <span className={`${mono} text-meta font-semibold tracking-[0.2em] text-cv-text`}>
+                  VERDICT<span className="text-cv-neon">·</span>GLOBE
+                </span>
+              </div>
+              <p className="mt-3 max-w-sm text-meta leading-relaxed text-cv-text/55">{copy.footer.tagline}</p>
+              <div className="mt-4">{renderEnter("footer")}</div>
+              <nav aria-label={copy.navAria} className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+                {copy.nav.map((item) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                  >
+                    {item.label}
+                  </a>
+                ))}
+                <a
+                  href="/corrections"
+                  className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                >
+                  {copy.footer.corrections}
+                </a>
+                <a
+                  href={lang === "en" ? "/sources?lang=en" : "/sources"}
+                  className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                >
+                  {copy.footer.sources}
+                </a>
+              </nav>
+            </div>
+
+            <div className="border border-cv-hairline/70 bg-cv-void p-4">
+              <div className="flex items-center justify-between border-b border-cv-hairline/50 pb-2">
+                <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                  {copy.footer.summaryTitle}
+                </span>
+                <span className={`flex items-center gap-1.5 ${mono} text-micro uppercase tracking-[0.14em] text-cv-neon/70`}>
+                  <span className="h-1 w-1 rounded-full bg-cv-neon" />
+                  {copy.footer.summaryStatus}
+                </span>
+              </div>
+              <div className="mt-2.5 space-y-1">
+                {copy.footer.summary.map((line) => (
+                  <p key={line} className="font-mono text-micro leading-relaxed text-cv-text/55">
+                    <span className="text-cv-neon/50">&gt;</span> {line}
+                  </p>
+                ))}
+              </div>
+              <a
+                href="#top"
+                className={`mt-3 inline-flex ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-neon motion-reduce:transition-none`}
+              >
+                ↑ {copy.footer.backToTop}
+              </a>
+            </div>
           </div>
-          <p className="m-0 max-w-[640px]">
-            {copy.footer}
+
+          <p className="mt-8 max-w-[720px] border-t border-cv-hairline/50 pt-5 text-meta leading-relaxed text-cv-text/55">
+            {copy.footer.disclaimer}
           </p>
+          <div
+            className={`mt-4 flex flex-col gap-2 ${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 sm:flex-row sm:items-center sm:justify-between`}
+          >
+            <span>{copy.footer.legal}</span>
+            <span>{copy.footer.independent}</span>
+          </div>
         </div>
       </footer>
     </div>
   );
 }
+
+/** 근거 축 다섯의 아이콘 — 판정 축 이름과 짝을 맞춘다 */
+const AXIS_ICON: Record<string, IconName> = {
+  report: "radio",
+  heat: "satellite",
+  sea: "ship",
+  network: "wifi",
+  quake: "activity",
+};
+
+/** 사건 파일이 안에 무엇을 담는지 — 표, 시간순, 원문, 공유 */
+const CASE_POINT_ICONS: IconName[] = ["table", "timer", "book", "link"];

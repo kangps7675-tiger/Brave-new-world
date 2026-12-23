@@ -1,7 +1,9 @@
 import { rateLimitKey } from "@/lib/auth/clientIdentity";
+import { guardAiRoute } from "@/lib/auth/sessionGuard";
 import { NextRequest, NextResponse } from "next/server";
 import { isApiStubMode } from "@/lib/apiStubMode";
 import {
+  getAnthropicLightModel,
   getAnthropicModel,
   getServerAnthropicApiKey,
   isLlmWhyMattersServerEnabled,
@@ -16,6 +18,7 @@ import {
   type NewsInsightRequestInput,
 } from "@/lib/llm/newsInsightPrompt";
 import { parseAndSanitizeNewsInsight } from "@/lib/llm/newsInsightValidate";
+import { sanitizeGroundedText, summarizeGroundingViolations } from "@/lib/aiGroundingGuard";
 import type { NewsInsightMode } from "@/data/newsInsightCatalog";
 
 export const runtime = "nodejs";
@@ -127,6 +130,8 @@ function emptySafePayload(input: NewsInsightRequestInput): NewsInsightPayload {
  * 발췌(원문) + 하이라이트(카탈로그) + 인사이트(재서술) + mapActions
  */
 export async function POST(request: NextRequest) {
+  const guard = await guardAiRoute(request);
+  if (guard) return guard;
   const ip = clientIp(request);
 
   let body: Record<string, unknown> = {};
@@ -188,12 +193,12 @@ export async function POST(request: NextRequest) {
   const system = buildNewsInsightSystem(lang, mode);
   const user = buildNewsInsightUserMessage(input);
 
-  async function runClaude(apiKey: string, billing: string, callMode: string) {
+  async function runClaude(apiKey: string, billing: string, callMode: string, model: string) {
     const result = await callClaudeMessages({
       apiKey,
       system,
       user,
-      model: getAnthropicModel(),
+      model,
       maxTokens: 1600,
     });
     if (!result.ok) {
@@ -207,6 +212,27 @@ export async function POST(request: NextRequest) {
     }
     const sanitized = parseAndSanitizeNewsInsight(result.text, corpus, mode);
     const payload = sanitized ?? emptySafePayload(input);
+    if (payload.insight) {
+      // 기사 본문·제목 밖의 URL·수치·단정 표현이 인사이트에 섞이면 걷어 낸다
+      const grounded = sanitizeGroundedText(payload.insight, {
+        sourceText: [corpus, input.title, input.url, input.source ?? "", input.publishedAt ?? ""].join("\n"),
+        allowedUrls: [input.url],
+        lang,
+      });
+      if (grounded.changed) {
+        console.warn(
+          JSON.stringify({
+            route: "/api/claude/news-insight",
+            level: "warn",
+            message: "ai-grounding",
+            billing,
+            violations: summarizeGroundingViolations(grounded.violations),
+            droppedSentences: grounded.droppedSentences,
+          }),
+        );
+      }
+      payload.insight = grounded.text;
+    }
     if (!payload.insight) {
       payload.insight = fallbackInsightOnError(input);
     }
@@ -245,7 +271,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const out = await runClaude(userKey, "user-byok", "deep");
+    // 유저 키(BYOK)로 깊게 보는 요청은 유저가 고른 모델 그대로 — 서버가 값을 깎지 않는다
+    const out = await runClaude(userKey, "user-byok", "deep", getAnthropicModel());
     if (out.error) {
       return NextResponse.json(
         {
@@ -272,7 +299,8 @@ export async function POST(request: NextRequest) {
   if (isLlmWhyMattersServerEnabled() && ip && allowServerDay(ip)) {
     const serverKey = getServerAnthropicApiKey();
     if (serverKey) {
-      const out = await runClaude(serverKey, "server-short", "quick");
+      // 서버 키로 나가는 짧은 요약 — 경량 모델로 충분하다
+      const out = await runClaude(serverKey, "server-short", "quick", getAnthropicLightModel());
       if (!out.error) {
         return NextResponse.json({
           ok: true,

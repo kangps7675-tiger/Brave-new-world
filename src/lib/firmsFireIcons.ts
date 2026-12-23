@@ -1,15 +1,16 @@
 /**
- * NASA FIRMS — MapLibre symbol용 불꽃·연기 스프라이트.
- * 네온 점 크기 불 + 바로 주변만 옅은 연기 (과한 기둥·환한 심지 금지).
+ * NASA FIRMS — MapLibre symbol용 불꽃 글로우 스프라이트.
+ * 짙은 주황~호박~금빛 외곽 번짐 + 중간 불꽃 링 + 밝은 황백색 코어.
+ * 연기(회색·검은 번짐)는 그리지 않는다.
  */
 
 export type FirmsFireIconCause = "combat" | "exercise" | "none";
 
-/** v2 — 소형 네온 점 스타일 (구버전 캐시 회피) */
+/** v3 — 연기 없는 불꽃 글로우 스타일 (구버전 캐시·연기 스프라이트 회피) */
 export const FIRMS_FIRE_ICON_IDS = {
-  combat: "firms-fire-combat-v2",
-  exercise: "firms-fire-exercise-v2",
-  none: "firms-fire-wildfire-v2",
+  combat: "firms-fire-combat-v3",
+  exercise: "firms-fire-exercise-v3",
+  none: "firms-fire-wildfire-v3",
 } as const;
 
 export function firmsFireIconId(cause: string | undefined | null): string {
@@ -18,77 +19,100 @@ export function firmsFireIconId(cause: string | undefined | null): string {
   return FIRMS_FIRE_ICON_IDS.none;
 }
 
+type FirmsFirePalette = {
+  /** 외곽 번짐 — 짙은 주황~붉은 주황 */
+  glow: string;
+  /** 번짐 바깥 가장자리 — 더 붉고 어두운 주황 */
+  deep: string;
+  /** 불꽃 몸통 — 호박빛 주황 */
+  flame: string;
+  /** 중간 불꽃 링 — 밝은 호박·금빛 */
+  ring: string;
+  /** 코어 — 부드러운 금빛 노랑 */
+  core: string;
+  /** 코어 중심 — 거의 흰 황백색 */
+  hot: string;
+};
+
+export const FIRMS_FIRE_PALETTES: Record<FirmsFireIconCause, FirmsFirePalette> = {
+  combat: {
+    glow: "#ff4f1f",
+    deep: "#c83e14",
+    flame: "#ff7b33",
+    ring: "#ff9a45",
+    core: "#ffeab8",
+    hot: "#fffbe8",
+  },
+  exercise: {
+    glow: "#ff9b2a",
+    deep: "#cc7418",
+    flame: "#ffb044",
+    ring: "#ffc862",
+    core: "#fff3c6",
+    hot: "#fffdea",
+  },
+  none: {
+    glow: "#ff7a1e",
+    deep: "#d0521a",
+    flame: "#ff9236",
+    ring: "#ffb350",
+    core: "#fff0c2",
+    hot: "#fffbe6",
+  },
+};
+
 function wrap(body: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="80" viewBox="0 0 32 40">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">${body}</svg>`;
 }
 
-/** 소형 불점 + 국소 연기 (앵커 = 하단) */
-function fireScene(opts: {
-  smoke: string;
-  smokeSoft: string;
-  flame: string;
-  core: string;
-  glow: string;
-}): string {
-  const { smoke, smokeSoft, flame, core, glow } = opts;
+/**
+ * 용암처럼 번지는 개별 점 광원 (앵커 = 중심).
+ * 한 장 안에 외곽 번짐 글로우 · 중간 불꽃 링 · 밝은 코어를 겹쳐 그린다.
+ * 크기는 FIRMS_ICON_SIZE_BY_ZOOM(줌) × iconSizeFactor(FRP 강도)가 함께 키운다.
+ */
+function fireScene(palette: FirmsFirePalette): string {
+  const { glow, deep, flame, ring, core, hot } = palette;
   return wrap(`
     <defs>
-      <radialGradient id="gDot" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="${core}" stop-opacity="0.9"/>
-        <stop offset="45%" stop-color="${flame}" stop-opacity="0.75"/>
+      <radialGradient id="gGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="${glow}" stop-opacity="0.44"/>
+        <stop offset="36%" stop-color="${glow}" stop-opacity="0.3"/>
+        <stop offset="68%" stop-color="${deep}" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="${deep}" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gRing" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="${ring}" stop-opacity="0.34"/>
+        <stop offset="42%" stop-color="${ring}" stop-opacity="0.54"/>
+        <stop offset="62%" stop-color="${ring}" stop-opacity="0.86"/>
+        <stop offset="80%" stop-color="${flame}" stop-opacity="0.5"/>
         <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
       </radialGradient>
-      <radialGradient id="gHalo" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="${flame}" stop-opacity="0.28"/>
-        <stop offset="70%" stop-color="${glow}" stop-opacity="0.08"/>
-        <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
-      </radialGradient>
-      <radialGradient id="gSmoke" cx="50%" cy="70%" r="55%">
-        <stop offset="0%" stop-color="${smoke}" stop-opacity="0.32"/>
-        <stop offset="55%" stop-color="${smokeSoft}" stop-opacity="0.14"/>
-        <stop offset="100%" stop-color="${smokeSoft}" stop-opacity="0"/>
+      <radialGradient id="gCore" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="${hot}" stop-opacity="1"/>
+        <stop offset="28%" stop-color="${core}" stop-opacity="1"/>
+        <stop offset="52%" stop-color="${core}" stop-opacity="0.86"/>
+        <stop offset="74%" stop-color="${ring}" stop-opacity="0.5"/>
+        <stop offset="90%" stop-color="${flame}" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="${flame}" stop-opacity="0"/>
       </radialGradient>
     </defs>
 
-    <!-- 국소 연기 — 불 주변·바로 위만, 옅게 여러 겹 -->
-    <ellipse cx="16" cy="22" rx="9" ry="11" fill="url(#gSmoke)"/>
-    <ellipse cx="12" cy="18" rx="5.5" ry="7" fill="${smoke}" opacity="0.16"/>
-    <ellipse cx="20" cy="16" rx="6" ry="8" fill="${smokeSoft}" opacity="0.14"/>
-    <ellipse cx="15" cy="12" rx="4.5" ry="5.5" fill="${smoke}" opacity="0.12"/>
-    <ellipse cx="19" cy="10" rx="5" ry="6" fill="${smokeSoft}" opacity="0.1"/>
-    <ellipse cx="16" cy="7" rx="3.8" ry="4.2" fill="${smoke}" opacity="0.08"/>
+    <!-- 외곽 번짐 글로우 -->
+    <circle cx="16" cy="16" r="15.5" fill="url(#gGlow)"/>
 
-    <!-- 약한 할로 (네온보다 덜 환하게) -->
-    <circle cx="16" cy="30" r="7.5" fill="url(#gHalo)"/>
+    <!-- 중간 불꽃 링 -->
+    <circle cx="16" cy="16" r="9.2" fill="url(#gRing)"/>
 
-    <!-- 작은 불점 -->
-    <circle cx="16" cy="30" r="3.4" fill="url(#gDot)"/>
-    <circle cx="16" cy="30" r="1.35" fill="${core}" opacity="0.55"/>
+    <!-- 밝은 황백색·금빛 코어 -->
+    <circle cx="16" cy="16" r="6.8" fill="url(#gCore)"/>
+    <circle cx="16" cy="16" r="2.2" fill="${hot}" opacity="0.95"/>
   `);
 }
 
 export const FIRMS_FIRE_SVGS: Record<FirmsFireIconCause, string> = {
-  combat: fireScene({
-    smoke: "#6b7280",
-    smokeSoft: "#9ca3af",
-    flame: "#e85a42",
-    core: "#f0b090",
-    glow: "#c43c28",
-  }),
-  exercise: fireScene({
-    smoke: "#78716c",
-    smokeSoft: "#a8a29e",
-    flame: "#d4922a",
-    core: "#e8c878",
-    glow: "#b07820",
-  }),
-  none: fireScene({
-    smoke: "#6b6560",
-    smokeSoft: "#9a948c",
-    flame: "#e07030",
-    core: "#e8b878",
-    glow: "#c05820",
-  }),
+  combat: fireScene(FIRMS_FIRE_PALETTES.combat),
+  exercise: fireScene(FIRMS_FIRE_PALETTES.exercise),
+  none: fireScene(FIRMS_FIRE_PALETTES.none),
 };
 
 function loadSvgImage(svg: string, width: number, height: number): Promise<HTMLImageElement> {
@@ -109,7 +133,7 @@ type MapLike = {
   ) => void;
 };
 
-/** MapLibre 스타일에 FIRMS 불꽃·연기 아이콘 등록 */
+/** MapLibre 스타일에 FIRMS 불꽃 글로우 아이콘 등록 */
 export async function ensureFirmsFireImages(map: MapLike): Promise<void> {
   const entries: Array<[FirmsFireIconCause, string]> = [
     ["combat", FIRMS_FIRE_ICON_IDS.combat],
@@ -119,7 +143,9 @@ export async function ensureFirmsFireImages(map: MapLike): Promise<void> {
   await Promise.all(
     entries.map(async ([cause, id]) => {
       if (map.hasImage(id)) return;
-      const img = await loadSvgImage(FIRMS_FIRE_SVGS[cause], 64, 80);
+      const img = await loadSvgImage(FIRMS_FIRE_SVGS[cause], 64, 64);
+      // 동시에 두 곳이 같은 아이콘을 요청했을 수 있다 — 이미 들어갔으면 다시 더하지 않는다
+      if (map.hasImage(id)) return;
       map.addImage(id, img, { pixelRatio: 2 });
     }),
   );

@@ -244,6 +244,15 @@ export function withUnverifiedTitleMark(
   return `${title.trim()} ${tag}`;
 }
 
+/**
+ * 무료 번역이 뜻을 뒤집어 버린 글(`translationHeld`) — 한국어 판은 원문 제목 끝에 「(번역 보류)」를 단다.
+ * 영어 제목만 덩그러니 남으면 번역이 빠진 것처럼 보인다(2026-12-23 18차 점검).
+ */
+export function withTranslationHeldMark(title: string, lang: LabelLanguage, held: boolean | null | undefined): string {
+  if (lang === "en" || !held || !title.trim() || /\(번역 보류\)\s*$/.test(title)) return title;
+  return `${title.trim()} (번역 보류)`;
+}
+
 type NewsTitleItem = {
   title: string;
   titleKo?: string | null;

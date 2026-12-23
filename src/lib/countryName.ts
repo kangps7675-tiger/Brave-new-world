@@ -1,5 +1,5 @@
-const ORG_KO: Record<string, string> = { nato: "나토", eu: "EU", un: "유엔", iaea: "IAEA" };
-const ORG_EN: Record<string, string> = { nato: "NATO", eu: "European Union", un: "United Nations", iaea: "IAEA" };
+const ORG_KO: Record<string, string> = { nato: "나토", eu: "EU", un: "유엔", iaea: "IAEA", imo: "국제해사기구", opec: "OPEC", imf: "IMF", icrc: "국제적십자위원회", wto: "세계무역기구(WTO)", oecd: "경제협력개발기구(OECD)", bis: "국제결제은행(BIS)", opcw: "화학무기금지기구(OPCW)" };
+const ORG_EN: Record<string, string> = { nato: "NATO", eu: "European Union", un: "United Nations", iaea: "IAEA", imo: "International Maritime Organization", opec: "OPEC", imf: "IMF", icrc: "ICRC", wto: "World Trade Organization", oecd: "OECD", bis: "Bank for International Settlements", opcw: "Organisation for the Prohibition of Chemical Weapons" };
 
 const cache = new Map<string, string>();
 

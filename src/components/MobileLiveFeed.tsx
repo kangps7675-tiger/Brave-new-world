@@ -1,5 +1,6 @@
 "use client";
 
+import { withTranslationHeldMark } from "@/lib/newfeedsI18n";
 import { useEffect, useMemo, useState } from "react";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { deskCategory, type DeskCategory } from "@/components/globe/LiveFlashDesk";
@@ -10,10 +11,26 @@ import { hasStackLocation, stackSourceName, type StackItem } from "@/lib/inciden
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import { classifyRegionalPosture } from "@/lib/liveuamap/regionalPosture";
 import { splitLiveuaTitleBody } from "@/lib/liveuamap/peelTitleUrls";
+import { stripRawUrls } from "@/lib/parchmentText";
+import { ParchmentSourceButton } from "@/components/ParchmentSourceButton";
 import { findRelatedPhoto } from "@/lib/news/relatedPhoto";
 import { newsAboutVessel, type NewsRef } from "@/lib/news/vesselNews";
+import { capexContextFor } from "@/lib/capexContext";
+import { CapexContextRow } from "@/components/CapexContextRow";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
+import { formatBaselineMultiple } from "@/lib/signalBaseline";
+import { physicalMovesFromItems } from "@/lib/liveDesk/signalBoard";
+import {
+  selectTraderTriggers,
+  traderTriggerKindLabel,
+  traderTriggerStateLabel,
+} from "@/lib/traderGeopoliticalTriggers";
+import {
+  ALLIANCE_GREYZONE_BADGE,
+  ALLIANCE_GREYZONE_PHASE_LABEL,
+  pickAllianceGreyzoneSignals,
+} from "@/lib/allianceGreyzoneSignals";
 
 const CAT: Record<DeskCategory, { ko: string; en: string; cls: string }> = {
   flash: { ko: "속보", en: "Flash", cls: "bg-red-500/30 text-red-100" },
@@ -61,9 +78,24 @@ export function MobileLiveFeed({ lang, items, shipIds, newsPool, newsRefs }: Pro
   const [openId, setOpenId] = useState<string | null>(null);
 
   const sorted = useMemo(() => [...items].sort((a, b) => b.at - a.at), [items]);
+  /** 물리 이상치(평시 대비 배수) · 선행 트리거 · 회색지대/동맹 조항 — 기사 피드보다 먼저 스캔한다 */
+  const physical = useMemo(() => physicalMovesFromItems(sorted, 3), [sorted]);
+  const triggers = useMemo(() => selectTraderTriggers(newsPool, { now, limit: 3 }), [newsPool, now]);
+  const greyzone = useMemo(() => pickAllianceGreyzoneSignals(newsPool, 2), [newsPool]);
+  const signalIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of physical) set.add(p.id);
+    for (const t of triggers) set.add(t.item.id);
+    for (const g of greyzone) set.add(g.id);
+    return set;
+  }, [physical, triggers, greyzone]);
   const rows = useMemo(
-    () => sorted.map((it) => ({ it, cat: deskCategory(it, shipIds.has(it.id)) })),
-    [sorted, shipIds],
+    () =>
+      sorted
+        .map((it) => ({ it, cat: deskCategory(it, shipIds.has(it.id)) }))
+        // 시그널 카드가 있으면 피드 맨 위로 — 기사 제목에 묻히지 않게
+        .sort((a, b) => Number(signalIds.has(b.it.id)) - Number(signalIds.has(a.it.id)) || b.it.at - a.it.at),
+    [sorted, shipIds, signalIds],
   );
   const shown = filter === "all" ? rows : rows.filter((r) => r.cat === filter);
   const tr = useTr(shown.map((r) => r.it.title), lang);
@@ -100,6 +132,75 @@ export function MobileLiveFeed({ lang, items, shipIds, newsPool, newsRefs }: Pro
 
   return (
     <div className="mt-3 space-y-2.5">
+      {/* 핵심 시그널 스캔 — 배수·선행 트리거·동맹 조항 신호를 기사 피드보다 먼저 */}
+      {physical.length > 0 || triggers.length > 0 || greyzone.length > 0 ? (
+        <section
+          aria-label={en ? "Signal scan" : "시그널 스캔"}
+          data-mobile-feed-signal-scan
+          className="space-y-1 rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-2.5 py-2"
+        >
+          <p className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-amber-200/90">
+            {en ? "Signal scan · flashes before the feed" : "시그널 스캔 · 기사 피드보다 먼저"}
+          </p>
+          {physical.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              onClick={() => setOpenId(row.id)}
+              className="flex w-full items-baseline gap-1.5 text-left"
+              data-mobile-feed-signal="physical"
+            >
+              <span className="shrink-0 rounded-sm bg-rose-500/25 px-1 font-mono text-micro font-bold tabular-nums text-rose-100">
+                {formatBaselineMultiple(row.multiple)}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-micro text-slate-100">{row.title}</span>
+              <span aria-hidden className="text-micro text-amber-200">
+                →
+              </span>
+            </button>
+          ))}
+          {triggers.map((t) => (
+            <button
+              key={t.item.id}
+              type="button"
+              onClick={() => setOpenId(t.item.id)}
+              className="flex w-full items-baseline gap-1.5 text-left"
+              data-mobile-feed-signal="trigger"
+              data-mobile-feed-trigger-kind={t.kind}
+            >
+              <span className="shrink-0 rounded-sm border border-amber-300/40 px-1 font-mono text-micro font-bold text-amber-100">
+                {en ? "TRIGGER" : "트리거"} · {traderTriggerKindLabel(t.kind, en ? "en" : "ko")}
+              </span>
+              <span className="shrink-0 font-mono text-micro text-amber-200/80">
+                {traderTriggerStateLabel(t.state, en ? "en" : "ko")}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-micro text-slate-100">
+                {t.item.titleKo?.trim() || withTranslationHeldMark(t.item.title, en ? "en" : "ko", t.item.translationHeld)}
+              </span>
+            </button>
+          ))}
+          {greyzone.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => setOpenId(g.id)}
+              className="flex w-full items-baseline gap-1.5 text-left"
+              data-mobile-feed-signal="greyzone"
+              data-mobile-feed-greyzone-kind={g.signal.kind}
+            >
+              <span className="shrink-0 rounded-sm border border-cyan-300/40 px-1 font-mono text-micro font-bold text-cyan-100">
+                {en ? ALLIANCE_GREYZONE_PHASE_LABEL[g.signal.phase].en : ALLIANCE_GREYZONE_PHASE_LABEL[g.signal.phase].ko}
+              </span>
+              <span className="shrink-0 font-mono text-micro text-slate-400">
+                {en ? ALLIANCE_GREYZONE_BADGE[g.signal.kind].en : ALLIANCE_GREYZONE_BADGE[g.signal.kind].ko}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-micro text-slate-100">
+                {en ? g.titleEn : g.titleKo}
+              </span>
+            </button>
+          ))}
+        </section>
+      ) : null}
       <div className="flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-2">
         <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-rose-400" aria-hidden />
         <p className="text-[12.5px] text-slate-200">
@@ -227,10 +328,21 @@ function FeedDetail({
     [item.vesselName, newsRefs],
   );
   const tr = useTr([item.title, peeled?.title, rawBody, related?.articleTitle, ...basis, ...news.map((n) => n.title)], lang);
-  const title = tr(peeled ? peeled.title : item.title);
-  const body = tr(rawBody);
+  const title = stripRawUrls(tr(peeled ? peeled.title : item.title));
+  const body = stripRawUrls(tr(rawBody));
+  const sourceHref = item.url || ev?.sourceUrl || peeled?.sourceUrl || null;
   const shown = photos[Math.min(photoIdx, Math.max(0, photos.length - 1))];
   const kindLabel = en ? CAT[cat].en : CAT[cat].ko;
+  /** 국책·전략 투자 속보면 동일 산업군 참고 상장사·대표 거점을 붙인다(투자 권유 아님) */
+  const capexCtx = useMemo(
+    () =>
+      capexContextFor(item.title || item.titleEn || "", body || item.detail || null) ??
+      (item.titleEn && item.titleEn !== item.title
+        ? capexContextFor(item.titleEn, body || item.detail || null)
+        : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.title, item.titleEn, body, item.detail],
+  );
 
   return (
     <div className="mt-3 space-y-3 pb-4">
@@ -301,6 +413,17 @@ function FeedDetail({
 
       <h2 className="text-body font-semibold leading-snug text-slate-50">{title}</h2>
       {body ? <p className="whitespace-pre-line text-caption leading-relaxed text-slate-300">{body}</p> : null}
+      {capexCtx ? (
+        <div data-mobile-capex-context>
+          <CapexContextRow
+            lang={en ? "en" : "ko"}
+            context={capexCtx}
+            tone="terminal"
+            maxTickers={5}
+            showFocus
+          />
+        </div>
+      ) : null}
 
       {basis.length > 0 ? (
         <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
@@ -332,15 +455,12 @@ function FeedDetail({
       <p className="text-micro tabular-nums text-slate-500">
         {en ? "Source" : "출처"}: {stackSourceName(item)} · {new Date(item.at).toISOString().slice(0, 16).replace("T", " ")} UTC ·{" "}
         {hasStackLocation(item) ? `${item.lat.toFixed(3)}, ${item.lng.toFixed(3)}` : null}
-        {item.url && /^https?:\/\//i.test(item.url) ? (
-          <>
-            {" · "}
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="underline">
-              {en ? "original" : "원문"}
-            </a>
-          </>
-        ) : null}
       </p>
+      {sourceHref ? (
+        <div className="mt-2">
+          <ParchmentSourceButton href={sourceHref} en={en} tone="mobile-dark" source="mobile" />
+        </div>
+      ) : null}
     </div>
   );
 }

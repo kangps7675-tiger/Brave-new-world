@@ -7,8 +7,8 @@ export const LAYER_CATEGORY_COPY: Record<
   map: {
     title: { ko: "지도 · 지명", en: "Map & places" },
     hint: {
-      ko: "도시명 · 철도 (국경선·해안선은 항상 표시)",
-      en: "City labels · railways (borders & coastlines always shown)",
+      ko: "도시명 · 철도 · 구름 (국경선·해안선은 항상 표시)",
+      en: "City labels · railways · clouds (borders & coastlines always shown)",
     },
   },
   conflict: {
@@ -28,8 +28,8 @@ export const LAYER_CATEGORY_COPY: Record<
   transport: {
     title: { ko: "운송 · 통신", en: "Transport & telecom" },
     hint: {
-      ko: "항로 · 해저 케이블 · 공항·항구 · 요충지",
-      en: "Shipping lanes · subsea cables · airports & ports · chokepoints",
+      ko: "민항기 · 선박 · 항로 · 해저 케이블",
+      en: "Civil aircraft · vessels · lanes · subsea cables",
     },
   },
   military: {
@@ -59,6 +59,7 @@ export const LAYER_CATEGORY_COPY: Record<
 export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
   "city-labels": { ko: "도시명", en: "City labels" },
   rail: { ko: "철도", en: "Railways" },
+  clouds: { ko: "실시간 구름", en: "Live clouds" },
   ukraine: { ko: "누가 어디를 잡았나 (우크라·중동)", en: "Who holds the ground (UA · ME)" },
   neptun: { ko: "우크라이나 공중 위협 (실시간)", en: "Ukraine air threats (live)" },
   "east-asia-neon": { ko: "동아시아 대치·발사", en: "East Asia standoffs & launches" },
@@ -171,7 +172,7 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
   "logistics-stress": { ko: "혼잡·위험 해협 표시", en: "Color risky & congested straits" },
   "gscpi-gauge": { ko: "공급망 압력", en: "Supply-chain pressure" },
   "critical-nodes": { ko: "핵심 인프라 노드", en: "Critical infrastructure nodes" },
-  ais: { ko: "위장·그림자 함대", en: "Spoofed & shadow fleet" },
+  ais: { ko: "선박 (AIS)", en: "Vessels (AIS)" },
   "disguised-vessels": { ko: "위장·그림자 함대", en: "Spoofed & shadow fleet" },
   "military-bases": { ko: "군사기지", en: "Military bases" },
   "military-bases-us": { ko: "미군", en: "US forces" },
@@ -196,7 +197,7 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
     ko: "중국 사일로 후보 조사지",
     en: "Chinese silo survey grids",
   },
-  "military-air": { ko: "군사 항공기", en: "Military aircraft" },
+  "military-air": { ko: "군용기", en: "Military aircraft" },
   intel: { ko: "정보·감시 거점", en: "Intel & surveillance sites" },
   refugee: { ko: "난민 캠프", en: "Refugee camps" },
   firms: { ko: "위성 화재 감지", en: "Satellite fire detection" },
@@ -205,7 +206,7 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
   space: { ko: "우주 발사", en: "Space launches" },
   "recon-satellites": { ko: "정찰위성", en: "Reconnaissance satellites" },
   "gps-interference": { ko: "GPS 재밍", en: "GPS jamming" },
-  "air-traffic": { ko: "항공기 운항", en: "Flight activity" },
+  "air-traffic": { ko: "민항기", en: "Civil aircraft" },
   economic: { ko: "경제 중심지", en: "Economic hubs" },
   "ai-dc": { ko: "AI 데이터센터", en: "AI data centers" },
   sanctions: { ko: "제재 대상", en: "Sanctioned entities" },
@@ -213,6 +214,16 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
 
 /** 상세 문구 한글 → EN (긴 구문 우선) */
 const DETAIL_KO_TO_EN: Array<[RegExp, string]> = [
+  [/사건 (\d+)건/g, "$1 events"],
+  [/교차 보도 묶음/g, "cross-reported clusters"],
+  [/검은 원 빗금/g, "black hatched circles"],
+  [/훈련·낙하지·케이블/g, "exercises · drop zones · cables"],
+  [/중·러·이·북 허브·관계선/g, "CN·RU·IR·KP hubs · ties"],
+  [/파이프라인·터미널/g, "pipelines · terminals"],
+  [/공시 기반 훈련 구역/g, "notified exercise areas"],
+  [/전장 열감지/g, "Battlefield thermal"],
+  [/폭격추정/g, "est. strikes"],
+  [/전 전장 공격·교전 보도/g, "attack & combat reports, all theaters"],
   [/주요 도시/g, "major cities"],
   [/노선/g, "routes"],
   [/서버 설정 꺼짐 \(NEPTUN_ENABLED\)/g, "Server setting off (NEPTUN_ENABLED)"],

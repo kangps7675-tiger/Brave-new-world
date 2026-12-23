@@ -1,18 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   TERRAIN_OCEAN_FILL,
-  BASEMAP_SPACE_BACKGROUND,
+  BASEMAP_INTEL_LAND,
+  BASEMAP_TERRAIN_BASE,
+  INTEL_OCEAN_FILL,
+  INTEL_WATERWAY_COLOR,
+  BASEMAP_HILLSHADE_LAYER_ID,
   TERRAIN_MIN_ZOOM,
+  applyBasemapHillshade,
   applyBasemapOceanColors,
+  applyBasemapSky,
   applyBasemapSpaceBackground,
   applyBasemapTerrain,
   shouldEnableBasemapTerrain,
   fogForBasemapMode,
+  skyForBasemapMode,
+  skyForSun,
   type BasemapMapLike,
 } from "@/lib/basemapMode";
 
 function makeMap(layers: { id: string; type?: string; "source-layer"?: string }[]) {
   const paints = new Map<string, Record<string, unknown>>();
+  const added: { id: string; type?: string; beforeId?: string; paint?: Record<string, unknown> }[] =
+    [];
   const map: BasemapMapLike = {
     getStyle: () => ({ layers }),
     getLayer: (id) => layers.find((l) => l.id === id) ?? undefined,
@@ -23,10 +33,20 @@ function makeMap(layers: { id: string; type?: string; "source-layer"?: string }[
       paints.set(id, cur);
     },
     setFog: vi.fn(),
+    setSky: vi.fn(),
     setTerrain: vi.fn(),
     getSource: vi.fn(),
+    addLayer: (layer, beforeId) => {
+      added.push({
+        id: String(layer.id),
+        type: layer.type as string,
+        beforeId,
+        paint: layer.paint as Record<string, unknown>,
+      });
+    },
+    removeLayer: vi.fn(),
   };
-  return { map, paints };
+  return { map, paints, added };
 }
 
 describe("applyBasemapOceanColors", () => {
@@ -40,18 +60,28 @@ describe("applyBasemapOceanColors", () => {
     applyBasemapOceanColors(map, "terrain");
     expect(paints.get("water")?.["fill-color"]).toBe(TERRAIN_OCEAN_FILL);
     expect(paints.get("waterway_river")?.["line-color"]).toBe(TERRAIN_OCEAN_FILL);
-    expect(paints.get("natural_earth")?.["raster-opacity"]).toBeTruthy();
+    // 흰 Natural Earth 래스터는 여기서 건드리지 않는다 — 지형 모드에서는 applyBasemapSatelliteImagery가 숨긴다
+    expect(paints.get("natural_earth")).toBeUndefined();
   });
 
-  it("no-ops in intel mode", () => {
-    const { map, paints } = makeMap([{ id: "water", type: "fill", "source-layer": "water" }]);
+  it("paints the intel ocean deep navy instead of near-black", () => {
+    const { map, paints } = makeMap([
+      { id: "background", type: "background" },
+      { id: "water", type: "fill", "source-layer": "water" },
+      { id: "waterway", type: "line", "source-layer": "waterway" },
+    ]);
     applyBasemapOceanColors(map, "intel");
-    expect(paints.size).toBe(0);
+    expect(paints.get("water")?.["fill-color"]).toBe(INTEL_OCEAN_FILL);
+    expect(paints.get("waterway")?.["line-color"]).toBe(INTEL_WATERWAY_COLOR);
+    // 바다가 육지 바탕보다 어두워야 해안선이 산다
+    const water = INTEL_OCEAN_FILL.match(/\d+/g)!.map(Number);
+    const land = BASEMAP_INTEL_LAND.slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+    expect(water[0] + water[1] + water[2]).toBeLessThan(land[0] + land[1] + land[2]);
   });
 });
 
-describe("fog and space background", () => {
-  it("uses a bright atmosphere on terrain and the war-room fog on intel", () => {
+describe("fog, sky and space background", () => {
+  it("keeps the legacy fog payloads for older builds", () => {
     const terrain = fogForBasemapMode("terrain");
     const intel = fogForBasemapMode("intel");
     expect(terrain.color).toMatch(/198,\s*218,\s*238/);
@@ -59,27 +89,120 @@ describe("fog and space background", () => {
     expect(terrain["space-color"]).toBeDefined();
   });
 
-  it("does not paint Liberty land background as space in terrain mode", () => {
-    const { map, paints } = makeMap([{ id: "background", type: "background" }]);
-    applyBasemapSpaceBackground(map, "terrain");
-    expect(paints.size).toBe(0);
+  it("gives the intel globe a rim glow with dark space", () => {
+    const intel = skyForBasemapMode("intel");
+    const skyColor = intel["sky-color"]!.match(/\d+/g)!.map(Number);
+    const horizon = intel["horizon-color"]!.match(/\d+/g)!.map(Number);
+    // 우주는 거의 검정, 지평선은 그보다 밝은 청색
+    expect(skyColor[0] + skyColor[1] + skyColor[2]).toBeLessThan(40);
+    expect(horizon[2]).toBeGreaterThan(horizon[0]);
+    expect(horizon[0] + horizon[1] + horizon[2]).toBeGreaterThan(80);
+    expect(Number(intel["atmosphere-blend"])).toBeGreaterThan(0.5);
   });
 
-  it("paints intel background as space, matching the war-room void", () => {
+  it("applies sky through setSky", () => {
+    const { map } = makeMap([]);
+    expect(applyBasemapSky(map, "intel")).toBe(true);
+    expect(map.setSky).toHaveBeenCalledWith(skyForBasemapMode("intel"));
+  });
+
+  it("reports false when the build has no setSky", () => {
+    const { map } = makeMap([]);
+    const legacy = { ...map, setSky: undefined } as BasemapMapLike;
+    expect(applyBasemapSky(legacy, "intel")).toBe(false);
+  });
+
+  it("terrain mode paints the Liberty background with the dark sea base instead of cream white", () => {
+    const { map, paints } = makeMap([
+      { id: "background", type: "background" },
+      { id: "water", type: "fill", "source-layer": "water" },
+    ]);
+    applyBasemapSpaceBackground(map, "terrain");
+    expect(paints.get("background")?.["background-color"]).toBe(BASEMAP_TERRAIN_BASE);
+    expect(paints.get("water")).toBeUndefined();
+    // Liberty 기본 크림(#f8f4f0)보다 확실히 어둡다 — 타일 로딩 틈이 하얗게 번쩍이지 않는다
+    const base = BASEMAP_TERRAIN_BASE.slice(1).match(/../g)!.map((h) => parseInt(h, 16));
+    expect(base[0] + base[1] + base[2]).toBeLessThan(120);
+  });
+
+  it("lifts the intel land base off the void so it reads as land", () => {
     const { map, paints } = makeMap([{ id: "background", type: "background" }]);
     applyBasemapSpaceBackground(map, "intel");
-    expect(paints.get("background")?.["background-color"]).toBe(BASEMAP_SPACE_BACKGROUND);
+    expect(paints.get("background")?.["background-color"]).toBe(BASEMAP_INTEL_LAND);
+  });
+});
+
+describe("applyBasemapHillshade", () => {
+  const layers = [
+    { id: "background", type: "background" },
+    { id: "water", type: "fill", "source-layer": "water" },
+    { id: "place_country_major", type: "symbol" },
+  ];
+
+  it("adds a dark monochrome hillshade just under the water fill (지형 위성 바탕)", () => {
+    const { map, added } = makeMap(layers);
+    map.getSource = () => ({});
+    applyBasemapHillshade(map, "terrain");
+    expect(added).toHaveLength(1);
+    const layer = added[0]!;
+    expect(layer.id).toBe(BASEMAP_HILLSHADE_LAYER_ID);
+    expect(layer.type).toBe("hillshade");
+    expect(layer.beforeId).toBe("water");
+    expect(String(layer.paint?.["hillshade-shadow-color"])).toMatch(/0,\s*0,\s*0/);
+    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/148,\s*178,\s*214/);
+  });
+
+  it("인텔(다크) 다크 벡터는 산맥 음영을 쓰지 않는다", () => {
+    const { map, added } = makeMap(layers);
+    map.getSource = () => ({});
+    applyBasemapHillshade(map, "intel");
+    expect(added).toHaveLength(0);
+  });
+
+  it("waits for the DEM source", () => {
+    const { map, added } = makeMap(layers);
+    map.getSource = () => undefined;
+    applyBasemapHillshade(map, "terrain");
+    expect(added).toHaveLength(0);
+  });
+
+  it("같은 과장·빛 방향이면 다시 칠하지 않고 Ultra-Lite가 바뀔 때만 과장을 바꾼다", () => {
+    const withLayer = [...layers, { id: BASEMAP_HILLSHADE_LAYER_ID, type: "hillshade" }];
+    const { map } = makeMap(withLayer);
+    map.getSource = () => ({});
+    const paintCalls: { id: string; name: string }[] = [];
+    map.setPaintProperty = (id, name) => {
+      paintCalls.push({ id, name });
+    };
+    applyBasemapHillshade(map, "terrain", { ultraLite: true });
+    applyBasemapHillshade(map, "terrain", { ultraLite: true });
+    expect(paintCalls.filter((c) => c.name === "hillshade-exaggeration")).toHaveLength(1);
+
+    applyBasemapHillshade(map, "terrain", { ultraLite: false });
+    expect(paintCalls.filter((c) => c.name === "hillshade-exaggeration")).toHaveLength(2);
   });
 });
 
 describe("shouldEnableBasemapTerrain", () => {
   it("stays off at globe zoom even in intel", () => {
-    expect(
-      shouldEnableBasemapTerrain({ mode: "intel", zoom: 3.2 }),
-    ).toBe(false);
-    expect(
-      shouldEnableBasemapTerrain({ mode: "intel", zoom: TERRAIN_MIN_ZOOM }),
-    ).toBe(true);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 3.2 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: TERRAIN_MIN_ZOOM })).toBe(true);
+  });
+
+  it("regional zoom을 6.5까지 올려 저줌(지구본 전체~대륙)에서는 DEM 메쉬를 굽지 않는다", () => {
+    expect(TERRAIN_MIN_ZOOM).toBe(6.5);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 4.99 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 5 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 6.49 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 6.5 })).toBe(true);
+    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 5.4 })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 6.5 })).toBe(true);
+  });
+
+  it("ultraLite는 지형 모드여도 줌 6.5를 넘겨도 DEM을 켜지 않는다", () => {
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 5, ultraLite: true })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "intel", zoom: 8, ultraLite: true })).toBe(false);
+    expect(shouldEnableBasemapTerrain({ mode: "terrain", zoom: 8, ultraLite: true })).toBe(false);
   });
 
   it("stays off when zoom is unknown (boot)", () => {
@@ -96,12 +219,146 @@ describe("applyBasemapTerrain", () => {
     expect(map.setTerrain).toHaveBeenCalledWith(null);
   });
 
-  it("enables DEM once zoomed in", () => {
+  it("enables DEM once zoomed in past 6.5", () => {
     const { map } = makeMap([]);
     map.getSource = () => ({});
     applyBasemapTerrain(map, "intel", { zoom: 7.2 });
     expect(map.setTerrain).toHaveBeenCalledWith(
       expect.objectContaining({ source: "terrain-dem", exaggeration: 1.35 }),
     );
+  });
+
+  it("저줌(6.5 미만)에서는 지형 모드여도 DEM을 켜지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 5.4 });
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
+    const terrain = makeMap([]);
+    terrain.map.getSource = () => ({});
+    applyBasemapTerrain(terrain.map, "terrain", { zoom: 6.4 });
+    expect(terrain.map.setTerrain).toHaveBeenCalledWith(null);
+  });
+
+  it("ultraLite는 지형 모드라도 줌 7.2에서 DEM을 켜지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "terrain", { zoom: 7.2, ultraLite: true });
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
+  });
+
+  it("ultraLite intel은 줌 5.4에서도 DEM을 켜지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 5.4, ultraLite: true });
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
+  });
+
+  it("같은 지형 설정을 다시 적용하면 setTerrain을 또 부르지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).toHaveBeenCalledTimes(1);
+  });
+
+  it("이미 꺼져 있으면 끄기를 다시 부르지 않는다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    applyBasemapTerrain(map, "intel", { zoom: 3.2 });
+    applyBasemapTerrain(map, "intel", { zoom: 3.2 });
+    expect(map.setTerrain).toHaveBeenCalledTimes(1);
+  });
+
+  it("getTerrain이 현재 설정을 알려주면 같은 값은 건너뛰고 다른 값만 부른다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    map.getTerrain = () => ({ source: "terrain-dem", exaggeration: 1.35 });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).not.toHaveBeenCalled();
+    applyBasemapTerrain(map, "intel", { zoom: 7.2, ultraLite: true });
+    expect(map.setTerrain).toHaveBeenCalledWith(null);
+  });
+
+  it("적응형 globe면 같은 줌에서 terrain을 켠다", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    map.getProjection = () => ({ type: "globe" });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "terrain-dem", exaggeration: 1.35 }),
+    );
+  });
+
+  it("투영이 vertical-perspective 폴백이면 3D terrain을 켜지 않는다(일반 모드 확대·회전 깨짐 방지)", () => {
+    const { map } = makeMap([]);
+    map.getSource = () => ({});
+    map.getProjection = () => ({ type: "vertical-perspective" });
+    applyBasemapTerrain(map, "intel", { zoom: 7.2 });
+    expect(map.setTerrain).not.toHaveBeenCalledWith(
+      expect.objectContaining({ source: "terrain-dem" }),
+    );
+
+    // 이미 켜져 있었으면 끈다 — vertical-perspective에서는 지형 메쉬가 타일을 찢는다
+    const on = makeMap([]);
+    on.map.getSource = () => ({});
+    on.map.getProjection = () => ({ type: "vertical-perspective" });
+    on.map.getTerrain = () => ({ source: "terrain-dem", exaggeration: 1.35 });
+    applyBasemapTerrain(on.map, "intel", { zoom: 7.2 });
+    expect(on.map.setTerrain).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("해를 따르는 대기 (skyForSun)", () => {
+  const rgb = (css: string | undefined) => (css?.match(/\d+/g) ?? []).map(Number);
+
+  it("낮 쪽을 보면 후광이 더 밝고 푸르다", () => {
+    const night = skyForSun("intel", -0.5);
+    const day = skyForSun("intel", 0.8);
+    const [nr, , nb] = rgb(night["horizon-color"]);
+    const [dr, dg, db] = rgb(day["horizon-color"]);
+    expect(db!).toBeGreaterThan(nb!);
+    expect(dr! + dg! + db!).toBeGreaterThan(nr! + 62 + nb!);
+    expect(day["atmosphere-blend"]).toBeGreaterThan(night["atmosphere-blend"] ?? 0);
+  });
+
+  it("깊은 밤은 예전 어두운 후광 그대로다", () => {
+    expect(skyForSun("intel", -0.6)).toEqual(skyForBasemapMode("intel"));
+  });
+
+  it("우주색(sky-color)은 낮에도 건드리지 않는다", () => {
+    expect(skyForSun("intel", 0.9)["sky-color"]).toBe(skyForBasemapMode("intel")["sky-color"]);
+  });
+
+  it("낮밤 경계 가까이에서는 낮보다 붉다", () => {
+    const dusk = rgb(skyForSun("intel", -0.04)["horizon-color"]);
+    const noon = rgb(skyForSun("intel", 0.9)["horizon-color"]);
+    expect(dusk[0]! - dusk[2]!).toBeGreaterThan(noon[0]! - noon[2]!);
+  });
+
+  it("지형 모드와 잘못된 값은 기본 대기를 돌려준다", () => {
+    expect(skyForSun("terrain", 0.8)).toEqual(skyForBasemapMode("terrain"));
+    expect(skyForSun("intel", Number.NaN)).toEqual(skyForBasemapMode("intel"));
+  });
+
+  it("applyBasemapSky는 태양 고도를 주면 그 대기를, 안 주면 기본 대기를 쓴다", () => {
+    const map = { setSky: vi.fn(() => true) } as unknown as BasemapMapLike;
+    expect(applyBasemapSky(map, "intel", 0.8)).toBe(true);
+    expect(map.setSky).toHaveBeenLastCalledWith(skyForSun("intel", 0.8));
+    applyBasemapSky(map, "intel");
+    expect(map.setSky).toHaveBeenLastCalledWith(skyForBasemapMode("intel"));
+  });
+
+  it("낮 대기의 값은 모두 0~255 범위의 rgb 문자열이다", () => {
+    for (const sin of [-0.6, -0.15, -0.05, 0, 0.05, 0.3, 0.9]) {
+      const sky = skyForSun("intel", sin);
+      for (const key of ["horizon-color", "fog-color"] as const) {
+        const parts = rgb(sky[key]);
+        expect(parts).toHaveLength(3);
+        for (const c of parts) {
+          expect(c).toBeGreaterThanOrEqual(0);
+          expect(c).toBeLessThanOrEqual(255);
+        }
+      }
+    }
   });
 });

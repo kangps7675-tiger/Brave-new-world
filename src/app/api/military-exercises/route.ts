@@ -1,28 +1,83 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, gte } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { militaryExercises } from "@/db/schema";
+import { militaryExercises, officialDocFeed } from "@/db/schema";
 import { apiStubResponse } from "@/lib/apiStub";
 import { rowToMilitaryExercise, inferActorsFromText, type MilitaryExercise } from "@/lib/militaryExercises";
 import { CURATED_EXERCISES } from "@/data/exerciseBriefs";
 import {
-  EXERCISE_CATEGORY_QUERIES,
+  EXERCISE_NEWS_QUERIES,
   exerciseCategoryFromActors,
+  exerciseFeedUrl,
   isExerciseArticle,
   type ExerciseArticleCandidate,
 } from "@/lib/exerciseReports";
+import { deriveWatchedExercises } from "@/lib/exerciseWatch";
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** 뉴스 피드 11개를 처음 받을 때 몇 초 걸린다 — 인스턴스당 10분 캐시로 이후 요청은 즉시 끝난다. */
+export const maxDuration = 60;
 
 const LIMIT = 120;
+/** RSS 11개를 매 요청마다 받지 않도록 같은 인스턴스에서 10분 재사용 */
+const CANDIDATE_TTL_MS = 10 * 60_000;
+const CANDIDATE_WINDOW_DAYS = 14;
+
+/** 공식 문서 피드의 훈련 관련 제목 — 발행처가 정부·군이라 검증 없이도 공식 발표로 본다. */
+async function collectOfficialDocCandidates(): Promise<ExerciseArticleCandidate[]> {
+  try {
+    const db = await getDb();
+    const since = new Date(Date.now() - CANDIDATE_WINDOW_DAYS * 86_400_000).toISOString();
+    const rows = await db
+      .select({
+        id: officialDocFeed.id,
+        issuerId: officialDocFeed.issuerId,
+        title: officialDocFeed.title,
+        titleKo: officialDocFeed.titleKo,
+        summary: officialDocFeed.summary,
+        summaryKo: officialDocFeed.summaryKo,
+        url: officialDocFeed.url,
+        publishedAt: officialDocFeed.publishedAt,
+      })
+      .from(officialDocFeed)
+      .where(gte(officialDocFeed.publishedAt, since))
+      .orderBy(desc(officialDocFeed.publishedAt))
+      .limit(300);
+
+    const out: ExerciseArticleCandidate[] = [];
+    for (const row of rows) {
+      const title = (row.titleKo || row.title || "").trim();
+      const summary = (row.summaryKo || row.summary || "").trim();
+      if (!title || !row.publishedAt) continue;
+      const text = `${title} ${summary}`;
+      if (!isExerciseArticle(text)) continue;
+      const actors = inferActorsFromText(text);
+      out.push({
+        title,
+        link: row.url,
+        pubDate: row.publishedAt,
+        publisher: `${row.issuerId} 정부 발표`,
+        summary: summary.slice(0, 400),
+        official: true,
+        actors,
+        category: exerciseCategoryFromActors(actors),
+        queriedCategories: [],
+        status: "needs-review",
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 /**
- * 군사 훈련 경보 스냅샷 = D1 실황(NAVAREA 파생) + 수동 검증한 사건(exerciseBriefs.ts) 병합.
+ * 군사 훈련 경보 스냅샷 = D1 실황(NAVAREA 파생) + 수동 검증한 사건(exerciseBriefs.ts)
+ * + 뉴스·공식 발표에서 검증된 사건(exerciseWatch.ts) 병합.
  * D1 읽기 실패·미마이그레이션 시에도 검증된 사건은 항상 내려간다.
- * candidates는 5개 카테고리 뉴스 수집 결과이며, 검토 전에는 지도에 반영하지 않는다.
  */
 async function loadD1Exercises(activeOnly: boolean): Promise<MilitaryExercise[]> {
   try {
@@ -50,13 +105,15 @@ async function collectExerciseCandidates(): Promise<{
   failedFeeds: number;
 }> {
   const results = await Promise.allSettled(
-    EXERCISE_CATEGORY_QUERIES.map(async ({ category, query }) => {
-      const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=ko&gl=KR&ceid=KR:ko`;
-      const response = await fetch(url, { signal: AbortSignal.timeout(8000), next: { revalidate: 300 } });
+    EXERCISE_NEWS_QUERIES.map(async (entry) => {
+      const response = await fetch(exerciseFeedUrl(entry), {
+        signal: AbortSignal.timeout(8000),
+        next: { revalidate: 300 },
+      });
       if (!response.ok) throw new Error("feed unavailable");
       const xml = await response.text();
       if (!/<rss\b|<feed\b/i.test(xml)) throw new Error("invalid feed");
-      return { category, items: parseRssXml(xml) };
+      return { category: entry.category, items: parseRssXml(xml) };
     }),
   );
 
@@ -72,10 +129,12 @@ async function collectExerciseCandidates(): Promise<{
       const text = `${item.title} ${item.summary ?? ""}`;
       const date = Date.parse(item.pubDate);
       if (!link || !isExerciseArticle(text) || !Number.isFinite(date)) continue;
-      if (date > now + 3600_000 || date < now - 14 * 86_400_000) continue;
+      if (date > now + 3600_000 || date < now - CANDIDATE_WINDOW_DAYS * 86_400_000) continue;
       const existing = byUrl.get(link);
       if (existing) {
-        if (!existing.queriedCategories.includes(category)) existing.queriedCategories.push(category);
+        if (category && !existing.queriedCategories.includes(category)) {
+          existing.queriedCategories.push(category);
+        }
         continue;
       }
       const actors = inferActorsFromText(text);
@@ -84,9 +143,10 @@ async function collectExerciseCandidates(): Promise<{
         link,
         pubDate: item.pubDate,
         publisher: item.publisher,
+        summary: item.summary ?? undefined,
         actors,
         category: exerciseCategoryFromActors(actors),
-        queriedCategories: [category],
+        queriedCategories: category ? [category] : [],
         status: "needs-review",
       });
     }
@@ -98,6 +158,30 @@ async function collectExerciseCandidates(): Promise<{
   return { candidates, failedFeeds };
 }
 
+type CandidateCache = {
+  at: number;
+  candidates: ExerciseArticleCandidate[];
+  failedFeeds: number;
+};
+
+let candidateCache: CandidateCache | null = null;
+
+async function collectExerciseFeed(): Promise<CandidateCache> {
+  if (candidateCache && Date.now() - candidateCache.at < CANDIDATE_TTL_MS) {
+    return candidateCache;
+  }
+  const [news, officialDocs] = await Promise.all([
+    collectExerciseCandidates(),
+    collectOfficialDocCandidates(),
+  ]);
+  candidateCache = {
+    at: Date.now(),
+    candidates: [...news.candidates, ...officialDocs],
+    failedFeeds: news.failedFeeds,
+  };
+  return candidateCache;
+}
+
 export async function GET(request: Request) {
   const stub = apiStubResponse("military-exercises", request);
   if (stub) return stub;
@@ -106,19 +190,41 @@ export async function GET(request: Request) {
   const activeOnly = url.searchParams.get("all") !== "1";
   const includeCandidates = url.searchParams.get("candidates") === "1";
 
-  const d1Exercises = await loadD1Exercises(activeOnly);
-  const exercises = [...CURATED_EXERCISES, ...d1Exercises];
+  const [d1Exercises, feed] = await Promise.all([loadD1Exercises(activeOnly), collectExerciseFeed()]);
+  const curated = activeOnly ? CURATED_EXERCISES.filter((ex) => ex.active) : CURATED_EXERCISES;
+  const watched = deriveWatchedExercises(feed.candidates, { existing: curated });
+
+  const seen = new Set<string>();
+  const exercises: MilitaryExercise[] = [];
+  for (const ex of [...curated, ...watched, ...d1Exercises]) {
+    if (seen.has(ex.id)) continue;
+    seen.add(ex.id);
+    exercises.push(ex);
+  }
+
+  const cacheHeaders = {
+    "Cache-Control": feed.failedFeeds ? "no-store" : "public, s-maxage=120, stale-while-revalidate=300",
+  };
 
   if (!includeCandidates) {
     return NextResponse.json(
-      { exercises, fetchedAt: new Date().toISOString() },
-      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
+      {
+        exercises,
+        watchedCount: watched.length,
+        fetchedAt: new Date().toISOString(),
+      },
+      { headers: cacheHeaders },
     );
   }
 
-  const { candidates, failedFeeds } = await collectExerciseCandidates();
   return NextResponse.json(
-    { exercises, candidates, fetchedAt: new Date().toISOString(), failedFeeds },
-    { headers: { "Cache-Control": failedFeeds ? "no-store" : "public, s-maxage=120, stale-while-revalidate=300" } },
+    {
+      exercises,
+      watchedCount: watched.length,
+      candidates: feed.candidates,
+      failedFeeds: feed.failedFeeds,
+      fetchedAt: new Date().toISOString(),
+    },
+    { headers: cacheHeaders },
   );
 }

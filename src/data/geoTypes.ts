@@ -341,12 +341,27 @@ export type AisVessel = {
   disguised?: boolean;
   disguisedKind?: "arsenal-ship" | "dark-fleet" | null;
   /**
+   * Global Fishing Watch 다크 선단 이벤트(AIS 꺼짐 의심·해상 접촉·표류)를 위장선 레이어에
+   * 섞어 그릴 때의 원천 메타. 있으면 AIS_Tracker 시드가 아니라 GFW 이벤트다.
+   */
+  gfwEvent?: import("@/lib/globalFishingWatch").GfwEventMeta | null;
+  /**
    * OFAC/UN/EU/UK 제재 리스트(sanctions-entities.json) 실매칭 결과.
    * DisguisedVessel.classification의 서술형 "sanctioned" 표기와 달리
    * 실제 제재 엔티티명 대조로 확인된 경우만 채워진다.
    */
   sanctionsMatch?: { entityName: string; list: string; asOf: string } | null;
 };
+
+/** 군용기 작전 묶음 — 지구본 필터·패널이 쓰는 굵은 분류 (milAircraftRole.ts) */
+export type MilitaryOpRole =
+  | "recon"
+  | "tanker"
+  | "transport"
+  | "combat"
+  | "support"
+  | "heli_light"
+  | "other";
 
 export type MilitaryAircraft = {
   id: string;
@@ -408,6 +423,13 @@ export type MilitaryAircraft = {
    * @see https://github.com/bellingcat/adsb-history.git
    */
   bellingcatMilitary?: boolean;
+  /** /api/adsb-mil이 내려 주는 작전 묶음 — 없으면 화면에서 같은 규칙으로 계산한다 */
+  role?: MilitaryOpRole;
+  /**
+   * 전략 정찰·핵지휘기 식별(globalMissileWatch.ts) — RC-135S 코브라볼 · WC-135R 콘스턴트 피닉스 ·
+   * E-6B 머큐리. 전 세계 어디서 잡혀도 별도 하이라이트한다.
+   */
+  strategicRecon?: "cobra-ball" | "constant-phoenix" | "mercury" | null;
 };
 
 export type UsCarrierStatus = "deployed" | "home" | "maintenance";
@@ -425,6 +447,8 @@ export type UsCarrier = {
   /** 이 위치를 준 공개 보도 시각 (ISO) — 시드 값이면 없음 */
   asOf?: string;
   evidenceUrl?: string;
+  /** 주요국 항모·러시아 키로프급 기함이면 여기 메타가 붙는다(없으면 US Navy 항모). */
+  foreign?: import("./foreignCarrierMeta").ForeignCarrierInfo;
 };
 
 export type ConflictZoneFeature = {

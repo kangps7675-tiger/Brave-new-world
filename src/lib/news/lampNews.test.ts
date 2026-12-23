@@ -70,7 +70,7 @@ describe("pickConflictLampNews", () => {
     expect(ensureLampFeaturedNews(picked).length).toBe(picked.length);
   });
 
-  it("기사에 붙은 SVG·CMS 경로 이미지도 선정한다", () => {
+  it("SVG 인포그래픽·placeholder 경로는 사진으로 보지 않는다", () => {
     const picked = pickConflictLampNews(
       [
         base({
@@ -83,26 +83,33 @@ describe("pickConflictLampNews", () => {
           link: "https://www.reuters.com/world/europe/artillery-barrage-supply-depot-2026-03-02/",
           imageUrl: "https://media.example.com/placeholder/2026/hero.jpg",
         }),
+        base({
+          id: "photo",
+          title: "Drone strike damages power grid in Odesa region",
+          link: "https://www.reuters.com/world/europe/drone-strike-power-grid-odesa-2026-03-02/",
+          imageUrl: "https://cdn.example.com/odesa-grid.jpg",
+        }),
       ],
-      2,
+      3,
       "ko",
     );
-    expect(picked.map((n) => n.id)).toEqual(expect.arrayContaining(["infographic", "cms"]));
+    // 로고·인포그래픽이 사진 자리에 오면 기사를 잘못 설명한다 — 사진이 있는 기사만 남긴다
+    expect(picked.map((n) => n.id)).toEqual(["photo"]);
   });
 });
 
 describe("normalizeLampImageUrl", () => {
   it("기사에 붙은 사진 URL은 통과한다", () => {
     expect(hasLampPhoto("https://cdn.example.com/story.jpg")).toBe(true);
-    expect(hasLampPhoto("https://cdn.example.com/graphics/map.svg")).toBe(true);
-    expect(hasLampPhoto("https://media.example.com/placeholder/hero.jpg")).toBe(true);
-    expect(hasLampPhoto("https://cdn.example.com/icons/story-thumb.webp")).toBe(true);
     expect(normalizeLampImageUrl("//cdn.example.com/og.jpg")).toBe(
       "https://cdn.example.com/og.jpg",
     );
   });
 
-  it("파비콘·트래킹 픽셀만 탈락한다", () => {
+  it("로고·기본 배너·벡터·추적 픽셀은 사진이 아니다", () => {
+    expect(hasLampPhoto("https://cdn.example.com/graphics/map.svg")).toBe(false);
+    expect(hasLampPhoto("https://media.example.com/placeholder/hero.jpg")).toBe(false);
+    expect(hasLampPhoto("https://cdn.example.com/icons/story-thumb.webp")).toBe(false);
     expect(hasLampPhoto("https://www.example.com/favicon.ico")).toBe(false);
     expect(hasLampPhoto("https://pixel.example.com/1x1.gif")).toBe(false);
     expect(hasLampPhoto("https://cdn.example.com/tracking-pixel.gif")).toBe(false);

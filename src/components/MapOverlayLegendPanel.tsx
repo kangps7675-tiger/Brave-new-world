@@ -56,7 +56,7 @@ export function MapOverlayLegendPanel({
       className="pointer-events-auto fixed bottom-[calc(var(--bottom-intel-stack-clearance)+env(safe-area-inset-bottom,0px))] left-1/2 z-[600] w-[min(92vw,440px)] -translate-x-1/2"
     >
       <div
-        className={`overflow-hidden rounded-2xl border ${styles.border} bg-[#0a1830]/82 shadow-2xl backdrop-blur-md`}
+        className={`overflow-hidden rounded-2xl border ${styles.border} bg-[#0a1830]/88 shadow-2xl`}
       >
         <div
           className={`flex items-center justify-between gap-3 border-b ${styles.headerBorder} px-3 py-2.5`}
@@ -102,7 +102,7 @@ export function LegendReopenButton({
       <button
         type="button"
         onClick={onClick}
-        className={`pointer-events-auto rounded-full border px-3 py-1.5 text-meta shadow-lg backdrop-blur-md transition ${accentClass}`}
+        className={`pointer-events-auto rounded-full border px-3 py-1.5 text-meta shadow-lg transition ${accentClass}`}
       >
         {label}
       </button>

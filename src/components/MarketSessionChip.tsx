@@ -27,7 +27,7 @@ function MarketSessionChipInner({ lang, className = "" }: Props) {
 
   return (
     <div
-      className={`market-session-chip tone-chip rounded-lg border border-teal-400/30 bg-[#06141a]/90 px-2.5 py-1.5 shadow-lg backdrop-blur-md ${className}`}
+      className={`market-session-chip tone-chip rounded-lg border border-teal-400/30 bg-[#06141a]/90 px-2.5 py-1.5 shadow-lg ${className}`}
       title={ko ? "6대 금융허브 정규장" : "6 major market sessions"}
     >
       <p

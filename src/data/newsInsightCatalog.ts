@@ -186,7 +186,8 @@ function seedFromLayerItems(): NewsInsightCatalogEntry[] {
   for (const [itemId, pref] of Object.entries(LAYER_ITEM_PREF_KEYS)) {
     if (!pref) continue;
     // city labels / rail glow — 인사이트 맵 타깃으로 약함
-    if (itemId === "city-labels" || itemId === "rail") continue;
+    // military-air-core — 레이어가 아니라 군용기 표시 필터
+    if (itemId === "city-labels" || itemId === "rail" || itemId === "military-air-core") continue;
     const { ko, en } = labelForPref(pref, itemId);
     const aliases = [
       itemId,
@@ -262,7 +263,7 @@ const BUNDLE_ENTRIES: NewsInsightCatalogEntry[] = [
     aliases: ["energy corridor", "에너지 통로", "oil shipping", "원유 해운", "LNG route"],
     modes: ["conflict", "economy"],
     kind: "bundle",
-    bundleLayerIds: ["oil-pipelines", "gas-pipelines", "lng-terminals", "shipping", "ports"],
+    bundleLayerIds: ["oil-pipelines", "gas-pipelines", "lng-terminals", "shipping"],
     flyHint: { lat: 25, lng: 55, altitude: 2.2 },
     labelKo: "에너지·해운 통로",
     labelEn: "Energy sea corridor",
@@ -273,7 +274,7 @@ const BUNDLE_ENTRIES: NewsInsightCatalogEntry[] = [
     aliases: ["Belt and Road", "일대일로", "BRI corridor", "실크로드"],
     modes: ["economy"],
     kind: "bundle",
-    bundleLayerIds: ["bri-trade", "strategic-corridors", "ports", "rail"],
+    bundleLayerIds: ["bri-trade", "strategic-corridors", "rail"],
     flyHint: { lat: 35, lng: 70, altitude: 2.55 },
     labelKo: "일대일로 벨트",
     labelEn: "BRI belt",

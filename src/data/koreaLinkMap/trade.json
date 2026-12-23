@@ -1,0 +1,1165 @@
+[
+ {
+  "id": "trade.total.2025",
+  "channel": "trade",
+  "labelKo": "2025 총수출·총수입·무역수지",
+  "labelEn": "Korea total exports, imports, balance 2025",
+  "value": {
+   "exports": 709.7,
+   "imports": 631.7,
+   "balance": 78.0,
+   "exportsGrowthPct": 3.8,
+   "importsGrowthPct": -0.02
+  },
+  "unit": "USD bn",
+  "asOf": "2025",
+  "note": "관세청 통관 기준 잠정치. 수출 7,000억 달러 첫 돌파, 흑자는 2017년 이후 최대.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "산업통상부 2025년 연간 수출입 동향 카드뉴스 (motir.go.kr)",
+    "url": "https://www.motir.go.kr/kor/article/ATCL9cee7c9d3/629/view?pageIndex=18",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.china.2025",
+  "channel": "trade",
+  "labelKo": "대중국 수출(홍콩 제외)",
+  "labelEn": "Exports to China (excl. Hong Kong) 2025",
+  "value": {
+   "valueUsdBn": 130.81,
+   "sharePct": 18.4,
+   "growthPct": -1.7
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "보도자료에 비중이 직접 명시됨. 홍콩은 별도 항목.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.hongkong.2025ytd",
+  "channel": "trade",
+  "labelKo": "대홍콩 수출(1.1~12.25)",
+  "labelEn": "Exports to Hong Kong, Jan 1-Dec 25 2025",
+  "value": {
+   "valueUsdBn": 32.927,
+   "sharePct": 4.7,
+   "growthPct": -2.7,
+   "fullYear2024UsdBn": 35.022
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025-01-01~2025-12-25",
+  "note": "연간 확정치가 아닌 12/25까지 누계. 2024 연간은 35.022bn.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.us.2025",
+  "channel": "trade",
+  "labelKo": "대미국 수출",
+  "labelEn": "Exports to US 2025",
+  "value": {
+   "valueUsdBn": 122.87,
+   "sharePct": 17.3,
+   "growthPct": -3.8
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "관세 영향으로 감소. 비중은 보도자료 명시값.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.asean.2025",
+  "channel": "trade",
+  "labelKo": "대아세안 수출",
+  "labelEn": "Exports to ASEAN 2025",
+  "value": {
+   "valueUsdBn": 122.49,
+   "sharePct": 17.3,
+   "growthPct": 7.4
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "보도자료 명시 비중. 베트남 포함.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.vietnam.2025",
+  "channel": "trade",
+  "labelKo": "대베트남 수출",
+  "labelEn": "Exports to Vietnam 2025",
+  "value": {
+   "valueUsdBn": 62.77,
+   "sharePctComputed": 8.8,
+   "growthPct": 7.6
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "Shares not stated in release for some partners are computed by this collector as partner value / total exports (709.7bn USD); release gives shares only for China, US, ASEAN.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.eu.2025",
+  "channel": "trade",
+  "labelKo": "대EU(27) 수출",
+  "labelEn": "Exports to EU27 2025",
+  "value": {
+   "valueUsdBn": 70.14,
+   "sharePctComputed": 9.9,
+   "growthPct": 3.0
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "Shares not stated in release for some partners are computed by this collector as partner value / total exports (709.7bn USD); release gives shares only for China, US, ASEAN.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.japan.2025",
+  "channel": "trade",
+  "labelKo": "대일본 수출",
+  "labelEn": "Exports to Japan 2025",
+  "value": {
+   "valueUsdBn": 28.31,
+   "sharePctComputed": 4.0,
+   "growthPct": -4.4
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "Shares not stated in release for some partners are computed by this collector as partner value / total exports (709.7bn USD); release gives shares only for China, US, ASEAN.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.middleeast.2025",
+  "channel": "trade",
+  "labelKo": "대중동 수출",
+  "labelEn": "Exports to Middle East 2025",
+  "value": {
+   "valueUsdBn": 20.44,
+   "sharePctComputed": 2.9,
+   "growthPct": 3.8
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "Shares not stated in release for some partners are computed by this collector as partner value / total exports (709.7bn USD); release gives shares only for China, US, ASEAN.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.export.russia.2025ytd",
+  "channel": "trade",
+  "labelKo": "대러시아 수출(1.1~12.25)",
+  "labelEn": "Exports to Russia, Jan 1-Dec 25 2025",
+  "value": {
+   "valueUsdBn": 3.99,
+   "sharePct": 0.6,
+   "growthPct": -10.4,
+   "fullYear2024UsdBn": 4.529
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025-01-01~2025-12-25",
+  "note": "연간 확정치 아님. CIS 전체 수출은 136.8억 달러(+18.6%).",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.import.china.2025",
+  "channel": "trade",
+  "labelKo": "대중국 수입",
+  "labelEn": "Imports from China 2025",
+  "value": {
+   "valueUsdBn": 141.935,
+   "sharePctComputed": 22.5,
+   "2024UsdBn": 139.878,
+   "growthPct": 1.5
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "보도자료는 수입 비중을 명시하지 않아 총수입 631.7bn 대비 수집자가 계산(홍콩 제외).",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.import.us.2025",
+  "channel": "trade",
+  "labelKo": "대미국 수입",
+  "labelEn": "Imports from US 2025",
+  "value": {
+   "valueUsdBn": 73.35,
+   "sharePctComputed": 11.6,
+   "2024UsdBn": 72.132,
+   "growthPct": 1.7
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "비중은 수집자 계산.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.import.japan.2025",
+  "channel": "trade",
+  "labelKo": "대일본 수입",
+  "labelEn": "Imports from Japan 2025",
+  "value": {
+   "valueUsdBn": 48.905,
+   "sharePctComputed": 7.7,
+   "2024UsdBn": 47.594,
+   "growthPct": 2.8
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "비중은 수집자 계산.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.import.eu.2025",
+  "channel": "trade",
+  "labelKo": "대EU 수입",
+  "labelEn": "Imports from EU27 2025",
+  "value": {
+   "valueUsdBn": 66.73,
+   "sharePctComputed": 10.6,
+   "2024UsdBn": 64.749,
+   "growthPct": 3.1
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "비중은 수집자 계산.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.import.asean_vietnam.2025",
+  "channel": "trade",
+  "labelKo": "대아세안·베트남 수입",
+  "labelEn": "Imports from ASEAN and Vietnam 2025",
+  "value": {
+   "aseanUsdBn": 82.169,
+   "aseanSharePctComputed": 13.0,
+   "asean2024UsdBn": 78.828,
+   "vietnamUsdBn": 31.77,
+   "vietnamSharePctComputed": 5.0,
+   "vietnam2024UsdBn": 28.444
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "비중은 수집자 계산.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.import.middleeast.2025",
+  "channel": "trade",
+  "labelKo": "대중동 수입",
+  "labelEn": "Imports from Middle East 2025",
+  "value": {
+   "valueUsdBn": 77.798,
+   "sharePctComputed": 12.3,
+   "2024UsdBn": 93.158,
+   "growthPct": -16.5
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "유가 하락으로 감소. 비중은 수집자 계산. 에너지 수입은 원유 752억·가스 305억 달러(2차 출처 기준).",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.import.russia.2025ytd",
+  "channel": "trade",
+  "labelKo": "대러시아 수입(1.1~12.25)",
+  "labelEn": "Imports from Russia, Jan 1-Dec 25 2025",
+  "value": {
+   "valueUsdBn": 6.782,
+   "growthPct": -0.2,
+   "fullYear2024UsdBn": 6.873
+  },
+  "unit": "USD bn",
+  "asOf": "2025-01-01~2025-12-25",
+  "note": "연간 확정치 아님. 대홍콩 수입은 3.934bn(+75.5%).",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.balance.china.2025",
+  "channel": "trade",
+  "labelKo": "대중국 무역수지",
+  "labelEn": "Trade balance with China 2025",
+  "value": {
+   "balanceUsdBn": -11.13,
+   "2024UsdBn": -6.87
+  },
+  "unit": "USD bn",
+  "asOf": "2025",
+  "note": "적자 확대. 홍콩 별도 집계(홍콩 수출 32.9bn 흑자 요인)이므로 중국+홍콩 합산은 이 항목에 포함 안 됨.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.balance.us.2025",
+  "channel": "trade",
+  "labelKo": "대미국 무역수지",
+  "labelEn": "Trade balance with US 2025",
+  "value": {
+   "balanceUsdBn": 49.52,
+   "2024UsdBn": 55.63
+  },
+  "unit": "USD bn",
+  "asOf": "2025",
+  "note": "흑자 감소하나 여전히 큰 규모. 대일 -20.59, 대중동 -57.36, 대아세안 +40.32 (같은 출처).",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.semi.export.2025",
+  "channel": "trade",
+  "labelKo": "반도체 수출액·비중",
+  "labelEn": "Semiconductor exports 2025",
+  "value": {
+   "valueUsdBn": 173.39,
+   "shareOfTotalExportsPct": 24.4,
+   "growthPct": 22.2
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025",
+  "note": "산업부 발표 기준. 일부 언론은 175.3bn으로 보도(집계 기준 차이 가능, 미검증).",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.semi.export.destinations.2025ytd",
+  "channel": "trade",
+  "labelKo": "반도체 수출 지역별(1.1~12.25)",
+  "labelEn": "Semiconductor exports by destination, Jan 1-Dec 25 2025",
+  "value": {
+   "China": {
+    "usdBn": 46.57,
+    "growthPct": 1.6
+   },
+   "ASEAN": {
+    "usdBn": 39.16,
+    "growthPct": 41.6
+   },
+   "US": {
+    "usdBn": 13.37,
+    "growthPct": 30.0
+   },
+   "EU27": {
+    "usdBn": 4.29,
+    "growthPct": 55.0
+   },
+   "India": {
+    "usdBn": 3.23,
+    "growthPct": 20.8
+   },
+   "Japan": {
+    "usdBn": 1.27,
+    "growthPct": 12.4
+   }
+  },
+  "unit": "USD bn",
+  "asOf": "2025-01-01~2025-12-25",
+  "note": "대만·홍콩은 이 표에 없음. 비중은 분모(동기간 총반도체)가 없어 미산출.",
+  "sources": [
+   {
+    "name": "산업통상부 보도참고자료 '2025년 연간 및 12월 수출입 동향'(2026-01-01, 관세청 통관 잠정치; 네이버 CDN 미러본)",
+    "url": "https://files-scs.pstatic.net/2026/02/01/JRnQpJYUmQ/260101_%EC%88%98%EC%B6%9C%EC%9E%85%EA%B3%BC_25%EB%85%84_%EC%97%B0%EA%B0%84_%EB%B0%8F_12%EC%9B%94_%EC%88%98%EC%B6%9C%EC%9E%85_%EB%8F%99%ED%96%A5_3%EB%B3%B4%20%EC%B5%9C%EC%A2%85(%EC%88%98%EC%A0%95%EC%99%84).pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.semi.export.share.china_taiwan",
+  "channel": "trade",
+  "labelKo": "반도체 수출 중국·대만 비중 추이",
+  "labelEn": "Semiconductor export share to China and Taiwan",
+  "value": {
+   "China": {
+    "2024": 32.8,
+    "2025": 27.5,
+    "2023": 36.6,
+    "2022": 40.3,
+    "jan_apr_2026": 29.3
+   },
+   "Taiwan": {
+    "2022": 9.6,
+    "2025": 19.9,
+    "jan_apr_2026": 14.1
+   },
+   "US": {
+    "2022": 6.3,
+    "jan_apr_2026": 13.8
+   },
+   "HongKong": {
+    "jan_apr_2026": 15.6
+   }
+  },
+  "unit": "% of semiconductor exports",
+  "asOf": "2022-2025; 2026-01~04",
+  "note": "2차 보도. 대만 2025년 19.9%는 한은 보고서(2026-07-27) 보도, 나머지는 산업부·무협 자료 인용 기사. 중국 값은 홍콩 제외로 보이나 기사에 명시 없음.",
+  "sources": [
+   {
+    "name": "뉴시스 한은 '한국 주요 제조업 생산 및 공급망 지도' 보도",
+    "url": "https://www.newsis.com/view/NISX20260727_0003724503",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "조선비즈(다음) 반도체 수출 국가별 비중 2026-06-03",
+    "url": "https://v.daum.net/v/20260603060223666",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.semi.import.2025",
+  "channel": "trade",
+  "labelKo": "반도체 수입액",
+  "labelEn": "Semiconductor imports 2025",
+  "value": {
+   "valueUsdBn": 75.8,
+   "growthPct": 5.0
+  },
+  "unit": "USD bn",
+  "asOf": "2025",
+  "note": "2차 정리 사이트 인용. 수입 1위 품목이 반도체라는 보도도 있으나(이투데이) 수입국 1위가 중국인지 대만인지 보도 간 상충해 미확정.",
+  "sources": [
+   {
+    "name": "updo.kr 2025 연간 수출입 결산(산업부 보도자료 기반)",
+    "url": "https://updo.kr/korea-export-2025-annual-review",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "이투데이 2025 수출 결산",
+    "url": "https://www.etoday.co.kr/news/view/2549196",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.minerals.china_dependence.news1",
+  "channel": "trade",
+  "labelKo": "핵심광물 대중 수입의존도(리튬·흑연·망간·희토류)",
+  "labelEn": "China import dependence for critical minerals (news report)",
+  "value": {
+   "graphite": 98,
+   "manganese": 84,
+   "lithium": 81,
+   "rareEarths": 80
+  },
+  "unit": "% of imports",
+  "asOf": "unspecified (article 2025-11-09)",
+  "note": "기사가 출처 기관·기준연도를 밝히지 않음. 니켈·코발트·마그네슘 개별 수치는 없음. 정부 통계(KOMIR/산업부)로 재확인 필요.",
+  "sources": [
+   {
+    "name": "뉴스1 10대 핵심광물 최대 90% 중국 의존",
+    "url": "https://www.news1.kr/amp/economy/trend/5969191",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.rareearth.magnet.china.kita",
+  "channel": "trade",
+  "labelKo": "네오디뮴 영구자석 대중 수입비중",
+  "labelEn": "Neodymium permanent magnets: China share of Korean imports",
+  "value": {
+   "neodymiumMagnetsPct": 94.7,
+   "rareEarthsOverallPct": ">80"
+  },
+  "unit": "% of imports",
+  "asOf": "unspecified",
+  "note": "POSRI 보고서(2026-03)가 KITA 수치로 인용, 기준연도 미명시.",
+  "sources": [
+   {
+    "name": "POSRI 보고서 2026-03-06",
+    "url": "https://www.posri.re.kr/upload/file/202603/20260306HbI_eSH.pdf",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.rareearth.magnet.china.2022",
+  "channel": "trade",
+  "labelKo": "영구자석 대중 수입비중(과거 값)",
+  "labelEn": "Permanent magnets: China share of Korean imports (older)",
+  "value": {
+   "chinaSharePct": 87.9,
+   "importsUsdMn2022": 640
+  },
+  "unit": "% / USD mn",
+  "asOf": "2022 (추정, 기사 미명시)",
+  "note": "무협 보고서를 2023-08 보도한 기사. 2022년 영구자석 수입 6.4억 달러(+67.3%).",
+  "sources": [
+   {
+    "name": "데일리안 2023-08-10",
+    "url": "https://www.dailian.co.kr/news/view/1262141",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.battery.materials.china.keei",
+  "channel": "trade",
+  "labelKo": "배터리 소재 대중 의존(전구체·음극재)",
+  "labelEn": "Korea battery materials dependence on China",
+  "value": {
+   "cathodePrecursorsPctApprox": 90,
+   "anodePctOver": 90
+  },
+  "unit": "%",
+  "asOf": "unspecified",
+  "note": "에너지경제연구원 자료 요약 페이지 기준, 연도·수입비중 여부 불명확. 참고용.",
+  "sources": [
+   {
+    "name": "KEEI 연구보고서",
+    "url": "https://www.keei.re.kr/library/10310/contents/7819618",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.minerals.nickel_cobalt_magnesium",
+  "channel": "trade",
+  "labelKo": "니켈·코발트·마그네슘 최대 수입국 비중",
+  "labelEn": "Nickel, cobalt, magnesium top source share",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "공식 통계(KOMIR·관세청)에서 확인 못함. gaps 참조.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.semi.equipment.import.sources",
+  "channel": "trade",
+  "labelKo": "반도체 장비 수입 국가별 비중",
+  "labelEn": "Semiconductor equipment imports by source country",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "일본·미국·네덜란드 등 비중 확인 못함. 국산화율 약 20%는 출처 불명 보도(미검증).",
+  "sources": [
+   {
+    "name": "다음 K-산업 구조중심 소부장 국산화(2025-12-06)",
+    "url": "https://v.daum.net/v/20251206060255782",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.semi.materials.dependency",
+  "channel": "trade",
+  "labelKo": "반도체 소재 대일 의존도(불화수소·포토레지스트 등)",
+  "labelEn": "Japan dependence for specific semiconductor materials",
+  "value": null,
+  "unit": "%",
+  "asOf": "n/a",
+  "note": "공식 의존도 수치를 열람 가능한 문서에서 확인 못함.",
+  "sources": [],
+  "confidence": "unverified",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.us.tariff.regime.2026",
+  "channel": "trade",
+  "labelKo": "현행 대미 관세 체제(2026-12 기준)",
+  "labelEn": "US tariff regime on Korea as of Dec 2026",
+  "value": {
+   "autosParts232": "15% combined, retroactive to 2025-11-01 (official FR text)",
+   "reciprocalEO14257_2025": "15% combined from 2025-11-14 per FR; later status (court ruling Feb 2026) NOT verified this session",
+   "metals232": "Proclamation 11032 effective 2026-06-08: Korea clause gives 15% combined for products with column 1 rate under 15%; Annex I-C scope not verified",
+   "section301ForcedLabor": "USTR 2026-07-23 text groups Korea in a '10 or 12.5 percent, net of MFN' line; 12.5% for Korea and 2026-07-24 effective date come from secondary reports; 232 articles excluded per USTR fact sheet",
+   "section301ExcessCapacityProposed": "up to 15% net of MFN and existing 301, proposed 2026-11-25; comments 2027-01-05, hearing 2027-01-25",
+   "section122": "10% global tariff 2026-02-24 to 2026-07-24 (secondary, not verified)",
+   "section232Chips": "2026-01-14 some advanced computing chips 25% (secondary, not verified); Korea-specific semiconductor 232 framework unconfirmed"
+  },
+  "unit": "mixed",
+  "asOf": "2026-12-06 기준",
+  "note": "구성 항목별 근거가 다름: 자동차 15%, 금속 232 한국 조항, 과잉생산 301 제안은 공식 본문 확인(별도 verified 항목 참조). IEEPA 무효화·122조·232 반도체·301 강제노동 한국 세율/발효일은 이번에도 2차 출처 의존이라 전체 신뢰도는 secondary.",
+  "sources": [
+   {
+    "name": "Federal Register 90 FR 55964 (2025-12-04) Implementing Certain Tariff-Related Elements of the U.S.-Korea Strategic Trade and Investment Deal",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2025-12-04/html/2025-21940.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Federal Register 91 FR 34085 Proclamation 11032 (2026-06-04) Further Adjusting the Tariff Regimes for Imports of Aluminum, Steel, and Copper",
+    "url": "https://www.federalregister.gov/documents/2026/06/04/2026-11314/further-adjusting-the-tariff-regimes-for-imports-of-aluminum-steel-and-copper-into-the-united-states",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "USTR press release 2026-11-25: determinations and proposed actions in 14 Section 301 structural excess capacity investigations",
+    "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-makes-determinations-and-proposes-actions-14-section-301-investigations-relating-structural",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "USTR press release 2026-07-23 forced labor Section 301 action",
+    "url": "https://www.ustr.gov/about/policy-offices/press-office/press-releases/2026/july/ustr-takes-action-forced-labor-section-301-investigations",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "USTR fact sheet July 2026 forced labor Section 301",
+    "url": "https://www.ustr.gov/about/policy-offices/press-office/fact-sheets/2026/july/fact-sheet-ustr-section-301-action-response-failure-60-economies-ban-imports-produced-forced-labor",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "EY Tax News 2026-07-24 (secondary)",
+    "url": "https://taxnews.ey.com/news/2026-1603-ustr-takes-final-action-imposing-tariffs-on-60-trading-partners-as-section-122-tariffs-expire",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "KEIA Q1 2026 Ledger (secondary)",
+    "url": "https://keia.org/analysis/q1-2026-u-s-korea-trade-investment-and-diplomacy-ledger/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.us.deal.2025",
+  "channel": "trade",
+  "labelKo": "한미 관세·투자 합의(2025)",
+  "labelEn": "US-Korea tariff and investment deal 2025",
+  "value": {
+   "frameworkDate": "2025-07-30",
+   "summitDetailsDate": "2025-10-29",
+   "generalTariff": "25%→15%",
+   "autos": "25%→15%, applies from 2025-11-01 (official FR)",
+   "reciprocalEffective": "2025-11-14 (official FR)",
+   "fedRegPublished": "2025-12-04",
+   "pharmaWood": "lumber 15% (FR); pharma MFN per Korea Times",
+   "exempt": "civil aircraft and parts (FR); generics and unavailable natural resources per Korea Times",
+   "investmentTotalUsdBn": 350,
+   "cashUsdBn": 200,
+   "cashAnnualCapUsdBn": 20,
+   "shipbuildingUsdBn": 150
+  },
+  "unit": "USD bn / %",
+  "asOf": "2025-12-04",
+  "note": "관세 발효일은 관보·산업통상부 자료로 확인(자동차 11-01, 그 외 11-14 소급, 관보 12-04). 투자 규모(350/200/20/150)는 Korea Times 보도로, 이번 세션에 공식 문서 미확인. 2026-01 트럼프의 25% 인상 위협 이행 여부 미확인.",
+  "sources": [
+   {
+    "name": "Federal Register 90 FR 55964 (2025-12-04) Implementing Certain Tariff-Related Elements of the U.S.-Korea Strategic Trade and Investment Deal",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2025-12-04/html/2025-21940.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "MOTIR 참고자료: 자동차·부품, 항공기·부품, 목재 제품 등 美 관세 인하 확정 (2025-12-04)",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/171298/view",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Korea Times 2025-10-29",
+    "url": "https://www.koreatimes.co.kr/foreignaffairs/20251029/korea-us-finalize-trade-deal",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.us.investment.special_act",
+  "channel": "trade",
+  "labelKo": "대미투자특별법",
+  "labelEn": "Special Act on US-Korea Strategic Investment",
+  "value": {
+   "passed": "2026-03-12",
+   "committeeLaunched": "2026-03-18",
+   "sectors": 7,
+   "mouSigned": "2025-11"
+  },
+  "unit": "n/a",
+  "asOf": "2026-03",
+  "note": "시행일·공포일은 열람 출처에 없음. 이후 프로젝트 진행은 미확인.",
+  "sources": [
+   {
+    "name": "KEIA Q1 2026 Ledger",
+    "url": "https://keia.org/analysis/q1-2026-u-s-korea-trade-investment-and-diplomacy-ledger/",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.fta.coverage",
+  "channel": "trade",
+  "labelKo": "FTA 체결국 교역·GDP 비중",
+  "labelEn": "FTA partners' share of Korea trade / world GDP",
+  "value": {
+   "tradeSharePct": null,
+   "worldGdpSharePct": 85,
+   "numberOfFtas": 23
+  },
+  "unit": "%",
+  "asOf": "2025-01",
+  "note": "교역 비중 공식 수치는 확인 못함. 85%는 세계 GDP 대비 비중이며 교역 비중과 다름.",
+  "sources": [
+   {
+    "name": "한국경제 2025-01-05",
+    "url": "https://www.hankyung.com/article/2025010565921",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 365
+ },
+ {
+  "id": "trade.latest.2026-11.headline",
+  "channel": "trade",
+  "labelKo": "2026년 11월 수출입",
+  "labelEn": "Korea trade November 2026",
+  "value": {
+   "exportsUsdBn": 121.64,
+   "yoyPct": 100.2,
+   "importsUsdBn": 73.03,
+   "balanceUsdBn": 48.61,
+   "semiconductorUsdBn": 62.98,
+   "semiShareOfExportsPct": 51.8,
+   "jan_nov_exportsUsdTn": 1.0518,
+   "jan_nov_balanceUsdBn": 343.6
+  },
+  "unit": "USD bn / %",
+  "asOf": "2026-11",
+  "note": "이투데이 보도(산업부 발표). 전년 대비 증가율이 매우 커 반도체 가격 급등 영향으로 보이나 원인 분석은 미검증. 공식 원문 미열람.",
+  "sources": [
+   {
+    "name": "이투데이 2026-12-01",
+    "url": "https://etoday.co.kr/news/view/2655232",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.latest.2026-11.destinations",
+  "channel": "trade",
+  "labelKo": "2026년 11월 지역별 수출",
+  "labelEn": "Exports by destination November 2026",
+  "value": {
+   "China": {
+    "usdBn": 30.62,
+    "yoyPct": 154.3
+   },
+   "US": {
+    "usdBn": 26.22,
+    "yoyPct": 153.3
+   },
+   "ASEAN": {
+    "usdBn": 22.35,
+    "yoyPct": 114.3
+   },
+   "EU": {
+    "usdBn": 6.64,
+    "yoyPct": 24.4
+   },
+   "MiddleEast": {
+    "usdBn": 1.81,
+    "yoyPct": -16.8
+   }
+  },
+  "unit": "USD bn / %",
+  "asOf": "2026-11",
+  "note": "일본·베트남은 기사에 없음. 공식 원문 미열람.",
+  "sources": [
+   {
+    "name": "이투데이 2026-12-01",
+    "url": "https://etoday.co.kr/news/view/2655232",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.us.tariff.fr2025_korea_implementation",
+  "channel": "trade",
+  "labelKo": "한미 합의 관세 인하 이행 관보 고시(자동차 15%·상호관세 15%·목재·항공기)",
+  "labelEn": "Federal Register implementation of US-Korea deal tariff cuts (autos, reciprocal, lumber, aircraft)",
+  "value": {
+   "publishedFR": "2025-12-04",
+   "citation": "90 FR 55964-55970, Doc. 2025-21940",
+   "issuer": "Commerce ITA and USTR",
+   "autosAndParts": {
+    "authority": "Section 232 (Proclamation 10908)",
+    "combinedRatePct": 15,
+    "appliesFrom": "2025-11-01 (retroactive)",
+    "note": "column 1 rate under 15% is topped up to a combined 15%"
+   },
+   "reciprocalEO14257": {
+    "combinedRatePct": 15,
+    "appliesFrom": "2025-11-14 (retroactive)",
+    "note": "goods at or above 15% MFN get zero reciprocal add-on"
+   },
+   "timberLumber": {
+    "authority": "Section 232 (Proclamation 10976)",
+    "combinedRatePct": 15,
+    "appliesFrom": "2025-11-14"
+   },
+   "civilAircraftParts": {
+    "treatment": "not subject to listed tariffs",
+    "appliesFrom": "2025-11-14"
+   },
+   "pickupTrucksPct_perMOTIR": 25,
+   "rawLogsLumberPct_perMOTIR": 10,
+   "noticeEffective": "2025-12-04"
+  },
+  "unit": "% / dates",
+  "asOf": "2025-12-04",
+  "note": "공식 관보 본문(govinfo)과 산업통상부 보도자료 본문 확인. 이후 2026-02 IEEPA 관련 대법원 판결 등으로 상호관세 부분이 어떻게 바뀌었는지는 이 항목이 다루지 않음(기존 secondary 항목 참조, 이번 세션 미검증). 픽업트럭 25%·원목 10%는 MOTIR 본문 인용.",
+  "sources": [
+   {
+    "name": "Federal Register 90 FR 55964 (2025-12-04) Implementing Certain Tariff-Related Elements of the U.S.-Korea Strategic Trade and Investment Deal",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2025-12-04/html/2025-21940.htm",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "MOTIR 참고자료: 자동차·부품, 항공기·부품, 목재 제품 등 美 관세 인하 확정 (2025-12-04)",
+    "url": "https://www.motir.go.kr/kor/article/ATCL3f49a5a8c/171298/view",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.us.section232.metals.korea_2026",
+  "channel": "trade",
+  "labelKo": "철강·알루미늄·구리 232조 개편(대통령 포고 11032) 중 한국 처리",
+  "labelEn": "Section 232 steel/aluminum/copper regime (Proclamation 11032) treatment of Korea",
+  "value": {
+   "proclamation": "11032 (2026-06-01), 91 FR 34085 published 2026-06-04",
+   "effective": "on or after 2026-06-08 12:01 a.m. EDT",
+   "tempStructureThrough": "2027-12-31",
+   "annexIC_default": "25% unless a lower rate applies (text of cl. 2)",
+   "koreaClause2b": "Korea listed with Argentina, Ecuador, El Salvador, Guatemala, Japan, Liechtenstein, Switzerland, Taiwan, UK, EU members: products with column 1 rate under 15% get combined column 1 + 232 rate of 15%; at or above 15% the additional 232 rate is zero",
+   "usSmeltedContentRate": "10% for derivatives composed entirely of US-smelted/cast aluminum or US-melted/poured steel (threshold 85%)"
+  },
+  "unit": "% / dates",
+  "asOf": "2026-06-08 effective",
+  "note": "포고문 본문(Federal Register) 확인. 단 부속서(Annex I-C 품목 목록)는 페이지에 이미지로만 있어 열람 못함: 한국산 철강 기본 제품(mill articles)에 15% 합산 규정이 적용되는지, 기존 50%가 유지되는지는 확인 못함. 2028-01-01 이후 요율은 본 항목에서 확인 못함. 자동차 232는 별도 항목 참조.",
+  "sources": [
+   {
+    "name": "Federal Register 91 FR 34085 Proclamation 11032 (2026-06-04) Further Adjusting the Tariff Regimes for Imports of Aluminum, Steel, and Copper",
+    "url": "https://www.federalregister.gov/documents/2026/06/04/2026-11314/further-adjusting-the-tariff-regimes-for-imports-of-aluminum-steel-and-copper-into-the-united-states",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.us.section301.excess_capacity.korea_2026",
+  "channel": "trade",
+  "labelKo": "301조 구조적 과잉생산 조사: 한국 판정·제안 조치(2026-11-25)",
+  "labelEn": "Section 301 structural excess capacity: Korea determination and proposed action (2026-11-25)",
+  "value": {
+   "investigationInitiated": "2026-03-11",
+   "fedRegInitiation": "2026-03-17",
+   "determinationRelease": "2026-11-25",
+   "sectorsNamed": [
+    "automotive",
+    "semiconductor",
+    "petrochemicals"
+   ],
+   "proposedAction": "tariffs on all Korean goods of up to 15 percent, net of MFN rates and existing Section 301 tariffs, with exemptions for certain goods",
+   "capPct": 15,
+   "accountsFor": "other Section 301/232 duties, consultations, and commitments in the Korea Strategic Trade and Investment Deal",
+   "commentsDue": "2027-01-05",
+   "hearing": "2027-01-25",
+   "effectiveDate": "not stated on USTR page"
+  },
+  "unit": "%",
+  "asOf": "2026-11-25",
+  "note": "제안(proposed) 단계이며 확정 관세가 아님. 발효일은 USTR 페이지에 없음(기존 '2027-01 이후 예상'은 뉴스 기반). 한국 언론의 '25% 인상 위협'은 이번 USTR 본문에서 확인되지 않았음: USTR 본문은 최대 15%.",
+  "sources": [
+   {
+    "name": "USTR press release 2026-11-25: determinations and proposed actions in 14 Section 301 structural excess capacity investigations",
+    "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-makes-determinations-and-proposes-actions-14-section-301-investigations-relating-structural",
+    "retrievedAt": "2026-12-06"
+   },
+   {
+    "name": "Federal Register 91 FR (2026-03-17) Initiation of Section 301 Investigations: structural excess capacity",
+    "url": "https://www.govinfo.gov/content/pkg/FR-2026-03-17/html/2026-05214.htm",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 30
+ },
+ {
+  "id": "trade.minerals.china_dependence.motie2023",
+  "channel": "trade",
+  "labelKo": "핵심광물 대중 수입의존도(산업부 집계 인용, 지난해=추정 2023)",
+  "labelEn": "China import dependence by mineral (MOTIE figures quoted by press, year inferred 2023)",
+  "value": {
+   "rareEarths5types": 61.2,
+   "rareEarths5types_2018": 49.5,
+   "graphite": 79.3,
+   "lithium": 59.3,
+   "silicon": 50.0,
+   "tungsten": 68.7,
+   "vanadium": 78.1,
+   "magnesium": 80.5,
+   "antimony": 73.3,
+   "bismuth": 67.3,
+   "cobalt": "no figure (said not rising)",
+   "key33MineralsChinaImportsUsdBn": 9.3,
+   "key33China2020UsdBn": 3.3,
+   "key33ChinaDependencePct": 21.6,
+   "key33ChinaDependence2020Pct": 12.7
+  },
+  "unit": "% of imports",
+  "asOf": "2023 (기사의 '지난해', 연도 미명시 → 추정)",
+  "note": "2024-05-01 기사가 산업통상자원부 집계를 인용. 기준연도는 기사 날짜로 추정한 값이라 확정 아님. 기존 News1(2025-11) 수치(흑연 98·리튬 81·희토 80)와 크게 다름: 측정 방식(광종 범위/단계)이나 연도 차이로 추정되나 확인 못함. 니켈·코발트 수치 없음. 정부 원문 표(산업부/KOMIR/관세청) 직접 열람은 못함.",
+  "sources": [
+   {
+    "name": "다음뉴스 2024-05-01 핵심광물 탈중국 희토류 수입 3년새 3배",
+    "url": "https://v.daum.net/v/20240501173914515",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "secondary",
+  "refreshDays": 180
+ },
+ {
+  "id": "trade.export.shares.2024",
+  "channel": "trade",
+  "labelKo": "2024년 지역별 수출 규모·비중",
+  "labelEn": "Korea exports by region 2024 (values and shares)",
+  "value": {
+   "totalUsdMn": 683764,
+   "China": {
+    "usdMn": 133026,
+    "yoyPct": 6.6,
+    "sharePctComputed": 19.5
+   },
+   "US": {
+    "usdMn": 127791,
+    "yoyPct": 10.5,
+    "sharePctComputed": 18.7
+   },
+   "ASEAN": {
+    "usdMn": 114014,
+    "yoyPct": 4.5,
+    "sharePctComputed": 16.7
+   },
+   "Vietnam": {
+    "usdMn": 58331,
+    "yoyPct": 9.1,
+    "sharePctComputed": 8.5
+   },
+   "EU27": {
+    "usdMn": 68081,
+    "yoyPct": -0.2,
+    "sharePctComputed": 10.0
+   },
+   "Japan": {
+    "usdMn": 29594,
+    "yoyPct": 2.0,
+    "sharePctComputed": 4.3
+   },
+   "LatinAmerica": {
+    "usdMn": 29024,
+    "yoyPct": 17.8,
+    "sharePctComputed": 4.2
+   },
+   "India": {
+    "usdMn": 18705,
+    "yoyPct": 4.2,
+    "sharePctComputed": 2.7
+   },
+   "MiddleEast": {
+    "usdMn": 19697,
+    "yoyPct": 4.8,
+    "sharePctComputed": 2.9
+   },
+   "CIS": {
+    "usdMn": 11609,
+    "yoyPct": -8.9,
+    "sharePctComputed": 1.7
+   },
+   "HongKong_Jan1_Dec25_usdMn": 33852,
+   "Russia_Jan1_Dec25_usdMn": 4522
+  },
+  "unit": "USD mn / %",
+  "asOf": "2024",
+  "note": "산업통상자원부 2025-01-01 보도자료(관세청 잠정치) 표 확인. 점유율은 표 총액 683,764백만달러 대비 계산값(derived). 홍콩·러시아는 12/25 누계. 2025 연간 대비 비교용. 참고: 2025 항목의 미국 비중 17.3% 대 2024 계산 18.7%.",
+  "sources": [
+   {
+    "name": "MOTIR 2024년 연간 및 12월 수출입 동향 (2025-01-01)",
+    "url": "https://www.motir.go.kr/attach/down/095a2dda9c864e1d90d751f7668a1117/b14cae210e96255ca12455f4e804a287/9a9db098b587ee18b321c826f3707a49",
+    "retrievedAt": "2026-12-06"
+   }
+  ],
+  "confidence": "verified",
+  "refreshDays": 365
+ }
+]

@@ -14,6 +14,11 @@ import {
 import { shouldSoundLogisticsSiren } from "@/lib/logisticsStress";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
+import {
+  EMPTY_AUTO_ALERT_BASELINE,
+  resolveAutoAlertKeys,
+  type AutoAlertBaseline,
+} from "@/lib/autoAlertBaseline";
 
 type FlyToFn = (
   lat: number,
@@ -39,7 +44,7 @@ export function useLogisticsStressSiren({
   aisByChokeId = {},
   flyTo,
 }: UseLogisticsStressSirenOptions) {
-  const seenElevatedRef = useRef<Set<string> | null>(null);
+  const seenElevatedRef = useRef<AutoAlertBaseline>(EMPTY_AUTO_ALERT_BASELINE);
   const busyRef = useRef(false);
   const busyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flyToRef = useRef(flyTo);
@@ -63,17 +68,23 @@ export function useLogisticsStressSiren({
       ),
     );
 
-    if (seenElevatedRef.current === null) {
-      seenElevatedRef.current = new Set(elevatedPoints.map((p) => p.id));
-      return;
-    }
+    /**
+     * 첫 스냅샷·레이어 OFF→ON 직후·방금 체크박스를 만진 직후는 기준선만.
+     * UKMTO는 레이어가 꺼지면 수집을 멈춰(빈 배열) 비었다가, 체크하는 순간 채워진다.
+     * 그것을 '새 위험'으로 읽으면 체크할 때마다 사이렌이 나고 카메라가 끌려갔다.
+     */
+    const resolved = resolveAutoAlertKeys(
+      seenElevatedRef.current,
+      elevatedPoints.map((p) => p.id),
+    );
+    seenElevatedRef.current = { seen: resolved.seen, count: resolved.count };
+    if (resolved.seeded) return;
 
     if (busyRef.current) return;
 
-    const next = elevatedPoints.find((p) => !seenElevatedRef.current!.has(p.id));
+    const next = elevatedPoints.find((p) => resolved.fresh.includes(p.id));
     if (!next) return;
 
-    seenElevatedRef.current.add(next.id);
     busyRef.current = true;
 
     flyToRef.current(next.lat, next.lng, 0.72, AIR_RAID_FLY_MS, {

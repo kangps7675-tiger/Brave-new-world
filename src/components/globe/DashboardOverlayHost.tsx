@@ -1,14 +1,16 @@
 "use client";
 
 import { LAB_UI } from "@/lib/labFlag";
-import { AUTO_ENTRY_UX_ALERTS } from "@/lib/entryUxAlerts";
-import type { Dispatch, RefObject, SetStateAction } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { LegalDisclaimerFooter } from "@/components/LegalDisclaimerFooter";
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { importWithChunkRetry } from "@/lib/importWithChunkRetry";
 import { NewsTrustTierPanel } from "@/components/NewsTrustTierPanel";
+import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
+import type { GpsJamContext } from "@/lib/spaceWeather";
 
 /* ══ 지연 로드 오버레이 (P-perf) ═══════════════════════════════════════
  *
@@ -62,35 +64,9 @@ const AskLayersOverlay = dynamic(
   ),
   { ssr: false },
 );
-const ViewerIntroOverlay = dynamic(
-  importWithChunkRetry(() =>
-    import("@/components/ViewerIntroOverlay").then((m) => m.ViewerIntroOverlay),
-  ),
-  { ssr: false },
-);
-const TomorrowTensionModal = dynamic(
-  importWithChunkRetry(() =>
-    import("@/components/TomorrowTensionModal").then((m) => m.TomorrowTensionModal),
-  ),
-  { ssr: false },
-);
 const ModePickerOverlay = dynamic(
   importWithChunkRetry(() =>
     import("@/components/ModePickerOverlay").then((m) => m.ModePickerOverlay),
-  ),
-  { ssr: false },
-);
-const WhereIsItGameOverlay = dynamic(
-  importWithChunkRetry(() =>
-    import("@/components/WhereIsItGameOverlay").then((m) => m.WhereIsItGameOverlay),
-  ),
-  { ssr: false },
-);
-const GeopoliticsSenseQuizModal = dynamic(
-  importWithChunkRetry(() =>
-    import("@/components/GeopoliticsSenseQuizModal").then(
-      (m) => m.GeopoliticsSenseQuizModal,
-    ),
   ),
   { ssr: false },
 );
@@ -106,10 +82,8 @@ import { SitrepLog } from "@/components/SitrepLog";
 import { MobileAlertFeed } from "@/components/MobileAlertFeed";
 import { UnifiedAirRaidDropdown } from "@/components/UnifiedAirRaidDropdown";
 import { type AskLayersApplyPayload } from "@/components/AskLayersOverlay";
-import { HoverHint } from "@/components/HoverHint";
 import { EntryGateHost } from "@/components/globe/EntryGateHost";
 import { TourSequencer, type TourScene } from "@/components/globe/TourSequencer";
-import { markBriefingStep } from "@/lib/dailyBriefingProgress";
 import { ParchmentProTipChip } from "@/components/ParchmentProTipChip";
 import { ParchmentLetter } from "@/components/ParchmentLetter";
 import {
@@ -119,35 +93,18 @@ import {
 import { FirstVisitTour } from "@/components/FirstVisitTour";
 import { clearFirstVisitTourDone } from "@/lib/firstVisitTour";
 import { LayerTurnOnCoach } from "@/components/LayerTurnOnCoach";
-import { TourInviteBanner } from "@/components/TourInviteBanner";
-import { shouldOfferTourInvite } from "@/lib/tourInvite";
 import {
   FrictionOnboardingCoach,
   type FrictionCoachStep,
 } from "@/components/FrictionOnboardingCoach";
 import { AirRaidOnboardingCoach } from "@/components/AirRaidOnboardingCoach";
-import { HotTheaterOfferBanner } from "@/components/HotTheaterOfferBanner";
-import { UltraLiteOfferBanner } from "@/components/UltraLiteOfferBanner";
 import { LayerCapToast } from "@/components/LayerCapToast";
 import { LayerCacheStaleBadge } from "@/components/LayerCacheStaleBadge";
 import { TimeScrubberBar } from "@/components/TimeScrubberBar";
 import { GtiHeroMoment } from "@/components/GtiHeroMoment";
 import { SoundUnmuteNudge } from "@/components/SoundUnmuteNudge";
-import type { PerfProbeResult } from "@/lib/perfProbe";
-import type { HotTheaterFocus } from "@/lib/hotTheaterLayers";
 import type { WorldTensionSnapshot } from "@/lib/dailyRanks";
 import { PeriodicBriefingParchment } from "@/components/PeriodicBriefingParchment";
-import { ClearanceThreatChip } from "@/components/ClearanceThreatChip";
-import {
-  resolveClearanceStatus,
-  syncClearancePrefs,
-  type ClearanceStatus,
-} from "@/lib/analystClearance";
-import {
-  markAnalystActive,
-  readDailyPredictPrefs,
-  writeDailyPredictPrefs,
-} from "@/lib/dailyPredictPrefs";
 import {
   AirRaidBriefingParchment,
   type AirRaidBriefingContent,
@@ -157,12 +114,6 @@ import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import type { BreakingFlashBriefing } from "@/lib/news/breakingFlash";
 import type { UxGuideBriefContent } from "@/lib/uxGuideBrief";
 import { AirRaidOfferBanner, type AirRaidOffer } from "@/components/AirRaidOfferBanner";
-import { SpikeTelegraphBanner } from "@/components/SpikeTelegraphBanner";
-import type { SpikeTelegraphBannerOffer } from "@/components/SpikeTelegraphBanner";
-import { FuturesSpikeInsightParchment } from "@/components/FuturesSpikeInsightParchment";
-import { useDatabentoSpikeOffer } from "@/hooks/useDatabentoSpikeOffer";
-import { theaterForFuturesSymbol } from "@/lib/futuresSpikeInsight";
-import { THEATER_FLY_TO } from "@/lib/news/theaterMap";
 import { AdsbEmergencyBanner } from "@/components/AdsbEmergencyBanner";
 import type { AdsbEmergencyOffer } from "@/components/globe/hooks/useAdsbEmergencyAlert";
 import { NatoPerimeterAlertChip } from "@/components/NatoPerimeterAlertChip";
@@ -183,36 +134,32 @@ import {
 } from "@/components/MaritimeAlertOfferBanner";
 import { TensionSpikeCutOverlay } from "@/components/TensionSpikeCutOverlay";
 import type { TensionSpikeSnapshot } from "@/lib/tensionSpikeCut";
-import { canShowOverlayBanner, buildOverlayBannerCandidates } from "@/lib/overlayQueue";
+import {
+  buildOverlayBannerCandidates,
+  resolveTopOverlayBanner,
+  type OverlayBannerKind,
+} from "@/lib/overlayQueue";
 import {
   applyOverlayBudget,
   markOverlayDismissed,
   markOverlayShown,
 } from "@/lib/overlayBudget";
-import { LampPreparingOverlay } from "@/components/LampPreparingOverlay";
 import { LanguageGateOverlay } from "@/components/LanguageGateOverlay";
 import {
   PurposeJobOverlay,
   type PurposeJobId,
 } from "@/components/PurposeJobOverlay";
-import { markTensionPromptSeen, type DailyPrompt } from "@/lib/dailyPrompt";
 import {
   clearWeeklyRecapFolded,
-  markLampFolded,
-  markPeriodSeen,
   markWeeklyRecapFolded,
   type PeriodicBriefing,
 } from "@/lib/news/periodicBriefing";
 import { recordInterestNews } from "@/lib/interest/recordInterest";
 import { zc } from "@/lib/uiStack";
 import { SoundMuteControl } from "@/components/SoundMuteControl";
-import { PlayHubButton } from "@/components/PlayHubButton";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
-import { SentinelHud, SentinelModeButton } from "@/components/SentinelModeControl";
-import { SentinelIntroCoach } from "@/components/SentinelIntroCoach";
+import { SHOW_TIME_SCRUBBER } from "@/lib/firstScreenChrome";
 import { type AppUpdate } from "@/lib/appUpdates";
-import type { WhereIsItPoolItem } from "@/lib/whereIsItGame";
-import { QuickStartCoach } from "@/components/QuickStartCoach";
 import type { EconomyHubChoice } from "@/lib/autoFlyTarget";
 import { NewFeedsIranPanel } from "@/components/NewFeedsIranPanel";
 import type { TzevaAdomAlert } from "@/lib/tzevaAdom";
@@ -225,9 +172,7 @@ import { EconomySupplyChainFixedToggle } from "@/components/EconomySupplyChainFi
 import { FinintTicker } from "@/components/FinintTicker";
 import { BRI_TRADE_LINK_COUNT } from "@/lib/briTradePaths";
 import { US_DFC_LINK_COUNT } from "@/lib/usDfcSupplyPaths";
-import { HamburgerIcon } from "@/components/globe/HamburgerIcon";
-import type { EntryGate, Selection } from "@/components/globe/types";
-import type { NavSelection } from "@/data/navRegions";
+import type { EntryGate } from "@/components/globe/types";
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { ViewerMode, ViewTheaterChoice } from "@/lib/viewPackages";
 import type { TransportPath, UsCarrier } from "@/data/geoTypes";
@@ -242,9 +187,9 @@ import {
 import type { UkmtoBriefingContent } from "@/lib/ukmtoHatch";
 import type { NavareaBriefingContent } from "@/lib/navareaSecurity";
 import type { BottomIntelStackHandle } from "@/components/BottomIntelStack";
-import type { SentinelFlyTarget } from "@/lib/sentinelMode";
 import type { NeptunStreamStatus } from "@/hooks/useNeptunStream";
 import { t } from "@/lib/uiStrings";
+import { LineIcon } from "@/components/ui/LineIcon";
 
 type FlyToFn = (
   lat: number,
@@ -280,16 +225,9 @@ export type DashboardOverlayHostProps = {
   layerPrefs: LayerPrefs;
   showIntroHint: boolean;
   showUkraineControl: boolean;
-  showQuickStart: boolean;
   chromeCoachStep: ChromeCoachStep | null;
-  showViewerIntro: boolean;
-  selected: Selection | null;
-  regionNavSelection: NavSelection | null;
-  econNavSelection: NavSelection | null;
   showModePicker: boolean;
   entryGate: EntryGate;
-  globeReady: boolean;
-  isLoading: boolean;
   showUsCarriers: boolean;
   usCarriers: UsCarrier[];
   deployedCarrierCount: number;
@@ -297,6 +235,8 @@ export type DashboardOverlayHostProps = {
   gpsJamStatus: "idle" | "loading" | "ok" | "error";
   gpsJamCellCount: number;
   gpsJamDate: string | null;
+  /** NOAA SWPC Kp · G 등급 — GPS 재밍 토글 툴팁의 오탐 주의 한 줄 */
+  gpsJamSpaceWeather?: GpsJamContext | null;
   showUsDfcSupplyChain: boolean;
   showBriTradeConnectivity: boolean;
   usDfcSupplyPaths: TransportPath[];
@@ -331,16 +271,9 @@ export type DashboardOverlayHostProps = {
   showSourcesPanel: boolean;
   showDataSourceParchment: boolean;
   showMobileAlertFeed: boolean;
-  playOverlay: "where" | "sense" | null;
-  sentinelActive: boolean;
-  sentinelTour: SentinelFlyTarget[];
-  sentinelIndex: number;
-  whereIsItPool: WhereIsItPoolItem[];
   liveBriefingSession: LiveBriefingSession | null;
   whatsNewUpdate: AppUpdate | null;
-  tomorrowTensionPrompt: DailyPrompt | null;
   periodicBriefing: PeriodicBriefing | null;
-  foldedPeriodicBriefing: PeriodicBriefing | null;
   weeklyExpanded: boolean;
   tourActive: boolean;
   modePickerInitialMode: ViewerMode | null;
@@ -353,16 +286,13 @@ export type DashboardOverlayHostProps = {
   frictionCoachStep: FrictionCoachStep | null;
   showAirRaidCoach: boolean;
   watchFocusLine: string | null;
-  clearanceStatus: ClearanceStatus | null;
   calendarDayKey: string;
   weeklyRecap: PeriodicBriefing | null;
   weeklyRecapCollapsed: boolean;
-  showLampPreparing: boolean;
   showLanguageGate: boolean;
   showPurposeJobGate: boolean;
   purposeJobAllowDismiss?: boolean;
   showDailyRankPanel: boolean;
-  showTourInvite: boolean;
   airRaidOffer: AirRaidOffer | null;
   airRaidBriefing: AirRaidBriefingContent | null;
   /** 레이어 패널 첫 오픈 UX 안내 양피지 */
@@ -372,6 +302,8 @@ export type DashboardOverlayHostProps = {
   breakingFlash: BreakingFlashBriefing | null;
   onDismissBreakingFlash: () => void;
   onBreakingFlashGoToLocation?: () => void;
+  /** 국책투자 양피지의 대표 거점 이동 — 지정한 실존 거점 좌표로 바로 날아간다 */
+  onBreakingFlashGoToPoint?: (lat: number, lng: number) => void;
   breakingFlashGrade?: import("@/lib/intelContract/types").DisplayGrade;
   onBreakingFlashDrill?: () => void;
   adsbEmergencyOffer: AdsbEmergencyOffer | null;
@@ -397,17 +329,16 @@ export type DashboardOverlayHostProps = {
   maritimeOffer: MaritimeAlertOffer | null;
   /** 대만 해협 긴장 컷 — 오버레이 큐 tensionCut */
   tensionSpike: TensionSpikeSnapshot | null;
-  /** 오늘의 핫 전장 오퍼 — 오버레이 큐 hotTheater */
-  hotTheaterOffer: HotTheaterFocus | null;
-  /**
-   * FPS 프로브 Ultra-Lite 제안 — 오버레이 큐 ultraLite.
-   * 강제 적용 없음. LanguageGate·진입 게이트가 열린 동안은 후보에서 제외.
-   */
-  ultraLiteOfferVisible: boolean;
-  ultraLiteOfferProbe: PerfProbeResult | null;
   /** 첫 90초 GTI 히어로 (gti 단계만) */
   gtiHeroSnapshot: WorldTensionSnapshot | null;
   gtiHeroVisible: boolean;
+  /**
+   * 지구본 위 레이어 칩 다섯 — 시간 막대 바로 위, 화면 아래 가운데.
+   * 레이어 서랍을 열지 않고 보면서 켜고 끄는 것만 꽂는다(GlobeDashboard가 만든다).
+   */
+  externalLayerChips?: ReactNode;
+  /** 지구본 아래 실시간 수신 띠 — 칩 줄 바로 위에 앉는다 */
+  liveTelemetry?: ReactNode;
   /** 일별 랭크 시간 스크럽 */
   timeScrubber?: {
     asOf: string;
@@ -426,14 +357,10 @@ export type DashboardOverlayHostProps = {
   onToggleLeftPanel: () => void;
   /** 레이어 패널을 반드시 연 상태(토글 아님) */
   onOpenLeftPanel: () => void;
-  /** false면 좌상단 레이어 햄버거 숨김 (TopChrome 메뉴가 대체) */
-  showLayerPanelToggle?: boolean;
   onSetShowUsCarriers: (v: boolean) => void;
   onSetShowGpsInterference: (v: boolean) => void;
   onSetShowUsDfcSupplyChain: (v: boolean) => void;
   onSetShowBriTradeConnectivity: (v: boolean) => void;
-  onSetShowQuickStart: (v: boolean) => void;
-  onSetShowViewerIntro: (v: boolean) => void;
   onSetShowTrustPanel: (v: boolean) => void;
   onSetShowSourcesPanel: (v: boolean) => void;
   onSetShowDataSourceParchment: (v: boolean) => void;
@@ -451,8 +378,6 @@ export type DashboardOverlayHostProps = {
   onSetShowFirstVisitTour: (v: boolean) => void;
   onSetTourActive: (v: boolean) => void;
   getSceneForShare: () => SceneShareSnapshot;
-  onSetSentinelActive: Dispatch<SetStateAction<boolean>>;
-  onSetPlayOverlay: (v: "where" | "sense" | null) => void;
   onSetShowCityLabels: (v: boolean) => void;
   onEndLiveBriefing: () => void;
   flyTo: FlyToFn;
@@ -475,14 +400,7 @@ export type DashboardOverlayHostProps = {
   onSetIntelSheetOpen: (v: boolean) => void;
   onFrictionCoachStepChange: (next: FrictionCoachStep | null) => void;
   onSetShowAirRaidCoach: (v: boolean) => void;
-  onOpenClearanceRecovery: () => void;
-  onSetClearanceChipSettled: (v: boolean) => void;
   onSetWeeklyRecapCollapsed: (v: boolean) => void;
-  onSetShowTourInvite: (v: boolean) => void;
-  onSetPeriodicBriefing: (v: PeriodicBriefing | null) => void;
-  onSetFoldedPeriodicBriefing: (v: PeriodicBriefing | null) => void;
-  onSetTomorrowTensionPrompt: (v: DailyPrompt | null) => void;
-  onSetClearanceStatus: (v: ClearanceStatus | null) => void;
   onToggleDailyRankPanel: (next: boolean) => void;
   onDismissAirRaidOffer: () => void;
   onDismissAdsbEmergencyOffer: () => void;
@@ -494,10 +412,6 @@ export type DashboardOverlayHostProps = {
   onDismissMaritimeOffer: () => void;
   onDismissTensionSpike: () => void;
   onTensionSpikeJump: (destination: import("@/lib/tensionSpikeCut").TensionCutDestination) => void;
-  onAcceptHotTheaterOffer: () => void;
-  onDismissHotTheaterOffer: () => void;
-  onAcceptUltraLiteOffer: () => void;
-  onDismissUltraLiteOffer: () => void;
   onCloseUkmtoBriefing: () => void;
   onCloseNavareaBriefing: () => void;
   onReleaseAirRaidAutoBusy: () => void;
@@ -511,6 +425,8 @@ export type DashboardOverlayHostProps = {
 
 export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const landingCurtainActive = useLandingCurtainActive();
+  /** 모바일에서는 신속속보 Flash 양피지·배너를 띄우지 않는다(2026-12-21) */
+  const mobileFlashBlocked = useMobileFlashBlocked();
   const {
     labelLanguage,
     isCompactUi,
@@ -523,16 +439,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     layerPrefs,
     showIntroHint,
     showUkraineControl,
-    showQuickStart,
     chromeCoachStep,
-    showViewerIntro,
-    selected,
-    regionNavSelection,
-    econNavSelection,
     showModePicker,
     entryGate,
-    globeReady,
-    isLoading,
     showUsCarriers,
     usCarriers,
     deployedCarrierCount,
@@ -540,6 +449,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     gpsJamStatus,
     gpsJamCellCount,
     gpsJamDate,
+    gpsJamSpaceWeather = null,
     showUsDfcSupplyChain,
     showBriTradeConnectivity,
     usDfcSupplyPaths,
@@ -573,16 +483,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     showSourcesPanel,
     showDataSourceParchment,
     showMobileAlertFeed,
-    playOverlay,
-    sentinelActive,
-    sentinelTour,
-    sentinelIndex,
-    whereIsItPool,
     liveBriefingSession,
     whatsNewUpdate,
-    tomorrowTensionPrompt,
     periodicBriefing,
-    foldedPeriodicBriefing,
     weeklyExpanded,
     tourActive,
     modePickerInitialMode,
@@ -595,16 +498,12 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     frictionCoachStep,
     showAirRaidCoach,
     watchFocusLine,
-    clearanceStatus,
-    calendarDayKey,
     weeklyRecap,
     weeklyRecapCollapsed,
-    showLampPreparing,
     showLanguageGate,
     showPurposeJobGate,
     purposeJobAllowDismiss = false,
     showDailyRankPanel,
-    showTourInvite,
     airRaidOffer,
     airRaidBriefing,
     uxGuideBrief,
@@ -612,6 +511,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     breakingFlash,
     onDismissBreakingFlash,
     onBreakingFlashGoToLocation,
+    onBreakingFlashGoToPoint,
     breakingFlashGrade,
     onBreakingFlashDrill,
     adsbEmergencyOffer,
@@ -632,11 +532,10 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     onChokepointStressFlyTo,
     maritimeOffer,
     tensionSpike,
-    hotTheaterOffer,
-    ultraLiteOfferVisible,
-    ultraLiteOfferProbe,
     gtiHeroSnapshot,
     gtiHeroVisible,
+    externalLayerChips,
+    liveTelemetry,
     timeScrubber = null,
     soundUnmuteReady,
     ukmtoBriefing,
@@ -644,15 +543,11 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     globeRef,
     intelStackRef,
     onCloseLeftPanel,
-    onToggleLeftPanel,
     onOpenLeftPanel,
-    showLayerPanelToggle = true,
     onSetShowUsCarriers,
     onSetShowGpsInterference,
     onSetShowUsDfcSupplyChain,
     onSetShowBriTradeConnectivity,
-    onSetShowQuickStart,
-    onSetShowViewerIntro,
     onSetShowTrustPanel,
     onSetShowSourcesPanel,
     onSetShowDataSourceParchment,
@@ -665,11 +560,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     onAskLayersApply,
     onSetShowFirstVisitTour,
     onSetTourActive,
-    onSetSentinelActive,
-    onSetPlayOverlay,
-    onSetShowCityLabels,
     onEndLiveBriefing,
-    flyTo,
     onSetWhatsNewUpdate,
     onLabelLanguageChange,
     onConfirmLabelLanguage,
@@ -685,14 +576,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     onSetIntelSheetOpen,
     onFrictionCoachStepChange,
     onSetShowAirRaidCoach,
-    onOpenClearanceRecovery,
-    onSetClearanceChipSettled,
     onSetWeeklyRecapCollapsed,
-    onSetShowTourInvite,
-    onSetPeriodicBriefing,
-    onSetFoldedPeriodicBriefing,
-    onSetTomorrowTensionPrompt,
-    onSetClearanceStatus,
     onDismissAirRaidOffer,
     onDismissAdsbEmergencyOffer,
     onDismissExerciseOffer,
@@ -702,10 +586,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     onDismissMaritimeOffer,
     onDismissTensionSpike,
     onTensionSpikeJump,
-    onAcceptHotTheaterOffer,
-    onDismissHotTheaterOffer,
-    onAcceptUltraLiteOffer,
-    onDismissUltraLiteOffer,
     onCloseUkmtoBriefing,
     onCloseNavareaBriefing,
     onReleaseAirRaidAutoBusy,
@@ -716,6 +596,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const [navToolsEl, setNavToolsEl] = useState<HTMLElement | null>(null);
   const [leftRailSlotEl, setLeftRailSlotEl] = useState<HTMLElement | null>(null);
   const [watchFocusDismissed, setWatchFocusDismissed] = useState(false);
+  /** 레이어 켬 코치 — 컴포넌트 안에서 열리므로 큐에 알려 준다 */
+  const [layerCoachActive, setLayerCoachActive] = useState(false);
 
   useEffect(() => {
     setWatchFocusDismissed(false);
@@ -757,9 +639,12 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const showFoldedWeeklyTab = Boolean(
     weeklyRecap &&
       weeklyRecapCollapsed &&
-      !periodicBriefing &&
-      !foldedPeriodicBriefing,
+      !periodicBriefing,
   );
+  /**
+   * 접힌 등불 탭 — 등불을 전체 화면 대신 접힌 탭으로만 낸 경우에도 사용자는 언제든 펼칠 수 있다.
+   * (랜딩 막을 막 걷힌 입장 직후에는 양피지가 화면을 다시 덮지 않도록 접힌 탭으로만 점화된다)
+   */
   const showFoldedBriefingTabs = showFoldedWeeklyTab;
   /** 등불·주간 회고 중엔 좌레일 언마운트 — 스크림/접기 애니에 가려지거나 위로 밀리지 않게 */
   const railVisible =
@@ -778,7 +663,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             clearWeeklyRecapFolded(weeklyRecap.key);
             onSetWeeklyRecapCollapsed(false);
           }}
-          className="group flex items-center gap-1.5 rounded-r-md border border-l-0 border-[#6b4a22]/60 bg-[#e8d4a8]/95 py-2.5 pl-1.5 pr-2 text-[#3d2a18] shadow-[0_10px_28px_rgba(0,0,0,0.35)] backdrop-blur-md transition hover:bg-[#f3e6c4] hover:pl-2.5"
+          className="group flex items-center gap-1.5 rounded-r-md border border-l-0 border-[#6b4a22]/60 bg-[#e8d4a8]/95 py-2.5 pl-1.5 pr-2 text-[#3d2a18] shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition hover:bg-[#f3e6c4] hover:pl-2.5"
           aria-label={
             labelLanguage === "en" ? "Reopen weekly recap" : "지난주 회고 다시 펼치기"
           }
@@ -810,32 +695,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
    */
   const gateClosed = entryGate === null;
   const gateClear = gateClosed && !showModePicker && !showLanguageGate && !showPurposeJobGate;
-  const [futuresSpikeInsightOffer, setFuturesSpikeInsightOffer] =
-    useState<SpikeTelegraphBannerOffer | null>(null);
-  const { offer: tickerSpikeOffer, dismiss: dismissTickerSpike } = useDatabentoSpikeOffer(
-    // 선물 급등 감지는 해운 사건 확인과 무관한 실험실 기능 — 켜 두면 1초마다 요청을 보낸다
-    // (1분에 약 53건). 첫 화면 요청 수가 91 → 38건으로 준다.
-    LAB_UI && gateClear && !futuresSpikeInsightOffer,
-  );
-
-  const dismissFuturesSpikeInsight = useCallback(() => {
-    const offer = futuresSpikeInsightOffer;
-    setFuturesSpikeInsightOffer(null);
-    if (!offer) return;
-    const theater = theaterForFuturesSymbol(offer.symbol);
-    const center = THEATER_FLY_TO[theater];
-    if (center) {
-      flyTo(center.lat, center.lng, center.altitude, 1100);
-    }
-  }, [flyTo, futuresSpikeInsightOffer]);
-
-  useEffect(() => {
-    if (showDailyRankPanel) markBriefingStep("gti");
-  }, [showDailyRankPanel]);
-
-  useEffect(() => {
-    if (intelSheetOpen) markBriefingStep("intel");
-  }, [intelSheetOpen]);
 
   const leftRailBody = (
     <>
@@ -847,6 +706,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             status={gpsJamStatus}
             cellCount={gpsJamCellCount}
             date={gpsJamDate}
+            spaceWeather={gpsJamSpaceWeather}
             hintPlacement="right"
           />
           {!showGpsInterference ? (
@@ -893,6 +753,88 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     </>
   );
 
+  /**
+   * 오버레이 자리 하나 — 배너·코치·소개가 모두 여기서 순서를 받는다.
+   * 순서는 `straitdesk.config` overlay.bannerPriority(위험·사건 고지 → 사용자가 연 코치 → 제안형).
+   * 각 코치의 기존 표시 조건은 그대로 두고, 그 위에 "지금 내 차례인가"만 더 묻는다.
+   */
+  const chromeCoachWants = Boolean(
+    chromeCoachStep &&
+      !showFirstVisitTour &&
+      gateClear &&
+      !hubBriefOpen &&
+      !frictionEpisodeBrief &&
+      !frictionCoachStep,
+  );
+  const firstVisitTourWants = Boolean(
+    showFirstVisitTour && gateClear && !hubBriefOpen && !frictionEpisodeBrief,
+  );
+  const frictionCoachWants = Boolean(
+    frictionCoachStep &&
+      gateClear &&
+      !chromeCoachStep &&
+      !showFirstVisitTour &&
+      !isEconomyViewer,
+  );
+  const airRaidCoachWants = Boolean(
+    showAirRaidCoach &&
+      !issueUiPausedForLamp &&
+      gateClear &&
+      !chromeCoachStep &&
+      !showFirstVisitTour &&
+      !frictionCoachStep &&
+      !hubBriefOpen &&
+      !frictionEpisodeBrief,
+  );
+  /**
+   * 랜딩 막은 gate(800) 바로 아래(799)에 선다. 이 층의 위쪽 가운데 배너(공습·ADS-B 비상·훈련·해상·확전·긴장)는
+   * 막 위로 떠 버리므로, 막이 걷힐 때까지 후보에서 뺀다. 상황이 그대로면 막이 걷힌 뒤에 뜬다.
+   */
+  const overlayBriefingBusy = Boolean(
+    landingCurtainActive ||
+      airRaidBriefing ||
+      uxGuideBrief ||
+      exerciseBriefing ||
+      chokepointStressBriefing ||
+      ukmtoBriefing ||
+      navareaBriefing ||
+      issueUiPausedForLamp,
+  );
+  const overlayCandidates = buildOverlayBannerCandidates({
+    briefingBusy: overlayBriefingBusy,
+    airRaidOffer: Boolean(airRaidOffer),
+    adsbEmergencyOffer: Boolean(adsbEmergencyOffer),
+    escalationOffer: Boolean(escalationOffer),
+    exerciseOffer: Boolean(exerciseOffer),
+    maritimeOffer: Boolean(maritimeOffer),
+    tensionSpike: Boolean(tensionSpike),
+    coachActive:
+      chromeCoachWants ||
+      firstVisitTourWants ||
+      frictionCoachWants ||
+      airRaidCoachWants ||
+      layerCoachActive,
+    isEconomyViewer,
+    entryGateOpen: entryGate !== null || landingCurtainActive,
+    modePickerOpen: showModePicker,
+    // 첫 진입 「무엇을 볼까요?」 위로 UKMTO 경보 제안 같은 자동 배너를 겹쳐 띄우지 않는다
+    onboardingOpen: showPurposeJobGate,
+  });
+  /**
+   * P2-3: 세션 예산을 **우선순위 계산 이전에** 적용한다.
+   * 뒤에 적용하면 예산 초과 배너가 1위를 차지한 채 사라져
+   * 그 아래 후보까지 같이 묻힌다.
+   */
+  const overlaySlot: OverlayBannerKind | null = resolveTopOverlayBanner(
+    applyOverlayBudget(overlayCandidates),
+  );
+  const coachSlot = overlaySlot === "coach";
+
+  // 실제로 화면에 나간 뒤에만 예산을 쓴다. 종류별로 한 번만 센다.
+  useEffect(() => {
+    if (overlaySlot) markOverlayShown(overlaySlot);
+  }, [overlaySlot]);
+
   return (
     <>
       {showIntroHint && !intelSheetOpen && !isPhoneUi && (
@@ -902,47 +844,23 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             top: "calc(var(--hover-nav-height, 4.5rem) + 0.45rem)",
           }}
         >
-          <div className="rounded-full border border-sky-300/25 bg-[#0a1830]/80 px-4 py-2 text-sm text-sky-100/90 shadow-lg backdrop-blur-md">
+          <div className="rounded-[2px] border border-cv-line/70 bg-cv-bg px-4 py-2 font-mono text-sm text-cv-text shadow-lg">
             {showUkraineControl ? "우크라이나 전선으로 이동 중…" : "주요 분쟁 지역으로 이동 중…"}
           </div>
         </div>
       )}
 
-      {!isPhoneUi ? (
-      <QuickStartCoach
-        visible={
-          showQuickStart &&
-          !chromeCoachStep &&
-          !showViewerIntro &&
-          !showLeftPanel &&
-          !selected &&
-          !regionNavSelection &&
-          !econNavSelection &&
-          !intelSheetOpen &&
-          !showModePicker &&
-          gateClosed
-        }
-        viewerMode={viewerMode}
-        onDismiss={() => onSetShowQuickStart(false)}
-      />
-      ) : null}
-
-      {showViewerIntro && gateClear && globeReady && !isLoading ? (
-        <ViewerIntroOverlay
-          visible
-          viewerMode={viewerMode}
-          onDismiss={() => onSetShowViewerIntro(false)}
-          onOpenTrust={() => onSetShowTrustPanel(true)}
-          trustLang={labelLanguage === "en" ? "en" : "ko"}
-        />
-      ) : null}
-
       {showLeftPanel ? (
         <button
           type="button"
           aria-label={t("ariaClosePanel", labelLanguage)}
-          className="absolute inset-0 z-[500] bg-[#0a1528]/40 backdrop-blur-[1px]"
-          onClick={onCloseLeftPanel}
+          data-ui-dismiss
+          className="absolute inset-0 z-[500] bg-[#0a1528]/40"
+          onClick={(event) => {
+            // 백드롭 클릭이 지도로 흘러 더블클릭(0.12 줌인)으로 세어지지 않게
+            event.stopPropagation();
+            onCloseLeftPanel();
+          }}
         />
       ) : null}
 
@@ -953,43 +871,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         }`}
         style={{ top: "max(0.75rem, env(safe-area-inset-top, 0px))" }}
       >
-        {showLayerPanelToggle ? (
-        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-          <HoverHint
-            placement="bottom"
-            title={
-              showLeftPanel
-                ? t("hoverLayerPanelClose", labelLanguage)
-                : t("hoverLayerPanel", labelLanguage)
-            }
-            detail={t("hoverLayerPanelHint", labelLanguage)}
-          >
-            <button
-              type="button"
-              id="layer-panel-toggle"
-              aria-label={
-                showLeftPanel
-                  ? t("hoverLayerPanelClose", labelLanguage)
-                  : t("hoverLayerPanelOpenAria", labelLanguage)
-              }
-              onClick={onToggleLeftPanel}
-              className="map-chrome-control flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/55 text-sky-50/90 shadow-lg backdrop-blur-md transition hover:border-sky-200/30 hover:bg-[#254875]/65"
-            >
-              <HamburgerIcon open={showLeftPanel} />
-            </button>
-          </HoverHint>
-        </div>
-        ) : null}
         {/* 모바일: 후원만 좌측 유지. 데스크톱 항모·공급망·GSCPI·Watch는 우측 레일 */}
         {!showLeftPanel && isCompactUi ? (
-          <div
-            className="cv-compact-only pointer-events-auto shrink-0"
-            style={
-              showLayerPanelToggle
-                ? undefined
-                : { marginTop: "2.75rem" }
-            }
-          >
+          <div className="cv-compact-only pointer-events-auto shrink-0">
             <ServerDonateChip lang={labelLanguage} />
           </div>
         ) : null}
@@ -1023,7 +907,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                 <div className="group/chrome-stash pointer-events-auto relative flex shrink-0 items-start">
                   <button
                     type="button"
-                    className="map-chrome-control flex h-9 min-w-[2.35rem] items-center justify-center rounded-md border border-slate-500/35 bg-slate-950/75 px-2 text-micro font-semibold uppercase tracking-[0.08em] text-slate-200/90 shadow-sm transition group-hover/chrome-stash:border-amber-400/40 group-hover/chrome-stash:text-amber-100"
+                    className="map-chrome-control flex h-9 min-w-[2.35rem] items-center justify-center rounded-[2px] border border-cv-line/70 bg-cv-layer px-2 font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2 shadow-sm transition group-hover/chrome-stash:border-cv-focus group-hover/chrome-stash:text-cv-text focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
                     aria-label={
                       labelLanguage === "en"
                         ? "Air alerts and tips"
@@ -1100,33 +984,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               <div className="pointer-events-auto flex shrink-0 items-center gap-3 bg-transparent">
                 {gateClear ? (
                   <>
-                    <SentinelModeButton
-                      lang={labelLanguage}
-                      active={sentinelActive}
-                      current={sentinelTour[sentinelIndex] ?? null}
-                      economyMode={isEconomyViewer}
-                      onToggle={() => {
-                        onSetSentinelActive((v) => !v);
-                        if (!sentinelActive) {
-                          onSetPlayOverlay(null);
-                          onSetShowMobileAlertFeed(false);
-                        }
-                      }}
-                    />
-                    {!issueUiPausedForLamp &&
-                    playOverlay === null &&
-                    !sentinelActive ? (
-                      <PlayHubButton
-                        lang={labelLanguage}
-                        onPick={(kind) => {
-                          if (kind === "where" && whereIsItPool.length < 4) return;
-                          onSetPlayOverlay(kind);
-                          if (kind === "where") {
-                            onSetShowCityLabels(false);
-                          }
-                        }}
-                      />
-                    ) : null}
                     <SoundMuteControl lang={labelLanguage} variant="fab" />
                   </>
                 ) : null}
@@ -1149,9 +1006,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               onClick={() => onSetShowMobileAlertFeed((prev) => !prev)}
               aria-label={labelLanguage === "en" ? "Alerts" : "알림"}
               aria-pressed={showMobileAlertFeed}
-              className="map-chrome-control tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sky-300/25 bg-slate-950/70 text-[15px] text-sky-100 shadow-sm transition hover:border-sky-200/45"
+              className="map-chrome-control tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-cv-line/70 bg-cv-layer text-[15px] text-cv-text shadow-sm transition hover:border-cv-focus hover:bg-cv-focus/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
             >
-              🔔
+              <LineIcon name="bell" size={18} />
             </button>
             <TrustBadgeChip
               lang={labelLanguage}
@@ -1302,38 +1159,11 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             isCompactUi ? "cv-chrome-fab-bottom" : "bottom-5 sm:bottom-6"
           }`}
         >
-          {isCompactUi && gateClear ? (
-            <SentinelModeButton
-              lang={labelLanguage}
-              active={sentinelActive}
-              current={sentinelTour[sentinelIndex] ?? null}
-              economyMode={isEconomyViewer}
-              onToggle={() => {
-                onSetSentinelActive((v) => !v);
-                if (!sentinelActive) {
-                  onSetPlayOverlay(null);
-                  onSetShowMobileAlertFeed(false);
-                }
-              }}
-            />
-          ) : null}
-          {isCompactUi && !issueUiPausedForLamp && playOverlay === null && !sentinelActive ? (
-            <PlayHubButton
-              lang={labelLanguage}
-              onPick={(kind) => {
-                if (kind === "where" && whereIsItPool.length < 4) return;
-                onSetPlayOverlay(kind);
-                if (kind === "where") {
-                  onSetShowCityLabels(false);
-                }
-              }}
-            />
-          ) : null}
           {liveBriefingSession ? (
             <button
               type="button"
               onClick={onEndLiveBriefing}
-              className="pointer-events-auto group flex max-w-[min(72vw,15rem)] items-center gap-2 rounded-full border border-amber-400/45 bg-[rgba(12,10,6,0.92)] px-3 py-2 text-left shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-md transition hover:border-amber-300/70 hover:bg-[rgba(20,16,8,0.95)]"
+              className="pointer-events-auto group flex max-w-[min(72vw,15rem)] items-center gap-2 rounded-[2px] border border-cv-warn/50 bg-cv-bg px-3 py-2 text-left shadow-xl transition hover:border-cv-warn hover:bg-cv-layer focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
               title={labelLanguage === "en" ? "End live briefing" : "실시간 중계 종료"}
             >
               <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -1341,13 +1171,13 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-micro font-semibold uppercase tracking-[0.14em] text-amber-200/90">
+                <span className="block truncate font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-warn">
                   {labelLanguage === "en" ? "Live brief" : "실시간 중계"}
                 </span>
-                <span className="block truncate text-meta font-medium text-stone-100">
+                <span className="block truncate text-meta font-medium text-cv-text">
                   {labelLanguage === "en" ? liveBriefingSession.labelEn : liveBriefingSession.labelKo}
                 </span>
-                <span className="block text-micro text-stone-400 group-hover:text-amber-200/80">
+                <span className="block text-micro text-cv-text3 group-hover:text-cv-warn">
                   {labelLanguage === "en" ? "Tap to end" : "탭해서 중계 종료"}
                 </span>
               </span>
@@ -1357,50 +1187,14 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         </div>
       ) : null}
 
-      {playOverlay === "where" ? (
-        <WhereIsItGameOverlay
-          lang={labelLanguage}
-          pool={whereIsItPool}
-          onFlyTo={(lat, lng, altitude) => flyTo(lat, lng, altitude, 900, { pitch: 42, bearing: -12 })}
-          onClose={() => onSetPlayOverlay(null)}
-        />
-      ) : null}
-
-      {playOverlay === "sense" ? (
-        <GeopoliticsSenseQuizModal lang={labelLanguage} onClose={() => onSetPlayOverlay(null)} />
-      ) : null}
-
-      {sentinelActive ? (
-        <SentinelHud
-          lang={labelLanguage}
-          current={sentinelTour[sentinelIndex] ?? null}
-          index={sentinelIndex}
-          total={sentinelTour.length}
-          economyMode={isEconomyViewer}
-          onExit={() => onSetSentinelActive(false)}
-        />
-      ) : null}
-
       {whatsNewUpdate &&
       gateClear &&
-      !playOverlay &&
-      !tomorrowTensionPrompt &&
       !periodicBriefing &&
-      !weeklyExpanded &&
-      !sentinelActive ? (
+      !weeklyExpanded ? (
         <WhatsNewModal
           lang={labelLanguage}
           update={whatsNewUpdate}
           onDismiss={() => onSetWhatsNewUpdate(null)}
-          onCta={() => {
-            onSetWhatsNewUpdate(null);
-            if (whereIsItPool.length >= 4) {
-              onSetPlayOverlay("where");
-              onSetShowCityLabels(false);
-            } else {
-              onSetPlayOverlay("sense");
-            }
-          }}
         />
       ) : null}
 
@@ -1449,12 +1243,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {chromeCoachStep &&
-      !showFirstVisitTour &&
-      gateClear &&
-      !hubBriefOpen &&
-      !frictionEpisodeBrief &&
-      !frictionCoachStep ? (
+      {chromeCoachWants && coachSlot && chromeCoachStep ? (
         <ChromeOnboardingCoach
           step={chromeCoachStep}
           viewerMode={viewerMode}
@@ -1463,10 +1252,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {showFirstVisitTour &&
-      gateClear &&
-      !hubBriefOpen &&
-      !frictionEpisodeBrief ? (
+      {firstVisitTourWants && coachSlot ? (
         <FirstVisitTour
           active
           lang={labelLanguage}
@@ -1496,16 +1282,15 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           Boolean(uxGuideBrief) ||
           Boolean(periodicBriefing) ||
           Boolean(airRaidBriefing) ||
-          !gateClear
+          !gateClear ||
+          // 이미 떠 있으면 코치 차례일 때만, 아직이면 자리가 비어 있을 때만
+          (layerCoachActive ? !coachSlot : overlaySlot !== null)
         }
         onEnsureLayerPanelOpen={onOpenLeftPanel}
+        onActiveChange={setLayerCoachActive}
       />
 
-      {frictionCoachStep &&
-      gateClear &&
-      !chromeCoachStep &&
-      !showFirstVisitTour &&
-      !isEconomyViewer ? (
+      {frictionCoachWants && coachSlot && frictionCoachStep ? (
         <FrictionOnboardingCoach
           step={frictionCoachStep}
           lang={labelLanguage}
@@ -1513,14 +1298,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {showAirRaidCoach &&
-      !issueUiPausedForLamp &&
-      gateClear &&
-      !chromeCoachStep &&
-      !showFirstVisitTour &&
-      !frictionCoachStep &&
-      !hubBriefOpen &&
-      !frictionEpisodeBrief ? (
+      {airRaidCoachWants && coachSlot ? (
         <AirRaidOnboardingCoach
           open
           lang={labelLanguage}
@@ -1533,29 +1311,11 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         <MobileAlertFeed
           onClose={() => onSetShowMobileAlertFeed(false)}
           viewerMode={viewerMode}
+          onGoTo={(lat, lng) => props.flyTo(lat, lng, 0.62, 900)}
         />
       ) : null}
 
       {/* watch focus는 좌하단 daily 스택으로 이동 */}
-
-      {clearanceStatus &&
-      clearanceStatus.kind !== "ok" &&
-      gateClear &&
-      !weeklyExpanded &&
-      !periodicBriefing &&
-      !tomorrowTensionPrompt &&
-      !sentinelActive ? (
-        <ClearanceThreatChip
-          status={clearanceStatus}
-          lang={labelLanguage}
-          dayKey={calendarDayKey}
-          onCta={() => {
-            onSetClearanceChipSettled(true);
-            onOpenClearanceRecovery();
-          }}
-          onDismiss={() => onSetClearanceChipSettled(true)}
-        />
-      ) : null}
 
       {weeklyRecap && !weeklyRecapCollapsed ? (
         <PeriodicBriefingParchment
@@ -1565,9 +1325,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
             markWeeklyRecapFolded(weeklyRecap.key);
             recordInterestNews(weeklyRecap.key, weeklyRecap.title || weeklyRecap.key);
             onSetWeeklyRecapCollapsed(true);
-            if (AUTO_ENTRY_UX_ALERTS && shouldOfferTourInvite()) {
-              window.setTimeout(() => onSetShowTourInvite(true), 450);
-            }
           }}
         />
       ) : null}
@@ -1587,62 +1344,18 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         </div>
       ) : null}
 
-      <LampPreparingOverlay open={showLampPreparing} lang={labelLanguage} />
-
-      {periodicBriefing && !weeklyExpanded && !sentinelActive ? (
-        <PeriodicBriefingParchment
-          briefing={periodicBriefing}
-          lang={labelLanguage}
-          onFlyToForgottenWarning={({ lat, lng, altitude }) => {
-            flyTo(lat, lng, altitude ?? 1.45, 1400);
-          }}
-          onDismiss={() => {
-            markPeriodSeen(periodicBriefing.key);
-            markLampFolded(periodicBriefing.key);
-            recordInterestNews(
-              periodicBriefing.key,
-              periodicBriefing.title || periodicBriefing.key,
-            );
-            markAnalystActive();
-            const prefs = syncClearancePrefs(readDailyPredictPrefs());
-            writeDailyPredictPrefs(prefs);
-            onSetClearanceStatus(resolveClearanceStatus(prefs));
-            onSetFoldedPeriodicBriefing(periodicBriefing);
-            onSetPeriodicBriefing(null);
-            if (AUTO_ENTRY_UX_ALERTS && shouldOfferTourInvite()) {
-              window.setTimeout(() => onSetShowTourInvite(true), 450);
-            }
-          }}
-        />
-      ) : null}
-
-      {tomorrowTensionPrompt && !periodicBriefing && !weeklyExpanded ? (
-        <TomorrowTensionModal
-          lang={labelLanguage}
-          prompt={tomorrowTensionPrompt}
-          onDismiss={() => {
-            markTensionPromptSeen(calendarDayKey);
-            onSetTomorrowTensionPrompt(null);
-            const prefs = syncClearancePrefs(readDailyPredictPrefs());
-            writeDailyPredictPrefs(prefs);
-            onSetClearanceStatus(resolveClearanceStatus(prefs));
-          }}
-        />
-      ) : null}
 
       {!isPhoneUi &&
       !isCompactUi &&
       gateClear &&
       !periodicBriefing &&
-      !weeklyExpanded &&
-      !tomorrowTensionPrompt &&
-      !sentinelActive ? (
+      !weeklyExpanded ? (
         <div
           className="cv-desktop-only pointer-events-auto fixed left-3 z-[600] flex flex-col items-stretch gap-2 sm:left-4 cv-chrome-daily-bottom w-fit"
         >
           {watchFocusLine && !watchFocusDismissed ? (
-            <div className="flex max-w-[min(92vw,20rem)] items-start gap-2 rounded-lg border border-amber-500/30 bg-[#0c1018]/90 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md">
-              <p className="min-w-0 flex-1 text-meta leading-snug tracking-[0.02em] text-amber-100/90 sm:text-caption">
+            <div className="flex max-w-[min(92vw,20rem)] items-start gap-2 rounded-[3px] border border-cv-warn/50 bg-cv-bg px-2.5 py-1.5 shadow-xl">
+              <p className="min-w-0 flex-1 text-meta leading-snug tracking-[0.02em] text-cv-text2 sm:text-caption">
                 {watchFocusLine}
               </p>
               <button
@@ -1650,7 +1363,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
                 onClick={() => setWatchFocusDismissed(true)}
                 aria-label={labelLanguage === "en" ? "Dismiss watch reminder" : "지켜보기 알림 닫기"}
                 title={labelLanguage === "en" ? "Dismiss" : "닫기"}
-                className="tap-target flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-amber-500/25 bg-slate-950/80 text-micro text-amber-100/70 transition hover:border-amber-300/50 hover:text-amber-50"
+                className="tap-target flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-cv-warn/50 bg-cv-bg text-micro text-cv-warn transition hover:border-cv-warn hover:bg-cv-warn/15 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus"
               >
                 ✕
               </button>
@@ -1659,66 +1372,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         </div>
       ) : null}
 
-      <TourInviteBanner
-        lang={labelLanguage}
-        open={LAB_UI && showTourInvite && !showFirstVisitTour && !periodicBriefing && !weeklyExpanded}
-        onAccept={() => {
-          onSetShowTourInvite(false);
-          window.setTimeout(() => {
-            clearFirstVisitTourDone();
-            onSetShowFirstVisitTour(true);
-          }, 320);
-        }}
-        onDismiss={() => onSetShowTourInvite(false)}
-      />
-
       {(() => {
-        /** 배너 1개 정책: 공습 > ADS-B/훈련 > 해상 > 선물SPIKE > 긴장컷 > 핫전장 > 코치 > Ultra-Lite */
-        const briefingBusy = Boolean(
-          airRaidBriefing ||
-            uxGuideBrief ||
-            exerciseBriefing ||
-            chokepointStressBriefing ||
-            ukmtoBriefing ||
-            navareaBriefing ||
-            issueUiPausedForLamp,
-        );
-        const bannerCandidates = buildOverlayBannerCandidates({
-          briefingBusy,
-          airRaidOffer: Boolean(airRaidOffer),
-          adsbEmergencyOffer: Boolean(adsbEmergencyOffer),
-          escalationOffer: Boolean(escalationOffer),
-          exerciseOffer: Boolean(exerciseOffer),
-          maritimeOffer: Boolean(maritimeOffer),
-          tickerSpikeOffer: Boolean(tickerSpikeOffer),
-          tensionSpike: Boolean(tensionSpike),
-          hotTheaterOffer: Boolean(hotTheaterOffer),
-          coachActive: Boolean(
-            chromeCoachStep ||
-              showAirRaidCoach ||
-              frictionCoachStep ||
-              showFirstVisitTour,
-          ),
-          // 언어 게이트·양피지 준비 중엔 묻지 않는다 (첫 90초 주인공은 지도·속보)
-          ultraLiteOffer: AUTO_ENTRY_UX_ALERTS && ultraLiteOfferVisible && !showLanguageGate && !showPurposeJobGate && !showLampPreparing,
-          isEconomyViewer,
-          entryGateOpen: entryGate !== null,
-          modePickerOpen: showModePicker,
-        });
-        /**
-         * P2-3: 세션 예산을 **우선순위 계산 이전에** 적용한다.
-         * 뒤에 적용하면 예산 초과 배너가 1위를 차지한 채 사라져
-         * 그 아래 후보까지 같이 묻힌다.
-         */
-        const budgeted = applyOverlayBudget(bannerCandidates);
-        const show = (kind: Parameters<typeof canShowOverlayBanner>[0]) => {
-          const visible = canShowOverlayBanner(kind, budgeted);
-          // 실제로 화면에 나가는 시점에만 예산을 쓴다.
-          // markOverlayShown은 종류별로 멱등하므로 리렌더·StrictMode 이중 렌더에
-          // 예산이 갉아먹히지 않는다.
-          if (visible) markOverlayShown(kind);
-          return visible;
-        };
+        /** 배너 1개 정책 — 순서는 위 `overlaySlot` 계산과 straitdesk.config 참고 */
+        const show = (kind: OverlayBannerKind) => overlaySlot === kind;
 
         return (
           <>
@@ -1739,7 +1395,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               />
             ) : null}
 
-            {natoPerimeterAlert.phase === "tier1" &&
+            {!landingCurtainActive &&
+            natoPerimeterAlert.phase === "tier1" &&
             natoPerimeterAlert.cross &&
             !natoPerimeterAlert.story ? (
               <NatoPerimeterAlertChip
@@ -1753,10 +1410,13 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               확전 신호 — 자동 fly-to 를 하지 않는다.
               공습경보와 달리 "지금 대피하라"가 아니라 "이걸 읽어보라"이므로
               사용자가 보던 화면을 뺏지 않는다.
+              속보 배너(FlashAlertOverlay, data-flash-banner)와 같은 위쪽 가운데 자리라
+              배너가 떠 있는 동안은 `cv-escalation-slot` CSS가 이 창을 감춘다.
             */}
             {show("escalation") && escalationOffer ? (
               <div
-                className={`pointer-events-none fixed left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] ${zc("gate")} -translate-x-1/2`}
+                className={`cv-escalation-slot pointer-events-none fixed left-1/2 top-[calc(max(var(--hover-nav-height,4.5rem),3.5rem)+0.75rem)] ${zc("gate")} -translate-x-1/2`}
+                data-escalation-slot
               >
                 <EscalationSignalPanel
                   signal={escalationOffer.top.signal}
@@ -1795,18 +1455,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               />
             ) : null}
 
-            {show("tickerSpike") && tickerSpikeOffer && !futuresSpikeInsightOffer ? (
-              <SpikeTelegraphBanner
-                offer={tickerSpikeOffer}
-                lang={labelLanguage}
-                onDismiss={dismissTickerSpike}
-                onOpenMarkets={() => {
-                  setFuturesSpikeInsightOffer(tickerSpikeOffer);
-                  dismissTickerSpike();
-                }}
-              />
-            ) : null}
-
             {show("tensionCut") && tensionSpike ? (
               <TensionSpikeCutOverlay
                 spike={tensionSpike}
@@ -1819,29 +1467,6 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               />
             ) : null}
 
-            {show("hotTheater") && hotTheaterOffer ? (
-              <HotTheaterOfferBanner
-                focus={hotTheaterOffer}
-                lang={labelLanguage}
-                onAccept={onAcceptHotTheaterOffer}
-                onDismiss={() => {
-                  markOverlayDismissed("hotTheater");
-                  onDismissHotTheaterOffer();
-                }}
-              />
-            ) : null}
-
-            {LAB_UI && show("ultraLite") ? (
-              <UltraLiteOfferBanner
-                probe={ultraLiteOfferProbe}
-                lang={labelLanguage}
-                onAccept={onAcceptUltraLiteOffer}
-                onDismiss={() => {
-                  markOverlayDismissed("ultraLite");
-                  onDismissUltraLiteOffer();
-                }}
-              />
-            ) : null}
           </>
         );
       })()}
@@ -1878,32 +1503,20 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
           typewriter={false}
           titleId="ux-guide-brief-title"
           backMark={labelLanguage === "en" ? "Guide" : "안내"}
-          backSub={"conflict-view"}
+          backSub={"CrossCheckGlobe"}
           zIndexClass="z-[900]"
         />
       ) : null}
 
-      {breakingFlash && !landingCurtainActive && !airRaidBriefing && !uxGuideBrief && !periodicBriefing && !weeklyExpanded ? (
+      {breakingFlash && !mobileFlashBlocked && !landingCurtainActive && !airRaidBriefing && !uxGuideBrief && !periodicBriefing && !weeklyExpanded ? (
         <BreakingFlashParchment
           briefing={breakingFlash}
           lang={labelLanguage}
           onDismiss={onDismissBreakingFlash}
           onGoToLocation={onBreakingFlashGoToLocation}
+          onGoToPoint={onBreakingFlashGoToPoint}
           displayGrade={breakingFlashGrade}
           onDrill={onBreakingFlashDrill}
-        />
-      ) : null}
-
-      {futuresSpikeInsightOffer &&
-      !airRaidBriefing &&
-      !uxGuideBrief &&
-      !periodicBriefing &&
-      !weeklyExpanded &&
-      !breakingFlash ? (
-        <FuturesSpikeInsightParchment
-          offer={futuresSpikeInsightOffer}
-          lang={labelLanguage}
-          onDismiss={dismissFuturesSpikeInsight}
         />
       ) : null}
 
@@ -1998,42 +1611,39 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         />
       ) : null}
 
-      {!intelSheetOpen &&
-      !isPhoneUi &&
-      timeScrubber &&
-      viewerMode !== "history" ? (
+      {/*
+        아래 가운데 한 기둥 — 실시간 수신 띠가 맨 위, 레이어 칩이 그 아래, 시간 막대, 맨 아래가 면책 한 줄.
+        셋 다 폭이 정해진 가운데 정렬이라 왼쪽 독·오른쪽 도크와 만나지 않는다.
+        칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
+        「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
+      */}
+      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber)) ? (
         <div
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
             isCompactUi
               ? "w-[min(96vw,28rem)]"
-              : "w-[min(92vw,36rem)]"
+              : "w-[min(92vw,25rem)]"
           }`}
         >
-          <TimeScrubberBar
-            lang={labelLanguage}
-            asOf={timeScrubber.asOf}
-            today={timeScrubber.today}
-            availableDates={timeScrubber.availableDates}
-            onChange={timeScrubber.onChange}
-            onGoToday={timeScrubber.onGoToday}
-            compact={isCompactUi}
-          />
+          {liveTelemetry}
+          {externalLayerChips}
+          {SHOW_TIME_SCRUBBER && timeScrubber ? (
+            <TimeScrubberBar
+              lang={labelLanguage}
+              asOf={timeScrubber.asOf}
+              today={timeScrubber.today}
+              availableDates={timeScrubber.availableDates}
+              onChange={timeScrubber.onChange}
+              onGoToday={timeScrubber.onGoToday}
+              compact={isCompactUi}
+            />
+          ) : null}
+          {/* 상시 면책 한 줄 — 이 기둥 맨 아래에 붙어 도크·서랍을 피하는 자리를 같이 쓴다 */}
+          <LegalDisclaimerFooter lang={labelLanguage} />
         </div>
       ) : null}
 
       <SoundUnmuteNudge lang={labelLanguage} ready={LAB_UI && soundUnmuteReady} />
-      <SentinelIntroCoach
-        lang={labelLanguage}
-        ready={soundUnmuteReady && gateClear}
-        sentinelActive={sentinelActive}
-        economyMode={isEconomyViewer}
-        onTry={() => {
-          onSetSentinelActive(true);
-          onSetPlayOverlay(null);
-          onSetShowMobileAlertFeed(false);
-        }}
-      />
-
       <LayerCapToast lang={labelLanguage} suppressed={showLeftPanel} />
       <LayerCacheStaleBadge lang={labelLanguage} />
     </>

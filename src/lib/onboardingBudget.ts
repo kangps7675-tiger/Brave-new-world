@@ -35,14 +35,12 @@ const LAST_SHOWN_KEY = "straitdesk-onboarding-last-v1";
 export type NudgeId =
   | "chromeCoach"
   | "firstVisitTour"
-  | "tourInvite"
   | "frictionCoach"
   | "airRaidCoach"
   | "theaterCoach"
   | "intelDragHint"
   | "ultraLiteOffer"
-  | "soundUnmute"
-  | "sentinelIntro";
+  | "soundUnmute";
 
 type NudgeSpec = {
   /** 낮을수록 먼저 — 예산이 부족할 때 무엇을 살릴지 결정 */
@@ -101,30 +99,10 @@ export const NUDGE_REGISTRY: Record<NudgeId, NudgeSpec> = {
    * 영구 '대기 중'이 되어 아래 넛지 전부를 막는다.
    */
   soundUnmute: { priority: 15, legacyKey: null, scope: "persistent" },
-  /** 메뉴에서만 수동 — 자동 노출 없음. eager면 안 뜨면서 tourInvite를 가로챔 */
+  /** 메뉴에서만 수동 — 자동 노출 없음. eager면 안 뜨면서 다른 넛지 자리를 가로챔 */
   chromeCoach: {
     priority: 20,
     legacyKey: "straitdesk-chrome-coach-v4",
-    scope: "persistent",
-  },
-  /**
-   * 첫 방문 「둘러보기」권유 — localStorage가 끝냄 SSOT.
-   * 세션 예산과 무관(exempt). 이미 본 브라우저는 legacyKey로 차단.
-   */
-  tourInvite: {
-    priority: 25,
-    legacyKey: "straitdesk-tour-invite-v1",
-    scope: "persistent",
-    eager: true,
-    exempt: true,
-  },
-  /**
-   * 자동 순회(구 센티넬) 소개 — 게이트 이후·버튼이 보일 때.
-   * eager 아님: 버튼 DOM·ready 조건이 갖춰질 때까지 다른 넛지를 막지 않는다.
-   */
-  sentinelIntro: {
-    priority: 28,
-    legacyKey: "straitdesk-sentinel-intro-v1",
     scope: "persistent",
   },
   /** 사용자가 「투어 시작」을 눌러 진입 — 방해가 아니므로 예산 면제 */

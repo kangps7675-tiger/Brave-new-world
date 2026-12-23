@@ -16,6 +16,7 @@ import {
   type DigestQuote,
 } from "./emailDigest";
 import { parseTime } from "./provenance";
+import { warRiskRegionAt } from "./warRisk/regionGeo";
 
 const OVERLAP_MS = 72 * 3_600_000;
 const OVERLAP_NM = 40;
@@ -48,6 +49,9 @@ const VESSEL_KO: Record<string, string> = {
 /** ukmtoHatch.localizeUkmtoPlaceText 와 같은 표기 */
 const PLACE_KO: Array<[RegExp, string]> = [
   [/\bGulf of Aden\b/gi, "아덴만"],
+  // Oman보다 먼저 — 뒤에 두면 "Gulf of Oman"이 "Gulf of 오만"이 된다
+  [/\bGulf of Oman\b/gi, "오만만"],
+  [/Gulf of\s+오만/g, "오만만"],
   [/\bRed Sea\b/gi, "홍해"],
   [/\bBab el[\s-]?Mandeb\b/gi, "바브엘만데브"],
   [/\bStrait of Hormuz\b/gi, "호르무즈 해협"],
@@ -167,6 +171,7 @@ export function pickDigestIncidents(
       lng: u.lng,
       title,
       place: placeKo(placeRaw, lang),
+      region: warRiskRegionAt(u.lat, u.lng),
       occurredAt: u.utcDateOfIncident,
       publishedAt: u.utcDateCreated,
       firstSeenAt: u.firstSeenAt,
@@ -198,6 +203,7 @@ export function pickDigestIncidents(
             ? `Security incident · ${name}`
             : "Security incident",
       place: ngaAreaLabel(text),
+      region: warRiskRegionAt(n.lat, n.lng),
       occurredAt: n.warningDate,
       publishedAt: n.warningDate,
       firstSeenAt: null,
@@ -206,10 +212,11 @@ export function pickDigestIncidents(
 
   return omitNgaNearUkmto(pointed)
     .sort((a, b) => b.at - a.at)
-    .map(({ source, title, place, occurredAt, publishedAt, firstSeenAt }) => ({
+    .map(({ source, title, place, region, occurredAt, publishedAt, firstSeenAt }) => ({
       source,
       title,
       place,
+      region,
       occurredAt,
       publishedAt,
       firstSeenAt,
