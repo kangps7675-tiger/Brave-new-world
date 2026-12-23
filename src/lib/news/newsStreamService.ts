@@ -9,6 +9,7 @@ import {
   NEWS_D1_STALE_TTL_MS,
   NEWS_D1_TTL_MS,
   readNewsStreamFromD1,
+  noteNewsBuild,
   writeNewsStreamToD1,
 } from "@/lib/news/d1NewsSnapshots";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -204,9 +205,21 @@ export function buildAndCacheNewsStream(options: {
   const running = inFlightBuilds.get(key);
   if (running && Date.now() - running.startedAt < NEWS_BUILD_STALE_MS) return running.task;
 
-  const task: Promise<NewsStreamPayload> = buildAndCacheOnce(key, options).finally(() => {
-    if (inFlightBuilds.get(key)?.task === task) inFlightBuilds.delete(key);
-  });
+  noteNewsBuild(key, "start");
+  const task: Promise<NewsStreamPayload> = buildAndCacheOnce(key, options)
+    .then(
+      (payload) => {
+        noteNewsBuild(key, "ok");
+        return payload;
+      },
+      (error: unknown) => {
+        noteNewsBuild(key, "error", error);
+        throw error;
+      },
+    )
+    .finally(() => {
+      if (inFlightBuilds.get(key)?.task === task) inFlightBuilds.delete(key);
+    });
   inFlightBuilds.set(key, { task, startedAt: Date.now() });
   // 첫 응답이 「모으는 중」으로 먼저 나가도 RSS·번역·D1 저장은 끝까지 간다
   return keepAliveAfterResponse(task);

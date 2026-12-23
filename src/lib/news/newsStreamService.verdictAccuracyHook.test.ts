@@ -34,6 +34,7 @@ vi.mock("@/lib/news/d1NewsSnapshots", () => ({
   NEWS_D1_TTL_MS: 600_000,
   readNewsStreamFromD1: async () => null,
   writeNewsStreamToD1: async () => true,
+  noteNewsBuild: () => undefined,
 }));
 
 function basePayload(): NewsStreamPayload {
