@@ -8,6 +8,7 @@ AI 에이전트(Claude Code, Codex, Cursor)가 읽는 스킬을 모아 두는 �
 | [anthropics/skills](https://github.com/anthropics/skills) | 19개 | `.agents/skills/<이름>/` | 스킬마다 `LICENSE.txt`(Apache 2.0 등), `doc-coauthoring`만 없음 |
 | [trailofbits/skills](https://github.com/trailofbits/skills) | 플러그인 48개, 스킬 98개 | `.agents/skills/trailofbits/<플러그인>/` | CC BY-SA 4.0 (`trailofbits/LICENSE`) |
 | [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | 53개 | `.agents/skills/<이름>/` | MIT (스킬마다 `LICENSE`) |
+| [agamm/claude-code-owasp](https://github.com/agamm/claude-code-owasp) | 1개 | `.agents/skills/owasp-security/` | MIT (`owasp-security/LICENSE`) |
 | blader/humanizer (기존) | 1개 | `.agents/skills/humanizer/` | 원본 `humanizer/LICENSE` |
 | 저장소 자체 | 3개 | `.agents/skills/verification-before-completion/`, `.agents/skills/extreme-fact-insight/`, `.agents/skills/premium-terminal-landing/` | 해당 없음(이 저장소 자작, extreme-fact-insight·premium-terminal-landing은 공개 스킬 원칙을 가져와 고침) |
 
@@ -112,6 +113,10 @@ Anthropic이 공개한 스킬. 프런트엔드 디자인, 문서(docx·pdf·pptx
 - `video`
 
 원본 레포 루트의 `tools/`, `docs/`, `evals/`, `tests/`는 스킬 폴더 밖이라 넣지 않았다. `link-building`, `reverse-engineer-marketing`, `social`, `conversion-tracking`의 일부 문서가 `../../tools/...`를 가리키는 링크는 이 저장소 구조에서 열리지 않는다.
+
+## agamm/claude-code-owasp
+
+코드 보안 리뷰 스킬 `owasp-security` 하나다. OWASP Top 10:2025, ASVS 5.0, LLM 앱 Top 10(2026), 에이전트 앱 Top 10(2026)을 기준으로 진입점과 신뢰 경계를 짚고, 찾은 후보를 하나씩 걸러 보고한다. VerdictGlobe의 LLM 요약·판정 코드에서 프롬프트 인젝션, LLM 출력 처리, 도구 권한을 볼 때 쓴다. 2026-12-23에 원본 `.claude/skills/owasp-security/`를 그대로 옮겼고, 원본 레포 루트의 MIT `LICENSE`를 폴더 안에 함께 두었다.
 
 ## trailofbits/skills
 

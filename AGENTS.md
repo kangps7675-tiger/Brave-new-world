@@ -16,7 +16,7 @@
 
 ## 에이전트 스킬 (2026-12-19)
 
-`.agents/skills/`에 공개 스킬 팩 4종에서 VerdictGlobe의 웹·성능·보안·마케팅에 쓰는 핵심 스킬만 골라 넣었다. 원본 파일은 이 저장소 문구 규칙으로 고치지 않았다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있다. 맡은 작업에 맞는 스킬이 있으면 그 폴더의 `SKILL.md`를 먼저 읽는다. Codex는 저장소의 `.agents/skills`를 바로 읽는다.
+`.agents/skills/`에 공개 스킬 팩 5종에서 VerdictGlobe의 웹·성능·보안·마케팅에 쓰는 핵심 스킬만 골라 넣었다. 원본 파일은 이 저장소 문구 규칙으로 고치지 않았다. 전체 목록·출처·라이선스는 `.agents/skills/README.md`에 있다. 맡은 작업에 맞는 스킬이 있으면 그 폴더의 `SKILL.md`를 먼저 읽는다. Codex는 저장소의 `.agents/skills`를 바로 읽는다.
 
 - **vercel-labs/agent-skills** (6개, `.agents/skills/<이름>/`): `composition-patterns`, `deploy-to-vercel`, `react-best-practices`, `vercel-optimize`, `web-design-guidelines`, `writing-guidelines`
 - **anthropics/skills** (5개, `.agents/skills/<이름>/`): `claude-api`, `frontend-design`, `mcp-builder`, `skill-creator`, `webapp-testing`
