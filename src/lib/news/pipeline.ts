@@ -180,8 +180,21 @@ export function isRoundupItem(item: Pick<NewsStreamItem, "title" | "summary">): 
   return ROUNDUP_TITLE.test(item.title ?? "") || ROUNDUP_SUMMARY.test(item.summary ?? "");
 }
 
+/**
+ * 통계·설문 기사는 속보 칸에 올리지 않는다(2026-12-23 재점검: 연합뉴스 「북한이탈주민, 임금·근속기간
+ * 늘었지만 고용률은 떨어져」가 속보 B로 떴다). 목록에는 그대로 남는다. 안보 낱말이 있는 통계(병력·사상자)는 건드리지 않는다.
+ */
+const STAT_TITLE_RE =
+  /고용률|취업률|근속\s?기간|임금|실태\s?조사|설문|여론\s?조사|\b(?:survey|poll(?:s|ing)? (?:shows?|finds?)|employment rate|unemployment rate|census)\b/i;
+const STAT_SECURITY_RE = /사상자|병력|전사|공습|미사일|\b(?:casualt\w*|troops?|killed|strikes?|missiles?)\b/i;
+export function isStatisticsItem(item: Pick<NewsStreamItem, "title">): boolean {
+  const title = item.title ?? "";
+  return STAT_TITLE_RE.test(title) && !STAT_SECURITY_RE.test(title);
+}
+
 export function isHeroEligible(item: NewsStreamItem): boolean {
   if (isPodcastItem(item)) return false;
+  if (isStatisticsItem(item)) return false;
   if (isRoundupItem(item)) return false;
   // 기획·해설·전망(사건 동사 없는 명사구 제목, `[2027전망]`)도 여기서 한 번 더 막는다. pickHero도 같은 검사를 한다.
   if (isLongformNews(item)) return false;

@@ -174,3 +174,20 @@ describe("번역이 빠진 히브리어 부고 (2026-12-23)", () => {
     ).toBe(true);
   });
 });
+
+describe("기업 제휴·기록 기사·제도 안내문 (2026-12-23 재점검)", () => {
+  const off = (title: string, feedTopic = "defense") => isOffTopicNewsItem({ title, feedTopic });
+  it("안보 목록에서 뺀다", () => {
+    expect(off("South Korea's SK Telecom and Singtel Extend 6G Alliance for 3 Years... Joint Autonomous Network Trials Through 2029")).toBe(true);
+    expect(off("K-SURE Backs Doosan Enerbility’s 86.6 Billion-Won AI Factory Upgrade")).toBe(true);
+    expect(off('Japan business group says China visit key step despite "tough" demands')).toBe(true);
+    expect(off("Japan PM Murayama resolved to visit bridge where China war began during 1995 trip: archive")).toBe(true);
+    expect(off("Условия предоставления кредитов постоянного действия")).toBe(true);
+  });
+  it("안보 기사와 경제 피드는 건드리지 않는다", () => {
+    expect(off("Hanwha extends alliance with Lockheed on missile production")).toBe(false);
+    expect(off("K-SURE Backs Doosan Enerbility’s 86.6 Billion-Won AI Factory Upgrade", "economy")).toBe(false);
+    expect(off("Банк России принял решение снизить ключевую ставку")).toBe(false);
+    expect(off("Taiwan tracks 17 Chinese military aircraft, 6 naval ships")).toBe(false);
+  });
+});
