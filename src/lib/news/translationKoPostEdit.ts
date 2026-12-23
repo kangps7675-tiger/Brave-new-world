@@ -129,6 +129,27 @@ const RULES: readonly Rule[] = [
     to: "공습",
   },
   {
+    // midterms = 미국 중간선거. 번역기가 학교 시험(중간고사)으로 옮겼다(2026-12-23 5차 점검, 로이터 데이터센터 기사).
+    source: /\bmid-?terms?\b/i,
+    unless: /\b(?:exams?|students?|school|class(?:es)?|universit(?:y|ies)|college|grades?|semester)\b/i,
+    from: /중간\s?고사/g,
+    to: "중간선거",
+  },
+  {
+    // chastened = 혼쭐이 난·쓴맛을 본. 징계(disciplined)가 아니다("Chastened by the US midterms, …").
+    source: /\bchastened\b/i,
+    unless: /\b(?:disciplin\w*|suspended|reprimand\w*|punish\w*)\b/i,
+    from: /징계를\s*받은/g,
+    to: "쓴맛을 본",
+  },
+  {
+    // 핵·군 증강(buildup)을 「추가 건설」로 옮긴다("Kim Jong Un rejects nuclear freeze, vows further buildup").
+    source: /\b(?:nuclear|military|arms|troops?|forces?|missiles?|naval)\b[\s\S]{0,60}\bbuild-?up\b|\bbuild-?up\b[\s\S]{0,40}\b(?:nuclear|military|arms|troops?|forces?|missiles?|naval)\b/i,
+    unless: /\b(?:construction|housing|homes?|infrastructure|roads?|plants?)\b/i,
+    from: /건설/g,
+    to: "증강",
+  },
+  {
     // "urges X to …" → "…할 것을 촉구한다" 직역투를 "…하도록 촉구한다"로
     source: /[A-Za-z]/,
     from: /할 것을\s*(촉구|요구|권고|주문)/g,
@@ -288,9 +309,11 @@ export function isKnownMistranslation(source: string, translated: string): boole
 /** "기뢰를 공격했다" → "기뢰에 피격됐다" — 받침 꼴만 맞춰 바꾼다 */
 function fixMineHit(out: string): string {
   const ending: Record<string, string> = { 했: "됐", 한: "된", 하: "되", 해: "돼" };
-  return out.replace(/(기뢰|지뢰)를\s*(?:공격|타격|강타)(했|한|하|해)?/g, (_m, mine: string, end: string | undefined) => {
+  const fixed = out.replace(/(기뢰|지뢰)를\s*(?:공격|타격|강타)(했|한|하|해)?/g, (_m, mine: string, end: string | undefined) => {
     return `${mine}에 피격${end ? ending[end] ?? "" : ""}`;
   });
+  // "after striking naval mine" → "기뢰 공격으로 … 화재"(2026-12-23 5차 점검, Anadolu). 배가 기뢰에 걸린 것이라 피격이다.
+  return fixed.replace(/(기뢰|지뢰)\s*공격(?=으로|에\s|[,.\s]|$)/g, "$1 피격");
 }
 
 /** 한국어 번역문에서 흔한 오역만 원문과 대조해 바로잡는다. 고칠 것이 없으면 받은 글을 그대로 돌려준다. */
