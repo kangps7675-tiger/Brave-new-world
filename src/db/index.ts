@@ -17,6 +17,16 @@ import { createD1HttpClient } from "@/db/d1Http";
 
 let cached: { db: AppDb; dispose: () => void } | null = null;
 
+/**
+ * 이 인스턴스가 붙은 D1 경로 — Workers 바인딩(`binding`)인지 REST(`http`)인지.
+ * 저장은 ok인데 다른 인스턴스가 읽으면 옛 사본이 나올 때(2026-12-23 12차 점검), 쓰는 쪽이 다른 데이터베이스로
+ * 붙었는지 가르는 데 쓴다. 뉴스 진단값(`newsD1Diagnostics`)에 실린다.
+ */
+let backend: "binding" | "http" | "proxy" | null = null;
+export function dbBackend(): "binding" | "http" | "proxy" | null {
+  return backend;
+}
+
 type D1Like = import("@cloudflare/workers-types").D1Database;
 
 /**
@@ -113,6 +123,7 @@ export async function getDb(options?: { persist?: boolean }): Promise<AppDb> {
     const httpD1 = tryHttpD1();
     if (httpD1) {
       await ensureOccupiedSnapshotsTable(httpD1);
+      backend = "http";
       return cacheDb(createDb(httpD1));
     }
   }
@@ -120,6 +131,7 @@ export async function getDb(options?: { persist?: boolean }): Promise<AppDb> {
   const openNextD1 = await tryOpenNextD1();
   if (openNextD1) {
     await ensureOccupiedSnapshotsTable(openNextD1);
+    backend = "binding";
     return cacheDb(createDb(openNextD1));
   }
 
@@ -127,6 +139,7 @@ export async function getDb(options?: { persist?: boolean }): Promise<AppDb> {
     const httpD1 = tryHttpD1();
     if (httpD1) {
       await ensureOccupiedSnapshotsTable(httpD1);
+      backend = "http";
       return cacheDb(createDb(httpD1));
     }
   }
@@ -137,6 +150,7 @@ export async function getDb(options?: { persist?: boolean }): Promise<AppDb> {
     const proxy = await tryWranglerProxyD1(options?.persist ?? true);
     if (proxy) {
       await ensureOccupiedSnapshotsTable(proxy.d1);
+      backend = "proxy";
       return cacheDb(createDb(proxy.d1), () => {
         proxy.dispose();
       });

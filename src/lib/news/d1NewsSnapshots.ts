@@ -1,5 +1,5 @@
 import { and, desc, eq, lt, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { dbBackend, getDb } from "@/db";
 import { newsStreamItems, newsStreamSnapshots } from "@/db/schema";
 import { dropRepeatedImages } from "@/lib/news/imageRepeat";
 import { isPlausibleArticleImageUrl } from "@/lib/news/imageUrl";
@@ -36,6 +36,8 @@ export type NewsD1Diagnostics = {
   writes?: Record<string, { at: string; result: string; bytes: number; payloadFetchedAt?: string }>;
   /** 키마다 마지막 빌드 시작·끝 — 시작만 있고 끝이 없으면 응답 뒤 작업 시간 안에 못 끝난 것이다 */
   builds?: Record<string, { startedAt: string; finishedAt?: string; result?: string }>;
+  /** 이 인스턴스가 붙은 D1 경로(`binding`·`http`) */
+  backend?: string | null;
 };
 
 const diagnostics: NewsD1Diagnostics = {};
@@ -43,6 +45,7 @@ const diagnostics: NewsD1Diagnostics = {};
 export function newsD1Diagnostics(): NewsD1Diagnostics {
   return {
     ...diagnostics,
+    backend: dbBackend(),
     writes: diagnostics.writes ? { ...diagnostics.writes } : undefined,
     builds: diagnostics.builds ? { ...diagnostics.builds } : undefined,
   };
@@ -245,6 +248,17 @@ export async function writeNewsStreamToD1(options: {
         setWhere: SNAPSHOT_NEWER_ONLY,
       });
 
+    // 쓴 직후 같은 키를 다시 읽어 사본이 실제로 바뀌었는지 본다 — 저장 ok인데 다른 인스턴스가 옛 사본을 읽는
+    // 경우(2026-12-23 12차 점검)에 쓰기가 막혔는지(더 늦은 사본이 있음)·다른 데이터베이스로 갔는지 가른다
+    step = "verify";
+    const [stored] = await db
+      .select({ fetchedAt: newsStreamSnapshots.fetchedAt })
+      .from(newsStreamSnapshots)
+      .where(eq(newsStreamSnapshots.cacheKey, cacheKey))
+      .limit(1);
+    const expected = payload.fetchedAt || ingestedAt;
+    const verify = !stored ? "verify:no_row" : stored.fetchedAt === expected ? "" : `verify:stored=${stored.fetchedAt}`;
+
     step = "items";
     await db.delete(newsStreamItems).where(eq(newsStreamItems.cacheKey, cacheKey));
 
@@ -255,7 +269,7 @@ export async function writeNewsStreamToD1(options: {
       // UNIQUE 제약에 걸렸다(2026-12-23 04:48Z geo-trader). 같은 빌드의 같은 줄이니 이미 있으면 건너뛴다
       await db.insert(newsStreamItems).values(items.slice(i, i + chunk)).onConflictDoNothing();
     }
-    note("ok");
+    note(verify ? `ok ${verify}` : "ok");
     return true;
   } catch (error) {
     note(`error@${step}:${errorText(error)}`);
