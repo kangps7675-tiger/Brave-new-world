@@ -27,12 +27,16 @@ import { quoteStatusOf } from "./quoteStatus";
  */
 describe("Yahoo 시세 받기", () => {
   beforeEach(() => {
+    // 묵은 시세 규칙(평일 이틀 초과)이 실제 시계를 읽으므로, 12/18 고정 값 테스트가 날이 지나면 깨진다.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T22:30:00Z"));
     quoteMock.mockReset();
     chartMock.mockReset();
     chartMock.mockResolvedValue({ quotes: [] });
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
   });
 
