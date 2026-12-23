@@ -30,7 +30,7 @@ export const SAME_EVENT_WINDOW_MS = 6 * 60 * 60_000;
 export const SAME_EVENT_MIN_SHARED = 2;
 export const SAME_EVENT_MIN_RATIO = 0.6;
 
-function eventTokens(title: string): Set<string> {
+export function eventTokens(title: string): Set<string> {
   const out = new Set<string>();
   for (const raw of title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/)) {
     if (!raw) continue;

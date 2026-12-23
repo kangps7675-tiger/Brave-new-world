@@ -1,7 +1,7 @@
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 import { FLASH_VERDICTS, flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
-import { newsClusterKey } from "@/lib/news/clusterKey";
+import { eventTokens, isSameEventTitles, newsClusterKey } from "@/lib/news/clusterKey";
 
 /**
  * 사건 배지 판정 적중률 — 처음 붙은 확인 배지(확인·유력·단독 보도·자료 없음)를 저장해 두고,
@@ -21,7 +21,7 @@ import { newsClusterKey } from "@/lib/news/clusterKey";
  */
 
 /** 채점 규칙 판. 창·임계값·문구 규칙을 바꾸면 반드시 올린다 */
-export const VERDICT_ACCURACY_ALGO_VERSION = "v2";
+export const VERDICT_ACCURACY_ALGO_VERSION = "v3";
 /** 처음 배지를 저장한 때로부터 이만큼 지나야 배지가 버텼는지 채점한다 */
 export const VERDICT_ACCURACY_MIN_VERIFY_HOURS = 6;
 /** 이만큼 채점이 끝나야 적중률(%)을 표시한다. 그 전에는 건수만 센다 */
@@ -33,6 +33,12 @@ export const VERDICT_ACCURACY_MAX_RECENT = 50;
 export const VERDICT_ACCURACY_MAX_READ_ROWS = 5000;
 /** 아직 채점 안 된 기록을 다시 볼 기간(초). 이보다 오래된 대기 기록은 조회에 싣지 않는다 */
 export const VERDICT_ACCURACY_PENDING_LOOKBACK_SEC = 7 * 86_400;
+/**
+ * 사건 열쇠가 달라도 제목 낱말로 같은 사건이라 보고 대기 기록에 붙이는 기간(초) — 시작값.
+ * 속보 묶음 열쇠는 묶음의 가장 새 기사 제목으로 정해져서, 같은 사건에 새 기사가 붙으면 열쇠가 바뀐다.
+ * 하루보다 오래된 기록은 비슷한 낱말의 다른 사건(같은 도시의 다음 공격)일 수 있어 붙이지 않는다.
+ */
+export const VERDICT_ACCURACY_SAME_EVENT_MATCH_SEC = 24 * 3_600;
 /** 같은 사건 제목·출처를 저장하는 최대 길이 */
 const MAX_TITLE = 300;
 const MAX_SOURCES = 8;
@@ -328,6 +334,22 @@ export function planVerdictAccuracy(input: {
   const updates: AccuracyUpdate[] = [];
   const seen = new Set<string>();
 
+  // 열쇠가 그대로인 사건이 먼저 제 기록을 갖는다. 낱말로 붙이는 것은 그다음이다.
+  const exactIds = new Set<string>();
+  for (const obs of input.observations) {
+    const clusterId = clampText(obs.clusterId, MAX_CLUSTER_ID);
+    if (!clusterId) continue;
+    const id = buildVerdictAccuracyId(clusterId, algoVersion);
+    if (existingById.has(id)) exactIds.add(id);
+  }
+  // 열쇠는 달라졌지만 같은 사건일 수 있는 대기 기록 — 제목 낱말로 견준다
+  const pendingByTitle: Array<{ row: VerdictAccuracyRecord; tokens: Set<string> }> = [];
+  for (const row of existingById.values()) {
+    if (row.outcome !== null || exactIds.has(row.id)) continue;
+    if (nowSec - row.firstSeenAt > VERDICT_ACCURACY_SAME_EVENT_MATCH_SEC) continue;
+    pendingByTitle.push({ row, tokens: eventTokens(row.title) });
+  }
+
   for (const obs of input.observations) {
     const clusterId = clampText(obs.clusterId, MAX_CLUSTER_ID);
     if (!clusterId || !isFlashVerdict(obs.verdict)) continue;
@@ -335,7 +357,19 @@ export function planVerdictAccuracy(input: {
     if (seen.has(id)) continue;
     seen.add(id);
 
-    const existing = existingById.get(id);
+    let existing = existingById.get(id);
+    if (!existing) {
+      // 같은 사건에 새 기사가 붙어 열쇠만 바뀐 경우 — 새로 저장하지 않고 처음 기록으로 채점한다.
+      // 이렇게 안 하면 처음 기록은 다시 관측되지 않아 철회 문구로만 채점될 수 있다(철회 쪽으로 쏠림).
+      const obsTokens = eventTokens(obs.title);
+      const match = pendingByTitle.find(
+        (candidate) => !seen.has(candidate.row.id) && isSameEventTitles(obsTokens, candidate.tokens),
+      );
+      if (match) {
+        existing = match.row;
+        seen.add(match.row.id);
+      }
+    }
     if (!existing) {
       inserts.push({
         id,
@@ -368,7 +402,7 @@ export function planVerdictAccuracy(input: {
     });
     if (!graded) continue;
     updates.push({
-      id,
+      id: existing.id,
       outcome: graded.outcome,
       outcomeReason: graded.outcomeReason,
       observedVerdict: obs.verdict,
