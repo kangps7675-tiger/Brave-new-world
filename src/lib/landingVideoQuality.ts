@@ -15,8 +15,9 @@ import { loadPerfPrefs } from "@/lib/ultraLiteMode";
  * 자산 25MiB 상한 안에 있다.
  *
  * ── 자동 감지 기준 ────────────────────────────────────────────────
- * - 저사양(코어 < 4 또는 RAM < 4GB) · 모바일 · 데이터 절약(saveData) ·
- *   느린 회선(2g/3g/slow-2g) · liteMode(Ultra-Lite) → 720p
+ * - 모바일 · 데이터 절약(saveData) · 느린 회선(2g/3g/slow-2g) → 720p
+ * - 데스크톱은 1080p가 바닥이다. 저사양(코어 < 4 또는 RAM < 4GB) · liteMode(Ultra-Lite) ·
+ *   FHD 미만 화면도 1080p다(2026-12-24, 필성 지시. 예전에는 이 셋이 720p였다).
  * - 일반 데스크톱 + 화면 유효 해상도 `screen.width × devicePixelRatio` ≥ 1920 → 1080p
  * - QHD급(≥ 2560) + 중상급(코어 ≥ 8, RAM ≥ 8GB, 고속 회선) → 1440p
  * - 4K급(≥ 3400) + 고사양(코어 ≥ 8, RAM ≥ 8GB, 고속 회선) → 2160p
@@ -116,8 +117,8 @@ function isSlowConnection(effectiveType: string | null): boolean {
 
 /** 순수 판정 함수 — 브라우저 전역을 읽지 않아 단위 테스트가 쉽다 */
 export function selectLandingVideoTier(signals: LandingVideoQualitySignals): LandingVideoTier {
-  // 데이터 절약·저사양 모드·모바일·느린 회선은 항상 경량 720p
-  if (signals.liteMode || signals.isMobile || signals.saveData) return "720p";
+  // 모바일·데이터 절약·느린 회선은 항상 경량 720p. 데이터 요금이나 회선 때문이지 기기 성능 때문이 아니다.
+  if (signals.isMobile || signals.saveData) return "720p";
   if (isSlowConnection(signals.effectiveType)) return "720p";
 
   const cores = positiveFinite(signals.hardwareConcurrency);
@@ -126,11 +127,12 @@ export function selectLandingVideoTier(signals: LandingVideoQualitySignals): Lan
   const width = positiveFinite(signals.screenWidth);
   const effectivePx = width ? width * dpr : 0;
 
-  // 저사양(알려진 값이 하한 아래) → 720p
-  if (cores !== null && cores < LANDING_VIDEO_MIN_CORES_HD) return "720p";
-  if (memory !== null && memory < LANDING_VIDEO_MIN_MEMORY_GB_HD) return "720p";
-  // 화면 자체가 FHD 미만이면 720p로 충분하다
-  if (effectivePx < LANDING_VIDEO_FHD_EFFECTIVE_PX) return "720p";
+  // 데스크톱은 저사양·Ultra-Lite·작은 화면이어도 1080p가 바닥이다(필성 지시, 2026-12-24).
+  // 15초 H.264 한 개를 푸는 일이라 저사양 PC도 버틴다고 본 것이고, 실제 저사양 기기로 재생해 보지는 못했다.
+  if (signals.liteMode) return "1080p";
+  if (cores !== null && cores < LANDING_VIDEO_MIN_CORES_HD) return "1080p";
+  if (memory !== null && memory < LANDING_VIDEO_MIN_MEMORY_GB_HD) return "1080p";
+  if (effectivePx < LANDING_VIDEO_FHD_EFFECTIVE_PX) return "1080p";
 
   // QHD·4K는 중상급 이상(코어 8+, RAM 8GB+)에서만 — 모르는 값은 막지 않는다
   const uhdCapable =
