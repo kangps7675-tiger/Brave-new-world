@@ -79,13 +79,13 @@ describe("vg_session 서명 토큰", () => {
   });
 
   it("Cookie 헤더에서 vg_session 값만 꺼낸다", () => {
-    const request = new Request("https://verdictglobe.com/api/translate-text", {
+    const request = new Request("https://crosscheckglobe.com/api/translate-text", {
       headers: { cookie: `foo=1; ${SESSION_COOKIE_NAME}=abc.def.ghi.jkl; bar=2` },
     });
     expect(readSessionCookie(request)).toBe("abc.def.ghi.jkl");
   });
 
   it("쿠키가 없으면 null", () => {
-    expect(readSessionCookie(new Request("https://verdictglobe.com/"))).toBeNull();
+    expect(readSessionCookie(new Request("https://crosscheckglobe.com/"))).toBeNull();
   });
 });

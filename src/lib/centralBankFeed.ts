@@ -203,7 +203,7 @@ export function extractCentralBankKeywords(bank: CentralBankCode, title: string)
 }
 
 const FETCH_TIMEOUT_MS = 9_000;
-const USER_AGENT = "conflict-view/0.2 (+https://www.verdictglobe.com; central bank direct feed)";
+const USER_AGENT = "conflict-view/0.2 (+https://www.crosscheckglobe.com; central bank direct feed)";
 const MAX_ITEMS_PER_BANK = 10;
 const SUMMARY_MAX = 280;
 

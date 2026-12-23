@@ -16,7 +16,7 @@ import { mergeEvents, type GammaEvent } from "@/lib/polymarket/markets";
  */
 
 const GAMMA_URL = "https://gamma-api.polymarket.com/events";
-const GAMMA_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const GAMMA_UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 const TTL_MS = 10 * 60_000;
 const CACHE_KEY = "macro:ratepath:v1";
 const TAGS = ["fed", "fomc"] as const;

@@ -41,7 +41,7 @@ const NVDA_XML = googleRss([
 ]);
 
 function request(ip = "203.0.113.60"): Request {
-  return new Request("https://verdictglobe.com/api/company-news/core", {
+  return new Request("https://crosscheckglobe.com/api/company-news/core", {
     headers: { "x-forwarded-for": ip },
   });
 }

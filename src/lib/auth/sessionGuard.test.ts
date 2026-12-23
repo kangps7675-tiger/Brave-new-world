@@ -16,7 +16,7 @@ const FALLBACK_KEYS = [
 ];
 
 function req(headers: Record<string, string> = {}): Request {
-  return new Request("https://verdictglobe.com/api/translate-text", { method: "POST", headers });
+  return new Request("https://crosscheckglobe.com/api/translate-text", { method: "POST", headers });
 }
 
 describe("sessionGuard — 프로덕션 모드", () => {

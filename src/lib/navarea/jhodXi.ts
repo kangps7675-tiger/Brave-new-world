@@ -21,7 +21,7 @@ const JHOD_ORIGIN = "https://www1.kaiho.mlit.go.jp";
 const LIST_URL = `${JHOD_ORIGIN}/TUHO/keiho/cgi/warnings.cgi`;
 const DISP_URL = `${JHOD_ORIGIN}/TUHO/keiho/cgi/disp_warnings.cgi`;
 
-const UA = "conflict-view-ingest/1.0 (+https://www.verdictglobe.com; NAVAREA dashboard)";
+const UA = "conflict-view-ingest/1.0 (+https://www.crosscheckglobe.com; NAVAREA dashboard)";
 
 export type JhodXiOptions = {
   /** 현재 시각(ms). 테스트용 */

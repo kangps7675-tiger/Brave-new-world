@@ -24,7 +24,7 @@ describe("legacyRedirectTarget", () => {
   });
 
   it("새 주소·미리보기 주소는 건드리지 않는다", () => {
-    expect(legacyRedirectTarget({ ...base, hostname: "www.verdictglobe.com" })).toBeNull();
+    expect(legacyRedirectTarget({ ...base, hostname: "www.crosscheckglobe.com" })).toBeNull();
     expect(legacyRedirectTarget({ ...base, hostname: "brave-new-world-git-dev-x.vercel.app" })).toBeNull();
   });
 

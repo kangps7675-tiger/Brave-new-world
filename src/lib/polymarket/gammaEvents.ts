@@ -17,7 +17,7 @@ import type { PolymarketMarket, PolymarketTopic } from "@/lib/polymarket/types";
  */
 
 const GAMMA_URL = "https://gamma-api.polymarket.com/events";
-const GAMMA_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const GAMMA_UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 const TAGS = ["geopolitics", "ukraine", "middle-east"] as const;
 const TTL_MS = 10 * 60_000;
 const CACHE_KEY = "polymarket:events:v3";

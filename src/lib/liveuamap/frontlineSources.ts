@@ -18,7 +18,7 @@ const DEFAULT_INGEST_URL = "https://conflict-view-ingest.kangps7675.workers.dev"
 const TELEGRAM_TTL_MS = 60_000;
 const MAPA_TTL_MS = 10 * 60_000;
 const FETCH_TIMEOUT_MS = 12_000;
-const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 
 function ingestBase(): string {
   return (process.env.TELEGRAM_INGEST_URL || DEFAULT_INGEST_URL).trim().replace(/\/$/, "");

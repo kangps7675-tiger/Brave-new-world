@@ -95,7 +95,7 @@ function stubSecFetch(options: { failSubmissions?: boolean } = {}) {
 
 function request(ticker: string, ip = "203.0.113.20"): Request {
   const qs = ticker === "" ? "" : `?ticker=${encodeURIComponent(ticker)}`;
-  return new Request(`https://verdictglobe.com/api/sec-form4${qs}`, {
+  return new Request(`https://crosscheckglobe.com/api/sec-form4${qs}`, {
     headers: { "x-forwarded-for": ip },
   });
 }

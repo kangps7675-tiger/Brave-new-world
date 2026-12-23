@@ -17,7 +17,7 @@ import type { KalshiV2Event } from "@/lib/kalshi/parse";
  */
 
 const KALSHI_BASE = "https://api.elections.kalshi.com";
-const KALSHI_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const KALSHI_UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 const TTL_MS = 10 * 60_000;
 const CACHE_KEY = "kalshi:events:v2";
 

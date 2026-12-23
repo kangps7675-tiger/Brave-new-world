@@ -33,7 +33,7 @@ const MIN_GAP_MS = 5_200;
 /** 전선 5개(호출 간 5.2초 + 응답)가 한 번에 끝나는 폭 */
 const REQUEST_DEADLINE_MS = 30_000;
 const RETRY_WAIT_MS = 6_000;
-const GDELT_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const GDELT_UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 
 type FetchOutcome = { points: RawPoint[]; stale?: boolean } | { error: string };
 

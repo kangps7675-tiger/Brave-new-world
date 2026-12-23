@@ -28,7 +28,7 @@ export const maxDuration = 60;
  */
 const MAPA_TTL_MS = 30 * 60_000;
 const WAR_TRACKER_TTL_MS = 60 * 60_000;
-const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 
 type DronePayload = {
   mapa: {

@@ -284,7 +284,7 @@ async function fetchFeedText(url: string): Promise<string> {
   const res = await fetch(url, {
     headers: {
       Accept: "application/rss+xml, application/xml, text/xml, */*",
-      "User-Agent": "StraitDesk/1.0 (+https://www.verdictglobe.com; official document brief)",
+      "User-Agent": "StraitDesk/1.0 (+https://www.crosscheckglobe.com; official document brief)",
     },
     cache: "no-store",
     signal: AbortSignal.timeout(FEED_TIMEOUT_MS),

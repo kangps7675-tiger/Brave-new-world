@@ -31,7 +31,7 @@ const BRIEFING_PATHS = [
 ];
 
 function getRequest(path: string, headers: Record<string, string> = {}): Request {
-  return new Request(`https://www.verdictglobe.com${path}`, { method: "GET", headers });
+  return new Request(`https://www.crosscheckglobe.com${path}`, { method: "GET", headers });
 }
 
 async function allowed(request: Request, pathname: string): Promise<boolean> {

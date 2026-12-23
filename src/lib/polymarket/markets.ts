@@ -179,7 +179,7 @@ export type GammaMarketLookup = {
 };
 
 const GAMMA_MARKET_URL = "https://gamma-api.polymarket.com/markets";
-const GAMMA_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const GAMMA_UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 
 /**
  * Gamma에서 마켓 하나를 다시 읽는다 — 화면이 `p`(확률)를 빠뜨리고 근거를 청해도

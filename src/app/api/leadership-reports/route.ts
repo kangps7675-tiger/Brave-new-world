@@ -35,7 +35,7 @@ const MAX_PAGES = 12;
 const PAGE_BATCH = 4;
 const MAX_CANDIDATES = 120;
 const DETAIL_CONCURRENCY = 5;
-const USER_AGENT = "StraitDesk/1.0 (+https://www.verdictglobe.com; CRS report index, titles and links only)";
+const USER_AGENT = "StraitDesk/1.0 (+https://www.crosscheckglobe.com; CRS report index, titles and links only)";
 
 type SourceStatus = { id: string; ok: boolean; count: number; error?: string };
 const THINK_TANK_SOURCE_ID = "think-tank";

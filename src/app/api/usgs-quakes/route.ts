@@ -23,7 +23,7 @@ const FDSN_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query";
 const FETCH_TIMEOUT_MS = 8_000;
 const CACHE_TTL_MS = 10 * 60_000;
 const CACHE_MAX = 60;
-const USER_AGENT = "StraitDesk/1.0 (+https://www.verdictglobe.com; USGS FDSN shallow-quake check)";
+const USER_AGENT = "StraitDesk/1.0 (+https://www.crosscheckglobe.com; USGS FDSN shallow-quake check)";
 
 type CacheEntry = { at: number; quakes: UsgsQuakeRow[] };
 const cache = new Map<string, CacheEntry>();

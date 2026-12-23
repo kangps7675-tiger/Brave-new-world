@@ -57,7 +57,7 @@ function stubFetch(overrides: { eu?: () => Response; country?: () => Response } 
   return fn;
 }
 
-const REQUEST = new Request("https://verdictglobe.com/api/eu-gas-storage", {
+const REQUEST = new Request("https://crosscheckglobe.com/api/eu-gas-storage", {
   headers: { "x-forwarded-for": "198.51.100.21" },
 });
 
@@ -104,7 +104,7 @@ describe("GET /api/eu-gas-storage", () => {
   it("키 없이 거절당하면 available:false·needsKey를 주고 CDN에 붙이지 않는다", async () => {
     stubFetch({ eu: () => json(ACCESS_DENIED), country: () => json(ACCESS_DENIED) });
     const { GET } = await import("./route");
-    const res = await GET(new Request("https://verdictglobe.com/api/eu-gas-storage"));
+    const res = await GET(new Request("https://crosscheckglobe.com/api/eu-gas-storage"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("no-store");
     const body = await res.json();
@@ -120,7 +120,7 @@ describe("GET /api/eu-gas-storage", () => {
       country: () => new Response("err", { status: 500 }),
     });
     const { GET } = await import("./route");
-    const res = await GET(new Request("https://verdictglobe.com/api/eu-gas-storage"));
+    const res = await GET(new Request("https://crosscheckglobe.com/api/eu-gas-storage"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("no-store");
     const body = await res.json();

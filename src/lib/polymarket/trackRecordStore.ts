@@ -45,7 +45,7 @@ import {
 
 const DATA_API = "https://data-api.polymarket.com/v2/prices-history";
 const GAMMA_MARKET = "https://gamma-api.polymarket.com/markets";
-const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 
 /** 마이그레이션이 아직 안 붙은 D1에서도 첫 기록이 터지지 않게 표를 한 번 만들고 간다 */
 let tableReady: Promise<void> | null = null;

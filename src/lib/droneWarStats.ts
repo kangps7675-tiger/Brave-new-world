@@ -28,7 +28,7 @@ export const RW_LATEST_URL = "https://russianwarship.rip/api/v2/statistics/lates
 /** russianwarship.rip 은 한 번에 50건까지만 준다 */
 export const RW_PAGE_MAX = 50;
 
-export const UA_HEADER = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+export const UA_HEADER = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 
 /** 발사 수의 출처. `mapa-site` 는 공식 발표가 없어 사이트가 모은 드론 수로 채운 날. */
 export type LaunchSource = "airdef" | "mapa" | "mapa-site" | "mixed";
