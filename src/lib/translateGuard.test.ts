@@ -16,6 +16,8 @@ import {
   readSharedTranslation,
   reserveTranslateBudget,
   resetTranslateGuardForTests,
+  translateGuardStats,
+  translateWithGuard,
   usedTranslateChars,
   usesPaidTranslation,
   writeSharedTranslation,
@@ -141,6 +143,18 @@ describe("번역 비용 방어선", () => {
     expect(usesPaidTranslation({})).toBe(false);
     expect(usesPaidTranslation({ DEEPL_API_KEY: "k:fx" })).toBe(true);
     expect(usesPaidTranslation({ GOOGLE_TRANSLATE_API_KEY: "g" })).toBe(true);
+  });
+
+  it("하루 상한에 막힌 번역은 집계에 따로 남는다", async () => {
+    const env = { TRANSLATE_DAILY_CHAR_BUDGET: "0", DEEPL_API_KEY: "k:fx" };
+    const fetchImpl = vi.fn();
+    const out = await translateWithGuard({ text: "Oil slides after Trump rules out Iran strike", target: "ko", userAgent: "test", env, fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(out).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const stats = translateGuardStats(env);
+    expect(stats.budgetDenied).toBe(1);
+    expect(stats.providerFailed).toBe(0);
+    expect(stats).toMatchObject({ cap: 0, paid: true });
   });
 
   it("상한까지만 잡고 넘으면 거절한다", async () => {

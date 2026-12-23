@@ -117,12 +117,16 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
     const shared = await readSharedTranslation(opts.target, text);
     // 알려진 오역(courts → 법원)으로 남은 캐시는 쓰지 않고 다시 번역한다
     if (shared && !(opts.target === "ko" && isKnownMistranslation(text, shared))) {
+      guardStats.cache += 1;
       return { text: polish(shared), provider: "cache" };
     }
 
     if (usesPaidProvider(env, { paid: opts.paid })) {
       const allowed = await reserveTranslateBudget(text.length, opts.now, env);
-      if (!allowed) return null;
+      if (!allowed) {
+        guardStats.budgetDenied += 1;
+        return null;
+      }
     }
 
     const result = await translateWithProviders(text, opts.target, {
@@ -131,7 +135,11 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
       userAgent: opts.userAgent,
       paid: opts.paid,
     });
-    if (!result) return null;
+    if (!result) {
+      guardStats.providerFailed += 1;
+      return null;
+    }
+    guardStats.translated += 1;
     const polished = { ...result, text: polish(result.text) };
     // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.
     if (result.provider !== "gtx") await writeSharedTranslation(opts.target, text, polished.text);
@@ -325,11 +333,30 @@ export async function reserveTranslateBudget(chars: number, now: number = Date.n
   return result.allowed;
 }
 
+/**
+ * 이 인스턴스가 뜬 뒤 번역 결과 집계 — 한국어 판 제목이 원문으로 나올 때, 하루 상한(budgetDenied)인지
+ * 공급자 고장(providerFailed)인지 가른다(2026-12-23 11차 점검). 뉴스 사본의 `translation` 칸에 실린다.
+ */
+const guardStats = { cache: 0, translated: 0, budgetDenied: 0, providerFailed: 0, since: new Date().toISOString() };
+
+export type TranslateGuardStats = typeof guardStats & { day: string; usedChars: number; cap: number; paid: boolean };
+
+export function translateGuardStats(env: Env = process.env): TranslateGuardStats {
+  return {
+    ...guardStats,
+    day: lastKnownUsage.day,
+    usedChars: lastKnownUsage.usedChars,
+    cap: dailyCharBudget(env),
+    paid: usesPaidTranslation(env),
+  };
+}
+
 export function usedTranslateChars(): number {
   return lastKnownUsage.usedChars;
 }
 
 export function resetTranslateGuardForTests(): void {
+  Object.assign(guardStats, { cache: 0, translated: 0, budgetDenied: 0, providerFailed: 0 });
   memoryUsage = { day: "", usedChars: 0 };
   lastKnownUsage = { day: "", usedChars: 0 };
   storeOverride = null;

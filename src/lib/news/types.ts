@@ -113,5 +113,17 @@ export type NewsStreamPayload = {
   /** 편집 데스크가 같은 사건으로 접어 목록에서 뺀 기사 — 속보 판정의 교차확인 풀에만 쓴다 */
   folded?: NewsStreamItem[];
   /** 편집 데스크(`newsDesk.ts`)가 나가기 직전에 뺀·고친 수, 이유별 */
+  /** 번역 결과 집계 — 이 인스턴스가 뜬 뒤 캐시·번역·하루 상한·공급자 실패 수와 오늘 쓴 글자 수(`translateGuardStats`) */
+  translation?: {
+    cache: number;
+    translated: number;
+    budgetDenied: number;
+    providerFailed: number;
+    since: string;
+    day: string;
+    usedChars: number;
+    cap: number;
+    paid: boolean;
+  };
   desk?: Partial<Record<"off-topic" | "duplicate" | "same-event" | "bad-source" | "translation-fixed" | "not-breaking" | "bad-pin", number>>;
 };
