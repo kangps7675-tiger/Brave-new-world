@@ -82,7 +82,17 @@ function cacheDb(db: AppDb, dispose: () => void = () => { cached = null; }): App
   return db;
 }
 
+/** OpenNext가 요청마다 심어 두는 Cloudflare 문맥 — 동적 import 없이 바인딩을 바로 잡는다 */
+function cloudflareContextD1(): D1Like | null {
+  const ctx = (globalThis as Record<symbol, { env?: { DB?: D1Like } } | undefined>)[
+    Symbol.for("__cloudflare-context__")
+  ];
+  return ctx?.env?.DB ?? null;
+}
+
 async function tryOpenNextD1(): Promise<D1Like | null> {
+  const direct = cloudflareContextD1();
+  if (direct) return direct;
   try {
     const specifier = "@opennextjs/cloudflare";
     const mod = (await import(/* webpackIgnore: true */ specifier)) as {
@@ -115,9 +125,18 @@ function preferHttpD1First(): boolean {
 }
 
 export async function getDb(options?: { persist?: boolean }): Promise<AppDb> {
-  if (cached?.db) return cached.db;
-
   const httpFirst = preferHttpD1First();
+
+  // 프로덕션에서 바인딩을 못 잡아 REST로 붙은 인스턴스는 그대로 굳히지 않는다 — 운영 인스턴스가 `http`로
+  // 붙어 있었다(2026-12-23 12차 점검). 다음 호출에서 바인딩이 보이면 그쪽으로 옮긴다.
+  if (cached?.db && backend === "http" && !httpFirst) {
+    const binding = cloudflareContextD1();
+    if (binding) {
+      backend = "binding";
+      return cacheDb(createDb(binding));
+    }
+  }
+  if (cached?.db) return cached.db;
 
   if (httpFirst) {
     const httpD1 = tryHttpD1();
