@@ -33,7 +33,7 @@
  */
 import type { NewsStreamPayload, NewsStreamItem } from "@/lib/news/types";
 import { isNonStrategicCivilConstruction, isStrategicConstruction } from "@/lib/news/strategicConstruction";
-import { isMajorCompanyNews } from "@/lib/news/economyGenres";
+import { isMajorCompanyNews, matchesAnySectorGenre } from "@/lib/news/economyGenres";
 import { isStrategicInvestmentNews } from "@/lib/news/strategicInvestment";
 import {
   hasHardConflictText,
@@ -458,6 +458,10 @@ export function isDomesticNonSecurityNoise(
     (kind === "data-center" || kind === "lifestyle" || kind === "corporate" || kind === "notice" || kind === "relocation") &&
     topic === "economy"
   ) {
+    return false;
+  }
+  // 신제품·신모델 — 트레이더 판 섹터(전기차·반도체 등)에 맞거나 대형 기업이면 경제 피드에서 남긴다(판 넘기기, `boardHandoff.ts`)
+  if (kind === "product" && topic === "economy" && (isMajorCompanyNews(text ?? "") || matchesAnySectorGenre(text ?? ""))) {
     return false;
   }
   return true;

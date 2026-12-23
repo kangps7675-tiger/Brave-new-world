@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { economyGenreFor, mergeEconomyHandoff, pickEconomyHandoff } from "@/lib/news/boardHandoff";
+import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
+
+/**
+ * 판 넘기기 정답지 — 필성 님 규칙(2026-12-23): 「잡기사는 트레이더랑 안보 카테고리에 맞게 조율하고 아예 안맞는건 버린다」.
+ * 안보 판에서 빠진 실서버 제목 가운데 트레이더 판 섹터에 맞는 것은 넘기고, 어디에도 안 맞는 것은 버린다.
+ */
+const TO_ECONOMY: Array<[string, string]> = [
+  ["Japan unveils record 151.7 trillion yen budget for fiscal 2027", "macro"],
+  ["Gold holds ground ahead of US inflation data", "macro"],
+  ["CN NEA Deploys New-Type Power Grid Construction, Calls on Grid Firms to Step Up Planning, Construction and Investment", "infra"],
+];
+const DISCARD = [
+  "After Nearly a Century in Seoul, Two Stone Lions Return to China",
+  "שניים נעצרו בחשד לתקיפת נהגים בשני אירועים בחיפה",
+  "President Sheikh Mohamed declares 2027 the Year of Resilience",
+  "Cold Moon to light up UAE's skies in celestial Christmas treat",
+];
+const STAYS_IN_DEFENSE = ["Taiwan tracks 17 Chinese military aircraft, 6 naval ships"];
+
+function item(i: number, title: string, minutesAgo = 10): NewsStreamItem {
+  return {
+    id: `h${i}`,
+    title,
+    link: `https://example.com/h${i}`,
+    source: "Reuters",
+    pubDate: new Date(Date.now() - minutesAgo * 60_000).toUTCString(),
+    theater: "global",
+    trustTier: 2,
+    outletVetted: true,
+    feedTopic: "defense",
+  };
+}
+
+describe("판 넘기기 (2026-12-23)", () => {
+  it("안보 판에서 빠진 경제 기사는 맞는 섹터로 넘기고, 어디에도 안 맞으면 버린다", () => {
+    const all = [...TO_ECONOMY.map(([t]) => t), ...DISCARD, ...STAYS_IN_DEFENSE];
+    const picked = pickEconomyHandoff(all.map((t, i) => item(i, t)));
+    const got = picked.map((p) => [p.title, p.econGenre]);
+    expect(got).toEqual(TO_ECONOMY);
+    expect(picked.every((p) => p.feedTopic === "economy")).toBe(true);
+  });
+
+  it("섹터에 맞는 글만 섹터를 받는다", () => {
+    expect(economyGenreFor("Tesla to release cheaper Model Y in China")).toBe("auto");
+    expect(economyGenreFor("Two Stone Lions Return to China")).toBeNull();
+  });
+
+  it("트레이더 판에 섞을 때 같은 글·하루 넘은 글은 넣지 않는다", () => {
+    const economy: NewsStreamPayload = {
+      fetchedAt: new Date().toISOString(),
+      hero: null,
+      flashHeroes: [],
+      verified: [{ ...item(0, "Gold holds ground ahead of US inflation data"), feedTopic: "economy" }],
+      stateMedia: [],
+      stats: { total: 1, tier1: 0, tier2: 1, tier3: 0, economy: 1, theaters: {} as NewsStreamPayload["stats"]["theaters"] },
+    };
+    const handoff = [
+      { ...item(1, "Gold holds ground ahead of US inflation data"), feedTopic: "economy" as const, econGenre: "macro" as const },
+      { ...item(2, "Japan unveils record budget for fiscal 2027"), feedTopic: "economy" as const, econGenre: "macro" as const },
+      { ...item(3, "Old budget story for fiscal 2027", 60 * 30), feedTopic: "economy" as const, econGenre: "macro" as const },
+    ];
+    const merged = mergeEconomyHandoff(economy, handoff);
+    expect(merged.verified.map((i) => i.title)).toEqual([
+      "Gold holds ground ahead of US inflation data",
+      "Japan unveils record budget for fiscal 2027",
+    ]);
+    expect(merged.stats.total).toBe(2);
+    expect(merged.stats.genres?.macro).toBe(1);
+  });
+});

@@ -138,6 +138,11 @@ const MAJOR_COMPANY_RE_BY_GENRE = Object.fromEntries(
 ) as Record<Exclude<EconomyNewsGenre, "macro">, RegExp>;
 const MAJOR_COMPANY_RE = companyRe(Object.values(MAJOR_COMPANIES).flat());
 
+/** 시장·와이어를 뺀 7개 섹터 가운데 하나라도 맞는가 */
+export function matchesAnySectorGenre(text: string): boolean {
+  return ECONOMY_GENRE_ORDER.some((g) => g !== "markets" && economyGenreContentMatches(text, g));
+}
+
 /** 대형·초대형 기업 이름이 붙은 기사인가 */
 export function isMajorCompanyNews(text: string): boolean {
   return MAJOR_COMPANY_RE.test(text);

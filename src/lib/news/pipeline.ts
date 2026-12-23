@@ -2,6 +2,7 @@
  * RSS·GDELT 뉴스 스트림 빌드.
  * Telegram OSINT는 절대 포함하지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
+import { pickEconomyHandoff } from "@/lib/news/boardHandoff";
 import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import { eventGroupKey as clusterKey, groupSameEventKeys } from "@/lib/news/clusterKey";
 import {
@@ -509,6 +510,10 @@ export async function buildNewsStream(
   const clean = enriched.filter(
     (item) => !isOffTopicNewsItem(item) && !isRumorTabloidNewsItem(item),
   );
+  // 판 넘기기 — 안보 판에서 경제 갈래로 빠진 글 가운데 트레이더 판 섹터에 맞는 것은 그쪽 빌드가 받아 간다
+  const economyHandoff = economyOnly
+    ? []
+    : pickEconomyHandoff(enriched.filter((item) => isOffTopicNewsItem(item) && !isRumorTabloidNewsItem(item)));
 
   // 교차확인 없는 단독 Tier3(국영·당사자 발표)는 속보 피드·Flash에서 원천 차단한다 (2026-12-20).
   // 같은 사안을 Tier1 매체(또는 검증된 1차 원문)가 함께 보도한 Tier3는 기존처럼 남긴다.
@@ -552,6 +557,7 @@ export async function buildNewsStream(
       theaters,
       genres: countEconomyGenres(kept),
     },
+    ...(economyHandoff.length ? { handoff: { economy: economyHandoff } } : {}),
   };
 }
 
