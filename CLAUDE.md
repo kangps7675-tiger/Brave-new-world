@@ -85,6 +85,11 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **보존**: `useLandingVideoAutoplay`·`영상 소리` 토글·`holdLandingSound()`·BETA 칩·SEC 01~04 문구·768px 미만 컴팩트 게이트·`?enter=1` 스킵·e2e 선택자(`/한국어로 들어가기|^한국어$/`).
 - **코드**: `src/components/LanguageGateOverlay.tsx`, `src/components/VerdictGlobeEmblem.tsx`(정적 PNG 엠블럼: `VerdictGlobeEmblemSymbol` compact=`/brand/emblem-mark.png`·detail=`/brand/emblem-full.png`, `VerdictGlobeEmblem`은 전체 크레스트), `src/app/globals.css`의 `.landing-terminal-*`, 테스트 `src/components/LanguageGateOverlay.test.ts`·`src/components/VerdictGlobeEmblem.test.ts`.
 
+## 랜딩 히어로 영상은 데스크톱에서 1080p가 바닥이다 (2026-12-24, 필성 지시)
+
+`src/lib/landingVideoQuality.ts`의 화질 선택에서 저사양(코어 4 미만·RAM 4GB 미만)·Ultra-Lite·FHD 미만 화면의 데스크톱은 이제 720p가 아니라 1080p를 받는다. 모바일·데이터 절약·느린 회선(3g 이하)은 데이터 때문에 계속 720p다. 1440p·2160p 조건은 그대로다. 파일 크기는 720p 2.5MB, 1080p 9.3MB다. 재생 오류가 나면 한 단계씩 내려가는 폴백과 SSR·감지 전 720p 시작도 그대로라, 데스크톱도 감지 뒤에 1080p로 바뀐다.
+- 한계: 저사양 PC에서 1080p가 끊기지 않는지는 재생해 보지 못했다.
+
 ## 로딩 화면과 웹 아이콘은 엠블럼이다 (2026-12-23)
 
 로딩 화면(`GlobeLoadingScreen`)의 셰이더 지구와 퍼센트 원을 걷어내고 엠블럼(`VerdictGlobeEmblemSymbol`, detail)을 가운데에 놓았다. 2026-12-24 새 원형 엠블럼(`CROSSCHECKGLOBE / OPEN-SOURCE TERMINAL`, 1024px 마스터 `downloads/ccg-emblem-new.png`)으로 웹·앱 아이콘·스플래시·파비콘·OG 카드를 전부 교체했다.

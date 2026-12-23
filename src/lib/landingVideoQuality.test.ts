@@ -59,20 +59,25 @@ describe("랜딩 영상 화질 트랙 — 720p · 1080p · 1440p · 2160p 4단",
     }
   });
 
-  it("저사양·모바일·데이터 절약·느린 회선·liteMode는 항상 720p 경량 트랙을 고른다", () => {
-    expect(selectLandingVideoTier(signals({ liteMode: true }))).toBe("720p");
+  it("모바일·데이터 절약·느린 회선은 항상 720p 경량 트랙을 고른다", () => {
     expect(selectLandingVideoTier(signals({ isMobile: true, screenWidth: 1440, devicePixelRatio: 3 }))).toBe("720p");
     expect(selectLandingVideoTier(signals({ saveData: true, screenWidth: 3840 }))).toBe("720p");
     expect(selectLandingVideoTier(signals({ effectiveType: "slow-2g" }))).toBe("720p");
     expect(selectLandingVideoTier(signals({ effectiveType: "2g" }))).toBe("720p");
     expect(selectLandingVideoTier(signals({ effectiveType: "3g" }))).toBe("720p");
     expect(selectLandingVideoTier(signals({ effectiveType: " 3G " }))).toBe("720p");
-    // 저사양(코어·RAM 하한 아래)
-    expect(selectLandingVideoTier(signals({ hardwareConcurrency: 2 }))).toBe("720p");
-    expect(selectLandingVideoTier(signals({ deviceMemory: 2 }))).toBe("720p");
-    // 화면 유효 해상도가 FHD 미만
-    expect(selectLandingVideoTier(signals({ screenWidth: 1600, devicePixelRatio: 1 }))).toBe("720p");
-    expect(selectLandingVideoTier(signals({ screenWidth: 1280, devicePixelRatio: 1.25 }))).toBe("720p");
+  });
+
+  it("데스크톱은 저사양·liteMode·FHD 미만 화면이어도 1080p가 바닥이다", () => {
+    expect(selectLandingVideoTier(signals({ liteMode: true }))).toBe("1080p");
+    expect(selectLandingVideoTier(signals({ hardwareConcurrency: 2 }))).toBe("1080p");
+    expect(selectLandingVideoTier(signals({ deviceMemory: 2 }))).toBe("1080p");
+    expect(selectLandingVideoTier(signals({ screenWidth: 1600, devicePixelRatio: 1 }))).toBe("1080p");
+    expect(selectLandingVideoTier(signals({ screenWidth: 1280, devicePixelRatio: 1.25 }))).toBe("1080p");
+    // 저사양이라도 QHD·4K 트랙은 올라가지 않는다
+    expect(
+      selectLandingVideoTier(signals({ hardwareConcurrency: 2, deviceMemory: 2, screenWidth: 3840, devicePixelRatio: 1 })),
+    ).toBe("1080p");
   });
 
   it("일반 데스크톱 + FHD급 화면(width × dpr ≥ 1920)은 1080p FHD를 고른다", () => {
@@ -134,10 +139,10 @@ describe("랜딩 영상 화질 트랙 — 720p · 1080p · 1440p · 2160p 4단",
     expect(selectLandingVideoTier(signals({ screenWidth: 1920, devicePixelRatio: 2 }))).toBe("2160p");
     // 맥북 프로 16"급(1728 × 2 = 3456) — 4K 임계 3400 이상
     expect(selectLandingVideoTier(signals({ screenWidth: 1728, devicePixelRatio: 2 }))).toBe("2160p");
-    // 2160p를 막는 저사양이면 720p, 화면만 크고 코어·RAM이 중상급이면 1440p/1080p
+    // 2160p를 막는 저사양이어도 바닥은 1080p
     expect(
       selectLandingVideoTier(signals({ screenWidth: 3840, hardwareConcurrency: 2, deviceMemory: 8 })),
-    ).toBe("720p");
+    ).toBe("1080p");
     expect(
       selectLandingVideoTier(signals({ screenWidth: 3840, hardwareConcurrency: 4, deviceMemory: 4 })),
     ).toBe("1080p");
