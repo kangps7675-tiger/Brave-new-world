@@ -44,12 +44,15 @@ export async function POST(request: Request) {
   }
 
   const url = new URL(request.url);
-  const onlyPackages = parsePackagesParam(url.searchParams.get("packages"));
+  const rawPackages = url.searchParams.get("packages");
+  // `packages=default` — 패키지 없는 기본 판만. 크론이 판마다 따로 불러 요청 하나가 여덟 판을 다 지지 않게 한다
+  const onlyDefault = rawPackages?.trim() === "default";
+  const onlyPackages = onlyDefault ? undefined : parsePackagesParam(rawPackages);
   const onlyLang = url.searchParams.get("lang")
     ? parseLangParam(url.searchParams.get("lang"))
     : null;
 
-  const packageSets = onlyPackages ? [onlyPackages] : DEFAULT_PACKAGES;
+  const packageSets = onlyDefault ? [undefined] : onlyPackages ? [onlyPackages] : DEFAULT_PACKAGES;
   const langs = onlyLang ? [onlyLang] : DEFAULT_LANGS;
 
   const startedAt = new Date().toISOString();

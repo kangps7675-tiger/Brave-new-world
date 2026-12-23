@@ -242,7 +242,9 @@ export async function writeNewsStreamToD1(options: {
     const items = flattenItems(cacheKey, payload, ingestedAt);
     const chunk = items.length > 0 ? d1RowsPerInsert(Object.keys(items[0]!).length) : 1;
     for (let i = 0; i < items.length; i += chunk) {
-      await db.insert(newsStreamItems).values(items.slice(i, i + chunk));
+      // 같은 키를 두 인스턴스(크론 데우기·사용자 요청)가 거의 같이 쓰면 지우기와 넣기가 엇갈려
+      // UNIQUE 제약에 걸렸다(2026-12-23 04:48Z geo-trader). 같은 빌드의 같은 줄이니 이미 있으면 건너뛴다
+      await db.insert(newsStreamItems).values(items.slice(i, i + chunk)).onConflictDoNothing();
     }
     note("ok");
     return true;
