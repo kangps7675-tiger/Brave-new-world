@@ -45,3 +45,31 @@ describe("groupSameEventKeys", () => {
     expect(keys[1]).toBe(newsClusterKey(c.title));
   });
 });
+
+describe("한글·히브리어 제목은 서로 다른 사건을 한 묶음으로 만들지 않는다", () => {
+  it("연합뉴스 북한-일본 기사와 Walla 시위 기사가 갈라진다", () => {
+    const keys = groupSameEventKeys([
+      { title: "북한, 일본 상공 통과 미사일 발사 규탄", pubDate: T0 },
+      { title: "אלפים מפגינים בתל אביב נגד הממשלה", pubDate: T0 },
+    ]);
+    expect(keys[0]).not.toBe("");
+    expect(keys[1]).not.toBe("");
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("같은 사건을 다르게 쓴 한글 제목 둘은 낱말이 겹치면 묶는다", () => {
+    const keys = groupSameEventKeys([
+      { title: "북한 탄도미사일 동해상 발사 합참 밝혀", pubDate: T0 },
+      { title: "합참 북한 탄도미사일 동해상 발사 포착", pubDate: T1 },
+    ]);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it("영문 낱말이 하나뿐인 서로 다른 제목도 열쇠가 같아지지 않는다", () => {
+    const keys = groupSameEventKeys([
+      { title: "NATO 정상회의 개막", pubDate: T0 },
+      { title: "NATO 국방장관 회동 예정", pubDate: T0 },
+    ]);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+});
