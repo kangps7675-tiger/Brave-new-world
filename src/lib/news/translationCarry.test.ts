@@ -49,4 +49,11 @@ describe("carryKoreanTranslations (15차 점검: 사본마다 번역이 빠짐)"
     const out = carryKoreanTranslations(payload([item({ titleKo: "새 번역" })]), [prev]);
     expect(out.verified[0]!.titleKo).toBe("새 번역");
   });
+
+  it("18차 점검: 뜻이 뒤집힌 번역은 이어 쓰지 않는다", () => {
+    const oil = { title: "Oil Holds Surge as Pick-Up in Vessel Attacks Endangers Supplies", link: "https://b.com/oil", summary: undefined };
+    const before = payload([item({ ...oil, titleKo: "선박 공격 증가로 석유 공급 급증 유지" })]);
+    const out = carryKoreanTranslations(payload([item({ ...oil })]), [before]);
+    expect(out.verified[0]!.titleKo).toBeUndefined();
+  });
 });

@@ -308,4 +308,19 @@ describe("17차 점검 — 다시 들어온 잡기사", () => {
       ),
     ).toBe("lifestyle");
   });
+
+  it("18차 점검: 히브리어 아동 추행 체포·낱말 풀이·수십 년 전 사건 사과는 안보 기사가 아니다", () => {
+    expect(
+      classifyDomesticNonSecurityNoise(
+        "איש חינוך מביתר עילית נעצר בחשד למעשים מגונים בבת 10 베이타르 일리트의 한 교육자가 음란행위 혐의로 체포됐다.",
+      ),
+    ).toBe("court");
+    expect(
+      classifyDomesticNonSecurityNoise(
+        "Meaning of 'aazm', the Arabic word behind UAE's Year of Resilience President Sheikh Mohamed has declared 2027 the Year of Resilience, marking the date on which the US-Iran war began this year.",
+      ),
+    ).toBe("lifestyle");
+    expect(classifyDomesticNonSecurityNoise("Brazil finally says sorry to 9 Chinese citizens jailed and tortured in 1964 coup")).toBe("history");
+    expect(classifyDomesticNonSecurityNoise("Israel apologises for strike that killed UN peacekeepers in Syria")).toBeNull();
+  });
 });

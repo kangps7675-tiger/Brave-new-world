@@ -240,11 +240,15 @@ function fixTranslation<T extends NewsStreamItem>(item: T, tally: Tally): T {
   }
   let titleKo = item.titleKo ? fixKoreanTranslation(item.title, item.titleKo) : item.titleKo;
   // 뜻이 뒤집힌 번역(부정·배제가 빠짐, 오르내림이 거꾸로)은 버리고 원문 제목을 둔다
-  if (titleKo && isMeaningFlip(item.title, titleKo)) titleKo = undefined;
+  let held = item.translationHeld === true;
+  if (titleKo && isMeaningFlip(item.title, titleKo)) {
+    titleKo = undefined;
+    held = true;
+  }
   const bodyKo = item.bodyKo ? fixKoreanTranslation(item.summary ?? "", item.bodyKo) : item.bodyKo;
-  if (titleKo === item.titleKo && bodyKo === item.bodyKo) return item;
+  if (titleKo === item.titleKo && bodyKo === item.bodyKo && held === (item.translationHeld === true)) return item;
   tally("translation-fixed");
-  return { ...item, titleKo, bodyKo };
+  return { ...item, titleKo, bodyKo, ...(held ? { translationHeld: true } : {}) };
 }
 
 const HANGUL_RE = /[가-힣]/;

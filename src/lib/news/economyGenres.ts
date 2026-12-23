@@ -154,7 +154,7 @@ export function isMajorCompanyNews(text: string): boolean {
  * 대형사 실적·투자 기사는 이 꼴이 아니라 남는다.
  */
 const ECONOMY_PROMO_RE =
-  /\bmoderniz\w*\b[^.]{0,80}\bwith (?:google cloud|gemini enterprise|aws|amazon web services|microsoft azure|oracle cloud)\b|\b(?:embassy|university|college|chamber of commerce)\b[^.]{0,100}\b(?:strategic partnership|partnership to advance|modernizes?)\b|\bpresents?\b[^.]{0,80}\bat (?:the )?[\w\s-]{0,30}\b(?:day|summit|expo|conference|forum|show|week)\b|\bgrowing alongside\b|\bbreaks? through the [\w\s-]{1,30}\bwall\b|\bdo you own\b|\bcheck returns\b|\bmultibagger\b|\bpenny stocks?\b|\bhere['’]s (?:where|why|what) i think\b|\ba strong (?:buy|sell)\b|\bshould you (?:buy|sell)\b|\bbetter (?:stock|buy) to\b|\bhere['’]s how (?:one|an?|this|the) (?:strategist|analyst|investor|trader|fund manager|hedge fund)\b|\bhow (?:one|an?) (?:strategist|analyst|investor|trader) is playing\b/i;
+  /\bmoderniz\w*\b[^.]{0,80}\bwith (?:google cloud|gemini enterprise|aws|amazon web services|microsoft azure|oracle cloud)\b|\b(?:embassy|university|college|chamber of commerce)\b[^.]{0,100}\b(?:strategic partnership|partnership to advance|modernizes?)\b|\bpresents?\b[^.]{0,80}\bat (?:the )?[\w\s-]{0,30}\b(?:day|summit|expo|conference|forum|show|week)\b|\bgrowing alongside\b|\bbreaks? through the [\w\s-]{1,30}\bwall\b|\bdo you own\b|\bcheck returns\b|\bmultibagger\b|\bpenny stocks?\b|\bhere['’]s (?:where|why|what) i think\b|\ba strong (?:buy|sell)\b|\bshould you (?:buy|sell)\b|\bbetter (?:stock|buy) to\b|\bhere['’]s how (?:one|an?|this|the) (?:strategist|analyst|investor|trader|fund manager|hedge fund)\b|\bhow (?:one|an?) (?:strategist|analyst|investor|trader) is playing\b|^\s*prediction:\s|\ba \$[\d,]+ investment in\b|\bwill be worth this much\b|\bbuy [\w.&-]+ at \$\d|\btranche plan\b|\bis doing something for only the\b|\bsignals? a big move in\b/i;
 /** 「Petrobras — Energy company」 같은 회사 소개 페이지 */
 const COMPANY_PROFILE_RE =
   /^\s*[\p{L}\d&.'-]+(?:\s[\p{L}\d&.'-]+){0,3}\s+[—–-]\s+(?:an?\s)?(?:energy|oil|gas|mining|shipping|logistics|technology|tech|chip|semiconductor|automotive|auto|bank|financial)\s(?:company|firm|group|corporation)\s*$/iu;
@@ -206,8 +206,21 @@ const HEALTH_ONLY_RE =
   /\b(?:ebola|cholera|measles|mpox|dengue|polio)[\w-]*\b[^.]{0,60}\b(?:free|outbreak|cases?|infections?|vaccin\w*)\b/i;
 const HEALTH_MARKET_RE = /\b(?:shares?|stocks?|markets?|vaccine maker|pharma\w*|drugmakers?|futures|commodit\w*|exports?|supply)\b/i;
 
+/**
+ * 여행·생활 소비 기사와 동네 기름값 — 「5 Warm Weather Hotels Where You Can Escape the Cold」(NYT 비즈니스),
+ * 「Europe’s Booze Makers Can Keep the Good Times Going」, 「Pet owners given more information on vet costs」,
+ * 「Gas Price Survey Shows Wide Range Locally」(2026-12-23 18차 점검: 트레이더 판 잡기사). 8개 섹터와 맞지 않는다.
+ * 관세·제재·수출 규제가 걸린 주류 기사(중국의 유럽 브랜디 관세)는 무역 기사라 남긴다.
+ */
+const TRAVEL_LIFESTYLE_RE =
+  /\b(?:warm[- ]weather|winter (?:escape|getaway)s?|beach (?:getaway|escape)s?)\b[^.]{0,40}\b(?:hotels?|resorts?|retreats?)\b|\b\d+\s+(?:best\s+|new\s+|warm(?:-weather)?\s+|cozy\s+|luxury\s+)*(?:hotels?|resorts?|getaways?)\s+(?:where|to|for)\b|\bpet owners?\b|\bvet(?:erinary)? (?:costs?|bills?|fees?|prices?)\b|\bgas price survey\b|\b(?:gas|petrol|fuel) prices?\b[^.]{0,40}\blocally\b/i;
+const BOOZE_RE = /\bbooze\b|\b(?:drinks|spirits|liquor|beer|wine) (?:makers?|groups?|companies)\b/i;
+const TRADE_POLICY_RE = /\b(?:tariffs?|sanctions?|anti-?dumping|export (?:ban|controls?)|duties|retaliat\w*|trade war)\b|관세|제재|보복/i;
+
 export function isEconomySoftNoise(text: string): boolean {
   if (ECONOMY_SOFT_NOISE_RE.test(text) || isEconomyPromoNoise(text)) return true;
+  if (TRAVEL_LIFESTYLE_RE.test(text)) return true;
+  if (BOOZE_RE.test(text) && !TRADE_POLICY_RE.test(text)) return true;
   if (LOCAL_PRODUCE_PRICE_RE.test(text)) return true;
   if (HEALTH_ONLY_RE.test(text) && !HEALTH_MARKET_RE.test(text)) return true;
   return ECONOMY_CORPORATE_ROUTINE_RE.test(text) && !isMajorCompanyNews(text);

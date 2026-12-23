@@ -98,4 +98,25 @@ describe("17차 점검 — 뜻이 뒤집히거나 망가진 번역", () => {
     );
     expect(prepareEnglishForKoreanMt("a sustained attack on Kyiv cut power to thousands.")).toBe("a sustained attack on Kyiv cut electricity to thousands.");
   });
+
+  it("18차 점검: 병합된 크림·칩 법안·공급 위협·가스 하락·자금 승인·공중급유기·큰 대가·상호 결제", () => {
+    expect(isMeaningFlip("Ukrainian drones intercepted overnight over Russia-annexed Crimea", "우크라이나 드론이 밤새 크림 반도를 합병했다")).toBe(true);
+    expect(isMeaningFlip("Russia annexed Crimea in 2014, Kyiv recalls", "러시아는 2014년 크림 반도를 합병했다고 키이우가 회고")).toBe(false);
+    expect(prepareEnglishForKoreanMt("Drones intercepted over Russia-annexed Crimea")).toBe("Drones intercepted over Crimea (annexed by Russia)");
+    expect(prepareEnglishForKoreanMt("Senate Advances Chip Export Bill")).toBe("Senate Advances Chip Export legislation");
+    expect(prepareEnglishForKoreanMt("Until the bill is paid, grief waits")).toBe("Until the bill is paid, grief waits");
+    expect(fixKoreanTranslation("Senate Advances Chip Export Bill", "상원, 칩 수출 비용 진전")).toBe("상원, 칩 수출 법안 진전");
+    expect(fixKoreanTranslation("Until the bill is paid, grief waits behind closed doors", "청구서가 지불될 때까지 슬픔은 기다린다")).toContain("청구서");
+    expect(isMeaningFlip("Oil Holds Surge as Pick-Up in Vessel Attacks Endangers Supplies", "선박 공격 증가로 석유 공급 급증 유지")).toBe(true);
+    expect(isMeaningFlip("OPEC+ agrees to boost supply as prices surge", "OPEC+, 가격 급등에 공급 증가 합의")).toBe(false);
+    expect(prepareEnglishForKoreanMt("European Gas Drops as US Rules Out Immediate Strike on Iran")).toContain("Gas falls");
+    expect(fixKoreanTranslation("European Gas Drops as US Rules Out Immediate Strike on Iran", "미국이 이란에 대한 즉각 공격을 제외함에 따라 유럽 가스 투하")).toContain("가스 하락");
+    expect(fixKoreanTranslation("Israel drops leaflets over Gaza", "이스라엘, 가자에 전단 투하")).toContain("투하");
+    expect(fixKoreanTranslation("IMF Clears $1.6 Billion for Ukraine, Greenlighting Second, Third Reviews", "IMF, 우크라이나에 16억 달러 청산")).toContain("16억 달러 승인");
+    expect(fixKoreanTranslation("China orders Russian Il-78MK-90A tankers, industry source says", "중국, 러시아 Il-78MK-90A 유조선 주문")).toContain("공중급유기");
+    expect(fixKoreanTranslation("Two oil tankers hit mines near Hormuz", "유조선 2척 기뢰 피격")).toContain("유조선");
+    expect(fixKoreanTranslation('Eisenkot threatened "heavy price": what is known about Iran\'s chemical weapons', 'Eisenkot는 "비싼 가격"을 위협했습니다')).toContain("큰 대가");
+    expect(fixKoreanTranslation("Russia, India progress in mutual settlements — Indian exporters federation", "러시아, 인도 상호 합의 진전")).toContain("상호 결제");
+    expect(prepareEnglishForKoreanMt("Cost of living crisis deepens in Iran, year on from protests")).toContain("one year after protests");
+  });
 });

@@ -191,7 +191,7 @@ describe("하단 속보 피드 한국어 번역 배선", () => {
   });
 
   it("기존 한국어 텍스트는 번역 대상에서 거른다 — 한국어 titleKo·bodyKo는 클라 번역 맵에 올리지 않는다", () => {
-    expect(source).toContain("if (!koTitle || !isMostlyKorean(koTitle))");
+    expect(source).toContain("if (!item.translationHeld && (!koTitle || !isMostlyKorean(koTitle)))");
     expect(source).toContain("if (item.summary?.trim() && !(koBody && isMostlyKorean(koBody)))");
   });
 });
