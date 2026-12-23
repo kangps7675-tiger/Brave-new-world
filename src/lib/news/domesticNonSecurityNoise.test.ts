@@ -266,7 +266,7 @@ describe("6차 점검 — 시세·식품 단속·절도 재판·서울 밖 이�
     ["Gold holds ground ahead of US inflation data", "market"],
     ["Over 1 lakh analysed food samples found non-compliant with safety standards: Govt in RS", "consumer"],
     ["Two men jailed in UK over £2.6m car theft network linked to UAE", "court"],
-    ["Korea to Unveil Financial Institutions for Relocation From Seoul", "domestic-politics"],
+    ["Korea to Unveil Financial Institutions for Relocation From Seoul", "relocation"],
   ];
   it.each(offTopic)("「%s」 → %s", (title, kind) => {
     expect(classifyDomesticNonSecurityNoise(title)).toBe(kind);
@@ -282,4 +282,10 @@ describe("6차 점검 — 시세·식품 단속·절도 재판·서울 밖 이�
     expect(classifyDomesticNonSecurityNoise("Russian spy jailed for stealing missile secrets")).toBeNull();
     expect(classifyDomesticNonSecurityNoise("Troops move out of the capital as ceasefire holds")).toBeNull();
   });
+});
+
+it("한국은행 이전 기사는 경제 피드에서는 남긴다", () => {
+  const t = "Bank of Korea staff vow ‘all-out war’ as government confirms relocation plan";
+  expect(isDomesticNonSecurityNoise(t, null, "economy")).toBe(false);
+  expect(isDomesticNonSecurityNoise(t, null, "defense")).toBe(true);
 });

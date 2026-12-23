@@ -58,7 +58,8 @@ export type DomesticNoiseKind =
   | "history"
   | "notice"
   | "market"
-  | "consumer";
+  | "consumer"
+  | "relocation";
 
 /**
  * 작전·전략 표지 — 이것이 하나라도 있으면 어떤 갈래로도 국내 소음이라 하지 않는다.
@@ -119,6 +120,8 @@ const SOFT_SECURITY_RE =
 /** RSS 카테고리가 스스로 말하는 값 — 기사 칸 이름이 곧 표지다 */
 const CATEGORY_KINDS: Array<[RegExp, DomesticNoiseKind]> = [
   [/^(?:weather|forecast|기상|날씨)$/i, "weather"],
+  // RFA 「주간프로」 — 주간 생활·문화 방송 글(2026-12-23 7차 점검: 「크리스마스 빌리지에서 생긴 일」)
+  [/^(?:주간프로|주간\s?프로그램)$/, "lifestyle"],
   [/^(?:health|wellness|fitness|nutrition|건강)$/i, "health"],
   // JPost 버거집 리뷰는 카테고리·발행처 칸이 `review`로 들어왔다(2026-12-20 점검)
   [/^(?:reviews?|restaurant reviews?|food reviews?|dining|recipes?|맛집|리뷰)$/i, "review"],
@@ -261,6 +264,16 @@ const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|�
 const SPORTS_CROWD_RE =
   /\b(?:fans?|supporters?|ultras|hooligans|spectators?|crowd)\b[^.]{0,40}\b(?:clash\w*|fight\w*|brawl\w*|riot\w*|violence|arrested|storm(?:ed)?)\b|\b(?:stadium|arena|terraces?)\b[^.]{0,40}\b(?:clash\w*|riot\w*|brawl|fans?)\b|관중|응원석|경기장[^.]{0,20}(?:충돌|난투|소동|난동)|(?:팬들|팬들이|서포터|응원단)[^.]{0,30}(?:충돌|난투|소동|난동|다툼)/i;
 
+/**
+ * 공공기관·중앙은행 지방 이전 — 안보 목록에서는 빼고 경제 피드에서는 남긴다(2026-12-23 7·8차 점검: 「South Korea to move central bank out of Seoul despite protests」,
+ * 「Bank of Korea staff vow ‘all-out war’ as government confirms relocation plan」). 작전 표지보다 먼저 본다 —
+ * 「protest」·「all-out war」가 비유로 붙어 작전 기사로 읽혔다.
+ */
+const RELOCATION_RE =
+  /\b(?:relocat\w*|move|moving)\b.{0,60}\b(?:out of|from)\s+(?:seoul|the capital)\b|\b(?:central bank|bank of korea|public institutions?|state[- ]run (?:firms|companies|institutions))\b.{0,60}\brelocat\w*|\brelocat\w*.{0,60}\b(?:central bank|bank of korea|public institutions?)\b|(?:공공기관|본사|본점|한국은행|한은)[^.]{0,20}(?:지방\s?)?이전/i;
+const RELOCATION_WAR_RE =
+  /\b(?:missiles?|troops?|soldiers?|airstrikes?|drones?|shelling|artillery|military|army|bomb\w*|killed)\b|미사일|병력|공습|폭격|군사/i;
+
 /** 지방 정치 — 시장·의회·구청 */
 const MUNICIPAL_RE =
   /\b(?:mayor(?:-elect)?|city council|town council|municipal|borough|district office|prefecture|provincial council|county council|city hall)\b|구청장|시장직|시장\s?당선|시청|도의원|도의회|시의원|시의회|구의원|구의회|군의회|기초단체장|지방의회|지방선거/i;
@@ -356,6 +369,8 @@ export function classifyDomesticNonSecurityNoise(
 ): DomesticNoiseKind | null {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   if (!t) return null;
+  // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
+  if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
   if (hasHardSecuritySignal(t)) return null;
 
   const fromCategory = kindFromCategory(category);
@@ -379,7 +394,10 @@ export function isDomesticNonSecurityNoise(
   if ((kind === "market" || kind === "consumer") && (!topic || topic === "economy")) return false;
   // 데이터센터 건설·기업 투자는 지정학 기사가 아니지만 경제 칸(「인프라·광물」·「AI·빅테크」)에서는 다루는 주제다.
   // 경제 피드 글은 이 갈래로 빼지 않는다(2026-12-23 필성 지적). 연말 쇼핑·소비도 경제 칸에서는 소비 지표다.
-  if ((kind === "data-center" || kind === "lifestyle" || kind === "corporate" || kind === "notice") && topic === "economy") {
+  if (
+    (kind === "data-center" || kind === "lifestyle" || kind === "corporate" || kind === "notice" || kind === "relocation") &&
+    topic === "economy"
+  ) {
     return false;
   }
   return true;

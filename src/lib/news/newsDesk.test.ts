@@ -54,12 +54,25 @@ describe("편집 데스크 — 주제 밖 기사", () => {
     "Korea to Unveil Financial Institutions for Relocation From Seoul",
     "Just Two Drinks Raise Gout Flare Risk 40%, Doctors Warn",
     "China unveils its largest hard-rock tunnel boring machine",
+    "South Korea to move central bank out of Seoul despite protests",
+    "Bank of Korea staff vow ‘all-out war’ as government confirms relocation plan",
   ];
   it.each(offTopic)("「%s」는 목록에서 빠진다", (title) => {
     const out = runNewsDesk(payload({ verified: [news({ id: "x", title }), KEEP] }));
     expect(out.verified.map((i) => i.id)).toEqual(["keep"]);
     expect(out.desk?.["off-topic"]).toBe(1);
   });
+});
+
+it("RFA 「주간프로」 크리스마스 빌리지 글은 목록에서 빠진다", () => {
+  const rfa = news({
+    id: "rfa",
+    title: "크리스마스 빌리지에서 생긴 일",
+    category: "주간프로",
+    source: "RFA 한국어 (자유아시아방송)",
+    summary: "크리스마스 트리 점등식이 서울 용산공원 옛 미군 장교숙소에서 열렸다.",
+  });
+  expect(runNewsDesk(payload({ verified: [rfa, KEEP] })).verified.map((i) => i.id)).toEqual(["keep"]);
 });
 
 describe("편집 데스크 — 출처 칸", () => {
