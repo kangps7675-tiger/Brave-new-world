@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { economyGenreContentMatches, isEconomySoftNoise } from "@/lib/news/economyGenres";
+import { economyGenreContentMatches, isEconomySoftNoise, type EconomyNewsGenre } from "@/lib/news/economyGenres";
+import { ALL_NEWS_FEEDS, isNonEconomicHardNews } from "@/lib/news/feedCatalog";
 import { runNewsDesk } from "@/lib/news/newsDesk";
 import { isStrategicConstruction } from "@/lib/news/strategicConstruction";
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
@@ -24,6 +25,9 @@ const KEEP_DEFENSE = [
   "Ukraine: Russia strikes Kyiv ahead of Christmas ceasefire",
   "Hezbollah supporters block many roads in Lebanon’s Beirut",
   "US deploys new radar to the Philippines amid South China Sea tensions",
+  "Japan-China Joint EV Maker to Release 1st Model Next Spring",
+  "Saudi PIF invests $5 billion in Indian semiconductor fab",
+  "Anduril raises $2.5 billion to expand drone production",
 ];
 
 const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
@@ -37,6 +41,11 @@ const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
   "Gold holds ground ahead of US inflation data",
   "President Sheikh Mohamed declares 2027 the Year of Resilience",
   "India to Sri Lanka by road? Inside the 30-km sea bridge plan and a route lost 62 years ago",
+  "Решения Банка России в отношении участников финансового рынка",
+  "Обеспечение по операциям РЕПО c Банком России в валюте Российской Федерации",
+  "HOCCO raises Rs 460 crore from Sofina to expand manufacturing, distribution network",
+  "After Nearly a Century in Seoul, Two Stone Lions Return to China",
+  "שניים נעצרו בחשד לתקיפת נהגים בשני אירועים בחיפה",
   {
     title: "Macron urges Israeli withdrawal from Lebanon, oil prices climb and UAE amends early prisoner release law",
     link: "https://www.thenationalnews.com/podcasts/trending-middle-east/2026/12/23/macron-urges-israeli-withdrawal-from-lebanon/",
@@ -44,7 +53,7 @@ const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
 ];
 
 /** 경제(트레이더) 판 — [제목, 장르, 남기나] */
-const ECONOMY_CASES: Array<[string, "shipping" | "energy", boolean]> = [
+const ECONOMY_CASES: Array<[string, EconomyNewsGenre, boolean]> = [
   ["PT Malacca Trust Wuwungan Insurance Announces Extraordinary GMS for 2 February 2027", "shipping", false],
   ["A Baltic Christmas is deep and crisp and even", "shipping", false],
   ["Baltic Dry Index climbs as capesize rates rise", "shipping", true],
@@ -52,6 +61,11 @@ const ECONOMY_CASES: Array<[string, "shipping" | "energy", boolean]> = [
   ["Oil Holds Surge as Pick-Up in Vessel Attacks Endangers Supplies", "energy", true],
   ["Andreessen Horowitz has invested in ‘nudify’ apps and sex chatbots", "shipping", false],
   ["Cost of living squeeze hitting foodbank donations", "shipping", false],
+  ["FedEx Freight becomes its own landlord with $33M Chesterfield warehouse deal", "shipping", false],
+  ["Kuwait University Modernizes Academic and Research Infrastructure with Google Cloud and Gemini Enterprise", "tech", false],
+  ["Singapore: Meetings of creditors, contributories scheduled for Victory Shipping Pte Ltd", "shipping", false],
+  ["Обеспечение по операциям РЕПО c Банком России в валюте Российской Федерации", "markets", false],
+  ["Taiwan chipmakers to comply with tighter US export controls on advanced AI chips: Ministry", "chips", true],
 ];
 
 function item(i: number, entry: string | { title: string; link: string }): NewsStreamItem {
@@ -99,6 +113,16 @@ describe("넣음/뺌 정답지 (2026-12-23 실서버 제목)", () => {
       ([title, genre, keep]) => (!isEconomySoftNoise(title) && economyGenreContentMatches(title, genre)) !== keep,
     ).map(([title]) => title);
     expect(wrong).toEqual([]);
+  });
+
+  it("트레이더 판: 시장 와이어의 수사·사법 기사는 돈 낱말이 없으면 뺀다", () => {
+    expect(isNonEconomicHardNews("U.S. court finds FBI violated domestic surveillance rules")).toBe(true);
+    expect(isNonEconomicHardNews("Tesla facing wrongful death lawsuit after Illinois doctor decapitated in Autopilot crash")).toBe(false);
+    expect(isNonEconomicHardNews("Court ruling sends shares of chipmaker lower")).toBe(false);
+  });
+
+  it("러시아 중앙은행 피드는 트레이더 판이다", () => {
+    expect(ALL_NEWS_FEEDS.find((f) => f.name === "Bank of Russia · CBR")?.topic).toBe("economy");
   });
 
   it("국가 주도 건설은 분쟁 지점이나 상대국 국경에 걸릴 때만 신호다", () => {

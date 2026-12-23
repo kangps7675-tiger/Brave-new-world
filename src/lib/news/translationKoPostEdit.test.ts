@@ -195,3 +195,12 @@ describe("연합뉴스 영문판 「Lee」 (2026-12-23 12차 점검)", () => {
     expect(fixKoreanTranslation("Lee visits frontline unit", "이재명 대통령, 최전방부대 방문")).toBe("이재명 대통령, 최전방부대 방문");
   });
 });
+
+describe("전쟁 일수 (2026-12-23 13차 점검)", () => {
+  it("「N Days of」가 연도로 옮겨지면 일수로 고친다", () => {
+    expect(
+      fixKoreanTranslation("1764 Days of russia-Ukraine War – russian Casualties in Ukraine", "1764년 러시아-우크라이나 전쟁 – 우크라이나의 러시아 사상자"),
+    ).toBe("1764일째 러시아-우크라이나 전쟁 – 우크라이나의 러시아 사상자");
+    expect(fixKoreanTranslation("1764 Days of War", "전쟁 1764일")).toBe("전쟁 1764일");
+  });
+});

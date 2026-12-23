@@ -239,7 +239,7 @@ const HISTORY_RE =
 
 /** 중앙은행·규제기관의 제도 안내문 — 약한 갈래(러시아 중앙은행 「Условия предоставления кредитов…」) */
 const NOTICE_TITLE_RE =
-  /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
+  /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|решения банка россии в отношении|обеспечение по операциям|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
 
 /**
  * 시세 한 줄 — 금·은·유가·주가지수가 오르내렸다는 글. 약한 갈래이고 안보 피드에서만 뺀다
@@ -266,6 +266,19 @@ const ECON_POLICY_WAR_RE =
 const ECON_POLICY_RE =
   /\b(?:power grid|grid (?:firms|companies|construction|investment)|private (?:participation|investment|capital) in|infrastructure investment)\b|전력망\s?(?:건설|투자)|민간\s?투자/i;
 
+/**
+ * 기업 투자 유치 — 「HOCCO raises Rs 460 crore from Sofina」(2026-12-23 13차 점검). 안보 피드에서만 뺀다.
+ * 방산·드론 기업의 투자 유치는 작전 표지가 먼저 잡아 남긴다.
+ */
+const FUNDING_RE =
+  /\braise[sd]?\b.{0,20}\b(?:rs\.?|inr|usd|eur|\$|€|£)\s?[\d.,]+\s?(?:crores?|lakhs?|million|mn|m|billion|bn|b)?\b|\b(?:series [a-e] (?:round|funding)|seed (?:round|funding)|funding round|pre-ipo round)\b|투자\s?유치/i;
+
+/**
+ * 문화재 반환 — 「After Nearly a Century in Seoul, Two Stone Lions Return to China」(2026-12-23 13차 점검)
+ */
+const REPATRIATION_RE =
+  /\b(?:artifacts?|artefacts?|relics?|statues?|(?:stone )?lions?|antiquities|cultural (?:property|heritage|relics?))\b.{0,60}\b(?:returns?|returned|repatriat\w*|handed back)\b|\b(?:repatriat\w*|return of)\b.{0,40}\b(?:artifacts?|relics?|statues?|antiquities)\b|문화재\s?(?:반환|환수)/i;
+
 /** 식품 안전 단속·통계 — 약한 갈래이고 안보 피드에서만 뺀다(ET Retail 「Over 1 lakh analysed food samples found non-compliant…」) */
 const CONSUMER_RE =
   /\bfood (?:samples?|safety|adulteration|inspections?|recalls?)\b|\badulterat\w*|\bnon-compliant with (?:food|safety)\b|식품\s?(?:안전|위생|검사)/i;
@@ -282,6 +295,9 @@ const COURT_PERSON_RE =
   /\b(?:extradit\w*|indicted|arraign\w*|sentenced|sentencing|convicted|acquitted|plea deal|pleaded|pleads|manslaughter|sexual (?:offense|offence|assault|abuse)|rape|molest\w*|embezzle\w*|smuggl\w*|drug (?:bust|trafficking|ring)|money laundering|murder trial|deported|deportation)\b|송환|기소|선고|유죄|무죄|징역|실형|구속|성범죄|성폭행|마약|밀수|횡령|음주운전/;
 const COURT_ORGAN_RE = /\b(?:court|judge|trial|prosecutors?|police|magistrate)\b|법원|검찰|재판|경찰/;
 const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|혐의|용의자|피의자|피고인/;
+
+const HEBREW_LOCAL_CRIME_RE = /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה)|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)/;
+const HEBREW_TERROR_RE = /פיגוע|טרור|מחבל|ביטחוני|לאומני|חמאס|חיזבאללה/;
 
 /** 경기장 소동 — 관중·응원석에 다툼이 붙은 꼴 (경기 기록은 `sportEntertainmentNoise`가 따로 본다) */
 const SPORTS_CROWD_RE =
@@ -355,6 +371,8 @@ function strongKind(text: string): DomesticNoiseKind | null {
     return "court";
   }
   if (PETTY_CRIME_RE.test(text)) return "court";
+  // 히브리어 원문 지역 폭행·체포 — 「שניים נעצרו בחשד לתקיפת נהגים… בחיפה」(2026-12-23 13차 점검). 테러·민족 동기 낱말이 있으면 남긴다
+  if (HEBREW_LOCAL_CRIME_RE.test(text) && !HEBREW_TERROR_RE.test(text)) return "court";
   if (MUNICIPAL_RE.test(text) && MUNICIPAL_ACTION_RE.test(text)) return "municipal";
   if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
   if (ENVIRONMENT_RE.test(text) && !ENVIRONMENT_WAR_RE.test(text)) return "environment";
@@ -387,6 +405,9 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (CORPORATE_SUBJECT_RE.test(text) && CORPORATE_ACTION_RE.test(text)) return "corporate";
   if (MARKET_ASSET_RE.test(text) && MARKET_MOVE_RE.test(text)) return "market";
   if (FISCAL_RE.test(text)) return "market";
+  // 정부·국부펀드·국책기관이 넣는 돈은 전략 투자라 남긴다(필성 님: 「인도 투자 유치(국책투자)… 중요」)
+  if (FUNDING_RE.test(text) && !isStrategicInvestmentNews(text)) return "market";
+  if (REPATRIATION_RE.test(text)) return "lifestyle";
   if (CONSUMER_RE.test(text)) return "consumer";
   return null;
 }
