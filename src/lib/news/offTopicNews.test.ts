@@ -35,3 +35,78 @@ describe("주제 밖 기사", () => {
     expect(isOffTopicNewsItem({ title: "Iran sanctions bill passes as lawmakers weigh tax credits" })).toBe(false);
   });
 });
+
+/** 2026-12-23 5차 점검에서 실서버 `verified`에 남아 있던 주제 밖 기사(구글 뉴스 요약에 발행처 이름이 붙는다) */
+describe("5차 점검의 주제 밖 기사", () => {
+  it("데이터센터 개발·업계 기사를 뺀다", () => {
+    for (const [title, publisher] of [
+      ["Toronto halts large AI and cloud data center projects for two years", "TechRadar"],
+      ["Cash amassed for data centers makes it harder to build anything else", "The Business Journals"],
+      ["Jonathan Kraft says family will respect local wishes on Sutton data center proposal", "The Boston Globe"],
+      ["Chastened by the US midterms, data center industry tries to win over wary Americans", "Reuters"],
+    ]) {
+      expect(isOffTopicNewsItem({ title, publisher, summary: `${title} ${publisher}` })).toBe(true);
+    }
+  });
+
+  it("데이터센터가 공격·제재 기사에 나오면 남긴다", () => {
+    expect(isOffTopicNewsItem({ title: "Iranian drone strike hits Gulf data center, knocking cloud services offline" })).toBe(
+      false,
+    );
+    expect(isOffTopicNewsItem({ title: "US tightens export controls on AI chips bound for Gulf data centers" })).toBe(false);
+  });
+
+  it("스포츠 매체의 선수 기록 기사는 종목 이름이 없어도 뺀다", () => {
+    expect(
+      isOffTopicNewsItem({
+        title: "Vaibhav Sooryavanshi Breaks 15-Year-Old Record With Debut In India",
+        publisher: "NDTV Sports",
+        summary: "Vaibhav Sooryavanshi Breaks 15-Year-Old Record With Debut In India NDTV Sports",
+      }),
+    ).toBe(true);
+  });
+
+  it("스포츠 매체라도 전장 낱말이 있으면 남긴다", () => {
+    expect(
+      isOffTopicNewsItem({ title: "Missile strike near Kharkiv stadium kills two", publisher: "Sky Sports" }),
+    ).toBe(false);
+  });
+
+  it("교통·여권 같은 이름은 스포츠 매체가 아니다", () => {
+    expect(isOffTopicNewsItem({ title: "Russia bans foreign passports for officials", publisher: "Transport Weekly" })).toBe(
+      false,
+    );
+  });
+
+  it("대기오염 기사를 뺀다", () => {
+    expect(
+      isOffTopicNewsItem({
+        title: "Pollution knows no borders: T bears South India’s highest cross-border burden",
+        publisher: "The Times of India",
+      }),
+    ).toBe(true);
+  });
+
+  it("전쟁 피해로 생긴 오염 기사는 남긴다", () => {
+    expect(isOffTopicNewsItem({ title: "Oil spill pollution spreads after tanker struck off Yemen" })).toBe(false);
+  });
+
+  it("같은 점검에서 본 안보 기사는 남긴다", () => {
+    for (const title of [
+      "55 out of 62 roads along India-China border completed with 100% connectivity: PAC report",
+      "Alberta government portals, digital systems go offline in wake of cyberattack",
+      "Nvidia chips found in Iranian drone that attacked US soldiers",
+      "North Korea’s biggest steel plant can’t run without China",
+    ]) {
+      expect(isOffTopicNewsItem({ title })).toBe(false);
+    }
+  });
+});
+
+describe("전략 투자 데이터센터 기사는 남긴다", () => {
+  it("국부펀드·국영 자본이 데이터센터에 돈을 넣는 기사", () => {
+    expect(
+      isOffTopicNewsItem({ title: "Saudi PIF takes stake in Asian data center operator" }),
+    ).toBe(false);
+  });
+});
