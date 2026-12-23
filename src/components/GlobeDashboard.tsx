@@ -1771,6 +1771,8 @@ export function GlobeDashboard({
     for (const h of newsStreamPayload?.flashHeroes ?? []) push(h);
     for (const n of newsStreamPayload?.verified ?? []) push(n);
     for (const n of newsStreamPayload?.stateMedia ?? []) push(n);
+    // 편집 데스크가 목록에서 접은 같은 사건 기사 — 교차확인 매체 수에는 넣는다
+    for (const n of newsStreamPayload?.folded ?? []) push(n);
     // 시장·거시 뉴스도 같은 풀에 — 속보 판정 교차확인·관련 사진에 쓴다
     for (const entry of marketMacroFeed.items) push(entry.item);
     return out;

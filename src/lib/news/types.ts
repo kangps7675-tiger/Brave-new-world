@@ -32,6 +32,8 @@ export type NewsStreamItem = {
   title: string;
   /** 한국어 번역 제목 — KO UI에서 우선 */
   titleKo?: string;
+  /** 편집 데스크가 같은 사건으로 접은 다른 매체 이름(`newsDesk.ts`의 `foldSameEvent`) */
+  alsoBy?: string[];
   link: string;
   source: string;
   publisher?: string;
@@ -108,4 +110,8 @@ export type NewsStreamPayload = {
    * 화면은 빈 목록이 아니라 뼈대(스켈레톤)를 세우고 곧 다시 묻는다.
    */
   pending?: boolean;
+  /** 편집 데스크가 같은 사건으로 접어 목록에서 뺀 기사 — 속보 판정의 교차확인 풀에만 쓴다 */
+  folded?: NewsStreamItem[];
+  /** 편집 데스크(`newsDesk.ts`)가 나가기 직전에 뺀·고친 수, 이유별 */
+  desk?: Partial<Record<"off-topic" | "duplicate" | "same-event" | "bad-source" | "translation-fixed" | "not-breaking" | "bad-pin", number>>;
 };

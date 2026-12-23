@@ -2,6 +2,7 @@ import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { NextResponse } from "next/server";
 import { CDN_CACHE, cdnOnlyCacheHeaders } from "@/lib/httpCacheHeaders";
 import { newsD1Diagnostics } from "@/lib/news/d1NewsSnapshots";
+import { runNewsDesk } from "@/lib/news/newsDesk";
 import {
   emptyNewsPayload,
   parseLangParam,
@@ -45,7 +46,8 @@ export async function GET(req: Request) {
 
     // 「모으는 중」 응답에만 D1 진단값을 싣는다 — 빈 화면이 사본 없음·오래됨·읽기 오류·쓰기 실패 중 무엇인지
     // 브라우저로도 볼 수 있게(응답 머리는 운영 점검 도구로 못 읽는 경우가 있다). 기사 내용은 들어가지 않는다.
-    const body = payload.pending ? { ...payload, diag: { d1, ...newsD1Diagnostics() } } : payload;
+    // 편집 데스크 — 메모리·D1 사본도 나가기 직전에 오늘 기준으로 다시 거른다(`newsDesk.ts`)
+    const body = payload.pending ? { ...payload, diag: { d1, ...newsD1Diagnostics() } } : runNewsDesk(payload);
     return NextResponse.json(body, { headers });
   } catch (error) {
     const message = publicErrorMessage(error, "뉴스 스트림 로드 실패");

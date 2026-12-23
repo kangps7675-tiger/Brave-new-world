@@ -147,6 +147,8 @@ const PRODUCT_VERB_RE =
   /\b(?:unveils?|unveiled|debuts?|debuted|introduces?|launch(?:es|ed)?|rolls? out|releases?|showcases?|exports?|to export)\b|출시|공개|론칭|선봬|내놔|수출/i;
 const PRODUCT_NOUN_RE =
   /\b(?:cars?|suv|sedan|pickup|trucks?|electric vehicle|phone|smartphone|tablet|laptop|smartwatch|sneakers?|shoes?|fragrance|perfume|cosmetic|eyewear|collection|lineup|line-?up|edition|console|headphones?|earbuds?|camera|humanoids?|robots?|wines?|whisk(?:e)?y|sake|liquor|spirits|beer)\b|신차|스마트폰|한정판|컬렉션|에디션|자동차|기념판|출시작/i;
+const HEAVY_EQUIPMENT_RE =
+  /\btunnel[-\s]?boring machines?\b|\btbms?\b|\b(?:excavators?|bulldozers?|tower cranes?)\b|터널\s?굴착기|굴착기|굴진기/i;
 const PRODUCT_EVENT_RE =
   /\b(?:bauma|auto ?show|motor show|autosalon|\bces\b|\bmwc\b|\bifa\b|expo|trade fair)\b|\b\d{1,3}(?:st|nd|rd|th)\s+anniversary\b|\banniversary edition\b|\blimited edition\b|모터쇼|박람회|바우마|오토살롱/i;
 
@@ -329,6 +331,8 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (PRODUCT_VERB_RE.test(text) && (PRODUCT_NOUN_RE.test(text) || PRODUCT_EVENT_RE.test(text))) {
     return "product";
   }
+  // 건설 장비 — 동작 낱말 없이도 제품 기사다(2026-12-23 7차 점검: 중국 터널 굴착기 기사가 안보 목록에 남았다)
+  if (HEAVY_EQUIPMENT_RE.test(text)) return "product";
   if (DOMESTIC_POLITICS_RES.some((re) => re.test(text))) return "domestic-politics";
   if (REVIEW_PLACE_RE.test(text) && REVIEW_SHAPE_RE.test(text)) return "review";
   if (LOCAL_TAX_RE.test(text) && LOCAL_TAX_PLACE_RE.test(text)) return "local-tax";

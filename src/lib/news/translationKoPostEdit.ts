@@ -33,6 +33,12 @@ const RULES: readonly Rule[] = [
     to: "보합세를 지킨다",
   },
   {
+    // Pak = 파키스탄(인도·파키스탄 매체 제목 줄임말). 「New Pak Strikes In Afghanistan」이 「박세리의 공습」으로 옮겨졌다(2026-12-23 7차 점검).
+    source: /\bPak\b/,
+    from: /박세리(?:의)?/g,
+    to: "파키스탄",
+  },
+  {
     // outlets = 보도 매체. 유통·소매 기사(retail·store)가 아니면 매장이 아니다.
     source: /\boutlets?\b/i,
     unless: /\b(retail(?:er)?s?|stores?|shops?|malls?|restaurants?|branches)\b/i,

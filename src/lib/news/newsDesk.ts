@@ -1,0 +1,286 @@
+/**
+ * 편집 데스크 — 뉴스 스트림이 화면으로 나가기 직전에 한 번 거치는 관문.
+ *
+ * 2026-12-23 하루 점검(1~6차)에서 찾은 오류는 대부분 빌드 단계의 거름망 하나가 빠뜨린 것이었다.
+ * 출처 칸에 「report」가 들어가 판정 근거가 두 곳으로 셌고, 경제면 투자 소식과 통계 기사가 속보 칸에 올랐고,
+ * 같은 기사가 두 번 실렸고, 이라크 공습이 테헤란에 찍혔다. 캐시 사본(최대 2시간)과 D1 사본에 든 기사는
+ * 빌드 거름망을 고쳐도 그대로 나갔다.
+ *
+ * 데스크는 새 빌드든 캐시 사본이든 나가기 직전에 같은 검사를 한다.
+ *  1. 주제 — 찌라시·교차확인 없는 단독 Tier3·국내 소식·스포츠·연예·시세(기존 거름망)
+ *  2. 중복 — 같은 줄 안의 같은 id는 처음 것만 싣는다.
+ *     매체만 다른 같은 사건(셰이크 하시나 귀국 시도 6건)은 목록에 한 줄로 접고 나머지 매체는 `alsoBy`에 남긴다
+ *  3. 출처 — 출처 칸의 일반 낱말(report·analysis…)을 지우고 판정의 근거 매체 수를 다시 센다
+ *  4. 번역 — 알려진 오역 교정(`fixKoreanTranslation`)을 캐시 번역에도 다시 적용한다
+ *  5. 속보 칸 — 통계·경제면·팟캐스트·묶음 기사·기획 해설은 대표·속보 칸에서 뺀다(목록에는 남긴다)
+ *  6. 좌표 — 제목이 가리키는 나라 밖에 찍힌 핀은 뗀다
+ *
+ * 뺀 수는 이유별로 `payload.desk`에 남겨 실서버에서 무엇을 걸렀는지 볼 수 있게 한다.
+ */
+
+import { dropDomesticNoiseFromPayload } from "@/lib/news/domesticNonSecurityNoise";
+import { dropRumorTabloidNoiseFromPayload } from "@/lib/news/rumorTabloidNoise";
+import { dropUnconfirmedTier3FromPayload } from "@/lib/news/breakingGrade";
+import { isEconomySectionItem, isPodcastItem, isRoundupItem, isStatisticsItem } from "@/lib/news/pipeline";
+import { isLongformNews } from "@/lib/news/featureAnalysisNoise";
+import { isGenericOutletWord } from "@/lib/news/rssParser";
+import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
+import { eventTokens, isSameEventTitles, SAME_EVENT_WINDOW_MS } from "@/lib/news/clusterKey";
+
+/**
+ * 목록 접기의 느슨한 기준 — 판정 묶음(작은 쪽 60%)보다 조금 넓게, 의미 낱말 3개 이상·절반 이상이 겹치면 같은 사건으로 본다.
+ * 「No valid visa…: Hasina's return attempt blocked at Bangladesh border」와 「…Sheikh Hasina's Return Attempt? Bangladesh PM's Aide…」는
+ * 9개 중 5개(56%)가 겹친다. 접기는 목록을 줄일 뿐 확인 매체 수를 바꾸지 않아 판정 기준보다 넓게 잡는다.
+ */
+function isSameStoryForList(a: Set<string>, b: Set<string>): boolean {
+  if (isSameEventTitles(a, b)) return true;
+  const smaller = Math.min(a.size, b.size);
+  if (smaller === 0) return false;
+  let shared = 0;
+  for (const t of a) if (b.has(t)) shared += 1;
+  return shared >= 3 && shared / smaller >= 0.5;
+}
+import { pointFitsTitleCountries } from "@/lib/news/titleCountryBounds";
+import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
+import type { FlashVerdictInfo } from "@/lib/news/flashVerdict";
+
+export type NewsDeskReason =
+  | "off-topic"
+  | "duplicate"
+  | "same-event"
+  | "bad-source"
+  | "translation-fixed"
+  | "not-breaking"
+  | "bad-pin";
+
+export type NewsDeskReport = Partial<Record<NewsDeskReason, number>>;
+
+type Tally = (reason: NewsDeskReason, n?: number) => void;
+
+function itemCount(p: NewsStreamPayload): number {
+  return (p.hero ? 1 : 0) + (p.flashHeroes?.length ?? 0) + p.verified.length + p.stateMedia.length;
+}
+
+/** 1. 주제 — 기존 거름망을 한곳에서 돌린다 */
+function deskTopic(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  const before = itemCount(payload);
+  const out = dropDomesticNoiseFromPayload(
+    dropUnconfirmedTier3FromPayload(dropRumorTabloidNoiseFromPayload(payload)),
+  );
+  tally("off-topic", Math.max(0, before - itemCount(out)));
+  return out;
+}
+
+function uniqueById<T extends { id: string }>(items: T[], seen: Set<string>, tally: Tally): T[] {
+  const out: T[] = [];
+  for (const item of items) {
+    if (seen.has(item.id)) {
+      tally("duplicate");
+      continue;
+    }
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
+/** 2. 중복 — 목록 안의 같은 id, 속보 줄 안의 같은 id와 대표 칸과 같은 글 */
+function deskDuplicates(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  // 대표 칸 글이 속보 줄 첫머리에 함께 실리는 판도 있어(양피지 타전 줄) 대표와 겹치는 건 건드리지 않는다
+  const flashSeen = new Set<string>();
+  const flashHeroes = payload.flashHeroes ? uniqueById(payload.flashHeroes, flashSeen, tally) : undefined;
+  const { kept: verified, folded } = foldSameEvent(uniqueById(payload.verified, new Set(), tally), tally);
+  const stateMedia = uniqueById(payload.stateMedia, new Set(), tally);
+  // 접힌 기사는 버리지 않는다 — 화면의 속보 판정(flashVerdictFor)이 같은 사건을 다룬 매체 수를 셀 때 쓴다
+  const allFolded = [...(payload.folded ?? []), ...folded];
+  return { ...payload, flashHeroes, verified, stateMedia, ...(allFolded.length ? { folded: allFolded } : {}) };
+}
+
+/**
+ * 같은 사건 접기 — 목록 안에서 제목 낱말이 겹치고(`isSameEventTitles`) 6시간 안이면 같은 사건이다.
+ * 속보 판정의 묶음은 대표 한 건하고만 비교하지만, 여기서는 묶음의 어느 기사와 겹쳐도 붙인다.
+ * 「No valid visa, no entry: Hasina's return attempt blocked」와 「Sheikh Hasina attempted to enter … Petrapole」은
+ * 직접은 덜 겹쳐도 중간 제목들로 이어진다. 먼저 나온(최신) 기사가 줄에 남는다.
+ */
+export function foldSameEvent<T extends NewsStreamItem>(
+  items: T[],
+  tally: Tally = () => {},
+): { kept: T[]; folded: T[] } {
+  type Member = { item: T; tokens: Set<string>; ts: number | null };
+  type Group = { members: Member[] };
+  const groups: Group[] = [];
+  const near = (a: Member, b: Member) =>
+    !(a.ts != null && b.ts != null && Math.abs(a.ts - b.ts) > SAME_EVENT_WINDOW_MS) &&
+    isSameStoryForList(a.tokens, b.tokens);
+  for (const item of items) {
+    const parsed = Date.parse(item.pubDate ?? "");
+    const member: Member = { item, tokens: eventTokens(item.title), ts: Number.isFinite(parsed) ? parsed : null };
+    const homes = groups.filter((g) => g.members.some((m) => near(m, member)));
+    if (homes.length === 0) {
+      groups.push({ members: [member] });
+      continue;
+    }
+    const [home, ...others] = homes;
+    home!.members.push(member);
+    // 이 글이 두 묶음을 잇는다면 한 묶음으로 합친다(먼저 생긴 묶음이 남는다)
+    for (const other of others) {
+      home!.members.push(...other.members);
+      groups.splice(groups.indexOf(other), 1);
+    }
+  }
+  tally("same-event", items.length - groups.length);
+  const kept: T[] = [];
+  const folded: T[] = [];
+  for (const { members } of groups) {
+    const ordered = [...members].sort((a, b) => items.indexOf(a.item) - items.indexOf(b.item));
+    const lead = ordered[0]!.item;
+    const leadName = lead.publisher || lead.source;
+    const alsoBy: string[] = [];
+    for (const { item } of ordered.slice(1)) {
+      folded.push(item);
+      const name = item.publisher || item.source;
+      if (name && name !== leadName && !alsoBy.includes(name)) alsoBy.push(name);
+    }
+    kept.push(alsoBy.length ? { ...lead, alsoBy } : lead);
+  }
+  // 목록 순서(최신순)를 지킨다
+  kept.sort((a, b) => items.findIndex((i) => i.id === a.id) - items.findIndex((i) => i.id === b.id));
+  return { kept, folded };
+}
+
+/** 3. 출처 — 일반 낱말이 출처 칸에 들어간 기사는 링크의 주소 이름으로 바꾼다 */
+function hostLabel(link: string): string | null {
+  try {
+    return new URL(link).hostname.replace(/^www\./, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+function fixSource<T extends NewsStreamItem>(item: T, tally: Tally): T {
+  const badSource = isGenericOutletWord(item.source);
+  const badPublisher = isGenericOutletWord(item.publisher);
+  let next = item;
+  if (badSource || badPublisher) {
+    tally("bad-source");
+    const host = hostLabel(item.link);
+    next = {
+      ...next,
+      ...(badSource ? { source: (!badPublisher && item.publisher) || host || item.source } : {}),
+      ...(badPublisher ? { publisher: undefined } : {}),
+    };
+  }
+  const verdict = (next as { verdict?: FlashVerdictInfo }).verdict;
+  if (verdict?.sources?.some((name) => isGenericOutletWord(name))) {
+    if (!badSource && !badPublisher) tally("bad-source");
+    const sources = verdict.sources.filter((name) => !isGenericOutletWord(name));
+    const removed = verdict.sources.length - sources.length;
+    const independentCount = Math.max(0, verdict.independentCount - removed);
+    let level = verdict.verdict;
+    if (level === "confirmed" && independentCount < 2) level = "likely";
+    if (level === "likely" && independentCount < 2 && !verdict.tier1Confirmed) level = "solo";
+    next = { ...next, verdict: { ...verdict, sources, independentCount, verdict: level } };
+  }
+  return next;
+}
+
+function deskSources(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  const fix = <T extends NewsStreamItem>(item: T) => fixSource(item, tally);
+  return {
+    ...payload,
+    hero: payload.hero ? fix(payload.hero) : null,
+    flashHeroes: payload.flashHeroes?.map(fix),
+    verified: payload.verified.map(fix),
+    stateMedia: payload.stateMedia.map(fix),
+  };
+}
+
+/** 4. 번역 — 캐시에 든 번역에도 오늘의 오역 교정을 다시 적용한다 */
+function fixTranslation<T extends NewsStreamItem>(item: T, tally: Tally): T {
+  const titleKo = item.titleKo ? fixKoreanTranslation(item.title, item.titleKo) : item.titleKo;
+  const bodyKo = item.bodyKo ? fixKoreanTranslation(item.summary ?? "", item.bodyKo) : item.bodyKo;
+  if (titleKo === item.titleKo && bodyKo === item.bodyKo) return item;
+  tally("translation-fixed");
+  return { ...item, titleKo, bodyKo };
+}
+
+function deskTranslation(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  const fix = <T extends NewsStreamItem>(item: T) => fixTranslation(item, tally);
+  return {
+    ...payload,
+    hero: payload.hero ? fix(payload.hero) : null,
+    flashHeroes: payload.flashHeroes?.map(fix),
+    verified: payload.verified.map(fix),
+    stateMedia: payload.stateMedia.map(fix),
+  };
+}
+
+/** 5. 속보 칸 — 내용으로 보아 속보가 아닌 글. 시간(신선도)은 빌드 때 이미 봤으니 여기서는 보지 않는다 */
+export function isNotBreakingContent(item: NewsStreamItem): boolean {
+  return (
+    isPodcastItem(item) ||
+    isStatisticsItem(item) ||
+    isEconomySectionItem(item) ||
+    isRoundupItem(item) ||
+    isLongformNews(item)
+  );
+}
+
+function deskBreakingSlots(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  const flash = payload.flashHeroes?.filter((h) => {
+    if (!isNotBreakingContent(h)) return true;
+    tally("not-breaking");
+    return false;
+  });
+  const heroBad = payload.hero ? isNotBreakingContent(payload.hero) : false;
+  if (heroBad) tally("not-breaking");
+  if (!heroBad && (flash?.length ?? 0) === (payload.flashHeroes?.length ?? 0)) return payload;
+  if (!heroBad) return { ...payload, flashHeroes: flash };
+  const [next, ...rest] = flash ?? [];
+  return { ...payload, hero: next ?? null, flashHeroes: next ? rest : flash };
+}
+
+/** 6. 좌표 — 제목이 가리키는 나라 밖의 핀 */
+function fixPin(item: HeroBreakingItem, tally: Tally): HeroBreakingItem {
+  if (typeof item.lat !== "number" || typeof item.lng !== "number") return item;
+  if (pointFitsTitleCountries(item.title, item.lat, item.lng)) return item;
+  tally("bad-pin");
+  const { lat: _lat, lng: _lng, ...rest } = item;
+  void _lat;
+  void _lng;
+  return rest as HeroBreakingItem;
+}
+
+function deskPins(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  const fix = (h: HeroBreakingItem) => fixPin(h, tally);
+  return {
+    ...payload,
+    hero: payload.hero ? fix(payload.hero) : null,
+    flashHeroes: payload.flashHeroes?.map(fix),
+  };
+}
+
+/**
+ * 데스크를 한 번 돌린다. 빈 페이로드·모으는 중 페이로드는 그대로 돌려준다.
+ * 두 번 돌려도 결과가 같다(접힌 기사는 `folded`에 쌓이고, 수는 새로 뺀 만큼만 는다).
+ */
+export function runNewsDesk(payload: NewsStreamPayload): NewsStreamPayload {
+  if (payload.pending || itemCount(payload) === 0) return payload;
+  // 빌드 때 한 번, 나가기 직전에 한 번 돈다 — 앞서 센 수에 이번에 더 뺀 수를 보탠다
+  const report: NewsDeskReport = { ...(payload.desk ?? {}) };
+  let changed = false;
+  const tally: Tally = (reason, n = 1) => {
+    if (n <= 0) return;
+    changed = true;
+    report[reason] = (report[reason] ?? 0) + n;
+  };
+  let out = deskTopic(payload, tally);
+  out = deskDuplicates(out, tally);
+  out = deskSources(out, tally);
+  out = deskTranslation(out, tally);
+  out = deskBreakingSlots(out, tally);
+  out = deskPins(out, tally);
+  // 거른 것이 없으면 같은 객체를 돌려준다 — 부르는 쪽이 「바뀌지 않음」을 객체 비교로 안다
+  if (!changed) return payload;
+  return { ...out, desk: report };
+}

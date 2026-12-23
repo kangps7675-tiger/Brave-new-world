@@ -11,20 +11,16 @@ import {
 } from "@/lib/koreanTranslate";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
-import { dropDomesticNoiseFromPayload } from "@/lib/news/domesticNonSecurityNoise";
-import { dropRumorTabloidNoiseFromPayload } from "@/lib/news/rumorTabloidNoise";
-import { dropUnconfirmedTier3FromPayload } from "@/lib/news/breakingGrade";
+import { runNewsDesk } from "@/lib/news/newsDesk";
 import { normalizeKoMilitaryTerms } from "@/lib/militaryTerms";
 import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
 
 /**
- * 페이로드 정리 한 번에 — 국내 소음·찌라시·루머·타블로이드와 교차확인 없는 단독 Tier3를 덜어 낸다.
+ * 페이로드 정리 한 번에 — 편집 데스크(`newsDesk.ts`)를 거친다.
  * 캐시 사본(최대 2시간)에 이미 들어간 기사도 여기서 걸러지므로 배포 직후에도 화면이 깨끗하다.
  */
 function sanitizeNewsPayload(payload: NewsStreamPayload): NewsStreamPayload {
-  return dropDomesticNoiseFromPayload(
-    dropUnconfirmedTier3FromPayload(dropRumorTabloidNoiseFromPayload(payload)),
-  );
+  return runNewsDesk(payload);
 }
 
 async function translateNewsItem(
