@@ -1,3 +1,4 @@
+import { newsD1Diagnostics } from "@/lib/news/d1NewsSnapshots";
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { authorizeCronRequest } from "@/lib/auth/cronAuth";
 import { NextResponse } from "next/server";
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
     tier1?: number;
     tier2?: number;
     tier3?: number;
+    write?: string;
     error?: string;
   };
   const jobs: Array<{ packages?: ViewPackageId[]; lang: LabelLanguage }> = [];
@@ -86,6 +88,8 @@ export async function POST(request: Request) {
           tier1: payload.stats.tier1,
           tier2: payload.stats.tier2,
           tier3: payload.stats.tier3,
+          // D1 쓰기 결과(다시 읽어 확인한 것까지) — 크론 기록에서 저장이 실제로 됐는지 본다(2026-12-23 12차 점검)
+          write: newsD1Diagnostics().writes?.[cacheKey]?.result,
         };
       } catch (error) {
         results[index] = {

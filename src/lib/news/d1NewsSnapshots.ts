@@ -104,6 +104,25 @@ function parsePayload(raw: string): NewsStreamPayload | null {
  * Cron/API가 쌓아 둔 뉴스 스냅샷을 D1에서 읽는다.
  * maxAgeMs가 지났어도 staleMaxAgeMs 안쪽이면 stale로 표시해 돌려준다.
  */
+/**
+ * 지금 D1에 든 판마다의 `fetched_at` — 기사 내용 없이 시각만. 저장 ok인데 다른 인스턴스가 옛 사본을 읽을 때
+ * (2026-12-23 12차 점검) 이 인스턴스가 붙은 데이터베이스에 실제로 무엇이 있는지 본다. `?diag=1`에서만 쓴다.
+ */
+export async function probeNewsSnapshots(): Promise<{ backend: string | null; keys?: Record<string, string>; error?: string }> {
+  try {
+    const db = await getDb();
+    const rows = await db
+      .select({ cacheKey: newsStreamSnapshots.cacheKey, fetchedAt: newsStreamSnapshots.fetchedAt })
+      .from(newsStreamSnapshots)
+      .limit(200);
+    const keys: Record<string, string> = {};
+    for (const row of rows) keys[row.cacheKey] = row.fetchedAt;
+    return { backend: dbBackend(), keys };
+  } catch (error) {
+    return { backend: dbBackend(), error: errorText(error) };
+  }
+}
+
 export async function readNewsStreamFromD1(
   cacheKey: string,
   maxAgeMs = NEWS_D1_TTL_MS,

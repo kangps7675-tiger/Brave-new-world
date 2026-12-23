@@ -14,6 +14,7 @@ vi.mock("@/db", () => ({
   getDb: async () => ({
     select: () => ({
       from: () => ({
+        limit: async () => state.rows.map((r) => ({ cacheKey: "default:ko", fetchedAt: r.fetchedAt })),
         where: () => ({
           limit: async () => {
             if (state.readError) throw state.readError;
@@ -40,6 +41,7 @@ vi.mock("@/db", () => ({
 }));
 
 import {
+  probeNewsSnapshots,
   d1RowsPerInsert,
   newsD1Diagnostics,
   noteNewsBuild,
@@ -132,6 +134,12 @@ describe("D1 묶음 값 100개 상한 (2026-12-23)", () => {
     expect(d.writes?.["default:ko"]?.result).toMatch(/^error@snapshot:D1_ERROR: too many SQL variables \| Failed query/);
     expect(d.writes?.["geo-trader:ko"]?.result).toBe("ok");
     expect(d.backend).toBe("binding");
+  });
+
+  it("점검용 조회는 판마다 시각과 붙은 경로만 낸다", async () => {
+    state.rows = [{ payloadJson: "{\"secret\":1}", fetchedAt: "2026-12-23T06:15:46.000Z" }];
+    const probe = await probeNewsSnapshots();
+    expect(probe).toEqual({ backend: "binding", keys: { "default:ko": "2026-12-23T06:15:46.000Z" } });
   });
 
   it("쓴 뒤 다시 읽은 사본이 다르면 결과에 남긴다 (2026-12-23 12차 점검)", async () => {
