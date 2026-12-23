@@ -41,7 +41,7 @@ export const US_CARRIER_STATUS_LABELS_EN: Record<UsCarrierStatus, string> = {
 };
 
 /**
- * Sep 6, 2026 공개 보도 스냅샷 (USNI Fleet Tracker Aug 31 · TWZ/관련 보도).
+ * Dec 21, 2026 공개 보도 스냅샷 (USNI News Fleet and Marine Tracker: Dec. 21, 2026 · The War Zone Carrier Tracker: Dec. 21, 2026).
  * 런타임은 `/api/us-carriers/warm`이 USNI Fleet Tracker로 D1 스냅샷을 덮어쓴다.
  * 좌표는 대략 위치(항구·해역 대표점) — GPS가 아님.
  */
@@ -61,12 +61,15 @@ export const US_CARRIERS_SEED: UsCarrier[] = [
     id: "cvn-69",
     name: "USS Dwight D. Eisenhower",
     hull: "CVN 69",
-    lat: 28.5,
-    lng: -79.5,
-    status: "deployed",
-    location: "Western Atlantic · off Florida (CQ/training)",
+    lat: 36.91,
+    lng: -76.31,
+    status: "home",
+    location: "Norfolk, VA (Home Port · preparing early 2027 deployment)",
     airwing: "CVW-3",
-    notes: "Underway for East Coast CQ/TRACOM after Aug 21 Norfolk departure (USNI Aug 31)",
+    notes: "In port at Naval Station Norfolk; working up for an early 2027 deployment (TWZ Dec 21)",
+    asOf: "2026-12-21",
+    evidenceUrl:
+      "https://www.twz.com/sea/carrier-tracker-december-21-2026-uss-george-h-w-bushs-middle-east-combat-deployment-extended",
   },
   {
     id: "cvn-70",
@@ -83,12 +86,14 @@ export const US_CARRIERS_SEED: UsCarrier[] = [
     id: "cvn-71",
     name: "USS Theodore Roosevelt",
     hull: "CVN 71",
-    lat: 32.71,
-    lng: -117.18,
-    status: "home",
-    location: "San Diego, CA (Home Port) — pre-deployment",
+    lat: 18.2,
+    lng: 62.6,
+    status: "deployed",
+    location: "Arabian Sea · CENTCOM (CSG-9)",
     airwing: "CVW-11",
-    notes: "Preparing September deployment; reported relief for GW / Middle East (open press)",
+    notes: "Operating in the Arabian Sea supporting operations in the Middle East (USNI Dec 21); arrived mid-November, relieved George Washington",
+    asOf: "2026-12-21",
+    evidenceUrl: "https://news.usni.org/2026/12/21/usni-news-fleet-and-marine-tracker-dec-21-2026",
   },
   {
     id: "cvn-72",
@@ -105,12 +110,14 @@ export const US_CARRIERS_SEED: UsCarrier[] = [
     id: "cvn-73",
     name: "USS George Washington",
     hull: "CVN 73",
-    lat: 17.2,
-    lng: 63.8,
-    status: "deployed",
-    location: "Arabian Sea · CENTCOM",
+    lat: 35.29,
+    lng: 139.67,
+    status: "home",
+    location: "Yokosuka, Japan (Fleet Activities Yokosuka)",
     airwing: "CVW-5",
-    notes: "Middle East deployment — reported relief for Abraham Lincoln (open press Aug–Sep 2026)",
+    notes: "In port at Fleet Activities Yokosuka after a 204-day deployment; last DesRon 15 escort USS Higgins returned Dec 18 (USNI Dec 21)",
+    asOf: "2026-12-21",
+    evidenceUrl: "https://news.usni.org/2026/12/21/usni-news-fleet-and-marine-tracker-dec-21-2026",
   },
   {
     id: "cvn-74",
@@ -152,9 +159,12 @@ export const US_CARRIERS_SEED: UsCarrier[] = [
     lat: 19.0,
     lng: 61.0,
     status: "deployed",
-    location: "Arabian Sea · CENTCOM",
+    location: "Arabian Sea · CENTCOM (CSG-10 · 3rd deployment extension, 265+ days)",
     airwing: "CVW-7",
-    notes: "Middle East deployed CSG (USNI/open press Aug–Sep 2026)",
+    notes: "Deployment extended a third time (Dec 17 letter); 265 days deployed as of Dec 21, operating in the Arabian Sea (TWZ Dec 21)",
+    asOf: "2026-12-21",
+    evidenceUrl:
+      "https://www.twz.com/sea/carrier-tracker-december-21-2026-uss-george-h-w-bushs-middle-east-combat-deployment-extended",
   },
   {
     id: "cvn-78",
