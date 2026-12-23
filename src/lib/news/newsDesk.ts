@@ -25,7 +25,8 @@ import { dropUnconfirmedTier3FromPayload } from "@/lib/news/breakingGrade";
 import { isEconomySectionItem, isPodcastItem, isRoundupItem, isStatisticsItem } from "@/lib/news/pipeline";
 import { isLongformNews } from "@/lib/news/featureAnalysisNoise";
 import { isGenericOutletWord, looksLikeOutletName } from "@/lib/news/rssParser";
-import { fixKoreanTranslation } from "@/lib/news/translationKoPostEdit";
+import { fixKoreanTranslation, isMeaningFlip } from "@/lib/news/translationKoPostEdit";
+import { isTitleEchoSummary } from "@/lib/news/titleEcho";
 import { eventTokens, isSameEventTitles, SAME_EVENT_WINDOW_MS } from "@/lib/news/clusterKey";
 
 /**
@@ -229,7 +230,17 @@ function deskSources(payload: NewsStreamPayload, tally: Tally): NewsStreamPayloa
 
 /** 4. 번역 — 캐시에 든 번역에도 오늘의 오역 교정을 다시 적용한다 */
 function fixTranslation<T extends NewsStreamItem>(item: T, tally: Tally): T {
-  const titleKo = item.titleKo ? fixKoreanTranslation(item.title, item.titleKo) : item.titleKo;
+  // 요약이 「제목 + 매체 이름」뿐이면 요약·번역 본문을 비운다(구글 뉴스 묶음 피드)
+  if (item.summary && isTitleEchoSummary(item.summary, item.title, [item.publisher, item.source])) {
+    tally("translation-fixed");
+    const rest = { ...item };
+    delete rest.summary;
+    delete rest.bodyKo;
+    return fixTranslation(rest, () => {});
+  }
+  let titleKo = item.titleKo ? fixKoreanTranslation(item.title, item.titleKo) : item.titleKo;
+  // 뜻이 뒤집힌 번역(부정·배제가 빠짐, 오르내림이 거꾸로)은 버리고 원문 제목을 둔다
+  if (titleKo && isMeaningFlip(item.title, titleKo)) titleKo = undefined;
   const bodyKo = item.bodyKo ? fixKoreanTranslation(item.summary ?? "", item.bodyKo) : item.bodyKo;
   if (titleKo === item.titleKo && bodyKo === item.bodyKo) return item;
   tally("translation-fixed");

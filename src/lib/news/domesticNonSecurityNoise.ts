@@ -296,6 +296,15 @@ const LOCAL_GRAFT_STATE_RE =
 const AWARD_RE =
   /정부\s?포상|유공\s?(?:포상|표창|자)|훈장\s?(?:수여|수훈|추서)|표창(?:장)?\s?(?:수여|받)|\b(?:award(?:s|ed)? ceremony|honou?rs list|receives? (?:an? )?(?:award|medal|honorary)|honou?red with (?:an? )?(?:award|medal|prize))\b/i;
 
+/**
+ * 은행 지점·인가 — 「Citi receives approval to open full-service banking branch in Saudi Arabia」(15차 점검: 안보 판에 남았다).
+ * 기업 갈래로 안보 판에서 빼고, 대형 금융사면 트레이더 판으로 넘긴다(필성 님 「ㅇㅇ그러자」: 트레이더 판 아래쪽에 둔다)
+ */
+const BANK_BRANCH_RE =
+  /\b(?:open|opens|opening|launch\w*|set up|sets up)\b[^.]{0,40}\b(?:bank(?:ing)? branch|branch(?:es)?|regional (?:headquarters|hq)|representative office)\b|\bbanking licen[cs]e\b|\breceives? approval to open\b/i;
+/** 지역 농산물 시세 — 「Potato Prices Steady in Pakistan Trade」(15차 점검) */
+const PRODUCE_PRICE_RE = /\b(?:potato|onion|tomato|vegetable|fruit|egg|chicken|ginger|garlic|chilli|chili)\w*\s+(?:prices?|rates?)\b/i;
+
 /** 식품 안전 단속·통계 — 약한 갈래이고 안보 피드에서만 뺀다(ET Retail 「Over 1 lakh analysed food samples found non-compliant…」) */
 const CONSUMER_RE =
   /\bfood (?:samples?|safety|adulteration|inspections?|recalls?)\b|\badulterat\w*|\bnon-compliant with (?:food|safety)\b|식품\s?(?:안전|위생|검사)/i;
@@ -431,6 +440,8 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (FUNDING_RE.test(text) && !isStrategicInvestmentNews(text) && !isMajorCompanyNews(text)) return "market";
   if (REPATRIATION_RE.test(text)) return "lifestyle";
   if (AWARD_RE.test(text)) return "lifestyle";
+  if (BANK_BRANCH_RE.test(text)) return "corporate";
+  if (PRODUCE_PRICE_RE.test(text)) return "consumer";
   if (CONSUMER_RE.test(text)) return "consumer";
   return null;
 }

@@ -124,7 +124,8 @@ export const MAJOR_COMPANIES: Record<Exclude<EconomyNewsGenre, "macro">, string[
     "mp materials", "zijin", "northern rare earth", "posco", "nippon steel",
   ],
   markets: [
-    "jpmorgan", "goldman sachs", "morgan stanley", "blackrock", "berkshire", "citigroup", "bank of america",
+    "jpmorgan", "goldman sachs", "morgan stanley", "blackrock", "berkshire", "citigroup", "citibank", "citi", "bank of america",
+    "standard chartered",
     "hsbc", "ubs", "nomura",
   ],
 };
@@ -153,7 +154,7 @@ export function isMajorCompanyNews(text: string): boolean {
  * 대형사 실적·투자 기사는 이 꼴이 아니라 남는다.
  */
 const ECONOMY_PROMO_RE =
-  /\bmoderniz\w*\b[^.]{0,80}\bwith (?:google cloud|gemini enterprise|aws|amazon web services|microsoft azure|oracle cloud)\b|\b(?:embassy|university|college|chamber of commerce)\b[^.]{0,100}\b(?:strategic partnership|partnership to advance|modernizes?)\b|\bpresents?\b[^.]{0,80}\bat (?:the )?[\w\s-]{0,30}\b(?:day|summit|expo|conference|forum|show|week)\b|\bgrowing alongside\b|\bbreaks? through the [\w\s-]{1,30}\bwall\b|\bdo you own\b|\bcheck returns\b|\bmultibagger\b|\bpenny stocks?\b/i;
+  /\bmoderniz\w*\b[^.]{0,80}\bwith (?:google cloud|gemini enterprise|aws|amazon web services|microsoft azure|oracle cloud)\b|\b(?:embassy|university|college|chamber of commerce)\b[^.]{0,100}\b(?:strategic partnership|partnership to advance|modernizes?)\b|\bpresents?\b[^.]{0,80}\bat (?:the )?[\w\s-]{0,30}\b(?:day|summit|expo|conference|forum|show|week)\b|\bgrowing alongside\b|\bbreaks? through the [\w\s-]{1,30}\bwall\b|\bdo you own\b|\bcheck returns\b|\bmultibagger\b|\bpenny stocks?\b|\bhere['’]s (?:where|why|what) i think\b|\ba strong (?:buy|sell)\b|\bshould you (?:buy|sell)\b|\bbetter (?:stock|buy) to\b/i;
 /** 「Petrobras — Energy company」 같은 회사 소개 페이지 */
 const COMPANY_PROFILE_RE =
   /^\s*[\p{L}\d&.'-]+(?:\s[\p{L}\d&.'-]+){0,3}\s+[—–-]\s+(?:an?\s)?(?:energy|oil|gas|mining|shipping|logistics|technology|tech|chip|semiconductor|automotive|auto|bank|financial)\s(?:company|firm|group|corporation)\s*$/iu;
@@ -195,8 +196,20 @@ export function economyGenreHint(genre: EconomyNewsGenre, lang: LabelLanguage): 
   return GENRE_HINTS[lang][genre];
 }
 
+/**
+ * 지역 농산물 시세 한 줄 — 「Potato Prices Steady in Pakistan Trade, 23 Dec 2026」(15차 점검). 선물 시장 품목(밀·옥수수·대두·설탕 선물)은 남긴다.
+ * 감염병 종식 선언처럼 시장 낱말 없는 보건 소식 — 「Kenya Declares Itself Ebola-Free」(블룸버그 마켓 피드).
+ */
+const LOCAL_PRODUCE_PRICE_RE =
+  /\b(?:potato|onion|tomato|vegetable|fruit|egg|chicken|mutton|ginger|garlic|chilli|chili)\w*\s+(?:prices?|rates?)\b(?![^.]{0,30}\bfutures\b)/i;
+const HEALTH_ONLY_RE =
+  /\b(?:ebola|cholera|measles|mpox|dengue|polio)[\w-]*\b[^.]{0,60}\b(?:free|outbreak|cases?|infections?|vaccin\w*)\b/i;
+const HEALTH_MARKET_RE = /\b(?:shares?|stocks?|markets?|vaccine maker|pharma\w*|drugmakers?|futures|commodit\w*|exports?|supply)\b/i;
+
 export function isEconomySoftNoise(text: string): boolean {
   if (ECONOMY_SOFT_NOISE_RE.test(text) || isEconomyPromoNoise(text)) return true;
+  if (LOCAL_PRODUCE_PRICE_RE.test(text)) return true;
+  if (HEALTH_ONLY_RE.test(text) && !HEALTH_MARKET_RE.test(text)) return true;
   return ECONOMY_CORPORATE_ROUTINE_RE.test(text) && !isMajorCompanyNews(text);
 }
 
