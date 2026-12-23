@@ -80,7 +80,7 @@ const GENRE_HINTS: Record<LabelLanguage, Record<EconomyNewsGenre, string>> = {
  * (속보 FLASH_SOFT_EXCLUDE_RE와 별도: 카테고리 피드용, 휴먼스토리까지는 넓히지 않음)
  */
 export const ECONOMY_SOFT_NOISE_RE =
-  /\b(?:sport(?:s)?|football|soccer|basketball|baseball|tennis|cricket|golf|rugby|hockey|athletics?|olympi(?:c|cs|ad)|fifa|uefa|premier\s?league|champions\s?league|super\s?bowl|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|formula\s?1|\bf1\b|grand\s?prix|world\s?cup|match\s?(?:day|report)|stadium|athlete|coach|tournament|playoffs?|box\s?office|celebrity|grammy|oscar|\bemmy|eurovision|fashion\s?week|reality\s?tv)\b|스포츠|축구|야구|농구|테니스|올림픽|월드컵|프리미어리그|연예|아이돌|예능|영화제|박스오피스/i;
+  /\b(?:sport(?:s)?|football|soccer|basketball|baseball|tennis|cricket|golf|rugby|hockey|athletics?|olympi(?:c|cs|ad)|fifa|uefa|premier\s?league|champions\s?league|super\s?bowl|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|formula\s?1|\bf1\b|grand\s?prix|world\s?cup|match\s?(?:day|report)|stadium|athlete|coach|tournament|playoffs?|box\s?office|celebrity|grammy|oscar|\bemmy|eurovision|fashion\s?week|reality\s?tv|(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|\begm\b|\bagm\b|carols?|choirs?|orchestras?|symphon(?:y|ies)|opera)\b|주주총회|스포츠|축구|야구|농구|테니스|올림픽|월드컵|프리미어리그|연예|아이돌|예능|영화제|박스오피스/i;
 
 /** 장르별 본문 관련성 — 피드 태그만으로 통과시키지 않음 */
 export const ECON_GENRE_CONTENT_RE: Record<EconomyNewsGenre, RegExp> = {
@@ -89,7 +89,7 @@ export const ECON_GENRE_CONTENT_RE: Record<EconomyNewsGenre, RegExp> = {
   energy:
     /\boil\b|crude|brent|wti\b|lng\b|natural\s?gas|nat\s?gas|\bgas\b|opec|petroleum|pipeline|refinery|exxon|chevron|shell|bp\b|totalenergies|equinor|conocophillips|aramco|adnoc|qatarenergy|gazprom|rosneft|petronas|henry\s?hub|\bttf\b|\bjkm\b|strategic\s?petroleum|\bspr\b|원유|유가|천연가스|석유|파이프라인|정유/i,
   shipping:
-    /maersk|\bcosco\b|hapag|evergreen|hmm\b|freight|container|shipping|tanker|vlcc|dry\s?bulk|baltic|bdi\b|logistics|warehouse|fedex|\bups\b|\bdhl\b|hormuz|suez|malacca|red\s?sea|panama\s?canal|bab[\s-]?el|bosporus|taiwan\s?strait|reroute|운임|해운|물류|컨테이너|유조선|호르무즈|수에즈|말라카|홍해/i,
+    /maersk|\bcosco\b|hapag|evergreen|hmm\b|freight|container|shipping|tanker|vlcc|dry\s?bulk|baltic\s?(?:dry|index|exchange|freight|sea|ports?)|bdi\b|logistics|warehouse|fedex|\bups\b|\bdhl\b|hormuz|suez|malacca|red\s?sea|panama\s?canal|bab[\s-]?el|bosporus|taiwan\s?strait|reroute|운임|해운|물류|컨테이너|유조선|호르무즈|수에즈|말라카|홍해/i,
   chips:
     /semiconductor|chip(?:s|maker|making)?|\bgpu\b|nvidia|tsmc|asml|samsung|hynix|intel|\bamd\b|broadcom|qualcomm|smic|foundry|\beuv\b|wafer|chips?\s?act|fab\b|foundries|반도체|엔비디아|대만적체|하이닉스|웨이퍼|파운드리/i,
   tech:

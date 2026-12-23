@@ -77,7 +77,8 @@ export function isDailyDigest(item: Pick<NewsStreamItem, "title">): boolean {
 /** 1. 주제 — 기존 거름망을 한곳에서 돌린다 */
 function deskTopic(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
   const before = itemCount(payload);
-  const keep = <T extends NewsStreamItem>(item: T) => !isDailyDigest(item);
+  // 팟캐스트 회차(주소 `/podcasts/`)는 기사가 아니다 — 목록에서도 뺀다(2026-12-23 11차 점검: The National 「Trending Middle East」)
+  const keep = <T extends NewsStreamItem>(item: T) => !isDailyDigest(item) && !isPodcastItem(item);
   const flash = payload.flashHeroes?.filter(keep);
   const heroOk = !payload.hero || keep(payload.hero);
   const filtered: NewsStreamPayload = {
