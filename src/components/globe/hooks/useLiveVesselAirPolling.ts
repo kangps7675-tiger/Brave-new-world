@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import type { AisVessel, MilitaryAircraft, UsCarrier } from "@/data/geoTypes";
+import type { ForeignCarrier } from "@/data/foreignCarriers";
 import { isClientApiStubMode } from "@/lib/apiStubMode";
 import { pickFairByCell, pickFairVesselsByCell } from "@/lib/aisGlobalSample";
 import { decideCivFleet } from "@/lib/civFleetKeep";
@@ -81,6 +82,8 @@ type UseLiveVesselAirPollingOptions = {
   setCivError: Dispatch<SetStateAction<string | null>>;
   setUsCarriers: Dispatch<SetStateAction<UsCarrier[]>>;
   setUsCarriersLoading: Dispatch<SetStateAction<boolean>>;
+  /** `/api/us-carriers`가 함께 내려 주는 외국 항모·키로프급(시드 + D1 오버라이드 병합) */
+  setForeignCarriers?: Dispatch<SetStateAction<ForeignCarrier[]>>;
   /** 응답의 실제 기준 시각·스테일 여부를 알린다 (레이어 패널 표시용) */
   onFeedStatus?: (key: "ais" | "mil" | "civ", meta: VesselAirFeedMeta) => void;
 };
@@ -116,6 +119,7 @@ export function useLiveVesselAirPolling({
   setCivError,
   setUsCarriers,
   setUsCarriersLoading,
+  setForeignCarriers,
   onFeedStatus,
 }: UseLiveVesselAirPollingOptions) {
   const retryTimersRef = useRef(new Map<LivePollKey, number>());
@@ -511,19 +515,29 @@ export function useLiveVesselAirPolling({
       }
       const payload = (await response.json()) as {
         carriers?: UsCarrier[];
+        foreignCarriers?: ForeignCarrier[];
         updatedAt?: string;
         error?: string;
       };
       if (!response.ok || payload.error) {
         throw new Error(payload.error || "항모 데이터 로드 실패");
       }
-      carriersCommitRef.current(() => setUsCarriers(payload.carriers || []));
+      carriersCommitRef.current(() => {
+        setUsCarriers(payload.carriers || []);
+        if (
+          setForeignCarriers &&
+          Array.isArray(payload.foreignCarriers) &&
+          payload.foreignCarriers.length > 0
+        ) {
+          setForeignCarriers(payload.foreignCarriers);
+        }
+      });
     } catch {
       // 마지막 성공 스냅샷 유지
     } finally {
       setUsCarriersLoading(false);
     }
-  }, [isCameraMovingRef, setUsCarriers, setUsCarriersLoading]);
+  }, [isCameraMovingRef, setForeignCarriers, setUsCarriers, setUsCarriersLoading]);
 
   runnersRef.current = {
     ais: refreshAis,

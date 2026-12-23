@@ -114,6 +114,7 @@ type IngestResult = {
   ukraineHatchWarm?: WarmResult;
   shipMovementsWarm?: WarmResult;
   usCarriersWarm?: WarmResult;
+  navalPositionsWarm?: WarmResult;
   deepstateOccupiedWarm?: WarmResult;
   liveuamapWarm?: WarmResult;
   newfeedsWarm?: WarmResult;
@@ -337,6 +338,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
   let ukraineHatchWarm: IngestResult["ukraineHatchWarm"];
   let shipMovementsWarm: IngestResult["shipMovementsWarm"];
   let usCarriersWarm: IngestResult["usCarriersWarm"];
+  let navalPositionsWarm: IngestResult["navalPositionsWarm"];
   let deepstateOccupiedWarm: IngestResult["deepstateOccupiedWarm"];
   let liveuamapWarm: IngestResult["liveuamapWarm"];
   let newfeedsWarm: IngestResult["newfeedsWarm"];
@@ -604,6 +606,13 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
         };
       }
     }
+    if (env.NAVAL_POSITIONS_WARM_URL?.trim()) {
+      navalPositionsWarm = await warmEndpoint(
+        env.NAVAL_POSITIONS_WARM_URL,
+        env,
+        "naval-positions",
+      );
+    }
     deepstateOccupiedWarm = await warmEndpoint(
       env.DEEPSTATE_SYNC_URL,
       env,
@@ -804,6 +813,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       ukraineHatchWarm,
       shipMovementsWarm,
       usCarriersWarm,
+      navalPositionsWarm,
       deepstateOccupiedWarm,
       liveuamapWarm,
       newfeedsWarm,
@@ -853,6 +863,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
         ukraineHatchWarm,
         shipMovementsWarm,
         usCarriersWarm,
+        navalPositionsWarm,
         deepstateOccupiedWarm,
         liveuamapWarm,
         newfeedsWarm,
@@ -878,7 +889,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
         gdeltCount,
         ok: false,
         error: message,
-        detail: { firmsErrors, gdeltErrors, telegramErrors, telegramCount, aisCount, adsbCount, aisErrors, adsbErrors, newsWarm, aisWarm, adsbWarm, tunnelsWarm, disputeHatchWarm, ukraineHatchWarm, shipMovementsWarm, usCarriersWarm, deepstateOccupiedWarm, liveuamapWarm, newfeedsWarm },
+        detail: { firmsErrors, gdeltErrors, telegramErrors, telegramCount, aisCount, adsbCount, aisErrors, adsbErrors, newsWarm, aisWarm, adsbWarm, tunnelsWarm, disputeHatchWarm, ukraineHatchWarm, shipMovementsWarm, usCarriersWarm, navalPositionsWarm, deepstateOccupiedWarm, liveuamapWarm, newfeedsWarm },
       });
     } catch {
       // ignore secondary logging failure
@@ -900,6 +911,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
       ukraineHatchWarm,
       shipMovementsWarm,
       usCarriersWarm,
+      navalPositionsWarm,
       deepstateOccupiedWarm,
       liveuamapWarm,
       newfeedsWarm,

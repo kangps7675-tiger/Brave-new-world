@@ -533,6 +533,7 @@ import type {
   UkraineSettlement,
   UsCarrier,
 } from "@/data/geoTypes";
+import { FOREIGN_CARRIERS_SEED, type ForeignCarrier } from "@/data/foreignCarriers";
 import {
   scoreEvents,
   type ScoredEvent,
@@ -1417,6 +1418,8 @@ export function GlobeDashboard({
   const [civError, setCivError] = useState<string | null>(null);
   const [usCarriers, setUsCarriers] = useState<UsCarrier[]>([]);
   const [usCarriersLoading, setUsCarriersLoading] = useState(false);
+  /** 외국 항모·키로프급 — `/api/us-carriers`의 D1 오버라이드 병합 목록. 초기값은 정적 시드 */
+  const [foreignCarriers, setForeignCarriers] = useState<ForeignCarrier[]>(() => FOREIGN_CARRIERS_SEED);
   const [hoveredCarrier, setHoveredCarrier] = useState<UsCarrier | null>(null);
   const [hoveredMilAircraft, setHoveredMilAircraft] = useState<MilitaryAircraft | null>(null);
   const [shipMovesMap, setShipMovesMap] = useState<PublicShipObservation[]>([]);
@@ -4846,6 +4849,7 @@ export function GlobeDashboard({
     showLogisticsRisk,
     chokeGlowColorById,
     usCarriers,
+    foreignCarriers,
     aisVessels,
     disguisedVessels,
     isEconomyViewer,
@@ -5295,6 +5299,7 @@ export function GlobeDashboard({
     setCivError,
     setUsCarriers,
     setUsCarriersLoading,
+    setForeignCarriers,
     onFeedStatus: handleVesselAirFeed,
   });
 
