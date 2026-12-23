@@ -125,6 +125,14 @@ export function MethodologySourcesPanel({
                 ? `${catalogStats.shipped} shipped · ${catalogStats.planned} planned · ${catalogStats.blocked} blocked · ${PRIMARY_LIVE_SOURCES.length} live feeds`
                 : `운영 ${catalogStats.shipped} · 계획 ${catalogStats.planned} · 차단 ${catalogStats.blocked} · 실시간 ${PRIMARY_LIVE_SOURCES.length}`}
             </p>
+            <a
+              href={isEn ? "/sources?lang=en" : "/sources"}
+              className="mt-1.5 inline-block text-caption text-sky-100/75 underline underline-offset-2 hover:text-sky-50"
+              data-nav-exit="sources"
+              data-nav-exit-from="sources-panel"
+            >
+              {isEn ? "Refresh intervals and limits by feed" : "원천별 갱신 주기와 한계 보기"}
+            </a>
           </div>
           <button
             type="button"
