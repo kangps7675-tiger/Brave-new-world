@@ -9,6 +9,8 @@ type MapAttributionBarProps = {
   layerPrefs: LayerPrefs | null;
   /** 지형 모드일 때만 위성 사진(Esri)·건물(Cesium) 출처를 추가로 노출 */
   basemapMode?: BasemapMode;
+  /** Global Fishing Watch 이벤트를 표시 중일 때만 필수 출처 표기(GFW 이용약관) */
+  gfwDarkFleet?: boolean;
   /** 클릭 시 전체 출처 목록·데이터 신뢰·출처 가이드로 가는 패널 열기 */
   onOpenSources: () => void;
   className?: string;
@@ -28,6 +30,7 @@ export function MapAttributionBar({
   lang,
   layerPrefs,
   basemapMode,
+  gfwDarkFleet = false,
   onOpenSources,
   className = "",
 }: MapAttributionBarProps) {
@@ -99,6 +102,22 @@ export function MapAttributionBar({
             className="shrink-0 whitespace-nowrap transition hover:text-cv-text"
           >
             Liveuamap · VIINA (ODbL)
+          </a>
+        </>
+      ) : null}
+
+      {gfwDarkFleet ? (
+        <>
+          <span aria-hidden className="text-cv-text3/50">
+            ·
+          </span>
+          <a
+            href="https://globalfishingwatch.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 whitespace-nowrap transition hover:text-cv-text"
+          >
+            Powered by Global Fishing Watch.
           </a>
         </>
       ) : null}

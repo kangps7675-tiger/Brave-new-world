@@ -1408,6 +1408,9 @@ export function GlobeDashboard({
   const [disguisedVessels, setDisguisedVessels] = useState<AisVessel[]>([]);
   const [disguisedLoading, setDisguisedLoading] = useState(false);
   const [disguisedError, setDisguisedError] = useState<string | null>(null);
+  /** Global Fishing Watch 다크 선단 이벤트 — 위장선 레이어에만 섞는다(토큰 없으면 빈 배열) */
+  const [gfwDarkFleetVessels, setGfwDarkFleetVessels] = useState<AisVessel[]>([]);
+  const [gfwDarkFleetAvailable, setGfwDarkFleetAvailable] = useState(false);
   const [aisLoading, setAisLoading] = useState(false);
   const [aisError, setAisError] = useState<string | null>(null);
   const [milAircraft, setMilAircraft] = useState<MilitaryAircraft[]>([]);
@@ -4839,6 +4842,14 @@ export function GlobeDashboard({
     assetTickerSnapshot,
   });
 
+  const disguisedOverlayVessels = useMemo(
+    () =>
+      gfwDarkFleetVessels.length > 0
+        ? [...disguisedVessels, ...gfwDarkFleetVessels]
+        : disguisedVessels,
+    [disguisedVessels, gfwDarkFleetVessels],
+  );
+
   const {
     airportPortHtmlMarkers,
     chokeGlowRings,
@@ -4856,7 +4867,9 @@ export function GlobeDashboard({
     usCarriers,
     foreignCarriers,
     aisVessels,
-    disguisedVessels,
+    // 위장선 레이어에는 AIS_Tracker 시드 뒤에 GFW 다크 선단 이벤트(토큰 있을 때만)를 섞는다.
+    // 기존 AIS 2,500척 상한 경로(aisVessels)는 그대로다.
+    disguisedVessels: disguisedOverlayVessels,
     isEconomyViewer,
     isLiveViewer,
     showUsCarriers,
@@ -5295,6 +5308,8 @@ export function GlobeDashboard({
     setDisguisedVessels,
     setDisguisedLoading,
     setDisguisedError,
+    setGfwDarkFleetVessels,
+    setGfwDarkFleetAvailable,
     setMilAircraft,
     setMilLoading,
     setMilError,
@@ -5770,6 +5785,8 @@ export function GlobeDashboard({
     disguisedLoading,
     disguisedVessels,
     disguisedError,
+    gfwDarkFleetCount: gfwDarkFleetVessels.length,
+    gfwDarkFleetAvailable,
     setShowDisguisedVessels,
     showMilitaryBases,
     showRokMilitaryBases,
@@ -8239,6 +8256,7 @@ export function GlobeDashboard({
             lang={labelLanguage}
             layerPrefs={layerPrefs}
             basemapMode={basemapMode}
+            gfwDarkFleet={showDisguisedVessels && gfwDarkFleetAvailable}
             onOpenSources={() => setShowSourcesPanel(true)}
           />
         ) : null}

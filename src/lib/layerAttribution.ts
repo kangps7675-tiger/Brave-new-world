@@ -25,7 +25,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showMilitaryActivity: ADSB,
   showAirTraffic: ADSB,
   showAis: { label: "MarineTraffic · AIS", url: "https://www.marinetraffic.com/" },
-  showDisguisedVessels: { label: "AIS_Tracker (OSINT)" },
+  showDisguisedVessels: [
+    { label: "AIS_Tracker (OSINT)" },
+    { label: "Powered by Global Fishing Watch.", url: "https://globalfishingwatch.org" },
+  ],
   showUcdpEvents: { label: "UCDP", url: "https://ucdp.uu.se/" },
   showGdeltWar: GDELT,
   showGdeltDiplomatic: GDELT,
