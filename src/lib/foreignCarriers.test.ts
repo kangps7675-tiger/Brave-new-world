@@ -618,7 +618,8 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
   });
 
   it("미국 항모는 기존 그대로 — 이름 라벨·작전중 배지·붉은 글로우·10만 톤급 52×24 고정", () => {
-    const us = US_CARRIERS_SEED.find((c) => c.id === "cvn-69")!;
+    // 2026-12-21 시드 갱신으로 아이젠하워(CVN-69)는 노퍽 home이 되어, 작전중 배지 검사는 배치 중인 루스벨트(CVN-71)로 한다.
+    const us = US_CARRIERS_SEED.find((c) => c.id === "cvn-71")!;
     const outer = withFakeDocument(() =>
       createUsCarrierBadge(
         us,
@@ -631,13 +632,13 @@ describe("지구본 마커 — 외국 항모는 라벨을 숨기고 호버로만
     expect(outer.dataset.carrierDeckClass).toBe("nimitz");
     const inner = findButtons(outer)[0];
     expect(inner.className).toContain("carrier-marker--deployed");
-    expect(inner.attrs["aria-label"]).toBe("USS Dwight D. Eisenhower (CVN 69)");
-    expect(inner.title).toContain("USS Dwight D. Eisenhower");
+    expect(inner.attrs["aria-label"]).toBe("USS Theodore Roosevelt (CVN 71)");
+    expect(inner.title).toContain("USS Theodore Roosevelt");
     expect(inner.title).toContain("니미츠급");
     expect(inner.title).toContain("만재배수량");
     // 아이콘 + 「작전중」 배지 + 이름 라벨
     expect(inner.children).toHaveLength(3);
-    expect(inner.children[2].textContent).toBe("USS Dwight D. Eisenhower");
+    expect(inner.children[2].textContent).toBe("USS Theodore Roosevelt");
     expect(inner.children[1].textContent).toBe("작전중");
     expect(inner.children[0].style.width).toBe("52px");
     expect(inner.children[0].style.height).toBe("24px");
