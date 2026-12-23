@@ -142,4 +142,13 @@ describe("isFeedItemRelevant economy genre gate", () => {
     expect(isEconomySoftNoise("Nvidia Stock Is Doing Something for Only the 7th Time in History, and It Signals a Big Move in 2027")).toBe(true);
     expect(isEconomySoftNoise("Hotel stocks slide as oil price jump hits travel demand")).toBe(false);
   });
+
+  it("19차 점검: 제약 신약·축구 구단 대출·버킨백 인터뷰·ESG 상·투자 낚시는 트레이더 판 잡기사다", () => {
+    expect(isEconomySoftNoise("A new class of drugs could reshape treatment for a common blood cancer. J&J is leading the race")).toBe(true);
+    expect(isEconomySoftNoise("J&J shares jump after $20 billion acquisition of cancer drugmaker")).toBe(false);
+    expect(isEconomySoftNoise("Apollo Nears Deal to Become Chelsea FC’s Main Lender")).toBe(true);
+    expect(isEconomySoftNoise("Antler’s CEO says AI founders mix costly and cheap models like a ‘Birkin bag' with 'Zara and H&M’")).toBe(true);
+    expect(isEconomySoftNoise("ICICI Life Insurance wins ESG Company of the Year award at India ESG Summit 2026")).toBe(true);
+    expect(isEconomySoftNoise("3 Dividend Stocks to Buy and Hold Forever")).toBe(true);
+  });
 });

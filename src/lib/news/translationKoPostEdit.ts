@@ -29,6 +29,29 @@ const MARKET_DROPS_RE =
 
 const RULES: readonly Rule[] = [
   {
+    // 러시아 중앙은행 지표 이름은 고유명이다 — 「Ставка RUONIA」→「루오니아 평가하기」, 「Ставки группы MIACR」→「MIACR 단체 요금」(19차 점검)
+    source: /\b(?:RUONIA|MIACR|RUSFAR|ROISfix)\b/,
+    from: /루오니아/g,
+    to: "RUONIA",
+  },
+  {
+    source: /\b(?:RUONIA|MIACR)\b/,
+    from: /(?:단체\s*)?(?:요금|평가하기|평가|입찰)(?=$|\s|[.,])/g,
+    to: "금리",
+  },
+  {
+    // 「Индекс и срочная версия RUONIA」→「색인 및 긴급 버전」 — 지수와 기간물이다
+    source: /срочн[а-яё]* верси[а-яё]* RUONIA/i,
+    from: /색인\s*및\s*긴급\s*버전/g,
+    to: "지수 및 기간물",
+  },
+  {
+    // in absentia = 궐석(피고인 없이) — 「부재중에」「결석으로」(19차 점검)
+    source: /\bin absentia\b/i,
+    from: /부재\s?중(?:에|으로)?|결석(?:으로)?|부재\s?상태(?:로|에서)?/g,
+    to: "궐석으로",
+  },
+  {
     // 법안의 bill은 비용·청구서가 아니다 — 「New US chip bill」「Chip Export Bill」→「칩 수출 비용」(18차 점검)
     source: LEGISLATION_BILL_RE,
     from: /(칩|반도체|수출|지출|예산|제재|관세|국방|방위|농업|암호화폐|스테이블코인|이민|세금|세제|에너지|특별|통제|AI|인공지능)\s*(?:비용|청구서|계산서|지폐)/g,
@@ -454,6 +477,9 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\b(?:a\s+)?year\s+on\s+from\b/gi, "one year after"],
   [/\bclears\s+(?=(?:about\s+)?(?:US)?\$\s?[\d.,]+)/gi, "approves "],
   [/\b(?:mutual|national[- ]currency)\s+settlements\b/gi, "mutual payments"],
+  // 19차 점검: 「analyst calls」(전망)가 「분석가 전화」로, 「ahead of」(앞두고)가 「…보다」로 옮겨졌다
+  [/\banalysts?['’]?\s+calls\b(?=\s*(?:[:\-–—|]|for\b|on\b|after\b|$))/gi, "analyst forecasts"],
+  [/\bahead of\b/gi, "in the run-up to"],
 ];
 
 export function prepareEnglishForKoreanMt(source: string): string {
@@ -480,6 +506,9 @@ export function prepareEnglishForKoreanMt(source: string): string {
 export function isKnownMistranslation(source: string, translated: string): boolean {
   if (!source || !translated) return false;
   if (isMeaningFlip(source, translated)) return true;
+  // 「ahead of」(앞두고)가 비교 「…보다」로 남은 캐시 번역은 다시 번역한다(용어집을 거친 새 번역을 쓴다)
+  if (/\bahead of\b/i.test(source) && !/\b(?:than|more|less|higher|lower|bigger|smaller)\b/i.test(source) && /[가-힣]보다\s/.test(translated)) return true;
+  if (/\banalysts?['’]?\s+calls?\b/i.test(source) && /전화|통화/.test(translated)) return true;
   const courtsVerb = !/\bwoo/i.test(source) && /\bwoo(?:s|ed|ing)\b/.test(prepareEnglishForKoreanMt(source));
   return courtsVerb && /법원|재판소|궁정/.test(translated);
 }

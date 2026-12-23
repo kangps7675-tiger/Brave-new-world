@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixKoreanTranslation, isMeaningFlip, prepareEnglishForKoreanMt } from "@/lib/news/translationKoPostEdit";
+import { fixKoreanTranslation, isKnownMistranslation, isMeaningFlip, prepareEnglishForKoreanMt } from "@/lib/news/translationKoPostEdit";
 
 /** 뜻이 뒤집히는 오역 정답지 — 2026-12-23 15차 점검 실서버 제목 */
 const FLIPPED: Array<[string, string]> = [
@@ -118,5 +118,17 @@ describe("17차 점검 — 뜻이 뒤집히거나 망가진 번역", () => {
     expect(fixKoreanTranslation('Eisenkot threatened "heavy price": what is known about Iran\'s chemical weapons', 'Eisenkot는 "비싼 가격"을 위협했습니다')).toContain("큰 대가");
     expect(fixKoreanTranslation("Russia, India progress in mutual settlements — Indian exporters federation", "러시아, 인도 상호 합의 진전")).toContain("상호 결제");
     expect(prepareEnglishForKoreanMt("Cost of living crisis deepens in Iran, year on from protests")).toContain("one year after protests");
+  });
+
+  it("19차 점검: 러시아 중앙은행 지표 이름·궐석·analyst calls·ahead of", () => {
+    expect(fixKoreanTranslation("Ставка RUONIA", "루오니아 평가하기")).toBe("RUONIA 금리");
+    expect(fixKoreanTranslation("Ставки группы MIACR", "MIACR 단체 요금")).toBe("MIACR 금리");
+    expect(fixKoreanTranslation("Индекс и срочная версия RUONIA", "색인 및 긴급 버전 RUONIA")).toBe("지수 및 기간물 RUONIA");
+    expect(fixKoreanTranslation("Russian court sentences journalist in absentia to 8 years", "러시아 법원, 언론인에게 부재중에 징역 8년 선고")).toContain("궐석으로");
+    expect(prepareEnglishForKoreanMt("Stock Futures Largely Steady Ahead of U.S. Inflation Data")).toBe("Stock Futures Largely Steady in the run-up to U.S. Inflation Data");
+    expect(prepareEnglishForKoreanMt("Analyst calls: Nvidia, Tesla, Apple")).toBe("analyst forecasts: Nvidia, Tesla, Apple");
+    expect(prepareEnglishForKoreanMt("Analyst calls Nvidia a buy")).toBe("Analyst calls Nvidia a buy");
+    expect(isKnownMistranslation("Stock Futures Largely Steady Ahead of U.S. Inflation Data", "주식 선물은 미국 인플레이션 데이터보다 대체로 안정적입니다.")).toBe(true);
+    expect(isKnownMistranslation("Gold is ahead of silver, more than doubling", "금은 은보다 두 배 이상")).toBe(false);
   });
 });

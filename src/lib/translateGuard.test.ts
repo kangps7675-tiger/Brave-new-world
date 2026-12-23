@@ -22,6 +22,7 @@ import {
   usesPaidTranslation,
   writeSharedTranslation,
   type TranslateBudgetStore,
+  isTranslationHeldForFlip,
 } from "@/lib/translateGuard";
 import {
   __clearTranslationCacheForTests,
@@ -251,6 +252,20 @@ describe("번역 비용 방어선", () => {
     vi.stubGlobal("fetch", fetchMock);
     expect(await translateText("Hello world", "ko")).toBe("안녕 세상");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("서버 번역: 뜻이 뒤집힌 번역은 내주지 않고 「번역 보류」로 기억한다(19차 점검)", async () => {
+    delete process.env.DEEPL_API_KEY;
+    delete process.env.GOOGLE_TRANSLATE_API_KEY;
+    const src = "Oil retreats from high as Trump rules out Iran strike";
+    const fetchMock = vi.fn(
+      async () =>
+        ({ ok: true, json: async () => [[["트럼프가 이란 공격을 명령하면서 유가가 최고치 경신", src, null, null, 10]]] }) as unknown as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await translateText(src, "ko")).toBe(src);
+    expect(isTranslationHeldForFlip(src)).toBe(true);
+    expect(isTranslationHeldForFlip("Oil rises")).toBe(false);
   });
 
   it("서버 번역: 같은 문장을 동시에 5곳에서 불러도 공급자와 예산 예약은 한 번만 한다", async () => {

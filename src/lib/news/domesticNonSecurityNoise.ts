@@ -251,6 +251,23 @@ const WORD_EXPLAINER_RE =
 const HISTORIC_APOLOGY_RE =
   /\b(?:apologi[sz]\w*|says sorry|said sorry|formal apology)\b[^.]{0,100}\b(?:1[89]\d\d)\b(?<!\b199\d\b)|\b(?:19[0-8]\d|18\d\d)\b[^.]{0,60}\b(?:apologi[sz]\w*|says sorry)\b/i;
 
+/** 동물 구조 — 「Tiny owl rescued from cold rain after New York car strike」(19차 점검) */
+const ANIMAL_RESCUE_RE =
+  /\b(?:owls?|owlets?|dogs?|puppies|puppy|cats?|kittens?|birds?|deer|bears?|whales?|dolphins?|seals?|turtles?|horses?|foxes|fox|koalas?|penguins?)\b[^.]{0,60}\b(?:rescued|rescue|adopted|reunited|nursed back|ready to fly|released back)\b|부엉이|올빼미|구조된\s?(?:강아지|고양이|새)/i;
+/** 화석·고생물·고고학 볼거리 — 「Fossil found on UK beach believed to belong to largest mammoth species」(19차 점검) */
+const FOSSIL_RE = /\b(?:fossils?|mammoths?|dinosaurs?|ice age|palaeontolog\w*|paleontolog\w*|jurassic)\b|화석|매머드|공룡|빙하기/i;
+/** 전선(케이블) 회사 이름 */
+const CABLE_MAKER_RE = /(LS|대한|가온|다산|일진|대원|KBI|넥상스)전선/g;
+/** 기업 수상 — 「ICICI Life Insurance wins ESG Company of the Year award at India ESG Summit」(19차 점검, summit이 외교 낱말에 걸렸다) */
+const CORPORATE_AWARD_RE = /\b(?:company|brand|insurer|bank|employer|ceo) of the year\b|\besg (?:award|awards)\b|올해의\s?(?:기업|브랜드)상/i;
+/** 회사 실적 기사 */
+const EARNINGS_RE =
+  /\b(?:quarterly|q[1-4]|first-half|full-year|annual) (?:results|earnings|profits?|revenue|sales)\b|\b(?:net|operating) (?:profit|income|loss)\b|영업이익|순이익|매출액|당기순|실적\s?(?:발표|공시|개선|부진|호조)|사상\s?최대\s?실적/i;
+/** 히브리어 교통사고·의심 차량 — 「תאונת דרכים」「נדרס」「רכב חשוד בכביש 1」 */
+const HEBREW_LOCAL_ROAD_RE =
+  /תאונ(?:ת|ות) דרכים|תאונה ב|נדרס(?:ה|ו)?|נפגע(?:ה)? מרכב|פעוט(?:ה)? נפגע|תינוק(?:ת)? נפגע|רכב חשוד|חפץ חשוד/;
+const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה|ירי/;
+
 /** 중앙은행·규제기관의 제도 안내문 — 약한 갈래(러시아 중앙은행 「Условия предоставления кредитов…」) */
 const NOTICE_TITLE_RE =
   /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|решения банка россии в отношении|обеспечение по операциям|инсайдерская информация|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
@@ -307,7 +324,7 @@ const LOCAL_GRAFT_STATE_RE =
  * 군 낱말이 있으면 약한 갈래라 앞에서 남는다
  */
 const AWARD_RE =
-  /정부\s?포상|유공\s?(?:포상|표창|자)|훈장\s?(?:수여|수훈|추서)|표창(?:장)?\s?(?:수여|받)|\b(?:award(?:s|ed)? ceremony|honou?rs list|receives? (?:an? )?(?:award|medal|honorary)|honou?red with (?:an? )?(?:award|medal|prize))\b/i;
+  /정부\s?포상|유공\s?(?:포상|표창|자)|훈장\s?(?:수여|수훈|추서)|표창(?:장)?\s?(?:수여|받)|\b(?:award(?:s|ed)? ceremony|honou?rs list|receives? (?:an? )?(?:award|medal|honorary)|honou?red with (?:an? )?(?:award|medal|prize))\b|\b(?:wins?|won|bags?|bagged|clinch\w*)\b[^.]{0,80}\b(?:award|awards)\b|\b(?:company|brand|insurer|bank|employer) of the year\b|\besg (?:award|summit|awards)\b|수상|올해의\s?(?:기업|브랜드)상/i;
 
 /**
  * 은행 지점·인가 — 「Citi receives approval to open full-service banking branch in Saudi Arabia」(15차 점검: 안보 판에 남았다).
@@ -456,6 +473,8 @@ function weakKind(text: string): DomesticNoiseKind | null {
   if (CORPORATE_SUBJECT_RE.test(text) && CORPORATE_ACTION_RE.test(text)) return "corporate";
   if (MARKET_ASSET_RE.test(text) && MARKET_MOVE_RE.test(text)) return "market";
   if (FISCAL_RE.test(text)) return "market";
+  // 회사 실적(영업이익·순이익) — 안보 판 글이 아니다. 섹터에 맞으면 판 넘기기가 트레이더 판으로 보낸다(19차 점검: 다산전선 실적)
+  if (EARNINGS_RE.test(text)) return "market";
   // 정부·국부펀드·국책기관이 넣는 돈은 전략 투자라 남긴다(필성 님: 「인도 투자 유치(국책투자)… 중요」)
   if (FUNDING_RE.test(text) && !isStrategicInvestmentNews(text) && !isMajorCompanyNews(text)) return "market";
   if (REPATRIATION_RE.test(text)) return "lifestyle";
@@ -476,7 +495,8 @@ export function classifyDomesticNonSecurityNoise(
   text: string | null | undefined,
   category?: string | null,
 ): DomesticNoiseKind | null {
-  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  // 「다산전선」「LS전선」 같은 전선(케이블) 회사 이름의 「전선」은 전쟁 전선이 아니다(19차 점검: 다산전선 실적이 안보 판에 남았다)
+  const t = (text ?? "").replace(/\s+/g, " ").replace(CABLE_MAKER_RE, "$1케이블").trim();
   if (!t) return null;
   // 분쟁 지점의 국가 주도 건설(금문도 다리·국경 도로·인공섬)은 지정학 신호다 — 아래 어느 갈래로도 빼지 않는다
   if (isStrategicConstruction(t)) return null;
@@ -486,6 +506,11 @@ export function classifyDomesticNonSecurityNoise(
   // 낱말 풀이·옛 사건 사과 — 요약에 「전쟁」「쿠데타」가 붙어도 지금 일어난 안보 사건이 아니다(18차 점검)
   if (WORD_EXPLAINER_RE.test(t)) return "lifestyle";
   if (HISTORIC_APOLOGY_RE.test(t)) return "history";
+  // 동물 구조·화석 발굴 — 「Tiny owl rescued … after New York car strike」의 strike, 「Jurassic Park」 같은 낱말이 군사 검사에 걸리기 전에 본다(19차 점검)
+  if (ANIMAL_RESCUE_RE.test(t) || FOSSIL_RE.test(t)) return "lifestyle";
+  if (CORPORATE_AWARD_RE.test(t)) return "lifestyle";
+  // 히브리어 교통사고·의심 차량 신고 — 테러·폭발 낱말이 없으면 지역 사건이다(19차 점검: 네게브 아기 교통사고, 1번 도로 의심 차량)
+  if (HEBREW_LOCAL_ROAD_RE.test(t) && !HEBREW_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t)) return "accident";
   // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
   if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
   // 전력망·민간 투자 정책 — 「Deploys」(배치·도입)가 붙어도 산업 기사다. 공격·정전 같은 낱말이 있을 때만 남긴다

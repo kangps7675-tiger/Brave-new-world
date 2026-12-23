@@ -2,7 +2,7 @@
  * RSS·GDELT 뉴스 번역 — UI 언어에 맞춤 (ko↔en).
  * Telegram OSINT 텍스트는 이 경로에 절대 넣지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
-import { translateGuardStats } from "@/lib/translateGuard";
+import { isTranslationHeldForFlip, translateGuardStats } from "@/lib/translateGuard";
 import {
   isMostlyEnglish,
   isMostlyKorean,
@@ -38,10 +38,13 @@ async function translateNewsItem(
     : item.summary
       ? await translateText(item.summary, "ko")
       : undefined;
+  // 번역 길목이 뜻이 뒤집혀 내주지 않은 제목 — 원문 제목에 「(번역 보류)」를 달게 표시한다
+  const held = !item.titleKo?.trim() && !isMostlyKorean(titleKo ?? "") && isTranslationHeldForFlip(item.title);
   return {
     ...item,
     titleKo,
     bodyKo,
+    ...(held ? { translationHeld: true } : {}),
     // 하위 호환: 기존 카드가 item.title만 읽는 경로용 (원문은 title에 유지)
   };
 }
