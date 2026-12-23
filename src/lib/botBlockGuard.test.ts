@@ -45,7 +45,7 @@ const ALLOWED_UAS = [
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 ConflictViewApp/1",
   "vercel-cron/1.0",
   "Cloudflare-Workers",
-  "VerdictGlobe/1.0 (contact@verdictglobe.com)",
+  "VerdictGlobe/1.0 (contact@crosscheckglobe.com)",
   "StraitDesk/1.0 (+https://conflict-view.vercel.app)",
   "curl/8.5.0",
   "",

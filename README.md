@@ -4,7 +4,7 @@
 
 - **상태:** 베타. 가입 없이 볼 수 있습니다. 무료 범위는 아직 정하지 않았습니다.
 - **이름:** 화면에 보이는 이름은 `VerdictGlobe`이고, `src/lib/brand.ts`의 `BRAND_NAME`만 거쳐 씁니다. 인프라 식별자는 옛 이름 그대로 둡니다: 패키지명 `strait-desk`, localStorage 키 `straitdesk-*`, 설정 파일 `straitdesk.config.ts`, User-Agent `StraitDesk/…`. 바꾸면 방문자 설정이 초기화됩니다.
-- **주소:** 대표 주소는 `https://www.verdictglobe.com`입니다(2026-12-21 `verdictglobe.com` 연결, 비-www는 www로 308 리다이렉트). `NEXT_PUBLIC_SITE_URL` 기본값도 이 주소이고, canonical·OG·공유·메일 링크가 전부 이 값을 따라옵니다(`src/lib/siteUrl.ts`). 옛 주소 `https://conflict-view.vercel.app`은 API 출처 허용 목록에 호환용으로 남깁니다.
+- **주소:** 대표 주소는 `https://www.crosscheckglobe.com`입니다(2026-12-21 `crosscheckglobe.com` 연결, 비-www는 www로 308 리다이렉트). `NEXT_PUBLIC_SITE_URL` 기본값도 이 주소이고, canonical·OG·공유·메일 링크가 전부 이 값을 따라옵니다(`src/lib/siteUrl.ts`). 옛 주소 `https://conflict-view.vercel.app`은 API 출처 허용 목록에 호환용으로 남깁니다.
 - **스택:** Next.js 14 · React 18 · TypeScript · MapLibre GL · Tailwind CSS · Cloudflare D1/R2 + 수집 워커(Cron) · Drizzle
 - **언어:** UI 기본 한국어, English 전환 가능
 - **작업 규칙:** [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) (문구 규칙, 새 레이어 추가 기준, 이름 규칙)
@@ -172,7 +172,7 @@ npm run cf:ingest:dev       # 수집 워커 로컬 실행
 
 ### 배포
 
-- **웹 앱:** Vercel(`https://www.verdictglobe.com`)이 본진입니다. 저장소 연결 후 환경 변수 설정 ([`docs/vercel-cdn-and-workers-fs.md`](docs/vercel-cdn-and-workers-fs.md)). Cloudflare Workers 앱(`npm run cf:app:deploy`, OpenNext)은 미러입니다.
+- **웹 앱:** Vercel(`https://www.crosscheckglobe.com`)이 본진입니다. 저장소 연결 후 환경 변수 설정 ([`docs/vercel-cdn-and-workers-fs.md`](docs/vercel-cdn-and-workers-fs.md)). Cloudflare Workers 앱(`npm run cf:app:deploy`, OpenNext)은 미러입니다.
 - **수집 워커:** `main`에 머지되면 `.github/workflows/deploy-ingest.yml`이 D1 원격 마이그레이션과 워커 배포를 합니다. 저장소 시크릿 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`가 있어야 합니다. 손으로는 `npm run cf:ingest:deploy`. [`docs/cloudflare-deploy.md`](docs/cloudflare-deploy.md)
 - **CI:** `.github/workflows/ci.yml`이 lint, 테스트, `verify:*` 가드, 타입 검사를 돌립니다.
 

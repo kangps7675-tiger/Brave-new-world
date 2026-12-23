@@ -43,7 +43,7 @@ import { PHYSICAL_RADIUS_KM, PHYSICAL_WINDOW_HOURS } from "./match";
 import type { LocalizedText, PhysicalFeeds, SensorFeed } from "./types";
 
 const FETCH_TIMEOUT_MS = 8_000;
-const USER_AGENT = "StraitDesk/1.0 (+https://www.verdictglobe.com; physical corroboration)";
+const USER_AGENT = "StraitDesk/1.0 (+https://www.crosscheckglobe.com; physical corroboration)";
 const HOUR_MS = 3_600_000;
 
 function unavailable<T>(note: LocalizedText): SensorFeed<T> {

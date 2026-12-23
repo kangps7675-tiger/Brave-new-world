@@ -18,8 +18,8 @@
  * 옛 주소(conflict-view.vercel.app)는 프리뷰·구주소 호환을 위해 남긴다.
  */
 const ALLOWED_API_ORIGINS = new Set<string>([
-  "https://verdictglobe.com",
-  "https://www.verdictglobe.com",
+  "https://crosscheckglobe.com",
+  "https://www.crosscheckglobe.com",
   "https://conflict-view.vercel.app",
 ]);
 

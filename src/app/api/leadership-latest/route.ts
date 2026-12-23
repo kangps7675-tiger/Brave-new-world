@@ -33,7 +33,7 @@ export const maxDuration = 60;
 const FETCH_TIMEOUT_MS = 20_000;
 const CACHE_TTL_MS = 6 * 3_600_000;
 const TRANSLATE_BUDGET_MS = 8_000;
-const USER_AGENT = "StraitDesk/1.0 (+https://www.verdictglobe.com; headline search, titles and links only)";
+const USER_AGENT = "StraitDesk/1.0 (+https://www.crosscheckglobe.com; headline search, titles and links only)";
 
 type Payload = {
   id: string;

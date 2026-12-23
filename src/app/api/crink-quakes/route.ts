@@ -22,7 +22,7 @@ const WINDOW_DAYS = 7;
 const MIN_MAG = 2.5;
 const MAX_DEPTH_KM = 5;
 const LIMIT = 120;
-const USER_AGENT = "StraitDesk/1.0 (+https://www.verdictglobe.com; CRINK shallow-quake watch)";
+const USER_AGENT = "StraitDesk/1.0 (+https://www.crosscheckglobe.com; CRINK shallow-quake watch)";
 
 type CacheEntry = { at: number; quakes: UsgsQuakeRow[] };
 let cache: CacheEntry | null = null;

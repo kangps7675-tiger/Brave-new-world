@@ -50,7 +50,7 @@ function request(ticker: string, name = "", ip = "203.0.113.50"): Request {
   if (ticker) params.set("ticker", ticker);
   if (name) params.set("name", name);
   const qs = params.toString();
-  return new Request(`https://verdictglobe.com/api/company-news${qs ? `?${qs}` : ""}`, {
+  return new Request(`https://crosscheckglobe.com/api/company-news${qs ? `?${qs}` : ""}`, {
     headers: { "x-forwarded-for": ip },
   });
 }

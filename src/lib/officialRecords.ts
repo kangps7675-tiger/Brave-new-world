@@ -724,7 +724,7 @@ export function parseDodRss(xml: string, category: string): OfficialRecordCandid
 
 /* ── 출처 불러오기 ────────────────────────────────────────────── */
 
-const UA = "VerdictGlobe/1.0 (+https://www.verdictglobe.com)";
+const UA = "VerdictGlobe/1.0 (+https://www.crosscheckglobe.com)";
 /** OFAC 사이트는 일반 봇 UA에 응답이 9초 넘게 걸린다 — 브라우저 UA로 읽는다 */
 const BROWSER_UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";

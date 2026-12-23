@@ -14,7 +14,7 @@ import { decodeHtmlEntities } from "@/lib/htmlEntities";
 export const UN_PRESS_RSS_URL = "https://press.un.org/en/rss.xml";
 export const IAEA_NEWS_RSS_URL = "https://www.iaea.org/feeds/news";
 export const IAEA_TOP_NEWS_RSS_URL = "https://www.iaea.org/feeds/topnews";
-export const UNSC_IAEA_USER_AGENT = "VerdictGlobe/1.0 (+https://www.verdictglobe.com)";
+export const UNSC_IAEA_USER_AGENT = "VerdictGlobe/1.0 (+https://www.crosscheckglobe.com)";
 export const UNSC_IAEA_TIMEOUT_MS = 9_000;
 export const UNSC_IAEA_MAX_UNSC = 6;
 export const UNSC_IAEA_MAX_IAEA = 8;

@@ -47,7 +47,7 @@ export function warnIfTestSender(mailFrom: MailFrom): void {
   warnedTestSender = true;
   console.warn(
     "[email] EMAIL_FROM이 Resend 시험용 주소(resend.dev)다. Resend 계정 주인 메일로만 배달되고 구독자에게는 가지 않는다. " +
-      "verdictglobe.com을 Resend에서 인증한 뒤 EMAIL_FROM을 바꾼다(docs/email-sender-domain.md).",
+      "crosscheckglobe.com을 Resend에서 인증한 뒤 EMAIL_FROM을 바꾼다(docs/email-sender-domain.md).",
   );
 }
 

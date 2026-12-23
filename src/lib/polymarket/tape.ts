@@ -23,7 +23,7 @@ export const TAPE_LIMIT = 20;
 export const TAPE_MAX_MARKETS = 8;
 const PER_MARKET_TRADES = 3;
 const REQUEST_TIMEOUT_MS = 2_500;
-const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 
 export type TapeMarket = Pick<PolymarketMarket, "id" | "conditionId" | "question" | "url">;
 

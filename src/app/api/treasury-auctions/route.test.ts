@@ -51,7 +51,7 @@ function stubFetch(handler: () => Response = () => json(BODY)) {
   return fn;
 }
 
-const REQUEST = new Request("https://verdictglobe.com/api/treasury-auctions", {
+const REQUEST = new Request("https://crosscheckglobe.com/api/treasury-auctions", {
   headers: { "x-forwarded-for": "198.51.100.22" },
 });
 
@@ -96,7 +96,7 @@ describe("GET /api/treasury-auctions", () => {
   it("입찰이 하나도 없으면 no-store와 ok:false를 준다", async () => {
     stubFetch(() => json({ data: [] }));
     const { GET } = await import("./route");
-    const res = await GET(new Request("https://verdictglobe.com/api/treasury-auctions"));
+    const res = await GET(new Request("https://crosscheckglobe.com/api/treasury-auctions"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("no-store");
     const body = await res.json();
@@ -108,7 +108,7 @@ describe("GET /api/treasury-auctions", () => {
   it("상류가 500이어도 예외 대신 빈 응답과 no-store를 준다", async () => {
     stubFetch(() => new Response("err", { status: 500 }));
     const { GET } = await import("./route");
-    const res = await GET(new Request("https://verdictglobe.com/api/treasury-auctions"));
+    const res = await GET(new Request("https://crosscheckglobe.com/api/treasury-auctions"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("no-store");
     const body = await res.json();

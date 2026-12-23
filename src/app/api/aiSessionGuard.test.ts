@@ -31,7 +31,7 @@ const GATED_ROUTES: Array<{ name: string; load: () => Promise<RouteModule>; meth
 ];
 
 function buildRequest(method: "POST" | "GET", url: string, headers: Record<string, string> = {}): Request {
-  return new Request(`https://verdictglobe.com${url}`, {
+  return new Request(`https://crosscheckglobe.com${url}`, {
     method,
     headers: {
       ...(method === "POST" ? { "content-type": "application/json" } : {}),

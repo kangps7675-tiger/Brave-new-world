@@ -13,14 +13,14 @@ describe("resolveMailFrom", () => {
   });
 
   it("이름이 붙은 주소는 그대로 쓴다", () => {
-    const r = resolveMailFrom("VerdictGlobe <brief@verdictglobe.com>");
-    expect(r.from).toBe("VerdictGlobe <brief@verdictglobe.com>");
-    expect(r.address).toBe("brief@verdictglobe.com");
+    const r = resolveMailFrom("VerdictGlobe <brief@crosscheckglobe.com>");
+    expect(r.from).toBe("VerdictGlobe <brief@crosscheckglobe.com>");
+    expect(r.address).toBe("brief@crosscheckglobe.com");
     expect(r.testSender).toBe(false);
   });
 
   it("주소만 있으면 VerdictGlobe 이름을 붙인다", () => {
-    expect(resolveMailFrom("brief@verdictglobe.com").from).toBe("VerdictGlobe <brief@verdictglobe.com>");
+    expect(resolveMailFrom("brief@crosscheckglobe.com").from).toBe("VerdictGlobe <brief@crosscheckglobe.com>");
   });
 
   it("Resend 시험용 주소를 알아본다", () => {
@@ -39,7 +39,7 @@ describe("resolveMailFrom", () => {
 
   it("새 도메인 주소에는 경고하지 않는다", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    warnIfTestSender(resolveMailFrom("VerdictGlobe <brief@verdictglobe.com>"));
+    warnIfTestSender(resolveMailFrom("VerdictGlobe <brief@crosscheckglobe.com>"));
     expect(warn).not.toHaveBeenCalled();
   });
 });

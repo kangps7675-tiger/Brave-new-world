@@ -124,7 +124,7 @@ function stubSecFetch(options: StubOptions = {}) {
 
 function request(ticker: string, ip = "203.0.113.10"): Request {
   const qs = ticker === "" ? "" : `?ticker=${encodeURIComponent(ticker)}`;
-  return new Request(`https://verdictglobe.com/api/sec-financials${qs}`, {
+  return new Request(`https://crosscheckglobe.com/api/sec-financials${qs}`, {
     headers: { "x-forwarded-for": ip },
   });
 }

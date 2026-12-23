@@ -26,7 +26,7 @@ import {
  * 나온 결과는 12시간, «아직»은 45초 캐시한다. 열린 탭이 1분마다 물어도 원문 서버는 그 간격으로만 맞는다.
  */
 
-const UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 const TIMEOUT_MS = 10_000;
 const FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv";
 

@@ -10,7 +10,7 @@ import {
 const SAVED = { ...process.env };
 
 function pageRequest(headers: Record<string, string> = {}): NextRequest {
-  return new NextRequest("https://verdictglobe.com/", {
+  return new NextRequest("https://crosscheckglobe.com/", {
     method: "GET",
     headers: { accept: "text/html,application/xhtml+xml", "x-forwarded-proto": "https", ...headers },
   });
@@ -52,7 +52,7 @@ describe("middleware — vg_session 발급과 cross-site 차단", () => {
   });
 
   it("API 요청에는 페이지 쿠키를 새로 발급하지 않는다", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/air-raid-brief", {
+    const req = new NextRequest("https://crosscheckglobe.com/api/air-raid-brief", {
       method: "POST",
       headers: { "content-type": "application/json", "x-forwarded-proto": "https" },
     });
@@ -61,7 +61,7 @@ describe("middleware — vg_session 발급과 cross-site 차단", () => {
   });
 
   it("다른 사이트에서 온 API 쓰기 요청은 403", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/translate-text", {
+    const req = new NextRequest("https://crosscheckglobe.com/api/translate-text", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -76,11 +76,11 @@ describe("middleware — vg_session 발급과 cross-site 차단", () => {
   });
 
   it("같은 출처의 API 쓰기 요청은 통과", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/translate-text", {
+    const req = new NextRequest("https://crosscheckglobe.com/api/translate-text", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        origin: "https://verdictglobe.com",
+        origin: "https://crosscheckglobe.com",
         "sec-fetch-site": "same-origin",
       },
     });
@@ -90,14 +90,14 @@ describe("middleware — vg_session 발급과 cross-site 차단", () => {
   });
 
   it("VIINA 공개 경로 선차단은 그대로 유지된다", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/viina", { method: "GET" });
+    const req = new NextRequest("https://crosscheckglobe.com/api/viina", { method: "GET" });
     const res = await middleware(req);
     expect(res.status).toBe(403);
     expect(res.headers.get("x-viina-policy")).toBe("rendering-only");
   });
 
   it("테스트 환경에서는 /api 읽기 가드를 끈다 — 쿠키 없는 GET 도 통과", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/news-stream", { method: "GET" });
+    const req = new NextRequest("https://crosscheckglobe.com/api/news-stream", { method: "GET" });
     const res = await middleware(req);
     expect(res.status).toBe(200);
     expect(res.headers.get("x-middleware-next")).toBe("1");
@@ -112,7 +112,7 @@ describe("middleware — LLM 크롤러·스크래퍼 차단", () => {
   });
 
   function request(path: string, headers: Record<string, string> = {}): NextRequest {
-    return new NextRequest(`https://verdictglobe.com${path}`, {
+    return new NextRequest(`https://crosscheckglobe.com${path}`, {
       method: "GET",
       headers: { accept: "text/html,application/xhtml+xml", ...headers },
     });
@@ -167,7 +167,7 @@ describe("middleware — LLM 크롤러·스크래퍼 차단", () => {
   });
 
   it("GPTBot 도 /robots.txt 는 200 으로 읽는다", async () => {
-    const req = new NextRequest("https://verdictglobe.com/robots.txt", {
+    const req = new NextRequest("https://crosscheckglobe.com/robots.txt", {
       method: "GET",
       headers: { "user-agent": "GPTBot/1.2", accept: "text/plain" },
     });
@@ -193,7 +193,7 @@ describe("middleware — 스캐너 프로브·과대 본문 차단", () => {
     "/api/..%2f..%2fetc/passwd",
     "/..%5c..%5cwindows%5cwin.ini",
   ])("스캐너 경로 %s → 403", async (path) => {
-    const req = new NextRequest(`https://verdictglobe.com${path}`, {
+    const req = new NextRequest(`https://crosscheckglobe.com${path}`, {
       method: "GET",
       headers: { "user-agent": "Mozilla/5.0" },
     });
@@ -204,7 +204,7 @@ describe("middleware — 스캐너 프로브·과대 본문 차단", () => {
 
   it("일반 경로는 스캐너 차단에 걸리지 않는다", async () => {
     const res = await middleware(
-      new NextRequest("https://verdictglobe.com/chokepoints/hormuz", {
+      new NextRequest("https://crosscheckglobe.com/chokepoints/hormuz", {
         method: "GET",
         headers: { accept: "text/html", "user-agent": "Mozilla/5.0" },
       }),
@@ -213,11 +213,11 @@ describe("middleware — 스캐너 프로브·과대 본문 차단", () => {
   });
 
   it("1 MiB 를 넘는 API 쓰기 본문은 413", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/translate-text", {
+    const req = new NextRequest("https://crosscheckglobe.com/api/translate-text", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        origin: "https://verdictglobe.com",
+        origin: "https://crosscheckglobe.com",
         "sec-fetch-site": "same-origin",
         "content-length": String(1024 * 1024 + 1),
       },
@@ -228,11 +228,11 @@ describe("middleware — 스캐너 프로브·과대 본문 차단", () => {
   });
 
   it("상한 이하 쓰기 본문은 통과", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/translate-text", {
+    const req = new NextRequest("https://crosscheckglobe.com/api/translate-text", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        origin: "https://verdictglobe.com",
+        origin: "https://crosscheckglobe.com",
         "sec-fetch-site": "same-origin",
         "content-length": "1200",
       },
@@ -243,11 +243,11 @@ describe("middleware — 스캐너 프로브·과대 본문 차단", () => {
   });
 
   it("사건 증거 이미지 업로드는 본문 상한 예외", async () => {
-    const req = new NextRequest("https://verdictglobe.com/api/cases/case-1/evidence-image", {
+    const req = new NextRequest("https://crosscheckglobe.com/api/cases/case-1/evidence-image", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        origin: "https://verdictglobe.com",
+        origin: "https://crosscheckglobe.com",
         "sec-fetch-site": "same-origin",
         authorization: "Bearer editor-secret",
         "content-length": String(4 * 1024 * 1024),
@@ -274,7 +274,7 @@ describe("middleware — /api 읽기 가드 (프로덕션)", () => {
   });
 
   function apiGet(path: string, headers: Record<string, string> = {}): NextRequest {
-    return new NextRequest(`https://verdictglobe.com${path}`, {
+    return new NextRequest(`https://crosscheckglobe.com${path}`, {
       method: "GET",
       headers: { accept: "application/json", ...headers },
     });
@@ -349,7 +349,7 @@ describe("middleware — /api 읽기 가드 (프로덕션)", () => {
     const res = await middleware(
       apiGet("/api/news-stream", {
         "user-agent": "Mozilla/5.0",
-        referer: "https://verdictglobe.com/globe",
+        referer: "https://crosscheckglobe.com/globe",
       }),
     );
     expect(res.status).toBe(200);
@@ -448,7 +448,7 @@ describe("middleware — 옛 주소 리다이렉트", () => {
     });
     const res = await middleware(req);
     expect(res.status).toBe(308);
-    expect(res.headers.get("location")).toBe("https://www.verdictglobe.com/korea?tab=1");
+    expect(res.headers.get("location")).toBe("https://www.crosscheckglobe.com/korea?tab=1");
   });
 
   it("옛 주소의 /api 요청은 넘기지 않는다", async () => {

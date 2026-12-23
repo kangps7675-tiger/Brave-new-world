@@ -26,7 +26,7 @@ export const M2_LONG_HISTORY_POINTS = 121;
 
 const FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations";
 const FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv";
-const FRED_UA = "conflict-view/0.2 (+https://www.verdictglobe.com)";
+const FRED_UA = "conflict-view/0.2 (+https://www.crosscheckglobe.com)";
 const FETCH_TIMEOUT_MS = 12_000;
 const MONTHLY_API_LIMIT = 132; // 10년(120개월) + YoY 기준 12개월 여유
 const WEEKLY_API_LIMIT = 60;

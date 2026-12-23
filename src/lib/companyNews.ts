@@ -44,7 +44,7 @@ export const COMPANY_NEWS_MAX_ITEMS = 5;
 /** Google 결과가 이보다 적으면 Bing으로 채운다 */
 export const COMPANY_NEWS_MIN_FILL = 3;
 export const COMPANY_NEWS_TIMEOUT_MS = 8_000;
-export const COMPANY_NEWS_USER_AGENT = "Mozilla/5.0 (compatible; VerdictGlobe/1.0; +https://verdictglobe.com)";
+export const COMPANY_NEWS_USER_AGENT = "Mozilla/5.0 (compatible; VerdictGlobe/1.0; +https://crosscheckglobe.com)";
 export const COMPANY_NEWS_GOOGLE_BASE_URL = "https://news.google.com/rss/search";
 export const COMPANY_NEWS_BING_BASE_URL = "https://www.bing.com/news/search";
 

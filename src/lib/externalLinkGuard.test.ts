@@ -98,7 +98,7 @@ describe("installWindowOpenGuard / openExternalUrl", () => {
   it("window.open 은 http(s) 만 통과시키고 javascript:·data: 는 열지 않는다", () => {
     const original = vi.fn(() => null);
     const win = {
-      location: { href: "https://verdictglobe.com/globe" },
+      location: { href: "https://crosscheckglobe.com/globe" },
       open: original,
     } as unknown as Window;
     const off = installWindowOpenGuard(win);

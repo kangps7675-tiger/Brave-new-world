@@ -1,16 +1,16 @@
-# 메일 보내는 주소를 verdictglobe.com으로 옮기기
+# 메일 보내는 주소를 crosscheckglobe.com으로 옮기기
 
 2026-12-23 기준 확인한 상태:
 
 - 아침 브리핑·심층 보고서·확인 메일은 전부 `onboarding@resend.dev`(표시 이름 `conflict-view`)에서 나간다. 이 값은 코드가 아니라 ingest 워커 시크릿 `EMAIL_FROM`에 들어 있다.
 - `onboarding@resend.dev`는 Resend 시험용 주소라 Resend 계정 주인 메일로만 배달된다. 랜딩 이메일 칸으로 들어온 다른 구독자에게는 확인 메일도 브리핑도 가지 않는다.
-- `verdictglobe.com`의 DNS는 가비아 네임서버(`ns.gabia.co.kr` 등)에 있다. Vercel DNS에는 레코드가 없다.
+- `crosscheckglobe.com`의 DNS는 가비아 네임서버(`ns.gabia.co.kr` 등)에 있다. Vercel DNS에는 레코드가 없다.
 - 도메인 메일 인증(SPF·DKIM)이 됐는지는 이 작업 환경에서 공개 DNS를 조회할 수 없어 확인하지 못했다. Resend 인증 완료 메일도 받은 적이 없어서, 아직 안 된 것으로 보고 아래 순서를 적는다.
 
 ## 순서
 
-1. **Resend에 도메인 추가.** Resend 대시보드 → Domains → Add Domain에 `verdictglobe.com`을 넣는다. 지역은 한 번 정하면 못 바꾸니 한국과 가까운 Tokyo(`ap-northeast-1`)를 고른다.
-2. **가비아 DNS에 레코드 3개 추가.** My가비아 → 도메인 → `verdictglobe.com` DNS 관리 → 레코드 수정. 값은 Resend 도메인 화면에 뜬 것을 그대로 복사한다. 호스트 칸에는 도메인을 빼고 적는다(`send`, `send.verdictglobe.com` 아님).
+1. **Resend에 도메인 추가.** Resend 대시보드 → Domains → Add Domain에 `crosscheckglobe.com`을 넣는다. 지역은 한 번 정하면 못 바꾸니 한국과 가까운 Tokyo(`ap-northeast-1`)를 고른다.
+2. **가비아 DNS에 레코드 3개 추가.** My가비아 → 도메인 → `crosscheckglobe.com` DNS 관리 → 레코드 수정. 값은 Resend 도메인 화면에 뜬 것을 그대로 복사한다. 호스트 칸에는 도메인을 빼고 적는다(`send`, `send.crosscheckglobe.com` 아님).
 
    | 타입 | 호스트 | 값 | 우선순위 |
    |---|---|---|---|
@@ -27,11 +27,11 @@
    ```bash
    npx wrangler secret put EMAIL_FROM -c wrangler.ingest.toml
    # 입력값
-   VerdictGlobe <brief@verdictglobe.com>
+   VerdictGlobe <brief@crosscheckglobe.com>
    ```
 
    `brief@` 부분은 아무 이름이어도 된다. 받는 메일함이 따로 없어도 보낼 수 있다. 시크릿을 넣으면 워커가 바로 새 값으로 돈다(재배포 필요 없음).
-5. **확인.** 다른 메일 주소로 랜딩 이메일 칸에 구독해 확인 메일이 오는지 본다. 받은 메일의 보낸 사람이 `VerdictGlobe <brief@verdictglobe.com>`이면 끝이다. Resend 대시보드 Emails 목록에서 `delivered`도 같이 본다.
+5. **확인.** 다른 메일 주소로 랜딩 이메일 칸에 구독해 확인 메일이 오는지 본다. 받은 메일의 보낸 사람이 `VerdictGlobe <brief@crosscheckglobe.com>`이면 끝이다. Resend 대시보드 Emails 목록에서 `delivered`도 같이 본다.
 
 ## 코드가 하는 일
 
