@@ -207,6 +207,10 @@ const ENVIRONMENT_WAR_RE =
 const SHOPPING_RE =
   /\b(?:shoppers?|christmas (?:gifts?|shopping|presents?)|holiday (?:shopping|sales|deals)|festive (?:scams?|shopping|sales)|black friday|gift (?:cards?|guide))\b|연말\s?쇼핑|선물\s?사기/i;
 
+/** 슈퍼문·유성우·오로라 같은 천문 볼거리. 낱말이 좁아 강한 갈래로 둔다 */
+const SKYWATCH_RE =
+  /\b(?:supermoon|full moon|(?:cold|blood|harvest|wolf|strawberry) moon|meteor shower|stargazers?|lunar eclipse|solar eclipse|northern lights|aurora borealis)\b|슈퍼문|보름달|유성우|월식|일식|오로라/i;
+
 /** 생활·연예의 나머지 꼴 — 약한 갈래 */
 const LIFESTYLE_RES: RegExp[] = [
   /\b(?:actor|actress|filmmaker|film director|singer|rapper|oscar[- ]winning|grammy[- ]winning|hollywood (?:star|legend|icon))\b[^.]{0,80}\b(?:dies|died|dead at|passed away|death)\b|(?:배우|가수|영화감독|오스카)[^.]{0,40}(?:세상을\s?떠났|별세|숨져|사망)/i,
@@ -249,6 +253,15 @@ const MARKET_MOVE_RE =
  */
 const FISCAL_RE =
   /\b(?:record|annual|national|draft|state|government)\b.{0,40}\bbudget\b|\bbudget for (?:fiscal|fy) ?\d{2,4}\b|\bgovernment debt\b|\b(?:new )?bond issuance\b|\btax revenue\b|예산안|국채\s?발행|세수/i;
+
+/**
+ * 산업·투자 정책 — 전력망 건설·민간 투자 유치. 안보 피드에서만 뺀다
+ * (2026-12-23 10차 점검: 「CN NEA Deploys New-Type Power Grid Construction」「China unveils plan to boost private participation in major national projects」).
+ */
+const ECON_POLICY_WAR_RE =
+  /\b(?:strikes?|struck|attacks?|missiles?|drones?|shelling|sabotage|blackouts?|outages?|military|army|war|cyber)\b|공습|공격|미사일|드론|정전|군/i;
+const ECON_POLICY_RE =
+  /\b(?:power grid|grid (?:firms|companies|construction|investment)|private (?:participation|investment|capital) in|infrastructure investment)\b|전력망\s?(?:건설|투자)|민간\s?투자/i;
 
 /** 식품 안전 단속·통계 — 약한 갈래이고 안보 피드에서만 뺀다(ET Retail 「Over 1 lakh analysed food samples found non-compliant…」) */
 const CONSUMER_RE =
@@ -343,6 +356,9 @@ function strongKind(text: string): DomesticNoiseKind | null {
   if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
   if (ENVIRONMENT_RE.test(text) && !ENVIRONMENT_WAR_RE.test(text)) return "environment";
   if (SHOPPING_RE.test(text)) return "lifestyle";
+  // 천문 볼거리 — 「Cold Moon to light up UAE's skies」(2026-12-23 10차 점검: 한국어 판 목록 맨 위)
+  if (SKYWATCH_RE.test(text)) return "lifestyle";
+
   // 기록·안내문은 제목 꼴이 분명해 「war」 같은 약한 군사 낱말이 있어도 뺀다
   if (HISTORY_RE.test(text)) return "history";
   if (NOTICE_TITLE_RE.test(text)) return "notice";
@@ -385,6 +401,8 @@ export function classifyDomesticNonSecurityNoise(
   if (!t) return null;
   // 공공기관 서울 밖 이전 — 「시위」가 붙어도 국내 정책이다. 군사 낱말이 있을 때만 남긴다
   if (RELOCATION_RE.test(t) && !RELOCATION_WAR_RE.test(t)) return "relocation";
+  // 전력망·민간 투자 정책 — 「Deploys」(배치·도입)가 붙어도 산업 기사다. 공격·정전 같은 낱말이 있을 때만 남긴다
+  if (ECON_POLICY_RE.test(t) && !ECON_POLICY_WAR_RE.test(t)) return "market";
   if (hasHardSecuritySignal(t)) return null;
 
   const fromCategory = kindFromCategory(category);
