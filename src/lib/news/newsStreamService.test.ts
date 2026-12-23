@@ -102,8 +102,8 @@ function deferred() {
 }
 
 async function flush() {
-  await Promise.resolve();
-  await Promise.resolve();
+  // 빌드 안에서 다른 판의 넘김 목록을 D1에서 한 번 더 읽는다(`boardHandoff.ts`) — 몇 틱 더 기다린다
+  for (let i = 0; i < 10; i++) await Promise.resolve();
 }
 
 beforeEach(() => {

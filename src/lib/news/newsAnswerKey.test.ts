@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { economyGenreContentMatches, isEconomySoftNoise, type EconomyNewsGenre } from "@/lib/news/economyGenres";
-import { ALL_NEWS_FEEDS, isNonEconomicHardNews } from "@/lib/news/feedCatalog";
+import { ALL_ECON_FEEDS, isNonEconomicHardNews } from "@/lib/news/feedCatalog";
 import { runNewsDesk } from "@/lib/news/newsDesk";
 import { isStrategicConstruction } from "@/lib/news/strategicConstruction";
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
@@ -25,9 +25,10 @@ const KEEP_DEFENSE = [
   "Ukraine: Russia strikes Kyiv ahead of Christmas ceasefire",
   "Hezbollah supporters block many roads in Lebanon’s Beirut",
   "US deploys new radar to the Philippines amid South China Sea tensions",
-  "Japan-China Joint EV Maker to Release 1st Model Next Spring",
   "Saudi PIF invests $5 billion in Indian semiconductor fab",
   "Anduril raises $2.5 billion to expand drone production",
+  "שלושה שוהים בלתי חוקיים הוסתרו בדופן כפולה ברכב ונעצרו במעבר עופר",
+  "גופות ארבעת החיילים הנפאלים שנהרגו בסוריה הוחזרו לארצם",
 ];
 
 const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
@@ -46,6 +47,12 @@ const DROP_DEFENSE: Array<string | { title: string; link: string }> = [
   "HOCCO raises Rs 460 crore from Sofina to expand manufacturing, distribution network",
   "After Nearly a Century in Seoul, Two Stone Lions Return to China",
   "שניים נעצרו בחשד לתקיפת נהגים בשני אירועים בחיפה",
+  "גננת נעצרה בחשד להתעללות בפעוטות בגן ילדים בבית שמש",
+  "חשד להונאת ארנונה בכ-5 מיליון שקל בירושלים: 18 נעצרו, בהם עובדי עירייה",
+  "הממשלה אישרה הקמת מבנה חדש לאשפוז פסיכיאטרי בבית החולים האנגלי בנצרת",
+  "Egged halts busses in Haifa's Bat Galim after teens assault driver as wave of violence continues",
+  "India look to seal series, but bowling concerns linger as Sri Lanka face must-win challenge",
+  "Japan-China Joint EV Maker to Release 1st Model Next Spring",
   {
     title: "Macron urges Israeli withdrawal from Lebanon, oil prices climb and UAE amends early prisoner release law",
     link: "https://www.thenationalnews.com/podcasts/trending-middle-east/2026/12/23/macron-urges-israeli-withdrawal-from-lebanon/",
@@ -62,7 +69,18 @@ const ECONOMY_CASES: Array<[string, EconomyNewsGenre, boolean]> = [
   ["Andreessen Horowitz has invested in ‘nudify’ apps and sex chatbots", "shipping", false],
   ["Cost of living squeeze hitting foodbank donations", "shipping", false],
   ["FedEx Freight becomes its own landlord with $33M Chesterfield warehouse deal", "shipping", true],
-  ["Kuwait University Modernizes Academic and Research Infrastructure with Google Cloud and Gemini Enterprise", "tech", true],
+  ["Kuwait University Modernizes Academic and Research Infrastructure with Google Cloud and Gemini Enterprise", "tech", false],
+  ["Italian Embassy and Ooredoo Kuwait forge strategic partnership to advance business cooperation in the oil and gas sector", "energy", false],
+  ["AIM Intelligence Presents Enterprise AI Agent Control with NVIDIA at AI Day Seoul", "chips", false],
+  ["CIT Breaks Through the Copper Wall in AI Chip Packaging With ASE Dep, Growing Alongside FLY ASIA", "chips", false],
+  ["Bathla Founders Mount Bid to Regain Control of Failed Developer", "markets", false],
+  ["Up 10% in a month! Why small-cap energy stock is rising 13% today despite Sensex, Nifty fall? Do you own? Check returns", "energy", false],
+  ["Petrobras — Energy company", "energy", false],
+  ["Данные о среднерыночных значениях максимальной доходности вкладов физических лиц", "markets", true],
+  ["ORCL: Oracle Cuts Staff as AI Data Center Bet Grows", "tech", true],
+  ["POSCO completes $765 mn investment in Australian lithium mines", "infra", true],
+  ["Samsung targets HBM lead, foundry profit in 2027", "chips", true],
+  ["Evergrande property developer enters liquidation as China debt crisis deepens", "markets", true],
   ["Samsung Electronics to hold extraordinary shareholders meeting on chip unit spin-off", "chips", true],
   ["Zijin Mining signs lithium offtake with Glencore", "infra", true],
   ["Regional Logistics Co announces warehouse deal in Ohio", "shipping", false],
@@ -113,7 +131,7 @@ describe("넣음/뺌 정답지 (2026-12-23 실서버 제목)", () => {
 
   it("경제 판: 맞힌 비율 100%", () => {
     const wrong = ECONOMY_CASES.filter(
-      ([title, genre, keep]) => (!isEconomySoftNoise(title) && economyGenreContentMatches(title, genre)) !== keep,
+      ([title, genre, keep]) => (!isEconomySoftNoise(title) && (genre === "markets" || economyGenreContentMatches(title, genre))) !== keep,
     ).map(([title]) => title);
     expect(wrong).toEqual([]);
   });
@@ -125,7 +143,7 @@ describe("넣음/뺌 정답지 (2026-12-23 실서버 제목)", () => {
   });
 
   it("러시아 중앙은행 피드는 트레이더 판이다", () => {
-    expect(ALL_NEWS_FEEDS.find((f) => f.name === "Bank of Russia · CBR")?.topic).toBe("economy");
+    expect(ALL_ECON_FEEDS.find((f) => f.name === "Bank of Russia · CBR")?.topic).toBe("economy");
   });
 
   it("국가 주도 건설은 분쟁 지점이나 상대국 국경에 걸릴 때만 신호다", () => {

@@ -15,7 +15,7 @@ import {
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 import { isEconomyNewsMode, usesDefaultNewsBuild } from "@/lib/news/feedCatalog";
-import { mergeEconomyHandoff } from "@/lib/news/boardHandoff";
+import { mergeDefenseHandoff, mergeEconomyHandoff } from "@/lib/news/boardHandoff";
 import type { ViewPackageId } from "@/lib/viewPackages";
 import { keepAliveAfterResponse } from "@/lib/server/afterResponse";
 import { recordNewsVerdicts } from "@/lib/verdictAccuracyStore";
@@ -234,13 +234,13 @@ export function buildAndCacheNewsStream(options: {
   return keepAliveAfterResponse(task);
 }
 
-async function defaultBoardHandoff(lang: LabelLanguage) {
-  const key = newsCacheKey(undefined, lang);
-  const fromMemory = readNewsMemoryCache(key)?.handoff?.economy;
+/** 다른 판 사본에 실린 넘김 목록 — 메모리, 없으면 D1 */
+async function boardHandoff(key: string): Promise<NewsStreamPayload["handoff"]> {
+  const fromMemory = readNewsMemoryCache(key)?.handoff;
   if (fromMemory) return fromMemory;
   try {
     const snap = await readNewsStreamFromD1(key);
-    return snap?.payload.handoff?.economy;
+    return snap?.payload.handoff;
   } catch {
     return undefined;
   }
@@ -253,8 +253,10 @@ async function buildAndCacheOnce(
   const built = await buildNewsStream({ packages: options.packages });
   // 트레이더 판은 같은 언어 기본 판이 넘긴 경제 기사를 받아 섞는다(`boardHandoff.ts`) — 메모리, 없으면 D1 사본
   const base = isEconomyNewsMode(options.packages ?? [])
-    ? mergeEconomyHandoff(built, await defaultBoardHandoff(options.lang))
-    : built;
+    ? mergeEconomyHandoff(built, (await boardHandoff(newsCacheKey(undefined, options.lang)))?.economy)
+    : usesDefaultNewsBuild(options.packages)
+      ? mergeDefenseHandoff(built, (await boardHandoff(newsCacheKey(["geo-trader"], options.lang)))?.defense)
+      : built;
   // 사건 배지 판정 스냅샷 기록·사후 채점 — 응답을 막지 않는 best-effort.
   // 저장소가 실패를 삼키고, D1이 없으면 조용히 ok:false로 돌아간다. 번역 전 원문 제목이라야
   // 배지 계산(pipeline.ts)과 같은 newsClusterKey가 나온다.

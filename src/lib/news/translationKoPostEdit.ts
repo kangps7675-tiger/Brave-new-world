@@ -40,6 +40,24 @@ const RULES: readonly Rule[] = [
     to: "$1이 대통령 ",
   },
   {
+    // 제목 끝 「: Ministry」(출처 표기)가 「: 교육부」로 옮겨졌다(14차 점검: 대만 반도체 수출 통제 기사)
+    source: /:\s*Ministry\s*$/i,
+    from: /:\s*교육부\s*$/,
+    to: ": 주무 부처",
+  },
+  {
+    // API 「surprise build」(재고 깜짝 증가)가 「놀라운 상승세」로 옮겨졌다(14차 점검: 유가 전망)
+    source: /\bsurprise (?:inventory )?build\b/i,
+    from: /놀라운 상승세(?:를 보여주면서|를 보이면서|를 보이며)?|깜짝 빌드/g,
+    to: "예상 밖 재고 증가를 발표하면서",
+  },
+  {
+    // 「decapitated in … crash」가 「목을 베자」로 옮겨졌다(14차 점검: 테슬라 오토파일럿 소송)
+    source: /\bdecapitated\b/i,
+    from: /목을 베자|목이 잘린 후|목이 잘려/g,
+    to: "숨지자",
+  },
+  {
     // 「1764 Days of … War」의 일수가 「1764년」으로 옮겨졌다(2026-12-23 13차 점검: Defense Express)
     source: /^\s*\d{2,5}\s+days?\b/i,
     from: /^(\s*)(\d{2,5})년(?=\s)/,
@@ -322,9 +340,21 @@ const COURTS_VERB_RE =
   /\b([A-Z][A-Za-z.'-]+)\s+(courts|courted|courting)\s+(?!(?:rule|ruled|rules|ruling|order|orders|ordered|reject|rejects|rejected|sentence|sentences|sentenced|convict|convicts|convicted|block|blocks|blocked|uphold|upholds|upheld|hear|hears|heard|say|says|said|have|has|had|are|were|will|would|can|could|to|of|in|on|for|and|or|as|that|which|who)\b)/g;
 const COURTS_ADJECTIVE_RE = /(?:ian|ean|ese|ish|i|ic|an|'s|s')$/i;
 
+/**
+ * 무료 번역기에 넣기 전에 바꿔 두는 고정 표현(용어집) — 무료 번역을 그대로 쓰면서 자주 틀리는 말만 미리 푼다
+ * (2026-12-23 14차 점검: 「surprise build」→「놀라운 상승세」, 「: Ministry」→「: 교육부」, 「decapitated」→「목을 베자」).
+ * 이미 옮겨 둔 캐시 번역은 아래 사후 교정(`FIXES`)이 고친다.
+ */
+const MT_GLOSSARY: Array<[RegExp, string]> = [
+  [/\bsurprise (?:inventory )?build\b/gi, "unexpected inventory increase"],
+  [/:\s*Ministry\s*$/i, ": the ministry said"],
+  [/\bdecapitated\b/gi, "killed"],
+];
+
 export function prepareEnglishForKoreanMt(source: string): string {
   if (!source || !/[A-Za-z]/.test(source)) return source;
-  let out = source.replace(MINE_HIT_RE, (_m, _verb: string, count: string | undefined, kind: string | undefined, mine: string) => {
+  const glossed = MT_GLOSSARY.reduce((text, [re, to]) => text.replace(re, to), source);
+  let out = glossed.replace(MINE_HIT_RE, (_m, _verb: string, count: string | undefined, kind: string | undefined, mine: string) => {
     const plural = /s$/i.test(mine);
     return `${plural ? "were damaged by" : "was damaged by"} ${count ?? (plural ? "" : "a ")}${kind ?? ""}${mine}`.replace(/\s+/g, " ");
   });

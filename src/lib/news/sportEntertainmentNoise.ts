@@ -34,7 +34,7 @@ const SPORT_LEAGUE_EN =
 
 /** 경기 규격·경기 안에서만 쓰는 말 — 크리켓 규격과 기록 */
 const SPORT_FORMAT_EN =
-  /\b(?:ODI|T20I?|T10|IPL|BBL|PSL|CPL|SA20|ILT20|The Ashes|Ranji Trophy|Sheffield Shield|one[-\s]?day international|twenty20|test cricket|test match|test series|wickets?|no[-\s]?ball|powerplay|googly|(?:leg[-\s]?|off[-\s]?|mystery\s)?spinners?|all[-\s]?rounders?)\b/i;
+  /\b(?:ODI|T20I?|T10|IPL|BBL|PSL|CPL|SA20|ILT20|The Ashes|Ranji Trophy|Sheffield Shield|one[-\s]?day international|twenty20|test cricket|test match|test series|wickets?|bowling (?:concerns?|attack|unit|line-?up)|seal (?:the )?series|no[-\s]?ball|powerplay|googly|(?:leg[-\s]?|off[-\s]?|mystery\s)?spinners?|all[-\s]?rounders?)\b/i;
 
 /** "53rd ton"·"12th century"처럼 서수와 붙은 타격 기록 */
 const SPORT_RECORD_EN = /\b\d{1,3}(?:st|nd|rd|th)\s+(?:ton|century|half[-\s]?century|wicket)\b/i;

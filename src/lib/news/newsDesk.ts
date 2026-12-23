@@ -235,7 +235,45 @@ function fixTranslation<T extends NewsStreamItem>(item: T, tally: Tally): T {
   return { ...item, titleKo, bodyKo };
 }
 
-function deskTranslation(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+const HANGUL_RE = /[가-힣]/;
+
+/**
+ * 같은 글은 어느 칸에서든 같은 번역 — 속보 칸은 한국어인데 목록은 영어 원문인 글이 있었다(2026-12-23 14차 점검, 5건쯤).
+ * 한국어 판(번역 제목 대부분이 한글)에서만, 한글 번역이 없는 칸에 다른 칸의 번역을 옮겨 쓴다. 번역기를 다시 부르지 않는다.
+ */
+function shareTranslations(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  const all: NewsStreamItem[] = [
+    ...(payload.hero ? [payload.hero] : []),
+    ...(payload.flashHeroes ?? []),
+    ...payload.verified,
+    ...payload.stateMedia,
+  ];
+  const withKo = all.filter((i) => i.titleKo && HANGUL_RE.test(i.titleKo));
+  if (withKo.length * 2 < all.length) return payload;
+  const byKey = new Map<string, NewsStreamItem>();
+  for (const item of withKo) {
+    byKey.set(item.link, item);
+    byKey.set(item.title.trim().toLowerCase(), item);
+  }
+  const fill = <T extends NewsStreamItem>(item: T): T => {
+    if (item.titleKo && HANGUL_RE.test(item.titleKo)) return item;
+    const donor = byKey.get(item.link) ?? byKey.get(item.title.trim().toLowerCase());
+    if (!donor) return item;
+    tally("translation-fixed");
+    const bodyKo = item.bodyKo && HANGUL_RE.test(item.bodyKo) ? item.bodyKo : (donor.bodyKo ?? item.bodyKo);
+    return { ...item, titleKo: donor.titleKo, ...(bodyKo ? { bodyKo } : {}) };
+  };
+  return {
+    ...payload,
+    hero: payload.hero ? fill(payload.hero) : null,
+    flashHeroes: payload.flashHeroes?.map(fill),
+    verified: payload.verified.map(fill),
+    stateMedia: payload.stateMedia.map(fill),
+  };
+}
+
+function deskTranslation(input: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  const payload = shareTranslations(input, tally);
   const fix = <T extends NewsStreamItem>(item: T) => fixTranslation(item, tally);
   return {
     ...payload,

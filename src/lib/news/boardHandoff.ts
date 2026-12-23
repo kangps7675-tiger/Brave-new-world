@@ -8,6 +8,7 @@
  */
 import {
   ECONOMY_GENRE_ORDER,
+  matchesAnySectorGenre,
   economyGenreContentMatches,
   isEconomySoftNoise,
   isMajorCompanyNews,
@@ -105,5 +106,49 @@ export function mergeEconomyHandoff(
       economy: (economy.stats.economy ?? 0) + add.length,
       genres,
     },
+  };
+}
+
+/**
+ * 트레이더 판 → 안보 판 — 시장 와이어(거르지 않는 피드)로 들어왔지만 돈·섹터 낱말이 하나도 없고 국제 정치·안보를 다룬 글
+ * (2026-12-23 14차 점검: CNBC 「America's relationships and global order will be tested in 2027's electoral supercycle」).
+ */
+const GEOPOLITICS_RE =
+  /\b(?:global order|world order|geopolitic\w*|elections?|electoral|nato|alliances?|ukraine|russia|china|taiwan|iran|israel|gaza|north korea|war|ceasefire|sanctions?|summit|diplomac\w*|military|troops?|missiles?)\b/i;
+
+export function isDefenseHandoffCandidate(item: NewsStreamItem): boolean {
+  if (item.feedTopic !== "economy") return false;
+  const text = `${item.title} ${item.summary ?? ""}`;
+  if (matchesAnySectorGenre(item.title) || economyGenreContentMatches(item.title, "markets")) return false;
+  if (isMajorCompanyNews(item.title)) return false;
+  return GEOPOLITICS_RE.test(text);
+}
+
+/** 트레이더 판 목록에서 안보 판으로 넘길 글을 떼어 낸다 — [남는 목록, 넘길 글] */
+export function splitDefenseHandoff(items: NewsStreamItem[]): [NewsStreamItem[], NewsStreamItem[]] {
+  const keep: NewsStreamItem[] = [];
+  const out: NewsStreamItem[] = [];
+  for (const item of items) {
+    if (out.length < ECONOMY_HANDOFF_MAX && isDefenseHandoffCandidate(item)) {
+      out.push({ ...item, feedTopic: "defense", econGenre: undefined });
+    } else {
+      keep.push(item);
+    }
+  }
+  return [keep, out];
+}
+
+/** 안보 판 빌드에 트레이더 판이 넘긴 글을 섞는다 */
+export function mergeDefenseHandoff(
+  defense: NewsStreamPayload,
+  handoff: NewsStreamItem[] | undefined,
+  now = Date.now(),
+): NewsStreamPayload {
+  if (!handoff?.length) return defense;
+  const merged = mergeEconomyHandoff(defense, handoff, now);
+  if (merged === defense) return merged;
+  return {
+    ...merged,
+    stats: { ...merged.stats, economy: defense.stats.economy, genres: defense.stats.genres },
   };
 }

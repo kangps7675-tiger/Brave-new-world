@@ -2,7 +2,7 @@
  * RSS·GDELT 뉴스 스트림 빌드.
  * Telegram OSINT는 절대 포함하지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
-import { pickEconomyHandoff } from "@/lib/news/boardHandoff";
+import { pickEconomyHandoff, splitDefenseHandoff } from "@/lib/news/boardHandoff";
 import { computeFlashVerdict, type FlashVerdictInfo } from "@/lib/news/flashVerdict";
 import { eventGroupKey as clusterKey, groupSameEventKeys } from "@/lib/news/clusterKey";
 import {
@@ -522,23 +522,25 @@ export async function buildNewsStream(
   const kept = uniqueById(dropUnconfirmedTier3Solo(clean));
 
   // 기획·해설은 지우지 않고 최신순 줄의 뒤로 미룬다 — 속보 자리를 먼저 채운다
-  const verified = demoteLongformNews(sortByRecency(kept.filter((i) => i.trustTier <= 2)));
-  const stateMedia = demoteLongformNews(sortByRecency(kept.filter((i) => i.trustTier === 3)));
+  // 판 넘기기(트레이더 → 안보) — 시장 와이어의 국제 정치 글은 안보 판 빌드가 받아 간다
+  const [keptHere, defenseHandoff] = economyOnly ? splitDefenseHandoff(kept) : [kept, []];
+  const verified = demoteLongformNews(sortByRecency(keptHere.filter((i) => i.trustTier <= 2)));
+  const stateMedia = demoteLongformNews(sortByRecency(keptHere.filter((i) => i.trustTier === 3)));
   // 속보: 최근 6시간 우선. 너무 적으면 24시간으로 폴백.
-  let heroCandidates = kept.filter(
+  let heroCandidates = keptHere.filter(
     (i) => parseAgeMinutes(i.pubDate) <= HERO_FRESH_MAX_MIN,
   );
   if (heroCandidates.length < 8) {
-    heroCandidates = kept.filter(
+    heroCandidates = keptHere.filter(
       (i) => parseAgeMinutes(i.pubDate) <= HERO_FALLBACK_MAX_MIN,
     );
   }
-  const heroPool = heroCandidates.length > 0 ? heroCandidates : kept.slice(0, 40);
+  const heroPool = heroCandidates.length > 0 ? heroCandidates : keptHere.slice(0, 40);
   const hero = withFlashPlace(pickHero(heroPool));
   const flashHeroes = buildFlashHeroes(heroPool, hero).map(withFlashPlace).filter((h): h is HeroBreakingItem => h !== null);
 
   const theaters = {} as Record<NewsTheater, number>;
-  for (const item of kept) {
+  for (const item of keptHere) {
     theaters[item.theater] = (theaters[item.theater] || 0) + 1;
   }
 
@@ -549,15 +551,22 @@ export async function buildNewsStream(
     verified: verified.slice(0, VERIFIED_MAX),
     stateMedia: stateMedia.slice(0, STATE_MEDIA_MAX),
     stats: {
-      total: kept.length,
-      tier1: kept.filter((i) => i.trustTier === 1).length,
-      tier2: kept.filter((i) => i.trustTier === 2).length,
-      tier3: kept.filter((i) => i.trustTier === 3).length,
-      economy: kept.filter((i) => i.feedTopic === "economy").length,
+      total: keptHere.length,
+      tier1: keptHere.filter((i) => i.trustTier === 1).length,
+      tier2: keptHere.filter((i) => i.trustTier === 2).length,
+      tier3: keptHere.filter((i) => i.trustTier === 3).length,
+      economy: keptHere.filter((i) => i.feedTopic === "economy").length,
       theaters,
-      genres: countEconomyGenres(kept),
+      genres: countEconomyGenres(keptHere),
     },
-    ...(economyHandoff.length ? { handoff: { economy: economyHandoff } } : {}),
+    ...(economyHandoff.length || defenseHandoff.length
+      ? {
+          handoff: {
+            ...(economyHandoff.length ? { economy: economyHandoff } : {}),
+            ...(defenseHandoff.length ? { defense: defenseHandoff } : {}),
+          },
+        }
+      : {}),
   };
 }
 
