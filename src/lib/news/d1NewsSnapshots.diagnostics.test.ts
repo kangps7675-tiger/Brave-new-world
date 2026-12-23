@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/db", () => ({
+  dbBackend: () => "binding",
   getDb: async () => ({
     select: () => ({
       from: () => ({
@@ -124,10 +125,20 @@ describe("D1 묶음 값 100개 상한 (2026-12-23)", () => {
     });
     await writeNewsStreamToD1({ cacheKey: "default:ko", lang: "ko", payload: payload() });
     state.writeError = null;
-    await writeNewsStreamToD1({ cacheKey: "geo-trader:ko", lang: "ko", payload: payload() });
+    const fresh = payload();
+    state.rows = [{ payloadJson: "{}", fetchedAt: fresh.fetchedAt }];
+    await writeNewsStreamToD1({ cacheKey: "geo-trader:ko", lang: "ko", payload: fresh });
     const d = newsD1Diagnostics();
     expect(d.writes?.["default:ko"]?.result).toMatch(/^error@snapshot:D1_ERROR: too many SQL variables \| Failed query/);
     expect(d.writes?.["geo-trader:ko"]?.result).toBe("ok");
+    expect(d.backend).toBe("binding");
+  });
+
+  it("쓴 뒤 다시 읽은 사본이 다르면 결과에 남긴다 (2026-12-23 12차 점검)", async () => {
+    state.rows = [{ payloadJson: "{}", fetchedAt: "2026-12-22T19:25:00.000Z" }];
+    const p = payload();
+    await writeNewsStreamToD1({ cacheKey: "default:ko", lang: "ko", payload: p });
+    expect(newsD1Diagnostics().writes?.["default:ko"]?.result).toBe("ok verify:stored=2026-12-22T19:25:00.000Z");
   });
 
   it("빌드 시작만 있고 끝이 없으면 finishedAt이 비어 있다", () => {
