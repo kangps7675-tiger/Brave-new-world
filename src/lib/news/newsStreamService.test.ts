@@ -65,6 +65,7 @@ import {
 } from "@/lib/news/d1NewsSnapshots";
 import {
   NEWS_BUILD_STALE_MS,
+  ageNewsMemoryCacheForTest,
   ageNewsStreamBuildForTest,
   buildAndCacheNewsStream,
   isLocalizationRepairInFlight,
@@ -273,7 +274,7 @@ describe("resolveNewsStream — 첫 응답 예산", () => {
     state.buildGate = gate.promise;
 
     const startedAt = Date.now();
-    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40, d1BudgetMs: 40 });
     const elapsed = Date.now() - startedAt;
 
     expect(elapsed).toBeLessThan(500);
@@ -290,8 +291,9 @@ describe("resolveNewsStream — 첫 응답 예산", () => {
     state.buildGate = build.promise;
     state.rows = [snapshotRow(60_000)];
 
-    const first = await resolveNewsStream({ lang: "ko", budgetMs: 40 });
+    const first = await resolveNewsStream({ lang: "ko", budgetMs: 40, d1BudgetMs: 40 });
     expect(first.source).toBe("warming");
+    expect(first.d1?.outcome).toBe("timeout");
 
     expect(readNewsMemoryCache(KEY)).toBeNull();
     d1.resolve();
@@ -359,5 +361,55 @@ describe("resolveNewsStream — 번역은 뒤에서", () => {
     state.rows = [snapshotRow(60_000)];
     await resolveNewsStream({ lang: "ko", budgetMs: 40 });
     expect(state.translated).toBe(0);
+  });
+});
+
+describe("resolveNewsStream — D1을 못 읽을 때 (2026-12-23)", () => {
+  it("90초 지난 메모리 사본이라도 빈 화면 대신 내려보내고 뒤에서 새로 긁는다", async () => {
+    state.buildGate = Promise.resolve();
+    await buildAndCacheNewsStream({ lang: "ko" });
+    state.builds = 0;
+    ageNewsMemoryCacheForTest(KEY, 5 * 60_000);
+    const d1 = deferred();
+    const build = deferred();
+    state.d1Gate = d1.promise;
+    state.buildGate = build.promise;
+
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40, d1BudgetMs: 40 });
+    expect(result.source).toBe("memory");
+    expect(result.stale).toBe(true);
+    expect(result.payload.pending).toBeUndefined();
+    expect(result.d1?.outcome).toBe("timeout");
+    expect(isNewsStreamBuildInFlight(KEY)).toBe(true);
+
+    d1.resolve();
+    build.resolve();
+    await vi.waitFor(() => expect(isNewsStreamBuildInFlight(KEY)).toBe(false));
+  });
+
+  it("2시간 넘은 메모리 사본은 쓰지 않는다", async () => {
+    state.buildGate = Promise.resolve();
+    await buildAndCacheNewsStream({ lang: "ko" });
+    ageNewsMemoryCacheForTest(KEY, NEWS_D1_STALE_TTL_MS + 60_000);
+    const gate = deferred();
+    state.d1Gate = gate.promise;
+    state.buildGate = gate.promise;
+
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40, d1BudgetMs: 40 });
+    expect(result.source).toBe("warming");
+
+    gate.resolve();
+    await vi.waitFor(() => expect(isNewsStreamBuildInFlight(KEY)).toBe(false));
+  });
+
+  it("D1 읽기는 첫 응답 예산보다 길게 기다려 사본을 받는다", async () => {
+    const d1 = deferred();
+    state.d1Gate = d1.promise;
+    state.rows = [snapshotRow(60_000)];
+    setTimeout(() => d1.resolve(), 120);
+
+    const result = await resolveNewsStream({ lang: "ko", budgetMs: 40, d1BudgetMs: 1_000 });
+    expect(result.source).toBe("d1");
+    expect(result.d1?.outcome).toBe("hit");
   });
 });
