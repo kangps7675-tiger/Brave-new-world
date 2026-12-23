@@ -53,7 +53,10 @@ export type DomesticNoiseKind =
   | "local-tax"
   | "data-center"
   | "environment"
-  | "lifestyle";
+  | "lifestyle"
+  | "corporate"
+  | "history"
+  | "notice";
 
 /**
  * 작전·전략 표지 — 이것이 하나라도 있으면 어떤 갈래로도 국내 소음이라 하지 않는다.
@@ -81,7 +84,7 @@ const HARD_SECURITY_RE = new RegExp(
     "sanctions?|sanctioned|embargo|export controls?|blacklist|tariffs?",
     "blockade|hormuz|bab[\\s-]?el[\\s-]?mandeb|suez|malacca|taiwan strait|chokepoint|shipping lane|freedom of navigation",
     "maritime|sea lane",
-    "alliance|\\bnato\\b|\\busfk\\b|\\bopcon\\b|deterrence|security cooperation|defen[cs]e cooperation|defen[cs]e (?:pact|deal|budget|policy)",
+    "(?<!\\b[56]g )alliance|\\bnato\\b|\\busfk\\b|\\bopcon\\b|deterrence|security cooperation|defen[cs]e cooperation|defen[cs]e (?:pact|deal|budget|policy)",
     // 외교
     "summits?|treaty|foreign ministers?|foreign ministry|embassy|ambassador|diplomat\\w*|state visit|bilateral talks?",
     "peace (?:deal|talks|plan|process|summit)|negotiat\\w*|mediation|mediators?",
@@ -206,6 +209,24 @@ const LIFESTYLE_RES: RegExp[] = [
   /\b(?:characters?|words?)\b[^.]{0,30}\b(?:of|for) (?:the )?year\b|올해의\s?(?:단어|한자|사자성어)/i,
 ];
 
+/**
+ * 기업 제휴·설비 투자·경제단체 방문 — 약한 갈래(2026-12-23 재점검: SK텔레콤·싱텔 6G 동맹 연장,
+ * 무역보험공사의 두산에너빌리티 AI 공장 지원, 일본 경제단체 방중). 방산·안보 낱말이 있으면 앞에서 빠지고,
+ * 경제 피드에서는 다루는 주제라 빼지 않는다.
+ */
+const CORPORATE_SUBJECT_RE =
+  /\b(?:[56]g|telecoms?|ai factory|smart factory|factory upgrade|business (?:group|lobby|federation|delegation)|keidanren|chamber of commerce|k-sure)\b|무역보험공사|경제단체|6G|5G/i;
+const CORPORATE_ACTION_RE =
+  /\b(?:alliance|partnership|extends?|extended|backs?|financing|upgrade|trials?|visit|deal|mou|invest\w*|says)\b|제휴|동맹|지원|방문|투자/i;
+
+/** 지난 일을 되짚는 기록·기밀 해제 기사 — 약한 갈래(교도 「…1995 trip: archive」) */
+const HISTORY_RE =
+  /:\s*archives?\s*$|\b(?:archives? (?:show|reveal)s?|declassified (?:documents?|files?|papers?) (?:show|reveal)s?|on this day)\b|외교문서\s?공개/i;
+
+/** 중앙은행·규제기관의 제도 안내문 — 약한 갈래(러시아 중앙은행 「Условия предоставления кредитов…」) */
+const NOTICE_TITLE_RE =
+  /^\s*(?:условия|порядок|положение|указание|перечень|о внесении изменений|информация (?:о|об)|conditions for (?:providing|granting)|procedure for)(?=[\s:,.]|$)/i;
+
 /** 재판·범죄 — 개인이 법정에 선 꼴. 국가 간 소송(강제징용 배상 등)은 여기서 걸러지지 않는다 */
 const COURT_PERSON_RE =
   /\b(?:extradit\w*|indicted|arraign\w*|sentenced|sentencing|convicted|acquitted|plea deal|pleaded|pleads|manslaughter|sexual (?:offense|offence|assault|abuse)|rape|molest\w*|embezzle\w*|smuggl\w*|drug (?:bust|trafficking|ring)|money laundering|murder trial|deported|deportation)\b|송환|기소|선고|유죄|무죄|징역|실형|구속|성범죄|성폭행|마약|밀수|횡령|음주운전/;
@@ -268,6 +289,9 @@ function strongKind(text: string): DomesticNoiseKind | null {
   if (SPORTS_CROWD_RE.test(text)) return "sports-crowd";
   if (ENVIRONMENT_RE.test(text) && !ENVIRONMENT_WAR_RE.test(text)) return "environment";
   if (SHOPPING_RE.test(text)) return "lifestyle";
+  // 기록·안내문은 제목 꼴이 분명해 「war」 같은 약한 군사 낱말이 있어도 뺀다
+  if (HISTORY_RE.test(text)) return "history";
+  if (NOTICE_TITLE_RE.test(text)) return "notice";
   return null;
 }
 
@@ -285,6 +309,7 @@ function weakKind(text: string): DomesticNoiseKind | null {
   // 국가·국부펀드·외국 자본이 데이터센터에 돈을 넣는 기사는 「전략 투자 속보」라 남긴다(strategicInvestment.ts)
   if (DATA_CENTER_RE.test(text) && !isStrategicInvestmentNews(text)) return "data-center";
   if (LIFESTYLE_RES.some((re) => re.test(text))) return "lifestyle";
+  if (CORPORATE_SUBJECT_RE.test(text) && CORPORATE_ACTION_RE.test(text)) return "corporate";
   return null;
 }
 
@@ -320,7 +345,9 @@ export function isDomesticNonSecurityNoise(
   if (kind === null) return false;
   // 데이터센터 건설·기업 투자는 지정학 기사가 아니지만 경제 칸(「인프라·광물」·「AI·빅테크」)에서는 다루는 주제다.
   // 경제 피드 글은 이 갈래로 빼지 않는다(2026-12-23 필성 지적). 연말 쇼핑·소비도 경제 칸에서는 소비 지표다.
-  if ((kind === "data-center" || kind === "lifestyle") && topic === "economy") return false;
+  if ((kind === "data-center" || kind === "lifestyle" || kind === "corporate" || kind === "notice") && topic === "economy") {
+    return false;
+  }
   return true;
 }
 

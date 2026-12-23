@@ -178,3 +178,12 @@ describe("하루치 모음·전망·기획은 속보 후보가 아니다", () =>
     expect(isHeroEligible(item({ ...reuters, title: "Russia pounds Ukraine’s Kyiv, Zaporizhzhia ahead of Christmas ceasefire" }))).toBe(true);
   });
 });
+
+describe("통계·설문 기사는 속보 칸 후보가 아니다 (2026-12-23)", () => {
+  it("탈북민 고용률 통계는 빼고, 사상자 통계는 남긴다", () => {
+    const fresh = { link: "https://www.yna.co.kr/view/AKR1", source: "연합뉴스", publisher: "연합뉴스", trustTier: 1 as const };
+    expect(isHeroEligible(item({ ...fresh, title: "\"북한이탈주민, 임금·근속기간 늘었지만 고용률은 떨어져\"" }))).toBe(false);
+    expect(isHeroEligible(item({ ...fresh, title: "Survey shows most Taiwanese oppose unification" }))).toBe(false);
+    expect(isHeroEligible(item({ ...fresh, title: "UN survey: civilian casualties in Ukraine rose in November" }))).toBe(true);
+  });
+});
