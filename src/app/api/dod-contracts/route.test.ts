@@ -66,6 +66,10 @@ function stubFetch(options: { rssStatus?: number; articleStatus?: number; usa?: 
   });
 }
 
+function req(ip = "203.0.113.10"): Request {
+  return new Request("http://localhost/api/dod-contracts", { headers: { "x-real-ip": ip } });
+}
+
 describe("GET /api/dod-contracts", () => {
   beforeEach(() => {
     vi.resetModules();
@@ -80,7 +84,7 @@ describe("GET /api/dod-contracts", () => {
   it("RSS와 본문이 읽히면 계약 항목과 공개 캐시 헤더를 준다", async () => {
     vi.stubGlobal("fetch", stubFetch());
     const { GET } = await import("./route");
-    const res = await GET();
+    const res = await GET(req("203.0.113.1"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("public");
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=300");
@@ -110,9 +114,9 @@ describe("GET /api/dod-contracts", () => {
     const fn = stubFetch();
     vi.stubGlobal("fetch", fn);
     const { GET } = await import("./route");
-    await GET();
+    await GET(req("203.0.113.2"));
     const callsAfterFirst = fn.mock.calls.length;
-    const res = await GET();
+    const res = await GET(req("203.0.113.3"));
     const body = (await res.json()) as { cached: boolean; items: unknown[] };
     expect(body.cached).toBe(true);
     expect(body.items).toHaveLength(1);
@@ -122,7 +126,7 @@ describe("GET /api/dod-contracts", () => {
   it("본문이 403이면 ok:true지만 items는 비고 일자 공고만 남긴다 — 없는 계약을 지어내지 않는다", async () => {
     vi.stubGlobal("fetch", stubFetch({ articleStatus: 403 }));
     const { GET } = await import("./route");
-    const res = await GET();
+    const res = await GET(req("203.0.113.4"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("public");
     const body = (await res.json()) as {
@@ -143,7 +147,7 @@ describe("GET /api/dod-contracts", () => {
     const fn = stubFetch({ rssStatus: 503 });
     vi.stubGlobal("fetch", fn);
     const { GET } = await import("./route");
-    const res = await GET();
+    const res = await GET(req("203.0.113.5"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("no-store");
     const body = (await res.json()) as { ok: boolean; cached: boolean; items: unknown[]; days: unknown[] };
@@ -153,7 +157,7 @@ describe("GET /api/dod-contracts", () => {
     expect(body.days).toEqual([]);
 
     const callsAfterFirst = fn.mock.calls.length;
-    const res2 = await GET();
+    const res2 = await GET(req("203.0.113.6"));
     const body2 = (await res2.json()) as { cached: boolean };
     expect(body2.cached).toBe(false);
     expect(fn.mock.calls.length).toBeGreaterThan(callsAfterFirst);
@@ -165,7 +169,7 @@ describe("GET /api/dod-contracts", () => {
     try {
       vi.stubGlobal("fetch", stubFetch({ rssStatus: 503, usa: true }));
       const { GET } = await import("./route");
-      const res = await GET();
+      const res = await GET(req("203.0.113.7"));
       expect(res.status).toBe(200);
       expect(res.headers.get("Cache-Control")).toContain("public");
       const body = (await res.json()) as {

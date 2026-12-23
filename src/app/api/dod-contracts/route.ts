@@ -37,11 +37,9 @@ type DodContractsRouteResponse = DodContractsFeedPayload & {
   error?: string;
 };
 
-export async function GET(request?: Request) {
-  if (request) {
-    const limited = enforceIpRateLimit(request, RATE_PRESETS.dodContracts);
-    if (limited) return limited;
-  }
+export async function GET(request: Request) {
+  const limited = enforceIpRateLimit(request, RATE_PRESETS.dodContracts);
+  if (limited) return limited;
   try {
     const hit = getCached<DodContractsFeedPayload>(CACHE_KEY);
     if (hit) {
