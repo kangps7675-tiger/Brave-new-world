@@ -213,6 +213,124 @@ function regionToText(html: string): string {
   return cleanOfficialFulltext(decodeHtmlEntities(stripped));
 }
 
+/*
+ * 페이지 틀 걷어 내기 — DVIDS 영상 페이지의 「원문 전문」에 사이트 메뉴·로그인 상자(「Forgot your password?」)·
+ * 임베드 HTML 안내·VIRIN·다운로드·저작권 안내·고객센터 전화와 이메일·바닥글·버전 해시까지 3,330자가 통째로 들어갔다
+ * (2026-12-23 필성 님: 「홈페이지 원문 전체복사가 아니라 내용만 전체 가져오라니깐」). 실제 본문은 두세 문장이었다.
+ *  1) 틀 줄(로그인·구독·다운로드·임베드·메타데이터·저작권·연락처·법정 고지 링크)을 뺀다.
+ *  2) 낱말만 줄줄이 이어진 메뉴 줄(문장 부호 없이 대문자 낱말 6개 이상)을 뺀다.
+ *  3) 첫 문장 줄 앞과 마지막 문장 줄 뒤를 잘라 머리 메뉴·바닥글을 버린다(첫 문장 바로 앞의 짧은 제목 한 줄은 남긴다).
+ */
+/** 어느 길이의 줄에서든 틀로 보는 표현 */
+const CHROME_PHRASE_RE = new RegExp(
+  [
+    String.raw`yourname@`,
+    String.raw`\bforgot (?:your )?password\b`,
+    String.raw`\bremember me\b`,
+    String.raw`\b(?:header|body) block of (?:your|the same) (?:html )?document\b`,
+    String.raw`\badd the (?:following )?css\b`,
+    String.raw`\bvirin\s*:`,
+    String.raw`\b(?:video|photo|image|audio) (?:id|size|info|analytics)\s*:`,
+    String.raw`\b(?:date taken|date posted|filename|file name)\s*:`,
+    String.raw`\bmust comply with the restrictions\b`,
+    String.raw`\bdoes not imply or constitute\b`,
+    String.raw`\bfrom dvids\b`,
+    String.raw`\btinyurl\b`,
+    String.raw`\badd to (?:playlist|my album)\b`,
+    String.raw`\bversion\s*:\s*[0-9a-f]{12,}`,
+    String.raw`\b[0-9a-f]{32,}\b`,
+    String.raw`\ball rights reserved\b`,
+  ].join("|"),
+  "i",
+);
+/** 짧은 줄(100자 이하)에서만 틀로 보는 표현 — 긴 문장 속에서는 본문 낱말일 수 있다 */
+const SHORT_CHROME_RE = new RegExp(
+  [
+    String.raw`\b(?:log ?in|log ?out|sign ?in|sign ?up|register|subscribe|my albums?|downloads?|embed|high-?res)\b`,
+    String.raw`\b(?:category|length|location|tags?|downloads?)\s*:`,
+    String.raw`\bpublic domain\b`,
+    String.raw`\b(?:video|photo|story|graphic|audio) by\b`,
+    String.raw`\b(?:privacy (?:&|and) security|privacy policy|accessibility|no fear act|foia|usa\.gov|inspector general|web policy|link disclaimer|vulnerability disclosure|site ?map|help center|customer service|contact us|media inquiries|copyright)\b`,
+    String.raw`\bclick here\b`,
+    String.raw`\bshare (?:this|on)\b`,
+  ].join("|"),
+  "i",
+);
+const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+const PHONE_RE = /(?:\+?\d{1,2}[\s.-])?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/;
+
+const URL_RE = /\bhttps?:\/\/\S+|\bwww\.[\w-]+(?:\.[\w-]+)+\S*/gi;
+
+function isChromeLine(line: string): boolean {
+  if (CHROME_PHRASE_RE.test(line)) return true;
+  // 연락처·주소 줄: 짧은 줄만 통째로 버린다. 긴 본문 문장 속 연락처는 scrubContactDebris가 지운다.
+  if (line.length <= 160 && (EMAIL_RE.test(line) || PHONE_RE.test(line))) return true;
+  if (line.length <= 100 && SHORT_CHROME_RE.test(line)) return true;
+  const words = line.split(/\s+/).filter(Boolean);
+  // 메뉴 줄: 문장 부호 없이 낱말이 줄줄이 — 「Features Content Images Video News Audio Graphics Publications」
+  if (words.length >= 6 && !/[.!?;:,。]/.test(line)) {
+    const capped = words.filter((w) => /^[A-Z0-9&(]/.test(w) || w.length <= 3).length;
+    if (capped / words.length >= 0.8) return true;
+  }
+  return false;
+}
+
+function isProseLine(line: string): boolean {
+  const words = line.split(/\s+/).filter(Boolean).length;
+  if (/[\u3131-\uD7A3\u3040-\u30FF\u4E00-\u9FFF]/.test(line)) return line.length >= 40 && /[.!?。다요]/.test(line);
+  return (words >= 8 && /[.!?。]["'”’)]?\s*$|[.!?]\s/.test(line)) || line.length >= 160;
+}
+
+/** 본문 앞머리에 붙는 자료 줄 — 날짜·숫자·콜론·쉼표가 있는 줄(「1.Date：」「6 a.m. Dec. 22 (Tue.)」「Lethal Kinetic Strike, December 22, 2026」) */
+function isLeadDataLine(line: string): boolean {
+  return /\d|[,:：.]/.test(line) && line.length <= 200;
+}
+
+/** 짧은 제목 줄 — 낱말 셋 이상, 전부 대문자가 아님(「SECRETARY OF WAR PETE HEGSETH」 같은 띠는 제외) */
+function isTitleLine(line: string): boolean {
+  const words = line.split(/\s+/).filter(Boolean).length;
+  const shouting = /[A-Z]/.test(line) && line === line.toUpperCase();
+  return line.length <= 120 && words >= 3 && !shouting;
+}
+
+/**
+ * 본문이 끝났다는 표시 줄 — 첫 문장 뒤에서 처음 나오면 거기서 자른다.
+ * 국회 보도자료처럼 첨부파일·이전글/다음글 뒤에 개인정보 처리방침·이용약관 팝업 글이 통째로 붙는 사이트가 있다.
+ */
+const END_MARKER_RE =
+  /^(?:첨부\s*파일\s*[:：]?.*|이전\s?글|다음\s?글|관련\s?기사|목록|top|keywords?\s*[:：]|tags?\s*[:：]?|related (?:articles?|content|news|links|stories)|previous (?:article|story|post)|next (?:article|story|post)|back to top|download area)$/i;
+
+/** 긴 본문 문장 속에 섞인 이메일·전화번호·주소 찌꺼기를 지운다 */
+function scrubContactDebris(line: string): string {
+  return line
+    .replace(new RegExp(EMAIL_RE.source, "g"), " ")
+    .replace(new RegExp(PHONE_RE.source, "g"), " ")
+    .replace(URL_RE, " ")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+export function stripPageChrome(text: string): string {
+  const lines = (text ?? "")
+    .split("\n")
+    .filter((line) => !isChromeLine(line))
+    .map(scrubContactDebris)
+    .filter(Boolean);
+  const first = lines.findIndex(isProseLine);
+  if (first < 0) return "";
+  const endAt = lines.findIndex((line, i) => i > first && END_MARKER_RE.test(line));
+  if (endAt > 0) lines.length = endAt;
+  let last = lines.length - 1;
+  while (last > first && !isProseLine(lines[last]!)) last -= 1;
+  // 첫 문장 앞의 날짜·발표 기관·항목 머리(최대 8줄)와 그 앞 제목 한 줄은 남긴다
+  let start = first;
+  while (start > 0 && first - start < 8 && isLeadDataLine(lines[start - 1]!)) start -= 1;
+  // 자료 줄이 없으면 바로 앞 짧은 줄 하나를 제목으로(「Sanctions package」), 있으면 제목다운 줄만
+  if (start > 0 && (start === first ? lines[start - 1]!.length <= 120 : isTitleLine(lines[start - 1]!))) start -= 1;
+  return lines.slice(start, last + 1).join("\n");
+}
+
 /**
  * 후보 영역을 차례로 본다. federalregister.gov의 `#fulltext_content_area`처럼 문서 본문 전용 상자가 있으면 그것을,
  * 없으면 `<article>`, `<main>`, `<body>` 순으로 고른다. 짧은 후보(200자 미만)는 메뉴 조각으로 보고 다음 후보로 넘긴다.
@@ -235,7 +353,7 @@ function extractReadableRegion(html: string): string {
   candidates.push(body?.[1] ?? cleaned);
 
   for (const candidate of candidates) {
-    const text = regionToText(candidate);
+    const text = stripPageChrome(regionToText(candidate));
     if (text.length >= OFFICIAL_FULLTEXT_MIN_CHARS) return text;
   }
   return "";

@@ -9,6 +9,7 @@ import {
   extractOfficialFulltext,
   fetchOfficialFulltext,
   fetchOfficialFulltextCached,
+  stripPageChrome,
 } from "./fulltext";
 
 const PARAGRAPHS = [
@@ -224,5 +225,174 @@ describe("공식 원문 전문 가져오기", () => {
 describe("북한 매체 본문은 열지 않는다 (2026-12-23)", () => {
   it("조선중앙통신 주소는 kr-blocked로 거절한다", () => {
     expect(checkOfficialFulltextUrl("http://www.kcna.kp/en/article/detail/abc")).toEqual({ ok: false, reason: "kr-blocked" });
+  });
+});
+
+describe("본문만 가져온다 — 페이지 틀은 버린다 (2026-12-23 DVIDS 영상 페이지)", () => {
+  const BODY =
+    "On Dec. 22, at the direction of U.S. Southern Command, Joint Task Force Southern Spear conducted a lethal kinetic strike on a go-fast vessel operating along established narco-trafficking routes in the Caribbean. Intelligence confirmed the vessel was engaged in narco-trafficking operations. Two narco-terrorists were killed during this action.";
+  const menu = (items: string[]) => `<ul>${items.map((i) => `<li><a href="#">${i}</a></li>`).join("")}</ul>`;
+  const NAV = [
+    "Features", "Content", "Images", "Video", "News", "Audio", "Graphics", "Publications", "Podcasts", "Webcasts", "Documents",
+    "Stories", "Storytellers", "Media Awards", "Hometown Press Release", "Hometown Heroes", "Holiday Greetings", "Map", "Units",
+    "Newswire", "Media Request", "Create Media Request",
+  ];
+  const DVIDS_HTML = `<!doctype html><html><body>
+<div class="header"><form><label>Email</label><input placeholder="(ex: yourname@email.com)"><label>Remember me</label><a>Forgot your password?</a></form>
+<div>SECRETARY OF WAR PETE HEGSETH</div>${menu(NAV)}<div>Login</div><div>DVIDS Direct</div><div>Admin Options</div><div>My Albums</div><div>Logout</div></div>
+<div class="content">
+<h1>Lethal Kinetic Strike, December 22, 2026</h1>
+<div>Video Size: x</div><div>High-Res</div><div>Embed example</div>
+<p>Add the following CSS to the header block of your HTML document. Then add the mark-up below to the body block of the same document.</p>
+<div>(UNDISCLOSED LOCATION) 12.22.2026 Video by U.S. Southern Command Subscribe 30</div>
+<p>${BODY}</p>
+<div>Video Info</div><div>Date Taken: 12.22.2026</div><div>Date Posted: 12.22.2026 22:05</div><div>Category: B-Roll</div>
+<div>Video ID: 1034189</div><div>VIRIN: 261223-D-D0465-2741</div><div>Filename: DOD_112236272</div><div>Length: 00:00:07</div>
+<div>Location: (UNDISCLOSED LOCATION)</div><div>Video Analytics</div><div>Downloads: 2</div><div>High-Res. Downloads: 2</div>
+<div>PUBLIC DOMAIN</div>
+<p>This work, Lethal Kinetic Strike, December 22, 2026, must comply with the restrictions shown on https://www.dvidshub.net/about/copyright.</p>
+<div>Tags</div><div>JTFWHEM</div><div>Options</div><div>Register/Login to Download</div><div>Add to My Albums</div><div>Generate TinyURL</div>
+<p>The appearance of U.S. Department of Defense (DoD) visual information does not imply or constitute DoD endorsement.</p>
+<p>Public Domain Video by U.S. Southern Command, from DVIDS(https://www.dvidshub.net/video/1034189/lethal-kinetic-strike-december-22-2026).</p>
+</div>
+<div class="footer"><div>DVIDS Control Center</div><div>Customer Service 1-888-743-4662 404-282-1450</div>
+<div>Web Support dvidsservicedesk@dvidshub.net</div><div>dma.enterprise-customer-services@mail.mil</div>${menu(["Features", "Newswire", "About DVIDS", "Privacy & Security", "FAQ", "Copyright Information", "Accessibility Information", "No FEAR Act", "FOIA", "USA Gov", "Inspector General"])}
+<div>Version: 20a9887f38cc4f900a50951822ee4e7f37adab1f_2026-12-21T14:46:16</div></div>
+</body></html>`;
+
+  it("DVIDS 영상 페이지에서 본문 세 문장과 제목만 남긴다", () => {
+    const out = extractOfficialFulltext(DVIDS_HTML);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.text).toContain(BODY);
+    expect(out.text).toContain("Lethal Kinetic Strike, December 22, 2026");
+    for (const junk of [
+      "yourname@",
+      "Forgot your password",
+      "PETE HEGSETH",
+      "Publications Podcasts",
+      "header block",
+      "VIRIN",
+      "Downloads",
+      "PUBLIC DOMAIN",
+      "must comply",
+      "TinyURL",
+      "does not imply",
+      "from DVIDS",
+      "1-888-743-4662",
+      "dvidsservicedesk",
+      "No FEAR Act",
+      "Version:",
+      "Subscribe",
+    ]) {
+      expect(out.text, junk).not.toContain(junk);
+    }
+    expect(out.chars).toBeLessThan(BODY.length + 80);
+  });
+
+  it("틀을 걷어 내고 남은 본문이 너무 짧으면 지어내지 않고 실패로 돌려준다(화면은 요약만)", () => {
+    const html = DVIDS_HTML.replace(`<p>${BODY}</p>`, "<p>Strike conducted.</p>");
+    expect(extractOfficialFulltext(html)).toEqual({ ok: false, reason: "too-short" });
+  });
+});
+
+describe("본문 앞 자료 줄과 연락처 찌꺼기 (2026-12-23 대만 국방부 일일 발표)", () => {
+  const MND = [
+    "PLA activities in the waters and airspace around Taiwan",
+    "PLA Activities",
+    "2026.12.23",
+    "Issuing Authority：Political Warfare Bureau",
+    "PLA activities in the waters and airspace around Taiwan",
+    "1.Date：",
+    "6 a.m. Dec. 22 (Tue.) to 6 a.m. Dec. 23 (Wed.) (UTC+8)",
+    "2.PLA activities：",
+    "17 sorties of PLA aircraft and 6 PLAN ships operating around Taiwan were detected as of 6 a.m. (UTC+8) today. 14 out of 17 sorties crossed the median line of the Taiwan Strait and entered Taiwan’s northern, central, southwestern and eastern ADIZ.",
+    "Keywords：",
+    "Regional dynamics",
+    "Taiwan Strait",
+    "Download area",
+    "1151223_PLA activities in the waters and airspace around Taiwan",
+    "Number of downloads: 19",
+    "(Opens in a new window)",
+  ].join("\n");
+
+  it("날짜·항목 머리는 남기고 키워드·내려받기 칸은 버린다", () => {
+    const out = stripPageChrome(MND);
+    expect(out).toContain("1.Date：");
+    expect(out).toContain("6 a.m. Dec. 22 (Tue.)");
+    expect(out).toContain("17 sorties of PLA aircraft");
+    expect(out).not.toContain("Keywords");
+    expect(out).not.toContain("Number of downloads");
+    expect(out).not.toContain("Opens in a new window");
+  });
+
+  it("긴 본문 문장 속 이메일·전화·주소는 지우고 문장은 살린다", () => {
+    const line =
+      "The ministry said the sanctions would take effect immediately and that affected firms may write to press@example.gov or call 202-555-0143 for guidance, with details posted at https://example.gov/sanctions for the public.";
+    const out = stripPageChrome(line);
+    expect(out).toContain("The ministry said the sanctions would take effect immediately");
+    expect(out).not.toContain("press@example.gov");
+    expect(out).not.toContain("202-555-0143");
+    expect(out).not.toContain("https://");
+  });
+});
+
+describe("본문 끝 표시에서 자른다 (2026-12-23 국회 보도자료 — 개인정보 처리방침·이용약관이 통째로 붙던 문제)", () => {
+  const ASSEMBLY = [
+    "본문내용 바로가기",
+    "통합검색",
+    "국회활동",
+    "목록",
+    "열람하신 페이지에서 제공하는 정보에 만족하십니까?",
+    "보도자료",
+    "인간 개입 없는 자율살상무기체계 국제 규제 논의 본격화…한국, 국제규범 형성에 주도적으로 참여해야",
+    "기획관리관 기획협력담당관실",
+    "작성일 2026-12-23",
+    "조회수 80",
+    "인간 개입 없는 자율살상무기체계 국제 규제 논의 본격화…",
+    "한국, 국제규범 형성에 주도적으로 참여해야",
+    "- 자율살상무기체계 규제 관련 국제문서 논의 2028년까지 지속하기로",
+    "□ 국회입법조사처(처장 이관후)는 「AI 기반 자율살상무기체계에 대한 국제법적 규제 논의」 보고서를 발간했다.",
+    "○ 이번 제7차 검토회의는 자율살상무기체계 규제에 대한 법적 구속력 있는 국제문서 마련 여부로 기대를 모았으나, 최종 문서의 법적 성격과 형식에 관한 결정은 2028년으로 미뤄졌다.",
+    "※ 자세한 내용은 보고서를 참고하여 주시고, 담당자에게 문의 바랍니다.",
+    "담당자: 정치행정조사실 외교안보팀 조유미 입법조사관(02-6788-4552)",
+    "첨부파일 :",
+    "[보도자료]자율살상무기체계 국제 규제 논의 이어져.pdf",
+    "이전글",
+    "다음글",
+    "개인정보 처리방침",
+    "ㆍ국회사무처는 「개인정보 보호법」에 따라 정보주체의 개인정보 및 권익을 보호하고, 개인정보와 관련한 정보주체의 고충을 원활하게 처리할 수 있도록 다음과 같은 개인정보 처리방침을 두고 있습니다.",
+    "제1조(목적) 대한민국국회 홈페이지 이용약관은 국회와 이용자의 권리·의무·책임사항과 기타 필요한 사항을 규정함을 목적으로 합니다.",
+  ].join("\n");
+
+  it("제목·요지는 남기고 담당자 전화·첨부파일·처리방침·약관은 버린다", () => {
+    const out = stripPageChrome(ASSEMBLY);
+    expect(out).toContain("국회입법조사처(처장 이관후)는");
+    expect(out).toContain("2028년으로 미뤄졌다");
+    expect(out).toContain("한국, 국제규범 형성에 주도적으로 참여해야");
+    for (const junk of ["02-6788", "첨부파일", ".pdf", "이전글", "개인정보 처리방침", "이용약관", "만족하십니까", "조회수"]) {
+      expect(out, junk).not.toContain(junk);
+    }
+  });
+});
+
+describe("국무부 보도문 — 이미 깔끔한 글은 그대로 (2026-12-23)", () => {
+  it("본문·날짜는 남기고 끝의 태그 칸만 버린다", () => {
+    const text = [
+      "hide",
+      "Secretary Rubio’s Call with Brazilian Foreign Minister Vieira",
+      "Readout",
+      "Office of the Spokesman",
+      "December 22, 2026",
+      "Today, Secretary of State Marco Rubio and Brazilian Foreign Minister Mauro Vieira spoke. They agreed that Brazil will grant agrément and issue a visa for the U.S. ambassador-designate.",
+      "Tags",
+      "Bilateral Relations and Engagement",
+      "Brazil",
+    ].join("\n");
+    const out = stripPageChrome(text);
+    expect(out).toContain("December 22, 2026");
+    expect(out).toContain("Today, Secretary of State Marco Rubio");
+    expect(out).not.toContain("Bilateral Relations");
+    expect(out).not.toContain("hide");
   });
 });
