@@ -90,7 +90,8 @@ VerdictGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들거�
 로딩 화면(`GlobeLoadingScreen`)의 셰이더 지구와 퍼센트 원을 걷어내고 C안 엠블럼 심볼(`VerdictGlobeEmblemSymbol`, compact)을 가운데에 놓았다. 웹 아이콘의 파란 구슬도 같은 엠블럼으로 바꿨다. 파란 구슬은 어느 서비스에나 붙일 수 있는 그림이고 앰버 한 점 규칙과도 색이 달랐다.
 - **로딩 화면**: WebGL을 쓰지 않는다. 배경은 정적 먹색에 엠블럼 뒤 앰버 번짐 한 곳(7%)뿐이다. 엠블럼은 3.6초 주기로 숨쉬고(`opacity`·`scale`), 모션 줄이기에서는 멈춘다. 퍼센트는 왼쪽 아래 모서리에 크고 가볍게(`data-loading-percent`, 가는 굵기 300) 두고, 화면 아래 끝 2px 선이 같은 값으로 앰버색으로 찬다(`transform: scaleX`만 바뀐다). `aria-label`의 「로딩 중, N퍼센트」와 `yieldGpu`·`waitingForMap` 속성은 그대로다. `yieldGpu`는 이제 받기만 하고 쓰지 않는다.
 - **웹 아이콘**: `public/brand/emblem-symbol.svg`는 `npx tsx scripts/render-emblem-svg.tsx`로 컴포넌트에서 굽는다. `scripts/generate-app-icons.js`가 이 SVG를 어두운 바탕 위 한 변의 78%로 올려 `icon-512.png`·`apple-icon-180.png`·`src/app/icon.png`·`apple-icon.png`를 만든다. `src/app/favicon.ico`(16·32·48)도 같은 그림이다. 엠블럼을 고치면 SVG를 다시 굽고 아이콘을 다시 만든다.
-- **한계**: 스토어 앱 아이콘·스플래시(`npm run icons:native`, android·ios 폴더)는 아직 파란 구슬이다. 스토어 제출 때 같이 바꿔야 한다. 로딩 화면은 실제 앱이 아니라 같은 마크업을 따로 그려 크롬 헤드리스로 한 장 찍어 봤다(1280×720, 한글 글꼴은 달랐다). 숫자(엠블럼 크기 15rem 상한, 퍼센트 6rem, 번짐 7%)는 시작값이고 폰 화면은 못 봤다. `og-1200x630.png`는 경위선 지구본이라 건드리지 않았다.
+- **스토어 앱 아이콘·스플래시(2026-12-23)**: `scripts/generate-native-icons.js`(`npm run icons:native`)도 같은 `emblem-symbol.svg`를 얹는다. 런처는 한 변의 78%, 둥근 아이콘은 70%, 적응형 전경은 62%(가운데 72dp 원 안), 스플래시는 짧은 변의 30%다. 테마 아이콘(단색)은 엠블럼 선을 흰색으로 바꾼 것이고, 알림 아이콘은 24dp에서 선이 뭉개져 고리와 점으로 그대로 뒀다. 이미 설치된 앱과 스토어에는 다음 빌드·제출 때부터 반영된다.
+- **한계**: 로딩 화면은 실제 앱이 아니라 같은 마크업을 따로 그려 크롬 헤드리스로 한 장 찍어 봤다(1280×720, 한글 글꼴은 달랐다). 숫자(엠블럼 크기 15rem 상한, 퍼센트 6rem, 번짐 7%)는 시작값이고 폰 화면은 못 봤다. `og-1200x630.png`는 경위선 지구본이라 건드리지 않았다.
 
 ## AI 출력 무근거 차단 가드 (2026-12-19)
 
