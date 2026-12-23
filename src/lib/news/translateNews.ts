@@ -2,6 +2,7 @@
  * RSS·GDELT 뉴스 번역 — UI 언어에 맞춤 (ko↔en).
  * Telegram OSINT 텍스트는 이 경로에 절대 넣지 않음 — @see src/lib/licensing/telegramOsintPolicy.ts
  */
+import { translateGuardStats } from "@/lib/translateGuard";
 import {
   isMostlyEnglish,
   isMostlyKorean,
@@ -164,7 +165,7 @@ export async function translateNewsStreamPayload(
   const localized =
     lang === "ko" ? dropUntranslatedHeroes(translated) : dropUntranslatedForEnglish(translated);
   // 히브리어·중국어 원문은 영문으로 옮긴 뒤에야 소음인지 읽힌다 — 번역 뒤에 한 번 더 거른다
-  return sanitizeNewsPayload(localized);
+  return { ...sanitizeNewsPayload(localized), translation: translateGuardStats() };
 }
 
 function collectTitles(payload: NewsStreamPayload): string[] {
