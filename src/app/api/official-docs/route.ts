@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, isNull, like, lte, or, sql } from "drizzle-orm";
+import { DPRK_GIST_EN, DPRK_GIST_KO, isKrBlockedDprkUrl } from "@/lib/dprkMedia";
 import { NextResponse } from "next/server";
 import { getDb, isD1Unavailable } from "@/db";
 import { officialDocFeed, officialDocPoll } from "@/db/schema";
@@ -69,6 +70,28 @@ function publicDoc(row: Record<string, unknown>): Record<string, unknown> {
   void archiveTries;
   // 교전국·당사자 발행처 문서는 판정을 확인(confirmed)으로 올리지 않는다 — 같은 라벨로 분리한다
   const party = partyStatementOf({ url: String(row.url ?? "") });
+  // 북한 매체(조선중앙통신 등) — 국내 접속 차단. 요약·보관본·파일은 내보내지 않고 거리 두기 한 줄과 차단 표시만 싣는다(`dprkMedia.ts`)
+  const krBlocked = isKrBlockedDprkUrl(String(row.url ?? ""));
+  if (krBlocked) {
+    return {
+      ...rest,
+      summary: DPRK_GIST_EN,
+      summaryEn: DPRK_GIST_EN,
+      summaryKo: DPRK_GIST_KO,
+      archiveUrl: "",
+      pdfUrl: "",
+      mediaUrl: "",
+      mediaType: "",
+      mediaThumbUrl: "",
+      fileAvailable: false,
+      fileSaved: false,
+      fileRendered: false,
+      krBlocked: true,
+      partyOnly: party !== null,
+      partyVerdict: party ? party.verdict : null,
+      partySide: party ? party.side : null,
+    };
+  }
   return {
     ...rest,
     fileAvailable: Boolean(fileKey) && fileDisplayAllowed(String(row.issuerId ?? "")),

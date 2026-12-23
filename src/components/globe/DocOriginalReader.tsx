@@ -6,6 +6,7 @@ import { AnalysisSection } from "@/components/globe/AnalysisSection";
 import { KoreaInsightCard } from "@/components/globe/KoreaInsightCard";
 import { DocPdfFrame } from "@/components/globe/DocPdfFrame";
 import { DocMediaPreview } from "@/components/globe/DocMediaPreview";
+import { KR_BLOCKED_LABEL_EN, KR_BLOCKED_LABEL_KO } from "@/lib/dprkMedia";
 import { DocOperationLocationButton } from "@/components/globe/DocOperationLocationButton";
 import { PartyStatementBadge } from "@/components/globe/PartyStatementBadge";
 import { OfficialDocBriefPanel } from "@/components/globe/OfficialDocBriefPanel";
@@ -84,6 +85,12 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
         {en ? "Original" : "원문"}
       </p>
       <h3 className="mt-0.5 font-serif text-base font-semibold leading-snug sm:text-lg">{title}</h3>
+      {doc.krBlocked ? (
+        // 북한 매체 — 국내 접속 차단. 본문·사진 없이 제목 번역과 원문 링크만 싣는다(`dprkMedia.ts`)
+        <p className="mt-1.5 inline-block rounded-sm border border-[#8b2c2c]/40 px-1.5 py-0.5 text-micro font-semibold" style={{ color: "#8b2c2c" }}>
+          {en ? KR_BLOCKED_LABEL_EN : KR_BLOCKED_LABEL_KO}
+        </p>
+      ) : null}
       {party ? (
         <div className="mt-1.5">
           <PartyStatementBadge doc={doc} en={en} withSource />

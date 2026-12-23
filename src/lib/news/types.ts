@@ -28,6 +28,8 @@ export type { EconomyNewsGenre, EconomyGenreFilter } from "@/lib/news/economyGen
 
 export type NewsStreamItem = {
   id: string;
+  /** 국내 접속 차단 북한 매체 글 — 본문·사진 없이 제목·원문 링크만 싣는다(`dprkMedia.ts`) */
+  krBlocked?: boolean;
   /** 원문 제목 (EN 또는 소스 언어) */
   title: string;
   /** 한국어 번역 제목 — KO UI에서 우선 */

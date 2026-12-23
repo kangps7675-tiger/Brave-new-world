@@ -17,6 +17,7 @@
 import officialFeeds from "@/data/officialFeeds.json";
 import officialListPages from "@/data/officialListPages.json";
 import { decodeHtmlEntities } from "@/lib/htmlEntities";
+import { isKrBlockedDprkUrl } from "@/lib/dprkMedia";
 import { officialSiteFromHost } from "@/lib/officialSites";
 import {
   coolingDown,
@@ -72,13 +73,17 @@ export type OfficialFulltextUrlReason =
   | "credentials"
   | "port"
   | "pdf"
-  | "host-not-allowed";
+  | "host-not-allowed"
+  /** 국내 접속 차단 북한 매체 — 본문을 옮겨 싣지 않는다(`dprkMedia.ts`) */
+  | "kr-blocked";
 
 export type OfficialFulltextUrlCheck =
   | { ok: true; url: URL }
   | { ok: false; reason: OfficialFulltextUrlReason };
 
 function hostAllowed(host: string): boolean {
+  // 북한 매체는 공식 목록에 있어도 본문을 열지 않는다 — 리다이렉트로 들어와도 끊긴다(`dprkMedia.ts`)
+  if (isKrBlockedDprkUrl(`https://${host}/`)) return false;
   if (officialSiteFromHost(host) !== null) return true;
   for (const allowed of OFFICIAL_FEED_HOSTS) {
     if (host === allowed || host.endsWith(`.${allowed}`)) return true;
@@ -103,6 +108,7 @@ export function checkOfficialFulltextUrl(raw: string): OfficialFulltextUrlCheck 
   if (url.username || url.password) return { ok: false, reason: "credentials" };
   if (url.port && url.port !== "80" && url.port !== "443") return { ok: false, reason: "port" };
   if (/\.pdf$/i.test(url.pathname)) return { ok: false, reason: "pdf" };
+  if (isKrBlockedDprkUrl(url.toString())) return { ok: false, reason: "kr-blocked" };
 
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
   if (!host || !host.includes(".") || IP_LITERAL.test(host) || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {

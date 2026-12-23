@@ -19,6 +19,7 @@
  */
 
 import { dropDomesticNoiseFromPayload, isRelocationNews } from "@/lib/news/domesticNonSecurityNoise";
+import { applyDprkMediaPolicy, isKrBlockedDprkUrl } from "@/lib/dprkMedia";
 import { dropRumorTabloidNoiseFromPayload } from "@/lib/news/rumorTabloidNoise";
 import { dropUnconfirmedTier3FromPayload } from "@/lib/news/breakingGrade";
 import { isEconomySectionItem, isPodcastItem, isRoundupItem, isStatisticsItem } from "@/lib/news/pipeline";
@@ -334,6 +335,19 @@ function deskPins(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
  * 데스크를 한 번 돌린다. 빈 페이로드·모으는 중 페이로드는 그대로 돌려준다.
  * 두 번 돌려도 결과가 같다(접힌 기사는 `folded`에 쌓이고, 수는 새로 뺀 만큼만 는다).
  */
+/** 북한 매체 글은 본문·사진을 덜어 내고 차단 표시를 붙인다(`dprkMedia.ts`) */
+function applyDprkPolicyToPayload(payload: NewsStreamPayload): NewsStreamPayload {
+  const all = [...(payload.hero ? [payload.hero] : []), ...(payload.flashHeroes ?? []), ...payload.verified, ...payload.stateMedia];
+  if (!all.some((i) => isKrBlockedDprkUrl(i.link) && !i.krBlocked)) return payload;
+  return {
+    ...payload,
+    hero: payload.hero ? applyDprkMediaPolicy(payload.hero) : null,
+    flashHeroes: payload.flashHeroes?.map((i) => applyDprkMediaPolicy(i)),
+    verified: payload.verified.map((i) => applyDprkMediaPolicy(i)),
+    stateMedia: payload.stateMedia.map((i) => applyDprkMediaPolicy(i)),
+  };
+}
+
 export function runNewsDesk(payload: NewsStreamPayload): NewsStreamPayload {
   if (payload.pending || itemCount(payload) === 0) return payload;
   // 빌드 때 한 번, 나가기 직전에 한 번 돈다 — 앞서 센 수에 이번에 더 뺀 수를 보탠다
@@ -344,13 +358,14 @@ export function runNewsDesk(payload: NewsStreamPayload): NewsStreamPayload {
     changed = true;
     report[reason] = (report[reason] ?? 0) + n;
   };
-  let out = deskTopic(payload, tally);
+  let out = deskTopic(applyDprkPolicyToPayload(payload), tally);
   out = deskDuplicates(out, tally);
   out = deskSources(out, tally);
   out = deskTranslation(out, tally);
   out = deskBreakingSlots(out, tally);
   out = deskPins(out, tally);
   // 거른 것이 없으면 같은 객체를 돌려준다 — 부르는 쪽이 「바뀌지 않음」을 객체 비교로 안다
-  if (!changed) return payload;
+  // 북한 매체 처리는 거른 수에 들지 않지만 바뀐 사본을 내보내야 한다
+  if (!changed) return applyDprkPolicyToPayload(payload);
   return { ...out, desk: report };
 }
