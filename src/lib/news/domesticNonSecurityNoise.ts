@@ -200,6 +200,8 @@ const SHOPPING_RE =
 /** 생활·연예의 나머지 꼴 — 약한 갈래 */
 const LIFESTYLE_RES: RegExp[] = [
   /\b(?:actor|actress|filmmaker|film director|singer|rapper|oscar[- ]winning|grammy[- ]winning|hollywood (?:star|legend|icon))\b[^.]{0,80}\b(?:dies|died|dead at|passed away|death)\b|(?:배우|가수|영화감독|오스카)[^.]{0,40}(?:세상을\s?떠났|별세|숨져|사망)/i,
+  // 히브리어 원문 부고 — 번역이 빠진 빌드에서는 제목이 원문 그대로라 한국어 꼴로는 안 잡힌다(Walla 클린트 이스트우드)
+  /(?:השחקן|השחקנית|הזמר|הזמרת|הבמאי|הבמאית)[^.]{0,80}(?:הלך לעולמו|הלכה לעולמה|נפטר|נפטרה)/,
   /\bbrand (?:campaign|film|ambassador)s?\b|\bcampaign film\b|\bad campaign\b|브랜드\s?캠페인/i,
   /\b(?:characters?|words?)\b[^.]{0,30}\b(?:of|for) (?:the )?year\b|올해의\s?(?:단어|한자|사자성어)/i,
 ];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRssXml } from "@/lib/news/rssParser";
+import { looksLikeOutletName, parseRssXml } from "@/lib/news/rssParser";
 
 function feed(itemXml: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -209,3 +209,26 @@ describe("parseRssXml — 구글 뉴스의 실제 발행 매체", () => {
   });
 });
 
+
+describe("제목 꼬리를 발행처로 떼는 기준 (2026-12-23)", () => {
+  it("매체 이름은 떼고, report·analysis·제목 조각은 제목에 남긴다", () => {
+    expect(looksLikeOutletName("Reuters")).toBe(true);
+    expect(looksLikeOutletName("The Times of Israel")).toBe(true);
+    expect(looksLikeOutletName("report")).toBe(false);
+    expect(looksLikeOutletName("Analysis")).toBe(false);
+    expect(looksLikeOutletName("…פרסום ראשון")).toBe(false);
+  });
+
+  it("JPost 「… - report」는 발행처가 report가 되지 않는다", () => {
+    const items = parseRssXml(
+      feed(`
+      <item>
+        <title>US agencies find Nvidia chips inside AI-guided Iranian drones used to target US forces - report</title>
+        <link>https://www.jpost.com/international/article-919065</link>
+        <pubDate>Wed, 23 Dec 2026 00:46:13 GMT</pubDate>
+      </item>`),
+    );
+    expect(items[0]!.publisher).toBeUndefined();
+    expect(items[0]!.title).toMatch(/- report$/);
+  });
+});
