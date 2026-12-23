@@ -29,6 +29,50 @@ const MARKET_DROPS_RE =
 
 const RULES: readonly Rule[] = [
   {
+    // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
+    // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
+    from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고가/g,
+    to: "주식이",
+  },
+  {
+    // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
+    // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
+    from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고는/g,
+    to: "주식은",
+  },
+  {
+    // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
+    // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
+    from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고를/g,
+    to: "주식을",
+  },
+  {
+    // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
+    // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
+    from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고/g,
+    to: "주식",
+  },
+  {
+    // 우크라이나 여당 「Servant of the People」(국민의 종)이 「인민의 종파」로(24차 점검)
+    source: /\bServant of the People\b/i,
+    from: /인민의\s*(?:종파|종|하인|봉사자|머슴)|국민의\s*(?:종파|하인|봉사자)/g,
+    to: "국민의 종",
+  },
+  {
+    // 러시아 내전이 미국 「남북 전쟁」으로(24차 점검)
+    source: /\bRussian Civil War\b|\bCivil War\b[^.]{0,60}\b(?:Russia|Russian|Bolshevik|Soviet|Red Army|White Army|Tsar)|\b(?:Russia|Russian|Bolshevik|Soviet|Red Army|White Army)\b[^.]{0,60}\bCivil War\b/i,
+    from: /남북\s*전쟁/g,
+    to: "러시아 내전",
+  },
+  {
     // 「indigenous」(국산) 무기·사업이 「원주민」으로(23차 점검: Project 77)
     source: /\bindigenous(?:ly)?\b[^.]{0,60}\b(?:project|submarines?|frigates?|destroyers?|carriers?|fighters?|missiles?|jets?|aircraft|warships?|systems?|reactors?|engines?|drones?|tanks?|weapons?|production|built|developed|designed)\b/i,
     from: /원주민(?:의)?/g,
@@ -564,6 +608,14 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\b(?:mutual|national[- ]currency)\s+settlements\b/gi, "mutual payments"],
   // 19차 점검: 「analyst calls」(전망)가 「분석가 전화」로, 「ahead of」(앞두고)가 「…보다」로 옮겨졌다
   [/\banalysts?['’]?\s+calls\b(?=\s*(?:[:\-–—|]|for\b|on\b|after\b|$))/gi, "analyst forecasts"],
+  // 24차 점검: 「Torches $86 Billion of … Fortune」→「재산이 860억 달러에 달했다」, 「Slip on Supply Gains」→「공급 감소」,
+  // 「Is Short the Equivalent of」→「맞먹는」, 「Braces for」→「교정기」, 「Supplies Post Weekly Increase」
+  [/\b(torch(?:es|ed)?|incinerat(?:es|ed)|vaporiz(?:es|ed))\s+(\$[\d.,]+\s*(?:billion|million|bn|b|m|trillion|tn)?)\s+of\b/gi, "wipes out $2 from"],
+  [/\bslip(?:s|ped)? on supply gains\b/gi, "fall as supply rises"],
+  [/\bsupply gains\b/gi, "rising supply"],
+  [/\bis short (?:by )?the equivalent of\b/gi, "lacks capacity equal to"],
+  [/\bbraces? for\b/gi, "prepares for"],
+  [/\b(supplies|inventories|stockpiles|stocks)\s+post\s+(?:a\s+)?((?:weekly|monthly|surprise|first|second|third)\s+)?(increase|gain|rise|build|decline|drop|draw)\b/gi, "$1 show a $2$3"],
   // 22차 점검: 「in the run-up to」가 「준비 기간에」·「준비하는 동안」으로 옮겨져 「before」로 바꾼다
   [/\bahead of\b/gi, "before"],
   // 「Oil Returns Gains」(오른 폭을 반납)이 「석유 수익이 상승」으로
@@ -668,6 +720,11 @@ export function isMeaningFlip(source: string, translated: string): boolean {
   if (/\w-annexed\b/i.test(src) && !/(?<![-\w])annex(?:es|ed|ing)\b/i.test(src) && /(?:합병|병합)(?:했|하였|한다|하다|해)/.test(ko)) return true;
   // 「left open how long」(정하지 않았다)가 「공개했다」로(20차 점검) — 원문은 열어 두었다(미정)는 뜻이다
   if (/\bleft open\b|\bleaves? open\b/i.test(src) && /공개(?:했|하였|한다|함)/.test(ko) && !/미정|열어|정하지|밝히지/.test(ko)) return true;
+  // 24차 점검: 재산·시총이 날아갔는데(torches·wipes out) 「달했다·늘었다」, 공급이 느는데(supply gains) 「공급 감소」,
+  // 전력이 모자라는데(is short) 「맞먹는다」
+  if (/\b(?:torch(?:es|ed)?|wipes? out|wiped out|erases?|erased|incinerat\w*|vaporiz\w*)\b[^.]{0,40}\$[\d.,]+/i.test(src) && /(?:달했|늘었|증가|불어|도달|많아)/.test(ko) && !/(?:날|사라|잃|감소|증발|줄|손실|타격|떨어)/.test(ko)) return true;
+  if (/\b(?:supply gains|supplies (?:rise|rising|grow|increase)|rising supply|supply (?:rises|grows|increases))\b/i.test(src) && /공급(?:량)?[이가은는]?\s*(?:감소|줄|축소|부족)/.test(ko)) return true;
+  if (/\bis short (?:by )?(?:the equivalent of|\d)/i.test(src) && !/(?:부족|모자|못 미|달리|모잘)/.test(ko)) return true;
   // 「returns/gives back/pares gains」(오른 폭 반납)가 「수익 상승」으로(22차 점검)
   if (/\b(?:returns?|returned|gives? back|gave back|pares?|pared)\s+(?:(?:its|some|all|most|earlier|early|recent|the)\s+)*gains\b/i.test(src) && /(?:수익|이익|상승분?)[이가은는을를]?\s*(?:상승|증가|늘|올|돌아)/.test(ko) && !/반납|하락|축소|내주|되돌|줄/.test(ko)) return true;
   // 「cashing in」(이득을 봄)이 「돈을 쓴다」로, 「hold up」(버팀)이 「정체·지연」으로(21차 점검)

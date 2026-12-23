@@ -270,6 +270,12 @@ const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה(?! ראש)|(?:^|\s)ירי(?
 const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל(?!ת ראש)|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
 const FESTIVITY_GUIDE_RE =
   /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
+/** 24차 점검: 문학상, 제한속도 안내, 문화유산 복원 */
+const BOOK_PRIZE_RE = /\bbook prize\b|\bliterary (?:prize|award|festival)\b|\bbook (?:awards?|fair)\b/i;
+const SPEED_LIMIT_RE = /\bspeed limits?\b|\bspeed cameras?\b|\btraffic fines?\b/i;
+const HERITAGE_RESTORE_RE =
+  /\brestor(?:ation|ed|es|e|ing)\b[^.]{0,50}\b(?:tower|cathedral|church|monument|palace|museum|mosque|fresco|statue|landmark|heritage)\b|\b(?:tower|cathedral|church|monument|palace|museum|mosque|landmark)\b[^.]{0,40}\brestor(?:ation|ed)\b/i;
+const HERITAGE_WAR_RE = /\b(?:shell\w*|strike|struck|bomb\w*|destroy\w*|damaged by|drone|missile|war damage)\b/i;
 /** 23차 점검: 히브리어 광견병(자칼) 지역 소식, 음반·합창 문화 기사, 해군·해경의 지역 구조, 군사 낱말 없는 데이터센터 기사 */
 const HEBREW_RABIES_RE = /כלבת|תנים?\b|תן נגוע/;
 const MUSIC_RELEASE_RE =
@@ -533,6 +539,9 @@ export function classifyDomesticNonSecurityNoise(
   if (MINOR_SURGERY_RE.test(t)) return "health";
   if (HEBREW_RABIES_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "health";
   if (MUSIC_RELEASE_RE.test(t)) return "lifestyle";
+  if (BOOK_PRIZE_RE.test(t)) return "lifestyle";
+  if (SPEED_LIMIT_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "municipal";
+  if (HERITAGE_RESTORE_RE.test(t) && !HERITAGE_WAR_RE.test(t)) return "history";
   if (LOCAL_RESCUE_RE.test(t)) return "accident";
   // 데이터센터 요금·인허가 — 「nuclear-powered」·「tariffs」가 붙어도 산업 기사다(23차 점검). 군사 낱말이 있으면 남긴다
   if (DATA_CENTER_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t) && !isStrategicInvestmentNews(t)) return "data-center";

@@ -87,7 +87,7 @@ export const ECONOMY_SOFT_NOISE_RE =
  * (2026-12-23 12·13차 점검). 아래 대형·초대형 기업 이름이 붙으면 거르지 않는다(필성 님: 「그 기준에껀 빼지마셈」).
  */
 const ECONOMY_CORPORATE_ROUTINE_RE =
-  /\b(?:(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|egm|agm|meetings? of creditors|creditors'?\s?meetings?|contributories|(?:its|their) own landlord|warehouse (?:deal|purchase|lease))\b|주주총회|решения банка россии в отношении|обеспечение по операциям|^\s*инсайдерская информация|памятных и инвестиционных монет|распространени[а-яё]* монет/i;
+  /\b(?:(?:extraordinary|annual)\s(?:gms|general\s(?:meeting|assembly)|shareholders'?\s?meeting)|egm|agm|meetings? of creditors|creditors'?\s?meetings?|contributories|(?:its|their) own landlord|warehouse (?:deal|purchase|lease))\b|주주총회|решения банка россии в отношении|обеспечение по операциям|^\s*инсайдерская информация|памятн[а-яё]* (?:и инвестиционн[а-яё]* )?монет|инвестиционн[а-яё]* монет|распространени[а-яё]* монет/i;
 
 /**
  * 섹터별 대형·초대형 기업 — 필성 님이 트레이더 판에 넣은 8개 섹터의 대표 기업(2026-12-23:
@@ -236,6 +236,9 @@ const CLICKBAIT_ANALYSIS_RE =
 /** 23차 점검: 예금 상품 소개(CNBC Select 「Earn 4% with this CD」), 「3 Natural Gas Stocks for 2027」 종목 목록 */
 const SAVINGS_PROMO_RE =
   /\bearn (?:up to )?\d+(?:\.\d+)?%[^.]{0,30}\b(?:with|on)\b|\b(?:cd|certificate of deposit|high[- ]yield savings|savings account|money market account)\b[^.]{0,40}\b(?:rates?|apy|earn|best)\b|\b(?:best|top) (?:cd|savings) rates?\b|^\s*\d+\s+[^.]{0,40}\bstocks (?:for|to watch in) (?:20\d\d|the new year|next year)\b/i;
+/** 24차 점검: 크리스마스 선물바구니 적금, 「6 stats」 홍보글, 옵션 거래법, 「Stock Could Hit $1,000」, 예금 갈아타기, 지역 기름값 */
+const CONSUMER_FLUFF_RE =
+  /\bhampers?\b|\bchristmas (?:savings|club|hamper) schemes?\b|^\s*\d+\s+(?:stats|statistics|facts|numbers|charts|things)\b|\b\d+\s+stats\b[^.]{0,40}\b(?:about|behind|from|show)\b|\bhow to (?:trade|play|use)\b[^.]{0,40}\boptions?\b|\boptions? (?:trade|trading strategy|play) (?:for|on|ahead of|around)\b|\bstock (?:could|will|may|might) (?:hit|reach|soar to|climb to|top)\b|\bcash[- ]?maxx\w*\b|\bswitch(?:ing)? (?:your )?(?:savings|bank|checking)(?: accounts?)?\b|\bgas prices?\b[^.]{0,50}\b(?:mississippi|alabama|louisiana|georgia|tennessee|kentucky|arkansas|oklahoma|missouri|iowa|kansas|ohio|indiana|michigan|wisconsin|minnesota|carolina|virginia|florida|texas|arizona|nevada|utah|oregon|colorado|county|statewide|in town|near you)\b|\b(?:mississippi|alabama|louisiana|tennessee|kentucky|arkansas|oklahoma|missouri|iowa|kansas|indiana|michigan|wisconsin|minnesota|carolina|virginia|county|statewide)\b[^.]{0,40}\bgas prices?\b/i;
 const PRICE_TARGET_RE = /\bprice targets?\b|\btarget price\b|목표\s?주가/i;
 const SMALL_EARNINGS_RE =
   /\b(?:quarterly|q[1-4]|first[- ]half|first (?:three|nine) (?:quarters|months)|full[- ]year|annual) (?:results|earnings|profits?|revenue|sales|net)\b|\bfirst (?:three|nine) (?:quarters|months)\b|\b(?:net|operating) (?:profit|income|loss)\b|영업이익|순이익|매출액|분기\s?실적/i;
@@ -252,6 +255,7 @@ export function isEconomySoftNoise(text: string): boolean {
   // 22차 점검: 금값 영상 분석·「Forget Nvidia. This Stock…」 낚시 제목, 8개 섹터 밖 회사 목표주가(디즈니)
   if (CLICKBAIT_ANALYSIS_RE.test(text)) return true;
   if (SAVINGS_PROMO_RE.test(text)) return true;
+  if (CONSUMER_FLUFF_RE.test(text)) return true;
   if (PRICE_TARGET_RE.test(text) && !SECTOR_GENRES.some((g) => ECON_GENRE_CONTENT_RE[g].test(text)) && !/\b(?:nvidia|apple|microsoft|alphabet|google|amazon|meta|tesla|tsmc|samsung|broadcom|amd|intel|exxon|chevron|shell|bp|aramco)\b/i.test(text)) return true;
   // 대형 기업이 아니고 8개 섹터 낱말도 없는 회사 실적 — 대만 내수 전선회사, 네슬레 실적 일정(21차 점검)
   if (SMALL_EARNINGS_RE.test(text) && !isMajorCompanyNews(text) && !SECTOR_GENRES.some((g) => ECON_GENRE_CONTENT_RE[g].test(text))) return true;
