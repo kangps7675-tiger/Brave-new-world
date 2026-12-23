@@ -53,6 +53,8 @@ vi.mock("@/db", () => ({
 }));
 
 const DAY = 86_400_000;
+// 자료마다 Date.now()를 따로 읽으면 밀리초가 넘어가는 순간 발행 순서가 바뀌어 간헐적으로 실패했다
+const BASE_TIME = Date.now() - DAY;
 
 function material(id: string, quote: string, over: Record<string, unknown> = {}) {
   return {
@@ -64,8 +66,8 @@ function material(id: string, quote: string, over: Record<string, unknown> = {})
     title: `Material ${id}`,
     titleKo: "",
     url: `https://example.org/${id}`,
-    publishedAt: new Date(Date.now() - DAY).toISOString(),
-    firstSeenAt: new Date(Date.now() - DAY).toISOString(),
+    publishedAt: new Date(BASE_TIME).toISOString(),
+    firstSeenAt: new Date(BASE_TIME).toISOString(),
     quote,
     docKind: "",
     ...over,

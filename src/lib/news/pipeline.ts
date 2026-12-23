@@ -152,7 +152,19 @@ const HERO_FRESH_MAX_MIN = 360; // 6시간
 const HERO_VERY_FRESH_MIN = 90; // Tier3 단독 허용 창
 const HERO_FALLBACK_MAX_MIN = 1_440;
 
+/**
+ * 팟캐스트·방송 회차는 속보가 아니다. 연구소 피드의 «Episode 9: Sanctions in 2026»이
+ * 안보 낱말(sanctions) 때문에 A등급 hero로 떴다(2026-12-23 점검).
+ */
+const PODCAST_TITLE = /^\s*(?:the\s+)?(?:episode|ep\.?|season)\s*\d+\b|\bpodcast\b|\bwebinar\b/i;
+const PODCAST_LINK = /\/podcasts?\/|\/episodes?\/|(?:^|\.)(?:podcasts\.apple\.com|open\.spotify\.com|soundcloud\.com|anchor\.fm|buzzsprout\.com)\b/i;
+
+export function isPodcastItem(item: Pick<NewsStreamItem, "title" | "link">): boolean {
+  return PODCAST_TITLE.test(item.title ?? "") || PODCAST_LINK.test(item.link ?? "");
+}
+
 export function isHeroEligible(item: NewsStreamItem): boolean {
+  if (isPodcastItem(item)) return false;
   // 주간 분석·연구소 글은 속보 hero에 올리지 않음 (허브 모니터 전용).
   // 다만 확인된 싱크탱크·의회 청문·정보기관 발표가 안보 사안을 다루면 속보로 올린다 —
   // 국내 매체보다 먼저 짚어야 하는 사안이고, 출처가 주소나 발행처로 확인된 건만 해당한다.

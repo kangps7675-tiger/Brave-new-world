@@ -105,3 +105,46 @@ describe("해안 바로 앞 해상 좌표는 맞는 좌표라 옮기지 않는�
     expect(out.lng).toBe(42.3);
   });
 });
+
+describe("원천 좌표가 상세 문구와 크게 어긋나면 문구를 믿는다 (261번)", () => {
+  it("«7NM southeast of Khor Fakkan»인데 좌표가 파키스탄 앞바다면 코르파칸 앞바다로 옮긴다", () => {
+    const out = repairMaritimeAlert({
+      lat: 25.27,
+      lng: 65.48,
+      region: "IO",
+      place: "Gulf of Oman",
+      detail: "Incident 7NM southeast of Khor Fakkan, UAE. Vessel struck by unknown projectile.",
+    });
+    expect(out.coordRepaired).toBe(true);
+    expect(out.rawLng).toBe(65.48);
+    expect(out.lng).toBeGreaterThan(56);
+    expect(out.lng).toBeLessThan(57);
+    expect(out.lat).toBeGreaterThan(25);
+    expect(out.lat).toBeLessThan(25.4);
+  });
+
+  it("문구와 맞는 원좌표(258번 소하르 북쪽 8NM)는 그대로 둔다", () => {
+    const out = repairMaritimeAlert({
+      lat: 24.55,
+      lng: 56.7,
+      region: "IO",
+      place: "Gulf of Oman",
+      detail: "Incident 8NM north of Sohar, Oman. Suspicious approach reported.",
+    });
+    expect(out.coordRepaired).toBeUndefined();
+    expect(out.lat).toBe(24.55);
+    expect(out.lng).toBe(56.7);
+  });
+
+  it("지명이 사전에 없으면 원좌표를 건드리지 않는다(260번 지잔)", () => {
+    const out = repairMaritimeAlert({
+      lat: 17.3,
+      lng: 42.13,
+      region: "RED",
+      place: "Southern Red Sea",
+      detail: "Incident 35NM northwest of Jazan, Saudi Arabia, near Jazan oil terminal.",
+    });
+    expect(out.coordRepaired).toBeUndefined();
+    expect(out.lat).toBe(17.3);
+  });
+});

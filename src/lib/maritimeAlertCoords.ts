@@ -209,6 +209,28 @@ function outOfRegion(lat: number, lng: number, region: string | null | undefined
   return lng < range[0] || lng > range[1] || lat < -60 || lat > 45;
 }
 
+/** 원천 좌표와 상세 문구 좌표가 이 거리보다 벌어지면 문구를 믿는다(시작값, 지명 기준점이 거칠어서 넉넉하게 잡았다) */
+const DETAIL_MISMATCH_KM = 150;
+
+function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+/** 상세 문구의 «N NM 방향 of 지명»만으로 계산한 해상 좌표. 지명이 사전에 없거나 육지면 null */
+function expectedFromDetail(input: MaritimeAlertCoordInput): { lat: number; lng: number } | null {
+  const m = (input.detail ?? "").match(NM_OF_RE);
+  if (!m) return null;
+  const nm = Number(m[1]);
+  const target = lookupPlace(m[3]);
+  if (!target || !Number.isFinite(nm) || nm <= 0 || nm > 200) return null;
+  const p = offsetNm(target.coord[0], target.coord[1], nm, m[2]);
+  return isMaritimeLandPoint(p.lat, p.lng) ? null : p;
+}
+
 /** 이 경보 좌표가 보정이 필요한가 — 내륙 깊숙한 육지거나 지역 범위 밖 */
 export function needsMaritimeCoordRepair(input: MaritimeAlertCoordInput): boolean {
   const lat = input.lat;
@@ -275,7 +297,22 @@ export type MaritimeAlertCoordOutcome<T> = T & {
 export function repairMaritimeAlert<T extends MaritimeAlertCoordFields>(
   incident: T,
 ): MaritimeAlertCoordOutcome<T> {
-  if (!needsMaritimeCoordRepair(incident)) return { ...incident };
+  if (!needsMaritimeCoordRepair(incident)) {
+    // 원천 좌표가 바다 위라도 상세 문구의 «N NM 방향 of 지명»과 크게 어긋나면 문구 쪽이 맞다.
+    // (2026-12-23 점검: 261번 «코르파칸 남동 7NM»이 파키스탄 앞바다 25.27, 65.48에 찍혔다)
+    const expected = expectedFromDetail(incident);
+    if (expected && distanceKm(incident.lat, incident.lng, expected.lat, expected.lng) > DETAIL_MISMATCH_KM) {
+      return {
+        ...incident,
+        lat: expected.lat,
+        lng: expected.lng,
+        coordRepaired: true,
+        rawLat: incident.lat,
+        rawLng: incident.lng,
+      };
+    }
+    return { ...incident };
+  }
   const fixed = repairMaritimeAlertCoords(incident);
   if (fixed) {
     return {
