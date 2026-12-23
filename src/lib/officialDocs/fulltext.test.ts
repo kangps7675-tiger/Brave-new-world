@@ -244,7 +244,7 @@ describe("본문만 가져온다 — 페이지 틀은 버린다 (2026-12-23 DVID
 <h1>Lethal Kinetic Strike, December 22, 2026</h1>
 <div>Video Size: x</div><div>High-Res</div><div>Embed example</div>
 <p>Add the following CSS to the header block of your HTML document. Then add the mark-up below to the body block of the same document.</p>
-<div>(UNDISCLOSED LOCATION) 12.22.2026 Video by U.S. Southern Command Subscribe 30</div>
+<div>(UNDISCLOSED LOCATION) 12.22.2026 Video by U.S. Southern Command</div><div>Subscribe</div><div>30</div>
 <p>${BODY}</p>
 <div>Video Info</div><div>Date Taken: 12.22.2026</div><div>Date Posted: 12.22.2026 22:05</div><div>Category: B-Roll</div>
 <div>Video ID: 1034189</div><div>VIRIN: 261223-D-D0465-2741</div><div>Filename: DOD_112236272</div><div>Length: 00:00:07</div>
@@ -288,6 +288,8 @@ describe("본문만 가져온다 — 페이지 틀은 버린다 (2026-12-23 DVID
       expect(out.text, junk).not.toContain(junk);
     }
     expect(out.chars).toBeLessThan(BODY.length + 80);
+    // 실서버(12-23 #1209 뒤): 구독자 수 「30」이 본문 첫 줄로 남았다
+    expect(out.text.split("\n")).not.toContain("30");
   });
 
   it("틀을 걷어 내고 남은 본문이 너무 짧으면 지어내지 않고 실패로 돌려준다(화면은 요약만)", () => {
