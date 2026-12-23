@@ -53,3 +53,15 @@ describe("robots.ts — AI 크롤러 차단·검색·미리보기 허용", () =>
     expect(output.host).toBeTruthy();
   });
 });
+
+describe("robots.ts — BOT_GUARD=off", () => {
+  it("off 면 AI 크롤러 Disallow 없이 전체 허용(/api/·/admin/ 제외)", () => {
+    process.env.BOT_GUARD = "off";
+    try {
+      expect(ruleFor("ClaudeBot")).toBeUndefined();
+      expect(ruleFor("*")).toMatchObject({ allow: "/", disallow: ["/api/", "/admin/"] });
+    } finally {
+      delete process.env.BOT_GUARD;
+    }
+  });
+});

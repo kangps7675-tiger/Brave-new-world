@@ -79,6 +79,15 @@ const ALLOWED_BOT_UA_PATTERNS: readonly RegExp[] = [
   /\bpingdom\b/i,
 ];
 
+/**
+ * 진단·점검 때 차단을 잠시 끄는 스위치. `BOT_GUARD=off` 일 때만 꺼진다.
+ * 값이 없거나 다른 값이면 평소처럼 막는다. robots.txt 의 AI 크롤러 Disallow 도
+ * 같이 풀린다(`src/app/robots.ts`). 끝나면 환경 변수를 지우고 다시 배포한다.
+ */
+export function isBotGuardOff(): boolean {
+  return (process.env.BOT_GUARD ?? "").trim().toLowerCase() === "off";
+}
+
 /** 봇이 robots.txt 를 읽어야 하므로 이 경로만 UA 차단에서 뺀다 */
 export function isBotBlockExemptPath(pathname: string): boolean {
   return pathname === "/robots.txt";
@@ -119,6 +128,7 @@ export function rejectBlockedBot(
   pathname: string,
   userAgent: string | null | undefined,
 ): Response | null {
+  if (isBotGuardOff()) return null;
   if (isBotBlockExemptPath(pathname)) return null;
   if (!isBlockedBotUserAgent(userAgent)) return null;
   return botBlockedResponse();

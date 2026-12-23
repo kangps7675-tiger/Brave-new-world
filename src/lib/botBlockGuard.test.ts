@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   isAllowedBotUserAgent,
   isBlockedBotUserAgent,
@@ -92,5 +92,29 @@ describe("botBlockGuard — 경로·응답", () => {
   it("허용 UA 는 null 을 돌려준다", () => {
     expect(rejectBlockedBot("/", "Twitterbot/1.0")).toBeNull();
     expect(rejectBlockedBot("/api/news-stream", "Googlebot/2.1")).toBeNull();
+  });
+});
+
+describe("BOT_GUARD=off 스위치", () => {
+  const prev = process.env.BOT_GUARD;
+  afterEach(() => {
+    if (prev === undefined) delete process.env.BOT_GUARD;
+    else process.env.BOT_GUARD = prev;
+  });
+
+  it("값이 없으면 평소처럼 막는다", () => {
+    delete process.env.BOT_GUARD;
+    expect(rejectBlockedBot("/", "ClaudeBot/1.0")?.status).toBe(403);
+  });
+
+  it("off 면 차단 UA도 통과시킨다", () => {
+    process.env.BOT_GUARD = "off";
+    expect(rejectBlockedBot("/", "ClaudeBot/1.0")).toBeNull();
+    expect(rejectBlockedBot("/", "python-requests/2.31.0")).toBeNull();
+  });
+
+  it("다른 값이면 막는다", () => {
+    process.env.BOT_GUARD = "on";
+    expect(rejectBlockedBot("/", "ClaudeBot/1.0")?.status).toBe(403);
   });
 });
