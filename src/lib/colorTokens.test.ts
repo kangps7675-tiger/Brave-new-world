@@ -93,6 +93,7 @@ describe("랜딩 색", () => {
       "src/components/landing/LandingCasePreview.tsx",
       "src/components/landing/LandingCurtain.tsx",
       "src/app/corrections/page.tsx",
+      "src/app/sources/page.tsx",
       "src/app/lead-record/LeadRecordView.tsx",
     ];
     for (const f of files) {

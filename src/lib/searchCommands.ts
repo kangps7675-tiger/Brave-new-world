@@ -35,6 +35,13 @@ export const COMMAND_DEFS: CommandDef[] = [
     keywords: ["정정", "오류", "틀린", "correction", "errata"],
   },
   {
+    id: "sources",
+    href: "/sources",
+    title: { ko: "출처와 한계", en: "Sources and limits" },
+    hint: { ko: "원천별 갱신 주기·지연·빈 곳", en: "Refresh, delay and gaps by feed" },
+    keywords: ["출처", "한계", "방법론", "지연", "원천", "sources", "methodology", "limits", "delay"],
+  },
+  {
     id: "lead-record",
     href: "/lead-record",
     title: { ko: "시장·뉴스 시차 기록", en: "Market vs news lead" },

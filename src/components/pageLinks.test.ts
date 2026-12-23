@@ -16,4 +16,11 @@ describe("정정 기록·선행 기록으로 가는 링크", () => {
     const copy = read("src/components/landing/landingCopy.ts");
     expect(copy).toContain('"정정 기록", "Corrections log"');
   });
+
+  it("지구본 메뉴·랜딩 푸터·출처 패널에서 출처와 한계 페이지로 간다", () => {
+    expect(read("src/components/globe/DashboardTopChrome.tsx")).toContain('"/sources"');
+    expect(read("src/components/landing/LandingContent.tsx")).toContain('"/sources"');
+    expect(read("src/components/MethodologySourcesPanel.tsx")).toContain('"/sources"');
+    expect(read("src/components/landing/landingCopy.ts")).toContain('"출처와 한계", "Sources and limits"');
+  });
 });

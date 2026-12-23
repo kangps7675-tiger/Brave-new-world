@@ -891,6 +891,12 @@ export function LandingContent({
                 >
                   {copy.footer.corrections}
                 </a>
+                <a
+                  href={lang === "en" ? "/sources?lang=en" : "/sources"}
+                  className={`${mono} text-micro uppercase tracking-[0.14em] text-cv-text/55 no-underline transition-colors hover:text-cv-text motion-reduce:transition-none`}
+                >
+                  {copy.footer.sources}
+                </a>
               </nav>
             </div>
 

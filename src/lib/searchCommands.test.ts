@@ -11,6 +11,8 @@ describe("searchCommands", () => {
     expect(searchCommands("정정")[0].href).toBe("/corrections");
     expect(searchCommands("missile")[0].href).toBe("/missile-tracker");
     expect(searchCommands("호르무즈").map((h) => h.href)).toContain("/chokepoints");
+    expect(searchCommands("출처와 한계")[0].href).toBe("/sources");
+    expect(searchCommands("methodology")[0].href).toBe("/sources");
   });
 
   it("대소문자와 앞뒤 공백을 가리지 않는다", () => {

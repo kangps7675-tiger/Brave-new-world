@@ -759,6 +759,14 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
                         {en ? "Corrections log" : "정정 기록"}
                       </Link>
                       <Link
+                        href={en ? "/sources?lang=en" : "/sources"}
+                        className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termMuted transition hover:border-cv-amber/50 hover:text-cv-amberText"
+                        data-nav-exit="sources"
+                        data-nav-exit-from="globe"
+                      >
+                        {en ? "Sources and limits" : "출처와 한계"}
+                      </Link>
+                      <Link
                         href="/lead-record"
                         className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 py-1 font-mono text-micro text-cv-termMuted transition hover:border-cv-amber/50 hover:text-cv-amberText"
                         data-nav-exit="lead-record"
