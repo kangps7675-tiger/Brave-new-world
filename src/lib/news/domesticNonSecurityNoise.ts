@@ -270,6 +270,11 @@ const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה(?! ראש)|(?:^|\s)ירי(?
 const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל(?!ת ראש)|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
 const FESTIVITY_GUIDE_RE =
   /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
+/** 22차 점검: 통치자·인사의 가벼운 수술 소식, 사이버보안 업체 인수 */
+const MINOR_SURGERY_RE = /\b(?:minor|routine|successful|successfully)\s+(?:\w+\s+){0,2}surgery\b|\bundergoes?\s+(?:a\s+)?(?:minor|routine|successful)\b/i;
+const SECURITY_VENDOR_DEAL_RE =
+  /\b(?:acquires|to acquire|acquisition of|buys|snaps up)\b[^.]{0,60}\b(?:security|cyber\w*)\b|\b(?:security|cyber\w*)\b[^.]{0,40}\b(?:acquires|acquisition)\b/i;
+const CYBER_INCIDENT_RE = /\b(?:hack\w*|breach\w*|ransomware|attack\w*|espionage|apt\d*|state-sponsored|sanction\w*|military|defen[cs]e (?:ministry|department|contract))\b/i;
 const DISEASE_EXPLAINER_RE =
   /\b(?:mers|sars|nipah|h5n1|bird flu|mpox|measles|dengue|ebola|cholera|covid(?:-19)?)\b[^.]{0,80}\b(?:what is|symptoms|explained|explainer|how (?:it )?spreads|causes|everything you need to know|all you need to know|how one)\b|\bcamel covid\b|\bmers patients?\b|^\s*(?:what is|explained:?)\s[^.]{0,40}\b(?:mers|sars|nipah|h5n1|mpox)\b|(?:메르스|사스|니파|조류독감)[^.]{0,40}(?:란|증상|해설|무엇)/i;
 
@@ -517,6 +522,8 @@ export function classifyDomesticNonSecurityNoise(
   // 히브리어 교통사고·의심 차량 신고 — 테러·폭발 낱말이 없으면 지역 사건이다(19차 점검: 네게브 아기 교통사고, 1번 도로 의심 차량)
   // 부상 낱말(נפצע)은 교통사고에도 나오므로 테러 핵심 낱말만 본다(20차 점검: 「נפצע」 때문에 네게브 아기 교통사고가 남았다)
   if (HEBREW_LOCAL_ROAD_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t)) return "accident";
+  if (MINOR_SURGERY_RE.test(t)) return "health";
+  if (SECURITY_VENDOR_DEAL_RE.test(t) && !CYBER_INCIDENT_RE.test(t)) return "market";
   // 새해 불꽃놀이 안내·감염병 해설 — 「UAE New Year's Eve fireworks: where to watch」, 「What is MERS…」(20차 점검)
   if (FESTIVITY_GUIDE_RE.test(t)) return "lifestyle";
   if (DISEASE_EXPLAINER_RE.test(t)) return "health";

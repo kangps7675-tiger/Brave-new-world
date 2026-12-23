@@ -29,6 +29,9 @@ const GROUPING_STOPWORDS = new Set([
   "yesterday", "tonight", "week", "weekly", "daily",
 ]);
 
+/** 꼴을 맞춘 금액 낱말(「70b」) */
+const MONEY_TOKEN = /^\d+(?:\.\d+)?[bmt]$/;
+
 /** 연도(1900~2099)도 날짜 낱말로 본다 */
 const YEAR_TOKEN = /^(?:19|20)\d{2}$/;
 
@@ -40,8 +43,20 @@ export const SAME_EVENT_MIN_RATIO = 0.6;
 
 export function eventTokens(title: string): Set<string> {
   const out = new Set<string>();
-  for (const raw of title.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/)) {
-    if (!raw) continue;
+  // 금액은 꼴을 맞춘다 — 「$70bn」·「$70B」·「$70 billion」을 같은 낱말 「70b」로(22차 점검: 엔비디아 투자 기사 중복)
+  const money = title
+    .toLowerCase()
+    .replace(/\$\s?(\d+(?:\.\d+)?)\s?(?:bn|b|billion)\b/g, " $1b ")
+    .replace(/\$\s?(\d+(?:\.\d+)?)\s?(?:mn|m|million)\b/g, " $1m ")
+    .replace(/\$\s?(\d+(?:\.\d+)?)\s?(?:tn|t|trillion)\b/g, " $1t ");
+  for (const raw0 of money.replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/)) {
+    if (!raw0) continue;
+    if (MONEY_TOKEN.test(raw0)) {
+      out.add(raw0);
+      continue;
+    }
+    // invested·investment·investments → invest
+    const raw = /^[a-z]{7,}$/.test(raw0) ? raw0.replace(/(?:ments?|ed)$/, "") : raw0;
     // 영문·숫자 낱말은 4자 이상, 한글·히브리어 같은 다른 문자는 2자 이상을 낱말로 센다
     const latin = /^[a-z0-9]+$/.test(raw);
     if (latin ? raw.length <= 3 || GROUPING_STOPWORDS.has(raw) || YEAR_TOKEN.test(raw) : raw.length < 2) continue;
@@ -68,7 +83,14 @@ export function isSameEventTitles(a: Set<string>, b: Set<string>): boolean {
   const smaller = Math.min(a.size, b.size);
   if (smaller === 0) return false;
   let shared = 0;
-  for (const t of a) if (b.has(t)) shared += 1;
+  let sharedMoney = false;
+  for (const t of a) {
+    if (!b.has(t)) continue;
+    shared += 1;
+    if (MONEY_TOKEN.test(t)) sharedMoney = true;
+  }
+  // 같은 금액과 낱말 둘 이상을 같이 쓰면 같은 사건으로 본다(같은 날 같은 회사의 같은 금액 기사)
+  if (sharedMoney && shared >= 3) return true;
   return shared >= SAME_EVENT_MIN_SHARED && shared / smaller >= SAME_EVENT_MIN_RATIO;
 }
 
