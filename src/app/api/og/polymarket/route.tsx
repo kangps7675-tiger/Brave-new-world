@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
 
   const font = await loadFont(new URL("/og/NotoSansKR-600.woff", request.url).toString());
   if (!font) {
-    return Response.redirect(new URL("/brand/og-1200x630.png", request.url).toString(), 302);
+    return Response.redirect(new URL("/brand/og-1200x630.png?v=2", request.url).toString(), 302);
   }
 
   const changeText =

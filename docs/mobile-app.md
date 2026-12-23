@@ -26,7 +26,7 @@ CrossCheckGlobe 앱은 Capacitor 8로 만든 껍데기다. 앱을 열면 운영 
 | `src/app/api/push/native/route.ts` | 앱 FCM 토큰 저장 |
 | `workers/cron-ingest/src/fcm.ts` | 워커의 FCM 발송 |
 | `drizzle/0055_native_push_tokens.sql` | 토큰 테이블 |
-| `scripts/generate-native-icons.js` | 아이콘·스플래시 생성(`npm run icons:native`, sharp 필요) |
+| `scripts/generate-brand-assets.py` | 웹·스토어 아이콘·스플래시·파비콘 생성(`npm run icons:native` = `npm run brand:assets`, Pillow) |
 
 앱 id는 첫 업로드 뒤에는 바꿀 수 없다. 바꾸려면 첫 업로드 전에 `capacitor.config.ts`, `android/app/build.gradle`의 `applicationId`와 `namespace`, Xcode의 Bundle Identifier를 같이 고친다.
 

@@ -204,7 +204,7 @@ export function GlobeLoadingScreen({
             filter: "drop-shadow(0 0 28px rgba(217, 119, 6, 0.18))",
           }}
         >
-          <VerdictGlobeEmblemSymbol variant="compact" className="h-full w-full" />
+          <VerdictGlobeEmblemSymbol variant="detail" className="h-full w-full" />
         </div>
 
         <p
