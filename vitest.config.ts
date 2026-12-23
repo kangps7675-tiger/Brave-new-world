@@ -19,6 +19,7 @@ export default defineConfig({
       "workers/cron-ingest/src/emailConfirmWelcome.test.ts",
       "workers/cron-ingest/src/emailEarlyBird.test.ts",
       "workers/cron-ingest/src/issueCollect.test.ts",
+      "workers/cron-ingest/src/newsWarm.test.ts",
       "workers/cron-ingest/src/fcm.test.ts",
       "workers/cron-ingest/src/conditionalAlerts.test.ts",
       "workers/cron-ingest/src/retroactiveFollowups.test.ts",

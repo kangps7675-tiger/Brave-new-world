@@ -1,4 +1,5 @@
 import type { IngestEnv } from "./env";
+import { newsWarmUrls } from "./newsWarm";
 import {
   getAisVesselPositions,
   getAisZoneFlowCounts,
@@ -240,6 +241,39 @@ async function warmEndpoint(
       detail: error instanceof Error ? error.message : `${label} warm failed`,
     };
   }
+}
+
+/**
+ * 뉴스 데우기 — 판마다 따로 부른다. 예전에는 한 요청이 여덟 판을 다 빌드해, 기본 판 빌드(1~2분)가
+ * 요청 한도에 잘리면 D1 기본 판 사본이 2026-12-22 밤 뒤로 바뀌지 않았다(2026-12-23 진단:
+ * 패키지 판은 쓰기 ok, 기본 판은 too_old). 판마다 요청을 나누면 판마다 한도를 따로 쓴다. 두 판씩 함께 돈다.
+ */
+async function warmNewsByPack(raw: string | undefined, env: IngestEnv): Promise<WarmResult | undefined> {
+  const urls = newsWarmUrls(raw);
+  if (urls.length === 0) return undefined;
+  if (urls.length === 1) return warmEndpoint(urls[0], env, "news");
+  const results: Array<{ url: string; result: WarmResult | undefined }> = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < urls.length) {
+      const url = urls[cursor++]!;
+      results.push({ url, result: await warmEndpoint(url, env, "news") });
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  const failed = results.filter((r) => !r.result?.ok);
+  const label = (u: string) => {
+    const q = new URL(u).searchParams;
+    return `${q.get("packages")}:${q.get("lang")}`;
+  };
+  return {
+    ok: failed.length === 0,
+    status: failed[0]?.result?.status ?? 200,
+    detail: results
+      .map((r) => `${label(r.url)}=${r.result?.ok ? "ok" : (r.result?.status ?? "fail")}`)
+      .join(" ")
+      .slice(0, 400),
+  };
 }
 
 /** wrangler.ingest.toml 의 빠른 크론 표현식과 같아야 한다 */
@@ -548,7 +582,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
 
     pruned = await pruneOldRows(env.DB, retentionHours);
     await pruneTrackHistory(env.DB, trackHistoryRetentionDays(env));
-    newsWarm = await warmEndpoint(env.NEWS_WARM_URL, env, "news");
+    newsWarm = await warmNewsByPack(env.NEWS_WARM_URL, env);
     videoNewsWarm = await warmEndpoint(env.VIDEO_NEWS_WARM_URL, env, "video-news");
     aisWarm = await warmEndpoint(env.AIS_WARM_URL, env, "ais");
     adsbWarm = await warmEndpoint(env.ADSB_WARM_URL, env, "adsb");
