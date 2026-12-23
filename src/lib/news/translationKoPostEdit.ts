@@ -22,6 +22,17 @@ type Rule = {
 
 const RULES: readonly Rule[] = [
   {
+    // holds (its) ground = 버티다·보합. 「Gold holds ground」가 「금은 앞서 나가고 있습니다」로 옮겨졌다(2026-12-23 6차 점검).
+    source: /\bholds?\s+(?:its\s+|their\s+)?ground\b|\bholding\s+(?:its\s+|their\s+)?ground\b/i,
+    from: /앞서\s*나가고\s*있(습니다|다|어요)/g,
+    to: "보합세를 지키고 있$1",
+  },
+  {
+    source: /\bholds?\s+(?:its\s+|their\s+)?ground\b|\bholding\s+(?:its\s+|their\s+)?ground\b/i,
+    from: /앞서\s*나간다/g,
+    to: "보합세를 지킨다",
+  },
+  {
     // outlets = 보도 매체. 유통·소매 기사(retail·store)가 아니면 매장이 아니다.
     source: /\boutlets?\b/i,
     unless: /\b(retail(?:er)?s?|stores?|shops?|malls?|restaurants?|branches)\b/i,

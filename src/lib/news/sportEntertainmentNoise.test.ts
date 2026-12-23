@@ -176,3 +176,11 @@ describe("스포츠·연예 기사 걸러 내기", () => {
     expect(classifySoftNews(null)).toBeNull();
   });
 });
+
+describe("6차 점검 — 크리켓 선수·포지션 이름", () => {
+  it("「spinner」와 선수 이름만 있는 크리켓 기사를 스포츠로 본다", () => {
+    expect(
+      classifySoftNews("'World-class spinner': Varun Chakravarthy hails Axar Patel after India's win over Sri Lanka"),
+    ).toBe("sports");
+  });
+});

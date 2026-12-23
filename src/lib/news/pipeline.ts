@@ -192,9 +192,22 @@ export function isStatisticsItem(item: Pick<NewsStreamItem, "title">): boolean {
   return STAT_TITLE_RE.test(title) && !STAT_SECURITY_RE.test(title);
 }
 
+/**
+ * 안보 피드에 실린 경제면 글은 속보 칸에 올리지 않는다(2026-12-23 6차 점검: Ukrinform 「Economy」 칸의
+ * 미국 펀드 1억 달러 국유재산 매입 소식이 속보 B로 떴다). 목록에는 남는다. 제재·공격 같은 안보 낱말이 있으면 건드리지 않는다.
+ */
+const ECONOMY_SECTION_RE = /^(?:economy|economics|business|finance|markets?|money|경제|산업|금융)$/i;
+const ECONOMY_SECURITY_RE = /제재|공습|미사일|\b(?:sanctions?|attacks?|strikes?|missiles?|drones?|troops?|killed|war)\b/i;
+export function isEconomySectionItem(item: Pick<NewsStreamItem, "title" | "category" | "feedTopic">): boolean {
+  if (item.feedTopic === "economy") return false;
+  if (!ECONOMY_SECTION_RE.test((item.category ?? "").trim())) return false;
+  return !ECONOMY_SECURITY_RE.test(item.title ?? "");
+}
+
 export function isHeroEligible(item: NewsStreamItem): boolean {
   if (isPodcastItem(item)) return false;
   if (isStatisticsItem(item)) return false;
+  if (isEconomySectionItem(item)) return false;
   if (isRoundupItem(item)) return false;
   // 기획·해설·전망(사건 동사 없는 명사구 제목, `[2027전망]`)도 여기서 한 번 더 막는다. pickHero도 같은 검사를 한다.
   if (isLongformNews(item)) return false;
@@ -581,7 +594,9 @@ async function fetchFeedItems(feed: NewsFeedDef): Promise<NewsStreamItem[]> {
     .filter((item) => !SKIP_URL.test(item.link))
     .filter((item) => !SKIP_TITLE.test(item.title.trim()))
     .map((item) => {
-      const publisher = item.publisher || item.title.match(/- ([^-]+)$/)?.[1];
+      // 위 거름망과 같은 기준 — 「…drones - report」의 꼬리가 출처 칸에 「report」로 들어가 독립 매체 하나로 셌다(2026-12-23 6차 점검, JPost)
+      const tail = item.title.match(/- ([^-]+)$/)?.[1];
+      const publisher = item.publisher || (tail && looksLikeOutletName(tail) ? tail.trim() : undefined);
       const source = publisher || feed.name;
       const trustTier = classifyMediaTier(source, outletLinkFor(item.link, feed.url, item.publisherUrl));
       const outletVetted = feedItemOutletVetted(source, item.link, feed.url, item.publisherUrl);
