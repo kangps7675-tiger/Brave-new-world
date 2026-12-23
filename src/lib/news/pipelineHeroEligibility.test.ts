@@ -55,3 +55,35 @@ describe("속보 후보 자격", () => {
     expect(isHeroEligible(item({ pubDate: old }))).toBe(false);
   });
 });
+
+describe("팟캐스트·방송 회차는 속보 후보가 아니다", () => {
+  it("RUSI «Episode 9: Sanctions in 2026»을 뺀다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "Episode 9: Sanctions in 2026",
+          link: "https://www.rusi.org/podcasts/sanctions-2026",
+          source: "RUSI",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("제목에 podcast가 있거나 스포티파이 주소면 뺀다", () => {
+    expect(isHeroEligible(item({ title: "Podcast: Russia sanctions outlook" }))).toBe(false);
+    expect(isHeroEligible(item({ link: "https://open.spotify.com/episode/abc" }))).toBe(false);
+  });
+
+  it("episode가 들어가도 일반 속보 제목은 남긴다", () => {
+    expect(
+      isHeroEligible(
+        item({
+          title: "Ceasefire talks enter new episode as Iran strikes Gulf tanker",
+          link: "https://www.reuters.com/world/x",
+          source: "Reuters",
+          trustTier: 1,
+        }),
+      ),
+    ).toBe(true);
+  });
+});
