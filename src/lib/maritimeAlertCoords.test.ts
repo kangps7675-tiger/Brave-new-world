@@ -136,7 +136,7 @@ describe("원천 좌표가 상세 문구와 크게 어긋나면 문구를 믿는
     expect(out.lng).toBe(56.7);
   });
 
-  it("지명이 사전에 없으면 원좌표를 건드리지 않는다(260번 지잔)", () => {
+  it("문구와 맞는 원좌표(260번 지잔 북서 35NM)는 그대로 둔다", () => {
     const out = repairMaritimeAlert({
       lat: 17.3,
       lng: 42.13,
@@ -146,5 +146,47 @@ describe("원천 좌표가 상세 문구와 크게 어긋나면 문구를 믿는
     });
     expect(out.coordRepaired).toBeUndefined();
     expect(out.lat).toBe(17.3);
+  });
+});
+
+describe("259번 알파우 남동 32NM (2026-12-23 5차 점검)", () => {
+  const CASE_259 = {
+    lat: 21.15,
+    lng: 48.93333333333333,
+    region: "IO",
+    place: "Northern Arabian Gulf",
+    detail:
+      "UKMTO has received a time-late report of an incident 32NM southeast of Al Faw, Iraq. The Master of a Tanker has reported being struck on the starboard side by two unknown projectiles.",
+  };
+
+  it("내륙 원좌표를 해역 한가운데가 아니라 알파우 남동 32NM로 옮긴다", () => {
+    const out = repairMaritimeAlert(CASE_259);
+    expect(out.coordRepaired).toBe(true);
+    expect(out.lat).toBeCloseTo(29.59, 1);
+    expect(out.lng).toBeCloseTo(48.91, 1);
+    expect(out.rawLat).toBe(21.15);
+  });
+
+  it("문구와 맞는 255번(알파우 남쪽 22.5NM)은 그대로 둔다", () => {
+    const out = repairMaritimeAlert({
+      lat: 29.6,
+      lng: 48.75,
+      region: "IO",
+      place: "Northern Arabian Gulf",
+      detail: "UKMTO has received a report of an incident 22.5NM south of Al Faw, Iraq.",
+    });
+    expect(out.coordRepaired).toBeUndefined();
+    expect(out.lat).toBe(29.6);
+  });
+
+  it("호르무즈 지명(카사브·리마·디바)이 붙어도 맞는 원좌표는 옮기지 않는다", () => {
+    for (const c of [
+      { lat: 26.416666666666668, lng: 56.483333333333334, detail: "time-late report 17NM northeast of Khasab, Oman." },
+      { lat: 26.25, lng: 56.55, detail: "an incident 11NM northeast of Limah, Oman." },
+      { lat: 25.6, lng: 56.65, detail: "an incident 15NM east of Dibba, UAE." },
+    ]) {
+      const out = repairMaritimeAlert({ ...c, region: "IO", place: "Strait of Hormuz" });
+      expect(out.coordRepaired).toBeUndefined();
+    }
   });
 });
