@@ -48,6 +48,10 @@ async function runD1Query(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ sql, params }),
+    // Next 14는 서버의 fetch를 POST까지 데이터 캐시에 담는다. 같은 SQL·같은 값이면 본문이 같아
+    // 첫 응답이 계속 돌아왔다 — 운영에서 기본 판 읽기가 지난밤 19:25 사본을 16ms 만에 되풀이했다
+    // (2026-12-23 12차 점검 「저장 ok인데 옛 사본」의 원인). 데이터베이스 질의는 절대 담지 않는다.
+    cache: "no-store",
   });
 
   let json: {
