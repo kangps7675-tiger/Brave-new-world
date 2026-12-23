@@ -125,7 +125,7 @@ describe("17차 점검 — 뜻이 뒤집히거나 망가진 번역", () => {
     expect(fixKoreanTranslation("Ставки группы MIACR", "MIACR 단체 요금")).toBe("MIACR 금리");
     expect(fixKoreanTranslation("Индекс и срочная версия RUONIA", "색인 및 긴급 버전 RUONIA")).toBe("지수 및 기간물 RUONIA");
     expect(fixKoreanTranslation("Russian court sentences journalist in absentia to 8 years", "러시아 법원, 언론인에게 부재중에 징역 8년 선고")).toContain("궐석으로");
-    expect(prepareEnglishForKoreanMt("Stock Futures Largely Steady Ahead of U.S. Inflation Data")).toBe("Stock Futures Largely Steady in the run-up to U.S. Inflation Data");
+    expect(prepareEnglishForKoreanMt("Stock Futures Largely Steady Ahead of U.S. Inflation Data")).toBe("Stock Futures Largely Steady before U.S. Inflation Data");
     expect(prepareEnglishForKoreanMt("Analyst calls: Nvidia, Tesla, Apple")).toBe("analyst forecasts: Nvidia, Tesla, Apple");
     expect(prepareEnglishForKoreanMt("Analyst calls Nvidia a buy")).toBe("Analyst calls Nvidia a buy");
     expect(isKnownMistranslation("Stock Futures Largely Steady Ahead of U.S. Inflation Data", "주식 선물은 미국 인플레이션 데이터보다 대체로 안정적입니다.")).toBe(true);

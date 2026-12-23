@@ -29,6 +29,12 @@ const MARKET_DROPS_RE =
 
 const RULES: readonly Rule[] = [
   {
+    // 「ahead of」가 「in the run-up to」를 거쳐 「준비 기간에」·「준비하는 동안」으로 남은 번역(22차 점검)
+    source: /\bahead of\b/i,
+    from: /(?:[을를의])?\s*준비\s*(?:기간(?:에|에는|동안)?|하는\s*동안(?:에)?)/g,
+    to: " 앞두고",
+  },
+  {
     // 「ahead of inflation data」(앞두고)가 「데이터보다 앞서」로 남은 본문(21차 점검)
     source: /\bahead of\b/i,
     from: /\s*보다\s*앞서(?:서)?/g,
@@ -539,7 +545,10 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\b(?:mutual|national[- ]currency)\s+settlements\b/gi, "mutual payments"],
   // 19차 점검: 「analyst calls」(전망)가 「분석가 전화」로, 「ahead of」(앞두고)가 「…보다」로 옮겨졌다
   [/\banalysts?['’]?\s+calls\b(?=\s*(?:[:\-–—|]|for\b|on\b|after\b|$))/gi, "analyst forecasts"],
-  [/\bahead of\b/gi, "in the run-up to"],
+  // 22차 점검: 「in the run-up to」가 「준비 기간에」·「준비하는 동안」으로 옮겨져 「before」로 바꾼다
+  [/\bahead of\b/gi, "before"],
+  // 「Oil Returns Gains」(오른 폭을 반납)이 「석유 수익이 상승」으로
+  [/\b(returns?|returned|returning|gives? back|gave back|giving back|pares?|pared|paring)\s+((?:its|some|all|most|earlier|early|recent|the)\s+)*gains\b/gi, "erases $2gains"],
   // 20차 점검: 「chip stocks」→「칩 재고」, 「inflation print」→「인쇄」, 「corporate raider」→「침입자」, 「first three quarters」→「1분기」
   [/\b(chip|chipmaker|semiconductor|tech|AI|defen[cs]e|bank|energy|oil)\s+stocks\b/gi, "$1 shares"],
   [/\b(inflation|CPI|PCE|PPI|jobs|payrolls?|GDP)\s+prints?\b/gi, "$1 reading"],
@@ -576,6 +585,7 @@ export function isKnownMistranslation(source: string, translated: string): boole
   if (isMeaningFlip(source, translated)) return true;
   // 「ahead of」(앞두고)가 비교 「…보다」로 남은 캐시 번역은 다시 번역한다(용어집을 거친 새 번역을 쓴다)
   if (/\bahead of\b/i.test(source) && !/\b(?:than|more|less|higher|lower|bigger|smaller)\b/i.test(source) && /[가-힣]보다\s/.test(translated)) return true;
+  if (/\bahead of\b/i.test(source) && /준비\s*기간|준비하는\s*동안/.test(translated)) return true;
   if (/\banalysts?['’]?\s+calls?\b/i.test(source) && /전화|통화/.test(translated)) return true;
   const courtsVerb = !/\bwoo/i.test(source) && /\bwoo(?:s|ed|ing)\b/.test(prepareEnglishForKoreanMt(source));
   return courtsVerb && /법원|재판소|궁정/.test(translated);
@@ -632,6 +642,8 @@ export function isMeaningFlip(source: string, translated: string): boolean {
   if (/\w-annexed\b/i.test(src) && !/(?<![-\w])annex(?:es|ed|ing)\b/i.test(src) && /(?:합병|병합)(?:했|하였|한다|하다|해)/.test(ko)) return true;
   // 「left open how long」(정하지 않았다)가 「공개했다」로(20차 점검) — 원문은 열어 두었다(미정)는 뜻이다
   if (/\bleft open\b|\bleaves? open\b/i.test(src) && /공개(?:했|하였|한다|함)/.test(ko) && !/미정|열어|정하지|밝히지/.test(ko)) return true;
+  // 「returns/gives back/pares gains」(오른 폭 반납)가 「수익 상승」으로(22차 점검)
+  if (/\b(?:returns?|returned|gives? back|gave back|pares?|pared)\s+(?:(?:its|some|all|most|earlier|early|recent|the)\s+)*gains\b/i.test(src) && /(?:수익|이익|상승분?)[이가은는을를]?\s*(?:상승|증가|늘|올|돌아)/.test(ko) && !/반납|하락|축소|내주|되돌|줄/.test(ko)) return true;
   // 「cashing in」(이득을 봄)이 「돈을 쓴다」로, 「hold up」(버팀)이 「정체·지연」으로(21차 점검)
   if (/\bcash(?:ing|es|ed)?\s+in\b/i.test(src) && /(?:돈|현금)[을를]?\s*(?:쓰|지출|소비|쏟)/.test(ko)) return true;
   if (/\b(?:hold|holds|held|holding)\s+up\b/i.test(src) && /정체|지연|강도|멈춰|막혀|보류/.test(ko) && !/견조|버티|유지|선방/.test(ko)) return true;
