@@ -36,6 +36,16 @@ describe("assessStraitFreshness", () => {
     expect(taiwan.detailKo).toBe("0척 · 가장 새 위치 11시간 전");
   });
 
+  it("0척이면 배가 없다는 뜻이 아니라는 이유를 같이 적는다", () => {
+    const check = assessStraitFreshness(hormuz, [], NOW);
+    expect(check.detailKo).toContain("AISHub 출처는 재배포 금지로 뺌");
+    expect(check.detailKo).toContain("배가 없다는 뜻 아님");
+    expect(check.detailEn).toContain("not proof of no ships");
+    // 위치가 있는 해역에는 붙이지 않는다
+    const ok = assessStraitFreshness(hormuz, [{ timestamp: iso(4), ingestedAt: iso(3) }], NOW);
+    expect(ok.detailKo).not.toContain("AISHub");
+  });
+
   it("한 시간은 넘었지만 여섯 시간 안이면 저하", () => {
     const check = assessStraitFreshness(hormuz, [{ timestamp: iso(AIS_FRESH_MINUTES + 30), ingestedAt: iso(5) }], NOW);
     expect(check.status).toBe("degraded");
