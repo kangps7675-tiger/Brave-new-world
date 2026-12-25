@@ -1,5 +1,6 @@
 "use client";
 
+import { theatersForZoom } from "@/lib/conflictTheaterZoom";
 import { useMemo } from "react";
 import type { ChinaTheaterDyad } from "@/data/chinaTheaterIncidentsSeed";
 import type { ScoredEvent } from "@/data/eventTiers";
@@ -207,7 +208,7 @@ export function useIncidentMarkers(opts: UseIncidentMarkersOptions) {
         newfeedsAttacks,
         lang,
       }),
-      conflictEventTheaters,
+      theatersForZoom(conflictEventTheaters, CONFLICT_THEATER_ORDER, globeLod.tier),
     );
     const markers: ConflictEventHtmlMarker[] = [];
     for (const cluster of clusters) {
