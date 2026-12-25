@@ -39,6 +39,16 @@ describe("연례 보고서 노트 창", () => {
     expect(render(true)).not.toContain("data-annual-moves");
   });
 
+  it("지도에서 보기: onFlyTo가 있을 때만 이름이 단추가 되고, 장소 없는 건은 글자로 둔다", () => {
+    const withFly = renderToStaticMarkup(
+      createElement(AnnualReportNoteSheet, { lang: "ko", report: CFR_PPS_2027, onClose: () => {}, onFlyTo: () => {} }),
+    );
+    expect(withFly).toContain('data-annual-fly="ru-ua"');
+    expect(withFly).not.toContain('data-annual-fly="ai-cyber"');
+    expect(withFly).not.toContain('data-annual-fly="terror"');
+    expect(render()).not.toContain("data-annual-fly");
+  });
+
   it("30초 핵심만 켜면 핵심 줄과 한계만 남는다", () => {
     const html = render(true);
     expect(html).not.toContain("data-annual-method");

@@ -130,7 +130,13 @@ export function NoteCard({ report, note }: { report: AnnualReport; note: AnnualR
 }
 
 /** 가능성(가로) × 영향(세로) 3×3. 칸 안에는 우리가 줄여 쓴 이름만 둔다. 점 위치를 지어내지 않는다 */
-export function ContingencyGrid({ items }: { items: readonly AnnualContingency[] }) {
+export function ContingencyGrid({
+  items,
+  onPick,
+}: {
+  items: readonly AnnualContingency[];
+  onPick?: (c: AnnualContingency) => void;
+}) {
   const cell = (impact: (typeof LEVELS)[number], likelihood: (typeof LEVELS)[number]) =>
     items.filter((c) => c.impact === impact && c.likelihood === likelihood);
   const likeOrder = ["low", "moderate", "high"] as const;
@@ -176,7 +182,21 @@ export function ContingencyGrid({ items }: { items: readonly AnnualContingency[]
                       return (
                         <Fragment key={c.id}>
                           {i > 0 ? " · " : ""}
-                          {c.labelKo}
+                          {onPick && c.geo ? (
+                            <button
+                              type="button"
+                              data-annual-fly={c.id}
+                              onClick={() => onPick(c)}
+                              aria-label={`${c.labelKo} 지도에서 보기`}
+                              title="지도에서 보기(지역 중심 근사)"
+                              className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                              style={{ color: INK }}
+                            >
+                              {c.labelKo}
+                            </button>
+                          ) : (
+                            c.labelKo
+                          )}
                           {tag ? (
                             <span data-annual-move={c.id} className="ml-0.5 font-mono text-[10px]" style={{ color: MUTED }}>
                               ({tag})
@@ -256,11 +276,14 @@ export function AnnualReportNoteSheet({
   report,
   onClose,
   initialCoreOnly = false,
+  onFlyTo,
 }: {
   lang: LabelLanguage;
   report: AnnualReport;
   onClose: () => void;
   initialCoreOnly?: boolean;
+  /** 지도에서 보기. 있으면 칸 안 이름이 단추가 되고, 누르면 창을 닫고 그 지역으로 간다 */
+  onFlyTo?: (lat: number, lng: number) => void;
 }) {
   const dialogRef = useDialog<HTMLDivElement>({ open: true, onClose });
   const [coreOnly, setCoreOnly] = useState(initialCoreOnly);
@@ -378,9 +401,20 @@ export function AnnualReportNoteSheet({
                 {tierCounts.map((t) => `${t.tier}등급 ${t.n}건`).join(" · ")}
               </span>
             </h3>
-            <ContingencyGrid items={report.contingencies} />
+            <ContingencyGrid
+              items={report.contingencies}
+              onPick={
+                onFlyTo
+                  ? (c) => {
+                      if (!c.geo) return;
+                      onClose();
+                      onFlyTo(c.geo.lat, c.geo.lng);
+                    }
+                  : undefined
+              }
+            />
             <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: FAINT }}>
-              칸은 보고서의 등급 분류를 그대로 옮겼고, 칸 안의 순서에는 뜻이 없습니다. 원문 17쪽 차트의 점 위치는 옮기지 않았습니다.
+              칸은 보고서의 등급 분류를 그대로 옮겼고, 칸 안의 순서에는 뜻이 없습니다. 밑줄 친 이름을 누르면 그 지역으로 가며, 좌표는 지역 중심의 근사값입니다. 원문 17쪽 차트의 점 위치는 옮기지 않았습니다.
             </p>
           </section>
 
@@ -418,14 +452,20 @@ export function AnnualReportNoteSheet({
   );
 }
 
-export function AnnualReportNoteModal({ lang }: { lang: LabelLanguage }) {
+export function AnnualReportNoteModal({
+  lang,
+  onFlyTo,
+}: {
+  lang: LabelLanguage;
+  onFlyTo?: (lat: number, lng: number) => void;
+}) {
   const state = useSyncExternalStore(subscribeAnnualReport, getAnnualReportState, getAnnualReportState);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const report = state ? getAnnualReport(state.id) : null;
   if (!mounted || typeof document === "undefined" || !state || !report) return null;
   return createPortal(
-    <AnnualReportNoteSheet key={`${state.id}:${state.at}`} lang={lang} report={report} onClose={closeAnnualReport} />,
+    <AnnualReportNoteSheet key={`${state.id}:${state.at}`} lang={lang} report={report} onClose={closeAnnualReport} onFlyTo={onFlyTo} />,
     document.body,
   );
 }
