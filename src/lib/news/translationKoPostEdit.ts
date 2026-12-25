@@ -751,6 +751,32 @@ function fixMineHit(out: string): string {
   return fixed.replace(/(기뢰|지뢰)\s*공격(?=으로|에\s|[,.\s]|$)/g, "$1 피격");
 }
 
+/*
+ * 무료 번역기가 짧은 성씨 하나를 유명인 이름으로 채운 꼴 — 「Kim」이 「김연아」로, 「Pak」이 「박세리」로 나왔다
+ * (2026-12-26 점검). 원문에 그 사람의 이름이 없는데 번역에만 있으면 지어낸 이름이다. 북한 맥락의 맨 「Kim」은
+ * 김정은으로, 그 밖에는 성씨만 남긴다. 원문에 그 사람이 실제로 나오면(「Kim Yuna」) 건드리지 않는다.
+ */
+const NK_CONTEXT_RE =
+  /\b(?:north\s+korea\w*|n\.?\s?korea\w*|pyongyang|dprk|kcna|kim\s+jong[\s-]?un|workers['’]?\s+party)\b|북한|평양|조선중앙/i;
+const HALLUCINATED_NAMES: ReadonlyArray<{ ko: string; real: RegExp; surname: RegExp; surnameKo: string }> = [
+  { ko: "김연아", real: /\byu-?na\b/i, surname: /\bKim\b/, surnameKo: "김" },
+  { ko: "박세리", real: /\bse-?ri\b/i, surname: /\b(?:Park|Pak)\b/, surnameKo: "박" },
+  { ko: "박지성", real: /\bji-?sung\b/i, surname: /\b(?:Park|Pak)\b/, surnameKo: "박" },
+  { ko: "손흥민", real: /\bheung-?min\b/i, surname: /\bSon\b/, surnameKo: "손" },
+];
+
+function fixHallucinatedNames(source: string, translated: string): string {
+  let out = translated;
+  for (const n of HALLUCINATED_NAMES) {
+    if (!out.includes(n.ko) || n.real.test(source)) continue;
+    // 맨 「Kim」이 북한 기사에 나오면 김정은이다(「Kim oversees missile test」)
+    const to =
+      n.surnameKo === "김" && n.surname.test(source) && NK_CONTEXT_RE.test(source) ? "김정은" : n.surnameKo;
+    out = out.split(n.ko).join(to);
+  }
+  return out;
+}
+
 /** 한국어 번역문에서 흔한 오역만 원문과 대조해 바로잡는다. 고칠 것이 없으면 받은 글을 그대로 돌려준다. */
 export function fixKoreanTranslation(source: string, translated: string): string {
   const src = source ?? "";
@@ -764,6 +790,7 @@ export function fixKoreanTranslation(source: string, translated: string): string
     out = out.replace(rule.from, rule.to);
   }
   if (/[A-Za-z]/.test(src)) out = fixAgentivePassive(out);
+  if (/[A-Za-z]/.test(src)) out = fixHallucinatedNames(src, out);
   MINE_HIT_RE.lastIndex = 0;
   if (MINE_HIT_RE.test(src)) out = fixMineHit(out);
   MINE_HIT_RE.lastIndex = 0;
