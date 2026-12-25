@@ -196,7 +196,11 @@ import { noteCaseFile } from "@/lib/betaFunnel";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
-import { findUkmtoIncidentForDeskItemId, sortUkmtoForDesk } from "@/lib/liveDesk/ukmtoDesk";
+import {
+  findUkmtoIncidentForDeskItemId,
+  sortUkmtoForDesk,
+  UKMTO_FLASH_MAX_AGE_MS,
+} from "@/lib/liveDesk/ukmtoDesk";
 import { breakingFeedEntriesFromStackItems } from "@/lib/news/breakingFeed";
 import { FirstSignalHero } from "@/components/globe/FirstSignalHero";
 import { initialDeskInboxOpen, isDirectEntrySearch, showGlobeFirstSignalHero, showMobileFirstSignalHero } from "@/lib/firstScreenLayout";
@@ -7362,7 +7366,11 @@ export function GlobeDashboard({
    */
   const bannerArrivals = useMemo(
     () =>
-      deskItems.slice(0, 30).map((it) => {
+      deskItems
+        // UKMTO는 최신 사건만 Flash 후보로 — 묵은 사건이 늦게 올라와도 배너가 서지 않는다
+        .filter((it) => it.source !== "ukmto" || Date.now() - it.at <= UKMTO_FLASH_MAX_AGE_MS)
+        .slice(0, 30)
+        .map((it) => {
         const pub = it.times?.publishedAt;
         return {
           id: it.id,

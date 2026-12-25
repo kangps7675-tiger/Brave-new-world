@@ -27,6 +27,17 @@ export const UKMTO_DESK_ERROR = {
   en: "Could not load UKMTO alerts. Check again shortly.",
 } as const;
 
+/**
+ * Flash(새 경보 동의 창·위쪽 속보 배너)는 이 시간 안에 일어난 사건에만 선다(2026-12-25, 필성 지시).
+ * 원천이 묵은 사건을 늦게 올리거나 번호를 고쳐 다시 올려도 「새 경보」로 울리지 않게 한다. 시작값이다.
+ */
+export const UKMTO_FLASH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** 시그널 UKMTO 탭에 적재하는 기간·건수. 기간 안 건이 없으면 가장 최근 몇 건만 둔다. 시작값이다. */
+export const UKMTO_DESK_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+export const UKMTO_DESK_MAX_ROWS = 30;
+export const UKMTO_DESK_FALLBACK_ROWS = 5;
+
 /** 「전체」 탭 맨 위에 먼저 보여 줄 UKMTO 최신 건수 */
 export const UKMTO_ALL_TOP_LIMIT = 3;
 
@@ -133,6 +144,32 @@ export function sortUkmtoForDesk(incidents: readonly UkmtoIncidentPoint[]): Ukmt
       }
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
+}
+
+/** 사건이 maxAgeMs 안에 일어났는가. 발생 시각을 모르면 false(최신이라고 단정하지 않는다) */
+export function isUkmtoFresh(
+  incident: UkmtoIncidentPoint,
+  nowMs: number = Date.now(),
+  maxAgeMs: number = UKMTO_FLASH_MAX_AGE_MS,
+): boolean {
+  const at = parseUkmtoUtcMs(incident.utcDateOfIncident) ?? ukmtoDeskAtMs(incident);
+  if (at == null) return false;
+  const age = nowMs - at;
+  return age <= maxAgeMs;
+}
+
+/**
+ * 시그널 UKMTO 탭에 올릴 사건 — 최신순, 최근 14일 안만 최대 30건.
+ * 기간 안에 하나도 없으면 가장 최근 5건만 둔다(빈 탭 대신, 날짜는 행에 그대로 나온다).
+ */
+export function selectLatestUkmtoForDesk(
+  incidents: readonly UkmtoIncidentPoint[],
+  nowMs: number = Date.now(),
+): UkmtoIncidentPoint[] {
+  const sorted = sortUkmtoForDesk(incidents);
+  const recent = sorted.filter((i) => isUkmtoFresh(i, nowMs, UKMTO_DESK_WINDOW_MS));
+  if (recent.length > 0) return recent.slice(0, UKMTO_DESK_MAX_ROWS);
+  return sorted.slice(0, UKMTO_DESK_FALLBACK_ROWS);
 }
 
 export type UkmtoDeskRow = {
