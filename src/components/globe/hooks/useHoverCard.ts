@@ -89,6 +89,16 @@ import { reconCountryLabel, reconSensorLabel } from "@/lib/reconSatellites";
 import { isFreshEvent } from "@/data/eventTiers";
 import { findNavareaFeature, isMilitaryZonePath } from "@/lib/navareaHatch";
 import {
+  LAUNCH_HAZARD_DISCLAIMER,
+  findLaunchHazardZone,
+  isLaunchHazardPath,
+  launchHazardCardTitle,
+  launchHazardHoverRows,
+  launchHazardMetaLine,
+  launchHazardWordingLabel,
+  type LaunchHazardZone,
+} from "@/lib/launchHazardZones";
+import {
   buildMilitaryWarningZones,
   findMilitaryZone,
   militaryZoneHoverRows,
@@ -136,6 +146,8 @@ export interface HoverCardParams {
   gpsJamSpaceWeather?: GpsJamContext | null;
   ukmtoIncidents: UkmtoIncidentPoint[];
   navareaFeatures: NavareaFeaturePoint[];
+  /** 미사일·발사체 낙하 위험구역 — 경로 meta.launchHazardId 로 찾는다 */
+  launchHazards?: LaunchHazardZone[];
   displayMilitaryExercises: MilitaryExercise[];
   disputeFromPath: (path: TransportPath) => DisputeArea | undefined;
   disputeOverviews: Map<string, DisputeOverview>;
@@ -203,6 +215,10 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
     if (pl === "missile-silo-field" || pl === "missile-belt") return "missile-silos";
   }
   if (params.hoveredPath) {
+    // 미사일·발사체 낙하 위험구역 — 일반 항행경보·군사통제구역보다 먼저 본다
+    if (typeof params.hoveredPath.meta?.launchHazardId === "string") {
+      return "launch-impact-zones";
+    }
     // 군사훈련 통제구역 — 일반 항행경보·분쟁구역이 아니라 자기 레이어로 센다
     if (typeof params.hoveredPath.meta?.militaryZoneId === "string") {
       return "military-warning-zones";
@@ -290,6 +306,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     gpsJamSpaceWeather,
     ukmtoIncidents,
     navareaFeatures,
+    launchHazards,
     displayMilitaryExercises,
     disputeFromPath,
     disputeOverviews,
@@ -1020,6 +1037,22 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
   }
 
   if (hoveredPath) {
+    // 미사일·발사체 낙하 위험구역 경로는 일반 항행경보·군사통제구역보다 먼저 본다
+    if (isLaunchHazardPath(hoveredPath)) {
+      const zone = findLaunchHazardZone(launchHazards ?? [], hoveredPath);
+      if (zone) {
+        const lang = labelLanguage === "en" ? "en" : "ko";
+        return {
+          kind: "military-zone",
+          title: launchHazardCardTitle(zone, lang),
+          badge: launchHazardWordingLabel(zone.kind, lang),
+          rows: launchHazardHoverRows(zone, lang),
+          meta: launchHazardMetaLine(zone, lang) ?? undefined,
+          hint: `${LAUNCH_HAZARD_DISCLAIMER[lang]} · ${lang === "en" ? "Click for brief" : "클릭 · 전문"}`,
+          tone: "tactical",
+        };
+      }
+    }
     // 군사훈련·통제구역 경로는 일반 항행경보보다 먼저 본다 — 같은 보라색 카드로 묶이면 안 된다
     if (isMilitaryZonePath(hoveredPath)) {
       const zone = findMilitaryZone(buildMilitaryWarningZones(navareaFeatures), hoveredPath);

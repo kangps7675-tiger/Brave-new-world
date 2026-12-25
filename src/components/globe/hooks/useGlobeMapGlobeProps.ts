@@ -1200,6 +1200,12 @@ export function buildGlobeMapProps(
       return showRailGlow ? tonedInfraColors.rail.glow : tonedInfraColors.rail.dim;
     },
     pathStroke: (path: TransportPath) => {
+      // 미사일·발사체 낙하 위험구역 — 점선 경계는 굵게, 빗금은 가늘게, 점 표식 십자는 굵게
+      if (typeof path.meta?.launchHazardId === "string") {
+        if (path.meta?.launchHazardBoundary) return 1.6;
+        if (path.meta?.launchHazardPoint) return 1.5;
+        return 0.6;
+      }
       if (isAirRaidFocusPath(path)) {
         if (path.kind === "dispute-zone") return 4.2;
         if (path.kind === "conflict-hatch") return 1.15;
@@ -1291,6 +1297,10 @@ export function buildGlobeMapProps(
       return showRailGlow ? INFRA_STROKE.rail.glow : INFRA_STROKE.rail.dim;
     },
     pathDashLength: (path: TransportPath) => {
+      // 미사일·발사체 낙하 위험구역 — 경계선만 점선(대시), 빗금·점 표식은 실선
+      if (typeof path.meta?.launchHazardId === "string") {
+        return path.meta?.launchHazardBoundary ? 0.46 : 0;
+      }
       if (path.kind === "neptun-projection") return 0.28;
       if (path.kind === "neptun-trail-archived") return 0.22;
       if (path.kind === "ship-movement-trail") {
@@ -1318,6 +1328,9 @@ export function buildGlobeMapProps(
       return FLOW_PATH_KINDS.has(path.kind) ? 0.35 : 0;
     },
     pathDashGap: (path: TransportPath) => {
+      if (typeof path.meta?.launchHazardId === "string") {
+        return path.meta?.launchHazardBoundary ? 0.22 : 0;
+      }
       if (path.kind === "neptun-projection") return 0.16;
       if (path.kind === "neptun-trail-archived") return 0.14;
       if (path.kind === "ship-movement-trail") {

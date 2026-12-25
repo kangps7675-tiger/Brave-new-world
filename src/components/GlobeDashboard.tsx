@@ -306,6 +306,10 @@ import { parseTime } from "@/lib/provenance";
 import { ngaSecurityStackItems } from "@/lib/incidentStack/ngaSecurity";
 import { parseNavareaApiPayload } from "@/lib/navareaHatch";
 import { buildMilitaryWarningZones } from "@/lib/militaryZonePolygons";
+import {
+  buildLaunchHazardZones,
+  type LaunchHazardPrecursor,
+} from "@/lib/launchHazardZones";
 import { calloutFromStackItem, type EventCallout } from "@/lib/eventCallout";
 import { findStackItemForEventId } from "@/lib/eventDeeplink";
 import { isMostlyEnglish, translateTextToKorean } from "@/lib/koreanTranslate";
@@ -1295,6 +1299,11 @@ export function GlobeDashboard({
   /** NAVAREA in-force — 보라 폴리곤, cron D1 스냅샷 */
   const [navareaFeatures, setNavareaFeatures] = useState<NavareaFeaturePoint[]>([]);
   const [navareaStatus, setNavareaStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
+  /** 미사일·발사체 낙하/탄착 위험구역 — /api/navarea · /api/notam 의 launchHazards */
+  const [launchHazards, setLaunchHazards] = useState<LaunchHazardPrecursor[]>([]);
+  const [launchHazardsStatus, setLaunchHazardsStatus] = useState<
+    "idle" | "loading" | "ok" | "error"
+  >("idle");
   /** 군사 훈련 경보 — 공시·OSINT 다층 */
   const [militaryExercises, setMilitaryExercises] = useState<MilitaryExercise[]>([]);
   const [militaryExercisesStatus, setMilitaryExercisesStatus] = useState<
@@ -2228,6 +2237,7 @@ export function GlobeDashboard({
     showEscalationSignals,
     showNavareaWarnings,
     showMilitaryWarningZones,
+    showLaunchHazards,
     showMilitaryExercises,
     showChinaTaiwanIncidents,
     showChinaJapanIncidents,
@@ -2668,6 +2678,7 @@ export function GlobeDashboard({
   const setShowEscalationSignals = (v: boolean) => togglePref("showEscalationSignals", v);
   const setShowNavareaWarnings = (v: boolean) => togglePref("showNavareaWarnings", v);
   const setShowMilitaryWarningZones = (v: boolean) => togglePref("showMilitaryWarningZones", v);
+  const setShowLaunchHazards = (v: boolean) => togglePref("showLaunchHazards", v);
   const setShowMilitaryExercises = (v: boolean) => togglePref("showMilitaryExercises", v);
   const setShowChinaTaiwanIncidents = (v: boolean) => togglePref("showChinaTaiwanIncidents", v);
   const setShowChinaJapanIncidents = (v: boolean) => togglePref("showChinaJapanIncidents", v);
@@ -4707,6 +4718,13 @@ export function GlobeDashboard({
     ];
   }, [frictionEpisodeBrief, hubFocusMode, regimeSelectedEpisodeId]);
 
+  /** 미사일·발사체 낙하 위험구역 — launchHazards(두 API 합본) + 실제 NAVAREA 지오메트리.
+   * 에피소드 오버레이·레이어 패널·호버·클릭이 모두 같은 목록을 본다. */
+  const launchHazardZones = useMemo(
+    () => buildLaunchHazardZones(launchHazards, navareaFeatures),
+    [launchHazards, navareaFeatures],
+  );
+
   /**
    * 마찰·영유권 에피소드 / 함정이동 / 훈련 / 전략태세 오버레이 memo —
    * useEpisodePostureOverlays 훅으로 추출 (분리 Phase D).
@@ -4725,6 +4743,7 @@ export function GlobeDashboard({
     ukmtoHatchPaths,
     navareaHatchPaths,
     militaryZonePaths,
+    launchHazardPaths,
     exerciseHatchPaths,
     plaIncursionHeatPaths,
     displayMilitaryExercises,
@@ -4754,12 +4773,14 @@ export function GlobeDashboard({
     militaryExercises,
     ukmtoIncidents,
     navareaFeatures,
+    launchHazardZones,
     milAircraft,
     aisVessels,
     reefWatch,
     showUkmtoIncidents,
     showNavareaWarnings,
     showMilitaryWarningZones,
+    showLaunchHazards,
     showMilitaryExercises,
     showEastAsiaAdiz,
     showMilitaryActivity,
@@ -5196,6 +5217,7 @@ export function GlobeDashboard({
     ukmtoHatchPaths,
     navareaHatchPaths,
     militaryZonePaths,
+    launchHazardPaths,
     exerciseHatchPaths,
     shipMoveTrailPaths,
     gevTrackPath,
@@ -5438,6 +5460,7 @@ export function GlobeDashboard({
     showUkmtoIncidents,
     showNavareaWarnings,
     showMilitaryWarningZones,
+    showLaunchHazards,
     showShipMovesLayer,
     showMilitaryExercises,
     showEastAsiaAdiz,
@@ -5458,6 +5481,8 @@ export function GlobeDashboard({
     setUkmtoStatus,
     setNavareaFeatures,
     setNavareaStatus,
+    setLaunchHazards,
+    setLaunchHazardsStatus,
     setMilitaryExercises,
     setMilitaryExercisesStatus,
     setShipMovesMap,
@@ -5651,6 +5676,10 @@ export function GlobeDashboard({
     showMilitaryWarningZones,
     militaryWarningZoneCount: militaryWarningZones.length,
     setShowMilitaryWarningZones,
+    showLaunchHazards,
+    launchHazardsStatus,
+    launchHazardCount: launchHazardZones.length,
+    setShowLaunchHazards,
     showMilitaryExercises,
     militaryExercisesStatus:
       militaryExercisesStatus === "error" || crossStraitSignalStatus === "error"
@@ -6170,6 +6199,7 @@ export function GlobeDashboard({
     openUkmtoAlertA4,
     openNavareaBrief,
     openMilitaryZoneBrief,
+    openLaunchHazardBrief,
     acceptMaritimeOffer,
     dismissMaritimeOffer,
     closeUkmtoBriefing,
@@ -6192,6 +6222,7 @@ export function GlobeDashboard({
     labelLanguage,
     showNavareaWarnings,
     showMilitaryWarningZones,
+    showLaunchHazards,
     showUkmtoIncidents,
     ukmtoLoaded: ukmtoStatus === "ok",
     navareaFeatures,
@@ -6808,6 +6839,7 @@ export function GlobeDashboard({
     civAircraft,
     ukmtoIncidents,
     navareaFeatures,
+    launchHazardZones,
     handleHtmlMarkerHover,
     openIntelFromCoords,
     flyTo,
@@ -6820,6 +6852,7 @@ export function GlobeDashboard({
     openUkmtoBrief,
     openNavareaBrief,
     openMilitaryZoneBrief,
+    openLaunchHazardBrief,
     disputeFromPath,
     setAirRaidFocusBox,
     setAirRaidFocusPaths,
@@ -8844,6 +8877,7 @@ export function GlobeDashboard({
           gpsJamSpaceWeather={gpsJamSpaceWeather}
           ukmtoIncidents={ukmtoIncidents}
           navareaFeatures={navareaFeatures}
+          launchHazards={launchHazardZones}
           displayMilitaryExercises={displayMilitaryExercises}
           disputeFromPath={disputeFromPath}
           disputeOverviews={disputeOverviews}

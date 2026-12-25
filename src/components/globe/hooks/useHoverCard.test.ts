@@ -215,3 +215,66 @@ describe("주요국 항모·러시아 키로프급 기함 호버 카드", () => 
     expect(fordEn.meta).toContain("Full load");
   });
 });
+
+describe("미사일·발사체 낙하 위험구역 호버 카드", () => {
+  it("launchHazardId 가 붙은 경로는 자기 레이어로 세고 택티컬 적색 카드를 낸다", async () => {
+    const {
+      buildLaunchHazardZones,
+      launchHazardZonesToPaths,
+      LAUNCH_HAZARD_DISCLAIMER,
+    } = await import("@/lib/launchHazardZones");
+    const desc = "EAST CHINA SEA. BALLISTIC MISSILE TEST FIRING IN AREA BOUNDED BY 30-00.0N 125-00.0E, 31-00.0N 126-00.0E, 30-00.0N 126-00.0E.";
+    const zones = buildLaunchHazardZones(
+      [
+        {
+          id: "XI-26-0601",
+          source: "navarea",
+          kind: "ballistic",
+          labelKo: "NAVAREA XI 탄도미사일 위험구역",
+          labelEn: "NAVAREA XI Ballistic missile hazard area",
+          region: "XI",
+          lat: 30.6,
+          lng: 125.5,
+          text: desc,
+          windowFrom: "2026-12-20T01:00:00Z",
+          windowTo: null,
+          sourceKey: "jhod",
+          sourceUrl: null,
+          geometry: null,
+          geometryType: null,
+          radiusNm: null,
+        },
+      ],
+      [],
+    );
+    const boundary = launchHazardZonesToPaths(zones).find(
+      (p) => p.meta?.launchHazardBoundary === 1,
+    )!;
+    expect(boundary).toBeTruthy();
+    expect(resolveHoverLayerId(baseParams({ hoveredPath: boundary }))).toBe(
+      "launch-impact-zones",
+    );
+
+    const card = buildHoverCard(
+      baseParams({ hoveredPath: boundary, launchHazards: zones }),
+    );
+    expect(card.kind).toBe("military-zone");
+    if (card.kind === "military-zone") {
+      expect(card.title).toBe("낙하 위험구역 · NAVAREA XI");
+      expect(card.tone).toBe("tactical");
+      expect(card.badge).toContain("탄도·미사일");
+      expect(card.rows.find((r) => r.label === "경보")?.value).toBe("XI-26-0601");
+      expect(card.rows.find((r) => r.label === "형태")?.value).toBe("구역(폴리곤)");
+      expect(card.hint).toContain(LAUNCH_HAZARD_DISCLAIMER.ko);
+    }
+
+    const en = buildHoverCard(
+      baseParams({ hoveredPath: boundary, launchHazards: zones, labelLanguage: "en" }),
+    );
+    expect(en.kind).toBe("military-zone");
+    if (en.kind === "military-zone") {
+      expect(en.title).toBe("Impact / Hazard Zone · NAVAREA XI");
+      expect(en.hint).toContain(LAUNCH_HAZARD_DISCLAIMER.en);
+    }
+  });
+});

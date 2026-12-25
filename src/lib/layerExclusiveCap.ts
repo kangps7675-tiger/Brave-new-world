@@ -66,6 +66,7 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showUkmtoIncidents",
   "showNavareaWarnings",
   "showMilitaryWarningZones",
+  "showLaunchHazards",
   "showMilitaryExercises",
   "showMilitaryActivity",
   "showMilitaryBases",

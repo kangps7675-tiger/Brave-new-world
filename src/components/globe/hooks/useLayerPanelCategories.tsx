@@ -126,6 +126,11 @@ export type UseLayerPanelCategoriesArgs = {
   showMilitaryWarningZones: boolean;
   militaryWarningZoneCount: number;
   setShowMilitaryWarningZones: (v: boolean) => void;
+  /** 미사일·발사체 낙하/탄착 위험구역 — 공식 항행경고·NOTAM 의 launchHazards */
+  showLaunchHazards: boolean;
+  launchHazardsStatus: string;
+  launchHazardCount: number;
+  setShowLaunchHazards: (v: boolean) => void;
   showMilitaryExercises: boolean;
   militaryExercisesStatus: string;
   militaryExercises: unknown[];
@@ -470,6 +475,10 @@ export function useLayerPanelCategories({
   showMilitaryWarningZones,
   militaryWarningZoneCount,
   setShowMilitaryWarningZones,
+  showLaunchHazards,
+  launchHazardsStatus,
+  launchHazardCount,
+  setShowLaunchHazards,
   showMilitaryExercises,
   militaryExercisesStatus,
   militaryExercises,
@@ -1130,6 +1139,22 @@ export function useLayerPanelCategories({
             accent: "amber",
           },
           {
+            id: "launch-impact-zones",
+            label: "미사일·발사체 탄착군",
+            detail: showLaunchHazards
+              ? launchHazardsStatus === "loading"
+                ? "불러오는 중…"
+                : launchHazardsStatus === "error"
+                  ? "피드 오류"
+                  : launchHazardCount > 0
+                    ? `낙하 위험구역 ${launchHazardCount.toLocaleString()}곳 · 빨간 점선 · 앰버 빗금`
+                    : "지금은 없음 · 공식 항행경고·NOTAM 대기"
+              : "꺼짐 · 탄도미사일·발사체 낙하 경고만 · 빨간 점선",
+            checked: layerPrefs.showLaunchHazards,
+            onChange: setShowLaunchHazards,
+            accent: "red",
+          },
+          {
             id: "military-exercises",
             label: "군사 훈련 구역",
             detail: showMilitaryExercises
@@ -1369,6 +1394,7 @@ export function useLayerPanelCategories({
             showEscalationSignals: enabled,
             showNavareaWarnings: enabled,
             showMilitaryWarningZones: enabled,
+            showLaunchHazards: enabled,
             showMilitaryExercises: enabled,
             showAxisNetwork: enabled,
             showConflictZones: enabled,
@@ -1610,6 +1636,22 @@ export function useLayerPanelCategories({
             accent: "amber",
           },
           {
+            id: "launch-impact-zones",
+            label: "미사일·발사체 탄착군",
+            detail: showLaunchHazards
+              ? launchHazardsStatus === "loading"
+                ? "불러오는 중…"
+                : launchHazardsStatus === "error"
+                  ? "피드 오류"
+                  : launchHazardCount > 0
+                    ? `낙하 위험구역 ${launchHazardCount.toLocaleString()}곳 · 해상 제약 · 빨간 점선`
+                    : "지금은 없음 · 공식 항행경고·NOTAM 대기"
+              : "꺼짐 · 낙하·재진입 위험구역만",
+            checked: layerPrefs.showLaunchHazards,
+            onChange: setShowLaunchHazards,
+            accent: "red",
+          },
+          {
             id: "military-exercises",
             label: "군사 훈련 구역",
             detail: showMilitaryExercises
@@ -1652,6 +1694,7 @@ export function useLayerPanelCategories({
             showEscalationSignals: enabled,
             showNavareaWarnings: enabled,
             showMilitaryWarningZones: enabled,
+            showLaunchHazards: enabled,
             showMilitaryExercises: enabled,
           }),
       },
@@ -2626,6 +2669,9 @@ export function useLayerPanelCategories({
     lpg(navareaFeatures.length, 0),
     lpg(showMilitaryWarningZones, false),
     lpg(militaryWarningZoneCount, 0),
+    lpg(showLaunchHazards, false),
+    lpg(launchHazardsStatus, "idle"),
+    lpg(launchHazardCount, 0),
     lpg(showMilitaryExercises, false),
     lpg(militaryExercisesStatus, "idle"),
     lpg(militaryExercises.length, 0),

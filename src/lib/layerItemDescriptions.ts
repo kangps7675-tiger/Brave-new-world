@@ -32,6 +32,8 @@ export const LAYER_ITEM_DESCRIPTIONS: Partial<Record<string, string>> = {
     "켜면 UKMTO(Royal Navy) 상선 피습·나포·의심활동 경보를 검은 원 빗금으로 표시합니다.",
   "navarea-warnings":
     "켜면 NAVAREA 항행경보(훈련·미사일 낙하지·케이블 작업 등)를 보라색 구역으로 표시합니다. 일본 근해·대만 주변 관심사 반영.",
+  "launch-impact-zones":
+    "켜면 공식 항행경고·NOTAM에서 탄도미사일·발사체·재진입·낙하물 위험구역이 적힌 경보만 골라 빨간 점선과 앰버 빗금으로 표시합니다. 원문에 좌표만 있으면 점 표식만, 도형이 없으면 아무것도 그리지 않습니다.",
   "oil-pipelines": "켜면 주요 송유관 노선을 표시합니다.",
   "gas-pipelines": "켜면 주요 천연가스관 노선을 표시합니다.",
   "lng-terminals": "켜면 LNG(액화천연가스) 수출입 터미널 위치를 표시합니다.",

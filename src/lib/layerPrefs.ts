@@ -233,6 +233,13 @@ export type LayerPrefs = {
    */
   showMilitaryWarningZones: boolean;
   /**
+   * 미사일·발사체 낙하/탄착 위험구역 — NAVAREA · NOTAM 중 발사체·탄도미사일·재진입·낙하물
+   * 문구가 있는 경보만 모아 빨간 점선 경계 + 앰버 빗금으로 그린다.
+   * 해당 경보가 없을 땐 아무것도 그리지 않는다(빈 상태를 레이어 패널에 표시).
+   * 기본 ON — 신호가 없으면 조용하므로 화면을 방해하지 않는다.
+   */
+  showLaunchHazards: boolean;
+  /**
    * 군사 훈련 구역 — 공시·OSINT 다층 (항적만으로 북중러이란 “정확” 불가).
    * 해상(청록)·육상(주황)·합동(보라) 다각형 + 작은 콜아웃 카드.
    * 2026-12-19부터 기본 ON — 첫 화면부터 각국 해상·육상 훈련 구역이 보인다.
@@ -473,6 +480,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showEscalationSignals: true,
   showNavareaWarnings: false,
   showMilitaryWarningZones: true,
+  /** 낙하 위험구역 — 실제 경보가 있을 때만 뜨는 레이어라 기본 ON에서도 평시엔 조용하다 */
+  showLaunchHazards: true,
   showMilitaryExercises: true,
   showChinaTaiwanIncidents: false,
   showChinaJapanIncidents: false,

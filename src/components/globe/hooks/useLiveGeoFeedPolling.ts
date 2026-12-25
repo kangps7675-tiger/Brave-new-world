@@ -14,6 +14,10 @@ import type { ConflictEvent, FirmsFire } from "@/data/geoTypes";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import { repairMaritimeAlert } from "@/lib/maritimeAlertCoords";
 import { parseNavareaApiPayload, type NavareaFeaturePoint } from "@/lib/navareaHatch";
+import {
+  parseLaunchHazardsApiPayload,
+  type LaunchHazardPrecursor,
+} from "@/lib/launchHazardZones";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
 import type { CrossStraitSignalPayload } from "@/lib/crossStraitSignal";
 import type { ReefWatchPayload } from "@/lib/reefWatch";
@@ -63,6 +67,8 @@ type UseLiveGeoFeedPollingOptions = {
   showNavareaWarnings: boolean;
   /** 군사훈련 통제구역도 같은 스냅샷을 쓰므로 둘 중 하나만 켜져도 받는다 */
   showMilitaryWarningZones: boolean;
+  /** 미사일·발사체 낙하 위험구역 — 같은 NAVAREA 스냅샷 + /api/notam 의 launchHazards */
+  showLaunchHazards: boolean;
   showShipMovesLayer: boolean;
   showMilitaryExercises: boolean;
   showEastAsiaAdiz: boolean;
@@ -83,6 +89,8 @@ type UseLiveGeoFeedPollingOptions = {
   setUkmtoStatus: Dispatch<SetStateAction<BasicStatus>>;
   setNavareaFeatures: Dispatch<SetStateAction<NavareaFeaturePoint[]>>;
   setNavareaStatus: Dispatch<SetStateAction<BasicStatus>>;
+  setLaunchHazards: Dispatch<SetStateAction<LaunchHazardPrecursor[]>>;
+  setLaunchHazardsStatus: Dispatch<SetStateAction<BasicStatus>>;
   setMilitaryExercises: Dispatch<SetStateAction<MilitaryExercise[]>>;
   setMilitaryExercisesStatus: Dispatch<SetStateAction<BasicStatus>>;
   setShipMovesMap: Dispatch<SetStateAction<PublicShipObservation[]>>;
@@ -192,6 +200,7 @@ export function useLiveGeoFeedPolling({
   showUkmtoIncidents,
   showNavareaWarnings,
   showMilitaryWarningZones,
+  showLaunchHazards,
   showShipMovesLayer,
   showMilitaryExercises,
   showEastAsiaAdiz,
@@ -212,6 +221,8 @@ export function useLiveGeoFeedPolling({
   setUkmtoStatus,
   setNavareaFeatures,
   setNavareaStatus,
+  setLaunchHazards,
+  setLaunchHazardsStatus,
   setMilitaryExercises,
   setMilitaryExercisesStatus,
   setShipMovesMap,
@@ -612,27 +623,66 @@ export function useLiveGeoFeedPolling({
       return;
     }
     setNavareaStatus((prev) => (prev === "idle" ? "loading" : prev));
+    if (showLaunchHazards) setLaunchHazardsStatus((prev) => (prev === "idle" ? "loading" : prev));
     try {
-      const res = await fetch("/api/navarea", { cache: "no-store" });
+      // 낙하 위험구역 레이어가 켜져 있으면 같은 응답의 launchHazards 와 FAA TFR/NOTAM 의 launchHazards 도 받는다.
+      const [res, notamRes] = await Promise.all([
+        fetch("/api/navarea", { cache: "no-store" }),
+        showLaunchHazards
+          ? fetch("/api/notam", { cache: "no-store" }).catch(() => null)
+          : Promise.resolve(null),
+      ]);
       if (!res.ok) throw new Error(`navarea HTTP ${res.status}`);
-      const payload = await res.json();
+      const payload = (await res.json()) as {
+        launchHazards?: unknown;
+      } & Record<string, unknown>;
       const next = reuseEmpty(parseNavareaApiPayload(payload));
       setNavareaFeatures((prev) => (sameContent(prev, next) ? prev : next));
       setNavareaStatus((prev) => (prev === "ok" ? prev : "ok"));
+
+      if (showLaunchHazards) {
+        let notamHazards: unknown = null;
+        if (notamRes && notamRes.ok) {
+          try {
+            const np = (await notamRes.json()) as { launchHazards?: unknown };
+            notamHazards = np.launchHazards;
+          } catch {
+            notamHazards = null;
+          }
+        }
+        const merged = [
+          ...parseLaunchHazardsApiPayload(payload.launchHazards),
+          ...parseLaunchHazardsApiPayload(notamHazards),
+        ];
+        const nextHazards = reuseEmpty(merged);
+        setLaunchHazards((prev) => (sameContent(prev, nextHazards) ? prev : nextHazards));
+        setLaunchHazardsStatus((prev) => (prev === "ok" ? prev : "ok"));
+      }
     } catch {
       setNavareaStatus("error");
+      if (showLaunchHazards) setLaunchHazardsStatus("error");
     }
-  }, [isCameraMovingRef, setNavareaFeatures, setNavareaStatus]);
+  }, [
+    isCameraMovingRef,
+    setLaunchHazards,
+    setLaunchHazardsStatus,
+    setNavareaFeatures,
+    setNavareaStatus,
+    showLaunchHazards,
+  ]);
 
   /**
    * NAVAREA — cron 스냅샷을 뉴스 리듬으로 폴링 (liveNavareaPollMs).
    * 최신 in-force 경고 위주 · 상류 TXT는 Worker 30분 스로틀.
+   * 낙하 위험구역 레이어만 켜 있어도 같은 스냅샷을 받는다.
    */
   useEffect(() => {
     if (!enabled || paused) return;
-    if (!showNavareaWarnings && !showMilitaryWarningZones) {
+    if (!showNavareaWarnings && !showMilitaryWarningZones && !showLaunchHazards) {
       setNavareaFeatures((prev) => (prev.length === 0 ? prev : emptyArray<NavareaFeaturePoint>()));
       setNavareaStatus((prev) => (prev === "idle" ? prev : "idle"));
+      setLaunchHazards((prev) => (prev.length === 0 ? prev : emptyArray<LaunchHazardPrecursor>()));
+      setLaunchHazardsStatus((prev) => (prev === "idle" ? prev : "idle"));
       return;
     }
     void refreshNavarea({ force: true });
@@ -647,7 +697,7 @@ export function useLiveGeoFeedPolling({
       window.clearTimeout(retryTimer);
       stop();
     };
-  }, [enabled, paused, refreshNavarea, setNavareaFeatures, setNavareaStatus, showNavareaWarnings, showMilitaryWarningZones]);
+  }, [enabled, paused, refreshNavarea, setLaunchHazards, setLaunchHazardsStatus, setNavareaFeatures, setNavareaStatus, showLaunchHazards, showNavareaWarnings, showMilitaryWarningZones]);
 
   /** 군사 훈련 — 자동 경보용으로 레이어 OFF여도 폴링 */
   const refreshMilitaryExercises = useCallback(async (opts?: { force?: boolean }) => {
