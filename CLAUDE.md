@@ -564,7 +564,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 
 어두운 면의 색은 IBM Carbon g100 값을 따른다. `globals.css`의 `--cv-*`가 원본이고 tailwind에서는 `bg-cv-layer`, `border-cv-line/40`, `text-cv-text2`로 쓴다. 베이지 양피지는 사건 파일과 보고서에서만 `cv-paper`·`cv-ink` 계열로 쓰고, 어두운 면에 섞지 않는다.
 - 새 코드에서 hex나 `sky-200/15` 같은 임의 값으로 면 색을 정하지 않는다. 기존 화면은 한 면씩 PR 하나로 옮긴다.
-- 옮긴 면: 상단 띠(`HoverNav`), 왼쪽 도구줄, 레이어 칩, 수신 띠, 랜딩, `/corrections`, `/lead-record`. 나머지는 아직 옛 값이다. 랜딩은 형광 초록 `cv-neon`, 바탕 `cv-void`, 테두리 `cv-hairline`을 따로 쓴다. 앱 안의 판정 초록 `cv-ok`와 겹치지 않게 하려는 것이므로 `cv-neon`을 판정 표시에 쓰지 않는다.
+- 옮긴 면: 상단 띠(`HoverNav`), 왼쪽 도구줄, 레이어 칩, 수신 띠, 랜딩, `/corrections`, `/lead-record`, 위쪽 가운데 군사 훈련 경보(`ExerciseOfferBanner`, 2026-12-25. 지도가 비친다는 필성 지적으로 바탕을 불투명한 `bg-cv-layer`로 바꿨다. 경보 배너 바탕에 투명도를 붙이지 않는다). 나머지는 아직 옛 값이다. 랜딩은 형광 초록 `cv-neon`, 바탕 `cv-void`, 테두리 `cv-hairline`을 따로 쓴다. 앱 안의 판정 초록 `cv-ok`와 겹치지 않게 하려는 것이므로 `cv-neon`을 판정 표시에 쓰지 않는다.
 - 글꼴(IBM Plex)은 이 PR에 없다. 별도 PR로 정한다.
 - 랜딩의 글자색 투명도는 `text-cv-text/55` 아래로 내리지 않는다(2026-12-16). 바탕 `cv-void` 위에서 30%는 대비 2.4:1이라 읽히지 않고, 55%가 5.7:1이다. 아이콘·번호 같은 장식만 예외이며 `landingContrast.test.ts`가 지킨다.
 
