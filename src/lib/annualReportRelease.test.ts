@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ANNUAL_REPORTS } from "@/data/annualReports";
 import {
@@ -55,5 +56,24 @@ describe("새 보고서 자동 열기", () => {
   it("저장소가 없으면 읽기·쓰기 모두 조용히 넘어간다", () => {
     expect(readSeenReportIds(null)).toEqual([]);
     expect(() => markReportSeen("a", null)).not.toThrow();
+  });
+});
+
+describe("자동 열기 감시자는 대시보드를 다시 그리게 하지 않는다", () => {
+  const dashboard = readFileSync("src/components/GlobeDashboard.tsx", "utf8");
+  const watcher = readFileSync("src/components/globe/AnnualReportReleaseWatcher.tsx", "utf8");
+
+  it("감시자는 화면에 아무것도 그리지 않고 상태도 들지 않는다", () => {
+    expect(watcher).toMatch(/return null;/);
+    expect(watcher).not.toMatch(/useState\(/);
+  });
+
+  it("대시보드가 넘기는 값은 true/false 하나뿐이다", () => {
+    const start = dashboard.indexOf("<AnnualReportReleaseWatcher");
+    const end = dashboard.indexOf("/>", start);
+    const tag = dashboard.slice(start, end);
+    expect(tag).toMatch(/enabled=\{/);
+    expect(tag.match(/\b\w+=\{/g)).toEqual(["enabled={"]);
+    expect(tag).not.toMatch(/\[\]|new Set|=>/);
   });
 });
