@@ -108,7 +108,7 @@ export function RouteRiskStrip({
   return (
     <section
       aria-label={en ? "Route risk by segment" : "구간별 항로 위험도"}
-      className={`route-risk-strip pointer-events-auto fixed inset-x-0 bottom-0 ${zc("panel")} border-t border-sky-300/25 bg-[#050d1a]/97 text-sky-50 shadow-[0_-8px_28px_rgba(0,0,0,0.45)]`}
+      className={`route-risk-strip pointer-events-auto fixed inset-x-0 bottom-0 ${zc("panel")} border-t border-sky-300/25 bg-[#050d1a] text-sky-50 shadow-[0_-8px_28px_rgba(0,0,0,0.45)]`}
       data-route-risk-strip
     >
       <div className="mx-auto w-full max-w-[92rem] overflow-y-auto px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 max-h-[72vh]">

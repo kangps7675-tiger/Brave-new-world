@@ -82,7 +82,7 @@ export function AxisLinkChip({
   return (
     <aside
       id="axis-link-chip"
-      className={`pointer-events-auto absolute right-3 top-20 ${zc("panel")} w-[min(92vw,300px)] overflow-hidden rounded-xl border border-violet-300/25 bg-[#120e18]/92 shadow-2xl`}
+      className={`pointer-events-auto absolute right-3 top-20 ${zc("panel")} w-[min(92vw,300px)] overflow-hidden rounded-xl border border-violet-300/25 bg-[#120e18] shadow-2xl`}
     >
       <div className="flex items-start justify-between gap-2 border-b border-violet-200/10 px-3 py-2">
         <div className="min-w-0">

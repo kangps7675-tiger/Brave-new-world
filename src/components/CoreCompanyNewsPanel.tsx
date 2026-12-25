@@ -183,7 +183,7 @@ export function CoreCompanyNewsList({
           );
         })}
       </div>
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-700/60 bg-slate-950/95 px-3 py-1.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-700/60 bg-slate-950 px-3 py-1.5">
         <p
           data-core-company-news-label
           className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-sky-300"
@@ -195,7 +195,7 @@ export function CoreCompanyNewsList({
           {t("itemsCount")}
         </p>
       </div>
-      <div className="intel-scroll-y min-h-0 flex-1 bg-slate-950/95 py-1">
+      <div className="intel-scroll-y min-h-0 flex-1 bg-slate-950 py-1">
         {status === "loading" ? (
           <div className="mx-3 space-y-3 py-2" aria-busy data-core-company-news-loading>
             <IntelChipSkeletonRow count={3} />
@@ -223,7 +223,7 @@ export function CoreCompanyNewsList({
             <p className="text-center text-sm text-slate-500">{t("coreCompanyNewsEmpty")}</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-700/40 bg-slate-950/95" data-core-company-news-list>
+          <ul className="divide-y divide-slate-700/40 bg-slate-950" data-core-company-news-list>
             {visible.map((item) => (
               <CoreCompanyNewsRow
                 key={item.id}

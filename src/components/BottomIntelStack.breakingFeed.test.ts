@@ -93,9 +93,9 @@ describe("하단 속보 피드 — 접힌 바", () => {
     expect(stack()).not.toContain("data-breaking-feed-unread");
   });
 
-  it("접힌 바는 불투명 다크 바탕(bg-slate-950/95) + 선명한 윗선(border-slate-700/80)으로 지구본과 분리된다", () => {
+  it("접힌 바는 불투명 다크 바탕(bg-slate-950) + 선명한 윗선(border-slate-700/80)으로 지구본과 분리된다", () => {
     const html = stack();
-    expect(html).toContain("bg-slate-950/95");
+    expect(html).toContain("bg-slate-950");
     expect(html).toContain("border-slate-700/80");
   });
 });

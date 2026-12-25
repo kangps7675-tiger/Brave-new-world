@@ -54,10 +54,10 @@ export function LampRoleTipBanner({ lang, open, onDismiss }: Props) {
 
   return (
     <div
-      className="pointer-events-auto fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-[600] mx-auto max-w-md rounded-lg border border-[#c4a574]/45 bg-[#1a1510]/92 px-4 py-3 text-[#f3e6c8] shadow-xl sm:inset-x-auto sm:right-4 sm:left-auto"
+      className="pointer-events-auto fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-[600] mx-auto max-w-md rounded-lg border border-[#c4a574]/45 bg-[#1a1510] px-4 py-3 text-[#f3e6c8] shadow-xl sm:inset-x-auto sm:right-4 sm:left-auto"
       role="status"
     >
-      <p className="text-meta uppercase tracking-[0.18em] text-[#d4b896]/7">
+      <p className="text-meta uppercase tracking-[0.18em] text-[#d4b896]/70">
         {lang === "en" ? "How to read today" : "오늘 보는 법"}
       </p>
       <p className="mt-1.5 text-body leading-relaxed text-[#f7ecd4]/95">
@@ -68,7 +68,7 @@ export function LampRoleTipBanner({ lang, open, onDismiss }: Props) {
       <button
         type="button"
         onClick={dismiss}
-        className="mt-2.5 rounded border border-[#c4a574]/4 bg-[#2a2218] px-3 py-1 text-caption text-[#f3e6c8] hover:bg-[#3a3024]"
+        className="mt-2.5 rounded border border-[#c4a574]/40 bg-[#2a2218] px-3 py-1 text-caption text-[#f3e6c8] hover:bg-[#3a3024]"
       >
         {lang === "en" ? "Got it" : "알겠어요"}
       </button>

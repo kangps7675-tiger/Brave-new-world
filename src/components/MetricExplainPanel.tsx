@@ -22,7 +22,7 @@ export function MetricExplainPanel({ metricId, lang, onClose }: Props) {
 
   return (
     <div
-      className="pointer-events-auto flex max-h-[min(58vh,32rem)] flex-col overflow-hidden rounded-xl border border-sky-400/25 bg-[#071018]/95 shadow-2xl"
+      className="pointer-events-auto flex max-h-[min(58vh,32rem)] flex-col overflow-hidden rounded-xl border border-sky-400/25 bg-[#071018] shadow-2xl"
       role="dialog"
       aria-label={title}
       data-globe-keys="off"
@@ -33,7 +33,7 @@ export function MetricExplainPanel({ metricId, lang, onClose }: Props) {
           type="button"
           onClick={onClose}
           aria-label={ko ? "설명 닫기" : "Close explanation"}
-          className="tap-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-500/60 bg-slate-950/90 text-sm text-slate-200 transition hover:border-slate-300 hover:text-white"
+          className="tap-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-500/60 bg-slate-950 text-sm text-slate-200 transition hover:border-slate-300 hover:text-white"
         >
           ✕
         </button>

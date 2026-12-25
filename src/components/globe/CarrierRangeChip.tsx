@@ -27,7 +27,7 @@ export function CarrierRangeChip({ lang }: { lang: LabelLanguage }) {
   return (
     <div
       data-carrier-range-chip={active.carrierId}
-      className={`pointer-events-auto absolute bottom-16 left-3 max-w-[min(92vw,23rem)] rounded-[3px] border bg-[#0b1220]/92 px-3 py-2 text-cv-text shadow-lg sm:bottom-6 sm:left-4 ${zc("mapControl")}`}
+      className={`pointer-events-auto absolute bottom-16 left-3 max-w-[min(92vw,23rem)] rounded-[3px] border bg-[#0b1220] px-3 py-2 text-cv-text shadow-lg sm:bottom-6 sm:left-4 ${zc("mapControl")}`}
       style={{ borderColor: `${active.color}99` }}
       role="status"
     >

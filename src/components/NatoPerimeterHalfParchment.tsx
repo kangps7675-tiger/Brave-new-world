@@ -125,7 +125,7 @@ export function NatoPerimeterHalfParchment({ briefing, lang, onDismiss }: Props)
             {story.title}
           </h2>
           {story.summary ? (
-            <p className="text-caption leading-relaxed text-[#3a2814]/92">{story.summary}</p>
+            <p className="text-caption leading-relaxed text-[#3a2814]/90">{story.summary}</p>
           ) : null}
           <p className="mt-auto pt-2 text-meta text-[#6b4a22]/80">
             {[story.publisher || story.source, story.pubDate]

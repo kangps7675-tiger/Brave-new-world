@@ -7,6 +7,7 @@ import {
   pickCollapsedVisibleItems,
   topLayerItemIds,
 } from "@/lib/layerTogglePopularity";
+import { TIP_SURFACE } from "@/components/tooltipSurface";
 
 export type LayerInfoHoverTarget = {
   id: string;
@@ -189,7 +190,7 @@ function LayerCautionTag({ tag, hint }: { tag: string; hint: string }) {
       <span
         role="tooltip"
         aria-hidden={!open}
-        className={`pointer-events-none absolute left-0 bottom-full z-[300] mb-1.5 w-max max-w-[min(72vw,220px)] rounded-lg border border-cv-warn/35 bg-cv-layer/97 px-2.5 py-2 text-left shadow-xl transition-all duration-200 ${
+        className={`pointer-events-none absolute left-0 bottom-full z-[300] mb-1.5 w-max max-w-[min(72vw,220px)] ${TIP_SURFACE} px-2.5 py-2 text-left transition-all duration-200 ${
           open
             ? "translate-y-0 scale-100 opacity-100"
             : "pointer-events-none translate-y-0.5 scale-[0.96] opacity-0"

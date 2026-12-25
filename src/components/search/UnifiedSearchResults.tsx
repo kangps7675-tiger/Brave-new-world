@@ -176,7 +176,7 @@ export const UnifiedSearchResults = forwardRef<
   const light = tone === "light";
   const ink = light ? "text-slate-900" : "text-sky-50/95";
   const sub = light ? "text-slate-500" : economy ? "text-emerald-100/45" : "text-sky-100/45";
-  const rule = light ? "border-slate-300/50" : economy ? "border-emerald-200/12" : "border-sky-200/12";
+  const rule = light ? "border-slate-300/50" : economy ? "border-emerald-200/10" : "border-sky-200/10";
   const hover = light
     ? "hover:bg-slate-900/5"
     : economy
@@ -188,7 +188,7 @@ export const UnifiedSearchResults = forwardRef<
       ? "ring-2 ring-inset ring-emerald-300/80 bg-emerald-400/15"
       : "ring-2 ring-inset ring-cv-amber/85 bg-cv-amber/10";
   const hintInk = light ? "text-slate-600" : economy ? "text-emerald-100/60" : "text-sky-100/60";
-  const footerBg = light ? "bg-white" : economy ? "bg-[#0a1f18]/95" : "bg-[#162a48]/95";
+  const footerBg = light ? "bg-white" : economy ? "bg-[#0a1f18]" : "bg-[#162a48]";
   const tabIdle = light
     ? "border-slate-300/60 text-slate-600 hover:bg-slate-900/5"
     : "border-white/15 text-sky-100/70 hover:bg-white/10";
@@ -214,7 +214,7 @@ export const UnifiedSearchResults = forwardRef<
     <div
       id="unified-search-listbox"
       className={`absolute left-0 right-0 top-full z-[400] flex max-h-[22rem] flex-col overflow-hidden rounded-b-2xl border border-t-0 shadow-2xl ${
-        light ? "border-slate-300/50 bg-white" : economy ? "border-emerald-200/12 bg-[#0a1f18]/85" : "border-sky-200/12 bg-[#162a48]/85"
+        light ? "border-slate-300/50 bg-white" : economy ? "border-emerald-200/10 bg-[#0a1f18]" : "border-sky-200/10 bg-[#162a48]"
       }`}
       role="listbox"
       aria-label={en ? "Search results and quick actions" : "검색 결과 및 빠른 실행"}

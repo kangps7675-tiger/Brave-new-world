@@ -448,7 +448,7 @@ function heroShellClass(
 ): string {
   // 밝은 지형(주간 위성·사막·설원) 위에서는 92~95% 짙은 바탕으로 자동 전환 — 흰 글자가 지형에 묻히지 않게
   if (brightBackdrop) {
-    const fade = "bg-slate-950/95 transition-colors duration-300";
+    const fade = "bg-slate-950 transition-colors duration-300";
     if (economy) {
       if (status === "confirmed") return `border-emerald-400/50 ${fade}`;
       if (status === "unverified") return `border-amber-400/60 ${fade}`;
@@ -459,13 +459,13 @@ function heroShellClass(
     return `border-rose-400/50 hero-breaking-breaking ${fade}`;
   }
   if (economy) {
-    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950/88";
-    if (status === "unverified") return "border-amber-400/55 bg-amber-950/88";
-    return "border-emerald-300/40 bg-emerald-950/88";
+    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950";
+    if (status === "unverified") return "border-amber-400/55 bg-amber-950";
+    return "border-emerald-300/40 bg-emerald-950";
   }
-  if (status === "confirmed") return "border-red-400/45 bg-[#140a0a]/90 hero-breaking-confirmed";
-  if (status === "unverified") return "border-amber-400/55 bg-amber-950/88 hero-breaking-unverified";
-  return "border-rose-400/45 bg-[#140f0a]/88 hero-breaking-breaking";
+  if (status === "confirmed") return "border-red-400/45 bg-[#140a0a] hero-breaking-confirmed";
+  if (status === "unverified") return "border-amber-400/55 bg-amber-950 hero-breaking-unverified";
+  return "border-rose-400/45 bg-[#140f0a] hero-breaking-breaking";
 }
 
 function heroBadgeClass(status: HeroBreakingItem["heroStatus"], economy = false): string {
@@ -810,11 +810,11 @@ function TodayHotspotChip({
       className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl transition-colors duration-300 ${
         economy
           ? brightBackdrop
-            ? "border-emerald-400/35 bg-slate-950/95"
-            : "border-emerald-400/25 bg-[#071018]/92"
+            ? "border-emerald-400/35 bg-slate-950"
+            : "border-emerald-400/25 bg-[#071018]"
           : brightBackdrop
-            ? "border-amber-400/40 bg-slate-950/95"
-            : "border-amber-400/30 bg-[#120e08]/92"
+            ? "border-amber-400/40 bg-slate-950"
+            : "border-amber-400/30 bg-[#120e08]"
       }`}
       role="status"
     >
@@ -891,7 +891,7 @@ function HeroHeadlineBanner({
       data-breaking-feed-banner
       data-breaking-feed-pulse={pulsing ? "1" : undefined}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-white/12 bg-black/20 px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/20 px-3 py-1.5">
         <span className="text-micro font-bold uppercase tracking-[0.22em] text-red-200/90">
           {lang === "en" ? "Headline" : "헤드라인"}
         </span>
@@ -960,7 +960,7 @@ function HeroHeadlineBanner({
         prominent
       />
       {hero.link ? (
-        <div className="flex justify-end border-t border-white/8 px-2 py-1.5">
+        <div className="flex justify-end border-t border-white/10 px-2 py-1.5">
           <HoverHint placement="top" title={t("hoverOpenArticle")} detail={t("hoverOpenArticleHint")}>
             <a
               href={hero.link}
@@ -993,7 +993,7 @@ const FEED_CHIP_TONE: Record<BreakingFeedKind, string> = {
 /**
  * 하단 「속보 피드」 접힌 바 — 옆으로 흐르는 티커가 아니라 정지한 1줄 헤드라인.
  * `[속보/카테고리 칩] + 굵은 제목 한 줄 + 경과 시간 + [+N 안읽음]`을 0.5초 만에 읽게 둔다.
- * 지구본 지형과 분리되도록 불투명한 다크 바탕(bg-slate-950/95)과 선명한 윗선을 쓴다.
+ * 지구본 지형과 분리되도록 불투명한 다크 바탕(bg-slate-950)과 선명한 윗선을 쓴다.
  */
 function BreakingFeedBar({
   entry,
@@ -1024,7 +1024,7 @@ function BreakingFeedBar({
       data-breaking-feed-bar
       data-breaking-feed-pulse={pulsing ? "1" : undefined}
       aria-label={ariaLabel}
-      className={`flex min-h-[44px] w-full items-center gap-2 border-t border-slate-700/80 bg-slate-950/95 px-3 py-2 text-left transition-colors hover:bg-slate-900/95 ${pulsing ? "breaking-feed-pulse" : ""}`}
+      className={`flex min-h-[44px] w-full items-center gap-2 border-t border-slate-700/80 bg-slate-950 px-3 py-2 text-left transition-colors hover:bg-slate-900/95 ${pulsing ? "breaking-feed-pulse" : ""}`}
     >
       <span className="hidden shrink-0 font-mono text-micro font-bold uppercase tracking-[0.14em] text-rose-300 sm:inline">
         {lang === "en" ? "BREAKING FEED" : "속보 피드"}
@@ -1299,7 +1299,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
             className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
               isEconomy
                 ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
-                : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
+                : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
             }`}
           >
             <span className="text-xl leading-none" aria-hidden>
@@ -1322,7 +1322,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
           className="intel-stack intel-stack--collapsed pointer-events-none flex w-[min(94vw,420px)] flex-col items-stretch"
         >
         <div
-          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border border-t-2 border-slate-700/80 bg-slate-950/95 px-3 py-2 shadow-2xl transition-colors duration-300 ${feedPulsing ? "breaking-feed-pulse" : ""}`}
+          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border border-t-2 border-slate-700/80 bg-slate-950 px-3 py-2 shadow-2xl transition-colors duration-300 ${feedPulsing ? "breaking-feed-pulse" : ""}`}
         >
           <button
             type="button"
@@ -1364,7 +1364,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
               className={`intel-mini-fab tap-target flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25"
-                  : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25"
+                  : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25"
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
@@ -1400,11 +1400,11 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
           className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl transition-colors duration-300 hover:brightness-110 active:scale-[0.99] ${
             isEconomy
               ? brightBackdrop
-                ? "border-emerald-400/40 bg-slate-950/95"
-                : "border-emerald-400/30 bg-[#071018]/92"
+                ? "border-emerald-400/40 bg-slate-950"
+                : "border-emerald-400/30 bg-[#071018]"
               : brightBackdrop
-                ? "border-sky-400/45 bg-slate-950/95"
-                : "border-sky-400/35 bg-[#0a1428]/92"
+                ? "border-sky-400/45 bg-slate-950"
+                : "border-sky-400/35 bg-[#0a1428]"
           }`}
           aria-label={
             lang === "en"
@@ -1462,13 +1462,13 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
             ? `border ${
                 isEconomy
                   ? brightBackdrop
-                    ? "intel-stack-panel--alert border-emerald-400/40 bg-slate-950/95"
-                    : "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]/92"
+                    ? "intel-stack-panel--alert border-emerald-400/40 bg-slate-950"
+                    : "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]"
                   : brightBackdrop
-                    ? "intel-stack-panel--alert border-rose-400/45 bg-slate-950/95"
-                    : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]/92"
+                    ? "intel-stack-panel--alert border-rose-400/45 bg-slate-950"
+                    : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]"
               } border-t-2 border-slate-700/80`
-            : "border-t-2 border-slate-700/80 bg-slate-950/95"
+            : "border-t-2 border-slate-700/80 bg-slate-950"
         }`}
       >
         {isAlert ? (
@@ -1549,7 +1549,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
               className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
-                  : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
+                  : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>

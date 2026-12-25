@@ -11,8 +11,8 @@ import {
 
 const TAG_STYLE: Record<Sentence["tag"], string> = {
   사실: "bg-[#2f5d3a]/15 text-[#244a2d]",
-  판단: "bg-[#8a5a12]/18 text-[#6b4408]",
-  가정: "bg-[#5c4020]/12 text-[#5c4020]",
+  판단: "bg-[#8a5a12]/20 text-[#6b4408]",
+  가정: "bg-[#5c4020]/10 text-[#5c4020]",
 };
 
 function Refs({ ids }: { ids: string[] }) {
@@ -64,7 +64,7 @@ export function KoreaInsightCard({ card, defaultOpen = false }: { card: KoreaCar
     <details open={defaultOpen || undefined} className="rounded-sm border border-[#2f5d3a]/40 bg-[#f4f1e2] text-[#2a1c0a]" data-korea-card={card.id}>
       <summary className="cursor-pointer select-none px-2.5 py-1.5 text-meta font-semibold text-[#244a2d]">
         한국 시점 · {card.title}
-        <span className="ml-1.5 rounded-sm bg-[#8a5a12]/18 px-1 text-micro font-normal text-[#6b4408]">우리의 해석 · 검수 전</span>
+        <span className="ml-1.5 rounded-sm bg-[#8a5a12]/20 px-1 text-micro font-normal text-[#6b4408]">우리의 해석 · 검수 전</span>
       </summary>
       <div className="space-y-2.5 px-2.5 pb-2.5">
         <p className="text-micro leading-relaxed text-[#5c4020]">{card.lead}</p>

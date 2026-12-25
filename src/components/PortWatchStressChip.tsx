@@ -51,7 +51,7 @@ export function PortWatchStressChip({ lang, className = "" }: Props) {
 
   return (
     <div
-      className={`portwatch-stress-chip tone-chip rounded-lg border border-violet-400/25 bg-[#0a0f1f]/88 px-2.5 py-1.5 shadow-lg ${className}`}
+      className={`portwatch-stress-chip tone-chip rounded-lg border border-violet-400/25 bg-[#0a0f1f] px-2.5 py-1.5 shadow-lg ${className}`}
       title={
         ko
           ? "국제통화기금(IMF) 항만 물동량 · 기준 이상 초크 수"

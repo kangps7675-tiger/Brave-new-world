@@ -223,7 +223,7 @@ export function UtilityChromeMenu({
 
   const itemClass = light
     ? "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-slate-800 transition hover:bg-slate-100 disabled:opacity-55"
-    : "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-sky-50/95 transition hover:bg-sky-400/12 disabled:opacity-55";
+    : "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-sky-50/95 transition hover:bg-sky-400/10 disabled:opacity-55";
 
   /** 좌측 메뉴 드롭다운 안에서는 햄버거를 한 번 더 누르지 않고 항목을 바로 보여 줌 */
   const inlineInDrawer = menuAlign === "left" || flat;
@@ -477,7 +477,7 @@ export function UtilityChromeMenu({
         className={`w-[min(calc(100vw-1.5rem),15.5rem)] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(15,23,42,0.18)] ${
           light
             ? "border-slate-200 bg-white"
-            : "border-sky-300/20 bg-[#0c1a2e]/94"
+            : "border-sky-300/20 bg-[#0c1a2e]"
         }`}
       >
         {menuBody}
@@ -498,7 +498,7 @@ export function UtilityChromeMenu({
         className={`map-chrome-control flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-meta font-medium shadow-lg transition ${
           light
             ? "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
-            : "border-sky-200/15 bg-[#1e3a5f]/88 text-sky-50/90 hover:border-sky-200/30 hover:bg-[#254875]/95"
+            : "border-sky-200/15 bg-[#1e3a5f] text-sky-50/90 hover:border-sky-200/30 hover:bg-[#254875]/95"
         }`}
       >
         <span aria-hidden>☰</span>
@@ -516,7 +516,7 @@ export function UtilityChromeMenu({
           className={`absolute top-[calc(100%+0.4rem)] right-0 z-[600] w-[min(calc(100vw-1.5rem),15.5rem)] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(15,23,42,0.18)] ${
             light
               ? "border-slate-200 bg-white"
-              : "border-sky-300/20 bg-[#0c1a2e]/94"
+              : "border-sky-300/20 bg-[#0c1a2e]"
           }`}
         >
           {menuBody}
