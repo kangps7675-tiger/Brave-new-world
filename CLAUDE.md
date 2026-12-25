@@ -318,9 +318,9 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 
 main 머지마다 돌던 운영 빌드를 1시간에 한 번으로 묶었다(필성 결정). `.github/workflows/vercel-hourly-deploy.yml`이 매시 7분에 앱 코드가 바뀌었을 때만 배포 훅을 부른다. 그래서 머지 직후 Vercel 운영 배포를 기다리며 «배포 성공»을 확인하지 않는다. 운영 반영은 다음 정각 7분 배포 뒤에 확인하고, 급하면 필성에게 Actions에서 이 워크플로를 손으로 돌리자고 묻는다. Cloudflare Workers Builds와 인제스트 워커 배포는 이 변경과 상관없다.
 
-## 새 PR은 dev로, main에는 버튼으로 올린다 (2026-12-25)
+## 새 PR은 dev로, main에는 매시 자동으로 올라간다 (2026-12-25, 2026-12-26 자동화)
 
-`dev`는 개발자 확인용, `main`은 유저가 보는 화면이다(필성 결정). GitHub 기본 브랜치도 `dev`다. 새 PR의 기준 브랜치는 `dev`이고, 워크플로 파일을 바꾸는 PR도 `dev`로 올린다(손으로 누르는 버튼과 정시 워크플로는 기본 브랜치의 파일을 쓴다). `main`에는 필성이 Actions의 «dev를 main으로»(`.github/workflows/promote-dev-to-main.yml`)를 눌러 올린다. 이 버튼은 main이 dev의 조상이면 앞당기고, 아니면 병합 커밋으로 합치며, 충돌이면 멈춘다. 합친 뒤 dev를 새 main에 맞추고, GITHUB_TOKEN 푸시가 못 일으키는 인제스트 워커 배포·README 갱신을 직접 부른다. dev 화면은 합칠 때마다 빌드하지 않는다. 화면 확인이 필요하면 필성에게 Actions의 «dev 미리보기 만들기»(`.github/workflows/dev-preview.yml`)를 눌러 달라고 하고, `brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app`에서 본다.
+`dev`는 개발자 확인용, `main`은 유저가 보는 화면이다(필성 결정). GitHub 기본 브랜치도 `dev`다. 새 PR의 기준 브랜치는 `dev`이고, 워크플로 파일을 바꾸는 PR도 `dev`로 올린다(손으로 누르는 버튼과 정시 워크플로는 기본 브랜치의 파일을 쓴다). «dev를 main으로»(`.github/workflows/promote-dev-to-main.yml`)가 매시 2분에 자동으로 dev를 `main`에 합치고(필성: «자동으로 올라가도록 설정»), 바뀐 게 있으면 Vercel 운영 배포를 바로 부른다. 그래서 dev에 머지된 것은 1시간 안에 유저 화면에 뜬다고 보고한다. main이 dev의 조상이면 앞당기고, 아니면 병합 커밋으로 합치며, 충돌이면 멈춘다. GITHUB_TOKEN 푸시가 못 일으키는 인제스트 워커 배포·README 갱신을 직접 부른다. dev는 저장소 규칙상 PR로만 바뀐다. dev 화면은 합칠 때마다 빌드하지 않는다. 화면 확인이 필요하면 필성에게 Actions의 «dev 미리보기 만들기»(`.github/workflows/dev-preview.yml`)를 눌러 달라고 하고, `brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app`에서 본다.
 
 ## 누구에게나 같은 읽기는 엣지에 둔다 (2026-12-21)
 
