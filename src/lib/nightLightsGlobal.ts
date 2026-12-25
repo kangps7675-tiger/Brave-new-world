@@ -36,6 +36,7 @@ export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
 export const NIGHT_LIGHTS_SOURCE_URLS = {
   places: `${NIGHT_LIGHTS_DATA_BASE}/places.json`,
   heat: `${NIGHT_LIGHTS_DATA_BASE}/heat.json`,
+  glow: `${NIGHT_LIGHTS_DATA_BASE}/glow.json`,
   urban: `${NIGHT_LIGHTS_DATA_BASE}/urban.json`,
   roads: `${NIGHT_LIGHTS_DATA_BASE}/roads.json`,
   roadsMinor: `${NIGHT_LIGHTS_DATA_BASE}/roads-minor.json`,
@@ -46,6 +47,7 @@ export type NightLightsSourceKey = keyof typeof NIGHT_LIGHTS_SOURCE_URLS;
 export const NIGHT_LIGHTS_SOURCE_IDS: Record<NightLightsSourceKey, string> = {
   places: "night-lights-places",
   heat: "night-lights-heat",
+  glow: "night-lights-glow",
   urban: "night-lights-urban",
   roads: "night-lights-roads",
   roadsMinor: "night-lights-roads-minor",
@@ -56,13 +58,15 @@ export const NIGHT_LIGHTS_SOURCE_IDS: Record<NightLightsSourceKey, string> = {
  * 한 파일씩 나눠 붙인다. 전부 한꺼번에 요청하면 메인 스레드에서 JSON 파싱이 길게 끊긴다.
  *
  * 순서는 «처음 보이는 줌이 낮은 레이어 → 높은 레이어»다.
- *  - heat(5.6MB): 줌 0~5.5 지구 전역 바닥칠 — 로드 직후 가장 먼저 보인다
+ *  - glow(10.7MB, 압축 전송 약 2MB): NASA 2026 격자의 밝기 등고선 면. 일반 기기의 전역 야경 — 가장 먼저 보인다
+ *  - heat(5.6MB): 약한 기기만 받는다. 줌 0~5.5 지구 전역 바닥칠
  *  - urban(4.1MB): 도시 테두리(줌 0~13) — 지구 전역부터 보인다
  *  - places(0.8MB): 작은 도시 점(줌 4.5~13)
  *  - roads(2.0MB): 큰 길(줌 7.5~13)
  *  - roadsMinor(4.9MB): 작은 길(줌 9.5~13) — 도시로 깊이 들어가야 보이므로 가장 뒤
  */
 export const NIGHT_LIGHTS_DEFERRED_ORDER: readonly NightLightsSourceKey[] = [
+  "glow",
   "heat",
   "urban",
   "places",
@@ -97,7 +101,7 @@ export function lightByE(hex: string): unknown[] {
 }
 
 /**
- * NASA Black Marble의 색감: 어두운 곳은 갈색빛 주황, 중간은 호박색, 밝은 도심은 따뜻한 흰색으로 올라간다.
+ * NASA 야경(등고선 면 `NIGHT_GLOW_BAND_COLORS`)과 같은 색감: 어두운 곳은 호박색(갈색·붉은 주황 없음), 중간은 호박색, 밝은 도심은 따뜻한 흰색으로 올라간다.
  * 도시 면적은 밝기 비율 `e`에 도시 크기(`a`, km²)를 곱해 «큰 도시일수록 하얗게» 만든다. 400km²에서 크기 가중치가 1이 된다.
  * 값은 화면을 보고 잡은 게 아니라 같은 곡선을 파이썬으로 세계 지도에 그려 NASA 야경 사진과 눈으로 맞춘 시작값이다.
  */
@@ -114,15 +118,15 @@ export function nightRamp(alphaScale = 1): unknown[] {
     ["linear"],
     NIGHT_URBAN_BRIGHTNESS,
     0,
-    "rgba(110,45,8,0)",
+    "rgba(178,102,38,0)",
     0.12,
-    `rgba(150,62,12,${a(0.5)})`,
+    `rgba(178,102,38,${a(0.5)})`,
     0.35,
-    `rgba(236,118,28,${a(0.8)})`,
+    `rgba(232,148,64,${a(0.8)})`,
     0.65,
-    `rgba(255,184,86,${a(0.92)})`,
+    `rgba(255,200,120,${a(0.92)})`,
     1,
-    `rgba(255,236,196,${a(1)})`,
+    `rgba(255,240,205,${a(1)})`,
   ];
 }
 
@@ -139,6 +143,8 @@ export type NightLightsGlobalSpec = {
   max: number;
   /** 약한 기기·초경량 모드에서도 올리는 레이어 */
   lite?: boolean;
+  /** 약한 기기에서만 올리는 레이어(일반 기기는 같은 자리를 다른 레이어가 맡는다) */
+  liteOnly?: boolean;
   /** MapLibre 필터 식. 점이 설 자리를 고른다 */
   filter?: unknown;
   /** 색·크기 등 불투명도를 뺀 paint */
@@ -193,7 +199,41 @@ export const HEAT_RADIUS_STOPS: readonly number[] = [0, 3, 4, 3, 5, Math.max(3, 
  */
 export const NIGHT_HEAT_MAX_ZOOM = 5.5;
 
+export const NIGHT_GLOW_BAND_COLORS = [
+  "rgb(72,38,12)",
+  "rgb(120,64,20)",
+  "rgb(178,102,38)",
+  "rgb(232,148,64)",
+  "rgb(255,200,120)",
+  "rgb(255,240,205)",
+] as const;
+
+/**
+ * NASA 2026 VIIRS 격자의 밝기 등고선 면(`glow.json`, 6단계 띠). 점·히트맵 번짐 대신 위성 야경의 도시 모양을
+ * 벡터 면으로 그대로 옮긴다. 띠는 서로 겹치지 않아 불투명도를 피처마다 밤낮 식으로 곱해도 쌓이지 않는다.
+ * 줌 8~11에서 바탕지도 길·가로등 불빛(CITY_GLOW_SPECS)에 자리를 넘긴다. 숫자는 화면을 못 보고 잡은 시작값이다.
+ */
+const NIGHT_GLOW_SPEC: NightLightsGlobalSpec = {
+  id: "night-glow-fill",
+  kind: "fill",
+  source: "glow",
+  stops: [
+    [0, 1],
+    [6, 1],
+    [8, 0.8],
+    [9.5, 0.5],
+    [11, 0.18],
+    [12, 0],
+  ],
+  max: 0.95,
+  paint: {
+    "fill-color": ["step", ["get", "b"], NIGHT_GLOW_BAND_COLORS[0], 2, NIGHT_GLOW_BAND_COLORS[1], 3, NIGHT_GLOW_BAND_COLORS[2], 4, NIGHT_GLOW_BAND_COLORS[3], 5, NIGHT_GLOW_BAND_COLORS[4], 6, NIGHT_GLOW_BAND_COLORS[5]],
+    "fill-antialias": false,
+  },
+};
+
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
+  NIGHT_GLOW_SPEC,
   {
     // 옅은 바닥칠. 도시 테두리(`night-urban-edge`)와 도로 선이 지구 전체 줌부터 주인공이라, 이 층은 면이 1px도 안 되는 작은 도시와
     // 시골 불빛 자리를 메우는 정도로만 남긴다. 번져 보이던 광원은 여기서 왔다(2026-12-19, 필성 지시).
@@ -207,6 +247,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     id: "night-places-heat",
     kind: "heatmap",
     source: "heat",
+    liteOnly: true,
     stops: [
       [0, 1],
       [3, 1],
@@ -428,7 +469,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
 
 /** 기기 등급에 맞는 레이어 목록 */
 export function nightLightsGlobalSpecsFor(lite: boolean): readonly NightLightsGlobalSpec[] {
-  return lite ? NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.lite) : NIGHT_LIGHTS_GLOBAL_SPECS;
+  return lite ? NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.lite) : NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => !s.liteOnly);
 }
 
 /** 등급에 맞는 목록이 실제로 쓰는 소스 키 — 안 쓰는 파일은 받지 않는다 */
