@@ -374,7 +374,7 @@ export function AnnualReportNoteSheet({
 
           {!coreOnly ? (
             <section aria-label="조사 방법" data-annual-method className="mb-4 rounded-[2px] p-3" style={{ background: WELL }}>
-              <h3 className="font-mono text-[11px]" style={{ color: MUTED }}>
+              <h3 className="font-mono text-micro" style={{ color: MUTED }}>
                 {report.methodTitle ?? "누가 어떻게 조사했나"}
               </h3>
               <ol className="mt-1.5 space-y-1 text-caption leading-relaxed" style={{ color: BODY }}>
@@ -392,7 +392,7 @@ export function AnnualReportNoteSheet({
                 {report.publishedNote}
               </p>
               {report.authorNote ? (
-                <p data-annual-author-note className="mt-1 text-[12px] leading-relaxed" style={{ color: BODY }}>
+                <p data-annual-author-note className="mt-1 text-meta leading-relaxed" style={{ color: BODY }}>
                   {report.authorNote}
                 </p>
               ) : null}
@@ -451,7 +451,7 @@ export function AnnualReportNoteSheet({
           })}
         </div>
 
-        <footer className="border-t px-5 py-2 text-[11px] leading-snug" style={{ borderColor: RULE, color: FAINT, background: PAPER_HEAD }}>
+        <footer className="border-t px-5 py-2 text-micro leading-snug" style={{ borderColor: RULE, color: FAINT, background: PAPER_HEAD }}>
           이 노트는 원문을 읽고 사람이 정리한 것이고, 요약에는 원문에 없는 해석을 넣지 않았습니다.{" "}
           {report.footerNote ??
             "인용은 짧게 적었고 저작권은 발행 기관에 있습니다. 설문 결과는 전문가 의견이지 예측 모델이 아니고, 사라·팔라는 뜻이 아닙니다."}
