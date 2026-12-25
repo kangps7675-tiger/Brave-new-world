@@ -25,6 +25,7 @@ import { financialHubHtmlMarkers } from "@/lib/financialMarketHubMarkers";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { militaryExercisesToPaths } from "@/lib/militaryExerciseHatch";
 import { militaryExerciseHtmlMarkers } from "@/lib/militaryExerciseMarkers";
+import { dropEndedExercises, dropEndedWarningZones } from "@/lib/exerciseEnded";
 import { applyRfTrackBoost, type MilitaryExercise } from "@/lib/militaryExercises";
 import { navareaFeaturesToPaths, type NavareaFeaturePoint } from "@/lib/navareaHatch";
 import { militaryZoneToPaths } from "@/lib/navareaHatch";
@@ -90,6 +91,9 @@ export type UseEpisodePostureOverlaysOptions = {
  * 에피소드(마찰·영유권)·함정이동·훈련·전략태세 오버레이 memo 묶음 —
  * GlobeDashboard에서 추출 (분리 Phase D). useGlobeOverlayModel 상류 입력을 만든다.
  */
+/** 끝난 훈련을 걸러 내는 기준 시각을 넘기는 간격(시작값) */
+const EXERCISE_END_CHECK_MS = 10 * 60_000;
+
 export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions) {
   const {
     labelLanguage,
@@ -214,12 +218,26 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     return [...byId.values()];
   }, [combinedShipMovesMap, shipMovesTimeline]);
 
+  /**
+   * 끝난 훈련을 내리는 기준 시각. 10분마다 한 칸씩만 넘어가서, 켜 둔 채로 훈련이 끝나도
+   * 새로고침 없이 내려가고 평소에는 다시 그리지 않는다.
+   */
+  const [endedCheckBucket, setEndedCheckBucket] = useState(() => Math.floor(Date.now() / EXERCISE_END_CHECK_MS));
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setEndedCheckBucket(Math.floor(Date.now() / EXERCISE_END_CHECK_MS));
+    }, EXERCISE_END_CHECK_MS);
+    return () => window.clearInterval(id);
+  }, []);
+  const endedCheckNowMs = endedCheckBucket * EXERCISE_END_CHECK_MS;
+
   const combinedMilitaryExercises = useMemo(() => {
     const byId = new Map<string, MilitaryExercise>();
     for (const item of militaryExercises) byId.set(item.id, item);
     for (const item of crossStraitSignal?.exercises ?? []) byId.set(item.id, item);
-    return [...byId.values()].filter((item) => item.active);
-  }, [crossStraitSignal?.exercises, militaryExercises]);
+    const live = [...byId.values()].filter((item) => item.active);
+    return dropEndedExercises(live, endedCheckNowMs);
+  }, [crossStraitSignal?.exercises, endedCheckNowMs, militaryExercises]);
 
   const shipMovesLayerObservations = useMemo(() => {
     if (shipMovesTrailMode === "vessel") {
@@ -278,16 +296,21 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
   }, [showUkmtoIncidents, ukmtoIncidents, mapZoom]);
 
   /** 군사훈련·실사격 통제구역 — 같은 NAVAREA 스냅샷에서 군사성 경보만 뽑아 면으로 되살린다 */
-  const militaryWarningZones = useMemo(
+  const allMilitaryWarningZones = useMemo(
     () => (showMilitaryWarningZones ? buildMilitaryWarningZones(navareaFeatures) : []),
     [navareaFeatures, showMilitaryWarningZones],
+  );
+  /** 끝난 구역은 내린다. 일반 항행경보 쪽에서는 그 구역에 묶인 피처를 계속 빼야 하므로 전체 목록은 따로 둔다. */
+  const militaryWarningZones = useMemo(
+    () => dropEndedWarningZones(allMilitaryWarningZones, endedCheckNowMs),
+    [allMilitaryWarningZones, endedCheckNowMs],
   );
 
   /** NAVAREA → 보라색 폴리곤/선. 군사 구역에 묶인 피처는 뺀다 — 앰버 구역과 겹치지 않게 */
   const navareaHatchPaths = useMemo<TransportPath[]>(() => {
     if (!showNavareaWarnings || navareaFeatures.length === 0) return [];
-    return navareaFeaturesToPaths(generalNavareaFeatures(navareaFeatures, militaryWarningZones));
-  }, [showNavareaWarnings, navareaFeatures, militaryWarningZones]);
+    return navareaFeaturesToPaths(generalNavareaFeatures(navareaFeatures, allMilitaryWarningZones));
+  }, [showNavareaWarnings, navareaFeatures, allMilitaryWarningZones]);
 
   /** 군사훈련 통제구역 → 앰버 외곽선 + 교차 빗금 */
   const militaryZonePaths = useMemo<TransportPath[]>(() => {

@@ -13,6 +13,7 @@ import {
   type ExerciseArticleCandidate,
 } from "@/lib/exerciseReports";
 import { deriveWatchedExercises } from "@/lib/exerciseWatch";
+import { dropEndedExercises } from "@/lib/exerciseEnded";
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
 
@@ -195,12 +196,14 @@ export async function GET(request: Request) {
   const watched = deriveWatchedExercises(feed.candidates, { existing: curated });
 
   const seen = new Set<string>();
-  const exercises: MilitaryExercise[] = [];
+  const merged: MilitaryExercise[] = [];
   for (const ex of [...curated, ...watched, ...d1Exercises]) {
     if (seen.has(ex.id)) continue;
     seen.add(ex.id);
-    exercises.push(ex);
+    merged.push(ex);
   }
+  // 지구본에 올리는 목록(기본)은 끝나는 날이 지난 훈련을 뺀다. 지난 기록이 필요하면 ?all=1
+  const exercises = activeOnly ? dropEndedExercises(merged, Date.now()) : merged;
 
   const cacheHeaders = {
     "Cache-Control": feed.failedFeeds ? "no-store" : "public, s-maxage=120, stale-while-revalidate=300",
