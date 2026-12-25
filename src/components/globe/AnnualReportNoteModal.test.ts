@@ -29,6 +29,16 @@ describe("연례 보고서 노트 창", () => {
     expect(html).toContain("#page=15");
   });
 
+  it("지난해판과 맞댄 표와 칸 안 이동 표시가 나온다", () => {
+    const html = render();
+    expect(html).toContain("data-annual-moves");
+    expect(html).toContain("2026년판과 맞대 보면");
+    expect(html).toContain('data-annual-move="yemen"');
+    expect(html).toContain("II→I등급");
+    expect(html).toContain("신규");
+    expect(render(true)).not.toContain("data-annual-moves");
+  });
+
   it("30초 핵심만 켜면 핵심 줄과 한계만 남는다", () => {
     const html = render(true);
     expect(html).not.toContain("data-annual-method");
