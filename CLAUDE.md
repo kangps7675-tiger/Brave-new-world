@@ -272,7 +272,11 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 
 ## PR 브랜치에는 Vercel 미리보기가 없다 (2026-12-19)
 
-빌드 비용을 줄이려고 `vercel.json`의 `git.deploymentEnabled`로 `main`·`dev` 말고는 Vercel 배포를 껐다(필성 결정). PR에는 미리보기 주소가 붙지 않으므로 «Vercel 프리뷰에서 확인한다»고 쓰지 않는다. 화면을 봐야 하면 브랜치를 `dev`에 올리거나 `vercel deploy`로 한 번 배포하자고 필성에게 묻는다. README 자동 갱신 커밋과 문서만 바뀐 `main` 배포도 빌드를 건너뛴다. 자세한 규칙은 `docs/vercel-build-cost.md`에 있다.
+빌드 비용을 줄이려고 `vercel.json`의 `git.deploymentEnabled`로 `main`·`dev` 말고는 Vercel 배포를 껐다(필성 결정). PR에는 미리보기 주소가 붙지 않으므로 «Vercel 프리뷰에서 확인한다»고 쓰지 않는다. 화면을 봐야 하면 브랜치를 `dev`에 올리거나 `vercel deploy`로 한 번 배포하자고 필성에게 묻는다. 문서만 바뀐 `main` 배포는 빌드를 건너뛴다. 자세한 규칙은 `docs/vercel-build-cost.md`에 있다.
+
+## Vercel 운영 배포는 머지 직후가 아니라 1시간 묶음이다 (2026-12-25)
+
+main 머지마다 돌던 운영 빌드를 1시간에 한 번으로 묶었다(필성 결정). `.github/workflows/vercel-hourly-deploy.yml`이 매시 7분에 앱 코드가 바뀌었을 때만 배포 훅을 부른다. 그래서 머지 직후 Vercel 운영 배포를 기다리며 «배포 성공»을 확인하지 않는다. 운영 반영은 다음 정각 7분 배포 뒤에 확인하고, 급하면 필성에게 Actions에서 이 워크플로를 손으로 돌리자고 묻는다. Cloudflare Workers Builds와 인제스트 워커 배포는 이 변경과 상관없다.
 
 ## 누구에게나 같은 읽기는 엣지에 둔다 (2026-12-21)
 

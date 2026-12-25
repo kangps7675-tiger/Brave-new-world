@@ -6,12 +6,14 @@
 ## 1. 돈 새는 곳
 
 - **Vercel Build CPU** — 청구서에서 제일 큰 항목이었다(2026-12-22 청구 $76.95 중 Build CPU Minutes $56.69).
-  `vercel.json` 에서 `dev` 브랜치 자동 배포를 껐다(`"dev": false`). 배포는 `main` 만 자동으로 돈다
-  (`"**": false`, `"main": true`).
+  `vercel.json` 에서 Git 자동 배포를 전부 껐다(`"**"`·`"main"`·`"dev"` 모두 `false`).
+  운영 배포는 `.github/workflows/vercel-hourly-deploy.yml` 이 매시 7분에 앱 코드가 바뀌었을 때만 배포 훅으로 한 번 부른다
+  (2026-12-25, 머지마다 빌드하던 것을 1시간 묶음으로). 급하면 Actions 에서 이 워크플로를 손으로 돌린다.
+  시크릿 `VERCEL_PRODUCTION_DEPLOY_HOOK` 이 없으면 운영 배포가 멈춘다.
 - **빌드 건너뛰기** — `ignoreCommand: node scripts/vercel-ignore-build.mjs`.
   문서(`*.md`, `docs/`, `OPS.md` 포함)·`.github/`·`.agents/`·테스트(`*.test.*`, `e2e/`)만 바뀐 프리뷰는
   빌드를 건너뛴다. 앱 코드(`src/`, `public/`, `package.json`, `vercel.json` 등)가 하나라도 섞이면 빌드한다.
-  프로덕션(`main`)은 README 자동 갱신 커밋이거나, 마지막 성공 배포 뒤로 문서·테스트만 바뀌었을 때만 건너뛴다.
+  프로덕션(`main`)은 마지막 성공 배포 뒤로 문서·테스트만 바뀌었을 때만 건너뛴다.
 - **번역 상한** — `TRANSLATE_DAILY_CHAR_BUDGET`(기본 하루 200,000자). D1 `translate_daily_usage` 에서 UTC 일자로 센다.
 - **Claude(LLM) 상한** — `LLM_DAILY_CAP`(기본 하루 100회). D1 `llm_daily_usage`. 넘으면 규칙 폴백으로 돈다.
 - **유료 API 하루 상한** — `PAID_API_DAILY_CAP_ADSB` 25 · `_MARINETRAFFIC` 2,000 · `_DATALASTIC` 1,000 · `_OPENSKY` 600.
