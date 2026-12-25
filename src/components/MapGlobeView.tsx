@@ -234,6 +234,11 @@ import {
   gdeltPinIconSizeExpression,
 } from "@/lib/gdeltPinSymbols";
 import {
+  VIINA_DOT_CALLOUT_FILTER,
+  VIINA_DOT_CALLOUT_LAYER_ID,
+  VIINA_DOT_CALLOUT_LAYOUT,
+  VIINA_DOT_CALLOUT_MIN_ZOOM,
+  VIINA_DOT_CALLOUT_PAINT,
   VIINA_DOT_LAYER_ID,
   VIINA_DOT_LAYOUT,
   VIINA_DOT_PAINT,
@@ -5394,6 +5399,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="circle"
               layout={VIINA_DOT_LAYOUT as never}
               paint={VIINA_DOT_PAINT as never}
+            />
+            <Layer
+              id={VIINA_DOT_CALLOUT_LAYER_ID}
+              type="symbol"
+              minzoom={VIINA_DOT_CALLOUT_MIN_ZOOM}
+              filter={VIINA_DOT_CALLOUT_FILTER as never}
+              layout={VIINA_DOT_CALLOUT_LAYOUT as never}
+              paint={VIINA_DOT_CALLOUT_PAINT as never}
             />
           </Source>
         ) : null}

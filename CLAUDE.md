@@ -367,6 +367,7 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **오늘 사건이 아닐 수 있다**: 마지막 날은 오늘이 아니라 자료가 닿은 날이다. VIINA가 며칠 늦으면 점도 그만큼 묵은 것이다. 화면에 자료 기준일을 적는 줄은 아직 없다.
 - **정책**: 사건 목록은 공개 API로 내지 않는다. 새 경로 `GET /api/render/ukraine-events`는 `ukraine-control`처럼 렌더 세션 쿠키와 same-origin 게이트(`assertViinaRenderAccess`)를 통과한 화면에만 답한다. 응답에는 좌표·날짜·유형·기사 수만 있고 기사 제목·주소·본문은 없다. 단, 「사건 목록 원본은 어디에도 싣지 않는다」던 사건 지도 PNG 방침보다 한 걸음 나간 것이다(`docs/copyright-checklist.md`는 이벤트 마커 표시를 허용한다). 유료화 전 법률 자문 때 이 경로를 같이 본다.
 - **코드**: `src/lib/viinaEventDots.ts`(색·GeoJSON), `src/lib/useViinaEventDots.ts`(30분마다 읽음), `MapGlobeView`의 circle 레이어 `viina-event-dots`. 테스트는 `recentDots.test.ts`·`viinaEventDots.test.ts`다.
+- **콜아웃**: 마지막 날(빨강) 점에만 「공습 · 기사 4건」 같은 글이 점 옆에 붙는다. 줌 6부터 뜨고 겹치면 기사 많은 쪽이 남는다(`viina-event-dots-callout`).
 - **한계**: 클릭·호버는 없다. 범례도 아직 없다. 샌드박스에 WebGL이 없어 지구본 위 모습은 못 봤다. R2에 격자가 실제로 올라와 있고 Vercel에 R2 읽기 키가 있는지는 배포 뒤 이 경로가 404를 주는지로 확인해야 한다.
 
 ## 사건 파일의 판정 이력 (2026-12-18)

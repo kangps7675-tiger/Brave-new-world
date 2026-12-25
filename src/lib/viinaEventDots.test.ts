@@ -39,6 +39,11 @@ describe("VIINA 사건 점 색과 데이터", () => {
     expect(fc.features[0]?.properties?.kinds).toBe("공습·민간인 사상 언급");
   });
 
+  it("콜아웃 글은 주요 유형 둘까지와 기사 수이고 사상 언급은 유형으로 안 센다", () => {
+    expect(fc.features[0]?.properties?.callout).toBe("공습 · 기사 4건");
+    expect(fc.features[1]?.properties?.callout).toBe("드론 · 기사 1건");
+  });
+
   it("자료가 없으면 빈 컬렉션이다", () => {
     expect(buildViinaDotGeoJson(null).features).toEqual([]);
   });
