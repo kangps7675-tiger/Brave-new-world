@@ -224,10 +224,11 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
    */
   const [endedCheckBucket, setEndedCheckBucket] = useState(() => Math.floor(Date.now() / EXERCISE_END_CHECK_MS));
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setEndedCheckBucket(Math.floor(Date.now() / EXERCISE_END_CHECK_MS));
-    }, EXERCISE_END_CHECK_MS);
-    return () => window.clearInterval(id);
+    // 탭이 숨은 동안은 멈추고, 돌아오면 바로 한 번 맞춘다
+    return visibleInterval(
+      () => setEndedCheckBucket(Math.floor(Date.now() / EXERCISE_END_CHECK_MS)),
+      EXERCISE_END_CHECK_MS,
+    );
   }, []);
   const endedCheckNowMs = endedCheckBucket * EXERCISE_END_CHECK_MS;
 
