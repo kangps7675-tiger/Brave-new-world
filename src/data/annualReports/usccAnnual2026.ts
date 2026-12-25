@@ -12,6 +12,7 @@ export const USCC_ANNUAL_2026: AnnualReport = {
   unit: "미국 의회 산하 위원회",
   titleEn: "2026 Report to Congress (Executive Summary and Recommendations)",
   titleKo: "2026년 미중 경제안보검토위원회 연례 보고서 요약본",
+  publishedOn: "2026-11-18",
   publishedNote: "2026년 11월 18일자 의회 제출 서한이 붙어 있습니다.",
   reportUrl: "https://www.uscc.gov/annual-reports",
   pdfUrl: "https://www.uscc.gov/sites/default/files/2026-11/2026_Executive_Summary.pdf",

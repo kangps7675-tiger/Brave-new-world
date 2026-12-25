@@ -12,6 +12,7 @@ export const USGS_MCS_2026: AnnualReport = {
   unit: "국가광물정보센터",
   titleEn: "Mineral Commodity Summaries 2026",
   titleKo: "2026년 광물 자원 연간 통계 요약",
+  publishedOn: "2026-02-06",
   publishedNote: "2026년 2월 승인, 5월까지 세 차례 고쳐 낸 1.3판입니다.",
   reportUrl: "https://doi.org/10.3133/mcs2026",
   pdfUrl: "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf",
