@@ -712,6 +712,16 @@ import { useModeSceneHandlers } from "@/components/globe/hooks/useModeSceneHandl
 import { useAlertAndAutoOfferEffects } from "@/components/globe/hooks/useAlertAndAutoOfferEffects";
 import { useDismissClickGuard } from "@/components/globe/hooks/useDismissClickGuard";
 import { useFlyThenOpen } from "@/hooks/useFlyThenOpen";
+import {
+  DOSSIER_SIDE,
+  NO_CAMERA_PADDING,
+  beginDossierSide,
+  dossierSidePadding,
+  dossierSideWidthPx,
+  markDossierSideLanded,
+  setDossierSideReleaser,
+  shouldOpenDossierSide,
+} from "@/lib/dossierSideMotion";
 import { useGlobeFlightRequest } from "@/components/globe/hooks/useGlobeFlightRequest";
 import { useLayerPanelActions } from "@/components/globe/hooks/useLayerPanelActions";
 import { useStableGlobeLayers } from "@/components/globe/hooks/useStableGlobeLayers";
@@ -2894,6 +2904,22 @@ function GlobeDashboardView({
     globeReady: globeReady && !isPhoneUi,
     flyTo,
   });
+
+  /**
+   * 옆으로 연 사건 파일이 닫히면 지도 여백을 거둔다 — 사건 자리가 화면 가운데로 부드럽게 돌아온다.
+   * 창(LiveFlashDesk)이 사라질 때 저장소가 이 손을 부른다. 지도를 아는 쪽이 여기라 여기서 건다.
+   */
+  useEffect(() => {
+    setDossierSideReleaser(() => {
+      const map = globeRef.current?.getMapLibreMap?.();
+      if (!map) return;
+      map.easeTo({
+        padding: NO_CAMERA_PADDING,
+        duration: prefersReducedMotion() ? 0 : DOSSIER_SIDE.releaseMs,
+      });
+    });
+    return () => setDossierSideReleaser(null);
+  }, [globeRef]);
 
   /**
    * 지도 카드(에너지 시설 이상 · 5대양 해양활동 · 인터넷 차단 · BGP 경보)의 상세 창.
@@ -7338,9 +7364,39 @@ function GlobeDashboardView({
         after();
         return;
       }
+      const coords = hasStackLocation(built) ? { lat: built.lat, lng: built.lng } : null;
+      /**
+       * 하단 속보창에서 좌표 있는 기사를 열면 「옆으로 열기」 — 왼쪽에서 지도가 날아가는 동안
+       * 오른쪽에서 사건 파일 창이 같이 밀려 들어온다(lib/dossierSideMotion, 2026-12-25 필성 요청).
+       * 좌표가 없거나 폰·좁은 창·모션 줄이기면 아래 예전 길(착지 뒤 열기 또는 바로 열기)을 탄다.
+       */
+      const viewportWidth = typeof window === "undefined" ? 0 : window.innerWidth;
+      if (
+        options.fromBottomFeed &&
+        globeReady &&
+        shouldOpenDossierSide({
+          viewportWidth,
+          isPhoneUi,
+          isMobileFeedViewport,
+          reducedMotion: prefersReducedMotion(),
+          hasCoords: coords != null,
+        })
+      ) {
+        const widthPx = dossierSideWidthPx(viewportWidth);
+        const token = beginDossierSide(widthPx);
+        flyThenOpen({
+          coords,
+          altitude: 0.5,
+          openWithFlight: true,
+          padding: dossierSidePadding(widthPx),
+          open: after,
+          onLanded: () => markDossierSideLanded(token),
+        });
+        return;
+      }
       // 좌표를 아는 기사는 지도가 먼저 착지한 뒤 사건 파일이 열린다(모르면 지금처럼 바로)
       flyThenOpen({
-        coords: hasStackLocation(built) ? { lat: built.lat, lng: built.lng } : null,
+        coords,
         altitude: 0.5,
         open: after,
       });
@@ -7351,7 +7407,9 @@ function GlobeDashboardView({
       dismissEventCallout,
       dismissLayerPanel,
       flyThenOpen,
+      globeReady,
       isMobileFeedViewport,
+      isPhoneUi,
       labelLanguage,
       liveDeskItems,
       openMobileFeedItem,

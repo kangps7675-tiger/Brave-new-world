@@ -692,6 +692,17 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 속보 수신함 「핵심 인물」 카드는 `onSelect`만 부른다. `onFlyToCoords`를 함께 부르면 비행이 두 번 걸려 착지 전에 창이 떴다.
 - 창이 열리는 카드는 `onOpen*` 핸들러가 없으면 예전처럼 `onGoToLocation`으로 이동만 한다(SSR 테스트 호환).
 
+## 하단 속보창의 사건 파일은 옆으로 열린다 (2026-12-25, 필성 지시)
+
+하단 속보창에서 좌표가 있는 기사를 누르면 착지를 기다리지 않는다. 왼쪽에서는 지도가 그 자리로 날아가고, 같은 순간 오른쪽에서 사건 파일 창이 밀려 들어온다. 위 「먼저 날아간 뒤 → 착지 펄스 → 창」 순서의 예외다.
+- 판단·창 너비·지도 여백·착지 신호는 `src/lib/dossierSideMotion.ts`에 있다. 화면 너비 1100px 이상인 데스크톱에서, 모션 줄이기가 꺼져 있고 좌표가 있을 때만 옆으로 연다. 좌표가 없으면 예전처럼 창만 열리고, 폰·좁은 창은 예전 길 그대로다.
+- 창은 화면 오른쪽 일부(화면 너비의 52%, 560~920px)만 덮는다. 지도 캔버스 크기는 바꾸지 않고 MapLibre `padding`으로 중심을 왼쪽으로 비켜 둔다. 그래서 지도를 다시 맞추는(resize) 일이 없다. 여백은 `flyTo`의 `camera.padding` → `pointOfView`의 `padding`으로 내려가고, 창이 사라지면 대시보드가 건 손(`setDossierSideReleaser`)이 0.42초 동안 거둔다.
+- 순서는 `flyThenOpenSequence`의 `openWithFlight`가 잡는다. 비행을 먼저 건 다음 창을 열고, 착지 펄스·록온 틱은 그대로 착지 때 난다. 이미 그 자리를 보고 있어도 여백을 걸려고 짧게 한 번 움직인다.
+- 렌더를 아끼는 방법: 창(`components/globe/DossierSideFrame.tsx`)은 `transform`만 움직이고 `contain`으로 창 안 레이아웃을 가둔다. 처음에는 제목·출처만 있는 껍데기를 그리고, 창이 다 들어오고 지도가 착지한 뒤 다음 빈틈에 사건 파일 본문을 한 번 그린다. 착지 신호는 컴포넌트 밖 저장소에 두어 대시보드와 속보 수신함은 다시 그리지 않고 이 틀만 다시 그린다. 둘 다 못 받아도 1.1초 안에 본문을 그린다.
+- 창 안에서는 화면 너비 기준 2단을 접는다(`ParchmentDossier`의 `stacked`). 왼쪽 지도를 계속 쓸 수 있게 초점을 가두지 않고, Esc로 닫는 것은 같다.
+- `src/lib/dossierSideMotion.test.ts`와 `flyThenOpenSequence.test.ts`의 「옆으로 열기」가 지킨다.
+- 한계: 실제 화면에서 부드러운지, MapLibre 지구본 투영에서 `padding`이 목표를 왼쪽 가운데에 앉히는지는 이 작업 환경에서 보지 못했다(브라우저 없음). 단위 테스트로 순서와 값만 확인했다.
+
 ## 거시 일정 경보는 결과까지 띄운다 (2026-12-17)
 
 일정 경보(`MacroBannerWatcher`, D-0·D-1)는 «오늘 발표»까지만 알리고 숫자를 말하지 않았다. 발표가 나오면 실제 결과를 위쪽 가운데 배너로 한 번 띄운다. 코드는 `src/lib/macroResultAlert.ts`(고르기·띄우기), `src/lib/macro/releaseResult.ts`(원문 해석), `releaseResultFetch.ts`(서버에서 읽기), `/api/macro-release?id=<일정 id>`다.
