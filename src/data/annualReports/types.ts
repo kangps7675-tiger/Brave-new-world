@@ -93,6 +93,13 @@ export type AnnualReport = {
   /** 평가 기준 정의(영향·가능성) */
   definitions: { label: string; text: string }[];
   notes: AnnualReportNote[];
+  /** 3×3 격자에 놓을 건. 격자가 없는 보고서는 빈 배열로 두면 격자와 지난해판 표가 빠진다 */
   contingencies: AnnualContingency[];
   previous?: AnnualReportPrevious;
+  /** 조사 방법 칸 제목. 비우면 「누가 어떻게 조사했나」 */
+  methodTitle?: string;
+  /** 누가 낸 글인지 밝히는 한 줄. 정부·기관이 직접 낸 평가면 기관 한쪽의 판단이라고 적는다 */
+  authorNote?: string;
+  /** 창 맨 아래 문구의 뒷부분. 비우면 설문 보고서용 문구가 나온다 */
+  footerNote?: string;
 };
