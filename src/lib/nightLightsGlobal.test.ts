@@ -9,6 +9,7 @@ import {
   NIGHT_HEAT_LITE_MIN_W,
   NIGHT_HEAT_LITE_WEIGHT,
   NIGHT_HEAT_LITE_WEIGHT_SCALE,
+  NIGHT_GLOW_BAND_COLORS,
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
@@ -247,12 +248,11 @@ describe("전 세계 야경 레이어 목록", () => {
   it("불투명도 속성 이름은 레이어 종류에 맞는다", () => {
     const byKind = Object.fromEntries(NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => [s.kind, nightLightsOpacityProp(s)]));
     expect(byKind).toEqual({
+      fill: "fill-opacity",
       heatmap: "heatmap-opacity",
       circle: "circle-opacity",
       line: "line-opacity",
     });
-    // 면 레이어는 이 목록에서 뺐지만 속성 이름 규칙은 남아 있다
-    expect(nightLightsOpacityProp({ kind: "fill" } as Parameters<typeof nightLightsOpacityProp>[0])).toBe("fill-opacity");
   });
 
   it("약한 기기는 도시 점·도시 면적·큰 고속도로만 올리고 작은 도로 파일은 받지 않는다", () => {
@@ -264,7 +264,8 @@ describe("전 세계 야경 레이어 목록", () => {
       "night-roads-major",
     ]);
     expect(nightLightsSourceKeysFor(true).sort()).toEqual(["heat", "places", "roads", "urban"]);
-    expect(nightLightsSourceKeysFor(false).sort()).toEqual(["heat", "places", "roads", "roadsMinor", "urban"]);
+    // 일반 기기는 히트맵 대신 NASA 등고선 면(glow)이 전역 야경을 맡는다
+    expect(nightLightsSourceKeysFor(false).sort()).toEqual(["glow", "places", "roads", "roadsMinor", "urban"]);
   });
 
   it("지구 전체 줌(0~3)에서는 도시 테두리·큰 도로가 도시 모양을 이루고 히트맵은 바닥칠로 받치며 면 채우기는 없다", () => {
@@ -336,7 +337,8 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(minor.max).toBeCloseTo(0.42, 3);
     expect(urbanHalo.max).toBeCloseTo(0.4, 3);
     // 주황 폴리곤 면 채우기는 뺀 채다(면 종류 레이어가 하나도 없다)
-    expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.kind === "fill")).toBe(false);
+    // NASA 등고선 면(night-glow-fill)만 면 레이어이고, 도시 폴리곤 면(urban 소스)은 칠하지 않는다
+    expect(NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.kind === "fill").map((s) => s.id)).toEqual(["night-glow-fill"]);
     expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.id === "night-urban-fill")).toBe(false);
 
     // 히트맵: 반경은 그대로(번짐 최소)이고 저밀도 알파는 0.08 이하로 억제, 세기는 줌 5~11에서 0.75 이상 유지한다
@@ -675,7 +677,7 @@ describe("밝기 보정 — 리얼리티즘", () => {
   });
 
   it("도시 면적·도로 레이어의 색은 모두 밝기 보정(e)을 읽는다", () => {
-    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.source !== "places" && s.source !== "heat")) {
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.source !== "places" && s.source !== "heat" && s.source !== "glow")) {
       const color = spec.paint["fill-color"] ?? spec.paint["line-color"];
       expect(JSON.stringify(color)).toContain('"e"');
     }
@@ -953,3 +955,21 @@ describe("주택 수준 줌(18~20)에서도 야경·도로 불빛 식이 안전�
   });
 });
 
+
+describe("NASA 등고선 면(glow)", () => {
+  it("겹치지 않는 6단계 띠이고 밝을수록 색이 밝다", () => {
+    const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-glow-fill")!;
+    expect(spec.liteOnly).toBeUndefined();
+    expect(spec.lite).toBeUndefined();
+    expect(NIGHT_GLOW_BAND_COLORS).toHaveLength(6);
+    const sum = (c: string) => (c.match(/\d+/g) ?? []).map(Number).reduce((a, b) => a + b, 0);
+    const sums = NIGHT_GLOW_BAND_COLORS.map(sum);
+    expect([...sums].sort((a, b) => a - b)).toEqual(sums);
+    expect(spec.paint["fill-antialias"]).toBe(false);
+  });
+
+  it("히트맵은 약한 기기만 쓰고 glow는 일반 기기만 쓴다", () => {
+    expect(nightLightsGlobalSpecsFor(true).some((s) => s.id === "night-glow-fill")).toBe(false);
+    expect(nightLightsGlobalSpecsFor(false).some((s) => s.id === "night-places-heat")).toBe(false);
+  });
+});
