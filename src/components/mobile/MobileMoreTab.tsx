@@ -24,6 +24,7 @@ import {
   verdictAccuracyCountsText,
   verdictAccuracyHeadline,
   verdictAccuracyNote,
+  verdictAccuracyReasonLine,
   verdictAccuracyVerdictLine,
 } from "@/lib/verdictAccuracy";
 
@@ -204,6 +205,11 @@ export function MobileVerdictAccuracyBlock({
             </p>
           );
         })}
+        {verdictAccuracyReasonLine(summary, lang) ? (
+          <p className="mt-0.5 text-micro leading-relaxed" style={{ color: MUTED }} data-mobile-verdict-accuracy-reasons>
+            {verdictAccuracyReasonLine(summary, lang)}
+          </p>
+        ) : null}
         <p className="mt-1 text-micro leading-relaxed" style={{ color: MUTED }}>
           {verdictAccuracyNote(lang)}
         </p>
