@@ -86,6 +86,12 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **보존**: `useLandingVideoAutoplay`·`영상 소리` 토글·`holdLandingSound()`·BETA 칩·SEC 01~04 문구·768px 미만 컴팩트 게이트·`?enter=1` 스킵·e2e 선택자(`/한국어로 들어가기|^한국어$/`).
 - **코드**: `src/components/LanguageGateOverlay.tsx`, `src/components/VerdictGlobeEmblem.tsx`(정적 PNG 엠블럼: `VerdictGlobeEmblemSymbol` compact=`/brand/emblem-mark.png`·detail=`/brand/emblem-full.png`, `VerdictGlobeEmblem`은 전체 크레스트), `src/app/globals.css`의 `.landing-terminal-*`, 테스트 `src/components/LanguageGateOverlay.test.ts`·`src/components/VerdictGlobeEmblem.test.ts`.
 
+## 옛 랜딩은 내렸다 (2026-12-26, 필성 지시)
+
+첫 화면 소개는 `/`의 `LanguageGateOverlay` 하나다. `/landing`은 `next.config.mjs`의 redirects가 `/`로 보내고(임시 307), 모바일은 `?landing=1`이어도 옛 소개 막(`LandingCurtain`)을 띄우지 않는다. 「나가기」는 `/`를 문서째 새로 연다(`ExitLinks`가 이 링크만 `<a>`로 그린다).
+- `src/components/landing/`의 `LandingContent`·`LandingCurtain`과 `src/app/landing/page.tsx`는 지우지 않았고 화면에는 나오지 않는다. 아래의 증거 카드·랜딩 이메일 칸 설명은 이 화면 이야기라 지금은 보이지 않는다.
+- 새 첫 화면에는 이메일 신청 칸이 없다. 신청은 지구본 안의 창에서 받는다.
+
 ## 랜딩 히어로 영상은 데스크톱에서 1080p가 바닥이다 (2026-12-24, 필성 지시)
 
 `src/lib/landingVideoQuality.ts`의 화질 선택에서 저사양(코어 4 미만·RAM 4GB 미만)·Ultra-Lite·FHD 미만 화면의 데스크톱은 이제 720p가 아니라 1080p를 받는다. 모바일·데이터 절약·느린 회선(3g 이하)은 데이터 때문에 계속 720p다. 1440p·2160p 조건은 그대로다. 파일 크기는 720p 2.5MB, 1080p 9.3MB다. 재생 오류가 나면 한 단계씩 내려가는 폴백과 SSR·감지 전 720p 시작도 그대로라, 데스크톱도 감지 뒤에 1080p로 바뀐다.

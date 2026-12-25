@@ -47,7 +47,7 @@ describe("조직도 화면", () => {
   });
 
   it("나가기와 한국 시사점 출구를 둔다", () => {
-    expect(html).toContain('href="/landing"');
+    expect(html).toContain('href="/"');
     expect(html).toContain('href="/korea"');
     expect(html).toContain('data-nav-exit-from="leadership"');
   });
