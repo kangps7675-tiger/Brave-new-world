@@ -33,6 +33,7 @@ import {
 } from "@/lib/tacticalIntake";
 import { playNewIntakeBeep } from "@/lib/tacticalSounds";
 import { isValidUkmtoAlertCoords, planUkmtoAlertOpen } from "@/lib/ukmtoAlertFocus";
+import { isUkmtoFresh } from "@/lib/liveDesk/ukmtoDesk";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 
 type FlyToFn = (
@@ -419,6 +420,8 @@ export function useMaritimeAlertBriefs({
     if (showUkmtoIncidents) {
       for (const inc of ukmtoIncidents) {
         if (!isUkmtoOfferWorthy(inc.incidentTypeName)) continue;
+        // 최신 사건만 Flash — 묵은 사건이 늦게 올라와도 울리지 않는다
+        if (!isUkmtoFresh(inc)) continue;
         if (!Number.isFinite(inc.lat) || !Number.isFinite(inc.lng)) continue;
         candidates.push({
           key: `ukmto:${inc.id}`,

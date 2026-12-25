@@ -101,6 +101,7 @@ import {
   UKMTO_DESK_GUIDE,
   UKMTO_DESK_TONE,
   buildUkmtoDeskRows,
+  selectLatestUkmtoForDesk,
   loadUkmtoDeskIncidents,
   openUkmtoDeskRow,
   type UkmtoDeskRow,
@@ -656,7 +657,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     !ukmtoDeskLoading &&
     (parentUkmtoReady ? parentUkmtoState === "error" : fallbackUkmtoStatus === "error");
   const ukmtoRows = useMemo(
-    () => buildUkmtoDeskRows(ukmtoList, en ? "en" : "ko"),
+    () => buildUkmtoDeskRows(selectLatestUkmtoForDesk(ukmtoList), en ? "en" : "ko"),
     [ukmtoList, en],
   );
   /**

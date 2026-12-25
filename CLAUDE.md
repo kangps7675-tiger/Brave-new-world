@@ -410,6 +410,14 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 지경학 진영(`showGeoEconBlocs`, 서방·반서방·비동맹·혼합 국가 면)은 같은 날 코드째 지웠다(필성 지시: 남는 건 지정학). 레이어 항목, 설정 키, 지도 소스·레이어, 호버, `geoeconBlocCountryPolygons.ts`와 굽는 스크립트가 없다. 저장된 설정에 이 키가 남아 있어도 읽지 않는다. 경제 화면(`isEconomyViewer`)에는 이제 진영 면이 없다.
 - 한계: 화면에서 눌러 보지 못했다. 테스트(`factionColorsSwitch.test.ts`)는 연결만 지킨다.
 
+## UKMTO는 최신 사건만 Flash, 시그널 탭은 최신 위주 (2026-12-25, 필성 지시)
+
+원천이 묵은 사건을 늦게 올리거나 번호를 고쳐 다시 올리면 「새 경보」로 읽혀 Flash가 울렸다.
+- **Flash**: 새 경보 동의 창(`useMaritimeAlertBriefs`)과 위쪽 속보 배너 후보(`GlobeDashboard`의 `bannerArrivals`)는 발생 시각이 12시간 안인 UKMTO 사건만 받는다(`UKMTO_FLASH_MAX_AGE_MS`, `isUkmtoFresh`). 발생 시각을 모르면 최신으로 보지 않는다. 지도 빗금과 시그널 목록에서는 지우지 않는다.
+- **시그널 UKMTO 탭**: 최신순에서 최근 14일 안 사건만 최대 30건 싣는다(`selectLatestUkmtoForDesk`). 14일 안 사건이 없으면 가장 최근 5건만 둔다. 날짜는 행에 그대로 나온다.
+- 숫자(12시간·14일·30건·5건)는 시작값이다. 테스트는 `src/lib/liveDesk/ukmtoLatest.test.ts`다.
+- 한계: 발생 시각이 날짜만 있는 사건은 UTC 자정으로 읽어 실제보다 늦은 시각으로 계산된다. 화면에서 Flash가 뜨는 모습은 보지 못했다.
+
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
 새 레이어·패널·모드는 **케이스 파일(기사 확인)의 증거 또는 판정에 연결될 때만** 노출한다.
