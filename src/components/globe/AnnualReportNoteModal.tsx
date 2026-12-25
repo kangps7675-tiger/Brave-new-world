@@ -375,7 +375,7 @@ export function AnnualReportNoteSheet({
           {!coreOnly ? (
             <section aria-label="조사 방법" data-annual-method className="mb-4 rounded-[2px] p-3" style={{ background: WELL }}>
               <h3 className="font-mono text-[11px]" style={{ color: MUTED }}>
-                누가 어떻게 조사했나
+                {report.methodTitle ?? "누가 어떻게 조사했나"}
               </h3>
               <ol className="mt-1.5 space-y-1 text-[13px] leading-relaxed" style={{ color: BODY }}>
                 {report.method.map((step) => (
@@ -391,9 +391,15 @@ export function AnnualReportNoteSheet({
               <p className="mt-2 text-[12px] leading-relaxed" style={{ color: FAINT }}>
                 {report.publishedNote}
               </p>
+              {report.authorNote ? (
+                <p data-annual-author-note className="mt-1 text-[12px] leading-relaxed" style={{ color: BODY }}>
+                  {report.authorNote}
+                </p>
+              ) : null}
             </section>
           ) : null}
 
+          {report.contingencies.length > 0 ? (
           <section aria-label="30건 한눈에" className="mb-5">
             <h3 className="mb-1.5 font-parchment text-[15px] font-semibold" style={{ color: INK }}>
               30건 한눈에
@@ -417,6 +423,7 @@ export function AnnualReportNoteSheet({
               칸은 보고서의 등급 분류를 그대로 옮겼고, 칸 안의 순서에는 뜻이 없습니다. 밑줄 친 이름을 누르면 그 지역으로 가며, 좌표는 지역 중심의 근사값입니다. 원문 17쪽 차트의 점 위치는 옮기지 않았습니다.
             </p>
           </section>
+          ) : null}
 
           {!coreOnly ? <TierMoveTable report={report} /> : null}
 
@@ -445,7 +452,9 @@ export function AnnualReportNoteSheet({
         </div>
 
         <footer className="border-t px-5 py-2 text-[11px] leading-snug" style={{ borderColor: RULE, color: FAINT, background: PAPER_HEAD }}>
-          이 노트는 원문을 읽고 사람이 정리한 것이고, 요약에는 원문에 없는 해석을 넣지 않았습니다. 인용은 짧게 적었고 저작권은 발행 기관에 있습니다. 설문 결과는 전문가 의견이지 예측 모델이 아니고, 사라·팔라는 뜻이 아닙니다.
+          이 노트는 원문을 읽고 사람이 정리한 것이고, 요약에는 원문에 없는 해석을 넣지 않았습니다.{" "}
+          {report.footerNote ??
+            "인용은 짧게 적었고 저작권은 발행 기관에 있습니다. 설문 결과는 전문가 의견이지 예측 모델이 아니고, 사라·팔라는 뜻이 아닙니다."}
         </footer>
       </div>
     </div>
