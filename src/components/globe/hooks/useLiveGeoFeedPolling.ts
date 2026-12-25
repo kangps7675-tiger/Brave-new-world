@@ -681,7 +681,7 @@ export function useLiveGeoFeedPolling({
      */
     return visibleInterval(() => {
       void refreshMilitaryExercises();
-    }, 3 * 60 * 1000);
+    }, 90 * 1000); // 엣지 캐시가 30초라 요청이 늘어도 서버 함수는 안 돈다 (시작값, 예전 3분)
   }, [enabled, isEconomyViewer, paused, refreshMilitaryExercises]);
 
   /**
