@@ -12,6 +12,7 @@ import type {
   AnnualReport,
   AnnualReportNote,
 } from "@/data/annualReports/types";
+import { moveTag, summarizeTierMoves } from "@/data/annualReports/compare";
 import {
   closeAnnualReport,
   getAnnualReportState,
@@ -170,7 +171,20 @@ export function ContingencyGrid({ items }: { items: readonly AnnualContingency[]
                     {here.length > 0 ? `${here.length}건 · ${here[0]!.tier}등급` : "0건"}
                   </p>
                   <p className="leading-snug" style={{ color: BODY }}>
-                    {here.map((c) => c.labelKo).join(" · ")}
+                    {here.map((c, i) => {
+                      const tag = moveTag(c);
+                      return (
+                        <Fragment key={c.id}>
+                          {i > 0 ? " · " : ""}
+                          {c.labelKo}
+                          {tag ? (
+                            <span data-annual-move={c.id} className="ml-0.5 font-mono text-micro" style={{ color: MUTED }}>
+                              ({tag})
+                            </span>
+                          ) : null}
+                        </Fragment>
+                      );
+                    })}
                   </p>
                 </div>
               );
@@ -179,6 +193,61 @@ export function ContingencyGrid({ items }: { items: readonly AnnualContingency[]
         ))}
       </div>
     </div>
+  );
+}
+
+
+/** 지난해판과 등급을 맞댄 표. 두 보고서의 등급 표를 우리가 맞댄 것이다 */
+export function TierMoveTable({ report }: { report: AnnualReport }) {
+  const sum = summarizeTierMoves(report);
+  if (!sum || !report.previous) return null;
+  const prev = report.previous;
+  const line = (label: string, items: AnnualContingency[], key: string) =>
+    items.length === 0 ? null : (
+      <li key={key} className="py-1 text-caption leading-relaxed" style={{ color: BODY }}>
+        <span className="mr-1.5 font-mono text-micro" style={{ color: MUTED }}>
+          {label} {items.length}건
+        </span>
+        {items.map((c, i) => (
+          <Fragment key={c.id}>
+            {i > 0 ? " · " : ""}
+            {c.labelKo}
+            {c.prevTier ? ` (${c.prevTier}→${c.tier}등급)` : ""}
+          </Fragment>
+        ))}
+      </li>
+    );
+  return (
+    <section aria-label={`${prev.label} 대비`} data-annual-moves className="mb-5">
+      <h3 className="mb-1 font-parchment text-[15px] font-semibold" style={{ color: INK }}>
+        {prev.label}과 맞대 보면
+      </h3>
+      <ul className="border-t" style={{ borderColor: RULE }}>
+        {line("올라감", sum.up, "up")}
+        {line("내려감", sum.down, "down")}
+        {line("올해 새로 들어옴", sum.fresh, "fresh")}
+        <li className="py-1 text-caption leading-relaxed" style={{ color: BODY }}>
+          <span className="mr-1.5 font-mono text-micro" style={{ color: MUTED }}>
+            그대로 {sum.same}건
+          </span>
+          <span className="mr-1.5 font-mono text-micro" style={{ color: MUTED }}>
+            · 빠짐 {sum.dropped.length}건
+          </span>
+          {sum.dropped.map((d, i) => (
+            <Fragment key={d.labelKo}>
+              {i > 0 ? " · " : ""}
+              {d.labelKo} ({d.prevTier}등급이었음)
+            </Fragment>
+          ))}
+        </li>
+      </ul>
+      <p className="mt-1.5 text-meta leading-relaxed" style={{ color: FAINT }}>
+        두 해의 등급 표를 우리가 맞댄 것이고, 보고서가 직접 적은 순위표가 아닙니다. 설문 문항과 표본이 해마다 달라 같은 잣대의 변화로 읽으면 안 됩니다.{" "}
+        <a href={prev.pdfUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
+          {prev.label} 원문 PDF ↗
+        </a>
+      </p>
+    </section>
   );
 }
 
@@ -314,6 +383,8 @@ export function AnnualReportNoteSheet({
               칸은 보고서의 등급 분류를 그대로 옮겼고, 칸 안의 순서에는 뜻이 없습니다. 원문 17쪽 차트의 점 위치는 옮기지 않았습니다.
             </p>
           </section>
+
+          {!coreOnly ? <TierMoveTable report={report} /> : null}
 
           {SECTIONS.map((section) => {
             const notes = report.notes.filter((n) => n.section === section.id && visible(n));

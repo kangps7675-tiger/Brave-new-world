@@ -54,3 +54,26 @@ describe("연례 보고서 노트 자료", () => {
     expect(all).not.toMatch(/매수|매도|사라|팔라|확실히|명백히/);
   });
 });
+
+import { summarizeTierMoves, tierMove } from "./compare";
+
+describe("지난해판 대비", () => {
+  it("2027 대 2026: 올라감 1·내려감 7·신규 3·그대로 19·빠짐 3", () => {
+    const sum = summarizeTierMoves(CFR_PPS_2027)!;
+    expect(sum.up.map((c) => c.id)).toEqual(["yemen"]);
+    expect(sum.down.map((c) => c.id).sort()).toEqual(
+      ["haiti", "north-korea", "russia-nato", "somalia", "south-sudan", "sudan", "venezuela"].sort(),
+    );
+    expect(sum.fresh.map((c) => c.id).sort()).toEqual(["colombia", "cuba", "terror"]);
+    expect(sum.same).toBe(19);
+    expect(sum.dropped).toHaveLength(3);
+    expect(sum.up.length + sum.down.length + sum.fresh.length + sum.same).toBe(30);
+  });
+
+  it("지난해 등급 건수가 지난해판 3·3·3 분포와 맞다(10·10·10 중 올해 남은 것)", () => {
+    const c = CFR_PPS_2027.contingencies;
+    const had = (t: string) => c.filter((x) => x.prevTier === t).length + CFR_PPS_2027.previous!.dropped.filter((d) => d.prevTier === t).length;
+    expect([had("I"), had("II"), had("III")]).toEqual([10, 10, 10]);
+    expect(tierMove({ ...c[0]!, prevTier: undefined })).toBeNull();
+  });
+});
