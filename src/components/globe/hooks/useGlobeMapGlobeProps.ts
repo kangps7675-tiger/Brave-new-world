@@ -206,6 +206,8 @@ export interface UseGlobeMapGlobePropsParams {
    * 호버·클릭은 지도 픽킹이 찾은 핀을 그대로 이 핸들러로 넘긴다.
    */
   gdeltPinSymbols: GdeltPinSymbolModel;
+  /** VIINA 최근 72시간 사건 점(렌더 전용) */
+  viinaEventDotsData: FeatureCollection;
   handleGdeltPinClick: (item: unknown) => void;
   handleGdeltPinHover: (item: unknown | null) => void;
   /**
@@ -325,6 +327,7 @@ export function buildGlobeMapProps(
     handleCivAircraftSelect,
     setHoveredMilAircraft,
     gdeltPinSymbols,
+    viinaEventDotsData,
     handleGdeltPinClick,
     handleGdeltPinHover,
     aisDisplayPoints,
@@ -717,6 +720,7 @@ export function buildGlobeMapProps(
       setHoveredMilAircraft((item as MilitaryAircraft | null) ?? null);
     },
     /* ── GDELT 위치 핀: symbol 레이어 (DOM Marker 아님) ───────────────── */
+    viinaEventDotsData: viinaEventDotsData,
     gdeltPinSymbolsData: gdeltPinSymbols.geojson,
     gdeltPinSymbolsItems: gdeltPinSymbols.items,
     onGdeltPinClick: handleGdeltPinClick,
