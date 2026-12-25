@@ -23,15 +23,22 @@ import {
   isAtTargetPose,
   type FlyOpenCoordinates,
 } from "@/lib/flyThenOpen";
+import type { CameraPadding } from "@/lib/mapGlobeRef";
 
-export type SequenceCamera = { lat: number; lng: number; altitude: number };
+export type SequenceCamera = {
+  lat: number;
+  lng: number;
+  altitude: number;
+  pitch?: number;
+  bearing?: number;
+};
 
 export type SequenceFlyTo = (
   lat: number,
   lng: number,
   altitude?: number,
   durationMs?: number,
-  camera?: { pitch?: number; bearing?: number },
+  camera?: { pitch?: number; bearing?: number; padding?: CameraPadding },
 ) => void;
 
 export type SequenceRequest = {
@@ -45,6 +52,16 @@ export type SequenceRequest = {
   bearing?: number;
   /** 지금 고도를 유지하지 않고 altitude 로 줌인한다 (lib/flyThenOpen.zoomIn) */
   zoomIn?: boolean;
+  /**
+   * true면 착지를 기다리지 않고 비행을 걸자마자 창을 연다 — 「옆으로 열기」(lib/dossierSideMotion).
+   * 창이 화면 오른쪽만 덮으므로 지도가 날아가는 장면과 창이 들어오는 장면을 같이 보여 줄 수 있다.
+   * 착지 펄스·록온 틱은 그대로 착지 때 난다.
+   */
+  openWithFlight?: boolean;
+  /** 비행 끝 자세에 줄 지도 여백 — 창이 덮는 쪽만큼 중심을 비켜 둔다 */
+  padding?: CameraPadding;
+  /** 지도가 착지한 순간(또는 날 필요가 없어 바로 연 순간). 무거운 본문을 이때 그린다 */
+  onLanded?: () => void;
 };
 
 export type SequenceTimers = {
@@ -93,6 +110,8 @@ type ActiveSequence = {
   altitude: number;
   open: () => void;
   phase: "flying" | "holding" | "done";
+  /** 착지 순간 알림 — 옆으로 열기에서 본문을 그릴 때 쓴다 */
+  onLanded: (() => void) | null;
   /** 착지 신호를 못 받아도 여는 상한 타이머 */
   capTimer: number | null;
   /** 펄스를 보여 주는 동안 창 열기를 미루는 타이머 */
@@ -184,6 +203,11 @@ export function createFlyThenOpenSequencer(
     } catch {
       /* 소리도 연출 — 실패해도 창은 연다 */
     }
+    try {
+      seq.onLanded?.();
+    } catch {
+      /* 착지 알림을 받는 쪽이 실패해도 시퀀스는 끝낸다 */
+    }
     seq.holdTimer = timers.setTimeout(() => endSequence(seq, true), FLY_OPEN.pulseHoldMs);
   }
 
@@ -202,18 +226,62 @@ export function createFlyThenOpenSequencer(
       globeReady: options.isGlobeReady(),
       reducedMotion: options.isReducedMotion(),
     });
-    if (decision.kind === "open-now") {
+    /**
+     * 실제로 탈 비행. 옆으로 열기에서는 「이미 그 자리」여도 짧게 한 번 움직여
+     * 지도 중심을 창이 안 덮는 쪽으로 비켜 둔다 — 안 그러면 사건 자리가 창 뒤에 숨는다.
+     */
+    let flight: {
+      lat: number;
+      lng: number;
+      altitude: number;
+      pitch: number;
+      bearing: number;
+      durationMs: number;
+      openAfterMs: number;
+      distanceKm: number;
+    } | null = null;
+    if (decision.kind === "fly-then-open") {
+      flight = decision;
+    } else if (
+      decision.reason === "already-there" &&
+      req.openWithFlight &&
+      req.padding &&
+      camera &&
+      Number.isFinite(req.coords?.lat) &&
+      Number.isFinite(req.coords?.lng)
+    ) {
+      flight = {
+        lat: req.coords!.lat as number,
+        lng: req.coords!.lng as number,
+        altitude: camera.altitude,
+        pitch: camera.pitch ?? 0,
+        bearing: camera.bearing ?? 0,
+        durationMs: FLY_OPEN.minMs,
+        openAfterMs: FLY_OPEN.minMs + FLY_OPEN.settleMs,
+        distanceKm: 0,
+      };
+    }
+
+    if (!flight) {
       req.open();
+      try {
+        req.onLanded?.();
+      } catch {
+        /* 착지 알림 실패는 창 열기에 영향을 주지 않는다 */
+      }
       return;
     }
 
+    const openWithFlight = req.openWithFlight === true;
     const id = (nextId += 1);
     const seq: ActiveSequence = {
       id,
-      lat: decision.lat,
-      lng: decision.lng,
-      altitude: decision.altitude,
-      open: req.open,
+      lat: flight.lat,
+      lng: flight.lng,
+      altitude: flight.altitude,
+      // 옆으로 열기는 비행과 같이 이미 열었다 — 착지 뒤에 다시 열지 않는다
+      open: openWithFlight ? noop : req.open,
+      onLanded: req.onLanded ?? null,
       phase: "flying",
       capTimer: null,
       holdTimer: null,
@@ -222,7 +290,7 @@ export function createFlyThenOpenSequencer(
     };
     active = seq;
 
-    const target = { lat: decision.lat, lng: decision.lng, altitude: decision.altitude };
+    const target = { lat: flight.lat, lng: flight.lng, altitude: flight.altitude };
     const checkLanded = () => {
       if (isAtTargetPose(options.readCamera(), target)) land(seq);
     };
@@ -241,15 +309,19 @@ export function createFlyThenOpenSequencer(
     seq.stopUserEscapes = stopSkip;
 
     // 상한 타이머 — 착지 신호를 못 받아도 창은 뜬다
-    seq.capTimer = timers.setTimeout(() => land(seq), decision.openAfterMs);
+    seq.capTimer = timers.setTimeout(() => land(seq), flight.openAfterMs);
 
     // 비행이 시작되는 순간 — 바람 한 번. 거리가 짧은 홉이나 연속 클릭은 스스로 걸러진다
-    options.onFlightStart?.(decision.distanceKm);
+    if (decision.kind === "fly-then-open") options.onFlightStart?.(flight.distanceKm);
 
-    options.flyTo(decision.lat, decision.lng, decision.altitude, decision.durationMs, {
-      pitch: decision.pitch,
-      bearing: decision.bearing,
+    options.flyTo(flight.lat, flight.lng, flight.altitude, flight.durationMs, {
+      pitch: flight.pitch,
+      bearing: flight.bearing,
+      ...(req.padding ? { padding: req.padding } : {}),
     });
+
+    // 옆으로 열기 — 비행을 건 같은 순간 창을 연다. 비행이 먼저 걸려 있어 창 렌더가 첫 프레임을 붙잡지 않는다
+    if (openWithFlight) req.open();
   }
 
   function cancel() {

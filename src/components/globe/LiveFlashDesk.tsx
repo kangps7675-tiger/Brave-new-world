@@ -34,6 +34,8 @@ import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/relatedPhoto";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
+import { DossierSideFrame, DossierSideShell } from "@/components/globe/DossierSideFrame";
+import { getDossierSideSnapshot, isFreshDossierSide } from "@/lib/dossierSideMotion";
 import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
 import { takeFreshCardIds } from "@/lib/liveDesk/cardBlink";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
@@ -1144,8 +1146,34 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
 
   const newCount = useMemo(() => sorted.filter((i) => now - i.at <= NEW_WINDOW_MS).length, [sorted, now]);
 
-  /** 브리핑은 화면을 덮는 모달 — 열리면 초점을 안으로 가두고, 닫히면 원래 자리로 돌려준다 */
-  const briefingRef = useDialog<HTMLDivElement>({ open: Boolean(item), onClose: onBackToInbox });
+  /**
+   * 하단 속보창에서 연 「옆으로 열기」인가 — 창이 화면에 서는 순간 한 번 정하고, 창이 떠 있는 동안 바꾸지 않는다.
+   * 저장소(lib/dossierSideMotion)는 구독하지 않고 읽기만 한다. 착지 신호로 이 큰 컴포넌트가 다시 그려지지 않게
+   * 착지 구독은 DossierSideFrame만 한다. 접었다 다시 펴면 지도 여백은 이미 거뒀으니 예전 전체 화면으로 연다.
+   */
+  const briefingShown = Boolean(item) && !minimized;
+  const [sideLatch, setSideLatch] = useState<{ shown: boolean; widthPx: number | null }>({
+    shown: false,
+    widthPx: null,
+  });
+  if (sideLatch.shown !== briefingShown) {
+    const snap = getDossierSideSnapshot();
+    setSideLatch({
+      shown: briefingShown,
+      widthPx: briefingShown && isFreshDossierSide(snap) ? snap.widthPx : null,
+    });
+  }
+  const sideWidthPx = sideLatch.shown === briefingShown ? sideLatch.widthPx : null;
+
+  /**
+   * 브리핑은 화면을 덮는 모달 — 열리면 초점을 안으로 가두고, 닫히면 원래 자리로 돌려준다.
+   * 옆으로 연 창은 왼쪽 지도를 계속 쓸 수 있어야 하므로 초점을 가두지 않는다(Esc 닫기는 그대로).
+   */
+  const briefingRef = useDialog<HTMLDivElement>({
+    open: Boolean(item),
+    onClose: onBackToInbox,
+    trapFocus: sideWidthPx == null,
+  });
 
   /** 사건 파일 — 고른 사건이 있을 때만 만든다 */
   const dossier = item
@@ -1174,6 +1202,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           <ParchmentDossier
             key={item.id}
             wide
+            stacked={sideWidthPx != null}
             en={en}
             item={item}
             place={cat}
@@ -2421,7 +2450,23 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       {/* 브리핑 — 사건을 누르면 화면을 가득 채우는 양피지 사건 파일.
           데스크 창(panel 600)과 달리 화면을 막는 모달이므로 게이트(800) 위 alert(900)에 둔다 —
           속보 데스크가 게이트 아래로 내려가도 사건 파일과 문서 창은 그대로 화면을 덮는다. */}
-      {item ? (
+      {item && sideWidthPx != null ? (
+        <DossierSideFrame
+          rootRef={briefingRef}
+          widthPx={sideWidthPx}
+          en={en}
+          shell={
+            <DossierSideShell
+              en={en}
+              title={en ? (item.titleEn ?? item.title) : tr(item.title)}
+              meta={[item.sourceLabel ?? null, `${utcStamp(item.at)} UTC`].filter(Boolean).join(" · ") || null}
+              onClose={onBackToInbox}
+            />
+          }
+        >
+          {dossier}
+        </DossierSideFrame>
+      ) : item ? (
         <div
           ref={briefingRef}
           tabIndex={-1}

@@ -11,7 +11,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
+import type { CameraPadding, MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { isMapInterventionTarget } from "@/lib/mapOverlayClick";
 import type { NavSelection, RegionBBox } from "@/data/navRegions";
 import type { GlobeSize, ViewState } from "@/components/globe/types";
@@ -101,7 +101,7 @@ export interface UseGlobeCameraResult {
     lng: number,
     altitude?: number,
     durationMs?: number,
-    camera?: { pitch?: number; bearing?: number },
+    camera?: { pitch?: number; bearing?: number; padding?: CameraPadding },
   ) => void;
   /** P3-4: 진행 중 fly를 목적지 스냅 */
   interruptFlySnap: () => void;
@@ -335,7 +335,7 @@ export function useGlobeCamera({
       lng: number,
       altitude = 1.18,
       durationMs?: number,
-      camera?: { pitch?: number; bearing?: number },
+      camera?: { pitch?: number; bearing?: number; padding?: CameraPadding },
     ) => {
       const clampedAlt = clampGlobeAltitude(altitude);
       const resolvedDuration = resolveCinematicDurationMs(durationMs);
@@ -422,6 +422,8 @@ export function useGlobeCamera({
           altitude: leg.altitude,
           pitch: leg.pitch,
           bearing: leg.bearing,
+          // 옆 창이 화면 오른쪽을 덮는 비행 — 다리마다 같은 여백을 줘서 목표가 지도 쪽 가운데에 앉는다
+          ...(camera?.padding ? { padding: camera.padding } : {}),
         };
         if (index === 0) {
           globe.pointOfView(target, leg.durationMs);

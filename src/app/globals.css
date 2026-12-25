@@ -2660,6 +2660,29 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   }
 }
 
+/* 하단 속보창에서 연 사건 파일 — 왼쪽에서 지도가 날아가는 동안 오른쪽에서 밀려 들어온다(DossierSideFrame).
+   transform만 움직여 레이아웃·지도 캔버스를 다시 계산하지 않는다. 다 들어오면 클래스를 떼서 합성 층을 내린다. */
+@keyframes dossier-side-in {
+  from {
+    transform: translate3d(calc(100% + 24px), 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.dossier-side-in {
+  animation: dossier-side-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dossier-side-in {
+    animation: none;
+  }
+}
+
 /* 속보 수신함 — 새 사건 카드가 게임 편지함처럼 위에서 톡 내려앉아 쌓인다. */
 @keyframes flash-card-arrive {
   from {
