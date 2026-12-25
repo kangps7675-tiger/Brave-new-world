@@ -39,6 +39,23 @@ export type AnnualContingency = {
   /** 우리가 줄여 쓴 이름. 보고서 문장을 옮긴 것이 아니다 */
   labelKo: string;
   pdfPage: number;
+  /**
+   * 지난해판 30건에서의 등급. null이면 지난해 30건에 없었다(신규). 지난해판을 안 받은 보고서는 생략한다.
+   * 두 보고서의 등급 표를 맞댄 값이고, 보고서가 직접 적은 순위 변화가 아니다.
+   */
+  prevTier?: ContingencyTier | null;
+  /** 지난해판에서 이 건이 적힌 PDF 쪽(지난해판 기준). 30건에 없었으면 「기타 우려」 쪽이거나 생략 */
+  prevPdfPage?: number;
+};
+
+/** 지난해판 대비 */
+export type AnnualReportPrevious = {
+  label: string;
+  pdfUrl: string;
+  pdfPages: number;
+  checkedOn: string;
+  /** 올해 30건에서 빠진 건 */
+  dropped: { labelKo: string; prevTier: ContingencyTier; prevPdfPage: number }[];
 };
 
 export type AnnualReportMethodStep = {
@@ -72,4 +89,5 @@ export type AnnualReport = {
   definitions: { label: string; text: string }[];
   notes: AnnualReportNote[];
   contingencies: AnnualContingency[];
+  previous?: AnnualReportPrevious;
 };
