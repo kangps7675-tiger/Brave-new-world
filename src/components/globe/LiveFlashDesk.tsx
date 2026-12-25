@@ -39,6 +39,7 @@ import { getDossierSideSnapshot, isFreshDossierSide } from "@/lib/dossierSideMot
 import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
 import { takeFreshCardIds } from "@/lib/liveDesk/cardBlink";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
+import { useVerdictUpgradeBursts } from "@/components/globe/hooks/useVerdictUpgradeBursts";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { flashVerdictHint, flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
@@ -835,6 +836,8 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       [sorted, verdictById],
     ),
   );
+  // 배지가 올라간 순간을 도장·링·소리로 알린다(올라간 것만, 한 번만)
+  useVerdictUpgradeBursts(flips, sorted, true);
 
   /**
    * 카드 사진 — 원 게시물 사진이 있으면 그것, 없으면 같은 사건을 다룬 RSS 기사 사진.
