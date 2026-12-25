@@ -12,6 +12,7 @@ export const ODNI_ATA_2026: AnnualReport = {
   unit: "정보공동체(IC, 미국 정보기관 모음)",
   titleEn: "2026 Annual Threat Assessment of the U.S. Intelligence Community",
   titleKo: "2026년 미국 정보기관 연례 위협평가",
+  publishedOn: "2026-03-18",
   publishedNote:
     "2026년 3월 공개. 원문 PDF는 미 상원 정보위원회 사이트에 올라온 같은 비기밀판입니다.",
   reportUrl: "https://www.odni.gov/12654/2026-annual-threat-assessment-of-the-u-s-intelligence-community/",

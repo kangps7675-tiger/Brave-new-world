@@ -11,6 +11,7 @@ export const CFR_PPS_2027: AnnualReport = {
   unit: "워헨하임 평화·안보 센터",
   titleEn: "Preventive Priorities Survey 2027",
   titleKo: "2027년 주시할 충돌 30건 설문",
+  publishedOn: "2026-12-16",
   publishedNote: "2026년 12월 중순 공개(원문 PDF 파일명 날짜 12-16). 공식 발표일은 확인하지 못했습니다.",
   reportUrl: "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
   pdfUrl:

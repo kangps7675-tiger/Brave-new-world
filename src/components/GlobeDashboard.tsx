@@ -173,6 +173,7 @@ import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWat
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
 import { AnnualReportNoteModal } from "@/components/globe/AnnualReportNoteModal";
+import { AnnualReportReleaseWatcher } from "@/components/globe/AnnualReportReleaseWatcher";
 import { CrinkOsintReportModal } from "@/components/globe/CrinkOsintReportModal";
 import { CarrierOsintModal } from "@/components/globe/CarrierOsintModal";
 import { CarrierRangeChip } from "@/components/globe/CarrierRangeChip";
@@ -9796,6 +9797,20 @@ function GlobeDashboardView({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
+      {/* 새로 나온 보고서 노트는 한가할 때 한 번만 자동으로 연다(속보·사건 파일·양피지가 떠 있으면 미룬다) */}
+      <AnnualReportReleaseWatcher
+        enabled={
+          globeReady &&
+          !landingCovered &&
+          !isPhoneUi &&
+          !mobileFlashBlocked &&
+          !breakingFlash &&
+          frontParchmentIndex == null &&
+          stackParchmentId == null &&
+          strikeParchmentId == null &&
+          liveuaParchmentIndex == null
+        }
+      />
       <AnnualReportNoteModal
         lang={labelLanguage}
         onFlyTo={(lat, lng) => unifiedFlyTo(lat, lng, 1.1, prefersReducedMotion() ? 0 : 900)}
