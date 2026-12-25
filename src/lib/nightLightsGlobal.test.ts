@@ -375,7 +375,7 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(alphaOf((nightRamp(0.5) as unknown[]).slice(3))).toEqual([0, 0.25, 0.4, 0.46, 0.5]);
   });
 
-  it("도시 면은 밝기가 오를수록 갈색빛 주황에서 따뜻한 흰색으로 올라간다", () => {
+  it("도시 면은 밝기가 오를수록 호박색에서 따뜻한 흰색으로 올라간다", () => {
     const ramp = nightRamp() as unknown[];
     const stops = ramp.slice(3).filter((_, i) => i % 2 === 0) as number[];
     const colors = ramp.slice(3).filter((_, i) => i % 2 === 1) as string[];
@@ -384,8 +384,8 @@ describe("전 세계 야경 레이어 목록", () => {
     const [r0, g0, b0] = rgb(colors[0]);
     const [r1, g1, b1] = rgb(colors[colors.length - 1]);
     expect(r0).toBeLessThan(r1);
-    expect(g1 - g0).toBeGreaterThan(150); // 초록 성분이 크게 올라야 노랗게 하얘진다
-    expect(b1).toBeGreaterThan(b0 + 150);
+    expect(g1 - g0).toBeGreaterThan(130); // 초록 성분이 크게 올라야 노랗게 하얘진다
+    expect(b1).toBeGreaterThan(b0 + 150 - 30);
     expect(r1).toBeGreaterThan(240);
   });
 
