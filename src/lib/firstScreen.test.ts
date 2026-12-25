@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON } from "@/lib/firstScreenLayers";
+import {
+  FIRST_SCREEN_BREAKING_OFF,
+  FIRST_SCREEN_BREAKING_ON,
+  FIRST_SCREEN_FOUR_THEATERS,
+} from "@/lib/firstScreenLayers";
 import { buildDomainOverviewPrefs } from "@/lib/entryOverview";
 import { LAB_LAYER_KEYS } from "@/lib/layerLab";
 import {
@@ -130,5 +134,37 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     expect(DEFAULT_LAYER_PREFS.showMilitaryBases).toBe(true);
     // 새로 추가된 배경 레이어는 저장값이 없으므로 기본 OFF 로 채워진다
     expect(DEFAULT_LAYER_PREFS.showNuclearStockpiles).toBe(false);
+  });
+});
+
+describe("첫 화면의 네 전장 (우크라이나·중동·대만·한반도)", () => {
+  const OUTSIDE = [
+    "showConflictTheaterSouthChinaSea",
+    "showConflictTheaterKuril",
+    "showConflictTheaterBaltic",
+    "showConflictTheaterJapan",
+    "showConflictTheaterCaucasus",
+    "showConflictTheaterCentralAsia",
+  ] as const;
+
+  it("패키지를 적용하면 네 전장 핀만 켜지고 나머지 전장 핀은 꺼진다", () => {
+    const { layers } = mergeViewPackages([BREAKING_VIEWER_PACKAGE]);
+    for (const k of FIRST_SCREEN_FOUR_THEATERS) expect(layers[k], k).toBe(true);
+    for (const k of OUTSIDE) expect(layers[k], k).toBe(false);
+  });
+
+  it("첫 방문 레이어와 히어로도 같다", async () => {
+    const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
+    const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
+    for (const k of FIRST_SCREEN_FOUR_THEATERS) expect(v[k], k).toBe(true);
+    for (const k of OUTSIDE) expect(v[k], k).toBe(false);
+    const hero = buildDomainOverviewPrefs("conflict", { breaking: true });
+    for (const k of OUTSIDE) expect(hero[k], k).toBe(false);
+  });
+
+  it("재방문자 병합 기준(DEFAULT_LAYER_PREFS)은 건드리지 않는다", async () => {
+    const { DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
+    expect(DEFAULT_LAYER_PREFS.showConflictTheaterKuril).toBe(true);
+    expect(DEFAULT_LAYER_PREFS.showConflictTheaterSouthChinaSea).toBe(true);
   });
 });
