@@ -72,7 +72,7 @@ export function PurposeJobOverlay({
       aria-modal="true"
       aria-labelledby="purpose-job-title"
     >
-      <div className="relative my-auto w-full max-w-lg rounded-2xl border border-sky-400/20 bg-[#0a1428]/95 p-5 shadow-2xl sm:p-7">
+      <div className="relative my-auto w-full max-w-lg rounded-2xl border border-sky-400/20 bg-[#0a1428] p-5 shadow-2xl sm:p-7">
         {allowDismiss && onDismiss ? (
           <button
             type="button"

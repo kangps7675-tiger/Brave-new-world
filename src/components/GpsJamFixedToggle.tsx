@@ -59,7 +59,7 @@ export function GpsJamFixedToggle({
           checked
             ? light
               ? "border-amber-500/70 bg-amber-50"
-              : "border-amber-300/55 bg-[#2a1c0a]/92"
+              : "border-amber-300/55 bg-[#2a1c0a]"
             : ""
         }`}
       >

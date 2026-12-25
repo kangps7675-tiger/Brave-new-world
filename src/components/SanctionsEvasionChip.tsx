@@ -79,7 +79,7 @@ export function SanctionsEvasionChip({
       <button
         type="button"
         onClick={onClick}
-        className={`ses-chip tone-chip flex items-center gap-2 rounded-full border border-amber-400/25 bg-black/55 px-2.5 py-1.5 ${className}`}
+        className={`ses-chip tone-chip flex items-center gap-2 rounded-full border border-amber-400/25 bg-black px-2.5 py-1.5 ${className}`}
         title={title}
       >
         <span
@@ -115,7 +115,7 @@ export function SanctionsEvasionChip({
       type="button"
       onClick={onClick}
       aria-expanded={active}
-      className={`ses-chip tone-chip flex items-center gap-2 rounded-full border bg-black/55 px-2.5 py-1.5 transition-colors ${
+      className={`ses-chip tone-chip flex items-center gap-2 rounded-full border bg-black px-2.5 py-1.5 transition-colors ${
         active ? "ring-1 ring-amber-300/40" : ""
       } ${className}`}
       style={{ borderColor: `${color}59` }}

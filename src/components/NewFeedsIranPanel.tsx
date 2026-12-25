@@ -152,12 +152,12 @@ export function NewFeedsIranPanel({
           compact
             ? `relative flex h-11 w-11 items-center justify-center rounded-full border text-caption font-semibold shadow-lg transition ${
                 urgent
-                  ? "animate-pulse border-red-400/50 bg-[#2a0c12]/85 text-red-50"
-                  : "border-red-300/25 bg-[#1a0c10]/7 text-red-100/90"
+                  ? "animate-pulse border-red-400/50 bg-[#2a0c12] text-red-50"
+                  : "border-red-300/25 bg-[#1a0c10]/70 text-red-100/90"
               }`
             : `flex max-w-[min(52vw,280px)] items-center gap-2 rounded-full border px-3 py-2 text-xs shadow-lg transition ${
                 urgent
-                  ? "border-red-400/45 bg-[#2a0c12]/72 text-red-50"
+                  ? "border-red-400/45 bg-[#2a0c12] text-red-50"
                   : "border-red-300/20 bg-[#1a0c10]/55 text-red-100/90 hover:border-red-300/35"
               } ${open ? "rounded-t-full rounded-b-md" : "rounded-full"}`
         }

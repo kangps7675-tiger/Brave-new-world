@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clampBoxToViewport, VIEWPORT_EDGE_PAD } from "@/lib/viewportClamp";
+import { TIP_BODY, TIP_META, TIP_SURFACE, TIP_TITLE } from "@/components/tooltipSurface";
 
 const CURSOR_OFFSET = 14;
 
@@ -82,7 +83,7 @@ export function CursorHoverCard({
         children
       ) : (
         <>
-          {title ? <p className="font-medium text-sky-100">{title}</p> : null}
+          {title ? <p className={`font-medium ${TIP_TITLE}`}>{title}</p> : null}
           {badge ? (
             <p className="mt-1">
               <span className="inline-flex rounded-full border border-orange-300/35 bg-orange-400/15 px-2 py-0.5 text-micro font-medium text-orange-100">
@@ -91,7 +92,7 @@ export function CursorHoverCard({
             </p>
           ) : null}
           {detail ? (
-            <p className={badge ? "mt-1.5 text-sky-100/85" : "mt-1 text-sky-100/85"}>{detail}</p>
+            <p className={`${badge ? "mt-1.5" : "mt-1"} ${TIP_BODY}`}>{detail}</p>
           ) : null}
           {body ? (
             /* bg-cv-layer: 지형(light) 톤에서 전역 CSS가 sky-950/40 배경을 흰 바탕으로 뒤집어
@@ -100,7 +101,7 @@ export function CursorHoverCard({
               <p className="text-micro font-medium uppercase tracking-wide text-sky-300/80">
                 의미 · What this is
               </p>
-              <p className="mt-0.5 whitespace-pre-line text-meta leading-4 text-sky-100/80">{body}</p>
+              <p className={`mt-0.5 whitespace-pre-line text-meta leading-4 ${TIP_BODY}`}>{body}</p>
             </div>
           ) : null}
           {meta ? <p className="mt-1 text-micro text-sky-200/75">{meta}</p> : null}

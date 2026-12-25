@@ -87,7 +87,7 @@ export function NewsTrustTierPanel({ open, onClose, lang, embedded = false }: Ne
                 return (
                   <li
                     key={copy.tier}
-                    className="rounded-xl border border-sky-300/12 bg-black/20 p-3"
+                    className="rounded-xl border border-sky-300/10 bg-black/20 p-3"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <span

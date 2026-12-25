@@ -84,7 +84,7 @@ export function SoundUnmuteNudge({ lang, ready }: Props) {
           <button
             type="button"
             onClick={dismiss}
-            className="min-h-[38px] rounded-lg border border-white/12 px-3 text-body text-white/65 transition hover:border-white/25 hover:text-white"
+            className="min-h-[38px] rounded-lg border border-white/10 px-3 text-body text-white/65 transition hover:border-white/25 hover:text-white"
           >
             {t("soundNudgeDismiss", lang)}
           </button>

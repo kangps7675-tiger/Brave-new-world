@@ -223,7 +223,7 @@ export function UtilityChromeMenu({
 
   const itemClass = light
     ? "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-slate-800 transition hover:bg-slate-100 disabled:opacity-55"
-    : "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-sky-50/95 transition hover:bg-sky-400/12 disabled:opacity-55";
+    : "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-sky-50/95 transition hover:bg-sky-400/10 disabled:opacity-55";
 
   /** 좌측 메뉴 드롭다운 안에서는 햄버거를 한 번 더 누르지 않고 항목을 바로 보여 줌 */
   const inlineInDrawer = menuAlign === "left" || flat;

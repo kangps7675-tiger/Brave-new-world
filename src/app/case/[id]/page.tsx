@@ -347,7 +347,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
                     {claim.evidence.map((ev) => (
                       <li
                         key={ev.id}
-                        className="rounded-md border border-white/8 bg-black/35 px-3 py-2 text-sm"
+                        className="rounded-md border border-white/10 bg-black/35 px-3 py-2 text-sm"
                       >
                         <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-slate-400">
                           <span className="font-semibold text-slate-200">
@@ -430,7 +430,7 @@ export default async function CaseFilePage({ params, searchParams }: PageProps) 
           </section>
         ) : null}
 
-        <details className="mt-10 rounded-lg border border-white/8 bg-black/20 p-3">
+        <details className="mt-10 rounded-lg border border-white/10 bg-black/20 p-3">
           <summary className="cursor-pointer text-xs text-slate-500">
             기술 정보 · 수정 기록 ({revisions.length})
           </summary>

@@ -225,7 +225,6 @@ export function GlobeBootLoader({
     }
     setDashboardProgress(100);
     if (curtainModeRef.current) {
-      setGlobeBootDone(true);
       return;
     }
     dismissLoadingOverlay();

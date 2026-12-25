@@ -33,7 +33,7 @@ export function BasemapModeToggle({ mode, onChange }: BasemapModeToggleProps) {
       className={`flex rounded-full border p-0.5 shadow-lg ${
         light
           ? "border-slate-400/30 bg-white"
-          : "border-sky-200/15 bg-[#0f1d35]/88"
+          : "border-sky-200/15 bg-[#0f1d35]"
       }`}
       role="tablist"
       aria-label={t("basemapModeLabel")}

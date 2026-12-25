@@ -39,7 +39,7 @@ export function SceneMissionPicker({
       aria-modal="true"
       aria-labelledby="scene-mission-title"
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-sky-400/25 bg-[#0a1428]/95 shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-sky-400/25 bg-[#0a1428] shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
         <div className="border-b border-sky-400/20 px-5 py-4">
           <p className="text-meta font-medium uppercase tracking-[0.18em] text-sky-200/70">
             {t("sceneMissionEyebrow", lang)}

@@ -331,7 +331,7 @@ export function createWarCasualtyOverlayElement(
   noteTip.style.marginBottom = `${Math.max(4, Math.round(metrics.blockGapPx * 0.55))}px`;
   noteTip.style.borderRadius = "4px";
   noteTip.style.border = "1px solid rgba(255,255,255,0.28)";
-  noteTip.style.background = "rgba(8,12,20,0.82)";
+  noteTip.style.background = "#03070f";
   noteTip.style.color = "rgba(255,255,255,0.95)";
   noteTip.style.fontFamily = elegyFont;
   noteTip.style.fontWeight = "600";
