@@ -234,6 +234,12 @@ import {
   gdeltPinIconSizeExpression,
 } from "@/lib/gdeltPinSymbols";
 import {
+  VIINA_DOT_LAYER_ID,
+  VIINA_DOT_LAYOUT,
+  VIINA_DOT_PAINT,
+  VIINA_DOT_SOURCE_ID,
+} from "@/lib/viinaEventDots";
+import {
   islandChainsBasesGeoJson,
   islandChainsChinaGeoJson,
   islandChainsChinaHighlightGeoJson,
@@ -726,6 +732,8 @@ export interface MapGlobeViewProps {
   onLiveuaStrikeHover?: (item: LiveuaStrikeMapItem | null) => void;
   /** GDELT 위치 핀 — symbol 레이어 데이터와 핸들러 */
   gdeltPinSymbolsData?: GeoJSON.FeatureCollection;
+  /** VIINA 최근 72시간 사건 점 — circle 레이어 (viinaEventDots.ts) */
+  viinaEventDotsData?: GeoJSON.FeatureCollection;
   gdeltPinSymbolsItems?: unknown[];
   onGdeltPinClick?: (item: unknown) => void;
   onGdeltPinHover?: (item: unknown | null) => void;
@@ -2302,6 +2310,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.gdeltPinSymbolsData as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.gdeltPinSymbolsData]);
+  const viinaEventDotsGeoJson = useMemo(() => {
+    const raw = props.viinaEventDotsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.viinaEventDotsData]);
   const gdeltPinSymbolsItems = useMemo(
     () => (props.gdeltPinSymbolsItems as unknown[]) ?? EMPTY_GDELT_PIN_ITEMS,
     [props.gdeltPinSymbolsItems],
@@ -5367,6 +5379,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "icon-opacity": 0.95,
               }}
+            />
+          </Source>
+        ) : null}
+
+        {/*
+         * VIINA 최근 72시간 사건 점 — 가장 새 날은 빨강, 하루 전 주황, 이틀 전 옅은 노랑.
+         * 렌더 전용(viinaPolicy). 클릭·호버는 받지 않는다.
+         */}
+        {viinaEventDotsGeoJson.features.length > 0 ? (
+          <Source id={VIINA_DOT_SOURCE_ID} type="geojson" data={viinaEventDotsGeoJson}>
+            <Layer
+              id={VIINA_DOT_LAYER_ID}
+              type="circle"
+              layout={VIINA_DOT_LAYOUT as never}
+              paint={VIINA_DOT_PAINT as never}
             />
           </Source>
         ) : null}
