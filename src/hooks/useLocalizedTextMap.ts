@@ -28,6 +28,14 @@ function rememberTranslation(lang: LabelLanguage, text: string, out: string): vo
   }
 }
 
+function sameMap(a: Map<string, string>, b: Map<string, string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [key, value] of a) {
+    if (b.get(key) !== value) return false;
+  }
+  return true;
+}
+
 /** 사이드바·패널 표시용 — 제목·본문을 선택 언어로 번역 (캐시·배치) */
 export function useLocalizedTextMap(
   entriesInput: TextEntry[],
@@ -57,28 +65,16 @@ export function useLocalizedTextMap(
       const needsWork: TextEntry[] = [];
       for (const entry of entries) {
         const trimmed = entry.text.trim();
-        if (!trimmed) {
-          next.set(entry.key, entry.text);
-          continue;
-        }
-        if (lang === "ko" && isMostlyKorean(trimmed)) {
-          next.set(entry.key, entry.text);
-          continue;
-        }
-        if (lang === "en" && isMostlyEnglish(trimmed)) {
-          next.set(entry.key, entry.text);
-          continue;
-        }
+        if (!trimmed) continue;
+        if (lang === "ko" && isMostlyKorean(trimmed)) continue;
+        if (lang === "en" && isMostlyEnglish(trimmed)) continue;
         const cached = translatedTextCache.get(cacheKeyOf(lang, trimmed));
         if (cached != null) {
-          next.set(entry.key, cached);
+          if (cached !== trimmed) next.set(entry.key, cached);
           continue;
         }
         needsWork.push(entry);
       }
-
-      // 이미 목표 언어인 항목은 즉시 반영 (영문 깜빡임 완화)
-      if (!cancelled && next.size > 0) setMap(new Map(next));
 
       // 요청 한 번은 항목 20개·4,000자 안으로 묶는다. 긴 A4 원문 전문을 한 호출에 밀어 넣어
       // 서버 글자 수 상한에서 뒷부분이 번역되지 않고 원문으로 남던 문제를 막는다.
@@ -87,16 +83,21 @@ export function useLocalizedTextMap(
           slice.map((e) => e.text),
           lang,
         );
+        if (cancelled) return;
         slice.forEach((entry, idx) => {
-          const out = translated[idx] ?? entry.text;
+          const out = (translated[idx] ?? entry.text).trim();
           const source = entry.text.trim();
-          next.set(entry.key, out);
           // 번역이 실패해 원문이 돌아온 건 담지 않는다 — 다음에 다시 시도해야 한다
-          if (out.trim() && out.trim() !== source) rememberTranslation(lang, source, out.trim());
+          if (out && out !== source) {
+            next.set(entry.key, out);
+            rememberTranslation(lang, source, out);
+          }
         });
-        // 배치마다 점진 반영 — 전체 완료까지 영문 고정 방지
-        if (!cancelled) setMap(new Map(next));
       }
+
+      // 배치마다 setState 하면 뉴스 목록·지구본이 번역 덩어리 수만큼 다시 그려진다.
+      if (cancelled) return;
+      setMap((prev) => (sameMap(prev, next) ? prev : next));
     })();
 
     return () => {
