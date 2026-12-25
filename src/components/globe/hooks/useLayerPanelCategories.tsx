@@ -24,6 +24,7 @@ import { isClientNeptunEnabled } from "@/lib/runtimeConfig.client";
 import { TELEGRAM_CHANNEL_COUNT } from "@/lib/telegramAlerts";
 import { STRATEGIC_NUCLEAR_SITES } from "@/data/strategicNuclearSites";
 import { CRINK_BASES } from "@/data/crinkBases";
+import { STRATEGIC_INFRA_SITES } from "@/data/strategicInfraSites";
 import { SANCTIONS_ENTITY_SUMMARY } from "@/data/sourceCatalog";
 import {
   conflictEventsReplaceLegacy,
@@ -318,6 +319,7 @@ export type UseLayerPanelCategoriesArgs = {
   setShowNuclearSubWatch: (v: boolean) => void;
   showCrinkBases: boolean;
   setShowCrinkBases: (v: boolean) => void;
+  setShowStrategicInfra: (v: boolean) => void;
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
@@ -537,6 +539,7 @@ export function useLayerPanelCategories({
   showNuclearSubWatch,
   setShowNuclearSubWatch,
   showCrinkBases,
+  setShowStrategicInfra,
   setShowCrinkBases,
   setShowResources,
   setShowNuclearSites,
@@ -2214,6 +2217,17 @@ export function useLayerPanelCategories({
             checked: layerPrefs.showNuclearSubWatch,
             onChange: setShowNuclearSubWatch,
             accent: "red",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+          {
+            id: "strategic-infra",
+            label: "전략 인프라 (비군사)",
+            detail: layerPrefs.showStrategicInfra
+              ? `에너지 터미널·항만 ${STRATEGIC_INFRA_SITES.length}곳 · 라임 별 · 출처·확인일 표시`
+              : "꺼짐 · 호르무즈·홍해·흑해·발트해에 닿은 터미널과 항만",
+            checked: layerPrefs.showStrategicInfra,
+            onChange: setShowStrategicInfra,
+            accent: "lime",
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
           {

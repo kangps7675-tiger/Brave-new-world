@@ -115,7 +115,13 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     // 해와 달·밤 경계는 데이터 레이어가 아니라 지구본 자체의 빛이라 세지 않는다
     // 진영색은 면을 한꺼번에 켜고 끄는 마스터 스위치라 레이어로 세지 않는다
     // 2026-12-19 — 각국 해상·육상 군사훈련 구역(showMilitaryExercises)을 기본 표시로 올려 한 칸 늘었다
-    const ambient = new Set(["showCelestial", "showNightSide", "showFactionColors"]);
+    // 2026-12-25 — 비군사 전략 인프라 별(showStrategicInfra)은 13곳짜리 출처 있는 짧은 목록이라 세지 않는다
+    const ambient = new Set([
+      "showCelestial",
+      "showNightSide",
+      "showFactionColors",
+      "showStrategicInfra",
+    ]);
     const on = Object.entries(v).filter(
       ([key, value]) => key !== "labelLanguage" && !ambient.has(key) && value === true,
     );
