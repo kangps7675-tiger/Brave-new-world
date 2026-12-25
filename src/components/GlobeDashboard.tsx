@@ -152,6 +152,7 @@ import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
+import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
@@ -9820,6 +9821,10 @@ function GlobeDashboardView({
       ) : null}
       {/* 글로벌 주요 증시 장 시작·장 마감 — 데스크톱은 황금 Flash, 모바일은 푸시·앱 안 기록 */}
       {deferredHeavyReady ? <MarketSessionFlashWatcher enabled={!landingCovered} /> : null}
+      {/* 속보 배지가 올라간 순간의 도장 연출 — 지구본 링은 지도 안(VerdictUpgradeRings)에서 같이 터진다 */}
+      {desktopHeavyReady && !mobileFlashBlocked ? (
+        <VerdictUpgradeStamp en={labelLanguage === "en"} enabled={!landingCovered} />
+      ) : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />

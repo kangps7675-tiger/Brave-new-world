@@ -3220,3 +3220,174 @@ body[data-hud-hidden="true"] .globe-shell {
   background: rgb(var(--cv-amber));
   pointer-events: none;
 }
+
+/* ── 판정 승급 도장 연출 (VerdictUpgradeStamp) ─────────────────────────────
+   색은 컴포넌트가 --vup-color로 넘긴다(확인 = 판정 초록, 유력 = 경고 호박).
+   도장이 닿는 순간은 slam 키프레임의 38%(약 200ms)이고 파문·불꽃 지연이 그 값에 맞춰져 있다.
+   숫자(시간·크기·세기)는 화면으로 못 본 시작값이다. */
+.cv-vup-stage {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: min(30rem, 92vw);
+  transform: translate(-50%, -50%);
+  animation: cv-vup-life var(--vup-life, 3000ms) linear forwards;
+}
+.cv-vup-shake {
+  position: relative;
+  animation: cv-vup-shake 520ms linear 190ms both;
+}
+.cv-vup-card {
+  position: relative;
+  padding: 1.1rem 1.25rem 0.9rem;
+  border: 1px solid rgb(var(--cv-line, 51 65 85));
+  background: rgb(var(--cv-bg, 2 4 10));
+  text-align: center;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 18px 60px rgba(0, 0, 0, 0.6);
+}
+.cv-vup-stamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.35rem 1.4rem 0.4rem;
+  border: 3px double var(--vup-color);
+  color: var(--vup-color);
+  transform-origin: 50% 60%;
+  animation: cv-vup-slam 520ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  text-shadow: 0 0 22px var(--vup-edge);
+}
+.cv-vup-word {
+  font-size: 3.1rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+.cv-vup-kicker {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.62rem;
+  letter-spacing: 0.32em;
+}
+.cv-vup-title {
+  margin: 0.8rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  color: rgb(var(--cv-text, 241 245 249));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  animation: cv-vup-rise 360ms ease-out 330ms both;
+}
+.cv-vup-meta {
+  margin: 0.45rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.9rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  color: rgb(var(--cv-text-2, 198 198 198));
+  animation: cv-vup-rise 360ms ease-out 430ms both;
+}
+.cv-vup-meta strong {
+  color: var(--vup-color);
+}
+.cv-vup-note {
+  margin: 0.55rem 0 0;
+  font-size: 0.64rem;
+  color: rgb(var(--cv-text-3, 141 141 141));
+  animation: cv-vup-rise 360ms ease-out 520ms both;
+}
+.cv-vup-burst {
+  position: absolute;
+  left: 50%;
+  top: 2.6rem;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.cv-vup-wave {
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 120px;
+  height: 120px;
+  border: 3px solid var(--vup-color);
+  border-radius: 50%;
+  opacity: 0;
+  animation: cv-vup-wave 1100ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
+}
+.cv-vup-spark {
+  position: absolute;
+  left: -2px;
+  top: -7px;
+  width: 4px;
+  height: 14px;
+  background: var(--vup-color);
+  box-shadow: 0 0 10px var(--vup-edge);
+  opacity: 0;
+  animation: cv-vup-spark 760ms cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+.cv-vup-edge {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 140px 36px var(--vup-edge);
+  opacity: 0;
+  animation: cv-vup-edge 1100ms ease-out 190ms both;
+}
+@keyframes cv-vup-life {
+  0%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes cv-vup-slam {
+  0% { opacity: 0; transform: scale(3.4) rotate(-18deg); filter: blur(8px); }
+  38% { opacity: 1; transform: scale(0.88) rotate(-7deg); filter: blur(0); }
+  54% { transform: scale(1.07) rotate(-8.5deg); }
+  70% { transform: scale(0.99) rotate(-7.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-8deg); filter: blur(0); }
+}
+@keyframes cv-vup-shake {
+  0% { transform: translate(0, 0); }
+  12% { transform: translate(-7px, 5px); }
+  25% { transform: translate(6px, -6px); }
+  38% { transform: translate(-5px, -3px); }
+  52% { transform: translate(4px, 4px); }
+  68% { transform: translate(-2px, 2px); }
+  84% { transform: translate(1px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes cv-vup-wave {
+  0% { opacity: 0.95; transform: scale(0.25); }
+  100% { opacity: 0; transform: scale(5.2); }
+}
+@keyframes cv-vup-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(-34px) scaleY(1.2); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) scaleY(0.15); }
+}
+@keyframes cv-vup-edge {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes cv-vup-rise {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-vup-wave,
+  .cv-vup-spark,
+  .cv-vup-edge {
+    display: none;
+  }
+  .cv-vup-shake,
+  .cv-vup-stamp,
+  .cv-vup-title,
+  .cv-vup-meta,
+  .cv-vup-note {
+    animation: none;
+  }
+  .cv-vup-stamp {
+    transform: rotate(-8deg);
+  }
+}
