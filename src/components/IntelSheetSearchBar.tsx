@@ -63,8 +63,8 @@ export function IntelSheetSearchBar({
         <div
           className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-xl border shadow-2xl ${
             tone === "emerald"
-              ? "border-emerald-400/20 bg-[#071018]/98"
-              : "border-sky-300/15 bg-[#0a1428]/98"
+              ? "border-emerald-400/20 bg-[#071018]"
+              : "border-sky-300/15 bg-[#0a1428]"
           }`}
         >
           {preview.length === 0 ? (
@@ -81,7 +81,7 @@ export function IntelSheetSearchBar({
                   setFocused(false);
                 }}
                 className={`flex w-full items-start justify-between gap-2 border-b px-3 py-2.5 text-left text-sm last:border-b-0 ${hover} ${
-                  tone === "emerald" ? "border-emerald-400/10" : "border-sky-300/8"
+                  tone === "emerald" ? "border-emerald-400/10" : "border-sky-300/10"
                 }`}
               >
                 <span className="min-w-0">

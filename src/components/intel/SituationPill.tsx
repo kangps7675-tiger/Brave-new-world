@@ -73,7 +73,7 @@ export function SituationPill({
         className={`flex items-center gap-2 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-meta shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition ${
           open
             ? "border-cv-amber/70 bg-cv-termBg text-cv-termText"
-            : "border-cv-termLine bg-cv-termBg/95 text-cv-termText hover:border-cv-amber/50"
+            : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/50"
         }`}
       >
         <span className="font-bold uppercase tracking-[0.08em] text-cv-amberText">{en ? "Situation" : "상황"}</span>

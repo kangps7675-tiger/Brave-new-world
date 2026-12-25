@@ -62,7 +62,7 @@ export function TopWatchPanel({ lang }: { lang: LabelLanguage }) {
     .slice(0, 5);
 
   return (
-    <div className="pointer-events-auto w-[min(84vw,15rem)] overflow-hidden rounded-xl border border-amber-400/25 bg-[#140f0a]/88 shadow-xl">
+    <div className="pointer-events-auto w-[min(84vw,15rem)] overflow-hidden rounded-xl border border-amber-400/25 bg-[#140f0a] shadow-xl">
       <button
         type="button"
         onClick={() => setCollapsed((v) => !v)}

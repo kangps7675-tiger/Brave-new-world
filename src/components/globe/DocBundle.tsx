@@ -93,7 +93,7 @@ export function DocBundle({
         <p className="border-b border-[#6b4a22]/25 pb-1 text-micro font-semibold uppercase tracking-wide text-[#5c4020]">
           {issuer}
           {doc.agency ? ` · ${doc.agency}` : ""}
-          <span className="ml-2 rounded-sm bg-[#6b4a22]/12 px-1 normal-case tracking-normal">{kind}</span>
+          <span className="ml-2 rounded-sm bg-[#6b4a22]/10 px-1 normal-case tracking-normal">{kind}</span>
           <span className="float-right font-normal normal-case tracking-normal tabular-nums">{doc.publishedAt ?? ""}</span>
         </p>
         <h3 className="mt-2 font-serif text-base font-semibold leading-snug">{shown.title}</h3>

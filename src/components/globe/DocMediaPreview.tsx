@@ -42,7 +42,7 @@ export function DocMediaPreview({
             alt={en ? "Official photo released with this document" : "이 발표문과 함께 발행처가 공개한 공식 사진"}
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="max-h-64 w-full rounded-sm bg-black/80 object-contain"
+            className="max-h-64 w-full rounded-sm bg-black object-contain"
           />
         </a>
         <figcaption className={`mt-0.5 ${captionClass}`}>
@@ -88,7 +88,7 @@ export function DocMediaPreview({
             alt={en ? "Official video thumbnail" : "공식 영상 썸네일"}
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="max-h-64 w-full rounded-sm bg-black/80 object-contain"
+            className="max-h-64 w-full rounded-sm bg-black object-contain"
           />
         </a>
       ) : null}

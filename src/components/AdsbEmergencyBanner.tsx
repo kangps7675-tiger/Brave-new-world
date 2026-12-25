@@ -33,7 +33,7 @@ export function AdsbEmergencyBanner({ offer, lang, onDismiss, onGoToObserve }: P
       role="alert"
       aria-live="assertive"
     >
-      <div className="relative overflow-hidden rounded-md border border-amber-400/55 bg-[#1a1205]/95 shadow-[0_18px_56px_rgba(80,40,0,0.55)]">
+      <div className="relative overflow-hidden rounded-md border border-amber-400/55 bg-[#1a1205] shadow-[0_18px_56px_rgba(80,40,0,0.55)]">
         <div
           className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-r from-amber-700/25 via-transparent to-orange-600/20"
           aria-hidden

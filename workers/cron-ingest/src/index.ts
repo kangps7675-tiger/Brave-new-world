@@ -1149,7 +1149,8 @@ const worker = {
           conditionalAlertsEvaluate:
             "POST /conditional-alerts/evaluate (Bearer INGEST_CRON_SECRET; body dryRun? — 지금 바로 판정·발송)",
           emailSubscribe: "POST /email/subscribe (public; body email,lang)",
-          emailConfirm: "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다)",
+          emailConfirm:
+            "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다; ?format=json, DB 오류는 500 {state:'error'})",
           emailUnsubscribe: "GET or POST /email/unsubscribe?token= (일간 브리핑 열쇠는 일간만, 심층 보고서 열쇠는 심층만 해지)",
           emailDeepPrefs: "GET or POST /email/deep-prefs?token= (심층 보고서 받을 분야)",
           emailDigest: "POST /email/digest (Bearer INGEST_CRON_SECRET; ?force=1 resends today)",

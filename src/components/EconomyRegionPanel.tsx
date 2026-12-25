@@ -132,7 +132,7 @@ export function EconomyRegionPanel({
   );
 
   return (
-    <aside className="intel-panel intel-sidebar-right z-[600] flex flex-col overflow-hidden bg-[#071018]/94 p-4">
+    <aside className="intel-panel intel-sidebar-right z-[600] flex flex-col overflow-hidden bg-[#071018] p-4">
       <div className="flex items-start justify-between gap-3 border-b border-emerald-400/15 pb-3">
         <div className="min-w-0">
           <p className="text-micro uppercase tracking-[0.28em] text-emerald-200/70">

@@ -139,7 +139,7 @@ export function TopMenuDropdown({
     : "whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-micro font-semibold uppercase tracking-[0.1em] shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition " +
       (visible
         ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
-        : "border-cv-termLine bg-cv-termBg/95 text-cv-termText hover:border-cv-amber/50 hover:text-cv-amberText");
+        : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/50 hover:text-cv-amberText");
 
   const panelClass = light
     ? "border-slate-300/70 bg-white/95"

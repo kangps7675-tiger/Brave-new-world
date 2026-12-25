@@ -36,7 +36,7 @@ export function DeepDiveRingPanel({
       role="region"
       aria-label={lang === "en" ? "Deep-dive rings" : "심층 고리"}
     >
-      <div className="rounded-lg border border-amber-900/25 bg-[#1a140c]/92 px-3 py-2.5 shadow-xl">
+      <div className="rounded-lg border border-amber-900/25 bg-[#1a140c] px-3 py-2.5 shadow-xl">
         <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-amber-200/70">
           {lang === "en" ? "L2 · Rings" : "L2 · 고리"}
         </p>

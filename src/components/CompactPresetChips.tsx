@@ -44,8 +44,8 @@ export function CompactPresetChips({
                   ? "border-emerald-300/55 bg-emerald-500/25 text-emerald-50"
                   : "border-sky-300/55 bg-sky-500/25 text-sky-50"
                 : economy
-                  ? "border-emerald-400/20 bg-[#0a1a14]/88 text-emerald-100/80 hover:border-emerald-300/40"
-                  : "border-sky-400/20 bg-[#0a1830]/88 text-sky-100/80 hover:border-sky-300/40"
+                  ? "border-emerald-400/20 bg-[#0a1a14] text-emerald-100/80 hover:border-emerald-300/40"
+                  : "border-sky-400/20 bg-[#0a1830] text-sky-100/80 hover:border-sky-300/40"
             }`}
           >
             {label}

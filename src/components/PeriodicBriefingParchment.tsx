@@ -234,7 +234,7 @@ function PhotoNewsLampParchment({
     <>
       {!isNarrow || isEconomy ? (
         <p
-          className={`mb-2 px-1 text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/7 ${
+          className={`mb-2 px-1 text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/70 ${
             isEconomy ? "mt-4" : ""
           }`}
         >
@@ -246,7 +246,7 @@ function PhotoNewsLampParchment({
           {theaterRows.map((row) => (
             <li
               key={row.theater}
-              className="flex items-baseline justify-between gap-2 border-b border-[#8b6914]/12 py-2 text-body text-[#3f2e1c]"
+              className="flex items-baseline justify-between gap-2 border-b border-[#8b6914]/10 py-2 text-body text-[#3f2e1c]"
             >
               <span className="font-medium">{row.theater}</span>
               <span className="tabular-nums text-[#6b4a22]/75">{row.count}</span>
@@ -254,7 +254,7 @@ function PhotoNewsLampParchment({
           ))}
         </ul>
       ) : (
-        <p className="px-1 text-caption leading-relaxed text-[#5a4428]/7">
+        <p className="px-1 text-caption leading-relaxed text-[#5a4428]/70">
           {lang === "en"
             ? isEconomy
               ? "Color desk below — regional market briefs."
@@ -277,7 +277,7 @@ function PhotoNewsLampParchment({
       {isEconomy ? (
         <>
           {!isNarrow ? (
-            <p className="mb-2 px-1 text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/7">
+            <p className="mb-2 px-1 text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/70">
               {lang === "en" ? "Macro snapshot" : "거시 스냅샷"}
             </p>
           ) : null}
@@ -301,10 +301,10 @@ function PhotoNewsLampParchment({
                 {macroRows.map((row, i) => (
                   <tr
                     key={`${row.country}-${row.indicator}-${i}`}
-                    className="border-b border-[#8b6914]/12"
+                    className="border-b border-[#8b6914]/10"
                   >
                     <td className="py-2.5 pr-2 align-top font-medium">{row.country}</td>
-                    <td className="py-2.5 pr-2 align-top text-[#5a4428]/9">
+                    <td className="py-2.5 pr-2 align-top text-[#5a4428]/90">
                       {row.indicator}
                     </td>
                     <td className="py-2.5 text-right align-top tabular-nums tracking-tight">
@@ -315,7 +315,7 @@ function PhotoNewsLampParchment({
               </tbody>
             </table>
           ) : (
-            <p className="px-1 text-caption leading-relaxed text-[#5a4428]/7">
+            <p className="px-1 text-caption leading-relaxed text-[#5a4428]/70">
               {lang === "en"
                 ? "Macro table unavailable — regional news desk below."
                 : "거시 표 데이터를 불러오지 못했습니다. 아래 지역 뉴스 데스크를 보세요."}
@@ -329,7 +329,7 @@ function PhotoNewsLampParchment({
           {briefing.wti ? (
             <div className="mb-4 rounded-sm border border-[#8b6914]/30 bg-[#f7ecd4]/70 px-3 py-3">
               <div className="flex items-center gap-1.5">
-                <p className="text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/7">
+                <p className="text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/70">
                   {formatGtiTitle(lang !== "en")}
                 </p>
                 <EvidenceTierBadge tier="model" lang={lang} surface="light" />
@@ -338,7 +338,7 @@ function PhotoNewsLampParchment({
                 <p className="text-[2rem] font-semibold tabular-nums leading-none tracking-tight text-[#3d2a18]">
                   {displayGtiScore(briefing.wti.score)}
                 </p>
-                <p className="pb-0.5 text-meta text-[#6b4a22]/8">
+                <p className="pb-0.5 text-meta text-[#6b4a22]/80">
                   {gtiBandLabel(gtiBand(briefing.wti.score), lang !== "en")}
                   {(() => {
                     const d = displayGtiDelta(briefing.wti.deltaScore);
@@ -409,7 +409,7 @@ function PhotoNewsLampParchment({
                         className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
                       >
                         <span className="min-w-0">
-                          <span className="block text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/7">
+                          <span className="block text-micro font-semibold uppercase tracking-[0.2em] text-[#6b4a22]/70">
                             {categoryLabel}
                           </span>
                           <span className="mt-0.5 block truncate text-body text-[#3f2e1c]">
@@ -423,7 +423,7 @@ function PhotoNewsLampParchment({
                           </span>
                         </span>
                         <span
-                          className={`shrink-0 text-[#6b4a22]/8 transition-transform ${
+                          className={`shrink-0 text-[#6b4a22]/80 transition-transform ${
                             categoryOpen ? "rotate-180" : ""
                           }`}
                           aria-hidden
@@ -448,7 +448,7 @@ function PhotoNewsLampParchment({
 
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 <div className="shrink-0 border-b border-[#8b6914]/20 px-5 py-3 sm:px-7">
-                  <p className="text-micro uppercase tracking-[0.22em] text-[#6b4a22]/7">
+                  <p className="text-micro uppercase tracking-[0.22em] text-[#6b4a22]/70">
                     {isWeeklyRecap
                       ? isEconomy
                         ? lang === "en"
@@ -542,7 +542,7 @@ function PhotoNewsLampParchment({
                                   href={item.link}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="flex items-center rounded-full border border-[#8b6914]/4 bg-[#efe0b8] px-3 py-2.5 text-caption font-medium tracking-[0.06em] text-[#3d2a18] transition hover:bg-[#f7ecd0] sm:px-4"
+                                  className="flex items-center rounded-full border border-[#8b6914]/40 bg-[#efe0b8] px-3 py-2.5 text-caption font-medium tracking-[0.06em] text-[#3d2a18] transition hover:bg-[#f7ecd0] sm:px-4"
                                   aria-label={
                                     lang === "en"
                                       ? `Open article: ${item.title}`
@@ -569,7 +569,7 @@ function PhotoNewsLampParchment({
                           <button
                             type="button"
                             onClick={() => setExpandedNews(true)}
-                            className="rounded-sm border border-[#8b6914]/4 bg-[#efe0b8] px-4 py-2 text-body text-[#3d2a18] hover:bg-[#f7ecd0]"
+                            className="rounded-sm border border-[#8b6914]/40 bg-[#efe0b8] px-4 py-2 text-body text-[#3d2a18] hover:bg-[#f7ecd0]"
                           >
                             {lang === "en"
                               ? `Show ${news.length - mobilePreview} more`
@@ -579,7 +579,7 @@ function PhotoNewsLampParchment({
                       ) : null}
                     </>
                       ) : (
-                    <p className="py-10 text-center text-sm text-[#5a4428]/7">
+                    <p className="py-10 text-center text-sm text-[#5a4428]/70">
                       {isWeeklyRecap
                         ? lang === "en"
                           ? "No photo cards for last week's digest yet. Fold and check back later today."
@@ -713,14 +713,14 @@ function LampCardHero({
           <p className="text-micro uppercase tracking-[0.28em] text-[#f5ead2]/55">
             {isEconomy ? (lang === "en" ? "Market lamp" : "시장 등불") : lang === "en" ? "Geopolitics lamp" : "지정학 등불"}
           </p>
-          <p className="mt-1 text-[1.35rem] tracking-[0.08em] text-[#f5ead2]/92">{label}</p>
+          <p className="mt-1 text-[1.35rem] tracking-[0.08em] text-[#f5ead2]/90">{label}</p>
           {focusLabel ? (
             <p className="mt-1 max-w-[90%] truncate text-caption text-[#f5ead2]/65">{focusLabel}</p>
           ) : null}
         </div>
       )}
       {isDiplomacy ? (
-        <span className="absolute left-3 top-3 rounded-sm border border-[#8b6914]/35 bg-[#efe0b8]/92 px-2 py-0.5 text-micro font-semibold uppercase tracking-[0.14em] text-[#5a3d1c]">
+        <span className="absolute left-3 top-3 rounded-sm border border-[#8b6914]/35 bg-[#efe0b8] px-2 py-0.5 text-micro font-semibold uppercase tracking-[0.14em] text-[#5a3d1c]">
           {lang === "en" ? "Diplomacy" : "외교"}
         </span>
       ) : null}
@@ -751,7 +751,7 @@ function ForgottenWarningBlock({
       aria-label={ko ? "그날의 경고" : "Forgotten warning"}
     >
       <p
-        className="text-micro uppercase tracking-[0.2em] text-[#6b4a22]/8"
+        className="text-micro uppercase tracking-[0.2em] text-[#6b4a22]/80"
         style={{ fontFamily: parchmentStack }}
       >
         {ko ? "그날의 경고" : "Forgotten warning"}
@@ -774,7 +774,7 @@ function ForgottenWarningBlock({
       >
         {summary}
       </p>
-      <p className="mt-2 text-micro tracking-[0.08em] text-[#6b4a22]/7">
+      <p className="mt-2 text-micro tracking-[0.08em] text-[#6b4a22]/70">
         {warning.date}
         {warning.exactAnniversary
           ? ko
@@ -808,7 +808,7 @@ function AnnouncementStrip({ lang }: { lang: LabelLanguage }) {
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-1.5 px-1">
-      <span className="text-micro font-semibold uppercase tracking-[0.16em] text-[#6b4a22]/6">
+      <span className="text-micro font-semibold uppercase tracking-[0.16em] text-[#6b4a22]/60">
         {en ? "Next" : "다가오는 발표"}
       </span>
       {upcoming.map((ev) => (

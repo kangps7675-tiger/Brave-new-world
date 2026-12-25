@@ -124,7 +124,7 @@ export function NewsArticleCard({
 
   return (
     <article
-      className={`news-article-card group flex shrink-0 flex-col overflow-hidden rounded-xl border bg-[#0a1428]/90 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${
+      className={`news-article-card group flex shrink-0 flex-col overflow-hidden rounded-xl border bg-[#0a1428] shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${
         hubMode ? "w-[min(92vw,280px)]" : "w-[min(72vw,220px)]"
       } ${
         tier3
@@ -143,7 +143,7 @@ export function NewsArticleCard({
         className="flex min-h-0 flex-1 flex-col"
       >
         <div
-          className={`relative w-full overflow-hidden bg-slate-900/80 ${
+          className={`relative w-full overflow-hidden bg-slate-900 ${
             hubMode ? "h-[132px]" : "h-[104px]"
           }`}
         >
@@ -176,13 +176,13 @@ export function NewsArticleCard({
               {tierLabel}
             </span>
             {tier3 ? (
-              <span className="rounded-full border border-amber-400/35 bg-black/85 px-1.5 py-0.5 text-micro text-amber-100">
+              <span className="rounded-full border border-amber-400/35 bg-black px-1.5 py-0.5 text-micro text-amber-100">
                 {lang === "en" ? "Unverified" : "미확인"}
               </span>
             ) : null}
             {item.krBlocked ? (
               // 북한 매체 — 국내 접속 차단(정보통신망법 44조의7). 본문·사진은 싣지 않고 원문 링크만 둔다(`dprkMedia.ts`)
-              <span className="rounded-full border border-rose-400/40 bg-black/85 px-1.5 py-0.5 text-micro text-rose-100">
+              <span className="rounded-full border border-rose-400/40 bg-black px-1.5 py-0.5 text-micro text-rose-100">
                 {lang === "en" ? KR_BLOCKED_LABEL_EN : KR_BLOCKED_LABEL_KO}
               </span>
             ) : null}

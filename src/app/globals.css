@@ -1346,9 +1346,6 @@ html[data-callout-detail="on"] .situation-callout__body,
 }
 
 /* 반투명 sky/slate 유틸 패널 — 지형에서도 짓푸른 불투명으로 (Sitrep 앰버 등은 제외) */
-[data-basemap-tone="light"] .bg-\[\#071018\]\/92,
-[data-basemap-tone="light"] .bg-\[\#071018\]\/94,
-[data-basemap-tone="light"] .bg-\[\#0f1d35\]\/88,
 [data-basemap-tone="light"] .bg-black\/40,
 [data-basemap-tone="light"] .bg-black\/50,
 [data-basemap-tone="light"] .bg-slate-950\/40,
