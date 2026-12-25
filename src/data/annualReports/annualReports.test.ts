@@ -77,3 +77,16 @@ describe("지난해판 대비", () => {
     expect(tierMove({ ...c[0]!, prevTier: undefined })).toBeNull();
   });
 });
+
+describe("지도 좌표", () => {
+  it("장소 없는 둘(AI 사이버·대형 테러)만 비고, 나머지 28건은 위경도 범위 안이다", () => {
+    const noGeo = CFR_PPS_2027.contingencies.filter((c) => !c.geo).map((c) => c.id).sort();
+    expect(noGeo).toEqual(["ai-cyber", "terror"]);
+    for (const c of CFR_PPS_2027.contingencies) {
+      if (!c.geo) continue;
+      expect(Math.abs(c.geo.lat)).toBeLessThanOrEqual(90);
+      expect(Math.abs(c.geo.lng)).toBeLessThanOrEqual(180);
+      expect(c.geo.lat === 0 && c.geo.lng === 0).toBe(false);
+    }
+  });
+});
