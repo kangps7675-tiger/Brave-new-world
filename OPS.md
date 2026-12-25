@@ -10,6 +10,9 @@
   운영 배포는 `.github/workflows/vercel-hourly-deploy.yml` 이 매시 7분에 앱 코드가 바뀌었을 때만 배포 훅으로 한 번 부른다
   (2026-12-25, 머지마다 빌드하던 것을 1시간 묶음으로). 급하면 Actions 에서 이 워크플로를 손으로 돌린다.
   시크릿 `VERCEL_PRODUCTION_DEPLOY_HOOK` 이 없으면 운영 배포가 멈춘다.
+- **dev → main 올리기** — 새 PR은 `dev`(개발자 확인용)에 합치고, 유저 화면(`main`)에는 Actions 의
+  «dev를 main으로» 워크플로를 손으로 눌러 올린다(`.github/workflows/promote-dev-to-main.yml`).
+  충돌이 나면 아무것도 바꾸지 않고 멈춘다. 올린 뒤 Vercel 운영 배포는 다음 정시 7분(또는 «지금 바로 운영 배포» 켜고 누르기).
 - **빌드 건너뛰기** — `ignoreCommand: node scripts/vercel-ignore-build.mjs`.
   문서(`*.md`, `docs/`, `OPS.md` 포함)·`.github/`·`.agents/`·테스트(`*.test.*`, `e2e/`)만 바뀐 프리뷰는
   빌드를 건너뛴다. 앱 코드(`src/`, `public/`, `package.json`, `vercel.json` 등)가 하나라도 섞이면 빌드한다.
