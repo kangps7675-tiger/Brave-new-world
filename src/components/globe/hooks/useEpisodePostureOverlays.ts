@@ -29,6 +29,7 @@ import { dropEndedExercises, dropEndedWarningZones } from "@/lib/exerciseEnded";
 import { applyRfTrackBoost, type MilitaryExercise } from "@/lib/militaryExercises";
 import { navareaFeaturesToPaths, type NavareaFeaturePoint } from "@/lib/navareaHatch";
 import { militaryZoneToPaths } from "@/lib/navareaHatch";
+import { launchHazardZonesToPaths, type LaunchHazardZone } from "@/lib/launchHazardZones";
 import {
   buildMilitaryWarningZones,
   generalNavareaFeatures,
@@ -70,6 +71,8 @@ export type UseEpisodePostureOverlaysOptions = {
   militaryExercises: MilitaryExercise[];
   ukmtoIncidents: UkmtoIncidentPoint[];
   navareaFeatures: NavareaFeaturePoint[];
+  /** 미사일·발사체 낙하 위험구역 — 레이어 ON일 때만 지구본에 그린다 */
+  launchHazardZones: LaunchHazardZone[];
   milAircraft: MilitaryAircraft[];
   aisVessels: AisVessel[];
   reefWatch: ReefWatchPayload | null;
@@ -80,6 +83,8 @@ export type UseEpisodePostureOverlaysOptions = {
   showNavareaWarnings: boolean;
   /** 군사훈련·실사격 통제구역 — 앰버 빗금 (일반 항행경보와 분리) */
   showMilitaryWarningZones: boolean;
+  /** 미사일·발사체 낙하/탄착 위험구역 — 빨간 점선 경계 + 앰버 빗금 */
+  showLaunchHazards: boolean;
   showMilitaryExercises: boolean;
   showEastAsiaAdiz: boolean;
   showMilitaryActivity: boolean;
@@ -113,6 +118,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     militaryExercises,
     ukmtoIncidents,
     navareaFeatures,
+    launchHazardZones,
     milAircraft,
     aisVessels,
     reefWatch,
@@ -120,6 +126,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     mapZoom,
     showNavareaWarnings,
     showMilitaryWarningZones,
+    showLaunchHazards,
     showMilitaryExercises,
     showEastAsiaAdiz,
     showMilitaryActivity,
@@ -319,6 +326,12 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     return militaryWarningZones.flatMap((zone) => militaryZoneToPaths(zone));
   }, [militaryWarningZones, showMilitaryWarningZones]);
 
+  /** 미사일·발사체 낙하 위험구역 → 빨간 점선 경계 + 앰버 교차 빗금 */
+  const launchHazardPaths = useMemo<TransportPath[]>(() => {
+    if (!showLaunchHazards || launchHazardZones.length === 0) return [];
+    return launchHazardZonesToPaths(launchHazardZones);
+  }, [launchHazardZones, showLaunchHazards]);
+
   /** 군사 훈련 → 해상(청록)·육상(주황)·합동(보라) 폴리곤 */
   const exerciseHatchPaths = useMemo<TransportPath[]>(() => {
     if (!showMilitaryExercises || combinedMilitaryExercises.length === 0) return [];
@@ -447,6 +460,7 @@ export function useEpisodePostureOverlays(opts: UseEpisodePostureOverlaysOptions
     ukmtoHatchPaths,
     navareaHatchPaths,
     militaryZonePaths,
+    launchHazardPaths,
     exerciseHatchPaths,
     plaIncursionHeatPaths,
     displayMilitaryExercises,

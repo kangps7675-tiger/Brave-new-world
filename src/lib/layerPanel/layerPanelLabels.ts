@@ -110,6 +110,7 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
   "ukmto-incidents": { ko: "상선 피습·나포 경보", en: "Merchant vessel attack alerts" },
   "escalation-signals": { ko: "주목할 보도", en: "Notable news alerts" },
   "navarea-warnings": { ko: "해상 항행경보", en: "Maritime navigation warnings" },
+  "launch-impact-zones": { ko: "미사일·발사체 탄착군", en: "Launch impact zones" },
   "military-exercises": { ko: "군사 훈련 구역", en: "Military exercise zones" },
   "tzeva-adom": { ko: "이스라엘 로켓·공습 경보", en: "Israel rocket & air raid alerts" },
   "axis-network": {
