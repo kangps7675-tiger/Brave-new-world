@@ -25,16 +25,15 @@ describe("PC·태블릿 `/` 첫 방문 — 새 360° 히어로가 옛 소개 막
     });
   });
 
-  it("부트 로더는 PC·태블릿에서 LandingCurtain 대신 LanguageGateOverlay를 띄우고, 모바일만 옛 막을 남긴다", () => {
+  it("부트 로더는 PC·태블릿에서 LandingCurtain 대신 LanguageGateOverlay를 띄우고, 옛 막은 어디에도 띄우지 않는다", () => {
     const boot = read("src/components/GlobeBootLoader.tsx");
     expect(boot).toContain("const useHero = decision.show && !isMobile;");
-    expect(boot).toContain("const useCurtain = decision.show && isMobile;");
+    expect(boot).toContain("curtainModeRef.current = false;");
     expect(boot).toContain("setHeroLanding(useHero);");
     expect(boot).toContain("{heroLandingUp ? <HeroLandingLayer lang={heroLang} onSelect={handleHeroSelect} /> : null}");
     expect(boot).toContain("<LanguageGateOverlay lang={lang} onSelect={onSelect} />");
-    // 옛 소개 막은 코드에서 살아 있고 모바일·?landing=1에서만 쓴다
-    expect(boot).toContain("{showLoadingOverlay && curtainMode === true && !isLandingCurtainLifted() ? (");
-    expect(boot).toContain("<LandingCurtain");
+    // 옛 소개 막은 2026-12-26부터 그리지 않는다
+    expect(boot).not.toContain("<LandingCurtain");
     // 새 히어로가 떠 있는 동안 옛 소개 막과 같은 표시를 세워 속보·사운드를 막는다
     expect(boot).toContain("setLandingCurtainActive(true);");
     expect(boot).toContain("introCurtainActive={heroLandingUp || (showLoadingOverlay && curtainMode !== false)}");
@@ -51,11 +50,9 @@ describe("PC·태블릿 `/` 첫 방문 — 새 360° 히어로가 옛 소개 막
     expect(boot).toContain("{showLoadingOverlay && curtainMode === false && !heroLandingUp ? (");
   });
 
-  it("기존 독립 랜딩(/landing)과 옛 LandingCurtain 부품은 그대로 남아 있다", () => {
-    const landingPage = read("src/app/landing/page.tsx");
-    expect(landingPage).toContain("<LandingContent />");
-    const curtain = read("src/components/landing/LandingCurtain.tsx");
-    expect(curtain).toContain("export function LandingCurtain(");
-    expect(curtain).toContain("z(\"gate\") - 2");
+  it("옛 랜딩 주소 /landing 은 첫 화면으로 보내고, 사이트맵에도 싣지 않는다", () => {
+    const config = read("next.config.mjs");
+    expect(config).toContain('{ source: "/landing", destination: "/", permanent: false }');
+    expect(read("src/app/sitemap.ts")).not.toContain('absoluteUrl("/landing")');
   });
 });

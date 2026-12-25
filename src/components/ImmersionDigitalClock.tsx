@@ -81,7 +81,7 @@ export function ImmersionDigitalClock({
 
   return (
     <div
-      className={`immersion-digital-clock pointer-events-none select-none rounded-lg border border-cyan-300/25 bg-black/85 px-2.5 py-1.5 shadow-lg ${className}`}
+      className={`immersion-digital-clock pointer-events-none select-none rounded-lg border border-cyan-300/25 bg-black px-2.5 py-1.5 shadow-lg ${className}`}
       aria-live="off"
       title={ko ? "로컬 시각" : "Local time"}
     >

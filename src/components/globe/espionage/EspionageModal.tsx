@@ -111,7 +111,7 @@ function EspionagePhotoImg({
 function CategoryChip({ category, en }: { category: EspionageCategoryId; en: boolean }) {
   const cat = categoryById(category);
   return (
-    <span className="rounded-[2px] border border-cv-termLine bg-cv-termBg/90 px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termText">
+    <span className="rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termText">
       {cat.label[en ? "en" : "ko"]}
     </span>
   );

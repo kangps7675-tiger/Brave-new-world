@@ -44,6 +44,9 @@ import {
   CRINK_BASE_OUTLINE_LAYER_ID,
   CrinkBasesLayers,
 } from "@/components/globe/CrinkBasesLayers";
+import { StrategicInfraLayer } from "@/components/globe/StrategicInfraLayer";
+import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
+import { MajorOobLayer } from "@/components/globe/MajorOobLayer";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import {
   createStrategicNuclearMarkerElement,
@@ -177,7 +180,9 @@ import {
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
   PATH_LINE_WIDTH_BY_ZOOM,
+  RING_FILL_OPACITY_BY_ZOOM,
   RING_RADIUS_BY_ZOOM,
+  RING_STROKE_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_RADIUS_BY_ZOOM,
 } from "@/lib/mapGlobeLayers";
@@ -190,6 +195,8 @@ import type { StrikeFlame } from "@/lib/strikeFlames";
 import { CONTEXT_RESTORE_WAIT_MS, mapTileCacheCap, shouldAutoReloadAfterContextLoss } from "@/lib/webglRecovery";
 import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
+import { ViinaReplayController } from "@/components/globe/ViinaReplayController";
+import { VerdictUpgradeRings } from "@/components/globe/VerdictUpgradeRings";
 import {
   blocFeatureFromMapProps,
   isBlocCountryFillLayerId,
@@ -234,6 +241,17 @@ import {
   gdeltPinIconSizeExpression,
 } from "@/lib/gdeltPinSymbols";
 import {
+  VIINA_DOT_CALLOUT_FILTER,
+  VIINA_DOT_CALLOUT_LAYER_ID,
+  VIINA_DOT_CALLOUT_LAYOUT,
+  VIINA_DOT_CALLOUT_MIN_ZOOM,
+  VIINA_DOT_CALLOUT_PAINT,
+  VIINA_DOT_LAYER_ID,
+  VIINA_DOT_LAYOUT,
+  VIINA_DOT_PAINT,
+  VIINA_DOT_SOURCE_ID,
+} from "@/lib/viinaEventDots";
+import {
   islandChainsBasesGeoJson,
   islandChainsChinaGeoJson,
   islandChainsChinaHighlightGeoJson,
@@ -271,6 +289,8 @@ import {
   type BasemapMapLike,
   type BasemapMode,
 } from "@/lib/basemapMode";
+import { applyBasemapPlaceLabelLanguage } from "@/lib/basemapPlaceLabels";
+import { GLOBE_OVERVIEW_ATTR, globeOverviewAttrValue } from "@/lib/globeOverviewDensity";
 import {
   CITY_FOOTPRINT_LAYER_ID,
   CITY_FOOTPRINT_SOURCE_ID,
@@ -707,6 +727,10 @@ export interface MapGlobeViewProps {
   showNuclearSubWatch?: boolean;
   /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
   showCrinkBases?: boolean;
+  showStrategicInfra?: boolean;
+  /** 주요국 전군 편제 (10개국 지휘부·전구·함대) — 클릭 시 드로어 */
+  showMajorMilitaryOob?: boolean;
+  onSelectOobSite?: (siteId: string) => void;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -726,6 +750,8 @@ export interface MapGlobeViewProps {
   onLiveuaStrikeHover?: (item: LiveuaStrikeMapItem | null) => void;
   /** GDELT 위치 핀 — symbol 레이어 데이터와 핸들러 */
   gdeltPinSymbolsData?: GeoJSON.FeatureCollection;
+  /** VIINA 최근 72시간 사건 점 — circle 레이어 (viinaEventDots.ts) */
+  viinaEventDotsData?: GeoJSON.FeatureCollection;
   gdeltPinSymbolsItems?: unknown[];
   onGdeltPinClick?: (item: unknown) => void;
   onGdeltPinHover?: (item: unknown | null) => void;
@@ -898,6 +924,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
   const showNuclearSubWatch = props.showNuclearSubWatch === true;
   const showCrinkBases = props.showCrinkBases === true;
+  const showStrategicInfra = props.showStrategicInfra === true;
+  const showMajorMilitaryOob = props.showMajorMilitaryOob === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -2045,6 +2073,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const onDismissEventCallout = props.onDismissEventCallout as (() => void) | undefined;
   const onOpenEventCallout = props.onOpenEventCallout as ((id: string) => void) | undefined;
   const uiLang: "ko" | "en" = props.labelLanguage === "en" ? "en" : "ko";
+  /** 스타일 콜백(handleLoad·style.load)이 옛 언어를 들지 않도록 최신값을 ref로 읽는다 */
+  const uiLangRef = useRef<"ko" | "en">(uiLang);
+  uiLangRef.current = uiLang;
+  /** 전역 저줌이면 지도 컨테이너가 `data-globe-overview="1"`을 단다 — 콜아웃·별 접기 CSS가 물린다 */
+  const overviewAttr = globeOverviewAttrValue(mapZoom);
+  /** 화면 언어가 바뀌면 바탕지도 지명 라벨도 그 언어 하나로 다시 칠한다(2026-12-26) */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    applyBasemapPlaceLabelLanguage(map as unknown as BasemapMapLike, uiLang, {
+      night: basemapModeRef.current === "intel",
+    });
+  }, [mapLoaded, uiLang]);
 
   /* ── 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 ──────────────────────────
      줌 6.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
@@ -2302,6 +2344,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.gdeltPinSymbolsData as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.gdeltPinSymbolsData]);
+  const viinaEventDotsGeoJson = useMemo(() => {
+    const raw = props.viinaEventDotsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.viinaEventDotsData]);
   const gdeltPinSymbolsItems = useMemo(
     () => (props.gdeltPinSymbolsItems as unknown[]) ?? EMPTY_GDELT_PIN_ITEMS,
     [props.gdeltPinSymbolsItems],
@@ -3148,6 +3194,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
       map.triggerRepaint();
@@ -3317,6 +3366,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
     };
@@ -3370,6 +3422,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyTerrainForMap(m, basemapMode, ultraLiteRef.current);
       applyBasemapSatelliteImagery(m, basemapMode, { ultraLite: ultraLiteRef.current });
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, { night: basemapMode === "intel" });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapMode));
     };
@@ -4311,6 +4364,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       // 베이스맵(스타일 URL) 교체 뒤에도 구름·야경 음영이 새 스타일에 다시 붙게 한다
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
@@ -4545,9 +4601,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bearingMarkerIndices, htmlElement, basemapMode, uiLang, htmlMarkerBearing]);
 
+  /** 지구 전체가 보이는 줌에서는 빨간별(전략태세)처럼 숨기고, 확대해야 보인다 */
+  const globalOverviewZoom = isGlobalOverviewZoom(mapZoom);
+
   /** 전략 핵시설 — 검은 원 + 검은 별 마커 (토글 ON이면 라이트·일반 모드 모두) */
   const strategicNuclearMarkerNodes = useMemo(() => {
-    if (!showStrategicNuclearSites) return null;
+    if (!showStrategicNuclearSites || globalOverviewZoom) return null;
     return STRATEGIC_NUCLEAR_SITES.map((site) => {
       const facilityId = `snuc:${site.id}`;
       const selected = selectedGroundFacilityId === facilityId;
@@ -4579,6 +4638,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     });
   }, [
     showStrategicNuclearSites,
+    globalOverviewZoom,
     uiLang,
     selectedGroundFacilityId,
     handleSelectStrategicNuclearSite,
@@ -4592,6 +4652,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ref={mapContainerRef}
       className="relative h-full w-full"
       style={{ backgroundColor: backgroundColor as string }}
+      {...{ [GLOBE_OVERVIEW_ATTR]: overviewAttr }}
     >
       {mapInitFailed ? (
         <MapInitFailedOverlay onRetry={handleContextRetry} />
@@ -5372,6 +5433,29 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         ) : null}
 
         {/*
+         * VIINA 최근 72시간 사건 점 — 가장 새 날은 빨강, 하루 전 주황, 이틀 전 옅은 노랑.
+         * 렌더 전용(viinaPolicy). 클릭·호버는 받지 않는다.
+         */}
+        {viinaEventDotsGeoJson.features.length > 0 ? (
+          <Source id={VIINA_DOT_SOURCE_ID} type="geojson" data={viinaEventDotsGeoJson}>
+            <Layer
+              id={VIINA_DOT_LAYER_ID}
+              type="circle"
+              layout={VIINA_DOT_LAYOUT as never}
+              paint={VIINA_DOT_PAINT as never}
+            />
+            <Layer
+              id={VIINA_DOT_CALLOUT_LAYER_ID}
+              type="symbol"
+              minzoom={VIINA_DOT_CALLOUT_MIN_ZOOM}
+              filter={VIINA_DOT_CALLOUT_FILTER as never}
+              layout={VIINA_DOT_CALLOUT_LAYOUT as never}
+              paint={VIINA_DOT_CALLOUT_PAINT as never}
+            />
+          </Source>
+        ) : null}
+
+        {/*
          * GDELT 위치 핀 — DOM Marker가 아니라 symbol 레이어 (gdeltPinSymbols.ts).
          * 최대 164개(태그 100 + 핀 64)가 마커마다 SVG·transform을 돌던 것을 GPU 배치 하나로 대체한다.
          * 호버·클릭은 지도 픽킹(queryRenderedFeatures)이 이 레이어의 피처를 찾아 기존 핸들러로 넘긴다.
@@ -5876,9 +5960,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "circle-color": ["get", "color"],
                 "circle-radius": RING_RADIUS_BY_ZOOM,
-                "circle-opacity": 0.35,
+                // 전역 저줌에서는 채움을 크게 낮추고 1px 반투명 테두리 위주로 (2026-12-26)
+                "circle-opacity": RING_FILL_OPACITY_BY_ZOOM,
                 "circle-stroke-width": 1,
                 "circle-stroke-color": ["get", "color"],
+                "circle-stroke-opacity": RING_STROKE_OPACITY_BY_ZOOM,
               }}
             />
           </Source>
@@ -6330,6 +6416,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {/* CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 그 아래·라이트 모드에서는 점 */}
         <CrinkBasesLayers active={showCrinkBases} lite={ultraLite} />
+        <StrategicInfraLayer active={showStrategicInfra} lang={uiLang} />
+        <MajorOobLayer active={showMajorMilitaryOob} lang={uiLang} onSelectSite={props.onSelectOobSite as ((siteId: string) => void) | undefined} />
 
         {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
         <GroundInfraLayers
@@ -6350,6 +6438,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {showNuclearSubWatch && !ultraLite ? <NuclearSubLayer show lang={uiLang} ultraLite={ultraLite} /> : null}
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
+        <VerdictUpgradeRings enabled={!ultraLite} />
+        <ViinaReplayController enabled />
       </Map>
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />

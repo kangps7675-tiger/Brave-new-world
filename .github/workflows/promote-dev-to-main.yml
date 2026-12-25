@@ -1,0 +1,112 @@
+name: dev를 main으로
+
+# dev(개발자 확인용)에 모인 변경을 main(유저가 보는 화면)으로 올리는 버튼이다(2026-12-25, 필성 결정).
+# Actions 탭에서 이 워크플로를 고르고 Run workflow를 누를 때만 돈다. 자동으로는 돌지 않는다.
+#
+# 하는 일
+#  1. main이 dev의 조상이면 main을 dev로 앞당긴다(fast-forward).
+#  2. 아니면 dev를 main에 병합 커밋으로 합친다. 충돌이 나면 아무것도 바꾸지 않고 실패로 멈추며 충돌 파일을 적는다.
+#     "충돌하면 main을 dev 내용으로 맞추기"를 켜고 누르면, 충돌 때 main을 dev와 똑같은 내용으로 만드는
+#     병합 커밋(부모: main, dev)을 쓴다. main에만 있던 변경은 사라지므로, 실행 기록에 그 파일 목록을 남긴다.
+#     dev와 main은 squash로만 맞춰 와 같은 뿌리가 2026-11월이라, 기록이 한 번 이어지기 전까지는 이 칸이 필요하다.
+#  3. 합친 뒤 dev도 새 main으로 앞당겨 두 브랜치를 맞춘다(다음 번 병합이 깨끗하게 되도록).
+#  4. 이 워크플로가 GITHUB_TOKEN으로 main에 올린 커밋은 push 이벤트를 일으키지 않으므로,
+#     main push로 돌던 인제스트 워커 배포와 README 자동 갱신을 직접 부른다.
+#  Vercel 운영 배포는 1시간 묶음 배포(vercel-hourly-deploy.yml)가 다음 정시 7분에 올린다.
+#  "지금 바로 운영 배포"를 켜면 그 배포를 바로 부른다.
+on:
+  workflow_dispatch:
+    inputs:
+      dev_wins:
+        description: "충돌하면 main을 dev 내용으로 맞추기 (main에만 있는 변경은 사라짐)"
+        type: boolean
+        default: false
+      deploy_now:
+        description: "지금 바로 운영 배포 (끄면 다음 정시 7분에 배포)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: promote-dev-to-main
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 저장소 체크아웃(전체 기록)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: dev를 main에 합치기
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin +refs/heads/dev:refs/remotes/origin/dev +refs/heads/main:refs/remotes/origin/main
+          MAIN=$(git rev-parse origin/main)
+          DEV=$(git rev-parse origin/dev)
+          echo "main: $MAIN"
+          echo "dev:  $DEV"
+          if git merge-base --is-ancestor "$DEV" "$MAIN"; then
+            echo "::notice title=올릴 것 없음::dev의 변경은 이미 main에 다 들어 있습니다."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git merge-base --is-ancestor "$MAIN" "$DEV"; then
+            echo "main을 dev로 앞당깁니다(fast-forward)."
+            git merge --ff-only "$DEV"
+          else
+            echo "main에 dev에 없는 커밋이 있어 병합 커밋으로 합칩니다."
+            if ! git merge --no-ff --no-edit -m "dev를 main으로 올린다" "$DEV"; then
+              CONFLICTS=$(git diff --name-only --diff-filter=U | wc -l)
+              echo "충돌 난 파일(${CONFLICTS}개, 앞 30개):"
+              git diff --name-only --diff-filter=U | head -30 | sed 's/^/  - /'
+              git merge --abort
+              if [ "${{ inputs.dev_wins }}" != "true" ]; then
+                echo "::error title=dev와 main이 충돌(${CONFLICTS}개 파일)::main을 dev 내용으로 맞추려면 '충돌하면 main을 dev 내용으로 맞추기'를 켜고 다시 누르세요. 아무것도 바꾸지 않았습니다."
+                exit 1
+              fi
+              echo "main을 dev와 같은 내용으로 맞춥니다. 이 변경으로 main에서 dev 쪽 내용으로 바뀌는 파일:"
+              git diff --stat "$MAIN" "$DEV" | tail -40
+              NEW=$(git commit-tree "${DEV}^{tree}" -p "$MAIN" -p "$DEV" -m "dev를 main으로 올린다 (dev 내용 기준)")
+              git reset --hard "$NEW"
+            fi
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "new_main=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "올라가는 커밋:"
+          git log --oneline "$MAIN..HEAD" | head -30
+
+      - name: main에 올리기
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          if ! git push origin "HEAD:refs/heads/main"; then
+            echo "::error title=main에 못 올림::그 사이 main이 바뀌었거나 main 보호 규칙이 막았습니다. 잠시 뒤 다시 누르세요."
+            exit 1
+          fi
+
+      - name: dev를 새 main에 맞추기
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          # dev는 새 main의 조상이라 앞당기기만 한다. 그 사이 dev에 새 PR이 들어왔으면 거절되고, 그건 다음 번에 올라간다.
+          git push origin "HEAD:refs/heads/dev" || echo "::warning title=dev 맞추기 건너뜀::그 사이 dev에 새 커밋이 들어왔습니다. 다음 번 버튼에서 같이 올라갑니다."
+
+      - name: main push로 돌던 작업 부르기
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          gh workflow run deploy-ingest.yml --ref main || echo "::warning::인제스트 워커 배포를 부르지 못했습니다. Actions에서 Deploy ingest worker를 손으로 돌리세요."
+          gh workflow run readme-sync.yml --ref main || echo "::warning::README 자동 갱신을 부르지 못했습니다."
+
+      - name: 지금 바로 운영 배포
+        if: steps.merge.outputs.changed == 'true' && inputs.deploy_now
+        run: gh workflow run vercel-hourly-deploy.yml --ref main

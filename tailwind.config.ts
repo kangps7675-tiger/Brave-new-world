@@ -5,6 +5,12 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // 클래스 문자열을 상수로 들고 있는 곳. 빠지면 그 클래스가 CSS에 안 생겨 바탕이 통째로 빠진다
+    // (econInsightBriefs 패널 바탕, lampThumbnail 그라데이션, 2026-12-25).
+    "./src/lib/**/*.{ts,tsx}",
+    "./src/data/**/*.{ts,tsx}",
+    "./src/hooks/**/*.{ts,tsx}",
+    "./src/contexts/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {
@@ -25,6 +31,7 @@ const config: Config = {
           warn: "rgb(var(--cv-warn) / <alpha-value>)",
           danger: "rgb(var(--cv-danger) / <alpha-value>)",
           ok: "rgb(var(--cv-ok) / <alpha-value>)",
+          infra: "rgb(var(--cv-infra) / <alpha-value>)",
           neon: "rgb(var(--cv-neon) / <alpha-value>)",
           void: "rgb(var(--cv-void) / <alpha-value>)",
           hairline: "rgb(var(--cv-hairline) / <alpha-value>)",

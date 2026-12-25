@@ -5,6 +5,7 @@ import type { AisVessel } from "@/data/geoTypes";
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { MaritimeAlertOffer } from "@/components/MaritimeAlertOfferBanner";
 import {
+  buildLaunchHazardBriefingContent,
   buildNavareaBriefingContent,
   buildMilitaryZoneBriefingContent,
   isSecurityCriticalNavarea,
@@ -12,6 +13,7 @@ import {
   localizeNavareaDisplayText,
   type NavareaBriefingContent,
 } from "@/lib/navareaSecurity";
+import type { LaunchHazardZone } from "@/lib/launchHazardZones";
 import type { MilitaryWarningZone } from "@/lib/militaryZonePolygons";
 import {
   buildUkmtoBriefingContent,
@@ -33,6 +35,7 @@ import {
 } from "@/lib/tacticalIntake";
 import { playNewIntakeBeep } from "@/lib/tacticalSounds";
 import { isValidUkmtoAlertCoords, planUkmtoAlertOpen } from "@/lib/ukmtoAlertFocus";
+import { isUkmtoFresh } from "@/lib/liveDesk/ukmtoDesk";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 
 type FlyToFn = (
@@ -56,6 +59,8 @@ type UseMaritimeAlertBriefsOptions = {
   showNavareaWarnings: boolean;
   /** 군사훈련 통제구역 브리프도 같은 패널을 쓰므로 둘 중 하나가 켜져 있으면 남긴다 */
   showMilitaryWarningZones: boolean;
+  /** 미사일·발사체 낙하 위험구역 브리프 — 같은 양피지 패널을 쓴다 */
+  showLaunchHazards: boolean;
   showUkmtoIncidents: boolean;
   /** UKMTO 스냅샷을 한 번이라도 받았는가 — 로딩 전 빈 배열을 기준선으로 오인하지 않게 */
   ukmtoLoaded?: boolean;
@@ -100,6 +105,7 @@ export function useMaritimeAlertBriefs({
   labelLanguage,
   showNavareaWarnings,
   showMilitaryWarningZones,
+  showLaunchHazards,
   showUkmtoIncidents,
   ukmtoLoaded = false,
   navareaFeatures,
@@ -294,6 +300,38 @@ export function useMaritimeAlertBriefs({
     [flyThenOpen, flyTo, labelLanguage, skipNextGlobeClickRef],
   );
 
+  /** 미사일·발사체 낙하 위험구역 클릭 — 같은 양피지에 기관·경보·시각·도형·원문·면책을 담는다 */
+  const openLaunchHazardBrief = useCallback(
+    (zone: LaunchHazardZone) => {
+      const brief = buildLaunchHazardBriefingContent(zone, labelLanguage);
+      if (!brief) return;
+      skipNextGlobeClickRef.current = true;
+      if (navareaBriefTimerRef.current != null) {
+        clearTimeout(navareaBriefTimerRef.current);
+        navareaBriefTimerRef.current = null;
+      }
+      setNavareaBriefing(null);
+      setUkmtoBriefing(null);
+      setMaritimeOffer(null);
+      if (flyThenOpen) {
+        flyThenOpen({
+          coords: { lat: brief.lat, lng: brief.lng },
+          altitude: 0.55,
+          pitch: 48,
+          bearing: -10,
+          open: () => setNavareaBriefing(brief),
+        });
+        return;
+      }
+      flyTo(brief.lat, brief.lng, 0.55, 900, { pitch: 48, bearing: -10 });
+      navareaBriefTimerRef.current = setTimeout(() => {
+        navareaBriefTimerRef.current = null;
+        setNavareaBriefing(brief);
+      }, 780);
+    },
+    [flyThenOpen, flyTo, labelLanguage, skipNextGlobeClickRef],
+  );
+
   const dismissMaritimeOffer = useCallback(() => {
     maritimeOfferBusyRef.current = false;
     maritimeOfferPayloadRef.current = null;
@@ -341,13 +379,13 @@ export function useMaritimeAlertBriefs({
   }, [showUkmtoIncidents]);
 
   useEffect(() => {
-    if (showNavareaWarnings || showMilitaryWarningZones) return;
+    if (showNavareaWarnings || showMilitaryWarningZones || showLaunchHazards) return;
     setNavareaBriefing(null);
     if (navareaBriefTimerRef.current != null) {
       clearTimeout(navareaBriefTimerRef.current);
       navareaBriefTimerRef.current = null;
     }
-  }, [showNavareaWarnings, showMilitaryWarningZones]);
+  }, [showLaunchHazards, showNavareaWarnings, showMilitaryWarningZones]);
 
   /** 언마운트 시 타이머 정리 */
   useEffect(() => {
@@ -419,6 +457,8 @@ export function useMaritimeAlertBriefs({
     if (showUkmtoIncidents) {
       for (const inc of ukmtoIncidents) {
         if (!isUkmtoOfferWorthy(inc.incidentTypeName)) continue;
+        // 최신 사건만 Flash — 묵은 사건이 늦게 올라와도 울리지 않는다
+        if (!isUkmtoFresh(inc)) continue;
         if (!Number.isFinite(inc.lat) || !Number.isFinite(inc.lng)) continue;
         candidates.push({
           key: `ukmto:${inc.id}`,
@@ -483,6 +523,7 @@ export function useMaritimeAlertBriefs({
     openUkmtoAlertA4,
     openNavareaBrief,
     openMilitaryZoneBrief,
+    openLaunchHazardBrief,
     acceptMaritimeOffer,
     dismissMaritimeOffer,
     closeUkmtoBriefing,

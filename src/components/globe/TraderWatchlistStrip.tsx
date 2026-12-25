@@ -102,7 +102,7 @@ export function TraderWatchlistStripView({
       {pins.length === 0 ? (
         <p
           data-trader-watchlist-empty
-          className="inline-flex max-w-full items-center gap-1 rounded-[2px] border border-cv-termLine/70 bg-cv-termPanel/90 px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termMuted"
+          className="inline-flex max-w-full items-center gap-1 rounded-[2px] border border-cv-termLine/70 bg-cv-termPanel px-1.5 py-0.5 font-mono text-micro leading-none text-cv-termMuted"
         >
           <span aria-hidden>☆</span>
           <span className="truncate">{en ? TRADER_WATCH_HINT.en : TRADER_WATCH_HINT.ko}</span>
@@ -130,7 +130,7 @@ export function TraderWatchlistStripView({
                 className={`${CHIP_BASE} ${
                   active
                     ? "border-cv-amber/70 bg-cv-amber/10"
-                    : "border-cv-termLine/70 bg-cv-termPanel/90 hover:border-cv-amber/50"
+                    : "border-cv-termLine/70 bg-cv-termPanel hover:border-cv-amber/50"
                 }`}
               >
                 <span className="max-w-[8.5rem] truncate text-cv-termMuted" data-watch-chip-label>
@@ -314,7 +314,7 @@ function TraderWatchDrilldownCard({
                 <li
                   key={sym.symbol}
                   data-watch-dd-symbol={sym.symbol}
-                  className="inline-flex items-baseline gap-1 rounded-[2px] border border-cv-termLine/70 bg-cv-termPanel/80 px-1.5 py-0.5 font-mono text-micro leading-none"
+                  className="inline-flex items-baseline gap-1 rounded-[2px] border border-cv-termLine/70 bg-cv-termPanel px-1.5 py-0.5 font-mono text-micro leading-none"
                 >
                   <span className="text-cv-termText">{sym.name}</span>
                   <span className="text-cv-termMuted">{sym.symbol}</span>

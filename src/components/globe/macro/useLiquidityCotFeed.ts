@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CftcCotPayload } from "@/lib/cftcCot";
 import type { DollarLiquidityPayload } from "@/lib/dollarLiquidity";
 import type { TreasuryAuctionsPayload } from "@/lib/treasuryAuctions";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 달러 유동성·COT·미 국채 입찰 세 응답을 화면에서 한 번만 받는다.
@@ -25,15 +26,9 @@ let cache: { at: number; state: FeedState } | null = null;
 let inflight: Promise<FeedState> | null = null;
 
 async function fetchJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
-    const json = (await res.json()) as T;
-    if (!json || typeof json !== "object") return null;
-    return json;
-  } catch {
-    return null;
-  }
+  const json = await fetchClientJson<T>(url, { ttlMs: TTL_MS });
+  if (!json || typeof json !== "object") return null;
+  return json;
 }
 
 function fetchAll(): Promise<FeedState> {

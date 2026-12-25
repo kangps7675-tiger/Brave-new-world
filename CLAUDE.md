@@ -55,6 +55,7 @@ CrossCheckGlobe는 군사·지정학 사건에 근거 등급(확인·유력·자
 - **coreyhaines31/marketingskills** (15개, `.agents/skills/<이름>/`): `ab-testing`, `ai-seo`, `analytics`, `copy-editing`, `copywriting`, `cro`, `emails`, `launch`, `onboarding`, `paywalls`, `pricing`, `schema`, `seo-audit`, `signup`, `social`
 - **trailofbits/skills** (플러그인 6개, 스킬 7개, `.agents/skills/trailofbits/<플러그인>/skills/<스킬>/SKILL.md`): `audit-context-building`, `differential-review`, `insecure-defaults`(SKILL.md 없음, commands만), `sharp-edges`, `static-analysis`(`codeql`, `sarif-parsing`, `semgrep`), `supply-chain-risk-auditor`
 - **agamm/claude-code-owasp** (1개, `.agents/skills/owasp-security/`): `owasp-security` — OWASP Top 10:2025·ASVS 5.0·LLM 앱 Top 10·에이전트 앱 Top 10 기준 보안 리뷰. LLM 프롬프트·출력 처리·도구 권한을 고치거나 검토할 때 먼저 읽는다.
+- **tradermonty/claude-trading-skills** (7개, `.agents/skills/<이름>/`, 2026-12-25): `signal-postmortem`, `pre-trade-discipline-gate`, `market-breadth-analyzer`, `economic-calendar-fetcher`, `technical-analyst`, `backtest-expert`, `exposure-coach`. 트레이더 쪽 참고용이다. 앞의 둘은 사건 배지 적중률 기록(`src/lib/verdictAccuracy.ts`)의 채점 방식을 견줄 때 읽고, `signal-postmortem`·`backtest-expert`의 기준 일부는 2026-12-25에 적중률 집계에 반영했다. 스킬이 있다고 사건과 이어지지 않는 시세판을 새로 만들지는 않는다(「제품 컨셉」). 스크립트는 돌려 보지 않았고 FMP 키는 없다.
 - **저장소 자체** (3개): `verification-before-completion` — 완료·사실 보고 전에 실제 도구 출력·테스트 결과·파일 원문으로 주장을 확인하는 절차. `extreme-fact-insight` — 관측·주장·추론·미확인 분리, 경쟁가설분석(ACH), 극단적 팩트주의 문체 스킬(`.agents/skills/extreme-fact-insight/SKILL.md`). `premium-terminal-landing` — 랜딩 히어로·스크롤 스토리용 프리미엄 터미널 디자인 스킬(`.agents/skills/premium-terminal-landing/SKILL.md`).
 
 trailofbits는 플러그인 폴더 구조를 그대로 둔다. 스킬이 플러그인 루트의 `scripts/`, `workflows/`, `agents/`, `references/`를 상대 경로로 읽기 때문이다. 원본 레포에 LICENSE가 없는 vercel-labs 팩을 빼면 스킬마다 라이선스 파일이 들어 있다.
@@ -85,6 +86,22 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **보존**: `useLandingVideoAutoplay`·`영상 소리` 토글·`holdLandingSound()`·BETA 칩·SEC 01~04 문구·768px 미만 컴팩트 게이트·`?enter=1` 스킵·e2e 선택자(`/한국어로 들어가기|^한국어$/`).
 - **코드**: `src/components/LanguageGateOverlay.tsx`, `src/components/VerdictGlobeEmblem.tsx`(정적 PNG 엠블럼: `VerdictGlobeEmblemSymbol` compact=`/brand/emblem-mark.png`·detail=`/brand/emblem-full.png`, `VerdictGlobeEmblem`은 전체 크레스트), `src/app/globals.css`의 `.landing-terminal-*`, 테스트 `src/components/LanguageGateOverlay.test.ts`·`src/components/VerdictGlobeEmblem.test.ts`.
 
+## 옛 랜딩은 내렸다 (2026-12-26, 필성 지시)
+
+첫 화면 소개는 `/`의 `LanguageGateOverlay` 하나다. `/landing`은 `next.config.mjs`의 redirects가 `/`로 보내고(임시 307), 모바일은 `?landing=1`이어도 옛 소개 막(`LandingCurtain`)을 띄우지 않는다. 「나가기」는 `/`를 문서째 새로 연다(`ExitLinks`가 이 링크만 `<a>`로 그린다).
+- `src/components/landing/`의 `LandingContent`·`LandingCurtain`과 `src/app/landing/page.tsx`는 지우지 않았고 화면에는 나오지 않는다. 아래의 증거 카드·랜딩 이메일 칸 설명은 이 화면 이야기라 지금은 보이지 않는다.
+- 새 첫 화면에는 이메일 신청 칸이 없다. 신청은 지구본 안의 창에서 받는다.
+
+## 전역 저줌은 빛 점만 남기고 글자·큰 아이콘을 접는다 (2026-12-26, 필성 지시)
+
+야경 도시 불빛은 아름다운데 그 위에 오버레이 네 겹이 겹쳐 지구를 덮었다(필성: 「야경 너무 복잡하고 더러워졌어 아름다움이 사라졌는데」). 전역(지구 전체) 저줌에서만 시각 밀도를 낮추고, 확대·호버·클릭·펼침에서 그대로 되살린다. 경계는 `src/lib/globeOverviewDensity.ts`의 `OVERVIEW_DENSITY_MAX_ZOOM`(=`GLOBAL_CHROME_MAX_ZOOM`=3.4)이다. MapGlobeView가 지도 컨테이너에 `data-globe-overview="1"`을 달고(줌 3.4 미만), `globals.css`가 그 값을 보고 접는다.
+- **군사훈련·에너지 이상 콜아웃**: 저줌에서는 발광 점(핀)만 남기고 글자 칩은 숨긴다. 핀에 호버하거나 포커스가 들어가면 칩이 열린다. 핀은 천천히 숨 쉰다(모션 줄이기에서는 멈춤). 호버로 칩이 열릴 때 오른쪽·위가 좁으면 왼쪽·아래로 뒤집는다(`src/lib/mapCalloutPlacement.ts`).
+- **전략 핵시설 별 마커(89곳)**: 저줌에서는 6px 은회색 점만 보인다. 호버하면 20px 별 배지와 툴팁이 돌아온다. 클릭과 레이어 토글(`showStrategicNuclearSites`)은 그대로다. (동맹·CRINK 거점 별과 개관 콜아웃은 기존대로 `GLOBAL_CHROME_MAX_ZOOM` 아래에서 꺼진다.)
+- **겹친 채움 링**: `map-rings`의 `circle-opacity`를 줌 식(`RING_FILL_OPACITY_BY_ZOOM`)으로 바꿔 저줌에서 0.06~0.1로 낮추고 1px 테두리(`RING_STROKE_OPACITY_BY_ZOOM`) 위주로 둔다. 해역 경보 링(`SEA_ALERT_RING_OPACITY_BY_ZOOM`)도 저줌 채움을 0.16~0.2로 낮췄다.
+- **바탕지도 지명 라벨**: OpenFreeMap Dark·Liberty의 두 언어 `text-field`(`name:latin\nname:nonlatin`)를 UI 언어 하나로 바꾼다(`src/lib/basemapPlaceLabels.ts`, 한국어는 `name:ko`→`name:en`→`name:latin`→`name`). 야경(인텔) 바탕에서는 불투명도 0.58·헤일로 0.7·글자를 한 단계 작게, 바다 이름(`water_name`)은 저줌에서 더 옅게(줌 1.5 0.2, 3.4 0.3) 둔다. style.load·컨텍스트 복구·베이스맵 전환·언어 변경 때마다 다시 칠한다.
+- **하단 기둥**: `DashboardOverlayHost`가 기둥에 `data-bottom-slim="open|closed"`를 단다. 기본은 `closed`다. 실시간 수신 띠와 1차 출처 상태줄(테두리만 걷어 한 줄), 「레이어 · 상태」 단추(`data-bottom-slim-toggle`), 면책 한 줄만 남고, 레이어 칩과 시간 막대는 단추를 눌러야 나온다(`#bottom-slim-full`). 첫 방문 투어 중에는 투어가 `#external-layer-chips`를 찾으므로 자동으로 펴 둔다. e2e 스모크는 `ensureBottomDockExpanded`로 펴고 나서 칩을 누른다.
+- **한계**: 이 환경에 WebGL이 없어 지구본 위 모습을 직접 찍어 보지 못했다. 단위 테스트와 정적 검사로만 확인했다. 라벨 불투명도·글자 크기·링 불투명도 값은 시작값이다.
+
 ## 랜딩 히어로 영상은 데스크톱에서 1080p가 바닥이다 (2026-12-24, 필성 지시)
 
 `src/lib/landingVideoQuality.ts`의 화질 선택에서 저사양(코어 4 미만·RAM 4GB 미만)·Ultra-Lite·FHD 미만 화면의 데스크톱은 이제 720p가 아니라 1080p를 받는다. 모바일·데이터 절약·느린 회선(3g 이하)은 데이터 때문에 계속 720p다. 1440p·2160p 조건은 그대로다. 파일 크기는 720p 2.5MB, 1080p 9.3MB다. 재생 오류가 나면 한 단계씩 내려가는 폴백과 SSR·감지 전 720p 시작도 그대로라, 데스크톱도 감지 뒤에 1080p로 바뀐다.
@@ -97,6 +114,27 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **브랜드 자산(2026-12-24)**: 마스터는 `public/brand/emblem-full.png`(1024, 원형 알파 크롭)와 가운데 표식만 잘라낸 `public/brand/emblem-mark.png`(512)다. `scripts/generate-brand-assets.py`(`npm run brand:assets` / `npm run icons:native`, Pillow)가 웹 아이콘(`icon-512.png`·`apple-icon-180.png`·`src/app/icon.png`·`apple-icon.png`, 한 변의 78%)과 `src/app/favicon.ico`(16·32·48 — 글자가 뭉개지지 않게 중앙 지구본·십자 크로스헤어만 남긴 굵은 표식), Android 런처(78%)·둥근(70%)·적응형 전경(62%)·배경·테마 아이콘(단색 — 표식 밝은 선만 흰색)·알림 아이콘(24dp 고리+점)·스플래시(짧은 변 30%), iOS AppIcon(1024)과 2732 스플래시 3장을 만든다. `--master <1024px 원본.png>`를 주면 마스터부터 다시 굽는다. 이미 설치된 앱과 스토어에는 다음 빌드·제출 때부터 반영된다.
 - **OG 카드(2026-12-24)**: `scripts/generate-og-card.mjs`(`npm run og:card`, Playwright)가 `scripts/brand/og-card.html` + 배경 `scripts/brand/og-bg.png` + 저장소 글꼴(Inter·Noto Sans KR·JetBrains Mono)로 `public/brand/og-1200x630.png`(1200×630)를 캡처한다. 좌상단에 원형 엠블럼, 왼쪽에 `CrossCheckGlobe` 타이틀·부제·확인/유력/단독 보도/자료 없음 칩·태그라인, 오른쪽에 지구본. 캐시를 깨려고 `layout.tsx`의 OG/Twitter 이미지·아이콘과 `manifest.ts` 아이콘, `/api/og/*` 폴백 리다이렉트에 `?v=2`를 붙인다 — 브랜드 자산을 다시 구우면 이 버전을 올린다.
 - **한계**: 로딩 화면은 실제 앱이 아니라 같은 마크업을 따로 그려 크롬 헤드리스로 한 장 찍어 봤다(1280×720, 한글 글꼴은 달랐다). 숫자(엠블럼 크기 15rem 상한, 퍼센트 6rem, 번짐 7%)는 시작값이고 폰 화면은 못 봤다.
+
+## 하단부는 한 톤이고, 거기서 연 창은 목록으로 돌아간다 (2026-12-25, 필성 지시)
+
+하단 뉴스창(`IntelNewsSheet`, `#intel-news-sheet`)과 접힌 하단 독(`#bottom-intel-compact`), 하단 뉴스창에서 여는 뉴스 인사이트 창을 한 톤으로 맞췄다. 바탕은 먹색 `#03070f` 한 장, 글자는 흰색 100/80/55/40, 강조는 앰버 한 점(고른 탭 밑줄·인사이트 단추·포커스)이다. 확인(에메랄드)·속보(로즈)처럼 뜻이 있는 색은 바탕 없이 글자와 얇은 테두리로만 남긴다.
+- **새 코드**: `src/components/bottomNewsSheetUi.ts`의 `sheetTabClass`·`sheetChipClass`·`SHEET_ACTION`·`SHEET_ACTION_PRIMARY`·`SHEET_BACK`·`sheetTagClass`를 쓴다. 탭마다 색을 따로 주지 않는다.
+- **하위 칸 스킨**: 텔레그램·GDELT·기업·영상·인물 칸은 파일마다 하늘·보라·남색을 써 왔다. `src/styles/bottomNewsSurface.css`가 두 영역 안에서만 그 토큰을 한 톤으로 다시 읽는다(`#id [class~="…"]` + `!important`). 지형(밝은) 지도에서 globals.css가 `bg-sky-950/40` 같은 유틸을 흰 판으로 바꾸던 것도 여기서 막는다. 하위 칸 파일을 고칠 때는 스킨에 기대지 말고 위 클래스로 옮긴다.
+- **인사이트 창**: `aside`에 `data-tone-lock="dark"`를 달아 지형 지도에서도 먹색이다. 근거 창(`FlashEvidence`)은 양피지 색을 직접 적은 컴포넌트라 `.news-evidence-dark` 안에서 어둡게 읽는다. 속보 데스크(양피지 위)에서는 그대로다.
+- **목록으로 돌아가기**: 하단 뉴스창에서 연 인사이트는 `fromBottomFeed`를 들고 연다. 목록 시트는 접지 않고 인사이트 창이 그 위(z 700)에 겹쳐 뜬다. 창에는 「← 목록」이 붙고, 닫기·바깥 누르기도 목록을 다시 편다. 사건 파일은 원래 `bottomFeedDossierOriginRef`로 돌아가고, 넓은 화면의 「지도에서 보기」 뒤에도 그 출처를 지우지 않는다.
+- **뺀 것**: 기사 줄의 반응 단추(놀랐어요·흥미로워요·더 보고 싶어요, `ArticleReactions`)와 텔레그램 영상 탭, 동영상 탭 안의 텔레그램 영상 미리보기(`TelegramVideoPreviews`). 반응 API(`/api/news-reactions`)·텔레그램 영상 API(`/api/telegram-videos`)와 DB 표는 그대로 두었다.
+- 한계: 이 환경에 브라우저가 없어 화면을 직접 찍어 보지 못했다. 테스트는 `src/components/bottomNewsSheetUnify.test.ts`다.
+
+## 떠 있는 창은 비치지 않는다 (2026-12-25, 필성 지시)
+
+「호버링해서 설명하는 창들이나 반투명해서 아무것도 안 보이는 요소들 전부 싹 수정」. 원인 대부분은 디자인이 아니라 Tailwind였다. Tailwind 3.4는 색 투명도 꼬리를 눈금(0~100, 5 단위) 안에서만 만든다. `bg-[#0a1830]/96`, `bg-black/92`, `bg-cv-layer/97`처럼 눈금 밖 값을 쓰면 CSS가 아예 생기지 않아 바탕이 통째로 빠진다. 공용 설명 창(`HoverHint`)과 레이어 설명 카드, 레이어 칸 경고 툴팁, 토스트·드롭다운·지도 칩 등 약 120곳이 이렇게 투명했다.
+- **눈금 밖 투명도 금지**: `/88`·`/92`·`/96` 같은 값을 쓰지 않는다. 어두운 바탕에서 72 이상이던 값은 불투명으로, 옅은 색조(`/12`·`/14`)는 가까운 눈금으로 고쳤다. 글자·테두리의 `/7`·`/4`는 `/70`·`/40`을 잘못 친 것으로 보고 열 배로 고쳤다. 눈금 밖 값이 꼭 필요하면 `bg-black/[0.97]`처럼 대괄호로 쓴다.
+- **어두운 바탕 80 이상은 불투명**: 떠 있는 면의 어두운 바탕 `/80`~`/95`(검정·slate-9xx·*-950·cv 바탕·어두운 hex)는 투명도를 뺐다. `inset-0` 막(모달 뒤 어둡게 하는 막)과 장식용 `blur-` 원, 랜딩(`LanguageGateOverlay`, `landing/`)은 손대지 않았다. 지도 위 칩 중 55%였던 `WorldTensionChip`·`SanctionsEvasionChip`과 범례 다시 열기 단추도 불투명으로 바꿨다. 불투명해진 면의 `backdrop-blur`는 뺐다.
+- **설명 창은 먹색 한 장**: `src/components/tooltipSurface.ts`의 `TIP_SURFACE`(바탕 `#03070f`, 테두리 흰색 15%), 글자 `TIP_TITLE`·`TIP_BODY`·`TIP_META`(흰색 100/80/55)를 `HoverHint`·`CursorHoverCard`·`LayerInfoHoverPanel`·`LayerCategoryPanel` 경고 툴팁이 쓴다. 하단 뉴스창의 40 단계는 먹색 위 대비가 3.7:1이라 설명 창 글자에는 쓰지 않는다. 지도 HTML 이름표(선박 이동·해군·지상 활동·사상자 메모·방사선 칩·전략 편성 이름)의 `rgba(…,0.82~0.88)` 바탕도 `#03070f`로 바꿨다. 아이콘 바탕은 그대로다.
+- **Tailwind가 읽는 폴더**: `tailwind.config.ts`의 `content`에 `src/lib`·`src/data`·`src/hooks`·`src/contexts`를 더했다. 클래스 문자열을 상수로 든 `econInsightBriefs` 패널 바탕과 `lampThumbnail` 그라데이션이 CSS에 안 생기고 있었다.
+- **지형(밝은) 지도**: `globals.css`가 흰 판으로 바꾸던 `.bg-[#071018]/92`·`/94`·`.bg-[#0f1d35]/88` 선택자는 클래스가 사라져 지웠다. 그 면들은 이제 지형 지도에서도 어두운 불투명이다(흰 판 위에 밝은 글자가 묻히던 문제도 같이 없어진다).
+- `src/components/opaqueSurfaces.test.ts`가 src 전체의 눈금 밖 투명도, 설명 창 공용 바탕, 지도 이름표 rgba, 지도 칩의 어두운 바탕 투명도가 돌아오는 것을 잡는다.
+- 한계: 이 환경에는 WebGL이 없어 지구본 위 실제 화면을 찍어 보지 못했다. 컴파일한 CSS에 바뀐 클래스가 다 생기는지만 확인했다. 모바일도 클래스 단위로만 같이 고쳤고 화면은 못 봤다.
 
 ## AI 출력 무근거 차단 가드 (2026-12-19)
 
@@ -185,7 +223,7 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **판정 매체**: `isVettedOutlet`(`mediaTiers.ts`)을 통과한 곳만 독립 매체로 센다. 정부·군·기구 도메인, 등록 매체 도메인, 이름 목록에 있는 곳, 정해 둔 피드가 자기 도메인에서 낸 글(`feedItemOutletVetted`, `NewsStreamItem.outletVetted`)이 통과하고, 소셜·블로그 주소와 뉴스 모음 서비스 이름은 이름이 무엇이든 떨어진다. 떨어진 곳만 보도했으면 단독 보도까지이고 독립 매체 수는 0이다(`unvettedCount`). 데스크가 없는 곳의 「(Reuters)」 표기로 통신사 등급을 얻지 못한다. Ukrinform은 2등급으로 내렸다.
 - **구글 뉴스 경유 글의 매체**: 구글 뉴스 글은 주소가 news.google.com 이라 주소로 매체를 못 가린다. `parseRssXml`이 `<source url>`을 `publisherUrl`로 읽고, `outletLinkFor`가 구글 뉴스 글이면 그 주소로 등급(`classifyMediaTier`)과 데스크 여부(`feedItemOutletVetted`)를 본다. 주소가 없으면 이름(`mediaByName` 별칭)으로 본다. 일본 일간지(닛케이·아사히·요미우리·마이니치·재팬타임스)와 i24NEWS·Fortune·The Defense Post·The Tribune을 레지스트리에 넣었다(필성 검수 대상). 이어서 Gulf News·Washington Times·India Today·Il Sole 24 Ore·Firstpost·서울경제·The Media Line을 2등급으로 넣었다(필성 승인).
 - **확인·유력 동시 표시**: 속보 hero의 `heroStatus`가 판정과 따로 놀아 1등급 한 곳이면 hero는 확인, 판정은 유력이었다. 이제 `resolveHeroStatus`가 판정을 받아 확인일 때만 confirmed를 붙인다.
-- **한계**: 핵심 해역에 실제로 배가 찍히는지는 Open Waters 수신소가 그 바다를 덮는지에 달렸다. 홍해·호르무즈는 지상 수신이 얇아 예전에는 Datalastic(위성 AIS, 유료)으로 메웠는데 구독을 끊었다. 상자를 매번 불러도 0척이면 상태 점검이 그대로 「비었거나 묵음」을 보여 준다. 목록 밖이지만 멀쩡한 지역 매체도 이제 독립 매체로 세지 않으니, 자주 보이는 매체는 `mediaRegistry.ts`에 근거와 함께 넣는다. D1 뉴스 아이템 표(`news_stream_items`)에는 `outletVetted` 칸이 없어 그 표에서 다시 읽은 글은 이름·주소로 다시 가린다.
+- **한계**: 핵심 해역에 실제로 배가 찍히는지는 Open Waters 수신소가 그 바다를 덮는지에 달렸다. 홍해·호르무즈는 지상 수신이 얇아 예전에는 Datalastic(위성 AIS, 유료)으로 메웠는데 구독을 끊었다. 상자를 매번 불러도 0척이면 상태 점검이 그대로 「비었거나 묵음」을 보여 준다. 2026-12-25부터 0척 줄에는 이유를 같이 적는다(지상 수신국이 적고 재배포 금지인 AISHub 출처는 기본으로 뺀다, 배가 없다는 뜻 아님). 해역별로 어느 출처가 몇 척인지는 D1에 출처 칸이 없어 점검이 구분하지 못한다. 목록 밖이지만 멀쩡한 지역 매체도 이제 독립 매체로 세지 않으니, 자주 보이는 매체는 `mediaRegistry.ts`에 근거와 함께 넣는다. D1 뉴스 아이템 표(`news_stream_items`)에는 `outletVetted` 칸이 없어 그 표에서 다시 읽은 글은 이름·주소로 다시 가린다.
 
 ## 2차 점검에서 나온 무료 정보 오류 (2026-12-21)
 
@@ -259,9 +297,27 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - 요금은 Google 콘솔의 일일 쿼터로도 막는다. 코드의 상한과 별개로 두 겹이다.
 - 한계: 화면 상한은 글자 수일 뿐이라 한 번 번역된 글을 다른 언어로 다시 번역하면 그 값은 따로 센다. 실제 배포에서 D1 캐시가 적중하는 비율은 아직 재지 못했다.
 
+## 외부 API 비용은 네 겹으로 막는다 (2026-12-24, 필성 지시)
+
+방문자가 늘어도 유료 호출이 같이 늘지 않게 하는 선이다. 코드를 대조해 보니 셋은 이미 있었고 둘이 비어 있어 메웠다.
+- **서버가 한 번 모아 캐시에 둔다**: 크론 워커가 주기대로 받아 D1·메모리에 두고 화면은 그 사본만 읽는다(뉴스·AIS·FIRMS·UKMTO). 번역은 D1 캐시와 하루 글자 상한(위 「번역은 한 번만」). 새 읽기 경로를 만들면 엣지 캐시를 같이 건다(위 「누구에게나 같은 읽기는 엣지에 둔다」).
+- **수집 주기는 원천마다 다르다**: 핵심 해역·Datalastic 코어 구역은 `DATALASTIC_CORE_POLL_HOURS`, 나머지는 월 크레딧에서 하루 몫(`paceAllowance`)만 쓴다. 사건이 걸렸을 때만 간격을 좁히는 장치는 아직 없다.
+- **재시도는 상한이 있다**: Claude SDK는 `maxRetries: 1`, 보고서 재작성은 2회, GDELT 4회, adsb.lol 2회. 실패하면 마지막 사본이나 규칙 폴백을 보인다.
+- **하루 상한(서킷 브레이커)**: 유료 원천(ADS-B·MarineTraffic·Datalastic·OpenSky)은 `reservePaidApiCall`(`paidApiGuard.ts`), 서버 키 Claude는 `reserveLlmDailyCall`(`llmCallGuard.ts`, 기본 `LLM_DAILY_CAP` 100회)이다.
+- **2026-12-24에 메운 곳 둘**: (1) 하루 상한이 보고서 세 경로에만 걸려 있어 등불 원고·공습경보 브리핑·질문창 같은 다른 서버 키 경로는 상한 밖이었다. 이제 `callClaudeMessages`가 서버 키일 때 직접 센다. 유저 BYOK는 세지 않고, 이미 잡고 부르는 쪽은 `capReserved: true`로 두 번 세지 않는다. 상한에 걸리면 `{ ok: false, status: 429, dailyCap: true }`를 돌려줘 호출부가 규칙 폴백으로 간다. (2) 유료 원천 가드는 D1이 죽으면 상한 없이 열렸다. 이제 이 인스턴스 메모리로 세고 상한을 넘기면 막는다. 가드를 일부러 끈 로컬·테스트는 그대로 통과한다.
+- 한계: 메모리 카운터는 인스턴스마다 따로라 D1이 죽은 동안 합계는 인스턴스 수 × 상한까지 갈 수 있다. 크론 워커의 고정 호출(Datalastic 월 크레딧, ADS-B 월 6,500회)은 이 가드 밖에서 자기 예산 장치를 쓴다. 상한 숫자(Claude 100회, ADS-B 25회 등)는 실측이 아니라 시작값이다. 실제 D1 장애 상황은 재현하지 못했고 단위 테스트로만 확인했다.
+
 ## PR 브랜치에는 Vercel 미리보기가 없다 (2026-12-19)
 
-빌드 비용을 줄이려고 `vercel.json`의 `git.deploymentEnabled`로 `main`·`dev` 말고는 Vercel 배포를 껐다(필성 결정). PR에는 미리보기 주소가 붙지 않으므로 «Vercel 프리뷰에서 확인한다»고 쓰지 않는다. 화면을 봐야 하면 브랜치를 `dev`에 올리거나 `vercel deploy`로 한 번 배포하자고 필성에게 묻는다. README 자동 갱신 커밋과 문서만 바뀐 `main` 배포도 빌드를 건너뛴다. 자세한 규칙은 `docs/vercel-build-cost.md`에 있다.
+빌드 비용을 줄이려고 `vercel.json`의 `git.deploymentEnabled`로 `main`·`dev` 말고는 Vercel 배포를 껐다(필성 결정). PR에는 미리보기 주소가 붙지 않으므로 «Vercel 프리뷰에서 확인한다»고 쓰지 않는다. 화면을 봐야 하면 브랜치를 `dev`에 올리거나 `vercel deploy`로 한 번 배포하자고 필성에게 묻는다. 문서만 바뀐 `main` 배포는 빌드를 건너뛴다. 자세한 규칙은 `docs/vercel-build-cost.md`에 있다.
+
+## Vercel 운영 배포는 머지 직후가 아니라 1시간 묶음이다 (2026-12-25)
+
+main 머지마다 돌던 운영 빌드를 1시간에 한 번으로 묶었다(필성 결정). `.github/workflows/vercel-hourly-deploy.yml`이 매시 7분에 앱 코드가 바뀌었을 때만 배포 훅을 부른다. 그래서 머지 직후 Vercel 운영 배포를 기다리며 «배포 성공»을 확인하지 않는다. 운영 반영은 다음 정각 7분 배포 뒤에 확인하고, 급하면 필성에게 Actions에서 이 워크플로를 손으로 돌리자고 묻는다. Cloudflare Workers Builds와 인제스트 워커 배포는 이 변경과 상관없다.
+
+## 새 PR은 dev로, main에는 버튼으로 올린다 (2026-12-25)
+
+`dev`는 개발자 확인용, `main`은 유저가 보는 화면이다(필성 결정). GitHub 기본 브랜치도 `dev`다. 새 PR의 기준 브랜치는 `dev`이고, 워크플로 파일을 바꾸는 PR도 `dev`로 올린다(손으로 누르는 버튼과 정시 워크플로는 기본 브랜치의 파일을 쓴다). `main`에는 필성이 Actions의 «dev를 main으로»(`.github/workflows/promote-dev-to-main.yml`)를 눌러 올린다. 이 버튼은 main이 dev의 조상이면 앞당기고, 아니면 병합 커밋으로 합치며, 충돌이면 멈춘다. 합친 뒤 dev를 새 main에 맞추고, GITHUB_TOKEN 푸시가 못 일으키는 인제스트 워커 배포·README 갱신을 직접 부른다. dev 화면은 합칠 때마다 빌드하지 않는다. 화면 확인이 필요하면 필성에게 Actions의 «dev 미리보기 만들기»(`.github/workflows/dev-preview.yml`)를 눌러 달라고 하고, `brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app`에서 본다.
 
 ## 누구에게나 같은 읽기는 엣지에 둔다 (2026-12-21)
 
@@ -275,6 +331,15 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - 사용자마다 다른 응답(`deviceId`를 받는 반응 수, 사건 파일, 편집자 경로)과 시각이 생명인 경보(공습 Tzeva Adom은 이미 8초)는 이 목록에 넣지 않는다.
 - `src/lib/edgeCacheSharedReads.test.ts`와 `src/app/api/lamp-news/route.test.ts`가 지킨다.
 - 한계: 실제 엣지 적중률과 함수 호출이 얼마나 줄었는지는 배포 뒤 Vercel 사용량에서 봐야 한다. 이 작업 환경에서는 재지 못했다.
+
+## 같은 읽기 주소는 브라우저에서도 한 번만 (2026-12-25)
+
+실서버 첫 화면 기록에서 `/api/navarea`·`/api/energy-anomalies`·`/api/bgp-routing`·`/api/treasury-auctions`·`/api/polymarket/book` 같은 주소가 한 시점에 두 번 이상 나갔다. 훅마다 자기 모듈 안에 `cachedJson`(키 이름이 서로 달라 다른 훅의 값을 못 봄)이나 맨 `fetch`를 따로 둔 탓이다.
+- 클라이언트 공용 JSON 읽기는 `src/lib/clientJsonCache.ts`의 `fetchClientJson(url, { ttlMs })`를 쓴다. 키는 주소 하나이고, 진행 중 요청 합치기와 TTL을 여기서 맡는다. TTL을 주지 않으면 진행 중 요청만 합치고, 실패와 `{ ok: false }`는 기억하지 않는다.
+- TTL은 그 데이터의 폴링 주기보다 짧게 준다. 예측시장 호가 5초, 목록 10초, 항행경보·군사훈련 15초, notam·전력·BGP·열점 60초, 공식 원문 15분, 포트워치 10분. 라우트가 `no-store`를 보내므로 브라우저 HTTP 캐시는 쓰이지 않는다.
+- 랜딩 막(`[data-landing-covered="true"]`) 아래에서는 지오피드·전선 통제면·NGA 항행경보 폴러를 쉬게 한다. `useLiveGeoFeedPolling`은 `paused` 상태가 첫 커밋 전에 false로 시작하던 틈을 막으려고 effect 안에서 `isLiveGeoFeedPollingPaused()`를 한 번 더 본다. GlobeDashboard의 전선 통제면 5지역과 NGA 항행경보 effect는 `landingCovered`를 의존성으로 둔다.
+- `clientJsonCache.test.ts`와 `useLocalizedTextMap.test.ts`(번역 묶음이 끝난 뒤 한 번만 `setMap`), `frontlineClientCache.test.ts`가 이 규칙을 지킨다.
+- 한계: 실제 배포 뒤 요청 수가 얼마나 줄었는지는 이 작업 환경에서 재지 못했다. 단위 테스트와 브라우저 기록 대조로만 확인했다.
 
 ## 마우스 위치는 대시보드 상태가 아니다 (2026-12-18)
 
@@ -349,6 +414,40 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - 아직 HTML `<Marker>`로 남은 것: 뉴스 네온(최대 72), 충돌 이벤트(최대 64), 정적 인프라(최대 72), 텔레그램 네온(36), 군사훈련·해상·육상 활동·함선 이동·리프워치·전략 자세 등 소규모 단위. 사상자 HTML 마커는 지금 빈 목록이다.
 - `gdeltPinSymbols.test.ts`가 모델·아이콘 등록·배선을 지킨다. 화면에서 아이콘 크기·호버를 직접 보지는 못했다.
 
+## 끝난 훈련은 지구본에서 자동으로 내린다 (2026-12-25, 필성 지시)
+
+군사 훈련(`showMilitaryExercises`)과 훈련 통제구역(`showMilitaryWarningZones`)은 끝나는 날이 지나면 지구본에서 빠진다. 새로 들어온 것, 직접 정리한 것(`exerciseBriefs.ts`), D1에 있던 것, 해협 신호의 것을 가리지 않는다.
+- **판별**: `src/lib/exerciseEnded.ts`. 날짜만 적힌 끝(`2026-12-24`)은 그 날 UTC 끝까지 진행 중이고, 시각이 적힌 끝은 그 시각이 지나면 끝이다. 통제구역은 취소 시각이 지났으면 끝이고, 종료 시각만 지난 경우는 날마다 반복하는 일정 표시가 없을 때만 끝으로 본다.
+- **끝나는 날을 모르면 내리지 않는다**: 일정이 안 적혔다는 것이 끝났다는 뜻은 아니다. 뉴스에서 뽑은 훈련은 끝나는 날이 비어 있어 이 규칙으로는 안 내려간다. 그쪽은 기사가 14일 창을 벗어나면 서버 목록에서 빠진다.
+- **어디서 거르나**: 서버 `GET /api/military-exercises`(기본)가 끝난 훈련을 빼고(`?all=1`은 지난 기록까지), 화면은 `useEpisodePostureOverlays`가 10분마다 기준 시각을 한 칸씩 넘겨 켜 둔 채로 끝난 훈련도 새로고침 없이 내린다. 일반 항행경보 쪽에서는 끝난 구역에 묶인 피처를 계속 가려, 훈련 구역이 일반 경보로 되살아나지 않는다.
+- **한계**: 반복 일정이 있는 통제구역은 종료 시각만으로 내리지 않는다. 훈련 구역이 사라지는 모습은 화면으로 못 봤고 단위 테스트로만 확인했다. 10분 간격은 시작값이다.
+
+## 새 훈련이 지구본에 뜨기까지의 지연 (2026-12-25, 필성 지시)
+
+`/api/military-exercises`는 새 훈련을 뉴스·공식 문서 피드에서 찾는다. 지연은 네 겹이 쌓여 최악 15분쯤이었다: 엣지 캐시 120초, 인스턴스 후보 캐시 10분, 피드 fetch의 Next 데이터 캐시 300초, 화면 폴링 3분. 이제 엣지 30초(유예 60초), 인스턴스 3분, 피드 fetch 60초, 화면 90초다. 최악은 6분쯤이다.
+- 비용: 피드는 구글 뉴스 RSS 11곳이라 호출 요금은 없지만, 인스턴스마다 3분에 한 번 11곳을 받는다. 화면 폴링은 엣지가 30초 응답을 쥐고 있어 사용자가 늘어도 함수는 30초에 한 번만 돈다.
+- 한계: 구글 뉴스 RSS가 기사를 올리는 시간은 우리가 줄일 수 없다. 숫자는 모두 시작값이고 운영에서 재 보지 못했다.
+
+## VIINA 최근 72시간 사건 점 (2026-12-25, 필성 지시)
+
+전선(`showUkraineControl`)을 켜면 VIINA가 보도한 공습·포격·드론·교전 같은 사건이 지구본에 점으로 찍힌다. 별도 레이어 스위치는 없고 전선 스위치를 따른다.
+- **기간과 색**: 자료가 닿은 마지막 날부터 3일이다. VIINA의 날짜는 보도일이라 시각은 모르고 하루 단위다. 그래서 「72시간」은 마지막 날을 포함한 3일이다. 마지막 날은 빨강(`#ff2a2a`), 하루 전은 주황, 이틀 전은 옅은 노랑이다. 색·크기·불투명도는 화면으로 못 본 시작값이다.
+- **자료**: `src/lib/ukraineEvents/recentDots.ts`가 월별 격자(R2 `viina/ukraine-events/grid/`, 하루 한 번 갱신)에서 뽑는다. 위치가 주·군 단위로 뭉개진 줄(`precise`가 아님)과 유형 표시가 없는 줄은 뺀다. 점 상한은 1,500개(시작값)이고 넘으면 새 날·기사 많은 순으로 남긴다.
+- **오늘 사건이 아닐 수 있다**: 마지막 날은 오늘이 아니라 자료가 닿은 날이다. VIINA가 며칠 늦으면 점도 그만큼 묵은 것이다. 화면에 자료 기준일을 적는 줄은 아직 없다.
+- **정책**: 사건 목록은 공개 API로 내지 않는다. 새 경로 `GET /api/render/ukraine-events`는 `ukraine-control`처럼 렌더 세션 쿠키와 same-origin 게이트(`assertViinaRenderAccess`)를 통과한 화면에만 답한다. 응답에는 좌표·날짜·유형·기사 수만 있고 기사 제목·주소·본문은 없다. 단, 「사건 목록 원본은 어디에도 싣지 않는다」던 사건 지도 PNG 방침보다 한 걸음 나간 것이다(`docs/copyright-checklist.md`는 이벤트 마커 표시를 허용한다). 유료화 전 법률 자문 때 이 경로를 같이 본다.
+- **코드**: `src/lib/viinaEventDots.ts`(색·GeoJSON), `src/lib/useViinaEventDots.ts`(30분마다 읽음), `MapGlobeView`의 circle 레이어 `viina-event-dots`. 테스트는 `recentDots.test.ts`·`viinaEventDots.test.ts`다.
+- **콜아웃**: 마지막 날(빨강) 점에만 「공습 · 기사 4건」 같은 글이 점 옆에 붙는다. 줌 6부터 뜨고 겹치면 기사 많은 쪽이 남는다(`viina-event-dots-callout`).
+- **재호출**: 화면은 앞 요청이 끝나기 전에는 다시 부르지 않고, 숨은 탭에서는 건너뛴다. 실패하면 2분부터 두 배씩 늘려(상한 30분) 다시 묻고, 못 받은 동안은 마지막 점을 그대로 둔다. 404(자료 없음)는 오류로 세지 않는다. 서버는 동시 요청을 R2 한 번 읽기로 합치고, 자료가 없을 때도 2분은 다시 읽지 않는다. 렌더 세션 발급이 한 번 실패해도 그 결과를 기억하지 않아 다음 시도에 다시 받는다(`viinaPrefetch.ts`). 숫자는 시작값이다.
+- **한계**: 클릭·호버는 없다. 범례도 아직 없다. 샌드박스에 WebGL이 없어 지구본 위 모습은 못 봤다. R2에 격자가 실제로 올라와 있고 Vercel에 R2 읽기 키가 있는지는 배포 뒤 이 경로가 404를 주는지로 확인해야 한다.
+
+## VIINA 72시간 재생 (2026-12-26, 필성 지시)
+
+전선(`showUkraineControl`)이 켜져 점이 있을 때, 지구본 아래 칩 줄의 「72시간 재생」 단추(`data-viina-replay-button`)를 누르면 사흘치 점이 오래된 날부터 하루씩 터진다. 날마다 2.6초이고 마지막 날 뒤에 0.7초 머문다(시작값). 끝나면 평소 페인트로 돌아간다. 중지 단추는 화면 위쪽 표시줄에 있다.
+- **방식**: 점 자료는 그대로 두고 점 레이어의 페인트 식에 지금 시각을 넣어 프레임마다 다시 칠한다(`ViinaReplayController`, 30ms 간격). 점마다 `rt`(재생 시작에서 터지기까지의 ms)와 `ring`(날마다 앞쪽 60개에 1)을 `buildViinaDotGeoJson`이 달아 둔다. 터지는 순간 흰색으로 4배쯤 커졌다가 0.5초에 가라앉고, ring이 1인 점 둘레로 링이 번진다. 계산은 `src/lib/viinaReplay.ts`, 상태는 `viinaReplayStore.ts`(프레임마다 대시보드가 다시 그려지지 않게 컴포넌트 밖), 표시줄은 `ViinaReplayHud.tsx`다.
+- **말하는 범위**: VIINA의 날짜는 보도일이라 하루 안의 순서를 모른다. 같은 날 점은 좌표로 정한 고정 난수 순서로 터진다. 이 순서는 사건의 선후가 아니고, 표시줄에도 「날짜 단위 자료라 하루 안의 순서는 알 수 없습니다」를 적는다. 재생이 보여 주는 것은 날짜 순서와 하루치 규모까지다.
+- **모션 줄이기**: 흰 번쩍임·커짐·링이 빠지고 점이 날짜별로 나타나기만 한다. 숨은 탭에서는 시계가 멈췄다가 돌아오면 이어 간다.
+- **한계**: 화면을 보지 못했다(샌드박스에 WebGL이 없고 PR 브랜치에는 미리보기가 없다). 길이·크기·링 반경·점 1,500개를 30ms마다 다시 칠하는 비용은 모두 시작값이고 재지 못했다. 약한 기기에서 끊기면 간격이나 `ring` 수부터 줄인다. 소리는 넣지 않았다.
+
 ## 사건 파일의 판정 이력 (2026-12-18)
 
 사건 파일 페이지(`/case/[id]`)에 「판정이 바뀐 기록」 구간을 달았다. 판정은 근거에서 나오고(`computeClaimVerdict`), 근거가 붙거나 빠질 때마다 `case_revisions`에 그때의 사건 파일 전체가 추가로 남는다. 이 구간은 그 스냅샷을 앞뒤로 비교해 전체 판정이 바뀐 자리만 보인다. 새로 저장하는 값은 없다.
@@ -387,6 +486,36 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - **이번에 하지 않은 것**: 열점·훈련 구역·구름·군 지휘부 같은 다른 층을 확대할 때만 나오게 하는 일은 하지 않았다. 열점(`showFirmsFires`)은 랜딩이 약속한 층이라 테스트가 켜져 있음을 지키고, 훈련 구역은 2026-12-19 결정으로 기본 표시다. 다른 층은 별도 결정 뒤에 한 층씩 옮긴다.
 - **재렌더 방지 (2026-12-26)**: `theatersForZoom`은 전장 전체 집합을 목록마다 한 번만 만들어 같은 참조로 돌려준다. 해제 계산은 `conflictEventMarkers` `useMemo` 안에서 한 번만 부르고, 그 `useMemo` 입력에는 `globeLod.tier`만 쓴다. `conflictTheaterZoom.test.ts`가 둘을 지킨다. 렌더 횟수를 프로파일러로 잰 것은 아니다.
 - 한계: 첫 화면에서 네 전장 밖 핀이 사라지는 모습과 확대 단계에서 다시 나오는 시점은 화면으로 보지 못했다. `regional` 단계 기준은 기존 줌 단계를 그대로 쓴 시작값이다. 판정이 낮은 속보 점도 확대하면 함께 나온다.
+
+## UKMTO는 최신 사건만 Flash, 시그널 탭은 최신 위주 (2026-12-25, 필성 지시)
+
+원천이 묵은 사건을 늦게 올리거나 번호를 고쳐 다시 올리면 「새 경보」로 읽혀 Flash가 울렸다.
+- **Flash**: 새 경보 동의 창(`useMaritimeAlertBriefs`)과 위쪽 속보 배너 후보(`GlobeDashboard`의 `bannerArrivals`)는 발생 시각이 12시간 안인 UKMTO 사건만 받는다(`UKMTO_FLASH_MAX_AGE_MS`, `isUkmtoFresh`). 발생 시각을 모르면 최신으로 보지 않는다. 지도 빗금과 시그널 목록에서는 지우지 않는다.
+- **시그널 UKMTO 탭**: 최신순에서 최근 14일 안 사건만 최대 30건 싣는다(`selectLatestUkmtoForDesk`). 14일 안 사건이 없으면 가장 최근 5건만 둔다. 날짜는 행에 그대로 나온다.
+- 숫자(12시간·14일·30건·5건)는 시작값이다. 테스트는 `src/lib/liveDesk/ukmtoLatest.test.ts`다.
+- 한계: 발생 시각이 날짜만 있는 사건은 UTC 자정으로 읽어 실제보다 늦은 시각으로 계산된다. 화면에서 Flash가 뜨는 모습은 보지 못했다.
+
+## 비군사 전략 인프라 라임 별 (2026-12-25, 필성 지시)
+
+군사시설 말고 해협과 항로에 닿은 에너지 터미널·항만도 사건 근거로 쓴다. 지도에는 라임색 별 13곳으로 찍는다. 호르무즈·홍해·흑해·발트해·동지중해의 터미널과 항만이고, 라스 타누라·라스 라판·하르그 섬·푸자이라·샤히드 라자이·얀부·에일라트·노보로시스크·CPC·프리모르스크·우스트루가·오데사·하이파다.
+- **범위**: 발전소·송전망·철도·케이블 경로 같은 지도 백과 층은 계속 막는다(「새 기능·레이어 추가 기준」). 이 목록은 사건이 터졌을 때 「그 자리에 이런 시설이 있다」를 보이고 원유·LNG·곡물 같은 자산과 잇는 짧은 표다. 시설을 늘릴 때는 해협·항로에 닿았는지부터 본다.
+- **자료**: `src/data/strategicInfraSites.ts`. 값마다 출처 URL(위키백과 문서)과 확인일(`2026-12-25`), 좌표 상태를 둔다. 문서에 좌표가 없는 라스 라판·샤히드 라자이·CPC는 기존 감시 목록(`energyFacilities.ts`)의 근사 좌표를 쓰고 `coordStatus: "unverified"`로 적는다. 화면 카드에도 「좌표: 미확인」이라고 나온다. 검사는 `strategicInfraSites.test.ts`가 군사 자료와 같은 `validateNavalEvidence`로 한다.
+- **색**: 라임 `--cv-infra`(`#a3e635`, tailwind `cv-infra`). 판정 민트(`cv-ok`)와 랜딩 형광(`cv-neon`)을 피했다. 지도는 어두운 바탕 하나라 색도 하나다. 코드에서 말하는 「라이트 모드」는 초경량(Ultra-Lite)이고, 초경량과 일반 모드가 같은 심볼 레이어를 쓴다. 지상 전략시설 3D 층의 군사 색(`#34d399`)과 같은 초록 계열이라 비슷해 보일 수 있다. 별 모양과 어두운 윤곽으로 구분하려고 했고, 화면으로는 확인하지 못했다.
+- **코드**: `src/components/globe/StrategicInfraLayer.tsx`(별 이미지를 캔버스로 구워 등록하고 스타일이 다시 읽힐 때 다시 등록, 누르면 이름·역할·출처·확인일·좌표 상태 카드), `src/lib/strategicInfraStar.ts`. 설정 키 `showStrategicInfra`(기본 켜짐, 지정학 화면에서만, 레이어 칸 수와 첫 화면 개수에 세지 않는다). 레이어 패널 「전략 인프라 (비군사)」.
+- **확대해야 보인다 (2026-12-26, 필성 지시)**: 초록별(이 레이어)과 검은별(전략 핵시설 마커)은 빨간별(전략태세)과 같은 경계(`GLOBAL_CHROME_MAX_ZOOM` 3.4, `src/lib/globeGlobalChrome.ts`)로 지구 전체 줌에서 숨는다. 초록별은 심볼 레이어 `minzoom`, 검은별은 줌 3.4 미만에서 마커를 만들지 않는 것으로 건다. 테스트(`starMarkersZoomGate.test.ts`)는 소스 문자열만 본다. 3.4는 빨간별에서 가져온 값이고 초록·검은별에 맞는지는 화면으로 못 봤다.
+- **한계**: 위키백과 문서를 읽은 보관본으로 확인했고 가동 상태는 그 뒤에 바뀌었을 수 있다(에일라트는 2025년 7월 가동 중단 보도가 문서에 있고 지금 상태는 확인하지 못했다). 별 크기·줌별 크기는 화면으로 못 본 시작값이다(샌드박스에 WebGL이 없다). 후데이다·아덴·초르노모르스크·투압세·타만은 문서를 확인하지 못해 뺐다. 첫 화면 개수 검사(`firstScreen.test.ts`)에서 이 키를 세지 않도록 예외에 넣었다.
+
+## 주요국 10개국 전군 편제 · 군사동향 카테고리 (2026-12-25, 필성 지시)
+
+핵심 10개국(미국·중국·러시아·한국·일본·북한·이란·영국·프랑스·인도)의 **공개 지휘부·전구·함대·서비스 본부**를 편제 트리(`parentId`)와 좌표로 올린다. 「지도에도 추가, 시그널엔 군사이동동향 위주, 화면 좌측에 군사동향 카테고리」 지시.
+- **자료**: `src/data/majorMilitaryOob.ts`(147개 지휘부 · 100개 본부 사이트). 값마다 출처 URL·확인일(`2026-12-25`)·`confidence`(official/public/estimate)·`coordPrecision`(base/city)을 둔다. 좌표는 Wikidata P625·기존 저장소 OSINT 좌표·공개 문서 좌표이고 `(0,0)`은 없다. 북한 10곳은 모두 `estimate`(「공개 추정 · 공식 미발표」)로 적는다. 같은 건물·기지에 모인 지휘부는 `siteId`를 공유해 지도 마커 한 점으로 묶는다.
+- **레이어 패널**: 새 top-level 카테고리 「군사동향」(`military-trend`)을 「군사 · 안보」 뒤에 더하고 그 안에 「주요국 전군 편제 (지휘·전구·함대)」(`major-military-oob` → `showMajorMilitaryOob`, 기본 OFF, 지정학 모드 전용) 하나를 둔다. 기존 「군사 · 안보」 카테고리와 항목은 그대로다.
+- **지도**: `src/components/globe/MajorOobLayer.tsx` + `src/lib/majorOobIcon.ts` — 군종별 다이아몬드 아이콘(합동 앰버·전략 적색·해군 파랑·공군 하늘·우주 보라·육군 초록), MapLibre 심볼 충돌 배치로 겹침을 솎아 낸다. 호버는 가벼운 미리보기 카드, **클릭**해야 드로어가 열리고 flyTo 한다.
+- **함대 ↔ 추적 함정**: `src/lib/majorOobFlagshipLinks.ts` — 저장소의 `usCarriers.ts`·`foreignCarriers.ts` 위치 문구(모항·배치)와 맞을 때만 잇는다(예: 7함대↔요코스카 USS George Washington, 북해함대↔칭다오 랴오닝, 자위함대↔이즈모·가가). 함대의 「실시간 위치」 점은 만들지 않고, 문구가 바뀌면 연결이 끊긴다. 규칙에 없는 지휘부·인도 항모(자료에 사령부 소속 없음)·`nuclearSubs.ts`(72시간 공개 확인 기록)는 잇지 않는다.
+- **드로어**: `src/components/globe/MajorOobDrawer.tsx` — 데스크톱 오른쪽 슬라이드, 모바일(<768px) 바텀 시트. 지휘 계층·하위/형제 지휘부·연결 함정(공개 위치·기준일)·이미 받아 둔 속보 중 이 지휘부에 걸리는 최근 동향(`majorOobActivity.ts`, 없으면 「최근 확인된 동향 없음」)·권역 수렴 관측·출처 링크. `prefers-reduced-motion`에서는 슬라이드 모션을 끈다.
+- **시그널 「군사동향」 탭**: `LiveFlashDesk` 카테고리 탭에 `mil`(「군사동향」/“Mil. Moves”)을 국방부 탭 뒤에 더한다. `src/lib/militaryMovementSignal.ts`가 군사 주체 + 움직임 낱말을 둘 다 가진 속보만 고른다(함정·훈련·미사일·전개·경계·지휘부). 국내 정치·시장·스포츠는 거른다.
+- **훈련 연장 · 다중 축 수렴 관측**: `src/lib/exerciseConvergenceWatch.ts` — 나라·분쟁을 하드코딩하지 않고 좌표 하버사인 반경(기본 600km)·롤링 72시간으로 신호를 클러스터로 묶는다. 종료 예정일이 지났는데 종료·철수 확인이 없는 훈련(`exerciseExtended`)이거나, 같은 클러스터에 3개 이상 독립 축(훈련 공지·항행경고·군용기/군함 밀집·공식 경고·발사/탄착 위험)이 모이면 「훈련 연장 · 다중 축 수렴 관측」 띠를 띄운다. 「침공 임박」 같은 예측 문구는 쓰지 않는다. 입력은 `useExerciseConvergenceObservations.ts`가 이미 받아 둔 상태 + `/api/military-exercises?all=1`(10분 TTL, 무료 라우트)만 쓴다.
+- **한계**: 지구본 화면에서 눌러 보지는 못했다(샌드박스에 WebGL 없음). `GlobeDashboard.tsx`는 파일이 커서 이 환경에서 scoped `tsc`가 메모리 초과로 돌지 않았다(다른 변경 파일은 전부 통과, lint·vitest로 확인). `showMajorMilitaryOob`는 기본 OFF다. 수렴 관측의 군용기·군함 밀집은 이미 받아 둔 목록이 있을 때만 보인다(항적 피드가 꺼져 있으면 그 축은 비어 있다).
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
@@ -493,7 +622,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 
 어두운 면의 색은 IBM Carbon g100 값을 따른다. `globals.css`의 `--cv-*`가 원본이고 tailwind에서는 `bg-cv-layer`, `border-cv-line/40`, `text-cv-text2`로 쓴다. 베이지 양피지는 사건 파일과 보고서에서만 `cv-paper`·`cv-ink` 계열로 쓰고, 어두운 면에 섞지 않는다.
 - 새 코드에서 hex나 `sky-200/15` 같은 임의 값으로 면 색을 정하지 않는다. 기존 화면은 한 면씩 PR 하나로 옮긴다.
-- 옮긴 면: 상단 띠(`HoverNav`), 왼쪽 도구줄, 레이어 칩, 수신 띠, 랜딩, `/corrections`, `/lead-record`. 나머지는 아직 옛 값이다. 랜딩은 형광 초록 `cv-neon`, 바탕 `cv-void`, 테두리 `cv-hairline`을 따로 쓴다. 앱 안의 판정 초록 `cv-ok`와 겹치지 않게 하려는 것이므로 `cv-neon`을 판정 표시에 쓰지 않는다.
+- 옮긴 면: 상단 띠(`HoverNav`), 왼쪽 도구줄, 레이어 칩, 수신 띠, 랜딩, `/corrections`, `/lead-record`, 위쪽 가운데 군사 훈련 경보(`ExerciseOfferBanner`, 2026-12-25. 지도가 비친다는 필성 지적으로 바탕을 불투명한 `bg-cv-layer`로 바꿨다. 경보 배너 바탕에 투명도를 붙이지 않는다). 나머지는 아직 옛 값이다. 랜딩은 형광 초록 `cv-neon`, 바탕 `cv-void`, 테두리 `cv-hairline`을 따로 쓴다. 앱 안의 판정 초록 `cv-ok`와 겹치지 않게 하려는 것이므로 `cv-neon`을 판정 표시에 쓰지 않는다.
 - 글꼴(IBM Plex)은 이 PR에 없다. 별도 PR로 정한다.
 - 랜딩의 글자색 투명도는 `text-cv-text/55` 아래로 내리지 않는다(2026-12-16). 바탕 `cv-void` 위에서 30%는 대비 2.4:1이라 읽히지 않고, 55%가 5.7:1이다. 아이콘·번호 같은 장식만 예외이며 `landingContrast.test.ts`가 지킨다.
 
@@ -610,6 +739,17 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - **군사 훈련 마커**(`military-exercise-html`) → `flyThenOpen`으로 훈련 브리프 양피지를 연다. 예전에는 창이 먼저 열리고 지도가 따라갔다.
 - 속보 수신함 「핵심 인물」 카드는 `onSelect`만 부른다. `onFlyToCoords`를 함께 부르면 비행이 두 번 걸려 착지 전에 창이 떴다.
 - 창이 열리는 카드는 `onOpen*` 핸들러가 없으면 예전처럼 `onGoToLocation`으로 이동만 한다(SSR 테스트 호환).
+
+## 하단 속보창의 사건 파일은 옆으로 열린다 (2026-12-25, 필성 지시)
+
+하단 속보창에서 좌표가 있는 기사를 누르면 착지를 기다리지 않는다. 왼쪽에서는 지도가 그 자리로 날아가고, 같은 순간 오른쪽에서 사건 파일 창이 밀려 들어온다. 위 「먼저 날아간 뒤 → 착지 펄스 → 창」 순서의 예외다.
+- 판단·창 너비·지도 여백·착지 신호는 `src/lib/dossierSideMotion.ts`에 있다. 화면 너비 1100px 이상인 데스크톱에서, 모션 줄이기가 꺼져 있고 좌표가 있을 때만 옆으로 연다. 좌표가 없으면 예전처럼 창만 열리고, 폰·좁은 창은 예전 길 그대로다.
+- 창은 화면 오른쪽 일부(화면 너비의 52%, 560~920px)만 덮는다. 지도 캔버스 크기는 바꾸지 않고 MapLibre `padding`으로 중심을 왼쪽으로 비켜 둔다. 그래서 지도를 다시 맞추는(resize) 일이 없다. 여백은 `flyTo`의 `camera.padding` → `pointOfView`의 `padding`으로 내려가고, 창이 사라지면 대시보드가 건 손(`setDossierSideReleaser`)이 0.42초 동안 거둔다.
+- 순서는 `flyThenOpenSequence`의 `openWithFlight`가 잡는다. 비행을 먼저 건 다음 창을 열고, 착지 펄스·록온 틱은 그대로 착지 때 난다. 이미 그 자리를 보고 있어도 여백을 걸려고 짧게 한 번 움직인다.
+- 렌더를 아끼는 방법: 창(`components/globe/DossierSideFrame.tsx`)은 `transform`만 움직이고 `contain`으로 창 안 레이아웃을 가둔다. 처음에는 제목·출처만 있는 껍데기를 그리고, 창이 다 들어오고 지도가 착지한 뒤 다음 빈틈에 사건 파일 본문을 한 번 그린다. 착지 신호는 컴포넌트 밖 저장소에 두어 대시보드와 속보 수신함은 다시 그리지 않고 이 틀만 다시 그린다. 둘 다 못 받아도 1.1초 안에 본문을 그린다.
+- 창 안에서는 화면 너비 기준 2단을 접는다(`ParchmentDossier`의 `stacked`). 왼쪽 지도를 계속 쓸 수 있게 초점을 가두지 않고, Esc로 닫는 것은 같다.
+- `src/lib/dossierSideMotion.test.ts`와 `flyThenOpenSequence.test.ts`의 「옆으로 열기」가 지킨다.
+- 한계: 실제 화면에서 부드러운지, MapLibre 지구본 투영에서 `padding`이 목표를 왼쪽 가운데에 앉히는지는 이 작업 환경에서 보지 못했다(브라우저 없음). 단위 테스트로 순서와 값만 확인했다.
 
 ## 거시 일정 경보는 결과까지 띄운다 (2026-12-17)
 
@@ -1016,6 +1156,17 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - 링크: 지구본 상단 메뉴(`DashboardTopChrome`), 랜딩 푸터, 데이터 출처 패널 머리(`MethodologySourcesPanel`), 검색 바로가기, sitemap.
 - 한계: 적중률 칸은 규칙만 적고 실시간 건수는 싣지 않는다(건수는 투명성 블록과 `/api/verdict-accuracy`). 선박 보강 원천(Datalastic)의 운영 키·예산이 지금 켜져 있는지는 확인하지 못해 «예산이 남을 때만»으로 적었다.
 
+## 판정이 올라가면 도장이 찍힌다 (2026-12-26, 필성 지시)
+
+속보 배지가 단독 보도·자료 없음에서 유력으로, 유력에서 확인으로 올라간 순간을 화면이 연출로 알린다. 속보 데스크(`LiveFlashDesk`)가 `verdictFlip`으로 판정 변경을 이미 감지하고 있어서, 그중 순위가 오른 것만 골라 세 군데에 보낸다.
+- **도장 카드**: 화면 위쪽 가운데에 「확인」·「유력」 도장이 큰 크기에서 내려앉으며 찍히고(`VerdictUpgradeStamp`), 카드가 흔들리고 파문과 불꽃이 퍼진다. 확인은 가장자리도 한 번 번쩍인다. 카드에 사건 제목, 이전 판정에서 새 판정으로의 변화, 「올라온 지 3분 12초 만에」(속보가 올라온 시각과 승급을 감지한 시각의 간격), 「독립 매체 수로 센 판정이며 보도가 사실이라는 뜻은 아닙니다」를 적는다.
+- **지구본 링**: 좌표가 있는 속보는 그 자리에서 링이 번져 나간다(확인 네 겹, 유력 두 겹, `VerdictUpgradeRings`). 초경량 모드에서는 링을 만들지 않는다.
+- **소리**: 낮은 충격과 잡음 뒤에 맑은 종이 올라간다(`upgradeVoiceLayers`). 확인은 충격이 두 번이고 종이 네 음이다. 1초 안에 끝나고 음량 상한은 0.3이다. 음소거·모바일·랜딩 중 규칙은 다른 경보음과 같다.
+- **한 번만, 올라간 것만**: 같은 사건과 같은 새 판정은 탭 세션 동안 한 번만 띄운다. 내려간 판정, 감지한 지 20초가 지난 승급, 숨은 탭에서 감지한 승급은 띄우지 않는다. 한꺼번에 오르면 높은 판정부터 3건까지 줄 세워 한 건씩 띄운다. 계산은 `src/lib/verdictUpgradeBurst.ts`, 저장소는 `verdictUpgradeStore.ts`, 데스크 연결은 `useVerdictUpgradeBursts`다.
+- **모션 줄이기**: 파문·불꽃·흔들림·가장자리 번쩍임이 빠지고 카드만 뜬다. 약한 기기(`deviceFitsExtras`가 false)는 불꽃을 14개에서 6개로 줄인다. 소리는 모션 설정과 무관하게 음소거만 따른다.
+- **말하는 범위**: 화면이 열려 있는 동안 판정이 바뀐 것을 이 브라우저가 감지한 시각이다. 승급이 실제로 일어난 시각이 아니고, 화면을 닫은 사이의 승급은 연출하지 않는다. 판정은 독립 매체 수로 센 값이라 사실 여부를 판정하지 않는다는 문구를 카드에 항상 단다.
+- **한계**: 화면은 보지 못했다(샌드박스에 WebGL이 없고 PR 브랜치에는 Vercel 미리보기가 없다). 모션 길이·크기·세기·소리 높이와 음량은 모두 시작값이다. 도장이 닿는 순간(200ms)에 소리와 링을 맞췄지만 실제 화면에서 어긋나는지는 못 봤다. 좌표가 화면 밖이거나 지구본 뒤편이면 링은 안 보이고 카드만 뜬다. 테스트는 판별·계산·마크업·연결만 지킨다(`verdictUpgradeBurst.test.ts`, `verdictUpgradeVoice.test.ts`, `VerdictUpgradeStamp.test.ts`).
+
 ## 사건 배지 판정 적중률 공개 (2026-12-21)
 
 속보에 붙은 확인 배지(확인·유력·단독 보도·자료 없음)를 처음 받은 순간 그대로 저장해 두고, 나중에 같은 사건의 배지가 어떻게 됐는지로 사후 채점해 공개한다. 배지는 «사실인가»가 아니라 «독립 매체 몇 곳이 받쳐 주나»를 센 값이므로, 적중은 «배지가 버텼거나 올라갔다»에서만 센다.
@@ -1024,7 +1175,15 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **공개 API** `GET /api/verdict-accuracy?limit=10`: 누적 기록 수·채점 완료 수·대기 수·판정별/전체 적중률·최근 채점 사례를 돌려준다. 채점 5건(`VERDICT_ACCURACY_MIN_SCORED_FOR_RATE`, 판정별도 같음) 미만이면 `hitRate`는 null이고 화면은 「실측 누적 중 (N건 기록 · 채점 대기)」로만 적는다. 0건은 200 `collecting`, 저장소를 못 읽으면 503 `unavailable`(no-store). 60초 기억 + CDN `s-maxage=60, swr=120`, IP 분당 30회.
 - **화면**: `PipelineHealthStrip.tsx`의 투명성 블록에서 폴리마켓 적중률 바로 아래에 「사건 배지 판정 적중률」을 붙였다(10분마다가 아니라 패널을 열 때 `/api/verdict-accuracy?limit=10`을 읽는다). 폰은 `MobileMoreTab.tsx`의 「더보기」에 접힌 구역(`MobileVerdictAccuracyBlock`)으로 `/api/verdict-accuracy?limit=5`를 읽어 같은 문구를 보여 준다. 두 화면 모두 안내 문구와 판정별 줄·최근 사례 3건(데스크톱)을 싣는다.
 - **테스트**: `verdictAccuracy.test.ts`(뽑기·규칙·저장 계획·집계·문구), `verdictAccuracyStore.test.ts`(가짜 D1로 저장·중복 방지·채점·실패 폴백), `route.test.ts`, `PipelineHealthStrip.test.ts`, `MobileVerdictAccuracy.test.ts`, `newsStreamService.verdictAccuracyHook.test.ts`.
+- **사후분석 틀 (2026-12-25)**: `.agents/skills/signal-postmortem`의 실패 분류와 `backtest-expert`의 표본 기준을 채점 집계(`summarizeVerdictAccuracy`)에 맞춰 붙였다. 적중률 옆에 95% 신뢰구간(Wilson, `wilsonInterval`)을 적어서 표본 5건짜리 80%가 38~96%까지 흔들린다는 것이 같이 보인다. 오보·철회는 정정·철회·반박 문구로 센 건수와 배지가 내려가서 센 건수로 나누고(`retractedByText`·`retractedByDowngrade`), 채점 건수가 많은 전장 5곳을 따로 센다(`byTheater`, 전장 칸이 비면 「전장 미분류」). 전장별 줄은 데스크톱만 싣고 폰은 사유 줄까지만 싣는다. 채점 기준과 저장값은 바뀌지 않았다.
 - **한계**: 철회·반박 판별은 제목·요약의 문구와 낱말 겹침만 보는 시작값 규칙이라 맥락을 읽지 못한다. 사건 열쇠는 번역 전 영어 제목 낱말에서 나오므로 번역문·다른 언어 제목은 묶지 못하고, 제목 낱말이 크게 바뀐 후속 보도는 다른 사건으로 기록된다. 배지가 안 뜬 사건(hero·flashHeroes 밖)은 기록되지 않는다. 실제 D1 적재·화면 모습은 아직 확인하지 못했다(단위·라우트·SSR 테스트만 통과). 원격 D1에는 `npm run db:migrate:remote`로 0066을 적용한다.
+
+## 하루 결과 카드 (2026-12-26, 필성 지시)
+
+`/api/og/daily-result?day=YYYY-MM-DD&lang=ko`가 한국 날짜(KST) 하루의 결과를 1200×630 이미지로 낸다. 그날 새로 기록한 사건 수(확인·유력 나눔), 그날 채점이 끝난 건수(유지 적중·상향 확정·오보·철회), 맨 아래 누적 한 줄이 들어간다. 사건 배지 판정 적중률 블록(`PipelineHealthStrip`) 맨 아래 「오늘 결과 카드 (이미지)」 링크가 새 탭으로 연다.
+- **숫자는 서버가 읽는다**: 사건 카드(`/api/og/event`)와 달리 숫자를 쿼리로 받지 않는다. 받으면 «오보 0건»을 지어낸 이미지가 우리 이름으로 돌 수 있다. 쿼리는 날짜와 언어뿐이고, D1을 못 읽으면 기본 브랜드 카드로 보낸다. 계산은 `src/lib/dailyResult.ts`, 읽기는 `loadDailyResult`(`verdictAccuracyStore.ts`)다.
+- **하루 적중률은 내지 않는다**: 하루 표본은 작아 흔들린다. 하루 숫자는 건수만 싣는다. 누적 비율은 채점 완료가 5건 이상일 때만 95% 구간과 같이 적고, 못 미치면 「표본이 적습니다」라고 적는다. 카드에는 「배지는 독립 매체 수로 센 값이며 보도가 사실이라는 뜻이 아닙니다」가 늘 붙는다.
+- **한계**: 화면과 이미지 모양을 보지 못했다(글꼴·배치·숫자 크기는 시작값). 채점은 기록 뒤 6시간이 지나야 해서 새벽에는 채점 0건이 흔하다. 날짜는 채점 시각(`evaluatedAt`) 기준이라 기록한 날과 채점한 날이 다른 사건이 있다. 캐시는 엣지 5분이라 방금 채점된 건은 늦게 반영된다. 공유 단추와 자동 게시는 만들지 않았다(링크로 열어 저장).
 
 ## 증시 장 시작·마감 황금 Flash와 모바일 푸시 (2026-12-21)
 
@@ -1043,3 +1202,36 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 ## 북한 매체(조선중앙통신 등) 표시 원칙
 
 필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.
+
+## 이메일 확인 링크는 버튼을 눌러야 확인된다 (2026-12-26)
+
+필성 님 신고: 매일 브리핑은 잘 오는데 심층 보고서 확인 링크를 열면 「링크가 유효하지 않습니다」가 떴다. 사이트 `GET /email/confirm`이 열리자마자 워커를 불러 `confirm_token`을 NULL로 지웠기 때문에, 메일 앱·보안 스캐너의 프리페치나 두 번째 열기가 토큰을 먼저 쓰면 실제로 연 화면에 invalid가 떴다. 워커 확인 처리의 `catch`도 DB 오류까지 `invalid`로 돌려줘 원인을 가릴 수 없었다.
+
+- **화면(`GET`)**: `src/app/email/confirm/route.ts`의 `GET`은 토큰을 쓰지 않고(워커를 부르지 않는다) 확인 버튼이 있는 화면만 그린다. 화면 문구·CSS는 `confirmPage.ts`, 다크 머리띠(`#02040A`)와 라이트 카드(`#FFFFFF`)는 `/email/done`과 같다. JavaScript 없이 동작하는 `<form method="post" action="/email/confirm">`이고, 토큰과 심층 분야(`cats`)는 hidden input으로 넘긴다. `cache-control: no-store`·`referrer-policy: no-referrer`·`x-robots-tag: noindex, nofollow`. 토큰 형식(64자 hex)이 아니면 워커를 부르지 않고 `/email/done?result=invalid`로 303 보낸다.
+- **처리(`POST`)**: `POST /email/confirm`이 왔을 때만 `emailWorkerAction`으로 워커를 불러 토큰을 소비하고 `/email/done?result=…`(confirmed·confirmed-deep·invalid·error)로 303 보낸다.
+- **워커**: `GET /email/confirm`은 예전 그대로 직접 호출·기존 테스트와 호환된다. 확인 처리 중 예외는 `console.error("[email-confirm] …")`(토큰 원문은 남기지 않는다)로 남기고, `?format=json`이면 500 `{ ok:false, state:"error" }`, 직접 연 HTML이면 500 오류 쪽지를 돌려준다.
+- **오류 분리**: `src/lib/emailWorker.ts`의 `EmailActionState`에 `error`가 생겼다. 워커 5xx, `state:"error"`, JSON이 아닌 응답, 타임아웃·네트워크 예외는 모두 `error`이고 `invalid`는 토큰 형식 오류나 워커가 `state:"invalid"`를 준 경우뿐이다. `EmailDoneCopy.tsx`의 `result=error`는 「일시적인 서버 오류로 확인을 마치지 못했습니다. 잠시 뒤 같은 링크를 다시 열어 주세요.」(KO/EN)를 보여 준다.
+- **테스트**: `src/app/email/confirm/route.test.ts`(GET 비소비·폼·POST 처리·오류), `src/lib/emailWorker.test.ts`(오류 매핑), `src/app/email/done/EmailDoneCopy.test.ts`, `emailConfirmWelcome.test.ts`(워커 500·로그에 토큰 없음).
+- **한계**: 실제 메일 앱의 프리페치를 재현한 것이 아니라, GET이 워커를 부르지 않는다는 점을 단위 테스트로 확인했다. 화면 모양은 실제 브라우저로 보지 못했다.
+
+## 연례 보고서 노트 (2026-12-26, 필성 지시)
+
+큰 싱크탱크가 해마다 내는 보고서를 노트 한 장으로 정리해 가운데 창으로 연다. 오른쪽 도크 「싱크탱크」 탭 맨 위 「연례 보고서 노트」 칸에서 카드를 누르면 열린다. 도크 칸은 새로 늘리지 않았다. 지금은 CFR(미국 외교협회) 「Preventive Priorities Survey 2027」 한 편이다.
+- **자료는 사람이 쓴 정적 파일이다**: `src/data/annualReports/`(`cfrPps2027.ts`, 형식은 `types.ts`, 목록은 `index.ts`). 열 때마다 AI가 요약하지 않는다. 줄마다 원문 PDF 쪽수(PDF 뷰어 기준, 인쇄 쪽번호보다 2 크다)와 관측·주장·한계 표시를 달고, 인용은 15낱말 이하로 원문 그대로 적는다. 형광펜은 인용 속 `**…**` 대목에만 칠하고 우리 요약에는 칠하지 않는다. 요약은 「~습니다」 짧은 문장이고 한 줄에 130자를 넘기지 않는다(테스트가 본다).
+- **인용 대조**: PDF는 저작권과 크기 때문에 저장소에 두지 않는다. `python3 -I scripts/verify-annual-report-quotes.py <원문.pdf> src/data/annualReports/cfrPps2027.ts`가 각 인용이 그 쪽 텍스트에 실제로 있는지 본다(`pdftotext` 필요). 2026-12-26에 7건 모두 맞았다. vitest는 구조(30건, 등급 9·9·12, 칸별 4·2·3·5·4·12, 쪽수 범위, 인용 길이)만 본다.
+- **전망은 보고서에 있을 때만 쓴다**: 「보고서가 내다본 내년」 묶음은 보고서 자체 문장(응답자가 우크라이나 전쟁이 2027년 깊숙이 이어진다고 본 것)에 기대고, 우리가 예측하지 않는다. 전망이 없는 보고서는 「전망을 따로 다루지 않습니다」라고 적는다. 설문 결과는 전문가 의견이지 예측 모델이 아니라고 창 아래에 적는다.
+- **3×3 격자**: 가능성(가로)×영향(세로) 칸에 건수와 이름만 둔다. 원문 17쪽 차트의 점 위치는 옮기지 않는다. 가능성·영향 축은 원문 머리글 「Likelihood; Impact」 순서로 확인했다(서안·가자는 가능성 높음·영향 중간, 쿠바·대만·대형 테러는 가능성 중간·영향 높음).
+- **「30초 핵심만」**: 핵심 표시한 줄과 한계 묶음만 남긴다. 한계는 끄지 않는다.
+- **표지와 사진은 쓰지 않는다**: CFR이 표지 이미지 재사용을 허락했는지 확인하지 못했다. 약관 페이지는 받아지지 않았고, 검색에서는 CFR Press 출판물 재게재에 허락 양식이 필요하다는 안내만 봤다. 카드는 기관 이름과 제목만 쓴다.
+- **쓰지 않은 것**: 원문 「About」 쪽의 센터 자체 정치 성향 문장(트럼프 행정부 비판 등)은 노트에 싣지 않았다. 싣는다면 센터의 주장으로 표시한다.
+- **코드**: `src/components/globe/AnnualReportNoteModal.tsx`(창, 전역 마운트는 `GlobeDashboard`의 싱크탱크 리더 옆), `src/lib/annualReportStore.ts`, 선반은 `ThinkTankFeedPanel.tsx`. 테스트는 `annualReports.test.ts`·`AnnualReportNoteModal.test.ts`. 새 보고서는 파일을 만들고 `index.ts`에 한 줄을 더한 뒤 위 대조 스크립트를 돌린다.
+- **한계**: 화면을 보지 못했다(샌드박스에 브라우저가 없고 PR 브랜치에는 미리보기가 없다). 창 크기·글자 크기·형광펜 색은 시작값이다. 노트 글은 한국어뿐이고 영어 화면은 그 사실을 한 줄로 밝힌다. 뉴스/예측시장 연결은 아직 없다. 줄 요약은 사람이 쓴 해석이라 필성의 검수가 필요하다.
+- **지난해판 대비 (2026-12-26)**: 건마다 `prevTier`(지난해 30건에서의 등급, `null`이면 신규)를 달고, `compare.ts`가 올라감·내려감·신규·그대로를 센다. 창에는 「2026년판과 맞대 보면」 표와 격자 칸 이름 뒤 「(II→I등급)」·「(신규)」 표시가 나온다. 2027 대 2026은 올라감 1(예멘), 내려감 7(베네수엘라·러시아-NATO·북한·남수단·소말리아·아이티·수단), 신규 3(쿠바·대형 테러·콜롬비아), 그대로 19, 빠짐 3(미국 내 정치 폭력·모잠비크·방글라데시)이다. 지난해판 PDF(21쪽)를 읽고 등급 표를 맞댄 값이고, 지난해 10·10·10 분포와 맞는지 테스트가 본다. CFR은 건별 순위표를 내지 않고 등급만 매기므로 「순위」가 아니라 「등급 이동」으로만 적는다. 설문 문항·표본이 해마다 달라 같은 잣대의 변화가 아니라는 말을 표 아래에 적었다. 지난해판 쪽수(`prevPdfPage`)는 지난해 PDF 기준이다. 한계: 지난해판 쪽수는 키워드로 쪽만 대조했고 인용 스크립트는 올해판만 본다.
+- **지도에서 보기 (2026-12-26)**: 격자 칸 안 이름(밑줄)을 누르면 노트 창을 닫고 그 지역으로 지구본이 간다(`GlobeDashboard`가 `onFlyTo`로 `unifiedFlyTo(lat, lng, 1.1)`을 넘긴다). 좌표(`geo`)는 지역 중심을 우리가 고른 근사값이고 사건 지점이 아니다(서안·가자는 각 지역 중심, 대만은 섬 중앙, 사헬은 말리 부근, 카메룬은 북서부). 장소가 없는 AI 사이버공격·대형 테러는 단추가 없다. 보고서 안내 문구와 칸 아래 설명에 근사값이라고 적었다. 한계: 지구본이 실제로 그 자리로 가는 모습과 고도 1.1이 지역 단위로 적당한지는 화면으로 못 봤다. 속보·예측시장 연결은 이 PR에 없다.
+
+- **보고서 4편 더 (2026-12-26, 필성 지시 「6개 한번에」)**: ODNI 2026 위협평가(`odniAta2026.ts`, 34쪽 전체), USCC 2026 보고서 요약본(`usccAnnual2026.ts`, 56쪽 요약본만), SIPRI 2026 연감 무료 요약본(`sipriYearbook2026.ts`, 28쪽), USGS 광물 통계 2026(`usgsMcs2026.ts`, 226쪽 중 앞 PDF 4~20쪽만). 격자가 없는 보고서는 `contingencies`를 빈 배열로 두면 격자·지난해판 표가 빠진다. `methodTitle`·`authorNote`·`footerNote`로 조사 방법 제목, 저자 한 줄, 맨 아래 문구를 보고서마다 바꾼다.
+  - **표시 원칙**: 정부·의회 기관이 직접 낸 평가(ODNI·USCC)는 사실이 아니라 기관의 판단이라 줄을 「주장」으로 적고 저자 줄에 그렇게 밝힌다. 통계집(USGS)과 연구소 집계(SIPRI)의 수치는 「관측」(보고된 값)으로 적는다.
+  - **인용 대조**: 51건 모두 `scripts/verify-annual-report-quotes.py`로 원문과 맞는다. 스크립트는 줄바꿈용 소프트 하이픈을 지우도록 고쳤다. 2단 편집 PDF(USCC 32쪽)는 추출 순서가 섞여 이어 읽히지 않는 문장은 인용 없이 요약만 적었다.
+  - **못 한 것**: DoD 중국 군사력 보고서(media.defense.gov)와 UNCTAD 해운 보고서(unctad.org)는 이 환경에서 403이라 만들지 못했다(우회하지 않았다). DoD는 2026년판을 확인하지 못했고 2025년 12월판이 최신이다. USCC 본문 10개 장, SIPRI 연감 본문, USGS 광물별 각론은 읽지 않았다. 저작권·이용 조건은 미국 정부 문서(ODNI·USGS)만 공공 저작물로 보고, USCC·SIPRI는 확인하지 못했다. 화면은 보지 못했다. 줄 요약은 사람이 쓴 해석이라 필성의 검수가 필요하다.
+- **새 보고서가 나오면 한 번 자동으로 열린다 (2026-12-26, 필성 지시)**: 보고서마다 `publishedOn`(발행일)을 적고, 발행일이 최근 45일 안인 노트만 `AnnualReportReleaseWatcher`(`GlobeDashboard`에 마운트)가 연다. 이 브라우저가 아직 연 적 없는 것만 한 번에 하나씩이고, 열 때 바로 `cv-annual-report-seen-v1`에 적어 닫지 않고 새로고침해도 다시 뜨지 않는다. 지구본이 준비되고 랜딩 막·폰·모바일 Flash 차단·속보 배너·사건 파일·양피지 창이 없을 때만 6초 기다렸다가 열고, 그 순간 다른 대화상자나 속보 배너가 있으면 이번 접속에서는 건너뛴다. 새 보고서를 만들면 `publishedOn`만 맞게 적으면 자동 대상이 된다. 코드는 `src/lib/annualReportRelease.ts`, 테스트는 `annualReportRelease.test.ts`다.
+  - **한계**: 45일·6초는 시작값이다(처음엔 30일로 말했다가, 11월 18일 USCC가 38일이라 45일로 잡았다). 발행일 가운데 CFR(PDF 파일명 날짜)·USGS(승인일)는 공식 발표일이 아닌 근사값이다. 건너뛴 접속에서는 다시 시도하지 않는다. 새로고침 전까지 한 번만 판단하므로 열려 있는 탭을 오래 두면 뜨지 않을 수 있다. 화면에서 뜨는 모습과 다른 창과의 겹침은 보지 못했다. 월간 보고서는 아직 하나도 없다.

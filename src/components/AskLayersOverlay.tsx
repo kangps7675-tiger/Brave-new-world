@@ -219,7 +219,7 @@ export function AskLayersOverlay({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-[1] w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900/90 p-4 shadow-2xl sm:p-5"
+        className="relative z-[1] w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900 p-4 shadow-2xl sm:p-5"
         onClick={(ev) => ev.stopPropagation()}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
@@ -275,7 +275,7 @@ export function AskLayersOverlay({
           placeholder={
             en ? "e.g. What’s hot in the Red Sea?" : "예: 홍해 후티 상황 보여줘"
           }
-          className="w-full resize-none rounded-xl border border-white/12 bg-black/35 px-3 py-2.5 text-sm text-sky-50 outline-none placeholder:text-sky-100/30 focus:border-sky-400/40"
+          className="w-full resize-none rounded-xl border border-white/10 bg-black/35 px-3 py-2.5 text-sm text-sky-50 outline-none placeholder:text-sky-100/30 focus:border-sky-400/40"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();

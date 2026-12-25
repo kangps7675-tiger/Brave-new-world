@@ -892,12 +892,7 @@ const UI = {
     en: "Leaders named in flash headlines, plus recent personnel changes. Open a name for the person's file.",
   },
   intelSheetTelegram: { ko: "텔레그램 OSINT · 절반", en: "Telegram OSINT · half" },
-  intelSheetTelegramVideo: {
-    ko: "텔레그램 영상 · 전선 미디어",
-    en: "Telegram video · frontline media",
-  },
   intelSheetTelegramTab: { ko: "텔레그램", en: "Telegram" },
-  intelSheetTelegramVideoTab: { ko: "텔레그램 영상", en: "TG Video" },
   intelSheetViina: { ko: "전선 · 누가 어디를 잡았나", en: "Fronts · who holds the ground" },
   intelSheetVideo: { ko: "동영상 뉴스 · 공신력 채널", en: "Video news · trusted channels" },
   intelSheetVideoTab: { ko: "동영상 뉴스", en: "Video" },
@@ -976,11 +971,6 @@ const UI = {
   hoverSheetTelegramHint: {
     ko: "절반 미리보기 · 전문은 t.me CTA. AI·RSS와 분리. 사실 단정 금지.",
     en: "Half preview · full post via t.me CTA. Separate from AI/RSS. No factual claims.",
-  },
-  hoverSheetTelegramVideo: { ko: "텔레그램 영상", en: "Telegram video" },
-  hoverSheetTelegramVideoHint: {
-    ko: "전선·미사일·드론 등 공개 채널 영상만 모음. 눌러야 t.me 미리보기 로드.",
-    en: "Frontline/missile/drone clips from public channels. Load t.me preview on tap.",
   },
   aiDigestLabel: { ko: "AI 요약 (참고용)", en: "AI digest (for reference)" },
   aiDigestClose: { ko: "AI 요약 닫기", en: "Close AI digest" },

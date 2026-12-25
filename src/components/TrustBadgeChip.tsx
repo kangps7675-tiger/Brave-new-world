@@ -34,8 +34,8 @@ export function TrustBadgeChip({ lang, onClick, compact = false }: TrustBadgeChi
         onClick={onClick}
         className={
           compact
-            ? "pointer-events-auto flex h-9 items-center gap-1 rounded-xl border border-sky-300/25 bg-[#0f2744]/85 px-2.5 text-meta font-medium text-sky-50 shadow-lg transition hover:border-sky-300/45 hover:bg-[#16355a]/90"
-            : "pointer-events-auto flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-sky-300/25 bg-[#1e3a5f]/88 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-300/45 hover:bg-[#254875]/95"
+            ? "pointer-events-auto flex h-9 items-center gap-1 rounded-xl border border-sky-300/25 bg-[#0f2744] px-2.5 text-meta font-medium text-sky-50 shadow-lg transition hover:border-sky-300/45 hover:bg-[#16355a]/90"
+            : "pointer-events-auto flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-sky-300/25 bg-[#1e3a5f] px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-300/45 hover:bg-[#254875]/95"
         }
       >
         <LineIcon name="shield" />

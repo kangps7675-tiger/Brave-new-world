@@ -34,9 +34,12 @@ import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { findRelatedPhoto, articleImageOf, type RelatedPhoto } from "@/lib/news/relatedPhoto";
 import { fetchShipPhotos } from "@/lib/shipPhoto";
 import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
+import { DossierSideFrame, DossierSideShell } from "@/components/globe/DossierSideFrame";
+import { getDossierSideSnapshot, isFreshDossierSide } from "@/lib/dossierSideMotion";
 import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
 import { takeFreshCardIds } from "@/lib/liveDesk/cardBlink";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
+import { useVerdictUpgradeBursts } from "@/components/globe/hooks/useVerdictUpgradeBursts";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { flashVerdictHint, flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
@@ -101,6 +104,7 @@ import {
   UKMTO_DESK_GUIDE,
   UKMTO_DESK_TONE,
   buildUkmtoDeskRows,
+  selectLatestUkmtoForDesk,
   loadUkmtoDeskIncidents,
   openUkmtoDeskRow,
   type UkmtoDeskRow,
@@ -130,6 +134,11 @@ import {
   detectAllianceGreyzoneSignal,
   type AllianceGreyzoneSignal,
 } from "@/lib/allianceGreyzoneSignals";
+import { classifyMilitaryMovementItem, MILITARY_MOVEMENT_KIND_LABEL } from "@/lib/militaryMovementSignal";
+import {
+  CONVERGENCE_AXIS_LABEL,
+  type ConvergenceObservation,
+} from "@/lib/exerciseConvergenceWatch";
 
 export type DeskCategory = "flash" | "ship" | "strike" | "posture" | "front" | "exercise" | "charge" | "closure";
 
@@ -148,15 +157,17 @@ export function deskCategory(item: StackItem, isShip: boolean): DeskCategory {
 
 export const DESK_CATEGORY_ORDER: readonly DeskCategory[] = ["strike", "flash", "ship", "charge", "exercise", "closure", "posture", "front"];
 
-/** 속보수신함 카테고리 — 기존 4축 + UKMTO(상선 피습·나포·의심활동 공식 경보) + 국방부(공식 발표 적재칸) */
-export type DeskSignalCategory = PrimaryAxisFilter | "ukmto" | "defense";
+/** 속보수신함 카테고리 — 기존 4축 + UKMTO(상선 피습·나포·의심활동 공식 경보) + 국방부(공식 발표 적재칸) + 군사동향(군사 이동·전개·훈련) */
+export type DeskSignalCategory = PrimaryAxisFilter | "ukmto" | "defense" | "mil";
 
-/** 속보 카테고리 탭 순서 — 전체 · UKMTO · 국방부 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보
- *  UKMTO(함선 피격)는 「전체」 바로 다음 첫 카테고리, 국방부는 그다음(2026-12-22 지시). */
+/** 속보 카테고리 탭 순서 — 전체 · UKMTO · 국방부 · 군사동향 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보
+ *  UKMTO(함선 피격)는 「전체」 바로 다음 첫 카테고리, 국방부는 그다음(2026-12-22 지시).
+ *  국방부 바로 뒤에 군사동향(2026-12-25 지시) — 군사 이동·전개·훈련 위주 필터. */
 export const DESK_SIGNAL_CATEGORY_TABS: readonly DeskSignalCategory[] = [
   PRIMARY_AXIS_FILTERS[0] ?? "all",
   "ukmto",
   "defense",
+  "mil",
   ...PRIMARY_AXIS_FILTERS.slice(1),
 ];
 
@@ -169,10 +180,13 @@ export const DESK_SIGNAL_CATEGORY_LABEL: Record<DeskSignalCategory, { ko: string
   security: { ko: "안보·전보", en: "Security · Dispatches" },
   ukmto: { ko: "UKMTO", en: "UKMTO" },
   defense: { ko: "국방부", en: "Defense" },
+  mil: { ko: "군사동향", en: "Mil. Moves" },
 };
 
 /** UKMTO 목록이 비었을 때 자리 표시용 — 렌더마다 새 배열을 만들지 않는다 */
 const EMPTY_UKMTO: readonly UkmtoIncidentPoint[] = [];
+/** 수렴 관측 기본값 — 렌더마다 새 배열을 만들지 않는다 */
+const EMPTY_CONVERGENCE_OBSERVATIONS: readonly ConvergenceObservation[] = [];
 
 /**
  * 맨 위 한 묶음 — 지금 올라와 있는 예측 시장과 붙은 속보.
@@ -363,6 +377,11 @@ type Props = {
   onOpenUkmtoAlertA4?: (incident: UkmtoIncidentPoint) => void;
   /** UKMTO 행 클릭(예전 경로) — 지구본 이동 + 기존 해상 경보 브리프. onOpenUkmtoAlertA4 가 없을 때만 쓴다 */
   onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
+  /**
+   * 훈련 연장 · 다중 축 수렴 관측 (지리 클러스터 파생). 「군사동향」 탭 맨 위에만 보여 준다.
+   * 없으면 「관측 없음」 빈 상태를 그대로 적는다.
+   */
+  convergenceObservations?: readonly ConvergenceObservation[];
 };
 
 /**
@@ -410,6 +429,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   ukmtoStatus,
   onOpenUkmtoAlertA4,
   onOpenUkmtoBrief,
+  convergenceObservations = EMPTY_CONVERGENCE_OBSERVATIONS,
 }: Props) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -618,6 +638,17 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return out;
   }, [flashCatItems]);
   /**
+   * 군사동향 분류 — 결정론 규칙(군사 주체 + 움직임 낱말). 국내 정치·시장 잡음은 걸러진다.
+   * 「군사동향」 탭의 목록·건수가 모두 이 맵 하나를 쓴다.
+   */
+  const milSignalById = useMemo(() => {
+    const out = new Map<string, boolean>();
+    for (const it of flashCatItems) {
+      out.set(it.id, classifyMilitaryMovementItem(it).isMilitaryMovement);
+    }
+    return out;
+  }, [flashCatItems]);
+  /**
    * UKMTO 탭 — 지구본이 받아 둔 목록이 있으면 그대로 쓰고(중복 폴링 없음),
    * 없거나 빈 채 idle/error면 탭을 열었을 때만 단발 조회(45초 캐시)로 채운다.
    */
@@ -656,7 +687,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     !ukmtoDeskLoading &&
     (parentUkmtoReady ? parentUkmtoState === "error" : fallbackUkmtoStatus === "error");
   const ukmtoRows = useMemo(
-    () => buildUkmtoDeskRows(ukmtoList, en ? "en" : "ko"),
+    () => buildUkmtoDeskRows(selectLatestUkmtoForDesk(ukmtoList), en ? "en" : "ko"),
     [ukmtoList, en],
   );
   /**
@@ -677,28 +708,34 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       security: 0,
       ukmto: ukmtoRows.length,
       defense: defenseRows.length,
+      mil: 0,
     };
     for (const it of flashCatItems) {
       const cat = signalCategoryById.get(it.id) ?? "macro";
       out[cat] += 1;
+      if (milSignalById.get(it.id)) out.mil += 1;
     }
     return out;
-  }, [flashCatItems, signalCategoryById, ukmtoRows, defenseRows]);
+  }, [flashCatItems, signalCategoryById, milSignalById, ukmtoRows, defenseRows]);
   const categoryItems = useMemo(
     () =>
       signalCategory === "all"
         ? flashCatItems
         : signalCategory === "ukmto" || signalCategory === "defense"
           ? []
-          : flashCatItems.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
-    [flashCatItems, signalCategoryById, signalCategory],
+          : signalCategory === "mil"
+            ? flashCatItems.filter((it) => milSignalById.get(it.id) === true)
+            : flashCatItems.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
+    [flashCatItems, signalCategoryById, milSignalById, signalCategory],
   );
   /** UKMTO·국방부 탭은 자기 목록(공식 경보·공식 문서)을 따로 그린다 — 나머지 섹션은 숨긴다 */
   const isDocCategory = signalCategory === "ukmto" || signalCategory === "defense";
-  /** 시그널 보드·1차 원문 피드가 받는 4축 필터 — UKMTO·국방부 탭은 자기 목록을 따로 그린다 */
-  const axisCategory: PrimaryAxisFilter = isDocCategory ? "all" : signalCategory;
+  /** 군사동향 탭 — 4축 필터가 아니라 자체 분류(군사 이동·전개·훈련)를 쓴다 */
+  const isMilCategory = signalCategory === "mil";
+  /** 시그널 보드·1차 원문 피드가 받는 4축 필터 — UKMTO·국방부·군사동향 탭은 자기 목록을 따로 그린다 */
+  const axisCategory: PrimaryAxisFilter = isDocCategory || isMilCategory ? "all" : signalCategory;
   /** 지금 카테고리에 급보성 신호가 있는가 — 위기면 목록 아래에도 1차 원문·검증 보도를 풍성하게 붙인다 */
-  const categorySorted = axisCategory === "all" ? sorted : categoryItems;
+  const categorySorted = isMilCategory ? categoryItems : axisCategory === "all" ? sorted : categoryItems;
   const hasUrgentBoard = useMemo(() => {
     const triggers = categorySorted.filter((it) => traderTriggerById.has(it.id) || greyzoneById.has(it.id)).length;
     if (triggers > 0) return true;
@@ -799,6 +836,8 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       [sorted, verdictById],
     ),
   );
+  // 배지가 올라간 순간을 도장·링·소리로 알린다(올라간 것만, 한 번만)
+  useVerdictUpgradeBursts(flips, sorted, true);
 
   /**
    * 카드 사진 — 원 게시물 사진이 있으면 그것, 없으면 같은 사건을 다룬 RSS 기사 사진.
@@ -1110,8 +1149,34 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
 
   const newCount = useMemo(() => sorted.filter((i) => now - i.at <= NEW_WINDOW_MS).length, [sorted, now]);
 
-  /** 브리핑은 화면을 덮는 모달 — 열리면 초점을 안으로 가두고, 닫히면 원래 자리로 돌려준다 */
-  const briefingRef = useDialog<HTMLDivElement>({ open: Boolean(item), onClose: onBackToInbox });
+  /**
+   * 하단 속보창에서 연 「옆으로 열기」인가 — 창이 화면에 서는 순간 한 번 정하고, 창이 떠 있는 동안 바꾸지 않는다.
+   * 저장소(lib/dossierSideMotion)는 구독하지 않고 읽기만 한다. 착지 신호로 이 큰 컴포넌트가 다시 그려지지 않게
+   * 착지 구독은 DossierSideFrame만 한다. 접었다 다시 펴면 지도 여백은 이미 거뒀으니 예전 전체 화면으로 연다.
+   */
+  const briefingShown = Boolean(item) && !minimized;
+  const [sideLatch, setSideLatch] = useState<{ shown: boolean; widthPx: number | null }>({
+    shown: false,
+    widthPx: null,
+  });
+  if (sideLatch.shown !== briefingShown) {
+    const snap = getDossierSideSnapshot();
+    setSideLatch({
+      shown: briefingShown,
+      widthPx: briefingShown && isFreshDossierSide(snap) ? snap.widthPx : null,
+    });
+  }
+  const sideWidthPx = sideLatch.shown === briefingShown ? sideLatch.widthPx : null;
+
+  /**
+   * 브리핑은 화면을 덮는 모달 — 열리면 초점을 안으로 가두고, 닫히면 원래 자리로 돌려준다.
+   * 옆으로 연 창은 왼쪽 지도를 계속 쓸 수 있어야 하므로 초점을 가두지 않는다(Esc 닫기는 그대로).
+   */
+  const briefingRef = useDialog<HTMLDivElement>({
+    open: Boolean(item),
+    onClose: onBackToInbox,
+    trapFocus: sideWidthPx == null,
+  });
 
   /** 사건 파일 — 고른 사건이 있을 때만 만든다 */
   const dossier = item
@@ -1140,6 +1205,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           <ParchmentDossier
             key={item.id}
             wide
+            stacked={sideWidthPx != null}
             en={en}
             item={item}
             place={cat}
@@ -1400,6 +1466,60 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           aria-label={en ? "Latest flashes" : "최신 속보 목록"}
           data-desk-panel={tab}
         >
+          {/*
+            「군사동향」 탭 맨 위 — 훈련 연장·다중 축 수렴 관측 (지리 클러스터에서 자동 감지).
+            활성 관측이 없으면 빈 문구 하나만 두고 가짜 경보는 띄우지 않는다.
+          */}
+          {tab === "flash" && signalCategory === "mil" ? (
+            <section
+              aria-label={en ? "Exercise extension & convergence watch" : "훈련 연장·다중 축 수렴 관측"}
+              data-desk-mil-observer
+              className="border-b border-cv-termLine px-3 py-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-amberText">
+                  {en ? "Exercise extension · convergence watch" : "훈련 연장 · 다중 축 수렴 관측"}
+                </span>
+                <span className="font-mono text-micro tabular-nums text-cv-termMuted" data-desk-mil-observer-count>
+                  {convergenceObservations.length}
+                </span>
+              </div>
+              {convergenceObservations.length > 0 ? (
+                <ul className="mt-1.5 space-y-1.5">
+                  {convergenceObservations.slice(0, 4).map((obs) => (
+                    <li
+                      key={obs.id}
+                      data-desk-mil-observer-row={obs.id}
+                      className="rounded-[2px] border border-amber-500/40 bg-amber-500/10 p-2"
+                    >
+                      <div className="text-[12px] font-semibold text-amber-200">
+                        {en ? obs.titleEn : obs.titleKo} · {en ? obs.labelEn : obs.labelKo}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap gap-1">
+                        {obs.axes.map((ax) => (
+                          <span
+                            key={ax}
+                            className="rounded-[2px] border border-amber-500/40 px-1 font-mono text-micro text-amber-100/90"
+                          >
+                            {en ? CONVERGENCE_AXIS_LABEL[ax].en : CONVERGENCE_AXIS_LABEL[ax].ko}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-amber-50/90">
+                        {en ? obs.textEn : obs.textKo}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-[11px] text-cv-termMuted" data-desk-mil-observer-empty>
+                  {en
+                    ? "No exercise extension or multi-axis convergence observed right now"
+                    : "지금은 관측된 훈련 연장·다중 축 수렴 없음"}
+                </p>
+              )}
+            </section>
+          ) : null}
           {/* 예측시장 탭 맨 위 — 다가오는 매크로 일정과 붙는 Polymarket 확률을 그래프로 */}
           {tab === "market" ? <MacroCountdownStrip lang={lang} tone="terminal" /> : null}
           {/*
@@ -1540,23 +1660,63 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           ) : null}
 
           {/*
+            「군사동향」 탭 목록 — 결정론 분류기로 거른 군사 이동·전개·훈련·순찰·통과·발사·지휘부 개편.
+            국내 정치·시장 잡음은 여기 오지 않는다. 누르면 사건 파일을 연다.
+          */}
+          {tab === "flash" && signalCategory === "mil" && categoryItems.length > 0 ? (
+            <section
+              aria-label={en ? "Military movement signals" : "군사동향 시그널"}
+              data-desk-mil-list
+              className="border-b border-cv-termLine px-3 py-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-termText2">
+                  {en ? "Military movement signals" : "군사 이동·전개·훈련 시그널"}
+                </span>
+                <span className="font-mono text-micro tabular-nums text-cv-termMuted" data-desk-mil-list-count>
+                  {categoryItems.length}
+                </span>
+              </div>
+              <ul className="mt-1.5 space-y-1.5">
+                {categoryItems.slice(0, 20).map((it) => {
+                  const sig = classifyMilitaryMovementItem(it);
+                  const kindLabel = sig.kind ? (en ? MILITARY_MOVEMENT_KIND_LABEL[sig.kind].en : MILITARY_MOVEMENT_KIND_LABEL[sig.kind].ko) : "";
+                  return (
+                    <li key={it.id} data-desk-mil-row={it.id} className="border-l-2 border-cv-amber/60 pl-1.5">
+                      <button type="button" onClick={() => onSelect(it.id)} className="block w-full text-left hover:underline">
+                        <span className="font-mono text-micro uppercase tracking-wide text-cv-amberText">
+                          {kindLabel}
+                          {it.place ? ` · ${it.place}` : ""}
+                        </span>
+                        <span className="block text-[12px] leading-snug text-cv-termText">
+                          {en ? (it.titleEn ?? it.title) : it.title}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+          {/*
             최상단 시그널 보드 — 위기 시엔 확실한 급보(물리 배수·예측시장 급등락·트리거)를,
             평시(급보 0건)엔 「평시 레이더」(다가오는 D-Day + 오늘의 미세 변동 TOP 3)를 먼저 보여 준다.
+            「군사동향」 탭은 자체 목록·관측 띠를 쓰므로 여기서는 숨긴다.
           */}
-          {tab === "flash" && !crinkTag && !isDocCategory ? (
+          {tab === "flash" && !crinkTag && !isDocCategory && !isMilCategory ? (
             <FlashDeskSignalBoard
               en={en}
               lang={lang}
               now={now}
-              items={axisCategory === "all" ? sorted : categoryItems}
+              items={categorySorted}
               links={marketLinks}
               triggerCount={
-                axisCategory === "all"
+                axisCategory === "all" && !isMilCategory
                   ? traderTriggerById.size
                   : categoryItems.filter((it) => traderTriggerById.has(it.id)).length
               }
               greyzoneCount={
-                axisCategory === "all"
+                axisCategory === "all" && !isMilCategory
                   ? greyzoneById.size
                   : categoryItems.filter((it) => greyzoneById.has(it.id)).length
               }
@@ -2293,7 +2453,23 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       {/* 브리핑 — 사건을 누르면 화면을 가득 채우는 양피지 사건 파일.
           데스크 창(panel 600)과 달리 화면을 막는 모달이므로 게이트(800) 위 alert(900)에 둔다 —
           속보 데스크가 게이트 아래로 내려가도 사건 파일과 문서 창은 그대로 화면을 덮는다. */}
-      {item ? (
+      {item && sideWidthPx != null ? (
+        <DossierSideFrame
+          rootRef={briefingRef}
+          widthPx={sideWidthPx}
+          en={en}
+          shell={
+            <DossierSideShell
+              en={en}
+              title={en ? (item.titleEn ?? item.title) : tr(item.title)}
+              meta={[item.sourceLabel ?? null, `${utcStamp(item.at)} UTC`].filter(Boolean).join(" · ") || null}
+              onClose={onBackToInbox}
+            />
+          }
+        >
+          {dossier}
+        </DossierSideFrame>
+      ) : item ? (
         <div
           ref={briefingRef}
           tabIndex={-1}

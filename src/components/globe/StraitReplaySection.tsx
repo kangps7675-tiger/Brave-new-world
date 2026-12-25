@@ -233,7 +233,7 @@ export function StraitReplayBody({ lang, data, onSelectEvent }: StraitReplayBody
       <div
         data-strait-replay-body
         data-strait-replay-empty
-        className="mt-1 rounded-[2px] border border-cv-termLine/50 bg-cv-termBg/80 px-1.5 py-1"
+        className="mt-1 rounded-[2px] border border-cv-termLine/50 bg-cv-termBg px-1.5 py-1"
       >
         <p className="text-micro leading-snug text-cv-termMuted">{sr("empty", lang)}</p>
       </div>
@@ -250,7 +250,7 @@ export function StraitReplayBody({ lang, data, onSelectEvent }: StraitReplayBody
   return (
     <div
       data-strait-replay-body
-      className="mt-1 space-y-1.5 rounded-[2px] border border-cv-termLine/50 bg-cv-termBg/80 px-1.5 py-1.5"
+      className="mt-1 space-y-1.5 rounded-[2px] border border-cv-termLine/50 bg-cv-termBg px-1.5 py-1.5"
     >
       <p
         data-strait-replay-banner

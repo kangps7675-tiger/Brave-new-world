@@ -130,6 +130,14 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
     label: "공식 발표만 — 국방부·해군·통합막료감부 (실시간 위치 아님)",
     url: "https://www.navy.mil/",
   },
+  showStrategicInfra: {
+    label: "Wikipedia 문서별 출처 · 확인일 2026-12-25 (시설 목록은 사건 근거용 짧은 표)",
+    url: "https://en.wikipedia.org/wiki/Ras_Tanura",
+  },
+  showMajorMilitaryOob: {
+    label: "각국 국방부·Wikipedia 문서 · Wikidata P625 좌표 · 확인일 2026-12-25 (북한은 공개 추정)",
+    url: "https://en.wikipedia.org/wiki/United_States_Indo-Pacific_Command",
+  },
   showCrinkBases: {
     label: "Wikipedia · Wikidata 공개 좌표 (추정·비공개 시설 미포함)",
     url: "https://en.wikipedia.org/wiki/List_of_People%27s_Liberation_Army_Air_Force_airbases",

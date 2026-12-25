@@ -313,6 +313,10 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
     ko: "NAVAREA 항행경보 — 선박이 피해야 할 해역 공지입니다.",
     en: "NAVAREA navigational warnings for mariners.",
   },
+  "launch-impact-zones": {
+    ko: "공식 항행경고·NOTAM에 발사체·탄도미사일·재진입·낙하물 위험구역이 적힌 것만 모은 레이어입니다. 빨간 점선과 앰버 빗금으로 표시하며, 발사·피격 여부는 공식 확인 전 단정하지 않습니다.",
+    en: "Official warning / NOTAM zones that cite launch-vehicle, ballistic-missile, re-entry or falling-debris hazard wording — red dashed boundary with amber hatch. Launch or strike is not asserted until officially confirmed.",
+  },
   "military-exercises": {
     ko: "공개 보도·항행 공지 기반 군사 훈련 구역입니다.",
     en: "Military exercise zones from open reporting / notices.",
