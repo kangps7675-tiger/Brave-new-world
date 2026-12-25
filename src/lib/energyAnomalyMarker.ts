@@ -10,6 +10,7 @@ import type {
   EnergyAnomalySeverity,
   EnergyFacilityType,
 } from "@/lib/energyAnomaly";
+import { applyCalloutPlacement, placeCallout } from "@/lib/mapCalloutPlacement";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 
 export type EnergyAnomalyHtmlMarker = {
@@ -355,6 +356,21 @@ export function createEnergyAnomalyMarkerElement(
       activate(event);
     }
   });
+
+  // 호버로 칩이 열릴 때 화면 오른쪽·위 끝에서 잘리지 않게 편을 바꾼다(2026-12-26).
+  // 저줌에서는 칩이 접혀 있어 offsetWidth가 0이므로 칩 폭은 어림값을 쓴다.
+  const placeChip = () => {
+    if (typeof window === "undefined") return;
+    if (typeof root.getBoundingClientRect !== "function") return;
+    const placement = placeCallout({
+      anchor: root.getBoundingClientRect(),
+      chip: { width: chip.offsetWidth || 300, height: chip.offsetHeight || 42 },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    });
+    applyCalloutPlacement(chip, placement);
+  };
+  root.addEventListener("mouseenter", placeChip);
+  root.addEventListener("focusin", placeChip);
 
   root.appendChild(pin);
   root.appendChild(chip);

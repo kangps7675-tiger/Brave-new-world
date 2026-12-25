@@ -45,6 +45,7 @@ import {
   CrinkBasesLayers,
 } from "@/components/globe/CrinkBasesLayers";
 import { StrategicInfraLayer } from "@/components/globe/StrategicInfraLayer";
+import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
 import { MajorOobLayer } from "@/components/globe/MajorOobLayer";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import {
@@ -179,7 +180,9 @@ import {
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
   PATH_LINE_WIDTH_BY_ZOOM,
+  RING_FILL_OPACITY_BY_ZOOM,
   RING_RADIUS_BY_ZOOM,
+  RING_STROKE_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_RADIUS_BY_ZOOM,
 } from "@/lib/mapGlobeLayers";
@@ -286,6 +289,8 @@ import {
   type BasemapMapLike,
   type BasemapMode,
 } from "@/lib/basemapMode";
+import { applyBasemapPlaceLabelLanguage } from "@/lib/basemapPlaceLabels";
+import { GLOBE_OVERVIEW_ATTR, globeOverviewAttrValue } from "@/lib/globeOverviewDensity";
 import {
   CITY_FOOTPRINT_LAYER_ID,
   CITY_FOOTPRINT_SOURCE_ID,
@@ -2068,6 +2073,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const onDismissEventCallout = props.onDismissEventCallout as (() => void) | undefined;
   const onOpenEventCallout = props.onOpenEventCallout as ((id: string) => void) | undefined;
   const uiLang: "ko" | "en" = props.labelLanguage === "en" ? "en" : "ko";
+  /** 스타일 콜백(handleLoad·style.load)이 옛 언어를 들지 않도록 최신값을 ref로 읽는다 */
+  const uiLangRef = useRef<"ko" | "en">(uiLang);
+  uiLangRef.current = uiLang;
+  /** 전역 저줌이면 지도 컨테이너가 `data-globe-overview="1"`을 단다 — 콜아웃·별 접기 CSS가 물린다 */
+  const overviewAttr = globeOverviewAttrValue(mapZoom);
+  /** 화면 언어가 바뀌면 바탕지도 지명 라벨도 그 언어 하나로 다시 칠한다(2026-12-26) */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    applyBasemapPlaceLabelLanguage(map as unknown as BasemapMapLike, uiLang, {
+      night: basemapModeRef.current === "intel",
+    });
+  }, [mapLoaded, uiLang]);
 
   /* ── 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 ──────────────────────────
      줌 6.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
@@ -3175,6 +3194,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
       map.triggerRepaint();
@@ -3344,6 +3366,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
     };
@@ -3397,6 +3422,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyTerrainForMap(m, basemapMode, ultraLiteRef.current);
       applyBasemapSatelliteImagery(m, basemapMode, { ultraLite: ultraLiteRef.current });
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, { night: basemapMode === "intel" });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapMode));
     };
@@ -4338,6 +4364,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       // 베이스맵(스타일 URL) 교체 뒤에도 구름·야경 음영이 새 스타일에 다시 붙게 한다
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
@@ -4572,9 +4601,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bearingMarkerIndices, htmlElement, basemapMode, uiLang, htmlMarkerBearing]);
 
+  /** 지구 전체가 보이는 줌에서는 빨간별(전략태세)처럼 숨기고, 확대해야 보인다 */
+  const globalOverviewZoom = isGlobalOverviewZoom(mapZoom);
+
   /** 전략 핵시설 — 검은 원 + 검은 별 마커 (토글 ON이면 라이트·일반 모드 모두) */
   const strategicNuclearMarkerNodes = useMemo(() => {
-    if (!showStrategicNuclearSites) return null;
+    if (!showStrategicNuclearSites || globalOverviewZoom) return null;
     return STRATEGIC_NUCLEAR_SITES.map((site) => {
       const facilityId = `snuc:${site.id}`;
       const selected = selectedGroundFacilityId === facilityId;
@@ -4606,6 +4638,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     });
   }, [
     showStrategicNuclearSites,
+    globalOverviewZoom,
     uiLang,
     selectedGroundFacilityId,
     handleSelectStrategicNuclearSite,
@@ -4619,6 +4652,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ref={mapContainerRef}
       className="relative h-full w-full"
       style={{ backgroundColor: backgroundColor as string }}
+      {...{ [GLOBE_OVERVIEW_ATTR]: overviewAttr }}
     >
       {mapInitFailed ? (
         <MapInitFailedOverlay onRetry={handleContextRetry} />
@@ -5926,9 +5960,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "circle-color": ["get", "color"],
                 "circle-radius": RING_RADIUS_BY_ZOOM,
-                "circle-opacity": 0.35,
+                // 전역 저줌에서는 채움을 크게 낮추고 1px 반투명 테두리 위주로 (2026-12-26)
+                "circle-opacity": RING_FILL_OPACITY_BY_ZOOM,
                 "circle-stroke-width": 1,
                 "circle-stroke-color": ["get", "color"],
+                "circle-stroke-opacity": RING_STROKE_OPACITY_BY_ZOOM,
               }}
             />
           </Source>
