@@ -662,6 +662,7 @@ import { buildWarCountryFeatures, warCountryIsos } from "@/lib/warCountries";
 import { runBreakingFlashGoToLocation, runBreakingFlashGoToPoint } from "@/lib/news/breakingFlashNavigate";
 import { useGlobeOverlayModel } from "@/components/globe/hooks/useGlobeOverlayModel";
 import { buildGdeltPinSymbolModel } from "@/lib/gdeltPinSymbols";
+import { useViinaEventDots } from "@/lib/useViinaEventDots";
 import { useLiveVesselAirPolling, type VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 import { useLiveOsintPolling } from "@/components/globe/hooks/useLiveOsintPolling";
 import { useDailyLampPipeline } from "@/components/globe/hooks/useDailyLampPipeline";
@@ -2279,6 +2280,8 @@ export function GlobeDashboard({
   const showAlliedBlocs = showAlliedBlocsPref && showFactionColors && factionMode === "west";
   const showSwingBlocs = showFactionColors && factionMode === "swing";
   const showUkraineControl = showUkraineControlPref;
+  // 전선(VIINA)을 켜면 최근 72시간 사건 점도 같이 찍는다. 같은 VIINA 스위치를 쓴다.
+  const { geojson: viinaEventDotsData } = useViinaEventDots(showUkraineControl && globeReady);
 
   /** 올리기 직전 반증 탐색용 — RSS·LiveUA 텍스트. 없으면 게이트가 queried:false */
   const intelDisconfirmCorpus = useMemo(
@@ -7499,6 +7502,7 @@ export function GlobeDashboard({
     handleCivAircraftSelect,
     setHoveredMilAircraft,
     gdeltPinSymbols,
+    viinaEventDotsData,
     handleGdeltPinClick,
     handleGdeltPinHover,
     aisDisplayPoints,
