@@ -9796,7 +9796,10 @@ function GlobeDashboardView({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
-      <AnnualReportNoteModal lang={labelLanguage} />
+      <AnnualReportNoteModal
+        lang={labelLanguage}
+        onFlyTo={(lat, lng) => unifiedFlyTo(lat, lng, 1.1, prefersReducedMotion() ? 0 : 900)}
+      />
       {/* CRINK 기지·해협 「7일 OSINT 카니우 보고서」 — 3D 블록·해협 마커가 같은 창을 연다 */}
       <CrinkOsintReportModal lang={labelLanguage} />
       {/* 함선 심층 OSINT 카니우 보고서 — 마커·호버 카드·AnalysisPanel의 CTA가 여는 양피지 시트 */}

@@ -46,6 +46,11 @@ export type AnnualContingency = {
   prevTier?: ContingencyTier | null;
   /** 지난해판에서 이 건이 적힌 PDF 쪽(지난해판 기준). 30건에 없었으면 「기타 우려」 쪽이거나 생략 */
   prevPdfPage?: number;
+  /**
+   * 지도에서 보기용 지역 중심 좌표. 사건이 일어난 정확한 지점이 아니라 우리가 고른 근사값이다.
+   * 장소가 없는 건(AI 사이버공격·대형 테러)은 비운다.
+   */
+  geo?: { lat: number; lng: number };
 };
 
 /** 지난해판 대비 */
