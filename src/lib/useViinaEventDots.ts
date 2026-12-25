@@ -28,6 +28,7 @@ export function nextViinaDotDelay(failures: number): number {
 export function useViinaEventDots(enabled: boolean): {
   geojson: GeoJSON.FeatureCollection;
   latestDay: string | null;
+  windowDays: number;
 } {
   const [data, setData] = useState<ViinaRecentDots | null>(null);
 
@@ -83,5 +84,9 @@ export function useViinaEventDots(enabled: boolean): {
   }, [enabled]);
 
   const geojson = useMemo(() => (enabled ? buildViinaDotGeoJson(data) : EMPTY), [enabled, data]);
-  return { geojson, latestDay: enabled ? (data?.latestDay ?? null) : null };
+  return {
+    geojson,
+    latestDay: enabled ? (data?.latestDay ?? null) : null,
+    windowDays: enabled ? Math.max(1, data?.days.length ?? 3) : 3,
+  };
 }
