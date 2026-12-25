@@ -1140,3 +1140,14 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 ## 북한 매체(조선중앙통신 등) 표시 원칙
 
 필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.
+
+## 이메일 확인 링크는 버튼을 눌러야 확인된다 (2026-12-26)
+
+필성 님 신고: 매일 브리핑은 잘 오는데 심층 보고서 확인 링크를 열면 「링크가 유효하지 않습니다」가 떴다. 사이트 `GET /email/confirm`이 열리자마자 워커를 불러 `confirm_token`을 NULL로 지웠기 때문에, 메일 앱·보안 스캐너의 프리페치나 두 번째 열기가 토큰을 먼저 쓰면 실제로 연 화면에 invalid가 떴다. 워커 확인 처리의 `catch`도 DB 오류까지 `invalid`로 돌려줘 원인을 가릴 수 없었다.
+
+- **화면(`GET`)**: `src/app/email/confirm/route.ts`의 `GET`은 토큰을 쓰지 않고(워커를 부르지 않는다) 확인 버튼이 있는 화면만 그린다. 화면 문구·CSS는 `confirmPage.ts`, 다크 머리띠(`#02040A`)와 라이트 카드(`#FFFFFF`)는 `/email/done`과 같다. JavaScript 없이 동작하는 `<form method="post" action="/email/confirm">`이고, 토큰과 심층 분야(`cats`)는 hidden input으로 넘긴다. `cache-control: no-store`·`referrer-policy: no-referrer`·`x-robots-tag: noindex, nofollow`. 토큰 형식(64자 hex)이 아니면 워커를 부르지 않고 `/email/done?result=invalid`로 303 보낸다.
+- **처리(`POST`)**: `POST /email/confirm`이 왔을 때만 `emailWorkerAction`으로 워커를 불러 토큰을 소비하고 `/email/done?result=…`(confirmed·confirmed-deep·invalid·error)로 303 보낸다.
+- **워커**: `GET /email/confirm`은 예전 그대로 직접 호출·기존 테스트와 호환된다. 확인 처리 중 예외는 `console.error("[email-confirm] …")`(토큰 원문은 남기지 않는다)로 남기고, `?format=json`이면 500 `{ ok:false, state:"error" }`, 직접 연 HTML이면 500 오류 쪽지를 돌려준다.
+- **오류 분리**: `src/lib/emailWorker.ts`의 `EmailActionState`에 `error`가 생겼다. 워커 5xx, `state:"error"`, JSON이 아닌 응답, 타임아웃·네트워크 예외는 모두 `error`이고 `invalid`는 토큰 형식 오류나 워커가 `state:"invalid"`를 준 경우뿐이다. `EmailDoneCopy.tsx`의 `result=error`는 「일시적인 서버 오류로 확인을 마치지 못했습니다. 잠시 뒤 같은 링크를 다시 열어 주세요.」(KO/EN)를 보여 준다.
+- **테스트**: `src/app/email/confirm/route.test.ts`(GET 비소비·폼·POST 처리·오류), `src/lib/emailWorker.test.ts`(오류 매핑), `src/app/email/done/EmailDoneCopy.test.ts`, `emailConfirmWelcome.test.ts`(워커 500·로그에 토큰 없음).
+- **한계**: 실제 메일 앱의 프리페치를 재현한 것이 아니라, GET이 워커를 부르지 않는다는 점을 단위 테스트로 확인했다. 화면 모양은 실제 브라우저로 보지 못했다.

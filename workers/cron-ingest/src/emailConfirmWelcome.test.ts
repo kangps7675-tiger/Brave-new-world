@@ -324,6 +324,69 @@ describe("확인 직후 1회 발송", () => {
   });
 });
 
+describe("워커 확인 처리의 서버 오류 — 무효 토큰(invalid)과 가른다", () => {
+  const brokenDb = (message: string): D1Database =>
+    ({
+      prepare() {
+        throw new Error(message);
+      },
+    }) as unknown as D1Database;
+
+  it("DB 오류면 JSON 500 {ok:false, state:'error'}를 돌려주고, 로그에 토큰 원문은 남기지 않는다", async () => {
+    const token = "b".repeat(64);
+    const url = `https://w.test/email/confirm?token=${token}&format=json`;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await handleEmailRequest(
+        new Request(url, { headers: { accept: "application/json" } }),
+        env(brokenDb("D1_ERROR: no such column: deep_report_at")),
+        new URL(url),
+      );
+      expect(res?.status).toBe(500);
+      expect(await res!.json()).toMatchObject({ ok: false, state: "error" });
+      expect(errorSpy).toHaveBeenCalled();
+      const logged = errorSpy.mock.calls.flat().map(String).join(" ");
+      expect(logged).toContain("no such column");
+      expect(logged).not.toContain(token);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("format=json이 아닌 직접 링크 요청에도 500과 오류 안내를 돌려준다", async () => {
+    const token = "c".repeat(64);
+    const url = `https://w.test/email/confirm?token=${token}`;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await handleEmailRequest(
+        new Request(url),
+        env(brokenDb("D1_ERROR: database is locked")),
+        new URL(url),
+      );
+      expect(res?.status).toBe(500);
+      const html = await res!.text();
+      expect(html).toContain("일시적인 서버 오류로 확인을 마치지 못했습니다");
+      expect(html).toContain("잠시 뒤 같은 링크를 다시 열어 주세요");
+      expect(html).not.toContain("링크가 유효하지 않습니다");
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("행이 없는 진짜 무효 토큰은 지금처럼 200 state:invalid다", async () => {
+    const { db } = makeDb();
+    const token = "d".repeat(64);
+    const url = `https://w.test/email/confirm?token=${token}&format=json`;
+    const res = await handleEmailRequest(
+      new Request(url, { headers: { accept: "application/json" } }),
+      env(db),
+      new URL(url),
+    );
+    expect(res?.status).toBe(200);
+    expect(await res!.json()).toMatchObject({ ok: false, state: "invalid" });
+  });
+});
+
 describe("워커→사이트 내부 인증 — 확인 직후 브리핑이 /api 읽기 가드를 통과한다", () => {
   it("INGEST_CRON_SECRET 을 Authorization: Bearer 로 붙여 브리핑 본문이 나간다(없으면 403 으로 브리핑 실패)", async () => {
     const siteCalls: { path: string; authorization: string | null }[] = [];
