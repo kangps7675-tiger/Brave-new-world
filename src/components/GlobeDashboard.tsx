@@ -149,6 +149,9 @@ import { FeedDrawer } from "@/components/globe/FeedDrawer";
 import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
+import { ModeSelectorDropdown } from "@/components/globe/ModeSelectorDropdown";
+import { globeModePatch, missingSignalLayers, recommendModeForSignal, type GlobeModeId } from "@/lib/globeModes";
+import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
@@ -1897,6 +1900,40 @@ function GlobeDashboardView({
     }) as typeof toggleCategoryPrefsRaw,
     [pinUserLayers, toggleCategoryPrefsRaw],
   );
+  /**
+   * 「모드 선택」 프리셋(관측 · 전술 · 거시·진영) — 프리셋이 정한 레이어 값만 칩을 누를 때와
+   * 같은 길(`togglePref`)로 하나씩 맞춘다. 레이어 상한 자동 강등·유저 의도 고정(pin)이 똑같이 돈다.
+   * 이미 그 값인 키는 건드리지 않는다.
+   */
+  const applyGlobeModePreset = useCallback(
+    (modeId: GlobeModeId) => {
+      const patch = globeModePatch(modeId) as unknown as Record<string, boolean>;
+      const current = peekDraftPrefs() as unknown as Record<string, unknown>;
+      const setPref = togglePref as unknown as (key: keyof LayerPrefs, value: boolean) => void;
+      for (const [key, value] of Object.entries(patch)) {
+        if (current[key] === value) continue;
+        setPref(key as keyof LayerPrefs, value);
+      }
+    },
+    [peekDraftPrefs, togglePref],
+  );
+  /**
+   * 「핵심 선행 신호」의 「지구본에서 보기」에 붙인 최소 연동 — GPS 재밍 · 해협 · 훈련 · 전선처럼
+   * 신호에 맞는 레이어가 꺼져 있으면 함께 켜고 1줄 토스트로 알린다(`recommendModeForSignal`).
+   * 이미 켜져 있거나 켤 레이어가 없는 신호(예측시장 · 거시)는 아무 것도 하지 않는다 — flyTo 동작 그대로.
+   */
+  const applySignalModeHint = useCallback(
+    (input: { kind?: string | null; text?: string | null }) => {
+      const rec = recommendModeForSignal(input);
+      if (!rec || rec.enable.length === 0) return;
+      const missing = missingSignalLayers(peekDraftPrefs(), rec);
+      if (missing.length === 0) return;
+      const setPref = togglePref as unknown as (key: keyof LayerPrefs, value: boolean) => void;
+      for (const key of missing) setPref(key, true);
+      pushGlobeModeNotice({ ko: `신호 맞춤 · ${rec.ko}`, en: `Signal match · ${rec.en}` });
+    },
+    [peekDraftPrefs, togglePref],
+  );
 
   useEffect(() => {
     const perf = loadPerfPrefs();
@@ -3375,9 +3412,10 @@ function GlobeDashboardView({
         setMobileAppTab("map");
         return;
       }
+      applySignalModeHint({ kind: model.signal.kind, text: `${model.label} ${model.detail}` });
       unifiedFlyTo(focus.lat, focus.lng, 0.9);
     },
-    [isPhoneUi, unifiedFlyTo],
+    [isPhoneUi, unifiedFlyTo, applySignalModeHint],
   );
   /**
    * 히어로 «실시간 시그널» — 2일 전 UN 보도자료보다 오늘 물리 이상치·예측시장 급등락·
@@ -3408,9 +3446,15 @@ function GlobeDashboardView({
         setMobileAppTab("map");
         return;
       }
+      if (heroLivePriority) {
+        applySignalModeHint({
+          kind: heroLivePriority.kind,
+          text: `${heroLivePriority.label} ${heroLivePriority.detail}`,
+        });
+      }
       unifiedFlyTo(focus.lat, focus.lng, 0.9);
     },
-    [isPhoneUi, unifiedFlyTo, labelLanguage],
+    [isPhoneUi, unifiedFlyTo, labelLanguage, heroLivePriority, applySignalModeHint],
   );
 
   // 창을 다시 열면 권유는 끝 — 닫기 전에 떠 있던 단추가 뒤에서 살아나지 않게 지운다
@@ -8377,6 +8421,8 @@ function GlobeDashboardView({
           첫 3초 핵심 선행 신호 히어로 — 지구본 위 가운데, 상단 검색 줄 바로 아래.
           왼쪽 독과 오른쪽 기둥(도크·수신함) 사이의 빈 자리에만 앉도록 좌우 여백을 비워 둔다.
           위쪽은 HoverNav가 재는 실제 크롬 높이(--hover-nav-visible-height) 아래로 둔다 — 컴팩트에서도 겹치지 않는다.
+          왼쪽 여백 7.5rem — 왼쪽 맨 위 「모드 선택 ▸」 단독 버튼(약 6.5rem 폭)이 따로 서는 자리를 비워 둔다
+          (2026-12-26. 4.5rem이면 좁은 데스크톱 폭에서 배너와 버튼이 겹쳤다).
         */}
         {globeFirstSignalHeroVisible ? (
           <div
@@ -8384,7 +8430,7 @@ function GlobeDashboardView({
             className={`pointer-events-none absolute flex justify-center px-2 ${zc("mapControl")}`}
             style={{
               top: "calc(var(--hover-nav-visible-height, 4.5rem) + 0.45rem)",
-              left: isCompactUi ? "0.75rem" : "4.5rem",
+              left: isCompactUi ? "0.75rem" : "7.5rem",
               right: "calc(min(26rem, 92vw) + 1rem)",
             }}
           >
@@ -8398,6 +8444,23 @@ function GlobeDashboardView({
               onGoToLive={handleGoToLiveSignal}
             />
           </div>
+        ) : null}
+
+        {/*
+          좌측 맨 위 단독 「모드 선택 ▸」 — 왼쪽 세로 독(LeftIconDock)과 떨어져 따로 서고,
+          누르면 오른쪽으로 팝오버(목적별 모드 3개 · 바탕 지도 · 72시간 재생)가 펼쳐진다.
+          대부분의 동작(프리셋 적용 · 토스트 · 단축키)은 `ModeSelectorDropdown`과 `globeModes.ts` 안에 있다.
+          사건 카드 피드(좁은 화면)는 이 노드 뒤에 그려져 같은 층을 덮으므로 피드 화면에서는 보이지 않는다.
+        */}
+        {!isPhoneUi ? (
+          <ModeSelectorDropdown
+            lang={labelLanguage}
+            prefs={draftPrefs}
+            onSelectMode={applyGlobeModePreset}
+            basemapMode={basemapMode}
+            onBasemapModeChange={handleBasemapModeChange}
+            compact={isCompactUi}
+          />
         ) : null}
 
 
