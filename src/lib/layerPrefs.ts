@@ -149,6 +149,11 @@ export type LayerPrefs = {
   /** 비군사 전략 인프라(해협에 닿은 에너지 터미널·항만) 라임 별 — 기본 ON */
   showStrategicInfra: boolean;
   /**
+   * 주요국 10개국 전군 편제 (지휘부·전구·함대·서비스 본부 공개 목록) — 다이아몬드 마커.
+   * 배경 참조 레이어라 기본 OFF. 레이어 패널 「군사동향」에서 켠다.
+   */
+  showMajorMilitaryOob: boolean;
+  /**
    * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
    * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
    * 레이어 서랍 「군사 · 안보」에서 켠다. (#502)
@@ -444,6 +449,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
   showCrinkBases: false,
   showStrategicInfra: true,
+  /** 주요국 전군 편제 — 배경 참조 레이어, 기본 OFF */
+  showMajorMilitaryOob: false,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
   showNuclearStockpiles: false,
   showInternetExchanges: false,

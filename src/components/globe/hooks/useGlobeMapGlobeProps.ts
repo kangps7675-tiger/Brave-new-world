@@ -243,6 +243,10 @@ export interface UseGlobeMapGlobePropsParams {
   showCrinkBases?: boolean;
   /** 비군사 전략 인프라 라임 별 */
   showStrategicInfra?: boolean;
+  /** 주요국 전군 편제 (10개국 지휘부·전구·함대) */
+  showMajorMilitaryOob?: boolean;
+  /** 편제 마커 클릭 — 사이트 id로 드로어를 연다 */
+  onSelectOobSite?: (siteId: string) => void;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -349,6 +353,8 @@ export function buildGlobeMapProps(
     showNuclearSubWatch = false,
     showCrinkBases = false,
     showStrategicInfra = false,
+    showMajorMilitaryOob = false,
+    onSelectOobSite,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -399,6 +405,8 @@ export function buildGlobeMapProps(
     showNuclearSubWatch,
     showCrinkBases,
     showStrategicInfra,
+    showMajorMilitaryOob,
+    onSelectOobSite,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,
     missileRangeFc: missileRangeFc,

@@ -123,7 +123,7 @@ describe("시그널 데스크 · UKMTO 탭", () => {
   it("카테고리 탭 순서 — 전체 바로 다음 첫 카테고리가 UKMTO다", () => {
     const html = desk();
     const order = [...html.matchAll(/data-desk-cat-tab="([^"]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["all", "ukmto", "defense", "macro", "energy", "trade", "security"]);
+    expect(order).toEqual(["all", "ukmto", "defense", "mil", "macro", "energy", "trade", "security"]);
     expect(html).toContain('data-desk-cat-tab="ukmto"');
     expect(html).toContain("UKMTO");
   });

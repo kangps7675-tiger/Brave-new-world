@@ -434,6 +434,18 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - **코드**: `src/components/globe/StrategicInfraLayer.tsx`(별 이미지를 캔버스로 구워 등록하고 스타일이 다시 읽힐 때 다시 등록, 누르면 이름·역할·출처·확인일·좌표 상태 카드), `src/lib/strategicInfraStar.ts`. 설정 키 `showStrategicInfra`(기본 켜짐, 지정학 화면에서만, 레이어 칸 수와 첫 화면 개수에 세지 않는다). 레이어 패널 「전략 인프라 (비군사)」.
 - **한계**: 위키백과 문서를 읽은 보관본으로 확인했고 가동 상태는 그 뒤에 바뀌었을 수 있다(에일라트는 2025년 7월 가동 중단 보도가 문서에 있고 지금 상태는 확인하지 못했다). 별 크기·줌별 크기는 화면으로 못 본 시작값이다(샌드박스에 WebGL이 없다). 후데이다·아덴·초르노모르스크·투압세·타만은 문서를 확인하지 못해 뺐다. 첫 화면 개수 검사(`firstScreen.test.ts`)에서 이 키를 세지 않도록 예외에 넣었다.
 
+## 주요국 10개국 전군 편제 · 군사동향 카테고리 (2026-12-25, 필성 지시)
+
+핵심 10개국(미국·중국·러시아·한국·일본·북한·이란·영국·프랑스·인도)의 **공개 지휘부·전구·함대·서비스 본부**를 편제 트리(`parentId`)와 좌표로 올린다. 「지도에도 추가, 시그널엔 군사이동동향 위주, 화면 좌측에 군사동향 카테고리」 지시.
+- **자료**: `src/data/majorMilitaryOob.ts`(147개 지휘부 · 100개 본부 사이트). 값마다 출처 URL·확인일(`2026-12-25`)·`confidence`(official/public/estimate)·`coordPrecision`(base/city)을 둔다. 좌표는 Wikidata P625·기존 저장소 OSINT 좌표·공개 문서 좌표이고 `(0,0)`은 없다. 북한 10곳은 모두 `estimate`(「공개 추정 · 공식 미발표」)로 적는다. 같은 건물·기지에 모인 지휘부는 `siteId`를 공유해 지도 마커 한 점으로 묶는다.
+- **레이어 패널**: 새 top-level 카테고리 「군사동향」(`military-trend`)을 「군사 · 안보」 뒤에 더하고 그 안에 「주요국 전군 편제 (지휘·전구·함대)」(`major-military-oob` → `showMajorMilitaryOob`, 기본 OFF, 지정학 모드 전용) 하나를 둔다. 기존 「군사 · 안보」 카테고리와 항목은 그대로다.
+- **지도**: `src/components/globe/MajorOobLayer.tsx` + `src/lib/majorOobIcon.ts` — 군종별 다이아몬드 아이콘(합동 앰버·전략 적색·해군 파랑·공군 하늘·우주 보라·육군 초록), MapLibre 심볼 충돌 배치로 겹침을 솎아 낸다. 호버는 가벼운 미리보기 카드, **클릭**해야 드로어가 열리고 flyTo 한다.
+- **함대 ↔ 추적 함정**: `src/lib/majorOobFlagshipLinks.ts` — 저장소의 `usCarriers.ts`·`foreignCarriers.ts` 위치 문구(모항·배치)와 맞을 때만 잇는다(예: 7함대↔요코스카 USS George Washington, 북해함대↔칭다오 랴오닝, 자위함대↔이즈모·가가). 함대의 「실시간 위치」 점은 만들지 않고, 문구가 바뀌면 연결이 끊긴다. 규칙에 없는 지휘부·인도 항모(자료에 사령부 소속 없음)·`nuclearSubs.ts`(72시간 공개 확인 기록)는 잇지 않는다.
+- **드로어**: `src/components/globe/MajorOobDrawer.tsx` — 데스크톱 오른쪽 슬라이드, 모바일(<768px) 바텀 시트. 지휘 계층·하위/형제 지휘부·연결 함정(공개 위치·기준일)·이미 받아 둔 속보 중 이 지휘부에 걸리는 최근 동향(`majorOobActivity.ts`, 없으면 「최근 확인된 동향 없음」)·권역 수렴 관측·출처 링크. `prefers-reduced-motion`에서는 슬라이드 모션을 끈다.
+- **시그널 「군사동향」 탭**: `LiveFlashDesk` 카테고리 탭에 `mil`(「군사동향」/“Mil. Moves”)을 국방부 탭 뒤에 더한다. `src/lib/militaryMovementSignal.ts`가 군사 주체 + 움직임 낱말을 둘 다 가진 속보만 고른다(함정·훈련·미사일·전개·경계·지휘부). 국내 정치·시장·스포츠는 거른다.
+- **훈련 연장 · 다중 축 수렴 관측**: `src/lib/exerciseConvergenceWatch.ts` — 나라·분쟁을 하드코딩하지 않고 좌표 하버사인 반경(기본 600km)·롤링 72시간으로 신호를 클러스터로 묶는다. 종료 예정일이 지났는데 종료·철수 확인이 없는 훈련(`exerciseExtended`)이거나, 같은 클러스터에 3개 이상 독립 축(훈련 공지·항행경고·군용기/군함 밀집·공식 경고·발사/탄착 위험)이 모이면 「훈련 연장 · 다중 축 수렴 관측」 띠를 띄운다. 「침공 임박」 같은 예측 문구는 쓰지 않는다. 입력은 `useExerciseConvergenceObservations.ts`가 이미 받아 둔 상태 + `/api/military-exercises?all=1`(10분 TTL, 무료 라우트)만 쓴다.
+- **한계**: 지구본 화면에서 눌러 보지는 못했다(샌드박스에 WebGL 없음). `GlobeDashboard.tsx`는 파일이 커서 이 환경에서 scoped `tsc`가 메모리 초과로 돌지 않았다(다른 변경 파일은 전부 통과, lint·vitest로 확인). `showMajorMilitaryOob`는 기본 OFF다. 수렴 관측의 군용기·군함 밀집은 이미 받아 둔 목록이 있을 때만 보인다(항적 피드가 꺼져 있으면 그 축은 비어 있다).
+
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
 새 레이어·패널·모드는 **케이스 파일(기사 확인)의 증거 또는 판정에 연결될 때만** 노출한다.

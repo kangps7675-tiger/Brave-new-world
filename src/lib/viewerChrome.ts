@@ -29,6 +29,7 @@ export type LayerCategoryId =
   | "map"
   | "conflict"
   | "military"
+  | "military-trend"
   | "transport"
   | "intel"
   | "energy"
@@ -239,6 +240,7 @@ export const ECONOMY_MILITARY_BLOCK: Partial<LayerPrefs> = {
   showNuclearSubWatch: false,
   showCrinkBases: false,
   showStrategicInfra: false,
+  showMajorMilitaryOob: false,
   showMilitaryActivity: false,
   showUsCarriers: false,
   showDisguisedVessels: false,
@@ -385,6 +387,7 @@ const LIVE_FORCE_OFF: Partial<LayerPrefs> = {
   showNuclearSubWatch: false,
   showCrinkBases: false,
   showStrategicInfra: false,
+  showMajorMilitaryOob: false,
   showMilitaryBases: false,
   showRokMilitaryBases: false,
   showJapanMilitaryBases: false,
@@ -434,7 +437,7 @@ export const VIEWER_CHROME: Record<ViewerMode, ViewerChromePreset> = {
   conflict: {
     mode: "conflict",
     packageId: "frontline-live",
-    layerCategoryIds: ["map", "conflict", "military", "energy", "transport", "live"],
+    layerCategoryIds: ["map", "conflict", "military", "military-trend", "energy", "transport", "live"],
     forceLayerOn: CONFLICT_FORCE_ON,
     forceLayerOff: CONFLICT_FORCE_OFF,
     fetchGdelt: true,
