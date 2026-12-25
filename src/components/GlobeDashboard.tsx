@@ -14,6 +14,7 @@ import {
 import dynamic from "@/lib/clientDynamic";
 import {
   Suspense,
+  memo,
   startTransition,
   useCallback,
   useEffect,
@@ -783,7 +784,7 @@ function physicalInboxToStackItem(item: PhysicalFlashInboxItem): StackItem {
   };
 }
 
-export function GlobeDashboard({
+function GlobeDashboardView({
   viinaMeta = null,
   initialViewConfig = null,
   onBootProgress,
@@ -9714,4 +9715,10 @@ export function GlobeDashboard({
     </LocaleProvider>
   );
 }
+
+/**
+ * 로딩 막의 진행률은 0.2초마다 바뀐다. 대시보드를 그대로 두면
+ * 지구본이 뜨는 동안 그 틱마다 지도·속보 트리 전체가 다시 그려진다.
+ */
+export const GlobeDashboard = memo(GlobeDashboardView);
 
