@@ -27,6 +27,7 @@ export const KEYBOARD_GUIDE_ROWS: KeyboardGuideRow[] = [
   { keys: ["Esc"], ko: "열린 창과 패널 닫기", en: "Close the open window or panel" },
   { keys: ["?"], ko: "이 안내 다시 보기", en: "Show this guide again" },
   { keys: ["H"], ko: "화면 UI 숨기기 · 다시 보기", en: "Hide or show the interface" },
+  { keys: ["1", "2", "3"], ko: "모드 전환 (관측 · 전술 · 거시·진영)", en: "Switch mode (Observe · Tactical · Macro · Blocs)" },
 ];
 
 let open = false;

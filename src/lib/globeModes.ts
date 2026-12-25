@@ -1,0 +1,451 @@
+import type { LayerPrefs } from "@/lib/layerPrefs";
+
+/**
+ * 좌측 상단 「모드 선택 ▸」 드롭다운의 목적별 모드 3종(원클릭 프리셋).
+ *
+ * 지구본 아래 체크박스 줄(`ExternalLayerChips`)에는 성격이 다른 스위치가 한 줄에 섞여 있다.
+ * 전선·선박·군용기(실시간 움직임), 진영색(대전략), 인텔·지형(바탕), 72시간 재생(재생)을
+ * 목적별로 묶어 「관측 / 전술 / 거시·진영」 세 프리셋으로 한 번에 맞춘다.
+ *
+ * 이 파일은 React·네트워크가 없는 순수 계산만 둔다 — 테스트가 그대로 부른다.
+ *  - 프리셋: `GLOBE_MODES`(패치할 LayerPrefs 값) · `applyGlobeMode` · `detectGlobeMode`
+ *  - 단축키: `globeModeHotkeyFromEvent` (입력창·수식키·반복 입력은 무시)
+ *  - 신호 연동: `recommendModeForSignal`(핵심 선행 신호 → 모드·켜면 좋은 레이어)
+ */
+
+export type GlobeModeId = "observe" | "tactical" | "macro";
+export type GlobeModeLang = "ko" | "en";
+
+export type GlobeModeDef = {
+  id: GlobeModeId;
+  /** 키보드 1 / 2 / 3 */
+  hotkey: "1" | "2" | "3";
+  labelKo: string;
+  labelEn: string;
+  /** 이름 옆에 붙는 짧은 꼬리표 — 「기본 야경」처럼 성격을 한 낱말로 */
+  tagKo: string;
+  tagEn: string;
+  /** 팝오버에 적는 한 줄 설명 */
+  descKo: string;
+  descEn: string;
+  /** 모드를 바꿨을 때 뜨는 1줄 토스트 */
+  toastKo: string;
+  toastEn: string;
+  /**
+   * 이 모드로 바꿀 때 맞추는 값. 여기 없는 키는 사용자가 켜 둔 그대로 둔다
+   * (예: factionMode 「서방/반서방」↔「스윙·브릭스」 선택은 거시·진영 모드에서도 유지).
+   */
+  patch: Partial<LayerPrefs>;
+  /** 닫힌 버튼에 붙는 아주 작은 점 색 */
+  dotClass: string;
+};
+
+/** 팝오버에 보여 주는 순서 — 1 → 2 → 3 */
+export const GLOBE_MODE_IDS: readonly GlobeModeId[] = ["observe", "tactical", "macro"];
+
+/**
+ * 세 프리셋의 레이어 값.
+ *
+ * 서로 겹치지 않는다 — 어느 두 프리셋도 같은 키에 다른 값을 쓰므로
+ * 한 상태가 두 모드에 동시에 맞는 일은 없다(아래 detectGlobeMode 주석).
+ */
+export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
+  observe: {
+    id: "observe",
+    hotkey: "1",
+    labelKo: "관측",
+    labelEn: "Observe",
+    tagKo: "기본 야경",
+    tagEn: "Night view",
+    descKo: "깔끔한 야경 위에 실시간 신호 점·링만",
+    descEn: "Clean night view · live signal dots and rings only",
+    toastKo: "관측 모드 · 야경과 실시간 신호만",
+    toastEn: "Observe mode · night view and live signals only",
+    patch: {
+      showAis: false,
+      showAirTraffic: false,
+      showMilitaryActivity: false,
+      showFactionColors: false,
+      showUkraineControl: false,
+      showClouds: false,
+      showMilitaryExercises: false,
+      showMilitaryWarningZones: false,
+      showLaunchHazards: false,
+    },
+    dotClass: "bg-cv-termText3",
+  },
+  tactical: {
+    id: "tactical",
+    hotkey: "2",
+    labelKo: "전술",
+    labelEn: "Tactical",
+    tagKo: "실시간",
+    tagEn: "Live",
+    descKo: "전선·선박·군용기·군사훈련·탄착군",
+    descEn: "Front line · ships · military aircraft · drills · impact zones",
+    toastKo: "전술 모드 · 전선·선박·군용기·훈련·탄착군 켜짐",
+    toastEn: "Tactical mode · front, ships, military aircraft, drills, impact zones on",
+    patch: {
+      showAis: true,
+      showMilitaryActivity: true,
+      showUkraineControl: true,
+      showMilitaryExercises: true,
+      showMilitaryWarningZones: true,
+      showLaunchHazards: true,
+      showAirTraffic: false,
+      showClouds: false,
+      showFactionColors: false,
+    },
+    dotClass: "bg-cv-amber",
+  },
+  macro: {
+    id: "macro",
+    hotkey: "3",
+    labelKo: "거시·진영",
+    labelEn: "Macro · Blocs",
+    tagKo: "트레이딩",
+    tagEn: "Trading",
+    descKo: "진영색(서방/반서방·스윙/브릭스)·에너지·해협·예측시장",
+    descEn: "Faction colors (West/Anti-West · Swing/BRICS) · energy · straits · prediction markets",
+    toastKo: "거시·진영 모드 · 진영색·해협·에너지 켜짐",
+    toastEn: "Macro · Blocs mode · faction colors, straits, energy on",
+    patch: {
+      showFactionColors: true,
+      showAlliedBlocs: true,
+      showLogisticsRisk: true,
+      showShippingLanes: true,
+      showStrategicInfra: true,
+      showLngTerminals: true,
+      showAis: false,
+      showAirTraffic: false,
+      showMilitaryActivity: false,
+      showUkraineControl: false,
+      showClouds: false,
+      showMilitaryExercises: false,
+      showMilitaryWarningZones: false,
+      showLaunchHazards: false,
+    },
+    dotClass: "bg-cv-focus",
+  },
+};
+
+const HOTKEY_TO_MODE: Record<string, GlobeModeId> = {
+  "1": "observe",
+  "2": "tactical",
+  "3": "macro",
+};
+
+export function globeModeLabel(id: GlobeModeId, lang: GlobeModeLang): string {
+  const def = GLOBE_MODES[id];
+  return lang === "en" ? def.labelEn : def.labelKo;
+}
+
+export function globeModeTag(id: GlobeModeId, lang: GlobeModeLang): string {
+  const def = GLOBE_MODES[id];
+  return lang === "en" ? def.tagEn : def.tagKo;
+}
+
+export function globeModeDesc(id: GlobeModeId, lang: GlobeModeLang): string {
+  const def = GLOBE_MODES[id];
+  return lang === "en" ? def.descEn : def.descKo;
+}
+
+export function globeModeToast(id: GlobeModeId, lang: GlobeModeLang): string {
+  const def = GLOBE_MODES[id];
+  return lang === "en" ? def.toastEn : def.toastKo;
+}
+
+/** 이 모드가 맞추는 레이어 값(복사본이 아니라 고정 상수 — 읽기 전용으로 쓴다) */
+export function globeModePatch(id: GlobeModeId): Readonly<Partial<LayerPrefs>> {
+  return GLOBE_MODES[id].patch;
+}
+
+/** 지금 레이어 상태에 이 모드를 그대로 씌운 값 — 없는 키는 건드리지 않는다 */
+export function applyGlobeMode<T extends Partial<LayerPrefs>>(prefs: T, id: GlobeModeId): T {
+  return { ...prefs, ...GLOBE_MODES[id].patch };
+}
+
+/** 지금 값이 이 프리셋과 똑같은가 — 프리셋이 정한 키를 모두 같게 가졌을 때만 참 */
+export function matchesGlobeMode(prefs: Partial<LayerPrefs>, id: GlobeModeId): boolean {
+  const patch = GLOBE_MODES[id].patch as unknown as Record<string, unknown>;
+  return Object.keys(patch).every(
+    (key) => (prefs as Record<string, unknown>)[key] === patch[key],
+  );
+}
+
+/**
+ * 지금 레이어 상태가 어느 프리셋과 똑같은지.
+ * 셋 중 어디에도 맞지 않으면(사용자가 칩을 직접 만졌으면) null — 버튼 점은 흐리게 둔다.
+ *
+ * 세 프리셋은 서로 다른 키에 다른 값을 쓰므로(예: showAis — 관측·거시 false, 전술 true)
+ * 두 모드에 동시에 맞는 상태는 없다. 그래서 검사 순서는 결과를 바꾸지 않는다.
+ */
+export function detectGlobeMode(prefs: Partial<LayerPrefs>): GlobeModeId | null {
+  for (const id of GLOBE_MODE_IDS) {
+    if (matchesGlobeMode(prefs, id)) return id;
+  }
+  return null;
+}
+
+/* ── 키보드 1 / 2 / 3 ─────────────────────────────────────────── */
+
+export type GlobeModeKeyEvent = {
+  key?: string;
+  code?: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  repeat?: boolean;
+  isComposing?: boolean;
+  defaultPrevented?: boolean;
+};
+
+function isEditableNode(node: EventTarget | Element | null | undefined): boolean {
+  if (!node || typeof (node as Element).closest !== "function") return false;
+  const el = node as Element;
+  if ((el as HTMLElement).isContentEditable === true) return true;
+  return Boolean(
+    el.closest(
+      'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"]',
+    ),
+  );
+}
+
+/** 입력창·텍스트 영역·contentEditable 안이면 단축키를 쓰지 않는다 */
+export function shouldIgnoreGlobeModeHotkey(
+  target: EventTarget | null,
+  activeElement: Element | null = typeof document !== "undefined" ? document.activeElement : null,
+): boolean {
+  return isEditableNode(target) || isEditableNode(activeElement);
+}
+
+/** keydown 이벤트 하나가 모드 단축키(1/2/3)인지 보고, 해당 모드를 돌려준다. 아니면 null */
+export function globeModeForHotkey(event: GlobeModeKeyEvent): GlobeModeId | null {
+  if (event.defaultPrevented || event.isComposing || event.repeat) return null;
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
+  const key = typeof event.key === "string" ? event.key : "";
+  if (HOTKEY_TO_MODE[key]) return HOTKEY_TO_MODE[key];
+  // 다른 자판(한글 조합 등)에서 key가 다르게 와도 물리 키로 한 번 더 본다
+  const code = typeof event.code === "string" ? event.code : "";
+  if (code === "Digit1" || code === "Numpad1") return "observe";
+  if (code === "Digit2" || code === "Numpad2") return "tactical";
+  if (code === "Digit3" || code === "Numpad3") return "macro";
+  return null;
+}
+
+/** 이벤트를 보고 모드를 바꿔야 할지 판정한다 — 입력 중이면 null */
+export function globeModeHotkeyFromEvent(
+  event: GlobeModeKeyEvent,
+  target: EventTarget | null,
+  activeElement: Element | null = typeof document !== "undefined" ? document.activeElement : null,
+): GlobeModeId | null {
+  const mode = globeModeForHotkey(event);
+  if (!mode) return null;
+  if (shouldIgnoreGlobeModeHotkey(target, activeElement)) return null;
+  return mode;
+}
+
+/* ── 팝오버 열림/닫힘 ─────────────────────────────────────────── */
+
+/** Esc 키인가 — 팝오버를 닫는다 */
+export function isModeDropdownEscapeKey(event: { key?: string }): boolean {
+  return event.key === "Escape";
+}
+
+type ContainsLike = { contains?: (other: Node) => boolean } | null | undefined;
+
+/**
+ * 클릭한 곳이 드롭다운 바깥인가 — 바깥이면 닫는다.
+ * 루트가 아직 없으면(마운트 전) 닫지 않는다.
+ */
+export function isOutsideModeDropdown(target: unknown, root: ContainsLike): boolean {
+  if (!root) return false;
+  if (target == null) return false;
+  if (target === root) return false;
+  const contains = root.contains;
+  if (typeof contains !== "function") return false;
+  try {
+    return !contains.call(root, target as Node);
+  } catch {
+    return false;
+  }
+}
+
+/* ── 핵심 선행 신호 → 모드·레이어 권장 ──────────────────────── */
+
+export type GlobeSignalReason =
+  | "gps-jam"
+  | "chokepoint"
+  | "energy"
+  | "frontline"
+  | "exercise"
+  | "strike"
+  | "vessels"
+  | "milair"
+  | "prediction"
+  | "macro";
+
+export type GlobeSignalInput = {
+  /** 신호 종류 — LeadLagSignalKind(chokepoint·energy·power·dispatch·frontline·macro·treasury) 또는 실시간 시그널 kind(physical·prediction·trigger) */
+  kind?: string | null;
+  /** 신호 제목·설명을 합친 글 — 낱말로 필요한 레이어를 찾는다 */
+  text?: string | null;
+};
+
+export type GlobeSignalRecommendation = {
+  /** 이 신호를 볼 때 어울리는 모드 */
+  mode: GlobeModeId;
+  /** 꺼져 있으면 함께 켜면 좋은 레이어. 비어 있으면 켤 레이어가 없다는 뜻(모드 안내만) */
+  enable: Array<keyof LayerPrefs>;
+  reason: GlobeSignalReason;
+  ko: string;
+  en: string;
+};
+
+type SignalRule = {
+  reason: GlobeSignalReason;
+  /** 입력 종류가 이 값이면 낱말과 상관없이 이 규칙 (없으면 낱말로만) */
+  kinds?: string[];
+  pattern: RegExp;
+  mode: GlobeModeId;
+  enable: Array<keyof LayerPrefs>;
+  ko: string;
+  en: string;
+};
+
+/**
+ * 규칙 순서가 곧 우선순위다 — 더 구체적인 신호(GPS 재밍)가 일반 신호(선박)보다 먼저다.
+ * 낱말은 한국어·영어를 함께 본다. 새 신호를 붙일 때는 여기에 한 줄만 더한다.
+ */
+const SIGNAL_RULES: SignalRule[] = [
+  {
+    reason: "gps-jam",
+    pattern: /\bgps\b|재밍|전파\s?교란|전자전|\bjamm?ing\b|\bgnss\b|\bspoof\w*/i,
+    mode: "tactical",
+    enable: ["showGpsInterference"],
+    ko: "GPS 재밍 레이어 켜짐",
+    en: "GPS jamming layer on",
+  },
+  {
+    reason: "chokepoint",
+    kinds: ["chokepoint"],
+    pattern: /호르무즈|바브엘만데브|대만\s?해협|수에즈|말라카|해협|통항|항로|운항|우회|선사|\bchokepoint\b|\bhormuz\b|\bbab\s?el\b|\bmandeb\b|\btaiwan\s?strait\b|\bsuez\b|\bmalacca\b|\btransit\b|\bshipping\b|\brerout\w*/i,
+    mode: "macro",
+    enable: ["showLogisticsRisk", "showShippingLanes"],
+    ko: "해협·항로 레이어 켜짐",
+    en: "Straits & shipping lanes on",
+  },
+  {
+    reason: "energy",
+    kinds: ["energy", "power"],
+    pattern: /에너지|\blng\b|원유|가스|유가|정유|발전|전력|\benergy\b|\bcrude\b|\boil\b|\bgas\b|\brefin\w*|\bpower\s?grid\b/i,
+    mode: "macro",
+    enable: ["showStrategicInfra", "showLngTerminals"],
+    ko: "에너지 시설 레이어 켜짐",
+    en: "Energy facilities layer on",
+  },
+  {
+    reason: "frontline",
+    kinds: ["frontline"],
+    pattern: /전선|우크라|교전|공격|\bfront\s?line\b|\bukrain\w*|\boffensive\b|\bshelling\b/i,
+    mode: "tactical",
+    enable: ["showUkraineControl"],
+    ko: "전선 레이어 켜짐",
+    en: "Front line layer on",
+  },
+  {
+    reason: "exercise",
+    pattern: /훈련|사격|\bexercise\b|\bdrill\b|\bmaneuver\b/i,
+    mode: "tactical",
+    enable: ["showMilitaryExercises"],
+    ko: "군사훈련 구역 켜짐",
+    en: "Military exercise zones on",
+  },
+  {
+    reason: "strike",
+    pattern: /탄착|미사일|발사체|낙하|\bimpact\s?zone\b|\blaunch\s?(hazard|zone)\b|\bmissile\b/i,
+    mode: "tactical",
+    enable: ["showLaunchHazards"],
+    ko: "탄착 위험구역 켜짐",
+    en: "Launch impact zones on",
+  },
+  {
+    reason: "vessels",
+    pattern: /선박|항적|유조선|\bais\b|\bvessel\w*|\bship\w*|\btanker\w*|\bcarrier\s?group\b/i,
+    mode: "tactical",
+    enable: ["showAis"],
+    ko: "선박 레이어 켜짐",
+    en: "Ship layer on",
+  },
+  {
+    reason: "milair",
+    pattern: /군용기|항공기|정찰기|\bmilitary\s?air\w*|\baircraft\b|\bfighter\b|\bbomber\b/i,
+    mode: "tactical",
+    enable: ["showMilitaryActivity"],
+    ko: "군용기 레이어 켜짐",
+    en: "Military aircraft layer on",
+  },
+  {
+    reason: "prediction",
+    kinds: ["prediction"],
+    pattern: /예측시장|폴리마켓|칼시|확률|\bpolymarket\b|\bkalshi\b|\bprediction\b/i,
+    mode: "macro",
+    enable: [],
+    ko: "예측시장 신호 · 거시·진영 모드가 어울립니다",
+    en: "Prediction-market signal · Macro · Blocs mode fits",
+  },
+  {
+    reason: "macro",
+    kinds: ["macro", "treasury"],
+    pattern: /거시|국채|금리|달러|유동성|매크로|\btreasury\b|\byield\w*|\bdollar\b|\bmacro\b/i,
+    mode: "macro",
+    enable: [],
+    ko: "거시 신호 · 거시·진영 모드가 어울립니다",
+    en: "Macro signal · Macro · Blocs mode fits",
+  },
+];
+
+/**
+ * 핵심 선행 신호(또는 급보 신호) 하나를 보고, 이 신호를 볼 때 켜 두면 좋은
+ * 레이어와 어울리는 모드를 고른다. 맞는 규칙이 없으면 null.
+ */
+export function recommendModeForSignal(
+  input: GlobeSignalInput | null | undefined,
+): GlobeSignalRecommendation | null {
+  if (!input) return null;
+  const kind = typeof input.kind === "string" ? input.kind.toLowerCase() : "";
+  // 공식 원문(dispatch)은 실시간 움직임 신호가 아니라 제목 낱말로 레이어를 켜지 않는다
+  if (kind === "dispatch") return null;
+  const text = typeof input.text === "string" ? input.text : "";
+  const haystack = kind ? `${kind} ${text}` : text;
+  for (const rule of SIGNAL_RULES) {
+    if (rule.kinds && kind && rule.kinds.includes(kind)) {
+      return {
+        mode: rule.mode,
+        enable: [...rule.enable],
+        reason: rule.reason,
+        ko: rule.ko,
+        en: rule.en,
+      };
+    }
+    if (rule.pattern.test(haystack)) {
+      return {
+        mode: rule.mode,
+        enable: [...rule.enable],
+        reason: rule.reason,
+        ko: rule.ko,
+        en: rule.en,
+      };
+    }
+  }
+  return null;
+}
+
+/** 권장 레이어 가운데 지금 꺼져 있는 것만 고른다 */
+export function missingSignalLayers(
+  prefs: Partial<LayerPrefs>,
+  rec: GlobeSignalRecommendation,
+): Array<keyof LayerPrefs> {
+  const record = prefs as unknown as Record<string, unknown>;
+  return rec.enable.filter((key) => record[key] !== true);
+}

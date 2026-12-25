@@ -62,7 +62,7 @@ export function AxisArmsPanel({
   }, [highlightPair, hubId]);
 
   return (
-    <aside className="pointer-events-auto absolute right-3 top-20 z-[600] flex max-h-[min(70vh,520px)] w-[min(92vw,320px)] flex-col overflow-hidden rounded-2xl border border-orange-300/20 bg-[#140f0a]/92 shadow-2xl">
+    <aside className="pointer-events-auto absolute right-3 top-20 z-[600] flex max-h-[min(70vh,520px)] w-[min(92vw,320px)] flex-col overflow-hidden rounded-2xl border border-orange-300/20 bg-[#140f0a] shadow-2xl">
       <div className="flex items-start justify-between gap-2 border-b border-orange-200/10 px-3 py-2.5">
         <div className="min-w-0">
           <nav

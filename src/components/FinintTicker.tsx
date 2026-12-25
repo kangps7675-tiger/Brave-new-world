@@ -67,7 +67,7 @@ function FinintTickerInner({ compact = false }: { compact?: boolean } = {}) {
 
   return (
     <section
-      className="finint-ticker tone-chip overflow-hidden rounded-xl border border-sky-300/15 bg-[#071225]/85 shadow-lg"
+      className="finint-ticker tone-chip overflow-hidden rounded-xl border border-sky-300/15 bg-[#071225] shadow-lg"
       aria-labelledby="finint-ticker-title"
     >
       <div

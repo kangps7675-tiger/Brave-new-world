@@ -35,7 +35,7 @@ export function GscpiGauge({ reading, lang, compact = false, className = "" }: G
     if (!compact) return null;
     return (
       <div
-        className={`gscpi-gauge tone-chip flex items-center gap-2.5 rounded-xl border border-emerald-200/20 bg-[#0a1f18]/85 px-3 py-2 ${
+        className={`gscpi-gauge tone-chip flex items-center gap-2.5 rounded-xl border border-emerald-200/20 bg-[#0a1f18] px-3 py-2 ${
           light ? "text-slate-700" : "text-emerald-100/70"
         } ${className}`}
         title={gscpiDisclaimer(lang)}
@@ -112,7 +112,7 @@ export function GscpiGauge({ reading, lang, compact = false, className = "" }: G
   const legacyColor = gscpiLevelColor(reading.level);
   return (
     <div
-      className={`gscpi-gauge tone-chip min-w-0 overflow-hidden rounded-2xl border border-slate-600/30 bg-[#0b1020]/90 px-3 py-3 shadow-lg sm:px-4 ${className}`}
+      className={`gscpi-gauge tone-chip min-w-0 overflow-hidden rounded-2xl border border-slate-600/30 bg-[#0b1020] px-3 py-3 shadow-lg sm:px-4 ${className}`}
     >
       <div className="flex min-w-0 items-center justify-between gap-2">
         <p className="min-w-0 truncate text-meta font-semibold tracking-wide text-slate-300">

@@ -723,7 +723,7 @@ describe("국책·인프라 투자 — 금색(gold) 배너", () => {
     expect(html).toContain('data-flash-badge-tone="gold"');
     expect(html).toContain("border-yellow-400/55");
     expect(html).toContain("border-l-[#eab308]");
-    expect(html).toContain("bg-cv-termBg/95");
+    expect(html).toContain("bg-cv-termBg");
     expect(html).toContain("rounded-[2px]");
     expect(html).toContain("text-cv-amberText");
     expect(html).toContain("국책·인프라 투자 · Reuters");
@@ -787,7 +787,7 @@ describe("긴급공시·무기수출 — 시안(cyan) 배너", () => {
     expect(html).toContain("rounded-[2px]");
     expect(html).toContain("border-cyan-400/55");
     expect(html).toContain("border-l-[#22d3ee]");
-    expect(html).toContain("bg-cv-termBg/95");
+    expect(html).toContain("bg-cv-termBg");
     expect(html).toContain("text-cyan-300");
     expect(html).toContain("긴급공시·무기수출");
     expect(html).toContain("data-breaking-flash-reason");

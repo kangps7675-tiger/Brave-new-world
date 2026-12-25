@@ -104,7 +104,7 @@ export function createNavalActivityPinElement(
     "font-weight:600",
     "color:#fff8ed",
     "text-shadow:0 1px 3px rgba(0,0,0,0.85)",
-    "background:rgba(15,23,42,0.82)",
+    "background:#03070f",
     `border:1px ${approx ? "dashed" : "solid"} ${color}99`,
     "border-radius:6px",
     "padding:1px 6px",

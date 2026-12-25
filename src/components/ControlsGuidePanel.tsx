@@ -59,7 +59,7 @@ export function ControlsGuidePanel({ open, lang, onClose }: Props) {
         onClick={dismiss}
       />
       <aside
-        className={`intel-panel fixed left-1/2 top-[min(12vh,5.5rem)] ${zc("panel")} flex max-h-[min(78vh,36rem)] w-[min(calc(100vw-1.5rem),26rem)] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-sky-300/25 bg-[#071422]/96 shadow-2xl`}
+        className={`intel-panel fixed left-1/2 top-[min(12vh,5.5rem)] ${zc("panel")} flex max-h-[min(78vh,36rem)] w-[min(calc(100vw-1.5rem),26rem)] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-sky-300/25 bg-[#071422] shadow-2xl`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="controls-guide-title"

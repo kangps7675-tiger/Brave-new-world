@@ -545,7 +545,7 @@ export function countryHintForEconNav(navId: string): string | null {
 }
 
 export function insightRiskToCss(level: InsightRiskLevel): string {
-  if (level === "CRITICAL") return "border-rose-500/60 bg-rose-950/80 text-rose-100";
+  if (level === "CRITICAL") return "border-rose-500/60 bg-rose-950 text-rose-100";
   if (level === "HIGH") return "border-amber-400/55 bg-amber-950/70 text-amber-100";
   return "border-emerald-400/50 bg-emerald-950/70 text-emerald-100";
 }

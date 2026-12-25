@@ -1,0 +1,147 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ModeSelectorDropdown } from "@/components/globe/ModeSelectorDropdown";
+import { applyGlobeMode } from "@/lib/globeModes";
+import { DEFAULT_LAYER_PREFS } from "@/lib/layerPrefs";
+
+const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+
+function render(overrides: Partial<Parameters<typeof ModeSelectorDropdown>[0]> = {}) {
+  return renderToStaticMarkup(
+    createElement(ModeSelectorDropdown, {
+      lang: "ko",
+      prefs: DEFAULT_LAYER_PREFS,
+      onSelectMode: () => {},
+      basemapMode: "intel",
+      onBasemapModeChange: () => {},
+      ...overrides,
+    }),
+  );
+}
+
+describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
+  it("단독 버튼에 '모드 선택 ▸' 라벨과 닫힘 상태가 실린다", () => {
+    const html = render();
+    expect(html).toContain("data-mode-selector");
+    expect(html).toContain("data-mode-selector-button");
+    expect(html).toContain("모드 선택");
+    expect(html).toContain("▸");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain('aria-controls="globe-mode-popover"');
+    // 닫혀 있으면 팝오버는 그리지 않는다
+    expect(html).not.toContain("data-mode-selector-popover");
+    expect(html).not.toContain("data-mode-preset");
+  });
+
+  it("프리셋에 맞는 상태면 그 모드를 점으로 표시하고, 직접 맞춘 상태면 custom이다", () => {
+    expect(render()).toContain('data-active-globe-mode="custom"');
+    const tactical = render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "tactical") });
+    expect(tactical).toContain('data-active-globe-mode="tactical"');
+    expect(tactical).toContain("bg-cv-amber");
+    expect(tactical).toContain("현재 전술");
+    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "macro") })).toContain('data-active-globe-mode="macro"');
+    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain('data-active-globe-mode="observe"');
+  });
+
+  it("영어 화면에서는 Modes로 쓴다", () => {
+    const html = render({ lang: "en" });
+    expect(html).toContain(">Modes<");
+    expect(html).toContain("Mode selector");
+    expect(html).not.toContain("모드 선택");
+  });
+
+  it("compact에서는 배너(4.25rem) 아래로 내려 앉고 767px 미만은 바로 아래다", () => {
+    const html = render({ compact: true });
+    expect(html).toContain("4.25rem");
+    expect(html).toContain("max-[767px]:top-");
+    expect(html).not.toContain("하단 바"); // 주석이 아니라 클래스만 본다 — 아래 배선 검사와 별개
+  });
+});
+
+describe("팝오버 구성과 배선", () => {
+  const src = read("./ModeSelectorDropdown.tsx");
+
+  it("목적별 모드 3개 · 바탕 지도 스위치 · 72시간 재생 토글이 팝오버 안에 있다", () => {
+    expect(src).toContain("data-mode-selector-popover");
+    expect(src).toContain("data-mode-preset={id}");
+    expect(src).toContain("GLOBE_MODE_IDS.map");
+    expect(src).toContain("data-mode-basemap-switch");
+    expect(src).toContain("data-mode-basemap={id}");
+    expect(src).toContain("data-mode-replay-toggle");
+    expect(src).toContain("startViinaReplay");
+    expect(src).toContain("stopViinaReplay");
+    expect(src).toContain("globeViewIntel");
+    expect(src).toContain("globeViewTerrain");
+    // 기존 칩 줄의 선택자를 겹쳐 쓰지 않는다(e2e가 #external-layer-chips 안에서 찾는다)
+    expect(src).not.toContain("data-layer-chip");
+    expect(src).not.toContain("data-viina-replay-button");
+    expect(src).not.toContain("data-globe-view-mode");
+  });
+
+  it("열림/닫힘: 버튼 토글 · Esc · 바깥 클릭 · 항목을 고르면 닫힘", () => {
+    expect(src).toContain("setOpen((prev) => !prev)");
+    expect(src).toContain("isModeDropdownEscapeKey");
+    expect(src).toContain("isOutsideModeDropdown");
+    expect(src).toContain("document.addEventListener(\"pointerdown\", onPointerDown)");
+    expect(src).toContain("onSelectMode(id);");
+    expect(src).toContain("setOpen(false);");
+  });
+
+  it("키보드 1/2/3은 globeModeHotkeyFromEvent로 판정해 모드를 바꾼다(입력창이면 그 함수가 null)", () => {
+    expect(src).toContain("globeModeHotkeyFromEvent(event, event.target, document.activeElement)");
+    expect(src).toContain("event.preventDefault();");
+    expect(src).toContain("selectMode(mode);");
+    // 클릭과 단축키가 같은 길(selectMode)을 쓴다
+    expect(src).toContain("const selectMode = useCallback(");
+    expect(src).toContain("selectMode(id);");
+  });
+
+  it("모드가 바뀌면 1줄 토스트를 띄우고 잠시 뒤 스스로 지운다", () => {
+    expect(src).toContain("pushGlobeModeNotice({ ko: globeModeToast(id, \"ko\"), en: globeModeToast(id, \"en\") })");
+    expect(src).toContain("dismissGlobeModeNotice(notice.id)");
+    expect(src).toContain("data-mode-toast");
+    expect(src).toContain("role=\"status\"");
+    // 이미 그 모드면 토스트 없이 그대로, 새로 연 화면에서는 띄우지 않는다(고른 순간에만)
+    expect(src).toContain("if (activeMode !== id) {");
+    expect(src).not.toContain("mountedRef");
+  });
+
+  it("불투명 터미널 표면 토큰만 쓴다(반투명 배경·blur 없음)", () => {
+    expect(src).toContain("bg-cv-termBg");
+    expect(src).toContain("border-cv-termLine");
+    expect(src).not.toMatch(/backdrop-blur/);
+    expect(src).not.toMatch(/bg-cv-termBg\/\d/);
+  });
+});
+
+describe("GlobeDashboard 배선", () => {
+  const dashboard = read("../GlobeDashboard.tsx");
+
+  it("좌측 맨 위에 단독으로 마운트하고, 프리셋 적용은 togglePref 경로를 쓴다", () => {
+    expect(dashboard).toContain("<ModeSelectorDropdown");
+    expect(dashboard).toContain("onSelectMode={applyGlobeModePreset}");
+    expect(dashboard).toContain("basemapMode={basemapMode}");
+    expect(dashboard).toContain("onBasemapModeChange={handleBasemapModeChange}");
+    expect(dashboard).toContain("const applyGlobeModePreset = useCallback(");
+    expect(dashboard).toContain("globeModePatch(modeId)");
+    // 왼쪽 세로 독 안에는 넣지 않는다
+    expect(dashboard).not.toContain("LeftIconDockItem");
+  });
+
+  it("핵심 선행 신호 「지구본에서 보기」에 신호→레이어 연동이 붙어 있다", () => {
+    expect(dashboard).toContain("applySignalModeHint({ kind: model.signal.kind");
+    expect(dashboard).toContain("applySignalModeHint({");
+    expect(dashboard).toContain("recommendModeForSignal(input)");
+    expect(dashboard).toContain("missingSignalLayers(peekDraftPrefs(), rec)");
+    expect(dashboard).toContain("pushGlobeModeNotice({ ko: `신호 맞춤 · ${rec.ko}`");
+    // 기존 flyTo는 그대로 남는다
+    expect(dashboard).toContain("unifiedFlyTo(focus.lat, focus.lng, 0.9);");
+  });
+
+  it("「핵심 선행 신호」 배너는 모드 버튼 자리를 비워 왼쪽 7.5rem에서 시작한다", () => {
+    expect(dashboard).toContain("left: isCompactUi ? \"0.75rem\" : \"7.5rem\"");
+  });
+});

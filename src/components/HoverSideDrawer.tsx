@@ -136,7 +136,7 @@ export function HoverSideDrawer({
             aria-hidden={open}
           >
             <div
-              className={`rounded-full border border-sky-200/25 bg-[#0a1428]/88 px-1 py-2.5 text-micro font-medium leading-none tracking-wide text-sky-100/80 shadow-md ${
+              className={`rounded-full border border-sky-200/25 bg-[#0a1428] px-1 py-2.5 text-micro font-medium leading-none tracking-wide text-sky-100/80 shadow-md ${
                 isLeft ? "rounded-l-none" : "rounded-r-none"
               }`}
               style={{ writingMode: "vertical-rl", textOrientation: "mixed" }}

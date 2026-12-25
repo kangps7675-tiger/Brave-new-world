@@ -23,7 +23,7 @@ export function SanctionsEvasionPanel({ lang, onClose }: Props) {
   const { snapshot } = useSanctionsEvasionSnapshot();
   if (!snapshot) {
     return (
-      <div className="rounded-xl border border-amber-400/30 bg-[#120a04]/94 p-3 shadow-2xl">
+      <div className="rounded-xl border border-amber-400/30 bg-[#120a04] p-3 shadow-2xl">
         <p className="text-meta text-amber-100/70">
           {lang === "en" ? "Computing intensity…" : "제재 회피 강도 집계 중…"}
         </p>
@@ -51,7 +51,7 @@ function SanctionsEvasionPanelBody({
 
   return (
     <div
-      className="pointer-events-auto flex max-h-[min(52vh,28rem)] flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-[#120a04]/94 shadow-2xl"
+      className="pointer-events-auto flex max-h-[min(52vh,28rem)] flex-col overflow-hidden rounded-xl border border-amber-400/30 bg-[#120a04] shadow-2xl"
       role="dialog"
       aria-label={formatSesTitle(ko)}
     >
@@ -63,7 +63,7 @@ function SanctionsEvasionPanelBody({
           type="button"
           onClick={onClose}
           aria-label={ko ? "제재 회피 강도 패널 닫기" : "Close sanctions evasion intensity panel"}
-          className="tap-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-500/60 bg-slate-950/90 text-sm text-slate-200 transition hover:border-slate-300 hover:text-white"
+          className="tap-target flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-500/60 bg-slate-950 text-sm text-slate-200 transition hover:border-slate-300 hover:text-white"
         >
           ✕
         </button>
@@ -95,7 +95,7 @@ function SanctionsEvasionPanelBody({
         <p className="mt-3 text-meta leading-relaxed text-slate-400">
           {sesMethodologyProseShort(ko)}
         </p>
-        <p className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/8 px-2 py-1.5 text-micro text-amber-200/85">
+        <p className="mt-2 rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-1.5 text-micro text-amber-200/85">
           {ko ? SES.ethicsKo : SES.ethicsEn}
         </p>
 
@@ -107,7 +107,7 @@ function SanctionsEvasionPanelBody({
             {snapshot.topDrivers.map((d) => (
               <li
                 key={d.corridorId}
-                className="rounded-md border border-white/8 bg-black/25 px-2 py-1.5"
+                className="rounded-md border border-white/10 bg-black/25 px-2 py-1.5"
               >
                 <p className="text-meta font-medium text-amber-50/95">
                   {ko ? d.nameKo : d.nameEn}

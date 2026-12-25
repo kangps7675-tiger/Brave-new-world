@@ -330,7 +330,7 @@ export function EconInsightParchment({
                 worldStats.population != null ||
                 worldStats.tradePctGdp != null ||
                 worldStats.milSpendPctGdp != null) ? (
-                <div className="mt-4 rounded-sm border border-[#8b6914]/28 bg-[#f6ebcf]/55 px-3 py-2.5 text-center text-[0.82rem] leading-relaxed text-[#4a3724]">
+                <div className="mt-4 rounded-sm border border-[#8b6914]/30 bg-[#f6ebcf]/55 px-3 py-2.5 text-center text-[0.82rem] leading-relaxed text-[#4a3724]">
                   <div className="font-medium tracking-[0.04em]" style={{ fontFamily: PARCHMENT_STACK }}>
                     {worldStats.name ?? displayBrief.countryHint}
                     {worldStats.incomeLevel ? ` · ${worldStats.incomeLevel}` : ""} ·{" "}

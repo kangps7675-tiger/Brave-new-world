@@ -53,7 +53,7 @@ export function CorridorTextPanel({ lang, compact = false, flush = false }: Prop
     <div
       data-corridor-text-panel
       className={`intel-scroll-y flex flex-col text-amber-50 ${compact ? "gap-1.5" : "gap-2"} ${
-        flush ? "" : "rounded-xl border border-amber-500/20 bg-[#0d0a06]/80 p-2"
+        flush ? "" : "rounded-xl border border-amber-500/20 bg-[#0d0a06] p-2"
       }`}
     >
       <p className="px-2 pt-1 text-micro leading-snug text-amber-100/70">

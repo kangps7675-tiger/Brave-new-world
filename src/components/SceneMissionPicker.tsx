@@ -39,7 +39,7 @@ export function SceneMissionPicker({
       aria-modal="true"
       aria-labelledby="scene-mission-title"
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-sky-400/25 bg-[#0a1428]/95 shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-sky-400/25 bg-[#0a1428] shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
         <div className="border-b border-sky-400/20 px-5 py-4">
           <p className="text-meta font-medium uppercase tracking-[0.18em] text-sky-200/70">
             {t("sceneMissionEyebrow", lang)}
@@ -96,7 +96,7 @@ export function ReturnToGlobeChip({ lang, onClick }: ReturnToGlobeChipProps) {
       <button
         type="button"
         onClick={onClick}
-        className="rounded-full border border-sky-300/40 bg-[#0a1428]/92 px-4 py-2 text-caption font-semibold tracking-wide text-sky-50 shadow-lg hover:border-sky-200/60 hover:bg-sky-500/20"
+        className="rounded-full border border-sky-300/40 bg-[#0a1428] px-4 py-2 text-caption font-semibold tracking-wide text-sky-50 shadow-lg hover:border-sky-200/60 hover:bg-sky-500/20"
       >
         {t("returnToGlobe", lang)}
       </button>

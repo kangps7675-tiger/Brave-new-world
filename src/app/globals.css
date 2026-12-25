@@ -1346,9 +1346,6 @@ html[data-callout-detail="on"] .situation-callout__body,
 }
 
 /* 반투명 sky/slate 유틸 패널 — 지형에서도 짓푸른 불투명으로 (Sitrep 앰버 등은 제외) */
-[data-basemap-tone="light"] .bg-\[\#071018\]\/92,
-[data-basemap-tone="light"] .bg-\[\#071018\]\/94,
-[data-basemap-tone="light"] .bg-\[\#0f1d35\]\/88,
 [data-basemap-tone="light"] .bg-black\/40,
 [data-basemap-tone="light"] .bg-black\/50,
 [data-basemap-tone="light"] .bg-slate-950\/40,
@@ -3374,6 +3371,72 @@ body[data-hud-hidden="true"] .globe-shell {
   0% { opacity: 0; transform: translateY(8px); }
   100% { opacity: 1; transform: translateY(0); }
 }
+/* ────────────────────────────────────────────────────────────────────────────
+ * 전역 저줌(지구본 전체) 시각 밀도 — 글자 콜아웃·큰 별 아이콘은 접고 빛 점만 남긴다 (2026-12-26, 필성 지시)
+ *
+ * 야경 도시 불빛은 그대로 아름다운데 그 위에 군사훈련·에너지 이상 콜아웃(글자 상자)과
+ * 전략 핵시설 별 마커(89곳)가 한꺼번에 떠 지구를 덮었다. MapGlobeView가 지도 컨테이너에
+ * `data-globe-overview="1"`을 달면(줌 3.4 미만 — lib/globeOverviewDensity.ts) 여기 규칙이 걸린다.
+ * 콜아웃 칩은 인라인 style로 display:flex를 들고 있어 !important로 이긴다.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/* 1. 훈련·에너지 이상 콜아웃 — 저줌 기본은 점만. 핀에 마우스를 올리면(또는 포커스가 들어가면) 그때만 칩을 연다 */
+[data-globe-overview="1"] .military-exercise-marker [data-military-exercise-chip],
+[data-globe-overview="1"] .energy-anomaly-marker [data-energy-anomaly-chip] {
+  display: none !important;
+}
+[data-globe-overview="1"] .military-exercise-marker:hover [data-military-exercise-chip],
+[data-globe-overview="1"] .energy-anomaly-marker:hover [data-energy-anomaly-chip],
+[data-globe-overview="1"] .military-exercise-marker:focus-within [data-military-exercise-chip],
+[data-globe-overview="1"] .energy-anomaly-marker:focus-within [data-energy-anomaly-chip] {
+  display: flex !important;
+}
+
+/* 저줌의 신호 점 — 색·발광은 그대로 두고 아주 천천히 숨 쉬게(1초에 한 번 미만, 초당 3회 넘지 않음) */
+[data-globe-overview="1"] .military-exercise-marker > span:first-child,
+[data-globe-overview="1"] .energy-anomaly-marker > span:first-child {
+  animation: cv-overview-signal-breathe 2.8s ease-in-out infinite;
+}
+@keyframes cv-overview-signal-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-globe-overview="1"] .military-exercise-marker > span:first-child,
+  [data-globe-overview="1"] .energy-anomaly-marker > span:first-child {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* 2. 전략 핵시설 별 마커 — 저줌에서는 작은 은회색 점으로만. 호버하면 그 자리에서 별이 다시 열린다 */
+[data-globe-overview="1"] .strategic-nuclear-marker .strategic-nuclear-badge {
+  width: 6px !important;
+  height: 6px !important;
+  background: rgba(226, 232, 240, 0.5) !important;
+  box-shadow: 0 0 0 1px rgba(226, 232, 240, 0.28) !important;
+}
+[data-globe-overview="1"] .strategic-nuclear-marker .strategic-nuclear-badge svg {
+  display: none;
+}
+[data-globe-overview="1"] .strategic-nuclear-marker:hover .strategic-nuclear-badge {
+  width: 20px !important;
+  height: 20px !important;
+  background: #020304 !important;
+  box-shadow:
+    0 0 0 1px rgba(226, 232, 240, 0.9),
+    inset 0 0 0 1px rgba(226, 232, 240, 0.38),
+    0 0 10px rgba(0, 0, 0, 0.9) !important;
+}
+[data-globe-overview="1"] .strategic-nuclear-marker:hover .strategic-nuclear-badge svg {
+  display: block;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cv-vup-wave,
   .cv-vup-spark,
@@ -3390,4 +3453,19 @@ body[data-hud-hidden="true"] .globe-shell {
   .cv-vup-stamp {
     transform: rotate(-8deg);
   }
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 하단 기둥 접힘(기본) — 다섯 줄 적층을 한 줄 요약으로 (2026-12-26, 필성 지시)
+ *
+ * DashboardOverlayHost가 기둥에 `data-bottom-slim="closed"`를 단다. 접힘에서도 실시간 수신 띠와
+ * 1차 출처 상태줄은 그대로 살아 있고(누르면 패널도 열린다), 판·그림자·안쪽 여백만 걷어
+ * 한 줄로 나란히 선다. 레이어 칩·시간 막대는 「레이어 · 상태」 단추를 눌러 펴면 나온다.
+ * ──────────────────────────────────────────────────────────────────────────── */
+[data-bottom-slim="closed"] [data-live-telemetry-strip],
+[data-bottom-slim="closed"] [data-pipeline-health-toggle] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
 }

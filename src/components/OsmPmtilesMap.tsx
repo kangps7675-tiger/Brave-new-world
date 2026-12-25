@@ -85,7 +85,7 @@ export function OsmPmtilesMap({ initialRegionId }: Props) {
 
   return (
     <div className="relative h-full w-full">
-      <div className="pointer-events-auto absolute left-3 top-3 z-10 flex max-w-[min(100%,28rem)] flex-wrap gap-2 rounded-lg border border-slate-700/80 bg-[#0f1d35]/92 p-2 shadow-lg">
+      <div className="pointer-events-auto absolute left-3 top-3 z-10 flex max-w-[min(100%,28rem)] flex-wrap gap-2 rounded-lg border border-slate-700/80 bg-[#0f1d35] p-2 shadow-lg">
         {regions.map((r) => {
           const mb = r.bytes != null ? `${(r.bytes / 1e6).toFixed(0)} MB` : "";
           const activeBtn = r.id === active.id;
