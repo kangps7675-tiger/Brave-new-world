@@ -218,8 +218,8 @@ function IntelNewsCloseButton({
   );
 }
 
-// economy는 예전 색 구분용이었다. 하단부를 한 톤으로 통일하면서(2026-12-25) 쓰지 않는다
-function IntelDragDismissHint(_props: { economy?: boolean }) {
+/** 하단부 통일(2026-12-25): 지정학·경제 화면 모두 같은 중립 톤이라 화면 구분 값을 받지 않는다 */
+function IntelDragDismissHint() {
   const { t } = useLocale();
   const [visible, setVisible] = useState(false);
 
@@ -1491,7 +1491,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
                 {t("intelDockCollapseHint")}
               </span>
             </div>
-            <IntelDragDismissHint economy={isEconomy} />
+            <IntelDragDismissHint />
           </>
         ) : null}
 
@@ -2451,7 +2451,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             {t("intelDockCollapseHint")}
           </span>
         </div>
-        {open ? <IntelDragDismissHint economy={preferEconomyNews} /> : null}
+        {open ? <IntelDragDismissHint /> : null}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 pb-3 pt-1.5">
           <div className="min-w-0">
             <p className="text-micro tracking-[0.18em] text-white/40">BREAKING FEED</p>
