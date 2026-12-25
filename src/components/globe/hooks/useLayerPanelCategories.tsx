@@ -25,6 +25,7 @@ import { TELEGRAM_CHANNEL_COUNT } from "@/lib/telegramAlerts";
 import { STRATEGIC_NUCLEAR_SITES } from "@/data/strategicNuclearSites";
 import { CRINK_BASES } from "@/data/crinkBases";
 import { STRATEGIC_INFRA_SITES } from "@/data/strategicInfraSites";
+import { MAJOR_OOB_COUNTRY_COUNTS, MAJOR_OOB_NODES, MAJOR_OOB_SITES } from "@/data/majorMilitaryOob";
 import { SANCTIONS_ENTITY_SUMMARY } from "@/data/sourceCatalog";
 import {
   conflictEventsReplaceLegacy,
@@ -320,6 +321,7 @@ export type UseLayerPanelCategoriesArgs = {
   showCrinkBases: boolean;
   setShowCrinkBases: (v: boolean) => void;
   setShowStrategicInfra: (v: boolean) => void;
+  setShowMajorMilitaryOob: (v: boolean) => void;
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
@@ -540,6 +542,7 @@ export function useLayerPanelCategories({
   setShowNuclearSubWatch,
   showCrinkBases,
   setShowStrategicInfra,
+  setShowMajorMilitaryOob,
   setShowCrinkBases,
   setShowResources,
   setShowNuclearSites,
@@ -2452,6 +2455,30 @@ export function useLayerPanelCategories({
                 }),
             showRefugeeCamps: enabled,
           }),
+      },
+      /*
+        군사동향 — 주요국 10개국 전군 편제 (공개 지휘부·전구·함대).
+        기존 「군사 · 안보」 카테고리는 그대로 두고, 이 블록만 더한다.
+        시그널 탭의 「군사동향」 필터·드로어와 같은 말을 쓴다.
+      */
+      {
+        id: "military-trend",
+        title: "군사동향",
+        hint: "주요국 전군 편제 · 지휘부 · 전구 · 함대",
+        items: [
+          {
+            id: "major-military-oob",
+            label: "주요국 전군 편제 (지휘·전구·함대)",
+            detail: layerPrefs.showMajorMilitaryOob
+              ? `${MAJOR_OOB_NODES.length}개 지휘부 · ${MAJOR_OOB_SITES.length}개 본부 · 10개국 · 한반도 ${MAJOR_OOB_COUNTRY_COUNTS.kp}곳은 공개 추정`
+              : "꺼짐 · 클릭하면 드로어·연결 함정 위치로 이동",
+            checked: layerPrefs.showMajorMilitaryOob,
+            onChange: setShowMajorMilitaryOob,
+            accent: "amber",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
+        ],
+        onToggleAll: (enabled) => toggleCategoryPrefs({ showMajorMilitaryOob: enabled }),
       },
       {
         id: "live",

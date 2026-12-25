@@ -45,6 +45,7 @@ import {
   CrinkBasesLayers,
 } from "@/components/globe/CrinkBasesLayers";
 import { StrategicInfraLayer } from "@/components/globe/StrategicInfraLayer";
+import { MajorOobLayer } from "@/components/globe/MajorOobLayer";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import {
   createStrategicNuclearMarkerElement,
@@ -720,6 +721,9 @@ export interface MapGlobeViewProps {
   /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
   showCrinkBases?: boolean;
   showStrategicInfra?: boolean;
+  /** 주요국 전군 편제 (10개국 지휘부·전구·함대) — 클릭 시 드로어 */
+  showMajorMilitaryOob?: boolean;
+  onSelectOobSite?: (siteId: string) => void;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -914,6 +918,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showNuclearSubWatch = props.showNuclearSubWatch === true;
   const showCrinkBases = props.showCrinkBases === true;
   const showStrategicInfra = props.showStrategicInfra === true;
+  const showMajorMilitaryOob = props.showMajorMilitaryOob === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -6374,6 +6379,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {/* CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 그 아래·라이트 모드에서는 점 */}
         <CrinkBasesLayers active={showCrinkBases} lite={ultraLite} />
         <StrategicInfraLayer active={showStrategicInfra} lang={uiLang} />
+        <MajorOobLayer active={showMajorMilitaryOob} lang={uiLang} onSelectSite={props.onSelectOobSite as ((siteId: string) => void) | undefined} />
 
         {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
         <GroundInfraLayers

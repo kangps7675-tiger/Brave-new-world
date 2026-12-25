@@ -196,6 +196,12 @@ import { noteCaseFile } from "@/lib/betaFunnel";
 import { GlobeResetPill } from "@/components/globe/GlobeResetPill";
 import { isLabPanelItem } from "@/lib/layerLab";
 import { LiveFlashDesk, deskCategory } from "@/components/globe/LiveFlashDesk";
+import { MajorOobDrawer } from "@/components/globe/MajorOobDrawer";
+import { majorOobNodeById, majorOobNodesAtSite, majorOobSiteById } from "@/data/majorMilitaryOob";
+import { resolveFlagshipLinksForSite, resolveOobFlyTarget } from "@/lib/majorOobFlagshipLinks";
+import { matchOobActivity } from "@/lib/majorOobActivity";
+import { observationsNear } from "@/lib/exerciseConvergenceWatch";
+import { useExerciseConvergenceObservations } from "@/components/globe/hooks/useExerciseConvergenceObservations";
 import {
   findUkmtoIncidentForDeskItemId,
   sortUkmtoForDesk,
@@ -1430,6 +1436,8 @@ export function GlobeDashboard({
   /** 외국 항모·키로프급 — `/api/us-carriers`의 D1 오버라이드 병합 목록. 초기값은 정적 시드 */
   const [foreignCarriers, setForeignCarriers] = useState<ForeignCarrier[]>(() => FOREIGN_CARRIERS_SEED);
   const [hoveredCarrier, setHoveredCarrier] = useState<UsCarrier | null>(null);
+  /** 전군 편제 드로어 — 마커 **클릭**으로만 연다 (호버로는 열지 않는다) */
+  const [oobSelection, setOobSelection] = useState<{ siteId: string; nodeId: string } | null>(null);
   const [hoveredMilAircraft, setHoveredMilAircraft] = useState<MilitaryAircraft | null>(null);
   const [shipMovesMap, setShipMovesMap] = useState<PublicShipObservation[]>([]);
   const [shipMovesTimeline, setShipMovesTimeline] = useState<PublicShipObservation[]>([]);
@@ -2200,6 +2208,7 @@ export function GlobeDashboard({
     showNuclearSubWatch,
     showCrinkBases,
     showStrategicInfra,
+    showMajorMilitaryOob,
     showInternetExchanges,
     showRefugeeCamps,
     showUcdpEvents: _showUcdpEventsPref,
@@ -2625,6 +2634,10 @@ export function GlobeDashboard({
   const setShowNuclearSubWatch = (v: boolean) => togglePref("showNuclearSubWatch", v);
   const setShowCrinkBases = (v: boolean) => togglePref("showCrinkBases", v);
   const setShowStrategicInfra = (v: boolean) => togglePref("showStrategicInfra", v);
+  const setShowMajorMilitaryOob = (v: boolean) => {
+    togglePref("showMajorMilitaryOob", v);
+    if (!v) setOobSelection(null);
+  };
   const setShowInternetExchanges = (v: boolean) => togglePref("showInternetExchanges", v);
   const setShowRefugeeCamps = (v: boolean) => togglePref("showRefugeeCamps", v);
   /** UCDP 레이어 제거 — 토글·로드 모두 무시 */
@@ -3164,6 +3177,73 @@ export function GlobeDashboard({
   const deskInboxShown = showDeskInbox(deskChromeState);
   const deskInboxToggleShown = showDeskInboxToggle(deskChromeState);
   const deskInboxStacked = stackInboxOverDock(deskChromeState);
+
+  /**
+   * 훈련 연장 · 다중 축 수렴 관측 — 이미 받아 둔 훈련·항행경고·군용기·군함·속보를
+   * 지리 클러스터로 묶어 자동 감지한다. 지구본 레이어가 켜져 있거나 시그널 수신함이 열렸을 때만 돈다.
+   */
+  const oobConvergenceObservations = useExerciseConvergenceObservations({
+    enabled: deskInboxShown || showMajorMilitaryOob,
+    exercises: militaryExercises,
+    navarea: navareaFeatures,
+    aircraft: milAircraft,
+    vessels: aisVessels,
+    items: liveDeskItems,
+  });
+
+  /** 선택한 편제 사이트의 드로어 자료 — 연결 함정·최근 동향·권역 관측 */
+  const oobDrawerData = useMemo(() => {
+    if (!oobSelection) return null;
+    const site = majorOobSiteById(oobSelection.siteId);
+    const node = majorOobNodeById(oobSelection.nodeId);
+    if (!site || !node) return null;
+    const nodeIds = majorOobNodesAtSite(site.siteId).map((n) => n.id);
+    const flagshipLinks = resolveFlagshipLinksForSite(nodeIds, { usCarriers, foreignCarriers });
+    const activity = matchOobActivity(nodeIds, liveDeskItems, 6);
+    const observations = observationsNear(oobConvergenceObservations, node.lat, node.lng, 600);
+    return { site, node, flagshipLinks, activity, observations };
+  }, [oobSelection, usCarriers, foreignCarriers, liveDeskItems, oobConvergenceObservations]);
+
+  /** 편제 지휘부로 flyTo — 연결된 추적 함정이 있으면 그 공개 위치, 없으면 본부 좌표 */
+  const flyToOobCommand = useCallback(
+    (nodeId: string, assetId?: string) => {
+      const node = majorOobNodeById(nodeId);
+      if (!node) return;
+      const target = resolveOobFlyTarget({
+        nodeId,
+        hq: { lat: node.lat, lng: node.lng, hqKo: node.hqKo, hqEn: node.hqEn },
+        assets: { usCarriers, foreignCarriers },
+        assetId,
+      });
+      unifiedFlyTo(target.lat, target.lng, 0.55, prefersReducedMotion() ? 0 : 900);
+    },
+    [usCarriers, foreignCarriers, unifiedFlyTo],
+  );
+
+  /** 마커 클릭 — 대표 지휘부를 고르고 드로어를 연 뒤 flyTo 한다 */
+  const handleOobSiteSelect = useCallback(
+    (siteId: string) => {
+      const site = majorOobSiteById(siteId);
+      if (!site) return;
+      const nodes = majorOobNodesAtSite(siteId);
+      const primary = nodes.find((n) => n.branch === site.branch) ?? nodes[0];
+      if (!primary) return;
+      setOobSelection({ siteId, nodeId: primary.id });
+      flyToOobCommand(primary.id);
+    },
+    [flyToOobCommand],
+  );
+
+  /** 드로어 안에서 다른 지휘부(계층·하위·형제)를 누를 때 — 선택을 바꾸고 그쪽으로 날아간다 */
+  const handleOobNodeSelect = useCallback(
+    (nodeId: string) => {
+      const node = majorOobNodeById(nodeId);
+      if (!node) return;
+      setOobSelection({ siteId: node.siteId, nodeId });
+      flyToOobCommand(node.id);
+    },
+    [flyToOobCommand],
+  );
 
   // 수신함이 열리면 아래 가운데 크롬(수신 띠·레이어 칩)이 패널 밑으로 들어가지 않게 CSS가 위치를 옮긴다
   useEffect(() => {
@@ -5735,6 +5815,7 @@ export function GlobeDashboard({
     showCrinkBases,
     setShowCrinkBases,
     setShowStrategicInfra,
+    setShowMajorMilitaryOob,
     isEconomyViewer,
     isLiveViewer,
     showUsDfcSupplyChain,
@@ -7564,6 +7645,8 @@ export function GlobeDashboard({
     showNuclearSubWatch,
     showCrinkBases,
     showStrategicInfra,
+    showMajorMilitaryOob,
+    onSelectOobSite: handleOobSiteSelect,
   });
 
   /**
@@ -8734,6 +8817,23 @@ export function GlobeDashboard({
             ukmtoStatus={ukmtoStatus}
             onOpenUkmtoAlertA4={openUkmtoAlertA4}
             onOpenUkmtoBrief={openUkmtoBrief}
+            convergenceObservations={oobConvergenceObservations}
+          />
+        ) : null}
+
+        {/* 전군 편제 드로어 — 편제 마커 클릭으로만 열린다(호버 아님). 데스크톱은 오른쪽 슬라이드, 모바일은 바텀 시트 */}
+        {oobDrawerData ? (
+          <MajorOobDrawer
+            lang={labelLanguage === "en" ? "en" : "ko"}
+            siteId={oobDrawerData.site.siteId}
+            nodeId={oobDrawerData.node.id}
+            flagshipLinks={oobDrawerData.flagshipLinks}
+            activity={oobDrawerData.activity}
+            observations={oobDrawerData.observations}
+            onSelectNode={handleOobNodeSelect}
+            onFlyToHq={() => flyToOobCommand(oobDrawerData.node.id)}
+            onFlyToFlagship={(assetId) => flyToOobCommand(oobDrawerData.node.id, assetId)}
+            onClose={() => setOobSelection(null)}
           />
         ) : null}
 

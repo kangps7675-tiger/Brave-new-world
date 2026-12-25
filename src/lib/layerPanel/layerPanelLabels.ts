@@ -39,6 +39,13 @@ export const LAYER_CATEGORY_COPY: Record<
       en: "Bases, aviation, recon satellites, refugees",
     },
   },
+  "military-trend": {
+    title: { ko: "군사동향", en: "Military movements" },
+    hint: {
+      ko: "주요국 전군 편제 · 지휘부 · 전구 · 함대",
+      en: "Major-country order of battle · commands · theaters · fleets",
+    },
+  },
   live: {
     title: { ko: "실시간 · 사건", en: "Live & events" },
     hint: {
@@ -198,6 +205,7 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
     en: "Chinese silo survey grids",
   },
   "military-air": { ko: "군용기", en: "Military aircraft" },
+  "major-military-oob": { ko: "주요국 전군 편제 (지휘·전구·함대)", en: "Major country order of battle" },
   intel: { ko: "정보·감시 거점", en: "Intel & surveillance sites" },
   refugee: { ko: "난민 캠프", en: "Refugee camps" },
   firms: { ko: "위성 화재 감지", en: "Satellite fire detection" },
