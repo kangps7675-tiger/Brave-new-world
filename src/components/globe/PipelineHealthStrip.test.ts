@@ -533,9 +533,9 @@ describe("PipelineHealthStrip 사건 배지 판정 적중률", () => {
       accuracyState: "ready",
     });
     expect(html).toContain("data-pipeline-verdict-accuracy-rate=\"1\"");
-    expect(html).toContain("적중률 83% (채점 6건: 유지 4 · 상향 1 · 오보·철회 1)");
+    expect(html).toContain("적중률 83% · 95% 구간 44~97% (채점 6건: 유지 4 · 상향 1 · 오보·철회 1)");
     expect(html).toContain("누적 6건 · 채점 6건 · 대기 0건");
-    expect(html).toContain("확인 · 80% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
+    expect(html).toContain("확인 · 80% · 95% 구간 38~96% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
     expect(html).toContain("유력 · 채점 1건(유지 1 · 상향 0 · 오보·철회 0) · 표본 5건 미만이라 적중률 미표시");
     expect(html).toContain("data-pipeline-verdict-accuracy-recent");
     expect(html).toContain("확인 → 유지 적중");
@@ -557,9 +557,9 @@ describe("PipelineHealthStrip 사건 배지 판정 적중률", () => {
       accuracyState: "ready",
     });
     expect(html).toContain("Case badge verdict accuracy");
-    expect(html).toContain("Hit rate 100% (5 scored: held 5 · upgraded 0 · retracted 0)");
+    expect(html).toContain("Hit rate 100% · 95% range 57–100% (5 scored: held 5 · upgraded 0 · retracted 0)");
     expect(html).toContain("Recorded 5 · scored 5 · pending 0");
-    expect(html).toContain("Confirmed · 100% (5 scored: held 5 · upgraded 0 · retracted 0)");
+    expect(html).toContain("Confirmed · 100% · 95% range 57–100% (5 scored: held 5 · upgraded 0 · retracted 0)");
     expect(html).not.toMatch(/[가-힣]/);
   });
 });
