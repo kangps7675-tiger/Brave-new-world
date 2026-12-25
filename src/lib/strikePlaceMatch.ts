@@ -1,5 +1,6 @@
 import { STRIKE_PLACES, type StrikePlaceArea } from "@/data/strikePlaces";
 import { normalizePlaceKey, textHasExactPlace } from "@/lib/telegramPlaceMatch";
+import { placeWordAllowed } from "@/lib/geo/ambiguousPlaceWords";
 
 /**
  * 공습 기사 → 타격 지점. 불꽃 전용 사전(STRIKE_PLACES)에서만 찾는다.
@@ -19,10 +20,10 @@ export type StrikePlaceHit = {
   score: number;
 };
 
-type Entry = { key: string; label: string; lat: number; lng: number; area: StrikePlaceArea };
+type Entry = { key: string; alias: string; label: string; lat: number; lng: number; area: StrikePlaceArea };
 
 const ENTRIES: Entry[] = STRIKE_PLACES.flatMap((p) =>
-  p.aliases.map((alias) => ({ key: normalizePlaceKey(alias), label: p.label, lat: p.lat, lng: p.lng, area: p.area })),
+  p.aliases.map((alias) => ({ key: normalizePlaceKey(alias), alias, label: p.label, lat: p.lat, lng: p.lng, area: p.area })),
 ).sort((a, b) => b.key.length - a.key.length);
 
 const IMPACT_BEFORE_EN =
@@ -39,6 +40,8 @@ export function resolveStrikePlace(text: string): StrikePlaceHit | null {
   const byLabel = new Map<string, Found>();
   for (const e of ENTRIES) {
     if (!textHasExactPlace(hay, e.key)) continue;
+    // 「tyre」(타이어)·「صور」(사진들) — 레바논 단서가 없으면 티레가 아니다
+    if (!placeWordAllowed(e.alias, hay)) continue;
     const index = hay.indexOf(e.key);
     if (index < 0) continue;
     // 더 긴 이름(Kerch Strait)이 이미 같은 자리를 차지했으면 짧은 이름(Kerch)은 건너뛴다

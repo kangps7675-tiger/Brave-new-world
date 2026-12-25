@@ -296,6 +296,9 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - `/api/translate-text`는 IP당 분당 30회, 글 하나 1,200자, 요청 하나 12,000자까지 받는다. 넘는 글은 번역하지 않고 원문을 돌려준다. 요청마다 글자 수를 로그로 남긴다(`route: "translate-text"`).
 - 요금은 Google 콘솔의 일일 쿼터로도 막는다. 코드의 상한과 별개로 두 겹이다.
 - 한계: 화면 상한은 글자 수일 뿐이라 한 번 번역된 글을 다른 언어로 다시 번역하면 그 값은 따로 센다. 실제 배포에서 D1 캐시가 적중하는 비율은 아직 재지 못했다.
+- **유료가 안 되면 원문(2026-12-26)**: 공식 키(DeepL·Google)가 하나라도 있으면 gtx로 넘어가지 않는다. 키가 실패하거나 하루 상한에 걸린 글은 원문 그대로 둔다(필성 2026-12-23 「지금처럼 원문 두기」). 예전에는 DeepL이 실패하면 조용히 gtx 번역이 나갔다. 공식 키가 없으면 지금처럼 gtx를 쓰고, `TRANSLATE_FREE_FALLBACK=off`면 그때도 원문을 둔다(`freeFallbackEnabled`, `translateProviders.ts`). 2026-12-26 확인으로 Vercel 운영 환경 변수에는 DeepL·Google 키가 없어 운영 번역은 전부 gtx다. 워커 공식 문서 수집의 Anthropic→gtx 순서는 그대로다.
+- **지어낸 유명인 이름**: gtx가 맨 성씨를 유명인으로 채운다(「Kim」→「김연아」, 「Pak」→「박세리」). 원문에 그 사람 이름이 없으면 사후 교정이 성씨만 남기고, 북한 맥락의 맨 「Kim」은 김정은으로 고친다(`HALLUCINATED_NAMES`, `translationKoPostEdit.ts`). 정답지는 `audit26Misreads.test.ts`.
+- **흔한 낱말 지명(2026-12-26)**: 미얀마 기사의 「tyre」(타이어)가 레바논 티레로 찍혔다. 흔한 낱말과 철자가 같은 별칭(tyre, 아랍어 「صور」(사진들), 소총 이름 Kalashnikov, 말레이어 bandar)은 같은 글에 그 지역 단서가 있을 때만 지명으로 읽는다(`src/lib/geo/ambiguousPlaceWords.ts`, gazetteer·공습 지명 사전 공용). 문맥을 못 보는 제목 일괄 치환(`PLACE_TITLE_PHRASE_KO`)에서는 뺀다. 편집 데스크의 「제목 나라 밖 핀 떼기」 상자에 미얀마·수단·아프가니스탄·파키스탄을 더했다(「수단」은 한국어 낱말이라 영어 꼴만 본다). 세계 도시 사전(`worldCities.ts`)의 Nice 같은 이름은 손대지 않았다.
 
 ## 외부 API 비용은 네 겹으로 막는다 (2026-12-24, 필성 지시)
 
