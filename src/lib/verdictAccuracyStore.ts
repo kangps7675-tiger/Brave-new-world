@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb, isD1Unavailable } from "@/db";
 import { verdictAccuracyRecords } from "@/db/schema";
+import { buildDailyResult, kstDayOf, type DailyResult } from "@/lib/dailyResult";
 import type { NewsStreamPayload } from "@/lib/news/types";
 import {
   VERDICT_ACCURACY_ALGO_VERSION,
@@ -311,5 +312,31 @@ export async function loadVerdictAccuracy(
     return payload;
   } catch {
     return unavailableVerdictAccuracy(now);
+  }
+}
+
+/**
+ * 하루 결과 카드용 숫자. `day`는 KST 날짜(YYYY-MM-DD)이고 없으면 오늘이다.
+ * D1을 못 읽거나 날짜 형식이 틀리면 null이다(0건과 섞지 않는다).
+ */
+export async function loadDailyResult(options: { day?: string | null; now?: number } = {}): Promise<DailyResult | null> {
+  const now = options.now ?? Date.now();
+  const day = options.day && /^\d{4}-\d{2}-\d{2}$/.test(options.day) ? options.day : kstDayOf(now);
+  try {
+    const db = await getDb();
+    const rows = await db
+      .select()
+      .from(verdictAccuracyRecords)
+      .where(eq(verdictAccuracyRecords.algoVersion, VERDICT_ACCURACY_ALGO_VERSION))
+      .orderBy(desc(verdictAccuracyRecords.firstSeenAt))
+      .limit(VERDICT_ACCURACY_MAX_READ_ROWS);
+    const records: VerdictAccuracyRecord[] = [];
+    for (const row of rows as DbRow[]) {
+      const record = rowToRecord(row);
+      if (record) records.push(record);
+    }
+    return buildDailyResult(records, day);
+  } catch {
+    return null;
   }
 }

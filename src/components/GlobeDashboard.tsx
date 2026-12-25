@@ -152,6 +152,7 @@ import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
+import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
@@ -679,6 +680,8 @@ import { runBreakingFlashGoToLocation, runBreakingFlashGoToPoint } from "@/lib/n
 import { useGlobeOverlayModel } from "@/components/globe/hooks/useGlobeOverlayModel";
 import { buildGdeltPinSymbolModel } from "@/lib/gdeltPinSymbols";
 import { useViinaEventDots } from "@/lib/useViinaEventDots";
+import { setViinaReplayAvailability } from "@/lib/viinaReplayStore";
+import { ViinaReplayHud } from "@/components/globe/ViinaReplayHud";
 import { useLiveVesselAirPolling, type VesselAirFeedMeta } from "@/components/globe/hooks/useLiveVesselAirPolling";
 import { useLiveOsintPolling } from "@/components/globe/hooks/useLiveOsintPolling";
 import { useDailyLampPipeline } from "@/components/globe/hooks/useDailyLampPipeline";
@@ -2317,7 +2320,15 @@ function GlobeDashboardView({
   const showSwingBlocs = showFactionColors && factionMode === "swing";
   const showUkraineControl = showUkraineControlPref;
   // 전선(VIINA)을 켜면 최근 72시간 사건 점도 같이 찍는다. 같은 VIINA 스위치를 쓴다.
-  const { geojson: viinaEventDotsData } = useViinaEventDots(showUkraineControl && globeReady);
+  const {
+    geojson: viinaEventDotsData,
+    latestDay: viinaLatestDay,
+    windowDays: viinaWindowDays,
+  } = useViinaEventDots(showUkraineControl && globeReady);
+  const viinaHasDots = viinaEventDotsData.features.length > 0;
+  useEffect(() => {
+    setViinaReplayAvailability(viinaHasDots, viinaLatestDay, viinaWindowDays);
+  }, [viinaHasDots, viinaLatestDay, viinaWindowDays]);
 
   /** 올리기 직전 반증 탐색용 — RSS·LiveUA 텍스트. 없으면 게이트가 queried:false */
   const intelDisconfirmCorpus = useMemo(
@@ -9820,6 +9831,12 @@ function GlobeDashboardView({
       ) : null}
       {/* 글로벌 주요 증시 장 시작·장 마감 — 데스크톱은 황금 Flash, 모바일은 푸시·앱 안 기록 */}
       {deferredHeavyReady ? <MarketSessionFlashWatcher enabled={!landingCovered} /> : null}
+      {/* 속보 배지가 올라간 순간의 도장 연출 — 지구본 링은 지도 안(VerdictUpgradeRings)에서 같이 터진다 */}
+      {desktopHeavyReady && !mobileFlashBlocked ? (
+        <VerdictUpgradeStamp en={labelLanguage === "en"} enabled={!landingCovered} />
+      ) : null}
+      {/* VIINA 72시간 재생 표시줄 — 재생 중일 때만 그린다 */}
+      {!landingCovered ? <ViinaReplayHud en={labelLanguage === "en"} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />

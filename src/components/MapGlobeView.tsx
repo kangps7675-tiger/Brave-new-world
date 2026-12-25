@@ -192,6 +192,8 @@ import type { StrikeFlame } from "@/lib/strikeFlames";
 import { CONTEXT_RESTORE_WAIT_MS, mapTileCacheCap, shouldAutoReloadAfterContextLoss } from "@/lib/webglRecovery";
 import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
+import { ViinaReplayController } from "@/components/globe/ViinaReplayController";
+import { VerdictUpgradeRings } from "@/components/globe/VerdictUpgradeRings";
 import {
   blocFeatureFromMapProps,
   isBlocCountryFillLayerId,
@@ -6400,6 +6402,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {showNuclearSubWatch && !ultraLite ? <NuclearSubLayer show lang={uiLang} ultraLite={ultraLite} /> : null}
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
+        <VerdictUpgradeRings enabled={!ultraLite} />
+        <ViinaReplayController enabled />
       </Map>
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />

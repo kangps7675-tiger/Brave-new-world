@@ -1,5 +1,6 @@
 import type { ViinaRecentDots } from "@/lib/ukraineEvents/recentDots";
 import { GRID_TYPE_KO } from "@/lib/ukraineEvents/grid";
+import { REPLAY_RING_PER_DAY, replayRevealMs, replaySeed } from "@/lib/viinaReplay";
 
 /**
  * VIINA 최근 사건 점 → 지도 점 레이어 데이터와 색.
@@ -9,6 +10,8 @@ import { GRID_TYPE_KO } from "@/lib/ukraineEvents/grid";
 export const VIINA_DOT_SOURCE_ID = "viina-event-dots-source";
 export const VIINA_DOT_LAYER_ID = "viina-event-dots";
 export const VIINA_DOT_CALLOUT_LAYER_ID = "viina-event-dots-callout";
+/** 재생 중에만 보이는 링 레이어 — 평소에는 숨겨 둔다 */
+export const VIINA_REPLAY_RING_LAYER_ID = "viina-event-dots-replay-ring";
 
 export const VIINA_DOT_COLORS = ["#ff2a2a", "#ff9138", "#e8c35a"] as const;
 const OPACITY = [0.95, 0.78, 0.6] as const;
@@ -26,24 +29,34 @@ export function dotCalloutText(d: ViinaRecentDots["dots"][number]): string {
 
 export function buildViinaDotGeoJson(data: ViinaRecentDots | null): GeoJSON.FeatureCollection {
   if (!data || data.dots.length === 0) return { type: "FeatureCollection", features: [] };
+  const windowDays = Math.max(1, data.days.length);
+  // 링을 달 점: 날마다 앞쪽 N개. 데이터는 날·기사 수 순으로 정렬돼 있어 기사 많은 점이 앞이다
+  const perDay = new Map<number, number>();
   return {
     type: "FeatureCollection",
-    features: data.dots.map((d, i) => ({
-      type: "Feature" as const,
-      id: i,
-      geometry: { type: "Point" as const, coordinates: [d.lng, d.lat] },
-      properties: {
-        age: d.age,
-        // 새 점이 위에 그려지게 하는 정렬 키(클수록 위)
-        z: VIINA_DOT_COLORS.length - d.age,
-        color: viinaDotColor(d.age),
-        opacity: OPACITY[Math.min(d.age, OPACITY.length - 1)],
-        day: d.day,
-        reports: d.reports,
-        kinds: d.types.map((t) => GRID_TYPE_KO[t]).join("·"),
-        callout: dotCalloutText(d),
-      },
-    })),
+    features: data.dots.map((d, i) => {
+      const seen = perDay.get(d.age) ?? 0;
+      perDay.set(d.age, seen + 1);
+      return {
+        type: "Feature" as const,
+        id: i,
+        geometry: { type: "Point" as const, coordinates: [d.lng, d.lat] },
+        properties: {
+          age: d.age,
+          // 새 점이 위에 그려지게 하는 정렬 키(클수록 위)
+          z: VIINA_DOT_COLORS.length - d.age,
+          color: viinaDotColor(d.age),
+          opacity: OPACITY[Math.min(d.age, OPACITY.length - 1)],
+          day: d.day,
+          reports: d.reports,
+          kinds: d.types.map((t) => GRID_TYPE_KO[t]).join("·"),
+          callout: dotCalloutText(d),
+          // 재생 시작에서 이 점이 터지기까지의 ms. 평소 화면은 읽지 않는다
+          rt: replayRevealMs(d.age, windowDays, replaySeed(d.lat, d.lng)),
+          ring: seen < REPLAY_RING_PER_DAY ? 1 : 0,
+        },
+      };
+    }),
   };
 }
 

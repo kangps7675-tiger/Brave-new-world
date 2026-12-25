@@ -221,20 +221,15 @@ function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
 }
 
 /**
- * 소리 한 벌을 건다. 걸었으면 true, 장치가 없거나 브라우저가 막았으면 false.
- * 음소거·쿨다운·잠긴 문맥은 부르는 쪽이 먼저 본다.
+ * 소리 층들을 건다. 걸었으면 true, 장치가 없거나 브라우저가 막았으면 false.
+ * 경보음(`strikeAlertVoice`)과 판정 승급음(`playVoiceLayers`를 쓰는 쪽)이 같은 합성기를 쓴다.
  */
-export function strikeAlertVoice(
-  ctx: BaseAudioContext,
-  family: AlertSoundFamily,
-  grade: AlertSoundGrade = "flash",
-): boolean {
+export function playVoiceLayers(ctx: BaseAudioContext, layers: readonly VoiceLayer[], master: number): boolean {
   // 가장 낮은 합성 지점의 마지막 문 — 모바일이면 어떤 경로로 와도 소리를 만들지 않는다(2026-12-21)
   if (isMobileAudioBlocked()) return false;
   try {
-    const master = alertVoiceMaster(family, grade);
     const start = ctx.currentTime + 0.01;
-    for (const layer of alertVoiceLayers(family, grade)) {
+    for (const layer of layers) {
       const at = start + layer.atMs / 1000;
       const end = at + layer.durationMs / 1000;
       const peak = Math.max(0.0001, master * layer.gain);
@@ -288,4 +283,55 @@ export function strikeAlertVoice(
     // 오디오 장치가 없거나 브라우저가 막은 경우 — 화면 표시는 그대로 뜬다
     return false;
   }
+}
+
+/**
+ * 소리 한 벌을 건다. 걸었으면 true, 장치가 없거나 브라우저가 막았으면 false.
+ * 음소거·쿨다운·잠긴 문맥은 부르는 쪽이 먼저 본다.
+ */
+export function strikeAlertVoice(
+  ctx: BaseAudioContext,
+  family: AlertSoundFamily,
+  grade: AlertSoundGrade = "flash",
+): boolean {
+  return playVoiceLayers(ctx, alertVoiceLayers(family, grade), alertVoiceMaster(family, grade));
+}
+
+export type UpgradeTier = "up" | "big";
+
+/** 판정 승급음의 기본 음량 — 가장 큰 봉우리가 0.3을 넘지 않게 묶는다 */
+export const UPGRADE_VOICE_MASTER: Record<UpgradeTier, number> = { up: 0.24, big: 0.29 };
+
+/**
+ * 판정이 올라간 순간의 소리. 도장이 «쾅» 찍히는 낮은 충격과 잡음 뒤에 맑은 종이 올라간다.
+ *  - `up`(단독·자료 없음 → 유력): 충격 하나, 종 두 음.
+ *  - `big`(→ 확인): 충격을 두 번 겹치고 종 네 음이 한 옥타브를 올라가 마지막 음이 길게 울린다.
+ * 모든 층은 1초 안에 끝난다. 길게 끌면 몇 번 듣고 끄게 된다.
+ */
+export function upgradeVoiceLayers(tier: UpgradeTier): VoiceLayer[] {
+  const slam: VoiceLayer[] = [
+    { type: "tone", atMs: 0, durationMs: 230, freq: 150, endFreq: 38, wave: "sine", gain: 1, attackMs: 3 },
+    { type: "noise", atMs: 0, durationMs: 70, gain: 0.7, bandHz: 900, q: 0.7 },
+    { type: "noise", atMs: 10, durationMs: 120, gain: 0.35, bandHz: 240, q: 0.8 },
+  ];
+  const bell = (atMs: number, freq: number, durationMs: number, gain: number): VoiceLayer[] => [
+    { type: "tone", atMs, durationMs, freq, wave: "triangle", gain: 0.6 * gain, attackMs: 2 },
+    { type: "tone", atMs, durationMs: Math.round(durationMs * 0.55), freq: freq * 2, wave: "sine", gain: 0.2 * gain, attackMs: 2 },
+  ];
+  if (tier === "up") return [...slam, ...bell(140, 1_046.5, 180, 0.8), ...bell(250, 1_568, 320, 0.9)];
+  return [
+    ...slam,
+    // 두 번째 충격 — 도장이 한 번 더 눌린다
+    { type: "tone", atMs: 120, durationMs: 200, freq: 110, endFreq: 34, wave: "sine", gain: 0.85, attackMs: 3 },
+    { type: "noise", atMs: 120, durationMs: 60, gain: 0.45, bandHz: 700, q: 0.7 },
+    ...bell(170, 1_046.5, 160, 0.8),
+    ...bell(260, 1_318.5, 160, 0.85),
+    ...bell(350, 1_568, 180, 0.9),
+    ...bell(450, 2_093, 520, 1),
+  ];
+}
+
+/** 승급음이 끝나는 시각 (ms) */
+export function upgradeVoiceEndMs(tier: UpgradeTier): number {
+  return Math.max(...upgradeVoiceLayers(tier).map((layer) => layer.atMs + layer.durationMs));
 }
