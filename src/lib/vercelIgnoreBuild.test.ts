@@ -22,6 +22,12 @@ describe("Vercel 무시 빌드 판정", () => {
     expect(verdict.runtimeFiles).toEqual([]);
   });
 
+  it("운영 문서(OPS.md)만 바뀐 프리뷰도 빌드를 건너뛴다", () => {
+    expect(isNonRuntimeFile("OPS.md")).toBe(true);
+    const verdict = shouldSkipBuild({ env: "preview", ref: "docs/ops", files: ["OPS.md"] });
+    expect(verdict.skip).toBe(true);
+  });
+
   it("앱 코드가 하나라도 섞이면 빌드한다", () => {
     const verdict = shouldSkipBuild({
       env: "preview",
