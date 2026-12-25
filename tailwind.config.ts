@@ -25,6 +25,7 @@ const config: Config = {
           warn: "rgb(var(--cv-warn) / <alpha-value>)",
           danger: "rgb(var(--cv-danger) / <alpha-value>)",
           ok: "rgb(var(--cv-ok) / <alpha-value>)",
+          infra: "rgb(var(--cv-infra) / <alpha-value>)",
           neon: "rgb(var(--cv-neon) / <alpha-value>)",
           void: "rgb(var(--cv-void) / <alpha-value>)",
           hairline: "rgb(var(--cv-hairline) / <alpha-value>)",

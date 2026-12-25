@@ -25,7 +25,8 @@ export type LayerToggleAccent =
   | "blue"
   | "cyan"
   | "white"
-  | "green";
+  | "green"
+  | "lime";
 
 export type LayerToggleItem = {
   id: string;
@@ -100,6 +101,8 @@ function accentClass(accent: LayerToggleAccent) {
       return "accent-slate-200";
     case "green":
       return "accent-green-400";
+    case "lime":
+      return "accent-lime-400";
     default:
       return "accent-emerald-300";
   }
