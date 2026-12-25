@@ -72,7 +72,7 @@ function pdfPageHref(report: AnnualReport, page: number): string | null {
 function PageChip({ report, page }: { report: AnnualReport; page: number }) {
   const href = pdfPageHref(report, page);
   const label = `원문 PDF ${page}쪽`;
-  const cls = "rounded-[2px] border px-1 font-mono text-[11px]";
+  const cls = "rounded-[2px] border px-1 font-mono text-micro";
   const style = { borderColor: RULE, color: MUTED };
   return href ? (
     <a
@@ -103,7 +103,7 @@ export function NoteCard({ report, note }: { report: AnnualReport; note: AnnualR
     >
       <div className="flex items-start gap-2">
         <span
-          className="mt-[3px] shrink-0 rounded-[2px] border px-1 font-mono text-[11px]"
+          className="mt-[3px] shrink-0 rounded-[2px] border px-1 font-mono text-micro"
           style={{ borderColor: RULE, color: MUTED }}
         >
           {KIND_LABEL[note.kind]}
@@ -113,13 +113,13 @@ export function NoteCard({ report, note }: { report: AnnualReport; note: AnnualR
         </h4>
         <PageChip report={report} page={note.pdfPage} />
       </div>
-      <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: BODY }}>
+      <p className="mt-1.5 text-caption leading-relaxed" style={{ color: BODY }}>
         {note.summary}
       </p>
       {note.quote ? (
         <blockquote
           lang="en"
-          className="mt-2 border-l-2 pl-2.5 text-[13px] italic leading-relaxed"
+          className="mt-2 border-l-2 pl-2.5 text-caption italic leading-relaxed"
           style={{ borderColor: "#C8B995", color: MUTED }}
         >
           “<HighlightedQuote text={note.quote} />”
@@ -137,14 +137,14 @@ export function ContingencyGrid({ items }: { items: readonly AnnualContingency[]
   return (
     <div data-annual-grid className="overflow-x-auto">
       <div
-        className="grid min-w-[34rem] gap-px text-[12px]"
+        className="grid min-w-[34rem] gap-px text-meta"
         style={{ gridTemplateColumns: "3.5rem repeat(3, minmax(0, 1fr))", background: RULE }}
       >
         <div style={{ background: PAPER }} />
         {likeOrder.map((l) => (
           <div
             key={l}
-            className="px-1.5 py-1 text-center font-mono text-[11px]"
+            className="px-1.5 py-1 text-center font-mono text-micro"
             style={{ background: PAPER_HEAD, color: MUTED }}
           >
             가능성 {LEVEL_KO[l]}
@@ -153,7 +153,7 @@ export function ContingencyGrid({ items }: { items: readonly AnnualContingency[]
         {LEVELS.map((impact) => (
           <Fragment key={impact}>
             <div
-              className="flex items-center justify-center px-1 text-center font-mono text-[11px]"
+              className="flex items-center justify-center px-1 text-center font-mono text-micro"
               style={{ background: PAPER_HEAD, color: MUTED }}
             >
               영향 {LEVEL_KO[impact]}
@@ -167,7 +167,7 @@ export function ContingencyGrid({ items }: { items: readonly AnnualContingency[]
                   className="min-h-[3.5rem] p-1.5"
                   style={{ background: PAPER }}
                 >
-                  <p className="mb-0.5 font-mono text-[11px]" style={{ color: FAINT }}>
+                  <p className="mb-0.5 font-mono text-micro" style={{ color: FAINT }}>
                     {here.length > 0 ? `${here.length}건 · ${here[0]!.tier}등급` : "0건"}
                   </p>
                   <p className="leading-snug" style={{ color: BODY }}>
@@ -293,13 +293,13 @@ export function AnnualReportNoteSheet({
         <header className="border-b px-5 pb-3 pt-4" style={{ background: PAPER_HEAD, borderColor: RULE }}>
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-[11px]" style={{ color: MUTED }}>
+              <p className="font-mono text-micro" style={{ color: MUTED }}>
                 {report.org} · {report.unit}
               </p>
               <h2 className="mt-1 font-parchment text-[19px] font-semibold leading-snug" style={{ color: INK }}>
                 {report.titleKo}
               </h2>
-              <p lang="en" className="text-[12px]" style={{ color: FAINT }}>
+              <p lang="en" className="text-meta" style={{ color: FAINT }}>
                 {report.titleEn}
               </p>
             </div>
@@ -313,7 +313,7 @@ export function AnnualReportNoteSheet({
               ×
             </button>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">
             <button
               type="button"
               onClick={() => setCoreOnly((v) => !v)}
@@ -344,20 +344,20 @@ export function AnnualReportNoteSheet({
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4" data-annual-body>
           {lang === "en" ? (
-            <p className="mb-3 text-[12px]" style={{ color: FAINT }}>
+            <p className="mb-3 text-meta" style={{ color: FAINT }}>
               These notes are written in Korean. Quotes are in the original English.
             </p>
           ) : null}
 
           {!coreOnly ? (
             <section aria-label="조사 방법" data-annual-method className="mb-4 rounded-[2px] p-3" style={{ background: WELL }}>
-              <h3 className="font-mono text-[11px]" style={{ color: MUTED }}>
+              <h3 className="font-mono text-micro" style={{ color: MUTED }}>
                 누가 어떻게 조사했나
               </h3>
-              <ol className="mt-1.5 space-y-1 text-[13px] leading-relaxed" style={{ color: BODY }}>
+              <ol className="mt-1.5 space-y-1 text-caption leading-relaxed" style={{ color: BODY }}>
                 {report.method.map((step) => (
                   <li key={step.when} className="flex flex-wrap items-baseline gap-1.5">
-                    <span className="font-mono text-[11px]" style={{ color: MUTED }}>
+                    <span className="font-mono text-micro" style={{ color: MUTED }}>
                       {step.when}
                     </span>
                     <span>{step.text}</span>
@@ -365,7 +365,7 @@ export function AnnualReportNoteSheet({
                   </li>
                 ))}
               </ol>
-              <p className="mt-2 text-[12px] leading-relaxed" style={{ color: FAINT }}>
+              <p className="mt-2 text-meta leading-relaxed" style={{ color: FAINT }}>
                 {report.publishedNote}
               </p>
             </section>
@@ -374,12 +374,12 @@ export function AnnualReportNoteSheet({
           <section aria-label="30건 한눈에" className="mb-5">
             <h3 className="mb-1.5 font-parchment text-[15px] font-semibold" style={{ color: INK }}>
               30건 한눈에
-              <span className="ml-2 font-mono text-[11px] font-normal" style={{ color: FAINT }}>
+              <span className="ml-2 font-mono text-micro font-normal" style={{ color: FAINT }}>
                 {tierCounts.map((t) => `${t.tier}등급 ${t.n}건`).join(" · ")}
               </span>
             </h3>
             <ContingencyGrid items={report.contingencies} />
-            <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: FAINT }}>
+            <p className="mt-1.5 text-meta leading-relaxed" style={{ color: FAINT }}>
               칸은 보고서의 등급 분류를 그대로 옮겼고, 칸 안의 순서에는 뜻이 없습니다. 원문 17쪽 차트의 점 위치는 옮기지 않았습니다.
             </p>
           </section>
@@ -401,7 +401,7 @@ export function AnnualReportNoteSheet({
                     ))}
                   </ul>
                 ) : (
-                  <p className="py-2 text-[13px]" style={{ color: FAINT }}>
+                  <p className="py-2 text-caption" style={{ color: FAINT }}>
                     이 보고서는 전망을 따로 다루지 않습니다.
                   </p>
                 )}
@@ -410,7 +410,7 @@ export function AnnualReportNoteSheet({
           })}
         </div>
 
-        <footer className="border-t px-5 py-2 text-[11px] leading-snug" style={{ borderColor: RULE, color: FAINT, background: PAPER_HEAD }}>
+        <footer className="border-t px-5 py-2 text-micro leading-snug" style={{ borderColor: RULE, color: FAINT, background: PAPER_HEAD }}>
           이 노트는 원문을 읽고 사람이 정리한 것이고, 요약에는 원문에 없는 해석을 넣지 않았습니다. 인용은 짧게 적었고 저작권은 발행 기관에 있습니다. 설문 결과는 전문가 의견이지 예측 모델이 아니고, 사라·팔라는 뜻이 아닙니다.
         </footer>
       </div>
