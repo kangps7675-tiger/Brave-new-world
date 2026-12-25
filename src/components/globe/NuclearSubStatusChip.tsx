@@ -35,7 +35,7 @@ export function NuclearSubStatusChip({
       className="pointer-events-none absolute inset-x-0 bottom-28 z-10 mx-auto flex w-fit max-w-[92vw] justify-center px-2 md:inset-x-auto md:bottom-4 md:left-3 md:mx-0 md:justify-start md:px-0"
       data-nuclear-sub-status
     >
-      <div className="rounded-[3px] border border-white/15 bg-slate-950/85 px-2.5 py-1 font-mono text-micro leading-snug text-white/75 backdrop-blur-sm">
+      <div className="rounded-[3px] border border-white/15 bg-slate-950 px-2.5 py-1 font-mono text-micro leading-snug text-white/75">
         {text}
       </div>
     </div>

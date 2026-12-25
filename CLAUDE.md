@@ -109,6 +109,17 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **뺀 것**: 기사 줄의 반응 단추(놀랐어요·흥미로워요·더 보고 싶어요, `ArticleReactions`)와 텔레그램 영상 탭, 동영상 탭 안의 텔레그램 영상 미리보기(`TelegramVideoPreviews`). 반응 API(`/api/news-reactions`)·텔레그램 영상 API(`/api/telegram-videos`)와 DB 표는 그대로 두었다.
 - 한계: 이 환경에 브라우저가 없어 화면을 직접 찍어 보지 못했다. 테스트는 `src/components/bottomNewsSheetUnify.test.ts`다.
 
+## 떠 있는 창은 비치지 않는다 (2026-12-25, 필성 지시)
+
+「호버링해서 설명하는 창들이나 반투명해서 아무것도 안 보이는 요소들 전부 싹 수정」. 원인 대부분은 디자인이 아니라 Tailwind였다. Tailwind 3.4는 색 투명도 꼬리를 눈금(0~100, 5 단위) 안에서만 만든다. `bg-[#0a1830]/96`, `bg-black/92`, `bg-cv-layer/97`처럼 눈금 밖 값을 쓰면 CSS가 아예 생기지 않아 바탕이 통째로 빠진다. 공용 설명 창(`HoverHint`)과 레이어 설명 카드, 레이어 칸 경고 툴팁, 토스트·드롭다운·지도 칩 등 약 120곳이 이렇게 투명했다.
+- **눈금 밖 투명도 금지**: `/88`·`/92`·`/96` 같은 값을 쓰지 않는다. 어두운 바탕에서 72 이상이던 값은 불투명으로, 옅은 색조(`/12`·`/14`)는 가까운 눈금으로 고쳤다. 글자·테두리의 `/7`·`/4`는 `/70`·`/40`을 잘못 친 것으로 보고 열 배로 고쳤다. 눈금 밖 값이 꼭 필요하면 `bg-black/[0.97]`처럼 대괄호로 쓴다.
+- **어두운 바탕 80 이상은 불투명**: 떠 있는 면의 어두운 바탕 `/80`~`/95`(검정·slate-9xx·*-950·cv 바탕·어두운 hex)는 투명도를 뺐다. `inset-0` 막(모달 뒤 어둡게 하는 막)과 장식용 `blur-` 원, 랜딩(`LanguageGateOverlay`, `landing/`)은 손대지 않았다. 지도 위 칩 중 55%였던 `WorldTensionChip`·`SanctionsEvasionChip`과 범례 다시 열기 단추도 불투명으로 바꿨다. 불투명해진 면의 `backdrop-blur`는 뺐다.
+- **설명 창은 먹색 한 장**: `src/components/tooltipSurface.ts`의 `TIP_SURFACE`(바탕 `#03070f`, 테두리 흰색 15%), 글자 `TIP_TITLE`·`TIP_BODY`·`TIP_META`(흰색 100/80/55)를 `HoverHint`·`CursorHoverCard`·`LayerInfoHoverPanel`·`LayerCategoryPanel` 경고 툴팁이 쓴다. 하단 뉴스창의 40 단계는 먹색 위 대비가 3.7:1이라 설명 창 글자에는 쓰지 않는다. 지도 HTML 이름표(선박 이동·해군·지상 활동·사상자 메모·방사선 칩·전략 편성 이름)의 `rgba(…,0.82~0.88)` 바탕도 `#03070f`로 바꿨다. 아이콘 바탕은 그대로다.
+- **Tailwind가 읽는 폴더**: `tailwind.config.ts`의 `content`에 `src/lib`·`src/data`·`src/hooks`·`src/contexts`를 더했다. 클래스 문자열을 상수로 든 `econInsightBriefs` 패널 바탕과 `lampThumbnail` 그라데이션이 CSS에 안 생기고 있었다.
+- **지형(밝은) 지도**: `globals.css`가 흰 판으로 바꾸던 `.bg-[#071018]/92`·`/94`·`.bg-[#0f1d35]/88` 선택자는 클래스가 사라져 지웠다. 그 면들은 이제 지형 지도에서도 어두운 불투명이다(흰 판 위에 밝은 글자가 묻히던 문제도 같이 없어진다).
+- `src/components/opaqueSurfaces.test.ts`가 src 전체의 눈금 밖 투명도, 설명 창 공용 바탕, 지도 이름표 rgba, 지도 칩의 어두운 바탕 투명도가 돌아오는 것을 잡는다.
+- 한계: 이 환경에는 WebGL이 없어 지구본 위 실제 화면을 찍어 보지 못했다. 컴파일한 CSS에 바뀐 클래스가 다 생기는지만 확인했다. 모바일도 클래스 단위로만 같이 고쳤고 화면은 못 봤다.
+
 ## AI 출력 무근거 차단 가드 (2026-12-19)
 
 모델에 건넨 자료에 없는 URL·출처·수치·단정 표현이 AI 요약·보고서 출력에 섞이지 않게, 출력 직전에 코드로 다시 검사한다. 코드는 `src/lib/aiGroundingGuard.ts`이고 테스트는 `aiGroundingGuard.test.ts`다.

@@ -1130,32 +1130,32 @@ export function BreakingFlashBanner({
       data-flash-convergence-tier={convergence ? convergence.tier : undefined}
       className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
         physical
-          ? "rounded-[2px] border border-orange-300/70 border-l-4 border-l-[#fb923c] bg-cv-termBg/95 shadow-[0_0_28px_rgba(253,186,116,0.30),0_12px_32px_rgba(0,0,0,0.55)]"
+          ? "rounded-[2px] border border-orange-300/70 border-l-4 border-l-[#fb923c] bg-cv-termBg shadow-[0_0_28px_rgba(253,186,116,0.30),0_12px_32px_rgba(0,0,0,0.55)]"
           : convergence
           ? convergence.tier === "critical"
-            ? "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
-            : "rounded-[2px] border border-amber-400/60 border-l-4 border-l-[#f59e0b] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+            ? "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+            : "rounded-[2px] border border-amber-400/60 border-l-4 border-l-[#f59e0b] bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
           : retro
-          ? "rounded-[2px] border border-teal-400/55 border-l-4 border-l-[#2dd4bf] bg-cv-termBg/95 shadow-[0_0_28px_rgba(45,212,191,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+          ? "rounded-[2px] border border-teal-400/55 border-l-4 border-l-[#2dd4bf] bg-cv-termBg shadow-[0_0_28px_rgba(45,212,191,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
           : filing
-          ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+          ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
           : ruleAlert
-            ? "rounded-[2px] border border-sky-400/55 border-l-4 border-l-[#38bdf8] bg-cv-termBg/95 shadow-[0_0_28px_rgba(56,189,248,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+            ? "rounded-[2px] border border-sky-400/55 border-l-4 border-l-[#38bdf8] bg-cv-termBg shadow-[0_0_28px_rgba(56,189,248,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
             : allianceGrey
               ? allianceGrey.kind === "alliance_treaty_trigger"
                 ? allianceGrey.phase === "deescalation"
-                  ? "rounded-[2px] border border-emerald-400/60 border-l-4 border-l-[#34d399] bg-cv-termBg/95 shadow-[0_0_28px_rgba(52,211,153,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
-                  : "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg/95 shadow-[0_0_28px_rgba(239,68,68,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
-                : "rounded-[2px] border border-cyan-400/65 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_0_28px_rgba(34,211,238,0.24),0_12px_32px_rgba(0,0,0,0.55)]"
+                  ? "rounded-[2px] border border-emerald-400/60 border-l-4 border-l-[#34d399] bg-cv-termBg shadow-[0_0_28px_rgba(52,211,153,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+                  : "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg shadow-[0_0_28px_rgba(239,68,68,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+                : "rounded-[2px] border border-cyan-400/65 border-l-4 border-l-[#22d3ee] bg-cv-termBg shadow-[0_0_28px_rgba(34,211,238,0.24),0_12px_32px_rgba(0,0,0,0.55)]"
             : gold || session
-            ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+            ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
             : `border border-l-4 ${
                 surge
                   ? "border-violet-500/70 border-l-[#a855f7]"
                   : macro
                     ? "border-cv-termLine border-l-cv-info"
                     : "border-cv-termLine border-l-cv-danger"
-              } bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]`
+              } bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.65)]`
       }`}
     >
       <span

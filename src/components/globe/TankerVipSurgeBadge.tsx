@@ -187,7 +187,7 @@ export function TankerVipSurgeBadge({
         className={`flex items-center gap-1 whitespace-nowrap rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition ${
           open
             ? "border-cv-amber/70 bg-cv-amber/15 text-cv-amberText"
-            : "border-cv-termLine bg-cv-termBg/95 text-cv-termText hover:border-cv-amber/60"
+            : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/60"
         }`}
       >
         <span aria-hidden className="text-cv-amberText">✈</span>

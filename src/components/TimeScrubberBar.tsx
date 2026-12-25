@@ -47,8 +47,8 @@ export function TimeScrubberBar({
       aria-label={t("timeScrubberAria", lang)}
       className={`pointer-events-auto rounded-2xl border shadow-xl ${
         historical
-          ? "border-amber-400/40 bg-[#1a1208]/92"
-          : "border-sky-200/20 bg-[#0c1528]/90"
+          ? "border-amber-400/40 bg-[#1a1208]"
+          : "border-sky-200/20 bg-[#0c1528]"
       } ${compact ? "px-2.5 py-2" : "px-3 py-2.5"}`}
     >
       {historical ? (

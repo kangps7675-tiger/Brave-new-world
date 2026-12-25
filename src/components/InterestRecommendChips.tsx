@@ -53,13 +53,13 @@ export function InterestRecommendChips({
     <div
       className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-lg ${
         economy
-          ? "border-emerald-400/20 bg-[#071018]/88"
-          : "border-violet-400/25 bg-[#0c1020]/90"
+          ? "border-emerald-400/20 bg-[#071018]"
+          : "border-violet-400/25 bg-[#0c1020]"
       }`}
       role="navigation"
       aria-label={lang === "en" ? "For you" : "맞춤 추천"}
     >
-      <div className="flex items-center gap-2 border-b border-white/8 px-3 py-1.5">
+      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
         <span
           className={`text-micro font-semibold uppercase tracking-[0.16em] ${
             economy ? "text-emerald-200/70" : "text-violet-200/75"

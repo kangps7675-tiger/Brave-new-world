@@ -400,7 +400,7 @@ export function ModeGlobalIndexChip({
 
         {showShippingRail ? (
           <div
-            className="mt-0.5 w-full max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-[#071018]/88 shadow-lg"
+            className="mt-0.5 w-full max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-[#071018] shadow-lg"
             data-chrome-obstacle="shipping-rail"
           >
             <div className="border-b border-emerald-400/15 px-2.5 py-1.5">

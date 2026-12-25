@@ -77,7 +77,7 @@ export function DocOriginalBlock({ doc, en }: { doc: PolledDoc; en: boolean }) {
       <p className="flex flex-wrap items-baseline gap-x-2 border-b pb-1 text-micro" style={{ borderColor: "rgba(107,74,34,0.25)", color: MUTED }}>
         <span className="font-semibold">{issuer}</span>
         {doc.agency && doc.agency !== issuer ? <span>{doc.agency}</span> : null}
-        <span className="rounded-sm bg-[#6b4a22]/12 px-1">{kind}</span>
+        <span className="rounded-sm bg-[#6b4a22]/10 px-1">{kind}</span>
         <span className="ml-auto tabular-nums">{doc.publishedAt ? doc.publishedAt.slice(0, 10) : ""}</span>
       </p>
 

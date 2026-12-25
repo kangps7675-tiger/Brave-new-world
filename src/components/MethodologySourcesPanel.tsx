@@ -780,7 +780,7 @@ export function MethodologySourcesPanel({
             </ul>
           </section>
 
-          <section className="rounded-xl border border-sky-300/12 bg-black/20 p-3">
+          <section className="rounded-xl border border-sky-300/10 bg-black/20 p-3">
             <h3 className="text-sm font-medium text-sky-50/95">연동 중인 레이어</h3>
             <ul className="mt-2 space-y-2">
               {shipped.map((note) => {
@@ -877,7 +877,7 @@ export function ParchmentLinkButton({ onClick }: { onClick: () => void }) {
         type="button"
         aria-label={en ? "Open source parchment guide" : "데이터 출처 양피지 열기"}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/20 bg-[#3d2a10]/88 px-2.5 text-meta font-medium text-amber-50/90 shadow-lg transition hover:border-amber-200/35 hover:bg-[#4a3518]/95"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/20 bg-[#3d2a10] px-2.5 text-meta font-medium text-amber-50/90 shadow-lg transition hover:border-amber-200/35 hover:bg-[#4a3518]/95"
       >
         {en ? "Guide" : "양피지"}
       </button>
@@ -893,7 +893,7 @@ export function SourcesLinkButton({ onClick }: { onClick: () => void }) {
         type="button"
         aria-label={t("hoverSourcesAria")}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/88 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f] px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
       >
         자료출처
       </button>

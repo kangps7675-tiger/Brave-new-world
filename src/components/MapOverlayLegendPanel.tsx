@@ -56,7 +56,7 @@ export function MapOverlayLegendPanel({
       className="pointer-events-auto fixed bottom-[calc(var(--bottom-intel-stack-clearance)+env(safe-area-inset-bottom,0px))] left-1/2 z-[600] w-[min(92vw,440px)] -translate-x-1/2"
     >
       <div
-        className={`overflow-hidden rounded-2xl border ${styles.border} bg-[#0a1830]/88 shadow-2xl`}
+        className={`overflow-hidden rounded-2xl border ${styles.border} bg-[#0a1830] shadow-2xl`}
       >
         <div
           className={`flex items-center justify-between gap-3 border-b ${styles.headerBorder} px-3 py-2.5`}
@@ -92,10 +92,10 @@ export function LegendReopenButton({
   const { t } = useLocale();
   const accentClass =
     accent === "orange"
-      ? "border-orange-300/25 bg-orange-950/50 text-orange-100/90 hover:border-orange-200/40"
+      ? "border-orange-300/25 bg-orange-950 text-orange-100/90 hover:border-orange-200/40"
       : accent === "red"
-        ? "border-red-300/25 bg-red-950/50 text-red-100/90 hover:border-red-200/40"
-        : "border-sky-300/25 bg-[#0a1830]/75 text-sky-100/90 hover:border-sky-200/40";
+        ? "border-red-300/25 bg-red-950 text-red-100/90 hover:border-red-200/40"
+        : "border-sky-300/25 bg-[#0a1830] text-sky-100/90 hover:border-sky-200/40";
 
   return (
     <HoverHint placement="top" title={label} detail={t("hoverLegendReopen")}>

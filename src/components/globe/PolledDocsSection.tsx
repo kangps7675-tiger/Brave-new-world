@@ -165,7 +165,7 @@ export function DocItem({ match, en, onOpen }: { match: PolledDocMatch; en: bool
       {mediaImage && doc.mediaType !== "video" ? (
         <a href={mediaImage} target="_blank" rel="noopener noreferrer" className="mt-1 block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={mediaImage} alt="" loading="lazy" referrerPolicy="no-referrer" className="max-h-28 w-full rounded-sm bg-black/80 object-contain" />
+          <img src={mediaImage} alt="" loading="lazy" referrerPolicy="no-referrer" className="max-h-28 w-full rounded-sm bg-black object-contain" />
         </a>
       ) : null}
       {shown.original ? <p className="mt-0.5 text-micro text-[#5c4020]/70">{en ? "Original: " : "원문 제목: "}{shown.original}</p> : null}

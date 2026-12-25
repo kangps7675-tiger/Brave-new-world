@@ -107,7 +107,7 @@ export function GpsJamDeltaCard({
     <aside
       data-gps-jam-delta
       aria-label={en ? "GPS jamming surge zones" : "GPS 재밍 급증 권역"}
-      className={`cv-desktop-only pointer-events-auto flex max-h-[min(30vh,20rem)] min-h-0 w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine/60 bg-cv-termBg/95 text-cv-termText shadow-lg ${
+      className={`cv-desktop-only pointer-events-auto flex max-h-[min(30vh,20rem)] min-h-0 w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine/60 bg-cv-termBg text-cv-termText shadow-lg ${
         stacked
           ? "relative"
           : `fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 sm:left-4 ${zc("mapControl")}`
