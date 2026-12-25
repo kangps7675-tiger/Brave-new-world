@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { playVerdictUpgradeVoice } from "@/lib/arrivalSound";
 import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import { flashVerdictLabel } from "@/lib/news/flashVerdict";
+import { zc } from "@/lib/uiStack";
 import { STAMP_MS, formatUpgradeSince, type VerdictUpgrade } from "@/lib/verdictUpgradeBurst";
 import { subscribeVerdictUpgrades } from "@/lib/verdictUpgradeStore";
 
@@ -52,7 +53,7 @@ export function VerdictUpgradeStampView({
 
   return (
     <div
-      className="cv-vup pointer-events-none fixed inset-0 z-[80]"
+      className={`cv-vup pointer-events-none fixed inset-0 ${zc("alert")}`}
       data-verdict-upgrade={upgrade.to}
       data-verdict-upgrade-tier={upgrade.tier}
       role="status"
