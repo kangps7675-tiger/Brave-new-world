@@ -290,11 +290,10 @@ describe("전 세계 야경 레이어 목록", () => {
     // 2026-12-19 03:20 "광원 더 높여. nasa처럼": 히트맵 상한을 0.12→0.28로 올렸고, 도시 테두리(0.35)보다는 옅다
     expect(heat.max).toBeCloseTo(0.28, 3);
     expect(heat.max).toBeLessThan(0.35);
-    for (const z of [0, 1, 2, 3]) {
-      expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeGreaterThanOrEqual(0.5);
-      expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeLessThanOrEqual(0.6);
-      expect(at("night-places-heat", z), `히트맵 줌 ${z}`).toBeLessThan(at("night-urban-edge", z));
-    }
+    // 2026-12-26 필성 지시: 전역(줌 5 미만)에서는 도시 경계선을 그리지 않고, 확대하면 천천히 올라온다
+    for (const z of [0, 1, 2, 3, 4]) expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBe(0);
+    expect(at("night-urban-edge", 7.2)).toBeGreaterThan(at("night-urban-edge", 6.5));
+    expect(at("night-urban-edge", 6.5)).toBeGreaterThan(0);
     // 2026-12-19 13:37 "우주에서 야경으로 길이 보일리도 없고": 큰 길·작은 길 모두 우주·국가 줌(0~3)에서는 보이지 않는다
     expect(at("night-roads-major", 3)).toBe(0);
     expect(at("night-roads-minor", 3)).toBe(0);
