@@ -6,6 +6,7 @@
  * 별을 누르면 이름·역할·출처·확인일·좌표 상태를 작은 카드로 보인다.
  */
 
+import { GLOBAL_CHROME_MAX_ZOOM } from "@/lib/globeGlobalChrome";
 import { memo, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { Layer, Popup, Source, useMap } from "react-map-gl/maplibre";
 import {
@@ -94,6 +95,7 @@ export const StrategicInfraLayer = memo(function StrategicInfraLayer({
           <LooseLayer
             id={INFRA_STAR_LAYER_ID}
             type="symbol"
+            minzoom={GLOBAL_CHROME_MAX_ZOOM}
             layout={{
               "icon-image": INFRA_STAR_ICON_ID,
               "icon-size": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 5, 0.85, 9, 1],

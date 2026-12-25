@@ -45,6 +45,7 @@ import {
   CrinkBasesLayers,
 } from "@/components/globe/CrinkBasesLayers";
 import { StrategicInfraLayer } from "@/components/globe/StrategicInfraLayer";
+import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
 import { MajorOobLayer } from "@/components/globe/MajorOobLayer";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import {
@@ -4572,9 +4573,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bearingMarkerIndices, htmlElement, basemapMode, uiLang, htmlMarkerBearing]);
 
+  /** 지구 전체가 보이는 줌에서는 빨간별(전략태세)처럼 숨기고, 확대해야 보인다 */
+  const globalOverviewZoom = isGlobalOverviewZoom(mapZoom);
+
   /** 전략 핵시설 — 검은 원 + 검은 별 마커 (토글 ON이면 라이트·일반 모드 모두) */
   const strategicNuclearMarkerNodes = useMemo(() => {
-    if (!showStrategicNuclearSites) return null;
+    if (!showStrategicNuclearSites || globalOverviewZoom) return null;
     return STRATEGIC_NUCLEAR_SITES.map((site) => {
       const facilityId = `snuc:${site.id}`;
       const selected = selectedGroundFacilityId === facilityId;
@@ -4606,6 +4610,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     });
   }, [
     showStrategicNuclearSites,
+    globalOverviewZoom,
     uiLang,
     selectedGroundFacilityId,
     handleSelectStrategicNuclearSite,
