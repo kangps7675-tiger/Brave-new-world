@@ -16,7 +16,15 @@ export type GlobePointOfView = {
   pitch?: number;
   /** MapLibre bearing (degrees). */
   bearing?: number;
+  /**
+   * 쓰기 전용 — 화면 한쪽을 창이 덮을 때 그만큼 지도의 중심을 비켜 둔다(px).
+   * MapLibre는 이 여백을 비행이 끝난 뒤에도 쥐고 있다. 읽을 때는 돌려주지 않는다.
+   */
+  padding?: CameraPadding;
 };
+
+/** 지도 중심을 비켜 둘 여백(px). MapLibre PaddingOptions와 같은 모양 */
+export type CameraPadding = { top: number; right: number; bottom: number; left: number };
 
 export type MapGlobeControls = {
   enableDamping: boolean;
@@ -260,6 +268,8 @@ export function createMapGlobeMethods(
         bearing: pov.bearing,
       });
 
+      // 여백은 준 경우에만 싣는다 — 안 주면 지도가 쥐고 있던 여백을 그대로 둔다
+      const padding = pov.padding ? { padding: pov.padding } : {};
       if (durationMs > 0) {
         map.easeTo({
           center: [camera.longitude, camera.latitude],
@@ -267,6 +277,7 @@ export function createMapGlobeMethods(
           pitch: camera.pitch,
           bearing: camera.bearing,
           duration: durationMs,
+          ...padding,
         });
       } else {
         map.jumpTo({
@@ -274,6 +285,7 @@ export function createMapGlobeMethods(
           zoom: camera.zoom,
           pitch: camera.pitch,
           bearing: camera.bearing,
+          ...padding,
         });
       }
 

@@ -6,9 +6,10 @@
  * Worker cron(매 10분)은 다른 레이어 때문에 자주 돌고, 이 모듈은
  * NAVAREA_POLL_MIN_INTERVAL_MINUTES(기본 30)로 자체 스로틀한다.
  *
- * 소스 두 곳
+ * 소스 세 곳
  *  · NGA Daily Memo — NAVAREA IV·XII, HYDROLANT/PAC/ARC (포털 점검 중에는 점검 원문으로 폴백)
  *  · JHOD NAVAREA XI — 공개 CGI 목록 + 본문(2026-12-08 기준, 예전 TXT는 404)
+ *  · 중국 해사국(MSA) 하이난 해사국 — 航行警告 목록·본문(HTML). 발사체·로켓 공고(HNnnn/yy)만(region CN)
  *
  * TXT → parseNavareaText → region 단위 DELETE + INSERT (append-only 금지).
  * 실패해도 메인 인제스트는 깨지지 않게 try/catch로 감싼다.
@@ -23,6 +24,12 @@ import {
 import { navAreaRegionCode, ngaWarningsToNavareaCollection } from "../../../src/lib/navarea/ngaMsi";
 import { fetchNavWarnMemos } from "../../../src/lib/navarea/msiNga";
 import { fetchJhodXiSnapshot, type JhodXiExisting } from "../../../src/lib/navarea/jhodXi";
+import {
+  CHINA_MSA_LIST_URL,
+  CHINA_MSA_REGION,
+  fetchChinaMsaLaunchHazards,
+  isChinaMsaWarningExpired,
+} from "../../../src/lib/navarea/chinaMsa";
 import type { IngestEnv } from "./env";
 import { readIntVar } from "./db";
 
@@ -101,8 +108,8 @@ function featureCollectionToRows(fc: FeatureCollection): NavareaFeatureRow[] {
 
 type NavareaFeed = {
   url: string;
-  /** "ngaMemo" = NGA MSI Daily Memo(in-force 전체 텍스트). "jhodCgi" = JHOD XI 공개 CGI. "text" = TXT 한 파일. */
-  kind?: "text" | "ngaMemo" | "jhodCgi";
+  /** "ngaMemo" = NGA MSI Daily Memo(in-force 전체 텍스트). "jhodCgi" = JHOD XI 공개 CGI. "chinaMsa" = 중국 해사국 하이난 해사국 목록(HTML). "text" = TXT 한 파일. */
+  kind?: "text" | "ngaMemo" | "jhodCgi" | "chinaMsa";
   sourceHint?: "jhod" | "nga";
   jhodRegion?: NavareaRegionCode;
   label: string;
@@ -134,6 +141,11 @@ function resolveFeeds(env: IngestEnv): NavareaFeed[] {
     if ((env.NAVAREA_NGA_JSON_URL || "").trim() !== "off") {
       feeds.push({ url: "https://msi.nga.mil", kind: "ngaMemo", sourceHint: "nga", label: "NGA MSI" });
     }
+  }
+  // 중국 해사국(MSA) 하이난 해사국 항행경고 — 발사체·로켓 낙하·탄착 위험구역 (영문 HN 공고만)
+  const chinaMsaRaw = (env.NAVAREA_CHINA_MSA_URL || "").trim() || CHINA_MSA_LIST_URL;
+  if (chinaMsaRaw.toLowerCase() !== "off") {
+    feeds.push({ url: chinaMsaRaw, kind: "chinaMsa", label: "China MSA" });
   }
   return feeds;
 }
@@ -239,6 +251,60 @@ async function fetchJhodXiRows(
     return {
       rows: replace ? rows : [],
       replace,
+      error: messages.length ? `${feed.label}: ${messages.slice(0, 4).join("; ")}` : undefined,
+    };
+  } catch (error) {
+    return {
+      rows: [],
+      replace: false,
+      error: `${feed.label}: ${error instanceof Error ? error.message : "fetch failed"}`,
+    };
+  }
+}
+
+/**
+ * 중국 해사국 하이난 해사국 목록(HTML) → 행.
+ * 목록에서 발사체·로켓 문구가 있는 영문 공고(HNnnn/yy)만 골라 본문을 받는다.
+ * D1 에 이미 있는 CN 행은 본문을 다시 받지 않고 재사용하되, 발효 구간이 지났으면 내린다.
+ * 목록을 한 번이라도 받았으면 성공 — 0건이면 region CN 을 비워 오래된 경고를 지운다.
+ */
+async function fetchChinaMsaRows(
+  feed: NavareaFeed,
+  db: D1Database,
+): Promise<{ rows: NavareaFeatureRow[]; replace: boolean; error?: string }> {
+  try {
+    const stored = await readRegionRows(db, CHINA_MSA_REGION);
+    const storedById = new Map(stored.map((r) => [r.id, r] as const));
+    const res = await fetchChinaMsaLaunchHazards({
+      listUrl: feed.url,
+      pages: 2,
+      existing: new Set(storedById.keys()),
+      gapMs: 1_200,
+      tries: 1,
+    });
+    const freshById = new Map(
+      featureCollectionToRows({ type: "FeatureCollection", features: res.newFeatures }).map(
+        (r) => [r.id, r] as const,
+      ),
+    );
+    const now = Date.now();
+    const rows: NavareaFeatureRow[] = [];
+    for (const id of res.activeIds) {
+      const row = freshById.get(id) ?? storedById.get(id);
+      if (!row) continue;
+      // D1 에서 재사용한 행은 발효 구간을 지났으면 내린다(새 본문은 파서가 이미 걸렀다)
+      if (
+        !freshById.has(id) &&
+        isChinaMsaWarningExpired(row.description, row.warning_date, now) === true
+      ) {
+        continue;
+      }
+      rows.push(row);
+    }
+    const messages = [...res.errors];
+    return {
+      rows,
+      replace: res.listPages > 0,
       error: messages.length ? `${feed.label}: ${messages.slice(0, 4).join("; ")}` : undefined,
     };
   } catch (error) {
@@ -364,6 +430,19 @@ export async function fetchAndReplaceNavarea(env: IngestEnv): Promise<{
       // 유효 경보가 있던 리전은 feature 0건이어도 교체 대상에 넣는다
       if (feed.jhodRegion) regions.add(feed.jhodRegion);
       for (const row of jhod.rows) {
+        regions.add(row.region);
+        allRows.push(row);
+      }
+      continue;
+    }
+    if (feed.kind === "chinaMsa") {
+      const cm = await fetchChinaMsaRows(feed, env.DB);
+      if (cm.error) errors.push(cm.error);
+      if (!cm.replace) continue;
+      fetched += 1;
+      // 목록을 받았으면 0건이어도 region CN 교체 — 오래된 중국 경고가 남지 않게
+      regions.add(CHINA_MSA_REGION);
+      for (const row of cm.rows) {
         regions.add(row.region);
         allRows.push(row);
       }

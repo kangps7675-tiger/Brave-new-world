@@ -123,8 +123,8 @@ describe("하단 속보 피드 — 펼친 목록", () => {
     expect(text).toContain("속보");
     // 출처·요약 보조 줄에는 요약이 함께 붙는다 (번역 전에는 원문을 그대로 안전하게 보인다)
     expect(text).toContain("Tanker traffic halted.");
-    // 출처·요약은 보조 톤(text-slate-500)으로 한 단계 낮춘다
-    expect(html).toContain("text-slate-500");
+    // 출처·요약은 보조 톤(흰색 55%)으로 한 단계 낮춘다 — 하단부 통일(2026-12-25)
+    expect(html).toContain("text-white/55");
   });
 
   it("영문 화면(en)은 원문 제목·요약을 그대로 둔다", () => {

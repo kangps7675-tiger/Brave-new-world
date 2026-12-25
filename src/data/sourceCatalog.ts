@@ -387,16 +387,32 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "navarea-warnings",
-    source: "JHOD NAVAREA XI · NGA NAVAREA IV/XII (public TXT)",
+    source: "JHOD NAVAREA XI · NGA NAVAREA IV/XII · China MSA Hainan (public HTML) + FAA TFR/NOTAM",
     url: "/api/navarea",
     cadence: "Cron self-throttle ~30 min (worker */10, NAVAREA min-interval) → D1 snapshot replace",
-    attribution: "Japan Coast Guard (JHOD) · U.S. NGA Navigational Warnings",
+    attribution: "Japan Coast Guard (JHOD) · U.S. NGA · China MSA (Hainan MSA) · FAA TFR/NOTAM",
     notes:
-      "Sources publish event-driven into static TXT (no webhook). CrossCheckGlobe polls; each successful poll recomputes the full in-force snapshot and replaces by region. IDs are region-prefixed (XI-26-0330, IV-26-0695). Optional ?region=XI filter. Prefer 15–30 min poll — not FIRMS/AIS cadence.",
+      "Sources publish event-driven into static TXT/HTML (no webhook). CrossCheckGlobe polls; each successful poll recomputes the full in-force snapshot and replaces by region. IDs are region-prefixed (XI-26-0330, IV-26-0695, CN-26-HN274). Optional ?region=XI filter. Prefer 15–30 min poll — not FIRMS/AIS cadence. China MSA Hainan MSA launch/rocket notices are ingested as region CN (English HNnnn/yy articles only).",
     status: "shipped",
     ingest: "cached-api",
     commercialUse: "allowed",
-    commercialNote: "일본 해상보안청·미 NGA 항행경보 — 공공저작물.",
+    commercialNote:
+      "일본 해상보안청·미 NGA 항행경보 — 공공저작물. 중국 해사국 공고 — 정부 기관 공식 공고문. FAA TFR/NAS — 미 정부 퍼블릭 도메인. 출처 표기. UKHO(NAVAREA I)는 상업 재배포 금지라 넣지 않음.",
+  },
+  {
+    layerId: "launch-impact-zones",
+    source: "NAVAREA (JHOD XI · NGA IV/XII) · China MSA · FAA TFR/NOTAM launch-hazard wording",
+    url: "/api/navarea · /api/notam",
+    cadence: "Same NAVAREA snapshot + /api/notam cache (120s) · client polls on the news rhythm",
+    attribution: "Japan Coast Guard (JHOD) · U.S. NGA · China MSA (Hainan MSA) · FAA",
+    notes:
+      "Dedicated missile/rocket impact & splashdown hazard layer: only warnings whose text cites ballistic/missile, launch-vehicle/space-launch or falling-debris/re-entry wording. Real GeoJSON polygon from official vertices, circle from stated radius NM, or point-only crosshair — never a fabricated shape. Hover/click card shows issuing authority, warning ID, time, shape type, original excerpt and a factual disclaimer. No real-time IMO API exists; uses JHOD/NGA WWNWS coordinators + China MSA + FAA TFR.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "allowed",
+    commercialNote:
+      "JHOD·NGA 공공저작물, 중국 해사국 공식 공고문, FAA TFR(미 정부 퍼블릭 도메인). 출처 표기. UKHO(© Crown copyright·상업 재배포 금지)·인도 NHO(구식 PDF)·파키스탄 NHO(503 점검)·한국 KHOA(JHOD XI 미러 중복)는 넣지 않음.",
   },
   {
     layerId: "military-exercises",

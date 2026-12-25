@@ -2,7 +2,7 @@
 
 type MilitaryZoneRow = { label: string; value: string };
 
-export type MilitaryZoneTone = "amber" | "maritime" | "land" | "joint";
+export type MilitaryZoneTone = "amber" | "maritime" | "land" | "joint" | "tactical";
 
 type MilitaryZoneHoverCardProps = {
   title: string;
@@ -30,6 +30,11 @@ const TONE_CLASS: Record<MilitaryZoneTone, { card: string; badge: string }> = {
   joint: {
     card: "border-violet-400/60",
     badge: "border-violet-400/60 bg-violet-400/15 text-violet-300",
+  },
+  /** 미사일·발사체 낙하 위험구역 — 택티컬 적색 */
+  tactical: {
+    card: "border-red-400/60",
+    badge: "border-red-400/60 bg-red-400/15 text-red-300",
   },
 };
 

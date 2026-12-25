@@ -19,7 +19,15 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { ArticleReactions } from "@/components/ArticleReactions";
+import {
+  SHEET_ACTION,
+  SHEET_ACTION_PRIMARY,
+  SHEET_BAR,
+  SHEET_TAB_COUNT,
+  sheetChipClass,
+  sheetTabClass,
+  sheetTagClass,
+} from "@/components/bottomNewsSheetUi";
 import { InterestRecommendChips } from "@/components/InterestRecommendChips";
 import { useInterestProfile } from "@/hooks/useInterestProfile";
 import {
@@ -40,7 +48,7 @@ import { CounterfactualInvestCard } from "@/components/CounterfactualInvestCard"
 import { IntelRelatedMarketsPanel } from "@/components/IntelRelatedMarketsPanel";
 import { ThemeCompanyBoard } from "@/components/ThemeCompanyBoard";
 import { IntelSheetSearchBar, type IntelSearchResult } from "@/components/IntelSheetSearchBar";
-import { TelegramIntelFeed, alertMatchesMediaFilter } from "@/components/TelegramIntelFeed";
+import { TelegramIntelFeed } from "@/components/TelegramIntelFeed";
 import { ViinaFrontEventsPanel } from "@/components/ViinaFrontEventsPanel";
 import { VideoNewsPanel } from "@/components/VideoNewsPanel";
 import { GdeltAlertPanel } from "@/components/GdeltAlertPanel";
@@ -203,14 +211,15 @@ function IntelNewsCloseButton({
       onClick={onClick}
       aria-label={ariaLabel}
       title={ariaLabel}
-      className={`tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-red-400/50 bg-red-950/80 text-base font-bold leading-none text-red-50 shadow-[0_4px_14px_rgba(127,29,29,0.35)] transition hover:border-red-300/75 hover:bg-red-900/90 hover:text-white active:scale-95 ${className}`}
+      className={`tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/5 text-base leading-none text-white/80 transition hover:border-white/40 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-300/60 active:scale-95 ${className}`}
     >
       ✕
     </button>
   );
 }
 
-function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
+/** 하단부 통일(2026-12-25): 지정학·경제 화면 모두 같은 중립 톤이라 화면 구분 값을 받지 않는다 */
+function IntelDragDismissHint() {
   const { t } = useLocale();
   const [visible, setVisible] = useState(false);
 
@@ -226,13 +235,9 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
   if (!visible) return null;
 
-  const tone = economy
-    ? "border-emerald-300/28 bg-emerald-950/88 text-emerald-50"
-    : "border-sky-300/30 bg-sky-950/88 text-sky-50";
-  const subTone = economy ? "text-emerald-100/78" : "text-sky-100/78";
-  const btnTone = economy
-    ? "border-emerald-300/35 text-emerald-100/90 hover:bg-emerald-400/12"
-    : "border-sky-300/35 text-sky-100/90 hover:bg-sky-400/12";
+  const tone = "border-white/15 bg-white/5 text-white";
+  const subTone = "text-white/75";
+  const btnTone = "border-white/20 text-white/85 hover:bg-white/10";
 
   return (
     <div
@@ -264,7 +269,6 @@ export type IntelSheetTab =
   | "people"
   | "video"
   | "telegram"
-  | "telegram-video"
   | "viina"
   | "gdelt";
 
@@ -975,14 +979,15 @@ function HeroHeadlineBanner({
 }
 
 const FEED_CHIP_TONE: Record<BreakingFeedKind, string> = {
-  breaking: "border-rose-400/60 bg-rose-500/25 text-rose-50",
-  verified: "border-emerald-400/55 bg-emerald-500/20 text-emerald-50",
-  secondary: "border-sky-400/55 bg-sky-500/20 text-sky-50",
-  state: "border-amber-400/55 bg-amber-500/20 text-amber-50",
-  economy: "border-emerald-300/55 bg-emerald-500/20 text-emerald-50",
-  field: "border-rose-400/55 bg-rose-500/20 text-rose-50",
-  shipping: "border-sky-400/55 bg-sky-500/20 text-sky-50",
-  physical: "border-orange-400/55 bg-orange-500/20 text-orange-50",
+  // 하단부 통일(2026-12-25): 바탕을 칠하지 않고 글자와 얇은 테두리로만 갈래를 가른다
+  breaking: "border-rose-300/45 text-rose-200",
+  verified: "border-emerald-300/40 text-emerald-200",
+  secondary: "border-white/20 text-white/75",
+  state: "border-amber-300/40 text-amber-100",
+  economy: "border-emerald-300/40 text-emerald-200",
+  field: "border-rose-300/45 text-rose-200",
+  shipping: "border-white/20 text-white/75",
+  physical: "border-amber-300/40 text-amber-100",
 };
 
 /**
@@ -1486,7 +1491,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
                 {t("intelDockCollapseHint")}
               </span>
             </div>
-            <IntelDragDismissHint economy={isEconomy} />
+            <IntelDragDismissHint />
           </>
         ) : null}
 
@@ -1622,7 +1627,7 @@ function TheaterChipBar({
   };
 
   return (
-    <div className="shrink-0 border-b border-sky-300/10 px-4 py-2">
+    <div className="shrink-0 border-b border-white/10 px-3 py-2">
       <div className="flex gap-1.5 overflow-x-auto pb-0.5">
         {chips.map((chip) => {
           const active = filter === chip.id;
@@ -1637,13 +1642,7 @@ function TheaterChipBar({
               <button
                 type="button"
                 onClick={() => onChange(chip.id)}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  active
-                    ? "border-sky-300/50 bg-sky-400/20 text-sky-50"
-                    : hasItems
-                      ? "border-sky-300/15 bg-white/5 text-sky-100/75 hover:border-sky-300/30"
-                      : "border-slate-700/50 bg-transparent text-slate-500"
-                }`}
+                className={sheetChipClass(active, hasItems)}
               >
                 {chip.label}
                 {chip.count != null && chip.count > 0 ? (
@@ -1685,8 +1684,8 @@ function EconomyGenreChipBar({
   ];
 
   return (
-    <div className="shrink-0 border-b border-emerald-400/15 px-4 py-2">
-      <p className="mb-1.5 text-micro font-semibold uppercase tracking-wider text-emerald-300/70">
+    <div className="shrink-0 border-b border-white/10 px-3 py-2">
+      <p className="mb-1.5 text-micro font-medium text-white/40">
         {t("econGenreBar")}
       </p>
       <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -1698,13 +1697,7 @@ function EconomyGenreChipBar({
               <button
                 type="button"
                 onClick={() => onChange(chip.id)}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  active
-                    ? "border-emerald-300/50 bg-emerald-400/20 text-emerald-50"
-                    : hasItems
-                      ? "border-emerald-300/20 bg-white/5 text-emerald-100/80 hover:border-emerald-300/35"
-                      : "border-slate-700/50 bg-transparent text-slate-500"
-                }`}
+                className={sheetChipClass(active, hasItems)}
               >
                 {chip.label}
                 {chip.count != null && chip.count > 0 ? (
@@ -1741,7 +1734,7 @@ function FlyToMapButton({
           e.stopPropagation();
           onClick();
         }}
-        className="shrink-0 rounded-lg border border-sky-400/25 bg-sky-950/40 px-2 py-1 text-micro font-medium text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-900/50"
+        className={`shrink-0 ${SHEET_ACTION}`}
       >
         {buttonLabel}
       </button>
@@ -1756,7 +1749,6 @@ type IntelSheetTabBarProps = {
   peopleCount: number;
   marketMacroCount: number;
   telegramCount: number;
-  telegramVideoCount: number;
   viinaCount: number;
   gdeltCount: number;
   showTelegram: boolean;
@@ -1772,7 +1764,6 @@ function IntelSheetTabBar({
   peopleCount,
   marketMacroCount,
   telegramCount,
-  telegramVideoCount,
   viinaCount,
   gdeltCount,
   showTelegram,
@@ -1793,22 +1784,18 @@ function IntelSheetTabBar({
         key={tab}
         type="button"
         onClick={() => onEconomyTabChange?.(tab)}
-        className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-          economyTab === tab
-            ? "bg-emerald-400/20 text-emerald-50 ring-1 ring-emerald-300/40"
-            : "text-emerald-100/65 hover:bg-white/5 hover:text-emerald-100"
-        }`}
+        className={sheetTabClass(economyTab === tab)}
       >
         {label}
         {tab === "news" && newsCount > 0 ? (
-          <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
+          <span className={SHEET_TAB_COUNT}>{newsCount}</span>
         ) : null}
       </button>
     );
     return (
       <div
         id="intel-sheet-tabs"
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-emerald-400/15 px-4 py-2"
+        className={SHEET_BAR}
       >
         {SHOW_INVESTMENT_UI ? economyBtn("markets", t("intelSheetMarketsTab")) : null}
         {economyBtn("majors", t("intelSheetMajorsTab"))}
@@ -1827,21 +1814,17 @@ function IntelSheetTabBar({
   return (
     <div
       id="intel-sheet-tabs"
-      className="flex shrink-0 gap-1 overflow-x-auto border-b border-sky-300/10 px-4 py-2"
+      className={SHEET_BAR}
     >
       <HoverHint placement="bottom" title={t("hoverSheetNews")} detail={t("hoverSheetNewsHint")}>
         <button
           type="button"
           onClick={() => onChange("news")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "news"
-              ? "bg-rose-400/20 text-rose-50 ring-1 ring-rose-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-rose-50"
-          }`}
+          className={sheetTabClass(active === "news")}
         >
           {t("breakingFeedTab")}
           {newsCount > 0 ? (
-            <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
+            <span className={SHEET_TAB_COUNT}>{newsCount}</span>
           ) : null}
         </button>
       </HoverHint>
@@ -1850,11 +1833,7 @@ function IntelSheetTabBar({
           type="button"
           onClick={() => onChange("corporate")}
           data-intel-sheet-tab="corporate"
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "corporate"
-              ? "bg-sky-400/20 text-sky-50 ring-1 ring-sky-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-sky-100"
-          }`}
+          className={sheetTabClass(active === "corporate")}
         >
           {t("intelSheetCorporateTab")}
         </button>
@@ -1863,15 +1842,11 @@ function IntelSheetTabBar({
         <button
           type="button"
           onClick={() => onChange("market-macro")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "market-macro"
-              ? "bg-amber-400/20 text-amber-50 ring-1 ring-amber-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-amber-100"
-          }`}
+          className={sheetTabClass(active === "market-macro")}
         >
           {t("intelSheetMarketMacroTab")}
           {marketMacroCount > 0 ? (
-            <span className="ml-1.5 text-micro font-medium opacity-70">{marketMacroCount}</span>
+            <span className={SHEET_TAB_COUNT}>{marketMacroCount}</span>
           ) : null}
         </button>
       </HoverHint>
@@ -1879,15 +1854,11 @@ function IntelSheetTabBar({
         <button
           type="button"
           onClick={() => onChange("people")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "people"
-              ? "bg-rose-400/20 text-rose-50 ring-1 ring-rose-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-rose-100"
-          }`}
+          className={sheetTabClass(active === "people")}
         >
           {t("intelSheetPeopleTab")}
           {peopleCount > 0 ? (
-            <span className="ml-1.5 text-micro font-medium opacity-70">{peopleCount}</span>
+            <span className={SHEET_TAB_COUNT}>{peopleCount}</span>
           ) : null}
         </button>
       </HoverHint>
@@ -1895,11 +1866,7 @@ function IntelSheetTabBar({
         <button
           type="button"
           onClick={() => onChange("video")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "video"
-              ? "bg-violet-400/20 text-violet-50 ring-1 ring-violet-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-violet-100"
-          }`}
+          className={sheetTabClass(active === "video")}
         >
           {t("intelSheetVideoTab")}
         </button>
@@ -1909,15 +1876,11 @@ function IntelSheetTabBar({
           <button
             type="button"
             onClick={() => onChange("viina")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "viina"
-                ? "bg-red-400/20 text-red-50 ring-1 ring-red-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-red-100"
-            }`}
+            className={sheetTabClass(active === "viina")}
           >
             VIINA
             {viinaCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">{viinaCount}</span>
+              <span className={SHEET_TAB_COUNT}>{viinaCount}</span>
             ) : null}
           </button>
         </HoverHint>
@@ -1931,39 +1894,11 @@ function IntelSheetTabBar({
           <button
             type="button"
             onClick={() => onChange("telegram")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "telegram"
-                ? "bg-cyan-400/20 text-cyan-50 ring-1 ring-cyan-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-cyan-100"
-            }`}
+            className={sheetTabClass(active === "telegram")}
           >
             {t("intelSheetTelegramTab")}
             {telegramCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">{telegramCount}</span>
-            ) : null}
-          </button>
-        </HoverHint>
-      ) : null}
-      {showTelegram ? (
-        <HoverHint
-          placement="bottom"
-          title={t("hoverSheetTelegramVideo")}
-          detail={t("hoverSheetTelegramVideoHint")}
-        >
-          <button
-            type="button"
-            onClick={() => onChange("telegram-video")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "telegram-video"
-                ? "bg-fuchsia-400/20 text-fuchsia-50 ring-1 ring-fuchsia-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-fuchsia-100"
-            }`}
-          >
-            {t("intelSheetTelegramVideoTab")}
-            {telegramVideoCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">
-                {telegramVideoCount}
-              </span>
+              <span className={SHEET_TAB_COUNT}>{telegramCount}</span>
             ) : null}
           </button>
         </HoverHint>
@@ -1973,15 +1908,11 @@ function IntelSheetTabBar({
           <button
             type="button"
             onClick={() => onChange("gdelt")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "gdelt"
-                ? "bg-orange-400/20 text-orange-50 ring-1 ring-orange-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-orange-100"
-            }`}
+            className={sheetTabClass(active === "gdelt")}
           >
             GDELT
             {gdeltCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">{gdeltCount}</span>
+              <span className={SHEET_TAB_COUNT}>{gdeltCount}</span>
             ) : null}
           </button>
         </HoverHint>
@@ -2134,17 +2065,12 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
 
     useEffect(() => {
       if (
-        (sheetTab === "telegram" || sheetTab === "telegram-video") &&
+        sheetTab === "telegram" &&
         !showTelegram
       ) {
         setSheetTab("news");
       }
     }, [sheetTab, showTelegram]);
-
-    const telegramVideoCount = useMemo(
-      () => telegramAlerts.filter((a) => alertMatchesMediaFilter(a, "video")).length,
-      [telegramAlerts],
-    );
 
     const telegramRegionFilter =
       theaterFilter === "russia-ukraine"
@@ -2521,15 +2447,15 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           title={t("intelDockCollapseHint")}
         >
           <span className="intel-news-sheet__handle" aria-hidden />
-          <span className="text-micro tracking-wide text-sky-200/45">
+          <span className="text-micro tracking-wide text-white/40">
             {t("intelDockCollapseHint")}
           </span>
         </div>
-        {open ? <IntelDragDismissHint economy={preferEconomyNews} /> : null}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sky-300/10 px-4 pb-3 pt-1.5">
+        {open ? <IntelDragDismissHint /> : null}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 pb-3 pt-1.5">
           <div className="min-w-0">
-            <p className="text-micro uppercase tracking-[0.28em] text-rose-300/90">BREAKING FEED</p>
-            <p className="text-sm text-sky-50/95">
+            <p className="text-micro tracking-[0.18em] text-white/40">BREAKING FEED</p>
+            <p className="text-sm font-semibold text-white">
               {preferEconomyNews
                 ? economyTab === "markets"
                   ? t("intelSheetMarkets")
@@ -2556,29 +2482,27 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                       ? t("intelSheetVideo")
                       : sheetTab === "telegram"
                         ? t("intelSheetTelegram")
-                        : sheetTab === "telegram-video"
-                          ? t("intelSheetTelegramVideo")
                           : sheetTab === "gdelt"
                             ? "GDELT"
                             : t("intelSheetViina")}
               {sheetTab === "market-macro" || (preferEconomyNews && economyTab === "market-macro") ? (
-                <span className="ml-2 text-xs text-sky-200/50">
+                <span className="ml-2 text-xs font-normal tabular-nums text-white/40">
                   {marketMacroFeed.items.length}
                   {t("itemsCount")}
                 </span>
               ) : null}
               {sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
                 <>
-                  <span className="ml-2 text-xs text-sky-200/50">
+                  <span className="ml-2 text-xs font-normal tabular-nums text-white/40">
                     {payload?.verified.length ?? 0}
                     {t("itemsCount")}
                     {preferEconomyNews && (payload?.stats.economy ?? 0) > 0 ? (
-                      <span className="ml-1 text-emerald-200/70">
+                      <span className="ml-1 text-white/55">
                         · {t("economyCount")} {payload!.stats.economy}
                       </span>
                     ) : null}
                   </span>
-                  <span className="ml-2 rounded border border-sky-400/25 px-1.5 py-0.5 text-micro text-sky-200/80">
+                  <span className="ml-2 rounded border border-white/15 px-1.5 py-0.5 text-micro font-normal text-white/55">
                     {lang === "ko" ? t("translationKo") : t("translationEn")}
                   </span>
                 </>
@@ -2592,7 +2516,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                   <button
                     type="button"
                     onClick={onOpenTrust}
-                    className="text-micro font-medium text-sky-200/80 underline-offset-2 transition hover:text-sky-100 hover:underline"
+                    className="text-micro font-medium text-white/55 underline-offset-2 transition hover:text-white hover:underline"
                   >
                     {lang === "en" ? "What are tiers?" : "등급이란?"}
                   </button>
@@ -2602,7 +2526,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                   title={t("hoverTier3Title")}
                   detail={t("hoverTier3Hint")}
                 >
-                  <label className="flex cursor-pointer items-center gap-1.5 text-micro text-amber-200/80">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-micro text-white/55">
                     <input
                       type="checkbox"
                       checked={showTier3}
@@ -2634,7 +2558,6 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
               : (payload?.verified.length ?? 0)
           }
           telegramCount={telegramAlerts.length}
-          telegramVideoCount={telegramVideoCount}
           viinaCount={viinaEvents.length}
           gdeltCount={gdeltAlerts.length}
           showTelegram={showTelegram && !preferEconomyNews}
@@ -2649,7 +2572,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         (economyTab === "news" ||
           economyTab === "markets" ||
           economyThemeTab != null) ? (
-          <div className="shrink-0 border-b border-emerald-400/15 px-4 py-2.5">
+          <div className="shrink-0 border-b border-white/10 px-4 py-2.5">
             {economyTab === "news" ? (
               <IntelSheetSearchBar
                 placeholder="뉴스 키워드 검색…"
@@ -2737,31 +2660,31 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           />
         ) : sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
           <>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-700/60 bg-slate-950/95 px-3 py-1.5">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5">
               <p
-                className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-rose-300"
+                className="text-micro font-semibold text-white/55"
                 data-intel-original-feed-label
               >
                 {lang === "en" ? "BREAKING FEED" : "속보 피드"}
               </p>
-              <p className="font-mono text-micro tabular-nums text-slate-400">
+              <p className="text-micro tabular-nums text-white/40">
                 {visibleFeedEntries.length}
                 {t("itemsCount")}
               </p>
             </div>
-            <div className="intel-scroll-y min-h-0 flex-1 bg-slate-950/95 py-1">
+            <div className="intel-scroll-y min-h-0 flex-1 py-1">
               {!payload && feedEntries.length === 0 ? (
                 <div className="mx-3 space-y-3 py-2" aria-busy>
                   <IntelChipSkeletonRow count={4} />
                   <PanelSkeletonLines rows={6} />
-                  <p className="text-center text-sm text-slate-500">{t("intelStreamSyncing")}</p>
+                  <p className="text-center text-sm text-white/55">{t("intelStreamSyncing")}</p>
                 </div>
               ) : visibleFeedEntries.length === 0 ? (
                 !payload || payload.pending ? (
                   <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
                 ) : (
                   <div className="px-4 py-8" data-news-empty>
-                    <p className="text-center text-sm text-slate-500">
+                    <p className="text-center text-sm text-white/55">
                       {newsSearchQuery.trim()
                         ? lang === "en"
                           ? `Nothing matched “${newsSearchQuery.trim()}”.`
@@ -2782,7 +2705,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                         <button
                           type="button"
                           onClick={() => setNewsSearchQuery("")}
-                          className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
+                          className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition hover:border-white/35 hover:bg-white/5"
                           data-news-empty-reset="search"
                         >
                           {lang === "en" ? "Clear the search" : "검색 지우기"}
@@ -2796,7 +2719,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                             setEconomyGenre("all");
                             setTheaterFilter("all");
                           }}
-                          className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
+                          className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition hover:border-white/35 hover:bg-white/5"
                           data-news-empty-reset="filter"
                         >
                           {lang === "en" ? "Back to all news" : "전체 보기로 돌아가기"}
@@ -2806,7 +2729,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                   </div>
                 )
               ) : (
-                <ul className="divide-y divide-slate-700/40 bg-slate-950/95" data-breaking-feed-list>
+                <ul className="divide-y divide-white/5" data-breaking-feed-list>
                   {visibleFeedEntries.map((entry) => (
                     <BreakingFeedRow
                       key={entry.id}
@@ -2828,7 +2751,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             newsStream={corporateNewsStream}
             newsStreamStatus={payload ? "ready" : "loading"}
           />
-        ) : sheetTab === "telegram" || sheetTab === "telegram-video" ? (
+        ) : sheetTab === "telegram" ? (
           <TelegramIntelFeed
             alerts={telegramAlerts}
             live={telegramLive}
@@ -2839,7 +2762,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             channelCount={telegramChannelCount}
             fullPage
             compactUi
-            mediaFilter={sheetTab === "telegram-video" ? "video" : "all"}
+            mediaFilter="all"
             onClose={handleLeaveTelegramTab}
             onFlyToPlace={onTelegramFlyToPlace}
             regionFilter={telegramRegionFilter}
@@ -2864,7 +2787,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           />
         ) : null}
 
-        <div className="flex shrink-0 items-center justify-center border-t border-sky-300/15 bg-[#050b14]/90 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-center border-t border-white/10 px-4 py-3">
           <HoverHint placement="top" title={t("closeNewsDock")} detail={t("hoverCloseNewsHint")}>
             <IntelNewsCloseButton
               onClick={closeNewsPanel}
@@ -2904,19 +2827,19 @@ function BreakingFeedRow({
     "grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5";
   const body = (
     <>
-      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
+      <span className="text-micro tabular-nums leading-5 text-white/40">{clock}</span>
       <span
         data-breaking-feed-kind={entry.kind}
-        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${FEED_CHIP_TONE[entry.kind]}`}
+        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-semibold leading-none ${FEED_CHIP_TONE[entry.kind]}`}
       >
         {breakingFeedCategoryLabel(entry.kind, lang === "en" ? "en" : "ko")}
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+        <span className="block truncate font-news-headline text-sm font-semibold leading-5 text-white">
           {entry.title}
         </span>
         {secondary ? (
-          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">
+          <span className="mt-0.5 block truncate text-micro leading-4 text-white/55">
             {secondary}
           </span>
         ) : null}
@@ -2976,7 +2899,7 @@ function BreakingFeedRow({
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
               data-breaking-feed-open-original
-              className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+              className={SHEET_ACTION}
             >
               {lang === "en" ? "Open original ↗" : "원문 열기 ↗"}
             </a>
@@ -2986,7 +2909,7 @@ function BreakingFeedRow({
               type="button"
               onClick={openDossier}
               data-breaking-feed-open-dossier
-              className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+              className={SHEET_ACTION}
             >
               {lang === "en" ? "Case file" : "사건 파일"}
             </button>
@@ -3047,11 +2970,11 @@ function MarketMacroNewsPanel({
 
   return (
     <>
-      <div className="shrink-0 border-b border-sky-300/10 px-4 py-2">
-        <p className="text-meta leading-snug text-sky-100/65">{t("marketMacroHint")}</p>
+      <div className="shrink-0 border-b border-white/10 px-4 py-2">
+        <p className="text-meta leading-snug text-white/55">{t("marketMacroHint")}</p>
       </div>
       <div
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-sky-300/10 px-4 py-2"
+        className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-white/10 px-3 py-2"
         role="tablist"
         aria-label={t("marketMacroFilterAria")}
       >
@@ -3064,11 +2987,7 @@ function MarketMacroNewsPanel({
               role="tab"
               aria-selected={on}
               onClick={() => onFilterChange(id)}
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-micro font-semibold transition ${
-                on
-                  ? "border-amber-300/45 bg-amber-400/20 text-amber-50"
-                  : "border-sky-300/15 text-sky-100/65 hover:border-amber-300/35 hover:text-amber-100"
-              }`}
+              className={sheetChipClass(on)}
             >
               {marketMacroFilterLabel(id, lang)}
             </button>
@@ -3079,15 +2998,15 @@ function MarketMacroNewsPanel({
         {loading ? (
           <div className="mx-3 space-y-3 py-2" aria-busy>
             <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
-            <p className="text-center text-sm text-slate-500">{t("marketMacroLoading")}</p>
+            <p className="text-center text-sm text-white/40">{t("marketMacroLoading")}</p>
           </div>
         ) : entries.length === 0 ? (
-          <div className="mx-3 rounded-xl border border-sky-300/12 bg-[#0a1428]/60 px-4 py-8" data-market-macro-empty>
-            <p className="text-center text-sm text-slate-500">{t("marketMacroEmpty")}</p>
+          <div className="mx-3 border-y border-white/10 px-4 py-8" data-market-macro-empty>
+            <p className="text-center text-sm text-white/55">{t("marketMacroEmpty")}</p>
           </div>
         ) : (
-          <div className="mx-3 overflow-hidden rounded-xl border border-sky-300/12 bg-[#0a1428]/60">
-            <ul className="divide-y divide-sky-300/8">
+          <div className="border-y border-white/10">
+            <ul className="divide-y divide-white/5">
               {displayEntries.map((entry) => (
                 <NewsRow
                   key={entry.item.id}
@@ -3190,28 +3109,27 @@ export function NewsRow({
   ]
     .filter(Boolean)
     .join(" · ");
-  const chipTone =
-    marketCategory || genre
-      ? "border-amber-400/50 bg-amber-500/15 text-amber-100"
-      : tier3
-        ? "border-amber-400/50 bg-amber-500/15 text-amber-100"
-        : item.trustTier === 1
-          ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
-          : "border-sky-400/50 bg-sky-500/15 text-sky-100";
+  const tagClass = sheetTagClass(
+    marketCategory || genre || tier3
+      ? "neutral"
+      : item.trustTier === 1
+        ? "verified"
+        : item.trustTier === 2
+          ? "secondary"
+          : "breaking",
+  );
   const rowBody = (
     <>
-      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
-      <span
-        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${chipTone}`}
-      >
+      <span className="text-micro tabular-nums leading-5 text-white/40">{clock}</span>
+      <span className={tagClass}>
         {marketCategory ?? tierLabel}
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+        <span className="block truncate font-news-headline text-sm font-semibold leading-5 text-white">
           {displayTitle}
         </span>
         {secondary ? (
-          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">{secondary}</span>
+          <span className="mt-0.5 block truncate text-micro leading-4 text-white/55">{secondary}</span>
         ) : null}
       </span>
     </>
@@ -3245,7 +3163,8 @@ export function NewsRow({
               e.stopPropagation();
               onOpenNewsInsight?.(item);
             }}
-            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+            data-news-row-open-insight
+            className={SHEET_ACTION_PRIMARY}
           >
             {lang === "en" ? "Insight" : "인사이트"}
           </button>
@@ -3255,11 +3174,10 @@ export function NewsRow({
         ) : showConflictFly ? (
           <FlyToMapButton onClick={() => onFlyToTheater?.(item.theater)} />
         ) : null}
-        <ArticleReactions articleId={item.id} lang={lang === "en" ? "en" : "ko"} />
         {evidenceDocs.length > 0 ? (
           <button
             type="button"
-            className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
+            className={SHEET_ACTION}
             aria-expanded={docsOpen}
             onClick={() => setDocsOpen((value) => !value)}
           >
@@ -3275,7 +3193,7 @@ export function NewsRow({
               onOpenNewsDossier(item);
             }}
             data-news-row-open-dossier
-            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+            className={SHEET_ACTION}
           >
             {lang === "en" ? "Case file" : "사건 파일"}
           </button>
@@ -3287,7 +3205,7 @@ export function NewsRow({
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             data-news-row-open-original
-            className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+            className={SHEET_ACTION}
           >
             {t("marketMacroOpenOriginal")}
           </a>
@@ -3295,13 +3213,13 @@ export function NewsRow({
       </div>
       {leaderHits.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2" data-news-leaders>
-          <span className="text-micro text-slate-500">{lang === "en" ? "People" : "인물"}</span>
+          <span className="text-micro text-white/40">{lang === "en" ? "People" : "인물"}</span>
           {leaderHits.map((hit) => (
             <Link
               key={hit.leader.id}
               href={leaderPanelHref(hit.leader.id)}
               title={lang === "en" ? hit.leader.titleEn : hit.leader.titleKo}
-              className="rounded-full border border-rose-400/35 bg-rose-500/12 px-2 py-0.5 text-micro font-semibold text-rose-50 transition hover:border-rose-200/60 hover:bg-rose-400/20"
+              className="rounded-full border border-white/15 px-2 py-0.5 text-micro font-medium text-white/80 transition hover:border-white/30 hover:text-white"
             >
               {lang === "en" ? hit.leader.nameEn : hit.leader.nameKo}
             </Link>

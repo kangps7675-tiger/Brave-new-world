@@ -44,6 +44,8 @@ import {
   CRINK_BASE_OUTLINE_LAYER_ID,
   CrinkBasesLayers,
 } from "@/components/globe/CrinkBasesLayers";
+import { StrategicInfraLayer } from "@/components/globe/StrategicInfraLayer";
+import { MajorOobLayer } from "@/components/globe/MajorOobLayer";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import {
   createStrategicNuclearMarkerElement,
@@ -233,6 +235,17 @@ import {
   ensureGdeltPinSymbolImages,
   gdeltPinIconSizeExpression,
 } from "@/lib/gdeltPinSymbols";
+import {
+  VIINA_DOT_CALLOUT_FILTER,
+  VIINA_DOT_CALLOUT_LAYER_ID,
+  VIINA_DOT_CALLOUT_LAYOUT,
+  VIINA_DOT_CALLOUT_MIN_ZOOM,
+  VIINA_DOT_CALLOUT_PAINT,
+  VIINA_DOT_LAYER_ID,
+  VIINA_DOT_LAYOUT,
+  VIINA_DOT_PAINT,
+  VIINA_DOT_SOURCE_ID,
+} from "@/lib/viinaEventDots";
 import {
   islandChainsBasesGeoJson,
   islandChainsChinaGeoJson,
@@ -707,6 +720,10 @@ export interface MapGlobeViewProps {
   showNuclearSubWatch?: boolean;
   /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
   showCrinkBases?: boolean;
+  showStrategicInfra?: boolean;
+  /** 주요국 전군 편제 (10개국 지휘부·전구·함대) — 클릭 시 드로어 */
+  showMajorMilitaryOob?: boolean;
+  onSelectOobSite?: (siteId: string) => void;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -726,6 +743,8 @@ export interface MapGlobeViewProps {
   onLiveuaStrikeHover?: (item: LiveuaStrikeMapItem | null) => void;
   /** GDELT 위치 핀 — symbol 레이어 데이터와 핸들러 */
   gdeltPinSymbolsData?: GeoJSON.FeatureCollection;
+  /** VIINA 최근 72시간 사건 점 — circle 레이어 (viinaEventDots.ts) */
+  viinaEventDotsData?: GeoJSON.FeatureCollection;
   gdeltPinSymbolsItems?: unknown[];
   onGdeltPinClick?: (item: unknown) => void;
   onGdeltPinHover?: (item: unknown | null) => void;
@@ -898,6 +917,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
   const showNuclearSubWatch = props.showNuclearSubWatch === true;
   const showCrinkBases = props.showCrinkBases === true;
+  const showStrategicInfra = props.showStrategicInfra === true;
+  const showMajorMilitaryOob = props.showMajorMilitaryOob === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -2302,6 +2323,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.gdeltPinSymbolsData as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.gdeltPinSymbolsData]);
+  const viinaEventDotsGeoJson = useMemo(() => {
+    const raw = props.viinaEventDotsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.viinaEventDotsData]);
   const gdeltPinSymbolsItems = useMemo(
     () => (props.gdeltPinSymbolsItems as unknown[]) ?? EMPTY_GDELT_PIN_ITEMS,
     [props.gdeltPinSymbolsItems],
@@ -5372,6 +5397,29 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         ) : null}
 
         {/*
+         * VIINA 최근 72시간 사건 점 — 가장 새 날은 빨강, 하루 전 주황, 이틀 전 옅은 노랑.
+         * 렌더 전용(viinaPolicy). 클릭·호버는 받지 않는다.
+         */}
+        {viinaEventDotsGeoJson.features.length > 0 ? (
+          <Source id={VIINA_DOT_SOURCE_ID} type="geojson" data={viinaEventDotsGeoJson}>
+            <Layer
+              id={VIINA_DOT_LAYER_ID}
+              type="circle"
+              layout={VIINA_DOT_LAYOUT as never}
+              paint={VIINA_DOT_PAINT as never}
+            />
+            <Layer
+              id={VIINA_DOT_CALLOUT_LAYER_ID}
+              type="symbol"
+              minzoom={VIINA_DOT_CALLOUT_MIN_ZOOM}
+              filter={VIINA_DOT_CALLOUT_FILTER as never}
+              layout={VIINA_DOT_CALLOUT_LAYOUT as never}
+              paint={VIINA_DOT_CALLOUT_PAINT as never}
+            />
+          </Source>
+        ) : null}
+
+        {/*
          * GDELT 위치 핀 — DOM Marker가 아니라 symbol 레이어 (gdeltPinSymbols.ts).
          * 최대 164개(태그 100 + 핀 64)가 마커마다 SVG·transform을 돌던 것을 GPU 배치 하나로 대체한다.
          * 호버·클릭은 지도 픽킹(queryRenderedFeatures)이 이 레이어의 피처를 찾아 기존 핸들러로 넘긴다.
@@ -6330,6 +6378,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {/* CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 그 아래·라이트 모드에서는 점 */}
         <CrinkBasesLayers active={showCrinkBases} lite={ultraLite} />
+        <StrategicInfraLayer active={showStrategicInfra} lang={uiLang} />
+        <MajorOobLayer active={showMajorMilitaryOob} lang={uiLang} onSelectSite={props.onSelectOobSite as ((siteId: string) => void) | undefined} />
 
         {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
         <GroundInfraLayers

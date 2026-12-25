@@ -31,6 +31,7 @@ import {
 import type { PolymarketHistoryPoint, PolymarketMarket } from "@/lib/polymarket/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { PredictionLiquidityBadge } from "@/components/globe/polymarket/PredictionLiquidityBadge";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * Polymarket 마켓 행을 펼치면 나오는 호가창 스타일 차트.
@@ -91,21 +92,20 @@ export function usePolymarketBook(tokenId: string | null | undefined): BookFetch
     }
     let alive = true;
     setState({ status: "loading", book: null });
-    void fetch(`/api/polymarket/book?tokenId=${encodeURIComponent(tokenId)}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: unknown) => {
-        if (!alive) return;
-        const rec = json && typeof json === "object" ? (json as { ok?: unknown; book?: unknown }) : null;
-        const raw = rec && rec.ok === true ? rec.book : null;
-        const book =
-          raw && typeof raw === "object" && Array.isArray((raw as OrderBook).bids) && Array.isArray((raw as OrderBook).asks)
-            ? (raw as OrderBook)
-            : null;
-        setState(book ? { status: "ready", book } : { status: "failed", book: null });
-      })
-      .catch(() => {
-        if (alive) setState({ status: "failed", book: null });
-      });
+    // 실시간 폴러(usePolymarketBatchLive)가 방금 받은 같은 호가창이 있으면 5초 안에는 다시 부르지 않는다
+    void fetchClientJson<{ ok?: unknown; book?: unknown }>(
+      `/api/polymarket/book?tokenId=${encodeURIComponent(tokenId)}`,
+      { ttlMs: 5_000 },
+    ).then((json) => {
+      if (!alive) return;
+      const rec = json && typeof json === "object" ? json : null;
+      const raw = rec && rec.ok === true ? rec.book : null;
+      const book =
+        raw && typeof raw === "object" && Array.isArray((raw as OrderBook).bids) && Array.isArray((raw as OrderBook).asks)
+          ? (raw as OrderBook)
+          : null;
+      setState(book ? { status: "ready", book } : { status: "failed", book: null });
+    });
     return () => {
       alive = false;
     };
@@ -129,28 +129,23 @@ export function usePolymarketHistory(tokenId: string | null | undefined): Histor
     }
     let alive = true;
     setState({ status: "loading", points: [] });
-    void fetch(
+    void fetchClientJson<{ ok?: unknown; points?: unknown }>(
       `/api/polymarket/history?tokenId=${encodeURIComponent(tokenId)}&interval=1m&pins=0`,
-      { cache: "no-store" },
-    )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: unknown) => {
-        if (!alive) return;
-        const rec = json && typeof json === "object" ? (json as { ok?: unknown; points?: unknown }) : null;
-        const rawPoints = rec && Array.isArray(rec.points) ? rec.points : [];
-        const points: PolymarketHistoryPoint[] = [];
-        for (const raw of rawPoints) {
-          if (!raw || typeof raw !== "object") continue;
-          const row = raw as { t?: unknown; p?: unknown };
-          if (typeof row.t === "number" && Number.isFinite(row.t) && typeof row.p === "number" && Number.isFinite(row.p)) {
-            points.push({ t: row.t, p: row.p });
-          }
+      { ttlMs: 5 * 60_000 },
+    ).then((json) => {
+      if (!alive) return;
+      const rec = json && typeof json === "object" ? json : null;
+      const rawPoints = rec && Array.isArray(rec.points) ? rec.points : [];
+      const points: PolymarketHistoryPoint[] = [];
+      for (const raw of rawPoints) {
+        if (!raw || typeof raw !== "object") continue;
+        const row = raw as { t?: unknown; p?: unknown };
+        if (typeof row.t === "number" && Number.isFinite(row.t) && typeof row.p === "number" && Number.isFinite(row.p)) {
+          points.push({ t: row.t, p: row.p });
         }
-        setState(points.length > 0 ? { status: "ready", points } : { status: "failed", points: [] });
-      })
-      .catch(() => {
-        if (alive) setState({ status: "failed", points: [] });
-      });
+      }
+      setState(points.length > 0 ? { status: "ready", points } : { status: "failed", points: [] });
+    });
     return () => {
       alive = false;
     };

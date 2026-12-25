@@ -1,4 +1,5 @@
 "use client";
+import { __resetClientJsonCacheForTests, fetchClientJson } from "@/lib/clientJsonCache";
 
 import { useEffect, useMemo, useState } from "react";
 import type { AisVessel } from "@/data/geoTypes";
@@ -35,40 +36,13 @@ import {
 const SEC = 1000;
 const MIN_MS = 60 * SEC;
 
-type CacheEntry = { at: number; value: unknown };
-const cache = new Map<string, CacheEntry>();
-const inflight = new Map<string, Promise<unknown>>();
-
-async function getJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { cache: "default" });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
-function cachedJson<T>(key: string, url: string, ttlMs: number): Promise<T | null> {
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return Promise.resolve(hit.value as T | null);
-  const running = inflight.get(key);
-  if (running) return running as Promise<T | null>;
-  const promise = getJson<T>(url).finally(() => {
-    inflight.delete(key);
-  });
-  inflight.set(key, promise);
-  return promise.then((value) => {
-    // 실패도 짧게 기억한다 — 카드를 닫았다 열 때마다 같은 실패를 되풀이하지 않는다
-    cache.set(key, { at: Date.now(), value });
-    return value;
-  });
+function cachedJson<T>(_key: string, url: string, ttlMs: number): Promise<T | null> {
+  return fetchClientJson<T>(url, { ttlMs });
 }
 
 /** 테스트 전용 — 기억한 응답을 비운다 */
 export function __resetAisShadowCacheForTests(): void {
-  cache.clear();
-  inflight.clear();
+  __resetClientJsonCacheForTests();
 }
 
 type AisApiPayload = {

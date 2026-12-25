@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const FILES = [
   "src/components/AirRaidOfferBanner.tsx",
   "src/components/AdsbEmergencyBanner.tsx",
+  "src/components/ExerciseOfferBanner.tsx",
   "src/components/MaritimeAlertOfferBanner.tsx",
   "src/components/NatoPerimeterAlertChip.tsx",
   "src/components/globe/DashboardOverlayHost.tsx",

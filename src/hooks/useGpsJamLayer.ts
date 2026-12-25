@@ -16,6 +16,7 @@ import type {
 } from "@/lib/gpsJamRealtime";
 import { stableStringify } from "@/lib/pollingDedupe";
 import { isCenterInView, type ViewPoint } from "@/lib/viewportCull";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 export type GpsJamPolygonFeature = {
   polygonLayer: "gps-jam";
@@ -98,10 +99,9 @@ export function useGpsJamLayer(opts: {
     if (!enabled) return;
     setStatus((s) => (s === "ok" ? s : "loading"));
     try {
-      const res = await fetch("/api/gps-jam", { cache: "default" });
-      const json = (await res.json()) as ApiPayload;
-      if (!res.ok || json.error) {
-        throw new Error(json.error || `HTTP ${res.status}`);
+      const json = await fetchClientJson<ApiPayload>("/api/gps-jam", { ttlMs: 60_000 });
+      if (!json || json.error) {
+        throw new Error(json?.error || "gps-jam 요청 실패");
       }
       const nextCells = Array.isArray(json.cells) ? json.cells : [];
       const nextMode = json.mode ?? null;

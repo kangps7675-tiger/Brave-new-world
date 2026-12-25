@@ -99,8 +99,12 @@ describe("지도 카드 클릭 → 날아간 뒤 정지 → 창 (연결 확인)"
 
   it("UKMTO·NAVAREA·군사훈련 통제구역 브리프는 모두 flyThenOpen 경로를 탄다", () => {
     const src = read("src/components/globe/hooks/useMaritimeAlertBriefs.ts");
-    // 영문 3곳(UKMTO·NAVAREA·군사훈련 통제구역) + UKMTO 알림 「예」 공문 A4 — 모두 시퀀스로 연다
-    expect(src.match(/if \(flyThenOpen\) \{/g) ?? []).toHaveLength(4);
+    // 영문 4곳(UKMTO·NAVAREA·군사훈련 통제구역·미사일 낙하 위험구역) + UKMTO 알림 「예」 공문 A4 — 모두 시퀀스로 연다
+    expect(src.match(/if \(flyThenOpen\) \{/g) ?? []).toHaveLength(5);
+    // 미사일·발사체 낙하 위험구역 브리프도 비행 뒤 여는 시퀀스
+    const launchBlock = src.slice(src.indexOf("const openLaunchHazardBrief"));
+    expect(launchBlock).toContain("flyThenOpen({");
+    expect(launchBlock).toContain("open: () => setNavareaBriefing(brief)");
     // UKMTO 빗금 클릭 경로가 시퀀스에 경보 좌표를 넘긴다
     const i = src.indexOf("const openUkmtoBrief");
     const block = src.slice(i, src.indexOf("const openUkmtoAlertA4", i));

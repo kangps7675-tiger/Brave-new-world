@@ -17,6 +17,9 @@ import {
   unavailableVerdictAccuracy,
   verdictAccuracyCollectingText,
   verdictAccuracyHeadline,
+  verdictAccuracyReasonLine,
+  verdictAccuracyTheaterLine,
+  wilsonInterval,
   verdictAccuracyVerdictLine,
   type AccuracyClusterObservation,
   type VerdictAccuracyRecord,
@@ -547,7 +550,7 @@ describe("집계 — 표본이 모자라면 비율을 만들지 않는다", () =
     expect(likely.hitRate).toBeNull();
 
     const headline = verdictAccuracyHeadline(summary, "ko");
-    expect(headline).toBe("적중률 80% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
+    expect(headline).toBe("적중률 80% · 95% 구간 38~96% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
     expect(VERDICT_ACCURACY_MIN_SCORED_FOR_RATE).toBe(5);
   });
 
@@ -565,7 +568,7 @@ describe("집계 — 표본이 모자라면 비율을 만들지 않는다", () =
     expect(confirmed).toMatchObject({ total: 5, decided: 5, held: 3, upgraded: 1, retracted: 1 });
     expect(confirmed.hitRate).toBeCloseTo(4 / 5, 10);
     expect(verdictAccuracyVerdictLine(confirmed, "ko")).toBe(
-      "확인 · 80% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)",
+      "확인 · 80% · 95% 구간 38~96% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)",
     );
     const likely = summary.byVerdict.find((entry) => entry.verdict === "likely")!;
     expect(likely.hitRate).toBeNull();
@@ -636,5 +639,73 @@ describe("집계 — 표본이 모자라면 비율을 만들지 않는다", () =
     expect(payload).toMatchObject({ ok: false, status: "unavailable", error: "unavailable" });
     expect(payload.summary.totalRecords).toBe(0);
     expect(payload.summary.hitRate).toBeNull();
+  });
+});
+
+
+describe("사후분석 틀 — 신뢰구간·철회 사유·전장별", () => {
+  const rec = (
+    i: number,
+    outcome: NonNullable<VerdictAccuracyRecord["outcome"]>,
+    reason: NonNullable<VerdictAccuracyRecord["outcomeReason"]>,
+    theater: string | null,
+  ) =>
+    record({
+      id: buildVerdictAccuracyId(`pm-${i}`),
+      clusterId: `pm-${i}`,
+      outcome,
+      outcomeReason: reason,
+      theater,
+      evaluatedAt: new Date(T0 + i * 1000).toISOString(),
+    });
+
+  it("Wilson 구간은 표본이 작을수록 넓고, 표본이 없으면 null이다", () => {
+    const small = wilsonInterval(4, 5)!;
+    const large = wilsonInterval(80, 100)!;
+    expect(Math.round(small[0] * 100)).toBe(38);
+    expect(Math.round(small[1] * 100)).toBe(96);
+    expect(small[1] - small[0]).toBeGreaterThan(large[1] - large[0]);
+    expect(wilsonInterval(0, 0)).toBeNull();
+    expect(wilsonInterval(6, 5)).toBeNull();
+  });
+
+  it("5건 미만이면 구간도 만들지 않는다", () => {
+    const summary = summarizeVerdictAccuracy([
+      rec(1, "held", "same_verdict", "middle-east"),
+      rec(2, "held", "same_verdict", "middle-east"),
+    ]);
+    expect(summary.hitRate).toBeNull();
+    expect(summary.hitInterval).toBeNull();
+  });
+
+  it("오보·철회를 문구와 하향으로 나눠 센다", () => {
+    const summary = summarizeVerdictAccuracy([
+      rec(1, "retracted", "retraction_text", "middle-east"),
+      rec(2, "retracted", "retraction_text", "middle-east"),
+      rec(3, "retracted", "verdict_downgraded", "ukraine"),
+      rec(4, "held", "same_verdict", "ukraine"),
+      rec(5, "held", "same_verdict", "ukraine"),
+    ]);
+    expect(summary.retracted).toBe(3);
+    expect(summary.retractedByText).toBe(2);
+    expect(summary.retractedByDowngrade).toBe(1);
+    expect(verdictAccuracyReasonLine(summary, "ko")).toBe(
+      "오보·철회 3건: 정정·철회·반박 문구 2 · 배지 하향 1",
+    );
+    expect(verdictAccuracyReasonLine(summarizeVerdictAccuracy([]), "ko")).toBeNull();
+  });
+
+  it("전장별로 채점·철회를 세고 표본이 모자라면 비율을 말하지 않는다", () => {
+    const summary = summarizeVerdictAccuracy([
+      rec(1, "retracted", "retraction_text", "middle-east"),
+      rec(2, "held", "same_verdict", "middle-east"),
+      rec(3, "held", "same_verdict", null),
+    ]);
+    const me = summary.byTheater.find((t) => t.theater === "middle-east")!;
+    expect(me).toMatchObject({ decided: 2, hits: 1, retracted: 1, hitRate: null, hitInterval: null });
+    expect(summary.byTheater.some((t) => t.theater === "unknown")).toBe(true);
+    expect(verdictAccuracyTheaterLine(me, "ko")).toBe(
+      "middle-east · 채점 2건(오보·철회 1) · 표본 5건 미만이라 적중률 미표시",
+    );
   });
 });

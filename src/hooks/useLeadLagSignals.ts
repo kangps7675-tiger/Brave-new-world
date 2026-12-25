@@ -10,6 +10,7 @@ import {
   type LeadLagRaw,
   type LeadLagSignal,
 } from "@/lib/marketLeadLag";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 실물 선행신호(Lead-Lag) 피드 — 시장 보드와 예측시장 창이 함께 쓰는 읽기 전용 훅.
@@ -52,15 +53,11 @@ function loadFeed(key: FeedKey): Promise<unknown> {
   }
   const pending = inflight[key];
   if (pending) return pending;
-  const promise = fetch(FEED_URLS[key])
-    .then((res) => (res.ok ? (res.json() as Promise<unknown>) : null))
+  // 다른 훅(유동성·조건 감시자·교차 센서)과 같은 주소 — 공유 캐시가 진행 중 요청과 짧은 TTL을 맡는다
+  const promise = fetchClientJson<unknown>(FEED_URLS[key], { ttlMs: FEED_TTL_MS })
     .then((data) => {
       cache[key] = { at: Date.now(), ok: data != null, data };
       return data;
-    })
-    .catch(() => {
-      cache[key] = { at: Date.now(), ok: false, data: null };
-      return null;
     })
     .finally(() => {
       delete inflight[key];

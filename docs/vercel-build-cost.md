@@ -19,7 +19,28 @@
 
 확인: `node scripts/vercel-ignore-build.mjs --files docs/a.md README.md`
 
-### 프로덕션에서 건너뛰는 두 경우 (2026-12-19)
+### 운영 배포는 1시간에 한 번 묶는다 (2026-12-25)
+
+미리보기를 끈 뒤에도 main 머지마다 운영 빌드가 한 번씩 돌았다. 빌드 한 번이 Enhanced 8코어 × 약 3분 반 ≈ 30 CPU분(약 $0.10)이고,
+머지가 몰린 12월 22일(Vercel 청구일 기준)에는 운영 빌드 96번, 2,984 CPU분($10.44)이 나왔다. 1분 안에 PR 대여섯 개를 머지해도
+동시 빌드(On-Demand Concurrent Builds)가 켜져 있어 각각 따로 빌드됐다. 필성이 1시간 묶음을 골랐다.
+
+- `vercel.json`에서 `main` 자동 배포를 껐다(`"main": false`). 머지해도 Vercel이 바로 빌드하지 않는다.
+- `.github/workflows/vercel-hourly-deploy.yml`이 매시 7분에 `scripts/vercel-hourly-deploy-check.mjs`로
+  마지막 배포 뒤 바뀐 파일을 보고, 앱 코드가 바뀌었을 때만 Vercel 배포 훅을 부른다.
+  마지막으로 훅을 부른 커밋은 태그 `deploy/vercel-production`에 남는다.
+- 머지 뒤 운영 반영은 최대 1시간(+ 빌드 3~4분) 늦다. 급하면 Actions에서 이 워크플로를 손으로 돌린다(force를 켜면 무조건 배포).
+- 12월 20~23일 기록으로 치면 운영 빌드 193번이 53번이 된다(-72%).
+- 시크릿 `VERCEL_PRODUCTION_DEPLOY_HOOK`(main 브랜치 배포 훅 주소)이 있어야 한다. 없으면 워크플로가 실패로 표시된다.
+- 배포 훅 빌드가 실패해도 다음 시간에 같은 커밋을 다시 빌드하지 않는다(표시는 이미 옮겨졌다). 다음 코드 머지가 다시 배포하고,
+  급하면 손으로 force 배포한다.
+- Cloudflare Workers Builds와 인제스트 워커 배포(`deploy-ingest.yml`)는 이 변경과 상관없이 머지마다 그대로 돈다.
+
+### 프로덕션에서 건너뛰는 경우 (2026-12-19, 2026-12-25에 하나 뺌)
+
+2026-12-25부터 README 자동 갱신 커밋을 HEAD만 보고 건너뛰는 규칙은 뺐다. 1시간 묶음 배포에서는 HEAD가 README 커밋이어도
+그 앞의 코드 머지가 아직 운영에 없을 수 있다. README 커밋은 이제 Vercel 배포를 따로 일으키지 않으므로 규칙이 필요 없다.
+아래는 그 전 기록이다.
 
 2026-12-14에는 프로덕션을 항상 빌드했다. 그런데 `readme-sync.yml`이 머지마다 README만 고친 커밋을
 main에 하나 더 올려서, 같은 코드를 프로덕션에서 두 번씩 빌드했다(12월 19일 오전 11:20~오후 2시
