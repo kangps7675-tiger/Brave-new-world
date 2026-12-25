@@ -385,6 +385,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 속보 첫 화면의 전장 핀은 우크라이나(흑해 포함)·중동(이란·레바논·시리아)·대만·한반도 네 곳만 켠다(`FIRST_SCREEN_FOUR_THEATERS`, `firstScreenLayers.ts`). 남중국해·쿠릴·발트·일본·캅카스·중앙아시아 핀은 `FIRST_SCREEN_BREAKING_OFF`에 넣어 기본 OFF로 내렸다. 지운 것이 아니라 레이어 서랍에서 켤 수 있고, 저장된 사용자 선택과 재방문 병합 기준(`DEFAULT_LAYER_PREFS`)은 그대로다. 해운 연재 패키지(`FIRST_SCREEN_MARITIME_ON`)는 해협과 닿은 남중국해·흑해를 쓰므로 건드리지 않았다.
 - **확대하면 나머지도 보인다**: `globeLodTier`가 `regional`·`near`·`village`이면 전장 필터를 풀어 모든 전장의 핀을 보여 준다(`src/lib/conflictTheaterZoom.ts`의 `theatersForZoom`, `useIncidentMarkers`가 호출). 핀은 화면 안 것만 그리므로 지구 전체를 볼 때는 늘지 않는다. 이 해제는 서랍에서 직접 꺼 둔 전장에도 적용된다. 기본값과 사용자가 끈 값을 가르는 칸이 없다.
 - **이번에 하지 않은 것**: 열점·훈련 구역·구름·군 지휘부 같은 다른 층을 확대할 때만 나오게 하는 일은 하지 않았다. 열점(`showFirmsFires`)은 랜딩이 약속한 층이라 테스트가 켜져 있음을 지키고, 훈련 구역은 2026-12-19 결정으로 기본 표시다. 다른 층은 별도 결정 뒤에 한 층씩 옮긴다.
+- **재렌더 방지 (2026-12-26)**: `theatersForZoom`은 전장 전체 집합을 목록마다 한 번만 만들어 같은 참조로 돌려준다. 해제 계산은 `conflictEventMarkers` `useMemo` 안에서 한 번만 부르고, 그 `useMemo` 입력에는 `globeLod.tier`만 쓴다. `conflictTheaterZoom.test.ts`가 둘을 지킨다. 렌더 횟수를 프로파일러로 잰 것은 아니다.
 - 한계: 첫 화면에서 네 전장 밖 핀이 사라지는 모습과 확대 단계에서 다시 나오는 시점은 화면으로 보지 못했다. `regional` 단계 기준은 기존 줌 단계를 그대로 쓴 시작값이다. 판정이 낮은 속보 점도 확대하면 함께 나온다.
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)

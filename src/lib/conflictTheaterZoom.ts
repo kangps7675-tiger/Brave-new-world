@@ -9,10 +9,22 @@ import type { GlobeLodTier } from "@/lib/globeLod";
 /** 이 단계부터 전장 필터를 풀어 모든 전장의 핀을 보여 준다 */
 export const ALL_THEATERS_FROM_TIER: readonly GlobeLodTier[] = ["regional", "near", "village"];
 
+/**
+ * 전장 전체 집합은 목록(`all`)마다 한 번만 만들어 돌려준다. 호출할 때마다 새 Set을 만들면
+ * 이 값을 입력으로 받는 쪽이 같은 내용인데도 달라졌다고 보고 다시 계산한다.
+ */
+const allSetCache = new WeakMap<readonly unknown[], ReadonlySet<unknown>>();
+
 export function theatersForZoom<T>(
   enabled: ReadonlySet<T>,
   all: readonly T[],
   tier: GlobeLodTier,
 ): ReadonlySet<T> {
-  return ALL_THEATERS_FROM_TIER.includes(tier) ? new Set(all) : enabled;
+  if (!ALL_THEATERS_FROM_TIER.includes(tier)) return enabled;
+  let cached = allSetCache.get(all);
+  if (!cached) {
+    cached = new Set<unknown>(all);
+    allSetCache.set(all, cached);
+  }
+  return cached as ReadonlySet<T>;
 }
