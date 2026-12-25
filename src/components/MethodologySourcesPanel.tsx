@@ -780,7 +780,7 @@ export function MethodologySourcesPanel({
             </ul>
           </section>
 
-          <section className="rounded-xl border border-sky-300/12 bg-black/20 p-3">
+          <section className="rounded-xl border border-sky-300/10 bg-black/20 p-3">
             <h3 className="text-sm font-medium text-sky-50/95">연동 중인 레이어</h3>
             <ul className="mt-2 space-y-2">
               {shipped.map((note) => {

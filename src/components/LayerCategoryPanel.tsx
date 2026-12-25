@@ -7,6 +7,7 @@ import {
   pickCollapsedVisibleItems,
   topLayerItemIds,
 } from "@/lib/layerTogglePopularity";
+import { TIP_SURFACE } from "@/components/tooltipSurface";
 
 export type LayerInfoHoverTarget = {
   id: string;

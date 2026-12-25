@@ -891,7 +891,7 @@ function HeroHeadlineBanner({
       data-breaking-feed-banner
       data-breaking-feed-pulse={pulsing ? "1" : undefined}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-white/12 bg-black/20 px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/20 px-3 py-1.5">
         <span className="text-micro font-bold uppercase tracking-[0.22em] text-red-200/90">
           {lang === "en" ? "Headline" : "헤드라인"}
         </span>
@@ -960,7 +960,7 @@ function HeroHeadlineBanner({
         prominent
       />
       {hero.link ? (
-        <div className="flex justify-end border-t border-white/8 px-2 py-1.5">
+        <div className="flex justify-end border-t border-white/10 px-2 py-1.5">
           <HoverHint placement="top" title={t("hoverOpenArticle")} detail={t("hoverOpenArticleHint")}>
             <a
               href={hero.link}
@@ -1299,7 +1299,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
             className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
               isEconomy
                 ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
-                : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
+                : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
             }`}
           >
             <span className="text-xl leading-none" aria-hidden>
@@ -1364,7 +1364,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
               className={`intel-mini-fab tap-target flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25"
-                  : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25"
+                  : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25"
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
@@ -1549,7 +1549,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
               className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
-                  : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
+                  : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>

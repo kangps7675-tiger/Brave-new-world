@@ -64,7 +64,7 @@ function HubCard({
       rel="noopener noreferrer"
       className="group flex flex-col overflow-hidden rounded-xl border border-rose-400/20 bg-[#0a1020]/92 shadow-lg transition hover:-translate-y-0.5 hover:border-rose-300/40"
     >
-      <div className="relative h-[132px] w-full overflow-hidden bg-slate-900/80">
+      <div className="relative h-[132px] w-full overflow-hidden bg-slate-900">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={src}

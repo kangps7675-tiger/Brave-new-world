@@ -22,13 +22,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: absoluteUrl("/landing"),
+      url: absoluteUrl("/investigate"),
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.95,
     },
     {
-      url: absoluteUrl("/investigate"),
+      url: absoluteUrl("/leadership"),
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.95,

@@ -457,7 +457,7 @@ export function FeatureGuidePanel({
             </button>
           ) : null}
           {sections.map((section) => (
-            <section key={section.title} className="rounded-xl border border-sky-300/12 bg-black/20 p-3">
+            <section key={section.title} className="rounded-xl border border-sky-300/10 bg-black/20 p-3">
               <h3 className="text-sm font-medium text-sky-50/95">{section.title}</h3>
               <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-caption leading-5 text-sky-100/75">
                 {section.steps.map((step) => (

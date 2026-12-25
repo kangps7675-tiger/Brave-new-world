@@ -314,8 +314,8 @@ export function HoverNav({
       : "hover:bg-cv-amber/10";
   const accentActive = light
     ? isEconomy
-      ? "bg-emerald-700/12 text-emerald-950 shadow-[inset_0_0_0_1px_rgba(4,120,87,0.35)]"
-      : "bg-cyan-700/12 text-slate-900 shadow-[inset_0_0_0_1px_rgba(14,116,144,0.35)]"
+      ? "bg-emerald-700/10 text-emerald-950 shadow-[inset_0_0_0_1px_rgba(4,120,87,0.35)]"
+      : "bg-cyan-700/10 text-slate-900 shadow-[inset_0_0_0_1px_rgba(14,116,144,0.35)]"
     : isEconomy
       ? "bg-emerald-400/15 text-emerald-50 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.25)]"
       : "bg-cv-amber/10 text-cv-amberText shadow-[inset_0_0_0_1px_rgb(var(--cv-amber)/0.35)]";
@@ -673,7 +673,7 @@ export function HoverNav({
                               className={`flex w-full items-center justify-between gap-2 rounded-full px-3 py-1.5 text-left text-xs transition-all duration-200 ${
                                 isOpen
                                   ? accentActive
-                                  : "text-emerald-100/85 hover:bg-white/8 hover:text-white"
+                                  : "text-emerald-100/85 hover:bg-white/10 hover:text-white"
                               }`}
                             >
                               <span className="truncate">{item.label}</span>

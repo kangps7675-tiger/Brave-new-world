@@ -143,7 +143,7 @@ export function NewsArticleCard({
         className="flex min-h-0 flex-1 flex-col"
       >
         <div
-          className={`relative w-full overflow-hidden bg-slate-900/80 ${
+          className={`relative w-full overflow-hidden bg-slate-900 ${
             hubMode ? "h-[132px]" : "h-[104px]"
           }`}
         >

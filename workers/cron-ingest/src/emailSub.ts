@@ -245,6 +245,7 @@ function htmlPage(
     `<p ${a("foot")}>${escapeHtml(foot)}</p>` +
     `</main></body></html>`;
   return new Response(html, {
+    status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "referrer-policy": "no-referrer",

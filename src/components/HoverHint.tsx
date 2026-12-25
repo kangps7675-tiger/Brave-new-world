@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useLocale } from "@/contexts/LocaleContext";
 import { collectChromeObstacles, placeNearAnchor, VIEWPORT_EDGE_PAD } from "@/lib/viewportClamp";
+import { TIP_BODY, TIP_META, TIP_SURFACE, TIP_TITLE } from "@/components/tooltipSurface";
 
 type HoverHintProps = {
   title: string;
@@ -146,12 +147,12 @@ export function HoverHint({
             : { left: -9999, top: -9999, visibility: "hidden" as const }
         }
       >
-        <span className="block text-xs font-semibold leading-snug text-sky-50">{title}</span>
+        <span className={`block text-xs font-semibold leading-snug ${TIP_TITLE}`}>{title}</span>
         {detail ? (
-          <span className="mt-1 block text-meta leading-5 text-sky-100/78">{detail}</span>
+          <span className={`mt-1 block text-meta leading-5 ${TIP_BODY}`}>{detail}</span>
         ) : null}
         {pinOnTouch ? (
-          <span className="mt-1.5 block text-micro text-sky-200/45 sm:hidden">{t("hoverTapToPin")}</span>
+          <span className={`mt-1.5 block text-micro ${TIP_META} sm:hidden`}>{t("hoverTapToPin")}</span>
         ) : null}
       </span>
     </span>
