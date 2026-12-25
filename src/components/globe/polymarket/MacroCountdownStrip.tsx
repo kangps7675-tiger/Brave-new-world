@@ -7,6 +7,7 @@ import { upcomingAnnouncements } from "@/lib/announcementCalendar";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { openMacroReport } from "@/lib/macroReportStore";
 import { buildMacroCountdownRows, type MacroMarketEvent } from "@/lib/polymarket/macroMarkets";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 매크로 일정 카운트다운 칸 — 다가오는 발표 3개를 꺼내, Polymarket 매크로 시장을 붙이고
@@ -49,9 +50,8 @@ export function MacroCountdownStrip({
     let alive = true;
     const pull = async () => {
       try {
-        const res = await fetch("/api/polymarket/macro");
-        const json = (await res.json()) as MacroFeedPayload;
-        if (!alive) return;
+        const json = await fetchClientJson<MacroFeedPayload>("/api/polymarket/macro", { ttlMs: 30_000 });
+        if (!alive || !json) return;
         if (Array.isArray(json.events)) setFetched(json.events);
       } catch {
         // 확률을 못 받아도 일정 타임라인은 그대로 선다 — 받은 적 없는 값을 채우지 않는다

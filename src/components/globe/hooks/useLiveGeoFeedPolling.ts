@@ -14,6 +14,10 @@ import type { ConflictEvent, FirmsFire } from "@/data/geoTypes";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import { repairMaritimeAlert } from "@/lib/maritimeAlertCoords";
 import { parseNavareaApiPayload, type NavareaFeaturePoint } from "@/lib/navareaHatch";
+import {
+  parseLaunchHazardsApiPayload,
+  type LaunchHazardPrecursor,
+} from "@/lib/launchHazardZones";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
 import type { CrossStraitSignalPayload } from "@/lib/crossStraitSignal";
 import type { ReefWatchPayload } from "@/lib/reefWatch";
@@ -38,6 +42,7 @@ import type { ViewerChromePreset } from "@/lib/viewerChrome";
 import type { ViewState } from "@/components/globe/types";
 import { visibleInterval } from "@/lib/visibleInterval";
 import { emptyArray, reuseEmpty, sameContent } from "@/lib/pollingDedupe";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 type BasicStatus = "idle" | "loading" | "ok" | "error";
 
@@ -63,6 +68,8 @@ type UseLiveGeoFeedPollingOptions = {
   showNavareaWarnings: boolean;
   /** 군사훈련 통제구역도 같은 스냅샷을 쓰므로 둘 중 하나만 켜져도 받는다 */
   showMilitaryWarningZones: boolean;
+  /** 미사일·발사체 낙하 위험구역 — 같은 NAVAREA 스냅샷 + /api/notam 의 launchHazards */
+  showLaunchHazards: boolean;
   showShipMovesLayer: boolean;
   showMilitaryExercises: boolean;
   showEastAsiaAdiz: boolean;
@@ -83,6 +90,8 @@ type UseLiveGeoFeedPollingOptions = {
   setUkmtoStatus: Dispatch<SetStateAction<BasicStatus>>;
   setNavareaFeatures: Dispatch<SetStateAction<NavareaFeaturePoint[]>>;
   setNavareaStatus: Dispatch<SetStateAction<BasicStatus>>;
+  setLaunchHazards: Dispatch<SetStateAction<LaunchHazardPrecursor[]>>;
+  setLaunchHazardsStatus: Dispatch<SetStateAction<BasicStatus>>;
   setMilitaryExercises: Dispatch<SetStateAction<MilitaryExercise[]>>;
   setMilitaryExercisesStatus: Dispatch<SetStateAction<BasicStatus>>;
   setShipMovesMap: Dispatch<SetStateAction<PublicShipObservation[]>>;
@@ -192,6 +201,7 @@ export function useLiveGeoFeedPolling({
   showUkmtoIncidents,
   showNavareaWarnings,
   showMilitaryWarningZones,
+  showLaunchHazards,
   showShipMovesLayer,
   showMilitaryExercises,
   showEastAsiaAdiz,
@@ -212,6 +222,8 @@ export function useLiveGeoFeedPolling({
   setUkmtoStatus,
   setNavareaFeatures,
   setNavareaStatus,
+  setLaunchHazards,
+  setLaunchHazardsStatus,
   setMilitaryExercises,
   setMilitaryExercisesStatus,
   setShipMovesMap,
@@ -397,7 +409,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   useEffect(() => {
-    if (!enabled || paused) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused()) return;
     if (isEconomyViewer || !showShipMovesLayer) {
       if (!showShipMovesLayer) {
         setShipMovesMap([]);
@@ -459,7 +471,7 @@ export function useLiveGeoFeedPolling({
       showEastAsiaAdiz ||
       showChinaTaiwanIncidents ||
       showShipMovesLayer;
-    if (!enabled || paused || isEconomyViewer || !needed) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || isEconomyViewer || !needed) return;
     let cancelled = false;
     const refresh = async () => {
       setCrossStraitSignalStatus((prev) => (prev === "idle" ? "loading" : prev));
@@ -496,7 +508,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   useEffect(() => {
-    if (!enabled || paused || isEconomyViewer || !showReefWatch) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || isEconomyViewer || !showReefWatch) return;
     let cancelled = false;
     const refresh = async () => {
       setReefWatchStatus((prev) => (prev === "idle" ? "loading" : prev));
@@ -524,17 +536,17 @@ export function useLiveGeoFeedPolling({
   }, [enabled, isEconomyViewer, paused, setReefWatch, setReefWatchStatus, showReefWatch]);
 
   useEffect(() => {
-    if (!enabled || paused || !showCyberIncidents) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || !showCyberIncidents) return;
     void refreshCyberEvents();
   }, [enabled, paused, refreshCyberEvents, showCyberIncidents]);
 
   useEffect(() => {
-    if (!enabled || paused || !showElectionEvents) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || !showElectionEvents) return;
     void refreshElectionEvents();
   }, [enabled, paused, refreshElectionEvents, showElectionEvents]);
 
   useEffect(() => {
-    if (!enabled || paused || !shouldFetchGdeltFeed || !globeReady) {
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || !shouldFetchGdeltFeed || !globeReady) {
       // 레이어가 캡·토글로 잠깐 꺼져도 스냅샷은 유지 (다시 켜면 바로 표시)
       return;
     }
@@ -545,7 +557,7 @@ export function useLiveGeoFeedPolling({
   }, [enabled, globeReady, paused, refreshGdeltEvents, shouldFetchGdeltFeed]);
 
   useEffect(() => {
-    if (!enabled || paused || !shouldFetchGdeltFeed || !globeReady) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || !shouldFetchGdeltFeed || !globeReady) return;
     return visibleInterval(() => {
       void refreshGdeltEvents();
     }, liveGdeltPollMs());
@@ -561,9 +573,10 @@ export function useLiveGeoFeedPolling({
     }
     setUkmtoStatus((prev) => (prev === "idle" ? "loading" : prev));
     try {
-      const res = await fetch("/api/ukmto", { cache: "no-store" });
-      if (!res.ok) throw new Error(`ukmto HTTP ${res.status}`);
-      const payload = (await res.json()) as { incidents?: UkmtoIncidentPoint[] };
+      const payload = await fetchClientJson<{ incidents?: UkmtoIncidentPoint[] }>("/api/ukmto", {
+        ttlMs: 15_000,
+      });
+      if (!payload) throw new Error("ukmto 요청 실패");
       // 원천이 좌표를 잘못 적어 육지에 찍히는 경보(#248)는 detail·place로 해상 좌표를 복원한다.
       // 복원할 수 없으면 pinHidden — 목록·원문은 그대로 돌리고 지도 핀만 숨긴다.
       const repaired = Array.isArray(payload.incidents)
@@ -583,7 +596,7 @@ export function useLiveGeoFeedPolling({
    * 지정학 입구 fly 중에는 defer로 첫 페치가 스킵되지 않도록 force + idle 재시도.
    */
   useEffect(() => {
-    if (!enabled || paused) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused()) return;
     if (!showUkmtoIncidents) {
       setUkmtoIncidents((prev) => (prev.length === 0 ? prev : emptyArray<UkmtoIncidentPoint>()));
       setUkmtoStatus((prev) => (prev === "idle" ? prev : "idle"));
@@ -612,27 +625,58 @@ export function useLiveGeoFeedPolling({
       return;
     }
     setNavareaStatus((prev) => (prev === "idle" ? "loading" : prev));
+    if (showLaunchHazards) setLaunchHazardsStatus((prev) => (prev === "idle" ? "loading" : prev));
     try {
-      const res = await fetch("/api/navarea", { cache: "no-store" });
-      if (!res.ok) throw new Error(`navarea HTTP ${res.status}`);
-      const payload = await res.json();
+      // 낙하 위험구역 레이어가 켜져 있으면 같은 응답의 launchHazards 와 FAA TFR/NOTAM 의 launchHazards 도 받는다.
+      // 지구본·감시자·상황실 훅이 같은 주소를 동시에 불러도 요청은 한 번만 나가게 공유 캐시를 쓴다
+      const [payload, notamPayload] = await Promise.all([
+        fetchClientJson<{ launchHazards?: unknown } & Record<string, unknown>>("/api/navarea", {
+          ttlMs: 15_000,
+        }),
+        showLaunchHazards
+          ? fetchClientJson<{ launchHazards?: unknown }>("/api/notam", { ttlMs: 30_000 })
+          : Promise.resolve(null),
+      ]);
+      if (!payload) throw new Error("navarea 요청 실패");
       const next = reuseEmpty(parseNavareaApiPayload(payload));
       setNavareaFeatures((prev) => (sameContent(prev, next) ? prev : next));
       setNavareaStatus((prev) => (prev === "ok" ? prev : "ok"));
+
+      if (showLaunchHazards) {
+        const notamHazards = notamPayload ? notamPayload.launchHazards : null;
+        const merged = [
+          ...parseLaunchHazardsApiPayload(payload.launchHazards),
+          ...parseLaunchHazardsApiPayload(notamHazards),
+        ];
+        const nextHazards = reuseEmpty(merged);
+        setLaunchHazards((prev) => (sameContent(prev, nextHazards) ? prev : nextHazards));
+        setLaunchHazardsStatus((prev) => (prev === "ok" ? prev : "ok"));
+      }
     } catch {
       setNavareaStatus("error");
+      if (showLaunchHazards) setLaunchHazardsStatus("error");
     }
-  }, [isCameraMovingRef, setNavareaFeatures, setNavareaStatus]);
+  }, [
+    isCameraMovingRef,
+    setLaunchHazards,
+    setLaunchHazardsStatus,
+    setNavareaFeatures,
+    setNavareaStatus,
+    showLaunchHazards,
+  ]);
 
   /**
    * NAVAREA — cron 스냅샷을 뉴스 리듬으로 폴링 (liveNavareaPollMs).
    * 최신 in-force 경고 위주 · 상류 TXT는 Worker 30분 스로틀.
+   * 낙하 위험구역 레이어만 켜 있어도 같은 스냅샷을 받는다.
    */
   useEffect(() => {
-    if (!enabled || paused) return;
-    if (!showNavareaWarnings && !showMilitaryWarningZones) {
+    if (!enabled || paused || isLiveGeoFeedPollingPaused()) return;
+    if (!showNavareaWarnings && !showMilitaryWarningZones && !showLaunchHazards) {
       setNavareaFeatures((prev) => (prev.length === 0 ? prev : emptyArray<NavareaFeaturePoint>()));
       setNavareaStatus((prev) => (prev === "idle" ? prev : "idle"));
+      setLaunchHazards((prev) => (prev.length === 0 ? prev : emptyArray<LaunchHazardPrecursor>()));
+      setLaunchHazardsStatus((prev) => (prev === "idle" ? prev : "idle"));
       return;
     }
     void refreshNavarea({ force: true });
@@ -647,7 +691,7 @@ export function useLiveGeoFeedPolling({
       window.clearTimeout(retryTimer);
       stop();
     };
-  }, [enabled, paused, refreshNavarea, setNavareaFeatures, setNavareaStatus, showNavareaWarnings, showMilitaryWarningZones]);
+  }, [enabled, paused, refreshNavarea, setLaunchHazards, setLaunchHazardsStatus, setNavareaFeatures, setNavareaStatus, showLaunchHazards, showNavareaWarnings, showMilitaryWarningZones]);
 
   /** 군사 훈련 — 자동 경보용으로 레이어 OFF여도 폴링 */
   const refreshMilitaryExercises = useCallback(async (opts?: { force?: boolean }) => {
@@ -660,9 +704,11 @@ export function useLiveGeoFeedPolling({
     }
     setMilitaryExercisesStatus((prev) => (prev === "idle" ? "loading" : prev));
     try {
-      const res = await fetch("/api/military-exercises", { cache: "no-store" });
-      if (!res.ok) throw new Error(`military-exercises HTTP ${res.status}`);
-      const payload = (await res.json()) as { exercises?: MilitaryExercise[] };
+      const payload = await fetchClientJson<{ exercises?: MilitaryExercise[] }>(
+        "/api/military-exercises",
+        { ttlMs: 15_000 },
+      );
+      if (!payload) throw new Error("military-exercises 요청 실패");
       const next = reuseEmpty(Array.isArray(payload.exercises) ? payload.exercises : []);
       setMilitaryExercises((prev) => (sameContent(prev, next) ? prev : next));
       setMilitaryExercisesStatus((prev) => (prev === "ok" ? prev : "ok"));
@@ -672,7 +718,7 @@ export function useLiveGeoFeedPolling({
   }, [isCameraMovingRef, setMilitaryExercises, setMilitaryExercisesStatus]);
 
   useEffect(() => {
-    if (!enabled || paused || isEconomyViewer) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || isEconomyViewer) return;
     void refreshMilitaryExercises({ force: true });
     /**
      * ⚠️ 여기에는 원래 cleanup이 아예 없었다 — isEconomyViewer/refresh가 바뀔 때마다
@@ -681,7 +727,7 @@ export function useLiveGeoFeedPolling({
      */
     return visibleInterval(() => {
       void refreshMilitaryExercises();
-    }, 3 * 60 * 1000);
+    }, 90 * 1000); // 엣지 캐시가 30초라 요청이 늘어도 서버 함수는 안 돈다 (시작값, 예전 3분)
   }, [enabled, isEconomyViewer, paused, refreshMilitaryExercises]);
 
   /**
@@ -689,7 +735,7 @@ export function useLiveGeoFeedPolling({
    * 상태·오퍼·양피지 핸들러는 src/components/globe/hooks/useMaritimeAlertBriefs.ts
    */
   useEffect(() => {
-    if (!enabled || paused) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused()) return;
     if (!showFirmsFires) {
       firmsHasDataRef.current = false;
       setFirmsFires((prev) => (prev.length === 0 ? prev : emptyArray<FirmsFire>()));
@@ -700,7 +746,7 @@ export function useLiveGeoFeedPolling({
   }, [enabled, firmsBboxRef, paused, refreshFirmsFires, setFirmsFires, showFirmsFires]);
 
   useEffect(() => {
-    if (!enabled || paused || !showFirmsFires || (isCameraMoving && Date.now() >= immediateUntilRef.current)) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || !showFirmsFires || (isCameraMoving && Date.now() >= immediateUntilRef.current)) return;
     const radiusDeg = VIEWPORT_RADIUS_BY_TIER[globeLod.tier];
     const bbox = viewToBbox(layerViewState, radiusDeg);
     const signature = `${bbox.west.toFixed(1)},${bbox.south.toFixed(1)},${bbox.east.toFixed(1)},${bbox.north.toFixed(1)}:${globeLod.tier}`;
@@ -721,7 +767,7 @@ export function useLiveGeoFeedPolling({
   ]);
 
   useEffect(() => {
-    if (!enabled || paused || !showFirmsFires) return;
+    if (!enabled || paused || isLiveGeoFeedPollingPaused() || !showFirmsFires) return;
     return visibleInterval(() => {
       void refreshFirmsFires();
     }, liveFirmsPollMs());

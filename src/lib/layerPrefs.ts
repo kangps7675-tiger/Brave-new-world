@@ -146,6 +146,13 @@ export type LayerPrefs = {
    * 클릭하면 「7일 OSINT 보고서」 모달을 연다.
    */
   showCrinkBases: boolean;
+  /** 비군사 전략 인프라(해협에 닿은 에너지 터미널·항만) 라임 별 — 기본 ON */
+  showStrategicInfra: boolean;
+  /**
+   * 주요국 10개국 전군 편제 (지휘부·전구·함대·서비스 본부 공개 목록) — 다이아몬드 마커.
+   * 배경 참조 레이어라 기본 OFF. 레이어 패널 「군사동향」에서 켠다.
+   */
+  showMajorMilitaryOob: boolean;
   /**
    * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
    * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
@@ -230,6 +237,13 @@ export type LayerPrefs = {
    * 기본 ON — 첫 화면에서 실사격·훈련 구역이 어디인지 바로 보이게.
    */
   showMilitaryWarningZones: boolean;
+  /**
+   * 미사일·발사체 낙하/탄착 위험구역 — NAVAREA · NOTAM 중 발사체·탄도미사일·재진입·낙하물
+   * 문구가 있는 경보만 모아 빨간 점선 경계 + 앰버 빗금으로 그린다.
+   * 해당 경보가 없을 땐 아무것도 그리지 않는다(빈 상태를 레이어 패널에 표시).
+   * 기본 ON — 신호가 없으면 조용하므로 화면을 방해하지 않는다.
+   */
+  showLaunchHazards: boolean;
   /**
    * 군사 훈련 구역 — 공시·OSINT 다층 (항적만으로 북중러이란 “정확” 불가).
    * 해상(청록)·육상(주황)·합동(보라) 다각형 + 작은 콜아웃 카드.
@@ -434,6 +448,9 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showNuclearSubWatch: true,
   /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
   showCrinkBases: false,
+  showStrategicInfra: true,
+  /** 주요국 전군 편제 — 배경 참조 레이어, 기본 OFF */
+  showMajorMilitaryOob: false,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
   showNuclearStockpiles: false,
   showInternetExchanges: false,
@@ -470,6 +487,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showEscalationSignals: true,
   showNavareaWarnings: false,
   showMilitaryWarningZones: true,
+  /** 낙하 위험구역 — 실제 경보가 있을 때만 뜨는 레이어라 기본 ON에서도 평시엔 조용하다 */
+  showLaunchHazards: true,
   showMilitaryExercises: true,
   showChinaTaiwanIncidents: false,
   showChinaJapanIncidents: false,

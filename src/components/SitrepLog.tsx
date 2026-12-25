@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 상황 변화 로그 — 뉴스 원문이 아니라, 우리 긴장 판단이 바뀐 순간만 짧게 남김.
@@ -82,9 +83,8 @@ export function SitrepLog({ lang }: { lang: LabelLanguage }) {
     let cancelled = false;
     async function load() {
       try {
-        const res = await fetch("/api/sitrep", { cache: "no-store" });
-        if (!res.ok) throw new Error(String(res.status));
-        const data = (await res.json()) as { events?: SitrepEvent[] };
+        const data = await fetchClientJson<{ events?: SitrepEvent[] }>("/api/sitrep", { ttlMs: 30_000 });
+        if (!data) throw new Error("sitrep 요청 실패");
         if (!cancelled) {
           setEvents(data.events ?? []);
           setStatus("ok");

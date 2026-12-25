@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { InternetOutageAlert } from "@/lib/internetOutages";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * IODA 인터넷 장애 신호 — 사건 파일과 속보 목록의 등급을 계산할 때 읽는다.
@@ -19,9 +20,8 @@ let inflight: Promise<InternetOutageAlert[]> | null = null;
 function load(): Promise<InternetOutageAlert[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return Promise.resolve(cache.alerts);
   if (inflight) return inflight;
-  inflight = fetch("/api/internet-outages?days=2", { cache: "no-store" })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((payload: { alerts?: unknown } | null) => {
+  inflight = fetchClientJson<{ alerts?: unknown }>("/api/internet-outages?days=2", { ttlMs: TTL_MS })
+    .then((payload) => {
       const alerts = Array.isArray(payload?.alerts)
         ? (payload!.alerts as InternetOutageAlert[]).filter(
             (a) => a && typeof a.countryCode === "string",
@@ -30,7 +30,6 @@ function load(): Promise<InternetOutageAlert[]> {
       cache = { at: Date.now(), alerts };
       return alerts;
     })
-    .catch(() => [])
     .finally(() => {
       inflight = null;
     });

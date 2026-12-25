@@ -504,8 +504,8 @@ export type HoverCard =
       rows: { label: string; value: string }[];
       meta?: string;
       hint?: string;
-      /** 구분 색 — 항행경보 구역은 앰버, 훈련 구역은 해상/육상/합동 색 */
-      tone?: "amber" | "maritime" | "land" | "joint";
+      /** 구분 색 — 항행경보 구역은 앰버, 훈련 구역은 해상/육상/합동 색, 낙하 위험구역은 택티컬 적색 */
+      tone?: "amber" | "maritime" | "land" | "joint" | "tactical";
     }
   /**
    * 주요국 항모·러시아 키로프급 기함 호버 카드 — 라벨 없이 아이콘만 있는 마커라

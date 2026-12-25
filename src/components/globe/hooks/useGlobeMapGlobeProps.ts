@@ -206,6 +206,8 @@ export interface UseGlobeMapGlobePropsParams {
    * 호버·클릭은 지도 픽킹이 찾은 핀을 그대로 이 핸들러로 넘긴다.
    */
   gdeltPinSymbols: GdeltPinSymbolModel;
+  /** VIINA 최근 72시간 사건 점(렌더 전용) */
+  viinaEventDotsData: FeatureCollection;
   handleGdeltPinClick: (item: unknown) => void;
   handleGdeltPinHover: (item: unknown | null) => void;
   /**
@@ -239,6 +241,12 @@ export interface UseGlobeMapGlobePropsParams {
   showNuclearSubWatch?: boolean;
   /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
   showCrinkBases?: boolean;
+  /** 비군사 전략 인프라 라임 별 */
+  showStrategicInfra?: boolean;
+  /** 주요국 전군 편제 (10개국 지휘부·전구·함대) */
+  showMajorMilitaryOob?: boolean;
+  /** 편제 마커 클릭 — 사이트 id로 드로어를 연다 */
+  onSelectOobSite?: (siteId: string) => void;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -325,6 +333,7 @@ export function buildGlobeMapProps(
     handleCivAircraftSelect,
     setHoveredMilAircraft,
     gdeltPinSymbols,
+    viinaEventDotsData,
     handleGdeltPinClick,
     handleGdeltPinHover,
     aisDisplayPoints,
@@ -343,6 +352,9 @@ export function buildGlobeMapProps(
     showStrategicNuclearSites = false,
     showNuclearSubWatch = false,
     showCrinkBases = false,
+    showStrategicInfra = false,
+    showMajorMilitaryOob = false,
+    onSelectOobSite,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -392,6 +404,9 @@ export function buildGlobeMapProps(
     showStrategicNuclearSites,
     showNuclearSubWatch,
     showCrinkBases,
+    showStrategicInfra,
+    showMajorMilitaryOob,
+    onSelectOobSite,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,
     missileRangeFc: missileRangeFc,
@@ -717,6 +732,7 @@ export function buildGlobeMapProps(
       setHoveredMilAircraft((item as MilitaryAircraft | null) ?? null);
     },
     /* ── GDELT 위치 핀: symbol 레이어 (DOM Marker 아님) ───────────────── */
+    viinaEventDotsData: viinaEventDotsData,
     gdeltPinSymbolsData: gdeltPinSymbols.geojson,
     gdeltPinSymbolsItems: gdeltPinSymbols.items,
     onGdeltPinClick: handleGdeltPinClick,
@@ -1192,6 +1208,12 @@ export function buildGlobeMapProps(
       return showRailGlow ? tonedInfraColors.rail.glow : tonedInfraColors.rail.dim;
     },
     pathStroke: (path: TransportPath) => {
+      // 미사일·발사체 낙하 위험구역 — 점선 경계는 굵게, 빗금은 가늘게, 점 표식 십자는 굵게
+      if (typeof path.meta?.launchHazardId === "string") {
+        if (path.meta?.launchHazardBoundary) return 1.6;
+        if (path.meta?.launchHazardPoint) return 1.5;
+        return 0.6;
+      }
       if (isAirRaidFocusPath(path)) {
         if (path.kind === "dispute-zone") return 4.2;
         if (path.kind === "conflict-hatch") return 1.15;
@@ -1283,6 +1305,10 @@ export function buildGlobeMapProps(
       return showRailGlow ? INFRA_STROKE.rail.glow : INFRA_STROKE.rail.dim;
     },
     pathDashLength: (path: TransportPath) => {
+      // 미사일·발사체 낙하 위험구역 — 경계선만 점선(대시), 빗금·점 표식은 실선
+      if (typeof path.meta?.launchHazardId === "string") {
+        return path.meta?.launchHazardBoundary ? 0.46 : 0;
+      }
       if (path.kind === "neptun-projection") return 0.28;
       if (path.kind === "neptun-trail-archived") return 0.22;
       if (path.kind === "ship-movement-trail") {
@@ -1310,6 +1336,9 @@ export function buildGlobeMapProps(
       return FLOW_PATH_KINDS.has(path.kind) ? 0.35 : 0;
     },
     pathDashGap: (path: TransportPath) => {
+      if (typeof path.meta?.launchHazardId === "string") {
+        return path.meta?.launchHazardBoundary ? 0.22 : 0;
+      }
       if (path.kind === "neptun-projection") return 0.16;
       if (path.kind === "neptun-trail-archived") return 0.14;
       if (path.kind === "ship-movement-trail") {

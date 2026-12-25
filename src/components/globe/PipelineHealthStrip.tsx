@@ -21,6 +21,8 @@ import {
   verdictAccuracyCountsText,
   verdictAccuracyHeadline,
   verdictAccuracyNote,
+  verdictAccuracyReasonLine,
+  verdictAccuracyTheaterLine,
   verdictAccuracyVerdictLine,
 } from "@/lib/verdictAccuracy";
 import { flashVerdictLabel } from "@/lib/news/flashVerdict";
@@ -162,6 +164,12 @@ function VerdictAccuracyBlock({
       const line = verdictAccuracyVerdictLine(entry, lang);
       if (line) lines.push({ verdict: entry.verdict, line });
     }
+    const reasonLine = verdictAccuracyReasonLine(summary, lang);
+    const theaterLines: Array<{ theater: string; line: string }> = [];
+    for (const entry of summary.byTheater) {
+      const line = verdictAccuracyTheaterLine(entry, lang);
+      if (line) theaterLines.push({ theater: entry.theater, line });
+    }
     const recent = accuracy.recent.slice(0, 3);
 
     body = (
@@ -181,6 +189,20 @@ function VerdictAccuracyBlock({
             key={verdict}
             className="mt-0.5 text-cv-termText2"
             data-pipeline-verdict-accuracy-line={verdict}
+          >
+            {line}
+          </p>
+        ))}
+        {reasonLine ? (
+          <p className="mt-0.5 text-cv-termMuted" data-pipeline-verdict-accuracy-reasons>
+            {reasonLine}
+          </p>
+        ) : null}
+        {theaterLines.map(({ theater, line }) => (
+          <p
+            key={theater}
+            className="mt-0.5 text-cv-termText2"
+            data-pipeline-verdict-accuracy-theater={theater}
           >
             {line}
           </p>
