@@ -10,7 +10,7 @@ type Flight = {
   lng: number;
   altitude: number;
   durationMs: number;
-  camera?: { pitch?: number; bearing?: number };
+  camera?: { pitch?: number; bearing?: number; padding?: { top: number; right: number; bottom: number; left: number } };
 };
 
 /** 가짜 지도 — 카메라·이벤트·타이머를 테스트가 직접 움직인다 */
