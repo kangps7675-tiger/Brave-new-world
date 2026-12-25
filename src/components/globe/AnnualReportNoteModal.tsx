@@ -178,7 +178,7 @@ export function ContingencyGrid({ items }: { items: readonly AnnualContingency[]
                           {i > 0 ? " · " : ""}
                           {c.labelKo}
                           {tag ? (
-                            <span data-annual-move={c.id} className="ml-0.5 font-mono text-[10px]" style={{ color: MUTED }}>
+                            <span data-annual-move={c.id} className="ml-0.5 font-mono text-micro" style={{ color: MUTED }}>
                               ({tag})
                             </span>
                           ) : null}
@@ -204,8 +204,8 @@ export function TierMoveTable({ report }: { report: AnnualReport }) {
   const prev = report.previous;
   const line = (label: string, items: AnnualContingency[], key: string) =>
     items.length === 0 ? null : (
-      <li key={key} className="py-1 text-[13px] leading-relaxed" style={{ color: BODY }}>
-        <span className="mr-1.5 font-mono text-[11px]" style={{ color: MUTED }}>
+      <li key={key} className="py-1 text-caption leading-relaxed" style={{ color: BODY }}>
+        <span className="mr-1.5 font-mono text-micro" style={{ color: MUTED }}>
           {label} {items.length}건
         </span>
         {items.map((c, i) => (
@@ -226,11 +226,11 @@ export function TierMoveTable({ report }: { report: AnnualReport }) {
         {line("올라감", sum.up, "up")}
         {line("내려감", sum.down, "down")}
         {line("올해 새로 들어옴", sum.fresh, "fresh")}
-        <li className="py-1 text-[13px] leading-relaxed" style={{ color: BODY }}>
-          <span className="mr-1.5 font-mono text-[11px]" style={{ color: MUTED }}>
+        <li className="py-1 text-caption leading-relaxed" style={{ color: BODY }}>
+          <span className="mr-1.5 font-mono text-micro" style={{ color: MUTED }}>
             그대로 {sum.same}건
           </span>
-          <span className="mr-1.5 font-mono text-[11px]" style={{ color: MUTED }}>
+          <span className="mr-1.5 font-mono text-micro" style={{ color: MUTED }}>
             · 빠짐 {sum.dropped.length}건
           </span>
           {sum.dropped.map((d, i) => (
@@ -241,7 +241,7 @@ export function TierMoveTable({ report }: { report: AnnualReport }) {
           ))}
         </li>
       </ul>
-      <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: FAINT }}>
+      <p className="mt-1.5 text-meta leading-relaxed" style={{ color: FAINT }}>
         두 해의 등급 표를 우리가 맞댄 것이고, 보고서가 직접 적은 순위표가 아닙니다. 설문 문항과 표본이 해마다 달라 같은 잣대의 변화로 읽으면 안 됩니다.{" "}
         <a href={prev.pdfUrl} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
           {prev.label} 원문 PDF ↗
