@@ -296,6 +296,9 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - `/api/translate-text`는 IP당 분당 30회, 글 하나 1,200자, 요청 하나 12,000자까지 받는다. 넘는 글은 번역하지 않고 원문을 돌려준다. 요청마다 글자 수를 로그로 남긴다(`route: "translate-text"`).
 - 요금은 Google 콘솔의 일일 쿼터로도 막는다. 코드의 상한과 별개로 두 겹이다.
 - 한계: 화면 상한은 글자 수일 뿐이라 한 번 번역된 글을 다른 언어로 다시 번역하면 그 값은 따로 센다. 실제 배포에서 D1 캐시가 적중하는 비율은 아직 재지 못했다.
+- **유료가 안 되면 원문(2026-12-26)**: 공식 키(DeepL·Google)가 하나라도 있으면 gtx로 넘어가지 않는다. 키가 실패하거나 하루 상한에 걸린 글은 원문 그대로 둔다(필성 2026-12-23 「지금처럼 원문 두기」). 예전에는 DeepL이 실패하면 조용히 gtx 번역이 나갔다. 공식 키가 없으면 지금처럼 gtx를 쓰고, `TRANSLATE_FREE_FALLBACK=off`면 그때도 원문을 둔다(`freeFallbackEnabled`, `translateProviders.ts`). 2026-12-26 확인으로 Vercel 운영 환경 변수에는 DeepL·Google 키가 없어 운영 번역은 전부 gtx다. 워커 공식 문서 수집의 Anthropic→gtx 순서는 그대로다.
+- **지어낸 유명인 이름**: gtx가 맨 성씨를 유명인으로 채운다(「Kim」→「김연아」, 「Pak」→「박세리」). 원문에 그 사람 이름이 없으면 사후 교정이 성씨만 남기고, 북한 맥락의 맨 「Kim」은 김정은으로 고친다(`HALLUCINATED_NAMES`, `translationKoPostEdit.ts`). 정답지는 `audit26Misreads.test.ts`.
+- **흔한 낱말 지명(2026-12-26)**: 미얀마 기사의 「tyre」(타이어)가 레바논 티레로 찍혔다. 흔한 낱말과 철자가 같은 별칭(tyre, 아랍어 「صور」(사진들), 소총 이름 Kalashnikov, 말레이어 bandar)은 같은 글에 그 지역 단서가 있을 때만 지명으로 읽는다(`src/lib/geo/ambiguousPlaceWords.ts`, gazetteer·공습 지명 사전 공용). 문맥을 못 보는 제목 일괄 치환(`PLACE_TITLE_PHRASE_KO`)에서는 뺀다. 편집 데스크의 「제목 나라 밖 핀 떼기」 상자에 미얀마·수단·아프가니스탄·파키스탄을 더했다(「수단」은 한국어 낱말이라 영어 꼴만 본다). 세계 도시 사전(`worldCities.ts`)의 Nice 같은 이름은 손대지 않았다.
 
 ## 외부 API 비용은 네 겹으로 막는다 (2026-12-24, 필성 지시)
 
@@ -315,9 +318,9 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 
 main 머지마다 돌던 운영 빌드를 1시간에 한 번으로 묶었다(필성 결정). `.github/workflows/vercel-hourly-deploy.yml`이 매시 7분에 앱 코드가 바뀌었을 때만 배포 훅을 부른다. 그래서 머지 직후 Vercel 운영 배포를 기다리며 «배포 성공»을 확인하지 않는다. 운영 반영은 다음 정각 7분 배포 뒤에 확인하고, 급하면 필성에게 Actions에서 이 워크플로를 손으로 돌리자고 묻는다. Cloudflare Workers Builds와 인제스트 워커 배포는 이 변경과 상관없다.
 
-## 새 PR은 dev로, main에는 버튼으로 올린다 (2026-12-25)
+## 새 PR은 dev로, main에는 매시 자동으로 올라간다 (2026-12-25, 2026-12-26 자동화)
 
-`dev`는 개발자 확인용, `main`은 유저가 보는 화면이다(필성 결정). GitHub 기본 브랜치도 `dev`다. 새 PR의 기준 브랜치는 `dev`이고, 워크플로 파일을 바꾸는 PR도 `dev`로 올린다(손으로 누르는 버튼과 정시 워크플로는 기본 브랜치의 파일을 쓴다). `main`에는 필성이 Actions의 «dev를 main으로»(`.github/workflows/promote-dev-to-main.yml`)를 눌러 올린다. 이 버튼은 main이 dev의 조상이면 앞당기고, 아니면 병합 커밋으로 합치며, 충돌이면 멈춘다. 합친 뒤 dev를 새 main에 맞추고, GITHUB_TOKEN 푸시가 못 일으키는 인제스트 워커 배포·README 갱신을 직접 부른다. dev 화면은 합칠 때마다 빌드하지 않는다. 화면 확인이 필요하면 필성에게 Actions의 «dev 미리보기 만들기»(`.github/workflows/dev-preview.yml`)를 눌러 달라고 하고, `brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app`에서 본다.
+`dev`는 개발자 확인용, `main`은 유저가 보는 화면이다(필성 결정). GitHub 기본 브랜치도 `dev`다. 새 PR의 기준 브랜치는 `dev`이고, 워크플로 파일을 바꾸는 PR도 `dev`로 올린다(손으로 누르는 버튼과 정시 워크플로는 기본 브랜치의 파일을 쓴다). «dev를 main으로»(`.github/workflows/promote-dev-to-main.yml`)가 매시 2분에 자동으로 dev를 `main`에 합치고(필성: «자동으로 올라가도록 설정»), 바뀐 게 있으면 Vercel 운영 배포를 바로 부른다. 그래서 dev에 머지된 것은 1시간 안에 유저 화면에 뜬다고 보고한다. main이 dev의 조상이면 앞당기고, 아니면 병합 커밋으로 합치며, 충돌이면 멈춘다. GITHUB_TOKEN 푸시가 못 일으키는 인제스트 워커 배포·README 갱신을 직접 부른다. dev는 저장소 규칙상 PR로만 바뀐다. dev 화면은 합칠 때마다 빌드하지 않는다. 화면 확인이 필요하면 필성에게 Actions의 «dev 미리보기 만들기»(`.github/workflows/dev-preview.yml`)를 눌러 달라고 하고, `brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app`에서 본다.
 
 ## 누구에게나 같은 읽기는 엣지에 둔다 (2026-12-21)
 
