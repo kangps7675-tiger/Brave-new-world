@@ -413,7 +413,7 @@ export function AnnualReportNoteSheet({
                   : undefined
               }
             />
-            <p className="mt-1.5 text-[12px] leading-relaxed" style={{ color: FAINT }}>
+            <p className="mt-1.5 text-meta leading-relaxed" style={{ color: FAINT }}>
               칸은 보고서의 등급 분류를 그대로 옮겼고, 칸 안의 순서에는 뜻이 없습니다. 밑줄 친 이름을 누르면 그 지역으로 가며, 좌표는 지역 중심의 근사값입니다. 원문 17쪽 차트의 점 위치는 옮기지 않았습니다.
             </p>
           </section>
