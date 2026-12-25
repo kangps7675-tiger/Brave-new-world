@@ -11,6 +11,7 @@ import sys
 
 
 def norm(s: str) -> str:
+    s = s.replace("\u00ad ", "").replace("\u00ad", "")  # 줄바꿈용 소프트 하이픈
     s = s.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
     return " ".join(s.split()).lower()
 

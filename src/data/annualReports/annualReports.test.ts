@@ -90,3 +90,49 @@ describe("지도 좌표", () => {
     }
   });
 });
+
+describe("격자가 없는 보고서 4편", () => {
+  const others = ANNUAL_REPORTS.filter((r) => r.id !== CFR_PPS_2027.id);
+
+  it("4편이 더해졌고 격자·지난해판 칸이 비어 있다", () => {
+    expect(others.map((r) => r.id)).toEqual(["odni-ata-2026", "uscc-annual-2026", "sipri-yearbook-2026", "usgs-mcs-2026"]);
+    for (const r of others) {
+      expect(r.contingencies).toEqual([]);
+      expect(r.previous).toBeUndefined();
+    }
+  });
+
+  it("묶음마다 줄이 있고 한계 줄이 두 건 이상이며 쪽수가 앞 보고서와 겹치지 않는 범위다", () => {
+    for (const r of others) {
+      expect(r.notes.filter((n) => n.section === "results").length).toBeGreaterThanOrEqual(8);
+      expect(r.notes.filter((n) => n.kind === "limit").length).toBeGreaterThanOrEqual(2);
+      expect(r.notes.filter((n) => n.core).length).toBeGreaterThanOrEqual(3);
+      expect(r.method.length).toBeGreaterThan(0);
+      for (const step of r.method) {
+        expect(step.pdfPage).toBeGreaterThanOrEqual(1);
+        expect(step.pdfPage).toBeLessThanOrEqual(r.pdfPages);
+      }
+    }
+  });
+
+  it("기관이 직접 낸 평가는 주장으로, 요약본만 읽었다는 한계를 적었다", () => {
+    for (const id of ["odni-ata-2026", "uscc-annual-2026"]) {
+      const r = getAnnualReport(id)!;
+      expect(r.authorNote).toContain("「주장」");
+      expect(r.notes.some((n) => n.kind === "claim")).toBe(true);
+    }
+    expect(getAnnualReport("sipri-yearbook-2026")!.notes.some((n) => n.id === "summary-only")).toBe(true);
+    expect(getAnnualReport("uscc-annual-2026")!.notes.some((n) => n.id === "summary-only")).toBe(true);
+  });
+
+  it("전망 묶음은 보고서가 직접 적은 것만 둔다: 위협평가·USCC·SIPRI·USGS가 각각 있거나 비어도 된다", () => {
+    expect(getAnnualReport("odni-ata-2026")!.notes.some((n) => n.section === "outlook")).toBe(true);
+    expect(getAnnualReport("uscc-annual-2026")!.notes.some((n) => n.section === "outlook")).toBe(true);
+  });
+
+  it("묶음 이름으로 화면에 나오지 않는 stance 묶음은 쓰지 않는다", () => {
+    for (const r of ANNUAL_REPORTS) {
+      expect(r.notes.some((n) => n.section === "stance")).toBe(false);
+    }
+  });
+});
