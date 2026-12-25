@@ -1,0 +1,55 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, beforeEach } from "vitest";
+import { AnnualReportNoteSheet, HighlightedQuote } from "./AnnualReportNoteModal";
+import { CFR_PPS_2027 } from "@/data/annualReports/cfrPps2027";
+import {
+  closeAnnualReport,
+  getAnnualReportState,
+  openAnnualReport,
+  resetAnnualReport,
+} from "@/lib/annualReportStore";
+
+function render(core = false): string {
+  return renderToStaticMarkup(
+    createElement(AnnualReportNoteSheet, { lang: "ko", report: CFR_PPS_2027, onClose: () => {}, initialCoreOnly: core }),
+  );
+}
+
+describe("연례 보고서 노트 창", () => {
+  beforeEach(() => resetAnnualReport());
+
+  it("조사 개요·3×3 격자·노트 묶음·한계가 나온다", () => {
+    const html = render();
+    expect(html).toContain("data-annual-method");
+    expect(html).toContain("약 650명");
+    expect((html.match(/data-annual-grid-cell=/g) ?? []).length).toBe(9);
+    expect(html).toContain("보고서가 내다본 내년");
+    expect(html).toContain('data-annual-section="limits"');
+    expect(html).toContain("#page=15");
+  });
+
+  it("30초 핵심만 켜면 핵심 줄과 한계만 남는다", () => {
+    const html = render(true);
+    expect(html).not.toContain("data-annual-method");
+    expect(html).toContain('data-annual-note="ukraine-top"');
+    expect(html).not.toContain('data-annual-note="tier-one"');
+    expect(html).toContain('data-annual-section="limits"');
+  });
+
+  it("형광펜은 별표로 감싼 인용 대목에만 칠한다", () => {
+    const html = renderToStaticMarkup(createElement(HighlightedQuote, { text: "a **b** c" }));
+    expect(html).toContain("<mark");
+    expect(html.match(/<mark/g)).toHaveLength(1);
+    expect(render()).not.toContain("**");
+  });
+
+  it("스토어는 노트가 있는 id만 연다", () => {
+    expect(openAnnualReport("없는-id")).toBe(false);
+    expect(getAnnualReportState()).toBeNull();
+    expect(openAnnualReport("cfr-pps-2027", 5)).toBe(true);
+    expect(getAnnualReportState()).toEqual({ id: "cfr-pps-2027", at: 5 });
+    closeAnnualReport();
+    expect(getAnnualReportState()).toBeNull();
+  });
+});

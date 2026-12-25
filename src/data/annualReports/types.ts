@@ -1,0 +1,75 @@
+/**
+ * 연례 보고서 노트 — 싱크탱크가 해마다 내는 보고서를 노트 한 장으로 정리한 정적 자료.
+ *
+ * 열 때마다 AI가 요약하지 않는다. 보고서마다 사람이 원문 PDF를 읽고 쓴 줄을 이 파일에 박아 둔다.
+ * 줄마다 원문 PDF 쪽수를 달고, 인용은 짧게(15낱말 이하) 원문 그대로 적는다.
+ * 인용이 원문에 실제로 있는지는 `scripts/verify-annual-report-quotes.py`가 PDF에서 대조한다.
+ */
+
+/** 줄의 성격. 관측은 보고서가 적은 사실·설문 결과, 주장은 발행 기관의 견해·해석, 한계는 보고서가 밝힌 범위 */
+export type AnnualNoteKind = "observation" | "claim" | "limit";
+
+/** 노트가 놓이는 묶음 */
+export type AnnualNoteSection = "results" | "outlook" | "change" | "stance" | "limits";
+
+export type AnnualReportNote = {
+  id: string;
+  section: AnnualNoteSection;
+  kind: AnnualNoteKind;
+  /** 내용을 한 줄로 말하는 제목. 보고서 제목이 아니라 보고서가 말한 것이다 */
+  headline: string;
+  /** 풀어 쓴 요약. 한두 문장 */
+  summary: string;
+  /** 원문 인용(영어, 15낱말 이하). 형광펜 칠할 대목은 `**…**`로 감싼다. 없으면 생략 */
+  quote?: string;
+  /** 인용과 요약의 근거가 되는 PDF 쪽(1부터, PDF 뷰어 기준) */
+  pdfPage: number;
+  /** 「30초 핵심」에 남길지 */
+  core?: boolean;
+};
+
+export type ContingencyTier = "I" | "II" | "III";
+export type ContingencyLevel = "high" | "moderate" | "low";
+
+export type AnnualContingency = {
+  id: string;
+  tier: ContingencyTier;
+  likelihood: ContingencyLevel;
+  impact: ContingencyLevel;
+  /** 우리가 줄여 쓴 이름. 보고서 문장을 옮긴 것이 아니다 */
+  labelKo: string;
+  pdfPage: number;
+};
+
+export type AnnualReportMethodStep = {
+  when: string;
+  text: string;
+  pdfPage: number;
+};
+
+export type AnnualReport = {
+  id: string;
+  /** 발행 기관 이름 (처음 한 번 풀어 쓴다) */
+  org: string;
+  /** 발행 부서 */
+  unit: string;
+  titleEn: string;
+  titleKo: string;
+  /** 발행 시점 설명. 공식 발표일을 모르면 모른다고 적는다 */
+  publishedNote: string;
+  /** 보고서 안내 페이지 */
+  reportUrl: string;
+  /** 원문 PDF 주소 */
+  pdfUrl: string;
+  /** 노트를 원문과 대조해 확인한 날 */
+  checkedOn: string;
+  /** 원문 PDF의 전체 쪽수 */
+  pdfPages: number;
+  /** 한 줄 안내 — 선반 카드에 쓴다 */
+  cardLine: string;
+  method: AnnualReportMethodStep[];
+  /** 평가 기준 정의(영향·가능성) */
+  definitions: { label: string; text: string }[];
+  notes: AnnualReportNote[];
+  contingencies: AnnualContingency[];
+};
