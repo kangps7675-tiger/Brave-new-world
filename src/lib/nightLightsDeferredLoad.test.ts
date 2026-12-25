@@ -42,11 +42,11 @@ function makeManualScheduler() {
 }
 
 describe("야경 GeoJSON 유휴 분산 로드 스케줄러", () => {
-  it("처음 보이는 줌이 낮은 파일부터 붙인다 — heat, urban, places, roads, roadsMinor", () => {
+  it("처음 보이는 줌이 낮은 파일부터 붙인다 — glow, heat, urban, places, roads, roadsMinor", () => {
     const all = nightLightsSourceKeysFor(false);
-    expect(NIGHT_LIGHTS_DEFERRED_ORDER).toEqual(["heat", "urban", "places", "roads", "roadsMinor"]);
+    expect(NIGHT_LIGHTS_DEFERRED_ORDER).toEqual(["glow", "heat", "urban", "places", "roads", "roadsMinor"]);
     expect(orderNightLightsForDeferredLoad(all)).toEqual([
-      "heat",
+      "glow",
       "urban",
       "places",
       "roads",

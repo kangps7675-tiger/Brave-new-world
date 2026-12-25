@@ -54,7 +54,7 @@ describe("Ultra-Lite를 꺼도 지도·레이어를 다시 만들지 않는다",
     expect(mapGlobe).not.toContain("cityGlowSpecsFor");
     expect(mapGlobe).not.toContain("nightLightsGlobalSpecsFor");
     expect(mapGlobe).toContain("layout={{ visibility: ultraLite ? \"none\" : \"visible\" }}");
-    expect(mapGlobe).toContain("liteNightLights && key === \"roadsMinor\"");
+    expect(mapGlobe).toContain("liteNightLights && (key === \"roadsMinor\" || key === \"glow\")");
     expect(mapGlobe).toContain("const showVectorBuildings = !showOsmBuildings;");
   });
 

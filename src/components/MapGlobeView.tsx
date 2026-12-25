@@ -335,7 +335,6 @@ import {
   nightLightsGlobalOpacity,
   nightLightsHeatWeight,
   nightLightsOpacityProp,
-  nightLightsSourceKeysFor,
   placeCityGlowAboveNightLights,
   placeNightLightsAboveBlocs,
   placeNightLightsAboveBuildings,
@@ -368,7 +367,7 @@ const OFFICIAL_OP_PULSE_LAYER = "official-op-pulse";
 const TARGET_PULSE_SOURCE = "fly-target-pulse-source";
 const TARGET_PULSE_LAYER = "fly-target-pulse";
 /** 야경 레이어는 초경량에서도 붙여 두고 보이기만 바꾼다 — 토글 때 레이어·소스를 다시 만들지 않는다 */
-const ALL_NIGHT_LIGHTS_SOURCE_KEYS = nightLightsSourceKeysFor(false);
+const ALL_NIGHT_LIGHTS_SOURCE_KEYS = [...new Set(NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.source))];
 const EMPTY_NIGHT_LIGHTS_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 const OsmBuildingsOverlay = dynamic(
   () =>
@@ -4733,7 +4732,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 id={NIGHT_LIGHTS_SOURCE_IDS[key]}
                 type="geojson"
                 data={
-                  liteNightLights && key === "roadsMinor"
+                  (liteNightLights && (key === "roadsMinor" || key === "glow")) || (!liteNightLights && key === "heat")
                     ? EMPTY_NIGHT_LIGHTS_FC
                     : NIGHT_LIGHTS_SOURCE_URLS[key]
                 }
@@ -4749,7 +4748,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                           ...(spec.kind === "line"
                             ? { "line-cap": "round", "line-join": "round" }
                             : {}),
-                          visibility: liteNightLights && !spec.lite ? "none" : "visible",
+                          visibility: (liteNightLights ? !spec.lite : spec.liteOnly) ? "none" : "visible",
                         },
                         // 히트맵은 지구 전역 저배율에서만 그린다 — 고배율에서는 레이어를 숨겨 블러 패스를 아낀다
                         ...(spec.kind === "heatmap" ? { maxzoom: NIGHT_HEAT_MAX_ZOOM } : {}),
