@@ -6775,6 +6775,19 @@ function GlobeDashboardView({
     enterEconomyRegionFocus,
   });
 
+  /**
+   * 뉴스 인사이트 창 닫기 — 하단 뉴스창에서 열었으면 그 목록을 다시 편다(같은 탭·스크롤 그대로).
+   * 「← 목록」·「닫기」·바깥 누르기가 모두 이 길로 온다(2026-12-25 필성 지시: 하단부에서 누른 창은
+   * 무조건 목록으로 돌아갈 수 있어야 한다).
+   */
+  function closeNewsInsightPanel() {
+    const backToList = selected?.kind === "news-insight" && selected.item.fromBottomFeed === true;
+    setNewsInsightCallout(null);
+    stopGevTracking();
+    setSelected(null);
+    if (backToList) setIntelSheetOpen(true);
+  }
+
   function handleRegionEventSelect(event: ScoredEvent) {
     flyTo(event.lat, event.lng, 0.72);
     openSelection({ kind: "event", item: event });
@@ -7174,10 +7187,12 @@ function GlobeDashboardView({
 
   /** 사건 파일의 「지도에서 보기」 — 폰은 지도 탭, 좁은 창은 지구본 칸으로 넘긴다 */
   const goToLocationFromDossier = (item: StackItem) => {
-    bottomFeedDossierOriginRef.current = null;
     unifiedFlyTo(item.lat, item.lng, 0.5);
     // 폰 여부를 폭과 따로 본다 — 넓은 폰(가로 모드)은 폭이 768px를 넘어도 폰 화면이다
+    // 넓은 화면은 사건 파일이 그대로 떠 있다. 하단 뉴스창에서 연 사건 파일이면 「← 목록」이
+    // 계속 그 목록으로 돌아가야 하므로 출처를 지우지 않는다(2026-12-25 필성 지시).
     if (!isPhoneUi && !isMobileFeedViewport) return;
+    bottomFeedDossierOriginRef.current = null;
     setMobileFeedFocusId(item.id);
     setMobileFeedPane("map");
     // 폰: 사건 파일을 접어 두지 않고 닫은 뒤 지도 칸으로 간다. 지도 칸 아래 카드가 같은 사건을 연다.
@@ -9043,12 +9058,17 @@ function GlobeDashboardView({
         {intelChunkReady || intelSheetOpen ? (
         <IntelNewsSheet
           ref={intelStackRef}
-          open={intelSheetOpen && !showLeftPanel && !selected}
+          open={
+            intelSheetOpen &&
+            !showLeftPanel &&
+            // 하단 뉴스창에서 연 인사이트 창은 목록 위에 겹쳐 뜬다 — 뒤의 목록은 열어 둔다
+            (!selected || (selected.kind === "news-insight" && selected.item.fromBottomFeed === true))
+          }
           suppressed={routeStripOpen}
           onClose={() => setIntelSheetOpen(false)}
           onOpen={() => setIntelSheetOpen(true)}
           onFlyToMap={handleIntelFlyTo}
-          onOpenNewsInsight={handleOpenNewsInsight}
+          onOpenNewsInsight={(item) => handleOpenNewsInsight(item, { fromBottomFeed: true })}
           onOpenNewsDossier={(item) => openNewsDossier(item, { fromBottomFeed: true })}
           onOpenFeedStackItem={(item) => {
             // 하단 속보창에서 연 사건 파일 — 「← 목록」이 이 속보 리스트로 돌아간다. 열기 전의 화면 상태를 남긴다
@@ -9470,11 +9490,21 @@ function GlobeDashboardView({
             aria-label={t("ariaCloseInfoPanel", labelLanguage)}
             className="absolute inset-0 z-[500] bg-black/20 lg:bg-black/10"
             onClick={() => {
+              if (selected.kind === "news-insight") {
+                closeNewsInsightPanel();
+                return;
+              }
               stopGevTracking();
               setSelected(null);
             }}
           />
-          <aside className="intel-panel intel-sidebar-right z-[600] flex flex-col overflow-hidden p-4">
+          <aside
+            className={`intel-panel intel-sidebar-right flex flex-col overflow-hidden p-4 ${
+              // 하단 뉴스창 위에 겹쳐 뜨는 인사이트 창은 그 시트(z 600)보다 한 층 위
+              selected.kind === "news-insight" && selected.item.fromBottomFeed ? "z-[700]" : "z-[600]"
+            }`}
+            data-tone-lock={selected.kind === "news-insight" ? "dark" : undefined}
+          >
             {selected.kind === "neptun-threat" ? (
               <div className="intel-scroll-y min-h-0 flex-1">
                 <NeptunThreatDetailPanel
@@ -9533,11 +9563,8 @@ function GlobeDashboardView({
                   item={selected.item}
                   mode={isEconomyViewer ? "economy" : "conflict"}
                   lang={labelLanguage}
-                  onClose={() => {
-                    setNewsInsightCallout(null);
-                    stopGevTracking();
-                    setSelected(null);
-                  }}
+                  onClose={closeNewsInsightPanel}
+                  onBackToList={selected.item.fromBottomFeed ? closeNewsInsightPanel : undefined}
                   onApplyMap={handleNewsInsightApplyMap}
                 />
               </div>

@@ -190,9 +190,10 @@ describe("하단 뉴스·속보 창 자동 다크 전환 배선", () => {
     expect(readSrc("hooks/useBottomNewsBackdropBright.ts")).not.toContain("readPixels");
   });
 
-  it("전체 화면 뉴스 시트도 밝은 배경에서 더 짙게 전환된다", () => {
+  it("전체 화면 뉴스 시트는 밝은 배경에서도 불투명 먹색이다", () => {
     expect(stack).toContain("intel-news-sheet--bright-backdrop");
     expect(css).toContain(".intel-news-sheet--bright-backdrop");
-    expect(css).toContain("rgba(2, 6, 14, 0.975)");
+    // 하단부 통일(2026-12-25): 시트는 늘 불투명 먹색 한 장이다
+    expect(css).toMatch(/\.intel-news-sheet--bright-backdrop \{\s*background: #03070f;/);
   });
 });

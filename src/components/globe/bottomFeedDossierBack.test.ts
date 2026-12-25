@@ -60,7 +60,6 @@ describe("하단 속보창 → 사건 파일 → 「목록」 복귀 배선", ()
   it("다른 진입점에서 사건 파일을 열면 하단 속보창 출처를 지운다", () => {
     for (const anchor of [
       "const openDossierById = useCallback((id: string) => {",
-      "const goToLocationFromDossier = (item: StackItem) => {",
       "const openDeskItemFromEventLink = (item: StackItem) => {",
       "const deskCloseStable = useStableCallback(() => {",
     ]) {
@@ -69,5 +68,13 @@ describe("하단 속보창 → 사건 파일 → 「목록」 복귀 배선", ()
       const around = dashboard.slice(at, at + 260);
       expect(around).toContain("bottomFeedDossierOriginRef.current = null;");
     }
+  });
+
+  it("사건 파일의 「지도에서 보기」는 사건 파일을 닫는 좁은 화면에서만 출처를 지운다(2026-12-25)", () => {
+    const at = dashboard.indexOf("const goToLocationFromDossier = (item: StackItem) => {");
+    const body = dashboard.slice(at, dashboard.indexOf("};", at));
+    const early = body.indexOf("if (!isPhoneUi && !isMobileFeedViewport) return;");
+    expect(early).toBeGreaterThan(-1);
+    expect(body.indexOf("bottomFeedDossierOriginRef.current = null;")).toBeGreaterThan(early);
   });
 });

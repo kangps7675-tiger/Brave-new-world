@@ -99,6 +99,16 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **OG 카드(2026-12-24)**: `scripts/generate-og-card.mjs`(`npm run og:card`, Playwright)가 `scripts/brand/og-card.html` + 배경 `scripts/brand/og-bg.png` + 저장소 글꼴(Inter·Noto Sans KR·JetBrains Mono)로 `public/brand/og-1200x630.png`(1200×630)를 캡처한다. 좌상단에 원형 엠블럼, 왼쪽에 `CrossCheckGlobe` 타이틀·부제·확인/유력/단독 보도/자료 없음 칩·태그라인, 오른쪽에 지구본. 캐시를 깨려고 `layout.tsx`의 OG/Twitter 이미지·아이콘과 `manifest.ts` 아이콘, `/api/og/*` 폴백 리다이렉트에 `?v=2`를 붙인다 — 브랜드 자산을 다시 구우면 이 버전을 올린다.
 - **한계**: 로딩 화면은 실제 앱이 아니라 같은 마크업을 따로 그려 크롬 헤드리스로 한 장 찍어 봤다(1280×720, 한글 글꼴은 달랐다). 숫자(엠블럼 크기 15rem 상한, 퍼센트 6rem, 번짐 7%)는 시작값이고 폰 화면은 못 봤다.
 
+## 하단부는 한 톤이고, 거기서 연 창은 목록으로 돌아간다 (2026-12-25, 필성 지시)
+
+하단 뉴스창(`IntelNewsSheet`, `#intel-news-sheet`)과 접힌 하단 독(`#bottom-intel-compact`), 하단 뉴스창에서 여는 뉴스 인사이트 창을 한 톤으로 맞췄다. 바탕은 먹색 `#03070f` 한 장, 글자는 흰색 100/80/55/40, 강조는 앰버 한 점(고른 탭 밑줄·인사이트 단추·포커스)이다. 확인(에메랄드)·속보(로즈)처럼 뜻이 있는 색은 바탕 없이 글자와 얇은 테두리로만 남긴다.
+- **새 코드**: `src/components/bottomNewsSheetUi.ts`의 `sheetTabClass`·`sheetChipClass`·`SHEET_ACTION`·`SHEET_ACTION_PRIMARY`·`SHEET_BACK`·`sheetTagClass`를 쓴다. 탭마다 색을 따로 주지 않는다.
+- **하위 칸 스킨**: 텔레그램·GDELT·기업·영상·인물 칸은 파일마다 하늘·보라·남색을 써 왔다. `src/styles/bottomNewsSurface.css`가 두 영역 안에서만 그 토큰을 한 톤으로 다시 읽는다(`#id [class~="…"]` + `!important`). 지형(밝은) 지도에서 globals.css가 `bg-sky-950/40` 같은 유틸을 흰 판으로 바꾸던 것도 여기서 막는다. 하위 칸 파일을 고칠 때는 스킨에 기대지 말고 위 클래스로 옮긴다.
+- **인사이트 창**: `aside`에 `data-tone-lock="dark"`를 달아 지형 지도에서도 먹색이다. 근거 창(`FlashEvidence`)은 양피지 색을 직접 적은 컴포넌트라 `.news-evidence-dark` 안에서 어둡게 읽는다. 속보 데스크(양피지 위)에서는 그대로다.
+- **목록으로 돌아가기**: 하단 뉴스창에서 연 인사이트는 `fromBottomFeed`를 들고 연다. 목록 시트는 접지 않고 인사이트 창이 그 위(z 700)에 겹쳐 뜬다. 창에는 「← 목록」이 붙고, 닫기·바깥 누르기도 목록을 다시 편다. 사건 파일은 원래 `bottomFeedDossierOriginRef`로 돌아가고, 넓은 화면의 「지도에서 보기」 뒤에도 그 출처를 지우지 않는다.
+- **뺀 것**: 기사 줄의 반응 단추(놀랐어요·흥미로워요·더 보고 싶어요, `ArticleReactions`)와 텔레그램 영상 탭, 동영상 탭 안의 텔레그램 영상 미리보기(`TelegramVideoPreviews`). 반응 API(`/api/news-reactions`)·텔레그램 영상 API(`/api/telegram-videos`)와 DB 표는 그대로 두었다.
+- 한계: 이 환경에 브라우저가 없어 화면을 직접 찍어 보지 못했다. 테스트는 `src/components/bottomNewsSheetUnify.test.ts`다.
+
 ## AI 출력 무근거 차단 가드 (2026-12-19)
 
 모델에 건넨 자료에 없는 URL·출처·수치·단정 표현이 AI 요약·보고서 출력에 섞이지 않게, 출력 직전에 코드로 다시 검사한다. 코드는 `src/lib/aiGroundingGuard.ts`이고 테스트는 `aiGroundingGuard.test.ts`다.
