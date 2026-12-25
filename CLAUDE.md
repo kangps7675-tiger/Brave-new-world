@@ -92,6 +92,16 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - `src/components/landing/`의 `LandingContent`·`LandingCurtain`과 `src/app/landing/page.tsx`는 지우지 않았고 화면에는 나오지 않는다. 아래의 증거 카드·랜딩 이메일 칸 설명은 이 화면 이야기라 지금은 보이지 않는다.
 - 새 첫 화면에는 이메일 신청 칸이 없다. 신청은 지구본 안의 창에서 받는다.
 
+## 전역 저줌은 빛 점만 남기고 글자·큰 아이콘을 접는다 (2026-12-26, 필성 지시)
+
+야경 도시 불빛은 아름다운데 그 위에 오버레이 네 겹이 겹쳐 지구를 덮었다(필성: 「야경 너무 복잡하고 더러워졌어 아름다움이 사라졌는데」). 전역(지구 전체) 저줌에서만 시각 밀도를 낮추고, 확대·호버·클릭·펼침에서 그대로 되살린다. 경계는 `src/lib/globeOverviewDensity.ts`의 `OVERVIEW_DENSITY_MAX_ZOOM`(=`GLOBAL_CHROME_MAX_ZOOM`=3.4)이다. MapGlobeView가 지도 컨테이너에 `data-globe-overview="1"`을 달고(줌 3.4 미만), `globals.css`가 그 값을 보고 접는다.
+- **군사훈련·에너지 이상 콜아웃**: 저줌에서는 발광 점(핀)만 남기고 글자 칩은 숨긴다. 핀에 호버하거나 포커스가 들어가면 칩이 열린다. 핀은 천천히 숨 쉰다(모션 줄이기에서는 멈춤). 호버로 칩이 열릴 때 오른쪽·위가 좁으면 왼쪽·아래로 뒤집는다(`src/lib/mapCalloutPlacement.ts`).
+- **전략 핵시설 별 마커(89곳)**: 저줌에서는 6px 은회색 점만 보인다. 호버하면 20px 별 배지와 툴팁이 돌아온다. 클릭과 레이어 토글(`showStrategicNuclearSites`)은 그대로다. (동맹·CRINK 거점 별과 개관 콜아웃은 기존대로 `GLOBAL_CHROME_MAX_ZOOM` 아래에서 꺼진다.)
+- **겹친 채움 링**: `map-rings`의 `circle-opacity`를 줌 식(`RING_FILL_OPACITY_BY_ZOOM`)으로 바꿔 저줌에서 0.06~0.1로 낮추고 1px 테두리(`RING_STROKE_OPACITY_BY_ZOOM`) 위주로 둔다. 해역 경보 링(`SEA_ALERT_RING_OPACITY_BY_ZOOM`)도 저줌 채움을 0.16~0.2로 낮췄다.
+- **바탕지도 지명 라벨**: OpenFreeMap Dark·Liberty의 두 언어 `text-field`(`name:latin\nname:nonlatin`)를 UI 언어 하나로 바꾼다(`src/lib/basemapPlaceLabels.ts`, 한국어는 `name:ko`→`name:en`→`name:latin`→`name`). 야경(인텔) 바탕에서는 불투명도 0.58·헤일로 0.7·글자를 한 단계 작게, 바다 이름(`water_name`)은 저줌에서 더 옅게(줌 1.5 0.2, 3.4 0.3) 둔다. style.load·컨텍스트 복구·베이스맵 전환·언어 변경 때마다 다시 칠한다.
+- **하단 기둥**: `DashboardOverlayHost`가 기둥에 `data-bottom-slim="open|closed"`를 단다. 기본은 `closed`다. 실시간 수신 띠와 1차 출처 상태줄(테두리만 걷어 한 줄), 「레이어 · 상태」 단추(`data-bottom-slim-toggle`), 면책 한 줄만 남고, 레이어 칩과 시간 막대는 단추를 눌러야 나온다(`#bottom-slim-full`). 첫 방문 투어 중에는 투어가 `#external-layer-chips`를 찾으므로 자동으로 펴 둔다. e2e 스모크는 `ensureBottomDockExpanded`로 펴고 나서 칩을 누른다.
+- **한계**: 이 환경에 WebGL이 없어 지구본 위 모습을 직접 찍어 보지 못했다. 단위 테스트와 정적 검사로만 확인했다. 라벨 불투명도·글자 크기·링 불투명도 값은 시작값이다.
+
 ## 랜딩 히어로 영상은 데스크톱에서 1080p가 바닥이다 (2026-12-24, 필성 지시)
 
 `src/lib/landingVideoQuality.ts`의 화질 선택에서 저사양(코어 4 미만·RAM 4GB 미만)·Ultra-Lite·FHD 미만 화면의 데스크톱은 이제 720p가 아니라 1080p를 받는다. 모바일·데이터 절약·느린 회선(3g 이하)은 데이터 때문에 계속 720p다. 1440p·2160p 조건은 그대로다. 파일 크기는 720p 2.5MB, 1080p 9.3MB다. 재생 오류가 나면 한 단계씩 내려가는 폴백과 SSR·감지 전 720p 시작도 그대로라, 데스크톱도 감지 뒤에 1080p로 바뀐다.
