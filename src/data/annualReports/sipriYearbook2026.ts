@@ -12,6 +12,7 @@ export const SIPRI_YEARBOOK_2026: AnnualReport = {
   unit: "군비·분쟁 연구소",
   titleEn: "SIPRI Yearbook 2026, Summary",
   titleKo: "2026년 SIPRI 연감 요약본",
+  publishedOn: "2026-06-08",
   publishedNote: "2026년 6월 공개된 연감의 무료 요약본입니다.",
   reportUrl: "https://www.sipri.org/yearbook/2026",
   pdfUrl: "https://www.sipri.org/sites/default/files/2026-06/yb26_summary_en_1.pdf",
