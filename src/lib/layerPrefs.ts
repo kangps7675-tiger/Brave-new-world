@@ -146,6 +146,8 @@ export type LayerPrefs = {
    * 클릭하면 「7일 OSINT 보고서」 모달을 연다.
    */
   showCrinkBases: boolean;
+  /** 비군사 전략 인프라(해협에 닿은 에너지 터미널·항만) 라임 별 — 기본 ON */
+  showStrategicInfra: boolean;
   /**
    * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
    * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
@@ -434,6 +436,7 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showNuclearSubWatch: true,
   /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
   showCrinkBases: false,
+  showStrategicInfra: true,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
   showNuclearStockpiles: false,
   showInternetExchanges: false,

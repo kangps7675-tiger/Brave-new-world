@@ -241,6 +241,8 @@ export interface UseGlobeMapGlobePropsParams {
   showNuclearSubWatch?: boolean;
   /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
   showCrinkBases?: boolean;
+  /** 비군사 전략 인프라 라임 별 */
+  showStrategicInfra?: boolean;
   polygonDataWithUkraine: PolygonLayerFeature[];
   hubHighlightIsos: Set<string> | null;
   activeHubId: AxisHubId | null;
@@ -346,6 +348,7 @@ export function buildGlobeMapProps(
     showStrategicNuclearSites = false,
     showNuclearSubWatch = false,
     showCrinkBases = false,
+    showStrategicInfra = false,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -395,6 +398,7 @@ export function buildGlobeMapProps(
     showStrategicNuclearSites,
     showNuclearSubWatch,
     showCrinkBases,
+    showStrategicInfra,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,
     missileRangeFc: missileRangeFc,
