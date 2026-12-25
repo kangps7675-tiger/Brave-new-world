@@ -205,8 +205,8 @@ async function waitForInteractiveChrome(page: Page) {
     }, { timeout: 45_000 })
     .toBe(0);
 
-  // 지구본 위 레이어 칩 — 레이어 서랍 단추를 대신한다(2026-12-15)
-  await expect(page.locator("#external-layer-chips")).toBeVisible({ timeout: 20_000 });
+  // 지구본 위 하단 기둥 — 기본은 한 줄 요약으로 접혀 있다(2026-12-26). 펼침 단추가 보이면 준비됐다
+  await expect(page.locator("[data-bottom-slim-toggle]")).toBeVisible({ timeout: 20_000 });
 }
 
 
@@ -235,6 +235,19 @@ async function dismissBlockingParchmentOverlays(page: Page) {
 /** 지구본 아래 레이어 칩 줄 — 레이어 서랍 단추를 대신한다(2026-12-15) */
 function layerChipStrip(page: Page) {
   return page.locator("#external-layer-chips");
+}
+
+/**
+ * 하단 기둥 펴기 — 2026-12-26부터 기본은 한 줄 요약으로 접혀 있고, 레이어 칩·시간 막대는
+ * 「레이어 · 상태」 단추(`[data-bottom-slim-toggle]`)를 눌러야 나온다.
+ */
+async function ensureBottomDockExpanded(page: Page) {
+  const toggle = page.locator("[data-bottom-slim-toggle]");
+  await expect(toggle).toBeVisible({ timeout: 20_000 });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.evaluate((el) => (el as HTMLButtonElement).click());
+  }
+  await expect(page.locator("#external-layer-chips")).toBeVisible({ timeout: 10_000 });
 }
 
 /** 그중 한 칩 (전선·군용기·민항기·선박·구름) */
@@ -288,6 +301,7 @@ test.describe("스모크", () => {
   test("② 레이어 칩 — 누르면 바로 켜지고 다시 누르면 꺼진다", async ({ page }) => {
     await enterGlobe(page);
     await waitForInteractiveChrome(page);
+    await ensureBottomDockExpanded(page);
 
     const chip = layerChip(page, "vessels");
     await expect(chip).toBeVisible({ timeout: 20_000 });
@@ -317,6 +331,7 @@ test.describe("스모크", () => {
   test("③ 레이어 칩 — 검색 줄·왼쪽 독·오른쪽 도크와 겹치지 않는다", async ({ page }) => {
     await enterGlobe(page);
     await waitForInteractiveChrome(page);
+    await ensureBottomDockExpanded(page);
 
     const strip = layerChipStrip(page);
     await expect(strip).toBeVisible({ timeout: 20_000 });
