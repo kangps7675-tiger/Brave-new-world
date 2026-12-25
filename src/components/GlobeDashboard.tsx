@@ -14,6 +14,7 @@ import {
 import dynamic from "@/lib/clientDynamic";
 import {
   Suspense,
+  memo,
   startTransition,
   useCallback,
   useEffect,
@@ -336,6 +337,7 @@ import {
 } from "@/lib/intelContract";
 import { LIVEUAMAP_CONTROL_REGION_IDS } from "@/lib/liveuamap/types";
 import { fetchLiveuamapRegionOccupied } from "@/lib/liveuamap/frontlineClientCache";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 import { filterObservePlaceLabels } from "@/lib/cesiumObservePlaceLod";
 import { type PipelineRevealSnap } from "@/lib/flashPipelineReveal";
 import {
@@ -798,7 +800,7 @@ function physicalInboxToStackItem(item: PhysicalFlashInboxItem): StackItem {
   };
 }
 
-export function GlobeDashboard({
+function GlobeDashboardView({
   viinaMeta = null,
   initialViewConfig = null,
   onBootProgress,
@@ -1646,17 +1648,17 @@ export function GlobeDashboard({
    */
   const [ngaSecurityRaw, setNgaSecurityRaw] = useState<ReturnType<typeof parseNavareaApiPayload>>(() => emptyArray());
   useEffect(() => {
+    // 랜딩 막이 지구본을 덮는 동안은 받지 않는다 — 입장 직후 한 번 받고, 그 뒤 10분마다 이어 간다
+    if (landingCovered) return undefined;
     let alive = true;
     const pull = () => {
       if (typeof document !== "undefined" && document.hidden) return;
-      fetch("/api/navarea", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((payload) => {
-          if (!alive || !payload) return;
-          const next = reuseEmpty(parseNavareaApiPayload(payload));
-          setNgaSecurityRaw((prev) => (sameContent(prev, next) ? prev : next));
-        })
-        .catch(() => undefined);
+      // 항행경보 레이어(useLiveGeoFeedPolling)와 같은 주소 — 공유 캐시로 요청을 한 번만 보낸다
+      void fetchClientJson<Record<string, unknown>>("/api/navarea", { ttlMs: 15_000 }).then((payload) => {
+        if (!alive || !payload) return;
+        const next = reuseEmpty(parseNavareaApiPayload(payload));
+        setNgaSecurityRaw((prev) => (sameContent(prev, next) ? prev : next));
+      });
     };
     void pull();
     const stop = visibleInterval(pull, 10 * 60_000);
@@ -1664,7 +1666,7 @@ export function GlobeDashboard({
       alive = false;
       stop();
     };
-  }, []);
+  }, [landingCovered]);
   /**
    * 우측: 선박 사건(UKMTO·내 케이스·해역 안 선박 속보)은 사건 스택으로,
    * 그 밖의 liveuamap 전선 소식은 서랍("전선 속보")으로 가른다.
@@ -4164,7 +4166,8 @@ export function GlobeDashboard({
    * UA/IR/YE/LB/IL-PS를 60s 틱으로 폴링. `source !== liveuamap` IGNORE.
    */
   useEffect(() => {
-    if (!globeReady || !showUkraineControl) return;
+    // 랜딩 막 아래에서는 통제면 5개 지역을 미리 받지 않는다 — 입장 뒤 첫 요청과 60초 폴링만 나간다
+    if (!globeReady || !showUkraineControl || landingCovered) return;
     let cancelled = false;
     const regions = LIVEUAMAP_CONTROL_REGION_IDS;
     setUkraineOccupiedStatus((prev) => (prev === "ok" ? prev : "loading"));
@@ -4205,11 +4208,12 @@ export function GlobeDashboard({
       cancelled = true;
       stop();
     };
-  }, [globeReady, showUkraineControl]);
+  }, [globeReady, landingCovered, showUkraineControl]);
 
   useEffect(() => {
     if (!globeReady || (!showNeptun && !showNeptunPreviousTrails)) return;
-    void prefetchNeptun();
+    // 부팅 직후 유휴 프리페치가 이미 받았으면 새로 받지 않는다(알림 해제 누락 방지를 위해 10초까지만 재사용)
+    void prefetchNeptun({ maxAgeMs: 10_000 });
   }, [globeReady, showNeptun, showNeptunPreviousTrails]);
 
   useEffect(() => {
@@ -9864,4 +9868,10 @@ export function GlobeDashboard({
     </LocaleProvider>
   );
 }
+
+/**
+ * 로딩 막의 진행률은 0.2초마다 바뀐다. 대시보드를 그대로 두면
+ * 지구본이 뜨는 동안 그 틱마다 지도·속보 트리 전체가 다시 그려진다.
+ */
+export const GlobeDashboard = memo(GlobeDashboardView);
 

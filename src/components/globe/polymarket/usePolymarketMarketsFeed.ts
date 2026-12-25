@@ -11,6 +11,7 @@ import {
 } from "@/lib/polymarket/liveBatch";
 import { pickHeadlineMarket } from "@/lib/polymarket/markets";
 import type { PolymarketListPayload, PolymarketMarket } from "@/lib/polymarket/types";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 예측 시장 목록의 **한 벌** — 상단 칩과 그 아래 팝오버가 이 값을 같이 본다.
@@ -67,8 +68,9 @@ export function usePolymarketMarketsFeed({
 
   const pull = useCallback(async () => {
     try {
-      const res = await fetch("/api/polymarket?limit=20");
-      const json = (await res.json()) as PolymarketListPayload;
+      // 실시간 구독 폴러(usePolymarketBatchLive)와 같은 주소 — 10초 안의 같은 요청은 공유 캐시에서 쓴다
+      const json = await fetchClientJson<PolymarketListPayload>("/api/polymarket?limit=20", { ttlMs: 10_000 });
+      if (!json) throw new Error("list_unavailable");
       setPayload(json);
       setListError(json.ok ? null : (json.error ?? "list_unavailable"));
     } catch {

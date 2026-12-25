@@ -101,6 +101,7 @@ export function useLiveuaObserveFeed({
     if (pending.length === 0) return;
     for (const ev of pending) koRequestedRef.current.add(ev.id);
     void (async () => {
+      const merged = new Map<string, KoPatch>();
       for (let i = 0; i < pending.length; i += 10) {
         const slice = pending.slice(i, i + 10);
         const texts: string[] = [];
@@ -117,14 +118,20 @@ export function useLiveuaObserveFeed({
         }
         if (texts.length === 0) continue;
         const out = await translateTextsBatch(texts, "ko");
-        setKoPatches((prev) => {
-          const next = new Map(prev);
-          refs.forEach((r, idx) => {
-            next.set(r.id, { ...(next.get(r.id) ?? {}), [r.field]: out[idx] });
-          });
-          return next;
+        refs.forEach((r, idx) => {
+          const value = out[idx];
+          if (!value || value === texts[idx]) return;
+          merged.set(r.id, { ...(merged.get(r.id) ?? {}), [r.field]: value });
         });
       }
+      if (merged.size === 0) return;
+      setKoPatches((prev) => {
+        const next = new Map(prev);
+        for (const [id, patch] of merged) {
+          next.set(id, { ...(next.get(id) ?? {}), ...patch });
+        }
+        return next;
+      });
     })();
   }, [koreanFallback, rawLiveuaEvents]);
 

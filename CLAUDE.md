@@ -291,6 +291,15 @@ main 머지마다 돌던 운영 빌드를 1시간에 한 번으로 묶었다(필
 - `src/lib/edgeCacheSharedReads.test.ts`와 `src/app/api/lamp-news/route.test.ts`가 지킨다.
 - 한계: 실제 엣지 적중률과 함수 호출이 얼마나 줄었는지는 배포 뒤 Vercel 사용량에서 봐야 한다. 이 작업 환경에서는 재지 못했다.
 
+## 같은 읽기 주소는 브라우저에서도 한 번만 (2026-12-25)
+
+실서버 첫 화면 기록에서 `/api/navarea`·`/api/energy-anomalies`·`/api/bgp-routing`·`/api/treasury-auctions`·`/api/polymarket/book` 같은 주소가 한 시점에 두 번 이상 나갔다. 훅마다 자기 모듈 안에 `cachedJson`(키 이름이 서로 달라 다른 훅의 값을 못 봄)이나 맨 `fetch`를 따로 둔 탓이다.
+- 클라이언트 공용 JSON 읽기는 `src/lib/clientJsonCache.ts`의 `fetchClientJson(url, { ttlMs })`를 쓴다. 키는 주소 하나이고, 진행 중 요청 합치기와 TTL을 여기서 맡는다. TTL을 주지 않으면 진행 중 요청만 합치고, 실패와 `{ ok: false }`는 기억하지 않는다.
+- TTL은 그 데이터의 폴링 주기보다 짧게 준다. 예측시장 호가 5초, 목록 10초, 항행경보·군사훈련 15초, notam·전력·BGP·열점 60초, 공식 원문 15분, 포트워치 10분. 라우트가 `no-store`를 보내므로 브라우저 HTTP 캐시는 쓰이지 않는다.
+- 랜딩 막(`[data-landing-covered="true"]`) 아래에서는 지오피드·전선 통제면·NGA 항행경보 폴러를 쉬게 한다. `useLiveGeoFeedPolling`은 `paused` 상태가 첫 커밋 전에 false로 시작하던 틈을 막으려고 effect 안에서 `isLiveGeoFeedPollingPaused()`를 한 번 더 본다. GlobeDashboard의 전선 통제면 5지역과 NGA 항행경보 effect는 `landingCovered`를 의존성으로 둔다.
+- `clientJsonCache.test.ts`와 `useLocalizedTextMap.test.ts`(번역 묶음이 끝난 뒤 한 번만 `setMap`), `frontlineClientCache.test.ts`가 이 규칙을 지킨다.
+- 한계: 실제 배포 뒤 요청 수가 얼마나 줄었는지는 이 작업 환경에서 재지 못했다. 단위 테스트와 브라우저 기록 대조로만 확인했다.
+
 ## 마우스 위치는 대시보드 상태가 아니다 (2026-12-18)
 
 지구본을 돌리고 줌할 때 끊기는 원인 가운데 하나가, 지도 위 마우스 위치(`hoverPointer`)와 그 자리의 위경도(`hoverGlobeCoords`)를 `GlobeDashboard`의 `useState`로 들고 있던 것이었다. 마우스가 움직일 때마다(초당 60~120번) 8천 줄짜리 본문과 훅 75개가 통째로 다시 돌았다. 드래그 중에도 마우스는 움직이므로 돌리는 동안 계속 돌았다.

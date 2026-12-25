@@ -8,6 +8,7 @@ import {
   buildEnergyAnomalyFlashInputs,
   buildGpsJamFlashInputs,
 } from "@/lib/physicalAnomalyFlash";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 물리 신호 속보 감시자 — 무료 공개 자료만 주기적으로 읽는다(추가 유료 API 0원).
@@ -44,10 +45,8 @@ export function PhysicalAnomalyFlashWatcher({
 
     const pullGps = async () => {
       try {
-        const res = await fetch("/api/gps-jam", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = await res.json();
-        if (!alive) return;
+        const payload = await fetchClientJson<unknown>("/api/gps-jam", { ttlMs: 60_000 });
+        if (!payload || !alive) return;
         const now = Date.now();
         for (const input of buildGpsJamFlashInputs(payload, now)) pushFlashAlert(input, now);
       } catch {
@@ -57,10 +56,8 @@ export function PhysicalAnomalyFlashWatcher({
 
     const pullEnergy = async () => {
       try {
-        const res = await fetch("/api/layers/energy-anomalies", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = await res.json();
-        if (!alive) return;
+        const payload = await fetchClientJson<unknown>("/api/layers/energy-anomalies", { ttlMs: 60_000 });
+        if (!payload || !alive) return;
         const now = Date.now();
         for (const input of buildEnergyAnomalyFlashInputs(payload, now, { evidenceNews: newsRef.current })) {
           pushFlashAlert(input, now);
@@ -72,10 +69,8 @@ export function PhysicalAnomalyFlashWatcher({
 
     const pullAdsb = async () => {
       try {
-        const res = await fetch("/api/adsb-emergency", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = await res.json();
-        if (!alive) return;
+        const payload = await fetchClientJson<unknown>("/api/adsb-emergency", { ttlMs: 60_000 });
+        if (!payload || !alive) return;
         const now = Date.now();
         for (const input of buildAdsbEmergencyFlashInputs(payload, now)) pushFlashAlert(input, now);
       } catch {
