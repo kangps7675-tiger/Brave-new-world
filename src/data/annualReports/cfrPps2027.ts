@@ -1,0 +1,156 @@
+import type { AnnualReport } from "./types";
+
+/**
+ * CFR(미국 외교협회) 「Preventive Priorities Survey 2027」 노트.
+ * 원문 PDF 19쪽을 읽고 쓴 줄이다. 쪽수는 PDF 뷰어 기준(인쇄된 쪽번호보다 2 크다).
+ * 인용은 15낱말 이하이고 `**…**`는 형광펜 대목이다. 인용 대조: scripts/verify-annual-report-quotes.py
+ */
+export const CFR_PPS_2027: AnnualReport = {
+  id: "cfr-pps-2027",
+  org: "CFR(미국 외교협회, Council on Foreign Relations)",
+  unit: "워헨하임 평화·안보 센터",
+  titleEn: "Preventive Priorities Survey 2027",
+  titleKo: "2027년 주시할 충돌 30건 설문",
+  publishedNote: "2026년 12월 중순 공개(원문 PDF 파일명 날짜 12-16). 공식 발표일은 확인하지 못했습니다.",
+  reportUrl: "https://www.cfr.org/report/conflicts-to-watch-in-2027/",
+  pdfUrl:
+    "https://assets.cfr.org/images/PPS27_Full_SinglePages_2026-12-16-1/PPS27_Full_SinglePages_2026-12-16-1.pdf",
+  checkedOn: "2026-12-26",
+  pdfPages: 19,
+  cardLine: "내년 미국에 위험한 충돌 30건을 전문가 설문으로 줄 세운 보고서",
+  method: [
+    { when: "2026년 10월", text: "소셜미디어로 후보를 모으고 CFR 전문가와 30건으로 줄였습니다.", pdfPage: 7 },
+    {
+      when: "2026년 11월",
+      text: "미 정부 관료·외교 전문가·학자 약 14,300명에게 설문을 보냈고 약 650명이 답했습니다.",
+      pdfPage: 7,
+    },
+    { when: "채점", text: "건마다 미국 이익에 미치는 영향과 일어날 가능성을 매겨 3개 등급으로 나눴습니다.", pdfPage: 7 },
+  ],
+  definitions: [
+    {
+      label: "영향 높음",
+      text: "미국 본토나 방위조약 동맹국, 핵심 전략 이익을 위협하고 미군 대응을 부를 가능성이 큽니다.",
+    },
+    { label: "영향 중간", text: "미국 이익을 간접적으로 위협하거나 동맹이 아닌 전략 요충에 걸립니다." },
+    { label: "영향 낮음", text: "전략적 중요성은 작지만 인도적 피해가 클 수 있습니다." },
+    { label: "가능성 높음", text: "2027년에 일어날 개연성이 큽니다." },
+    { label: "가능성 중간", text: "일어날 확률과 안 일어날 확률이 비슷합니다." },
+    { label: "가능성 낮음", text: "일어나기 어렵습니다." },
+  ],
+  notes: [
+    {
+      id: "ukraine-top",
+      section: "results",
+      kind: "observation",
+      headline: "우크라이나 전쟁이 가자·서안을 제치고 1순위가 됐습니다",
+      summary:
+        "가자와 서안은 1등급에 남았지만, 미국 이익에 미칠 영향은 우크라이나보다 낮게 봤습니다.",
+      quote: "**has supplanted the conflicts in Gaza and the West Bank as the top concern**",
+      pdfPage: 15,
+      core: true,
+    },
+    {
+      id: "economy-chokepoints",
+      section: "results",
+      kind: "observation",
+      headline: "1등급 상위 네 건이 모두 기반시설·경제 요충과 닿아 있습니다",
+      summary:
+        "러시아-우크라이나, AI 사이버공격, 예멘 홍해, 미국·이스라엘-이란 확전이 그 넷입니다. 아이티·남수단·수단은 순위가 내려갔습니다.",
+      quote: "this year **economic concerns appeared to be foremost**",
+      pdfPage: 15,
+      core: true,
+    },
+    {
+      id: "tier-one",
+      section: "results",
+      kind: "observation",
+      headline: "가능성·영향이 모두 높은 건은 넷, 작년 다섯에서 줄었습니다",
+      summary:
+        "러시아-우크라이나, AI 사이버공격, 예멘, 미국·이스라엘-이란 확전입니다. 가능성이 낮다고 본 건은 4건뿐입니다.",
+      pdfPage: 8,
+    },
+    {
+      id: "cuba-new",
+      section: "change",
+      kind: "observation",
+      headline: "쿠바가 처음 들어왔고, 대형 테러가 4년 만에 돌아왔습니다",
+      summary:
+        "쿠바는 미국의 압박이 정부 붕괴로 이어지는 경우입니다. 미국 정치 폭력은 중간선거가 큰 사고 없이 끝나 30건에서 빠졌습니다.",
+      quote: "**political violence and unrest within the United States was excluded**",
+      pdfPage: 16,
+      core: true,
+    },
+    {
+      id: "latin-america",
+      section: "change",
+      kind: "observation",
+      headline: "중남미가 중동·인도태평양과 같은 6건이 됐습니다",
+      summary: "콜롬비아가 새로 올라왔고 쿠바가 더해졌습니다. 아프리카는 건수가 가장 많지만 모두 3등급입니다.",
+      quote: "**contingencies in Latin America were rarely featured in the PPS; this year, there are six**",
+      pdfPage: 16,
+    },
+    {
+      id: "outlook-ukraine",
+      section: "outlook",
+      kind: "observation",
+      headline: "응답자는 우크라이나 전쟁이 2027년 깊숙이 이어진다고 봅니다",
+      summary:
+        "기반시설과 민간 거주지 공습이 거세질 것이라 답했고, 전쟁이 인접 지역으로 번질까 걱정하는 답이 많았습니다. 전문가 설문 결과이고 보고서 자체의 예측 모델은 아닙니다.",
+      quote: "**expect the war in Ukraine to continue well into 2027**",
+      pdfPage: 15,
+      core: true,
+    },
+    {
+      id: "limit-discrete",
+      section: "limits",
+      kind: "limit",
+      headline: "묻는 대상은 12개월 안에 일어날 법한 개별 군사·정치 사건뿐입니다",
+      summary:
+        "기후·인구·기술 같은 긴 흐름은 평가하지 않습니다. 결과는 2026년 11월 전문가 의견입니다.",
+      quote: "**assess only relatively discrete political and military contingencies**",
+      pdfPage: 6,
+    },
+    {
+      id: "limit-sample",
+      section: "limits",
+      kind: "limit",
+      headline: "14,300명 중 650명이 답했고, 답한 사람이 전체를 대표하는지는 모릅니다",
+      summary: "응답률은 5% 안팎입니다. 응답자 구성은 이 노트에서 확인하지 않았습니다.",
+      quote: "of whom **approximately 650 responded**",
+      pdfPage: 7,
+    },
+  ],
+  contingencies: [
+    { id: "ru-ua", tier: "I", likelihood: "high", impact: "high", labelKo: "러시아-우크라이나 전쟁 장기화", pdfPage: 8 },
+    { id: "ai-cyber", tier: "I", likelihood: "high", impact: "high", labelKo: "AI 활용 미국 기반시설 사이버공격", pdfPage: 8 },
+    { id: "yemen", tier: "I", likelihood: "high", impact: "high", labelKo: "예멘 후티와 홍해 해운 공격", pdfPage: 8 },
+    { id: "iran-war", tier: "I", likelihood: "high", impact: "high", labelKo: "미국·이스라엘-이란 장기 지역전", pdfPage: 8 },
+    { id: "west-bank", tier: "I", likelihood: "high", impact: "moderate", labelKo: "서안 이스라엘 작전 확대", pdfPage: 8 },
+    { id: "gaza", tier: "I", likelihood: "high", impact: "moderate", labelKo: "가자 전투 격화", pdfPage: 8 },
+    { id: "cuba", tier: "I", likelihood: "moderate", impact: "high", labelKo: "쿠바 정부 붕괴", pdfPage: 9 },
+    { id: "taiwan", tier: "I", likelihood: "moderate", impact: "high", labelKo: "대만해협 위기", pdfPage: 9 },
+    { id: "terror", tier: "I", likelihood: "moderate", impact: "high", labelKo: "미국·동맹국 대형 테러", pdfPage: 9 },
+    { id: "lebanon", tier: "II", likelihood: "moderate", impact: "moderate", labelKo: "레바논 헤즈볼라", pdfPage: 10 },
+    { id: "colombia", tier: "II", likelihood: "moderate", impact: "moderate", labelKo: "콜롬비아", pdfPage: 10 },
+    { id: "venezuela", tier: "II", likelihood: "moderate", impact: "moderate", labelKo: "베네수엘라 탄압", pdfPage: 10 },
+    { id: "syria", tier: "II", likelihood: "moderate", impact: "moderate", labelKo: "시리아 이스라엘-튀르키예 충돌", pdfPage: 10 },
+    { id: "india-pakistan", tier: "II", likelihood: "moderate", impact: "moderate", labelKo: "인도-파키스탄 카슈미르", pdfPage: 10 },
+    { id: "russia-nato", tier: "II", likelihood: "low", impact: "high", labelKo: "러시아-NATO 직접 충돌", pdfPage: 11 },
+    { id: "scs", tier: "II", likelihood: "low", impact: "high", labelKo: "남중국해 중-필리핀-미국", pdfPage: 11 },
+    { id: "mexico", tier: "II", likelihood: "low", impact: "high", labelKo: "멕시코 미군 군사행동", pdfPage: 11 },
+    { id: "north-korea", tier: "II", likelihood: "low", impact: "high", labelKo: "북한과 미 동맹국 충돌", pdfPage: 11 },
+    { id: "south-sudan", tier: "III", likelihood: "moderate", impact: "low", labelKo: "남수단", pdfPage: 12 },
+    { id: "sahel", tier: "III", likelihood: "moderate", impact: "low", labelKo: "사헬·말리", pdfPage: 12 },
+    { id: "somalia", tier: "III", likelihood: "moderate", impact: "low", labelKo: "소말리아", pdfPage: 12 },
+    { id: "haiti", tier: "III", likelihood: "moderate", impact: "low", labelKo: "아이티", pdfPage: 12 },
+    { id: "drc-rwanda", tier: "III", likelihood: "moderate", impact: "low", labelKo: "콩고민주공화국-르완다", pdfPage: 12 },
+    { id: "sudan", tier: "III", likelihood: "moderate", impact: "low", labelKo: "수단", pdfPage: 12 },
+    { id: "nigeria", tier: "III", likelihood: "moderate", impact: "low", labelKo: "나이지리아", pdfPage: 12 },
+    { id: "myanmar", tier: "III", likelihood: "moderate", impact: "low", labelKo: "미얀마", pdfPage: 12 },
+    { id: "afg-pak", tier: "III", likelihood: "moderate", impact: "low", labelKo: "아프가니스탄-파키스탄", pdfPage: 12 },
+    { id: "eth-eri", tier: "III", likelihood: "moderate", impact: "low", labelKo: "에티오피아-에리트레아", pdfPage: 12 },
+    { id: "cameroon", tier: "III", likelihood: "moderate", impact: "low", labelKo: "카메룬", pdfPage: 12 },
+    { id: "ecuador", tier: "III", likelihood: "moderate", impact: "low", labelKo: "에콰도르", pdfPage: 12 },
+  ],
+};
