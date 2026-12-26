@@ -56,6 +56,10 @@ export type TravelAdvisoryItem = {
   publishedAtMs: number | null;
   /** 피드가 날짜만 줬는지(datetime) 시각까지 줬는지(date) — 화면에서 시각을 지어내지 않기 위해 */
   publishedPrecision: TravelAdvisoryDatePrecision | null;
+  /** 피드가 명시한 유효 종료 시각(있으면 ISO). 지금 피드 3곳은 주지 않으므로 null — 지어내지 않는다 */
+  validUntil?: string | null;
+  /** 명시 만료 시각의 다른 이름(expiresAt). 없으면 null */
+  expiresAt?: string | null;
   /** 피드가 명시한 숫자 레벨(미 1~4 · 외교부 1~4 · FCDO 는 숫자 없음 → null) */
   level: TravelAdvisoryLevel | null;
   levelLabelKo: string;
@@ -100,7 +104,7 @@ export type TravelAdvisoryPayload = {
   /** live = 소스 하나 이상 정상 파싱 / unavailable = 전부 실패(또는 설정 오류) */
   status: "live" | "unavailable";
   generatedAt: string;
-  /** 급상향(evacuation · level4 · level3)만, 최신순 */
+  /** 지금 유효한 급상향(활성·최신·신선, evacuation · level4 · level3)만, 최신순 */
   items: TravelAdvisoryItem[];
   counts: {
     parsed: number;
@@ -119,6 +123,15 @@ export const TRAVEL_ADVISORY_TIMEOUT_MS = 8_000;
 export const TRAVEL_ADVISORY_MAX_ITEMS = 80;
 export const TRAVEL_ADVISORY_MAX_SUMMARY_CHARS = 1_200;
 export const TRAVEL_ADVISORY_MAX_FEED_CHARS = 2_000_000;
+/**
+ * 「지금 유효한」 여행경보의 신선도 창(7일).
+ * 피드 3곳 모두 만료 시각을 주지 않으므로, 발령·갱신 시각(publishedAt)이 이 창을 넘긴 항목은
+ * 급상향 목록과 긴급 배너에서 내린다 — 끝났거나 오래된 경보를 「긴급」으로 띄우지 않기 위해서다.
+ * (피드가 validUntil·expiresAt 을 명시하면 그 시각이 지날 때 바로 내린다.)
+ */
+export const TRAVEL_ADVISORY_FRESHNESS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+/** 발령 시각이 지금보다 이보다 더 미래면 시계 오류·깨진 날짜로 보고 내린다 */
+export const TRAVEL_ADVISORY_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 export const TRAVEL_ADVISORY_USER_AGENT =
   "Mozilla/5.0 (compatible; CrossCheckGlobe/1.0; +https://crosscheckglobe.com)";
 
@@ -583,6 +596,8 @@ function finalizeItem(input: {
     publishedAt: input.date?.iso ?? null,
     publishedAtMs: input.date?.ms ?? null,
     publishedPrecision: input.date?.precision ?? null,
+    validUntil: null,
+    expiresAt: null,
     level,
     levelLabelKo: labels.ko,
     levelLabelEn: labels.en,
@@ -797,6 +812,85 @@ export function compareAdvisoriesNewestFirst(a: TravelAdvisoryItem, b: TravelAdv
   return a.id.localeCompare(b.id);
 }
 
+/** 같은 기관 안에서 국가를 묶을 키 — 대소문자·공백·전각 차이만 지운다 */
+export function travelAdvisoryCountryKey(
+  item: Pick<TravelAdvisoryItem, "source" | "country" | "id">,
+): string {
+  const country = (item.country ?? "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+  return `${item.source}:${country || item.id}`;
+}
+
+/** 피드가 명시한 만료 시각(validUntil·expiresAt) 중 가장 이른 시각. 없거나 해석 못 하면 null */
+export function travelAdvisoryExpiryMs(item: {
+  validUntil?: string | number | null;
+  expiresAt?: string | number | null;
+}): number | null {
+  const times: number[] = [];
+  for (const raw of [item.validUntil, item.expiresAt]) {
+    if (raw == null) continue;
+    const ms = typeof raw === "number" ? raw : Date.parse(String(raw));
+    if (Number.isFinite(ms)) times.push(ms);
+  }
+  return times.length > 0 ? Math.min(...times) : null;
+}
+
+/**
+ * 같은 기관·국가 기록 중 「최신」을 고르는 순서 — 음수면 a 가 더 최신.
+ *  - 발령 시각이 있는 쪽이 없던 쪽보다 최신
+ *  - 같은 시각이면 덜 급한 쪽(해제·안내)을 남긴다(경합 시 조용한 쪽)
+ *  - 그래도 같으면 id 순
+ */
+function compareRecordPriority(a: TravelAdvisoryItem, b: TravelAdvisoryItem): number {
+  const at = a.publishedAtMs;
+  const bt = b.publishedAtMs;
+  if (at != null && bt != null && at !== bt) return bt - at;
+  if (at != null && bt == null) return -1;
+  if (at == null && bt != null) return 1;
+  const rank = severityRank(b.severity) - severityRank(a.severity);
+  if (rank !== 0) return rank;
+  return a.id.localeCompare(b.id);
+}
+
+/**
+ * 「지금 유효한」 여행경보만 골라 낸다 — API 응답과 클라이언트 배너가 같은 규칙을 쓴다.
+ *
+ *  1) 같은 기관(source) + 같은 국가(country) 안에서 가장 최근 발령 1건만 남긴다.
+ *     예전 Level 4 뒤에 같은 국가의 하향(Level 3)·해제(downgrade)·일반 안내가 오면
+ *     최신 기록이 그 하향·해제·안내이므로 예전 Level 4 는 즉시 사라진다.
+ *  2) 피드가 만료 시각(validUntil·expiresAt)을 명시했고 지금 지났으면 내린다.
+ *  3) 발령 시각(publishedAtMs)이 없거나, 지금보다 24시간 넘게 미래거나,
+ *     지금으로부터 freshnessWindowMs(기본 7일)를 넘겼으면 내린다.
+ *     날짜는 피드가 준 값만 쓴다(지어내지 않는다).
+ */
+export function resolveActiveTravelAdvisories(
+  items: readonly TravelAdvisoryItem[],
+  now: number,
+  options: { freshnessWindowMs?: number } = {},
+): TravelAdvisoryItem[] {
+  const windowMs = Math.max(0, options.freshnessWindowMs ?? TRAVEL_ADVISORY_FRESHNESS_WINDOW_MS);
+  const latestByCountry = new Map<string, TravelAdvisoryItem>();
+  for (const item of items) {
+    const key = travelAdvisoryCountryKey(item);
+    const current = latestByCountry.get(key);
+    if (!current || compareRecordPriority(item, current) < 0) latestByCountry.set(key, item);
+  }
+  const active: TravelAdvisoryItem[] = [];
+  for (const item of latestByCountry.values()) {
+    const expiry = travelAdvisoryExpiryMs(item);
+    if (expiry != null && expiry <= now) continue;
+    const published = item.publishedAtMs;
+    if (published == null || !Number.isFinite(published)) continue;
+    if (published > now + TRAVEL_ADVISORY_FUTURE_SKEW_MS) continue;
+    if (now - published > windowMs) continue;
+    active.push(item);
+  }
+  return active.sort(compareAdvisoriesNewestFirst);
+}
+
 function emptySeverityCounts(): Record<TravelAdvisorySeverity, number> {
   return {
     evacuation_or_departure: 0,
@@ -807,7 +901,11 @@ function emptySeverityCounts(): Record<TravelAdvisorySeverity, number> {
   };
 }
 
-/** 급상향 건만 최신순으로 싣는다 — 0건이면 0건이라고 그대로 적는다 */
+/**
+ * 활성(최신·신선·미만료) 급상향 건만 최신순으로 싣는다 — 0건이면 0건이라고 그대로 적는다.
+ * 해제·하향된 국가의 예전 긴급 경보와 오래된 경보는 여기서 빠진다(resolveActiveTravelAdvisories).
+ * bySeverity 는 원시 파싱 분포(진단용), escalated 는 실제로 싣는 활성 급상향 건수다.
+ */
 export function buildTravelAdvisoryPayload(
   feeds: TravelAdvisoryFeedResult,
   now: number,
@@ -816,9 +914,8 @@ export function buildTravelAdvisoryPayload(
   const cap = Math.max(1, Math.min(Math.floor(maxItems), 120));
   const bySeverity = emptySeverityCounts();
   for (const item of feeds.items) bySeverity[item.severity] += 1;
-  const escalatedItems = feeds.items
-    .filter((item) => item.escalated)
-    .sort(compareAdvisoriesNewestFirst);
+  const activeItems = resolveActiveTravelAdvisories(feeds.items, now);
+  const escalatedItems = activeItems.filter((item) => item.escalated);
   const okSources = feeds.statuses.filter((s) => s.ok).length;
   return {
     ok: okSources > 0,

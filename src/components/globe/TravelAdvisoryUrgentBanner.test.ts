@@ -2,8 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { TravelAdvisoryItem } from "@/lib/travelAdvisorySignal";
+import { pickUrgentAdvisory } from "@/lib/travelAdvisorySeen";
 import { TravelAdvisoryUrgentBanner } from "./TravelAdvisoryUrgentBanner";
 import { TravelAdvisoryNoticeStrip } from "./TravelAdvisoryNoticeStrip";
+import { TravelAdvisoryBeacon } from "./TravelAdvisoryBeacon";
 
 /**
  * 긴급 배너 SSR + 조용한 목록 SSR.
@@ -104,6 +106,85 @@ describe("TravelAdvisoryUrgentBanner (SSR)", () => {
     expect(html).toContain("URGENT");
     expect(html).toContain("A4 document");
     expect(html).toContain("Evacuation / departure");
+  });
+
+  it("모바일 390px — 좁은 화면에서 글줄과 버튼줄이 접히고 바깥은 클릭을 막지 않는다", () => {
+    const html = renderBanner(item());
+    // 카드는 줄바꿈을 허용하고 sm 이상에서만 한 줄로 붙는다
+    expect(html).toContain("flex-wrap");
+    expect(html).toContain("sm:flex-nowrap");
+    // 글줄은 최소 기준폭(10rem)을 갖고 줄어들며, 버튼줄은 아래 줄 오른쪽으로 내려간다
+    expect(html).toContain("basis-[10rem]");
+    expect(html).toContain("ml-auto");
+    expect(html).toContain("sm:ml-0");
+    // 버튼 글자는 줄바꿈되지 않는다
+    expect(html).toContain("whitespace-nowrap");
+    // 화면 전체를 막지 않는다 — 바깥 호스트는 pointer-events-none, 카드만 pointer-events-auto
+    expect(html).toContain("pointer-events-none fixed inset-x-0");
+    expect(html).toContain("pointer-events-auto");
+  });
+});
+
+describe("빈 결과·하향·오래된 경보 — 긴급 배너를 그리지 않는다", () => {
+  const NOW = Date.parse("2026-12-26T12:00:00Z");
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysBefore: number) => NOW - daysBefore * DAY;
+
+  function pickAndRender(items: TravelAdvisoryItem[], now: number = NOW): string {
+    const urgent = pickUrgentAdvisory(items, [], now);
+    if (!urgent) return "";
+    return renderToStaticMarkup(
+      createElement(TravelAdvisoryUrgentBanner, {
+        advisory: urgent,
+        lang: "ko",
+        onOpen: () => {},
+        onDismiss: () => {},
+      }),
+    );
+  }
+
+  function freshL4(over: Partial<TravelAdvisoryItem> = {}): TravelAdvisoryItem {
+    const ms = at(1);
+    return item({ publishedAt: new Date(ms).toISOString(), publishedAtMs: ms, ...over });
+  }
+
+  it("활성 긴급이 없으면(빈 배열·오래됨·해제) 아무 마크업도 없다", () => {
+    const stale = item({ publishedAt: "2026-11-24T00:00:00.000Z", publishedAtMs: Date.parse("2026-11-24T00:00:00.000Z") });
+    const oldIssued = item({
+      id: "kr-mofa:ATC1",
+      source: "kr-mofa",
+      country: "인도네시아",
+      publishedAt: new Date(at(2)).toISOString(),
+      publishedAtMs: at(2),
+    });
+    const lifted = item({
+      id: "kr-mofa:ATC2",
+      source: "kr-mofa",
+      country: "인도네시아",
+      level: null,
+      severity: "downgrade",
+      escalated: false,
+      urgent: false,
+      publishedAt: new Date(at(1)).toISOString(),
+      publishedAtMs: at(1),
+    });
+
+    expect(pickAndRender([])).toBe("");
+    expect(pickAndRender([stale, oldIssued, lifted])).toBe("");
+    expect(pickAndRender([freshL4({ validUntil: new Date(NOW - 1).toISOString() })])).toBe("");
+  });
+
+  it("활성 최신 긴급 1건만 그린다 — 같은 국가의 예전 Level 4 는 뒤에 숨어도 나오지 않는다", () => {
+    const older = freshL4({ publishedAt: new Date(at(3)).toISOString(), publishedAtMs: at(3) });
+    const newer = freshL4({ id: "us-state:haiti", country: "Haiti" });
+    const html = pickAndRender([older, newer]);
+    expect(html).toContain("data-travel-advisory-banner");
+    expect(html.match(/data-advisory-id=/g)).toHaveLength(1);
+    expect(html).toContain('data-advisory-id="us-state:haiti"');
+  });
+
+  it("Beacon 은 빈 저장소에서 아무것도 그리지 않는다", () => {
+    expect(renderToStaticMarkup(createElement(TravelAdvisoryBeacon, { lang: "ko" }))).toBe("");
   });
 });
 
