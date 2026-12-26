@@ -127,6 +127,35 @@ describe("FlashNoteReportModal — 속보 노트 보고서", () => {
     // 원문 보기·사건 파일 전환은 부모 콜백으로만
     expect(src).toContain("onOpenOriginal?.(item)");
     expect(src).toContain("onOpenDossier?.()");
+    // 본문 인용 자료는 자동 조회 없이 꽂는다 — 「본문 인용 보기」를 누를 때만 단건 조회
+    expect(src).toContain("<CitedReferencesList");
+    expect(src).toContain("autoLoad={false}");
+    expect(src).not.toMatch(/autoLoad\s*=\s*\{?true/);
+  });
+
+  it("기사 URL 이 있으면 관련 근거 아래에 「본문 인용 자료」가 idle 상태로 붙는다", () => {
+    const html = renderModal();
+    // 여는 것만으로는 조회하지 않는다 — 초기 idle · 버튼만 선다
+    expect(html).toContain('data-cited-ref-status="idle"');
+    expect(html).toContain("본문 인용 자료");
+    expect(html).toContain("본문 인용 보기");
+    expect(html).not.toContain("[1차 원문]");
+    // 관련 근거(evidence) 섹션 안에 놓인다
+    const evStart = html.indexOf('data-flash-note-section="evidence"');
+    const evEnd = html.indexOf('data-flash-note-section="limits"');
+    const cited = html.indexOf("data-cited-ref-status");
+    expect(evStart).toBeGreaterThan(-1);
+    expect(cited).toBeGreaterThan(evStart);
+    expect(cited).toBeLessThan(evEnd);
+    expect(html).toContain('href="https://example.com/hormuz"');
+  });
+
+  it("기사 URL 이 없거나 http(s) 주소가 아니면 「본문 인용 자료」를 붙이지 않는다", () => {
+    for (const url of [undefined, "", "javascript:alert(1)"]) {
+      const html = renderModal({ item: { ...item, url, liveua: undefined } });
+      expect(html).not.toContain("data-cited-ref-status");
+      expect(html).not.toContain("본문 인용 보기");
+    }
   });
 });
 
