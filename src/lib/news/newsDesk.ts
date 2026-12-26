@@ -53,7 +53,8 @@ export type NewsDeskReason =
   | "bad-source"
   | "translation-fixed"
   | "not-breaking"
-  | "bad-pin";
+  | "bad-pin"
+  | "hero-refill";
 
 export type NewsDeskReport = Partial<Record<NewsDeskReason, number>>;
 
@@ -326,6 +327,42 @@ function deskBreakingSlots(payload: NewsStreamPayload, tally: Tally): NewsStream
   return { ...payload, hero: next ?? null, flashHeroes: next ? rest : flash };
 }
 
+/**
+ * 5-1. 대표 기사 빈칸 채우기 — 거름망이 hero를 빼고 대신할 flash도 없으면 대표 자리가 비었다(30차 점검: 트레이더판 hero null).
+ * 여러 매체가 함께 보도한(alsoBy 2곳 이상) Tier1·2 기사 중 가장 최근 것을 올린다. 배너(S·A)가 아닌 B로만 올려 경보처럼 보이지 않게 한다.
+ */
+const HERO_REFILL_MAX_AGE_MIN = 12 * 60;
+function deskRefillHero(payload: NewsStreamPayload, tally: Tally): NewsStreamPayload {
+  if (payload.hero || (payload.flashHeroes?.length ?? 0) > 0) return payload;
+  const now = Date.now();
+  const ageOf = (item: NewsStreamItem): number => {
+    const t = Date.parse(item.pubDate ?? "");
+    return Number.isFinite(t) ? Math.max(0, Math.round((now - t) / 60_000)) : Number.POSITIVE_INFINITY;
+  };
+  const candidates = payload.verified.filter(
+    (item) =>
+      (item.alsoBy?.length ?? 0) >= 2 &&
+      item.trustTier <= 2 &&
+      !item.translationHeld &&
+      !isNotBreakingContent(item) &&
+      ageOf(item) <= HERO_REFILL_MAX_AGE_MIN,
+  );
+  if (candidates.length === 0) return payload;
+  const pick = candidates.reduce((best, item) => (ageOf(item) < ageOf(best) ? item : best));
+  const sources = (pick.alsoBy?.length ?? 0) + 1;
+  const grade = Math.min(6, 3 + Math.floor(sources / 3));
+  const hero: HeroBreakingItem = {
+    ...pick,
+    heroStatus: "confirmed",
+    urgencyScore: grade * 10,
+    breakingGrade: grade,
+    breakingRank: "B",
+    ageMinutes: ageOf(pick),
+  };
+  tally("hero-refill");
+  return { ...payload, hero, verified: payload.verified.filter((item) => item !== pick) };
+}
+
 /** 6. 좌표 — 제목이 가리키는 나라 밖의 핀 */
 function fixPin(item: HeroBreakingItem, tally: Tally): HeroBreakingItem {
   if (typeof item.lat !== "number" || typeof item.lng !== "number") return item;
@@ -378,6 +415,7 @@ export function runNewsDesk(payload: NewsStreamPayload): NewsStreamPayload {
   out = deskSources(out, tally);
   out = deskTranslation(out, tally);
   out = deskBreakingSlots(out, tally);
+  out = deskRefillHero(out, tally);
   out = deskPins(out, tally);
   // 거른 것이 없으면 같은 객체를 돌려준다 — 부르는 쪽이 「바뀌지 않음」을 객체 비교로 안다
   // 북한 매체 처리는 거른 수에 들지 않지만 바뀐 사본을 내보내야 한다

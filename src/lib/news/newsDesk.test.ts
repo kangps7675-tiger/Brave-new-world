@@ -172,7 +172,9 @@ describe("편집 데스크 — 같은 글·같은 사건", () => {
     const items = titles.map(([title, source, m], i) =>
       news({ id: `hasina-${i}`, title, source, publisher: source, pubDate: minutesAgo(m), theater: "south-asia" }),
     );
-    const out = runNewsDesk(payload({ verified: [...items, KEEP] }));
+    // 대표 기사가 이미 있어야 빈칸 채우기(hero-refill)가 묶음 결과를 hero로 옮기지 않는다
+    const lead = hero({ id: "lead", title: "Israel strikes Hezbollah chief of staff in Mount Lebanon", source: "Reuters" });
+    const out = runNewsDesk(payload({ hero: lead, verified: [...items, KEEP] }));
     expect(out.verified.map((i) => i.id)).toEqual(["hasina-0", "keep"]);
     expect(out.verified[0]!.alsoBy).toEqual(["The Statesman", "Hindustan Times", "Swarajya", "Republic World", "News18"]);
     expect(out.desk?.["same-event"]).toBe(5);
