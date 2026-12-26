@@ -4,12 +4,33 @@ import { useEffect } from "react";
 import { ensurePushSubscription } from "@/lib/pushClient";
 import { trackEvent } from "@/lib/trackClient";
 import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
+import { shouldApplySwReloadNow, type SwReloadVisibility } from "@/lib/swUpdateReload";
 
 const RELOAD_AT_KEY = "cv-sw-reload-at";
 /** 같은 세션에서 연속 리로드 루프 방지 */
 const RELOAD_DEBOUNCE_MS = 12_000;
 /** 설치된 PWA가 오래 켜져 있어도 주기적으로 새 sw.js 를 확인 */
 const UPDATE_POLL_MS = 5 * 60_000;
+
+function currentVisibility(): SwReloadVisibility {
+  if (typeof document === "undefined") return "visible";
+  return document.visibilityState === "hidden" ? "hidden" : "visible";
+}
+
+/** 화면이 보이는 중이라 미뤄 둔 갱신 리로드 — 탭이 뒤로 가면 그때 한 번 새로 연다 */
+let pendingHiddenReload: (() => void) | null = null;
+
+function armReloadWhenHidden(): void {
+  if (typeof document === "undefined" || pendingHiddenReload) return;
+  const onVisibility = () => {
+    if (!shouldApplySwReloadNow(currentVisibility())) return;
+    document.removeEventListener("visibilitychange", onVisibility);
+    pendingHiddenReload = null;
+    reloadPreservingGlobeSession();
+  };
+  pendingHiddenReload = onVisibility;
+  document.addEventListener("visibilitychange", onVisibility);
+}
 
 function reloadOnceForNewSw() {
   try {
@@ -19,8 +40,16 @@ function reloadOnceForNewSw() {
   } catch {
     /* private mode */
   }
-  // 쓰던 지구본 중이면 새 SW 갱신 뒤에도 랜딩으로 튕기지 않는다(2026-12-20).
-  reloadPreservingGlobeSession();
+  /**
+   * 사용자가 화면을 보고 있는 동안에는 새로 열지 않는다(2026-12-26).
+   * 예전에는 `controllerchange`가 오는 즉시 리로드해서, `1 관측`을 누른 순간
+   * 새로고침되며 54% 로딩이 다시 뜬 것처럼 보였다. 이제는 탭이 뒤로 간 뒤에만 새로 연다.
+   */
+  if (shouldApplySwReloadNow(currentVisibility())) {
+    reloadPreservingGlobeSession();
+    return;
+  }
+  armReloadWhenHidden();
 }
 
 /**
@@ -117,6 +146,10 @@ export function ServiceWorkerBoot() {
       navigator.serviceWorker.removeEventListener("message", onSwMessage);
       if (pollTimer) clearInterval(pollTimer);
       removeVisibility?.();
+      if (pendingHiddenReload) {
+        document.removeEventListener("visibilitychange", pendingHiddenReload);
+        pendingHiddenReload = null;
+      }
     };
   }, []);
 

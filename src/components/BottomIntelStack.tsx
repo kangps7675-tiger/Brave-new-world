@@ -123,6 +123,7 @@ import type { ViewPackageId, ViewerMode } from "@/lib/viewPackages";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { useLocale } from "@/contexts/LocaleContext";
 import { theaterLabel } from "@/lib/uiStrings";
+import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
 import { describeMedia } from "@/lib/news/mediaTiers";
 import { OfficialDocCard } from "@/components/globe/OfficialDocCard";
@@ -237,6 +238,12 @@ function IntelDragDismissHint() {
     // 미열람 + 세션 예산 잔여일 때만 (가장 낮은 우선순위 넛지)
     setVisible(shouldOfferIntelDragHint());
   }, []);
+
+  /** 이 코치마크가 떠 있는 동안에는 「상황이 바뀌면 알려드릴까요?」 같은 옵트인 배너를 미룬다 */
+  useEffect(() => {
+    if (!visible) return undefined;
+    return claimNonUrgentNotice("intelDragHint");
+  }, [visible]);
 
   const hide = useCallback(() => {
     dismissIntelDragHint();
