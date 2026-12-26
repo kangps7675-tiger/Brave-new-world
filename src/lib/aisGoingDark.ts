@@ -137,6 +137,12 @@ export type AisGoingDarkResult = {
   thresholds: AisGoingDarkThresholds;
   /** 입력에서 좌표·MMSI가 잘못돼 버린 행 수 */
   invalidRows: number;
+  /**
+   * 사라짐이 문턱을 넘었지만 신호로 올리지 않은 까닭(28차 점검: 코펜하겐 연휴 저녁 관광선 오경보).
+   * `sample_turnover` — 사라진 만큼 새 배가 잡혀 크론 표본(셀당 24척) 교체로 보인다.
+   * `leisure_only` — 요트·레저·도선·구조선·여객선을 빼면 문턱에 못 미친다.
+   */
+  suppressed?: "sample_turnover" | "leisure_only" | null;
 };
 
 export function resolveAisGoingDarkOptions(options: AisGoingDarkOptions = {}): {
@@ -164,6 +170,24 @@ export function resolveAisGoingDarkOptions(options: AisGoingDarkOptions = {}): {
     maxDarkList: Math.max(0, Math.floor(num(options.maxDarkList, AIS_GOING_DARK_DEFAULTS.maxDarkList))),
   };
 }
+
+/**
+ * 「AIS 끄기」 판정에서 낮춰 보는 선종 — 요트·레저(36·37), 항만 작업선(50 도선·51 수색구조·53 항만 지원·54 방제·58 의료),
+ * 여객선(60~69: 운하 관광선·연안 여객). 이들은 저녁·연휴에 신호가 끊기거나 표본에서 빠지는 일이 잦아
+ * 차단 신호로 보지 않는다(28차 점검). 55(해경·법 집행)는 군함 쪽으로, 52(예인선)는 화물 흐름과 함께 움직여 남긴다.
+ */
+export function isLowSignalAisType(shipType: number | null | undefined): boolean {
+  if (typeof shipType !== "number" || !Number.isFinite(shipType)) return false;
+  const t = Math.floor(shipType);
+  if (t === 36 || t === 37) return true;
+  if (t === 50 || t === 51 || t === 53 || t === 54 || t === 58) return true;
+  if (t >= 60 && t <= 69) return true;
+  return false;
+}
+
+/** 사라진 배 수 대비 새로 잡힌 배가 이 비율 이상이고 전체 척수도 크게 줄지 않았으면 표본 교체로 본다 */
+const SAMPLE_TURNOVER_NEW_RATIO = 0.8;
+const SAMPLE_TURNOVER_KEEP_RATIO = 0.8;
 
 /** AIS 선종 번호·D1 분류 → 유조선·화물선·군함 등 분류 */
 export function classifyAisVesselForDark(input: {
@@ -454,6 +478,28 @@ export function detectAisGoingDark(
   if (darkRatio >= opts.anomalyDarkRatio && darkCount >= opts.minDarkCount) status = "anomaly";
   else if (darkRatio >= opts.watchDarkRatio && darkCount >= opts.minDarkCount) status = "watch";
 
+  // 오탐 차단 2 (28차 점검): 표본 교체·레저선만 사라진 경우는 신호로 올리지 않는다
+  let suppressed: AisGoingDarkResult["suppressed"] = null;
+  if (status !== "normal") {
+    const turnover =
+      newCount >= darkCount * SAMPLE_TURNOVER_NEW_RATIO && currentCount >= previousCount * SAMPLE_TURNOVER_KEEP_RATIO;
+    const relevantPrev = [...prevNorm.map.values()].filter((v) => !isLowSignalAisType(v.shipType)).length;
+    const relevantDark = dark.filter((v) => !isLowSignalAisType(v.shipType)).length;
+    const relevantRatio = relevantPrev > 0 ? relevantDark / relevantPrev : 0;
+    let relevantStatus: AisGoingDarkStatus = "normal";
+    if (relevantPrev >= opts.minVessels) {
+      if (relevantRatio >= opts.anomalyDarkRatio && relevantDark >= opts.minDarkCount) relevantStatus = "anomaly";
+      else if (relevantRatio >= opts.watchDarkRatio && relevantDark >= opts.minDarkCount) relevantStatus = "watch";
+    }
+    if (turnover) {
+      suppressed = "sample_turnover";
+      status = "normal";
+    } else if (relevantStatus !== status) {
+      if (relevantStatus === "normal") suppressed = "leisure_only";
+      status = relevantStatus;
+    }
+  }
+
   const limit = opts.maxDarkList;
   return {
     status,
@@ -471,6 +517,7 @@ export function detectAisGoingDark(
     cluster,
     thresholds,
     invalidRows,
+    suppressed,
   };
 }
 
