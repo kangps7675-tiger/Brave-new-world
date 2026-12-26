@@ -348,3 +348,47 @@ describe("UKMTO 행 클릭 · 데이터 유틸", () => {
     expect(second?.map((i) => i.id)).toEqual(["x"]);
   });
 });
+
+describe("UKMTO 행 — 한국어 모드는 1줄 요약을 먼저, 영문 원문은 펼쳐서", () => {
+  const detail270 =
+    "UKMTO WARNING 270-26 - ATTACK UKMTO has received a report of an incident 66NM northeast of Al Jubail, Saudi Arabia A third party reported a tanker had been struck by an unknown projectile causing a fire which has been extinguished and all crew are safe. No environmental impact has been reported. Vessels are advised to transit with caution and report any suspicious activity to UKMTO, whilst authorities investigate.";
+
+  it("한국어 — 요약이 원문보다 먼저 나오고 영문 원문은 details 안에 있다", () => {
+    const html = desk({
+      initialSignalCategory: "ukmto",
+      ukmtoIncidents: [inc({ id: "270", incidentNumber: 270, detail: detail270 })],
+      ukmtoStatus: "ok",
+    });
+    expect(html).toContain("data-ukmto-summary");
+    expect(html).toContain("승무원 전원 안전 · 정체불명 발사체에 피격 · 화재 진화됨 · 환경 영향 보고 없음");
+    expect(html).toMatch(/<details[^>]*data-ukmto-original/);
+    expect(html).toContain("영문 원문 보기");
+    expect(html.indexOf("data-ukmto-summary")).toBeLessThan(html.indexOf("data-ukmto-detail"));
+    // 원문 문장은 그대로 남아 있다(접힌 상태)
+    expect(html).toContain("all crew are safe");
+  });
+
+  it("요약을 만들 수 없는 원문은 요약을 지어내지 않고 원문만 접어 둔다", () => {
+    const html = desk({
+      initialSignalCategory: "ukmto",
+      ukmtoIncidents: [inc({ id: "plain", detail: "The vessel reported an incident." })],
+      ukmtoStatus: "ok",
+    });
+    expect(html).not.toContain("data-ukmto-summary");
+    expect(html).toContain("data-ukmto-original");
+    expect(html).toContain("The vessel reported an incident.");
+  });
+
+  it("영문 화면은 요약 없이 원문을 그대로 보여 준다(한글 없음)", () => {
+    const html = desk({
+      lang: "en",
+      initialSignalCategory: "ukmto",
+      ukmtoIncidents: [inc({ id: "270", incidentNumber: 270, detail: detail270 })],
+      ukmtoStatus: "ok",
+    });
+    expect(html).not.toContain("data-ukmto-summary");
+    expect(html).not.toContain("data-ukmto-ko");
+    expect(html).toContain("data-ukmto-detail");
+    expect(html).not.toMatch(/[가-힣]/);
+  });
+});

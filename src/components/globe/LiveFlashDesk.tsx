@@ -55,6 +55,7 @@ import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { ThinkTankBriefStrip } from "@/components/globe/ThinkTankBriefStrip";
+import { AnnualReportShelf } from "@/components/globe/AnnualReportShelf";
 import { AlliedNuclearWatchPanel } from "@/components/globe/AlliedNuclearWatchPanel";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
@@ -606,22 +607,15 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   };
 
   /**
-   * 속보 탭의 두 갈래 — 속보 뉴스 / 피격·전술 전보.
-   * 예측시장 연동 묶음은 예측시장 탭이 맡으므로 갈래 건수에서도 뺀다.
-   * 건수는 지금 목록에 실린 비연동 항목만 센다(탭에 보이는 수와 같은 수).
+   * 건수 기준은 하나다 — 시그널 데스크에 실제로 실린 목록 `sorted`(예측시장 연동 묶음 포함).
+   * 머리말 「N건」·카테고리 탭(전체·하위)·판정 막대 합이 모두 `sorted`를 센다(2026-12-26).
+   * 예전에는 판정 막대가 필터 전 `items`를, 「전체」 탭이 연동 묶음을 뺀 `flashCatItems`를 세다 보니
+   * 세 숫자가 서로 달라 보였다.
    */
-  const flashCatItems = useMemo(() => {
-    const out: StackItem[] = [];
-    for (const g of groups) {
-      if (g.cat === PINNED_MARKET_GROUP) continue;
-      out.push(...g.items);
-    }
-    return out;
-  }, [groups]);
   /** 아이템 → 카테고리(거시·국채 / 에너지·해운 / 통상·제재 / 안보·전보). 전보는 안보·전보로 */
   const signalCategoryById = useMemo(() => {
     const out = new Map<string, PrimaryAxis>();
-    for (const it of flashCatItems) {
+    for (const it of sorted) {
       if (classifyFlashItem(it) === "field") {
         out.set(it.id, "security");
         continue;
@@ -636,18 +630,18 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       );
     }
     return out;
-  }, [flashCatItems]);
+  }, [sorted]);
   /**
    * 군사동향 분류 — 결정론 규칙(군사 주체 + 움직임 낱말). 국내 정치·시장 잡음은 걸러진다.
    * 「군사동향」 탭의 목록·건수가 모두 이 맵 하나를 쓴다.
    */
   const milSignalById = useMemo(() => {
     const out = new Map<string, boolean>();
-    for (const it of flashCatItems) {
+    for (const it of sorted) {
       out.set(it.id, classifyMilitaryMovementItem(it).isMilitaryMovement);
     }
     return out;
-  }, [flashCatItems]);
+  }, [sorted]);
   /**
    * UKMTO 탭 — 지구본이 받아 둔 목록이 있으면 그대로 쓰고(중복 폴링 없음),
    * 없거나 빈 채 idle/error면 탭을 열었을 때만 단발 조회(45초 캐시)로 채운다.
@@ -701,7 +695,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   );
   const categoryCounts = useMemo(() => {
     const out: Record<DeskSignalCategory, number> = {
-      all: flashCatItems.length,
+      all: sorted.length,
       macro: 0,
       energy: 0,
       trade: 0,
@@ -710,23 +704,23 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       defense: defenseRows.length,
       mil: 0,
     };
-    for (const it of flashCatItems) {
+    for (const it of sorted) {
       const cat = signalCategoryById.get(it.id) ?? "macro";
       out[cat] += 1;
       if (milSignalById.get(it.id)) out.mil += 1;
     }
     return out;
-  }, [flashCatItems, signalCategoryById, milSignalById, ukmtoRows, defenseRows]);
+  }, [sorted, signalCategoryById, milSignalById, ukmtoRows, defenseRows]);
   const categoryItems = useMemo(
     () =>
       signalCategory === "all"
-        ? flashCatItems
+        ? sorted
         : signalCategory === "ukmto" || signalCategory === "defense"
           ? []
           : signalCategory === "mil"
-            ? flashCatItems.filter((it) => milSignalById.get(it.id) === true)
-            : flashCatItems.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
-    [flashCatItems, signalCategoryById, milSignalById, signalCategory],
+            ? sorted.filter((it) => milSignalById.get(it.id) === true)
+            : sorted.filter((it) => (signalCategoryById.get(it.id) ?? "macro") === signalCategory),
+    [sorted, signalCategoryById, milSignalById, signalCategory],
   );
   /** UKMTO·국방부 탭은 자기 목록(공식 경보·공식 문서)을 따로 그린다 — 나머지 섹션은 숨긴다 */
   const isDocCategory = signalCategory === "ukmto" || signalCategory === "defense";
@@ -821,9 +815,10 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
 
   const verdictCounts = useMemo(() => {
     const out: Record<FlashVerdict, number> = { confirmed: 0, likely: 0, solo: 0, nodata: 0 };
-    for (const v of verdictById.values()) out[v] += 1;
+    // 화면 목록(`sorted`)에 실제로 선 것만 센다 — 필터 전 `items`를 세면 머리말·탭 숫자와 어긋났다
+    for (const it of sorted) out[verdictById.get(it.id) ?? "nodata"] += 1;
     return out;
-  }, [verdictById]);
+  }, [sorted, verdictById]);
   /** 속보수신함 CRINK 신호 — 4국·사이버·외교·핵/사보타주 분류 행과 필터 칩 숫자 */
   const crinkRows = useMemo(
     () => buildCrinkInboxRows({ items, news: newsPool ?? [], limit: 80 }),
@@ -1545,6 +1540,8 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           {/* 싱크탱크·의회 청문·정보기관 발표와 신규 공식 문서·외교 가닥 */}
           {tab === "reports" ? (
             <>
+              {/* 연례 보고서 노트 — 저절로 뜨지 않고 여기서 사용자가 눌러 연다 */}
+              <AnnualReportShelf en={en} />
               <OfficialRecordsStrip en={en} />
               <AlliedNuclearWatchPanel en={en} items={newsPool ?? []} />
               <ThinkTankBriefStrip
@@ -2564,7 +2561,7 @@ function DefenseDeskRowItem({
   );
 }
 
-/** UKMTO 한 행 — 유형 배지·UKMTO 번호·UTC/상대 시각·제목(한/영)·선박·원문 요약·좌표 */
+/** UKMTO 한 행 — 유형 배지·UKMTO 번호·UTC/상대 시각·제목(한/영)·선박·한국어 핵심 요약·접힌 영문 원문·좌표 */
 function UkmtoDeskRowItem({
   row,
   en,
@@ -2584,60 +2581,84 @@ function UkmtoDeskRowItem({
   const clickable = row.coords != null || openable;
   return (
     <li className="border-b" style={{ borderColor: TERM_ROW }} data-ukmto-row={row.id} data-ukmto-tone={row.tone}>
-      <button
-        type="button"
-        onClick={() => onOpen(row)}
-        disabled={!clickable}
-        title={
-          !clickable
-            ? undefined
-            : row.coords
-              ? en
-                ? "Fly to this alert on the globe and open the UKMTO official alert"
-                : "지구본을 이 위치로 옮기고 UKMTO 공식 공문 열기"
-              : en
-                ? "Open the UKMTO official alert"
-                : "UKMTO 공식 공문 열기"
-        }
-        className="flex w-full flex-col px-3.5 py-2 text-left transition-colors hover:bg-[#1e293b] disabled:cursor-default disabled:hover:bg-transparent"
-      >
-        <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
-          <span className="shrink-0 tabular-nums text-cv-termMuted" data-ukmto-time>
-            {at != null ? `${utcStamp(at)} UTC` : en ? "Time n/a" : "시각 미상"}
+      <div className="flex w-full flex-col px-3.5 py-2">
+        <button
+          type="button"
+          onClick={() => onOpen(row)}
+          disabled={!clickable}
+          title={
+            !clickable
+              ? undefined
+              : row.coords
+                ? en
+                  ? "Fly to this alert on the globe and open the UKMTO official alert"
+                  : "지구본을 이 위치로 옮기고 UKMTO 공식 공문 열기"
+                : en
+                  ? "Open the UKMTO official alert"
+                  : "UKMTO 공식 공문 열기"
+          }
+          className="flex w-full flex-col text-left transition-colors hover:text-cv-amberText disabled:cursor-default disabled:hover:text-inherit"
+        >
+          <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
+            <span className="shrink-0 tabular-nums text-cv-termMuted" data-ukmto-time>
+              {at != null ? `${utcStamp(at)} UTC` : en ? "Time n/a" : "시각 미상"}
+            </span>
+            <span
+              className="shrink-0 border px-1.5 py-[2px] font-sans text-meta font-bold leading-none"
+              style={{ borderColor: tone.border, color: tone.color, background: tone.bg }}
+              data-ukmto-type-badge
+            >
+              {row.typeLabel}
+            </span>
+            {row.incidentNo ? (
+              <span className="shrink-0 tabular-nums" style={{ color: TERM_MUTED }} data-ukmto-incident-no>
+                UKMTO № {row.incidentNo}
+              </span>
+            ) : null}
+            {at != null ? (
+              <span className="ml-auto shrink-0 tabular-nums" style={{ color: TERM_AMBER_SOLID }} data-ukmto-ago>
+                {ago(at, now, en)}
+              </span>
+            ) : null}
           </span>
           <span
-            className="shrink-0 border px-1.5 py-[2px] font-sans text-meta font-bold leading-none"
-            style={{ borderColor: tone.border, color: tone.color, background: tone.bg }}
-            data-ukmto-type-badge
+            className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-termText"
+            data-ukmto-title
           >
-            {row.typeLabel}
+            <span className="line-clamp-2">{row.title}</span>
           </span>
-          {row.incidentNo ? (
-            <span className="shrink-0 tabular-nums" style={{ color: TERM_MUTED }} data-ukmto-incident-no>
-              UKMTO № {row.incidentNo}
+          {row.vesselLabel ? (
+            <span className="mt-0.5 block font-mono text-micro leading-snug text-cv-termMuted" data-ukmto-vessel>
+              {row.vesselLabel}
             </span>
           ) : null}
-          {at != null ? (
-            <span className="ml-auto shrink-0 tabular-nums" style={{ color: TERM_AMBER_SOLID }} data-ukmto-ago>
-              {ago(at, now, en)}
-            </span>
-          ) : null}
-        </span>
-        <span
-          className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-termText"
-          data-ukmto-title
-        >
-          <span className="line-clamp-2">{row.title}</span>
-        </span>
-        {row.vesselLabel ? (
-          <span className="mt-0.5 block font-mono text-micro leading-snug text-cv-termMuted" data-ukmto-vessel>
-            {row.vesselLabel}
-          </span>
-        ) : null}
+        </button>
+        {/*
+          한국어 화면: UKMTO 원문(detail)의 상용 문구에서 확인되는 사실만 모은 1줄 요약을 먼저 보여 주고,
+          영어 원문은 「영문 원문 보기」를 눌러 펼친다(번역 API 호출 없음). 영문 화면은 원문을 그대로 보인다.
+        */}
         {row.detail ? (
-          <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }} data-ukmto-detail>
-            <span className="line-clamp-3">{row.detail}</span>
-          </span>
+          en ? (
+            <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }} data-ukmto-detail>
+              <span className="line-clamp-3">{row.detail}</span>
+            </span>
+          ) : (
+            <div className="mt-1" data-ukmto-ko>
+              {row.summaryKo ? (
+                <p className="block font-sans text-caption font-semibold leading-[1.45] text-cv-termText" data-ukmto-summary>
+                  {row.summaryKo}
+                </p>
+              ) : null}
+              <details className="mt-1" data-ukmto-original>
+                <summary className="cursor-pointer font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
+                  {row.summaryKo ? "영문 원문 보기" : "영문 원문"}
+                </summary>
+                <p lang="en" className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }} data-ukmto-detail>
+                  {row.detail}
+                </p>
+              </details>
+            </div>
+          )
         ) : null}
         <span className="mt-1 block font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
           {row.coords ? (
@@ -2650,7 +2671,7 @@ function UkmtoDeskRowItem({
             <span data-ukmto-no-pin>{en ? "Location not plotted" : "지도 위치 없음"}</span>
           )}
         </span>
-      </button>
+      </div>
     </li>
   );
 }

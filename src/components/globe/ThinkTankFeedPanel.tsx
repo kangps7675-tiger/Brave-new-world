@@ -5,8 +5,6 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { ResearchItem } from "@/lib/mobileApp/deepReport";
 import { useDeepReportSources } from "@/hooks/useDeepReportSources";
 import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
-import { openAnnualReport } from "@/lib/annualReportStore";
-import { ANNUAL_REPORTS } from "@/data/annualReports";
 import { DESK_HAIRLINE, DESK_NUM, DeskPanelHeader } from "@/components/globe/desk/DeskPanel";
 
 const PAGE_SIZE = 30;
@@ -110,26 +108,6 @@ export function ThinkTankFeedPanel({ lang, compact = false }: { lang: LabelLangu
         }
         live={research.state === "ready" && rows.length > 0}
       />
-
-      <div data-annual-report-shelf className={`border-b ${DESK_HAIRLINE} px-2.5 py-2`}>
-        <p className="mb-1 font-mono text-micro text-cv-termMuted">{en ? "Annual report notes" : "연례 보고서 노트"}</p>
-        <ul className="space-y-1">
-          {ANNUAL_REPORTS.map((report) => (
-            <li key={report.id}>
-              <button
-                type="button"
-                onClick={() => openAnnualReport(report.id)}
-                data-annual-report-open={report.id}
-                className="block w-full rounded-[2px] border border-cv-termLine/60 bg-cv-termPanel/60 px-2 py-1.5 text-left hover:bg-cv-termLine/30"
-              >
-                <span className="block font-mono text-micro text-cv-text2">{report.org}</span>
-                <span className="block text-meta font-semibold leading-snug text-cv-termText">{report.titleKo}</span>
-                <span className="block text-micro leading-snug text-cv-termMuted">{report.cardLine}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
 
       {research.state === "loading" ? (
         <p className="px-2.5 py-2 text-micro text-cv-termMuted">

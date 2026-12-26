@@ -77,7 +77,7 @@ export type AnnualReport = {
   unit: string;
   titleEn: string;
   titleKo: string;
-  /** 발행일(YYYY-MM-DD). 새 보고서 자동 열기가 이 날짜로 「최근에 나온 문서」를 가른다. 공식 발표일을 못 찾은 것은 파일 날짜·승인일 같은 근사값이다 */
+  /** 발행일(YYYY-MM-DD). 공식 발표일을 못 찾은 것은 파일 날짜·승인일 같은 근사값이다 */
   publishedOn: string;
   /** 발행 시점 설명. 공식 발표일을 모르면 모른다고 적는다 */
   publishedNote: string;

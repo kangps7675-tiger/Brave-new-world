@@ -1,7 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, beforeEach } from "vitest";
 import { AnnualReportNoteSheet, HighlightedQuote } from "./AnnualReportNoteModal";
+import { LiveFlashDesk } from "./LiveFlashDesk";
 import { CFR_PPS_2027 } from "@/data/annualReports/cfrPps2027";
 import { ANNUAL_REPORTS } from "@/data/annualReports";
 import {
@@ -72,6 +74,54 @@ describe("연례 보고서 노트 창", () => {
     expect(getAnnualReportState()).toEqual({ id: "cfr-pps-2027", at: 5 });
     closeAnnualReport();
     expect(getAnnualReportState()).toBeNull();
+  });
+});
+
+describe("보고서함 · 연례 보고서 노트 선반", () => {
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+  const renderDesk = (lang: "ko" | "en") =>
+    renderToStaticMarkup(
+      createElement(LiveFlashDesk, {
+        lang,
+        items: [],
+        shipIds: new Set<string>(),
+        selectedId: null,
+        onSelect: () => undefined,
+        onClose: () => undefined,
+        onBackToInbox: () => undefined,
+        onGoToLocation: () => undefined,
+        initialTab: "reports",
+      }),
+    );
+
+  it("시그널 데스크 보고서함 맨 위에 선반이 서고 카드를 누르면 연다", () => {
+    const html = renderDesk("ko");
+    expect(html).toContain("data-annual-report-shelf");
+    expect(html).toContain("연례 보고서 노트");
+    expect(html).toContain('data-annual-report-open="cfr-pps-2027"');
+    expect(html).toContain("2027년 주시할 충돌 30건 설문");
+    // 선반이 보고서함 탭 안에 있고, 공식 원문 줄보다 먼저다
+    const tab = html.indexOf('data-desk-tab="reports"');
+    const shelf = html.indexOf("data-annual-report-shelf");
+    expect(shelf).toBeGreaterThan(tab);
+    const strip = html.indexOf("data-official-records-strip");
+    if (strip > 0) expect(shelf).toBeLessThan(strip);
+  });
+
+  it("영문 화면에서도 선반이 서고 보고서 제목은 영문으로 쓴다", () => {
+    const html = renderDesk("en");
+    expect(html).toContain("data-annual-report-shelf");
+    expect(html).toContain("Annual report notes");
+    expect(html).toContain("Preventive Priorities Survey 2027");
+  });
+
+  it("첫 진입에 저절로 열지 않는다 — 자동 열기 감시자가 없다", () => {
+    const dashboard = read("../GlobeDashboard.tsx");
+    expect(dashboard).not.toContain("AnnualReportReleaseWatcher");
+    expect(dashboard).not.toContain("annualReportRelease");
+    // 도크 싱크탱크 패널에는 선반을 두지 않는다(보고서함 하나)
+    expect(read("./ThinkTankFeedPanel.tsx")).not.toContain("data-annual-report-shelf");
+    expect(read("./ThinkTankFeedPanel.tsx")).not.toContain("openAnnualReport");
   });
 });
 

@@ -176,7 +176,6 @@ import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWat
 import { MacroReportHost } from "@/components/globe/polymarket/MacroReportHost";
 import { ThinkTankReaderModal } from "@/components/globe/ThinkTankReaderModal";
 import { AnnualReportNoteModal } from "@/components/globe/AnnualReportNoteModal";
-import { AnnualReportReleaseWatcher } from "@/components/globe/AnnualReportReleaseWatcher";
 import { CrinkOsintReportModal } from "@/components/globe/CrinkOsintReportModal";
 import { CarrierOsintModal } from "@/components/globe/CarrierOsintModal";
 import { CarrierRangeChip } from "@/components/globe/CarrierRangeChip";
@@ -980,17 +979,6 @@ function GlobeDashboardView({
    * 데스크톱 넓은 화면 동작은 그대로다.
    */
   const mobileFlashBlocked = useMobileFlashBlocked();
-  /**
-   * 첫 화면이 그려진 뒤에 켜는 무거운 감시자·보조 자료 — 첫 페인트에 요청이 몰리지 않게 한다
-   * (2026-12-19 "초기 로딩이 체감상 여전히 크다" — 첫 3초에 50개 넘는 API가 겹쳤다).
-   */
-  const deferredHeavyReady = useDeferredMount({ delayMs: 1_800, timeoutMs: 5_000 });
-  /**
-   * 2026-12-21 P0 감사: 모바일에선 데스크톱 전용 패널 피드(power-grid·eu-gas-storage·bgp-routing·
-   * naval-activity·internet-outages·military-exercises 등)를 부팅 때 부르지 않는다.
-   * 지구본·도크·감시자들은 폰에서 마운트되지 않는데, 이 값이 false일 때 물러난다.
-   */
-  const desktopHeavyReady = deferredHeavyReady && !isPhoneUi;
   /** 조직도·인물동향 창 — 지구본 위에 띄운다(페이지를 옮기지 않아 지구본이 살아 있다) */
   const [leadershipOpen, setLeadershipOpen] = useState(false);
   /** 중·러·이·북 감시에서 인물을 눌러 조직도를 열 때 그 인물 카드를 바로 펼친다 */
@@ -1218,6 +1206,23 @@ function GlobeDashboardView({
   const [globeReady, setGlobeReady] = useState(false);
   const [showIntroHint, setShowIntroHint] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  /**
+   * 첫 화면이 그려진 뒤에 켜는 무거운 감시자·보조 자료 — 첫 페인트에 요청이 몰리지 않게 한다
+   * (2026-12-19 "초기 로딩이 체감상 여전히 크다" — 첫 3초에 50개 넘는 API가 겹쳤다).
+   *
+   * 2026-12-26 실서버 점검: 80% 구간(자료는 끝나고 지구본 첫 렌더를 기다리는 중)과 입장 직후에
+   * 이 감시자들이 한꺼번에 켜지며 API 서른너덧 개와 그 응답이 지구본 렌더 프레임 위에 얹혔다.
+   * 지구본이 준비(globeReady)되기 전에는 타이머를 걸지 않고, 준비된 뒤 1.8초 + 한가할 때 켠다.
+   * 폰은 지구본을 마운트하지 않아 globeReady가 영영 false이므로 전과 같이 마운트 1.8초 뒤에 켠다.
+   */
+  const heavyMountGate = isPhoneUi || globeReady;
+  const deferredHeavyReady = useDeferredMount({ delayMs: heavyMountGate ? 1_800 : 60_000, timeoutMs: 5_000 });
+  /**
+   * 2026-12-21 P0 감사: 모바일에선 데스크톱 전용 패널 피드(power-grid·eu-gas-storage·bgp-routing·
+   * naval-activity·internet-outages·military-exercises 등)를 부팅 때 부르지 않는다.
+   * 지구본·도크·감시자들은 폰에서 마운트되지 않는데, 이 값이 false일 때 물러난다.
+   */
+  const desktopHeavyReady = deferredHeavyReady && !isPhoneUi;
   /**
    * 부팅 로딩이 끝나기 전에는 Flash 속보(배너·테두리·소리)를 띄우지 않는다
    * (2026-12-19 사용자 지시 "로딩중에 flash 속보 뜨지 않아야 함").
@@ -9860,20 +9865,7 @@ function GlobeDashboardView({
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
       {/* 싱크탱크 분석 양피지 리더 — 속보 데스크·사건 파일·우측 도크가 모두 이 창을 연다 */}
       <ThinkTankReaderModal lang={labelLanguage} />
-      {/* 새로 나온 보고서 노트는 한가할 때 한 번만 자동으로 연다(속보·사건 파일·양피지가 떠 있으면 미룬다) */}
-      <AnnualReportReleaseWatcher
-        enabled={
-          globeReady &&
-          !landingCovered &&
-          !isPhoneUi &&
-          !mobileFlashBlocked &&
-          !breakingFlash &&
-          frontParchmentIndex == null &&
-          stackParchmentId == null &&
-          strikeParchmentId == null &&
-          liveuaParchmentIndex == null
-        }
-      />
+      {/* 연례 보고서 노트 — 저절로 뜨지 않는다. 시그널 데스크 「보고서함」의 선반에서 사용자가 눌러 연다 */}
       <AnnualReportNoteModal
         lang={labelLanguage}
         onFlyTo={(lat, lng) => unifiedFlyTo(lat, lng, 1.1, prefersReducedMotion() ? 0 : 900)}
