@@ -88,7 +88,7 @@ function catCount(html: string, id: string): number {
 
 function verdictSum(html: string): number {
   const start = html.indexOf("data-flash-verdict-summary");
-  const end = html.indexOf("data-desk-tabs");
+  const end = html.indexOf("data-desk-signal-tabs");
   const text = html.slice(start, end).replace(/<[^>]+>/g, " ");
   const sum = ["확인", "유력", "단독 보도", "자료 없음"].reduce((acc, label) => {
     const m = text.match(new RegExp(`${label}\\s+(\\d+)`));

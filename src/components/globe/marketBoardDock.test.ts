@@ -162,13 +162,14 @@ describe("하단 뉴스 시트 「방산」 탭 정리 — 주가는 예측시�
   const intel = read("../BottomIntelStack.tsx");
 
   it("하단 뉴스 시트에는 「방산」 탭이 없다 — 탭·제목·검색창·본문이 모두 빠졌다", () => {
-    expect(intel).not.toContain('"defense"');
+    // 2026-12-26: 시그널 서랍의 「국방부」 알약(defense)은 방산 주식 탭과 다른 것이라 이 검사에서 뺀다
+    expect(intel).toContain('data-intel-pill={p.id}');
     expect(intel).not.toContain("intelSheetDefenseTab");
     expect(intel).not.toContain("intelSheetDefense");
     expect(intel).not.toContain("hoverSheetDefenseHint");
     expect(intel).not.toContain("방산 종목·티커 검색");
     expect(intel).not.toContain('themeId="defense"');
-    expect(intel).not.toContain("| \"defense\"");
+    expect(intel).not.toContain('data-intel-sheet-tab="defense"');
   });
 
   it("하단 바의 방산·선물 티커 띠(StockTickerStrip)는 빠졌다 — 하단은 뉴스·인텔만 남는다", () => {

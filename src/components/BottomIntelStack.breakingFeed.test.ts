@@ -14,15 +14,18 @@ import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
 
 /**
- * 하단 「속보 피드」 — 접힌 바는 옆으로 흐르는 티커가 아니라 정지한 1줄 헤드라인이다.
- * 새 속보가 오면 안읽음 배지(`+N` / `99+`)가 붙고, 펼친 목록은 `[시각] · [카테고리] · [굵은 제목]`으로 줄 맞춤된다.
+ * 하단 서랍 — 접힌 손잡이 · 펼친 목록.
+ *
+ * 2026-12-26 대개편: 우측이 「속보」 창으로 돌아가면서 하단 접힌 바는 1줄 속보 헤드라인 대신
+ * 「시그널 · 원문」 서랍 열기 손잡이 하나로 줄었다. 「속보 피드」 목록은 지경학(경제) 모드의
+ * RSS·속보 탭에만 남는다(지정학 모드의 상위 탭은 트레이딩·시그널·자료·보고서·원문 넷).
  */
 
 const entries: BreakingFeedEntry[] = [
   {
     id: "verified-1",
     title: "Strait of Hormuz closed after tanker seizure",
-    kind: "verified",
+    kind: "economy",
     theater: "middle-east",
     source: "Reuters",
     summary: "Tanker traffic halted.",
@@ -33,7 +36,7 @@ const entries: BreakingFeedEntry[] = [
   {
     id: "breaking-1",
     title: "NATO invokes Article 4 after drone incursion",
-    kind: "breaking",
+    kind: "economy",
     theater: "global",
     source: "Reuters",
     at: Date.parse("2026-12-21T08:50:00Z"),
@@ -41,6 +44,20 @@ const entries: BreakingFeedEntry[] = [
     priority: 90,
   },
 ];
+
+/** 지경학(경제) 모드 — 「속보 피드」 목록(RSS · 속보 탭)이 사는 유일한 자리 */
+const ECONOMY_PACKAGES = ["geo-trader"] as const;
+
+function providerProps(lang: "ko" | "en" = "ko") {
+  return {
+    visible: false,
+    theaterFilter: "all" as const,
+    onTheaterFilterChange: () => undefined,
+    labelLanguage: lang,
+    viewPackages: [...ECONOMY_PACKAGES] as unknown as import("@/lib/viewPackages").ViewPackageId[],
+    extraFeedEntries: entries,
+  };
+}
 
 function stack(): string {
   return renderToStaticMarkup(
@@ -57,7 +74,18 @@ function stack(): string {
   );
 }
 
-function sheet(): string {
+function sheet(lang: "ko" | "en" = "ko"): string {
+  return renderToStaticMarkup(
+    createElement(
+      NewsStreamProvider,
+      providerProps(lang),
+      createElement(IntelNewsSheet, { open: true, onClose: () => undefined }),
+    ),
+  );
+}
+
+/** 지정학 모드 기본 시트 — 상위 탭 넷이 선다 */
+function conflictSheet(): string {
   return renderToStaticMarkup(
     createElement(
       NewsStreamProvider,
@@ -76,15 +104,15 @@ function visibleText(html: string): string {
   return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 }
 
-describe("하단 속보 피드 — 접힌 바", () => {
-  it("정지한 1줄 헤드라인에 [카테고리 칩] + 굵은 제목 + 경과 시간을 두고, 옆으로 흐르는 티커가 없다", () => {
+describe("하단 서랍 — 접힌 손잡이", () => {
+  it("1줄 속보 헤드라인 대신 「시그널 · 원문」 서랍 열기 손잡이 하나를 둔다 — 흐르는 티커가 없다", () => {
     const html = stack();
-    expect(html).toContain("data-breaking-feed-bar");
-    expect(html).toContain("data-breaking-feed-kind=\"breaking\"");
-    expect(html).toContain("속보");
-    // 가장 중요한 속보(breaking)가 헤드라인으로 선다
-    expect(visibleText(html)).toContain("NATO invokes Article 4 after drone incursion");
-    expect(html).toContain("font-news-headline");
+    expect(html).toContain("data-intel-drawer-handle");
+    expect(visibleText(html)).toContain("시그널 · 원문");
+    expect(visibleText(html)).toContain("트레이딩 · 시그널 · 자료 · 원문");
+    // 옛 1줄 헤드라인 바는 사라졌다
+    expect(html).not.toContain("data-breaking-feed-bar");
+    expect(html).not.toContain("font-news-headline");
     expect(html).not.toContain("marquee");
     expect(html).not.toContain("animate-marquee");
   });
@@ -93,25 +121,36 @@ describe("하단 속보 피드 — 접힌 바", () => {
     expect(stack()).not.toContain("data-breaking-feed-unread");
   });
 
-  it("접힌 바는 불투명 다크 바탕(bg-slate-950) + 선명한 윗선(border-slate-700/80)으로 지구본과 분리된다", () => {
+  it("접힌 손잡이는 불투명 다크 바탕(bg-slate-950) + 선명한 윗선(border-slate-700/80)으로 지구본과 분리된다", () => {
     const html = stack();
     expect(html).toContain("bg-slate-950");
     expect(html).toContain("border-slate-700/80");
   });
+
+  it("지정학 모드 기본 시트는 트레이딩(기본)·시그널·자료·보고서·원문 네 탭이다", () => {
+    const html = conflictSheet();
+    expect(html).toContain("시그널 · 원문");
+    for (const tab of ["trading", "signal", "reports", "original"]) {
+      expect(html).toContain(`data-intel-primary-tab="${tab}"`);
+    }
+    expect(html).not.toContain("data-intel-primary-tab=\"news\"");
+    // 기본 트레이딩 알약은 시장·거시다
+    expect(html).toContain('data-intel-pill-row="trading"');
+    expect(html).toContain('data-intel-pill="market-macro"');
+  });
 });
 
-describe("하단 속보 피드 — 펼친 목록", () => {
-  it("시트 머리말은 BREAKING FEED / 속보 피드다", () => {
+describe("하단 속보 피드 — 펼친 목록 (지경학 RSS·속보 탭)", () => {
+  it("시트 머리말과 목록 라벨은 속보 피드다", () => {
     const html = sheet();
-    expect(html).toContain("BREAKING FEED");
+    expect(html).toContain("data-intel-original-feed-label");
     expect(html).toContain("속보 피드");
   });
 
   it("줄 맞춤 스캔 목록 — [시각] · [카테고리] · [굵은 제목] + 보조 톤 출처 한 줄", () => {
     const html = sheet();
     expect(html).toContain("data-breaking-feed-list");
-    expect(html).toContain("data-breaking-feed-row=\"breaking\"");
-    expect(html).toContain("data-breaking-feed-row=\"verified\"");
+    expect(html).toContain("data-breaking-feed-row=\"economy\"");
     expect(html).toContain("grid-cols-[3.1rem_4.4rem_minmax(0,1fr)]");
     // 시각은 24시간제 HH:MM (한국 시간)
     expect(html).toContain("18:00");
@@ -119,8 +158,7 @@ describe("하단 속보 피드 — 펼친 목록", () => {
     const text = visibleText(html);
     expect(text).toContain("NATO invokes Article 4 after drone incursion");
     expect(text).toContain("Strait of Hormuz closed after tanker seizure");
-    expect(text).toContain("확인");
-    expect(text).toContain("속보");
+    expect(text).toContain("시장");
     // 출처·요약 보조 줄에는 요약이 함께 붙는다 (번역 전에는 원문을 그대로 안전하게 보인다)
     expect(text).toContain("Tanker traffic halted.");
     // 출처·요약은 보조 톤(흰색 55%)으로 한 단계 낮춘다 — 하단부 통일(2026-12-25)
@@ -128,22 +166,11 @@ describe("하단 속보 피드 — 펼친 목록", () => {
   });
 
   it("영문 화면(en)은 원문 제목·요약을 그대로 둔다", () => {
-    const html = renderToStaticMarkup(
-      createElement(
-        NewsStreamProvider,
-        {
-          visible: false,
-          theaterFilter: "all",
-          onTheaterFilterChange: () => undefined,
-          labelLanguage: "en",
-          extraFeedEntries: entries,
-        },
-        createElement(IntelNewsSheet, { open: true, onClose: () => undefined }),
-      ),
-    );
+    const html = sheet("en");
     const text = visibleText(html);
     expect(text).toContain("Strait of Hormuz closed after tanker seizure");
     expect(text).toContain("Tanker traffic halted.");
+    expect(text).toContain("Reuters");
   });
 });
 
@@ -219,6 +246,7 @@ function sheetWithItems(items: BreakingFeedEntry[], handlers: {
         theaterFilter: "all",
         onTheaterFilterChange: () => undefined,
         extraFeedEntries: items,
+        viewPackages: [...ECONOMY_PACKAGES] as unknown as import("@/lib/viewPackages").ViewPackageId[],
       },
       createElement(IntelNewsSheet, {
         open: true,
@@ -233,7 +261,7 @@ describe("하단 뉴스 행 클릭 — 원문 기사 접속과 사건 파일 분
   const entryWithNews: BreakingFeedEntry = {
     id: "news-1",
     title: "Iran closes Strait of Hormuz",
-    kind: "verified",
+    kind: "economy",
     theater: "middle-east",
     source: "Reuters",
     summary: "Tanker traffic halted.",
@@ -298,7 +326,7 @@ describe("하단 뉴스 행 클릭 — 원문 기사 접속과 사건 파일 분
         {
           id: "stack-1",
           title: "Explosions in Kharkiv",
-          kind: "field",
+          kind: "economy",
           source: "LiveUA",
           at: stackItem.at,
           url: stackItem.url,

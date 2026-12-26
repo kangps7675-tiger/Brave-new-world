@@ -48,7 +48,7 @@ function renderSheet(): string {
     createElement(
       NewsStreamProvider,
       { visible: false, theaterFilter: "all", onTheaterFilterChange: () => undefined },
-      createElement(IntelNewsSheet, { open: true, onClose: () => undefined, showTelegram: true }),
+      createElement(IntelNewsSheet, { open: true, onClose: () => undefined, showTelegram: true, initialIntelTab: "signal" }),
     ),
   );
 }

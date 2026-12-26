@@ -140,7 +140,7 @@ import { useStableCallback } from "@/lib/useStableCallback";
 import { LANDING_LANG_EVENT, readLandingLanguageChoice } from "@/lib/landingLanguage";
 import { IncidentStack } from "@/components/globe/IncidentStack";
 import { EventDock } from "@/components/globe/EventDock";
-import { RightDock } from "@/components/globe/RightDock";
+import type { RightDockEntry } from "@/components/globe/RightDock";
 import { PolymarketNavChip, type MarketWindowCategory } from "@/components/globe/PolymarketNavChip";
 import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
 import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
@@ -266,6 +266,8 @@ const CrinkWatchWindow = dynamic(
   { ssr: false },
 );
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
+import { FlashArrivalWatcher } from "@/components/globe/FlashArrivalWatcher";
+import { emitFlashArrivalEvent, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
 import { CountryImpactPanel } from "@/components/globe/CountryImpactPanel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { getFlashPhysicalLookup } from "@/lib/news/flashPhysicalStore";
@@ -573,7 +575,9 @@ import {
 import {
   NewsStreamProvider,
   IntelCompactBar,
+  originalTargetFromStackItem,
   type BottomIntelStackHandle,
+  type IntelSheetTab,
 } from "@/components/BottomIntelStack";
 import {
   isUkraineNavId,
@@ -1794,6 +1798,22 @@ function GlobeDashboardView({
     [liveDeskItems, pinnedDeskItem],
   );
   const deskItemCount = deskItems.length;
+  /**
+   * 새 속보 도착 비행 (2026-12-26) — 첫 스냅샷은 기준선으로만 기억하고, 그 뒤 새 id가 들어오면
+   * 상단 중앙에서 우측 「속보」 창 머리말(닫혀 있으면 「속보」 여는 단추)으로 칩을 날린다.
+   * 초기 로드·같은 목록의 재렌더에서는 뜨지 않는다.
+   */
+  const deskArrivalSeenRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const state = nextFlashArrivalState(
+      deskArrivalSeenRef.current,
+      deskItems.map((it) => it.id),
+    );
+    deskArrivalSeenRef.current = state.seen;
+    if (state.initial || state.fresh.length === 0) return;
+    const first = deskItems.find((it) => it.id === state.fresh[0]);
+    emitFlashArrivalEvent({ count: state.fresh.length, title: first?.title ?? null });
+  }, [deskItems]);
   /**
    * 우측에서 하단 「속보 피드」로 내려가는 기사 목록 — 예전 속보수신함(일반·속보 기사)에
    * 있던 전선·선박·물리·시장 급보를 하단 바의 안읽음 배지와 펼친 목록이 함께 본다.
@@ -5329,7 +5349,11 @@ function GlobeDashboardView({
   useEffect(() => {
     return subscribeFilingsDock(() => {
       const req = getFilingsDockRequest();
-      if (req) setDockOpenRequest({ id: req.id, nonce: req.nonce });
+      if (req) {
+        // 2026-12-26: 도크가 하단 서랍 안으로 옮겨져 요청 시 서랍도 함께 연다
+        setDockOpenRequest({ id: req.id, nonce: req.nonce });
+        setIntelSheetOpen(true);
+      }
     });
   }, []);
   /** 교차 조건 경보 배너를 누르면 시장 보드를 열어 그 안의 조건 칸을 보여 준다 */
@@ -6431,7 +6455,7 @@ function GlobeDashboardView({
 
   function openIntelSheet(options?: {
     theater?: IntelTheaterFilter;
-    tab?: "news" | "video" | "telegram" | "viina" | "corporate";
+    tab?: IntelSheetTab;
     economyTab?: "news" | "video" | "markets" | "majors" | "shipping-choke" | "aviation";
     lat?: number;
     lng?: number;
@@ -6444,7 +6468,7 @@ function GlobeDashboardView({
     setIntelSheetOpen(true);
     intelStackRef.current?.openNewsPanel(
       options?.theater ?? "all",
-      options?.tab ?? "news",
+      options?.tab ?? "trading",
       options?.economyTab,
     );
     if (options?.lat != null && options?.lng != null) {
@@ -8140,503 +8164,12 @@ function GlobeDashboardView({
     recordInterestTheme(themeId, layerKey, 1.1);
   });
 
-  return (
-    <LocaleProvider lang={labelLanguage}>
-    <main
-      className="relative flex h-screen w-screen flex-col overflow-clip space-ambient text-slate-100"
-      data-ui-lang={labelLanguage}
-      data-viewer={viewerMode}
-      data-landing-covered={landingCovered ? "true" : undefined}
-      aria-hidden={landingCovered ? true : undefined}
-      style={landingCovered ? { visibility: "hidden" } : undefined}
-    >
-
-      <SoundEffectsBridge
-        viewerMode={viewerMode}
-        neptunImpactInView={neptunImpactInView}
-        firmsCombatInView={firmsCombatInView}
-        conflictAmbient={soundConflictAmbient}
-        economyAmbient={soundEconomyAmbient}
-        reefWatchTrafficVisible={
-          showReefWatch && reefWatchTrafficMarkers.length > 0
-        }
-        cameraAltitude={layerAltitude}
-        globeLodTier={globeLod.tier}
-        wtiScore={wtiSnapshot?.score ?? null}
-      />
-
-      {!isPhoneUi ? (
-      <DashboardTopChrome
-        intelSheetOpen={intelSheetOpen}
-        onOpenLeadership={openLeadership}
-        crinkWatchOpen={crinkWatchOpen}
-        onOpenCrinkWatch={openCrinkWatch}
-        entryGate={entryGate}
-        showModePicker={showModePicker || showSceneMissionPicker || showPurposeJobGate}
-        viewerMode={viewerMode}
-        labelLanguage={labelLanguage}
-        handleNavNavigate={onNavNavigateStable}
-        liveUpdatedAt={liveUpdatedAt}
-        dataGeneratedAt={data.generatedAt}
-        liveStatus={liveStatus}
-        query={query}
-        setQuery={setQuery}
-        searchResults={searchResults}
-        searchKeywordSuggestions={searchKeywordSuggestions}
-        handleSearchSelect={onSearchSelectStable}
-        isCompactUi={isCompactUi}
-        isTabletUi={isTabletUi}
-        setAskLayersOpen={setAskLayersOpen}
-        handleViewerModeChange={onViewerModeChangeStable}
-        globeRef={globeRef}
-        onFlyToCoords={onFlyToCoordsStable}
-        getSceneForShare={getSceneForShareResolved}
-        captureFrameOverride={captureFrameResolved}
-        setChromeCoachStep={setChromeCoachStep}
-        setShowFeatureGuide={setShowFeatureGuide}
-        onSceneStart={onSceneStartStable}
-        onOpenSources={onOpenSourcesStable}
-        onOpenBriefingSignup={openBriefingSignup}
-        onOpenPurposeJob={onOpenPurposeJobStable}
-        onOpenSettings={onOpenSettingsStable}
-        onOpenData={onOpenDataStable}
-        onOpenControlsGuide={onOpenControlsGuideStable}
-        polymarketChip={polymarketChipNode}
-        marketBoardOpen={marketBoardOpen}
-        predictionMarketOpen={polymarketPanelOpen}
-        onOpenPredictionMarket={onOpenPredictionMarketStable}
-        belowNav={belowNavNode}
-        warHistoryContext={warHistoryContext}
-        situationPill={situationPillNode}
-        menuExtras={menuExtrasNode}
-        onOpenSearchDoc={openSearchDoc}
-        onOpenSearchMarket={onOpenSearchMarketStable}
-        myIndexOpen={myIndexOpen}
-        onToggleMyIndex={onToggleMyIndexStable}
-        myIndexPanel={myIndexPanelNode}
-        liveDeskOpen={deskInboxShown}
-        onToggleLiveDesk={onToggleLiveDeskStable}
-        wtiScore={wtiSnapshot?.score ?? null}
-        wtiDelta={wtiSnapshot?.deltaScore ?? null}
-        wtiAsOf={wtiFetchedAt}
-        wtiIsEstimate={
-          wtiSnapshot?.method === "theater-blend" ||
-          wtiSnapshot?.method === "estimate"
-            ? true
-            : false
-        }
-        showSesChip={showSesChip}
-        showGscpi={showGscpiGauge}
-        macroBriefingOpen={macroBriefingOpen}
-        onToggleMacroBriefing={onToggleMacroBriefingStable}
-        ultraLite={ultraLite}
-        onUltraLiteToggle={handleUltraLiteToggle}
-        onOpenUkmtoAlertA4={latestUkmtoIncident ? onOpenLatestUkmtoA4Stable : undefined}
-        onToggleBasemap={onToggleBasemapStable}
-        onToggleLanguage={onToggleLanguageStable}
-        onOpenCorporateNews={onOpenCorporateNewsStable}
-        onOpenSignalDesk={onOpenSignalDeskStable}
-      />
-      ) : null}
-
-      {LAB_UI &&
-      !intelSheetOpen &&
-      entryGate === null &&
-      !showModePicker &&
-      !periodicBriefing &&
-      !weeklyExpanded &&
-      (macroBriefingOpen || macroBriefingFolded) ? (
-        <MacroBriefingPanel
-          open={macroBriefingOpen}
-          folded={macroBriefingFolded && !macroBriefingOpen}
-          domain={macroBriefingDomain}
-          lang={labelLanguage}
-          payload={macroBriefingPayload}
-          loading={macroBriefingLoading}
-          error={macroBriefingError}
-          onClose={() => {
-            setMacroBriefingOpen(false);
-            setMacroBriefingFolded(false);
-          }}
-          onFold={() => {
-            setMacroBriefingOpen(false);
-            setMacroBriefingFolded(true);
-          }}
-          onUnfold={() => {
-            setMacroBriefingFolded(false);
-            setMacroBriefingOpen(true);
-          }}
-          onDomainChange={setMacroBriefingDomain}
-          onStepActivate={handleMacroStepActivate}
-        />
-      ) : null}
-
-      {showSceneMissionPicker ? (
-        <SceneMissionPicker
-          lang={labelLanguage}
-          onSelect={applySceneMission}
-          onDismiss={() => setShowSceneMissionPicker(false)}
-        />
-      ) : null}
-
-      {sceneMissionActive &&
-      entryGate === null &&
-      !showModePicker &&
-      !showSceneMissionPicker &&
-      !intelSheetOpen ? (
-        <ReturnToGlobeChip lang={labelLanguage} onClick={returnToEntryOrbit} />
-      ) : null}
-
-      {deepDiveSession && deepDiveRings.length > 0 ? (
-        <DeepDiveRingPanel
-          rings={deepDiveRings}
-          activeRingId={deepDiveSession.activeRingId}
-          onSelect={selectDeepDiveRing}
-          lang={labelLanguage}
-        />
-      ) : null}
-
-      <GeopoliticsHubChrome
-        activeHubId={activeHubId}
-        hubFocusMode={hubFocusMode}
-        axisArmsPayload={axisArmsPayload}
-        hubBriefOpen={hubBriefOpen}
-        labelLanguage={labelLanguage}
-        onArmsClose={() => {
-          clearHubBriefTimer();
-          setHubBriefOpen(false);
-          clearRegionNavSelection();
-        }}
-        regimeSelectedEpisodeId={regimeSelectedEpisodeId}
-        onRegimeSelectEpisode={(episode) => {
-          clearFrictionEpisodeTimer();
-          setRegimeSelectedEpisodeId(episode.id);
-          setFrictionEpisodeBrief(null);
-          flyTo(
-            episodeLat(episode),
-            episodeLng(episode),
-            altitudeFromEpisodeZoom(episode.zoom),
-            1100,
-            { pitch: episode.pitch, bearing: episode.bearing },
-          );
-          const deep = frictionDeepDoc(episode.id);
-          setFrictionActiveStageId(deep?.stages[0]?.id ?? null);
-          frictionEpisodeTimerRef.current = setTimeout(() => {
-            frictionEpisodeTimerRef.current = null;
-            setFrictionEpisodeBrief(episode);
-          }, 750);
-        }}
-        onExitHistoryImmersion={exitHistoryImmersion}
-        historyImmersionActive={historyImmersionActive}
-        activeFrictionEpisode={activeFrictionEpisode}
-        frictionActiveStageId={frictionActiveStageId}
-        onSelectFrictionStage={selectFrictionStage}
-        onOpenFrictionBrief={() => setFrictionEpisodeBrief(activeFrictionEpisode)}
-        onBackToFrictionList={() => {
-          setFrictionEpisodeBrief(null);
-          setRegimeSelectedEpisodeId(null);
-          setFrictionActiveStageId(null);
-        }}
-        isEconomyViewer={isEconomyViewer}
-        livingTaiwanOpen={livingTaiwanOpen}
-        onLivingTaiwanClose={() => setLivingTaiwanOpen(false)}
-        onLivingTaiwanFlyToMap={(lat, lng, altitude) => {
-          if (!showWarZones) togglePref("showWarZones", true);
-          if (!showChinaTaiwanIncidents) togglePref("showChinaTaiwanIncidents", true);
-          flyTo(lat, lng, altitude);
-        }}
-        selectedAxisLink={selectedAxisLink}
-        onAxisLinkDismiss={dismissAxisLink}
-        onAxisLinkHubBrief={axisLinkOpenHub}
-        onAxisLinkArms={axisLinkOpenArms}
-        onAxisLinkNews={axisLinkOpenNews}
-        onAxisLinkHighlightArms={axisLinkHighlightArms}
-        selectedCorridor={selectedCorridor}
-        onCorridorDismiss={dismissCorridor}
-        armsHighlightPair={armsHighlightPair}
-      />
-
-      <NewsStreamProvider
-        visible={
-          !landingCovered &&
-          !showLeftPanel &&
-          (isEconomyViewer
-            ? intelSheetOpen ||
-              econNavSelection != null ||
-              (!selected && !isUkraineTheaterFocus)
-            : true)
-        }
-        theaterFilter={intelTheaterFilter}
-        onTheaterFilterChange={setIntelTheaterFilter}
-        viewPackages={viewPackages}
-        labelLanguage={labelLanguage}
-        onPayloadChange={setNewsStreamPayload}
-        extraFeedEntries={breakingFeedExtra}
-      >
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          {isPhoneUi ? (
-            <MobileHomeView
-              labelLanguage={labelLanguage}
-              onLabelLanguageChange={setLabelLanguage}
-              tab={mobileAppTab}
-              onTabChange={setMobileAppTab}
-              eventFeed={mobileEventFeedNode}
-              firstSignalHero={mobileFirstSignalHeroNode}
-              signalFocus={mobileSignalFocus}
-              mapItems={liveDeskItems}
-              focusCaseId={mobileFeedFocusId}
-              onOpenCase={openMobileFeedItem}
-              newsPool={deskNewsPool}
-              loading={mobileFeedLoading}
-              onOpenCrinkWatch={openCrinkWatch}
-              deepReportRequest={mobileDeepRequest}
-              ultraLite={ultraLite}
-              warFlows={
-                viewerMode === "conflict" ? (
-                  <>
-                    <MajorScheduleDesk lang={labelLanguage} />
-                    <BranchDesk lang={labelLanguage} items={deskNewsPool} />
-                    <EventScenarioBoard lang={labelLanguage} items={deskNewsPool} />
-                  </>
-                ) : null
-              }
-            />
-          ) : null}
-      <section
-        ref={mapSectionRef}
-        id="map-globe-section"
-        data-globe-view-mode={basemapMode}
-        data-basemap-mode={basemapMode}
-        className="relative min-h-0 flex-1 w-full"
-        onMouseMove={handleMapPointerMove}
-        onMouseLeave={handleMapPointerLeave}
-      >
-        <GlobeMapCanvas
-          containerRef={containerRef}
-          globeRef={globeRef}
-          isPhoneUi={isPhoneUi}
-          isCompactUi={isCompactUi}
-          loadError={loadError}
-          containerBackgroundColor={globeTextures.backgroundColor}
-          {...mapGlobeProps}
-        />
-
-        {/* 작전반경 / 사거리 오버레이 범례 칩 — 반경 원이 지도에 떠 있는 동안 항상 함께 보인다 */}
-        <CarrierRangeChip lang={labelLanguage} />
-
-        {/*
-          첫 3초 핵심 선행 신호 히어로 — 지구본 위 가운데, 상단 검색 줄 바로 아래.
-          왼쪽 독과 오른쪽 기둥(도크·수신함) 사이의 빈 자리에만 앉도록 좌우 여백을 비워 둔다.
-          위쪽은 HoverNav가 재는 실제 크롬 높이(--hover-nav-visible-height) 아래로 둔다 — 컴팩트에서도 겹치지 않는다.
-          왼쪽 여백 7.5rem — 왼쪽 맨 위 「모드 선택 ▸」 단독 버튼(약 6.5rem 폭)이 따로 서는 자리를 비워 둔다
-          (2026-12-26. 4.5rem이면 좁은 데스크톱 폭에서 배너와 버튼이 겹쳤다).
-        */}
-        {globeFirstSignalHeroVisible ? (
-          <div
-            data-first-signal-host="globe"
-            className={`pointer-events-none absolute flex justify-center px-2 ${zc("mapControl")}`}
-            style={{
-              top: "calc(var(--hover-nav-visible-height, 4.5rem) + 0.45rem)",
-              left: isCompactUi ? "0.75rem" : "7.5rem",
-              right: "calc(min(26rem, 92vw) + 1rem)",
-            }}
-          >
-            <FirstSignalHero
-              lang={labelLanguage}
-              news={moverNews}
-              variant="globe"
-              enabled={!landingCurtainActive && entryGate === null}
-              livePriority={heroLivePriority}
-              onGoToSignal={handleGoToFirstSignal}
-              onGoToLive={handleGoToLiveSignal}
-            />
-          </div>
-        ) : null}
-
-        {/*
-          좌측 맨 위 단독 「모드 선택 ▸」 — 왼쪽 세로 독(LeftIconDock)과 떨어져 따로 서고,
-          누르면 오른쪽으로 팝오버(목적별 모드 3개 · 바탕 지도 · 72시간 재생)가 펼쳐진다.
-          대부분의 동작(프리셋 적용 · 토스트 · 단축키)은 `ModeSelectorDropdown`과 `globeModes.ts` 안에 있다.
-          사건 카드 피드(좁은 화면)는 이 노드 뒤에 그려져 같은 층을 덮으므로 피드 화면에서는 보이지 않는다.
-        */}
-        {!isPhoneUi ? (
-          <ModeSelectorDropdown
-            lang={labelLanguage}
-            prefs={draftPrefs}
-            onSelectMode={applyGlobeModePreset}
-            basemapMode={basemapMode}
-            onBasemapModeChange={handleBasemapModeChange}
-            compact={isCompactUi}
-          />
-        ) : null}
-
-
-
-        {!isPhoneUi && incidentSpace ? (
-          <>
-            {/* LiveUA 위치: GEV식 망원 원형 시야 / 그 외: 기존 인셋 비네팅 */}
-            {incidentSpace.kicker.includes("Liveuamap") ||
-            incidentSpace.kicker.includes("LiveUA") ? (
-              <ObserveScopeMask active />
-            ) : (
-              <div
-                className={`pointer-events-none absolute inset-0 ${zc("mapChrome")} shadow-[inset_0_0_90px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/20`}
-                aria-hidden
-              />
-            )}
-            <div
-              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border border-white/20 bg-[#0b0d12] py-1.5 pl-4 pr-1.5 shadow-2xl font-sans`}
-            >
-              <div className="min-w-0">
-                <p className="text-micro uppercase tracking-[0.18em] text-amber-200/80">
-                  {incidentSpace.kicker}
-                </p>
-                <p className="truncate text-meta text-white/90">{incidentSpace.title}</p>
-                <p className="text-micro text-white/45">
-                  {t("breakingFlashSpaceHint", labelLanguage)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => exitToMapRef.current()}
-                className="tap-target shrink-0 rounded-full border border-white/25 bg-white/10 px-3 py-2 text-meta font-semibold text-white hover:bg-white/20"
-              >
-                {t("breakingFlashSpaceExit", labelLanguage)}
-              </button>
-            </div>
-          </>
-        ) : null}
-
-        {!isPhoneUi && !incidentSpace && (hubFocusMode === "regime") ? (
-          <>
-            <div
-              className={`pointer-events-none absolute inset-0 ${zc("mapChrome")} shadow-[inset_0_0_90px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-violet-300/75`}
-              aria-hidden
-            />
-            <div
-              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border bg-[#0b0d12] py-1.5 pl-4 pr-1.5 shadow-2xl border-violet-300/45`}
-            >
-              <div className="min-w-0">
-                <p
-                  className="text-micro uppercase tracking-[0.18em] text-violet-200/85"
-                >
-                  {t("historyWindowKicker", labelLanguage)}
-                </p>
-                <p className="truncate text-meta text-white/90">
-                  {activeFrictionEpisode?.title ?? t("historyWindowTitle", labelLanguage)}
-                </p>
-                <p className="text-micro text-white/45">
-                  {t("breakingFlashSpaceHint", labelLanguage)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={exitHistoryImmersion}
-                className="tap-target shrink-0 rounded-full border border-violet-200/40 bg-violet-400/15 px-3 py-2 text-meta font-semibold text-white hover:bg-violet-400/25"
-              >
-                {t("breakingFlashSpaceExit", labelLanguage)}
-              </button>
-            </div>
-          </>
-        ) : null}
-
-        {/* 지구본·Cesium 공통 출처 크레딧 */}
-        {!isPhoneUi ? (
-          <MapAttributionBar
-            lang={labelLanguage}
-            layerPrefs={layerPrefs}
-            basemapMode={basemapMode}
-            gfwDarkFleet={showDisguisedVessels && gfwDarkFleetAvailable}
-            onOpenSources={() => setShowSourcesPanel(true)}
-          />
-        ) : null}
-
-        {/*
-          우측 지도 컨트롤 — 수신함이 열려도 닫혀도 이 기둥은 제자리다(위·오른쪽 끝 모두).
-          수신함은 같은 자리에 더 높은 층으로 겹쳐 서서 이 기둥을 덮고, 닫으면 밑에 있던 기둥이
-          그대로 보인다. 덮여 있는 동안에는 눌리지 않게 막는다. 예전에는 수신함 폭만큼 왼쪽으로
-          밀거나(PR #675), 수신함 아래로 내렸다(PR #681). 둘 다 2026-12-13에 걷었다.
-          위쪽은 상단 바(검색·시계) 아래에서 시작한다 — 예전엔 --mode-index-chip-bottom이 0일 때
-          0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
-        */}
-        <div
-          className={`pointer-events-none fixed transition-[right,top] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? "[&_*]:!pointer-events-none" : ""}`}
-          aria-hidden={!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? true : undefined}
-          data-right-rail-covered={deskInboxStacked ? "1" : undefined}
-          style={
-            isPhoneUi
-              ? {
-                  bottom: "calc(env(safe-area-inset-bottom) + 0.75rem)",
-                  maxHeight: "calc(100dvh - 5rem)",
-                }
-              : {
-                  top: rightRailTop(isCompactUi),
-                  bottom: RIGHT_RAIL_BOTTOM,
-                  right: RIGHT_RAIL_INSET,
-                }
-          }
-        >
-          {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다.
-              수신함이 기둥을 덮고 있는 동안에도 자리는 그대로 잡아 둔다(보이지 않게). 그래야 닫을 때
-              단추가 새로 끼어들며 도크를 아래로 미는 일이 없다. */}
-          {deskInboxToggleShown || deskInboxStacked ? (
-            <div className={deskInboxStacked ? "invisible" : "contents"}>
-            <DeskInboxToggle
-              lang={labelLanguage}
-              total={deskItems.length}
-              fresh={deskFreshCount}
-              onOpen={() => {
-                bottomFeedDossierOriginRef.current = null;
-                deskInboxDismissedRef.current = false;
-                setStackParchmentId(null);
-                setFrontParchmentIndex(null);
-                setDeskInboxOpen(true);
-              }}
-            />
-            </div>
-          ) : null}
-          {/*
-            위치 추적 — 시계 아래에서 시작한다(도크 시작선). 예전엔 상단 바 위로 올라타
-            로컬 시각 숫자를 가림(2026-12-08).
-
-            선박·항공기 두 줄은 2026-12-15에 지구본 아래 「레이어 칩」으로 나갔다.
-            여기서는 속보 알림 하나만 남긴다 — 같은 스위치가 두 곳에 서면
-            한쪽은 GPS 재밍까지 묶고 다른 쪽은 아니어서 값이 어긋나 보인다.
-          */}
-          <TrackingToggles
-            lang={labelLanguage}
-            breakingOn={breaking.enabled}
-            onBreakingChange={breaking.setEnabled}
-          />
-          {/* 사건이 뜨면 한 장만 크게 — 도크와 같은 기둥에 두되 높이를 다투지 않게 위에 둔다 */}
-          <div className="min-h-0 overflow-y-auto">
-            <EventDock
-              compact={isPhoneUi}
-              lang={labelLanguage}
-              shipItems={incidentStackItems}
-              liveuaEvents={liveuaEvents}
-              newsPool={deskNewsPool}
-              onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.5)}
-              onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
-              onOpenDossier={(id) => selectDeskItem(id)}
-            />
-          </div>
-          {/*
-            우측 도크 — 선박 사건·전쟁위험 보험료·해역 판단·전선 속보를 한 상자에 묶는다.
-            예전엔 네 위젯이 저마다 fixed로 떠서 서로 글자를 가렸다(2026-12-08).
-            이름표는 늘 보이고, 펼쳐지는 칸은 한 번에 하나.
-          */}
-          <RightDock
-            lang={labelLanguage}
-            compact={isPhoneUi}
-            openRequest={dockOpenRequest}
-            defaultOpenId="front"
-            onActiveChange={(id) => {
-              const flags = dockLayerFlags(id, frontView, maritimeView);
-              setNavalPanelOpen(flags.navalPanelOpen);
-              setLandPanelOpen(flags.landPanelOpen);
-            }}
-            entries={[
+  /**
+   * 우측에서 하단 서랍 «트레이딩·시그널·자료·보고서» 안의 알약으로 옮긴 8개 도크의 칸.
+   * (2026-12-26 지시: "우측에 있는걸 하단부에 옮기고, 속보창만 우측에 남겨라")
+   * 지구본이 이미 들고 있는 자료·열기 콜백을 그대로 넘긴다 — 새 요청 없음.
+   */
+  const rightDockEntries: RightDockEntry[] = [
               {
                 id: "front",
                 label: labelLanguage === "en" ? "Front" : "전선·육상",
@@ -8914,8 +8447,501 @@ function GlobeDashboardView({
                   />
                 ),
               },
-            ]}
+  ];
+  const handleRightDockActiveChange = useCallback((id: string | null) => {
+    const flags = dockLayerFlags(id, frontView, maritimeView);
+    setNavalPanelOpen(flags.navalPanelOpen);
+    setLandPanelOpen(flags.landPanelOpen);
+  }, [frontView, maritimeView]);
+
+  return (
+    <LocaleProvider lang={labelLanguage}>
+    <main
+      className="relative flex h-screen w-screen flex-col overflow-clip space-ambient text-slate-100"
+      data-ui-lang={labelLanguage}
+      data-viewer={viewerMode}
+      data-landing-covered={landingCovered ? "true" : undefined}
+      aria-hidden={landingCovered ? true : undefined}
+      style={landingCovered ? { visibility: "hidden" } : undefined}
+    >
+
+      <SoundEffectsBridge
+        viewerMode={viewerMode}
+        neptunImpactInView={neptunImpactInView}
+        firmsCombatInView={firmsCombatInView}
+        conflictAmbient={soundConflictAmbient}
+        economyAmbient={soundEconomyAmbient}
+        reefWatchTrafficVisible={
+          showReefWatch && reefWatchTrafficMarkers.length > 0
+        }
+        cameraAltitude={layerAltitude}
+        globeLodTier={globeLod.tier}
+        wtiScore={wtiSnapshot?.score ?? null}
+      />
+
+      {!isPhoneUi ? (
+      <DashboardTopChrome
+        intelSheetOpen={intelSheetOpen}
+        onOpenLeadership={openLeadership}
+        crinkWatchOpen={crinkWatchOpen}
+        onOpenCrinkWatch={openCrinkWatch}
+        entryGate={entryGate}
+        showModePicker={showModePicker || showSceneMissionPicker || showPurposeJobGate}
+        viewerMode={viewerMode}
+        labelLanguage={labelLanguage}
+        handleNavNavigate={onNavNavigateStable}
+        liveUpdatedAt={liveUpdatedAt}
+        dataGeneratedAt={data.generatedAt}
+        liveStatus={liveStatus}
+        query={query}
+        setQuery={setQuery}
+        searchResults={searchResults}
+        searchKeywordSuggestions={searchKeywordSuggestions}
+        handleSearchSelect={onSearchSelectStable}
+        isCompactUi={isCompactUi}
+        isTabletUi={isTabletUi}
+        setAskLayersOpen={setAskLayersOpen}
+        handleViewerModeChange={onViewerModeChangeStable}
+        globeRef={globeRef}
+        onFlyToCoords={onFlyToCoordsStable}
+        getSceneForShare={getSceneForShareResolved}
+        captureFrameOverride={captureFrameResolved}
+        setChromeCoachStep={setChromeCoachStep}
+        setShowFeatureGuide={setShowFeatureGuide}
+        onSceneStart={onSceneStartStable}
+        onOpenSources={onOpenSourcesStable}
+        onOpenBriefingSignup={openBriefingSignup}
+        onOpenPurposeJob={onOpenPurposeJobStable}
+        onOpenSettings={onOpenSettingsStable}
+        onOpenData={onOpenDataStable}
+        onOpenControlsGuide={onOpenControlsGuideStable}
+        polymarketChip={polymarketChipNode}
+        marketBoardOpen={marketBoardOpen}
+        predictionMarketOpen={polymarketPanelOpen}
+        onOpenPredictionMarket={onOpenPredictionMarketStable}
+        belowNav={belowNavNode}
+        warHistoryContext={warHistoryContext}
+        situationPill={situationPillNode}
+        menuExtras={menuExtrasNode}
+        onOpenSearchDoc={openSearchDoc}
+        onOpenSearchMarket={onOpenSearchMarketStable}
+        myIndexOpen={myIndexOpen}
+        onToggleMyIndex={onToggleMyIndexStable}
+        myIndexPanel={myIndexPanelNode}
+        liveDeskOpen={deskInboxShown}
+        onToggleLiveDesk={onToggleLiveDeskStable}
+        wtiScore={wtiSnapshot?.score ?? null}
+        wtiDelta={wtiSnapshot?.deltaScore ?? null}
+        wtiAsOf={wtiFetchedAt}
+        wtiIsEstimate={
+          wtiSnapshot?.method === "theater-blend" ||
+          wtiSnapshot?.method === "estimate"
+            ? true
+            : false
+        }
+        showSesChip={showSesChip}
+        showGscpi={showGscpiGauge}
+        macroBriefingOpen={macroBriefingOpen}
+        onToggleMacroBriefing={onToggleMacroBriefingStable}
+        ultraLite={ultraLite}
+        onUltraLiteToggle={handleUltraLiteToggle}
+        onOpenUkmtoAlertA4={latestUkmtoIncident ? onOpenLatestUkmtoA4Stable : undefined}
+        onToggleBasemap={onToggleBasemapStable}
+        onToggleLanguage={onToggleLanguageStable}
+        onOpenCorporateNews={onOpenCorporateNewsStable}
+        onOpenSignalDesk={onOpenSignalDeskStable}
+      />
+      ) : null}
+
+      {LAB_UI &&
+      !intelSheetOpen &&
+      entryGate === null &&
+      !showModePicker &&
+      !periodicBriefing &&
+      !weeklyExpanded &&
+      (macroBriefingOpen || macroBriefingFolded) ? (
+        <MacroBriefingPanel
+          open={macroBriefingOpen}
+          folded={macroBriefingFolded && !macroBriefingOpen}
+          domain={macroBriefingDomain}
+          lang={labelLanguage}
+          payload={macroBriefingPayload}
+          loading={macroBriefingLoading}
+          error={macroBriefingError}
+          onClose={() => {
+            setMacroBriefingOpen(false);
+            setMacroBriefingFolded(false);
+          }}
+          onFold={() => {
+            setMacroBriefingOpen(false);
+            setMacroBriefingFolded(true);
+          }}
+          onUnfold={() => {
+            setMacroBriefingFolded(false);
+            setMacroBriefingOpen(true);
+          }}
+          onDomainChange={setMacroBriefingDomain}
+          onStepActivate={handleMacroStepActivate}
+        />
+      ) : null}
+
+      {showSceneMissionPicker ? (
+        <SceneMissionPicker
+          lang={labelLanguage}
+          onSelect={applySceneMission}
+          onDismiss={() => setShowSceneMissionPicker(false)}
+        />
+      ) : null}
+
+      {sceneMissionActive &&
+      entryGate === null &&
+      !showModePicker &&
+      !showSceneMissionPicker &&
+      !intelSheetOpen ? (
+        <ReturnToGlobeChip lang={labelLanguage} onClick={returnToEntryOrbit} />
+      ) : null}
+
+      {deepDiveSession && deepDiveRings.length > 0 ? (
+        <DeepDiveRingPanel
+          rings={deepDiveRings}
+          activeRingId={deepDiveSession.activeRingId}
+          onSelect={selectDeepDiveRing}
+          lang={labelLanguage}
+        />
+      ) : null}
+
+      <GeopoliticsHubChrome
+        activeHubId={activeHubId}
+        hubFocusMode={hubFocusMode}
+        axisArmsPayload={axisArmsPayload}
+        hubBriefOpen={hubBriefOpen}
+        labelLanguage={labelLanguage}
+        onArmsClose={() => {
+          clearHubBriefTimer();
+          setHubBriefOpen(false);
+          clearRegionNavSelection();
+        }}
+        regimeSelectedEpisodeId={regimeSelectedEpisodeId}
+        onRegimeSelectEpisode={(episode) => {
+          clearFrictionEpisodeTimer();
+          setRegimeSelectedEpisodeId(episode.id);
+          setFrictionEpisodeBrief(null);
+          flyTo(
+            episodeLat(episode),
+            episodeLng(episode),
+            altitudeFromEpisodeZoom(episode.zoom),
+            1100,
+            { pitch: episode.pitch, bearing: episode.bearing },
+          );
+          const deep = frictionDeepDoc(episode.id);
+          setFrictionActiveStageId(deep?.stages[0]?.id ?? null);
+          frictionEpisodeTimerRef.current = setTimeout(() => {
+            frictionEpisodeTimerRef.current = null;
+            setFrictionEpisodeBrief(episode);
+          }, 750);
+        }}
+        onExitHistoryImmersion={exitHistoryImmersion}
+        historyImmersionActive={historyImmersionActive}
+        activeFrictionEpisode={activeFrictionEpisode}
+        frictionActiveStageId={frictionActiveStageId}
+        onSelectFrictionStage={selectFrictionStage}
+        onOpenFrictionBrief={() => setFrictionEpisodeBrief(activeFrictionEpisode)}
+        onBackToFrictionList={() => {
+          setFrictionEpisodeBrief(null);
+          setRegimeSelectedEpisodeId(null);
+          setFrictionActiveStageId(null);
+        }}
+        isEconomyViewer={isEconomyViewer}
+        livingTaiwanOpen={livingTaiwanOpen}
+        onLivingTaiwanClose={() => setLivingTaiwanOpen(false)}
+        onLivingTaiwanFlyToMap={(lat, lng, altitude) => {
+          if (!showWarZones) togglePref("showWarZones", true);
+          if (!showChinaTaiwanIncidents) togglePref("showChinaTaiwanIncidents", true);
+          flyTo(lat, lng, altitude);
+        }}
+        selectedAxisLink={selectedAxisLink}
+        onAxisLinkDismiss={dismissAxisLink}
+        onAxisLinkHubBrief={axisLinkOpenHub}
+        onAxisLinkArms={axisLinkOpenArms}
+        onAxisLinkNews={axisLinkOpenNews}
+        onAxisLinkHighlightArms={axisLinkHighlightArms}
+        selectedCorridor={selectedCorridor}
+        onCorridorDismiss={dismissCorridor}
+        armsHighlightPair={armsHighlightPair}
+      />
+
+      <NewsStreamProvider
+        visible={
+          !landingCovered &&
+          !showLeftPanel &&
+          (isEconomyViewer
+            ? intelSheetOpen ||
+              econNavSelection != null ||
+              (!selected && !isUkraineTheaterFocus)
+            : true)
+        }
+        theaterFilter={intelTheaterFilter}
+        onTheaterFilterChange={setIntelTheaterFilter}
+        viewPackages={viewPackages}
+        labelLanguage={labelLanguage}
+        onPayloadChange={setNewsStreamPayload}
+        extraFeedEntries={breakingFeedExtra}
+      >
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {isPhoneUi ? (
+            <MobileHomeView
+              labelLanguage={labelLanguage}
+              onLabelLanguageChange={setLabelLanguage}
+              tab={mobileAppTab}
+              onTabChange={setMobileAppTab}
+              eventFeed={mobileEventFeedNode}
+              firstSignalHero={mobileFirstSignalHeroNode}
+              signalFocus={mobileSignalFocus}
+              mapItems={liveDeskItems}
+              focusCaseId={mobileFeedFocusId}
+              onOpenCase={openMobileFeedItem}
+              newsPool={deskNewsPool}
+              loading={mobileFeedLoading}
+              onOpenCrinkWatch={openCrinkWatch}
+              deepReportRequest={mobileDeepRequest}
+              ultraLite={ultraLite}
+              warFlows={
+                viewerMode === "conflict" ? (
+                  <>
+                    <MajorScheduleDesk lang={labelLanguage} />
+                    <BranchDesk lang={labelLanguage} items={deskNewsPool} />
+                    <EventScenarioBoard lang={labelLanguage} items={deskNewsPool} />
+                  </>
+                ) : null
+              }
+            />
+          ) : null}
+      {/* 새 속보 도착 비행 감시자 — 늘 마운트, 속보 창 열림/닫힘 모두 도착 지점을 찾는다 */}
+      <FlashArrivalWatcher lang={labelLanguage} />
+      <section
+        ref={mapSectionRef}
+        id="map-globe-section"
+        data-globe-view-mode={basemapMode}
+        data-basemap-mode={basemapMode}
+        className="relative min-h-0 flex-1 w-full"
+        onMouseMove={handleMapPointerMove}
+        onMouseLeave={handleMapPointerLeave}
+      >
+        <GlobeMapCanvas
+          containerRef={containerRef}
+          globeRef={globeRef}
+          isPhoneUi={isPhoneUi}
+          isCompactUi={isCompactUi}
+          loadError={loadError}
+          containerBackgroundColor={globeTextures.backgroundColor}
+          {...mapGlobeProps}
+        />
+
+        {/* 작전반경 / 사거리 오버레이 범례 칩 — 반경 원이 지도에 떠 있는 동안 항상 함께 보인다 */}
+        <CarrierRangeChip lang={labelLanguage} />
+
+        {/*
+          첫 3초 핵심 선행 신호 히어로 — 지구본 위 가운데, 상단 검색 줄 바로 아래.
+          왼쪽 독과 오른쪽 기둥(도크·수신함) 사이의 빈 자리에만 앉도록 좌우 여백을 비워 둔다.
+          위쪽은 HoverNav가 재는 실제 크롬 높이(--hover-nav-visible-height) 아래로 둔다 — 컴팩트에서도 겹치지 않는다.
+          왼쪽 여백 7.5rem — 왼쪽 맨 위 「모드 선택 ▸」 단독 버튼(약 6.5rem 폭)이 따로 서는 자리를 비워 둔다
+          (2026-12-26. 4.5rem이면 좁은 데스크톱 폭에서 배너와 버튼이 겹쳤다).
+        */}
+        {globeFirstSignalHeroVisible ? (
+          <div
+            data-first-signal-host="globe"
+            className={`pointer-events-none absolute flex justify-center px-2 ${zc("mapControl")}`}
+            style={{
+              top: "calc(var(--hover-nav-visible-height, 4.5rem) + 0.45rem)",
+              left: isCompactUi ? "0.75rem" : "7.5rem",
+              right: "calc(min(26rem, 92vw) + 1rem)",
+            }}
+          >
+            <FirstSignalHero
+              lang={labelLanguage}
+              news={moverNews}
+              variant="globe"
+              enabled={!landingCurtainActive && entryGate === null}
+              livePriority={heroLivePriority}
+              onGoToSignal={handleGoToFirstSignal}
+              onGoToLive={handleGoToLiveSignal}
+            />
+          </div>
+        ) : null}
+
+        {/*
+          좌측 맨 위 단독 「모드 선택 ▸」 — 왼쪽 세로 독(LeftIconDock)과 떨어져 따로 서고,
+          누르면 오른쪽으로 팝오버(목적별 모드 3개 · 바탕 지도 · 72시간 재생)가 펼쳐진다.
+          대부분의 동작(프리셋 적용 · 토스트 · 단축키)은 `ModeSelectorDropdown`과 `globeModes.ts` 안에 있다.
+          사건 카드 피드(좁은 화면)는 이 노드 뒤에 그려져 같은 층을 덮으므로 피드 화면에서는 보이지 않는다.
+        */}
+        {!isPhoneUi ? (
+          <ModeSelectorDropdown
+            lang={labelLanguage}
+            prefs={draftPrefs}
+            onSelectMode={applyGlobeModePreset}
+            basemapMode={basemapMode}
+            onBasemapModeChange={handleBasemapModeChange}
+            compact={isCompactUi}
           />
+        ) : null}
+
+
+
+        {!isPhoneUi && incidentSpace ? (
+          <>
+            {/* LiveUA 위치: GEV식 망원 원형 시야 / 그 외: 기존 인셋 비네팅 */}
+            {incidentSpace.kicker.includes("Liveuamap") ||
+            incidentSpace.kicker.includes("LiveUA") ? (
+              <ObserveScopeMask active />
+            ) : (
+              <div
+                className={`pointer-events-none absolute inset-0 ${zc("mapChrome")} shadow-[inset_0_0_90px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/20`}
+                aria-hidden
+              />
+            )}
+            <div
+              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border border-white/20 bg-[#0b0d12] py-1.5 pl-4 pr-1.5 shadow-2xl font-sans`}
+            >
+              <div className="min-w-0">
+                <p className="text-micro uppercase tracking-[0.18em] text-amber-200/80">
+                  {incidentSpace.kicker}
+                </p>
+                <p className="truncate text-meta text-white/90">{incidentSpace.title}</p>
+                <p className="text-micro text-white/45">
+                  {t("breakingFlashSpaceHint", labelLanguage)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => exitToMapRef.current()}
+                className="tap-target shrink-0 rounded-full border border-white/25 bg-white/10 px-3 py-2 text-meta font-semibold text-white hover:bg-white/20"
+              >
+                {t("breakingFlashSpaceExit", labelLanguage)}
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {!isPhoneUi && !incidentSpace && (hubFocusMode === "regime") ? (
+          <>
+            <div
+              className={`pointer-events-none absolute inset-0 ${zc("mapChrome")} shadow-[inset_0_0_90px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-violet-300/75`}
+              aria-hidden
+            />
+            <div
+              className={`pointer-events-auto absolute left-1/2 top-3 ${zc("immersive")} flex max-w-[min(28rem,92vw)] -translate-x-1/2 items-center gap-3 rounded-full border bg-[#0b0d12] py-1.5 pl-4 pr-1.5 shadow-2xl border-violet-300/45`}
+            >
+              <div className="min-w-0">
+                <p
+                  className="text-micro uppercase tracking-[0.18em] text-violet-200/85"
+                >
+                  {t("historyWindowKicker", labelLanguage)}
+                </p>
+                <p className="truncate text-meta text-white/90">
+                  {activeFrictionEpisode?.title ?? t("historyWindowTitle", labelLanguage)}
+                </p>
+                <p className="text-micro text-white/45">
+                  {t("breakingFlashSpaceHint", labelLanguage)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={exitHistoryImmersion}
+                className="tap-target shrink-0 rounded-full border border-violet-200/40 bg-violet-400/15 px-3 py-2 text-meta font-semibold text-white hover:bg-violet-400/25"
+              >
+                {t("breakingFlashSpaceExit", labelLanguage)}
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {/* 지구본·Cesium 공통 출처 크레딧 */}
+        {!isPhoneUi ? (
+          <MapAttributionBar
+            lang={labelLanguage}
+            layerPrefs={layerPrefs}
+            basemapMode={basemapMode}
+            gfwDarkFleet={showDisguisedVessels && gfwDarkFleetAvailable}
+            onOpenSources={() => setShowSourcesPanel(true)}
+          />
+        ) : null}
+
+        {/*
+          우측 지도 컨트롤 — 수신함이 열려도 닫혀도 이 기둥은 제자리다(위·오른쪽 끝 모두).
+          수신함은 같은 자리에 더 높은 층으로 겹쳐 서서 이 기둥을 덮고, 닫으면 밑에 있던 기둥이
+          그대로 보인다. 덮여 있는 동안에는 눌리지 않게 막는다. 예전에는 수신함 폭만큼 왼쪽으로
+          밀거나(PR #675), 수신함 아래로 내렸다(PR #681). 둘 다 2026-12-13에 걷었다.
+          위쪽은 상단 바(검색·시계) 아래에서 시작한다 — 예전엔 --mode-index-chip-bottom이 0일 때
+          0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
+        */}
+        <div
+          className={`pointer-events-none fixed transition-[right,top] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? "[&_*]:!pointer-events-none" : ""}`}
+          aria-hidden={!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? true : undefined}
+          data-right-rail-covered={deskInboxStacked ? "1" : undefined}
+          style={
+            isPhoneUi
+              ? {
+                  bottom: "calc(env(safe-area-inset-bottom) + 0.75rem)",
+                  maxHeight: "calc(100dvh - 5rem)",
+                }
+              : {
+                  top: rightRailTop(isCompactUi),
+                  bottom: RIGHT_RAIL_BOTTOM,
+                  right: RIGHT_RAIL_INSET,
+                }
+          }
+        >
+          {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다.
+              수신함이 기둥을 덮고 있는 동안에도 자리는 그대로 잡아 둔다(보이지 않게). 그래야 닫을 때
+              단추가 새로 끼어들며 도크를 아래로 미는 일이 없다. */}
+          {deskInboxToggleShown || deskInboxStacked ? (
+            <div className={deskInboxStacked ? "invisible" : "contents"}>
+            <DeskInboxToggle
+              lang={labelLanguage}
+              total={deskItems.length}
+              fresh={deskFreshCount}
+              onOpen={() => {
+                bottomFeedDossierOriginRef.current = null;
+                deskInboxDismissedRef.current = false;
+                setStackParchmentId(null);
+                setFrontParchmentIndex(null);
+                setDeskInboxOpen(true);
+              }}
+            />
+            </div>
+          ) : null}
+          {/*
+            위치 추적 — 시계 아래에서 시작한다(도크 시작선). 예전엔 상단 바 위로 올라타
+            로컬 시각 숫자를 가림(2026-12-08).
+
+            선박·항공기 두 줄은 2026-12-15에 지구본 아래 「레이어 칩」으로 나갔다.
+            여기서는 속보 알림 하나만 남긴다 — 같은 스위치가 두 곳에 서면
+            한쪽은 GPS 재밍까지 묶고 다른 쪽은 아니어서 값이 어긋나 보인다.
+          */}
+          <TrackingToggles
+            lang={labelLanguage}
+            breakingOn={breaking.enabled}
+            onBreakingChange={breaking.setEnabled}
+          />
+          {/* 사건이 뜨면 한 장만 크게 — 도크와 같은 기둥에 두되 높이를 다투지 않게 위에 둔다 */}
+          <div className="min-h-0 overflow-y-auto">
+            <EventDock
+              compact={isPhoneUi}
+              lang={labelLanguage}
+              shipItems={incidentStackItems}
+              liveuaEvents={liveuaEvents}
+              newsPool={deskNewsPool}
+              onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.5)}
+              onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
+              onOpenDossier={(id) => selectDeskItem(id)}
+            />
+          </div>
+          {/*
+            우측 도크 — 선박 사건·전쟁위험 보험료·해역 판단·전선 속보를 한 상자에 묶는다.
+            예전엔 네 위젯이 저마다 fixed로 떠서 서로 글자를 가렸다(2026-12-08).
+            이름표는 늘 보이고, 펼쳐지는 칸은 한 번에 하나.
+          */}
         </div>
 
         {/*
@@ -9004,11 +9030,11 @@ function GlobeDashboardView({
             posts={telegramAlerts}
             front={liveuaControlGeoJson}
             onGoToLocation={dossierGoToLocationStable}
-            ukmtoIncidents={ukmtoIncidents}
-            ukmtoStatus={ukmtoStatus}
-            onOpenUkmtoAlertA4={openUkmtoAlertA4}
-            onOpenUkmtoBrief={openUkmtoBrief}
-            convergenceObservations={oobConvergenceObservations}
+            onOpenOriginal={(it) => {
+              // 「하단에서 원문 보기」 — 노트 보고서를 닫고 하단 서랍 「원문」 탭을 연다
+              setIntelSheetOpen(true);
+              intelStackRef.current?.openNewsPanel("all", "original", undefined, originalTargetFromStackItem(it));
+            }}
           />
         ) : null}
 
@@ -9237,10 +9263,30 @@ function GlobeDashboardView({
           gdeltLiveStatus={gdeltLoading ? "loading" : gdeltError ? "error" : "ok"}
           gdeltErrorMessage={gdeltError}
           onGdeltSelect={handleGdeltAlertSelect}
-          initialIntelTab={viewUi.defaultIntelTab}
+          initialIntelTab={viewUi.defaultIntelTab === "news" ? "trading" : viewUi.defaultIntelTab}
           autoOpenOnMount={false}
           onOpenTrust={() => setShowTrustPanel(true)}
           backdropProbe={{ center: filterCenter, altitude: layerAltitude, globeRef }}
+          // ── 하단 서랍 「시그널」·「자료·보고서」·「트레이딩」 알약이 쓰는 지구본 보유 자료 (새 요청 없음) ──
+          items={deskItems}
+          shipIds={liveDeskShipIds}
+          newsPool={deskNewsPool}
+          marketLinks={deskMarketLinks.links}
+          ukmtoIncidents={ukmtoIncidents}
+          ukmtoStatus={ukmtoStatus}
+          onOpenUkmtoAlertA4={openUkmtoAlertA4}
+          onOpenUkmtoBrief={openUkmtoBrief}
+          convergenceObservations={oobConvergenceObservations}
+          onSelectStackItem={(id) => {
+            // 하단 시그널 알약에서 시그널 행을 누르면 하단 창을 접고 우측 속보의 노트 보고서로
+            bottomFeedDossierOriginRef.current = bottomFeedDossierOriginFor(id);
+            setIntelSheetOpen(false);
+            selectDeskItem(id);
+          }}
+          onFlyToCoords={deskFlyToCoordsStable}
+          dockEntries={rightDockEntries}
+          dockOpenRequest={dockOpenRequest}
+          onDockActiveChange={handleRightDockActiveChange}
         />
         ) : null}
 
