@@ -3484,6 +3484,10 @@ body[data-hud-hidden="true"] .globe-shell {
   .cv-vup-stamp {
     transform: rotate(-8deg);
   }
+  /* 집중 조명 링은 자리만 옮기고 페이드 전환을 끈다 */
+  .cv-convergence-spotlight-ring {
+    transition: none;
+  }
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -3577,11 +3581,5 @@ body[data-hud-hidden="true"] .globe-shell {
   }
   .cv-convergence-spotlight-root {
     --cv-spot-r: 132px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cv-convergence-spotlight-ring {
-    transition: none;
   }
 }

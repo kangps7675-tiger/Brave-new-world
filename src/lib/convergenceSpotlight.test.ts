@@ -304,7 +304,8 @@ describe("convergenceSpotlight — 화면 계약(정적 검사)", () => {
   );
 
   it("어둠은 rgba(0, 0, 0, 0.4) 원형 비네트이고 지도 조작을 막지 않는다", () => {
-    const block = css.slice(css.indexOf(".cv-convergence-spotlight-dim"), css.indexOf(".cv-convergence-spotlight-ring"));
+    const dimStart = css.indexOf(".cv-convergence-spotlight-dim {");
+    const block = css.slice(dimStart, css.indexOf(".cv-convergence-spotlight-ring {", dimStart));
     expect(block).toContain("pointer-events: none");
     expect(block).toContain("rgba(0, 0, 0, 0.4)");
     expect(block).toContain("radial-gradient(");
