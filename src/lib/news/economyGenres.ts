@@ -252,10 +252,21 @@ const DISASTER_MARKET_RE =
 const SEASONAL_COLUMN_RE =
   /\b(?:switch(?:ing)? off|unplug(?:ging)?|digital detox|recharge)\b[^.]{0,50}\b(?:christmas|holidays?|festive|year[- ]end|new year)\b|\b(?:christmas|holiday|festive|year[- ]end)\b[^.]{0,30}\b(?:reading list|books? of the year|best books|lunch with|quiz)\b/i;
 const LOCAL_FRAUD_SENTENCE_RE =
-  /\b(?:sentenced|jailed|pleads? guilty|pleaded guilty|convicted|prison)\b[^.]{0,100}\b(?:evad\w*|dodg\w*|avoid\w*|underpa\w*|misdeclar\w*|mislabel\w*|defraud\w*)\b[^.]{0,40}\b(?:tariffs?|duties|customs)\b|\b(?:tariffs?|duties|customs)\b[^.]{0,30}\b(?:scheme|scam|evasion)\b[^.]{0,80}\b(?:sentenced|jailed|prison|pleads? guilty)\b|\b(?:sentenced|jailed|pleads? guilty|convicted)\b[^.]{0,80}\b(?:tariff|customs|duty|duties|import)\s(?:fraud|evasion|scheme)\b|\b(?:tariff|customs|duty)\s(?:fraud|evasion)\b[^.]{0,80}\b(?:sentenced|jailed|prison)\b/i;
+  /\b(?:man|woman|resident|couple|businessman|businesswoman|owner|importer|executive)\b[^.]{0,60}\b(?:tariff|customs|duty|import)\s+fraud\b|\b(?:tariff|customs|duty)\s+fraud\b[^.]{0,60}\b(?:sentenc\w*|admit\w*|pleads?|pleaded|guilty|convicted|charged)\b|\b(?:sentenc\w*|admit\w*|pleads?|pleaded|guilty)\b[^.]{0,60}\b(?:tariff|customs|duty)\s+fraud\b|\b(?:sentenced|jailed|pleads? guilty|pleaded guilty|convicted|prison)\b[^.]{0,100}\b(?:evad\w*|dodg\w*|avoid\w*|underpa\w*|misdeclar\w*|mislabel\w*|defraud\w*)\b[^.]{0,40}\b(?:tariffs?|duties|customs)\b|\b(?:tariffs?|duties|customs)\b[^.]{0,30}\b(?:scheme|scam|evasion)\b[^.]{0,80}\b(?:sentenced|jailed|prison|pleads? guilty)\b|\b(?:sentenced|jailed|pleads? guilty|convicted)\b[^.]{0,80}\b(?:tariff|customs|duty|duties|import)\s(?:fraud|evasion|scheme)\b|\b(?:tariff|customs|duty)\s(?:fraud|evasion)\b[^.]{0,80}\b(?:sentenced|jailed|prison)\b/i;
 /** 29차: 퇴역군인 AI 안경 지역 미담, 수에즈 참전 토라 교사 인물기(수에즈 낱말로 물류 칸에 들어감) */
 const LOCAL_FEATURE_RE =
-  /\b(?:smart|ai(?:-powered)?|ai-enabled) glasses\b[^.]{0,60}\b(?:veterans?|blind|visually impaired|students?|seniors?|patients?)\b|\b(?:veterans?|blind|visually impaired)\b[^.]{0,60}\b(?:smart|ai(?:-powered)?|ai-enabled) glasses\b|\b(?:veteran|fought|served)\b[^.]{0,30}\b(?:suez|sinai|six-day|yom kippur|1956|1967|1973)\s+(?:campaign|war|crisis)\b|\b(?:suez|sinai|six-day|yom kippur)\s+(?:campaign|war)\s+veteran\b|\b(?:torah|talmud|yeshiva|bible)\s+(?:teacher|scholar|educator)\b/i;
+  /\b(?:smart|ai(?:-powered)?|ai-enabled) glasses\b[^.]{0,60}\b(?:veterans?|blind|visually impaired|students?|seniors?|patients?)\b|\b(?:veterans?|blind|visually impaired)\b[^.]{0,60}\b(?:smart|ai(?:-powered)?|ai-enabled) glasses\b|\b(?:veteran|fought|served)\b[^.]{0,30}\b(?:suez|sinai|six-day|yom kippur|1956|1967|1973)\s+(?:campaign|war|crisis)\b|\b(?:suez|sinai|six-day|yom kippur)\s+(?:campaign|war)\s+veteran\b|\b(?:torah|talmud|yeshiva|bible)\s+(?:teacher|teaching|scholar|educator|study)\b|\blife of (?:torah|prayer|faith|service)\b|\bfrom (?:combat|battle|war|the battlefield)\b[^.]{0,40}\bto (?:a )?(?:life|career)\b/i;
+/** 30차: 몇 해 지난 전망 글(「What to expect in the oil and gas market in 2020」), 마케팅 백서 */
+const STALE_OUTLOOK_RE =
+  /\b(?:what to expect|outlook|forecast|predictions?|trends?|prospects?|look ahead)\b[^.]{0,60}\b(?:in|for|of)\s+(20\d\d)\b|\b(20\d\d)\s+(?:outlook|forecast|predictions?|preview)\b/i;
+const MARKETING_FLUFF_RE =
+  /\bwhite ?paper\b[^.]{0,60}\bmarketing\b|\bmarketing\b[^.]{0,40}\b(?:output|funnel|playbook|tips|hacks|strategy guide|white ?paper)\b|\b(?:content|social media|email) marketing\b/i;
+function isStaleOutlook(text: string): boolean {
+  const m = STALE_OUTLOOK_RE.exec(text);
+  if (!m) return false;
+  const year = Number(m[1] ?? m[2]);
+  return Number.isFinite(year) && year < new Date().getUTCFullYear() - 1;
+}
 const ROAD_CRASH_RE = /\b(?:crash|collision|wreck|pileup)\b[^.]{0,40}\b(?:highway|interstate|i-\d+|parkway|road)\b/i;
 const ROAD_CRASH_MARKET_RE = /\b(?:tesla|waymo|robotaxi|autopilot|self-driving|autonomous|tankers?|trains?|rail|pipeline|hazmat|chemical|refinery)\b/i;
 const PRICE_TARGET_RE = /\bprice targets?\b|\btarget price\b|목표\s?주가/i;
@@ -280,6 +291,7 @@ export function isEconomySoftNoise(text: string): boolean {
   if (DISASTER_ONLY_RE.test(text) && !DISASTER_MARKET_RE.test(text) && !isMajorCompanyNews(text)) return true;
   if (SEASONAL_COLUMN_RE.test(text)) return true;
   if (LOCAL_FEATURE_RE.test(text)) return true;
+  if (isStaleOutlook(text) || MARKETING_FLUFF_RE.test(text)) return true;
   if (LOCAL_FRAUD_SENTENCE_RE.test(text) && !isMajorCompanyNews(text)) return true;
   if (PRICE_TARGET_RE.test(text) && !SECTOR_GENRES.some((g) => ECON_GENRE_CONTENT_RE[g].test(text)) && !/\b(?:nvidia|apple|microsoft|alphabet|google|amazon|meta|tesla|tsmc|samsung|broadcom|amd|intel|exxon|chevron|shell|bp|aramco)\b/i.test(text)) return true;
   // 대형 기업이 아니고 8개 섹터 낱말도 없는 회사 실적 — 대만 내수 전선회사, 네슬레 실적 일정(21차 점검)

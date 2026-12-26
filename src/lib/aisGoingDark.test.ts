@@ -331,3 +331,18 @@ describe("29차 점검: 사라짐과 새로 잡힘이 비슷한 주시", () => {
     expect(r.suppressed).toBe("sample_turnover");
   });
 });
+
+describe("30차 점검: 직전 배가 하나도 안 남고 새 배로 통째 바뀐 칸", () => {
+  it("다카르 앞 30척 전부 사라지고 17척 새로 잡히면 표본 교체", () => {
+    const mk = (n: number, start: number) =>
+      Array.from({ length: n }, (_, k) => vessel(String(start + k), 14.6 + (k % 10) * 0.005, -17.5 + Math.floor(k / 10) * 0.005, { shipType: 70 }));
+    const r = detectAisGoingDark(
+      { vessels: mk(30, 1), receiverHealthy: true },
+      { vessels: mk(17, 500), receiverHealthy: true },
+      { dtMinutes: 30 },
+    );
+    expect(r.darkCount).toBe(30);
+    expect(r.status).toBe("normal");
+    expect(r.suppressed).toBe("sample_turnover");
+  });
+});
