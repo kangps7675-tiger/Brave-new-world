@@ -122,6 +122,38 @@ const RULES: readonly Rule[] = [
     to: "정제업체",
   },
   {
+    // 히브리어 「הפקרה」(방치)가 「무법」으로(28차 점검). 「הפקרות」(무법천지)은 무법이 맞다
+    source: /הפקר(?:ה|ת|תם|תו)(?!ו)|הופקר|מפקיר/,
+    unless: /הפקרות/,
+    from: /무법(?:\s?상태)?/g,
+    to: "방치",
+  },
+  {
+    // 의원 이름 שלו가 기사마다 「샬레브」「샬루」로 갈림(28차 점검) — 한 이름으로 맞춘다
+    source: /שלו/,
+    from: /샬루/g,
+    to: "샬레브",
+  },
+  {
+    // 「attributed … to」(원인·소행으로 봄)가 「생각했습니다」로(28차 점검)
+    source: /\battribut(?:ed|es|ing)\b/i,
+    unless: /\b(?:think|thinks|thought|believes?|believed)\b/i,
+    from: /(?:라고\s*)?생각했습니다/g,
+    to: "원인으로 봤습니다",
+  },
+  {
+    // 「Groundhog winters」(되풀이되는 겨울)가 「성촉의 겨울」로(27차 점검)
+    source: /\bgroundhog\b/i,
+    from: /성촉(?:절)?의/g,
+    to: "되풀이되는",
+  },
+  {
+    // 「diplomatic housing」(외교관 숙소)이 「외교관」으로만(27차 점검)
+    source: /\bdiplomatic\s+(?:housing|residences?|compounds?|quarters)\b/i,
+    from: /외교관(?!\s?(?:숙소|주택|관저|거처|단지|공관))/,
+    to: "외교관 숙소",
+  },
+  {
     // 제목 끝 「– military」(군 당국 발표)가 「– 군사」로(28차 점검)
     source: /[–—-]\s*military\s*$/i,
     from: /\s*[–—-]\s*군사\s*$/,
@@ -689,6 +721,12 @@ const COURTS_ADJECTIVE_RE = /(?:ian|ean|ese|ish|i|ic|an|'s|s')$/i;
  * 이미 옮겨 둔 캐시 번역은 아래 사후 교정(`FIXES`)이 고친다.
  */
 const MT_GLOSSARY: Array<[RegExp, string]> = [
+  // 28차 점검: 「attributed X to Y」가 「생각했습니다」로 — 원인을 Y로 지목한다는 뜻을 살린다
+  [/\b(was|were|is|are|been)\s+attributed\s+to\b/gi, "$1 blamed on"],
+  [/\battributed\s+(the|its|this|that|their|his|her|it)\s+([^.,;:]{1,40}?)\s+to\b/gi, "blamed $1 $2 on"],
+  // 27차 점검: 「Groundhog winters」→「성촉의 겨울」, 「diplomatic housing」→「외교관」
+  [/\bGroundhog(?:\s+Day)?(?:-like|-style)?\s+(winters?|years?|cycles?|loops?)\b/gi, "endlessly repeating $1"],
+  [/\bdiplomatic\s+housing\b/gi, "housing for diplomats"],
   [/\bsurprise (?:inventory )?build\b/gi, "unexpected inventory increase"],
   [/:\s*Ministry\s*$/i, ": the ministry said"],
   [/\bdecapitated\b/gi, "killed"],
