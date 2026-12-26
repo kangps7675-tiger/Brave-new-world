@@ -63,8 +63,9 @@ describe("VIINA 근거 자동 부착", () => {
     // 봉인 본문에는 집계만 있고 사건 목록은 없다
     const payload = occ.evidence[0]!.frozenPayload as { results: Record<string, unknown> };
     expect(Object.keys(payload.results)).toContain("events");
-    // 사건 번호 4757이 따로 실리면 안 된다. 봉인 시각(밀리초) 숫자 안에 4757이 우연히 들어가는 것은 사건 목록이 아니다(CI에서 시각 따라 가끔 실패했다)
-    expect(JSON.stringify(payload)).not.toMatch(/(?<!\d)4757(?!\d)/);
+    // 사건 번호 4757이 따로 실리면 안 된다. 조회 시각에 따라 바뀌는 resultHash·proofSig(16진수) 안에 4757이 우연히 들어가는 것은
+    // 사건 목록이 아니다(CI에서 가끔 실패했다) — 16진 문자에 붙지 않은 4757만 센다
+    expect(JSON.stringify(payload)).not.toMatch(/(?<![0-9a-f])4757(?![0-9a-f])/i);
   });
 
   it("사건이 없으면 맥락으로만 붙고 판정은 확인 못함이다", async () => {
