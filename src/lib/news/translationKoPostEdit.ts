@@ -142,8 +142,8 @@ const RULES: readonly Rule[] = [
     // 「attributed … to」(원인·소행으로 봄)가 「생각했습니다」로(28차 점검)
     source: /\battribut(?:ed|es|ing)\b/i,
     unless: /\b(?:think|thinks|thought|believes?|believed)\b/i,
-    from: /(?:라고\s*)?생각했습니다/g,
-    to: "원인으로 봤습니다",
+    from: /생각했습니다/g,
+    to: "봤습니다",
   },
   {
     // 「Groundhog winters」(되풀이되는 겨울)가 「성촉의 겨울」로(27차 점검)
@@ -157,6 +157,58 @@ const RULES: readonly Rule[] = [
     from: /외교관(?!\s?(?:숙소|주택|관저|거처|단지|공관))/,
     to: "외교관 숙소",
   },
+  // 31차 점검: 「물대포이」 — 받침 없는 말 뒤 조사
+  { source: /מכת["״]?זית|\bwater ?cannons?\b/i, from: /물대포이(?=[\s,.!?]|$)/g, to: "물대포가" },
+  { source: /מכת["״]?זית|\bwater ?cannons?\b/i, from: /물대포을(?=[\s,.!?]|$)/g, to: "물대포를" },
+  { source: /מכת["״]?זית|\bwater ?cannons?\b/i, from: /물대포은(?=[\s,.!?]|$)/g, to: "물대포는" },
+  {
+    // 31차 점검: 「Ben Gvir가」「Itamar 벤그비르」 — 한글 표기로 맞춘다
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /(?:Itamar|이타마르)\s+(?:Ben[- ]?Gvir|벤\s?그비르|벤그비르)|\bBen[- ]?Gvir\b|벤\s그비르/g,
+    to: "벤그비르",
+  },
+  {
+    // 31차 점검: 「called to block the road」(촉구)가 「전화했습니다」로
+    source: /\bcall(?:s|ed|ing)?\s+(?:on|for|to)\b|קרא(?:ו|ה)? ל/i,
+    unless: /\b(?:phone|phoned|telephone|rang|hotline|call(?:ed)? (?:him|her|them|me|us)\b)/i,
+    from: /전화(?:를\s*걸었|했)습니다/g,
+    to: "촉구했습니다",
+  },
+  {
+    // 31차 점검: 「Dnipro lost power」(전력이 끊김)가 「권력을 잃었고」로
+    source: /\b(?:lost|loses|losing|without|cut(?:s)?|knock(?:ed|s)? out)\s+(?:its\s+)?power\b|\bpower (?:outages?|cuts?|blackouts?)\b/i,
+    unless: /\b(?:political|grip on power|in power|seize power|power struggle)\b/i,
+    from: /권력을\s*잃었/g,
+    to: "전력이 끊겼",
+  },
+  {
+    source: /\b(?:lost|loses|losing|without|cut(?:s)?|knock(?:ed|s)? out)\s+(?:its\s+)?power\b|\bpower (?:outages?|cuts?|blackouts?)\b/i,
+    unless: /\b(?:political|grip on power|in power|seize power|power struggle)\b/i,
+    from: /권력을\s*잃고/g,
+    to: "전력이 끊기고",
+  },
+  {
+    // 31차 점검: 외무장관 약어 FM이 그대로 남음
+    source: /\bFMs?\b/,
+    from: /(?<![A-Za-z])FMs?(?![A-Za-z])/g,
+    to: "외무장관",
+  },
+  {
+    // 31차 점검: LNG 본문이 「액화천연가스(LPG)」로
+    source: /\bLNG\b|liquefied natural gas/i,
+    unless: /\bLPG\b|liquefied petroleum/i,
+    from: /\(LPG\)/g,
+    to: "(LNG)",
+  },
+  {
+    // 31차 점검: 「money printing」→「돈 인쇄」, 「state payroll」→「주정부 급여」
+    source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i,
+    from: /돈\s*인쇄를/g,
+    to: "통화 발행을",
+  },
+  { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄가/g, to: "통화 발행이" },
+  { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄는/g, to: "통화 발행은" },
+  { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄/g, to: "통화 발행" },
   {
     // 제목 끝 「– military」(군 당국 발표)가 「– 군사」로(28차 점검)
     source: /[–—-]\s*military\s*$/i,
@@ -752,6 +804,14 @@ const COURTS_ADJECTIVE_RE = /(?:ian|ean|ese|ish|i|ic|an|'s|s')$/i;
  * 이미 옮겨 둔 캐시 번역은 아래 사후 교정(`FIXES`)이 고친다.
  */
 const MT_GLOSSARY: Array<[RegExp, string]> = [
+  // 31차 점검: 트레이더판 관용구
+  [/\bscreaming buy\b/gi, "strong buy"],
+  [/\b(?:building|build|builds|built|opening|opens|opened|taking|took|takes) (?:a |his |her |their )?new position\b/gi, "buying a new stake"],
+  [/\bFed(?:eral Reserve)? Minutes\b/g, "Federal Reserve meeting minutes"],
+  [/\b(Economists?|Analysts?|Forecasters?) projects?\b/g, "$1 forecasts"],
+  [/\bstate payroll\b/gi, "public-sector salaries"],
+  [/\bmoney[- ]printing\b/gi, "printing of new money"],
+  [/\bwound up with\b/gi, "ended up holding"],
   // 28차 점검: 「attributed X to Y」가 「생각했습니다」로 — 원인을 Y로 지목한다는 뜻을 살린다
   [/\b(was|were|is|are|been)\s+attributed\s+to\b/gi, "$1 blamed on"],
   [/\battributed\s+(the|its|this|that|their|his|her|it)\s+([^.,;:]{1,40}?)\s+to\b/gi, "blamed $1 $2 on"],

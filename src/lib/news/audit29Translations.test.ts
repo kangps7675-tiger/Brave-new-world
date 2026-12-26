@@ -12,7 +12,7 @@ describe("29차: 남은 오역", () => {
   });
   it("attributed는 원인 지목으로", () => {
     expect(prepareEnglishForKoreanMt("The blast was attributed to a gas leak")).toContain("was blamed on");
-    expect(fixKoreanTranslation("Officials attributed the outage to sabotage", "관리들은 정전이 사보타주라고 생각했습니다")).toContain("원인으로 봤습니다");
+    expect(fixKoreanTranslation("Officials attributed the outage to sabotage", "관리들은 정전이 사보타주라고 생각했습니다")).toContain("사보타주라고 봤습니다");
   });
   it("Groundhog winters·diplomatic housing", () => {
     expect(prepareEnglishForKoreanMt("Ukraine faces Groundhog winters")).toContain("endlessly repeating winters");
