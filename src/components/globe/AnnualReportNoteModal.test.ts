@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, beforeEach } from "vitest";
 import { AnnualReportNoteSheet, HighlightedQuote } from "./AnnualReportNoteModal";
-import { LiveFlashDesk } from "./LiveFlashDesk";
 import { SignalDrawerSections } from "./desk/SignalDrawerSections";
 import { CFR_PPS_2027 } from "@/data/annualReports/cfrPps2027";
 import { ANNUAL_REPORTS } from "@/data/annualReports";

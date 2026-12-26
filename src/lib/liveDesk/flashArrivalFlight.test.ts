@@ -102,7 +102,7 @@ function setupEnv(opts: {
     },
     innerWidth: 1440,
     innerHeight: 900,
-    setTimeout: (_fn: () => void, _ms: number) => 1,
+    setTimeout: () => 1,
     clearTimeout: () => undefined,
     dispatchEvent: (e: Event) => {
       events.push(e as CustomEvent);
