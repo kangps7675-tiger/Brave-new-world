@@ -38,6 +38,18 @@ export const FLASH_ARRIVAL_COOLDOWN_MS = 1_200;
 /** 날아가는 작은 칩 글자 */
 export const FLASH_ARRIVAL_LABEL = { ko: "새 속보", en: "NEW FLASH" } as const;
 
+/** 날아가는 칩 색 — 레드(2026-12-26 지시 「레드」: 강렬한 속보 빨간 톤, 테두리·발광·점 포함) */
+export const FLASH_ARRIVAL_CHIP_COLORS = {
+  background: "#b91c1c",
+  backgroundTop: "#dc2626",
+  backgroundBottom: "#991b1b",
+  border: "#fca5a5",
+  text: "#fff1f2",
+  glow: "rgba(239,68,68,0.85)",
+  dot: "#ffffff",
+  dotGlow: "#fecaca",
+} as const;
+
 export type FlashArrivalPoint = { x: number; y: number };
 
 export type FlashArrivalDetail = {
@@ -208,15 +220,17 @@ function makeFlashChip(en: boolean): HTMLElement {
   const chip = document.createElement("div");
   chip.setAttribute("aria-hidden", "true");
   chip.setAttribute("data-flash-arrival-fly", "1");
-  chip.textContent = en ? FLASH_ARRIVAL_LABEL.en : FLASH_ARRIVAL_LABEL.ko;
-  // 다크 바탕 · 앰버 글자 · 붉은 테두리 — 속보 창 머리말과 같은 톤의 작은 칩
+  const label = en ? FLASH_ARRIVAL_LABEL.en : FLASH_ARRIVAL_LABEL.ko;
+  const c = FLASH_ARRIVAL_CHIP_COLORS;
+  // 레드 속보 칩 — 빨간 발광 점 + 빨간 그라데이션 바탕 + 밝은 빨강 테두리·발광
+  chip.innerHTML = `<span aria-hidden="true" data-flash-arrival-dot="1" style="display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:${c.dot};box-shadow:0 0 6px 1px ${c.dotGlow};vertical-align:middle"></span>${label}`;
   Object.assign(chip.style, {
     position: "fixed",
     left: "0px",
     top: "0px",
     zIndex: String(z("toast")),
     margin: "0",
-    padding: "3px 7px",
+    padding: "3px 8px",
     pointerEvents: "none",
     userSelect: "none",
     whiteSpace: "nowrap",
@@ -225,11 +239,13 @@ function makeFlashChip(en: boolean): HTMLElement {
     fontWeight: "700",
     lineHeight: "1",
     letterSpacing: "0.08em",
-    color: "#fcd34d",
-    backgroundColor: "#1c0a0a",
-    border: "1.5px solid #ef4444",
+    color: c.text,
+    backgroundColor: c.background,
+    backgroundImage: `linear-gradient(180deg, ${c.backgroundTop} 0%, ${c.backgroundBottom} 100%)`,
+    border: `1.5px solid ${c.border}`,
     borderRadius: "2px",
-    boxShadow: "0 6px 18px rgba(0, 0, 0, 0.55)",
+    boxShadow: `0 0 0 1px rgba(239,68,68,0.55), 0 0 16px ${c.glow}, 0 6px 18px rgba(0, 0, 0, 0.55)`,
+    textShadow: `0 0 8px ${c.dotGlow}`,
     transformOrigin: "50% 50%",
     willChange: "transform, opacity",
   });

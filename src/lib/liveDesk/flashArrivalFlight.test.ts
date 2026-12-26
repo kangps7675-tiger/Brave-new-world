@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  FLASH_ARRIVAL_CHIP_COLORS,
   FLASH_ARRIVAL_COOLDOWN_MS,
   FLASH_ARRIVAL_EVENT,
   FLASH_ARRIVAL_FLY_MS,
@@ -35,6 +36,7 @@ type FakeEl = {
   attrs: Map<string, string>;
   style: Record<string, string>;
   textContent: string;
+  innerHTML: string;
   removed: boolean;
   classes: Set<string>;
   classList: { add: (c: string) => void; remove: (c: string) => void; contains: (c: string) => boolean };
@@ -55,6 +57,7 @@ function fakeEl(box: DOMRect, animateImpl?: ReturnType<typeof vi.fn>): FakeEl {
     attrs: new Map(),
     style: {},
     textContent: "",
+    innerHTML: "",
     removed: false,
     classes,
     classList: {
@@ -278,7 +281,13 @@ describe("비행 · 착지 · 쿨다운", () => {
     expect(appended[0]).toBe(chip);
     expect(chip.getAttribute("data-flash-arrival-fly")).toBe("1");
     expect(chip.getAttribute("aria-hidden")).toBe("true");
-    expect(chip.textContent).toBe(FLASH_ARRIVAL_LABEL.ko);
+    expect(chip.innerHTML).toContain(FLASH_ARRIVAL_LABEL.ko);
+    // 레드 속보 칩 — 점·테두리·발광
+    expect(chip.innerHTML).toContain("data-flash-arrival-dot");
+    expect(chip.style.border).toContain(FLASH_ARRIVAL_CHIP_COLORS.border);
+    expect(chip.style.boxShadow).toContain(FLASH_ARRIVAL_CHIP_COLORS.glow);
+    expect(chip.style.backgroundColor).toBe(FLASH_ARRIVAL_CHIP_COLORS.background);
+    expect(chip.style.backgroundImage).toContain(FLASH_ARRIVAL_CHIP_COLORS.backgroundTop);
     expect(chip.style.position).toBe("fixed");
     expect(chip.style.pointerEvents).toBe("none");
     // 출발점은 상단 중앙(720, 67.5)
@@ -299,7 +308,7 @@ describe("비행 · 착지 · 쿨다운", () => {
     setupEnv({ toggle, chip });
     const onLanded = vi.fn();
     expect(runFlashArrivalFlight({ now: 1_000, en: true, onLanded })).toBe(true);
-    expect(chip.textContent).toBe(FLASH_ARRIVAL_LABEL.en);
+    expect(chip.innerHTML).toContain(FLASH_ARRIVAL_LABEL.en);
     for (const fn of anim.listeners.finish ?? []) fn();
     expect(toggle.classes.has(FLASH_ARRIVAL_PULSE_CLASS)).toBe(true);
     expect(onLanded).toHaveBeenCalledWith({ el: toggle, kind: "toggle" });
@@ -323,6 +332,33 @@ describe("비행 · 착지 · 쿨다운", () => {
     const { appended } = setupEnv({ reduced: true, header, chip });
     expect(flyFlashArrivalChip({ target: header as unknown as HTMLElement })).toBe(false);
     expect(appended).toHaveLength(0);
+  });
+});
+
+describe("레드 속보 칩 색 (2026-12-26 지시 「레드」)", () => {
+  it("칩 색은 강렬한 빨강 톤 — 바탕·테두리·발광·점 모두 레드 계열이다", () => {
+    const hexToRgb = (hex: string) => {
+      const h = hex.replace("#", "");
+      return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    };
+    // 빨강 계열 — 초록·파랑보다 확실히 붉고(hue<15°) 밝기가 충분한 톤
+    const isRed = (hex: string) => {
+      const [r, g, b] = hexToRgb(hex);
+      return r! >= 150 && r! > g! && r! >= b! && r! - Math.max(g!, b!) >= 40;
+    };
+    expect(isRed(FLASH_ARRIVAL_CHIP_COLORS.background)).toBe(true);
+    expect(isRed(FLASH_ARRIVAL_CHIP_COLORS.backgroundTop)).toBe(true);
+    expect(isRed(FLASH_ARRIVAL_CHIP_COLORS.backgroundBottom)).toBe(true);
+    expect(isRed(FLASH_ARRIVAL_CHIP_COLORS.border)).toBe(true);
+    expect(FLASH_ARRIVAL_CHIP_COLORS.glow).toContain("239,68,68");
+    const chip = fakeEl(rect(0, 0, 0, 0));
+    const header = fakeEl(rect(1140, 110, 330, 36));
+    setupEnv({ header, chip });
+    expect(runFlashArrivalFlight({ now: 1_000 })).toBe(true);
+    expect(chip.style.backgroundImage).toContain("linear-gradient");
+    expect(chip.style.boxShadow).toContain("0 0 16px");
+    expect(chip.innerHTML).toContain("border-radius:50%");
+    expect(chip.style.color).toBe(FLASH_ARRIVAL_CHIP_COLORS.text);
   });
 });
 
