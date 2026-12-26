@@ -27,7 +27,9 @@ import {
   detectTankerVipSurges,
   sameTankerVipSurgeList,
   type TankerVipSurge,
+  type TankerVipTrailPoint,
 } from "@/lib/tankerVipSurge";
+import { mergeObservedSurgeTrails } from "@/lib/tankerSurgeTrails";
 import {
   airTrafficDistNm,
   liveAirTrafficFetchMax,
@@ -146,6 +148,12 @@ export function useLiveVesselAirPolling({
 
   /** 군용기 원본(전체) — 필터를 꺼도 다시 받지 않고 바로 펼칠 수 있게 들고 있는다. */
   const milAllRef = useRef<MilitaryAircraft[]>([]);
+  /**
+   * 집결 기체만의 세션 관측 궤적 — 폴링으로 실제로 받은 좌표만 기체별로 쌓는다.
+   * D1 이력(adsb_track_history)이 없거나 늦을 때 궤적을 이어 주는 보완이며,
+   * 여기에 좌표를 지어내 넣지는 않는다.
+   */
+  const tankerTrailBufferRef = useRef<Map<string, TankerVipTrailPoint[]>>(new Map());
   /** 전 세계 민간 항적을 마지막으로 꽉 채워 받은 시각과 대수 — 얇은 응답이 덮지 않게 비교한다 */
   const civFleetRef = useRef<{ at: number; count: number } | null>(null);
   const milCoreOnlyRef = useRef(showMilitaryAirCoreOnly);
@@ -389,13 +397,25 @@ export function useLiveVesselAirPolling({
           : Array.isArray(payload.tankerVipSurges)
             ? payload.tankerVipSurges
             : detectTankerVipSurges(all);
+      // 집결 기체의 궤적: D1 이력(서버) + 이 탭이 실제로 받은 좌표(세션 링버퍼)를 합친다
+      let nextSurgesWithTrails = nextSurges;
+      if (nextSurges.length > 0) {
+        const observedAt = payload.asOf ?? payload.receivedAt ?? new Date().toISOString();
+        nextSurgesWithTrails = mergeObservedSurgeTrails(
+          nextSurges,
+          tankerTrailBufferRef.current,
+          observedAt,
+        );
+      } else if (tankerTrailBufferRef.current.size > 0) {
+        tankerTrailBufferRef.current.clear();
+      }
       milAllRef.current = all;
       milCommitRef.current(() => {
         if (economyRef.current || !showMilRef.current) return;
         milLoadedRef.current = true;
         setMilAircraft((prev) => (sameAircraftList(prev, nextList) ? prev : nextList));
         setTankerVipSurges((prev) =>
-          sameTankerVipSurgeList(prev, nextSurges) ? prev : nextSurges,
+          sameTankerVipSurgeList(prev, nextSurgesWithTrails) ? prev : nextSurgesWithTrails,
         );
       });
       onFeedStatus?.("mil", {
@@ -679,6 +699,7 @@ export function useLiveVesselAirPolling({
   useEffect(() => {
     if (isEconomyViewer || !showMilitaryActivity) {
       milAllRef.current = [];
+      tankerTrailBufferRef.current.clear();
       setMilAircraft((prev) => (prev.length === 0 ? prev : []));
       // 레이어를 끄면 낡은 집결 배지가 남지 않게 같이 비운다
       setTankerVipSurges((prev) => (prev.length === 0 ? prev : []));

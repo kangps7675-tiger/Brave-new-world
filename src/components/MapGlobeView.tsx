@@ -92,6 +92,15 @@ import {
   subscribeCarrierRangeOverlay,
 } from "@/lib/carrierRangeStore";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
+import {
+  TANKER_SURGE_TRAIL_COLOR,
+  TANKER_SURGE_TRAIL_GLOW_COLOR,
+  TANKER_SURGE_TRAIL_GLOW_LAYER_ID,
+  TANKER_SURGE_TRAIL_LABEL_LAYER_ID,
+  TANKER_SURGE_TRAIL_LINE_LAYER_ID,
+  TANKER_SURGE_TRAIL_POINT_LAYER_ID,
+  TANKER_SURGE_TRAIL_SOURCE_ID,
+} from "@/lib/tankerSurgeTrails";
 import { isHoverablePolygonFeature } from "@/lib/globeHoverTargets";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
 import { blocFillOpacity, blocOutlineOpacity } from "@/lib/globeOverlayFade";
@@ -752,6 +761,8 @@ export interface MapGlobeViewProps {
   gdeltPinSymbolsData?: GeoJSON.FeatureCollection;
   /** VIINA 최근 72시간 사건 점 — circle 레이어 (viinaEventDots.ts) */
   viinaEventDotsData?: GeoJSON.FeatureCollection;
+  /** 급유기·VIP 집결 기체의 비행 궤적(보라색 선)과 콜사인·등록번호 라벨 — GeoJSON (tankerSurgeTrails.ts) */
+  tankerSurgeTrailsData?: GeoJSON.FeatureCollection;
   gdeltPinSymbolsItems?: unknown[];
   onGdeltPinClick?: (item: unknown) => void;
   onGdeltPinHover?: (item: unknown | null) => void;
@@ -2348,6 +2359,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.viinaEventDotsData as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.viinaEventDotsData]);
+  /**
+   * 급유기·VIP 집결 기체의 궤적·라벨. 상위에서 이미 구운 FeatureCollection을 그대로 쓴다.
+   * 집결이 없으면 빈 FeatureCollection이라 소스·레이어를 그리지 않는다.
+   */
+  const tankerSurgeTrailsGeoJson = useMemo(() => {
+    const raw = props.tankerSurgeTrailsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.tankerSurgeTrailsData]);
   const gdeltPinSymbolsItems = useMemo(
     () => (props.gdeltPinSymbolsItems as unknown[]) ?? EMPTY_GDELT_PIN_ITEMS,
     [props.gdeltPinSymbolsItems],
@@ -5567,6 +5586,95 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   0,
                   0.92,
                 ],
+              }}
+            />
+          </Source>
+        ) : null}
+
+        {/*
+         * 급유기·VIP 집결 기체 전용 — 보라색 비행 궤적 + 콜사인·등록번호 라벨.
+         * 집결 경보에 포함된 기체만 들어온다(일반 군용기에는 그리지 않는다).
+         * 선 기능은 관측 점이 2개 이상일 때만 상위에서 만들어진다 — 1점이면 점·라벨만.
+         */}
+        {tankerSurgeTrailsGeoJson.features.length > 0 ? (
+          <Source
+            id={TANKER_SURGE_TRAIL_SOURCE_ID}
+            type="geojson"
+            data={tankerSurgeTrailsGeoJson}
+          >
+            <Layer
+              id={TANKER_SURGE_TRAIL_GLOW_LAYER_ID}
+              type="line"
+              filter={["==", ["get", "kind"], "trail"]}
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": TANKER_SURGE_TRAIL_GLOW_COLOR,
+                "line-width": 9,
+                "line-blur": 7,
+                "line-opacity": 0.3,
+              }}
+            />
+            <Layer
+              id={TANKER_SURGE_TRAIL_LINE_LAYER_ID}
+              type="line"
+              filter={["==", ["get", "kind"], "trail"]}
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": TANKER_SURGE_TRAIL_COLOR,
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  1.5,
+                  1.4,
+                  5,
+                  2.4,
+                  8,
+                  3,
+                ],
+                "line-opacity": 0.95,
+              }}
+            />
+            <Layer
+              id={TANKER_SURGE_TRAIL_POINT_LAYER_ID}
+              type="circle"
+              filter={["==", ["get", "kind"], "aircraft"]}
+              paint={{
+                "circle-radius": 3.2,
+                "circle-color": "rgba(192, 132, 252, 0.22)",
+                "circle-stroke-color": TANKER_SURGE_TRAIL_GLOW_COLOR,
+                "circle-stroke-width": 1.2,
+              }}
+            />
+            <Layer
+              id={TANKER_SURGE_TRAIL_LABEL_LAYER_ID}
+              type="symbol"
+              filter={["==", ["get", "kind"], "aircraft"]}
+              layout={{
+                "text-field": ["get", "label"],
+                "text-size": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  1.5,
+                  9,
+                  6,
+                  11,
+                  9,
+                  12,
+                ],
+                "text-offset": [0, 1.5],
+                "text-anchor": "top",
+                "text-optional": true,
+                "text-allow-overlap": false,
+                "text-ignore-placement": false,
+                "text-font": ["Noto Sans Regular"],
+                "text-max-width": 9,
+              }}
+              paint={{
+                "text-color": "#f3e8ff",
+                "text-halo-color": "rgba(20, 8, 40, 0.9)",
+                "text-halo-width": 1.2,
               }}
             />
           </Source>
