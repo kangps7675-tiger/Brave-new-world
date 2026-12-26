@@ -9,7 +9,6 @@ import { trackEvent } from "@/lib/trackClient";
 import { buildSceneUrl } from "@/lib/sceneLink";
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import type { ViewerMode } from "@/lib/viewPackages";
-import { useBasemapTone } from "@/hooks/useBasemapTone";
 import { LineIcon } from "@/components/ui/LineIcon";
 
 const DISCORD_INVITE =
@@ -135,7 +134,6 @@ export function UtilityChromeMenu({
   const copy = MENU_COPY[lang] ?? MENU_COPY.ko;
   const tipCopy = PARCHMENT_PRO_TIP_COPY[lang] ?? PARCHMENT_PRO_TIP_COPY.ko;
   const menuId = useId();
-  const light = useBasemapTone() === "light";
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [tipsOpen, setTipsOpen] = useState(false);
@@ -221,9 +219,8 @@ export function UtilityChromeMenu({
     dismiss();
   }, [dismiss, lang]);
 
-  const itemClass = light
-    ? "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-slate-800 transition hover:bg-slate-100 disabled:opacity-55"
-    : "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-caption font-medium text-sky-50/95 transition hover:bg-sky-400/10 disabled:opacity-55";
+  const itemClass =
+    "flex w-full items-center gap-2 rounded-[2px] px-2.5 py-2 text-left text-caption font-medium text-cv-termText transition hover:bg-cv-amber/10 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber disabled:opacity-55";
 
   /** 좌측 메뉴 드롭다운 안에서는 햄버거를 한 번 더 누르지 않고 항목을 바로 보여 줌 */
   const inlineInDrawer = menuAlign === "left" || flat;
@@ -273,19 +270,19 @@ export function UtilityChromeMenu({
             </button>
           ) : null}
           <div
-            className={`my-1 border-t ${light ? "border-slate-200" : "border-sky-300/15"}`}
+            className="my-1 border-t border-cv-termLine"
             role="separator"
           />
         </div>
       ) : null}
 
       {showProTip ? (
-        <div className="rounded-lg">
+        <div className="rounded-[2px]">
           <button
             type="button"
             role="menuitem"
             aria-expanded={tipsOpen}
-            className={`${itemClass} ${light ? "text-amber-800" : "text-[#f0d9a8]"}`}
+            className={`${itemClass} text-cv-amberText`}
             onClick={() => setTipsOpen((prev) => !prev)}
           >
             <LineIcon name="spark" />
@@ -296,9 +293,7 @@ export function UtilityChromeMenu({
           </button>
           {tipsOpen ? (
             <ol
-              className={`m-0 space-y-1.5 px-2.5 pb-2 pt-0.5 text-meta leading-snug ${
-                light ? "text-slate-600" : "text-sky-100/75"
-              }`}
+              className="m-0 space-y-1.5 px-2.5 pb-2 pt-0.5 text-meta leading-snug text-cv-termText2"
             >
               {tipCopy.tips.map((tip, index) => (
                 <li key={tip} className="flex gap-1.5">
@@ -337,7 +332,7 @@ export function UtilityChromeMenu({
         <button
           type="button"
           role="menuitem"
-          className={`${itemClass} text-[#c4b5fd]`}
+          className={itemClass}
           onClick={handleDiscord}
         >
           <LineIcon name="chat" />
@@ -418,7 +413,7 @@ export function UtilityChromeMenu({
         <button
           type="button"
           role="menuitem"
-          className={`${itemClass} text-sky-200`}
+          className={itemClass}
           onClick={() => runAndClose(onOpenSources)}
         >
           <LineIcon name="books" />
@@ -430,7 +425,7 @@ export function UtilityChromeMenu({
         <button
           type="button"
           role="menuitem"
-          className={`${itemClass} text-amber-100`}
+          className={itemClass}
           onClick={() => runAndClose(onOpenParchment)}
         >
           <LineIcon name="document" />
@@ -441,7 +436,7 @@ export function UtilityChromeMenu({
       {footerLink ? (
         <>
           <div
-            className={`my-1 border-t ${light ? "border-slate-200" : "border-sky-300/15"}`}
+            className="my-1 border-t border-cv-termLine"
             role="separator"
           />
           <Link
@@ -474,11 +469,7 @@ export function UtilityChromeMenu({
         id="utility-chrome-menu-trigger"
         role="menu"
         aria-label={copy.trigger}
-        className={`w-[min(calc(100vw-1.5rem),15.5rem)] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(15,23,42,0.18)] ${
-          light
-            ? "border-slate-200 bg-white"
-            : "border-sky-300/20 bg-[#0c1a2e]"
-        }`}
+        className={`w-[min(calc(100vw-1.5rem),15.5rem)] overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg shadow-[0_18px_48px_rgba(0,0,0,0.7)]`}
       >
         {menuBody}
       </div>
@@ -495,11 +486,7 @@ export function UtilityChromeMenu({
         aria-controls={menuId}
         aria-label={copy.triggerAria}
         onClick={() => setOpen((prev) => !prev)}
-        className={`map-chrome-control flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-meta font-medium shadow-lg transition ${
-          light
-            ? "border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
-            : "border-sky-200/15 bg-[#1e3a5f] text-sky-50/90 hover:border-sky-200/30 hover:bg-[#254875]/95"
-        }`}
+        className={`map-chrome-control flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border border-cv-termLine bg-cv-termBg px-3 text-meta font-medium text-cv-termText shadow-lg transition hover:border-cv-amber/50 hover:text-cv-amberText`}
       >
         <span aria-hidden>☰</span>
         <span>{copy.trigger}</span>
@@ -513,11 +500,7 @@ export function UtilityChromeMenu({
           id={menuId}
           role="menu"
           aria-label={copy.trigger}
-          className={`absolute top-[calc(100%+0.4rem)] right-0 z-[600] w-[min(calc(100vw-1.5rem),15.5rem)] overflow-hidden rounded-2xl border shadow-[0_16px_40px_rgba(15,23,42,0.18)] ${
-            light
-              ? "border-slate-200 bg-white"
-              : "border-sky-300/20 bg-[#0c1a2e]"
-          }`}
+          className={`absolute top-[calc(100%+0.4rem)] right-0 z-[600] w-[min(calc(100vw-1.5rem),15.5rem)] overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg shadow-[0_18px_48px_rgba(0,0,0,0.7)]`}
         >
           {menuBody}
         </div>
