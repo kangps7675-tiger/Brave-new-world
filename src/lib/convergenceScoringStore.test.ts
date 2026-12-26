@@ -1,0 +1,286 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  __resetConvergenceScoringCacheForTests,
+  __resetConvergenceScoringTableReadyForTests,
+  loadConvergenceAccuracy,
+  recordConvergenceAlerts,
+} from "./convergenceScoringStore";
+import type { ConvergenceAlertRecord } from "./convergenceAlertReport";
+
+/**
+ * 수렴 경보 적중 채점 저장소 — 가짜 D1로 «무엇을 읽고, 무엇을 처음 한 번만 쓰는가»만 본다.
+ *  - 기록 0건이면 collecting(200) · hitRate null.
+ *  - D1을 못 읽으면 unavailable(ok:false) — 「0건」과 섞지 않는다.
+ *  - 확정 결과(hit·miss)는 처음 한 번만 UPDATE 로 적고, 이미 적은 결과는 덮어쓰지 않는다.
+ *  - 60초 기억.
+ */
+
+type AlertDbRow = {
+  id: string;
+  flashpoint_id: string;
+  triggered_at: number;
+  center_lat: number;
+  center_lng: number;
+  bounds_json: string | null;
+  axes_json: string | null;
+  axis_count: number;
+  tier: string;
+  outcome: string | null;
+  outcome_event_id: string | null;
+  outcome_event_title: string | null;
+  outcome_event_at: number | null;
+  outcome_distance_km: number | null;
+  outcome_event_source: string | null;
+  outcome_event_url: string | null;
+  outcome_at: number | null;
+};
+
+const NOW = Date.parse("2026-12-26T12:00:00Z");
+const HOUR = 3_600_000;
+
+const state = vi.hoisted(() => ({
+  alertRows: [] as AlertDbRow[],
+  ukmtoRows: [] as Array<Record<string, unknown>>,
+  snapshotRows: [] as Array<Record<string, unknown>>,
+  runs: [] as string[],
+  fail: false,
+  allCalls: 0,
+  changes: 1,
+}));
+
+vi.mock("@/db", () => ({
+  getDb: async () => {
+    if (state.fail) throw Object.assign(new Error("D1 unavailable"), { code: "D1_UNAVAILABLE" });
+    return {
+      run: async (query: unknown) => {
+        state.runs.push(JSON.stringify(query));
+        return { meta: { changes: state.changes } };
+      },
+      all: async (query: unknown) => {
+        state.allCalls += 1;
+        const text = JSON.stringify(query);
+        if (text.includes("convergence_alert_records")) return state.alertRows;
+        if (text.includes("ukmto_incidents")) return state.ukmtoRows;
+        if (text.includes("news_stream_snapshots")) return state.snapshotRows;
+        return [];
+      },
+    };
+  },
+}));
+
+function alertRow(over: Partial<AlertDbRow> = {}): AlertDbRow {
+  return {
+    id: "fp-taiwan-strait:1",
+    flashpoint_id: "fp-taiwan-strait",
+    triggered_at: NOW - 80 * HOUR,
+    center_lat: 24.5,
+    center_lng: 119.5,
+    bounds_json: JSON.stringify({ minLat: 21.5, maxLat: 26.5, minLng: 117, maxLng: 123 }),
+    axes_json: JSON.stringify(["항공·해상", "예측시장", "공식발표"]),
+    axis_count: 3,
+    tier: "elevated",
+    outcome: null,
+    outcome_event_id: null,
+    outcome_event_title: null,
+    outcome_event_at: null,
+    outcome_distance_km: null,
+    outcome_event_source: null,
+    outcome_event_url: null,
+    outcome_at: null,
+    ...over,
+  };
+}
+
+function record(over: Partial<ConvergenceAlertRecord> = {}): ConvergenceAlertRecord {
+  return {
+    id: "fp-taiwan-strait:99",
+    flashpointId: "fp-taiwan-strait",
+    triggeredAt: NOW - 60_000,
+    centerLat: 24.5,
+    centerLng: 119.5,
+    bounds: { minLat: 21.5, maxLat: 26.5, minLng: 117, maxLng: 123 },
+    axes: ["항공·해상", "예측시장", "공식발표"],
+    axisCount: 3,
+    tier: "elevated",
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  state.alertRows = [];
+  state.ukmtoRows = [];
+  state.snapshotRows = [];
+  state.runs = [];
+  state.fail = false;
+  state.allCalls = 0;
+  state.changes = 1;
+  __resetConvergenceScoringTableReadyForTests();
+  __resetConvergenceScoringCacheForTests();
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("loadConvergenceAccuracy", () => {
+  it("경보 기록이 0건이면 collecting · summary 0 · hitRate null", async () => {
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.ok).toBe(true);
+    expect(payload.status).toBe("collecting");
+    expect(payload.summary).toMatchObject({
+      totalEvaluated: 0,
+      hits: 0,
+      misses: 0,
+      pending: 0,
+      hitRate: null,
+      sampleStatus: "insufficient",
+    });
+    expect(payload.recent).toEqual([]);
+    expect(payload.sources.alertsRecorded).toBe(0);
+  });
+
+  it("72h 안에 반경 안 UKMTO 공식 사건이 있으면 hit 로 채점하고 처음 한 번만 표에 적는다", async () => {
+    state.alertRows = [alertRow()];
+    state.ukmtoRows = [
+      {
+        id: "u-1",
+        lat: 24.7,
+        lng: 119.6,
+        incident_type_name: "Attack",
+        place: "Taiwan Strait",
+        detail: "vessel attacked",
+        utc_date_of_incident: "2026-12-24T10:00:00Z",
+        utc_date_created: "2026-12-24T10:30:00Z",
+      },
+    ];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.status).toBe("live");
+    expect(payload.summary.hits).toBe(1);
+    expect(payload.summary.misses).toBe(0);
+    expect(payload.summary.pending).toBe(0);
+    expect(payload.summary.hitRate).toBeNull(); // 표본 1건 — 비율을 말하지 않는다
+    expect(payload.recent[0]).toMatchObject({
+      id: "fp-taiwan-strait:1",
+      state: "hit",
+      matchedEvent: { id: "ukmto:u-1", title: "Attack · Taiwan Strait" },
+    });
+    expect(payload.sources).toMatchObject({ alertsRecorded: 1, eventsConsidered: 1, officialEvents: 1, newsEvents: 0 });
+
+    // DDL 4줄 + UPDATE 1줄
+    const updates = state.runs.filter((q) => q.includes("UPDATE convergence_alert_records"));
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toContain("hit");
+    expect(updates[0]).toContain("ukmto:u-1");
+  });
+
+  it("72h 가 지나고 사건이 없으면 miss 로 채점한다", async () => {
+    state.alertRows = [alertRow()];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.summary.misses).toBe(1);
+    expect(payload.recent[0]!.state).toBe("miss");
+    expect(state.runs.some((q) => q.includes("UPDATE convergence_alert_records") && q.includes("miss"))).toBe(true);
+  });
+
+  it("아직 72h 가 지나지 않았고 사건도 없으면 pending — 표에 적지 않는다", async () => {
+    state.alertRows = [alertRow({ triggered_at: NOW - 10 * HOUR })];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.summary.pending).toBe(1);
+    expect(payload.recent[0]!.state).toBe("pending");
+    expect(state.runs.filter((q) => q.includes("UPDATE convergence_alert_records"))).toHaveLength(0);
+  });
+
+  it("이미 적은 결과는 덮어쓰지 않는다 — 지금 사건이 없어도 저장된 hit 를 그대로 보여 준다", async () => {
+    state.alertRows = [
+      alertRow({
+        outcome: "hit",
+        outcome_event_id: "news:old",
+        outcome_event_title: "stored event",
+        outcome_event_at: NOW - 70 * HOUR,
+        outcome_distance_km: 12.3,
+        outcome_event_source: "Wire",
+        outcome_event_url: "https://example.com/a",
+        outcome_at: NOW - 60 * HOUR,
+      }),
+    ];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.recent[0]).toMatchObject({
+      state: "hit",
+      matchedEvent: { id: "news:old", title: "stored event", distanceKm: 12.3, source: "Wire" },
+    });
+    expect(state.runs.filter((q) => q.includes("UPDATE convergence_alert_records"))).toHaveLength(0);
+  });
+
+  it("뉴스 스냅샷의 확인된 핀도 사건으로 센다", async () => {
+    state.alertRows = [alertRow({ triggered_at: NOW - 12 * HOUR, outcome: null })];
+    state.snapshotRows = [
+      {
+        cache_key: "news:default:ko",
+        fetched_at: "2026-12-26T06:00:00Z",
+        payload_json: JSON.stringify({
+          hero: {
+            id: "h1",
+            title: "Drills near strait",
+            titleKo: "해협 인근 훈련",
+            link: "https://example.com/n",
+            pubDate: "2026-12-26T05:00:00Z",
+            trustTier: 2,
+            lat: 24.6,
+            lng: 119.4,
+            verdict: { verdict: "confirmed", tier1Confirmed: true },
+          },
+        }),
+      },
+    ];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.summary.hits).toBe(1);
+    expect(payload.recent[0]!.matchedEvent?.id).toBe("news:h1");
+    expect(payload.sources).toMatchObject({ newsEvents: 1, officialEvents: 0 });
+  });
+
+  it("D1을 못 읽으면 unavailable · ok:false (0건과 섞지 않는다)", async () => {
+    state.fail = true;
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.ok).toBe(false);
+    expect(payload.status).toBe("unavailable");
+    expect(payload.recent).toEqual([]);
+  });
+
+  it("60초 기억 — 같은 limit 재요청은 D1 을 다시 읽지 않는다", async () => {
+    state.alertRows = [alertRow({ triggered_at: NOW - 10 * HOUR })];
+    await loadConvergenceAccuracy({ now: NOW });
+    const callsAfterFirst = state.allCalls;
+    await loadConvergenceAccuracy({ now: NOW + 30_000 });
+    expect(state.allCalls).toBe(callsAfterFirst);
+    await loadConvergenceAccuracy({ now: NOW + 61_000 });
+    expect(state.allCalls).toBeGreaterThan(callsAfterFirst);
+  });
+});
+
+describe("recordConvergenceAlerts", () => {
+  it("발화 보고를 append-only 로 넣고 결과 건수를 돌려준다", async () => {
+    const result = await recordConvergenceAlerts([record(), record({ id: "fp-korea-nll:99" })], NOW);
+    expect(result).toEqual({ inserted: 2, skipped: 0, failed: 0 });
+    const inserts = state.runs.filter((q) => q.includes("INSERT OR IGNORE INTO convergence_alert_records"));
+    expect(inserts).toHaveLength(2);
+    expect(inserts[0]).toContain("fp-taiwan-strait:99");
+  });
+
+  it("이미 있는 id(IGNORE)는 skipped 로 센다", async () => {
+    state.changes = 0;
+    const result = await recordConvergenceAlerts([record()], NOW);
+    expect(result).toEqual({ inserted: 0, skipped: 1, failed: 0 });
+  });
+
+  it("빈 목록은 아무것도 하지 않는다", async () => {
+    const result = await recordConvergenceAlerts([], NOW);
+    expect(result).toEqual({ inserted: 0, skipped: 0, failed: 0 });
+    expect(state.runs).toEqual([]);
+  });
+
+  it("D1이 죽어도 예외를 던지지 않고 failed 로 센다", async () => {
+    state.fail = true;
+    const result = await recordConvergenceAlerts([record()], NOW);
+    expect(result.failed).toBe(1);
+    expect(result.inserted).toBe(0);
+  });
+});
