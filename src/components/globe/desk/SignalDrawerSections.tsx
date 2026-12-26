@@ -87,6 +87,7 @@ import { keyVoicesFrom, spreadVoices, type KeyVoice } from "@/lib/leadership/key
 import { peopleNewsFrom } from "@/lib/leadership/leaderIndex";
 import { LeadershipTrendsPanel } from "@/components/leadership/LeadershipTrendsPanel";
 import { UnifiedPreEventTimelinePanel } from "@/components/globe/UnifiedPreEventTimelinePanel";
+import { EarlyWarningLayersPanel } from "@/components/globe/EarlyWarningLayersPanel";
 
 /** 하단 서랍 「시그널」·「자료·보고서」 안의 압축 알약 */
 export type SignalDrawerPill = "board" | "early" | "ukmto" | "defense" | "mil" | "primary" | "voices" | "shelf" | "thinktank";
@@ -892,14 +893,20 @@ export function SignalDrawerSections({
         </div>
       ) : null}
 
-      {/* 조기경보 — D-Day 통합 징후 타임라인 · 시장 공포 축 · 국영통신사 동시 논조 변화 */}
+      {/* 조기경보 — D-Day 통합 징후 타임라인 · 시장 공포 축 · 국영통신사 동시 논조 변화 · 2차 배선 레이어 4종 */}
       {showEarlyWarning ? (
-        <div data-desk-early-warning>
+        <div data-desk-early-warning className="space-y-2">
           <UnifiedPreEventTimelinePanel
             lang={lang}
             newsPool={newsPool}
             stateMediaFeed={stateMediaFeed}
             enabled={pill === "early"}
+          />
+          {/* ② BGP 경로 이상 · ② AIS 끄기 · ③ 공역 텅 빔 · ③ 레이스트랙 원형 체공 */}
+          <EarlyWarningLayersPanel
+            lang={lang}
+            enabled={pill === "early"}
+            onFlyToCoords={onFlyToCoords}
           />
         </div>
       ) : null}

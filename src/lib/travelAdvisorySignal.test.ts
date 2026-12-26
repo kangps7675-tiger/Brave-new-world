@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  TRAVEL_ADVISORY_FRESHNESS_WINDOW_MS,
   TRAVEL_ADVISORY_SOURCES,
   buildTravelAdvisoryPayload,
   classifyKrMofaNotice,
@@ -11,9 +12,12 @@ import {
   parseKrMofaTravelNotices,
   parseUkFcdoTravelAdvice,
   parseUsStateTravelAdvisories,
+  resolveActiveTravelAdvisories,
   resolveAdvisoryLink,
   sanitizeAdvisoryText,
+  travelAdvisoryExpiryMs,
   unavailableTravelAdvisories,
+  type TravelAdvisoryItem,
 } from "./travelAdvisorySignal";
 
 /**
@@ -414,5 +418,242 @@ describe("응답 모델", () => {
     expect(payload.items).toEqual([]);
     expect(payload.sources.every((s) => !s.ok)).toBe(true);
     expect(payload.counts.bySeverity.evacuation_or_departure).toBe(0);
+  });
+});
+
+describe("활성·최신 규칙 — resolveActiveTravelAdvisories", () => {
+  const NOW = Date.UTC(2026, 11, 26, 12, 0);
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
+  const daysBefore = (days: number) => NOW - days * DAY;
+
+  function advisory(over: Partial<TravelAdvisoryItem> = {}, publishedAtMs: number | null = daysBefore(1)): TravelAdvisoryItem {
+    return {
+      id: "us-state:haiti",
+      source: "us-state",
+      agencyKo: "미국 국무부",
+      agencyEn: "U.S. Department of State",
+      country: "Haiti",
+      title: "Haiti - Level 4: Do Not Travel",
+      summary: "Do not travel to Haiti.",
+      url: null,
+      publishedAt: publishedAtMs == null ? null : new Date(publishedAtMs).toISOString(),
+      publishedAtMs,
+      publishedPrecision: "date",
+      level: 4,
+      levelLabelKo: "Level 4 · 여행 금지",
+      levelLabelEn: "Level 4 · Do not travel",
+      severity: "level_4_do_not_travel",
+      escalated: true,
+      urgent: true,
+      matchedTerms: ["Level 4: Do Not Travel"],
+      ...over,
+    };
+  }
+
+  const okStatuses = TRAVEL_ADVISORY_SOURCES.map((def) => ({
+    id: def.id,
+    nameKo: def.nameKo,
+    nameEn: def.nameEn,
+    url: def.url,
+    ok: true,
+    parsed: 1,
+    escalated: 1,
+    error: null,
+  }));
+
+  it("신선한 최신 긴급 경보는 그대로 남는다", () => {
+    const fresh = advisory({ id: "us-state:haiti" }, daysBefore(2));
+    expect(resolveActiveTravelAdvisories([fresh], NOW).map((i) => i.id)).toEqual(["us-state:haiti"]);
+  });
+
+  it("오래된 경보는 내린다 — 7일 창을 넘기면 빼고, 경계는 지킨다", () => {
+    expect(TRAVEL_ADVISORY_FRESHNESS_WINDOW_MS).toBe(7 * DAY);
+    const freshL3 = advisory(
+      { id: "us-state:uae", country: "United Arab Emirates", level: 3, severity: "level_3_elevated", urgent: false },
+      NOW - 6 * DAY,
+    );
+    const staleL4 = advisory({ id: "us-state:haiti" }, NOW - 8 * DAY);
+    expect(resolveActiveTravelAdvisories([freshL3, staleL4], NOW).map((i) => i.id)).toEqual(["us-state:uae"]);
+
+    const edgeIn = advisory({ id: "us-state:edge-in", country: "Edge In" }, NOW - TRAVEL_ADVISORY_FRESHNESS_WINDOW_MS);
+    const edgeOut = advisory(
+      { id: "us-state:edge-out", country: "Edge Out" },
+      NOW - TRAVEL_ADVISORY_FRESHNESS_WINDOW_MS - 1,
+    );
+    expect(resolveActiveTravelAdvisories([edgeIn, edgeOut], NOW).map((i) => i.id)).toEqual(["us-state:edge-in"]);
+  });
+
+  it("만료 시각(validUntil·expiresAt)이 지난 경보는 발령이 최근이어도 내린다", () => {
+    const expired = advisory(
+      { id: "us-state:expired", country: "Expired", validUntil: new Date(NOW - HOUR).toISOString() },
+      daysBefore(1),
+    );
+    const expiresAtNow = advisory(
+      { id: "us-state:expires", country: "Expires", expiresAt: new Date(NOW).toISOString() },
+      daysBefore(1),
+    );
+    const stillValid = advisory(
+      { id: "us-state:valid", country: "Still Valid", validUntil: new Date(NOW + HOUR).toISOString() },
+      daysBefore(1),
+    );
+    expect(resolveActiveTravelAdvisories([expired, expiresAtNow, stillValid], NOW).map((i) => i.id)).toEqual([
+      "us-state:valid",
+    ]);
+    expect(travelAdvisoryExpiryMs(expired)).toBe(NOW - HOUR);
+    expect(travelAdvisoryExpiryMs(advisory())).toBeNull();
+  });
+
+  it("같은 국가의 최신 기록이 하향(Level 3)이면 예전 Level 4 는 사라진다", () => {
+    const oldL4 = advisory({ id: "us-state:colombia", country: "Colombia" }, daysBefore(3));
+    const newL3 = advisory(
+      {
+        id: "us-state:colombia",
+        country: "Colombia",
+        title: "Colombia - Level 3: Reconsider Travel",
+        level: 3,
+        levelLabelKo: "Level 3 · 여행 재고",
+        levelLabelEn: "Level 3 · Reconsider travel",
+        severity: "level_3_elevated",
+        urgent: false,
+        matchedTerms: ["Level 3: Reconsider Travel"],
+      },
+      daysBefore(1),
+    );
+    const active = resolveActiveTravelAdvisories([oldL4, newL3], NOW);
+    expect(active).toHaveLength(1);
+    expect(active[0]!.severity).toBe("level_3_elevated");
+    expect(active[0]!.urgent).toBe(false);
+  });
+
+  it("같은 국가의 최신 기록이 해제(downgrade)면 활성 목록에서도 빠진다", () => {
+    const oldL4 = advisory({ id: "kr-mofa:ATC1", source: "kr-mofa", country: "인도네시아" }, daysBefore(3));
+    const lifted = advisory(
+      {
+        id: "kr-mofa:ATC2",
+        source: "kr-mofa",
+        country: "인도네시아",
+        level: null,
+        severity: "downgrade",
+        escalated: false,
+        urgent: false,
+        matchedTerms: ["해제"],
+      },
+      daysBefore(1),
+    );
+    expect(resolveActiveTravelAdvisories([oldL4, lifted], NOW).filter((i) => i.escalated)).toEqual([]);
+  });
+
+  it("같은 국가·기관에 긴급이 여러 건이면 가장 최신 1건만 남는다", () => {
+    const older = advisory({ id: "us-state:lebanon", country: "Lebanon" }, daysBefore(3));
+    const newer = advisory(
+      {
+        id: "us-state:lebanon",
+        country: "Lebanon",
+        severity: "evacuation_or_departure",
+        matchedTerms: ["ordered departure"],
+      },
+      daysBefore(1),
+    );
+    const active = resolveActiveTravelAdvisories([older, newer], NOW);
+    expect(active).toHaveLength(1);
+    expect(active[0]!.severity).toBe("evacuation_or_departure");
+  });
+
+  it("기관이 다르면 같은 국가라도 따로 센다", () => {
+    const us = advisory({ id: "us-state:haiti", source: "us-state", country: "Haiti" }, daysBefore(2));
+    const uk = advisory(
+      {
+        id: "uk-fcdo:haiti",
+        source: "uk-fcdo",
+        agencyKo: "영국 외무·연방·개발부(FCDO)",
+        agencyEn: "UK Foreign, Commonwealth & Development Office",
+        country: "Haiti",
+      },
+      daysBefore(1),
+    );
+    expect(resolveActiveTravelAdvisories([us, uk], NOW).map((i) => i.id)).toEqual(["uk-fcdo:haiti", "us-state:haiti"]);
+  });
+
+  it("발령 시각이 없거나 24시간 넘게 미래인 기록은 내린다", () => {
+    const noDate = advisory({ id: "us-state:nodate", country: "No Date" }, null);
+    const farFuture = advisory({ id: "us-state:future", country: "Future" }, NOW + 48 * HOUR);
+    const slightFuture = advisory({ id: "us-state:skew", country: "Skew" }, NOW + 2 * HOUR);
+    expect(resolveActiveTravelAdvisories([noDate, farFuture, slightFuture], NOW).map((i) => i.id)).toEqual([
+      "us-state:skew",
+    ]);
+  });
+
+  it("같은 시각이면 덜 급한 쪽(해제)을 남긴다", () => {
+    const issued = advisory({ id: "kr-mofa:ATC9", source: "kr-mofa", country: "태국" }, daysBefore(1));
+    const lifted = advisory(
+      {
+        id: "kr-mofa:ATC10",
+        source: "kr-mofa",
+        country: "태국",
+        level: null,
+        severity: "downgrade",
+        escalated: false,
+        urgent: false,
+      },
+      daysBefore(1),
+    );
+    expect(resolveActiveTravelAdvisories([issued, lifted], NOW).filter((i) => i.escalated)).toEqual([]);
+  });
+
+  it("buildTravelAdvisoryPayload 는 활성 긴급만 싣는다", () => {
+    const items = [
+      advisory({ id: "us-state:stale", country: "Stale" }, daysBefore(30)),
+      advisory({ id: "us-state:downgraded", country: "Downgraded" }, daysBefore(3)),
+      advisory(
+        {
+          id: "us-state:downgraded",
+          country: "Downgraded",
+          level: 3,
+          levelLabelKo: "Level 3 · 여행 재고",
+          levelLabelEn: "Level 3 · Reconsider travel",
+          severity: "level_3_elevated",
+          urgent: false,
+        },
+        daysBefore(1),
+      ),
+      advisory({ id: "kr-mofa:lifted-old", source: "kr-mofa", country: "인도네시아" }, daysBefore(3)),
+      advisory(
+        {
+          id: "kr-mofa:lifted-new",
+          source: "kr-mofa",
+          country: "인도네시아",
+          level: null,
+          severity: "downgrade",
+          escalated: false,
+          urgent: false,
+        },
+        daysBefore(1),
+      ),
+      advisory({ id: "us-state:fresh", country: "Fresh" }, daysBefore(1)),
+    ];
+    const payload = buildTravelAdvisoryPayload({ items, statuses: okStatuses, unavailableSources: [] }, NOW);
+    expect(payload.items.map((i) => i.id)).toEqual(["us-state:fresh", "us-state:downgraded"]);
+    expect(payload.counts.escalated).toBe(2);
+    expect(payload.counts.parsed).toBe(6);
+  });
+
+  it("활성 급상향이 0건이면 items 는 빈 배열이다", () => {
+    const items = [
+      advisory({ id: "us-state:stale", country: "Stale" }, daysBefore(30)),
+      advisory({ id: "us-state:expired", country: "Expired", validUntil: new Date(NOW - HOUR).toISOString() }),
+    ];
+    const payload = buildTravelAdvisoryPayload({ items, statuses: okStatuses, unavailableSources: [] }, NOW);
+    expect(payload.ok).toBe(true);
+    expect(payload.items).toEqual([]);
+    expect(payload.counts.escalated).toBe(0);
+  });
+
+  it("외교부 목록 예시 — 해제된 인도네시아·오래된 파키스탄은 지금 활성 급상향이 아니다", () => {
+    const items = parseKrMofaTravelNotices(KR_LIST);
+    // 원시 분류로는 급상향 3건(인도네시아 발령 · 사우디 상향 · 파키스탄 여행금지)이지만
+    expect(items.filter((i) => i.escalated)).toHaveLength(3);
+    // 지금 시점에는 인도네시아는 해제됐고(11-17), 나머지는 모두 7일 창을 넘겼다
+    expect(resolveActiveTravelAdvisories(items, NOW).filter((i) => i.escalated)).toEqual([]);
   });
 });

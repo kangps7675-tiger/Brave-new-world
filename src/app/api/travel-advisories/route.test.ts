@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   TRAVEL_ADVISORY_SOURCES,
   parseUsStateTravelAdvisories,
@@ -33,7 +33,7 @@ const US_XML = `<?xml version="1.0"?><rss version="2.0"><channel>${usItem(
   "Reconsider travel to the United Arab Emirates due to terrorism.",
 )}${usItem(
   "Afghanistan - Level 4: Do Not Travel",
-  "Tue, 24 Nov 2026",
+  "Sun, 20 Dec 2026",
   "Do not travel. We urge U.S. citizens to leave immediately.",
 )}${usItem(
   "Trinidad and Tobago - Level 2: Exercise Increased Caution",
@@ -85,9 +85,18 @@ async function freshRoute() {
   return import("./route");
 }
 
+/** 라우트의 Date.now() 를 고정해 신선도 창(7일)을 결정적으로 만든다 */
+const ROUTE_NOW = new Date("2026-12-26T12:00:00Z");
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(ROUTE_NOW);
   fetchFeeds.mockReset();
   fetchFeeds.mockResolvedValue(liveFeeds());
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("GET /api/travel-advisories", () => {
@@ -106,6 +115,36 @@ describe("GET /api/travel-advisories", () => {
     expect(body.items[1]!.severity).toBe("evacuation_or_departure");
     expect(body.unavailableSources).toEqual([]);
     expect(body.counts.parsed).toBe(3);
+  });
+
+  it("오래된 긴급·하향된 국가는 응답에서 빠진다 — 활성·최신만 200", async () => {
+    const staleAndDowngraded = `<?xml version="1.0"?><rss version="2.0"><channel>${usItem(
+      "Afghanistan - Level 4: Do Not Travel",
+      "Tue, 24 Nov 2026",
+      "Do not travel. We urge U.S. citizens to leave immediately.",
+    )}${usItem("Iran - Level 4: Do Not Travel", "Thu, 24 Dec 2026", "Do not travel to Iran.")}${usItem(
+      "Iran - Level 3: Reconsider Travel",
+      "Fri, 25 Dec 2026",
+      "Reconsider travel to Iran.",
+    )}</channel></rss>`;
+    const us = parseUsStateTravelAdvisories(staleAndDowngraded);
+    fetchFeeds.mockResolvedValue({
+      items: us,
+      statuses: [
+        statusFor("us-state", true, us.length, us.filter((i) => i.escalated).length),
+        statusFor("uk-fcdo", true, 0, 0),
+        statusFor("kr-mofa", true, 0, 0),
+      ],
+      unavailableSources: [],
+    });
+    const { GET } = await freshRoute();
+    const res = await GET(get("203.0.113.17"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as TravelAdvisoryPayload;
+    // 아프가니스탄은 7일 창을 넘겼고, 이란은 최신 기록이 Level 3 이라 긴급(Level 4)이 아니다
+    expect(body.items.map((i) => i.country)).toEqual(["Iran"]);
+    expect(body.items[0]!.severity).toBe("level_3_elevated");
+    expect(body.counts.escalated).toBe(1);
   });
 
   it("두 번째 요청은 10분 메모리 기억으로 답하고 피드를 다시 부르지 않는다", async () => {
