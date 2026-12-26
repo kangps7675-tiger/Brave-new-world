@@ -1309,3 +1309,15 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **e2e 스모크**: `e2e/smoke.spec.ts` ③·④가 없어진 `[data-right-dock]`를 찾던 것을 새 계약으로 고쳤다 — ③은 오른쪽 「속보」 창과 안 겹치는지, ④는 우측 도크 0개·닫으면 `[data-desk-inbox-toggle]`만 남고 다시 열면 숨는지(헤더 닫기 단추 이름 「속보 창 닫기」/Close the flash panel).
 - **한계**: 샌드박스에 WebGL·브라우저가 없어 하단 서랍 알약 모양·`RightDock` embedded 폭·모바일 배치는 화면으로 보지 못했다. 전체 `tsc`·전체 `vitest`는 이 샌드박스 메모리에서 OOM이라 변경 파일 스코프와 CI에 맡긴다.
 - **새 속보 도착 비행 (2026-12-26, 「그 새로운 속보가 뜨면 속보창으로 상단중앙에서 날아가는 효과까지」)**: `lib/liveDesk/flashArrivalFlight.ts` + `components/globe/FlashArrivalWatcher.tsx`(GlobeDashboard에 늘 마운트). GlobeDashboard가 `deskItems`의 id를 `nextFlashArrivalState`로 견줘 첫 스냅샷은 기준선으로만 기억하고, 그 뒤 새 id가 들어올 때만 `emitFlashArrivalEvent`를 보낸다. 감시자가 상단 중앙(뷰포트 7.5%, 44~120px)에서 레드 속보 칩(`새 속보`/`NEW FLASH`, `data-flash-arrival-fly`, `FLASH_ARRIVAL_CHIP_COLORS` — 빨간 그라데이션 바탕·밝은 빨강 테두리·빨간 발광·흰 발광 점 `data-flash-arrival-dot`)을 호를 그려 우측 「속보」 창 머리말(`[data-live-flash-desk] [data-flash-desk-header]`)로, 창이 닫혀 있으면 「속보」 여는 단추(`[data-desk-inbox-toggle]`)로 날려 안착시키고 `flash-desk-pulse`(240ms × 2, `@media (prefers-reduced-motion: reduce)`에서 끔)로 반짝인다. 키프레임은 `transform`·`opacity`만, `prefers-reduced-motion`·폰·숨김 탭은 생략, `FLASH_ARRIVAL_COOLDOWN_MS = 1200` 쿨다운으로 한 번에 한 개만. 테스트 `flashArrivalFlight.test.ts`(초기 로드 미발동·reduced-motion·쿨다운·선택자·CSS).
+
+
+## FREE / PRO 2단 비교표 — 다니엘 기준 + 비상업 소스 약관 점검 (2026-12-26, 필성 지시)
+
+「그들의 맞게 상품구성 설계하자」→「ㄱㄱ」으로 확정한 2단 경계를 얼리버드 창(`ProEarlyBirdModal`)에 반영했다. 가격은 그대로 첫 2개월 $29/월 → 이후 $49/월이고, Polar.sh 연결 전이라 결제창은 열리지 않는다(이메일 예약만).
+- **FREE**: `1 관측` 야경 지구본 · 기본 속보·수렴 배너 · 예측시장 확률·24h 변동 · 원문 링크 · 1줄 요약 · 매일 07:00 브리핑 메일.
+- **PRO**: `3 트레이더 상황판` · 평시 대비 `Nx` 기준선 · 전역 급유기 보라색 궤적 · 레이스트랙/공역 텅 빔(화면 배선 예정) · AIS 끄기(다크 선단)·BGP 선행 신호 · 즉시 초인종 알림(예정) · A4 전문 읽기 · A4 PDF 다운로드·본문 인용 자료(예정) · `72h 타임스크러버` 전체(예정) · 1클릭 16:9 브리프 카드(워터마크 포함 FREE / 워터마크 없음 PRO, 예정) + 기존 잠금 줄(달러 유동성·COT 6개 시장, 매크로 래더)과 조건부 경보(무료 2개) + 기존 베타 선공개 9줄.
+- **상태 표기(정직)**: `free` · `gated`(지금 실제 ProFeatureGate 2곳) · `limited`(조건부 경보 무료 2개) · `beta-open`(†, 베타 기간 중 누구나 — Polar.sh 결제가 열리면 Pro 전용으로 잠김) · `planned`(◇, 아직 앱에 없음 — 만들어지면 베타 중 무료 공개 후 정식 출시 때 Pro 전환). 예정 줄을 "유료 잠금 완료"처럼 적지 않는다.
+- **DESK**: 팀·리서치펌 개별 상담 월 $199~, 결제창 없이 `mailto:contact@crosscheckglobe.com` 문의만(`PRO_COMPARISON_DESK`, `data-earlybird-desk`).
+- **비상업 소스 점검**(`docs/commercial-licensing.md` 새 절): GFW는 `/api/dark-fleet` 이 유료 티어에서 `license_required` 로 막고, 익명 Open Waters AIS 는 워커가 `COMMERCIAL_TIER_ENABLED=true` + 토큰 없음일 때 호출을 건너뛰며 `showAis` 는 `layerPrefGate` 가 유료 티어에서 강제 OFF 한다. **GTA(`gta-interventions`)는 런타임 차단이 없다** — `PREF_TO_LAYER_ID` 에 `showGtaInterventions` 매핑이 없고 라우트에도 티어 검사가 없다. 지금은 `COMMERCIAL_TIER_ENABLED=true` 빌드에서 `verify:commercial` 이 31건(레이어 30 + SIPRI 1)을 잡아 빌드를 막는 것뿐이다. 유료화 전에 GTA 매핑을 먼저 넣어야 한다.
+- **코드**: `src/lib/proComparison.ts`(+`proComparison.test.ts`), `src/components/beta/ProEarlyBirdModal.tsx`(+`betaFunnelUi.test.ts`).
+- **한계**: 브라우저 화면으로 새 표(22줄)와 DESK 줄 모양은 보지 못했다(SSR 단위 테스트만). 예정 항목의 일정은 없다.
