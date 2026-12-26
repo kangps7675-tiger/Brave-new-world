@@ -399,11 +399,23 @@ const HEBREW_DOMESTIC_CRIME_RE =
 const FAMILY_MURDER_RE =
   /\bmurder-suicide\b|\b(?:kill(?:s|ed|ing)?|murder(?:s|ed|ing)?|shot|shooting|stabbed|stabbing)\s+(?:his|her|their)\s+(?:wife|husband|family|children|kids|parents|mother|father|son|daughter|girlfriend|boyfriend)\b|\bfamily (?:of (?:three|four|five|six|\d) )?(?:found )?(?:dead|slain|murdered|killed)\b|\bfamily (?:murders?|killings?|massacre)\b/i;
 const HEBREW_LONE_CASUALTY_RE =
-  /^(?:צעיר|גבר|אישה|נער|נערה|בחור|צעירה)\s+(?:כ)?בן?\s*\d{1,2}\s+(?:נדקר|נדקרה|נפצע|נפצעה|נורה|נורתה)(?:\s+(?:למוות|קשה|באורח קשה|בינוני|באורח בינוני))?/;
+  /^(?:צעיר|גבר|אישה|נער|נערה|בחור|צעירה|ילד|ילדה|תינוק|תינוקת|פעוט|פעוטה)\s+(?:כ)?בן?\s*\d{1,2}\s+(?:נדקר|נדקרה|נפצע|נפצעה|נורה|נורתה)(?:\s+(?:למוות|קשה|באורח קשה|בינוני|באורח בינוני))?/;
 const HEBREW_CASUALTY_SECURITY_RE = /מחבל|פיגוע|לאומני|ביטחוני|צה"ל|חייל|שוטר|כוחות הביטחון|רקע (?:לאומני|ביטחוני)|נוטרל/;
 const ANTI_DRUG_EVENT_RE =
   /\banti-?drug\s+(?:pledge|oath|campaign|rally|march|awareness|drive|walk|run)\b|\bdrug[- ](?:awareness|free)\s+(?:campaign|drive|rally|march|walk|week|programme|program)\b|\bnasha\s+mukt\b|\bsay no to drugs\b/i;
 const ANTI_DRUG_SECURITY_RE = /\b(?:cartel|smuggl\w*|trafficking|seiz\w*|border|narco-?terror\w*|bsf|drone[- ]dropped|cross-border|pakistan)\b/i;
+const ARAB_SECTOR_CRIME_RE =
+  /\b(?:separate\s+)?shootings?\s+in\s+(?:a\s+|the\s+)?(?:small\s+)?(?:negev\s+)?(?:bedouin|arab)\s+(?:town|city|village|community)\b|\b(?:arab|bedouin)\s+(?:community|sector|town)\s+(?:crime|violence|shootings?|murders?|killings?)\b|\bcrime wave\b[^.]{0,30}\b(?:arab|bedouin)\b|בחברה הערבית|ביישוב הבדואי/i;
+const PEPPER_SPRAY_RE = /\bpepper[- ]spray(?:ed)?\b|גז פלפל|ספריי פלפל/i;
+const AIRPORT_LOUNGE_RE = /\b(?:airline|airport|alliance|business[- ]class|vip)\b[^.]{0,40}\bl(?:o|a)unges?\b|\bl(?:o|a)unges?\b[^.]{0,40}\b(?:airport|terminal|star alliance|oneworld|skyteam)\b/i;
+const RELIGION_STATS_RE = /\blosing religion\b|\bmore religious than\b|\breligious (?:makeup|composition|affiliation) of\b/i;
+const ANIMAL_SAVE_RE =
+  /\b(?:saves?|saved|rescues?|rescued)\s+(?:an?\s+|the\s+)?(?:baby\s+)?(?:elephants?|whales?|dolphins?|turtles?|dogs?|cats?|deer|birds?|cows?|horses?|calf|calves)\b/i;
+const POLITICAL_WAR_ON_RE =
+  /\b(?:declares?|wages?|launches?)\s+(?:all-out\s+|total\s+)?war\s+on\s+(?:trump|biden|harris|vance|the gop|republicans|democrats|maga|the democrats|congress)\b/i;
+const ACCESSIBLE_CARE_RE = /\bbarrier-?free\b[^.]{0,60}\b(?:health\w*|medical|care|clinics?|hospitals?)\b|\b(?:health\w*|medical) care through\b[^.]{0,40}\bproject\b/i;
+const STOCK_ANALYSIS_RE =
+  /\((?:NYSE|NASDAQ|Nasdaq|AMEX|TSX|LSE)\s*:\s*[A-Z.]{1,6}\)|\bstock trades (?:below|above|at)\b|\b(?:cash pile|price target|buy rating|undervalued stock)\b/;
 const FAMILY_MURDER_SECURITY_RE = /\b(?:terror\w*|hate crime|antisemit\w*|jihad\w*|militants?|hamas|hezbollah|iran\w*|idf|soldiers?|hostages?|rocket|missile|airstrike)\b/i;
 const ARCHITECTURE_FEATURE_RE = /\barchitect(?:ure|ural|s)?\b|אדריכל(?:ות|ים|ית)?|건축 양식/i;
 const ARCHITECTURE_SECURITY_RE =
@@ -564,6 +576,15 @@ export function classifyDomesticNonSecurityNoise(
   if (HEBREW_LONE_CASUALTY_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t) && !HEBREW_CASUALTY_SECURITY_RE.test(t)) return "court";
   // 30차 점검: 펀자브 농대 마약 반대 서약 — 계도 행사다(마약 밀수·카르텔·국경은 남긴다)
   if (ANTI_DRUG_EVENT_RE.test(t) && !ANTI_DRUG_SECURITY_RE.test(t)) return "lifestyle";
+  // 31차 점검: 아랍·베두인 마을 총격, 통곡의 벽 랍비 최루액 폭행, 항공 라운지, 의회 종교 통계, 코끼리 구조, 국내 정치 「war on」, 장애인 의료 사업, 안보판의 종목 분석
+  if (ARAB_SECTOR_CRIME_RE.test(t) && !HEBREW_CASUALTY_SECURITY_RE.test(t) && !/\b(?:terror\w*|nationalist|idf|soldiers?|militants?)\b/i.test(t)) return "court";
+  if (PEPPER_SPRAY_RE.test(t) && !/\b(?:terror\w*|nationalist|hamas|palestinian)\b|מחבל|פיגוע|לאומני/i.test(t)) return "court";
+  if (AIRPORT_LOUNGE_RE.test(t)) return "lifestyle";
+  if (RELIGION_STATS_RE.test(t)) return "domestic-politics";
+  if (ANIMAL_SAVE_RE.test(t)) return "lifestyle";
+  if (POLITICAL_WAR_ON_RE.test(t)) return "domestic-politics";
+  if (ACCESSIBLE_CARE_RE.test(t) && !/\b(?:wounded|veterans?|soldiers?|frontline|front-line|shelling)\b/i.test(t)) return "health";
+  if (STOCK_ANALYSIS_RE.test(t)) return "market";
   if (ARCHITECTURE_FEATURE_RE.test(t) && !ARCHITECTURE_SECURITY_RE.test(t)) return "lifestyle";
   // 낱말 풀이·옛 사건 사과 — 요약에 「전쟁」「쿠데타」가 붙어도 지금 일어난 안보 사건이 아니다(18차 점검)
   if (WORD_EXPLAINER_RE.test(t)) return "lifestyle";
