@@ -955,6 +955,31 @@ describe("주택 수준 줌(18~20)에서도 야경·도로 불빛 식이 안전�
 });
 
 
+describe("전역 야경과 확대 야경의 이음", () => {
+  it("glow는 줌 한 칸에 0.25 넘게 꺼지지 않고, 길 불빛이 오르는 동안 두 층의 합이 꺼지지 않는다", async () => {
+    const { CITY_GLOW_SPECS } = await import("./nightSideLayer");
+    const glow = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-glow-fill")!;
+    const at = (stops: readonly (readonly [number, number])[], z: number) => {
+      if (z <= stops[0][0]) return stops[0][1];
+      for (let i = 1; i < stops.length; i += 1) {
+        if (z <= stops[i][0]) {
+          const [a, b] = [stops[i - 1], stops[i]];
+          return a[1] + ((b[1] - a[1]) * (z - a[0])) / (b[0] - a[0]);
+        }
+      }
+      return stops[stops.length - 1][1];
+    };
+    const road = CITY_GLOW_SPECS.find((c) => c.id === "night-road-glow-major")!;
+    const roadAt = (z: number) => Math.max(0, Math.min(1, (z - road.fadeFrom) / (road.fadeTo - road.fadeFrom)));
+    for (let z = 6; z < 12; z += 0.25) {
+      expect(at(glow.stops, z) - at(glow.stops, z + 1), `줌 ${z}`).toBeLessThanOrEqual(0.25);
+    }
+    for (let z = 6; z <= 12; z += 0.25) {
+      expect(at(glow.stops, z) + roadAt(z), `줌 ${z}`).toBeGreaterThanOrEqual(0.85);
+    }
+  });
+});
+
 describe("NASA 등고선 면(glow)", () => {
   it("겹치지 않는 6단계 띠이고 밝을수록 색이 밝다", () => {
     const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-glow-fill")!;

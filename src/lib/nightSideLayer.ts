@@ -155,7 +155,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     ],
     minzoom: 7.2,
     fadeFrom: 7.2,
-    fadeTo: 8.6,
+    fadeTo: 9.4,
     // 2026-12-19 23:05 확대 광도 상향: 0.28→0.5, 줌 12 폭 6→8·번짐 6→8로 시가지가 한 덩어리로 밝게 보이게
     max: 0.5,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ff9a3c", "primary", "#ffab55", "#ffb86a"],
@@ -184,7 +184,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["secondary", "tertiary"]]],
     minzoom: 8.2,
     fadeFrom: 8.2,
-    fadeTo: 9.2,
+    fadeTo: 9.6,
     // 2026-12-19 23:05 확대 광도 상향: 0.85→1.0, 폭·번짐을 30~40% 올렸다
     max: 1,
     color: ["match", ["get", "class"], "secondary", "#ffe9bd", "#fff6e2"],
@@ -199,7 +199,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     filter: ["in", ["get", "class"], ["literal", ["minor", "service"]]],
     minzoom: 8.6,
     fadeFrom: 8.6,
-    fadeTo: 9.6,
+    fadeTo: 10,
     // 2026-12-19 23:05 확대 광도 상향: 0.8→1.0, 폭·번짐을 30~40% 올렸다(골목 길이 확대 중에 실오라기처럼 얇아지지 않게)
     max: 1,
     color: ["match", ["get", "class"], "service", "#eef6ff", "#ffe3b8"],
