@@ -534,6 +534,11 @@ export const SHOCKWAVE_LINK_COLORS: Readonly<Record<ShockwaveLinkStatus, string>
   unconfirmed: "#38BDF8",
 };
 
+/** 지구본 MapLibre 아크 소스·레이어 id — 사건이 선택돼 있을 때만 그린다 */
+export const SHOCKWAVE_ARC_SOURCE_ID = "shockwave-arcs-source";
+export const SHOCKWAVE_ARC_GLOW_LAYER_ID = "shockwave-arcs-glow";
+export const SHOCKWAVE_ARC_LAYER_ID = "shockwave-arcs";
+
 export type ShockwaveArcProperties = {
   role: "shockwave-link";
   targetId: string;

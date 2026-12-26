@@ -86,9 +86,10 @@ import { issuerNameEn, issuerNameKo } from "@/lib/countryName";
 import { keyVoicesFrom, spreadVoices, type KeyVoice } from "@/lib/leadership/keyVoices";
 import { peopleNewsFrom } from "@/lib/leadership/leaderIndex";
 import { LeadershipTrendsPanel } from "@/components/leadership/LeadershipTrendsPanel";
+import { UnifiedPreEventTimelinePanel } from "@/components/globe/UnifiedPreEventTimelinePanel";
 
 /** 하단 서랍 「시그널」·「자료·보고서」 안의 압축 알약 */
-export type SignalDrawerPill = "board" | "ukmto" | "defense" | "mil" | "primary" | "voices" | "shelf" | "thinktank";
+export type SignalDrawerPill = "board" | "early" | "ukmto" | "defense" | "mil" | "primary" | "voices" | "shelf" | "thinktank";
 
 const TERM_PANEL = "#0f172a";
 const TERM_RAISED = "#1e293b";
@@ -101,6 +102,7 @@ const TERM_AMBER_SOLID = "#f59e0b";
 
 const EMPTY_UKMTO: readonly UkmtoIncidentPoint[] = [];
 const EMPTY_CONVERGENCE_OBSERVATIONS: readonly ConvergenceObservation[] = [];
+const EMPTY_STATE_MEDIA_FEED: readonly NewsStreamItem[] = [];
 
 const VERDICT_ORDER: FlashVerdict[] = ["confirmed", "likely", "solo", "nodata"];
 
@@ -145,6 +147,8 @@ export type SignalDrawerSectionsProps = {
   onOpenUkmtoAlertA4?: (incident: UkmtoIncidentPoint) => void;
   onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
   convergenceObservations?: readonly ConvergenceObservation[];
+  /** 뉴스스트림의 국영 피드(`payload.stateMedia`) — 조기경보 알약의 국영통신사 논조 축 */
+  stateMediaFeed?: readonly NewsStreamItem[] | null;
   /** 하단 서랍 알약이 고른 부분. 없으면 예전 시그널 탭처럼 카테고리 칩 줄과 전체 섹션을 함께 그린다 */
   pill?: SignalDrawerPill;
   /** 속보 카테고리 칩 줄을 그릴지 — 하단 서랍은 알약이 카테고리를 대신한다 */
@@ -176,6 +180,7 @@ export function SignalDrawerSections({
   onOpenUkmtoAlertA4,
   onOpenUkmtoBrief,
   convergenceObservations = EMPTY_CONVERGENCE_OBSERVATIONS,
+  stateMediaFeed = EMPTY_STATE_MEDIA_FEED,
   pill,
   showCategoryTabs,
   initialSignalCategory,
@@ -444,6 +449,7 @@ export function SignalDrawerSections({
   const showVoiceStrip = pill === "voices";
   const showShelf = pill === "shelf";
   const showThinkTank = pill === "thinktank";
+  const showEarlyWarning = pill === "early";
   const drawChips = showCategoryTabs ?? pill == null;
 
   return (
@@ -882,6 +888,18 @@ export function SignalDrawerSections({
             category={axisCategory}
             limit={pill === "primary" ? 20 : 5}
             embedded
+          />
+        </div>
+      ) : null}
+
+      {/* 조기경보 — D-Day 통합 징후 타임라인 · 시장 공포 축 · 국영통신사 동시 논조 변화 */}
+      {showEarlyWarning ? (
+        <div data-desk-early-warning>
+          <UnifiedPreEventTimelinePanel
+            lang={lang}
+            newsPool={newsPool}
+            stateMediaFeed={stateMediaFeed}
+            enabled={pill === "early"}
           />
         </div>
       ) : null}

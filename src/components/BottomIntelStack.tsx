@@ -282,8 +282,8 @@ function IntelDragDismissHint() {
 export type IntelSheetPrimaryTab = "trading" | "signal" | "reports" | "original";
 /** 「트레이딩」 안쪽 알약 — 시장·거시 · 기업 · 이관된 도크(에너지·지진·해양·회랑·차단·긴급공시·무기수출) */
 export type TradingPill = "market-macro" | "corporate" | "quake" | "maritime" | "corridors" | "outage" | "filings";
-/** 「시그널」 안쪽 알약 — 보드·UKMTO·국방부·군사동향·전선·육상·동향 (+ 텔레그램·VIINA·GDELT) */
-export type SignalPill = "board" | "ukmto" | "defense" | "mil" | "front" | "trend" | "gdelt" | "viina" | "telegram";
+/** 「시그널」 안쪽 알약 — 보드·조기경보·UKMTO·국방부·군사동향·전선·육상·동향 (+ 텔레그램·VIINA·GDELT) */
+export type SignalPill = "board" | "early" | "ukmto" | "defense" | "mil" | "front" | "trend" | "gdelt" | "viina" | "telegram";
 /** 「자료·보고서」 안쪽 알약 — 인물·보고서함·싱크탱크·1차 원문·영상 */
 export type ReportsPill = "voices" | "shelf" | "thinktank" | "primary" | "video";
 
@@ -2428,6 +2428,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     ];
     const signalPills: Array<{ id: SignalPill; label: string }> = [
       { id: "board", label: t("intelPillBoard") },
+      { id: "early", label: t("intelPillEarly") },
       { id: "ukmto", label: t("intelPillUkmto") },
       { id: "defense", label: t("intelPillDefense") },
       { id: "mil", label: t("intelPillMil") },
@@ -2489,11 +2490,16 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       onOpenUkmtoAlertA4,
       onOpenUkmtoBrief,
       convergenceObservations,
+      stateMediaFeed: payload?.stateMedia ?? EMPTY_NEWS_POOL,
       showCategoryTabs: false,
       loading: payload == null,
     } as const;
     const signalPillIsSection =
-      signalPill === "board" || signalPill === "ukmto" || signalPill === "defense" || signalPill === "mil";
+      signalPill === "board" ||
+      signalPill === "early" ||
+      signalPill === "ukmto" ||
+      signalPill === "defense" ||
+      signalPill === "mil";
     const sheetTitle = (() => {
       if (preferEconomyNews) {
         return economyTab === "markets"

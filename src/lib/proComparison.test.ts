@@ -91,7 +91,7 @@ describe("FREE / PRO 2단 비교표 — 다니엘 기준, 사실만 적는다", 
     }
   });
 
-  it("상태 분포 — gated 2 · limited 1 · beta-open 9 · planned 5", () => {
+  it("상태 분포 — gated 2 · limited 1 · beta-open 10 · planned 4", () => {
     expect(idsWithState("gated")).toEqual(["liquidity-cot", "macro-regime"]);
     expect(idsWithState("limited")).toEqual(["conditional-alerts"]);
     expect(idsWithState("beta-open")).toEqual([
@@ -100,6 +100,7 @@ describe("FREE / PRO 2단 비교표 — 다니엘 기준, 사실만 적는다", 
       "tanker-trails",
       "dark-ais-bgp",
       "a4-fulltext",
+      "brief-card",
       "flashpoint-radar",
       "adsb-ais",
       "sec-form4",
@@ -110,7 +111,6 @@ describe("FREE / PRO 2단 비교표 — 다니엘 기준, 사실만 적는다", 
       "bell-alerts",
       "a4-pdf-citations",
       "timeline-72h",
-      "brief-card",
     ]);
   });
 

@@ -41,6 +41,7 @@ import { corridorStatusLabel } from "@/data/strategicCorridors";
 import { formatGfwEventTime, gfwKindLabel } from "@/lib/globalFishingWatch";
 import { describeObservationTime } from "@/lib/feedFreshness";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
+import { classifyGovCommandAircraft, govCommandRoleBadge } from "@/lib/govCommandAircraft";
 import { strategicReconById } from "@/lib/globalMissileWatch";
 import { formatNeptunLocation, getNeptunTypeLabel } from "@/lib/neptun";
 import { aisDisplayTypeLabel } from "@/lib/aisVesselClass";
@@ -344,14 +345,23 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     const reconDetail = recon
       ? `${lang === "en" ? recon.labelEn : recon.labelKo} · ${lang === "en" ? recon.missionEn : recon.missionKo}`
       : null;
+    // 정부 지휘기·전용기(E-4B · VC-25 · Il-96PU …) — 기종·콜사인만으로 가려 특별 배지를 먼저 적는다
+    const govCommand = isCiv
+      ? null
+      : classifyGovCommandAircraft({ type: hoveredMilAircraft.type, callsign: hoveredMilAircraft.callsign });
+    const govDetail = govCommand
+      ? `${lang === "en" ? govCommand.label : govCommand.labelKo} · ${govCommandRoleBadge(govCommand, lang)}`
+      : null;
     return {
       kind: "event",
       title: hoveredMilAircraft.callsign || hoveredMilAircraft.hex.toUpperCase(),
-      detail: reconDetail
-        ? `${reconDetail} · ${milAircraftRoleLabel(kind, lang)}`
-        : `${milAircraftRoleLabel(kind, lang)} · ${
-            isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
-          }`,
+      detail: govDetail
+        ? `${govDetail} · ${milAircraftRoleLabel(kind, lang)}`
+        : reconDetail
+          ? `${reconDetail} · ${milAircraftRoleLabel(kind, lang)}`
+          : `${milAircraftRoleLabel(kind, lang)} · ${
+              isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
+            }`,
       meta: [
         hoveredMilAircraft.type,
         hoveredMilAircraft.altitude != null ? `${hoveredMilAircraft.altitude} ft` : null,
@@ -476,10 +486,16 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       };
     }
     if (hoveredPoint.displayKind === "mil") {
+      const pointGov = classifyGovCommandAircraft({
+        type: hoveredPoint.type,
+        callsign: hoveredPoint.callsign,
+      });
       return {
         kind: "event",
         title: hoveredPoint.callsign || hoveredPoint.hex || "Military aircraft",
-        detail: HOVER.milAircraft(lang),
+        detail: pointGov
+          ? `${lang === "en" ? pointGov.label : pointGov.labelKo} · ${govCommandRoleBadge(pointGov, lang)} · ${HOVER.milAircraft(lang)}`
+          : HOVER.milAircraft(lang),
         meta: [
           hoveredPoint.type,
           hoveredPoint.registration,

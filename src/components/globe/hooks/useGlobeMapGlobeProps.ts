@@ -195,6 +195,8 @@ export interface UseGlobeMapGlobePropsParams {
   createHtmlOverlayElement: (point: object) => HTMLElement;
   /** 급유기·VIP 집결 기체의 비행 궤적(보라색 선) + 콜사인·등록번호 라벨 — GeoJSON */
   tankerSurgeTrails?: FeatureCollection;
+  /** 충격파 연결선 아크 — 선택된 사건 좌표가 있을 때만 채워진다(shockwaveLinks.ts). 비면 빈 FeatureCollection */
+  shockwaveArcs?: FeatureCollection;
   /**
    * 항공기는 DOM Marker가 아니라 symbol 레이어로 그린다 (milAircraftSymbols.ts).
    * htmlOverlayMarkers에 넣지 말 것 — 최대 430개 DOM이 되살아난다.
@@ -296,6 +298,11 @@ const EMPTY_TANKER_SURGE_TRAILS: FeatureCollection = {
   type: "FeatureCollection",
   features: [],
 };
+/** 선택된 사건이 없을 때의 충격파 아크 — 같은 빈 GeoJSON을 돌려준다 */
+const EMPTY_SHOCKWAVE_ARCS: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
 
 /** params → MapGlobeView props 순수 빌더. 훅 규칙과 무관하게 테스트할 수 있게 분리했다. */
 export function buildGlobeMapProps(
@@ -338,6 +345,7 @@ export function buildGlobeMapProps(
     createHtmlOverlayElement,
     aircraftSymbols,
     tankerSurgeTrails = EMPTY_TANKER_SURGE_TRAILS,
+    shockwaveArcs = EMPTY_SHOCKWAVE_ARCS,
     handleMilAircraftSelect,
     handleCivAircraftSelect,
     setHoveredMilAircraft,
@@ -734,6 +742,8 @@ export function buildGlobeMapProps(
     aircraftSymbolsIsCivil: aircraftSymbols.isCivil,
     /* ── 급유기·VIP 집결 궤적 · 라벨 (집결 기체만) ────────────────── */
     tankerSurgeTrailsData: tankerSurgeTrails,
+    /* ── 충격파 연결선 아크 — 선택된 사건이 있을 때만 ───────────────── */
+    shockwaveArcsData: shockwaveArcs,
     onAircraftClick: (item: unknown, isCivil: boolean) => {
       const aircraft = item as MilitaryAircraft;
       if (isCivil) handleCivAircraftSelect(aircraft);

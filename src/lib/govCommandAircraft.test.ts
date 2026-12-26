@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   GOV_COMMAND_CLASS_META,
   classifyGovCommandAircraft,
+  govCommandRoleBadge,
+  govCommandShortLabel,
   type GovCommandClass,
 } from "./govCommandAircraft";
 
@@ -143,5 +145,33 @@ describe("classifyGovCommandAircraft — 일반 기체는 null", () => {
     }
     const commandPosts = classes.filter((c) => GOV_COMMAND_CLASS_META[c].commandPost);
     expect(commandPosts.sort()).toEqual(["e4b_nightwatch", "e6b_mercury", "il80", "tu214pu"]);
+  });
+
+  it("배지용 짧은 표기·역할 배지를 만들고 모르는 입력에는 빈 문자열을 준다", () => {
+    expect(govCommandShortLabel({ class: "e4b_nightwatch" })).toBe("E-4B");
+    expect(govCommandShortLabel({ class: "vc25" })).toBe("VC-25");
+    expect(govCommandShortLabel(null)).toBe("");
+    expect(govCommandRoleBadge({ role: "airborne_command_post" }, "ko")).toBe("공중지휘소기");
+    expect(govCommandRoleBadge({ role: "airborne_command_post" }, "en")).toBe("Airborne command post");
+    expect(govCommandRoleBadge(null, "ko")).toBe("");
+    const classes: GovCommandClass[] = [
+      "e4b_nightwatch",
+      "e6b_mercury",
+      "vc25",
+      "c32",
+      "c40",
+      "c37",
+      "il96pu",
+      "tu214pu",
+      "il80",
+      "af_one_two",
+      "rsd_special_flight",
+      "sam_special_air_mission",
+      "exec_government_executive",
+    ];
+    for (const cls of classes) {
+      expect(govCommandShortLabel({ class: cls }).length).toBeGreaterThan(0);
+      expect(govCommandRoleBadge({ role: GOV_COMMAND_CLASS_META[cls].role }, "en")).not.toMatch(/[가-힣]/);
+    }
   });
 });

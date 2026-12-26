@@ -191,7 +191,7 @@ export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
     freeEn: "With watermark",
     proKo: "워터마크 없음",
     proEn: "No watermark",
-    state: "planned",
+    state: "beta-open",
   },
   {
     id: "liquidity-cot",
@@ -315,7 +315,7 @@ export const PRO_COMPARISON_SOURCES: Readonly<Record<string, readonly string[]>>
   "a4-fulltext": ["src/components/globe/OfficialRecordA4Modal.tsx", "src/hooks/useOfficialFulltext.ts"],
   "a4-pdf-citations": [],
   "timeline-72h": ["src/components/globe/ViinaReplayHud.tsx", "src/lib/viinaReplay.ts"],
-  "brief-card": [],
+  "brief-card": ["src/lib/briefCardCanvas.ts", "src/components/globe/BriefCardDownloadButton.tsx"],
   "liquidity-cot": ["src/lib/dollarLiquidity.ts", "src/lib/cftcCot.ts", "src/components/globe/macro/LiquidityCotStrip.tsx"],
   "macro-regime": ["src/lib/macroDeskSignals.ts", "src/components/globe/macro/MacroDeskStrip.tsx"],
   "conditional-alerts": ["src/lib/conditionalAlertRules.ts", "src/lib/conditionalAlertDelivery.ts"],

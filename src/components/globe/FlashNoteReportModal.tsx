@@ -8,6 +8,7 @@ import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { CitedReferencesList } from "@/components/globe/CitedReferencesList";
 import { BriefCardDownloadButton } from "@/components/globe/BriefCardDownloadButton";
 import { ShockwaveLinksCard } from "@/components/globe/ShockwaveLinksCard";
+import { OpsWeatherLine } from "@/components/globe/OpsWeatherLine";
 import type { BriefCardInput } from "@/lib/briefCardCanvas";
 import { extractShockwaveKeywords } from "@/lib/shockwaveLinks";
 import type { StackItem } from "@/lib/incidentStack/build";
@@ -345,13 +346,23 @@ export function FlashNoteReportModal({
             </section>
           ))}
           {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
-            <ShockwaveLinksCard
-              lat={item.lat}
-              lng={item.lng}
-              keywords={shockKeywords}
-              lang={lang}
-              className="mb-4"
-            />
+            <>
+              <ShockwaveLinksCard
+                lat={item.lat}
+                lng={item.lng}
+                keywords={shockKeywords}
+                lang={lang}
+                className="mb-4"
+              />
+              {/* 작전 기상 창 1줄 — 좌표가 있는 사건의 노트를 열 때만 온디맨드 조회(5분 캐시) */}
+              <div
+                data-ops-weather-box
+                className="mb-4 rounded-[2px] border px-2.5 py-2"
+                style={{ borderColor: RULE, color: MUTED, background: WELL }}
+              >
+                <OpsWeatherLine lat={item.lat} lng={item.lng} lang={lang} />
+              </div>
+            </>
           ) : null}
           {note.nextChecks.length > 0 ? (
             <section aria-label={en ? "What to check next" : "다음 확인 지점"} data-flash-note-next-checks className="mb-2 rounded-[2px] p-3" style={{ background: WELL }}>
