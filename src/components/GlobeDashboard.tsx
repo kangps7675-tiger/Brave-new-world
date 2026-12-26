@@ -295,6 +295,11 @@ import { SituationPill } from "@/components/intel/SituationPill";
 import { TankerVipSurgeBadge } from "@/components/globe/TankerVipSurgeBadge";
 import type { TankerVipSurge } from "@/lib/tankerVipSurge";
 import { buildTankerSurgeTrailGeoJson } from "@/lib/tankerSurgeTrails";
+import {
+  buildShockwaveLinks,
+  extractShockwaveKeywords,
+  shockwaveArcsGeoJson,
+} from "@/lib/shockwaveLinks";
 import { MyIndexPanel } from "@/components/index/MyIndexPanel";
 import type { IndexEntry } from "@/lib/userIndexStore";
 import type { SearchDoc } from "@/lib/unifiedSearch";
@@ -7798,6 +7803,27 @@ function GlobeDashboardView({
     [tankerVipSurges],
   );
 
+  /**
+   * 충격파 연결선 아크 — 선택된 사건(사건 파일·노트 보고서)의 좌표가 있을 때만
+   * 사건 좌표에서 가장 가까운 해협·물류 거점으로 대권 호를 굽는다.
+   * 선택이 풀리면(deskOpenId == null) 빈 FeatureCollection이라 지도 레이어도 정리된다.
+   * 추가 유료 API 0 — 저장소의 해협·물류 거점 좌표만 계산한다(shockwaveLinks.ts).
+   */
+  const shockwaveArcsGeoJsonFc = useMemo<FeatureCollection>(() => {
+    if (deskOpenId == null) return { type: "FeatureCollection", features: [] };
+    const item = liveDeskItems.find((x) => x.id === deskOpenId);
+    if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) {
+      return { type: "FeatureCollection", features: [] };
+    }
+    const keywords = extractShockwaveKeywords(
+      [item.title, item.titleEn ?? "", item.place ?? "", item.detail ?? "", item.detailEn ?? ""].join(" "),
+      { sea: item.sea, topic: item.feedTopic },
+    );
+    const links = buildShockwaveLinks({ lat: item.lat, lng: item.lng }, { keywords });
+    if (!links || links.links.length === 0) return { type: "FeatureCollection", features: [] };
+    return shockwaveArcsGeoJson({ lat: item.lat, lng: item.lng }, links.links);
+  }, [deskOpenId, liveDeskItems]);
+
   const mapGlobeProps = useGlobeMapGlobeProps({
     showLeftPanel,
     landingCovered,
@@ -7805,6 +7831,7 @@ function GlobeDashboardView({
     basemapMode,
     ultraLite,
     tankerSurgeTrails: tankerSurgeTrailsGeoJson,
+    shockwaveArcs: shockwaveArcsGeoJsonFc,
     onWebglContextLost: handleWebglContextLost,
     mapInteractiveLayerIds,
     showIslandChains,
@@ -10160,6 +10187,7 @@ function GlobeDashboardView({
             secFeed={filingLive.sec}
             dscaFeed={filingLive.dsca}
             newsPool={deskNewsPool}
+            stateMediaFeed={newsStreamPayload?.stateMedia ?? []}
             marketMacroItems={marketMacroFeed.items}
             markets={bannerMarkets}
             moverNews={moverNews}

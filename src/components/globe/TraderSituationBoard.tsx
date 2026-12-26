@@ -43,6 +43,7 @@ import {
 } from "@/components/globe/macro/MacroDeskTerminal";
 import { MarketGridDesk } from "@/components/globe/markets/MarketGridDesk";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
+import { UnifiedPreEventTimelinePanel } from "@/components/globe/UnifiedPreEventTimelinePanel";
 
 /**
  * 모드 3 「트레이더 상황판」 — 블룸버그/트레이딩 터미널 톤의 풀스크린 보드.
@@ -60,6 +61,9 @@ import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
  *  08 예측시장 급변            — Polymarket 24시간 급변(pickMarketMovers) + Kalshi 괴리(pickSpreadBadges)
  *  09 공급망 불가항력 · 수출통제 트리거 — TraderTriggersStrip(공급 갈래만)
  *  10 긴급공시(8-K) · 무기수출  — SecDscaLivePanel(SEC EDGAR · DSCA)
+ *  11 D-Day 통합 징후 타임라인 · 시장 공포 축 — UnifiedPreEventTimelinePanel
+ *     (여행경보 급상향 · 수렴 경보 · 속보 · 국영통신사 논조 · VIX/OVX/원유/금 공포 축을
+ *      D-72h → D-0h 시간 순으로 맞춘 카드. 자료가 없는 축은 비워 둔다)
  *
  * 값이 없으면 숫자를 지어내지 않고 「미확인」·「없음」으로 적는다. 투자 권유 표현은 쓰지 않는다.
  * 각 카드의 「지구본에서 위치 보기 →」는 관측/전술 모드로 돌아가 그 좌표로 날아간다.
@@ -103,6 +107,8 @@ export type TraderSituationBoardProps = {
   secFeed: SecFeedState;
   dscaFeed: DscaFeedState;
   newsPool: readonly NewsStreamItem[];
+  /** 뉴스스트림의 국영 피드(`stateMedia`) — 국영통신사 동시 논조 변화 축에 쓴다 */
+  stateMediaFeed?: readonly NewsStreamItem[] | null;
   marketMacroItems: readonly MarketMacroEntry[];
   markets: readonly PolymarketMarket[];
   moverNews: readonly MoverNews[];
@@ -121,6 +127,9 @@ const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: str
   { id: "tactical", key: "2", ko: "전술", en: "Tactical" },
   { id: "trader", key: "3", ko: "트레이더", en: "Trader" },
 ];
+
+/** 국영 피드 기본값 — 매 렌더 새 배열을 만들지 않는다 */
+const EMPTY_STATE_MEDIA_FEED: readonly NewsStreamItem[] = [];
 
 function BoardCard({
   index,
@@ -195,6 +204,7 @@ export function TraderSituationBoard({
   secFeed,
   dscaFeed,
   newsPool,
+  stateMediaFeed = EMPTY_STATE_MEDIA_FEED,
   marketMacroItems,
   markets,
   moverNews,
@@ -717,6 +727,23 @@ export function TraderSituationBoard({
 
           <BoardCard index="10" title={en ? "8-K filings · arms sales" : "긴급공시(8-K) · 무기수출"}>
             <SecDscaLivePanel lang={lang} sec={secFeed} dsca={dscaFeed} />
+          </BoardCard>
+
+          <BoardCard
+            index="11"
+            title={
+              en
+                ? "D-Day unified pre-event timeline · market fear"
+                : "D-Day 통합 징후 타임라인 · 시장 공포"
+            }
+          >
+            <UnifiedPreEventTimelinePanel
+              lang={lang}
+              newsPool={newsPool}
+              stateMediaFeed={stateMediaFeed}
+              enabled={active}
+              compact={compact}
+            />
           </BoardCard>
         </div>
       </div>

@@ -895,6 +895,7 @@ const UI = {
   intelPillOutage: { ko: "차단", en: "Blackout" },
   intelPillFilings: { ko: "긴급공시·무기수출", en: "Filings · Arms" },
   intelPillBoard: { ko: "보드", en: "Board" },
+  intelPillEarly: { ko: "조기경보", en: "Early warning" },
   intelPillUkmto: { ko: "UKMTO", en: "UKMTO" },
   intelPillDefense: { ko: "국방부", en: "Defense" },
   intelPillMil: { ko: "군사동향", en: "Mil. Moves" },

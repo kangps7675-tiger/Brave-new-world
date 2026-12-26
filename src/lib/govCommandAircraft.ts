@@ -21,6 +21,8 @@
  *    쓰는 경우도 있다.
  */
 
+import type { LabelLanguage } from "@/lib/layerPrefs";
+
 export type GovCommandRole =
   | "airborne_command_post"
   | "head_of_state"
@@ -132,6 +134,48 @@ export const GOV_COMMAND_CLASS_META: Record<GovCommandClass, GovCommandClassMeta
     commandPost: false,
   },
 };
+
+/** 지도 라벨·배지용 짧은 표기 — 정식 이름(label)과 따로 쓴다 */
+export const GOV_COMMAND_SHORT_LABELS: Record<GovCommandClass, string> = {
+  e4b_nightwatch: "E-4B",
+  e6b_mercury: "E-6B",
+  vc25: "VC-25",
+  c32: "C-32",
+  c40: "C-40",
+  c37: "C-37",
+  il96pu: "Il-96PU",
+  tu214pu: "Tu-214PU",
+  il80: "Il-80",
+  af_one_two: "AF1/2",
+  rsd_special_flight: "RSD",
+  sam_special_air_mission: "SAM",
+  exec_government_executive: "EXEC",
+};
+
+/** 분류 하나의 짧은 표기(지도 태그·배지). null·모르는 값이면 빈 문자열 */
+export function govCommandShortLabel(
+  classification: Pick<GovCommandClassification, "class"> | null | undefined,
+): string {
+  return classification ? GOV_COMMAND_SHORT_LABELS[classification.class] ?? "" : "";
+}
+
+const GOV_COMMAND_ROLE_BADGE: Record<GovCommandRole, { ko: string; en: string }> = {
+  airborne_command_post: { ko: "공중지휘소기", en: "Airborne command post" },
+  head_of_state: { ko: "국가원수 전용기", en: "Head-of-state aircraft" },
+  executive_transport: { ko: "고위 인사 수송기", en: "Executive transport" },
+  special_mission: { ko: "정부 특별임무기", en: "Special mission" },
+};
+
+/** 분류의 역할을 화면 배지 한 낱말로 — 「공중지휘소기」·「국가원수 전용기」 같은 */
+export function govCommandRoleBadge(
+  classification: Pick<GovCommandClassification, "role"> | null | undefined,
+  lang: LabelLanguage,
+): string {
+  if (!classification) return "";
+  const label = GOV_COMMAND_ROLE_BADGE[classification.role];
+  if (!label) return "";
+  return lang === "en" ? label.en : label.ko;
+}
 
 export type GovCommandInput = {
   type?: string | null;
