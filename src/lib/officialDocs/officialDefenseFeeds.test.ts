@@ -178,16 +178,17 @@ describe("국방부 필터를 건 피드의 저장 행", () => {
       "https://www.bundeswehr.de/de/meldungen/a",
       "https://www.bundeswehr.de/de/meldungen/c",
     ]);
+    // 독일 국방부 사진은 상업 이용 사전 승인이 필요해 저장하지 않는다(`defensePhotoPolicy.ts`, 2026-12-27)
     expect(rows[0]).toMatchObject({
       kind: "statement",
       weight: "unilateral",
-      media_url: "https://www.bundeswehr.de/img/a.jpg",
-      media_type: "image",
+      media_url: "",
+      media_type: "",
     });
     expect(rows[1]).toMatchObject({
-      media_url: "https://www.bundeswehr.de/v/raketen.mp4",
-      media_type: "video",
-      media_thumb_url: "https://www.bundeswehr.de/v/raketen.jpg",
+      media_url: "",
+      media_type: "",
+      media_thumb_url: "",
     });
   });
 

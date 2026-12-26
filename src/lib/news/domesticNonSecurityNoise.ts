@@ -270,6 +270,17 @@ const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה(?! ראש)|(?:^|\s)ירי(?
 const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל(?!ת ראש)|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
 const FESTIVITY_GUIDE_RE =
   /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
+/** 26·28차 점검 안보 판 잡기사 — 부고, 호텔 개발, 가수·배우 인터뷰, 스포츠 브랜드 행사, TV 편성표, 밀항, ATV 사고, 코끼리 구조, 식품 공장 */
+const OBITUARY_RE = /\bobituar(?:y|ies)\b|\bdies at \d{2,3}\b|\bdied (?:at (?:the age of )?|aged )\d{2,3}\b|\bpasses away\b|\bpassed away at\b|נפטר(?:ה)? (?:בגיל|היום)|הלך לעולמו|별세|타계/i;
+const OBITUARY_SECURITY_RE = /\b(?:killed|soldier|commander|general|officer|minister|president|leader|director|chief|spy|spymaster|intelligence|cia|mossad|kgb|fsb|ambassador|diplomat|admiral|army|navy|defen[cs]e|assassinat\w*|hostage|captive|militant|terror\w*|strike|attack)\b|נהרג|חייל|מפקד/i;
+const HOTEL_DEV_RE = /\bhotel\b[^.]{0,50}\b(?:develop\w*|project|tower|construction|opening|opens|plans?)\b|\b(?:develop\w*|construction)\b[^.]{0,40}\bhotel\b|מלון/i;
+const CELEB_INTERVIEW_RE = /\b(?:singer|actor|actress|rapper|comedian|band|pop star|tv host|presenter)\b[^.]{0,50}\b(?:interview|talks|opens up|reveals|new album|concert)\b|\binterview\b[^.]{0,40}\b(?:singer|actor|actress|rapper)\b|זמר(?:ת)?|שחקן|שחקנית/i;
+const BRAND_EVENT_RE = /\b(?:nike|adidas|puma|new balance|lego|starbucks)\b[^.]{0,50}\b(?:event|pop-?up|launch|store|campaign|festival|run)\b/i;
+const TV_LISTING_RE = /\btv (?:schedule|listings?|guide)\b|\bwhat to watch\b|\bharry potter\b|\bstreaming (?:guide|picks)\b/i;
+const STOWAWAY_RE = /\bstowaways?\b|\b(?:teens?|teenagers?|boys?|girls?)\b[^.]{0,30}\b(?:sneak\w*|snuck|hid)\b[^.]{0,30}\b(?:plane|flight|aircraft)\b/i;
+const HEBREW_ATV_RE = /טרקטורון|רכב שטח|התהפך|התהפכות|תאונת ATV/;
+const WILDLIFE_RESCUE_RE = /\b(?:elephants?|whales?|dolphins?|turtles?|seals?|deer|dogs?|cats?|horses?)\b[^.]{0,40}\b(?:rescu\w*|saved|freed|stranded)\b|\b(?:rescu\w*|saved|freed)\b[^.]{0,40}\b(?:elephants?|whales?|dolphins?|turtles?|seals?)\b/i;
+const FOOD_FACTORY_RE = /\b(?:samyang|nongshim|ottogi|lotte|cj cheiljedang|ramen|noodles?|snacks?|confectionery)\b[^.]{0,40}\b(?:factory|plant|facility)\b|삼양식품|농심|오뚜기[^.]{0,20}공장/i;
 /** 24차 점검: 문학상, 제한속도 안내, 문화유산 복원 */
 const BOOK_PRIZE_RE = /\bbook prize\b|\bliterary (?:prize|award|festival)\b|\bbook (?:awards?|fair)\b/i;
 const SPEED_LIMIT_RE = /\bspeed limits?\b|\bspeed cameras?\b|\btraffic fines?\b/i;
@@ -540,6 +551,15 @@ export function classifyDomesticNonSecurityNoise(
   if (HEBREW_RABIES_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "health";
   if (MUSIC_RELEASE_RE.test(t)) return "lifestyle";
   if (BOOK_PRIZE_RE.test(t)) return "lifestyle";
+  if (OBITUARY_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
+  if (HOTEL_DEV_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "market";
+  if (CELEB_INTERVIEW_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
+  if (BRAND_EVENT_RE.test(t)) return "lifestyle";
+  if (TV_LISTING_RE.test(t)) return "lifestyle";
+  if (STOWAWAY_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "accident";
+  if (HEBREW_ATV_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "accident";
+  if (WILDLIFE_RESCUE_RE.test(t)) return "lifestyle";
+  if (FOOD_FACTORY_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "market";
   if (SPEED_LIMIT_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "municipal";
   if (HERITAGE_RESTORE_RE.test(t) && !HERITAGE_WAR_RE.test(t)) return "history";
   if (LOCAL_RESCUE_RE.test(t)) return "accident";
