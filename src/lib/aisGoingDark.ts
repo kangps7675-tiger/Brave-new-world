@@ -185,8 +185,8 @@ export function isLowSignalAisType(shipType: number | null | undefined): boolean
   return false;
 }
 
-/** 사라진 배 수 대비 새로 잡힌 배가 이 비율 이상이고 전체 척수도 크게 줄지 않았으면 표본 교체로 본다 */
-const SAMPLE_TURNOVER_NEW_RATIO = 0.8;
+/** 사라진 배 수 대비 새로 잡힌 배가 이 비율 이상이고(29차 점검: 코펜하겐 13/10, 오사카만 11/7 주시가 남아 0.8→0.6) 전체 척수도 크게 줄지 않았으면 표본 교체로 본다 */
+const SAMPLE_TURNOVER_NEW_RATIO = 0.6;
 const SAMPLE_TURNOVER_KEEP_RATIO = 0.8;
 
 /** AIS 선종 번호·D1 분류 → 유조선·화물선·군함 등 분류 */

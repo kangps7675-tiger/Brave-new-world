@@ -394,6 +394,14 @@ const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|�
 
 const BUS_VIOLENCE_RE =
   /\b(?:bus(?:es|ses)?|egged|bus drivers?)\b[^.]{0,60}\b(?:assault\w*|attack\w*|violence|beat(?:en)?)\b|\b(?:assault\w*|attack\w*)\b[^.]{0,30}\b(?:bus )?drivers?\b/i;
+const HEBREW_DOMESTIC_CRIME_RE =
+  /(?:נדקר|דקר|דקירה|נפצע|הותקף|הותקפה|תקיפת|הוכה|הכה|נרצח|נרצחה|רצח)[^.]{0,60}(?:קטטה|סכסוך|ויכוח|אשתו|בעלה|בת זוגו|בן זוגה|שכנ|בני משפחה|אחיו|אביו|אמו|נהג(?:ת)? (?:ה)?אוטובוס|במסיבה|בבר|במועדון|בחניה|על רקע)|(?:קטטה|סכסוך|ויכוח|אלימות במשפחה|נהג(?:ת)? (?:ה)?אוטובוס)[^.]{0,60}(?:נדקר|דקר|נפצע|הותקף|הותקפה|הוכה|נרצח)/;
+const FAMILY_MURDER_RE =
+  /\bmurder-suicide\b|\b(?:kill(?:s|ed)?|murder(?:s|ed)?|shot|stabbed)\s+(?:his|her|their)\s+(?:wife|husband|family|children|kids|parents|mother|father|son|daughter|girlfriend|boyfriend)\b|\bfamily (?:of (?:three|four|five|six|\d) )?(?:found )?(?:dead|slain|murdered|killed)\b|\bfamily (?:murders?|killings?|massacre)\b/i;
+const FAMILY_MURDER_SECURITY_RE = /\b(?:terror\w*|hate crime|antisemit\w*|jihad\w*|militants?|hamas|hezbollah|iran\w*|idf|soldiers?|hostages?|rocket|missile|airstrike)\b/i;
+const ARCHITECTURE_FEATURE_RE = /\barchitect(?:ure|ural|s)?\b|אדריכל(?:ות|ים|ית)?|건축 양식/i;
+const ARCHITECTURE_SECURITY_RE =
+  /\b(?:nuclear|missile|military|strike|airstrike|bomb\w*|regime|protest\w*|sanction\w*|irgc|attack\w*|war|bunker|tunnel|security|defen[cs]e|reconstruction|rebuild\w*)\b|גרעין|טיל|צבא|תקיפה|מלחמה|ביטחון/i;
 const BUS_TERROR_RE = /\b(?:terror\w*|ramming|stabbing|shooting|gunman|militants?|hamas|nationalist)\b/i;
 const HEBREW_LOCAL_CRIME_RE =
   /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה|התעללות|מעשים מגונים|מעשה מגונה|ביצוע מעשים מגונים|עבירות מין|הטרדה מינית|אינוס)|מעשים מגונים|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)|הונאת ארנונה|ארנונה|גננת|גן ילדים|אשפוז פסיכיאטרי|מבנה חדש (?:ל|ב)|בית החולים|בתי החולים/;
@@ -543,6 +551,10 @@ export function classifyDomesticNonSecurityNoise(
   if (isNonStrategicCivilConstruction(t)) return "market";
   // 버스 기사 폭행 — 「Egged halts busses in Haifa's Bat Galim after teens assault driver」(14차 점검). 테러 낱말이 있으면 남긴다
   if (BUS_VIOLENCE_RE.test(t) && !BUS_TERROR_RE.test(t)) return "court";
+  // 29차 점검: Walla 국내 흉기·폭행(다툼·가족·버스기사), 미국 가족 살해, 이란 건축 소개
+  if (HEBREW_DOMESTIC_CRIME_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "court";
+  if (FAMILY_MURDER_RE.test(t) && !FAMILY_MURDER_SECURITY_RE.test(t)) return "court";
+  if (ARCHITECTURE_FEATURE_RE.test(t) && !ARCHITECTURE_SECURITY_RE.test(t)) return "lifestyle";
   // 낱말 풀이·옛 사건 사과 — 요약에 「전쟁」「쿠데타」가 붙어도 지금 일어난 안보 사건이 아니다(18차 점검)
   if (WORD_EXPLAINER_RE.test(t)) return "lifestyle";
   if (HISTORIC_APOLOGY_RE.test(t)) return "history";
