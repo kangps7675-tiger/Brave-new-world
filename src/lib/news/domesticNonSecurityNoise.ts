@@ -272,6 +272,11 @@ const FESTIVITY_GUIDE_RE =
   /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
 /** 26·28차 점검 안보 판 잡기사 — 부고, 호텔 개발, 가수·배우 인터뷰, 스포츠 브랜드 행사, TV 편성표, 밀항, ATV 사고, 코끼리 구조, 식품 공장 */
 const OBITUARY_RE = /\bobituar(?:y|ies)\b|\bdies at \d{2,3}\b|\bdied (?:at (?:the age of )?|aged )\d{2,3}\b|\bpasses away\b|\bpassed away at\b|נפטר(?:ה)? (?:בגיל|היום)|הלך לעולמו|별세|타계/i;
+const NOTABLE_DIES_RE =
+  /\b(?:scholar|professor|historian|archaeologist|author|novelist|actor|actress|singer|musician|composer|artist|painter|poet|rabbi|philanthropist|architect|chef|comedian|broadcaster)\b[^.]{0,60}\b(?:dies|died|dead at)\b/i;
+const KNESSET_COMMITTEE_CHAIR_RE =
+  /יו["״']?ר ועדת (?:ה)?(?:בריאות|חינוך|כלכלה|כספים|הפנים|העבודה|הרווחה|המדע|התרבות|הספורט|פניות הציבור|הכנסת|החוקה|קידום מעמד האישה)|\b(?:knesset|parliament(?:ary)?)\b[^.]{0,40}\b(?:health|education|economy|economic affairs|finance|interior|labor|welfare|culture|sports|house|constitution)\s+committee\b[^.]{0,40}\b(?:chair\w*|head|appoint\w*|named|elected)\b/i;
+const KNESSET_SECURITY_COMMITTEE_RE = /חוץ וביטחון|\bforeign affairs and defen[cs]e\b|\bsecurity\b|\bintelligence\b/i;
 const OBITUARY_SECURITY_RE = /\b(?:killed|soldier|commander|general|officer|minister|president|leader|director|chief|spy|spymaster|intelligence|cia|mossad|kgb|fsb|ambassador|diplomat|admiral|army|navy|defen[cs]e|assassinat\w*|hostage|captive|militant|terror\w*|strike|attack)\b|נהרג|חייל|מפקד/i;
 const HOTEL_DEV_RE = /\bhotel\b[^.]{0,50}\b(?:develop\w*|project|tower|construction|opening|opens|plans?)\b|\b(?:develop\w*|construction)\b[^.]{0,40}\bhotel\b|מלון/i;
 const CELEB_INTERVIEW_RE = /\b(?:singer|actor|actress|rapper|comedian|band|pop star|tv host|presenter)\b[^.]{0,50}\b(?:interview|talks|opens up|reveals|new album|concert)\b|\binterview\b[^.]{0,40}\b(?:singer|actor|actress|rapper)\b|זמר(?:ת)?|שחקן|שחקנית/i;
@@ -552,6 +557,9 @@ export function classifyDomesticNonSecurityNoise(
   if (MUSIC_RELEASE_RE.test(t)) return "lifestyle";
   if (BOOK_PRIZE_RE.test(t)) return "lifestyle";
   if (OBITUARY_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
+  // 29차 대비: 나이 없는 학자·예술인 부고(JPost 사해문서 학자), 크네세트 보건·교육 등 비안보 위원장 임명
+  if (NOTABLE_DIES_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
+  if (KNESSET_COMMITTEE_CHAIR_RE.test(t) && !KNESSET_SECURITY_COMMITTEE_RE.test(t)) return "domestic-politics";
   if (HOTEL_DEV_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "market";
   if (CELEB_INTERVIEW_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
   if (BRAND_EVENT_RE.test(t)) return "lifestyle";
