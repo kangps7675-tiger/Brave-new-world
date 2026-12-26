@@ -32,6 +32,7 @@ import {
   subscribeViinaReplay,
 } from "@/lib/viinaReplayStore";
 import { zc } from "@/lib/uiStack";
+import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 
 /** 1줄 토스트가 떠 있는 시간 */
 const TOAST_MS = 2_800;
@@ -139,6 +140,12 @@ export function ModeSelectorDropdown({
     const timer = window.setTimeout(() => dismissGlobeModeNotice(notice.id), TOAST_MS);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  /** 이 1줄 토스트가 떠 있는 동안 알림 옵트인 배너는 자리를 비운다 */
+  useEffect(() => {
+    if (!notice || open) return undefined;
+    return claimNonUrgentNotice("modeToast");
+  }, [notice, open]);
 
   const triggerLabel = activeMode
     ? en

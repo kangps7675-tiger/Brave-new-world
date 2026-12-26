@@ -144,4 +144,20 @@ describe("GlobeDashboard 배선", () => {
   it("「핵심 선행 신호」 배너는 모드 버튼 자리를 비워 왼쪽 7.5rem에서 시작한다", () => {
     expect(dashboard).toContain("left: isCompactUi ? \"0.75rem\" : \"7.5rem\"");
   });
+
+  it("세 프리셋은 같은 핸들러로 레이어 값만 바꾸고, 페이지를 옮기거나 새로 열지 않는다", () => {
+    const start = dashboard.indexOf("const applyGlobeModePreset = useCallback(");
+    expect(start).toBeGreaterThan(0);
+    const end = dashboard.indexOf("\n  );", start);
+    expect(end).toBeGreaterThan(start);
+    const body = dashboard.slice(start, end);
+    // 관측·전술·거시가 같은 길(togglePref 루프)을 쓴다
+    expect(body).toContain("globeModePatch(modeId)");
+    expect(body).toContain("setPref(key as keyof LayerPrefs, value)");
+    // 페이지 리로드·네비게이션을 부르는 줄이 없다 — 관측만 다르게 동작할 코드가 없다
+    expect(body).not.toMatch(/location|reload|router\.|window\.open|href/);
+    // 모드 선택 팝오버 버튼도 selectMode만 부른다(링크 아님)
+    expect(read("./ModeSelectorDropdown.tsx")).toContain("type=\"button\"");
+    expect(read("./ModeSelectorDropdown.tsx")).not.toContain("window.location");
+  });
 });
