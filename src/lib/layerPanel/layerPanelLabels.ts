@@ -320,6 +320,26 @@ export function layerItemLabel(
   return LAYER_ITEM_LABELS[id]?.[lang] ?? fallback;
 }
 
+/**
+ * 레이어 패널 항목 id 로는 이어지지 않는 LayerPrefs 키의 이름 — 자동 강등 토스트가 쓴다.
+ * 여기 없으면 키를 camelCase 로 풀어 `Us Carriers` 같은 영문 키가 화면에 새어 나온다(2026-12-26).
+ */
+export const LAYER_PREF_KEY_LABELS: Partial<Record<string, { ko: string; en: string }>> = {
+  showUsCarriers: { ko: "미 항공모함", en: "US carriers" },
+  showClouds: { ko: "실시간 구름", en: "Live clouds" },
+  showCelestial: { ko: "해·달 위치", en: "Sun & moon position" },
+  showAisMilitary: { ko: "군용 선박 (AIS)", en: "Military vessels (AIS)" },
+  showAisCommercial: { ko: "상선 (AIS)", en: "Merchant vessels (AIS)" },
+  showUcdpEvents: { ko: "분쟁·전쟁 기록", en: "Conflict & war records" },
+};
+
+export function layerPrefKeyLabel(
+  prefKey: string,
+  lang: LayerPanelLang,
+): string | undefined {
+  return LAYER_PREF_KEY_LABELS[prefKey]?.[lang];
+}
+
 export function localizeLayerDetail(detail: string, lang: LayerPanelLang): string {
   if (lang !== "en" || !detail) return detail;
   let out = detail;

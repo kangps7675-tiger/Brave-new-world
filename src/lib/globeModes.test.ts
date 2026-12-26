@@ -36,8 +36,8 @@ function fakeElement(opts: { matches?: boolean; contentEditable?: boolean } = {}
 }
 
 describe("모드 프리셋 3종 상태 매핑", () => {
-  it("관측 · 전술 · 거시·진영 세 개이고 키는 1 · 2 · 3 순서다", () => {
-    expect(GLOBE_MODE_IDS).toEqual(["observe", "tactical", "macro"]);
+  it("관측 · 전술 · 트레이더 세 개이고 키는 1 · 2 · 3 순서다", () => {
+    expect(GLOBE_MODE_IDS).toEqual(["observe", "tactical", "trader"]);
     expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3"]);
   });
 
@@ -72,18 +72,30 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(tactical.showClouds).toBe(false);
     expect(tactical.showAirTraffic).toBe(false);
 
-    const macro = globeModePatch("macro");
-    expect(macro.showFactionColors).toBe(true);
-    expect(macro.showAlliedBlocs).toBe(true);
-    expect(macro.showLogisticsRisk).toBe(true);
-    expect(macro.showShippingLanes).toBe(true);
-    expect(macro.showStrategicInfra).toBe(true);
-    expect(macro.showLngTerminals).toBe(true);
-    expect(macro.showSanctionsEntities).toBe(true);
-    expect(macro.showArmsEmbargo).toBe(true);
-    expect(macro.showLogisticsStress).toBe(true);
-    expect(macro.showAis).toBe(false);
-    expect(macro.showUkraineControl).toBe(false);
+    // 트레이더(상황판)는 무거운 레이어·실시간 움직임을 새로 켜지 않는다 — 모조리 끈다
+    const trader = globeModePatch("trader");
+    expect(trader.showAis).toBe(false);
+    expect(trader.showAirTraffic).toBe(false);
+    expect(trader.showMilitaryActivity).toBe(false);
+    expect(trader.showFactionColors).toBe(false);
+    expect(trader.showUkraineControl).toBe(false);
+    expect(trader.showClouds).toBe(false);
+    expect(trader.showMilitaryExercises).toBe(false);
+    expect(trader.showMilitaryWarningZones).toBe(false);
+    expect(trader.showLaunchHazards).toBe(false);
+    expect(trader.showLogisticsRisk).toBe(false);
+    expect(trader.showShippingLanes).toBe(false);
+    expect(trader.showStrategicInfra).toBe(false);
+    expect(trader.showLngTerminals).toBe(false);
+    expect(trader.showSanctionsEntities).toBe(false);
+    expect(trader.showArmsEmbargo).toBe(false);
+    expect(trader.showLogisticsStress).toBe(false);
+    // 관측 전용 등급 센서는 건드리지 않는다 — 전술로 돌아왔을 때 그대로 남는다
+    expect(Object.keys(trader)).not.toContain("showGpsInterference");
+    expect(Object.keys(trader)).not.toContain("showConflictEvents");
+    expect(Object.keys(trader)).not.toContain("showFirmsFires");
+    expect(Object.keys(trader)).not.toContain("showUkmtoIncidents");
+    expect(Object.keys(trader)).not.toContain("showAlliedBlocs");
   });
 
   it("프리셋은 진영 모드 선택(factionMode)과 상관없는 키는 건드리지 않는다", () => {
@@ -92,7 +104,7 @@ describe("모드 프리셋 3종 상태 매핑", () => {
       expect(Object.keys(globeModePatch(id))).not.toContain("labelLanguage");
     }
     const before = { ...DEFAULT_LAYER_PREFS, factionMode: "swing" as const };
-    const after = applyGlobeMode(before, "macro");
+    const after = applyGlobeMode(before, "trader");
     expect(after.factionMode).toBe("swing");
     expect(after.labelLanguage).toBe(before.labelLanguage);
   });
@@ -129,11 +141,11 @@ describe("모드 프리셋 3종 상태 매핑", () => {
 });
 
 describe("키보드 1 / 2 / 3 단축키", () => {
-  it("1 · 2 · 3을 각각 관측 · 전술 · 거시·진영으로 옮긴다", () => {
+  it("1 · 2 · 3을 각각 관측 · 전술 · 트레이더로 옮긴다", () => {
     expect(globeModeForHotkey({ key: "1", code: "Digit1" })).toBe("observe");
     expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("tactical");
-    expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("macro");
-    expect(globeModeForHotkey({ code: "Numpad3" })).toBe("macro");
+    expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("trader");
+    expect(globeModeForHotkey({ code: "Numpad3" })).toBe("trader");
   });
 
   it("다른 키·수정키 조합·반복 입력·조합 중 입력·이미 처리된 키는 받지 않는다", () => {
@@ -190,7 +202,7 @@ describe("KO / EN 라벨", () => {
     }
     expect(globeModeLabel("observe", "ko")).toBe("관측");
     expect(globeModeLabel("tactical", "ko")).toBe("전술");
-    expect(globeModeLabel("macro", "ko")).toBe("거시·진영");
+    expect(globeModeLabel("trader", "ko")).toBe("트레이더");
     expect(globeModeLabel("observe", "en")).toBe("Observe");
     expect(globeModeToast("tactical", "ko")).toContain("전술 모드");
     expect(globeModeToast("tactical", "ko")).toContain("전선");
@@ -220,13 +232,13 @@ describe("핵심 선행 신호 → 모드·레이어 권장", () => {
     expect(rec?.enable).toContain("showGpsInterference");
   });
 
-  it("해협 · 에너지 신호는 거시·진영 모드와 해협 · 에너지 레이어를 권한다", () => {
+  it("해협 · 에너지 신호는 트레이더 모드와 해협 · 에너지 레이어를 권한다", () => {
     const chokepoint = recommendModeForSignal({ kind: "chokepoint", text: "호르무즈 통항 −23.5%" });
-    expect(chokepoint?.mode).toBe("macro");
+    expect(chokepoint?.mode).toBe("trader");
     expect(chokepoint?.enable).toEqual(["showLogisticsRisk", "showShippingLanes"]);
 
     const energy = recommendModeForSignal({ kind: "energy", text: "우크라이나 정유소 가동 중단" });
-    expect(energy?.mode).toBe("macro");
+    expect(energy?.mode).toBe("trader");
     expect(energy?.enable).toEqual(["showStrategicInfra", "showLngTerminals"]);
 
     // 트레이더 트리거 「선사 우회·운항 중단」도 해협 규칙에 걸린다
@@ -244,9 +256,9 @@ describe("핵심 선행 신호 → 모드·레이어 권장", () => {
 
   it("예측시장 · 거시 신호는 모드만 권하고 켤 레이어는 없다", () => {
     const prediction = recommendModeForSignal({ kind: "prediction", text: "Polymarket +8% · 이란 제재 확률" });
-    expect(prediction?.mode).toBe("macro");
+    expect(prediction?.mode).toBe("trader");
     expect(prediction?.enable).toEqual([]);
-    expect(recommendModeForSignal({ kind: "treasury", text: "미 국채 입찰 수요" })?.mode).toBe("macro");
+    expect(recommendModeForSignal({ kind: "treasury", text: "미 국채 입찰 수요" })?.mode).toBe("trader");
   });
 
   it("맞는 규칙이 없거나 공식 원문(dispatch) 신호면 null", () => {
@@ -282,7 +294,7 @@ describe("1줄 토스트 문구 저장소", () => {
     const first = pushGlobeModeNotice({ ko: "전술 모드", en: "Tactical mode" });
     expect(first.id).toBeGreaterThan(0);
     expect(getGlobeModeNotice()).toEqual(first);
-    const second = pushGlobeModeNotice({ ko: "거시·진영 모드", en: "Macro · Blocs mode" });
+    const second = pushGlobeModeNotice({ ko: "트레이더 상황판", en: "Trader situation board" });
     expect(second.id).toBeGreaterThan(first.id);
     expect(calls).toBe(2);
     off();

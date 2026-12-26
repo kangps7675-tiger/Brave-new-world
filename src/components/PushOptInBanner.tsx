@@ -8,6 +8,11 @@ import { ensureNativePushToken, nativePushPermission } from "@/lib/native/native
 import { trackEvent } from "@/lib/trackClient";
 import { bumpVisitCountOncePerSession, getVisitCount } from "@/lib/visitPrefs";
 import { zc } from "@/lib/uiStack";
+import {
+  claimNonUrgentNotice,
+  isOtherNonUrgentNoticeActive,
+  subscribeNonUrgentNotices,
+} from "@/lib/nonUrgentNotices";
 
 /**
  * 재방문 푸시 옵트인 — PWA 설치와 분리.
@@ -21,6 +26,7 @@ import { zc } from "@/lib/uiStack";
  *  - 닫으면 쿨다운
  *  - 데스크톱·모바일 공통 (홈화면 추가와 무관)
  *  - 스토어 앱: Web Push 대신 FCM. 첫 방문부터 조금 일찍 묻는다(앱을 받은 사람은 알림을 기대한다).
+ *  - 코치마크·토스트 같은 비-긴급 안내가 떠 있는 동안에는 미룬다 — 그 안내가 닫히면 그제야 뜬다(2026-12-26).
  */
 
 const DISMISS_KEY = "cv-push-optin-dismissed-at";
@@ -55,6 +61,36 @@ export function PushOptInBanner() {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lang, setLang] = useState<"ko" | "en">("ko");
+  /**
+   * 띄울 차례가 됐지만 다른 안내(코치마크·토스트)가 먼저 차 있는 중.
+   * 그 안내가 닫히면 그제야 이 배너를 띄운다 — 우선순위는 코치마크·토스트가 앞이다.
+   */
+  const [wantShow, setWantShow] = useState<null | "native" | "web">(null);
+  const [otherNoticeActive, setOtherNoticeActive] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setOtherNoticeActive(isOtherNonUrgentNoticeActive("pushOptIn"));
+    sync();
+    return subscribeNonUrgentNotices(sync);
+  }, []);
+
+  /** 차례가 오면 띄운다 — 다른 안내가 닫히기를 기다렸다가 한 번만 */
+  useEffect(() => {
+    if (!wantShow || otherNoticeActive) return;
+    if (recentlyDismissed()) {
+      setWantShow(null);
+      return;
+    }
+    setWantShow(null);
+    setVisible(true);
+    trackEvent("push_optin_shown", wantShow === "native" ? { source: "native" } : undefined);
+  }, [wantShow, otherNoticeActive]);
+
+  /** 이 배너가 떠 있는 동안에는 이 배너 자리를 잡아 둔다 */
+  useEffect(() => {
+    if (!visible) return undefined;
+    return claimNonUrgentNotice("pushOptIn");
+  }, [visible]);
   /** 랜딩(360° 히어로)이 덮고 있는 동안에는 체류 시간을 세지 않는다 */
   const landingCurtainActive = useLandingCurtainActive();
   /**
@@ -101,8 +137,7 @@ export function PushOptInBanner() {
       setLang(readPushLang());
       timer = window.setTimeout(() => {
         if (recentlyDismissed()) return;
-        setVisible(true);
-        trackEvent("push_optin_shown", { source: "native" });
+        setWantShow("native");
       }, NATIVE_SHOW_DELAY_MS);
     });
 
@@ -135,8 +170,7 @@ export function PushOptInBanner() {
     const timer = window.setTimeout(() => {
       if (Notification.permission !== "default") return;
       if (recentlyDismissed()) return;
-      setVisible(true);
-      trackEvent("push_optin_shown");
+      setWantShow("web");
     }, SHOW_DELAY_MS);
 
     return () => window.clearTimeout(timer);
@@ -185,7 +219,8 @@ export function PushOptInBanner() {
     }
   }, [busy]);
 
-  if (!visible) return null;
+  // 다른 코치마크·토스트가 떠 있으면 자리를 비운다 — 그것이 닫히면 그제야 다시 보인다
+  if (!visible || otherNoticeActive) return null;
 
   const en = lang === "en";
 

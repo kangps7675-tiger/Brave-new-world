@@ -2219,6 +2219,14 @@ body:has([data-flash-banner]) .cv-escalation-slot {
   visibility: hidden;
 }
 
+/*
+  「핵심 선행 신호」 히어로도 위쪽 가운데 배너다 — 속보·수렴 경보 배너가 떠 있는 동안은
+  감춰 두 장이 같은 자리에서 겹치지 않게 한다(2026-12-26). 배너가 닫히면 그대로 돌아온다.
+*/
+body:has([data-flash-banner]) [data-first-signal-host="globe"] {
+  visibility: hidden;
+}
+
 @media (max-width: 640px) {
   .classification-watermark--bottom {
     bottom: max(2.15rem, calc(1.9rem + env(safe-area-inset-bottom, 0px)));

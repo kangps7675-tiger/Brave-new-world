@@ -5,7 +5,10 @@ import type { LayerPrefs } from "@/lib/layerPrefs";
  *
  * 지구본 아래 체크박스 줄(`ExternalLayerChips`)에는 성격이 다른 스위치가 한 줄에 섞여 있다.
  * 전선·선박·군용기(실시간 움직임), 진영색(대전략), 인텔·지형(바탕), 72시간 재생(재생)을
- * 목적별로 묶어 「관측 / 전술 / 거시·진영」 세 프리셋으로 한 번에 맞춘다.
+ * 목적별로 묶어 「관측 / 전술 / 트레이더(상황판)」 세 프리셋으로 한 번에 맞춘다.
+ *  1 관측   — 지구본 주인공(야경 · 사건 핀 · 열점 · 경보)
+ *  2 전술   — 지구본 주인공(전선 · 항모 · 군용기 · 훈련 · 탄착군)
+ *  3 트레이더 — 풀스크린 「트레이더 상황판」이 주인공. 무거운 레이어는 끄고 보드가 자료를 직접 보여 준다.
  *
  * 이 파일은 React·네트워크가 없는 순수 계산만 둔다 — 테스트가 그대로 부른다.
  *  - 프리셋: `GLOBE_MODES`(패치할 LayerPrefs 값) · `applyGlobeMode` · `detectGlobeMode`
@@ -13,7 +16,7 @@ import type { LayerPrefs } from "@/lib/layerPrefs";
  *  - 신호 연동: `recommendModeForSignal`(핵심 선행 신호 → 모드·켜면 좋은 레이어)
  */
 
-export type GlobeModeId = "observe" | "tactical" | "macro";
+export type GlobeModeId = "observe" | "tactical" | "trader";
 export type GlobeModeLang = "ko" | "en";
 
 export type GlobeModeDef = {
@@ -33,7 +36,7 @@ export type GlobeModeDef = {
   toastEn: string;
   /**
    * 이 모드로 바꿀 때 맞추는 값. 여기 없는 키는 사용자가 켜 둔 그대로 둔다
-   * (예: factionMode 「서방/반서방」↔「스윙·브릭스」 선택은 거시·진영 모드에서도 유지).
+   * (예: factionMode 「서방/반서방」↔「스윙·브릭스」 선택은 트레이더 모드에서도 유지).
    */
   patch: Partial<LayerPrefs>;
   /** 닫힌 버튼에 붙는 아주 작은 점 색 */
@@ -41,7 +44,7 @@ export type GlobeModeDef = {
 };
 
 /** 팝오버에 보여 주는 순서 — 1 → 2 → 3 */
-export const GLOBE_MODE_IDS: readonly GlobeModeId[] = ["observe", "tactical", "macro"];
+export const GLOBE_MODE_IDS: readonly GlobeModeId[] = ["observe", "tactical", "trader"];
 
 /**
  * 세 프리셋의 레이어 값.
@@ -110,36 +113,40 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     },
     dotClass: "bg-cv-amber",
   },
-  macro: {
-    id: "macro",
+  trader: {
+    id: "trader",
     hotkey: "3",
-    labelKo: "거시·진영",
-    labelEn: "Macro · Blocs",
-    tagKo: "트레이딩",
-    tagEn: "Trading",
-    descKo: "진영색·에너지·해협·제재·무기금수·물류 스트레스",
-    descEn: "Faction colors · energy · straits · sanctions · arms embargo · logistics stress",
-    toastKo: "거시·진영 모드 · 진영색·해협·에너지 켜짐",
-    toastEn: "Macro · Blocs mode · faction colors, straits, energy on",
+    labelKo: "트레이더",
+    labelEn: "Trader",
+    tagKo: "상황판",
+    tagEn: "Situation board",
+    descKo: "풀스크린 트레이더 상황판 — 5대 해협·물류·에너지·해양·회랑·차단·시장·거시·예측시장·트리거·긴급공시",
+    descEn: "Full-screen trader board — straits, logistics, energy, maritime, corridors, outages, markets, macro, prediction markets, triggers, filings",
+    toastKo: "트레이더 상황판 · 해협·물류·시장·트리거 보드 열림",
+    toastEn: "Trader situation board · straits, logistics, markets and triggers",
+    /**
+     * 보드가 화면을 덮는 동안 지구본 뒤에서 무거운 WebGL 레이어를 새로 켜지 않는다.
+     * 오히려 켜져 있을 수 있는 실시간 움직임·진영색·물류망 레이어를 내려 둔다 —
+     * 관측·전술 프리셋도 같은 키를 쓰므로 다른 모드로 돌아가면 프리셋이 다시 맞춘다.
+     * 등급 센서(관측 전용 키)는 건드리지 않는다 — 전술로 돌아왔을 때 그대로 남는다.
+     */
     patch: {
-      showFactionColors: true,
-      showAlliedBlocs: true,
-      showLogisticsRisk: true,
-      showShippingLanes: true,
-      showStrategicInfra: true,
-      showLngTerminals: true,
       showAis: false,
       showAirTraffic: false,
       showMilitaryActivity: false,
+      showFactionColors: false,
       showUkraineControl: false,
       showClouds: false,
       showMilitaryExercises: false,
       showMilitaryWarningZones: false,
       showLaunchHazards: false,
-      // 거시는 「이 사건이 어느 자산에 닿나」다. 제재·무기금수·물류 스트레스를 더한다.
-      showSanctionsEntities: true,
-      showArmsEmbargo: true,
-      showLogisticsStress: true,
+      showLogisticsRisk: false,
+      showShippingLanes: false,
+      showStrategicInfra: false,
+      showLngTerminals: false,
+      showSanctionsEntities: false,
+      showArmsEmbargo: false,
+      showLogisticsStress: false,
     },
     dotClass: "bg-cv-focus",
   },
@@ -148,7 +155,7 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
 const HOTKEY_TO_MODE: Record<string, GlobeModeId> = {
   "1": "observe",
   "2": "tactical",
-  "3": "macro",
+  "3": "trader",
 };
 
 export function globeModeLabel(id: GlobeModeId, lang: GlobeModeLang): string {
@@ -245,7 +252,7 @@ export function globeModeForHotkey(event: GlobeModeKeyEvent): GlobeModeId | null
   const code = typeof event.code === "string" ? event.code : "";
   if (code === "Digit1" || code === "Numpad1") return "observe";
   if (code === "Digit2" || code === "Numpad2") return "tactical";
-  if (code === "Digit3" || code === "Numpad3") return "macro";
+  if (code === "Digit3" || code === "Numpad3") return "trader";
   return null;
 }
 
@@ -346,7 +353,7 @@ const SIGNAL_RULES: SignalRule[] = [
     reason: "chokepoint",
     kinds: ["chokepoint"],
     pattern: /호르무즈|바브엘만데브|대만\s?해협|수에즈|말라카|해협|통항|항로|운항|우회|선사|\bchokepoint\b|\bhormuz\b|\bbab\s?el\b|\bmandeb\b|\btaiwan\s?strait\b|\bsuez\b|\bmalacca\b|\btransit\b|\bshipping\b|\brerout\w*/i,
-    mode: "macro",
+    mode: "trader",
     enable: ["showLogisticsRisk", "showShippingLanes"],
     ko: "해협·항로 레이어 켜짐",
     en: "Straits & shipping lanes on",
@@ -355,7 +362,7 @@ const SIGNAL_RULES: SignalRule[] = [
     reason: "energy",
     kinds: ["energy", "power"],
     pattern: /에너지|\blng\b|원유|가스|유가|정유|발전|전력|\benergy\b|\bcrude\b|\boil\b|\bgas\b|\brefin\w*|\bpower\s?grid\b/i,
-    mode: "macro",
+    mode: "trader",
     enable: ["showStrategicInfra", "showLngTerminals"],
     ko: "에너지 시설 레이어 켜짐",
     en: "Energy facilities layer on",
@@ -405,19 +412,19 @@ const SIGNAL_RULES: SignalRule[] = [
     reason: "prediction",
     kinds: ["prediction"],
     pattern: /예측시장|폴리마켓|칼시|확률|\bpolymarket\b|\bkalshi\b|\bprediction\b/i,
-    mode: "macro",
+    mode: "trader",
     enable: [],
-    ko: "예측시장 신호 · 거시·진영 모드가 어울립니다",
-    en: "Prediction-market signal · Macro · Blocs mode fits",
+    ko: "예측시장 신호 · 트레이더 상황판이 어울립니다",
+    en: "Prediction-market signal · Trader situation board fits",
   },
   {
     reason: "macro",
     kinds: ["macro", "treasury"],
     pattern: /거시|국채|금리|달러|유동성|매크로|\btreasury\b|\byield\w*|\bdollar\b|\bmacro\b/i,
-    mode: "macro",
+    mode: "trader",
     enable: [],
-    ko: "거시 신호 · 거시·진영 모드가 어울립니다",
-    en: "Macro signal · Macro · Blocs mode fits",
+    ko: "거시 신호 · 트레이더 상황판이 어울립니다",
+    en: "Macro signal · Trader situation board fits",
   },
 ];
 

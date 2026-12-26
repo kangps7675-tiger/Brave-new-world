@@ -190,8 +190,9 @@ const UI = {
     en: "Lite mode keeps fewer layers on at once.",
   },
   layerEvictTitle: { ko: "일부 레이어를 잠시 껐습니다", en: "Some layers paused" },
+  /** {names} 자리에는 조사까지 붙인 레이어 이름이 들어간다(예: 「미 항공모함을」) — josa()로 만든다 */
   layerEvictBody: {
-    ko: "{names}을(를) 잠시 껐습니다.",
+    ko: "{names} 잠시 껐습니다.",
     en: "Temporarily turned off: {names}.",
   },
   layerEvictUndo: { ko: "되돌리기", en: "Undo" },
