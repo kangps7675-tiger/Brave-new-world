@@ -26,6 +26,13 @@ import { spreadByGrid } from "./aisSpread";
 import { buildAisZoneCrossings } from "./aisZones";
 import { adsbMaxAgeMinutes, fetchAdsbAircraft } from "./adsb";
 import { runAdsbxDensify } from "./adsbxDensify";
+import {
+  extractAdsbRunDiagnostics,
+  normalizeIngestedAt,
+  sanitizeErrorMessage,
+  summarizeAdsbByMode,
+  type AdsbModeDiag,
+} from "./adsbDiagnostics";
 import { fetchFirmsForTheaters } from "./firms";
 import { fetchGdeltTensionPoints } from "./gdeltExport";
 import { fetchTelegramAlerts } from "./telegram";
@@ -1730,6 +1737,8 @@ const worker = {
           ? Math.min(24 * 60, Math.floor(maxAgeParam))
           : adsbMaxAgeMinutes(mode);
       let aircraft: Array<Record<string, unknown>> = [];
+      // 읽기가 실패해도 기존 계약(빈 목록)은 유지하되, 원인은 readError 로 밖에 드러낸다
+      let readError: string | null = null;
       try {
         const rows = await readAdsbAircraft(env.DB, {
           mode,
@@ -1763,8 +1772,9 @@ const worker = {
             };
           }
         });
-      } catch {
+      } catch (error) {
         aircraft = [];
+        readError = sanitizeErrorMessage(error);
       }
       return jsonPublic({
         receivedAt: new Date().toISOString(),
@@ -1772,6 +1782,7 @@ const worker = {
         mode,
         count: aircraft.length,
         aircraft,
+        readError,
       });
     }
 
@@ -1883,6 +1894,37 @@ const worker = {
       } catch {
         // migration not applied yet
       }
+      // ADS-B 진단 — /adsb 가 0대를 돌려줄 때 "행이 오래됐는지 · mode 가 어긋났는지 · 읽기가 깨지는지"를
+      // 밖에서 볼 수 있게 한다. 실패해도 /latest 자체는 살아 있어야 하므로 각각 null/[] 로 떨어뜨린다.
+      let adsbMaxIngestedAt: string | null = null;
+      let adsbByMode: AdsbModeDiag[] = summarizeAdsbByMode([]);
+      let adsbLastCount: number | null = null;
+      let adsbLastErrors: string[] = [];
+      let adsbDiagError: string | null = null;
+      try {
+        const maxRow = await env.DB.prepare(
+          `SELECT MAX(ingested_at) AS latest FROM adsb_aircraft`,
+        ).first<{ latest: string | null }>();
+        adsbMaxIngestedAt = normalizeIngestedAt(maxRow?.latest);
+        const modeRows = await env.DB.prepare(
+          `SELECT mode, COUNT(*) AS c, MAX(ingested_at) AS latest
+           FROM adsb_aircraft GROUP BY mode`,
+        ).all<{ mode: string; c: number; latest: string | null }>();
+        adsbByMode = summarizeAdsbByMode(modeRows.results ?? []);
+      } catch (error) {
+        adsbDiagError = sanitizeErrorMessage(error);
+      }
+      try {
+        // ingest_runs 의 실제 컬럼은 detail_json (detail 아님) — recordIngestRun INSERT 와 같은 이름이다
+        const lastDetail = await env.DB.prepare(
+          `SELECT detail_json FROM ingest_runs ORDER BY id DESC LIMIT 1`,
+        ).first<{ detail_json: string | null }>();
+        const extracted = extractAdsbRunDiagnostics(lastDetail?.detail_json ?? null);
+        adsbLastCount = extracted.adsbLastCount;
+        adsbLastErrors = extracted.adsbLastErrors;
+      } catch (error) {
+        if (adsbDiagError === null) adsbDiagError = sanitizeErrorMessage(error);
+      }
       const last = await env.DB.prepare(
         `SELECT started_at, finished_at, firms_count, gdelt_count, ok, error
          FROM ingest_runs ORDER BY id DESC LIMIT 1`,
@@ -1893,6 +1935,11 @@ const worker = {
         telegramRows,
         aisRows,
         adsbRows,
+        adsbMaxIngestedAt,
+        adsbByMode,
+        adsbLastCount,
+        adsbLastErrors,
+        adsbDiagError,
         newsSnapshots,
         newsItems,
         lastRun: last ?? null,
