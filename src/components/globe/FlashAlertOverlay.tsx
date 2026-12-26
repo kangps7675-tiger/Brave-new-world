@@ -34,6 +34,8 @@ import {
   PHYSICAL_SIGNAL_CAVEAT,
 } from "@/lib/physicalAnomalyFlash";
 import { BaselineChip } from "@/components/globe/BaselineChip";
+import { BriefCardDownloadButton } from "@/components/globe/BriefCardDownloadButton";
+import { briefCardInputFromConvergence } from "@/lib/briefCardCanvas";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import {
   formatTickerChangePercent,
@@ -1246,6 +1248,21 @@ export function BreakingFlashBanner({
         ) : (
           <div className="min-w-0 text-left">{body}</div>
         )}
+        {convergence ? (
+          <div className="mt-1.5" data-flash-convergence-brief>
+            <BriefCardDownloadButton
+              input={briefCardInputFromConvergence({
+                convergence,
+                lat: alert.lat,
+                lng: alert.lng,
+                observedAt: alert.at,
+                source: en ? "CrossCheckGlobe convergence radar" : alert.source,
+                lang,
+              })}
+              lang={lang}
+            />
+          </div>
+        ) : null}
         {allianceGrey && alert.market?.url ? (
           <a
             href={alert.market.url}

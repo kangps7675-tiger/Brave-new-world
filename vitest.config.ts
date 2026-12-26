@@ -24,6 +24,7 @@ export default defineConfig({
       "workers/cron-ingest/src/conditionalAlerts.test.ts",
       "workers/cron-ingest/src/retroactiveFollowups.test.ts",
       "workers/cron-ingest/src/leadTimeRecord.test.ts",
+      "workers/cron-ingest/src/baselineRollup.test.ts",
       "workers/cron-ingest/src/telegramChannels.test.ts",
     ],
   },

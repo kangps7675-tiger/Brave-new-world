@@ -162,6 +162,8 @@ import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
+import { PreEventTimeScrubber } from "@/components/globe/PreEventTimeScrubber";
+import { ConvergenceSpotlightOverlay } from "@/components/globe/ConvergenceSpotlightOverlay";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
 import { CommodityPolymarketChart } from "@/components/globe/CommodityPolymarketChart";
@@ -169,6 +171,10 @@ import { AssetFlashWatcher } from "@/components/globe/AssetFlashWatcher";
 import { MarketSessionFlashWatcher } from "@/components/globe/MarketSessionFlashWatcher";
 import { PhysicalAnomalyFlashWatcher } from "@/components/globe/PhysicalAnomalyFlashWatcher";
 import { TheaterConvergenceFlashWatcher } from "@/components/globe/TheaterConvergenceFlashWatcher";
+import {
+  TravelAdvisoryBeacon,
+  TravelAdvisoryNoticeListLive,
+} from "@/components/globe/TravelAdvisoryBeacon";
 import { GridBgpFlashWatcher } from "@/components/globe/GridBgpFlashWatcher";
 import { getAssetCardRequest, subscribeAssetCard } from "@/lib/assetCardFocus";
 import {
@@ -8113,7 +8119,13 @@ function GlobeDashboardView({
     ],
   );
   const belowNavNode = useMemo(
-    () => <TraderWatchlistStrip lang={labelLanguage} variant="desktop" news={liveDeskItems} />,
+    () => (
+      <>
+        <TraderWatchlistStrip lang={labelLanguage} variant="desktop" news={liveDeskItems} />
+        {/* 여행경보 급상향 — 자동 팝업 없이 조용히 목록으로만(누르면 A4 문서 창) */}
+        <TravelAdvisoryNoticeListLive lang={labelLanguage} />
+      </>
+    ),
     [labelLanguage, liveDeskItems],
   );
   const situationPillNode = useMemo(
@@ -10038,6 +10050,23 @@ function GlobeDashboardView({
       ) : null}
       {/* VIINA 72시간 재생 표시줄 — 재생 중일 때만 그린다 */}
       {!landingCovered ? <ViinaReplayHud en={labelLanguage === "en"} /> : null}
+      {/* 「사건의 전야」 72시간 타임스크러버 — 실제 관측 타임스탬프가 있는 사건만 시간순으로 되감는다 */}
+      {!landingCovered ? (
+        <PreEventTimeScrubber
+          en={labelLanguage === "en"}
+          arrivals={bannerArrivals}
+          ukmtoIncidents={ukmtoIncidents}
+          onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
+        />
+      ) : null}
+      {/* 3축 이상 수렴 경보 순간의 「집중 조명」 — 지구본 40% 디밍 + 대상 좌표 전술 링. 모바일·터치 무음 강제 */}
+      {!landingCovered ? (
+        <ConvergenceSpotlightOverlay
+          en={labelLanguage === "en"}
+          globeRef={globeRef}
+          onFocus={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
+        />
+      ) : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
@@ -10046,6 +10075,8 @@ function GlobeDashboardView({
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <TheaterConvergenceFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
       ) : null}
+      {/* 여행경보 긴급 배너(철수·대피·Level 4, 1건·localStorage 기억)와 A4 문서 창 호스트 */}
+      {!landingCovered ? <TravelAdvisoryBeacon lang={labelLanguage} enabled /> : null}
       {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <GridBgpFlashWatcher enabled={!landingCovered} news={bannerArrivals} />

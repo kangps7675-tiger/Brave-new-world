@@ -17,6 +17,17 @@
 - **테스트**: `tankerVipSurge.test.ts`(플로리다형 10대 수렴, 평시 소수 오탐 방지, 4대 수렴, VIP 3대, 전략 권역 호환), `tankerSurgeTrails.test.ts`(1점이면 선 없음, 라벨, 날짜변경선, 링버퍼, D1 이력 연결), `tankerSurgeTrailHistory.test.ts`, `TankerVipSurgeBadge.test.ts`, `src/app/api/adsb-mil/route.test.ts`.
 - **한계**: 이 환경에 WebGL·브라우저가 없어 지구본 위 보라색 궤적과 라벨 배치는 화면으로 확인하지 못했다. 문턱 값(700 km·6대·4대 수렴·45°·60%)은 필성 지시와 시작값으로 정한 것이고 실데이터 적중률로 맞춘 값이 아니다. 원격 D1에 `adsb_track_history` 행이 실제로 얼마나 쌓여 있는지는 이 환경에서 조회하지 못했다(표·워커 쓰기 경로는 코드로 확인). 전역 6대 문턱은 미 본토 평시 훈련 편대에서도 뜰 수 있다 — 그 경우 방향 수렴 조건을 더 좁히거나 반경을 줄인다.
 
+## 「사건의 전야」 72시간 타임스크러버와 3축 수렴 「집중 조명」 (2026-12-26, 필성 지시)
+
+몰입 UX 제안 4종 중 두 가지(「사건의 전야」 72시간 타임스크러버 · 3축 수렴 스포트라이트)를 붙였다(필성 「싹다」 승인). 둘 다 신규 독립 lib·컴포넌트이고 GlobeDashboard 배선은 두 줄뿐이다.
+- **타임라인(`src/lib/timelineReplay.ts`)**: `filterEventsAtReplayCursor(events, cursorMs, { nowMs })`가 창 `[지금-72h, 지금]` 안에서 실제 관측 타임스탬프가 있는 사건만 세고, 커서 이하만 활성(`active`), 커서 기준 6시간 안이면 `isFresh`(「방금」)로 둔다. 타임스탬프가 없거나 창 밖인 입력은 버리고 `droppedNoTimestamp`·`droppedOutsideWindow`로 수만 센다. 밀도 스파크바는 24구간(3시간)이고 빈 구간은 0으로 남긴다(「관측 N건 · 빈 구간 K/24」). 재생 속도는 1x·4x·12x이고 1x는 타임라인 1시간/초(72시간을 72초에), 4x는 18초, 12x는 6초. 날짜만 확인된 사건은 `precision: "day"`로 시각을 지어내지 않는다.
+- **화면(`src/components/globe/PreEventTimeScrubber.tsx`)**: 왼쪽 아래 접힌 알약(「◀◀ 사건의 전야 72h · 관측 N건」)을 누르면 바가 펼쳐진다. 재생/일시정지, 속도 3단, 「LIVE로 복귀」, 구간 클릭 점프, 최근 활성 4건 목록(좌표가 있으면 누를 때 `flyTo`). 입력은 지구본이 이미 들고 있는 `bannerArrivals`·`ukmtoIncidents`와 클라이언트 저장소(여행경보 `travelAdvisoryClient`, 세션에 울린 3축 이상 수렴 경보)뿐이다. 새 유료 API·LLM·소리 0건.
+- **집중 조명(`src/lib/convergenceSpotlight.ts` + `src/components/globe/ConvergenceSpotlightOverlay.tsx`)**: 독립 축 `>= 3`인 수렴 경보(`FlashAlert.theaterConvergence.axisCount >= 3`)가 최근 30분 안에 울렸을 때만 왼쪽 위에 「◎ 집중 조명 · 대상 · N축」 알약이 선다. 켜면 지구본 나머지 영역을 `rgba(0, 0, 0, 0.4)` 원형 비네트로 어둡게 하고(`pointer-events: none`, 지도 조작 유지) 대상 좌표 주변에 얇은 전술 그리드 링·원형 포커스 창(SVG)을 그린다. 링 위치는 MapLibre `project()`를 지도 `move` 이벤트 때만 읽어 CSS 변수 `--cv-spot-x/y`로 옮긴다(React 리렌더·지구본 재그리기 없음). 레이어는 지도 캔버스 바로 위 `z-[10]`이라 하단 기둥(z 20)·지도 크롬(z 100)·좌측 도크(z 300)·상단 배너(z 900·1000)·닫기 버튼(600 이상)과 겹치지 않는다.
+- **소리(모바일 무음 절대 원칙)**: `shouldPlaySpotlightPing`이 `isMobileAudioBlocked`·`(pointer: coarse)`·`(max-width: 768px)`·랜딩 잠금을 모두 걸러 낸다. 데스크톱에서 사용자가 소리를 직접 고른 ON 상태(`hasSoundChoice() && readSoundEnabled()`)일 때만 켜는 순간 Web Audio 사인파 저음 핑(A3→D3, 420ms) 1회. AudioContext가 없거나 잠겨 있거나 던지면 조용히 false. 좁은 화면·터치에서는 「핑 소리」 토글 자체를 그리지 않는다.
+- **배선(`GlobeDashboard.tsx`)**: `ViinaReplayHud` 바로 아래에 컴포넌트 두 개만 둔다. 수렴 경보는 `TheaterConvergenceFlashWatcher`가 데스크톱에서만 울리므로 집중 조명도 데스크톱에서만 뜬다.
+- **테스트**: `timelineReplay.test.ts`(커서 활성·6시간 강조·창 밖/시각 없음 제외·밀도 24칸·속도 환산·데이터 변환), `convergenceSpotlight.test.ts`(3축 판정·저장소·30분 창·소리 게이트·AudioContext 폴백·CSS 계약), `PreEventTimeScrubber.test.ts`·`ConvergenceSpotlightOverlay.test.ts`(SSR 렌더).
+- **한계**: 이 환경에 WebGL·브라우저가 없어 지구본 위 비네트·링 위치와 실제 프레임을 눈으로 확인하지 못했다. 타임스크러버는 지구본 레이어에 사건 핀을 따로 그리지 않고, 목록에서 누르면 그 좌표로 날아가는 데까지만 한다. 수렴 경보 기억은 세션 메모리라 새로고침하면 비운다(지어낸 과거 경보를 만들지 않는다). 반경(190px·좁은 화면 132px)·30분 활성 창·40% 어둡기는 시작값이다.
+
 ## 제품 컨셉 (2026-12-23, 필성 지시)
 
 CrossCheckGlobe는 군사·지정학 사건에 근거 등급(확인·유력·자료 없음)을 붙이고, 그 사건이 닿는 자산과 예측시장을 같은 화면에서 잇는 터미널이다. 방향은 군사 OSINT와 투자 둘이다. 지도만 있는 서비스와 시세만 있는 서비스 사이가 비어 있어서, 둘을 근거로 잇는 데 자리를 잡는다. 속보를 빨리 찍는 경쟁은 하지 않는다. 타깃은 방산·원자재·해운을 보는 트레이더와 리서처다.
@@ -1309,3 +1320,15 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **e2e 스모크**: `e2e/smoke.spec.ts` ③·④가 없어진 `[data-right-dock]`를 찾던 것을 새 계약으로 고쳤다 — ③은 오른쪽 「속보」 창과 안 겹치는지, ④는 우측 도크 0개·닫으면 `[data-desk-inbox-toggle]`만 남고 다시 열면 숨는지(헤더 닫기 단추 이름 「속보 창 닫기」/Close the flash panel).
 - **한계**: 샌드박스에 WebGL·브라우저가 없어 하단 서랍 알약 모양·`RightDock` embedded 폭·모바일 배치는 화면으로 보지 못했다. 전체 `tsc`·전체 `vitest`는 이 샌드박스 메모리에서 OOM이라 변경 파일 스코프와 CI에 맡긴다.
 - **새 속보 도착 비행 (2026-12-26, 「그 새로운 속보가 뜨면 속보창으로 상단중앙에서 날아가는 효과까지」)**: `lib/liveDesk/flashArrivalFlight.ts` + `components/globe/FlashArrivalWatcher.tsx`(GlobeDashboard에 늘 마운트). GlobeDashboard가 `deskItems`의 id를 `nextFlashArrivalState`로 견줘 첫 스냅샷은 기준선으로만 기억하고, 그 뒤 새 id가 들어올 때만 `emitFlashArrivalEvent`를 보낸다. 감시자가 상단 중앙(뷰포트 7.5%, 44~120px)에서 레드 속보 칩(`새 속보`/`NEW FLASH`, `data-flash-arrival-fly`, `FLASH_ARRIVAL_CHIP_COLORS` — 빨간 그라데이션 바탕·밝은 빨강 테두리·빨간 발광·흰 발광 점 `data-flash-arrival-dot`)을 호를 그려 우측 「속보」 창 머리말(`[data-live-flash-desk] [data-flash-desk-header]`)로, 창이 닫혀 있으면 「속보」 여는 단추(`[data-desk-inbox-toggle]`)로 날려 안착시키고 `flash-desk-pulse`(240ms × 2, `@media (prefers-reduced-motion: reduce)`에서 끔)로 반짝인다. 키프레임은 `transform`·`opacity`만, `prefers-reduced-motion`·폰·숨김 탭은 생략, `FLASH_ARRIVAL_COOLDOWN_MS = 1200` 쿨다운으로 한 번에 한 개만. 테스트 `flashArrivalFlight.test.ts`(초기 로드 미발동·reduced-motion·쿨다운·선택자·CSS).
+
+
+## FREE / PRO 2단 비교표 — 다니엘 기준 + 비상업 소스 약관 점검 (2026-12-26, 필성 지시)
+
+「그들의 맞게 상품구성 설계하자」→「ㄱㄱ」으로 확정한 2단 경계를 얼리버드 창(`ProEarlyBirdModal`)에 반영했다. 가격은 그대로 첫 2개월 $29/월 → 이후 $49/월이고, Polar.sh 연결 전이라 결제창은 열리지 않는다(이메일 예약만).
+- **FREE**: `1 관측` 야경 지구본 · 기본 속보·수렴 배너 · 예측시장 확률·24h 변동 · 원문 링크 · 1줄 요약 · 매일 07:00 브리핑 메일.
+- **PRO**: `3 트레이더 상황판` · 평시 대비 `Nx` 기준선 · 전역 급유기 보라색 궤적 · 레이스트랙/공역 텅 빔(화면 배선 예정) · AIS 끄기(다크 선단)·BGP 선행 신호 · 즉시 초인종 알림(예정) · A4 전문 읽기 · A4 PDF 다운로드·본문 인용 자료(예정) · `72h 타임스크러버` 전체(예정) · 1클릭 16:9 브리프 카드(워터마크 포함 FREE / 워터마크 없음 PRO, 예정) + 기존 잠금 줄(달러 유동성·COT 6개 시장, 매크로 래더)과 조건부 경보(무료 2개) + 기존 베타 선공개 9줄.
+- **상태 표기(정직)**: `free` · `gated`(지금 실제 ProFeatureGate 2곳) · `limited`(조건부 경보 무료 2개) · `beta-open`(†, 베타 기간 중 누구나 — Polar.sh 결제가 열리면 Pro 전용으로 잠김) · `planned`(◇, 아직 앱에 없음 — 만들어지면 베타 중 무료 공개 후 정식 출시 때 Pro 전환). 예정 줄을 "유료 잠금 완료"처럼 적지 않는다.
+- **DESK**: 팀·리서치펌 개별 상담 월 $199~, 결제창 없이 `mailto:contact@crosscheckglobe.com` 문의만(`PRO_COMPARISON_DESK`, `data-earlybird-desk`).
+- **비상업 소스 점검**(`docs/commercial-licensing.md` 새 절): GFW는 `/api/dark-fleet` 이 유료 티어에서 `license_required` 로 막고, 익명 Open Waters AIS 는 워커가 `COMMERCIAL_TIER_ENABLED=true` + 토큰 없음일 때 호출을 건너뛰며 `showAis` 는 `layerPrefGate` 가 유료 티어에서 강제 OFF 한다. **GTA(`gta-interventions`)는 런타임 차단이 없다** — `PREF_TO_LAYER_ID` 에 `showGtaInterventions` 매핑이 없고 라우트에도 티어 검사가 없다. 지금은 `COMMERCIAL_TIER_ENABLED=true` 빌드에서 `verify:commercial` 이 31건(레이어 30 + SIPRI 1)을 잡아 빌드를 막는 것뿐이다. 유료화 전에 GTA 매핑을 먼저 넣어야 한다.
+- **코드**: `src/lib/proComparison.ts`(+`proComparison.test.ts`), `src/components/beta/ProEarlyBirdModal.tsx`(+`betaFunnelUi.test.ts`).
+- **한계**: 브라우저 화면으로 새 표(22줄)와 DESK 줄 모양은 보지 못했다(SSR 단위 테스트만). 예정 항목의 일정은 없다.

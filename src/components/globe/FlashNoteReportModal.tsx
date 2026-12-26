@@ -6,6 +6,10 @@ import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
 import { CitedReferencesList } from "@/components/globe/CitedReferencesList";
+import { BriefCardDownloadButton } from "@/components/globe/BriefCardDownloadButton";
+import { ShockwaveLinksCard } from "@/components/globe/ShockwaveLinksCard";
+import type { BriefCardInput } from "@/lib/briefCardCanvas";
+import { extractShockwaveKeywords } from "@/lib/shockwaveLinks";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
@@ -174,6 +178,42 @@ export function FlashNoteReportModal({
   const originalUrl = safeHttpUrl(item.url ?? item.liveua?.sourceUrl ?? null);
   const plainSource = cleanNoteText(item.sourceLabel ?? "") || note.sourceLabel;
 
+  // 1클릭 16:9 브리프 카드 — 받아 둔 판정·근거 수만 싣는다. 워터마크 여부는 버튼이 정한다
+  const briefInput = useMemo<Omit<BriefCardInput, "includeWatermark">>(() => {
+    const outlets = note.evidenceGroups.flatMap((g) => g.rows.map((r) => r.outlet));
+    return {
+      lang: en ? "en" : "ko",
+      title,
+      region: item.place || plainSource || null,
+      lat: Number.isFinite(item.lat) ? item.lat : null,
+      lng: Number.isFinite(item.lng) ? item.lng : null,
+      observedAt: item.at,
+      observations: [
+        { label: en ? "Verdict" : "판정", value: note.verdictLabel },
+        {
+          label: en ? "Independent outlets" : "독립 매체",
+          value: note.independentCount > 0 ? `${note.independentCount}` : null,
+        },
+        {
+          label: en ? "Evidence held" : "보유 근거",
+          value: note.evidenceCount > 0 ? `${note.evidenceCount}` : null,
+        },
+      ],
+      detail: note.verdictHint,
+      sources: [plainSource, ...outlets],
+    };
+  }, [en, title, note, item.place, item.lat, item.lng, item.at, plainSource]);
+
+  // 충격파 연결선 — 제목·장소·해역·주제에서 아는 어휘만 키워드로 뽑는다
+  const shockKeywords = useMemo(
+    () =>
+      extractShockwaveKeywords(
+        [item.title, item.titleEn ?? "", item.place ?? "", item.detail ?? "", item.detailEn ?? ""].join(" "),
+        { sea: item.sea, topic: item.feedTopic },
+      ),
+    [item.title, item.titleEn, item.place, item.detail, item.detailEn, item.sea, item.feedTopic],
+  );
+
   return (
     <div
       className={`pointer-events-auto fixed inset-0 flex items-center justify-center bg-black/70 p-3 ${zc("alert")}`}
@@ -304,6 +344,15 @@ export function FlashNoteReportModal({
               ) : null}
             </section>
           ))}
+          {Number.isFinite(item.lat) && Number.isFinite(item.lng) ? (
+            <ShockwaveLinksCard
+              lat={item.lat}
+              lng={item.lng}
+              keywords={shockKeywords}
+              lang={lang}
+              className="mb-4"
+            />
+          ) : null}
           {note.nextChecks.length > 0 ? (
             <section aria-label={en ? "What to check next" : "다음 확인 지점"} data-flash-note-next-checks className="mb-2 rounded-[2px] p-3" style={{ background: WELL }}>
               <h3 className="font-mono text-micro" style={{ color: MUTED }}>
@@ -337,6 +386,7 @@ export function FlashNoteReportModal({
           >
             {en ? "Full cross-check case file →" : "교차검증 사건 파일 전체 보기 →"}
           </button>
+          <BriefCardDownloadButton input={briefInput} lang={lang} tone="parchment" />
           <p className="basis-full pt-1 text-micro leading-snug" style={{ color: FAINT }} data-flash-note-footer>
             {en
               ? "Filled by rule from the material we hold and its stored translations only. Nothing outside the source was added, and empty cells stay unconfirmed. Not investment advice."
