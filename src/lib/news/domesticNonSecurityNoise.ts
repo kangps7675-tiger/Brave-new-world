@@ -397,7 +397,13 @@ const BUS_VIOLENCE_RE =
 const HEBREW_DOMESTIC_CRIME_RE =
   /(?:נדקר|דקר|דקירה|נפצע|הותקף|הותקפה|תקיפת|הוכה|הכה|נרצח|נרצחה|רצח)[^.]{0,60}(?:קטטה|סכסוך|ויכוח|אשתו|בעלה|בת זוגו|בן זוגה|שכנ|בני משפחה|אחיו|אביו|אמו|נהג(?:ת)? (?:ה)?אוטובוס|במסיבה|בבר|במועדון|בחניה|על רקע)|(?:קטטה|סכסוך|ויכוח|אלימות במשפחה|נהג(?:ת)? (?:ה)?אוטובוס)[^.]{0,60}(?:נדקר|דקר|נפצע|הותקף|הותקפה|הוכה|נרצח)/;
 const FAMILY_MURDER_RE =
-  /\bmurder-suicide\b|\b(?:kill(?:s|ed)?|murder(?:s|ed)?|shot|stabbed)\s+(?:his|her|their)\s+(?:wife|husband|family|children|kids|parents|mother|father|son|daughter|girlfriend|boyfriend)\b|\bfamily (?:of (?:three|four|five|six|\d) )?(?:found )?(?:dead|slain|murdered|killed)\b|\bfamily (?:murders?|killings?|massacre)\b/i;
+  /\bmurder-suicide\b|\b(?:kill(?:s|ed|ing)?|murder(?:s|ed|ing)?|shot|shooting|stabbed|stabbing)\s+(?:his|her|their)\s+(?:wife|husband|family|children|kids|parents|mother|father|son|daughter|girlfriend|boyfriend)\b|\bfamily (?:of (?:three|four|five|six|\d) )?(?:found )?(?:dead|slain|murdered|killed)\b|\bfamily (?:murders?|killings?|massacre)\b/i;
+const HEBREW_LONE_CASUALTY_RE =
+  /^(?:צעיר|גבר|אישה|נער|נערה|בחור|צעירה)\s+(?:כ)?בן?\s*\d{1,2}\s+(?:נדקר|נדקרה|נפצע|נפצעה|נורה|נורתה)(?:\s+(?:למוות|קשה|באורח קשה|בינוני|באורח בינוני))?/;
+const HEBREW_CASUALTY_SECURITY_RE = /מחבל|פיגוע|לאומני|ביטחוני|צה"ל|חייל|שוטר|כוחות הביטחון|רקע (?:לאומני|ביטחוני)|נוטרל/;
+const ANTI_DRUG_EVENT_RE =
+  /\banti-?drug\s+(?:pledge|oath|campaign|rally|march|awareness|drive|walk|run)\b|\bdrug[- ](?:awareness|free)\s+(?:campaign|drive|rally|march|walk|week|programme|program)\b|\bnasha\s+mukt\b|\bsay no to drugs\b/i;
+const ANTI_DRUG_SECURITY_RE = /\b(?:cartel|smuggl\w*|trafficking|seiz\w*|border|narco-?terror\w*|bsf|drone[- ]dropped|cross-border|pakistan)\b/i;
 const FAMILY_MURDER_SECURITY_RE = /\b(?:terror\w*|hate crime|antisemit\w*|jihad\w*|militants?|hamas|hezbollah|iran\w*|idf|soldiers?|hostages?|rocket|missile|airstrike)\b/i;
 const ARCHITECTURE_FEATURE_RE = /\barchitect(?:ure|ural|s)?\b|אדריכל(?:ות|ים|ית)?|건축 양식/i;
 const ARCHITECTURE_SECURITY_RE =
@@ -554,6 +560,10 @@ export function classifyDomesticNonSecurityNoise(
   // 29차 점검: Walla 국내 흉기·폭행(다툼·가족·버스기사), 미국 가족 살해, 이란 건축 소개
   if (HEBREW_DOMESTIC_CRIME_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "court";
   if (FAMILY_MURDER_RE.test(t) && !FAMILY_MURDER_SECURITY_RE.test(t)) return "court";
+  // 30차 점검: Walla 「일롯에서 20세 흉기 사망」「베르셰바 근처 27세 중상」 — 테러·안보 낱말 없는 개별 흉기·부상 속보는 지역 범죄다
+  if (HEBREW_LONE_CASUALTY_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t) && !HEBREW_CASUALTY_SECURITY_RE.test(t)) return "court";
+  // 30차 점검: 펀자브 농대 마약 반대 서약 — 계도 행사다(마약 밀수·카르텔·국경은 남긴다)
+  if (ANTI_DRUG_EVENT_RE.test(t) && !ANTI_DRUG_SECURITY_RE.test(t)) return "lifestyle";
   if (ARCHITECTURE_FEATURE_RE.test(t) && !ARCHITECTURE_SECURITY_RE.test(t)) return "lifestyle";
   // 낱말 풀이·옛 사건 사과 — 요약에 「전쟁」「쿠데타」가 붙어도 지금 일어난 안보 사건이 아니다(18차 점검)
   if (WORD_EXPLAINER_RE.test(t)) return "lifestyle";

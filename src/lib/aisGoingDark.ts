@@ -481,8 +481,13 @@ export function detectAisGoingDark(
   // 오탐 차단 2 (28차 점검): 표본 교체·레저선만 사라진 경우는 신호로 올리지 않는다
   let suppressed: AisGoingDarkResult["suppressed"] = null;
   if (status !== "normal") {
+    // 30차 점검: 직전 배가 하나도 안 남고 새 배로 통째 바뀐 칸(다카르 30→0+17, 쿠치만 16→0+8)은 정박지 표본 교체다.
+    // 진짜 차단이면 남은 배도 새 배도 없이 빈다(그 경우는 위의 coverage_gap·receiver 판정이 맡는다).
+    const continuing = previousCount - darkCount - movedOut;
+    const wholesaleSwap = continuing <= 0 && newCount > 0;
     const turnover =
-      newCount >= darkCount * SAMPLE_TURNOVER_NEW_RATIO && currentCount >= previousCount * SAMPLE_TURNOVER_KEEP_RATIO;
+      wholesaleSwap ||
+      (newCount >= darkCount * SAMPLE_TURNOVER_NEW_RATIO && currentCount >= previousCount * SAMPLE_TURNOVER_KEEP_RATIO);
     const relevantPrev = [...prevNorm.map.values()].filter((v) => !isLowSignalAisType(v.shipType)).length;
     const relevantDark = dark.filter((v) => !isLowSignalAisType(v.shipType)).length;
     const relevantRatio = relevantPrev > 0 ? relevantDark / relevantPrev : 0;
