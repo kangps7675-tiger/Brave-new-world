@@ -318,3 +318,16 @@ describe("28차 점검: 코펜하겐 연휴 저녁 관광선 오경보", () => {
     expect(r.suppressed).toBeNull();
   });
 });
+
+describe("29차 점검: 사라짐과 새로 잡힘이 비슷한 주시", () => {
+  it("화물선 13척이 빠지고 10척이 새로 잡히면 표본 교체", () => {
+    const mk = (n: number, start: number) =>
+      Array.from({ length: n }, (_, k) => vessel(String(start + k), 55.6 + (k % 10) * 0.005, 12.5 + Math.floor(k / 10) * 0.005, { shipType: 70 }));
+    const prev = [...mk(13, 1), ...mk(20, 100)];
+    const curr = [...mk(20, 100), ...mk(10, 500)];
+    const r = detectAisGoingDark({ vessels: prev, receiverHealthy: true }, { vessels: curr, receiverHealthy: true }, { dtMinutes: 30 });
+    expect(r.darkCount).toBe(13);
+    expect(r.status).toBe("normal");
+    expect(r.suppressed).toBe("sample_turnover");
+  });
+});

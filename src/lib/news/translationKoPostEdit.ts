@@ -27,6 +27,10 @@ const LEGISLATION_BILL_RE =
 const MARKET_DROPS_RE =
   /\b(?:gas|oil|crude|brent|wti|stocks?|shares?|yields?|prices?|bonds?|futures|index|dollar|yen|euro|gold|silver|copper|bitcoin|won|rupee|yuan)\s+drops?\b/i;
 
+/** 항공 맥락의 tanker — 공중급유기(18·29차 점검: 「Air Force Tankers Land in Florida」→「공군 유조선」) */
+const AIR_TANKER_SOURCE_RE =
+  /\b(?:Il-78\w*|KC-\d+\w*|A330\s?MRTT|MRTT|KC-46|tanker (?:aircraft|planes?|jets?)|aerial (?:refuel\w*|tankers?)|refuel(?:ing|ling) (?:aircraft|planes?|tankers?)|air force tankers?|(?:usaf|raf|military|refueling|refuelling) tankers?|tankers? (?:land|landed|landing|fly|flew|flying|deploy\w*|take off|took off|arrive\w*)\b[^.]{0,40}\b(?:base|airport|air field|airfield|afb|florida|guam|qatar|diego garcia|mildenhall|ramstein))\b/i;
+
 const RULES: readonly Rule[] = [
   {
     // mines(기뢰)가 「광산」으로(26차 점검: 「Mines or a Bluff?」). 채굴·광물 단서가 있으면 광산이 맞다
@@ -336,9 +340,36 @@ const RULES: readonly Rule[] = [
   },
   {
     // 공중급유기 — 「China orders Russian Il-78MK-90A tankers」→「유조선」(18차 점검)
-    source: /\b(?:Il-78\w*|KC-\d+\w*|A330\s?MRTT|MRTT|KC-46|tanker (?:aircraft|planes?|jets?)|aerial (?:refuel\w*|tankers?)|refuel(?:ing|ling) (?:aircraft|planes?|tankers?))\b/i,
+    source: AIR_TANKER_SOURCE_RE,
+    from: /유조선(이|을|은|과)(?=[\s,.!?]|$)/g,
+    to: "유조선$1",
+  },
+  {
+    source: AIR_TANKER_SOURCE_RE,
     from: /유조선/g,
     to: "공중급유기",
+  },
+  {
+    // 29차 점검: 「공중급유 공중급유기이」 — 낱말이 겹치고 조사가 받침 없는 말에 맞지 않음
+    source: AIR_TANKER_SOURCE_RE,
+    from: /공중\s?급유\s+공중급유기/g,
+    to: "공중급유기",
+  },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기이(?=[\s,.!?]|$)/g, to: "공중급유기가" },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기을(?=[\s,.!?]|$)/g, to: "공중급유기를" },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기은(?=[\s,.!?]|$)/g, to: "공중급유기는" },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기과(?=[\s,.!?]|$)/g, to: "공중급유기와" },
+  {
+    // 29차 점검: 히브리어 물대포(מכת"זית)가 「Makhatz Zeit」「올리브 가지」로
+    source: /מכת["״]?זית/,
+    from: /Makh?at[sz]\s*Zeit|마크하츠\s*제이트|올리브\s*가지/gi,
+    to: "물대포",
+  },
+  {
+    // 29차 점검: 벤그비르(בן גביר)가 「Ben Gabir」로
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /\bBen[- ]?Gabir\b|벤\s?가비르/g,
+    to: "벤그비르",
   },
   {
     // 「heavy price」는 큰 대가다(18차 점검: 「Eisenkot threatened "heavy price"」→「비싼 가격」)
