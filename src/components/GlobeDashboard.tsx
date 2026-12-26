@@ -288,6 +288,7 @@ import { MajorScheduleDesk } from "@/components/globe/MajorScheduleDesk";
 import { SituationPill } from "@/components/intel/SituationPill";
 import { TankerVipSurgeBadge } from "@/components/globe/TankerVipSurgeBadge";
 import type { TankerVipSurge } from "@/lib/tankerVipSurge";
+import { buildTankerSurgeTrailGeoJson } from "@/lib/tankerSurgeTrails";
 import { MyIndexPanel } from "@/components/index/MyIndexPanel";
 import type { IndexEntry } from "@/lib/userIndexStore";
 import type { SearchDoc } from "@/lib/unifiedSearch";
@@ -7782,12 +7783,22 @@ function GlobeDashboardView({
     previewOnHover(item ? (item as StrikeFlame).id : null);
   }, [previewOnHover]);
 
+  /**
+   * 급유기·VIP 집결 기체의 궤적·라벨 GeoJSON. 집결 목록이 바뀔 때만 다시 굽는다
+   * (집결이 없으면 빈 FeatureCollection).
+   */
+  const tankerSurgeTrailsGeoJson = useMemo(
+    () => buildTankerSurgeTrailGeoJson(tankerVipSurges),
+    [tankerVipSurges],
+  );
+
   const mapGlobeProps = useGlobeMapGlobeProps({
     showLeftPanel,
     landingCovered,
     globeTextures,
     basemapMode,
     ultraLite,
+    tankerSurgeTrails: tankerSurgeTrailsGeoJson,
     onWebglContextLost: handleWebglContextLost,
     mapInteractiveLayerIds,
     showIslandChains,

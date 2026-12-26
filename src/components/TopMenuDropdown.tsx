@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { useBasemapTone } from "@/hooks/useBasemapTone";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { zc } from "@/lib/uiStack";
 import {
@@ -58,7 +57,6 @@ export function TopMenuDropdown({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const light = useBasemapTone() === "light";
   const visible = open || forceOpen;
 
   useEffect(() => {
@@ -131,19 +129,13 @@ export function TopMenuDropdown({
   const label = lang === "en" ? "Menu" : "메뉴";
   const closeLabel = lang === "en" ? "Close menu" : "메뉴 닫기";
 
-  const triggerClass = light
-    ? "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-meta font-semibold tracking-wide shadow-none transition " +
-      (visible
-        ? "border-cyan-700/60 bg-cyan-700/15 text-slate-900"
-        : "border-slate-400/50 bg-white/65 text-slate-900 hover:border-cyan-700/45 hover:bg-cyan-700/10")
-    : "whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-micro font-semibold uppercase tracking-[0.1em] shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition " +
-      (visible
-        ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
-        : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/50 hover:text-cv-amberText");
+  const triggerClass =
+    "whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-micro font-semibold uppercase tracking-[0.1em] shadow-[0_6px_18px_rgba(0,0,0,0.5)] transition " +
+    (visible
+      ? "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText"
+      : "border-cv-termLine bg-cv-termBg text-cv-termText hover:border-cv-amber/50 hover:text-cv-amberText");
 
-  const panelClass = light
-    ? "border-slate-300/70 bg-white/95"
-    : "border-cv-termLine bg-cv-termBg text-cv-termText";
+  const panelClass = "border-cv-termLine bg-cv-termBg text-cv-termText";
 
   const panel = (
     <div
@@ -153,9 +145,7 @@ export function TopMenuDropdown({
       aria-label={label}
       aria-hidden={!visible}
       data-top-menu-panel={visible ? "open" : "closed"}
-      className={`fixed ${zc("navMenu")} flex flex-col overflow-hidden border transition-[opacity,transform] duration-150 ease-out ${
-        light ? "rounded-2xl shadow-[0_24px_60px_rgba(3,10,22,0.45)]" : "rounded-[2px] shadow-[0_18px_48px_rgba(0,0,0,0.7)]"
-      } ${
+      className={`fixed ${zc("navMenu")} flex flex-col overflow-hidden border transition-[opacity,transform] duration-150 ease-out rounded-[2px] shadow-[0_18px_48px_rgba(0,0,0,0.7)] ${
         visible
           ? "pointer-events-auto translate-y-0 opacity-100"
           : "pointer-events-none invisible -translate-y-1 opacity-0"
@@ -168,14 +158,10 @@ export function TopMenuDropdown({
       }}
     >
       <div
-        className={`flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 ${
-          light ? "border-slate-200" : "border-cv-termLine bg-cv-termPanel"
-        }`}
+        className={`flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5 border-cv-termLine bg-cv-termPanel`}
       >
         <span
-          className={`text-micro font-semibold uppercase tracking-[0.22em] ${
-            light ? "text-slate-500" : "font-mono text-cv-amberText"
-          }`}
+          className={`text-micro font-semibold uppercase tracking-[0.22em] font-mono text-cv-amberText`}
         >
           {label}
         </span>
@@ -186,11 +172,7 @@ export function TopMenuDropdown({
             triggerRef.current?.focus();
           }}
           aria-label={closeLabel}
-          className={`px-1.5 text-meta leading-none transition ${
-            light
-              ? "rounded-full text-slate-500 hover:text-slate-900"
-              : "rounded-[2px] text-cv-termMuted hover:text-cv-amberText"
-          }`}
+          className={`px-1.5 text-meta leading-none transition rounded-[2px] text-cv-termMuted hover:text-cv-amberText`}
         >
           {"\u2715"}
         </button>
