@@ -2631,6 +2631,29 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
 }
 
 /*
+ * 새 속보가 도착하면 상단 중앙에서 날아온 작은 속보 칩이 우측 「속보」 창 머리말
+ * (닫혀 있으면 「속보」 단추)에 안착하며 240ms 펄스 2회로 짧게 반짝인다(2026-12-26).
+ */
+@keyframes flash-desk-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.flash-desk-pulse {
+  animation: flash-desk-pulse 240ms ease-in-out 2 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-desk-pulse {
+    animation: none;
+  }
+}
+
+/*
  * 사건 파일 — 지도가 그 좌표에 착지한 직후 종이가 "촥" 내려앉는다.
  * 카드를 누르면 지도가 먼저 날아가 착지하고(hooks/useFlyThenOpen), 그 착지에 맞춰 창이 열린다.
  * 창이 먼저 화면을 덮고 지도가 뒤에서 뒤늦게 오던 순서를 뒤집기 위한 전환이다.

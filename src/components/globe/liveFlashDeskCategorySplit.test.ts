@@ -204,42 +204,48 @@ describe("속보수신함 · 카테고리 탭", () => {
     expect(html).not.toContain("Ukraine and Russia hold peace talks in Istanbul");
   });
 
-  it("전체 카테고리는 모든 급보를 세고, 일반 기사 목록은 시그널 데스크에서 빠진다", () => {
+  it("전체 카테고리는 속보 카드 목록을 모두 세고, 시그널 보드·UKMTO·회색지대는 시그널 서랍으로 갔다", () => {
     const html = desk();
-    // 기사 카드 목록은 하단 「속보 피드」로 옮겼다 — 우측은 시그널 보드가 먼저다
-    expect(html).toContain("data-flash-signal-board");
-    expect(html).not.toContain("data-flash-card");
-    expect(html).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
-    expect(html).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
-    expect(html).not.toContain("US imposes export controls on advanced AI chips, effective Dec 31");
-    expect(html).not.toContain("Merchant vessel attacked off Aden");
-    // NATO 4조 보도는 일반 기사 카드가 아니라 회색지대·동맹 조항 시그널 줄로만 남는다
-    expect(html).toContain("data-flash-greyzone-signals");
-    expect(html).toContain("data-flash-greyzone-badge");
+    // 2026-12-26 대개편: 우측 속보 창에는 속보 카드 목록이 본문이고, 시그널 보드·UKMTO·회색지대 줄은 하단 서랍으로 내렸다
+    expect(html).toContain("data-flash-card");
+    expect(html).toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    expect(html).toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
+    expect(html).toContain("US imposes export controls on advanced AI chips, effective Dec 31");
+    expect(html).toContain("Merchant vessel attacked off Aden");
+    expect(html).not.toContain("data-flash-signal-board");
+    expect(html).not.toContain("data-flash-greyzone-signals");
+    expect(html).not.toContain("data-ukmto-desk");
+    expect(html).not.toContain("data-desk-mil-list");
+    // 무딘 회담 기사는 속보 목록에서 빠진다
+    expect(html).not.toContain("Ukraine and Russia hold peace talks in Istanbul");
   });
 
-  it("안보·전보 카테고리 — 속보 뉴스·피격·전술 전보를 합쳐 5건으로 센다", () => {
+  it("안보·전보 카테고리 — 속보 뉴스·피격·전술 전보를 합쳐 5건으로 세고 카드 5장만 선다", () => {
     const html = desk({ initialFlashCategory: "field" });
     expect(html).toContain('data-desk-cat-tab="security"');
     expect(attr(html, "security", "data-desk-cat-count")).toBe("5");
     expect(html).toMatch(/data-desk-cat-tab="security"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-desk-cat-tab="security"/);
-    expect(html).not.toContain("data-flash-bucket");
-    expect(html).not.toContain("data-flash-card");
+    expect((html.match(/data-flash-card=/g) ?? []).length >= 5).toBe(true);
+    // 다른 카테고리 속보는 이 탭에 서지 않는다
+    expect(html).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
   });
 
-  it("거시·국채·에너지·해운·통상·제재 탭은 각 급보 건수를 따로 세고 선택한 탭이 켜진다", () => {
+  it("거시·국채·에너지·해운·통상·제재 탭은 각 속보 건수를 따로 세고 그 카테고리 카드만 선다", () => {
     const macro = desk({ initialSignalCategory: "macro" });
     expect(attr(macro, "macro", "data-desk-cat-count")).toBe("1");
     expect(macro).toContain('data-desk-cat-tab="macro"');
-    expect(macro).not.toContain("data-flash-card");
+    expect(macro).toContain("data-flash-card");
+    expect(macro).toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
     expect(macro).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
 
     const energy = desk({ initialSignalCategory: "energy" });
     expect(attr(energy, "energy", "data-desk-cat-count")).toBe("1");
+    expect(energy).toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
     expect(energy).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
 
     const trade = desk({ initialSignalCategory: "trade" });
     expect(attr(trade, "trade", "data-desk-cat-count")).toBe("1");
+    expect(trade).toContain("US imposes export controls on advanced AI chips, effective Dec 31");
     expect(trade).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
   });
 

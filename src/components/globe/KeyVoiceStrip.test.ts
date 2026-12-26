@@ -116,12 +116,15 @@ describe("핵심 인물 줄", () => {
 
 describe("속보 데스크 연결", () => {
   const desk = readFileSync(new URL("./LiveFlashDesk.tsx", import.meta.url), "utf8");
+  const drawer = readFileSync(new URL("./desk/SignalDrawerSections.tsx", import.meta.url), "utf8");
   const strip = readFileSync(new URL("./KeyVoiceStrip.tsx", import.meta.url), "utf8");
 
-  it("속보 데스크의 인물 탭에 선다", () => {
-    expect(desk).toContain("<KeyVoiceStrip");
-    expect(desk).toContain('tab === "voices"');
-    expect(desk.indexOf('tab === "voices"')).toBeLessThan(desk.indexOf("<KeyVoiceStrip"));
+  it("하단 서랍 「자료·보고서」 → 「인물」 알약에 선다", () => {
+    // 2026-12-26: 인물 탭은 우측 속보 창에서 하단 서랍으로 옮겼다
+    expect(drawer).toContain("<KeyVoiceStrip");
+    expect(drawer).toContain('showVoiceStrip = pill === "voices"');
+    expect(drawer.indexOf('showVoiceStrip = pill === "voices"')).toBeLessThan(drawer.indexOf("<KeyVoiceStrip"));
+    expect(desk).not.toContain("<KeyVoiceStrip");
   });
 
   it("카드에도 핵심 인물 표시를 단다", () => {

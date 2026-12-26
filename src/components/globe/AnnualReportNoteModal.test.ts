@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, beforeEach } from "vitest";
 import { AnnualReportNoteSheet, HighlightedQuote } from "./AnnualReportNoteModal";
 import { LiveFlashDesk } from "./LiveFlashDesk";
+import { SignalDrawerSections } from "./desk/SignalDrawerSections";
 import { CFR_PPS_2027 } from "@/data/annualReports/cfrPps2027";
 import { ANNUAL_REPORTS } from "@/data/annualReports";
 import {
@@ -79,33 +80,32 @@ describe("연례 보고서 노트 창", () => {
 
 describe("보고서함 · 연례 보고서 노트 선반", () => {
   const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+  // 2026-12-26: 보고서함 선반은 우측에서 하단 서랍 「자료·보고서」 → 「보고서함」 알약으로 옮겼다
   const renderDesk = (lang: "ko" | "en") =>
     renderToStaticMarkup(
-      createElement(LiveFlashDesk, {
+      createElement(SignalDrawerSections, {
         lang,
         items: [],
         shipIds: new Set<string>(),
-        selectedId: null,
         onSelect: () => undefined,
-        onClose: () => undefined,
-        onBackToInbox: () => undefined,
-        onGoToLocation: () => undefined,
-        initialTab: "reports",
+        pill: "shelf",
+        showCategoryTabs: false,
       }),
     );
 
-  it("시그널 데스크 보고서함 맨 위에 선반이 서고 카드를 누르면 연다", () => {
+  it("하단 서랍 「보고서함」 알약 맨 위에 선반이 서고 카드를 누르면 연다", () => {
     const html = renderDesk("ko");
     expect(html).toContain("data-annual-report-shelf");
     expect(html).toContain("연례 보고서 노트");
     expect(html).toContain('data-annual-report-open="cfr-pps-2027"');
     expect(html).toContain("2027년 주시할 충돌 30건 설문");
-    // 선반이 보고서함 탭 안에 있고, 공식 원문 줄보다 먼저다
-    const tab = html.indexOf('data-desk-tab="reports"');
+    // 선반이 보고서함 패널 안에 있고, 공식 원문 줄보다 먼저다
     const shelf = html.indexOf("data-annual-report-shelf");
-    expect(shelf).toBeGreaterThan(tab);
+    expect(shelf).toBeGreaterThan(0);
     const strip = html.indexOf("data-official-records-strip");
     if (strip > 0) expect(shelf).toBeLessThan(strip);
+    // 아카이브는 넣지 않는다
+    expect(html).not.toContain("data-archive");
   });
 
   it("영문 화면에서도 선반이 서고 보고서 제목은 영문으로 쓴다", () => {

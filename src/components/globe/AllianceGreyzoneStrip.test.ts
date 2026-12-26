@@ -5,6 +5,7 @@ import { AllianceGreyzoneStrip } from "@/components/globe/AllianceGreyzoneStrip"
 import { CrinkWatchWindow } from "@/components/globe/CrinkWatchWindow";
 import { BreakingFlashBanner } from "@/components/globe/FlashAlertOverlay";
 import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
@@ -224,16 +225,13 @@ describe("속보 배너·수신함 카드 — 회색지대·동맹 조약 전용
       sourceLabel: "Reuters",
       url: "https://www.reuters.com/world/europe/oslo-drones-2026-12-20/",
     };
+    // 2026-12-26: 회색지대 신호 줄은 하단 시그널 서랍 「보드」로 옮겼다 — 카드의 회색지대 칩은 속보 창에 남는다
     const html = renderToStaticMarkup(
-      createElement(LiveFlashDesk, {
+      createElement(SignalDrawerSections, {
         lang: "ko",
         items: [item],
         shipIds: new Set<string>(),
-        selectedId: null,
         onSelect: () => undefined,
-        onClose: () => undefined,
-        onBackToInbox: () => undefined,
-        onGoToLocation: () => undefined,
       }),
     );
     expect(html).toContain("data-flash-greyzone-badge");
@@ -247,7 +245,7 @@ describe("속보 배너·수신함 카드 — 회색지대·동맹 조약 전용
     expect(html).toContain("data-flash-greyzone-source");
     expect(html).toContain("참고 심볼 · 투자 권유 아님");
 
-    // 시그널 데스크는 기사 카드 목록을 하단 속보 피드로 내리고, 회색지대 신호는 시그널 줄로 따로 단다
+    // 속보 카드에는 회색지대 칩·원문·심볼 줄이 그대로 붙는다
     const newer: StackItem = {
       id: "other-card",
       source: "rss",
