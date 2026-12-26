@@ -417,3 +417,258 @@ export function normalizeSignalBaseline(raw: unknown): SignalBaseline | null {
     level,
   };
 }
+
+// ─────────────────────────────────────────────────────────────
+// 전세계 10° 격자 · 시간별 기준선(signal_baseline_hourly, drizzle/0070)
+//
+// 시설별 일별 기준선(위 computeSignalBaseline)과는 따로 쓰는 두 번째 기준선이다.
+// 크론 워커가 1시간에 한 번 격자별 활동 수(군용기·급유기·선박·열점·항행경고)를 한 줄씩 남기고,
+// 이 격자의 지난 시간들을 평시 표본으로 삼아 «지금 값 ÷ 평시»를 계산한다.
+//
+// 지키는 것
+//  - 표본이 minSamples(기본 24시간) 미만이면 숫자를 지어내지 않고 insufficient_history.
+//    화면 문구는 「기준선 수집 중 (표본 N시간)」.
+//  - 평시 평균이 0이면 0 나눗셈을 막으려 비율을 만들지 않는다(ratio: null).
+//  - 판정 기준은 투명하게 고정: 현재 값 ≥ 3 이고 비율 ≥ 2.5 → elevated, ≥ 5 → surge.
+//    현재 값이 3 미만이면 비율이 커도 normal (1대·2대 변동은 이상 급증으로 부르지 않는다).
+//  - 격자 칸은 남서 모서리 기준 10° 라운드 버킷 `g10:<lat>:<lng>` (전세계 좌표 — 국가 하드코딩 없음).
+// ─────────────────────────────────────────────────────────────
+
+/** 워커가 집계하는 시간별 지표 — D1에 이미 쌓인 자료만 쓴다(추가 유료 호출 0원) */
+export const HOURLY_BASELINE_METRICS = [
+  "adsb_mil",
+  "tanker",
+  "ais_vessel",
+  "firms_hotspot",
+  "navarea",
+] as const;
+
+export type HourlyBaselineMetric = (typeof HOURLY_BASELINE_METRICS)[number];
+
+export function isHourlyBaselineMetric(value: unknown): value is HourlyBaselineMetric {
+  return typeof value === "string" && (HOURLY_BASELINE_METRICS as readonly string[]).includes(value);
+}
+
+/** 격자 한 변(도) — 10°면 전세계 648칸 */
+export const GRID_CELL_DEGREES = 10;
+/** 시간별 기준선 표본 최소 수 — 24시간이 모여야 평시라고 부른다 */
+export const HOURLY_BASELINE_MIN_SAMPLES = 24;
+/** 기본 창(일) — 보관 기간 35일 안에서만 읽는다 */
+export const HOURLY_BASELINE_WINDOW_DAYS = 14;
+export const HOURLY_BASELINE_MAX_WINDOW_DAYS = 35;
+/** 비율 판정 문턱 — elevated 2.5배, surge 5배 */
+export const HOURLY_BASELINE_ELEVATED_RATIO = 2.5;
+export const HOURLY_BASELINE_SURGE_RATIO = 5;
+/** 비율이 커도 이 값 미만이면 급증이라 부르지 않는다 */
+export const HOURLY_BASELINE_MIN_CURRENT_COUNT = 3;
+
+export type GridCellPoint = { lat: number; lng: number };
+
+function normalizeCellDeg(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return GRID_CELL_DEGREES;
+  const deg = Math.round(value);
+  return deg >= 1 && deg <= 90 ? deg : GRID_CELL_DEGREES;
+}
+
+/**
+ * 위경도 → 격자 칸 id `g10:<남서 모서리 위도>:<남서 모서리 경도>`.
+ * 범위 밖·NaN·(0,0)(좌표 없는 행)은 null — 엉뚱한 칸에 세지 않는다.
+ */
+export function gridCellIdFor(
+  lat: unknown,
+  lng: unknown,
+  cellDeg: number = GRID_CELL_DEGREES,
+): string | null {
+  if (typeof lat !== "number" || typeof lng !== "number") return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  if (lat === 0 && lng === 0) return null;
+  const deg = normalizeCellDeg(cellDeg);
+  const south = Math.min(Math.floor(lat / deg) * deg, 90 - deg);
+  const west = Math.min(Math.floor(lng / deg) * deg, 180 - deg);
+  return `g${deg}:${south}:${west}`;
+}
+
+/** 격자 칸 id → 남서 모서리. 모양이 어긋나면 null (10° 격자만 받는다) */
+export function parseGridCellId(cellId: unknown): GridCellPoint | null {
+  if (typeof cellId !== "string") return null;
+  const m = /^g10:(-?\d{1,3}):(-?\d{1,3})$/.exec(cellId.trim());
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  if (!Number.isInteger(lat) || !Number.isInteger(lng)) return null;
+  if (lat < -90 || lat > 80 || lng < -180 || lng > 170) return null;
+  if (lat % GRID_CELL_DEGREES !== 0 || lng % GRID_CELL_DEGREES !== 0) return null;
+  return { lat, lng };
+}
+
+/** epoch ms → UTC `YYYY-MM-DDTHH` (signal_baseline_hourly.bucket_hour) */
+export function utcBucketHourOf(ms: number): string {
+  const d = new Date(ms);
+  if (!Number.isFinite(d.getTime())) return "";
+  return d.toISOString().slice(0, 13);
+}
+
+/** `YYYY-MM-DDTHH`에서 deltaHours만큼 이동 */
+export function shiftBucketHour(hour: string, deltaHours: number): string {
+  const base = Date.parse(`${hour}:00:00Z`);
+  if (!Number.isFinite(base) || !Number.isFinite(deltaHours)) return hour;
+  return new Date(base + Math.round(deltaHours) * 3_600_000).toISOString().slice(0, 13);
+}
+
+export type HourlyBaselineStatus = "insufficient_history" | "normal" | "elevated" | "surge";
+
+export type HourlyBaselineVerdict = {
+  status: HourlyBaselineStatus;
+  sampleCount: number;
+  baselineMean: number | null;
+  baselineStd: number | null;
+  ratio: number | null;
+  zScore: number | null;
+};
+
+export type HourlyBaselineOptions = {
+  elevatedRatio?: number;
+  surgeRatio?: number;
+  minCurrentCount?: number;
+};
+
+function normalizeHourlyMinSamples(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return HOURLY_BASELINE_MIN_SAMPLES;
+  return Math.min(HOURLY_BASELINE_MAX_WINDOW_DAYS * 24, Math.max(1, Math.round(value)));
+}
+
+function positiveOption(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/**
+ * 현재 값과 과거 시간별 값들 → 평시 기준선 판정.
+ *
+ *  - 현재 값이 유효하지 않거나 표본이 minSamples 미만 → insufficient_history (숫자 null).
+ *  - 평시 평균이 0에 가까우면 ratio 는 null (0 나눗셈 금지).
+ *  - 현재 값 ≥ minCurrentCount 이고 비율 ≥ 5 → surge, ≥ 2.5 → elevated, 그 밖은 normal.
+ *    평시 평균이 0이어도 표본이 충분하고 현재 값이 minCurrentCount 이상이면 surge 로 본다.
+ */
+export function evaluateHourlyBaseline(
+  currentValue: unknown,
+  historicalHourlyValues: readonly unknown[],
+  minSamples: number = HOURLY_BASELINE_MIN_SAMPLES,
+  options: HourlyBaselineOptions = {},
+): HourlyBaselineVerdict {
+  const required = normalizeHourlyMinSamples(minSamples);
+  const clean = (Array.isArray(historicalHourlyValues) ? historicalHourlyValues : []).filter(
+    isFiniteNonNegative,
+  );
+  const sampleCount = clean.length;
+
+  if (!isFiniteNonNegative(currentValue) || sampleCount < required) {
+    return {
+      status: "insufficient_history",
+      sampleCount,
+      baselineMean: null,
+      baselineStd: null,
+      ratio: null,
+      zScore: null,
+    };
+  }
+
+  const current = currentValue;
+  let sum = 0;
+  for (const v of clean) sum += v;
+  const mean = sum / sampleCount;
+  const std = stdDevOf(clean, mean);
+  const elevatedRatio = positiveOption(options.elevatedRatio, HOURLY_BASELINE_ELEVATED_RATIO);
+  const surgeRatio = Math.max(
+    elevatedRatio,
+    positiveOption(options.surgeRatio, HOURLY_BASELINE_SURGE_RATIO),
+  );
+  const minCount = positiveOption(options.minCurrentCount, HOURLY_BASELINE_MIN_CURRENT_COUNT);
+
+  if (mean <= BASELINE_MIN_MEAN) {
+    return {
+      status: current >= minCount ? "surge" : "normal",
+      sampleCount,
+      baselineMean: 0,
+      baselineStd: roundTo(std, 4),
+      ratio: null,
+      zScore: null,
+    };
+  }
+
+  const ratio = roundTo(current / mean, 3);
+  const zRaw = std > BASELINE_MIN_STD ? (current - mean) / std : null;
+  const zScore = zRaw != null && Number.isFinite(zRaw) ? roundTo(clampZ(zRaw), 2) : null;
+  const status: HourlyBaselineStatus =
+    current >= minCount && ratio >= surgeRatio
+      ? "surge"
+      : current >= minCount && ratio >= elevatedRatio
+        ? "elevated"
+        : "normal";
+
+  return {
+    status,
+    sampleCount,
+    baselineMean: roundTo(mean, 4),
+    baselineStd: roundTo(std, 4),
+    ratio: Number.isFinite(ratio) ? ratio : null,
+    zScore,
+  };
+}
+
+function formatBaselineCount(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+export type HourlyBaselineMessageInput = {
+  status: HourlyBaselineStatus | "unavailable";
+  sampleCount: number;
+  minSamples: number;
+  baselineMean?: number | null;
+  ratio?: number | null;
+};
+
+/** 시간별 기준선을 화면·API에 붙이는 한 줄 안내 문구 */
+export function formatHourlyBaselineMessage(
+  input: HourlyBaselineMessageInput,
+  lang: BaselineLanguage = "ko",
+): string {
+  const en = lang === "en";
+  const mean = input.baselineMean != null && Number.isFinite(input.baselineMean)
+    ? formatBaselineCount(input.baselineMean)
+    : null;
+  const ratio = input.ratio != null && Number.isFinite(input.ratio) ? input.ratio : null;
+
+  if (input.status === "unavailable") {
+    return en ? "Baseline data is unavailable right now" : "기준선 데이터를 지금 읽을 수 없음";
+  }
+  if (input.status === "insufficient_history") {
+    return en
+      ? `Collecting baseline (${input.sampleCount}h sample, ${input.minSamples}h minimum)`
+      : `기준선 수집 중 (표본 ${input.sampleCount}시간, 최소 ${input.minSamples}시간 필요)`;
+  }
+  if (input.status === "surge") {
+    if (ratio != null && mean != null) {
+      return en
+        ? `${ratio}× the hourly baseline of ${mean} · surge (${input.sampleCount}h sample)`
+        : `평시 시간당 ${mean}건의 ${ratio}배 급증 (표본 ${input.sampleCount}시간)`;
+    }
+    return en
+      ? `Activity where the baseline was zero · surge (${input.sampleCount}h sample)`
+      : `평시 0건이던 격자에서 관측 · 급증 (표본 ${input.sampleCount}시간)`;
+  }
+  if (input.status === "elevated") {
+    return en
+      ? `${ratio ?? "—"}× the hourly baseline of ${mean ?? "—"} (${input.sampleCount}h sample)`
+      : `평시 시간당 ${mean ?? "—"}건의 ${ratio ?? "—"}배 (표본 ${input.sampleCount}시간)`;
+  }
+  if (ratio != null && mean != null) {
+    return en
+      ? `Near baseline (${mean}/h, ${ratio}×) · ${input.sampleCount}h sample`
+      : `평시 수준 · 평시 시간당 ${mean}건의 ${ratio}배 (표본 ${input.sampleCount}시간)`;
+  }
+  return en
+    ? `Near baseline · ${input.sampleCount}h sample`
+    : `평시 수준 (표본 ${input.sampleCount}시간)`;
+}

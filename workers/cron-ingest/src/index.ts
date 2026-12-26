@@ -55,6 +55,7 @@ import { fetchAndUpsertReferenceMonitor } from "./referenceMonitor";
 import { fetchAndUpsertMilitaryExercises } from "./exerciseIngest";
 import { maybeLightBaselineBackfill, runBaselineBackfill } from "./baselineBackfill";
 import { snapshotSignalBaselines } from "./signalBaselineSnapshot";
+import { runBaselineRollup } from "./baselineRollup";
 import {
   broadcastPush,
   deletePushSubscription,
@@ -704,6 +705,24 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     } catch (error) {
       console.warn(
         "[signal-baseline] snapshot skipped:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+
+    // 평시 기준선(10° 격자 · 시간별) — 이미 받아 둔 D1 자료만 1시간에 한 번 집계한다(추가 유료 호출 0원).
+    try {
+      const rb = await runBaselineRollup(env.DB);
+      if (rb.ran) {
+        console.log(
+          `[baseline-rollup] hour=${rb.bucketHour} cells=${rb.cells} rows=${rb.rowsWritten} pruned=${rb.pruned}`,
+        );
+      }
+      if (rb.errors.length > 0) {
+        console.warn(`[baseline-rollup] partial: ${rb.errors.join("; ")}`);
+      }
+    } catch (error) {
+      console.warn(
+        "[baseline-rollup] skipped:",
         error instanceof Error ? error.message : error,
       );
     }
