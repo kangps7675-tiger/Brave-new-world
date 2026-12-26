@@ -42,7 +42,10 @@ describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
     expect(tactical).toContain('data-active-globe-mode="tactical"');
     expect(tactical).toContain("bg-cv-amber");
     expect(tactical).toContain("현재 전술");
-    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "macro") })).toContain('data-active-globe-mode="macro"');
+    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "trader") })).toContain('data-active-globe-mode="trader"');
+    // 보드가 열려 있는 동안 레이어 값이 달라도 selectedMode(3)로 표시한다
+    expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain('data-active-globe-mode="trader"');
+    expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain("현재 트레이더");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain('data-active-globe-mode="observe"');
   });
 
@@ -151,7 +154,7 @@ describe("GlobeDashboard 배선", () => {
     const end = dashboard.indexOf("\n  );", start);
     expect(end).toBeGreaterThan(start);
     const body = dashboard.slice(start, end);
-    // 관측·전술·거시가 같은 길(togglePref 루프)을 쓴다
+    // 관측·전술·트레이더가 같은 길(togglePref 루프)을 쓴다
     expect(body).toContain("globeModePatch(modeId)");
     expect(body).toContain("setPref(key as keyof LayerPrefs, value)");
     // 페이지 리로드·네비게이션을 부르는 줄이 없다 — 관측만 다르게 동작할 코드가 없다
