@@ -51,6 +51,11 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(observe.showClouds).toBe(false);
     expect(observe.showMilitaryExercises).toBe(false);
     expect(observe.showLaunchHazards).toBe(false);
+    expect(observe.showNeptun).toBe(true);
+    expect(observe.showFirmsFires).toBe(true);
+    expect(observe.showUkmtoIncidents).toBe(true);
+    expect(observe.showTzevaAdom).toBe(true);
+    expect(observe.showGpsInterference).toBe(true);
 
     const tactical = globeModePatch("tactical");
     expect(tactical.showUkraineControl).toBe(true);
@@ -59,6 +64,9 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(tactical.showMilitaryExercises).toBe(true);
     expect(tactical.showLaunchHazards).toBe(true);
     expect(tactical.showMilitaryWarningZones).toBe(true);
+    expect(tactical.showUsCarriers).toBe(true);
+    expect(tactical.showNuclearSubWatch).toBe(true);
+    expect(tactical.showMajorMilitaryOob).toBe(true);
     // 전술은 움직임만 — 진영 면·구름·민항기는 끈다
     expect(tactical.showFactionColors).toBe(false);
     expect(tactical.showClouds).toBe(false);
@@ -71,6 +79,9 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(macro.showShippingLanes).toBe(true);
     expect(macro.showStrategicInfra).toBe(true);
     expect(macro.showLngTerminals).toBe(true);
+    expect(macro.showSanctionsEntities).toBe(true);
+    expect(macro.showArmsEmbargo).toBe(true);
+    expect(macro.showLogisticsStress).toBe(true);
     expect(macro.showAis).toBe(false);
     expect(macro.showUkraineControl).toBe(false);
   });
