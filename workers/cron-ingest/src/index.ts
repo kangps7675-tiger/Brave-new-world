@@ -1719,7 +1719,11 @@ const worker = {
 
     if (url.pathname === "/adsb") {
       const num = (k: string) => {
-        const v = Number(url.searchParams.get(k));
+        // 쿼리에 없는 파라미터는 get() 이 null → Number(null) === 0 이 되어
+        // bbox 없음(전역 조회)이 lat=lng=0 한 점으로 오판되던 버그를 막는다.
+        const raw = url.searchParams.get(k);
+        if (raw == null || raw.trim() === "") return null;
+        const v = Number(raw);
         return Number.isFinite(v) ? v : null;
       };
       const modeParam = url.searchParams.get("mode");

@@ -343,3 +343,79 @@ describe("GET /adsb — readError 필드", () => {
     expect(readError).not.toContain("\n");
   });
 });
+
+describe("GET /adsb — 빈 bbox 파라미터가 (0,0) 한 점으로 오판되지 않는다", () => {
+  const row = {
+    hex: "ae1234",
+    callsign: "RCH01",
+    lat: 38.1,
+    lng: 127.2,
+    payload_json: '{"hex":"ae1234","mode":"mil"}',
+  };
+
+  function recordingDb() {
+    const calls: Array<{ sql: string; params: unknown[] }> = [];
+    const db = fakeDb((sql, params) => {
+      calls.push({ sql, params });
+      if (sql.includes("FROM adsb_aircraft")) return { all: [row] };
+      return new Error(`unexpected sql: ${sql}`);
+    });
+    return { db, calls };
+  }
+
+  it("west/south/east/north 를 안 보내면 bbox 없이 전역으로 조회해 실제 행을 돌려준다", async () => {
+    const { db, calls } = recordingDb();
+    const res = await worker.fetch(new Request("https://worker.test/adsb?mode=mil"), envWith(db), ctx);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.count).toBe(1);
+    expect(body.readError).toBeNull();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].sql).toContain("FROM adsb_aircraft");
+    expect(calls[0].sql).not.toContain("lat >= ?");
+    expect(calls[0].sql).toContain("WHERE mode = ? AND ingested_at >= ?");
+    // mode · cutoff · limit 세 값만 바인딩된다 (bbox 4값이 끼어들지 않는다)
+    expect(calls[0].params).toHaveLength(3);
+  });
+
+  it("west=&south=&east=&north= 빈 문자열이어도 전역으로 조회한다", async () => {
+    const { db, calls } = recordingDb();
+    const res = await worker.fetch(
+      new Request("https://worker.test/adsb?mode=mil&west=&south=&east=&north="),
+      envWith(db),
+      ctx,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.count).toBe(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].sql).not.toContain("lat >= ?");
+    expect(calls[0].params).toHaveLength(3);
+  });
+
+  it("명시적 west=0&south=0&east=0&north=0 은 의도한 bbox 로 그대로 조회한다", async () => {
+    const { db, calls } = recordingDb();
+    const res = await worker.fetch(
+      new Request("https://worker.test/adsb?mode=mil&west=0&south=0&east=0&north=0"),
+      envWith(db),
+      ctx,
+    );
+    expect(res.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].sql).toContain("lat >= ? AND lat <= ? AND lng >= ? AND lng <= ?");
+    // [mode, cutoff, south, north, west, east, limit]
+    expect(calls[0].params).toHaveLength(7);
+    expect(calls[0].params.slice(2)).toEqual([0, 0, 0, 0, 400]);
+  });
+
+  it("maxAge 가 빈 값이면 모드 기본값(군용 15분)으로 컷오프를 잡는다", async () => {
+    const { db, calls } = recordingDb();
+    const before = Date.now();
+    const res = await worker.fetch(new Request("https://worker.test/adsb?mode=mil&maxAge="), envWith(db), ctx);
+    expect(res.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    const cutoff = Date.parse(String(calls[0].params[1]));
+    const expected = before - 15 * 60 * 1000;
+    expect(Math.abs(cutoff - expected)).toBeLessThan(5_000);
+  });
+});
