@@ -3500,3 +3500,88 @@ body[data-hud-hidden="true"] .globe-shell {
   box-shadow: none;
   padding: 0;
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 「사건의 전야」 72시간 타임스크러버 + 3축 수렴 「집중 조명」(Focus Dim) — 2026-12-26
+ *
+ *  - 타임스크러버 알약·바: 왼쪽 아래(왼쪽 아이콘 도크 4.5rem 오른쪽, 「내 나라 영향」 독 위).
+ *    하단 기둥·상단 배너와 겹치지 않는 자리다. 모바일은 왼쪽 여백만 남기고 위로 조금 올린다.
+ *  - 집중 조명: 지도 캔버스(z 0) 바로 위 `z-[10]`에 어둠·링을 깐다. 하단 기둥(z 20)·지도 크롬(z 100)·
+ *    좌측 도크(z 300)·오른쪽 패널(z 600)·상단 배너(z 900·1000)는 그 위라 글자가 그대로 읽힌다.
+ *    `pointer-events: none` 이라 지도 드래그·확대는 막지 않는다.
+ *  - 어둠은 `rgba(0, 0, 0, 0.40)` 원형 비네트 — 대상 좌표(`--cv-spot-x/y`) 주변만 뚫려 있고,
+ *    링은 그 좌표를 `transform`으로 따라간다(위치 변경은 React 리렌더 없이 CSS 변수만 바꾼다).
+ *  - 모바일 무음은 CSS가 아니라 `lib/convergenceSpotlight.ts`의 `shouldPlaySpotlightPing`이 막는다.
+ * ──────────────────────────────────────────────────────────────────────────── */
+.cv-replay-float {
+  position: fixed;
+  left: 4.5rem;
+  bottom: calc(
+    var(--bottom-intel-stack-clearance, 3.5rem) + 8.25rem + env(safe-area-inset-bottom, 0px)
+  );
+}
+.cv-spotlight-pill,
+.cv-spotlight-dock {
+  position: fixed;
+  left: 4.75rem;
+  top: 4.5rem;
+  max-width: calc(100vw - 5.5rem);
+}
+
+.cv-convergence-spotlight-root {
+  --cv-spot-x: 50vw;
+  --cv-spot-y: 50vh;
+  --cv-spot-r: 190px;
+}
+.cv-convergence-spotlight-dim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--cv-spot-x) var(--cv-spot-y),
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) calc(var(--cv-spot-r) * 0.78),
+    rgba(0, 0, 0, 0.4) var(--cv-spot-r),
+    rgba(0, 0, 0, 0.4) 100%
+  );
+}
+.cv-convergence-spotlight-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--cv-spot-r) * 2);
+  height: calc(var(--cv-spot-r) * 2);
+  transform: translate(
+    calc(var(--cv-spot-x) - var(--cv-spot-r)),
+    calc(var(--cv-spot-y) - var(--cv-spot-r))
+  );
+  will-change: transform;
+  transition: opacity 160ms ease-out;
+}
+.cv-convergence-spotlight-root[data-spot-visible="0"] .cv-convergence-spotlight-ring {
+  opacity: 0;
+}
+
+@media (max-width: 768px) {
+  .cv-replay-float {
+    left: 0.5rem;
+    bottom: calc(
+      var(--bottom-intel-stack-clearance, 3.5rem) + 4.25rem + env(safe-area-inset-bottom, 0px)
+    );
+  }
+  .cv-spotlight-pill,
+  .cv-spotlight-dock {
+    left: 0.5rem;
+    top: 3.75rem;
+    max-width: calc(100vw - 1rem);
+  }
+  .cv-convergence-spotlight-root {
+    --cv-spot-r: 132px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-convergence-spotlight-ring {
+    transition: none;
+  }
+}

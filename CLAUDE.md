@@ -17,6 +17,17 @@
 - **테스트**: `tankerVipSurge.test.ts`(플로리다형 10대 수렴, 평시 소수 오탐 방지, 4대 수렴, VIP 3대, 전략 권역 호환), `tankerSurgeTrails.test.ts`(1점이면 선 없음, 라벨, 날짜변경선, 링버퍼, D1 이력 연결), `tankerSurgeTrailHistory.test.ts`, `TankerVipSurgeBadge.test.ts`, `src/app/api/adsb-mil/route.test.ts`.
 - **한계**: 이 환경에 WebGL·브라우저가 없어 지구본 위 보라색 궤적과 라벨 배치는 화면으로 확인하지 못했다. 문턱 값(700 km·6대·4대 수렴·45°·60%)은 필성 지시와 시작값으로 정한 것이고 실데이터 적중률로 맞춘 값이 아니다. 원격 D1에 `adsb_track_history` 행이 실제로 얼마나 쌓여 있는지는 이 환경에서 조회하지 못했다(표·워커 쓰기 경로는 코드로 확인). 전역 6대 문턱은 미 본토 평시 훈련 편대에서도 뜰 수 있다 — 그 경우 방향 수렴 조건을 더 좁히거나 반경을 줄인다.
 
+## 「사건의 전야」 72시간 타임스크러버와 3축 수렴 「집중 조명」 (2026-12-26, 필성 지시)
+
+몰입 UX 제안 4종 중 두 가지(「사건의 전야」 72시간 타임스크러버 · 3축 수렴 스포트라이트)를 붙였다(필성 「싹다」 승인). 둘 다 신규 독립 lib·컴포넌트이고 GlobeDashboard 배선은 두 줄뿐이다.
+- **타임라인(`src/lib/timelineReplay.ts`)**: `filterEventsAtReplayCursor(events, cursorMs, { nowMs })`가 창 `[지금-72h, 지금]` 안에서 실제 관측 타임스탬프가 있는 사건만 세고, 커서 이하만 활성(`active`), 커서 기준 6시간 안이면 `isFresh`(「방금」)로 둔다. 타임스탬프가 없거나 창 밖인 입력은 버리고 `droppedNoTimestamp`·`droppedOutsideWindow`로 수만 센다. 밀도 스파크바는 24구간(3시간)이고 빈 구간은 0으로 남긴다(「관측 N건 · 빈 구간 K/24」). 재생 속도는 1x·4x·12x이고 1x는 타임라인 1시간/초(72시간을 72초에), 4x는 18초, 12x는 6초. 날짜만 확인된 사건은 `precision: "day"`로 시각을 지어내지 않는다.
+- **화면(`src/components/globe/PreEventTimeScrubber.tsx`)**: 왼쪽 아래 접힌 알약(「◀◀ 사건의 전야 72h · 관측 N건」)을 누르면 바가 펼쳐진다. 재생/일시정지, 속도 3단, 「LIVE로 복귀」, 구간 클릭 점프, 최근 활성 4건 목록(좌표가 있으면 누를 때 `flyTo`). 입력은 지구본이 이미 들고 있는 `bannerArrivals`·`ukmtoIncidents`와 클라이언트 저장소(여행경보 `travelAdvisoryClient`, 세션에 울린 3축 이상 수렴 경보)뿐이다. 새 유료 API·LLM·소리 0건.
+- **집중 조명(`src/lib/convergenceSpotlight.ts` + `src/components/globe/ConvergenceSpotlightOverlay.tsx`)**: 독립 축 `>= 3`인 수렴 경보(`FlashAlert.theaterConvergence.axisCount >= 3`)가 최근 30분 안에 울렸을 때만 왼쪽 위에 「◎ 집중 조명 · 대상 · N축」 알약이 선다. 켜면 지구본 나머지 영역을 `rgba(0, 0, 0, 0.4)` 원형 비네트로 어둡게 하고(`pointer-events: none`, 지도 조작 유지) 대상 좌표 주변에 얇은 전술 그리드 링·원형 포커스 창(SVG)을 그린다. 링 위치는 MapLibre `project()`를 지도 `move` 이벤트 때만 읽어 CSS 변수 `--cv-spot-x/y`로 옮긴다(React 리렌더·지구본 재그리기 없음). 레이어는 지도 캔버스 바로 위 `z-[10]`이라 하단 기둥(z 20)·지도 크롬(z 100)·좌측 도크(z 300)·상단 배너(z 900·1000)·닫기 버튼(600 이상)과 겹치지 않는다.
+- **소리(모바일 무음 절대 원칙)**: `shouldPlaySpotlightPing`이 `isMobileAudioBlocked`·`(pointer: coarse)`·`(max-width: 768px)`·랜딩 잠금을 모두 걸러 낸다. 데스크톱에서 사용자가 소리를 직접 고른 ON 상태(`hasSoundChoice() && readSoundEnabled()`)일 때만 켜는 순간 Web Audio 사인파 저음 핑(A3→D3, 420ms) 1회. AudioContext가 없거나 잠겨 있거나 던지면 조용히 false. 좁은 화면·터치에서는 「핑 소리」 토글 자체를 그리지 않는다.
+- **배선(`GlobeDashboard.tsx`)**: `ViinaReplayHud` 바로 아래에 컴포넌트 두 개만 둔다. 수렴 경보는 `TheaterConvergenceFlashWatcher`가 데스크톱에서만 울리므로 집중 조명도 데스크톱에서만 뜬다.
+- **테스트**: `timelineReplay.test.ts`(커서 활성·6시간 강조·창 밖/시각 없음 제외·밀도 24칸·속도 환산·데이터 변환), `convergenceSpotlight.test.ts`(3축 판정·저장소·30분 창·소리 게이트·AudioContext 폴백·CSS 계약), `PreEventTimeScrubber.test.ts`·`ConvergenceSpotlightOverlay.test.ts`(SSR 렌더).
+- **한계**: 이 환경에 WebGL·브라우저가 없어 지구본 위 비네트·링 위치와 실제 프레임을 눈으로 확인하지 못했다. 타임스크러버는 지구본 레이어에 사건 핀을 따로 그리지 않고, 목록에서 누르면 그 좌표로 날아가는 데까지만 한다. 수렴 경보 기억은 세션 메모리라 새로고침하면 비운다(지어낸 과거 경보를 만들지 않는다). 반경(190px·좁은 화면 132px)·30분 활성 창·40% 어둡기는 시작값이다.
+
 ## 제품 컨셉 (2026-12-23, 필성 지시)
 
 CrossCheckGlobe는 군사·지정학 사건에 근거 등급(확인·유력·자료 없음)을 붙이고, 그 사건이 닿는 자산과 예측시장을 같은 화면에서 잇는 터미널이다. 방향은 군사 OSINT와 투자 둘이다. 지도만 있는 서비스와 시세만 있는 서비스 사이가 비어 있어서, 둘을 근거로 잇는 데 자리를 잡는다. 속보를 빨리 찍는 경쟁은 하지 않는다. 타깃은 방산·원자재·해운을 보는 트레이더와 리서처다.
