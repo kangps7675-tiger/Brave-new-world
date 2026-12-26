@@ -32,6 +32,7 @@ import {
   subscribeViinaReplay,
 } from "@/lib/viinaReplayStore";
 import { zc } from "@/lib/uiStack";
+import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 
 /** 1줄 토스트가 떠 있는 시간 */
 const TOAST_MS = 2_800;
@@ -39,7 +40,7 @@ const TOAST_MS = 2_800;
 /**
  * 좌측 맨 위 단독 「모드 선택 ▸」 버튼과 우측으로 펼쳐지는 팝오버.
  *
- * - 목적별 모드 3개(관측 / 전술 / 거시·진영)를 한 번에 맞추는 프리셋 — 레이어 적용은
+ * - 목적별 모드 3개(관측 / 전술 / 트레이더 상황판)를 한 번에 맞추는 프리셋 — 레이어 적용은
  *   부모(`onSelectMode`)가 `globeModes.ts`의 패치로 한다. 이 컴포넌트는 고르기만 한다.
  * - 구분선 아래에는 바탕 지도(인텔 / 지형)와 72시간 재생을 그대로 옮겨 둔다(같은 핸들러·같은 저장소).
  * - 닫혀 있을 때는 `모드 선택 ▸` 한 칸과 아주 작은 점(현재 모드 색)만 보인다. 기본(관측)이거나
@@ -63,12 +64,18 @@ export function ModeSelectorDropdown({
   basemapMode,
   onBasemapModeChange,
   compact = false,
+  selectedMode = null,
 }: {
   lang: LabelLanguage;
   /** 지금 레이어 값(draft) — 활성 모드 점과 프리셋 강조에 쓴다 */
   prefs: Partial<LayerPrefs>;
   /** 프리셋을 골랐을 때(클릭·단축키 1/2/3) — 부모가 레이어를 맞춘다 */
   onSelectMode: (mode: GlobeModeId) => void;
+  /**
+   * 레이어 값과 별개로 「지금 고른 모드」가 있을 때(트레이더 상황판이 열려 있으면 3) —
+   * 보드가 화면을 덮는 동안에는 보드 모드로 표시한다. 없으면 layerPrefs로 판별한다.
+   */
+  selectedMode?: GlobeModeId | null;
   /** 바탕 지도 — 인텔(다크) / 지형(위성) */
   basemapMode: BasemapMode;
   onBasemapModeChange: (mode: BasemapMode) => void;
@@ -82,7 +89,7 @@ export function ModeSelectorDropdown({
   const replay = useSyncExternalStore(subscribeViinaReplay, getViinaReplayState, getViinaReplayServerState);
   const notice = useSyncExternalStore(subscribeGlobeModeNotice, getGlobeModeNotice, getServerGlobeModeNotice);
 
-  const activeMode = useMemo(() => detectGlobeMode(prefs), [prefs]);
+  const activeMode = useMemo(() => selectedMode ?? detectGlobeMode(prefs), [prefs, selectedMode]);
   const dotClass = activeMode ? GLOBE_MODES[activeMode].dotClass : "bg-cv-termLine";
 
   /**
@@ -139,6 +146,12 @@ export function ModeSelectorDropdown({
     const timer = window.setTimeout(() => dismissGlobeModeNotice(notice.id), TOAST_MS);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  /** 이 1줄 토스트가 떠 있는 동안 알림 옵트인 배너는 자리를 비운다 */
+  useEffect(() => {
+    if (!notice || open) return undefined;
+    return claimNonUrgentNotice("modeToast");
+  }, [notice, open]);
 
   const triggerLabel = activeMode
     ? en

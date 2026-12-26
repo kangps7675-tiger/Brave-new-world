@@ -1,12 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ensurePushSubscription, readPushLang } from "@/lib/pushClient";
+import { useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { isNativeApp } from "@/lib/native/nativeApp";
 import { ensureNativePushToken, nativePushPermission } from "@/lib/native/nativePush";
 import { trackEvent } from "@/lib/trackClient";
 import { bumpVisitCountOncePerSession, getVisitCount } from "@/lib/visitPrefs";
 import { zc } from "@/lib/uiStack";
+import {
+  claimNonUrgentNotice,
+  isOtherNonUrgentNoticeActive,
+  subscribeNonUrgentNotices,
+} from "@/lib/nonUrgentNotices";
 
 /**
  * 재방문 푸시 옵트인 — PWA 설치와 분리.
@@ -15,10 +21,12 @@ import { zc } from "@/lib/uiStack";
  * 노출:
  *  - 2회 이상 방문
  *  - Notification permission === default
- *  - 온보딩과 겹치지 않게 dwell 후
+ *  - 온보딩과 겹치지 않게 dwell 후 (랜딩 히어로가 걷힌 뒤부터 55초 — 2026-12-26)
+ *  - 시그널 데스크 「매일 07:00 브리핑 받기」 버튼이 보이면 그 위로 올린다
  *  - 닫으면 쿨다운
  *  - 데스크톱·모바일 공통 (홈화면 추가와 무관)
  *  - 스토어 앱: Web Push 대신 FCM. 첫 방문부터 조금 일찍 묻는다(앱을 받은 사람은 알림을 기대한다).
+ *  - 코치마크·토스트 같은 비-긴급 안내가 떠 있는 동안에는 미룬다 — 그 안내가 닫히면 그제야 뜬다(2026-12-26).
  */
 
 const DISMISS_KEY = "cv-push-optin-dismissed-at";
@@ -53,6 +61,66 @@ export function PushOptInBanner() {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lang, setLang] = useState<"ko" | "en">("ko");
+  /**
+   * 띄울 차례가 됐지만 다른 안내(코치마크·토스트)가 먼저 차 있는 중.
+   * 그 안내가 닫히면 그제야 이 배너를 띄운다 — 우선순위는 코치마크·토스트가 앞이다.
+   */
+  const [wantShow, setWantShow] = useState<null | "native" | "web">(null);
+  const [otherNoticeActive, setOtherNoticeActive] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setOtherNoticeActive(isOtherNonUrgentNoticeActive("pushOptIn"));
+    sync();
+    return subscribeNonUrgentNotices(sync);
+  }, []);
+
+  /** 차례가 오면 띄운다 — 다른 안내가 닫히기를 기다렸다가 한 번만 */
+  useEffect(() => {
+    if (!wantShow || otherNoticeActive) return;
+    if (recentlyDismissed()) {
+      setWantShow(null);
+      return;
+    }
+    setWantShow(null);
+    setVisible(true);
+    trackEvent("push_optin_shown", wantShow === "native" ? { source: "native" } : undefined);
+  }, [wantShow, otherNoticeActive]);
+
+  /** 이 배너가 떠 있는 동안에는 이 배너 자리를 잡아 둔다 */
+  useEffect(() => {
+    if (!visible) return undefined;
+    return claimNonUrgentNotice("pushOptIn");
+  }, [visible]);
+  /** 랜딩(360° 히어로)이 덮고 있는 동안에는 체류 시간을 세지 않는다 */
+  const landingCurtainActive = useLandingCurtainActive();
+  /**
+   * 시그널 데스크의 「매일 07:00 브리핑 받기」 버튼이 화면에 있으면 그 위로 올린다.
+   * 예전에는 우측 하단 고정이라 바로 그 버튼을 덮었다(2026-12-26).
+   */
+  const [liftPx, setLiftPx] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!visible) return undefined;
+    const measure = () => {
+      const el = document.querySelector<HTMLElement>("[data-desk-briefing-signup]");
+      let next = 0;
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight) {
+          next = Math.max(0, Math.ceil(window.innerHeight - r.top)) + 8;
+        }
+      }
+      setLiftPx((cur) => (cur === next ? cur : next));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    // 데스크가 열리거나 닫힐 때도 버튼 자리가 바뀐다
+    const id = window.setInterval(measure, 500);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.clearInterval(id);
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -69,8 +137,7 @@ export function PushOptInBanner() {
       setLang(readPushLang());
       timer = window.setTimeout(() => {
         if (recentlyDismissed()) return;
-        setVisible(true);
-        trackEvent("push_optin_shown", { source: "native" });
+        setWantShow("native");
       }, NATIVE_SHOW_DELAY_MS);
     });
 
@@ -87,6 +154,8 @@ export function PushOptInBanner() {
     if (process.env.NODE_ENV !== "production") {
       // 개발에서도 UI 확인 가능 — 권한 요청은 동일
     }
+    // 히어로를 보는 시간까지 55초에 넣으면 입장하자마자 배너가 떠서 지구본을 덮는다 — 입장한 뒤부터 센다
+    if (landingCurtainActive) return;
 
     bumpVisitCountOncePerSession();
     const visits = getVisitCount();
@@ -101,12 +170,11 @@ export function PushOptInBanner() {
     const timer = window.setTimeout(() => {
       if (Notification.permission !== "default") return;
       if (recentlyDismissed()) return;
-      setVisible(true);
-      trackEvent("push_optin_shown");
+      setWantShow("web");
     }, SHOW_DELAY_MS);
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [landingCurtainActive]);
 
   const dismiss = useCallback(() => {
     try {
@@ -151,14 +219,20 @@ export function PushOptInBanner() {
     }
   }, [busy]);
 
-  if (!visible) return null;
+  // 다른 코치마크·토스트가 떠 있으면 자리를 비운다 — 그것이 닫히면 그제야 다시 보인다
+  if (!visible || otherNoticeActive) return null;
 
   const en = lang === "en";
 
   return (
     <div
       className={`pointer-events-auto fixed inset-x-0 bottom-0 ${zc("panel")} px-3 sm:bottom-4 sm:left-auto sm:right-4 sm:w-auto sm:px-0`}
-      style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
+      style={{
+        paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)",
+        ...(liftPx > 0 ? { bottom: `${liftPx}px` } : null),
+      }}
+      data-push-optin
+      data-push-optin-lift={liftPx > 0 ? String(liftPx) : undefined}
       role="dialog"
       aria-modal="false"
       aria-label={en ? "Situation change alerts" : "상황 변화 알림"}

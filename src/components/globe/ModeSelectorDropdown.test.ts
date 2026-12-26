@@ -42,7 +42,10 @@ describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
     expect(tactical).toContain('data-active-globe-mode="tactical"');
     expect(tactical).toContain("bg-cv-amber");
     expect(tactical).toContain("현재 전술");
-    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "macro") })).toContain('data-active-globe-mode="macro"');
+    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "trader") })).toContain('data-active-globe-mode="trader"');
+    // 보드가 열려 있는 동안 레이어 값이 달라도 selectedMode(3)로 표시한다
+    expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain('data-active-globe-mode="trader"');
+    expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain("현재 트레이더");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain('data-active-globe-mode="observe"');
   });
 
@@ -143,5 +146,21 @@ describe("GlobeDashboard 배선", () => {
 
   it("「핵심 선행 신호」 배너는 모드 버튼 자리를 비워 왼쪽 7.5rem에서 시작한다", () => {
     expect(dashboard).toContain("left: isCompactUi ? \"0.75rem\" : \"7.5rem\"");
+  });
+
+  it("세 프리셋은 같은 핸들러로 레이어 값만 바꾸고, 페이지를 옮기거나 새로 열지 않는다", () => {
+    const start = dashboard.indexOf("const applyGlobeModePreset = useCallback(");
+    expect(start).toBeGreaterThan(0);
+    const end = dashboard.indexOf("\n  );", start);
+    expect(end).toBeGreaterThan(start);
+    const body = dashboard.slice(start, end);
+    // 관측·전술·트레이더가 같은 길(togglePref 루프)을 쓴다
+    expect(body).toContain("globeModePatch(modeId)");
+    expect(body).toContain("setPref(key as keyof LayerPrefs, value)");
+    // 페이지 리로드·네비게이션을 부르는 줄이 없다 — 관측만 다르게 동작할 코드가 없다
+    expect(body).not.toMatch(/location|reload|router\.|window\.open|href/);
+    // 모드 선택 팝오버 버튼도 selectMode만 부른다(링크 아님)
+    expect(read("./ModeSelectorDropdown.tsx")).toContain("type=\"button\"");
+    expect(read("./ModeSelectorDropdown.tsx")).not.toContain("window.location");
   });
 });

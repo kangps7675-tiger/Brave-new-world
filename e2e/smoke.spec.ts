@@ -328,7 +328,7 @@ test.describe("스모크", () => {
     await expect(mapCanvas(page)).toBeVisible();
   });
 
-  test("③ 레이어 칩 — 검색 줄·왼쪽 독·오른쪽 도크와 겹치지 않는다", async ({ page }) => {
+  test("③ 레이어 칩 — 검색 줄·왼쪽 독·오른쪽 속보 창과 겹치지 않는다", async ({ page }) => {
     await enterGlobe(page);
     await waitForInteractiveChrome(page);
     await ensureBottomDockExpanded(page);
@@ -362,7 +362,9 @@ test.describe("스모크", () => {
 
     expect(await overlaps("#app-hover-nav"), "검색 줄과 겹친다").toBe(false);
     expect(await overlaps("[data-left-icon-dock]"), "왼쪽 독과 겹친다").toBe(false);
-    expect(await overlaps("[data-right-dock]"), "오른쪽 도크와 겹친다").toBe(false);
+    // 2026-12-26 대개편: 우측 도크는 하단 서랍으로 내려갔고 우측에는 「속보」 창만 남는다
+    expect(await page.locator("[data-right-dock]").count(), "우측 도크는 더 이상 서지 않는다").toBe(0);
+    expect(await overlaps("[data-live-flash-desk]"), "오른쪽 속보 창과 겹친다").toBe(false);
 
     // 화면 밖으로 나가지 않는다
     const viewport = page.viewportSize()!;
@@ -375,80 +377,58 @@ test.describe("스모크", () => {
     const d = (await disclaimer.boundingBox())!;
     expect(d.y, "면책 줄이 칩 줄보다 위에 있다").toBeGreaterThanOrEqual(box!.y + box!.height);
     expect(d.y + d.height).toBeLessThanOrEqual(viewport.height + 1);
-    const rightDock = await page.locator("[data-right-dock]").first().boundingBox();
-    if (rightDock) {
+    const flashDesk = await page.locator("[data-live-flash-desk]").first().boundingBox();
+    if (flashDesk) {
       const hit = !(
-        d.x + d.width <= rightDock.x ||
-        rightDock.x + rightDock.width <= d.x ||
-        d.y + d.height <= rightDock.y ||
-        rightDock.y + rightDock.height <= d.y
+        d.x + d.width <= flashDesk.x ||
+        flashDesk.x + flashDesk.width <= d.x ||
+        d.y + d.height <= flashDesk.y ||
+        flashDesk.y + flashDesk.height <= d.y
       );
-      expect(hit, "면책 줄이 오른쪽 도크와 겹친다").toBe(false);
+      expect(hit, "면책 줄이 오른쪽 속보 창과 겹친다").toBe(false);
     }
   });
 
   /**
-   * ④ 오른쪽 한 줄 — 속보 수신함은 도크 위에 겹쳐 서서 도크를 덮고, 도크는 제자리다.
+   * ④ 오른쪽 한 줄 — 2026-12-26 대개편: 우측 8개 탭 도크는 하단 서랍으로 내려갔고 우측에는
+   * 「속보」 창 하나만 남는다. 닫아도 오른쪽에 다른 도크가 뜨지 않고 「속보」 여는 단추만 남는다.
    *
-   * 예전에는 수신함이 열리면 도크가 왼쪽(지구본 쪽)으로 밀리거나(#675) 수신함 아래로 내려갔다(#681).
-   * 여기서는 **수신함을 열고 닫아도 도크 상자(x·y)가 그대로인지**와 **열려 있을 때 수신함이 도크를 덮는지**를 본다.
+   * 예전에는 수신함이 열리면 도크가 밀리거나 덮였다 — 이제 도크가 없으니 그 자리를 속보 창이
+   * 단독으로 지키는지(오른쪽 끝 여백 12px 안쪽), 닫고 다시 여는 흐름이 끊기지 않는지를 본다.
    */
-  test("④ 오른쪽 한 줄 — 수신함이 도크를 덮고, 닫으면 제자리 도크가 보인다", async ({ page }) => {
+  test("④ 오른쪽 한 줄 — 속보 창만 서고, 닫으면 속보 여는 단추가 남는다(우측 도크 없음)", async ({ page }) => {
     /**
      * 랜딩 막 없이 들어온다(`?landing=0`) — /leadership·/korea에서 「지구본으로 나가기」로 돌아온 길과 같다.
-     * 속보 수신함은 부팅 로딩 화면이 걷히기 전에는 서지 않으므로(lib/deskInboxVisibility), 막이 덮인
-     * 첫 방문 대신 이 길로 들어와야 수신함을 볼 수 있다.
+     * 속보 창은 부팅 로딩 화면이 걷히기 전에는 서지 않으므로(lib/deskInboxVisibility), 막이 덮인
+     * 첫 방문 대신 이 길로 들어와야 속보 창을 볼 수 있다.
      */
     await enterGlobe(page, "conflict", { landing: "off" });
     await waitForInteractiveChrome(page);
 
     const desk = page.locator("[data-live-flash-desk]");
-    const dock = page.locator("[data-right-dock]");
+    const rightDock = page.locator("[data-right-dock]");
     // 헤드리스 CI는 지구본 첫 프레임이 늦어 로딩이 45초 상한에서 풀린다 — 그때까지 기다린다
     await expect(desk).toBeVisible({ timeout: 90_000 });
-    await expect(dock).toBeVisible({ timeout: 30_000 });
+    // 우측 도크는 없다 — 하단 서랍(트레이딩·시그널·자료·보고서·원문)으로 옮겼다
+    await expect(rightDock).toHaveCount(0);
 
     const viewport = page.viewportSize();
     expect(viewport, "뷰포트 크기를 읽지 못했다").not.toBeNull();
-    const dockBox = async () => {
-      const box = await dock.boundingBox();
-      expect(box, "도크 상자가 없다").not.toBeNull();
-      return box!;
-    };
-    /** 도크 이름표 줄 한가운데 점에 실제로 맨 위에 그려진 것이 수신함인가 */
-    const deskOnTopOfDock = async () => {
-      const box = await dockBox();
-      return page.evaluate(
-        ({ x, y }) => {
-          const el = document.elementFromPoint(x, y);
-          return el?.closest("[data-live-flash-desk]") != null;
-        },
-        { x: box.x + box.width / 2, y: box.y + 12 },
-      );
-    };
-
-    // 수신함이 열린 채로 시작한다 — 도크 위에 겹쳐 서서 도크를 덮는다
-    await expect(desk).toHaveAttribute("data-desk-stacked", "1");
-    const openBox = await dockBox();
+    const box = await desk.boundingBox();
+    expect(box, "속보 창 상자가 없다").not.toBeNull();
     // 오른쪽 끝 여백(12px)만 남는다. 스크롤바가 있어도 통과하도록 24px까지는 봐준다
-    expect(viewport!.width - (openBox.x + openBox.width)).toBeLessThanOrEqual(24);
-    expect(await deskOnTopOfDock(), "수신함이 도크를 덮지 않았다").toBe(true);
+    expect(viewport!.width - (box!.x + box!.width)).toBeLessThanOrEqual(24);
 
-    // ① 닫기 — 도크는 그 자리 그대로 드러난다
-    await desk.getByRole("button", { name: /속보 데스크 닫기|Close the desk/i }).dispatchEvent("click");
+    // ① 닫기 — 속보 창이 빠지고 「속보」 여는 단추가 우측에 선다. 우측에 다른 도크는 뜨지 않는다
+    await desk.getByRole("button", { name: /속보 창 닫기|Close the flash panel/i }).dispatchEvent("click");
     await expect(desk).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.locator("[data-desk-inbox-toggle]")).toBeVisible({ timeout: 10_000 });
-    const closedBox = await dockBox();
-    expect(Math.abs(closedBox.x + closedBox.width - (openBox.x + openBox.width)), "수신함을 닫을 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
-    expect(Math.abs(closedBox.y - openBox.y), "수신함을 닫을 때 도크가 위아래로 움직였다").toBeLessThanOrEqual(1);
+    const toggle = page.locator("[data-desk-inbox-toggle]");
+    await expect(toggle).toBeVisible({ timeout: 10_000 });
+    await expect(rightDock).toHaveCount(0);
 
-    // ② 다시 열기 — 수신함이 다시 도크를 덮고, 도크는 움직이지 않는다
-    await page.locator("[data-desk-inbox-toggle]").dispatchEvent("click");
+    // ② 다시 열기 — 속보 창이 돌아오고 여는 단추는 보이지 않게 된다(자리는 잡아 둔 채 invisible)
+    await toggle.dispatchEvent("click");
     await expect(desk).toBeVisible({ timeout: 10_000 });
-    await expect(desk).toHaveAttribute("data-desk-stacked", "1");
-    const reopenedBox = await dockBox();
-    expect(Math.abs(reopenedBox.x + reopenedBox.width - (openBox.x + openBox.width)), "수신함을 다시 열 때 도크가 옆으로 움직였다").toBeLessThanOrEqual(1);
-    expect(Math.abs(reopenedBox.y - openBox.y), "수신함을 다시 열 때 도크가 위아래로 움직였다").toBeLessThanOrEqual(1);
-    expect(await deskOnTopOfDock(), "다시 연 수신함이 도크를 덮지 않았다").toBe(true);
+    await expect(toggle).toBeHidden({ timeout: 10_000 });
   });
 });

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import {
@@ -16,7 +16,7 @@ import {
 } from "@/lib/liveDesk/ukmtoDesk";
 
 /**
- * 시그널 데스크 UKMTO(상선 피습·나포·의심활동) 카테고리 탭 (2026-12-22 지시).
+ * 하단 서랍 「시그널」 UKMTO(상선 피습·나포·의심활동) 카테고리 (2026-12-22 지시 · 2026-12-26 우측→하단 이관).
  *  - 탭 순서: 전체 → UKMTO → 국방부 → 거시·국채 → 에너지·해운 → 통상·제재 → 안보·전보
  *  - UKMTO 탭: /api/ukmto 목록을 최신 사건 순으로, 유형 배지(한글)·해역·UTC/상대 시각·UKMTO 번호·좌표.
  *  - 전체 탭: UKMTO 최신 사건이 다른 어떤 묶음보다 먼저(맨 위) 뜬다.
@@ -68,15 +68,11 @@ function desk(
   } = {},
 ): string {
   return renderToStaticMarkup(
-    createElement(LiveFlashDesk, {
+    createElement(SignalDrawerSections, {
       lang: props.lang ?? "ko",
       items: props.list ?? [flashItem],
       shipIds: new Set<string>(),
-      selectedId: null,
       onSelect: () => undefined,
-      onClose: () => undefined,
-      onBackToInbox: () => undefined,
-      onGoToLocation: () => undefined,
       initialSignalCategory: props.initialSignalCategory,
       ukmtoIncidents: props.ukmtoIncidents,
       ukmtoStatus: props.ukmtoStatus,
@@ -245,7 +241,7 @@ describe("UKMTO 행 클릭 · 데이터 유틸", () => {
     expect(onFlyToCoords).not.toHaveBeenCalled();
   });
 
-  it("시그널 데스크 UKMTO 행 — 공문 A4 핸들러가 있으면 좌표 없는 행도 disabled 가 아니다", () => {
+  it("시그널 서랍 UKMTO 행 — 공문 A4 핸들러가 있으면 좌표 없는 행도 disabled 가 아니다", () => {
     const hidden = inc({ id: "hidden", pinHidden: true });
     const html = desk({
       initialSignalCategory: "ukmto",
@@ -346,5 +342,49 @@ describe("UKMTO 행 클릭 · 데이터 유틸", () => {
     expect(calls).toEqual(["/api/ukmto?limit=60"]);
     expect(first?.map((i) => i.id)).toEqual(["x"]);
     expect(second?.map((i) => i.id)).toEqual(["x"]);
+  });
+});
+
+describe("UKMTO 행 — 한국어 모드는 1줄 요약을 먼저, 영문 원문은 펼쳐서", () => {
+  const detail270 =
+    "UKMTO WARNING 270-26 - ATTACK UKMTO has received a report of an incident 66NM northeast of Al Jubail, Saudi Arabia A third party reported a tanker had been struck by an unknown projectile causing a fire which has been extinguished and all crew are safe. No environmental impact has been reported. Vessels are advised to transit with caution and report any suspicious activity to UKMTO, whilst authorities investigate.";
+
+  it("한국어 — 요약이 원문보다 먼저 나오고 영문 원문은 details 안에 있다", () => {
+    const html = desk({
+      initialSignalCategory: "ukmto",
+      ukmtoIncidents: [inc({ id: "270", incidentNumber: 270, detail: detail270 })],
+      ukmtoStatus: "ok",
+    });
+    expect(html).toContain("data-ukmto-summary");
+    expect(html).toContain("승무원 전원 안전 · 정체불명 발사체에 피격 · 화재 진화됨 · 환경 영향 보고 없음");
+    expect(html).toMatch(/<details[^>]*data-ukmto-original/);
+    expect(html).toContain("영문 원문 보기");
+    expect(html.indexOf("data-ukmto-summary")).toBeLessThan(html.indexOf("data-ukmto-detail"));
+    // 원문 문장은 그대로 남아 있다(접힌 상태)
+    expect(html).toContain("all crew are safe");
+  });
+
+  it("요약을 만들 수 없는 원문은 요약을 지어내지 않고 원문만 접어 둔다", () => {
+    const html = desk({
+      initialSignalCategory: "ukmto",
+      ukmtoIncidents: [inc({ id: "plain", detail: "The vessel reported an incident." })],
+      ukmtoStatus: "ok",
+    });
+    expect(html).not.toContain("data-ukmto-summary");
+    expect(html).toContain("data-ukmto-original");
+    expect(html).toContain("The vessel reported an incident.");
+  });
+
+  it("영문 화면은 요약 없이 원문을 그대로 보여 준다(한글 없음)", () => {
+    const html = desk({
+      lang: "en",
+      initialSignalCategory: "ukmto",
+      ukmtoIncidents: [inc({ id: "270", incidentNumber: 270, detail: detail270 })],
+      ukmtoStatus: "ok",
+    });
+    expect(html).not.toContain("data-ukmto-summary");
+    expect(html).not.toContain("data-ukmto-ko");
+    expect(html).toContain("data-ukmto-detail");
+    expect(html).not.toMatch(/[가-힣]/);
   });
 });

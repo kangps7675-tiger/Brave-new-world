@@ -150,6 +150,8 @@ describe("⌘K 커맨드 팔레트 — 키보드·배지 배선", () => {
     expect(shell).toContain("onToggleLanguage={onToggleLanguageStable}");
     expect(shell).toContain("onOpenCorporateNews={onOpenCorporateNewsStable}");
     expect(shell).toContain("onOpenSignalDesk={onOpenSignalDeskStable}");
-    expect(shell).toContain('tab?: "news" | "video" | "telegram" | "viina" | "corporate"');
+    // 2026-12-26 대개편: 하단 서랍 상위 탭이 넷으로 바뀌어 openIntelSheet 의 tab 도 공용 타입 IntelSheetTab 을 쓴다
+    expect(shell).toContain("tab?: IntelSheetTab;");
+    expect(shell).toContain("type IntelSheetTab");
   });
 });

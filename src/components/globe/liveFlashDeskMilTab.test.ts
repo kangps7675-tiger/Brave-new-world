@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { ConvergenceObservation } from "@/lib/exerciseConvergenceWatch";
 
@@ -56,15 +56,11 @@ function desk(props: {
   list?: StackItem[];
 } = {}): string {
   return renderToStaticMarkup(
-    createElement(LiveFlashDesk, {
+    createElement(SignalDrawerSections, {
       lang: props.lang ?? "ko",
       items: props.list ?? items,
       shipIds: new Set<string>(),
-      selectedId: null,
       onSelect: () => undefined,
-      onClose: () => undefined,
-      onBackToInbox: () => undefined,
-      onGoToLocation: () => undefined,
       initialSignalCategory: props.initialSignalCategory,
       convergenceObservations: props.observations,
     }),

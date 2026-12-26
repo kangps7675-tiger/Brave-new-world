@@ -10,8 +10,9 @@ import {
 import type { BreakingFeedEntry } from "@/lib/news/breakingFeed";
 
 /**
- * 하단 「속보 피드」 확장 창 — [기업] 탭.
- * 기본 탭은 여전히 지정학 속보 피드(news)이고, [기업] 탭은 핵심 섹터 기업 뉴스 패널을 따로 그린다.
+ * 하단 서랍 「트레이딩」 — [기업] 알약.
+ * 2026-12-26 대개편: 상위 탭은 트레이딩(기본)·시그널·자료·보고서·원문 넷이고,
+ * 「기업」은 트레이딩 안쪽 알약이다. 그 알약을 고르면 핵심 섹터 기업 뉴스 패널을 따로 그린다.
  */
 
 const entries: BreakingFeedEntry[] = [
@@ -28,7 +29,7 @@ const entries: BreakingFeedEntry[] = [
   },
 ];
 
-function renderSheet(initialIntelTab?: "news" | "corporate"): string {
+function renderSheet(initialIntelTab?: "trading" | "signal" | "corporate" | "reports" | "original"): string {
   return renderToStaticMarkup(
     createElement(
       NewsStreamProvider,
@@ -47,39 +48,47 @@ function renderSheet(initialIntelTab?: "news" | "corporate"): string {
   );
 }
 
-describe("하단 속보 피드 시트 — [기업] 탭", () => {
-  it("탭 막대에 [기업] 탭이 있고, 기본 화면은 지정학 속보 피드 그대로다", () => {
+describe("하단 서랍 — 트레이딩 · [기업] 알약", () => {
+  it("상위 탭은 트레이딩·시그널·자료·보고서·원문 넷이고, 트레이딩 안에 [기업] 알약이 있다", () => {
     const html = renderSheet();
+    expect(html).toContain("data-intel-primary-tab=\"trading\"");
+    expect(html).toContain("data-intel-primary-tab=\"signal\"");
+    expect(html).toContain("data-intel-primary-tab=\"reports\"");
+    expect(html).toContain("data-intel-primary-tab=\"original\"");
+    // 옛 속보 피드(news) 탭은 기본 탭에서 빠졌다
+    expect(html).not.toContain("data-intel-sheet-tab=\"news\"");
+    // 트레이딩 알약 줄 — 기본은 시장·거시, [기업] 알약이 함께 선다
+    expect(html).toContain("data-intel-pill-row=\"trading\"");
     expect(html).toContain('data-intel-sheet-tab="corporate"');
-    expect(html).toContain(">기업</button>");
-    // 기본 탭은 여전히 속보 피드 — 핵심 기업 패널이 끼어들지 않는다
-    expect(html).toContain("data-breaking-feed-list");
-    expect(html).toContain("Strait of Hormuz closed after tanker seizure");
+    expect(html).toContain(">기업<");
+    expect(html).toContain('aria-selected="true" data-intel-pill="market-macro"');
+    // 기본 화면에 핵심 기업 패널이 끼어들지 않는다
     expect(html).not.toContain("data-core-company-news-panel");
     expect(html).not.toContain("data-core-company-news-row");
   });
 
-  it("[기업] 탭을 고르면 핵심 섹터 기업 뉴스 패널이 속보 목록 대신 열린다", () => {
+  it("[기업] 알약을 고르면 핵심 섹터 기업 뉴스 패널이 열린다", () => {
     const html = renderSheet("corporate");
     expect(html).toContain("data-core-company-news-panel");
     expect(html).toContain('data-core-company-news-status="loading"');
     expect(html).toContain("핵심 섹터 기업 뉴스");
-    // 지정학 속보 목록·전장 칩·등급 토글은 이 탭에 없다
-    expect(html).not.toContain("data-breaking-feed-list");
-    expect(html).not.toContain("data-breaking-feed-row");
+    // 트레이딩 안쪽 알약 [기업]이 켜진다
+    expect(html).toMatch(/aria-selected="true"[^>]*data-intel-sheet-tab="corporate"|data-intel-sheet-tab="corporate"[^>]*aria-selected="true"/);
   });
 
-  it("기본 탭 상태·openNewsPanel 기본값은 news이고, [기업] 패널은 시트가 열렸을 때만 active다", () => {
+  it("기본 탭 상태·openNewsPanel 기본값은 trading이고, [기업] 패널은 시트가 열렸을 때만 active다", () => {
     const source = readFileSync(join(__dirname, "BottomIntelStack.tsx"), "utf8");
     expect(source).toContain('| "corporate"');
-    expect(source).toContain("initialIntelTab = \"news\"");
-    expect(source).toContain("tab: IntelSheetTab = \"news\"");
+    expect(source).toContain('initialIntelTab = "trading"');
+    expect(source).toContain('tab: IntelSheetTab = "trading"');
     expect(source).toContain("CoreCompanyNewsPanel");
     expect(source).toContain("active={open && !suppressed}");
-    // [기업] 탭은 지정학 시트 탭 막대에만 붙는다(경제 모드 탭에는 넣지 않는다)
+    // [기업] 알약은 지정학 시트(트레이딩)에만 붙는다(경제 모드 탭에는 넣지 않는다)
     const tabBar = source.slice(source.indexOf("function IntelSheetTabBar"), source.indexOf("type IntelNewsSheetProps"));
-    expect(tabBar).toContain('onChange("corporate")');
-    expect(tabBar.slice(tabBar.indexOf("if (economyMode)"), tabBar.indexOf("return ("))).not.toContain("corporate");
+    expect(tabBar).toContain('primaryBtn("trading"');
+    expect(tabBar.slice(tabBar.indexOf("if (economyMode)"), tabBar.indexOf("const primaryBtn"))).not.toContain("corporate");
+    // 옛 이름 corporate는 트레이딩 알약으로 매핑된다
+    expect(source).toContain('case "corporate":');
   });
 
   it("핵심 기업 뉴스는 기본 속보 피드·플래시로 흘러들지 않는다", () => {
