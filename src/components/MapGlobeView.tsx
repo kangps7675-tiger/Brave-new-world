@@ -342,6 +342,7 @@ import {
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
+import { BLOC_GEOJSON_TOLERANCE } from "@/lib/blocGeojsonTolerance";
 
 /** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
 const PING_SOURCE = "new-item-ping-source";
@@ -4847,7 +4848,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="axis-satellite-countries-source"
             type="geojson"
             data={axisSatelliteCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
@@ -4890,7 +4891,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="axis-hub-countries-source"
             type="geojson"
             data={axisHubCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
@@ -4933,7 +4934,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="allied-bloc-countries-source"
             type="geojson"
             data={alliedBlocCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
@@ -4977,7 +4978,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="swing-bloc-countries-source"
             type="geojson"
             data={swingBlocCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
