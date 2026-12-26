@@ -53,6 +53,11 @@ const IntelNewsSheet = dynamic(
     import("@/components/BottomIntelStack").then((m) => m.IntelNewsSheet),
   { ssr: false },
 );
+/** 모드 3 「트레이더 상황판」 — 열릴 때만 내려받는 청크(안 열면 첫 번들에 안 실린다) */
+const TraderSituationBoard = dynamic(
+  () => import("@/components/globe/TraderSituationBoard").then((m) => m.TraderSituationBoard),
+  { ssr: false },
+);
 import { MapAttributionBar } from "@/components/MapAttributionBar";
 import { HudHideToggle } from "@/components/globe/HudHideToggle";
 import {
@@ -151,6 +156,7 @@ import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { ModeSelectorDropdown } from "@/components/globe/ModeSelectorDropdown";
 import { globeModePatch, missingSignalLayers, recommendModeForSignal, type GlobeModeId } from "@/lib/globeModes";
+import { rememberGlobeMode, resolveInitialGlobeMode } from "@/lib/globeModePref";
 import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
 import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
@@ -1643,6 +1649,12 @@ function GlobeDashboardView({
   const [marketBoardOpen, setMarketBoardOpen] = useState(false);
   /** 예측시장 전체 창(PolymarketPanel: 20건 목록·칼시 괴리·거시 신호) — 시장 보드의 「전체 창」이 연다(그 창의 「폴리마켓·칼시」 칸) */
   const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false);
+  /**
+   * 마지막으로 고른 「모드 선택」 — observe(1) · tactical(2) · trader(3, 트레이더 상황판).
+   * trader 면 풀스크린 보드가 지구본을 덮는다. localStorage·?mode= 로 복원하고 고를 때마다 저장·주소 동기화한다.
+   */
+  const [globeMode, setGlobeMode] = useState<GlobeModeId>("observe");
+  const traderBoardOpen = globeMode === "trader";
   /** 시장 큰 창에 어느 칸을 열지 — 보드의 매크로 줄 「전체 창」이 칸·구분을 지정해 연다 */
   const [marketWindowRequest, setMarketWindowRequest] = useState<{
     category: MarketWindowCategory;
@@ -1928,9 +1940,9 @@ function GlobeDashboardView({
     [pinUserLayers, toggleCategoryPrefsRaw],
   );
   /**
-   * 「모드 선택」 프리셋(관측 · 전술 · 거시·진영) — 프리셋이 정한 레이어 값만 칩을 누를 때와
+   * 「모드 선택」 프리셋(관측 · 전술 · 트레이더 상황판) — 프리셋이 정한 레이어 값만 칩을 누를 때와
    * 같은 길(`togglePref`)로 하나씩 맞춘다. 레이어 상한 자동 강등·유저 의도 고정(pin)이 똑같이 돈다.
-   * 이미 그 값인 키는 건드리지 않는다.
+   * 이미 그 값인 키는 건드리지 않는다. 고른 모드는 localStorage에 저장하고 주소의 ?mode= 도 맞춘다.
    */
   const applyGlobeModePreset = useCallback(
     (modeId: GlobeModeId) => {
@@ -1941,6 +1953,9 @@ function GlobeDashboardView({
         if (current[key] === value) continue;
         setPref(key as keyof LayerPrefs, value);
       }
+      // 마지막 선택 모드 기억 + 주소 ?mode= 동기화(관측이면 지운다)
+      setGlobeMode(modeId);
+      rememberGlobeMode(modeId);
     },
     [peekDraftPrefs, togglePref],
   );
@@ -1979,6 +1994,25 @@ function GlobeDashboardView({
       applyLayerPrefs(applyUltraLiteToLayerPrefs(loadLayerPrefs()));
     }
   }, [applyLayerPrefs]);
+
+  /**
+   * 첫 화면 — 마지막 선택 모드 복원. 주소 `?mode=trader|tactical|observe` 가 있으면 저장값보다 우선한다.
+   * 쿼리가 없고 저장값도 없으면(첫 방문) 기존 기본값 관측 그대로 — 아무것도 바꾸지 않는다.
+   */
+  const initialGlobeModeResolvedRef = useRef(false);
+  useEffect(() => {
+    if (initialGlobeModeResolvedRef.current) return;
+    initialGlobeModeResolvedRef.current = true;
+    const resolved = resolveInitialGlobeMode(window.location.search);
+    if (resolved.source === "default") return;
+    if (resolved.source === "query") {
+      // 주소가 우선 — 그 모드의 레이어 프리셋을 한 번 맞추고(저장·주소 동기화 포함) 연다
+      applyGlobeModePreset(resolved.mode);
+      return;
+    }
+    setGlobeMode(resolved.mode);
+    if (resolved.mode !== "observe") rememberGlobeMode(resolved.mode);
+  }, [applyGlobeModePreset]);
 
   /**
    * 베이스맵 모드는 하단 「인텔 | 지형」 토글이 정하고 PerfPrefs에 저장된다.
@@ -7937,6 +7971,40 @@ function GlobeDashboardView({
     setMarketWindowRequest({ category: "prediction", nonce: Date.now() });
     setPolymarketPanelOpen(true);
   });
+  /**
+   * 트레이더 상황판의 「지구본에서 위치 보기 →」 — 관측/전술 프리셋을 다시 맞추고(보드 닫힘·저장·주소 동기화)
+   * 카드가 지정한 레이어(예: 해협 → 물류 거점)를 켠 뒤 그 좌표로 날아간다.
+   */
+  const onTraderBoardViewOnGlobeStable = useStableCallback(
+    (target: { lat: number; lng: number; mode: "observe" | "tactical"; layers?: ReadonlyArray<keyof LayerPrefs>; altitude?: number }) => {
+      applyGlobeModePreset(target.mode);
+      const current = peekDraftPrefs() as unknown as Record<string, unknown>;
+      const setPref = togglePref as unknown as (key: keyof LayerPrefs, value: boolean) => void;
+      for (const key of target.layers ?? []) {
+        if (current[key as string] !== true) setPref(key, true);
+      }
+      unifiedFlyTo(target.lat, target.lng, target.altitude ?? 0.9);
+    },
+  );
+  /** 트레이더 상황판 — 예측시장 한 줄을 누르면 예측시장 큰 창으로 그 마켓 보고서를 연다 */
+  const onTraderBoardOpenMarketStable = useStableCallback((marketId: string) => {
+    setPredictFocusId(marketId);
+    setMarketWindowRequest({ category: "prediction", nonce: Date.now() });
+    setPolymarketPanelOpen(true);
+  });
+  /** 트레이더 상황판 카드의 「전체 창 ↗」 — 기존 시장 큰 창의 해당 칸(호가창·예측시장·매크로 데스크)을 연다 */
+  const onTraderBoardOpenMarketWindowStable = useStableCallback(
+    (category: MarketWindowCategory, macroSection?: MacroDeskSection) => {
+      setMarketWindowRequest({ category, macroSection, nonce: Date.now() });
+      setPolymarketPanelOpen(true);
+    },
+  );
+  /** 트레이더 상황판의 헤드라인·트리거 제목 — 지구본은 뒤에 두고 사건 파일만 바로 연다 */
+  const onTraderBoardOpenSignalStable = useStableCallback((item: NewsStreamItem) => {
+    openNewsDossier(item, { fly: false });
+  });
+  /** 트레이더 상황판 「지구본으로 돌아가기」 — 관측 모드로 돌아간다 */
+  const onTraderBoardCloseStable = useStableCallback(() => applyGlobeModePreset("observe"));
   const onOpenSearchMarketStable = useStableCallback((market: PolymarketMarket) =>
     setPredictFocusId(market.id),
   );
@@ -8783,6 +8851,7 @@ function GlobeDashboardView({
             basemapMode={basemapMode}
             onBasemapModeChange={handleBasemapModeChange}
             compact={isCompactUi}
+            selectedMode={traderBoardOpen ? "trader" : null}
           />
         ) : null}
 
@@ -10028,6 +10097,37 @@ function GlobeDashboardView({
           ) : null}
         </div>
       )}
+      {/*
+        모드 3 「트레이더 상황판」 — 지구본을 불투명 터미널 보드로 덮는다(mode 3, ?mode=trader).
+        보드가 열려 있는 동안은 시장 큰 창(폴리마켓·칼시·매크로·호가창)이 그 위에 열리면 보드를 잠시 숨긴다(covered).
+        지구본이 이미 들고 있는 자료만 넘긴다 — 새 유료 API·AI·번역 호출 0건.
+      */}
+      {traderBoardOpen ? (
+        <Suspense fallback={null}>
+          <TraderSituationBoard
+            lang={labelLanguage}
+            hidden={polymarketPanelOpen}
+            active={!polymarketPanelOpen}
+            onClose={onTraderBoardCloseStable}
+            onSelectMode={applyGlobeModePreset}
+            onViewOnGlobe={onTraderBoardViewOnGlobeStable}
+            ukmtoIncidents={ukmtoIncidents}
+            portWatchByChokeId={portWatchByChokeId}
+            energyState={energyAnomalies.state}
+            aisVessels={aisVessels}
+            secFeed={filingLive.sec}
+            dscaFeed={filingLive.dsca}
+            newsPool={deskNewsPool}
+            marketMacroItems={marketMacroFeed.items}
+            markets={bannerMarkets}
+            moverNews={moverNews}
+            onOpenMarket={onTraderBoardOpenMarketStable}
+            onOpenSignal={onTraderBoardOpenSignalStable}
+            onOpenMarketWindow={onTraderBoardOpenMarketWindowStable}
+            compact={isCompactUi}
+          />
+        </Suspense>
+      ) : null}
       {/* 중·러·이·북 감시 — 왼쪽 독 한 칸·메뉴·폰 더보기에서 여는 꽉 찬 상황판. Esc로 닫는다 */}
       {crinkWatchOpen ? (
         <Suspense fallback={null}>
