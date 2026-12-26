@@ -243,6 +243,16 @@ const CONSUMER_FLUFF_RE =
  * 다세대 주택, 박싱데이 세일, 도로 사고, 직원 연봉, 배당주 칼럼, 배송 환불, 선물 되팔기, 무알코올 와인, 요트, 「AI 추모」 */
 const TRADER_MISC_NOISE_RE =
   /\bcagr\b|\bmarket (?:size|share) (?:report|analysis|forecast|outlook)\b|\bmarket (?:to|will|is expected to) (?:reach|hit|surpass|grow to|be worth)\b[^.]{0,40}\bby 20\d\d\b|\b(?:portable|cordless|electric) (?:hair|beard|curling|straightener)\w*|\bhair straighteners?\b|\b\d+% off\b|\b(?:amazon|best buy|walmart|target)\b[^.]{0,40}\b(?:deal|discount|sale|price (?:drop|cut))\b|\bletters? to the editor\b|\breaders?['’]? letters?\b|^\s*letters?:|\byour letters\b|\bchristmas (?:day |eve )?(?:hours|opening)\b|\bopen on christmas\b|\b(?:stores?|stations?|restaurants?)\b[^.]{0,30}\bopen\b[^.]{0,20}\bchristmas\b|\bmulti-?family\b|\bboxing day\b|\bhow much\b[^.]{0,40}\b(?:employees|engineers|workers|staff)\b[^.]{0,20}\b(?:make|earn|paid)\b|\b(?:salar(?:y|ies)|pay)\b[^.]{0,30}\b(?:revealed|leaked|data shows)\b|\bdividend (?:stocks?|kings?|aristocrats?)\b[^.]{0,40}\b(?:buy|own|hold|forever|retire|income)\b|\b(?:buy|own|hold) (?:and hold )?forever\b|\brefunds?\b[^.]{0,60}\b(?:wedding|customers?|packages?|deliver\w*)\b|\b(?:wedding|package|parcel)\b[^.]{0,40}\brefunds?\b|\bresell(?:ing)? (?:your )?(?:unwanted )?(?:christmas )?gifts?\b|\bunwanted (?:christmas )?gifts?\b|\b(?:non-?alcoholic|alcohol-?free|zero-?alcohol)\b|\b(?:super)?yachts?\b(?![^.]{0,40}\b(?:sanction\w*|seiz\w*|oligarch\w*|frozen))|\bgrief ?bots?\b|\b(?:ai|digital) (?:memorial|afterlife|resurrection)\b|\bdead (?:relatives?|loved ones?)\b|\bhow to trade (?:it|this|them|the stock)\b|\bmomentum shift\b[^.]{0,40}\btrade\b/i;
+/** 29차: 시장·경제 낱말 없는 자연재해(에콰도르 산사태) — 송유관·광산·항만·작황이 걸리면 남긴다 */
+const DISASTER_ONLY_RE =
+  /\b(?:landslides?|mudslides?|avalanches?|earthquake|quake|flash floods?|deadly floods?|flooding(?! (?:the|of the) market)|wildfires?|sinkhole|volcan\w*|tornado(?:es)?)\b|산사태|지진|홍수|산불/i;
+const DISASTER_MARKET_RE =
+  /\b(?:oil|crude|pipeline|refiner\w*|mines?|mining|copper|port|shipping|crops?|harvest|wheat|coffee|cocoa|supply|supplies|output|production|prices?|insur\w*|reinsur\w*|commodit\w*|markets?|stocks?|shares|bonds?|gdp|economy|economic|damages? (?:of|worth)|\$\d)\b|송유관|원유|광산|공급|가격|보험/i;
+/** 29차: FT 연말 휴식 칼럼, 지역 관세·통관 사기 선고 */
+const SEASONAL_COLUMN_RE =
+  /\b(?:switch(?:ing)? off|unplug(?:ging)?|digital detox|recharge)\b[^.]{0,50}\b(?:christmas|holidays?|festive|year[- ]end|new year)\b|\b(?:christmas|holiday|festive|year[- ]end)\b[^.]{0,30}\b(?:reading list|books? of the year|best books|lunch with|quiz)\b/i;
+const LOCAL_FRAUD_SENTENCE_RE =
+  /\b(?:sentenced|jailed|pleads? guilty|convicted)\b[^.]{0,80}\b(?:tariff|customs|duty|duties|import)\s(?:fraud|evasion|scheme)\b|\b(?:tariff|customs|duty)\s(?:fraud|evasion)\b[^.]{0,80}\b(?:sentenced|jailed|prison)\b/i;
 const ROAD_CRASH_RE = /\b(?:crash|collision|wreck|pileup)\b[^.]{0,40}\b(?:highway|interstate|i-\d+|parkway|road)\b/i;
 const ROAD_CRASH_MARKET_RE = /\b(?:tesla|waymo|robotaxi|autopilot|self-driving|autonomous|tankers?|trains?|rail|pipeline|hazmat|chemical|refinery)\b/i;
 const PRICE_TARGET_RE = /\bprice targets?\b|\btarget price\b|목표\s?주가/i;
@@ -264,6 +274,9 @@ export function isEconomySoftNoise(text: string): boolean {
   if (CONSUMER_FLUFF_RE.test(text)) return true;
   if (TRADER_MISC_NOISE_RE.test(text)) return true;
   if (ROAD_CRASH_RE.test(text) && !ROAD_CRASH_MARKET_RE.test(text) && !isMajorCompanyNews(text)) return true;
+  if (DISASTER_ONLY_RE.test(text) && !DISASTER_MARKET_RE.test(text) && !isMajorCompanyNews(text)) return true;
+  if (SEASONAL_COLUMN_RE.test(text)) return true;
+  if (LOCAL_FRAUD_SENTENCE_RE.test(text) && !isMajorCompanyNews(text)) return true;
   if (PRICE_TARGET_RE.test(text) && !SECTOR_GENRES.some((g) => ECON_GENRE_CONTENT_RE[g].test(text)) && !/\b(?:nvidia|apple|microsoft|alphabet|google|amazon|meta|tesla|tsmc|samsung|broadcom|amd|intel|exxon|chevron|shell|bp|aramco)\b/i.test(text)) return true;
   // 대형 기업이 아니고 8개 섹터 낱말도 없는 회사 실적 — 대만 내수 전선회사, 네슬레 실적 일정(21차 점검)
   if (SMALL_EARNINGS_RE.test(text) && !isMajorCompanyNews(text) && !SECTOR_GENRES.some((g) => ECON_GENRE_CONTENT_RE[g].test(text))) return true;
@@ -274,11 +287,17 @@ export function isEconomySoftNoise(text: string): boolean {
   return ECONOMY_CORPORATE_ROUTINE_RE.test(text) && !isMajorCompanyNews(text);
 }
 
+const CRYPTO_GAS_RE = /\b(?:ethereum|ether|eth|crypto\w*|blockchain|bitcoin|solana|layer[- ]?2|gwei|on-?chain|defi|stablecoins?|tokens?)\b|이더리움|암호화폐|가상자산/i;
+const ENERGY_STRICT_RE =
+  /\boil\b|crude|brent|wti\b|lng\b|natural\s?gas|nat\s?gas|opec|petroleum|pipeline|refinery|henry\s?hub|\bttf\b|원유|유가|천연가스|석유/i;
+
 /** 제목·카테고리·요약이 해당 장르 키워드와 맞는지 */
 export function economyGenreContentMatches(
   text: string,
   genre: EconomyNewsGenre,
 ): boolean {
+  // 29차: 이더리움 「gas fee」가 에너지 칸에 들어감 — 암호화폐 수수료 gas는 에너지가 아니다
+  if (genre === "energy" && CRYPTO_GAS_RE.test(text) && !ENERGY_STRICT_RE.test(text)) return false;
   if (ECON_GENRE_CONTENT_RE[genre].test(text)) return true;
   return genre !== "macro" && MAJOR_COMPANY_RE_BY_GENRE[genre].test(text);
 }

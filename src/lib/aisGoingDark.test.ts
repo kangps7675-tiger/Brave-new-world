@@ -288,3 +288,33 @@ describe("assessAisReceiverHealth", () => {
     expect(health).toEqual({ healthy: true, reason: null, previousTotal: 3000, currentTotal: 2900 });
   });
 });
+
+describe("28차 점검: 코펜하겐 연휴 저녁 관광선 오경보", () => {
+  function tour(n: number, start: number, type: number): AisSnapshotVessel[] {
+    return Array.from({ length: n }, (_, k) =>
+      vessel(String(start + k), 55.6 + (k % 10) * 0.005, 12.5 + Math.floor(k / 10) * 0.005, { shipType: type }),
+    );
+  }
+  it("사라진 만큼 새 배가 잡히면 표본 교체로 보고 신호로 올리지 않는다", () => {
+    const prev = [...tour(30, 1, 37), ...tour(10, 100, 70)];
+    const curr = [...tour(10, 100, 70), ...tour(28, 500, 37)];
+    const r = detectAisGoingDark({ vessels: prev, receiverHealthy: true }, { vessels: curr, receiverHealthy: true }, { dtMinutes: 30 });
+    expect(r.darkCount).toBe(30);
+    expect(r.status).toBe("normal");
+    expect(r.suppressed).toBe("sample_turnover");
+  });
+  it("요트·관광선만 사라지면 신호로 올리지 않는다", () => {
+    const prev = [...tour(20, 1, 60), ...tour(10, 100, 70)];
+    const curr = [...tour(10, 100, 70)];
+    const r = detectAisGoingDark({ vessels: prev, receiverHealthy: true }, { vessels: curr, receiverHealthy: true }, { dtMinutes: 30 });
+    expect(r.status).toBe("normal");
+    expect(r.suppressed).toBe("leisure_only");
+  });
+  it("유조선·화물선이 함께 사라지면 그대로 올린다", () => {
+    const prev = [...tour(10, 1, 80), ...tour(6, 100, 70)];
+    const curr = [...tour(6, 100, 70)];
+    const r = detectAisGoingDark({ vessels: prev, receiverHealthy: true }, { vessels: curr, receiverHealthy: true }, { dtMinutes: 30 });
+    expect(r.status).toBe("anomaly");
+    expect(r.suppressed).toBeNull();
+  });
+});
