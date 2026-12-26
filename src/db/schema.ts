@@ -1967,6 +1967,31 @@ export const signalBaselineDaily = sqliteTable(
 );
 
 /**
+ * 전세계 10° 격자 · 시간별 평시 기준선 표본 (drizzle/0070) — 평시 대비 이상 배수(Nx) 판정용.
+ *
+ * 크론 워커가 이미 받아 둔 D1 자료(adsb_aircraft · ais_vessels · firms_fires · navarea_features)에서
+ * 1시간에 한 번, 값이 0보다 큰 셀만 한 행씩 upsert 한다. 보관 35일.
+ * `bucket_hour` 는 UTC `YYYY-MM-DDTHH`, `cell_id` 는 남서 모서리 기준 `g10:<lat>:<lng>`.
+ * `metric` 은 adsb_mil | tanker | ais_vessel | firms_hotspot | navarea 이고,
+ * `meta:rollup_hour` 행은 그 시간에 집계를 이미 했는지 표시하는 표식이다(응답에는 쓰지 않는다).
+ */
+export const signalBaselineHourly = sqliteTable(
+  "signal_baseline_hourly",
+  {
+    bucketHour: text("bucket_hour").notNull(),
+    cellId: text("cell_id").notNull(),
+    metric: text("metric").notNull(),
+    value: real("value").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.bucketHour, t.cellId, t.metric] }),
+    cellIdx: index("idx_signal_baseline_hourly_cell").on(t.cellId, t.metric, t.bucketHour),
+    metricIdx: index("idx_signal_baseline_hourly_metric").on(t.metric, t.bucketHour),
+  }),
+);
+
+/**
  * 사건 배지 판정 적중률 (drizzle/0066).
  *
  * 속보에 처음 붙은 확인 배지(확인·유력·단독 보도·자료 없음)를 그 순간 저장하고, 나중에 같은
