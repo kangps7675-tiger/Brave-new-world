@@ -81,9 +81,8 @@ async function freshRoute() {
   vi.resetModules();
   const rate = await import("@/lib/apiRateLimit");
   rate.__resetRateLimitBucketsForTests();
-  const route = await import("./route");
-  route.__resetTravelAdvisoryRouteCacheForTests();
-  return route;
+  // vi.resetModules() 뒤 새로 import 하면 라우트 모듈의 메모리 캐시도 빈 상태로 시작한다
+  return import("./route");
 }
 
 beforeEach(() => {

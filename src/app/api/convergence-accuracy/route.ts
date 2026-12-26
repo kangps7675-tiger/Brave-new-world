@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { enforceIpRateLimit, type RateLimitConfig } from "@/lib/apiRateLimit";
 import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
-import { unavailableConvergenceAccuracy, type ConvergenceAccuracyPayload } from "@/lib/convergenceScoring";
+import { unavailableConvergenceAccuracy } from "@/lib/convergenceScoring";
 import { parseConvergenceAlertReports } from "@/lib/convergenceAlertReport";
 import { loadConvergenceAccuracy, recordConvergenceAlerts } from "@/lib/convergenceScoringStore";
 
@@ -101,6 +101,3 @@ export async function POST(request: Request) {
     );
   }
 }
-
-/** 응답 타입 재수출 — 컴포넌트·테스트가 같은 모양을 본다 */
-export type { ConvergenceAccuracyPayload };

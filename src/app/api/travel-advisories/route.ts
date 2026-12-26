@@ -12,18 +12,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** 같은 응답을 모든 방문자가 받는다 — 서버 10분 기억·엣지 CDN 5분(s-maxage=300, swr=600) */
-export const TRAVEL_ADVISORY_CACHE_TTL_MS = 10 * 60_000;
+const TRAVEL_ADVISORY_CACHE_TTL_MS = 10 * 60_000;
 const TRAVEL_ADVISORY_CDN = publicCacheHeaders({ sMaxAge: 300, swr: 600 });
 const TRAVEL_ADVISORY_RATE: RateLimitConfig = { key: "travel-advisories", limit: 30, windowMs: 60_000 };
 
 let cache: { payload: TravelAdvisoryPayload; expiresAt: number } | null = null;
 let inflight: Promise<TravelAdvisoryPayload> | null = null;
-
-/** 테스트 전용 — 모듈 기억을 비운다 */
-export function __resetTravelAdvisoryRouteCacheForTests(): void {
-  cache = null;
-  inflight = null;
-}
 
 async function loadFresh(now: number): Promise<TravelAdvisoryPayload> {
   if (inflight) return inflight;
