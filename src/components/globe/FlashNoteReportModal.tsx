@@ -5,6 +5,7 @@ import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { safeHttpUrl } from "@/lib/safeHttpUrl";
+import { CitedReferencesList } from "@/components/globe/CitedReferencesList";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
@@ -107,6 +108,8 @@ function NoteEntryRow({ entry, en }: { entry: FlashNoteEntry; en: boolean }) {
  * 받아 둔 판정 번들·규칙 쟁점표·연관 근거만 규칙으로 정리한다 — 새 번역·AI 호출 없음.
  *  - 「하단에서 원문 보기」: 원문은 하단 서랍 「원문」 탭에서만 연다.
  *  - 「교차검증 사건 파일 전체 보기」: 기존 양피지 사건 파일(ParchmentDossier)로 전환.
+ *  - 관련 근거 아래 「본문 인용 자료」(`CitedReferencesList`) — 기사 URL 이 있을 때만 꽂고
+ *    `autoLoad={false}` 로 둔다. 「본문 인용 보기」를 누를 때만 단건 조회가 나간다.
  */
 export function FlashNoteReportModal({
   item,
@@ -292,6 +295,13 @@ export function FlashNoteReportModal({
                   <NoteEntryRow key={entry.id} entry={entry} en={en} />
                 ))}
               </ul>
+              {section.id === "evidence" && originalUrl ? (
+                <CitedReferencesList
+                  articleUrl={originalUrl}
+                  autoLoad={false}
+                  className="mt-3 rounded-[2px] !border-[#3A362E] !bg-[#141310]"
+                />
+              ) : null}
             </section>
           ))}
           {note.nextChecks.length > 0 ? (
