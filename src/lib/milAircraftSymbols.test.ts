@@ -101,11 +101,14 @@ describe("buildAircraftSymbolModel", () => {
   /**
    * properties는 MapLibre가 타일마다 직렬화하므로 최소로 유지한다.
    * 원본 객체를 통째로 넣으면 그 비용이 그대로 프레임에 실린다.
-   * 선택 강조용 scale/selected/tag, 전략 정찰·핵지휘기 표시용 strategicRecon만 추가로 허용.
+   * 선택 강조용 scale/selected/tag, 전략 정찰·핵지휘기 표시용 strategicRecon,
+   * 정부 지휘기·전용기(E-4B 등) 표시용 govCommand/govLabel만 추가로 허용.
    */
   it("properties는 index/icon/rotate/opacity + selection 메타를 담는다", () => {
     const m = buildAircraftSymbolModel([ac("a", 1, 1, 0)], []);
     expect(Object.keys(m.geojson.features[0].properties ?? {}).sort()).toEqual([
+      "govCommand",
+      "govLabel",
       "icon",
       "index",
       "opacity",
@@ -116,6 +119,8 @@ describe("buildAircraftSymbolModel", () => {
       "tag",
     ]);
     expect(m.geojson.features[0].properties?.strategicRecon).toBe(0);
+    expect(m.geojson.features[0].properties?.govCommand).toBe(0);
+    expect(m.geojson.features[0].properties?.govLabel).toBe("");
   });
 
   it("전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B)는 표식 속성과 확대 배율을 받는다", () => {
@@ -127,5 +132,20 @@ describe("buildAircraftSymbolModel", () => {
     // 민항 팔레트에는 전략 정찰 표시가 붙지 않는다
     const civ = buildAircraftSymbolModel([], [rc]);
     expect(civ.geojson.features[0].properties?.strategicRecon).toBe(0);
+  });
+
+  it("정부 지휘기·전용기(E-4B)는 govCommand=1 · 짧은 기종 배지(E-4B)와 확대 배율을 받는다", () => {
+    const e4b = { ...ac("e4", 38.9, -77.0, 90), type: "E4B", callsign: "NCHO01" };
+    const m = buildAircraftSymbolModel([e4b], []);
+    const props = m.geojson.features[0].properties ?? {};
+    expect(props.govCommand).toBe(1);
+    expect(props.govLabel).toBe("E-4B");
+    expect(Number(props.scale)).toBeGreaterThan(1.22);
+    // 일반 군용기에는 붙지 않는다
+    const plain = buildAircraftSymbolModel([ac("p", 36, 127, 90)], []);
+    expect(plain.geojson.features[0].properties?.govCommand).toBe(0);
+    // 민항 팔레트에는 정부 전용기 표시가 붙지 않는다
+    const civ = buildAircraftSymbolModel([], [e4b]);
+    expect(civ.geojson.features[0].properties?.govCommand).toBe(0);
   });
 });

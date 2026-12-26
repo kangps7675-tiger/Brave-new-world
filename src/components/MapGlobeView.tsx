@@ -101,6 +101,11 @@ import {
   TANKER_SURGE_TRAIL_POINT_LAYER_ID,
   TANKER_SURGE_TRAIL_SOURCE_ID,
 } from "@/lib/tankerSurgeTrails";
+import {
+  SHOCKWAVE_ARC_GLOW_LAYER_ID,
+  SHOCKWAVE_ARC_LAYER_ID,
+  SHOCKWAVE_ARC_SOURCE_ID,
+} from "@/lib/shockwaveLinks";
 import { isHoverablePolygonFeature } from "@/lib/globeHoverTargets";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
 import { blocFillOpacity, blocOutlineOpacity } from "@/lib/globeOverlayFade";
@@ -763,6 +768,8 @@ export interface MapGlobeViewProps {
   viinaEventDotsData?: GeoJSON.FeatureCollection;
   /** 급유기·VIP 집결 기체의 비행 궤적(보라색 선)과 콜사인·등록번호 라벨 — GeoJSON (tankerSurgeTrails.ts) */
   tankerSurgeTrailsData?: GeoJSON.FeatureCollection;
+  /** 충격파 연결선 아크 — 선택된 사건 좌표 → 해협·물류 거점 대권 호 GeoJSON (shockwaveLinks.ts) */
+  shockwaveArcsData?: GeoJSON.FeatureCollection;
   gdeltPinSymbolsItems?: unknown[];
   onGdeltPinClick?: (item: unknown) => void;
   onGdeltPinHover?: (item: unknown | null) => void;
@@ -2367,6 +2374,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.tankerSurgeTrailsData as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.tankerSurgeTrailsData]);
+  /**
+   * 충격파 연결선 아크 — 선택된 사건이 있을 때만 상위에서 굽는다.
+   * 비면(선택 해제) 빈 FeatureCollection이라 소스·레이어를 그리지 않는다.
+   */
+  const shockwaveArcsGeoJson = useMemo(() => {
+    const raw = props.shockwaveArcsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.shockwaveArcsData]);
   const gdeltPinSymbolsItems = useMemo(
     () => (props.gdeltPinSymbolsItems as unknown[]) ?? EMPTY_GDELT_PIN_ITEMS,
     [props.gdeltPinSymbolsItems],
@@ -5539,17 +5554,31 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "icon-anchor": "center",
                 // 근접 줌에서만 짧은 태그 — 전역 뷰는 실루엣만.
                 // 전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B)는 전역 줌에서도 태그를 붙여 별도 식별한다.
+                // 정부 지휘기·전용기(E-4B 등, govCommand=1)는 전역 줌에서도 기종 배지(E-4B)를,
+                // 근접 줌에서는 「E-4B · 콜사인」으로 붙인다.
                 "text-field": [
                   "step",
                   ["zoom"],
                   [
                     "case",
+                    ["==", ["get", "govCommand"], 1],
+                    ["coalesce", ["get", "govLabel"], ""],
                     ["==", ["get", "strategicRecon"], 1],
                     ["coalesce", ["get", "tag"], ""],
                     "",
                   ],
                   5.2,
-                  ["coalesce", ["get", "tag"], ""],
+                  [
+                    "case",
+                    ["==", ["get", "govCommand"], 1],
+                    [
+                      "concat",
+                      ["coalesce", ["get", "govLabel"], ""],
+                      " · ",
+                      ["coalesce", ["get", "tag"], ""],
+                    ],
+                    ["coalesce", ["get", "tag"], ""],
+                  ],
                 ],
                 "text-size": [
                   "interpolate",
@@ -5574,6 +5603,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   "case",
                   ["==", ["get", "selected"], 1],
                   "rgba(250, 232, 200, 0.95)",
+                  ["==", ["get", "govCommand"], 1],
+                  "rgba(253, 224, 71, 0.98)",
                   ["==", ["get", "strategicRecon"], 1],
                   "rgba(251, 146, 60, 0.95)",
                   "rgba(226, 232, 240, 0.82)",
@@ -5586,6 +5617,49 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   0,
                   0.92,
                 ],
+              }}
+            />
+          </Source>
+        ) : null}
+
+        {/*
+         * 충격파 연결선 아크 — 선택된 사건 좌표에서 가장 가까운 해협·물류 거점으로 이어지는 대권 호.
+         * GeoJSON은 상위가 「선택된 사건이 있을 때만」 굽는다(shockwaveLinks.ts) —
+         * 선택이 풀리면 features가 비어 소스·레이어를 아예 그리지 않는다.
+         * 색은 피처 속성(color): 관측됨 호박색 · 직접 영향 미확인 하늘색.
+         */}
+        {shockwaveArcsGeoJson.features.length > 0 ? (
+          <Source id={SHOCKWAVE_ARC_SOURCE_ID} type="geojson" data={shockwaveArcsGeoJson}>
+            <Layer
+              id={SHOCKWAVE_ARC_GLOW_LAYER_ID}
+              type="line"
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": 8,
+                "line-blur": 6,
+                "line-opacity": 0.3,
+              }}
+            />
+            <Layer
+              id={SHOCKWAVE_ARC_LAYER_ID}
+              type="line"
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  1.5,
+                  1.4,
+                  4,
+                  2,
+                  8,
+                  3,
+                ],
+                "line-opacity": 0.92,
+                "line-dasharray": [2, 1.4],
               }}
             />
           </Source>

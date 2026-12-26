@@ -13,6 +13,7 @@ import {
   type TankerVipSurgeTrigger,
 } from "@/lib/tankerVipSurge";
 import { tankerSurgeTrailStatus } from "@/lib/tankerSurgeTrails";
+import { classifyGovCommandAircraft, govCommandShortLabel } from "@/lib/govCommandAircraft";
 import { zc } from "@/lib/uiStack";
 
 function triggerLabel(
@@ -149,6 +150,11 @@ export function TankerVipSurgePanel({
             <ul className="mt-1 divide-y divide-cv-termLine/60">
               {surge.aircraft.map((contact) => {
                 const typeLabel = tankerVipTypeLabel(contact.type);
+                // E-4B · VC-25 같은 정부 지휘기·전용기 — 기종·콜사인으로 가려지면 특별 배지
+                const govCommand = classifyGovCommandAircraft({
+                  type: contact.type,
+                  callsign: contact.callsign,
+                });
                 return (
                   <li
                     key={contact.hex || contact.id}
@@ -172,6 +178,15 @@ export function TankerVipSurgePanel({
                     </span>
                     {typeLabel ? (
                       <span className="shrink-0 text-cv-termMuted">{typeLabel}</span>
+                    ) : null}
+                    {govCommand ? (
+                      <span
+                        data-gov-command-tag={govCommand.class}
+                        title={en ? govCommand.label : govCommand.labelKo}
+                        className="shrink-0 rounded-[2px] border border-cv-warn/60 bg-cv-warn/10 px-1 font-bold text-cv-warn"
+                      >
+                        {govCommandShortLabel(govCommand)}
+                      </span>
                     ) : null}
                     <span
                       data-tanker-vip-trail={contact.hex || contact.id}

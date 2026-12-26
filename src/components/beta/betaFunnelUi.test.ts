@@ -155,10 +155,10 @@ describe("ProEarlyBirdModal — $29 얼리버드 · FREE / PRO 2단 비교", () 
   it("베타 선공개는 beta-open · 예정은 planned · 잠금은 gated — 각주로 솔직하게 밝힌다", () => {
     delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
     const html = modal();
-    expect(html.match(/data-earlybird-pro-state="beta-open"/g)?.length).toBe(9);
+    expect(html.match(/data-earlybird-pro-state="beta-open"/g)?.length).toBe(10);
     expect(html.match(/data-earlybird-pro-state="gated"/g)?.length).toBe(2);
     expect(html.match(/data-earlybird-pro-state="limited"/g)?.length).toBe(1);
-    expect(html.match(/data-earlybird-pro-state="planned"/g)?.length).toBe(5);
+    expect(html.match(/data-earlybird-pro-state="planned"/g)?.length).toBe(4);
     expect(html).toContain("data-earlybird-beta-note");
     expect(html).toContain("data-earlybird-planned-note");
     expect(html).toContain("data-earlybird-pro-heading");
