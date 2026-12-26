@@ -13,10 +13,15 @@ import type { MilitaryAircraft } from "@/data/geoTypes";
 
 const readAdsbFromD1 = vi.fn();
 const readAdsbFromIngestWorker = vi.fn();
+const attachAdsbTrackHistory = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/d1MaritimeAir", () => ({
   readAdsbFromD1: (...args: unknown[]) => readAdsbFromD1(...args),
   readAdsbFromIngestWorker: (...args: unknown[]) => readAdsbFromIngestWorker(...args),
+}));
+
+vi.mock("@/lib/tankerSurgeTrailHistory", () => ({
+  attachAdsbTrackHistory: (surges: unknown) => attachAdsbTrackHistory(surges),
 }));
 
 const RAPID = "0123456789msh0123456789abcdefp0123456jsn0123456789abcdef";
@@ -121,6 +126,8 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   readAdsbFromD1.mockReset();
   readAdsbFromIngestWorker.mockReset();
+  attachAdsbTrackHistory.mockReset();
+  attachAdsbTrackHistory.mockImplementation(async (surges: unknown) => surges);
   readAdsbFromD1.mockResolvedValue(null);
   readAdsbFromIngestWorker.mockResolvedValue(null);
   vi.stubEnv("API_STUB_MODE", "false");
@@ -265,5 +272,86 @@ describe("GET /api/adsb-mil 유료 가드", () => {
     expect(body.strategicReconAircraft.map((c) => c.id)).toEqual(["cobra-ball", "constant-phoenix", "mercury"]);
     expect(body.strategicReconAircraft[0].labelKo).toContain("코브라볼");
     expect(body.strategicReconAircraft[0].hex).toBe("ae01");
+  });
+
+  it("권역 밖 플로리다 급유기 6대가 같은 방향이면 전역 클러스터로 응답하고 D1 궤적을 붙인다", async () => {
+    const spots: Array<[number, number]> = [
+      [30.5, -88.0],
+      [33.0, -85.0],
+      [29.0, -82.5],
+      [31.0, -80.0],
+      [32.0, -86.0],
+      [28.8, -84.5],
+    ];
+    const tankers = spots.map(([lat, lng], i) => ({
+      ...snapshotAircraft(),
+      id: `ae51${String(i).padStart(2, "0")}`,
+      hex: `ae51${String(i).padStart(2, "0")}`,
+      callsign: i === 0 ? "DECOR73" : null,
+      registration: i === 0 ? null : `59-14${70 + i}`,
+      type: i % 2 === 0 ? "KC135" : "KC46",
+      lat,
+      lng,
+      altitude: 30000,
+      track: 86 + i,
+    }));
+    readAdsbFromD1.mockResolvedValue({
+      source: "d1",
+      receivedAt: "2026-12-25T18:00:00.000Z",
+      asOf: "2026-12-25T18:00:00.000Z",
+      stale: false,
+      count: tankers.length,
+      aircraft: tankers,
+    });
+    attachAdsbTrackHistory.mockImplementation(async (surges: unknown) => {
+      const list = surges as Array<{ aircraft: Array<{ hex: string; trail?: unknown[] }> }>;
+      for (const surge of list) {
+        for (const ac of surge.aircraft) {
+          ac.trail = [
+            { lat: 29.5, lng: -89.0, at: "2026-12-25T16:30:00.000Z" },
+            { lat: ac.hex === "ae5100" ? 30.5 : 29.5, lng: -88.0, at: "2026-12-25T17:00:00.000Z" },
+          ];
+        }
+      }
+      return list;
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await loadWithStore(fakeStore());
+    const res = await GET(get());
+    const body = (await res.json()) as {
+      tankerVipSurges: Array<{
+        detectionMode: string;
+        regionId: string;
+        tankerCount: number;
+        triggers: string[];
+        aircraft: Array<{ hex: string; trail?: unknown[] }>;
+      }>;
+    };
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(attachAdsbTrackHistory).toHaveBeenCalledTimes(1);
+    expect(body.tankerVipSurges).toHaveLength(1);
+    const surge = body.tankerVipSurges[0]!;
+    expect(surge.detectionMode).toBe("global_cluster");
+    expect(surge.regionId).toBe("global:us-southeast");
+    expect(surge.tankerCount).toBe(6);
+    expect(surge.triggers).toContain("tankers");
+    expect(surge.aircraft.every((ac) => Array.isArray(ac.trail) && ac.trail.length === 2)).toBe(true);
+  });
+
+  it("집결이 없으면 D1 궤적 조회를 부르지 않는다", async () => {
+    readAdsbFromD1.mockResolvedValue({
+      source: "d1",
+      receivedAt: "2026-12-19T02:00:00.000Z",
+      count: 1,
+      aircraft: [snapshotAircraft()],
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await loadWithStore(fakeStore());
+    const res = await GET(get());
+    const body = (await res.json()) as { tankerVipSurges: unknown[] };
+    expect(body.tankerVipSurges).toEqual([]);
+    expect(attachAdsbTrackHistory).not.toHaveBeenCalled();
   });
 });
