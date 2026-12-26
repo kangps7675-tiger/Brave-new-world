@@ -151,9 +151,10 @@ describe("지도 카드 클릭 → 날아간 뒤 정지 → 창 (연결 확인)"
   });
 
   it("속보수신함 핵심 인물 카드는 비행을 두 번 걸지 않는다", () => {
-    const src = read("src/components/globe/LiveFlashDesk.tsx");
-    const i = src.indexOf("onOpenEvent={(voice: KeyVoice) => {");
-    const block = src.slice(i, src.indexOf("}}", i) + 2);
+    // 2026-12-26: 핵심 인물 줄은 하단 시그널 서랍(자료·보고서 → 인물)으로 옮겼다
+    const src = read("src/components/globe/desk/SignalDrawerSections.tsx");
+    const i = src.indexOf("onOpenEvent={(voice: KeyVoice) =>");
+    const block = src.slice(i, src.indexOf(")", src.indexOf("onSelect(voice.itemId)", i)) + 1);
     expect(block).toContain("onSelect(voice.itemId)");
     // 바로 아래 주석에 이름이 남는 것 말고, 실제 호출이 없어야 한다
     expect(block.replace(/\/\/.*$/gm, "")).not.toContain("onFlyToCoords");

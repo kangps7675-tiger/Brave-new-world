@@ -46,7 +46,7 @@ const newsPool: NewsStreamItem[] = [
 describe("LiveFlashDesk — 판정 계산은 항목당 한 번만 한다", () => {
   it("정렬용과 카드 표시용으로 두 번씩 전수 호출하지 않는다", () => {
     calls.count = 0;
-    // 판정 칩을 그리는 자리는 예측시장 탭의 연동 카드 목록뿐이다(일반 기사 목록은 하단 속보 피드로 이동)
+    // 2026-12-26: 우측 속보 창의 카드 목록이 판정 칩을 그리는 유일한 자리다(목록은 연동 묶음 + 전 분류)
     const marketLinks = new Map<string, NewsMarketLink>(
       items.map((it) => [
         it.id,
@@ -75,7 +75,6 @@ describe("LiveFlashDesk — 판정 계산은 항목당 한 번만 한다", () =>
         onGoToLocation: () => undefined,
         newsPool,
         marketLinks,
-        initialTab: "market",
       }),
     );
     expect(html).toContain("data-flash-card");

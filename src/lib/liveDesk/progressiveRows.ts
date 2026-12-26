@@ -16,6 +16,18 @@ export const DESK_INITIAL_ROWS = 8;
 export const DESK_ROW_CHUNK = 12;
 /** 이어 그리는 간격(ms) — 프레임 하나를 넘기고 다음 조각. 한 조각이 번역 응답과 겹치지 않을 만큼 */
 export const DESK_ROW_STEP_MS = 260;
+/**
+ * 우측 속보 창에 한 번에 펼치는 최대 장수 — 2026-12-26 지시 "우측 속보는 최대 100여개씩".
+ * 목록이 이보다 길면 앞(최신) 100장까지만 이어 그리고 멈춘다. 번역 범위도 이 상한을 넘지 않는다.
+ */
+export const DESK_MAX_ROWS = 100;
+
+/** 목록 장수 → 화면에 펼칠 상한(DESK_MAX_ROWS)을 씌운 장수 */
+export function capDeskRows(total: number, cap: number = DESK_MAX_ROWS): number {
+  if (!Number.isFinite(total) || total <= 0) return 0;
+  const limit = Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : 0;
+  return Math.min(Math.floor(total), limit);
+}
 
 /** 목록이 처음 채워졌을 때 그릴 장수 — 이미 그린 장수는 줄이지 않는다 */
 export function initialDeskRows(total: number, initial: number = DESK_INITIAL_ROWS): number {

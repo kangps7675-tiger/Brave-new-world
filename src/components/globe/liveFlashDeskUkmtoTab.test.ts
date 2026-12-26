@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import {
@@ -16,7 +16,7 @@ import {
 } from "@/lib/liveDesk/ukmtoDesk";
 
 /**
- * 시그널 데스크 UKMTO(상선 피습·나포·의심활동) 카테고리 탭 (2026-12-22 지시).
+ * 하단 서랍 「시그널」 UKMTO(상선 피습·나포·의심활동) 카테고리 (2026-12-22 지시 · 2026-12-26 우측→하단 이관).
  *  - 탭 순서: 전체 → UKMTO → 국방부 → 거시·국채 → 에너지·해운 → 통상·제재 → 안보·전보
  *  - UKMTO 탭: /api/ukmto 목록을 최신 사건 순으로, 유형 배지(한글)·해역·UTC/상대 시각·UKMTO 번호·좌표.
  *  - 전체 탭: UKMTO 최신 사건이 다른 어떤 묶음보다 먼저(맨 위) 뜬다.
@@ -68,15 +68,11 @@ function desk(
   } = {},
 ): string {
   return renderToStaticMarkup(
-    createElement(LiveFlashDesk, {
+    createElement(SignalDrawerSections, {
       lang: props.lang ?? "ko",
       items: props.list ?? [flashItem],
       shipIds: new Set<string>(),
-      selectedId: null,
       onSelect: () => undefined,
-      onClose: () => undefined,
-      onBackToInbox: () => undefined,
-      onGoToLocation: () => undefined,
       initialSignalCategory: props.initialSignalCategory,
       ukmtoIncidents: props.ukmtoIncidents,
       ukmtoStatus: props.ukmtoStatus,
@@ -245,7 +241,7 @@ describe("UKMTO 행 클릭 · 데이터 유틸", () => {
     expect(onFlyToCoords).not.toHaveBeenCalled();
   });
 
-  it("시그널 데스크 UKMTO 행 — 공문 A4 핸들러가 있으면 좌표 없는 행도 disabled 가 아니다", () => {
+  it("시그널 서랍 UKMTO 행 — 공문 A4 핸들러가 있으면 좌표 없는 행도 disabled 가 아니다", () => {
     const hidden = inc({ id: "hidden", pinHidden: true });
     const html = desk({
       initialSignalCategory: "ukmto",

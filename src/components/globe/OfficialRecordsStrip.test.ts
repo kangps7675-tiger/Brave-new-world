@@ -34,8 +34,9 @@ describe("공식 원문 A4 진입점", () => {
   it("사건 파일 머리말과 공식 문서 탭에 한 번에 여는 진입점이 붙어 있다", () => {
     const dossier = readFileSync(new URL("./ParchmentDossier.tsx", import.meta.url), "utf8");
     expect(dossier).toContain("<OfficialRecordA4Button en={en} item={item} />");
-    const desk = readFileSync(new URL("./LiveFlashDesk.tsx", import.meta.url), "utf8");
-    expect(desk).toContain("<OfficialRecordsStrip en={en} />");
+    // 2026-12-26: 공식 기록 선반은 우측에서 하단 서랍 「자료·보고서」 → 「보고서함」 알약으로 옮겼다
+    const drawer = readFileSync(new URL("./desk/SignalDrawerSections.tsx", import.meta.url), "utf8");
+    expect(drawer).toContain("<OfficialRecordsStrip en={en} />");
   });
 
   it("1등급 원문은 BIS → 급한 항목 → 국방부 계약·UN·IAEA → 나머지 순으로 세운다", () => {

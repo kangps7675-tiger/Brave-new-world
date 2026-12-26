@@ -12,8 +12,10 @@ import type { StackItem } from "@/lib/incidentStack/build";
 
 /** 하단 창 이름 — 한/영 */
 export const BREAKING_FEED_TITLE = { ko: "속보 피드", en: "BREAKING FEED" } as const;
-/** 우측 창 이름 — 한/영 (옛 속보수신함) */
-export const SIGNAL_DESK_TITLE = { ko: "시그널 데스크", en: "SIGNAL DESK" } as const;
+/** 우측 속보 창 이름 — 한/영. 2026-12-26: 우측은 속보 카드만 남기고 이름을 「속보」로 되돌렸다 */
+export const SIGNAL_DESK_TITLE = { ko: "속보", en: "FLASHES" } as const;
+/** 하단 서랍 열기 손잡이 이름 — 한/영 */
+export const INTEL_DRAWER_TITLE = { ko: "시그널 · 원문", en: "SIGNAL · ORIGINAL" } as const;
 
 /** 새 속보 도착 시 바 테두리·배지가 짧게 점멸하는 시간 */
 export const BREAKING_FEED_PULSE_MS = 600;

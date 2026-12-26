@@ -5,6 +5,7 @@ import {
   BREAKING_FEED_PULSE_MS,
   BREAKING_FEED_TITLE,
   EMPTY_BREAKING_FEED_UNREAD,
+  INTEL_DRAWER_TITLE,
   SIGNAL_DESK_TITLE,
   advanceBreakingFeedUnread,
   breakingFeedCategoryLabel,
@@ -79,21 +80,28 @@ function stack(over: Partial<StackItem> = {}): StackItem {
 }
 
 describe("속보 피드 · 시그널 데스크 이름", () => {
-  it("하단은 「속보 피드」/BREAKING FEED, 우측은 「시그널 데스크」/SIGNAL DESK", () => {
+  it("하단 서랍 손잡이는 「시그널 · 원문」, 우측 창은 「속보」/FLASHES", () => {
+    // 2026-12-26 대개편: 우측은 속보 카드만 남기고 이름을 「속보」로 되돌렸다
     expect(BREAKING_FEED_TITLE).toEqual({ ko: "속보 피드", en: "BREAKING FEED" });
-    expect(SIGNAL_DESK_TITLE).toEqual({ ko: "시그널 데스크", en: "SIGNAL DESK" });
+    expect(SIGNAL_DESK_TITLE).toEqual({ ko: "속보", en: "FLASHES" });
+    expect(INTEL_DRAWER_TITLE).toEqual({ ko: "시그널 · 원문", en: "SIGNAL · ORIGINAL" });
   });
 
-  it("오른쪽 창 이름은 옛 「실시간 속보」 대신 시그널 데스크를 쓰고 데이터 키는 그대로 둔다", () => {
+  it("오른쪽 속보 창은 속보 카드 목록만 두고 데이터 키를 그대로 둔다 — 시그널 보드는 하단 서랍으로 갔다", () => {
     const desk = readFileSync(join(__dirname, "../../components/globe/LiveFlashDesk.tsx"), "utf8");
+    const drawer = readFileSync(join(__dirname, "../../components/globe/desk/SignalDrawerSections.tsx"), "utf8");
     expect(desk).toContain("SIGNAL_DESK_TITLE");
     expect(desk).not.toContain('{en ? "Live flashes" : "실시간 속보"}');
     // 기존 테스트·배선이 기대는 데이터 키는 유지한다
     expect(desk).toContain("data-live-flash-desk");
-    expect(desk).toContain("data-desk-tabs");
-    expect(desk).toContain("<FlashDeskSignalBoard");
-    expect(desk).toContain("data-flash-inbox-primary-feed");
+    expect(desk).toContain("data-desk-signal-tabs");
+    expect(desk).toContain("data-flash-card");
     expect(desk).toContain("data-desk-total");
+    // 시그널 보드·1차 원문은 하단 서랍 시그널 탭으로 옮겼다
+    expect(desk).not.toContain("<FlashDeskSignalBoard");
+    expect(desk).not.toContain("data-flash-inbox-primary-feed");
+    expect(drawer).toContain("<FlashDeskSignalBoard");
+    expect(drawer).toContain("data-flash-inbox-primary-feed");
   });
 });
 
