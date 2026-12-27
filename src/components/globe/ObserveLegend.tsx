@@ -6,7 +6,11 @@ import { rightRailTop } from "@/lib/rightRailLayout";
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { MapZoomControl } from "@/components/MapZoomControl";
-import { OsintSwatch, type OsintLegendCounts } from "@/components/globe/OsintGroupedLegend";
+import {
+  OsintGroupedLegendView,
+  OsintSwatch,
+  type OsintLegendCounts,
+} from "@/components/globe/OsintGroupedLegend";
 import {
   OBSERVE_LEGEND_GROUPS,
   observeGroupCount,
@@ -28,8 +32,27 @@ export type ObserveLegendViewProps = {
 };
 
 /**
+ * 카운터 숫자가 바뀔 때 짧게 롤링하는 숫자 — key가 바뀌면 다시 마운트돼 CSS 애니메이션이 한 번 돈다.
+ * `prefers-reduced-motion: reduce`에서는 globals.css의 전역 규칙(animation-duration 0.01ms)이 멈춘다.
+ */
+export function RollingCount({ value, className = "" }: { value: number; className?: string }) {
+  return (
+    <span
+      key={value}
+      data-legend-roll
+      className={`cv-legend-roll inline-block tabular-nums ${className}`}
+    >
+      {value}
+    </span>
+  );
+}
+
+/**
  * 관측창(인텔 다크) 우측 토글 범례 — 2026-12-27 최종 시안.
  * SIGNALS · NETWORK · ENERGY 세 그룹, 11개 스위치. 뉴스 속보창 자리를 대신한다.
+ *
+ * 손맛 UX(2026-12-27): 활성 상태 전환·스위치에 120~150ms 마이크로 전환, 그룹/전체 카운터가
+ * 바뀔 때 숫자 롤링(`tabular-nums`). 이 범례는 어떤 소리도 내지 않는다(모바일 무음 원칙).
  */
 export function ObserveLegendView({
   en,
@@ -41,7 +64,7 @@ export function ObserveLegendView({
   onToggle,
 }: ObserveLegendViewProps) {
   const overall = observeOverallCount(prefs);
-  const chipLabel = en ? `LEGEND ${overall.on}/${overall.total}` : `범례 ${overall.on}/${overall.total}`;
+  const chipLabelPrefix = en ? "LEGEND" : "범례";
 
   const toggleItem = (item: ObserveLegendItem) => {
     for (const [key, value] of observeItemToggleUpdates(prefs, item)) onToggle(key, value);
@@ -59,12 +82,14 @@ export function ObserveLegendView({
         data-observe-legend-toggle
         aria-expanded={open}
         aria-label={en ? "Toggle layer legend" : "레이어 범례 토글"}
-        className="pointer-events-auto inline-flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition hover:border-[#ff6a2b]/60 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b]"
+        className="pointer-events-auto inline-flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#ff6a2b]/60 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none"
       >
         <span className="text-[#ff6a2b]" aria-hidden>
           ▤
         </span>
-        <span className="whitespace-nowrap">{chipLabel}</span>
+        <span className="whitespace-nowrap" data-observe-legend-chip-count>
+          {chipLabelPrefix} <RollingCount value={overall.on} />/{overall.total}
+        </span>
         <span className="text-white/55" aria-hidden>
           {open ? "▴" : "▾"}
         </span>
@@ -74,7 +99,7 @@ export function ObserveLegendView({
         <section
           data-observe-legend-panel
           aria-label={en ? "Toggle layer legend" : "토글 레이어 범례"}
-          className={`cv-panel-enter pointer-events-auto flex flex-col overflow-hidden rounded-[4px] border border-white/10 bg-[#050a14]/95 text-white shadow-[0_16px_44px_rgba(0,0,0,0.7)] backdrop-blur-sm ${
+          className={`cv-panel-enter pointer-events-auto flex flex-col overflow-hidden rounded-[4px] border border-white/10 bg-[#050a14] text-white shadow-[0_16px_44px_rgba(0,0,0,0.7)] ${
             compact ? "w-[min(21rem,calc(100vw-1rem))]" : "w-[19.5rem]"
           }`}
         >
@@ -86,11 +111,15 @@ export function ObserveLegendView({
               data-observe-legend-total
               className="font-mono text-micro tabular-nums text-white/55"
             >
-              {overall.on} / {overall.total}
+              <RollingCount value={overall.on} /> / {overall.total}
             </span>
           </header>
 
-          <div className="flex flex-col" data-observe-legend-scroll>
+          <div
+            className="flex min-h-0 flex-col overflow-y-auto"
+            data-observe-legend-scroll
+            style={{ maxHeight: compact ? "44dvh" : "52dvh" }}
+          >
             {OBSERVE_LEGEND_GROUPS.map((group) => {
               const gc = observeGroupCount(prefs, group);
               return (
@@ -110,9 +139,9 @@ export function ObserveLegendView({
                     </span>
                     <span
                       data-observe-legend-group-count={group.id}
-                      className="rounded-[2px] border border-white/10 bg-white/5 px-1.5 font-mono text-micro tabular-nums text-white/60"
+                      className="rounded-[2px] border border-white/10 bg-white/5 px-1.5 font-mono text-micro tabular-nums text-white/60 transition-colors duration-150 ease-out motion-reduce:transition-none"
                     >
-                      {gc.on}/{gc.total}
+                      <RollingCount value={gc.on} />/{gc.total}
                     </span>
                   </div>
                   <ul className="flex flex-col px-2 pb-1.5">
@@ -125,17 +154,27 @@ export function ObserveLegendView({
                           data-observe-legend-item={item.id}
                           data-observe-legend-on={on ? "1" : "0"}
                         >
-                          <div className="flex items-center gap-2 rounded-[2px] px-1.5 py-[5px] hover:bg-white/5">
+                          <div
+                            className="flex items-center gap-2 rounded-[2px] px-1.5 py-[5px] transition-colors duration-150 ease-out motion-reduce:transition-none"
+                            style={{ backgroundColor: on ? "rgba(255,255,255,0.045)" : "rgba(255,255,255,0)" }}
+                          >
                             <span className="flex h-4 w-4 shrink-0 items-center justify-center">
                               <OsintSwatch shape={item.shape} color={item.color} />
                             </span>
-                            <span className="min-w-0 flex-1 truncate font-sans text-micro leading-4 text-white/90">
+                            <span
+                              className={`min-w-0 flex-1 truncate font-sans text-micro leading-4 transition-colors duration-150 ease-out motion-reduce:transition-none ${
+                                on ? "text-white" : "text-white/70"
+                              }`}
+                            >
                               {en ? item.en : item.ko}
                             </span>
                             {count != null ? (
                               <span
+                                key={on ? "on" : "off"}
                                 data-observe-legend-count={item.id}
-                                className="shrink-0 font-mono text-micro tabular-nums text-white/45"
+                                className={`shrink-0 font-mono text-micro tabular-nums text-white/45 ${
+                                  on ? "cv-legend-count-pop" : ""
+                                }`}
                               >
                                 {on ? count.toLocaleString("en-US") : "—"}
                               </span>
@@ -147,7 +186,7 @@ export function ObserveLegendView({
                               aria-label={`${en ? item.en : item.ko} ${on ? (en ? "on" : "켜짐") : en ? "off" : "꺼짐"}`}
                               data-observe-legend-toggle-pref={item.keys[0] as string}
                               onClick={() => toggleItem(item)}
-                              className="relative h-4 w-8 shrink-0 rounded-full border transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b]"
+                              className="relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none"
                               style={{
                                 borderColor: on ? item.color : "rgba(255,255,255,0.18)",
                                 backgroundColor: on ? item.color : "rgba(255,255,255,0.06)",
@@ -155,7 +194,7 @@ export function ObserveLegendView({
                             >
                               <span
                                 aria-hidden
-                                className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white transition-all"
+                                className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white transition-[left] duration-150 ease-out motion-reduce:transition-none"
                                 style={{ left: on ? "calc(100% - 0.125rem - 0.75rem)" : "0.125rem" }}
                               />
                             </button>
@@ -192,7 +231,12 @@ export type ObserveLegendProps = {
   globeRef?: RefObject<MapGlobeMethods | null>;
 };
 
-/** 우측 고정 토글 범례 — 관측창(인텔 다크)에서 뉴스 속보창 대신 선다 */
+/**
+ * 우측 고정 토글 범례 — 관측창(인텔 다크)에서만 선다.
+ * 위에서부터 flex 기둥 하나로 쌓는다: 11개 요약 토글 → 121개 전체 레이어 범례 → 확대/축소.
+ * 두 범례는 한 번에 하나만 펼쳐진다(아코디언) — 겹침 0건, 같은 자리를 두 번 쓰지 않는다.
+ * 2026-12-27 필성 지시(「121 전체 범례는 관측창 우측 토글 영역에만」 · 「우측 UI 겹치지 않게!」).
+ */
 export function ObserveLegend({
   en,
   compact,
@@ -203,12 +247,24 @@ export function ObserveLegend({
   globeRef,
 }: ObserveLegendProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const onToggleOpen = useCallback(() => setOpen((v) => !v), []);
+  const [fullOpen, setFullOpen] = useState(false);
+  const [fullDetailId, setFullDetailId] = useState<string | null>(null);
+
+  // 한 번에 하나만 펼친다 — 둘 다 펼치면 우측 기둥이 화면 높이를 넘는다
+  const onToggleOpen = useCallback(() => {
+    setFullOpen(false);
+    setOpen((v) => !v);
+  }, []);
+  const onToggleFullOpen = useCallback(() => {
+    setOpen(false);
+    setFullOpen((v) => !v);
+  }, []);
 
   return (
     <div
       data-observe-legend-host
-      className={`pointer-events-none fixed flex justify-end ${zc("mapControl")}`}
+      data-floating-obstacle="observe-legend"
+      className={`pointer-events-none fixed flex flex-col items-end gap-1.5 ${zc("mapControl")}`}
       style={{
         top: rightRailTop(compact),
         right: "0.75rem",
@@ -223,6 +279,17 @@ export function ObserveLegend({
         open={open}
         onToggleOpen={onToggleOpen}
         onToggle={onToggle}
+      />
+      <OsintGroupedLegendView
+        en={en}
+        compact={compact}
+        prefs={prefs}
+        counts={counts}
+        open={fullOpen}
+        onToggleOpen={onToggleFullOpen}
+        onToggle={onToggle}
+        detailId={fullDetailId}
+        onDetail={setFullDetailId}
       />
       {globeRef ? (
         <div className="pointer-events-auto flex justify-end pr-0.5" data-observe-zoom-slot>

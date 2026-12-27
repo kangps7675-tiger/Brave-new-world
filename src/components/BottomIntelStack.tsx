@@ -1387,7 +1387,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
                 <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
-                {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
+                {isEconomy ? (lang === "en" ? "Markets" : "시황") : lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko}
               </span>
           </button>
         </HoverHint>
@@ -1452,7 +1452,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
                 <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
-                {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
+                {isEconomy ? (lang === "en" ? "Markets" : "시황") : lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko}
               </span>
             </button>
           </HoverHint>
@@ -1636,7 +1636,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
                 <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
-                {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
+                {isEconomy ? (lang === "en" ? "Markets" : "시황") : lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko}
               </span>
             </button>
           </HoverHint>
