@@ -3050,6 +3050,7 @@ function GlobeDashboardView({
   const breaking = useBreakingCallout({
     liveua: liveuaEvents,
     ships: incidentStackItems,
+    news: deskItems,
     lang: labelLanguage,
     currentCalloutId: eventCallout?.id ?? null,
     openCallout: openEventCallout,

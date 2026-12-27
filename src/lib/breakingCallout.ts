@@ -1,6 +1,7 @@
 import type { StackItem } from "@/lib/incidentStack/build";
 import { calloutFromLiveua, calloutFromStackItem, type EventCallout } from "@/lib/eventCallout";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { isCityFallText } from "@/lib/cityFallFlash";
 import { isMajorConfirmedStrike } from "@/lib/liveuamap/majorStrike";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
 
@@ -9,7 +10,8 @@ import type { LiveuamapEvent } from "@/lib/liveuamap/types";
  *
  * 지구본이 더러워지지 않게 지키는 것
  * - 새 속보만: 화면을 열 때 이미 있던 속보는 띄우지 않는다(기준선). 그 뒤 새로 들어온 것만 후보다.
- * - 중요도 기준 이상만: 피해가 확인된 큰 타격(majorStrike)과 선박 피격(UKMTO·NGA)만. 나머지는 지도 점으로만 남는다.
+ * - 중요도 기준 이상만: 피해가 확인된 큰 타격(majorStrike), 선박 피격(UKMTO·NGA), 뉴스로 들어온 도시 함락(cityFallFlash)만.
+ *   나머지는 지도 점으로만 남는다.
  * - 동시에 하나만: 나머지는 대기하고, 대기는 3개까지. 가까운 곳(250km 안)의 속보는 새 콜아웃 대신 "같은 지역 N건 더"로 합친다.
  * - 보여 주는 시간은 15초. 누르면 바로 닫히고, 사용자가 지구본을 만지는 동안과 직후(2.5초)에는 띄우지 않는다.
  * - 사용자가 직접 연 콜아웃은 덮지 않는다.
@@ -24,7 +26,21 @@ export const BREAKING_QUEUE_MAX = 3;
 export type BreakingCandidate = { id: string; at: number; lat: number; lng: number; callout: EventCallout };
 
 /** 콜아웃으로 띄울 만큼 중요한 속보 후보 — 큰 타격(Liveuamap)과 선박 피격(UKMTO·NGA) */
-export function breakingCandidates(liveua: readonly LiveuamapEvent[], ships: readonly StackItem[], lang: LabelLanguage): BreakingCandidate[] {
+/** 뉴스(RSS) 속보가 전선 도시 함락을 말하는가 — 원문 제목과 번역 제목 중 하나만 맞으면 된다 */
+export function isCityFallNewsItem(it: StackItem): boolean {
+  if (it.source !== "rss") return false;
+  const body = `${it.detailEn ?? ""} ${it.detail ?? ""}`;
+  const titles = [it.titleEn, it.title].filter((t): t is string => Boolean(t));
+  return titles.some((t) => isCityFallText(t, `${t} ${body}`));
+}
+
+/** 콜아웃으로 띄울 만큼 중요한 속보 후보 — 큰 타격(Liveuamap)·선박 피격(UKMTO·NGA)·뉴스의 도시 함락 */
+export function breakingCandidates(
+  liveua: readonly LiveuamapEvent[],
+  ships: readonly StackItem[],
+  lang: LabelLanguage,
+  news: readonly StackItem[] = [],
+): BreakingCandidate[] {
   const out: BreakingCandidate[] = [];
   for (const ev of liveua) {
     const at = Date.parse(ev.publishedAt);
@@ -35,6 +51,12 @@ export function breakingCandidates(liveua: readonly LiveuamapEvent[], ships: rea
   for (const it of ships) {
     if (it.source !== "ukmto" && it.source !== "nga") continue;
     if (!Number.isFinite(it.at) || !Number.isFinite(it.lat) || !Number.isFinite(it.lng)) continue;
+    out.push({ id: it.id, at: it.at, lat: it.lat, lng: it.lng, callout: calloutFromStackItem(it, lang) });
+  }
+  for (const it of news) {
+    if (!isCityFallNewsItem(it)) continue;
+    if (!Number.isFinite(it.at) || !Number.isFinite(it.lat) || !Number.isFinite(it.lng)) continue;
+    if (out.some((c) => c.id === it.id)) continue;
     out.push({ id: it.id, at: it.at, lat: it.lat, lng: it.lng, callout: calloutFromStackItem(it, lang) });
   }
   return out;
