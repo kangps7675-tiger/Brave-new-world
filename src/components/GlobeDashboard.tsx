@@ -8464,6 +8464,11 @@ function GlobeDashboardView({
     const target = flyTargetForTheater(theater);
     if (target) handleIntelFlyTo(target);
   });
+  /** 하단 헤드라인 `[지도 ▸]` — 사용자가 그 단추를 누른 순간에만 그 사건 좌표로 이동한다 */
+  const intelFlyToCoordsStable = useStableCallback((lat: number, lng: number) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    handleIntelFlyTo({ kind: "coords", lat, lng, altitude: 0.62 });
+  });
   const intelEnableLayerStable = useStableCallback((layerKey: string) => {
     if (
       isEconomyViewer &&
@@ -9535,6 +9540,7 @@ function GlobeDashboardView({
                 onOpenSheet={intelOpenSheetStable}
                 onFlyToTheater={intelFlyToTheaterStable}
                 onEnableLayer={intelEnableLayerStable}
+                onFlyToCoords={intelFlyToCoordsStable}
               />
             </div>
           );
