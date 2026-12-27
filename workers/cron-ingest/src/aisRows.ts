@@ -13,8 +13,12 @@ const MILITARY_NAME =
 /** AIS 선종 코드 → 군/민간/기타. 이름 휴리스틱까지 포함한다. */
 export function classifyCategory(shipType: number | null, shipName: string | null): string {
   if (shipType === 35 || shipType === 55) return "military";
-  if (shipName && MILITARY_NAME.test(shipName)) return "military";
   const g = shipType != null && Number.isFinite(shipType) ? Math.floor(shipType / 10) : null;
+  // 35차 점검: 이름만으로 군함이라 하는 건 선종이 비었거나 특수선일 때만 (src/lib/aisVesselClass.ts와 같은 규칙)
+  // — 「HAGLAND CARRIER」(화물선 70)·「PLAN B」(요트 37)가 군함으로 저장됐다
+  const nameCanDecide =
+    g === null || g === 0 || g === 1 || g === 5 || g === 9 || (g === 3 && shipType !== 36 && shipType !== 37 && shipType !== 30);
+  if (nameCanDecide && shipName && MILITARY_NAME.test(shipName)) return "military";
   if (g === 2 || g === 4 || g === 6 || g === 7 || g === 8) return "commercial";
   // type 미수신이어도 실선명이 있으면 민간 후보로 둔다(군함명 휴리스틱은 위에서 이미 처리).
   if (g === null && shipName && shipName.replace(/\s+/g, "").length >= 3) return "commercial";
