@@ -279,15 +279,15 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).not.toContain("data-bottom-deep-open");
   });
 
-  it("방송 스위치는 기본 OFF(🔇) — 채널 단추·구석 플레이어·iframe이 없다", () => {
+  it("방송 스위치는 기본 OFF(음소거 아이콘) — 채널 단추·구석 플레이어·iframe이 없다", () => {
     const html = render();
     expect(html).toContain("data-trader-live-tv");
     expect(html).toContain('data-live-tv-on="0"');
     expect(html).toContain("data-live-tv-toggle");
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain("방송");
-    expect(html).toContain("🔇");
-    expect(html).not.toContain("🔊");
+    expect(html).toContain('data-live-tv-icon="mute"');
+    expect(html).not.toContain('data-live-tv-icon="volume"');
     expect(html).not.toContain("data-live-tv-channels");
     expect(html).not.toContain("data-live-tv-dock");
     expect(html).not.toContain("<iframe");
@@ -305,7 +305,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     );
     expect(onHtml).toContain('data-live-tv-on="1"');
     expect(onHtml).toContain("방송");
-    expect(onHtml).toContain("🔊");
+    expect(onHtml).toContain('data-live-tv-icon="volume"');
     expect(onHtml.split("data-live-tv-channel=").length - 1).toBe(8);
     expect(onHtml).toContain("연합뉴스TV");
     expect(onHtml).toContain("日テレNEWS (닛폰TV)");
@@ -323,7 +323,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
       }),
     );
     expect(offHtml).not.toContain("data-live-tv-channel=");
-    expect(offHtml).toContain("🔇");
+    expect(offHtml).toContain('data-live-tv-icon="mute"');
     // compact·hidden이면 방송 바 자체를 그리지 않는다
     expect(
       renderToStaticMarkup(

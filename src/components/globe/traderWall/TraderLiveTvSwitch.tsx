@@ -3,6 +3,7 @@
 import { memo, useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { LineIcon } from "@/components/ui/LineIcon";
 import {
   TRADER_LIVE_TV_CHANNELS,
   activeLiveTvChannelId,
@@ -17,8 +18,8 @@ import {
 /**
  * 「3 트레이더창」 실시간 방송 — 소리 위주 · 구석 미니 플레이어 · 기본 OFF · PC 전용.
  *
- *  - 머리의 `TraderLiveTvSwitch`: `방송 🔊` / `방송 🔇` 토글(음량 아이콘처럼)과, 켰을 때만
- *    보이는 채널 단추 6개. 시세 자동 갱신과 다른 기능이라는 점을 문구로 분리한다.
+ *  - 머리의 `TraderLiveTvSwitch`: `방송` + 스피커 선 아이콘(`LineIcon` volume/mute — 화면 컴포넌트에는 이모지를 쓰지 않는다) 토글과, 켰을 때만
+ *    보이는 채널 단추 8개. 시세 자동 갱신과 다른 기능이라는 점을 문구로 분리한다.
  *  - 하단 구석의 `TraderLiveTvDock`: 켰을 때만 200×113 공식 YouTube 플레이어와 상태 두 줄을 둔다.
  *    **화면을 덮지 않는다** — 하단 바 오른쪽에 자리로 끼워 넣어 차트·히트맵을 가리지 않는다.
  *    iframe을 숨기지도 않는다(YouTube 약관·재생 안정성): 200×113으로 보이게 둔다.
@@ -49,7 +50,7 @@ type StageStatus = {
 /** 채널별 라이브 확인 결과 — OFF→ON을 반복해도 60초 안이면 다시 부르지 않는다 */
 const liveStatusCache = new Map<string, StageStatus & { at: number }>();
 
-/* ── 머리: 방송 🔊/🔇 토글 + 켰을 때만 채널 단추 ─────────────── */
+/* ── 머리: 방송 토글(스피커 아이콘) + 켰을 때만 채널 단추 ─────── */
 
 export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
   lang,
@@ -103,8 +104,8 @@ export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
         }`}
       >
         <span>{en ? "TV" : "방송"}</span>
-        <span aria-hidden className="text-meta leading-none">
-          {live.on ? "🔊" : "🔇"}
+        <span data-live-tv-icon={live.on ? "volume" : "mute"} aria-hidden className="inline-flex items-center leading-none">
+          <LineIcon name={live.on ? "volume" : "mute"} size={14} />
         </span>
       </button>
 
