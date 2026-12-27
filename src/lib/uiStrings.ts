@@ -390,12 +390,12 @@ const UI = {
     ko: "마우스 올리기 · 클릭 → 상세",
     en: "Hover · click for details",
   },
-  hoverIntelFab: { ko: "Intel 뉴스", en: "Intel news" },
+  hoverIntelFab: { ko: "시그널 · 원문 서랍", en: "Signal · original drawer" },
   hoverIntelFabHint: {
-    ko: "전체 화면 Tier별 검증 보도·속보를 봅니다. 텔레그램 OSINT는 별도 패널입니다.",
-    en: "Full-screen tiered verified briefs. Telegram OSINT is a separate panel.",
+    ko: "트레이딩 · 시그널 · 자료·보고서 · 원문을 한 서랍에서 엽니다. 텔레그램 OSINT는 별도 패널입니다.",
+    en: "Opens trading, signal, data·reports and original sources in one drawer. Telegram OSINT is a separate panel.",
   },
-  hoverIntelFabOpenAria: { ko: "Intel 뉴스 열기", en: "Open Intel news" },
+  hoverIntelFabOpenAria: { ko: "시그널 · 원문 서랍 열기", en: "Open signal & original drawer" },
   hoverEconomyFab: { ko: "경제·증시", en: "Markets" },
   hoverEconomyFabHint: {
     ko: "증시·매크로와 경제 RSS 헤드라인을 봅니다.",

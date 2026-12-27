@@ -1,7 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { clampBoxToViewport, VIEWPORT_EDGE_PAD } from "@/lib/viewportClamp";
+import { VIEWPORT_EDGE_PAD } from "@/lib/viewportClamp";
+import { collectFloatingObstacles, placeCursorTooltip } from "@/lib/floatingPlacement";
 import { TIP_BODY, TIP_META, TIP_SURFACE, TIP_TITLE } from "@/components/tooltipSurface";
 
 const CURSOR_OFFSET = 14;
@@ -16,6 +17,8 @@ type CursorHoverCardProps = {
   meta?: string;
   body?: string;
   hint?: string;
+  /** 고정폭 위도·경도 — 카드 맨 아래에 tabular-nums로 붙는다 (커서 좌표 HUD) */
+  coord?: string;
   /** 지정 시 기본 타이틀/본문 대신 이 내용만 표시 (물류 스트레스 카드 등) */
   children?: ReactNode;
   className?: string;
@@ -31,6 +34,7 @@ export function CursorHoverCard({
   meta,
   body,
   hint,
+  coord,
   children,
   className,
 }: CursorHoverCardProps) {
@@ -48,25 +52,33 @@ export function CursorHoverCard({
     const cardW = el.offsetWidth;
     const cardH = el.offsetHeight;
 
-    let left = x + CURSOR_OFFSET;
-    let top = y + CURSOR_OFFSET;
+    // 우측 고정 패널(관측 범례·속보창·핀 카드 등) 위로 올라가면 왼쪽·위로 뒤집는다 (2026-12-27 「우측 UI 겹치지 않게!」)
+    const parentRect = parent?.getBoundingClientRect();
+    const offsetX = parentRect?.left ?? 0;
+    const offsetY = parentRect?.top ?? 0;
+    const obstacles = collectFloatingObstacles(el).map((box) => ({
+      left: box.left - offsetX,
+      top: box.top - offsetY,
+      width: box.width,
+      height: box.height,
+    }));
 
-    if (left + cardW + VIEWPORT_EDGE_PAD > boundsW) {
-      left = x - cardW - CURSOR_OFFSET;
-    }
-    if (top + cardH + VIEWPORT_EDGE_PAD > boundsH) {
-      top = y - cardH - CURSOR_OFFSET;
-    }
+    const next = placeCursorTooltip({
+      x,
+      y,
+      width: cardW,
+      height: cardH,
+      viewport: { width: boundsW, height: boundsH },
+      obstacles,
+      offset: CURSOR_OFFSET,
+      padding: VIEWPORT_EDGE_PAD,
+    });
 
     setPosition((prev) => {
-      const next = clampBoxToViewport(left, top, cardW, cardH, VIEWPORT_EDGE_PAD, {
-        width: boundsW,
-        height: boundsH,
-      });
       if (prev.left === next.left && prev.top === next.top) return prev;
-      return next;
+      return { left: next.left, top: next.top };
     });
-  }, [visible, x, y, title, detail, badge, meta, body, hint, children]);
+  }, [visible, x, y, title, detail, badge, meta, body, hint, coord, children]);
 
   if (!visible) return null;
 
@@ -108,6 +120,11 @@ export function CursorHoverCard({
           {hint ? <p className={`mt-1 text-micro ${TIP_META}`}>{hint}</p> : null}
         </>
       )}
+      {coord ? (
+        <p data-cursor-coord className={`mt-1 font-mono text-micro tabular-nums ${TIP_META}`}>
+          {coord}
+        </p>
+      ) : null}
     </div>
   );
 }

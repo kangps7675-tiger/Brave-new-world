@@ -32,6 +32,7 @@ import {
   getTravelAdvisoryState,
   subscribeTravelAdvisories,
 } from "@/lib/travelAdvisoryClient";
+import { subscribeReplayPlayToggle } from "@/lib/replayPlaybackControl";
 
 /**
  * 「사건의 전야」 72시간 타임스크러버 — 영화 재생 모드.
@@ -150,6 +151,7 @@ export function PreEventTimeScrubberView({
     return (
       <div
         data-pre-event-scrubber
+        data-floating-obstacle="pre-event-scrubber"
         data-scrubber-open="0"
         className={`cv-replay-float pointer-events-auto ${zc("mapControl")}`}
       >
@@ -195,6 +197,7 @@ export function PreEventTimeScrubberView({
   return (
     <section
       data-pre-event-scrubber
+      data-floating-obstacle="pre-event-scrubber"
       data-scrubber-open="1"
       aria-label={en ? "Prelude 72-hour replay scrubber" : "사건의 전야 72시간 타임스크러버"}
       className={`cv-replay-float pointer-events-auto w-[min(24rem,calc(100vw-1.25rem))] rounded-[2px] border border-cv-termLine bg-cv-termBg p-2 shadow-[0_12px_32px_rgba(0,0,0,0.6)] ${zc("mapControl")}`}
@@ -569,6 +572,18 @@ export function PreEventTimeScrubber({
     if (typeof event.lng !== "number" || !Number.isFinite(event.lng)) return;
     onFlyTo(event.lat, event.lng);
   };
+
+  /**
+   * 전역 `Space` 단축키(GlobeDashboard)가 보내는 재생/일시정지 요청.
+   * 접혀 있으면 펼치고 재생을 켠다 — 스러버가 재생 상태의 유일한 주인이다.
+   */
+  const externalToggleRef = useRef<() => void>(() => {});
+  externalToggleRef.current = () => {
+    if (nowMs <= 0) return;
+    if (!open) setOpen(true);
+    handleTogglePlay();
+  };
+  useEffect(() => subscribeReplayPlayToggle(() => externalToggleRef.current()), []);
 
   // 서버 렌더·첫 하이드레이션 — 시계를 읽기 전이라 접힌 알약만 그린다
   const viewReplay: TimelineReplayResult =

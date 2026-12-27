@@ -8,6 +8,8 @@ import { CarrierHoverCard } from "@/components/globe/CarrierHoverCard";
 import { buildHoverCard, type HoverCardParams } from "@/components/globe/hooks/useHoverCard";
 import { useHoverGlobeCoords, useHoverPointer } from "@/lib/hoverPointerStore";
 import { buildUsCarrierHoverCard } from "@/lib/foreignCarrierCard";
+import { formatGlobeCoord } from "@/lib/globeCoordFormat";
+import { TIP_META, TIP_SURFACE } from "@/components/tooltipSurface";
 import { openCarrierDossier } from "@/lib/carrierDossierStore";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { TransportPath } from "@/data/geoTypes";
@@ -121,9 +123,23 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
   );
 
   if (blocked || !showLayerHoverInfo || !pointer) return null;
-  // 아무것도 없는 바다·땅 위의 기본 지역명 카드는 화면만 가려서 띄우지 않는다
-  if (hoverCard.kind === "ocean" && !hoveredChokepointStress) return null;
-  if (regionNavSelectionActive && hoveredPath?.kind !== "axis-link") return null;
+  // 커서를 따라오는 고정폭 좌표(실제 지도 투영값만) — 카드가 없을 때는 이 칩만 커서 옆에 뜬다
+  const coordLabel = formatGlobeCoord(coords) ?? undefined;
+  const coordChip = coordLabel ? (
+    <CursorHoverCard
+      visible
+      x={pointer.x}
+      y={pointer.y}
+      className={`pointer-events-none absolute z-[200] ${TIP_SURFACE} px-1.5 py-0.5`}
+    >
+      <span data-cursor-coord className={`font-mono text-micro tabular-nums ${TIP_META}`}>
+        {coordLabel}
+      </span>
+    </CursorHoverCard>
+  ) : null;
+  // 아무것도 없는 바다·땅 위의 기본 지역명 카드는 화면만 가려서 띄우지 않는다 — 대신 좌표 칩만 남긴다
+  if (hoverCard.kind === "ocean" && !hoveredChokepointStress) return coordChip;
+  if (regionNavSelectionActive && hoveredPath?.kind !== "axis-link") return coordChip;
 
   /*
    * 함선 호버 카드 — 외국 항모·키로프급(kind carrier)과 미 항모(static) 모두
@@ -138,6 +154,7 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
           visible
           x={anchor.x}
           y={anchor.y}
+          coord={coordLabel}
           className="pointer-events-auto absolute z-[200]"
         >
           <div
@@ -170,7 +187,7 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
 
   if (hoveredChokepointStress && showLogisticsStress) {
     return (
-      <CursorHoverCard visible x={pointer.x} y={pointer.y}>
+      <CursorHoverCard visible x={pointer.x} y={pointer.y} coord={coordLabel}>
         <LogisticsStressCard
           title={hoveredChokepointStress.title}
           stress={hoveredChokepointStress.stress}
@@ -181,7 +198,7 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
   }
   if (hoverCard.kind === "military-zone") {
     return (
-      <CursorHoverCard visible x={pointer.x} y={pointer.y}>
+      <CursorHoverCard visible x={pointer.x} y={pointer.y} coord={coordLabel}>
         <MilitaryZoneHoverCard
           title={hoverCard.title}
           badge={hoverCard.badge}
@@ -195,7 +212,7 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
   }
   if (hoverCard.kind === "carrier") {
     return (
-      <CursorHoverCard visible x={pointer.x} y={pointer.y}>
+      <CursorHoverCard visible x={pointer.x} y={pointer.y} coord={coordLabel}>
         <CarrierHoverCard
           title={hoverCard.title}
           badge={hoverCard.badge}
@@ -223,6 +240,7 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
       meta={hoverCard.meta}
       body={hoverCard.body}
       hint={hoverCard.hint}
+      coord={coordLabel}
     />
   );
 }

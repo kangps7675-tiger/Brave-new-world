@@ -405,6 +405,7 @@ export function OsintGroupedLegend({ en, compact, prefs, counts, onToggle }: Osi
   return (
     <div
       data-osint-legend-host
+      data-floating-obstacle="osint-legend"
       className={`pointer-events-none fixed flex justify-end ${zc("mapControl")}`}
       style={{
         top: rightRailTop(compact),
