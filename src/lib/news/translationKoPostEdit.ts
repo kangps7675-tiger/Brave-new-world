@@ -235,6 +235,9 @@ const RULES: readonly Rule[] = [
   { source: /\bstate payroll\b/i, from: /주정부\s*급여/g, to: "공무원 급여" },
   { source: /\bowns? the bottleneck\b/i, from: /병목\s*현상을\s*겪고/g, to: "병목을 쥐고" },
   { source: /\btakes? on (?:its|their) own customers\b/i, from: /자체\s*고객을\s*확보했/g, to: "자사 고객과 경쟁에 나섰" },
+  // 33차 점검: 저장된 번역 — 「I'm Staying Long」→「오랫동안 머물고」, 의원 이름 「Shalu」
+  { source: /\bstay(?:s|ing)?\s+long\b/i, from: /오랫동안\s*머물(고|며|러)?/g, to: "매수 포지션을 유지하$1" },
+  { source: /שלו|\bShalev\b/i, from: /\bShalu\b/g, to: "샬레브" },
   {
     // 제목 끝 「– military」(군 당국 발표)가 「– 군사」로(28차 점검)
     source: /[–—-]\s*military\s*$/i,
@@ -830,6 +833,9 @@ const COURTS_ADJECTIVE_RE = /(?:ian|ean|ese|ish|i|ic|an|'s|s')$/i;
  * 이미 옮겨 둔 캐시 번역은 아래 사후 교정(`FIXES`)이 고친다.
  */
 const MT_GLOSSARY: Array<[RegExp, string]> = [
+  // 33차 점검
+  [/\b(?:pretty |quite |very )?far along\b/gi, "well advanced"],
+  [/\bnothing else matters\b/gi, "it is the only thing that matters"],
   // 32차 점검
   [/\bowns? the bottleneck\b/gi, "controls the bottleneck"],
   [/\btakes? on (its|their) own customers\b/gi, "competes with $1 own customers"],
@@ -938,6 +944,12 @@ export function isKnownMistranslation(source: string, translated: string): boole
   if (isMeaningFlip(source, translated)) return true;
   // 32차 점검: 「denies abandoning Syrian Druze」가 「드루즈파를 버리고」로 — 부인이 빠지면 뜻이 뒤집힌다
   if (/\bden(?:y|ies|ied|ying)\s+(?:[a-z]+\s+)?[a-z]+ing\b/i.test(source) && !/부인|부정|아니|않|없|사실무근|반박/.test(translated)) return true;
+  // 33차 점검: 「denies claims of media censorship, abandoning Syrian Druze」 — 부인이 앞 항목에만 붙고 「드루즈파를 버리고」가 남음
+  if (/\bden(?:y|ies|ied|ying)\b[^.]{0,80},\s*(?:and\s+)?abandon(?:ing|ed)\b/i.test(source) && /버리고|버렸(?!다는)|저버리/.test(translated) && !/버렸다는|버린 적|저버렸다는/.test(translated)) return true;
+  // 33차 점검: 「pretty far along」(꽤 진척됐다)이 「꽤 거리가 멀다」로 — 뜻이 반대
+  if (/\bfar along\b/i.test(source) && /거리가\s*멀|멀리\s*떨어/.test(translated)) return true;
+  // 33차 점검: 「Why Nothing Else Matters」가 「다른 것이 중요한 이유」로 — 뜻이 반대
+  if (/\bnothing else matters\b/i.test(source) && !/만|외에|뿐|유일/.test(translated)) return true;
   // 32차 점검: 「IDR 2.479 million」이 「IDR 2479백만」으로 — 자릿수가 깨진 캐시는 다시 번역한다
   if (/\bmillion\b/i.test(source) && /\d\s?백만/.test(translated)) return true;
   // 「ahead of」(앞두고)가 비교 「…보다」로 남은 캐시 번역은 다시 번역한다(용어집을 거친 새 번역을 쓴다)

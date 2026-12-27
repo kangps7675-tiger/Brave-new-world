@@ -484,7 +484,10 @@ export function detectAisGoingDark(
     // 30차 점검: 직전 배가 하나도 안 남고 새 배로 통째 바뀐 칸(다카르 30→0+17, 쿠치만 16→0+8)은 정박지 표본 교체다.
     // 진짜 차단이면 남은 배도 새 배도 없이 빈다(그 경우는 위의 coverage_gap·receiver 판정이 맡는다).
     const continuing = previousCount - darkCount - movedOut;
-    const wholesaleSwap = continuing <= 0 && newCount > 0;
+    // 33차 점검: 코펜하겐·외레순 66척 중 1척만 남고 40척이 새로 잡힌 칸 — 남은 배가 5% 이하이고 새 배가 사라진 배의 절반 이상이면 같은 표본 교체다
+    const wholesaleSwap =
+      newCount > 0 &&
+      (continuing <= 0 || (continuing <= Math.max(1, Math.floor(previousCount * 0.05)) && newCount >= darkCount * 0.5));
     const turnover =
       wholesaleSwap ||
       (newCount >= darkCount * SAMPLE_TURNOVER_NEW_RATIO && currentCount >= previousCount * SAMPLE_TURNOVER_KEEP_RATIO);

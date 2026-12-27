@@ -75,8 +75,12 @@ const DAILY_DIGEST_RE = new RegExp(
 );
 /** 31차 점검: Kyiv Post 「Ukraine War News Today - Top Stories and Breaking Updates」 모음 페이지 */
 const ROUNDUP_PAGE_RE = /\b(?:top stories and breaking updates|news today\s*[-–—:]\s*top stories|breaking updates and top stories)\b/i;
+/** 33차 점검: 「Breaking News, World News and Video from Al Jazeera」 — 기사 대신 매체 첫 화면 제목이 항목으로 들어옴 */
+const SITE_HOME_TITLE_RE =
+  /^\s*(?:breaking news,\s*)?(?:world news|latest news|top news)(?:,?\s*(?:and\s+)?video)?\s+(?:from|on|at)\s+[\w .&'-]{2,40}\s*$|^\s*breaking news,\s*world news and video from\b/i;
 export function isDailyDigest(item: Pick<NewsStreamItem, "title">): boolean {
-  return DAILY_DIGEST_RE.test(item.title ?? "") || ROUNDUP_PAGE_RE.test(item.title ?? "");
+  const title = item.title ?? "";
+  return DAILY_DIGEST_RE.test(title) || ROUNDUP_PAGE_RE.test(title) || SITE_HOME_TITLE_RE.test(title);
 }
 
 /** 1. 주제 — 기존 거름망을 한곳에서 돌린다 */
