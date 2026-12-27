@@ -1343,3 +1343,14 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **비상업 소스 점검**(`docs/commercial-licensing.md` 새 절): GFW는 `/api/dark-fleet` 이 유료 티어에서 `license_required` 로 막고, 익명 Open Waters AIS 는 워커가 `COMMERCIAL_TIER_ENABLED=true` + 토큰 없음일 때 호출을 건너뛰며 `showAis` 는 `layerPrefGate` 가 유료 티어에서 강제 OFF 한다. **GTA(`gta-interventions`)는 런타임 차단이 없다** — `PREF_TO_LAYER_ID` 에 `showGtaInterventions` 매핑이 없고 라우트에도 티어 검사가 없다. 지금은 `COMMERCIAL_TIER_ENABLED=true` 빌드에서 `verify:commercial` 이 31건(레이어 30 + SIPRI 1)을 잡아 빌드를 막는 것뿐이다. 유료화 전에 GTA 매핑을 먼저 넣어야 한다.
 - **코드**: `src/lib/proComparison.ts`(+`proComparison.test.ts`), `src/components/beta/ProEarlyBirdModal.tsx`(+`betaFunnelUi.test.ts`).
 - **한계**: 브라우저 화면으로 새 표(22줄)와 DESK 줄 모양은 보지 못했다(SSR 단위 테스트만). 예정 항목의 일정은 없다.
+
+## 속보 별표와 판정 승급 푸시 (2026-12-27, 필성 지시)
+
+속보 카드 오른쪽의 별(☆)을 누르면 그 속보를 따라간다. 판정이 단독 보도·자료 없음에서 유력으로, 유력에서 확인으로 올라가면 창을 닫아 둬도 웹 푸시가 간다. 화면이 열려 있을 때의 도장 연출(`VerdictUpgradeStamp`)은 그대로고, 이 기능은 화면을 닫은 사이의 승급을 알리는 쪽이다.
+- **화면**: `FlashStarButton`(`LiveFlashDesk` 카드 줄에 한 줄로 끼움), 목록은 `src/lib/flashStars.ts`(localStorage `vg_flash_stars_v1`, 열 개까지). 별을 달면 푸시 권한을 묻고(`ensurePushSubscription`), 허용하면 `/api/flash-stars`로 서버에 올린다. 허용하지 않으면 별표만 이 브라우저에 남고 단추 옆에 「알림 꺼짐」이 붙는다.
+- **서버**: `workers/cron-ingest/src/starAlerts.ts`. 5분 크론(`runFastAlerts`)이 `/api/news-stream`을 한 번 읽어 별표 단 속보의 판정을 매긴다. 처음 읽은 판정을 기준으로만 잡고, 기준보다 높아졌을 때만 푸시한다. 이미 알린 순위 이하·내려간 판정은 알리지 않는다. 확인까지 오르면 구독을 끄고, 72시간이 지나면 만료한다. 보내지 못하면 알린 순위를 올리지 않아 다음 회차에 다시 시도하고, 푸시 구독이 사라졌으면(`gone`) 구독을 끈다. 새 유료 API·LLM·번역 호출은 없다.
+- **표**: `drizzle/0072_flash_star_subscriptions.sql`. 원격 D1에는 `npm run db:migrate:remote`로 적용해야 한다(적용 전에는 워커의 별표 등록이 오류를 내고, 다른 알림은 영향이 없다). 워커가 SQL을 직접 쓰므로 `schema.ts`에는 넣지 않았다. 구독자당 열 개, 전체 5,000행, 회차당 500행까지.
+- **API**: `/api/flash-stars`(GET 목록·POST 켜기·DELETE 끄기)는 `conditionalAlerts` 속도 제한 묶음을 같이 쓴다. 푸시 주소는 허용한 푸시 서비스 호스트만 받는다.
+- **말하는 범위**: 서버가 보는 판정은 독립 매체 수로 센 매체 판정뿐이다. 화면에서 센서 근거(위성 열점·경보)로 올라간 판정은 서버가 모르므로, 화면에서 「확인」으로 보이는 속보도 서버 기준으로는 아직 유력일 수 있다. 푸시 문구에도 「독립 매체 수로 센 판정이며 보도가 사실이라는 뜻은 아닙니다」를 단다. 뉴스 스트림의 hero·flashHeroes·verified·stateMedia 밖에 있거나 판정이 없는 속보는 평가하지 못하고 건너뛴다.
+- **테스트**: `starAlerts.test.ts`(판단 규칙, 문구, 실제 SQLite로 켜기·끄기·상한·기준·승급·재시도·만료, `vitest.config.ts`에 포함), `flashStars.test.ts`, `FlashStarButton.test.ts`, `src/app/api/flash-stars/route.test.ts`.
+- **한계**: 화면과 실제 푸시 수신은 보지 못했다(이 환경에 브라우저·푸시 서비스가 없다). 워커 배포 전에는 서버 쪽이 돌지 않는다. 별표 열 개·72시간·5분 간격은 시작값이다.

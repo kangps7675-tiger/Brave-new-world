@@ -44,6 +44,7 @@ import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { FlashCardSignalHeader } from "@/components/globe/FlashCardSignalHeader";
+import { FlashStarButton } from "@/components/globe/FlashStarButton";
 import {
   referenceIndicatorsForFlash,
   tickerChangeMap,
@@ -1209,6 +1210,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                               </a>
                             </div>
                           ) : null}
+                          <FlashStarButton id={it.id} title={it.title} url={original} en={en} />
                         </div>
                         {greySignal && greyTone ? (
                           <div
