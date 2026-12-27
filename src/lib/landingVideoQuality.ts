@@ -22,6 +22,13 @@ import { loadPerfPrefs } from "@/lib/ultraLiteMode";
  * - QHD급(≥ 2560) + 중상급(코어 ≥ 8, RAM ≥ 8GB, 고속 회선) → 1440p
  * - 4K급(≥ 3400) + 고사양(코어 ≥ 8, RAM ≥ 8GB, 고속 회선) → 2160p
  *
+ * ── 첫 렌더 기본값 (2026-12-27, 필성 지시) ─────────────────────────
+ * 감지 전 기본값(`LANDING_VIDEO_FALLBACK_TIER`)이 720p라 데스크톱도 처음엔 720p를 받고
+ * 마운트 뒤에 1080p로 바뀌었다. 이제 첫 렌더의 초기값으로 `initialLandingVideoTier()`를
+ * 쓴다 — 브라우저에서는 렌더 시점에 바로 감지해 데스크톱 일반 진입은 1080p(고사양은
+ * 1440p·2160p), 모바일·데이터 절약·저속 회선은 720p로 시작한다. 서버 렌더(SSR)처럼
+ * 기기를 알 수 없을 때만 데스크톱 기본값 1080p(`LANDING_VIDEO_DEFAULT_TIER`)를 쓴다.
+ *
  * `deviceMemory`·`connection`은 Chromium 계열만 제공한다. 값이 없는 브라우저에서는
  * "모르면 막지 않는다"는 원칙으로 코어·화면 해상도·saveData만으로 판정한다.
  * 재생 중 오류가 나면 한 단계 아래 트랙으로 내려가고, 마지막에는 720p까지 폴백한다.
@@ -31,8 +38,11 @@ export const LANDING_VIDEO_TIER_ORDER = ["720p", "1080p", "1440p", "2160p"] as c
 
 export type LandingVideoTier = (typeof LANDING_VIDEO_TIER_ORDER)[number];
 
-/** 감지 실패·SSR·오류 폴백의 기준 트랙 — 기존 720p 경량 영상 그대로 */
+/** 모바일·데이터 절약·저속 회선의 경량 트랙이자 재생 오류 폴백의 마지막 자리 — 기존 720p 경량 영상 그대로 */
 export const LANDING_VIDEO_FALLBACK_TIER: LandingVideoTier = "720p";
+
+/** 첫 렌더·SSR처럼 기기를 알 수 없을 때의 기본 트랙 — 데스크톱 일반 진입 기본 화질 1080p (2026-12-27, 필성 지시) */
+export const LANDING_VIDEO_DEFAULT_TIER: LandingVideoTier = "1080p";
 
 /** 기존 720p 랜딩 영상 경로 — 하위 호환을 위해 이름 유지 */
 export const LANDING_GLOBE_VIDEO_SRC = "/media/landing-globe-360.mp4";
@@ -191,6 +201,19 @@ export function readLandingVideoQualitySignals(): LandingVideoQualitySignals {
 /** 현재 브라우저·기기에서 재생할 최적 트랙을 고른다 */
 export function detectLandingVideoTier(): LandingVideoTier {
   return selectLandingVideoTier(readLandingVideoQualitySignals());
+}
+
+/**
+ * 첫 렌더(useState 초기값)에 쓸 트랙 — 데스크톱 기본 1080p.
+ * - 브라우저(클라이언트)에서는 렌더 시점에 바로 기기·회선을 감지한다. 데스크톱 일반 진입은
+ *   1080p(고사양은 1440p·2160p)로 시작하므로 감지 전에 720p를 먼저 받지 않고,
+ *   모바일·데이터 절약·저속 회선은 처음부터 720p다.
+ * - 서버 렌더(SSR)에서는 기기를 알 수 없으므로 데스크톱 기본값 1080p를 쓴다
+ *   (마운트 직후 LanguageGateOverlay가 감지 결과로 다시 맞춘다).
+ */
+export function initialLandingVideoTier(): LandingVideoTier {
+  if (typeof window === "undefined") return LANDING_VIDEO_DEFAULT_TIER;
+  return detectLandingVideoTier();
 }
 
 export function landingVideoSrcForTier(tier: LandingVideoTier): string {
