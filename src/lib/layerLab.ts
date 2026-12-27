@@ -7,9 +7,14 @@ import type { LayerPrefs } from "@/lib/layerPrefs";
  * 데이터 파일은 저장소에서 지웠고, `NEXT_PUBLIC_LAB=1`로도 다시 켜지지 않는다.
  * 대만·북한 미사일 같은 미시 속보 핀 스위치도 체크박스에서는 숨긴다.
  * 소식 자체는 전장 핀(showConflictTheater*)으로 남긴다. 그 스위치는 여기 없다.
+ *
+ * 2026-12-27 — 관측창 우측 핵심 범례 11개(`src/lib/observeLegend.ts`)가 쓰는 LayerPrefs 키 20개 중
+ * 이 목록에 남아 있던 16개를 해제했다(해저케이블·해상 항로·데이터센터·IXP·유·가스·해저 배관·
+ * GEM 발전소 8종·LNG 터미널). 이 16개가 여기 있어서 운영 사이트에서 11개 중 7개가
+ * `enforceLabTier`에 걸려 조용히 꺼졌다(필성 제보 「11개에서도 4개밖에 안켜짐」).
+ * 121 전체 범례의 다른 실험실 키와 GEM 광산·산업 7종은 그대로 막아 둔다.
  */
 export const LAB_LAYER_KEYS = [
-  "showAiDataCenters",
   "showAlliedLogisticsCorridors",
   "showArmsEmbargo",
   "showAustraliaMilitaryBases",
@@ -37,33 +42,22 @@ export const LAB_LAYER_KEYS = [
   "showEconomicCenters",
   "showElectionEvents",
   "showEuropeDroneIncidents",
-  "showGasPipelines",
   "showGdeltAlliance",
   "showGdeltDiplomatic",
   "showGdeltOceanCompetition",
   "showGdeltProtests",
-  "showGemBioenergy",
   "showGemCement",
   "showGemChemicals",
   "showGemCoalMines",
-  "showGemCoalPlants",
   "showGemCoalTerminals",
-  "showGemGeothermal",
-  "showGemHydro",
   "showGemIronOre",
-  "showGemNuclear",
   "showGemOilGasExtraction",
-  "showGemOilGasPlants",
-  "showGemSolar",
   "showGemSteel",
-  "showGemWind",
   "showGscpiGauge",
   "showGtaInterventions",
   "showIntelHotspots",
-  "showInternetExchanges",
   "showIslandChains",
   "showJapanMilitaryBases",
-  "showLngTerminals",
   "showLogisticsRisk",
   "showLogisticsStress",
   "showLsibBoundary",
@@ -72,7 +66,6 @@ export const LAB_LAYER_KEYS = [
   "showMissileTestSites",
   "showNorthKoreaMissileTests",
   "showNuclearSites",
-  "showOilPipelines",
   "showPhilippinesMilitaryBases",
   "showRailGlow",
   "showReconSatellites",
@@ -83,13 +76,10 @@ export const LAB_LAYER_KEYS = [
   "showSanctionsEntities",
   "showSanctionsEvasionCorridors",
   "showSesChip",
-  "showShippingLanes",
   "showSpaceLaunches",
   "showStrategicCorridors",
   "showStrategicMissileBases",
-  "showSubmarineCables",
   "showSubmarineTunnels",
-  "showSubseaPipelines",
   "showTaiwanMilitaryBases",
   "showUcdpEvents",
   "showUsChinaIncidents",
@@ -122,16 +112,16 @@ const LAB_PANEL_ITEM_IDS: ReadonlySet<string> = new Set([
   "china-taiwan-incidents", "china-japan-incidents", "china-philippines-incidents",
   "us-china-incidents", "europe-drone-incidents", "nk-missile-tests", "lsib-boundary",
   "diplomatic-tension", "island-chains", "conflict-zones", "arms-embargo",
-  "gdelt-diplomatic", "gdelt-ocean", "gdelt-protest", "subsea-pipelines", "resources",
+  "gdelt-diplomatic", "gdelt-ocean", "gdelt-protest", "resources",
   "gem-resources", "crink-osm-infra", "gta-interventions", "strategic-corridors",
   "allied-logistics-corridors", "sanctions-evasion-corridors", "logistics-stress", "gscpi-gauge",
   "weekly-ship-moves", "reef-watch", "missile-silos", "strategic-missile-bases",
   "missile-test-sites", "missile-silo-fields", "strategic-missile", "recon-satellites",
-  "csto-bloc", "us-dfc-supply", "bri-trade", "ses-gauge", "cables", "tunnels",
-  "ixp", "ai-dc", "sanctions", "refugee", "cyber", "election", "space",
+  "csto-bloc", "us-dfc-supply", "bri-trade", "ses-gauge", "tunnels",
+  "sanctions", "refugee", "cyber", "election", "space",
   "military-bases-rok", "military-bases-japan", "military-bases-taiwan",
   "military-bases-philippines", "military-bases-australia", "military-bases-eastern-nato",
-  "shipping", "logistics-risk", "war-zones", "oil-pipelines", "gas-pipelines", "lng-terminals", "nuclear", "critical-nodes", "east-asia-adiz",
+  "logistics-risk", "war-zones", "nuclear", "critical-nodes", "east-asia-adiz",
   "rail", "intel", "economic",
 ]);
 
