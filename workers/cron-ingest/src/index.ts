@@ -84,6 +84,7 @@ import {
   unsubscribeConditionalAlert,
   type ConditionalUnsubscribeResult,
 } from "./conditionalAlerts";
+import { listFlashStars, removeFlashStar, runStarAlerts, subscribeFlashStar } from "./starAlerts";
 import {
   runRetroactiveFollowups,
   syncRetroactiveFollowups,
@@ -354,6 +355,18 @@ async function runFastAlerts(env: IngestEnv): Promise<void> {
     }
   } catch (error) {
     out.push(`retroAlertsErr=${error instanceof Error ? error.message : "failed"}`);
+  }
+  try {
+    // 별표 단 속보가 유력·확인으로 올라가면 창을 닫아 둔 유저에게 웹 푸시 한 통
+    const stars = await runStarAlerts(env);
+    if (stars.evaluated > 0 || stars.expired > 0 || stars.skipped) {
+      out.push(
+        `starAlerts=eval${stars.evaluated} base${stars.baselined} push${stars.pushSent} gone${stars.pushGone} fail${stars.failed}` +
+          (stars.skipped ? ` skip=${stars.skipped}` : ""),
+      );
+    }
+  } catch (error) {
+    out.push(`starAlertsErr=${error instanceof Error ? error.message : "failed"}`);
   }
   console.log(`[fast-alerts] ${out.join(" ")}`);
 }
@@ -1359,6 +1372,30 @@ const worker = {
             status: 503,
             headers: { "cache-control": "no-store" },
           },
+        );
+      }
+    }
+
+    if (url.pathname === "/flash-stars/subscribe") {
+      try {
+        if (request.method === "GET") {
+          const result = await listFlashStars(env.DB, url.searchParams.get("clientKey") ?? "");
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        if (request.method === "POST" || request.method === "DELETE") {
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") {
+            return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+          }
+          const result =
+            request.method === "POST" ? await subscribeFlashStar(env.DB, body) : await removeFlashStar(env.DB, body);
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "flash stars failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
         );
       }
     }
