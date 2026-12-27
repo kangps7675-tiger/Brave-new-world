@@ -102,26 +102,37 @@ describe("속보 중심 첫 화면 (랜딩 약속)", () => {
 });
 
 describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
-  it("firstVisitLayerPrefs 는 속보 레이어를 켜고 속보를 가리는 잡음을 끈다", async () => {
+  it("firstVisitLayerPrefs 는 속보 레이어와 OSINT 관측창 프리셋을 켜고, 속보를 가리는 잡음은 끈다", async () => {
     const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
     for (const k of PROMISED) expect(v[k], k).toBe(true);
-    for (const k of FIRST_SCREEN_BREAKING_OFF) expect(v[k], k).toBe(false);
+    // 2026-12-27 필성 지시 — 관측창은 야경을 끄고 인프라·신호를 넣는다.
+    // 그 프리셋이 의도적으로 올리는 신호(군용기·체바 아돔·NEPTUN) 말고는 예전 잡음 OFF 그대로다.
+    const presetRaises = new Set<string>(["showMilitaryActivity", "showTzevaAdom", "showNeptun"]);
+    for (const k of FIRST_SCREEN_BREAKING_OFF) {
+      if (presetRaises.has(k)) continue;
+      expect(v[k], k).toBe(false);
+    }
+    expect(v.showSubmarineCables).toBe(true);
+    expect(v.showShippingLanes).toBe(true);
+    expect(v.showOilPipelines).toBe(true);
+    expect(v.showGasPipelines).toBe(true);
+    expect(v.showInternetExchanges).toBe(true);
+    expect(v.showAiDataCenters).toBe(true);
+    expect(v.showNightSide).toBe(false);
     // 기본값 객체 자체는 그대로 (재방문자 저장값 병합 기준)
     expect(DEFAULT_LAYER_PREFS.showAis).toBe(true);
   });
 
-  it("첫 방문 기본 레이어에는 배경·참조 레이어가 하나도 없다 (#502)", async () => {
+  it("첫 방문 기본 레이어는 OSINT 관측창 프리셋(신호+인프라)만 올리고 나머지 배경·참조 레이어는 없다 (#502)", async () => {
     const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
-    for (const k of DEMOTED_BACKGROUND) expect(v[k], k).toBe(false);
-    // 켜져 있는 것은 사건·해운·영토·진영 면(축 허브·동맹 블록)뿐 — 지도 백과 레이어 수 제한
-    // 해와 달·밤 경계는 데이터 레이어가 아니라 지구본 자체의 빛이라 세지 않는다
-    // 진영색은 면을 한꺼번에 켜고 끄는 마스터 스위치라 레이어로 세지 않는다
-    // 2026-12-19 — 각국 해상·육상 군사훈련 구역(showMilitaryExercises)을 기본 표시로 올려 한 칸 늘었다
-    // 2026-12-25 — 비군사 전략 인프라 별(showStrategicInfra)은 13곳짜리 출처 있는 짧은 목록이라 세지 않는다
-    // 2026-12-25 — 미사일·발사체 탄착군(showLaunchHazards)도 기본 ON 으로 올려 한 칸 늘었다
-    //   (공식 항행경고·NOTAM 에 발사·낙하 경고가 있을 때만 그려지고, 없으면 아무것도 안 그린다)
+    // 군용기(showMilitaryActivity)는 2026-12-27 OSINT 프리셋의 SIGNALS 로 올라왔다
+    for (const k of DEMOTED_BACKGROUND) {
+      if (k === "showMilitaryActivity") continue;
+      expect(v[k], k).toBe(false);
+    }
+    expect(v.showMilitaryActivity).toBe(true);
     const ambient = new Set([
       "showCelestial",
       "showNightSide",
@@ -133,7 +144,8 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     );
     expect(v.showMilitaryExercises).toBe(true);
     expect(v.showLaunchHazards).toBe(true);
-    expect(on.length).toBeLessThanOrEqual(28);
+    // 2026-12-27 — OSINT 관측창 프리셋 인프라(케이블·항로·배관·LNG·IXP·AI DC 8종)가 최초 ON 으로 들어왔다(27→35)
+    expect(on.length).toBeLessThanOrEqual(36);
   });
 
   it("재방문자 병합 기준(DEFAULT_LAYER_PREFS)은 건드리지 않는다", async () => {

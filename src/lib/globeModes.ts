@@ -1,4 +1,5 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
+import { osintViewPatch } from "@/lib/osintVisualHierarchy";
 
 /**
  * 좌측 상단 「모드 선택 ▸」 드롭다운의 목적별 모드 3종(원클릭 프리셋).
@@ -58,23 +59,25 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     hotkey: "1",
     labelKo: "관측",
     labelEn: "Observe",
-    tagKo: "기본 야경",
-    tagEn: "Night view",
-    descKo: "야경 위에 사건 핀·열점·UKMTO·경보·GPS 재밍·우크라이나 드론 탐지만",
-    descEn: "Night view with event pins, hotspots, UKMTO, alerts, GPS jamming and Ukraine drone tracks only",
-    toastKo: "관측 모드 · 사건 핀·열점·경보·드론 탐지만",
-    toastEn: "Observe mode · event pins, hotspots, alerts, drone tracks only",
+    tagKo: "OSINT 관측",
+    tagEn: "OSINT view",
+    descKo: "야경 없이 인프라(케이블·항로·배관)와 사건 핀·열점·UKMTO·경보·GPS 재밍·군용기만",
+    descEn: "No night lights — infrastructure (cables, lanes, pipelines) plus event pins, hotspots, UKMTO, alerts, GPS jamming and military aircraft",
+    toastKo: "관측 모드 · 야경 끄고 인프라·신호 표시",
+    toastEn: "Observe mode · night off, infrastructure and signals on",
     patch: {
+      // 2026-12-27 필성 지시 — 관측창은 야경을 끄고 그 자리에 인프라를 넣는다(3계열 위계).
+      ...(osintViewPatch("observe-intel") as Partial<LayerPrefs>),
       showAis: false,
       showAirTraffic: false,
-      showMilitaryActivity: false,
       showFactionColors: false,
       showUkraineControl: false,
       showClouds: false,
       showMilitaryExercises: false,
       showMilitaryWarningZones: false,
       showLaunchHazards: false,
-      // 관측은 「지금 어디서 뭐가 터졌나」다. 속보 판정을 받치는 센서만 켠다.
+      showNightSide: false,
+      // 관측은 「지금 어디서 뭐가 터졌나」다. 속보 판정을 받치는 센서만 켰다.
       showConflictEvents: true,
       showFirmsFires: true,
       showUkmtoIncidents: true,

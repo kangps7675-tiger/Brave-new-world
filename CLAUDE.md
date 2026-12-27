@@ -2,6 +2,18 @@
 
 이 프로젝트(CrossCheckGlobe, 2026-12-16까지 임시 이름은 conflict-view)에서 에이전트가 작업할 때 지켜야 할 규칙.
 
+## OSINT 관측창 시각 체계·우측 그룹 범례 (2026-12-27, 필성 지시)
+
+관측창(관측 모드·인텔 다크)은 야경을 끄고 그 자리에 인프라를 넣는다. 지형 보기는 전쟁 속보 중심이고 인프라 선·점은 기본 OFF다. 3계열 위계(신호=따뜻한 주황/빨강, 해상·네트워크=시안 얇게, 에너지·기반=무광 골드 얇게)를 범례와 지도가 같이 쓴다.
+- **목록(`src/lib/osintVisualHierarchy.ts`)**: 지구본의 모든 토글 레이어를 그룹(신호·군사·항공·해상·네트워크·에너지·기반·배경)에 전부 올렸다. 항목마다 prefKey·마커 모양·3계열 색·한 줄 「왜 중요한가」(`OSINT_LAYER_WHY`, 평문·매매 의견 없음)가 있다. 지도에서 선이 제거되어 「회랑」 탭 텍스트만 남은 항목(showAxisNetwork·showStrategicCorridors·showAlliedLogisticsCorridors·showSanctionsEvasionCorridors·showUsDfcSupplyChain·showBriTradeConnectivity)은 범례에서 뺐다.
+- **보기 역할**: `osintViewRole({compact, weak, terrain})` → `observe-intel`(관측창 데스크톱: 야경 OFF, 신호+핵심 인프라 8종 ON), `observe-compact`(모바일·저사양: 핵심 신호만, 무거운 인프라 OFF), `terrain-war`(지형: 전쟁 속보 중심, 인프라 OFF). 첫 방문 `firstVisitLayerPrefs`, 보기 전환 `handleBasemapModeChange`, `GLOBE_MODES.observe.patch`가 이 패치를 쓴다. 레이어 상한(일반 30·Ultra 16)을 넘지 않는다(테스트로 고정).
+- **야경**: `DEFAULT_LAYER_PREFS.showNightSide=false`, 저장본은 `straitdesk-observe-night-off-v1`로 1회 OFF. `layerPrefs.showNightSide`가 실제로 MapGlobeView `showNightSide` prop에 연결됐다(그 전엔 늘 켜져 있었다). 범례에서 개별로 켤 수 있다.
+- **색**: `layerColorGroups.ts` 5군 팔레트·`shippingLaneStyle.ts`·`constants.ts` 경로 색·`flashNeon.ts` NEON_COLOR가 3계열이다. `MapGlobeView`의 케이블·배관·해상 항로 선 불투명도는 0.36~0.42로 낮췄다.
+- **우측 그룹 범례(`src/components/globe/OsintGroupedLegend.tsx`)**: 첫 진입엔 접힌 칩(`범례 N/M`, `data-osint-legend`)만. 펼치면 그룹별 on/total·레이어별 토글·실제 불러온 건수(없으면 `—`)·출처·설명 카드. `rightRailTop()` 자리에 fixed, `zc("mapControl")`.
+- **속보 점 클릭**: `GlobeDashboard`의 `openDossierById`는 이제 `flyThenOpen`을 쓰지 않는다(카메라 고정 — 「눌렀다고 애먼데 확대되지 않게」). `handleNewsSpotClick`이 `newsSpotCluster`(250km·7일, `nearbyItems` 재사용)로 겹친 속보를 묶고 여럿이면 `NewsSpotSidebar`(건수 배지·실제 판정 칩·ESC/✕ 닫기)를 띄운다.
+- **하단 재생 알약**: `PreEventTimeScrubber` 접힌 칩을 `LIVE | 24h | 72h` 알약으로, 펼친 바에 `data-scrubber-quick` 빠른 이동을 더했다.
+- **한계**: 이 환경에서 전체 `tsc`·전체 vitest는 메모리 부족으로 돌리지 못해 바뀐 파일 범위로만 확인했다. 지구본 위 실제 모습은 WebGL이 없어 찍어 보지 못했다.
+
 ## 이 문서 갱신 (상시, 2026-12-15)
 
 코드의 방향이나 사실이 바뀌면 같은 PR에서 이 문서의 해당 항목도 고친다. 이 문서를 근거로 말하기 전에 코드에서 한 번 확인한다. 오래된 문장을 그대로 믿어 틀린 답을 한 적이 있다(이메일 항목).
@@ -1261,6 +1273,13 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 
 필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.
 
+## 속보 읽음 표시와 j/k 카드 이동 (2026-12-27, 필성 지시)
+
+속보 창에서 한 번 연 카드는 옅어지고(`data-flash-read`, 투명도 60%), 창 머리 건수 옆에 「안 읽음 N」이 붙는다(`data-desk-unread`). 읽음 목록은 `src/lib/flashRead.ts`(localStorage `vg_flash_read_v1`, 최대 500개, 오래된 것부터 버림)에만 두고 서버로 보내지 않는다. 지금 열려 있는 카드는 옅게 하지 않는다.
+- **키보드**: `src/lib/flashDeskKeys.ts`. j/k로 카드를 아래·위로 옮기고(포커스를 옮기며 `scrollIntoView`), 카드가 포커스를 가진 채 Enter를 누르면 단추 기본 동작으로 열린다. 입력칸 안, Ctrl/⌘/Alt/Shift 조합, 키 반복, 한글 조합 중에는 받지 않는다. 속보 창이 가려져 있으면(`aria-hidden`) 듣지 않는다. s는 포커스가 있는 카드 줄에 별 단추(`data-flash-star`, `FlashStarButton`)가 있을 때만 누른다. 별 단추는 #1314(별표와 판정 승급 푸시)로 함께 들어와 있어서 지금은 s를 누르면 그 별이 눌린다. 안내 창에는 아직 싣지 않았다. 단축키 안내(`KEYBOARD_GUIDE_ROWS`)에는 J·K 한 줄을 더했다.
+- **테스트**: `flashRead.test.ts`, `flashDeskKeys.test.ts`, `LiveFlashDesk.readKeys.test.ts`(연결은 소스 문자열로만 확인).
+- **한계**: 화면과 키 동작은 브라우저로 보지 못했다. 읽음은 카드를 누른 것만 센다(스크롤로 본 것은 읽음이 아니다). 같은 속보가 다른 id로 다시 올라오면 안 읽음으로 돌아온다. 500개·투명도 60%는 시작값이다.
+
 **국방부·군 공식 사진(`src/lib/officialDocs/defensePhotoPolicy.ts`, 필성 님 2026-12-27 「적용」):** 상업 이용이 허용된 6곳(미국 .mil·defense.gov·war.gov·DVIDS, 일본 방위성, 대만 국방부, 한국 국방부·합참 공공누리 1유형, 노르웨이 regjeringen.no, 러시아 mil.ru)만 사진을 띄운다. 그 밖의 나라 국방부·군(독일·네덜란드·호주·나토·IDF·우크라이나 국방부·ArmyInform·영국 국방부 경로·중국 국방부·81.cn·프랑스·스페인·폴란드 국방부 경로·체코·라트비아·에스토니아·리투아니아·루마니아·스웨덴·러시아 국방부 텔레그램·즈베즈다·예멘 26 September)의 사진은 저장하지 않고(`ingestRows.ts`) 이미 저장된 행도 `/api/official-docs`의 `publicDoc`이 `mediaUrl`·`mediaThumbUrl`을 비우고 `photoWithheld: true`를 단다. 사진 파일이 빼는 발행처 서버에 있어도 뺀다. 국영 통신사(TASS·RIA·CGTN) 사진은 통신사 사진이라 이 규칙 밖이다. 근거는 각 기관 이용 약관을 읽은 2026-12-23 조사다.
 
 ## 이메일 확인 링크는 버튼을 눌러야 확인된다 (2026-12-26)
@@ -1343,3 +1362,21 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **비상업 소스 점검**(`docs/commercial-licensing.md` 새 절): GFW는 `/api/dark-fleet` 이 유료 티어에서 `license_required` 로 막고, 익명 Open Waters AIS 는 워커가 `COMMERCIAL_TIER_ENABLED=true` + 토큰 없음일 때 호출을 건너뛰며 `showAis` 는 `layerPrefGate` 가 유료 티어에서 강제 OFF 한다. **GTA(`gta-interventions`)는 런타임 차단이 없다** — `PREF_TO_LAYER_ID` 에 `showGtaInterventions` 매핑이 없고 라우트에도 티어 검사가 없다. 지금은 `COMMERCIAL_TIER_ENABLED=true` 빌드에서 `verify:commercial` 이 31건(레이어 30 + SIPRI 1)을 잡아 빌드를 막는 것뿐이다. 유료화 전에 GTA 매핑을 먼저 넣어야 한다.
 - **코드**: `src/lib/proComparison.ts`(+`proComparison.test.ts`), `src/components/beta/ProEarlyBirdModal.tsx`(+`betaFunnelUi.test.ts`).
 - **한계**: 브라우저 화면으로 새 표(22줄)와 DESK 줄 모양은 보지 못했다(SSR 단위 테스트만). 예정 항목의 일정은 없다.
+
+## 속보 별표와 판정 승급 푸시 (2026-12-27, 필성 지시)
+
+속보 카드 오른쪽의 별(☆)을 누르면 그 속보를 따라간다. 판정이 단독 보도·자료 없음에서 유력으로, 유력에서 확인으로 올라가면 창을 닫아 둬도 웹 푸시가 간다. 화면이 열려 있을 때의 도장 연출(`VerdictUpgradeStamp`)은 그대로고, 이 기능은 화면을 닫은 사이의 승급을 알리는 쪽이다.
+- **화면**: `FlashStarButton`(`LiveFlashDesk` 카드 줄에 한 줄로 끼움), 목록은 `src/lib/flashStars.ts`(localStorage `vg_flash_stars_v1`, 열 개까지). 별을 달면 푸시 권한을 묻고(`ensurePushSubscription`), 허용하면 `/api/flash-stars`로 서버에 올린다. 허용하지 않으면 별표만 이 브라우저에 남고 단추 옆에 「알림 꺼짐」이 붙는다.
+- **서버**: `workers/cron-ingest/src/starAlerts.ts`. 5분 크론(`runFastAlerts`)이 `/api/news-stream`을 한 번 읽어 별표 단 속보의 판정을 매긴다. 처음 읽은 판정을 기준으로만 잡고, 기준보다 높아졌을 때만 푸시한다. 이미 알린 순위 이하·내려간 판정은 알리지 않는다. 확인까지 오르면 구독을 끄고, 72시간이 지나면 만료한다. 보내지 못하면 알린 순위를 올리지 않아 다음 회차에 다시 시도하고, 푸시 구독이 사라졌으면(`gone`) 구독을 끈다. 새 유료 API·LLM·번역 호출은 없다.
+- **표**: `drizzle/0072_flash_star_subscriptions.sql`. 원격 D1에는 `npm run db:migrate:remote`로 적용해야 한다(적용 전에는 워커의 별표 등록이 오류를 내고, 다른 알림은 영향이 없다). 워커가 SQL을 직접 쓰므로 `schema.ts`에는 넣지 않았다. 구독자당 열 개, 전체 5,000행, 회차당 500행까지.
+- **API**: `/api/flash-stars`(GET 목록·POST 켜기·DELETE 끄기)는 `conditionalAlerts` 속도 제한 묶음을 같이 쓴다. 푸시 주소는 허용한 푸시 서비스 호스트만 받는다.
+- **말하는 범위**: 서버가 보는 판정은 독립 매체 수로 센 매체 판정뿐이다. 화면에서 센서 근거(위성 열점·경보)로 올라간 판정은 서버가 모르므로, 화면에서 「확인」으로 보이는 속보도 서버 기준으로는 아직 유력일 수 있다. 푸시 문구에도 「독립 매체 수로 센 판정이며 보도가 사실이라는 뜻은 아닙니다」를 단다. 뉴스 스트림의 hero·flashHeroes·verified·stateMedia 밖에 있거나 판정이 없는 속보는 평가하지 못하고 건너뛴다.
+- **테스트**: `starAlerts.test.ts`(판단 규칙, 문구, 실제 SQLite로 켜기·끄기·상한·기준·승급·재시도·만료, `vitest.config.ts`에 포함), `flashStars.test.ts`, `FlashStarButton.test.ts`, `src/app/api/flash-stars/route.test.ts`.
+- **한계**: 화면과 실제 푸시 수신은 보지 못했다(이 환경에 브라우저·푸시 서비스가 없다). 워커 배포 전에는 서버 쪽이 돌지 않는다. 별표 열 개·72시간·5분 간격은 시작값이다.
+
+## 지도 위 국가·진영 설명 카드는 띄우지 않는다 (2026-12-27, 필성 지시)
+
+지도 위를 훑을 때 커서 오른쪽에 뜨던 국가 설명창을 껐다. 국가 영토(`country`) 카드는 12/19에 이미 껐고, 이번에는 국가 이름과 소속 설명을 보이던 진영 면 카드 넷(동맹 블록 `allied-bloc`, 스윙·BRICS+ `swing-bloc`, CRINK 축 허브 `axis-hub`, 연계국 `axis-satellite`)을 같은 방식으로 숨겼다. `buildHoverCard`(`useHoverCard.ts`)가 이 네 면에서 숨김용 기본(`ocean`) 카드를 돌려주고, `HoverCardLayer`가 그 카드를 그리지 않는다.
+- 군사기지·분쟁 구역·GPS 재밍·자원 매장·함선·항공기 같은 데이터 카드는 그대로다. 스윙·BRICS+의 클릭 상세 카드도 그대로다.
+- 테스트: `useHoverCard.test.ts`, `swingBlocCard.test.ts`, `CursorHoverCard.ssr.test.ts`를 「카드를 만들지 않는다」로 바꿨다.
+- 한계: 화면은 보지 못했다. 필성이 말한 「국가 설명창」이 이 진영 카드인지는 코드로 추정했다. 다른 카드가 남아 있으면 어느 면 위인지 알려 주면 같은 자리에서 끈다.

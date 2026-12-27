@@ -691,16 +691,18 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "nuclear-sites",
-    source: "Static build",
+    source: "Global Energy Monitor (GEM) — Global Nuclear Power Tracker",
     url: "/data/{profile}/nuclear-sites.json",
-    cadence: "Project versioned",
-    attribution: "IAEA / NTI / public datasets",
-    notes: "Nuclear power plants and research reactors.",
+    cadence: "Static build (GEM 2026-08 release; scripts/build-infra-static-datasets.py)",
+    attribution: "Global Energy Monitor (CC BY 4.0)",
+    notes:
+      "GEM 원자력 발전 트래커 2026-08 릴리스(유닛 1,825개)를 발전소(gem_location_id) 단위 300곳으로 묶었다(51개국, 가동·건설·계획). " +
+      "중복 방지를 위해 GEM 유닛 레이어 gem-nuclear 와 같은 원본을 쓴다.",
     status: "shipped",
     ingest: "static-build",
-    commercialUse: "unknown",
-    commercialNote:
-      "IAEA·NTI — 재배포 조건 미확인.",
+    dataLicense: "CC-BY-4.0",
+    commercialUse: "allowed",
+    commercialNote: "Global Energy Monitor — CC BY 4.0.",
   },
   {
     layerId: "safecast-radiation",
@@ -1007,16 +1009,49 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "lng-terminals",
-    source: "Global Energy Monitor (GEM)",
+    source: "Global Energy Monitor (GEM) — Global Gas Infrastructure Tracker, LNG terminals",
     url: "/data/{profile}/lng-terminals.json",
-    cadence: "Static build (GEM 2025-09)",
+    cadence: "Static build (GEM 2026-10 release; scripts/build-infra-static-datasets.py)",
     attribution: "Global Energy Monitor (CC BY 4.0)",
-    notes: "LNG import/export terminal points from GEM GGIT.",
+    notes:
+      "GEM GGIT 2026-10 릴리스 LNG 터미널 유닛 1,273개를 터미널(projectid) 단위 477곳으로 묶었다(99개국). " +
+      "상태: operating 255 · construction 67 · proposed 155 — cancelled·shelved·retired·idled·mothballed 제외. " +
+      "GEM 등록 폼 대신 CC BY 4.0 미러(source.coop portolan-mirrors)의 GeoParquet 에서 빌드한다.",
     status: "shipped",
     ingest: "static-build",
     dataLicense: "CC-BY-4.0",
     commercialUse: "allowed",
     commercialNote: "Global Energy Monitor — CC BY 4.0.",
+  },
+  {
+    layerId: "oil-refineries",
+    source: "Climate TRACE v6 — oil and gas refining assets",
+    url: "/data/{profile}/oil-refineries.json",
+    cadence: "Static build (Climate TRACE v6; scripts/build-infra-static-datasets.py)",
+    attribution: "Climate TRACE (CC BY 4.0)",
+    notes:
+      "Climate TRACE v6 정유 자산 728곳(110개국). 가동 정유소 위치와 처리능력(BBL/일)·자산유형·운영사를 담는다. " +
+      "kind: oil-refinery — 레이어 토글은 아직 없다(관찰창 범례 PR 에서 연결).",
+    status: "shipped",
+    ingest: "static-build",
+    dataLicense: "CC-BY-4.0",
+    commercialUse: "allowed",
+    commercialNote: "Climate TRACE — CC BY 4.0.",
+  },
+  {
+    layerId: "dams",
+    source: "Global Dam Watch database v1.0 — barriers (large dams)",
+    url: "/data/{profile}/dams.json",
+    cadence: "Static build (GDW v1.0, 2024; scripts/build-infra-static-datasets.py)",
+    attribution: "Global Dam Watch v1.0 (Lehner et al., 2024; CC BY 4.0)",
+    notes:
+      "GDW v1.0 장벽 41,145곳 중 대형만 골랐다(1,403곳·113개국, 이름 없는 51곳 제외): 저수용량 1,000백만㎥↑ 또는 댐 높이 100m↑ 또는 저수면적 100㎢↑ 또는 수력 100MW↑. " +
+      "수력 발전소는 GEM gem-hydro 레이어가 따로 맡는다. kind: dam.",
+    status: "shipped",
+    ingest: "static-build",
+    dataLicense: "CC-BY-4.0",
+    commercialUse: "allowed",
+    commercialNote: "Global Dam Watch — CC BY 4.0.",
   },
   {
     layerId: "subsea-pipelines",
@@ -1263,13 +1298,15 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "critical-minerals",
-    source: "Static build (mapped to resources)",
+    source: "USGS Professional Paper 1802 — Global Distribution of Selected Mines, Deposits, and Districts of Critical Minerals",
     url: "/data/{profile}/resources.json",
-    cadence: "Project versioned",
-    attribution: "US Geological Survey (USGS) / public datasets",
-    notes: "Key critical mineral deposits and processing sites (mapped to resources).",
+    cadence: "Static build (USGS data release 10.5066/F7GH9GQR, 2017; scripts/build-infra-static-datasets.py)",
+    attribution: "U.S. Geological Survey (public domain)",
+    notes:
+      "USGS PP 1802 핵심광물 매장지 2,121곳(116개국, 22개 광물 — 리튬·코발트·희토류·흑연·망간·티타늄·니오븀·탄탈럼 등). " +
+      "좌표·광종·매장유형·국가는 USGS 원본값 그대로. resources 뷰포트 레이어 파일(resources.json)로 실린다.",
     status: "shipped",
-    ingest: "mapped-existing",
+    ingest: "static-build",
     dataLicense: "public-domain",
     commercialUse: "allowed",
     commercialNote: "미 지질조사국(USGS) — 미 정부 저작물, 퍼블릭 도메인.",
@@ -1290,23 +1327,20 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "internet-exchanges",
-    source: "(미연결) PeeringDB 예정",
-    url: "https://www.peeringdb.com/api/ix → /data/{profile}/internet-exchanges.json",
-    cadence: "Project versioned",
-    // ⚠️ PeeringDB 로 표기하지 않는다 — 현재 파일은 PeeringDB 에서 온 것이 아니다.
-    attribution: "(출처 미연결 — 노출 차단됨)",
+    source: "World Bank — Internet Exchange Points (2020 release)",
+    url: "/data/{profile}/internet-exchanges.json",
+    cadence: "Static build (scripts/build-infra-static-datasets.py)",
+    attribution: "World Bank, Internet Exchange Points (CC BY 4.0)",
     notes:
-      "현재 shipped 파일은 서드파티 데모 저장소(Skytuhua/SIGINT)의 합성 플레이스홀더 5건이다. " +
-      "이름이 'internet-exchanges site 0~4' 이고 좌표는 워싱턴DC·파리·도쿄·두바이·상파울루 " +
-      "시청 좌표다. 실재하는 IXP 가 아니다. 실제 PeeringDB 에는 IXP 가 1,000개 이상 있다. " +
-      "→ scripts/fetch-peeringdb-ix.js 로 교체 후 shipped 로 되돌릴 것.",
-    status: "blocked",
-    blockedReason:
-      "합성 데모 데이터를 PeeringDB 로 표기하고 있었다 (2026-07-31 감사 P0-3).",
-    ingest: "synthetic-demo",
+      "전 세계 IXP 876곳(150개국). 세계은행이 CC BY 4.0 으로 공개한 IXP 목록을 쓴다 — 원 데이터는 PCH·PeeringDB·HE 목록을 " +
+      "GeoNames 도시 좌표로 지오코딩한 것이라 좌표 정밀도는 '도시'다(meta.coordPrecision=city). " +
+      "⚠️ PeeringDB 원본은 AUP(https://www.peeringdb.com/aup)가 상업적 이용·벌크 재배포를 금지하므로 직접 쓰지 않는다. " +
+      "갱신: python3 scripts/build-infra-static-datasets.py --only internet-exchanges",
+    status: "shipped",
+    ingest: "static-build",
     dataLicense: "CC-BY-4.0",
     commercialUse: "allowed",
-    commercialNote: "PeeringDB — CC BY 4.0 (실데이터 연결 후 유효).",
+    commercialNote: "World Bank — CC BY 4.0. PeeringDB 원본은 AUP 로 상업 이용 금지 — 사용하지 않는다.",
   },
   {
     layerId: "sanctions-entities",

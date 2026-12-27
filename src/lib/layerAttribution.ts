@@ -163,6 +163,13 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   },
 };
 
+/** 한 레이어 키의 출처 크레딧 — 범례 상세 카드가 쓴다. 미연결이면 null */
+export function prefSourceCredit(
+  key: keyof LayerPrefs,
+): SourceCredit | SourceCredit[] | null {
+  return PREF_SOURCE[key] ?? null;
+}
+
 /** 현재 켜진 레이어들의 출처 크레딧 (라벨 기준 중복 제거, 정의 순서 유지) */
 export function activeSourceCredits(prefs: LayerPrefs | null | undefined): SourceCredit[] {
   if (!prefs) return [];
