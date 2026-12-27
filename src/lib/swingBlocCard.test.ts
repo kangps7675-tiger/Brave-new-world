@@ -60,10 +60,11 @@ describe("스윙 · BRICS+ 호버 카드", () => {
   });
 
   it("지구본 호버 빌더는 swing-bloc 면 위에서 설명 카드를 만들지 않는다(클릭 상세는 그대로)", () => {
-    for (const hoveredPolygon of [
+    const polygons = [
       { polygonLayer: "swing-bloc", name: "India", iso: "IND" },
       { polygonLayer: "swing-bloc", name: "Atlantis", iso: "ATL" },
-    ]) {
+    ] as unknown as NonNullable<HoverCardParams["hoveredPolygon"]>[];
+    for (const hoveredPolygon of polygons) {
       const params = baseHoverParams({ hoveredPolygon });
       expect(resolveHoverLayerId(params)).toBe("swing-blocs");
       const card = buildHoverCard(params);
