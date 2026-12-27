@@ -27,7 +27,7 @@ export function DeskInboxToggle({ lang, total, fresh, onOpen }: Props) {
     <button
       type="button"
       onClick={onOpen}
-      className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] items-center gap-2 rounded-[2px] border border-cv-amber/45 bg-cv-termBg px-2.5 py-1.5 text-left shadow-[0_8px_20px_rgba(0,0,0,0.55)] transition hover:border-cv-amber/80 hover:bg-cv-termPanel"
+      className="pointer-events-auto flex w-fit max-w-[min(20rem,84vw)] self-end items-center gap-2 rounded-[2px] border border-cv-amber/45 bg-cv-termBg px-2.5 py-1.5 text-left shadow-[0_8px_20px_rgba(0,0,0,0.55)] transition hover:border-cv-amber/80 hover:bg-cv-termPanel"
       aria-label={
         en
           ? `Open signal desk${total > 0 ? `, ${total} items` : ""}`

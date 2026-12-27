@@ -926,6 +926,18 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 - 낮밤 경계의 지면 쪽 박명(푸른 기운과 노을 한 줄)과 낮 쪽 따뜻한 햇빛은 이미 `nightSideLayer.ts`에 있다. 이 항목은 테두리 후광만 더했다.
 - 색 숫자는 화면을 보고 잡은 값이 아니라 시작값이다. 샌드박스가 타일을 막아 실제 모습은 못 봤다.
 
+## 대기는 고도 네 층이고, 줌인하면 하늘이 파래진다 (2026-12-28, 필성 지시)
+
+「사선으로 멀리 볼 때 지평선 대기에 디테일을 더하고, 줌인할수록 시커먼 하늘이 파래지게」. 아래 「지구본 테두리에 대기 산란을 얹는다」의 한 겹 띠를 실제 고도 순서의 네 겹으로 나눴다.
+- **네 층(`atmosphereScatter.ts`의 `ATMOSPHERE_LAYERS`)**: 대류권 0~12km, 성층권 12~50km, 중간권 50~85km, 열권 85~600km. 고도는 제곱근으로 눌러 띠 두께(바깥 10%)에 옮긴다(`atmosphereAltitudeFraction`). 안 누르면 대류권이 한 픽셀이 된다. 층마다 보조 캔버스에 색을 깔고 세기 곡선을 곱한 뒤 본 캔버스에 올린다.
+- **색**: 해 쪽은 아래층일수록 옅은 하늘색에서 짙은 파랑으로, 노을 쪽은 ISS 사진 순서대로 아래부터 주황·크림·파랑이다. 밤 쪽에는 높이 95km에 녹색 대기광 고리 세 겹을 긋는다.
+- **비스듬히 볼수록**: 윤곽 안쪽 안개가 피치 60도에서 2.6배까지 두꺼워진다(`atmosphereInnerThickness`). 이 캔버스가 구름 래스터 위에 놓여서 지평선 가까운 구름이 같이 뿌예 보인다.
+- **줌 하늘(`basemapMode.ts`의 `skyForView`)**: 줌 3.2에서 8.5 사이에 우주 검정이 낮 천정 파랑·밤 남색·노을 남보라로 번진다(해 고도로 갈림). 지평선 색은 낮에 옅은 하늘색 쪽으로 섞는다. 인텔 모드에서만 적용하고 지형 모드는 그대로다. `MapGlobeView`가 줌 이벤트를 120ms 간격으로 받아 색이 바뀔 때만 `setSky`를 부른다(1/24 단계).
+- **누워서 하늘 보기(2026-12-28 추가)**: 지도 `maxPitch`를 120도로 풀었다(기본 60). 90도를 넘기면 지평선 위를 올려다보고, 하늘색은 위 줌 하늘(`skyForView`)이 그대로 맡는다. Alt+드래그 기울기 상한도 같다. 한계: 화면을 못 봤고, 90도 넘는 시점에서 지구본 투영·대기 띠(`AtmosphereGlow`)·구름이 어떻게 보이는지 확인하지 못했다. 120도는 시작값이다.
+- **약한 기기**: 성층권·열권 두 겹만 그리고 대기광은 뺀다. 보조 캔버스가 없는 환경은 예전 한 겹 경로로 그린다.
+- **테스트**: `atmosphereScatter.test.ts`(층·곡선·그리기 순서), `basemapSkyZoom.test.ts`.
+- **한계**: 샌드박스에 WebGL이 없어 화면을 보지 못했다. 고도 눌림, 층 색·세기, 줌 3.2~8.5 구간은 모두 시작값이다. **구름은 여전히 땅에 붙은 평면 래스터라 고도 시차가 없다.** 사선에서 구름이 떠 있는 것처럼 보이는 것은 지평선 안개 덕분일 뿐이다. 진짜 높이를 주려면 구름 타일을 얹은 별도 WebGL 구 껍데기 레이어(`oceanGlint.ts` 방식)를 만들어야 하고, 화면 확인 없이는 못 해서 이 PR에 넣지 않았다.
+
 ## 지구본 테두리에 대기 산란을 얹는다 (2026-12-18)
 
 `setSky`의 후광은 테두리 전체가 한 색이라 해 쪽이 밝고 밤 쪽이 꺼지는 모습을 못 그린다. 지도 캔버스 위에 2D 캔버스 하나를 `screen` 혼합으로 얹어 윤곽을 따라 번지는 띠를 그린다. 코드는 `src/lib/atmosphereScatter.ts`(계산)와 `src/components/globe/AtmosphereGlow.tsx`(캔버스)다. 클릭은 받지 않는다. 「새 기능·레이어 추가 기준」의 장식 예외(해·달·별·밤 음영)와 같은 배경이고 케이스 파일과 무관하다.
@@ -1416,6 +1428,7 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **과금 안전**: 원문 탭의 `[번역]`만 사용자가 눌렀을 때 기존 `translateTextsBatch`(서버 D1 30일 캐시·single-flight·일일 20만 자 상한) 한 건 호출. 노트 빌더·모달·이동한 섹션·8개 도크 알약에는 `fetch`/`translate-text`/`claude` 호출이 없다(`buildFlashNote.test.ts`·`FlashNoteReportModal.test.ts`가 소스로 고정).
 - **테스트**: `liveFlashDesk*`·`figmaTerminalAlign`·`flashDeskSignalHierarchy`·`LiveFlashDesk.marketNews`·`breakingFeed`·`BottomIntelStack.breakingFeed`·`BottomIntelStack.corporateTab`·`AnnualReportNoteModal`·`KeyVoiceStrip`·`OfficialRecordsStrip`·`AllianceGreyzoneStrip`·`DodContractsPanel`·`CrinkWatchWindow`·`mapCardFlyThenOpen`·`useMaritimeAlertBriefs`·`marketBoardDock`·`bottomNewsSheetUnify`를 새 배치에 맞게 갱신, `buildFlashNote.test.ts`·`FlashNoteReportModal.test.ts` 신설.
 - **e2e 스모크**: `e2e/smoke.spec.ts` ③·④가 없어진 `[data-right-dock]`를 찾던 것을 새 계약으로 고쳤다 — ③은 오른쪽 「속보」 창과 안 겹치는지, ④는 우측 도크 0개·닫으면 `[data-desk-inbox-toggle]`만 남고 다시 열면 숨는지(헤더 닫기 단추 이름 「속보 창 닫기」/Close the flash panel).
+- **우측 기둥 오른쪽 정렬(2026-12-28)**: 기둥(`data-right-rail`)은 가장 넓은 칸(전술 범례·속보 알림)의 폭으로 서는데, 「시그널 데스크」 여는 단추(`DeskInboxToggle`)가 `w-fit`만 있어 기둥 왼쪽에 붙고 오른쪽 끝에서 270~290px 떨어져 e2e ④(오른쪽 끝 40px 이내)가 계속 떨어졌다. 단추에 `self-end`를 달아 기둥 오른쪽에 붙인다. 화면은 못 봤고, 원인은 측정값이 단추 글자 폭(안 읽은 수)에 따라 268~291로 달라지는 것으로 좁힌 추정이다.
 - **한계**: 샌드박스에 WebGL·브라우저가 없어 하단 서랍 알약 모양·`RightDock` embedded 폭·모바일 배치는 화면으로 보지 못했다. 전체 `tsc`·전체 `vitest`는 이 샌드박스 메모리에서 OOM이라 변경 파일 스코프와 CI에 맡긴다.
 - **새 속보 도착 비행 (2026-12-26, 「그 새로운 속보가 뜨면 속보창으로 상단중앙에서 날아가는 효과까지」)**: `lib/liveDesk/flashArrivalFlight.ts` + `components/globe/FlashArrivalWatcher.tsx`(GlobeDashboard에 늘 마운트). GlobeDashboard가 `deskItems`의 id를 `nextFlashArrivalState`로 견줘 첫 스냅샷은 기준선으로만 기억하고, 그 뒤 새 id가 들어올 때만 `emitFlashArrivalEvent`를 보낸다. 감시자가 상단 중앙(뷰포트 7.5%, 44~120px)에서 레드 속보 칩(`새 속보`/`NEW FLASH`, `data-flash-arrival-fly`, `FLASH_ARRIVAL_CHIP_COLORS` — 빨간 그라데이션 바탕·밝은 빨강 테두리·빨간 발광·흰 발광 점 `data-flash-arrival-dot`)을 호를 그려 우측 「속보」 창 머리말(`[data-live-flash-desk] [data-flash-desk-header]`)로, 창이 닫혀 있으면 「속보」 여는 단추(`[data-desk-inbox-toggle]`)로 날려 안착시키고 `flash-desk-pulse`(240ms × 2, `@media (prefers-reduced-motion: reduce)`에서 끔)로 반짝인다. 키프레임은 `transform`·`opacity`만, `prefers-reduced-motion`·폰·숨김 탭은 생략, `FLASH_ARRIVAL_COOLDOWN_MS = 1200` 쿨다운으로 한 번에 한 개만. 테스트 `flashArrivalFlight.test.ts`(초기 로드 미발동·reduced-motion·쿨다운·선택자·CSS).
 
