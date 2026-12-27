@@ -15,10 +15,10 @@ const layersSrc = readFileSync(join(ROOT, "src/components/globe/GroundInfraLayer
 const globeSrc = readFileSync(join(ROOT, "src/components/MapGlobeView.tsx"), "utf-8");
 
 describe("검은 전략 핵시설 저배율 가독성 — minzoom·윤곽선", () => {
-  it("일반 시설 3D 블록은 8 유지, 전략 핵시설 전용 하한은 6.5다", () => {
-    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(8);
-    expect(GROUND_FACILITY_MIN_ZOOM).toBe(6.5);
-    expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBe(6.5);
+  it("일반 시설 3D 블록은 6, 전략 핵시설 전용 하한은 5.5다", () => {
+    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(6);
+    expect(GROUND_FACILITY_MIN_ZOOM).toBe(5.5);
+    expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBe(5.5);
     expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBeLessThan(GROUND_FACILITY_EXTRUSION_MIN_ZOOM);
   });
 
@@ -30,7 +30,7 @@ describe("검은 전략 핵시설 저배율 가독성 — minzoom·윤곽선", (
     expect(expr).toContain(GROUND_STRATEGIC_NUCLEAR_COLOR);
   });
 
-  it("전략 핵시설 전용 3D 레이어는 strategic==1만 6.5부터 그린다", () => {
+  it("전략 핵시설 전용 3D 레이어는 strategic==1만 5.5부터 그린다", () => {
     const start = layersSrc.indexOf("id={GROUND_STRATEGIC_NUCLEAR_LAYER_ID}");
     const end = layersSrc.indexOf("id={GROUND_FACILITY_SELECTED_LAYER_ID}");
     expect(start).toBeGreaterThan(-1);
@@ -43,7 +43,7 @@ describe("검은 전략 핵시설 저배율 가독성 — minzoom·윤곽선", (
     expect(strategic).toContain('"fill-extrusion-color": groundFacilityColorExpression()');
   });
 
-  it("일반 3D 레이어는 전략 핵시설을 빼고 8부터만 그린다 — 일반 시설 성능 보호", () => {
+  it("일반 3D 레이어는 전략 핵시설을 빼고 6부터만 그린다 — 전략 핵시설은 전용 레이어가 먼저 그린다", () => {
     const start = layersSrc.indexOf("id={GROUND_FACILITY_LAYER_ID}");
     const end = layersSrc.indexOf("id={GROUND_STRATEGIC_NUCLEAR_LAYER_ID}");
     const regular = layersSrc.slice(start, end);

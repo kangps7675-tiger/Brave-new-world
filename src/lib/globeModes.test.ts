@@ -109,6 +109,22 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(tactical.showFactionColors).toBe(false);
     expect(tactical.showClouds).toBe(false);
     expect(tactical.showAirTraffic).toBe(false);
+    // 2026-12-27 — 전술창 「전쟁의 양상」: 실데이터 있는 전쟁 레이어 기본 ON
+    expect(tactical.showWarZones).toBe(true);
+    expect(tactical.showConflictZones).toBe(true);
+    expect(tactical.showEuropeDroneIncidents).toBe(true);
+    expect(tactical.showConflictEvents).toBe(true);
+    expect(tactical.showFirmsFires).toBe(true);
+    expect(tactical.showUkmtoIncidents).toBe(true);
+    expect(tactical.showNeptun).toBe(true);
+    expect(tactical.showTzevaAdom).toBe(true);
+    // 실데이터 없는 UCDP·레거시 미사일은 프리셋이 건드리지 않는다(실험실 유지)
+    expect(Object.keys(tactical)).not.toContain("showUcdpEvents");
+    expect(Object.keys(tactical)).not.toContain("showNorthKoreaMissileTests");
+    // 관측창·트레이더 프리셋은 바뀌지 않았다 — 전술 해제 키는 관측에서 OFF로 갈린다
+    expect(observe.showWarZones).toBe(false);
+    expect(observe.showConflictZones).toBe(false);
+    expect(observe.showEuropeDroneIncidents).toBe(false);
 
     // 트레이더(상황판)는 무거운 레이어·실시간 움직임을 새로 켜지 않는다 — 모조리 끈다
     const trader = globeModePatch("trader");
@@ -134,6 +150,10 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(Object.keys(trader)).not.toContain("showFirmsFires");
     expect(Object.keys(trader)).not.toContain("showUkmtoIncidents");
     expect(Object.keys(trader)).not.toContain("showAlliedBlocs");
+    // 전술 해제 키는 트레이더 프리셋이 건드리지 않는다
+    expect(Object.keys(trader)).not.toContain("showWarZones");
+    expect(Object.keys(trader)).not.toContain("showConflictZones");
+    expect(Object.keys(trader)).not.toContain("showEuropeDroneIncidents");
   });
 
   it("프리셋은 진영 모드 선택(factionMode)과 상관없는 키는 건드리지 않는다", () => {

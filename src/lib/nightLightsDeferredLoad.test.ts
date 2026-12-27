@@ -121,12 +121,14 @@ describe("렌더링 3차 최적화 배선", () => {
     expect(src).toContain("ground-osm-line-glow");
   });
 
-  it("일반 3D fill-extrusion은 지역 스케일(8+)부터만 올리고, 선택·전략 핵시설 레이어는 6.5부터 유지", () => {
-    expect(GROUND_FACILITY_MIN_ZOOM).toBe(6.5);
-    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(8);
+  it("전략·군사시설 3D는 중줌(6+)부터 올리고, 선택·전략 핵시설 레이어는 5.5부터 유지 — 저줌(2~4)은 안 켜진다", () => {
+    expect(GROUND_FACILITY_MIN_ZOOM).toBe(5.5);
+    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(6);
     expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBeGreaterThan(GROUND_FACILITY_MIN_ZOOM);
     expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBeLessThanOrEqual(GROUND_FACILITY_MAX_ZOOM);
     expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBe(GROUND_FACILITY_MIN_ZOOM);
+    // 전 세계 저줌(2~4)에서 GPU를 쓰지 않는다 — 무장 하한은 5.5 그대로
+    expect(GROUND_FACILITY_MIN_ZOOM).toBeGreaterThan(4);
 
     const src = readFileSync(join(ROOT, "src/components/globe/GroundInfraLayers.tsx"), "utf-8");
     const extrusion = src.slice(

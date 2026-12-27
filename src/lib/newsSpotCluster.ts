@@ -45,6 +45,8 @@ export function newsSpotCluster<T extends NeonSource>(anchor: T, all: readonly T
 
 export type NewsSpotItem = {
   id: string;
+  /** 유형 머리말 — 전장 사건 출처 목록에서만(「드론 피격」·「공습·포격」·「교전」). 없으면 null */
+  heading?: string | null;
   title: string;
   at: number;
   place: string;
@@ -83,4 +85,44 @@ export function toNewsSpotItem(item: NewsSpotSource, en: boolean): NewsSpotItem 
     url: item.url ?? null,
     hasCoords: coordsOk,
   };
+}
+
+const STREAM_KIND_HEADING: Record<"war" | "tension" | "diplomatic" | "market", { ko: string; en: string }> = {
+  war: { ko: "전쟁·전선", en: "War / front" },
+  tension: { ko: "긴장", en: "Tension" },
+  diplomatic: { ko: "외교", en: "Diplomatic" },
+  market: { ko: "시장·무역", en: "Markets / trade" },
+};
+
+/**
+ * 지구본 속보 점(news-stream-neon)의 원형 숫자 배지 → 관점 N개 목록.
+ * 배지 숫자(perspectives.length)와 목록 길이가 정확히 같다.
+ * 관점에는 시각 필드가 없어 마커의 ageMinutes(대표 기사 경과 분)로만 시각을 계산한다(지어내지 않음).
+ */
+export function newsStreamPerspectiveItems(
+  marker: {
+    kind: "war" | "tension" | "diplomatic" | "market";
+    ageMinutes?: number;
+    perspectives?: Array<{ title: string; link: string; source: string; trustTier: number }>;
+  },
+  en: boolean,
+  now: number = Date.now(),
+): NewsSpotItem[] {
+  const heading = STREAM_KIND_HEADING[marker.kind] ?? STREAM_KIND_HEADING.tension;
+  const at = now - Math.max(0, marker.ageMinutes ?? 0) * 60_000;
+  return (marker.perspectives ?? []).map((p, i) => ({
+    id: `${marker.kind}:${i}:${p.link}`,
+    heading: en ? heading.en : heading.ko,
+    title: p.title || (en ? "(untitled)" : "(제목 없음)"),
+    at,
+    place: "",
+    source: p.source,
+    verdict: null,
+    verdictKey: null,
+    independentCount: null,
+    vetted: false,
+    tier: Number.isFinite(p.trustTier) ? p.trustTier : null,
+    url: p.link || null,
+    hasCoords: true,
+  }));
 }

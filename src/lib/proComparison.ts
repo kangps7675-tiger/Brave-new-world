@@ -1,30 +1,29 @@
 /**
- * 베타 얼리버드 창의 「FREE / PRO」 2단 비교표 — 다니엘(싱가포르 매크로·OSINT 트레이더) 기준 구성.
+ * 「FREE / PRO」 2단 비교표 — 2026-12-27 필성 님 확정 임시 경계.
  *
  * 지키는 선
- *  - 가격은 바꾸지 않는다 — 첫 2개월 $29/월 → 이후 $49/월(`BETA_FUNNEL`).
- *  - 경계는 하나다. FREE = `1 관측` 지구본 · 기본 속보/수렴 배너 · 원문 링크 · 1줄 요약 ·
- *    1클릭 16:9 브리프 카드(워터마크 포함). PRO = `3 트레이더 상황판` 전체 · 평시 대비 `Nx` 기준선 ·
- *    전역 급유기 보라색 궤적/레이스트랙/공역 텅 빔/AIS 끄기/BGP 선행 신호 · 즉시 초인종 알림 ·
- *    A4 전문 읽기 + PDF 다운로드 + 본문 인용 자료 · `72h 타임스크러버` 전체 · 워터마크 없는 브리프 카드.
- *    DESK(팀·리서치펌 문의, 월 $199~)는 결제창 없이 문의만 받는다.
- *  - 저장소에 실제로 있는 기능만 `free` · `gated` · `beta-open` · `limited` 로 적는다.
- *    각 줄의 근거 모듈은 `PRO_COMPARISON_SOURCES`에 두고 `proComparison.test.ts`가 파일 존재와
- *    숫자(화약고 21곳 · 6축 · COT 6개 시장 · Form 4 90일 · 무료 규칙 2개)를 코드 상수와 대조한다.
- *  - 지금 실제로 잠긴 줄은 `gated`(ProFeatureGate — 달러 유동성·국채 입찰·COT 전체 목록, 매크로 데스크
- *    레짐 래더·1년 추이)와 `limited`(조건부 경보 무료 규칙 2개)뿐이다.
- *  - 베타 기간 중 먼저 열어 둔 Pro 기능은 `beta-open`으로 두고 화면에서 † 와 각주로 솔직하게 밝힌다.
- *    정식 전환(Polar.sh 결제 시작) 때 Pro 전용으로 잠긴다는 문장이 각주에 들어간다.
- *  - 아직 앱에 없는 예정 항목은 `planned`로 두고 ◇ 와 각주로 밝힌다 — 유료 잠금이 걸린 것처럼 적지 않는다.
+ *  - 가격은 그대로 — 첫 2개월 $29/월(얼리버드) → 이후 $49/월(`BETA_FUNNEL`).
+ *  - 실제 결제(Polar.sh)는 아직 열리지 않았다 — 가짜 결제 버튼·링크를 만들지 않고
+ *    「출시 준비 중 · Polar.sh 연동 대기」로 적는다(`PRO_COMPARISON_PAYMENT_STATUS`).
+ *  - FREE = `1` 키 관측창 지구본(11개 핵심 인프라 11/11) · 공식 `LIVE` 방송(`방송`+스피커, 유료 잠금 없음) ·
+ *    속보 헤드라인 · 원문 링크 · A4 브리프 3줄 요약 · `3` 키 트레이딩 월 맛보기(수동 · 제한).
+ *  - PRO = `3` 키 풀스크린 트레이딩 월(글로벌 8국 지수 · 4분할 차트 · 실시간 색 전환 히트맵 · 자동 갱신 ·
+ *    관심종목) · 교차확인(`FIRMS` + 보도 25km·24h) · 수렴 `FLASH` 즉시 알림(텔레그램 · 메일) ·
+ *    A4 심층 보고서 전문 읽기 + PDF 다운로드 · `72h` 타임라인 리플레이 · 연례보고서.
+ *  - 각 줄의 상태는 지금 앱에 실제로 어디까지 있는지만 적는다.
+ *    `beta-open`(†) = 베타 기간 중 먼저 열어 둔 Pro 기능 — 지금은 누구나 쓸 수 있고 Polar.sh 결제가 열리면 Pro 전용.
+ *    `planned`(◇) = 아직 앱에 없는 예정 기능 — 유료 잠금이 걸린 것처럼 적지 않는다.
+ *  - 저장소에 실제로 있는 기능만 줄로 세우고, 각 줄의 근거 모듈은 `PRO_COMPARISON_SOURCES`에 둔다.
+ *    `proComparison.test.ts`가 파일 존재를 확인한다.
  */
 
-export type ProCompareState = "free" | "gated" | "beta-open" | "limited" | "planned";
+export type ProCompareState = "free" | "beta-open" | "planned";
 
 export type ProCompareRow = {
   id: string;
   ko: string;
   en: string;
-  /** 무료 칸 — 체크(✓) 또는 대시(—), 한도·예정이 있으면 그 글자 */
+  /** 무료 칸 — 체크(✓) 또는 대시(—), 한도·맛보기가 있으면 그 글자 */
   freeKo: string;
   freeEn: string;
   /** Pro 칸 — 체크(✓) 또는 한도가 없으면 그 글자 */
@@ -41,8 +40,8 @@ const NO = "—";
 export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
   {
     id: "observe-globe",
-    ko: "`1 관측` 야경 지구본 — 사건 핀 · 열점 · 경보",
-    en: "`1 Observe` night-view globe — event pins, hotspots, alerts",
+    ko: "`1` 키 관측창 지구본 — 11개 핵심 인프라 (`11/11`) 기본 체험",
+    en: "`1` Observe window globe — 11 core infrastructure layers on by default (11/11)",
     freeKo: YES,
     freeEn: YES,
     proKo: YES,
@@ -50,9 +49,9 @@ export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
     state: "free",
   },
   {
-    id: "feed-banners",
-    ko: "기본 속보 · 수렴 배너 · 1줄 요약",
-    en: "Basic breaking-news & convergence banners · one-line summary",
+    id: "live-tv",
+    ko: "공식 `LIVE` 방송 — `방송` + 스피커 (무료 · 유료 잠금 없음)",
+    en: "Official `LIVE` broadcast — `TV` + speaker (free · never paywalled)",
     freeKo: YES,
     freeEn: YES,
     proKo: YES,
@@ -60,9 +59,9 @@ export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
     state: "free",
   },
   {
-    id: "market-odds",
-    ko: "예측시장 확률 · 24h 변동 요약",
-    en: "Prediction-market odds · 24h moves",
+    id: "flash-headlines",
+    ko: "속보 헤드라인",
+    en: "Breaking-news headlines",
     freeKo: YES,
     freeEn: YES,
     proKo: YES,
@@ -80,9 +79,9 @@ export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
     state: "free",
   },
   {
-    id: "briefing-mail",
-    ko: "매일 아침 07:00 브리핑 메일",
-    en: "Daily 07:00 KST briefing email",
+    id: "a4-brief",
+    ko: "A4 브리프 3줄 요약 (`3줄 팩트`)",
+    en: "A4 brief — 3-line facts",
     freeKo: YES,
     freeEn: YES,
     proKo: YES,
@@ -91,42 +90,22 @@ export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
   },
 ];
 
-/** PRO — 무료 칸은 — 이거나 한도(조건부 경보 2개) · 예정(브리프 카드 워터마크) */
+/** PRO — 무료 칸은 대시(—)이거나 맛보기(`3` 키 트레이딩 월) */
 export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
   {
-    id: "trader-board",
-    ko: "`3 트레이더 상황판` — 4분할 차트월·글로벌 지수·S&P 500 히트맵·속보·예측시장·심층 보드",
-    en: "`3 Trader` situation board — 4-panel chart wall, global indices, S&P 500 heatmap, flash news, prediction markets, deep board",
-    freeKo: NO,
-    freeEn: NO,
+    id: "trader-wall",
+    ko: "`3` 키 풀스크린 트레이딩 월 — 글로벌 8국 지수 · 4분할 차트 · 실시간 색 전환 히트맵 · 자동 갱신 · 관심종목",
+    en: "`3` Full-screen Trader wall — 8-market global indices, 4-panel charts, live colour-shift heatmap, auto-refresh, watchlist",
+    freeKo: "맛보기 (수동 · 제한)",
+    freeEn: "Preview (manual · limited)",
     proKo: YES,
     proEn: YES,
     state: "beta-open",
   },
   {
-    id: "baseline-nx",
-    ko: "평시 대비 `Nx` 기준선 — 배수 · Z 점수",
-    en: "`Nx` baseline vs normal — multiple · Z-score",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "beta-open",
-  },
-  {
-    id: "tanker-trails",
-    ko: "전역 급유기 보라색 궤적 · VIP 집결",
-    en: "Global tanker purple trails · VIP concentration",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "beta-open",
-  },
-  {
-    id: "racetrack-airspace",
-    ko: "레이스트랙 원형 체공 · 공역 텅 빔 감지 (API 준비 · 화면 배선 예정)",
-    en: "Racetrack loitering · airspace-emptying detectors (API ready · UI wiring planned)",
+    id: "crosscheck",
+    ko: "교차확인 — 위성 열점(`FIRMS`) + 보도 25km · 24h 겹침",
+    en: "Cross-check — satellite heat (`FIRMS`) + reporting within 25 km · 24 h",
     freeKo: NO,
     freeEn: NO,
     proKo: YES,
@@ -134,19 +113,9 @@ export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
     state: "planned",
   },
   {
-    id: "dark-ais-bgp",
-    ko: "AIS 끄기(다크 선단) · BGP 선행 신호",
-    en: "AIS dark fleet · leading BGP signals",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "beta-open",
-  },
-  {
-    id: "bell-alerts",
-    ko: "즉시 초인종 알림 — Level 4 철수 · 3축 수렴",
-    en: "Instant bell alerts — Level 4 evacuation · 3-axis convergence",
+    id: "flash-alerts",
+    ko: "수렴 `FLASH` 즉시 알림 — 텔레그램 · 메일",
+    en: "Convergence `FLASH` instant alerts — Telegram · email",
     freeKo: NO,
     freeEn: NO,
     proKo: YES,
@@ -154,79 +123,19 @@ export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
     state: "planned",
   },
   {
-    id: "a4-fulltext",
-    ko: "A4 전문 읽기 — 1차 공식 원문 · 확인/미확인 구분",
-    en: "A4 full text — primary official record, confirmed vs unconfirmed",
+    id: "a4-deep-report",
+    ko: "A4 심층 보고서 전문 읽기 + PDF 다운로드",
+    en: "A4 deep report full text + PDF download",
     freeKo: NO,
     freeEn: NO,
     proKo: YES,
     proEn: YES,
     state: "beta-open",
-  },
-  {
-    id: "a4-pdf-citations",
-    ko: "A4 PDF 다운로드 · 본문 인용 자료",
-    en: "A4 PDF download · cited excerpts",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "planned",
   },
   {
     id: "timeline-72h",
-    ko: "`72h 타임스크러버` 전체 (지금은 우크라 전선 72시간 재생만)",
-    en: "Full `72h time scrubber` (only the Ukraine front 72h replay today)",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "planned",
-  },
-  {
-    id: "brief-card",
-    ko: "1클릭 16:9 브리프 카드",
-    en: "One-click 16:9 brief card",
-    freeKo: "워터마크 포함",
-    freeEn: "With watermark",
-    proKo: "워터마크 없음",
-    proEn: "No watermark",
-    state: "beta-open",
-  },
-  {
-    id: "liquidity-cot",
-    ko: "달러 유동성(TGA·ON RRP·SOFR) · 국채 입찰 · CFTC COT 6개 시장 전체 목록",
-    en: "Dollar liquidity (TGA · ON RRP · SOFR) · Treasury auctions · full CFTC COT for 6 markets",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "gated",
-  },
-  {
-    id: "macro-regime",
-    ko: "매크로 데스크 레짐 래더 · 1년 추이 다중 시계열 차트",
-    en: "Macro desk regime ladder · 1Y multi-series trend chart",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "gated",
-  },
-  {
-    id: "conditional-alerts",
-    ko: "교차 조건 경보 · 웹 푸시·이메일 알림",
-    en: "Cross-condition alerts · web push & email",
-    freeKo: "2개",
-    freeEn: "2",
-    proKo: "무제한",
-    proEn: "Unlimited",
-    state: "limited",
-  },
-  {
-    id: "flashpoint-radar",
-    ko: "화약고 동시 징후 레이더 — 6축 · 잠재 화약고 21곳 (한반도 서해 NLL·대만해협 등)",
-    en: "Flashpoint convergence radar — 6 axes · 21 latent flashpoints (Korea West Sea NLL, Taiwan Strait …)",
+    ko: "`72h` 타임라인 리플레이",
+    en: "`72h` timeline replay",
     freeKo: NO,
     freeEn: NO,
     proKo: YES,
@@ -234,29 +143,9 @@ export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
     state: "beta-open",
   },
   {
-    id: "adsb-ais",
-    ko: "실시간 군용기 ADS-B (adsb.lol·ADSBexchange) · AIS 군함·위장선박",
-    en: "Live military ADS-B (adsb.lol · ADSBexchange) · AIS warship & disguised-vessel layers",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "beta-open",
-  },
-  {
-    id: "sec-form4",
-    ko: "SEC Form 4 내부자 거래 최근 90일 집계",
-    en: "SEC Form 4 insider transactions — 90-day aggregate",
-    freeKo: NO,
-    freeEn: NO,
-    proKo: YES,
-    proEn: YES,
-    state: "beta-open",
-  },
-  {
-    id: "deep-report-accuracy",
-    ko: "사건 교차검증 · 논문형 6단 심층 보고서 · 배지 판정 적중률",
-    en: "Cross-verification · 6-part paper deep report · case-badge verdict accuracy",
+    id: "annual-report",
+    ko: "연례보고서 — 싱크탱크 연례 보고서 노트 5종",
+    en: "Annual reports — think-tank annual report notes (5)",
     freeKo: NO,
     freeEn: NO,
     proKo: YES,
@@ -270,10 +159,16 @@ export const PRO_COMPARISON_ROWS: readonly ProCompareRow[] = [
   ...PRO_COMPARISON_PRO_ROWS,
 ];
 
+/** 결제 상태 — Polar.sh 계정 전이라 결제는 아직 열리지 않았다. 가짜 결제 버튼을 만들지 않는다 */
+export const PRO_COMPARISON_PAYMENT_STATUS = {
+  ko: "출시 준비 중 · Polar.sh 연동 대기 — 지금은 얼리버드 예약만 받습니다 (청구 없음)",
+  en: "Launch preparation · awaiting Polar.sh billing — early-bird reservations only for now (no charge)",
+} as const;
+
 /** 표 아래 각주 — † 표시의 뜻과 베타 기간 중 먼저 열어 둔 기능을 솔직하게 밝힌다 */
 export const PRO_COMPARISON_BETA_NOTE = {
-  ko: "† 표시는 베타 기간 중 먼저 열어 둔 Pro 기능입니다 — 지금은 누구나 쓸 수 있고, Polar.sh 결제가 열리면 Pro 전용으로 잠깁니다. 표시가 없는 줄은 지금 베타 Pro 잠금이 걸려 있습니다(베타 테스터 무료 열기로 열 수 있음).",
-  en: "† marks Pro features opened early during the beta — anyone can use them now; they lock to Pro when Polar.sh billing opens. Unmarked rows are behind the beta Pro lock today (beta testers can open them free).",
+  ko: "† 표시는 베타 기간 중 먼저 열어 둔 Pro 기능입니다 — 지금은 누구나 쓸 수 있고, Polar.sh 결제가 열리면 Pro 전용으로 잠깁니다.",
+  en: "† marks Pro features opened early during the beta — anyone can use them now; they lock to Pro when Polar.sh billing opens.",
 } as const;
 
 /** ◇ 표시 — 아직 앱에 없는 예정 항목. 무료 공개 / 정식 출시 때 Pro 전환을 솔직하게 밝힌다 */
@@ -298,37 +193,42 @@ export const PRO_COMPARISON_DESK = {
 /**
  * 각 줄이 실제로 가리키는 저장소 모듈 — `proComparison.test.ts`가 존재 여부를 확인한다.
  * 문구를 바꾸거나 줄을 더할 때 근거 모듈도 이 표에 남긴다.
- * 아직 앱에 없는 `planned` 줄은 빈 배열이거나 지금 있는 부분(API·라이브러리)만 적는다.
+ * 아직 앱에 없는 `planned` 줄은 지금 있는 부분(사건 파일 교차검증 · 수렴 감지 라이브러리)만 적는다.
  */
 export const PRO_COMPARISON_SOURCES: Readonly<Record<string, readonly string[]>> = {
-  "observe-globe": ["src/lib/globeModes.ts", "src/components/GlobeDashboard.tsx"],
-  "feed-banners": ["src/components/globe/LiveFlashDesk.tsx", "src/lib/preConflictConvergence.ts"],
-  "market-odds": ["src/components/globe/PolymarketPanel.tsx", "src/lib/marketMovers.ts"],
+  "observe-globe": ["src/lib/observeLegend.ts", "src/components/globe/ObserveLegend.tsx"],
+  "live-tv": ["src/lib/traderLiveTv.ts", "src/components/globe/traderWall/TraderLiveTvSwitch.tsx"],
+  "flash-headlines": ["src/components/globe/LiveFlashDesk.tsx", "src/lib/news/breakingFlash.ts"],
   "source-links": ["src/components/globe/FlashDeskSignalBoard.tsx", "src/lib/officialRecords.ts"],
-  "briefing-mail": ["workers/cron-ingest/src/emailSub.ts", "src/lib/emailConsent.ts"],
-  "trader-board": [
+  "a4-brief": ["src/lib/officialRecordA4Fact.ts", "src/components/globe/OfficialRecordA4Modal.tsx"],
+  "trader-wall": [
     "src/components/globe/TraderSituationBoard.tsx",
-    "src/lib/traderSituationBoard.ts",
     "src/lib/traderWall.ts",
-    "src/lib/traderLiveTv.ts",
     "src/components/globe/traderWall/TraderWallCharts.tsx",
     "src/components/globe/traderWall/TraderHeatmap.tsx",
-    "src/app/api/trader-live/route.ts",
+    "src/components/globe/traderWall/TraderNewsColumns.tsx",
+    "src/components/globe/traderWall/useTraderWallQuotes.ts",
+    "src/components/globe/TraderWatchlistStrip.tsx",
   ],
-  "baseline-nx": ["src/lib/signalBaseline.ts", "src/components/globe/BaselineChip.tsx"],
-  "tanker-trails": ["src/lib/tankerSurgeTrails.ts", "src/components/globe/TankerVipSurgeBadge.tsx"],
-  "racetrack-airspace": ["src/lib/racetrackDetector.ts", "src/lib/airspaceEmptying.ts"],
-  "dark-ais-bgp": ["src/lib/globalFishingWatch.ts", "src/lib/bgpRouting.ts"],
-  "bell-alerts": [],
-  "a4-fulltext": ["src/components/globe/OfficialRecordA4Modal.tsx", "src/hooks/useOfficialFulltext.ts"],
-  "a4-pdf-citations": [],
-  "timeline-72h": ["src/components/globe/ViinaReplayHud.tsx", "src/lib/viinaReplay.ts"],
-  "brief-card": ["src/lib/briefCardCanvas.ts", "src/components/globe/BriefCardDownloadButton.tsx"],
-  "liquidity-cot": ["src/lib/dollarLiquidity.ts", "src/lib/cftcCot.ts", "src/components/globe/macro/LiquidityCotStrip.tsx"],
-  "macro-regime": ["src/lib/macroDeskSignals.ts", "src/components/globe/macro/MacroDeskStrip.tsx"],
-  "conditional-alerts": ["src/lib/conditionalAlertRules.ts", "src/lib/conditionalAlertDelivery.ts"],
-  "flashpoint-radar": ["src/lib/preConflictConvergence.ts", "src/components/globe/PreConflictRadar.tsx"],
-  "adsb-ais": ["src/lib/adsbClient.ts", "src/lib/aisVesselClass.ts", "src/data/disguisedVessels.ts"],
-  "sec-form4": ["src/lib/secForm4.ts", "src/components/globe/markets/FlowFactPanel.tsx"],
-  "deep-report-accuracy": ["src/components/globe/DeepReportSidebar.tsx", "src/lib/verdictAccuracy.ts"],
+  crosscheck: ["src/lib/dossierCrossVerify.ts", "src/lib/dossierSignals.ts"],
+  "flash-alerts": [
+    "src/lib/convergenceScoring.ts",
+    "src/components/globe/TheaterConvergenceFlashWatcher.tsx",
+    "src/lib/conditionalAlertDelivery.ts",
+  ],
+  "a4-deep-report": [
+    "src/components/globe/OfficialRecordA4Modal.tsx",
+    "src/hooks/useOfficialFulltext.ts",
+    "src/components/globe/DeepReportSidebar.tsx",
+  ],
+  "timeline-72h": [
+    "src/lib/unifiedPreEventTimeline.ts",
+    "src/components/globe/PreEventTimeScrubber.tsx",
+    "src/components/globe/UnifiedPreEventTimelinePanel.tsx",
+  ],
+  "annual-report": [
+    "src/data/annualReports/index.ts",
+    "src/components/globe/AnnualReportNoteModal.tsx",
+    "src/components/globe/AnnualReportShelf.tsx",
+  ],
 };

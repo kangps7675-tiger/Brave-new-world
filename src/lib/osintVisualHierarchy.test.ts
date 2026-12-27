@@ -147,6 +147,11 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     ] as const) {
       expect(patch[key as string], key).toBe(true);
     }
+    // ⑤ 2026-12-27 필성 지시 — 전략시설·군사시설 3D는 데스크톱 기본 ON
+    //    (전략 핵시설 검은 3D 매스 · CRINK 공개 핵심 기지 3D)
+    for (const key of ["showStrategicNuclearSites", "showCrinkBases"] as const) {
+      expect(patch[key as string], key).toBe(true);
+    }
     // 나머지는 전부 내린다 — 야경·경보·배경
     for (const key of [
       "showUkmtoIncidents",
@@ -187,8 +192,10 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     for (const item of OSINT_LAYER_ITEMS) {
       expect(patch[item.prefKey as string], item.prefKey as string).toBe(item.observePreset === true);
     }
-    // 남기는 레이어는 정확히 25개 — 11핵심(+댐·항모·훈련2·사건 + GEM 전력 8·안에 포함)
-    expect(OSINT_OBSERVE_PRESET_ON.length).toBe(25);
+    // 남기는 레이어는 정확히 27개 — 11핵심(+댐·항모·훈련2·사건 + GEM 전력 8·안에 포함) + 전략·군사시설 3D 2
+    expect(OSINT_OBSERVE_PRESET_ON.length).toBe(27);
+    expect(OSINT_OBSERVE_PRESET_ON).toContain("showStrategicNuclearSites");
+    expect(OSINT_OBSERVE_PRESET_ON).toContain("showCrinkBases");
     const next = applyOsintViewPatch(breakingBaseline(false), "observe-intel");
     expect(countActiveLayers(next)).toBeLessThanOrEqual(ACTIVE_LAYER_CAP_DEFAULT);
     // 관측창 프리셋 뒤에는 남긴 것들이 켜져 있다
@@ -237,6 +244,9 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     expect(next.showFirmsFires).toBe(true);
     expect(next.showConflictEvents).toBe(true);
     expect(next.showUkmtoIncidents).toBe(true);
+    // 모바일 보호 — 전략·군사시설 3D는 좁은 화면 첫 진입에서 켜지 않는다(속보 첫 화면 OFF 목록 유지)
+    expect(next.showCrinkBases).toBe(false);
+    expect(next.showStrategicNuclearSites).toBe(false);
     // 좁은 화면은 Ultra 상한(16)을 넘지 않는다
     expect(countActiveLayers(next)).toBeLessThanOrEqual(ACTIVE_LAYER_CAP_ULTRA);
   });

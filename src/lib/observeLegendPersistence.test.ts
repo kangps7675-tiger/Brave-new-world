@@ -78,6 +78,7 @@ const SETTLE_KEYS = [
   "straitdesk-logistics-infra-default-off-v1",
   "straitdesk-observe-night-off-v1",
   "straitdesk-observe-global-default-on-v1",
+  "straitdesk-facility-3d-default-on-v1",
 ];
 
 const TIER_ENV_KEYS = ["COMMERCIAL_TIER_ENABLED", "NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED"] as const;
@@ -189,9 +190,9 @@ describe("관측창 범례 11개 — 운영 티어에서도 꺼지지 않는다 
     expect(loaded.showDams).toBe(true);
   });
 
-  it("applyLayerPrefs(flushPrefs 경로): 관측창 프리셋 25개가 게이트를 지나도 11/11 이다", () => {
+  it("applyLayerPrefs(flushPrefs 경로): 관측창 프리셋 27개가 게이트를 지나도 11/11 이다", () => {
     const preset = applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel");
-    // 콘텐츠 레이어 상한(30) 안에 들어온다 — 캡 clamp 가 관측창 프리셋 25개를 잘라내지 않는다
+    // 콘텐츠 레이어 상한(30) 안에 들어온다 — 캡 clamp 가 관측창 프리셋 27개를 잘라내지 않는다
     expect(countActiveLayers(preset)).toBeLessThanOrEqual(30);
 
     const applied = flushThroughControllerGate(preset);
@@ -199,11 +200,14 @@ describe("관측창 범례 11개 — 운영 티어에서도 꺼지지 않는다 
     expect(observeOverallCount(applied)).toEqual({ on: 11, total: 11 });
     expect(applied.showDams).toBe(true);
     expect(countActiveLayers(applied)).toBeLessThanOrEqual(30);
-    // 관측창 프리셋이 켜는 OSINT 레이어 25개가 하나도 빠지지 않는다
-    expect(OSINT_OBSERVE_PRESET_ON).toHaveLength(25);
+    // 관측창 프리셋이 켜는 OSINT 레이어 27개가 하나도 빠지지 않는다
+    expect(OSINT_OBSERVE_PRESET_ON).toHaveLength(27);
     for (const key of OSINT_OBSERVE_PRESET_ON) {
       expect(applied[key], String(key)).toBe(true);
     }
+    // 2026-12-27 — 전략·군사시설 3D는 데스크톱 관측창 기본 ON이며 실험실 게이트도 통과한다
+    expect(applied.showCrinkBases).toBe(true);
+    expect(applied.showStrategicNuclearSites).toBe(true);
   });
 
   it("toggle: 11개 항목을 하나씩 껐다 켜도 게이트 뒤에 그대로 남는다 (OFF → ON 왕복)", () => {

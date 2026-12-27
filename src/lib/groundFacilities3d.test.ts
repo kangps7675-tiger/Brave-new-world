@@ -8,7 +8,12 @@ import {
 import {
   GROUND_ALERT_COLORS,
   GROUND_FACILITY_COLORS,
+  GROUND_FACILITY_EXTRUSION_MIN_ZOOM,
+  GROUND_FACILITY_FADE_END_ZOOM,
+  GROUND_FACILITY_FADE_START_ZOOM,
+  GROUND_FACILITY_MAX_ZOOM,
   GROUND_FACILITY_MIN_ZOOM,
+  GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM,
   buildGroundFacilityFeatureCollection,
   circleRing,
   facilityBlocks,
@@ -171,9 +176,29 @@ describe("GeoJSON · 표현식", () => {
     expect(json.indexOf(GROUND_ALERT_COLORS.critical)).toBeLessThan(json.indexOf(GROUND_FACILITY_COLORS.nuclear));
   });
 
-  it("minZoom은 6.5이고 선택 필터는 시설 id와 비교한다", () => {
-    expect(GROUND_FACILITY_MIN_ZOOM).toBe(6.5);
+  it("minZoom은 5.5, 3D 돌출은 6부터 — 저줌(5.5~6)에서도 전략 핵시설·강조 블록은 보이고 선택 필터는 시설 id와 비교한다", () => {
+    expect(GROUND_FACILITY_MIN_ZOOM).toBe(5.5);
+    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(6);
+    expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBe(GROUND_FACILITY_MIN_ZOOM);
+    expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBeLessThan(GROUND_FACILITY_EXTRUSION_MIN_ZOOM);
+    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBeLessThanOrEqual(GROUND_FACILITY_MAX_ZOOM);
+    // 줌 12+의 실제 OSM 건물 외곽선에 자리를 넘기는 기존 규칙은 그대로다
+    expect(GROUND_FACILITY_MAX_ZOOM).toBe(14);
+    expect(GROUND_FACILITY_FADE_START_ZOOM).toBe(11.5);
+    expect(GROUND_FACILITY_FADE_END_ZOOM).toBe(13.5);
     expect(groundFacilitySelectedFilter("abc")).toEqual(["==", ["get", "facilityId"], "abc"]);
     expect(groundFacilitySelectedFilter(null)).toEqual(["==", ["get", "facilityId"], "\u0000"]);
+  });
+
+  it("높이 식은 낮춘 시작 줌(5.5)을 첫 스톱으로 두고 상징 배율 ×56으로 시작한다", () => {
+    const h = groundFacilityHeightExpression() as unknown[];
+    expect(h[0]).toBe("interpolate");
+    expect(h[2]).toEqual(["zoom"]);
+    // 첫 스톱은 전략 핵시설 레이어가 시작하는 5.5 — 그 아래는 값이 고정된다
+    expect(h[3]).toBe(5.5);
+    expect(h[4]).toEqual(["*", ["get", "heightM"], 56]);
+    // 스톱은 엄격히 증가한다(maplibre interpolate 규칙)
+    const stops = [h[3], h[5], h[7], h[9], h[11], h[13]] as number[];
+    for (let i = 1; i < stops.length; i += 1) expect(stops[i]).toBeGreaterThan(stops[i - 1]);
   });
 });

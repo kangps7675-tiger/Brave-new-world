@@ -47,6 +47,8 @@ import {
 import { StrategicInfraLayer } from "@/components/globe/StrategicInfraLayer";
 import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
 import { MajorOobLayer } from "@/components/globe/MajorOobLayer";
+import { MilTrackLayer } from "@/components/globe/MilTrackLayer";
+import type { MilStandoff } from "@/lib/milTrackTrails";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import {
   createStrategicNuclearMarkerElement,
@@ -786,6 +788,10 @@ export interface MapGlobeViewProps {
   viinaEventDotsData?: GeoJSON.FeatureCollection;
   /** 급유기·VIP 집결 기체의 비행 궤적(보라색 선)과 콜사인·등록번호 라벨 — GeoJSON (tankerSurgeTrails.ts) */
   tankerSurgeTrailsData?: GeoJSON.FeatureCollection;
+  /** 군용기·해군 함정 페이드아웃 항적 선분(피처마다 opacity) — GeoJSON (milTrackTrails.ts) */
+  milTrailsData?: GeoJSON.FeatureCollection;
+  /** 대치·근접 관측 지점 — 서로 다른 진영 식별 + 같은 시각 창 + 근접 거리만 (milTrackTrails.ts) */
+  milStandoffsData?: readonly MilStandoff[];
   /** 충격파 연결선 아크 — 선택된 사건 좌표 → 해협·물류 거점 대권 호 GeoJSON (shockwaveLinks.ts) */
   shockwaveArcsData?: GeoJSON.FeatureCollection;
   gdeltPinSymbolsItems?: unknown[];
@@ -871,6 +877,8 @@ const EMPTY_AIS_VESSELS: AisSymbolInput[] = [];
 const EMPTY_GDELT_PIN_ITEMS: unknown[] = [];
 /** 지상 시설 3D — 이상 신호가 없을 때 쓰는 고정 빈 배열(props 메모 비교 유지) */
 const EMPTY_GROUND_ANOMALIES: EnergyAnomaly[] = [];
+/** 대치·근접 관측 지점이 없을 때 돌려주는 빈 배열 — 참조를 고정 */
+const EMPTY_MIL_STANDOFFS: readonly MilStandoff[] = [];
 /** 지상 시설 3D — 배선 GeoJSON이 비었을 때 쓰는 고정 빈 컬렉션 */
 const EMPTY_GROUND_LINE_FC: FeatureCollection<LineString> = {
   type: "FeatureCollection",
@@ -1082,7 +1090,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [hoveredIslandBaseId, setHoveredIslandBaseId] = useState<string | null>(null);
   /** 지상 전략 시설 3D — 선택된 시설 id(클릭 시 배선 하이라이트·근거 카드) */
   const [selectedGroundFacilityId, setSelectedGroundFacilityId] = useState<string | null>(null);
-  /** 선택한 전략시설 좌표 — 줌 6.5~8.9에서도 이 시설 반경의 4축 배선망을 즉시 조회한다 */
+  /** 선택한 전략시설 좌표 — 줌 5.5~8.9에서도 이 시설 반경의 4축 배선망을 즉시 조회한다 */
   const [groundFocus, setGroundFocus] = useState<{ lat: number; lng: number } | null>(null);
   /**
    * 전략 핵시설 마커 클릭 — 같은 시설의 3D 매스·배선을 선택 상태로 올리고,
@@ -1780,7 +1788,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }
     // 지상 전력 시설 3D 블록 — 클릭 픽킹 대상(getLayer 가드로 저줌에선 비용 0)
     if (!base.includes(GROUND_FACILITY_LAYER_ID)) base.push(GROUND_FACILITY_LAYER_ID);
-    // 전략 핵시설 전용 3D 매스(6.5+) — 클릭 픽킹 대상
+    // 전략 핵시설 전용 3D 매스(5.5+) — 클릭 픽킹 대상
     if (!base.includes(GROUND_STRATEGIC_NUCLEAR_LAYER_ID)) {
       base.push(GROUND_STRATEGIC_NUCLEAR_LAYER_ID);
     }
@@ -2168,9 +2176,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [mapLoaded, uiLang]);
 
   /* ── 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 ──────────────────────────
-     줌 6.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
+     줌 5.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
   const groundArmed = mapZoom >= GROUND_FACILITY_MIN_ZOOM;
-  // 선택한 시설이 있으면 줌 6.5~8.9에서도 그 시설 반경의 배선망을 바로 표시한다
+  // 선택한 시설이 있으면 줌 5.5~8.9에서도 그 시설 반경의 배선망을 바로 표시한다
   const groundOsmArmed =
     mapZoom >= GROUND_OSM_INFRA_MIN_ZOOM ||
     (selectedGroundFacilityId != null && mapZoom >= GROUND_FACILITY_MIN_ZOOM);
@@ -2436,6 +2444,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.tankerSurgeTrailsData as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.tankerSurgeTrailsData]);
+  /**
+   * 군용기·해군 함정 페이드아웃 꼬리선과 대치·근접 관측 지점 — 상위에서 이미 구운 값을 그대로 그린다.
+   * 비면 빈 FeatureCollection/빈 배열이라 레이어가 올라가지 않는다.
+   */
+  const milTrailsGeoJson = useMemo(() => {
+    const raw = props.milTrailsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.milTrailsData]);
+  const milStandoffs = useMemo<readonly MilStandoff[]>(() => {
+    const raw = props.milStandoffsData as readonly MilStandoff[] | undefined;
+    return Array.isArray(raw) ? raw : EMPTY_MIL_STANDOFFS;
+  }, [props.milStandoffsData]);
   /**
    * 충격파 연결선 아크 — 선택된 사건이 있을 때만 상위에서 굽는다.
    * 비면(선택 해제) 빈 FeatureCollection이라 소스·레이어를 그리지 않는다.
@@ -5731,6 +5751,18 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         ) : null}
 
         {/*
+         * 군용기·해군 함정 페이드아웃 항적(≤1.2px 얇은 선 · 오래된 점은 opacity 로 옅어지고 24h 창 밖은 사라짐)
+         * + 서로 다른 진영이 같은 시각 창·근접 거리에서 관측된 곳의 스틸블루/앰버 링(호버 팝업).
+         * 데이터는 상위에서 D1 이력(adsb_track_history · ais_position_history)만으로 굽는다 — 유료 API 0원.
+         */}
+        <MilTrackLayer
+          active={!ultraLite}
+          trails={milTrailsGeoJson}
+          standoffs={milStandoffs}
+          lang={uiLang}
+        />
+
+        {/*
          * 선박(AIS) — DOM Marker가 아니라 symbol 레이어. (aisVesselSymbols.ts)
          * 두 레이어로 나눈다:
          *   - heading: 일반 상선·수상전투함(B안 전술 화살표형)·항모·잠수함·위장선 —
@@ -6588,7 +6620,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         <StrategicInfraLayer active={showStrategicInfra} lang={uiLang} />
         <MajorOobLayer active={showMajorMilitaryOob} lang={uiLang} onSelectSite={props.onSelectOobSite as ((siteId: string) => void) | undefined} />
 
-        {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
+        {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 5.5+ 일반 모드 */}
         <GroundInfraLayers
           facilityFc={groundFacilityFc}
           ambientWiringFc={groundAmbientWiringFc}

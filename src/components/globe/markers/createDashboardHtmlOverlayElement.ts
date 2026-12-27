@@ -38,6 +38,9 @@ import { createKoreaMissileIncidentBadge } from "@/lib/koreaMissileIncidentMarke
 import { createRussiaStrikeIncidentBadge } from "@/lib/russiaStrikeIncidentMarker";
 import { createEuropeDroneIncidentBadge } from "@/lib/europeDroneIncidentMarker";
 import { createConflictEventBadge } from "@/lib/conflictEvents/conflictEventMarker";
+import { warEventDetailFromCluster, warEventDetailFromEuropeDrone } from "@/lib/warEventDetail";
+import { createWarCrossCheckRing } from "@/lib/warEventMarker";
+import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
 import { createMilAircraftBadge } from "@/lib/milAircraftMarkers";
 import { createMilitaryExerciseMarkerElement } from "@/lib/militaryExerciseMarkers";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
@@ -157,6 +160,13 @@ export type CreateDashboardHtmlOverlayElementDeps = {
   openSwingBlocDetail?: (country: SwingBlocCountry) => void;
   /** 5대양 해양활동 핀을 누르면 — 좌표로 날아간 뒤 상세 창을 연다 */
   openNavalActivityDetail?: (marker: NavalActivityHtmlMarker) => void;
+  /**
+   * 전장 사건 마커의 원형 숫자 배지(겹친 출처 수)를 누르면 — flyTo 없이
+   * 그 숫자만큼의 실제 보도·신호 목록을 우측 사이드바로 연다(2026-12-27).
+   */
+  openConflictClusterSources?: (marker: ConflictEventHtmlMarker) => void;
+  /** 속보 점(news-stream-neon)의 원형 숫자 배지 → 관점 N개 목록 사이트바 (flyTo 없음) */
+  openStreamPerspectives?: (marker: NewsStreamNeonMarker) => void;
 };
 
 /**
@@ -339,6 +349,10 @@ export function createDashboardHtmlOverlayElement(
         perspectiveCount: item.perspectives?.length ?? 1,
       },
       {
+        onCountClick: () => {
+          deps.skipNextGlobeClickRef.current = true;
+          deps.openStreamPerspectives?.(item);
+        },
         onClick: () => {
           deps.skipNextGlobeClickRef.current = true;
           deps.flyTo(item.lat, item.lng, 0.85);
@@ -483,47 +497,55 @@ export function createDashboardHtmlOverlayElement(
     );
   }
   if (item.displayKind === "europe-drone-incident") {
-    return createEuropeDroneIncidentBadge(
-      item,
-      deps.labelLanguage === "en" ? "en" : "ko",
-      {
-        onHover: (inc) => {
-          if (!inc) {
-            deps.handleHtmlMarkerHover(null);
-            return;
-          }
-          deps.handleHtmlMarkerHover(inc as unknown as GlobeDisplayPoint);
-        },
-        onClick: (inc) => {
-          deps.skipNextGlobeClickRef.current = true;
-          deps.flyTo(inc.lat, inc.lng, 0.72);
-          if (!openExternalUrl(inc.sourceUrl)) {
-            deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
-          }
-        },
+    const lang = deps.labelLanguage === "en" ? "en" : "ko";
+    return createEuropeDroneIncidentBadge(item, lang, {
+      onHover: (inc) => {
+        if (!inc) {
+          deps.handleHtmlMarkerHover(null);
+          return;
+        }
+        deps.handleHtmlMarkerHover(inc as unknown as GlobeDisplayPoint);
       },
-    );
+      // 2026-12-27 「드론 피격 클릭」 — flyTo 금지 · 상세 카드(머리말 드론 피격 · 일시 · 지역 · 요약 · 출처).
+      onClick: () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.openSelection({ kind: "war-event", item: warEventDetailFromEuropeDrone(item, lang) });
+      },
+    });
   }
   if (item.displayKind === "conflict-event") {
-    return createConflictEventBadge(
-      item,
-      deps.labelLanguage === "en" ? "en" : "ko",
+    const lang = deps.labelLanguage === "en" ? "en" : "ko";
+    return createConflictEventBadge(item, lang, {
+      onHover: (inc) => {
+        if (!inc) {
+          deps.handleHtmlMarkerHover(null);
+          return;
+        }
+        deps.handleHtmlMarkerHover(inc as unknown as GlobeDisplayPoint);
+      },
+      // 2026-12-27 — 드론 피격·공습·교전 마커도 클릭 시 flyTo 없이 상세 카드로.
+      onClick: (inc) => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.openSelection({ kind: "war-event", item: warEventDetailFromCluster(inc, lang) });
+      },
+      // 원형 숫자 배지 — 배지에 매겨진 숫자 N개만큼의 보도·신호 목록(우측 사이드바).
+      onCountClick: (inc) => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.openConflictClusterSources?.(inc);
+      },
+    });
+  }
+  if (item.displayKind === "firms-crosscheck") {
+    return createWarCrossCheckRing(
       {
-        onHover: (inc) => {
-          if (!inc) {
-            deps.handleHtmlMarkerHover(null);
-            return;
-          }
-          deps.handleHtmlMarkerHover(inc as unknown as GlobeDisplayPoint);
-        },
-        onClick: (inc) => {
-          deps.skipNextGlobeClickRef.current = true;
-          deps.flyTo(inc.lat, inc.lng, 0.72);
-          const url = inc.sources.find((s) => s.url)?.url;
-          if (!openExternalUrl(url)) {
-            deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
-          }
-        },
+        markerId: item.markerId,
+        lang: deps.labelLanguage === "en" ? "en" : "ko",
+        title: item.title,
+        distanceKm: item.distanceKm,
+        hoursApart: item.hoursApart,
+      },
+      {
+        onHover: (active) => deps.handleHtmlMarkerHover(active ? (item as unknown as GlobeDisplayPoint) : null),
       },
     );
   }

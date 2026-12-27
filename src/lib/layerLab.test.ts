@@ -17,6 +17,8 @@ const KEEP = [
   "showGemCoalPlants", "showGemOilGasPlants", "showGemNuclear", "showGemSolar",
   "showGemWind", "showGemHydro", "showGemGeothermal", "showGemBioenergy",
   // GEM 광산·산업 7종은 이번에 풀지 않았다 — 실험실에 그대로 남는다
+  // 전술창(2키) 「전쟁의 양상」 — 실데이터가 있는 세 키만 해제(2026-12-27)
+  "showWarZones", "showConflictZones", "showEuropeDroneIncidents",
 ];
 
 describe("layerLab", () => {
@@ -42,6 +44,27 @@ describe("layerLab", () => {
     expect(isLabPanelItem("escalation-signals")).toBe(false);
     const out = enforceLabTier({ ...DEFAULT_LAYER_PREFS, showEscalationSignals: true }, false);
     expect(out.showEscalationSignals).toBe(true);
+  });
+  it("전술창 전쟁 레이어 3개는 해제돼 lab 플래그와 무관하게 유지되고 패널에서도 보인다", () => {
+    const on = {
+      ...DEFAULT_LAYER_PREFS,
+      showWarZones: true,
+      showConflictZones: true,
+      showEuropeDroneIncidents: true,
+    };
+    for (const flag of [false, true]) {
+      const out = enforceLabTier(on, flag);
+      expect(out.showWarZones).toBe(true);
+      expect(out.showConflictZones).toBe(true);
+      expect(out.showEuropeDroneIncidents).toBe(true);
+    }
+    for (const id of ["war-zones", "conflict-zones", "europe-drone-incidents"]) {
+      expect(isLabPanelItem(id), id).toBe(false);
+    }
+    // 실데이터 없는 UCDP 는 실험실에 그대로 남는다(가짜 해제 금지)
+    expect(isLabLayerKey("showUcdpEvents")).toBe(true);
+    // 레거시 네온(통합 전장 이벤트로 대체)도 실험실에 남는다
+    expect(isLabLayerKey("showNorthKoreaMissileTests")).toBe(true);
   });
   it("뺀 레이어는 lab 플래그가 켜져도 OFF, 증거 키는 유지", () => {
     const on = { ...DEFAULT_LAYER_PREFS, showAis: true, showGemCement: true, showCrinkInfraRoad: true };

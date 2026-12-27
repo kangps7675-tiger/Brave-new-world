@@ -19,6 +19,8 @@ export type NewsSpotSidebarViewProps = {
   en: boolean;
   items: readonly NewsSpotItem[];
   placeLabel?: string;
+  /** 목록 머리말 — 기본은 「이 지점 속보」. 전장 사건 출처 목록은 다른 제목을 넘긴다 */
+  title?: string;
   selectedId?: string | null;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -49,6 +51,7 @@ export function NewsSpotSidebarView({
   en,
   items,
   placeLabel,
+  title,
   selectedId = null,
   onSelect,
   onClose,
@@ -64,7 +67,7 @@ export function NewsSpotSidebarView({
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-white/90">
-            {en ? "NEWS AT THIS SPOT" : "이 지점 속보"}
+            {title ?? (en ? "NEWS AT THIS SPOT" : "이 지점 속보")}
           </span>
           <span
             data-news-spot-count
@@ -103,6 +106,14 @@ export function NewsSpotSidebarView({
                 }`}
               >
                 <span className="flex items-center gap-1.5 font-mono text-micro tabular-nums text-white/50">
+                  {item.heading ? (
+                    <span
+                      data-news-spot-heading
+                      className="shrink-0 rounded-[2px] border border-[#c0392b]/60 bg-[#c0392b]/15 px-1 font-bold text-[#ffb3a8]"
+                    >
+                      {item.heading}
+                    </span>
+                  ) : null}
                   <span>{clockText(item.at, en)}</span>
                   {item.place ? <span className="truncate text-white/40">· {item.place}</span> : null}
                   {item.source ? <span className="truncate text-white/55">· {item.source}</span> : null}
@@ -138,6 +149,17 @@ export function NewsSpotSidebarView({
                   </span>
                 ) : null}
               </button>
+              {item.url ? (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-news-spot-link={item.id}
+                  className="inline-block px-3 pb-2 font-mono text-micro text-[#ffb08a] hover:underline"
+                >
+                  {en ? "Source link ↗" : "출처 링크 ↗"}
+                </a>
+              ) : null}
             </li>
           );
         })}
@@ -156,6 +178,7 @@ export type NewsSpotSidebarProps = {
   en: boolean;
   items: readonly NewsSpotItem[];
   placeLabel?: string;
+  title?: string;
   selectedId?: string | null;
   onSelect: (id: string) => void;
   onClose: () => void;

@@ -36,7 +36,7 @@ export const EMAIL_CONSENT_DEEP = {
     label: "심층 보고서 메일도 함께 받겠습니다 (선택)",
     items: [
       "이용 목적: 분야별 심층 보고서(줄글로 풀고 근거를 인용·주석으로 단 보고서) 발송. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에 한 통이 갑니다(하나만 고르면 주 1통, 7개를 다 고르면 매일). 확인 링크를 누른 직후에는 고른 분야를 1회씩 바로 보내 드리고, 그 뒤로는 이 요일 일정을 따릅니다. 분야는 메일의 링크에서 언제든 바꿀 수 있습니다",
-      "무료 범위는 정해지지 않았습니다. 일부는 나중에 유료가 될 수 있으며, 유료로 바뀌어도 동의 없이 결제되지 않습니다",
+      "Pro 요금은 첫 2개월 $29/월, 이후 $49/월로 준비 중이고 결제는 아직 열리지 않았습니다. 유료로 바뀌어도 동의 없이 결제되지 않습니다",
       "일간 브리핑과 심층 보고서는 따로 해지됩니다. 각 메일 맨 아래 「수신 해지」는 그 메일만 멈춥니다",
     ],
   },
@@ -44,7 +44,7 @@ export const EMAIL_CONSENT_DEEP = {
     label: "Also send me the in-depth reports (optional)",
     items: [
       "Purpose: in-depth reports written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get one report on the weekday of each topic you pick (one topic = weekly, all seven = daily). Right after you press the confirmation link, every topic you picked is sent once; after that the weekday schedule takes over. You can change topics any time from a link in the email",
-      "The free scope is not decided yet. Some may become paid later, and nothing is charged without your consent",
+      "Pro is being prepared at $29/mo for the first two months, then $49/mo; checkout is not open yet. Nothing is charged without your consent",
       "The daily briefing and the in-depth reports are unsubscribed separately: “Unsubscribe” at the bottom of each email stops only that email",
     ],
   },

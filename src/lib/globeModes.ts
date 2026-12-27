@@ -84,10 +84,10 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     labelEn: "Tactical",
     tagKo: "실시간",
     tagEn: "Live",
-    descKo: "전선·선박·군용기·훈련·탄착군·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
-    descEn: "Front line · ships · military aircraft · drills · impact zones · carriers · subs · order of battle (infrastructure off; right side is the news panel)",
-    toastKo: "전술창 · 전선·선박·군용기·훈련·탄착군 켜짐",
-    toastEn: "Tactical view · front, ships, military aircraft, drills, impact zones on",
+    descKo: "전선·전쟁/교전 구역·드론 피격·공습·UKMTO 해상 경보·미사일 낙하·위성 열감지 + 선박·군용기·훈련·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
+    descEn: "Front line · war/clash zones · drone strikes · airstrikes · UKMTO maritime alerts · missile impact zones · satellite thermal — plus ships, military aircraft, drills, carriers, subs and order of battle (infrastructure off; right side is the news panel)",
+    toastKo: "전술창 · 전선·전쟁구역·드론피격·공습·UKMTO·위성열감지 켜짐",
+    toastEn: "Tactical view · front, war zones, drone strikes, airstrikes, UKMTO, satellite heat on",
     patch: {
       showAis: true,
       showMilitaryActivity: true,
@@ -104,6 +104,19 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       showUsCarriers: true,
       showNuclearSubWatch: true,
       showMajorMilitaryOob: true,
+      // 2026-12-27 필성 지시 「전술창에서는 UKMTO나 드론 폭격이나 폭격 공격 전선진격 등 — 전쟁의 양상을 볼 수 있는」.
+      // 실데이터가 있는 것만 켠다(가짜 좌표·더미 없음):
+      //  · 전쟁 구역(Natural Earth 분쟁 + 활성 전투 전선) · 교전 구역(분쟁 + GDELT 전투 밀집)
+      //  · 통합 전장 이벤트(공습·미사일·드론·교전·폭발) · 유럽 드론 피격
+      //  · UKMTO 해상 경보 · 위성 열감지(FIRMS) · 우크라 공중위협(NEPTUN) · 이스라엘 공습경보
+      showWarZones: true,
+      showConflictZones: true,
+      showEuropeDroneIncidents: true,
+      showConflictEvents: true,
+      showFirmsFires: true,
+      showUkmtoIncidents: true,
+      showNeptun: true,
+      showTzevaAdom: true,
     },
     dotClass: "bg-cv-amber",
   },

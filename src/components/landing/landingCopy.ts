@@ -697,8 +697,8 @@ export function landingCopy(lang: LabelLanguage) {
         ],
       },
       betaNote: t(
-        "베타 · 가입 없이 무료. 유료 범위와 가격은 아직 정하지 않았습니다.",
-        "Beta · free to read · no account. Pricing for the paid scope is not decided yet.",
+        "베타 · 가입 없이 무료. Pro는 첫 2개월 $29/월, 이후 $49/월이고 아직 출시 준비 중이라 얼리버드 예약만 받습니다.",
+        "Beta · free to read · no account. Pro is $29/mo for the first two months, then $49/mo — still in preparation, early-bird reservations only.",
       ),
     },
 
@@ -727,8 +727,8 @@ export function landingCopy(lang: LabelLanguage) {
         {
           q: t("돈을 내야 하나요?", "Is it free, and what will it cost later?"),
           a: t(
-            "베타 기간에는 무료입니다. 유료 범위와 가격은 정해지지 않았습니다. 정해지면 시작 전에 먼저 알려 드립니다.",
-            "Reading is free during the beta. The paid scope and pricing are not decided. When they are, it will be said before anything starts.",
+            "베타 기간에는 무료로 읽습니다. Pro는 첫 2개월 $29/월, 그 뒤 $49/월이고 아직 출시 준비 중이라 결제는 열리지 않았습니다. 지금은 얼리버드 예약만 받고, 관측창 지구본, LIVE 방송, 속보 헤드라인, 원문 링크, A4 3줄 요약은 무료로 남습니다.",
+            "Reading is free during the beta. Pro is $29/mo for the first two months, then $49/mo; it is still in preparation, so checkout is not open and only early-bird reservations are taken. The observe globe, the live broadcast, flash headlines, source links and the 3-line A4 brief stay free.",
           ),
         },
         {

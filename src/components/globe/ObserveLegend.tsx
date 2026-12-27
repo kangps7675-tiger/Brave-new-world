@@ -13,10 +13,12 @@ import {
 } from "@/components/globe/OsintGroupedLegend";
 import {
   OBSERVE_LEGEND_GROUPS,
+  OBSERVE_NIGHT_TOGGLE,
   observeGroupCount,
   observeItemCount,
   observeItemOn,
   observeItemToggleUpdates,
+  observeNightOn,
   observeOverallCount,
   type ObserveLegendItem,
 } from "@/lib/observeLegend";
@@ -50,6 +52,7 @@ export function RollingCount({ value, className = "" }: { value: number; classNa
 /**
  * 관측창(인텔 다크) 우측 토글 범례 — 2026-12-27 최종 시안.
  * SIGNALS · NETWORK · ENERGY 세 그룹, 11개 스위치. 뉴스 속보창 자리를 대신한다.
+ * 맨 위에 배경 조명 「야경」 토글 하나가 따로 선다(기본 OFF · 11개 집계에는 안 들어간다).
  *
  * 손맛 UX(2026-12-27): 활성 상태 전환·스위치에 120~150ms 마이크로 전환, 그룹/전체 카운터가
  * 바뀔 때 숫자 롤링(`tabular-nums`). 이 범례는 어떤 소리도 내지 않는다(모바일 무음 원칙).
@@ -64,6 +67,7 @@ export function ObserveLegendView({
   onToggle,
 }: ObserveLegendViewProps) {
   const overall = observeOverallCount(prefs);
+  const nightOn = observeNightOn(prefs);
   const chipLabelPrefix = en ? "LEGEND" : "범례";
 
   const toggleItem = (item: ObserveLegendItem) => {
@@ -120,6 +124,50 @@ export function ObserveLegendView({
             data-observe-legend-scroll
             style={{ maxHeight: compact ? "44dvh" : "52dvh" }}
           >
+            {/* 야경 — 배경 조명 하나. 11개 핵심 항목과 따로 세고 기본은 OFF다 */}
+            <div
+              data-observe-legend-night={nightOn ? "1" : "0"}
+              className="border-b border-white/10"
+            >
+              <div
+                className="flex items-center gap-2 px-3 py-2 transition-colors duration-150 ease-out motion-reduce:transition-none"
+                style={{ backgroundColor: nightOn ? "rgba(255,255,255,0.045)" : "rgba(255,255,255,0)" }}
+              >
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                  <OsintSwatch shape={OBSERVE_NIGHT_TOGGLE.shape} color={OBSERVE_NIGHT_TOGGLE.color} />
+                </span>
+                <span
+                  className={`min-w-0 flex-1 truncate font-sans text-micro leading-4 transition-colors duration-150 ease-out motion-reduce:transition-none ${
+                    nightOn ? "text-white" : "text-white/70"
+                  }`}
+                >
+                  {en ? OBSERVE_NIGHT_TOGGLE.en : OBSERVE_NIGHT_TOGGLE.ko}
+                </span>
+                <span className="shrink-0 font-mono text-micro uppercase text-white/40">
+                  {nightOn ? (en ? "on" : "켜짐") : en ? "off" : "꺼짐"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={nightOn}
+                  aria-label={`${en ? OBSERVE_NIGHT_TOGGLE.en : OBSERVE_NIGHT_TOGGLE.ko} ${nightOn ? (en ? "on" : "켜짐") : en ? "off" : "꺼짐"}`}
+                  data-observe-legend-night-toggle
+                  onClick={() => onToggle(OBSERVE_NIGHT_TOGGLE.key, !nightOn)}
+                  className="relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none"
+                  style={{
+                    borderColor: nightOn ? OBSERVE_NIGHT_TOGGLE.color : "rgba(255,255,255,0.18)",
+                    backgroundColor: nightOn ? OBSERVE_NIGHT_TOGGLE.color : "rgba(255,255,255,0.06)",
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white transition-[left] duration-150 ease-out motion-reduce:transition-none"
+                    style={{ left: nightOn ? "calc(100% - 0.125rem - 0.75rem)" : "0.125rem" }}
+                  />
+                </button>
+              </div>
+            </div>
+
             {OBSERVE_LEGEND_GROUPS.map((group) => {
               const gc = observeGroupCount(prefs, group);
               return (

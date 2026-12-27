@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newsSpotCluster, toNewsSpotItem, type NewsSpotSource } from "@/lib/newsSpotCluster";
+import { newsSpotCluster, newsStreamPerspectiveItems, toNewsSpotItem, type NewsSpotSource } from "@/lib/newsSpotCluster";
 
 const NOW = Date.parse("2026-12-27T03:00:00Z");
 const H = 3_600_000;
@@ -79,5 +79,30 @@ describe("toNewsSpotItem — 실제 필드만 옮긴다", () => {
   it("flameVerdict만 있는 속보는 그 판정을 쓴다", () => {
     const item = toNewsSpotItem(row("a", 48, 37, 1, { flameVerdict: "likely" }), true);
     expect(item.verdict).toBe("Likely");
+  });
+});
+
+describe("newsStreamPerspectiveItems — 속보 점 숫자 배지 목록", () => {
+  it("배지 숫자(perspectives.length)와 목록 길이가 정확히 같다", () => {
+    const marker = {
+      kind: "war" as const,
+      ageMinutes: 30,
+      perspectives: [
+        { title: "Airstrike reported", link: "https://a.example/1", source: "Reuters", trustTier: 1 },
+        { title: "Strike hits port", link: "https://b.example/2", source: "AP", trustTier: 1 },
+        { title: "Ukraine front update", link: "https://c.example/3", source: "Kyiv Independent", trustTier: 2 },
+      ],
+    };
+    const items = newsStreamPerspectiveItems(marker, false, NOW);
+    expect(items).toHaveLength(marker.perspectives.length);
+    expect(items.every((i) => i.heading === "전쟁·전선")).toBe(true);
+    expect(items[0]!.source).toBe("Reuters");
+    expect(items[0]!.url).toBe("https://a.example/1");
+    expect(items[0]!.at).toBe(NOW - 30 * 60_000);
+    expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+  });
+
+  it("관점이 없으면 빈 목록 — 숫자 배지도 안 붙는다", () => {
+    expect(newsStreamPerspectiveItems({ kind: "tension", perspectives: [] }, true, NOW)).toEqual([]);
   });
 });

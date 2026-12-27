@@ -65,7 +65,7 @@ export type GroundInfraLayersProps = {
   osmSubstationsFc: FeatureCollection<Point>;
   osmTelecomSitesFc: FeatureCollection<Point>;
   selectedFacilityId: string | null;
-  /** 줌 6.5+ && 일반 모드 — 3D 시설·배선 표시 */
+  /** 줌 5.5+ && 일반 모드 — 3D 시설·배선 표시 */
   armed: boolean;
   /** 줌 9+ 또는 선택 시설 즉시조회 && 일반 모드 — OSM 4축 배선 표시 */
   osmArmed: boolean;
@@ -118,7 +118,7 @@ export const GroundInfraLayers = memo(function GroundInfraLayers({
               "fill-extrusion-vertical-gradient": true,
             }}
           />
-          {/* 군사 목적 전략 핵시설 — 검은 3D 매스. 일반 시설(8+)보다 먼저 6.5부터 그려
+          {/* 군사 목적 전략 핵시설 — 검은 3D 매스. 일반 시설(6+)보다 먼저 5.5부터 그려
               평양~삭간몰을 한 화면에 담는 저배율에서도 위치가 바로 읽히게 한다 */}
           <LooseLayer
             id={GROUND_STRATEGIC_NUCLEAR_LAYER_ID}

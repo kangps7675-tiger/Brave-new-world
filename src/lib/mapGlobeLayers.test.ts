@@ -71,8 +71,9 @@ describe("NASA FIRMS 불꽃 글로우 (FRP 강도·줌 크기)", () => {
     }
   });
 
-  it("줌 크기 표현식은 최상위 interpolate(zoom)이고 확대할수록 커진다", async () => {
+  it("줌 크기 표현식은 최상위 interpolate(zoom)이고 확대해도 아주 작게 머문다(코어 1.4~2.0px)", async () => {
     const { FIRMS_ICON_SIZE_BY_ZOOM } = await import("./mapGlobeLayers");
+    const { FIRMS_CORE_RADIUS_VB } = await import("./firmsFireIcons");
     const e = FIRMS_ICON_SIZE_BY_ZOOM as unknown[];
     expect(e[0]).toBe("interpolate");
     expect(e[2]).toEqual(["zoom"]);
@@ -94,10 +95,12 @@ describe("NASA FIRMS 불꽃 글로우 (FRP 강도·줌 크기)", () => {
     for (let i = 1; i < zoomed.length; i += 1) {
       expect(zoomed[i]![1]).toBeGreaterThanOrEqual(zoomed[i - 1]![1]);
     }
-    expect(zoomed[zoomed.length - 1]![1]).toBeGreaterThan(zoomed[0]![1]);
-    // 지구 전체(줌 1.5)에서도 너무 작지 않고, 최대 확대에서도 지구를 덮지 않는다
-    expect(zoomed[0]![1]).toBeGreaterThanOrEqual(0.3);
-    expect(Math.max(...pairs.map(([, v]) => v))).toBeLessThanOrEqual(1.05);
+    // 2026-12-27 — 옅은 안개 점: 표시 크기 6~8px, 코어 지름 1.4~2.0px (32px 스프라이트 기준)
+    const corePx = (iconSize: number) => 32 * iconSize * (FIRMS_CORE_RADIUS_VB / 16);
+    expect(zoomed[0]![1]).toBeGreaterThanOrEqual(0.18);
+    expect(corePx(zoomed[0]![1])).toBeGreaterThanOrEqual(1.4);
+    expect(corePx(Math.max(...pairs.map(([, v]) => v)))).toBeLessThanOrEqual(2.0);
+    expect(Math.max(...pairs.map(([, v]) => v))).toBeLessThanOrEqual(0.26);
   });
 });
 
