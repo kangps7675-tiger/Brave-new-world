@@ -1,5 +1,9 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import { OSINT_INFRA_KEYS, osintViewPatch } from "@/lib/osintVisualHierarchy";
+import {
+  CONFLICT_THEATER_DEFAULT_ON,
+  CONFLICT_THEATER_PREF_KEY,
+} from "@/lib/conflictEvents/theaterMeta";
 
 /**
  * 좌측 상단 「모드 선택 ▸」 드롭다운의 목적별 모드 3종(원클릭 프리셋).
@@ -84,10 +88,10 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     labelEn: "Tactical",
     tagKo: "실시간",
     tagEn: "Live",
-    descKo: "전선·전쟁/교전 구역·드론 피격·공습·UKMTO 해상 경보·미사일 낙하·위성 열감지 + 선박·군용기·훈련·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
-    descEn: "Front line · war/clash zones · drone strikes · airstrikes · UKMTO maritime alerts · missile impact zones · satellite thermal — plus ships, military aircraft, drills, carriers, subs and order of battle (infrastructure off; right side is the news panel)",
-    toastKo: "전술창 · 전선·전쟁구역·드론피격·공습·UKMTO·위성열감지 켜짐",
-    toastEn: "Tactical view · front, war zones, drone strikes, airstrikes, UKMTO, satellite heat on",
+    descKo: "진영색(서방/반서방) · 우크라 전선·본토 타격·공중위협 · 예멘–사우디·홍해 전장 이벤트 · 전쟁/교전 구역 · 드론 피격·공습·UKMTO · 미사일 낙하·위성 열감지 + 선박·군용기·훈련·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
+    descEn: "Faction shading (West / counter-West) · Ukraine front, strikes on Russia, air threats · Yemen–Saudi / Red Sea battle events · war/clash zones · drone strikes, airstrikes, UKMTO · missile impact zones, satellite heat — plus ships, military aircraft, drills, carriers, subs and order of battle (infrastructure off; right side is the news panel)",
+    toastKo: "전술창 · 진영색·우크라 전선·본토 타격·예멘–사우디·UKMTO·위성열감지 켜짐",
+    toastEn: "Tactical view · faction colors, Ukraine front, strikes on Russia, Yemen–Saudi, UKMTO, satellite heat on",
     patch: {
       showAis: true,
       showMilitaryActivity: true,
@@ -97,7 +101,11 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       showLaunchHazards: true,
       showAirTraffic: false,
       showClouds: false,
-      showFactionColors: false,
+      // 2026-12-27 필성 지시 「진영이랑 전술 모두 기본적으로 진영이랑 전술 켜지도록 설정」.
+      // 진영색 마스터(상한 면제) + 진영 블록(NATO·AUKUS·QUAD·CRINK 국가 음영)을 2키에서 켠다.
+      // factionMode(서방/반서방 ↔ 스윙·브릭스)는 사용자가 고른 값을 그대로 둔다.
+      showFactionColors: true,
+      showAlliedBlocs: true,
       // 2026-12-27 — 관측창에서 켜 둔 인프라 선·점(해저케이블·항로·배관·전력망·정유·LNG 등)은 전술창에서 내린다
       ...(Object.fromEntries(OSINT_INFRA_KEYS.map((key) => [key as string, false])) as Partial<LayerPrefs>),
       // 전술은 「누가 어디에 어떤 전력을 두고 있나」다. 출처·확인일이 있는 군사 OSINT를 더한다.
@@ -117,6 +125,13 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       showUkmtoIncidents: true,
       showNeptun: true,
       showTzevaAdom: true,
+      // 2026-12-27 필성 지시 「전술창에서는 러우전 실황 예멘-사우디 실황도 같이 보여야함」.
+      //  · 우크라 → 러시아(점령지 포함) 본토 타격 — GDELT 최신 속보 + 공개 보도 앵커, 모두 「보도·미확인」
+      //  · 전장 칩(기본 ON 13곳)을 전술창에서 빠짐없이 켜고, 예멘–사우디·홍해를 새 전장으로 분리
+      showUkraineStrikesOnRussia: true,
+      ...(Object.fromEntries(
+        CONFLICT_THEATER_DEFAULT_ON.map((theater) => [CONFLICT_THEATER_PREF_KEY[theater], true]),
+      ) as Partial<LayerPrefs>),
     },
     dotClass: "bg-cv-amber",
   },

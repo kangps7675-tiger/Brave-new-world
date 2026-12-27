@@ -1567,7 +1567,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     cadence: "Live GDELT · layer toggle",
     attribution: "GDELT · reported strikes on Russian targets (unverified)",
     notes:
-      "우크라이나 → 러시아(및 점령지) 타격. 러시아는 공식 실시간 방공 경보를 공개하지 않아 궤적·탄착 불가 — 자주 피격되는 지점(벨고로드·쿠르스크·엥겔스·세바스토폴·정유소 등) 앵커에 최신(24h) GDELT 속보가 러시아 표적 지명과 함께 있을 때만 점등. 모두 「보도·미확인」. NEPTUN(우크라로 오는 위협)의 반대 방향. NEXT_PUBLIC_CONFLICT_EVENTS_REPLACE_LEGACY(기본 on) 켜지면 conflict-events 로 대체되어 숨김 — 코드는 병행 롤백용으로 유지.",
+      "우크라이나 → 러시아(및 점령지) 타격. 러시아는 공식 실시간 방공 경보를 공개하지 않아 궤적·탄착 불가 — 자주 피격되는 지점(벨고로드·쿠르스크·엥겔스·세바스토폴·정유소 등) 앵커에 최신(24h) GDELT 속보가 러시아 표적 지명과 함께 있을 때만 실제 사건 좌표로 점등, 없으면 큐레이션 앵커 상위 5곳을 『앵커만 (라이브 없음)』으로 표시. 모두 「보도·미확인」. NEPTUN(우크라로 오는 위협)의 반대 방향. 2026-12-27 — conflict-events 대체에서 빼고 전술장(2키) 기본 ON 레이어로 되살렸다(데이터: GDELT 공개 + 공개 보도 기반 앵커).",
     status: "shipped",
     ingest: "live-api",
     commercialUse: "allowed",
@@ -1593,7 +1593,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     cadence: "렌더 시 즉시 병합 · geohash(정밀도5)+10km+2h+자카드≥0.34 클러스터링",
     attribution: "GDELT · NewFeeds (MIT) · news-geopolitics-rss 산하 매체 — 호버 시 개별 소스명 표시",
     notes:
-      "12개 전장(이란·우크라이나·대만·한국·레바논·시리아·쿠릴·발트·흑해·캅카스·일본·중앙아시아) 통합 이벤트 레이어. GDELT·NewFeeds·news-stream 원시 이벤트를 지오해시+시간+자카드 유사도로 클러스터링해 중복 핀을 제거하고, 독립 소스 수 기반 confidence(단일 보도/corroborated/high-confidence)를 매긴다. NEXT_PUBLIC_CONFLICT_EVENTS_REPLACE_LEGACY(기본 on)가 켜지면 korea-missile-incidents·ukraine-strikes-russia·china-theater-incidents·newfeeds-iran 4개 레거시 레이어를 대체해 숨긴다. 좌표 미확정 애매 케이스만 배치당 최대 8건 LLM(gazetteer id만 선택, 좌표 창작 금지)로 보강.",
+      "13개 전장(이란·우크라이나·예멘–사우디·대만·한국·레바논·시리아·쿠릴·발트·흑해·캅카스·일본·중앙아시아) 통합 이벤트 레이어. GDELT·NewFeeds·news-stream 원시 이벤트를 지오해시+시간+자카드 유사도로 클러스터링해 중복 핀을 제거하고, 독립 소스 수 기반 confidence(단일 보도/corroborated/high-confidence)를 매긴다. NEXT_PUBLIC_CONFLICT_EVENTS_REPLACE_LEGACY(기본 on)가 켜지면 korea-missile-incidents·china-theater-incidents·newfeeds-iran 3개 레거시 레이어를 대체해 숨긴다(2026-12-27 ukraine-strikes-russia는 전술장 기본 ON 레이어로 복귀). 좌표 미확정 애매 케이스만 배치당 최대 8건 LLM(gazetteer id만 선택, 좌표 창작 금지)로 보강.",
     status: "shipped",
     ingest: "mapped-existing",
     dataLicense: "upstream",

@@ -57,6 +57,7 @@ export type UseIncidentMarkersOptions = {
   showConflictEvents: boolean;
   showConflictTheaterIran: boolean;
   showConflictTheaterKorea: boolean;
+  showConflictTheaterYemen: boolean;
   showConflictTheaterLebanon: boolean;
   showConflictTheaterSyria: boolean;
   showConflictTheaterTaiwan: boolean;
@@ -94,6 +95,7 @@ export function useIncidentMarkers(opts: UseIncidentMarkersOptions) {
     showConflictEvents,
     showConflictTheaterIran,
     showConflictTheaterKorea,
+    showConflictTheaterYemen,
     showConflictTheaterLebanon,
     showConflictTheaterSyria,
     showConflictTheaterTaiwan,
@@ -156,7 +158,10 @@ export function useIncidentMarkers(opts: UseIncidentMarkersOptions) {
   }, [scoredEvents, showNorthKoreaMissileTests]);
 
   const russiaStrikeIncidentMarkers = useMemo<RussiaStrikeIncidentHtmlMarker[]>(() => {
-    if (conflictEventsReplaceLegacy() || !showUkraineStrikesOnRussia) return [];
+    // 2026-12-27 — 우크라 → 러시아(점령지 포함) 본토 타격을 conflict-events 대체에서 빼고
+    // 전술장(2키) 기본 ON 레이어로 되살렸다. 새 GDELT 속보(24h)에 러시아 표적 지명이 있으면
+    // 그 지점에만 점등, 없으면 큐레이션 앵커(자주 피격지)를 「앵커만 (라이브 없음)」으로 보여 준다.
+    if (!showUkraineStrikesOnRussia) return [];
     return activateRussiaStrikeIncidents(scoredEvents).map((item) => ({
       ...item,
       markerId: `ua-strike-ru-${item.id}`,
@@ -182,6 +187,7 @@ export function useIncidentMarkers(opts: UseIncidentMarkersOptions) {
   }, [
     showConflictTheaterIran,
     showConflictTheaterKorea,
+    showConflictTheaterYemen,
     showConflictTheaterLebanon,
     showConflictTheaterSyria,
     showConflictTheaterTaiwan,

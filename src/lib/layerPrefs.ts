@@ -9,6 +9,8 @@ import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON, readFirstVisitDevi
 import { DEFAULT_FACTION_MODE, parseFactionMode, type FactionMode } from "@/lib/factionModes";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
 import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
+import { globeModePatch } from "@/lib/globeModes";
+import { GLOBE_MODE_STORAGE_KEY } from "@/lib/globeModePref";
 /*
  * 상업 게이트 — layerPrefGate 는 LayerPrefs 를 **타입으로만** 가져가므로
  * (import type) 런타임 순환 참조가 생기지 않는다.
@@ -39,6 +41,14 @@ const OBSERVE_NIGHT_OFF_KEY = "straitdesk-observe-night-off-v1";
  * 그 뒤 사용자가 범례에서 바꾼 값은 저장되어 그대로 존중된다.
  */
 const OBSERVE_GLOBAL_DEFAULT_ON_KEY = "straitdesk-observe-global-default-on-v1";
+/**
+ * 전술창(2키) 새 기본 프리셋 1회 정착(2026-12-27) — 「진영이랑 전술 모두 기본적으로 진영이랑 전술
+ * 켜지도록 설정」·「전술창에서는 러우전 실황 예멘-사우디 실황도 같이 보여야함」.
+ * 저장된 마지막 모드가 전술창인 재방문자는 저장본에 옛 전술 상태(진영색 OFF·본토 타격 OFF·전장 칩)
+ * 가 남아 있어 새 기본값이 들어오지 않는다. 데스크톱·일반 모드에서 딱 한 번 전술 프리셋을 맞춘다.
+ * 그 뒤 범례·패널에서 수동으로 끄면 저장값을 그대로 존중한다. 모바일 좁은 화면은 건드리지 않는다.
+ */
+const TACTICAL_GLOBAL_DEFAULT_ON_KEY = "straitdesk-tactical-global-default-on-v1";
 /**
  * 전략·군사시설 3D 기본 ON — 2026-12-27 필성 지시(「전략시설은 기본적으로 3d로 보여야」·「군사시설도 마찬가지」).
  * 관측창 데스크톱 프리셋(observe-intel)이 새 방문자에게 이 두 레이어를 켜지만,
@@ -313,6 +323,8 @@ export type LayerPrefs = {
   showConflictEvents: boolean;
   showConflictTheaterUkraine: boolean;
   showConflictTheaterIran: boolean;
+  /** 예멘–사우디·홍해 전장 (후티·바브엘만데브·사우디 피격) — 2026-12-27 추가 */
+  showConflictTheaterYemen: boolean;
   showConflictTheaterLebanon: boolean;
   showConflictTheaterSyria: boolean;
   showConflictTheaterTaiwan: boolean;
@@ -541,6 +553,7 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showConflictEvents: true,
   showConflictTheaterUkraine: true,
   showConflictTheaterIran: true,
+  showConflictTheaterYemen: true,
   showConflictTheaterLebanon: true,
   showConflictTheaterSyria: true,
   showConflictTheaterTaiwan: true,
@@ -833,15 +846,39 @@ function settleFacility3dDefaultOn(prefs: LayerPrefs): LayerPrefs {
 function settleLayerPrefDefaults(prefs: LayerPrefs): LayerPrefs {
   return stripLegacyConflictPrefs(
     settleObservationNightOff(
-      settleObserveGlobalDefaultOn(
-        settleFacility3dDefaultOn(
-          settleLogisticsInfraDefaultOff(
-            settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+      settleTacticalGlobalDefaultOn(
+        settleObserveGlobalDefaultOn(
+          settleFacility3dDefaultOn(
+            settleLogisticsInfraDefaultOff(
+              settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+            ),
           ),
         ),
       ),
     ),
   );
+}
+
+/** 전술창 새 기본 프리셋 — 저장된 마지막 모드가 전술창인 데스크톱 재방문자에게 1회 적용 */
+function settleTacticalGlobalDefaultOn(prefs: LayerPrefs): LayerPrefs {
+  if (!shouldPersistLayerPrefs()) return prefs;
+  try {
+    if (localStorage.getItem(TACTICAL_GLOBAL_DEFAULT_ON_KEY)) return prefs;
+    localStorage.setItem(TACTICAL_GLOBAL_DEFAULT_ON_KEY, "1");
+    let storedMode: string | null = null;
+    try {
+      storedMode = localStorage.getItem(GLOBE_MODE_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    if (storedMode !== "tactical") return prefs;
+    const device = readFirstVisitDevice();
+    // 모바일·좁은 화면 보호 — 전술 프리셋을 강제로 켜지 않는다
+    if (device.compact) return prefs;
+    return { ...prefs, ...globeModePatch("tactical") };
+  } catch {
+    return prefs;
+  }
 }
 
 /** 관측창 11개 핵심 범례 — 저장본에 1회 적용(데스크톱만, 모바일 경량 유지는 그대로) */

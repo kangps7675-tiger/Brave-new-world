@@ -3,12 +3,15 @@ import type { ConflictTheater } from "@/lib/conflictEvents/types";
 /**
  * 전장 칩·골든 샘플 정본.
  *
- * 시급(교전·압박): 이란 > 우크라 > 대만 > 한국 > 레바논 > 시리아
+ * 시급(교전·압박): 이란 > 우크라 > 대만 > 한국 > 예멘–사우디 > 레바논 > 시리아
  * 커버리지 공백(대단층선): 쿠릴 > 발트 > 흑해 > 캅카스 > 중앙아
  * 일본: 난세이·센카쿠·독도·동해(일본해)·서태평양 영해
  * 남중국해: 스프래틀리·파라셀·스카버러 등
  *
- * 기본 노출 12전장. 중앙아시아만 기본 OFF. 칩 0개 = 빈 화면.
+ * 예멘–사우디(2026-12-27 추가) — 후티·홍해·바브엘만데브·사우디 피격 지명(GDELT·RSS·NewFeeds)을
+ * 이란 전장과 분리해 전술장(2키)에서 따로 켜고 본다. 좌표는 gazetteer 실지명만 쓴다.
+ *
+ * 기본 노출 13전장. 중앙아시아만 기본 OFF. 칩 0개 = 빈 화면.
  */
 export const CONFLICT_THEATER_META: Record<
   ConflictTheater,
@@ -27,6 +30,7 @@ export const CONFLICT_THEATER_META: Record<
   ukraine: { ko: "우크라이나", en: "Ukraine", goldQuota: 16, defaultOn: true, track: "urgency" },
   taiwan: { ko: "대만", en: "Taiwan", goldQuota: 12, defaultOn: true, track: "urgency" },
   korea: { ko: "한국", en: "Korea", goldQuota: 10, defaultOn: true, track: "urgency" },
+  yemen: { ko: "예멘·사우디", en: "Yemen · Saudi", goldQuota: 6, defaultOn: true, track: "urgency" },
   "south-china-sea": {
     ko: "남중국해",
     en: "South China Sea",
@@ -63,6 +67,7 @@ export const CONFLICT_THEATER_ORDER: ConflictTheater[] = [
   "ukraine",
   "taiwan",
   "korea",
+  "yemen",
   "south-china-sea",
   "kuril",
   "baltic",
@@ -78,6 +83,7 @@ export const CONFLICT_THEATER_PREF_KEY: Record<
   ConflictTheater,
   | "showConflictTheaterUkraine"
   | "showConflictTheaterIran"
+  | "showConflictTheaterYemen"
   | "showConflictTheaterLebanon"
   | "showConflictTheaterSyria"
   | "showConflictTheaterTaiwan"
@@ -92,6 +98,7 @@ export const CONFLICT_THEATER_PREF_KEY: Record<
 > = {
   ukraine: "showConflictTheaterUkraine",
   iran: "showConflictTheaterIran",
+  yemen: "showConflictTheaterYemen",
   lebanon: "showConflictTheaterLebanon",
   syria: "showConflictTheaterSyria",
   taiwan: "showConflictTheaterTaiwan",
@@ -108,6 +115,7 @@ export const CONFLICT_THEATER_PREF_KEY: Record<
 export const CONFLICT_THEATER_PANEL_ID: Record<ConflictTheater, string> = {
   ukraine: "conflict-theater-ukraine",
   iran: "conflict-theater-iran",
+  yemen: "conflict-theater-yemen",
   lebanon: "conflict-theater-lebanon",
   syria: "conflict-theater-syria",
   taiwan: "conflict-theater-taiwan",
