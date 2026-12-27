@@ -1458,3 +1458,9 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **사진**: 출처 기사 페이지의 대표 이미지(og:image)를 서버가 찾아 훈련 출처의 `imageUrl`에 붙인다(`exercisePhoto.ts`, `/api/military-exercises`가 파생 훈련 앞 8건만, 건당 2초, `fetchArticleOgImage`가 robots.txt를 지키고 인스턴스 안에서 6시간 기억). 사용자가 준 주소는 받지 않고 훈련 목록이 이미 든 출처 주소만 써서 서버 쪽 요청 위조 길을 열지 않는다. 구글 뉴스 중계 주소는 구글 로고가 나와서 건너뛴다. 사진이 없거나 `http(s)`가 아니면 사진 칸 자체를 그리지 않고, 있으면 「사진: ○○ 기사의 대표 이미지입니다. 이 훈련의 현장 사진이 아닐 수 있습니다.」를 붙인다. 기사 사진을 우리 서버에 저장하지는 않는다(주소만 갖고 브라우저가 출처에서 바로 받는다).
 - **테스트**: `ExerciseBriefingParchment.test.ts`(구조·사진 문구·요약 없음), `exercisePhoto.test.ts`.
 - **한계**: 사진이 붙는 훈련은 뉴스에서 파생된 앞 8건뿐이고 손으로 정리한 훈련(`exerciseBriefs.ts`)과 D1 훈련에는 붙지 않는다. 기사 대표 이미지는 훈련과 무관한 일반 사진일 수 있어 문구로 밝혔다. 한국어 화면에서도 기사 원제는 영어 그대로 나온다(번역하지 않음). 실제 브라우저가 아니라 정적 렌더를 크롬으로 찍어 봤고(모의 이미지, Wanted Sans 글꼴은 로드 안 됨), 실서버 사진 적중률은 재지 못했다.
+
+## 항모 마커는 GPS 교란 레이어와 상관없이 보인다 (2026-12-28, 필성 지시)
+
+「항모랑 주요함선 전술창에서 보여야함. 왜 안보임」. `useLiveOverlayMarkers`가 GPS 교란 레이어(`showGpsInterference`)가 켜져 있으면 미국·타국 항모 목록을 통째로 비웠다(옛 「GPSJam 솔로」 규칙). GPS 교란은 첫 화면과 관측창 기본 ON이고 전술창 프리셋은 이 키를 끄지 않아, `showUsCarriers`가 켜져 있어도 항모가 늘 안 보였다. 이제 항모는 `showUsCarriers`와 경제 보기 여부만 따른다. 테스트는 `useLiveOverlayMarkers.carriers.test.ts`(소스 문자열 검사).
+- **함선(AIS)은 이 규칙과 무관하다**: 군함·상선 AIS는 원래 GPS 값으로 가리지 않는다. 다만 Ultra-Lite(레이어 상한 16)에서 전술 프리셋을 누르면 상한 때문에 `showAis`·`showNuclearSubWatch`·`showMajorMilitaryOob`가 꺼진다(2026-12-28 프리셋 적용 계산으로 확인). 일반 모드(상한 30)에서는 모두 켜진다.
+- **한계**: 화면은 보지 못했다(브라우저·WebGL 없음). 항모 위치 자료(`usCarriers`·`foreignCarriers`)가 비어 있거나 화면 밖이면 여전히 안 보인다.
