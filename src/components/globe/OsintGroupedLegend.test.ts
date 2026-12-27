@@ -105,8 +105,34 @@ describe("OsintGroupedLegend — 펼친 그룹 패널", () => {
     expect(ixp).toContain("(출처 미연결)");
   });
 
+  it("정유시설·대형 댐이 에너지 그룹에 있고, 상세 카드에 실제 출처가 뜬다", () => {
+    const out = html({ open: true });
+    expect(out).toContain('data-osint-legend-item="oil-refineries"');
+    expect(out).toContain('data-osint-legend-toggle-pref="showOilRefineries"');
+    expect(out).toContain('data-osint-legend-item="dams"');
+    expect(out).toContain('data-osint-legend-toggle-pref="showDams"');
+    expect(out).toContain('data-osint-legend-why="oil-refineries"');
+    expect(out).toContain("공습·가동 중단 시 휘발유·디젤 가격 직결");
+    expect(out).toContain("파괴·차단 시 전력·식수·하류 도시 마비");
+    const refinery = html({ open: true, detailId: "oil-refineries" });
+    expect(refinery).toContain('data-osint-legend-detail-card="oil-refineries"');
+    expect(refinery).toContain("Climate TRACE (CC BY 4.0)");
+    const dam = html({ open: true, detailId: "dams" });
+    expect(dam).toContain('data-osint-legend-detail-card="dams"');
+    expect(dam).toContain("Global Dam Watch v1.0");
+    // 두 레이어는 관측창 기본 ON (관측창 프리셋) — 관측창 프리셋을 씌운 prefs 로 확인
+    const observePrefs = { ...DEFAULT_LAYER_PREFS, showOilRefineries: true, showDams: true };
+    const on = html({ open: true, prefs: observePrefs });
+    expect(on).toMatch(
+      /data-osint-legend-toggle-pref="showOilRefineries"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-osint-legend-toggle-pref="showOilRefineries"/,
+    );
+    expect(on).toMatch(
+      /data-osint-legend-toggle-pref="showDams"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-osint-legend-toggle-pref="showDams"/,
+    );
+  });
+
   it("마커 모양 스와치가 모양마다 그려진다", () => {
-    const shapes = ["glow", "dot", "ring", "diamond", "square", "line", "dash", "hatch", "fill", "aircraft", "ship", "star", "arc"] as const;
+    const shapes = ["glow", "dot", "ring", "diamond", "square", "line", "dash", "hatch", "fill", "aircraft", "ship", "star", "triangle", "arc"] as const;
     for (const shape of shapes) {
       const svg = renderToStaticMarkup(createElement(OsintSwatch, { shape, color: "#ff6a2b" }));
       expect(svg).toContain("<svg");

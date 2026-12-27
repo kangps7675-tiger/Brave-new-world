@@ -274,3 +274,62 @@ describe("미사일·발사체 낙하 위험구역 호버 카드", () => {
     }
   });
 });
+
+describe("인프라 커서 옆 카드 — 정유시설·대형 댐", () => {
+  const staticPoint = (kind: string, name: string, meta: Record<string, string | number | null>) =>
+    ({
+      id: `p-${kind}`,
+      markerId: `static-p-${kind}`,
+      displayKind: "static",
+      kind,
+      name,
+      lat: 22.3,
+      lng: 69.8,
+      meta,
+    }) as never;
+
+  it("정유시설에 커서를 올리면 이름·종류·국가·한 줄 의미·출처가 커서 옆 카드에 뜬다", () => {
+    const point = staticPoint("oil-refinery", "RPL Jamnagar Refinery", {
+      source: "climate-trace-v6",
+      country: "IND",
+      capacityBpd: 1369000,
+      assetType: "Deep Conversion",
+      owner: "Reliance Industries Ltd",
+    });
+    expect(resolveHoverLayerId(baseParams({ hoveredPoint: point }))).toBe("oil-refineries");
+    const card = buildHoverCard(baseParams({ hoveredPoint: point }));
+    expect(card.kind).toBe("static");
+    if (card.kind !== "static") throw new Error("static 카드여야 한다");
+    expect(card.title).toBe("RPL Jamnagar Refinery");
+    expect(card.detail).toContain("정유공장");
+    expect(card.detail).toContain("인도");
+    expect(card.body).toBe("공습·가동 중단 시 휘발유·디젤 가격 직결");
+    expect(card.meta).toContain("정제능력 1,369,000 bbl/일");
+    expect(card.meta).toContain("Climate TRACE (CC BY 4.0)");
+    // 예전처럼 meta 첫 키를 "source: climate-trace-v6" 로 흘리지 않는다
+    expect(card.meta).not.toContain("source: climate-trace-v6");
+  });
+
+  it("대형 댐은 높이·저수량·Global Dam Watch 출처가 뜬다", () => {
+    const point = staticPoint("dam", "Owen Falls", {
+      source: "gdw-v1",
+      country: "Uganda",
+      river: "White Nile",
+      damType: "Lake Control Dam",
+      heightM: 30,
+      capacityMcm: 204800,
+      year: 1954,
+      mainUse: "Hydroelectricity",
+    });
+    expect(resolveHoverLayerId(baseParams({ hoveredPoint: point }))).toBe("dams");
+    const card = buildHoverCard(baseParams({ hoveredPoint: point }));
+    expect(card.kind).toBe("static");
+    if (card.kind !== "static") throw new Error("static 카드여야 한다");
+    expect(card.title).toBe("Owen Falls");
+    expect(card.detail).toContain("대형 댐");
+    expect(card.detail).toContain("Uganda");
+    expect(card.body).toBe("파괴·차단 시 전력·식수·하류 도시 마비");
+    expect(card.meta).toContain("높이 30 m");
+    expect(card.meta).toContain("Global Dam Watch v1.0");
+  });
+});

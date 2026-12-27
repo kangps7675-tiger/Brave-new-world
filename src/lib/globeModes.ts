@@ -7,7 +7,7 @@ import { osintViewPatch } from "@/lib/osintVisualHierarchy";
  * 지구본 아래 체크박스 줄(`ExternalLayerChips`)에는 성격이 다른 스위치가 한 줄에 섞여 있다.
  * 전선·선박·군용기(실시간 움직임), 진영색(대전략), 인텔·지형(바탕), 72시간 재생(재생)을
  * 목적별로 묶어 「관측 / 전술 / 트레이더(상황판)」 세 프리셋으로 한 번에 맞춘다.
- *  1 관측   — 지구본 주인공(야경 · 사건 핀 · 열점 · 경보)
+ *  1 관측   — 인텔 다크 지도에 인프라 · 항공모함 위치 · 훈련 구역 · 사건 콜아웃만(야경 없음)
  *  2 전술   — 지구본 주인공(전선 · 항모 · 군용기 · 훈련 · 탄착군)
  *  3 트레이더 — 풀스크린 「트레이더 상황판」이 주인공. 무거운 레이어는 끄고 보드가 자료를 직접 보여 준다.
  *
@@ -42,6 +42,8 @@ export type GlobeModeDef = {
   patch: Partial<LayerPrefs>;
   /** 닫힌 버튼에 붙는 아주 작은 점 색 */
   dotClass: string;
+  /** 이 모드를 고르면 함께 맞추는 바탕 지도. 없으면 바탕 지도는 그대로 둔다 */
+  basemap?: "intel" | "terrain";
 };
 
 /** 팝오버에 보여 주는 순서 — 1 → 2 → 3 */
@@ -61,30 +63,17 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     labelEn: "Observe",
     tagKo: "OSINT 관측",
     tagEn: "OSINT view",
-    descKo: "야경 없이 인프라(케이블·항로·배관)와 사건 핀·열점·UKMTO·경보·GPS 재밍·군용기만",
-    descEn: "No night lights — infrastructure (cables, lanes, pipelines) plus event pins, hotspots, UKMTO, alerts, GPS jamming and military aircraft",
-    toastKo: "관측 모드 · 야경 끄고 인프라·신호 표시",
-    toastEn: "Observe mode · night off, infrastructure and signals on",
+    descKo: "인텔 다크 지도에 인프라(케이블·항로·배관·LNG·IXP·AI 데이터센터·정유·댐)와 항공모함 위치, 훈련 구역, 사건 콜아웃만",
+    descEn: "Intel dark map with infrastructure (cables, lanes, pipelines, LNG, IXP, AI data centers, refineries, dams), carrier locations, training zones and event callouts only",
+    toastKo: "관측 모드 · 인프라·항모·훈련구역·사건 콜아웃만 (인텔 지도)",
+    toastEn: "Observe mode · infrastructure, carriers, training zones and event callouts only (intel map)",
+    /** 관측창은 인텔 다크 지도가 기본 — 지형에서 관측으로 오면 바탕 지도를 되돌린다 */
+    basemap: "intel",
     patch: {
-      // 2026-12-27 필성 지시 — 관측창은 야경을 끄고 그 자리에 인프라를 넣는다(3계열 위계).
+      // 2026-12-27 필성 지시(「관측창엔 인프라랑 항모위치 훈련구역 사건 콜아웃 제외 안보이는걸로」).
+      // 관측창 기본값은 osintViewPatch("observe-intel") 한 곳이 정한다 —
+      // 인프라·항모·훈련구역·사건 콜아웃만 켜고 나머지 레이어는 전부 내린다(범례에서 개별 토글 가능).
       ...(osintViewPatch("observe-intel") as Partial<LayerPrefs>),
-      showAis: false,
-      showAirTraffic: false,
-      showFactionColors: false,
-      showUkraineControl: false,
-      showClouds: false,
-      showMilitaryExercises: false,
-      showMilitaryWarningZones: false,
-      showLaunchHazards: false,
-      showNightSide: false,
-      // 관측은 「지금 어디서 뭐가 터졌나」다. 속보 판정을 받치는 센서만 켰다.
-      showConflictEvents: true,
-      showFirmsFires: true,
-      showUkmtoIncidents: true,
-      showNavareaWarnings: true,
-      showTzevaAdom: true,
-      showGpsInterference: true,
-      showNeptun: true,
     },
     dotClass: "bg-cv-termText3",
   },
@@ -184,6 +173,11 @@ export function globeModeToast(id: GlobeModeId, lang: GlobeModeLang): string {
 /** 이 모드가 맞추는 레이어 값(복사본이 아니라 고정 상수 — 읽기 전용으로 쓴다) */
 export function globeModePatch(id: GlobeModeId): Readonly<Partial<LayerPrefs>> {
   return GLOBE_MODES[id].patch;
+}
+
+/** 이 모드를 고르면 함께 맞추는 바탕 지도 — 없으면 null(그대로 둔다) */
+export function globeModeBasemap(id: GlobeModeId): "intel" | "terrain" | null {
+  return GLOBE_MODES[id].basemap ?? null;
 }
 
 /** 지금 레이어 상태에 이 모드를 그대로 씌운 값 — 없는 키는 건드리지 않는다 */
