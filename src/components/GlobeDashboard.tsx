@@ -304,6 +304,14 @@ import { SituationPill } from "@/components/intel/SituationPill";
 import { TankerVipSurgeBadge } from "@/components/globe/TankerVipSurgeBadge";
 import type { TankerVipSurge } from "@/lib/tankerVipSurge";
 import { buildTankerSurgeTrailGeoJson } from "@/lib/tankerSurgeTrails";
+import { useMilTrackTrails } from "@/components/globe/hooks/useMilTrackTrails";
+import {
+  MIL_TRAIL_WINDOW_MS,
+  buildEffectiveMilTracks,
+  buildMilTrailsGeoJson,
+  detectMilStandoffs,
+  type MilStandoff,
+} from "@/lib/milTrackTrails";
 import {
   buildShockwaveLinks,
   extractShockwaveKeywords,
@@ -822,6 +830,13 @@ const HOVER_CALLOUT_CLOSE_MS = 1200;
 const EMPTY_LIST: never[] = [];
 /** 지상 시설 3D 이상 연동 — 감지된 이상이 없을 때의 고정 빈 목록 */
 const EMPTY_GROUND_ENERGY_ANOMALIES: EnergyAnomaly[] = [];
+/** 군용기·함정 페이드아웃 항적/대치 링이 없을 때의 고정 빈 값 — 매 렌더 새 객체를 만들지 않는다 */
+const EMPTY_MIL_TRAILS_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
+const EMPTY_MIL_STANDOFFS: MilStandoff[] = [];
+const EMPTY_MIL_TRACK_OVERLAY: { trails: FeatureCollection; standoffs: MilStandoff[] } = {
+  trails: EMPTY_MIL_TRAILS_FC,
+  standoffs: EMPTY_MIL_STANDOFFS,
+};
 
 /** 물리 신호 수신함 스냅샷의 서버 렌더 기본값 — 매번 새 `[]`를 만들면 구독이 무한히 돈다 */
 const EMPTY_PHYSICAL_FLASH_INBOX: PhysicalFlashInboxItem[] = [];
@@ -5693,6 +5708,65 @@ function GlobeDashboardView({
     onFeedStatus: handleVesselAirFeed,
   });
 
+  /**
+   * 군용기·해군 함정 페이드아웃 항적 + 대치·근접 관측 지점.
+   * 이미 쌓인 D1 위치 이력(adsb_track_history · ais_position_history)만 읽는다 — 새 유료 API 0원.
+   * 레이어가 켜져 있을 때만 5분마다 폴링하고, 초경량(ultraLite)·지경학에서는 끈다.
+   */
+  const milTrailsActive =
+    !isEconomyViewer && !ultraLite && (showMilitaryActivity || (showAis && showAisMilitary));
+  const { data: milTrailHistory } = useMilTrackTrails(milTrailsActive);
+  /** 꼬리선 감쇠는 시간이 지나면 저절로 옅어진다 — 1분마다 다시 굽는다 */
+  const [milTrailNowMs, setMilTrailNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!milTrailsActive) return;
+    setMilTrailNowMs(Date.now());
+    const id = window.setInterval(() => setMilTrailNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [milTrailsActive]);
+
+  const milTrackOverlay = useMemo<{ trails: FeatureCollection; standoffs: MilStandoff[] }>(() => {
+    if (!milTrailsActive || !milTrailHistory) return EMPTY_MIL_TRACK_OVERLAY;
+    const nowMs = Math.max(milTrailNowMs, Date.now());
+    const milLive = !vesselAirFeed.mil?.stale && !vesselAirFeed.mil?.demo;
+    const aisLive = !vesselAirFeed.ais?.stale && !vesselAirFeed.ais?.demo;
+    const shipTrailsOn = showAis && showAisMilitary;
+    const liveAt = showMilitaryActivity
+      ? vesselAirFeed.mil?.asOf ?? vesselAirFeed.mil?.receivedAt ?? vesselAirFeed.ais?.asOf ?? null
+      : vesselAirFeed.ais?.asOf ?? vesselAirFeed.ais?.receivedAt ?? null;
+    const tracks = buildEffectiveMilTracks({
+      aircraft: showMilitaryActivity ? milTrailHistory.aircraft : [],
+      ships: shipTrailsOn ? milTrailHistory.ships : [],
+      liveAircraft: showMilitaryActivity && milLive ? milAircraft : [],
+      liveShips: shipTrailsOn && aisLive ? aisVessels : [],
+      liveAt,
+      nowMs,
+      windowMs: MIL_TRAIL_WINDOW_MS,
+    });
+    const allTracks = [...tracks.aircraft, ...tracks.ships];
+    const trails = buildMilTrailsGeoJson(allTracks, nowMs, MIL_TRAIL_WINDOW_MS);
+    const standoffs = detectMilStandoffs(allTracks);
+    if (trails.features.length === 0 && standoffs.length === 0) return EMPTY_MIL_TRACK_OVERLAY;
+    return { trails, standoffs };
+  }, [
+    aisVessels,
+    milAircraft,
+    milTrailHistory,
+    milTrailNowMs,
+    milTrailsActive,
+    showAis,
+    showAisMilitary,
+    showMilitaryActivity,
+    vesselAirFeed.ais?.asOf,
+    vesselAirFeed.ais?.demo,
+    vesselAirFeed.ais?.receivedAt,
+    vesselAirFeed.ais?.stale,
+    vesselAirFeed.mil?.asOf,
+    vesselAirFeed.mil?.demo,
+    vesselAirFeed.mil?.receivedAt,
+    vesselAirFeed.mil?.stale,
+  ]);
+
 
   // 지경학: 군용·전선 레이어가 soft patch 등으로 켜져도 즉시 OFF
   useEffect(() => {
@@ -8051,6 +8125,8 @@ function GlobeDashboardView({
     basemapMode,
     ultraLite,
     tankerSurgeTrails: tankerSurgeTrailsGeoJson,
+    milTrackTrails: milTrackOverlay.trails,
+    milStandoffs: milTrackOverlay.standoffs,
     shockwaveArcs: shockwaveArcsGeoJsonFc,
     onWebglContextLost: handleWebglContextLost,
     mapInteractiveLayerIds,
