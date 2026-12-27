@@ -823,6 +823,37 @@ const POINT_HIT_MAX_PX = 14;
 const SMALL_DOT_KINDS: ReadonlySet<string> = new Set(["military-base", "airport", "port"]);
 const TINY_DOT_KINDS: ReadonlySet<string> = new Set(["airport", "port"]);
 
+/**
+ * 인프라 정적 점 — 2026-12-27 시안: 불투명한 왕동그라미(스티커) 대신
+ * 작은 코어 + 반투명 방사형 글로우 점으로 그린다.
+ * (기존 angular 0.24~0.28 은 전역 줌 3에서 반지름 20px — 40px 동그란 노란 공이었다)
+ */
+const GLOW_DOT_KINDS: ReadonlySet<string> = new Set([
+  "oil-refinery",
+  "lng-terminal",
+  "dam",
+  "internet-exchange",
+  "ai-data-center",
+  "cable-landing",
+  "nuclear-site",
+  "resource",
+]);
+function isGlowDotKind(kind: string): boolean {
+  return GLOW_DOT_KINDS.has(kind) || kind.startsWith("gem-");
+}
+const GLOW_DOT_ANGULAR_RADIUS = 0.012;
+/** 글로우 후광 반지름(px) — 코어보다 2~3배 크고 반투명하게 번진다 */
+export const GLOW_HALO_RADIUS_BY_ZOOM = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  1.5, 8,
+  3, 10,
+  5, 13,
+  8, 18,
+  12, 26,
+];
+
 type LiveuaStrikeMapItem = StrikeFlame;
 
 /** 방위 의존 HTML 마커가 없을 때 쓰는 고정 빈 배열 — 메모 deps가 매번 새로 생기지 않게 한다 */
@@ -1891,14 +1922,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       lng: a.pointLng,
       color: a.pointColor,
       // 군사기지·공항·항구는 전역에서도 작은 점 — 각반경을 줄여 최소 반지름(2px)에 머물게 한다
-      radius: (item) =>
-        item &&
-        typeof item === "object" &&
-        TINY_DOT_KINDS.has(String((item as { kind?: string }).kind ?? ""))
-          ? PORT_AIRPORT_ANGULAR_RADIUS
-          : SMALL_DOT_KINDS.has(String((item as { kind?: string }).kind ?? ""))
-            ? SMALL_DOT_ANGULAR_RADIUS
-            : a.pointRadius(item),
+      // 인프라 정적 점(정유·LNG·IXP·데이터센터·댐·발전소)은 작은 글로우 코어
+      radius: (item) => {
+        if (!item || typeof item !== "object") return a.pointRadius(item);
+        const kind = String((item as { kind?: string }).kind ?? "");
+        if (TINY_DOT_KINDS.has(kind)) return PORT_AIRPORT_ANGULAR_RADIUS;
+        if (SMALL_DOT_KINDS.has(kind)) return SMALL_DOT_ANGULAR_RADIUS;
+        if (isGlowDotKind(kind)) return GLOW_DOT_ANGULAR_RADIUS;
+        return a.pointRadius(item);
+      },
+      glow: (item) =>
+        Boolean(
+          item &&
+            typeof item === "object" &&
+            isGlowDotKind(String((item as { kind?: string }).kind ?? "")),
+        ),
       kind: (item) =>
         item && typeof item === "object" && "kind" in item
           ? String((item as { kind?: string }).kind ?? "")
@@ -5440,6 +5478,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {pointsGeoJson.features.length > 0 ? (
           <Source id="map-points-source" type="geojson" data={pointsGeoJson}>
+            {/* 2026-12-27 시안 — 인프라 점 글로우 후광: 작은 코어 뒤로 반투명하게 번지는 빛무리 */}
+            <Layer
+              id="map-points-glow"
+              type="circle"
+              filter={["==", ["get", "glow"], 1]}
+              paint={{
+                "circle-color": ["get", "color"],
+                "circle-radius": GLOW_HALO_RADIUS_BY_ZOOM as never,
+                "circle-blur": 0.9,
+                "circle-opacity": ["interpolate", ["linear"], ["zoom"], 1.5, 0.55, 4, 0.42, 8, 0.3],
+                "circle-pitch-alignment": "viewport",
+              }}
+            />
             <Layer
               id="map-points"
               type="circle"
@@ -5478,8 +5529,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               ]}
               layout={{
                 "icon-image": ["get", "icon"],
-                // 인프라 아이콘은 지구 전체에서 아주 작게, 가까이 갈수록 커진다
-                "icon-size": ["interpolate", ["linear"], ["zoom"], 1.5, 0.12, 4, 0.18, 7, 0.3, 10, 0.5],
+                // 인프라 아이콘은 지구 전체에서도 또렷하게, 가까이 갈수록 커진다
+                "icon-size": ["interpolate", ["linear"], ["zoom"], 1.5, 0.18, 4, 0.24, 7, 0.34, 10, 0.5],
                 "icon-allow-overlap": true,
                 "icon-ignore-placement": true,
                 "icon-anchor": "center",

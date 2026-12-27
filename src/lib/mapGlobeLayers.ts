@@ -344,6 +344,8 @@ export function buildPointsGeoJson<T>(
     radius: Accessor<T, number>;
     kind?: Accessor<T, string | undefined>;
     icon?: Accessor<T, string | undefined>;
+    /** true면 작은 코어 + 반투명 글로우 점(시안)으로 그린다 — 정유·LNG·IXP·데이터센터·발전소 등 인프라 점 */
+    glow?: Accessor<T, boolean | undefined>;
   },
 ): FeatureCollection<Point> {
   return {
@@ -351,6 +353,7 @@ export function buildPointsGeoJson<T>(
     features: items.map((item, index) => {
       const kind = accessors.kind?.(item);
       const icon = accessors.icon?.(item);
+      const glow = accessors.glow?.(item);
       return {
         type: "Feature" as const,
         geometry: {
@@ -363,6 +366,7 @@ export function buildPointsGeoJson<T>(
           angularRadius: accessors.radius(item),
           ...(kind ? { kind } : {}),
           ...(icon ? { icon } : {}),
+          ...(glow ? { glow: 1 } : {}),
         },
       };
     }),

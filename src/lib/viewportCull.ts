@@ -190,8 +190,8 @@ export function viewToBbox(
 
 /** 화재 탐지 — 스케일별 상한 */
 export const FIRMS_FIRE_MAX_BY_TIER: Record<GlobeLodTier, number> = {
-  global: 60,
-  continent: 120,
+  global: 120,
+  continent: 150,
   regional: 240,
   near: 480,
   village: 900,
