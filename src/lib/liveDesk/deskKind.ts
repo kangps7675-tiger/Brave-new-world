@@ -5,7 +5,7 @@ import type { NewsTheater } from "@/lib/news/types";
 
 /**
  * 우측 창이 보여 주는 두 갈래 (2026-12-28, 필성 지시 「속보 100건 시그널 100건」).
- * - flash: 뉴스 피드가 올린 속보(RSS·NewFeeds)
+ * - flash: 뉴스 피드가 올린 속보(RSS·NewFeeds)와 텔레그램 채널 보도(필성 「속보는 RSS나 텔레그램에 뜬 보도」)
  * - signal: 라이브유에이 전선·타격, UKMTO 선박, 훈련·정세 같은 현장 신호
  * 한 목록에 섞어 100건에서 자르면 시그널이 먼저 차서 속보가 밀리므로 갈래마다 따로 센다.
  */
@@ -19,6 +19,8 @@ export const DESK_FEED_KIND_LABEL: Record<DeskFeedKind, { ko: string; en: string
 };
 
 export function deskFeedKind(item: StackItem, isShip: boolean): DeskFeedKind {
+  if (isShip) return "signal";
+  if (item.source === "liveua" && item.liveua?.origin === "telegram") return "flash";
   return deskCategory(item, isShip) === "flash" ? "flash" : "signal";
 }
 

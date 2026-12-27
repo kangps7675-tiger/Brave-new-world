@@ -26,6 +26,16 @@ describe("우측 창 갈래", () => {
     expect(deskFeedKind(item({ source: "liveua" }), false)).toBe("signal");
   });
 
+  it("텔레그램 채널 보도는 속보, mapa.ua·Liveuamap 직접 글은 시그널", () => {
+    const tg = { origin: "telegram" } as StackItem["liveua"];
+    const mapa = { origin: "mapa" } as StackItem["liveua"];
+    const lm = { origin: "liveuamap" } as StackItem["liveua"];
+    expect(deskFeedKind(item({ source: "liveua", liveua: tg }), false)).toBe("flash");
+    expect(deskFeedKind(item({ source: "liveua", liveua: mapa }), false)).toBe("signal");
+    expect(deskFeedKind(item({ source: "liveua", liveua: lm }), false)).toBe("signal");
+    expect(deskFeedKind(item({ source: "liveua", liveua: tg }), true)).toBe("signal");
+  });
+
   it("선박 사건은 시그널", () => {
     expect(deskFeedKind(item({ source: "liveua" }), true)).toBe("signal");
   });
