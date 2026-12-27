@@ -159,6 +159,7 @@ function desk(props: {
   lang?: "ko" | "en";
   initialFlashCategory?: "all" | "news" | "field";
   initialSignalCategory?: "all" | "macro" | "energy" | "trade" | "security";
+  initialFeedKind?: "flash" | "signal";
   marketLinks?: ReadonlyMap<string, NewsMarketLink>;
   list?: StackItem[];
 } = {}): string {
@@ -174,6 +175,7 @@ function desk(props: {
       onGoToLocation: () => undefined,
       initialFlashCategory: props.initialFlashCategory,
       initialSignalCategory: props.initialSignalCategory,
+      initialFeedKind: props.initialFeedKind,
       marketLinks: props.marketLinks,
     }),
   );
@@ -185,18 +187,18 @@ function attr(html: string, id: string, name: string): string | null {
 }
 
 describe("속보수신함 · 카테고리 탭", () => {
-  it("전체·거시·국채·에너지·해운·통상·제재·안보·전보 다섯 탭이 건수와 함께 선다", () => {
+  it("전체·거시·국채·에너지·해운·통상·제재·안보·전보 다섯 탭이 속보 건수와 함께 선다", () => {
     const html = desk();
     expect(html).toContain("data-desk-signal-tabs");
     for (const id of ["all", "macro", "energy", "trade", "security"]) {
       expect(html, id).toContain(`data-desk-cat-tab="${id}"`);
     }
-    // 전체 8 = 거시 1 + 에너지 1 + 통상 1 + 안보 5(보안 뉴스 1 + 전보 4)
-    expect(attr(html, "all", "data-desk-cat-count")).toBe("8");
+    // 카테고리 칩은 속보 갈래만 센다 — 라이브유에이·UKMTO 시그널 3건은 시그널 탭으로 간다
+    expect(attr(html, "all", "data-desk-cat-count")).toBe("5");
     expect(attr(html, "macro", "data-desk-cat-count")).toBe("1");
     expect(attr(html, "energy", "data-desk-cat-count")).toBe("1");
     expect(attr(html, "trade", "data-desk-cat-count")).toBe("1");
-    expect(attr(html, "security", "data-desk-cat-count")).toBe("5");
+    expect(attr(html, "security", "data-desk-cat-count")).toBe("2");
     for (const label of ["전체", "거시·국채", "에너지·해운", "통상·제재", "안보·전보"]) {
       expect(html).toContain(label);
     }
@@ -204,30 +206,44 @@ describe("속보수신함 · 카테고리 탭", () => {
     expect(html).not.toContain("Ukraine and Russia hold peace talks in Istanbul");
   });
 
-  it("전체 카테고리는 속보 카드 목록을 모두 세고, 시그널 보드·UKMTO·회색지대는 시그널 서랍으로 갔다", () => {
+  it("속보 탭은 속보 카드만, 시그널(전선·타격·UKMTO)은 시그널 탭으로 나뉜다", () => {
     const html = desk();
-    // 2026-12-26 대개편: 우측 속보 창에는 속보 카드 목록이 본문이고, 시그널 보드·UKMTO·회색지대 줄은 하단 서랍으로 내렸다
     expect(html).toContain("data-flash-card");
     expect(html).toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
     expect(html).toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
     expect(html).toContain("US imposes export controls on advanced AI chips, effective Dec 31");
-    expect(html).toContain("Merchant vessel attacked off Aden");
+    expect(html).not.toContain("Merchant vessel attacked off Aden");
+    expect(html).not.toContain("Explosions reported in Kharkiv");
     expect(html).not.toContain("data-flash-signal-board");
-    expect(html).not.toContain("data-flash-greyzone-signals");
     expect(html).not.toContain("data-ukmto-desk");
-    expect(html).not.toContain("data-desk-mil-list");
     // 무딘 회담 기사는 속보 목록에서 빠진다
     expect(html).not.toContain("Ukraine and Russia hold peace talks in Istanbul");
   });
 
-  it("안보·전보 카테고리 — 속보 뉴스·피격·전술 전보를 합쳐 5건으로 세고 카드 5장만 선다", () => {
-    const html = desk({ initialFlashCategory: "field" });
-    expect(html).toContain('data-desk-cat-tab="security"');
-    expect(attr(html, "security", "data-desk-cat-count")).toBe("5");
-    expect(html).toMatch(/data-desk-cat-tab="security"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-desk-cat-tab="security"/);
-    expect((html.match(/data-flash-card=/g) ?? []).length >= 5).toBe(true);
-    // 다른 카테고리 속보는 이 탭에 서지 않는다
-    expect(html).not.toContain("Bank of Korea cuts rates by 50 basis points in emergency move");
+  it("갈래 탭은 속보·시그널 건수를 따로 적는다", () => {
+    const html = desk();
+    expect(html).toMatch(/data-desk-kind-tab="flash"[^>]*data-desk-kind-count="5"/);
+    expect(html).toMatch(/data-desk-kind-tab="signal"[^>]*data-desk-kind-count="3"/);
+  });
+
+  it("시그널 탭 — 시그널 카드만 서고 카테고리 칩은 숨고 지역명이 붙는다", () => {
+    const html = desk({ initialFeedKind: "signal" });
+    expect(html).toContain('data-desk-panel="signal"');
+    expect(html).toContain("Merchant vessel attacked off Aden");
+    expect(html).toContain("Explosions reported in Kharkiv");
+    expect(html).not.toContain("Iran closes Strait of Hormuz to tankers after vessel seizure");
+    // 칩 줄은 속보 갈래 전용이라 숨긴다
+    expect(html).toMatch(/data-desk-signal-tabs="true"[^>]*hidden|hidden=""[^>]*data-desk-signal-tabs/);
+    // 카드마다 전장 · 출처 지명이 붙는다
+    expect(html).toContain("data-flash-region");
+    expect(html).toContain("러·우 · 하르키우");
+    expect(html).toContain("아덴만");
+  });
+
+  it("속보 카드에도 전장 이름이 붙는다", () => {
+    const html = desk({ list: [{ ...rssEnergy, place: "middle-east" }] });
+    expect(html).toContain("data-flash-region");
+    expect(html).toContain(">중동<");
   });
 
   it("거시·국채·에너지·해운·통상·제재 탭은 각 속보 건수를 따로 세고 그 카테고리 카드만 선다", () => {
@@ -251,7 +267,7 @@ describe("속보수신함 · 카테고리 탭", () => {
 
   it("영어 화면에서는 카테고리 탭 이름이 영어로 나오고 한글이 섞이지 않는다", () => {
     const html = desk({ lang: "en" });
-    for (const label of ["All", "Macro · Rates", "Energy · Shipping", "Trade · Sanctions", "Security · Dispatches"]) {
+    for (const label of ["All", "Macro · Rates", "Energy · Shipping", "Trade · Sanctions", "Security · Dispatches", "Flash", "Signals"]) {
       expect(html).toContain(label);
     }
     expect(html).not.toMatch(/[가-힣]/);

@@ -1477,3 +1477,14 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 「항모랑 주요함선 전술창에서 보여야함. 왜 안보임」. `useLiveOverlayMarkers`가 GPS 교란 레이어(`showGpsInterference`)가 켜져 있으면 미국·타국 항모 목록을 통째로 비웠다(옛 「GPSJam 솔로」 규칙). GPS 교란은 첫 화면과 관측창 기본 ON이고 전술창 프리셋은 이 키를 끄지 않아, `showUsCarriers`가 켜져 있어도 항모가 늘 안 보였다. 이제 항모는 `showUsCarriers`와 경제 보기 여부만 따른다. 테스트는 `useLiveOverlayMarkers.carriers.test.ts`(소스 문자열 검사).
 - **함선(AIS)은 이 규칙과 무관하다**: 군함·상선 AIS는 원래 GPS 값으로 가리지 않는다. 다만 Ultra-Lite(레이어 상한 16)에서 전술 프리셋을 누르면 상한 때문에 `showAis`·`showNuclearSubWatch`·`showMajorMilitaryOob`가 꺼진다(2026-12-28 프리셋 적용 계산으로 확인). 일반 모드(상한 30)에서는 모두 켜진다.
 - **한계**: 화면은 보지 못했다(브라우저·WebGL 없음). 항모 위치 자료(`usCarriers`·`foreignCarriers`)가 비어 있거나 화면 밖이면 여전히 안 보인다.
+
+## 우측 창은 속보 100건 · 시그널 100건을 따로 센다 (2026-12-28, 필성 지시)
+
+「전술모드 우측 속보창은 속보를 배치시켰으면 해. 시그널이 더 많은 것 같아. 지역명 기재해주고. 속보 100건 시그널 100건」. 우측 창(`LiveFlashDesk`) 목록에는 뉴스 피드 속보(RSS·NewFeeds)와 현장 신호(라이브유에이 전선·타격, UKMTO 선박, 훈련·정세)가 한 줄로 섞여 최신 100건에서 잘렸다. 현장 신호가 더 많아 속보가 밀렸다. 12/26의 「우측은 속보 목록 하나」 구조를 이렇게 바꾼다.
+- **갈래 탭**: 목록 맨 위에 `속보 | 시그널` 탭(`data-desk-kind-tabs`)이 서고 탭마다 건수가 적힌다. 판별은 `src/lib/liveDesk/deskKind.ts`의 `deskFeedKind`(기존 `deskCategory`가 `flash`면 속보, 나머지는 시그널)이다. 갈래마다 최신 100건(`DESK_MAX_ROWS`)까지 따로 펼치고, 넘으면 「최신 100건까지 표시 · 전체 N건」이 붙는다. 처음 열리는 갈래는 속보이고 `initialFeedKind`로 바꾼다.
+- **텔레그램은 속보 쪽이다 (2026-12-28, 필성 「속보가 RSS나 텔레그램에 뜬 보도」)**: 출처가 `liveua`여도 `origin`이 `telegram`인 글(Liveuamap 한도가 차서 들어온 채널 보도)은 속보 갈래다. mapa.ua·Liveuamap이 직접 준 글은 시그널로 둔다.
+- **카테고리 칩**: 거시·국채·에너지·해운·통상·제재·안보·전보 칩과 그 건수는 속보 갈래만 센다. 시그널 탭에서는 칩 줄을 숨긴다(시그널에는 이 분류를 쓰지 않는다). 번역 범위도 지금 탭의 앞 목록(`listItems`)을 따른다. 예전에는 갈래와 상관없는 `sorted` 앞쪽을 번역했다.
+- **지역명**: 카드 메타 줄에 지역 칩(`data-flash-region`)을 단다. `deskRegionLabel`이 전장 이름(`THEATER_LABELS`: 중동·러·우·중·대·한반도…)을 먼저 적고, 출처가 직접 준 지명이 있으면 `러·우 · 하르키우`처럼 뒤에 붙인다. RSS 속보의 `place`는 전장 id뿐이라 전장 이름만 쓴다. 라이브유에이는 `liveua.theater`와 `placeLabel`, UKMTO는 지명 문장이다. 전장도 지명도 모르면 칩을 달지 않는다(지역을 지어내지 않는다). 지명이 지역 id 그대로(`yemen`)이면 붙이지 않는다.
+- **새 속보 비행(2026-12-28)**: 상단 중앙에서 속보 창으로 날아가는 「새 속보」 칩은 속보 갈래(RSS·NewFeeds)가 새로 올라올 때만 날린다(`GlobeDashboard`가 `deskFeedKind`로 거른다). 칩의 도착 지점은 창 머리말이라 탭과 상관없이 같다. 시그널이 새로 오면 칩 대신 시그널 탭(보고 있지 않을 때) 옆에 빨간 점(`data-desk-kind-fresh`, 30분 안 소식 수)을 단다.
+- **테스트**: `deskKind.test.ts`(갈래·지역명), `liveFlashDeskCategorySplit.test.ts`(칩 건수가 속보만 센다, 시그널 탭, 지역 칩), `liveFlashDeskTabs.test.ts`, `liveFlashDeskProgressive.test.ts`.
+- **한계**: 화면은 보지 못했다(이 환경에 브라우저·WebGL이 없다). 탭 높이 때문에 목록 자리가 한 줄(약 40px) 줄어든다. 「속보」와 「시그널」의 구분은 출처 종류 기준이라, 라이브유에이가 올린 뉴스성 글도 시그널에 들어간다. 시그널에는 판정 막대·판정 칩이 그대로 붙지만 센서 근거 판정이 아닌 건 독립 매체 수가 없어 `단독 보도`·`자료 없음`이 많이 나온다. 상단 판정 집계(확인·유력·단독·자료 없음)는 두 갈래를 합쳐서 센다. 모바일(`MobileLiveFeed`)은 손대지 않았다.

@@ -293,6 +293,7 @@ const CrinkWatchWindow = dynamic(
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
 import { FlashArrivalWatcher } from "@/components/globe/FlashArrivalWatcher";
 import { emitFlashArrivalEvent, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
+import { deskFeedKind } from "@/lib/liveDesk/deskKind";
 import { CountryImpactPanel } from "@/components/globe/CountryImpactPanel";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { getFlashPhysicalLookup } from "@/lib/news/flashPhysicalStore";
@@ -1922,8 +1923,13 @@ function GlobeDashboardView({
     );
     deskArrivalSeenRef.current = state.seen;
     if (state.initial || state.fresh.length === 0) return;
-    const first = deskItems.find((it) => it.id === state.fresh[0]);
-    emitFlashArrivalEvent({ count: state.fresh.length, title: first?.title ?? null });
+    // 「새 속보」 칩은 속보 갈래(RSS·NewFeeds)가 새로 올라올 때만 날린다. 시그널(전선·UKMTO 등)은
+    // 자주 들어와서 칩이 계속 날면 속보와 구분이 안 된다 — 시그널은 탭의 점으로만 알린다(2026-12-28).
+    const freshFlash = deskItems.filter(
+      (it) => state.fresh.includes(it.id) && deskFeedKind(it, false) === "flash",
+    );
+    if (freshFlash.length === 0) return;
+    emitFlashArrivalEvent({ count: freshFlash.length, title: freshFlash[0]?.title ?? null });
   }, [deskItems]);
   /**
    * 우측에서 하단 「속보 피드」로 내려가는 기사 목록 — 예전 속보수신함(일반·속보 기사)에
