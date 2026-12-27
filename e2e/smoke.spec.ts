@@ -380,7 +380,9 @@ test.describe("스모크", () => {
     const d = (await disclaimer.boundingBox())!;
     expect(d.y, "면책 줄이 칩 줄보다 위에 있다").toBeGreaterThanOrEqual(box!.y + box!.height);
     expect(d.y + d.height).toBeLessThanOrEqual(viewport.height + 1);
-    const flashDesk = await page.locator("[data-live-flash-desk]").first().boundingBox();
+    // 관측창(기본)에서는 뉴스 속보창이 서지 않는다 — 있을 때만 겹침을 본다(없으면 그 자체로 통과)
+    const flashDeskLoc = page.locator("[data-live-flash-desk]");
+    const flashDesk = (await flashDeskLoc.count()) ? await flashDeskLoc.first().boundingBox() : null;
     if (flashDesk) {
       const hit = !(
         d.x + d.width <= flashDesk.x ||
