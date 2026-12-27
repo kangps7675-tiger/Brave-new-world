@@ -80,6 +80,8 @@ export type ExerciseSource = {
   name: string;
   url?: string;
   official?: boolean;
+  /** 출처 기사의 대표 이미지 주소 — 서버가 기사 페이지의 og:image로 채운다. 훈련 현장 사진이라는 뜻은 아니다. */
+  imageUrl?: string;
 };
 
 export type MilitaryExercise = {
