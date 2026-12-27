@@ -118,19 +118,12 @@ import { lookupOceanName } from "@/lib/oceanNames";
 import { gpsJamDisclaimer, gpsJamLevelLabel } from "@/lib/gpsJam";
 import type { GpsJamContext } from "@/lib/spaceWeather";
 import { isUkraineViinaPolygonLayer } from "@/components/globe/overlayPolygons";
-import {
-  alliedBlocAffiliationDetail,
-  alliedBlocMeaning,
-  axisHubDisplayName,
-} from "@/lib/blocCountryHover";
-import { buildSwingBlocHoverCard } from "@/lib/swingBlocCard";
 import { buildForeignCarrierHoverCard } from "@/lib/foreignCarrierCard";
 import {
   US_CARRIER_DECK_CLASS_LABELS,
   US_CARRIER_FULL_LOAD,
   usCarrierDeckClass,
 } from "@/data/usCarrierDeckSilhouette";
-import { SWING_BLOC_MODE_LABEL, swingBlocCountryByIso } from "@/data/swingBlocs";
 
 export interface HoverCardParams {
   hoveredCarrier: UsCarrier | null;
@@ -852,76 +845,18 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         detail: HOVER.oceanDetail(lang),
       };
     }
-    if (hoveredPolygon.polygonLayer === "allied-bloc") {
-      const affiliation = alliedBlocAffiliationDetail(hoveredPolygon.bloc, lang);
+    // 진영(동맹 블록·스윙)·CRINK 축 허브·연계국 면 위의 국가 설명 카드도 띄우지 않는다(2026-12-27 필성 지시).
+    // 면 색과 레이어 패널·사건 카드가 이미 말해 주고, 지도 위를 훑을 때마다 카드가 커서 옆에 떠서 가린다.
+    if (
+      hoveredPolygon.polygonLayer === "allied-bloc" ||
+      hoveredPolygon.polygonLayer === "swing-bloc" ||
+      hoveredPolygon.polygonLayer === "axis-hub" ||
+      hoveredPolygon.polygonLayer === "axis-satellite"
+    ) {
       return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: affiliation,
-        badge: lang === "en" ? "Alliance bloc" : "진영 블록",
-        meta: [
-          hoveredPolygon.iso,
-          hoveredPolygon.disputed
-            ? lang === "en"
-              ? "membership disputed / inactive"
-              : "소속 논쟁·사실상 정지"
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || undefined,
-        body: alliedBlocMeaning(hoveredPolygon.bloc, lang),
-        hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "swing-bloc") {
-      const country = swingBlocCountryByIso(hoveredPolygon.iso);
-      if (country) return buildSwingBlocHoverCard(country, lang);
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: lang === "en" ? SWING_BLOC_MODE_LABEL.en : SWING_BLOC_MODE_LABEL.ko,
-        badge: lang === "en" ? "Swing · BRICS+ · hedging basket" : "스윙 · BRICS+ · 실리 한 묶음",
-        meta: hoveredPolygon.iso,
-        body:
-          lang === "en"
-            ? "Amber fill marks a Swing · BRICS+ country — a hedging basket separate from the adversarial West / Anti-West mode."
-            : "앰버 채움은 서방 / 반서방 대항 구도와 다른 「스윙 및 브릭스」 한 묶음(실리·줄타기)임을 표시합니다.",
-        hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "axis-hub") {
-      const title = axisHubDisplayName(hoveredPolygon.iso, hoveredPolygon.name, lang);
-      return {
-        kind: "polygon",
-        title,
-        detail:
-          lang === "en"
-            ? "CRINK axis hub country"
-            : "CRINK 축 허브 국가",
-        badge: lang === "en" ? "Axis hub" : "축 허브",
-        meta: hoveredPolygon.iso,
-        body:
-          lang === "en"
-            ? "One of the four CRINK hubs (China, Russia, Iran, North Korea). Red fill marks the hub outline — not a formal alliance treaty."
-            : "CRINK 네 나라(중국·러시아·이란·북한) 축 허브입니다. 빨간 면은 허브 윤곽이며, 공식 동맹 조약 표시가 아닙니다.",
-        hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "axis-satellite") {
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail:
-          lang === "en"
-            ? "CRINK-aligned partner / spoke"
-            : "CRINK 축 연계·협력국",
-        badge: lang === "en" ? "Axis partner" : "축 연계국",
-        meta: hoveredPolygon.iso,
-        body:
-          lang === "en"
-            ? "Painted in the same red family as CRINK hubs, but lighter — a partner/spoke in the axis sketch, not a formal CRINK member."
-            : "CRINK 허브와 같은 빨강 계열이지만 더 옅게 칠합니다. 축 관계망의 연계·협력국이며, CRINK 본국은 아닙니다.",
-        hint: HOVER.hintDetail(lang),
+        kind: "ocean",
+        title: HOVER.ocean(lang),
+        detail: HOVER.oceanDetail(lang),
       };
     }
     if (hoveredPolygon.polygonLayer === "military-base") {

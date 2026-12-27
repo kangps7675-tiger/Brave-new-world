@@ -91,17 +91,13 @@ describe("국가 영토 호버 — 국가 설명 카드를 띄우지 않는다",
 });
 
 describe("다른 데이터 레이어 호버 카드는 그대로다", () => {
-  it("진영 블록 폴리곤은 polygon 카드를 띄운다", () => {
-    const allied = polygon({
-      polygonLayer: "allied-bloc",
-      name: "대한민국",
-      iso: "KOR",
-      bloc: "nato",
-    });
-    expect(resolveHoverLayerId(baseParams({ hoveredPolygon: allied }))).toBe("allied-blocs");
-    const card = buildHoverCard(baseParams({ hoveredPolygon: allied }));
-    expect(card.kind).toBe("polygon");
-    expect(card.title).toBe("대한민국");
+  it("진영 블록·스윙·축 허브·연계국 폴리곤은 설명 카드를 띄우지 않는다", () => {
+    for (const polygonLayer of ["allied-bloc", "swing-bloc", "axis-hub", "axis-satellite"]) {
+      const feature = polygon({ polygonLayer, name: "대한민국", iso: "KOR", bloc: "nato" });
+      const card = buildHoverCard(baseParams({ hoveredPolygon: feature }));
+      expect(card.kind).toBe("ocean");
+      expect(card.title).not.toContain("대한민국");
+    }
   });
 
   it("군사기지·분쟁 구역·GPS 재밍·자원 매장 폴리곤은 polygon 카드를 띄운다", () => {

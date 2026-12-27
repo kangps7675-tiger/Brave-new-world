@@ -1373,3 +1373,10 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - **말하는 범위**: 서버가 보는 판정은 독립 매체 수로 센 매체 판정뿐이다. 화면에서 센서 근거(위성 열점·경보)로 올라간 판정은 서버가 모르므로, 화면에서 「확인」으로 보이는 속보도 서버 기준으로는 아직 유력일 수 있다. 푸시 문구에도 「독립 매체 수로 센 판정이며 보도가 사실이라는 뜻은 아닙니다」를 단다. 뉴스 스트림의 hero·flashHeroes·verified·stateMedia 밖에 있거나 판정이 없는 속보는 평가하지 못하고 건너뛴다.
 - **테스트**: `starAlerts.test.ts`(판단 규칙, 문구, 실제 SQLite로 켜기·끄기·상한·기준·승급·재시도·만료, `vitest.config.ts`에 포함), `flashStars.test.ts`, `FlashStarButton.test.ts`, `src/app/api/flash-stars/route.test.ts`.
 - **한계**: 화면과 실제 푸시 수신은 보지 못했다(이 환경에 브라우저·푸시 서비스가 없다). 워커 배포 전에는 서버 쪽이 돌지 않는다. 별표 열 개·72시간·5분 간격은 시작값이다.
+
+## 지도 위 국가·진영 설명 카드는 띄우지 않는다 (2026-12-27, 필성 지시)
+
+지도 위를 훑을 때 커서 오른쪽에 뜨던 국가 설명창을 껐다. 국가 영토(`country`) 카드는 12/19에 이미 껐고, 이번에는 국가 이름과 소속 설명을 보이던 진영 면 카드 넷(동맹 블록 `allied-bloc`, 스윙·BRICS+ `swing-bloc`, CRINK 축 허브 `axis-hub`, 연계국 `axis-satellite`)을 같은 방식으로 숨겼다. `buildHoverCard`(`useHoverCard.ts`)가 이 네 면에서 숨김용 기본(`ocean`) 카드를 돌려주고, `HoverCardLayer`가 그 카드를 그리지 않는다.
+- 군사기지·분쟁 구역·GPS 재밍·자원 매장·함선·항공기 같은 데이터 카드는 그대로다. 스윙·BRICS+의 클릭 상세 카드도 그대로다.
+- 테스트: `useHoverCard.test.ts`, `swingBlocCard.test.ts`, `CursorHoverCard.ssr.test.ts`를 「카드를 만들지 않는다」로 바꿨다.
+- 한계: 화면은 보지 못했다. 필성이 말한 「국가 설명창」이 이 진영 카드인지는 코드로 추정했다. 다른 카드가 남아 있으면 어느 면 위인지 알려 주면 같은 자리에서 끈다.
