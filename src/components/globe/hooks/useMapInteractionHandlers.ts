@@ -37,6 +37,7 @@ import { selectedAxisLinkFromPath, type SelectedAxisLink } from "@/lib/axisLinkS
 import { selectedCorridorFromPath, type SelectedCorridor } from "@/lib/corridorSelection";
 import { resolveDisputeCenter } from "@/lib/disputeCenter";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
+import { infraStaticClickPlan } from "@/lib/infraStaticCallout";
 import { recordInterestFromSelection } from "@/lib/interest/recordInterest";
 import {
   CARRIER_CLICK_CUES,
@@ -377,6 +378,11 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         openSelection({ kind: "chokepoint", item: point as StaticPoint });
       } else if (point.kind === "airport" || point.kind === "port") {
         openSelection({ kind: "static-infra", item: point as StaticPoint });
+      } else if (infraStaticClickPlan(point.kind) === "select-in-place") {
+        // 정유시설·대형 댐 — 누르면 상세 카드(이름·국가·유형·출처)만 열고 카메라는 그대로 둔다.
+        // 원치 않는 비행·확대 없음(2026-12-27 필성 지시: 인프라는 커서 옆·콜아웃으로만 보인다).
+        openSelection({ kind: "static-infra", item: point as StaticPoint });
+        return;
       }
       flyTo(point.lat, point.lng, point.kind === "airport" ? 0.55 : 0.72);
     },

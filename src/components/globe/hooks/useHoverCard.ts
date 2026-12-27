@@ -124,6 +124,7 @@ import {
   US_CARRIER_FULL_LOAD,
   usCarrierDeckClass,
 } from "@/data/usCarrierDeckSilhouette";
+import { infraStaticCalloutFor, isInfraCalloutKind } from "@/lib/infraStaticCallout";
 
 export interface HoverCardParams {
   hoveredCarrier: UsCarrier | null;
@@ -452,6 +453,22 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
           meta: `${UCDP_ATTRIBUTION_SHORT}${version ? ` ${version}` : ""} · ${UCDP_ATTRIBUTION}`,
           hint: lang === "en" ? `Source: ${UCDP_SOURCE_URL}` : `출처: ${UCDP_SOURCE_URL}`,
         };
+      }
+      /**
+       * 인프라(정유시설·대형 댐) — 커서 옆 카드에 이름·종류·한 줄 의미·실제 사실·출처를 바로 보여 준다.
+       * 지도에 영구 라벨을 깔지 않고, 커서 옆(CursorHoverCard)에서만 뜬다(2026-12-27 필성 지시).
+       */
+      if (isInfraCalloutKind(hoveredPoint.kind)) {
+        const callout = infraStaticCalloutFor(hoveredPoint, lang);
+        if (callout) {
+          return {
+            kind: "static",
+            title: hoveredPoint.name,
+            detail: callout.detail,
+            body: callout.why,
+            meta: [callout.facts, callout.source].filter(Boolean).join(" · ") || undefined,
+          };
+        }
       }
       const firstMeta = hoveredPoint.meta
         ? Object.entries(hoveredPoint.meta).find(([, value]) => value != null && value !== "")

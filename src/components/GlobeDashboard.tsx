@@ -155,7 +155,7 @@ import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { ModeSelectorDropdown } from "@/components/globe/ModeSelectorDropdown";
-import { globeModePatch, missingSignalLayers, recommendModeForSignal, type GlobeModeId } from "@/lib/globeModes";
+import { globeModeBasemap, globeModePatch, missingSignalLayers, recommendModeForSignal, type GlobeModeId } from "@/lib/globeModes";
 import { rememberGlobeMode, resolveInitialGlobeMode } from "@/lib/globeModePref";
 import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
@@ -1990,11 +1990,17 @@ function GlobeDashboardView({
         if (current[key] === value) continue;
         setPref(key as keyof LayerPrefs, value);
       }
+      // 관측창은 인텔 다크 지도가 기본 — 지형에서 관측으로 오면 바탕 지도를 인텔로 되돌린다
+      const wantBasemap = globeModeBasemap(modeId);
+      if (wantBasemap && basemapMode !== wantBasemap) {
+        setBasemapMode(wantBasemap);
+        savePerfPrefs({ basemapMode: wantBasemap });
+      }
       // 마지막 선택 모드 기억 + 주소 ?mode= 동기화(관측이면 지운다)
       setGlobeMode(modeId);
       rememberGlobeMode(modeId);
     },
-    [peekDraftPrefs, togglePref],
+    [basemapMode, peekDraftPrefs, togglePref],
   );
   /**
    * 「핵심 선행 신호」의 「지구본에서 보기」에 붙인 최소 연동 — GPS 재밍 · 해협 · 훈련 · 전선처럼
@@ -2327,6 +2333,8 @@ function GlobeDashboardView({
     showOilPipelines,
     showGasPipelines,
     showLngTerminals,
+    showOilRefineries,
+    showDams,
     showSubseaPipelines,
     showGemCoalPlants,
     showGemCoalMines,
@@ -4735,6 +4743,8 @@ function GlobeDashboardView({
     showOilPipelines,
     showGasPipelines,
     showLngTerminals,
+    showOilRefineries,
+    showDams,
     showSubseaPipelines,
     gemShow,
     showLogisticsRisk,

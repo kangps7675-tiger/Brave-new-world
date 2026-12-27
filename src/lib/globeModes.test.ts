@@ -12,6 +12,7 @@ import {
   GLOBE_MODE_IDS,
   applyGlobeMode,
   detectGlobeMode,
+  globeModeBasemap,
   globeModeDesc,
   globeModeForHotkey,
   globeModeHotkeyFromEvent,
@@ -41,29 +42,44 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3"]);
   });
 
-  it("관측은 야경을 끄고 인프라(케이블·항로·배관)를 넣으며, 전술은 전선·선박·군용기·훈련·탄착군을 켠다", () => {
+  it("관측은 인텔 다크 지도에 인프라·항모·훈련구역·사건 콜아웃만 켜고, 전술은 전선·선박·군용기·훈련·탄착군을 켠다", () => {
     const observe = globeModePatch("observe");
+    // 2026-12-27 필성 지시(「관측창엔 인프라랑 항모위치 훈련구역 사건 콜아웃 제외 안보이는걸로」, 「인텔모드 지도여야함」)
+    expect(globeModeBasemap("observe")).toBe("intel");
+    expect(GLOBE_MODES.observe.basemap).toBe("intel");
     expect(observe.showAis).toBe(false);
     expect(observe.showAirTraffic).toBe(false);
-    // 2026-12-27 필성 지시 — 관측창: 야경 OFF, 인프라 ON, 군용기·GPS 재밍 등 신호 ON
     expect(observe.showNightSide).toBe(false);
+    // ① 인프라
     expect(observe.showSubmarineCables).toBe(true);
     expect(observe.showShippingLanes).toBe(true);
     expect(observe.showOilPipelines).toBe(true);
     expect(observe.showGasPipelines).toBe(true);
+    expect(observe.showSubseaPipelines).toBe(true);
+    expect(observe.showLngTerminals).toBe(true);
+    expect(observe.showOilRefineries).toBe(true);
+    expect(observe.showDams).toBe(true);
     expect(observe.showAiDataCenters).toBe(true);
     expect(observe.showInternetExchanges).toBe(true);
-    expect(observe.showMilitaryActivity).toBe(true);
+    // ② 항공모함 위치 ③ 훈련 구역·통제구역 ④ 사건 콜아웃(전장 이벤트)
+    expect(observe.showUsCarriers).toBe(true);
+    expect(observe.showMilitaryExercises).toBe(true);
+    expect(observe.showMilitaryWarningZones).toBe(true);
+    expect(observe.showConflictEvents).toBe(true);
+    // 나머지 — 야경·열점·경보·군용기·배경은 전부 내린다
+    expect(observe.showMilitaryActivity).toBe(false);
     expect(observe.showFactionColors).toBe(false);
     expect(observe.showUkraineControl).toBe(false);
     expect(observe.showClouds).toBe(false);
-    expect(observe.showMilitaryExercises).toBe(false);
     expect(observe.showLaunchHazards).toBe(false);
-    expect(observe.showNeptun).toBe(true);
-    expect(observe.showFirmsFires).toBe(true);
-    expect(observe.showUkmtoIncidents).toBe(true);
-    expect(observe.showTzevaAdom).toBe(true);
-    expect(observe.showGpsInterference).toBe(true);
+    expect(observe.showNeptun).toBe(false);
+    expect(observe.showFirmsFires).toBe(false);
+    expect(observe.showUkmtoIncidents).toBe(false);
+    expect(observe.showNavareaWarnings).toBe(false);
+    expect(observe.showTzevaAdom).toBe(false);
+    expect(observe.showGpsInterference).toBe(false);
+    expect(observe.showCityLabels).toBe(false);
+    expect(observe.showStrikeFlash).toBe(false);
 
     const tactical = globeModePatch("tactical");
     expect(tactical.showUkraineControl).toBe(true);
@@ -118,11 +134,17 @@ describe("모드 프리셋 3종 상태 매핑", () => {
   });
 
   it("applyGlobeMode는 프리셋 키만 바꾸고 나머지 값은 그대로 둔다", () => {
-    const before: LayerPrefs = { ...DEFAULT_LAYER_PREFS, showGpsInterference: true, showNuclearSubWatch: true };
+    // 어느 프리셋도 건드리지 않는 키(지도 레이어가 아닌 회랑 텍스트 토글)는 그대로 남는다
+    const before: LayerPrefs = {
+      ...DEFAULT_LAYER_PREFS,
+      showAxisNetwork: true,
+      showStrategicCorridors: true,
+      showBriTradeConnectivity: true,
+    };
     for (const id of GLOBE_MODE_IDS) {
       const after = applyGlobeMode(before, id);
-      expect(after.showGpsInterference).toBe(true);
-      expect(after.showNuclearSubWatch).toBe(true);
+      expect(after.showStrategicCorridors).toBe(true);
+      expect(after.showBriTradeConnectivity).toBe(true);
       for (const [key, value] of Object.entries(globeModePatch(id))) {
         expect(after[key as keyof LayerPrefs]).toBe(value);
       }
