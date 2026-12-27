@@ -351,3 +351,22 @@ describe("bannerSeverity — 글로벌 탄도미사일 · ICBM 발사는 공식�
     ).toBe(0);
   });
 });
+
+describe("bannerSeverity — 전선 도시 함락(2026-12-27)", () => {
+  it.each([
+    "Pokrovsk falls to Russian forces",
+    "Fall of Pokrovsk: Ukraine confirms withdrawal",
+    "Russia claims full control of Huliaipole",
+    "러시아군 포크로우스크 함락",
+  ])("경보(4)로 올린다: %s", (title) => {
+    expect(bannerSeverity({ title })).toBe(4);
+    expect(bannerSeverity({ title })).toBeGreaterThanOrEqual(BANNER_ALERT_MIN_SEVERITY);
+  });
+
+  it("시장 기사·가정형·체포 기사는 올리지 않는다", () => {
+    expect(bannerSeverity({ title: "Tesla stock falls to record low" })).toBeLessThan(BANNER_ALERT_MIN_SEVERITY);
+    expect(bannerSeverity({ title: "Pokrovsk could fall to Russia, analysts warn" })).toBeLessThan(BANNER_ALERT_MIN_SEVERITY);
+    expect(bannerSeverity({ title: "Police captured suspect in Kyiv" })).toBeLessThan(BANNER_ALERT_MIN_SEVERITY);
+  });
+});
+
