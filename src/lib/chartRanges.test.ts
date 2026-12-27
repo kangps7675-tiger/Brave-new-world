@@ -134,10 +134,23 @@ describe("chartRanges — 10단 기간 공용 규격", () => {
     }
     expect(YAHOO_CHART_SPEC["6H"]).toMatchObject({ range: "1d", interval: "5m" });
     expect(YAHOO_CHART_SPEC["1D"]).toMatchObject({ range: "5d", interval: "15m" });
-    expect(YAHOO_CHART_SPEC["1W"]).toMatchObject({ range: "5d", interval: "30m" });
+    expect(YAHOO_CHART_SPEC["1W"]).toMatchObject({ range: "1mo", interval: "30m", trimLastMs: 7 * CHART_DAY_MS });
     expect(YAHOO_CHART_SPEC["1M"].interval).toBe("1d");
     expect(YAHOO_CHART_SPEC["3Y"].interval).toBe("1wk");
     expect(YAHOO_CHART_SPEC["10Y"]).toMatchObject({ range: "10y", interval: "1mo" });
+  });
+
+  it("1W는 정확히 7일 창으로 자른다 — 주식·코인·선물·금리 모두", () => {
+    // 1개월치 30분봉(약 30일)을 받아도 마지막 봉에서 뒤로 7일만 남는다
+    const last = Date.parse("2026-12-27T08:30:00Z");
+    const raw = Array.from({ length: 30 * 48 }, (_, i) => ({ t: last - (30 * 48 - 1 - i) * 30 * 60_000, c: 100 + i }));
+    const trimmed = trimPointsToLastWindow(raw, YAHOO_CHART_SPEC["1W"].trimLastMs!);
+    expect(YAHOO_CHART_SPEC["1W"].trimLastMs).toBe(chartTimeframe("1W").windowMs);
+    expect(YAHOO_CHART_SPEC["1W"].trimLastMs).toBe(7 * CHART_DAY_MS);
+    expect(trimmed[trimmed.length - 1]!.t).toBe(last);
+    expect(trimmed[0]!.t).toBeGreaterThanOrEqual(last - 7 * CHART_DAY_MS);
+    expect(last - trimmed[0]!.t).toBeLessThanOrEqual(7 * CHART_DAY_MS + 30 * 60_000);
+    expect(trimmed.length).toBeGreaterThanOrEqual(48 * 7 - 1);
   });
 
   it("마지막 점 기준으로 구간을 자른다(날짜·시각)", () => {
