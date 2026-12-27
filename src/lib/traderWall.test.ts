@@ -88,24 +88,26 @@ describe("트레이더 월 — 차트월·글로벌 지수 구성", () => {
     ...Object.keys(TICKER_DISPLAY_NAMES),
   ]);
 
-  it("핵심 묶음은 4개 패널(2×2)이고 나스닥100·SOX·VIX·달러·금·오일·미 국채·비트코인·이더리움을 담는다", () => {
+  it("핵심 묶음은 4개 묶음 12칸이고 나스닥100·SOX·VIX·달러·금·오일·미 국채·비트코인·이더리움을 담는다", () => {
     expect(TRADER_WALL_CORE_PANELS).toHaveLength(4);
     expect(traderWallPanels("core")).toBe(TRADER_WALL_CORE_PANELS);
     const ids = TRADER_WALL_CORE_PANELS.flatMap((panel) => panel.rows.map((row) => row.id));
+    expect(ids).toHaveLength(12);
     for (const id of ["nasdaq100", "sox", "vix", "dxy", "gold", "wti", "brent", "us10y", "us2y", "us5y", "btc", "eth"]) {
       expect(ids, id).toContain(id);
     }
     const symbols = traderWallHistorySymbols("core");
-    for (const s of ["NQ=F", "SMH", "^VIX", "DX-Y.NYB", "GC=F", "CL=F", "BZ=F", "^TNX", "^FVX", "BTC-USD", "ETH-USD"]) {
+    for (const s of ["NQ=F", "^SOX", "^VIX", "DX-Y.NYB", "GC=F", "CL=F", "BZ=F", "^TNX", "2YY=F", "^FVX", "BTC-USD", "ETH-USD"]) {
       expect(symbols, s).toContain(s);
     }
-    // 기존 API에 없는 SOX는 SMH 대체 사실을, 미 2년물은 데이터 없음(null)을 그대로 적는다
+    // SOX는 지수 그대로(^SOX), 미 2년물은 CBOT 금리 선물(2YY=F)이라는 사실을 칸에 적는다
     const sox = TRADER_WALL_CORE_PANELS.flatMap((p) => p.rows).find((r) => r.id === "sox")!;
-    expect(sox.symbol).toBe("SMH");
-    expect(sox.substituteKo).toContain("SMH");
+    expect(sox.symbol).toBe("^SOX");
     const us2y = TRADER_WALL_CORE_PANELS.flatMap((p) => p.rows).find((r) => r.id === "us2y")!;
-    expect(us2y.symbol).toBeNull();
-    expect(us2y.noteKo).toContain("2년물");
+    expect(us2y.symbol).toBe("2YY=F");
+    expect(us2y.unit).toBe("%");
+    expect(us2y.substituteKo).toContain("선물");
+    expect(us2y.noteKo).toContain("2년 금리 선물");
   });
 
   it("글로벌 지수 묶음에 미국·한국·일본·중국·대만·유럽 지수가 모두 있다", () => {

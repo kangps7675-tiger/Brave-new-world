@@ -55,7 +55,7 @@ export type TraderWallGroupDef = {
 };
 
 export const TRADER_WALL_GROUPS: readonly TraderWallGroupDef[] = [
-  { id: "core", labelKo: "핵심 4분할", labelEn: "Core 2×2" },
+  { id: "core", labelKo: "핵심 12칸", labelEn: "Core 12" },
   { id: "global", labelKo: "글로벌 지수", labelEn: "Global indices" },
 ];
 
@@ -101,11 +101,9 @@ export const TRADER_WALL_CORE_PANELS: readonly TraderWallPanel[] = [
         id: "sox",
         labelKo: "SOX",
         labelEn: "SOX",
-        symbol: "SMH",
-        substituteKo: "SMH 대체",
-        substituteEn: "SMH proxy",
-        noteKo: "기존 API에 SOX 심볼이 없어 반도체 ETF SMH로 대체합니다",
-        noteEn: "SOX is not in the existing API; showing the semiconductor ETF SMH instead",
+        symbol: "^SOX",
+        noteKo: "필라델피아 반도체지수(^SOX) · Yahoo 시세",
+        noteEn: "PHLX Semiconductor Index (^SOX) · Yahoo quotes",
       },
       { id: "vix", labelKo: "VIX", labelEn: "VIX", symbol: "^VIX" },
     ],
@@ -131,21 +129,14 @@ export const TRADER_WALL_CORE_PANELS: readonly TraderWallPanel[] = [
         id: "us2y",
         labelKo: "미 2년",
         labelEn: "US 2Y",
-        symbol: null,
-        noteKo: "기존 API에 2년물 심볼이 없어 데이터 없음으로 둡니다",
-        noteEn: "No 2-year yield symbol in the existing API — shown as no data",
-      },
-      {
-        id: "us5y",
-        labelKo: "미 5년",
-        labelEn: "US 5Y",
-        symbol: "^FVX",
+        symbol: "2YY=F",
         unit: "%",
-        substituteKo: "2년 대체",
-        substituteEn: "2Y proxy",
-        noteKo: "2년물 대신 기존 API에 있는 미 5년물(^FVX)입니다",
-        noteEn: "Shown instead of the 2Y: the US 5Y yield (^FVX) from the existing API",
+        substituteKo: "선물 2YY",
+        substituteEn: "futures 2YY",
+        noteKo: "CBOT 2년 금리 선물(2YY=F) 기준입니다 — 현물 국채 금리와 몇 bp 다를 수 있습니다",
+        noteEn: "CBOT 2-year yield futures (2YY=F) — may differ from the cash Treasury yield by a few bp",
       },
+      { id: "us5y", labelKo: "미 5년", labelEn: "US 5Y", symbol: "^FVX", unit: "%" },
     ],
   },
   {
@@ -666,7 +657,8 @@ export function changedTickerSymbols(
   return out;
 }
 
-export type WallHistoryPoint = { t: number; c: number };
+/** 이력 봉 — 종가(c)는 늘 있고, 시가·고가·저가는 서버가 실제 봉을 받았을 때만 있다(봉 차트용) */
+export type WallHistoryPoint = { t: number; c: number; o?: number; h?: number; l?: number };
 
 export type WallHistoryPayload = {
   ok: boolean;
@@ -687,7 +679,9 @@ export function sameHistoryPayload(a: WallHistoryPayload, b: WallHistoryPayload)
   const bp = b.points ?? [];
   if (ap.length !== bp.length) return false;
   for (let i = 0; i < ap.length; i += 1) {
-    if (ap[i]!.t !== bp[i]!.t || ap[i]!.c !== bp[i]!.c) return false;
+    const x = ap[i]!;
+    const y = bp[i]!;
+    if (x.t !== y.t || x.c !== y.c || x.o !== y.o || x.h !== y.h || x.l !== y.l) return false;
   }
   return true;
 }

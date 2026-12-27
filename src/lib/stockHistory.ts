@@ -25,6 +25,7 @@ import {
 } from "@/lib/chartRanges";
 import { FRED_ONLY_TICKER_SYMBOLS, STOCK_TICKER_SYMBOLS, TICKER_DISPLAY_NAMES } from "@/lib/stockTickers";
 import { FRED_SERIES_BY_SYMBOL } from "@/lib/fred";
+import { SP500_YAHOO_SYMBOLS } from "@/lib/sp500";
 import { fetchFredObservations } from "@/lib/macroDeskSignals";
 
 export const YAHOO_CHART_BASE = "https://query1.finance.yahoo.com/v8/finance/chart";
@@ -38,6 +39,10 @@ export type StockHistoryPoint = {
   t: number;
   /** 종가 */
   c: number;
+  /** 시가·고가·저가 — Yahoo가 준 봉에만 있다(FRED 관측·옛 응답엔 없다). 봉 차트가 쓴다 */
+  o?: number;
+  h?: number;
+  l?: number;
 };
 
 export type StockHistoryPayload = {
@@ -67,6 +72,8 @@ const KNOWN_HISTORY_SYMBOLS: ReadonlySet<string> = new Set<string>([
   // 사건 반응 계산이 쓰는 벤치마크 지수
   "^GSPC",
   "^IXIC",
+  // 트레이더 월 S&P 500 히트맵 — 타일을 누르면 그 종목 차트를 연다(구성 종목 503개만, 임의 심볼은 그대로 막는다)
+  ...SP500_YAHOO_SYMBOLS,
 ]);
 
 export function isKnownStockHistorySymbol(symbol: string): boolean {
@@ -93,6 +100,25 @@ export function stockHistorySourceUrl(symbol: string, source: "yahoo" | "fred"):
 
 export type YahooStockBar = { t: number; c: number };
 
+function positiveNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * 시가·고가·저가를 붙인다 — 셋 다 실제 값이고 고가 ≥ max(시가, 종가) ≥ min(시가, 종가) ≥ 저가일 때만.
+ * 하나라도 빠지거나 앞뒤가 안 맞으면 종가만 둔다(봉을 지어내지 않는다).
+ */
+function withOhlc(point: StockHistoryPoint, open: unknown, high: unknown, low: unknown): StockHistoryPoint {
+  const o = positiveNumber(open);
+  const h = positiveNumber(high);
+  const l = positiveNumber(low);
+  if (o == null || h == null || l == null) return point;
+  const top = Math.max(o, point.c);
+  const bottom = Math.min(o, point.c);
+  if (h + 1e-9 < top || l - 1e-9 > bottom || l > h) return point;
+  return { ...point, o, h, l };
+}
+
 /**
  * Yahoo v8 chart JSON → 유효한 봉(종가만). 시각(초)은 ms로 바꾸고, 닫은 값이 없거나
  * 0 이하인 봉은 버린다. 같은 시각의 봉은 하나만 남긴다(정렬: 오래된 → 최신).
@@ -103,7 +129,7 @@ export function parseYahooStockBars(json: unknown): StockHistoryPoint[] {
         chart?: {
           result?: Array<{
             timestamp?: unknown;
-            indicators?: { quote?: Array<{ close?: unknown }> };
+            indicators?: { quote?: Array<{ close?: unknown; open?: unknown; high?: unknown; low?: unknown }> };
           }> | null;
         };
       }
@@ -111,8 +137,12 @@ export function parseYahooStockBars(json: unknown): StockHistoryPoint[] {
     | undefined;
   const result = root?.chart?.result?.[0];
   const timestamps = result?.timestamp;
-  const closes = result?.indicators?.quote?.[0]?.close;
+  const quote = result?.indicators?.quote?.[0];
+  const closes = quote?.close;
   if (!Array.isArray(timestamps) || !Array.isArray(closes)) return [];
+  const opens = Array.isArray(quote?.open) ? (quote.open as unknown[]) : null;
+  const highs = Array.isArray(quote?.high) ? (quote.high as unknown[]) : null;
+  const lows = Array.isArray(quote?.low) ? (quote.low as unknown[]) : null;
 
   const out: StockHistoryPoint[] = [];
   const length = Math.min(timestamps.length, closes.length);
@@ -121,7 +151,7 @@ export function parseYahooStockBars(json: unknown): StockHistoryPoint[] {
     const close = closes[i];
     if (typeof ts !== "number" || !Number.isFinite(ts)) continue;
     if (typeof close !== "number" || !Number.isFinite(close) || close <= 0) continue;
-    out.push({ t: ts * 1000, c: close });
+    out.push(withOhlc({ t: ts * 1000, c: close }, opens?.[i], highs?.[i], lows?.[i]));
   }
   out.sort((a, b) => a.t - b.t);
   const dedup: StockHistoryPoint[] = [];

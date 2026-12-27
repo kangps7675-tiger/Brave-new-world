@@ -8,6 +8,9 @@ import {
 } from "@/components/globe/TraderSituationBoard";
 import { TraderWallCharts } from "@/components/globe/traderWall/TraderWallCharts";
 import { TraderHeatmap, TraderHeatmapTileView } from "@/components/globe/traderWall/TraderHeatmap";
+import { Sp500Heatmap } from "@/components/globe/traderWall/Sp500Heatmap";
+import { TraderCompanyNews, TraderCorporateFlash } from "@/components/globe/traderWall/TraderCorporateColumns";
+import { TraderBottomStrip } from "@/components/globe/traderWall/TraderBottomStrip";
 import { TraderLiveTvDock, TraderLiveTvSwitch } from "@/components/globe/traderWall/TraderLiveTvSwitch";
 import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
 import { TraderBottomDetail } from "@/components/globe/traderWall/TraderBottomDetail";
@@ -56,7 +59,7 @@ function ticker(symbol: string, price: number | null, changePercent: number | nu
   };
 }
 
-function historyEntry(points: Array<{ t: number; c: number }>): TraderWallHistoryEntry {
+function historyEntry(points: Array<{ t: number; c: number; o?: number; h?: number; l?: number }>): TraderWallHistoryEntry {
   return {
     status: "ready",
     at: 1,
@@ -205,28 +208,31 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).toContain('data-mini-ticker="005930.KS"');
   });
 
-  it("중앙: 4분할 차트월 + 묶음 전환 칩 + S&P 500 히트맵. 자료가 없으면 전부 미확인·— (가짜 숫자 0)", () => {
+  it("중앙: 15분 봉 차트 격자(12칸) + 묶음 전환 칩 + S&P 500 503종목 히트맵. 자료가 없으면 전부 미확인·— (가짜 숫자 0)", () => {
     const html = render();
     expect(html).toContain("data-trader-wall-charts");
     expect(html).toContain('data-wall-group="core"');
-    for (const id of ["indices", "macro", "rates", "crypto"]) {
-      expect(html).toContain(`data-wall-panel="${id}"`);
-    }
+    expect(html).toContain("data-wall-candle-grid");
+    expect(html).toContain("grid-cols-6");
     expect(html).toContain('data-wall-group-chip="core"');
     expect(html).toContain('data-wall-group-chip="global"');
     expect(html).toContain("글로벌 지수");
-    expect(html).toContain('data-wall-row="nasdaq100"');
-    expect(html).toContain('data-wall-row="sox"');
-    expect(html).toContain('data-wall-row="vix"');
-    expect(html).toContain('data-wall-row="us2y"');
-    expect(html).toContain('data-wall-missing="1"');
-    expect(html).toContain("데이터 없음");
+    for (const id of ["nasdaq100", "sox", "vix", "dxy", "gold", "wti", "brent", "us10y", "us2y", "us5y", "btc", "eth"]) {
+      expect(html).toContain(`data-wall-row="${id}"`);
+    }
+    expect(html).toContain('data-wall-symbol="^SOX"');
+    expect(html).toContain('data-wall-symbol="2YY=F"');
     expect(html).toContain("미확인");
+    // S&P 500 히트맵 — 시세 전에는 받는 중 문구만, 금·은·원달러 띠
     expect(html).toContain("data-trader-heatmap");
-    expect(html).toContain('data-heatmap-tile="AAPL"');
-    expect(html).toContain('data-heatmap-tile="MSFT"');
-    expect(html).toContain('data-heatmap-missing="1"');
-    expect(html).toContain('data-heatmap-tone="none"');
+    expect(html).toContain("data-sp500-heatmap");
+    expect(html).toContain("503종목 시세 받는 중");
+    expect(html).toContain("data-sp500-legend");
+    expect(html).toContain("data-trader-bottom-strip");
+    expect(html).toContain('data-bottom-strip-symbol="KRW=X"');
+    // 좌측 기업 속보 · 우측 관련 기업 소식
+    expect(html).toContain("data-trader-corporate-flash");
+    expect(html).toContain("data-trader-company-news");
     // 시세가 없을 때는 부호 있는 등락률이 하나도 그려지지 않는다
     expect(html).not.toMatch(/[+-]\d+\.\d+%/);
     expect(html).not.toContain("Math.random");
@@ -431,7 +437,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).toContain("Trader wall");
     expect(html).toContain("Market auto-refresh · 30s");
     expect(html).toContain("Details");
-    expect(html).toContain("Core 2×2");
+    expect(html).toContain("Core 12");
     expect(html).toContain("Global indices");
     expect(html).toContain("not investment advice");
   });
@@ -610,6 +616,8 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
   const sampleTickers = new Map<string, StockTickerItem>([
     ["NQ=F", ticker("NQ=F", 28246.5, -0.0919, { marketState: "REGULAR", exchangeDataDelayedBy: 10 })],
     ["SMH", ticker("SMH", 448.65, -0.6708)],
+    ["^SOX", ticker("^SOX", 7410.5, -0.6708)],
+    ["2YY=F", ticker("2YY=F", 4.4, 0.0)],
     ["^VIX", ticker("^VIX", 14.82, 0)],
     ["^TNX", ticker("^TNX", 5.028, 0)],
     ["^FVX", ticker("^FVX", 4.862, -0.1438)],
@@ -620,11 +628,19 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     ["^KS11", ticker("^KS11", 5246.43, 0.4401)],
   ]);
 
-  it("차트월: 실제 시세로 가격·등락률·색을 그리고, 없는 행은 데이터 없음·미확인으로 둔다", () => {
+  it("차트월: 실제 시세로 가격·등락률·색과 15분 봉을 그리고, 시세가 없으면 미확인으로 둔다", () => {
     const history = new Map<string, TraderWallHistoryEntry>([
+      // NQ: 종가만 있는 응답 — 종가 막대(직전 종가 → 종가)로 그리고 그 사실을 적는다
       ["NQ=F", historyEntry([{ t: 1, c: 28000 }, { t: 2, c: 28100 }, { t: 3, c: 28246.5 }])],
-      // SMH: 올랐다가 내린 실제 혼합 구간 — 선은 구간별로 초록·빨강이 섞여야 한다
-      ["SMH", historyEntry([{ t: 10, c: 450 }, { t: 20, c: 460 }, { t: 30, c: 455 }])],
+      // SOX: 실제 시가·고가·저가·종가 봉 — 오른 봉(초록)과 내린 봉(빨강)이 섞인다
+      [
+        "^SOX",
+        historyEntry([
+          { t: 10, o: 7400, h: 7460, l: 7390, c: 7450 },
+          { t: 20, o: 7450, h: 7470, l: 7400, c: 7420 },
+          { t: 30, o: 7420, h: 7430, l: 7405, c: 7415 },
+        ]),
+      ],
     ]);
     const html = renderToStaticMarkup(
       createElement(TraderWallCharts, {
@@ -640,43 +656,38 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     expect(html).toContain("-0.09%");
     expect(html).toContain('data-wall-tone="down"');
     expect(html).toMatch(/data-wall-chart-svg/);
-    expect(html).toContain("SMH 대체");
-    expect(html).toContain("28,246.50");
-    // 금리는 % 단위로 표시
+    // 금리는 % 단위로 표시, 10년 칸에 장단기차(5.028 − 4.40 = +63bp)
     expect(html).toContain("5.028%");
+    expect(html).toContain("data-wall-spread");
+    expect(html).toContain("+63 bp");
     expect(html).toContain("0.00%");
     expect(html).toContain('data-wall-tone="flat"');
-    // 2년물은 API에 없어 데이터 없음
-    const us2y = html.slice(html.indexOf('data-wall-row="us2y"'));
-    expect(us2y.slice(0, us2y.indexOf("</li>"))).toContain("데이터 없음");
     // 시세를 못 받은 심볼은 미확인
     const gold = html.slice(html.indexOf('data-wall-row="gold"'));
     expect(gold.slice(0, gold.indexOf("</li>"))).toContain("미확인");
     // 휴장·지연은 기존 배지로 표시
     expect(html).toContain("data-quote-status");
-    // 2026-12-27 히어로 실시간 등락 색 — 하락 행은 가격·배지·은은한 배경 틴트가 빨강
+    // 하락 행은 가격·배지가 빨강
     const nq = html.slice(html.indexOf('data-wall-row="nasdaq100"'));
     const nqRow = nq.slice(0, nq.indexOf("</li>"));
     expect(nqRow).toContain('data-wall-tint="down"');
-    expect(nqRow).toContain("bg-cv-down/5");
     expect(nqRow).toMatch(/data-wall-price[^>]*text-cv-down/);
     expect(nqRow).toMatch(/data-wall-change[^>]*bg-cv-down\/10[^>]*text-cv-down/);
-    // 2026-12-27 추가 지시(「어떤 타임에 올라갔고 어떤 타임에 내려갔고」): 선은 행 배지 색이 아니라
-    // 실제 시계열 인접 구간(i−1 → i)을 따라간다 — NQ 이력 28000→28100→28246.5 는 오른 구간이라 초록.
-    expect(nqRow).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"/);
-    expect(nqRow).not.toContain('data-trend-segment="down"');
-    // SMH 이력 450→460(오름·초록) → 455(내림·빨강): 한 행 안에 두 색 구간이 함께 있다
-    const smh = html.slice(html.indexOf('data-wall-row="sox"'));
-    const smhRow = smh.slice(0, smh.indexOf("</li>"));
-    expect(smhRow).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"/);
-    expect(smhRow).toMatch(/stroke="#ef4444"[^>]*data-trend-segment="down"/);
-    expect(smhRow).toContain('data-trend-from="450"');
-    expect(smhRow).toContain('data-trend-to="460"');
-    expect(smhRow).toContain('data-trend-from="460"');
-    // 마지막 점은 현재가(SMH 448.65)로 덮어쓴다 — 460 → 448.65 내린 구간이 빨강
-    expect(smhRow).toContain('data-trend-to="448.65"');
-    // 0.00% 행은 flat·중립 틴트 없음
-    expect(html).toContain('data-wall-tint="flat"');
+    // NQ는 종가만 받아 종가 막대 3개(첫 봉은 보합, 나머지는 오른 봉)
+    expect(nqRow).toContain('data-wall-candles="3"');
+    expect(nqRow).toContain('data-wall-candle-derived="3"');
+    expect(nqRow).toContain("종가 막대");
+    expect(nqRow).toContain('data-wall-candle="up"');
+    // SOX는 실제 봉 — 첫 봉 오름(7400→7450), 둘째 봉 내림(7450→7420), 마지막 봉 종가는 현재가 7410.5로 덮는다
+    const sox = html.slice(html.indexOf('data-wall-row="sox"'));
+    const soxRow = sox.slice(0, sox.indexOf("</li>"));
+    expect(soxRow).toContain('data-wall-candles="3"');
+    expect(soxRow).not.toContain("data-wall-candle-derived");
+    expect(soxRow).toContain('data-wall-candle="up"');
+    expect(soxRow).toContain('data-wall-candle="down"');
+    expect(soxRow).toContain("종 7410.50");
+    // 전일 종가 점선은 범위 안일 때만(7410.5 / (1 − 0.6708%) ≈ 7460.5 — 범위 안)
+    expect(soxRow).toContain("data-wall-prev-close");
     expect(html).not.toContain("Math.random");
   });
 
@@ -709,7 +720,8 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     expect(gspcRow).toContain("bg-cv-up/5");
     expect(gspcRow).toMatch(/data-wall-price[^>]*text-cv-up/);
     expect(gspcRow).toMatch(/data-wall-change[^>]*bg-cv-up\/10[^>]*text-cv-up/);
-    expect(gspcRow).toContain('stroke="#34d399"');
+    // 15분 봉이 없으면 일봉 스파크라인을 종가 막대로 그린다(없으면 「—」)
+    expect(gspcRow).toMatch(/data-wall-chart-svg|data-wall-chart-none/);
     const nqRow = html.slice(html.indexOf('data-wall-row="nq"'));
     const nqLi = nqRow.slice(0, nqRow.indexOf("</li>"));
     expect(nqLi).toContain('data-wall-tint="down"');
@@ -1077,12 +1089,15 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
       TraderPolymarketTop,
       TraderWatchlistSection,
       TraderWallClock,
+      Sp500Heatmap,
+      TraderCorporateFlash,
+      TraderCompanyNews,
+      TraderBottomStrip,
     ];
     for (const comp of memoParts) {
       expect((comp as unknown as { $$typeof?: symbol }).$$typeof).toBe(MEMO);
     }
-    expect(charts).toContain("memo(function TraderWallChartRowView");
-    expect(charts).toContain("memo(function TraderWallChartPanelView");
+    expect(charts).toContain("memo(function TraderWallChartTile");
     expect(heat).toContain("export const TraderHeatmapTileView = memo(function TraderHeatmapTileView");
     expect(heat).toContain("const TraderHeatmapSectorView = memo(function TraderHeatmapSectorView");
     expect(heat).toContain("key={tile.symbol}");
