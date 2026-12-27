@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { deskFeedKind, deskRegionLabel } from "./deskKind";
@@ -48,5 +50,14 @@ describe("카드 지역명", () => {
   it("UKMTO는 전장을 모르면 지명만, 둘 다 없으면 null", () => {
     expect(deskRegionLabel(item({ source: "ukmto", place: "Hormuz" }), "ko")).toBe("Hormuz");
     expect(deskRegionLabel(item({ source: "ukmto", place: "" }), "ko")).toBeNull();
+  });
+});
+
+describe("새 속보 비행 · 탭 점 연결", () => {
+  it("대시보드가 속보 갈래만 칩으로 날리고, 데스크는 안 보는 탭에 점을 단다", () => {
+    const dash = readFileSync(join(process.cwd(), "src/components/GlobeDashboard.tsx"), "utf8");
+    expect(dash).toContain('deskFeedKind(it, false) === "flash"');
+    const desk = readFileSync(join(process.cwd(), "src/components/globe/LiveFlashDesk.tsx"), "utf8");
+    expect(desk).toContain("data-desk-kind-fresh");
   });
 });

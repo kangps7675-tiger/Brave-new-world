@@ -456,6 +456,17 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return out;
   }, [kindById]);
 
+  /** 안 보는 탭에 새로 올라온 소식이 있으면 탭에 점을 단다(30분 안에 온 것) — 칩은 보는 탭의 새 속보만 날아온다 */
+  const freshByKind = useMemo(() => {
+    const out: Record<DeskFeedKind, number> = { flash: 0, signal: 0 };
+    for (const it of sorted) {
+      if (now - it.at > NEW_WINDOW_MS) continue;
+      const k = kindById.get(it.id);
+      if (k) out[k] += 1;
+    }
+    return out;
+  }, [sorted, kindById, now]);
+
   /** 카테고리 칩 숫자는 속보 갈래만 센다 — 시그널은 이 칩(거시·에너지·통상·안보)으로 나누지 않는다 */
   const categoryCounts = useMemo(() => {
     const out: Record<string, number> = { all: 0, macro: 0, energy: 0, trade: 0, security: 0 };
@@ -1009,6 +1020,14 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                   {Math.min(count, DESK_MAX_ROWS)}
                   {count > DESK_MAX_ROWS ? "+" : ""}
                 </span>
+                {!on && freshByKind[kind] > 0 ? (
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 self-center rounded-full"
+                    style={{ background: TERM_ALERT }}
+                    title={en ? `${freshByKind[kind]} new in the last 30 min` : `최근 30분 새 소식 ${freshByKind[kind]}건`}
+                    data-desk-kind-fresh={freshByKind[kind]}
+                  />
+                ) : null}
               </button>
             );
           })}
