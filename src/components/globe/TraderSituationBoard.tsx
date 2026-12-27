@@ -207,8 +207,9 @@ export function TraderSituationBoard({
     [breakingHeroes, dismissedFlashIds],
   );
   const newsModel = useMemo(
-    () => buildTraderWallNewsModel(newsPool, marketMacroItems, lang),
-    [newsPool, marketMacroItems, lang],
+    // markets — 예측시장에 매칭된 속보를 좌측·주요 뉴스에서 위로 올린다(새 호출 없음)
+    () => buildTraderWallNewsModel(newsPool, marketMacroItems, lang, { markets }),
+    [newsPool, marketMacroItems, lang, markets],
   );
   const topBets = useMemo(() => pickTraderWallTopBets(markets, 3), [markets]);
   const selectedTicker = selectedSymbol ? quotes.tickers.get(selectedSymbol) ?? null : null;

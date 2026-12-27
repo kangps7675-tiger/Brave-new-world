@@ -19,11 +19,17 @@ import type { ChartTimeframeKey } from "@/lib/chartRanges";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import { formatTickerPrice, tickerDisplayName } from "@/lib/stockTickers";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
+import type { EconomyNewsGenre } from "@/lib/news/economyGenres";
 import type { MarketMacroCategory, MarketMacroEntry } from "@/lib/news/marketMacroNews";
 import { marketMacroCategoryLabel } from "@/lib/news/marketMacroNews";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { shouldOpenBreakingFlash } from "@/lib/news/breakingFlash";
 import { isMajorBreakingFlashHero } from "@/lib/news/majorBreakingFlash";
+import { bannerSeverity } from "@/lib/bannerSeverity";
+import { classifyHardCatalyst } from "@/lib/liveDesk/inboxEligibility";
+import { newsItemMatchText } from "@/lib/news/matchText";
+import { linkNewsToMarkets } from "@/lib/polymarket/newsLinks";
+import { officialSiteFromUrl } from "@/lib/officialSites";
 import { relativeTime } from "@/lib/polymarket/spikeTrigger";
 
 /* ── 갱신 주기 (클라이언트 폴링) ─────────────────────────────── */
@@ -806,11 +812,13 @@ export function toTraderWallNewsItem(
   macroCategory: MarketMacroCategory | null = null,
 ): TraderWallNewsItem {
   const at = Date.parse(item.pubDate);
-  const title = lang === "en" ? item.title : item.titleKo?.trim() || item.title;
+  const original = typeof item.title === "string" ? item.title.trim() : "";
+  const koTitle = typeof item.titleKo === "string" ? item.titleKo.trim() : "";
+  const title = lang === "en" ? original || koTitle : koTitle || original;
   return {
     id: item.id,
-    title: title.trim(),
-    titleOriginal: item.title.trim(),
+    title,
+    titleOriginal: original,
     source: (item.publisher || item.source || "").trim(),
     publisher: item.publisher?.trim() || null,
     link: (item.link || "").trim(),
@@ -864,79 +872,277 @@ function recencyOf(item: TraderWallNewsItem): number {
   return item.at ?? 0;
 }
 
-function sortByFreshness(items: TraderWallNewsItem[]): TraderWallNewsItem[] {
-  return items.sort((a, b) => {
-    const d = recencyOf(b) - recencyOf(a);
-    if (d !== 0) return d;
-    const tier = (a.trustTier ?? 9) - (b.trustTier ?? 9);
-    if (tier !== 0) return tier;
-    return a.id.localeCompare(b.id);
-  });
+/** 같은 점수일 때의 순서 — 최신순 → 매체 등급 → id (같은 입력이면 늘 같은 순서) */
+function compareNewsFreshness(a: TraderWallNewsItem, b: TraderWallNewsItem): number {
+  const d = recencyOf(b) - recencyOf(a);
+  if (d !== 0) return d;
+  const tier = (a.trustTier ?? 9) - (b.trustTier ?? 9);
+  if (tier !== 0) return tier;
+  return a.id.localeCompare(b.id);
+}
+
+/* ── 좌측 속보 중요도 순서 (규칙 기반 · 새 호출 0원) ─────────────
+ *
+ * 2026-12-27 필성 지시: 좌측 세로 속보를 중복만 뺀 최신순 전체가 아니라
+ * 「중요한 것(중앙은행·전쟁·제재·교차확인·예측시장 연동)을 위로」 올린다.
+ *
+ *  - 새 AI·유료 API 호출 0원. 가중치는 이미 있는 분류기(`bannerSeverity`·`classifyHardCatalyst`)와
+ *    기존 필드(`macroCategory`·`trustTier`·`alsoBy`·`breakingGrade`·`outletVetted`·`officialSites`)만 더한다.
+ *  - 화면에 숫자로 적지 않는다 — 순서를 정하는 데만 쓰는 가중치다(가짜 점수 0건).
+ *  - 오래된 고중요 기사가 새 고중요 기사를 영구히 덮지 않게 최신성 반감기(8시간)를 곱한다.
+ *  - 점수가 같으면 최신순(`compareNewsFreshness`).
+ * ───────────────────────────────────────────────────────────── */
+
+/** 최신성 반감기(시간) — 이만큼 지나면 중요도 가중치가 절반이 된다 */
+export const TRADER_WALL_NEWS_RECENCY_HALF_LIFE_HOURS = 8;
+
+/** 중요도 가중치(정렬 전용 · 화면에 표시하지 않음) */
+export const TRADER_WALL_NEWS_RANK_WEIGHTS = {
+  /** 예측시장(Polymarket) 매칭 — 이 속보가 지금 추적 중인 마켓에 붙었다(`linkNewsToMarkets`) */
+  polymarketLinked: 24,
+  /** 심각도(`bannerSeverity` 0~4)별 가산 — 전투·공습·미사일(4) > 핵·봉쇄·거시 큰 속보(3) > 사이버·소요(2) > 정세(1) */
+  severity: [0, 4, 10, 16, 24] as readonly number[],
+  /** hard catalyst — 해운 중단·공급 불가항력·긴급 금리·대피/공역 폐쇄·동맹 발동(`classifyHardCatalyst`) */
+  hardCatalyst: 18,
+  /** 「시장·거시 뉴스」 목록에서 온 기사의 대표 갈래 */
+  macroCategory: {
+    central_bank: 18,
+    trade_policy: 16,
+    commodities: 12,
+    strategic_industry: 10,
+    sovereign_fund: 8,
+  } as Record<MarketMacroCategory, number>,
+  /** hero·breaking 등급(1~10) 한 칸당 (최대 10칸 = 20) */
+  breakingGrade: 2,
+  /** heroStatus "confirmed" */
+  heroConfirmed: 6,
+  /** 독립 매체 수(`verdict.independentCount`) — 2곳째부터 한 곳당, 상한 12 */
+  independentSource: 4,
+  independentSourceCap: 12,
+  /** 1등급 매체 교차확인(`verdict.tier1Confirmed`) */
+  tier1Confirmed: 4,
+  /** 같은 사건을 접은 다른 매체(`alsoBy`) — 한 곳당, 상한 12 */
+  alsoBy: 4,
+  alsoByCap: 12,
+  /** 매체 등급 — Tier 1 / Tier 2 (Tier 3은 0) */
+  trustTier1: 8,
+  trustTier2: 3,
+  /** 편집 데스크가 검증한 매체(`outletVetted`) */
+  outletVetted: 2,
+  /** 정부·군·국제기구 공식 도메인(1차 기관 발표) */
+  officialPrimary: 10,
+  /** 경제 뉴스 장르 */
+  econGenre: {
+    macro: 5,
+    energy: 4,
+    shipping: 4,
+    markets: 4,
+    chips: 2,
+    infra: 2,
+    auto: 1,
+    tech: 1,
+  } as Record<EconomyNewsGenre, number>,
+};
+
+type TraderWallHeroMeta = Partial<Pick<HeroBreakingItem, "breakingGrade" | "heroStatus" | "verdict">>;
+
+export type TraderWallNewsImportanceOptions = {
+  /** 예측시장 매칭(`linkNewsToMarkets`)에 걸린 기사인가 */
+  polymarketLinked?: boolean;
+};
+
+/**
+ * 기사 한 건의 중요도(0 이상) — 시각 감쇠 없이 기존 분류기·기존 필드만 더한다.
+ * 새 AI·유료 API·추정치 0. 같은 입력이면 늘 같은 값이다(순수 함수).
+ */
+export function traderWallNewsImportance(
+  item: TraderWallNewsItem,
+  options: TraderWallNewsImportanceOptions = {},
+): number {
+  const W = TRADER_WALL_NEWS_RANK_WEIGHTS;
+  const raw = item.raw;
+  const meta = raw as NewsStreamItem & TraderWallHeroMeta;
+  const verdictInfo = meta.verdict ?? null;
+  let score = 0;
+
+  // ① 심각도 — 기존 `bannerSeverity`(0~4). 원문 제목이 있으면 그것으로, 없으면 번역 제목으로 본다
+  const bodyText = [raw.summary, raw.bodyKo].filter(Boolean).join(" ");
+  const severityTitle =
+    typeof raw.title === "string" && raw.title.trim()
+      ? raw.title
+      : typeof raw.titleKo === "string"
+        ? raw.titleKo
+        : "";
+  let severity = 0;
+  if (severityTitle.trim()) {
+    const s = bannerSeverity({
+      title: severityTitle,
+      text: bodyText,
+      category: raw.category ?? null,
+      verdict: verdictInfo?.verdict ?? null,
+      tier1Confirmed: typeof verdictInfo?.tier1Confirmed === "boolean" ? verdictInfo.tier1Confirmed : null,
+      independentCount:
+        typeof verdictInfo?.independentCount === "number" ? verdictInfo.independentCount : null,
+      trustTier: item.trustTier,
+      outletVetted: typeof raw.outletVetted === "boolean" ? raw.outletVetted : null,
+      source: raw.publisher || raw.source || null,
+      url: raw.link || null,
+    });
+    severity = Math.max(0, Math.min(4, s));
+  }
+  score += W.severity[severity] ?? 0;
+
+  // ② hard catalyst — 해운 중단·공급 불가항력·긴급 금리·대피/공역 폐쇄·동맹 발동
+  if (
+    classifyHardCatalyst({
+      title: raw.title,
+      titleKo: raw.titleKo,
+      summary: raw.summary,
+      bodyKo: raw.bodyKo,
+      link: raw.link,
+      source: raw.source,
+      publisher: raw.publisher,
+      category: raw.category,
+      outletVetted: raw.outletVetted,
+      trustTier: item.trustTier,
+    }) !== null
+  ) {
+    score += W.hardCatalyst;
+  }
+
+  // ③ 시장·거시 갈래 · 예측시장 매칭
+  if (item.macroCategory) score += W.macroCategory[item.macroCategory] ?? 0;
+  if (options.polymarketLinked) score += W.polymarketLinked;
+
+  // ④ hero·breaking 플래그 (지구본의 hero·flashHeroes가 그대로 풀에 들어올 때 실려 있다)
+  const grade =
+    typeof meta.breakingGrade === "number" && Number.isFinite(meta.breakingGrade)
+      ? meta.breakingGrade
+      : null;
+  if (grade != null) score += Math.max(0, Math.min(10, grade)) * W.breakingGrade;
+  if (meta.heroStatus === "confirmed") score += W.heroConfirmed;
+
+  // ⑤ 복수 출처·검증·공식 1차 기관
+  if (verdictInfo) {
+    const independent = typeof verdictInfo.independentCount === "number" ? verdictInfo.independentCount : 0;
+    if (independent >= 2) {
+      score += Math.min(W.independentSourceCap, (independent - 1) * W.independentSource);
+    }
+    if (verdictInfo.tier1Confirmed === true) score += W.tier1Confirmed;
+  }
+  const alsoBy = Array.isArray(raw.alsoBy)
+    ? raw.alsoBy.filter((name) => typeof name === "string" && name.trim().length > 0)
+    : [];
+  if (alsoBy.length > 0) score += Math.min(W.alsoByCap, alsoBy.length * W.alsoBy);
+  if (item.trustTier === 1) score += W.trustTier1;
+  else if (item.trustTier === 2) score += W.trustTier2;
+  if (raw.outletVetted === true) score += W.outletVetted;
+  if (raw.link && officialSiteFromUrl(raw.link)) score += W.officialPrimary;
+
+  // ⑥ 경제 장르
+  const genre = raw.econGenre;
+  if (typeof genre === "string" && Object.prototype.hasOwnProperty.call(W.econGenre, genre)) {
+    score += W.econGenre[genre as EconomyNewsGenre] ?? 0;
+  }
+
+  return score;
 }
 
 /**
+ * 최신성 감쇠 — 지난 시간(시간 단위)만큼 `1 / (1 + age / 반감기)`.
+ * 0시간 1 · 8시간 1/2 · 24시간 1/4 · 48시간 1/7. 시각이 없으면 0(맨 아래).
+ */
+export function traderWallNewsRecencyFactor(at: number | null, now: number): number {
+  if (at == null || !Number.isFinite(at) || !Number.isFinite(now)) return 0;
+  const ageHours = Math.max(0, (now - at) / 3_600_000);
+  return 1 / (1 + ageHours / TRADER_WALL_NEWS_RECENCY_HALF_LIFE_HOURS);
+}
+
+export type TraderWallNewsRankOptions = {
+  /** 예측시장 마켓 목록 — 있으면 `linkNewsToMarkets`로 속보↔마켓 매칭을 계산해 가산한다 */
+  markets?: readonly PolymarketMarket[];
+  /** 기준 시각(epoch ms) — 기본 Date.now() */
+  now?: number;
+};
+
+/**
  * 좌측 1줄 속보(국제 뉴스 / 에너지 / 암호화폐)와 우측 「#주요 뉴스」 TOP 3.
- * 시장·거시 목록에 있는 기사를 먼저(이미 편집된 순서) 넣고, 모자라면 뉴스 풀에서 신선한 순으로 채운다.
+ * 중복(id·링크)을 뺀 뒤 규칙 기반 중요도 점수(중요도 × 최신성 감쇠) 순으로 줄 세워
+ * 각 칸의 상한만큼 담는다 — 같은 점수면 최신순. 새 AI·유료 API 호출은 없다.
  */
 export function buildTraderWallNewsModel(
   newsPool: readonly NewsStreamItem[],
   marketMacroItems: readonly MarketMacroEntry[],
   lang: LabelLanguage = "ko",
+  options: TraderWallNewsRankOptions = {},
 ): TraderWallNewsModel {
+  const now =
+    typeof options?.now === "number" && Number.isFinite(options.now) ? options.now : Date.now();
   const seenIds = new Set<string>();
   const seenLinks = new Set<string>();
   const all: TraderWallNewsItem[] = [];
-  const top: TraderWallNewsItem[] = [];
 
-  const push = (
-    raw: NewsStreamItem | null | undefined,
-    macroCategory: MarketMacroCategory | null,
-    preferTop: boolean,
-  ): TraderWallNewsItem | null => {
-    if (!raw) return null;
+  const push = (raw: NewsStreamItem | null | undefined, macroCategory: MarketMacroCategory | null): void => {
+    if (!raw) return;
     const id = (raw.id || raw.link || "").trim();
     const link = (raw.link || "").trim();
-    if (!id) return null;
-    if (seenIds.has(id) || (link && seenLinks.has(link))) return null;
-    if (!raw.title?.trim() && !raw.titleKo?.trim()) return null;
+    if (!id) return;
+    if (seenIds.has(id) || (link && seenLinks.has(link))) return;
+    const hasTitle =
+      (typeof raw.title === "string" && raw.title.trim().length > 0) ||
+      (typeof raw.titleKo === "string" && raw.titleKo.trim().length > 0);
+    if (!hasTitle) return;
     seenIds.add(id);
     if (link) seenLinks.add(link);
-    const item = toTraderWallNewsItem(raw, lang, macroCategory);
-    all.push(item);
-    if (preferTop && top.length < 3) top.push(item);
-    return item;
+    all.push(toTraderWallNewsItem(raw, lang, macroCategory));
   };
 
-  for (const entry of marketMacroItems) push(entry.item, entry.category, true);
-  for (const item of newsPool) push(item, null, false);
+  for (const entry of Array.isArray(marketMacroItems) ? marketMacroItems : []) {
+    if (entry) push(entry.item, entry.category);
+  }
+  for (const item of Array.isArray(newsPool) ? newsPool : []) push(item, null);
+
+  // 예측시장 매칭 — 지금 추적 중인 마켓에 붙은 속보를 찾는다(이미 쓰는 linkNewsToMarkets 재사용)
+  const linkedIds = new Set<string>();
+  const markets = Array.isArray(options?.markets) ? options.markets : [];
+  if (markets.length > 0 && all.length > 0) {
+    const linkItems = all
+      .filter((item): item is TraderWallNewsItem & { at: number } => item.at != null && Number.isFinite(item.at))
+      .map((item) => ({ id: item.id, at: item.at, text: newsItemMatchText(item.raw) }));
+    const links = linkNewsToMarkets(linkItems, markets, now, { limit: 80 });
+    for (const id of links.keys()) linkedIds.add(id);
+  }
+
+  // 규칙 기반 중요도 순위 — 점수가 같으면 최신순
+  const ranked = all
+    .map((item) => ({
+      item,
+      score:
+        traderWallNewsImportance(item, { polymarketLinked: linkedIds.has(item.id) }) *
+        traderWallNewsRecencyFactor(item.at, now),
+    }))
+    .sort((a, b) => {
+      const d = b.score - a.score;
+      if (d !== 0) return d;
+      return compareNewsFreshness(a.item, b.item);
+    })
+    .map((row) => row.item);
 
   const buckets: Record<TraderWallNewsKind, TraderWallNewsItem[]> = {
     international: [],
     energy: [],
     crypto: [],
   };
-  for (const item of sortByFreshness([...all])) {
+  for (const item of ranked) {
     const kind = classifyTraderWallNewsKind(item.raw, item.macroCategory);
     if (buckets[kind].length < TRADER_WALL_NEWS_LIMITS[kind]) buckets[kind].push(item);
-  }
-
-  if (top.length < 3) {
-    const ranked = [...all].sort((a, b) => {
-      const tier = (a.trustTier ?? 9) - (b.trustTier ?? 9);
-      if (tier !== 0) return tier;
-      return recencyOf(b) - recencyOf(a);
-    });
-    for (const item of ranked) {
-      if (top.length >= 3) break;
-      if (!top.some((t) => t.id === item.id)) top.push(item);
-    }
   }
 
   return {
     international: buckets.international,
     energy: buckets.energy,
     crypto: buckets.crypto,
-    top: top.slice(0, 3),
+    top: ranked.slice(0, 3),
     received: all.length,
   };
 }
