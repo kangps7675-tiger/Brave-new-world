@@ -97,6 +97,19 @@ describe("주요국 금리 표", () => {
     expect(html).toContain("2개국 · 역전 1곳");
     // 서버 설정 안내 같은 개발자 문구가 화면에 나오지 않는다
     expect(html).not.toContain("FRED_API_KEY");
+    // 2026-12-27 지시: 장단기차 추이선도 인접 구간(i−1 → i)을 따라간다
+    //  - 미국 0.4 → 0.45 → 0.5 → 0.52: 모두 오른 구간 = 초록
+    //  - 일본 0.1 → 0.0 → -0.1 → -0.15: 모두 내린 구간 = 빨강
+    const usAt = html.indexOf('data-desk-spark="rate-US"');
+    expect(usAt).toBeGreaterThan(-1);
+    const usSpark = html.slice(usAt, html.indexOf("</svg>", usAt));
+    expect(usSpark).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"/);
+    expect(usSpark).not.toContain('data-trend-segment="down"');
+    const jpAt = html.indexOf('data-desk-spark="rate-JP"');
+    expect(jpAt).toBeGreaterThan(-1);
+    const jpSpark = html.slice(jpAt, html.indexOf("</svg>", jpAt));
+    expect(jpSpark).toMatch(/stroke="#ef4444"[^>]*data-trend-segment="down"/);
+    expect(jpSpark).not.toContain('data-trend-segment="up"');
   });
 
   it("자료를 못 받으면 비워 두고, 받는 중이면 그렇다고 쓴다", () => {
@@ -180,6 +193,13 @@ describe("운임 · 공급망", () => {
     expect(html).toContain("+1.25σ");
     expect(html).toContain("data-gscpi-stale");
     expect(html).toContain("6개월 전");
+    // GSCPI 1.84 → 1.81 → 1.25: 내린 구간만 있어 빨강 선 + 관측일(시각은 원본에 없어 툴팁은 「시각 미확인」)
+    const gAt = html.indexOf('data-desk-spark="gscpi"');
+    expect(gAt).toBeGreaterThan(-1);
+    const gSpark = html.slice(gAt, html.indexOf("</svg>", gAt));
+    expect(gSpark).toMatch(/stroke="#ef4444"[^>]*data-trend-segment="down"/);
+    expect(gSpark).not.toContain('data-trend-segment="up"');
+    expect(html).not.toContain("<polyline");
   });
 
   it("못 받은 블록은 0으로 채우지 않고 비워 둔다", () => {

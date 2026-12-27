@@ -9,8 +9,17 @@ import {
   slicePointsByTimeframeDate,
   type ChartTimeframeKey,
 } from "@/lib/chartRanges";
-import { sparklinePoints } from "@/lib/breakingMarketLink";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
+import { TrendSparkline } from "@/components/globe/charts/TrendSparkline";
+import { useTrendHover } from "@/components/globe/charts/useTrendHover";
+import { TrendTooltip } from "@/components/globe/charts/TrendTooltip";
+import {
+  TREND_FLAT_COLOR,
+  buildTrendSegments,
+  buildTrendTooltip,
+  trendSegmentColor,
+  type TrendPoint,
+} from "@/lib/trendChart";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { ProFeatureGate } from "@/components/beta/ProFeatureGate";
 import {
@@ -51,6 +60,7 @@ import {
 
 const SPARK_W = 46;
 const SPARK_H = 14;
+const EMPTY_AXIS: number[] = [];
 
 export const MACRO_CHART_WIDTH = 320;
 export const MACRO_CHART_HEIGHT = 132;
@@ -201,6 +211,12 @@ export type MacroChartGeometry = {
     color: string;
     path: string;
     areaPath: string | null;
+    /** 선 위 점들(날짜·값) — 호버와 구간별 초록/빨강 선에 쓴다 */
+    coords: Array<{ x: number; y: number; date: string; value: number }>;
+    unit: MacroDeskUnit;
+    digits: number;
+    labelKo: string;
+    labelEn: string;
     last: { x: number; y: number; value: number; date: string } | null;
   }>;
   thresholds: Array<{
@@ -413,6 +429,11 @@ export function buildMacroChartGeometry(
       color: s.color,
       path,
       areaPath,
+      coords,
+      unit: s.unit,
+      digits: s.digits,
+      labelKo: s.labelKo,
+      labelEn: s.labelEn,
       last: lastCoord
         ? { x: lastCoord.x, y: lastCoord.y, value: lastCoord.value, date: lastCoord.date }
         : null,
@@ -548,9 +569,20 @@ export function RegimeBadge({ regime, en }: { regime: MacroDeskRegime; en: boole
   );
 }
 
-function MiniSpark({ points, label }: { points: readonly number[]; label: string }) {
-  const xy = sparklinePoints(points, SPARK_W, SPARK_H, 1.5);
-  if (!xy) {
+function MiniSpark({
+  points,
+  label,
+  formatValue,
+  formatDelta,
+}: {
+  /** 지표 관측점(날짜+값) — 선은 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강 */
+  points: readonly MacroDeskPoint[];
+  label: string;
+  formatValue: (value: number) => string;
+  formatDelta: (delta: number) => string;
+}) {
+  const trendPoints: TrendPoint[] = points.map((point) => ({ value: point.value, date: point.date }));
+  if (trendPoints.length < 2) {
     return (
       <span
         aria-hidden
@@ -561,24 +593,18 @@ function MiniSpark({ points, label }: { points: readonly number[]; label: string
     );
   }
   return (
-    <svg
+    <TrendSparkline
+      points={trendPoints}
       width={SPARK_W}
       height={SPARK_H}
-      viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+      pad={1.5}
+      lineWidth={1.3}
+      formatValue={formatValue}
+      formatDelta={formatDelta}
+      ariaLabel={label}
       className="shrink-0"
-      role="img"
-      aria-label={label}
-      data-macro-desk-spark
-    >
-      <polyline
-        fill="none"
-        stroke="#f59e0b"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={xy.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
-      />
-    </svg>
+      dataAttrs={{ "data-macro-desk-spark": "" }}
+    />
   );
 }
 
@@ -693,9 +719,47 @@ export function MacroDeskChart({
   timeframeLabel?: string;
 }) {
   const geo = buildMacroChartGeometry(series, width != null || height != null ? { width, height } : undefined);
+  /* 2026-12-27 지시: 선은 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강, 호버 시 십자선·점·툴팁 */
+  const hoverXs = geo ? geo.lines.flatMap((line) => line.coords.map((coord) => coord.x)) : EMPTY_AXIS;
+  const hoverYs = geo ? geo.lines.flatMap((line) => line.coords.map((coord) => coord.y)) : EMPTY_AXIS;
+  const { hover, onMouseMove, onMouseLeave } = useTrendHover(hoverXs, hoverYs);
   if (!geo) return null;
   const lastOf = (s: MacroChartSeries) => s.points[s.points.length - 1]?.value ?? null;
   const tfName = timeframeLabel ?? (en ? "1Y" : "1년");
+  const hits = geo.lines.flatMap((line) =>
+    line.coords.map((coord, coordIndex) => ({
+      lineId: line.id,
+      coordIndex,
+      x: coord.x,
+      y: coord.y,
+    })),
+  );
+  const hit = hover ? hits[hover.index] ?? null : null;
+  const hitLine = hit ? geo.lines.find((line) => line.id === hit.lineId) ?? null : null;
+  const hitCoord = hit && hitLine ? hitLine.coords[hit.coordIndex] ?? null : null;
+  const hitPrev = hit && hitLine && hit.coordIndex > 0 ? hitLine.coords[hit.coordIndex - 1] ?? null : null;
+  const hitTip =
+    hit && hitLine && hitCoord
+      ? buildTrendTooltip({
+          points: hitLine.coords.map((coord) => ({ value: coord.value, date: coord.date })),
+          index: hit.coordIndex,
+          formatValue: (value) => formatMacroDeskValue(value, hitLine.unit, hitLine.digits),
+          formatDelta: (delta) => formatMacroDeskDelta(delta, hitLine.unit, hitLine.digits),
+          lang: en ? "en" : "ko",
+          seriesLabel: en ? hitLine.labelEn : hitLine.labelKo,
+        })
+      : null;
+  const hitColor = hitCoord
+    ? hitPrev
+      ? trendSegmentColor(hitPrev.value, hitCoord.value)
+      : TREND_FLAT_COLOR
+    : TREND_FLAT_COLOR;
+  const endColorOf = (s: MacroChartSeries): string => {
+    const last = s.points[s.points.length - 1];
+    const prev = s.points[s.points.length - 2];
+    if (!last || !prev) return TREND_FLAT_COLOR;
+    return trendSegmentColor(prev.value, last.value);
+  };
 
   return (
     <div className="mt-1" data-macro-desk-chart={chartId}>
@@ -704,6 +768,8 @@ export function MacroDeskChart({
         className="block h-auto w-full"
         role="img"
         aria-label={en ? `${chartId} ${tfName} chart` : `${chartId} ${tfName} 추이 차트`}
+        onMouseMove={onMouseMove}
+        onMouseLeave={onMouseLeave}
       >
         {geo.grid.map((line, index) => (
           <g key={`grid-${index}`}>
@@ -764,20 +830,59 @@ export function MacroDeskChart({
           </g>
         ))}
 
-        {geo.lines.map((line) => (
-          <g key={line.id} data-macro-desk-chart-line={line.id}>
-            {line.areaPath ? <path d={line.areaPath} fill={line.color} opacity={0.07} /> : null}
-            <path
-              d={line.path}
-              fill="none"
-              stroke={line.color}
-              strokeWidth={1.4}
-              strokeLinejoin="round"
-              strokeLinecap="round"
+        {geo.lines.map((line) => {
+          const segments = buildTrendSegments(
+            line.coords.map((coord) => ({ x: coord.x, y: coord.y, value: coord.value })),
+          );
+          const endColor =
+            segments.length > 0 ? segments[segments.length - 1]!.color : TREND_FLAT_COLOR;
+          return (
+            <g key={line.id} data-macro-desk-chart-line={line.id}>
+              {line.areaPath ? <path d={line.areaPath} fill={line.color} opacity={0.06} /> : null}
+              {segments.map((segment) => (
+                <line
+                  key={segment.index}
+                  x1={segment.x1.toFixed(2)}
+                  y1={segment.y1.toFixed(2)}
+                  x2={segment.x2.toFixed(2)}
+                  y2={segment.y2.toFixed(2)}
+                  stroke={segment.color}
+                  strokeWidth={1.4}
+                  strokeLinecap="round"
+                  data-trend-segment={segment.direction}
+                  data-trend-from={segment.from}
+                  data-trend-to={segment.to}
+                />
+              ))}
+              {line.last ? <circle cx={line.last.x} cy={line.last.y} r={2} fill={endColor} /> : null}
+            </g>
+          );
+        })}
+
+        {hit && hitCoord && hitLine ? (
+          <g data-macro-desk-chart-hover>
+            <line
+              data-macro-desk-chart-crosshair
+              x1={hitCoord.x}
+              x2={hitCoord.x}
+              y1={geo.plot.y}
+              y2={geo.plot.y + geo.plot.h}
+              stroke="#94a3b8"
+              strokeOpacity="0.55"
+              strokeWidth={1}
+              strokeDasharray="3 3"
             />
-            {line.last ? <circle cx={line.last.x} cy={line.last.y} r={2} fill={line.color} /> : null}
+            <circle
+              data-macro-desk-chart-dot
+              cx={hitCoord.x}
+              cy={hitCoord.y}
+              r={2.8}
+              fill={hitColor}
+              stroke="#02040a"
+              strokeWidth={1}
+            />
           </g>
-        ))}
+        ) : null}
 
         {geo.dateTicks.map((tick, index) => (
           <text
@@ -792,6 +897,9 @@ export function MacroDeskChart({
           </text>
         ))}
       </svg>
+      {hover && hitTip ? (
+        <TrendTooltip anchor={hover} tip={hitTip} lang={en ? "en" : "ko"} />
+      ) : null}
 
       <div
         className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-micro"
@@ -802,7 +910,7 @@ export function MacroDeskChart({
             <span
               aria-hidden
               className="inline-block h-[2px] w-2.5 translate-y-[-2px]"
-              style={{ background: s.color }}
+              style={{ background: endColorOf(s) }}
             />
             <span className="text-cv-termMuted">{en ? s.labelEn : s.labelKo}</span>
             <span className="text-cv-termText">{formatMacroDeskValue(lastOf(s), s.unit, s.digits)}</span>
@@ -1185,8 +1293,10 @@ function IndicatorRow({
         </span>
         {primary?.ok ? (
           <MiniSpark
-            points={primary.history.map((p) => p.value)}
+            points={primary.history}
             label={en ? `${meta.en} trend` : `${meta.ko} 추이`}
+            formatValue={(value) => formatMacroDeskValue(value, primary.unit, primary.digits)}
+            formatDelta={(delta) => formatMacroDeskDelta(delta, primary.unit, primary.digits)}
           />
         ) : (
           <span

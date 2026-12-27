@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DESK_LABEL, DESK_NUM } from "@/components/globe/desk/DeskPanel";
 import { LOGISTICS_RISK_POINTS } from "@/data/logisticsRiskPoints";
 import { usePortWatchObservations, type PortWatchClientSnapshot } from "@/hooks/usePortWatchObservations";
-import { sparklinePoints } from "@/lib/breakingMarketLink";
+import { TrendSparkline } from "@/components/globe/charts/TrendSparkline";
+import type { TrendPoint } from "@/lib/trendChart";
 import { stressForChokepoint } from "@/lib/chokepointStressForUi";
 import type { FreightIndex } from "@/lib/freightIndicesFetch";
 import {
@@ -72,42 +73,37 @@ const TH = "px-2 py-1.5 font-mono text-micro font-semibold uppercase tracking-[0
 const TD = "px-2 py-1.5 align-middle";
 
 function MiniSpark({
-  values,
+  points,
   zeroLine = false,
   width = 96,
   height = 22,
   attr,
+  formatValue,
+  formatDelta,
 }: {
-  values: readonly number[];
+  /** 값 + (있으면) 관측일. 시각은 원본에 없으므로 툴팁에 「시각 미확인」으로 남긴다 */
+  points: readonly TrendPoint[];
   zeroLine?: boolean;
   width?: number;
   height?: number;
   attr?: string;
+  formatValue: (value: number) => string;
+  formatDelta?: (delta: number) => string;
 }) {
-  const points = sparklinePoints(values, width, height, 2);
-  if (!points) return <span className="block h-[22px] w-24" aria-hidden />;
-  const last = values[values.length - 1] ?? 0;
-  const first = values[0] ?? 0;
-  const stroke = last >= first ? "#34d399" : "#ef4444";
-  let zeroY: number | null = null;
-  if (zeroLine) {
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    if (min < 0 && max > 0) zeroY = height - 2 - ((0 - min) / (max - min)) * (height - 4);
-  }
+  if (points.length < 2) return <span className="block h-[22px] w-24" aria-hidden />;
+  /* 2026-12-27 지시: 선은 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강 — 호버 툴팁으로 시각·값·직전 대비 */
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden data-desk-spark={attr}>
-      {zeroY != null ? (
-        <line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke="#334155" strokeWidth={1} strokeDasharray="2 2" />
-      ) : null}
-      <polyline
-        fill="none"
-        stroke={stroke}
-        strokeWidth={1.25}
-        strokeLinejoin="round"
-        points={points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
-      />
-    </svg>
+    <TrendSparkline
+      points={points}
+      width={width}
+      height={height}
+      pad={2}
+      lineWidth={1.25}
+      formatValue={formatValue}
+      formatDelta={formatDelta}
+      baseline={zeroLine ? "zero" : undefined}
+      dataAttrs={{ "data-desk-spark": attr }}
+    />
   );
 }
 
@@ -248,7 +244,16 @@ export function SovereignRatesFullView({
                       ) : null}
                     </td>
                     <td className={TD}>
-                      <MiniSpark values={row.spreadSparkline} zeroLine attr={`rate-${row.id}`} />
+                      <MiniSpark
+                        points={row.spreadSparkline.map((value, index) => ({
+                          value,
+                          date: row.spreadSparklineDates?.[index] ?? null,
+                        }))}
+                        zeroLine
+                        attr={`rate-${row.id}`}
+                        formatValue={formatSpreadBp}
+                        formatDelta={formatSpreadBp}
+                      />
                     </td>
                     <td className={`${TD} ${DESK_NUM} text-right text-micro text-cv-termMuted`}>
                       {asOf ?? "—"}
@@ -384,13 +389,13 @@ export function FreightSupplyFullView({
   const observedChokes = chokeRows.filter((row) => row.level !== "unknown" || row.transit != null);
   const elevated = chokeRows.filter((row) => row.level === "elevated").length;
   const reading = gscpi && gscpi.length > 0 ? latestGscpiReading(gscpi) : null;
-  const gscpiHistory = useMemo(
+  const gscpiPoints: TrendPoint[] = useMemo(
     () =>
       (gscpi ?? [])
         .filter((p) => Number.isFinite(p.value) && typeof p.date === "string")
         .sort((a, b) => (a.date < b.date ? -1 : 1))
         .slice(-24)
-        .map((p) => p.value),
+        .map((p) => ({ value: p.value, date: p.date })),
     [gscpi],
   );
   const pressure = reading ? gscpiPressureLevel(reading.value) : null;
@@ -540,7 +545,15 @@ export function FreightSupplyFullView({
               {formatSigned(reading.deltaFromPrev, 2, "σ")}
             </p>
           </div>
-          <MiniSpark values={gscpiHistory} zeroLine width={160} height={28} attr="gscpi" />
+          <MiniSpark
+            points={gscpiPoints}
+            zeroLine
+            width={160}
+            height={28}
+            attr="gscpi"
+            formatValue={(value) => formatSigned(value, 2, "σ")}
+            formatDelta={(delta) => formatSigned(delta, 2, "σ")}
+          />
           {behind != null && behind >= 3 ? (
             <p className="basis-full font-mono text-micro text-cv-amberText" data-gscpi-stale>
               {en

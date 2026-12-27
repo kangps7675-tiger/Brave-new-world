@@ -1310,6 +1310,15 @@ function GlobeDashboardView({
    * 대시보드 안에서 언어 게이트(showLanguageGate)가 떠야 하는 순간에는 덮지 않은 것으로 본다.
    */
   const landingCovered = (introCurtainActive || landingCurtainActive) && !showLanguageGate;
+  /**
+   * 3키 LIVE 방송 자동 시작 보류 — 앱 초기 로딩이 끝나기 전에는 자동으로 소리를 켜지 않는다.
+   * 2026-12-27 지시 「로딩중엔 방송 안들리게 해주고」: 부트 로딩 오버레이·첫 데이터(isLoading)·
+   * 랜딩 막·지구본 준비 전에는 유튜브 방송 iframe 을 자동 시작/마운트하지 않는다.
+   * 2026-12-27 최신 지시 「기본 방송 꺼짐」: 자동 시작 자체가 꺼져 있어 로딩과 무관하게 사용자가
+   * 「방송」 단추를 누르기 전에는 소리가 나지 않는다. 수동 클릭은 이 게이트와 무관하게 즉시 재생된다.
+   */
+  const traderLiveTvBootHold =
+    bootOverlayUp || landingCovered || isLoading || (!isPhoneUi && !globeReady && !loadError);
   const showPurposeJobGate =
     purposeJobChecked &&
     langChoiceChecked &&
@@ -1718,12 +1727,14 @@ function GlobeDashboardView({
   const traderBoardOpen = globeMode === "trader";
   /**
    * 3키 LIVE 방송 — 1·2·3 모드가 바뀌어도 iframe이 언마운트·리로드되지 않게 상태와 영구 호스트를 여기서 들고 있다.
-   * 3키 진입 시 PC 자동 소리 ON(사용자가 직접 끈 적이 없으면), 공식 생중계 일정·중앙은행 공식 LIVE에서만 자동 확대.
+   * 2026-12-27 최신 지시 「기본 방송 꺼짐」 — 3키 진입 자동 시작은 하지 않는다(사용자가 「방송」을 직접 눌러야 켜짐).
+   * 한 번 켜 두면 모드 1·2·3 전환·스크롤에도 같은 DOM 그대로 계속 재생. 공식 생중계 일정·중앙은행 공식 LIVE에서만 자동 확대.
    */
   const traderLiveTv = useTraderLiveTv({
     mode: globeMode,
     compact: isCompactUi,
     hidden: landingCovered,
+    loading: traderLiveTvBootHold,
   });
   /**
    * 장 시작·마감 벨 — PC 데스크톱 전용(모바일 자동재생·UI 차단).

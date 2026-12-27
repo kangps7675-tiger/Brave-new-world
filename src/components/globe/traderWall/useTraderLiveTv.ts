@@ -11,7 +11,7 @@ import {
   liveTvChannelById,
   liveTvSwitchReducer,
   parseTraderLiveTvPref,
-  shouldAutoStartTraderLiveTv,
+  shouldAutoStartOnTraderEntry,
   type LiveTvSwitchState,
   type OfficialLiveEventChannel,
   type TraderLiveTvPref,
@@ -27,8 +27,12 @@ export const OFFICIAL_LIVE_POLL_MS = 5 * 60_000;
  *
  *  - 모드 1·2·3이 바뀌어도 방송이 끊기지 않게 `GlobeDashboard`가 이 훅 하나만 들고,
  *    플레이어 iframe은 영구 호스트(`TraderLiveTvHost`) 안에서 한 번만 마운트된다.
- *  - 3키(트레이더 월)에 들어가면 PC·비차단 기기에서는 자동으로 소리 ON(사용자가 직접 ×·🔇로
- *    끈 적이 없을 때 — `localStorage`에 "off"로 기억). 모바일은 절대 자동 시작하지 않는다.
+ *  - 2026-12-27 최신 지시 「3키에 이거 추가하자 / 기본 방송 꺼짐」: ***3키(트레이더 월)에 들어가도
+ *    자동으로 소리를 켜지 않는다.*** 사용자가 직접 「방송 🔊」를 누를 때만 켜지고, 한 번 켜 두면
+ *    모드 1·2·3 전환·스크롤에도 끊김 없이 계속 재생된다(영구 호스트). 모바일은 절대 소리를 내지 않는다.
+ *  - 2026-12-27 지시 「로딩중엔 방송 안들리게」: 앱 초기 로딩(부트 오버레이·첫 데이터·지구본 준비)
+ *    중(loading=true)에는 자동 시작 판정을 막아 둔다(자동 시작 스위치가 다시 켜져도 로딩 중·로딩 직후
+ *    이미 소리가 나는 일이 없도록). 사용자가 직접 「방송 🔊」를 누른 경우(toggle)는 즉시 재생한다.
  *  - 사용자가 🔇 토글·×·끄기를 누르면 즉시 `off` + "off" 기억 → iframe 언마운트.
  *  - 방송 🔊를 다시 누르면 "on" 기억 + 직전 채널(없으면 기본 Bloomberg)로 재개.
  */
@@ -74,10 +78,13 @@ export function useTraderLiveTv({
   mode,
   compact,
   hidden = false,
+  loading = false,
 }: {
   mode: GlobeModeId;
   compact: boolean;
   hidden?: boolean;
+  /** 초기 앱 로딩 중(부트 오버레이·첫 데이터·지구본 준비 전) — 자동 시작만 막는다. 수동 토글은 즉시 재생 */
+  loading?: boolean;
 }): TraderLiveTvController {
   const [state, dispatch] = useReducer(liveTvSwitchReducer, INITIAL_LIVE_TV_SWITCH_STATE);
   const [mobileBlocked, setMobileBlocked] = useState(false);
@@ -85,7 +92,12 @@ export function useTraderLiveTv({
   const [deviceReady, setDeviceReady] = useState(false);
   const prefRef = useRef<TraderLiveTvPref | null>(null);
   const readyRef = useRef(false);
-  const prevRef = useRef<{ mode: GlobeModeId; hidden: boolean } | null>(null);
+  const prevRef = useRef<{
+    mode: GlobeModeId;
+    hidden: boolean;
+    /** 초기 로딩 보류 — false 로 풀린 순간을 3키 엔트리로 다시 판정한다 */
+    loading: boolean;
+  } | null>(null);
   /** 미니 플레이어 확대 상태 — 수동 토글 + 공식 생중계 일정 자동 확대 */
   const [expanded, setExpanded] = useState(false);
   /** 확대 됐던 상태 중 사용자가 「축소」를 누른 공식 일정 id — 그 일정이 끝날 때까지 다시 자동 확대하지 않는다 */
@@ -171,21 +183,22 @@ export function useTraderLiveTv({
   }, []);
 
   /**
-   * 3키(트레이더 월)로 들어오는 순간 — PC·비차단 기기이고 사용자가 직접 끈 적("off")이 없으면
-   * 자동으로 소리 ON. 모바일 판별은 이펙트 안에서 한 번 더 직접 확인한다(첫 하이드레이션 공백 보호).
+   * 3키(트레이더 월) 진입 자동 시작 판정 — 2026-12-27 최신 지시 「기본 방송 꺼짐」으로 지금은
+   * `shouldAutoStartOnTraderEntry` 가 항상 false 라 이 이펙트가 방송을 켜는 일은 없다.
+   * (사용자가 「방송 🔊」를 직접 누를 때만 toggle() 이 켜고, 그게 모드 전환에도 유지된다.)
+   *
+   * 2026-12-27 「로딩중엔 방송 안들리게」: hidden(랜딩 가림)·loading(앱 초기 로딩) 중에는 시작하지
+   * 않는다. 이때는 prev만 갱신하고, loading이 false로 풀린 순간을 엔트리로 다시 판정한다.
+   * 사용자가 직접 누른 toggle()은 이 이펙트를 거치지 않고 즉시 state.on으로 간다(로딩 중에도 허용).
    */
   useEffect(() => {
     const prev = prevRef.current;
-    prevRef.current = { mode, hidden };
+    prevRef.current = { mode, hidden, loading };
     if (!readyRef.current) return;
-    if (hidden) return;
-    const entering =
-      mode === "trader" && (prev === null || prev.mode !== "trader" || prev.hidden !== hidden);
-    if (!entering) return;
     const blockedNow = compact || mobileBlocked || isMobileAudioBlocked();
-    if (!shouldAutoStartTraderLiveTv({ mode, pref: prefRef.current, blocked: blockedNow, hidden })) return;
+    if (!shouldAutoStartOnTraderEntry(prev, { mode, pref: prefRef.current, blocked: blockedNow, hidden, loading })) return;
     if (!state.on) dispatch({ type: "toggle" });
-  }, [mode, hidden, blocked, compact, mobileBlocked, state.on]);
+  }, [mode, hidden, loading, blocked, compact, mobileBlocked, state.on]);
 
   const toggle = useCallback(() => {
     if (state.on) {
