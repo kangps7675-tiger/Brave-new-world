@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { AisVessel } from "@/data/geoTypes";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -23,6 +23,7 @@ import { TraderLiveTvDock, TraderLiveTvSwitch } from "@/components/globe/traderW
 import { INITIAL_LIVE_TV_SWITCH_STATE, activeLiveTvChannelId, liveTvSwitchReducer } from "@/lib/traderLiveTv";
 import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
 import { TraderBottomDetail, type TraderBottomTab } from "@/components/globe/traderWall/TraderBottomDetail";
+import { TraderGlobalIndexTable } from "@/components/globe/traderWall/TraderGlobalIndexTable";
 import {
   TraderMiniTickers,
   TraderNewsBullets,
@@ -53,7 +54,10 @@ import {
  *  중앙   상단 2×2 차트 월(핵심 4분할 ↔ 글로벌 지수) + 하단 S&P 500 섹터 히트맵
  *  우측   #주요 뉴스 TOP 3 · Polymarket 거래대금 TOP · 내 관심종목(기존 스트립)
  *  하단   접이식 상세 패널(원문 · 종목 상세 · 심층·지수) — 「상세한 모든 것들은 트레이딩 창 아래로」.
- *         뉴스 불릿·FLASH [원문] → 원문 탭, 히트맵·차트 행 → 종목 상세 탭, 탭에서 심층 보드 열기.
+ *         뉴스 불릿·FLASH [원문] → 원문 탭, 히트맵·차트 행 → 종목 상세 탭.
+ *         첫 화면(3단 월)은 100vh 그대로 두고, 마우스 휠로 그냥 아래로 내리면 글로벌 지수 전체 표와
+ *         옛 11카드 심층 보드(`TraderSituationBoardDeep`, embedded)가 버튼 없이 바로 이어진다(2026-12-27 필성).
+ *         스크롤 영역은 부모(root) 하나뿐 — 심층 보드는 React.memo로 격리해 30초 시세 폴링·방송 iframe과 따로 산다.
  *         방송을 켜면 하단 오른쪽에 200×113 미니 플레이어(소리 위주)가 자리로 붙는다 — 화면을 덮지 않는다.
  *  상단   FLASH 1줄 배너(기존 판정 그대로) · 방송 토글 `방송` + 스피커 선 아이콘(기본 OFF·PC 전용·1채널)
  *
@@ -122,6 +126,13 @@ export type TraderSituationBoardProps = {
 };
 
 const EMPTY_STATE_MEDIA: readonly NewsStreamItem[] = [];
+const EMPTY_INCIDENTS: readonly UkmtoIncidentPoint[] = [];
+const EMPTY_PORTWATCH: Record<string, ChokepointAisObservation> = {};
+const EMPTY_VESSELS: readonly AisVessel[] = [];
+const EMPTY_MOVERS: readonly MoverNews[] = [];
+const DEFAULT_ENERGY_STATE: EnergyAnomaliesState = { kind: "loading" };
+const DEFAULT_SEC_FEED: SecFeedState = { kind: "loading" };
+const DEFAULT_DSCA_FEED: DscaFeedState = { kind: "loading" };
 const NOOP_TARGET = () => {};
 
 export function TraderSituationBoard({
@@ -139,14 +150,14 @@ export function TraderSituationBoard({
   onOpenSignal,
   onOpenMarketWindow,
   compact = false,
-  ukmtoIncidents = [],
-  portWatchByChokeId = {},
-  energyState = { kind: "loading" },
-  aisVessels = [],
-  secFeed = { kind: "loading" },
-  dscaFeed = { kind: "loading" },
+  ukmtoIncidents = EMPTY_INCIDENTS,
+  portWatchByChokeId = EMPTY_PORTWATCH,
+  energyState = DEFAULT_ENERGY_STATE,
+  aisVessels = EMPTY_VESSELS,
+  secFeed = DEFAULT_SEC_FEED,
+  dscaFeed = DEFAULT_DSCA_FEED,
   stateMediaFeed = EMPTY_STATE_MEDIA,
-  moverNews = [],
+  moverNews = EMPTY_MOVERS,
 }: TraderSituationBoardProps) {
   const en = lang === "en";
   const active = !hidden && activeProp !== false;
@@ -159,16 +170,16 @@ export function TraderSituationBoard({
   const [dismissedFlashIds, setDismissedFlashIds] = useState<Set<string>>(() =>
     readDismissedTraderFlashIds(),
   );
-  const [deepOpen, setDeepOpen] = useState(false);
+  /** 첫 화면 아래 심층 보드 자리 — 하단 「심층 보드로 내려가기」가 여기로 스크롤한다 */
+  const deepAnchorRef = useRef<HTMLDivElement | null>(null);
   /** 방송 상태(기본 OFF). OFF로 꺼도 selectedId(마지막 채널)를 기억해 다시 켰을 때 바로 그 채널로 돌아간다 */
   const [liveTv, dispatchLiveTv] = useReducer(liveTvSwitchReducer, INITIAL_LIVE_TV_SWITCH_STATE);
 
   const panels = useMemo(() => traderWallPanels(group), [group]);
   const historySymbols = useMemo(() => traderWallHistorySymbols(group), [group]);
 
-  /* 3키 월이 실제로 보이고 심층 보드도 닫혀 있을 때만 폴링한다 */
-  const wallActive = active && !deepOpen;
-  const quotes = useTraderWallQuotes(wallActive, Boolean(hidden), historySymbols);
+  /* 3키 월이 실제로 보이고 탭이 보일 때만 30초 폴링한다 — 스크롤 위치와 무관하게 끊기지 않는다 */
+  const quotes = useTraderWallQuotes(active, Boolean(hidden), historySymbols);
 
   const flashHero = useMemo(
     () => selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds),
@@ -224,10 +235,14 @@ export function TraderSituationBoard({
     [onOpenMarketWindow],
   );
   const openDeepBoard = useCallback(() => {
-    setBottomOpen(false);
-    setDeepOpen(true);
+    const node = deepAnchorRef.current;
+    if (!node) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }, []);
-  const closeDeepBoard = useCallback(() => setDeepOpen(false), []);
   const toggleLiveTv = useCallback(() => dispatchLiveTv({ type: "toggle" }), []);
   const selectLiveChannel = useCallback((id: string) => dispatchLiveTv({ type: "select", id }), []);
   const turnOffLiveTv = useCallback(() => dispatchLiveTv({ type: "off" }), []);
@@ -242,7 +257,7 @@ export function TraderSituationBoard({
 
   /** 키 1 · 2 · ESC — 1·2는 모드를 바꿔 지구본으로, ESC는 지구본으로 즉시 복귀 */
   useEffect(() => {
-    if (hidden || deepOpen) return undefined;
+    if (hidden) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (event.defaultPrevented) return;
@@ -258,37 +273,7 @@ export function TraderSituationBoard({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hidden, deepOpen, onClose, onSelectMode]);
-
-  /* 심층 보드는 「심층 보드」를 눌렀을 때만 마운트한다 */
-  if (deepOpen) {
-    return (
-      <TraderSituationBoardDeep
-        lang={lang}
-        hidden={hidden}
-        active={active}
-        onClose={onClose}
-        onSelectMode={onSelectMode}
-        onViewOnGlobe={onViewOnGlobe ?? NOOP_TARGET}
-        ukmtoIncidents={ukmtoIncidents}
-        portWatchByChokeId={portWatchByChokeId}
-        energyState={energyState}
-        aisVessels={aisVessels}
-        secFeed={secFeed}
-        dscaFeed={dscaFeed}
-        newsPool={newsPool}
-        stateMediaFeed={stateMediaFeed}
-        marketMacroItems={marketMacroItems}
-        markets={markets}
-        moverNews={moverNews}
-        onOpenMarket={onOpenMarket}
-        onOpenSignal={onOpenSignal}
-        onOpenMarketWindow={onOpenMarketWindow}
-        compact={compact}
-        onOpenWall={closeDeepBoard}
-      />
-    );
-  }
+  }, [hidden, onClose, onSelectMode]);
 
   const updatedStamp = formatWallUpdatedTime(quotes.tickerUpdatedAt);
   const updatedText = quotes.tickersFailed
@@ -318,8 +303,13 @@ export function TraderSituationBoard({
       aria-hidden={hidden ? true : undefined}
       className={`fixed inset-0 ${zc("immersive")} ${
         hidden ? "hidden" : "flex"
-      } flex-col overflow-hidden bg-cv-termBg text-cv-termText`}
+      } flex-col overflow-x-hidden overflow-y-auto bg-cv-termBg text-cv-termText`}
     >
+      {/* ── 첫 화면(위) — 3단 트레이딩 월은 종전처럼 딱 100vh(부모 기준 h-full) ── */}
+      <div
+        data-trader-wall-screen
+        className="flex h-full min-h-0 shrink-0 flex-col overflow-hidden"
+      >
       {/* ── 최상단: 큰 속보가 있을 때만 1줄 FLASH 배너 ───────────── */}
       {flashHero ? (
         <TraderFlashBanner
@@ -520,6 +510,71 @@ export function TraderSituationBoard({
         {liveChannelId ? (
           <TraderLiveTvDock lang={lang} channelId={liveChannelId} onOff={turnOffLiveTv} />
         ) : null}
+      </div>
+      </div>
+
+      {/* ── 첫 화면 아래(스크롤) — 마우스 휠로 그냥 내리면 지수 전체 표 → 11카드 심층 보드 ── */}
+      <div
+        data-trader-wall-scroll
+        className="shrink-0 border-t border-cv-termLine bg-cv-termBg"
+      >
+        <section
+          data-trader-scroll-indices
+          aria-label={en ? "Global indices — full table" : "글로벌 지수 전체 표"}
+          className="border-b border-cv-termLine px-2 py-2"
+        >
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
+              {en ? "Global indices — full table" : "글로벌 지수 전체 표"}
+            </h2>
+            <span className="font-mono text-micro leading-none text-cv-termMuted">
+              {en
+                ? "prev-day · delay/closed on badge · scroll back up for the trading wall"
+                : "전일 대비 · 지연·휴장은 배지에 표시 · 위로 올리면 트레이딩 월"}
+            </span>
+            <span
+              data-trader-scroll-updated
+              className="ml-auto font-mono text-micro leading-none text-cv-termMuted"
+            >
+              {updatedText}
+            </span>
+          </div>
+          <div className="mt-1.5">
+            <TraderGlobalIndexTable lang={lang} tickers={quotes.tickers} variant="scroll" />
+          </div>
+          <p className="mt-1.5 font-mono text-micro leading-snug text-cv-termMuted">
+            {en
+              ? "Prices: Yahoo Finance via the existing free route · missing values stay unverified · not investment advice"
+              : "시세 출처 Yahoo Finance(기존 무료 라우트) · 없는 값은 미확인 · 투자 권유 아님"}
+          </p>
+        </section>
+
+        <div ref={deepAnchorRef} data-trader-deep-anchor>
+          <TraderSituationBoardDeep
+            embedded
+            lang={lang}
+            hidden={hidden}
+            active={active}
+            onClose={onClose}
+            onSelectMode={onSelectMode}
+            onViewOnGlobe={onViewOnGlobe ?? NOOP_TARGET}
+            ukmtoIncidents={ukmtoIncidents}
+            portWatchByChokeId={portWatchByChokeId}
+            energyState={energyState}
+            aisVessels={aisVessels}
+            secFeed={secFeed}
+            dscaFeed={dscaFeed}
+            newsPool={newsPool}
+            stateMediaFeed={stateMediaFeed}
+            marketMacroItems={marketMacroItems}
+            markets={markets}
+            moverNews={moverNews}
+            onOpenMarket={onOpenMarket}
+            onOpenSignal={onOpenSignal}
+            onOpenMarketWindow={onOpenMarketWindow}
+            compact={compact}
+          />
+        </div>
       </div>
     </div>
   );

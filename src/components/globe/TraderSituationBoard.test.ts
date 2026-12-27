@@ -11,6 +11,7 @@ import { TraderHeatmap, TraderHeatmapTileView } from "@/components/globe/traderW
 import { TraderLiveTvDock, TraderLiveTvSwitch } from "@/components/globe/traderWall/TraderLiveTvSwitch";
 import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
 import { TraderBottomDetail } from "@/components/globe/traderWall/TraderBottomDetail";
+import { TraderGlobalIndexTable } from "@/components/globe/traderWall/TraderGlobalIndexTable";
 import {
   TraderMiniTickers,
   TraderNewsBullets,
@@ -274,9 +275,9 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).toContain('data-bottom-tab="overview"');
     expect(html).toContain("하단 상세");
     expect(html).not.toContain("data-bottom-detail-body");
-    // 심층 보드는 머리가 아니라 하단 탭(overview) 안에서만 연다
-    expect(html).not.toContain("data-trader-board-deep");
+    // 심층 보드는 머리나 하단 탭 안이 아니라 첫 화면 아래 스크롤 영역에 바로 있다
     expect(html).not.toContain("data-bottom-deep-open");
+    expect(html.indexOf("data-trader-bottom-dock")).toBeLessThan(html.indexOf("data-trader-deep-board"));
   });
 
   it("방송 스위치는 기본 OFF(음소거 아이콘) — 채널 단추·구석 플레이어·iframe이 없다", () => {
@@ -393,6 +394,100 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).toContain("Core 2×2");
     expect(html).toContain("Global indices");
     expect(html).toContain("not investment advice");
+  });
+});
+
+describe("트레이더 월 — 첫 화면 아래 스크롤(글로벌 지수 전체 표 + 11카드 심층 보드)", () => {
+  it("기본 렌더(클릭 없음)에서 첫 화면 아래 스크롤 영역에 지수 전체 표와 심층 보드가 바로 있다", () => {
+    const html = render();
+    expect(html).toContain("data-trader-wall-scroll");
+    expect(html).toContain("data-trader-scroll-indices");
+    expect(html).toContain("글로벌 지수 전체 표");
+    expect(html).toContain("data-trader-index-table");
+    for (const id of ["gspc", "ixic", "dji", "ks11", "n225", "twii", "sse", "stoxx50", "dax", "ftse", "es", "nq", "ym", "rty"]) {
+      expect(html).toContain(`data-trader-index-row="${id}"`);
+    }
+    // 심층 보드는 누를 때만이 아니라 처음부터 스크롤 영역에 붙어 있다(embedded)
+    expect(html).toContain("data-trader-deep-board");
+    expect(html).toContain('data-trader-deep-embedded="1"');
+    expect(html).toContain("data-trader-deep-head");
+    expect(html).toContain("심층 보드 — 11개 카드");
+    for (const title of [
+      "5대 해협 · 물류 스트레스",
+      "에너지 · 지진",
+      "시장 · 거시",
+      "예측시장 급변",
+      "D-Day 통합 징후 타임라인 · 시장 공포",
+    ]) {
+      expect(html).toContain(title);
+    }
+    // 순서: 첫 화면(머리 → 3단 본문 → 하단 도크) → 글로벌 지수 표 → 심층 보드
+    const order = [
+      "data-trader-wall-screen",
+      "data-trader-wall-header",
+      "data-trader-wall-main",
+      "data-trader-bottom-dock",
+      "data-trader-wall-scroll",
+      "data-trader-scroll-indices",
+      "data-trader-index-table",
+      "data-trader-deep-board",
+    ].map((needle) => html.indexOf(needle));
+    for (let i = 0; i < order.length; i += 1) expect(order[i], String(i)).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i += 1) expect(order[i], String(i)).toBeGreaterThan(order[i - 1]);
+  });
+
+  it("첫 화면 3단 월은 종전 100vh(h-full) 그대로, 루트가 스크롤 컨테이너다", () => {
+    const html = render();
+    // 루트가 스크롤 컨테이너 (overflow-y-auto) — overflow-hidden으로 스크롤을 막지 않는다
+    expect(html).toMatch(/data-trader-situation-board[^>]*class="fixed inset-0 z-\[700\][^"]*overflow-x-hidden overflow-y-auto/);
+    expect(html).toContain("data-trader-wall-screen");
+    expect(html).toContain('class="flex h-full min-h-0 shrink-0 flex-col overflow-hidden"');
+    expect(html).toContain("grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)_minmax(15rem,19rem)]");
+    // embedded 심층 보드는 fixed 전체 화면이 아니다 — 아래로 흐르는 인라인 조각
+    const deep = html.slice(html.indexOf("data-trader-deep-board"));
+    const deepTag = deep.slice(0, deep.indexOf(">"));
+    expect(deepTag).not.toContain("fixed inset-0");
+    expect(deepTag).not.toContain("data-trader-situation-board");
+    expect(deepTag).toContain('data-trader-deep-embedded="1"');
+    // 심층 보드 자체의 전체 화면 머리(모드 단추·지구본으로 돌아가기·트레이딩 상황판)는 반복되지 않는다
+    expect(deep).not.toContain("data-trader-board-close");
+    expect(deep).not.toContain("트레이더 상황판");
+  });
+
+  it("모바일(compact)에서도 스크롤 영역 아래에 지수 표·심층 보드가 있다", () => {
+    const html = render({ compact: true });
+    expect(html).toContain("overflow-x-hidden overflow-y-auto");
+    expect(html).toContain("data-trader-wall-scroll");
+    expect(html).toContain("data-trader-index-table");
+    expect(html).toContain('data-trader-deep-embedded="1"');
+    expect(html).toContain("flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1.5");
+  });
+
+  it("스크롤 영역의 글로벌 지수 전체 표는 기존 시세를 그대로 쓰고, 없는 값은 미확인·—로 둔다", () => {
+    const tickers = new Map<string, StockTickerItem>([
+      ["^GSPC", ticker("^GSPC", 7430.93, 0.7114)],
+      ["^KS11", ticker("^KS11", 5246.43, 0.4401)],
+      ["NQ=F", ticker("NQ=F", 28246.5, -0.0919, { marketState: "REGULAR" })],
+    ]);
+    const html = renderToStaticMarkup(
+      createElement(TraderGlobalIndexTable, { lang: "ko", tickers, variant: "scroll" }),
+    );
+    expect(html).toContain("data-trader-index-table");
+    expect(html).not.toContain("data-bottom-index-table");
+    expect(html).toContain('data-trader-index-row="gspc"');
+    expect(html).toContain("7430.93");
+    expect(html).toContain("+0.71%");
+    expect(html).toContain("28,246.50");
+    expect(html).toContain("-0.09%");
+    const n225 = html.slice(html.indexOf('data-trader-index-row="n225"'));
+    expect(n225.slice(0, n225.indexOf("</div>"))).toContain("미확인");
+  });
+
+  it("영어 스크롤 영역 문구", () => {
+    const html = render({ lang: "en" });
+    expect(html).toContain("Global indices — full table");
+    expect(html).toContain("Deep board — 11 cards");
+    expect(html).toContain("Not live quotes · not investment advice");
   });
 });
 
@@ -674,7 +769,8 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     expect(html).toContain("7430.93");
     expect(html).toContain("+0.71%");
     expect(html).toContain("data-bottom-deep-open");
-    expect(html).toContain("심층 보드 열기");
+    expect(html).toContain("심층 보드로 내려가기");
+    expect(html).toContain("스크롤하면 바로 보입니다");
     // 시세를 못 받은 지수는 미확인
     const n225 = html.slice(html.indexOf('data-bottom-index-row="n225"'));
     expect(n225.slice(0, n225.indexOf("</div>"))).toContain("미확인");
@@ -747,11 +843,13 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
   const charts = read("./traderWall/TraderWallCharts.tsx");
   const heat = read("./traderWall/TraderHeatmap.tsx");
   const bottom = read("./traderWall/TraderBottomDetail.tsx");
+  const globalTable = read("./traderWall/TraderGlobalIndexTable.tsx");
+  const deepBoard = read("./TraderSituationBoardDeep.tsx");
   const flash = read("./traderWall/TraderFlashBanner.tsx");
   const cols = read("./traderWall/TraderNewsColumns.tsx");
   const lib = read("../../lib/traderWall.ts");
   const liveLib = read("../../lib/traderLiveTv.ts");
-  const allSource = [board, hook, live, charts, heat, bottom, flash, cols, lib, liveLib].join("\n");
+  const allSource = [board, hook, live, charts, heat, bottom, globalTable, flash, cols, lib, liveLib].join("\n");
   const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
   it("LIVE 방송: 기본 OFF, 채널을 누를 때만 iframe, 1채널, 소리 켬(mute=0), referrer 정책, 모바일 차단", () => {
@@ -801,6 +899,17 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
     expect(live).toContain("export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch");
     expect(live).toContain("export const TraderLiveTvDock = memo(function TraderLiveTvDock");
     expect(bottom).toContain("export const TraderBottomDetail = memo(function TraderBottomDetail");
+    expect(globalTable).toContain("export const TraderGlobalIndexTable = memo(function TraderGlobalIndexTable");
+    // 심층 보드도 memo로 격리 — 상단 30초 시세 폴링이 다시 그려도 아래 보드는 그대로다
+    expect(deepBoard).toContain("export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep");
+    expect(board).toContain("<TraderSituationBoardDeep");
+    expect(board).not.toContain("setDeepOpen");
+    expect(board).not.toContain("deepOpen");
+    // 시세·이력·갱신 시각은 심층 보드에 넘기지 않는다(폴링과 격리)
+    expect(board).toMatch(/<TraderSituationBoardDeep(?:(?!\/>)[\s\S])*embedded/);
+    expect(board).not.toMatch(/<TraderSituationBoardDeep[^>]*(tickers|history|updatedAt|quotes|key=)/);
+    // 스크롤 중에도 폴링 중단·재마운트를 트리거하지 않는다
+    expect(board).toContain("const quotes = useTraderWallQuotes(active, Boolean(hidden), historySymbols);");
     // 폴링 값은 방송 상태 effect의 의존성에 들어가지 않는다(채널 id만 본다)
     expect(live).toContain("}, [channelId]);");
     expect(board).toContain("const [liveTv, dispatchLiveTv] = useReducer(liveTvSwitchReducer, INITIAL_LIVE_TV_SWITCH_STATE);");
@@ -839,6 +948,7 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
       TraderLiveTvDock,
       TraderFlashBanner,
       TraderBottomDetail,
+      TraderGlobalIndexTable,
       TraderNewsBullets,
       TraderMiniTickers,
       TraderTopNews,

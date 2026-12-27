@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { AisVessel } from "@/data/geoTypes";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -125,6 +125,12 @@ export type TraderSituationBoardDeepProps = {
   compact?: boolean;
   /** 「트레이더 월」 단추·키 3 — 3단 트레이딩 월로 돌아간다 */
   onOpenWall?: () => void;
+  /**
+   * 3키 트레이딩 월 첫 화면 아래에 이어 붙는 인라인 모드(2026-12-27 필성 「창 아래로 내리면서 볼 수 있었으면 좋겠어」).
+   * fixed 전체 화면·자체 머리·키보드 단축키·안내 자리 양보를 끄고 11카드 격자만 흐름 안에 그린다.
+   * 부모가 React.memo로 격리해 상단 30초 시세 폴링·방송 iframe과 재렌더를 끊는다.
+   */
+  embedded?: boolean;
 };
 
 const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
@@ -195,7 +201,7 @@ function EmptyLine({ children }: { children: ReactNode }) {
   return <p className="px-3 py-2 text-micro leading-snug text-cv-termMuted">{children}</p>;
 }
 
-export function TraderSituationBoardDeep({
+export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
   lang,
   hidden = false,
   active: activeProp,
@@ -218,6 +224,7 @@ export function TraderSituationBoardDeep({
   onOpenMarketWindow,
   compact = false,
   onOpenWall,
+  embedded = false,
 }: TraderSituationBoardDeepProps) {
   const en = lang === "en";
   const active = !hidden && activeProp !== false;
@@ -229,15 +236,15 @@ export function TraderSituationBoardDeep({
     return () => window.clearInterval(timer);
   }, []);
 
-  /** 보드가 떠 있는 동안 낮은 우선순위 안내(알림 옵트인 배너 등)는 자리를 비운다 */
+  /** 보드가 떠 있는 동안 낮은 우선순위 안내(알림 옵트인 배너 등)는 자리를 비운다. 인라인 모드는 부모가 이미 잡는다 */
   useEffect(() => {
-    if (hidden) return undefined;
+    if (hidden || embedded) return undefined;
     return claimNonUrgentNotice("traderSituationBoard");
-  }, [hidden]);
+  }, [hidden, embedded]);
 
-  /** 키 1 · 2 · 3 — 관측·전술은 모드를 바꿔 지구본으로, 3(트레이더)은 트레이딩 월로 돌아간다 */
+  /** 키 1 · 2 · 3 — 관측·전술은 모드를 바꿔 지구본으로, 3(트레이더)은 트레이딩 월로 돌아간다. 인라인 모드는 부모가 듣는다 */
   useEffect(() => {
-    if (hidden) return undefined;
+    if (hidden || embedded) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const mode = globeModeHotkeyFromEvent(event, event.target, document.activeElement);
       if (!mode) return;
@@ -250,7 +257,7 @@ export function TraderSituationBoardDeep({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hidden, onSelectMode, onOpenWall]);
+  }, [hidden, embedded, onSelectMode, onOpenWall]);
 
   const kalshi = useKalshiFeed({ active });
 
@@ -288,18 +295,50 @@ export function TraderSituationBoardDeep({
   return (
     <div
       data-trader-deep-board
-      data-trader-situation-board
-      data-trader-board-hidden={hidden ? "true" : undefined}
+      data-trader-deep-embedded={embedded ? "1" : undefined}
+      data-trader-situation-board={embedded ? undefined : ""}
+      data-trader-board-hidden={hidden && !embedded ? "true" : undefined}
       data-trader-board-active={active ? "true" : undefined}
       role="region"
-      aria-label={en ? "Trader situation board" : "트레이더 상황판"}
+      aria-label={
+        embedded
+          ? en
+            ? "Deep board — 11 cards"
+            : "심층 보드 — 11개 카드"
+          : en
+            ? "Trader situation board"
+            : "트레이더 상황판"
+      }
       aria-hidden={hidden ? true : undefined}
-      className={`fixed inset-0 ${zc("immersive")} ${
-        hidden ? "hidden" : "flex"
-      } flex-col overflow-y-auto bg-cv-termBg text-cv-termText`}
+      className={
+        embedded
+          ? "min-w-0 bg-cv-termBg text-cv-termText"
+          : `fixed inset-0 ${zc("immersive")} ${
+              hidden ? "hidden" : "flex"
+            } flex-col overflow-y-auto bg-cv-termBg text-cv-termText`
+      }
     >
-      {/* ── 머리 ─────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-10 shrink-0 border-b border-cv-termLine bg-cv-termBg">
+      {embedded ? (
+        <div
+          data-trader-deep-head
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-cv-termLine bg-cv-termPanel px-3 py-1.5"
+        >
+          <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[1px] bg-cv-amber" />
+          <h2 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
+            {en ? "Deep board — 11 cards" : "심층 보드 — 11개 카드"}
+          </h2>
+          <span className="min-w-0 font-mono text-micro leading-snug text-cv-termMuted">
+            {en
+              ? "Straits & logistics · energy · maritime · corridors · outages · macro desk · orderbook grid · prediction movers · triggers · filings · D-Day timeline"
+              : "5대 해협·물류 · 에너지 · 해양 · 회랑 · 차단 · 시장·거시 · 원자재·국채·환율 · 예측시장 급변 · 공급망 트리거 · 긴급공시 · D-Day 타임라인"}
+          </span>
+          <span className="ml-auto font-mono text-micro leading-snug text-cv-termMuted">
+            {en ? "Not live quotes · not investment advice" : "실시간 시세 아님 · 투자 권유 아님"}
+          </span>
+        </div>
+      ) : (
+        /* ── 머리 ─────────────────────────────────────────────────── */
+        <header className="sticky top-0 z-10 shrink-0 border-b border-cv-termLine bg-cv-termBg">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[1px] bg-cv-amber" />
@@ -384,8 +423,9 @@ export function TraderSituationBoardDeep({
           {en
             ? "Not live quotes · sources and timestamps sit on each card · not investment advice · keys 1 · 2 · 3 switch modes"
             : "실시간 시세 아님 · 출처와 시각은 각 카드에 표시 · 투자 권유 아님 · 키 1 · 2 · 3 으로 모드 전환"}
-        </p>
-      </header>
+          </p>
+        </header>
+      )}
 
       {/* ── 보드 격자 ────────────────────────────────────────────── */}
       <div className="grid min-w-0 grid-cols-1 gap-2 p-2 md:grid-cols-2 2xl:grid-cols-3">
@@ -781,4 +821,4 @@ export function TraderSituationBoardDeep({
       </div>
     </div>
   );
-}
+});
