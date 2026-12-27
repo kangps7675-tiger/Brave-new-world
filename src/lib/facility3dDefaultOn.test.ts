@@ -202,7 +202,7 @@ describe("전략·군사시설 3D — 데스크톱 기본 ON, 모바일·Ultra-L
   it("관측창(데스크톱) 프리셋은 두 레이어를 켜고, 레이어 상한(30) 안에 머문다", () => {
     expect(OSINT_OBSERVE_PRESET_ON).toContain("showCrinkBases");
     expect(OSINT_OBSERVE_PRESET_ON).toContain("showStrategicNuclearSites");
-    const desktop = applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel");
+    const desktop = gateLayerPrefs(applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel"));
     expect(desktop.showCrinkBases).toBe(true);
     expect(desktop.showStrategicNuclearSites).toBe(true);
     expect(countActiveLayers(desktop)).toBeLessThanOrEqual(ACTIVE_LAYER_CAP_DEFAULT);

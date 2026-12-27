@@ -3364,6 +3364,11 @@ function GlobeDashboardView({
         loadPerfPrefs().basemapMode !== "terrain",
     }),
   );
+  /**
+   * 전술창 우측 범례(「전쟁의 양상」) 펼침 — 우측 기둥 안(인라인)과 수신함이 열렸을 때의
+   * 고정 호스트 사이를 오가도 펼쳐 둔 상태를 유지한다(2026-12-27 겹침 핫픽스).
+   */
+  const [tacticalLegendOpen, setTacticalLegendOpen] = useState(false);
   /** 헤더 ×로 직접 닫았는가 — 새 속보가 들어와도 사용자가 닫은 창을 다시 세우지 않는다 */
   const deskInboxDismissedRef = useRef(false);
   /**
@@ -9256,8 +9261,9 @@ function GlobeDashboardView({
           {...mapGlobeProps}
         />
 
-        {/* 우측 소형 +/- 확대·축소 — 2026-12-27 최종 시안. 관측창에서는 토글 범례 바로 아래(inline)에 서므로 여기서는 숨긴다 */}
-        {!isPhoneUi && !isObserveIntelView ? <MapZoomControl globeRef={globeRef} isCompactUi={isCompactUi} /> : null}
+        {/* 우측 소형 +/- 확대·축소 — 2026-12-27 최종 시안. 관측창에서는 토글 범례 바로 아래(inline)에,
+            전술창에서는 우측 한 기둥([data-right-rail]) 맨 위에 인라인으로 선다(겹침 0 · 2026-12-27 핫픽스) */}
+        {!isPhoneUi && !isObserveIntelView && globeMode !== "tactical" ? <MapZoomControl globeRef={globeRef} isCompactUi={isCompactUi} /> : null}
 
         {/* 작전반경 / 사거리 오버레이 범례 칩 — 반경 원이 지도에 떠 있는 동안 항상 함께 보인다 */}
         <CarrierRangeChip lang={labelLanguage} />
@@ -9418,6 +9424,31 @@ function GlobeDashboardView({
                 }
           }
         >
+          {/*
+            전술창(2키) 우측 한 기둥의 맨 위 — 전술 범례(「전쟁의 양상」) → 확대/축소.
+            2026-12-27 핫픽스: 예전엔 TacticalLegend가 `fixed top: rightRailTop; right: .75rem`으로
+            이 기둥의 시그널 데스크 버튼과 정확히 같은 자리에 겹쳐 그려졌다. 이제 기둥 안에 인라인으로
+            쌓아 겹침 0px — 수신함이 기둥을 덮으면(deskInboxShown) 아래 고정 호스트가 왼쪽으로 비켜 선다.
+            관측창(ObserveLegend)·트레이더창 배치는 건드리지 않는다.
+          */}
+          {!isPhoneUi && globeMode === "tactical" && !deskInboxShown && !landingCovered ? (
+            <div data-tactical-rail-slot className="contents">
+              <TacticalLegend
+                key="tactical-legend-rail"
+                en={labelLanguage === "en"}
+                compact={isCompactUi}
+                prefs={draftPrefs}
+                counts={osintCounts}
+                onToggle={togglePref}
+                embedded
+                open={tacticalLegendOpen}
+                onToggleOpen={() => setTacticalLegendOpen((v) => !v)}
+              />
+              <div className="pointer-events-auto flex shrink-0 justify-end pr-0.5" data-tactical-zoom-slot>
+                <MapZoomControl globeRef={globeRef} isCompactUi={isCompactUi} inline />
+              </div>
+            </div>
+          ) : null}
           {/* 수신함을 ×로 닫아도 여기 남는다 — 닫힌 동안 쌓인 새 속보 수를 같이 보여 준다.
               수신함이 기둥을 덮고 있는 동안에도 자리는 그대로 잡아 둔다(보이지 않게). 그래야 닫을 때
               단추가 새로 끼어들며 도크를 아래로 미는 일이 없다. */}
@@ -10507,8 +10538,10 @@ function GlobeDashboardView({
           globeRef={globeRef}
         />
       ) : null}
-      {/* 전술창(2키) 우측 토글 범례 — 「전쟁의 양상」(타격·교전 / 전선·구역 / 위성 열감지). 관측창·트레이더에는 서지 않는다 */}
-      {!landingCovered && !isPhoneUi && globeMode === "tactical" ? (
+      {/* 전술창(2키) 우측 토글 범례 — 「전쟁의 양상」(타격·교전 / 전선·구역 / 위성 열감지). 관측창·트레이더에는 서지 않는다.
+          속보 수신함이 열려(deskInboxShown) 우측 기둥을 덮을 때만 고정 호스트로 수신함 왼쪽에 비켜 선다.
+          수신함이 닫혀 있으면 [data-right-rail] 기둥 안에 인라인으로 쌓인다(겹침 0 · 2026-12-27 핫픽스). */}
+      {!landingCovered && !isPhoneUi && globeMode === "tactical" && deskInboxShown ? (
         <TacticalLegend
           key="tactical-legend"
           en={labelLanguage === "en"}
@@ -10516,7 +10549,9 @@ function GlobeDashboardView({
           prefs={draftPrefs}
           counts={osintCounts}
           onToggle={togglePref}
-          deskOpen={deskInboxShown}
+          deskOpen
+          open={tacticalLegendOpen}
+          onToggleOpen={() => setTacticalLegendOpen((v) => !v)}
         />
       ) : null}
       {/* 지구본 위 속보 점 클릭 — 같은 자리 속보가 여러 개면 사이드바 목록(카메라는 그대로, ESC·✕ 닫기).
