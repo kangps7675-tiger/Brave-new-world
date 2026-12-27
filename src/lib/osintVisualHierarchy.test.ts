@@ -8,6 +8,7 @@ import {
 import { countActiveLayers, ACTIVE_LAYER_CAP_DEFAULT, ACTIVE_LAYER_CAP_ULTRA } from "@/lib/layerExclusiveCap";
 import {
   OSINT_COMPACT_CORE_ON,
+  OSINT_FAMILY_HEX,
   OSINT_GROUPS,
   OSINT_INFRA_KEYS,
   OSINT_LAYER_ITEMS,
@@ -21,6 +22,7 @@ import {
   osintOverallCounts,
   osintViewPatch,
   osintViewRole,
+  osintWhyFor,
 } from "@/lib/osintVisualHierarchy";
 
 describe("OSINT 레이어 목록 — 실제 토글만 가리킨다", () => {
@@ -66,6 +68,8 @@ describe("OSINT 레이어 목록 — 실제 토글만 가리킨다", () => {
       "showGasPipelines",
       "showSubseaPipelines",
       "showLngTerminals",
+      "showOilRefineries",
+      "showDams",
       "showCrinkInfraPowerLine",
       "showGemSteel",
       "showNuclearSites",
@@ -112,24 +116,96 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     expect(osintViewRole({ compact: true, terrain: true })).toBe("terrain-war");
   });
 
-  it("관측창: 야경 OFF, 인프라·신호 ON, 레이어 상한(30) 안에 머문다", () => {
+  it("관측창(2026-12-27 지시): 인프라·항공모함·훈련구역·사건 콜아웃만 남기고 나머지는 전부 내린다", () => {
     const patch = osintViewPatch("observe-intel") as Record<string, unknown>;
     expect(patch.showNightSide).toBe(false);
     for (const key of OSINT_OBSERVE_PRESET_ON) expect(patch[key as string]).toBe(true);
     for (const key of OSINT_OBSERVE_OFF_KEYS) expect(patch[key as string]).toBe(false);
-    // 3계열 핵심 인프라가 프리셋에 들어 있다
+    // ① 인프라 — 케이블·항로·배관·LNG·IXP·AI 데이터센터·정유시설·대형 댐
     for (const key of [
       "showSubmarineCables",
       "showShippingLanes",
       "showOilPipelines",
       "showGasPipelines",
+      "showSubseaPipelines",
+      "showLngTerminals",
+      "showOilRefineries",
+      "showDams",
       "showAiDataCenters",
       "showInternetExchanges",
     ] as const) {
-      expect(patch[key as string]).toBe(true);
+      expect(patch[key as string], key).toBe(true);
     }
+    // ② 항공모함 위치 ③ 훈련 구역·통제구역 ④ 사건 콜아웃(전장 이벤트)
+    for (const key of [
+      "showUsCarriers",
+      "showMilitaryExercises",
+      "showMilitaryWarningZones",
+      "showConflictEvents",
+    ] as const) {
+      expect(patch[key as string], key).toBe(true);
+    }
+    // 나머지는 전부 내린다 — 야경·열점·경보·군용기·배경
+    for (const key of [
+      "showFirmsFires",
+      "showUkmtoIncidents",
+      "showNavareaWarnings",
+      "showTzevaAdom",
+      "showGpsInterference",
+      "showNeptun",
+      "showEscalationSignals",
+      "showMilitaryActivity",
+      "showAis",
+      "showAirTraffic",
+      "showUkraineControl",
+      "showAlliedBlocs",
+      "showClouds",
+      "showCityLabels",
+      "showCelestial",
+      "showStrikeFlash",
+      "showReefWatch",
+      "showLaunchHazards",
+    ] as const) {
+      expect(patch[key as string], key).toBe(false);
+    }
+    // OSINT 목록의 모든 항목이 observePreset 값과 정확히 같다 — 목록 밖 레이어가 새지 않는다
+    for (const item of OSINT_LAYER_ITEMS) {
+      expect(patch[item.prefKey as string], item.prefKey as string).toBe(item.observePreset === true);
+    }
+    // 남기는 레이어는 정확히 14개 — 인프라 10 + 항모 1 + 훈련 2 + 사건 콜아웃 1
+    expect(OSINT_OBSERVE_PRESET_ON.length).toBe(14);
     const next = applyOsintViewPatch(breakingBaseline(false), "observe-intel");
     expect(countActiveLayers(next)).toBeLessThanOrEqual(ACTIVE_LAYER_CAP_DEFAULT);
+    // 관측창 프리셋 뒤에는 남긴 넷만 켜져 있다
+    expect(next.showSubmarineCables).toBe(true);
+    expect(next.showUsCarriers).toBe(true);
+    expect(next.showMilitaryExercises).toBe(true);
+    expect(next.showConflictEvents).toBe(true);
+    expect(next.showFirmsFires).toBe(false);
+    expect(next.showUkmtoIncidents).toBe(false);
+    expect(next.showMilitaryActivity).toBe(false);
+    expect(next.showTzevaAdom).toBe(false);
+    expect(next.showNightSide).toBe(false);
+  });
+
+  it("정유시설·대형 댐은 에너지 그룹의 무광 골드 항목이고, 모바일 가벼운 핵심(compactCore)에는 넣지 않는다", () => {
+    const refinery = OSINT_LAYER_ITEMS.find((i) => i.prefKey === "showOilRefineries")!;
+    const dam = OSINT_LAYER_ITEMS.find((i) => i.prefKey === "showDams")!;
+    expect(refinery.group).toBe("energy");
+    expect(dam.group).toBe("energy");
+    expect(refinery.color).toBe(OSINT_FAMILY_HEX.energy);
+    expect(dam.color).toBe(OSINT_FAMILY_HEX.energy);
+    expect(refinery.shape).toBe("dot");
+    expect(dam.shape).toBe("triangle");
+    expect(refinery.staticKind).toBe("oil-refinery");
+    expect(dam.staticKind).toBe("dam");
+    expect(refinery.compactCore).toBeUndefined();
+    expect(dam.compactCore).toBeUndefined();
+    expect(refinery.infra).toBe(true);
+    expect(dam.infra).toBe(true);
+    // WHY 한 줄 — 사용자 지시 문구 그대로
+    expect(osintWhyFor("oil-refineries", false)).toBe("공습·가동 중단 시 휘발유·디젤 가격 직결");
+    expect(osintWhyFor("dams", false)).toBe("파괴·차단 시 전력·식수·하류 도시 마비");
   });
 
   it("모바일(좁은 화면): 가벼운 핵심만 ON, 무거운 인프라 선은 OFF, 야경 OFF", () => {

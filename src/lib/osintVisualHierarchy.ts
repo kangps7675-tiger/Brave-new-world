@@ -11,7 +11,8 @@
  *  · military/context 는 보조 계열이다(군사=따뜻한 호박, 배경·기준=회색).
  *
  * ── 보기 역할 분리 ─────────────────────────────────────────────────────────
- *  · 관측창(인텔 다크 지구본, 관측 모드) — 야경 끔. 신호는 밝게, 인프라는 시안·골드 얇은 선으로.
+ *  · 관측창(인텔 다크 지구본, 관측 모드) — 인프라·항공모함 위치·군사훈련 구역·사건 콜아웃만 남긴다.
+ *    야경·열점·경보 같은 나머지 신호와 배경은 내리고, 인프라는 시안·골드 얇은 선·점으로 옅게.
  *  · 지형(지형 베이스맵) — 전쟁 속보 중심. 인프라 선·점(케이블·배관·전력·데이터센터·정유)은 기본 OFF.
  *  · 모바일(좁은 화면) 첫 진입 — 가벼운 핵심 신호만 ON, 무거운 인프라 선은 OFF.
  *
@@ -20,6 +21,7 @@
  */
 
 import type { LayerPrefs } from "@/lib/layerPrefs";
+import { INFRA_CALLOUT_WHY } from "@/lib/infraStaticCallout";
 
 export type OsintFamily = "signal" | "military" | "maritime" | "network" | "energy" | "infra" | "context";
 
@@ -39,6 +41,7 @@ export type OsintSwatchShape =
   | "aircraft" // 기체 실루엣
   | "ship" // 선박 실루엣
   | "star" // 별
+  | "triangle" // 삼각형(댐)
   | "arc"; // 호·궤적
 
 /** 3계열 기준색 — 지도 `layerColorGroups.ts`·`shippingLaneStyle.ts`·`constants.ts`도 이 값을 쓴다 */
@@ -133,6 +136,8 @@ export type OsintCountKey =
   | "shipping"
   | "cables"
   | "lngTerminals"
+  | "oilRefineries"
+  | "dams"
   | "oilPipelines"
   | "gasPipelines"
   | "subseaPipelines"
@@ -208,7 +213,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: S,
     glow: true,
     countKey: "firms",
-    observePreset: true,
     compactCore: true,
     terrainWar: true,
   },
@@ -235,7 +239,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "ring",
     color: S,
     countKey: "ukmto",
-    observePreset: true,
     compactCore: true,
     terrainWar: true,
   },
@@ -248,7 +251,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "hatch",
     color: S,
     countKey: "navarea",
-    observePreset: true,
     compactCore: true,
     terrainWar: true,
   },
@@ -261,6 +263,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "hatch",
     color: S,
     countKey: "militaryWarningZones",
+    observePreset: true,
     terrainWar: true,
   },
   {
@@ -283,6 +286,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "hatch",
     color: S,
     countKey: "militaryExercises",
+    observePreset: true,
     terrainWar: true,
   },
   {
@@ -295,7 +299,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: S,
     glow: true,
     countKey: "tzevaAdom",
-    observePreset: true,
     terrainWar: true,
   },
   {
@@ -307,7 +310,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "arc",
     color: S,
     countKey: "neptun",
-    observePreset: true,
     terrainWar: true,
   },
   {
@@ -362,7 +364,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "dot",
     color: S,
     countKey: "escalation",
-    observePreset: true,
     terrainWar: true,
   },
   {
@@ -583,7 +584,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: M,
     glow: true,
     countKey: "milAircraft",
-    observePreset: true,
     terrainWar: true,
   },
   {
@@ -614,6 +614,8 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "ship",
     color: M,
     countKey: "usCarriers",
+    /** 관측창에서 남기는 유일한 군사 레이어 — 항모 소재(미·외국 항모 함께) */
+    observePreset: true,
   },
   {
     id: "military-bases-us",
@@ -806,7 +808,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: S,
     glow: true,
     countKey: "gpsJam",
-    observePreset: true,
   },
   {
     id: "refugee",
@@ -1043,6 +1044,32 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "diamond",
     color: EN,
     countKey: "lngTerminals",
+    observePreset: true,
+    infra: true,
+  },
+  {
+    id: "oil-refineries",
+    prefKey: "showOilRefineries",
+    group: "energy",
+    staticKind: "oil-refinery",
+    ko: "정유시설",
+    en: "Oil refineries",
+    shape: "dot",
+    color: EN,
+    countKey: "oilRefineries",
+    observePreset: true,
+    infra: true,
+  },
+  {
+    id: "dams",
+    prefKey: "showDams",
+    group: "energy",
+    staticKind: "dam",
+    ko: "대형 댐",
+    en: "Large dams",
+    shape: "triangle",
+    color: EN,
+    countKey: "dams",
     observePreset: true,
     infra: true,
   },
@@ -1384,7 +1411,6 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "glow",
     color: S,
     glow: true,
-    observePreset: true,
   },
   {
     id: "city-labels",
@@ -1558,9 +1584,15 @@ export function osintViewPatch(role: OsintViewRole): Partial<LayerPrefs> {
   // 야경은 관측창·지형 모두 기본 OFF (관측창에서 야경을 끄고 인프라를 넣는다)
   for (const key of OSINT_OBSERVE_OFF_KEYS) patch[key as string] = false;
   if (role === "observe-intel") {
-    // 관측창 — 신호 + 핵심 인프라(케이블·항로·배관·데이터센터·IXP)만 켠다.
-    // GEM 시설·CRINK 인프라 같은 고해상 배경은 범례에서 개별로 켠다(레이어 상한 30 안을 지킨다).
-    for (const key of OSINT_OBSERVE_PRESET_ON) patch[key as string] = true;
+    // 관측창(인텔 다크) — 2026-12-27 필성 지시(「관측창엔 인프라랑 항모위치 훈련구역 사건 콜아웃 제외 안보이는걸로」).
+    // 남기는 것은 넷뿐: ① 인프라(케이블·항로·배관·LNG·IXP·AI 데이터센터·정유시설·대형 댐)
+    // ② 항공모함 위치 ③ 군사훈련 구역·통제구역 ④ 사건 콜아웃(전장 이벤트).
+    // 나머지 신호(열점·UKMTO·NAVAREA·체바 아돔·GPS 재밍·NEPTUN·확전 신호·군용기)와
+    // 배경(야경·구름·도시명·해와 달·섬광)은 전부 내린다 — 범례에서 개별로 다시 켤 수 있다.
+    // 켜진 레이어 14개(인프라 10 + 항모 1 + 훈련 2 + 사건 콜아웃 1)로 레이어 상한(30) 안에 넉넉히 머문다.
+    for (const item of OSINT_LAYER_ITEMS) {
+      patch[item.prefKey as string] = item.observePreset === true;
+    }
   } else if (role === "observe-compact") {
     for (const key of OSINT_INFRA_KEYS) patch[key as string] = false;
     for (const key of OSINT_COMPACT_CORE_ON) patch[key as string] = true;
@@ -1958,6 +1990,9 @@ export const OSINT_LAYER_WHY: Record<string, { ko: string; en: string }> = {
     ko: "파이프라인 — 막히면 유가·가스 가격 직결.",
     en: "Oil pipelines — a blockage feeds straight into oil prices.",
   },
+  // 정유시설·대형 댐 — 커서 옆 정보(infraStaticCallout.ts)와 같은 문장을 쓴다
+  "oil-refineries": INFRA_CALLOUT_WHY["oil-refinery"],
+  dams: INFRA_CALLOUT_WHY.dam,
   "rail": {
     ko: "주요 철도망.",
     en: "Major railway network.",

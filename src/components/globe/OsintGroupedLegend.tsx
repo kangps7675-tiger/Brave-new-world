@@ -118,6 +118,12 @@ export function OsintSwatch({ shape, color }: { shape: OsintSwatchShape; color: 
           <path d="M7 1.2 L8.6 5.2 L12.8 5.5 L9.6 8.2 L10.6 12.4 L7 10.1 L3.4 12.4 L4.4 8.2 L1.2 5.5 L5.4 5.2 Z" fill={color} />
         </svg>
       );
+    case "triangle":
+      return (
+        <svg {...common}>
+          <path d="M7 2.2 L12.4 11.4 H1.6 Z" fill={color} />
+        </svg>
+      );
     case "arc":
       return (
         <svg {...common}>

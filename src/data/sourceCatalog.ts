@@ -1031,7 +1031,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     attribution: "Climate TRACE (CC BY 4.0)",
     notes:
       "Climate TRACE v6 정유 자산 728곳(110개국). 가동 정유소 위치와 처리능력(BBL/일)·자산유형·운영사를 담는다. " +
-      "kind: oil-refinery — 레이어 토글은 아직 없다(관찰창 범례 PR 에서 연결).",
+      "kind: oil-refinery — 관측창 범례 토글 showOilRefineries 로 연결(오른쪽 그룹 범례 「에너지」).",
     status: "shipped",
     ingest: "static-build",
     dataLicense: "CC-BY-4.0",

@@ -90,6 +90,8 @@ const PREFS_BY_LAYER: Record<string, string> = {
   "oil-pipelines": "showOilPipelines",
   "gas-pipelines": "showGasPipelines",
   "lng-terminals": "showLngTerminals",
+  "oil-refineries": "showOilRefineries",
+  dams: "showDams",
   "subsea-pipelines": "showSubseaPipelines",
   "pipelines-osm": "showPipelinesOsm",
   "economic-centers": "showEconomicCenters",

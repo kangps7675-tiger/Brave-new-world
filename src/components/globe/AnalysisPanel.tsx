@@ -21,8 +21,10 @@ import { getDisputeHatchStyle, isCombatHazard } from "@/lib/disputeHatch";
 import {
   disputeCategoryLabel,
   hatchStyleLabelLocalized,
+  staticKindLabel,
   tensionLabel,
 } from "@/lib/hoverLabels";
+import { infraStaticCalloutFor, infraStaticFactRows } from "@/lib/infraStaticCallout";
 import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
 import {
@@ -366,8 +368,15 @@ export function AnalysisPanel({
     const labelLang: LabelLanguage = lang === "en" ? "en" : "ko";
     const title = chokepointTitle(point, labelLang);
     const kind = point.kind;
-    const eyebrow =
-      kind === "airport"
+    /**
+     * 정유시설·대형 댐 — 커서 옆 카드와 같은 정보(한 줄 의미·국가·유형·능력·출처)를
+     * 제자리 상세 카드로 보여 준다. 카메라 비행 없이 열린다(useMapInteractionHandlers).
+     */
+    const infraCallout = infraStaticCalloutFor(point, labelLang);
+    const infraRows = infraStaticFactRows(point, labelLang);
+    const eyebrow = infraCallout
+      ? staticKindLabel(kind, labelLang)
+      : kind === "airport"
         ? labelLang === "en"
           ? "Airport"
           : "공항"
@@ -385,14 +394,25 @@ export function AnalysisPanel({
           ? String(point.meta.crinkCategory)
           : null;
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" data-static-infra-detail={kind}>
         <PanelHeader eyebrow={eyebrow} title={title} badge={eyebrow} onClose={onClose} footer={newsFooter} />
         <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          {infraCallout?.why ? (
+            <p
+              data-infra-detail-why
+              className="mb-3 text-sm font-medium leading-6 text-cv-text"
+            >
+              {infraCallout.why}
+            </p>
+          ) : null}
           <dl className="space-y-3 text-sm leading-6 text-cv-text2">
             <MetaRow
               label={labelLang === "en" ? "Coordinates" : "좌표"}
               value={`${point.lat.toFixed(3)}, ${point.lng.toFixed(3)}`}
             />
+            {infraRows.map((row) => (
+              <MetaRow key={row.label} label={row.label} value={row.value} />
+            ))}
             {note ? (
               <MetaRow
                 label={labelLang === "en" ? "Note" : "메모"}
@@ -406,6 +426,15 @@ export function AnalysisPanel({
               />
             ) : null}
           </dl>
+          {infraCallout?.source ? (
+            <p
+              data-infra-detail-source
+              className="mt-3 border-t border-cv-line/60 pt-2 font-mono text-micro leading-snug text-cv-text3"
+            >
+              {labelLang === "en" ? "Source: " : "출처: "}
+              {infraCallout.source}
+            </p>
+          ) : null}
         </section>
       </div>
     );

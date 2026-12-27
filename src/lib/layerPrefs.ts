@@ -77,6 +77,10 @@ export type LayerPrefs = {
   showOilPipelines: boolean;
   showGasPipelines: boolean;
   showLngTerminals: boolean;
+  /** 정유공장 (Climate TRACE v6, CC BY 4.0) — 관측창 범례 「정유시설」 */
+  showOilRefineries: boolean;
+  /** 대형 댐 (Global Dam Watch v1.0, CC BY 4.0) — 관측창 범례 「대형 댐」 */
+  showDams: boolean;
   /** EMODnet Human Activities — 유럽 해역 해저 송유·가스관 */
   showSubseaPipelines: boolean;
   /** GEM 자원 트래커 — 지구본 체크박스 */
@@ -423,6 +427,9 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showOilPipelines: false,
   showGasPipelines: false,
   showLngTerminals: false,
+  /** 정유공장·대형 댐 — 기본 OFF(관측창 프리셋에서만 켠다). 모바일 가벼운 핵심에는 넣지 않는다 */
+  showOilRefineries: false,
+  showDams: false,
   /** EMODnet(유럽) + GEM offshore — 사건 연동·패널에서 ON */
   showSubseaPipelines: false,
   showGemCoalPlants: false,
