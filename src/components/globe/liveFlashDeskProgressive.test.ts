@@ -64,7 +64,7 @@ describe("속보 창 · 최대 100건 상한", () => {
     expect(src).toContain("const SUMMARY_TR_LIMIT = 40;");
     expect(src).toContain("const totalRows = capDeskRows(listCount);");
     expect(src).toContain("Math.min(revealRows, SUMMARY_TR_LIMIT)");
-    expect(src).toContain("sorted.slice(0, revealRows).map((i) => i.title)");
+    expect(src).toContain("listItems.slice(0, revealRows).map((i) => i.title)");
     expect(src).toContain("DESK_MAX_ROWS");
     // useTr 는 한 번만, 목록 제목·요약 상한 안에서만 돈다
     expect(src.match(/const tr = useTr\(/g)?.length).toBe(1);

@@ -72,6 +72,13 @@ import { classifyFlashItem, type FlashCategoryTab } from "@/lib/liveDesk/flashCa
 import { classifyPrimaryAxis, type PrimaryAxis } from "@/lib/liveDesk/peacetimeOsintBrief";
 import { SIGNAL_DESK_TITLE } from "@/lib/news/breakingFeed";
 import {
+  DESK_FEED_KINDS,
+  DESK_FEED_KIND_LABEL,
+  deskFeedKind,
+  deskRegionLabel,
+  type DeskFeedKind,
+} from "@/lib/liveDesk/deskKind";
+import {
   CAT_LABEL,
   DESK_CATEGORY_ORDER,
   DESK_SIGNAL_CATEGORY_LABEL,
@@ -232,6 +239,8 @@ type Props = {
   initialFlashCategory?: FlashCategoryTab;
   /** 속보 카테고리 칩의 처음 값 — 전체·거시·국채·에너지·해운·통상·제재·안보·전보. 기본은 전체 */
   initialSignalCategory?: DeskSignalCategory;
+  /** 처음 열리는 갈래 — 속보(기본) / 시그널 */
+  initialFeedKind?: DeskFeedKind;
   /** 「하단에서 원문 보기」 — 하단 서랍 「원문」 탭을 연다. 없으면 버튼이 동작하지 않는다 */
   onOpenOriginal?: (item: StackItem) => void;
 };
@@ -276,6 +285,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   onOpenMarket,
   initialFlashCategory = "all",
   initialSignalCategory,
+  initialFeedKind = "flash",
   onOpenOriginal,
 }: Props) {
   const en = lang === "en";
@@ -289,6 +299,8 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     const seed = initialSignalCategory ?? (initialFlashCategory === "field" ? "security" : "all");
     return FLASH_LIST_CATEGORY_TABS.includes(seed) ? seed : "all";
   });
+  /** 우측 창 갈래 — 속보(뉴스 피드) / 시그널(현장 신호). 갈래마다 최신 100건씩 따로 센다 */
+  const [feedKind, setFeedKind] = useState<DeskFeedKind>(initialFeedKind);
   /** 이미 받아 둔 공식 문서(`/api/official-docs`) — 노트 보고서의 1차 발표 근거로만 쓴다(추가 폴링 없음) */
   const officialDocs = usePolledOfficialDocs();
 
@@ -432,23 +444,43 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return out;
   }, [sorted]);
 
+  const kindById = useMemo(() => {
+    const out = new Map<string, DeskFeedKind>();
+    for (const it of sorted) out.set(it.id, deskFeedKind(it, shipIds.has(it.id)));
+    return out;
+  }, [sorted, shipIds]);
+
+  const kindCounts = useMemo(() => {
+    const out: Record<DeskFeedKind, number> = { flash: 0, signal: 0 };
+    for (const k of kindById.values()) out[k] += 1;
+    return out;
+  }, [kindById]);
+
+  /** 카테고리 칩 숫자는 속보 갈래만 센다 — 시그널은 이 칩(거시·에너지·통상·안보)으로 나누지 않는다 */
   const categoryCounts = useMemo(() => {
-    const out: Record<string, number> = { all: sorted.length, macro: 0, energy: 0, trade: 0, security: 0 };
+    const out: Record<string, number> = { all: 0, macro: 0, energy: 0, trade: 0, security: 0 };
     for (const it of sorted) {
+      if (kindById.get(it.id) !== "flash") continue;
       const cat = signalCategoryById.get(it.id) ?? "macro";
+      out.all += 1;
       out[cat] = (out[cat] ?? 0) + 1;
     }
     return out;
-  }, [sorted, signalCategoryById]);
+  }, [sorted, signalCategoryById, kindById]);
 
-  /** 카테고리 칩에 맞춘 묶음 — 예측시장 연동 묶음 맨 위 + 분류 갈래 */
+  /** 갈래(속보/시그널)와 카테고리 칩에 맞춘 묶음 — 예측시장 연동 묶음 맨 위 + 분류 갈래 */
   const listGroups: DeskListGroup[] = useMemo(() => {
-    const match = (it: StackItem) =>
-      signalCategory === "all" || (signalCategoryById.get(it.id) ?? "macro") === signalCategory;
+    const match = (it: StackItem) => {
+      if (kindById.get(it.id) !== feedKind) return false;
+      if (feedKind === "signal") return true;
+      return signalCategory === "all" || (signalCategoryById.get(it.id) ?? "macro") === signalCategory;
+    };
     return groups
       .map((g) => ({ key: String(g.cat), cat: g.cat, items: g.items.filter(match) }))
       .filter((g) => g.items.length > 0);
-  }, [groups, signalCategory, signalCategoryById]);
+  }, [groups, feedKind, signalCategory, signalCategoryById, kindById]);
+  /** 지금 갈래에서 그릴 카드를 화면 순서대로 편 목록 — 번역 범위와 장수 계산이 이 순서를 따른다 */
+  const listItems = useMemo(() => listGroups.flatMap((g) => g.items), [listGroups]);
   const listCount = useMemo(() => listGroups.reduce((n, g) => n + g.items.length, 0), [listGroups]);
 
   const briefById = useMemo(() => {
@@ -727,7 +759,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   totalRowsRef.current = totalRows;
   useEffect(() => {
     setVisibleRows(initialDeskRows(totalRowsRef.current));
-  }, [signalCategory]);
+  }, [signalCategory, feedKind]);
 
   useEffect(() => {
     if (revealRows >= totalRows) return;
@@ -739,8 +771,8 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
 
   const tr = useTr(
     [
-      ...sorted.slice(0, revealRows).map((i) => i.title),
-      ...sorted
+      ...listItems.slice(0, revealRows).map((i) => i.title),
+      ...listItems
         .slice(0, Math.min(revealRows, SUMMARY_TR_LIMIT))
         .filter((i) => !i.liveua?.bodyKo?.trim())
         .map((i) => summaryOf(i, en)),
@@ -947,6 +979,41 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           </p>
         </div>
 
+        {/* 갈래 — 속보(뉴스 피드) / 시그널(현장 신호). 갈래마다 최신 100건까지 따로 센다 */}
+        <div
+          className="flex shrink-0 items-stretch gap-1 border-b border-cv-termLine bg-cv-termPanel px-2 py-1.5"
+          role="tablist"
+          aria-label={en ? "Feed type" : "목록 종류"}
+          data-desk-kind-tabs
+        >
+          {DESK_FEED_KINDS.map((kind) => {
+            const on = feedKind === kind;
+            const count = kindCounts[kind];
+            return (
+              <button
+                key={kind}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setFeedKind(kind)}
+                data-desk-kind-tab={kind}
+                data-desk-kind-count={count}
+                className={`flex min-w-0 flex-1 items-baseline justify-center gap-1.5 rounded-[2px] border px-2 py-1.5 font-mono text-meta leading-none transition-colors ${
+                  on
+                    ? "border-cv-amber bg-cv-amber/15 font-bold text-cv-amberText"
+                    : "border-cv-termLine bg-cv-termBg font-medium text-cv-termMuted hover:border-cv-amber/60 hover:text-cv-termText"
+                }`}
+              >
+                <span>{en ? DESK_FEED_KIND_LABEL[kind].en : DESK_FEED_KIND_LABEL[kind].ko}</span>
+                <span className="font-mono tabular-nums" style={{ color: on ? TERM_AMBER : TERM_MUTED }}>
+                  {Math.min(count, DESK_MAX_ROWS)}
+                  {count > DESK_MAX_ROWS ? "+" : ""}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* 속보 카테고리 칩 — 전체 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보.
             UKMTO·국방부·군사동향은 하단 서랍 「시그널」로 내렸다. */}
         <div
@@ -954,6 +1021,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           role="tablist"
           aria-label={en ? "Flash categories" : "속보 카테고리"}
           data-desk-signal-tabs
+          hidden={feedKind !== "flash"}
         >
           {FLASH_LIST_CATEGORY_TABS.map((id) => {
             const on = signalCategory === id;
@@ -989,11 +1057,14 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
         <div
           className="min-h-0 flex-1 overflow-y-auto"
           role="tabpanel"
-          aria-label={en ? "Latest flashes" : "최신 속보 목록"}
-          data-desk-panel="flash"
+          aria-label={feedKind === "signal" ? (en ? "Latest signals" : "최신 시그널 목록") : en ? "Latest flashes" : "최신 속보 목록"}
+          data-desk-panel={feedKind}
         >
           {loading && listCount === 0 ? <NewsFeedSkeleton en={en} rows={4} tone="terminal" /> : null}
-          {!loading && listCount === 0 && signalCategory !== "all" ? (
+          {!loading && listCount === 0 && feedKind === "signal" ? (
+            <DeskEmpty text={en ? "No field signal right now." : "지금은 들어온 시그널이 없습니다."} />
+          ) : null}
+          {!loading && listCount === 0 && feedKind === "flash" && signalCategory !== "all" ? (
             <DeskEmpty
               text={
                 en
@@ -1002,7 +1073,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
               }
             />
           ) : null}
-          {!loading && listCount === 0 && signalCategory === "all" && sorted.length === 0 ? (
+          {!loading && listCount === 0 && feedKind === "flash" && signalCategory === "all" && sorted.length === 0 ? (
             <DeskEmpty text={en ? "No flash yet. New ones arrive at the top as they come in." : "아직 속보가 없습니다. 새 소식이 오면 위에 쌓입니다."} />
           ) : null}
           {visibleList.rows.map((row) => {
@@ -1146,6 +1217,19 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                 <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
                                   {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
                                 </span>
+                                {(() => {
+                                  const region = deskRegionLabel(it, en ? "en" : "ko");
+                                  return region ? (
+                                    <span
+                                      className="min-w-0 max-w-[9rem] shrink truncate border border-cv-termLine px-1 py-[1px] font-sans text-meta font-semibold leading-none text-cv-termText"
+                                      title={region}
+                                      data-flash-region
+                                    >
+                                      {region}
+                                    </span>
+                                  ) : null;
+                                })()}
+
                                 {brief ? (
                                   <span
                                     className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
