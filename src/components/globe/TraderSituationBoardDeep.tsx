@@ -61,6 +61,8 @@ import { UnifiedPreEventTimelinePanel } from "@/components/globe/UnifiedPreEvent
  *  05 차단                     — InternetOutagePanel (조지아텍 IODA 인터넷 차단)
  *  06 시장 · 거시              — 시장·거시 헤드라인(뉴스 풀) + MacroDeskTerminal(M2·유동성·COT·금리·운임)
  *  07 원자재 · 국채 · 환율     — MarketGridDesk(선물·옵션·환율·방산·채권 격자)
+ *     * 2026-12-28부터 3키 월 안에서는 이 카드를 히어로 차트 월 바로 아래(스크롤 첫 칸)로 옮겨(`hideMarketGrid`)
+ *       10카드로 그린다 — 같은 보드를 두 번 그리지 않는다. 단독 보드에서는 기본값(false)이라 11카드 그대로.
  *  08 예측시장 급변            — Polymarket 24시간 급변(pickMarketMovers) + Kalshi 괴리(pickSpreadBadges)
  *  09 공급망 불가항력 · 수출통제 트리거 — TraderTriggersStrip(공급 갈래만)
  *  10 긴급공시(8-K) · 무기수출  — SecDscaLivePanel(SEC EDGAR · DSCA)
@@ -131,6 +133,11 @@ export type TraderSituationBoardDeepProps = {
    * 부모가 React.memo로 격리해 상단 30초 시세 폴링·방송 iframe과 재렌더를 끊는다.
    */
   embedded?: boolean;
+  /**
+   * 「원자재 · 국채 · 환율」 카드(MarketGridDesk — 선물·옵션·중국주식·환율·방산)를 빼고 10카드로 그린다.
+   * TraderSituationBoard가 이 보드를 히어로 차트 월 바로 아래에 따로 붙일 때 true — 같은 보드가 두 번 나오지 않게.
+   */
+  hideMarketGrid?: boolean;
 };
 
 const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
@@ -225,9 +232,12 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
   compact = false,
   onOpenWall,
   embedded = false,
+  hideMarketGrid = false,
 }: TraderSituationBoardDeepProps) {
   const en = lang === "en";
   const active = !hidden && activeProp !== false;
+  /** 3키 월은 「원자재·국채·환율」 카드를 히어로 아래로 옮겼으므로 10카드, 단독 보드는 11카드 */
+  const cardCount = hideMarketGrid ? 10 : 11;
   const [now, setNow] = useState(() => Date.now());
   const [macroSection, setMacroSection] = useState<MacroDeskSection>("institutional");
 
@@ -303,8 +313,8 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
       aria-label={
         embedded
           ? en
-            ? "Deep board — 11 cards"
-            : "심층 보드 — 11개 카드"
+            ? `Deep board — ${cardCount} cards`
+            : `심층 보드 — ${cardCount}개 카드`
           : en
             ? "Trader situation board"
             : "트레이더 상황판"
@@ -325,12 +335,12 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
         >
           <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[1px] bg-cv-amber" />
           <h2 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
-            {en ? "Deep board — 11 cards" : "심층 보드 — 11개 카드"}
+            {en ? `Deep board — ${cardCount} cards` : `심층 보드 — ${cardCount}개 카드`}
           </h2>
           <span className="min-w-0 font-mono text-micro leading-snug text-cv-termMuted">
             {en
-              ? "Straits & logistics · energy · maritime · corridors · outages · macro desk · orderbook grid · prediction movers · triggers · filings · D-Day timeline"
-              : "5대 해협·물류 · 에너지 · 해양 · 회랑 · 차단 · 시장·거시 · 원자재·국채·환율 · 예측시장 급변 · 공급망 트리거 · 긴급공시 · D-Day 타임라인"}
+              ? `Straits & logistics · energy · maritime · corridors · outages · macro desk${hideMarketGrid ? "" : " · orderbook grid"} · prediction movers · triggers · filings · D-Day timeline`
+              : `5대 해협·물류 · 에너지 · 해양 · 회랑 · 차단 · 시장·거시${hideMarketGrid ? "" : " · 원자재·국채·환율"} · 예측시장 급변 · 공급망 트리거 · 긴급공시 · D-Day 타임라인`}
           </span>
           <span className="ml-auto font-mono text-micro leading-snug text-cv-termMuted">
             {en ? "Not live quotes · not investment advice" : "실시간 시세 아님 · 투자 권유 아님"}
@@ -625,19 +635,21 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
             />
           </BoardCard>
 
-          <BoardCard
-            index="07"
-            title={en ? "Commodities · rates · FX" : "원자재 · 국채 · 환율"}
-            action={
-              <FullWindowButton
-                attr="orderbook"
-                label={en ? "Full window ↗" : "전체 창 ↗"}
-                onClick={() => onOpenMarketWindow("orderbook")}
-              />
-            }
-          >
-            <MarketGridDesk lang={lang} active={active} />
-          </BoardCard>
+          {hideMarketGrid ? null : (
+            <BoardCard
+              index="07"
+              title={en ? "Commodities · rates · FX" : "원자재 · 국채 · 환율"}
+              action={
+                <FullWindowButton
+                  attr="orderbook"
+                  label={en ? "Full window ↗" : "전체 창 ↗"}
+                  onClick={() => onOpenMarketWindow("orderbook")}
+                />
+              }
+            >
+              <MarketGridDesk lang={lang} active={active} />
+            </BoardCard>
+          )}
         </div>
 
         {/* 3열 — 예측시장 · 트리거 · 공시 */}
@@ -646,7 +658,7 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
           data-trader-board-col="events"
         >
           <BoardCard
-            index="08"
+            index={hideMarketGrid ? "07" : "08"}
             title={en ? "Prediction markets · sharp moves" : "예측시장 급변"}
             count={moverCount}
             action={
@@ -769,7 +781,7 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
           </BoardCard>
 
           <BoardCard
-            index="09"
+            index={hideMarketGrid ? "08" : "09"}
             title={en ? "Supply force majeure · export controls" : "공급망 불가항력 · 수출통제 트리거"}
             count={supplyCount}
           >
@@ -797,12 +809,12 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
             </p>
           </BoardCard>
 
-          <BoardCard index="10" title={en ? "8-K filings · arms sales" : "긴급공시(8-K) · 무기수출"}>
+          <BoardCard index={hideMarketGrid ? "09" : "10"} title={en ? "8-K filings · arms sales" : "긴급공시(8-K) · 무기수출"}>
             <SecDscaLivePanel lang={lang} sec={secFeed} dsca={dscaFeed} />
           </BoardCard>
 
           <BoardCard
-            index="11"
+            index={hideMarketGrid ? "10" : "11"}
             title={
               en
                 ? "D-Day unified pre-event timeline · market fear"

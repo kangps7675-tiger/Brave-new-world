@@ -15,6 +15,7 @@ import { TraderLiveTvDock, TraderLiveTvSwitch } from "@/components/globe/traderW
 import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
 import { TraderBottomDetail } from "@/components/globe/traderWall/TraderBottomDetail";
 import { TraderGlobalIndexTable } from "@/components/globe/traderWall/TraderGlobalIndexTable";
+import { TraderScrollMarketBoard } from "@/components/globe/traderWall/TraderScrollMarketBoard";
 import {
   TraderMiniTickers,
   TraderNewsBullets,
@@ -446,10 +447,18 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
   });
 });
 
-describe("트레이더 월 — 첫 화면 아래 스크롤(글로벌 지수 전체 표 + 11카드 심층 보드)", () => {
-  it("기본 렌더(클릭 없음)에서 첫 화면 아래 스크롤 영역에 지수 전체 표와 심층 보드가 바로 있다", () => {
+describe("트레이더 월 — 첫 화면 아래 스크롤(선물·옵션·중국주식 시장 보드 + 글로벌 지수 전체 표 + 10카드 심층 보드)", () => {
+  it("기본 렌더(클릭 없음)에서 히어로 바로 아래에 선물·옵션·중국주식 보드가 있고, 이어서 지수 전체 표와 심층 보드가 있다", () => {
     const html = render();
     expect(html).toContain("data-trader-wall-scroll");
+    // 2026-12-28 — 히어로 차트 월 바로 아래 첫 칸이 선물·옵션·중국주식 등 시장 보드(기존 MarketGridDesk)다
+    expect(html).toContain("data-trader-scroll-markets");
+    expect(html).toContain("data-market-grid");
+    expect(html).toContain("선물 · 옵션 · 중국주식 · 환율 · 방산");
+    // 기존 호가창 격자(MarketGridDesk)를 그대로 옮겨 붙였다 — 첫 서버 렌더에서는 시세 확인 중으로 비어 있다
+    expect(html).toContain("선물 · 옵션 · 환율 · 방산주식");
+    expect(html).toContain("data-market-grid-loading");
+    expect(html).toContain("data-trader-scroll-markets-window");
     expect(html).toContain("data-trader-scroll-indices");
     expect(html).toContain("글로벌 지수 전체 표");
     expect(html).toContain("data-trader-index-table");
@@ -460,7 +469,10 @@ describe("트레이더 월 — 첫 화면 아래 스크롤(글로벌 지수 전�
     expect(html).toContain("data-trader-deep-board");
     expect(html).toContain('data-trader-deep-embedded="1"');
     expect(html).toContain("data-trader-deep-head");
-    expect(html).toContain("심층 보드 — 11개 카드");
+    // 시장 보드를 히어로 아래로 올렸으므로 심층 보드는 10카드 — 같은 보드가 두 번 나오지 않는다
+    expect(html).toContain("심층 보드 — 10개 카드");
+    expect(html).not.toContain("원자재 · 국채 · 환율");
+    expect(html.match(/data-market-grid(?=[\s=>])/g)?.length ?? 0).toBe(1);
     for (const title of [
       "5대 해협 · 물류 스트레스",
       "에너지 · 지진",
@@ -470,13 +482,15 @@ describe("트레이더 월 — 첫 화면 아래 스크롤(글로벌 지수 전�
     ]) {
       expect(html).toContain(title);
     }
-    // 순서: 첫 화면(머리 → 3단 본문 → 하단 도크) → 글로벌 지수 표 → 심층 보드
+    // 순서: 첫 화면(머리 → 3단 본문 → 하단 도크) → 스크롤: 선물·옵션·중국주식 보드 → 글로벌 지수 표 → 심층 보드
     const order = [
       "data-trader-wall-screen",
       "data-trader-wall-header",
       "data-trader-wall-main",
       "data-trader-bottom-dock",
       "data-trader-wall-scroll",
+      "data-trader-scroll-markets",
+      "data-market-grid",
       "data-trader-scroll-indices",
       "data-trader-index-table",
       "data-trader-deep-board",
@@ -534,8 +548,9 @@ describe("트레이더 월 — 첫 화면 아래 스크롤(글로벌 지수 전�
 
   it("영어 스크롤 영역 문구", () => {
     const html = render({ lang: "en" });
+    expect(html).toContain("Futures · options · China stocks · FX · defense");
     expect(html).toContain("Global indices — full table");
-    expect(html).toContain("Deep board — 11 cards");
+    expect(html).toContain("Deep board — 10 cards");
     expect(html).toContain("Not live quotes · not investment advice");
   });
 });
@@ -972,6 +987,7 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
   const heat = read("./traderWall/TraderHeatmap.tsx");
   const bottom = read("./traderWall/TraderBottomDetail.tsx");
   const globalTable = read("./traderWall/TraderGlobalIndexTable.tsx");
+  const scrollMarkets = read("./traderWall/TraderScrollMarketBoard.tsx");
   const deepBoard = read("./TraderSituationBoardDeep.tsx");
   const flash = read("./traderWall/TraderFlashBanner.tsx");
   const cols = read("./traderWall/TraderNewsColumns.tsx");
@@ -989,6 +1005,7 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
     heat,
     bottom,
     globalTable,
+    scrollMarkets,
     flash,
     cols,
     lib,
@@ -1125,6 +1142,7 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
       TraderCorporateFlash,
       TraderCompanyNews,
       TraderBottomStrip,
+      TraderScrollMarketBoard,
     ];
     for (const comp of memoParts) {
       expect((comp as unknown as { $$typeof?: symbol }).$$typeof).toBe(MEMO);

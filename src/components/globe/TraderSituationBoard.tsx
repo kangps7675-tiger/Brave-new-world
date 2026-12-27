@@ -21,6 +21,7 @@ import { TraderWallCharts } from "@/components/globe/traderWall/TraderWallCharts
 import { Sp500Heatmap } from "@/components/globe/traderWall/Sp500Heatmap";
 import { useSp500Heatmap } from "@/components/globe/traderWall/useSp500Heatmap";
 import { TraderBottomStrip } from "@/components/globe/traderWall/TraderBottomStrip";
+import { TraderScrollMarketBoard } from "@/components/globe/traderWall/TraderScrollMarketBoard";
 import {
   TraderCompanyNews,
   TraderCorporateFlash,
@@ -70,8 +71,10 @@ import {
  *  우측   관련 기업 소식(히트맵에서 고른 종목 RSS) · #주요 뉴스 TOP 3 · Polymarket 거래대금 TOP · 내 관심종목
  *  하단   접이식 상세 패널(원문 · 종목 상세 · 심층·지수) — 「상세한 모든 것들은 트레이딩 창 아래로」.
  *         뉴스 불릿·FLASH [원문] → 원문 탭, 히트맵·차트 행 → 종목 상세 탭.
- *         첫 화면(3단 월)은 100vh 그대로 두고, 마우스 휠로 그냥 아래로 내리면 글로벌 지수 전체 표와
- *         옛 11카드 심층 보드(`TraderSituationBoardDeep`, embedded)가 버튼 없이 바로 이어진다(2026-12-27 필성).
+ *         첫 화면(3단 월)은 100vh 그대로 두고, 마우스 휠로 그냥 아래로 내리면 히어로 차트 월 바로 아래
+ *         선물·옵션·중국주식·환율·방산 시장 보드(기존 호가창 격자 `TraderScrollMarketBoard`) → 글로벌 지수 전체 표 →
+ *         옛 카드 심층 보드(`TraderSituationBoardDeep`, embedded)가 버튼 없이 바로 이어진다(2026-12-27·28 필성).
+ *         선물·옵션·중국주식 보드는 심층 보드 카드 07에서 이 자리로 옮겼다(같은 보드 두 번 0건).
  *         스크롤 영역은 부모(root) 하나뿐 — 심층 보드는 React.memo로 격리해 30초 시세 폴링·방송 iframe과 따로 산다.
  *         방송 미니 플레이어는 `GlobeDashboard`의 영구 호스트(`TraderLiveTvHost`)가 그린다 — 모드를 오가도 끊김 없음.
  *         이 화면은 머리의 방송 스위치만 그 상태로 그린다. 확대 중이면 그 높이만큼 아래를 비워 S&P 히트맵을 안 덮는다.
@@ -627,11 +630,18 @@ export function TraderSituationBoard({
       </div>
       </div>
 
-      {/* ── 첫 화면 아래(스크롤) — 마우스 휠로 그냥 내리면 지수 전체 표 → 11카드 심층 보드 ── */}
+      {/* ── 첫 화면 아래(스크롤) — 마우스 휠로 그냥 내리면 선물·옵션·중국주식 등 시장 보드 → 지수 전체 표 → 심층 보드 ── */}
       <div
         data-trader-wall-scroll
         className="shrink-0 border-t border-cv-termLine bg-cv-termBg"
       >
+        {/* 히어로 차트 월 바로 아래 — 선물·옵션·중국주식·환율·방산 등 기존 호가창 격자(2026-12-28 필성) */}
+        <TraderScrollMarketBoard
+          lang={lang}
+          active={active}
+          onOpenFullWindow={openOrderbookWindow}
+        />
+
         <section
           data-trader-scroll-indices
           aria-label={en ? "Global indices — full table" : "글로벌 지수 전체 표"}
@@ -666,6 +676,7 @@ export function TraderSituationBoard({
         <div ref={deepAnchorRef} data-trader-deep-anchor>
           <TraderSituationBoardDeep
             embedded
+            hideMarketGrid
             lang={lang}
             hidden={hidden}
             active={active}
