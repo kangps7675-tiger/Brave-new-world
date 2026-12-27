@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ensureFirmsFireImages,
+  FIRMS_CORE_RADIUS_VB,
   FIRMS_FIRE_ICON_IDS,
   FIRMS_FIRE_PALETTES,
   FIRMS_FIRE_SVGS,
+  FIRMS_HALO_MAX_OPACITY,
   firmsFireIconId,
 } from "./firmsFireIcons";
 
@@ -11,11 +13,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("NASA FIRMS 불꽃 글로우 스프라이트", () => {
-  it("원인별 아이콘 id가 서로 다르고 v3(연기 없는 스타일)다", () => {
+describe("NASA FIRMS 위성 열감지 안개 점 (v4 · 2026-12-27 자연스럽게)", () => {
+  it("원인별 아이콘 id가 서로 다르고 v4(옅은 열감지 안개 점)다", () => {
     const ids = Object.values(FIRMS_FIRE_ICON_IDS);
     expect(new Set(ids).size).toBe(3);
-    for (const id of ids) expect(id).toMatch(/-v3$/);
+    for (const id of ids) expect(id).toMatch(/-v4$/);
     expect(firmsFireIconId("combat")).toBe(FIRMS_FIRE_ICON_IDS.combat);
     expect(firmsFireIconId("exercise")).toBe(FIRMS_FIRE_ICON_IDS.exercise);
     expect(firmsFireIconId("none")).toBe(FIRMS_FIRE_ICON_IDS.none);
@@ -23,29 +25,33 @@ describe("NASA FIRMS 불꽃 글로우 스프라이트", () => {
     expect(firmsFireIconId("unknown")).toBe(FIRMS_FIRE_ICON_IDS.none);
   });
 
-  it("모든 스프라이트에서 연기(회색·검은 번짐)를 제거했다", () => {
+  it("모든 스프라이트에서 연기·번쩍임(회색·검은 번짐)을 제거했다", () => {
     for (const svg of Object.values(FIRMS_FIRE_SVGS)) {
       expect(svg).not.toMatch(/smoke|연기/i);
-      // 예전 연기 색(회색 계열)
       expect(svg).not.toMatch(/#6b7280|#9ca3af|#78716c|#a8a29e|#6b6560|#9a948c/i);
-      // 가운데 정렬된 32×32 상자
       expect(svg).toContain('width="64" height="64" viewBox="0 0 32 32"');
     }
   });
 
-  it("외곽 번짐 글로우 · 중간 불꽃 링 · 밝은 코어를 모두 그린다", () => {
+  it("옅은 후광(≤0.24) · 작은 코어(1.4~2.0px)만 그린다 — 불꽃 링·번쩍임 없음", () => {
     for (const cause of ["combat", "exercise", "none"] as const) {
       const svg = FIRMS_FIRE_SVGS[cause];
       const palette = FIRMS_FIRE_PALETTES[cause];
       expect(svg).toContain('id="gGlow"');
-      expect(svg).toContain('id="gRing"');
       expect(svg).toContain('id="gCore"');
+      expect(svg).not.toContain('id="gRing"');
       expect(svg).toContain(palette.glow);
-      expect(svg).toContain(palette.ring);
       expect(svg).toContain(palette.core);
-      expect(svg).toContain(palette.hot);
-      // 코어 중심은 거의 흰 황백색
-      expect(palette.hot.toLowerCase()).toMatch(/^#fff/);
+      expect(svg).toContain(`r="${FIRMS_CORE_RADIUS_VB}"`);
+    }
+    expect(FIRMS_HALO_MAX_OPACITY).toBeLessThanOrEqual(0.25);
+    expect(FIRMS_HALO_MAX_OPACITY).toBeGreaterThanOrEqual(0.18);
+    for (const svg of Object.values(FIRMS_FIRE_SVGS)) {
+      // 후광 그라데이션의 최대 stop-opacity 가 0.25 를 넘지 않는다
+      for (const m of svg.matchAll(/stop-opacity="([0-9.]+)"/g)) {
+        expect(Number(m[1])).toBeLessThanOrEqual(0.98);
+      }
+      expect(svg).toMatch(/stop-opacity="0\.24"/);
     }
   });
 
@@ -62,6 +68,9 @@ describe("NASA FIRMS 불꽃 글로우 스프라이트", () => {
         expect(r).toBeGreaterThanOrEqual(g);
         expect(g).toBeGreaterThan(b);
       }
+      // 중심색은 아주 연한 크림 — 순백 번쩍임이 아니다
+      const hot = palette.hot;
+      expect(parseInt(hot.slice(1, 3), 16)).toBeGreaterThanOrEqual(0xf0);
     }
   });
 

@@ -447,19 +447,18 @@ export const LABEL_DOT_RADIUS_BY_ZOOM: ZoomExpr = (() => {
 })();
 
 /**
- * FIRMS — 줌별 불꽃 글로우 기준 크기(32px 스프라이트의 icon-size 배율).
- * 지구 전체(줌 1.5~4)에서는 적당히 작게, 확대할수록 부드럽게 키워
- * 개별 열점이 뭉개지지 않고 또렷이 구분되게 한다(외곽 번짐 지름 ≈ 32 × icon-size px).
- * 이전 코드는 zoom interpolate를 `*`/`max`/`min` **안에** 넣어 위반이었다.
- * 줌 계수는 feature와 무관하므로 JS에서 평가해 스톱에 상수로 박는다.
+ * FIRMS — 줌별 열감지 안개 점 기준 크기(64px 스프라이트·pixelRatio 2 → 표시 32px 의 icon-size 배율).
+ * 2026-12-27 「자연스럽게」 — 스프라이트 코어 반지름 3.9/32 가 되도록
+ * 표시 크기를 6~8px(icon-size 0.19~0.25)로 묶었다. 코어 지름 1.4~2.0px · 후광 6~8px.
+ * 확대해도 드론·공습 마커보다 커지지 않는다(딥 크림슨 마커가 위에 포커스된다).
  */
 const FIRMS_ZOOM_TABLE: Array<[number, number]> = [
-  [1.5, 0.34],
-  [4, 0.42],
-  [7, 0.54],
-  [10, 0.68],
-  [14, 0.84],
-  [18, 0.96],
+  [1.5, 0.19],
+  [4, 0.2],
+  [7, 0.22],
+  [10, 0.23],
+  [14, 0.25],
+  [18, 0.25],
 ];
 
 export const FIRMS_ICON_SIZE_BY_ZOOM: ZoomExpr = (() => {
@@ -468,8 +467,8 @@ export const FIRMS_ICON_SIZE_BY_ZOOM: ZoomExpr = (() => {
     const factor = lerpTable(FIRMS_ZOOM_TABLE, z);
     stops.push(z, [
       "min",
-      1.05,
-      ["max", 0.26, ["*", ["get", "iconSizeFactor"], factor]],
+      0.25,
+      ["max", 0.18, ["*", ["get", "iconSizeFactor"], factor]],
     ]);
   }
   return ["interpolate", ["linear"], ["zoom"], ...stops];
@@ -749,7 +748,8 @@ export function buildFirmsFiresGeoJson<T>(
           phase: index % 3,
           icon: accessors.iconId(item),
           iconSizeFactor: intensity,
-          iconOpacity: Math.min(0.98, 0.86 + intensity * 0.08),
+          // 옅은 안개 점 — 후광(스프라이트 0.24)에 곱해져 0.20~0.25 로 깔린다
+          iconOpacity: Math.min(0.98, 0.72 + intensity * 0.12),
         },
       };
     }),

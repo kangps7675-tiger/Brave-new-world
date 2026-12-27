@@ -165,13 +165,18 @@ import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
 import { PreEventTimeScrubber } from "@/components/globe/PreEventTimeScrubber";
 import type { OsintLegendCounts } from "@/components/globe/OsintGroupedLegend";
 import { ObserveLegend } from "@/components/globe/ObserveLegend";
+import { TacticalLegend } from "@/components/globe/TacticalLegend";
+import { isCombatHazard } from "@/lib/disputeHatch";
 import { GlobePinOverlay } from "@/components/globe/GlobePinOverlay";
 import { globeTactileShortcutFromEvent } from "@/lib/globeTactileKeys";
 import { requestReplayPlayToggle } from "@/lib/replayPlaybackControl";
 import { MapZoomControl } from "@/components/MapZoomControl";
 import { NewsSpotSidebar } from "@/components/globe/NewsSpotSidebar";
 import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
-import { newsSpotCluster, toNewsSpotItem } from "@/lib/newsSpotCluster";
+import { newsSpotCluster, newsStreamPerspectiveItems, toNewsSpotItem } from "@/lib/newsSpotCluster";
+import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
+import { conflictClusterSourceItems } from "@/lib/warEventDetail";
+import { buildFirmsEventCrossChecks } from "@/lib/firmsEventCrossCheck";
 import { ConvergenceSpotlightOverlay } from "@/components/globe/ConvergenceSpotlightOverlay";
 import { FlashAlertOverlay } from "@/components/globe/FlashAlertOverlay";
 import { BreakingMarketPinWindow } from "@/components/globe/BreakingMarketPinWindow";
@@ -669,7 +674,9 @@ import type {
   PolygonLayerFeature,
   PulseRingPoint,
   Selection,
+  FirmsCrossCheckHtmlMarker,
 } from "@/components/globe/types";
+import { warEventHeading } from "@/lib/warEventMarker";
 import {
   armsEmbargoStroke,
   infraColors,
@@ -5543,6 +5550,55 @@ function GlobeDashboardView({
     [energyAnomalies.state],
   );
 
+  /**
+   * 교차확인 — FIRMS 위성 열감지와 실제 보도 사건이 25km·24h 안에 겹치는 지점만.
+   * 겹침이 없으면 빈 배지 — 가짜 교차확인 0건. 링은 0.75px 반투명 아이보리/금색 하나만.
+   */
+  const firmsCrossCheckMarkers = useMemo<FirmsCrossCheckHtmlMarker[]>(() => {
+    if (!showFirmsFires || !showConflictEvents) return [];
+    const fires = visibleFirmsFires.map((f) => ({
+      id: f.id,
+      lat: f.lat,
+      lng: f.lng,
+      acqDate: f.acqDate,
+      acqTime: f.acqTime,
+      frp: f.frp,
+    }));
+    const events = conflictEventMarkers.map((m) => {
+      const heading = warEventHeading(m.category);
+      return {
+        id: m.clusterId,
+        lat: m.lat,
+        lng: m.lng,
+        atIso: m.lastConfirmedAt || m.firstSeenAt || null,
+        category: m.category,
+        headingKo: heading.ko,
+        headingEn: heading.en,
+        title: labelLanguage === "en" ? m.titleEn : m.titleKo,
+        sourceName: m.sources[0]?.name ?? null,
+        sourceUrl: m.sources.find((s) => s.url)?.url ?? null,
+      };
+    });
+    return buildFirmsEventCrossChecks(fires, events).map((x) => ({
+      markerId: x.id,
+      displayKind: "firms-crosscheck" as const,
+      lat: x.lat,
+      lng: x.lng,
+      fireId: x.fireId,
+      eventId: x.eventId,
+      headingKo: x.headingKo,
+      headingEn: x.headingEn,
+      title: x.title,
+      sourceName: x.sourceName,
+      sourceUrl: x.sourceUrl,
+      distanceKm: x.distanceKm,
+      hoursApart: x.hoursApart,
+      acqDate: x.acqDate,
+      acqTime: x.acqTime,
+      eventAt: x.eventAt,
+    }));
+  }, [showFirmsFires, showConflictEvents, visibleFirmsFires, conflictEventMarkers, labelLanguage]);
+
   /** 분리 3단계 — points/paths/html 조립 memos → useGlobeOverlayModel */
   const { globePoints, rawGlobePaths, htmlOverlayMarkers } = useGlobeOverlayModel({
     gdeltTierPins,
@@ -5606,6 +5662,7 @@ function GlobeDashboardView({
     russiaStrikeIncidentMarkers,
     europeDroneIncidentMarkers,
     conflictEventMarkers,
+    firmsCrossCheckMarkers,
     reconSatelliteMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
@@ -7231,6 +7288,21 @@ function GlobeDashboardView({
   );
 
   /**
+   * 전장 사건 마커의 원형 숫자 배지(겹친 출처 수 N) → 우측 사이트바에 그 N개 보도·신호 목록.
+   * 2026-12-27 필성 지시 「숫자 올라가있는 것들 누를 수 있게 · 누르면 우측에 그 숫자만큼의 보도·신호를」.
+   * flyTo 없음 — 카메라는 그대로 둔다.
+   */
+  const [warClusterSpot, setWarClusterSpot] = useState<ConflictEventHtmlMarker | null>(null);
+  const openConflictClusterSources = useCallback((marker: ConflictEventHtmlMarker) => {
+    setWarClusterSpot(marker);
+  }, []);
+  /** 속보 점(news-stream-neon)의 원형 숫자 배지 → 관점 N개 목록(우측 사이드바, flyTo 없음) */
+  const [streamPerspSpot, setStreamPerspSpot] = useState<NewsStreamNeonMarker | null>(null);
+  const openStreamPerspectives = useCallback((marker: NewsStreamNeonMarker) => {
+    setStreamPerspSpot(marker);
+  }, []);
+
+  /**
    * 지도·글로브 클릭/호버 핸들러 (openSelection · 공습 포커스 · 선택/호버 · point/path/polygon/globe 클릭) —
    * useMapInteractionHandlers 훅으로 추출 (분리 Phase C).
    * src/components/globe/hooks/useMapInteractionHandlers.ts
@@ -7313,6 +7385,8 @@ function GlobeDashboardView({
     openEnergyAnomalyDetail,
     openNavalActivityDetail,
     openSwingBlocDetail,
+    openConflictClusterSources,
+    openStreamPerspectives,
   });
 
   /**
@@ -7591,6 +7665,20 @@ function GlobeDashboardView({
       toNewsSpotItem(it, labelLanguage === "en"),
     );
   }, [labelLanguage, liveDeskItems, newsSpot]);
+
+  /** 전장 사건 숫자 배지 사이드바 목록 — 배지 숫자(marker.sources.length)와 길이가 정확히 같다 */
+  const warClusterSpotItems = useMemo(
+    () => (warClusterSpot ? conflictClusterSourceItems(warClusterSpot, labelLanguage === "en") : []),
+    [labelLanguage, warClusterSpot],
+  );
+  /** 속보 점 숫자 배지 사이드바 목록 — perspectives.length 와 길이가 정확히 같다 */
+  const streamPerspSpotItems = useMemo(
+    () =>
+      streamPerspSpot
+        ? newsStreamPerspectiveItems(streamPerspSpot, labelLanguage === "en")
+        : [],
+    [labelLanguage, streamPerspSpot],
+  );
 
   /** 지도 마커 클릭 — 콜아웃 단계를 건너뛰고 그 사건의 양피지 사건 파일을 바로 연다. */
   const openDossierFromMarker = openDossierById;
@@ -7896,6 +7984,10 @@ function GlobeDashboardView({
       nkMissile: koreaMissileIncidentMarkers.length,
       newfeeds: newfeedsAttacks.length,
       europeDrone: europeDroneIncidentMarkers.length,
+      // 전술창 범례 — 실제 불러온 피처 수만: 전쟁·교전 구역(전투 등급 분쟁) / 교전 구역(API) 
+      warZones: (data.disputes ?? []).filter((d) => isCombatHazard(d)).length,
+      conflictZones: visibleConflictZones.length,
+      firmsCrossCheck: firmsCrossCheckMarkers.length,
       escalation: escalationVisible.length,
       telegram: telegramAlerts.length,
       gdeltWar: layerPanelGdeltCounts.war,
@@ -7938,6 +8030,9 @@ function GlobeDashboardView({
     electionEvents.length,
     escalationVisible.length,
     europeDroneIncidentMarkers.length,
+    visibleConflictZones.length,
+    data.disputes,
+    firmsCrossCheckMarkers.length,
     gpsJamCellCount,
     koreaMissileIncidentMarkers.length,
     launchHazardZones.length,
@@ -10414,9 +10509,21 @@ function GlobeDashboardView({
           globeRef={globeRef}
         />
       ) : null}
+      {/* 전술창(2키) 우측 토글 범례 — 「전쟁의 양상」(타격·교전 / 전선·구역 / 위성 열감지). 관측창·트레이더에는 서지 않는다 */}
+      {!landingCovered && !isPhoneUi && globeMode === "tactical" ? (
+        <TacticalLegend
+          key="tactical-legend"
+          en={labelLanguage === "en"}
+          compact={isCompactUi}
+          prefs={draftPrefs}
+          counts={osintCounts}
+          onToggle={togglePref}
+          deskOpen={deskInboxShown}
+        />
+      ) : null}
       {/* 지구본 위 속보 점 클릭 — 같은 자리 속보가 여러 개면 사이드바 목록(카메라는 그대로, ESC·✕ 닫기).
           뉴스 점은 지형/전술창 몫 — 관측창에서는 뜨지 않는다. */}
-      {!landingCovered && !isPhoneUi && !isObserveIntelView && newsSpotItems.length > 0 ? (
+      {!landingCovered && !isPhoneUi && !isObserveIntelView && newsSpotItems.length > 0 && warClusterSpot == null ? (
         <NewsSpotSidebar
           en={labelLanguage === "en"}
           items={newsSpotItems}
@@ -10424,6 +10531,33 @@ function GlobeDashboardView({
           selectedId={deskOpenId}
           onSelect={openDossierById}
           onClose={() => setNewsSpot(null)}
+        />
+      ) : null}
+      {/* 전장 사건 마커의 원형 숫자 배지 → 그 N개 보도·신호 목록 (flyTo 없음 · ESC/✕ 닫기) */}
+      {!landingCovered && !isPhoneUi && !isObserveIntelView && warClusterSpot != null && warClusterSpotItems.length > 0 ? (
+        <NewsSpotSidebar
+          en={labelLanguage === "en"}
+          items={warClusterSpotItems}
+          title={labelLanguage === "en" ? "SOURCE LIST" : "보도·신호 목록"}
+          placeLabel={warClusterSpotItems[0]?.heading ?? undefined}
+          onSelect={(id) => {
+            const item = warClusterSpotItems.find((x) => x.id === id);
+            if (item?.url) openExternalUrl(item.url);
+          }}
+          onClose={() => setWarClusterSpot(null)}
+        />
+      ) : null}
+      {/* 속보 점 숫자 배지 → 관점 N개 목록 (flyTo 없음 · ESC/✕ 닫기) */}
+      {!landingCovered && !isPhoneUi && !isObserveIntelView && warClusterSpot == null && streamPerspSpot != null && streamPerspSpotItems.length > 0 ? (
+        <NewsSpotSidebar
+          en={labelLanguage === "en"}
+          items={streamPerspSpotItems}
+          title={labelLanguage === "en" ? "REPORTS" : "보도 목록"}
+          onSelect={(id) => {
+            const item = streamPerspSpotItems.find((x) => x.id === id);
+            if (item?.url) openExternalUrl(item.url);
+          }}
+          onClose={() => setStreamPerspSpot(null)}
         />
       ) : null}
       {/* 3축 이상 수렴 경보 순간의 「집중 조명」 — 지구본 40% 디밍 + 대상 좌표 전술 링. 모바일·터치 무음 강제 */}

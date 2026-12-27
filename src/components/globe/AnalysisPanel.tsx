@@ -363,6 +363,105 @@ export function AnalysisPanel({
       </div>
     );
   }
+  if (selection.kind === "war-event") {
+    const detail = selection.item;
+    const en = lang === "en";
+    const heading = en ? detail.headingEn : detail.headingKo;
+    const title = en ? detail.titleEn : detail.titleKo;
+    const region = en ? detail.regionEn : detail.regionKo;
+    const body = en ? detail.bodyEn : detail.bodyKo;
+    const fmt = (iso: string | null) => {
+      if (!iso) return en ? "Unconfirmed" : "미확인";
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms)) return iso;
+      return new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+    };
+    return (
+      <div className="flex flex-col gap-4" data-war-event-detail={detail.category}>
+        <PanelHeader
+          eyebrow={en ? "War event" : "전장 사건"}
+          title={title}
+          badge={heading}
+          onClose={onClose}
+          footer={newsFooter}
+        />
+        <section
+          className={`rounded-[3px] border p-4 ${
+            detail.isDrone
+              ? "border-[#9b1120]/50 bg-[#9b1120]/10"
+              : "border-cv-line/70 bg-cv-bg"
+          }`}
+        >
+          <p
+            data-war-event-heading
+            className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2"
+          >
+            {heading}
+          </p>
+          <p data-war-event-summary className="mt-2 text-sm leading-6 text-cv-text2">
+            {body}
+          </p>
+        </section>
+        <section className="grid grid-cols-2 gap-3">
+          <Metric label={en ? "When" : "일시"} value={fmt(detail.occurredAt)} />
+          <Metric label={en ? "Region" : "지역"} value={region || (en ? "Unclassified" : "미분류")} />
+        </section>
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+            {detail.isDrone ? (en ? "Drone details" : "드론 세부") : en ? "Facts" : "사실"}
+          </p>
+          <dl className="mt-3 space-y-3 text-sm leading-6 text-cv-text2">
+            {detail.facts.map((f) => (
+              <MetaRow key={f.labelEn} label={en ? f.labelEn : f.labelKo} value={en ? f.valueEn : f.valueKo} />
+            ))}
+          </dl>
+        </section>
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+            {en ? "Sources" : "출처"}
+            {detail.sources.length > 0 ? ` · ${detail.sources.length}` : ""}
+          </p>
+          {detail.sources.length > 0 ? (
+            <ul className="mt-3 space-y-3" data-war-event-sources>
+              {detail.sources.map((s, i) => (
+                <li key={`${s.name}-${i}`} data-war-event-source={s.name} className="text-sm leading-6">
+                  <p className="text-cv-text2">
+                    <span className="font-mono text-micro text-cv-text3">{s.name}</span>
+                    {s.occurredAt ? (
+                      <span className="ml-2 font-mono text-micro tabular-nums text-cv-text3">
+                        {fmt(s.occurredAt)}
+                      </span>
+                    ) : null}
+                  </p>
+                  {s.title ? <p className="mt-0.5 text-cv-text">{s.title}</p> : null}
+                  {s.url ? (
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-war-event-source-link
+                      className="mt-0.5 inline-block font-mono text-micro text-cv-focus underline-offset-2 hover:underline"
+                    >
+                      {en ? "Official / original source ↗" : "출처 링크 ↗"}
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm leading-6 text-cv-text2">
+              {en ? "No source URL in the original data." : "원본 데이터에 출처 링크가 없습니다."}
+            </p>
+          )}
+        </section>
+        <p className="mt-auto text-xs leading-5 text-cv-text3">
+          {en
+            ? "Fields not present in the source are shown as Unconfirmed — never guessed. Satellite heat (FIRMS) does not prove a strike."
+            : "원본에 없는 항목은 「미확인」으로 표기합니다 — 추측하지 않습니다. 위성 열감지(FIRMS)는 폭격의 증거가 아닙니다."}
+        </p>
+      </div>
+    );
+  }
   if (selection.kind === "static-infra") {
     const point = selection.item;
     const labelLang: LabelLanguage = lang === "en" ? "en" : "ko";

@@ -25,6 +25,7 @@ import { hasHangul } from "@/lib/markerLang";
 import type { EvidenceTier } from "@/lib/evidenceTier";
 import type { NeonRippleAccent } from "@/lib/neonRippleIncidentMarker";
 import type { GlobeLodTier } from "@/lib/globeLod";
+import { warEventHeading } from "@/lib/warEventMarker";
 import {
   pickInViewOrNearest,
   VIEWPORT_RADIUS_BY_TIER,
@@ -210,8 +211,11 @@ export function hoverCopyForCluster(
               ? "근거 얇음"
               : "모으는 중"
       : null;
+  // 2026-12-27 — 툴팁 머리말은 실제 사건 유형(드론 피격 / 공습·포격 / 교전) 먼저
+  const heading = warEventHeading(marker.category);
+  const headingText = lang === "en" ? heading.en : heading.ko;
   return {
-    badge: [confidenceLabel(marker.confidence, lang), grade]
+    badge: [headingText, confidenceLabel(marker.confidence, lang), grade]
       .filter(Boolean)
       .join(" · "),
     title: lang === "en" ? marker.titleEn : marker.titleKo,
