@@ -387,6 +387,176 @@ describe("트레이더 월 — 좌측 속보 분류와 우측 주요 뉴스 TOP 
   });
 });
 
+describe("트레이더 월 — 좌측 속보 중요도 우선 정렬(규칙 기반 · 새 호출 0원)", () => {
+  const NOW = Date.parse("2026-12-27T09:00:00Z");
+  const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+
+  function polymarket(over: Partial<PolymarketMarket> & { id: string; question: string }): PolymarketMarket {
+    return {
+      eventId: `${over.id}-event`,
+      eventSlug: `${over.id}-slug`,
+      eventTitle: over.question,
+      tags: "",
+      topic: "conflict",
+      probability: 0.42,
+      change24h: 0.02,
+      volume24h: 100_000,
+      liquidity: 100_000,
+      endDate: null,
+      daysToClose: null,
+      tokenId: `${over.id}-yes`,
+      noTokenId: null,
+      conditionId: null,
+      url: `https://polymarket.com/event/${over.id}`,
+      focus: null,
+      theater: null,
+      keywordIds: [],
+      subjects: { ko: [], en: [] },
+      evidence: null,
+      resolution: null,
+      ...over,
+    };
+  }
+
+  it("중앙은행·전쟁·제재 고영향 기사가 더 최신인 일반 기사보다 위로 온다 — 좌측과 주요 뉴스 TOP 3 모두 같은 기준", () => {
+    const pool: NewsStreamItem[] = [
+      news({ id: "plain-new", title: "World headline number 1", pubDate: ago(1) }),
+      news({ id: "plain-old", title: "World headline number 2", pubDate: ago(90) }),
+      news({ id: "war", title: "Russian missile strike on Kyiv kills 5", pubDate: ago(150) }),
+      news({ id: "sanction", title: "US imposes new sanctions on Russian oil exporters", pubDate: ago(180) }),
+    ];
+    const macro: MarketMacroEntry[] = [
+      {
+        item: news({ id: "central-bank", title: "Fed cuts rates by 25 basis points", pubDate: ago(120) }),
+        category: "central_bank",
+        categories: ["central_bank"],
+      },
+    ];
+    const model = buildTraderWallNewsModel(pool, macro, "ko", { now: NOW });
+    expect(model.international.map((i) => i.id)).toEqual([
+      "central-bank",
+      "war",
+      "sanction",
+      "plain-new",
+      "plain-old",
+    ]);
+    expect(model.top.map((i) => i.id)).toEqual(["central-bank", "war", "sanction"]);
+  });
+
+  it("예측시장에 매칭된 기사는 더 최신인 일반 기사보다 위로 온다 — 마켓 목록이 있을 때만", () => {
+    const markets = [
+      polymarket({
+        id: "ukraine-meeting",
+        question: "Will Russia and Ukraine hold any diplomatic meeting by December 15, 2026?",
+        eventTitle: "Russia x Ukraine diplomatic meeting",
+        tags: "Russia Ukraine",
+        probability: 0.905,
+        volume24h: 120_000,
+      }),
+    ];
+    const pool: NewsStreamItem[] = [
+      news({ id: "plain", title: "World headline number 1", pubDate: ago(1) }),
+      news({
+        id: "linked",
+        title: "Russia and Ukraine hold diplomatic meeting in Geneva",
+        pubDate: ago(90),
+      }),
+    ];
+    const withMarkets = buildTraderWallNewsModel(pool, [], "ko", { markets, now: NOW });
+    expect(withMarkets.international.map((i) => i.id)).toEqual(["linked", "plain"]);
+    expect(withMarkets.top[0]!.id).toBe("linked");
+    // 마켓 목록이 없으면 매칭 가산이 없다 — 원래대로 최신순
+    const withoutMarkets = buildTraderWallNewsModel(pool, [], "ko", { now: NOW });
+    expect(withoutMarkets.international.map((i) => i.id)).toEqual(["plain", "linked"]);
+    expect(withoutMarkets.top[0]!.id).toBe("plain");
+  });
+
+  it("최신성 감쇠 — 같은 중요도의 고영향 기사는 새 것이 위, 아주 오래된 고영향은 새 일반 기사 아래로 내려간다", () => {
+    const pool: NewsStreamItem[] = [
+      news({ id: "war-new", title: "Russian missile strike on Kharkiv kills 2", pubDate: ago(10) }),
+      news({ id: "war-old", title: "Russian missile strike on Kyiv kills 5", pubDate: ago(6 * 60) }),
+      news({ id: "war-ancient", title: "Russian missile strike on Odesa kills 3", pubDate: ago(60 * 60) }),
+      news({ id: "plain-new", title: "World headline number 1", pubDate: ago(5) }),
+    ];
+    const model = buildTraderWallNewsModel(pool, [], "ko", { now: NOW });
+    const ids = model.international.map((i) => i.id);
+    expect(ids).toEqual(["war-new", "war-old", "plain-new", "war-ancient"]);
+  });
+
+  it("중요도가 같으면 최신순 — 같은 종류의 일반 기사 두 건은 새 것이 먼저다", () => {
+    const pool: NewsStreamItem[] = [
+      news({ id: "older", title: "World headline number 1", pubDate: ago(50) }),
+      news({ id: "newer", title: "World headline number 2", pubDate: ago(5) }),
+    ];
+    const model = buildTraderWallNewsModel(pool, [], "ko", { now: NOW });
+    expect(model.international.map((i) => i.id)).toEqual(["newer", "older"]);
+  });
+
+  it("복수 출처·공식 1차 기관 출처는 가산되지만, 같은 시각의 일반 단독 기사보다는 위라는 정도를 지킨다", () => {
+    const pool: NewsStreamItem[] = [
+      news({ id: "solo", title: "World headline number 1", pubDate: ago(30) }),
+      news({
+        id: "presser",
+        title: "World headline number 2",
+        pubDate: ago(30),
+        link: "https://www.whitehouse.gov/briefing-room/statements-releases/",
+      }),
+      news({
+        id: "shared",
+        title: "World headline number 3",
+        pubDate: ago(30),
+        alsoBy: ["AP", "Bloomberg"],
+      }),
+    ];
+    const model = buildTraderWallNewsModel(pool, [], "ko", { now: NOW });
+    const ids = model.international.map((i) => i.id);
+    expect(ids.slice(0, 2).sort()).not.toContain("solo");
+    expect(ids[2]).toBe("solo");
+  });
+
+  it("한국어 제목만 있는 기사도 같은 기준으로 위로 온다 — 한국어·영어 화면 모두", () => {
+    const pool: NewsStreamItem[] = [
+      news({ id: "ko-plain", title: "지역 축제 소식", pubDate: ago(1) }),
+      news({ id: "ko-cb", title: "", titleKo: "연준, 기준금리 25bp 인하", pubDate: ago(120) }),
+    ];
+    const ko = buildTraderWallNewsModel(pool, [], "ko", { now: NOW });
+    const en = buildTraderWallNewsModel(pool, [], "en", { now: NOW });
+    expect(ko.international.map((i) => i.id)).toEqual(["ko-cb", "ko-plain"]);
+    expect(en.international.map((i) => i.id)).toEqual(["ko-cb", "ko-plain"]);
+    expect(ko.international[0]!.title).toBe("연준, 기준금리 25bp 인하");
+    expect(en.international[0]!.title).toBe("연준, 기준금리 25bp 인하");
+  });
+
+  it("중복(id·링크) 제거는 그대로, 빈 목록·잘못된 항목·시각 없음·마켓 null에서도 안전하다", () => {
+    const dupA = news({ id: "dup", title: "Bitcoin climbs on ETF flows" });
+    const dupB = news({ id: "dup", title: "Bitcoin climbs on ETF flows" });
+    const sameLink = news({ id: "dup-by-link", title: "Bitcoin climbs on ETF flows", link: dupA.link });
+    const emptyTitle = news({ id: "empty", title: "   " });
+    const noDate = news({ id: "nodate", title: "World headline number 3", pubDate: "" });
+    const model = buildTraderWallNewsModel(
+      [dupA, dupB, sameLink, emptyTitle, noDate, null as unknown as NewsStreamItem, undefined as unknown as NewsStreamItem],
+      [],
+      "ko",
+      { markets: null as unknown as PolymarketMarket[], now: NOW },
+    );
+    expect(model.received).toBe(2);
+    expect(model.crypto.map((i) => i.id)).toEqual(["dup"]);
+    expect(model.international.map((i) => i.id)).toEqual(["nodate"]);
+    expect(model.top).toHaveLength(2);
+
+    const empty = buildTraderWallNewsModel([], [], "ko", { now: NOW });
+    expect(empty).toEqual({ international: [], energy: [], crypto: [], top: [], received: 0 });
+    const junk = buildTraderWallNewsModel(
+      null as unknown as NewsStreamItem[],
+      null as unknown as MarketMacroEntry[],
+      "ko",
+      { now: NOW },
+    );
+    expect(junk.received).toBe(0);
+    expect(junk.top).toEqual([]);
+  });
+});
+
 describe("트레이더 월 — 폴리마켓 TOP · FLASH 판정 · 닫은 id", () => {
   function market(id: string, volume24h: number | null, probability: number, over: Partial<PolymarketMarket> = {}): PolymarketMarket {
     return {
