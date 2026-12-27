@@ -51,7 +51,7 @@ export type UseLiveOverlayMarkersOptions = {
   /** 항적 모드 — AIS 군·민 모두 */
   isLiveViewer?: boolean;
   showUsCarriers: boolean;
-  /** GPSJam 솔로 — 작전중 항모 잔여 표시까지 완전 숨김 */
+  /** 예전 「GPSJam 솔로」 값. 항모 표시에는 더 쓰지 않는다(2026-12-28) — 받기만 하고 무시한다 */
   showGpsInterference?: boolean;
   showMilitaryActivity: boolean;
   showAirTraffic: boolean;
@@ -93,7 +93,6 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
     disguisedVessels,
     isEconomyViewer,
     showUsCarriers,
-    showGpsInterference = false,
     chokeGlowColorById,
     showAis,
     showAisMilitary = true,
@@ -157,10 +156,8 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
 
   const visibleUsCarriers = useMemo(
     () =>
-      isEconomyViewer || showGpsInterference
-        ? []
-        : filterVisibleCarriers(carrierAisMerge.carriers, showUsCarriers),
-    [carrierAisMerge.carriers, isEconomyViewer, showGpsInterference, showUsCarriers],
+      isEconomyViewer ? [] : filterVisibleCarriers(carrierAisMerge.carriers, showUsCarriers),
+    [carrierAisMerge.carriers, isEconomyViewer, showUsCarriers],
   );
 
   /*
@@ -170,10 +167,8 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
    */
   const visibleForeignCarriers = useMemo(
     () =>
-      isEconomyViewer || showGpsInterference
-        ? []
-        : filterVisibleForeignCarriers(foreignCarriers, showUsCarriers),
-    [foreignCarriers, isEconomyViewer, showGpsInterference, showUsCarriers],
+      isEconomyViewer ? [] : filterVisibleForeignCarriers(foreignCarriers, showUsCarriers),
+    [foreignCarriers, isEconomyViewer, showUsCarriers],
   );
 
   const markerCarriers = useMemo<UsCarrier[]>(
