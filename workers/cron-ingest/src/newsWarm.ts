@@ -4,6 +4,9 @@ export const NEWS_WARM_JOBS: ReadonlyArray<{ packages: string; lang: "ko" | "en"
   { packages: "default", lang: "en" },
   { packages: "geo-trader", lang: "ko" },
   { packages: "geo-trader", lang: "en" },
+  // 35차 점검: 해운 판은 화면 요청 뒤 백그라운드 빌드에만 기대다 12/26 14:41 사본에서 멈췄다(빌드 30초 넘으면 응답 뒤 작업이 잘림)
+  { packages: "maritime", lang: "ko" },
+  { packages: "maritime", lang: "en" },
 ];
 // 분쟁 감시·전선 판은 앱이 기본 판 사본으로 접는다(2026-12-23) — 따로 데우지 않는다
 

@@ -10,6 +10,8 @@
  * 선분 끊기(시간·속도 갭) · 시간 감쇠(opacity) · 대치/근접 링 판정은 `src/lib/milTrackTrails.ts`
  * 순수 함수가 화면 쪽에서 한다.
  */
+import { classifyAisVessel, isPlausibleMmsi } from "@/lib/aisVesselClass";
+import { nonMilitaryReason } from "@/lib/milAircraftSanity";
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -128,8 +130,9 @@ export async function GET(request: Request) {
         `),
         DB_TIMEOUT_MS,
       );
+      // 35차 점검: 가짜 식별번호(000001·445566)·지상 송신기·항공사 편명·경비행기 이력은 군용기 항적에서 뺀다
       aircraft = groupAircraftHistoryRows(
-        airRaw.map((r) => ({
+        airRaw.filter((r) => nonMilitaryReason({ hex: r.hex, callsign: r.callsign, registration: r.registration, type: r.type }) == null).map((r) => ({
           hex: r.hex,
           callsign: r.callsign,
           registration: r.registration,
@@ -148,14 +151,26 @@ export async function GET(request: Request) {
     // ② 함정 이력 — 현재 스냅숏에서 군함 mmsi만 골라 mmsi+sampled_at 인덱스로 묻는다
     try {
       const mmsiRows = await withTimeout(
-        db.all<{ mmsi: string }>(sql`
-          SELECT DISTINCT mmsi FROM ais_vessels
+        db.all<{ mmsi: string; ship_type: number | null; ship_name: string | null }>(sql`
+          SELECT mmsi, MAX(ship_type) AS ship_type, MAX(ship_name) AS ship_name FROM ais_vessels
           WHERE category = 'military'
+          GROUP BY mmsi
           LIMIT ${SHIP_MMSI_MAX}
         `),
         DB_TIMEOUT_MS,
       );
+      // 35차 점검: 저장된 category가 이름만 보고 군함이라 한 요트·화물선(PLAN B·HAGLAND CARRIER)과
+      // 가짜 MMSI(200000000)는 지금 규칙으로 다시 가른다
       const mmsis = mmsiRows
+        .filter((r) => {
+          if (!isPlausibleMmsi(r?.mmsi)) return false;
+          // 선종·선명이 다 비면 다시 가를 근거가 없다 — 저장된 판정을 따른다
+          if (r?.ship_type == null && !String(r?.ship_name ?? "").trim()) return true;
+          return (
+            classifyAisVessel({ shipType: r?.ship_type ?? null, shipName: r?.ship_name ?? null, mmsi: r?.mmsi ?? null }) ===
+            "military"
+          );
+        })
         .map((r) => String(r?.mmsi ?? "").trim())
         .filter((m) => m !== "")
         .slice(0, SHIP_MMSI_MAX);

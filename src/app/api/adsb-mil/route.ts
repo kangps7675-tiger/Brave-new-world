@@ -17,6 +17,7 @@ import {
   filterCoreOperationalAircraft,
   withMilitaryRoles,
 } from "@/lib/milAircraftRole";
+import { dropNonMilitaryAircraft } from "@/lib/milAircraftSanity";
 import { detectTankerVipSurges, type TankerVipSurge } from "@/lib/tankerVipSurge";
 import { attachAdsbTrackHistory } from "@/lib/tankerSurgeTrailHistory";
 import {
@@ -47,7 +48,8 @@ function shapeAircraft(
   /** 지금 전 세계 ADS-B에 잡힌 전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B) — 위치 스냅샷 */
   strategicReconAircraft: StrategicReconContact[];
 } {
-  const tagged = tagStrategicReconAircraft(withMilitaryRoles(aircraft));
+  // 35차 점검: 군용 근거 없는 여객기·경비행기, 지상 송신기, 가짜 식별번호는 군용기 목록에서 뺀다
+  const tagged = tagStrategicReconAircraft(withMilitaryRoles(dropNonMilitaryAircraft(aircraft).kept));
   const selected = opts.scope === "core" ? filterCoreOperationalAircraft(tagged) : tagged;
   const limited = selected.slice(0, opts.max);
   return {
