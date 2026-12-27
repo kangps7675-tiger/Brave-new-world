@@ -25,6 +25,11 @@ export type StockTickerItem = {
   label: string;
   price: number | null;
   /**
+   * 실제 시가총액(달러) — Yahoo `quote.marketCap`을 그대로 옮긴 값. 주식이 아니거나
+   * 응답에 없으면 null(0으로 채우지 않는다 — 「시총 미확인」).
+   */
+  marketCap?: number | null;
+  /**
    * 전 영업일(또는 직전 관측) 대비 등락 %.
    * Yahoo·FRED·해운 프록시 모두 같은 기준 — 장중 순간 변동이 아님.
    */
