@@ -1,6 +1,9 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { countUnread, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
+import { flashDeskKeyAction, nextCardIndex } from "@/lib/flashDeskKeys";
+import { shouldIgnoreHudHideKey } from "@/lib/hudHide";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { hasSourceLocation, hasStackLocation, type StackItem } from "@/lib/incidentStack/build";
 import { isDeskInboxEligible } from "@/lib/news/marketMacroNews";
@@ -679,6 +682,44 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   const [visibleRows, setVisibleRows] = useState(DESK_INITIAL_ROWS);
   /** 화면에 펼치는 장수 상한 — 최신 100장까지(2026-12-26 지시). 번역 범위도 이 상한을 넘지 않는다 */
   const totalRows = capDeskRows(listCount);
+  const readIds = useFlashReadSet();
+  const unreadCount = useMemo(() => countUnread(sorted.map((it) => it.id), readIds), [sorted, readIds]);
+  const selectAndMarkRead = useCallback(
+    (id: string) => {
+      markFlashRead(id);
+      onSelect(id);
+    },
+    [onSelect],
+  );
+  const deskRef = useRef<HTMLElement | null>(null);
+  // j/k 카드 이동 · s 별표. 입력 중이거나 이 창이 가려져 있으면 듣지 않는다
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const action = flashDeskKeyAction(event);
+      if (!action || shouldIgnoreHudHideKey(event.target)) return;
+      const desk = deskRef.current;
+      if (!desk || desk.getAttribute("aria-hidden") === "true") return;
+      const cards = Array.from(desk.querySelectorAll<HTMLElement>("[data-flash-card]"));
+      if (cards.length === 0) return;
+      const active = document.activeElement as HTMLElement | null;
+      const current = active ? cards.indexOf(active) : -1;
+      if (action === "star") {
+        const row = (current >= 0 ? cards[current] : null)?.closest("div.group");
+        const star = row?.querySelector<HTMLElement>("[data-flash-star]");
+        if (!star) return;
+        event.preventDefault();
+        star.click();
+        return;
+      }
+      const next = nextCardIndex(action, current, cards.length);
+      if (next < 0) return;
+      event.preventDefault();
+      cards[next]?.focus({ preventScroll: true });
+      cards[next]?.scrollIntoView({ block: "nearest" });
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const rowBudget = Math.min(visibleRows, totalRows);
   const revealRows = idx >= 0 ? revealRowsForIndex(rowBudget, totalRows, idx) : rowBudget;
 
@@ -844,6 +885,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
         aria-hidden={item ? true : undefined}
         aria-label={en ? SIGNAL_DESK_TITLE.en : SIGNAL_DESK_TITLE.ko}
         data-live-flash-desk
+        ref={deskRef}
         data-desk-stacked={stackAboveDock ? "1" : undefined}
       >
         <header
@@ -859,6 +901,11 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             {sorted.length}
             {en ? "" : "건"}
           </span>
+          {unreadCount > 0 ? (
+            <span className="shrink-0 font-mono text-micro tabular-nums leading-none text-cv-amberText" data-desk-unread>
+              {en ? `${unreadCount} unread` : `안 읽음 ${unreadCount}`}
+            </span>
+          ) : null}
           <button
             type="button"
             onClick={onClose}
@@ -1007,10 +1054,13 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                         <div className="group flex items-stretch">
                           <button
                             type="button"
-                            onClick={() => onSelect(it.id)}
+                            onClick={() => selectAndMarkRead(it.id)}
                             aria-current={on}
                             data-flash-card
-                            className={`flex min-w-0 flex-1 gap-2.5 py-2 pl-3.5 pr-1.5 text-left transition-colors ${
+                            data-flash-read={readIds.has(it.id) ? "1" : undefined}
+                            className={`flex min-w-0 flex-1 gap-2.5 py-2 pl-3.5 pr-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus ${
+                              readIds.has(it.id) && !on ? "opacity-60" : ""
+                            } ${
                               landed ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
                             } ${on ? "bg-[#1e293b]" : "hover:bg-[#1e293b]"}`}
                             style={{
