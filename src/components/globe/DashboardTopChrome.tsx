@@ -381,7 +381,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
       label: en ? "Deep" : "심층",
       hint: en ? "Open the deep report" : "심층 보고 열기",
       icon: ReportIcon,
-      onPress: () => openDeepReport(null),
+      onPress: () => openDeepReport(),
     },
     ...(onOpenCrinkWatch
       ? [

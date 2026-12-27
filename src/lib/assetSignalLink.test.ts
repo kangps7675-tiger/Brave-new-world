@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   assetsLinkedToSubjects,
   assetProfileFor,
-  deepReportTargetForAsset,
   evaluateAssetLeadLag,
   newsMatchesAsset,
   recordMatchesAsset,
@@ -193,17 +192,7 @@ describe("evaluateAssetLeadLag — 인사이트 한 줄", () => {
   });
 });
 
-describe("deepReportTargetForAsset — 심층 보고서로 이어지는 사안", () => {
-  it("걸린 신호의 지역을 장기 사안으로 고른다", () => {
-    expect(deepReportTargetForAsset("CL=F", [hormuz])).toEqual({ kind: "issue", id: "iran-hormuz" });
-    expect(deepReportTargetForAsset("CNY=X", [bis])).toEqual({ kind: "issue", id: "taiwan-strait" });
-  });
-
-  it("걸린 신호가 없으면 자산 묶음의 기본 사안을, 그마저 없으면 null(목록)을 연다", () => {
-    expect(deepReportTargetForAsset("NG=F", [])).toEqual({ kind: "issue", id: "russia-ukraine" });
-    expect(deepReportTargetForAsset("ES=F", [move])).toBeNull();
-  });
-
+describe("자산 프로필과 매칭 규칙", () => {
   it("자산 프로필은 자산 묶음마다 이유를 적는다", () => {
     expect(assetProfileFor("^OVX").id).toBe("vol-oil");
     expect(assetProfileFor("LMT").id).toBe("defense");
@@ -219,14 +208,12 @@ describe("deepReportTargetForAsset — 심층 보고서로 이어지는 사안",
     expect(newsMatchesAsset("CL=F", "Fed holds rates steady")).toBe(false);
   });
 
-  it("방산 자산은 동맹국 핵 임계 감시 지역과 장기 사안에 닿는다", () => {
+  it("방산 자산은 동맹국 핵 임계 감시 지역과 문서에 닿는다", () => {
     expect(assetProfileFor("LMT").dispatchRegions).toEqual(
       expect.arrayContaining(["south-korea", "japan", "poland", "germany", "saudi", "taiwan"]),
     );
     expect(recordMatchesAsset("LMT", { badge: "OTHER", subjects: ["poland"] })).toBe(true);
     expect(recordMatchesAsset("LMT", { badge: "OTHER", subjects: ["germany"] })).toBe(true);
-    expect(deepReportTargetForAsset("LMT", [])).toEqual({ kind: "issue", id: "allied-nuclear" });
-    expect(deepReportTargetForAsset("012450.KS", [])).toEqual({ kind: "issue", id: "dprk-nuclear" });
   });
 });
 

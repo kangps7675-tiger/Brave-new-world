@@ -269,7 +269,6 @@ describe("자산 상세 카드 연결", () => {
         news: [],
         now: NOW,
         onClose: () => {},
-        onOpenDeepReport: () => {},
       }),
     );
   }

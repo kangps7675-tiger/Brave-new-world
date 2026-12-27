@@ -8,7 +8,8 @@ import { openAnnualReport } from "@/lib/annualReportStore";
  *
  * 해마다 나오는 싱크탱크 보고서를 노트 한 장으로 정리한 것을 여기서 사용자가 눌러 연다.
  * 저절로 뜨지 않는다 — 카드를 누를 때만 노트 창이 열린다(2026-12-26, 첫 진입 자동 팝업 해제).
- * 심층 보고서의 「아카이브」 탭에는 넣지 않는다.
+ * 2026-12-27부터 심층 보고서 사이드바의 「연례보고서」 탭(`DeepReportSidebar`의 `DeepAnnualReportList`)도
+ * 같은 데이터를 카드 목록으로 보여 주고 `openAnnualReport(id)`로 이 노트 창을 연다.
  */
 
 // 터미널 수신함(흑요석) 팔레트 — 공식 원문 줄과 같은 색

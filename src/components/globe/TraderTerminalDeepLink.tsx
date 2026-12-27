@@ -28,7 +28,7 @@ export function TraderTerminalDeepLink({ onOpenMarket }: { onOpenMarket: (market
     const marketId = marketIdFromSearch(search);
     const deep = deepReportOpenFromSearch(search);
     if (marketId) onOpenRef.current(marketId);
-    if (deep.open) openDeepReport(null);
+    if (deep.open) openDeepReport();
     if (marketId || deep.open) {
       clearTraderParamsFromUrl();
       if (deep.print) {

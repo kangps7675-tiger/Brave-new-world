@@ -109,7 +109,7 @@ describe("CrinkWatchWindow — 상황실 큰 창", () => {
     expect(closed).toBe("");
   });
 
-  it("창 소스: Esc(useDialog)·포털·상세 집중 뷰·심층 보고서 연결이 들어 있다", () => {
+  it("창 소스: Esc(useDialog)·포털·상세 집중 뷰가 들어 있고, 사안 심층 열기 버튼은 없다 (2026-12-27 제거)", () => {
     const src = read("./CrinkWatchWindow.tsx");
     expect(src).toContain("useDialog");
     expect(src).toContain("createPortal");
@@ -118,7 +118,8 @@ describe("CrinkWatchWindow — 상황실 큰 창", () => {
     expect(src).toContain("미확인 경계");
     expect(src).toContain("관련 보도 타임라인");
     expect(src).toContain("1차 원문 근거");
-    expect(src).toContain("심층 보고서로 분석");
+    expect(src).not.toContain("심층 보고서로 분석");
+    expect(src).not.toContain("onOpenDeepReport");
     expect(src).toContain("지구본에 사거리 띄우기");
     expect(src).toContain("지구본에서 보기");
     expect(src).toContain("Wikimedia Commons");
