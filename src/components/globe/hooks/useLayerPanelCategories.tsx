@@ -2280,8 +2280,8 @@ export function useLayerPanelCategories({
             id: "crink-bases",
             label: "CRINK 공개 핵심 기지 3D",
             detail: showCrinkBases
-              ? `기지 ${CRINK_BASES.length}곳 · 줌 8+ 3D · 클릭하면 7일 OSINT 보고서`
-              : "꺼짐 · 중·러·이·북 공개 좌표 기지 · 줌 8+ 3D",
+              ? `기지 ${CRINK_BASES.length}곳 · 줌 6+ 3D · 클릭하면 7일 OSINT 보고서`
+              : "꺼짐 · 중·러·이·북 공개 좌표 기지 · 줌 6+ 3D",
             checked: layerPrefs.showCrinkBases,
             onChange: setShowCrinkBases,
             accent: "red",

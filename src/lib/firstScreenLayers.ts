@@ -183,6 +183,8 @@ export const FIRST_SCREEN_BREAKING_OFF: BooleanLayerKey[] = [
   "showStrategicMissileBases",
   "showMissileTestSites",
   "showMissileSiloFields",
+  // 2026-12-27 — 전략 핵시설 3D·CRINK 기지 3D: 여기 남겨 모바일·지형 첫 진입은 OFF로 두고,
+  // 데스크톱 관측창 프리셋(osintVisualHierarchy observePreset)만 다시 올린다.
   "showStrategicNuclearSites",
   "showNuclearSubWatch",
   "showCrinkBases",

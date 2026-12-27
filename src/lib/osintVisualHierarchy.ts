@@ -735,6 +735,8 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     en: "Strategic nuclear sites",
     shape: "star",
     color: M,
+    /** 2026-12-27 — 전략시설 3D 기본 ON(「전략시설은 기본적으로 3d로 보여야」). 관측창 데스크톱 프리셋에 넣는다 */
+    observePreset: true,
   },
   {
     id: "nuclear-sub-watch",
@@ -753,6 +755,8 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     en: "CRINK key bases 3D",
     shape: "square",
     color: M,
+    /** 2026-12-27 — 군사시설 3D 기본 ON(「군사시설도 마찬가지」). 관측창 데스크톱 프리셋에 넣는다(모바일은 첫 화면 OFF 유지) */
+    observePreset: true,
   },
   {
     id: "nuclear-stockpiles",
@@ -1604,7 +1608,9 @@ export function osintViewPatch(role: OsintViewRole): Partial<LayerPrefs> {
     // ② 대형 댐 ③ 항공모함 위치 ④ 군사훈련 구역·통제구역 ⑤ 사건 콜아웃(전장 이벤트).
     // 나머지 신호(UKMTO·NAVAREA·체바 아돔·NEPTUN·확전 신호 등)와 배경(야경·구름·도시명·해와 달·섬광)은
     // 전부 내린다 — 범례에서 개별로 다시 켤 수 있다.
-    // 켜지는 레이어 25개(11핵심 + 댐·항모·훈련2·사건 + 데이터센터 제외 없음)로 레이어 상한(30) 안에 머문다.
+    // 2026-12-27 추가(「전략시설은 기본적으로 3d로 보여야」·「군사시설도 마찬가지」): 전략 핵시설(검은 3D 매스)과
+    // CRINK 공개 핵심 기지 3D를 더한다 — 군사·전략시설 3D 블록이 데스크톱 기본 화면에서 바로 보인다.
+    // 켜지는 레이어 27개(11핵심 + 댐·항모·훈련2·사건 + 전략 핵시설 + CRINK 기지 3D)로 레이어 상한(30) 안에 머문다.
     for (const item of OSINT_LAYER_ITEMS) {
       patch[item.prefKey as string] = item.observePreset === true;
     }
