@@ -5,7 +5,8 @@ import type { GlobeModeId } from "@/lib/globeModes";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import {
   INITIAL_LIVE_TV_SWITCH_STATE,
-  OFFICIAL_LIVE_EVENT_CHANNELS,
+  OFFICIAL_LIVE_AUTO_CHANNELS,
+  TRADER_LIVE_BATCH_OFFICIAL,
   TRADER_LIVE_TV_PREF_KEY,
   liveTvChannelById,
   liveTvSwitchReducer,
@@ -90,13 +91,13 @@ export function useTraderLiveTv({
   /** 확대 됐던 상태 중 사용자가 「축소」를 누른 공식 일정 id — 그 일정이 끝날 때까지 다시 자동 확대하지 않는다 */
   const suppressedEventRef = useRef<string | null>(null);
   const activeEventRef = useRef<string | null>(null);
-  /** 지금 실제 LIVE로 확인된 중앙은행 공식 채널만 — 아니면 빈 배열(UI 100% 숨김) */
+  /** 지금 실제 LIVE로 확인된 공식 채널만 — 아니면 빈 배열(UI 100% 숨김). 중앙은행 5 + 정부기관 16 */
   const liveOfficialChannels = useOfficialLiveChannels(deviceReady && !compact && !mobileBlocked && !hidden);
   const liveBroadcasts = useMemo<readonly LiveOfficialBroadcast[]>(
     () =>
       liveOfficialChannels.map((channel) => ({
         id: `official-live-stream:${channel.id}`,
-        sourceType: "central_bank" as const,
+        sourceType: channel.sourceType,
         category: "official_live_stream",
         importance: "tier1" as const,
         titleKo: `${channel.nameKo} 공식 라이브`,
@@ -214,8 +215,9 @@ export function useTraderLiveTv({
 }
 
 /**
- * 중앙은행 공식 라이브 5채널 확인 — 실제 `/live`가 LIVE로 확인된 채널만 돌려준다.
- * 서버 라우트가 CDN 300초 캐시로 감싸므로 5분에 한 번만 조용히 물어본다. 실패는 삼킨다(숨김 유지).
+ * 공식 라이브 채널(중앙은행 5 + 정부기관 16) 확인 — 실제 `/live`가 LIVE로 확인된 채널만 돌려준다.
+ * 5분마다 `/api/trader-live?batch=official-live` 한 번으로 묶어 물어본다(서버·CDN 300초 캐시).
+ * 실패·미완료 채널은 상태가 offline·unknown이라 자연스럽게 빠진다(숨김 유지).
  */
 function useOfficialLiveChannels(enabled: boolean): readonly OfficialLiveEventChannel[] {
   const [live, setLive] = useState<readonly OfficialLiveEventChannel[]>([]);
@@ -227,25 +229,27 @@ function useOfficialLiveChannels(enabled: boolean): readonly OfficialLiveEventCh
 
     const check = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      const found: OfficialLiveEventChannel[] = [];
-      for (const channel of OFFICIAL_LIVE_EVENT_CHANNELS) {
-        if (cancelled) return;
-        try {
-          const res = await fetch(`/api/trader-live?channel=${encodeURIComponent(channel.id)}`, {
-            signal: controller.signal,
-            headers: { accept: "application/json" },
-          });
-          if (!res.ok) continue;
-          const data = (await res.json()) as { state?: unknown; videoId?: unknown };
-          if (data.state === "live" && typeof data.videoId === "string" && data.videoId.length > 0) {
-            found.push(channel);
+      try {
+        const res = await fetch(`/api/trader-live?batch=${TRADER_LIVE_BATCH_OFFICIAL}`, {
+          signal: controller.signal,
+          headers: { accept: "application/json" },
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { results?: unknown };
+        if (cancelled || !Array.isArray(data.results)) return;
+        const liveIds = new Set<string>();
+        for (const row of data.results as Array<{ channel?: unknown; state?: unknown; videoId?: unknown }>) {
+          if (!row || typeof row.channel !== "string") continue;
+          if (row.state === "live" && typeof row.videoId === "string" && row.videoId.length > 0) {
+            liveIds.add(row.channel);
           }
-        } catch (error) {
-          if (error instanceof Error && error.name === "AbortError") return;
-          /* 실패는 조용히 숨김 유지 */
         }
+        const found = OFFICIAL_LIVE_AUTO_CHANNELS.filter((channel) => liveIds.has(channel.id));
+        if (!cancelled) setLive(found);
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+        /* 실패는 조용히 숨김 유지 */
       }
-      if (!cancelled) setLive(found);
     };
 
     void check();
