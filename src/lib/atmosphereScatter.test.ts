@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { sunPoint } from "./celestial";
 import {
+  ATMOSPHERE_INNER,
+  ATMOSPHERE_LAYERS,
+  ATMOSPHERE_OUTER,
+  atmosphereAltitudeFraction,
   atmosphereFrameKey,
+  atmosphereInnerThickness,
   drawAtmosphere,
+  layerRadialStops,
   limbColorStops,
   limbDot,
   limbLightFromDot,
@@ -201,5 +207,152 @@ describe("atmosphereFrameKey", () => {
   it("카메라가 돌면 달라진다", () => {
     const t = DATE.getTime();
     expect(atmosphereFrameKey(cameraLookingAt(5, 5), t)).not.toBe(atmosphereFrameKey(cameraLookingAt(5, 40), t));
+  });
+});
+
+describe("고도 층", () => {
+  it("층은 아래부터 대류권·성층권·중간권·열권이고 경계가 이어진다", () => {
+    expect(ATMOSPHERE_LAYERS.map((l) => l.id)).toEqual(["troposphere", "stratosphere", "mesosphere", "thermosphere"]);
+    expect(ATMOSPHERE_LAYERS[0].altKm[0]).toBe(0);
+    expect(ATMOSPHERE_LAYERS[0].altKm[1]).toBe(12);
+    expect(ATMOSPHERE_LAYERS[1].altKm).toEqual([12, 50]);
+    expect(ATMOSPHERE_LAYERS[3].altKm[1]).toBe(600);
+  });
+
+  it("고도 600km는 윤곽 바깥 ATMOSPHERE_OUTER에 오고 위로 갈수록 커진다", () => {
+    expect(atmosphereAltitudeFraction(0)).toBe(0);
+    expect(atmosphereAltitudeFraction(600)).toBeCloseTo(ATMOSPHERE_OUTER, 10);
+    const f = [12, 50, 85, 95, 600].map(atmosphereAltitudeFraction);
+    for (let i = 1; i < f.length; i++) expect(f[i]).toBeGreaterThan(f[i - 1]);
+  });
+
+  it("층마다 세기 곡선은 0에서 시작해 0으로 끝나고 offset이 늘어난다", () => {
+    for (const layer of ATMOSPHERE_LAYERS) {
+      const stops = layerRadialStops(layer, ATMOSPHERE_INNER);
+      expect(stops.length).toBeGreaterThanOrEqual(4);
+      expect(stops[0].alpha).toBe(0);
+      expect(stops[stops.length - 1].alpha).toBe(0);
+      for (let i = 1; i < stops.length; i++) expect(stops[i].offset).toBeGreaterThan(stops[i - 1].offset);
+      for (const s of stops) {
+        expect(s.offset).toBeGreaterThanOrEqual(0);
+        expect(s.offset).toBeLessThanOrEqual(1);
+        expect(s.alpha).toBeLessThanOrEqual(layer.peakAlpha);
+      }
+    }
+  });
+
+  it("대류권은 윤곽 안쪽으로도 번지고 나머지 층은 윤곽 바깥에서만 칠한다", () => {
+    const span = ATMOSPHERE_INNER + ATMOSPHERE_OUTER;
+    const limb = ATMOSPHERE_INNER / span;
+    const trop = layerRadialStops(ATMOSPHERE_LAYERS[0], ATMOSPHERE_INNER);
+    expect(trop.some((s) => s.offset < limb && s.alpha > 0)).toBe(true);
+    for (const layer of ATMOSPHERE_LAYERS.slice(1)) {
+      const stops = layerRadialStops(layer, ATMOSPHERE_INNER);
+      expect(stops.filter((s) => s.offset < limb).every((s) => s.alpha === 0)).toBe(true);
+    }
+  });
+
+  it("층의 가장 짙은 곳이 아래층에서 위층으로 올라간다", () => {
+    const peakOffset = (i: number) => {
+      const stops = layerRadialStops(ATMOSPHERE_LAYERS[i], ATMOSPHERE_INNER);
+      return stops.reduce((a, b) => (b.alpha > a.alpha ? b : a)).offset;
+    };
+    expect(peakOffset(1)).toBeGreaterThan(peakOffset(0));
+    expect(peakOffset(2)).toBeGreaterThan(peakOffset(1));
+    expect(peakOffset(3)).toBeGreaterThan(peakOffset(2));
+  });
+
+  it("비스듬히 볼수록 지평선 안쪽 안개가 두꺼워진다", () => {
+    expect(atmosphereInnerThickness(0)).toBeCloseTo(ATMOSPHERE_INNER, 10);
+    expect(atmosphereInnerThickness(60)).toBeCloseTo(ATMOSPHERE_INNER * 2.6, 10);
+    expect(atmosphereInnerThickness(85)).toBeCloseTo(ATMOSPHERE_INNER * 2.6, 10);
+    expect(atmosphereInnerThickness(30)).toBeGreaterThan(atmosphereInnerThickness(10));
+  });
+
+  it("노을 쪽 색은 아래부터 주황·크림·파랑 순서다", () => {
+    const [trop, strat, meso] = ATMOSPHERE_LAYERS.map((l) => l.palette.twilight);
+    expect(trop[0]).toBeGreaterThan(trop[2]);
+    expect(strat[0]).toBeGreaterThan(200);
+    expect(strat[1]).toBeGreaterThan(200);
+    expect(meso[2]).toBeGreaterThan(meso[0]);
+  });
+
+  it("층별 팔레트로도 앞뒤 정지점이 같고 낮 쪽이 밤 쪽보다 밝다", () => {
+    const stops = limbColorStops(sunOnRight(), DATE, ATMOSPHERE_LAYERS[1].palette);
+    expect(stops).toHaveLength(73);
+    expect(stops[0].rgba).toBe(stops[72].rgba);
+    expect(alphaOf(stops[0].rgba)).toBeGreaterThan(alphaOf(stops[36].rgba));
+  });
+});
+
+function layeredCtx() {
+  const calls: string[] = [];
+  const gradient = () => ({ addColorStop: () => undefined });
+  const make = (tag: string) => {
+    const c = {
+      globalCompositeOperation: "source-over" as GlobalCompositeOperation,
+      fillStyle: "" as unknown,
+      strokeStyle: "" as unknown,
+      lineWidth: 1,
+      globalAlpha: 1,
+      save: () => undefined,
+      restore: () => undefined,
+      clearRect: () => calls.push(`${tag}:clear`),
+      fillRect: () => calls.push(`${tag}:fill:${c.globalCompositeOperation}`),
+      createRadialGradient: () => gradient(),
+      createConicGradient: () => gradient(),
+      drawImage: () => calls.push(`${tag}:drawImage`),
+      beginPath: () => undefined,
+      arc: () => calls.push(`${tag}:arc`),
+      stroke: () => calls.push(`${tag}:stroke:${c.globalAlpha}`),
+    };
+    return c;
+  };
+  const main = make("main");
+  const scratch = make("scratch");
+  return {
+    ctx: main as unknown as Parameters<typeof drawAtmosphere>[0],
+    scratch: { canvas: {} as unknown as CanvasImageSource, ctx: scratch as unknown as Parameters<typeof drawAtmosphere>[0] },
+    calls,
+  };
+}
+
+describe("drawAtmosphere 층별 그리기", () => {
+  it("층마다 보조 캔버스에 색을 깔고 세기 곡선을 곱한 뒤 본 캔버스에 올린다", () => {
+    const { ctx, scratch, calls } = layeredCtx();
+    expect(drawAtmosphere(ctx, cameraLookingAt(0, 0), DATE, { scratch })).toBe(true);
+    const drawn = calls.filter((c) => c === "main:drawImage");
+    expect(drawn).toHaveLength(4);
+    const scratchFills = calls.filter((c) => c.startsWith("scratch:fill:"));
+    expect(scratchFills).toEqual(
+      ATMOSPHERE_LAYERS.flatMap(() => ["scratch:fill:source-over", "scratch:fill:destination-in"]),
+    );
+  });
+
+  it("본 캔버스에는 destination-in으로 지우는 칠이 없다(쌓은 층을 안 지운다)", () => {
+    const { ctx, scratch, calls } = layeredCtx();
+    drawAtmosphere(ctx, cameraLookingAt(0, 0), DATE, { scratch });
+    expect(calls.filter((c) => c.startsWith("main:fill:"))).toEqual([]);
+  });
+
+  it("밤 쪽 대기광 고리를 세 겹으로 긋고 알파가 점점 짙어진다", () => {
+    const { ctx, scratch, calls } = layeredCtx();
+    drawAtmosphere(ctx, cameraLookingAt(0, 0), DATE, { scratch });
+    const strokes = calls.filter((c) => c.startsWith("main:stroke:")).map((c) => Number(c.split(":")[2]));
+    expect(strokes).toEqual([0.05, 0.09, 0.16]);
+  });
+
+  it("약한 기기는 성층권과 열권 두 겹만 그리고 대기광은 뺀다", () => {
+    const { ctx, scratch, calls } = layeredCtx();
+    drawAtmosphere(ctx, cameraLookingAt(0, 0), DATE, { scratch, lite: true });
+    expect(calls.filter((c) => c === "main:drawImage")).toHaveLength(2);
+    expect(calls.some((c) => c.startsWith("main:stroke"))).toBe(false);
+  });
+
+  it("보조 캔버스가 없으면 예전처럼 한 겹으로 그린다", () => {
+    const { ctx, calls } = layeredCtx();
+    expect(drawAtmosphere(ctx, cameraLookingAt(0, 0), DATE)).toBe(true);
+    expect(calls.filter((c) => c.startsWith("main:fill:"))).toEqual(["main:fill:source-over", "main:fill:destination-in"]);
+    expect(calls.some((c) => c.includes("drawImage"))).toBe(false);
   });
 });
