@@ -853,6 +853,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       <button
         type="button"
         onClick={() => setMinimized(false)}
+        data-floating-obstacle="live-flash-desk"
         className={`pointer-events-auto fixed inset-x-2 bottom-2 flex items-center justify-between gap-2 rounded-[2px] border border-cv-termLine bg-cv-termBg px-3 py-2 text-left text-micro font-semibold text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.65)] sm:left-auto sm:right-3 sm:w-80 ${zc("panel")}`}
         aria-label={en ? "Open case file" : "사건 파일 열기"}
       >
@@ -885,6 +886,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
         aria-hidden={item ? true : undefined}
         aria-label={en ? SIGNAL_DESK_TITLE.en : SIGNAL_DESK_TITLE.ko}
         data-live-flash-desk
+        data-floating-obstacle="live-flash-desk"
         ref={deskRef}
         data-desk-stacked={stackAboveDock ? "1" : undefined}
       >

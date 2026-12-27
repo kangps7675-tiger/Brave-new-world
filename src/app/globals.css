@@ -2634,6 +2634,45 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   }
 }
 
+/* 손맛 UX — 관측창 11개 토글 카운터 롤링·건수 팝 (2026-12-27). 끝 상태가 보임(opacity 1)이라
+   모션 줄이기에서 animation: none으로 꺼도 화면에 그대로 남는다. */
+@keyframes cv-legend-roll {
+  from {
+    transform: translateY(45%);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.cv-legend-roll {
+  animation: cv-legend-roll 160ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@keyframes cv-legend-count-pop {
+  from {
+    transform: translateY(2px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.cv-legend-count-pop {
+  animation: cv-legend-count-pop 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-legend-roll,
+  .cv-legend-count-pop {
+    animation: none;
+  }
+}
+
 /*
  * 시그널 데스크 「국방부」 탭 — A4 원문 창이 닫히며 공문 배지가 날아와 착지하면
  * 300ms 펄스 3회로 짧고 선명하게 반짝인다(opacity 펄스 + 앰버 테두리).

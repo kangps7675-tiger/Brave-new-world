@@ -140,7 +140,7 @@ import {
   type UxGuideBriefContent,
 } from "@/lib/uxGuideBrief";
 
-import { useLandingCurtainActive } from "@/lib/landingCurtainState";
+import { isLandingCurtainActive, useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { useStableCallback } from "@/lib/useStableCallback";
 import { LANDING_LANG_EVENT, readLandingLanguageChoice } from "@/lib/landingLanguage";
 import { IncidentStack } from "@/components/globe/IncidentStack";
@@ -163,8 +163,11 @@ import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
 import { PreEventTimeScrubber } from "@/components/globe/PreEventTimeScrubber";
-import { OsintGroupedLegend, type OsintLegendCounts } from "@/components/globe/OsintGroupedLegend";
+import type { OsintLegendCounts } from "@/components/globe/OsintGroupedLegend";
 import { ObserveLegend } from "@/components/globe/ObserveLegend";
+import { GlobePinOverlay } from "@/components/globe/GlobePinOverlay";
+import { globeTactileShortcutFromEvent } from "@/lib/globeTactileKeys";
+import { requestReplayPlayToggle } from "@/lib/replayPlaybackControl";
 import { MapZoomControl } from "@/components/MapZoomControl";
 import { NewsSpotSidebar } from "@/components/globe/NewsSpotSidebar";
 import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
@@ -3140,6 +3143,29 @@ function GlobeDashboardView({
       bearing: 0,
     });
   }, [flyTo, homeOrbit]);
+
+  /**
+   * 터미널 손맛 단축키 — `R` 전 세계 기본 뷰 복귀 · `Space` 사건의 전야 72시간 재생/일시정지.
+   * 입력 중·수식키 조합·키 반복·열린 모달이 있으면 듣지 않는다(`globeTactileKeys.ts`).
+   * Space는 스크러버에 "뒤집어 달라"만 보낸다(재생 상태는 스크러버가 가진다).
+   */
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const shortcut = globeTactileShortcutFromEvent(event, event.target, document.activeElement);
+      if (!shortcut) return;
+      if (isLandingCurtainActive()) return;
+      // 열린 모달(포커스 트랩이 있는 dialog)이 있으면 Space·R을 가로채지 않는다
+      if (document.querySelector('[role="dialog"][aria-modal]')) return;
+      event.preventDefault();
+      if (shortcut === "reset-view") {
+        resetGlobeView();
+      } else {
+        requestReplayPlayToggle();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [resetGlobeView]);
 
   /**
    * 주제 프리셋 칩 — 그 주제에 맞는 레이어만 한 번에 켜고 카메라를 옮긴다.
@@ -9187,6 +9213,7 @@ function GlobeDashboardView({
         {!isObserveIntelView ? (
         <div
           data-right-rail
+          data-floating-obstacle="right-rail"
           className={`pointer-events-none fixed transition-[right,top] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? "[&_*]:!pointer-events-none" : ""}`}
           aria-hidden={!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? true : undefined}
           data-right-rail-covered={deskInboxStacked ? "1" : undefined}
@@ -10281,9 +10308,9 @@ function GlobeDashboardView({
         />
       ) : null}
       {/*
-        우측 패널 — 2026-12-27 역할 분리.
-        · 관측창(인텔): 11개 토글 범례(ObserveLegend) — 뉴스 속보창이 아니라.
-        · 지형·전술창: 기존 OSINT 그룹 범례 칩 + 뉴스 속보창(LiveFlashDesk)이 역할을 맡는다.
+        우측 패널 — 2026-12-27 역할 분리(「121 전체 범례는 관측창 우측 토글 영역에만」 · 「전술창에 뜨지 않게」).
+        · 관측창(인텔): 11개 요약 토글 + 121개 전체 범례 + 확대/축소 — 한 flex 기둥(ObserveLegend)으로 쌓는다.
+        · 전술창·지형: 뉴스 속보창(LiveFlashDesk) · 겹친 속보 다건 사이드바(NewsSpotSidebar) 전담. 121 범례 없음.
       */}
       {!landingCovered && !isPhoneUi && isObserveIntelView ? (
         <ObserveLegend
@@ -10295,15 +10322,6 @@ function GlobeDashboardView({
           defaultOpen={!isCompactUi}
           onToggle={togglePref}
           globeRef={globeRef}
-        />
-      ) : null}
-      {!landingCovered && !isPhoneUi && !isObserveIntelView ? (
-        <OsintGroupedLegend
-          en={labelLanguage === "en"}
-          compact={isCompactUi}
-          prefs={draftPrefs}
-          counts={osintCounts}
-          onToggle={togglePref}
         />
       ) : null}
       {/* 지구본 위 속보 점 클릭 — 같은 자리 속보가 여러 개면 사이드바 목록(카메라는 그대로, ESC·✕ 닫기).
@@ -10326,6 +10344,8 @@ function GlobeDashboardView({
           onFocus={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
         />
       ) : null}
+      {/* 고정 핀(Pin) — 인프라·신호 점을 누르면 카메라 고정, 그 자리에 링+작은 카드. ESC·✕로 해제 */}
+      {!landingCovered ? <GlobePinOverlay en={labelLanguage === "en"} globeRef={globeRef} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />

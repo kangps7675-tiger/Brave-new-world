@@ -15,6 +15,19 @@
 - **하단 재생 알약**: `PreEventTimeScrubber` 접힌 칩을 `LIVE | 24h | 72h` 알약으로, 펼친 바에 `data-scrubber-quick` 빠른 이동을 더했다.
 - **한계**: 이 환경에서 전체 `tsc`·전체 vitest는 메모리 부족으로 돌리지 못해 바뀐 파일 범위로만 확인했다. 지구본 위 실제 모습은 WebGL이 없어 찍어 보지 못했다.
 
+## 손맛 UX 3종과 우측 UI 역할 분리 (2026-12-27, 필성 지시)
+
+「손맛 더 좋게 만드는 UX강화안」 중 1·3·4를 묶어 붙였다(필성 「1·3·4 묶어서 바로」).
+- **토글 페이드·카운터 롤링(`src/components/globe/ObserveLegend.tsx`)**: 11개 스위치의 활성 상태·스위치·행 바탕에 `120~150ms`(`duration-150`) 마이크로 전환. 전체/그룹 카운터 숫자는 `RollingCount`(key 변경 → `.cv-legend-roll`), 건수 숫자는 켜질 때 `.cv-legend-count-pop`. 애니메이션은 `globals.css`의 `@keyframes cv-legend-roll`·`cv-legend-count-pop`이고 `prefers-reduced-motion: reduce`에서 `animation: none`. 이 범례는 어떤 소리도 내지 않는다.
+- **전역 단축키 `R` · `Space`(`src/lib/globeTactileKeys.ts`, `GlobeDashboard`)**: `R`은 전 세계 기본 뷰 복귀(`resetGlobeView`), `Space`는 「사건의 전야」 72시간 타임스크러버 재생/일시정지(`requestReplayPlayToggle` → `PreEventTimeScrubber`가 구독; 접혀 있으면 펼치고 재생). 입력칸(`input`·`textarea`·`select`·`contenteditable`·`role=textbox`), `Ctrl/⌘/Alt/Shift` 조합, 키 반복, IME 조합, 열린 모달(`[role="dialog"][aria-modal]`), 랜딩 막에서는 듣지 않는다. `Space`는 초점이 버튼·스위치에 있으면 그 요소의 누르기에 맡긴다. `/`·`Ctrl/⌘+K` 검색은 기존 `HoverNav` 그대로다. `keyboardGuide.ts`에 `R`·`Space` 줄을 더했다.
+- **실시간 좌표 HUD(`src/lib/globeCoordFormat.ts`, `CursorHoverCard.tsx`, `HoverCardLayer.tsx`)**: 커서가 지구본 위에 있으면 `formatGlobeCoord`값(`37.42°N 126.53°E`)을 카드 맨 아래(`data-cursor-coord`, `font-mono tabular-nums`)에 붙이고, 카드가 없을 때(빈 바다·땅)는 그 좌표 칩만 커서 옆에 뜬다. 값은 `hoverPointerStore`의 실제 지도 투영 좌표뿐이다.
+- **고정 핀(Pin)(`src/lib/globePin.ts`, `src/components/globe/GlobePinOverlay.tsx`)**: 관측창 11개 범례의 인프라 정적 종류 12종 + 대형 댐 = `OBSERVE_INFRA_PIN_KINDS`(13종), NASA FIRMS 화재 점, 군용기 점, GPS 교란 셀을 누르면 **`flyTo` 없이** 그 자리에 링과 작은 카드(`data-globe-pin-card`: 이름·종류·실제 사실·출처·좌표)를 꽂는다. 핀은 하나만 유지되고 새 점을 누르면 옮겨 간다. `ESC` 또는 카드의 `✕`(`data-globe-pin-close`)로 푼다. 군용기 클릭은 기존처럼 `openSelection`(상세 패널)을 함께 열지만 카메라는 옮기지 않는다. 정유시설·대형 댐은 `AnalysisPanel` 대신 핀 카드가 `infraStaticCalloutFor`의 종류·국가·한 줄 의미·사실·출처를 보여 준다. 공항·항구·해협·핵심 거점·AIS 등 다른 점은 기존 동작 그대로다. 소리 0건.
+- **우측 UI 겹침 0건(`src/lib/floatingPlacement.ts`)**: "우측 UI 겹치지 않게!" 지시(2026-12-27). `data-floating-obstacle`이 달린 고정 크롬 — 관측창 토글 범례 기둥(`ObserveLegend` 호스트: 11개 토글 + 121개 범례 + 확대/축소), 전술창 우측 도크(`data-right-rail`), 속보 창(`LiveFlashDesk`), 핀 카드, 확대·축소(`MapZoomControl`), 하단 기둥(`data-bottom-slim`), 72시간 스크러버 — 를 `collectFloatingObstacles`로 읽어 `placeCursorTooltip`이 오른쪽·아래 → 오른쪽·위 → 왼쪽·아래 → 왼쪽·위 순으로 뒤집고, 다 겹치면 장애물 왼쪽·위로 민 뒤 뷰포트 안으로 clamp한다. `CursorHoverCard`·좌표 칩·핀 카드가 모두 같은 계산을 쓴다.
+- **우측 구성(모드별)**: 관측창(인텔)=ObserveLegend 한 기둥(11개 요약 토글 → 121개 전체 범례 칩 → 확대·축소; 두 범례는 아코디언으로 하나만 펼침). 전술창·지형=뉴스 속보 창(`LiveFlashDesk`)·겹친 속보 다건 사이드바(`NewsSpotSidebar`)만 — 121개 범례 버튼을 이 자리에 따로 그리지 않는다(전에는 같은 top·right 자리에 겹쳐 「범례 25/121」 알약 아래 시그널 데스크 버튼 주황 테두리가 뚫고 나왔다). 트레이더창=풀스크린 상황판.
+- **하단 서랍 버튼 이름(`BottomIntelStack.tsx`, `uiStrings.ts`)**: 하단 파란 `뉴스` 버튼이 여는 서랍은 트레이딩 · 시그널 · 자료·보고서 · 원문 네 탭이라 `뉴스`가 오해를 불렀다(필성 「하단부 뉴스 내용은 아니잖아」 → 「시그널 · 원문」 확정). 라벨을 `INTEL_DRAWER_TITLE`(시그널 · 원문 / SIGNAL · ORIGINAL)로 맞추고 툴팁·aria도 고쳤다. 관측창 접힘 하단 한 줄(`열점·속보·42초 전·1차 출처 상태줄`)은 `observeMinimal`(`isObserveIntelView`)에서 `hidden`이다.
+- **테스트**: `floatingPlacement.test.ts`, `globeCoordFormat.test.ts`, `globeTactileKeys.test.ts`, `globePin.test.ts`, `ObserveLegend.test.ts`, `GlobePinOverlay.test.ts`, `keyboardGuide.test.ts`(R·Space), `newsSpotClickWiring.test.ts`(121 범례는 ObserveLegend 안에만).
+- **한계**: 이 환경에 WebGL·브라우저가 없어 지구본 위 실물 배치(핀 링·좌표 칩·뒤집힘)를 눈으로 캡처하지 못했다. 전체 `tsc`는 `GlobeDashboard.tsx`에서 메모리 부족(OOM)으로 못 끝냈고, 바뀐 파일 범위 tsc와 관련 테스트 94파일(854개)로 확인한 뒤 CI `quality`에서 마저 본다. 저줌·고줌 실제 화면에서 우측 범례 높이가 720px 화면을 넘지 않는지는 실화면으로 확인이 필요하다(11개 패널·121개 패널 모두 `maxHeight`+스크롤을 걸어 두었다).
+
 ## 이 문서 갱신 (상시, 2026-12-15)
 
 코드의 방향이나 사실이 바뀌면 같은 PR에서 이 문서의 해당 항목도 고친다. 이 문서를 근거로 말하기 전에 코드에서 한 번 확인한다. 오래된 문장을 그대로 믿어 틀린 답을 한 적이 있다(이메일 항목).

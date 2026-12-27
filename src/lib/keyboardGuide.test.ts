@@ -84,4 +84,19 @@ describe("연결", () => {
     expect(row2?.ko).toContain("전술창");
     expect(row3?.ko).toContain("트레이더창");
   });
+
+  it("손맛 단축키 R(기본 뷰 복귀) · Space(72시간 재생)가 안내에 있고 실제로 배선돼 있다", () => {
+    const r = KEYBOARD_GUIDE_ROWS.find((row) => row.keys.length === 1 && row.keys[0] === "R");
+    const space = KEYBOARD_GUIDE_ROWS.find((row) => row.keys.length === 1 && row.keys[0] === "Space");
+    expect(r?.ko).toContain("기본 뷰");
+    expect(r?.en.toLowerCase()).toContain("overview");
+    expect(space?.ko).toContain("재생");
+    expect(space?.ko).toContain("일시정지");
+    const dashboard = read("src/components/GlobeDashboard.tsx");
+    expect(dashboard).toContain("globeTactileShortcutFromEvent(");
+    expect(dashboard).toContain("requestReplayPlayToggle()");
+    expect(dashboard).toContain("resetGlobeView()");
+    const scrubber = read("src/components/globe/PreEventTimeScrubber.tsx");
+    expect(scrubber).toContain("subscribeReplayPlayToggle(");
+  });
 });

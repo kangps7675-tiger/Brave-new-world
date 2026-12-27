@@ -127,6 +127,7 @@ export function MapZoomControl({ globeRef, isCompactUi, inline = false }: MapZoo
       <button
         type="button"
         onClick={toggleHidden}
+        data-floating-obstacle="map-zoom"
         aria-label={lang === "en" ? "Show zoom controls" : "확대·축소 버튼 표시"}
         title={lang === "en" ? "Show zoom controls" : "확대·축소 버튼 표시"}
         className={`pointer-events-auto ${inline ? "" : "absolute z-40"} flex h-9 w-9 items-center justify-center rounded-full text-micro font-semibold shadow-md transition ${placeClass} ${skin} border ${
@@ -153,6 +154,7 @@ export function MapZoomControl({ globeRef, isCompactUi, inline = false }: MapZoo
   return (
     <div
       role="group"
+      data-floating-obstacle="map-zoom"
       aria-label={lang === "en" ? "Map zoom controls" : "지도 확대·축소"}
       className={`pointer-events-auto ${inline ? "" : "absolute z-40"} flex w-10 flex-col items-stretch overflow-hidden rounded-lg shadow-md ${placeClass} ${containerSkin}`}
     >

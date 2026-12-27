@@ -1634,6 +1634,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber)) ? (
         <div
           data-bottom-slim={bottomDockExpanded ? "open" : "closed"}
+          data-floating-obstacle="bottom-dock"
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
             bottomDockExpanded
               ? isCompactUi
