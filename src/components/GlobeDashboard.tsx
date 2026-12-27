@@ -4517,17 +4517,13 @@ function GlobeDashboardView({
 
   const {
     polygons: gpsJamPolygons,
+    cellCount: gpsJamCellCount,
     date: gpsJamDate,
     status: gpsJamStatus,
     mode: gpsJamMode,
     surgeZones: gpsJamSurgeZones,
     realtime: gpsJamRealtime,
-  } = useGpsJamLayer({
-    enabled: showGpsInterference,
-    view: layerViewState,
-    // 2026-12-27 「전세계다이」 — 전역 보기(global)는 카메라 주변 63°가 아니라 전 지구의 재밍 셀을 보여 준다
-    radiusDeg: globeLod.tier === "global" ? 0 : VIEWPORT_RADIUS_BY_TIER[globeLod.tier] + 8,
-  });
+  } = useGpsJamLayer({ enabled: showGpsInterference });
   /** NOAA SWPC Kp · G 등급 — GPS 재밍을 지자기 폭풍 오탐과 구분하는 문구 */
   const gpsJamSpaceWeather = useSpaceWeatherContext(showGpsInterference);
 
@@ -6222,7 +6218,7 @@ function GlobeDashboardView({
     reconSatError,
     showGpsInterference,
     setShowGpsInterference,
-    gpsJamCellCount: gpsJamPolygons.length,
+    gpsJamCellCount,
     gpsJamDate,
     gpsJamStatus,
     showAirTraffic,
@@ -7834,7 +7830,7 @@ function GlobeDashboardView({
       militaryBases: visibleMilitaryBaseAreas.length,
       milMissileSiloFields: visibleMissileSiloFields.length,
       reconSat: reconSatelliteMarkers.length || reconTleCount,
-      gpsJam: gpsJamPolygons.length,
+      gpsJam: gpsJamCellCount,
       ais: aisVessels.length,
       shipping: visibleShipping.length,
       cables: visibleCables.length,
@@ -7856,7 +7852,7 @@ function GlobeDashboardView({
     electionEvents.length,
     escalationVisible.length,
     europeDroneIncidentMarkers.length,
-    gpsJamPolygons.length,
+    gpsJamCellCount,
     koreaMissileIncidentMarkers.length,
     launchHazardZones.length,
     layerPanelGdeltCounts,
@@ -9654,7 +9650,7 @@ function GlobeDashboardView({
         deployedCarrierCount={deployedCarrierCount}
         showGpsInterference={showGpsInterference}
         gpsJamStatus={gpsJamStatus}
-        gpsJamCellCount={gpsJamPolygons.length}
+        gpsJamCellCount={gpsJamCellCount}
         gpsJamDate={gpsJamDate}
         gpsJamSpaceWeather={gpsJamSpaceWeather}
         showUsDfcSupplyChain={showUsDfcSupplyChain}
