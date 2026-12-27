@@ -1394,3 +1394,13 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 - 군사기지·분쟁 구역·GPS 재밍·자원 매장·함선·항공기 같은 데이터 카드는 그대로다. 스윙·BRICS+의 클릭 상세 카드도 그대로다.
 - 테스트: `useHoverCard.test.ts`, `swingBlocCard.test.ts`, `CursorHoverCard.ssr.test.ts`를 「카드를 만들지 않는다」로 바꿨다.
 - 한계: 화면은 보지 못했다. 필성이 말한 「국가 설명창」이 이 진영 카드인지는 코드로 추정했다. 다른 카드가 남아 있으면 어느 면 위인지 알려 주면 같은 자리에서 끈다.
+
+## 속보 양피지는 왼쪽 정렬 편집형, 훈련 브리프는 사실표와 사진 (2026-12-27, 필성 지시)
+
+실서버 훈련 브리프(「육상 훈련 · Japan protests…」)가 얇은 제목에 전 줄 가운데 정렬이고 「구분: … · 참여국: …」 한 줄이 뭉쳐 읽기 어려웠다. 신속속보 양피지가 다 같은 틀이라 공용 `ParchmentLetter`의 `newsFlashFont` 변형(`.parchment-letter--news-flash`, `globals.css`)을 고쳤다.
+- **공용 변형**: 제목·본문·구분선·버튼 줄을 왼쪽 정렬로(버튼은 오른쪽), 모서리 장식과 격자무늬는 걷고, 제목 위에 구분 딱지(kicker)와 굵은 고딕 제목, 단색 짧은 막대 구분선을 둔다. 구분선 가운데 「?」가 찍히던 것은 깨진 장식 글자(`content: "?"`)라 모든 양피지에서 비웠다. 역사·환영 편지는 이 변형을 쓰지 않아 배치는 그대로다.
+- **같은 변형으로 옮긴 곳**: 훈련 브리프, 공습경보 브리프(`AirRaidBriefingParchment`), 거시 일정 브리프(`MacroBriefingParchment`)에 `newsFlashFont`·`blackInk`를 달았다. 앞의 속보 사건·지도 카드·해협 스트레스는 이미 쓰고 있었다.
+- **훈련 브리프 구조**(`ExerciseBriefingParchment.tsx`): 딱지(구분) · 제목 · 사진 · 본문 첫 단락(공개 요약, 없으면 「공시나 공개 요약이 없습니다.」) · 사실표(확실도·참여국·위치·기간·출처) · 작은 주의 문구 · 원문 열기. `buildExerciseBriefingContent`의 `paragraphs`·`title`은 예전 그대로 두고 `kicker`·`headline`·`lede`·`facts`·`notes`·`photo`를 더했다.
+- **사진**: 출처 기사 페이지의 대표 이미지(og:image)를 서버가 찾아 훈련 출처의 `imageUrl`에 붙인다(`exercisePhoto.ts`, `/api/military-exercises`가 파생 훈련 앞 8건만, 건당 2초, `fetchArticleOgImage`가 robots.txt를 지키고 인스턴스 안에서 6시간 기억). 사용자가 준 주소는 받지 않고 훈련 목록이 이미 든 출처 주소만 써서 서버 쪽 요청 위조 길을 열지 않는다. 구글 뉴스 중계 주소는 구글 로고가 나와서 건너뛴다. 사진이 없거나 `http(s)`가 아니면 사진 칸 자체를 그리지 않고, 있으면 「사진: ○○ 기사의 대표 이미지입니다. 이 훈련의 현장 사진이 아닐 수 있습니다.」를 붙인다. 기사 사진을 우리 서버에 저장하지는 않는다(주소만 갖고 브라우저가 출처에서 바로 받는다).
+- **테스트**: `ExerciseBriefingParchment.test.ts`(구조·사진 문구·요약 없음), `exercisePhoto.test.ts`.
+- **한계**: 사진이 붙는 훈련은 뉴스에서 파생된 앞 8건뿐이고 손으로 정리한 훈련(`exerciseBriefs.ts`)과 D1 훈련에는 붙지 않는다. 기사 대표 이미지는 훈련과 무관한 일반 사진일 수 있어 문구로 밝혔다. 한국어 화면에서도 기사 원제는 영어 그대로 나온다(번역하지 않음). 실제 브라우저가 아니라 정적 렌더를 크롬으로 찍어 봤고(모의 이미지, Wanted Sans 글꼴은 로드 안 됨), 실서버 사진 적중률은 재지 못했다.

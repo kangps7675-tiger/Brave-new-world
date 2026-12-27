@@ -1,5 +1,10 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { buildExerciseBriefingContent } from "@/components/ExerciseBriefingParchment";
+import {
+  ExerciseBriefingParchment,
+  buildExerciseBriefingContent,
+} from "@/components/ExerciseBriefingParchment";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
 
 const LAND_EXERCISE: MilitaryExercise = {
@@ -74,3 +79,49 @@ describe("buildExerciseBriefingContent — 훈련 상세/브리프", () => {
     ).toBeNull();
   });
 });
+
+describe("훈련 브리프 화면 구성", () => {
+  const withPhoto: MilitaryExercise = {
+    ...LAND_EXERCISE,
+    sources: [
+      { name: "DVIDS", url: "https://www.dvidshub.net/example", official: true, imageUrl: "https://cdn.example.com/a.jpg" },
+    ],
+  };
+
+  it("구분 딱지·제목·사실표·주의 문구를 따로 담는다", () => {
+    const brief = buildExerciseBriefingContent(LAND_EXERCISE, "ko")!;
+    expect(brief.kicker).toBe("육상 훈련");
+    expect(brief.headline).toBe("US Army artillery drill at Fort Irwin");
+    expect(brief.facts.map((f) => f.label)).toEqual(["확실도", "참여국", "위치", "기간", "출처"]);
+    expect(brief.lede).toContain("실사격");
+    expect(brief.notes[0]).toContain("공식 훈련 경계 아님");
+  });
+
+  it("요약이 없으면 본문을 지어내지 않고 없다고 적는다", () => {
+    const brief = buildExerciseBriefingContent({ ...LAND_EXERCISE, summary: null }, "ko")!;
+    expect(brief.lede).toBeNull();
+    const html = renderToStaticMarkup(
+      createElement(ExerciseBriefingParchment, { briefing: brief, lang: "ko", onDismiss: () => {}, onFlyTo: () => {} }),
+    );
+    expect(html).toContain("공시나 공개 요약이 없습니다.");
+  });
+
+  it("출처 기사 사진이 있으면 출처 이름과 한계 문구를 함께 단다", () => {
+    const brief = buildExerciseBriefingContent(withPhoto, "ko")!;
+    expect(brief.photo).toEqual({ url: "https://cdn.example.com/a.jpg", credit: "DVIDS" });
+    const html = renderToStaticMarkup(
+      createElement(ExerciseBriefingParchment, { briefing: brief, lang: "ko", onDismiss: () => {}, onFlyTo: () => {} }),
+    );
+    expect(html).toContain("data-exercise-photo");
+    expect(html).toContain("DVIDS 기사의 대표 이미지");
+    expect(html).toContain("현장 사진이 아닐 수 있습니다");
+    expect(html).toContain("parchment-letter--news-flash");
+  });
+
+  it("사진이 없거나 http(s)가 아니면 사진 칸을 그리지 않는다", () => {
+    expect(buildExerciseBriefingContent(LAND_EXERCISE, "ko")!.photo).toBeNull();
+    const bad = { ...LAND_EXERCISE, sources: [{ name: "DVIDS", url: "https://a.example/x", imageUrl: "javascript:alert(1)" }] };
+    expect(buildExerciseBriefingContent(bad, "ko")!.photo).toBeNull();
+  });
+});
+
