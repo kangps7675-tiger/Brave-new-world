@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+import { applyOsintViewPatch } from "@/lib/osintVisualHierarchy";
+import { GLOBE_MODES, globeModePatch, globeModeForHotkey } from "@/lib/globeModes";
+import { DEFAULT_LAYER_PREFS, type LayerPrefs } from "@/lib/layerPrefs";
+import { enforceLabTier, isLabLayerKey } from "@/lib/layerLab";
+import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
+import { clampPrefsToActiveCap, enableLayerEvictingCap, isLayerCapCountedKey, countActiveLayers } from "@/lib/layerExclusiveCap";
+import {
+  TACTICAL_LEGEND_GROUPS,
+  TACTICAL_LEGEND_ITEMS,
+  TACTICAL_TOGGLE_ITEMS,
+  tacticalGroupCount,
+  tacticalItemCount,
+  tacticalItemOn,
+  tacticalItemToggleUpdates,
+  tacticalLegendKeys,
+  tacticalOverallCount,
+} from "@/lib/tacticalLegend";
+
+/** GlobeDashboard.applyGlobeModePreset 과 같은 순서 — patch 키를 togglePref 처럼 하나씩 맞춘다 */
+function applyPresetLikeDashboard(start: LayerPrefs, patch: Record<string, unknown>): LayerPrefs {
+  let cur = { ...start } as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(patch)) {
+    if (cur[key] === value) continue;
+    if (value === true && isLayerCapCountedKey(key as keyof LayerPrefs)) {
+      cur = enableLayerEvictingCap(cur as unknown as LayerPrefs, key as keyof LayerPrefs, false) as unknown as Record<string, unknown>;
+    } else {
+      cur = { ...cur, [key]: value };
+    }
+  }
+  return cur as unknown as LayerPrefs;
+}
+
+/** useLayerPrefsController.flushPrefs 와 같은 게이트 — cap → 실험실 게이트 → 레거시 정리 */
+function flushGate(prefs: LayerPrefs): LayerPrefs {
+  return stripLegacyConflictPrefs(enforceLabTier(clampPrefsToActiveCap(prefs, false)));
+}
+
+function toggle(prefs: LayerPrefs, key: keyof LayerPrefs, value: boolean): LayerPrefs {
+  const next =
+    value === true && isLayerCapCountedKey(key)
+      ? enableLayerEvictingCap(prefs, key, false)
+      : ({ ...prefs, [key]: value } as LayerPrefs);
+  return flushGate(next);
+}
+
+describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회귀", () => {
+  const WAR_KEYS = [
+    "showWarZones",
+    "showConflictZones",
+    "showEuropeDroneIncidents",
+    "showConflictEvents",
+    "showFirmsFires",
+    "showUkmtoIncidents",
+    "showNeptun",
+    "showTzevaAdom",
+  ] as const;
+
+  it("관측창 상태에서 2키를 누르면 전쟁 레이어가 모두 살아남는다(enforceLabTier 통과 후 true)", () => {
+    expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("tactical");
+    const observe = flushGate(
+      applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel") as LayerPrefs,
+    );
+    const tactical = applyPresetLikeDashboard(observe, globeModePatch("tactical") as Record<string, unknown>);
+    const afterGate = flushGate(tactical);
+    for (const key of WAR_KEYS) expect(afterGate[key], key).toBe(true);
+    // 레이어 상한(30) 안에 머문다
+    expect(countActiveLayers(afterGate)).toBeLessThanOrEqual(30);
+  });
+
+  it("해제한 세 키는 실험실 목록에 없다 — UCDP·레거시 미사일은 그대로 막혀 있다", () => {
+    for (const key of ["showWarZones", "showConflictZones", "showEuropeDroneIncidents"] as const) {
+      expect(isLabLayerKey(key), key).toBe(false);
+    }
+    expect(isLabLayerKey("showUcdpEvents")).toBe(true);
+    expect(isLabLayerKey("showNorthKoreaMissileTests")).toBe(true);
+    // 데이터 없는 UCDP·레거시 미사일은 전술 프리셋이 켜지 않는다
+    expect(Object.keys(globeModePatch("tactical"))).not.toContain("showUcdpEvents");
+    expect(Object.keys(globeModePatch("tactical"))).not.toContain("showNorthKoreaMissileTests");
+  });
+
+  it("togglePref 왕복 — 전술 레이어를 끄고 다시 켜도 게이트를 통과해 왕복한다", () => {
+    const observe = applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel") as LayerPrefs;
+    const tactical = flushGate(applyPresetLikeDashboard(observe, globeModePatch("tactical") as Record<string, unknown>));
+    for (const key of ["showWarZones", "showConflictZones", "showEuropeDroneIncidents"] as const) {
+      const off = toggle(tactical, key, false);
+      expect(off[key], `${key} off`).toBe(false);
+      const on = toggle(off, key, true);
+      expect(on[key], `${key} on`).toBe(true);
+      expect(isLabLayerKey(key)).toBe(false);
+    }
+  });
+
+  it("1키(관측)·3키(트레이더) 프리셋은 전술 해제 키를 바꾸지 않는다", () => {
+    const observe = GLOBE_MODES.observe.patch as Record<string, unknown>;
+    const trader = GLOBE_MODES.trader.patch as Record<string, unknown>;
+    for (const key of ["showWarZones", "showConflictZones", "showEuropeDroneIncidents"]) {
+      expect(Object.keys(trader)).not.toContain(key);
+      expect(observe[key]).toBe(false);
+    }
+  });
+});
+
+describe("전술 범례(전쟁의 양상) — 토글·카운트", () => {
+  it("세 그룹(타격·교전 / 전선·구역 / 위성 열감지)과 전술 프리셋 키를 모두 덮는다", () => {
+    expect(TACTICAL_LEGEND_GROUPS.map((g) => g.id)).toEqual(["strike", "front", "thermal"]);
+    const keys = new Set(tacticalLegendKeys());
+    for (const key of [
+      "showWarZones",
+      "showConflictZones",
+      "showEuropeDroneIncidents",
+      "showConflictEvents",
+      "showFirmsFires",
+      "showUkmtoIncidents",
+      "showNeptun",
+      "showTzevaAdom",
+      "showUkraineControl",
+      "showLaunchHazards",
+    ] as const) {
+      expect(keys.has(key), key).toBe(true);
+    }
+    // 머리말에 필성 지시 용어가 들어 있다
+    const text = TACTICAL_LEGEND_ITEMS.map((i) => `${i.ko} ${i.en}`).join(" | ");
+    expect(text).toContain("드론 피격");
+    expect(text).toContain("공습·포격");
+    expect(text).toContain("교전");
+    expect(text).toContain("UKMTO 해상 경보");
+    expect(text).toContain("전쟁·교전 구역");
+    expect(text).toContain("위성 열감지 (산불·공장 포함, 폭격 단정 불가)");
+    expect(text).toContain("교차확인 (위성 열감지 + 보도 일치)");
+  });
+
+  it("항목 토글은 묶인 키를 반대로 맞추고, 파생 항목(교차확인)은 토글이 없다", () => {
+    const prefs = { ...DEFAULT_LAYER_PREFS, showWarZones: true } as LayerPrefs;
+    const warZonesItem = TACTICAL_LEGEND_ITEMS.find((i) => i.id === "war-zones")!;
+    expect(tacticalItemOn(prefs, warZonesItem)).toBe(true);
+    expect(tacticalItemToggleUpdates(prefs, warZonesItem)).toEqual([["showWarZones", false]]);
+    const cross = TACTICAL_LEGEND_ITEMS.find((i) => i.id === "crosscheck")!;
+    expect(cross.keys).toHaveLength(0);
+    expect(tacticalItemOn(prefs, cross)).toBeNull();
+    expect(tacticalItemToggleUpdates(prefs, cross)).toEqual([]);
+    // 숫자는 실제 불러온 카운트만 — 없으면 null
+    expect(tacticalItemCount(cross, { firmsCrossCheck: 3 })).toBe(3);
+    expect(tacticalItemCount(cross, {})).toBeNull();
+  });
+
+  it("그룹·전체 카운터는 토글 항목만 센다", () => {
+    const off: Record<string, unknown> = { ...DEFAULT_LAYER_PREFS };
+    for (const key of tacticalLegendKeys()) off[key] = false;
+    const prefs = off as unknown as LayerPrefs;
+    const total = TACTICAL_TOGGLE_ITEMS.length;
+    expect(tacticalOverallCount(prefs).total).toBe(total);
+    expect(tacticalOverallCount(prefs).on).toBe(0);
+    const on = { ...prefs, showWarZones: true, showFirmsFires: true } as LayerPrefs;
+    expect(tacticalOverallCount(on).on).toBe(2);
+    const front = TACTICAL_LEGEND_GROUPS.find((g) => g.id === "front")!;
+    expect(tacticalGroupCount(on, front)).toEqual({ on: 1, total: front.items.length });
+  });
+});

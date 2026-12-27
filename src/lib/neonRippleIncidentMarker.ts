@@ -173,8 +173,15 @@ function ensureStyles() {
       color: #f8fafc;
       font: 700 8.5px/13px ui-sans-serif, system-ui, sans-serif;
       text-align: center;
-      pointer-events: none;
+      pointer-events: auto;
+      cursor: pointer;
       box-shadow: 0 0 4px rgba(0,0,0,0.6);
+    }
+    .${NEON_RIPPLE_MARKER_ROOT} .neon-ripple-count:hover,
+    .${NEON_RIPPLE_MARKER_ROOT} .neon-ripple-count:focus-visible {
+      border-color: #fff;
+      background: rgba(155, 17, 32, 0.92);
+      outline: none;
     }
     .${NEON_RIPPLE_MARKER_ROOT} .neon-ripple-wave {
       position: absolute;
@@ -264,6 +271,11 @@ export function createNeonRippleIncidentBadge(
   handlers?: {
     onHover?: (active: boolean) => void;
     onClick?: () => void;
+    /**
+     * 원형 숫자 배지 클릭 — 2026-12-27 「숫자 올라가있는 것들 누를 수 있게 · 누르면 우측에
+     * 그 숫자만큼의 보도·신호를」. 주지 않으면 배지는 본체 클릭으로 넘긴다.
+     */
+    onCountClick?: () => void;
   },
 ): HTMLElement {
   ensureStyles();
@@ -309,9 +321,24 @@ export function createNeonRippleIncidentBadge(
   root.appendChild(core);
 
   if (count >= 2) {
-    const badge = document.createElement("span");
+    const badge = document.createElement("button");
+    badge.type = "button";
     badge.className = "neon-ripple-count";
+    badge.dataset.neonCount = String(count);
     badge.textContent = count > 9 ? "9+" : String(count);
+    badge.setAttribute(
+      "aria-label",
+      lang === "en" ? `Show all ${count} items` : `${count}건 목록 보기`,
+    );
+    badge.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      if (handlers?.onCountClick) handlers.onCountClick();
+      else handlers?.onClick?.();
+    });
+    badge.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") ev.stopPropagation();
+    });
     root.appendChild(badge);
   }
 

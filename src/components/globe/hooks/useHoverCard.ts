@@ -125,6 +125,13 @@ import {
   usCarrierDeckClass,
 } from "@/data/usCarrierDeckSilhouette";
 import { infraStaticCalloutFor, isInfraCalloutKind } from "@/lib/infraStaticCallout";
+import {
+  FIRMS_HEAT_TOOLTIP_EN,
+  FIRMS_HEAT_TOOLTIP_KO,
+  WAR_CROSSCHECK_TOOLTIP_EN,
+  WAR_CROSSCHECK_TOOLTIP_KO,
+  warEventHeading,
+} from "@/lib/warEventMarker";
 
 export interface HoverCardParams {
   hoveredCarrier: UsCarrier | null;
@@ -607,8 +614,10 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         [hoveredPoint.acqDate, hoveredPoint.acqTime].filter(Boolean).join(" ") || null;
       return {
         kind: "static",
-        title: firmsCauseTitle(soundKind, lang),
-        detail: firmsCauseBody(soundKind, lang),
+        // 2026-12-27 — 위성 열감지는 폭격 증거가 아니다: 머리말에 그대로 명시
+        title: lang === "en" ? FIRMS_HEAT_TOOLTIP_EN : FIRMS_HEAT_TOOLTIP_KO,
+        detail: firmsCauseTitle(soundKind, lang),
+        body: firmsCauseBody(soundKind, lang),
         badge: `${lang === "en" ? "NASA Satellite Thermal" : "미 항공우주국(NASA) 위성 열점"} · ${firmsFireSoundLabel(soundKind, lang)} · ${evidenceTierLabel("observed", lang)}`,
         meta: [
           hoveredPoint.frp != null ? `FRP ${hoveredPoint.frp} MW` : null,
@@ -737,22 +746,40 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     }
     if (hoveredPoint.displayKind === "europe-drone-incident") {
       const kind = DRONE_INCIDENT_KIND_LABEL[hoveredPoint.kind][lang];
+      const heading = warEventHeading("drone");
       const prov = neonIncidentHoverExtras(hoveredPoint, lang, kind);
       return {
         kind: "event",
-        badge: prov.badge,
+        badge: [lang === "en" ? heading.en : heading.ko, prov.badge].filter(Boolean).join(" · "),
         title: lang === "en" ? hoveredPoint.titleEn : hoveredPoint.titleKo,
-        detail: lang === "en" ? "reported · unverified" : "보도 · 미확인",
+        detail: kind,
         body: lang === "en" ? hoveredPoint.bodyEn : hoveredPoint.bodyKo,
         meta: [
           prov.metaExtra,
+          lang === "en" ? "reported · unverified" : "보도 · 미확인",
           lang === "en"
             ? "NATO airspace / airport drone incidents (attribution often unclear)"
             : "나토 영공·공항 드론 사건 (출처 불명·미확인 다수)",
         ]
           .filter(Boolean)
           .join(" · "),
-        hint: prov.hintExtra ?? (lang === "en" ? "Click to fly to location" : "클릭하면 해당 위치로 이동"),
+        hint: lang === "en" ? "Click for detail card (camera stays)" : "클릭하면 상세 카드 (카메라 이동 없음)",
+      };
+    }
+    if (hoveredPoint.displayKind === "firms-crosscheck") {
+      return {
+        kind: "event",
+        badge: lang === "en" ? WAR_CROSSCHECK_TOOLTIP_EN : WAR_CROSSCHECK_TOOLTIP_KO,
+        title: `${lang === "en" ? hoveredPoint.headingEn : hoveredPoint.headingKo} · ${hoveredPoint.title}`,
+        detail:
+          lang === "en"
+            ? `Heat point within ${hoveredPoint.distanceKm.toFixed(1)} km · ${hoveredPoint.hoursApart.toFixed(1)} h of the report`
+            : `열점과 보도가 ${hoveredPoint.distanceKm.toFixed(1)} km · ${hoveredPoint.hoursApart.toFixed(1)}시간 안`,
+        meta: [hoveredPoint.sourceName, hoveredPoint.acqDate].filter(Boolean).join(" · ") || undefined,
+        hint:
+          lang === "en"
+            ? "Proximity match only — satellite heat is not proof of a strike"
+            : "근접 일치일 뿐 · 위성 열감지는 폭격 증거가 아닙니다",
       };
     }
     if (hoveredPoint.displayKind === "conflict-event") {
@@ -764,7 +791,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         detail: copy.detail,
         body: copy.body,
         meta: copy.meta,
-        hint: lang === "en" ? "Click to open a source / fly to location" : "클릭하면 출처를 열거나 해당 위치로 이동합니다",
+        hint: lang === "en" ? "Click for detail card (camera stays) · count badge shows sources" : "클릭하면 상세 카드 (카메라 이동 없음) · 숫자 배지는 출처 목록",
       };
     }
     if (hoveredPoint.displayKind === "casualty-skull") {
@@ -1073,11 +1100,11 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     if (ukmtoHit) {
       return {
         kind: "path",
-        title: `UKMTO · ${ukmtoHit.incidentTypeName}`,
+        title: `UKMTO 해상 경보 · ${ukmtoHit.incidentTypeName}`,
         detail:
           labelLanguage === "en"
-            ? "Merchant vessel security warning"
-            : "상선 보안 경보 · 흑백 빗금",
+            ? "UKMTO maritime alert · merchant vessel security warning"
+            : "UKMTO 해상 경보 · 상선 보안 경보 · 흑백 빗금",
         body: ukmtoHit.place || ukmtoHit.detail || undefined,
         meta: [ukmtoHit.vesselType, ukmtoHit.pinColour].filter(Boolean).join(" · ") || undefined,
         hint: labelLanguage === "en" ? "Click for brief" : "클릭 · 전보 브리프",
@@ -1095,10 +1122,10 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       return {
         kind: "path",
         title: dispute.name,
-        detail: HOVER.disputeBorder(
+        detail: `${isCombatHazard(dispute) ? (lang === "en" ? "War / combat zone · " : "전쟁·교전 구역 · ") : ""}${HOVER.disputeBorder(
           hatchStyleLabelLocalized(getDisputeHatchStyle(dispute), lang, Boolean(dispute && isCombatHazard(dispute))),
           lang,
-        ),
+        )}`,
         body: overviewText,
         meta: `${isCombatHazard(dispute) ? HOVER.combatPrefix(lang) : ""}${HOVER.tensionPrefix(
           tensionLabel(dispute.tension, lang),

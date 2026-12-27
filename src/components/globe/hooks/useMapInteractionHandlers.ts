@@ -117,6 +117,8 @@ export type UseMapInteractionHandlersOptions = Pick<
   | "openEnergyAnomalyDetail"
   | "openNavalActivityDetail"
   | "openSwingBlocDetail"
+  | "openConflictClusterSources"
+  | "openStreamPerspectives"
 > & {
   isConflictViewer: boolean;
   /** 최신 레이어 prefs — 공습 사이렌 조건 판정용 */
@@ -228,6 +230,8 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     openEnergyAnomalyDetail,
     openNavalActivityDetail,
     openSwingBlocDetail,
+    openConflictClusterSources,
+    openStreamPerspectives,
   } = opts;
 
   /** 군사훈련 통제구역 — 항해경보 스냅샷에서 군사성 경보만 골라 묶은 것 */
@@ -461,6 +465,8 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         openEnergyAnomalyDetail,
         openNavalActivityDetail,
         openSwingBlocDetail,
+        openConflictClusterSources,
+        openStreamPerspectives,
       }),
     [
       activeFrictionEpisode,
@@ -491,6 +497,8 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       openEnergyAnomalyDetail,
       openNavalActivityDetail,
       openSwingBlocDetail,
+      openConflictClusterSources,
+      openStreamPerspectives,
     ],
   );
 
