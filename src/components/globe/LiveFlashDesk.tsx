@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { countUnread, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
 import { flashDeskKeyAction, nextCardIndex } from "@/lib/flashDeskKeys";
 import { shouldIgnoreHudHideKey } from "@/lib/hudHide";
@@ -30,7 +30,13 @@ import { ParchmentDossier } from "@/components/globe/ParchmentDossier";
 import { DossierSideFrame, DossierSideShell } from "@/components/globe/DossierSideFrame";
 import { getDossierSideSnapshot, isFreshDossierSide } from "@/lib/dossierSideMotion";
 import { deskCardOriginalUrl } from "@/lib/liveDesk/cardTarget";
-import { takeFreshCardIds } from "@/lib/liveDesk/cardBlink";
+import {
+  DESK_ARRIVAL_TONE,
+  createDeskArrivalQueue,
+  createDeskArrivalTracker,
+  deskArrivalTone,
+  type DeskArrivalScheduler,
+} from "@/lib/liveDesk/deskArrival";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
 import { useVerdictUpgradeBursts } from "@/components/globe/hooks/useVerdictUpgradeBursts";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
@@ -163,7 +169,12 @@ function greyzoneTone(sig: AllianceGreyzoneSignal): { border: string; color: str
 const NEW_WINDOW_MS = 30 * 60_000;
 const ARRIVE_STAGGER_MS = 70;
 const ARRIVE_STAGGER_MAX = 6;
-const LANDED_HIGHLIGHT_MS = 4_000;
+
+/** 새 카드 2단계 모션 타이머 — 브라우저 창 타이머를 그대로 쓴다 */
+const ARRIVAL_SCHEDULER: DeskArrivalScheduler = {
+  setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+  clearTimeout: (id) => window.clearTimeout(id),
+};
 
 /** Figma 오른쪽 패널의 시각 표기 — 「12-15 21:51」(UTC) */
 function utcStamp(at: number): string {
@@ -612,57 +623,60 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return null;
   };
 
+  /** 첫 목록이 그려질 때만 — 앞의 몇 장이 70ms씩 차례로 가볍게 내려앉는다(깜빡임 아님) */
   const [arriveDelay, setArriveDelay] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const seenIdsRef = useRef<Set<string> | null>(null);
-  const [landedIds, setLandedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const landedAtRef = useRef<Map<string, number>>(new Map());
-  const landedTimersRef = useRef<Map<string, number>>(new Map());
+  /** 새 카드 2단계 모션(짧은 깜빡임 → 적재) — id → 차례 지연(ms). 값이 있는 동안만 클래스가 붙는다 */
+  const [arrivedDelay, setArrivedDelay] = useState<ReadonlyMap<string, number>>(() => new Map());
   const firstArriveTimerRef = useRef<number | null>(null);
+  /** 갈래(속보/시그널)마다 따로 기억하는 기준선 — 첫 로드·탭 전환에는 모션을 붙이지 않는다 */
+  const arrivalTrackerRef = useRef<ReturnType<typeof createDeskArrivalTracker> | null>(null);
+  /** 모션 중인 카드 id와 타이머 — 모션 길이가 지나면 스스로 뗀다 */
+  const arrivalQueueRef = useRef<ReturnType<typeof createDeskArrivalQueue> | null>(null);
+  if (arrivalTrackerRef.current === null) arrivalTrackerRef.current = createDeskArrivalTracker();
+  if (arrivalQueueRef.current === null) arrivalQueueRef.current = createDeskArrivalQueue(setArrivedDelay, ARRIVAL_SCHEDULER);
+
+  /** 갈래별 전체 id — 최신순. 카테고리 칩으로 가려진 카드도 기준선에는 들어간다 */
+  const kindIds = useMemo(() => {
+    const out: Record<DeskFeedKind, string[]> = { flash: [], signal: [] };
+    for (const it of [...sorted].sort((a, b) => b.at - a.at)) {
+      const kind = kindById.get(it.id);
+      if (kind) out[kind].push(it.id);
+    }
+    return out;
+  }, [sorted, kindById]);
+  /** 지금 화면에 그려지는 카드 id — 새 ID 가운데 이 카드에만 모션을 붙인다 */
+  const listItemIds = useMemo(() => new Set(listItems.map((it) => it.id)), [listItems]);
+
   useEffect(() => {
-    const ids = sorted.map((i) => i.id);
-    if (seenIdsRef.current === null) {
-      seenIdsRef.current = new Set(ids);
-      const first = new Map<string, number>();
-      sorted.slice(0, ARRIVE_STAGGER_MAX).forEach((it, i) => first.set(it.id, i * ARRIVE_STAGGER_MS));
-      setArriveDelay(first);
-      if (firstArriveTimerRef.current != null) window.clearTimeout(firstArriveTimerRef.current);
-      firstArriveTimerRef.current = window.setTimeout(() => {
-        firstArriveTimerRef.current = null;
-        setArriveDelay(new Map());
-      }, ARRIVE_STAGGER_MAX * ARRIVE_STAGGER_MS + 400);
+    const tracker = arrivalTrackerRef.current;
+    const queue = arrivalQueueRef.current;
+    if (!tracker || !queue) return;
+    const obs = tracker.observe(feedKind, kindIds[feedKind], { loading, visible: listItemIds });
+    if (obs.switched) {
+      // 탭 전환 — 보던 갈래의 모션은 거두고, 새 갈래의 목록은 기준선으로만 받는다
+      queue.clear();
       return;
     }
-    const fresh = takeFreshCardIds(seenIdsRef.current, ids);
-    if (fresh.length === 0) return;
-    setLandedIds((cur) => {
-      const next = new Set(cur);
-      for (const id of fresh) next.add(id);
-      return next;
-    });
-    const startedAt = Date.now();
-    for (const id of fresh) {
-      const prev = landedTimersRef.current.get(id);
-      if (prev != null) window.clearTimeout(prev);
-      landedAtRef.current.set(id, startedAt);
-      const timer = window.setTimeout(() => {
-        landedTimersRef.current.delete(id);
-        landedAtRef.current.delete(id);
-        setLandedIds((cur) => {
-          if (!cur.has(id)) return cur;
-          const next = new Set(cur);
-          next.delete(id);
-          return next;
-        });
-      }, LANDED_HIGHLIGHT_MS);
-      landedTimersRef.current.set(id, timer);
+    if (obs.seeded) {
+      // 초기 로드 — 깜빡이지 않고 앞의 몇 장만 차례로 가볍게 내려앉는다
+      const first = new Map<string, number>();
+      listItems.slice(0, ARRIVE_STAGGER_MAX).forEach((it, i) => first.set(it.id, i * ARRIVE_STAGGER_MS));
+      if (first.size > 0) {
+        setArriveDelay(first);
+        if (firstArriveTimerRef.current != null) window.clearTimeout(firstArriveTimerRef.current);
+        firstArriveTimerRef.current = window.setTimeout(() => {
+          firstArriveTimerRef.current = null;
+          setArriveDelay(new Map());
+        }, ARRIVE_STAGGER_MAX * ARRIVE_STAGGER_MS + 400);
+      }
+      return;
     }
-  }, [sorted]);
+    if (obs.fresh.length > 0) queue.start(obs.fresh, obs.delays);
+  }, [feedKind, kindIds, loading, listItems, listItemIds]);
 
   useEffect(
     () => () => {
-      for (const timer of landedTimersRef.current.values()) window.clearTimeout(timer);
-      landedTimersRef.current.clear();
-      landedAtRef.current.clear();
+      arrivalQueueRef.current?.dispose();
       if (firstArriveTimerRef.current != null) window.clearTimeout(firstArriveTimerRef.current);
       firstArriveTimerRef.current = null;
     },
@@ -1124,9 +1138,9 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                     const fresh = now - it.at <= NEW_WINDOW_MS;
                     const delay = arriveDelay.get(it.id);
                     const on = it.id === item?.id;
-                    const landed = landedIds.has(it.id);
-                    const landedAt = landed ? (landedAtRef.current.get(it.id) ?? null) : null;
-                    const landedElapsed = landedAt != null ? Math.max(0, Date.now() - landedAt) : null;
+                    /** 새 카드 2단계 모션 — 깜빡임(BLINK) 뒤 적재(SETTLE)하는 클래스가 붙어 있는 동안만 값이 있다 */
+                    const arrivalDelay = arrivedDelay.get(it.id);
+                    const landed = arrivalDelay !== undefined;
                     const card = photoFor(it);
                     const thumbOk = card && !brokenThumbs.has(card.url);
                     const summary = en ? summaryOf(it, en) : tr(summaryOf(it, en));
@@ -1138,16 +1152,30 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                     const leaderHits = leadersById.get(it.id) ?? [];
                     const greySignal = greyzoneById.get(it.id) ?? null;
                     const greyTone = greySignal ? greyzoneTone(greySignal) : null;
+                    /** 모션 색 — 속보의 확인 타격·동맹 조항 발동은 크림슨, 일반 속보는 오렌지, 시그널은 시안 */
+                    const arrivalTone = landed
+                      ? deskArrivalTone(feedKind, c === "strike" || greySignal?.phase === "triggered")
+                      : null;
                     return (
                       <div
                         key={it.id}
-                        className={`border-b ${landed ? "flash-card-hot" : ""}`}
-                        style={{
-                          borderColor: TERM_ROW,
-                          contentVisibility: "auto",
-                          containIntrinsicSize: "132px",
-                          animationDelay: landedElapsed != null ? `-${landedElapsed}ms` : undefined,
-                        }}
+                        className={`border-b ${landed ? "desk-card-arrival" : ""}`}
+                        data-desk-arrival={arrivalTone ?? undefined}
+                        style={
+                          {
+                            borderColor: TERM_ROW,
+                            contentVisibility: "auto",
+                            containIntrinsicSize: "132px",
+                            animationDelay: landed ? `${arrivalDelay}ms` : undefined,
+                            ...(arrivalTone
+                              ? {
+                                  "--desk-arrival-ink": DESK_ARRIVAL_TONE[arrivalTone].ink,
+                                  "--desk-arrival-glow": DESK_ARRIVAL_TONE[arrivalTone].glow,
+                                  "--desk-arrival-tint": DESK_ARRIVAL_TONE[arrivalTone].tint,
+                                }
+                              : null),
+                          } as CSSProperties
+                        }
                       >
                         <div className="group flex items-stretch">
                           <button
@@ -1159,16 +1187,11 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                             className={`flex min-w-0 flex-1 gap-2.5 py-2 pl-3.5 pr-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-focus ${
                               readIds.has(it.id) && !on ? "opacity-60" : ""
                             } ${
-                              landed ? "flash-card-pop" : delay != null ? "flash-card-arrive" : ""
+                              delay != null && !landed ? "flash-card-arrive" : ""
                             } ${on ? "bg-[#1e293b]" : "hover:bg-[#1e293b]"}`}
                             style={{
                               boxShadow: on ? `inset 2px 0 0 ${TERM_AMBER_SOLID}` : fresh ? `inset 2px 0 0 ${TERM_ALERT}` : undefined,
-                              animationDelay:
-                                landedElapsed != null
-                                  ? `-${Math.min(landedElapsed, 420)}ms`
-                                  : delay != null
-                                    ? `${delay}ms`
-                                    : undefined,
+                              animationDelay: delay != null && !landed ? `${delay}ms` : undefined,
                             }}
                           >
                             {thumbOk ? (
@@ -1264,7 +1287,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                   </span>
                                 ) : null}
                                 {fresh ? (
-                                  landedIds.has(it.id) ? (
+                                  landed ? (
                                     <span
                                       className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
                                       style={{ borderColor: "rgba(239,68,68,0.6)", color: "#ef4444", background: "rgba(239,68,68,0.10)" }}
