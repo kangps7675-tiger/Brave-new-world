@@ -12,41 +12,50 @@ function asFn<T, R>(value: unknown, fallback: Accessor<T, R>): Accessor<T, R> {
 }
 
 /**
- * 두 함수 다 2^zoom 항이라 상한이 없었음 — 화면을 세게 줌인하면(이동 중이 아니라
- * "실제로 도달한" 높은 zoom 값 자체로도) 값이 수백 px까지 커져서 점·선이 화면을
- * 뒤덮는 문제가 있었다. 의도된 "확대하면 좀 더 굵게" 느낌은 유지하되 화면을
- * 뒤덮는 사고는 나지 않도록 안전 상한을 둔다.
+ * 2026-12-27 필성 지시 — 「확대하면 레이어들이 커져」 → 「낮춰 극단적으로」.
+ *
+ * 예전에는 angular × 2^zoom 식이라 상한(점 반지름 48px · 선 26px)이 있어도 지구본에서
+ * 줌 4~5만 넘으면 바로 걸려, 점이 96px 원으로 번지고 선이 26px 띠가 되어 화면을 덮었다.
+ * 이제는 저줌~고줌의 화면 픽셀 크기를 표로 정하고, 어느 줌에서도 아래 상한을 넘지 않는다.
+ * (초정밀 OSINT 터미널 시안 — 확대해도 레이어가 커지지 않는다)
  */
-export const MAX_ANGULAR_POINT_RADIUS_PX = 48;
-export const MAX_ANGULAR_LINE_WIDTH_PX = 26;
+export const MAX_POINT_RADIUS_PX = 2.8;
+/** 항구·공항 점 상한 */
+export const MAX_TINY_POINT_RADIUS_PX = 2.2;
+/** 군사기지 점 상한 */
+export const MAX_SMALL_POINT_RADIUS_PX = 2.4;
+/** map-points-glow 후광 반지름 상한 */
+export const MAX_GLOW_HALO_RADIUS_PX = 8;
+/** map-rings 일반 링(열점·클러스터) 반지름 상한 */
+export const MAX_RING_RADIUS_PX = 12;
+/** map-paths 선 굵기 상한 */
+export const MAX_PATH_LINE_WIDTH_PX = 1.4;
 
 /** 해저 케이블만 — 줌인 시 가늘어짐. */
 const CABLE_KINDS = new Set(["submarine-cable"]);
-/** 송유·가스·해저관 — 줌아웃 0.1 · 줌인 ≤0.6 */
+/** 송유·가스·해저관 */
 const PIPELINE_KINDS = new Set([
   "oil-pipeline",
   "gas-pipeline",
   "subsea-pipeline",
 ]);
-/** 축 연결 호 — 전 줌에서 최소 굵기 유지 */
+/** 축 연결 호 */
 const FLOW_ARC_KINDS = new Set(["axis-link"]);
-/** DFC·BRI — 일반 path와 비슷한 얇은 실선 */
+/** DFC·BRI */
 const CORRIDOR_KINDS = new Set(["bri-trade", "us-dfc-supply"]);
+/** 상업 해상 항로(shipping-lane·maritime-route) — maritime-flow 전용 레이어 */
+const MARITIME_KINDS = new Set(["shipping-lane", "maritime-route"]);
 
 /**
  * 해저 케이블 — 일반 path와 반대:
- * 줌아웃(멀리) → 굵게, 줌인(가까이) → ~0.1px로 가늘어짐.
+ * 줌아웃(멀리) 0.6px → 줌인(가까이) 0.42px로 가늘어짐.
  */
 export function cableInverseLineWidth(zoom: number): number {
   const z = Number.isFinite(zoom) ? zoom : 2;
-  const t = Math.max(0, Math.min(1, (z - 1.2) / 7.8));
-  const farPx = 2.6;
-  const nearPx = 0.1;
+  const t = Math.max(0, Math.min(1, (z - 1.2) / 12.8));
+  const farPx = 0.6;
+  const nearPx = 0.42;
   return farPx + (nearPx - farPx) * t;
-}
-
-function angularToPixelRadius(angular: number, zoom: number): number {
-  return Math.min(MAX_ANGULAR_POINT_RADIUS_PX, Math.max(2, angular * Math.pow(2, zoom - 0.5) * 14));
 }
 
 /**
@@ -65,8 +74,7 @@ function angularToPixelRadius(angular: number, zoom: number): number {
  *
  * ── 수정 방식 ──────────────────────────────────────────────────────
  * 최상위 `interpolate`로 바꾸고, **각 줌 스톱의 출력값**에서 feature 속성
- * (`angularRadius` 등)과 클램프를 계산한다. 스톱을 정수 줌마다 두면
- * 원래 곡선(2^zoom 지수 증가 + min/max 클램프)을 사실상 그대로 재현한다.
+ * (`angularRadius` 등)과 클램프를 계산한다.
  *
  * 클램프를 interpolate **밖**에 두면(`["min", MAX, [interpolate…]]`) zoom이
  * 최상위가 아니게 되어 **같은 에러가 난다.** 반드시 스톱 안쪽에 둘 것.
@@ -75,43 +83,72 @@ function angularToPixelRadius(angular: number, zoom: number): number {
 /** 줌 스톱 — 지구본에서 실제로 쓰이는 범위 */
 const ZOOM_STOPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22];
 
-/**
- * `clamp(min, max, featureProp × k × 2^(zoom − offset))`를
- * 스펙에 맞는 최상위 interpolate로 만든다.
- */
-function angularScaleByZoom(
-  featureProp: string,
-  k: number,
-  offset: number,
-  floor: number | ZoomExpr,
-  ceil: number,
-): ZoomExpr {
-  const stops: unknown[] = [];
-  for (const z of ZOOM_STOPS) {
-    const factor = k * Math.pow(2, z - offset);
-    stops.push(z, [
-      "min",
-      ceil,
-      ["max", floor, ["*", ["get", featureProp], factor]],
-    ]);
+/** 표 보간 — 스톱 밖은 양 끝값으로 고정 */
+function lerpTable(stops: Array<[number, number]>, z: number): number {
+  if (z <= stops[0]![0]) return stops[0]![1];
+  const last = stops[stops.length - 1]!;
+  if (z >= last[0]) return last[1];
+  for (let i = 0; i < stops.length - 1; i += 1) {
+    const [z0, v0] = stops[i]!;
+    const [z1, v1] = stops[i + 1]!;
+    if (z >= z0 && z <= z1) {
+      const t = z1 === z0 ? 0 : (z - z0) / (z1 - z0);
+      return v0 + (v1 - v0) * t;
+    }
   }
-  return ["interpolate", ["linear"], ["zoom"], ...stops];
+  return last[1];
 }
 
 /** MapLibre paint — 줌 중에도 끊김 없이 점 크기 추적 (GeoJSON 재빌드 불필요) */
 /** 항구·공항 점의 각반경(이 값 미만이면 아주 작은 점) — MapGlobeView의 PORT_AIRPORT_ANGULAR_RADIUS와 맞춘다 */
 export const TINY_DOT_ANGULAR_RADIUS_MAX = 0.0002;
+/** 군사기지 점 각반경(0.0003) 상한 — MapGlobeView의 SMALL_DOT_ANGULAR_RADIUS와 맞춘다 */
+export const SMALL_DOT_ANGULAR_RADIUS_MAX = 0.001;
 
-export const CIRCLE_RADIUS_BY_ZOOM: ZoomExpr = angularScaleByZoom(
-  "angularRadius",
-  14,
-  0.5,
-  // 항구·공항은 먼 줌에서도 반지름 1.2px(=지름 약 2.4px), 나머지는 2px
-  ["case", ["<", ["get", "angularRadius"], TINY_DOT_ANGULAR_RADIUS_MAX], 1.2, 2],
-  MAX_ANGULAR_POINT_RADIUS_PX,
-);
+/**
+ * map-points 코어 점 반지름(px) — 저줌 1.0~1.5px → 고줌 최대 2.2~2.8px.
+ * 항구·공항(tiny) · 군사기지(small) · 글로우 코어(glow) · 일반 점 순으로 조금씩 크다.
+ */
+const POINT_RADIUS_TABLES: Record<"tiny" | "small" | "glow" | "generic", Array<[number, number]>> = {
+  tiny: [[1.5, 1.0], [2, 1.0], [6, 1.15], [9, 1.5], [11, 1.9], [13, 2.2], [22, 2.2]],
+  small: [[1.5, 1.2], [2, 1.2], [6, 1.45], [9, 1.8], [11, 2.15], [13, 2.4], [22, 2.4]],
+  glow: [[1.5, 1.4], [2, 1.4], [4, 1.7], [6, 2.0], [8, 2.4], [10, 2.7], [13, 2.8], [22, 2.8]],
+  generic: [[1.5, 1.5], [2, 1.5], [4, 1.8], [6, 2.1], [8, 2.4], [10, 2.7], [13, 2.8], [22, 2.8]],
+};
 
-/** 해역 경보 링 — 지리를 가리지 않게 줌인할수록 화면 반지름이 줄어든다 (RING_RADIUS_BY_ZOOM 은 줌인할수록 커져 48px 로 고정된다) */
+export const CIRCLE_RADIUS_BY_ZOOM: ZoomExpr = (() => {
+  const stops: unknown[] = [];
+  for (const z of ZOOM_STOPS) {
+    stops.push(z, [
+      "case",
+      ["<", ["get", "angularRadius"], TINY_DOT_ANGULAR_RADIUS_MAX],
+      lerpTable(POINT_RADIUS_TABLES.tiny, z),
+      ["<", ["get", "angularRadius"], SMALL_DOT_ANGULAR_RADIUS_MAX],
+      lerpTable(POINT_RADIUS_TABLES.small, z),
+      ["has", "glow"],
+      lerpTable(POINT_RADIUS_TABLES.glow, z),
+      lerpTable(POINT_RADIUS_TABLES.generic, z),
+    ]);
+  }
+  return ["interpolate", ["linear"], ["zoom"], ...stops];
+})();
+
+/**
+ * map-points-glow — 인프라 점 뒤 반투명 후광 반지름(px). 저줌 2.5~4px → 고줌 최대 8px.
+ * (예전엔 줌 12에서 26px · blur 0.9라 점마다 큰 원이 번졌다)
+ */
+export const GLOW_HALO_RADIUS_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 2.5, 3, 3, 5, 4, 8, 5.5, 12, 7, 16, 8,
+];
+
+/** map-points-glow 불투명도 — 은은하게만 (고줌에서 더 옅게) */
+export const GLOW_HALO_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.4, 4, 0.32, 8, 0.24, 12, 0.18,
+];
+
+/** 해역 경보 링 — 지리를 가리지 않게 줌인할수록 화면 반지름이 줄어든다 */
 export const SEA_ALERT_RING_KINDS = new Set(["choke-glow", "ship-movement"]);
 
 export const SEA_ALERT_RING_RADIUS_BY_ZOOM: ZoomExpr = [
@@ -132,120 +169,146 @@ export const SEA_ALERT_RING_OPACITY_BY_ZOOM: ZoomExpr = [
  * 지구본 저줌의 채움 링(클러스터·분쟁·열점 반경 · `map-rings`) — 2026-12-26, 필성 지시.
  *
  * 예전엔 줌과 무관하게 `circle-opacity: 0.35`라 우크라이나·중동에서 여러 링이 겹쳐 꽉 찬
- * 주황·빨강 원 덩어리가 됐다. 전역 저줌에서는 채움을 크게 낮추고 1px 반투명 테두리 위주로 둔다.
+ * 주황·빨강 원 덩어리가 됐다. 전역 저줌에서는 채움을 크게 낮추고 얇은 반투명 테두리 위주로
+ * 둔다. 고줌에서도 채움은 0.2 이하로 낮게 유지한다(2026-12-27 「낮춰 극단적으로」).
  */
 export const RING_FILL_OPACITY_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
-  1.5, 0.06, 3.4, 0.1, 5, 0.22, 7, 0.35,
+  1.5, 0.06, 3.4, 0.1, 5, 0.16, 7, 0.2, 10, 0.16, 14, 0.12,
 ];
 
-/** 지구본 저줌의 링 테두리 — 1px 선이 남아 “어디가 끓는지”를 그린다 */
+/** 지구본 저줌의 링 테두리 — 얇은 선이 남아 “어디가 끓는지”를 그린다 */
 export const RING_STROKE_OPACITY_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
   1.5, 0.5, 3.4, 0.62, 5, 0.85, 7, 1,
 ];
 
-export const RING_RADIUS_BY_ZOOM: ZoomExpr = angularScaleByZoom(
-  "angularRadius",
-  14,
-  0.5,
-  2,
-  MAX_ANGULAR_POINT_RADIUS_PX,
-);
+/** 링 테두리 굵기(px) — 0.7~1px 얇은 고리 */
+export const RING_STROKE_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.7, 8, 1,
+];
 
-/** 일반 path 굵기 */
-export const LINE_WIDTH_BY_ZOOM: ZoomExpr = angularScaleByZoom(
-  "strokeAngular",
-  5.5,
-  2,
-  0.35,
-  MAX_ANGULAR_LINE_WIDTH_PX,
-);
+/**
+ * 일반 열점·클러스터 링 반지름(px) — 각반경 비례는 유지하되 어느 줌에서도 12px 상한.
+ * (줌 4~5에서 48px로 고정되던 링이 확대하면 원 덩어리로 화면을 덮었다)
+ */
+const RING_FACTOR_TABLE: Array<[number, number]> = [
+  [0, 14], [1.5, 14], [3, 15], [5, 15], [7, 14], [10, 13], [14, 12], [22, 12],
+];
 
-/** 케이블 — 멀리 굵고 가까이 가늘게 (줌인에서도 최소 굵기 유지) */
+export const RING_RADIUS_BY_ZOOM: ZoomExpr = (() => {
+  const stops: unknown[] = [];
+  for (const z of ZOOM_STOPS) {
+    stops.push(z, [
+      "min",
+      MAX_RING_RADIUS_PX,
+      ["max", 4, ["*", ["get", "angularRadius"], lerpTable(RING_FACTOR_TABLE, z)]],
+    ]);
+  }
+  return ["interpolate", ["linear"], ["zoom"], ...stops];
+})();
+
+/**
+ * 기본 path 굵기 계수 — strokeAngular(0.4~3.6)에 곱해 저줌 0.4~0.65px · 고줌 ≤1.4px.
+ */
+const DEFAULT_PATH_FACTOR_TABLE: Array<[number, number]> = [
+  [0, 0.16], [1.5, 0.18], [3, 0.22], [5, 0.3], [7, 0.42], [10, 0.6], [14, 0.72], [22, 0.72],
+];
+/** 기본 path 굵기 바닥(px) */
+const PATH_WIDTH_FLOOR_PX = 0.4;
+
+/** 일반 path 굵기(px) — 저줌 0.4~0.65 → 고줌 최대 1.4 */
+export const LINE_WIDTH_BY_ZOOM: ZoomExpr = (() => {
+  const stops: unknown[] = [];
+  for (const z of ZOOM_STOPS) {
+    const factor = lerpTable(DEFAULT_PATH_FACTOR_TABLE, z);
+    stops.push(z, [
+      "min",
+      MAX_PATH_LINE_WIDTH_PX,
+      ["max", PATH_WIDTH_FLOOR_PX, ["*", ["get", "strokeAngular"], factor]],
+    ]);
+  }
+  return ["interpolate", ["linear"], ["zoom"], ...stops];
+})();
+
+/** 케이블 — 멀리 0.6px · 가까이 0.42px (줌인할수록 가늘어짐) */
 export const CABLE_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  1.2,
-  2.6,
-  9,
-  0.55,
+  1.2, 0.6,
+  5, 0.52,
+  9, 0.46,
+  14, 0.42,
 ];
 
-/** DFC·BRI 코리도어 — 반투명 폴리곤 띠처럼 보이도록 굵게 */
+/** DFC·BRI 코리도어 — 지도에서는 회랑 탭으로 빠졌지만, 만약 그려져도 1.4px 상한 */
 export const CORRIDOR_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  1,
-  7.5,
-  3,
-  9.5,
-  6,
-  12,
-  10,
-  10,
+  1, 1.1,
+  3, 1.3,
+  6, 1.4,
+  10, 1.4,
 ];
 
-/** 축 연결 — 멀리서도 안 사라지게 바닥 굵기 */
+/** 축 연결 — 지도에서는 회랑 탭으로 빠졌지만, 만약 그려져도 1.4px 상한 */
 export const FLOW_ARC_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  1,
-  2.4,
-  3,
-  2.8,
-  6,
-  3.4,
-  10,
-  2.6,
+  1, 1.0,
+  3, 1.15,
+  6, 1.3,
+  10, 1.4,
 ];
-
-/** 위 두 테이블을 JS에서 평가 — 스톱 안쪽에 상수로 박기 위해 */
-function lerpTable(stops: Array<[number, number]>, z: number): number {
-  if (z <= stops[0]![0]) return stops[0]![1];
-  const last = stops[stops.length - 1]!;
-  if (z >= last[0]) return last[1];
-  for (let i = 0; i < stops.length - 1; i += 1) {
-    const [z0, v0] = stops[i]!;
-    const [z1, v1] = stops[i + 1]!;
-    if (z >= z0 && z <= z1) {
-      const t = z1 === z0 ? 0 : (z - z0) / (z1 - z0);
-      return v0 + (v1 - v0) * t;
-    }
-  }
-  return last[1];
-}
 
 const CABLE_TABLE: Array<[number, number]> = [
-  [1.2, 2.6],
-  [9, 0.55],
+  [1.2, 0.6],
+  [5, 0.52],
+  [9, 0.46],
+  [14, 0.42],
 ];
 const FLOW_TABLE: Array<[number, number]> = [
-  [1, 2.4],
-  [3, 2.8],
-  [6, 3.4],
-  [10, 2.6],
+  [1, 1.0],
+  [3, 1.15],
+  [6, 1.3],
+  [10, 1.4],
+];
+/** DFC·BRI — 지도 오버레이에서는 걷어 냈지만 표는 1.4px 상한으로 맞춰 둔다 */
+const CORRIDOR_TABLE: Array<[number, number]> = [
+  [1, 1.1],
+  [3, 1.3],
+  [6, 1.4],
+  [10, 1.4],
+];
+/** 파이프 — 저줌 0.4px → 고줌 0.8px */
+const PIPELINE_TABLE: Array<[number, number]> = [
+  [1.2, 0.4],
+  [4, 0.48],
+  [7, 0.58],
+  [10, 0.7],
+  [14, 0.8],
 ];
 /**
- * DFC·BRI — 굵은 띠로 복원 (한때 "선처럼 얇게"로 7.5–12px → ~1/5–1/6까지 깎았던 걸
- * 유저가 그 굵은 폴리곤 느낌이 더 멋있었다고 해서 원래 폭으로 되돌림).
+ * 해상 항로(maritime-flow) 코어 — 2026-12-27 「해상항로 레이어는 끊어지게 말고 부드럽게」.
+ * #1326 픽셀 상한(≤1.4px)은 그대로 지키되, 0.4px 바닥에 걸려 저투명과 겹쳐 점선처럼
+ * 끊겨 보이던 코어를 0.85px 이상으로 올려 이어지게 한다.
+ * Major(0.72) > Middle(0.52) > Minor(0.38) 위계는 strokeAngular 계수로 유지.
  */
-const CORRIDOR_TABLE: Array<[number, number]> = [
-  [1, 7.5],
-  [3, 10],
-  [6, 12],
-  [10, 10],
+const MARITIME_FACTOR_TABLE: Array<[number, number]> = [
+  [1.5, 0.95],
+  [3, 1.05],
+  [5, 1.2],
+  [7, 1.4],
+  [10, 1.65],
+  [14, 1.9],
+  [22, 1.9],
 ];
-/** 파이프 — 멀리 0.1 · 가까이 ≤0.6 */
-const PIPELINE_TABLE: Array<[number, number]> = [
-  [1.2, 0.1],
-  [4, 0.22],
-  [7, 0.4],
-  [10, 0.6],
-];
+/** 해상 항로 코어 굵기 바닥(px) — 이 아래로 내려가면 서브픽셀 안티에일리어싱으로 끊겨 보인다 */
+export const MARITIME_PATH_WIDTH_FLOOR_PX = 0.85;
 
 /**
  * ⚠️ 중첩 순서가 중요하다.
@@ -260,7 +323,7 @@ const PIPELINE_TABLE: Array<[number, number]> = [
 export const PATH_LINE_WIDTH_BY_ZOOM: ZoomExpr = (() => {
   const stops: unknown[] = [];
   for (const z of ZOOM_STOPS) {
-    const defaultFactor = 5.5 * Math.pow(2, z - 2);
+    const defaultFactor = lerpTable(DEFAULT_PATH_FACTOR_TABLE, z);
     stops.push(z, [
       "case",
       ["==", ["get", "widthMode"], "cable"],
@@ -271,15 +334,92 @@ export const PATH_LINE_WIDTH_BY_ZOOM: ZoomExpr = (() => {
       lerpTable(CORRIDOR_TABLE, z),
       ["==", ["get", "widthMode"], "pipeline"],
       lerpTable(PIPELINE_TABLE, z),
+      ["==", ["get", "widthMode"], "maritime"],
       [
         "min",
-        MAX_ANGULAR_LINE_WIDTH_PX,
-        ["max", 0.35, ["*", ["get", "strokeAngular"], defaultFactor]],
+        MAX_PATH_LINE_WIDTH_PX,
+        [
+          "max",
+          MARITIME_PATH_WIDTH_FLOOR_PX,
+          ["*", ["get", "strokeAngular"], lerpTable(MARITIME_FACTOR_TABLE, z)],
+        ],
+      ],
+      [
+        "min",
+        MAX_PATH_LINE_WIDTH_PX,
+        ["max", PATH_WIDTH_FLOOR_PX, ["*", ["get", "strokeAngular"], defaultFactor]],
       ],
     ]);
   }
   return ["interpolate", ["linear"], ["zoom"], ...stops];
 })();
+
+/**
+ * 해상 항로 뒤 후광 굵기(px) — 코어(0.85~1.4px)를 감싸는 은은한 실 띠. 2.8px 상한 유지.
+ * (예전엔 strokeAngular × 5.6까지 그대로 커져 해상 항로가 굵은 띠로 번졌다 — #1326에서 2.8px로 막음)
+ * 2026-12-27: 코어가 #1326에서 0.4px로 내려가 끊겨 보이던 것을 올리며, 후광을 줌 표 기반으로
+ * 넓게(1.9→2.8px) 두어 코어 가장자리를 부드럽게 감싼다.
+ */
+export const MARITIME_GLOW_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 1.9, 4, 2.1, 7, 2.4, 10, 2.6, 14, 2.8, 22, 2.8,
+];
+
+/** 해상 항로 후광 불투명도 — 색 alpha(≈0.46)와 곱해져 실효 0.07~0.16의 은은한 번짐 */
+export const MARITIME_GLOW_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.35, 3, 0.32, 6, 0.28, 10, 0.24, 14, 0.2, 22, 0.16,
+];
+export const MARITIME_GLOW_BLUR_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.6, 6, 0.85, 12, 1.0,
+];
+/**
+ * 해상 항로 코어 가장자리 번짐(px) — 0.85~1.4px 얇은 선의 픽셀 계단(끊김)을 눕힌다.
+ * 값이 크면 선이 뿌옇게 번지므로 0.35px 이하로만 둔다.
+ */
+export const MARITIME_CORE_BLUR_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.2, 8, 0.3, 14, 0.35,
+];
+
+/**
+ * CRINK 인프라 — 파이프라인·송전선 halo/core와 점. 줄곧 고줌에서만 켜지지만
+ * 선 굵기 상한(코어 ≤1.4px · 후광 ≤2.4px)과 점 반지름 상한(≤2px · 후광 ≤6px)을 지킨다.
+ */
+export const CRINK_PIPELINE_GLOW_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 9, 1.0, 12, 1.6, 16, 2.4,
+];
+export const CRINK_PIPELINE_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 9, 0.5, 12, 0.85, 16, 1.2,
+];
+export const CRINK_PIPELINE_GLOW_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 9, 0.1, 12, 0.14, 16, 0.18,
+];
+export const CRINK_PIPELINE_GLOW_BLUR_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 9, 0.6, 16, 1.0,
+];
+export const CRINK_POWER_GLOW_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 6, 0.8, 10, 1.4, 14, 2.0, 16, 2.4,
+];
+export const CRINK_POWER_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 6, 0.4, 10, 0.55, 16, 1.1,
+];
+export const CRINK_POWER_GLOW_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 6, 0.1, 10, 0.14, 16, 0.18,
+];
+export const CRINK_POWER_GLOW_BLUR_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 6, 0.6, 16, 1.0,
+];
+export const CRINK_POINTS_GLOW_RADIUS_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 9, 2.5, 12, 4, 16, 6,
+];
+export const CRINK_POINTS_GLOW_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 9, 0.12, 16, 0.2,
+];
+export const CRINK_POINTS_RADIUS_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 9, 1.0, 16, 2.0,
+];
 
 export const LABEL_TEXT_SIZE_BY_ZOOM: ZoomExpr = [
   "interpolate",
@@ -421,7 +561,9 @@ export function buildPathsGeoJson<T>(
               ? "corridor"
               : kind && FLOW_ARC_KINDS.has(kind)
                 ? "flow"
-                : "angular";
+                : kind && MARITIME_KINDS.has(kind)
+                  ? "maritime"
+                  : "angular";
       const properties = {
         index,
         color: accessors.color(item),
@@ -664,7 +806,7 @@ export function buildHeatmapGeoJson(
   }));
 }
 
-export { asFn, angularToPixelRadius };
+export { asFn };
 
 export type GlobeLayerProps = Record<string, unknown>;
 
