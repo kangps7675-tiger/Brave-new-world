@@ -113,6 +113,8 @@ export const STATIC_KIND_LABELS: Record<StaticPoint["kind"], string> = {
   "strategic-missile-base": "전략미사일 부대",
   "missile-test-site": "미사일 시험장",
   "lng-terminal": "액화가스 터미널",
+  "oil-refinery": "정유공장",
+  dam: "대형 댐",
   chokepoint: "해상 초크포인트",
   "logistics-hub": "핵심 물류 거점",
   "submarine-tunnel": "해저터널",

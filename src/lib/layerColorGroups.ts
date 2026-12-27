@@ -104,6 +104,8 @@ export function staticKindColorGroup(
     case "resource":
     case "nuclear-site":
     case "lng-terminal":
+    case "oil-refinery":
+    case "dam":
       return "energy";
     case "cable-landing":
     case "internet-exchange":
@@ -153,6 +155,8 @@ const KIND_ALPHA: Record<string, number> = {
   resource: 0.86,
   "nuclear-site": 0.9,
   "lng-terminal": 0.88,
+  "oil-refinery": 0.86,
+  dam: 0.84,
   "gem-nuclear": 0.9,
   "gem-oil-gas-plant": 0.86,
   "gem-oil-gas-extraction": 0.84,

@@ -24,6 +24,8 @@ const STATIC_KIND: Record<string, Bi> = {
   "sanctions-entity": { ko: "제재 대상", en: "Sanctions entity" },
   "space-launch": { ko: "우주 발사", en: "Space launch" },
   "lng-terminal": { ko: "액화가스 터미널", en: "LNG terminal" },
+  "oil-refinery": { ko: "정유공장", en: "Oil refinery" },
+  dam: { ko: "대형 댐", en: "Large dam" },
   chokepoint: { ko: "해상 초크포인트", en: "Maritime chokepoint" },
   "logistics-hub": { ko: "핵심 물류 거점", en: "Logistics hub" },
   "submarine-tunnel": { ko: "해저터널", en: "Submarine tunnel" },
