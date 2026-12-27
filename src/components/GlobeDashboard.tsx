@@ -7222,6 +7222,11 @@ function GlobeDashboardView({
   const openConflictClusterSources = useCallback((marker: ConflictEventHtmlMarker) => {
     setWarClusterSpot(marker);
   }, []);
+  /** 속보 점(news-stream-neon)의 원형 숫자 배지 → 관점 N개 목록(우측 사이드바, flyTo 없음) */
+  const [streamPerspSpot, setStreamPerspSpot] = useState<NewsStreamNeonMarker | null>(null);
+  const openStreamPerspectives = useCallback((marker: NewsStreamNeonMarker) => {
+    setStreamPerspSpot(marker);
+  }, []);
 
   /**
    * 지도·글로브 클릭/호버 핸들러 (openSelection · 공습 포커스 · 선택/호버 · point/path/polygon/globe 클릭) —
@@ -7307,6 +7312,7 @@ function GlobeDashboardView({
     openNavalActivityDetail,
     openSwingBlocDetail,
     openConflictClusterSources,
+    openStreamPerspectives,
   });
 
   /**
