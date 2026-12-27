@@ -13,6 +13,7 @@
 - **우측 그룹 범례(`src/components/globe/OsintGroupedLegend.tsx`)**: 첫 진입엔 접힌 칩(`범례 N/M`, `data-osint-legend`)만. 펼치면 그룹별 on/total·레이어별 토글·실제 불러온 건수(없으면 `—`)·출처·설명 카드. `rightRailTop()` 자리에 fixed, `zc("mapControl")`.
 - **속보 점 클릭**: `GlobeDashboard`의 `openDossierById`는 이제 `flyThenOpen`을 쓰지 않는다(카메라 고정 — 「눌렀다고 애먼데 확대되지 않게」). `handleNewsSpotClick`이 `newsSpotCluster`(250km·7일, `nearbyItems` 재사용)로 겹친 속보를 묶고 여럿이면 `NewsSpotSidebar`(건수 배지·실제 판정 칩·ESC/✕ 닫기)를 띄운다.
 - **하단 재생 알약**: `PreEventTimeScrubber` 접힌 칩을 `LIVE | 24h | 72h` 알약으로, 펼친 바에 `data-scrubber-quick` 빠른 이동을 더했다.
+- **실험실 게이트 해제(2026-12-27)**: 관측창 핵심 범례 11개(`src/lib/observeLegend.ts`)가 쓰는 키 20개 중 `src/lib/layerLab.ts`의 `LAB_LAYER_KEYS`에 남아 있던 16개(해저케이블·해상 항로·AI 데이터센터·IXP·유·가스·해저 배관·GEM 발전소 8종·LNG 터미널)를 뺐다. 이 16개가 남아 있어 운영 사이트에서 11개 중 7개가 `enforceLabTier`에 걸려 조용히 꺼졌고, FIRMS·군용기·GPS 교란·정유시설 4개만 켜졌다(필성 제보 「11개에서도 4개밖에 안켜짐」). 레이어 패널 항목 id 8개(cables·shipping·ixp·ai-dc·oil-pipelines·gas-pipelines·lng-terminals·subsea-pipelines)도 `LAB_PANEL_ITEM_IDS`에서 뺐다. 대형 댐(`showDams`)·정유시설(`showOilRefineries`)은 원래 실험실 목록 밖이었다. GEM 광산·산업 7종(coal-mines·coal-terminals·oil-gas-extraction·iron-ore·cement·steel·chemicals)과 121 전체 범례의 나머지 실험실 키(65개 항목)는 그대로 막아 둔다 — 121 범례에서 토글해도 꺼진다. 정본 테스트 `src/lib/observeLegendPersistence.test.ts`(운영 `NODE_ENV=production`·기본 free 티어에서 `loadLayerPrefs`·`applyLayerPrefs` 경로·토글 왕복을 거쳐 11/11, 유료 티어에서는 계약 게이트가 GPS 교란만 따로 막는다는 점도 기록).
 - **한계**: 이 환경에서 전체 `tsc`·전체 vitest는 메모리 부족으로 돌리지 못해 바뀐 파일 범위로만 확인했다. 지구본 위 실제 모습은 WebGL이 없어 찍어 보지 못했다.
 
 ## 손맛 UX 3종과 우측 UI 역할 분리 (2026-12-27, 필성 지시)
@@ -594,7 +595,7 @@ Ultra-Lite를 끌 때 지도가 다시 그려지고 레이어와 소스가 붙�
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
 새 레이어·패널·모드는 **케이스 파일(기사 확인)의 증거 또는 판정에 연결될 때만** 노출한다.
-발전소·철도·케이블·사일로·국경선처럼 속보의 원본이 아닌 지도 백과는 넣지 않는다. 그 층은 `src/lib/layerLab.ts`에서 항상 꺼 두고, 데이터 파일은 저장소에 두지 않는다. `NEXT_PUBLIC_LAB=1`로 되살리지 않는다.
+발전소·철도·케이블·사일로·국경선처럼 속보의 원본이 아닌 지도 백과는 넣지 않는다. 그 층은 `src/lib/layerLab.ts`에서 항상 꺼 두고, 데이터 파일은 저장소에 두지 않는다. `NEXT_PUBLIC_LAB=1`로 되살리지 않는다. (2026-12-27 예외 — 관측창 핵심 범례 11개가 쓰는 인프라 16키는 위 「OSINT 관측창 시각 체계」의 「실험실 게이트 해제」대로 해제했다.)
 군사 OSINT 층(기지·항모·핵잠·핵시설)은 위 「제품 컨셉」 조건을 채우고 사건·속보에서 열리는 곳이 있을 때만 둔다. 그 조건이 있어도 발전소·철도·케이블 같은 지도 백과 층은 계속 막는다.
 예외 하나: 지구본 둘레의 해·달과 뒤쪽 하늘(`CelestialOverlay`·`StarField`, 2026-12-16)은 케이스 파일과 무관한 배경이다. 값은 `src/lib/celestial.ts`가 날짜로 직접 계산하고 외부 호출은 없다. 아래 「2026-12-16 실제 하늘」을 따른다. 클릭을 받지 않고, 해·달은 레이어 패널 「배경 → 해와 달」(`showCelestial`, 기본 켜짐)에서 끈다. 속보·판정 화면 위로 올라오지 않는다.
 화면 모드는 지정학 하나이며, 위성(세슘) 모드는 2026-11-06에 막고 4단계에서 코드까지 없앴다(아래 세슘 제거 항목).
