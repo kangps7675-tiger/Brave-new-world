@@ -75,7 +75,7 @@ export function SoundMuteControl({
         onClick={() => setSoundEnabled(!soundEnabled)}
         className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition ${
           soundEnabled
-            ? "border-amber-300/40 bg-amber-400/12 hover:border-amber-200/55"
+            ? "border-amber-300/40 bg-amber-400/10 hover:border-amber-200/55"
             : "border-slate-500/40 bg-slate-800/50 hover:border-slate-400/50"
         } ${className}`}
       >

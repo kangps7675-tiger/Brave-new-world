@@ -18,6 +18,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  *  3) 요청 하나의 글자 수를 제한한다(라우트가 쓴다).
  *
  * 공식 키가 없어 비공식 gtx만 쓰는 배포는 요금이 없으므로 상한을 적용하지 않는다.
+ * 공식 키가 있으면 상한에 걸리거나 공급자가 실패해도 gtx로 넘어가지 않고 원문을 둔다(`configuredProviders`).
  */
 
 /** 글 하나의 상한. 기사 본문 발췌(800자)보다 넉넉하다 */
@@ -40,7 +41,8 @@ export function dailyCharBudget(env: Env = process.env): number {
 
 /** 요금이 드는 공급자가 첫째로 잡히는가. `paid: true` 면 값이 드는 Anthropic 도 후보에 들어간다 */
 export function usesPaidProvider(env: Env = process.env, opts: { paid?: boolean } = {}): boolean {
-  return configuredProviders(env, opts)[0] !== "gtx";
+  const first = configuredProviders(env, opts)[0];
+  return first !== undefined && first !== "gtx";
 }
 
 /** 요금이 드는 공식 공급자가 첫째로 잡히는가 */

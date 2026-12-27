@@ -37,7 +37,7 @@ const links = new Map<string, NewsMarketLink>([
   ],
 ]);
 
-function desk(props: { lang?: "ko" | "en"; initialTab?: "flash" | "market" } = {}): string {
+function desk(props: { lang?: "ko" | "en" } = {}): string {
   return renderToStaticMarkup(
     createElement(LiveFlashDesk, {
       lang: props.lang ?? "ko",
@@ -49,23 +49,23 @@ function desk(props: { lang?: "ko" | "en"; initialTab?: "flash" | "market" } = {
       onBackToInbox: () => undefined,
       onGoToLocation: () => undefined,
       marketLinks: links,
-      initialTab: props.initialTab,
     }),
   );
 }
 
 /**
- * 우측 창은 「시그널 데스크」(SIGNAL DESK) — 옛 Figma 「오른쪽 패널 개선안」의 색 한 벌
- * (#02040a/#0f172a/#1e293b/#334155)과 판정 신호색은 유지하되, 일반 속보 기사 목록은
- * 하단 「속보 피드」로 내려가고 우측에는 시그널 보드·트리거·CRINK·1차 원문만 남긴다.
+ * 우측 창은 「속보」(FLASHES) — 2026-12-26 대개편.
+ * 옛 Figma 「오른쪽 패널 개선안」의 색 한 벌(#02040a/#0f172a/#1e293b/#334155)과 판정 신호색은 유지하고,
+ * 속보 카드 목록만 남긴다 — 시그널 보드·UKMTO·국방부·군사동향·인물·보고서함은 하단 서랍으로 내렸다.
  */
-describe("시그널 데스크 · 오른쪽 패널", () => {
-  it("머리말은 시그널 데스크와 건수만 적는다", () => {
+describe("속보 창 · 오른쪽 패널", () => {
+  it("머리말은 속보(FLASHES)와 건수만 적는다", () => {
     const html = desk();
-    expect(html).toContain("시그널 데스크");
+    expect(html).toContain(">속보<");
     expect(html).toContain('data-desk-total="true">3');
     expect(html).toContain("건");
-    expect(desk({ lang: "en" })).toContain("SIGNAL DESK");
+    expect(desk({ lang: "en" })).toContain("FLASHES");
+    expect(html).not.toContain("시그널 데스크");
   });
 
   it("판정 막대는 Figma 신호색 네 가지로 확인·유력·단독 보도·자료 없음을 적는다", () => {
@@ -81,33 +81,37 @@ describe("시그널 데스크 · 오른쪽 패널", () => {
     expect(html).toContain("자료 없음");
   });
 
-  it("탭은 시그널·인물·예측시장·보고서함 네 칸이다", () => {
+  it("탭 줄은 없고 속보 카테고리 칩 다섯만 선다", () => {
     const html = desk();
-    expect(html).toContain("<span>시그널</span>");
-    expect(html).toContain("<span>인물</span>");
-    expect(html).toContain("<span>예측시장</span>");
-    expect(html).toContain("<span>보고서함</span>");
+    expect(html).not.toContain("data-desk-tabs");
+    expect(html).toContain("data-desk-signal-tabs");
+    for (const label of ["전체", "거시·국채", "에너지·해운", "통상·제재", "안보·전보"]) {
+      expect(html).toContain(label);
+    }
+    for (const id of ["ukmto", "defense", "mil"]) {
+      expect(html).not.toContain(`data-desk-cat-tab="${id}"`);
+    }
   });
 
-  it("시그널 탭에는 시그널 보드·1차 원문만 남기고, 일반 기사 카드·「지금 가장 중요」·원문 피드를 그리지 않는다", () => {
+  it("속보 탭 본문은 속보 카드 목록이고, 시그널 보드·1차 원문 피드는 그리지 않는다", () => {
     const html = desk();
-    expect(html).toContain("data-flash-signal-board");
-    expect(html).toContain("PRIMARY RECORD");
+    expect(html).toContain("data-flash-card");
+    expect(html).toContain("Fig strait closed after tanker seizure item 0");
+    expect(html).not.toContain("data-flash-signal-board");
+    expect(html).not.toContain("data-flash-inbox-primary-feed");
     expect(html).not.toContain("data-flash-featured");
     expect(html).not.toContain("지금 가장 중요");
     expect(html).not.toContain("data-flash-latest-label");
     expect(html).not.toContain("속보 · 원문 피드");
-    // 기사 목록은 하단 「속보 피드」로 갔다
-    expect(html).not.toContain("Fig strait closed after tanker seizure item 0");
-    expect(html).not.toContain("data-flash-card");
   });
 
-  it("예측시장 탭의 연동 카드 목록은 시각과 출처를 따로 적고, 세로 구분선은 1px #334155 계열이다", () => {
-    const html = desk({ initialTab: "market" });
+  it("연동 카드 목록은 시각과 출처를 따로 적고, 세로 구분선은 1px #334155 계열이다", () => {
+    const html = desk();
     expect(html).toContain("data-flash-card");
     expect(html).toMatch(/\d{2}:\d{2}/);
     expect(html).toContain("Telegram");
     expect(html).toContain("data-polymarket-news-badge");
+    expect(html).toContain("예측시장 연동");
     const src = read("./LiveFlashDesk.tsx");
     expect(src).toContain('const TERM_ROW = "rgba(51,65,85,0.7)"');
     expect(src).toContain('const TERM_RAISED = "#1e293b"');

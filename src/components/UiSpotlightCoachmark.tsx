@@ -153,34 +153,34 @@ export function UiSpotlightCoachmark({
       ? {
           ring: "border-emerald-300/90",
           text: "text-emerald-100",
-          card: "border-emerald-300/30 bg-[#0a1f18]/95 text-emerald-50",
+          card: "border-emerald-300/30 bg-[#0a1f18] text-emerald-50",
           btn: "border-emerald-300/30 text-emerald-100/90 hover:bg-emerald-400/15",
         }
       : accent === "amber"
         ? {
             ring: "border-amber-300/90",
             text: "text-amber-100",
-            card: "border-amber-300/30 bg-[#1a1408]/95 text-amber-50",
+            card: "border-amber-300/30 bg-[#1a1408] text-amber-50",
             btn: "border-amber-300/30 text-amber-100/90 hover:bg-amber-400/15",
           }
         : accent === "rose"
           ? {
               ring: "border-red-400/90",
               text: "text-red-100",
-              card: "border-red-400/35 bg-[#1a0a0e]/96 text-red-50",
+              card: "border-red-400/35 bg-[#1a0a0e] text-red-50",
               btn: "border-red-400/35 text-red-100/90 hover:bg-red-400/15",
             }
           : accent === "violet"
             ? {
                 ring: "border-violet-300/90",
                 text: "text-violet-100",
-                card: "border-violet-300/35 bg-[#120e18]/96 text-violet-50",
+                card: "border-violet-300/35 bg-[#120e18] text-violet-50",
                 btn: "border-violet-300/35 text-violet-100/90 hover:bg-violet-400/15",
               }
             : {
                 ring: "border-sky-300/90",
                 text: "text-sky-200",
-                card: "border-sky-300/30 bg-[#0a1830]/95 text-sky-50",
+                card: "border-sky-300/30 bg-[#0a1830] text-sky-50",
                 btn: "border-sky-300/30 text-sky-100/90 hover:bg-sky-400/15",
               };
 

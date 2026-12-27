@@ -12,17 +12,18 @@
 ## 순서
 
 1. **Resend에 도메인 추가.** Resend 대시보드 → Domains → Add Domain에 `crosscheckglobe.com`을 넣는다. 지역은 한 번 정하면 못 바꾸니 한국과 가까운 Tokyo(`ap-northeast-1`)를 고른다.
-2. **가비아 DNS에 레코드 3개 추가.** My가비아 → 도메인 → `crosscheckglobe.com` DNS 관리 → 레코드 수정. 값은 Resend 도메인 화면에 뜬 것을 그대로 복사한다. 호스트 칸에는 도메인을 빼고 적는다(`send`, `send.crosscheckglobe.com` 아님).
+2. **가비아 DNS에 레코드 4개 추가.** My가비아 → 도메인 → `crosscheckglobe.com` DNS 관리 → 레코드 수정. 값은 Resend 도메인 화면에서 줄마다 있는 복사 버튼으로 전체를 가져온다(화면에는 가운데가 `[...]`로 잘려 보인다). 호스트 칸에는 도메인을 빼고 적는다(`send`, `send.crosscheckglobe.com` 아님).
 
-   | 타입 | 호스트 | 값 | 우선순위 |
-   |---|---|---|---|
-   | MX | `send` | Resend 화면의 값 (모양: `feedback-smtp.<지역>.amazonses.com`) | 10 |
-   | TXT | `send` | Resend 화면의 값 (모양: `v=spf1 include:amazonses.com ~all`) | |
-   | TXT | `resend._domainkey` | Resend 화면의 DKIM 값 (`p=`로 시작, 도메인마다 다름) | |
+   2026-12-25 Resend 화면 기준(예전 안내의 MX·SPF TXT 대신 CNAME 두 개를 준다):
 
-   선택: TXT `_dmarc`에 `v=DMARC1; p=none;`. Gmail은 하루 대량 발신자에게 DMARC를 요구한다. 지금 규모에서는 없어도 보내지지만 넣어 두면 나중에 다시 손댈 일이 없다.
+   | 타입 | 호스트 | 값 |
+   |---|---|---|
+   | TXT | `resend._domainkey` | DKIM 값 (`p=`로 시작, 도메인마다 다름) |
+   | CNAME | `rsend` | Resend 화면의 값 (`...mta.net`으로 끝남) |
+   | CNAME | `send` | Resend 화면의 값 (`...mta.net`으로 끝남) |
+   | TXT | `_dmarc` | `v=DMARC1; p=none;` (Resend 권장) |
 
-   이 레코드들은 `send`와 `resend._domainkey` 아래에만 생기므로 사이트 A 레코드(`216.150.1.1`)와 www 연결은 건드리지 않는다.
+   가비아가 CNAME 값에서 오류를 내면 값 끝에 점(`.`)을 붙인다. 이 레코드들은 `resend._domainkey`·`rsend`·`send`·`_dmarc` 아래에만 생기므로 사이트 A 레코드와 www 연결은 건드리지 않는다.
 3. **Resend에서 Verify.** 상태가 `Verified`가 될 때까지 기다린다. DNS가 퍼지는 데 몇 분에서 길면 하루 넘게 걸릴 수 있다.
 4. **워커 시크릿 교체.** 인증이 끝난 뒤에만 한다. 먼저 바꾸면 Resend가 발송을 거절한다.
 

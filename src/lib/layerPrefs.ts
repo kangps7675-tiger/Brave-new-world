@@ -8,6 +8,7 @@ import { enforceLabTier } from "@/lib/layerLab";
 import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON, readFirstVisitDevice, withLowSpecFirstVisitOff } from "@/lib/firstScreenLayers";
 import { DEFAULT_FACTION_MODE, parseFactionMode, type FactionMode } from "@/lib/factionModes";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
+import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
 /*
  * 상업 게이트 — layerPrefGate 는 LayerPrefs 를 **타입으로만** 가져가므로
  * (import type) 런타임 순환 참조가 생기지 않는다.
@@ -26,6 +27,24 @@ const TELEGRAM_DEFAULT_ON_KEY = "straitdesk-telegram-default-on-v1";
 const ESCALATION_DEFAULT_ON_KEY = "straitdesk-escalation-default-on-v1";
 /** 물류망·CRINK 인프라 — 구 기본 ON을 1회 OFF로 정착 (레이어 패널에서 수동 ON) */
 const LOGISTICS_INFRA_DEFAULT_OFF_KEY = "straitdesk-logistics-infra-default-off-v1";
+/**
+ * 관측창 야경 — 2026-12-27 필성 지시(「관측창에서 야경 안 보이게 한다음에 인프라 거기에 넣자」)로
+ * 저장본(구 기본 ON)을 1회 OFF로 정착한다. 그 뒤 사용자가 범례에서 켜면 그대로 둔다.
+ */
+const OBSERVE_NIGHT_OFF_KEY = "straitdesk-observe-night-off-v1";
+/** 저장된 베이스맵 모드 읽기 — ultraLiteMode를 끌어오면 순환 참조가 되므로 키를 직접 본다 */
+const PERF_PREFS_STORAGE_KEY = "straitdesk-perf-v23";
+function readStoredBasemapMode(): "intel" | "terrain" {
+  if (typeof window === "undefined") return "intel";
+  try {
+    const raw = localStorage.getItem(PERF_PREFS_STORAGE_KEY) ?? sessionStorage.getItem(PERF_PREFS_STORAGE_KEY);
+    if (!raw) return "intel";
+    const parsed = JSON.parse(raw) as { basemapMode?: unknown };
+    return parsed.basemapMode === "terrain" ? "terrain" : "intel";
+  } catch {
+    return "intel";
+  }
+}
 
 export type LayerPrefs = {
   /** 전쟁구역 — 빨간 사각+빗금 (combat) */
@@ -146,6 +165,13 @@ export type LayerPrefs = {
    * 클릭하면 「7일 OSINT 보고서」 모달을 연다.
    */
   showCrinkBases: boolean;
+  /** 비군사 전략 인프라(해협에 닿은 에너지 터미널·항만) 라임 별 — 기본 ON */
+  showStrategicInfra: boolean;
+  /**
+   * 주요국 10개국 전군 편제 (지휘부·전구·함대·서비스 본부 공개 목록) — 다이아몬드 마커.
+   * 배경 참조 레이어라 기본 OFF. 레이어 패널 「군사동향」에서 켠다.
+   */
+  showMajorMilitaryOob: boolean;
   /**
    * 핵탄두 보유량 — OWID 국가별 아이콘 + 탄두 수 (핵보유국 좌표).
    * 배경 참조 레이어다. 사건이 아니라 "누가 얼마나 갖고 있나"라서 첫 화면에서는 끄고,
@@ -230,6 +256,13 @@ export type LayerPrefs = {
    * 기본 ON — 첫 화면에서 실사격·훈련 구역이 어디인지 바로 보이게.
    */
   showMilitaryWarningZones: boolean;
+  /**
+   * 미사일·발사체 낙하/탄착 위험구역 — NAVAREA · NOTAM 중 발사체·탄도미사일·재진입·낙하물
+   * 문구가 있는 경보만 모아 빨간 점선 경계 + 앰버 빗금으로 그린다.
+   * 해당 경보가 없을 땐 아무것도 그리지 않는다(빈 상태를 레이어 패널에 표시).
+   * 기본 ON — 신호가 없으면 조용하므로 화면을 방해하지 않는다.
+   */
+  showLaunchHazards: boolean;
   /**
    * 군사 훈련 구역 — 공시·OSINT 다층 (항적만으로 북중러이란 “정확” 불가).
    * 해상(청록)·육상(주황)·합동(보라) 다각형 + 작은 콜아웃 카드.
@@ -434,6 +467,9 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showNuclearSubWatch: true,
   /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
   showCrinkBases: false,
+  showStrategicInfra: true,
+  /** 주요국 전군 편제 — 배경 참조 레이어, 기본 OFF */
+  showMajorMilitaryOob: false,
   /** 핵탄두 보유량 — 배경 참조 레이어, 기본 OFF (#502) */
   showNuclearStockpiles: false,
   showInternetExchanges: false,
@@ -470,6 +506,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showEscalationSignals: true,
   showNavareaWarnings: false,
   showMilitaryWarningZones: true,
+  /** 낙하 위험구역 — 실제 경보가 있을 때만 뜨는 레이어라 기본 ON에서도 평시엔 조용하다 */
+  showLaunchHazards: true,
   showMilitaryExercises: true,
   showChinaTaiwanIncidents: false,
   showChinaJapanIncidents: false,
@@ -519,8 +557,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showCrinkInfraRoad: false,
   showCrinkInfraPipeline: false,
   showCrinkInfraPowerLine: false,
-  /** 밤 경계·야경 — 바로 켜서 살아 있는 지구본을 보여 준다 */
-  showNightSide: true,
+  /** 밤 경계·야경 — 관측창(관측 모드)에서는 기본 OFF (2026-12-27). 범례에서 개별로 켤 수 있다 */
+  showNightSide: false,
   /** 밤 쪽 폭발 섬광 — 확인된 공습만, 레이어 패널 「지도 · 지명」에서 끈다 */
   showStrikeFlash: true,
   labelLanguage: "ko",
@@ -753,10 +791,26 @@ function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
 
 function settleLayerPrefDefaults(prefs: LayerPrefs): LayerPrefs {
   return stripLegacyConflictPrefs(
-    settleLogisticsInfraDefaultOff(
-      settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+    settleObservationNightOff(
+      settleLogisticsInfraDefaultOff(
+        settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+      ),
     ),
   );
+}
+
+/** 관측창 야경 — 저장본의 구 기본 ON(true)을 1회 OFF로 내린다 */
+function settleObservationNightOff(prefs: LayerPrefs): LayerPrefs {
+  if (!shouldPersistLayerPrefs()) return prefs;
+  try {
+    if (!localStorage.getItem(OBSERVE_NIGHT_OFF_KEY)) {
+      localStorage.setItem(OBSERVE_NIGHT_OFF_KEY, "1");
+      return { ...prefs, showNightSide: false };
+    }
+  } catch {
+    /* ignore */
+  }
+  return prefs;
 }
 
 
@@ -783,7 +837,17 @@ export function firstVisitLayerPrefs(base: LayerPrefs): LayerPrefs {
   }
   // 저사양·모바일 첫 진입만 — 장식·고밀도 보조 레이어를 내리고 시작한다.
   // 저장된 prefs가 있으면 이 함수를 타지 않으므로 사용자가 켠 값은 건드리지 않는다.
-  return withLowSpecFirstVisitOff(next, readFirstVisitDevice());
+  const device = readFirstVisitDevice();
+  const withLowSpec = withLowSpecFirstVisitOff(next, device);
+  // OSINT 관측창·지형 보기 기본값 (2026-12-27).
+  //  · 관측창(데스크톱) — 야경 OFF, 신호+인프라 3계열 위계 ON
+  //  · 모바일(좁은 화면) — 가벼운 핵심 신호만 ON, 무거운 인프라 선 OFF
+  //  · 지형 — 전쟁 속보 중심, 인프라 선·점 OFF
+  return applyOsintViewPatch(withLowSpec, osintViewRole({
+    compact: device.compact,
+    weak: device.weak,
+    terrain: readStoredBasemapMode() === "terrain",
+  }));
 }
 
 /**

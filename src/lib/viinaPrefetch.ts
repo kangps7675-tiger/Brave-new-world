@@ -14,7 +14,12 @@ export function ensureViinaRenderSession(): Promise<boolean> {
     credentials: "same-origin",
   })
     .then((res) => res.ok)
-    .catch(() => false);
+    .catch(() => false)
+    .then((ok) => {
+      // 실패한 결과를 기억해 두면 일시 오류 뒤에도 영영 다시 못 부른다
+      if (!ok) sessionReady = null;
+      return ok;
+    });
   return sessionReady;
 }
 

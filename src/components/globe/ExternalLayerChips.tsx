@@ -1,6 +1,13 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useSyncExternalStore } from "react";
+import {
+  getViinaReplayServerState,
+  getViinaReplayState,
+  startViinaReplay,
+  stopViinaReplay,
+  subscribeViinaReplay,
+} from "@/lib/viinaReplayStore";
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { BasemapMode } from "@/lib/basemapMode";
 import { t } from "@/lib/uiStrings";
@@ -66,6 +73,7 @@ export function ExternalLayerChips({
   onFactionModeChange?: (mode: FactionMode) => void;
 }) {
   const en = lang === "en";
+  const replay = useSyncExternalStore(subscribeViinaReplay, getViinaReplayState, getViinaReplayServerState);
   const chips = chipsForMode(mode);
   const control = compact ? "h-7 gap-1 px-1.5" : "h-7 gap-1.5 px-2";
   const label = "font-mono text-micro font-semibold uppercase tracking-wider";
@@ -203,6 +211,22 @@ export function ExternalLayerChips({
             </Fragment>
           );
         })}
+        {mode === "conflict" && replay.available ? (
+          <button
+            type="button"
+            data-viina-replay-button
+            aria-pressed={replay.running}
+            aria-label={en ? "Replay the last 72 hours of VIINA events" : "VIINA 최근 72시간 사건 재생"}
+            title={en ? "Replay the last 72 hours of VIINA events" : "VIINA 최근 72시간 사건 재생"}
+            onClick={() => (replay.running ? stopViinaReplay() : startViinaReplay())}
+            className={`flex shrink-0 items-center rounded-[2px] border border-transparent transition hover:bg-cv-termPanel hover:text-cv-amberText ${label} ${control} ${
+              replay.running ? "text-cv-amberText" : "text-cv-termMuted"
+            }`}
+          >
+            <span aria-hidden className="text-micro leading-none">{replay.running ? "■" : "▶"}</span>
+            <span className="whitespace-nowrap">{en ? "72h replay" : "72시간 재생"}</span>
+          </button>
+        ) : null}
         {onHideHud ? (
           <button
             type="button"

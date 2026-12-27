@@ -368,7 +368,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(header).toContain("border-amber-300/60");
     expect(header).toContain("text-amber-200");
     // 하단 바·모바일 압축 게이트에도 베타 표기
-    expect(html).toContain("VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA");
+    expect(html).toContain("CCG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA");
+    expect(html).not.toContain("VG / 01");
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect((src.match(/data-landing-beta-badge/g) ?? []).length).toBe(2);
     expect(src).toContain("BETA NOTICE");

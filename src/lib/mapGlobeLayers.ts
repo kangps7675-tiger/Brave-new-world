@@ -119,10 +119,30 @@ export const SEA_ALERT_RING_RADIUS_BY_ZOOM: ZoomExpr = [
   1.5, 22, 3, 24, 4, 20, 5, 15, 6, 11, 7, 8.5, 8, 7, 10, 5.5, 12, 4.5,
 ];
 
-/** 줌인할수록 채움을 옅게 — 아래 지리(항구·해안선·선박)가 비쳐 보이게 */
+/**
+ * 해역 경보 링 채움 — 줌인할수록 옅게(아래 지리·선박이 비쳐 보이게).
+ * 전역 저줌(1.5~3.4)에서는 링끼리 겹쳐 덩어리로 보이지 않게 가장 옅게 둔다(2026-12-26).
+ */
 export const SEA_ALERT_RING_OPACITY_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
-  1.5, 0.35, 4, 0.3, 6, 0.16, 8, 0.08, 10, 0.05,
+  1.5, 0.16, 3.4, 0.2, 4, 0.26, 6, 0.16, 8, 0.08, 10, 0.05,
+];
+
+/**
+ * 지구본 저줌의 채움 링(클러스터·분쟁·열점 반경 · `map-rings`) — 2026-12-26, 필성 지시.
+ *
+ * 예전엔 줌과 무관하게 `circle-opacity: 0.35`라 우크라이나·중동에서 여러 링이 겹쳐 꽉 찬
+ * 주황·빨강 원 덩어리가 됐다. 전역 저줌에서는 채움을 크게 낮추고 1px 반투명 테두리 위주로 둔다.
+ */
+export const RING_FILL_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.06, 3.4, 0.1, 5, 0.22, 7, 0.35,
+];
+
+/** 지구본 저줌의 링 테두리 — 1px 선이 남아 “어디가 끓는지”를 그린다 */
+export const RING_STROKE_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.5, 3.4, 0.62, 5, 0.85, 7, 1,
 ];
 
 export const RING_RADIUS_BY_ZOOM: ZoomExpr = angularScaleByZoom(

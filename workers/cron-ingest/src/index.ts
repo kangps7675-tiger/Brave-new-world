@@ -26,6 +26,13 @@ import { spreadByGrid } from "./aisSpread";
 import { buildAisZoneCrossings } from "./aisZones";
 import { adsbMaxAgeMinutes, fetchAdsbAircraft } from "./adsb";
 import { runAdsbxDensify } from "./adsbxDensify";
+import {
+  extractAdsbRunDiagnostics,
+  normalizeIngestedAt,
+  sanitizeErrorMessage,
+  summarizeAdsbByMode,
+  type AdsbModeDiag,
+} from "./adsbDiagnostics";
 import { fetchFirmsForTheaters } from "./firms";
 import { fetchGdeltTensionPoints } from "./gdeltExport";
 import { fetchTelegramAlerts } from "./telegram";
@@ -55,6 +62,7 @@ import { fetchAndUpsertReferenceMonitor } from "./referenceMonitor";
 import { fetchAndUpsertMilitaryExercises } from "./exerciseIngest";
 import { maybeLightBaselineBackfill, runBaselineBackfill } from "./baselineBackfill";
 import { snapshotSignalBaselines } from "./signalBaselineSnapshot";
+import { runBaselineRollup } from "./baselineRollup";
 import {
   broadcastPush,
   deletePushSubscription,
@@ -76,6 +84,7 @@ import {
   unsubscribeConditionalAlert,
   type ConditionalUnsubscribeResult,
 } from "./conditionalAlerts";
+import { listFlashStars, removeFlashStar, runStarAlerts, subscribeFlashStar } from "./starAlerts";
 import {
   runRetroactiveFollowups,
   syncRetroactiveFollowups,
@@ -346,6 +355,18 @@ async function runFastAlerts(env: IngestEnv): Promise<void> {
     }
   } catch (error) {
     out.push(`retroAlertsErr=${error instanceof Error ? error.message : "failed"}`);
+  }
+  try {
+    // 별표 단 속보가 유력·확인으로 올라가면 창을 닫아 둔 유저에게 웹 푸시 한 통
+    const stars = await runStarAlerts(env);
+    if (stars.evaluated > 0 || stars.expired > 0 || stars.skipped) {
+      out.push(
+        `starAlerts=eval${stars.evaluated} base${stars.baselined} push${stars.pushSent} gone${stars.pushGone} fail${stars.failed}` +
+          (stars.skipped ? ` skip=${stars.skipped}` : ""),
+      );
+    }
+  } catch (error) {
+    out.push(`starAlertsErr=${error instanceof Error ? error.message : "failed"}`);
   }
   console.log(`[fast-alerts] ${out.join(" ")}`);
 }
@@ -704,6 +725,24 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     } catch (error) {
       console.warn(
         "[signal-baseline] snapshot skipped:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+
+    // 평시 기준선(10° 격자 · 시간별) — 이미 받아 둔 D1 자료만 1시간에 한 번 집계한다(추가 유료 호출 0원).
+    try {
+      const rb = await runBaselineRollup(env.DB);
+      if (rb.ran) {
+        console.log(
+          `[baseline-rollup] hour=${rb.bucketHour} cells=${rb.cells} rows=${rb.rowsWritten} pruned=${rb.pruned}`,
+        );
+      }
+      if (rb.errors.length > 0) {
+        console.warn(`[baseline-rollup] partial: ${rb.errors.join("; ")}`);
+      }
+    } catch (error) {
+      console.warn(
+        "[baseline-rollup] skipped:",
         error instanceof Error ? error.message : error,
       );
     }
@@ -1149,7 +1188,8 @@ const worker = {
           conditionalAlertsEvaluate:
             "POST /conditional-alerts/evaluate (Bearer INGEST_CRON_SECRET; body dryRun? — 지금 바로 판정·발송)",
           emailSubscribe: "POST /email/subscribe (public; body email,lang)",
-          emailConfirm: "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다)",
+          emailConfirm:
+            "GET /email/confirm?token= (확인 직후 아침 브리핑 1통 + 고른 분야 심층 보고서 1통씩을 뒤에서 보낸다; ?format=json, DB 오류는 500 {state:'error'})",
           emailUnsubscribe: "GET or POST /email/unsubscribe?token= (일간 브리핑 열쇠는 일간만, 심층 보고서 열쇠는 심층만 해지)",
           emailDeepPrefs: "GET or POST /email/deep-prefs?token= (심층 보고서 받을 분야)",
           emailDigest: "POST /email/digest (Bearer INGEST_CRON_SECRET; ?force=1 resends today)",
@@ -1332,6 +1372,30 @@ const worker = {
             status: 503,
             headers: { "cache-control": "no-store" },
           },
+        );
+      }
+    }
+
+    if (url.pathname === "/flash-stars/subscribe") {
+      try {
+        if (request.method === "GET") {
+          const result = await listFlashStars(env.DB, url.searchParams.get("clientKey") ?? "");
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        if (request.method === "POST" || request.method === "DELETE") {
+          const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") {
+            return Response.json({ ok: false, error: "invalid body" }, { status: 400 });
+          }
+          const result =
+            request.method === "POST" ? await subscribeFlashStar(env.DB, body) : await removeFlashStar(env.DB, body);
+          return Response.json(result.body, { status: result.status, headers: { "cache-control": "no-store" } });
+        }
+        return Response.json({ ok: false, error: "method not allowed" }, { status: 405 });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : "flash stars failed" },
+          { status: 500, headers: { "cache-control": "no-store" } },
         );
       }
     }
@@ -1692,7 +1756,11 @@ const worker = {
 
     if (url.pathname === "/adsb") {
       const num = (k: string) => {
-        const v = Number(url.searchParams.get(k));
+        // 쿼리에 없는 파라미터는 get() 이 null → Number(null) === 0 이 되어
+        // bbox 없음(전역 조회)이 lat=lng=0 한 점으로 오판되던 버그를 막는다.
+        const raw = url.searchParams.get(k);
+        if (raw == null || raw.trim() === "") return null;
+        const v = Number(raw);
         return Number.isFinite(v) ? v : null;
       };
       const modeParam = url.searchParams.get("mode");
@@ -1710,6 +1778,8 @@ const worker = {
           ? Math.min(24 * 60, Math.floor(maxAgeParam))
           : adsbMaxAgeMinutes(mode);
       let aircraft: Array<Record<string, unknown>> = [];
+      // 읽기가 실패해도 기존 계약(빈 목록)은 유지하되, 원인은 readError 로 밖에 드러낸다
+      let readError: string | null = null;
       try {
         const rows = await readAdsbAircraft(env.DB, {
           mode,
@@ -1743,8 +1813,9 @@ const worker = {
             };
           }
         });
-      } catch {
+      } catch (error) {
         aircraft = [];
+        readError = sanitizeErrorMessage(error);
       }
       return jsonPublic({
         receivedAt: new Date().toISOString(),
@@ -1752,6 +1823,7 @@ const worker = {
         mode,
         count: aircraft.length,
         aircraft,
+        readError,
       });
     }
 
@@ -1863,6 +1935,37 @@ const worker = {
       } catch {
         // migration not applied yet
       }
+      // ADS-B 진단 — /adsb 가 0대를 돌려줄 때 "행이 오래됐는지 · mode 가 어긋났는지 · 읽기가 깨지는지"를
+      // 밖에서 볼 수 있게 한다. 실패해도 /latest 자체는 살아 있어야 하므로 각각 null/[] 로 떨어뜨린다.
+      let adsbMaxIngestedAt: string | null = null;
+      let adsbByMode: AdsbModeDiag[] = summarizeAdsbByMode([]);
+      let adsbLastCount: number | null = null;
+      let adsbLastErrors: string[] = [];
+      let adsbDiagError: string | null = null;
+      try {
+        const maxRow = await env.DB.prepare(
+          `SELECT MAX(ingested_at) AS latest FROM adsb_aircraft`,
+        ).first<{ latest: string | null }>();
+        adsbMaxIngestedAt = normalizeIngestedAt(maxRow?.latest);
+        const modeRows = await env.DB.prepare(
+          `SELECT mode, COUNT(*) AS c, MAX(ingested_at) AS latest
+           FROM adsb_aircraft GROUP BY mode`,
+        ).all<{ mode: string; c: number; latest: string | null }>();
+        adsbByMode = summarizeAdsbByMode(modeRows.results ?? []);
+      } catch (error) {
+        adsbDiagError = sanitizeErrorMessage(error);
+      }
+      try {
+        // ingest_runs 의 실제 컬럼은 detail_json (detail 아님) — recordIngestRun INSERT 와 같은 이름이다
+        const lastDetail = await env.DB.prepare(
+          `SELECT detail_json FROM ingest_runs ORDER BY id DESC LIMIT 1`,
+        ).first<{ detail_json: string | null }>();
+        const extracted = extractAdsbRunDiagnostics(lastDetail?.detail_json ?? null);
+        adsbLastCount = extracted.adsbLastCount;
+        adsbLastErrors = extracted.adsbLastErrors;
+      } catch (error) {
+        if (adsbDiagError === null) adsbDiagError = sanitizeErrorMessage(error);
+      }
       const last = await env.DB.prepare(
         `SELECT started_at, finished_at, firms_count, gdelt_count, ok, error
          FROM ingest_runs ORDER BY id DESC LIMIT 1`,
@@ -1873,6 +1976,11 @@ const worker = {
         telegramRows,
         aisRows,
         adsbRows,
+        adsbMaxIngestedAt,
+        adsbByMode,
+        adsbLastCount,
+        adsbLastErrors,
+        adsbDiagError,
         newsSnapshots,
         newsItems,
         lastRun: last ?? null,

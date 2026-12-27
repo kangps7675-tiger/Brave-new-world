@@ -139,9 +139,23 @@ export const FIRST_SCREEN_BREAKING_ON: Partial<Record<BooleanLayerKey, boolean>>
   showConflictTheaterUkraine: true,
   showConflictTheaterBlackSea: true,
   showConflictTheaterTaiwan: true,
-  showConflictTheaterSouthChinaSea: true,
   showConflictTheaterKorea: true,
 };
+
+/**
+ * 속보 첫 화면이 보여 주는 네 전장 (2026-12-26, 필성 지시 「우크라 중동 대만 한반도」).
+ * 우크라이나(흑해 포함)·중동(이란·레바논·시리아)·대만·한반도의 속보 핀만 켠다.
+ * 나머지 전장 핀(남중국해·쿠릴·발트·일본·캅카스·중앙아시아)은 기본 OFF — 지우지 않고 서랍에서 켠다.
+ */
+export const FIRST_SCREEN_FOUR_THEATERS = [
+  "showConflictTheaterUkraine",
+  "showConflictTheaterBlackSea",
+  "showConflictTheaterIran",
+  "showConflictTheaterLebanon",
+  "showConflictTheaterSyria",
+  "showConflictTheaterTaiwan",
+  "showConflictTheaterKorea",
+] as const satisfies readonly BooleanLayerKey[];
 
 /**
  * 속보 첫 화면에서 끄는 기본값 — 속보를 가리는 배경·참조 레이어.
@@ -185,6 +199,13 @@ export const FIRST_SCREEN_BREAKING_OFF: BooleanLayerKey[] = [
   "showTzevaAdom",
   "showNeptun",
   "showReefWatch",
+  // 네 전장(FIRST_SCREEN_FOUR_THEATERS) 밖의 전장 핀
+  "showConflictTheaterSouthChinaSea",
+  "showConflictTheaterKuril",
+  "showConflictTheaterBaltic",
+  "showConflictTheaterJapan",
+  "showConflictTheaterCaucasus",
+  "showConflictTheaterCentralAsia",
 ];
 
 /**

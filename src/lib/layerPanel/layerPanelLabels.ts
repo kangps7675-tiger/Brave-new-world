@@ -39,6 +39,13 @@ export const LAYER_CATEGORY_COPY: Record<
       en: "Bases, aviation, recon satellites, refugees",
     },
   },
+  "military-trend": {
+    title: { ko: "군사동향", en: "Military movements" },
+    hint: {
+      ko: "주요국 전군 편제 · 지휘부 · 전구 · 함대",
+      en: "Major-country order of battle · commands · theaters · fleets",
+    },
+  },
   live: {
     title: { ko: "실시간 · 사건", en: "Live & events" },
     hint: {
@@ -110,6 +117,7 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
   "ukmto-incidents": { ko: "상선 피습·나포 경보", en: "Merchant vessel attack alerts" },
   "escalation-signals": { ko: "주목할 보도", en: "Notable news alerts" },
   "navarea-warnings": { ko: "해상 항행경보", en: "Maritime navigation warnings" },
+  "launch-impact-zones": { ko: "미사일·발사체 탄착군", en: "Launch impact zones" },
   "military-exercises": { ko: "군사 훈련 구역", en: "Military exercise zones" },
   "tzeva-adom": { ko: "이스라엘 로켓·공습 경보", en: "Israel rocket & air raid alerts" },
   "axis-network": {
@@ -198,6 +206,7 @@ export const LAYER_ITEM_LABELS: Record<string, { ko: string; en: string }> = {
     en: "Chinese silo survey grids",
   },
   "military-air": { ko: "군용기", en: "Military aircraft" },
+  "major-military-oob": { ko: "주요국 전군 편제 (지휘·전구·함대)", en: "Major country order of battle" },
   intel: { ko: "정보·감시 거점", en: "Intel & surveillance sites" },
   refugee: { ko: "난민 캠프", en: "Refugee camps" },
   firms: { ko: "위성 화재 감지", en: "Satellite fire detection" },
@@ -309,6 +318,26 @@ export function layerItemLabel(
   fallback: string,
 ): string {
   return LAYER_ITEM_LABELS[id]?.[lang] ?? fallback;
+}
+
+/**
+ * 레이어 패널 항목 id 로는 이어지지 않는 LayerPrefs 키의 이름 — 자동 강등 토스트가 쓴다.
+ * 여기 없으면 키를 camelCase 로 풀어 `Us Carriers` 같은 영문 키가 화면에 새어 나온다(2026-12-26).
+ */
+export const LAYER_PREF_KEY_LABELS: Partial<Record<string, { ko: string; en: string }>> = {
+  showUsCarriers: { ko: "미 항공모함", en: "US carriers" },
+  showClouds: { ko: "실시간 구름", en: "Live clouds" },
+  showCelestial: { ko: "해·달 위치", en: "Sun & moon position" },
+  showAisMilitary: { ko: "군용 선박 (AIS)", en: "Military vessels (AIS)" },
+  showAisCommercial: { ko: "상선 (AIS)", en: "Merchant vessels (AIS)" },
+  showUcdpEvents: { ko: "분쟁·전쟁 기록", en: "Conflict & war records" },
+};
+
+export function layerPrefKeyLabel(
+  prefKey: string,
+  lang: LayerPanelLang,
+): string | undefined {
+  return LAYER_PREF_KEY_LABELS[prefKey]?.[lang];
 }
 
 export function localizeLayerDetail(detail: string, lang: LayerPanelLang): string {

@@ -184,3 +184,51 @@ describe("callClaudeMessages", () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe("서버 키 하루 호출 상한", () => {
+  beforeEach(async () => {
+    create.mockReset();
+    vi.stubEnv("ANTHROPIC_API_KEY", "server-key");
+    vi.stubEnv("LLM_DAILY_CAP", "2");
+    vi.stubEnv("LLM_DAILY_GUARD_D1", "off");
+    const guard = await import("@/lib/llm/llmCallGuard");
+    guard.resetLlmCallGuardForTests();
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("서버 키 호출은 상한까지만 나가고 넘으면 Anthropic 을 부르지 않는다", async () => {
+    create.mockResolvedValue(reply());
+    const args = { apiKey: "server-key", system: SHORT_SYSTEM, user: "질문" };
+    expect((await callClaudeMessages(args)).ok).toBe(true);
+    expect((await callClaudeMessages(args)).ok).toBe(true);
+    const third = await callClaudeMessages(args);
+    expect(third.ok).toBe(false);
+    expect(!third.ok && third.dailyCap).toBe(true);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it("유저 BYOK 키는 서버 상한에 세지 않는다", async () => {
+    create.mockResolvedValue(reply());
+    for (let i = 0; i < 5; i += 1) {
+      const r = await callClaudeMessages({ apiKey: "user-key", system: SHORT_SYSTEM, user: "질문" });
+      expect(r.ok).toBe(true);
+    }
+    expect(create).toHaveBeenCalledTimes(5);
+  });
+
+  it("호출하는 쪽이 이미 잡은 호출은 다시 세지 않는다", async () => {
+    create.mockResolvedValue(reply());
+    for (let i = 0; i < 4; i += 1) {
+      const r = await callClaudeMessages({
+        apiKey: "server-key",
+        system: SHORT_SYSTEM,
+        user: "질문",
+        capReserved: true,
+      });
+      expect(r.ok).toBe(true);
+    }
+    expect(create).toHaveBeenCalledTimes(4);
+  });
+});

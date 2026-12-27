@@ -8,6 +8,15 @@ import {
 } from "@/lib/militaryZonePolygons";
 import { navalCountryLabel, navalKindLabel } from "@/lib/maritime/navalActivity";
 import { classifyLaunchHazardText } from "@/lib/globalMissileWatch";
+import {
+  LAUNCH_HAZARD_DISCLAIMER,
+  launchHazardAuthority,
+  launchHazardCardTitle,
+  launchHazardGeometryLabel,
+  launchHazardWindowLabel,
+  launchHazardWordingLabel,
+  type LaunchHazardZone,
+} from "@/lib/launchHazardZones";
 
 /** 중·러 훈련 · 북한 미사일 등 안보 직결 NAVAREA */
 export type NavareaSecurityKind = "exercise" | "missile" | "other-security";
@@ -270,6 +279,56 @@ export function buildMilitaryZoneBriefingContent(
     lng: center.lng,
     featureId: zone.id,
     kind: zone.kind === "missile-test" ? "missile" : "exercise",
+  };
+}
+
+/**
+ * 미사일·발사체 낙하 위험구역 클릭 → 양피지 브리프.
+ *
+ * 기관·경보 번호·발효 시각·실제 도형 종류·원문을 차례로 적고, 마지막에
+ * “발사·피격 여부는 공식 확인 전 단정하지 않는다”는 짧은 면책을 붙인다.
+ */
+export function buildLaunchHazardBriefingContent(
+  zone: LaunchHazardZone,
+  lang: LabelLanguage,
+): NavareaBriefingContent | null {
+  if (zone.lat == null || zone.lng == null) return null;
+  const excerpt =
+    zone.description.length > 480 ? `${zone.description.slice(0, 477)}…` : zone.description;
+  const wording = launchHazardWordingLabel(zone.kind, lang === "en" ? "en" : "ko");
+
+  if (lang === "en") {
+    return {
+      title: launchHazardCardTitle(zone, "en"),
+      paragraphs: [
+        `Official navigational-warning / NOTAM launch-hazard notice ${zone.warningId}.`,
+        `Issuing authority: ${launchHazardAuthority(zone, "en")}.`,
+        `Time: ${launchHazardWindowLabel(zone, "en")}.`,
+        `Shape: ${launchHazardGeometryLabel(zone, "en")}. ${wording}.`,
+        excerpt || "Full text not available in this snapshot.",
+        LAUNCH_HAZARD_DISCLAIMER.en,
+      ],
+      lat: zone.lat,
+      lng: zone.lng,
+      featureId: zone.id,
+      kind: "missile",
+    };
+  }
+
+  return {
+    title: launchHazardCardTitle(zone, "ko"),
+    paragraphs: [
+      `공식 항행경고·NOTAM 발사·낙하 위험구역 공고 ${zone.warningId}.`,
+      `발행 기관: ${launchHazardAuthority(zone, "ko")}.`,
+      `시각: ${launchHazardWindowLabel(zone, "ko")}.`,
+      `도형: ${launchHazardGeometryLabel(zone, "ko")}. ${wording}.`,
+      excerpt || "본문 스냅샷이 비어 있습니다.",
+      LAUNCH_HAZARD_DISCLAIMER.ko,
+    ],
+    lat: zone.lat,
+    lng: zone.lng,
+    featureId: zone.id,
+    kind: "missile",
   };
 }
 

@@ -154,6 +154,7 @@ export async function POST(request: NextRequest) {
       user: buildDossierClaimsUser(facts),
       model: getAnthropicLightModel(),
       maxTokens: 1600,
+      capReserved: true,
     });
 
     if (!result.ok) {

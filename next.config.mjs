@@ -136,6 +136,10 @@ const nextConfig = {
     "@luma.gl/engine",
     "@math.gl/core",
   ],
+  async redirects() {
+    // 옛 랜딩(`/landing`)은 내렸다(2026-12-26). 옛 링크·북마크는 새 첫 화면으로 보낸다.
+    return [{ source: "/landing", destination: "/", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

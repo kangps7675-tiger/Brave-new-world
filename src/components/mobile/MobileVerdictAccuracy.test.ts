@@ -80,9 +80,9 @@ describe("MobileVerdictAccuracyBlock", () => {
         accuracyState: "ready",
       }),
     );
-    expect(html).toContain("적중률 80% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
+    expect(html).toContain("적중률 80% · 95% 구간 38~96% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
     expect(html).toContain("누적 5건 · 채점 5건 · 대기 0건");
-    expect(html).toContain("확인 · 80% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
+    expect(html).toContain("확인 · 80% · 95% 구간 38~96% (채점 5건: 유지 3 · 상향 1 · 오보·철회 1)");
   });
 
   it("영어 화면에는 한국어가 남지 않는다", () => {

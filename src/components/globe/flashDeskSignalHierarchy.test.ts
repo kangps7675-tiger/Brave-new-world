@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import { FlashCardSignalHeader } from "@/components/globe/FlashCardSignalHeader";
 import { FlashDeskSignalBoard } from "@/components/globe/FlashDeskSignalBoard";
 import { MobileRealtimeSignalScan } from "@/components/mobile/MobileRealtimeSignalScan";
@@ -104,6 +105,19 @@ function renderDesk(props: Partial<Parameters<typeof LiveFlashDesk>[0]> = {}): s
   );
 }
 
+/** 2026-12-26: 시그널 보드·트리거·CRINK·1차 원문은 하단 서랍 「시그널」로 옮겼다 */
+function renderSignal(props: Partial<Parameters<typeof SignalDrawerSections>[0]> = {}): string {
+  return renderToStaticMarkup(
+    createElement(SignalDrawerSections, {
+      lang: "ko",
+      items: [hardFlash, physical],
+      shipIds: new Set<string>(),
+      onSelect: () => undefined,
+      ...props,
+    }),
+  );
+}
+
 function visibleText(html: string): string {
   return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 }
@@ -113,7 +127,7 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     const links = new Map<string, NewsMarketLink>([
       ["hormuz-close", marketLink("hormuz-close", "hormuz", "Iran closes Hormuz by Dec 31?", 0.062)],
     ]);
-    const html = renderDesk({ marketLinks: links });
+    const html = renderSignal({ marketLinks: links });
     expect(html).toContain('data-flash-signal-board="true"');
     expect(html).toContain('data-flash-board-mode="urgent"');
     expect(html).toContain("시그널 보드");
@@ -136,7 +150,7 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     const links = new Map<string, NewsMarketLink>([
       ["hormuz-close", marketLink("hormuz-close", "hormuz", "Iran closes Hormuz by Dec 31?", 0.062)],
     ]);
-    const html = renderDesk({ marketLinks: links, initialTab: "market" });
+    const html = renderDesk({ marketLinks: links });
     expect(html).toContain("data-flash-signal-header");
     expect(html).toContain("data-flash-ref-indicators");
     expect(html).toContain('data-flash-ref-symbol="CL=F"');
@@ -152,15 +166,17 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     expect(visibleText(html)).not.toMatch(/매수|매도|추천주|유망주|수혜주|목표주가/);
   });
 
-  it("일반 기사 목록은 시그널 데스크에서 빠졌다 — 카드·「요약 보기」를 그리지 않는다", () => {
+  it("우측 속보 창은 속보 카드 목록이 본문이다 — 카드와 「요약 보기」를 그리고, 시그널 보드는 그리지 않는다", () => {
     const html = renderDesk();
-    expect(html).not.toContain("data-flash-card");
-    expect(html).not.toContain("data-flash-card-expand");
-    expect(html).not.toContain("요약 보기 ▾");
+    expect(html).toContain("data-flash-card");
+    expect(html).toContain("data-flash-card-expand");
+    expect(html).toContain("요약 보기 ▾");
+    expect(html).not.toContain("data-flash-signal-board");
+    expect(html).not.toContain("data-flash-inbox-primary-feed");
   });
 
-  it("위기 모드에서도 시그널 보드 아래에 1차 원문·검증 보도·연관 심볼 섹션이 붙는다", () => {
-    const html = renderDesk();
+  it("위기 모드에서도 시그널 서랍의 시그널 보드 아래에 1차 원문·검증 보도·연관 심볼 섹션이 붙는다", () => {
+    const html = renderSignal();
     expect(html).toContain("data-flash-inbox-primary-feed");
     expect(html).toContain("1차 원문 · 검증 보도 · 연관 심볼");
     expect(html.indexOf("data-flash-inbox-primary-feed")).toBeGreaterThan(html.indexOf("data-flash-signal-board"));
@@ -170,7 +186,7 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     const links = new Map<string, NewsMarketLink>([
       ["x", marketLink("x", "small", "Small move market?", 0.022)],
     ]);
-    const html = renderDesk({ items: [dullFlash], marketLinks: links });
+    const html = renderSignal({ items: [dullFlash], marketLinks: links });
     expect(html).toContain('data-flash-board-mode="peacetime"');
     expect(html).toContain("평시 레이더");
     expect(html).toContain("data-flash-board-dday");
@@ -187,7 +203,7 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
   });
 
   it("급보가 있고 시장 연결이 없어도 위기 모드 — 트리거·물리 신호를 최상단에", () => {
-    const html = renderDesk();
+    const html = renderSignal();
     expect(html).toContain('data-flash-board-mode="urgent"');
     expect(html).toContain("트리거");
     expect(html).toContain("data-flash-board-physical");
@@ -439,17 +455,20 @@ describe("모바일 — 기사 피드보다 시그널·배수 먼저", () => {
 });
 
 describe("하단 「속보 피드」 — 정지 1줄 바 + 안읽음 배지 + 펼친 스캔 목록", () => {
-  it("하단 창은 정지 1줄 헤드라인·안읽음 배지·줄 맞춤 스캔 목록을 쓰고, 시그널 요약은 우측 시그널 데스크로 옮겼다", () => {
+  it("하단 접힌 바는 「시그널 · 원문」 손잡이 하나이고, 시그널 요약은 하단 시그널 서랍이 맡는다", () => {
     const src = read("../BottomIntelStack.tsx");
-    expect(src).toContain("data-breaking-feed-bar");
+    // 2026-12-26: 우측이 속보 창으로 돌아가며 1줄 헤드라인 바는 「시그널 · 원문」 열기 손잡이로 바뀌었다
+    expect(src).toContain("data-intel-drawer-handle");
+    expect(src).toContain("INTEL_DRAWER_TITLE");
     expect(src).toContain("data-breaking-feed-unread");
     expect(src).toContain("data-breaking-feed-list");
-    expect(src).toContain("BreakingFeedBar");
     expect(src).toContain("grid-cols-[3.1rem_4.4rem_minmax(0,1fr)]");
     expect(src).not.toContain("data-intel-signal-summary");
     expect(src).not.toContain("marquee");
-    // 신호 요약 스트립은 우측 시그널 데스크가 맡는다
-    expect(read("./LiveFlashDesk.tsx")).toContain("TraderTriggersStrip");
-    expect(read("./LiveFlashDesk.tsx")).toContain("CrinkInboxSection");
+    expect(src).not.toContain("data-breaking-feed-bar");
+    // 신호 요약 스트립은 하단 시그널 서랍(SignalDrawerSections)이 맡는다
+    expect(read("./desk/SignalDrawerSections.tsx")).toContain("TraderTriggersStrip");
+    expect(read("./desk/SignalDrawerSections.tsx")).toContain("CrinkInboxSection");
+    expect(read("./LiveFlashDesk.tsx")).not.toContain("TraderTriggersStrip");
   });
 });

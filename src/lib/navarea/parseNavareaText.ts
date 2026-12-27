@@ -18,7 +18,7 @@
 
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 
-export type NavareaSource = "jhod" | "nga";
+export type NavareaSource = "jhod" | "nga" | "msa";
 
 /** NAVAREA 리전 코드 (로마 숫자·문자). JHOD 기본 XI. */
 export type NavareaRegionCode = string;

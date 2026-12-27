@@ -167,6 +167,7 @@ export async function POST(request: NextRequest) {
       // 문서 하나를 세 칸으로 줄이는 경량 작업 — 긴 서사가 필요 없다
       model: getAnthropicLightModel(),
       maxTokens: 1100,
+      capReserved: true,
     });
 
     if (!result.ok) {

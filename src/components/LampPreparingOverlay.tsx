@@ -44,7 +44,7 @@ export function LampPreparingOverlay({ open, lang }: Props) {
       aria-busy="true"
       aria-label={title}
     >
-      <div className="flex items-center gap-2 rounded-full border border-amber-400/30 bg-[#0d0a06]/92 px-3 py-1 shadow-lg">
+      <div className="flex items-center gap-2 rounded-full border border-amber-400/30 bg-[#0d0a06] px-3 py-1 shadow-lg">
         <span
           className="h-3.5 w-3.5 animate-spin rounded-full border-[2px] border-amber-200/25 border-t-amber-200/90 motion-reduce:animate-none"
           aria-hidden

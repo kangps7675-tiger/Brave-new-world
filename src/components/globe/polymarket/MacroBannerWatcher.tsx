@@ -15,6 +15,7 @@ import {
 } from "@/lib/macroResultAlert";
 import type { ReleaseResultResponse } from "@/lib/macro/releaseResult";
 import type { MacroMarketEvent } from "@/lib/polymarket/macroMarkets";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 매크로 일정 위쪽 배너를 띄우는 감시자.
@@ -170,9 +171,8 @@ export function MacroBannerWatcher({
     seedShown(shownRef.current);
     const pull = async () => {
       try {
-        const res = await fetch("/api/polymarket/macro");
-        const json = (await res.json()) as MacroFeedPayload;
-        if (!alive || !Array.isArray(json.events)) return;
+        const json = await fetchClientJson<MacroFeedPayload>("/api/polymarket/macro", { ttlMs: 30_000 });
+        if (!alive || !json || !Array.isArray(json.events)) return;
         // 결과가 먼저다 — 나온 일정은 «오늘 발표» 배너를 막고, 결과 배너가 그 자리에 선다
         const before = new Set(shownRef.current);
         await checkMacroResults({

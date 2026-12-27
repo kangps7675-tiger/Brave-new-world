@@ -178,8 +178,8 @@ describe("국방부 탭 · 최근 DoD 조달 계약 패널", () => {
     expect(samGovStatusText({ available: true, ok: true, count: 3, items: [] }, true)).toBe("SAM.gov solicitations 3");
   });
 
-  it("국방부 탭이 패널을 그대로 싣는다", () => {
-    const desk = readFileSync(new URL("./LiveFlashDesk.tsx", import.meta.url), "utf8");
+  it("국방부 탭이 패널을 그대로 싣는다 (하단 시그널 서랍으로 이관)", () => {
+    const desk = readFileSync(new URL("./desk/SignalDrawerSections.tsx", import.meta.url), "utf8");
     expect(desk).toContain("import { DodContractsPanel } from \"@/components/globe/DodContractsPanel\"");
     expect(desk).toContain("<DodContractsPanel en={en} />");
     // API 키가 없는 환경의 상태는 lib가 정직하게 이유를 돌려준다

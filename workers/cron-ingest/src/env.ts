@@ -195,6 +195,11 @@ export type IngestEnv = {
   NAVAREA_INGEST_ENABLED?: string;
   /** ìµì ?¬í´ë§?ê°ê²©(ë¶? ???ë? TXT ?ì??15~30, ê¸°ë³¸ 30 */
   NAVAREA_POLL_MIN_INTERVAL_MINUTES?: string;
+  /**
+   * 중국 해사국(MSA) 하이난 해사국 항행경고 목록(HTML) 주소. 비우면 기본 URL,
+   * "off"면 중국 MSA 수집을 끈다. 목록에서 발사체·로켓 공고만 골라 본문을 받는다.
+   */
+  NAVAREA_CHINA_MSA_URL?: string;
   /** "false"/"0" ?´ë©´ ?í¼?°ì¤ ê°ì(CSIS Beyond Parallel Â· NTI) ë¹í??*/
   REFERENCE_MONITOR_ENABLED?: string;
   /** ìµì ?¬í´ë§?ê°ê²©(ë¶? ??ë¶ìë¬¼ì´???¬ì  ?ê², ê¸°ë³¸ 360(6?ê°) */

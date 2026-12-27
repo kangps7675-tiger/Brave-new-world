@@ -752,7 +752,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/96 p-4 outline-none`}
+        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a] p-4 outline-none`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="lang-gate-title"
@@ -946,7 +946,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             <LandingPipelineStatusBar lang={mode} onOpenArchitecture={openArchitecture} />
             <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
-                VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
+                CCG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
               </span>
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
                 <button
@@ -1377,7 +1377,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   </button>
                 </div>
                 <p className="mt-8 font-mono text-micro uppercase tracking-[0.18em] text-white/40">
-                  VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
+                  CCG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
                 </p>
               </div>
             </div>

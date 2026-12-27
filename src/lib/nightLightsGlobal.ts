@@ -36,6 +36,7 @@ export const NIGHT_LIGHTS_DATA_BASE = "/data/night-lights";
 export const NIGHT_LIGHTS_SOURCE_URLS = {
   places: `${NIGHT_LIGHTS_DATA_BASE}/places.json`,
   heat: `${NIGHT_LIGHTS_DATA_BASE}/heat.json`,
+  glow: `${NIGHT_LIGHTS_DATA_BASE}/glow.json`,
   urban: `${NIGHT_LIGHTS_DATA_BASE}/urban.json`,
   roads: `${NIGHT_LIGHTS_DATA_BASE}/roads.json`,
   roadsMinor: `${NIGHT_LIGHTS_DATA_BASE}/roads-minor.json`,
@@ -46,6 +47,7 @@ export type NightLightsSourceKey = keyof typeof NIGHT_LIGHTS_SOURCE_URLS;
 export const NIGHT_LIGHTS_SOURCE_IDS: Record<NightLightsSourceKey, string> = {
   places: "night-lights-places",
   heat: "night-lights-heat",
+  glow: "night-lights-glow",
   urban: "night-lights-urban",
   roads: "night-lights-roads",
   roadsMinor: "night-lights-roads-minor",
@@ -56,15 +58,16 @@ export const NIGHT_LIGHTS_SOURCE_IDS: Record<NightLightsSourceKey, string> = {
  * 한 파일씩 나눠 붙인다. 전부 한꺼번에 요청하면 메인 스레드에서 JSON 파싱이 길게 끊긴다.
  *
  * 순서는 «처음 보이는 줌이 낮은 레이어 → 높은 레이어»다.
- *  - heat(5.6MB): 줌 0~5.5 지구 전역 바닥칠 — 로드 직후 가장 먼저 보인다
- *  - urban(4.1MB): 도시 테두리(줌 0~13) — 지구 전역부터 보인다
+ *  - glow(10.7MB, 압축 전송 약 2MB): NASA 2026 격자의 밝기 등고선 면. 일반 기기의 전역 야경 — 가장 먼저 보인다
+ *  - heat(5.6MB): 약한 기기만 받는다. 줌 0~5.5 지구 전역 바닥칠
+ *  - urban(4.1MB): 도시 외곽선용이었으나 2026-12-26에 레이어를 지워 더는 받지 않는다(파일은 남겨 둔다)
  *  - places(0.8MB): 작은 도시 점(줌 4.5~13)
  *  - roads(2.0MB): 큰 길(줌 7.5~13)
  *  - roadsMinor(4.9MB): 작은 길(줌 9.5~13) — 도시로 깊이 들어가야 보이므로 가장 뒤
  */
 export const NIGHT_LIGHTS_DEFERRED_ORDER: readonly NightLightsSourceKey[] = [
+  "glow",
   "heat",
-  "urban",
   "places",
   "roads",
   "roadsMinor",
@@ -97,7 +100,7 @@ export function lightByE(hex: string): unknown[] {
 }
 
 /**
- * NASA Black Marble의 색감: 어두운 곳은 갈색빛 주황, 중간은 호박색, 밝은 도심은 따뜻한 흰색으로 올라간다.
+ * NASA 야경(등고선 면 `NIGHT_GLOW_BAND_COLORS`)과 같은 색감: 어두운 곳은 호박색(갈색·붉은 주황 없음), 중간은 호박색, 밝은 도심은 따뜻한 흰색으로 올라간다.
  * 도시 면적은 밝기 비율 `e`에 도시 크기(`a`, km²)를 곱해 «큰 도시일수록 하얗게» 만든다. 400km²에서 크기 가중치가 1이 된다.
  * 값은 화면을 보고 잡은 게 아니라 같은 곡선을 파이썬으로 세계 지도에 그려 NASA 야경 사진과 눈으로 맞춘 시작값이다.
  */
@@ -114,15 +117,15 @@ export function nightRamp(alphaScale = 1): unknown[] {
     ["linear"],
     NIGHT_URBAN_BRIGHTNESS,
     0,
-    "rgba(110,45,8,0)",
+    "rgba(178,102,38,0)",
     0.12,
-    `rgba(150,62,12,${a(0.5)})`,
+    `rgba(178,102,38,${a(0.5)})`,
     0.35,
-    `rgba(236,118,28,${a(0.8)})`,
+    `rgba(232,148,64,${a(0.8)})`,
     0.65,
-    `rgba(255,184,86,${a(0.92)})`,
+    `rgba(255,200,120,${a(0.92)})`,
     1,
-    `rgba(255,236,196,${a(1)})`,
+    `rgba(255,240,205,${a(1)})`,
   ];
 }
 
@@ -139,6 +142,8 @@ export type NightLightsGlobalSpec = {
   max: number;
   /** 약한 기기·초경량 모드에서도 올리는 레이어 */
   lite?: boolean;
+  /** 약한 기기에서만 올리는 레이어(일반 기기는 같은 자리를 다른 레이어가 맡는다) */
+  liteOnly?: boolean;
   /** MapLibre 필터 식. 점이 설 자리를 고른다 */
   filter?: unknown;
   /** 색·크기 등 불투명도를 뺀 paint */
@@ -193,7 +198,47 @@ export const HEAT_RADIUS_STOPS: readonly number[] = [0, 3, 4, 3, 5, Math.max(3, 
  */
 export const NIGHT_HEAT_MAX_ZOOM = 5.5;
 
+export const NIGHT_GLOW_BAND_COLORS = [
+  "rgb(72,38,12)",
+  "rgb(120,64,20)",
+  "rgb(178,102,38)",
+  "rgb(232,148,64)",
+  "rgb(255,200,120)",
+  "rgb(255,240,205)",
+] as const;
+
+/**
+ * NASA 2026 VIIRS 격자의 밝기 등고선 면(`glow.json`, 6단계 띠). 점·히트맵 번짐 대신 위성 야경의 도시 모양을
+ * 벡터 면으로 그대로 옮긴다. 띠는 서로 겹치지 않아 불투명도를 피처마다 밤낮 식으로 곱해도 쌓이지 않는다.
+ * 줌 8~11에서 바탕지도 길·가로등 불빛(CITY_GLOW_SPECS)에 자리를 넘긴다. 숫자는 화면을 못 보고 잡은 시작값이다.
+ */
+const NIGHT_GLOW_SPEC: NightLightsGlobalSpec = {
+  id: "night-glow-fill",
+  kind: "fill",
+  source: "glow",
+  // 2026-12-26 필성 지시("야경이랑 확대해서 보이는 야경 자연스럽게"): 예전엔 줌 8까지 0.8을 쥐고 있다가 9.5~12에서 급히 빠져,
+  // 5km 칸 모양 덩어리가 선명한 길 불빛과 같이 보이는 구간이 길었다. 줌 6부터 완만하게 내리고 12~13에 긴 꼬리를 둬서
+  // 바탕지도 길·가로등이 올라오는 만큼 덩어리가 물러나게 한다(nightLightsGlobal.test.ts가 두 층 합이 줌 6~12에서 꺼지지 않는지 본다).
+  stops: [
+    [0, 1],
+    [6, 1],
+    [7, 0.9],
+    [8, 0.7],
+    [9, 0.48],
+    [10, 0.28],
+    [11, 0.12],
+    [12, 0.04],
+    [13, 0],
+  ],
+  max: 0.95,
+  paint: {
+    "fill-color": ["step", ["get", "b"], NIGHT_GLOW_BAND_COLORS[0], 2, NIGHT_GLOW_BAND_COLORS[1], 3, NIGHT_GLOW_BAND_COLORS[2], 4, NIGHT_GLOW_BAND_COLORS[3], 5, NIGHT_GLOW_BAND_COLORS[4], 6, NIGHT_GLOW_BAND_COLORS[5]],
+    "fill-antialias": false,
+  },
+};
+
 export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
+  NIGHT_GLOW_SPEC,
   {
     // 옅은 바닥칠. 도시 테두리(`night-urban-edge`)와 도로 선이 지구 전체 줌부터 주인공이라, 이 층은 면이 1px도 안 되는 작은 도시와
     // 시골 불빛 자리를 메우는 정도로만 남긴다. 번져 보이던 광원은 여기서 왔다(2026-12-19, 필성 지시).
@@ -207,6 +252,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     id: "night-places-heat",
     kind: "heatmap",
     source: "heat",
+    liteOnly: true,
     stops: [
       [0, 1],
       [3, 1],
@@ -325,55 +371,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       ],
     },
   },
-  {
-    // 도시 면 둘레의 번짐. 줌 4.5부터 면이 커진 뒤에만 깔아 광원이 퍼져 보이지 않게 한다.
-    // 2026-12-19 광원 축소: 상한 0.3→0.15, 알파 0.9→0.5, 번짐 폭과 선 폭도 30~40% 줄였다.
-    // 면 채우기(`night-urban-fill`)는 뺐다. 도시 윤곽은 이 번짐과 `night-urban-edge`가 받치고 줌 13에서 바탕지도에 넘긴다.
-    // 2026-12-19 23:05 확대 광도 상향: 면이 없는 만큼 도시 덩어리가 확대 중에도 불빛으로 보이도록
-    // 상한 0.15→0.4, 줌 5.5~12 비율을 올리고 끝을 12→13으로 늘렸다. 알파 배율(0.5)과 저줌 시작(4.5)은 그대로다.
-    id: "night-urban-halo",
-    kind: "line",
-    source: "urban",
-    stops: [
-      [4.5, 0],
-      [5.5, 0.55],
-      [6.5, 1],
-      [7.5, 0.95],
-      [9, 0.75],
-      [10.5, 0.5],
-      [12, 0.2],
-      [13, 0],
-    ],
-    max: 0.4,
-    paint: {
-      "line-color": nightRamp(0.5),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 4, 0.6, 6, 2.2, 9, 6, 12, 9],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.2, 6, 3.2, 9, 9, 12, 16],
-    },
-  },
-  {
-    // 도시 면 경계의 테두리. 면 채우기는 2026-12-19 필성 지시("면 채우기는 빼")로 뺐고, 주황 폴리곤 면이 뜨지 않게
-    // 번짐 없는 가는 선으로 남긴다(알파 배율 0.7). 확대하면 바탕지도 도로·건물 불빛과 자연스레 섞이도록
-    // 줌 7.5부터 13까지 촘촘히 옅어진다.
-    // 2026-12-19 23:05 확대 광도 상향: 상한 0.35→0.6, 줌 9~12 비율과 선 굵기를 올려 도시 윤곽이 확대해도 밝게 읽히게 한다.
-    id: "night-urban-edge",
-    kind: "line",
-    source: "urban",
-    stops: [
-      [0, 1],
-      [7.5, 1],
-      [9, 0.82],
-      [10.5, 0.52],
-      [12, 0.2],
-      [13, 0],
-    ],
-    max: 0.6,
-    lite: true,
-    paint: {
-      "line-color": nightRamp(0.7),
-      "line-width": ["interpolate", ["linear"], ["zoom"], 0, 1.4, 4, 1.5, 8, 1.9, 12, 2.6],
-    },
-  },
+  // 도시 외곽선(`night-urban-halo`·`night-urban-edge`)은 2026-12-26 필성 지시("도시외곽선은 전체 다 빼기")로 지웠다.
   {
     // 큰 길. 2026-12-19 13:37 필성 지시("우주에서 야경으로 길이 보일리도 없고. 현실적으로")로
     // 우주·국가 줌(7.5 미만)에서는 아예 0이다. 도시권으로 다가가는 7.5~9.5에서만 스치기 시작해
@@ -428,7 +426,7 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
 
 /** 기기 등급에 맞는 레이어 목록 */
 export function nightLightsGlobalSpecsFor(lite: boolean): readonly NightLightsGlobalSpec[] {
-  return lite ? NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.lite) : NIGHT_LIGHTS_GLOBAL_SPECS;
+  return lite ? NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.lite) : NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => !s.liteOnly);
 }
 
 /** 등급에 맞는 목록이 실제로 쓰는 소스 키 — 안 쓰는 파일은 받지 않는다 */

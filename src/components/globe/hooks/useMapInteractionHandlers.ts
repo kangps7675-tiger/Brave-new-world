@@ -56,6 +56,11 @@ import {
   type NavareaFeaturePoint,
 } from "@/lib/navareaHatch";
 import {
+  findLaunchHazardZone,
+  isLaunchHazardPath,
+  type LaunchHazardZone,
+} from "@/lib/launchHazardZones";
+import {
   buildMilitaryWarningZones,
   findMilitaryZone,
   type MilitaryWarningZone,
@@ -116,6 +121,8 @@ export type UseMapInteractionHandlersOptions = Pick<
   civAircraft: MilitaryAircraft[];
   ukmtoIncidents: UkmtoIncidentPoint[];
   navareaFeatures: NavareaFeaturePoint[];
+  /** 미사일·발사체 낙하 위험구역 — 경로 meta.launchHazardId 로 찾는다 */
+  launchHazardZones?: LaunchHazardZone[];
 
   dismissLayerPanel: (...args: [boolean?]) => void;
   openCriticalNodeInsight: (criticalNodeId: string, compact: boolean) => void;
@@ -123,6 +130,8 @@ export type UseMapInteractionHandlersOptions = Pick<
   openNavareaBrief: (feature: NavareaFeaturePoint) => void;
   /** 군사훈련 통제구역 브리프 — 국가·경보 번호·발효까지 담는다 */
   openMilitaryZoneBrief?: (zone: MilitaryWarningZone) => void;
+  /** 미사일·발사체 낙하 위험구역 브리프 — 같은 양피지 패널 */
+  openLaunchHazardBrief?: (zone: LaunchHazardZone) => void;
   disputeFromPath: (path: TransportPath) => DisputeArea | undefined;
 
   setAirRaidFocusBox: (box: AirRaidFocusBox | null) => void;
@@ -166,6 +175,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     civAircraft,
     ukmtoIncidents,
     navareaFeatures,
+    launchHazardZones,
     handleHtmlMarkerHover,
     openIntelFromCoords,
     flyTo,
@@ -178,6 +188,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     openUkmtoBrief,
     openNavareaBrief,
     openMilitaryZoneBrief,
+    openLaunchHazardBrief,
     disputeFromPath,
     setAirRaidFocusBox,
     setAirRaidFocusPaths,
@@ -611,6 +622,14 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
 
     if (path.kind === "dispute-zone" || path.kind === "conflict-hatch") {
+      // 미사일·발사체 낙하 위험구역 경로는 meta 의 launchHazardId 를 먼저 본다
+      if (openLaunchHazardBrief && isLaunchHazardPath(path)) {
+        const zone = findLaunchHazardZone(launchHazardZones ?? [], path);
+        if (zone) {
+          openLaunchHazardBrief(zone);
+          return;
+        }
+      }
       // 군사훈련 통제구역 경로는 meta에 구역 id를 달고 온다 — 일반 항행경보보다 먼저 본다
       if (openMilitaryZoneBrief && isMilitaryZonePath(path)) {
         const zone = findMilitaryZone(militaryWarningZones, path);

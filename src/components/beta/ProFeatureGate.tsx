@@ -66,7 +66,7 @@ export function ProFeatureGate({
       {preview}
       <div
         data-pro-lock-footer={feature}
-        className="flex flex-col gap-1.5 rounded-[2px] border border-cv-amber/40 bg-cv-termBg/90 px-2.5 py-2"
+        className="flex flex-col gap-1.5 rounded-[2px] border border-cv-amber/40 bg-cv-termBg px-2.5 py-2"
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-micro uppercase tracking-[0.12em]">
           <span className="border border-cv-amber/60 bg-cv-amber/10 px-1 font-bold text-cv-amberText">
