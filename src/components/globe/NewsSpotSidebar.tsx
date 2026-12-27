@@ -68,7 +68,7 @@ export function NewsSpotSidebarView({
           </span>
           <span
             data-news-spot-count
-            className="shrink-0 rounded-full border border-[#ff6a2b]/60 bg-[#ff6a2b]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#ffb08a]"
+            className="shrink-0 rounded-full border border-[#ff6a2b]/60 bg-[#ff6a2b]/15 px-1.5 py-0.5 font-mono text-micro font-bold tabular-nums text-[#ffb08a]"
           >
             {en ? `${items.length} items` : `${items.length}건`}
           </span>
@@ -102,7 +102,7 @@ export function NewsSpotSidebarView({
                   selected ? "bg-[#ff6a2b]/10" : "hover:bg-white/5"
                 }`}
               >
-                <span className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-white/50">
+                <span className="flex items-center gap-1.5 font-mono text-micro tabular-nums text-white/50">
                   <span>{clockText(item.at, en)}</span>
                   {item.place ? <span className="truncate text-white/40">· {item.place}</span> : null}
                   {item.source ? <span className="truncate text-white/55">· {item.source}</span> : null}
@@ -113,7 +113,7 @@ export function NewsSpotSidebarView({
                     {item.verdict && item.verdictKey ? (
                       <span
                         data-news-spot-verdict={item.verdictKey}
-                        className={`rounded-[2px] border px-1 font-mono text-[10px] ${
+                        className={`rounded-[2px] border px-1 font-mono text-micro ${
                           VERDICT_TONE[item.verdictKey] ?? "border-white/25 text-white/70"
                         }`}
                       >
@@ -121,17 +121,17 @@ export function NewsSpotSidebarView({
                       </span>
                     ) : null}
                     {item.independentCount != null ? (
-                      <span className="rounded-[2px] border border-white/15 px-1 font-mono text-[10px] text-white/60">
+                      <span className="rounded-[2px] border border-white/15 px-1 font-mono text-micro text-white/60">
                         {en ? `${item.independentCount} independent` : `독립 매체 ${item.independentCount}곳`}
                       </span>
                     ) : null}
                     {item.vetted ? (
-                      <span className="rounded-[2px] border border-white/15 px-1 font-mono text-[10px] text-white/60">
+                      <span className="rounded-[2px] border border-white/15 px-1 font-mono text-micro text-white/60">
                         {en ? "Vetted outlet" : "편집 데스크 확인"}
                       </span>
                     ) : null}
                     {item.tier != null ? (
-                      <span className="rounded-[2px] border border-white/15 px-1 font-mono text-[10px] text-white/60">
+                      <span className="rounded-[2px] border border-white/15 px-1 font-mono text-micro text-white/60">
                         {en ? `Tier ${item.tier}` : `출처 등급 ${item.tier}`}
                       </span>
                     ) : null}
@@ -143,7 +143,7 @@ export function NewsSpotSidebarView({
         })}
       </ul>
 
-      <p className="shrink-0 border-t border-white/10 px-3 py-1.5 font-sans text-[10px] leading-snug text-white/45">
+      <p className="shrink-0 border-t border-white/10 px-3 py-1.5 font-sans text-micro leading-snug text-white/45">
         {en
           ? "Same area (≤250 km, last 7 days). Opening a item keeps your camera where it is."
           : "같은 지역(250km 안, 최근 7일)의 속보입니다. 하나를 눌러도 카메라는 그대로입니다."}

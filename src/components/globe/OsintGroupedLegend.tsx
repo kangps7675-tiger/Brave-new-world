@@ -273,13 +273,13 @@ export function OsintGroupedLegendView({
                                 <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
                                   <OsintSwatch shape={item.shape} color={item.color} />
                                 </span>
-                                <span className="min-w-0 flex-1 truncate font-sans text-[11.5px] leading-4 text-white/90">
+                                <span className="min-w-0 flex-1 truncate font-sans text-micro leading-4 text-white/90">
                                   {en ? item.en : item.ko}
                                 </span>
                                 {count != null ? (
                                   <span
                                     data-osint-legend-count={item.id}
-                                    className="shrink-0 font-mono text-[10px] tabular-nums text-white/55"
+                                    className="shrink-0 font-mono text-micro tabular-nums text-white/55"
                                   >
                                     {count}
                                   </span>
@@ -288,7 +288,7 @@ export function OsintGroupedLegendView({
                               {why ? (
                                 <span
                                   data-osint-legend-why={item.id}
-                                  className="hidden pl-5 font-sans text-[10px] leading-snug text-white/55 group-hover:block group-focus-within:block"
+                                  className="hidden pl-5 font-sans text-micro leading-snug text-white/55 group-hover:block group-focus-within:block"
                                 >
                                   {why}
                                 </span>
@@ -358,19 +358,19 @@ export function OsintGroupedLegendView({
               {detailSources.length > 0 ? (
                 <p
                   data-osint-legend-detail-source
-                  className="mt-1 font-mono text-[10px] leading-snug text-white/55"
+                  className="mt-1 font-mono text-micro leading-snug text-white/55"
                 >
                   {en ? "Source: " : "출처: "}
                   {detailSources.join(" · ")}
                 </p>
               ) : (
-                <p className="mt-1 font-mono text-[10px] leading-snug text-white/45">
+                <p className="mt-1 font-mono text-micro leading-snug text-white/45">
                   {en ? "Source: not linked" : "출처: 미연결"}
                 </p>
               )}
             </footer>
           ) : (
-            <p className="shrink-0 border-t border-white/10 px-2.5 py-1 font-sans text-[10px] leading-snug text-white/45">
+            <p className="shrink-0 border-t border-white/10 px-2.5 py-1 font-sans text-micro leading-snug text-white/45">
               {en
                 ? "Tap a name for its source & description. Counts show live loaded features only (— = off/not loaded)."
                 : "이름을 누르면 출처·설명이 뜹니다. 숫자는 지금 불러온 실제 피처 수만 셉니다(— = 꺼짐/미로딩)."}
