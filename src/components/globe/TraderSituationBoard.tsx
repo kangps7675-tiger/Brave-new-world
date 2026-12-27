@@ -533,6 +533,7 @@ export function TraderSituationBoard({
               totalCap={sp500TotalCap}
               onOpenDetail={openDetail}
               onSelectSymbol={selectCompany}
+              compact={compact}
             />
           </div>
           <div className="min-h-0 flex-1 flex-col overflow-y-auto border-t border-cv-termLine pt-1">
@@ -581,6 +582,7 @@ export function TraderSituationBoard({
             quote={shownCompanySymbol ? sp500.quotes.get(shownCompanySymbol) : undefined}
             active={active}
             autoPicked={companySymbol == null && shownCompanySymbol != null}
+            compact={compact}
           />
           <div className="border-t border-cv-termLine pt-1.5">
             <TraderTopNews lang={lang} items={newsModel.top} onOpenDetail={openDetail} />

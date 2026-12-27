@@ -112,7 +112,7 @@ export function PredictionCompareTable({
                 aria-pressed={on}
                 data-pm-compare-sort={key}
                 onClick={() => setSort(key)}
-                className="rounded-[2px] border px-1.5 py-0.5"
+                className="min-h-9 rounded-[2px] border px-2 py-1 sm:min-h-0 sm:px-1.5 sm:py-0.5"
                 style={on ? { borderColor: PM_INK, color: PM_INK } : { borderColor: PM_RULE, color: PM_MUTED }}
               >
                 {en ? SORT_LABEL[key].en : SORT_LABEL[key].ko}
@@ -121,8 +121,9 @@ export function PredictionCompareTable({
           })}
         </span>
       </div>
+      {/* 5열 머리 — 좁은 폰(<sm)에서는 각 칸이 자기 이름을 달고 2층으로 접힌다 */}
       <div
-        className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_4.5rem_4.5rem] gap-x-2 border-b px-3 py-1 font-mono text-micro uppercase tracking-[0.06em]"
+        className="hidden gap-x-2 border-b px-3 py-1 font-mono text-micro uppercase tracking-[0.06em] sm:grid sm:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_4.5rem_4.5rem]"
         style={{ borderColor: PM_RULE, color: PM_FAINT, background: PM_PAPER_SOFT }}
         aria-hidden
       >
@@ -142,10 +143,10 @@ export function PredictionCompareTable({
             <li
               key={match.kalshiTicker}
               data-spread-row={match.kalshiTicker}
-              className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_4.5rem_4.5rem] items-center gap-x-2 border-b px-3 py-1.5"
+              className="grid grid-cols-2 gap-x-2 gap-y-1.5 border-b px-3 py-2 sm:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_4.5rem_4.5rem] sm:items-center sm:gap-y-0 sm:py-1.5"
               style={{ borderColor: PM_RULE_ROW }}
             >
-              <span className="min-w-0">
+              <span className="col-span-2 min-w-0 sm:col-span-1">
                 <span className="line-clamp-2 text-caption leading-snug" style={{ color: PM_BODY }} title={`${match.polymarketQuestion}\n${match.kalshiQuestion}`}>
                   {match.polymarketQuestion}
                 </span>
@@ -155,33 +156,54 @@ export function PredictionCompareTable({
                   </span>
                 ) : null}
               </span>
-              <button
-                type="button"
-                onClick={() => onOpenPolymarket(match.polymarketId)}
-                className="flex flex-col items-end gap-0.5 font-mono text-meta font-semibold tabular-nums"
-                style={{ color: PM_INK }}
-                title={en ? "Open the Polymarket report" : "폴리마켓 보고서 열기"}
-              >
-                {formatProbabilityPercent(match.polymarketProbability)}
-                <ProbBar value={match.polymarketProbability} color={PM_INK} />
-              </button>
-              <a
-                href={match.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-col items-end gap-0.5 font-mono text-meta font-semibold tabular-nums"
-                style={{ color: PM_MUTED }}
-                title={en ? "Open on Kalshi" : "Kalshi에서 열기"}
-              >
-                {formatProbabilityPercent(match.kalshiProbability)}
-                <ProbBar value={match.kalshiProbability} color={PM_MUTED} />
-              </a>
-              <span className="text-right font-mono text-meta font-semibold tabular-nums" style={{ color: spreadColor }} data-spread-points>
-                {formatSpreadPoints(match.spreadPp)}
-              </span>
-              <span className="text-right font-mono text-micro tabular-nums" style={{ color: PM_FAINT }}>
-                {deadline}
-              </span>
+              {/* 폰: 질문 아래 네 칸(폴리·칼시·괴리·마감)이 나란히. PC: sm:contents 로 지금 5열 그대로 */}
+              <div className="col-span-2 grid grid-cols-4 items-end gap-x-2 sm:contents">
+                <button
+                  type="button"
+                  onClick={() => onOpenPolymarket(match.polymarketId)}
+                  className="flex min-h-9 min-w-0 flex-col items-start gap-0.5 text-left font-mono font-semibold tabular-nums sm:min-h-0 sm:items-end sm:text-right"
+                  style={{ color: PM_INK }}
+                  title={en ? "Open the Polymarket report" : "폴리마켓 보고서 열기"}
+                >
+                  <span className="text-micro font-normal sm:hidden" style={{ color: PM_FAINT }}>
+                    {en ? "Polymarket" : "폴리마켓"}
+                  </span>
+                  <span className="text-meta">{formatProbabilityPercent(match.polymarketProbability)}</span>
+                  <ProbBar value={match.polymarketProbability} color={PM_INK} />
+                </button>
+                <a
+                  href={match.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-9 min-w-0 flex-col items-start gap-0.5 text-left font-mono font-semibold tabular-nums sm:min-h-0 sm:items-end sm:text-right"
+                  style={{ color: PM_MUTED }}
+                  title={en ? "Open on Kalshi" : "Kalshi에서 열기"}
+                >
+                  <span className="text-micro font-normal sm:hidden" style={{ color: PM_FAINT }}>
+                    {en ? "Kalshi" : "칼시"}
+                  </span>
+                  <span className="text-meta">{formatProbabilityPercent(match.kalshiProbability)}</span>
+                  <ProbBar value={match.kalshiProbability} color={PM_MUTED} />
+                </a>
+                <span
+                  className="flex min-w-0 flex-col items-start gap-0.5 sm:items-end sm:text-right"
+                  style={{ color: spreadColor }}
+                  data-spread-points
+                >
+                  <span className="text-micro font-normal sm:hidden" style={{ color: PM_FAINT }}>
+                    {en ? "Gap" : "괴리"}
+                  </span>
+                  <span className="font-mono text-meta font-semibold tabular-nums">{formatSpreadPoints(match.spreadPp)}</span>
+                </span>
+                <span className="flex min-w-0 flex-col items-start gap-0.5 sm:items-end sm:text-right">
+                  <span className="text-micro font-normal sm:hidden" style={{ color: PM_FAINT }}>
+                    {en ? "Closes" : "마감"}
+                  </span>
+                  <span className="font-mono text-micro tabular-nums" style={{ color: PM_FAINT }}>
+                    {deadline}
+                  </span>
+                </span>
+              </div>
             </li>
           );
         })}

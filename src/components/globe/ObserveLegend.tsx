@@ -37,6 +37,9 @@ export type ObserveLegendViewProps = {
  * 카운터 숫자가 바뀔 때 짧게 롤링하는 숫자 — key가 바뀌면 다시 마운트돼 CSS 애니메이션이 한 번 돈다.
  * `prefers-reduced-motion: reduce`에서는 globals.css의 전역 규칙(animation-duration 0.01ms)이 멈춘다.
  */
+/** 작은 스위치(16×32px)의 보이는 크기는 그대로 두고, 모바일(compact)에서만 투명한 터치 영역을 사방으로 넓힌다 */
+const SWITCH_HIT_SLOP = "after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-['']";
+
 export function RollingCount({ value, className = "" }: { value: number; className?: string }) {
   return (
     <span
@@ -86,7 +89,7 @@ export function ObserveLegendView({
         data-observe-legend-toggle
         aria-expanded={open}
         aria-label={en ? "Toggle layer legend" : "레이어 범례 토글"}
-        className="pointer-events-auto inline-flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#ff6a2b]/60 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none"
+        className={`pointer-events-auto inline-flex ${compact ? "h-9" : "h-7"} items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#ff6a2b]/60 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none`}
       >
         <span className="text-[#ff6a2b]" aria-hidden>
           ▤
@@ -130,7 +133,7 @@ export function ObserveLegendView({
               className="border-b border-white/10"
             >
               <div
-                className="flex items-center gap-2 px-3 py-2 transition-colors duration-150 ease-out motion-reduce:transition-none"
+                className={`flex items-center gap-2 px-3 transition-colors duration-150 ease-out motion-reduce:transition-none ${compact ? "py-3" : "py-2"}`}
                 style={{ backgroundColor: nightOn ? "rgba(255,255,255,0.045)" : "rgba(255,255,255,0)" }}
               >
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center">
@@ -153,7 +156,7 @@ export function ObserveLegendView({
                   aria-label={`${en ? OBSERVE_NIGHT_TOGGLE.en : OBSERVE_NIGHT_TOGGLE.ko} ${nightOn ? (en ? "on" : "켜짐") : en ? "off" : "꺼짐"}`}
                   data-observe-legend-night-toggle
                   onClick={() => onToggle(OBSERVE_NIGHT_TOGGLE.key, !nightOn)}
-                  className="relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none"
+                  className={`relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none ${compact ? SWITCH_HIT_SLOP : ""}`}
                   style={{
                     borderColor: nightOn ? OBSERVE_NIGHT_TOGGLE.color : "rgba(255,255,255,0.18)",
                     backgroundColor: nightOn ? OBSERVE_NIGHT_TOGGLE.color : "rgba(255,255,255,0.06)",
@@ -203,7 +206,7 @@ export function ObserveLegendView({
                           data-observe-legend-on={on ? "1" : "0"}
                         >
                           <div
-                            className="flex items-center gap-2 rounded-[2px] px-1.5 py-[5px] transition-colors duration-150 ease-out motion-reduce:transition-none"
+                            className={`flex items-center gap-2 rounded-[2px] px-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none ${compact ? "py-2" : "py-[5px]"}`}
                             style={{ backgroundColor: on ? "rgba(255,255,255,0.045)" : "rgba(255,255,255,0)" }}
                           >
                             <span className="flex h-4 w-4 shrink-0 items-center justify-center">
@@ -234,7 +237,7 @@ export function ObserveLegendView({
                               aria-label={`${en ? item.en : item.ko} ${on ? (en ? "on" : "켜짐") : en ? "off" : "꺼짐"}`}
                               data-observe-legend-toggle-pref={item.keys[0] as string}
                               onClick={() => toggleItem(item)}
-                              className="relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none"
+                              className={`relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none ${compact ? SWITCH_HIT_SLOP : ""}`}
                               style={{
                                 borderColor: on ? item.color : "rgba(255,255,255,0.18)",
                                 backgroundColor: on ? item.color : "rgba(255,255,255,0.06)",

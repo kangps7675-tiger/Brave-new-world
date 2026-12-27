@@ -8555,6 +8555,7 @@ function GlobeDashboardView({
     () => (
       <PolymarketNavChip
         lang={labelLanguage}
+        compact={isCompactUi}
         variant={isCompactUi ? "chip" : "headless"}
         open={polymarketPanelOpen}
         onOpenChange={setPolymarketPanelOpen}

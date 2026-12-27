@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketCap, stabilizeLayoutCaps } from "@/lib/traderTreemap";
 import { formatWallChangePct, formatWallPrice, formatWallUpdatedTime } from "@/lib/traderWall";
-import { sp500ByYahoo, sp500SectorLabel, sp500ShortName, type Sp500SectorId } from "@/lib/sp500";
+import { sp500ByYahoo, sp500ConstituentsInSector, sp500SectorLabel, sp500ShortName, type Sp500SectorId } from "@/lib/sp500";
 import {
   SP500_COLOR,
   buildSp500Breadth,
@@ -32,6 +32,15 @@ const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber";
 
 const DEFAULT_BOX = { width: 1000, height: 420 } as const;
+
+/** 세 층 트리맵 머리·최소 높이 옵션 — PC 503종목 트리맵과 모바일 섹터 확대 트리맵이 같은 값을 쓴다 */
+const TREEMAP_OPTIONS = {
+  sectorHeaderPx: 14,
+  industryHeaderPx: 12,
+  sectorMinHeaderWidthPx: 72,
+  industryMinHeaderWidthPx: 70,
+  minInnerHeightPx: 22,
+} as const;
 
 function useBox() {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -180,6 +189,8 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
 }) {
   const en = lang === "en";
   const { ref, box } = useBox();
+  /** 모바일에서 크게 본 섹터 — null이면 11개 섹터 지도, 값이 있으면 그 섹터 종목 확대 */
+  const [drillSector, setDrillSector] = useState<Sp500SectorId | null>(null);
 
   const liveCaps = useMemo(() => {
     const map = new Map<string, number | null>();
@@ -193,18 +204,26 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
     return next;
   }, [liveCaps]);
 
-  const layout = useMemo(
-    () =>
-      buildSp500Treemap(caps, box.width, box.height, {
-        sectorHeaderPx: 14,
-        industryHeaderPx: 12,
-        sectorMinHeaderWidthPx: 72,
-        industryMinHeaderWidthPx: 70,
-        minInnerHeightPx: 22,
-      }),
+  /** PC(503종목 한눈에) — compact가 아니면 늘 이 배치다 */
+  const fullLayout = useMemo(
+    () => buildSp500Treemap(caps, box.width, box.height, TREEMAP_OPTIONS),
     [caps, box.width, box.height],
   );
+  /** 모바일 섹터 확대 — 그 섹터 구성 종목만으로 같은 시총 비례 트리맵을 다시 그린다 */
+  const activeSector = compact ? drillSector : null;
+  const sectorLayout = useMemo(
+    () =>
+      activeSector
+        ? buildSp500Treemap(caps, box.width, box.height, TREEMAP_OPTIONS, sp500ConstituentsInSector(activeSector))
+        : null,
+    [activeSector, caps, box.width, box.height],
+  );
+  const layout = sectorLayout ?? fullLayout;
   const breadth = useMemo(() => buildSp500Breadth(state.quotes), [state.quotes]);
+  const sectorTiles = useMemo(() => {
+    const drawn = new Set(fullLayout.sectors.map((sector) => sector.id));
+    return breadth.sectors.filter((sector) => drawn.has(sector.id)).sort((a, b) => b.marketCap - a.marketCap);
+  }, [breadth.sectors, fullLayout.sectors]);
   const sectorChange = useMemo(() => {
     const map = new Map<Sp500SectorId, number | null>();
     for (const sector of breadth.sectors) map.set(sector.id, sector.changePercent);
@@ -225,9 +244,19 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
         compact ? "" : "min-h-0 flex-[1.35] overflow-hidden"
       }`}
     >
-      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-cv-termLine bg-cv-termPanel px-2 py-1">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-cv-termLine bg-cv-termPanel px-2 py-1">
+        {compact && activeSector ? (
+          <button
+            type="button"
+            data-sp500-back-sectors
+            onClick={() => setDrillSector(null)}
+            className={`inline-flex min-h-9 items-center gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 font-mono text-micro font-bold text-cv-termText hover:border-cv-amber/60 sm:min-h-0 sm:h-5 sm:px-1.5 ${FOCUS_RING}`}
+          >
+            ← {en ? "All sectors" : "전체 섹터"}
+          </button>
+        ) : null}
         <h2 className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-termText">
-          S&amp;P 500 · {en ? `${layout.knownCount} names` : `${layout.knownCount}종목`}
+          S&amp;P 500 · {en ? `${fullLayout.knownCount} names` : `${fullLayout.knownCount}종목`}
         </h2>
         <Sp500SearchBox lang={lang} quotes={state.quotes} onSelect={select} />
         <span data-sp500-cap-weighted className="font-mono text-micro font-bold leading-none">
@@ -277,71 +306,130 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
         ref={ref}
         data-heatmap-treemap
         data-sp500-box={`${box.width}x${box.height}`}
+        data-sp500-compact-sector-view={compact && !activeSector ? "1" : undefined}
+        data-sp500-drill-sector={activeSector ?? undefined}
         className={`relative min-w-0 overflow-hidden bg-cv-termBg ${compact ? "h-[26rem]" : "min-h-0 flex-1"}`}
       >
-        {layout.sectors.length === 0 ? (
-          <p className="flex h-full items-center justify-center font-mono text-micro text-cv-termMuted">
-            {state.status === "failed"
-              ? en
-                ? "S&P 500 quotes unavailable — unverified"
-                : "S&P 500 시세를 받지 못했습니다 — 미확인"
-              : en
-                ? "Loading 503 constituents…"
-                : "503종목 시세 받는 중…"}
-          </p>
-        ) : null}
-        {layout.sectors.map((sector) => (
-          <div key={sector.id} data-sp500-sector={sector.id}>
-            {sector.header ? (
-              <div
-                className="absolute flex items-center gap-1 overflow-hidden border border-cv-termBg bg-cv-termPanel px-1 font-mono text-micro font-bold uppercase leading-none tracking-[0.06em] text-cv-termText"
-                style={{
-                  left: pct(sector.header.x, box.width),
-                  top: pct(sector.header.y, box.height),
-                  width: pct(sector.header.width, box.width),
-                  height: pct(sector.header.height, box.height),
-                }}
-              >
-                <span className="truncate">{sp500SectorLabel(sector.id, en ? "en" : "ko")}</span>
-                <SectorChange value={sectorChange.get(sector.id) ?? null} />
-              </div>
+        {compact && !activeSector ? (
+          fullLayout.sectors.length === 0 ? (
+            <p className="flex h-full items-center justify-center font-mono text-micro text-cv-termMuted">
+              {state.status === "failed"
+                ? en
+                  ? "S&P 500 quotes unavailable — unverified"
+                  : "S&P 500 시세를 받지 못했습니다 — 미확인"
+                : en
+                  ? "Loading 503 constituents…"
+                  : "503종목 시세 받는 중…"}
+            </p>
+          ) : (
+            /* 모바일 — 503개 먼지 타일 대신 11개 섹터를 먼저 크게 보여 주고, 누르면 그 섹터 종목만 확대한다 */
+            <div
+              data-sp500-sector-grid
+              className="grid h-full grid-cols-2 auto-rows-fr gap-1 overflow-y-auto p-1"
+              aria-label={en ? "S&P 500 sectors — tap to open" : "S&P 500 섹터 — 눌러서 열기"}
+            >
+              {sectorTiles.map((sector) => {
+                const color = sp500ColorForChange(sector.changePercent);
+                const label = sp500SectorLabel(sector.id, en ? "en" : "ko");
+                const changeText = formatWallChangePct(sector.changePercent);
+                return (
+                  <button
+                    key={sector.id}
+                    type="button"
+                    data-sp500-sector-tile={sector.id}
+                    data-sp500-tone={color.tone}
+                    aria-label={
+                      en
+                        ? `${label} ${changeText} — open this sector's stocks`
+                        : `${label} ${changeText} — 이 섹터 종목 크게 보기`
+                    }
+                    onClick={() => setDrillSector(sector.id)}
+                    style={{ backgroundColor: color.bg, color: color.fg }}
+                    className={`flex min-h-16 min-w-0 flex-col justify-between gap-1 rounded-[1px] px-2 py-1.5 text-left leading-none transition-colors duration-300 motion-reduce:transition-none hover:brightness-125 ${FOCUS_RING}`}
+                  >
+                    <span className="flex w-full min-w-0 items-baseline justify-between gap-1">
+                      <span className="min-w-0 truncate font-mono text-meta font-bold">{label}</span>
+                      <span className="shrink-0 font-mono text-meta font-bold tabular-nums">{changeText}</span>
+                    </span>
+                    <span className="flex w-full items-center gap-1.5 font-mono text-micro tabular-nums opacity-80">
+                      <span>▲{sector.up}</span>
+                      <span>▼{sector.down}</span>
+                      <span aria-hidden className="ml-auto">
+                        ›
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )
+        ) : (
+          <>
+            {layout.sectors.length === 0 ? (
+              <p className="flex h-full items-center justify-center font-mono text-micro text-cv-termMuted">
+                {state.status === "failed"
+                  ? en
+                    ? "S&P 500 quotes unavailable — unverified"
+                    : "S&P 500 시세를 받지 못했습니다 — 미확인"
+                  : en
+                    ? "Loading 503 constituents…"
+                    : "503종목 시세 받는 중…"}
+              </p>
             ) : null}
-            {sector.industries.map((industry) =>
-              industry.header ? (
-                <div
-                  key={industry.key}
-                  data-sp500-industry={industry.name}
-                  title={industry.name}
-                  className="absolute overflow-hidden truncate border-x border-cv-termBg bg-cv-termBg/80 px-1 font-mono text-micro leading-[12px] text-cv-termText3"
-                  style={{
-                    left: pct(industry.header.x, box.width),
-                    top: pct(industry.header.y, box.height),
-                    width: pct(industry.header.width, box.width),
-                    height: pct(industry.header.height, box.height),
-                  }}
-                >
-                  {industry.name}
-                </div>
-              ) : null,
-            )}
-          </div>
-        ))}
-        {layout.tiles.map((tile) => (
-          <Sp500Tile
-            key={tile.symbol}
-            symbol={tile.symbol}
-            quote={state.quotes.get(tile.symbol)}
-            x={tile.x}
-            y={tile.y}
-            width={tile.width}
-            height={tile.height}
-            boxWidth={box.width}
-            boxHeight={box.height}
-            selected={tile.symbol === selectedSymbol}
-            lang={lang}
-            onSelect={select}
-          />
-        ))}
+            {layout.sectors.map((sector) => (
+              <div key={sector.id} data-sp500-sector={sector.id}>
+                {sector.header ? (
+                  <div
+                    className="absolute flex items-center gap-1 overflow-hidden border border-cv-termBg bg-cv-termPanel px-1 font-mono text-micro font-bold uppercase leading-none tracking-[0.06em] text-cv-termText"
+                    style={{
+                      left: pct(sector.header.x, box.width),
+                      top: pct(sector.header.y, box.height),
+                      width: pct(sector.header.width, box.width),
+                      height: pct(sector.header.height, box.height),
+                    }}
+                  >
+                    <span className="truncate">{sp500SectorLabel(sector.id, en ? "en" : "ko")}</span>
+                    <SectorChange value={sectorChange.get(sector.id) ?? null} />
+                  </div>
+                ) : null}
+                {sector.industries.map((industry) =>
+                  industry.header ? (
+                    <div
+                      key={industry.key}
+                      data-sp500-industry={industry.name}
+                      title={industry.name}
+                      className="absolute overflow-hidden truncate border-x border-cv-termBg bg-cv-termBg/80 px-1 font-mono text-micro leading-[12px] text-cv-termText3"
+                      style={{
+                        left: pct(industry.header.x, box.width),
+                        top: pct(industry.header.y, box.height),
+                        width: pct(industry.header.width, box.width),
+                        height: pct(industry.header.height, box.height),
+                      }}
+                    >
+                      {industry.name}
+                    </div>
+                  ) : null,
+                )}
+              </div>
+            ))}
+            {layout.tiles.map((tile) => (
+              <Sp500Tile
+                key={tile.symbol}
+                symbol={tile.symbol}
+                quote={state.quotes.get(tile.symbol)}
+                x={tile.x}
+                y={tile.y}
+                width={tile.width}
+                height={tile.height}
+                boxWidth={box.width}
+                boxHeight={box.height}
+                selected={tile.symbol === selectedSymbol}
+                lang={lang}
+                onSelect={select}
+              />
+            ))}
+          </>
+        )}
       </div>
 
       <footer className="flex shrink-0 flex-wrap items-center gap-x-2 border-t border-cv-termLine px-2 py-0.5 font-mono text-micro leading-tight text-cv-termMuted">
@@ -350,9 +438,9 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
             ? `${state.count}/${state.total || 503} priced · area ∝ market cap`
             : `시세 ${state.count}/${state.total || 503} · 면적 ∝ 시가총액`}
         </span>
-        {layout.unknown.length > 0 && layout.sectors.length > 0 ? (
+        {fullLayout.unknown.length > 0 && fullLayout.sectors.length > 0 ? (
           <span data-sp500-unknown>
-            {en ? `${layout.unknown.length} without market cap (not drawn)` : `시총 미확인 ${layout.unknown.length}종목(면적 없음)`}
+            {en ? `${fullLayout.unknown.length} without market cap (not drawn)` : `시총 미확인 ${fullLayout.unknown.length}종목(면적 없음)`}
           </span>
         ) : null}
         <span className="ml-auto">

@@ -98,6 +98,11 @@ export function sp500ByYahoo(symbol: string): Sp500Constituent | undefined {
   return BY_YAHOO.get(symbol);
 }
 
+/** 한 섹터에 속한 구성 종목만 — 모바일 히트맵 섹터 확대 보기가 이 부분 집합으로 트리맵을 다시 그린다 */
+export function sp500ConstituentsInSector(sector: Sp500SectorId): Sp500Constituent[] {
+  return SP500_CONSTITUENTS.filter((row) => row.sector === sector);
+}
+
 export function sp500SectorDef(id: Sp500SectorId): Sp500SectorDef {
   return SECTOR_DEF_BY_ID.get(id)!;
 }

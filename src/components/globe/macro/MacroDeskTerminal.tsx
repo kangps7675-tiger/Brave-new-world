@@ -205,7 +205,16 @@ export function M2DeskFullView({
     : null;
   const chartXs = geo ? geo.points.map((point) => point.x) : EMPTY_AXIS;
   const chartYs = geo ? geo.points.map((point) => point.y) : EMPTY_AXIS;
-  const { hover, onMouseMove, onMouseLeave } = useTrendHover(chartXs, chartYs);
+  const {
+    hover,
+    onMouseMove,
+    onMouseLeave,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
+  } = useTrendHover(chartXs, chartYs);
   const segments = geo
     ? buildTrendSegments(geo.points.map((point) => ({ x: point.x, y: point.y, value: point.value })))
     : [];
@@ -321,6 +330,11 @@ export function M2DeskFullView({
                 className="block h-auto w-full overflow-visible"
                 onMouseMove={onMouseMove}
                 onMouseLeave={onMouseLeave}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerCancel}
+                onPointerLeave={onPointerLeave}
               >
                 <defs>
                   <linearGradient id="m2-desk-full-area-fill" x1="0" y1="0" x2="0" y2="1">
