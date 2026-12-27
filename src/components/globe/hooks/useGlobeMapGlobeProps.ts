@@ -12,6 +12,7 @@ import type {
   TransportPath,
 } from "@/data/geoTypes";
 import type { AircraftSymbolModel } from "@/lib/milAircraftSymbols";
+import type { MilStandoff } from "@/lib/milTrackTrails";
 import type { GdeltPinSymbolModel } from "@/lib/gdeltPinSymbols";
 import type { AisSymbolInput } from "@/lib/aisVesselSymbols";
 import type { AisVessel } from "@/data/geoTypes";
@@ -195,6 +196,10 @@ export interface UseGlobeMapGlobePropsParams {
   createHtmlOverlayElement: (point: object) => HTMLElement;
   /** 급유기·VIP 집결 기체의 비행 궤적(보라색 선) + 콜사인·등록번호 라벨 — GeoJSON */
   tankerSurgeTrails?: FeatureCollection;
+  /** 군용기·해군 함정 페이드아웃 항적 선분(피처마다 opacity) — GeoJSON (milTrackTrails.ts) */
+  milTrackTrails?: FeatureCollection;
+  /** 대치·근접 관측 지점 — 서로 다른 진영 식별 + 같은 시각 창 + 근접 거리만 (milTrackTrails.ts) */
+  milStandoffs?: readonly MilStandoff[];
   /** 충격파 연결선 아크 — 선택된 사건 좌표가 있을 때만 채워진다(shockwaveLinks.ts). 비면 빈 FeatureCollection */
   shockwaveArcs?: FeatureCollection;
   /**
@@ -303,6 +308,13 @@ const EMPTY_TANKER_SURGE_TRAILS: FeatureCollection = {
   type: "FeatureCollection",
   features: [],
 };
+/** 대치·근접 지점이 없을 때 그대로 돌려주는 빈 배열 — 매번 새 배열을 만들지 않는다 */
+const EMPTY_MIL_STANDOFFS: readonly MilStandoff[] = [];
+/** 군용기·함정 꼬리선이 없을 때의 빈 GeoJSON */
+const EMPTY_MIL_TRAILS: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
 /** 선택된 사건이 없을 때의 충격파 아크 — 같은 빈 GeoJSON을 돌려준다 */
 const EMPTY_SHOCKWAVE_ARCS: FeatureCollection = {
   type: "FeatureCollection",
@@ -350,6 +362,8 @@ export function buildGlobeMapProps(
     createHtmlOverlayElement,
     aircraftSymbols,
     tankerSurgeTrails = EMPTY_TANKER_SURGE_TRAILS,
+    milTrackTrails = EMPTY_MIL_TRAILS,
+    milStandoffs = EMPTY_MIL_STANDOFFS,
     shockwaveArcs = EMPTY_SHOCKWAVE_ARCS,
     handleMilAircraftSelect,
     handleCivAircraftSelect,
@@ -748,6 +762,9 @@ export function buildGlobeMapProps(
     aircraftSymbolsIsCivil: aircraftSymbols.isCivil,
     /* ── 급유기·VIP 집결 궤적 · 라벨 (집결 기체만) ────────────────── */
     tankerSurgeTrailsData: tankerSurgeTrails,
+    /* ── 군용기·해군 함정 페이드아웃 항적 · 대치/근접 지점 ───────────── */
+    milTrailsData: milTrackTrails,
+    milStandoffsData: milStandoffs,
     /* ── 충격파 연결선 아크 — 선택된 사건이 있을 때만 ───────────────── */
     shockwaveArcsData: shockwaveArcs,
     onAircraftClick: (item: unknown, isCivil: boolean) => {
