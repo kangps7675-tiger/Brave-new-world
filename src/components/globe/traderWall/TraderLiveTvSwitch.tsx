@@ -1,17 +1,23 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import { LineIcon } from "@/components/ui/LineIcon";
 import {
   TRADER_LIVE_TV_CHANNELS,
+  YOUTUBE_EMBED_ORIGINS,
   activeLiveTvChannelId,
   liveTvChannelById,
   liveTvChannelPageUrl,
   liveTvEmbedUrl,
+  liveTvListeningMessage,
+  liveTvPlayCommand,
   liveTvStatusLabel,
+  liveTvUnmuteCommand,
+  parseYoutubeIframeMessage,
   type LiveTvSwitchState,
+  type OfficialLiveEventChannel,
   type TraderLiveStatus,
 } from "@/lib/traderLiveTv";
 
@@ -20,10 +26,12 @@ import {
  *
  *  - 머리의 `TraderLiveTvSwitch`: `방송` + 스피커 선 아이콘(`LineIcon` volume/mute — 화면 컴포넌트에는 이모지를 쓰지 않는다) 토글과, 켰을 때만
  *    보이는 채널 단추 8개. 시세 자동 갱신과 다른 기능이라는 점을 문구로 분리한다.
- *  - 하단 구석의 `TraderLiveTvDock`: 켰을 때만 200×113 공식 YouTube 플레이어와 상태 두 줄을 둔다.
- *    **화면을 덮지 않는다** — 하단 바 오른쪽에 자리로 끼워 넣어 차트·히트맵을 가리지 않는다.
- *    iframe을 숨기지도 않는다(YouTube 약관·재생 안정성): 200×113으로 보이게 둔다.
+ *  - 하단 구석의 `TraderLiveTvDock`: 켰을 때만 200×113(확대 시 최대 480×270) 공식 YouTube 플레이어와 상태 두 줄을 둔다.
+ *    **화면을 덮지 않는다** — 모드 1·2·3 공통으로 `TraderLiveTvHost`(GlobeDashboard)의 구석 자리에 끼워 넣는다.
+ *    iframe을 숨기지도 않는다(YouTube 약관·재생 안정성): 작게 200×113, 확대해도 뷰포트 안으로 clamp한다.
+ *    크기 전환은 CSS 클래스만 바꾸고 iframe은 언마운트하지 않는다(재생 끊김 0).
  *    소리는 `mute=0&autoplay=1`, 음량·음소거는 YouTube 공식 플레이어 컨트롤이 맡는다.
+ *    브라우저가 자동 재생을 막으면(iframe postMessage의 playerState가 1이 아님) 조용히「소리 켜기 ▶」대기 표시.
  *  - OFF면 `TraderLiveTvDock`이 언마운트되어 iframe이 완전히 사라진다(소리·네트워크 0).
  *    마지막 채널은 `LiveTvSwitchState`에 남아 다시 켜면 그 채널을 바로 띄운다.
  *  - 두 조각 모두 `memo`이고 props는 방송 상태뿐이라, 30초 시세 폴링으로 부모가 다시 그려도
@@ -37,6 +45,8 @@ const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber";
 
 const STATUS_TTL_MS = 60_000;
+/** 공식 라이브 채널 기본값 — 매 렌더 새 배열을 만들지 않는다 */
+const EMPTY_OFFICIAL_LIVE_CHANNELS: readonly OfficialLiveEventChannel[] = [];
 
 type StageStatus = {
   channelId: string;
@@ -57,6 +67,7 @@ export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
   compact,
   hidden = false,
   live,
+  liveOfficialChannels = EMPTY_OFFICIAL_LIVE_CHANNELS,
   onToggle,
   onSelect,
 }: {
@@ -64,6 +75,8 @@ export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
   compact: boolean;
   hidden?: boolean;
   live: LiveTvSwitchState;
+  /** 지금 실제 LIVE로 확인된 중앙은행 공식 채널만 — 받은 것만 `● BOK LIVE` 버튼이 나타난다 */
+  liveOfficialChannels?: readonly OfficialLiveEventChannel[];
   onToggle: () => void;
   onSelect: (channelId: string) => void;
 }) {
@@ -109,6 +122,38 @@ export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
         </span>
       </button>
 
+      {liveOfficialChannels.length > 0 ? (
+        <div
+          data-live-tv-official-live-channels
+          role="group"
+          aria-label={en ? "Central bank official live now" : "중앙은행 공식 라이브 — 지금 방송 중"}
+          className="flex min-w-0 flex-wrap items-center gap-1"
+        >
+          {liveOfficialChannels.map((channel) => {
+            const selected = live.on && channel.id === activeId;
+            return (
+              <button
+                key={channel.id}
+                type="button"
+                data-live-tv-channel={channel.id}
+                data-live-tv-official-live="1"
+                aria-pressed={selected}
+                title={en ? channel.noteEn : channel.noteKo}
+                onClick={() => onSelect(channel.id)}
+                className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-1 font-mono text-micro font-bold leading-none transition motion-reduce:transition-none ${FOCUS_RING} ${
+                  selected
+                    ? "border-cv-down bg-cv-down text-white"
+                    : "border-cv-down/60 bg-cv-termBg text-cv-termText hover:border-cv-down hover:text-cv-amberText"
+                }`}
+              >
+                <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-cv-down" />
+                <span>{channel.liveLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       {live.on && activeId ? (
         <div
           data-live-tv-channels
@@ -147,20 +192,32 @@ export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
 
 /* ── 하단 구석: 200×113 미니 플레이어 + 상태 두 줄 ───────────── */
 
+const STANDBY_DELAY_MS = 3_400;
+
 export const TraderLiveTvDock = memo(function TraderLiveTvDock({
   lang,
   channelId,
   onOff,
+  expanded = false,
+  onToggleExpanded,
 }: {
   lang: LabelLanguage;
   channelId: string;
   onOff: () => void;
+  /** 확대(최대 480×270) ↔ 축소(200×113) — iframe은 그대로 두고 CSS 크기만 바꾼다 */
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
 }) {
   const en = lang === "en";
   const [status, setStatus] = useState<StageStatus | null>(() => {
     const cached = liveStatusCache.get(channelId);
     return cached && Date.now() - cached.at < STATUS_TTL_MS ? { ...cached } : null;
   });
+  /* 브라우저가 자동 재생을 막았을 때의 조용한 대기 — playerState가 1(재생 중)이 아니면 「소리 켜기」 */
+  const [standby, setStandby] = useState(false);
+  const [playNonce, setPlayNonce] = useState(0);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const playerStateRef = useRef<number | null>(null);
 
   /* 채널이 켜져 있을 때만 그 채널의 라이브 여부를 확인한다 — 폴링 아님(켤 때·채널 바꿀 때 한 번) */
   useEffect(() => {
@@ -213,10 +270,63 @@ export const TraderLiveTvDock = memo(function TraderLiveTvDock({
   }, [channelId]);
 
   const channel = liveTvChannelById(channelId);
+  const liveVideoId =
+    status && status.channelId === channelId && status.state === "live" && status.videoId
+      ? status.videoId
+      : null;
+
+  /* 자동 재생 확인 — YouTube iframe(postMessage)이 알려 주는 playerState를 조용히 듣는다. 오류 없음 */
+  useEffect(() => {
+    if (!liveVideoId) return undefined;
+    playerStateRef.current = null;
+    setStandby(false);
+    const onMessage = (event: MessageEvent) => {
+      if (!YOUTUBE_EMBED_ORIGINS.includes(event.origin)) return;
+      const frame = iframeRef.current;
+      if (!frame || (event.source != null && event.source !== frame.contentWindow)) return;
+      const msg = parseYoutubeIframeMessage(event.data);
+      if (msg.playerState == null) return;
+      playerStateRef.current = msg.playerState;
+      if (msg.playerState === 1) setStandby(false);
+    };
+    window.addEventListener("message", onMessage);
+    const ping = () => {
+      try {
+        iframeRef.current?.contentWindow?.postMessage(liveTvListeningMessage(), "*");
+      } catch {
+        /* iframe이 아직 없거나 막힌 경우 — 다음 핑에서 다시 본다 */
+      }
+    };
+    const pings = [250, 1000, 2200].map((ms) => window.setTimeout(ping, ms));
+    /* 잠시 기다려도 재생 중(1)이 아니면 — 자동 재생이 막힌 것 — 조용히 「소리 켜기」 대기로 둔다 */
+    const wait = window.setTimeout(() => {
+      if (playerStateRef.current !== 1) setStandby(true);
+    }, STANDBY_DELAY_MS);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      pings.forEach((timer) => window.clearTimeout(timer));
+      window.clearTimeout(wait);
+    };
+  }, [liveVideoId, playNonce]);
+
+  const resumeSound = () => {
+    const win = iframeRef.current?.contentWindow;
+    try {
+      win?.postMessage(liveTvUnmuteCommand(), "*");
+      win?.postMessage(liveTvPlayCommand(), "*");
+    } catch {
+      /* ignore */
+    }
+    /* 사용자가 누른 순간에는 자동 재생 제한이 풀린다 — 같은 주소로 iframe을 다시 만들어 소리를 켠다 */
+    setStandby(false);
+    setPlayNonce((n) => n + 1);
+  };
+
   if (!channel) return null;
 
   const stage = status && status.channelId === channelId ? status : null;
   const showIframe = Boolean(stage && stage.state === "live" && stage.videoId);
+  const embedOrigin = typeof window !== "undefined" ? window.location.origin : undefined;
   const statusText =
     stage && stage.state !== "loading"
       ? liveTvStatusLabel(stage.state, en ? "en" : "ko")
@@ -229,27 +339,54 @@ export const TraderLiveTvDock = memo(function TraderLiveTvDock({
       data-live-tv-dock
       data-live-tv-active={channelId}
       data-live-tv-stage={stage?.state ?? "loading"}
+      data-live-tv-expanded={expanded ? "1" : "0"}
       aria-label={en ? `Live broadcast — ${channel.nameEn}` : `실시간 방송 — ${channel.nameKo}`}
-      className="w-[200px] shrink-0 border-l border-cv-termLine bg-cv-termBg text-cv-termText"
+      className={`shrink-0 border-l border-cv-termLine bg-cv-termBg text-cv-termText ${
+        expanded ? "w-[min(480px,calc(100vw-1rem))]" : "w-[200px]"
+      }`}
     >
       {showIframe && stage?.videoId ? (
-        <iframe
-          data-live-tv-iframe
-          data-live-tv-video-id={stage.videoId}
-          src={liveTvEmbedUrl(stage.videoId)}
-          title={`${en ? channel.nameEn : channel.nameKo} LIVE`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-          width={200}
-          height={113}
-          className="block h-[113px] w-[200px] border-0 bg-black"
-        />
+        <div className={`relative ${expanded ? "w-full" : "w-[200px]"}`}>
+          <iframe
+            key={playNonce}
+            ref={iframeRef}
+            data-live-tv-iframe
+            data-live-tv-video-id={stage.videoId}
+            src={liveTvEmbedUrl(stage.videoId, embedOrigin)}
+            title={`${en ? channel.nameEn : channel.nameKo} LIVE`}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            width={expanded ? 480 : 200}
+            height={expanded ? 270 : 113}
+            className={`block border-0 bg-black transition-[width,height] duration-200 ease-out motion-reduce:transition-none ${
+              expanded ? "h-[min(270px,calc(42dvh-4rem))] w-full" : "h-[113px] w-[200px]"
+            }`}
+          />
+          {standby ? (
+            <button
+              type="button"
+              data-live-tv-standby
+              onClick={resumeSound}
+              title={
+                en
+                  ? "Autoplay was blocked by the browser — press to turn the sound on"
+                  : "브라우저가 자동 재생을 막았습니다 — 누르면 소리가 켜집니다"
+              }
+              className={`absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 border-t border-cv-termLine bg-cv-termBg py-1 font-mono text-micro font-bold leading-none text-cv-amberText hover:bg-cv-termPanel ${FOCUS_RING}`}
+            >
+              <LineIcon name="volume" size={12} />
+              <span>{en ? "Sound on ▶" : "소리 켜기 ▶"}</span>
+            </button>
+          ) : null}
+        </div>
       ) : (
         <div
           data-live-tv-message
           title={stage?.title ?? undefined}
-          className="flex h-[113px] w-[200px] items-center justify-center bg-cv-termPanel px-2 text-center font-mono text-micro leading-snug text-cv-termText"
+          className={`flex items-center justify-center bg-cv-termPanel px-2 text-center font-mono text-micro leading-snug text-cv-termText ${
+            expanded ? "h-[min(270px,calc(42dvh-4rem))] w-full" : "h-[113px] w-[200px]"
+          }`}
         >
           {stage == null || stage.state === "loading"
             ? en
@@ -285,15 +422,31 @@ export const TraderLiveTvDock = memo(function TraderLiveTvDock({
             YouTube ↗
           </a>
         ) : null}
-        <button
-          type="button"
-          data-live-tv-off
-          onClick={onOff}
-          aria-label={en ? "Turn broadcast off" : "방송 끄기"}
-          className={`ml-auto shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1 py-0.5 leading-none text-cv-termMuted hover:border-cv-down hover:text-cv-termText ${FOCUS_RING}`}
-        >
-          {en ? "Off" : "끄기"}
-        </button>
+        <span className="ml-auto flex items-center gap-1">
+          {onToggleExpanded ? (
+            <button
+              type="button"
+              data-live-tv-expand
+              aria-pressed={expanded}
+              onClick={onToggleExpanded}
+              aria-label={expanded ? (en ? "Shrink the player" : "플레이어 축소") : en ? "Enlarge the player" : "플레이어 확대"}
+              title={expanded ? (en ? "Shrink" : "작게") : en ? "Enlarge" : "크게"}
+              className={`shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1 py-0.5 leading-none text-cv-termMuted hover:border-cv-amber/60 hover:text-cv-amberText ${FOCUS_RING}`}
+            >
+              {expanded ? (en ? "Shrink ▾" : "축소 ▾") : en ? "Expand ▴" : "확대 ▴"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            data-live-tv-off
+            onClick={onOff}
+            aria-label={en ? "Turn broadcast off" : "방송 끄기"}
+            title={en ? "Turn broadcast off" : "방송 끄기"}
+            className={`shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1 py-0.5 leading-none text-cv-termMuted hover:border-cv-down hover:text-cv-termText ${FOCUS_RING}`}
+          >
+            ✕
+          </button>
+        </span>
       </div>
     </aside>
   );

@@ -24,7 +24,7 @@ import type { TraderWallHistoryEntry } from "@/components/globe/traderWall/useTr
 import type { StockTickerItem } from "@/lib/stockTickers";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
-import { TRADER_LIVE_TV_CHANNELS } from "@/lib/traderLiveTv";
+import { OFFICIAL_LIVE_EVENT_CHANNELS, TRADER_LIVE_TV_CHANNELS } from "@/lib/traderLiveTv";
 import {
   TRADER_WALL_HEATMAP_SYMBOLS,
   __resetDismissedTraderFlashForTests,
@@ -294,7 +294,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).not.toContain("<iframe");
   });
 
-  it("방송 ON이면 머리에 채널 단추 8개(연합뉴스TV·日テレNEWS 포함)가 보이고, 하단 구석에 200×113 미니 플레이어 자리가 붙는다", () => {
+  it("방송 ON이면 머리에 채널 단추 8개(연합인포맥스·日テレNEWS 포함)가 보이고, 공식 중앙은행 LIVE 단추는 LIVE일 때만 나타난다", () => {
     const onHtml = renderToStaticMarkup(
       createElement(TraderLiveTvSwitch, {
         lang: "ko",
@@ -308,12 +308,16 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(onHtml).toContain("방송");
     expect(onHtml).toContain('data-live-tv-icon="volume"');
     expect(onHtml.split("data-live-tv-channel=").length - 1).toBe(8);
-    expect(onHtml).toContain("연합뉴스TV");
+    expect(onHtml).toContain("연합인포맥스 (연합뉴스경제TV)");
     expect(onHtml).toContain("日テレNEWS (닛폰TV)");
     expect(onHtml).toContain("Yahoo Finance");
     expect(onHtml).toMatch(/data-live-tv-channel="yahoo-finance"[^>]*aria-pressed="true"/);
     expect(onHtml).toContain("LIVE 전용 · 1채널 · 구석 미니 플레이어");
-    // OFF 상태에서는 채널 단추가 없다
+    // 중앙은행 공식 LIVE 채널을 안 주면(미방송·오프라인) 0개 — 100% 숨김
+    expect(onHtml).not.toContain("data-live-tv-official-live");
+    expect(onHtml).not.toContain("BOK LIVE");
+    expect(onHtml).not.toContain("Fed LIVE");
+    // OFF 상태에서는 상시 채널 단추가 없다
     const offHtml = renderToStaticMarkup(
       createElement(TraderLiveTvSwitch, {
         lang: "ko",
@@ -325,6 +329,25 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     );
     expect(offHtml).not.toContain("data-live-tv-channel=");
     expect(offHtml).toContain('data-live-tv-icon="mute"');
+    // 실제 LIVE로 확인된 중앙은행 공식 채널만 `● BOK LIVE` 같은 단추로 자동 등장한다(방송 OFF여도 누를 수 있다)
+    const bokLive = OFFICIAL_LIVE_EVENT_CHANNELS.find((c) => c.id === "bok-live")!;
+    const fedLive = OFFICIAL_LIVE_EVENT_CHANNELS.find((c) => c.id === "fed-live")!;
+    const liveHtml = renderToStaticMarkup(
+      createElement(TraderLiveTvSwitch, {
+        lang: "ko",
+        compact: false,
+        live: { on: false, selectedId: "yahoo-finance" },
+        liveOfficialChannels: [bokLive, fedLive],
+        onToggle: () => {},
+        onSelect: () => {},
+      }),
+    );
+    expect(liveHtml).toContain("data-live-tv-official-live-channels");
+    expect(liveHtml.split("data-live-tv-official-live=").length - 1).toBe(2);
+    expect(liveHtml).toContain("BOK LIVE");
+    expect(liveHtml).toContain("Fed LIVE");
+    expect(liveHtml).toContain('data-live-tv-channel="bok-live"');
+    expect(liveHtml).toContain('data-live-tv-channel="fed-live"');
     // compact·hidden이면 방송 바 자체를 그리지 않는다
     expect(
       renderToStaticMarkup(
@@ -332,6 +355,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
           lang: "ko",
           compact: true,
           live: { on: true, selectedId: "yahoo-finance" },
+          liveOfficialChannels: [bokLive],
           onToggle: () => {},
           onSelect: () => {},
         }),
@@ -339,7 +363,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     ).toBe("");
   });
 
-  it("방송 미니 플레이어는 200×113 자리·공식 LIVE 링크·끄기 단추 — 라이브 확인 전에는 iframe을 붙이지 않는다", () => {
+  it("방송 미니 플레이어는 200×113 자리·공식 LIVE 링크·× 단추·확대 토글 — 라이브 확인 전에는 iframe을 붙이지 않는다", () => {
     const dock = renderToStaticMarkup(
       createElement(TraderLiveTvDock, { lang: "ko", channelId: "bloomberg", onOff: () => {} }),
     );
@@ -349,17 +373,33 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(dock).toContain("data-live-tv-message");
     expect(dock).toContain("w-[200px]");
     expect(dock).toContain("h-[113px]");
+    expect(dock).toContain('data-live-tv-expanded="0"');
     expect(dock).not.toContain("<iframe");
     expect(dock).toContain('href="https://www.youtube.com/channel/UCIALMKvObZNtJ6AmdCLP7Lg/live"');
     expect(dock).toContain("data-live-tv-official");
     expect(dock).toContain("data-live-tv-off");
     expect(dock).toContain("Bloomberg Television");
-    const yonhap = renderToStaticMarkup(
-      createElement(TraderLiveTvDock, { lang: "ko", channelId: "yonhap-news-tv", onOff: () => {} }),
+    // 확대 토글 — 200×113 ↔ 최대 480×270(뷰포트 clamp · 히어로·S&P를 덮지 않는 하단 높이 제한)
+    const expandable = renderToStaticMarkup(
+      createElement(TraderLiveTvDock, {
+        lang: "ko",
+        channelId: "bloomberg",
+        onOff: () => {},
+        expanded: true,
+        onToggleExpanded: () => {},
+      }),
     );
-    expect(yonhap).toContain('data-live-tv-active="yonhap-news-tv"');
-    expect(yonhap).toContain("연합뉴스TV");
-    expect(yonhap).toContain('href="https://www.youtube.com/channel/UCTHCOPwqNfZ0uiKOvFyhGwg/live"');
+    expect(expandable).toContain('data-live-tv-expanded="1"');
+    expect(expandable).toContain("data-live-tv-expand=");
+    expect(expandable).toContain("축소 ▾");
+    expect(expandable).toContain("w-[min(480px,calc(100vw-1rem))]");
+    expect(dock).not.toContain("data-live-tv-expand=");
+    const yonhap = renderToStaticMarkup(
+      createElement(TraderLiveTvDock, { lang: "ko", channelId: "yonhap-infomax", onOff: () => {} }),
+    );
+    expect(yonhap).toContain('data-live-tv-active="yonhap-infomax"');
+    expect(yonhap).toContain("연합인포맥스 (연합뉴스경제TV)");
+    expect(yonhap).toContain('href="https://www.youtube.com/channel/UC6kZpTl39-_SqfBrF1-N2oQ/live"');
     const ntv = renderToStaticMarkup(
       createElement(TraderLiveTvDock, { lang: "ko", channelId: "ntv-news", onOff: () => {} }),
     );
@@ -612,6 +652,18 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     expect(gold.slice(0, gold.indexOf("</li>"))).toContain("미확인");
     // 휴장·지연은 기존 배지로 표시
     expect(html).toContain("data-quote-status");
+    // 2026-12-27 히어로 실시간 등락 색 — 하락 행은 선·가격·배지·은은한 배경 틴트가 빨강
+    const nq = html.slice(html.indexOf('data-wall-row="nasdaq100"'));
+    const nqRow = nq.slice(0, nq.indexOf("</li>"));
+    expect(nqRow).toContain('data-wall-tint="down"');
+    expect(nqRow).toContain("bg-cv-down/5");
+    expect(nqRow).toMatch(/data-wall-price[^>]*text-cv-down/);
+    expect(nqRow).toMatch(/data-wall-change[^>]*bg-cv-down\/10[^>]*text-cv-down/);
+    expect(nqRow).toContain('stroke="#ef4444"');
+    // 상승 행(코스피-like: 여기선 AAPL은 차트월에 없다) 대신 시세를 넣은 S&P/코스피는 글로벌 묶음 테스트에서,
+    // 여기서는 양(+) 등락을 가진 심볼이 없으므로 0.00% 행은 flat·중립 틴트 없음
+    expect(html).toContain('data-wall-tint="flat"');
+    expect(html).not.toContain("Math.random");
   });
 
   it("글로벌 지수 묶음은 한국·일본·중국·대만·유럽·미국 지수를 한 화면에 보여 준다", () => {
@@ -636,6 +688,25 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     expect(html).toContain("코스피");
     expect(html).toContain("닛케이 225");
     expect(html).toContain("상하이종합");
+    // 글로벌 지수 묶음: 상승(초록)·하락(빨강) — 선·가격·배지·배경 틴트가 실제 등락률을 따라간다
+    const gspc = html.slice(html.indexOf('data-wall-row="gspc"'));
+    const gspcRow = gspc.slice(0, gspc.indexOf("</li>"));
+    expect(gspcRow).toContain('data-wall-tint="up"');
+    expect(gspcRow).toContain("bg-cv-up/5");
+    expect(gspcRow).toMatch(/data-wall-price[^>]*text-cv-up/);
+    expect(gspcRow).toMatch(/data-wall-change[^>]*bg-cv-up\/10[^>]*text-cv-up/);
+    expect(gspcRow).toContain('stroke="#34d399"');
+    const nqRow = html.slice(html.indexOf('data-wall-row="nq"'));
+    const nqLi = nqRow.slice(0, nqRow.indexOf("</li>"));
+    expect(nqLi).toContain('data-wall-tint="down"');
+    expect(nqLi).toMatch(/data-wall-price[^>]*text-cv-down/);
+    expect(nqLi).toMatch(/data-wall-change[^>]*bg-cv-down\/10/);
+    // 없는 값(닛케이·상하이)은 중립 — 초록/빨강 틴트가 없다
+    const n225 = html.slice(html.indexOf('data-wall-row="n225"'));
+    const n225Li = n225.slice(0, n225.indexOf("</li>"));
+    expect(n225Li).toContain('data-wall-tint="none"');
+    expect(n225Li).not.toContain("bg-cv-up/5");
+    expect(n225Li).not.toContain("bg-cv-down/5");
   });
 
   it("히트맵: 오르면 초록·내리면 빨강, 값 없는 종목은 회색 —과 평균에서 빠진다", () => {
@@ -849,12 +920,28 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
   const cols = read("./traderWall/TraderNewsColumns.tsx");
   const lib = read("../../lib/traderWall.ts");
   const liveLib = read("../../lib/traderLiveTv.ts");
-  const allSource = [board, hook, live, charts, heat, bottom, globalTable, flash, cols, lib, liveLib].join("\n");
+  const liveHost = read("./traderWall/TraderLiveTvHost.tsx");
+  const liveHook = read("./traderWall/useTraderLiveTv.ts");
+  const allSource = [
+    board,
+    hook,
+    live,
+    liveHost,
+    liveHook,
+    charts,
+    heat,
+    bottom,
+    globalTable,
+    flash,
+    cols,
+    lib,
+    liveLib,
+  ].join("\n");
   const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
   it("LIVE 방송: 기본 OFF, 채널을 누를 때만 iframe, 1채널, 소리 켬(mute=0), referrer 정책, 모바일 차단", () => {
     expect(live).toContain("data-live-tv-iframe");
-    expect(live).toContain("liveTvEmbedUrl(stage.videoId)");
+    expect(live).toContain("liveTvEmbedUrl(stage.videoId, embedOrigin)");
     expect(live).toContain('allow="autoplay; encrypted-media; picture-in-picture; fullscreen"');
     expect(live).toContain('referrerPolicy="strict-origin-when-cross-origin"');
     expect(live).toContain("isMobileAudioBlocked");
@@ -862,6 +949,7 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
     expect(liveLib).toContain('autoplay: "1"');
     expect(liveLib).toContain('mute: "0"');
     expect(liveLib).not.toContain('mute: "1"');
+    expect(liveLib).toContain("enablejsapi: \"1\"");
     expect(live).toContain("/api/trader-live?channel=");
     expect(live).toContain("AbortController");
     expect(live).not.toContain("&mute=1");
@@ -874,20 +962,33 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
     expect(TRADER_LIVE_TV_CHANNELS).toHaveLength(8);
   });
 
-  it("소리 위주 미니 플레이어 — 화면을 덮지 않는 200×113 구석 자리(절대 위치·큰 패널 아님)", () => {
-    // iframe을 숨기지 않는다: 200×113으로 보이게 두고 하단 바 오른쪽에 자리로 끼운다
+  it("방송 플레이어는 GlobeDashboard의 영구 호스트가 들고 — 200×113 축소 ↔ 최대 480×270 확대, iframe 유지", () => {
+    // iframe을 숨기지 않는다: 200×113으로 보이게 두고, 확대해도 iframe을 언마운트하지 않고 CSS 크기만 바꾼다
     expect(live).toContain("w-[200px]");
     expect(live).toContain("h-[113px]");
     expect(live).toContain("data-live-tv-dock");
-    expect(live).not.toContain("absolute");
-    expect(live).not.toContain("fixed");
+    expect(live).toContain("data-live-tv-expand");
+    expect(live).toContain("w-[min(480px,calc(100vw-1rem))]");
+    expect(live).toContain("h-[min(270px,calc(42dvh-4rem))]");
+    expect(live).toContain("transition-[width,height] duration-200");
     expect(live).not.toContain("data-live-tv-panel");
     expect(live).not.toContain("display: none");
     expect(board).toContain("data-trader-bottom-dock");
-    // 방송 ON일 때만(그리고 데스크톱·hidden=false일 때만) 미니 플레이어를 붙인다
-    expect(board).toContain("const liveChannelId = compact || hidden ? null : activeLiveTvChannelId(liveTv);");
-    expect(board).toContain("{liveChannelId ? (");
-    expect(board).toContain("<TraderLiveTvDock lang={lang} channelId={liveChannelId} onOff={turnOffLiveTv} />");
+    // 미니 플레이어는 보드가 아니라 호스트가 들고 있다 — 1·2·3 모드 전환에도 언마운트되지 않는다
+    expect(liveHost).toContain("data-trader-live-tv-host");
+    expect(liveHost).toContain("<TraderLiveTvDock");
+    expect(liveHost).toContain("activeLiveTvChannelId(state)");
+    expect(liveHost).toContain("pointer-events-none fixed flex flex-col items-end gap-1");
+    expect(board).not.toContain("<TraderLiveTvDock");
+    // 모드별 위치: 트레이더 월은 우측 하단(0,0) 고정, 1·2는 우측 하단 0.75rem — 상단 히어로·우측 범례 아님
+    expect(liveHost).toContain('mode === "trader" ? { right: 0, bottom: 0 } : { right: "0.75rem", bottom: "0.75rem" }');
+    // 모드 3에서 확대돼도 월이 아래를 비워 히어로·S&P 히트맵을 덮지 않는다
+    expect(board).toContain('style={liveTvExpanded ? { paddingBottom: "min(21rem, 42dvh)" } : undefined}');
+    // 확대 자동 조건은 일반 FLASH가 아니라 공식 생중계 시간 창·중앙은행 공식 LIVE만
+    expect(liveHook).toContain("shouldAutoExpandBroadcast(");
+    expect(liveHook).toContain("OFFICIAL_LIVE_BRIEFINGS");
+    expect(liveHook).toContain("liveBroadcasts");
+    expect(liveHook).not.toContain("flashHero");
   });
 
   it("iframe은 시세 폴링과 격리 — 방송 스위치에 시세·갱신 props를 넘기지 않고 memo 조각이다", () => {
@@ -895,9 +996,11 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
     expect(board).toContain("onToggle={toggleLiveTv}");
     expect(board).toContain("onSelect={selectLiveChannel}");
     expect(board).not.toMatch(/<TraderLiveTvSwitch[^>]*(tickers|history|updatedAt|key=)/);
-    expect(board).not.toMatch(/<TraderLiveTvDock[^>]*(tickers|history|updatedAt|key=)/);
+    expect(liveHost).not.toMatch(/<TraderLiveTvDock[^>]*(tickers|history|updatedAt|key=)/);
+    expect(liveHost).not.toMatch(/<TraderLiveTvDock(?:(?!\/>)[\s\S])*key=/);
     expect(live).toContain("export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch");
     expect(live).toContain("export const TraderLiveTvDock = memo(function TraderLiveTvDock");
+    expect(liveHost).toContain("export const TraderLiveTvHost = memo(function TraderLiveTvHost");
     expect(bottom).toContain("export const TraderBottomDetail = memo(function TraderBottomDetail");
     expect(globalTable).toContain("export const TraderGlobalIndexTable = memo(function TraderGlobalIndexTable");
     // 심층 보드도 memo로 격리 — 상단 30초 시세 폴링이 다시 그려도 아래 보드는 그대로다
@@ -912,10 +1015,15 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
     expect(board).toContain("const quotes = useTraderWallQuotes(active, Boolean(hidden), historySymbols);");
     // 폴링 값은 방송 상태 effect의 의존성에 들어가지 않는다(채널 id만 본다)
     expect(live).toContain("}, [channelId]);");
-    expect(board).toContain("const [liveTv, dispatchLiveTv] = useReducer(liveTvSwitchReducer, INITIAL_LIVE_TV_SWITCH_STATE);");
-    expect(board).toContain("const toggleLiveTv = useCallback(() => dispatchLiveTv({ type: \"toggle\" }), []);");
-    expect(board).toContain("const selectLiveChannel = useCallback((id: string) => dispatchLiveTv({ type: \"select\", id }), []);");
-    expect(board).toContain("const turnOffLiveTv = useCallback(() => dispatchLiveTv({ type: \"off\" }), []);");
+    // 방송 상태는 GlobeDashboard의 훅 하나가 들고 있다 — 보드는 받아서 그리기만 한다
+    expect(liveHook).toContain("dispatch({ type: \"toggle\" })");
+    expect(liveHook).toContain("dispatch({ type: \"select\", id: channelId })");
+    expect(liveHook).toContain("dispatch({ type: \"off\" })");
+    expect(board).not.toContain("useReducer(liveTvSwitchReducer");
+    // 시세 폴링 props가 방송 호스트·훅으로 새지 않는다
+    expect(liveHost).not.toContain("useTraderWallQuotes");
+    expect(liveHook).not.toContain("useTraderWallQuotes");
+    expect(liveHook).not.toContain("tickers");
   });
 
   it("폴링 훅: 30초 · AbortController · visibilitychange · cleanup · 언마운트 뒤 setState 방지", () => {
@@ -1050,5 +1158,24 @@ describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
     expect(dashboard).toContain("openNewsDossier(item, { fly: false })");
     expect(dashboard).toContain("applyGlobeModePreset(target.mode)");
     expect(dashboard).toContain("unifiedFlyTo(target.lat, target.lng, target.altitude ?? 0.9)");
+  });
+
+  it("3키 방송 영구 호스트가 GlobeDashboard에 있고 모드 상태와 보드에 연결된다", () => {
+    expect(dashboard).toContain("useTraderLiveTv({");
+    expect(dashboard).toContain("mode: globeMode");
+    expect(dashboard).toContain("hidden: landingCovered");
+    expect(dashboard).toContain("const traderLiveTv = useTraderLiveTv({");
+    expect(dashboard).toContain("<TraderLiveTvHost");
+    expect(dashboard).toContain("mode={globeMode}");
+    expect(dashboard).toContain("blocked={traderLiveTv.blocked}");
+    expect(dashboard).toContain("expanded={traderLiveTv.expanded}");
+    expect(dashboard).toContain("onToggleExpanded={traderLiveTv.toggleExpanded}");
+    expect(dashboard).toContain("liveTv={traderLiveTv.state}");
+    expect(dashboard).toContain("onLiveTvToggle={traderLiveTv.toggle}");
+    expect(dashboard).toContain("onLiveTvSelect={traderLiveTv.select}");
+    expect(dashboard).toContain("liveOfficialChannels={traderLiveTv.liveOfficialChannels}");
+    expect(dashboard).toContain("liveTvExpanded={traderLiveTv.expanded}");
+    // 호스트는 트레이더 월 조건부 블록 밖(모드 1·2·3 공통)에 있다
+    expect(dashboard.indexOf("<TraderLiveTvHost")).toBeGreaterThan(dashboard.indexOf("<TraderSituationBoard"));
   });
 });

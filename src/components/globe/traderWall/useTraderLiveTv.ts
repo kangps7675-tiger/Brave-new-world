@@ -1,0 +1,261 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import type { GlobeModeId } from "@/lib/globeModes";
+import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import {
+  INITIAL_LIVE_TV_SWITCH_STATE,
+  OFFICIAL_LIVE_EVENT_CHANNELS,
+  TRADER_LIVE_TV_PREF_KEY,
+  liveTvChannelById,
+  liveTvSwitchReducer,
+  parseTraderLiveTvPref,
+  shouldAutoStartTraderLiveTv,
+  type LiveTvSwitchState,
+  type OfficialLiveEventChannel,
+  type TraderLiveTvPref,
+} from "@/lib/traderLiveTv";
+import { shouldAutoExpandBroadcast, type LiveOfficialBroadcast } from "@/lib/broadcastAutoExpand";
+import { OFFICIAL_LIVE_BRIEFINGS } from "@/lib/officialLiveBriefings";
+
+/** 중앙은행 공식 라이브 확인 주기 — 서버·CDN이 300초 캐시하므로 요청은 사실상 5분에 한 번 */
+export const OFFICIAL_LIVE_POLL_MS = 5 * 60_000;
+
+/**
+ * 3키 LIVE 방송의 단일 상태 — 2026-12-27 필성 지시로 `TraderSituationBoard` 밖으로 끌어올렸다.
+ *
+ *  - 모드 1·2·3이 바뀌어도 방송이 끊기지 않게 `GlobeDashboard`가 이 훅 하나만 들고,
+ *    플레이어 iframe은 영구 호스트(`TraderLiveTvHost`) 안에서 한 번만 마운트된다.
+ *  - 3키(트레이더 월)에 들어가면 PC·비차단 기기에서는 자동으로 소리 ON(사용자가 직접 ×·🔇로
+ *    끈 적이 없을 때 — `localStorage`에 "off"로 기억). 모바일은 절대 자동 시작하지 않는다.
+ *  - 사용자가 🔇 토글·×·끄기를 누르면 즉시 `off` + "off" 기억 → iframe 언마운트.
+ *  - 방송 🔊를 다시 누르면 "on" 기억 + 직전 채널(없으면 기본 Bloomberg)로 재개.
+ */
+
+function readStoredPref(): TraderLiveTvPref | null {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    return parseTraderLiveTvPref(window.localStorage.getItem(TRADER_LIVE_TV_PREF_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPref(pref: TraderLiveTvPref): void {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(TRADER_LIVE_TV_PREF_KEY, pref);
+  } catch {
+    /* 저장소를 못 쓰는 환경 — 이번 세션 상태로만 산다 */
+  }
+}
+
+export type TraderLiveTvController = {
+  /** 머리 스위치(`TraderLiveTvSwitch`)와 호스트가 함께 쓰는 상태 */
+  state: LiveTvSwitchState;
+  /** 모바일 소리 차단(compact 포함) — 호스트·스위치는 true면 아무것도 그리지 않는다 */
+  blocked: boolean;
+  /** 방송 토글: 끄면 "off" 기억, 켜면 "on" 기억 */
+  toggle: () => void;
+  /** 채널 고르기 — 켜진 상태로 바뀌고 "on" 기억 */
+  select: (channelId: string) => void;
+  /** 미니 플레이어 ×·끄기 — 즉시 중지 + 언마운트 + "off" 기억 */
+  off: () => void;
+  /** 미니 플레이어 확대(최대 480×270) 상태 — 공식 생중계 일정 시간 창에만 자동으로 켜진다 */
+  expanded: boolean;
+  /** 수동 확대/축소 — 같은 공식 일정 중에 축소하면 그 일정 동안 다시 자동 확대하지 않는다 */
+  toggleExpanded: () => void;
+  /** 지금 실제 LIVE로 확인된 중앙은행 공식 채널만 — 아니면 빈 배열(스위처에 아무것도 안 그린다) */
+  liveOfficialChannels: readonly OfficialLiveEventChannel[];
+};
+
+export function useTraderLiveTv({
+  mode,
+  compact,
+  hidden = false,
+}: {
+  mode: GlobeModeId;
+  compact: boolean;
+  hidden?: boolean;
+}): TraderLiveTvController {
+  const [state, dispatch] = useReducer(liveTvSwitchReducer, INITIAL_LIVE_TV_SWITCH_STATE);
+  const [mobileBlocked, setMobileBlocked] = useState(false);
+  /** 하이드레이션 뒤 기기 확인이 끝났는가 — 끝나기 전엔 중앙은행 라이브 조회도 하지 않는다 */
+  const [deviceReady, setDeviceReady] = useState(false);
+  const prefRef = useRef<TraderLiveTvPref | null>(null);
+  const readyRef = useRef(false);
+  const prevRef = useRef<{ mode: GlobeModeId; hidden: boolean } | null>(null);
+  /** 미니 플레이어 확대 상태 — 수동 토글 + 공식 생중계 일정 자동 확대 */
+  const [expanded, setExpanded] = useState(false);
+  /** 확대 됐던 상태 중 사용자가 「축소」를 누른 공식 일정 id — 그 일정이 끝날 때까지 다시 자동 확대하지 않는다 */
+  const suppressedEventRef = useRef<string | null>(null);
+  const activeEventRef = useRef<string | null>(null);
+  /** 지금 실제 LIVE로 확인된 중앙은행 공식 채널만 — 아니면 빈 배열(UI 100% 숨김) */
+  const liveOfficialChannels = useOfficialLiveChannels(deviceReady && !compact && !mobileBlocked && !hidden);
+  const liveBroadcasts = useMemo<readonly LiveOfficialBroadcast[]>(
+    () =>
+      liveOfficialChannels.map((channel) => ({
+        id: `official-live-stream:${channel.id}`,
+        sourceType: "central_bank" as const,
+        category: "official_live_stream",
+        importance: "tier1" as const,
+        titleKo: `${channel.nameKo} 공식 라이브`,
+        titleEn: `${channel.nameEn} official live`,
+      })),
+    [liveOfficialChannels],
+  );
+
+  const blocked = compact || mobileBlocked;
+
+  /** 하이드레이션 뒤 한 번: 끄기 기억을 읽고 이 기기가 모바일 소리 차단 기기인지 확인한다 */
+  useEffect(() => {
+    prefRef.current = readStoredPref();
+    readyRef.current = true;
+    setMobileBlocked(isMobileAudioBlocked());
+    setDeviceReady(true);
+  }, []);
+
+  const setPref = useCallback((pref: TraderLiveTvPref) => {
+    prefRef.current = pref;
+    writeStoredPref(pref);
+  }, []);
+
+  /** 모바일에서는 절대 소리가 나지 않게 — 켜져 있으면 즉시 끈다(저장값은 건드리지 않는다) */
+  useEffect(() => {
+    if (blocked && state.on) dispatch({ type: "off" });
+    if (!state.on || blocked) {
+      setExpanded(false);
+      suppressedEventRef.current = null;
+      activeEventRef.current = null;
+    }
+  }, [blocked, state.on]);
+
+  /**
+   * 공식 생중계·발표 시간 창(검증된 officialLiveBriefings만) — 방송이 켜져 있을 때만 자동 확대.
+   * 일반 속보/FLASH로는 절대 확대하지 않는다. 1분마다 창을 다시 본다.
+   */
+  useEffect(() => {
+    if (!state.on || blocked || hidden) return undefined;
+    const check = () => {
+      const nowMs = Date.now();
+      const active = shouldAutoExpandBroadcast({
+        nowMs,
+        broadcastOn: true,
+        blocked: false,
+        events: OFFICIAL_LIVE_BRIEFINGS,
+        liveBroadcasts,
+        suppressedEventId: null,
+      });
+      if (!active) {
+        activeEventRef.current = null;
+        suppressedEventRef.current = null;
+        return;
+      }
+      activeEventRef.current = active.id;
+      if (suppressedEventRef.current === active.id) return;
+      setExpanded(true);
+    };
+    check();
+    const timer = window.setInterval(check, 60_000);
+    return () => window.clearInterval(timer);
+  }, [state.on, blocked, hidden, liveBroadcasts]);
+
+  const toggleExpanded = useCallback(() => {
+    setExpanded((prev) => {
+      const next = !prev;
+      /* 축소를 누른 순간 진행 중인 공식 일정이 있으면, 그 일정 동안은 다시 자동으로 키우지 않는다 */
+      if (!next && activeEventRef.current) suppressedEventRef.current = activeEventRef.current;
+      return next;
+    });
+  }, []);
+
+  /**
+   * 3키(트레이더 월)로 들어오는 순간 — PC·비차단 기기이고 사용자가 직접 끈 적("off")이 없으면
+   * 자동으로 소리 ON. 모바일 판별은 이펙트 안에서 한 번 더 직접 확인한다(첫 하이드레이션 공백 보호).
+   */
+  useEffect(() => {
+    const prev = prevRef.current;
+    prevRef.current = { mode, hidden };
+    if (!readyRef.current) return;
+    if (hidden) return;
+    const entering =
+      mode === "trader" && (prev === null || prev.mode !== "trader" || prev.hidden !== hidden);
+    if (!entering) return;
+    const blockedNow = compact || mobileBlocked || isMobileAudioBlocked();
+    if (!shouldAutoStartTraderLiveTv({ mode, pref: prefRef.current, blocked: blockedNow, hidden })) return;
+    if (!state.on) dispatch({ type: "toggle" });
+  }, [mode, hidden, blocked, compact, mobileBlocked, state.on]);
+
+  const toggle = useCallback(() => {
+    if (state.on) {
+      setPref("off");
+      dispatch({ type: "off" });
+    } else {
+      setPref("on");
+      dispatch({ type: "toggle" });
+    }
+  }, [state.on, setPref]);
+
+  const select = useCallback(
+    (channelId: string) => {
+      if (!liveTvChannelById(channelId)) return;
+      setPref("on");
+      dispatch({ type: "select", id: channelId });
+    },
+    [setPref],
+  );
+
+  const off = useCallback(() => {
+    setPref("off");
+    dispatch({ type: "off" });
+  }, [setPref]);
+
+  return { state, blocked, toggle, select, off, expanded, toggleExpanded, liveOfficialChannels };
+}
+
+/**
+ * 중앙은행 공식 라이브 5채널 확인 — 실제 `/live`가 LIVE로 확인된 채널만 돌려준다.
+ * 서버 라우트가 CDN 300초 캐시로 감싸므로 5분에 한 번만 조용히 물어본다. 실패는 삼킨다(숨김 유지).
+ */
+function useOfficialLiveChannels(enabled: boolean): readonly OfficialLiveEventChannel[] {
+  const [live, setLive] = useState<readonly OfficialLiveEventChannel[]>([]);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const check = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const found: OfficialLiveEventChannel[] = [];
+      for (const channel of OFFICIAL_LIVE_EVENT_CHANNELS) {
+        if (cancelled) return;
+        try {
+          const res = await fetch(`/api/trader-live?channel=${encodeURIComponent(channel.id)}`, {
+            signal: controller.signal,
+            headers: { accept: "application/json" },
+          });
+          if (!res.ok) continue;
+          const data = (await res.json()) as { state?: unknown; videoId?: unknown };
+          if (data.state === "live" && typeof data.videoId === "string" && data.videoId.length > 0) {
+            found.push(channel);
+          }
+        } catch (error) {
+          if (error instanceof Error && error.name === "AbortError") return;
+          /* 실패는 조용히 숨김 유지 */
+        }
+      }
+      if (!cancelled) setLive(found);
+    };
+
+    void check();
+    const timer = window.setInterval(() => void check(), OFFICIAL_LIVE_POLL_MS);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [enabled]);
+
+  return live;
+}
