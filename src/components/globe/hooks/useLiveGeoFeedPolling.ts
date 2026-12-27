@@ -360,7 +360,12 @@ export function useLiveGeoFeedPolling({
     try {
       const lod = getGlobeLod(layerAltitudeRef.current);
       const radiusDeg = VIEWPORT_RADIUS_BY_TIER[lod.tier];
-      const bbox = viewToBbox(layerViewStateRef.current, radiusDeg);
+      // 2026-12-27 「전세계다이」 — 전역 보기(global)에서는 카메라 주변 55°가 아니라 전 지구 bbox로 요청한다
+      // (기존: 카메라 중심이 중동이면 대만·한반도 전장 열점이 범위 밖으로 빠졌다).
+      const bbox =
+        lod.tier === "global"
+          ? { west: -180, south: -90, east: 180, north: 90 }
+          : viewToBbox(layerViewStateRef.current, radiusDeg);
       const maxParam = firmsLiveFetchMax(lod.tier);
       const params = new URLSearchParams({
         west: String(bbox.west),

@@ -2603,7 +2603,29 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
 }
 
 .flash-desk-enter {
-  animation: flash-desk-enter 280ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  /* 2026-12-27 — 모드 전환(1/2/3) 시 우측 패널 교체는 190ms 가벼운 페이드·미세 슬라이드만 */
+  animation: flash-desk-enter 190ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+@keyframes cv-panel-enter {
+  from {
+    transform: translate3d(0.5rem, 0, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.cv-panel-enter {
+  animation: cv-panel-enter 190ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-panel-enter {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

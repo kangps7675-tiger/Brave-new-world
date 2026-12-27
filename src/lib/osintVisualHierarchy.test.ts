@@ -111,6 +111,8 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
 
   it("역할 판정: 지형이면 지형, 아니면 좁은 화면=모바일 관측, 넓으면 관측창", () => {
     expect(osintViewRole({ compact: false, terrain: false })).toBe("observe-intel");
+    // 저사양 추정(weak) 노트북도 데스크톱이면 관측창 — 예전엔 모바일 프리셋으로 떨어져 인프라가 0%였다
+    expect(osintViewRole({ compact: false, terrain: false, weak: true })).toBe("observe-intel");
     expect(osintViewRole({ compact: true, terrain: false })).toBe("observe-compact");
     expect(osintViewRole({ compact: false, terrain: true })).toBe("terrain-war");
     expect(osintViewRole({ compact: true, terrain: true })).toBe("terrain-war");
@@ -145,16 +147,13 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     ] as const) {
       expect(patch[key as string], key).toBe(true);
     }
-    // 나머지는 전부 내린다 — 야경·열점·경보·군용기·배경
+    // 나머지는 전부 내린다 — 야경·경보·배경
     for (const key of [
-      "showFirmsFires",
       "showUkmtoIncidents",
       "showNavareaWarnings",
       "showTzevaAdom",
-      "showGpsInterference",
       "showNeptun",
       "showEscalationSignals",
-      "showMilitaryActivity",
       "showAis",
       "showAirTraffic",
       "showUkraineControl",
@@ -168,22 +167,39 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     ] as const) {
       expect(patch[key as string], key).toBe(false);
     }
+    // 2026-12-27 최종 시안 — 11개 핵심 범례(신호 3·네트워크 4·에너지 4)가 모두 켜진다
+    for (const key of [
+      "showFirmsFires",
+      "showMilitaryActivity",
+      "showGpsInterference",
+      "showGemCoalPlants",
+      "showGemOilGasPlants",
+      "showGemNuclear",
+      "showGemSolar",
+      "showGemWind",
+      "showGemHydro",
+      "showGemGeothermal",
+      "showGemBioenergy",
+    ] as const) {
+      expect(patch[key as string], key).toBe(true);
+    }
     // OSINT 목록의 모든 항목이 observePreset 값과 정확히 같다 — 목록 밖 레이어가 새지 않는다
     for (const item of OSINT_LAYER_ITEMS) {
       expect(patch[item.prefKey as string], item.prefKey as string).toBe(item.observePreset === true);
     }
-    // 남기는 레이어는 정확히 14개 — 인프라 10 + 항모 1 + 훈련 2 + 사건 콜아웃 1
-    expect(OSINT_OBSERVE_PRESET_ON.length).toBe(14);
+    // 남기는 레이어는 정확히 25개 — 11핵심(+댐·항모·훈련2·사건 + GEM 전력 8·안에 포함)
+    expect(OSINT_OBSERVE_PRESET_ON.length).toBe(25);
     const next = applyOsintViewPatch(breakingBaseline(false), "observe-intel");
     expect(countActiveLayers(next)).toBeLessThanOrEqual(ACTIVE_LAYER_CAP_DEFAULT);
-    // 관측창 프리셋 뒤에는 남긴 넷만 켜져 있다
+    // 관측창 프리셋 뒤에는 남긴 것들이 켜져 있다
     expect(next.showSubmarineCables).toBe(true);
     expect(next.showUsCarriers).toBe(true);
     expect(next.showMilitaryExercises).toBe(true);
     expect(next.showConflictEvents).toBe(true);
-    expect(next.showFirmsFires).toBe(false);
+    expect(next.showFirmsFires).toBe(true);
+    expect(next.showMilitaryActivity).toBe(true);
+    expect(next.showGpsInterference).toBe(true);
     expect(next.showUkmtoIncidents).toBe(false);
-    expect(next.showMilitaryActivity).toBe(false);
     expect(next.showTzevaAdom).toBe(false);
     expect(next.showNightSide).toBe(false);
   });

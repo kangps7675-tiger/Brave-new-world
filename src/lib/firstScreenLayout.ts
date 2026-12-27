@@ -22,6 +22,11 @@ export type DeskInboxDefaultViewport = {
   isMobileFeedViewport: boolean;
   /** `?enter=1` — 소개 막을 건너뛰고 바로 들어온 첫 화면(랜딩 「지구본 보기」·메일 링크·보조 페이지 출구) */
   directEntry?: boolean;
+  /**
+   * 관측창(관측 모드 + 인텔 다크 지도)인가 — 2026-12-27 최종 시안.
+   * 관측창 우측은 뉴스 속보창이 아니라 11개 토글 범례가 선다. 속보창은 지형·전술창 몫.
+   */
+  observeView?: boolean;
 };
 
 /** 주소에 `?enter=1`이 붙었나 — 첫 화면 바로 진입 표식 */
@@ -42,6 +47,8 @@ export function isDirectEntrySearch(search: string): boolean {
 export function initialDeskInboxOpen(v: DeskInboxDefaultViewport): boolean {
   if (v.directEntry) return false;
   if (v.isPhoneUi || v.isCompactUi || v.isTabletUi || v.isMobileFeedViewport) return false;
+  // 관측창 우측은 토글 범례 자리 — 뉴스 속보창은 지형·전술창에서 연다 (2026-12-27)
+  if (v.observeView) return false;
   return true;
 }
 

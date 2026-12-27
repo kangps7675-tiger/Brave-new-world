@@ -42,7 +42,7 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3"]);
   });
 
-  it("관측은 인텔 다크 지도에 인프라·항모·훈련구역·사건 콜아웃만 켜고, 전술은 전선·선박·군용기·훈련·탄착군을 켠다", () => {
+  it("관측창은 인텔 다크 지도에 11개 핵심 범례(신호 3·네트워크 4·에너지 4)+댐·항모·훈련구역·사건 콜아웃을 켜고, 전술창은 전선·선박·군용기·훈련·탄착군을 켠다", () => {
     const observe = globeModePatch("observe");
     // 2026-12-27 필성 지시(「관측창엔 인프라랑 항모위치 훈련구역 사건 콜아웃 제외 안보이는걸로」, 「인텔모드 지도여야함」)
     expect(globeModeBasemap("observe")).toBe("intel");
@@ -50,7 +50,11 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(observe.showAis).toBe(false);
     expect(observe.showAirTraffic).toBe(false);
     expect(observe.showNightSide).toBe(false);
-    // ① 인프라
+    // ① 11개 핵심 범례 — 신호 3(2026-12-27 최종 시안 「지구본에 나오게 해」)
+    expect(observe.showFirmsFires).toBe(true);
+    expect(observe.showMilitaryActivity).toBe(true);
+    expect(observe.showGpsInterference).toBe(true);
+    // ② 네트워크 4 · 에너지 4 + 대형 댐
     expect(observe.showSubmarineCables).toBe(true);
     expect(observe.showShippingLanes).toBe(true);
     expect(observe.showOilPipelines).toBe(true);
@@ -61,23 +65,29 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(observe.showDams).toBe(true);
     expect(observe.showAiDataCenters).toBe(true);
     expect(observe.showInternetExchanges).toBe(true);
-    // ② 항공모함 위치 ③ 훈련 구역·통제구역 ④ 사건 콜아웃(전장 이벤트)
+    // Power Grid — GEM 발전소 8종(전 세계 실데이터)
+    expect(observe.showGemCoalPlants).toBe(true);
+    expect(observe.showGemOilGasPlants).toBe(true);
+    expect(observe.showGemNuclear).toBe(true);
+    expect(observe.showGemSolar).toBe(true);
+    expect(observe.showGemWind).toBe(true);
+    expect(observe.showGemHydro).toBe(true);
+    expect(observe.showGemGeothermal).toBe(true);
+    expect(observe.showGemBioenergy).toBe(true);
+    // 항공모함 위치 · 훈련 구역·통제구역 · 사건 콜아웃
     expect(observe.showUsCarriers).toBe(true);
     expect(observe.showMilitaryExercises).toBe(true);
     expect(observe.showMilitaryWarningZones).toBe(true);
     expect(observe.showConflictEvents).toBe(true);
-    // 나머지 — 야경·열점·경보·군용기·배경은 전부 내린다
-    expect(observe.showMilitaryActivity).toBe(false);
+    // 나머지 — 야경·경보·배경은 내린다
     expect(observe.showFactionColors).toBe(false);
     expect(observe.showUkraineControl).toBe(false);
     expect(observe.showClouds).toBe(false);
     expect(observe.showLaunchHazards).toBe(false);
     expect(observe.showNeptun).toBe(false);
-    expect(observe.showFirmsFires).toBe(false);
     expect(observe.showUkmtoIncidents).toBe(false);
     expect(observe.showNavareaWarnings).toBe(false);
     expect(observe.showTzevaAdom).toBe(false);
-    expect(observe.showGpsInterference).toBe(false);
     expect(observe.showCityLabels).toBe(false);
     expect(observe.showStrikeFlash).toBe(false);
 
@@ -91,6 +101,10 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(tactical.showUsCarriers).toBe(true);
     expect(tactical.showNuclearSubWatch).toBe(true);
     expect(tactical.showMajorMilitaryOob).toBe(true);
+    // 전술창은 관측창에서 켜 둔 인프라 선·점을 내린다 (2026-12-27)
+    expect(tactical.showSubmarineCables).toBe(false);
+    expect(tactical.showShippingLanes).toBe(false);
+    expect(tactical.showLngTerminals).toBe(false);
     // 전술은 움직임만 — 진영 면·구름·민항기는 끈다
     expect(tactical.showFactionColors).toBe(false);
     expect(tactical.showClouds).toBe(false);
@@ -230,11 +244,11 @@ describe("KO / EN 라벨", () => {
       expect(globeModeLabel(id, "ko")).not.toBe(globeModeLabel(id, "en"));
       expect(globeModeDesc(id, "ko")).not.toBe(globeModeDesc(id, "en"));
     }
-    expect(globeModeLabel("observe", "ko")).toBe("관측");
-    expect(globeModeLabel("tactical", "ko")).toBe("전술");
-    expect(globeModeLabel("trader", "ko")).toBe("트레이더");
+    expect(globeModeLabel("observe", "ko")).toBe("관측창");
+    expect(globeModeLabel("tactical", "ko")).toBe("전술창");
+    expect(globeModeLabel("trader", "ko")).toBe("트레이더창");
     expect(globeModeLabel("observe", "en")).toBe("Observe");
-    expect(globeModeToast("tactical", "ko")).toContain("전술 모드");
+    expect(globeModeToast("tactical", "ko")).toContain("전술창");
     expect(globeModeToast("tactical", "ko")).toContain("전선");
   });
 

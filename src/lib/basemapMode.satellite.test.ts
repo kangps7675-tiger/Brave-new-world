@@ -16,8 +16,8 @@ import {
   TERRAIN_SATELLITE_RASTER_CONTRAST,
   TERRAIN_SATELLITE_RASTER_OPACITY_EXPR,
   TERRAIN_SATELLITE_RASTER_SATURATION,
-  INTEL_BOUNDARY_COLOR,
-  INTEL_BOUNDARY_WIDTH_EXPR,
+  TERRAIN_BOUNDARY_COLOR,
+  TERRAIN_BOUNDARY_WIDTH_EXPR,
   SATELLITE_IMAGERY_LAYER_ID,
   applyBasemapHillshade,
   applyBasemapSatelliteImagery,
@@ -313,8 +313,8 @@ describe("지형(terrain) 위성 — 위성 지형 바탕", () => {
     // 라벨은 손대지 않는다. 국경선은 사진 위에서 읽히도록 밝은 선으로 바꾼다
     expect(layouts.get("label_city")).toBeUndefined();
     expect(paints.get("label_city")).toBeUndefined();
-    expect(paints.get("boundary_2")?.["line-color"]).toBe(INTEL_BOUNDARY_COLOR);
-    expect(paints.get("boundary_2")?.["line-width"]).toBe(INTEL_BOUNDARY_WIDTH_EXPR);
+    expect(paints.get("boundary_2")?.["line-color"]).toBe(TERRAIN_BOUNDARY_COLOR);
+    expect(paints.get("boundary_2")?.["line-width"]).toBe(TERRAIN_BOUNDARY_WIDTH_EXPR);
   });
 
   it("육지 피복·바다 면은 저줌에서 아주 옅게 깔려 위성이 비치고 8.5부터 0이 된다", () => {
