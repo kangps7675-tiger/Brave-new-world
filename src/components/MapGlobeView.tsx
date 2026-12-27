@@ -302,7 +302,7 @@ import {
   applyBasemapRoadVisibility,
   applyBasemapSatelliteImagery,
   applyBasemapSky,
-  skyForSun,
+  skyForView,
   applyBasemapSpaceBackground,
   applyBasemapTerrain,
   AWS_TERRARIUM_ATTRIBUTION,
@@ -495,7 +495,7 @@ function applyBasemapAtmosphere(
   mode: BasemapMode,
   ultraLite = false,
 ): void {
-  if (!applyBasemapSky(map, mode, sunSinForMap(map))) applyBasemapFog(map, mode);
+  if (!applyBasemapSky(map, mode, sunSinForMap(map), readMapZoom(map))) applyBasemapFog(map, mode);
   applyBasemapSpaceBackground(map, mode);
   applyBasemapOceanColors(map, mode);
   applyBasemapHillshade(map, mode, {
@@ -3762,8 +3762,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [mapLoaded, mapStyleUrl, basemapMode]);
 
   /**
-   * 대기 후광은 지도 중심에 드는 해를 따른다(`skyForSun`). 지도를 멈췄을 때(moveend)와 5분마다만
-   * 다시 맞추고, 색이 눈에 띄게 달라졌을 때만 setSky를 부른다(드래그 중에는 손대지 않는다).
+   * 대기 후광과 하늘색은 지도 중심에 드는 해와 줌을 따른다(`skyForView`). 줌인할수록 우주 검정에서 낮
+   * 파랑으로 넘어가므로 줌 이벤트는 120ms에 한 번만 보고, 지도를 멈췄을 때(moveend)와 5분마다도 다시 맞춘다.
+   * 색(1/24 단계로 끊은 줌 포함)이 달라졌을 때만 setSky를 부른다. 드래그만 할 때는 줌이 같아 손대지 않는다.
    */
   useEffect(() => {
     if (!mapLoaded || basemapMode === "terrain") return;
@@ -3771,18 +3772,30 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!map) return;
     const m = map as unknown as BasemapMapLike;
     let lastKey = "";
+    let zoomTimer = 0;
     const apply = () => {
       const sin = sunSinForMap(m);
       if (sin == null) return;
-      const key = JSON.stringify(skyForSun(basemapModeRef.current, sin));
+      const zoom = readMapZoom(m);
+      const key = JSON.stringify(skyForView(basemapModeRef.current, sin, zoom));
       if (key === lastKey) return;
-      if (applyBasemapSky(m, basemapModeRef.current, sin)) lastKey = key;
+      if (applyBasemapSky(m, basemapModeRef.current, sin, zoom)) lastKey = key;
+    };
+    const onZoom = () => {
+      if (zoomTimer) return;
+      zoomTimer = window.setTimeout(() => {
+        zoomTimer = 0;
+        apply();
+      }, 120);
     };
     apply();
     map.on("moveend", apply);
+    map.on("zoom", onZoom);
     const id = window.setInterval(apply, 5 * 60 * 1000);
     return () => {
       map.off("moveend", apply);
+      map.off("zoom", onZoom);
+      if (zoomTimer) window.clearTimeout(zoomTimer);
       window.clearInterval(id);
     };
   }, [mapLoaded, mapStyleUrl, basemapMode]);
