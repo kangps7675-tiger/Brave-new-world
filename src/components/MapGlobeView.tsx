@@ -5078,8 +5078,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["get", "color"],
                 "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                // DFC·BRI도 일반 실선과 동일 투명도 — blur 띠 제거
-                "line-opacity": 0.92,
+                // OSINT 3계열 위계(2026-12-27) — 케이블·배관은 가늘고 옅게 뒤로, 나머지 선은 앞에
+                "line-opacity": [
+                  "match",
+                  ["get", "widthMode"],
+                  "cable",
+                  0.36,
+                  "pipeline",
+                  0.42,
+                  "corridor",
+                  0.5,
+                  "flow",
+                  0.78,
+                  0.92,
+                ],
                 "line-blur": 0,
               }}
             />
@@ -5101,7 +5113,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["get", "color"],
                 "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                "line-opacity": 0.9,
+                "line-opacity": [
+                  "match",
+                  ["get", "widthMode"],
+                  "cable",
+                  0.34,
+                  "pipeline",
+                  0.4,
+                  "corridor",
+                  0.46,
+                  "flow",
+                  0.74,
+                  0.9,
+                ],
                 "line-dasharray": [2, 1.2],
               }}
             />
@@ -5132,9 +5156,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   ["linear"],
                   ["zoom"],
                   2,
-                  0.22,
+                  0.12,
                   8,
-                  0.38,
+                  0.22,
                 ],
                 "line-blur": [
                   "interpolate",
@@ -5158,7 +5182,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["get", "color"],
                 "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                "line-opacity": 0.88,
+                // 해상 항로 — 시안 얇은 저불투명(0.36~0.42)으로 신호 뒤로 물러선다
+                "line-opacity": 0.42,
               }}
             />
             {/*
@@ -5921,7 +5946,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           </Source>
         ) : null}
 
-        {flashNeonGeoJson.features.length > 0 ? (
+        {/* 2026-12-27 필성 지시 — 뉴스 점은 지형(지형 베이스맵) 쪽에만 띄운다(「뉴스는 지형쪽에 뜨는걸로」).
+            관측창은 야경 없이 신호·인프라 3계열만 남긴다. */}
+        {basemapMode === "terrain" && flashNeonGeoJson.features.length > 0 ? (
           <Source id="flash-neon-source" type="geojson" data={flashNeonGeoJson}>
             {/* 속보 지점 네온 — 범주 색 후광 + 밝은 점. 최근 6시간(fresh)은 크고 밝게 깜빡이고, 오래된 건 작고 흐리게 남는다. */}
             {/* 눌림 영역 — 투명하지만 눌림 판정은 받는다. 반지름 20px(지름 40px, 손가락 끝보다 크게).
@@ -5976,10 +6003,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="circle"
               paint={{
                 "circle-color": ["get", "color"],
-                "circle-radius": ["case", ["==", ["get", "fresh"], 1], 5, 4],
+                "circle-radius": [
+                  "case",
+                  ["==", ["get", "fresh"], 1],
+                  basemapMode === "terrain" ? 6.2 : 5,
+                  basemapMode === "terrain" ? 5 : 4,
+                ],
                 "circle-stroke-color": "rgba(255,255,255,0.85)",
                 "circle-stroke-width": ["case", ["==", ["get", "fresh"], 1], 1.2, 0.6],
-                "circle-opacity": ["case", ["==", ["get", "fresh"], 1], 1, 0.75],
+                "circle-opacity": [
+                  "case",
+                  ["==", ["get", "fresh"], 1],
+                  1,
+                  basemapMode === "terrain" ? 0.88 : 0.75,
+                ],
                 "circle-pitch-alignment": "viewport",
               }}
             />

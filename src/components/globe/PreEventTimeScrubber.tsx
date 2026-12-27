@@ -153,20 +153,30 @@ export function PreEventTimeScrubberView({
         data-scrubber-open="0"
         className={`cv-replay-float pointer-events-auto ${zc("mapControl")}`}
       >
+        {/* 접힌 알약 — 어두운 터미널 알약에 `LIVE | 24h | 72h` 구간을 한눈에. 누르면 펼친다 */}
         <button
           type="button"
           onClick={onToggleOpen}
           data-scrubber-toggle
           aria-expanded={false}
           aria-label={en ? "Open the 72-hour time scrubber" : "사건의 전야 72시간 타임스크러버 열기"}
-          className="flex h-7 items-center gap-1.5 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 font-mono text-micro font-semibold uppercase tracking-wider text-cv-text2 transition hover:border-cv-amber/70 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+          className="inline-flex h-8 items-center gap-0 rounded-full border border-white/15 bg-[#050a14] pl-3 pr-1 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#ff6a2b]/60 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none"
         >
-          <span aria-hidden className="text-cv-amber">
-            ◀◀
+          <span className="flex items-center gap-1.5 pr-2">
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#ff5a2b]" />
+            <span className="whitespace-nowrap">{title}</span>
           </span>
-          <span className="whitespace-nowrap">{title}</span>
-          <span className="whitespace-nowrap text-cv-termMuted">72h</span>
-          <span className="whitespace-nowrap text-cv-termMuted" data-scrubber-observed-count>
+          <span className="flex items-center">
+            <span className="px-2 text-[#ffb08a]">LIVE</span>
+            <span aria-hidden className="text-white/20">|</span>
+            <span className="px-2 text-white/65">24h</span>
+            <span aria-hidden className="text-white/20">|</span>
+            <span className="px-2 text-white/65">72h</span>
+          </span>
+          <span
+            className="ml-0.5 whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5 text-white/65"
+            data-scrubber-observed-count
+          >
             {en ? `${replay.totalInWindow} observed` : `관측 ${replay.totalInWindow}건`}
           </span>
         </button>
@@ -215,6 +225,50 @@ export function PreEventTimeScrubberView({
         <span data-scrubber-cursor className={live ? "text-cv-amberText" : "text-cv-text"}>
           {live ? "LIVE" : formatClock(cursorMs, true)}
         </span>
+      </div>
+
+      {/* 빠른 구간 이동 — LIVE / 24h / 72h (카메라는 그대로, 시간 커서만 옮긴다) */}
+      <div
+        role="group"
+        aria-label={en ? "Jump replay cursor" : "재생 시점 바로 가기"}
+        data-scrubber-quick
+        className="mt-1.5 inline-flex items-center rounded-full border border-white/15 bg-black/30 p-0.5 font-mono text-micro font-semibold"
+      >
+        <button
+          type="button"
+          data-scrubber-quick-live
+          aria-pressed={live}
+          onClick={onGoLive}
+          className={`rounded-full px-2 py-0.5 transition duration-150 ease-out motion-reduce:transition-none ${live ? "bg-[#ff6a2b]/20 text-[#ffb08a]" : "text-cv-text2 hover:text-white"}`}
+        >
+          LIVE
+        </button>
+        <button
+          type="button"
+          data-scrubber-quick-24h
+          aria-pressed={!live && Math.abs(cursorMs - (windowEndMs - 24 * 3_600_000)) <= 3_600_000}
+          onClick={() => onCursorChange(Math.max(windowStartMs, windowEndMs - 24 * 3_600_000))}
+          className={`rounded-full px-2 py-0.5 transition duration-150 ease-out motion-reduce:transition-none ${
+            !live && Math.abs(cursorMs - (windowEndMs - 24 * 3_600_000)) <= 3_600_000
+              ? "bg-white/15 text-white"
+              : "text-cv-text2 hover:text-white"
+          }`}
+        >
+          24h
+        </button>
+        <button
+          type="button"
+          data-scrubber-quick-72h
+          aria-pressed={!live && cursorMs <= windowStartMs + 3_600_000}
+          onClick={() => onCursorChange(windowStartMs)}
+          className={`rounded-full px-2 py-0.5 transition duration-150 ease-out motion-reduce:transition-none ${
+            !live && cursorMs <= windowStartMs + 3_600_000
+              ? "bg-white/15 text-white"
+              : "text-cv-text2 hover:text-white"
+          }`}
+        >
+          72h
+        </button>
       </div>
 
       {/* 구간별 발생 밀도 스파크바 — 관측된 것만. 빈 구간은 2px 바닥선으로 남긴다 */}

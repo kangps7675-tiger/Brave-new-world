@@ -41,11 +41,19 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3"]);
   });
 
-  it("관측은 실시간 움직임·진영색을 끄고, 전술은 전선·선박·군용기·훈련·탄착군을 켠다", () => {
+  it("관측은 야경을 끄고 인프라(케이블·항로·배관)를 넣으며, 전술은 전선·선박·군용기·훈련·탄착군을 켠다", () => {
     const observe = globeModePatch("observe");
     expect(observe.showAis).toBe(false);
     expect(observe.showAirTraffic).toBe(false);
-    expect(observe.showMilitaryActivity).toBe(false);
+    // 2026-12-27 필성 지시 — 관측창: 야경 OFF, 인프라 ON, 군용기·GPS 재밍 등 신호 ON
+    expect(observe.showNightSide).toBe(false);
+    expect(observe.showSubmarineCables).toBe(true);
+    expect(observe.showShippingLanes).toBe(true);
+    expect(observe.showOilPipelines).toBe(true);
+    expect(observe.showGasPipelines).toBe(true);
+    expect(observe.showAiDataCenters).toBe(true);
+    expect(observe.showInternetExchanges).toBe(true);
+    expect(observe.showMilitaryActivity).toBe(true);
     expect(observe.showFactionColors).toBe(false);
     expect(observe.showUkraineControl).toBe(false);
     expect(observe.showClouds).toBe(false);

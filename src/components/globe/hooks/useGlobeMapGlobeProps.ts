@@ -239,6 +239,11 @@ export interface UseGlobeMapGlobePropsParams {
   showCelestial: boolean;
   /** 밤 쪽 폭발 섬광 체크박스 — 기본 ON */
   showStrikeFlash: boolean;
+  /**
+   * 밤의 지구(야경·밤 음영) — 관측창에서는 기본 OFF(2026-12-27 필성 지시).
+   * 없으면 예전처럼 켬.
+   */
+  showNightSide?: boolean;
   /** 군사 목적 전략 핵시설 — 검은 원·검은 별 마커 + 검은 3D 매스 */
   showStrategicNuclearSites?: boolean;
   /** 미·중·러 3대 핵잠 — 공식 공개 확인 기록만 72시간 노출 */
@@ -366,6 +371,7 @@ export function buildGlobeMapProps(
     showClouds,
     showCelestial,
     showStrikeFlash,
+    showNightSide = true,
     showStrategicNuclearSites = false,
     showNuclearSubWatch = false,
     showCrinkBases = false,
@@ -415,8 +421,8 @@ export function buildGlobeMapProps(
     showCityLabels,
     showClouds,
     showCelestial,
-    // 레이어 패널에서 끄지 못한다. 초경량 모드에서도 켜 두고, 야경 타일 줌만 낮춘다.
-    showNightSide: true,
+    // 관측창 — 야경은 layerPrefs.showNightSide 로 켜고 끈다(기본 OFF). 범례에서 개별 토글
+    showNightSide,
     showStrikeFlash,
     showStrategicNuclearSites,
     showNuclearSubWatch,
