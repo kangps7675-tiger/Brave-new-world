@@ -89,6 +89,8 @@ export const RATE_PRESETS = {
   leadTimeRecord: { key: "lead-time-record", limit: 30, windowMs: 60_000 },
   /** 사건 배지 판정 적중률(공개) — 60초 서버·CDN 캐시가 1차 방어, 이 한도는 남용 방지용 */
   verdictAccuracy: { key: "verdict-accuracy", limit: 30, windowMs: 60_000 },
+  /** 평시 기준선(10° 격자·시간별) 읽기 — 60초 CDN 캐시가 1차 방어, 이 한도는 남용 방지용 */
+  baselineHourly: { key: "baseline-hourly", limit: 60, windowMs: 60_000 },
   /** 재무부 TGA·연준 ON RRP·SOFR — 30분 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */
   dollarLiquidity: { key: "dollar-liquidity", limit: 30, windowMs: 60_000 },
   /** CFTC COT — 6시간 서버 캐시가 1차 방어, 이 한도는 남용 방지용 */

@@ -21,8 +21,6 @@ import { useDeferredMount } from "@/hooks/useDeferredMount";
 import { useTr } from "@/hooks/useTr";
 import { focusBreakingMarket } from "@/lib/breakingMarketFocus";
 import { getAssetCardRequest, subscribeAssetCard } from "@/lib/assetCardFocus";
-import { openDeepReport } from "@/lib/deepReportOpen";
-import type { AssetDeepReportTarget } from "@/lib/assetSignalLink";
 import {
   evaluateLeadLagForMarkets,
   leadLagByMarketId,
@@ -426,10 +424,6 @@ export function MarketMoversCard({
                       const symbol = detailRow.symbol;
                       setDetailSymbol(null);
                       selectAsset(symbol);
-                    }}
-                    onOpenDeepReport={(target: AssetDeepReportTarget) => {
-                      setDetailSymbol(null);
-                      openDeepReport(target);
                     }}
                   />,
                   document.body,

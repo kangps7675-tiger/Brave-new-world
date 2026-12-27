@@ -7,7 +7,7 @@
  * - 좌표 기준은 시설의 실제 공개 좌표(시설 중심)이고, 블록의 상대 배치는 id 해시로
  *   정해진다(같은 시설은 새로고침해도 같은 모양).
  * - 높이·크기는 **상징 치수**다. 실측 건물 도면이 아니며 카드에도 그렇게 적는다.
- * - 저줌(6.5~11)에서는 높이를 줌에 맞춰 키워 지구본 위에서도 점처럼 보이지 않게 하고,
+ * - 저줌(5.5~11)에서는 높이를 줌에 맞춰 키워 지구본 위에서도 점처럼 보이지 않게 하고,
  *   줌 12 이상에서는 실제 OSM 건물 외곽선(`3d-buildings`)이 올라오므로 이 블록은
  *   서서히 물러난다.
  */
@@ -20,15 +20,19 @@ import type {
 } from "@/data/groundFacilities";
 import { GROUND_FACILITY_KIND_LABEL } from "@/data/groundFacilities";
 
-/** 전략 시설 3D 블록이 올라오는 줌. 지구본 곡면이 찢어지지 않는 근접 구간부터. */
-export const GROUND_FACILITY_MIN_ZOOM = 6.5;
+/**
+ * 전략 시설 3D 레이어가 무장하는 줌(시설 자료 조회 · 배선 · 강조 블록 포함).
+ * 2026-12-27 필성 지시(「전략시설은 기본적으로 3d로 보여야」)로 6.5 → 5.5.
+ * 이 아래 세계 지도 줌(2~4)에서는 아무것도 켜지 않는다 — 저줌 GPU 보호.
+ */
+export const GROUND_FACILITY_MIN_ZOOM = 5.5;
 /**
  * 3D `fill-extrusion` 블록이 실제로 그려지기 시작하는 줌.
- * 배선 레이어는 6.5부터 이어 지지만, 저배율(6.5~8)에서는 블록이 지도 위에 겨우 몇 픽셀이고
- * 기울인 지구본 곡면 위로 3D 지오메트리만 무겁게 얹힌다 — 지역 스케일(8+)부터 올린다.
- * 8 미만에서도 선택한 시설의 강조 블록은 즉시 보인다(별도 레이어는 GROUND_FACILITY_MIN_ZOOM).
+ * 2026-12-27 필성 지시로 8 → 6 — 중줌(지역 스케일)에서도 입체 블록이 바로 보인다.
+ * 5.5~6 미만에서는 전략 핵시설(검은 매스)만 먼저 올라오고, 선택한 시설의 강조 블록도
+ * GROUND_FACILITY_MIN_ZOOM부터 즉시 보인다.
  */
-export const GROUND_FACILITY_EXTRUSION_MIN_ZOOM = 8;
+export const GROUND_FACILITY_EXTRUSION_MIN_ZOOM = 6;
 /** 이 줌부터는 실제 OSM 건물 외곽선에 자리를 넘기고 사라진다. */
 export const GROUND_FACILITY_MAX_ZOOM = 14;
 /** 실제 건물과 교차하는 구간 — 여기서부터 블록이 옅어진다. */
@@ -54,8 +58,8 @@ export const GROUND_ALERT_COLORS = {
 export const GROUND_STRATEGIC_NUCLEAR_COLOR = "#0c0f15";
 /**
  * 전략 핵시설(검은 매스) 전용 저배율 가시성 하한.
- * 일반 시설의 3D 블록은 무거워서 8부터 올리지만, 평양~삭간몰이 한 화면에 들어오는
- * 6.5~7.9 구간에서도 전략 핵시설은 검은 블록과 은백 테두리로 읽혀야 한다.
+ * 일반 시설의 3D 블록은 6부터 올리지만, 평양~삭간몰이 한 화면에 들어오는
+ * 5.5~5.9 구간에서도 전략 핵시설은 검은 블록과 은백 테두리로 읽혀야 한다.
  */
 export const GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM = GROUND_FACILITY_MIN_ZOOM;
 /** 검은 3D 매스 바닥 외곽선 — 어두운 인텔 모드(#161b23) 위에서 윤곽이 확 읽히게 하는 은백색. */
@@ -714,12 +718,16 @@ export function buildGroundFacilityFeatureCollection(
  * fill-extrusion-height 식.
  * `["zoom"]`은 최상위 interpolate 입력으로만 쓴다(scripts/check-maplibre-expr.mjs).
  * 저줌에서는 상징 높이를 키워 지구본 위에서도 보이게 하고, 줌 12.5부터 실측 비례(1배)로 돌아간다.
+ * 2026-12-27 — 3D 시작 줌을 6(전략 핵시설 5.5)으로 낮추며 5.5 스톱(×56)을 앞에 붙였다.
+ * 5.5~6.5에서도 화면 위 높이가 3px 안팎으로 유지된다(상징 치수, 실측 도면 아님).
  */
 export function groundFacilityHeightExpression(): unknown[] {
   return [
     "interpolate",
     ["linear"],
     ["zoom"],
+    5.5,
+    ["*", ["get", "heightM"], 56],
     6.5,
     ["*", ["get", "heightM"], 26],
     8,

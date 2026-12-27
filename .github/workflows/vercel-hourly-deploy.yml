@@ -1,0 +1,73 @@
+name: Vercel 운영 배포 (1시간 묶음)
+
+# main 머지마다 돌던 Vercel 운영 빌드를 1시간에 한 번으로 묶는다(2026-12-25, 필성 결정).
+# vercel.json에서 main 자동 배포를 껐으므로 운영 배포는 이 워크플로가 부르는 배포 훅으로만 일어난다.
+# 매시 7분에 main을 보고, 마지막 배포 뒤로 앱 코드가 바뀌었을 때만 배포 훅을 부른다.
+# 급하면 Actions 탭에서 이 워크플로를 고르고 Run workflow를 누른다(force를 켜면 바뀐 게 없어도 배포).
+#
+# 필요한 시크릿: VERCEL_PRODUCTION_DEPLOY_HOOK
+#   Vercel → brave-new-world → Settings → Git → Deploy Hooks 에서 main 브랜치 훅을 만들고,
+#   그 주소를 GitHub 저장소 Settings → Secrets and variables → Actions 에 넣는다.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "바뀐 게 없어도 지금 배포"
+        type: boolean
+        default: false
+
+# 마지막으로 배포 훅을 부른 커밋을 태그(deploy/vercel-production)로 남기려고 쓰기 권한이 필요하다.
+permissions:
+  contents: write
+
+concurrency:
+  group: vercel-hourly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEPLOY_HOOK: ${{ secrets.VERCEL_PRODUCTION_DEPLOY_HOOK }}
+    steps:
+      - name: main 체크아웃
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Node 준비
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: 마지막 배포 표시 받기
+        run: git fetch --force origin "refs/tags/deploy/vercel-production:refs/tags/deploy/vercel-production" || echo "표시가 아직 없습니다(첫 실행)."
+
+      # 의존성 설치 없이 node 기본 모듈만 쓴다
+      - name: 배포할지 판단
+        id: decide
+        run: node scripts/vercel-hourly-deploy-check.mjs --base deploy/vercel-production --force "${{ inputs.force || 'false' }}"
+
+      - name: 배포 훅 확인
+        if: steps.decide.outputs.deploy == 'true'
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::error title=VERCEL_PRODUCTION_DEPLOY_HOOK 없음::main 자동 배포가 꺼져 있어 이 시크릿이 없으면 운영 배포가 일어나지 않습니다."
+            exit 1
+          fi
+
+      - name: 배포 훅 부르기
+        if: steps.decide.outputs.deploy == 'true'
+        run: |
+          curl -fsS -X POST "$DEPLOY_HOOK" -o /tmp/hook.json
+          node -e 'const j=require("/tmp/hook.json"); console.log(`Vercel 배포 접수: ${j?.job?.state ?? "알 수 없음"}`)'
+
+      - name: 마지막 배포 표시 옮기기
+        if: steps.decide.outputs.advance == 'true'
+        env:
+          HEAD_SHA: ${{ steps.decide.outputs.head }}
+        run: git push --force origin "${HEAD_SHA}:refs/tags/deploy/vercel-production"

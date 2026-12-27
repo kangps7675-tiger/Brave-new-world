@@ -193,7 +193,7 @@ function EquityMoveCluesBlock({ bundle, lang }: { bundle: EquityMoveClueBundle; 
     <div
       data-equity-move-clues={bundle.ticker}
       data-equity-move-clues-total={bundle.total}
-      className="mt-1.5 space-y-1.5 rounded-[2px] border border-sky-300/15 bg-slate-950/80 px-2.5 py-1.5"
+      className="mt-1.5 space-y-1.5 rounded-[2px] border border-sky-300/15 bg-slate-950 px-2.5 py-1.5"
     >
       <p className="flex flex-wrap items-baseline gap-x-2 font-mono text-micro font-bold uppercase tracking-[0.08em] text-sky-200">
         <span>{equityMoveClueTitle(lang)}</span>

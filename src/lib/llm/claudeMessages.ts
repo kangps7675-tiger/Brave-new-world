@@ -4,7 +4,8 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
-import { getAnthropicModel } from "@/lib/llm/anthropicEnv";
+import { getAnthropicModel, getServerAnthropicApiKey } from "@/lib/llm/anthropicEnv";
+import { reserveLlmDailyCall } from "@/lib/llm/llmCallGuard";
 import { shouldCacheSystemPrompt } from "@/lib/llm/promptCache";
 
 export type ClaudeTextResult = {
@@ -26,6 +27,8 @@ export type ClaudeErrorResult = {
   /** 잔액·쿼터 소진 추정 */
   insufficientFunds?: boolean;
   rateLimited?: boolean;
+  /** 서버 키 하루 호출 상한에 걸려 Anthropic 을 부르지 않았다 */
+  dailyCap?: boolean;
 };
 
 export type ClaudeResult = ClaudeTextResult | ClaudeErrorResult;
@@ -69,9 +72,22 @@ export async function callClaudeMessages(options: {
    * 지침이 모델별 최소 길이(보통 1,024토큰)보다 짧으면 조용히 캐시 없이 보낸다.
    */
   cacheSystem?: boolean;
+  /**
+   * 호출하는 쪽이 이미 `reserveLlmDailyCall()`로 이번 한 번을 잡아 둔 경우 true.
+   * 두 번 세지 않으려는 표시이고, 같은 요청 안에서 다시 부르는 시도는 새로 잡는다.
+   */
+  capReserved?: boolean;
 }): Promise<ClaudeResult> {
   const model = options.model || getAnthropicModel();
   const maxTokens = options.maxTokens ?? 1024;
+
+  // 서버 키로 나가는 호출은 어느 경로든 하루 상한을 지난다. 유저 BYOK 는 유저 돈이라 세지 않는다.
+  const serverKey = getServerAnthropicApiKey();
+  if (serverKey && options.apiKey === serverKey && !options.capReserved) {
+    if (!(await reserveLlmDailyCall())) {
+      return { ok: false, status: 429, error: "daily-llm-cap", dailyCap: true };
+    }
+  }
 
   let message: Anthropic.Message;
   try {

@@ -19,6 +19,7 @@ import {
   writeLandingSoundMuted,
 } from "@/components/LanguageGateOverlay";
 import { LANDING_LOOP_AUDIO_SRC } from "@/lib/landingLoopAudio";
+import { LANDING_VIDEO_DEFAULT_TIER, LANDING_VIDEO_TRACKS } from "@/lib/landingVideoQuality";
 
 const read = (rel: string) => readFileSync(rel, "utf8");
 
@@ -47,7 +48,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     // 스크롤 커튼 — 히어로가 뒤에 sticky로 고정되고 본문이 위로 덮는다
     expect(html).toMatch(/<section[^>]*class="sticky top-0 z-0 h-\[100dvh\][^"]*"[^>]*data-landing-hero/);
     expect(html).toContain("data-landing-curtain");
-    expect(html).toContain(`src="${LANDING_GLOBE_VIDEO_SRC}"`);
+    expect(html).toContain(`src="${LANDING_VIDEO_TRACKS[LANDING_VIDEO_DEFAULT_TIER].src}"`);
     expect(html).toContain(`poster="${LANDING_GLOBE_POSTER_SRC}"`);
     expect(html).toMatch(/<video[^>]*\bautoplay=""/i);
     expect(html).toMatch(/<video[^>]*\bmuted=""/i);
@@ -368,7 +369,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(header).toContain("border-amber-300/60");
     expect(header).toContain("text-amber-200");
     // 하단 바·모바일 압축 게이트에도 베타 표기
-    expect(html).toContain("VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA");
+    expect(html).toContain("CCG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA");
+    expect(html).not.toContain("VG / 01");
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect((src.match(/data-landing-beta-badge/g) ?? []).length).toBe(2);
     expect(src).toContain("BETA NOTICE");

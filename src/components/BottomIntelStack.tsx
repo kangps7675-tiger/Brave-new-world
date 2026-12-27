@@ -19,7 +19,25 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { ArticleReactions } from "@/components/ArticleReactions";
+import {
+  SHEET_ACTION,
+  SHEET_ACTION_PRIMARY,
+  SHEET_BACK,
+  SHEET_BAR,
+  SHEET_TAB_COUNT,
+  sheetChipClass,
+  sheetTabClass,
+  sheetTagClass,
+} from "@/components/bottomNewsSheetUi";
+import {
+  ORIGINAL_REFERENCES,
+  ORIGINAL_REFERENCE_KIND_LABEL,
+  filterOriginalReferences,
+  groupOriginalReferences,
+  originalReferenceKindsPresent,
+  type OriginalReference,
+  type OriginalReferenceKind,
+} from "@/data/originalReferences";
 import { InterestRecommendChips } from "@/components/InterestRecommendChips";
 import { useInterestProfile } from "@/hooks/useInterestProfile";
 import {
@@ -40,7 +58,7 @@ import { CounterfactualInvestCard } from "@/components/CounterfactualInvestCard"
 import { IntelRelatedMarketsPanel } from "@/components/IntelRelatedMarketsPanel";
 import { ThemeCompanyBoard } from "@/components/ThemeCompanyBoard";
 import { IntelSheetSearchBar, type IntelSearchResult } from "@/components/IntelSheetSearchBar";
-import { TelegramIntelFeed, alertMatchesMediaFilter } from "@/components/TelegramIntelFeed";
+import { TelegramIntelFeed } from "@/components/TelegramIntelFeed";
 import { ViinaFrontEventsPanel } from "@/components/ViinaFrontEventsPanel";
 import { VideoNewsPanel } from "@/components/VideoNewsPanel";
 import { GdeltAlertPanel } from "@/components/GdeltAlertPanel";
@@ -69,13 +87,11 @@ import {
   breakingFeedEntriesFromPayload,
   breakingFeedPulseMs,
   breakingFeedTranslationEntries,
-  formatFeedAge,
   formatFeedClock,
   formatUnreadBadge,
   localizeBreakingFeedEntries,
   markBreakingFeedRead,
   mergeBreakingFeedEntries,
-  pickBreakingHeadline,
   type BreakingFeedEntry,
   type BreakingFeedKind,
   type BreakingFeedUnreadState,
@@ -88,6 +104,12 @@ import {
   type BreakingFeedSeenState,
 } from "@/lib/news/breakingFeedMotion";
 import { isMostlyKorean } from "@/lib/koreanTranslate";
+import {
+  headlineIndexForId,
+  headlineStripCoords,
+  headlineStripItems,
+  stepHeadlineIndex,
+} from "@/lib/news/headlineStrip";
 import { sameNewsStreamPayload } from "@/lib/pollingDedupe";
 import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withTranslationHeldMark, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
 import {
@@ -117,10 +139,10 @@ import type { ViewPackageId, ViewerMode } from "@/lib/viewPackages";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { useLocale } from "@/contexts/LocaleContext";
 import { theaterLabel } from "@/lib/uiStrings";
+import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
 import { describeMedia } from "@/lib/news/mediaTiers";
 import { OfficialDocCard } from "@/components/globe/OfficialDocCard";
-import { LeadershipTrendsPanel } from "@/components/leadership/LeadershipTrendsPanel";
 import { leaderPanelHref, leadersInNewsText, peopleNewsFrom } from "@/lib/leadership/leaderIndex";
 import { OFFICIAL_DOCS } from "@/data/officialDocs";
 import { docsForFlash } from "@/lib/officialDocs/match";
@@ -152,7 +174,6 @@ import {
 import { liveNewsPollMs } from "@/lib/liveRenderGuard";
 import {
   matchesTheaterFilter,
-  THEATER_CHIP_ORDER,
   type IntelTheaterFilter,
   type MapFlyTarget,
 } from "@/lib/news/theaterMap";
@@ -163,6 +184,20 @@ import { recordLivePacket } from "@/lib/liveTelemetry";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { CoreCompanyNewsPanel } from "@/components/CoreCompanyNewsPanel";
+import { RightDock, type RightDockEntry } from "@/components/globe/RightDock";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
+import { translateTextsBatch } from "@/lib/koreanTranslate";
+import {
+  DEFENSE_DOC_FILED_EVENT,
+  DEFENSE_TAB_PULSE_CLASS,
+  pulseDefenseTabState,
+  runDefenseDocFiledMotion,
+  type DefenseDocFiledDetail,
+} from "@/lib/liveDesk/defenseDocFiled";
+import { INTEL_DRAWER_TITLE } from "@/lib/news/breakingFeed";
+import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
+import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
+import type { ConvergenceObservation } from "@/lib/exerciseConvergenceWatch";
 
 const INTEL_DRAG_HINT_KEY = "straitdesk-intel-drag-hint-v1";
 
@@ -203,14 +238,15 @@ function IntelNewsCloseButton({
       onClick={onClick}
       aria-label={ariaLabel}
       title={ariaLabel}
-      className={`tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-red-400/50 bg-red-950/80 text-base font-bold leading-none text-red-50 shadow-[0_4px_14px_rgba(127,29,29,0.35)] transition hover:border-red-300/75 hover:bg-red-900/90 hover:text-white active:scale-95 ${className}`}
+      className={`tap-target flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/5 text-base leading-none text-white/80 transition hover:border-white/40 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-300/60 active:scale-95 ${className}`}
     >
       ✕
     </button>
   );
 }
 
-function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
+/** 하단부 통일(2026-12-25): 지정학·경제 화면 모두 같은 중립 톤이라 화면 구분 값을 받지 않는다 */
+function IntelDragDismissHint() {
   const { t } = useLocale();
   const [visible, setVisible] = useState(false);
 
@@ -219,6 +255,12 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
     setVisible(shouldOfferIntelDragHint());
   }, []);
 
+  /** 이 코치마크가 떠 있는 동안에는 「상황이 바뀌면 알려드릴까요?」 같은 옵트인 배너를 미룬다 */
+  useEffect(() => {
+    if (!visible) return undefined;
+    return claimNonUrgentNotice("intelDragHint");
+  }, [visible]);
+
   const hide = useCallback(() => {
     dismissIntelDragHint();
     setVisible(false);
@@ -226,13 +268,9 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
 
   if (!visible) return null;
 
-  const tone = economy
-    ? "border-emerald-300/28 bg-emerald-950/88 text-emerald-50"
-    : "border-sky-300/30 bg-sky-950/88 text-sky-50";
-  const subTone = economy ? "text-emerald-100/78" : "text-sky-100/78";
-  const btnTone = economy
-    ? "border-emerald-300/35 text-emerald-100/90 hover:bg-emerald-400/12"
-    : "border-sky-300/35 text-sky-100/90 hover:bg-sky-400/12";
+  const tone = "border-white/15 bg-white/5 text-white";
+  const subTone = "text-white/75";
+  const btnTone = "border-white/20 text-white/85 hover:bg-white/10";
 
   return (
     <div
@@ -257,16 +295,100 @@ function IntelDragDismissHint({ economy = false }: { economy?: boolean }) {
   );
 }
 
+export type IntelSheetPrimaryTab = "trading" | "signal" | "reports" | "original";
+/** 「트레이딩」 안쪽 알약 — 시장·거시 · 기업 · 이관된 도크(에너지·지진·해양·회랑·차단·긴급공시·무기수출) */
+export type TradingPill = "market-macro" | "corporate" | "quake" | "maritime" | "corridors" | "outage" | "filings";
+/** 「시그널」 안쪽 알약 — 보드·조기경보·UKMTO·국방부·군사동향·전선·육상·동향 (+ 텔레그램·VIINA·GDELT) */
+export type SignalPill = "board" | "early" | "ukmto" | "defense" | "mil" | "front" | "trend" | "gdelt" | "viina" | "telegram";
+/** 「자료·보고서」 안쪽 알약 — 인물·보고서함·싱크탱크·1차 원문·영상 */
+export type ReportsPill = "voices" | "shelf" | "thinktank" | "primary" | "video";
+
+/**
+ * 하단 서랍 탭 이름 (2026-12-26 대개편).
+ * 상위 탭은 4개(트레이딩·시그널·자료·보고서·원문)로 압축했다.
+ * 옛 이름(news·corporate·market-macro·people·video·telegram·viina·gdelt)은 그대로 받아
+ * 안쪽 알약으로 옮긴다 — `openNewsPanel(theater, tab, ...)` 시그니처를 깨지 않기 위해서다.
+ */
 export type IntelSheetTab =
+  | IntelSheetPrimaryTab
   | "news"
   | "corporate"
   | "market-macro"
   | "people"
   | "video"
   | "telegram"
-  | "telegram-video"
   | "viina"
   | "gdelt";
+
+export type IntelDrawerLocation = {
+  primary: IntelSheetPrimaryTab;
+  tradingPill?: TradingPill;
+  signalPill?: SignalPill;
+  reportsPill?: ReportsPill;
+};
+
+/** 옛 탭 이름 → 새 상위 탭 + 안쪽 알약 */
+export function resolveIntelDrawerLocation(tab: IntelSheetTab): IntelDrawerLocation {
+  switch (tab) {
+    case "trading":
+    case "signal":
+    case "reports":
+    case "original":
+      return { primary: tab };
+    case "news":
+      return { primary: "signal", signalPill: "board" };
+    case "corporate":
+      return { primary: "trading", tradingPill: "corporate" };
+    case "market-macro":
+      return { primary: "trading", tradingPill: "market-macro" };
+    case "people":
+      return { primary: "reports", reportsPill: "voices" };
+    case "video":
+      return { primary: "reports", reportsPill: "video" };
+    case "telegram":
+      return { primary: "signal", signalPill: "telegram" };
+    case "viina":
+      return { primary: "signal", signalPill: "viina" };
+    case "gdelt":
+      return { primary: "signal", signalPill: "gdelt" };
+    default:
+      return { primary: "trading" };
+  }
+}
+
+/** 「원문」 탭에 띄울 기사 — 노트 보고서의 「하단에서 원문 보기」가 넘긴다 */
+export type OriginalReaderTarget = {
+  id: string;
+  /** 화면에 쓰는 제목(이미 번역된 제목이 있으면 그것) */
+  title: string;
+  /** 원문 언어 제목 */
+  titleOriginal: string | null;
+  /** 원문 언어 본문 발췌 */
+  bodyOriginal: string | null;
+  /** 이미 받아 둔 한국어 번역 본문(있으면) */
+  bodyKo: string | null;
+  source: string;
+  at: number;
+  url: string | null;
+};
+
+/** StackItem → 「원문」 탭에 띄울 기사 — 새 번역 없이 이미 받아 둔 필드만 쓴다 */
+export function originalTargetFromStackItem(item: StackItem): OriginalReaderTarget {
+  const ev = item.liveua;
+  const rawBody = (ev?.body || item.detailEn || (item.source === "rss" ? "" : item.detail) || "").trim();
+  const bodyOriginal = rawBody.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim() || null;
+  const bodyKo = (ev?.bodyKo || "").replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim() || null;
+  return {
+    id: item.id,
+    title: item.title,
+    titleOriginal: item.titleEn?.trim() || null,
+    bodyOriginal,
+    bodyKo,
+    source: item.sourceLabel ?? item.source,
+    at: item.at,
+    url: item.url ?? ev?.sourceUrl ?? null,
+  };
+}
 
 /** 경제 Intel 전체화면 — RSS · 증시 · 주요기업 · 테마 · 동영상 */
 export type EconomyIntelTab =
@@ -283,6 +405,7 @@ export type BottomIntelStackHandle = {
     theater?: IntelTheaterFilter,
     tab?: IntelSheetTab,
     economyTab?: EconomyIntelTab,
+    original?: OriginalReaderTarget | null,
   ) => void;
   closeNewsPanel: () => void;
 };
@@ -444,7 +567,7 @@ function heroShellClass(
 ): string {
   // 밝은 지형(주간 위성·사막·설원) 위에서는 92~95% 짙은 바탕으로 자동 전환 — 흰 글자가 지형에 묻히지 않게
   if (brightBackdrop) {
-    const fade = "bg-slate-950/95 transition-colors duration-300";
+    const fade = "bg-slate-950 transition-colors duration-300";
     if (economy) {
       if (status === "confirmed") return `border-emerald-400/50 ${fade}`;
       if (status === "unverified") return `border-amber-400/60 ${fade}`;
@@ -455,13 +578,13 @@ function heroShellClass(
     return `border-rose-400/50 hero-breaking-breaking ${fade}`;
   }
   if (economy) {
-    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950/88";
-    if (status === "unverified") return "border-amber-400/55 bg-amber-950/88";
-    return "border-emerald-300/40 bg-emerald-950/88";
+    if (status === "confirmed") return "border-emerald-400/45 bg-emerald-950";
+    if (status === "unverified") return "border-amber-400/55 bg-amber-950";
+    return "border-emerald-300/40 bg-emerald-950";
   }
-  if (status === "confirmed") return "border-red-400/45 bg-[#140a0a]/90 hero-breaking-confirmed";
-  if (status === "unverified") return "border-amber-400/55 bg-amber-950/88 hero-breaking-unverified";
-  return "border-rose-400/45 bg-[#140f0a]/88 hero-breaking-breaking";
+  if (status === "confirmed") return "border-red-400/45 bg-[#140a0a] hero-breaking-confirmed";
+  if (status === "unverified") return "border-amber-400/55 bg-amber-950 hero-breaking-unverified";
+  return "border-rose-400/45 bg-[#140f0a] hero-breaking-breaking";
 }
 
 function heroBadgeClass(status: HeroBreakingItem["heroStatus"], economy = false): string {
@@ -785,6 +908,8 @@ type IntelCompactBarProps = {
   onFlyToTheater?: (theater: NewsTheater) => void;
   /** 맞춤 칩 → 레이어 ON */
   onEnableLayer?: (layerKey: string) => void;
+  /** 헤드라인 `[지도 ▸]` — 사용자가 그 버튼을 눌렀을 때만 그 좌표로 카메라를 옮긴다 */
+  onFlyToCoords?: (lat: number, lng: number) => void;
 };
 
 function TodayHotspotChip({
@@ -806,11 +931,11 @@ function TodayHotspotChip({
       className={`pointer-events-auto overflow-hidden rounded-2xl border shadow-xl transition-colors duration-300 ${
         economy
           ? brightBackdrop
-            ? "border-emerald-400/35 bg-slate-950/95"
-            : "border-emerald-400/25 bg-[#071018]/92"
+            ? "border-emerald-400/35 bg-slate-950"
+            : "border-emerald-400/25 bg-[#071018]"
           : brightBackdrop
-            ? "border-amber-400/40 bg-slate-950/95"
-            : "border-amber-400/30 bg-[#120e08]/92"
+            ? "border-amber-400/40 bg-slate-950"
+            : "border-amber-400/30 bg-[#120e08]"
       }`}
       role="status"
     >
@@ -856,8 +981,20 @@ function TodayHotspotChip({
   );
 }
 
-function HeroHeadlineBanner({
-  hero,
+/**
+ * 하단 「헤드라인」 띠 — 알림 등급(A·S) 히어로 한 줄.
+ *
+ * 2026-12-27: 1건 고정 표시에 이동 수단이 없던 것을 고쳤다.
+ *  - 헤더 오른쪽 `< 1/N >` — 같은 목록(히어로 → 전선별 급보 후보)을 **사용자가 직접 누를 때만** 넘긴다.
+ *    자동 슬라이드는 없다. 1건뿐이면 넘김 단추·카운터를 아예 그리지 않는다.
+ *  - `[지도 ▸]` — 그 헤드라인에 실제 좌표(`lat`·`lng`)가 있을 때만 뜨고, **명시적으로 눌렀을 때만** 카메라를 옮긴다.
+ *    헤드라인을 넘기거나 열기를 눌러도 지도는 움직이지 않는다.
+ */
+export function HeroHeadlineBanner({
+  items,
+  index,
+  onStep,
+  onFlyToCoords,
   onOpenSheet,
   economy = false,
   brightBackdrop = false,
@@ -865,7 +1002,14 @@ function HeroHeadlineBanner({
   unreadCount = 0,
   pulsing = false,
 }: {
-  hero: HeroBreakingItem;
+  /** 헤드라인 목록 — 0번은 지금 히어로, 이어서 전선별 급보 후보 */
+  items: readonly HeroBreakingItem[];
+  /** 지금 보여 주는 항목의 위치 */
+  index: number;
+  /** 좌우 `<` `>` 넘김 — 눌렀을 때만 목록을 넘긴다 */
+  onStep: (delta: -1 | 1) => void;
+  /** `[지도 ▸]` — 명시적으로 눌렀을 때만 그 좌표로 이동한다. 없으면 단추도 숨는다 */
+  onFlyToCoords?: (lat: number, lng: number) => void;
   onOpenSheet: (theater?: IntelTheaterFilter) => void;
   economy?: boolean;
   brightBackdrop?: boolean;
@@ -875,6 +1019,12 @@ function HeroHeadlineBanner({
 }) {
   const { lang, t } = useLocale();
   const { localizedTitle } = useNewsStreamContext();
+  const count = items.length;
+  const safeIndex = count > 0 ? Math.min(Math.max(Math.trunc(index), 0), count - 1) : 0;
+  const hero = items[safeIndex] ?? items[0];
+  if (!hero) return null;
+  const showPager = count > 1;
+  const coords = headlineStripCoords(hero);
   const statusText = heroStatusLabel(hero.heroStatus, lang, economy, hero.verdict);
   const title = localizedTitle(hero);
   const unreadBadge = formatUnreadBadge(unreadCount);
@@ -887,11 +1037,47 @@ function HeroHeadlineBanner({
       data-breaking-feed-banner
       data-breaking-feed-pulse={pulsing ? "1" : undefined}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-white/12 bg-black/20 px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/20 px-3 py-1.5">
         <span className="text-micro font-bold uppercase tracking-[0.22em] text-red-200/90">
           {lang === "en" ? "Headline" : "헤드라인"}
         </span>
-        <span className="text-micro text-slate-500">{theaterLabel(hero.theater, lang)}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-micro text-slate-500">{theaterLabel(hero.theater, lang)}</span>
+          {showPager ? (
+            <div
+              className="flex shrink-0 items-center gap-0.5"
+              role="group"
+              aria-label={lang === "en" ? "Flip headlines" : "헤드라인 넘기기"}
+              data-headline-pager
+            >
+              <button
+                type="button"
+                data-headline-prev
+                onClick={() => onStep(-1)}
+                aria-label={lang === "en" ? "Previous headline" : "이전 헤드라인"}
+                className="tap-target tap-square flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 font-mono text-sm leading-none text-slate-200 transition hover:border-sky-300/60 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-300/70 active:scale-95"
+              >
+                <span aria-hidden>{"<"}</span>
+              </button>
+              <span
+                data-headline-counter
+                aria-label={lang === "en" ? `${safeIndex + 1} of ${count}` : `${count}건 중 ${safeIndex + 1}번째`}
+                className="min-w-[2.4rem] shrink-0 text-center font-mono text-micro tabular-nums text-slate-300"
+              >
+                {safeIndex + 1}/{count}
+              </span>
+              <button
+                type="button"
+                data-headline-next
+                onClick={() => onStep(1)}
+                aria-label={lang === "en" ? "Next headline" : "다음 헤드라인"}
+                className="tap-target tap-square flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 font-mono text-sm leading-none text-slate-200 transition hover:border-sky-300/60 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-300/70 active:scale-95"
+              >
+                <span aria-hidden>{">"}</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
       <button
         type="button"
@@ -955,19 +1141,46 @@ function HeroHeadlineBanner({
         viewerMode={viewerMode}
         prominent
       />
-      {hero.link ? (
-        <div className="flex justify-end border-t border-white/8 px-2 py-1.5">
-          <HoverHint placement="top" title={t("hoverOpenArticle")} detail={t("hoverOpenArticleHint")}>
-            <a
-              href={hero.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="rounded-lg border border-slate-600/60 px-2 py-1 text-micro text-slate-300 hover:border-slate-400 hover:text-slate-100"
+      {hero.link || (coords && onFlyToCoords) ? (
+        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/10 px-2 py-1.5">
+          {coords && onFlyToCoords ? (
+            <HoverHint
+              placement="top"
+              title={lang === "en" ? "Move map to this headline" : "이 헤드라인 위치로 지도 이동"}
+              detail={
+                lang === "en"
+                  ? "Only moves when you press this button · headlines never move the map on their own"
+                  : "이 버튼을 눌렀을 때만 지도가 움직입니다 · 헤드라인을 넘기는 것만으로는 이동하지 않습니다"
+              }
             >
-              {t("openOriginal")}
-            </a>
-          </HoverHint>
+              <button
+                type="button"
+                data-headline-map-jump
+                onClick={() => onFlyToCoords(coords.lat, coords.lng)}
+                aria-label={
+                  lang === "en"
+                    ? `Move map to this headline's location (${coords.lat.toFixed(2)}, ${coords.lng.toFixed(2)})`
+                    : `이 헤드라인 위치로 지도 이동 (${coords.lat.toFixed(2)}, ${coords.lng.toFixed(2)})`
+                }
+                className="rounded-lg border border-sky-400/55 bg-sky-500/15 px-2 py-1 text-micro font-semibold text-sky-100 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-300/70 active:scale-95"
+              >
+                {lang === "en" ? "Map" : "지도"} <span aria-hidden>▸</span>
+              </button>
+            </HoverHint>
+          ) : null}
+          {hero.link ? (
+            <HoverHint placement="top" title={t("hoverOpenArticle")} detail={t("hoverOpenArticleHint")}>
+              <a
+                href={hero.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-lg border border-slate-600/60 px-2 py-1 text-micro text-slate-300 hover:border-slate-400 hover:text-slate-100"
+              >
+                {t("openOriginal")}
+              </a>
+            </HoverHint>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -975,75 +1188,54 @@ function HeroHeadlineBanner({
 }
 
 const FEED_CHIP_TONE: Record<BreakingFeedKind, string> = {
-  breaking: "border-rose-400/60 bg-rose-500/25 text-rose-50",
-  verified: "border-emerald-400/55 bg-emerald-500/20 text-emerald-50",
-  secondary: "border-sky-400/55 bg-sky-500/20 text-sky-50",
-  state: "border-amber-400/55 bg-amber-500/20 text-amber-50",
-  economy: "border-emerald-300/55 bg-emerald-500/20 text-emerald-50",
-  field: "border-rose-400/55 bg-rose-500/20 text-rose-50",
-  shipping: "border-sky-400/55 bg-sky-500/20 text-sky-50",
-  physical: "border-orange-400/55 bg-orange-500/20 text-orange-50",
+  // 하단부 통일(2026-12-25): 바탕을 칠하지 않고 글자와 얇은 테두리로만 갈래를 가른다
+  breaking: "border-rose-300/45 text-rose-200",
+  verified: "border-emerald-300/40 text-emerald-200",
+  secondary: "border-white/20 text-white/75",
+  state: "border-amber-300/40 text-amber-100",
+  economy: "border-emerald-300/40 text-emerald-200",
+  field: "border-rose-300/45 text-rose-200",
+  shipping: "border-white/20 text-white/75",
+  physical: "border-amber-300/40 text-amber-100",
 };
 
 /**
- * 하단 「속보 피드」 접힌 바 — 옆으로 흐르는 티커가 아니라 정지한 1줄 헤드라인.
- * `[속보/카테고리 칩] + 굵은 제목 한 줄 + 경과 시간 + [+N 안읽음]`을 0.5초 만에 읽게 둔다.
- * 지구본 지형과 분리되도록 불투명한 다크 바탕(bg-slate-950/95)과 선명한 윗선을 쓴다.
+ * 하단 서랍 열기 손잡이 (2026-12-26).
+ * 우측이 「속보」 창으로 돌아갔으니 1줄 속보 헤드라인 바는 같은 말을 두 번 하는 꼴이었다.
+ * 그래서 접힌 바는 「시그널 · 원문」 서랍 열기 손잡이 하나로 줄이고, 안읽음 배지만 남긴다.
+ * 지구본 지형과 분리되도록 불투명한 다크 바탕(bg-slate-950)과 선명한 윗선을 쓴다.
  */
-function BreakingFeedBar({
-  entry,
+function IntelDrawerHandle({
   unreadCount,
   pulsing,
   lang,
   onOpen,
 }: {
-  entry: BreakingFeedEntry | null;
   unreadCount: number;
   pulsing: boolean;
   lang: LabelLanguage;
   onOpen: () => void;
 }) {
   const badge = formatUnreadBadge(unreadCount);
-  const age = entry ? formatFeedAge(entry.at, Date.now(), lang === "en" ? "en" : "ko") : "";
-  const ariaLabel = entry
-    ? lang === "en"
-      ? `Breaking feed: ${entry.title}${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`
-      : `속보 피드: ${entry.title}${unreadCount > 0 ? `, 안읽음 ${unreadCount}건` : ""}`
-    : lang === "en"
-      ? "Open breaking feed"
-      : "속보 피드 열기";
+  const label = lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko;
   return (
     <button
       type="button"
       onClick={onOpen}
-      data-breaking-feed-bar
+      data-intel-drawer-handle
       data-breaking-feed-pulse={pulsing ? "1" : undefined}
-      aria-label={ariaLabel}
-      className={`flex min-h-[44px] w-full items-center gap-2 border-t border-slate-700/80 bg-slate-950/95 px-3 py-2 text-left transition-colors hover:bg-slate-900/95 ${pulsing ? "breaking-feed-pulse" : ""}`}
+      aria-label={
+        lang === "en"
+          ? `Open signal & original drawer${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`
+          : `시그널 · 원문 서랍 열기${unreadCount > 0 ? `, 안읽음 ${unreadCount}건` : ""}`
+      }
+      className={`flex min-h-[44px] w-full items-center gap-2 border-t border-slate-700/80 bg-slate-950 px-3 py-2 text-left transition-colors hover:bg-slate-900/95 ${pulsing ? "breaking-feed-pulse" : ""}`}
     >
-      <span className="hidden shrink-0 font-mono text-micro font-bold uppercase tracking-[0.14em] text-rose-300 sm:inline">
-        {lang === "en" ? "BREAKING FEED" : "속보 피드"}
+      <span className="intel-news-sheet__handle shrink-0" aria-hidden />
+      <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.14em] text-rose-300">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-400">
+        {lang === "en" ? "Trading · Signals · Reports · Original" : "트레이딩 · 시그널 · 자료 · 원문"}
       </span>
-      {entry ? (
-        <>
-          <span
-            data-breaking-feed-kind={entry.kind}
-            className={`shrink-0 rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${FEED_CHIP_TONE[entry.kind]}`}
-          >
-            {breakingFeedCategoryLabel(entry.kind, lang === "en" ? "en" : "ko")}
-          </span>
-          <span className="min-w-0 flex-1 truncate font-news-headline text-sm font-bold leading-snug text-slate-50">
-            {entry.title}
-          </span>
-          <span className="shrink-0 font-mono text-micro tabular-nums leading-none text-slate-400">
-            {age}
-          </span>
-        </>
-      ) : (
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-300">
-          {lang === "en" ? "No new flash yet" : "아직 새 속보 없음"}
-        </span>
-      )}
       {badge ? (
         <span
           data-breaking-feed-unread
@@ -1053,6 +1245,9 @@ function BreakingFeedBar({
           {badge}
         </span>
       ) : null}
+      <span className="shrink-0 font-mono text-micro leading-none text-slate-500" aria-hidden>
+        ▴
+      </span>
     </button>
   );
 }
@@ -1066,6 +1261,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
   backdropProbe = null,
   onFlyToTheater,
   onEnableLayer,
+  onFlyToCoords,
 }: IntelCompactBarProps) {
   const { lang, t } = useLocale();
   const {
@@ -1073,7 +1269,6 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
     preferEconomyNews,
     theaterFilter,
     localizedTitle,
-    feedEntries,
     feedUnreadCount,
     feedPulsing,
     markFeedRead,
@@ -1092,8 +1287,25 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
   const hero = payload?.hero ?? null;
   const mode = resolveIntelStackMode(hero);
   const isAlert = mode === "alert";
-  /** 접힌 바에 세우는 정지 1줄 헤드라인 — 가장 중요하고 같은 순위면 최신 */
-  const feedHeadline = useMemo(() => pickBreakingHeadline(feedEntries), [feedEntries]);
+  /**
+   * 하단 헤드라인 띠 목록 — 지금 히어로가 0번, 이어서 전선별 급보 후보(`flashHeroes`).
+   * 페이지 위치는 index가 아니라 id로 기억한다 — 새 속보가 들어와 목록이 바뀌어도 보던 헤드라인을
+   * 유지하고, 그 헤드라인이 빠지면 0번(지금 히어로)으로 돌아간다. 자동으로 넘어가는 일은 없다.
+   */
+  const headlineItems = useMemo(() => headlineStripItems(payload), [payload]);
+  const [headlineId, setHeadlineId] = useState<string | null>(null);
+  const headlineIndex = headlineIndexForId(headlineItems, headlineId);
+  const stepHeadline = useCallback(
+    (delta: -1 | 1) => {
+      setHeadlineId((prev) => {
+        if (headlineItems.length < 2) return prev;
+        const cur = headlineIndexForId(headlineItems, prev);
+        const next = stepHeadlineIndex(cur, delta, headlineItems.length);
+        return headlineItems[next]?.id ?? prev;
+      });
+    },
+    [headlineItems],
+  );
   /** 하단 바를 눌러 펼쳐 읽으면 안읽음을 0으로 되돌린다 */
   const openFeed = useCallback(() => {
     markFeedRead();
@@ -1161,6 +1373,8 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
     const root = document.documentElement;
     const el = stackRootRef.current;
     const fallback = () => {
+      // 실측을 못 하면 스택 윗변 표시는 걷는다 — 기둥은 예전처럼 clearance 값만 쓴다
+      root.style.removeProperty("--bottom-intel-stack-top");
       if (fabOnly) {
         root.style.setProperty("--bottom-intel-stack-clearance", "4.5rem");
         return;
@@ -1191,6 +1405,12 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
       }
       const px = clampIntelStackClearancePx(h);
       root.style.setProperty("--bottom-intel-stack-clearance", `${px}px`);
+      /**
+       * 2026-12-27 겹침 수리 — clearance 는 36vh 상한(clamp)이 걸리면 스택 실제 높이보다 작아진다.
+       * 그때도 하단 기둥(「레이어 · 상태」 + 면책)과 범례 알약이 스택을 덮지 않도록,
+       * 스택의 실제 윗변(바닥 여백 0.75rem + 8px 틈새)을 따로 적어 둔다(globals.css 가 max로 고른다).
+       */
+      root.style.setProperty("--bottom-intel-stack-top", `${Math.ceil(h) + 12 + 8}px`);
     };
 
     publish();
@@ -1200,6 +1420,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", publish);
+      root.style.removeProperty("--bottom-intel-stack-top");
       root.style.setProperty(
         "--bottom-intel-stack-clearance",
         resolveIntelStackClearance("calm", viewerMode),
@@ -1294,14 +1515,14 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
             className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
               isEconomy
                 ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
-                : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
+                : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
             }`}
           >
             <span className="text-xl leading-none" aria-hidden>
                 <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
-                {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
+                {isEconomy ? (lang === "en" ? "Markets" : "시황") : lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko}
               </span>
           </button>
         </HoverHint>
@@ -1317,7 +1538,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
           className="intel-stack intel-stack--collapsed pointer-events-none flex w-[min(94vw,420px)] flex-col items-stretch"
         >
         <div
-          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border border-t-2 border-slate-700/80 bg-slate-950/95 px-3 py-2 shadow-2xl transition-colors duration-300 ${feedPulsing ? "breaking-feed-pulse" : ""}`}
+          className={`intel-stack-panel pointer-events-auto flex items-center gap-2 rounded-2xl border border-t-2 border-slate-700/80 bg-slate-950 px-3 py-2 shadow-2xl transition-colors duration-300 ${feedPulsing ? "breaking-feed-pulse" : ""}`}
         >
           <button
             type="button"
@@ -1359,14 +1580,14 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
               className={`intel-mini-fab tap-target flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25"
-                  : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25"
+                  : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25"
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
                 <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
-                {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
+                {isEconomy ? (lang === "en" ? "Markets" : "시황") : lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko}
               </span>
             </button>
           </HoverHint>
@@ -1395,11 +1616,11 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
           className={`pointer-events-auto flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left shadow-xl transition-colors duration-300 hover:brightness-110 active:scale-[0.99] ${
             isEconomy
               ? brightBackdrop
-                ? "border-emerald-400/40 bg-slate-950/95"
-                : "border-emerald-400/30 bg-[#071018]/92"
+                ? "border-emerald-400/40 bg-slate-950"
+                : "border-emerald-400/30 bg-[#071018]"
               : brightBackdrop
-                ? "border-sky-400/45 bg-slate-950/95"
-                : "border-sky-400/35 bg-[#0a1428]/92"
+                ? "border-sky-400/45 bg-slate-950"
+                : "border-sky-400/35 bg-[#0a1428]"
           }`}
           aria-label={
             lang === "en"
@@ -1457,13 +1678,13 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
             ? `border ${
                 isEconomy
                   ? brightBackdrop
-                    ? "intel-stack-panel--alert border-emerald-400/40 bg-slate-950/95"
-                    : "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]/92"
+                    ? "intel-stack-panel--alert border-emerald-400/40 bg-slate-950"
+                    : "intel-stack-panel--alert border-emerald-400/30 bg-[#071018]"
                   : brightBackdrop
-                    ? "intel-stack-panel--alert border-rose-400/45 bg-slate-950/95"
-                    : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]/92"
+                    ? "intel-stack-panel--alert border-rose-400/45 bg-slate-950"
+                    : "intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]"
               } border-t-2 border-slate-700/80`
-            : "border-t-2 border-slate-700/80 bg-slate-950/95"
+            : "border-t-2 border-slate-700/80 bg-slate-950"
         }`}
       >
         {isAlert ? (
@@ -1486,25 +1707,27 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
                 {t("intelDockCollapseHint")}
               </span>
             </div>
-            <IntelDragDismissHint economy={isEconomy} />
+            <IntelDragDismissHint />
           </>
         ) : null}
 
         {isAlert && hero ? (
           <HeroHeadlineBanner
-            hero={hero}
+            items={headlineItems}
+            index={headlineIndex}
+            onStep={stepHeadline}
+            onFlyToCoords={onFlyToCoords}
             onOpenSheet={onOpenSheet}
             economy={isEconomy}
             brightBackdrop={brightBackdrop}
             viewerMode={timelineMode}
             unreadCount={feedUnreadCount}
-            pulsing={feedPulsing}
+            pulsing={headlineIndex === 0 && feedPulsing}
           />
         ) : null}
 
         {!isAlert ? (
-          <BreakingFeedBar
-            entry={feedHeadline}
+          <IntelDrawerHandle
             unreadCount={feedUnreadCount}
             pulsing={feedPulsing}
             lang={lang}
@@ -1544,14 +1767,14 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
               className={`intel-mini-fab tap-target pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 px-3 rounded-xl border text-sm shadow-lg transition ${
                 isEconomy
                   ? "border-emerald-300/55 bg-emerald-900/95 text-emerald-50 ring-1 ring-emerald-300/25 hover:border-emerald-200/40 hover:bg-emerald-900/90"
-                  : "border-sky-300/55 bg-[#0d2a55]/95 text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
+                  : "border-sky-300/55 bg-[#0d2a55] text-sky-50 ring-1 ring-sky-300/25 hover:border-sky-200/40 hover:bg-[#0c2040]/90"
               }`}
             >
               <span className="text-xl leading-none" aria-hidden>
                 <LineIcon name={isEconomy ? "trend" : "news"} size={20} />
               </span>
               <span className="text-meta font-semibold tracking-tight">
-                {lang === "en" ? "News" : isEconomy ? "시황" : "뉴스"}
+                {isEconomy ? (lang === "en" ? "Markets" : "시황") : lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko}
               </span>
             </button>
           </HoverHint>
@@ -1563,100 +1786,6 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
 
 /** @deprecated alias — use DynamicIntelStack */
 export const IntelCompactBar = DynamicIntelStack;
-
-function countVisibleByTheater(
-  payload: NewsStreamPayload | null,
-  includeTier3: boolean,
-): { all: number; byTheater: Partial<Record<NewsTheater, number>> } {
-  if (!payload) return { all: 0, byTheater: {} };
-  const items = includeTier3
-    ? [...payload.verified, ...payload.stateMedia]
-    : payload.verified;
-  const byTheater: Partial<Record<NewsTheater, number>> = {};
-  for (const item of items) {
-    byTheater[item.theater] = (byTheater[item.theater] ?? 0) + 1;
-  }
-  return { all: items.length, byTheater };
-}
-
-function TheaterChipBar({
-  filter,
-  onChange,
-  payload,
-  includeTier3,
-}: {
-  filter: IntelTheaterFilter;
-  onChange: (v: IntelTheaterFilter) => void;
-  payload: NewsStreamPayload | null;
-  /** Tier 3 토글 ON일 때만 stateMedia도 칩 숫자에 포함 (목록과 동일) */
-  includeTier3: boolean;
-}) {
-  const { lang, t } = useLocale();
-  const visibleCounts = useMemo(
-    () => countVisibleByTheater(payload, includeTier3),
-    [payload, includeTier3],
-  );
-  const chips: Array<{ id: IntelTheaterFilter; label: string; count?: number }> = [
-    { id: "all", label: t("hoverTheaterAll"), count: visibleCounts.all || undefined },
-    ...THEATER_CHIP_ORDER.map((id) => ({
-      id,
-      label: theaterLabel(id, lang),
-      count: visibleCounts.byTheater[id],
-    })),
-  ];
-
-  const chipHints: Record<IntelTheaterFilter, string> = {
-    all: t("hoverTheaterAllHint"),
-    "middle-east": t("hoverTheaterMeHint"),
-    "russia-ukraine": t("hoverTheaterRuUaHint"),
-    "china-taiwan": t("hoverTheaterCnTwHint"),
-    korea: t("hoverTheaterKoreaHint"),
-    japan: t("hoverTheaterJapanHint"),
-    "south-asia": t("hoverTheaterSouthAsiaHint"),
-    "southeast-asia": t("hoverTheaterSeAsiaHint"),
-    "south-america": t("hoverTheaterSouthAmericaHint"),
-    africa: t("hoverTheaterAfricaHint"),
-    arctic: t("hoverTheaterArcticHint"),
-    atlantic: t("hoverTheaterAtlanticHint"),
-    global: t("hoverTheaterGlobalHint"),
-  };
-
-  return (
-    <div className="shrink-0 border-b border-sky-300/10 px-4 py-2">
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-        {chips.map((chip) => {
-          const active = filter === chip.id;
-          const hasItems = chip.id === "all" || (chip.count ?? 0) > 0;
-          return (
-            <HoverHint
-              key={chip.id}
-              placement="bottom"
-              title={chip.label}
-              detail={chipHints[chip.id]}
-            >
-              <button
-                type="button"
-                onClick={() => onChange(chip.id)}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  active
-                    ? "border-sky-300/50 bg-sky-400/20 text-sky-50"
-                    : hasItems
-                      ? "border-sky-300/15 bg-white/5 text-sky-100/75 hover:border-sky-300/30"
-                      : "border-slate-700/50 bg-transparent text-slate-500"
-                }`}
-              >
-                {chip.label}
-                {chip.count != null && chip.count > 0 ? (
-                  <span className="ml-1 text-micro opacity-70">{chip.count}</span>
-                ) : null}
-              </button>
-            </HoverHint>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 function EconomyGenreChipBar({
   filter,
@@ -1685,8 +1814,8 @@ function EconomyGenreChipBar({
   ];
 
   return (
-    <div className="shrink-0 border-b border-emerald-400/15 px-4 py-2">
-      <p className="mb-1.5 text-micro font-semibold uppercase tracking-wider text-emerald-300/70">
+    <div className="shrink-0 border-b border-white/10 px-3 py-2">
+      <p className="mb-1.5 text-micro font-medium text-white/40">
         {t("econGenreBar")}
       </p>
       <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -1698,13 +1827,7 @@ function EconomyGenreChipBar({
               <button
                 type="button"
                 onClick={() => onChange(chip.id)}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                  active
-                    ? "border-emerald-300/50 bg-emerald-400/20 text-emerald-50"
-                    : hasItems
-                      ? "border-emerald-300/20 bg-white/5 text-emerald-100/80 hover:border-emerald-300/35"
-                      : "border-slate-700/50 bg-transparent text-slate-500"
-                }`}
+                className={sheetChipClass(active, hasItems)}
               >
                 {chip.label}
                 {chip.count != null && chip.count > 0 ? (
@@ -1741,7 +1864,7 @@ function FlyToMapButton({
           e.stopPropagation();
           onClick();
         }}
-        className="shrink-0 rounded-lg border border-sky-400/25 bg-sky-950/40 px-2 py-1 text-micro font-medium text-sky-100 transition hover:border-sky-300/50 hover:bg-sky-900/50"
+        className={`shrink-0 ${SHEET_ACTION}`}
       >
         {buttonLabel}
       </button>
@@ -1750,13 +1873,12 @@ function FlyToMapButton({
 }
 
 type IntelSheetTabBarProps = {
-  active: IntelSheetTab;
-  onChange: (tab: IntelSheetTab) => void;
+  active: IntelSheetPrimaryTab;
+  onChange: (tab: IntelSheetPrimaryTab) => void;
   newsCount: number;
   peopleCount: number;
   marketMacroCount: number;
   telegramCount: number;
-  telegramVideoCount: number;
   viinaCount: number;
   gdeltCount: number;
   showTelegram: boolean;
@@ -1765,6 +1887,12 @@ type IntelSheetTabBarProps = {
   economyMode?: boolean;
 };
 
+/**
+ * 하단 서랍 상위 탭 줄 — 2026-12-26 대개편으로 네 칸만 둔다.
+ *  트레이딩(기본) · 시그널 · 자료·보고서 · 원문
+ * 열다섯 탭을 한 줄에 늘어놓지 않는다. 세부 갈래는 탭 아래 압축 알약 줄이 맡는다.
+ * 지경학 모드는 예전 경제 탭 줄을 그대로 둔다.
+ */
 function IntelSheetTabBar({
   active,
   onChange,
@@ -1772,7 +1900,6 @@ function IntelSheetTabBar({
   peopleCount,
   marketMacroCount,
   telegramCount,
-  telegramVideoCount,
   viinaCount,
   gdeltCount,
   showTelegram,
@@ -1785,6 +1912,12 @@ function IntelSheetTabBar({
   economyTab?: EconomyIntelTab;
   onEconomyTabChange?: (tab: EconomyIntelTab) => void;
 }) {
+  void telegramCount;
+  void viinaCount;
+  void gdeltCount;
+  void showTelegram;
+  void showViina;
+  void showGdelt;
   const { t } = useLocale();
   const isCompactUi = useCompactUi();
   if (economyMode) {
@@ -1793,22 +1926,18 @@ function IntelSheetTabBar({
         key={tab}
         type="button"
         onClick={() => onEconomyTabChange?.(tab)}
-        className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-          economyTab === tab
-            ? "bg-emerald-400/20 text-emerald-50 ring-1 ring-emerald-300/40"
-            : "text-emerald-100/65 hover:bg-white/5 hover:text-emerald-100"
-        }`}
+        className={sheetTabClass(economyTab === tab)}
       >
         {label}
         {tab === "news" && newsCount > 0 ? (
-          <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
+          <span className={SHEET_TAB_COUNT}>{newsCount}</span>
         ) : null}
       </button>
     );
     return (
       <div
         id="intel-sheet-tabs"
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-emerald-400/15 px-4 py-2"
+        className={SHEET_BAR}
       >
         {SHOW_INVESTMENT_UI ? economyBtn("markets", t("intelSheetMarketsTab")) : null}
         {economyBtn("majors", t("intelSheetMajorsTab"))}
@@ -1824,168 +1953,27 @@ function IntelSheetTabBar({
     );
   }
 
-  return (
-    <div
-      id="intel-sheet-tabs"
-      className="flex shrink-0 gap-1 overflow-x-auto border-b border-sky-300/10 px-4 py-2"
+  const primaryBtn = (tab: IntelSheetPrimaryTab, label: string, count?: number) => (
+    <button
+      key={tab}
+      type="button"
+      role="tab"
+      aria-selected={active === tab}
+      data-intel-primary-tab={tab}
+      onClick={() => onChange(tab)}
+      className={sheetTabClass(active === tab)}
     >
-      <HoverHint placement="bottom" title={t("hoverSheetNews")} detail={t("hoverSheetNewsHint")}>
-        <button
-          type="button"
-          onClick={() => onChange("news")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "news"
-              ? "bg-rose-400/20 text-rose-50 ring-1 ring-rose-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-rose-50"
-          }`}
-        >
-          {t("breakingFeedTab")}
-          {newsCount > 0 ? (
-            <span className="ml-1.5 text-micro font-medium opacity-70">{newsCount}</span>
-          ) : null}
-        </button>
-      </HoverHint>
-      <HoverHint placement="bottom" title={t("hoverSheetCorporate")} detail={t("hoverSheetCorporateHint")}>
-        <button
-          type="button"
-          onClick={() => onChange("corporate")}
-          data-intel-sheet-tab="corporate"
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "corporate"
-              ? "bg-sky-400/20 text-sky-50 ring-1 ring-sky-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-sky-100"
-          }`}
-        >
-          {t("intelSheetCorporateTab")}
-        </button>
-      </HoverHint>
-      <HoverHint placement="bottom" title={t("hoverSheetMarketMacro")} detail={t("hoverSheetMarketMacroHint")}>
-        <button
-          type="button"
-          onClick={() => onChange("market-macro")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "market-macro"
-              ? "bg-amber-400/20 text-amber-50 ring-1 ring-amber-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-amber-100"
-          }`}
-        >
-          {t("intelSheetMarketMacroTab")}
-          {marketMacroCount > 0 ? (
-            <span className="ml-1.5 text-micro font-medium opacity-70">{marketMacroCount}</span>
-          ) : null}
-        </button>
-      </HoverHint>
-      <HoverHint placement="bottom" title={t("hoverSheetPeople")} detail={t("hoverSheetPeopleHint")}>
-        <button
-          type="button"
-          onClick={() => onChange("people")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "people"
-              ? "bg-rose-400/20 text-rose-50 ring-1 ring-rose-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-rose-100"
-          }`}
-        >
-          {t("intelSheetPeopleTab")}
-          {peopleCount > 0 ? (
-            <span className="ml-1.5 text-micro font-medium opacity-70">{peopleCount}</span>
-          ) : null}
-        </button>
-      </HoverHint>
-      <HoverHint placement="bottom" title={t("hoverSheetVideo")} detail={t("hoverSheetVideoHint")}>
-        <button
-          type="button"
-          onClick={() => onChange("video")}
-          className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-            active === "video"
-              ? "bg-violet-400/20 text-violet-50 ring-1 ring-violet-300/40"
-              : "text-sky-100/65 hover:bg-white/5 hover:text-violet-100"
-          }`}
-        >
-          {t("intelSheetVideoTab")}
-        </button>
-      </HoverHint>
-      {showViina ? (
-        <HoverHint placement="bottom" title={t("hoverSheetViina")} detail={t("hoverSheetViinaHint")}>
-          <button
-            type="button"
-            onClick={() => onChange("viina")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "viina"
-                ? "bg-red-400/20 text-red-50 ring-1 ring-red-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-red-100"
-            }`}
-          >
-            VIINA
-            {viinaCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">{viinaCount}</span>
-            ) : null}
-          </button>
-        </HoverHint>
-      ) : null}
-      {showTelegram ? (
-        <HoverHint
-          placement="bottom"
-          title={t("hoverSheetTelegram")}
-          detail={t("hoverSheetTelegramHint")}
-        >
-          <button
-            type="button"
-            onClick={() => onChange("telegram")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "telegram"
-                ? "bg-cyan-400/20 text-cyan-50 ring-1 ring-cyan-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-cyan-100"
-            }`}
-          >
-            {t("intelSheetTelegramTab")}
-            {telegramCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">{telegramCount}</span>
-            ) : null}
-          </button>
-        </HoverHint>
-      ) : null}
-      {showTelegram ? (
-        <HoverHint
-          placement="bottom"
-          title={t("hoverSheetTelegramVideo")}
-          detail={t("hoverSheetTelegramVideoHint")}
-        >
-          <button
-            type="button"
-            onClick={() => onChange("telegram-video")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "telegram-video"
-                ? "bg-fuchsia-400/20 text-fuchsia-50 ring-1 ring-fuchsia-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-fuchsia-100"
-            }`}
-          >
-            {t("intelSheetTelegramVideoTab")}
-            {telegramVideoCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">
-                {telegramVideoCount}
-              </span>
-            ) : null}
-          </button>
-        </HoverHint>
-      ) : null}
-      {showGdelt ? (
-        <HoverHint placement="bottom" title="GDELT" detail="메뉴 연관 핵심 뉴스 속보">
-          <button
-            type="button"
-            onClick={() => onChange("gdelt")}
-            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              active === "gdelt"
-                ? "bg-orange-400/20 text-orange-50 ring-1 ring-orange-300/40"
-                : "text-sky-100/65 hover:bg-white/5 hover:text-orange-100"
-            }`}
-          >
-            GDELT
-            {gdeltCount > 0 ? (
-              <span className="ml-1.5 text-micro font-medium opacity-70">{gdeltCount}</span>
-            ) : null}
-          </button>
-        </HoverHint>
-      ) : null}
+      {label}
+      {count != null && count > 0 ? <span className={SHEET_TAB_COUNT}>{count}</span> : null}
+    </button>
+  );
+
+  return (
+    <div id="intel-sheet-tabs" className={SHEET_BAR} role="tablist" aria-label={t("intelDrawerHandle")}>
+      {primaryBtn("trading", t("intelDrawerTradingTab"), marketMacroCount)}
+      {primaryBtn("signal", t("intelDrawerSignalTab"))}
+      {primaryBtn("reports", t("intelDrawerReportsTab"), peopleCount)}
+      {primaryBtn("original", t("intelDrawerOriginalTab"))}
     </div>
   );
 }
@@ -2032,7 +2020,30 @@ type IntelNewsSheetProps = {
   onOpenTrust?: () => void;
   /** 하단 창 뒤 지구본 밝기 판정용 — 지도 중심·고도·좌표 접근자 */
   backdropProbe?: BottomBackdropProbe | null;
+  /** ── 「시그널」·「자료·보고서」 알약이 쓰는 이미 받아 둔 자료 (새 요청 없음) ── */
+  items?: readonly StackItem[];
+  shipIds?: ReadonlySet<string>;
+  newsPool?: readonly NewsStreamItem[];
+  marketLinks?: ReadonlyMap<string, NewsMarketLink>;
+  ukmtoIncidents?: readonly UkmtoIncidentPoint[] | null;
+  ukmtoStatus?: "idle" | "loading" | "ok" | "error";
+  onOpenUkmtoAlertA4?: (incident: UkmtoIncidentPoint) => void;
+  onOpenUkmtoBrief?: (incident: UkmtoIncidentPoint) => void;
+  convergenceObservations?: readonly ConvergenceObservation[];
+  /** 알약 안의 시그널 행을 누르면 — 노트 보고서가 먼저 열린다 */
+  onSelectStackItem?: (id: string) => void;
+  onFlyToCoords?: (lat: number, lng: number) => void;
+  /** 우측에서 하단으로 옮긴 8개 도크(전선·육상·에너지·지진·해양·동향·회랑·차단·싱크탱크·긴급공시·무기수출) */
+  dockEntries?: RightDockEntry[];
+  dockOpenRequest?: { id: string; nonce: number } | null;
+  onDockActiveChange?: (id: string | null) => void;
 };
+
+const EMPTY_DOCK_ENTRIES: RightDockEntry[] = [];
+const EMPTY_STACK_ITEMS: readonly StackItem[] = [];
+const EMPTY_SHIP_IDS: ReadonlySet<string> = new Set<string>();
+const EMPTY_NEWS_POOL: readonly NewsStreamItem[] = [];
+const EMPTY_CONVERGENCE_OBSERVATIONS: readonly ConvergenceObservation[] = [];
 
 export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetProps>(
   function IntelNewsSheet(
@@ -2064,12 +2075,26 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       gdeltErrorMessage = null,
       onGdeltSelect,
       onCloseGdeltLayer,
-      initialIntelTab = "news",
+      initialIntelTab = "trading",
       autoOpenOnMount = false,
       onCloseTelegramLayer: _onCloseTelegramLayer,
       onTelegramFlyToPlace,
       onOpenTrust,
       backdropProbe = null,
+      items = EMPTY_STACK_ITEMS,
+      shipIds = EMPTY_SHIP_IDS,
+      newsPool = EMPTY_NEWS_POOL,
+      marketLinks,
+      ukmtoIncidents,
+      ukmtoStatus,
+      onOpenUkmtoAlertA4,
+      onOpenUkmtoBrief,
+      convergenceObservations = EMPTY_CONVERGENCE_OBSERVATIONS,
+      onSelectStackItem,
+      onFlyToCoords,
+      dockEntries = EMPTY_DOCK_ENTRIES,
+      dockOpenRequest,
+      onDockActiveChange,
     },
     ref,
   ) {
@@ -2100,7 +2125,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       () => interestTheaterScores(interestProfile),
       [interestProfile],
     );
-    const [sheetTab, setSheetTab] = useState<IntelSheetTab>(initialIntelTab);
+    const initialLocation = useMemo(() => resolveIntelDrawerLocation(initialIntelTab), [initialIntelTab]);
+    const [primaryTab, setPrimaryTab] = useState<IntelSheetPrimaryTab>(initialLocation.primary);
+    const [tradingPill, setTradingPill] = useState<TradingPill>(initialLocation.tradingPill ?? "market-macro");
+    const [signalPill, setSignalPill] = useState<SignalPill>(initialLocation.signalPill ?? "board");
+    const [reportsPill, setReportsPill] = useState<ReportsPill>(initialLocation.reportsPill ?? "voices");
+    /** 「원문」 탭에 띄울 기사 — 노트 보고서의 「하단에서 원문 보기」가 넘긴다 */
+    const [originalTarget, setOriginalTarget] = useState<OriginalReaderTarget | null>(null);
     const [economyTab, setEconomyTab] = useState<EconomyIntelTab>("news");
     const [economyGenre, setEconomyGenre] = useState<EconomyGenreFilter>("all");
     const [marketMacroFilter, setMarketMacroFilter] = useState<MarketMacroFilter>("all");
@@ -2118,7 +2149,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     const [sheetDragging, setSheetDragging] = useState(false);
 
     const handleLeaveTelegramTab = useCallback(() => {
-      setSheetTab("news");
+      setSignalPill("board");
     }, []);
 
     /** [기업] 탭의 「동시간대 지정학 이벤트」 단서 — 이미 받아 둔 뉴스스트림을 그대로 나눠 준다(추가 요청 없음) */
@@ -2128,23 +2159,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     );
 
     const handleCloseGdeltLayer = useCallback(() => {
-      setSheetTab("news");
+      setSignalPill("board");
       onCloseGdeltLayer?.();
     }, [onCloseGdeltLayer]);
 
     useEffect(() => {
-      if (
-        (sheetTab === "telegram" || sheetTab === "telegram-video") &&
-        !showTelegram
-      ) {
-        setSheetTab("news");
-      }
-    }, [sheetTab, showTelegram]);
-
-    const telegramVideoCount = useMemo(
-      () => telegramAlerts.filter((a) => alertMatchesMediaFilter(a, "video")).length,
-      [telegramAlerts],
-    );
+      if (signalPill === "telegram" && !showTelegram) setSignalPill("board");
+    }, [signalPill, showTelegram]);
 
     const telegramRegionFilter =
       theaterFilter === "russia-ukraine"
@@ -2154,21 +2175,77 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           : ("all" as const);
 
     useEffect(() => {
-      if (sheetTab === "gdelt" && !showGdelt) setSheetTab("news");
-    }, [sheetTab, showGdelt]);
+      if (signalPill === "gdelt" && !showGdelt) setSignalPill("board");
+    }, [signalPill, showGdelt]);
 
     useEffect(() => {
-      if (sheetTab === "viina" && !showViina) setSheetTab("news");
-    }, [sheetTab, showViina]);
+      if (signalPill === "viina" && !showViina) setSignalPill("board");
+    }, [signalPill, showViina]);
+
+    /**
+     * 다른 화면(시안 Flash 배너·양피지 등)이 도크 칸을 열어 달라고 하면——
+     * 이제 도크는 하단 서랍 안에 있으므로 그 알약 자리로 옮긴다.
+     */
+    const seenDockRequestRef = useRef<number | null>(null);
+    useEffect(() => {
+      if (!open || !dockOpenRequest || seenDockRequestRef.current === dockOpenRequest.nonce) return;
+      seenDockRequestRef.current = dockOpenRequest.nonce;
+      const id = dockOpenRequest.id;
+      if (id === "quake" || id === "maritime" || id === "corridors" || id === "outage" || id === "filings") {
+        setPrimaryTab("trading");
+        setTradingPill(id);
+      } else if (id === "front" || id === "trend") {
+        setPrimaryTab("signal");
+        setSignalPill(id);
+      } else if (id === "thinktank") {
+        setPrimaryTab("reports");
+        setReportsPill("thinktank");
+      }
+    }, [open, dockOpenRequest]);
+
+    /** 국방부 A4가 닫히면 공문 배지가 시그널 서랍의 「국방부」 알약으로 날아간다 */
+    const [defensePillPulse, setDefensePillPulse] = useState(false);
+    const defensePulseRef = useRef<ReturnType<typeof pulseDefenseTabState> | null>(null);
+    const pulseDefensePill = useCallback(() => {
+      if (!defensePulseRef.current) {
+        defensePulseRef.current = pulseDefenseTabState(setDefensePillPulse, {
+          setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+          clearTimeout: (id) => window.clearTimeout(id),
+        });
+      }
+      defensePulseRef.current.land();
+    }, []);
+    useEffect(() => () => defensePulseRef.current?.cancel(), []);
+    useEffect(() => {
+      if (!open) return undefined;
+      const onFiled = (event: Event) => {
+        const detail = (event as CustomEvent<DefenseDocFiledDetail>).detail ?? null;
+        setPrimaryTab("signal");
+        setSignalPill("defense");
+        window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(() => {
+            runDefenseDocFiledMotion(detail, { en: lang === "en", onLanded: pulseDefensePill });
+          }),
+        );
+      };
+      window.addEventListener(DEFENSE_DOC_FILED_EVENT, onFiled);
+      return () => window.removeEventListener(DEFENSE_DOC_FILED_EVENT, onFiled);
+    }, [open, lang, pulseDefensePill]);
 
     const openNewsPanel = useCallback(
       (
         theater: IntelTheaterFilter = "all",
-        tab: IntelSheetTab = "news",
+        tab: IntelSheetTab = "trading",
         economyTabNext?: EconomyIntelTab,
+        original?: OriginalReaderTarget | null,
       ) => {
         setTheaterFilter(theater);
-        setSheetTab(tab);
+        const loc = resolveIntelDrawerLocation(tab);
+        setPrimaryTab(loc.primary);
+        if (loc.tradingPill) setTradingPill(loc.tradingPill);
+        if (loc.signalPill) setSignalPill(loc.signalPill);
+        if (loc.reportsPill) setReportsPill(loc.reportsPill);
+        if (loc.primary === "original") setOriginalTarget(original ?? null);
         if (economyTabNext) {
           // 데스크톱 해운·초크는 우측 레일 — 시트로는 뉴스 폴백
           setEconomyTab(
@@ -2426,10 +2503,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     const payloadBaselineRef = useRef(false);
     const [freshRowIds, setFreshRowIds] = useState<ReadonlySet<string>>(() => new Set());
     const freshRowTimersRef = useRef<Map<string, number>>(new Map());
-    const feedListVisible =
-      open &&
-      !suppressed &&
-      (sheetTab === "news" || (preferEconomyNews && economyTab === "news"));
+    const feedListVisible = open && !suppressed && preferEconomyNews && economyTab === "news";
     useIsoLayoutEffect(() => {
       const payloadReady = payload !== null && payload.pending !== true;
       const firstPayloadBaseline = payloadReady && !payloadBaselineRef.current;
@@ -2481,6 +2555,120 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       if (open) markFeedRead();
     }, [open, feedEntries, markFeedRead]);
 
+    const tradingPills: Array<{ id: TradingPill; label: string }> = [
+      { id: "market-macro", label: t("intelPillMarketMacro") },
+      { id: "corporate", label: t("intelPillCorporate") },
+      { id: "quake", label: t("intelPillEnergy") },
+      { id: "maritime", label: t("intelPillMaritime") },
+      { id: "corridors", label: t("intelPillCorridors") },
+      { id: "outage", label: t("intelPillOutage") },
+      { id: "filings", label: t("intelPillFilings") },
+    ];
+    const signalPills: Array<{ id: SignalPill; label: string }> = [
+      { id: "board", label: t("intelPillBoard") },
+      { id: "early", label: t("intelPillEarly") },
+      { id: "ukmto", label: t("intelPillUkmto") },
+      { id: "defense", label: t("intelPillDefense") },
+      { id: "mil", label: t("intelPillMil") },
+      { id: "front", label: t("intelPillFront") },
+      { id: "trend", label: t("intelPillTrend") },
+      ...(showGdelt && !preferEconomyNews ? [{ id: "gdelt" as const, label: t("intelPillGdelt") }] : []),
+      ...(showViina && !preferEconomyNews ? [{ id: "viina" as const, label: t("intelPillViina") }] : []),
+      ...(showTelegram && !preferEconomyNews ? [{ id: "telegram" as const, label: t("intelPillTelegram") }] : []),
+    ];
+    const reportsPills: Array<{ id: ReportsPill; label: string }> = [
+      { id: "voices", label: t("intelPillVoices") },
+      { id: "shelf", label: t("intelPillShelf") },
+      { id: "thinktank", label: t("intelPillThinkTank") },
+      { id: "primary", label: t("intelPillPrimary") },
+      { id: "video", label: t("intelPillVideo") },
+    ];
+    const pillRowClass =
+      "flex shrink-0 items-stretch gap-1 overflow-x-auto border-b border-white/10 bg-black/25 px-3 py-1.5";
+    const pillBtnClass = (on: boolean) =>
+      `flex shrink-0 items-baseline gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-micro leading-none transition-colors ${
+        on
+          ? "border-amber-400/70 bg-amber-400/15 font-semibold text-amber-100"
+          : "border-white/15 bg-white/5 text-white/60 hover:border-white/30 hover:text-white/90"
+      }`;
+    /** 하단으로 옮긴 8개 도크 중 한 칸 — 알약 하나에 해당하는 칸만 연다 */
+    const renderDockPill = (id: string) => {
+      const entry = dockEntries.find((e) => e.id === id) ?? null;
+      if (!entry) {
+        return (
+          <div className="px-4 py-8 text-center text-sm text-white/55" data-intel-dock-missing>
+            {lang === "en" ? "This panel is not available right now." : "지금은 이 패널을 열 수 없습니다."}
+          </div>
+        );
+      }
+      return (
+        <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto px-2 py-2" data-intel-dock-pill={id}>
+          <RightDock
+            lang={labelLanguage}
+            entries={[entry]}
+            embedded
+            defaultOpenId={entry.id}
+            openRequest={dockOpenRequest}
+            onActiveChange={onDockActiveChange}
+          />
+        </div>
+      );
+    };
+    const signalSectionsProps = {
+      lang: labelLanguage,
+      items: items as StackItem[],
+      shipIds,
+      newsPool,
+      marketLinks,
+      onSelect: (id: string) => onSelectStackItem?.(id),
+      onFlyToCoords,
+      defenseDocs: null,
+      ukmtoIncidents,
+      ukmtoStatus,
+      onOpenUkmtoAlertA4,
+      onOpenUkmtoBrief,
+      convergenceObservations,
+      stateMediaFeed: payload?.stateMedia ?? EMPTY_NEWS_POOL,
+      showCategoryTabs: false,
+      loading: payload == null,
+    } as const;
+    const signalPillIsSection =
+      signalPill === "board" ||
+      signalPill === "early" ||
+      signalPill === "ukmto" ||
+      signalPill === "defense" ||
+      signalPill === "mil";
+    const sheetTitle = (() => {
+      if (preferEconomyNews) {
+        return economyTab === "markets"
+          ? t("intelSheetMarkets")
+          : economyTab === "majors"
+            ? t("intelSheetMajors")
+            : economyTab === "shipping-choke"
+              ? t("intelSheetShippingChoke")
+              : economyTab === "aviation"
+                ? t("intelSheetAviation")
+                : economyTab === "market-macro"
+                  ? t("intelSheetMarketMacro")
+                  : economyTab === "video"
+                    ? t("intelSheetVideo")
+                    : t("intelSheetEconomyNews");
+      }
+      if (primaryTab === "trading") {
+        const pill = tradingPills.find((p) => p.id === tradingPill);
+        return pill ? `${t("intelDrawerTradingTab")} · ${pill.label}` : t("intelDrawerTradingTab");
+      }
+      if (primaryTab === "signal") {
+        const pill = signalPills.find((p) => p.id === signalPill);
+        return pill ? `${t("intelDrawerSignalTab")} · ${pill.label}` : t("intelDrawerSignalTab");
+      }
+      if (primaryTab === "reports") {
+        const pill = reportsPills.find((p) => p.id === reportsPill);
+        return pill ? `${t("intelDrawerReportsTab")} · ${pill.label}` : t("intelDrawerReportsTab");
+      }
+      return t("intelDrawerOriginalTab");
+    })();
+
     return (
       <div
         id="intel-news-sheet"
@@ -2491,13 +2679,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         }`}
         role="dialog"
         aria-modal="false"
-        aria-label={
-          preferEconomyNews
-            ? t("intelSheetEconomyNews")
-            : sheetTab === "corporate"
-              ? t("intelSheetCorporate")
-              : t("breakingFeedTitle")
-        }
+        aria-label={preferEconomyNews ? t("intelSheetEconomyNews") : sheetTitle}
         aria-hidden={!open || suppressed}
         style={
           suppressed
@@ -2521,64 +2703,42 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           title={t("intelDockCollapseHint")}
         >
           <span className="intel-news-sheet__handle" aria-hidden />
-          <span className="text-micro tracking-wide text-sky-200/45">
+          <span className="text-micro tracking-wide text-white/40">
             {t("intelDockCollapseHint")}
           </span>
         </div>
-        {open ? <IntelDragDismissHint economy={preferEconomyNews} /> : null}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sky-300/10 px-4 pb-3 pt-1.5">
+        {open ? <IntelDragDismissHint /> : null}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 pb-3 pt-1.5">
           <div className="min-w-0">
-            <p className="text-micro uppercase tracking-[0.28em] text-rose-300/90">BREAKING FEED</p>
-            <p className="text-sm text-sky-50/95">
-              {preferEconomyNews
-                ? economyTab === "markets"
-                  ? t("intelSheetMarkets")
-                  : economyTab === "majors"
-                    ? t("intelSheetMajors")
-                    : economyTab === "shipping-choke"
-                      ? t("intelSheetShippingChoke")
-                      : economyTab === "aviation"
-                        ? t("intelSheetAviation")
-                        : economyTab === "market-macro"
-                          ? t("intelSheetMarketMacro")
-                          : economyTab === "video"
-                            ? t("intelSheetVideo")
-                            : t("intelSheetEconomyNews")
-                : sheetTab === "news"
-                  ? t("breakingFeedTitle")
-                  : sheetTab === "corporate"
-                    ? t("intelSheetCorporate")
-                    : sheetTab === "market-macro"
-                    ? t("intelSheetMarketMacro")
-                    : sheetTab === "people"
-                      ? t("intelSheetPeople")
-                      : sheetTab === "video"
-                      ? t("intelSheetVideo")
-                      : sheetTab === "telegram"
-                        ? t("intelSheetTelegram")
-                        : sheetTab === "telegram-video"
-                          ? t("intelSheetTelegramVideo")
-                          : sheetTab === "gdelt"
-                            ? "GDELT"
-                            : t("intelSheetViina")}
-              {sheetTab === "market-macro" || (preferEconomyNews && economyTab === "market-macro") ? (
-                <span className="ml-2 text-xs text-sky-200/50">
+            <p className="text-micro tracking-[0.18em] text-white/40">
+              {preferEconomyNews ? t("breakingFeedTitle") : lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko}
+            </p>
+            <p className="text-sm font-semibold text-white" data-intel-sheet-title>
+              {sheetTitle}
+              {!preferEconomyNews && primaryTab === "trading" && tradingPill === "market-macro" ? (
+                <span className="ml-2 text-xs font-normal tabular-nums text-white/40">
                   {marketMacroFeed.items.length}
                   {t("itemsCount")}
                 </span>
               ) : null}
-              {sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
+              {preferEconomyNews && economyTab === "market-macro" ? (
+                <span className="ml-2 text-xs font-normal tabular-nums text-white/40">
+                  {marketMacroFeed.items.length}
+                  {t("itemsCount")}
+                </span>
+              ) : null}
+              {preferEconomyNews && economyTab === "news" ? (
                 <>
-                  <span className="ml-2 text-xs text-sky-200/50">
+                  <span className="ml-2 text-xs font-normal tabular-nums text-white/40">
                     {payload?.verified.length ?? 0}
                     {t("itemsCount")}
-                    {preferEconomyNews && (payload?.stats.economy ?? 0) > 0 ? (
-                      <span className="ml-1 text-emerald-200/70">
+                    {(payload?.stats.economy ?? 0) > 0 ? (
+                      <span className="ml-1 text-white/55">
                         · {t("economyCount")} {payload!.stats.economy}
                       </span>
                     ) : null}
                   </span>
-                  <span className="ml-2 rounded border border-sky-400/25 px-1.5 py-0.5 text-micro text-sky-200/80">
+                  <span className="ml-2 rounded border border-white/15 px-1.5 py-0.5 text-micro font-normal text-white/55">
                     {lang === "ko" ? t("translationKo") : t("translationEn")}
                   </span>
                 </>
@@ -2586,13 +2746,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {sheetTab === "news" && (!preferEconomyNews || economyTab === "news") ? (
+            {preferEconomyNews && economyTab === "news" ? (
               <>
                 {onOpenTrust ? (
                   <button
                     type="button"
                     onClick={onOpenTrust}
-                    className="text-micro font-medium text-sky-200/80 underline-offset-2 transition hover:text-sky-100 hover:underline"
+                    className="text-micro font-medium text-white/55 underline-offset-2 transition hover:text-white hover:underline"
                   >
                     {lang === "en" ? "What are tiers?" : "등급이란?"}
                   </button>
@@ -2602,7 +2762,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
                   title={t("hoverTier3Title")}
                   detail={t("hoverTier3Hint")}
                 >
-                  <label className="flex cursor-pointer items-center gap-1.5 text-micro text-amber-200/80">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-micro text-white/55">
                     <input
                       type="checkbox"
                       checked={showTier3}
@@ -2624,8 +2784,13 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         </div>
 
         <IntelSheetTabBar
-          active={sheetTab}
-          onChange={setSheetTab}
+          active={primaryTab}
+          onChange={(next) => {
+            setPrimaryTab(next);
+            // 「원문」 탭을 직접 누르면 참고문헌 목록부터 — 원문 한 건은 노트 보고서의 「하단에서 원문 보기」로만 연다
+            if (next === "original") setOriginalTarget(null);
+            if (next === "signal") setSignalPill((p) => p);
+          }}
           peopleCount={peopleNews.length}
           marketMacroCount={marketMacroFeed.items.length}
           newsCount={
@@ -2634,7 +2799,6 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
               : (payload?.verified.length ?? 0)
           }
           telegramCount={telegramAlerts.length}
-          telegramVideoCount={telegramVideoCount}
           viinaCount={viinaEvents.length}
           gdeltCount={gdeltAlerts.length}
           showTelegram={showTelegram && !preferEconomyNews}
@@ -2649,7 +2813,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
         (economyTab === "news" ||
           economyTab === "markets" ||
           economyThemeTab != null) ? (
-          <div className="shrink-0 border-b border-emerald-400/15 px-4 py-2.5">
+          <div className="shrink-0 border-b border-white/10 px-4 py-2.5">
             {economyTab === "news" ? (
               <IntelSheetSearchBar
                 placeholder="뉴스 키워드 검색…"
@@ -2681,190 +2845,271 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           </div>
         ) : null}
 
-        {sheetTab === "news" && !preferEconomyNews ? (
-          <TheaterChipBar
-            filter={theaterFilter}
-            onChange={setTheaterFilter}
-            payload={payload}
-            includeTier3={showTier3}
-          />
-        ) : null}
-
         {preferEconomyNews && economyTab === "news" ? (
           <EconomyGenreChipBar filter={economyGenre} onChange={setEconomyGenre} payload={payload} />
         ) : null}
 
-        {preferEconomyNews && economyTab === "markets" ? (
-          <IntelRelatedMarketsPanel
-            theaterFilter="all"
-            fullPage
-            searchQuery={marketsSearchQuery}
-            newsItems={
-              payload
-                ? [...payload.verified, ...payload.stateMedia]
-                : []
-            }
-          />
-        ) : preferEconomyNews && economyThemeTab != null ? (
-          <ThemeCompanyBoard
-            themeId={economyThemeTab}
-            fullPage
-            searchQuery={marketsSearchQuery}
-          />
-        ) : !preferEconomyNews && sheetTab === "people" ? (
-          <LeadershipTrendsPanel
-            lang={lang}
-            peopleNews={peopleNews}
-            now={Date.now()}
-            onOpenNewsDossier={onOpenNewsDossier}
-          />
-        ) : (preferEconomyNews && economyTab === "video") ||
-          (!preferEconomyNews && sheetTab === "video") ? (
-          <VideoNewsPanel
-            active={open}
-            viewPackages={viewPackages}
-            labelLanguage={labelLanguage}
-            economyMode={preferEconomyNews}
-          />
-        ) : (preferEconomyNews && economyTab === "market-macro") ||
-          (!preferEconomyNews && sheetTab === "market-macro") ? (
-          <MarketMacroNewsPanel
-            feed={marketMacroFeed}
-            filter={marketMacroFilter}
-            onFilterChange={setMarketMacroFilter}
-            onOpenNewsDossier={onOpenNewsDossier}
-            onOpenNewsInsight={onOpenNewsInsight}
-          />
-        ) : sheetTab === "news" || (preferEconomyNews && economyTab === "news") ? (
-          <>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-700/60 bg-slate-950/95 px-3 py-1.5">
-              <p
-                className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-rose-300"
-                data-intel-original-feed-label
-              >
-                {lang === "en" ? "BREAKING FEED" : "속보 피드"}
-              </p>
-              <p className="font-mono text-micro tabular-nums text-slate-400">
-                {visibleFeedEntries.length}
-                {t("itemsCount")}
-              </p>
-            </div>
-            <div className="intel-scroll-y min-h-0 flex-1 bg-slate-950/95 py-1">
-              {!payload && feedEntries.length === 0 ? (
-                <div className="mx-3 space-y-3 py-2" aria-busy>
-                  <IntelChipSkeletonRow count={4} />
-                  <PanelSkeletonLines rows={6} />
-                  <p className="text-center text-sm text-slate-500">{t("intelStreamSyncing")}</p>
-                </div>
-              ) : visibleFeedEntries.length === 0 ? (
-                !payload || payload.pending ? (
-                  <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
-                ) : (
-                  <div className="px-4 py-8" data-news-empty>
-                    <p className="text-center text-sm text-slate-500">
-                      {newsSearchQuery.trim()
-                        ? lang === "en"
-                          ? `Nothing matched “${newsSearchQuery.trim()}”.`
-                          : `"${newsSearchQuery.trim()}" 검색 결과가 없습니다.`
-                        : economyGenre !== "all"
-                          ? lang === "en"
-                            ? `No news in ${economyGenreLabel(economyGenre, lang)}.`
-                            : `${economyGenreLabel(economyGenre, lang)} 카테고리 뉴스가 없습니다.`
-                          : theaterFilter !== "all"
-                            ? lang === "en"
-                              ? `No news for ${theaterLabel(theaterFilter, lang)} right now. This batch may not cover it.`
-                              : `${theaterLabel(theaterFilter, lang)} 전장 뉴스가 지금은 없습니다. 이번 묶음에 그 전장 소식이 없었습니다.`
-                            : t("breakingFeedEmpty")}
-                    </p>
-                    {/* 0건에서 돌아 나갈 문 — 칩을 다시 찾지 않아도 된다 */}
-                    {newsSearchQuery.trim() ? (
-                      <div className="mt-3 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => setNewsSearchQuery("")}
-                          className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
-                          data-news-empty-reset="search"
-                        >
-                          {lang === "en" ? "Clear the search" : "검색 지우기"}
-                        </button>
-                      </div>
-                    ) : economyGenre !== "all" || theaterFilter !== "all" ? (
-                      <div className="mt-3 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEconomyGenre("all");
-                            setTheaterFilter("all");
-                          }}
-                          className="rounded-full border border-sky-300/40 px-3 py-1.5 text-xs font-medium text-sky-100 transition hover:bg-sky-400/15"
-                          data-news-empty-reset="filter"
-                        >
-                          {lang === "en" ? "Back to all news" : "전체 보기로 돌아가기"}
-                        </button>
-                      </div>
-                    ) : null}
+        {preferEconomyNews ? (
+          economyTab === "markets" ? (
+            <IntelRelatedMarketsPanel
+              theaterFilter="all"
+              fullPage
+              searchQuery={marketsSearchQuery}
+              newsItems={payload ? [...payload.verified, ...payload.stateMedia] : []}
+            />
+          ) : economyThemeTab != null ? (
+            <ThemeCompanyBoard themeId={economyThemeTab} fullPage searchQuery={marketsSearchQuery} />
+          ) : economyTab === "video" ? (
+            <VideoNewsPanel active={open} viewPackages={viewPackages} labelLanguage={labelLanguage} economyMode />
+          ) : economyTab === "market-macro" ? (
+            <MarketMacroNewsPanel
+              feed={marketMacroFeed}
+              filter={marketMacroFilter}
+              onFilterChange={setMarketMacroFilter}
+              onOpenNewsDossier={onOpenNewsDossier}
+              onOpenNewsInsight={onOpenNewsInsight}
+            />
+          ) : economyTab === "news" ? (
+            <>
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5">
+                <p className="text-micro font-semibold text-white/55" data-intel-original-feed-label>
+                  {lang === "en" ? "BREAKING FEED" : "속보 피드"}
+                </p>
+                <p className="text-micro tabular-nums text-white/40">
+                  {visibleFeedEntries.length}
+                  {t("itemsCount")}
+                </p>
+              </div>
+              <div className="intel-scroll-y min-h-0 flex-1 py-1">
+                {!payload && feedEntries.length === 0 ? (
+                  <div className="mx-3 space-y-3 py-2" aria-busy>
+                    <IntelChipSkeletonRow count={4} />
+                    <PanelSkeletonLines rows={6} />
+                    <p className="text-center text-sm text-white/55">{t("intelStreamSyncing")}</p>
                   </div>
-                )
-              ) : (
-                <ul className="divide-y divide-slate-700/40 bg-slate-950/95" data-breaking-feed-list>
-                  {visibleFeedEntries.map((entry) => (
-                    <BreakingFeedRow
-                      key={entry.id}
-                      entry={entry}
-                      lang={lang}
-                      fresh={freshRowIds.has(entry.id)}
-                      onOpenNewsDossier={onOpenNewsDossier}
-                      onOpenFeedStackItem={onOpenFeedStackItem}
-                    />
-                  ))}
-                </ul>
-              )}
+                ) : visibleFeedEntries.length === 0 ? (
+                  !payload || payload.pending ? (
+                    <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
+                  ) : (
+                    <div className="px-4 py-8" data-news-empty>
+                      <p className="text-center text-sm text-white/55">
+                        {newsSearchQuery.trim()
+                          ? lang === "en"
+                            ? `Nothing matched “${newsSearchQuery.trim()}”.`
+                            : `"${newsSearchQuery.trim()}" 검색 결과가 없습니다.`
+                          : economyGenre !== "all"
+                            ? lang === "en"
+                              ? `No news in ${economyGenreLabel(economyGenre, lang)}.`
+                              : `${economyGenreLabel(economyGenre, lang)} 카테고리 뉴스가 없습니다.`
+                            : theaterFilter !== "all"
+                              ? lang === "en"
+                                ? `No news for ${theaterLabel(theaterFilter, lang)} right now. This batch may not cover it.`
+                                : `${theaterLabel(theaterFilter, lang)} 전장 뉴스가 지금은 없습니다. 이번 묶음에 그 전장 소식이 없었습니다.`
+                              : t("breakingFeedEmpty")}
+                      </p>
+                      {newsSearchQuery.trim() ? (
+                        <div className="mt-3 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setNewsSearchQuery("")}
+                            className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition hover:border-white/35 hover:bg-white/5"
+                            data-news-empty-reset="search"
+                          >
+                            {lang === "en" ? "Clear the search" : "검색 지우기"}
+                          </button>
+                        </div>
+                      ) : economyGenre !== "all" || theaterFilter !== "all" ? (
+                        <div className="mt-3 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEconomyGenre("all");
+                              setTheaterFilter("all");
+                            }}
+                            className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-medium text-white/85 transition hover:border-white/35 hover:bg-white/5"
+                            data-news-empty-reset="filter"
+                          >
+                            {lang === "en" ? "Back to all news" : "전체 보기로 돌아가기"}
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  )
+                ) : (
+                  <ul className="divide-y divide-white/5" data-breaking-feed-list>
+                    {visibleFeedEntries.map((entry) => (
+                      <BreakingFeedRow
+                        key={entry.id}
+                        entry={entry}
+                        lang={lang}
+                        fresh={freshRowIds.has(entry.id)}
+                        onOpenNewsDossier={onOpenNewsDossier}
+                        onOpenFeedStackItem={onOpenFeedStackItem}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          ) : null
+        ) : primaryTab === "trading" ? (
+          <>
+            <div className={pillRowClass} role="tablist" aria-label={t("intelDrawerTradingTab")} data-intel-pill-row="trading">
+              {tradingPills.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tradingPill === p.id}
+                  data-intel-pill={p.id}
+                  data-intel-sheet-tab={p.id === "corporate" ? "corporate" : undefined}
+                  onClick={() => setTradingPill(p.id)}
+                  className={pillBtnClass(tradingPill === p.id)}
+                >
+                  {p.label}
+                  {p.id === "market-macro" && marketMacroFeed.items.length > 0 ? (
+                    <span className="tabular-nums opacity-70">{marketMacroFeed.items.length}</span>
+                  ) : null}
+                </button>
+              ))}
             </div>
+            {tradingPill === "market-macro" ? (
+              <MarketMacroNewsPanel
+                feed={marketMacroFeed}
+                filter={marketMacroFilter}
+                onFilterChange={setMarketMacroFilter}
+                onOpenNewsDossier={onOpenNewsDossier}
+                onOpenNewsInsight={onOpenNewsInsight}
+              />
+            ) : tradingPill === "corporate" ? (
+              <CoreCompanyNewsPanel
+                active={open && !suppressed}
+                lang={labelLanguage === "en" ? "en" : "ko"}
+                newsStream={corporateNewsStream}
+                newsStreamStatus={payload ? "ready" : "loading"}
+              />
+            ) : (
+              renderDockPill(tradingPill)
+            )}
           </>
-        ) : sheetTab === "corporate" ? (
-          <CoreCompanyNewsPanel
-            active={open && !suppressed}
-            lang={labelLanguage === "en" ? "en" : "ko"}
-            newsStream={corporateNewsStream}
-            newsStreamStatus={payload ? "ready" : "loading"}
+        ) : primaryTab === "signal" ? (
+          <>
+            <div className={pillRowClass} role="tablist" aria-label={t("intelDrawerSignalTab")} data-intel-pill-row="signal">
+              {signalPills.map((p) => {
+                const on = signalPill === p.id;
+                const pulsing = p.id === "defense" && defensePillPulse;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    data-intel-pill={p.id}
+                    data-desk-cat-tab={p.id === "defense" ? "defense" : undefined}
+                    data-desk-cat-pulse={pulsing ? "1" : undefined}
+                    onClick={() => setSignalPill(p.id)}
+                    className={`${pillBtnClass(on)} ${pulsing ? DEFENSE_TAB_PULSE_CLASS : ""}`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+            {signalPillIsSection ? (
+              <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto" data-intel-signal-pill={signalPill}>
+                <SignalDrawerSections {...signalSectionsProps} pill={signalPill} />
+              </div>
+            ) : signalPill === "gdelt" ? (
+              <GdeltAlertPanel
+                alerts={gdeltAlerts}
+                liveStatus={gdeltLiveStatus}
+                errorMessage={gdeltErrorMessage}
+                onSelect={onGdeltSelect ?? (() => {})}
+                onClose={onCloseGdeltLayer ? handleCloseGdeltLayer : undefined}
+                fullPage
+                lang={labelLanguage}
+              />
+            ) : signalPill === "viina" ? (
+              <ViinaFrontEventsPanel
+                events={viinaEvents}
+                controlDate={viinaControlDate}
+                ruCellCount={viinaRuCellCount}
+                loading={viinaLoading}
+                onFlyTo={onViinaFlyTo}
+              />
+            ) : signalPill === "telegram" ? (
+              <TelegramIntelFeed
+                alerts={telegramAlerts}
+                live={telegramLive}
+                liveStatus={telegramStatus}
+                needsAuth={telegramNeedsAuth}
+                sessionExists={telegramSessionExists}
+                embedMode={telegramEmbedMode}
+                channelCount={telegramChannelCount}
+                fullPage
+                compactUi
+                mediaFilter="all"
+                onClose={handleLeaveTelegramTab}
+                onFlyToPlace={onTelegramFlyToPlace}
+                regionFilter={telegramRegionFilter}
+              />
+            ) : signalPill === "front" || signalPill === "trend" ? (
+              renderDockPill(signalPill)
+            ) : (
+              <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto" data-intel-signal-pill="board">
+                <SignalDrawerSections {...signalSectionsProps} pill="board" />
+              </div>
+            )}
+          </>
+        ) : primaryTab === "reports" ? (
+          <>
+            <div className={pillRowClass} role="tablist" aria-label={t("intelDrawerReportsTab")} data-intel-pill-row="reports">
+              {reportsPills.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={reportsPill === p.id}
+                  data-intel-pill={p.id}
+                  data-intel-sheet-tab={p.id === "voices" ? "people" : undefined}
+                  onClick={() => setReportsPill(p.id)}
+                  className={pillBtnClass(reportsPill === p.id)}
+                >
+                  {p.label}
+                  {p.id === "voices" && peopleNews.length > 0 ? (
+                    <span className="tabular-nums opacity-70">{peopleNews.length}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+            {reportsPill === "voices" ? (
+              <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto" data-intel-reports-pill="voices">
+                <SignalDrawerSections {...signalSectionsProps} pill="voices" />
+              </div>
+            ) : reportsPill === "shelf" ? (
+              <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto" data-intel-reports-pill="shelf">
+                <SignalDrawerSections {...signalSectionsProps} pill="shelf" />
+                <SignalDrawerSections {...signalSectionsProps} pill="thinktank" />
+              </div>
+            ) : reportsPill === "thinktank" ? (
+              renderDockPill("thinktank")
+            ) : reportsPill === "primary" ? (
+              <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto" data-intel-reports-pill="primary">
+                <SignalDrawerSections {...signalSectionsProps} pill="primary" />
+              </div>
+            ) : (
+              <VideoNewsPanel active={open} viewPackages={viewPackages} labelLanguage={labelLanguage} economyMode={false} />
+            )}
+          </>
+        ) : (
+          <OriginalArticlePanel
+            target={originalTarget}
+            lang={lang}
+            onBackToList={() => setOriginalTarget(null)}
           />
-        ) : sheetTab === "telegram" || sheetTab === "telegram-video" ? (
-          <TelegramIntelFeed
-            alerts={telegramAlerts}
-            live={telegramLive}
-            liveStatus={telegramStatus}
-            needsAuth={telegramNeedsAuth}
-            sessionExists={telegramSessionExists}
-            embedMode={telegramEmbedMode}
-            channelCount={telegramChannelCount}
-            fullPage
-            compactUi
-            mediaFilter={sheetTab === "telegram-video" ? "video" : "all"}
-            onClose={handleLeaveTelegramTab}
-            onFlyToPlace={onTelegramFlyToPlace}
-            regionFilter={telegramRegionFilter}
-          />
-        ) : sheetTab === "gdelt" ? (
-          <GdeltAlertPanel
-            alerts={gdeltAlerts}
-            liveStatus={gdeltLiveStatus}
-            errorMessage={gdeltErrorMessage}
-            onSelect={onGdeltSelect ?? (() => {})}
-            onClose={onCloseGdeltLayer ? handleCloseGdeltLayer : undefined}
-            fullPage
-            lang={labelLanguage}
-          />
-        ) : sheetTab === "viina" ? (
-          <ViinaFrontEventsPanel
-            events={viinaEvents}
-            controlDate={viinaControlDate}
-            ruCellCount={viinaRuCellCount}
-            loading={viinaLoading}
-            onFlyTo={onViinaFlyTo}
-          />
-        ) : null}
+        )}
 
-        <div className="flex shrink-0 items-center justify-center border-t border-sky-300/15 bg-[#050b14]/90 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-center border-t border-white/10 px-4 py-3">
           <HoverHint placement="top" title={t("closeNewsDock")} detail={t("hoverCloseNewsHint")}>
             <IntelNewsCloseButton
               onClick={closeNewsPanel}
@@ -2877,6 +3122,342 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
     );
   },
 );
+
+/**
+ * 「원문」 탭 — 두 갈래로 쓴다(2026-12-27, 필성: 「속보원문이 아니라 심층원문인데 참고문헌 느낌」).
+ *
+ *  1) 노트 보고서의 「하단에서 원문 보기」로 원문 한 건이 넘어오면(`target` 있음):
+ *     원문 언어 제목·본문 발췌를 그대로 보여 주고 「원문 기사 열기 ↗」로 잇는다.
+ *     위의 「← 참고문헌 목록」을 누르면 언제든 기본 참고문헌 목록으로 돌아간다.
+ *  2) 「원문」 탭을 직접 열면(`target === null`):
+ *     저장소에 검증된 심층 1차 원문·공식 문서·조약·연구보고서를 유형별 참고문헌 목록으로 보여 준다.
+ *     새 API·번역 호출 0 — `ORIGINAL_REFERENCES` 정적 카탈로그만 그린다.
+ *
+ * 「번역」 버튼을 직접 눌렀을 때만 기존 번역 파이프(서버 30일 캐시·일일 글자 상한·한 요청 합치기)로
+ * 한 건을 요청한다 — 자동 번역 없음.
+ */
+export function OriginalArticlePanel({
+  target,
+  lang,
+  onBackToList,
+  references = ORIGINAL_REFERENCES,
+}: {
+  target: OriginalReaderTarget | null;
+  lang: LabelLanguage;
+  /** 「← 참고문헌 목록」 — 상위에서 originalTarget을 비운다 */
+  onBackToList?: () => void;
+  /** 참고문헌 카탈로그 — 화면은 기본값 ORIGINAL_REFERENCES, 테스트가 주입한다 */
+  references?: readonly OriginalReference[];
+}) {
+  const en = lang === "en";
+  const { t } = useLocale();
+  const [translating, setTranslating] = useState(false);
+  const [translatedTitle, setTranslatedTitle] = useState<string | null>(null);
+  const [translatedBody, setTranslatedBody] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState(false);
+  useEffect(() => {
+    setTranslatedTitle(null);
+    setTranslatedBody(null);
+    setTranslateError(false);
+    setTranslating(false);
+  }, [target?.id]);
+  if (!target) {
+    return <OriginalReferenceLibrary items={references} lang={lang} />;
+  }
+  const href = safeHttpUrl(target.url);
+  const originalTitle = target.titleOriginal || target.title;
+  const originalBody = target.bodyOriginal;
+  const alreadyKorean = Boolean(originalBody && isMostlyKorean(originalBody));
+  const canTranslate = !en && !alreadyKorean && Boolean(originalBody || originalTitle);
+  const translate = async () => {
+    if (translating || !canTranslate) return;
+    setTranslating(true);
+    setTranslateError(false);
+    try {
+      const texts = originalBody ? [originalTitle, originalBody] : [originalTitle];
+      const out = await translateTextsBatch(texts, "ko");
+      const nextTitle = out[0] ?? originalTitle;
+      const nextBody = originalBody ? out[1] ?? originalBody : null;
+      setTranslatedTitle(nextTitle);
+      setTranslatedBody(nextBody);
+    } catch {
+      setTranslateError(true);
+    } finally {
+      setTranslating(false);
+    }
+  };
+  return (
+    <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto px-4 py-3" data-intel-original>
+      <button
+        type="button"
+        onClick={() => onBackToList?.()}
+        className={`${SHEET_BACK} mb-2`}
+        data-intel-original-back
+      >
+        {t("intelRefsBack")}
+      </button>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-micro text-white/50">
+        <span data-intel-original-source>{target.source}</span>
+        <span className="tabular-nums">{formatFeedClock(target.at)}</span>
+        <span className="rounded border border-white/15 px-1.5 py-0.5 text-micro text-white/55">
+          {en ? "Original text" : "원문"}
+        </span>
+      </div>
+      <h3
+        className="mt-1.5 font-news-headline text-base font-semibold leading-snug text-white"
+        lang={target.titleOriginal ? "en" : undefined}
+        data-intel-original-title
+      >
+        {originalTitle}
+      </h3>
+      {target.titleOriginal && target.title && target.title !== target.titleOriginal ? (
+        <p className="mt-1 text-meta leading-snug text-white/60" data-intel-original-title-ko>
+          {target.title}
+        </p>
+      ) : null}
+      <div className="mt-3 border-t border-white/10 pt-2">
+        <p className="text-micro font-semibold uppercase tracking-wide text-white/45">
+          {en ? "Article excerpt" : "원문 발췌"}
+        </p>
+        {originalBody ? (
+          <p lang="en" className="mt-1 whitespace-pre-line text-sm leading-relaxed text-white/85" data-intel-original-body>
+            {originalBody}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm leading-snug text-white/50" data-intel-original-body-empty>
+            {en
+              ? "The article body was not stored. Open the original article to read it."
+              : "원문 본문을 받아 두지 않았습니다. 원문 기사에서 확인하세요."}
+          </p>
+        )}
+      </div>
+      {target.bodyKo && !translatedBody ? (
+        <div className="mt-3 border-t border-white/10 pt-2" data-intel-original-body-ko>
+          <p className="text-micro font-semibold uppercase tracking-wide text-white/45">
+            {en ? "Stored Korean translation" : "이미 받아 둔 한국어 번역"}
+          </p>
+          <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-white/85">{target.bodyKo}</p>
+        </div>
+      ) : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={SHEET_ACTION_PRIMARY}
+            data-intel-original-open
+          >
+            {en ? "Open original article ↗" : "원문 기사 열기 ↗"}
+          </a>
+        ) : (
+          <span className="text-micro text-white/45">{en ? "No original link" : "원문 주소 없음"}</span>
+        )}
+        {canTranslate ? (
+          <button
+            type="button"
+            onClick={() => void translate()}
+            disabled={translating}
+            className={SHEET_ACTION}
+            data-intel-original-translate
+          >
+            {translating ? (en ? "Translating…" : "번역 중…") : en ? "Translate" : "번역"}
+          </button>
+        ) : null}
+        <span className="text-micro text-white/40">
+          {en ? "Translation runs only when you press it." : "번역은 이 버튼을 눌렀을 때만 한 건으로 요청합니다."}
+        </span>
+      </div>
+      {translateError ? (
+        <p className="mt-2 text-meta text-rose-300">
+          {en ? "Translation failed. The original stays as is." : "번역에 실패했습니다. 원문을 그대로 둡니다."}
+        </p>
+      ) : null}
+      {translatedBody || translatedTitle ? (
+        <div className="mt-3 border-t border-white/10 pt-2" data-intel-original-translated>
+          <p className="text-micro font-semibold uppercase tracking-wide text-amber-200/80">
+            {en ? "Machine translation" : "번역문"}
+          </p>
+          {translatedTitle ? <p className="mt-1 text-sm font-semibold text-white/90">{translatedTitle}</p> : null}
+          {translatedBody ? (
+            <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-white/85">{translatedBody}</p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 「원문」 탭 기본 화면 — 심층 1차 원문 · 참고문헌 목록.
+ *
+ * 번호([1], [2] …) · 발행기관 · 날짜 · 문서 제목 · 유형 태그 · 「원문 열기 ↗」로 된 참고문헌 목록을
+ * 유형별 섹션(연례보고서 / 정부·국방 공식 문서 / 국제기구 / 싱크탱크·연구 / 법령·조약)으로 나눠 보여 준다.
+ * 실제 데이터가 있는 유형만 섹션·필터 칩에 선다. 지도 이동(flyTo) 없음 — 링크는 새 탭으로만 연다.
+ * 새 API·번역 호출 0 — 넘겨받은 정적 카탈로그(`ORIGINAL_REFERENCES`)만 그린다.
+ */
+export function OriginalReferenceLibrary({
+  items = ORIGINAL_REFERENCES,
+  lang,
+  initialKind = "all",
+}: {
+  items?: readonly OriginalReference[];
+  lang: LabelLanguage;
+  initialKind?: OriginalReferenceKind | "all";
+}) {
+  const en = lang === "en";
+  const { t } = useLocale();
+  const [kind, setKind] = useState<OriginalReferenceKind | "all">(initialKind);
+  const present = useMemo(() => originalReferenceKindsPresent(items), [items]);
+  // 필터로 고른 갈래가 사라졌으면 「전체」로 되돌린다
+  const activeKind: OriginalReferenceKind | "all" =
+    kind !== "all" && present.some((row) => row.kind === kind) ? kind : "all";
+  const groups = useMemo(
+    () => groupOriginalReferences(filterOriginalReferences(items, activeKind)),
+    [items, activeKind],
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="px-4 py-10 text-center text-sm text-white/55" data-intel-refs-empty>
+        {t("intelRefsEmpty")}
+      </div>
+    );
+  }
+
+  const chips: Array<{ id: OriginalReferenceKind | "all"; label: string; count: number }> = [
+    { id: "all", label: t("intelRefsAll"), count: items.length },
+    ...present.map((row) => ({
+      id: row.kind,
+      label: ORIGINAL_REFERENCE_KIND_LABEL[row.kind][en ? "en" : "ko"],
+      count: row.count,
+    })),
+  ];
+
+  return (
+    <div
+      className="intel-scroll-y min-h-0 flex-1 overflow-y-auto px-4 py-3"
+      data-intel-refs
+      data-intel-refs-kind={activeKind}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <h3
+          className="font-mono text-micro font-bold uppercase tracking-[0.14em] text-amber-200/85"
+          data-intel-refs-eyebrow
+        >
+          {t("intelRefsEyebrow")}
+        </h3>
+        <span className="font-mono text-micro tabular-nums text-white/45" data-intel-refs-total>
+          {en ? `${items.length} references` : `참고문헌 ${items.length}건`}
+        </span>
+      </div>
+      <p className="mt-1 text-meta leading-snug text-white/55">{t("intelRefsIntro")}</p>
+
+      <div
+        className="mt-2.5 flex flex-wrap gap-1.5"
+        role="group"
+        aria-label={t("intelRefsFilterAria")}
+        data-intel-refs-filters
+      >
+        {chips.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            aria-pressed={activeKind === chip.id}
+            data-intel-refs-filter={chip.id}
+            onClick={() => setKind(chip.id)}
+            className={sheetChipClass(activeKind === chip.id)}
+          >
+            {chip.label}
+            <span className="ml-1 tabular-nums opacity-70">{chip.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div aria-label={t("intelRefsListAria")}>
+        {groups.map((group) => (
+          <section key={group.kind} data-intel-refs-section={group.kind} className="mt-4">
+            <div className="flex items-baseline gap-2">
+              <h4
+                className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-white/80"
+                data-intel-refs-section-label
+              >
+                {ORIGINAL_REFERENCE_KIND_LABEL[group.kind][en ? "en" : "ko"]}
+              </h4>
+              <span
+                className="rounded-full border border-white/15 px-1.5 py-0.5 font-mono text-micro leading-none tabular-nums text-white/60"
+                data-intel-refs-section-count
+              >
+                {group.items.length}
+              </span>
+              <span aria-hidden className="h-px flex-1 bg-white/10" />
+            </div>
+            <ol className="mt-1.5 space-y-2">
+              {group.items.map((ref) => {
+                const href = safeHttpUrl(ref.url);
+                return (
+                  <li
+                    key={ref.id}
+                    data-intel-ref-id={ref.id}
+                    data-intel-ref-kind={ref.kind}
+                    className="border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span
+                        className="w-8 shrink-0 pt-0.5 font-mono text-micro font-semibold tabular-nums text-amber-200/80"
+                        data-intel-ref-number
+                      >
+                        {`[${ref.n}]`}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-micro text-white/50">
+                          <span className="font-semibold text-white/75" data-intel-ref-publisher>
+                            {en ? ref.publisherEn : ref.publisherKo}
+                          </span>
+                          <span aria-hidden>·</span>
+                          <span className="tabular-nums" data-intel-ref-date>
+                            {ref.date ?? t("intelRefsDateUnknown")}
+                          </span>
+                          <span
+                            className="rounded-[2px] border border-white/15 px-1.5 py-0.5 leading-none text-white/60"
+                            data-intel-ref-tag
+                          >
+                            {en ? ref.tagEn : ref.tagKo}
+                          </span>
+                        </div>
+                        <p
+                          className="mt-1 text-meta font-semibold leading-snug text-white/90"
+                          data-intel-ref-title
+                        >
+                          {en ? ref.titleEn : ref.titleKo}
+                        </p>
+                        {href ? (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-flex items-center text-micro font-medium text-amber-100 underline decoration-amber-200/40 underline-offset-2 transition hover:text-amber-50 hover:decoration-amber-200/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-300/60"
+                            data-intel-ref-open
+                          >
+                            {t("intelRefsOpen")}
+                          </a>
+                        ) : (
+                          <span className="mt-1 inline-block text-micro text-white/35" data-intel-ref-no-url>
+                            {en ? "No original link" : "원문 주소 없음"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function BreakingFeedRow({
   entry,
@@ -2904,19 +3485,19 @@ function BreakingFeedRow({
     "grid w-full grid-cols-[3.1rem_4.4rem_minmax(0,1fr)] items-baseline gap-x-2 px-3 py-2 text-left transition-colors hover:bg-white/5";
   const body = (
     <>
-      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
+      <span className="text-micro tabular-nums leading-5 text-white/40">{clock}</span>
       <span
         data-breaking-feed-kind={entry.kind}
-        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${FEED_CHIP_TONE[entry.kind]}`}
+        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-semibold leading-none ${FEED_CHIP_TONE[entry.kind]}`}
       >
         {breakingFeedCategoryLabel(entry.kind, lang === "en" ? "en" : "ko")}
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+        <span className="block truncate font-news-headline text-sm font-semibold leading-5 text-white">
           {entry.title}
         </span>
         {secondary ? (
-          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">
+          <span className="mt-0.5 block truncate text-micro leading-4 text-white/55">
             {secondary}
           </span>
         ) : null}
@@ -2976,7 +3557,7 @@ function BreakingFeedRow({
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
               data-breaking-feed-open-original
-              className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+              className={SHEET_ACTION}
             >
               {lang === "en" ? "Open original ↗" : "원문 열기 ↗"}
             </a>
@@ -2986,7 +3567,7 @@ function BreakingFeedRow({
               type="button"
               onClick={openDossier}
               data-breaking-feed-open-dossier
-              className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+              className={SHEET_ACTION}
             >
               {lang === "en" ? "Case file" : "사건 파일"}
             </button>
@@ -3047,11 +3628,11 @@ function MarketMacroNewsPanel({
 
   return (
     <>
-      <div className="shrink-0 border-b border-sky-300/10 px-4 py-2">
-        <p className="text-meta leading-snug text-sky-100/65">{t("marketMacroHint")}</p>
+      <div className="shrink-0 border-b border-white/10 px-4 py-2">
+        <p className="text-meta leading-snug text-white/55">{t("marketMacroHint")}</p>
       </div>
       <div
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-sky-300/10 px-4 py-2"
+        className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-white/10 px-3 py-2"
         role="tablist"
         aria-label={t("marketMacroFilterAria")}
       >
@@ -3064,11 +3645,7 @@ function MarketMacroNewsPanel({
               role="tab"
               aria-selected={on}
               onClick={() => onFilterChange(id)}
-              className={`shrink-0 rounded-full border px-2.5 py-1 text-micro font-semibold transition ${
-                on
-                  ? "border-amber-300/45 bg-amber-400/20 text-amber-50"
-                  : "border-sky-300/15 text-sky-100/65 hover:border-amber-300/35 hover:text-amber-100"
-              }`}
+              className={sheetChipClass(on)}
             >
               {marketMacroFilterLabel(id, lang)}
             </button>
@@ -3079,15 +3656,15 @@ function MarketMacroNewsPanel({
         {loading ? (
           <div className="mx-3 space-y-3 py-2" aria-busy>
             <NewsFeedSkeleton en={lang === "en"} rows={3} tone="navy" />
-            <p className="text-center text-sm text-slate-500">{t("marketMacroLoading")}</p>
+            <p className="text-center text-sm text-white/40">{t("marketMacroLoading")}</p>
           </div>
         ) : entries.length === 0 ? (
-          <div className="mx-3 rounded-xl border border-sky-300/12 bg-[#0a1428]/60 px-4 py-8" data-market-macro-empty>
-            <p className="text-center text-sm text-slate-500">{t("marketMacroEmpty")}</p>
+          <div className="mx-3 border-y border-white/10 px-4 py-8" data-market-macro-empty>
+            <p className="text-center text-sm text-white/55">{t("marketMacroEmpty")}</p>
           </div>
         ) : (
-          <div className="mx-3 overflow-hidden rounded-xl border border-sky-300/12 bg-[#0a1428]/60">
-            <ul className="divide-y divide-sky-300/8">
+          <div className="border-y border-white/10">
+            <ul className="divide-y divide-white/5">
               {displayEntries.map((entry) => (
                 <NewsRow
                   key={entry.item.id}
@@ -3190,28 +3767,27 @@ export function NewsRow({
   ]
     .filter(Boolean)
     .join(" · ");
-  const chipTone =
-    marketCategory || genre
-      ? "border-amber-400/50 bg-amber-500/15 text-amber-100"
-      : tier3
-        ? "border-amber-400/50 bg-amber-500/15 text-amber-100"
-        : item.trustTier === 1
-          ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
-          : "border-sky-400/50 bg-sky-500/15 text-sky-100";
+  const tagClass = sheetTagClass(
+    marketCategory || genre || tier3
+      ? "neutral"
+      : item.trustTier === 1
+        ? "verified"
+        : item.trustTier === 2
+          ? "secondary"
+          : "breaking",
+  );
   const rowBody = (
     <>
-      <span className="font-mono text-micro tabular-nums leading-5 text-slate-400">{clock}</span>
-      <span
-        className={`justify-self-start rounded-[2px] border px-1.5 py-0.5 text-micro font-bold leading-none ${chipTone}`}
-      >
+      <span className="text-micro tabular-nums leading-5 text-white/40">{clock}</span>
+      <span className={tagClass}>
         {marketCategory ?? tierLabel}
       </span>
       <span className="min-w-0">
-        <span className="block truncate font-news-headline text-sm font-bold leading-5 text-slate-50">
+        <span className="block truncate font-news-headline text-sm font-semibold leading-5 text-white">
           {displayTitle}
         </span>
         {secondary ? (
-          <span className="mt-0.5 block truncate text-micro leading-4 text-slate-500">{secondary}</span>
+          <span className="mt-0.5 block truncate text-micro leading-4 text-white/55">{secondary}</span>
         ) : null}
       </span>
     </>
@@ -3245,7 +3821,8 @@ export function NewsRow({
               e.stopPropagation();
               onOpenNewsInsight?.(item);
             }}
-            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+            data-news-row-open-insight
+            className={SHEET_ACTION_PRIMARY}
           >
             {lang === "en" ? "Insight" : "인사이트"}
           </button>
@@ -3255,11 +3832,10 @@ export function NewsRow({
         ) : showConflictFly ? (
           <FlyToMapButton onClick={() => onFlyToTheater?.(item.theater)} />
         ) : null}
-        <ArticleReactions articleId={item.id} lang={lang === "en" ? "en" : "ko"} />
         {evidenceDocs.length > 0 ? (
           <button
             type="button"
-            className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
+            className={SHEET_ACTION}
             aria-expanded={docsOpen}
             onClick={() => setDocsOpen((value) => !value)}
           >
@@ -3275,7 +3851,7 @@ export function NewsRow({
               onOpenNewsDossier(item);
             }}
             data-news-row-open-dossier
-            className="rounded-md border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-100 transition hover:bg-amber-500/25"
+            className={SHEET_ACTION}
           >
             {lang === "en" ? "Case file" : "사건 파일"}
           </button>
@@ -3287,7 +3863,7 @@ export function NewsRow({
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             data-news-row-open-original
-            className="inline-flex items-center gap-1 rounded-md border border-sky-300/30 px-2 py-0.5 font-medium text-sky-100 transition hover:bg-sky-400/15"
+            className={SHEET_ACTION}
           >
             {t("marketMacroOpenOriginal")}
           </a>
@@ -3295,13 +3871,13 @@ export function NewsRow({
       </div>
       {leaderHits.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2" data-news-leaders>
-          <span className="text-micro text-slate-500">{lang === "en" ? "People" : "인물"}</span>
+          <span className="text-micro text-white/40">{lang === "en" ? "People" : "인물"}</span>
           {leaderHits.map((hit) => (
             <Link
               key={hit.leader.id}
               href={leaderPanelHref(hit.leader.id)}
               title={lang === "en" ? hit.leader.titleEn : hit.leader.titleKo}
-              className="rounded-full border border-rose-400/35 bg-rose-500/12 px-2 py-0.5 text-micro font-semibold text-rose-50 transition hover:border-rose-200/60 hover:bg-rose-400/20"
+              className="rounded-full border border-white/15 px-2 py-0.5 text-micro font-medium text-white/80 transition hover:border-white/30 hover:text-white"
             >
               {lang === "en" ? hit.leader.nameEn : hit.leader.nameKo}
             </Link>

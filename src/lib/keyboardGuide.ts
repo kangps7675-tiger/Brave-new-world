@@ -27,6 +27,12 @@ export const KEYBOARD_GUIDE_ROWS: KeyboardGuideRow[] = [
   { keys: ["Esc"], ko: "열린 창과 패널 닫기", en: "Close the open window or panel" },
   { keys: ["?"], ko: "이 안내 다시 보기", en: "Show this guide again" },
   { keys: ["H"], ko: "화면 UI 숨기기 · 다시 보기", en: "Hide or show the interface" },
+  { keys: ["1"], ko: "관측창 — 인텔 지도 + 신호·네트워크·에너지 토글 범례", en: "Observe view — intel map + signals/network/energy legend" },
+  { keys: ["2"], ko: "전술창 — 전선·선박·군용기·훈련·탄착군", en: "Tactical view — front, ships, aircraft, drills, impacts" },
+  { keys: ["3"], ko: "트레이더창 — 풀스크린 차트월·히트맵·속보", en: "Trader view — full-screen chart wall, heatmap and flash desk" },
+  { keys: ["R"], ko: "전 세계 기본 뷰로 복귀", en: "Back to the global overview" },
+  { keys: ["Space"], ko: "사건의 전야 72시간 재생 · 일시정지", en: "Play or pause the 72-hour replay" },
+  { keys: ["J", "K"], ko: "속보 카드 아래·위로 이동 (Enter로 열기)", en: "Move down or up the flash cards (Enter to open)" },
 ];
 
 let open = false;

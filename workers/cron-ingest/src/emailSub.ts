@@ -222,6 +222,7 @@ function htmlPage(
   lang: DigestLang = "ko",
   homeUrl?: string,
   extraHtml = "",
+  status = 200,
 ): Response {
   const ko = lang === "ko";
   const home = homeUrl
@@ -245,6 +246,7 @@ function htmlPage(
     `<p ${a("foot")}>${escapeHtml(foot)}</p>` +
     `</main></body></html>`;
   return new Response(html, {
+    status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "referrer-policy": "no-referrer",
@@ -700,6 +702,11 @@ const COPY = {
     ko: ["링크가 유효하지 않습니다", "이미 확인했거나 주소가 바뀌었을 수 있습니다."],
     en: ["This link is not valid", "It may already have been used, or the address may have changed."],
   },
+  // 확인 처리 중 DB 오류 — 토큰이 무효여서가 아니라서 「유효하지 않음」과 다른 쪽지를 보여 준다
+  error: {
+    ko: ["일시적인 서버 오류로 확인을 마치지 못했습니다", "잠시 뒤 같은 링크를 다시 열어 주세요."],
+    en: ["A temporary server error stopped the confirmation", "Please open the same link again in a moment."],
+  },
   prefs: {
     ko: ["받으실 브리핑 언어", "지금 받는 언어가 표시되어 있습니다. 다른 언어를 누르면 다음 메일부터 그 언어로 옵니다. 해지는 그대로 메일 맨 아래 링크로 하실 수 있습니다."],
     en: ["Your briefing language", "Your current language is marked. Press another and the next email arrives in it. Unsubscribing stays one click at the bottom of every email."],
@@ -761,7 +768,9 @@ function actionResponse(
     const state = unsubscribed ? "unsubscribed" : result.state;
     // kind=deep: 해지는 심층 보고서만, 확인은 심층 보고서만 신청한 경우. 사이트가 다른 쪽지를 보여 준다
     const deep = result.state === "unsubscribedDeep" || (result.state === "confirmed" && result.dailyActive === false);
-    return json({ ok: result.state !== "invalid", state, kind: deep ? "deep" : undefined });
+    // error 는 서버 쪽 실패다 — 상태 코드로도 갈라 둔다(사이트가 invalid 와 구분할 수 있게)
+    const failed = result.state === "invalid" || result.state === "error";
+    return json({ ok: !failed, state, kind: deep ? "deep" : undefined }, result.state === "error" ? 500 : 200);
   }
   const [title, body] = COPY[copyKey(result)][result.lang];
   // 확인 직후 — 마음에 안 드는 판이면 여기서 바로 바꿀 수 있게 두 판을 함께 보여 준다.
@@ -772,7 +781,7 @@ function actionResponse(
   if ((result.state === "confirmed" || result.state.startsWith("deepPrefs")) && result.deepToken) {
     extra += deepPanel(url.origin, result.deepToken, result.deepCategories ?? [], result.lang);
   }
-  return htmlPage(title, body, result.lang, publicBase(env) ?? undefined, extra);
+  return htmlPage(title, body, result.lang, publicBase(env) ?? undefined, extra, result.state === "error" ? 500 : 200);
 }
 
 function briefEnabled(env: IngestEnv): boolean {
@@ -1048,8 +1057,11 @@ export async function handleEmailRequest(
         else await task;
       }
       return actionResponse(request, url, result, env);
-    } catch {
-      return actionResponse(request, url, { state: "invalid", lang: "ko" }, env);
+    } catch (error) {
+      // 토큰이 무효인 것이 아니라 확인 처리(DB)가 실패한 것이다 — invalid 로 뭉뚱그리면
+      // 사용자는 원인을 알 수 없고 서버 쪽 오류도 로그에 남지 않는다. 토큰 원문은 남기지 않는다.
+      console.error("[email-confirm] confirm failed:", error instanceof Error ? error.message : String(error));
+      return actionResponse(request, url, { state: "error", lang: "ko" }, env);
     }
   }
 

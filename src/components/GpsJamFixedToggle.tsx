@@ -53,13 +53,13 @@ export function GpsJamFixedToggle({
               ? "h-10 gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 text-meta text-slate-900 hover:bg-slate-50"
               : "gap-2.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 hover:bg-slate-50"
             : compact
-              ? "h-10 gap-1.5 rounded-xl border border-amber-300/30 bg-[#1a1408]/88 px-2.5 text-meta text-amber-50 hover:border-amber-200/40"
-              : "gap-2.5 rounded-full border border-amber-300/30 bg-[#1a1408]/88 px-3.5 py-2 text-xs text-amber-50 hover:border-amber-200/40"
+              ? "h-10 gap-1.5 rounded-xl border border-amber-300/30 bg-[#1a1408] px-2.5 text-meta text-amber-50 hover:border-amber-200/40"
+              : "gap-2.5 rounded-full border border-amber-300/30 bg-[#1a1408] px-3.5 py-2 text-xs text-amber-50 hover:border-amber-200/40"
         } ${
           checked
             ? light
               ? "border-amber-500/70 bg-amber-50"
-              : "border-amber-300/55 bg-[#2a1c0a]/92"
+              : "border-amber-300/55 bg-[#2a1c0a]"
             : ""
         }`}
       >

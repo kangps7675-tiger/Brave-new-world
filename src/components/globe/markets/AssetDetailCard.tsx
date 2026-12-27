@@ -9,10 +9,8 @@ import { HistoricalReactionSummary } from "@/components/globe/markets/Historical
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { useDialog } from "@/hooks/useDialog";
 import {
-  deepReportTargetForAsset,
   evaluateAssetLeadLag,
   signalsForAsset,
-  type AssetDeepReportTarget,
 } from "@/lib/assetSignalLink";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketAssetChangeFor, MARKET_ASSET_GROUPS, marketAssetTone } from "@/lib/marketAssetBoard";
@@ -29,7 +27,7 @@ import { zc } from "@/lib/uiStack";
  *
  * 위에서부터: 자산 이름·현재가·전일 대비 → 인사이트 한 줄(걸린 선행신호의 사실과 그날 등락률)
  * → 큰 호가창 스타일 차트(30일 가격 사다리 + 일봉 그래프 + 촉발 마커) → 이 자산에 바로 닿는
- * 지정학·물리·공시 신호 목록 → 「심층 보고서 열기 →」.
+ * 지정학·물리·공시 신호 목록.
  *
  * 인사이트와 신호는 받아 온 피드에서 자산에 맞는 것만 골라 쓴다. 맞는 신호가 없으면 없다고 적고,
  * 값이나 이유를 지어내지 않는다. 매매를 권하지 않는다.
@@ -70,7 +68,6 @@ export function AssetDetailCard({
   now,
   onClose,
   onOpenBreaking,
-  onOpenDeepReport,
 }: {
   row: StockTickerItem;
   lang: LabelLanguage;
@@ -80,7 +77,6 @@ export function AssetDetailCard({
   now: number;
   onClose: () => void;
   onOpenBreaking?: () => void;
-  onOpenDeepReport: (target: AssetDeepReportTarget) => void;
 }) {
   const en = lang === "en";
   const dialogRef = useDialog<HTMLDivElement>({ open: true, onClose });
@@ -95,8 +91,6 @@ export function AssetDetailCard({
 
   const leadLag = evaluateAssetLeadLag(row.symbol, row, signals, en ? "en" : "ko");
   const matched = signalsForAsset(row.symbol, signals, 5);
-  const target = deepReportTargetForAsset(row.symbol, signals);
-  const targetAttr = target ? `${target.kind}:${target.id}` : "list";
   const markers = buildTickerCatalysts({
     symbol: row.symbol,
     sparklineAt: Array.isArray(row.sparklineAt) ? row.sparklineAt : [],
@@ -270,15 +264,6 @@ export function AssetDetailCard({
               ? "Charts are recent daily closes, not live quotes."
               : "차트는 최근 일봉 종가이며 실시간 호가가 아닙니다."}
           </span>
-          <button
-            type="button"
-            data-asset-open-deep-report
-            data-deep-report-target={targetAttr}
-            onClick={() => onOpenDeepReport(target)}
-            className="shrink-0 rounded-[2px] border border-cv-amber/60 bg-cv-amber/10 px-2.5 py-1 font-mono text-micro font-bold text-cv-amberText transition hover:bg-cv-amber/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
-          >
-            {en ? "Open deep report →" : "심층 보고서 열기 →"}
-          </button>
         </footer>
       </div>
     </div>

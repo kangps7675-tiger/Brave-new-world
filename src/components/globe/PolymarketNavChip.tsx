@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
 import {
@@ -14,7 +14,7 @@ import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolyma
 import { usePolymarketSpikeTrigger } from "@/components/globe/polymarket/usePolymarketSpikeTrigger";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { useFuturesQuotes } from "@/components/globe/markets/useFuturesQuotes";
-import { PM_ALERT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE, PM_TERMINAL_VARS } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
@@ -78,6 +78,7 @@ export function PolymarketNavChip({
   onToggleCompanion,
   categoryRequest = null,
   onCategoryRequestConsumed,
+  compact = false,
   flyThenOpen,
   flyTo,
 }: {
@@ -128,6 +129,8 @@ export function PolymarketNavChip({
     nonce: number;
   } | null;
   onCategoryRequestConsumed?: () => void;
+  /** 모바일 컴팩트 — 예측시장 칸을 좁은 화면용으로 그린다(창 머리 탭을 촘촘히) */
+  compact?: boolean;
 }) {
   const en = lang === "en";
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -246,8 +249,12 @@ export function PolymarketNavChip({
 
   const headline = feed.headline;
   const toggle = useCallback(() => setOpen(!open), [setOpen, open]);
-  /** 호가창·매크로 데스크 칸은 터미널(어두운) 바탕, 폴리마켓·칼시 칸만 종이 바탕이다 */
-  const terminalChrome = category !== "prediction";
+  /**
+   * 세 칸 모두 터미널(IBM Carbon 먹색) 바탕이다(2026-12-27 필성 「예측시장 … 폴리마켓 창 … IBM 컨셉 맞추고」).
+   * 예전엔 폴리마켓·칼시 칸만 종이 바탕이었다. 그 칸 안의 목록·띠는 `PM_TERMINAL_VARS`로 같은 먹색을 쓴다.
+   * 보고서 창(마켓 한 줄을 누르면 뜨는 창)은 body로 포털이라 그대로 종이다.
+   */
+  const terminalChrome = true;
 
   const change = headline?.change24h ?? null;
   const changeText = change == null ? "" : formatChangePoints(change);
@@ -367,7 +374,7 @@ export function PolymarketNavChip({
                 } ${
                   terminalChrome ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
                 }`}
-                style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
+                style={PM_TERMINAL_VARS as CSSProperties}
               >
                 {/* 세 칸 머리 — 칸 이름 단추와 닫기. 칸마다 창 바탕(터미널/종이)을 따른다 */}
                 <div
@@ -376,7 +383,7 @@ export function PolymarketNavChip({
                   }`}
                   style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER }}
                 >
-                  <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch">
+                  <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
                     {MARKET_WINDOW_CATEGORIES.map((item) => {
                       const on = category === item.id;
                       const dark = terminalChrome;
@@ -388,7 +395,7 @@ export function PolymarketNavChip({
                           aria-selected={on}
                           data-market-window-tab={item.id}
                           onClick={() => setCategory(item.id)}
-                          className={`border-b-2 px-4 py-2 font-mono text-meta font-semibold tracking-[0.04em] transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-2px] ${
+                          className={`whitespace-nowrap border-b-2 px-2.5 py-2 font-mono text-meta font-semibold tracking-[0.04em] transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-2px] sm:px-4 ${
                             dark
                               ? on
                                 ? "border-cv-amber text-cv-termText focus-visible:outline-cv-amber"
@@ -476,6 +483,7 @@ export function PolymarketNavChip({
                 >
                   <PolymarketPanel
           lang={lang}
+          compact={compact}
           feed={feed}
           onGoToLocation={onGoToLocation}
           focusMarketId={focusMarketId ?? alertMarketId}

@@ -15,6 +15,7 @@ import {
 } from "@/lib/officialDocs/a4AutoPopup";
 import { setA4AutoPopupOpen } from "@/lib/officialDocs/a4AutoPopupGate";
 import type { OfficialRecord } from "@/lib/officialRecords";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 공식 원문 A4 자동 팝업 컨트롤러 — 데스크톱 지구본 화면 전용.
@@ -56,39 +57,25 @@ type PopupSources = {
 };
 
 async function fetchPopupSources(): Promise<PopupSources> {
-  const [recordsRes, docsRes] = await Promise.allSettled([
-    fetch("/api/official-records?tier=1", { headers: { Accept: "application/json" } }),
-    fetch("/api/official-docs?days=2&limit=250", { headers: { Accept: "application/json" } }),
+  // 도크·조건 감시자와 같은 주소 — 공유 캐시로 요청을 한 번만 보낸다
+  const [recordsJson, docsJson] = await Promise.all([
+    fetchClientJson<{ ok?: boolean; records?: OfficialRecord[] }>("/api/official-records?tier=1", {
+      ttlMs: 15 * 60_000,
+      init: { headers: { Accept: "application/json" } },
+    }),
+    fetchClientJson<{ docs?: PolledDoc[] }>("/api/official-docs?days=2&limit=250", {
+      ttlMs: 10 * 60_000,
+      init: { headers: { Accept: "application/json" } },
+    }),
   ]);
 
-  let records: OfficialRecord[] = [];
-  let docs: PolledDoc[] = [];
-  let recordsOk = false;
-  let docsOk = false;
-
-  if (recordsRes.status === "fulfilled" && recordsRes.value.ok) {
-    try {
-      const json = (await recordsRes.value.json()) as { ok?: boolean; records?: OfficialRecord[] };
-      if (json.ok !== false && Array.isArray(json.records)) {
-        records = json.records;
-        recordsOk = true;
-      }
-    } catch {
-      /* 응답이 JSON이 아니면 이번 차례는 건너뛴다 */
-    }
-  }
-  if (docsRes.status === "fulfilled" && docsRes.value.ok) {
-    try {
-      const json = (await docsRes.value.json()) as { docs?: PolledDoc[] };
-      if (Array.isArray(json.docs)) {
-        docs = json.docs;
-        docsOk = true;
-      }
-    } catch {
-      /* 위와 같다 */
-    }
-  }
-  return { records, docs, complete: recordsOk && docsOk };
+  const recordsOk = Boolean(recordsJson && recordsJson.ok !== false && Array.isArray(recordsJson.records));
+  const docsOk = Boolean(docsJson && Array.isArray(docsJson.docs));
+  return {
+    records: recordsOk ? recordsJson!.records! : [],
+    docs: docsOk ? docsJson!.docs! : [],
+    complete: recordsOk && docsOk,
+  };
 }
 
 function popupOrder(a: A4AutoPopupCandidate, b: A4AutoPopupCandidate): number {

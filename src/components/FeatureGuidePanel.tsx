@@ -457,7 +457,7 @@ export function FeatureGuidePanel({
             </button>
           ) : null}
           {sections.map((section) => (
-            <section key={section.title} className="rounded-xl border border-sky-300/12 bg-black/20 p-3">
+            <section key={section.title} className="rounded-xl border border-sky-300/10 bg-black/20 p-3">
               <h3 className="text-sm font-medium text-sky-50/95">{section.title}</h3>
               <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-caption leading-5 text-sky-100/75">
                 {section.steps.map((step) => (
@@ -492,7 +492,7 @@ export function FeatureGuideButton({
         id="feature-guide-button"
         aria-label={t("hoverHelpOpenAria")}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/88 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f] px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
       >
         {t("hoverHelp")}
       </button>

@@ -11,6 +11,7 @@ import {
 } from "@/lib/gridBgpFlash";
 import type { PowerGridPayload } from "@/lib/powerGrid";
 import type { BgpRoutingPayload } from "@/lib/bgpRouting";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 전력 도매가 급등·BGP 프리픽스 급락 감시자.
@@ -45,10 +46,8 @@ export function GridBgpFlashWatcher({
 
     const pullPower = async () => {
       try {
-        const res = await fetch("/api/power-grid", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = (await res.json()) as PowerGridPayload;
-        if (!alive) return;
+        const payload = await fetchClientJson<PowerGridPayload>("/api/power-grid", { ttlMs: 60_000 });
+        if (!payload || !alive) return;
         const result = ingestPowerGridFlash(trackerRef.current, payload, Date.now(), {
           evidenceNews: newsRef.current,
         });
@@ -61,10 +60,8 @@ export function GridBgpFlashWatcher({
 
     const pullBgp = async () => {
       try {
-        const res = await fetch("/api/bgp-routing", { cache: "no-store" });
-        if (!res.ok) return;
-        const payload = (await res.json()) as BgpRoutingPayload;
-        if (!alive) return;
+        const payload = await fetchClientJson<BgpRoutingPayload>("/api/bgp-routing", { ttlMs: 60_000 });
+        if (!payload || !alive) return;
         const result = ingestBgpFlash(trackerRef.current, payload, Date.now());
         trackerRef.current = result.tracker;
         for (const input of result.inputs) pushFlashAlert(input, Date.now());

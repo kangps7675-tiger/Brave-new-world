@@ -420,6 +420,8 @@ export function activateRussiaStrikeIncidents(
     const title = cluster.title.trim();
     const intensity = Math.max(0.55, intensityFromEvent(event));
     const id = `live-ru-${cluster.clusterId}`;
+    // 상세 카드 「일시」 — GDELT 사건 시각이 있으면 싣고 없으면 null(미확인, 추측 금지)
+    const occurredAt = event.createdAt ?? (event.eventDate ? `${event.eventDate}T00:00:00Z` : null);
 
     if (seed) {
       out.push(
@@ -431,6 +433,7 @@ export function activateRussiaStrikeIncidents(
             lng: cluster.lng,
             titleKo: title || seed.titleKo,
             titleEn: title || seed.titleEn,
+            occurredAt,
             intensity: Math.max(seed.intensity * 0.65, intensity),
           },
           { hadSeedMatch: true, seedSourceUrl: null, gdeltSourceUrl: event.sourceUrl },
@@ -450,6 +453,7 @@ export function activateRussiaStrikeIncidents(
           titleEn: title || "Russia-target strike report (GDELT)",
           bodyKo: "GDELT 속보 매칭 — 큐레이션 앵커 없음",
           bodyEn: "GDELT headline match — no curated anchor",
+          occurredAt,
           intensity,
         },
         { hadSeedMatch: false, gdeltSourceUrl: event.sourceUrl },
@@ -501,6 +505,8 @@ export function activateEuropeDroneIncidents(
     seen.add(id);
     const title = event.title?.trim();
     const intensity = intensityFromEvent(event);
+    // 상세 카드 「일시」용 — GDELT 사건 시각이 있으면 싣고, 없으면 null(추측 금지)
+    const occurredAt = event.createdAt ?? (event.eventDate ? `${event.eventDate}T00:00:00Z` : null);
 
     if (seed) {
       out.push(
@@ -512,6 +518,7 @@ export function activateEuropeDroneIncidents(
             lng: event.lng,
             titleKo: title || seed.titleKo,
             titleEn: title || seed.titleEn,
+            occurredAt,
             intensity: Math.max(seed.intensity * 0.65, intensity),
           },
           {
@@ -535,6 +542,7 @@ export function activateEuropeDroneIncidents(
           titleEn: title || "Europe/NATO airspace drone (GDELT)",
           bodyKo: "GDELT 속보 매칭 — 큐레이션 앵커 없음",
           bodyEn: "GDELT headline match — no curated anchor",
+          occurredAt,
           intensity,
         },
         { hadSeedMatch: false, gdeltSourceUrl: event.sourceUrl },

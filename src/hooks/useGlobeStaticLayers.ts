@@ -13,6 +13,7 @@ import type {
 } from "@/data/geoTypes";
 import { ARCTIC_ROUTE_PATHS } from "@/data/arcticRoutes";
 import { dataPath } from "@/lib/dataProfile";
+import { smoothShippingLanes } from "@/lib/shippingLaneSmooth";
 import { expandStaticPoints } from "@/lib/compactData";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import {
@@ -47,6 +48,8 @@ import {
 } from "@/lib/militaryBaseForces";
 
 const CRITICAL_NODE_STATIC_POINTS = criticalNodesAsStaticPoints();
+/** 북극 근사 항로(ARCTIC_ROUTE_PATHS)도 같은 규칙으로 한 번만 연속화 */
+const SMOOTHED_ARCTIC_ROUTE_PATHS = smoothShippingLanes(ARCTIC_ROUTE_PATHS);
 
 /** 조사 격자 560개 — 줌 단계별 상한 (확인 사일로가 아니라 연구 범위) */
 const MISSILE_SILO_FIELD_MAX_BY_TIER: Record<GlobeLodTier, number> = {
@@ -236,6 +239,10 @@ export function useGlobeStaticLayers(options: {
   showOilPipelines: boolean;
   showGasPipelines: boolean;
   showLngTerminals: boolean;
+  /** 정유공장 — Climate TRACE v6 (CC BY 4.0). 관측창 범례 토글 */
+  showOilRefineries?: boolean;
+  /** 대형 댐 — Global Dam Watch v1.0 (CC BY 4.0). 관측창 범례 토글 */
+  showDams?: boolean;
   showSubseaPipelines?: boolean;
   gemShow?: GemShowFlags;
   showLogisticsRisk?: boolean;
@@ -280,6 +287,8 @@ export function useGlobeStaticLayers(options: {
   const [subseaPipelinePaths, setSubseaPipelinePaths] = useState<TransportPath[]>([]);
   const [osmPipelinePaths, setOsmPipelinePaths] = useState<TransportPath[]>([]);
   const [lngTerminals, setLngTerminals] = useState<StaticPoint[]>([]);
+  const [oilRefineries, setOilRefineries] = useState<StaticPoint[]>([]);
+  const [dams, setDams] = useState<StaticPoint[]>([]);
   const [gemPointsByLayer, setGemPointsByLayer] = useState<
     Partial<Record<GemResourceLayerId, StaticPoint[]>>
   >({});
@@ -706,6 +715,56 @@ export function useGlobeStaticLayers(options: {
     reloadToken,
   ]);
 
+  // 정유공장 — Climate TRACE v6 (CC BY 4.0). 뷰포트 포인트 API 가 부르는 파일은 public/data/lite/oil-refineries.json
+  useEffect(() => {
+    if (!options.showOilRefineries) {
+      setOilRefineries([]);
+      return;
+    }
+    if (isEconomy && !economyAllowsDetailInfra(options.globeTier)) {
+      setOilRefineries([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fetchViewportPoints("oil-refineries", setOilRefineries);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [
+    fetchViewportPoints,
+    isEconomy,
+    options.showOilRefineries,
+    options.viewState.lat,
+    options.viewState.lng,
+    options.globeTier,
+    options.radiusDeg,
+    reloadToken,
+  ]);
+
+  // 대형 댐 — Global Dam Watch v1.0 (CC BY 4.0). 파일은 public/data/lite/dams.json
+  useEffect(() => {
+    if (!options.showDams) {
+      setDams([]);
+      return;
+    }
+    if (isEconomy && !economyAllowsDetailInfra(options.globeTier)) {
+      setDams([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fetchViewportPoints("dams", setDams);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [
+    fetchViewportPoints,
+    isEconomy,
+    options.showDams,
+    options.viewState.lat,
+    options.viewState.lng,
+    options.globeTier,
+    options.radiusDeg,
+    reloadToken,
+  ]);
+
   useEffect(() => {
     const gemShow = options.gemShow ?? {};
     const timers: number[] = [];
@@ -1115,16 +1174,24 @@ export function useGlobeStaticLayers(options: {
     return lsibBoundaryPaths.slice(0, max);
   }, [lsibBoundaryPaths, options.globeTier, options.showLsibBoundary]);
 
+  // 2026-12-27 「해상항로 레이어는 끊어지게 말고 부드럽게」 — 원본 선분 위에서만
+  // 긴 선분 세분화(≤0.5°) + 육지 마스크로 검증한 꺾임 라운딩 + 작은 틈 연속화.
+  // tier(줌 단계)가 아니라 shippingPaths가 바뀔 때만 계산(WeakMap 캐시 + 결과 메모).
+  const smoothedShippingPaths = useMemo(
+    () => smoothShippingLanes(shippingPaths),
+    [shippingPaths],
+  );
+
   const visibleShipping = useMemo(() => {
     if (!options.showShippingLanes) return [];
     const max = SHIPPING_LANE_MAX_BY_TIER[options.globeTier];
     // viewport-paths API가 이미 컷 — 클라 재필터는 이동 중 stale 응답을 전부 버릴 수 있음
     // 북극항로는 기존 항로 데이터에 없어 직접 만든 근사 경로를 항상 같이 그린다
-    return [...shippingPaths.slice(0, max), ...ARCTIC_ROUTE_PATHS];
+    return [...smoothedShippingPaths.slice(0, max), ...SMOOTHED_ARCTIC_ROUTE_PATHS];
   }, [
     options.globeTier,
     options.showShippingLanes,
-    shippingPaths,
+    smoothedShippingPaths,
   ]);
 
   const visibleCables = useMemo(() => {
@@ -1228,6 +1295,8 @@ export function useGlobeStaticLayers(options: {
     if (options.showSpaceLaunches) merged.push(...spaceLaunches);
     if (options.showIntelHotspots) merged.push(...intelHotspots);
     if (options.showLngTerminals && allowDetailPoints) merged.push(...lngTerminals);
+    if (options.showOilRefineries && allowDetailPoints) merged.push(...oilRefineries);
+    if (options.showDams && allowDetailPoints) merged.push(...dams);
     for (const layer of GEM_RESOURCE_LAYERS) {
       if (options.gemShow?.[layer.prefKey]) {
         const pts = gemPointsByLayer[layer.id];
@@ -1251,6 +1320,8 @@ export function useGlobeStaticLayers(options: {
     intelHotspots,
     internetExchanges,
     lngTerminals,
+    oilRefineries,
+    dams,
     militaryBases,
     missileSilos,
     missileTestSites,
@@ -1264,6 +1335,8 @@ export function useGlobeStaticLayers(options: {
     options.showIntelHotspots,
     options.showInternetExchanges,
     options.showLngTerminals,
+    options.showOilRefineries,
+    options.showDams,
     options.showLogisticsRisk,
     options.showCriticalNodes,
     options.showMilitaryBases,
@@ -1415,6 +1488,8 @@ export function useGlobeStaticLayers(options: {
       gasPipelines: gasPipelinePaths.length,
       subseaPipelines: subseaPipelinePaths.length,
       lngTerminals: lngTerminals.length,
+      oilRefineries: oilRefineries.length,
+      dams: dams.length,
       gemResources: Object.fromEntries(
         GEM_RESOURCE_LAYERS.map((l) => [l.id, gemPointsByLayer[l.id]?.length ?? 0]),
       ) as Record<string, number>,

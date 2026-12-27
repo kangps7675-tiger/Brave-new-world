@@ -27,6 +27,17 @@ export const UKMTO_DESK_ERROR = {
   en: "Could not load UKMTO alerts. Check again shortly.",
 } as const;
 
+/**
+ * Flash(새 경보 동의 창·위쪽 속보 배너)는 이 시간 안에 일어난 사건에만 선다(2026-12-25, 필성 지시).
+ * 원천이 묵은 사건을 늦게 올리거나 번호를 고쳐 다시 올려도 「새 경보」로 울리지 않게 한다. 시작값이다.
+ */
+export const UKMTO_FLASH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** 시그널 UKMTO 탭에 적재하는 기간·건수. 기간 안 건이 없으면 가장 최근 몇 건만 둔다. 시작값이다. */
+export const UKMTO_DESK_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+export const UKMTO_DESK_MAX_ROWS = 30;
+export const UKMTO_DESK_FALLBACK_ROWS = 5;
+
 /** 「전체」 탭 맨 위에 먼저 보여 줄 UKMTO 최신 건수 */
 export const UKMTO_ALL_TOP_LIMIT = 3;
 
@@ -135,6 +146,134 @@ export function sortUkmtoForDesk(incidents: readonly UkmtoIncidentPoint[]): Ukmt
     });
 }
 
+/** 사건이 maxAgeMs 안에 일어났는가. 발생 시각을 모르면 false(최신이라고 단정하지 않는다) */
+export function isUkmtoFresh(
+  incident: UkmtoIncidentPoint,
+  nowMs: number = Date.now(),
+  maxAgeMs: number = UKMTO_FLASH_MAX_AGE_MS,
+): boolean {
+  const at = parseUkmtoUtcMs(incident.utcDateOfIncident) ?? ukmtoDeskAtMs(incident);
+  if (at == null) return false;
+  const age = nowMs - at;
+  return age <= maxAgeMs;
+}
+
+/**
+ * 시그널 UKMTO 탭에 올릴 사건 — 최신순, 최근 14일 안만 최대 30건.
+ * 기간 안에 하나도 없으면 가장 최근 5건만 둔다(빈 탭 대신, 날짜는 행에 그대로 나온다).
+ */
+export function selectLatestUkmtoForDesk(
+  incidents: readonly UkmtoIncidentPoint[],
+  nowMs: number = Date.now(),
+): UkmtoIncidentPoint[] {
+  const sorted = sortUkmtoForDesk(incidents);
+  const recent = sorted.filter((i) => isUkmtoFresh(i, nowMs, UKMTO_DESK_WINDOW_MS));
+  if (recent.length > 0) return recent.slice(0, UKMTO_DESK_MAX_ROWS);
+  return sorted.slice(0, UKMTO_DESK_FALLBACK_ROWS);
+}
+
+/**
+ * UKMTO 원문(detail)에서 확인되는 사실만 짧은 한국어 항목으로 뽑는다.
+ *
+ * 번역 API를 부르지 않는다 — 유료 번역 과금 뒤 자동 대량 번역은 막았고, 여기서는 원문에 실제로 적힌
+ * UKMTO 상용 문구만 규칙으로 알아본다. 문장이 없으면 항목을 만들지 않는다(지어내지 않는다).
+ * 결과는 「승무원 전원 안전 · 정체불명 발사체에 피격 · 화재 진화됨 · 환경 영향 보고 없음」 같은 한 줄이다.
+ * 항목 순서: 인명·승무원(10) → 사건 핵심(20) → 화재(30) → 손상·상태(40) → 환경(50).
+ */
+export const UKMTO_KO_DIGEST_MAX = 4;
+
+const KO_COUNT_WORD: Record<string, string> = { two: "2", three: "3", four: "4", five: "5", six: "6" };
+
+function projectileCountKo(token: string | undefined): string {
+  if (!token) return "";
+  const t = token.trim().toLowerCase();
+  const n = KO_COUNT_WORD[t] ?? (/^\d+$/.test(t) ? t : null);
+  return n ? ` ${n}발` : "";
+}
+
+export function buildUkmtoKoDigest(detail: string | null | undefined): string | null {
+  const text = (detail ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  const facts: Array<{ order: number; text: string }> = [];
+  const add = (order: number, label: string) => {
+    if (!facts.some((f) => f.text === label)) facts.push({ order, text: label });
+  };
+
+  /* ── 인명·승무원 ─────────────────────────────────────────── */
+  const injured = text.match(/\b(\d+)\s+(?:crew(?:\s+members?)?\s+)?(?:are\s+|were\s+)?injured\b/i);
+  if (injured) add(10, `승무원 ${injured[1]}명 부상`);
+  const missing = text.match(/\b(\d+)\s+crew(?:\s+members?)?\s+(?:are\s+still\s+|reported\s+as\s+|are\s+)?missing\b/i);
+  if (missing) add(11, `승무원 ${missing[1]}명 실종`);
+  if (/multiple casualties/i.test(text)) add(12, "다수 사상자 발생");
+  const noCasualties =
+    /\bthere (?:are|have been) no (?:reported )?casualties\b/i.test(text) ||
+    /\bno (?:reported )?casualties\b/i.test(text) ||
+    /\bno reports? of injur(?:y|ies)\b/i.test(text);
+  if (noCasualties) add(13, "인명 피해 보고 없음");
+  if (/\bstatus of the crew is unconfirmed\b/i.test(text)) add(14, "승무원 상태 미확인");
+  const crewSafe =
+    /\b(?:all )?crew (?:are|is) safe\b/i.test(text) ||
+    /\bcrew have been reported (?:as )?safe\b/i.test(text) ||
+    /\bcrew (?:have been )?reported (?:as )?safe\b/i.test(text) ||
+    /\b(?:all )?crew (?:are )?accounted for\b/i.test(text) ||
+    /\ball crew accounted for\b/i.test(text);
+  if (crewSafe) add(15, /\ball crew\b/i.test(text) ? "승무원 전원 안전" : "승무원 안전 확인");
+  if (/\b(?:master and crew|crew) have regained control\b/i.test(text)) add(16, "선원 통제권 회복");
+  if (/\bno longer any unauthori[sz]ed persons onboard\b/i.test(text)) add(17, "무단 승선자 없음");
+
+  /* ── 사건 핵심 ───────────────────────────────────────────── */
+  const struckByProjectile = text.match(
+    /\bstruck\b[^.]{0,60}?\bby (two|three|four|five|\d+)?\s*(?:an?\s+)?(?:unknown|unidentified)\s+(?:projectile|object)s?/i,
+  );
+  if (struckByProjectile) add(20, `정체불명 발사체${projectileCountKo(struckByProjectile[1])}에 피격`);
+  if (/\bdebris from (?:unknown|unidentified) projectiles?/i.test(text)) add(21, "정체불명 발사체 파편 낙하");
+  if (/\b(?:tanker|vessel)\s+(?:was|has)\s+not\s+(?:been\s+)?struck\b/i.test(text)) add(22, "선박은 피격되지 않음");
+  if (/\b(?:impact|struck)\b[^.]{0,60}\btug\b|\btug attached to the vessel\b/i.test(text)) add(23, "예인선이 충격 받음");
+  if (/\b(?:hitting|hit|struck)[^.]{0,20}\bmines?\b|\bmines?\b[^.]{0,20}\b(?:hit|struck)\b/i.test(text)) add(24, "기뢰 피해");
+
+  /* ── 화재 ───────────────────────────────────────────────── */
+  const fireExtinguished = /\bfire\b[^.]{0,60}\b(?:has been|has since been|was|is|that has been|which has been)\s+extinguished\b/i.test(text);
+  const engineRoomFire = /\bfire\b[^.]{0,40}\bengine room\b|\bengine room\b[^.]{0,20}\bfire\b/i.test(text);
+  if (fireExtinguished) add(30, "화재 진화됨");
+  if (engineRoomFire) add(31, "기관실 화재");
+  if (/\b(?:remains|is|was)\s+(?:still\s+)?on fire\b/i.test(text)) add(32, "화재 지속");
+  if (!fireExtinguished && !engineRoomFire && !/\b(?:remains|is|was)\s+(?:still\s+)?on fire\b/i.test(text) && /\bfire\b/i.test(text)) {
+    add(33, "화재 발생");
+  }
+
+  /* ── 손상·상태 ───────────────────────────────────────────── */
+  const engineRoomDamage = /\bdamage\s+to the engine room\b/i.test(text);
+  const bridgeDamage = /\bdamage\b[^.]{0,50}\bbridge\b/i.test(text);
+  if (engineRoomDamage) add(40, "기관실 손상");
+  if (bridgeDamage) add(41, "함교 손상");
+  if (!engineRoomDamage && !bridgeDamage) {
+    if (/\bno significant damage\b/i.test(text)) add(42, "큰 손상 없음");
+    else if (/\bminor damage\b/i.test(text)) add(42, "경미한 손상");
+    else if (/\bconsiderable damage\b/i.test(text)) add(42, "큰 손상");
+  }
+  if (/\bdamage assessment is ongoing\b/i.test(text)) add(43, "피해 규모 확인 중");
+  const combinedUnknown = /\bdamage assessment\b[^.]{0,80}\benvironmental\b[^.]{0,80}\bunknown\b|\benvironmental\b[^.]{0,80}\bdamage assessment\b[^.]{0,80}\bunknown\b/i.test(text);
+  if (combinedUnknown) add(44, "피해 규모·환경 영향 미확인");
+  if (/\bnot sunk\b/i.test(text)) add(45, "침몰하지 않음");
+  if (/\bremains operational\b/i.test(text)) add(46, "운항 가능");
+  if (/\bremained under its own power\b/i.test(text)) add(47, "자력 항해 계속");
+  if (/\bstatus of the vessel is unconfirmed\b/i.test(text)) add(48, "선박 상태 미확인");
+
+  /* ── 환경 ───────────────────────────────────────────────── */
+  const noEnv = /\bno (?:report of |reports of |reported )?(?:casualties or )?environmental (?:impact|damage)/i.test(text);
+  if (noEnv) add(50, "환경 영향 보고 없음");
+  if (!combinedUnknown && /\benvironmental (?:impact|damage) (?:is|are) unknown\b/i.test(text)) {
+    add(51, "환경 영향 미확인");
+  }
+
+  if (facts.length === 0) return null;
+  return facts
+    .sort((a, b) => a.order - b.order)
+    .slice(0, UKMTO_KO_DIGEST_MAX)
+    .map((f) => f.text)
+    .join(" · ");
+}
+
 export type UkmtoDeskRow = {
   id: string;
   incident: UkmtoIncidentPoint;
@@ -147,6 +286,8 @@ export type UkmtoDeskRow = {
   vesselLabel: string | null;
   incidentNo: string | null;
   detail: string | null;
+  /** 한국어 1줄 요약 — UKMTO 원문 문장에서 확인되는 사실만 모은 것. 만들 수 없으면 null */
+  summaryKo: string | null;
   /** 지도에 찍을 수 있는 좌표 — `pinHidden`이면 null */
   coords: { lat: number; lng: number } | null;
   /** 원천이 육지에 잘못 찍어 해상 좌표를 복원한 건 */
@@ -166,6 +307,7 @@ export function buildUkmtoDeskRow(incident: UkmtoIncidentPoint, lang: "ko" | "en
   const n = incident.incidentNumber;
   const incidentNo = typeof n === "number" && Number.isFinite(n) ? String(n) : null;
   const detail = incident.detail?.trim() || null;
+  const summaryKo = buildUkmtoKoDigest(detail);
 
   const finiteCoords = Number.isFinite(incident.lat) && Number.isFinite(incident.lng);
   const coords = !incident.pinHidden && finiteCoords ? { lat: incident.lat, lng: incident.lng } : null;
@@ -181,6 +323,7 @@ export function buildUkmtoDeskRow(incident: UkmtoIncidentPoint, lang: "ko" | "en
     vesselLabel,
     incidentNo,
     detail,
+    summaryKo,
     coords,
     coordRepaired: incident.coordRepaired === true,
   };

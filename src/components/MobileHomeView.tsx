@@ -10,7 +10,6 @@ import { brandName } from "@/lib/brand";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StackItem } from "@/lib/incidentStack/build";
-import type { DeepAnchor } from "@/lib/mobileApp/deepReport";
 import type { SceneLinkState } from "@/lib/sceneLink";
 import { useNewOfficialDocs } from "@/components/globe/NewDocsDesk";
 import { DocBundle } from "@/components/globe/DocBundle";
@@ -131,11 +130,6 @@ export type MobileHomeViewProps = {
    * 이때는 비어 있는 문구 대신 속보를 불러오는 중이라는 안내를 세운다.
    */
   loading?: boolean;
-  /**
-   * 밖(상황실 등)에서 모바일 심층 보고서를 한 사안으로 바로 열 때 —
-   * nonce가 바뀌면 열고, 사건/사안을 지정하지 않으면 목록으로 연다(2026-12-21 P0 수정).
-   */
-  deepReportRequest?: { nonce: number; issueId?: string | null; anchor?: DeepAnchor | null } | null;
   /** 저사양(ultra-lite) 모드 — 「증시」 탭 깜빡임을 정지 점으로 바꾼다 */
   ultraLite?: boolean;
 };
@@ -171,7 +165,6 @@ export function MobileHomeView({
   tab,
   onTabChange,
   loading = false,
-  deepReportRequest = null,
   ultraLite = false,
 }: MobileHomeViewProps) {
   const { lang: locale } = useLocale();
@@ -192,19 +185,10 @@ export function MobileHomeView({
 
   /** 더보기·상황실에서 한 단계 들어간 화면 */
   const [sub, setSub] = useState<MobileMoreSub | null>(null);
-  /** 심층 보고서를 열 때 바로 펼칠 사안·사건 */
-  const [deepInitial, setDeepInitial] = useState<{ issueId?: string | null; anchor?: DeepAnchor | null } | null>(null);
   /** 탭을 옮기면 들어간 화면은 닫는다 */
   useEffect(() => {
     setSub(null);
   }, [tab]);
-
-  /** 밖에서 심층 보고서 열기 요청(상황실 「심층 보고서로 분석」 등) */
-  useEffect(() => {
-    if (!deepReportRequest) return;
-    setDeepInitial({ issueId: deepReportRequest.issueId ?? null, anchor: deepReportRequest.anchor ?? null });
-    setSub("deep-report");
-  }, [deepReportRequest]);
 
   const newDocs = useNewOfficialDocs();
   /** 사건 자료를 마지막으로 받은 시각 — 목록이 새로 들어올 때마다 적는다 */
@@ -526,12 +510,7 @@ export function MobileHomeView({
           en={en}
           items={mapItems}
           newsPool={newsPool}
-          initialIssueId={deepInitial?.issueId ?? null}
-          initialAnchor={deepInitial?.anchor ?? null}
-          onBack={() => {
-            setSub(null);
-            setDeepInitial(null);
-          }}
+          onBack={() => setSub(null)}
         />
       ) : null}
 

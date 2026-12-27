@@ -17,6 +17,11 @@
 - Map layer pref: `showShippingLanes` (UI: 해상 항로)
 - Coordinates: **upstream GeoJSON vertices preserved** (no ocean A* reroute / no intentional reshape)
 - Style only: Major / Middle / Minor stroke weight + chokepoint tint — not a modification of geometry for license purposes beyond technical format conversion (GeoJSON → compact JSON)
+- Display-time continuity (`src/lib/shippingLaneSmooth.ts`, 2026-12-27 「해상항로 레이어는 끊어지게 말고 부드럽게」): the stored coordinates are untouched; only at render time
+  1. dense subdivision of the existing long straight segments (≤0.5°, linear in lng/lat with antimeridian wrap) so the line follows the globe instead of a straight chord,
+  2. quadratic-Bezier corner fillets (16°~140° corners, ≤0.08° radius) — kept only when the fillet stays over ocean in the shared 1° land mask (`src/lib/landMask1deg.ts` · `oceanRoute.segmentCrossesLand`), otherwise the original vertex is kept,
+  3. bridging of tiny chain gaps (mutual-nearest endpoints 0.002°~0.15° apart, land-free only).
+  No new route or waypoint is invented; attribution stays `Benden 2022, CC BY 4.0`.
 
 ## Attribution (in-app)
 

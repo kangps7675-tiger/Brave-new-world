@@ -4,15 +4,16 @@
  */
 export type NeonCategory = "flash" | "ship" | "strike" | "charge" | "exercise" | "closure" | "posture" | "front";
 
+/** 2026-12-27 OSINT 3계열 위계 — 속보 점은 모두 따뜻한 주황/빨강/호박 계열로 묶어 배경 인프라(시안·골드)와 구분한다 */
 export const NEON_COLOR: Record<NeonCategory, string> = {
-  flash: "#9dff6b",
+  flash: "#ffb347",
   strike: "#ff4d5e",
   ship: "#ff9a3c",
-  charge: "#b58cff",
-  exercise: "#2fd6c4",
-  closure: "#ffe14d",
-  posture: "#4db8ff",
-  front: "#ff7ad9",
+  charge: "#ff8a5c",
+  exercise: "#ffc266",
+  closure: "#ffd166",
+  posture: "#ff7a45",
+  front: "#ff6a2b",
 };
 
 export const NEON_FRESH_MS = 6 * 3_600_000;

@@ -14,8 +14,8 @@ import { brandName } from "@/lib/brand";
 import { publishLandingLanguage } from "@/lib/landingLanguage";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import {
-  LANDING_VIDEO_FALLBACK_TIER,
   detectLandingVideoTier,
+  initialLandingVideoTier,
   landingVideoSrcForTier,
   previousLandingVideoTier,
   type LandingVideoTier,
@@ -37,7 +37,8 @@ type LanguageGateOverlayProps = {
  * 영상은 정확히 15.000초(720,000표본 @48kHz) 무한 루프이고, 음악은 28.5초(1,368,000표본 @48kHz)
  * 첩보 스릴러·냉전 해군 작전실 톤 BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
  * 영상 화질은 기기·회선에 따라 720p/1080p/1440p/2160p 4단 트랙에서 자동 선택한다
- * (`landingVideoQuality.ts`). SSR·감지 전에는 경량 720p로 시작하고, 재생 오류 시 한 단계씩 내려간다.
+ * (`landingVideoQuality.ts`). 첫 렌더부터 감지한 트랙으로 시작한다 — 데스크톱 일반 진입 기본은
+ * 1080p(고사양은 1440p·2160p), 모바일·데이터 절약·저속 회선은 720p. 재생 오류 시 한 단계씩 내려간다.
  */
 export { LANDING_GLOBE_VIDEO_SRC } from "@/lib/landingVideoQuality";
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
@@ -652,13 +653,14 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const [videoSoundOn, setVideoSoundOn] = useState(true);
   /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
   const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
-  /** 영상 화질 트랙 — SSR·첫 렌더는 720p 경량, 마운트 직후 기기·회선에 맞는 트랙으로 전환한다 */
-  const [videoTier, setVideoTier] = useState<LandingVideoTier>(LANDING_VIDEO_FALLBACK_TIER);
+  /** 영상 화질 트랙 — 첫 렌더부터 기기·회선에 맞는 트랙으로 시작한다. 데스크톱 기본 1080p, 모바일·절약 데이터·저속 회선은 720p */
+  const [videoTier, setVideoTier] = useState<LandingVideoTier>(initialLandingVideoTier);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
 
-  // 기기·회선 자동 감지 — 고사양·고해상도일수록 높은 화질(1080p/1440p/2160p) 트랙을 고른다
+  // 기기·회선 자동 감지 — 고사양·고해상도일수록 높은 화질(1080p/1440p/2160p) 트랙을 고른다.
+  // (SSR처럼 감지 전 기본값으로 그려진 경우를 대비해 마운트 직후 한 번 더 맞춘다)
   useEffect(() => {
     setVideoTier(detectLandingVideoTier());
   }, []);
@@ -752,7 +754,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/96 p-4 outline-none`}
+        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a] p-4 outline-none`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="lang-gate-title"
@@ -946,7 +948,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             <LandingPipelineStatusBar lang={mode} onOpenArchitecture={openArchitecture} />
             <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
-                VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
+                CCG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
               </span>
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
                 <button
@@ -1377,7 +1379,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   </button>
                 </div>
                 <p className="mt-8 font-mono text-micro uppercase tracking-[0.18em] text-white/40">
-                  VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
+                  CCG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
                 </p>
               </div>
             </div>

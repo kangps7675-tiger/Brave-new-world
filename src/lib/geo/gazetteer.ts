@@ -3,6 +3,7 @@
  * 좌표는 기존 시드·공개 도시 중심으로만 채운다. 지명 매칭 실패 시 좌표를 지어내지 않는다.
  */
 import type { ConflictTheater } from "@/lib/conflictEvents/types";
+import { isContextRequiredPlaceWord, placeWordAllowed } from "@/lib/geo/ambiguousPlaceWords";
 
 export type GazetteerPrecision = "city" | "region" | "country";
 
@@ -54,7 +55,8 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
   e("israel", ["이스라엘"], "이스라엘", "Israel", 31.7683, 35.2137, "iran", "country"),
   e("tel aviv", ["텔아비브"], "텔아비브", "Tel Aviv", 32.0853, 34.7818, "iran"),
   e("jerusalem", ["예루살렘"], "예루살렘", "Jerusalem", 31.7683, 35.2137, "iran"),
-  e("red sea", ["홍해"], "홍해", "Red Sea", 20.0, 38.5, "iran", "region"),
+  // —— 예멘–사우디 · 홍해 (2026-12-27 전장 칩 별도 전장으로 분리) ——
+  e("red sea", ["홍해"], "홍해", "Red Sea", 20.0, 38.5, "yemen", "region"),
   e(
     "bab",
     ["bab el-mandeb", "bab el mandeb", "bab-el-mandeb", "바브엘만데브", "바브 엘 만데브", "バブ・エル・マンデブ", "曼德海峡", "Баб-эль-Мандеб", "باب المندب"],
@@ -62,7 +64,7 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
     "Bab el-Mandeb",
     12.5833,
     43.3333,
-    "iran",
+    "yemen",
     "region",
   ),
   e(
@@ -72,7 +74,7 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
     "Gulf of Aden",
     12.5,
     47.5,
-    "iran",
+    "yemen",
     "region",
   ),
   e(
@@ -85,8 +87,28 @@ export const GAZETTEER: readonly GazetteerEntry[] = [
     "iran",
   ),
   e("rafah", ["라파", "ラファ", "拉法", "Рафах"], "라파", "Rafah", 31.2968, 34.2455, "iran"),
-  e("yemen", ["예멘"], "예멘", "Yemen", 15.5527, 48.5164, "iran", "country"),
-  e("saudi arabia", ["사우디아라비아", "saudi"], "사우디아라비아", "Saudi Arabia", 23.8859, 45.0792, "iran", "country"),
+  e("yemen", ["예멘"], "예멘", "Yemen", 15.5527, 48.5164, "yemen", "country"),
+  e("saudi arabia", ["사우디아라비아", "saudi"], "사우디아라비아", "Saudi Arabia", 23.8859, 45.0792, "yemen", "country"),
+  // 예멘·사우디 주요 도시·시설 — GDELT·NewFeeds 머리글의 지명을 예멘–사우디 전장으로 묶는다
+  e("sanaa", ["sana'a", "sana", "사나", "صنعاء"], "사나", "Sanaa", 15.3694, 44.191, "yemen"),
+  e("hodeidah", ["hudaydah", "al hudaydah", "호데이다", "الحديدة"], "호데이다", "Hodeidah", 14.7978, 42.9545, "yemen"),
+  e("aden", ["아덴", "عدن"], "아덴", "Aden", 12.7855, 45.0187, "yemen"),
+  e("marib", ["마리브", "مأرب"], "마리브", "Marib", 15.4625, 45.3258, "yemen"),
+  e("taiz", ["타이즈", "تعز"], "타이즈", "Taiz", 13.5795, 44.0209, "yemen"),
+  e("saada", ["sa'dah", "사다", "صعدة"], "사다", "Saada", 16.9402, 43.7639, "yemen"),
+  e("dhamar", ["다마르", "ذمار"], "다마르", "Dhamar", 14.5428, 44.4053, "yemen"),
+  e("ibb", ["이브", "إب"], "이브", "Ibb", 13.9667, 44.1833, "yemen"),
+  e("mukalla", ["al mukalla", "무칼라", "المكلا"], "무칼라", "Mukalla", 14.5425, 49.1242, "yemen"),
+  e("riyadh", ["리야드", "الرياض"], "리야드", "Riyadh", 24.7136, 46.6753, "yemen"),
+  e("jeddah", ["jiddah", "제다", "جدة"], "제다", "Jeddah", 21.4858, 39.1925, "yemen"),
+  e("abqaiq", ["abqayq", "압카이크", "بقيق"], "압카이크", "Abqaiq", 25.937, 49.6776, "yemen"),
+  e("dhahran", ["다란", "الظهران"], "다란", "Dhahran", 26.2361, 50.0393, "yemen"),
+  e("yanbu", ["yanbu al bahr", "얀부", "ينبع"], "얀부", "Yanbu", 24.0895, 38.0618, "yemen"),
+  e("jazan", ["jizan", "자잔", "جازان"], "자잔", "Jazan", 16.8892, 42.5511, "yemen"),
+  e("abha", ["아브하", "أبها"], "아브하", "Abha", 18.2164, 42.5053, "yemen"),
+  e("khamis mushait", ["khamis mushaiyt", "하미스무샤이트", "خميس مشيط"], "하미스무샤이트", "Khamis Mushait", 18.3, 42.7333, "yemen"),
+  e("najran", ["나즈란", "نجران"], "나즈란", "Najran", 17.4917, 44.1322, "yemen"),
+  e("ras tanura", ["라스타누라", "رأس تنورة"], "라스타누라", "Ras Tanura", 26.6435, 50.1594, "yemen"),
   e("bahrain", ["바레인"], "바레인", "Bahrain", 26.0667, 50.5577, "iran", "country"),
   e("qatar", ["카타르"], "카타르", "Qatar", 25.3548, 51.1839, "iran", "country"),
   e("uae", ["united arab emirates", "아랍에미리트"], "아랍에미리트", "UAE", 23.4241, 53.8478, "iran", "country"),
@@ -331,6 +353,8 @@ function escapeRe(value: string): string {
 function aliasHits(haystack: string, alias: string): boolean {
   const trimmed = alias.trim();
   if (!trimmed) return false;
+  // 「tyre」(타이어)·「صور」(사진들)처럼 흔한 낱말과 같은 별칭은 그 지역 단서가 같은 글에 있어야 지명이다
+  if (!placeWordAllowed(trimmed, haystack)) return false;
   if (/[a-z]/i.test(trimmed) && !/[가-힣]/.test(trimmed)) {
     const re = new RegExp(`\\b${escapeRe(trimmed)}\\b`, "i");
     return re.test(haystack);
@@ -390,7 +414,8 @@ export const LOCATION_I18N: Record<string, { ko: string; en: string }> = (() => 
 /** 영문 헤드라인 지명 → 한국어. 긴 구문 우선. */
 export const PLACE_TITLE_PHRASE_KO: [RegExp, string][] = GAZETTEER.flatMap((entry) =>
   entry.aliases
-    .filter((alias) => /[a-z]/i.test(alias) && alias.length >= 3)
+    // 흔한 낱말과 같은 별칭은 문맥을 못 보는 일괄 치환에서 뺀다(「burning tyre」가 「burning 티레」가 된다)
+    .filter((alias) => /[a-z]/i.test(alias) && alias.length >= 3 && !isContextRequiredPlaceWord(alias))
     .map((alias): [RegExp, string] => [
       new RegExp(`\\b${escapeRe(alias)}\\b`, "gi"),
       entry.ko,

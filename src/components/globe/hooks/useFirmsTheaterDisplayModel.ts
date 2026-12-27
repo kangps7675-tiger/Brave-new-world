@@ -159,7 +159,8 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
 
   const visibleFirmsFiresRaw = useMemo(() => {
     if (!showFirmsFires) return [];
-    const radiusDeg = VIEWPORT_RADIUS_BY_TIER[globeLodTier];
+    // 전역 보기(global)는 카메라 주변 55° 컷 없이 전 세계 전장 열점을 보여 준다
+    const radiusDeg = globeLodTier === "global" ? 0 : VIEWPORT_RADIUS_BY_TIER[globeLodTier];
     const maxCount = FIRMS_FIRE_MAX_BY_TIER[globeLodTier];
     // 전장 권역만 — 산불·농지 소각 등 전역 열점 제외
     return filterFirmsToTheaters(firmsFires)

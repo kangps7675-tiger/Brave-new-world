@@ -107,7 +107,7 @@ export async function GET(request: Request) {
     return NextResponse.json(payload, { headers: NO_STORE_HEADERS });
   }
 
-  const cacheKey = `stock-history:v1:${symbol}:${timeframe}`;
+  const cacheKey = `stock-history:v2-ohlc:${symbol}:${timeframe}`;
   try {
     const hit = getCached<StockHistoryPayload>(cacheKey);
     if (hit) {

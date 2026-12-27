@@ -2,6 +2,7 @@
 
 import type { LayerInfoHoverContent } from "@/lib/layerInfoHover";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { TIP_BODY, TIP_META, TIP_SURFACE, TIP_TITLE } from "@/components/tooltipSurface";
 
 type Props = {
   content: LayerInfoHoverContent;
@@ -16,14 +17,14 @@ export function LayerInfoHoverPanel({ content, lang, className }: Props) {
     <div
       className={
         className ??
-        "rounded-xl border border-sky-300/25 bg-[#0a1830]/94 px-3 py-2.5 text-xs shadow-xl"
+        `${TIP_SURFACE} px-3 py-2.5 text-xs`
       }
       role="note"
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <p className="font-medium text-sky-100">{content.title}</p>
+        <p className={`font-medium ${TIP_TITLE}`}>{content.title}</p>
         {content.statusLabel ? (
-          <span className="rounded-full border border-slate-500/40 bg-slate-800/50 px-1.5 py-px text-micro text-slate-300">
+          <span className="rounded-full border border-white/20 px-1.5 py-px text-micro text-white/70">
             {content.statusLabel}
           </span>
         ) : null}
@@ -36,23 +37,23 @@ export function LayerInfoHoverPanel({ content, lang, className }: Props) {
         </p>
       ) : null}
       {content.detail ? (
-        <p className="mt-1.5 text-sky-100/85">{content.detail}</p>
+        <p className={`mt-1.5 ${TIP_BODY}`}>{content.detail}</p>
       ) : null}
       {content.body ? (
-        <p className="mt-1.5 text-meta leading-4 text-sky-100/70">{content.body}</p>
+        <p className={`mt-1.5 text-meta leading-4 ${TIP_BODY}`}>{content.body}</p>
       ) : null}
       {content.meta ? (
-        <p className="mt-1 text-micro text-sky-200/55">{content.meta}</p>
+        <p className={`mt-1 text-micro ${TIP_META}`}>{content.meta}</p>
       ) : null}
       {content.hint ? (
-        <p className="mt-1 text-micro text-sky-200/45">{content.hint}</p>
+        <p className={`mt-1 text-micro ${TIP_META}`}>{content.hint}</p>
       ) : null}
       {content.sourceUrl ? (
         <a
           href={content.sourceUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="pointer-events-auto mt-2 inline-block text-micro text-sky-300/80 underline decoration-sky-400/35 underline-offset-2 hover:text-sky-100"
+          className="pointer-events-auto mt-2 inline-block text-micro text-amber-200 underline decoration-amber-300/40 underline-offset-2 hover:text-amber-100"
           onClick={(e) => e.stopPropagation()}
         >
           {sourceLabel}

@@ -162,7 +162,7 @@ export function UkraineFrontLegend({
           : "bottom-[calc(var(--bottom-intel-stack-clearance)+env(safe-area-inset-bottom,0px))]"
       }`}
     >
-      <div className="rounded-xl border border-sky-300/20 bg-[#07111f]/88 px-3.5 py-3 text-xs shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
+      <div className="rounded-xl border border-sky-300/20 bg-[#07111f] px-3.5 py-3 text-xs shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
         <UkraineFrontLegendContent controlDate={controlDate} lodLabel={lodLabel} />
       </div>
     </div>

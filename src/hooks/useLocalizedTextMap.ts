@@ -5,7 +5,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import { isMostlyEnglish, isMostlyKorean, translateTextsBatch } from "@/lib/koreanTranslate";
 import { groupTranslationBatches } from "@/lib/translationChunks";
 
-type TextEntry = { key: string; text: string };
+export type TextEntry = { key: string; text: string };
 
 /**
  * 이미 번역한 글 — 컴포넌트·재실행을 넘어 재사용한다.
@@ -36,6 +36,61 @@ function sameMap(a: Map<string, string>, b: Map<string, string>): boolean {
   return true;
 }
 
+export type TranslateBatchFn = (texts: string[], lang: LabelLanguage) => Promise<string[]>;
+
+/**
+ * 번역이 필요한 항목만 골라 묶음 단위로 번역하고 키→번역문 맵을 만든다.
+ *
+ *  - 이미 목표 언어인 항목·빈 글은 맵에 넣지 않는다(호출부가 원문을 폴백으로 쓴다).
+ *  - 캐시에 있는 번역문은 바로 넣는다.
+ *  - 번역이 실패해 원문이 돌아온 글은 담지 않고 기억하지도 않는다 — 다음에 다시 시도한다.
+ *  - 취소되었으면 null을 돌려준다. 배치 루프 안에서 상태를 바꾸지 않으므로
+ *    호출부는 이 결과를 끝난 뒤 한 번만 setState 하면 된다(2026-12-25).
+ */
+export async function buildLocalizedTextMap(
+  entries: readonly TextEntry[],
+  lang: LabelLanguage,
+  translate: TranslateBatchFn = translateTextsBatch,
+  isCancelled: () => boolean = () => false,
+): Promise<Map<string, string> | null> {
+  const next = new Map<string, string>();
+  const needsWork: TextEntry[] = [];
+  for (const entry of entries) {
+    const trimmed = entry.text.trim();
+    if (!trimmed) continue;
+    if (lang === "ko" && isMostlyKorean(trimmed)) continue;
+    if (lang === "en" && isMostlyEnglish(trimmed)) continue;
+    const cached = translatedTextCache.get(cacheKeyOf(lang, trimmed));
+    if (cached != null) {
+      if (cached !== trimmed) next.set(entry.key, cached);
+      continue;
+    }
+    needsWork.push(entry);
+  }
+
+  // 요청 한 번은 항목 20개·4,000자 안으로 묶는다. 긴 A4 원문 전문을 한 호출에 밀어 넣어
+  // 서버 글자 수 상한에서 뒷부분이 번역되지 않고 원문으로 남던 문제를 막는다.
+  for (const slice of groupTranslationBatches(needsWork)) {
+    const translated = await translate(
+      slice.map((e) => e.text),
+      lang,
+    );
+    if (isCancelled()) return null;
+    slice.forEach((entry, idx) => {
+      const out = (translated[idx] ?? entry.text).trim();
+      const source = entry.text.trim();
+      // 번역이 실패해 원문이 돌아온 건 담지 않는다 — 다음에 다시 시도해야 한다
+      if (out && out !== source) {
+        next.set(entry.key, out);
+        rememberTranslation(lang, source, out);
+      }
+    });
+  }
+
+  if (isCancelled()) return null;
+  return next;
+}
+
 /** 사이드바·패널 표시용 — 제목·본문을 선택 언어로 번역 (캐시·배치) */
 export function useLocalizedTextMap(
   entriesInput: TextEntry[],
@@ -61,42 +116,9 @@ export function useLocalizedTextMap(
     let cancelled = false;
 
     void (async () => {
-      const next = new Map<string, string>();
-      const needsWork: TextEntry[] = [];
-      for (const entry of entries) {
-        const trimmed = entry.text.trim();
-        if (!trimmed) continue;
-        if (lang === "ko" && isMostlyKorean(trimmed)) continue;
-        if (lang === "en" && isMostlyEnglish(trimmed)) continue;
-        const cached = translatedTextCache.get(cacheKeyOf(lang, trimmed));
-        if (cached != null) {
-          if (cached !== trimmed) next.set(entry.key, cached);
-          continue;
-        }
-        needsWork.push(entry);
-      }
-
-      // 요청 한 번은 항목 20개·4,000자 안으로 묶는다. 긴 A4 원문 전문을 한 호출에 밀어 넣어
-      // 서버 글자 수 상한에서 뒷부분이 번역되지 않고 원문으로 남던 문제를 막는다.
-      for (const slice of groupTranslationBatches(needsWork)) {
-        const translated = await translateTextsBatch(
-          slice.map((e) => e.text),
-          lang,
-        );
-        if (cancelled) return;
-        slice.forEach((entry, idx) => {
-          const out = (translated[idx] ?? entry.text).trim();
-          const source = entry.text.trim();
-          // 번역이 실패해 원문이 돌아온 건 담지 않는다 — 다음에 다시 시도해야 한다
-          if (out && out !== source) {
-            next.set(entry.key, out);
-            rememberTranslation(lang, source, out);
-          }
-        });
-      }
-
+      const next = await buildLocalizedTextMap(entries, lang, translateTextsBatch, () => cancelled);
       // 배치마다 setState 하면 뉴스 목록·지구본이 번역 덩어리 수만큼 다시 그려진다.
-      if (cancelled) return;
+      if (cancelled || !next) return;
       setMap((prev) => (sameMap(prev, next) ? prev : next));
     })();
 
@@ -106,6 +128,11 @@ export function useLocalizedTextMap(
   }, [signature, entries, lang]);
 
   return map;
+}
+
+/** 테스트 전용 — 기억한 번역을 비운다 */
+export function __resetLocalizedTextCacheForTests(): void {
+  translatedTextCache.clear();
 }
 
 export function localizedDisplayText(

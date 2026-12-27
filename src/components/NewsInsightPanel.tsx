@@ -3,6 +3,12 @@
 import { FlashEvidence } from "@/components/globe/FlashEvidence";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNewsStreamContext } from "@/components/BottomIntelStack";
+import {
+  SHEET_ACTION,
+  SHEET_ACTION_PRIMARY,
+  SHEET_BACK,
+  sheetChipClass,
+} from "@/components/bottomNewsSheetUi";
 import type { NewsInsightSelectionItem } from "@/lib/news/newsInsightTypes";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { getUserAnthropicApiKey } from "@/lib/llm/userAnthropicKey";
@@ -32,6 +38,11 @@ type NewsInsightPanelProps = {
   lang: LabelLanguage;
   onClose: () => void;
   onApplyMap: (payload: NewsInsightApplyPayload) => void;
+  /**
+   * 하단 뉴스창에서 연 인사이트면 그 목록으로 돌아가는 「← 목록」을 단다(2026-12-25 필성 지시:
+   * 하단부에서 누른 창은 무조건 목록으로 돌아갈 수 있어야 한다).
+   */
+  onBackToList?: () => void;
 };
 
 type ApiResponse = Partial<NewsInsightPayload> & {
@@ -83,8 +94,8 @@ function ExcerptView({
         onClick={() => onHighlightClick(key, h.layerIds, h.bundleId)}
         className={`rounded px-0.5 transition ${
           active
-            ? "bg-amber-400/45 text-amber-50 ring-1 ring-amber-300/60"
-            : "bg-amber-400/20 text-amber-100 hover:bg-amber-400/35"
+            ? "bg-amber-300/35 text-white ring-1 ring-amber-300/60"
+            : "bg-amber-300/15 text-amber-50 underline decoration-amber-300/50 underline-offset-2 hover:bg-amber-300/25"
         }`}
         title={
           lang === "en"
@@ -101,7 +112,7 @@ function ExcerptView({
     nodes.push(<span key={`t-end`}>{excerpt.text.slice(cursor)}</span>);
   }
   return (
-    <p className="text-sm leading-6 text-slate-200/95 whitespace-pre-wrap">{nodes}</p>
+    <p className="whitespace-pre-wrap text-sm leading-6 text-white/80">{nodes}</p>
   );
 }
 
@@ -121,6 +132,7 @@ export function NewsInsightPanel({
   lang,
   onClose,
   onApplyMap,
+  onBackToList,
 }: NewsInsightPanelProps) {
   const en = lang === "en";
   const article = item.article;
@@ -251,16 +263,27 @@ export function NewsInsightPanel({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex items-start justify-between gap-2 border-b border-slate-600/30 pb-3">
+    <div className="flex h-full min-h-0 flex-col gap-4 text-white/80" data-news-insight-panel>
+      <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
         <div className="min-w-0">
-          <p className="text-micro uppercase tracking-[0.22em] text-amber-200/70">
+          {onBackToList ? (
+            <button
+              type="button"
+              onClick={onBackToList}
+              className={`mb-2 ${SHEET_BACK}`}
+              data-news-insight-back
+              aria-label={en ? "Back to the news list" : "뉴스 목록으로 돌아가기"}
+            >
+              {en ? "← List" : "← 목록"}
+            </button>
+          ) : null}
+          <p className="text-micro font-medium text-amber-200/80">
             {en ? "News insight" : "뉴스 인사이트"}
           </p>
-          <h2 className="mt-1 text-base font-semibold leading-snug text-slate-50">
+          <h2 className="mt-1 font-news-headline text-base font-semibold leading-snug text-white">
             {title}
           </h2>
-          <p className="mt-1 text-meta text-slate-400">
+          <p className="mt-1 text-meta text-white/55">
             {article.source}
             {article.pubDate ? ` · ${formatAge(article.pubDate, lang)}` : ""}
           </p>
@@ -268,7 +291,7 @@ export function NewsInsightPanel({
             href={article.link}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 text-caption font-medium text-sky-200 transition hover:border-sky-300/55 hover:bg-sky-500/20"
+            className={`mt-2 ${SHEET_ACTION}`}
           >
             {en ? "Open original ↗" : "원문 보기 ↗"}
           </a>
@@ -276,7 +299,7 @@ export function NewsInsightPanel({
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 rounded-lg border border-slate-500/30 px-2 py-1 text-meta text-slate-300 transition hover:border-slate-300/50 hover:text-slate-100"
+          className="shrink-0 rounded-md border border-white/15 px-2.5 py-1 text-meta text-white/70 transition hover:border-white/30 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-300/60"
           aria-label={en ? "Close" : "닫기"}
         >
           {en ? "Close" : "닫기"}
@@ -284,13 +307,13 @@ export function NewsInsightPanel({
       </div>
 
       <section className="space-y-2">
-        <h3 className="text-micro font-semibold uppercase tracking-wider text-slate-400">
+        <h3 className="text-micro font-semibold text-white/40">
           {en ? "Excerpt" : "발췌"}
         </h3>
         {loading && !payload ? (
           <div className="space-y-2" aria-busy>
-            <div className="h-4 animate-pulse rounded bg-slate-700/50" />
-            <div className="h-4 w-4/5 animate-pulse rounded bg-slate-700/40" />
+            <div className="h-4 animate-pulse rounded bg-white/10" />
+            <div className="h-4 w-4/5 animate-pulse rounded bg-white/5" />
           </div>
         ) : (
           (payload?.excerpts ?? []).map((ex, i) => (
@@ -308,34 +331,43 @@ export function NewsInsightPanel({
         )}
       </section>
 
-      {mode === "conflict" ? (
-        // 정세 기사: 기사에서 출발해 사진·싱크탱크·공식 원문까지 내려가는 근거 창(속보 데스크와 같은 구성)
-        <div className="rounded-md bg-[#f3e6c8] p-2 text-[#2a1c0a]" data-news-evidence>
-          <FlashEvidence
-            key={article.id}
-            en={en}
-            text={`${article.title}. ${title}. ${article.summary ?? ""}`}
-            at={Number.isFinite(Date.parse(article.pubDate)) ? Date.parse(article.pubDate) : Date.now()}
-            ownUrl={article.link}
-            newsPool={evidencePool}
-          />
-        </div>
-      ) : null}
+      <section className="space-y-2 border-y border-white/10 py-3">
+        <h3 className="text-micro font-semibold text-white/40">
+          {en ? "Insight" : "인사이트"}
+        </h3>
+        {loading ? (
+          <div className="space-y-2" aria-busy>
+            <div className="h-3 animate-pulse rounded bg-white/10" />
+            <div className="h-3 w-[92%] animate-pulse rounded bg-white/5" />
+            <div className="h-3 w-[80%] animate-pulse rounded bg-white/5" />
+          </div>
+        ) : (
+          <p className="whitespace-pre-wrap text-sm leading-6 text-white/85">
+            {payload?.insight ||
+              (en
+                ? "No insight yet."
+                : "인사이트가 아직 없습니다.")}
+          </p>
+        )}
+        {error ? (
+          <p className="text-meta text-rose-200">{error}</p>
+        ) : null}
+      </section>
 
-      <section className="space-y-2 rounded-lg border border-amber-400/20 bg-amber-950/20 p-3">
+      <section className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={!selectedAction}
             onClick={handleShowOnMap}
-            className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-caption font-semibold text-amber-50 transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`${SHEET_ACTION_PRIMARY} px-3 py-1 text-caption disabled:cursor-not-allowed disabled:opacity-40`}
           >
             {en ? "Show on map" : "지도에서 보기"}
           </button>
           {previewChips.map((c) => (
             <span
               key={c}
-              className="rounded-full border border-amber-300/25 bg-amber-400/10 px-2 py-0.5 text-micro text-amber-100/90"
+              className="rounded-full border border-white/15 px-2 py-0.5 text-micro text-white/70"
             >
               {c}
             </span>
@@ -343,7 +375,7 @@ export function NewsInsightPanel({
         </div>
         {otherActions.length > 1 ? (
           <div className="flex flex-wrap gap-1.5 pt-1">
-            <span className="w-full text-micro text-slate-500">
+            <span className="w-full text-micro text-white/40">
               {en ? "Other highlights" : "같은 기사 다른 하이라이트"}
             </span>
             {otherActions.map((a, i) => {
@@ -357,11 +389,7 @@ export function NewsInsightPanel({
                   key={`act-${i}`}
                   type="button"
                   onClick={() => setSelectedAction(a)}
-                  className={`rounded-full border px-2 py-0.5 text-micro transition ${
-                    selected
-                      ? "border-amber-300/50 bg-amber-400/20 text-amber-50"
-                      : "border-slate-500/30 bg-slate-800/40 text-slate-300 hover:border-slate-400/40"
-                  }`}
+                  className={sheetChipClass(Boolean(selected))}
                 >
                   {labels[0] ?? `Map ${i + 1}`}
                 </button>
@@ -371,28 +399,20 @@ export function NewsInsightPanel({
         ) : null}
       </section>
 
-      <section className="mt-auto space-y-2 border-t border-slate-600/25 pt-3">
-        <h3 className="text-micro font-semibold uppercase tracking-wider text-slate-400">
-          {en ? "Insight" : "인사이트"}
-        </h3>
-        {loading ? (
-          <div className="space-y-2" aria-busy>
-            <div className="h-3 animate-pulse rounded bg-slate-700/45" />
-            <div className="h-3 w-[92%] animate-pulse rounded bg-slate-700/35" />
-            <div className="h-3 w-[80%] animate-pulse rounded bg-slate-700/30" />
-          </div>
-        ) : (
-          <p className="text-sm leading-6 text-slate-200/90 whitespace-pre-wrap">
-            {payload?.insight ||
-              (en
-                ? "No insight yet."
-                : "인사이트가 아직 없습니다.")}
-          </p>
-        )}
-        {error ? (
-          <p className="text-meta text-rose-300/80">{error}</p>
-        ) : null}
-      </section>
+      {mode === "conflict" ? (
+        // 정세 기사: 기사에서 출발해 사진·싱크탱크·공식 원문까지 내려가는 근거 창(속보 데스크와 같은 구성).
+        // 속보 데스크는 양피지 위라 근거 창이 양피지 색을 쓴다. 여기서는 먹색 창 안이라 news-evidence-dark로 어둡게 읽는다.
+        <div className="news-evidence-dark border-t border-white/10 pt-3" data-news-evidence>
+          <FlashEvidence
+            key={article.id}
+            en={en}
+            text={`${article.title}. ${title}. ${article.summary ?? ""}`}
+            at={Number.isFinite(Date.parse(article.pubDate)) ? Date.parse(article.pubDate) : Date.now()}
+            ownUrl={article.link}
+            newsPool={evidencePool}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

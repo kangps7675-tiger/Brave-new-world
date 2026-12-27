@@ -2,8 +2,8 @@
  * CRINK 공개 핵심 기지 경량 3D — 순수 함수만 둔다(React·네트워크 없음).
  *
  * 무거운 정밀 3D 모델을 쓰지 않는다. MapLibre 기본 `fill-extrusion`으로 단순 각진
- * 블록(부두·활주로·돔·격납고)만 세우고, **줌 8 이상 근접할 때만** 돌출한다.
- * 줌 8 미만에서는 가벼운 다크 점만 보여 준다.
+ * 블록(부두·활주로·돔·격납고)만 세우고, **줌 6 이상** 근접할 때 돌출한다.
+ * 줌 6 미만에서는 가벼운 다크 점만 보여 준다.
  *
  * - 블록 배치는 유형별 고정 도면이다(실측 건물 도면이 아니라 상징 치수).
  * - 색은 국가별 다크 팔레트(`data/crinkBases`): 중 칠흑 · 러 버건디 · 이란 다크 올리브 · 북한 다크 애시.
@@ -23,8 +23,11 @@ import {
   type CrinkBaseKind,
 } from "@/data/crinkBases";
 
-/** 돌출이 올라오는 최소 줌. 이 아래는 점만 보인다. */
-export const CRINK_BASE_EXTRUSION_MIN_ZOOM = 8;
+/**
+ * 돌출이 올라오는 최소 줌. 이 아래는 점만 보인다.
+ * 2026-12-27 필성 지시(「군사시설도 마찬가지」)로 8 → 6 — 지상 전략시설 3D와 같은 시작 줌.
+ */
+export const CRINK_BASE_EXTRUSION_MIN_ZOOM = 6;
 /** 이 줌부터는 실제 OSM 건물 외곽선에 자리를 넘긴다. */
 export const CRINK_BASE_EXTRUSION_MAX_ZOOM = 14;
 /** 실제 건물과 겹치는 구간 — 여기서부터 블록이 옅어진다. */
@@ -169,12 +172,16 @@ export function buildCrinkBasePointFc(
 /**
  * fill-extrusion-height 식.
  * `["zoom"]`은 최상위 interpolate 입력으로만 쓴다(scripts/check-maplibre-expr.mjs).
+ * 2026-12-27 — 돌출 시작 줌을 6으로 낮추며 6 스톱(×48)을 앞에 붙였다.
+ * 6~8에서도 화면 위 높이가 8줌 때(×12)와 같은 1~1.5px 안팎으로 유지된다(상징 치수).
  */
 export function crinkBaseHeightExpression(): unknown[] {
   return [
     "interpolate",
     ["linear"],
     ["zoom"],
+    6,
+    ["*", ["get", "heightM"], 48],
     8,
     ["*", ["get", "heightM"], 12],
     10,

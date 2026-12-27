@@ -6,7 +6,9 @@ import {
   shippingLaneStroke,
   shippingLaneTypeToScalerank,
   SHIPPING_LANE_BLUE,
+  SHIPPING_LANE_BLUE_LIGHT,
   SHIPPING_LANE_CHOKE,
+  SHIPPING_LANE_CHOKE_LIGHT,
 } from "@/lib/shippingLaneStyle";
 
 function lane(
@@ -91,5 +93,21 @@ describe("shippingLaneStyle", () => {
     expect(shippingLaneTypeToScalerank("Major")).toBe(1);
     expect(shippingLaneTypeToScalerank("Middle")).toBe(2);
     expect(shippingLaneTypeToScalerank("Minor")).toBe(3);
+  });
+
+  it("끊기지 않게 실효 불투명도 확보 — 색 alpha ≥0.45(<0.6) × 코어 레이어 opacity 0.9 ≥0.4", () => {
+    for (const color of [
+      SHIPPING_LANE_BLUE,
+      SHIPPING_LANE_BLUE_LIGHT,
+      SHIPPING_LANE_CHOKE,
+      SHIPPING_LANE_CHOKE_LIGHT,
+    ]) {
+      const m = color.match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/);
+      expect(m).not.toBeNull();
+      const a = Number(m![4]);
+      expect(a).toBeGreaterThanOrEqual(0.45);
+      expect(a).toBeLessThan(0.6);
+      expect(a * 0.9).toBeGreaterThanOrEqual(0.4);
+    }
   });
 });

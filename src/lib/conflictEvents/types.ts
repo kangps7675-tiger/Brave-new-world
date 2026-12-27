@@ -13,6 +13,7 @@ export type ConflictEventCategory =
 export type ConflictTheater =
   | "ukraine"
   | "iran"
+  | "yemen"
   | "lebanon"
   | "syria"
   | "taiwan"

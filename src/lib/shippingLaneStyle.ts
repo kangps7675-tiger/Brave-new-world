@@ -10,16 +10,20 @@
 import type { TransportPath } from "@/data/geoTypes";
 import { CHOKEPOINTS } from "@/data/chokepoints";
 
-/** 바다 위 기본 항로 — 범례(`#38bdf8`)와 같은 톤의 반투명 오션 블루 실선 */
-export const SHIPPING_LANE_BLUE = "rgba(56, 189, 248, 0.24)";
-export const SHIPPING_LANE_BLUE_LIGHT = "rgba(3, 105, 161, 0.40)";
+/**
+ * 바다 위 기본 항로 — 2026-12-27 OSINT 3계열 위계: 시안 계열 얇은 실선.
+ * alpha 0.32 → 0.46: 코어 레이어 opacity 0.42 → 0.9와 함께 실효 alpha를 0.13 → 0.41로 올려
+ * 0.4px 시절 끊겨 보이던 해상 항로가 이어진 실선으로 보이게 한다(0.6 미만 유지 — 겹침 밀도로 읽힘).
+ */
+export const SHIPPING_LANE_BLUE = "rgba(47, 196, 255, 0.46)";
+export const SHIPPING_LANE_BLUE_LIGHT = "rgba(3, 105, 161, 0.54)";
 
 /**
- * 병목(초크) 구간 — 같은 파랑 계열에서 한 단계 밝은 하늘색.
+ * 병목(초크) 구간 — 같은 시안 계열에서 한 단계 밝은 하늘색.
  * 붉은 틴트는 경보·분쟁 빨강과 섞여 보여서 쓰지 않는다.
  */
-export const SHIPPING_LANE_CHOKE = "rgba(147, 197, 253, 0.44)";
-export const SHIPPING_LANE_CHOKE_LIGHT = "rgba(7, 89, 133, 0.52)";
+export const SHIPPING_LANE_CHOKE = "rgba(125, 232, 255, 0.58)";
+export const SHIPPING_LANE_CHOKE_LIGHT = "rgba(7, 89, 133, 0.58)";
 
 /** @deprecated 이름만 유지 — SHIPPING_LANE_BLUE 사용 */
 export const SHIPPING_LANE_CYAN = SHIPPING_LANE_BLUE;

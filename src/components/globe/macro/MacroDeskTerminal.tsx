@@ -14,6 +14,15 @@ import {
 } from "@/lib/chartRanges";
 import { FreightSupplyDesk, SovereignRatesDesk } from "@/components/globe/macro/RatesFreightDesk";
 import { TreasuryAuctionsBlock } from "@/components/globe/macro/TreasuryAuctionsBlock";
+import { TrendSparkline } from "@/components/globe/charts/TrendSparkline";
+import { useTrendHover } from "@/components/globe/charts/useTrendHover";
+import { TrendTooltip } from "@/components/globe/charts/TrendTooltip";
+import {
+  buildTrendSegments,
+  buildTrendTooltip,
+  trendColorForDirection,
+  type TrendPoint,
+} from "@/lib/trendChart";
 import { formatM2Month, formatM2SignedPct, formatM2Trillion } from "@/components/globe/macro/M2LiquidityChart";
 import {
   DIRECTION_LABEL,
@@ -25,7 +34,6 @@ import {
   formatUsdBn,
   PercentileMeter,
   ZONE_LABEL,
-  ZONE_SPARK,
   ZONE_TONE,
 } from "@/components/globe/macro/LiquidityCotStrip";
 import {
@@ -38,7 +46,6 @@ import {
 import { useLiquidityCotFeed } from "@/components/globe/macro/useLiquidityCotFeed";
 import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
 import { useMacroDeskFeed } from "@/components/globe/macro/useMacroDeskFeed";
-import { sparklinePoints } from "@/lib/breakingMarketLink";
 import { COT_SOURCE_URL, type CftcCotPayload, type CotMarket, type CotPosition } from "@/lib/cftcCot";
 import { LIQUIDITY_SOURCE_URLS, type DollarLiquidityPayload, type LiquiditySeries } from "@/lib/dollarLiquidity";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -81,6 +88,7 @@ const UP = "#34d399";
 const DOWN = "#ef4444";
 const MUTED = "#64748b";
 const GRID = "#1e293b";
+const EMPTY_AXIS: number[] = [];
 
 function signedTone(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "text-cv-termMuted";
@@ -175,9 +183,15 @@ export function M2DeskFullView({
   const sliced = slicePointsByTimeframeDate(history, timeframe);
   const chartPoints = sliced.length >= 2 ? sliced : history;
   const tfLabel = chartTimeframeLabel(timeframe, lang);
-  const geo = ok && payload && chartPoints.length >= 2
+  /* 2026-12-27 지시: 인접 구간(i−1 → i) 기준 오르면 초록·내리면 빨강 선 + 호버 툴팁(시각·값·직전 대비) */
+  const finitePoints = chartPoints.filter((point) => Number.isFinite(point.valueTrillion));
+  const trendPoints: TrendPoint[] = finitePoints.map((point) => ({
+    value: point.valueTrillion,
+    date: formatM2Month(point.date),
+  }));
+  const geo = ok && payload && finitePoints.length >= 2
     ? areaChartGeometry(
-        chartPoints.map((point) => point.valueTrillion),
+        finitePoints.map((point) => point.valueTrillion),
         {
           width: M2_FULL_VIEW.width,
           height: M2_FULL_VIEW.height,
@@ -185,9 +199,43 @@ export function M2DeskFullView({
           padRight: 66,
           padTop: 18,
           padBottom: 26,
-          labels: chartPoints.map((point) => point.date),
+          labels: finitePoints.map((point) => point.date),
         },
       )
+    : null;
+  const chartXs = geo ? geo.points.map((point) => point.x) : EMPTY_AXIS;
+  const chartYs = geo ? geo.points.map((point) => point.y) : EMPTY_AXIS;
+  const {
+    hover,
+    onMouseMove,
+    onMouseLeave,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
+  } = useTrendHover(chartXs, chartYs);
+  const segments = geo
+    ? buildTrendSegments(geo.points.map((point) => ({ x: point.x, y: point.y, value: point.value })))
+    : [];
+  const firstValue = trendPoints[0]?.value ?? null;
+  const lastValue = trendPoints[trendPoints.length - 1]?.value ?? null;
+  const areaDirection =
+    firstValue == null || lastValue == null || firstValue === lastValue
+      ? "flat"
+      : lastValue > firstValue
+        ? "up"
+        : "down";
+  const areaColor = trendColorForDirection(areaDirection);
+  const lastSegmentColor = segments.length > 0 ? segments[segments.length - 1]!.color : MUTED;
+  const hoverTip = hover
+    ? buildTrendTooltip({
+        points: trendPoints,
+        index: hover.index,
+        formatValue: (value) => `$${value.toFixed(2)}T`,
+        formatDelta: (delta) => `${delta > 0 ? "+" : delta < 0 ? "-" : ""}$${Math.abs(delta).toFixed(2)}T`,
+        lang,
+      })
     : null;
 
   return (
@@ -280,11 +328,18 @@ export function M2DeskFullView({
                     : `미국 M2 통화량 ${tfLabel} 추이 (월간 ${chartPoints.length}점) 영역 그래프, 최신 ${formatM2Trillion(latest.valueTrillion)}`
                 }
                 className="block h-auto w-full overflow-visible"
+                onMouseMove={onMouseMove}
+                onMouseLeave={onMouseLeave}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerCancel}
+                onPointerLeave={onPointerLeave}
               >
                 <defs>
                   <linearGradient id="m2-desk-full-area-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={stroke} stopOpacity="0.3" />
-                    <stop offset="100%" stopColor={stroke} stopOpacity="0.02" />
+                    <stop offset="0%" stopColor={areaColor} stopOpacity="0.22" />
+                    <stop offset="100%" stopColor={areaColor} stopOpacity="0.02" />
                   </linearGradient>
                 </defs>
                 {[geo.dataMax, (geo.dataMax + geo.dataMin) / 2, geo.dataMin].map((level, index) => {
@@ -317,16 +372,48 @@ export function M2DeskFullView({
                 })}
 
                 <path d={geo.areaPath} fill="url(#m2-desk-full-area-fill)" data-m2-full-area />
-                <path
-                  d={geo.linePath}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  data-m2-full-line
-                />
-                <circle cx={geo.last.x} cy={geo.last.y} r="3" fill={stroke} />
+                <g data-m2-full-line>
+                  {segments.map((segment) => (
+                    <line
+                      key={segment.index}
+                      x1={segment.x1.toFixed(2)}
+                      y1={segment.y1.toFixed(2)}
+                      x2={segment.x2.toFixed(2)}
+                      y2={segment.y2.toFixed(2)}
+                      stroke={segment.color}
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      data-trend-segment={segment.direction}
+                      data-trend-from={segment.from}
+                      data-trend-to={segment.to}
+                    />
+                  ))}
+                </g>
+                <circle cx={geo.last.x} cy={geo.last.y} r="3" fill={lastSegmentColor} />
+                {hover && geo.points[hover.index] ? (
+                  <g data-m2-full-hover>
+                    <line
+                      data-m2-full-crosshair
+                      x1={geo.points[hover.index]!.x}
+                      x2={geo.points[hover.index]!.x}
+                      y1={geo.plot.top}
+                      y2={geo.plot.bottom}
+                      stroke="#94a3b8"
+                      strokeOpacity="0.5"
+                      strokeWidth="1"
+                      strokeDasharray="3 3"
+                    />
+                    <circle
+                      data-m2-full-hover-dot
+                      cx={geo.points[hover.index]!.x}
+                      cy={geo.points[hover.index]!.y}
+                      r="3.4"
+                      fill={segments[hover.index - 1]?.color ?? MUTED}
+                      stroke="#02040a"
+                      strokeWidth="1.2"
+                    />
+                  </g>
+                ) : null}
                 <text
                   x={geo.last.x + 6}
                   y={Math.min(Math.max(geo.last.y + 3, geo.plot.top + 10), geo.plot.bottom)}
@@ -357,6 +444,9 @@ export function M2DeskFullView({
                   );
                 })}
               </svg>
+            ) : null}
+            {hover && hoverTip ? (
+              <TrendTooltip anchor={hover} tip={hoverTip} lang={lang} />
             ) : null}
           </div>
 
@@ -612,22 +702,23 @@ function LiquidityFullCard({
   );
 }
 
-function CotFullSpark({ history, zone }: { history: readonly number[]; zone: CotPosition["zone"] }) {
-  const points = sparklinePoints(history, 120, 24, 2);
-  if (!points) {
+function CotFullSpark({ history }: { history: readonly number[]; zone: CotPosition["zone"] }) {
+  /* 2026-12-27 지시: 주간 추이선도 오른 주는 초록·내린 주는 빨강(인접 구간별) — 호버 툴팁은 시각 미확인 */
+  const points: TrendPoint[] = history.map((value) => ({ value }));
+  if (points.length < 2) {
     return <span className="font-mono text-micro text-cv-termMuted">—</span>;
   }
   return (
-    <svg width={120} height={24} viewBox="0 0 120 24" className="shrink-0" aria-hidden data-cot-full-spark>
-      <polyline
-        fill="none"
-        stroke={ZONE_SPARK[zone]}
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
-      />
-    </svg>
+    <TrendSparkline
+      points={points}
+      width={120}
+      height={24}
+      pad={2}
+      lineWidth={1.4}
+      formatValue={(value) => formatContracts(value)}
+      className="shrink-0"
+      dataAttrs={{ "data-cot-full-spark": "" }}
+    />
   );
 }
 

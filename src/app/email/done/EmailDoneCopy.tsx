@@ -94,6 +94,16 @@ const COPY: Record<string, { ko: Copy; en: Copy }> = {
       note: "If you are still receiving the briefing, your subscription is unchanged.",
     },
   },
+  error: {
+    ko: {
+      title: "일시적인 서버 오류로 확인을 마치지 못했습니다",
+      body: "잠시 뒤 같은 링크를 다시 열어 주세요.",
+    },
+    en: {
+      title: "A temporary server error stopped the confirmation",
+      body: "Please open the same link again in a moment.",
+    },
+  },
 };
 
 export function EmailDoneCopy({ result }: { result?: string }) {

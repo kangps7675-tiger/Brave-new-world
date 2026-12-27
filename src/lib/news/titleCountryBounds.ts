@@ -21,6 +21,12 @@ const COUNTRIES: Array<{ re: RegExp; box: Bounds }> = [
   { re: /\bbahrain\w*\b|바레인/i, box: { west: 50.3, south: 25.8, east: 50.8, north: 26.4 } },
   { re: /\bukrain\w*\b|우크라이나/i, box: { west: 22, south: 44.3, east: 40.3, north: 52.4 } },
   { re: /\btaiwan\w*\b|대만/i, box: { west: 118, south: 21.8, east: 122.1, north: 26.5 } },
+  // 2026-12-26 점검: 미얀마 기사의 「tyre」(타이어)가 레바논 티레로 찍혔다. 전선 피드가 자주 다루는 나라를 더한다.
+  // 「수단」은 한국어에서 「방법」이라는 흔한 낱말이라 영어 꼴만 본다
+  { re: /\bmyanmar\b|\bburm(?:a|ese)\b|미얀마/i, box: { west: 92.1, south: 9.6, east: 101.2, north: 28.6 } },
+  { re: /\bsudan\w*\b/i, box: { west: 21.8, south: 3.4, east: 38.7, north: 22.3 } },
+  { re: /\bafghan\w*\b|아프가니스탄/i, box: { west: 60.4, south: 29.3, east: 75.1, north: 38.6 } },
+  { re: /\bpakistan\w*\b|파키스탄/i, box: { west: 60.8, south: 23.6, east: 77.9, north: 37.1 } },
 ];
 
 /** 제목이 가리키는 나라 상자들. 나라 이름이 없으면 빈 배열. */

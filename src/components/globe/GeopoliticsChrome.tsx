@@ -350,12 +350,18 @@ export function GeopoliticsMapChrome({
           onClose={onCloseDisputeLegend}
         />
       ) : null}
+      {/*
+        2026-12-27 겹침 수리 — 예전에는 이 범례 줄도 `.cv-bottom-chrome-above-stack`을 썼다.
+        하단 기둥(「▴ 레이어 · 상태」 + 면책 한 줄, DashboardOverlayHost)과 같은 앵커·같은 z-20이라
+        범례 알약이 기둥 뒤에 깔려 글자가 잘렸다. 이제 기둥 실제 높이(`--bottom-slim-stack-height`)만큼
+        위로 올려 세운다(`.cv-bottom-chrome-above-slim`).
+      */}
       {!intelSheetOpen &&
         !showLeftPanel &&
         !selected &&
         !regionNavSelection &&
         !isUkraineTheaterFocus && (
-          <div className="cv-bottom-chrome-above-stack pointer-events-none z-20 flex flex-wrap items-center justify-center gap-2">
+          <div className="cv-bottom-chrome-above-slim pointer-events-none z-20 flex flex-wrap items-center justify-center gap-2">
             {isEconomyViewer ? (
               <MapLegend variant="economy" defaultOpen={false} />
             ) : (

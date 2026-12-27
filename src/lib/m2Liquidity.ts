@@ -297,17 +297,21 @@ export function summarizeM2Weekly(
 
 /**
  * 24점 시리즈에서 YoY % 점을 거슬러 계산한다 — 12개월 전 점이 있는 구간만.
- * 점이 13개 미만이면 빈 배열.
+ * 점이 13개 미만이면 빈 배열. 관측월(date)을 함께 돌려주어 호버 툴팁이 시각을 적을 수 있게 한다.
  */
-export function yoySparklineFromSeries(series: readonly M2SeriesPoint[]): number[] {
-  const out: number[] = [];
+export function yoyPointsFromSeries(series: readonly M2SeriesPoint[]): Array<{ date: string; value: number }> {
+  const out: Array<{ date: string; value: number }> = [];
   for (let i = 12; i < series.length; i += 1) {
     const base = series[i - 12]!;
     const value = series[i]!;
     if (base.valueTrillion === 0) continue;
-    out.push(round(((value.valueTrillion / base.valueTrillion) - 1) * 100, 2));
+    out.push({ date: value.date, value: round(((value.valueTrillion / base.valueTrillion) - 1) * 100, 2) });
   }
   return out;
+}
+
+export function yoySparklineFromSeries(series: readonly M2SeriesPoint[]): number[] {
+  return yoyPointsFromSeries(series).map((point) => point.value);
 }
 
 export function emptyM2LiquidityPayload(error: string): M2LiquidityPayload {

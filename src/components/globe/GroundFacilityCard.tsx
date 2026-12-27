@@ -144,7 +144,7 @@ export function GroundFacilityCard({
   return (
     <div
       data-testid="ground-facility-card"
-      className="pointer-events-auto w-[min(23rem,92vw)] max-h-[min(60vh,26rem)] overflow-y-auto rounded-[3px] border border-white/15 bg-[#070b12]/95 px-3 py-2.5 text-white shadow-2xl backdrop-blur-sm"
+      className="pointer-events-auto w-[min(23rem,92vw)] max-h-[min(60vh,26rem)] overflow-y-auto rounded-[3px] border border-white/15 bg-[#070b12] px-3 py-2.5 text-white shadow-2xl"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">

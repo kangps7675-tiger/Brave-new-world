@@ -10,7 +10,7 @@ type Flight = {
   lng: number;
   altitude: number;
   durationMs: number;
-  camera?: { pitch?: number; bearing?: number };
+  camera?: { pitch?: number; bearing?: number; padding?: { top: number; right: number; bottom: number; left: number } };
 };
 
 /** 가짜 지도 — 카메라·이벤트·타이머를 테스트가 직접 움직인다 */
@@ -378,5 +378,76 @@ describe("flyThenOpen 시퀀스 — 날아간 뒤 멈추고, 그다음에 창이
     vi.advanceTimersByTime(FLY_OPEN.capMs + FLY_OPEN.pulseHoldMs);
     expect(openBrief).not.toHaveBeenCalled();
     expect(openAnother).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("옆으로 열기 — 지도가 날아가는 동안 창이 같이 들어온다", () => {
+  const PAD = { top: 0, right: 640, bottom: 0, left: 0 };
+
+  it("비행을 걸자마자 창을 열고, 끝 자세에 지도 여백을 싣는다", () => {
+    const h = harness();
+    const onLanded = vi.fn();
+    h.sequencer.run({ coords: HORMUZ, open: h.open, openWithFlight: true, padding: PAD, onLanded });
+
+    expect(h.flights).toHaveLength(1);
+    expect(h.flights[0]!.camera?.padding).toEqual(PAD);
+    // 착지를 기다리지 않는다
+    expect(h.openCount).toBe(1);
+    expect(onLanded).not.toHaveBeenCalled();
+
+    h.moveCamera({ lat: HORMUZ.lat, lng: HORMUZ.lng, altitude: h.flights[0]!.altitude });
+    h.endMove();
+    // 착지 — 펄스·착지 알림은 그대로 착지 때
+    expect(h.pulses).toEqual([[HORMUZ.lat, HORMUZ.lng]]);
+    expect(onLanded).toHaveBeenCalledTimes(1);
+
+    // 펄스 대기가 끝나도 창을 다시 열지 않는다
+    vi.advanceTimersByTime(FLY_OPEN.pulseHoldMs);
+    expect(h.openCount).toBe(1);
+    expect(h.listeners.skipListeners.size).toBe(0);
+  });
+
+  it("착지 신호가 없어도 상한 타이머가 착지 알림을 낸다", () => {
+    const h = harness();
+    const onLanded = vi.fn();
+    h.sequencer.run({ coords: HORMUZ, open: h.open, openWithFlight: true, padding: PAD, onLanded });
+    vi.advanceTimersByTime(FLY_OPEN.capMs);
+    expect(onLanded).toHaveBeenCalledTimes(1);
+    expect(h.openCount).toBe(1);
+  });
+
+  it("이미 그 자리를 보고 있어도 짧게 움직여 여백을 건다 — 사건 자리가 창 뒤에 숨지 않게", () => {
+    const h = harness();
+    const onLanded = vi.fn();
+    h.sequencer.run({
+      coords: { lat: SEOUL.lat, lng: SEOUL.lng },
+      altitude: SEOUL.altitude,
+      open: h.open,
+      openWithFlight: true,
+      padding: PAD,
+      onLanded,
+    });
+    expect(h.flights).toHaveLength(1);
+    expect(h.flights[0]!.durationMs).toBe(FLY_OPEN.minMs);
+    expect(h.flights[0]!.altitude).toBe(SEOUL.altitude);
+    expect(h.flights[0]!.camera?.padding).toEqual(PAD);
+    // 짧은 홉이라 바람 소리는 내지 않는다
+    expect(h.flightSounds).toHaveLength(0);
+    expect(h.openCount).toBe(1);
+  });
+
+  it("좌표가 없으면 날지 않고 열며, 착지 알림도 바로 낸다", () => {
+    const h = harness();
+    const onLanded = vi.fn();
+    h.sequencer.run({ coords: null, open: h.open, openWithFlight: true, padding: PAD, onLanded });
+    expect(h.flights).toHaveLength(0);
+    expect(h.openCount).toBe(1);
+    expect(onLanded).toHaveBeenCalledTimes(1);
+  });
+
+  it("여백을 안 주면 예전 비행처럼 여백을 싣지 않는다", () => {
+    const h = harness();
+    h.sequencer.run({ coords: HORMUZ, open: h.open });
+    expect(h.flights[0]!.camera).not.toHaveProperty("padding");
   });
 });

@@ -43,6 +43,8 @@ export type UseGlobeOverlayModelOptions = {
   navareaHatchPaths: TransportPath[];
   /** 군사훈련·실사격 통제구역 (앰버 빗금) */
   militaryZonePaths: TransportPath[];
+  /** 미사일·발사체 낙하/탄착 위험구역 (빨간 점선 경계 + 앰버 빗금) */
+  launchHazardPaths: TransportPath[];
   exerciseHatchPaths: TransportPath[];
   shipMoveTrailPaths: TransportPath[];
   gevTrackPath: TransportPath | null;
@@ -75,6 +77,7 @@ export type UseGlobeOverlayModelOptions = {
   russiaStrikeIncidentMarkers: HtmlOverlayMarker[];
   europeDroneIncidentMarkers: HtmlOverlayMarker[];
   conflictEventMarkers: HtmlOverlayMarker[];
+  firmsCrossCheckMarkers: HtmlOverlayMarker[];
   reconSatelliteMarkers: HtmlOverlayMarker[];
   strategicPostureMarkers: HtmlOverlayMarker[];
   strategicOverviewCalloutMarkers: HtmlOverlayMarker[];
@@ -132,6 +135,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     ukmtoHatchPaths,
     navareaHatchPaths,
     militaryZonePaths,
+    launchHazardPaths,
     exerciseHatchPaths,
     shipMoveTrailPaths,
     gevTrackPath,
@@ -163,6 +167,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     russiaStrikeIncidentMarkers,
     europeDroneIncidentMarkers,
     conflictEventMarkers,
+    firmsCrossCheckMarkers,
     reconSatelliteMarkers,
     strategicPostureMarkers,
     strategicOverviewCalloutMarkers,
@@ -228,6 +233,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...ukmtoHatchPaths,
       ...navareaHatchPaths,
       ...militaryZonePaths,
+      ...launchHazardPaths,
       ...exerciseHatchPaths,
       ...shipMoveTrailPaths,
       ...(gevTrackPath ? [gevTrackPath] : []),
@@ -251,6 +257,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ukmtoHatchPaths,
       navareaHatchPaths,
       militaryZonePaths,
+      launchHazardPaths,
       exerciseHatchPaths,
       shipMoveTrailPaths,
       gevTrackPath,
@@ -266,7 +273,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     ],
   );
 
-  useDepsProbe("htmlOverlayMarkers", () => ({ airportPortHtmlMarkers, chinaTheaterIncidentMarkers, koreaMissileIncidentMarkers, russiaStrikeIncidentMarkers, europeDroneIncidentMarkers, conflictEventMarkers, reconSatelliteMarkers, visibleCasualtySkullMarkers, exerciseHtmlMarkers, financialHubMarkers, reefWatchFeatureMarkers, reefWatchTrafficMarkers, frictionPinMarkers, frictionStageMarkers, shipMoveHtmlMarkers, navalActivityMarkers, landActivityMarkers, gdeltTagHtmlMarkers, newsStreamNeonMarkers, newsInsightCalloutMarkers, telegramNeonMarkers, globePoints, neptunHtmlMarkers, neptunImpactHtmlMarkers, nuclearStockpileMarkers, situationCalloutMarkers, ukraineSettlementHtmlMarkers, usCarrierHtmlMarkers, strategicPostureMarkers, strategicOverviewCalloutMarkers, energyAnomalyMarkers }));
+  useDepsProbe("htmlOverlayMarkers", () => ({ airportPortHtmlMarkers, chinaTheaterIncidentMarkers, koreaMissileIncidentMarkers, russiaStrikeIncidentMarkers, europeDroneIncidentMarkers, conflictEventMarkers, firmsCrossCheckMarkers, reconSatelliteMarkers, visibleCasualtySkullMarkers, exerciseHtmlMarkers, financialHubMarkers, reefWatchFeatureMarkers, reefWatchTrafficMarkers, frictionPinMarkers, frictionStageMarkers, shipMoveHtmlMarkers, navalActivityMarkers, landActivityMarkers, gdeltTagHtmlMarkers, newsStreamNeonMarkers, newsInsightCalloutMarkers, telegramNeonMarkers, globePoints, neptunHtmlMarkers, neptunImpactHtmlMarkers, nuclearStockpileMarkers, situationCalloutMarkers, ukraineSettlementHtmlMarkers, usCarrierHtmlMarkers, strategicPostureMarkers, strategicOverviewCalloutMarkers, energyAnomalyMarkers }));
 
   const htmlOverlayMarkers = useMemo<HtmlOverlayMarker[]>(() => {
     // GDELT 위치 핀(globePoints·gdeltTagHtmlMarkers)과 군용기·민항기·선박(AIS)은 여기 없다 —
@@ -298,6 +305,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...russiaStrikeIncidentMarkers,
       ...europeDroneIncidentMarkers,
       ...conflictEventMarkers,
+      ...firmsCrossCheckMarkers,
       ...reconSatelliteMarkers,
       ...strategicPostureMarkers,
       ...strategicOverviewCalloutMarkers,
@@ -319,6 +327,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     russiaStrikeIncidentMarkers,
     europeDroneIncidentMarkers,
     conflictEventMarkers,
+    firmsCrossCheckMarkers,
     reconSatelliteMarkers,
     visibleCasualtySkullMarkers,
     exerciseHtmlMarkers,

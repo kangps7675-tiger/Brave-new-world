@@ -42,6 +42,7 @@ export function stubStockTickers(): StockTickerItem[] {
     changePercent: null,
     changeBasis: "prev-day",
     asOf: null,
+    marketCap: null,
     change1mPercent: null,
     change3mPercent: null,
     sparkline: [],
@@ -259,12 +260,17 @@ function toTickerItem(
     : prevDayChangePercent(quote, sparkline);
   const quoteTimeMs = extended?.timeMs ?? regularTimeMs;
   const delayRaw = finiteNumber(quote?.exchangeDataDelayedBy);
+  // 실제 시가총액 — Yahoo가 이미 준 quote 응답의 marketCap을 그대로 옮긴다(추가 호출 없음).
+  // 주식이 아니거나(Yahoo가 안 주거나) 값이 양수가 아니면 null — 지어내지 않는다.
+  const marketCapRaw = finiteNumber(quote?.marketCap);
+  const marketCap = marketCapRaw != null && marketCapRaw > 0 ? marketCapRaw : null;
 
   return {
     symbol: config.symbol,
     label: config.label,
     price,
     changePercent,
+    marketCap,
     changeBasis: "prev-day",
     asOf: price != null ? yahooAsOf(quote, sparklineAt) : null,
     quoteSource: price != null ? "yahoo" : undefined,

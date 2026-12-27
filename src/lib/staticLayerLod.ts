@@ -19,8 +19,9 @@ export const SHIPPING_LANE_MAX_BY_TIER: Record<GlobeLodTier, number> = {
  * global=0이면 기본 카메라(부트 alt~2.85)에서 토글이 죽은 것처럼 보임.
  */
 export const STATIC_POINT_MAX_BY_TIER: Record<GlobeLodTier, number> = {
-  global: 56,
-  continent: 120,
+  // 2026-12-27 시안 — 첫 지구본 화면에서도 인프라 점(정유·LNG·IXP·데이터센터·댐)이 보이게 넉넉히
+  global: 96,
+  continent: 140,
   regional: 300,
   near: 800,
   village: 2000,
@@ -45,8 +46,9 @@ export const RESOURCE_DEPOSIT_MAX_BY_TIER: Record<GlobeLodTier, number> = {
 };
 
 export const SUBMARINE_CABLE_MAX_BY_TIER: Record<GlobeLodTier, number> = {
-  global: 36,
-  continent: 64,
+  // 해저케이블 80구간 전체 — 2026-12-27 시안: 첫 지구본 화면에서 바다를 가로지르는 선이 보이게
+  global: 80,
+  continent: 80,
   regional: 140,
   near: 280,
   village: 520,
@@ -79,8 +81,8 @@ export const SUBSEA_PIPELINE_MAX_BY_TIER: Record<GlobeLodTier, number> = {
 
 /** 광물·자원·GEM — 전역에서도 전략 거점 표시 */
 export const RESOURCE_POINT_MAX_BY_TIER: Record<GlobeLodTier, number> = {
-  global: 48,
-  continent: 72,
+  global: 64,
+  continent: 80,
   regional: 110,
   near: 160,
   village: 240,

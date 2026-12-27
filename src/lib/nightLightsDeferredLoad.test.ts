@@ -42,12 +42,11 @@ function makeManualScheduler() {
 }
 
 describe("야경 GeoJSON 유휴 분산 로드 스케줄러", () => {
-  it("처음 보이는 줌이 낮은 파일부터 붙인다 — heat, urban, places, roads, roadsMinor", () => {
+  it("처음 보이는 줌이 낮은 파일부터 붙인다 — glow, heat, places, roads, roadsMinor", () => {
     const all = nightLightsSourceKeysFor(false);
-    expect(NIGHT_LIGHTS_DEFERRED_ORDER).toEqual(["heat", "urban", "places", "roads", "roadsMinor"]);
+    expect(NIGHT_LIGHTS_DEFERRED_ORDER).toEqual(["glow", "heat", "places", "roads", "roadsMinor"]);
     expect(orderNightLightsForDeferredLoad(all)).toEqual([
-      "heat",
-      "urban",
+      "glow",
       "places",
       "roads",
       "roadsMinor",
@@ -55,7 +54,6 @@ describe("야경 GeoJSON 유휴 분산 로드 스케줄러", () => {
     // 약한 기기 목록(roadsMinor 없음)도 같은 규칙으로 정렬된다
     expect(orderNightLightsForDeferredLoad(nightLightsSourceKeysFor(true))).toEqual([
       "heat",
-      "urban",
       "places",
       "roads",
     ]);
@@ -123,12 +121,14 @@ describe("렌더링 3차 최적화 배선", () => {
     expect(src).toContain("ground-osm-line-glow");
   });
 
-  it("일반 3D fill-extrusion은 지역 스케일(8+)부터만 올리고, 선택·전략 핵시설 레이어는 6.5부터 유지", () => {
-    expect(GROUND_FACILITY_MIN_ZOOM).toBe(6.5);
-    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(8);
+  it("전략·군사시설 3D는 중줌(6+)부터 올리고, 선택·전략 핵시설 레이어는 5.5부터 유지 — 저줌(2~4)은 안 켜진다", () => {
+    expect(GROUND_FACILITY_MIN_ZOOM).toBe(5.5);
+    expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBe(6);
     expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBeGreaterThan(GROUND_FACILITY_MIN_ZOOM);
     expect(GROUND_FACILITY_EXTRUSION_MIN_ZOOM).toBeLessThanOrEqual(GROUND_FACILITY_MAX_ZOOM);
     expect(GROUND_STRATEGIC_NUCLEAR_MIN_ZOOM).toBe(GROUND_FACILITY_MIN_ZOOM);
+    // 전 세계 저줌(2~4)에서 GPU를 쓰지 않는다 — 무장 하한은 5.5 그대로
+    expect(GROUND_FACILITY_MIN_ZOOM).toBeGreaterThan(4);
 
     const src = readFileSync(join(ROOT, "src/components/globe/GroundInfraLayers.tsx"), "utf-8");
     const extrusion = src.slice(

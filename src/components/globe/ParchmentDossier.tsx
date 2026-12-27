@@ -50,7 +50,6 @@ import { UserIndexScrapButton, UserIndexSurface } from "@/components/index/UserI
 import { EventShareBar } from "@/components/globe/EventShareBar";
 import { CaseComments } from "@/components/CaseComments";
 import { useVerdictFlips } from "@/components/globe/hooks/useVerdictFlips";
-import { openDeepReport } from "@/lib/deepReportOpen";
 import { DossierSignalCard } from "@/components/globe/DossierSignalCard";
 import { CrossVerifyBadges, DossierCrossVerify } from "@/components/globe/DossierCrossVerify";
 import { IntelEscalationBadge } from "@/components/globe/IntelEscalationBadge";
@@ -181,6 +180,11 @@ export type ParchmentDossierProps = {
   onBack?: () => void;
   /** 화면을 가득 채우는 브리핑 모드 — 넓은 2단, 큰 사진·사건 지도 */
   wide?: boolean;
+  /**
+   * 옆으로 연 창(화면 오른쪽 일부, components/globe/DossierSideFrame) — 창이 좁으니 2단을 접고 한 줄로 쌓는다.
+   * 화면 너비 기준 lg 2단은 창 너비를 모르기 때문에, 좁은 창에서 본문 칸이 너무 좁아진다.
+   */
+  stacked?: boolean;
   /** 폰: 창을 접고 지도를 보여 준다 */
   onMinimize?: () => void;
   onGoToLocation?: () => void;
@@ -695,6 +699,7 @@ export function ParchmentDossier({
   onClose,
   onBack,
   wide = false,
+  stacked = false,
   onMinimize,
   onGoToLocation,
   onGoToPoint,
@@ -1243,7 +1248,7 @@ export function ParchmentDossier({
         <div className={`pb-4 ${wide ? "px-4 pt-1 sm:px-8" : "px-4 pt-1"}`}>
           <div
             className={
-              wide && !isSingleSourceFlash
+              wide && !stacked && !isSingleSourceFlash
                 ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
                 : ""
             }
@@ -1362,21 +1367,6 @@ export function ParchmentDossier({
                   docs={verdict.docs}
                   tone="paper"
                 />
-                {/* 이 사건을 오른쪽 지면에서 길게 읽기 — 상단 「심층 보고」와 같은 문을 연다 */}
-                <button
-                  type="button"
-                  onClick={() => openDeepReport({ kind: "case", id: item.id })}
-                  className="mt-2 hidden w-full border px-3 py-2 text-left text-caption font-semibold sm:block"
-                  style={{ borderColor: "rgba(107,74,34,0.45)", color: INK, background: "rgba(239,224,188,0.55)" }}
-                  data-deep-report-open
-                >
-                  {en ? "Open the deep report for this matter →" : "이 사안 심층 보고 열기 →"}
-                  <span className="mt-0.5 block font-normal leading-[1.55]" style={{ color: MUTED }}>
-                    {en
-                      ? "A long read on the right: what is confirmed, what is missing, and the original documents."
-                      : "오른쪽 지면에서 길게 읽습니다. 확인된 것, 비어 있는 것, 원문까지."}
-                  </span>
-                </button>
               </div>
 
               {/* 출처 각주 — ①… 번호로 표의 근거를 종이 아래에 모아 둔다 */}

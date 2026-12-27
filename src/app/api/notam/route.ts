@@ -249,7 +249,22 @@ export async function GET(request: Request) {
     alerts,
     count: alerts.length,
     /** 탄도미사일 · 발사체 낙하 · 재진입 위험구역 공역경보 — 글로벌 발사 사전 징후 */
-    launchHazards: buildLaunchHazardPrecursors({ notams: alerts }),
+    launchHazards: buildLaunchHazardPrecursors({
+      notams: alerts.map((a) => ({
+        id: a.id,
+        category: a.category,
+        categoryLabel: a.categoryLabel,
+        title: a.title,
+        summary: a.summary,
+        status: a.status,
+        effectiveAt: a.effectiveAt,
+        expiresAt: a.expiresAt,
+        area: { lat: a.area.lat, lng: a.area.lng, radiusNm: a.area.radiusNm },
+        geometry: a.geometry,
+        sourceKey: a.source,
+        sourceUrl: a.sourceUrl,
+      })),
+    }),
     counts: {
       tfr: alerts.filter((alert) => alert.kind === "tfr").length,
       airportStatus: alerts.filter((alert) => alert.kind === "airport-status").length,

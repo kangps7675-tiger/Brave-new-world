@@ -151,7 +151,8 @@ def place_zone(places: list[tuple[float, float, float]], radius_of) -> np.ndarra
     return zone
 
 
-def bake(rad_grid: np.ndarray, places: list[tuple[float, float, float]]) -> tuple[dict, dict]:
+def keep_mask(rad_grid: np.ndarray, places: list[tuple[float, float, float]]):
+    """도시 불빛으로 인정할 칸. 반환: (keep, lit, eff, lat, 극지 제외, 고립 제외). 등고선 굽기(build-night-lights-contours.py)도 같은 거름망을 쓴다."""
     h, w = rad_grid.shape
     lat = 90.0 - (np.arange(h) + 0.5) * GRID_DEG
     floor = floor_at(lat)[:, None]
@@ -172,6 +173,11 @@ def bake(rad_grid: np.ndarray, places: list[tuple[float, float, float]]) -> tupl
     drop_isolated = small & ~near_town
 
     keep = remaining & ~drop_isolated
+    return keep, lit, eff, lat, drop_arctic, drop_isolated
+
+
+def bake(rad_grid: np.ndarray, places: list[tuple[float, float, float]]) -> tuple[dict, dict]:
+    keep, lit, eff, lat, drop_arctic, drop_isolated = keep_mask(rad_grid, places)
     ys, xs = np.nonzero(keep)
 
     e = np.log1p(eff[ys, xs]) / math.log1p(E_REF)

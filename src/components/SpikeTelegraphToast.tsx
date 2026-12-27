@@ -62,7 +62,7 @@ export function SpikeTelegraphToast({
   if (placement === "corner") {
     const chip = (
       <div
-        className={`pointer-events-auto fixed bottom-[max(5.5rem,calc(var(--bottom-intel-stack-clearance,8.5rem)+0.5rem))] left-3 ${zc("panelScrim")} w-[min(11.5rem,42vw)] overflow-hidden rounded-lg border border-white/12 bg-[#0a0e14]/88 shadow-lg`}
+        className={`pointer-events-auto fixed bottom-[max(5.5rem,calc(var(--bottom-intel-stack-clearance,8.5rem)+0.5rem))] left-3 ${zc("panelScrim")} w-[min(11.5rem,42vw)] overflow-hidden rounded-lg border border-white/10 bg-[#0a0e14] shadow-lg`}
         role="status"
         aria-live="polite"
       >
@@ -100,7 +100,7 @@ export function SpikeTelegraphToast({
 
   return (
     <div
-      className="pointer-events-auto mb-2 overflow-hidden rounded-xl border border-amber-400/35 bg-[#120e08]/94 shadow-xl"
+      className="pointer-events-auto mb-2 overflow-hidden rounded-xl border border-amber-400/35 bg-[#120e08] shadow-xl"
       role="status"
       aria-live="polite"
     >

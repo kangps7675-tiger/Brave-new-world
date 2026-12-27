@@ -113,7 +113,7 @@ describe("ProFeatureGate — 베타 Pro 맛보기 잠금", () => {
   });
 });
 
-describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () => {
+describe("ProEarlyBirdModal — $29 얼리버드 · FREE / PRO 2단 비교", () => {
   it("닫혀 있으면 아무것도 그리지 않는다", () => {
     expect(modal({ open: false })).toBe("");
   });
@@ -127,36 +127,60 @@ describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () =>
     expect(html).toContain("첫 2개월");
     expect(html).toContain("$49");
     expect(html).toContain("베타 얼리버드 — Pro 요금제");
-    expect(html).toContain("베타 Pro");
+    expect(html).toContain(">FREE<");
+    expect(html).toContain(">PRO<");
   });
 
-  it("무료 3줄과 베타 Pro 7줄을 줄로 적는다 — 무료 칸이 체크인 줄은 무료 줄뿐이다", () => {
+  it("FREE 5줄과 PRO 6줄을 줄로 적는다 — 무료 칸이 체크인 줄은 FREE 줄뿐이다", () => {
     delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
     const html = modal();
-    expect(html.match(/data-earlybird-row="free"/g)?.length).toBe(3);
-    expect(html.match(/data-earlybird-row="pro"/g)?.length).toBe(7);
-    expect(html).toContain("1차 공식 원문 A4");
-    expect(html).toContain("CFTC COT 6개 시장 전체 목록");
-    expect(html).toContain("매크로 데스크 레짐 래더 · 1년 추이");
-    expect(html).toContain("화약고 동시 징후 레이더");
-    expect(html).toContain("실시간 군용기 ADS-B");
-    expect(html).toContain("SEC Form 4 내부자 거래");
-    expect(html).toContain("교차 조건 경보");
+    expect(html.match(/data-earlybird-row="free"/g)?.length).toBe(5);
+    expect(html.match(/data-earlybird-row="pro"/g)?.length).toBe(6);
+    expect(html).toContain("관측창");
+    expect(html).toContain("LIVE");
+    expect(html).toContain("속보 헤드라인");
+    expect(html).toContain("원문 링크");
+    expect(html).toContain("A4 브리프 3줄 요약");
+    expect(html).toContain("풀스크린 트레이딩 월");
+    expect(html).toContain("교차확인");
+    expect(html).toContain("FLASH");
+    expect(html).toContain("A4 심층 보고서");
+    expect(html).toContain("72h");
+    expect(html).toContain("연례보고서");
   });
 
-  it("베타 기간 중 먼저 열어 둔 Pro 기능은 beta-open · 각주로 솔직하게 밝힌다", () => {
+  it("베타 선공개는 beta-open · 예정은 planned — 각주로 솔직하게 밝힌다", () => {
     delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
     const html = modal();
     expect(html.match(/data-earlybird-pro-state="beta-open"/g)?.length).toBe(4);
-    expect(html.match(/data-earlybird-pro-state="gated"/g)?.length).toBe(2);
-    expect(html.match(/data-earlybird-pro-state="limited"/g)?.length).toBe(1);
+    expect(html.match(/data-earlybird-pro-state="planned"/g)?.length).toBe(2);
+    expect(html).not.toContain('data-earlybird-pro-state="gated"');
+    expect(html).not.toContain('data-earlybird-pro-state="limited"');
     expect(html).toContain("data-earlybird-beta-note");
+    expect(html).toContain("data-earlybird-planned-note");
     expect(html).toContain("data-earlybird-pro-heading");
-    expect(html).toContain("베타 Pro에서 열리는 것");
-    expect(html).toContain("† 베타 기간 중 먼저 공개");
+    expect(html).toContain("PRO에서 열리는 것");
+    expect(html).toContain("† 베타 기간 중 먼저 공개 · ◇ 예정");
     expect(html).toContain("베타 기간 중 먼저 열어 둔 Pro 기능");
     expect(html).toContain("Polar.sh 결제가 열리면 Pro 전용으로 잠깁니다");
+    expect(html).toContain("아직 앱에 없는 예정 기능");
+    expect(html).toContain("정식 출시 때 Pro 전용으로 전환합니다");
+    expect(html).toContain("◇");
     expect(html).toContain("지금은 예약만 · 청구 없음");
+    // 결제는 아직 열리지 않았다 — 출시 준비 중 · Polar.sh 연동 대기
+    expect(html).toContain("data-earlybird-payment-status");
+    expect(html).toContain("출시 준비 중 · Polar.sh 연동 대기");
+  });
+
+  it("DESK 는 결제창 없이 문의 연락처만 둔다 — 월 $199~ · mailto", () => {
+    delete process.env.NEXT_PUBLIC_POLAR_CHECKOUT_URL;
+    const html = modal();
+    expect(html).toContain("data-earlybird-desk");
+    expect(html).toContain('data-earlybird-desk-contact');
+    expect(html).toContain('href="mailto:contact@crosscheckglobe.com"');
+    expect(html).toContain("$199");
+    expect(html).toContain("문의");
+    expect(html).not.toContain("data-desk-checkout");
   });
 
   it("체크아웃 링크가 없으면 이메일 예약 폼을 띄운다 — 주소·동의·숨은 칸", () => {
@@ -196,8 +220,13 @@ describe("ProEarlyBirdModal — $29 얼리버드 · 무료 vs Pro 비교", () =>
     const html = modal({ en: true });
     expect(html).toContain("first 2 months");
     expect(html).toContain("Reserve Early Bird $29");
-    expect(html).toContain("full CFTC COT for 6 markets");
+    expect(html).toContain("Full-screen Trader wall");
+    expect(html).toContain("Cross-check");
+    expect(html).toContain("Annual reports");
+    expect(html).toContain("awaiting Polar.sh billing");
     expect(html).toContain("opened early during the beta");
+    expect(html).toContain("planned features not in the app yet");
+    expect(html).toContain("inquiries only");
     expect(html).not.toMatch(/[가-힣]/);
   });
 
