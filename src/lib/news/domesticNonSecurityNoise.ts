@@ -687,6 +687,9 @@ export function noiseCategoryOf(item: { category?: string | null; publisher?: st
  * 지정학 목록에 올리지 않을 기사인가 — 국내 소음, 또는 스포츠·연예.
  * 스포츠·연예 판정은 예전에 속보(hero) 후보에만 걸려, 인도 크리켓 기사가 「검증됨」 목록에 남았다(2026-12-20).
  */
+const SOFT_SECTION_URL_RE =
+  /^https?:\/\/(?:www\.)?(?:jpost\.com|timesofisrael\.com|haaretz\.com|ynetnews\.com|israelnationalnews\.com)\/(?:diaspora|history|travel|food|lifestyle|culture|books|arts|health-and-wellness|judaism|american-politics|blogs?)\//i;
+
 export function isOffTopicNewsItem(item: {
   title?: string | null;
   titleKo?: string | null;
@@ -696,8 +699,11 @@ export function isOffTopicNewsItem(item: {
   publisher?: string | null;
   source?: string | null;
   feedTopic?: string | null;
+  link?: string | null;
 }): boolean {
   if (isDomesticNonSecurityNoise(newsNoiseBlob(item), noiseCategoryOf(item), item.feedTopic)) return true;
+  // 32차 점검: JPost /diaspora/·/history/·/travel/ 같은 생활·역사 섹션 글(나치 피신 인물기, 시인 재조명, 호텔 서평)은 안보판 기사가 아니다
+  if (item.feedTopic !== "economy" && SOFT_SECTION_URL_RE.test(item.link ?? "") && !hasHardConflictText(`${item.title ?? ""} ${item.summary ?? ""}`)) return true;
   const text = `${item.title ?? ""} ${item.summary ?? ""}`;
   // 스포츠 전문 매체(NDTV Sports 등)의 글은 종목 이름이 제목에 없어도 스포츠다(2026-12-23: 크리켓 선수 데뷔 기록 기사)
   if (isSportsOutletName(item.publisher) || isSportsOutletName(item.source)) {
