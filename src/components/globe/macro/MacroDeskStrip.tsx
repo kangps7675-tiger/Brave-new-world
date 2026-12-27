@@ -722,7 +722,16 @@ export function MacroDeskChart({
   /* 2026-12-27 지시: 선은 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강, 호버 시 십자선·점·툴팁 */
   const hoverXs = geo ? geo.lines.flatMap((line) => line.coords.map((coord) => coord.x)) : EMPTY_AXIS;
   const hoverYs = geo ? geo.lines.flatMap((line) => line.coords.map((coord) => coord.y)) : EMPTY_AXIS;
-  const { hover, onMouseMove, onMouseLeave } = useTrendHover(hoverXs, hoverYs);
+  const {
+    hover,
+    onMouseMove,
+    onMouseLeave,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
+  } = useTrendHover(hoverXs, hoverYs);
   if (!geo) return null;
   const lastOf = (s: MacroChartSeries) => s.points[s.points.length - 1]?.value ?? null;
   const tfName = timeframeLabel ?? (en ? "1Y" : "1년");
@@ -770,6 +779,11 @@ export function MacroDeskChart({
         aria-label={en ? `${chartId} ${tfName} chart` : `${chartId} ${tfName} 추이 차트`}
         onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onPointerLeave={onPointerLeave}
       >
         {geo.grid.map((line, index) => (
           <g key={`grid-${index}`}>

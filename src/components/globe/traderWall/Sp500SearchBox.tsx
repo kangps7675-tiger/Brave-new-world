@@ -99,7 +99,7 @@ export const Sp500SearchBox = memo(function Sp500SearchBox({
           role="listbox"
           data-sp500-search-list
           aria-label={en ? "Matching companies" : "검색 결과"}
-          className="absolute left-0 top-full z-30 mt-0.5 w-72 max-w-[80vw] overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termPanel shadow-lg"
+          className="absolute left-0 top-full z-30 mt-0.5 max-h-[min(60dvh,22rem)] w-72 max-w-[calc(100vw-9.75rem)] overflow-y-auto rounded-[2px] border border-cv-termLine bg-cv-termPanel shadow-lg sm:max-w-[18rem]"
         >
           {hits.length === 0 ? (
             <li className="px-2 py-1.5 font-mono text-micro text-cv-termMuted">
@@ -118,13 +118,19 @@ export const Sp500SearchBox = memo(function Sp500SearchBox({
                   role="option"
                   aria-selected={selected}
                   data-sp500-search-hit={hit.yahoo}
-                  // blur보다 먼저 골라야 하므로 mousedown
+                  // blur보다 먼저 골라야 하므로 pointerdown — 터치·펜에서도 input blur 전에 잡힌다
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    choose(hit);
+                  }}
+                  // PointerEvent가 없는 옛 브라우저용 마우스 보강(둘 다 있으면 마우스는 pointerdown만 쓴다)
                   onMouseDown={(event) => {
+                    if (typeof PointerEvent !== "undefined") return;
                     event.preventDefault();
                     choose(hit);
                   }}
                   onMouseEnter={() => setActive(index)}
-                  className={`flex cursor-pointer items-baseline gap-2 border-b border-cv-termLine px-2 py-1 font-mono text-micro leading-tight last:border-b-0 ${
+                  className={`flex min-h-9 cursor-pointer items-center gap-2 border-b border-cv-termLine px-2 py-1.5 font-mono text-micro leading-tight last:border-b-0 sm:min-h-0 sm:items-baseline sm:py-1 ${
                     selected ? "bg-cv-termLine text-cv-termText" : "text-cv-termText2"
                   }`}
                 >

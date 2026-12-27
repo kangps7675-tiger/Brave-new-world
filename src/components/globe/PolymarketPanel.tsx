@@ -396,7 +396,7 @@ export function PolymarketPanel({
       style={{ background: PM_PAPER, color: PM_INK }}
       data-polymarket-panel
     >
-      <div className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: PM_RULE }}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2" style={{ borderColor: PM_RULE }}>
         <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: liveStatus === "live" ? PM_OK : PM_RULE }} />
         <span className="min-w-0 flex-1 truncate font-mono text-micro uppercase tracking-[0.14em]">{en ? "Prediction markets · Polymarket" : "예측 시장 · POLYMARKET"}</span>
         {onToggleAutoOpenAlerts ? (

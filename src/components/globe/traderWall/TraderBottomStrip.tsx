@@ -33,7 +33,7 @@ export const TraderBottomStrip = memo(function TraderBottomStrip({
     <ul
       data-trader-bottom-strip
       aria-label={en ? "Gold, silver, USD/KRW" : "금 · 은 · 원/달러"}
-      className="grid shrink-0 grid-cols-3 gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg p-1"
+      className="grid shrink-0 grid-cols-1 gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg p-1 sm:grid-cols-3"
     >
       {TRADER_BOTTOM_STRIP.map((item) => {
         const ticker = tickers.get(item.symbol);
@@ -46,7 +46,7 @@ export const TraderBottomStrip = memo(function TraderBottomStrip({
             <button
               type="button"
               onClick={() => onSelectSymbol?.(item.symbol)}
-              className="flex w-full min-w-0 items-center gap-1.5 rounded-[2px] px-1 py-0.5 text-left hover:bg-cv-termPanel/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+              className="flex w-full min-w-0 items-center gap-1.5 rounded-[2px] px-1 py-1 text-left hover:bg-cv-termPanel/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber sm:py-0.5"
             >
               <span className="shrink-0 font-mono text-micro font-bold text-cv-termText">{en ? item.en : item.ko}</span>
               <span className="shrink-0 font-mono text-meta font-bold tabular-nums text-cv-termText">

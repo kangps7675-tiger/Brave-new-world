@@ -30,6 +30,9 @@ export type TacticalLegendViewProps = {
  * 관측창의 11개 범례(ObserveLegend)와 달리 전술창에서만 선다.
  * 접힌 칩(전술 범례 N/M)으로 시작해, 누르면 타격·교전 / 전선·구역 / 위성 열감지 토글이 펼쳐진다.
  */
+/** 작은 스위치(16×32px)의 보이는 크기는 그대로 두고, 모바일(compact)에서만 투명한 터치 영역을 사방으로 넓힌다 */
+const SWITCH_HIT_SLOP = "after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-['']";
+
 export function TacticalLegendView({
   en,
   compact,
@@ -58,7 +61,7 @@ export function TacticalLegendView({
         data-tactical-legend-toggle
         aria-expanded={open}
         aria-label={en ? "Toggle tactical layer legend" : "전술 레이어 범례 토글"}
-        className="pointer-events-auto inline-flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#c62828]/70 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#c62828] motion-reduce:transition-none"
+        className={`pointer-events-auto inline-flex ${compact ? "h-9" : "h-7"} items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#c62828]/70 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#c62828] motion-reduce:transition-none`}
       >
         <span className="text-[#e0483a]" aria-hidden>
           ⚔
@@ -126,7 +129,7 @@ export function TacticalLegendView({
                         >
                           <div
                             title={en ? item.noteEn ?? item.en : item.noteKo ?? item.ko}
-                            className="flex items-center gap-2 rounded-[2px] px-1.5 py-[5px] transition-colors duration-150 ease-out motion-reduce:transition-none"
+                            className={`flex items-center gap-2 rounded-[2px] px-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none ${compact ? "py-2" : "py-[5px]"}`}
                             style={{ backgroundColor: on === true ? "rgba(255,255,255,0.045)" : "rgba(255,255,255,0)" }}
                           >
                             <span className="flex h-4 w-4 shrink-0 items-center justify-center">
@@ -159,7 +162,7 @@ export function TacticalLegendView({
                                 aria-label={`${en ? item.en : item.ko} ${on === true ? (en ? "on" : "켜짐") : en ? "off" : "꺼짐"}`}
                                 data-tactical-legend-toggle-pref={item.keys[0] as string}
                                 onClick={() => toggleItem(item)}
-                                className="relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#c62828] motion-reduce:transition-none"
+                                className={`relative h-4 w-8 shrink-0 rounded-full border transition-colors duration-150 ease-out focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#c62828] motion-reduce:transition-none ${compact ? SWITCH_HIT_SLOP : ""}`}
                                 style={{
                                   borderColor: on === true ? item.color : "rgba(255,255,255,0.18)",
                                   backgroundColor: on === true ? item.color : "rgba(255,255,255,0.06)",

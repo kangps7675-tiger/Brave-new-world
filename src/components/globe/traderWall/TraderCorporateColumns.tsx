@@ -159,6 +159,7 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
   totalCap,
   onOpenDetail,
   onSelectSymbol,
+  compact = false,
 }: {
   lang: LabelLanguage;
   state: CorporateFlashState;
@@ -166,6 +167,8 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
   totalCap: number;
   onOpenDetail: (item: TraderWallNewsItem) => void;
   onSelectSymbol: (symbol: string) => void;
+  /** 모바일 — 등급·종목 칩의 터치 영역을 키운다(PC는 그대로) */
+  compact?: boolean;
 }) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -234,7 +237,7 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
                   <span
                     data-corporate-grade-chip
                     title={`${gradeHint(grade, en)}${weight != null ? ` · ${en ? "weight" : "비중"} ${(weight * 100).toFixed(2)}%` : ""}`}
-                    className={`inline-flex h-4 min-w-[1rem] items-center justify-center rounded-[1px] border px-0.5 font-mono text-micro font-bold leading-none ${GRADE_CLASS[grade]}`}
+                    className={`inline-flex items-center justify-center rounded-[1px] border font-mono font-bold leading-none ${compact ? "h-6 min-w-[1.5rem] px-1 text-meta" : "h-4 min-w-[1rem] px-0.5 text-micro"} ${GRADE_CLASS[grade]}`}
                   >
                     {grade}
                   </span>
@@ -243,7 +246,7 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
                     title={`${flashVerdictHint(entry.verdict, en ? "en" : "ko")}${
                       entry.verdictSources.length > 0 ? ` · ${entry.verdictSources.join(", ")}` : ""
                     }`}
-                    className={`rounded-[1px] border px-1 font-mono text-micro leading-tight ${VERDICT_CLASS[entry.verdict]}`}
+                    className={`rounded-[1px] border font-mono leading-tight ${compact ? "px-1.5 py-0.5 text-meta" : "px-1 text-micro"} ${VERDICT_CLASS[entry.verdict]}`}
                   >
                     {flashVerdictLabel(entry.verdict, en ? "en" : "ko")}
                     {entry.independentCount > 1 ? ` ${entry.independentCount}` : ""}
@@ -257,7 +260,7 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
                   type="button"
                   onClick={() => onOpenDetail(corporateFlashToNewsItem(entry))}
                   title={`${entry.titleOriginal} — ${entry.source}`}
-                  className={`mt-0.5 block w-full text-left font-mono text-micro leading-snug text-cv-termText hover:text-cv-amberText ${FOCUS_RING}`}
+                  className={`mt-0.5 block w-full text-left font-mono text-micro leading-snug text-cv-termText hover:text-cv-amberText ${compact ? "min-h-9 py-0.5" : ""} ${FOCUS_RING}`}
                 >
                   <span className="line-clamp-2">{entry.title}</span>
                 </button>
@@ -272,7 +275,7 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
                         type="button"
                         data-corporate-ticker={display}
                         onClick={() => onSelectSymbol(symbol)}
-                        className={`rounded-[1px] border border-cv-termLine bg-cv-termPanel px-1 font-mono text-micro leading-tight tabular-nums hover:border-cv-amber/60 ${FOCUS_RING} ${
+                        className={`rounded-[1px] border border-cv-termLine bg-cv-termPanel font-mono tabular-nums hover:border-cv-amber/60 ${compact ? "min-h-9 px-2 py-1 text-meta" : "px-1 text-micro"} leading-tight ${FOCUS_RING} ${
                           symbol === lead ? "font-bold" : ""
                         }`}
                       >
@@ -310,6 +313,7 @@ export const TraderCompanyNews = memo(function TraderCompanyNews({
   quote,
   active,
   autoPicked,
+  compact = false,
 }: {
   lang: LabelLanguage;
   /** Yahoo 심볼 */
@@ -318,6 +322,8 @@ export const TraderCompanyNews = memo(function TraderCompanyNews({
   active: boolean;
   /** 사용자가 고르지 않아 지수 기여 1위 종목을 연 경우 */
   autoPicked: boolean;
+  /** 모바일 — 기사 링크의 터치 영역을 키운다(PC는 그대로) */
+  compact?: boolean;
 }) {
   const en = lang === "en";
   const row = symbol ? sp500ByYahoo(symbol) : undefined;
@@ -405,7 +411,7 @@ export const TraderCompanyNews = memo(function TraderCompanyNews({
                       target="_blank"
                       rel="noopener noreferrer"
                       title={`${item.title} — ${item.source}`}
-                      className={`block font-mono text-micro leading-snug text-cv-termText hover:text-cv-amberText ${FOCUS_RING}`}
+                      className={`block font-mono text-micro leading-snug text-cv-termText hover:text-cv-amberText ${compact ? "min-h-9 py-1" : ""} ${FOCUS_RING}`}
                     >
                       <span className="line-clamp-2">{item.title}</span>
                     </a>

@@ -78,6 +78,7 @@ export function PolymarketNavChip({
   onToggleCompanion,
   categoryRequest = null,
   onCategoryRequestConsumed,
+  compact = false,
   flyThenOpen,
   flyTo,
 }: {
@@ -128,6 +129,8 @@ export function PolymarketNavChip({
     nonce: number;
   } | null;
   onCategoryRequestConsumed?: () => void;
+  /** 모바일 컴팩트 — 예측시장 칸을 좁은 화면용으로 그린다(창 머리 탭을 촘촘히) */
+  compact?: boolean;
 }) {
   const en = lang === "en";
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -380,7 +383,7 @@ export function PolymarketNavChip({
                   }`}
                   style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER }}
                 >
-                  <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch">
+                  <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
                     {MARKET_WINDOW_CATEGORIES.map((item) => {
                       const on = category === item.id;
                       const dark = terminalChrome;
@@ -392,7 +395,7 @@ export function PolymarketNavChip({
                           aria-selected={on}
                           data-market-window-tab={item.id}
                           onClick={() => setCategory(item.id)}
-                          className={`border-b-2 px-4 py-2 font-mono text-meta font-semibold tracking-[0.04em] transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-2px] ${
+                          className={`whitespace-nowrap border-b-2 px-2.5 py-2 font-mono text-meta font-semibold tracking-[0.04em] transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-2px] sm:px-4 ${
                             dark
                               ? on
                                 ? "border-cv-amber text-cv-termText focus-visible:outline-cv-amber"
@@ -480,6 +483,7 @@ export function PolymarketNavChip({
                 >
                   <PolymarketPanel
           lang={lang}
+          compact={compact}
           feed={feed}
           onGoToLocation={onGoToLocation}
           focusMarketId={focusMarketId ?? alertMarketId}
