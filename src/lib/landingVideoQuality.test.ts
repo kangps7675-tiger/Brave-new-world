@@ -5,12 +5,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   LANDING_GLOBE_VIDEO_SRC,
   LANDING_VIDEO_4K_EFFECTIVE_PX,
+  LANDING_VIDEO_DEFAULT_TIER,
   LANDING_VIDEO_FALLBACK_TIER,
   LANDING_VIDEO_FHD_EFFECTIVE_PX,
   LANDING_VIDEO_QHD_EFFECTIVE_PX,
   LANDING_VIDEO_TIER_ORDER,
   LANDING_VIDEO_TRACKS,
   detectLandingVideoTier,
+  initialLandingVideoTier,
   landingVideoSrcForTier,
   previousLandingVideoTier,
   readLandingVideoQualitySignals,
@@ -45,6 +47,9 @@ describe("랜딩 영상 화질 트랙 — 720p · 1080p · 1440p · 2160p 4단",
   it("4개 트랙의 경로·해상도 계약이 순서대로 맞는다", () => {
     expect(LANDING_VIDEO_TIER_ORDER).toEqual(["720p", "1080p", "1440p", "2160p"]);
     expect(LANDING_VIDEO_FALLBACK_TIER).toBe("720p");
+    // 첫 렌더·SSR 기본 트랙은 데스크톱 기본 화질인 1080p (2026-12-27, 필성 지시)
+    expect(LANDING_VIDEO_DEFAULT_TIER).toBe("1080p");
+    expect(LANDING_VIDEO_TRACKS[LANDING_VIDEO_DEFAULT_TIER].src).toBe("/media/landing-globe-360-1080p.mp4");
     expect(LANDING_GLOBE_VIDEO_SRC).toBe("/media/landing-globe-360.mp4");
     expect(LANDING_VIDEO_TRACKS["720p"].src).toBe("/media/landing-globe-360.mp4");
     expect(LANDING_VIDEO_TRACKS["1080p"].src).toBe("/media/landing-globe-360-1080p.mp4");
@@ -152,6 +157,81 @@ describe("랜딩 영상 화질 트랙 — 720p · 1080p · 1440p · 2160p 4단",
     expect(LANDING_VIDEO_FHD_EFFECTIVE_PX).toBe(1920);
     expect(LANDING_VIDEO_QHD_EFFECTIVE_PX).toBe(2560);
     expect(LANDING_VIDEO_4K_EFFECTIVE_PX).toBe(3400);
+  });
+
+  it("첫 렌더 초기값(initialLandingVideoTier)은 데스크톱 일반 진입에서 바로 1080p다 — 감지 전 720p를 거치지 않는다", () => {
+    // 서버 렌더(SSR) — 기기를 알 수 없으므로 데스크톱 기본값 1080p
+    expect(typeof window).toBe("undefined");
+    expect(initialLandingVideoTier()).toBe("1080p");
+
+    const stubBrowser = (overrides: {
+      navigator?: Record<string, unknown>;
+      window?: Record<string, unknown>;
+    }) => {
+      vi.stubGlobal("document", { documentElement: { getAttribute: () => null } });
+      vi.stubGlobal(
+        "navigator",
+        overrides.navigator ?? {
+          hardwareConcurrency: 8,
+          deviceMemory: 8,
+          connection: { effectiveType: "4g", saveData: false },
+          userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+          userAgentData: { mobile: false },
+        },
+      );
+      vi.stubGlobal(
+        "window",
+        overrides.window ?? {
+          screen: { width: 1920 },
+          devicePixelRatio: 1,
+          innerWidth: 1280,
+        },
+      );
+    };
+
+    // 데스크톱 일반 진입 → 첫 렌더부터 1080p
+    stubBrowser({});
+    expect(initialLandingVideoTier()).toBe("1080p");
+
+    // 고사양 데스크톱은 첫 렌더부터 1440p·2160p
+    stubBrowser({ window: { screen: { width: 2560 }, devicePixelRatio: 1, innerWidth: 1280 } });
+    expect(initialLandingVideoTier()).toBe("1440p");
+    stubBrowser({ window: { screen: { width: 3840 }, devicePixelRatio: 1, innerWidth: 1280 } });
+    expect(initialLandingVideoTier()).toBe("2160p");
+
+    // 모바일·데이터 절약·저속 회선은 첫 렌더부터 720p
+    stubBrowser({
+      navigator: {
+        hardwareConcurrency: 8,
+        deviceMemory: 8,
+        connection: { effectiveType: "4g", saveData: false },
+        userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36",
+        userAgentData: { mobile: true },
+      },
+    });
+    expect(initialLandingVideoTier()).toBe("720p");
+
+    stubBrowser({
+      navigator: {
+        hardwareConcurrency: 8,
+        deviceMemory: 8,
+        connection: { effectiveType: "4g", saveData: true },
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        userAgentData: { mobile: false },
+      },
+    });
+    expect(initialLandingVideoTier()).toBe("720p");
+
+    stubBrowser({
+      navigator: {
+        hardwareConcurrency: 8,
+        deviceMemory: 8,
+        connection: { effectiveType: "3g", saveData: false },
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        userAgentData: { mobile: false },
+      },
+    });
+    expect(initialLandingVideoTier()).toBe("720p");
   });
 
   it("재생 오류 폴백은 한 단계씩 내려가고 720p에서 멈춘다", () => {
@@ -331,14 +411,15 @@ describe("랜딩 영상 4개 트랙 파일 — 실제 해상도·15.000초 정�
     }
   });
 
-  it("LanguageGateOverlay가 SSR에서는 720p 폴백으로 시작하고 감지·오류 폴백을 배선한다", () => {
+  it("LanguageGateOverlay는 첫 렌더부터 데스크톱 기본 1080p로 시작하고 감지·오류 폴백을 배선한다", () => {
     const html = renderToStaticMarkup(
       createElement(LanguageGateOverlay, { lang: "ko", onSelect: () => undefined }),
     );
-    // SSR(서버 렌더)은 720p 경량 트랙을 내고, 클라이언트 마운트 뒤 감지 결과로 바꾼다
-    expect(html).toContain(`src="${LANDING_GLOBE_VIDEO_SRC}"`);
-    expect(html).toContain('data-landing-video-tier="720p"');
+    // SSR(서버 렌더·기기 미상)은 데스크톱 기본값 1080p를 내고, 클라이언트는 첫 렌더부터 감지 결과를 쓴다
+    expect(html).toContain(`src="${LANDING_VIDEO_TRACKS["1080p"].src}"`);
+    expect(html).toContain('data-landing-video-tier="1080p"');
     const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("useState<LandingVideoTier>(initialLandingVideoTier)");
     expect(src).toContain("detectLandingVideoTier()");
     expect(src).toContain("setVideoTier(detectLandingVideoTier())");
     expect(src).toContain("landingVideoSrcForTier(videoTier)");

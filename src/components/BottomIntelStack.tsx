@@ -94,6 +94,12 @@ import {
   type BreakingFeedSeenState,
 } from "@/lib/news/breakingFeedMotion";
 import { isMostlyKorean } from "@/lib/koreanTranslate";
+import {
+  headlineIndexForId,
+  headlineStripCoords,
+  headlineStripItems,
+  stepHeadlineIndex,
+} from "@/lib/news/headlineStrip";
 import { sameNewsStreamPayload } from "@/lib/pollingDedupe";
 import { displayNewsItemBody, displayNewsItemTitle, newsTitleBase, withTranslationHeldMark, withUnverifiedTitleMark } from "@/lib/newfeedsI18n";
 import {
@@ -892,6 +898,8 @@ type IntelCompactBarProps = {
   onFlyToTheater?: (theater: NewsTheater) => void;
   /** 맞춤 칩 → 레이어 ON */
   onEnableLayer?: (layerKey: string) => void;
+  /** 헤드라인 `[지도 ▸]` — 사용자가 그 버튼을 눌렀을 때만 그 좌표로 카메라를 옮긴다 */
+  onFlyToCoords?: (lat: number, lng: number) => void;
 };
 
 function TodayHotspotChip({
@@ -963,8 +971,20 @@ function TodayHotspotChip({
   );
 }
 
-function HeroHeadlineBanner({
-  hero,
+/**
+ * 하단 「헤드라인」 띠 — 알림 등급(A·S) 히어로 한 줄.
+ *
+ * 2026-12-27: 1건 고정 표시에 이동 수단이 없던 것을 고쳤다.
+ *  - 헤더 오른쪽 `< 1/N >` — 같은 목록(히어로 → 전선별 급보 후보)을 **사용자가 직접 누를 때만** 넘긴다.
+ *    자동 슬라이드는 없다. 1건뿐이면 넘김 단추·카운터를 아예 그리지 않는다.
+ *  - `[지도 ▸]` — 그 헤드라인에 실제 좌표(`lat`·`lng`)가 있을 때만 뜨고, **명시적으로 눌렀을 때만** 카메라를 옮긴다.
+ *    헤드라인을 넘기거나 열기를 눌러도 지도는 움직이지 않는다.
+ */
+export function HeroHeadlineBanner({
+  items,
+  index,
+  onStep,
+  onFlyToCoords,
   onOpenSheet,
   economy = false,
   brightBackdrop = false,
@@ -972,7 +992,14 @@ function HeroHeadlineBanner({
   unreadCount = 0,
   pulsing = false,
 }: {
-  hero: HeroBreakingItem;
+  /** 헤드라인 목록 — 0번은 지금 히어로, 이어서 전선별 급보 후보 */
+  items: readonly HeroBreakingItem[];
+  /** 지금 보여 주는 항목의 위치 */
+  index: number;
+  /** 좌우 `<` `>` 넘김 — 눌렀을 때만 목록을 넘긴다 */
+  onStep: (delta: -1 | 1) => void;
+  /** `[지도 ▸]` — 명시적으로 눌렀을 때만 그 좌표로 이동한다. 없으면 단추도 숨는다 */
+  onFlyToCoords?: (lat: number, lng: number) => void;
   onOpenSheet: (theater?: IntelTheaterFilter) => void;
   economy?: boolean;
   brightBackdrop?: boolean;
@@ -982,6 +1009,12 @@ function HeroHeadlineBanner({
 }) {
   const { lang, t } = useLocale();
   const { localizedTitle } = useNewsStreamContext();
+  const count = items.length;
+  const safeIndex = count > 0 ? Math.min(Math.max(Math.trunc(index), 0), count - 1) : 0;
+  const hero = items[safeIndex] ?? items[0];
+  if (!hero) return null;
+  const showPager = count > 1;
+  const coords = headlineStripCoords(hero);
   const statusText = heroStatusLabel(hero.heroStatus, lang, economy, hero.verdict);
   const title = localizedTitle(hero);
   const unreadBadge = formatUnreadBadge(unreadCount);
@@ -998,7 +1031,43 @@ function HeroHeadlineBanner({
         <span className="text-micro font-bold uppercase tracking-[0.22em] text-red-200/90">
           {lang === "en" ? "Headline" : "헤드라인"}
         </span>
-        <span className="text-micro text-slate-500">{theaterLabel(hero.theater, lang)}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-micro text-slate-500">{theaterLabel(hero.theater, lang)}</span>
+          {showPager ? (
+            <div
+              className="flex shrink-0 items-center gap-0.5"
+              role="group"
+              aria-label={lang === "en" ? "Flip headlines" : "헤드라인 넘기기"}
+              data-headline-pager
+            >
+              <button
+                type="button"
+                data-headline-prev
+                onClick={() => onStep(-1)}
+                aria-label={lang === "en" ? "Previous headline" : "이전 헤드라인"}
+                className="tap-target tap-square flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 font-mono text-sm leading-none text-slate-200 transition hover:border-sky-300/60 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-300/70 active:scale-95"
+              >
+                <span aria-hidden>{"<"}</span>
+              </button>
+              <span
+                data-headline-counter
+                aria-label={lang === "en" ? `${safeIndex + 1} of ${count}` : `${count}건 중 ${safeIndex + 1}번째`}
+                className="min-w-[2.4rem] shrink-0 text-center font-mono text-micro tabular-nums text-slate-300"
+              >
+                {safeIndex + 1}/{count}
+              </span>
+              <button
+                type="button"
+                data-headline-next
+                onClick={() => onStep(1)}
+                aria-label={lang === "en" ? "Next headline" : "다음 헤드라인"}
+                className="tap-target tap-square flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 font-mono text-sm leading-none text-slate-200 transition hover:border-sky-300/60 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-300/70 active:scale-95"
+              >
+                <span aria-hidden>{">"}</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
       <button
         type="button"
@@ -1062,19 +1131,46 @@ function HeroHeadlineBanner({
         viewerMode={viewerMode}
         prominent
       />
-      {hero.link ? (
-        <div className="flex justify-end border-t border-white/10 px-2 py-1.5">
-          <HoverHint placement="top" title={t("hoverOpenArticle")} detail={t("hoverOpenArticleHint")}>
-            <a
-              href={hero.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="rounded-lg border border-slate-600/60 px-2 py-1 text-micro text-slate-300 hover:border-slate-400 hover:text-slate-100"
+      {hero.link || (coords && onFlyToCoords) ? (
+        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/10 px-2 py-1.5">
+          {coords && onFlyToCoords ? (
+            <HoverHint
+              placement="top"
+              title={lang === "en" ? "Move map to this headline" : "이 헤드라인 위치로 지도 이동"}
+              detail={
+                lang === "en"
+                  ? "Only moves when you press this button · headlines never move the map on their own"
+                  : "이 버튼을 눌렀을 때만 지도가 움직입니다 · 헤드라인을 넘기는 것만으로는 이동하지 않습니다"
+              }
             >
-              {t("openOriginal")}
-            </a>
-          </HoverHint>
+              <button
+                type="button"
+                data-headline-map-jump
+                onClick={() => onFlyToCoords(coords.lat, coords.lng)}
+                aria-label={
+                  lang === "en"
+                    ? `Move map to this headline's location (${coords.lat.toFixed(2)}, ${coords.lng.toFixed(2)})`
+                    : `이 헤드라인 위치로 지도 이동 (${coords.lat.toFixed(2)}, ${coords.lng.toFixed(2)})`
+                }
+                className="rounded-lg border border-sky-400/55 bg-sky-500/15 px-2 py-1 text-micro font-semibold text-sky-100 transition hover:border-sky-300 hover:bg-sky-500/25 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-300/70 active:scale-95"
+              >
+                {lang === "en" ? "Map" : "지도"} <span aria-hidden>▸</span>
+              </button>
+            </HoverHint>
+          ) : null}
+          {hero.link ? (
+            <HoverHint placement="top" title={t("hoverOpenArticle")} detail={t("hoverOpenArticleHint")}>
+              <a
+                href={hero.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-lg border border-slate-600/60 px-2 py-1 text-micro text-slate-300 hover:border-slate-400 hover:text-slate-100"
+              >
+                {t("openOriginal")}
+              </a>
+            </HoverHint>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -1155,6 +1251,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
   backdropProbe = null,
   onFlyToTheater,
   onEnableLayer,
+  onFlyToCoords,
 }: IntelCompactBarProps) {
   const { lang, t } = useLocale();
   const {
@@ -1180,6 +1277,25 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
   const hero = payload?.hero ?? null;
   const mode = resolveIntelStackMode(hero);
   const isAlert = mode === "alert";
+  /**
+   * 하단 헤드라인 띠 목록 — 지금 히어로가 0번, 이어서 전선별 급보 후보(`flashHeroes`).
+   * 페이지 위치는 index가 아니라 id로 기억한다 — 새 속보가 들어와 목록이 바뀌어도 보던 헤드라인을
+   * 유지하고, 그 헤드라인이 빠지면 0번(지금 히어로)으로 돌아간다. 자동으로 넘어가는 일은 없다.
+   */
+  const headlineItems = useMemo(() => headlineStripItems(payload), [payload]);
+  const [headlineId, setHeadlineId] = useState<string | null>(null);
+  const headlineIndex = headlineIndexForId(headlineItems, headlineId);
+  const stepHeadline = useCallback(
+    (delta: -1 | 1) => {
+      setHeadlineId((prev) => {
+        if (headlineItems.length < 2) return prev;
+        const cur = headlineIndexForId(headlineItems, prev);
+        const next = stepHeadlineIndex(cur, delta, headlineItems.length);
+        return headlineItems[next]?.id ?? prev;
+      });
+    },
+    [headlineItems],
+  );
   /** 하단 바를 눌러 펼쳐 읽으면 안읽음을 0으로 되돌린다 */
   const openFeed = useCallback(() => {
     markFeedRead();
@@ -1247,6 +1363,8 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
     const root = document.documentElement;
     const el = stackRootRef.current;
     const fallback = () => {
+      // 실측을 못 하면 스택 윗변 표시는 걷는다 — 기둥은 예전처럼 clearance 값만 쓴다
+      root.style.removeProperty("--bottom-intel-stack-top");
       if (fabOnly) {
         root.style.setProperty("--bottom-intel-stack-clearance", "4.5rem");
         return;
@@ -1277,6 +1395,12 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
       }
       const px = clampIntelStackClearancePx(h);
       root.style.setProperty("--bottom-intel-stack-clearance", `${px}px`);
+      /**
+       * 2026-12-27 겹침 수리 — clearance 는 36vh 상한(clamp)이 걸리면 스택 실제 높이보다 작아진다.
+       * 그때도 하단 기둥(「레이어 · 상태」 + 면책)과 범례 알약이 스택을 덮지 않도록,
+       * 스택의 실제 윗변(바닥 여백 0.75rem + 8px 틈새)을 따로 적어 둔다(globals.css 가 max로 고른다).
+       */
+      root.style.setProperty("--bottom-intel-stack-top", `${Math.ceil(h) + 12 + 8}px`);
     };
 
     publish();
@@ -1286,6 +1410,7 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", publish);
+      root.style.removeProperty("--bottom-intel-stack-top");
       root.style.setProperty(
         "--bottom-intel-stack-clearance",
         resolveIntelStackClearance("calm", viewerMode),
@@ -1578,13 +1703,16 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
 
         {isAlert && hero ? (
           <HeroHeadlineBanner
-            hero={hero}
+            items={headlineItems}
+            index={headlineIndex}
+            onStep={stepHeadline}
+            onFlyToCoords={onFlyToCoords}
             onOpenSheet={onOpenSheet}
             economy={isEconomy}
             brightBackdrop={brightBackdrop}
             viewerMode={timelineMode}
             unreadCount={feedUnreadCount}
-            pulsing={feedPulsing}
+            pulsing={headlineIndex === 0 && feedPulsing}
           />
         ) : null}
 
