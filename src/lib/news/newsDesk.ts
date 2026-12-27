@@ -73,8 +73,10 @@ const DAILY_DIGEST_RE = new RegExp(
   `\\b(?:news today|today's news|live coverage|live updates|daily (?:digest|briefing|roundup))\\b.{0,80}\\b(?:${MONTHS})\\s+\\d{1,2},?\\s+\\d{4}\\b`,
   "i",
 );
+/** 31차 점검: Kyiv Post 「Ukraine War News Today - Top Stories and Breaking Updates」 모음 페이지 */
+const ROUNDUP_PAGE_RE = /\b(?:top stories and breaking updates|news today\s*[-–—:]\s*top stories|breaking updates and top stories)\b/i;
 export function isDailyDigest(item: Pick<NewsStreamItem, "title">): boolean {
-  return DAILY_DIGEST_RE.test(item.title ?? "");
+  return DAILY_DIGEST_RE.test(item.title ?? "") || ROUNDUP_PAGE_RE.test(item.title ?? "");
 }
 
 /** 1. 주제 — 기존 거름망을 한곳에서 돌린다 */
