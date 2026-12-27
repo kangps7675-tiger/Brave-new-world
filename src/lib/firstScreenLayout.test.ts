@@ -45,6 +45,11 @@ describe("initialDeskInboxOpen — 처음부터 속보 데스크를 펼치나", 
     expect(initialDeskInboxOpen({ ...DESKTOP, directEntry: true })).toBe(false);
     expect(initialDeskInboxOpen({ ...DESKTOP, directEntry: false })).toBe(true);
   });
+
+  it("관측창(관측 모드 + 인텔 다크) 우측은 토글 범례 자리 — 뉴스 속보창은 닫고 시작한다", () => {
+    expect(initialDeskInboxOpen({ ...DESKTOP, observeView: true })).toBe(false);
+    expect(initialDeskInboxOpen({ ...DESKTOP, observeView: false })).toBe(true);
+  });
 });
 
 describe("isDirectEntrySearch — `?enter=1` 표식", () => {

@@ -301,7 +301,7 @@ export function MacroBriefingPanel({
         <button
           type="button"
           onClick={onUnfold}
-          className="group flex items-center gap-1.5 rounded-md border border-sky-500/50 bg-slate-950/90 py-2.5 pl-1.5 pr-2 text-sky-50 shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition hover:bg-slate-900 hover:pl-2.5"
+          className="group flex items-center gap-1.5 rounded-md border border-sky-500/50 bg-slate-950 py-2.5 pl-1.5 pr-2 text-sky-50 shadow-[0_10px_28px_rgba(0,0,0,0.35)] transition hover:bg-slate-900 hover:pl-2.5"
           aria-label={lang === "en" ? "Reopen today’s overview" : "오늘 한눈에 다시 펼치기"}
           title={lang === "en" ? "Overview" : "오늘 한눈에"}
         >
@@ -320,7 +320,7 @@ export function MacroBriefingPanel({
 
   return (
     <aside
-      className={`pointer-events-auto fixed flex w-[min(22.5rem,calc(100vw-1.25rem))] flex-col overflow-hidden rounded-xl border border-sky-200/20 bg-slate-950/92 text-sky-50 shadow-[0_18px_50px_rgba(0,0,0,0.45)] ${zc("panel")}`}
+      className={`pointer-events-auto fixed flex w-[min(22.5rem,calc(100vw-1.25rem))] flex-col overflow-hidden rounded-xl border border-sky-200/20 bg-slate-950 text-sky-50 shadow-[0_18px_50px_rgba(0,0,0,0.45)] ${zc("panel")}`}
       style={{
         /* 우측 상시 지표 칩·하단 인텔 독과 겹치지 않게 CSS 변수로 비움 */
         top: "calc(var(--hover-nav-height, 4.75rem) + 0.45rem)",

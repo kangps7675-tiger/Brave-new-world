@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
+import type { CameraPadding, MapGlobeMethods } from "@/lib/mapGlobeRef";
 import {
   createFlyThenOpenSequencer,
   type FlyThenOpenSequencer,
@@ -33,6 +33,10 @@ import { playLockOnTick } from "@/lib/tacticalSounds";
  *  - 같은 카드를 빠르게 두 번, 또는 다른 카드를 누르면 앞 시퀀스는 버린다(펄스 대기 타이머도 걷는다)
  *
  * 좌표가 없는 카드, 지구본이 없는 화면(폰 목록 등), 모션 줄이기 설정에서는 지금처럼 즉시 연다.
+ *
+ * `openWithFlight`를 주면 착지를 기다리지 않고 비행과 같이 창을 연다(하단 속보창의 「옆으로 열기」,
+ * lib/dossierSideMotion). 그때는 `padding`으로 창이 덮는 쪽만큼 지도 중심을 비켜 두고,
+ * `onLanded`로 착지를 알려 무거운 본문을 착지 뒤에 그리게 한다.
  */
 
 type FlyToFn = (
@@ -40,7 +44,7 @@ type FlyToFn = (
   lng: number,
   altitude?: number,
   durationMs?: number,
-  camera?: { pitch?: number; bearing?: number },
+  camera?: { pitch?: number; bearing?: number; padding?: CameraPadding },
 ) => void;
 
 export type FlyThenOpenRequest = SequenceRequest;

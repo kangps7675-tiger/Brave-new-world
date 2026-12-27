@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
 
-function desk(lang: "ko" | "en" = "ko") {
+function desk(lang: "ko" | "en" = "ko", initialSignalCategory?: "all" | "macro" | "energy" | "trade" | "security") {
   return renderToString(
     createElement(LiveFlashDesk, {
       lang,
@@ -15,34 +15,49 @@ function desk(lang: "ko" | "en" = "ko") {
       onBackToInbox: () => {},
       onGoToLocation: () => {},
       onOpenBriefingSignup: () => {},
+      initialSignalCategory,
     }),
   );
 }
 
-describe("속보 데스크 탭", () => {
-  it("속보·인물·예측시장·보고서함 네 탭이 서고 첫 탭이 먼저 열린다", () => {
+/**
+ * 2026-12-26 대개편 — 우측 창은 「속보」 하나만 둔다.
+ * 탭 네 칸(시그널·인물·예측시장·보고서함)은 사라지고, 그 내용은 하단 서랍으로 내려갔다.
+ */
+describe("속보 창 — 탭 하나", () => {
+  it("탭 줄을 두지 않고 속보 목록 패널 하나만 선다", () => {
     const html = desk();
-    expect(html).toContain("data-desk-tabs");
-    expect(html).toContain("보고서함");
-    expect(html).toContain("<span>시그널</span>");
-    for (const id of ["flash", "voices", "market", "reports"]) {
-      expect(html).toContain(`data-desk-tab="${id}"`);
-    }
+    expect(html).not.toContain("data-desk-tabs");
+    expect(html).not.toContain('data-desk-tab="voices"');
+    expect(html).not.toContain('data-desk-tab="market"');
+    expect(html).not.toContain('data-desk-tab="reports"');
     expect(html).toContain('data-desk-panel="flash"');
-    expect(html).not.toContain('data-desk-panel="voices"');
+    expect(html).toContain("data-desk-signal-tabs");
+    expect(html).toContain('data-desk-cat-tab="all"');
+    for (const label of ["전체", "거시·국채", "에너지·해운", "통상·제재", "안보·전보"]) {
+      expect(html).toContain(label);
+    }
+    // 옛 시그널 데스크 탭 이름은 더 이상 없다
+    expect(html).not.toContain("<span>시그널</span>");
+    expect(html).not.toContain("<span>예측시장</span>");
+    expect(html).not.toContain("<span>보고서함</span>");
   });
 
-  it("영어 화면에서도 탭 이름이 영어로 나온다", () => {
+  it("머리말은 속보 / FLASHES다", () => {
+    expect(desk("ko")).toContain(">속보<");
+    expect(desk("en")).toContain(">FLASHES<");
+  });
+
+  it("영어 화면에서도 카테고리 이름이 영어로 나온다", () => {
     const html = desk("en");
-    expect(html).toContain("Signal");
-    expect(html).toContain("People");
-    expect(html).toContain("Markets");
-    expect(html).toContain("Reports");
+    for (const label of ["All", "Macro · Rates", "Energy · Shipping", "Trade · Sanctions", "Security · Dispatches"]) {
+      expect(html).toContain(label);
+    }
   });
 
-  it("메일 신청 줄은 탭 줄보다 아래에 선다", () => {
+  it("메일 신청 줄은 카테고리 칩보다 아래에 선다", () => {
     const html = desk();
-    expect(html.indexOf("data-desk-briefing-signup")).toBeGreaterThan(html.indexOf("data-desk-tabs"));
+    expect(html.indexOf("data-desk-briefing-signup")).toBeGreaterThan(html.indexOf("data-desk-signal-tabs"));
   });
 
   it("속보가 없으면 판정 막대를 그리지 않고 숫자만 남긴다", () => {

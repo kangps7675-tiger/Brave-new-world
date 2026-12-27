@@ -99,7 +99,7 @@ export function BreakingMarketPinWindow({ lang }: { lang: LabelLanguage }) {
       aria-label={aria}
       data-breaking-market-window
       data-breaking-market-symbol={focus.symbol}
-      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto w-auto max-w-[22rem] border border-cv-line bg-cv-layer/95 text-cv-text shadow-2xl sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[22rem] ${zc("panel")}`}
+      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto w-auto max-w-[22rem] border border-cv-line bg-cv-layer text-cv-text shadow-2xl sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[22rem] ${zc("panel")}`}
     >
       <div className="flex items-start justify-between gap-2 border-b border-cv-line px-3 py-2">
         <div className="min-w-0">

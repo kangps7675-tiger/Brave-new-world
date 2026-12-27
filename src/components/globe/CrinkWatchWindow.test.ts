@@ -166,7 +166,8 @@ describe("CrinkInboxSection — 속보수신함 CRINK 필터 칩", () => {
   });
 
   it("불러오는 코드가 수신함·독·메뉴·폰 더보기에 모두 연결됐다", () => {
-    const liveDesk = read("./LiveFlashDesk.tsx");
+    // 2026-12-26: CRINK 필터 칩은 우측 속보 창에서 하단 시그널 서랍으로 옮겼다
+    const liveDesk = read("./desk/SignalDrawerSections.tsx");
     expect(liveDesk).toContain("CrinkInboxSection");
     expect(liveDesk).toContain("buildCrinkInboxRows");
     const chrome = read("./DashboardTopChrome.tsx");

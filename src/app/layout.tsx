@@ -17,6 +17,7 @@ import { MOBILE_AUDIO_BLOCK_BOOT_SCRIPT } from "@/lib/mobileAudioBlock";
 import { MobileAudioGuard } from "@/components/MobileAudioGuard";
 import { SITE_URL, absoluteUrl } from "@/lib/siteUrl";
 import "./globals.css";
+import "@/styles/bottomNewsSurface.css";
 
 /**
  * 브랜드 자산(엠블럼·OG 카드·앱 아이콘)을 새로 구울 때마다 올리는 버전.

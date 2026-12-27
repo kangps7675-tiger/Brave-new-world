@@ -11,7 +11,6 @@ import {
   waitingGlobeCrawlBonus,
 } from "@/lib/bootLoadingProgress";
 import { GlobeLoadingScreen } from "@/components/GlobeLoadingScreen";
-import { LandingCurtain } from "@/components/landing/LandingCurtain";
 import { LanguageGateOverlay } from "@/components/LanguageGateOverlay";
 import { setLandingCurtainActive } from "@/lib/landingCurtainState";
 import { loadLayerPrefs, type LabelLanguage } from "@/lib/layerPrefs";
@@ -23,7 +22,7 @@ import {
   markGlobeVisited,
   type LandingCurtainDecision,
 } from "@/lib/landingCurtainPolicy";
-import { isLandingCurtainLifted, markLandingCurtainLifted } from "@/lib/landingCurtainEntry";
+import { markLandingCurtainLifted } from "@/lib/landingCurtainEntry";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UnsupportedBrowserNotice } from "@/components/UnsupportedBrowserNotice";
 import { detectWebglSupport, type WebglSupport } from "@/lib/webglSupport";
@@ -92,7 +91,6 @@ export function GlobeBootLoader({
   const [heroLanding, setHeroLanding] = useState(false);
   const [heroLandingDone, setHeroLandingDone] = useState(false);
   const [heroLang, setHeroLang] = useState<LabelLanguage>("ko");
-  const [globeBootDone, setGlobeBootDone] = useState(false);
   useEffect(() => {
     const isMobile = detectMobileScreen();
     const decision: LandingCurtainDecision = needsPickerRef.current
@@ -113,13 +111,12 @@ export function GlobeBootLoader({
     }
     /**
      * PC·태블릿(폭 768px 이상)에서 랜딩을 띄우는 자리는 새 360° 풀스크린 히어로가 맡는다.
-     * Base44 소개 막(LandingCurtain)은 모바일에서 `?landing=1`로 명시적으로 다시 열 때만 남는다.
-     * 둘 다 지구본 위를 덮고, 언어를 고르면 닫히며 배경 영상도 함께 언마운트된다.
+     * 옛 소개 막(LandingCurtain)은 2026-12-26부터 어디에도 띄우지 않는다. 모바일은 `?landing=1`이어도 앱 화면이다.
+     * 히어로는 지구본 위를 덮고, 언어를 고르면 닫히며 배경 영상도 함께 언마운트된다.
      */
     const useHero = decision.show && !isMobile;
-    const useCurtain = decision.show && isMobile;
-    curtainModeRef.current = useCurtain;
-    setCurtainMode(useCurtain);
+    curtainModeRef.current = false;
+    setCurtainMode(false);
     setHeroLanding(useHero);
     if (useHero) {
       setHeroLang(readLandingLanguageChoice() ?? loadLayerPrefs().labelLanguage);
@@ -225,7 +222,6 @@ export function GlobeBootLoader({
     }
     setDashboardProgress(100);
     if (curtainModeRef.current) {
-      setGlobeBootDone(true);
       return;
     }
     dismissLoadingOverlay();
@@ -386,17 +382,6 @@ export function GlobeBootLoader({
       ) : null}
       {showLoadingOverlay && curtainMode == null ? (
         <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 700, background: "#06070a" }} />
-      ) : null}
-      {showLoadingOverlay && curtainMode === true && !isLandingCurtainLifted() ? (
-        <LandingCurtain
-          progress={displayProgress}
-          ready={globeBootDone}
-          onLifted={() => {
-            // 막을 걷었다 = 지구본에 들어갔다 — 다음 방문부터는 같은 막을 다시 세우지 않는다.
-            markGlobeVisited();
-            setOverlayVisible(false);
-          }}
-        />
       ) : null}
       <KeyboardGuide />
       {showLoadingOverlay && curtainMode === false && !heroLandingUp ? (

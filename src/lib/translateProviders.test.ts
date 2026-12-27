@@ -17,12 +17,18 @@ describe("configuredProviders", () => {
   it("키가 없으면 gtx만", () => {
     expect(configuredProviders({})).toEqual(["gtx"]);
   });
-  it("공식 키가 있으면 앞에 둔다", () => {
+  it("공식 키가 있으면 그것만 쓰고 gtx로 넘어가지 않는다(유료가 실패한 날은 원문을 둔다)", () => {
     expect(configuredProviders({ DEEPL_API_KEY: "k", GOOGLE_TRANSLATE_API_KEY: "g" })).toEqual([
       "deepl",
       "google-cloud",
-      "gtx",
     ]);
+    expect(configuredProviders({ GOOGLE_TRANSLATE_API_KEY: "g" })).toEqual(["google-cloud"]);
+  });
+
+  it("TRANSLATE_FREE_FALLBACK=off면 키가 없어도 gtx를 쓰지 않는다", () => {
+    expect(configuredProviders({ TRANSLATE_FREE_FALLBACK: "off" })).toEqual([]);
+    expect(configuredProviders({ TRANSLATE_FREE_FALLBACK: "0" })).toEqual([]);
+    expect(configuredProviders({ TRANSLATE_FREE_FALLBACK: "on" })).toEqual(["gtx"]);
   });
 
   it("Anthropic 키만 있으면 gtx보다 앞에 둔다 — gtx가 막힌 워커에서 제목 번역이 비지 않게", () => {
@@ -34,7 +40,7 @@ describe("configuredProviders", () => {
   it("공식 번역 키가 있으면 Anthropic은 그 뒤에 둔다(값이 드는 호출)", () => {
     expect(
       configuredProviders({ DEEPL_API_KEY: "k", GOOGLE_TRANSLATE_API_KEY: "g", ANTHROPIC_API_KEY: "sk-ant-x" }, { paid: true }),
-    ).toEqual(["deepl", "google-cloud", "anthropic", "gtx"]);
+    ).toEqual(["deepl", "google-cloud", "anthropic"]);
   });
 
   it("빈 문자열·공백 키는 없는 것으로 본다", () => {
@@ -55,6 +61,18 @@ describe("isUsableTranslation", () => {
 });
 
 describe("translateWithProviders", () => {
+  it("유료 키가 모두 실패하면 gtx를 부르지 않고 null(원문을 둔다)", async () => {
+    const f = vi.fn().mockResolvedValue(json({}, false));
+    const r = await translateWithProviders("hello", "ko", {
+      env: { DEEPL_API_KEY: "abc" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+    });
+    expect(r).toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(f.mock.calls.some((c) => String(c[0]).includes("translate.googleapis.com"))).toBe(false);
+  });
+
   it("DeepL 성공이면 gtx를 부르지 않는다", async () => {
     const f = vi.fn().mockResolvedValue(json({ translations: [{ text: "안녕하세요" }] }));
     const r = await translateWithProviders("hello", "ko", {

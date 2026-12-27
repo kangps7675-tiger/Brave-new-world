@@ -110,7 +110,7 @@ export function LeadershipTrendsPanel({
             <span className="font-mono tabular-nums text-sky-200/45">{peopleNews.length}</span>
           </h3>
           {peopleNews.length === 0 ? (
-            <p className="rounded-xl border border-sky-300/12 bg-[#0a1428]/60 px-4 py-6 text-center text-sm text-slate-500">
+            <p className="rounded-xl border border-sky-300/10 bg-[#0a1428]/60 px-4 py-6 text-center text-sm text-slate-500">
               {pick(
                 lang,
                 "지금 들어온 속보 가운데 조직도 인물의 이름이 제목에 나온 것이 없습니다.",
@@ -118,7 +118,7 @@ export function LeadershipTrendsPanel({
               )}
             </p>
           ) : (
-            <ul className="divide-y divide-sky-300/8 overflow-hidden rounded-xl border border-sky-300/12 bg-[#0a1428]/60">
+            <ul className="divide-y divide-sky-300/10 overflow-hidden rounded-xl border border-sky-300/10 bg-[#0a1428]/60">
               {peopleNews.map(({ item, leaders }) => {
                 const head = (lang === "en" ? item.title : item.titleKo || item.title) ?? item.title;
                 return (
@@ -189,7 +189,7 @@ export function LeadershipTrendsPanel({
               `Posts that changed hands, or where a successor was named, in the last ${RECENT_CHANGE_DAYS} days.`,
             )}
           </p>
-          <ul className="divide-y divide-sky-300/8 overflow-hidden rounded-xl border border-sky-300/12 bg-[#0a1428]/60">
+          <ul className="divide-y divide-sky-300/10 overflow-hidden rounded-xl border border-sky-300/10 bg-[#0a1428]/60">
             {changes.map((change) => {
               const leader = change.leader;
               return (

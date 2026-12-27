@@ -32,9 +32,14 @@ export const LAYER_ITEM_DESCRIPTIONS: Partial<Record<string, string>> = {
     "켜면 UKMTO(Royal Navy) 상선 피습·나포·의심활동 경보를 검은 원 빗금으로 표시합니다.",
   "navarea-warnings":
     "켜면 NAVAREA 항행경보(훈련·미사일 낙하지·케이블 작업 등)를 보라색 구역으로 표시합니다. 일본 근해·대만 주변 관심사 반영.",
+  "launch-impact-zones":
+    "켜면 공식 항행경고·NOTAM에서 탄도미사일·발사체·재진입·낙하물 위험구역이 적힌 경보만 골라 빨간 점선과 앰버 빗금으로 표시합니다. 원문에 좌표만 있으면 점 표식만, 도형이 없으면 아무것도 그리지 않습니다.",
   "oil-pipelines": "켜면 주요 송유관 노선을 표시합니다.",
   "gas-pipelines": "켜면 주요 천연가스관 노선을 표시합니다.",
   "lng-terminals": "켜면 LNG(액화천연가스) 수출입 터미널 위치를 표시합니다.",
+  "oil-refineries":
+    "켜면 정유공장 위치를 표시합니다. 공습·가동 중단 시 휘발유·디젤 가격 직결. Climate TRACE v6(CC BY 4.0) 공개 목록 기반입니다.",
+  dams: "켜면 대형 댐 위치를 표시합니다. 파괴·차단 시 전력·식수·하류 도시 마비. Global Dam Watch v1.0(CC BY 4.0) 공개 목록 기반입니다.",
   "subsea-pipelines":
     "켜면 EMODnet 유럽 해역 해저 송유·가스관(Nord Stream 등)을 표시합니다.",
   "gem-coal-plants": "켜면 석탄 발전소를 표시합니다.",

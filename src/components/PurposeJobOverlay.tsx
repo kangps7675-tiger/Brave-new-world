@@ -67,12 +67,12 @@ export function PurposeJobOverlay({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/92 p-4 outline-none`}
+      className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a] p-4 outline-none`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="purpose-job-title"
     >
-      <div className="relative my-auto w-full max-w-lg rounded-2xl border border-sky-400/20 bg-[#0a1428]/95 p-5 shadow-2xl sm:p-7">
+      <div className="relative my-auto w-full max-w-lg rounded-2xl border border-sky-400/20 bg-[#0a1428] p-5 shadow-2xl sm:p-7">
         {allowDismiss && onDismiss ? (
           <button
             type="button"

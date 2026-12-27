@@ -44,6 +44,9 @@ import {
   CRINK_BASE_OUTLINE_LAYER_ID,
   CrinkBasesLayers,
 } from "@/components/globe/CrinkBasesLayers";
+import { StrategicInfraLayer } from "@/components/globe/StrategicInfraLayer";
+import { isGlobalOverviewZoom } from "@/lib/globeGlobalChrome";
+import { MajorOobLayer } from "@/components/globe/MajorOobLayer";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
 import {
   createStrategicNuclearMarkerElement,
@@ -89,6 +92,20 @@ import {
   subscribeCarrierRangeOverlay,
 } from "@/lib/carrierRangeStore";
 import { shouldRunHoverPick } from "@/lib/globeHoverThrottle";
+import {
+  TANKER_SURGE_TRAIL_COLOR,
+  TANKER_SURGE_TRAIL_GLOW_COLOR,
+  TANKER_SURGE_TRAIL_GLOW_LAYER_ID,
+  TANKER_SURGE_TRAIL_LABEL_LAYER_ID,
+  TANKER_SURGE_TRAIL_LINE_LAYER_ID,
+  TANKER_SURGE_TRAIL_POINT_LAYER_ID,
+  TANKER_SURGE_TRAIL_SOURCE_ID,
+} from "@/lib/tankerSurgeTrails";
+import {
+  SHOCKWAVE_ARC_GLOW_LAYER_ID,
+  SHOCKWAVE_ARC_LAYER_ID,
+  SHOCKWAVE_ARC_SOURCE_ID,
+} from "@/lib/shockwaveLinks";
 import { isHoverablePolygonFeature } from "@/lib/globeHoverTargets";
 import { clearPaintCacheForLayer, setPaintPropertyIfChanged } from "@/lib/paintCache";
 import { blocFillOpacity, blocOutlineOpacity } from "@/lib/globeOverlayFade";
@@ -177,7 +194,9 @@ import {
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
   PATH_LINE_WIDTH_BY_ZOOM,
+  RING_FILL_OPACITY_BY_ZOOM,
   RING_RADIUS_BY_ZOOM,
+  RING_STROKE_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_RADIUS_BY_ZOOM,
 } from "@/lib/mapGlobeLayers";
@@ -190,6 +209,8 @@ import type { StrikeFlame } from "@/lib/strikeFlames";
 import { CONTEXT_RESTORE_WAIT_MS, mapTileCacheCap, shouldAutoReloadAfterContextLoss } from "@/lib/webglRecovery";
 import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
+import { ViinaReplayController } from "@/components/globe/ViinaReplayController";
+import { VerdictUpgradeRings } from "@/components/globe/VerdictUpgradeRings";
 import {
   blocFeatureFromMapProps,
   isBlocCountryFillLayerId,
@@ -234,6 +255,17 @@ import {
   gdeltPinIconSizeExpression,
 } from "@/lib/gdeltPinSymbols";
 import {
+  VIINA_DOT_CALLOUT_FILTER,
+  VIINA_DOT_CALLOUT_LAYER_ID,
+  VIINA_DOT_CALLOUT_LAYOUT,
+  VIINA_DOT_CALLOUT_MIN_ZOOM,
+  VIINA_DOT_CALLOUT_PAINT,
+  VIINA_DOT_LAYER_ID,
+  VIINA_DOT_LAYOUT,
+  VIINA_DOT_PAINT,
+  VIINA_DOT_SOURCE_ID,
+} from "@/lib/viinaEventDots";
+import {
   islandChainsBasesGeoJson,
   islandChainsChinaGeoJson,
   islandChainsChinaHighlightGeoJson,
@@ -271,6 +303,8 @@ import {
   type BasemapMapLike,
   type BasemapMode,
 } from "@/lib/basemapMode";
+import { applyBasemapPlaceLabelLanguage } from "@/lib/basemapPlaceLabels";
+import { GLOBE_OVERVIEW_ATTR, globeOverviewAttrValue } from "@/lib/globeOverviewDensity";
 import {
   CITY_FOOTPRINT_LAYER_ID,
   CITY_FOOTPRINT_SOURCE_ID,
@@ -315,7 +349,6 @@ import {
   nightLightsGlobalOpacity,
   nightLightsHeatWeight,
   nightLightsOpacityProp,
-  nightLightsSourceKeysFor,
   placeCityGlowAboveNightLights,
   placeNightLightsAboveBlocs,
   placeNightLightsAboveBuildings,
@@ -323,6 +356,7 @@ import {
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
+import { BLOC_GEOJSON_TOLERANCE } from "@/lib/blocGeojsonTolerance";
 
 /** 새 속보 고리 — 필요할 때 만들어 쓰는 소스·레이어 */
 const PING_SOURCE = "new-item-ping-source";
@@ -348,7 +382,7 @@ const OFFICIAL_OP_PULSE_LAYER = "official-op-pulse";
 const TARGET_PULSE_SOURCE = "fly-target-pulse-source";
 const TARGET_PULSE_LAYER = "fly-target-pulse";
 /** 야경 레이어는 초경량에서도 붙여 두고 보이기만 바꾼다 — 토글 때 레이어·소스를 다시 만들지 않는다 */
-const ALL_NIGHT_LIGHTS_SOURCE_KEYS = nightLightsSourceKeysFor(false);
+const ALL_NIGHT_LIGHTS_SOURCE_KEYS = [...new Set(NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => s.source))];
 const EMPTY_NIGHT_LIGHTS_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 const OsmBuildingsOverlay = dynamic(
   () =>
@@ -707,6 +741,10 @@ export interface MapGlobeViewProps {
   showNuclearSubWatch?: boolean;
   /** CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 저줌·라이트 모드에서는 평면 점 */
   showCrinkBases?: boolean;
+  showStrategicInfra?: boolean;
+  /** 주요국 전군 편제 (10개국 지휘부·전구·함대) — 클릭 시 드로어 */
+  showMajorMilitaryOob?: boolean;
+  onSelectOobSite?: (siteId: string) => void;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
    * 초경량 모드에서는 음영만 그린다.
@@ -726,6 +764,12 @@ export interface MapGlobeViewProps {
   onLiveuaStrikeHover?: (item: LiveuaStrikeMapItem | null) => void;
   /** GDELT 위치 핀 — symbol 레이어 데이터와 핸들러 */
   gdeltPinSymbolsData?: GeoJSON.FeatureCollection;
+  /** VIINA 최근 72시간 사건 점 — circle 레이어 (viinaEventDots.ts) */
+  viinaEventDotsData?: GeoJSON.FeatureCollection;
+  /** 급유기·VIP 집결 기체의 비행 궤적(보라색 선)과 콜사인·등록번호 라벨 — GeoJSON (tankerSurgeTrails.ts) */
+  tankerSurgeTrailsData?: GeoJSON.FeatureCollection;
+  /** 충격파 연결선 아크 — 선택된 사건 좌표 → 해협·물류 거점 대권 호 GeoJSON (shockwaveLinks.ts) */
+  shockwaveArcsData?: GeoJSON.FeatureCollection;
   gdeltPinSymbolsItems?: unknown[];
   onGdeltPinClick?: (item: unknown) => void;
   onGdeltPinHover?: (item: unknown | null) => void;
@@ -778,6 +822,37 @@ const POINT_HIT_MAX_PX = 14;
 
 const SMALL_DOT_KINDS: ReadonlySet<string> = new Set(["military-base", "airport", "port"]);
 const TINY_DOT_KINDS: ReadonlySet<string> = new Set(["airport", "port"]);
+
+/**
+ * 인프라 정적 점 — 2026-12-27 시안: 불투명한 왕동그라미(스티커) 대신
+ * 작은 코어 + 반투명 방사형 글로우 점으로 그린다.
+ * (기존 angular 0.24~0.28 은 전역 줌 3에서 반지름 20px — 40px 동그란 노란 공이었다)
+ */
+const GLOW_DOT_KINDS: ReadonlySet<string> = new Set([
+  "oil-refinery",
+  "lng-terminal",
+  "dam",
+  "internet-exchange",
+  "ai-data-center",
+  "cable-landing",
+  "nuclear-site",
+  "resource",
+]);
+function isGlowDotKind(kind: string): boolean {
+  return GLOW_DOT_KINDS.has(kind) || kind.startsWith("gem-");
+}
+const GLOW_DOT_ANGULAR_RADIUS = 0.012;
+/** 글로우 후광 반지름(px) — 코어보다 2~3배 크고 반투명하게 번진다 */
+export const GLOW_HALO_RADIUS_BY_ZOOM = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  1.5, 8,
+  3, 10,
+  5, 13,
+  8, 18,
+  12, 26,
+];
 
 type LiveuaStrikeMapItem = StrikeFlame;
 
@@ -898,6 +973,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showStrategicNuclearSites = props.showStrategicNuclearSites === true;
   const showNuclearSubWatch = props.showNuclearSubWatch === true;
   const showCrinkBases = props.showCrinkBases === true;
+  const showStrategicInfra = props.showStrategicInfra === true;
+  const showMajorMilitaryOob = props.showMajorMilitaryOob === true;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -1845,14 +1922,21 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       lng: a.pointLng,
       color: a.pointColor,
       // 군사기지·공항·항구는 전역에서도 작은 점 — 각반경을 줄여 최소 반지름(2px)에 머물게 한다
-      radius: (item) =>
-        item &&
-        typeof item === "object" &&
-        TINY_DOT_KINDS.has(String((item as { kind?: string }).kind ?? ""))
-          ? PORT_AIRPORT_ANGULAR_RADIUS
-          : SMALL_DOT_KINDS.has(String((item as { kind?: string }).kind ?? ""))
-            ? SMALL_DOT_ANGULAR_RADIUS
-            : a.pointRadius(item),
+      // 인프라 정적 점(정유·LNG·IXP·데이터센터·댐·발전소)은 작은 글로우 코어
+      radius: (item) => {
+        if (!item || typeof item !== "object") return a.pointRadius(item);
+        const kind = String((item as { kind?: string }).kind ?? "");
+        if (TINY_DOT_KINDS.has(kind)) return PORT_AIRPORT_ANGULAR_RADIUS;
+        if (SMALL_DOT_KINDS.has(kind)) return SMALL_DOT_ANGULAR_RADIUS;
+        if (isGlowDotKind(kind)) return GLOW_DOT_ANGULAR_RADIUS;
+        return a.pointRadius(item);
+      },
+      glow: (item) =>
+        Boolean(
+          item &&
+            typeof item === "object" &&
+            isGlowDotKind(String((item as { kind?: string }).kind ?? "")),
+        ),
       kind: (item) =>
         item && typeof item === "object" && "kind" in item
           ? String((item as { kind?: string }).kind ?? "")
@@ -2045,6 +2129,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const onDismissEventCallout = props.onDismissEventCallout as (() => void) | undefined;
   const onOpenEventCallout = props.onOpenEventCallout as ((id: string) => void) | undefined;
   const uiLang: "ko" | "en" = props.labelLanguage === "en" ? "en" : "ko";
+  /** 스타일 콜백(handleLoad·style.load)이 옛 언어를 들지 않도록 최신값을 ref로 읽는다 */
+  const uiLangRef = useRef<"ko" | "en">(uiLang);
+  uiLangRef.current = uiLang;
+  /** 전역 저줌이면 지도 컨테이너가 `data-globe-overview="1"`을 단다 — 콜아웃·별 접기 CSS가 물린다 */
+  const overviewAttr = globeOverviewAttrValue(mapZoom);
+  /** 화면 언어가 바뀌면 바탕지도 지명 라벨도 그 언어 하나로 다시 칠한다(2026-12-26) */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    applyBasemapPlaceLabelLanguage(map as unknown as BasemapMapLike, uiLang, {
+      night: basemapModeRef.current === "intel",
+    });
+  }, [mapLoaded, uiLang]);
 
   /* ── 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 ──────────────────────────
      줌 6.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
@@ -2302,6 +2400,26 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const raw = props.gdeltPinSymbolsData as GeoJSON.FeatureCollection | undefined;
     return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
   }, [emptyUkraineFc, props.gdeltPinSymbolsData]);
+  const viinaEventDotsGeoJson = useMemo(() => {
+    const raw = props.viinaEventDotsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.viinaEventDotsData]);
+  /**
+   * 급유기·VIP 집결 기체의 궤적·라벨. 상위에서 이미 구운 FeatureCollection을 그대로 쓴다.
+   * 집결이 없으면 빈 FeatureCollection이라 소스·레이어를 그리지 않는다.
+   */
+  const tankerSurgeTrailsGeoJson = useMemo(() => {
+    const raw = props.tankerSurgeTrailsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.tankerSurgeTrailsData]);
+  /**
+   * 충격파 연결선 아크 — 선택된 사건이 있을 때만 상위에서 굽는다.
+   * 비면(선택 해제) 빈 FeatureCollection이라 소스·레이어를 그리지 않는다.
+   */
+  const shockwaveArcsGeoJson = useMemo(() => {
+    const raw = props.shockwaveArcsData as GeoJSON.FeatureCollection | undefined;
+    return raw?.type === "FeatureCollection" ? raw : emptyUkraineFc;
+  }, [emptyUkraineFc, props.shockwaveArcsData]);
   const gdeltPinSymbolsItems = useMemo(
     () => (props.gdeltPinSymbolsItems as unknown[]) ?? EMPTY_GDELT_PIN_ITEMS,
     [props.gdeltPinSymbolsItems],
@@ -3148,6 +3266,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
       map.triggerRepaint();
@@ -3317,6 +3438,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
     };
@@ -3370,6 +3494,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyTerrainForMap(m, basemapMode, ultraLiteRef.current);
       applyBasemapSatelliteImagery(m, basemapMode, { ultraLite: ultraLiteRef.current });
       applyBasemapPlaceLabelScale(m, basemapMode, { showCityLabels });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, { night: basemapMode === "intel" });
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapMode));
     };
@@ -4311,6 +4436,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       applyBasemapPlaceLabelScale(m, basemapModeRef.current, {
         showCityLabels: showCityLabelsRef.current,
       });
+      applyBasemapPlaceLabelLanguage(m, uiLangRef.current, {
+        night: basemapModeRef.current === "intel",
+      });
       // 베이스맵(스타일 URL) 교체 뒤에도 구름·야경 음영이 새 스타일에 다시 붙게 한다
       syncCloudCover(m, showCloudsRef.current);
       syncNightSide(m, showNightSideRef.current, nightToneForMode(basemapModeRef.current));
@@ -4545,9 +4673,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bearingMarkerIndices, htmlElement, basemapMode, uiLang, htmlMarkerBearing]);
 
+  /** 지구 전체가 보이는 줌에서는 빨간별(전략태세)처럼 숨기고, 확대해야 보인다 */
+  const globalOverviewZoom = isGlobalOverviewZoom(mapZoom);
+
   /** 전략 핵시설 — 검은 원 + 검은 별 마커 (토글 ON이면 라이트·일반 모드 모두) */
   const strategicNuclearMarkerNodes = useMemo(() => {
-    if (!showStrategicNuclearSites) return null;
+    if (!showStrategicNuclearSites || globalOverviewZoom) return null;
     return STRATEGIC_NUCLEAR_SITES.map((site) => {
       const facilityId = `snuc:${site.id}`;
       const selected = selectedGroundFacilityId === facilityId;
@@ -4579,6 +4710,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     });
   }, [
     showStrategicNuclearSites,
+    globalOverviewZoom,
     uiLang,
     selectedGroundFacilityId,
     handleSelectStrategicNuclearSite,
@@ -4592,6 +4724,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ref={mapContainerRef}
       className="relative h-full w-full"
       style={{ backgroundColor: backgroundColor as string }}
+      {...{ [GLOBE_OVERVIEW_ATTR]: overviewAttr }}
     >
       {mapInitFailed ? (
         <MapInitFailedOverlay onRetry={handleContextRetry} />
@@ -4672,7 +4805,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 id={NIGHT_LIGHTS_SOURCE_IDS[key]}
                 type="geojson"
                 data={
-                  liteNightLights && key === "roadsMinor"
+                  (liteNightLights && (key === "roadsMinor" || key === "glow")) || (!liteNightLights && key === "heat")
                     ? EMPTY_NIGHT_LIGHTS_FC
                     : NIGHT_LIGHTS_SOURCE_URLS[key]
                 }
@@ -4688,7 +4821,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                           ...(spec.kind === "line"
                             ? { "line-cap": "round", "line-join": "round" }
                             : {}),
-                          visibility: liteNightLights && !spec.lite ? "none" : "visible",
+                          visibility: (liteNightLights ? !spec.lite : spec.liteOnly) ? "none" : "visible",
                         },
                         // 히트맵은 지구 전역 저배율에서만 그린다 — 고배율에서는 레이어를 숨겨 블러 패스를 아낀다
                         ...(spec.kind === "heatmap" ? { maxzoom: NIGHT_HEAT_MAX_ZOOM } : {}),
@@ -4787,7 +4920,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="axis-satellite-countries-source"
             type="geojson"
             data={axisSatelliteCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
@@ -4830,7 +4963,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="axis-hub-countries-source"
             type="geojson"
             data={axisHubCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
@@ -4873,7 +5006,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="allied-bloc-countries-source"
             type="geojson"
             data={alliedBlocCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
@@ -4917,7 +5050,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
             id="swing-bloc-countries-source"
             type="geojson"
             data={swingBlocCountriesGeoJson}
-            tolerance={0}
+            tolerance={BLOC_GEOJSON_TOLERANCE}
             buffer={64}
           >
             <Layer
@@ -4983,8 +5116,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["get", "color"],
                 "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                // DFC·BRI도 일반 실선과 동일 투명도 — blur 띠 제거
-                "line-opacity": 0.92,
+                // OSINT 3계열 위계(2026-12-27) — 케이블·배관은 가늘고 옅게 뒤로, 나머지 선은 앞에
+                "line-opacity": [
+                  "match",
+                  ["get", "widthMode"],
+                  "cable",
+                  0.36,
+                  "pipeline",
+                  0.42,
+                  "corridor",
+                  0.5,
+                  "flow",
+                  0.78,
+                  0.92,
+                ],
                 "line-blur": 0,
               }}
             />
@@ -5006,7 +5151,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["get", "color"],
                 "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                "line-opacity": 0.9,
+                "line-opacity": [
+                  "match",
+                  ["get", "widthMode"],
+                  "cable",
+                  0.34,
+                  "pipeline",
+                  0.4,
+                  "corridor",
+                  0.46,
+                  "flow",
+                  0.74,
+                  0.9,
+                ],
                 "line-dasharray": [2, 1.2],
               }}
             />
@@ -5037,9 +5194,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   ["linear"],
                   ["zoom"],
                   2,
-                  0.22,
+                  0.12,
                   8,
-                  0.38,
+                  0.22,
                 ],
                 "line-blur": [
                   "interpolate",
@@ -5063,7 +5220,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "line-color": ["get", "color"],
                 "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                "line-opacity": 0.88,
+                // 해상 항로 — 시안 얇은 저불투명(0.36~0.42)으로 신호 뒤로 물러선다
+                "line-opacity": 0.42,
               }}
             />
             {/*
@@ -5320,6 +5478,19 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {pointsGeoJson.features.length > 0 ? (
           <Source id="map-points-source" type="geojson" data={pointsGeoJson}>
+            {/* 2026-12-27 시안 — 인프라 점 글로우 후광: 작은 코어 뒤로 반투명하게 번지는 빛무리 */}
+            <Layer
+              id="map-points-glow"
+              type="circle"
+              filter={["==", ["get", "glow"], 1]}
+              paint={{
+                "circle-color": ["get", "color"],
+                "circle-radius": GLOW_HALO_RADIUS_BY_ZOOM as never,
+                "circle-blur": 0.9,
+                "circle-opacity": ["interpolate", ["linear"], ["zoom"], 1.5, 0.55, 4, 0.42, 8, 0.3],
+                "circle-pitch-alignment": "viewport",
+              }}
+            />
             <Layer
               id="map-points"
               type="circle"
@@ -5358,8 +5529,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               ]}
               layout={{
                 "icon-image": ["get", "icon"],
-                // 인프라 아이콘은 지구 전체에서 아주 작게, 가까이 갈수록 커진다
-                "icon-size": ["interpolate", ["linear"], ["zoom"], 1.5, 0.12, 4, 0.18, 7, 0.3, 10, 0.5],
+                // 인프라 아이콘은 지구 전체에서도 또렷하게, 가까이 갈수록 커진다
+                "icon-size": ["interpolate", ["linear"], ["zoom"], 1.5, 0.18, 4, 0.24, 7, 0.34, 10, 0.5],
                 "icon-allow-overlap": true,
                 "icon-ignore-placement": true,
                 "icon-anchor": "center",
@@ -5367,6 +5538,29 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "icon-opacity": 0.95,
               }}
+            />
+          </Source>
+        ) : null}
+
+        {/*
+         * VIINA 최근 72시간 사건 점 — 가장 새 날은 빨강, 하루 전 주황, 이틀 전 옅은 노랑.
+         * 렌더 전용(viinaPolicy). 클릭·호버는 받지 않는다.
+         */}
+        {viinaEventDotsGeoJson.features.length > 0 ? (
+          <Source id={VIINA_DOT_SOURCE_ID} type="geojson" data={viinaEventDotsGeoJson}>
+            <Layer
+              id={VIINA_DOT_LAYER_ID}
+              type="circle"
+              layout={VIINA_DOT_LAYOUT as never}
+              paint={VIINA_DOT_PAINT as never}
+            />
+            <Layer
+              id={VIINA_DOT_CALLOUT_LAYER_ID}
+              type="symbol"
+              minzoom={VIINA_DOT_CALLOUT_MIN_ZOOM}
+              filter={VIINA_DOT_CALLOUT_FILTER as never}
+              layout={VIINA_DOT_CALLOUT_LAYOUT as never}
+              paint={VIINA_DOT_CALLOUT_PAINT as never}
             />
           </Source>
         ) : null}
@@ -5436,17 +5630,31 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "icon-anchor": "center",
                 // 근접 줌에서만 짧은 태그 — 전역 뷰는 실루엣만.
                 // 전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B)는 전역 줌에서도 태그를 붙여 별도 식별한다.
+                // 정부 지휘기·전용기(E-4B 등, govCommand=1)는 전역 줌에서도 기종 배지(E-4B)를,
+                // 근접 줌에서는 「E-4B · 콜사인」으로 붙인다.
                 "text-field": [
                   "step",
                   ["zoom"],
                   [
                     "case",
+                    ["==", ["get", "govCommand"], 1],
+                    ["coalesce", ["get", "govLabel"], ""],
                     ["==", ["get", "strategicRecon"], 1],
                     ["coalesce", ["get", "tag"], ""],
                     "",
                   ],
                   5.2,
-                  ["coalesce", ["get", "tag"], ""],
+                  [
+                    "case",
+                    ["==", ["get", "govCommand"], 1],
+                    [
+                      "concat",
+                      ["coalesce", ["get", "govLabel"], ""],
+                      " · ",
+                      ["coalesce", ["get", "tag"], ""],
+                    ],
+                    ["coalesce", ["get", "tag"], ""],
+                  ],
                 ],
                 "text-size": [
                   "interpolate",
@@ -5471,6 +5679,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   "case",
                   ["==", ["get", "selected"], 1],
                   "rgba(250, 232, 200, 0.95)",
+                  ["==", ["get", "govCommand"], 1],
+                  "rgba(253, 224, 71, 0.98)",
                   ["==", ["get", "strategicRecon"], 1],
                   "rgba(251, 146, 60, 0.95)",
                   "rgba(226, 232, 240, 0.82)",
@@ -5483,6 +5693,138 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                   0,
                   0.92,
                 ],
+              }}
+            />
+          </Source>
+        ) : null}
+
+        {/*
+         * 충격파 연결선 아크 — 선택된 사건 좌표에서 가장 가까운 해협·물류 거점으로 이어지는 대권 호.
+         * GeoJSON은 상위가 「선택된 사건이 있을 때만」 굽는다(shockwaveLinks.ts) —
+         * 선택이 풀리면 features가 비어 소스·레이어를 아예 그리지 않는다.
+         * 색은 피처 속성(color): 관측됨 호박색 · 직접 영향 미확인 하늘색.
+         */}
+        {shockwaveArcsGeoJson.features.length > 0 ? (
+          <Source id={SHOCKWAVE_ARC_SOURCE_ID} type="geojson" data={shockwaveArcsGeoJson}>
+            <Layer
+              id={SHOCKWAVE_ARC_GLOW_LAYER_ID}
+              type="line"
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": 8,
+                "line-blur": 6,
+                "line-opacity": 0.3,
+              }}
+            />
+            <Layer
+              id={SHOCKWAVE_ARC_LAYER_ID}
+              type="line"
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": ["get", "color"],
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  1.5,
+                  1.4,
+                  4,
+                  2,
+                  8,
+                  3,
+                ],
+                "line-opacity": 0.92,
+                "line-dasharray": [2, 1.4],
+              }}
+            />
+          </Source>
+        ) : null}
+
+        {/*
+         * 급유기·VIP 집결 기체 전용 — 보라색 비행 궤적 + 콜사인·등록번호 라벨.
+         * 집결 경보에 포함된 기체만 들어온다(일반 군용기에는 그리지 않는다).
+         * 선 기능은 관측 점이 2개 이상일 때만 상위에서 만들어진다 — 1점이면 점·라벨만.
+         */}
+        {tankerSurgeTrailsGeoJson.features.length > 0 ? (
+          <Source
+            id={TANKER_SURGE_TRAIL_SOURCE_ID}
+            type="geojson"
+            data={tankerSurgeTrailsGeoJson}
+          >
+            <Layer
+              id={TANKER_SURGE_TRAIL_GLOW_LAYER_ID}
+              type="line"
+              filter={["==", ["get", "kind"], "trail"]}
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": TANKER_SURGE_TRAIL_GLOW_COLOR,
+                "line-width": 9,
+                "line-blur": 7,
+                "line-opacity": 0.3,
+              }}
+            />
+            <Layer
+              id={TANKER_SURGE_TRAIL_LINE_LAYER_ID}
+              type="line"
+              filter={["==", ["get", "kind"], "trail"]}
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": TANKER_SURGE_TRAIL_COLOR,
+                "line-width": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  1.5,
+                  1.4,
+                  5,
+                  2.4,
+                  8,
+                  3,
+                ],
+                "line-opacity": 0.95,
+              }}
+            />
+            <Layer
+              id={TANKER_SURGE_TRAIL_POINT_LAYER_ID}
+              type="circle"
+              filter={["==", ["get", "kind"], "aircraft"]}
+              paint={{
+                "circle-radius": 3.2,
+                "circle-color": "rgba(192, 132, 252, 0.22)",
+                "circle-stroke-color": TANKER_SURGE_TRAIL_GLOW_COLOR,
+                "circle-stroke-width": 1.2,
+              }}
+            />
+            <Layer
+              id={TANKER_SURGE_TRAIL_LABEL_LAYER_ID}
+              type="symbol"
+              filter={["==", ["get", "kind"], "aircraft"]}
+              layout={{
+                "text-field": ["get", "label"],
+                "text-size": [
+                  "interpolate",
+                  ["linear"],
+                  ["zoom"],
+                  1.5,
+                  9,
+                  6,
+                  11,
+                  9,
+                  12,
+                ],
+                "text-offset": [0, 1.5],
+                "text-anchor": "top",
+                "text-optional": true,
+                "text-allow-overlap": false,
+                "text-ignore-placement": false,
+                "text-font": ["Noto Sans Regular"],
+                "text-max-width": 9,
+              }}
+              paint={{
+                "text-color": "#f3e8ff",
+                "text-halo-color": "rgba(20, 8, 40, 0.9)",
+                "text-halo-width": 1.2,
               }}
             />
           </Source>
@@ -5655,7 +5997,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           </Source>
         ) : null}
 
-        {flashNeonGeoJson.features.length > 0 ? (
+        {/* 2026-12-27 필성 지시 — 뉴스 점은 지형(지형 베이스맵) 쪽에만 띄운다(「뉴스는 지형쪽에 뜨는걸로」).
+            관측창은 야경 없이 신호·인프라 3계열만 남긴다. */}
+        {basemapMode === "terrain" && flashNeonGeoJson.features.length > 0 ? (
           <Source id="flash-neon-source" type="geojson" data={flashNeonGeoJson}>
             {/* 속보 지점 네온 — 범주 색 후광 + 밝은 점. 최근 6시간(fresh)은 크고 밝게 깜빡이고, 오래된 건 작고 흐리게 남는다. */}
             {/* 눌림 영역 — 투명하지만 눌림 판정은 받는다. 반지름 20px(지름 40px, 손가락 끝보다 크게).
@@ -5710,10 +6054,20 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="circle"
               paint={{
                 "circle-color": ["get", "color"],
-                "circle-radius": ["case", ["==", ["get", "fresh"], 1], 5, 4],
+                "circle-radius": [
+                  "case",
+                  ["==", ["get", "fresh"], 1],
+                  basemapMode === "terrain" ? 6.2 : 5,
+                  basemapMode === "terrain" ? 5 : 4,
+                ],
                 "circle-stroke-color": "rgba(255,255,255,0.85)",
                 "circle-stroke-width": ["case", ["==", ["get", "fresh"], 1], 1.2, 0.6],
-                "circle-opacity": ["case", ["==", ["get", "fresh"], 1], 1, 0.75],
+                "circle-opacity": [
+                  "case",
+                  ["==", ["get", "fresh"], 1],
+                  1,
+                  basemapMode === "terrain" ? 0.88 : 0.75,
+                ],
                 "circle-pitch-alignment": "viewport",
               }}
             />
@@ -5876,9 +6230,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "circle-color": ["get", "color"],
                 "circle-radius": RING_RADIUS_BY_ZOOM,
-                "circle-opacity": 0.35,
+                // 전역 저줌에서는 채움을 크게 낮추고 1px 반투명 테두리 위주로 (2026-12-26)
+                "circle-opacity": RING_FILL_OPACITY_BY_ZOOM,
                 "circle-stroke-width": 1,
                 "circle-stroke-color": ["get", "color"],
+                "circle-stroke-opacity": RING_STROKE_OPACITY_BY_ZOOM,
               }}
             />
           </Source>
@@ -6330,6 +6686,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {/* CRINK 공개 핵심 기지 경량 3D — 줌 8+ 돌출, 그 아래·라이트 모드에서는 점 */}
         <CrinkBasesLayers active={showCrinkBases} lite={ultraLite} />
+        <StrategicInfraLayer active={showStrategicInfra} lang={uiLang} />
+        <MajorOobLayer active={showMajorMilitaryOob} lang={uiLang} onSelectSite={props.onSelectOobSite as ((siteId: string) => void) | undefined} />
 
         {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
         <GroundInfraLayers
@@ -6350,6 +6708,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {showNuclearSubWatch && !ultraLite ? <NuclearSubLayer show lang={uiLang} ultraLite={ultraLite} /> : null}
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
+        <VerdictUpgradeRings enabled={!ultraLite} />
+        <ViinaReplayController enabled />
       </Map>
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />

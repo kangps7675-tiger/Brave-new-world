@@ -47,7 +47,7 @@ export function LayerCacheStaleBadge({ lang }: { lang: LabelLanguage }) {
       role="status"
       className={`pointer-events-none fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+0.35rem+env(safe-area-inset-bottom,0px))] right-3 ${Z_ABOVE_NAV}`}
     >
-      <span className="rounded border border-white/15 bg-black/85 px-2 py-1 text-meta text-white/70">
+      <span className="rounded border border-white/15 bg-black px-2 py-1 text-meta text-white/70">
         {text}
       </span>
     </div>

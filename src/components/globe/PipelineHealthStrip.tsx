@@ -21,6 +21,8 @@ import {
   verdictAccuracyCountsText,
   verdictAccuracyHeadline,
   verdictAccuracyNote,
+  verdictAccuracyReasonLine,
+  verdictAccuracyTheaterLine,
   verdictAccuracyVerdictLine,
 } from "@/lib/verdictAccuracy";
 import { flashVerdictLabel } from "@/lib/news/flashVerdict";
@@ -162,6 +164,12 @@ function VerdictAccuracyBlock({
       const line = verdictAccuracyVerdictLine(entry, lang);
       if (line) lines.push({ verdict: entry.verdict, line });
     }
+    const reasonLine = verdictAccuracyReasonLine(summary, lang);
+    const theaterLines: Array<{ theater: string; line: string }> = [];
+    for (const entry of summary.byTheater) {
+      const line = verdictAccuracyTheaterLine(entry, lang);
+      if (line) theaterLines.push({ theater: entry.theater, line });
+    }
     const recent = accuracy.recent.slice(0, 3);
 
     body = (
@@ -185,6 +193,20 @@ function VerdictAccuracyBlock({
             {line}
           </p>
         ))}
+        {reasonLine ? (
+          <p className="mt-0.5 text-cv-termMuted" data-pipeline-verdict-accuracy-reasons>
+            {reasonLine}
+          </p>
+        ) : null}
+        {theaterLines.map(({ theater, line }) => (
+          <p
+            key={theater}
+            className="mt-0.5 text-cv-termText2"
+            data-pipeline-verdict-accuracy-theater={theater}
+          >
+            {line}
+          </p>
+        ))}
         {recent.length > 0 ? (
           <div className="mt-1" data-pipeline-verdict-accuracy-recent-list>
             {recent.map((row) => (
@@ -200,6 +222,15 @@ function VerdictAccuracyBlock({
           </div>
         ) : null}
         <p className="mt-1 text-cv-termMuted leading-snug">{verdictAccuracyNote(lang)}</p>
+        <a
+          href={`/api/og/daily-result?lang=${en ? "en" : "ko"}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-daily-result-link
+          className="mt-1 inline-block text-cv-termText2 underline underline-offset-2 hover:text-cv-termText"
+        >
+          {en ? "Today's result card (image)" : "오늘 결과 카드 (이미지)"}
+        </a>
       </>
     );
   }

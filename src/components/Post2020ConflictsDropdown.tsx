@@ -83,8 +83,8 @@ export function Post2020ConflictsDropdown({
             onClick={() => setOpen((v) => !v)}
             className={`flex max-w-[min(92vw,220px)] items-center gap-2 border px-3 py-2 text-xs shadow-lg transition-all duration-200 ${
               activeId
-                ? "border-rose-400/45 bg-rose-950/85 text-rose-50"
-                : "border-rose-300/30 bg-[#180a0e]/88 text-rose-100/90 hover:border-rose-200/40"
+                ? "border-rose-400/45 bg-rose-950 text-rose-50"
+                : "border-rose-300/30 bg-[#180a0e] text-rose-100/90 hover:border-rose-200/40"
             } ${
               open
                 ? "rounded-t-full rounded-b-md border-b-rose-300/10"
@@ -107,7 +107,7 @@ export function Post2020ConflictsDropdown({
               : "pointer-events-none scale-[0.98] opacity-0"
           }`}
         >
-          <div className="overflow-hidden rounded-b-2xl rounded-tl-2xl border border-rose-300/25 border-t-0 bg-[#14080c]/96 shadow-2xl">
+          <div className="overflow-hidden rounded-b-2xl rounded-tl-2xl border border-rose-300/25 border-t-0 bg-[#14080c] shadow-2xl">
             {activeId && onClear ? (
               <div className="border-b border-rose-300/15 px-2 py-1.5">
                 <button
@@ -151,7 +151,7 @@ export function Post2020ConflictsDropdown({
                       className={`flex w-full flex-col gap-0.5 rounded-xl px-2.5 py-2 text-left transition ${
                         active
                           ? "bg-rose-500/20 text-rose-50"
-                          : "text-rose-50/90 hover:bg-rose-500/12"
+                          : "text-rose-50/90 hover:bg-rose-500/10"
                       }`}
                     >
                       <span className="font-data-mono text-micro tracking-wide text-rose-300/90">

@@ -20,6 +20,7 @@
  * 말한 사실까지만 적는다.
  */
 
+import type { Geometry } from "geojson";
 import { haversineKm } from "@/lib/vesselIncidentMatch";
 import { officialSiteFromUrl } from "@/lib/officialSites";
 import type { MilitaryAircraft } from "@/data/geoTypes";
@@ -845,6 +846,14 @@ export type LaunchHazardPrecursor = {
   text: string;
   windowFrom: string | null;
   windowTo: string | null;
+  /** 발행 기관 코드 — jhod · nga · msa · faa-tfr · faa-nas-status (있으면) */
+  sourceKey?: string | null;
+  /** 실제 공식 원문 페이지 URL — 확인된 공식 주소만 넣는다 */
+  sourceUrl?: string | null;
+  /** 원문에서 실제로 뽑은 지오메트리(있으면). 없으면 null — 지어내지 않는다 */
+  geometry?: Geometry | null;
+  geometryType?: string | null;
+  radiusNm?: number | null;
 };
 
 export type LaunchHazardNavareaInput = {
@@ -855,6 +864,11 @@ export type LaunchHazardNavareaInput = {
   date?: string | null;
   lat?: number | null;
   lng?: number | null;
+  /** 원문 발행 기관 코드(jhod · nga · msa) — API 라우트가 넘긴다 */
+  source?: string | null;
+  geometry?: Geometry | null;
+  geometryType?: string | null;
+  radiusNm?: number | null;
 };
 
 export type LaunchHazardZoneInput = {
@@ -877,8 +891,44 @@ export type LaunchHazardNotamInput = {
   status?: string | null;
   effectiveAt?: string | null;
   expiresAt?: string | null;
-  area?: { lat?: number | null; lng?: number | null } | null;
+  area?: { lat?: number | null; lng?: number | null; radiusNm?: number | null } | null;
+  geometry?: Geometry | null;
+  sourceKey?: string | null;
+  sourceUrl?: string | null;
 };
+
+/**
+ * NAVAREA 소스별 공식 공개 페이지. 실제로 확인한 주소만 둔다.
+ * (NGA·JHOD·중국 해사국 모두 로그인 없이 열리는 공식 안내 페이지)
+ */
+export const NAVAREA_SOURCE_URLS: Readonly<Record<string, string>> = {
+  jhod: "https://www1.kaiho.mlit.go.jp/TUHO/keiho/navarea11_en.html",
+  nga: "https://msi.nga.mil/",
+  msa: "https://www.msa.gov.cn/",
+};
+
+export function navareaSourceUrl(source: string | null | undefined): string | null {
+  const key = (source ?? "").trim().toLowerCase();
+  return NAVAREA_SOURCE_URLS[key] ?? null;
+}
+
+/**
+ * 짧은 발행 기관 표기 — 라벨·카드 제목에 쓴다.
+ * 중국 해사국은 NAVAREA XI 안의 연안 항행경고라 "NAVAREA XI"로 적지 않고 기관명을 적는다.
+ */
+export function launchAuthorityShort(
+  sourceKey: string | null | undefined,
+  region: string | null | undefined,
+  lang: "ko" | "en",
+): string {
+  const key = (sourceKey ?? "").trim().toLowerCase();
+  if (key === "msa") return lang === "ko" ? "중국 해사국" : "China MSA";
+  if (key === "jhod") return `NAVAREA ${region || "XI"}`;
+  if (key === "nga") return region ? `NAVAREA ${region}` : "NAVAREA";
+  if (key.startsWith("faa-tfr")) return "FAA TFR";
+  if (key.startsWith("faa-nas")) return "FAA NAS";
+  return region ? `NAVAREA ${region}` : lang === "ko" ? "공식 통보" : "Official notice";
+}
 
 function launchKindLabel(kind: LaunchHazardKind, lang: "ko" | "en"): string {
   const ko = lang === "ko";
@@ -918,14 +968,20 @@ export function buildLaunchHazardPrecursors(input: {
       id: n.id,
       source: "navarea",
       kind: match.kind,
-      labelKo: `NAVAREA ${n.region ?? ""} ${launchKindLabel(match.kind, "ko")}`.trim(),
-      labelEn: `NAVAREA ${n.region ?? ""} ${launchKindLabel(match.kind, "en")}`.trim(),
+      labelKo: `${launchAuthorityShort(n.source, n.region, "ko")} ${launchKindLabel(match.kind, "ko")}`.trim(),
+      labelEn: `${launchAuthorityShort(n.source, n.region, "en")} ${launchKindLabel(match.kind, "en")}`.trim(),
       region: n.region ?? null,
       lat: typeof n.lat === "number" && Number.isFinite(n.lat) ? n.lat : null,
       lng: typeof n.lng === "number" && Number.isFinite(n.lng) ? n.lng : null,
       text: oneLine(n.description || n.areaHint || match.matched),
       windowFrom: n.date ?? null,
       windowTo: null,
+      sourceKey: n.source ?? null,
+      sourceUrl: navareaSourceUrl(n.source),
+      geometry: n.geometry ?? null,
+      geometryType: n.geometryType ?? n.geometry?.type ?? null,
+      radiusNm:
+        typeof n.radiusNm === "number" && Number.isFinite(n.radiusNm) ? n.radiusNm : null,
     });
   }
 
@@ -978,6 +1034,14 @@ export function buildLaunchHazardPrecursors(input: {
       text: oneLine(a.title || a.summary || match.matched),
       windowFrom: a.effectiveAt ?? null,
       windowTo: a.expiresAt ?? null,
+      sourceKey: a.sourceKey ?? null,
+      sourceUrl: a.sourceUrl ?? null,
+      geometry: a.geometry ?? null,
+      geometryType: a.geometry?.type ?? null,
+      radiusNm:
+        typeof a.area?.radiusNm === "number" && Number.isFinite(a.area.radiusNm)
+          ? a.area.radiusNm
+          : null,
     });
   }
 

@@ -164,20 +164,20 @@ describe("하단 뉴스·속보 창 자동 다크 전환 배선", () => {
   const dashboard = readSrc("components/GlobeDashboard.tsx");
   const css = readSrc("app/globals.css");
 
-  it("CURRENT LOCATION 바와 HEADLINE 하단 창 모두 밝은 배경에서 짙은 불투명(slate-950/95)으로 전환된다", () => {
+  it("CURRENT LOCATION 바와 HEADLINE 하단 창 모두 밝은 배경에서 짙은 불투명(slate-950)으로 전환된다", () => {
     // 현위치 바
-    expect(stack).toContain("brightBackdrop\n                ? \"border-sky-400/45 bg-slate-950/95\"");
+    expect(stack).toContain("brightBackdrop\n                ? \"border-sky-400/45 bg-slate-950\"");
     // 속보 HEADLINE 히어로(확정·유력·속보)
-    expect(stack).toContain("const fade = \"bg-slate-950/95 transition-colors duration-300\"");
+    expect(stack).toContain("const fade = \"bg-slate-950 transition-colors duration-300\"");
     expect(stack).toContain("heroShellClass(hero.heroStatus, economy, brightBackdrop)");
     // 도크 패널(속보 알림 포함)
-    expect(stack).toContain("\"intel-stack-panel--alert border-rose-400/45 bg-slate-950/95\"");
-    expect(stack).toContain("\"intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]/92\"");
+    expect(stack).toContain("\"intel-stack-panel--alert border-rose-400/45 bg-slate-950\"");
+    expect(stack).toContain("\"intel-stack-panel--alert border-rose-400/30 bg-[#0a0c14]\"");
     // 부드러운 전환
     expect(stack).toContain("transition-colors duration-300");
-    // 다크(인텔·야경)에서는 기존 글래스 톤이 그대로 남는다
-    expect(stack).toContain("\"border-sky-400/35 bg-[#0a1428]/92\"");
-    expect(stack).toContain("bg-[#140f0a]/88 hero-breaking-breaking");
+    // 다크(인텔·야경)에서는 기존 짙은 톤이 그대로 남는다(2026-12-25 불투명)
+    expect(stack).toContain("\"border-sky-400/35 bg-[#0a1428]\"");
+    expect(stack).toContain("bg-[#140f0a] hero-breaking-breaking");
   });
 
   it("판정은 지도 중심·고도와 globeRef 표본으로 하고 캔버스 픽셀(readPixels·getImageData)은 읽지 않는다", () => {
@@ -190,9 +190,10 @@ describe("하단 뉴스·속보 창 자동 다크 전환 배선", () => {
     expect(readSrc("hooks/useBottomNewsBackdropBright.ts")).not.toContain("readPixels");
   });
 
-  it("전체 화면 뉴스 시트도 밝은 배경에서 더 짙게 전환된다", () => {
+  it("전체 화면 뉴스 시트는 밝은 배경에서도 불투명 먹색이다", () => {
     expect(stack).toContain("intel-news-sheet--bright-backdrop");
     expect(css).toContain(".intel-news-sheet--bright-backdrop");
-    expect(css).toContain("rgba(2, 6, 14, 0.975)");
+    // 하단부 통일(2026-12-25): 시트는 늘 불투명 먹색 한 장이다
+    expect(css).toMatch(/\.intel-news-sheet--bright-backdrop \{\s*background: #03070f;/);
   });
 });

@@ -55,11 +55,11 @@ export function MapLegend({
   useEffect(() => onHoverLayerId(setHighlightId), []);
 
   const shell = isEconomy
-    ? "border-emerald-300/15 bg-[#071018]/90 text-emerald-50/90"
-    : "border-sky-300/10 bg-[#0a1830]/90 text-sky-100/85";
+    ? "border-emerald-300/15 bg-[#071018] text-emerald-50/90"
+    : "border-sky-300/10 bg-[#0a1830] text-sky-100/85";
   const btn = isEconomy
-    ? "border-emerald-300/25 bg-emerald-950/88 text-emerald-100 hover:border-emerald-200/40 hover:bg-emerald-900/80"
-    : "border-sky-300/25 bg-[#0a1830]/90 text-sky-100 hover:border-sky-200/40 hover:bg-[#0c2040]/90";
+    ? "border-emerald-300/25 bg-emerald-950 text-emerald-100 hover:border-emerald-200/40 hover:bg-emerald-900/80"
+    : "border-sky-300/25 bg-[#0a1830] text-sky-100 hover:border-sky-200/40 hover:bg-[#0c2040]/90";
   const divider = isEconomy ? "border-emerald-300/15" : "border-sky-300/15";
 
   const showCarrier =

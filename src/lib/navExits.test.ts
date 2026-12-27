@@ -37,12 +37,12 @@ const readDocScreen = (screen: string) => readFileSync(docScreenSource[screen].f
 const hrefsOf = (screen: NavExitScreen) => NAV_EXIT_LINKS[screen].map((l) => l.href);
 
 describe("navExits — 화면별 출구 목록", () => {
-  it("지구본에서는 한국 시사점(/korea)과 나가기(/landing)로 나간다", () => {
-    expect(hrefsOf("globe")).toEqual(["/korea", "/landing"]);
+  it("지구본에서는 한국 시사점(/korea)과 나가기(/)로 나간다", () => {
+    expect(hrefsOf("globe")).toEqual(["/korea", "/"]);
   });
 
-  it("한국 시사점 브리핑에서는 지구본과 나가기(/landing)로 나간다", () => {
-    expect(hrefsOf("korea")).toEqual([GLOBE_ENTER_HREF, "/landing"]);
+  it("한국 시사점 브리핑에서는 지구본과 나가기(/)로 나간다", () => {
+    expect(hrefsOf("korea")).toEqual([GLOBE_ENTER_HREF, "/"]);
   });
 
   it("랜딩에서는 한국 시사점(/korea)으로 간다 — 지구본은 '지구본 열기' 버튼이 맡는다", () => {
@@ -85,12 +85,12 @@ describe("navExits — 화면별 출구 목록", () => {
 });
 
 describe("navExits — 지구본으로 돌아갈 때는 소개를 건너뛴다", () => {
-  it("지구본으로 가는 출구는 ?enter=1, 나가기는 /landing 그대로다 — 두 버튼의 도착 화면이 다르다", () => {
+  it("지구본으로 가는 출구는 ?enter=1, 나가기는 첫 화면(/)이다 — 두 버튼의 도착 화면이 다르다", () => {
     for (const screen of ALL_SCREENS) {
       const globe = NAV_EXIT_LINKS[screen].find((link) => link.target === "globe");
       if (globe) expect(globe.href).toBe(GLOBE_ENTER_HREF);
       const exit = NAV_EXIT_LINKS[screen].find((link) => link.target === "landing");
-      if (exit) expect(exit.href).toBe("/landing");
+      if (exit) expect(exit.href).toBe("/");
     }
     expect(GLOBE_ENTER_HREF).toBe("/?enter=1");
   });
@@ -102,7 +102,7 @@ describe("ExitLinks — 실제로 링크로 그려진다", () => {
       createElement(ExitLinks, { screen: "korea", lang: "ko", linkClassName: "exit" }),
     );
     expect(html).toContain(`href="${GLOBE_ENTER_HREF}"`);
-    expect(html).toContain('href="/landing"');
+    expect(html).toContain('href="/"');
     expect(html).toContain('data-nav-exit="globe"');
     expect(html).toContain('data-nav-exit="landing"');
     expect(html).toContain("지구본");
@@ -115,7 +115,7 @@ describe("ExitLinks — 실제로 링크로 그려진다", () => {
       createElement(ExitLinks, { screen: "globe", lang: "en", linkClassName: "strip" }),
     );
     expect(html).toContain('href="/korea"');
-    expect(html).toContain('href="/landing"');
+    expect(html).toContain('href="/"');
     expect(html).toContain("Korea brief");
     expect(html).toContain("Exit");
     expect(html).toContain('data-nav-exit-kind="exit"');
@@ -159,8 +159,8 @@ describe("세 화면이 같은 출구 부품을 쓴다", () => {
 });
 
 describe("보조 페이지도 한국 시사점·나가기로 나간다", () => {
-  it.each(DOC_SCREENS)("%s 화면은 /korea 와 /landing 으로 나간다", (screen: NavExitScreen) => {
-    expect(hrefsOf(screen)).toEqual(["/korea", "/landing"]);
+  it.each(DOC_SCREENS)("%s 화면은 /korea 와 / 로 나간다", (screen: NavExitScreen) => {
+    expect(hrefsOf(screen)).toEqual(["/korea", "/"]);
   });
 
   it.each(DOC_SCREENS)("%s 화면이 같은 출구 부품을 그리고, 원래 있던 위로 가는 링크를 지운다", (screen: NavExitScreen) => {
@@ -187,7 +187,7 @@ describe("보조 페이지도 한국 시사점·나가기로 나간다", () => {
       createElement(ExitLinks, { screen: "strikes", lang: "ko", linkClassName: "exit" }),
     );
     expect(html).toContain('href="/korea"');
-    expect(html).toContain('href="/landing"');
+    expect(html).toContain('href="/"');
     expect(html).toContain("한국 시사점");
     expect(html).toContain("나가기");
     expect(html).toContain('data-nav-exit-from="strikes"');
@@ -216,11 +216,11 @@ describe("폰 화면은 랜딩으로 나가지 않는다", () => {
   });
 
   it("데스크톱 지구본·보조 페이지의 나가기는 그대로 남는다", () => {
-    expect(NAV_EXIT_LINKS.globe.some((link) => link.target === "landing" && link.href === "/landing")).toBe(
+    expect(NAV_EXIT_LINKS.globe.some((link) => link.target === "landing" && link.href === "/")).toBe(
       true,
     );
     expect(
-      NAV_EXIT_LINKS.leadership.some((link) => link.target === "landing" && link.href === "/landing"),
+      NAV_EXIT_LINKS.leadership.some((link) => link.target === "landing" && link.href === "/"),
     ).toBe(true);
   });
 });

@@ -236,6 +236,10 @@ export function useGlobeStaticLayers(options: {
   showOilPipelines: boolean;
   showGasPipelines: boolean;
   showLngTerminals: boolean;
+  /** 정유공장 — Climate TRACE v6 (CC BY 4.0). 관측창 범례 토글 */
+  showOilRefineries?: boolean;
+  /** 대형 댐 — Global Dam Watch v1.0 (CC BY 4.0). 관측창 범례 토글 */
+  showDams?: boolean;
   showSubseaPipelines?: boolean;
   gemShow?: GemShowFlags;
   showLogisticsRisk?: boolean;
@@ -280,6 +284,8 @@ export function useGlobeStaticLayers(options: {
   const [subseaPipelinePaths, setSubseaPipelinePaths] = useState<TransportPath[]>([]);
   const [osmPipelinePaths, setOsmPipelinePaths] = useState<TransportPath[]>([]);
   const [lngTerminals, setLngTerminals] = useState<StaticPoint[]>([]);
+  const [oilRefineries, setOilRefineries] = useState<StaticPoint[]>([]);
+  const [dams, setDams] = useState<StaticPoint[]>([]);
   const [gemPointsByLayer, setGemPointsByLayer] = useState<
     Partial<Record<GemResourceLayerId, StaticPoint[]>>
   >({});
@@ -699,6 +705,56 @@ export function useGlobeStaticLayers(options: {
     fetchViewportPoints,
     isEconomy,
     options.showLngTerminals,
+    options.viewState.lat,
+    options.viewState.lng,
+    options.globeTier,
+    options.radiusDeg,
+    reloadToken,
+  ]);
+
+  // 정유공장 — Climate TRACE v6 (CC BY 4.0). 뷰포트 포인트 API 가 부르는 파일은 public/data/lite/oil-refineries.json
+  useEffect(() => {
+    if (!options.showOilRefineries) {
+      setOilRefineries([]);
+      return;
+    }
+    if (isEconomy && !economyAllowsDetailInfra(options.globeTier)) {
+      setOilRefineries([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fetchViewportPoints("oil-refineries", setOilRefineries);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [
+    fetchViewportPoints,
+    isEconomy,
+    options.showOilRefineries,
+    options.viewState.lat,
+    options.viewState.lng,
+    options.globeTier,
+    options.radiusDeg,
+    reloadToken,
+  ]);
+
+  // 대형 댐 — Global Dam Watch v1.0 (CC BY 4.0). 파일은 public/data/lite/dams.json
+  useEffect(() => {
+    if (!options.showDams) {
+      setDams([]);
+      return;
+    }
+    if (isEconomy && !economyAllowsDetailInfra(options.globeTier)) {
+      setDams([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fetchViewportPoints("dams", setDams);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [
+    fetchViewportPoints,
+    isEconomy,
+    options.showDams,
     options.viewState.lat,
     options.viewState.lng,
     options.globeTier,
@@ -1228,6 +1284,8 @@ export function useGlobeStaticLayers(options: {
     if (options.showSpaceLaunches) merged.push(...spaceLaunches);
     if (options.showIntelHotspots) merged.push(...intelHotspots);
     if (options.showLngTerminals && allowDetailPoints) merged.push(...lngTerminals);
+    if (options.showOilRefineries && allowDetailPoints) merged.push(...oilRefineries);
+    if (options.showDams && allowDetailPoints) merged.push(...dams);
     for (const layer of GEM_RESOURCE_LAYERS) {
       if (options.gemShow?.[layer.prefKey]) {
         const pts = gemPointsByLayer[layer.id];
@@ -1251,6 +1309,8 @@ export function useGlobeStaticLayers(options: {
     intelHotspots,
     internetExchanges,
     lngTerminals,
+    oilRefineries,
+    dams,
     militaryBases,
     missileSilos,
     missileTestSites,
@@ -1264,6 +1324,8 @@ export function useGlobeStaticLayers(options: {
     options.showIntelHotspots,
     options.showInternetExchanges,
     options.showLngTerminals,
+    options.showOilRefineries,
+    options.showDams,
     options.showLogisticsRisk,
     options.showCriticalNodes,
     options.showMilitaryBases,
@@ -1415,6 +1477,8 @@ export function useGlobeStaticLayers(options: {
       gasPipelines: gasPipelinePaths.length,
       subseaPipelines: subseaPipelinePaths.length,
       lngTerminals: lngTerminals.length,
+      oilRefineries: oilRefineries.length,
+      dams: dams.length,
       gemResources: Object.fromEntries(
         GEM_RESOURCE_LAYERS.map((l) => [l.id, gemPointsByLayer[l.id]?.length ?? 0]),
       ) as Record<string, number>,

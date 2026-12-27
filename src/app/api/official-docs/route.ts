@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, inArray, isNull, like, lte, or, sql } from "drizzle-orm";
 import { DPRK_GIST_EN, DPRK_GIST_KO, isKrBlockedDprkUrl } from "@/lib/dprkMedia";
+import { isDefensePhotoBlocked } from "@/lib/officialDocs/defensePhotoPolicy";
 import { NextResponse } from "next/server";
 import { getDb, isD1Unavailable } from "@/db";
 import { officialDocFeed, officialDocPoll } from "@/db/schema";
@@ -92,8 +93,11 @@ function publicDoc(row: Record<string, unknown>): Record<string, unknown> {
       partySide: party ? party.side : null,
     };
   }
+  // 상업 이용이 허용된 6곳(미·일·대만·한국·노르웨이·러시아 mil.ru) 밖의 국방부·군 사진은 내보내지 않는다(`defensePhotoPolicy.ts`)
+  const photoBlocked = isDefensePhotoBlocked(String(row.url ?? ""), String(row.mediaUrl ?? ""));
   return {
     ...rest,
+    ...(photoBlocked ? { mediaUrl: "", mediaType: "", mediaThumbUrl: "", photoWithheld: true } : {}),
     fileAvailable: Boolean(fileKey) && fileDisplayAllowed(String(row.issuerId ?? "")),
     /** 우리 보관소에는 있는지(A) — fileAvailable과 별개다. 이용 조건 확인 전 나라의 문서도 화면에 사본이 있다고 밝힐 수 있게 */
     fileSaved: Boolean(fileKey),

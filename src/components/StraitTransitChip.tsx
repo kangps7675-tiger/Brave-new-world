@@ -96,7 +96,7 @@ export function StraitTransitChip({ lang, snapshot, active = false, className = 
     <div
       data-strait-transit-chip
       data-strait-status={status}
-      className={`strait-transit-chip tone-chip rounded-lg border bg-[#071225]/88 px-2.5 py-1.5 shadow-lg backdrop-blur-md ${
+      className={`strait-transit-chip tone-chip rounded-lg border bg-[#071225] px-2.5 py-1.5 shadow-lg ${
         active ? "border-amber-300/50" : "border-sky-400/25"
       } ${className}`}
       title={

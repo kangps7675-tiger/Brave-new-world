@@ -71,6 +71,7 @@ export async function GET(request: Request) {
     }, null);
 
     // 탄도미사일 · 발사체 낙하 · 재진입 · 우주발사 위험구역 — 글로벌 발사 사전 징후
+    // geometry·source 를 함께 넘겨 레이어가 실제 도형과 발행 기관을 그대로 쓸 수 있게 한다.
     const launchHazards = buildLaunchHazardPrecursors({
       navareas: features.map((f) => ({
         id: f.properties.id,
@@ -80,6 +81,10 @@ export async function GET(request: Request) {
         date: f.properties.date,
         lat: f.properties.lat,
         lng: f.properties.lng,
+        source: f.properties.source,
+        geometry: f.geometry,
+        geometryType: f.properties.geometryType,
+        radiusNm: f.properties.radiusNm,
       })),
     });
 

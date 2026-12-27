@@ -451,6 +451,18 @@ export type VerdictAccuracyVerdictSummary = {
   pending: number;
   /** 채점 완료가 최소 표본에 못 미치거나 없으면 null */
   hitRate: number | null;
+  /** 적중률의 95% 신뢰구간(Wilson). 적중률이 null이면 null */
+  hitInterval: [number, number] | null;
+};
+
+/** 전장별 채점 현황 — 한 전장에서 오보·철회가 몰리는지 보려는 칸 */
+export type VerdictAccuracyTheaterSummary = {
+  theater: string;
+  decided: number;
+  hits: number;
+  retracted: number;
+  hitRate: number | null;
+  hitInterval: [number, number] | null;
 };
 
 export type VerdictAccuracySummary = {
@@ -460,18 +472,52 @@ export type VerdictAccuracySummary = {
   held: number;
   upgraded: number;
   retracted: number;
+  /** 오보·철회 중 정정·철회·반박 문구가 잡혀 센 건수 */
+  retractedByText: number;
+  /** 오보·철회 중 나중 배지가 처음보다 낮아져 센 건수 */
+  retractedByDowngrade: number;
   hitRate: number | null;
+  /** 적중률의 95% 신뢰구간(Wilson). 적중률이 null이면 null */
+  hitInterval: [number, number] | null;
   byVerdict: VerdictAccuracyVerdictSummary[];
+  /** 채점 건수가 많은 전장 순, 최대 5곳 */
+  byTheater: VerdictAccuracyTheaterSummary[];
 };
 
 function emptyVerdictSummary(verdict: FlashVerdict): VerdictAccuracyVerdictSummary {
-  return { verdict, total: 0, decided: 0, held: 0, upgraded: 0, retracted: 0, pending: 0, hitRate: null };
+  return {
+    verdict,
+    total: 0,
+    decided: 0,
+    held: 0,
+    upgraded: 0,
+    retracted: 0,
+    pending: 0,
+    hitRate: null,
+    hitInterval: null,
+  };
 }
 
 function hitRateOrNull(hits: number, decided: number, minScored: number): number | null {
   if (decided === 0 || decided < minScored) return null;
   return hits / decided;
 }
+
+/**
+ * 적중률의 95% 신뢰구간(Wilson). 표본이 작으면 구간이 넓어서 «80%»가 실제로는 얼마나
+ * 흔들리는 값인지 같이 보이게 한다. 표본이 없으면 null.
+ */
+export function wilsonInterval(hits: number, n: number): [number, number] | null {
+  if (!Number.isFinite(hits) || !Number.isFinite(n) || n <= 0 || hits < 0 || hits > n) return null;
+  const z = 1.96;
+  const p = hits / n;
+  const denom = 1 + (z * z) / n;
+  const center = (p + (z * z) / (2 * n)) / denom;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / denom;
+  return [Math.max(0, center - half), Math.min(1, center + half)];
+}
+
+const MAX_THEATER_ROWS = 5;
 
 /** 기록 목록을 판정별·전체로 센다. 분모(채점 완료)를 숨기지 않는다 */
 export function summarizeVerdictAccuracy(
@@ -484,12 +530,23 @@ export function summarizeVerdictAccuracy(
   let held = 0;
   let upgraded = 0;
   let retracted = 0;
+  let retractedByText = 0;
+  let retractedByDowngrade = 0;
   let pending = 0;
+  const theaters = new Map<string, { decided: number; hits: number; retracted: number }>();
 
   for (const row of records) {
     const bucket = byVerdict.get(row.verdict) ?? emptyVerdictSummary(row.verdict);
     byVerdict.set(row.verdict, bucket);
     bucket.total += 1;
+    if (row.outcome !== null) {
+      const key = row.theater && row.theater.trim() ? row.theater.trim() : "unknown";
+      const t = theaters.get(key) ?? { decided: 0, hits: 0, retracted: 0 };
+      t.decided += 1;
+      if (row.outcome === "retracted") t.retracted += 1;
+      else t.hits += 1;
+      theaters.set(key, t);
+    }
     if (row.outcome === "held") {
       bucket.held += 1;
       bucket.decided += 1;
@@ -502,6 +559,8 @@ export function summarizeVerdictAccuracy(
       bucket.retracted += 1;
       bucket.decided += 1;
       retracted += 1;
+      if (row.outcomeReason === "retraction_text") retractedByText += 1;
+      else if (row.outcomeReason === "verdict_downgraded") retractedByDowngrade += 1;
     } else {
       bucket.pending += 1;
       pending += 1;
@@ -511,11 +570,29 @@ export function summarizeVerdictAccuracy(
   const list = FLASH_VERDICTS.map((verdict) => {
     const bucket = byVerdict.get(verdict)!;
     bucket.hitRate = hitRateOrNull(bucket.held + bucket.upgraded, bucket.decided, minScoredForRate);
+    bucket.hitInterval =
+      bucket.hitRate == null ? null : wilsonInterval(bucket.held + bucket.upgraded, bucket.decided);
     return bucket;
   });
 
+  const byTheater: VerdictAccuracyTheaterSummary[] = [...theaters.entries()]
+    .map(([theater, t]) => {
+      const hitRate = hitRateOrNull(t.hits, t.decided, minScoredForRate);
+      return {
+        theater,
+        decided: t.decided,
+        hits: t.hits,
+        retracted: t.retracted,
+        hitRate,
+        hitInterval: hitRate == null ? null : wilsonInterval(t.hits, t.decided),
+      };
+    })
+    .sort((a, b) => b.decided - a.decided || a.theater.localeCompare(b.theater))
+    .slice(0, MAX_THEATER_ROWS);
+
   const totalRecords = records.length;
   const scoredRecords = held + upgraded + retracted;
+  const hitRate = hitRateOrNull(held + upgraded, scoredRecords, minScoredForRate);
   return {
     totalRecords,
     scoredRecords,
@@ -523,8 +600,12 @@ export function summarizeVerdictAccuracy(
     held,
     upgraded,
     retracted,
-    hitRate: hitRateOrNull(held + upgraded, scoredRecords, minScoredForRate),
+    retractedByText,
+    retractedByDowngrade,
+    hitRate,
+    hitInterval: hitRate == null ? null : wilsonInterval(held + upgraded, scoredRecords),
     byVerdict: list,
+    byTheater,
   };
 }
 
@@ -648,12 +729,19 @@ export function verdictAccuracyCountsText(
   return `누적 ${summary.totalRecords}건 · 채점 ${summary.scoredRecords}건 · 대기 ${summary.pendingRecords}건`;
 }
 
+function intervalText(interval: [number, number] | null | undefined, lang: LabelLanguage): string {
+  if (!interval) return "";
+  const lo = Math.round(interval[0] * 100);
+  const hi = Math.round(interval[1] * 100);
+  return lang === "en" ? ` · 95% range ${lo}–${hi}%` : ` · 95% 구간 ${lo}~${hi}%`;
+}
+
 /** 한 줄 요약 — 표본이 모자라면 비율을 말하지 않고 「실측 누적 중 (N건 기록 · 채점 대기)」 */
 export function verdictAccuracyHeadline(
   summary: Pick<
     VerdictAccuracySummary,
     "totalRecords" | "scoredRecords" | "held" | "upgraded" | "retracted" | "hitRate"
-  >,
+  > & { hitInterval?: [number, number] | null },
   lang: LabelLanguage,
 ): string {
   if (summary.totalRecords === 0 || summary.hitRate == null) {
@@ -661,9 +749,9 @@ export function verdictAccuracyHeadline(
   }
   const pct = Math.round(summary.hitRate * 100);
   if (lang === "en") {
-    return `Hit rate ${pct}% (${summary.scoredRecords} scored: held ${summary.held} · upgraded ${summary.upgraded} · retracted ${summary.retracted})`;
+    return `Hit rate ${pct}%${intervalText(summary.hitInterval, lang)} (${summary.scoredRecords} scored: held ${summary.held} · upgraded ${summary.upgraded} · retracted ${summary.retracted})`;
   }
-  return `적중률 ${pct}% (채점 ${summary.scoredRecords}건: 유지 ${summary.held} · 상향 ${summary.upgraded} · 오보·철회 ${summary.retracted})`;
+  return `적중률 ${pct}%${intervalText(summary.hitInterval, lang)} (채점 ${summary.scoredRecords}건: 유지 ${summary.held} · 상향 ${summary.upgraded} · 오보·철회 ${summary.retracted})`;
 }
 
 /** 판정 한 칸 줄 — 기록이 없으면 null */
@@ -685,14 +773,43 @@ export function verdictAccuracyVerdictLine(
   }
   const pct = Math.round(entry.hitRate * 100);
   if (lang === "en") {
-    return `${label} · ${pct}% (${entry.decided} scored: held ${entry.held} · upgraded ${entry.upgraded} · retracted ${entry.retracted})`;
+    return `${label} · ${pct}%${intervalText(entry.hitInterval, lang)} (${entry.decided} scored: held ${entry.held} · upgraded ${entry.upgraded} · retracted ${entry.retracted})`;
   }
-  return `${label} · ${pct}% (채점 ${entry.decided}건: 유지 ${entry.held} · 상향 ${entry.upgraded} · 오보·철회 ${entry.retracted})`;
+  return `${label} · ${pct}%${intervalText(entry.hitInterval, lang)} (채점 ${entry.decided}건: 유지 ${entry.held} · 상향 ${entry.upgraded} · 오보·철회 ${entry.retracted})`;
+}
+
+/** 오보·철회가 어떤 근거로 셌는지 — 철회가 없으면 null */
+export function verdictAccuracyReasonLine(
+  summary: Pick<VerdictAccuracySummary, "retracted" | "retractedByText" | "retractedByDowngrade">,
+  lang: LabelLanguage,
+): string | null {
+  if (summary.retracted === 0) return null;
+  return lang === "en"
+    ? `Retracted ${summary.retracted}: correction or denial text ${summary.retractedByText} · badge dropped ${summary.retractedByDowngrade}`
+    : `오보·철회 ${summary.retracted}건: 정정·철회·반박 문구 ${summary.retractedByText} · 배지 하향 ${summary.retractedByDowngrade}`;
+}
+
+/** 전장 한 칸 줄 — 채점이 없으면 null. 표본이 모자라면 비율을 말하지 않는다 */
+export function verdictAccuracyTheaterLine(
+  entry: VerdictAccuracyTheaterSummary,
+  lang: LabelLanguage,
+): string | null {
+  if (entry.decided === 0) return null;
+  const name = entry.theater === "unknown" ? (lang === "en" ? "Unassigned" : "전장 미분류") : entry.theater;
+  if (entry.hitRate == null) {
+    return lang === "en"
+      ? `${name} · ${entry.decided} scored (retracted ${entry.retracted}) · under ${VERDICT_ACCURACY_MIN_SCORED_FOR_RATE} sample, no rate`
+      : `${name} · 채점 ${entry.decided}건(오보·철회 ${entry.retracted}) · 표본 ${VERDICT_ACCURACY_MIN_SCORED_FOR_RATE}건 미만이라 적중률 미표시`;
+  }
+  const pct = Math.round(entry.hitRate * 100);
+  return lang === "en"
+    ? `${name} · ${pct}%${intervalText(entry.hitInterval, lang)} (${entry.decided} scored, retracted ${entry.retracted})`
+    : `${name} · ${pct}%${intervalText(entry.hitInterval, lang)} (채점 ${entry.decided}건, 오보·철회 ${entry.retracted})`;
 }
 
 export function verdictAccuracyNote(lang: LabelLanguage): string {
   if (lang === "en") {
-    return `A badge counts as a hit when it holds or moves up after ${VERDICT_ACCURACY_MIN_VERIFY_HOURS}h, and as retracted when it drops or a correction, retraction or denial shows up. Unscored records stay out of the denominator. No rate is shown under ${VERDICT_ACCURACY_MIN_SCORED_FOR_RATE} scored records.`;
+    return `A badge counts as a hit when it holds or moves up after ${VERDICT_ACCURACY_MIN_VERIFY_HOURS}h, and as retracted when it drops or a correction, retraction or denial shows up. Unscored records stay out of the denominator. No rate is shown under ${VERDICT_ACCURACY_MIN_SCORED_FOR_RATE} scored records. The 95% range is wide while the sample is small.`;
   }
-  return `처음 배지가 ${VERDICT_ACCURACY_MIN_VERIFY_HOURS}시간 뒤에도 그대로이거나 올라가면 적중, 내려가거나 정정·철회·반박 문구가 잡히면 오보·철회로 셉니다. 채점 전 기록은 분모에서 빼고, 채점 ${VERDICT_ACCURACY_MIN_SCORED_FOR_RATE}건 미만이면 적중률을 표시하지 않습니다.`;
+  return `처음 배지가 ${VERDICT_ACCURACY_MIN_VERIFY_HOURS}시간 뒤에도 그대로이거나 올라가면 적중, 내려가거나 정정·철회·반박 문구가 잡히면 오보·철회로 셉니다. 채점 전 기록은 분모에서 빼고, 채점 ${VERDICT_ACCURACY_MIN_SCORED_FOR_RATE}건 미만이면 적중률을 표시하지 않습니다. 표본이 작을수록 95% 구간이 넓습니다.`;
 }

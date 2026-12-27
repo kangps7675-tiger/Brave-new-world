@@ -54,8 +54,10 @@ describe("저사양·모바일 첫 진입 보조 레이어 OFF", () => {
   it("서버·node 환경에서는 기기 신호가 없다 — 첫 방문 기본값 그대로", () => {
     expect(readFirstVisitDevice()).toEqual({ weak: false, compact: false });
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
-    expect(v.showCelestial).toBe(true);
+    // 2026-12-27 관측창 프리셋 — 해·달 장식(showCelestial)은 내리고, 훈련 구역·사건 콜아웃은 남긴다
+    expect(v.showCelestial).toBe(false);
     expect(v.showMilitaryExercises).toBe(true);
+    expect(v.showConflictEvents).toBe(true);
   });
 
   it("약한 기기 브라우저(코어 4개 이하)면 첫 방문 기본값에서 보조 레이어가 빠진다", () => {

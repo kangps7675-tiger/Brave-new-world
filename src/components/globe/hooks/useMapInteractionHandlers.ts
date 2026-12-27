@@ -16,6 +16,7 @@ import type {
   AisVessel,
   ConflictEvent,
   DisputeArea,
+  FirmsFire,
   MilitaryAircraft,
   StaticPoint,
   TransportPath,
@@ -37,6 +38,15 @@ import { selectedAxisLinkFromPath, type SelectedAxisLink } from "@/lib/axisLinkS
 import { selectedCorridorFromPath, type SelectedCorridor } from "@/lib/corridorSelection";
 import { resolveDisputeCenter } from "@/lib/disputeCenter";
 import { openCrinkOsintReport } from "@/lib/crinkOsintReportStore";
+import { infraStaticClickPlan } from "@/lib/infraStaticCallout";
+import {
+  globePinFromFirmsFire,
+  globePinFromGpsJamCell,
+  globePinFromMilitaryAircraft,
+  globePinFromStaticPoint,
+  isPinnableInfraKind,
+  setGlobePin,
+} from "@/lib/globePin";
 import { recordInterestFromSelection } from "@/lib/interest/recordInterest";
 import {
   CARRIER_CLICK_CUES,
@@ -55,6 +65,11 @@ import {
   isMilitaryZonePath,
   type NavareaFeaturePoint,
 } from "@/lib/navareaHatch";
+import {
+  findLaunchHazardZone,
+  isLaunchHazardPath,
+  type LaunchHazardZone,
+} from "@/lib/launchHazardZones";
 import {
   buildMilitaryWarningZones,
   findMilitaryZone,
@@ -116,6 +131,8 @@ export type UseMapInteractionHandlersOptions = Pick<
   civAircraft: MilitaryAircraft[];
   ukmtoIncidents: UkmtoIncidentPoint[];
   navareaFeatures: NavareaFeaturePoint[];
+  /** 미사일·발사체 낙하 위험구역 — 경로 meta.launchHazardId 로 찾는다 */
+  launchHazardZones?: LaunchHazardZone[];
 
   dismissLayerPanel: (...args: [boolean?]) => void;
   openCriticalNodeInsight: (criticalNodeId: string, compact: boolean) => void;
@@ -123,6 +140,8 @@ export type UseMapInteractionHandlersOptions = Pick<
   openNavareaBrief: (feature: NavareaFeaturePoint) => void;
   /** 군사훈련 통제구역 브리프 — 국가·경보 번호·발효까지 담는다 */
   openMilitaryZoneBrief?: (zone: MilitaryWarningZone) => void;
+  /** 미사일·발사체 낙하 위험구역 브리프 — 같은 양피지 패널 */
+  openLaunchHazardBrief?: (zone: LaunchHazardZone) => void;
   disputeFromPath: (path: TransportPath) => DisputeArea | undefined;
 
   setAirRaidFocusBox: (box: AirRaidFocusBox | null) => void;
@@ -166,6 +185,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     civAircraft,
     ukmtoIncidents,
     navareaFeatures,
+    launchHazardZones,
     handleHtmlMarkerHover,
     openIntelFromCoords,
     flyTo,
@@ -178,6 +198,7 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     openUkmtoBrief,
     openNavareaBrief,
     openMilitaryZoneBrief,
+    openLaunchHazardBrief,
     disputeFromPath,
     setAirRaidFocusBox,
     setAirRaidFocusPaths,
@@ -322,9 +343,10 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
 
   const handleMilAircraftSelect = useCallback((aircraft: MilitaryAircraft) => {
     emitLayerClickSounds(cuesForAircraft("military"), { altitude: layerAltitude });
+    // 신호 점(군용기) — 카메라는 그대로 두고 그 자리에 고정 핀만 꽂는다(2026-12-27)
+    setGlobePin(globePinFromMilitaryAircraft(aircraft, labelLanguage));
     openSelection({ kind: "mil", item: aircraft, traffic: "military" });
-    flyTo(aircraft.lat, aircraft.lng, 0.55);
-  }, [flyTo, layerAltitude, openSelection]);
+  }, [labelLanguage, layerAltitude, openSelection]);
 
   const handleCivAircraftSelect = useCallback((aircraft: MilitaryAircraft) => {
     emitLayerClickSounds(cuesForAircraft("civil"), { altitude: layerAltitude });
@@ -360,16 +382,39 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
   const handleInfraStaticClick = useCallback(
     (point: { kind: string; lat: number; lng: number; id?: string; name?: string; meta?: Record<string, string | number | null> }) => {
       emitLayerClickSounds(cuesForStaticKind(point.kind), { altitude: layerAltitude });
+      // 인프라 점 — 카메라를 옮기지 않고(flyTo 금지) 그 자리에 고정 핀만 꽂는다(2026-12-27).
+      // 관측창 11개 토글 범례의 인프라 종류 + 대형 댐이 대상이다.
+      if (isPinnableInfraKind(point.kind)) {
+        setGlobePin(
+          globePinFromStaticPoint(
+            {
+              id: point.id ?? `${point.kind}:${point.lat}:${point.lng}`,
+              kind: point.kind as StaticPoint["kind"],
+              name: point.name ?? "",
+              lat: point.lat,
+              lng: point.lng,
+              meta: point.meta,
+            },
+            labelLanguage,
+          ),
+        );
+        return;
+      }
       if (point.kind === "chokepoint") {
         // 해협을 누르면 「7일 OSINT 보고서」 모달을 연다 — 공개 좌표 기준, LLM 0회.
         if (point.id && openCrinkOsintReport({ kind: "chokepoint", id: point.id })) return;
         openSelection({ kind: "chokepoint", item: point as StaticPoint });
       } else if (point.kind === "airport" || point.kind === "port") {
         openSelection({ kind: "static-infra", item: point as StaticPoint });
+      } else if (infraStaticClickPlan(point.kind) === "select-in-place") {
+        // 정유시설·대형 댐 — 누르면 상세 카드(이름·국가·유형·출처)만 열고 카메라는 그대로 둔다.
+        // 원치 않는 비행·확대 없음(2026-12-27 필성 지시: 인프라는 커서 옆·콜아웃으로만 보인다).
+        openSelection({ kind: "static-infra", item: point as StaticPoint });
+        return;
       }
       flyTo(point.lat, point.lng, point.kind === "airport" ? 0.55 : 0.72);
     },
-    [flyTo, layerAltitude, openSelection],
+    [flyTo, labelLanguage, layerAltitude, openSelection],
   );
 
   const createHtmlOverlayElement = useCallback(
@@ -460,8 +505,9 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
       if (point.displayKind === "mil") {
         skipNextGlobeClickRef.current = true;
         emitLayerClickSounds(cuesForAircraft("military"), { altitude: layerAltitude });
+        // 신호 점(군용기) — 카메라 고정, 그 자리에 핀만 꽂는다
+        setGlobePin(globePinFromMilitaryAircraft(point, labelLanguage));
         openSelection({ kind: "mil", item: point, traffic: "military" });
-        flyTo(point.lat, point.lng, 0.55);
         return;
       }
       if (point.displayKind === "ais") {
@@ -483,7 +529,9 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
         return;
       }
       if (point.displayKind === "firms-fire") {
-        flyTo(point.lat, point.lng, 0.65);
+        skipNextGlobeClickRef.current = true;
+        // 신호 점(FIRMS 화재) — 카메라 고정, 그 자리에 핀만 꽂는다
+        setGlobePin(globePinFromFirmsFire(point as unknown as FirmsFire, labelLanguage));
         return;
       }
       if (
@@ -611,6 +659,14 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
     }
 
     if (path.kind === "dispute-zone" || path.kind === "conflict-hatch") {
+      // 미사일·발사체 낙하 위험구역 경로는 meta 의 launchHazardId 를 먼저 본다
+      if (openLaunchHazardBrief && isLaunchHazardPath(path)) {
+        const zone = findLaunchHazardZone(launchHazardZones ?? [], path);
+        if (zone) {
+          openLaunchHazardBrief(zone);
+          return;
+        }
+      }
       // 군사훈련 통제구역 경로는 meta에 구역 id를 달고 온다 — 일반 항행경보보다 먼저 본다
       if (openMilitaryZoneBrief && isMilitaryZonePath(path)) {
         const zone = findMilitaryZone(militaryWarningZones, path);
@@ -716,7 +772,8 @@ export function useMapInteractionHandlers(opts: UseMapInteractionHandlersOptions
 
     if (feature.polygonLayer === "gps-jam") {
       skipNextGlobeClickRef.current = true;
-      flyTo(feature.center.lat, feature.center.lng, 1.15);
+      // 신호(GPS 교란 셀) — 카메라 고정, 셀 중심에 핀만 꽂는다
+      setGlobePin(globePinFromGpsJamCell(feature, labelLanguage));
     }
   }
 

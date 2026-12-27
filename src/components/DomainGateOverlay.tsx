@@ -58,7 +58,7 @@ export function DomainGateOverlay({
       aria-modal="true"
       aria-labelledby="domain-gate-title"
     >
-      <div className="my-auto w-full max-w-2xl rounded-2xl border border-sky-400/20 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
+      <div className="my-auto w-full max-w-2xl rounded-2xl border border-sky-400/20 bg-[#0a1428] p-6 shadow-2xl sm:p-8">
         <p className="text-center text-meta font-medium tracking-[0.28em] text-sky-200/70 sm:tracking-[0.36em]">
           {brandName(lang)}
         </p>

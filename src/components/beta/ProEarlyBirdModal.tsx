@@ -15,7 +15,9 @@ import {
 } from "@/lib/betaFunnel";
 import {
   PRO_COMPARISON_BETA_NOTE,
+  PRO_COMPARISON_DESK,
   PRO_COMPARISON_FREE_ROWS,
+  PRO_COMPARISON_PLANNED_NOTE,
   PRO_COMPARISON_PRO_HEADING,
   PRO_COMPARISON_PRO_ROWS,
   type ProCompareRow,
@@ -27,17 +29,18 @@ import {
 } from "@/lib/proFunnelClient";
 
 /**
- * 3·4단 · 얼리버드 창(무료 vs 베타 Pro 비교 + Polar.sh 체크아웃 자리).
+ * 3·4단 · 얼리버드 창(FREE / PRO 2단 비교 + Polar.sh 체크아웃 자리 + DESK 문의).
  *
  * 확정 조건: 얼리버드 첫 2개월 $29/월, 그 뒤 정가 $49/월.
  *  - `NEXT_PUBLIC_POLAR_CHECKOUT_URL` 이 있으면 그 주소로 Polar.sh 체크아웃을 연다.
  *  - 아직 없으면 이메일 예약(웨이트리스트)으로 받는다 — 기존 `/api/email/subscribe`(이중 동의 확인 메일)를
  *    그대로 타고 `tier: "earlybird"` 값을 함께 보낸다. 예약 완료는 이 기기에도 남긴다.
  *
- * 비교표는 `src/lib/proComparison.ts` 한곳에서 온다. 저장소에 실제로 있는 기능만 적고,
- * 베타 기간 중 먼저 열어 둔 Pro 기능(`state: "beta-open"`)은 † 와 각주로 솔직하게 밝힌다.
+ * 비교표는 `src/lib/proComparison.ts` 한곳에서 온다(다니엘 기준 FREE / PRO 2단). 저장소에 실제로 있는
+ * 기능만 적고, 베타 기간 중 먼저 열어 둔 Pro 기능(`state: "beta-open"`)은 † 와 각주로 솔직하게 밝힌다.
+ * 아직 앱에 없는 예정 항목(`state: "planned"`)은 ◇ 와 각주로 밝히고, 유료 잠금이 걸린 것처럼 적지 않는다.
  * 지금 실제로 잠긴 줄(`gated`)은 ProFeatureGate 가 붙은 두 곳, 한도가 있는 줄(`limited`)은
- * 조건부 경보(무료 규칙 2개)뿐이다.
+ * 조건부 경보(무료 규칙 2개)뿐이다. DESK 는 결제창 없이 문의 연락처만 둔다.
  *
  * 머리줄의 닫기 단추는 흐름 안에 둔다 — 절대 배치라서 가격 글자를 덮던 문제를 없앤다.
  * Escape·닫기·초점 가둠은 `useDialog`가 맡는다(BriefingSignupDialog와 같은 창 결).
@@ -75,11 +78,24 @@ function CompareRow({ row, en }: { row: ProCompareRow; en: boolean }) {
             †
           </span>
         ) : null}
+        {row.state === "planned" ? (
+          <span
+            aria-hidden
+            className="ml-0.5 font-bold text-cv-termMuted"
+            title={en ? PRO_COMPARISON_PLANNED_NOTE.en : PRO_COMPARISON_PLANNED_NOTE.ko}
+          >
+            ◇
+          </span>
+        ) : null}
       </span>
       <span className={`text-center ${proOnly ? "text-cv-termMuted" : "text-cv-ok"}`}>{free}</span>
       <span
         className={`text-center ${
-          proOnly ? "font-bold text-cv-amberText" : "text-cv-ok/70"
+          row.state === "planned"
+            ? "text-cv-termMuted"
+            : proOnly
+              ? "font-bold text-cv-amberText"
+              : "text-cv-ok/70"
         }`}
       >
         {pro}
@@ -213,15 +229,15 @@ export function ProEarlyBirdModal({
             ) : null}
           </div>
 
-          {/* 무료 vs 베타 Pro */}
+          {/* FREE vs PRO — 다니엘 기준 2단 */}
           <div className="border border-cv-termLine/70" data-earlybird-compare>
             <div
               className={`${ROW_GRID} border-b border-cv-termLine/70 bg-cv-termPanel/60 px-2.5 py-1`}
             >
               <span className={LABEL}>{en ? "What you get" : "무엇이 열리나"}</span>
-              <span className={`${LABEL} text-center`}>{en ? "Free" : "무료"}</span>
+              <span className={`${LABEL} text-center`}>FREE</span>
               <span className="text-center font-mono text-micro font-bold uppercase tracking-[0.1em] text-cv-amberText">
-                {en ? "Beta Pro" : "베타 Pro"}
+                PRO
               </span>
             </div>
             <ul className="divide-y divide-cv-termLine/40">
@@ -234,7 +250,7 @@ export function ProEarlyBirdModal({
               >
                 <span>{en ? PRO_COMPARISON_PRO_HEADING.en : PRO_COMPARISON_PRO_HEADING.ko}</span>
                 <span className="ml-auto font-normal normal-case tracking-[0.02em] text-cv-termMuted">
-                  {en ? "† open early during beta" : "† 베타 기간 중 먼저 공개"}
+                  {en ? "† open early during beta · ◇ planned" : "† 베타 기간 중 먼저 공개 · ◇ 예정"}
                 </span>
               </li>
               {PRO_COMPARISON_PRO_ROWS.map((row) => (
@@ -247,6 +263,30 @@ export function ProEarlyBirdModal({
             >
               {en ? PRO_COMPARISON_BETA_NOTE.en : PRO_COMPARISON_BETA_NOTE.ko}
             </p>
+            <p
+              className="border-t border-cv-termLine/40 px-2.5 py-1.5 font-mono text-micro leading-snug text-cv-termMuted"
+              data-earlybird-planned-note
+            >
+              {en ? PRO_COMPARISON_PLANNED_NOTE.en : PRO_COMPARISON_PLANNED_NOTE.ko}
+            </p>
+          </div>
+
+          {/* DESK — 팀·리서치펌 문의. 결제창 없이 연락처만 둔다 */}
+          <div
+            className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border border-cv-termLine/70 bg-cv-termPanel/40 px-2.5 py-1.5 font-mono text-micro text-cv-termMuted"
+            data-earlybird-desk
+          >
+            <span className="font-bold uppercase tracking-[0.12em] text-cv-termText">DESK</span>
+            <span className="min-w-0 text-cv-termText2">
+              {en ? PRO_COMPARISON_DESK.en : PRO_COMPARISON_DESK.ko}
+            </span>
+            <a
+              href={`mailto:${PRO_COMPARISON_DESK.contactEmail}`}
+              data-earlybird-desk-contact
+              className="ml-auto whitespace-nowrap text-cv-amberText underline underline-offset-2 hover:text-cv-amber"
+            >
+              {en ? "Inquire →" : "문의 →"}
+            </a>
           </div>
 
           {safeCheckoutUrl ? (

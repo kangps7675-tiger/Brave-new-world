@@ -75,11 +75,12 @@ function buildPathLayerColors(tone: BasemapTone) {
   return {
     // 항로 — Shipping-Lanes(CC BY 4.0) 통행 경향: 오션 블루 반투명(실제 색은 shippingLaneColor)
     "shipping-lane": tone === "light" ? SHIPPING_LANE_BLUE_LIGHT : SHIPPING_LANE_BLUE,
-    "submarine-cable": pathKindRgba("submarine-cable", 0.86, tone),
-    // 파이프 — 가늘게 유지 (굵기는 widthMode pipeline)
-    "oil-pipeline": pathKindRgba("oil-pipeline", 0.78, tone),
-    "gas-pipeline": pathKindRgba("gas-pipeline", 0.74, tone),
-    "subsea-pipeline": pathKindRgba("subsea-pipeline", 0.72, tone),
+    // 해저 케이블 — 시안 얇은 저불투명(3계열 위계: ~0.36)으로 신호 뒤로 물러선다
+    "submarine-cable": pathKindRgba("submarine-cable", 0.36, tone),
+    // 파이프 — 무광 골드·가늘게 유지 (굵기는 widthMode pipeline, 불투명도 ~0.42)
+    "oil-pipeline": pathKindRgba("oil-pipeline", 0.42, tone),
+    "gas-pipeline": pathKindRgba("gas-pipeline", 0.42, tone),
+    "subsea-pipeline": pathKindRgba("subsea-pipeline", 0.42, tone),
   } as const;
 }
 
@@ -112,6 +113,8 @@ export const STATIC_KIND_LABELS: Record<StaticPoint["kind"], string> = {
   "strategic-missile-base": "전략미사일 부대",
   "missile-test-site": "미사일 시험장",
   "lng-terminal": "액화가스 터미널",
+  "oil-refinery": "정유공장",
+  dam: "대형 댐",
   chokepoint: "해상 초크포인트",
   "logistics-hub": "핵심 물류 거점",
   "submarine-tunnel": "해저터널",

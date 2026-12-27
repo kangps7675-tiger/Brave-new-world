@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { OfficialRecord } from "@/lib/officialRecords";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 1등급 공식 원문(`/api/official-records?tier=1`)을 한 번 받아 사건 파일 여러 곳이 나눠 쓴다.
@@ -22,8 +23,10 @@ export type OfficialRecordsLoadStatus = "loading" | "ok" | "unavailable";
 function load(): Promise<{ records: OfficialRecord[]; ok: boolean }> {
   if (cache && Date.now() - cache.at < TTL_MS) return Promise.resolve({ records: cache.records, ok: true });
   if (Date.now() - failedAt < FAIL_TTL_MS) return Promise.resolve({ records: [], ok: false });
-  inflight ??= fetch("/api/official-records?tier=1")
-    .then((res) => (res.ok ? (res.json() as Promise<{ ok?: boolean; records?: OfficialRecord[] }>) : null))
+  inflight ??= fetchClientJson<{ ok?: boolean; records?: OfficialRecord[] }>(
+    "/api/official-records?tier=1",
+    { ttlMs: TTL_MS },
+  )
     .then((json) => {
       if (!json || json.ok === false || !Array.isArray(json.records)) {
         failedAt = Date.now();
@@ -31,10 +34,6 @@ function load(): Promise<{ records: OfficialRecord[]; ok: boolean }> {
       }
       cache = { at: Date.now(), records: json.records };
       return { records: json.records, ok: true };
-    })
-    .catch(() => {
-      failedAt = Date.now();
-      return { records: [] as OfficialRecord[], ok: false };
     })
     .finally(() => {
       inflight = null;

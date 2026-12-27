@@ -85,7 +85,7 @@ describe("fog, sky and space background", () => {
     const terrain = fogForBasemapMode("terrain");
     const intel = fogForBasemapMode("intel");
     expect(terrain.color).toMatch(/198,\s*218,\s*238/);
-    expect(intel.color).toMatch(/8,\s*12,\s*24/);
+    expect(intel.color).toMatch(/8,\s*13,\s*20/);
     expect(terrain["space-color"]).toBeDefined();
   });
 

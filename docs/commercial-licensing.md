@@ -164,6 +164,18 @@ GDELT 계열 전부 · 분쟁구역 · 제재·무기금수
 
 ---
 
+## 비상업 소스 3종 — 유료 티어 차단 현황 (2026-12-26 코드 기준)
+
+| 소스 | 환경변수 | 쓰는 곳 | 유료 티어 런타임 차단 | 빌드 게이트 | 남은 일 |
+|---|---|---|---|---|---|
+| Global Fishing Watch 다크 선단 | `GFW_API_TOKEN` | `src/lib/globalFishingWatch.ts` → `/api/dark-fleet` | **있음** — `/api/dark-fleet` 이 `currentProductTier() === "paid"` 이면 `license_required` 로 빈 값을 돌려준다 | `gfw-dark-fleet`(license-required) — `verify:commercial:paid` 실패 | GFW 상업 계약(apis@globalfishingwatch.org) 전에는 유료 티어를 켜지 않는다 |
+| Open Waters AIS 익명 등급 | `OPENWATERS_AIS_API_KEY` | `workers/cron-ingest/src/openwatersAis.ts` | **있음(토큰 없을 때만)** — `COMMERCIAL_TIER_ENABLED=true` 이고 토큰이 없으면 익명 API를 부르지 않고 빈 결과와 오류 문구를 남긴다. 토큰이 있으면(유료·기여자 등급) 호출한다. 앱 쪽은 `layerPrefGate` 가 유료 티어에서 `showAis` 를 강제로 끈다(`ais` = license-required) | `ais`(license-required) — `verify:commercial:paid` 실패 | 상업 등급 토큰(Region $99/월·World $199/월 등)을 받기 전에는 유료 티어에서 AIS 꺼짐 |
+| Global Trade Alert 무역조치 | `GTA_API_KEY` | `scripts/fetch-gta-interventions.js` → `/api/layers/gta-interventions`(정적 JSON) | **없음** — `layerPrefGate.PREF_TO_LAYER_ID` 에 `showGtaInterventions` 가 없고 라우트에도 티어 검사가 없다. `opsChecks.gtaActive` 도 티어를 보지 않는다 | `gta-interventions`(license-required) — `verify:commercial:paid` 실패 | 유료화 전에 `PREF_TO_LAYER_ID` 에 `showGtaInterventions: "gta-interventions"` 매핑(또는 라우트 차단)을 넣거나 상업 라이선스를 문의한다(data@globaltradealert.org) |
+
+- 2026-12-26 `COMMERCIAL_TIER_ENABLED=true node scripts/verify-commercial-licensing.js` 결과: 문제 31건(SIPRI 스위치 1건 + 레이어 30건). `gta-interventions`·`gfw-dark-fleet`·`ais` 도 이 30건에 들어간다.
+- `scripts/ci-build.js` 는 `LICENSE_GATE_SKIP=1` 이 아니면 이 게이트를 그대로 부른다. 유료 티어를 켜면 위 31건을 정리하기 전까지 빌드가 막힌다.
+- GTA만 런타임 차단이 없다. 빌드 게이트를 우회하거나 유료 티어와 무료 티어를 한 배포에서 섞으면 GTA 레이어가 유료 화면에 남는다 — 유료화 첫 단추 전에 이 매핑 한 줄을 먼저 넣을 것.
+
 ## 유료화 전 최종 점검
 
 ```bash

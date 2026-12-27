@@ -41,7 +41,7 @@ describe("속보 데스크의 층위", () => {
 
   it("접힌 데스크 단추도 같은 패널 층이다 — 게이트 창 위로 떠서 가리지 않는다", () => {
     const start = src.indexOf("if (minimized && item)");
-    const end = src.indexOf("const marketGroups", start);
+    const end = src.indexOf("const visibleList", start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const block = src.slice(start, end);
@@ -49,12 +49,13 @@ describe("속보 데스크의 층위", () => {
     expect(block).not.toContain('zc("alert")');
   });
 
-  it("데스크에서 여는 전체 화면 사건 파일·문서 창은 게이트 위 alert(900)에 남는다", () => {
-    const blockStart = src.indexOf("브리핑 — 사건을 누르면");
-    expect(blockStart).toBeGreaterThanOrEqual(0);
-    const blockEnd = src.indexOf("data-desk-briefing\n", blockStart);
-    expect(blockEnd).toBeGreaterThan(blockStart);
-    expect(src.slice(blockStart, blockEnd)).toContain('zc("alert")');
+  it("데스크에서 여는 노트 보고서·전체 화면 사건 파일 창은 게이트 위 alert(900)에 남는다", () => {
+    const at = src.indexOf("data-desk-briefing\n");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(src.slice(Math.max(0, at - 1200), at)).toContain('zc("alert")');
+    // 노트 보고서 창도 같은 alert(900) 층이다
+    const noteSrc = read("./FlashNoteReportModal.tsx");
+    expect(noteSrc).toContain('zc("alert")');
     expect(sheetSrc).toContain('zc("alert")');
     expect(Z.panel).toBeLessThan(Z.alert);
   });
