@@ -201,9 +201,23 @@ export type TacticalLegendProps = {
   onToggle: (key: keyof LayerPrefs, value: boolean) => void;
   /** 속보 수신함(LiveFlashDesk)이 오른쪽에 열려 있으면 그 왼쪽으로 비켜 선다 */
   deskOpen?: boolean;
+  /**
+   * 우측 한 기둥(`[data-right-rail]`) 안에 흐름대로 쌓는다(2026-12-27 겹침 0 핫픽스).
+   * 고정 위치(top: rightRailTop)를 쓰지 않아 시그널 데스크 버튼·속보 알림 위에 올라타지 않는다.
+   */
+  embedded?: boolean;
+  /** 제어형 열림 상태 — 기둥(embedded)과 고정 호스트(deskOpen)를 오가도 펼침을 잃지 않는다 */
+  open?: boolean;
+  onToggleOpen?: () => void;
 };
 
-/** 우측 고정 — 전술창에서만 선다. 접힌 칩으로 시작해 지도를 가리지 않는다 */
+/**
+ * 우측 고정 — 전술창에서만 선다. 접힌 칩으로 시작해 지도를 가리지 않는다.
+ *
+ * 2026-12-27 겹침 핫픽스: 전술창 우측 한 기둥(`[data-right-rail]`)의 맨 위에 `embedded`로 인라인으로
+ * 앉는다(전술 범례 → 확대/축소 → 시그널 데스크 → 속보 알림). 속보 수신함이 기둥을 덮으면
+ * (`deskOpen`) 고정 호스트로 수신함 왼쪽에 비켜 선다.
+ */
 export function TacticalLegend({
   en,
   compact,
@@ -211,18 +225,32 @@ export function TacticalLegend({
   counts,
   onToggle,
   deskOpen = false,
+  embedded = false,
+  open: openProp,
+  onToggleOpen: onToggleOpenProp,
 }: TacticalLegendProps) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const onToggleOpen = onToggleOpenProp ?? (() => setOpenState((v) => !v));
   return (
     <div
       data-tactical-legend-host
+      data-tactical-legend-embedded={embedded ? "1" : "0"}
       data-floating-obstacle="tactical-legend"
-      className={`pointer-events-none fixed flex flex-col items-end gap-1.5 ${zc("mapControl")}`}
-      style={{
-        top: rightRailTop(compact),
-        right: deskOpen ? "calc(min(26rem, 92vw) + 1.25rem)" : "0.75rem",
-        maxWidth: "calc(100vw - 1rem)",
-      }}
+      className={
+        embedded
+          ? "pointer-events-none flex w-full shrink-0 flex-col items-end gap-1.5"
+          : `pointer-events-none fixed flex flex-col items-end gap-1.5 ${zc("mapControl")}`
+      }
+      style={
+        embedded
+          ? undefined
+          : {
+              top: rightRailTop(compact),
+              right: deskOpen ? "calc(min(26rem, 92vw) + 1.25rem)" : "0.75rem",
+              maxWidth: "calc(100vw - 1rem)",
+            }
+      }
     >
       <TacticalLegendView
         en={en}
@@ -230,7 +258,7 @@ export function TacticalLegend({
         prefs={prefs}
         counts={counts}
         open={open}
-        onToggleOpen={() => setOpen((v) => !v)}
+        onToggleOpen={onToggleOpen}
         onToggle={onToggle}
       />
     </div>

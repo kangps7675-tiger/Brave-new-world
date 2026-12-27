@@ -138,6 +138,8 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
       "showFirmsFires",
       "showTzevaAdom",
       "showAis",
+      "showAisMilitary",
+      "showAisCommercial",
       "showMilitaryActivity",
       "showMilitaryExercises",
       "showMilitaryWarningZones",
@@ -150,6 +152,68 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
       for (const key of MUST) expect(state[key], key).toBe(true);
       expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
     }
+  });
+});
+
+describe("주요 함선 — 1키(관측창)·2키(전술창) 모두 기본 ON + 상한(30) 회귀", () => {
+  // 2026-12-27 필성 지시 「항모는 관측과 전술에서 모두 보이는걸오」 · 「항모 및 주요함선」
+  //  · showUsCarriers — 미 항모 + 외국 항모·키로프급(같은 스위치를 공유한다)
+  //  · showNuclearSubWatch — 미·중·러 3대 핵잠(공개 확인 72h)
+  //  · showMajorMilitaryOob — 주요국 전군 편제
+  //  · showAis + showAisMilitary — 군함 AIS
+  const SHIP_KEYS = [
+    "showUsCarriers",
+    "showNuclearSubWatch",
+    "showMajorMilitaryOob",
+    "showAis",
+    "showAisMilitary",
+  ] as const;
+
+  it("2키(전술창) 프리셋이 주요 함선 키를 모두 true로 켠다", () => {
+    const patch = globeModePatch("tactical") as Record<string, unknown>;
+    for (const key of SHIP_KEYS) expect(patch[key], key).toBe(true);
+    // 군함·상선 AIS는 하위 필터다 — 상한 슬롯을 쓰지 않는다(상한이 차도 꺼지지 않음)
+    expect(isLayerCapCountedKey("showAisMilitary")).toBe(false);
+    expect(isLayerCapCountedKey("showAisCommercial")).toBe(false);
+  });
+
+  it("1키(관측창) 프리셋이 항모·외국 항모(키로프급 공유)·핵잠·전군 편제·군함 AIS를 모두 true로 켠다", () => {
+    const patch = globeModePatch("observe") as Record<string, unknown>;
+    for (const key of SHIP_KEYS) expect(patch[key], key).toBe(true);
+    // 외국 항모·키로프급은 별도 키 없이 showUsCarriers로 필터된다(시드 좌표는 공개 기준 그대로)
+    expect(Object.keys(patch)).not.toContain("showForeignCarriers");
+    expect(Object.keys(patch)).not.toContain("showRussianWarships");
+  });
+
+  it("1키→2키→1키 왕복(대시보드와 같은 순차 적용) 뒤에도 주요 함선이 상한(30)에 밀리지 않는다", () => {
+    let state = flushGate(applyPresetLikeDashboard(DEFAULT_LAYER_PREFS, globeModePatch("observe") as Record<string, unknown>));
+    for (const key of SHIP_KEYS) expect(state[key], `observe ${key}`).toBe(true);
+    expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
+    // 관측창 11개 전체 범례도 그대로
+    for (const key of ["showOilRefineries", "showInternetExchanges", "showGemWind", "showLngTerminals", "showDams"] as const) {
+      expect(state[key], `observe ${key}`).toBe(true);
+    }
+
+    state = flushGate(applyPresetLikeDashboard(state, globeModePatch("tactical") as Record<string, unknown>));
+    for (const key of SHIP_KEYS) expect(state[key], `tactical ${key}`).toBe(true);
+    expect(state.showAisCommercial).toBe(true);
+    expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
+
+    state = flushGate(applyPresetLikeDashboard(state, globeModePatch("observe") as Record<string, unknown>));
+    for (const key of SHIP_KEYS) expect(state[key], `observe again ${key}`).toBe(true);
+    for (const key of ["showOilRefineries", "showInternetExchanges", "showGemWind", "showLngTerminals", "showDams"] as const) {
+      expect(state[key], `observe again ${key}`).toBe(true);
+    }
+    expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
+  });
+
+  it("상한이 꽉 찬 상태에서 2키를 눌러도 항모·핵잠·편제·군함 AIS가 살아남는다", () => {
+    // 무거운 기본값을 30개까지 채운 뒤 전술 프리셋을 적용
+    const crowded = clampPrefsToActiveCap({ ...DEFAULT_LAYER_PREFS } as LayerPrefs, false);
+    expect(countActiveLayers(crowded)).toBeLessThanOrEqual(30);
+    const after = flushGate(applyPresetLikeDashboard(crowded, globeModePatch("tactical") as Record<string, unknown>));
+    for (const key of SHIP_KEYS) expect(after[key], key).toBe(true);
+    expect(countActiveLayers(after)).toBeLessThanOrEqual(30);
   });
 });
 

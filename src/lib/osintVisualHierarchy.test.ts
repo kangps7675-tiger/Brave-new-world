@@ -152,6 +152,20 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     for (const key of ["showStrategicNuclearSites", "showCrinkBases"] as const) {
       expect(patch[key as string], key).toBe(true);
     }
+    // ⑥ 2026-12-27 필성 지시 「항모는 관측과 전술에서 모두 보이는걸오」·「항모 및 주요함선」 —
+    //    관측창에도 항모·외국 항모(키로프급은 showUsCarriers 공유)·핵잠·전군 편제·군함 AIS를 남긴다
+    for (const key of [
+      "showUsCarriers",
+      "showNuclearSubWatch",
+      "showMajorMilitaryOob",
+      "showAis",
+      "showAisMilitary",
+    ] as const) {
+      expect(patch[key as string], key).toBe(true);
+    }
+    // 상선 AIS는 관측창에서 끈 채 군함 AIS만 — 관측창을 상선으로 채우지 않는다
+    expect(patch.showAisMilitary).toBe(true);
+    expect(patch.showAisCommercial).toBe(false);
     // 나머지는 전부 내린다 — 야경·경보·배경
     for (const key of [
       "showUkmtoIncidents",
@@ -159,7 +173,6 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
       "showTzevaAdom",
       "showNeptun",
       "showEscalationSignals",
-      "showAis",
       "showAirTraffic",
       "showUkraineControl",
       "showAlliedBlocs",
@@ -192,10 +205,14 @@ describe("보기 역할 분리 — 관측창 / 모바일 / 지형", () => {
     for (const item of OSINT_LAYER_ITEMS) {
       expect(patch[item.prefKey as string], item.prefKey as string).toBe(item.observePreset === true);
     }
-    // 남기는 레이어는 정확히 27개 — 11핵심(+댐·항모·훈련2·사건 + GEM 전력 8·안에 포함) + 전략·군사시설 3D 2
-    expect(OSINT_OBSERVE_PRESET_ON.length).toBe(27);
+    // 남기는 레이어는 정확히 31개 — 11핵심(+댐·항모·훈련2·사건 + GEM 전력 8·안에 포함) + 전략·군사시설 3D 2 + 주요 함선(핵잠·전군 편제·군함 AIS 3)
+    expect(OSINT_OBSERVE_PRESET_ON.length).toBe(31);
     expect(OSINT_OBSERVE_PRESET_ON).toContain("showStrategicNuclearSites");
     expect(OSINT_OBSERVE_PRESET_ON).toContain("showCrinkBases");
+    expect(OSINT_OBSERVE_PRESET_ON).toContain("showNuclearSubWatch");
+    expect(OSINT_OBSERVE_PRESET_ON).toContain("showMajorMilitaryOob");
+    expect(OSINT_OBSERVE_PRESET_ON).toContain("showAis");
+    expect(OSINT_OBSERVE_PRESET_ON).toContain("showAisMilitary");
     const next = applyOsintViewPatch(breakingBaseline(false), "observe-intel");
     expect(countActiveLayers(next)).toBeLessThanOrEqual(ACTIVE_LAYER_CAP_DEFAULT);
     // 관측창 프리셋 뒤에는 남긴 것들이 켜져 있다

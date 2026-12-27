@@ -746,6 +746,8 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     en: "Nuclear subs (public 72h)",
     shape: "ship",
     color: M,
+    /** 2026-12-27 필성 지시 「항모는 관측과 전술에서 모두 보이는걸오」·「항모 및 주요함선」 — 관측창 데스크톱 프리셋에도 항모·핵잠을 남긴다 */
+    observePreset: true,
   },
   {
     id: "crink-bases",
@@ -784,6 +786,8 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     en: "Major country order of battle",
     shape: "diamond",
     color: M,
+    /** 2026-12-27 — 관측창에서도 주요 함정·편제를 함께 본다(「항모 및 주요함선」) */
+    observePreset: true,
   },
   {
     id: "intel",
@@ -865,6 +869,8 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     shape: "ship",
     color: MAR,
     countKey: "ais",
+    /** 2026-12-27 필성 지시 「항모 및 주요함선」 — 관측창에서도 군함 AIS를 본다 */
+    observePreset: true,
   },
   {
     id: "ais-military",
@@ -874,6 +880,8 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     en: "Military vessels (AIS)",
     shape: "ship",
     color: MAR,
+    /** 2026-12-27 — 관측창 기본 ON(상선 AIS는 관측창에서 끈 채 군함만) */
+    observePreset: true,
   },
   {
     id: "ais-commercial",

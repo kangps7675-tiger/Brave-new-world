@@ -41,7 +41,8 @@ export const MIL_TRAIL_MAX_SEGMENT_FEATURES = 6000;
  */
 export const MIL_TRAIL_MAX_GAP_MINUTES = 75;
 /** 암시 속도가 이보다 빠르면 좌표 오류·기체 바뀜으로 보고 선을 끊는다 (kn) */
-export const AIRCRAFT_TRAIL_MAX_SPEED_KN = 900;
+/** 35차 점검: 두바이→크림반도처럼 튀는 항적 — 900kn는 30분 버킷에서 대륙 사이 점프를 못 끊었다 */
+export const AIRCRAFT_TRAIL_MAX_SPEED_KN = 650;
 export const SHIP_TRAIL_MAX_SPEED_KN = 50;
 /** 시계 오차 허용 — 이보다 미래 시각의 점은 버린다 */
 export const MIL_TRAIL_FUTURE_SLACK_MS = 10 * 60_000;

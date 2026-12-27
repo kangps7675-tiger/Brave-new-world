@@ -15,7 +15,20 @@
  *  - 연합인포맥스(연합뉴스경제TV) · 日テレNEWS: 2026-12-27 공식 채널 페이지와 oEmbed `author_name` 응답으로 확인한 ID.
  *    연합인포맥스: 필성 지시로 「연합뉴스TV」 대신 연합뉴스경제TV(연합인포맥스 공식 경제·금융 방송)로 교체.
  *    채널 `UC6kZpTl39-_SqfBrF1-N2oQ` — 2026-12-27 18:55 KST 실측 라이브(`연합뉴스경제TV LIVE`), oEmbed author_name `연합뉴스경제TV`.
+ *
+ * 정부·국가기관·국제기구 공식 라이브 16곳 연결(2026-12-27, #1338 카탈로그)
+ *  - `officialGovLiveChannels.ts`의 `VERIFIED_GOV_LIVE_CHANNELS`(한·미·일·EU·나토·중국군·러시아, 16곳)를
+ *    그대로 `GOVERNMENT_LIVE_EVENT_CHANNELS`로 옮긴다. 24/7 상시 라이브(CGTN·UN,
+ *    `ALWAYS_ON_VERIFIED_GOV_LIVE_CHANNELS`)는 자동 등장·자동 확대 대상이 아니라 여기 넣지 않는다.
+ *  - 평소에는 UI 100% 숨김 — `/live`가 실제 LIVE로 확인된 채널만 스위처에 `● KTV LIVE` 처럼 나타난다.
+ *    oEmbed 이름 대조에는 각 채널의 `youtubeTitle`을 그대로 쓴다.
  */
+
+import {
+  VERIFIED_GOV_LIVE_CHANNELS,
+  type GovLiveChannel,
+} from "@/lib/officialGovLiveChannels";
+import type { OfficialBroadcastSourceType } from "@/lib/broadcastAutoExpand";
 
 export type TraderLiveTvChannel = {
   /** API·화면에서 쓰는 짧은 id */
@@ -119,6 +132,8 @@ export const TRADER_LIVE_TV_CHANNELS: readonly TraderLiveTvChannel[] = [
 export type OfficialLiveEventChannel = TraderLiveTvChannel & {
   /** 스위처 버튼에 쓰는 짧은 라벨 — 예: "BOK LIVE" */
   liveLabel: string;
+  /** 자동 확대 판정용 분류 — shouldAutoExpandBroadcast의 sourceType */
+  sourceType: OfficialBroadcastSourceType;
 };
 
 /**
@@ -141,6 +156,7 @@ export const OFFICIAL_LIVE_EVENT_CHANNELS: readonly OfficialLiveEventChannel[] =
     noteKo: "한국은행 공식 라이브",
     noteEn: "Bank of Korea official live",
     liveLabel: "BOK LIVE",
+    sourceType: "central_bank",
   },
   {
     id: "fed-live",
@@ -152,6 +168,7 @@ export const OFFICIAL_LIVE_EVENT_CHANNELS: readonly OfficialLiveEventChannel[] =
     noteKo: "미 연준 공식 라이브",
     noteEn: "Federal Reserve official live",
     liveLabel: "Fed LIVE",
+    sourceType: "central_bank",
   },
   {
     id: "ecb-live",
@@ -163,6 +180,7 @@ export const OFFICIAL_LIVE_EVENT_CHANNELS: readonly OfficialLiveEventChannel[] =
     noteKo: "유럽중앙은행 공식 라이브",
     noteEn: "European Central Bank official live",
     liveLabel: "ECB LIVE",
+    sourceType: "central_bank",
   },
   {
     id: "boj-live",
@@ -174,6 +192,7 @@ export const OFFICIAL_LIVE_EVENT_CHANNELS: readonly OfficialLiveEventChannel[] =
     noteKo: "일본은행 공식 라이브",
     noteEn: "Bank of Japan official live",
     liveLabel: "BOJ LIVE",
+    sourceType: "central_bank",
   },
   {
     id: "boe-live",
@@ -185,13 +204,88 @@ export const OFFICIAL_LIVE_EVENT_CHANNELS: readonly OfficialLiveEventChannel[] =
     noteKo: "영국은행 공식 라이브",
     noteEn: "Bank of England official live",
     liveLabel: "BoE LIVE",
+    sourceType: "central_bank",
   },
 ];
 
-/** 공식 라이브 포함 모든 허용 채널 (상시 8 + 중앙은행 5) */
+/**
+ * 스위처에 표시할 정부기관 공식 LIVE 짧은 라벨 — 예: "KTV LIVE" · "White House LIVE".
+ * `VERIFIED_GOV_LIVE_CHANNELS` 16곳 전부에 라벨이 있어야 한다(없으면 orgCode + LIVE로 떨어진다).
+ */
+export const GOV_LIVE_SWITCH_LABELS: Readonly<Record<string, string>> = {
+  "kr-ktv": "KTV LIVE",
+  "kr-mnd": "ROK MND LIVE",
+  "kr-mofa": "ROK MOFA LIVE",
+  "us-whitehouse": "White House LIVE",
+  "us-state": "State Dept LIVE",
+  "us-dow": "Dept of War LIVE",
+  "jp-kantei": "Kantei LIVE",
+  "jp-mod": "Japan MOD LIVE",
+  "jp-mofa": "Japan MOFA LIVE",
+  "eu-commission": "EU Commission LIVE",
+  "eu-council": "EU Council LIVE",
+  nato: "NATO LIVE",
+  "cn-mil-bugle": "PLA Bugle LIVE",
+  "ru-kremlin": "Kremlin LIVE",
+  "ru-mfa": "Russia MFA LIVE",
+  "ru-gov": "Russia Gov LIVE",
+};
+
+/** 정부기관 역할 → 자동 확대 판정 분류(시스템 규칙만 본다) */
+export function govLiveSourceType(channel: Pick<GovLiveChannel, "role">): OfficialBroadcastSourceType {
+  switch (channel.role) {
+    case "defense":
+      return "defense";
+    case "foreign":
+      return "diplomacy";
+    case "intl":
+      return "international_org";
+    default:
+      return "government";
+  }
+}
+
+/** 카탈로그의 정부기관 채널 하나 → 트레이더 창 공식 LIVE 채널 (oEmbed 이름 대조는 youtubeTitle) */
+export function govLiveChannelToOfficialEvent(channel: GovLiveChannel): OfficialLiveEventChannel {
+  return {
+    id: channel.id,
+    nameKo: channel.labelKo,
+    nameEn: channel.labelEn,
+    handle: channel.handle,
+    channelId: channel.youtubeChannelId,
+    // oEmbed author_name 대조 — YouTube에 실제로 표시되는 채널 이름
+    authorName: channel.youtubeTitle,
+    noteKo: `${channel.labelKo} 공식 라이브 — 실제 LIVE일 때만`,
+    noteEn: `${channel.labelEn} — official live, only while actually live`,
+    liveLabel: GOV_LIVE_SWITCH_LABELS[channel.id] ?? `${channel.orgCode} LIVE`,
+    sourceType: govLiveSourceType(channel),
+  };
+}
+
+/**
+ * 검증된 정부·국가기관·국제기구 공식 라이브 16곳 — 실제 LIVE일 때만 자동 등장·자동 확대.
+ * 24/7 상시 라이브(CGTN·UN)와 검증 보류·휴면 채널은 `VERIFIED_GOV_LIVE_CHANNELS`에 없다.
+ */
+export const GOVERNMENT_LIVE_EVENT_CHANNELS: readonly OfficialLiveEventChannel[] =
+  VERIFIED_GOV_LIVE_CHANNELS.map(govLiveChannelToOfficialEvent);
+
+/**
+ * 「실제 LIVE로 확인될 때만 자동 등장」하는 공식 채널 전체 — 중앙은행 5 + 정부기관 16 = 21곳.
+ * `/api/trader-live?batch=official-live`가 이 목록을 5분 캐시 안에서 한 번에 확인한다.
+ */
+export const OFFICIAL_LIVE_AUTO_CHANNELS: readonly OfficialLiveEventChannel[] = [
+  ...OFFICIAL_LIVE_EVENT_CHANNELS,
+  ...GOVERNMENT_LIVE_EVENT_CHANNELS,
+];
+
+/** `/api/trader-live?batch=…` 값 — 공식 라이브 채널 전체를 1회 요청으로 묶어 확인 */
+export const TRADER_LIVE_BATCH_OFFICIAL = "official-live";
+
+/** 공식 라이브 포함 모든 허용 채널 (상시 8 + 중앙은행 5 + 정부기관 16) */
 export const ALL_TRADER_LIVE_TV_CHANNELS: readonly TraderLiveTvChannel[] = [
   ...TRADER_LIVE_TV_CHANNELS,
   ...OFFICIAL_LIVE_EVENT_CHANNELS,
+  ...GOVERNMENT_LIVE_EVENT_CHANNELS,
 ];
 
 export function liveTvChannelById(id: string | null | undefined): TraderLiveTvChannel | null {
@@ -209,7 +303,7 @@ export function liveTvWatchUrl(videoId: string): string {
 }
 
 /**
- * 실제 재생 URL — 사용자가 채널 버튼을 누르거나 3키 자동 시작으로 붙는다.
+ * 실제 재생 URL — 사용자가 「방송 🔊」·채널 버튼을 눌러 켤 때만 붙는다(기본 방송 꺼짐).
  * 소리+영상 그대로: autoplay=1 · mute=0. 음량·음소거는 YouTube 공식 플레이어 컨트롤이 맡는다.
  * `enablejsapi=1`은 브라우저가 자동 재생을 막았는지(playerState)를 부모가 조용히 알아채
  * 「소리 켜기」 대기 상태를 그리기 위한 것이다(2026-12-27).
@@ -492,11 +586,18 @@ export function parseYoutubeIframeMessage(data: unknown): ParsedYoutubeIframeMes
   }
 }
 
-/* ── 끄기 기억(localStorage) — 3키 자동 시작 판단 ────────────── */
+/* ── 방송 켜기 기억(localStorage) · 기본 방송 꺼짐 ────────────── */
 
 export const TRADER_LIVE_TV_PREF_KEY = "ccg-trader-live-tv-pref-v1";
 
-/** 사용자가 직접 남긴 선택 — "off"면 3키에 들어가도 자동 시작하지 않는다 */
+/**
+ * 3키 진입 자동 시작 스위치 — 2026-12-27 최신 지시 「3키에 이거 추가하자 / 기본 방송 꺼짐」으로 OFF.
+ * 사용자가 직접 「방송 🔊」를 누르기 전에는 로딩 중이든 3키 진입 직후든 방송 소리가 나지 않는다.
+ * 한 번 켜 두면(수동) 모드 1·2·3 전환·스크롤에도 끊기지 않고 계속 재생된다(영구 호스트).
+ */
+export const TRADER_LIVE_TV_AUTO_START_ENABLED: boolean = false;
+
+/** 사용자가 직접 남긴 선택(수동 켜기/끄기) — 자동 시작은 기본 방송 꺼짐으로 하지 않는다 */
 export type TraderLiveTvPref = "on" | "off";
 
 export function parseTraderLiveTvPref(raw: string | null | undefined): TraderLiveTvPref | null {
@@ -506,18 +607,64 @@ export function parseTraderLiveTvPref(raw: string | null | undefined): TraderLiv
 }
 
 /**
- * 3키(트레이더 월)에 들어왔을 때 방송을 소리 켬으로 자동 시작할지.
- * PC 데스크톱(!blocked)에서 사용자가 직접 ×·🔇로 끈 적(pref "off")이 없을 때만 시작한다.
- * 모바일(blocked)·랜딩 가림(hidden)·다른 모드에서는 절대 시작하지 않는다.
+ * 3키(트레이더 월)에 들어왔을 때 방송을 자동 시작할지.
+ *
+ * 2026-12-27 최신 지시 「3키에 이거 추가하자 / 기본 방송 꺼짐」 — **기본은 항상 false(꺼짐)**.
+ * 사용자가 직접 「방송 🔊」를 누르기 전에는 로딩 중이든 3키 진입 직후든 소리가 나지 않는다.
+ * (toggle() 수동 클릭은 이 함수를 거치지 않고 즉시 재생한다.)
+ *
+ * 아래 차단 조건(모바일 blocked · 랜딩 가림 hidden · 초기 로딩 loading · 다른 모드)은
+ * 자동 시작 스위치를 다시 켜더라도 그대로 지켜야 하는 안전장치다.
  */
 export function shouldAutoStartTraderLiveTv(args: {
   mode: string;
   pref: TraderLiveTvPref | null;
   blocked: boolean;
   hidden?: boolean;
+  loading?: boolean;
 }): boolean {
+  /* 기본 방송 꺼짐 — 자동 시작 자체를 하지 않는다 */
+  if (!TRADER_LIVE_TV_AUTO_START_ENABLED) return false;
   if (args.mode !== "trader") return false;
-  if (args.blocked || args.hidden) return false;
+  if (args.blocked || args.hidden || args.loading) return false;
   return args.pref !== "off";
+}
+
+export type TraderLiveTvAutoPrev = { mode: string; hidden: boolean; loading: boolean } | null;
+
+export type TraderLiveTvAutoGate = {
+  mode: string;
+  pref: TraderLiveTvPref | null;
+  blocked: boolean;
+  hidden: boolean;
+  loading: boolean;
+};
+
+/**
+ * 3키 진입 — 또는 로딩·가림이 걷혀 「실제 트레이더 창 화면」이 열린 순간 — 에 자동 시작할지.
+ *
+ * 이전 상태(prev)와 비교해 모드가 trader 로 새로 들어왔거나, hidden/loading 이 true → false 로
+ * 풀린 순간만 「엔트리」다. 기본 방송 꺼짐(TRADER_LIVE_TV_AUTO_START_ENABLED=false)이라 지금은
+ * 어느 경우에도 false 를 돌려준다 — 사용자가 「방송 🔊」를 직접 누를 때만 켜진다.
+ */
+export function shouldAutoStartOnTraderEntry(
+  prev: TraderLiveTvAutoPrev,
+  next: TraderLiveTvAutoGate,
+): boolean {
+  if (!TRADER_LIVE_TV_AUTO_START_ENABLED) return false;
+  if (next.mode !== "trader") return false;
+  const entering =
+    prev === null ||
+    prev.mode !== "trader" ||
+    prev.hidden !== next.hidden ||
+    prev.loading !== next.loading;
+  if (!entering) return false;
+  return shouldAutoStartTraderLiveTv({
+    mode: next.mode,
+    pref: next.pref,
+    blocked: next.blocked,
+    hidden: next.hidden,
+    loading: next.loading,
+  });
 }
 

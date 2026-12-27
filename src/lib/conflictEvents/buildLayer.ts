@@ -17,7 +17,7 @@ import type {
   ConflictEventCategory,
   ConflictTheater,
 } from "@/lib/conflictEvents/types";
-import type { NewfeedsAttackPoint } from "@/lib/newfeeds";
+import { isFreshNewfeedsAttack, type NewfeedsAttackPoint } from "@/lib/newfeeds";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -145,7 +145,8 @@ export function buildConflictEventClusters(input: {
   const raw = [
     ...extractRawConflictEvents(newsItems.map(newsStreamItemToExtractable)),
     ...scoredEventsToRaw(input.gdeltEvents ?? [], lang).filter((e) => e.keywords.length > 0),
-    ...(input.newfeedsAttacks ?? []).map(newfeedsPointToConflictEvent),
+    // 35차 점검: 갱신이 멈춘 NewFeeds 스냅샷의 3월 기사 — 72시간 넘은 공격은 전장 이벤트로 올리지 않는다
+    ...(input.newfeedsAttacks ?? []).filter((a) => isFreshNewfeedsAttack(a)).map(newfeedsPointToConflictEvent),
   ];
   return clusterConflictEvents(raw);
 }

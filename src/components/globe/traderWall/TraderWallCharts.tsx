@@ -6,9 +6,10 @@ import type { StockTickerItem } from "@/lib/stockTickers";
 import { quoteStatusOf } from "@/lib/quoteStatus";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import type { TraderWallHistoryEntry } from "@/components/globe/traderWall/useTraderWallQuotes";
+import { TrendSparkline } from "@/components/globe/charts/TrendSparkline";
+import { utcDateLabel, type TrendPoint } from "@/lib/trendChart";
 import {
   TRADER_WALL_GROUPS,
-  buildWallChartGeometry,
   formatWallChangePct,
   formatWallPrice,
   sparklineToPoints,
@@ -17,7 +18,6 @@ import {
   type TraderWallChartRow,
   type TraderWallGroupId,
   type TraderWallPanel,
-  type WallChartGeometry,
 } from "@/lib/traderWall";
 
 /**
@@ -30,6 +30,11 @@ import {
  *  - 2026-12-27 필성 지시(「히어로 자산은 실시간으로 등락해야해 ... 오를 땐 초록, 내릴 땐 빨강」):
  *    선·가격·등락 배지·은은한 배경 틴트가 모두 **실제 시세 등락률**(`changePercent`, 전일 대비)을 따라
  *    즉시 초록/빨강으로 바뀐다. 30초 폴링으로 값이 바뀐 행만 다시 그린다(랜덤 깜빡임 0).
+ *  - 2026-12-27 추가 지시(「거시경제 그래프도 올라간선 내려간선도 초록 레드」 · 「어떤 타임에
+ *    올라갔고 어떤 타임에 내려갔고」): 선은 이제 **인접 구간(i−1 → i)마다** 실제 값이 오른 구간은
+ *    초록, 내린 구간은 빨강, 보합은 중립으로 칠한다(공용 `TrendSparkline`). 배지·가격·틴트는
+ *    전일 대비 등락률 그대로다. 마우스를 올리면 그 점의 시각(장중 봉 시각, 없으면 「시각 미확인」)·
+ *    가격·직전 대비 등락(+/-·%)이 툴팁으로 뜬다.
  *  - 묶음 전환 칩: `핵심 4분할` ↔ `글로벌 지수`(미국·아시아·중국·유럽·미국 선물).
  *  - 행은 `memo` — 시세 폴링으로 바뀐 행만 다시 그린다(값이 같은 행은 props 객체가 같다).
  */
@@ -40,70 +45,42 @@ const FOCUS_RING =
 const CHART_W = 180;
 const CHART_H = 44;
 
-function chartStroke(tone: "up" | "down" | "flat" | "none", geometry: WallChartGeometry | null): string {
-  if (tone === "up") return "#34d399";
-  if (tone === "down") return "#ef4444";
-  if (tone === "flat") return "#64748b";
-  if (geometry && geometry.last !== geometry.first) return geometry.last > geometry.first ? "#34d399" : "#ef4444";
-  return "#64748b";
-}
-
 function WallSparkline({
-  geometry,
-  stroke,
-  fillId,
+  points,
+  lang,
+  formatValue,
+  formatDelta,
 }: {
-  geometry: WallChartGeometry | null;
-  stroke: string;
-  fillId: string;
+  points: readonly TrendPoint[];
+  lang: "ko" | "en";
+  formatValue: (value: number) => string;
+  formatDelta: (delta: number) => string;
 }) {
-  if (!geometry) {
-    return (
-      <span
-        aria-hidden
-        data-wall-chart-none
-        className="flex h-full min-h-[1.8rem] w-full items-center justify-center font-mono text-micro text-cv-termMuted"
-      >
-        —
-      </span>
-    );
-  }
   return (
-    <svg
-      viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-      preserveAspectRatio="none"
-      aria-hidden
-      data-wall-chart-svg
+    <TrendSparkline
+      points={points}
+      width={CHART_W}
+      height={CHART_H}
+      pad={2}
+      lineWidth={1.5}
+      lang={lang}
+      formatValue={formatValue}
+      formatDelta={formatDelta}
+      stretch
+      area
+      baseline="first"
       className="block h-full w-full"
-    >
-      <defs>
-        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.26" />
-          <stop offset="100%" stopColor={stroke} stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <path d={geometry.areaPath} fill={`url(#${fillId})`} stroke="none" />
-      <line
-        x1="0"
-        x2={geometry.width}
-        y1={geometry.baselineY}
-        y2={geometry.baselineY}
-        stroke="#64748b"
-        strokeOpacity="0.4"
-        strokeWidth="1"
-        strokeDasharray="2 3"
-        vectorEffect="non-scaling-stroke"
-      />
-      <path
-        d={geometry.linePath}
-        fill="none"
-        stroke={stroke}
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
+      dataAttrs={{ "data-wall-chart-svg": "" }}
+      fallback={
+        <span
+          aria-hidden
+          data-wall-chart-none
+          className="flex h-full min-h-[1.8rem] w-full items-center justify-center font-mono text-micro text-cv-termMuted"
+        >
+          —
+        </span>
+      }
+    />
   );
 }
 
@@ -127,24 +104,28 @@ const TraderWallChartRowView = memo(function TraderWallChartRowView({
   const sub = en ? row.substituteEn : row.substituteKo;
   const note = en ? row.noteEn : row.noteKo;
 
-  const points = useMemo(() => {
+  /** 선 점 — 값은 받은 그대로, 시각은 장중 봉일 때만 실제 시각(없으면 「시각 미확인」) */
+  const points: TrendPoint[] = useMemo(() => {
     const payload = historyEntry?.payload;
     if (historyEntry?.status === "ready" && payload?.ok && payload.points.length >= 2) {
-      return withLivePrice(payload.points, ticker?.price);
+      const live = withLivePrice(payload.points, ticker?.price);
+      /* 봉 간격이 분·시간이면 장중 봉 시각을 그대로 쓴다. 일·주·월봉이면 시각은 없으므로 날짜만 남긴다 */
+      const intraday =
+        payload.granularity !== "1d" && payload.granularity !== "1wk" && payload.granularity !== "1mo";
+      return live.map((p) =>
+        intraday
+          ? { value: p.c, timestamp: p.t }
+          : { value: p.c, date: utcDateLabel(p.t) },
+      );
     }
     const spark = withLivePrice(sparklineToPoints(ticker?.sparkline), ticker?.price);
-    return spark.length >= 2 ? spark : [];
+    /* 일봉 스파크라인은 봉 시각이 없다 — 시각을 지어내지 않고 비워 둔다 */
+    return spark.length >= 2 ? spark.map((p) => ({ value: p.c })) : [];
   }, [historyEntry?.status, historyEntry?.payload, ticker?.price, ticker?.sparkline]);
-
-  const geometry = useMemo(
-    () => (points.length >= 2 ? buildWallChartGeometry(points, CHART_W, CHART_H, 2) : null),
-    [points],
-  );
 
   const hasSymbol = Boolean(row.symbol);
   const changePercent = ticker && !ticker.stale ? ticker.changePercent : null;
   const tone = wallQuoteTone(changePercent);
-  const stroke = chartStroke(tone, geometry);
   const status = ticker ? quoteStatusOf(ticker) : null;
   const priceText = !hasSymbol
     ? en
@@ -175,7 +156,11 @@ const TraderWallChartRowView = memo(function TraderWallChartRowView({
     tone === "up" ? "bg-cv-up/5" : tone === "down" ? "bg-cv-down/5" : "";
   const titleNote = note ? ` — ${note}` : "";
   const canSelect = Boolean(row.symbol && onSelectSymbol);
-  const fillId = `trader-wall-area-${row.id}`;
+  const formatValue = (value: number) => formatWallPrice(value, row.unit);
+  const formatDelta = (delta: number) => {
+    const sign = delta > 0 ? "+" : delta < 0 ? "-" : "";
+    return `${sign}${formatWallPrice(Math.abs(delta), row.unit)}`;
+  };
 
   const body = (
     <span className="flex min-w-0 flex-1 items-stretch gap-1.5 px-1.5 py-1">
@@ -202,7 +187,12 @@ const TraderWallChartRowView = memo(function TraderWallChartRowView({
         data-wall-chart
         className={`min-w-0 flex-1 ${compact ? "h-10" : "h-full min-h-[2rem]"}`}
       >
-        <WallSparkline geometry={geometry} stroke={stroke} fillId={fillId} />
+        <WallSparkline
+          points={points}
+          lang={lang}
+          formatValue={formatValue}
+          formatDelta={formatDelta}
+        />
       </span>
 
       <span className="flex w-[6.7rem] shrink-0 flex-col items-end justify-center gap-0.5 text-right">

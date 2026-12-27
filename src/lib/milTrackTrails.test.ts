@@ -169,11 +169,11 @@ describe("canConnectTrailPoints — 시간·거리 갭이면 선을 끊는다", 
     expect(canConnectTrailPoints(a, b, "aircraft")).toBe(false);
   });
 
-  it("항공기 암시 속도가 900 kn 을 넘으면 좌표 오류로 보고 끊는다", () => {
+  it("항공기 암시 속도가 650 kn 을 넘으면 좌표 오류로 보고 끊는다", () => {
     // 30분에 1200 km → 1296 kn
     const b = { lat: 30 + latOffset(1200), lng: 125, atMs: a.atMs + 30 * MIN };
     expect(canConnectTrailPoints(a, b, "aircraft")).toBe(false);
-    // 900 kn 이하(30분에 400 km ≈ 432 kn)는 연결
+    // 650 kn 이하(30분에 400 km ≈ 432 kn)는 연결
     const ok = { lat: 30 + latOffset(400), lng: 125, atMs: a.atMs + 30 * MIN };
     expect(canConnectTrailPoints(a, ok, "aircraft")).toBe(true);
   });
@@ -201,7 +201,7 @@ describe("canConnectTrailPoints — 시간·거리 갭이면 선을 끊는다", 
 
   it("임계값 상수는 문서화된 값이다", () => {
     expect(MIL_TRAIL_MAX_GAP_MINUTES).toBe(75);
-    expect(AIRCRAFT_TRAIL_MAX_SPEED_KN).toBe(900);
+    expect(AIRCRAFT_TRAIL_MAX_SPEED_KN).toBe(650);
     expect(SHIP_TRAIL_MAX_SPEED_KN).toBe(50);
     expect(MIL_TRAIL_WINDOW_MS).toBe(24 * HOUR);
   });
