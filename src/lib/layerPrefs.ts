@@ -8,6 +8,7 @@ import { enforceLabTier } from "@/lib/layerLab";
 import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON, readFirstVisitDevice, withLowSpecFirstVisitOff } from "@/lib/firstScreenLayers";
 import { DEFAULT_FACTION_MODE, parseFactionMode, type FactionMode } from "@/lib/factionModes";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
+import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
 /*
  * 상업 게이트 — layerPrefGate 는 LayerPrefs 를 **타입으로만** 가져가므로
  * (import type) 런타임 순환 참조가 생기지 않는다.
@@ -26,6 +27,24 @@ const TELEGRAM_DEFAULT_ON_KEY = "straitdesk-telegram-default-on-v1";
 const ESCALATION_DEFAULT_ON_KEY = "straitdesk-escalation-default-on-v1";
 /** 물류망·CRINK 인프라 — 구 기본 ON을 1회 OFF로 정착 (레이어 패널에서 수동 ON) */
 const LOGISTICS_INFRA_DEFAULT_OFF_KEY = "straitdesk-logistics-infra-default-off-v1";
+/**
+ * 관측창 야경 — 2026-12-27 필성 지시(「관측창에서 야경 안 보이게 한다음에 인프라 거기에 넣자」)로
+ * 저장본(구 기본 ON)을 1회 OFF로 정착한다. 그 뒤 사용자가 범례에서 켜면 그대로 둔다.
+ */
+const OBSERVE_NIGHT_OFF_KEY = "straitdesk-observe-night-off-v1";
+/** 저장된 베이스맵 모드 읽기 — ultraLiteMode를 끌어오면 순환 참조가 되므로 키를 직접 본다 */
+const PERF_PREFS_STORAGE_KEY = "straitdesk-perf-v23";
+function readStoredBasemapMode(): "intel" | "terrain" {
+  if (typeof window === "undefined") return "intel";
+  try {
+    const raw = localStorage.getItem(PERF_PREFS_STORAGE_KEY) ?? sessionStorage.getItem(PERF_PREFS_STORAGE_KEY);
+    if (!raw) return "intel";
+    const parsed = JSON.parse(raw) as { basemapMode?: unknown };
+    return parsed.basemapMode === "terrain" ? "terrain" : "intel";
+  } catch {
+    return "intel";
+  }
+}
 
 export type LayerPrefs = {
   /** 전쟁구역 — 빨간 사각+빗금 (combat) */
@@ -538,8 +557,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showCrinkInfraRoad: false,
   showCrinkInfraPipeline: false,
   showCrinkInfraPowerLine: false,
-  /** 밤 경계·야경 — 바로 켜서 살아 있는 지구본을 보여 준다 */
-  showNightSide: true,
+  /** 밤 경계·야경 — 관측창(관측 모드)에서는 기본 OFF (2026-12-27). 범례에서 개별로 켤 수 있다 */
+  showNightSide: false,
   /** 밤 쪽 폭발 섬광 — 확인된 공습만, 레이어 패널 「지도 · 지명」에서 끈다 */
   showStrikeFlash: true,
   labelLanguage: "ko",
@@ -772,10 +791,26 @@ function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
 
 function settleLayerPrefDefaults(prefs: LayerPrefs): LayerPrefs {
   return stripLegacyConflictPrefs(
-    settleLogisticsInfraDefaultOff(
-      settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+    settleObservationNightOff(
+      settleLogisticsInfraDefaultOff(
+        settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+      ),
     ),
   );
+}
+
+/** 관측창 야경 — 저장본의 구 기본 ON(true)을 1회 OFF로 내린다 */
+function settleObservationNightOff(prefs: LayerPrefs): LayerPrefs {
+  if (!shouldPersistLayerPrefs()) return prefs;
+  try {
+    if (!localStorage.getItem(OBSERVE_NIGHT_OFF_KEY)) {
+      localStorage.setItem(OBSERVE_NIGHT_OFF_KEY, "1");
+      return { ...prefs, showNightSide: false };
+    }
+  } catch {
+    /* ignore */
+  }
+  return prefs;
 }
 
 
@@ -802,7 +837,17 @@ export function firstVisitLayerPrefs(base: LayerPrefs): LayerPrefs {
   }
   // 저사양·모바일 첫 진입만 — 장식·고밀도 보조 레이어를 내리고 시작한다.
   // 저장된 prefs가 있으면 이 함수를 타지 않으므로 사용자가 켠 값은 건드리지 않는다.
-  return withLowSpecFirstVisitOff(next, readFirstVisitDevice());
+  const device = readFirstVisitDevice();
+  const withLowSpec = withLowSpecFirstVisitOff(next, device);
+  // OSINT 관측창·지형 보기 기본값 (2026-12-27).
+  //  · 관측창(데스크톱) — 야경 OFF, 신호+인프라 3계열 위계 ON
+  //  · 모바일(좁은 화면) — 가벼운 핵심 신호만 ON, 무거운 인프라 선 OFF
+  //  · 지형 — 전쟁 속보 중심, 인프라 선·점 OFF
+  return applyOsintViewPatch(withLowSpec, osintViewRole({
+    compact: device.compact,
+    weak: device.weak,
+    terrain: readStoredBasemapMode() === "terrain",
+  }));
 }
 
 /**

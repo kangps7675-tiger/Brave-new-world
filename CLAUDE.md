@@ -2,6 +2,18 @@
 
 이 프로젝트(CrossCheckGlobe, 2026-12-16까지 임시 이름은 conflict-view)에서 에이전트가 작업할 때 지켜야 할 규칙.
 
+## OSINT 관측창 시각 체계·우측 그룹 범례 (2026-12-27, 필성 지시)
+
+관측창(관측 모드·인텔 다크)은 야경을 끄고 그 자리에 인프라를 넣는다. 지형 보기는 전쟁 속보 중심이고 인프라 선·점은 기본 OFF다. 3계열 위계(신호=따뜻한 주황/빨강, 해상·네트워크=시안 얇게, 에너지·기반=무광 골드 얇게)를 범례와 지도가 같이 쓴다.
+- **목록(`src/lib/osintVisualHierarchy.ts`)**: 지구본의 모든 토글 레이어를 그룹(신호·군사·항공·해상·네트워크·에너지·기반·배경)에 전부 올렸다. 항목마다 prefKey·마커 모양·3계열 색·한 줄 「왜 중요한가」(`OSINT_LAYER_WHY`, 평문·매매 의견 없음)가 있다. 지도에서 선이 제거되어 「회랑」 탭 텍스트만 남은 항목(showAxisNetwork·showStrategicCorridors·showAlliedLogisticsCorridors·showSanctionsEvasionCorridors·showUsDfcSupplyChain·showBriTradeConnectivity)은 범례에서 뺐다.
+- **보기 역할**: `osintViewRole({compact, weak, terrain})` → `observe-intel`(관측창 데스크톱: 야경 OFF, 신호+핵심 인프라 8종 ON), `observe-compact`(모바일·저사양: 핵심 신호만, 무거운 인프라 OFF), `terrain-war`(지형: 전쟁 속보 중심, 인프라 OFF). 첫 방문 `firstVisitLayerPrefs`, 보기 전환 `handleBasemapModeChange`, `GLOBE_MODES.observe.patch`가 이 패치를 쓴다. 레이어 상한(일반 30·Ultra 16)을 넘지 않는다(테스트로 고정).
+- **야경**: `DEFAULT_LAYER_PREFS.showNightSide=false`, 저장본은 `straitdesk-observe-night-off-v1`로 1회 OFF. `layerPrefs.showNightSide`가 실제로 MapGlobeView `showNightSide` prop에 연결됐다(그 전엔 늘 켜져 있었다). 범례에서 개별로 켤 수 있다.
+- **색**: `layerColorGroups.ts` 5군 팔레트·`shippingLaneStyle.ts`·`constants.ts` 경로 색·`flashNeon.ts` NEON_COLOR가 3계열이다. `MapGlobeView`의 케이블·배관·해상 항로 선 불투명도는 0.36~0.42로 낮췄다.
+- **우측 그룹 범례(`src/components/globe/OsintGroupedLegend.tsx`)**: 첫 진입엔 접힌 칩(`범례 N/M`, `data-osint-legend`)만. 펼치면 그룹별 on/total·레이어별 토글·실제 불러온 건수(없으면 `—`)·출처·설명 카드. `rightRailTop()` 자리에 fixed, `zc("mapControl")`.
+- **속보 점 클릭**: `GlobeDashboard`의 `openDossierById`는 이제 `flyThenOpen`을 쓰지 않는다(카메라 고정 — 「눌렀다고 애먼데 확대되지 않게」). `handleNewsSpotClick`이 `newsSpotCluster`(250km·7일, `nearbyItems` 재사용)로 겹친 속보를 묶고 여럿이면 `NewsSpotSidebar`(건수 배지·실제 판정 칩·ESC/✕ 닫기)를 띄운다.
+- **하단 재생 알약**: `PreEventTimeScrubber` 접힌 칩을 `LIVE | 24h | 72h` 알약으로, 펼친 바에 `data-scrubber-quick` 빠른 이동을 더했다.
+- **한계**: 이 환경에서 전체 `tsc`·전체 vitest는 메모리 부족으로 돌리지 못해 바뀐 파일 범위로만 확인했다. 지구본 위 실제 모습은 WebGL이 없어 찍어 보지 못했다.
+
 ## 이 문서 갱신 (상시, 2026-12-15)
 
 코드의 방향이나 사실이 바뀌면 같은 PR에서 이 문서의 해당 항목도 고친다. 이 문서를 근거로 말하기 전에 코드에서 한 번 확인한다. 오래된 문장을 그대로 믿어 틀린 답을 한 적이 있다(이메일 항목).

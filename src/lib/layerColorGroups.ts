@@ -14,18 +14,18 @@ export type LayerColorGroup =
   | "energy"
   | "digital";
 
-/** 군별 기준색 (hex) — 어두운 베이스맵 */
+/** 군별 기준색 (hex) — 어두운 베이스맵. 2026-12-27 OSINT 3계열 위계로 정렬 */
 export const LAYER_GROUP_HEX: Record<LayerColorGroup, string> = {
-  /** 경보·분쟁·제재 신호 */
-  crisis: "#e85d4c",
-  /** 군사·통제 — 브랜드 시안 */
-  military: "#45f3ff",
-  /** 공항·항만·항로·물류 — 회청 */
-  infra: "#8ba3b8",
-  /** 에너지·광물·파이프 — 앰버 */
-  energy: "#d4a017",
-  /** 통신·디지털 — 뮤트 바이올렛 */
-  digital: "#9b8ec4",
+  /** 경보·분쟁·제재 신호 — 따뜻한 주황 */
+  crisis: "#ff6a2b",
+  /** 군사·통제 — 따뜻한 호박 (위협 계열) */
+  military: "#ff8a4c",
+  /** 해상·물류 — 시안-스카이 */
+  infra: "#2fc4ff",
+  /** 에너지·광물·파이프 — 무광 골드 */
+  energy: "#e3b34c",
+  /** 통신·디지털 — 시안 */
+  digital: "#38d6ff",
 };
 
 /** 밝은 베이스맵용 — 같은 색상환, 채도·대비를 올려 지형 위에 또렷하게 */
