@@ -126,7 +126,7 @@ export function TrendBarChart({
         </svg>
         {point ? (
           <div
-            className="pointer-events-none absolute top-0 z-10 min-w-[6rem] rounded-[2px] border border-amber-500/40 bg-[#171008]/95 px-1.5 py-1 text-micro leading-tight text-amber-50"
+            className="pointer-events-none absolute top-0 z-10 min-w-[6rem] rounded-[2px] border border-amber-500/40 bg-[#171008] px-1.5 py-1 text-micro leading-tight text-amber-50"
             style={{
               left: `${((hover ?? 0) / Math.max(1, n - 1)) * 100}%`,
               transform:

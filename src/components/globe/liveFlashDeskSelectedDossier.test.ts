@@ -49,21 +49,25 @@ function render(selectedId: string | null): string {
   );
 }
 
-describe("LiveFlashDesk — 수신함 필터 밖 기사도 직접 열면 사건 파일이 뜬다", () => {
+describe("LiveFlashDesk — 수신함 필터 밖 기사도 직접 열면 노트 보고서가 뜬다", () => {
   it("테스트 기사는 수신함 필터(급보 전용)에 걸러지는 기사다", () => {
     expect(isDeskInboxEligible(ineligibleMacro)).toBe(false);
   });
 
-  it("선택하지 않으면 목록에 서지 않는다", () => {
+  it("선택하지 않으면 목록에도 노트 보고서에도 서지 않는다", () => {
     const html = render(null);
     expect(html).not.toContain("data-parchment-dossier");
+    expect(html).not.toContain("data-flash-note-report");
     expect(html).not.toContain("Fed holds rates steady");
   });
 
-  it("하단에서 직접 연 기사(selectedId)는 필터 밖이어도 양피지 사건 파일이 열린다", () => {
+  it("하단에서 직접 연 기사(selectedId)는 필터 밖이어도 노트 보고서가 열린다", () => {
+    // 2026-12-26: 속보 카드를 누르면 양피지 사건 파일보다 먼저 「노트 보고서」가 뜬다
     const html = render("macro-1");
-    expect(html).toContain("data-parchment-dossier");
+    expect(html).toContain('data-flash-note-report="macro-1"');
     expect(html).toContain("Fed holds rates steady");
+    // 사건 파일은 「교차검증 사건 파일 전체 보기」로 전환한다 — 기본으로 열지 않는다
+    expect(html).not.toContain("data-parchment-dossier");
   });
 });
 

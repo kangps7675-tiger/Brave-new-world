@@ -19,7 +19,15 @@
  *  - 같은 경보(같은 id)는 한 번만 운다. 도착 감시와 화면 테두리가 같은 경보로 둘 다 부르기 때문이다.
  */
 
-import { strikeAlertVoice, type AlertSoundFamily, type AlertSoundGrade } from "@/lib/alertVoice";
+import {
+  UPGRADE_VOICE_MASTER,
+  playVoiceLayers,
+  strikeAlertVoice,
+  upgradeVoiceLayers,
+  type AlertSoundFamily,
+  type AlertSoundGrade,
+  type UpgradeTier,
+} from "@/lib/alertVoice";
 import { playMilitaryAlarm, preloadMilitaryAlarm } from "@/lib/militaryAlarmSound";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
@@ -243,6 +251,18 @@ export function playArrivalVoice(
   }
   if (options.alertId) rememberVoicedAlert(options.alertId);
   return true;
+}
+
+/**
+ * 판정 승급음 — 배지가 올라간 순간 도장 소리를 낸다. 음소거·모바일·잠긴 문맥은 `playArrivalVoice`와 같은 문을 쓴다.
+ * 쿨다운은 두지 않는다. 같은 순간에 여러 건이 오르는 일은 화면 쪽 대기열이 한 건씩 세운다.
+ */
+export function playVerdictUpgradeVoice(tier: UpgradeTier): boolean {
+  if (isMobileAudioBlocked()) return false;
+  if (!canSound()) return false;
+  const ctx = liveContext();
+  if (!ctx) return false;
+  return playVoiceLayers(ctx, upgradeVoiceLayers(tier), UPGRADE_VOICE_MASTER[tier]);
 }
 
 /** 지정학 속보 경보음 — `playArrivalVoice("geo")`와 같다 */

@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   BASELINE_MULTIPLE_CAP,
   BASELINE_Z_CAP,
+  HOURLY_BASELINE_MIN_SAMPLES,
   baselineChipTone,
   computeBaselineFromMean,
   computeSignalBaseline,
+  evaluateHourlyBaseline,
   formatBaselineChip,
   formatBaselineMultiple,
   formatBaselineZ,
+  formatHourlyBaselineMessage,
+  gridCellIdFor,
   normalizeSignalBaseline,
+  parseGridCellId,
+  shiftBucketHour,
+  utcBucketHourOf,
   type SignalBaseline,
 } from "@/lib/signalBaseline";
 
@@ -205,5 +212,145 @@ describe("formatBaselineChip · normalize", () => {
     expect(ok.multiple).toBe(2.84);
     expect(ok.zScore).toBe(BASELINE_Z_CAP);
     expect(ok.level).toBe("extreme");
+  });
+});
+
+describe("10° 격자 · 시간별 기준선 (evaluateHourlyBaseline)", () => {
+  it("전세계 위경도를 10° 남서 모서리 칸 id로 바꾼다", () => {
+    expect(gridCellIdFor(35.7, 129.1)).toBe("g10:30:120");
+    expect(gridCellIdFor(-33.9, 18.4)).toBe("g10:-40:10");
+    expect(gridCellIdFor(40, -10)).toBe("g10:40:-10");
+    expect(gridCellIdFor(90, 180)).toBe("g10:80:170");
+    expect(gridCellIdFor(-90, -180)).toBe("g10:-90:-180");
+    expect(gridCellIdFor(0, 0)).toBeNull();
+    expect(gridCellIdFor(Number.NaN, 10)).toBeNull();
+    expect(gridCellIdFor(95, 10)).toBeNull();
+    expect(gridCellIdFor(10, 181)).toBeNull();
+  });
+
+  it("격자 칸 id를 다시 좌표로 읽고, 모양이 어긋난 id는 거절한다", () => {
+    expect(parseGridCellId("g10:30:120")).toEqual({ lat: 30, lng: 120 });
+    expect(parseGridCellId("g10:-40:10")).toEqual({ lat: -40, lng: 10 });
+    expect(parseGridCellId("g10:35:125")).toBeNull();
+    expect(parseGridCellId("g10:90:0")).toBeNull();
+    expect(parseGridCellId("g5:30:120")).toBeNull();
+    expect(parseGridCellId("그리드")).toBeNull();
+    expect(parseGridCellId(null)).toBeNull();
+  });
+
+  it("UTC 시간 버킷과 시간 이동이 날짜 경계를 넘는다", () => {
+    expect(utcBucketHourOf(Date.parse("2026-12-26T10:47:11Z"))).toBe("2026-12-26T10");
+    expect(shiftBucketHour("2026-12-26T00", -1)).toBe("2026-12-25T23");
+    expect(shiftBucketHour("2026-01-01T00", -1)).toBe("2025-12-31T23");
+    expect(shiftBucketHour("2026-12-26T10", -(35 * 24))).toBe("2026-11-21T10");
+  });
+
+  it("표본이 24시간 미만이면 숫자를 만들지 않고 insufficient_history", () => {
+    const v = evaluateHourlyBaseline(10, Array(10).fill(2));
+    expect(v).toEqual({
+      status: "insufficient_history",
+      sampleCount: 10,
+      baselineMean: null,
+      baselineStd: null,
+      ratio: null,
+      zScore: null,
+    });
+    expect(HOURLY_BASELINE_MIN_SAMPLES).toBe(24);
+  });
+
+  it("평소 2대인데 지금 10대 → 5배 surge (표준편차 0이어도 비율로 판정)", () => {
+    const v = evaluateHourlyBaseline(10, Array(24).fill(2));
+    expect(v.status).toBe("surge");
+    expect(v.sampleCount).toBe(24);
+    expect(v.baselineMean).toBe(2);
+    expect(v.baselineStd).toBe(0);
+    expect(v.ratio).toBe(5);
+    expect(v.zScore).toBeNull();
+  });
+
+  it("2.5배는 elevated, 5배 미만은 surge가 아니다", () => {
+    expect(evaluateHourlyBaseline(5, Array(24).fill(2)).status).toBe("elevated");
+    expect(evaluateHourlyBaseline(4, Array(24).fill(2)).status).toBe("normal");
+  });
+
+  it("현재 값이 3 미만이면 비율이 커도 surge로 부르지 않는다", () => {
+    // 표본 24개 중 하나만 5, 나머지 0 → 평균 ≈ 0.208
+    const history = [5, ...Array(23).fill(0)];
+    const low = evaluateHourlyBaseline(2, history);
+    expect(low.ratio).toBeGreaterThan(9);
+    expect(low.status).toBe("normal");
+    const high = evaluateHourlyBaseline(3, history);
+    expect(high.status).toBe("surge");
+  });
+
+  it("평시 평균이 0이면 0 나눗셈을 막아 ratio는 null — 표본이 충분하면 현재 값 3 이상을 surge로 본다", () => {
+    const zeroHistory = Array(24).fill(0);
+    const v = evaluateHourlyBaseline(5, zeroHistory);
+    expect(v.status).toBe("surge");
+    expect(v.baselineMean).toBe(0);
+    expect(v.ratio).toBeNull();
+    expect(v.zScore).toBeNull();
+    expect(evaluateHourlyBaseline(2, zeroHistory)).toMatchObject({ status: "normal", ratio: null });
+  });
+
+  it("표준편차가 있으면 Z를 계산하고 ±9.9로 자른다", () => {
+    const history = [...Array(12).fill(1), ...Array(12).fill(3)]; // 평균 2, 표본 표준편차 ≈ 1.0215
+    const v = evaluateHourlyBaseline(8, history);
+    expect(v.status).toBe("elevated");
+    expect(v.ratio).toBe(4);
+    expect(v.zScore).toBeCloseTo(5.87, 2);
+    expect(evaluateHourlyBaseline(10_000, history).zScore).toBe(BASELINE_Z_CAP);
+  });
+
+  it("깨진 표본(NaN·Infinity·음수)은 빼고 세며, 현재 값이 NaN이면 insufficient_history", () => {
+    const dirty = [...Array(24).fill(2), Number.NaN, Number.POSITIVE_INFINITY, -3];
+    const v = evaluateHourlyBaseline(10, dirty);
+    expect(v.sampleCount).toBe(24);
+    expect(v.baselineMean).toBe(2);
+    expect(v.status).toBe("surge");
+    expect(evaluateHourlyBaseline(Number.NaN, Array(24).fill(2)).status).toBe("insufficient_history");
+  });
+
+  it("minSamples를 바꾸면 그 수부터 표본으로 인정한다", () => {
+    const v = evaluateHourlyBaseline(10, [2, 2, 2], 3);
+    expect(v.status).toBe("surge");
+    expect(v.sampleCount).toBe(3);
+    expect(v.ratio).toBe(5);
+  });
+
+  it("안내 문구는 상태·표본·배수를 그대로 적는다", () => {
+    expect(
+      formatHourlyBaselineMessage({ status: "insufficient_history", sampleCount: 3, minSamples: 24 }, "ko"),
+    ).toBe("기준선 수집 중 (표본 3시간, 최소 24시간 필요)");
+    expect(
+      formatHourlyBaselineMessage({ status: "insufficient_history", sampleCount: 3, minSamples: 24 }, "en"),
+    ).toBe("Collecting baseline (3h sample, 24h minimum)");
+    expect(
+      formatHourlyBaselineMessage(
+        { status: "surge", sampleCount: 48, minSamples: 24, baselineMean: 2, ratio: 5 },
+        "ko",
+      ),
+    ).toBe("평시 시간당 2건의 5배 급증 (표본 48시간)");
+    expect(
+      formatHourlyBaselineMessage(
+        { status: "elevated", sampleCount: 48, minSamples: 24, baselineMean: 2, ratio: 2.5 },
+        "ko",
+      ),
+    ).toBe("평시 시간당 2건의 2.5배 (표본 48시간)");
+    expect(
+      formatHourlyBaselineMessage(
+        { status: "normal", sampleCount: 48, minSamples: 24, baselineMean: 2, ratio: 1.5 },
+        "ko",
+      ),
+    ).toBe("평시 수준 · 평시 시간당 2건의 1.5배 (표본 48시간)");
+    expect(
+      formatHourlyBaselineMessage(
+        { status: "surge", sampleCount: 48, minSamples: 24, baselineMean: 0, ratio: null },
+        "ko",
+      ),
+    ).toBe("평시 0건이던 격자에서 관측 · 급증 (표본 48시간)");
+    expect(
+      formatHourlyBaselineMessage({ status: "unavailable", sampleCount: 0, minSamples: 24 }, "ko"),
+    ).toBe("기준선 데이터를 지금 읽을 수 없음");
   });
 });

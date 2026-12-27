@@ -99,8 +99,12 @@ describe("지도 카드 클릭 → 날아간 뒤 정지 → 창 (연결 확인)"
 
   it("UKMTO·NAVAREA·군사훈련 통제구역 브리프는 모두 flyThenOpen 경로를 탄다", () => {
     const src = read("src/components/globe/hooks/useMaritimeAlertBriefs.ts");
-    // 영문 3곳(UKMTO·NAVAREA·군사훈련 통제구역) + UKMTO 알림 「예」 공문 A4 — 모두 시퀀스로 연다
-    expect(src.match(/if \(flyThenOpen\) \{/g) ?? []).toHaveLength(4);
+    // 영문 4곳(UKMTO·NAVAREA·군사훈련 통제구역·미사일 낙하 위험구역) + UKMTO 알림 「예」 공문 A4 — 모두 시퀀스로 연다
+    expect(src.match(/if \(flyThenOpen\) \{/g) ?? []).toHaveLength(5);
+    // 미사일·발사체 낙하 위험구역 브리프도 비행 뒤 여는 시퀀스
+    const launchBlock = src.slice(src.indexOf("const openLaunchHazardBrief"));
+    expect(launchBlock).toContain("flyThenOpen({");
+    expect(launchBlock).toContain("open: () => setNavareaBriefing(brief)");
     // UKMTO 빗금 클릭 경로가 시퀀스에 경보 좌표를 넘긴다
     const i = src.indexOf("const openUkmtoBrief");
     const block = src.slice(i, src.indexOf("const openUkmtoAlertA4", i));
@@ -147,9 +151,10 @@ describe("지도 카드 클릭 → 날아간 뒤 정지 → 창 (연결 확인)"
   });
 
   it("속보수신함 핵심 인물 카드는 비행을 두 번 걸지 않는다", () => {
-    const src = read("src/components/globe/LiveFlashDesk.tsx");
-    const i = src.indexOf("onOpenEvent={(voice: KeyVoice) => {");
-    const block = src.slice(i, src.indexOf("}}", i) + 2);
+    // 2026-12-26: 핵심 인물 줄은 하단 시그널 서랍(자료·보고서 → 인물)으로 옮겼다
+    const src = read("src/components/globe/desk/SignalDrawerSections.tsx");
+    const i = src.indexOf("onOpenEvent={(voice: KeyVoice) =>");
+    const block = src.slice(i, src.indexOf(")", src.indexOf("onSelect(voice.itemId)", i)) + 1);
     expect(block).toContain("onSelect(voice.itemId)");
     // 바로 아래 주석에 이름이 남는 것 말고, 실제 호출이 없어야 한다
     expect(block.replace(/\/\/.*$/gm, "")).not.toContain("onFlyToCoords");

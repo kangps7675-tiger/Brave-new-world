@@ -25,6 +25,10 @@ import {
 } from "@/lib/hoverLabels";
 import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
+import {
+  classifyGovCommandAircraft,
+  govCommandRoleBadge,
+} from "@/lib/govCommandAircraft";
 import { aisDisplayTypeLabel } from "@/lib/aisVesselClass";
 import { ukraineControlStatusLabel } from "@/lib/ukraineSettlementLabels";
 import { nationalityForAircraft, nationalityFromMmsi } from "@/lib/entityNationality";
@@ -780,6 +784,10 @@ export function AnalysisPanel({
     const ac = selection.item;
     const kind = classifyMilAircraft(ac);
     const isCivil = selection.traffic === "civil";
+    // E-4B · VC-25 · Il-96PU 처럼 기종·콜사인만으로 가려지는 정부 지휘기·전용기 — 특별 배지
+    const govCommand = isCivil
+      ? null
+      : classifyGovCommandAircraft({ type: ac.type, callsign: ac.callsign });
     const fmt = (v: number | null | undefined, suffix = "") =>
       v == null || !Number.isFinite(v) ? "N/A" : `${v}${suffix}`;
     const flags = ac.dbFlags ?? 0;
@@ -822,7 +830,11 @@ export function AnalysisPanel({
                 : "항공기 실시간 항적(ADS-B) · 군용"
           }
           title={ac.callsign || ac.hex.toUpperCase()}
-          badge={milAircraftRoleLabel(kind, "ko")}
+          badge={
+            govCommand
+              ? `${milAircraftRoleLabel(kind, "ko")} · ${govCommand.label}`
+              : milAircraftRoleLabel(kind, "ko")
+          }
           onClose={onClose}
           footer={newsFooter}
         />
@@ -874,6 +886,40 @@ export function AnalysisPanel({
             </span>
           </span>
         </section>
+        {govCommand ? (
+          <section
+            data-gov-command-badge={govCommand.class}
+            data-gov-command-role={govCommand.role}
+            className="rounded-[3px] border border-cv-warn/60 bg-cv-warn/10 p-3 text-sm text-cv-text2"
+          >
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-warn">
+              {lang === "en" ? "Government command · VIP aircraft" : "정부 지휘기 · 정부 전용기"}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-cv-text">
+              {lang === "en" ? govCommand.label : govCommand.labelKo}
+              <span
+                data-gov-command-role-badge
+                className="ml-2 inline-block rounded-[2px] border border-cv-warn/60 px-1.5 py-0.5 font-mono text-micro text-cv-warn"
+              >
+                {govCommandRoleBadge(govCommand, lang)}
+              </span>
+            </p>
+            <p className="mt-1 text-micro leading-relaxed text-cv-text3">
+              {lang === "en" ? "Basis" : "분류 근거"}: {" "}
+              {govCommand.evidence.map((ev) => ev.rule).join(" · ")}
+              {govCommand.confidence === "callsign_only"
+                ? lang === "en"
+                  ? " (callsign only — not confirmed by aircraft type)"
+                  : " (콜사인만으로 분류 — 기종 미확인)"
+                : ""}
+            </p>
+            <p className="mt-1 text-micro leading-relaxed text-cv-text3">
+              {lang === "en"
+                ? "Classified from the aircraft type and callsign only. This does not establish the aircraft's mission."
+                : "기종·콜사인만으로 가려낸 분류입니다. 기체의 임무를 단정하지 않습니다."}
+            </p>
+          </section>
+        ) : null}
         {ac.emergency ? (
           <section className="rounded-[3px] border border-cv-danger/50 bg-cv-danger/10 p-3 text-sm text-cv-text2">
             Emergency: {ac.emergency}

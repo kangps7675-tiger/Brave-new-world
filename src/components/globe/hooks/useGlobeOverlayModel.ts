@@ -43,6 +43,8 @@ export type UseGlobeOverlayModelOptions = {
   navareaHatchPaths: TransportPath[];
   /** 군사훈련·실사격 통제구역 (앰버 빗금) */
   militaryZonePaths: TransportPath[];
+  /** 미사일·발사체 낙하/탄착 위험구역 (빨간 점선 경계 + 앰버 빗금) */
+  launchHazardPaths: TransportPath[];
   exerciseHatchPaths: TransportPath[];
   shipMoveTrailPaths: TransportPath[];
   gevTrackPath: TransportPath | null;
@@ -132,6 +134,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
     ukmtoHatchPaths,
     navareaHatchPaths,
     militaryZonePaths,
+    launchHazardPaths,
     exerciseHatchPaths,
     shipMoveTrailPaths,
     gevTrackPath,
@@ -228,6 +231,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ...ukmtoHatchPaths,
       ...navareaHatchPaths,
       ...militaryZonePaths,
+      ...launchHazardPaths,
       ...exerciseHatchPaths,
       ...shipMoveTrailPaths,
       ...(gevTrackPath ? [gevTrackPath] : []),
@@ -251,6 +255,7 @@ export function useGlobeOverlayModel(options: UseGlobeOverlayModelOptions): UseG
       ukmtoHatchPaths,
       navareaHatchPaths,
       militaryZonePaths,
+      launchHazardPaths,
       exerciseHatchPaths,
       shipMoveTrailPaths,
       gevTrackPath,

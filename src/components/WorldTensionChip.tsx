@@ -51,7 +51,7 @@ export function WorldTensionChip({
   if (score == null || !Number.isFinite(score)) {
     return (
       <div
-        className={`world-tension-chip tone-chip flex items-center gap-2.5 rounded-xl border border-slate-400/25 bg-black/55 px-3 py-2 ${className ?? ""}`}
+        className={`world-tension-chip tone-chip flex items-center gap-2.5 rounded-xl border border-slate-400/25 bg-black px-3 py-2 ${className ?? ""}`}
         title={t("worldTensionHint", lang)}
       >
         <span
@@ -90,7 +90,7 @@ export function WorldTensionChip({
 
   return (
     <div
-      className={`world-tension-chip tone-chip flex items-center gap-2.5 rounded-xl border bg-black/55 px-3 py-2 transition-colors ${
+      className={`world-tension-chip tone-chip flex items-center gap-2.5 rounded-xl border bg-black px-3 py-2 transition-colors ${
         urgent ? "animate-pulse" : ""
       } ${className ?? ""}`}
       style={{ borderColor: `${color}66` }}

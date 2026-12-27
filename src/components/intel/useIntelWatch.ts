@@ -22,6 +22,7 @@ import { useFlashPhysical } from "@/lib/news/flashPhysicalStore";
 import { newsTheaterFromCoords } from "@/lib/news/theaterMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { rememberVerdicts, useVisitBaseline } from "@/components/intel/visitSession";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /** 평가에 넣는 사건 수 상한 — 판정 계산이 사건마다 기사 풀을 훑기 때문이다 */
 export const INTEL_WATCH_CASE_LIMIT = 80;
@@ -36,9 +37,10 @@ function useJsonFeed<T>(url: string, pick: (payload: unknown) => T[] | null): Fe
     let alive = true;
     const load = async () => {
       try {
-        const res = await fetch(url, { cache: "no-store" });
-        if (!res.ok) throw new Error(String(res.status));
-        const rows = pick(await res.json());
+        // 지구본 지오피드 폴러와 같은 주소(훈련) — 15초 안의 같은 요청은 공유 캐시에서 쓴다
+        const json = await fetchClientJson<unknown>(url, { ttlMs: 15_000 });
+        if (!json) throw new Error("unavailable");
+        const rows = pick(json);
         if (!rows) throw new Error("shape");
         if (alive) setState({ rows, failed: false, loaded: true });
       } catch {

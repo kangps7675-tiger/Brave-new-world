@@ -33,6 +33,10 @@ import {
   type MilAircraftRole,
 } from "@/lib/milAircraftKind";
 import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
+import {
+  classifyGovCommandAircraft,
+  govCommandShortLabel,
+} from "@/lib/govCommandAircraft";
 
 export const AIRCRAFT_SYMBOL_SOURCE_ID = "aircraft-symbols-source";
 export const AIRCRAFT_SYMBOL_LAYER_ID = "aircraft-symbols";
@@ -205,6 +209,13 @@ export function buildAircraftSymbolModel(
     const selected = selectedHex !== "" && item.hex.toLowerCase() === selectedHex ? 1 : 0;
     // 전략 정찰 · 핵지휘기(RC-135S · WC-135R · E-6B)는 전 세계 어디서던 눈에 띄게 키운다
     const strategic = palette === "military" && item.strategicRecon != null;
+    // 정부 지휘기·전용기(E-4B · VC-25 · Il-96PU …)는 기종·콜사인만으로 가려내 특별 배지를 붙인다
+    const govCommand =
+      palette === "military"
+        ? classifyGovCommandAircraft({ type: item.type, callsign: item.callsign })
+        : null;
+    const govLabel = govCommand ? govCommandShortLabel(govCommand) : "";
+    const prominent = strategic || govCommand != null;
     const tag = aircraftTag(item);
 
     items.push(item);
@@ -220,9 +231,11 @@ export function buildAircraftSymbolModel(
         opacity: selected ? 1 : heading == null ? 0.8 : 1,
         selected,
         strategicRecon: strategic ? 1 : 0,
+        govCommand: govCommand ? 1 : 0,
+        govLabel,
         tag,
-        /** 선택 시 살짝 키음 — MapLibre icon-size에 곱함. 전략 정찰기는 상시 확대 */
-        scale: selected ? (strategic ? 1.5 : 1.22) : strategic ? 1.35 : 1,
+        /** 선택 시 살짝 키음 — MapLibre icon-size에 곱함. 전략 정찰기·정부 지휘기는 상시 확대 */
+        scale: selected ? (prominent ? 1.5 : 1.22) : prominent ? 1.35 : 1,
       },
     });
   };

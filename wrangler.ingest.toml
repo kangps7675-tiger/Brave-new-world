@@ -60,6 +60,8 @@ EMAIL_PUBLIC_BASE = "https://www.crosscheckglobe.com"
 # NAVAREA TXT 폴링 최소 간격(분). 소스 자체는 이벤트 발행이지만 웹훅 없음 →
 # cron이 확인할 때만 지도에 반영. 15~30 권장 (너무 짧으면 봇 취급 위험).
 NAVAREA_POLL_MIN_INTERVAL_MINUTES = "30"
+# 중국 해사국(MSA) 하이난 해사국 항행경고 목록(HTML). 기본 URL 사용, 끄려면 "off".
+NAVAREA_CHINA_MSA_URL = "https://www.msa.gov.cn/d3340711057b494b8fa09eedc4c5ead9/index.jhtml"
 # 레퍼런스 감시 (CSIS Beyond Parallel RSS · NTI WordPress REST).
 # 위성영상 분석·시설 프로파일이라 시간 단위로 안 바뀐다 → 6시간이면 충분.
 REFERENCE_MONITOR_POLL_MIN_INTERVAL_MINUTES = "360"

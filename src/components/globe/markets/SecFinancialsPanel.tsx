@@ -200,7 +200,7 @@ export function EquityMoveBadgeRow({
     <div
       data-equity-move-banner
       data-equity-move-banner-major="1"
-      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-cv-termLine/70 bg-cv-termPanel/80 px-2.5 py-1 font-mono text-micro"
+      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-cv-termLine/70 bg-cv-termPanel px-2.5 py-1 font-mono text-micro"
     >
       <span
         data-equity-move-banner-badge

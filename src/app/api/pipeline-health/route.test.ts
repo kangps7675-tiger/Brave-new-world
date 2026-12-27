@@ -12,11 +12,35 @@ import type { PipelineHealthPayload } from "@/lib/pipelineHealth";
  *  - 한 IP가 분당 한도를 넘기면 429로 막는다.
  */
 const getPipelineHealth = vi.fn();
+const readOpsChecks = vi.fn();
 
 vi.mock("@/lib/pipelineHealth", () => ({
   getPipelineHealth: (...args: unknown[]) => getPipelineHealth(...args),
   HEALTH_CACHE_TTL_MS: 300_000,
 }));
+
+vi.mock("@/lib/opsChecks", () => ({
+  isOpsDiagnosticsAuthorized: (request: Request) =>
+    (request.headers.get("authorization") ?? "") === "Bearer ops-test-secret",
+  readOpsChecks: (...args: unknown[]) => readOpsChecks(...args),
+}));
+
+const OPS_SECRET = "ops-test-secret";
+
+function sampleOpsChecks() {
+  return {
+    checkedAt: new Date(NOW).toISOString(),
+    secrets: {
+      ingestCronConfigured: true,
+      caseEditorConfigured: false,
+      gfwTokenConfigured: true,
+      samGovKeyConfigured: false,
+    },
+    d1Schema: { navalPositionOverridesTable: true, error: null },
+    security: { botGuardMode: "enabled" },
+    licensing: { commercialTierEnabled: false, gfwActive: true, gtaActive: false },
+  };
+}
 
 const NOW = Date.parse("2026-12-18T10:00:00Z");
 
@@ -56,10 +80,18 @@ function get(ip = "203.0.113.70"): Request {
   });
 }
 
+function getOps(ip: string, authorization?: string): Request {
+  const headers: Record<string, string> = { "x-forwarded-for": ip };
+  if (authorization) headers.authorization = authorization;
+  return new Request("http://localhost/api/pipeline-health?ops=1", { headers });
+}
+
 beforeEach(() => {
   __resetRateLimitBucketsForTests();
   getPipelineHealth.mockReset();
   getPipelineHealth.mockResolvedValue(samplePayload());
+  readOpsChecks.mockReset();
+  readOpsChecks.mockResolvedValue(sampleOpsChecks());
 });
 
 afterEach(() => {
@@ -81,7 +113,10 @@ describe("GET /api/pipeline-health", () => {
     expect(body.sources).toHaveLength(1);
     expect(body.sources[0]?.id).toBe("usgs");
     expect(body.summary).toEqual({ total: 1, ok: 1, degraded: 0, down: 0 });
+    // 공개 호출에는 운영 자가진단(opsChecks)이 붙지 않는다
+    expect("opsChecks" in body).toBe(false);
     expect(getPipelineHealth).toHaveBeenCalledTimes(1);
+    expect(readOpsChecks).not.toHaveBeenCalled();
   });
 
   it("상태가 하나라도 down이면 allOk는 false지만 보고서는 그대로 내려 준다", async () => {
@@ -131,5 +166,37 @@ describe("GET /api/pipeline-health", () => {
     const blocked = await GET(get("203.0.113.73"));
     expect(blocked.status).toBe(429);
     expect(getPipelineHealth).toHaveBeenCalledTimes(30);
+  });
+
+  it("인증 없이 ?ops=1 을 부르면 401 — 설정 유무조차 내려 주지 않는다", async () => {
+    const { GET } = await import("./route");
+    const res = await GET(getOps("203.0.113.80"));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toEqual({ error: "unauthorized" });
+    expect(readOpsChecks).not.toHaveBeenCalled();
+  });
+
+  it("틀린 Bearer 로 ?ops=1 을 부르면 401", async () => {
+    const { GET } = await import("./route");
+    const res = await GET(getOps("203.0.113.81", "Bearer wrong-secret"));
+    expect(res.status).toBe(401);
+    expect(readOpsChecks).not.toHaveBeenCalled();
+  });
+
+  it("유효한 Bearer 로 ?ops=1 을 부르면 opsChecks 를 붙이고 CDN 에 캐시하지 않는다", async () => {
+    const { GET } = await import("./route");
+    const res = await GET(getOps("203.0.113.82", `Bearer ${OPS_SECRET}`));
+    expect(res.status).toBe(200);
+    const cacheControl = res.headers.get("Cache-Control") ?? "";
+    expect(cacheControl).toContain("private");
+    expect(cacheControl).toContain("no-store");
+    expect(cacheControl).not.toContain("s-maxage");
+    const body = (await res.json()) as PipelineHealthPayload & { opsChecks?: ReturnType<typeof sampleOpsChecks> };
+    expect(body.ok).toBe(true);
+    expect(body.sources).toHaveLength(1);
+    expect(body.opsChecks).toEqual(sampleOpsChecks());
+    expect(readOpsChecks).toHaveBeenCalledTimes(1);
   });
 });

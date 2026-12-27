@@ -44,7 +44,7 @@ export function LogisticsStressCard({ title, stress, lang, className = "" }: Log
 
   return (
     <div
-      className={`rounded-2xl border border-slate-600/30 bg-[#0b1020]/90 px-4 py-3.5 shadow-xl ${className}`}
+      className={`rounded-2xl border border-slate-600/30 bg-[#0b1020] px-4 py-3.5 shadow-xl ${className}`}
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-body font-semibold text-slate-100">{title}</p>

@@ -13,17 +13,25 @@ import {
   type ExerciseArticleCandidate,
 } from "@/lib/exerciseReports";
 import { deriveWatchedExercises } from "@/lib/exerciseWatch";
+import { dropEndedExercises } from "@/lib/exerciseEnded";
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-/** 뉴스 피드 11개를 처음 받을 때 몇 초 걸린다 — 인스턴스당 10분 캐시로 이후 요청은 즉시 끝난다. */
+/** 뉴스 피드 11개를 처음 받을 때 몇 초 걸린다 — 인스턴스당 3분 캐시로 이후 요청은 즉시 끝난다. */
 export const maxDuration = 60;
 
 const LIMIT = 120;
-/** RSS 11개를 매 요청마다 받지 않도록 같은 인스턴스에서 10분 재사용 */
-const CANDIDATE_TTL_MS = 10 * 60_000;
+/** RSS 11개를 매 요청마다 받지 않도록 같은 인스턴스에서 3분 재사용 (시작값, 예전 10분) */
+const CANDIDATE_TTL_MS = 3 * 60_000;
+/**
+ * 피드 fetch의 Next 데이터 캐시. 예전 300초가 인스턴스 캐시 뒤에 한 겹 더 쌓여
+ * 새 기사가 최악 15분 늦게 보였다. 인스턴스 캐시(3분)보다 짧게 둬서 한 겹만 남긴다.
+ */
+const FEED_REVALIDATE_S = 60;
+/** 엣지 캐시: 새 훈련이 이 시간 안에 화면 폴링에 걸리게 짧게 둔다 */
+const CDN_CACHE_CONTROL = "public, s-maxage=30, stale-while-revalidate=60";
 const CANDIDATE_WINDOW_DAYS = 14;
 
 /** 공식 문서 피드의 훈련 관련 제목 — 발행처가 정부·군이라 검증 없이도 공식 발표로 본다. */
@@ -108,7 +116,7 @@ async function collectExerciseCandidates(): Promise<{
     EXERCISE_NEWS_QUERIES.map(async (entry) => {
       const response = await fetch(exerciseFeedUrl(entry), {
         signal: AbortSignal.timeout(8000),
-        next: { revalidate: 300 },
+        next: { revalidate: FEED_REVALIDATE_S },
       });
       if (!response.ok) throw new Error("feed unavailable");
       const xml = await response.text();
@@ -195,15 +203,17 @@ export async function GET(request: Request) {
   const watched = deriveWatchedExercises(feed.candidates, { existing: curated });
 
   const seen = new Set<string>();
-  const exercises: MilitaryExercise[] = [];
+  const merged: MilitaryExercise[] = [];
   for (const ex of [...curated, ...watched, ...d1Exercises]) {
     if (seen.has(ex.id)) continue;
     seen.add(ex.id);
-    exercises.push(ex);
+    merged.push(ex);
   }
+  // 지구본에 올리는 목록(기본)은 끝나는 날이 지난 훈련을 뺀다. 지난 기록이 필요하면 ?all=1
+  const exercises = activeOnly ? dropEndedExercises(merged, Date.now()) : merged;
 
   const cacheHeaders = {
-    "Cache-Control": feed.failedFeeds ? "no-store" : "public, s-maxage=120, stale-while-revalidate=300",
+    "Cache-Control": feed.failedFeeds ? "no-store" : CDN_CACHE_CONTROL,
   };
 
   if (!includeCandidates) {

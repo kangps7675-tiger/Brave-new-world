@@ -17,7 +17,7 @@ import { z } from "@/lib/uiStack";
 /** A4가 국방부 문서를 닫았다 — 시그널 데스크가 듣는다 */
 export const DEFENSE_DOC_FILED_EVENT = "defense-doc-filed";
 
-/** 시그널 데스크 카테고리 탭의 「국방부」 버튼 선택자 */
+/** 시그널 서랍(=옛 시그널 데스크) 카테고리 탭/알약의 「국방부」 버튼 선택자 */
 export const DEFENSE_TAB_SELECTOR = '[data-desk-cat-tab="defense"]';
 
 /** 착지한 「국방부」 탭에 붙는 반짝임 클래스(globals.css의 defense-tab-pulse) */
@@ -176,11 +176,12 @@ export function defenseFlyKeyframes(from: DefenseFlyPoint, to: DefenseFlyPoint):
 
 /* ── 비행 · 착지 ─────────────────────────────────────────────────────── */
 
-/** 시그널 데스크 안의 「국방부」 탭 버튼 — 보이고 자리가 잡혀 있을 때만 돌려준다 */
+/** 시그널 서랍 안의 「국방부」 탭/알약 버튼 — 보이고 자리가 잡혀 있을 때만 돌려준다 */
 export function findDefenseTabButton(root: ParentNode | null): HTMLElement | null {
   if (!root) return null;
   try {
-    const el = root.querySelector<HTMLElement>(`[data-live-flash-desk] ${DEFENSE_TAB_SELECTOR}`);
+    // 2026-12-26: 국방부 탭이 우측 속보창에서 하단 시그널 서랍으로 옮겨져 바깥 상자 선택자를 걷어 냈다.
+    const el = root.querySelector<HTMLElement>(DEFENSE_TAB_SELECTOR);
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width < 4 || rect.height < 4) return null;

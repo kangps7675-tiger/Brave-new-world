@@ -19,7 +19,7 @@ import {
  *  - 상한에 닿으면 저장소가 allowed:false 를 돌려주고, 호출부는 upstream 을 부르지 않는다.
  *  - 카운터는 UTC 일자마다 새로 시작한다.
  *  - 상한은 PAID_API_DAILY_CAP_<SOURCE> 로 덮어쓴다.
- *  - 저장소가 실패하면 fail-open(허용) + 경고 로그.
+ *  - 저장소가 실패하면 인스턴스 메모리로 센다(상한 안에서만 허용) + 경고 로그.
  */
 
 function fakeStore(options: { failReserve?: boolean; failRead?: boolean } = {}) {
@@ -152,17 +152,29 @@ describe("상한 도달 시 upstream 미호출", () => {
 });
 
 describe("저장소 실패와 가드 꺼짐", () => {
-  it("저장소가 실패하면 fail-open 으로 허용하고 경고 로그를 한 번 남긴다", async () => {
+  it("저장소가 실패하면 인스턴스 메모리로 세고 상한을 넘기지 않으며 경고 로그를 한 번 남긴다", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     __setPaidApiStoreForTests(fakeStore({ failReserve: true }).store);
 
-    const first = await reservePaidApiCall("adsb", { now: DAY });
-    const second = await reservePaidApiCall("adsb", { now: DAY });
+    const first = await reservePaidApiCall("adsb", { now: DAY, cap: 2 });
+    const second = await reservePaidApiCall("adsb", { now: DAY, cap: 2 });
+    const third = await reservePaidApiCall("adsb", { now: DAY, cap: 2 });
     expect(first.allowed).toBe(true);
     expect(first.storage).toBe("unavailable");
     expect(second.allowed).toBe(true);
+    expect(third.allowed).toBe(false);
+    expect(third.capped).toBe(true);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("paid-api-guard");
+  });
+
+  it("메모리 카운터는 다음 날 새로 시작한다", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    __setPaidApiStoreForTests(fakeStore({ failReserve: true }).store);
+    await reservePaidApiCall("adsb", { now: DAY, cap: 1 });
+    expect((await reservePaidApiCall("adsb", { now: DAY, cap: 1 })).allowed).toBe(false);
+    const nextDay = new Date(new Date(DAY).getTime() + 86_400_000);
+    expect((await reservePaidApiCall("adsb", { now: nextDay, cap: 1 })).allowed).toBe(true);
   });
 
   it("가드가 꺼져 있으면(테스트 기본) D1 을 건드리지 않고 허용한다", async () => {

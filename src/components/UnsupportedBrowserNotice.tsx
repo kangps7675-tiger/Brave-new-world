@@ -167,7 +167,7 @@ export function UnsupportedBrowserNotice({ support }: Props) {
       />
 
       <div className="relative mx-auto flex min-h-full w-[min(92vw,44rem)] flex-col justify-center gap-6 py-12">
-        <div className="rounded-2xl border border-amber-400/35 bg-[#0b1020]/90 p-6 shadow-[0_24px_64px_rgba(0,0,0,.6)]">
+        <div className="rounded-2xl border border-amber-400/35 bg-[#0b1020] p-6 shadow-[0_24px_64px_rgba(0,0,0,.6)]">
           <span className="inline-block rounded-full border border-amber-400/45 bg-amber-500/15 px-3 py-1 text-meta font-semibold tracking-widest text-amber-200">
             {c.badge}
           </span>
@@ -197,7 +197,7 @@ export function UnsupportedBrowserNotice({ support }: Props) {
         </div>
 
         {/* 지도 대신 텍스트로라도 */}
-        <div className="rounded-2xl border border-slate-500/25 bg-[#080d1a]/85 p-6">
+        <div className="rounded-2xl border border-slate-500/25 bg-[#080d1a] p-6">
           <h2 className="text-sm font-semibold tracking-wide text-slate-200">
             {c.briefTitle}
           </h2>

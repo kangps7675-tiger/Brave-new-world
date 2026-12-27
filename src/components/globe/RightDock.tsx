@@ -22,6 +22,8 @@ type Props = {
   entries: RightDockEntry[];
   /** 폰: 화면 아래에서 올라오는 띠 */
   compact?: boolean;
+  /** 하단 서랍 안에 넣을 때 — 폭·최대높이를 시트에 맡기고 한 칸만 그린다 */
+  embedded?: boolean;
   /** 열린 칸이 바뀔 때 알린다 — 칸 내용이 필요한 시점에만 자료를 받게 하려는 용도 */
   onActiveChange?: (id: string | null) => void;
   /** 다른 화면(양피지 등)에서 특정 칸을 열어 달라고 할 때. nonce가 바뀌면 다시 연다 */
@@ -39,7 +41,7 @@ type Props = {
  * 칸의 내용은 한 번만 만들어 두고 자리만 옮기므로, 크게 키워도 불러 둔 자료와
  * 고른 달·탭이 그대로 남는다.
  */
-export function RightDock({ lang, entries, compact = false, onActiveChange, openRequest, defaultOpenId = null }: Props) {
+export function RightDock({ lang, entries, compact = false, embedded = false, onActiveChange, openRequest, defaultOpenId = null }: Props) {
   const en = lang === "en";
   const [openId, setOpenId] = useState<string | null>(defaultOpenId);
   const [expanded, setExpanded] = useState(false);
@@ -97,7 +99,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
   return (
     <section
       className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.6)] ${
-        compact ? "w-full" : `${DESK_COLUMN_WIDTH} self-end`
+        compact || embedded ? "w-full" : `${DESK_COLUMN_WIDTH} self-end`
       }`}
       aria-label={en ? "Map dock" : "지도 옆 도크"}
       data-right-dock
@@ -107,7 +109,9 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
       <div
         role="tablist"
         aria-label={en ? "Map dock panels" : "지도 옆 도크 칸"}
-        className="flex shrink-0 flex-wrap divide-x divide-cv-termLine border-b border-cv-termLine bg-cv-termPanel"
+        className={`shrink-0 flex-wrap divide-x divide-cv-termLine border-b border-cv-termLine bg-cv-termPanel ${
+          embedded && entries.length === 1 ? "hidden" : "flex"
+        }`}
       >
         {entries.map((entry) => {
           const on = active?.id === entry.id;
@@ -166,7 +170,7 @@ export function RightDock({ lang, entries, compact = false, onActiveChange, open
           </div>
           <div
             ref={inlineSlotRef}
-            className={`intel-scroll-y min-h-0 overflow-y-auto ${compact ? "max-h-[42dvh]" : ""}`}
+            className={`intel-scroll-y min-h-0 overflow-y-auto ${compact && !embedded ? "max-h-[42dvh]" : ""}`}
           />
         </div>
       ) : null}

@@ -214,6 +214,10 @@ export type StaticPointKind =
   /** 탄도미사일 시험장·발사시설 (NTI/CNS 트래커) */
   | "missile-test-site"
   | "lng-terminal"
+  /** 정유공장 — Climate TRACE v6 oil-and-gas-refining (CC BY 4.0) */
+  | "oil-refinery"
+  /** 대형 댐 — Global Dam Watch v1.0 (CC BY 4.0) */
+  | "dam"
   | "chokepoint"
   | "logistics-hub"
   | "submarine-tunnel"

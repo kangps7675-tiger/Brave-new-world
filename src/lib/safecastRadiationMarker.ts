@@ -85,7 +85,7 @@ export function createSafecastGaugeBadge(
     "padding: 4px 8px",
     "border-radius: 999px",
     `border: 1px solid ${color}99`,
-    "background: rgba(8,12,18,0.88)",
+    "background: #03070f",
     "font: 600 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace",
     `color: ${color}`,
     "text-align: center",

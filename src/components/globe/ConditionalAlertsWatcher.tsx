@@ -33,6 +33,7 @@ import type { MacroDeskPayload } from "@/lib/macroDeskSignals";
 import type { OfficialRecord } from "@/lib/officialRecords";
 import type { DscaFmsFeedPayload } from "@/lib/dscaFms";
 import { loadStockTickers } from "@/lib/stockTickersClient";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * 교차 조건 경보 감시자 — 켜 둔 규칙을 폴링마다 판정하고, 처음 맞선 순간 한 번 Flash를 세운다.
@@ -115,15 +116,10 @@ function compactValue(value: string | null): string {
   return value.split(" · ")[0] ?? value;
 }
 
-async function fetchJson<T>(url: string): Promise<T | null> {
-  try {
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) return null;
-    const json = (await res.json()) as T;
-    return json && typeof json === "object" ? json : null;
-  } catch {
-    return null;
-  }
+function fetchJson<T>(url: string, ttlMs: number): Promise<T | null> {
+  return fetchClientJson<T>(url, { ttlMs }).then((json) =>
+    json && typeof json === "object" ? json : null,
+  );
 }
 
 export function ConditionalAlertsWatcher({
@@ -218,7 +214,7 @@ export function ConditionalAlertsWatcher({
           status?: unknown;
           total?: { changePct?: unknown };
         }>;
-      }>("/api/layers/strait-transit");
+      }>("/api/layers/strait-transit", 5 * 60_000);
       if (!alive || !json || json.ok !== true || !Array.isArray(json.straits)) return;
       publishConditionalStraits(
         json.straits
@@ -248,7 +244,7 @@ export function ConditionalAlertsWatcher({
     if (!enabled || !needs.power) return undefined;
     let alive = true;
     const pull = async () => {
-      const json = await fetchJson<PowerGridPayload>("/api/power-grid");
+      const json = await fetchJson<PowerGridPayload>("/api/power-grid", 60_000);
       if (!alive || !json || json.ok !== true || !Array.isArray(json.markets)) return;
       publishConditionalPower(
         json.markets.map((row) => ({
@@ -276,7 +272,7 @@ export function ConditionalAlertsWatcher({
     if (!enabled || !needs.gas) return undefined;
     let alive = true;
     const pull = async () => {
-      const json = await fetchJson<EuGasStoragePayload>("/api/eu-gas-storage");
+      const json = await fetchJson<EuGasStoragePayload>("/api/eu-gas-storage", 5 * 60_000);
       if (!alive || !json || json.ok !== true || !json.eu) return;
       const rows = [
         { scope: "eu" as const, snapshot: json.eu },
@@ -317,7 +313,7 @@ export function ConditionalAlertsWatcher({
     if (!enabled || !needs.macro) return undefined;
     let alive = true;
     const pull = async () => {
-      const json = await fetchJson<MacroDeskPayload>("/api/macro-desk");
+      const json = await fetchJson<MacroDeskPayload>("/api/macro-desk", 5 * 60_000);
       if (!alive || !json || !Array.isArray(json.indicators)) return;
       const find = (sourceId: string, series: "move" | "net_liquidity") => {
         for (const indicator of json.indicators) {
@@ -385,6 +381,7 @@ export function ConditionalAlertsWatcher({
     const pull = async () => {
       const json = await fetchJson<{ ok?: boolean; records?: OfficialRecord[] }>(
         "/api/official-records?tier=1",
+        15 * 60_000,
       );
       if (!alive || !json || !Array.isArray(json.records)) return;
       const rows: ConditionalDispatchQuote[] = [];
@@ -424,7 +421,7 @@ export function ConditionalAlertsWatcher({
     if (!enabled || !needs.arms) return undefined;
     let alive = true;
     const pull = async () => {
-      const json = await fetchJson<DscaFmsFeedPayload>("/api/dsca-fms");
+      const json = await fetchJson<DscaFmsFeedPayload>("/api/dsca-fms", 5 * 60_000);
       if (!alive || !json || json.ok !== true || !Array.isArray(json.items)) return;
       publishConditionalDispatches(
         mergeDispatches(

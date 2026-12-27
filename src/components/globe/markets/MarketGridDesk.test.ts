@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarketAssetGridView, type MarketGridState } from "./MarketGridDesk";
 import { buildMarketAssetGroups } from "@/lib/marketAssetBoard";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -52,6 +52,10 @@ function render(
  * 2026-12-19 — 시장 큰 창의 「호가창」 칸. 트레이더용으로 탭 없이 한 화면 격자에
  * 선물·옵션·환율·방산주식 차트를 깐다.
  */
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("호가창 칸 — 탭 없는 한 화면 격자", () => {
   it("탭 단추 없이 네 묶음을 소제목으로 한 화면에 함께 그린다", () => {
     const html = render();
@@ -93,6 +97,9 @@ describe("호가창 칸 — 탭 없는 한 화면 격자", () => {
   });
 
   it("시세 상태 배지 — 실시간·프리마켓·애프터마켓·15m 지연·휴장을 갈라 단다", () => {
+    // 선물은 CME 주말 휴장 시간에 「휴장」으로 읽혀서, 시계를 평일 장중으로 고정한다(주말 CI에서 깨졌다).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-23T15:00:00.000Z"));
     const tickers: StockTickerItem[] = [
       { ...ticker("NVDA", 105, 2.1), marketState: "REGULAR", exchangeDataDelayedBy: 0 },
       { ...ticker("RTX", 180, 1.4), marketState: "PRE", exchangeDataDelayedBy: 15, quoteTime: "2026-12-19T12:05:00.000Z" },

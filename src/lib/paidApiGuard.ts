@@ -11,7 +11,9 @@
  *  - 증가는 upstream 요청을 보내기 **직전**에 한다. 실패해도 호출은 나갔을 수 있으므로 되돌리지 않는다.
  *    D1의 `ON CONFLICT ... DO UPDATE ... WHERE calls < cap` 으로 한 번에 세므로 동시 요청에서도
  *    상한을 넘기지 않는다.
- *  - 저장소가 없거나 실패하면 fail-open(호출 허용)하고 경고 로그를 남긴다. 사이트가 죽는 것보다 낫다.
+ *  - 저장소가 없거나 실패하면 이 인스턴스 메모리 카운터로 센다(2026-12-24). 인스턴스마다 따로 세므로
+ *    정확한 합계는 아니지만, 저장소 장애 중에도 인스턴스당 하루 상한을 넘기지 않는다. 열어 두면 장애가
+ *    크레딧 폭주로 번진다. 경고 로그는 남긴다.
  *  - 상한은 `PAID_API_DAILY_CAP_<SOURCE>` 환경변수로 덮어쓴다.
  *
  * 원천 이름과 기본 상한
@@ -112,7 +114,7 @@ export type PaidApiGuardDecision =
       day: string;
       calls: number;
       cap: number;
-      /** d1 = 실제로 셌다, unavailable = 저장소를 못 써서 fail-open 으로 통과시켰다 */
+      /** d1 = 실제로 셌다, unavailable = 저장소를 못 써서 이 인스턴스 메모리로 셌다 */
       storage: "d1" | "unavailable";
     }
   | {
@@ -122,7 +124,7 @@ export type PaidApiGuardDecision =
       day: string;
       calls: number;
       cap: number;
-      storage: "d1";
+      storage: "d1" | "unavailable";
     };
 
 export type PaidApiSourceStatus = {
@@ -142,6 +144,26 @@ export type PaidApiGuardStatus = {
 };
 
 const UNAVAILABLE_RETRY_MS = 60_000;
+
+/** 저장소를 못 쓸 때 이 인스턴스 안에서만 세는 카운터 — 원천·일자별 */
+const memoryUsage = new Map<string, number>();
+
+function reserveInMemory(
+  source: PaidApiSource,
+  day: string,
+  cap: number,
+): PaidApiGuardDecision {
+  for (const key of memoryUsage.keys()) {
+    if (!key.endsWith(`|${day}`)) memoryUsage.delete(key);
+  }
+  const key = `${source}|${day}`;
+  const used = memoryUsage.get(key) ?? 0;
+  if (cap <= 0 || used + 1 > cap) {
+    return { allowed: false, capped: true, source, day, calls: used, cap, storage: "unavailable" };
+  }
+  memoryUsage.set(key, used + 1);
+  return { allowed: true, capped: false, source, day, calls: used + 1, cap, storage: "unavailable" };
+}
 
 let storeOverride: PaidApiStore | null = null;
 let unavailableUntil = 0;
@@ -270,7 +292,7 @@ async function store(): Promise<PaidApiStore | null> {
 /**
  * upstream 요청을 보내기 직전에 부른다.
  * 허용이면 그 자리에서 오늘 호출 수가 1 늘고, 상한에 닿았으면 allowed:false 다.
- * 저장소를 못 쓰면 fail-open(허용) + 경고 로그.
+ * 저장소를 못 쓰면 이 인스턴스 메모리 카운터로 센다(상한을 넘기면 불허) + 경고 로그.
  */
 export async function reservePaidApiCall(
   source: PaidApiSource,
@@ -283,7 +305,11 @@ export async function reservePaidApiCall(
 
   const target = await store();
   if (!target) {
-    return { allowed: true, capped: false, source, day, calls: 0, cap, storage: "unavailable" };
+    // 가드를 일부러 끈 환경(로컬·테스트)은 예전처럼 통과시킨다. 켜져 있는데 저장소가 죽은 때만 메모리로 센다.
+    if (!isPaidApiGuardEnabled()) {
+      return { allowed: true, capped: false, source, day, calls: 0, cap, storage: "unavailable" };
+    }
+    return reserveInMemory(source, day, cap);
   }
 
   try {
@@ -310,7 +336,7 @@ export async function reservePaidApiCall(
     };
   } catch (error) {
     warnOnce(`reserve:${source}`, error);
-    return { allowed: true, capped: false, source, day, calls: 0, cap, storage: "unavailable" };
+    return reserveInMemory(source, day, cap);
   }
 }
 
@@ -358,4 +384,5 @@ export function __resetPaidApiGuardForTests(): void {
   storeOverride = null;
   unavailableUntil = 0;
   warned.clear();
+  memoryUsage.clear();
 }

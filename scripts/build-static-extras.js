@@ -681,14 +681,35 @@ async function main() {
     return { items: [], source: "none" };
   }
 
+  // 인프라 실데이터(scripts/build-infra-static-datasets.py)가 이미 있으면 시드로 덮지 않는다.
+  // 시드는 20건 안팎 손목록이라, 커밋된 876~2,121건 실데이터를 다시 빌드가 지워 버리는 사고를 막는다.
+  function keepRicherExisting(outName, items) {
+    const outPath = path.join(OUT_DIR, outName);
+    if (!fs.existsSync(outPath)) return false;
+    try {
+      const current = JSON.parse(fs.readFileSync(outPath, "utf8"));
+      if (Array.isArray(current) && current.length > items.length) {
+        console.log(`   ${outName}: keep ${current.length} rows (seed ${items.length} skipped)`);
+        return true;
+      }
+    } catch {
+      /* 깨진 파일이면 다시 쓴다 */
+    }
+    return false;
+  }
+
   const resourcesPack = loadSigintOrSeed("resources.json", "resources-seed.json");
-  writeJsonArrayFile(
-    path.join(OUT_DIR, "resources.json"),
-    resourcesPack.source === "sigint"
-      ? resourcesPack.items
-      : resourcesPack.items.map(compactStaticPoint),
-  );
-  console.log(`   resources (${resourcesPack.source}): ${resourcesPack.items.length}`);
+  if (
+    !(resourcesPack.source === "seed" && keepRicherExisting("resources.json", resourcesPack.items))
+  ) {
+    writeJsonArrayFile(
+      path.join(OUT_DIR, "resources.json"),
+      resourcesPack.source === "sigint"
+        ? resourcesPack.items
+        : resourcesPack.items.map(compactStaticPoint),
+    );
+    console.log(`   resources (${resourcesPack.source}): ${resourcesPack.items.length}`);
+  }
 
   for (const [convertedName, seedName, outName] of [
     ["nuclear-sites.json", "nuclear-sites-seed.json", "nuclear-sites.json"],
@@ -706,6 +727,7 @@ async function main() {
       console.log(`   ${outName}: 0 (missing)`);
       continue;
     }
+    if (pack.source === "seed" && keepRicherExisting(outName, pack.items)) continue;
     writeJsonArrayFile(
       path.join(OUT_DIR, outName),
       pack.source === "sigint" || !seedName ? pack.items : pack.items.map(compactStaticPoint),

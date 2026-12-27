@@ -181,6 +181,11 @@ export type ParchmentDossierProps = {
   onBack?: () => void;
   /** 화면을 가득 채우는 브리핑 모드 — 넓은 2단, 큰 사진·사건 지도 */
   wide?: boolean;
+  /**
+   * 옆으로 연 창(화면 오른쪽 일부, components/globe/DossierSideFrame) — 창이 좁으니 2단을 접고 한 줄로 쌓는다.
+   * 화면 너비 기준 lg 2단은 창 너비를 모르기 때문에, 좁은 창에서 본문 칸이 너무 좁아진다.
+   */
+  stacked?: boolean;
   /** 폰: 창을 접고 지도를 보여 준다 */
   onMinimize?: () => void;
   onGoToLocation?: () => void;
@@ -695,6 +700,7 @@ export function ParchmentDossier({
   onClose,
   onBack,
   wide = false,
+  stacked = false,
   onMinimize,
   onGoToLocation,
   onGoToPoint,
@@ -1243,7 +1249,7 @@ export function ParchmentDossier({
         <div className={`pb-4 ${wide ? "px-4 pt-1 sm:px-8" : "px-4 pt-1"}`}>
           <div
             className={
-              wide && !isSingleSourceFlash
+              wide && !stacked && !isSingleSourceFlash
                 ? "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:items-start lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
                 : ""
             }

@@ -27,6 +27,7 @@ export const KEYBOARD_GUIDE_ROWS: KeyboardGuideRow[] = [
   { keys: ["Esc"], ko: "열린 창과 패널 닫기", en: "Close the open window or panel" },
   { keys: ["?"], ko: "이 안내 다시 보기", en: "Show this guide again" },
   { keys: ["H"], ko: "화면 UI 숨기기 · 다시 보기", en: "Hide or show the interface" },
+  { keys: ["1", "2", "3"], ko: "모드 전환 (관측 · 전술 · 트레이더 상황판)", en: "Switch mode (Observe · Tactical · Trader board)" },
   { keys: ["J", "K"], ko: "속보 카드 아래·위로 이동 (Enter로 열기)", en: "Move down or up the flash cards (Enter to open)" },
 ];
 

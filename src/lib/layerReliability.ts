@@ -65,6 +65,7 @@ const PREFS_BY_LAYER: Record<string, string> = {
   "escalation-signals": "showEscalationSignals",
   "navarea-warnings": "showNavareaWarnings",
   "military-warning-zones": "showMilitaryWarningZones",
+  "launch-impact-zones": "showLaunchHazards",
   "military-exercises": "showMilitaryExercises",
   "newfeeds-iran": "showNewfeedsAttacks",
   neptun: "showNeptun",
@@ -182,6 +183,12 @@ const OVERRIDES: Record<string, Override> = {
     freshnessClass: "near-real-time",
     caveatKo: "항행 경보 전문. 만료·갱신을 원문에서 확인하세요.",
     caveatEn: "Navigational warnings — check source for expiry/updates.",
+  },
+  "launch-impact-zones": {
+    evidenceTier: "reported",
+    freshnessClass: "near-real-time",
+    caveatKo: "공식 항행경고·NOTAM 문구만 표시. 발사·피격 여부는 공식 확인 전 단정하지 않습니다.",
+    caveatEn: "Official warning wording only — launch/strike is not asserted until officially confirmed.",
   },
   neptun: {
     evidenceTier: "reported",

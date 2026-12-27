@@ -7,7 +7,8 @@ import { prepareEnglishForKoreanMt } from "./news/translationKoPostEdit";
  *   1) DeepL        — DEEPL_API_KEY       (키가 `:fx`로 끝나면 무료 요금제 주소)
  *   2) Google Cloud — GOOGLE_TRANSLATE_API_KEY (Cloud Translation v2, 공식 API)
  *   3) Anthropic    — ANTHROPIC_API_KEY   (워커·서버에 이미 있는 키. 값이 드는 호출이라 공식 번역 키 뒤에 둔다)
- *   4) 비공식 gtx   — 위 셋이 없거나 실패했을 때의 마지막 수단. 약관상 불안하고 막히면 원문이 그대로 나온다.
+ *   4) 비공식 gtx   — 공식 번역 키(DeepL·Google)가 없을 때만 쓰는 마지막 수단. 약관상 불안하고 막히면 원문이 그대로 나온다.
+ *                    공식 키가 있으면 그 키가 실패해도 gtx로 넘어가지 않는다(2026-12-26). `TRANSLATE_FREE_FALLBACK=off`면 아예 끈다.
  *
  * 2026-12-08 확인: DeepL·Google 키가 없는 배포에서는 gtx만 남는데, 워커(Cloudflare)에서 gtx가 막혀
  * 공식 문서 제목 번역이 통째로 비어 있었다(`translate_tries`만 오르고 `title_ko`가 빈 상태).
@@ -26,13 +27,25 @@ export type TranslateResult = { text: string; provider: TranslateProvider };
 
 type Env = Record<string, string | undefined>;
 
+/**
+ * 비공식 gtx를 마지막 수단으로 쓸지. `TRANSLATE_FREE_FALLBACK=off`(0·false·no)면 끈다 — 공식 키가 없으면
+ * 번역하지 않고 원문을 둔다. 값이 없으면 지금처럼 켜 둔다.
+ */
+export function freeFallbackEnabled(env: Env = process.env): boolean {
+  const raw = env.TRANSLATE_FREE_FALLBACK?.trim().toLowerCase();
+  return !(raw === "off" || raw === "0" || raw === "false" || raw === "no");
+}
+
 export function configuredProviders(env: Env = process.env, opts: { paid?: boolean } = {}): TranslateProvider[] {
   const out: TranslateProvider[] = [];
   if (env.DEEPL_API_KEY?.trim()) out.push("deepl");
   if (env.GOOGLE_TRANSLATE_API_KEY?.trim()) out.push("google-cloud");
+  const official = out.length > 0;
   // 값이 드는 호출. 결과를 저장해 두는 곳만 켠다(화면 요청마다 돌면 크레딧이 샌다)
   if (opts.paid && env.ANTHROPIC_API_KEY?.trim()) out.push("anthropic");
-  out.push("gtx");
+  // 공식 번역 키가 있으면 gtx로 넘어가지 않는다. 유료 번역이 실패하거나 하루 상한에 걸린 날은 원문을 둔다
+  // (필성 2026-12-23 「지금처럼 원문 두기」). 예전에는 DeepL이 실패하면 조용히 gtx 번역이 나갔다.
+  if (!official && freeFallbackEnabled(env)) out.push("gtx");
   return out;
 }
 

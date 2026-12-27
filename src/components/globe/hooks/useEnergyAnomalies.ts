@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MajorQuake } from "@/lib/energyAnomaly";
 import type { EnergyAnomaly } from "@/lib/energyAnomaly";
 import { visibleInterval } from "@/lib/visibleInterval";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * `/api/layers/energy-anomalies`를 5분마다 받아 지구본과 패널이 같이 쓴다.
@@ -88,10 +89,9 @@ export function useEnergyAnomalies(enabled: boolean = true): { state: EnergyAnom
 
   const pull = useCallback(async () => {
     try {
-      const res = await fetch("/api/layers/energy-anomalies", { cache: "no-store" });
-      if (!res.ok) throw new Error(`http_${res.status}`);
-      const body = (await res.json()) as Payload;
-      if (body?.ok !== true) throw new Error("upstream_unavailable");
+      const body = await fetchClientJson<Payload>("/api/layers/energy-anomalies", { ttlMs: 60_000 });
+      if (!body) throw new Error("http_unavailable");
+      if (body.ok !== true) throw new Error("upstream_unavailable");
       const anomalies = Array.isArray(body.anomalies)
         ? body.anomalies.filter(isAnomaly)
         : null;

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DESK_INITIAL_ROWS,
+  DESK_MAX_ROWS,
   DESK_ROW_CHUNK,
+  capDeskRows,
   initialDeskRows,
   nextDeskRows,
   revealRowsForIndex,
@@ -55,6 +57,20 @@ describe("속보 목록 이어 그리기", () => {
     expect(none.rows).toEqual([]);
     expect(none.shown).toBe(0);
     expect(none.total).toBe(6);
+  });
+
+  it("우측 속보는 최신 100장(DESK_MAX_ROWS)까지만 펼친다 — 그보다 긴 목록은 100에서 멈춘다", () => {
+    expect(DESK_MAX_ROWS).toBe(100);
+    expect(capDeskRows(0)).toBe(0);
+    expect(capDeskRows(37)).toBe(37);
+    expect(capDeskRows(100)).toBe(100);
+    expect(capDeskRows(150)).toBe(100);
+    expect(capDeskRows(150, 120)).toBe(120);
+    // 이어 그리기는 상한을 넘지 않는다
+    let rows = initialDeskRows(capDeskRows(150));
+    expect(rows).toBe(8);
+    for (let i = 0; i < 40; i += 1) rows = nextDeskRows(rows, capDeskRows(150));
+    expect(rows).toBe(100);
   });
 
   it("예산이 바닥나면 뒤 묶음은 빈 머리글도 세우지 않는다", () => {

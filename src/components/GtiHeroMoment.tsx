@@ -14,10 +14,10 @@ type Props = {
 };
 
 const BAND_TONE: Record<ReturnType<typeof gtiBand>, string> = {
-  calm: "text-sky-200 border-sky-400/40 bg-[#0b1626]/90",
-  elevated: "text-amber-100 border-amber-400/45 bg-[#1a1408]/90",
-  high: "text-orange-100 border-orange-400/50 bg-[#1e1208]/90",
-  critical: "text-rose-100 border-rose-400/55 bg-[#200a10]/90",
+  calm: "text-sky-200 border-sky-400/40 bg-[#0b1626]",
+  elevated: "text-amber-100 border-amber-400/45 bg-[#1a1408]",
+  high: "text-orange-100 border-orange-400/50 bg-[#1e1208]",
+  critical: "text-rose-100 border-rose-400/55 bg-[#200a10]",
 };
 
 /**

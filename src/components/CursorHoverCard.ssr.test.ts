@@ -54,18 +54,18 @@ const contrast = (a: Rgb, b: Rgb) => {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 };
 
-const SKY_100 = hex("#e0f2fe");
-const SKY_200 = hex("#bae6fd");
-const SKY_300 = hex("#7dd3fc");
+const WHITE = hex("#ffffff");
 const ORANGE_100 = hex("#ffedd5");
 const ORANGE_400 = hex("#fb923c");
 
-/** 카드 바탕(#0a1830 @ 90%) — 지형 모드의 가장 밝은 지도(흰색) 위에서도 이보다 어둡다 */
-const CARD_OVER_WHITE = mix(hex("#0a1830"), 0.9, hex("#ffffff"));
-const CARD_OVER_DARK = mix(hex("#0a1830"), 0.9, hex("#02040a"));
-/** 본문 상자 — bg-cv-layer(#0f172a) @ 70% */
-const BODY_BOX_OVER_WHITE = mix(hex("#0f172a"), 0.7, CARD_OVER_WHITE);
-const BODY_BOX_OVER_DARK = mix(hex("#0f172a"), 0.7, CARD_OVER_DARK);
+/**
+ * 카드 바탕 — 불투명 먹색(#03070f, TIP_SURFACE). 2026-12-25 전에는 `bg-[#0a1830]/90`이었는데
+ * Tailwind가 /90만 만들고 같은 계열 /96·/94는 만들지 않아 다른 설명 창들이 투명해졌다.
+ * 이제 투명도가 없어 지도 색과 상관없이 바탕이 같다.
+ */
+const CARD = hex("#03070f");
+/** 본문 상자 — 흰색 5%(bg-white/5)를 카드 위에 */
+const BODY_BOX = mix(WHITE, 0.05, CARD);
 
 function baseParams(overrides: Partial<HoverCardParams> = {}): HoverCardParams {
   return {
@@ -126,38 +126,28 @@ describe("국가 호버 카드 흰 바탕 글자 대비 (2026-12-23 제보)", ()
     const flipped = tokens.filter((t) => flip.has(t));
     expect(flipped).toEqual([]);
     expect(html).not.toContain("bg-sky-950/40");
-    expect(html).toContain("bg-cv-layer/70");
+    expect(html).toContain("bg-white/5");
+    expect(html).toContain("bg-[#03070f]");
     expect(html).toContain("의미 · What this is");
   });
 
-  it("본문 상자 글씨는 두 톤 모두에서 WCAG AA 4.5:1 이상이다", () => {
+  it("본문 상자 글씨는 WCAG AA 4.5:1 이상이다", () => {
     const src = read("./CursorHoverCard.tsx");
-    expect(src).toContain("text-sky-300/80");
-    expect(src).toContain("text-sky-100/80");
-    expect(src).toContain("text-sky-200/75");
-    expect(src).toContain("text-sky-200/65");
-
-    for (const box of [BODY_BOX_OVER_WHITE, BODY_BOX_OVER_DARK]) {
-      const boxCss = read("../app/globals.css");
-      // --cv-layer: 15 23 42 (#0f172a)
-      expect(boxCss).toContain("--cv-layer: 15 23 42");
-      // 제목(의미 · What this is) sky-300/80
-      expect(contrast(mix(SKY_300, 0.8, box), box)).toBeGreaterThanOrEqual(4.5);
-      // 본문 sky-100/80
-      expect(contrast(mix(SKY_100, 0.8, box), box)).toBeGreaterThanOrEqual(4.5);
-    }
+    expect(src).toContain("TIP_BODY");
+    expect(src).toContain("TIP_META");
+    const tip = read("./tooltipSurface.ts");
+    expect(tip).toContain('TIP_BODY = "text-white/80"');
+    expect(tip).toContain('TIP_META = "text-white/55"');
+    // 제목(의미 · What this is)은 TIP_META, 본문은 TIP_BODY
+    expect(contrast(mix(WHITE, 0.55, BODY_BOX), BODY_BOX)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(mix(WHITE, 0.8, BODY_BOX), BODY_BOX)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("카드의 제목·배지·한 줄·보조 텍스트도 가장 밝은 지도 위에서 4.5:1 이상이다", () => {
-    for (const cardBg of [CARD_OVER_WHITE, CARD_OVER_DARK]) {
-      expect(contrast(SKY_100, cardBg)).toBeGreaterThanOrEqual(4.5); // title
-      expect(contrast(mix(SKY_100, 0.85, cardBg), cardBg)).toBeGreaterThanOrEqual(4.5); // detail
-      expect(
-        contrast(ORANGE_100, mix(ORANGE_400, 0.15, cardBg)),
-      ).toBeGreaterThanOrEqual(4.5); // badge
-      expect(contrast(mix(SKY_200, 0.75, cardBg), cardBg)).toBeGreaterThanOrEqual(4.5); // meta
-      expect(contrast(mix(SKY_200, 0.65, cardBg), cardBg)).toBeGreaterThanOrEqual(4.5); // hint
-    }
+  it("카드의 제목·배지·한 줄·보조 텍스트도 4.5:1 이상이다", () => {
+    expect(contrast(WHITE, CARD)).toBeGreaterThanOrEqual(4.5); // title
+    expect(contrast(mix(WHITE, 0.8, CARD), CARD)).toBeGreaterThanOrEqual(4.5); // detail
+    expect(contrast(ORANGE_100, mix(ORANGE_400, 0.15, CARD))).toBeGreaterThanOrEqual(4.5); // badge
+    expect(contrast(mix(WHITE, 0.55, CARD), CARD)).toBeGreaterThanOrEqual(4.5); // meta·hint
   });
 
   it("다른 호버 카드(항모·군사구역·물류)에도 흰색으로 뒤집히는 배경 클래스가 없다", () => {

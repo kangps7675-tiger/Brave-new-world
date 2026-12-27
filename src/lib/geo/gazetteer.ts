@@ -3,6 +3,7 @@
  * 좌표는 기존 시드·공개 도시 중심으로만 채운다. 지명 매칭 실패 시 좌표를 지어내지 않는다.
  */
 import type { ConflictTheater } from "@/lib/conflictEvents/types";
+import { isContextRequiredPlaceWord, placeWordAllowed } from "@/lib/geo/ambiguousPlaceWords";
 
 export type GazetteerPrecision = "city" | "region" | "country";
 
@@ -331,6 +332,8 @@ function escapeRe(value: string): string {
 function aliasHits(haystack: string, alias: string): boolean {
   const trimmed = alias.trim();
   if (!trimmed) return false;
+  // 「tyre」(타이어)·「صور」(사진들)처럼 흔한 낱말과 같은 별칭은 그 지역 단서가 같은 글에 있어야 지명이다
+  if (!placeWordAllowed(trimmed, haystack)) return false;
   if (/[a-z]/i.test(trimmed) && !/[가-힣]/.test(trimmed)) {
     const re = new RegExp(`\\b${escapeRe(trimmed)}\\b`, "i");
     return re.test(haystack);
@@ -390,7 +393,8 @@ export const LOCATION_I18N: Record<string, { ko: string; en: string }> = (() => 
 /** 영문 헤드라인 지명 → 한국어. 긴 구문 우선. */
 export const PLACE_TITLE_PHRASE_KO: [RegExp, string][] = GAZETTEER.flatMap((entry) =>
   entry.aliases
-    .filter((alias) => /[a-z]/i.test(alias) && alias.length >= 3)
+    // 흔한 낱말과 같은 별칭은 문맥을 못 보는 일괄 치환에서 뺀다(「burning tyre」가 「burning 티레」가 된다)
+    .filter((alias) => /[a-z]/i.test(alias) && alias.length >= 3 && !isContextRequiredPlaceWord(alias))
     .map((alias): [RegExp, string] => [
       new RegExp(`\\b${escapeRe(alias)}\\b`, "gi"),
       entry.ko,
