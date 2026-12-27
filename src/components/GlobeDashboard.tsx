@@ -766,6 +766,8 @@ import { useNewsInsightActions } from "@/components/globe/hooks/useNewsInsightAc
 import { useSessionOfferEffects } from "@/components/globe/hooks/useSessionOfferEffects";
 import { useModeSceneHandlers } from "@/components/globe/hooks/useModeSceneHandlers";
 import { useAlertAndAutoOfferEffects } from "@/components/globe/hooks/useAlertAndAutoOfferEffects";
+import { useFirstVisitTourAutoOffer } from "@/components/globe/hooks/useFirstVisitTourAutoOffer";
+import { clearFirstVisitTourDone } from "@/lib/firstVisitTour";
 import { useDismissClickGuard } from "@/components/globe/hooks/useDismissClickGuard";
 import { useFlyThenOpen } from "@/hooks/useFlyThenOpen";
 import {
@@ -6685,6 +6687,22 @@ function GlobeDashboardView({
     onHotTheaterAutoConsumed: () => undefined,
   });
 
+  /** 첫 방문 투어 — 데스크톱 지구본에서 첫 인상 연출이 끝나면 브라우저당 한 번 권한다 */
+  useFirstVisitTourAutoOffer(
+    {
+      desktopGlobe: !isPhoneUi && !isCompactUi && !traderBoardOpen,
+      onboardingReady: firstImpression.onboardingReady,
+      globeReady,
+      isLoading,
+      loadError,
+      entryClear: entryGate === null && langChoiceDone && !autoAlertGateOpen,
+      otherOverlayOpen:
+        Boolean(breakingFlash) || showFeatureGuide || showControlsGuide || chromeCoachStep !== null,
+      tourOpen: showFirstVisitTour,
+    },
+    setShowFirstVisitTour,
+  );
+
   /** 느린 기기면 Ultra-Lite를 조용히 켠다. 알림 배너는 없다. */
   useUltraLiteAutoOffer(
     /** 측정 가능 상태 + 첫 90초가 끝났을 때만 */
@@ -9055,6 +9073,13 @@ function GlobeDashboardView({
         getSceneForShare={getSceneForShareResolved}
         captureFrameOverride={captureFrameResolved}
         setChromeCoachStep={setChromeCoachStep}
+        onStartFirstVisitTour={() => {
+          // 메뉴 닫힘 클릭이 투어 1단계를 바로 먹지 않게 한 틱 늦춘다(도움말과 같은 방식)
+          window.setTimeout(() => {
+            clearFirstVisitTourDone();
+            setShowFirstVisitTour(true);
+          }, 320);
+        }}
         setShowFeatureGuide={setShowFeatureGuide}
         onSceneStart={onSceneStartStable}
         onOpenSources={onOpenSourcesStable}

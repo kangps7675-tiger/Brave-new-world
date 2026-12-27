@@ -30,7 +30,8 @@ const BAND_TONE: Record<ReturnType<typeof gtiBand>, string> = {
  * 이후 모든 방문에서 칩만 봐도 읽힌다.
  *
  * 문구는 `formatGtiBriefingLead()` 그대로 쓴다. 새로 쓰지 않는다.
- * reduced-motion이면 이동 연출 없이 그대로 표시한다.
+ * reduced-motion이면 이동 연출 없이 같은 시각에 바로 사라진다(2026-12-27 — 전엔 축소 타이머를
+ * 건너뛰어 모션 줄이기를 켠 PC에서 화면 가운데에 계속 남았다).
  */
 export function GtiHeroMoment({ snapshot, lang, visible }: Props) {
   const reducedMotion = useReducedMotion();
@@ -41,11 +42,11 @@ export function GtiHeroMoment({ snapshot, lang, visible }: Props) {
       setShrinking(false);
       return;
     }
-    if (reducedMotion) return;
-    // 표시 후 잠시 뒤 축소 — 칩 자리로 옮겨가며 의미를 학습시킨다
+    // 표시 후 잠시 뒤 축소 — 칩 자리로 옮겨가며 의미를 학습시킨다.
+    // 모션 줄이기에서도 타이머는 돌린다(전환 시간 0ms라 이동 없이 사라진다).
     const id = window.setTimeout(() => setShrinking(true), 3_000);
     return () => window.clearTimeout(id);
-  }, [visible, reducedMotion]);
+  }, [visible]);
 
   if (!visible) return null;
 

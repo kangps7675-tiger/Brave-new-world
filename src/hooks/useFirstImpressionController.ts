@@ -100,6 +100,13 @@ export function useFirstImpressionController(options: {
   phaseRef.current = phase;
   if (hotTheaterFocus) focusRef.current = hotTheaterFocus;
 
+  // 콜백은 ref로 들고 단계 타이머 의존성에서 뺀다. 부모가 매 렌더 새 함수를 넘기면
+  // (예: `() => undefined`) 타이머가 렌더마다 다시 걸려 gti 단계가 끝나지 않았다(2026-12-27).
+  const applyPatchRef = useRef(onApplyHotTheaterPatch);
+  applyPatchRef.current = onApplyHotTheaterPatch;
+  const autoConsumedRef = useRef(onHotTheaterAutoConsumed);
+  autoConsumedRef.current = onHotTheaterAutoConsumed;
+
   const cancelable = useCancelableFly(flyTo, mapElement);
   const startFlyRef = useRef(cancelable.start);
   startFlyRef.current = cancelable.start;
@@ -168,9 +175,9 @@ export function useFirstImpressionController(options: {
       const keep = Object.keys(focus.patch).filter(
         (k) => focus.patch[k as BooleanLayerKey] === true,
       ) as BooleanLayerKey[];
-      onApplyHotTheaterPatch(clampToFirstImpression(focus.patch, keep));
+      applyPatchRef.current(clampToFirstImpression(focus.patch, keep));
       markHotTheaterSessionApplied();
-      onHotTheaterAutoConsumed?.();
+      autoConsumedRef.current?.();
       startFlyRef.current(focus.fly);
     }
 
@@ -197,8 +204,6 @@ export function useFirstImpressionController(options: {
     hasMarketLink,
     hotTheaterFocus,
     isPhone,
-    onApplyHotTheaterPatch,
-    onHotTheaterAutoConsumed,
     phase,
     userTookControl,
   ]);

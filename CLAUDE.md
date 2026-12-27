@@ -20,6 +20,17 @@
 - **테스트**: `src/lib/traderWall.test.ts`, `src/lib/traderLiveTv.test.ts`(OFF→ON→채널 전환→OFF→ON 복구 상태), `src/app/api/trader-live/route.test.ts`, `src/components/globe/TraderSituationBoard.test.ts`(3단·데이터 바인딩·FLASH·하단 탭·방송·memo·소스 검사), `src/components/globe/TraderSituationBoardDeep.test.ts`(옛 11카드 보드).
 - **한계**: 이 환경에서는 전체 vitest가 메모리 부족(OOM)으로 끝나지 않아 관련 12파일(182개)과 새 테스트로 확인하고 CI `quality`에서 마저 본다. WebGL·브라우저가 없어 실제 화면 캡처와 iframe이 페이지 안에서 소리까지 재생되는 모습은 확인하지 못했다. 2026-12-27 실측: Bloomberg·Yahoo Finance·Sky News·Al Jazeera English·DW News·연합뉴스TV·日テレNEWS는 라이브(oEmbed author 일치), Reuters는 오프라인. 연합뉴스TV·日テレNEWS·Sky News는 그때의 라이브 프로그램 제목이 붙으므로 상시 24시간 방송이 아닐 수 있다.
 
+## 첫 방문 투어·판정 설명 (2026-12-27, 필성 지시)
+
+X 공개 전 첫 방문자 UX 점검에서 처음 온 사람에게 안내가 하나도 뜨지 않고, 투어 9단계 중 4단계가 지금 화면에 없는 버튼(묻기·세 가지 렌즈·레이어 칩·오늘 한눈에)을 가리킨다는 것이 나왔다. 필성 「PR 올려」.
+- **투어 단계(`src/lib/firstVisitTour.ts`)**: 8단계 — 지구본(30초 안내 권유) → 오른쪽 속보 창 판정(`[data-flash-verdict-summary]`, 확인·유력·단독 보도·자료 없음 기준) → 카드의 예측시장·자산 칩(`[data-live-flash-desk]`) → 왼쪽 세로 줄(`[data-left-icon-dock]`) → 모드 선택(`[data-mode-selector]`, 관측창·전술창·트레이더창, 1·2·3키) → 검색(`#app-hover-nav`) → 시그널 · 원문 서랍(`#bottom-intel-compact`) → 메뉴와 도움말(`#chrome-menu-peep`, 메뉴 펼침). 뷰어 모드별 본문 분기와 시트·레이어 패널 열기는 없앴다. `firstVisitTour.test.ts`가 각 선택자를 실제로 그리는 파일을 소스로 확인하고 옛 선택자·이모지가 돌아오면 깨진다.
+- **첫 입장 자동 권유(`src/components/globe/hooks/useFirstVisitTourAutoOffer.ts`)**: 다른 자동 안내는 `AUTO_ENTRY_UX_ALERTS=false` 그대로 두고 이 투어 하나만 권한다. 조건은 데스크톱 지구본(폰·좁은 화면·트레이더창 제외) · 첫 인상 연출 끝(`firstImpression.onboardingReady`) · 랜딩·언어·모드 피커 닫힘 · 속보 플래시·기능 안내·조작키 안내·크롬 코치가 없을 때, 1.2초 뒤 한 번. 끝내거나 건너뛰면 `straitdesk-first-visit-tour-v1`로 다시 권하지 않고, 같은 탭은 `ccg-first-visit-tour-offered-v1`(sessionStorage)로 한 번만.
+- **메뉴 「투어」**: 예전엔 한 장짜리 크롬 코치(없는 「묻기」를 설명)를 열었다. 이제 도움말 「화면 투어 시작」과 같은 8단계 투어를 연다(`DashboardTopChrome`의 `onStartFirstVisitTour`).
+- **긴장지수 팝업이 안 사라지던 문제**: `useFirstImpressionController`의 단계 타이머 의존성에 부모가 매 렌더 새로 넘기는 콜백(`onHotTheaterAutoConsumed: () => undefined`)이 들어 있어, 시계·폴링으로 다시 그릴 때마다 5초 타이머가 다시 걸려 gti 단계가 끝나지 않았다. 콜백을 ref로 들고 의존성에서 뺐다. `GtiHeroMoment`는 모션 줄이기에서도 3초 타이머를 돌려 이동 없이 사라진다(전엔 모션 줄이기 PC에서 화면 가운데 3분 넘게 남았다).
+- **판정 범례 설명**: 속보 창 머리의 확인·유력·단독 보도·자료 없음 범례에 `flashVerdictHint` 툴팁(`data-flash-verdict-legend`)을 붙였다. 카드 칩에는 원래 있었다.
+- **남은 것(이번 PR 밖)**: 랜딩 히어로의 한 줄 소개·트레이더 대상 문구, 랜딩 소리 자동 재생이 스크롤해도 계속 나는 것, 25개가 넘는 메뉴 정리, 폰 폭 첫 화면 안내는 손대지 않았다.
+- **한계**: 이 환경에 WebGL·브라우저가 없어 새 투어가 실제 화면에서 각 대상 위에 제자리로 뜨는지는 캡처하지 못했다. 투어는 대상이 없으면 3초 뒤 지구본으로 대신 붙는다.
+
 ## OSINT 관측창 시각 체계·우측 그룹 범례 (2026-12-27, 필성 지시)
 
 관측창(관측 모드·인텔 다크)은 야경을 끄고 그 자리에 인프라를 넣는다. 지형 보기는 전쟁 속보 중심이고 인프라 선·점은 기본 OFF다. 3계열 위계(신호=따뜻한 주황/빨강, 해상·네트워크=시안 얇게, 에너지·기반=무광 골드 얇게)를 범례와 지도가 같이 쓴다.
@@ -166,7 +177,7 @@ CrossCheckGlobe 랜딩·히어로·스크롤 스토리 화면을 새로 만들�
 - **전략 핵시설 별 마커(89곳)**: 저줌에서는 6px 은회색 점만 보인다. 호버하면 20px 별 배지와 툴팁이 돌아온다. 클릭과 레이어 토글(`showStrategicNuclearSites`)은 그대로다. (동맹·CRINK 거점 별과 개관 콜아웃은 기존대로 `GLOBAL_CHROME_MAX_ZOOM` 아래에서 꺼진다.)
 - **겹친 채움 링**: `map-rings`의 `circle-opacity`를 줌 식(`RING_FILL_OPACITY_BY_ZOOM`)으로 바꿔 저줌에서 0.06~0.1로 낮추고 1px 테두리(`RING_STROKE_OPACITY_BY_ZOOM`) 위주로 둔다. 해역 경보 링(`SEA_ALERT_RING_OPACITY_BY_ZOOM`)도 저줌 채움을 0.16~0.2로 낮췄다.
 - **바탕지도 지명 라벨**: OpenFreeMap Dark·Liberty의 두 언어 `text-field`(`name:latin\nname:nonlatin`)를 UI 언어 하나로 바꾼다(`src/lib/basemapPlaceLabels.ts`, 한국어는 `name:ko`→`name:en`→`name:latin`→`name`). 야경(인텔) 바탕에서는 불투명도 0.58·헤일로 0.7·글자를 한 단계 작게, 바다 이름(`water_name`)은 저줌에서 더 옅게(줌 1.5 0.2, 3.4 0.3) 둔다. style.load·컨텍스트 복구·베이스맵 전환·언어 변경 때마다 다시 칠한다.
-- **하단 기둥**: `DashboardOverlayHost`가 기둥에 `data-bottom-slim="open|closed"`를 단다. 기본은 `closed`다. 실시간 수신 띠와 1차 출처 상태줄(테두리만 걷어 한 줄), 「레이어 · 상태」 단추(`data-bottom-slim-toggle`), 면책 한 줄만 남고, 레이어 칩과 시간 막대는 단추를 눌러야 나온다(`#bottom-slim-full`). 첫 방문 투어 중에는 투어가 `#external-layer-chips`를 찾으므로 자동으로 펴 둔다. e2e 스모크는 `ensureBottomDockExpanded`로 펴고 나서 칩을 누른다.
+- **하단 기둥**: `DashboardOverlayHost`가 기둥에 `data-bottom-slim="open|closed"`를 단다. 기본은 `closed`다. 실시간 수신 띠와 1차 출처 상태줄(테두리만 걷어 한 줄), 「레이어 · 상태」 단추(`data-bottom-slim-toggle`), 면책 한 줄만 남고, 레이어 칩과 시간 막대는 단추를 눌러야 나온다(`#bottom-slim-full`). 첫 방문 투어 중에는 기둥을 펴 둔다(투어 8단계 「시그널 · 원문」이 `#bottom-intel-compact`를 가리킨다). e2e 스모크는 `ensureBottomDockExpanded`로 펴고 나서 칩을 누른다.
 - **한계**: 이 환경에 WebGL이 없어 지구본 위 모습을 직접 찍어 보지 못했다. 단위 테스트와 정적 검사로만 확인했다. 라벨 불투명도·글자 크기·링 불투명도 값은 시작값이다.
 
 ## 랜딩 히어로 영상은 데스크톱에서 1080p가 바닥이고, 첫 렌더 기본값도 1080p다 (2026-12-24 → 2026-12-27, 필성 지시)
