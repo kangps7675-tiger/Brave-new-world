@@ -583,6 +583,61 @@ export function skyForSun(mode: BasemapMode, sinElevation: number): BasemapSkySp
   };
 }
 
+/** 하늘이 우주(검정)에서 낮 하늘(파랑)로 넘어가는 줌 구간 — 화면으로 못 본 시작값 */
+export const SKY_BLUE_ZOOM_FROM = 3.2;
+export const SKY_BLUE_ZOOM_TO = 8.5;
+/** 우주색. 줌 3.2 아래, 곧 지구 전체가 보일 때의 하늘 */
+const SKY_SPACE_RGB: Rgb = [3, 6, 10];
+/** 낮 쪽을 가까이서 볼 때 머리 위 하늘 */
+const SKY_DAY_ZENITH_RGB: Rgb = [46, 104, 198];
+/** 밤 쪽을 가까이서 볼 때 하늘. 검정보다 한 단계 푸르다 */
+const SKY_NIGHT_NAVY_RGB: Rgb = [8, 14, 34];
+/** 해 뜨고 지는 쪽을 가까이서 볼 때 하늘 */
+const SKY_TWILIGHT_ZENITH_RGB: Rgb = [58, 52, 120];
+/** 낮 쪽을 가까이서 볼 때 지평선 쪽 하늘(위보다 옅다) */
+const SKY_DAY_HORIZON_NEAR_RGB: Rgb = [156, 200, 238];
+
+/**
+ * 줌 → 0(우주)~1(낮 하늘 쪽) 비율. 1/24 단계로 끊어 줌을 돌리는 동안 `setSky`가 매 프레임 불리지 않게 한다.
+ */
+export function skyBlueZoomT(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 0;
+  const t = Math.min(1, Math.max(0, (zoom - SKY_BLUE_ZOOM_FROM) / (SKY_BLUE_ZOOM_TO - SKY_BLUE_ZOOM_FROM)));
+  const smooth = t * t * (3 - 2 * t);
+  return Math.round(smooth * 24) / 24;
+}
+
+/**
+ * 해와 줌을 같이 따르는 하늘. 지구 전체를 볼 때는 `skyForSun`과 같은 우주색이고, 줌인할수록 낮 쪽은
+ * 파란 하늘, 밤 쪽은 짙은 남색, 노을 쪽은 남보라로 넘어간다. 인텔 모드에서만 바뀐다.
+ */
+export function skyForView(
+  mode: BasemapMode,
+  sinElevation: number,
+  zoom: number | undefined,
+): BasemapSkySpec {
+  const base = skyForSun(mode, sinElevation);
+  if (mode === "terrain" || zoom === undefined || !Number.isFinite(sinElevation)) return base;
+  const z = skyBlueZoomT(zoom);
+  if (z <= 0) return base;
+
+  const day = 1 - nightShadeWeight(sinElevation);
+  const twilight = Math.max(0, 1 - Math.abs(sinElevation - SKY_TWILIGHT_CENTER_SIN) / SKY_TWILIGHT_WIDTH_SIN);
+  const night = mixRgb(SKY_NIGHT_NAVY_RGB, SKY_DAY_ZENITH_RGB, day);
+  const target = mixRgb(night, SKY_TWILIGHT_ZENITH_RGB, twilight * 0.6);
+  const sky = mixRgb(SKY_SPACE_RGB, target, z);
+
+  const baseHorizon = parseRgb(base["horizon-color"], [38, 68, 84]);
+  const horizon = mixRgb(baseHorizon, SKY_DAY_HORIZON_NEAR_RGB, z * day * 0.85);
+  const baseBlend = base["sky-horizon-blend"] ?? 0.45;
+  return {
+    ...base,
+    "sky-color": rgbCss(sky),
+    "horizon-color": rgbCss(horizon),
+    "sky-horizon-blend": Math.round((baseBlend + (0.75 - baseBlend) * z) * 100) / 100,
+  };
+}
+
 /**
  * 1차 행정구역(주·성) 라벨·경계를 충분히 줌인했을 때만 보이게 한다.
  * 기본 지구본 화면(줌 ~2)에서는 `사하 공화국`·`티베트 자치구` 같은 한글 도·주 라벨이
@@ -608,10 +663,20 @@ export function applyBasemapAdminLabelZoom(map: BasemapMapLike): void {
  * setSky 적용. v5 이전 빌드(setSky 없음)면 false — 호출부가 fog로 폴백한다.
  * `sinElevation`을 주면 지도 중심의 태양 고도에 맞춘 후광(`skyForSun`)을 쓴다.
  */
-export function applyBasemapSky(map: BasemapMapLike, mode: BasemapMode, sinElevation?: number): boolean {
+export function applyBasemapSky(
+  map: BasemapMapLike,
+  mode: BasemapMode,
+  sinElevation?: number,
+  zoom?: number,
+): boolean {
   if (typeof map.setSky !== "function") return false;
   try {
-    const sky = typeof sinElevation === "number" ? skyForSun(mode, sinElevation) : skyForBasemapMode(mode);
+    const sky =
+      typeof sinElevation === "number"
+        ? typeof zoom === "number"
+          ? skyForView(mode, sinElevation, zoom)
+          : skyForSun(mode, sinElevation)
+        : skyForBasemapMode(mode);
     return map.setSky(sky) !== false;
   } catch {
     return false;

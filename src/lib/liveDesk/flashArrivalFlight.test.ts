@@ -377,7 +377,7 @@ describe("배선 · CSS — 안정 선택자와 reduced-motion", () => {
     const dash = read("../../components/GlobeDashboard.tsx");
     expect(dash).toContain("nextFlashArrivalState(");
     expect(dash).toContain("if (state.initial || state.fresh.length === 0) return;");
-    expect(dash).toContain("emitFlashArrivalEvent({ count: state.fresh.length");
+    expect(dash).toContain("emitFlashArrivalEvent({ count: freshFlash.length");
     expect(dash).toContain("<FlashArrivalWatcher lang={labelLanguage} />");
     const watcher = read("../../components/globe/FlashArrivalWatcher.tsx");
     expect(watcher).toContain("FLASH_ARRIVAL_EVENT");

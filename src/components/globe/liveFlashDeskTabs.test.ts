@@ -25,7 +25,7 @@ function desk(lang: "ko" | "en" = "ko", initialSignalCategory?: "all" | "macro" 
  * 탭 네 칸(시그널·인물·예측시장·보고서함)은 사라지고, 그 내용은 하단 서랍으로 내려갔다.
  */
 describe("속보 창 — 탭 하나", () => {
-  it("탭 줄을 두지 않고 속보 목록 패널 하나만 선다", () => {
+  it("옛 네 탭은 없고 속보·시그널 갈래 탭과 목록 패널이 선다", () => {
     const html = desk();
     expect(html).not.toContain("data-desk-tabs");
     expect(html).not.toContain('data-desk-tab="voices"');
@@ -37,8 +37,10 @@ describe("속보 창 — 탭 하나", () => {
     for (const label of ["전체", "거시·국채", "에너지·해운", "통상·제재", "안보·전보"]) {
       expect(html).toContain(label);
     }
-    // 옛 시그널 데스크 탭 이름은 더 이상 없다
-    expect(html).not.toContain("<span>시그널</span>");
+    // 2026-12-28: 속보 / 시그널 두 갈래 탭이 목록 맨 위에 선다 (옛 인물·예측시장·보고서함 탭은 없다)
+    expect(html).toContain("data-desk-kind-tabs");
+    expect(html).toContain('data-desk-kind-tab="flash"');
+    expect(html).toContain('data-desk-kind-tab="signal"');
     expect(html).not.toContain("<span>예측시장</span>");
     expect(html).not.toContain("<span>보고서함</span>");
   });
