@@ -59,27 +59,17 @@ describe("스윙 · BRICS+ 호버 카드", () => {
     expect(card.body).toContain("verified links");
   });
 
-  it("지구본 호버 빌더가 swing-bloc 폴리곤을 스윙·BRICS+ 카드로 연결한다", () => {
-    const params = baseHoverParams({
-      hoveredPolygon: { polygonLayer: "swing-bloc", name: "India", iso: "IND" },
-    });
-    expect(resolveHoverLayerId(params)).toBe("swing-blocs");
-    const card = buildHoverCard(params);
-    expect(card.kind).toBe("polygon");
-    if (card.kind !== "polygon") throw new Error("expected polygon hover card");
-    expect(card.title).toContain("인도");
-    expect(card.body ?? "").toContain("INDA");
-    expect(card.badge ?? "").toContain("스윙 · BRICS+");
-  });
-
-  it("알 수 없는 ISO라도 스윙 폴리곤이면 앰버 안내 카드로 떨어진다", () => {
-    const params = baseHoverParams({
-      hoveredPolygon: { polygonLayer: "swing-bloc", name: "Atlantis", iso: "ATL" },
-    });
-    const card = buildHoverCard(params);
-    if (card.kind !== "polygon") throw new Error("expected polygon hover card");
-    expect(card.title).toBe("Atlantis");
-    expect(card.body ?? "").toContain("앰버");
+  it("지구본 호버 빌더는 swing-bloc 면 위에서 설명 카드를 만들지 않는다(클릭 상세는 그대로)", () => {
+    for (const hoveredPolygon of [
+      { polygonLayer: "swing-bloc", name: "India", iso: "IND" },
+      { polygonLayer: "swing-bloc", name: "Atlantis", iso: "ATL" },
+    ]) {
+      const params = baseHoverParams({ hoveredPolygon });
+      expect(resolveHoverLayerId(params)).toBe("swing-blocs");
+      const card = buildHoverCard(params);
+      expect(card.kind).toBe("ocean");
+      expect(card.title).not.toContain("인도");
+    }
   });
 
   it("심볼 한 줄은 참고용 고지를 붙인다", () => {

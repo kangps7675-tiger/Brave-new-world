@@ -1035,3 +1035,10 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 ## 북한 매체(조선중앙통신 등) 표시 원칙
 
 필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.
+
+## 지도 위 국가·진영 설명 카드는 띄우지 않는다 (2026-12-27, 필성 지시)
+
+지도 위를 훑을 때 커서 오른쪽에 뜨던 국가 설명창을 껐다. 국가 영토(`country`) 카드는 12/19에 이미 껐고, 이번에는 국가 이름과 소속 설명을 보이던 진영 면 카드 넷(동맹 블록 `allied-bloc`, 스윙·BRICS+ `swing-bloc`, CRINK 축 허브 `axis-hub`, 연계국 `axis-satellite`)을 같은 방식으로 숨겼다. `buildHoverCard`(`useHoverCard.ts`)가 이 네 면에서 숨김용 기본(`ocean`) 카드를 돌려주고, `HoverCardLayer`가 그 카드를 그리지 않는다.
+- 군사기지·분쟁 구역·GPS 재밍·자원 매장·함선·항공기 같은 데이터 카드는 그대로다. 스윙·BRICS+의 클릭 상세 카드도 그대로다.
+- 테스트: `useHoverCard.test.ts`, `swingBlocCard.test.ts`, `CursorHoverCard.ssr.test.ts`를 「카드를 만들지 않는다」로 바꿨다.
+- 한계: 화면은 보지 못했다. 필성이 말한 「국가 설명창」이 이 진영 카드인지는 코드로 추정했다. 다른 카드가 남아 있으면 어느 면 위인지 알려 주면 같은 자리에서 끈다.

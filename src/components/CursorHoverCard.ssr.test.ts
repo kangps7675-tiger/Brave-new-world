@@ -89,7 +89,7 @@ function baseParams(overrides: Partial<HoverCardParams> = {}): HoverCardParams {
 }
 
 describe("국가 호버 카드 흰 바탕 글자 대비 (2026-12-23 제보)", () => {
-  it("북한 축 허브 호버 카드는 본문(body)이 있는 기본 CursorHoverCard 경로다", () => {
+  it("북한 축 허브 면 위에서는 국가 설명 카드를 만들지 않는다", () => {
     const card = buildHoverCard(
       baseParams({
         hoveredPolygon: {
@@ -99,9 +99,8 @@ describe("국가 호버 카드 흰 바탕 글자 대비 (2026-12-23 제보)", ()
         } as unknown as PolygonLayerFeature,
       }),
     );
-    expect(card.kind).toBe("polygon");
-    expect(card.title).toBe("북한");
-    expect(card.kind === "polygon" ? card.body : "").toContain("CRINK");
+    expect(card.kind).toBe("ocean");
+    expect(card.title).not.toBe("북한");
   });
 
   it("본문 상자는 지형(light) 톤에서 흰색으로 뒤집히는 배경 클래스를 쓰지 않는다", () => {

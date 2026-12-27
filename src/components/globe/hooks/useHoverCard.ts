@@ -819,6 +819,20 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         detail: HOVER.oceanDetail(lang),
       };
     }
+    // 진영(동맹 블록·스윙)·CRINK 축 허브·연계국 면 위의 국가 설명 카드도 띄우지 않는다(2026-12-27 필성 지시).
+    // 면 색과 레이어 패널·사건 카드가 이미 말해 주고, 지도 위를 훑을 때마다 카드가 커서 옆에 떠서 가린다.
+    if (
+      hoveredPolygon.polygonLayer === "allied-bloc" ||
+      hoveredPolygon.polygonLayer === "swing-bloc" ||
+      hoveredPolygon.polygonLayer === "axis-hub" ||
+      hoveredPolygon.polygonLayer === "axis-satellite"
+    ) {
+      return {
+        kind: "ocean",
+        title: HOVER.ocean(lang),
+        detail: HOVER.oceanDetail(lang),
+      };
+    }
     if (hoveredPolygon.polygonLayer === "allied-bloc") {
       const affiliation = alliedBlocAffiliationDetail(hoveredPolygon.bloc, lang);
       return {
