@@ -228,6 +228,9 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).toContain("data-sp500-heatmap");
     expect(html).toContain("503종목 시세 받는 중");
     expect(html).toContain("data-sp500-legend");
+    // 기업 검색칸 — 히트맵 머리에 붙는다
+    expect(html).toContain("data-sp500-search-input");
+    expect(html).toContain("기업 검색 · 종목코드");
     expect(html).toContain("data-trader-bottom-strip");
     expect(html).toContain('data-bottom-strip-symbol="KRW=X"');
     // 좌측 기업 속보 · 우측 관련 기업 소식
@@ -842,6 +845,34 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     expect(html).toContain("실시간 호가 잔량 아님");
   });
 
+  it("하단 상세 — 미국 개별주는 「재무제표」 단추가 있고, 누르기 전에는 SEC 재무 판을 그리지 않는다", () => {
+    const base = {
+      lang: "ko" as const,
+      open: true,
+      tab: "symbol" as const,
+      item: null,
+      tickers: sampleTickers,
+      onSelectTab: () => {},
+      onToggle: () => {},
+      onClose: () => {},
+      onOpenDeepBoard: () => {},
+      onOpenFullWindow: () => {},
+    };
+    const stock = renderToStaticMarkup(createElement(TraderBottomDetail, { ...base, ticker: sampleTickers.get("MSFT")! }));
+    expect(stock).toContain("data-bottom-symbol-financials-toggle");
+    expect(stock).toContain('aria-expanded="false"');
+    expect(stock).toContain("재무제표 ▾");
+    // 펼치기 전에는 SEC 호출을 하는 재무 판이 없다
+    expect(stock).not.toContain("data-bottom-symbol-financials=");
+    // 지수·선물·코인은 재무제표가 없으니 단추도 없다
+    for (const symbol of ["^SOX", "NQ=F", "BTC-USD", "2YY=F"]) {
+      const html = renderToStaticMarkup(createElement(TraderBottomDetail, { ...base, ticker: sampleTickers.get(symbol)! }));
+      expect(html).not.toContain("data-bottom-symbol-financials-toggle");
+    }
+    const source = read("./traderWall/TraderBottomDetail.tsx");
+    expect(source).toContain("<SecFinancialsSection key={ticker.symbol} ticker={ticker.symbol} lang={lang} defaultExpanded />");
+  });
+
   it("하단 상세 — 심층·지수 탭은 글로벌 지수 전체 표와 심층 보드 여는 단추를 보여 준다", () => {
     const html = renderToStaticMarkup(
       createElement(TraderBottomDetail, {
@@ -1028,6 +1059,7 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
     expect(live).toContain("export const TraderLiveTvDock = memo(function TraderLiveTvDock");
     expect(liveHost).toContain("export const TraderLiveTvHost = memo(function TraderLiveTvHost");
     expect(bottom).toContain("export const TraderBottomDetail = memo(function TraderBottomDetail");
+    expect(read("./traderWall/Sp500SearchBox.tsx")).toContain("export const Sp500SearchBox = memo(function Sp500SearchBox");
     expect(globalTable).toContain("export const TraderGlobalIndexTable = memo(function TraderGlobalIndexTable");
     // 심층 보드도 memo로 격리 — 상단 30초 시세 폴링이 다시 그려도 아래 보드는 그대로다
     expect(deepBoard).toContain("export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep");

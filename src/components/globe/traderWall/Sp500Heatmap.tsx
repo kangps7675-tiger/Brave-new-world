@@ -14,6 +14,7 @@ import {
   type Sp500Quote,
 } from "@/lib/sp500Treemap";
 import type { Sp500HeatmapState } from "@/components/globe/traderWall/useSp500Heatmap";
+import { Sp500SearchBox } from "@/components/globe/traderWall/Sp500SearchBox";
 
 /**
  * 중앙 하단 S&P 500 히트맵 — 구성 종목 503개 전부(2026-12-27 필성 「기업은 500개 전부 표시」).
@@ -228,6 +229,7 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
         <h2 className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-termText">
           S&amp;P 500 · {en ? `${layout.knownCount} names` : `${layout.knownCount}종목`}
         </h2>
+        <Sp500SearchBox lang={lang} quotes={state.quotes} onSelect={select} />
         <span data-sp500-cap-weighted className="font-mono text-micro font-bold leading-none">
           <span className="text-cv-termMuted">{en ? "cap-wtd " : "시총가중 "}</span>
           <SectorChange value={breadth.capWeightedChange} />
