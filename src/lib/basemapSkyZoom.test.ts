@@ -6,7 +6,6 @@ import {
   skyBlueZoomT,
   skyForSun,
   skyForView,
-  withLyingPitchFog,
   type BasemapMapLike,
 } from "./basemapMode";
 
@@ -90,23 +89,5 @@ describe("applyBasemapSky", () => {
     expect(rgb(calls[0]["sky-color"] as string)[2]).toBeGreaterThan(150);
     expect(applyBasemapSky(map, "intel", NOON)).toBe(true);
     expect(rgb(calls[1]["sky-color"] as string)).toEqual([3, 6, 10]);
-  });
-});
-
-describe("눕힌 시점에서는 땅 안개가 줄어 땅과 바다가 보인다", () => {
-  const base = skyForSun("intel", NOON);
-  it("기울기 55도 이하는 그대로, 85도에서는 안개가 40%만 남는다", () => {
-    expect(withLyingPitchFog(base, "intel", 40)).toEqual(base);
-    const lying = withLyingPitchFog(base, "intel", 85);
-    expect(lying["fog-ground-blend"]!).toBeCloseTo(base["fog-ground-blend"]! * 0.4, 2);
-    expect(lying["horizon-fog-blend"]!).toBeCloseTo(base["horizon-fog-blend"]! * 0.4, 2);
-    expect(withLyingPitchFog(base, "intel", 70)["fog-ground-blend"]!).toBeGreaterThan(lying["fog-ground-blend"]!);
-  });
-  it("지형 모드와 기울기를 모르는 경우는 건드리지 않는다", () => {
-    expect(withLyingPitchFog(base, "terrain", 85)).toEqual(base);
-    expect(withLyingPitchFog(base, "intel", undefined)).toEqual(base);
-  });
-  it("skyForView도 기울기를 반영한다", () => {
-    expect(skyForView("intel", NOON, 9, 85)["fog-ground-blend"]!).toBeLessThan(skyForView("intel", NOON, 9, 0)["fog-ground-blend"]!);
   });
 });

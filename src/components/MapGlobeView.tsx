@@ -490,6 +490,9 @@ function installMissingStyleIconResolver(map: MissingStyleIconMap): void {
   }
 }
 
+/** 90도를 넘기면 지평선 위, 곧 누워서 하늘을 올려다본다(MapLibre 기본 상한은 60도) */
+const MAX_LOOK_UP_PITCH = 120;
+
 function applyBasemapAtmosphere(
   map: BasemapMapLike,
   mode: BasemapMode,
@@ -3777,10 +3780,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const sin = sunSinForMap(m);
       if (sin == null) return;
       const zoom = readMapZoom(m);
-      const pitch = map.getPitch();
-      const key = JSON.stringify(skyForView(basemapModeRef.current, sin, zoom, pitch));
+      const key = JSON.stringify(skyForView(basemapModeRef.current, sin, zoom));
       if (key === lastKey) return;
-      if (applyBasemapSky(m, basemapModeRef.current, sin, zoom, pitch)) lastKey = key;
+      if (applyBasemapSky(m, basemapModeRef.current, sin, zoom)) lastKey = key;
     };
     const onZoom = () => {
       if (zoomTimer) return;
@@ -3792,11 +3794,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     apply();
     map.on("moveend", apply);
     map.on("zoom", onZoom);
-    map.on("pitch", onZoom);
     const id = window.setInterval(apply, 5 * 60 * 1000);
     return () => {
       map.off("moveend", apply);
-      map.off("pitch", onZoom);
       map.off("zoom", onZoom);
       if (zoomTimer) window.clearTimeout(zoomTimer);
       window.clearInterval(id);
@@ -4629,7 +4629,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (dx === 0 && dy === 0) return;
       // 좌우 → 베어링(회전), 위아래 → 피치(눕히기/세우기)
       const nextBearing = map.getBearing() - dx * 0.45;
-      const nextPitch = Math.max(0, Math.min(85, map.getPitch() - dy * 0.35));
+      const nextPitch = Math.max(0, Math.min(MAX_LOOK_UP_PITCH, map.getPitch() - dy * 0.35));
       map.jumpTo({ bearing: nextBearing, pitch: nextPitch });
       event.preventDefault();
     };
@@ -4796,7 +4796,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ) : null}
       <Map
         ref={mapRef}
-        maxPitch={85}
+        maxPitch={MAX_LOOK_UP_PITCH}
         mapStyle={mapStyleUrl}
         /**
          * 초기 style.json 이 커밋되기 전에 한 번 지난다 — 지구본 투영 주입과

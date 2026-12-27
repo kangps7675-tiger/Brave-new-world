@@ -607,25 +607,6 @@ export function skyBlueZoomT(zoom: number): number {
   return Math.round(smooth * 24) / 24;
 }
 
-/** 눕힌 시점에서 땅 안개를 줄이기 시작하는 기울기와 완전히 줄이는 기울기(시작값) */
-export const LYING_PITCH_FROM = 55;
-export const LYING_PITCH_TO = 85;
-
-/**
- * 카메라를 눕힐수록 지평선 쪽 안개가 땅과 바다를 덮어 하늘만 남는다. 기울기 55도부터 땅 안개
- * (`fog-ground-blend`, `horizon-fog-blend`)를 줄여 85도에서 40%만 남긴다. 인텔 모드에서만 바뀐다.
- */
-export function withLyingPitchFog(base: BasemapSkySpec, mode: BasemapMode, pitchDeg: number | undefined): BasemapSkySpec {
-  if (mode === "terrain" || pitchDeg === undefined || !Number.isFinite(pitchDeg)) return base;
-  const t = Math.min(1, Math.max(0, (pitchDeg - LYING_PITCH_FROM) / (LYING_PITCH_TO - LYING_PITCH_FROM)));
-  if (t <= 0) return base;
-  const k = 1 - 0.6 * t;
-  const out = { ...base };
-  if (base["fog-ground-blend"] !== undefined) out["fog-ground-blend"] = Math.round(base["fog-ground-blend"] * k * 100) / 100;
-  if (base["horizon-fog-blend"] !== undefined) out["horizon-fog-blend"] = Math.round(base["horizon-fog-blend"] * k * 100) / 100;
-  return out;
-}
-
 /**
  * 해와 줌을 같이 따르는 하늘. 지구 전체를 볼 때는 `skyForSun`과 같은 우주색이고, 줌인할수록 낮 쪽은
  * 파란 하늘, 밤 쪽은 짙은 남색, 노을 쪽은 남보라로 넘어간다. 인텔 모드에서만 바뀐다.
@@ -634,9 +615,8 @@ export function skyForView(
   mode: BasemapMode,
   sinElevation: number,
   zoom: number | undefined,
-  pitchDeg?: number,
 ): BasemapSkySpec {
-  const base = withLyingPitchFog(skyForSun(mode, sinElevation), mode, pitchDeg);
+  const base = skyForSun(mode, sinElevation);
   if (mode === "terrain" || zoom === undefined || !Number.isFinite(sinElevation)) return base;
   const z = skyBlueZoomT(zoom);
   if (z <= 0) return base;
@@ -688,14 +668,13 @@ export function applyBasemapSky(
   mode: BasemapMode,
   sinElevation?: number,
   zoom?: number,
-  pitchDeg?: number,
 ): boolean {
   if (typeof map.setSky !== "function") return false;
   try {
     const sky =
       typeof sinElevation === "number"
         ? typeof zoom === "number"
-          ? skyForView(mode, sinElevation, zoom, pitchDeg)
+          ? skyForView(mode, sinElevation, zoom)
           : skyForSun(mode, sinElevation)
         : skyForBasemapMode(mode);
     return map.setSky(sky) !== false;
