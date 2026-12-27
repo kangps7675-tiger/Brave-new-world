@@ -95,8 +95,8 @@ export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
 export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
   {
     id: "trader-board",
-    ko: "`3 트레이더 상황판` — 5대 해협 · 물류 · 에너지 · 시장 · 예측시장 · 트리거 · 긴급공시",
-    en: "`3 Trader` situation board — straits, logistics, energy, markets, prediction markets, triggers, filings",
+    ko: "`3 트레이더 상황판` — 4분할 차트월·글로벌 지수·S&P 500 히트맵·속보·예측시장·심층 보드",
+    en: "`3 Trader` situation board — 4-panel chart wall, global indices, S&P 500 heatmap, flash news, prediction markets, deep board",
     freeKo: NO,
     freeEn: NO,
     proKo: YES,
@@ -306,7 +306,15 @@ export const PRO_COMPARISON_SOURCES: Readonly<Record<string, readonly string[]>>
   "market-odds": ["src/components/globe/PolymarketPanel.tsx", "src/lib/marketMovers.ts"],
   "source-links": ["src/components/globe/FlashDeskSignalBoard.tsx", "src/lib/officialRecords.ts"],
   "briefing-mail": ["workers/cron-ingest/src/emailSub.ts", "src/lib/emailConsent.ts"],
-  "trader-board": ["src/components/globe/TraderSituationBoard.tsx", "src/lib/traderSituationBoard.ts"],
+  "trader-board": [
+    "src/components/globe/TraderSituationBoard.tsx",
+    "src/lib/traderSituationBoard.ts",
+    "src/lib/traderWall.ts",
+    "src/lib/traderLiveTv.ts",
+    "src/components/globe/traderWall/TraderWallCharts.tsx",
+    "src/components/globe/traderWall/TraderHeatmap.tsx",
+    "src/app/api/trader-live/route.ts",
+  ],
   "baseline-nx": ["src/lib/signalBaseline.ts", "src/components/globe/BaselineChip.tsx"],
   "tanker-trails": ["src/lib/tankerSurgeTrails.ts", "src/components/globe/TankerVipSurgeBadge.tsx"],
   "racetrack-airspace": ["src/lib/racetrackDetector.ts", "src/lib/airspaceEmptying.ts"],

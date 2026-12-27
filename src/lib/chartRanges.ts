@@ -266,7 +266,7 @@ export type YahooChartSpec = {
  * 2026-12-22 라이브 확인: 주식·선물·환율·지수 모두 이 조합이 2점 이상을 돌려준다.
  *  - 6H: 5분봉 하루치에서 마지막 6시간만
  *  - 1D: 15분봉 5일치에서 마지막 24시간만 (주식은 마지막 거래일 세션, 24시간 자산은 하루)
- *  - 1W: 30분봉 5일
+ *  - 1W: 30분봉 1개월치에서 마지막 7일만 (5일치면 주말·휴일 낀 주식·선물·금리를 7일로 못 채운다)
  *  - 1M·3M·6M·1Y: 일봉 (1M은 목록의 40일 일봉 스파크라인과 같은 결을 쓴다)
  *  - 3Y: 주봉 5년치에서 마지막 3년만
  *  - 5Y: 주봉 5년
@@ -275,7 +275,7 @@ export type YahooChartSpec = {
 export const YAHOO_CHART_SPEC: Record<ChartTimeframeKey, YahooChartSpec> = {
   "6H": { range: "1d", interval: "5m", trimLastMs: 6 * CHART_HOUR_MS, maxPoints: 72 },
   "1D": { range: "5d", interval: "15m", trimLastMs: CHART_DAY_MS, maxPoints: 96 },
-  "1W": { range: "5d", interval: "30m", maxPoints: 240 },
+  "1W": { range: "1mo", interval: "30m", trimLastMs: 7 * CHART_DAY_MS, maxPoints: 336 },
   "1M": { range: "1mo", interval: "1d", maxPoints: 31 },
   "3M": { range: "3mo", interval: "1d", maxPoints: 90 },
   "6M": { range: "6mo", interval: "1d", maxPoints: 180 },

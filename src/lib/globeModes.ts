@@ -127,10 +127,10 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     labelEn: "Trader",
     tagKo: "상황판",
     tagEn: "Situation board",
-    descKo: "풀스크린 트레이더 상황판 — 5대 해협·물류·에너지·해양·회랑·차단·시장·거시·예측시장·트리거·긴급공시",
-    descEn: "Full-screen trader board — straits, logistics, energy, maritime, corridors, outages, markets, macro, prediction markets, triggers, filings",
-    toastKo: "트레이더창 · 해협·물류·시장·트리거 보드 열림",
-    toastEn: "Trader view · straits, logistics, markets and triggers",
+    descKo: "풀스크린 트레이딩 월 — 4분할 차트월·글로벌 지수·S&P 500 히트맵·속보·FLASH·공식 LIVE 방송(기본 OFF)·심층 보드",
+    descEn: "Full-screen trading wall — 4-panel chart wall, global indices, S&P 500 heatmap, flash news, official live TV (off by default) and the deep board",
+    toastKo: "트레이더창 · 차트월·히트맵·속보 월 열림",
+    toastEn: "Trader view · chart wall, heatmap and flash desk",
     /**
      * 보드가 화면을 덮는 동안 지구본 뒤에서 무거운 WebGL 레이어를 새로 켜지 않는다.
      * 오히려 켜져 있을 수 있는 실시간 움직임·진영색·물류망 레이어를 내려 둔다 —

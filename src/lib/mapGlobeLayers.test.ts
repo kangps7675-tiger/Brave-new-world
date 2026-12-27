@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildFirmsFiresGeoJson, buildRingsGeoJson } from "./mapGlobeLayers";
 
@@ -357,5 +359,92 @@ describe("확대 픽셀 상한 — 점·글로우·링·선 (2026-12-27 「낮�
     // 예전 하드코딩 줌 식(점·글로우·해상 후광·crink)이 남아 있지 않다
     expect(view).not.toContain("1.5, 8,\n  3, 10,");
     expect(view).not.toContain('"circle-opacity": ["interpolate", ["linear"], ["zoom"], 1.5, 0.55, 4, 0.42, 8, 0.3]');
+  });
+});
+
+describe("해상 항로(maritime-flow) — 끊어지지 않고 부드럽게 (2026-12-27)", () => {
+  it("코어 굵기(widthMode maritime) — 저줌 ≥0.85px · 모든 줌 ≤1.4px · Major>Middle>Minor", async () => {
+    const m = await import("./mapGlobeLayers");
+    expectTopInterpolateZoom(m.PATH_LINE_WIDTH_BY_ZOOM);
+    expect(m.MARITIME_PATH_WIDTH_FLOOR_PX).toBeGreaterThanOrEqual(0.85);
+    expect(m.MAX_PATH_LINE_WIDTH_PX).toBeLessThanOrEqual(1.4);
+    for (const strokeAngular of [0.38, 0.52, 0.72, 1.2, 3.6]) {
+      for (const z of [1.5, 2, 4, 6, 8, 10, 12, 14, 18, 22]) {
+        const v = evalAt(m.PATH_LINE_WIDTH_BY_ZOOM, z, { widthMode: "maritime", strokeAngular });
+        // 0.4px 바닥에서 서브픽셀 점선처럼 끊겨 보이던 것을 0.85px 이상으로
+        expect(v).toBeGreaterThanOrEqual(m.MARITIME_PATH_WIDTH_FLOOR_PX - 1e-9);
+        expect(v).toBeLessThanOrEqual(1.4 + 1e-9);
+      }
+    }
+    const major = evalAt(m.PATH_LINE_WIDTH_BY_ZOOM, 14, { widthMode: "maritime", strokeAngular: 0.72 });
+    const middle = evalAt(m.PATH_LINE_WIDTH_BY_ZOOM, 14, { widthMode: "maritime", strokeAngular: 0.52 });
+    const minor = evalAt(m.PATH_LINE_WIDTH_BY_ZOOM, 14, { widthMode: "maritime", strokeAngular: 0.38 });
+    expect(major).toBeGreaterThan(middle);
+    expect(middle).toBeGreaterThan(minor);
+  });
+
+  it("후광·blur 상수 — 후광 1.9~2.8px · opacity ≤0.4 · blur ≤1.0 · 코어 blur ≤0.4 · 최상위 interpolate", async () => {
+    const m = await import("./mapGlobeLayers");
+    expectTopInterpolateZoom(m.MARITIME_GLOW_LINE_WIDTH_BY_ZOOM);
+    expectTopInterpolateZoom(m.MARITIME_GLOW_OPACITY_BY_ZOOM);
+    expectTopInterpolateZoom(m.MARITIME_GLOW_BLUR_BY_ZOOM);
+    expectTopInterpolateZoom(m.MARITIME_CORE_BLUR_BY_ZOOM);
+    for (const z of [1.5, 2, 4, 8, 12, 14, 22]) {
+      const w = evalAt(m.MARITIME_GLOW_LINE_WIDTH_BY_ZOOM, z);
+      expect(w).toBeGreaterThanOrEqual(0.6);
+      expect(w).toBeLessThanOrEqual(2.8);
+      const o = evalAt(m.MARITIME_GLOW_OPACITY_BY_ZOOM, z);
+      expect(o).toBeGreaterThanOrEqual(0.1);
+      expect(o).toBeLessThanOrEqual(0.4);
+      expect(evalAt(m.MARITIME_GLOW_BLUR_BY_ZOOM, z)).toBeLessThanOrEqual(1.0);
+      const coreBlur = evalAt(m.MARITIME_CORE_BLUR_BY_ZOOM, z);
+      expect(coreBlur).toBeGreaterThan(0);
+      expect(coreBlur).toBeLessThanOrEqual(0.4);
+    }
+  });
+
+  it("buildPathsGeoJson — shipping-lane·maritime-route 는 widthMode maritime · pathStyle maritime-flow", async () => {
+    const { buildPathsGeoJson } = await import("./mapGlobeLayers");
+    const pts = [{ lng: 10, lat: 10 }, { lng: 11, lat: 11 }];
+    const fc = buildPathsGeoJson(
+      [
+        { kind: "shipping-lane", pts },
+        { kind: "maritime-route", pts },
+        { kind: "submarine-cable", pts },
+      ],
+      {
+        points: (i) => i.pts,
+        color: () => "#fff",
+        stroke: () => 0.5,
+        dashLength: () => 0,
+        dashGap: () => 0,
+        kind: (i) => i.kind,
+      },
+    );
+    expect(fc.features.map((f) => f.properties?.widthMode)).toEqual([
+      "maritime",
+      "maritime",
+      "cable",
+    ]);
+    expect(fc.features.map((f) => f.properties?.pathStyle)).toEqual([
+      "maritime-flow",
+      "maritime-flow",
+      "",
+    ]);
+  });
+
+  it("MapGlobeView 해상 항로 레이어 — round cap/join · dasharray 없음 · 코어 opacity 0.9 · blur 상수 사용", () => {
+    const view = readFileSync(join(__dirname, "../components/MapGlobeView.tsx"), "utf8");
+    const start = view.indexOf('id="map-paths-maritime-glow"');
+    const end = view.indexOf('id="map-paths-crink-pipeline-glow"');
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const block = view.slice(start, end);
+    expect(block).not.toContain("line-dasharray");
+    expect((block.match(/"line-cap": "round"/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((block.match(/"line-join": "round"/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(block).toContain("MARITIME_GLOW_LINE_WIDTH_BY_ZOOM");
+    expect(block).toContain("MARITIME_CORE_BLUR_BY_ZOOM");
+    expect(block).toContain('"line-opacity": 0.9');
   });
 });

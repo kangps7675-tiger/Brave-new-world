@@ -12,8 +12,9 @@ import { describe, expect, it } from "vitest";
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 describe("① 통합 징후 타임라인 배선", () => {
-  it("트레이더 상황판(모드 3)에 UnifiedPreEventTimelinePanel 카드가 있다", () => {
-    const src = read("./TraderSituationBoard.tsx");
+  it("트레이더 상황판(모드 3) 심층 보드에 UnifiedPreEventTimelinePanel 카드가 있다", () => {
+    // 2026-12-27부터 3키 첫 화면은 트레이더 월이고, 이 카드는 월 하단 「심층 보드」가 마운트하는 심층 보드에 있다
+    const src = read("./TraderSituationBoardDeep.tsx");
     expect(src).toContain('import { UnifiedPreEventTimelinePanel } from "@/components/globe/UnifiedPreEventTimelinePanel"');
     expect(src).toContain("<UnifiedPreEventTimelinePanel");
     expect(src).toContain("stateMediaFeed={stateMediaFeed}");
