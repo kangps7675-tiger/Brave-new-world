@@ -933,7 +933,13 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           ) : null}
           <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-meta tabular-nums">
             {VERDICT_ORDER.map((v) => (
-              <span key={v} className="inline-flex items-baseline gap-1" style={{ color: VERDICT_CHIP[v].bar }}>
+              <span
+                key={v}
+                className="inline-flex cursor-help items-baseline gap-1"
+                style={{ color: VERDICT_CHIP[v].bar }}
+                title={flashVerdictHint(v, en ? "en" : "ko")}
+                data-flash-verdict-legend={v}
+              >
                 <span className="font-bold uppercase tracking-[0.04em]">{flashVerdictLabel(v, en ? "en" : "ko")}</span>
                 <span className="font-mono tabular-nums">{verdictCounts[v]}</span>
               </span>

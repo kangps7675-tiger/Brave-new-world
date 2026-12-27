@@ -76,6 +76,8 @@ export interface DashboardTopChromeProps {
   } | null;
   setChromeCoachStep: Dispatch<SetStateAction<ChromeCoachStep | null>>;
   setShowFeatureGuide: Dispatch<SetStateAction<boolean>>;
+  /** 메뉴 「투어」 — 도움말의 「화면 투어 시작」과 같은 8단계 투어를 연다 */
+  onStartFirstVisitTour: () => void;
   /**
    * @deprecated 상단 「장면으로 들어가기」를 없애며 쓰지 않는다.
    * GlobeDashboard가 아직 넘기고 있지만 그 파일은 다른 PR이 잡고 있어 이 PR에서는 넘김을 정리하지 않는다.
@@ -217,8 +219,8 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
   handleViewerModeChange,
   globeRef,
   getSceneForShare,
-  setChromeCoachStep,
   setShowFeatureGuide,
+  onStartFirstVisitTour,
   showRouteRiskEntry = true,
   onRouteRiskShownOnGlobe,
   onOpenSources,
@@ -585,7 +587,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
                       recordClip={recordClip}
                       recordClipBusy={recordClipBusy}
                       getScene={getSceneForShare}
-                      onTour={() => setChromeCoachStep("nav")}
+                      onTour={onStartFirstVisitTour}
                       onHelp={() => setShowFeatureGuide(true)}
                       onOpenSources={onOpenSources}
                       onOpenPurposeJob={onOpenPurposeJob}

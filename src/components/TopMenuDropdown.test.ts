@@ -70,19 +70,15 @@ describe("UtilityChromeMenu flat — 드롭다운 안 항목", () => {
 
 describe("첫 방문 투어 — 메뉴 단계", () => {
   it("메뉴·도움말 단계에서 드롭다운을 펼치고, 버튼 id는 그대로 쓴다", () => {
-    const menu = FIRST_VISIT_TOUR_STEPS.find((step) => step.id === "menu")!;
     const help = FIRST_VISIT_TOUR_STEPS.find((step) => step.id === "help")!;
-    expect(menu.openMenu).toBe(true);
     expect(help.openMenu).toBe(true);
-    expect(menu.targetSelector).toBe("#chrome-menu-peep");
     expect(help.targetSelector).toBe("#chrome-menu-peep");
   });
 
   it("메뉴 설명이 왼쪽 가장자리 손잡이를 가리키지 않는다", () => {
-    const menu = FIRST_VISIT_TOUR_STEPS.find((step) => step.id === "menu")!;
     const help = FIRST_VISIT_TOUR_STEPS.find((step) => step.id === "help")!;
-    expect(menu.bodyKo).not.toMatch(/왼쪽 가장자리/);
+    expect(help.bodyKo).not.toMatch(/왼쪽 가장자리/);
     expect(help.bodyKo).not.toMatch(/왼쪽 「메뉴」/);
-    expect(menu.bodyKo).toMatch(/메뉴/);
+    expect(help.bodyKo).toMatch(/메뉴/);
   });
 });
