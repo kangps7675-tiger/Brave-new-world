@@ -106,13 +106,15 @@ describe("⑤ 충격파 아크 레이어 · proComparison", () => {
     expect(hook).toContain("shockwaveArcsData: shockwaveArcs");
   });
 
-  it("proComparison brief-card 는 beta-open 이고 근거 모듈이 있다", async () => {
+  it("proComparison 은 임시 확정 경계로 — 트레이딩 월·연례보고서 줄이 beta-open 이고 근거 모듈이 있다", async () => {
     const { PRO_COMPARISON_ROWS, PRO_COMPARISON_SOURCES } = await import("@/lib/proComparison");
-    const row = PRO_COMPARISON_ROWS.find((r) => r.id === "brief-card")!;
-    expect(row.state).toBe("beta-open");
-    expect(PRO_COMPARISON_SOURCES["brief-card"]).toEqual([
-      "src/lib/briefCardCanvas.ts",
-      "src/components/globe/BriefCardDownloadButton.tsx",
-    ]);
+    const wall = PRO_COMPARISON_ROWS.find((r) => r.id === "trader-wall")!;
+    expect(wall.state).toBe("beta-open");
+    expect(PRO_COMPARISON_SOURCES["trader-wall"]).toContain("src/lib/traderWall.ts");
+    const annual = PRO_COMPARISON_ROWS.find((r) => r.id === "annual-report")!;
+    expect(annual.state).toBe("beta-open");
+    expect(PRO_COMPARISON_SOURCES["annual-report"]).toContain("src/data/annualReports/index.ts");
+    // 2026-12-27 임시 경계에서 뺀 옛 줄(브리프 카드)은 다시 들어오지 않는다 — 모듈은 따로 남아 있다
+    expect(PRO_COMPARISON_SOURCES["brief-card"]).toBeUndefined();
   });
 });

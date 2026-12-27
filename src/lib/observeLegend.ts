@@ -262,3 +262,30 @@ export function observeItemCount(
 export function observeLegendKeys(): Array<keyof LayerPrefs> {
   return OBSERVE_LEGEND_ITEMS.flatMap((item) => [...item.keys]);
 }
+
+/**
+ * 관측창 범례의 「야경」 토글 — 배경 조명 하나.
+ * 11개 핵심 항목과 따로 세고(「범례 N/11」에 들어가지 않는다), 기본값은 OFF다.
+ * 야경 불빛 위에 인프라 선·점이 묻히지 않게 기본 OFF를 지키고, 원할 때만 한 번에 켜고 끈다
+ * (2026-12-27 필성 님 지시: 「11개 레이어 관측 우측에 거기 야경 토글도 추가」).
+ */
+export const OBSERVE_NIGHT_TOGGLE = {
+  id: "night-side",
+  ko: "야경",
+  en: "Night lights",
+  key: "showNightSide",
+  shape: "fill",
+  color: "#8ea7c9",
+} as const satisfies {
+  id: string;
+  ko: string;
+  en: string;
+  key: keyof LayerPrefs;
+  shape: OsintSwatchShape;
+  color: string;
+};
+
+/** 야경 토글이 켜져 있나 — `prefs.showNightSide` (기본 OFF) */
+export function observeNightOn(prefs: Partial<LayerPrefs>): boolean {
+  return prefValue(prefs, OBSERVE_NIGHT_TOGGLE.key) === true;
+}

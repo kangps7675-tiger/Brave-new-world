@@ -255,10 +255,9 @@ import { usePolymarketNewsLinks, useBannerMarkets } from "@/components/globe/pol
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { bannerMarketFor } from "@/lib/flashBanner";
 import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
-import { DEEP_REPORT_OPEN_EVENT, openDeepReport, type DeepReportOpenTarget } from "@/lib/deepReportOpen";
+import { DEEP_REPORT_OPEN_EVENT } from "@/lib/deepReportOpen";
 import { GLOBE_LAYER_OPEN_EVENT, globeLayerPatch, type GlobeLayerOpenDetail } from "@/lib/globeLayerOpen";
 import { TraderTerminalDeepLink } from "@/components/globe/TraderTerminalDeepLink";
-import type { DeepAnchor } from "@/lib/mobileApp/deepReport";
 
 /** 심층 보고 사이드바는 처음 열 때만 청크를 받는다 — 지구본 첫 화면 무게를 늘리지 않는다 */
 const DeepReportSidebar = dynamic(
@@ -1069,12 +1068,6 @@ function GlobeDashboardView({
   const [mobileFeedFocusId, setMobileFeedFocusId] = useState<string | null>(null);
   /** 첫 화면 「핵심 선행 신호」 히어로의 「지도에서 보기」가 정한 지도 자리 — 지도 탭이 이 좌표를 본다 */
   const [mobileSignalFocus, setMobileSignalFocus] = useState<MobileMapSignalFocus | null>(null);
-  /** 상황실 「심층 보고서로 분석」 등 밖에서 모바일 심층 보고서를 열 때 (2026-12-21 P0) */
-  const [mobileDeepRequest, setMobileDeepRequest] = useState<{
-    nonce: number;
-    issueId?: string | null;
-    anchor?: DeepAnchor | null;
-  } | null>(null);
   const deviceProfile = useDeviceProfile();
   const isTabletUi = deviceProfile === "tablet";
   const isDesktopWideUi = deviceProfile === "desktop-wide";
@@ -1944,18 +1937,12 @@ function GlobeDashboardView({
   );
 
   /**
-   * 웹 심층 보고 사이드바 — 상단 「심층 보고」와 사건 파일의 버튼이 같은 문을 연다.
-   * `anchor`가 null이면 목록부터, 값이 있으면 그 사안을 바로 펼진다.
+   * 웹 심층 보고 사이드바 — 상단 「심층」 문(`openDeepReport()`)이 연다.
+   * 지면은 「실시간 논문」과 「연례보고서」 둘. 사안 심층 대상(anchor)은 2026-12-27 걷어냈다.
    */
-  const [deepReport, setDeepReport] = useState<{ open: boolean; anchor: DeepReportOpenTarget }>({
-    open: false,
-    anchor: null,
-  });
+  const [deepReportOpen, setDeepReportOpen] = useState(false);
   useEffect(() => {
-    const onOpen = (event: Event) => {
-      const detail = (event as CustomEvent<DeepReportOpenTarget>).detail ?? null;
-      setDeepReport({ open: true, anchor: detail });
-    };
+    const onOpen = () => setDeepReportOpen(true);
     window.addEventListener(DEEP_REPORT_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(DEEP_REPORT_OPEN_EVENT, onOpen);
   }, []);
@@ -9218,7 +9205,6 @@ function GlobeDashboardView({
               newsPool={deskNewsPool}
               loading={mobileFeedLoading}
               onOpenCrinkWatch={openCrinkWatch}
-              deepReportRequest={mobileDeepRequest}
               ultraLite={ultraLite}
               warFlows={
                 viewerMode === "conflict" ? (
@@ -9596,16 +9582,10 @@ function GlobeDashboardView({
         ) : null}
 
         {/* 웹 전용 심층 보고 — 오른쪽 양피지 지면. 폰은 모바일 심층 보고 화면을 쓴다 */}
-        {!isPhoneUi && deepReport.open ? (
+        {!isPhoneUi && deepReportOpen ? (
           <DeepReportSidebar
             en={labelLanguage === "en"}
-            items={deskItems}
-            newsPool={deskNewsPool}
-            initialAnchor={
-              deepReport.anchor && deepReport.anchor.kind !== "issue" ? (deepReport.anchor as DeepAnchor) : null
-            }
-            initialIssueId={deepReport.anchor?.kind === "issue" ? deepReport.anchor.id : null}
-            onClose={() => setDeepReport((cur) => ({ ...cur, open: false }))}
+            onClose={() => setDeepReportOpen(false)}
           />
         ) : null}
 
@@ -10704,15 +10684,6 @@ function GlobeDashboardView({
               unifiedFlyTo(lat, lng, altitude ?? 0.6);
             }}
             onShowRange={handleCrinkShowRange}
-            onOpenDeepReport={(issueId) => {
-              setCrinkWatchOpen(false);
-              if (isPhoneUi) {
-                // 2026-12-21 P0 수정: 폰에서는 모바일 심층 보고서를 그 사안으로 바로 연다
-                setMobileDeepRequest({ nonce: Date.now(), issueId });
-                return;
-              }
-              openDeepReport({ kind: "issue", id: issueId });
-            }}
             onOpenLeadershipPerson={(id) => {
               setCrinkWatchOpen(false);
               openLeadershipPerson(id);

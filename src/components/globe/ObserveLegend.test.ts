@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ObserveLegendView, RollingCount } from "@/components/globe/ObserveLegend";
 import { DEFAULT_LAYER_PREFS } from "@/lib/layerPrefs";
 import { applyOsintViewPatch } from "@/lib/osintVisualHierarchy";
-import { OBSERVE_LEGEND_ITEMS } from "@/lib/observeLegend";
+import { OBSERVE_LEGEND_ITEMS, OBSERVE_NIGHT_TOGGLE, observeNightOn } from "@/lib/observeLegend";
 
 const read = (rel: string) => readFileSync(join(__dirname, "..", "..", "..", rel), "utf8");
 
@@ -81,5 +81,41 @@ describe("ObserveLegendView — 11개 토글 손맛 UX", () => {
     expect(dashboard).toContain("observeMinimal={isObserveIntelView}");
     const host = read("src/components/globe/DashboardOverlayHost.tsx");
     expect(host).toContain('observeMinimal ? "hidden" : "contents"');
+  });
+
+  it("11개 토글 위에 「야경」 토글이 따로 선다 — 기본 OFF, 11/11 집계에는 들어가지 않는다", () => {
+    const off = html({ prefs: { ...ON_PREFS, showNightSide: false } });
+    expect(off).toContain('data-observe-legend-night="0"');
+    expect(off).toContain("data-observe-legend-night-toggle");
+    expect(off).toContain("야경");
+    expect(off).toContain('aria-checked="false"');
+    // 11개 집계는 야경과 따로다 — 여전히 11/11
+    expect(off).toContain("/11");
+    expect(off).not.toContain("data-observe-legend-item=\"night-side\"");
+
+    const on = html({ prefs: { ...ON_PREFS, showNightSide: true } });
+    expect(on).toContain('data-observe-legend-night="1"');
+    expect(on).toContain('aria-checked="true"');
+  });
+
+  it("관측창 기본값은 야경 OFF — 한 번에 켜고 끄는 토글은 showNightSide 로 이어진다", () => {
+    expect(DEFAULT_LAYER_PREFS.showNightSide).toBe(false);
+    expect(ON_PREFS.showNightSide).toBe(false);
+    expect(observeNightOn(DEFAULT_LAYER_PREFS)).toBe(false);
+    expect(observeNightOn({ showNightSide: true })).toBe(true);
+    expect(OBSERVE_NIGHT_TOGGLE.key).toBe("showNightSide");
+    expect(OBSERVE_NIGHT_TOGGLE.ko).toBe("야경");
+    const src = read("src/components/globe/ObserveLegend.tsx");
+    expect(src).toContain("onToggle(OBSERVE_NIGHT_TOGGLE.key, !nightOn)");
+    expect(src).toContain("data-observe-legend-night-toggle");
+    // 지도는 layerPrefs.showNightSide 를 그대로 본다
+    const dashboard = read("src/components/GlobeDashboard.tsx");
+    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide");
+  });
+
+  it("영어 범례에서도 야경 토글이 선다", () => {
+    const out = html({ en: true, prefs: { ...ON_PREFS, showNightSide: false } });
+    expect(out).toContain("Night lights");
+    expect(out).toContain('data-observe-legend-night="0"');
   });
 });

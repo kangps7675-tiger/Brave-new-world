@@ -215,8 +215,8 @@ export function LandingSignup() {
         <p className={`m-0 text-meta leading-relaxed ${MUTED}`}>
           {pick(
             lang,
-            "한 주제를 줄글로 깊이 다루고, 근거를 인용과 각주로 붙이는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에 한 통이 옵니다. 확인 링크를 누르면 고르신 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 이 요일 일정으로 이어집니다. 매일 아침 브리핑에 더해 신청한 분께만 보냅니다. 무료 범위는 아직 정해지지 않았습니다.",
-            "Long-form reports on one topic, written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get one report on the weekday of each topic you pick. Right after you press the confirmation link, every topic you picked is sent once; after that the weekday schedule takes over. Sent only to people who request them, on top of the morning briefing. The free scope is not decided.",
+            "한 주제를 줄글로 깊이 다루고, 근거를 인용과 각주로 붙이는 보고서입니다. 분야는 7개이고 요일마다 한 분야씩이라, 고른 분야의 요일에 한 통이 옵니다. 확인 링크를 누르면 고르신 분야를 한 번씩 바로 보내 드리고, 그 뒤로는 이 요일 일정으로 이어집니다. 매일 아침 브리핑에 더해 신청한 분께만 보냅니다. Pro 요금은 첫 2개월 $29/월, 이후 $49/월로 준비 중이고 결제는 아직 열리지 않았습니다.",
+            "Long-form reports on one topic, written as prose with sources quoted and footnoted. There are 7 topics, one per weekday, and you get one report on the weekday of each topic you pick. Right after you press the confirmation link, every topic you picked is sent once; after that the weekday schedule takes over. Sent only to people who request them, on top of the morning briefing. Pro is being prepared at $29/mo for the first two months, then $49/mo, and checkout is not open yet.",
           )}
         </p>
         <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
