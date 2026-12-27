@@ -105,8 +105,9 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(tactical.showSubmarineCables).toBe(false);
     expect(tactical.showShippingLanes).toBe(false);
     expect(tactical.showLngTerminals).toBe(false);
-    // 전술은 움직임만 — 진영 면·구름·민항기는 끈다
-    expect(tactical.showFactionColors).toBe(false);
+    // 2026-12-27 필성 지시 「진영이랑 전술 모두 기본적으로 진영이랑 전술 켜지도록 설정」 — 전술창은 진영색·진영 블록을 켜고 구름·민항기는 끈다
+    expect(tactical.showFactionColors).toBe(true);
+    expect(tactical.showAlliedBlocs).toBe(true);
     expect(tactical.showClouds).toBe(false);
     expect(tactical.showAirTraffic).toBe(false);
     // 2026-12-27 — 전술창 「전쟁의 양상」: 실데이터 있는 전쟁 레이어 기본 ON
@@ -118,13 +119,22 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(tactical.showUkmtoIncidents).toBe(true);
     expect(tactical.showNeptun).toBe(true);
     expect(tactical.showTzevaAdom).toBe(true);
+    // 2026-12-27 — 「러우전 실황 예멘-사우디 실황도 같이」: 우크라→러시아 본토 타격 + 전장 칩(기본 ON 13곳) 전부
+    expect(tactical.showUkraineStrikesOnRussia).toBe(true);
+    expect(tactical.showConflictTheaterUkraine).toBe(true);
+    expect(tactical.showConflictTheaterYemen).toBe(true);
+    expect(tactical.showConflictTheaterIran).toBe(true);
+    expect(tactical.showConflictTheaterBlackSea).toBe(true);
     // 실데이터 없는 UCDP·레거시 미사일은 프리셋이 건드리지 않는다(실험실 유지)
     expect(Object.keys(tactical)).not.toContain("showUcdpEvents");
     expect(Object.keys(tactical)).not.toContain("showNorthKoreaMissileTests");
+    expect(Object.keys(tactical)).not.toContain("showConflictTheaterCentralAsia");
     // 관측창·트레이더 프리셋은 바뀌지 않았다 — 전술 해제 키는 관측에서 OFF로 갈린다
     expect(observe.showWarZones).toBe(false);
     expect(observe.showConflictZones).toBe(false);
     expect(observe.showEuropeDroneIncidents).toBe(false);
+    expect(observe.showAlliedBlocs).toBe(false);
+    expect(observe.showUkraineStrikesOnRussia).toBe(false);
 
     // 트레이더(상황판)는 무거운 레이어·실시간 움직임을 새로 켜지 않는다 — 모조리 끈다
     const trader = globeModePatch("trader");
@@ -154,6 +164,9 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(Object.keys(trader)).not.toContain("showWarZones");
     expect(Object.keys(trader)).not.toContain("showConflictZones");
     expect(Object.keys(trader)).not.toContain("showEuropeDroneIncidents");
+    expect(Object.keys(trader)).not.toContain("showUkraineStrikesOnRussia");
+    expect(Object.keys(trader)).not.toContain("showConflictTheaterYemen");
+    expect(Object.keys(trader)).not.toContain("showConflictTheaterUkraine");
   });
 
   it("프리셋은 진영 모드 선택(factionMode)과 상관없는 키는 건드리지 않는다", () => {
@@ -269,7 +282,7 @@ describe("KO / EN 라벨", () => {
     expect(globeModeLabel("trader", "ko")).toBe("트레이더창");
     expect(globeModeLabel("observe", "en")).toBe("Observe");
     expect(globeModeToast("tactical", "ko")).toContain("전술창");
-    expect(globeModeToast("tactical", "ko")).toContain("전선");
+    expect(globeModeToast("tactical", "ko")).toContain("UKMTO");
   });
 
   it("영어 라벨과 토스트에는 한글이 없다", () => {

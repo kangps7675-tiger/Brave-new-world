@@ -1,19 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALL_TRADER_LIVE_TV_CHANNELS,
   DEFAULT_TRADER_LIVE_CHANNEL_ID,
   INITIAL_LIVE_TV_SWITCH_STATE,
+  OFFICIAL_LIVE_EVENT_CHANNELS,
   TRADER_LIVE_TV_CHANNELS,
+  TRADER_LIVE_TV_PREF_KEY,
   activeLiveTvChannelId,
   liveTvChannelById,
   liveTvChannelPageUrl,
   liveTvEmbedUrl,
+  liveTvListeningMessage,
+  liveTvPlayCommand,
   liveTvRenderPlan,
   liveTvStatusLabel,
   liveTvSwitchReducer,
+  liveTvUnmuteCommand,
   liveTvWatchUrl,
   oEmbedAuthorMatchesChannel,
+  parseTraderLiveTvPref,
   parseYoutubeChannelLiveHtml,
+  parseYoutubeIframeMessage,
   parseYoutubeOEmbed,
+  shouldAutoStartTraderLiveTv,
   type LiveTvSwitchState,
 } from "@/lib/traderLiveTv";
 
@@ -50,7 +59,7 @@ function oembed(videoId: string, author: string, title = "Live") {
 }
 
 describe("LIVE 방송 — 공식 채널 목록", () => {
-  it("공식 채널 8개(Bloomberg · Yahoo Finance · Sky News · Al Jazeera English · DW News · Reuters · 연합뉴스TV · 日テレNEWS)의 ID가 유일하다", () => {
+  it("공식 채널 8개(Bloomberg · Yahoo Finance · Sky News · Al Jazeera English · DW News · Reuters · 연합인포맥스 · 日テレNEWS)의 ID가 유일하다", () => {
     expect(TRADER_LIVE_TV_CHANNELS).toHaveLength(8);
     expect(new Set(TRADER_LIVE_TV_CHANNELS.map((c) => c.id)).size).toBe(8);
     expect(new Set(TRADER_LIVE_TV_CHANNELS.map((c) => c.channelId)).size).toBe(8);
@@ -61,17 +70,19 @@ describe("LIVE 방송 — 공식 채널 목록", () => {
       "Al Jazeera English",
       "DW News",
       "Reuters",
-      "연합뉴스TV",
+      "연합인포맥스 (연합뉴스경제TV)",
       "日テレNEWS (닛폰TV)",
     ]) {
       expect(TRADER_LIVE_TV_CHANNELS.some((c) => c.nameEn === name || c.nameKo === name), name).toBe(true);
     }
     expect(liveTvChannelById("bloomberg")?.channelId).toBe("UCIALMKvObZNtJ6AmdCLP7Lg");
-    expect(liveTvChannelById("yonhap-news-tv")).toMatchObject({
-      channelId: "UCTHCOPwqNfZ0uiKOvFyhGwg",
-      handle: "@yonhapnewstv23",
-      authorName: "연합뉴스TV",
+    // 2026-12-27 필성 지시 — 연합뉴스TV가 아니라 연합뉴스경제TV(연합인포맥스 공식 방송)
+    expect(liveTvChannelById("yonhap-infomax")).toMatchObject({
+      channelId: "UC6kZpTl39-_SqfBrF1-N2oQ",
+      handle: "@연합뉴스경제TV",
+      authorName: "연합뉴스경제TV",
     });
+    expect(TRADER_LIVE_TV_CHANNELS.some((c) => c.channelId === "UCTHCOPwqNfZ0uiKOvFyhGwg")).toBe(false);
     expect(liveTvChannelById("ntv-news")).toMatchObject({
       channelId: "UCuTAXTexrhetbOe3zgskJBQ",
       handle: "@ntv_news",
@@ -126,8 +137,8 @@ describe("LIVE 방송 — 라이브 판별 파서", () => {
     expect(oEmbedAuthorMatchesChannel(ok.authorName, liveTvChannelById("bloomberg")!)).toBe(true);
     expect(oEmbedAuthorMatchesChannel("Some Other Channel", liveTvChannelById("bloomberg")!)).toBe(false);
     // 한글·일본어 공식 이름도 oEmbed author_name과 맞춘다
-    expect(oEmbedAuthorMatchesChannel("연합뉴스TV", liveTvChannelById("yonhap-news-tv")!)).toBe(true);
-    expect(oEmbedAuthorMatchesChannel("다른 채널", liveTvChannelById("yonhap-news-tv")!)).toBe(false);
+    expect(oEmbedAuthorMatchesChannel("연합뉴스경제TV", liveTvChannelById("yonhap-infomax")!)).toBe(true);
+    expect(oEmbedAuthorMatchesChannel("다른 채널", liveTvChannelById("yonhap-infomax")!)).toBe(false);
     expect(oEmbedAuthorMatchesChannel("日テレNEWS", liveTvChannelById("ntv-news")!)).toBe(true);
     expect(oEmbedAuthorMatchesChannel("Other", liveTvChannelById("ntv-news")!)).toBe(false);
     // html에 다른 videoId만 있으면 임베드 가능으로 보지 않는다
@@ -218,5 +229,77 @@ describe("LIVE 방송 — 방송 끄기/켜기 스위치 상태(기본 OFF)", ()
     expect(liveTvStatusLabel("offline", "ko")).toContain("현재 라이브 아님");
     expect(liveTvStatusLabel("unknown", "ko")).toContain("확인 불가");
     expect(liveTvStatusLabel("offline", "en")).toContain("Offline");
+  });
+});
+
+describe("LIVE 방송 — 중앙은행 공식 LIVE 채널 5종(평소 숨김 · LIVE일 때만 자동 등장)", () => {
+  it("기존 상시 8채널과 분리된 중앙은행 공식 채널 5종 — ID·라벨·oEmbed 이름", () => {
+    expect(OFFICIAL_LIVE_EVENT_CHANNELS).toHaveLength(5);
+    expect(new Set(OFFICIAL_LIVE_EVENT_CHANNELS.map((c) => c.id)).size).toBe(5);
+    expect(new Set(OFFICIAL_LIVE_EVENT_CHANNELS.map((c) => c.channelId)).size).toBe(5);
+    // 상시 8채널과 겹치지 않는다
+    const regularIds = new Set(TRADER_LIVE_TV_CHANNELS.map((c) => c.id));
+    for (const c of OFFICIAL_LIVE_EVENT_CHANNELS) expect(regularIds.has(c.id)).toBe(false);
+    expect(ALL_TRADER_LIVE_TV_CHANNELS).toHaveLength(13);
+    expect(OFFICIAL_LIVE_EVENT_CHANNELS.map((c) => [c.id, c.liveLabel, c.channelId])).toEqual([
+      ["bok-live", "BOK LIVE", "UCyK8niZNIfBTgRNkuURdoXA"],
+      ["fed-live", "Fed LIVE", "UCAzhpt9DmG6PnHXjmJTvRGQ"],
+      ["ecb-live", "ECB LIVE", "UCXB8fM4VyQubRu3UVGhd3wA"],
+      ["boj-live", "BOJ LIVE", "UC32Yu7NyStgmKYsXvYofPvQ"],
+      ["boe-live", "BoE LIVE", "UCY70MMJ8Rj4wtwt7bVN6hIA"],
+    ]);
+    // 2026-12-27 oEmbed 실측 author_name과 맞는지
+    expect(OFFICIAL_LIVE_EVENT_CHANNELS.every((c) => oEmbedAuthorMatchesChannel(c.authorName, c))).toBe(true);
+    expect(liveTvChannelById("fed-live")?.channelId).toBe("UCAzhpt9DmG6PnHXjmJTvRGQ");
+    // 중앙은행 채널은 채널 선택 상태기로도 쓸 수 있다(스위처에서 누르면 그 채널로 켜짐)
+    const on = liveTvSwitchReducer(INITIAL_LIVE_TV_SWITCH_STATE, { type: "select", id: "bok-live" });
+    expect(on).toEqual({ on: true, selectedId: "bok-live" });
+    expect(activeLiveTvChannelId(on)).toBe("bok-live");
+  });
+});
+
+describe("LIVE 방송 — 3키 자동 시작·자동 재생 확인·iframe 메시지", () => {
+  it("임베드 URL은 enablejsapi=1을 넣고, origin을 주면 그대로 붙인다", () => {
+    const plain = liveTvEmbedUrl("QB5BNdBFujE");
+    expect(plain).toContain("enablejsapi=1");
+    expect(plain).not.toContain("origin=");
+    const withOrigin = liveTvEmbedUrl("QB5BNdBFujE", "https://crosscheckglobe.com");
+    expect(withOrigin).toContain("enablejsapi=1");
+    expect(withOrigin).toContain("origin=https%3A%2F%2Fcrosscheckglobe.com");
+    expect(withOrigin).toContain("autoplay=1");
+    expect(withOrigin).toContain("mute=0");
+    expect(liveTvListeningMessage()).toContain('"event":"listening"');
+    expect(liveTvPlayCommand()).toContain('"func":"playVideo"');
+    expect(liveTvUnmuteCommand()).toContain('"func":"unMute"');
+  });
+
+  it("YouTube iframe postMessage를 조용히 읽는다 — 재생 중(1)·일시정지(2), 그 밖의 문자열은 무시", () => {
+    expect(parseYoutubeIframeMessage(JSON.stringify({ event: "onStateChange", info: 1 }))).toEqual({
+      event: "onStateChange",
+      playerState: 1,
+    });
+    expect(
+      parseYoutubeIframeMessage(JSON.stringify({ event: "infoDelivery", info: { playerState: 2 } })),
+    ).toEqual({ event: "infoDelivery", playerState: 2 });
+    expect(parseYoutubeIframeMessage("not json")).toEqual({ event: null, playerState: null });
+    expect(parseYoutubeIframeMessage({})).toEqual({ event: null, playerState: null });
+    expect(parseYoutubeIframeMessage(null)).toEqual({ event: null, playerState: null });
+  });
+
+  it("끄기 기억(localStorage) — 3키 진입 자동 시작은 PC이고 사용자가 직접 끈 적(pref off)이 없을 때만", () => {
+    expect(TRADER_LIVE_TV_PREF_KEY).toBe("ccg-trader-live-tv-pref-v1");
+    expect(parseTraderLiveTvPref("off")).toBe("off");
+    expect(parseTraderLiveTvPref("on")).toBe("on");
+    expect(parseTraderLiveTvPref(null)).toBeNull();
+    expect(parseTraderLiveTvPref("junk")).toBeNull();
+    // 처음 들어온 PC — 자동 소리 ON
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: false })).toBe(true);
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: "on", blocked: false })).toBe(true);
+    // 사용자가 직접 ×·🔇로 끈 적이 있으면 다시 안 켠다
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: "off", blocked: false })).toBe(false);
+    // 모바일·다른 모드·랜딩 가림에서는 절대 켜지 않는다
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: true })).toBe(false);
+    expect(shouldAutoStartTraderLiveTv({ mode: "observe", pref: null, blocked: false })).toBe(false);
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: false, hidden: true })).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import {
 } from "@/components/globe/TraderSituationBoardDeep";
 
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+const MEMO = Symbol.for("react.memo");
 
 function props(over: Partial<TraderSituationBoardDeepProps> = {}): TraderSituationBoardDeepProps {
   return {
@@ -127,6 +128,42 @@ describe("트레이더 심층 보드 — 정적 렌더", () => {
     expect(html).toContain("Back to globe");
     expect(html).toContain("not investment advice");
   });
+
+  it("embedded(3키 월 아래 인라인)는 fixed 전체 화면·자체 머리 없이 11카드 격자만 흐름 안에 그린다", () => {
+    const html = render({ embedded: true });
+    expect(html).toContain("data-trader-deep-board");
+    expect(html).toContain('data-trader-deep-embedded="1"');
+    expect(html).toContain("data-trader-deep-head");
+    expect(html).toContain("심층 보드 — 11개 카드");
+    expect(html).toContain("실시간 시세 아님 · 투자 권유 아님");
+    // fixed inset-0 / z-[700] 없이 부모 스크롤 흐름 안에 선다
+    expect(html).not.toContain("fixed inset-0");
+    expect(html).not.toContain("z-[700]");
+    // 전체 화면용 머리(모드 단추·지구본으로 돌아가기)는 embedded에서 빠진다
+    expect(html).not.toContain("data-trader-board-close");
+    expect(html).not.toContain("data-trader-board-mode");
+    expect(html).not.toContain("data-trader-board-wall");
+    // 카드 11개는 그대로 있다
+    for (const title of [
+      "5대 해협 · 물류 스트레스",
+      "에너지 · 지진",
+      "해양 · 전쟁위험 · 해역",
+      "회랑",
+      "차단",
+      "시장 · 거시",
+      "원자재 · 국채 · 환율",
+      "예측시장 급변",
+      "공급망 불가항력 · 수출통제 트리거",
+      "긴급공시(8-K) · 무기수출",
+      "D-Day 통합 징후 타임라인 · 시장 공포",
+    ]) {
+      expect(html).toContain(title);
+    }
+    const en = render({ embedded: true, lang: "en" });
+    expect(en).toContain("Deep board — 11 cards");
+    expect(en).toContain("Five straits · logistics stress");
+    expect(en).toContain("Not live quotes · not investment advice");
+  });
 });
 
 describe("트레이더 심층 보드 — 과금·안전 배선(소스 검사)", () => {
@@ -184,5 +221,12 @@ describe("트레이더 심층 보드 — 과금·안전 배선(소스 검사)", 
     expect(src).not.toMatch(/z-\[\d+\]/);
     expect(src).not.toMatch(/bg-cv-termBg\/\d/);
     expect(src).not.toMatch(/backdrop-blur/);
+  });
+
+  it("시세 폴링과 격리 — React.memo 조각이고 embedded면 자체 키보드·안내 자리 양보를 겹쳐 잡지 않는다", () => {
+    expect((TraderSituationBoardDeep as unknown as { $$typeof?: symbol }).$$typeof).toBe(MEMO);
+    expect(src).toContain("export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep");
+    expect(src).toContain("embedded?: boolean;");
+    expect(src).toContain("if (hidden || embedded) return undefined;");
   });
 });

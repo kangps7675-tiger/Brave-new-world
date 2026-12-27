@@ -38,7 +38,11 @@ import { createKoreaMissileIncidentBadge } from "@/lib/koreaMissileIncidentMarke
 import { createRussiaStrikeIncidentBadge } from "@/lib/russiaStrikeIncidentMarker";
 import { createEuropeDroneIncidentBadge } from "@/lib/europeDroneIncidentMarker";
 import { createConflictEventBadge } from "@/lib/conflictEvents/conflictEventMarker";
-import { warEventDetailFromCluster, warEventDetailFromEuropeDrone } from "@/lib/warEventDetail";
+import {
+  warEventDetailFromCluster,
+  warEventDetailFromEuropeDrone,
+  warEventDetailFromRussiaStrike,
+} from "@/lib/warEventDetail";
 import { createWarCrossCheckRing } from "@/lib/warEventMarker";
 import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
 import { createMilAircraftBadge } from "@/lib/milAircraftMarkers";
@@ -473,28 +477,21 @@ export function createDashboardHtmlOverlayElement(
     );
   }
   if (item.displayKind === "russia-strike-incident") {
-    return createRussiaStrikeIncidentBadge(
-      item,
-      deps.labelLanguage === "en" ? "en" : "ko",
-      {
-        onHover: (inc) => {
-          if (!inc) {
-            deps.handleHtmlMarkerHover(null);
-            return;
-          }
-          deps.handleHtmlMarkerHover(inc as unknown as GlobeDisplayPoint);
-        },
-        onClick: (inc) => {
-          deps.skipNextGlobeClickRef.current = true;
-          emitLayerClickSounds(
-            [{ eventId: "ballistic-travel" as AudioEventId, volumeScale: 0.8, durationMs: 5000 }],
-            { altitude: deps.layerAltitude },
-          );
-          deps.flyTo(inc.lat, inc.lng, 0.72);
-          deps.openIntelFromCoords(inc.lat, inc.lng, 0.92);
-        },
+    const lang = deps.labelLanguage === "en" ? "en" : "ko";
+    return createRussiaStrikeIncidentBadge(item, lang, {
+      onHover: (inc) => {
+        if (!inc) {
+          deps.handleHtmlMarkerHover(null);
+          return;
+        }
+        deps.handleHtmlMarkerHover(inc as unknown as GlobeDisplayPoint);
       },
-    );
+      // 2026-12-27 — 클릭해도 카메라 이동(flyTo) 금지 · 상세 카드(머리말 · 일시 · 지역 · 근거 · 출처).
+      onClick: () => {
+        deps.skipNextGlobeClickRef.current = true;
+        deps.openSelection({ kind: "war-event", item: warEventDetailFromRussiaStrike(item, lang) });
+      },
+    });
   }
   if (item.displayKind === "europe-drone-incident") {
     const lang = deps.labelLanguage === "en" ? "en" : "ko";

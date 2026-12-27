@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   conflictEventsReplaceLegacy,
+  LEGACY_CONFLICT_LAYER_IDS,
+  LEGACY_CONFLICT_PREF_KEYS,
   stripLegacyConflictPrefs,
 } from "@/lib/conflictEvents/flags";
 import { DEFAULT_LAYER_PREFS } from "@/lib/layerPrefs";
@@ -33,9 +35,19 @@ describe("conflictEventsReplaceLegacy", () => {
       showConflictEvents: true,
     });
     expect(stripped.showNewfeedsIranAttacks).toBe(false);
-    expect(stripped.showUkraineStrikesOnRussia).toBe(false);
     expect(stripped.showNorthKoreaMissileTests).toBe(false);
     expect(stripped.showChinaTaiwanIncidents).toBe(false);
     expect(stripped.showConflictEvents).toBe(true);
+  });
+
+  it("우크라→러시아 타격은 대체 ON에서도 꺼지지 않는다(전술장 기본 ON 레이어)", () => {
+    vi.stubEnv("NEXT_PUBLIC_CONFLICT_EVENTS_REPLACE_LEGACY", "1");
+    const kept = stripLegacyConflictPrefs({
+      ...DEFAULT_LAYER_PREFS,
+      showUkraineStrikesOnRussia: true,
+    });
+    expect(kept.showUkraineStrikesOnRussia).toBe(true);
+    expect(LEGACY_CONFLICT_PREF_KEYS).not.toContain("showUkraineStrikesOnRussia");
+    expect(LEGACY_CONFLICT_LAYER_IDS).not.toContain("ukraine-strikes-russia");
   });
 });

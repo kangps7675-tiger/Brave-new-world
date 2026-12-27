@@ -8,6 +8,7 @@ import {
   conflictClusterSourceItems,
   warEventDetailFromCluster,
   warEventDetailFromEuropeDrone,
+  warEventDetailFromRussiaStrike,
 } from "@/lib/warEventDetail";
 import {
   FIRMS_HEAT_TOOLTIP_KO,
@@ -17,7 +18,7 @@ import {
   warEventShapeFor,
 } from "@/lib/warEventMarker";
 import { NewsSpotSidebarView } from "@/components/globe/NewsSpotSidebar";
-import type { EuropeDroneIncidentHtmlMarker } from "@/components/globe/types";
+import type { EuropeDroneIncidentHtmlMarker, RussiaStrikeIncidentHtmlMarker } from "@/components/globe/types";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
@@ -117,6 +118,58 @@ describe("전장 사건 상세 카드 — 원본에 없는 값은 미확인(추�
     expect(d.facts.find((f) => f.labelKo === "일시")?.valueKo).toBe("2025-09-09 ~ 09-10");
     expect(d.facts.find((f) => f.labelKo === "드론 수 · 기종")?.valueKo).toContain("미확인");
     expect(d.sources[0]!.url).toBe(droneIncident.sourceUrl);
+  });
+
+  it("우크라→러시아 타격(라이브 GDELT) → 머리말·일시·지역·GDELT 출처, 궤적은 미확인", () => {
+    const incident: RussiaStrikeIncidentHtmlMarker = {
+      id: "live-ru-ce-abc",
+      kind: "drone",
+      lat: 50.6,
+      lng: 36.6,
+      titleKo: "Ukrainian drones strike Belgorod oil depot",
+      titleEn: "Ukrainian drones strike Belgorod oil depot",
+      bodyKo: "국경 최다 피격지 · 드론·포격 빈발",
+      bodyEn: "Most-struck border region · drones / shelling",
+      intensity: 0.9,
+      occurredAt: "2026-12-27T03:15:00Z",
+      markerId: "ua-strike-ru-live-ru-ce-abc",
+      displayKind: "russia-strike-incident",
+      provenance: "seed-source",
+      gdeltSourceUrl: "https://example.com/gdelt-ru",
+    };
+    const d = warEventDetailFromRussiaStrike(incident, "ko");
+    expect(d.headingKo).toBe("우크라 → 러시아 타격");
+    expect(d.isDrone).toBe(true);
+    expect(d.facts.find((f) => f.labelKo === "일시")?.valueKo).toBe("2026-12-27 03:15 UTC");
+    expect(d.facts.find((f) => f.labelKo === "궤적 · 탄착")?.valueKo).toContain("미확인");
+    expect(d.bodyKo).toContain("보도 · 미확인");
+    expect(d.sources).toHaveLength(1);
+    expect(d.sources[0]!.name).toBe("GDELT");
+    expect(d.sources[0]!.url).toBe("https://example.com/gdelt-ru");
+  });
+
+  it("우크라→러시아 타격 시드 앵커(라이브 없음) → 일시·출처는 미확인, 근거는 「앵커만」", () => {
+    const incident: RussiaStrikeIncidentHtmlMarker = {
+      id: "seed-ru-ru-belgorod",
+      kind: "drone",
+      lat: 50.6,
+      lng: 36.6,
+      titleKo: "벨고로드 일대",
+      titleEn: "Belgorod area",
+      bodyKo: "국경 최다 피격지 · 드론·포격 빈발",
+      bodyEn: "Most-struck border region · drones / shelling",
+      intensity: 0.5,
+      occurredAt: null,
+      markerId: "ua-strike-ru-seed-ru-ru-belgorod",
+      displayKind: "russia-strike-incident",
+      provenance: "seed-fallback",
+      gdeltSourceUrl: null,
+    };
+    const d = warEventDetailFromRussiaStrike(incident, "en");
+    expect(d.headingEn).toBe("Ukraine → Russia strike");
+    expect(d.facts.find((f) => f.labelEn === "When")?.valueEn).toContain("Unconfirmed");
+    expect(d.facts.find((f) => f.labelEn === "Basis")?.valueEn).toContain("Anchor only");
+    expect(d.sources).toHaveLength(0);
   });
 });
 

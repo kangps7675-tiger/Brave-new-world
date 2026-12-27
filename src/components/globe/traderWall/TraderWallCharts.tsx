@@ -27,6 +27,9 @@ import {
  *    이력이 아직 없거나 모자라면 `/api/stock-tickers`의 일봉 스파크라인으로 대신한다.
  *  - 오른쪽 배지: 현재가·전일 대비 등락률(상승 초록 · 하락 빨강) + 기존 `QuoteStatusBadge`
  *    (실시간/지연/휴장). 값이 없으면 「미확인」, 심볼 자체가 없으면 「데이터 없음」.
+ *  - 2026-12-27 필성 지시(「히어로 자산은 실시간으로 등락해야해 ... 오를 땐 초록, 내릴 땐 빨강」):
+ *    선·가격·등락 배지·은은한 배경 틴트가 모두 **실제 시세 등락률**(`changePercent`, 전일 대비)을 따라
+ *    즉시 초록/빨강으로 바뀐다. 30초 폴링으로 값이 바뀐 행만 다시 그린다(랜덤 깜빡임 0).
  *  - 묶음 전환 칩: `핵심 4분할` ↔ `글로벌 지수`(미국·아시아·중국·유럽·미국 선물).
  *  - 행은 `memo` — 시세 폴링으로 바뀐 행만 다시 그린다(값이 같은 행은 props 객체가 같다).
  */
@@ -153,12 +156,23 @@ const TraderWallChartRowView = memo(function TraderWallChartRowView({
         ? "Unverified"
         : "미확인";
   const changeText = !hasSymbol || !ticker ? "—" : formatWallChangePct(changePercent);
-  const toneClass =
+  /* 등락 배지·가격·행 배경 틴트 — 상승 초록 / 하락 빨강 / 평면·없음 중립 */
+  const changeBadgeClass =
+    tone === "up"
+      ? "border-cv-up/50 bg-cv-up/10 text-cv-up"
+      : tone === "down"
+        ? "border-cv-down/50 bg-cv-down/10 text-cv-down"
+        : "border-transparent bg-transparent text-cv-termMuted";
+  const priceToneClass =
     tone === "up"
       ? "text-cv-up"
       : tone === "down"
         ? "text-cv-down"
-        : "text-cv-termMuted";
+        : !hasSymbol || !ticker || ticker.price == null
+          ? "text-cv-termMuted"
+          : "text-cv-termText";
+  const rowTintClass =
+    tone === "up" ? "bg-cv-up/5" : tone === "down" ? "bg-cv-down/5" : "";
   const titleNote = note ? ` — ${note}` : "";
   const canSelect = Boolean(row.symbol && onSelectSymbol);
   const fillId = `trader-wall-area-${row.id}`;
@@ -194,14 +208,16 @@ const TraderWallChartRowView = memo(function TraderWallChartRowView({
       <span className="flex w-[6.7rem] shrink-0 flex-col items-end justify-center gap-0.5 text-right">
         <span
           data-wall-price
-          className={`font-mono text-meta font-bold leading-tight tabular-nums ${
-            !hasSymbol || !ticker || ticker.price == null ? "text-cv-termMuted" : "text-cv-termText"
-          }`}
+          className={`font-mono text-meta font-bold leading-tight tabular-nums transition-colors duration-300 motion-reduce:transition-none ${priceToneClass}`}
         >
           {priceText}
         </span>
         <span className="flex items-center justify-end gap-1">
-          <span data-wall-change data-wall-tone={tone} className={`font-mono text-micro font-bold leading-none tabular-nums ${toneClass}`}>
+          <span
+            data-wall-change
+            data-wall-tone={tone}
+            className={`rounded-[2px] border px-1 py-0.5 font-mono text-micro font-bold leading-none tabular-nums transition-colors duration-300 motion-reduce:transition-none ${changeBadgeClass}`}
+          >
             {changeText}
           </span>
           {status ? <QuoteStatusBadge status={status} lang={lang} /> : null}
@@ -215,10 +231,13 @@ const TraderWallChartRowView = memo(function TraderWallChartRowView({
       data-wall-row={row.id}
       data-wall-symbol={row.symbol ?? ""}
       data-wall-missing={hasSymbol ? undefined : "1"}
+      data-wall-tint={tone}
       title={`${label}${row.symbol ? ` · ${row.symbol}` : ""}${titleNote}`}
-      className={`min-w-0 flex-1 border-b border-cv-termLine/50 last:border-b-0 ${
+      className={`min-w-0 flex-1 border-b border-cv-termLine/50 transition-colors duration-300 last:border-b-0 motion-reduce:transition-none ${
         compact ? "" : "flex min-h-0"
-      } ${canSelect ? "cursor-pointer hover:bg-cv-termPanel/60 transition-colors motion-reduce:transition-none" : ""}`}
+      } ${rowTintClass} ${
+        canSelect ? "cursor-pointer hover:bg-cv-termPanel/60" : ""
+      }`}
     >
       {canSelect && row.symbol ? (
         <button

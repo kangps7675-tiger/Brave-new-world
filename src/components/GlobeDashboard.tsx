@@ -696,6 +696,8 @@ import {
 import { GlobeMapCanvas } from "@/components/globe/GlobeMapCanvas";
 import { useGlobeMapGlobeProps } from "@/components/globe/hooks/useGlobeMapGlobeProps";
 import { DashboardTopChrome } from "@/components/globe/DashboardTopChrome";
+import { TraderLiveTvHost } from "@/components/globe/traderWall/TraderLiveTvHost";
+import { useTraderLiveTv } from "@/components/globe/traderWall/useTraderLiveTv";
 import { CaseEvidenceAttachBar } from "@/components/globe/CaseEvidenceAttachBar";
 import { FirmsFireDetailPanel } from "@/components/globe/FirmsFireDetailPanel";
 import { zc } from "@/lib/uiStack";
@@ -1713,6 +1715,15 @@ function GlobeDashboardView({
   );
   const traderBoardOpen = globeMode === "trader";
   /**
+   * 3키 LIVE 방송 — 1·2·3 모드가 바뀌어도 iframe이 언마운트·리로드되지 않게 상태와 영구 호스트를 여기서 들고 있다.
+   * 3키 진입 시 PC 자동 소리 ON(사용자가 직접 끈 적이 없으면), 공식 생중계 일정·중앙은행 공식 LIVE에서만 자동 확대.
+   */
+  const traderLiveTv = useTraderLiveTv({
+    mode: globeMode,
+    compact: isCompactUi,
+    hidden: landingCovered,
+  });
+  /**
    * 관측창(관측 모드 + 인텔 다크 지도) — 2026-12-27 최종 시안.
    * 우측에 뉴스 속보창 대신 11개 토글 범례(ObserveLegend)가 서고, 우측 레일·속보창·뉴스 사이드바는 숨긴다.
    * 지형·전술창에서는 반대로 뉴스 속보창이 서고 토글 범례는 숨긴다(역할 분리).
@@ -2453,6 +2464,7 @@ function GlobeDashboardView({
     showConflictEvents,
     showConflictTheaterUkraine,
     showConflictTheaterIran,
+    showConflictTheaterYemen,
     showConflictTheaterLebanon,
     showConflictTheaterSyria,
     showConflictTheaterTaiwan,
@@ -5348,6 +5360,7 @@ function GlobeDashboardView({
     showConflictEvents,
     showConflictTheaterIran,
     showConflictTheaterKorea,
+    showConflictTheaterYemen,
     showConflictTheaterLebanon,
     showConflictTheaterSyria,
     showConflictTheaterTaiwan,
@@ -7968,6 +7981,11 @@ function GlobeDashboardView({
       tzevaAdom: tzevaAdomActive.length,
       neptun: visibleNeptunThreats.length,
       russiaStrikes: russiaStrikeIncidentMarkers.length,
+      // 예멘–사우디·홍해 — 이 전장(theater)으로 분류된 전장 이벤트 수 / 홍해·아덴만 상자(10–30°N, 32–52°E)의 UKMTO 경보 수
+      yemenEvents: conflictEventMarkers.filter((m) => m.theater === "yemen").length,
+      yemenUkmto: ukmtoIncidents.filter(
+        (u) => typeof u.lat === "number" && typeof u.lng === "number" && u.lat >= 10 && u.lat <= 30 && u.lng >= 32 && u.lng <= 52,
+      ).length,
       nkMissile: koreaMissileIncidentMarkers.length,
       newfeeds: newfeedsAttacks.length,
       europeDrone: europeDroneIncidentMarkers.length,
@@ -8010,7 +8028,7 @@ function GlobeDashboardView({
     chinaTheaterIncidentMarkers,
     civAircraft.length,
     combinedMilitaryExercises.length,
-    conflictEventMarkers.length,
+    conflictEventMarkers,
     crinkInfraPathCountByCategory,
     cyberEvents.length,
     disguisedVessels.length,
@@ -8035,7 +8053,7 @@ function GlobeDashboardView({
     russiaStrikeIncidentMarkers.length,
     telegramAlerts.length,
     tzevaAdomActive.length,
-    ukmtoIncidents.length,
+    ukmtoIncidents,
     usCarriers.length,
     visibleCables.length,
     visibleFirmsFires.length,
@@ -10654,9 +10672,30 @@ function GlobeDashboardView({
             onOpenSignal={onTraderBoardOpenSignalStable}
             onOpenMarketWindow={onTraderBoardOpenMarketWindowStable}
             compact={isCompactUi}
+            liveTv={traderLiveTv.state}
+            onLiveTvToggle={traderLiveTv.toggle}
+            onLiveTvSelect={traderLiveTv.select}
+            liveOfficialChannels={traderLiveTv.liveOfficialChannels}
+            liveTvExpanded={traderLiveTv.expanded}
           />
         </Suspense>
       ) : null}
+      {/*
+        3키 LIVE 방송 미니 플레이어 — 모드 1·2·3 어디서도 같은 DOM 그대로 재생(끊김·리로드 0).
+        모바일은 아예 안 그리고, 확대는 공식 생중계 일정·중앙은행 공식 LIVE에서만 자동으로 켜진다.
+        하단 우측 고정 — 모드 3에서 확대돼도 월이 아래를 비워 히어로·S&P 히트맵을 덮지 않는다.
+      */}
+      <TraderLiveTvHost
+        lang={labelLanguage}
+        mode={globeMode}
+        compact={isCompactUi}
+        blocked={traderLiveTv.blocked}
+        state={traderLiveTv.state}
+        expanded={traderLiveTv.expanded}
+        onToggleExpanded={traderLiveTv.toggleExpanded}
+        onToggle={traderLiveTv.toggle}
+        onOff={traderLiveTv.off}
+      />
       {/* 중·러·이·북 감시 — 왼쪽 독 한 칸·메뉴·폰 더보기에서 여는 꽉 찬 상황판. Esc로 닫는다 */}
       {crinkWatchOpen ? (
         <Suspense fallback={null}>

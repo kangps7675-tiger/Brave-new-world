@@ -12,7 +12,9 @@
  *  - Bloomberg Television · Reuters · Al Jazeera English · DW News: `src/lib/news/videoFeedCatalog.ts`의
  *    검증된 채널 ID를 그대로 쓴다.
  *  - Yahoo Finance · Sky News: 2026-12-27 `@YahooFinance`·`@SkyNews` 공식 채널 페이지에서 확인한 ID.
- *  - 연합뉴스TV · 日テレNEWS: 2026-12-27 공식 채널 페이지와 oEmbed `author_name` 응답으로 확인한 ID.
+ *  - 연합인포맥스(연합뉴스경제TV) · 日テレNEWS: 2026-12-27 공식 채널 페이지와 oEmbed `author_name` 응답으로 확인한 ID.
+ *    연합인포맥스: 필성 지시로 「연합뉴스TV」 대신 연합뉴스경제TV(연합인포맥스 공식 경제·금융 방송)로 교체.
+ *    채널 `UC6kZpTl39-_SqfBrF1-N2oQ` — 2026-12-27 18:55 KST 실측 라이브(`연합뉴스경제TV LIVE`), oEmbed author_name `연합뉴스경제TV`.
  */
 
 export type TraderLiveTvChannel = {
@@ -93,14 +95,14 @@ export const TRADER_LIVE_TV_CHANNELS: readonly TraderLiveTvChannel[] = [
     noteEn: "Event lives, not always on",
   },
   {
-    id: "yonhap-news-tv",
-    nameKo: "연합뉴스TV",
-    nameEn: "Yonhap News TV",
-    handle: "@yonhapnewstv23",
-    channelId: "UCTHCOPwqNfZ0uiKOvFyhGwg",
-    authorName: "연합뉴스TV",
-    noteKo: "24시간 한국어 뉴스",
-    noteEn: "24/7 Korean news",
+    id: "yonhap-infomax",
+    nameKo: "연합인포맥스 (연합뉴스경제TV)",
+    nameEn: "Yonhap Infomax",
+    handle: "@연합뉴스경제TV",
+    channelId: "UC6kZpTl39-_SqfBrF1-N2oQ",
+    authorName: "연합뉴스경제TV",
+    noteKo: "연합인포맥스 경제·금융 방송",
+    noteEn: "Yonhap Infomax markets broadcast",
   },
   {
     id: "ntv-news",
@@ -114,9 +116,87 @@ export const TRADER_LIVE_TV_CHANNELS: readonly TraderLiveTvChannel[] = [
   },
 ];
 
+export type OfficialLiveEventChannel = TraderLiveTvChannel & {
+  /** 스위처 버튼에 쓰는 짧은 라벨 — 예: "BOK LIVE" */
+  liveLabel: string;
+};
+
+/**
+ * 중앙은행 공식 라이브 채널 5종 — 2026-12-27 필성 지시(「평소엔 숨기고 실제 라이브 발표가 떴을 때만 자동 등장」).
+ *
+ * 기존 상시 뉴스 8채널(`TRADER_LIVE_TV_CHANNELS`)과 일부러 분리한다. 이 채널들은 LIVE 확인이 된 때만
+ * 스위처 버튼(`● BOK LIVE` 등)이 나타나고, 아니면 UI에 100% 숨긴다. 연동: `useTraderLiveTv`의
+ * `useOfficialLiveChannels`(5분 폴링·CDN 300초 캐시) → `shouldAutoExpandBroadcast(liveBroadcasts)`.
+ *
+ * oEmbed author_name은 2026-12-27 각 채널 최근 영상의 oEmbed로 실측 확인했다.
+ */
+export const OFFICIAL_LIVE_EVENT_CHANNELS: readonly OfficialLiveEventChannel[] = [
+  {
+    id: "bok-live",
+    nameKo: "한국은행",
+    nameEn: "Bank of Korea",
+    handle: "@theBankofKoreakr",
+    channelId: "UCyK8niZNIfBTgRNkuURdoXA",
+    authorName: "한국은행",
+    noteKo: "한국은행 공식 라이브",
+    noteEn: "Bank of Korea official live",
+    liveLabel: "BOK LIVE",
+  },
+  {
+    id: "fed-live",
+    nameKo: "미 연준",
+    nameEn: "Federal Reserve",
+    handle: "@federalreserve",
+    channelId: "UCAzhpt9DmG6PnHXjmJTvRGQ",
+    authorName: "Federal Reserve",
+    noteKo: "미 연준 공식 라이브",
+    noteEn: "Federal Reserve official live",
+    liveLabel: "Fed LIVE",
+  },
+  {
+    id: "ecb-live",
+    nameKo: "유럽중앙은행",
+    nameEn: "European Central Bank",
+    handle: "@ecbeuro",
+    channelId: "UCXB8fM4VyQubRu3UVGhd3wA",
+    authorName: "European Central Bank",
+    noteKo: "유럽중앙은행 공식 라이브",
+    noteEn: "European Central Bank official live",
+    liveLabel: "ECB LIVE",
+  },
+  {
+    id: "boj-live",
+    nameKo: "일본은행",
+    nameEn: "Bank of Japan",
+    handle: "@BOJchannel",
+    channelId: "UC32Yu7NyStgmKYsXvYofPvQ",
+    authorName: "BOJchannel【日本銀行動画チャンネル】",
+    noteKo: "일본은행 공식 라이브",
+    noteEn: "Bank of Japan official live",
+    liveLabel: "BOJ LIVE",
+  },
+  {
+    id: "boe-live",
+    nameKo: "영국은행",
+    nameEn: "Bank of England",
+    handle: "@bankofenglanduk",
+    channelId: "UCY70MMJ8Rj4wtwt7bVN6hIA",
+    authorName: "Bank of England",
+    noteKo: "영국은행 공식 라이브",
+    noteEn: "Bank of England official live",
+    liveLabel: "BoE LIVE",
+  },
+];
+
+/** 공식 라이브 포함 모든 허용 채널 (상시 8 + 중앙은행 5) */
+export const ALL_TRADER_LIVE_TV_CHANNELS: readonly TraderLiveTvChannel[] = [
+  ...TRADER_LIVE_TV_CHANNELS,
+  ...OFFICIAL_LIVE_EVENT_CHANNELS,
+];
+
 export function liveTvChannelById(id: string | null | undefined): TraderLiveTvChannel | null {
   if (!id) return null;
-  return TRADER_LIVE_TV_CHANNELS.find((channel) => channel.id === id) ?? null;
+  return ALL_TRADER_LIVE_TV_CHANNELS.find((channel) => channel.id === id) ?? null;
 }
 
 /** 공식 채널의 LIVE 페이지 — 오프라인일 때의 폴백 링크 */
@@ -129,17 +209,21 @@ export function liveTvWatchUrl(videoId: string): string {
 }
 
 /**
- * 실제 재생 URL — 사용자가 채널 버튼을 누른 뒤에만 붙는다.
+ * 실제 재생 URL — 사용자가 채널 버튼을 누르거나 3키 자동 시작으로 붙는다.
  * 소리+영상 그대로: autoplay=1 · mute=0. 음량·음소거는 YouTube 공식 플레이어 컨트롤이 맡는다.
+ * `enablejsapi=1`은 브라우저가 자동 재생을 막았는지(playerState)를 부모가 조용히 알아채
+ * 「소리 켜기」 대기 상태를 그리기 위한 것이다(2026-12-27).
  */
-export function liveTvEmbedUrl(videoId: string): string {
+export function liveTvEmbedUrl(videoId: string, origin?: string): string {
   const params = new URLSearchParams({
     autoplay: "1",
     mute: "0",
     rel: "0",
     modestbranding: "1",
     playsinline: "0",
+    enablejsapi: "1",
   });
+  if (origin) params.set("origin", origin);
   return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
 }
 
@@ -227,7 +311,7 @@ export function parseYoutubeOEmbed(json: unknown, videoId: string): ParsedOEmbed
 }
 
 function normalizeAuthor(name: string): string {
-  // 한글·일본어 등 비라틴 문자도 살린다 — "연합뉴스TV"·"日テレNEWS" 같은 공식 이름 비교용
+  // 한글·일본어 등 비라틴 문자도 살린다 — "연합뉴스경제TV"·"日テレNEWS" 같은 공식 이름 비교용
   return name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
@@ -353,5 +437,87 @@ export function liveTvRenderPlan(
     showIframe: Boolean(liveVideoId),
     embedUrl: liveVideoId ? liveTvEmbedUrl(liveVideoId) : null,
   };
+}
+
+/* ── iframe 자동 재생 확인(postMessage) ──────────────────────── */
+
+/** YouTube 임베드 iframe이 메시지를 보내 오는 출처 */
+export const YOUTUBE_EMBED_ORIGINS: readonly string[] = [
+  "https://www.youtube-nocookie.com",
+  "https://www.youtube.com",
+];
+
+/** iframe에 「듣고 있다」고 알려 playerState 정보를 받기 시작한다 */
+export function liveTvListeningMessage(): string {
+  return JSON.stringify({ event: "listening", id: "ccg-trader-live-tv", channel: "widget" });
+}
+
+/** 사용자가 「소리 켜기」를 눌렀을 때 보내는 재생 명령 */
+export function liveTvPlayCommand(): string {
+  return JSON.stringify({ event: "command", func: "playVideo", args: [] });
+}
+
+export function liveTvUnmuteCommand(): string {
+  return JSON.stringify({ event: "command", func: "unMute", args: [] });
+}
+
+export type ParsedYoutubeIframeMessage = {
+  event: string | null;
+  /** -1 시작 전 · 0 종료 · 1 재생 중 · 2 일시정지 · 3 버퍼링 · 5 준비됨 */
+  playerState: number | null;
+};
+
+/**
+ * YouTube iframe API가 postMessage로 보내는 JSON 문자열을 읽는다.
+ * `onStateChange`는 info가 숫자, `infoDelivery`는 info.playerState가 숫자다. 다른 모양·비JSON은 조용히 무시.
+ */
+export function parseYoutubeIframeMessage(data: unknown): ParsedYoutubeIframeMessage {
+  if (typeof data !== "string" || data.length === 0 || data[0] !== "{") {
+    return { event: null, playerState: null };
+  }
+  try {
+    const obj = JSON.parse(data) as { event?: unknown; info?: unknown } | null;
+    if (!obj || typeof obj !== "object") return { event: null, playerState: null };
+    const event = typeof obj.event === "string" ? obj.event : null;
+    let playerState: number | null = null;
+    if (typeof obj.info === "number") {
+      playerState = obj.info;
+    } else if (obj.info && typeof obj.info === "object") {
+      const state = (obj.info as { playerState?: unknown }).playerState;
+      if (typeof state === "number") playerState = state;
+    }
+    return { event, playerState };
+  } catch {
+    return { event: null, playerState: null };
+  }
+}
+
+/* ── 끄기 기억(localStorage) — 3키 자동 시작 판단 ────────────── */
+
+export const TRADER_LIVE_TV_PREF_KEY = "ccg-trader-live-tv-pref-v1";
+
+/** 사용자가 직접 남긴 선택 — "off"면 3키에 들어가도 자동 시작하지 않는다 */
+export type TraderLiveTvPref = "on" | "off";
+
+export function parseTraderLiveTvPref(raw: string | null | undefined): TraderLiveTvPref | null {
+  if (raw === "on" || raw === "1") return "on";
+  if (raw === "off" || raw === "0") return "off";
+  return null;
+}
+
+/**
+ * 3키(트레이더 월)에 들어왔을 때 방송을 소리 켬으로 자동 시작할지.
+ * PC 데스크톱(!blocked)에서 사용자가 직접 ×·🔇로 끈 적(pref "off")이 없을 때만 시작한다.
+ * 모바일(blocked)·랜딩 가림(hidden)·다른 모드에서는 절대 시작하지 않는다.
+ */
+export function shouldAutoStartTraderLiveTv(args: {
+  mode: string;
+  pref: TraderLiveTvPref | null;
+  blocked: boolean;
+  hidden?: boolean;
+}): boolean {
+  if (args.mode !== "trader") return false;
+  if (args.blocked || args.hidden) return false;
+  return args.pref !== "off";
 }
 

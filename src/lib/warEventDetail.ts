@@ -12,8 +12,9 @@
 import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
 import { CONFLICT_CATEGORY_LABEL, CONFLICT_THEATER_LABEL } from "@/lib/conflictEvents/categoryKeywords";
 import { confidenceLabel } from "@/lib/conflictEvents/confidence";
-import type { EuropeDroneIncidentHtmlMarker } from "@/components/globe/types";
+import type { EuropeDroneIncidentHtmlMarker, RussiaStrikeIncidentHtmlMarker } from "@/components/globe/types";
 import { DRONE_INCIDENT_KIND_LABEL } from "@/data/europeDroneIncursionSeed";
+import { RUSSIA_STRIKE_KIND_LABEL } from "@/data/russiaStrikeIncidentsSeed";
 import { warEventHeading } from "@/lib/warEventMarker";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsSpotItem } from "@/lib/newsSpotCluster";
@@ -236,6 +237,75 @@ export function warEventDetailFromEuropeDrone(
     lat: incident.lat,
     lng: incident.lng,
     isDrone: true,
+  };
+}
+
+/**
+ * 우크라 → 러시아(점령지 포함) 본토 타격(공개 보도 앵커 + GDELT 최신 속보) → 상세 카드.
+ * 러시아는 실시간 방공 경보를 공개하지 않으므로 궤적·탄착은 「미확인」으로 둔다.
+ * 시드 앵커만 남은 경우(라이브 GDELT 없음)는 「앵커만 (최근 24h GDELT 없음)」으로 솔직하게 표시한다.
+ */
+export function warEventDetailFromRussiaStrike(
+  incident: RussiaStrikeIncidentHtmlMarker,
+  lang: LabelLanguage,
+): WarEventDetail {
+  const kind = RUSSIA_STRIKE_KIND_LABEL[incident.kind] ?? { ko: incident.kind, en: incident.kind };
+  const occurred = fmtTime(incident.occurredAt ?? null);
+  const basisKo =
+    incident.provenance === "live-only"
+      ? "GDELT 속보 매칭 (라이브)"
+      : incident.provenance === "seed-source"
+        ? "시드 앵커에 1차 출처"
+        : "앵커만 (최근 24h GDELT 없음)";
+  const basisEn =
+    incident.provenance === "live-only"
+      ? "GDELT headline match (live)"
+      : incident.provenance === "seed-source"
+        ? "Primary source on seed anchor"
+        : "Anchor only (no fresh GDELT in 24 h)";
+  const facts: WarEventFact[] = [
+    { labelKo: "사건 유형", labelEn: "Event type", valueKo: kind.ko, valueEn: kind.en },
+    { labelKo: "지역", labelEn: "Location", valueKo: incident.titleKo, valueEn: incident.titleEn },
+    {
+      labelKo: "일시",
+      labelEn: "When",
+      valueKo: occurred ?? "미확인 (원본에 시각 없음)",
+      valueEn: occurred ?? "Unconfirmed (no time in source)",
+    },
+    { labelKo: "표시 근거", labelEn: "Basis", valueKo: basisKo, valueEn: basisEn },
+    {
+      labelKo: "궤적 · 탄착",
+      labelEn: "Trajectory · impact",
+      valueKo: "미확인 (러시아는 실시간 방공 경보를 공개하지 않음)",
+      valueEn: "Unconfirmed (Russia publishes no live air-defence feed)",
+    },
+  ];
+  const sources: WarEventSourceLink[] = [];
+  if (incident.gdeltSourceUrl) {
+    sources.push({
+      name: "GDELT",
+      url: incident.gdeltSourceUrl,
+      occurredAt: incident.occurredAt ?? null,
+      title: lang === "en" ? incident.titleEn : incident.titleKo,
+    });
+  }
+  return {
+    id: `war-event-${incident.id}`,
+    headingKo: "우크라 → 러시아 타격",
+    headingEn: "Ukraine → Russia strike",
+    category: incident.kind,
+    titleKo: incident.titleKo,
+    titleEn: incident.titleEn,
+    regionKo: incident.titleKo,
+    regionEn: incident.titleEn,
+    occurredAt: incident.occurredAt ?? null,
+    bodyKo: `${incident.bodyKo} · 보도 · 미확인`,
+    bodyEn: `${incident.bodyEn} · reported · unverified`,
+    facts,
+    sources,
+    lat: incident.lat,
+    lng: incident.lng,
+    isDrone: incident.kind === "drone",
   };
 }
 

@@ -7,7 +7,9 @@
  * 지키는 것
  *  - 숫자는 기존 `/api/stock-tickers`·`/api/stock-tickers/history`가 준 값만 쓴다. 심볼이 없으면
  *    대체 심볼을 쓰되 그 사실을 행에 적고, 대체도 없으면 「데이터 없음」으로 비운다.
- *  - 히트맵 타일 크기는 시가총액이 아니라 종목 수 기준 동일 비중이다(시총 데이터 없음).
+ *  - 히트맵 타일 크기는 `TraderHeatmap`이 실제 시가총액(Yahoo quote marketCap)에 비례한
+ *    squarified treemap으로 배치한다(`traderTreemap.ts`). 시총을 못 가져온 종목은 면적 비례에서
+ *    빼고 「시총 미확인」 별도 구역에 두며, 하나도 없으면 종목 수 기준 같은 크기로 그린다.
  *  - 색은 상승 초록 · 하락 빨강 고정(글로벌 트레이딩 월 관례). 값이 없으면 중립 회색 + 「—」.
  *  - 매수·매도·추천 문구를 만들지 않는다.
  */
@@ -352,6 +354,12 @@ export type HeatmapTileModel = {
   name: string;
   changePercent: number | null;
   price: number | null;
+  /** 실제 시가총액(달러). 응답에 없거나 양수가 아니면 null — 「시총 미확인」 */
+  marketCap: number | null;
+  /** 시세 기준일 YYYY-MM-DD (없으면 null) */
+  asOf: string | null;
+  /** 마지막 체결 시각 ISO 8601 (없으면 null) */
+  quoteTime: string | null;
   tone: HeatmapTone;
   bg: string;
   fg: string;
@@ -408,6 +416,11 @@ export function buildHeatmapModel(
           ? row.changePercent
           : null;
       const price = row && typeof row.price === "number" && Number.isFinite(row.price) ? row.price : null;
+      // 실제 시가총액만 쓴다 — 유한한 양수가 아니면 null(0·추정치로 면적을 만들지 않는다)
+      const marketCap =
+        row && typeof row.marketCap === "number" && Number.isFinite(row.marketCap) && row.marketCap > 0
+          ? row.marketCap
+          : null;
       const color = heatmapColorForChange(pct);
       total += 1;
       if (pct != null) {
@@ -420,6 +433,9 @@ export function buildHeatmapModel(
         name: row?.label?.trim() || tickerDisplayName(symbol, lang),
         changePercent: pct,
         price,
+        marketCap,
+        asOf: typeof row?.asOf === "string" && row.asOf ? row.asOf : null,
+        quoteTime: typeof row?.quoteTime === "string" && row.quoteTime ? row.quoteTime : null,
         tone: color.tone,
         bg: color.bg,
         fg: color.fg,
@@ -582,6 +598,7 @@ export function sameTickerRow(a: StockTickerItem, b: StockTickerItem): boolean {
     a.symbol === b.symbol &&
     a.price === b.price &&
     a.changePercent === b.changePercent &&
+    (a.marketCap ?? null) === (b.marketCap ?? null) &&
     (a.stale ?? false) === (b.stale ?? false) &&
     (a.asOf ?? null) === (b.asOf ?? null) &&
     (a.quoteTime ?? null) === (b.quoteTime ?? null) &&
