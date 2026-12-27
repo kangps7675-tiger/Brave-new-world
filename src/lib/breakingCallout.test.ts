@@ -7,10 +7,12 @@ import {
   BREAKING_SHOW_MS,
   breakingCandidates,
   createBreakingTracker,
+  isCityFallNewsItem,
   distanceKm,
   type BreakingCandidate,
 } from "./breakingCallout";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
+import type { StackItem } from "@/lib/incidentStack/build";
 
 const T0 = Date.parse("2026-12-07T00:00:00Z");
 const callout = (id: string): EventCallout => ({ id, lat: 0, lng: 0, title: id, body: "", meta: "방금", source: "x" });
@@ -84,3 +86,46 @@ describe("새 속보 콜아웃 규칙", () => {
     expect(breakingCandidates([minor], [], "ko")).toEqual([]);
   });
 });
+
+describe("도시 함락 뉴스 콜아웃 후보", () => {
+  const rss = (over: Partial<StackItem>): StackItem =>
+    ({
+      id: "rss:1",
+      source: "rss",
+      at: T0,
+      title: "Pokrovsk falls to Russian forces",
+      place: "Pokrovsk",
+      lat: 48.28,
+      lng: 37.18,
+      sea: null,
+      ...over,
+    }) as StackItem;
+
+  it("뉴스 속보가 도시 함락이면 후보가 되고 콜아웃은 그 좌표에 붙는다", () => {
+    const out = breakingCandidates([], [], "ko", [rss({})]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ id: "rss:1", lat: 48.28, lng: 37.18 });
+    expect(out[0]!.callout.title).toContain("Pokrovsk");
+  });
+
+  it("번역 제목만 한국어여도 원문 제목이 함락이면 후보다", () => {
+    expect(isCityFallNewsItem(rss({ title: "포크로우스크, 러시아군에 넘어가", titleEn: "Pokrovsk falls to Russian forces" }))).toBe(true);
+  });
+
+  it("함락이 아닌 뉴스·좌표 없는 뉴스·RSS가 아닌 항목은 후보가 아니다", () => {
+    expect(breakingCandidates([], [], "ko", [rss({ title: "Oil falls to $60 as war fears ease" })])).toHaveLength(0);
+    expect(breakingCandidates([], [], "ko", [rss({ lat: Number.NaN })])).toHaveLength(0);
+    expect(breakingCandidates([], [], "ko", [rss({ source: "ukmto" })])).toHaveLength(0);
+  });
+
+  it("처음 목록은 기준선이라 이미 있던 함락 속보는 띄우지 않고, 새로 온 것만 띄운다", () => {
+    const t = createBreakingTracker();
+    const old = breakingCandidates([], [], "ko", [rss({ id: "rss:old" })]);
+    t.ingest(old, T0);
+    expect(t.tick(T0, free)).toBeNull();
+    const next = breakingCandidates([], [], "ko", [rss({ id: "rss:old" }), rss({ id: "rss:new", title: "Kupiansk falls to Russian forces", lat: 49.7, lng: 37.6 })]);
+    t.ingest(next, T0 + 1000);
+    expect(t.tick(T0 + 1000, free)).toMatchObject({ type: "show", callout: { id: "rss:new" } });
+  });
+});
+

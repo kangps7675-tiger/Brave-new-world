@@ -4,6 +4,7 @@ import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise"
 import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import { isStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
 import { assessGlobalBallisticLaunch, isBallisticMissileTopicText } from "@/lib/globalMissileWatch";
+import { isCityFallText } from "@/lib/cityFallFlash";
 
 /**
  * 위쪽 가운데 경보를 띄울 만한 속보인가.
@@ -11,7 +12,8 @@ import { assessGlobalBallisticLaunch, isBallisticMissileTopicText } from "@/lib/
  * 새 속보가 들어올 때마다 화면 테두리가 타오르고 배너가 서면 정작 큰 일이 묻힌다.
  * 그래서 속보마다 심각도를 매기고, 가장 큰 것만 위쪽 가운데로 올린다.
  *   4  전선의 실제 전투·타격·피해·기동: 공습·폭격·포격·미사일·드론 타격·총격·교전·기습·돌격·공세,
- *      폭발·사상·파괴·격추·격침, 전선 진격·돌파·점령·탈환·후퇴·철수·반격·포위·고립·도하·상륙.
+ *      폭발·사상·파괴·격추·격침, 전선 진격·돌파·점령·탈환·후퇴·철수·반격·포위·고립·도하·상륙,
+ *      도시 함락·장악(`lib/cityFallFlash`).
  *      같은 순간에 다른 속보가 함께 와도 이것이 먼저 올라간다.
  *   3  요란하게 띄운다: 핵 실험·경보, 북한 탄도미사일 발사, 쿠데타·계엄·테러·인질,
  *      신무기(시험·실전배치·첫 사용·개발 발표), 군사교리·핵 사용 원칙 변경, 봉쇄·통항 중단,
@@ -128,7 +130,7 @@ const KINETIC_FALSE_FRIEND_RE = new RegExp(
     String.raw`\b(?:talks?|negotiations?|peace\s+talks?|trade\s+talks?|diplomatic|tech(?:nology)?|technological|scientific|medical|research|career|political|policy)\s+advances?\b|\badvances?\s+(?:in|on)\s+(?:talks?|negotiations?|technology|science|medicine|research|ai|trade)\b`,
     String.raw`\b(?:scientific|medical|tech(?:nology)?|technological|research|diplomatic|cancer|ai)\s+breakthroughs?\b|\bbreakthroughs?\s+(?:in|for)\s+(?:cancer|medicine|science|technology|ai|disease|treatment)\b`,
     // 체포·압수·해방·후퇴·철수의 다른 뜻
-    String.raw`\b(?:suspect|suspects|gunman|shooter|fugitive|criminal|smuggler)\s+captured\b|\bcaptured\s+on\s+(?:video|camera|film|tape)\b|\bcaptured\s+the\s+(?:moment|market|audience|imagination|attention|headlines?)\b`,
+    String.raw`\b(?:suspect|suspects|gunman|shooter|fugitive|criminal|smuggler)\s+captured\b|\bcaptured\s+(?:the\s+)?(?:suspects?|gunman|shooter|fugitives?|criminals?|smugglers?)\b|\bcaptured\s+on\s+(?:video|camera|film|tape)\b|\bcaptured\s+the\s+(?:moment|market|audience|imagination|attention|headlines?)\b`,
     String.raw`\b(?:police|customs|authorities|officials|prosecutors)\s+(?:have\s+|has\s+)?seized\b|\bseized\s+(?:drugs?|cocaine|heroin|fentanyl|meth|methamphetamine|contraband|cash|assets?|property|funds?|bank\s+accounts?|records?|phones?|computers?|documents?|migrants?|power|control\s+of\s+the\s+government)\b`,
     String.raw`\bliberated\s+from\s+(?:prison|slavery|debt|poverty)\b`,
     String.raw`\b(?:economic|market|consumer|business|investor|sales|profit|spending|policy)\s+retreat(?:s|ed)?\b|\bretreat(?:s|ed)?\s+from\s+(?:talks?|negotiations?|peace\s+talks?|the\s+deal|the\s+agreement|the\s+treaty|paris|commitments?|alliance|nato)\b`,
@@ -265,6 +267,8 @@ export function bannerSeverity(item: SeverityInput): BannerSeverity {
     // 제목이 먼저이고, 전선 속보(«front»)만 본문까지 본다.
     // 타격은 제목이 말해야 한다. 본문 어딘가의 «hit»·«killed» 한 낱말로는 경보를 세우지 않는다.
     if (isKineticText(item.title) || (item.category === "front" && isKineticText(blob))) return 4;
+    // 도시 함락·장악(«falls to»·«함락»·«full control of») — 점령 낱말이 없어도 전선 경보다
+    if (isCityFallText(item.title, blob)) return 4;
   }
 
   // 거시경제 큰 속보: 금리 결정·긴급 조치·디폴트·뱅크런·증시 거래 정지. «경고»가 결과 뒤에 붙는 제목이 많아

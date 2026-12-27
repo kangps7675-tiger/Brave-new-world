@@ -1331,6 +1331,16 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 
 필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.
 
+## 전선 도시 함락은 Flash 경보와 콜아웃으로 띄운다 (2026-12-27, 필성 지시)
+
+「전선에서 도시 함락 같은 속보가 뜨면 Flash 알람이 뜨면서 콜아웃이 뜨게」. 점령·탈환·captured는 이미 전선 낱말이라 경보(심각도 4)였는데, 「Pokrovsk falls to Russian forces」·「러시아군 포크로우스크 함락」·「Russia claims full control of …」는 심각도 1이라 경보도 콜아웃도 없었다. 콜아웃 후보는 Liveuamap 큰 타격과 선박 피격뿐이라 뉴스로 들어온 함락은 후보가 될 수 없었다.
+- **판별(`src/lib/cityFallFlash.ts`, `isCityFallText`)**: 제목에 함락 표현(`falls to`·`fall of <지명>`·`takes/claims full control of`·`overrun`·「함락」·「완전 장악」·「손에 넘어」)이 있고, 제목이나 본문에 무장 세력·전선 낱말(군·반군·전선, 교전국·전쟁 지역 이름 포함)이 같이 있어야 한다. 시장·기업·교도소·스포츠 같은 다른 뜻(`stock falls to`, `takes control of company board`, `$60`·`%`)과 미래형·경고·미확인(`could fall`, 「우려」)은 뺀다.
+- **경보**: `bannerSeverity`가 이 판별을 통과한 제목을 4로 올린다(`isKineticText` 바로 뒤). 위쪽 가운데 Flash 배너·테두리·소리는 기존 경보 길 그대로다.
+- **콜아웃**: `breakingCandidates`가 네 번째 인자 `news`(속보 수신함 `deskItems`)에서 RSS 속보 중 함락 제목(`isCityFallNewsItem`, 원문·번역 제목 중 하나만 맞아도 됨)을 후보에 더한다. 나머지 규칙은 그대로다: 화면을 연 뒤 새로 온 것만, 1시간 안, 동시에 하나, 250km 안은 「같은 지역 N건 더」로 합침, 15초, 지구본을 만지는 동안은 미룸. 콜아웃 배지는 수신함 카드와 같은 판정(확인·유력·단독 보도·자료 없음)이다.
+- **같이 고친 것**: 「Police captured suspect in Kyiv」처럼 `captured` 뒤에 용의자·범인이 오는 체포 기사가 전선 경보(4)로 올라가던 것을 빼 냈다(`captured suspect·gunman·fugitive…`).
+- **테스트**: `cityFallFlash.test.ts`, `bannerSeverity.test.ts`(도시 함락), `breakingCallout.test.ts`(후보·기준선).
+- **한계**: 화면은 보지 못했다(이 환경에 브라우저가 없다). RSS 속보 좌표는 제목·본문의 지명으로 찾은 값이라 같은 이름의 다른 도시에 찍힐 수 있고, 콜아웃은 그 좌표에 붙는다. 「Russia claims full control of …」처럼 한쪽 주장도 경보로 올리며, 판정 배지(단독 보도 등)로만 구분된다. 교전국·전쟁 지역 이름을 맥락으로 인정해서 그 나라 기업 기사가 「…takes control of」로 올라올 수 있어 기업 낱말 목록으로 막았지만 목록 밖 낱말은 샌다. 낱말 목록은 사례로 잡은 시작값이다.
+
 ## 속보 읽음 표시와 j/k 카드 이동 (2026-12-27, 필성 지시)
 
 속보 창에서 한 번 연 카드는 옅어지고(`data-flash-read`, 투명도 60%), 창 머리 건수 옆에 「안 읽음 N」이 붙는다(`data-desk-unread`). 읽음 목록은 `src/lib/flashRead.ts`(localStorage `vg_flash_read_v1`, 최대 500개, 오래된 것부터 버림)에만 두고 서버로 보내지 않는다. 지금 열려 있는 카드는 옅게 하지 않는다.
