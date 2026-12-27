@@ -105,6 +105,10 @@ export function layerIdFromStaticKind(kind: string): string | null {
       return "critical-minerals";
     case "lng-terminal":
       return "lng-terminals";
+    case "oil-refinery":
+      return "oil-refineries";
+    case "dam":
+      return "dams";
     case "cable-landing":
       return "submarine-cables";
     case "internet-exchange":
@@ -168,6 +172,14 @@ const LAYER_EXPLAIN: Record<string, Bi> = {
   "lng-terminals": {
     ko: "LNG(액화천연가스)를 싣고 내리는 터미널 위치입니다. GEM 공개 목록 기반입니다.",
     en: "LNG (liquefied natural gas) terminals from GEM.",
+  },
+  "oil-refineries": {
+    ko: "석유를 휘발유·경유 등으로 가공하는 정유공장 위치입니다. Climate TRACE(CC BY 4.0) 공개 목록 기반입니다.",
+    en: "Oil refineries from Climate TRACE (CC BY 4.0).",
+  },
+  "dams": {
+    ko: "저수용량 1,000백만㎥↑ 또는 높이 100m↑ 같은 대형 댐 위치입니다. Global Dam Watch v1.0(CC BY 4.0) 공개 목록 기반입니다.",
+    en: "Large dams (Global Dam Watch v1.0, CC BY 4.0).",
   },
   "gem-facilities": {
     ko: "발전·채굴·산업 시설 위치입니다. GEM(Global Energy Monitor)이 공개한 인프라 목록을 올립니다.",
