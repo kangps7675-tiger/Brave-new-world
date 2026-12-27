@@ -139,6 +139,24 @@ export const CLOUD_RASTER_OPACITY = [
   0,
 ] as const;
 
+/**
+ * 구름 껍데기(`cloudShell.ts`)가 멀리서 구름을 맡는 동안의 평면 구름 불투명도.
+ * 줌 2.4 아래는 껍데기가 그리고(0), 3.6에서 평면 타일이 이어받는다. 껍데기를 못 올린 환경은 위 CLOUD_RASTER_OPACITY 그대로다.
+ */
+export const CLOUD_RASTER_OPACITY_WITH_SHELL = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  2.4,
+  0,
+  3.6,
+  0.45,
+  4.4,
+  0.22,
+  6,
+  0,
+] as const;
+
 /** 웹 메르카토르 세계 반폭(m) — EPSG:3857 */
 const MERCATOR_HALF_WORLD = 20037508.342789244;
 
@@ -502,6 +520,36 @@ export function cloudBeforeId(map: CloudLayerMap): string | undefined {
 /** 지도별로 지금 올라가 있는 프레임 — 프레임이 바뀌면 소스를 갈아 끼운다 */
 const appliedFrames = new WeakMap<object, number>();
 
+/** 구름 껍데기가 텍스처까지 올린 지도 — 이때만 평면 구름이 멀리서 물러난다 */
+const shellActiveMaps = new WeakSet<object>();
+
+/**
+ * 구름 껍데기가 실제로 그릴 수 있게 되면 true, 내려가면 false. 이미 올라간 평면 구름의 불투명도도 바로 맞춘다.
+ * 껍데기가 텍스처를 못 받으면 부르지 않으므로 평면 구름이 예전처럼 전부 맡는다.
+ */
+export function setCloudShellActive(map: CloudLayerMap, active: boolean): void {
+  if (active) shellActiveMaps.add(map as object);
+  else shellActiveMaps.delete(map as object);
+  try {
+    const paintable = map as CloudLayerMap & {
+      setPaintProperty?: (layerId: string, name: string, value: unknown) => void;
+    };
+    if (paintable.getLayer(CLOUD_LAYER_ID)) {
+      paintable.setPaintProperty?.(
+        CLOUD_LAYER_ID,
+        "raster-opacity",
+        active ? CLOUD_RASTER_OPACITY_WITH_SHELL : CLOUD_RASTER_OPACITY,
+      );
+    }
+  } catch {
+    /* 스타일 교체 중이면 다음 적용 때 맞춰진다 */
+  }
+}
+
+export function isCloudShellActive(map: CloudLayerMap): boolean {
+  return shellActiveMaps.has(map as object);
+}
+
 export function removeCloudCover(map: CloudLayerMap): void {
   try {
     if (map.getLayer(CLOUD_LAYER_ID)) map.removeLayer?.(CLOUD_LAYER_ID);
@@ -547,7 +595,9 @@ export function applyCloudCover(
           type: "raster",
           source: CLOUD_SOURCE_ID,
           paint: {
-            "raster-opacity": CLOUD_RASTER_OPACITY,
+            "raster-opacity": shellActiveMaps.has(map as object)
+              ? CLOUD_RASTER_OPACITY_WITH_SHELL
+              : CLOUD_RASTER_OPACITY,
             "raster-resampling": "linear",
             "raster-fade-duration": 300,
           },
