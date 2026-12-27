@@ -39,6 +39,13 @@ const OBSERVE_NIGHT_OFF_KEY = "straitdesk-observe-night-off-v1";
  * 그 뒤 사용자가 범례에서 바꾼 값은 저장되어 그대로 존중된다.
  */
 const OBSERVE_GLOBAL_DEFAULT_ON_KEY = "straitdesk-observe-global-default-on-v1";
+/**
+ * 전략·군사시설 3D 기본 ON — 2026-12-27 필성 지시(「전략시설은 기본적으로 3d로 보여야」·「군사시설도 마찬가지」).
+ * 관측창 데스크톱 프리셋(observe-intel)이 새 방문자에게 이 두 레이어를 켜지만,
+ * 저장본이 남아 있는 데스크톱 재방문자(u39)에도 딱 한 번 맞춘다. 모바일 좁은 화면은 그대로 — 보호.
+ * 그 뒤 사용자가 레이어 패널·범례에서 끄면 저장값을 그대로 존중한다.
+ */
+const FACILITY_3D_DEFAULT_ON_KEY = "straitdesk-facility-3d-default-on-v1";
 /** 저장된 베이스맵 모드 읽기 — ultraLiteMode를 끌어오면 순환 참조가 되므로 키를 직접 본다 */
 const PERF_PREFS_STORAGE_KEY = "straitdesk-perf-v23";
 function readStoredBasemapMode(): "intel" | "terrain" {
@@ -479,8 +486,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showStrategicNuclearSites: true,
   /** 3대 핵잠 공개 확인 72h — 평소엔 0개라 첫 화면에 해가 없다 */
   showNuclearSubWatch: true,
-  /** CRINK 공개 핵심 기지 경량 3D — 배경 레이어, 기본 OFF */
-  showCrinkBases: false,
+  /** CRINK 공개 핵심 기지 경량 3D — 2026-12-27 기본 ON(관측창 데스크톱 프리셋·저장본 1회 정착, 모바일 첫 화면은 OFF 유지) */
+  showCrinkBases: true,
   showStrategicInfra: true,
   /** 주요국 전군 편제 — 배경 참조 레이어, 기본 OFF */
   showMajorMilitaryOob: false,
@@ -803,12 +810,34 @@ function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
   return prefs;
 }
 
+/**
+ * 전략·군사시설 3D — 데스크톱 저장본에 1회 ON 정착 (모바일 좁은 화면 제외).
+ * 저장본 v39에 showCrinkBases·showStrategicNuclearSites=false 가 남아 있어도
+ * 관측창 데스크톱 기본 화면에서 두 3D 레이어가 바로 보이게 한다.
+ */
+function settleFacility3dDefaultOn(prefs: LayerPrefs): LayerPrefs {
+  if (!shouldPersistLayerPrefs()) return prefs;
+  try {
+    if (localStorage.getItem(FACILITY_3D_DEFAULT_ON_KEY)) return prefs;
+    localStorage.setItem(FACILITY_3D_DEFAULT_ON_KEY, "1");
+    const device = readFirstVisitDevice();
+    // 모바일·좁은 화면은 가벼운 핵심만 유지 — 이 두 3D 레이어를 켜지 않는다
+    if (device.compact) return prefs;
+    return { ...prefs, showCrinkBases: true, showStrategicNuclearSites: true };
+  } catch {
+    /* ignore */
+  }
+  return prefs;
+}
+
 function settleLayerPrefDefaults(prefs: LayerPrefs): LayerPrefs {
   return stripLegacyConflictPrefs(
     settleObservationNightOff(
       settleObserveGlobalDefaultOn(
-        settleLogisticsInfraDefaultOff(
-          settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+        settleFacility3dDefaultOn(
+          settleLogisticsInfraDefaultOff(
+            settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+          ),
         ),
       ),
     ),
@@ -871,7 +900,7 @@ export function firstVisitLayerPrefs(base: LayerPrefs): LayerPrefs {
   // 저장된 prefs가 있으면 이 함수를 타지 않으므로 사용자가 켠 값은 건드리지 않는다.
   const device = readFirstVisitDevice();
   // OSINT 관측창·지형 보기 기본값 (2026-12-27).
-  //  · 관측창(데스크톱) — 야경 OFF, 신호 3+네트워크 4+에너지 4 등 25개(11개 핵심 범례)
+  //  · 관측창(데스크톱) — 야경 OFF, 신호 3+네트워크 4+에너지 4 등 27개(11개 핵심 범례 + 전략·군사시설 3D 2)
   //  · 모바일(좁은 화면) — 가벼운 핵심 신호만 ON, 무거운 인프라 선 OFF
   //  · 지형 — 전쟁 속보 중심, 인프라 선·점 OFF
   const withView = applyOsintViewPatch(next, osintViewRole({

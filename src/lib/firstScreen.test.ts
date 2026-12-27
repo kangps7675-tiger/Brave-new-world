@@ -116,8 +116,14 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     ] as const) {
       expect(v[k], k).toBe(false);
     }
-    // 속보 첫 화면이 내리던 레이어 가운데 관측창 프리셋이 다시 올리는 것은 항공모함·FIRMS·군용기다
-    const presetRaises = new Set<string>(["showUsCarriers", "showFirmsFires", "showMilitaryActivity"]);
+    // 속보 첫 화면이 내리던 레이어 가운데 관측창 프리셋이 다시 올리는 것은 항공모함·FIRMS·군용기·전략·군사시설 3D다
+    const presetRaises = new Set<string>([
+      "showUsCarriers",
+      "showFirmsFires",
+      "showMilitaryActivity",
+      "showStrategicNuclearSites",
+      "showCrinkBases",
+    ]);
     for (const k of FIRST_SCREEN_BREAKING_OFF) {
       if (presetRaises.has(k)) continue;
       expect(v[k], k).toBe(false);
@@ -141,6 +147,9 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     expect(v.showGpsInterference).toBe(true);
     expect(v.showGemCoalPlants).toBe(true);
     expect(v.showGemNuclear).toBe(true);
+    // 2026-12-27 필성 지시 — 전략시설·군사시설 3D는 데스크톱 첫 화면부터 기본 ON
+    expect(v.showStrategicNuclearSites).toBe(true);
+    expect(v.showCrinkBases).toBe(true);
     expect(v.showNightSide).toBe(false);
     expect(v.showTzevaAdom).toBe(false);
     expect(v.showNeptun).toBe(false);
@@ -151,13 +160,21 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
   it("첫 방문 기본 레이어는 OSINT 관측창 프리셋(인프라·항모·훈련구역·사건 콜아웃)만 올리고 나머지 배경·참조 레이어는 없다 (#502)", async () => {
     const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
-    // 항공모함 위치·FIRMS·군용기는 2026-12-27 관측창 프리셋이 의도적으로 남기는 항목이다
+    // 항공모함 위치·FIRMS·군용기·전략·군사시설 3D는 2026-12-27 관측창 프리셋이 의도적으로 남기는 항목이다
     for (const k of DEMOTED_BACKGROUND) {
-      if (k === "showUsCarriers" || k === "showMilitaryActivity") continue;
+      if (
+        k === "showUsCarriers" ||
+        k === "showMilitaryActivity" ||
+        k === "showStrategicNuclearSites"
+      ) {
+        continue;
+      }
       expect(v[k], k).toBe(false);
     }
     expect(v.showUsCarriers).toBe(true);
     expect(v.showMilitaryActivity).toBe(true);
+    expect(v.showStrategicNuclearSites).toBe(true);
+    expect(v.showCrinkBases).toBe(true);
     const ambient = new Set([
       "showCelestial",
       "showNightSide",

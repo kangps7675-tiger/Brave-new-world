@@ -1082,7 +1082,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [hoveredIslandBaseId, setHoveredIslandBaseId] = useState<string | null>(null);
   /** 지상 전략 시설 3D — 선택된 시설 id(클릭 시 배선 하이라이트·근거 카드) */
   const [selectedGroundFacilityId, setSelectedGroundFacilityId] = useState<string | null>(null);
-  /** 선택한 전략시설 좌표 — 줌 6.5~8.9에서도 이 시설 반경의 4축 배선망을 즉시 조회한다 */
+  /** 선택한 전략시설 좌표 — 줌 5.5~8.9에서도 이 시설 반경의 4축 배선망을 즉시 조회한다 */
   const [groundFocus, setGroundFocus] = useState<{ lat: number; lng: number } | null>(null);
   /**
    * 전략 핵시설 마커 클릭 — 같은 시설의 3D 매스·배선을 선택 상태로 올리고,
@@ -1780,7 +1780,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     }
     // 지상 전력 시설 3D 블록 — 클릭 픽킹 대상(getLayer 가드로 저줌에선 비용 0)
     if (!base.includes(GROUND_FACILITY_LAYER_ID)) base.push(GROUND_FACILITY_LAYER_ID);
-    // 전략 핵시설 전용 3D 매스(6.5+) — 클릭 픽킹 대상
+    // 전략 핵시설 전용 3D 매스(5.5+) — 클릭 픽킹 대상
     if (!base.includes(GROUND_STRATEGIC_NUCLEAR_LAYER_ID)) {
       base.push(GROUND_STRATEGIC_NUCLEAR_LAYER_ID);
     }
@@ -2168,9 +2168,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [mapLoaded, uiLang]);
 
   /* ── 지상 전략 시설 3D · 배선 · OSM 온디맨드 인프라 ──────────────────────────
-     줌 6.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
+     줌 5.5+ 일반 모드에서만 무장한다. 저사양(ultraLite)에서는 자료 요청도 하지 않는다. */
   const groundArmed = mapZoom >= GROUND_FACILITY_MIN_ZOOM;
-  // 선택한 시설이 있으면 줌 6.5~8.9에서도 그 시설 반경의 배선망을 바로 표시한다
+  // 선택한 시설이 있으면 줌 5.5~8.9에서도 그 시설 반경의 배선망을 바로 표시한다
   const groundOsmArmed =
     mapZoom >= GROUND_OSM_INFRA_MIN_ZOOM ||
     (selectedGroundFacilityId != null && mapZoom >= GROUND_FACILITY_MIN_ZOOM);
@@ -6588,7 +6588,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         <StrategicInfraLayer active={showStrategicInfra} lang={uiLang} />
         <MajorOobLayer active={showMajorMilitaryOob} lang={uiLang} onSelectSite={props.onSelectOobSite as ((siteId: string) => void) | undefined} />
 
-        {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 6.5+ 일반 모드 */}
+        {/* 지상 전력 시설 3D · 배선 · OSM 온디맨드 인프라 — 줌 5.5+ 일반 모드 */}
         <GroundInfraLayers
           facilityFc={groundFacilityFc}
           ambientWiringFc={groundAmbientWiringFc}
