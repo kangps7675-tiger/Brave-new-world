@@ -8,7 +8,7 @@ import { tickerDisplayName } from "@/lib/stockTickers";
 import { quoteStatusOf, quoteStatusLabel } from "@/lib/quoteStatus";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
-import { TRADER_WALL_GLOBAL_PANELS } from "@/lib/traderWall";
+import { TraderGlobalIndexTable } from "@/components/globe/traderWall/TraderGlobalIndexTable";
 import {
   formatWallChangePct,
   formatWallNewsTime,
@@ -24,7 +24,7 @@ import { relativeTime } from "@/lib/polymarket/spikeTrigger";
  * 첫 화면(3단 트레이딩 월)에는 시각적 핵심만 남기고, 자세한 것은 모두 여기 세 칸에 둔다.
  *   original  원문 — 좌·우 뉴스 불릿·FLASH [원문]을 누르면 제목·출처·시각·요약·원문 링크
  *   symbol    종목 상세 — 히트맵 타일·차트 행을 누르면 기존 호가창 스타일 차트(TickerOrderbookChartPanel)
- *   overview  심층·지수 — 글로벌 지수 전체 표 + 「심층 보드」(옛 11카드 상황판) 여는 단추
+ *   overview  심층·지수 — 글로벌 지수 전체 표 + 첫 화면 아래 「심층 보드」(옛 11카드 상황판)로 내려가는 단추
  *
  * 기본은 한 줄로 접혀 있다. props는 부모가 가진 상태만 받는 memo 조각이라 시세 폴링으로
  * 부모가 다시 그려도 열림·탭·고른 기사/종목·스크롤 위치가 그대로 남는다.
@@ -49,10 +49,6 @@ function linkHost(link: string): string | null {
     return null;
   }
 }
-
-const TRADER_WALL_GLOBAL_INDEX_ROWS = TRADER_WALL_GLOBAL_PANELS.flatMap((panel) =>
-  panel.rows.map((row) => ({ panelId: panel.id, panelTitleKo: panel.titleKo, panelTitleEn: panel.titleEn, row })),
-);
 
 export const TraderBottomDetail = memo(function TraderBottomDetail({
   lang,
@@ -355,33 +351,8 @@ export const TraderBottomDetail = memo(function TraderBottomDetail({
                   {en ? "prev-day · delay/closed on badge" : "전일 대비 · 지연·휴장은 배지에 표시"}
                 </span>
               </div>
-              <div className="mt-1.5 grid grid-cols-1 gap-x-3 gap-y-0.5 sm:grid-cols-2 lg:grid-cols-3" data-bottom-index-table>
-                {TRADER_WALL_GLOBAL_INDEX_ROWS.map(({ row, panelId }) => {
-                  const t = row.symbol ? tickers.get(row.symbol) : undefined;
-                  const pct = t && !t.stale ? t.changePercent : null;
-                  const tone = wallQuoteTone(pct);
-                  const toneClass =
-                    tone === "up" ? "text-cv-up" : tone === "down" ? "text-cv-down" : "text-cv-termMuted";
-                  const status = t ? quoteStatusOf(t) : null;
-                  return (
-                    <div
-                      key={`${panelId}-${row.id}`}
-                      data-bottom-index-row={row.id}
-                      className="flex min-w-0 items-center gap-1.5 border-b border-cv-termLine/50 py-0.5 font-mono text-micro leading-none"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-cv-termText">
-                        {en ? row.labelEn : row.labelKo}
-                      </span>
-                      <span className="shrink-0 tabular-nums text-cv-text2">
-                        {t ? formatWallPrice(t.price, row.unit) : en ? "Unverified" : "미확인"}
-                      </span>
-                      <span className={`w-[3.8rem] shrink-0 text-right font-bold tabular-nums ${toneClass}`}>
-                        {t ? formatWallChangePct(pct) : "—"}
-                      </span>
-                      {status ? <QuoteStatusBadge status={status} lang={lang} /> : null}
-                    </div>
-                  );
-                })}
+              <div className="mt-1.5">
+                <TraderGlobalIndexTable lang={lang} tickers={tickers} variant="bottom" />
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-cv-termLine pt-2">
@@ -391,8 +362,8 @@ export const TraderBottomDetail = memo(function TraderBottomDetail({
                   </p>
                   <p className="font-mono text-micro leading-snug text-cv-termMuted">
                     {en
-                      ? "Straits & logistics, energy, maritime, corridors, outages, macro desk, orderbook grid, prediction movers, triggers, filings, D-Day timeline. Loads only when opened."
-                      : "5대 해협·물류, 에너지, 해양, 회랑, 차단, 시장·거시, 원자재·국채·환율, 예측시장 급변, 공급망 트리거, 긴급공시, D-Day 타임라인. 누를 때만 불러옵니다."}
+                      ? "Straits & logistics, energy, maritime, corridors, outages, macro desk, orderbook grid, prediction movers, triggers, filings, D-Day timeline. Scroll down from the first screen — it is already open below."
+                      : "5대 해협·물류, 에너지, 해양, 회랑, 차단, 시장·거시, 원자재·국채·환율, 예측시장 급변, 공급망 트리거, 긴급공시, D-Day 타임라인. 첫 화면 아래로 스크롤하면 바로 보입니다."}
                   </p>
                 </div>
                 <button
@@ -401,7 +372,7 @@ export const TraderBottomDetail = memo(function TraderBottomDetail({
                   onClick={onOpenDeepBoard}
                   className={`shrink-0 rounded-[2px] border border-cv-amber/60 bg-cv-amber/10 px-2 py-1 font-mono text-micro font-semibold leading-none text-cv-amberText hover:bg-cv-amber/20 ${FOCUS_RING}`}
                 >
-                  {en ? "Open deep board ▸" : "심층 보드 열기 ▸"}
+                  {en ? "Go to deep board ▾" : "심층 보드로 내려가기 ▾"}
                 </button>
               </div>
 

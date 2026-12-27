@@ -86,7 +86,43 @@ describe("GET /api/trader-live", () => {
     expect(body.watchUrl).toBe("https://www.youtube.com/watch?v=QB5BNdBFujE");
     expect(body.sourceUrl).toContain(BLOOMBERG_ID);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(res.headers.get("cache-control")).toContain("no-store");
+    // 2026-12-27 — 중앙은행 공식 라이브 5채널 5분 폴링을 CDN 캐시(300초)로 묶는다(요청 폭탄 방지)
+    expect(res.headers.get("cache-control")).toContain("public");
+    expect(res.headers.get("cache-control")).toContain("s-maxage=300");
+    expect(res.headers.get("cache-control")).not.toContain("no-store");
+  });
+
+  it("중앙은행 공식 라이브 채널(fed-live)도 허용 목록에 있다 — 모르는 채널은 400", async () => {
+    const FED_ID = "UCAzhpt9DmG6PnHXjmJTvRGQ";
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const url = String(input);
+      if (url.includes("/oembed")) {
+        return jsonResponse({
+          title: "Federal Reserve Live",
+          author_name: "Federal Reserve",
+          type: "video",
+          html: '<iframe src="https://www.youtube.com/embed/ABCDEFGHIJK?feature=oembed"></iframe>',
+        });
+      }
+      const vid = '"videoId":"ABCDEFGHIJK"';
+      return htmlResponse(
+        [
+          `"channelId":"${FED_ID}"`,
+          '"videoPrimaryInfoRenderer":{"title":{"runs":[{"text":"FOMC press conference"}]},"viewCount":{"videoViewCountRenderer":{"viewCount":{"runs":[{"text":"120"},{"text":" watching now"}]},"isLive":true}}}',
+          Array.from({ length: 10 }).join(vid + ","),
+          vid,
+        ].join(""),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { GET } = await import("./route");
+    const res = await GET(request("fed-live"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { state: string; videoId: string | null };
+    expect(body.state).toBe("live");
+    expect(body.videoId).toBe("ABCDEFGHIJK");
+    const bad = await GET(request("not-a-channel"));
+    expect(bad.status).toBe(400);
   });
 
   it("오프라인이면 offline · videoId null이고 oEmbed는 부르지 않는다", async () => {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
 import {
-  TRADER_LIVE_TV_CHANNELS,
+  ALL_TRADER_LIVE_TV_CHANNELS,
   liveTvChannelById,
   liveTvChannelPageUrl,
   liveTvWatchUrl,
@@ -30,6 +30,14 @@ const OTHER_TTL_MS = 20_000;
 const FETCH_TIMEOUT_MS = 4_000;
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+
+/**
+ * 2026-12-27 — 중앙은행 공식 라이브 5채널 폴링(5분 주기)을 CDN 한 겹으로 묶는다.
+ * 요청 폭탄·과금 없음: 같은 답을 5분간 엣지가 그대로 돌려주고, 실패(unknown)도 조용히 숨김으로 끝난다.
+ */
+const LIVE_CDN_HEADERS = {
+  "Cache-Control": "public, s-maxage=300, stale-while-revalidate=120",
+};
 
 type CacheEntry = { at: number; status: TraderLiveStatus };
 
@@ -100,7 +108,7 @@ export async function GET(request: Request) {
   const channel = liveTvChannelById(searchParams.get("channel"));
   if (!channel) {
     return NextResponse.json(
-      { ok: false, error: "unknown_channel", allowed: TRADER_LIVE_TV_CHANNELS.map((c) => c.id) },
+      { ok: false, error: "unknown_channel", allowed: ALL_TRADER_LIVE_TV_CHANNELS.map((c) => c.id) },
       { status: 400, headers: NO_STORE_HEADERS },
     );
   }
@@ -109,11 +117,11 @@ export async function GET(request: Request) {
   if (hit) {
     const ttl = hit.status.state === "live" ? LIVE_TTL_MS : OTHER_TTL_MS;
     if (Date.now() - hit.at < ttl) {
-      return NextResponse.json(hit.status, { headers: NO_STORE_HEADERS });
+      return NextResponse.json(hit.status, { headers: LIVE_CDN_HEADERS });
     }
   }
 
   const status = await fetchLiveStatus(channel);
   cache.set(channel.id, { at: Date.now(), status });
-  return NextResponse.json(status, { headers: NO_STORE_HEADERS });
+  return NextResponse.json(status, { headers: LIVE_CDN_HEADERS });
 }
