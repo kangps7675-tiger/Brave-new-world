@@ -3777,9 +3777,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       const sin = sunSinForMap(m);
       if (sin == null) return;
       const zoom = readMapZoom(m);
-      const key = JSON.stringify(skyForView(basemapModeRef.current, sin, zoom));
+      const pitch = map.getPitch();
+      const key = JSON.stringify(skyForView(basemapModeRef.current, sin, zoom, pitch));
       if (key === lastKey) return;
-      if (applyBasemapSky(m, basemapModeRef.current, sin, zoom)) lastKey = key;
+      if (applyBasemapSky(m, basemapModeRef.current, sin, zoom, pitch)) lastKey = key;
     };
     const onZoom = () => {
       if (zoomTimer) return;
@@ -3791,9 +3792,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     apply();
     map.on("moveend", apply);
     map.on("zoom", onZoom);
+    map.on("pitch", onZoom);
     const id = window.setInterval(apply, 5 * 60 * 1000);
     return () => {
       map.off("moveend", apply);
+      map.off("pitch", onZoom);
       map.off("zoom", onZoom);
       if (zoomTimer) window.clearTimeout(zoomTimer);
       window.clearInterval(id);
@@ -4793,6 +4796,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       ) : null}
       <Map
         ref={mapRef}
+        maxPitch={85}
         mapStyle={mapStyleUrl}
         /**
          * 초기 style.json 이 커밋되기 전에 한 번 지난다 — 지구본 투영 주입과
