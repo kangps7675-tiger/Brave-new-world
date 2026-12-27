@@ -428,12 +428,52 @@ test.describe("스모크", () => {
     // 오른쪽 끝 여백(12px)만 남는다. 스크롤바가 있어도 통과하도록 24px까지는 봐준다
     expect(viewport!.width - (box!.x + box!.width)).toBeLessThanOrEqual(24);
 
+    // 2026-12-27 겹침 핫픽스 — 속보 창이 열려 있는 동안 전술 범례는 수신함 왼쪽으로 비켜 선다
+    const legend = page.locator("[data-tactical-legend-host]");
+    await expect(legend).toBeVisible({ timeout: 30_000 });
+    const legendLeft = (await legend.boundingBox())!;
+    expect(legendLeft.x + legendLeft.width, "전술 범례가 열린 속보 창과 겹친다").toBeLessThanOrEqual(box!.x + 1);
+
     // ① 닫기 — 속보 창이 빠지고 「속보」 여는 단추가 우측에 선다. 우측에 다른 도크는 뜨지 않는다
     await desk.getByRole("button", { name: /속보 창 닫기|Close the flash panel/i }).dispatchEvent("click");
     await expect(desk).toHaveCount(0, { timeout: 10_000 });
     const toggle = page.locator("[data-desk-inbox-toggle]");
     await expect(toggle).toBeVisible({ timeout: 10_000 });
     await expect(rightDock).toHaveCount(0);
+
+    // 2026-12-27 겹침 핫픽스 — 전술 범례·확대/축소·시그널 데스크 단추·속보 알림은 우측 한 기둥에서 겹침 0px
+    const zoom = page.locator("[data-tactical-zoom-slot] [data-floating-obstacle='map-zoom']");
+    const tracking = page.locator(
+      '[role="group"][aria-label="위치 추적"], [role="group"][aria-label="Position tracking"]',
+    );
+    await expect(zoom).toBeVisible({ timeout: 10_000 });
+    await expect(tracking).toBeVisible({ timeout: 10_000 });
+    const boxes = await Promise.all([
+      legend.boundingBox(),
+      zoom.boundingBox(),
+      toggle.boundingBox(),
+      tracking.boundingBox(),
+    ]);
+    for (const b of boxes) expect(b, "우측 기둥 요소 상자가 없다").not.toBeNull();
+    const [legendBox, zoomBox, toggleBox, trackingBox] = boxes as NonNullable<(typeof boxes)[number]>[];
+    const intersects = (
+      a: { x: number; y: number; width: number; height: number },
+      b: { x: number; y: number; width: number; height: number },
+    ) => !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+    expect(intersects(legendBox, toggleBox), "전술 범례가 시그널 데스크 단추와 겹친다").toBe(false);
+    expect(intersects(legendBox, zoomBox), "전술 범례가 확대/축소와 겹친다").toBe(false);
+    expect(intersects(toggleBox, zoomBox), "시그널 데스크 단추가 확대/축소와 겹친다").toBe(false);
+    expect(intersects(legendBox, trackingBox), "전술 범례가 속보 알림과 겹친다").toBe(false);
+    expect(intersects(toggleBox, trackingBox), "시그널 데스크 단추가 속보 알림과 겹친다").toBe(false);
+    // 같은 기둥 — 위에서부터 전술 범례 → 확대/축소 → 시그널 데스크 → 속보 알림
+    expect(legendBox.y + legendBox.height).toBeLessThanOrEqual(zoomBox.y + 1);
+    expect(zoomBox.y + zoomBox.height).toBeLessThanOrEqual(toggleBox.y + 1);
+    expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(trackingBox.y + 1);
+    // 오른쪽 끝 정렬
+    for (const b of [legendBox, zoomBox, toggleBox]) {
+      expect(viewport!.width - (b.x + b.width)).toBeGreaterThanOrEqual(0);
+      expect(viewport!.width - (b.x + b.width)).toBeLessThanOrEqual(40);
+    }
 
     // ② 다시 열기 — 속보 창이 돌아오고 여는 단추는 보이지 않게 된다(자리는 잡아 둔 채 invisible)
     await toggle.dispatchEvent("click");

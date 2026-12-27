@@ -26,8 +26,20 @@ const CAP_EXEMPT_KEYS = new Set<keyof LayerPrefs>([
   "showGscpiGauge",
   "showSesChip",
   "showLogisticsStress",
+  /**
+   * 지도에 선이 없는 「회랑」 탭 텍스트 토글 — 지도 레이어가 아니라 슬롯을 쓰지 않는다.
+   * 기본값 true라 관측창 프리셋(30)이 상한을 넘겨 정유시설·GEM 발전소가 밀려나지 않게 한다(2026-12-27).
+   */
+  "showAxisNetwork",
   /** 레이어가 아니라 군사 항공기 안의 표시 필터 */
   "showMilitaryAirCoreOnly",
+  /**
+   * AIS 표시 안의 세부 필터 — `showAis`가 켜져 있을 때 군함만/상선만 고를 뿐
+   * 따로 그려지는 레이어가 아니다. 레이어 슬롯을 쓰면 상한이 찰 때 가장 먼저 밀려
+   * 둘 다 꺼지고, 한쪽만 꺼지면 군함(또는 상선)이 통째로 걸러졌다(2026-12-27).
+   */
+  "showAisMilitary",
+  "showAisCommercial",
   /** 진영색 마스터 스위치 — 지도 데이터가 아니라 음영 표시를 한꺼번에 끄는 스위치 */
   "showFactionColors",
   /**
@@ -66,6 +78,34 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   /** 전술장(2키) 전군 편제 — 우선순위 목록에 없어서 상한이 차면 가장 먼저 밀려났다(2026-12-27) */
   "showMajorMilitaryOob",
   "showAis",
+  /** AIS 세부 필터 — 군함·상선. 상한이 차면 우선순위 밖이라 가장 먼저 밀려 꺼져 군함이 사라졌다(2026-12-27) */
+  "showAisMilitary",
+  "showAisCommercial",
+  // 2026-12-27 — 1키(관측창) 핵심 범례 11개의 인프라 키(정유·IXP·GEM 발전소 8종·대형 댐).
+  // 이 키들이 우선순위 밖이라, 상한이 차면 프리셋을 누를 때마다 정유시설·GEM 발전소가 먼저 밀려 꺼졌다.
+  "showOilRefineries",
+  "showInternetExchanges",
+  "showDams",
+  "showGemCoalPlants",
+  "showGemNuclear",
+  "showGemSolar",
+  "showGemWind",
+  "showGemHydro",
+  "showGemGeothermal",
+  "showGemBioenergy",
+  "showGemOilGasPlants",
+  // 2026-12-27 — 1키(관측창) 프리셋의 나머지 핵심 키도 앞으로: 해저케이블·항로·배관·LNG·데이터센터·IXP·GPS 교란·전략 핵시설·CRINK 기지 3D.
+  // 전술창에서는 OSINT_INFRA_KEYS로 꺼지므로, 전술창 상한 경쟁에서 자리를 다투지 않는다.
+  "showStrategicNuclearSites",
+  "showCrinkBases",
+  "showShippingLanes",
+  "showOilPipelines",
+  "showGasPipelines",
+  "showSubseaPipelines",
+  "showGpsInterference",
+  "showAiDataCenters",
+  "showSubmarineCables",
+  "showLngTerminals",
   // 그 밖의 지정학·배경
   "showDiplomaticTension",
   "showEastAsiaAdiz",
@@ -73,8 +113,6 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showAxisNetwork",
   "showMissileSilos",
   "showStrategicMissileBases",
-  "showStrategicNuclearSites",
-  "showCrinkBases",
   "showGdeltWar",
   "showGdeltOceanCompetition",
   "showReefWatch",
@@ -87,11 +125,7 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showPhilippinesMilitaryBases",
   "showAustraliaMilitaryBases",
   "showEasternNatoMilitaryBases",
-  "showShippingLanes",
   "showLogisticsRisk",
-  "showOilPipelines",
-  "showGasPipelines",
-  "showSubseaPipelines",
   "showCrinkInfraPower",
   "showCrinkInfraBorder",
   "showCrinkInfraDams",
@@ -102,7 +136,6 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showCrinkInfraRoad",
   "showCrinkInfraPipeline",
   "showCrinkInfraPowerLine",
-  "showGpsInterference",
   "showReconSatellites",
   "showAirTraffic",
   "showDisguisedVessels",
@@ -114,12 +147,9 @@ export const LAYER_CAP_KEEP_PRIORITY: Array<keyof LayerPrefs> = [
   "showNorthKoreaMissileTests",
   "showTelegramOsint",
   "showCriticalNodes",
-  "showAiDataCenters",
   "showBriTradeConnectivity",
   "showStrategicCorridors",
   "showUsDfcSupplyChain",
-  "showSubmarineCables",
-  "showLngTerminals",
   "showResources",
   "showGemOilGasExtraction",
   "showGemCoalMines",

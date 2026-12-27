@@ -47,7 +47,12 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     // 2026-12-27 필성 지시(「관측창엔 인프라랑 항모위치 훈련구역 사건 콜아웃 제외 안보이는걸로」, 「인텔모드 지도여야함」)
     expect(globeModeBasemap("observe")).toBe("intel");
     expect(GLOBE_MODES.observe.basemap).toBe("intel");
-    expect(observe.showAis).toBe(false);
+    // 2026-12-27 「항모는 관측과 전술에서 모두 보이는걸오」·「항모 및 주요함선」 — 관측창에도 군함 AIS·핵잠·전군 편제 ON
+    expect(observe.showAis).toBe(true);
+    expect(observe.showAisMilitary).toBe(true);
+    expect(observe.showAisCommercial).toBe(false);
+    expect(observe.showNuclearSubWatch).toBe(true);
+    expect(observe.showMajorMilitaryOob).toBe(true);
     expect(observe.showAirTraffic).toBe(false);
     expect(observe.showNightSide).toBe(false);
     // ① 11개 핵심 범례 — 신호 3(2026-12-27 최종 시안 「지구본에 나오게 해」)
@@ -94,6 +99,9 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     const tactical = globeModePatch("tactical");
     expect(tactical.showUkraineControl).toBe(true);
     expect(tactical.showAis).toBe(true);
+    // 2026-12-27 「전술 글고 주요 함정들 보이기로」 — AIS 세부 필터를 프리셋에 명시(상한에서 밀려 꺼지지 않게)
+    expect(tactical.showAisMilitary).toBe(true);
+    expect(tactical.showAisCommercial).toBe(true);
     expect(tactical.showMilitaryActivity).toBe(true);
     expect(tactical.showMilitaryExercises).toBe(true);
     expect(tactical.showLaunchHazards).toBe(true);

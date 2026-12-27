@@ -94,6 +94,12 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     toastEn: "Tactical view · faction colors, Ukraine front, strikes on Russia, Yemen–Saudi, UKMTO, satellite heat on",
     patch: {
       showAis: true,
+      // 2026-12-27 필성 지시 「전술 글고 주요 함정들 보이기로」 — AIS 세부 필터를 명시적으로 켠다.
+      // 이 둘은 기본값 true지만 상한(30) 유지 우선순위 목록에 없어서 전술 프리셋을 누르면
+      // 가장 먼저 밀려 꺼졌고, 한쪽만 켜지는 순간 군함·상선이 통째로 걸러졌다.
+      // 이제 프리셋에 넣고 LAYER_CAP_KEEP_PRIORITY에도 올려, 전술창에서 군함 AIS가 확실히 보인다.
+      showAisMilitary: true,
+      showAisCommercial: true,
       showMilitaryActivity: true,
       showUkraineControl: true,
       showMilitaryExercises: true,

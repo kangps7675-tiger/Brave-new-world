@@ -116,18 +116,29 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     ] as const) {
       expect(v[k], k).toBe(false);
     }
-    // 속보 첫 화면이 내리던 레이어 가운데 관측창 프리셋이 다시 올리는 것은 항공모함·FIRMS·군용기·전략·군사시설 3D다
+    // 속보 첫 화면이 내리던 레이어 가운데 관측창 프리셋이 다시 올리는 것은 항공모함·FIRMS·군용기·전략·군사시설 3D·
+    // 주요 함선(핵잠·전군 편제·군함 AIS)이다(2026-12-27 「항모는 관측과 전술에서 모두 보이는걸오」·「항모 및 주요함선」)
     const presetRaises = new Set<string>([
       "showUsCarriers",
       "showFirmsFires",
       "showMilitaryActivity",
       "showStrategicNuclearSites",
       "showCrinkBases",
+      "showNuclearSubWatch",
+      "showAis",
+      "showAisMilitary",
     ]);
     for (const k of FIRST_SCREEN_BREAKING_OFF) {
       if (presetRaises.has(k)) continue;
       expect(v[k], k).toBe(false);
     }
+    // 주요 함선 — 관측창 첫 방문부터 항모·핵잠·전군 편제·군함 AIS가 보인다(상선 AIS는 끔)
+    expect(v.showUsCarriers).toBe(true);
+    expect(v.showNuclearSubWatch).toBe(true);
+    expect(v.showMajorMilitaryOob).toBe(true);
+    expect(v.showAis).toBe(true);
+    expect(v.showAisMilitary).toBe(true);
+    expect(v.showAisCommercial).toBe(false);
     // ① 인프라
     expect(v.showSubmarineCables).toBe(true);
     expect(v.showShippingLanes).toBe(true);
