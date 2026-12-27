@@ -43,6 +43,8 @@ const PIPELINE_KINDS = new Set([
 const FLOW_ARC_KINDS = new Set(["axis-link"]);
 /** DFC·BRI */
 const CORRIDOR_KINDS = new Set(["bri-trade", "us-dfc-supply"]);
+/** 상업 해상 항로(shipping-lane·maritime-route) — maritime-flow 전용 레이어 */
+const MARITIME_KINDS = new Set(["shipping-lane", "maritime-route"]);
 
 /**
  * 해저 케이블 — 일반 path와 반대:
@@ -290,6 +292,23 @@ const PIPELINE_TABLE: Array<[number, number]> = [
   [10, 0.7],
   [14, 0.8],
 ];
+/**
+ * 해상 항로(maritime-flow) 코어 — 2026-12-27 「해상항로 레이어는 끊어지게 말고 부드럽게」.
+ * #1326 픽셀 상한(≤1.4px)은 그대로 지키되, 0.4px 바닥에 걸려 저투명과 겹쳐 점선처럼
+ * 끊겨 보이던 코어를 0.85px 이상으로 올려 이어지게 한다.
+ * Major(0.72) > Middle(0.52) > Minor(0.38) 위계는 strokeAngular 계수로 유지.
+ */
+const MARITIME_FACTOR_TABLE: Array<[number, number]> = [
+  [1.5, 0.95],
+  [3, 1.05],
+  [5, 1.2],
+  [7, 1.4],
+  [10, 1.65],
+  [14, 1.9],
+  [22, 1.9],
+];
+/** 해상 항로 코어 굵기 바닥(px) — 이 아래로 내려가면 서브픽셀 안티에일리어싱으로 끊겨 보인다 */
+export const MARITIME_PATH_WIDTH_FLOOR_PX = 0.85;
 
 /**
  * ⚠️ 중첩 순서가 중요하다.
@@ -315,6 +334,16 @@ export const PATH_LINE_WIDTH_BY_ZOOM: ZoomExpr = (() => {
       lerpTable(CORRIDOR_TABLE, z),
       ["==", ["get", "widthMode"], "pipeline"],
       lerpTable(PIPELINE_TABLE, z),
+      ["==", ["get", "widthMode"], "maritime"],
+      [
+        "min",
+        MAX_PATH_LINE_WIDTH_PX,
+        [
+          "max",
+          MARITIME_PATH_WIDTH_FLOOR_PX,
+          ["*", ["get", "strokeAngular"], lerpTable(MARITIME_FACTOR_TABLE, z)],
+        ],
+      ],
       [
         "min",
         MAX_PATH_LINE_WIDTH_PX,
@@ -326,33 +355,32 @@ export const PATH_LINE_WIDTH_BY_ZOOM: ZoomExpr = (() => {
 })();
 
 /**
- * 해상 항로 뒤 후광 굵기(px) — 코어(≤1.4px)의 1.4~2배 안에서 멈춘다.
- * (예전엔 strokeAngular × 5.6까지 그대로 커져 해상 항로가 굵은 띠로 번졌다)
+ * 해상 항로 뒤 후광 굵기(px) — 코어(0.85~1.4px)를 감싸는 은은한 실 띠. 2.8px 상한 유지.
+ * (예전엔 strokeAngular × 5.6까지 그대로 커져 해상 항로가 굵은 띠로 번졌다 — #1326에서 2.8px로 막음)
+ * 2026-12-27: 코어가 #1326에서 0.4px로 내려가 끊겨 보이던 것을 올리며, 후광을 줌 표 기반으로
+ * 넓게(1.9→2.8px) 두어 코어 가장자리를 부드럽게 감싼다.
  */
-const MARITIME_GLOW_FACTOR_TABLE: Array<[number, number]> = [
-  [2, 1.2], [6, 1.5], [10, 1.8],
+export const MARITIME_GLOW_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 1.9, 4, 2.1, 7, 2.4, 10, 2.6, 14, 2.8, 22, 2.8,
 ];
-export const MARITIME_GLOW_LINE_WIDTH_BY_ZOOM: ZoomExpr = (() => {
-  const stops: unknown[] = [];
-  for (const z of ZOOM_STOPS) {
-    if (z < 2) continue;
-    stops.push(z, [
-      "min",
-      2.8,
-      ["max", 0.6, ["*", ["get", "strokeAngular"], lerpTable(MARITIME_GLOW_FACTOR_TABLE, z)]],
-    ]);
-  }
-  return ["interpolate", ["linear"], ["zoom"], ...stops];
-})();
 
-/** 해상 항로 후광 불투명도·번짐 — 옅고 좁게 */
+/** 해상 항로 후광 불투명도 — 색 alpha(≈0.46)와 곱해져 실효 0.07~0.16의 은은한 번짐 */
 export const MARITIME_GLOW_OPACITY_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
-  2, 0.1, 8, 0.16,
+  1.5, 0.35, 3, 0.32, 6, 0.28, 10, 0.24, 14, 0.2, 22, 0.16,
 ];
 export const MARITIME_GLOW_BLUR_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
-  2, 0.5, 8, 1.0,
+  1.5, 0.6, 6, 0.85, 12, 1.0,
+];
+/**
+ * 해상 항로 코어 가장자리 번짐(px) — 0.85~1.4px 얇은 선의 픽셀 계단(끊김)을 눕힌다.
+ * 값이 크면 선이 뿌옇게 번지므로 0.35px 이하로만 둔다.
+ */
+export const MARITIME_CORE_BLUR_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"],
+  1.5, 0.2, 8, 0.3, 14, 0.35,
 ];
 
 /**
@@ -533,7 +561,9 @@ export function buildPathsGeoJson<T>(
               ? "corridor"
               : kind && FLOW_ARC_KINDS.has(kind)
                 ? "flow"
-                : "angular";
+                : kind && MARITIME_KINDS.has(kind)
+                  ? "maritime"
+                  : "angular";
       const properties = {
         index,
         color: accessors.color(item),

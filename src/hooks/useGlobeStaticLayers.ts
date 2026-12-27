@@ -13,6 +13,7 @@ import type {
 } from "@/data/geoTypes";
 import { ARCTIC_ROUTE_PATHS } from "@/data/arcticRoutes";
 import { dataPath } from "@/lib/dataProfile";
+import { smoothShippingLanes } from "@/lib/shippingLaneSmooth";
 import { expandStaticPoints } from "@/lib/compactData";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import {
@@ -47,6 +48,8 @@ import {
 } from "@/lib/militaryBaseForces";
 
 const CRITICAL_NODE_STATIC_POINTS = criticalNodesAsStaticPoints();
+/** 북극 근사 항로(ARCTIC_ROUTE_PATHS)도 같은 규칙으로 한 번만 연속화 */
+const SMOOTHED_ARCTIC_ROUTE_PATHS = smoothShippingLanes(ARCTIC_ROUTE_PATHS);
 
 /** 조사 격자 560개 — 줌 단계별 상한 (확인 사일로가 아니라 연구 범위) */
 const MISSILE_SILO_FIELD_MAX_BY_TIER: Record<GlobeLodTier, number> = {
@@ -1171,16 +1174,24 @@ export function useGlobeStaticLayers(options: {
     return lsibBoundaryPaths.slice(0, max);
   }, [lsibBoundaryPaths, options.globeTier, options.showLsibBoundary]);
 
+  // 2026-12-27 「해상항로 레이어는 끊어지게 말고 부드럽게」 — 원본 선분 위에서만
+  // 긴 선분 세분화(≤0.5°) + 육지 마스크로 검증한 꺾임 라운딩 + 작은 틈 연속화.
+  // tier(줌 단계)가 아니라 shippingPaths가 바뀔 때만 계산(WeakMap 캐시 + 결과 메모).
+  const smoothedShippingPaths = useMemo(
+    () => smoothShippingLanes(shippingPaths),
+    [shippingPaths],
+  );
+
   const visibleShipping = useMemo(() => {
     if (!options.showShippingLanes) return [];
     const max = SHIPPING_LANE_MAX_BY_TIER[options.globeTier];
     // viewport-paths API가 이미 컷 — 클라 재필터는 이동 중 stale 응답을 전부 버릴 수 있음
     // 북극항로는 기존 항로 데이터에 없어 직접 만든 근사 경로를 항상 같이 그린다
-    return [...shippingPaths.slice(0, max), ...ARCTIC_ROUTE_PATHS];
+    return [...smoothedShippingPaths.slice(0, max), ...SMOOTHED_ARCTIC_ROUTE_PATHS];
   }, [
     options.globeTier,
     options.showShippingLanes,
-    shippingPaths,
+    smoothedShippingPaths,
   ]);
 
   const visibleCables = useMemo(() => {

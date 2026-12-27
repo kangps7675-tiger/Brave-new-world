@@ -206,6 +206,7 @@ import {
   GLOW_HALO_RADIUS_BY_ZOOM,
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
+  MARITIME_CORE_BLUR_BY_ZOOM,
   MARITIME_GLOW_BLUR_BY_ZOOM,
   MARITIME_GLOW_LINE_WIDTH_BY_ZOOM,
   MARITIME_GLOW_OPACITY_BY_ZOOM,
@@ -5189,7 +5190,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "line-dasharray": [2, 1.2],
               }}
             />
-            {/* 상업 해상 항로(shipping-lane · PortWatch maritime-route) — 부드러운 실선 리본 */}
+            {/* 상업 해상 항로(shipping-lane · PortWatch maritime-route) — 부드러운 실선 리본.
+                2026-12-27 「해상항로 레이어는 끊어지게 말고 부드럽게」:
+                #1326 이후 0.4px 코어 + 저투명도가 겹쳐 서브픽셀 점선처럼 끊겨 보였던 것을
+                - 코어: widthMode "maritime"(0.85~1.4px, ≤1.4px 상한 유지) · opacity 0.9 · 작은 blur
+                - 후광: 1.9~2.8px · 은은한 opacity · blur로 코어 가장자리를 감싼다
+                - 둘 다 line-cap/line-join round, dasharray 없음(점선 레이어가 아니다) */}
             <Layer
               id="map-paths-maritime-glow"
               type="line"
@@ -5215,9 +5221,11 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "line-color": ["get", "color"],
+                // widthMode "maritime" — 0.85~1.4px(상한 유지). 지도식은 buildPathsGeoJson 참조
                 "line-width": PATH_LINE_WIDTH_BY_ZOOM,
-                // 해상 항로 — 시안 얇은 저불투명(0.36~0.42)으로 신호 뒤로 물러선다
-                "line-opacity": 0.42,
+                // 색 alpha(≈0.46)와 곱해져 실효 0.41 — 겹쳐도 밀도로 읽히는 얇은 실선
+                "line-opacity": 0.9,
+                "line-blur": MARITIME_CORE_BLUR_BY_ZOOM,
               }}
             />
             {/*
