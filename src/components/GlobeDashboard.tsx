@@ -382,7 +382,7 @@ import {
   rememberEconomyNav,
   upsertWatchPin,
 } from "@/lib/watchFocus";
-import type { NewsStreamItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
+import type { HeroBreakingItem, NewsStreamItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 import {
   recordInterestTheme,
 } from "@/lib/interest/recordInterest";
@@ -1908,6 +1908,18 @@ function GlobeDashboardView({
     for (const entry of marketMacroFeed.items) push(entry.item);
     return out;
   }, [newsStreamPayload, marketMacroFeed.items]);
+
+  /**
+   * 3키 트레이더 월의 FLASH 배너 후보 — 지구본이 이미 받은 hero·flashHeroes를 그대로 넘긴다.
+   * 노출 판정은 보드 안에서 기존 문턱(shouldOpenBreakingFlash + isMajorBreakingFlashHero)으로 한다.
+   */
+  const traderBreakingHeroes = useMemo<HeroBreakingItem[]>(
+    () =>
+      [newsStreamPayload?.hero, ...(newsStreamPayload?.flashHeroes ?? [])].filter(
+        (h): h is HeroBreakingItem => Boolean(h),
+      ),
+    [newsStreamPayload?.hero, newsStreamPayload?.flashHeroes],
+  );
 
   /**
    * 웹 심층 보고 사이드바 — 상단 「심층 보고」와 사건 파일의 버튼이 같은 문을 연다.
@@ -10419,8 +10431,10 @@ function GlobeDashboardView({
         </div>
       )}
       {/*
-        모드 3 「트레이더 상황판」 — 지구본을 불투명 터미널 보드로 덮는다(mode 3, ?mode=trader).
-        보드가 열려 있는 동안은 시장 큰 창(폴리마켓·칼시·매크로·호가창)이 그 위에 열리면 보드를 잠시 숨긴다(covered).
+        모드 3 「트레이더 월」 — 지구본을 불투명한 3단 블랙 트레이딩 월로 덮는다(mode 3, ?mode=trader).
+        2026-12-27부터 첫 화면은 4분할 차트월·글로벌 지수·S&P 500 히트맵·속보·FLASH·방송 스위치다.
+        옛 11카드 심층 보드는 월 머리의 「심층 보드」를 누를 때만 마운트한다.
+        보드가 열려 있는 동안 시장 큰 창이 그 위에 열리면 보드를 잠시 숨긴다(covered).
         지구본이 이미 들고 있는 자료만 넘긴다 — 새 유료 API·AI·번역 호출 0건.
       */}
       {traderBoardOpen ? (
@@ -10442,6 +10456,7 @@ function GlobeDashboardView({
             stateMediaFeed={newsStreamPayload?.stateMedia ?? []}
             marketMacroItems={marketMacroFeed.items}
             markets={bannerMarkets}
+            breakingHeroes={traderBreakingHeroes}
             moverNews={moverNews}
             onOpenMarket={onTraderBoardOpenMarketStable}
             onOpenSignal={onTraderBoardOpenSignalStable}

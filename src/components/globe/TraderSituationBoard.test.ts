@@ -1,13 +1,131 @@
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   TraderSituationBoard,
   type TraderSituationBoardProps,
 } from "@/components/globe/TraderSituationBoard";
+import { TraderWallCharts } from "@/components/globe/traderWall/TraderWallCharts";
+import { TraderHeatmap, TraderHeatmapTileView } from "@/components/globe/traderWall/TraderHeatmap";
+import { TraderLiveTvDock, TraderLiveTvSwitch } from "@/components/globe/traderWall/TraderLiveTvSwitch";
+import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
+import { TraderBottomDetail } from "@/components/globe/traderWall/TraderBottomDetail";
+import {
+  TraderMiniTickers,
+  TraderNewsBullets,
+  TraderPolymarketTop,
+  TraderTopNews,
+  TraderWallClock,
+  TraderWatchlistSection,
+} from "@/components/globe/traderWall/TraderNewsColumns";
+import type { TraderWallHistoryEntry } from "@/components/globe/traderWall/useTraderWallQuotes";
+import type { StockTickerItem } from "@/lib/stockTickers";
+import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
+import type { PolymarketMarket } from "@/lib/polymarket/types";
+import { TRADER_LIVE_TV_CHANNELS } from "@/lib/traderLiveTv";
+import {
+  TRADER_WALL_HEATMAP_SYMBOLS,
+  __resetDismissedTraderFlashForTests,
+  buildTraderWallNewsModel,
+  buildHeatmapModel,
+  rememberDismissedTraderFlashId,
+  toTraderWallNewsItem,
+  traderWallPanels,
+  type TraderWallNewsModel,
+} from "@/lib/traderWall";
 
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+const MEMO = Symbol.for("react.memo");
+
+function ticker(symbol: string, price: number | null, changePercent: number | null, over: Partial<StockTickerItem> = {}): StockTickerItem {
+  return {
+    symbol,
+    label: symbol,
+    price,
+    changePercent,
+    changeBasis: "prev-day",
+    asOf: "2026-12-24",
+    quoteSource: "yahoo",
+    marketState: "CLOSED",
+    exchangeDataDelayedBy: 15,
+    quoteTime: "2026-12-24T18:15:00.000Z",
+    sparkline: [1, 2, 3],
+    ...over,
+  };
+}
+
+function historyEntry(points: Array<{ t: number; c: number }>): TraderWallHistoryEntry {
+  return {
+    status: "ready",
+    at: 1,
+    payload: {
+      ok: true,
+      symbol: "NQ=F",
+      timeframe: "1D",
+      granularity: "15m",
+      points,
+      from: points[0]?.t ?? null,
+      to: points[points.length - 1]?.t ?? null,
+      source: "yahoo",
+    },
+  };
+}
+
+function news(partial: Partial<NewsStreamItem> & Pick<NewsStreamItem, "id" | "title">): NewsStreamItem {
+  return {
+    link: `https://example.com/${partial.id}`,
+    source: "Reuters",
+    pubDate: "2026-12-27T07:00:00.000Z",
+    theater: "global",
+    trustTier: 1,
+    ...partial,
+  };
+}
+
+function hero(partial: Partial<HeroBreakingItem> & Pick<HeroBreakingItem, "id" | "title">): HeroBreakingItem {
+  return {
+    link: `https://example.com/${partial.id}`,
+    source: "Reuters",
+    pubDate: "2026-12-27T07:30:00.000Z",
+    theater: "russia-ukraine",
+    trustTier: 1,
+    heroStatus: "breaking",
+    urgencyScore: 90,
+    breakingGrade: 9,
+    breakingRank: "S",
+    ageMinutes: 10,
+    ...partial,
+  };
+}
+
+function market(id: string, volume24h: number | null, probability: number, change24h: number | null): PolymarketMarket {
+  return {
+    id,
+    eventId: `e-${id}`,
+    eventSlug: `s-${id}`,
+    eventTitle: "event",
+    question: `Will event ${id} happen?`,
+    tags: "",
+    topic: "conflict",
+    probability,
+    change24h,
+    volume24h,
+    liquidity: null,
+    endDate: null,
+    daysToClose: null,
+    tokenId: "t",
+    noTokenId: null,
+    conditionId: null,
+    url: "https://polymarket.com",
+    focus: null,
+    theater: null,
+    keywordIds: [],
+    subjects: { ko: [], en: [] },
+    evidence: null,
+    resolution: null,
+  };
+}
 
 function props(over: Partial<TraderSituationBoardProps> = {}): TraderSituationBoardProps {
   return {
@@ -17,16 +135,10 @@ function props(over: Partial<TraderSituationBoardProps> = {}): TraderSituationBo
     onClose: () => {},
     onSelectMode: () => {},
     onViewOnGlobe: () => {},
-    ukmtoIncidents: [],
-    portWatchByChokeId: {},
-    energyState: { kind: "loading" },
-    aisVessels: [],
-    secFeed: { kind: "loading" },
-    dscaFeed: { kind: "loading" },
     newsPool: [],
     marketMacroItems: [],
     markets: [],
-    moverNews: [],
+    breakingHeroes: [],
     onOpenMarket: () => {},
     onOpenSignal: () => {},
     onOpenMarketWindow: () => {},
@@ -39,164 +151,776 @@ function render(over: Partial<TraderSituationBoardProps> = {}) {
   return renderToStaticMarkup(createElement(TraderSituationBoard, props(over)));
 }
 
-describe("트레이더 상황판 — 정적 렌더", () => {
-  it("풀스크린 불투명 터미널 보드로 서고, 닫기·1/2/3 모드 단추가 있다", () => {
+afterEach(() => {
+  __resetDismissedTraderFlashForTests();
+});
+
+describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () => {
+  it("풀스크린 블랙 월로 서고, 좌·중앙·우 3단과 머리·하단을 갖는다", () => {
     const html = render();
     expect(html).toContain("data-trader-situation-board");
+    expect(html).toContain("data-trader-wall");
     expect(html).toContain('role="region"');
-    expect(html).toContain("트레이더 상황판");
+    expect(html).toContain("트레이더 월");
     expect(html).toContain("fixed inset-0");
     expect(html).toContain("z-[700]");
     expect(html).toContain("bg-cv-termBg");
     expect(html).not.toContain("backdrop-blur");
+    expect(html).toContain('data-trader-wall-col="left"');
+    expect(html).toContain('data-trader-wall-col="center"');
+    expect(html).toContain('data-trader-wall-col="right"');
+    expect(html).toContain("grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)_minmax(15rem,19rem)]");
     expect(html).toContain("data-trader-board-close");
-    expect(html).toContain("지구본으로 돌아가기");
     expect(html).toContain('data-trader-board-mode="observe"');
     expect(html).toContain('data-trader-board-mode="tactical"');
     expect(html).toContain('data-trader-board-mode="trader"');
-    expect(html).toContain('aria-pressed="true"');
     expect(html).toContain("투자 권유 아님");
   });
 
-  it("10개 카드가 모두 있고, 5대 해협은 자료가 없을 때 미확인·관측 부족으로 적는다", () => {
+  it("좌측: 기준 시각(KST/ET)·[속 보] 배지·카테고리 3종 1줄 불릿·핵심 종목 미니 카드", () => {
+    const pool: NewsStreamItem[] = [
+      news({ id: "w1", title: "Russian missile strike on Kyiv kills 5" }),
+      news({ id: "e1", title: "OPEC+ agrees to cut crude output" }),
+      news({ id: "c1", title: "Bitcoin rally lifts crypto stocks" }),
+    ];
+    const html = render({ newsPool: pool });
+    expect(html).toContain("data-trader-wall-clock");
+    expect(html).toContain("data-wall-clock-kst");
+    expect(html).toContain("data-wall-clock-et");
+    expect(html).toContain("KST");
+    expect(html).toContain("ET");
+    expect(html).toContain("data-trader-breaking-badge");
+    expect(html).toContain("속 보");
+    expect(html).toContain('data-news-group="international"');
+    expect(html).toContain('data-news-group="energy"');
+    expect(html).toContain('data-news-group="crypto"');
+    expect(html).toContain("[국제 뉴스]");
+    expect(html).toContain("[에너지]");
+    expect(html).toContain("[암호화폐]");
+    expect(html).toContain('data-news-bullet="w1"');
+    expect(html).toContain('data-news-bullet="e1"');
+    expect(html).toContain('data-news-bullet="c1"');
+    expect(html).toContain("data-trader-mini-tickers");
+    expect(html).toContain('data-mini-ticker="005930.KS"');
+  });
+
+  it("중앙: 4분할 차트월 + 묶음 전환 칩 + S&P 500 히트맵. 자료가 없으면 전부 미확인·— (가짜 숫자 0)", () => {
     const html = render();
-    for (const title of [
-      "5대 해협 · 물류 스트레스",
-      "에너지 · 지진",
-      "해양 · 전쟁위험 · 해역",
-      "회랑",
-      "차단",
-      "시장 · 거시",
-      "원자재 · 국채 · 환율",
-      "예측시장 급변",
-      "공급망 불가항력 · 수출통제 트리거",
-      "긴급공시(8-K) · 무기수출",
-    ]) {
-      expect(html).toContain(title);
+    expect(html).toContain("data-trader-wall-charts");
+    expect(html).toContain('data-wall-group="core"');
+    for (const id of ["indices", "macro", "rates", "crypto"]) {
+      expect(html).toContain(`data-wall-panel="${id}"`);
     }
-    for (const id of [
-      "choke-hormuz",
-      "choke-suez",
-      "choke-bab-el-mandeb",
-      "choke-malacca",
-      "choke-taiwan",
-    ]) {
-      expect(html).toContain(`data-trader-chokepoint="${id}"`);
-    }
-    // PortWatch 자료가 없으면 숫자를 지어내지 않고 미확인으로 적는다
+    expect(html).toContain('data-wall-group-chip="core"');
+    expect(html).toContain('data-wall-group-chip="global"');
+    expect(html).toContain("글로벌 지수");
+    expect(html).toContain('data-wall-row="nasdaq100"');
+    expect(html).toContain('data-wall-row="sox"');
+    expect(html).toContain('data-wall-row="vix"');
+    expect(html).toContain('data-wall-row="us2y"');
+    expect(html).toContain('data-wall-missing="1"');
+    expect(html).toContain("데이터 없음");
     expect(html).toContain("미확인");
-    expect(html).toContain("관측 부족 5");
-    // 해협 다섯 곳 모두 지구본으로 돌아가는 단추가 있다
-    expect(html.split("지구본에서 위치 보기 →").length - 1).toBeGreaterThanOrEqual(5);
-    expect(html).toContain("data-trader-go-globe");
+    expect(html).toContain("data-trader-heatmap");
+    expect(html).toContain('data-heatmap-tile="AAPL"');
+    expect(html).toContain('data-heatmap-tile="MSFT"');
+    expect(html).toContain('data-heatmap-missing="1"');
+    expect(html).toContain('data-heatmap-tone="none"');
+    // 시세가 없을 때는 부호 있는 등락률이 하나도 그려지지 않는다
+    expect(html).not.toMatch(/[+-]\d+\.\d+%/);
+    expect(html).not.toContain("Math.random");
   });
 
-  it("예측시장 자료가 없으면 급변 없음·칼시 확인 중으로 비워 둔다", () => {
-    const html = render();
-    expect(html).toContain("5%p 이상 움직인 폴리마켓 마켓이 없습니다");
-    expect(html).toContain("칼시를 확인하는 중…");
-    expect(html).toContain("data-trader-prediction-movers");
-    expect(html).toContain("data-trader-prediction-spreads");
-  });
-
-  it("PortWatch 통과량이 있으면 그 값(사실)을 보여 준다", () => {
+  it("우측: #주요 뉴스 TOP 3 · Polymarket TOP · 내 관심종목 요약", () => {
     const html = render({
-      portWatchByChokeId: {
-        "choke-hormuz": { changePct: -23.5, observedAt: "2026-12-25", isDemo: false },
-      },
+      marketMacroItems: [
+        { item: news({ id: "m1", title: "Fed cuts rates by 25 basis points" }), category: "central_bank", categories: ["central_bank"] },
+        { item: news({ id: "m2", title: "OPEC+ agrees to cut crude output" }), category: "commodities", categories: ["commodities"] },
+        { item: news({ id: "m3", title: "US imposes new export controls on chips" }), category: "trade_policy", categories: ["trade_policy"] },
+      ],
+      markets: [market("mk1", 900_000, 0.42, 0.14), market("mk2", 500_000, 0.31, -0.02)],
     });
-    expect(html).toContain("-23.5%");
-    expect(html).toContain("IMF PortWatch 2026-12-25");
+    expect(html).toContain("data-trader-top-news");
+    expect(html).toContain("# 주요 뉴스");
+    expect(html).toContain('data-top-news="1"');
+    expect(html).toContain('data-top-news="3"');
+    expect(html).toContain("Fed cuts rates by 25 basis points");
+    expect(html).toContain("data-trader-polymarket");
+    expect(html).toContain('data-trader-polymarket-row="mk1"');
+    expect(html).toContain("42%");
+    expect(html).toContain("+14%p");
+    expect(html).toContain("data-trader-watchlist-section");
+    expect(html).toContain("data-trader-watchlist-strip");
   });
 
-  it("시장 큰 창에 가려지면 hidden + aria-hidden + 자료 요청 꺼짐으로 그린다", () => {
-    const html = render({ hidden: true, active: false });
-    expect(html).toContain("data-trader-board-hidden=\"true\"");
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).not.toContain('data-trader-board-active="true"');
+  it("머리: 시세 자동 갱신 상태를 방송 스위치와 따로 표시한다", () => {
+    const html = render();
+    expect(html).toContain("data-trader-wall-update");
+    expect(html).toContain("data-trader-wall-auto-refresh");
+    expect(html).toContain("시세 자동 갱신");
+    expect(html).toContain("30초");
+    expect(html).toContain("시세 확인 중");
+    // 방송 라벨에 LIVE ON/OFF를 쓰지 않는다
+    expect(html).not.toContain("LIVE ON");
+    expect(html).not.toContain("LIVE OFF");
+  });
+
+  it("하단 상세 패널은 기본 접힘이고 원문·종목 상세·심층·지수 세 탭이 있다. 첫 화면 머리에 심층 보드 단추는 없다", () => {
+    const html = render();
+    expect(html).toContain("data-trader-bottom-detail");
+    expect(html).toContain('data-bottom-detail-open="0"');
+    expect(html).toContain('data-bottom-tab="original"');
+    expect(html).toContain('data-bottom-tab="symbol"');
+    expect(html).toContain('data-bottom-tab="overview"');
+    expect(html).toContain("하단 상세");
+    expect(html).not.toContain("data-bottom-detail-body");
+    // 심층 보드는 머리가 아니라 하단 탭(overview) 안에서만 연다
+    expect(html).not.toContain("data-trader-board-deep");
+    expect(html).not.toContain("data-bottom-deep-open");
+  });
+
+  it("방송 스위치는 기본 OFF(🔇) — 채널 단추·구석 플레이어·iframe이 없다", () => {
+    const html = render();
+    expect(html).toContain("data-trader-live-tv");
+    expect(html).toContain('data-live-tv-on="0"');
+    expect(html).toContain("data-live-tv-toggle");
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain("방송");
+    expect(html).toContain("🔇");
+    expect(html).not.toContain("🔊");
+    expect(html).not.toContain("data-live-tv-channels");
+    expect(html).not.toContain("data-live-tv-dock");
+    expect(html).not.toContain("<iframe");
+  });
+
+  it("방송 ON이면 머리에 채널 단추 8개(연합뉴스TV·日テレNEWS 포함)가 보이고, 하단 구석에 200×113 미니 플레이어 자리가 붙는다", () => {
+    const onHtml = renderToStaticMarkup(
+      createElement(TraderLiveTvSwitch, {
+        lang: "ko",
+        compact: false,
+        live: { on: true, selectedId: "yahoo-finance" },
+        onToggle: () => {},
+        onSelect: () => {},
+      }),
+    );
+    expect(onHtml).toContain('data-live-tv-on="1"');
+    expect(onHtml).toContain("방송");
+    expect(onHtml).toContain("🔊");
+    expect(onHtml.split("data-live-tv-channel=").length - 1).toBe(8);
+    expect(onHtml).toContain("연합뉴스TV");
+    expect(onHtml).toContain("日テレNEWS (닛폰TV)");
+    expect(onHtml).toContain("Yahoo Finance");
+    expect(onHtml).toMatch(/data-live-tv-channel="yahoo-finance"[^>]*aria-pressed="true"/);
+    expect(onHtml).toContain("LIVE 전용 · 1채널 · 구석 미니 플레이어");
+    // OFF 상태에서는 채널 단추가 없다
+    const offHtml = renderToStaticMarkup(
+      createElement(TraderLiveTvSwitch, {
+        lang: "ko",
+        compact: false,
+        live: { on: false, selectedId: "yahoo-finance" },
+        onToggle: () => {},
+        onSelect: () => {},
+      }),
+    );
+    expect(offHtml).not.toContain("data-live-tv-channel=");
+    expect(offHtml).toContain("🔇");
+    // compact·hidden이면 방송 바 자체를 그리지 않는다
+    expect(
+      renderToStaticMarkup(
+        createElement(TraderLiveTvSwitch, {
+          lang: "ko",
+          compact: true,
+          live: { on: true, selectedId: "yahoo-finance" },
+          onToggle: () => {},
+          onSelect: () => {},
+        }),
+      ),
+    ).toBe("");
+  });
+
+  it("방송 미니 플레이어는 200×113 자리·공식 LIVE 링크·끄기 단추 — 라이브 확인 전에는 iframe을 붙이지 않는다", () => {
+    const dock = renderToStaticMarkup(
+      createElement(TraderLiveTvDock, { lang: "ko", channelId: "bloomberg", onOff: () => {} }),
+    );
+    expect(dock).toContain("data-live-tv-dock");
+    expect(dock).toContain('data-live-tv-active="bloomberg"');
+    expect(dock).toContain('data-live-tv-stage="loading"');
+    expect(dock).toContain("data-live-tv-message");
+    expect(dock).toContain("w-[200px]");
+    expect(dock).toContain("h-[113px]");
+    expect(dock).not.toContain("<iframe");
+    expect(dock).toContain('href="https://www.youtube.com/channel/UCIALMKvObZNtJ6AmdCLP7Lg/live"');
+    expect(dock).toContain("data-live-tv-official");
+    expect(dock).toContain("data-live-tv-off");
+    expect(dock).toContain("Bloomberg Television");
+    const yonhap = renderToStaticMarkup(
+      createElement(TraderLiveTvDock, { lang: "ko", channelId: "yonhap-news-tv", onOff: () => {} }),
+    );
+    expect(yonhap).toContain('data-live-tv-active="yonhap-news-tv"');
+    expect(yonhap).toContain("연합뉴스TV");
+    expect(yonhap).toContain('href="https://www.youtube.com/channel/UCTHCOPwqNfZ0uiKOvFyhGwg/live"');
+    const ntv = renderToStaticMarkup(
+      createElement(TraderLiveTvDock, { lang: "ko", channelId: "ntv-news", onOff: () => {} }),
+    );
+    expect(ntv).toContain("日テレNEWS (닛폰TV)");
+    expect(ntv).toContain('href="https://www.youtube.com/channel/UCuTAXTexrhetbOe3zgskJBQ/live"');
+  });
+
+  it("모바일(compact)은 세로 스택·내부 스크롤이고 방송 바를 아예 그리지 않는다", () => {
+    const html = render({ compact: true });
+    expect(html).toContain("overflow-y-auto");
+    expect(html).toContain("flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1.5");
+    expect(html).not.toContain("data-trader-live-tv");
+    expect(html).not.toContain("<iframe");
+  });
+
+  it("시장 큰 창에 가려지면 hidden + aria-hidden + 비활성으로 그린다", () => {
+    const hiddenHtml = render({ hidden: true, active: false });
+    expect(hiddenHtml).toContain('data-trader-board-hidden="true"');
+    expect(hiddenHtml).toContain('aria-hidden="true"');
+    expect(hiddenHtml).not.toContain('data-trader-board-active="true"');
+    expect(hiddenHtml).not.toContain("data-trader-live-tv");
     const shown = render({ hidden: false, active: true });
     expect(shown).toContain('data-trader-board-active="true"');
     expect(shown).not.toContain('data-trader-board-hidden="true"');
   });
 
-  it("영어 화면에서는 머리·카드 이름이 영어다", () => {
+  it("영어 화면 문구", () => {
     const html = render({ lang: "en" });
-    expect(html).toContain("Trader situation board");
-    expect(html).toContain("Five straits · logistics stress");
-    expect(html).toContain("Prediction markets · sharp moves");
-    expect(html).toContain("Back to globe");
+    expect(html).toContain("Trader wall");
+    expect(html).toContain("Market auto-refresh · 30s");
+    expect(html).toContain("Details");
+    expect(html).toContain("Core 2×2");
+    expect(html).toContain("Global indices");
     expect(html).toContain("not investment advice");
   });
 });
 
-describe("트레이더 상황판 — 과금·안전 배선(소스 검사)", () => {
-  const src = read("./TraderSituationBoard.tsx");
-
-  it("새 유료 API·AI·번역 호출이 없다(fetch·translate·claude 없음)", () => {
-    expect(src).not.toContain("fetch(");
-    expect(src).not.toContain("/api/");
-    expect(src.toLowerCase()).not.toContain("translate");
-    expect(src.toLowerCase()).not.toContain("claude");
-    expect(src.toLowerCase()).not.toContain("anthropic");
+describe("트레이더 월 — FLASH 배너(기존 판정 재사용)", () => {
+  it("큰 속보가 없거나 중요도가 낮으면 배너를 그리지 않는다", () => {
+    expect(render()).not.toContain("data-trader-flash-banner");
+    const minor = hero({ id: "minor", title: "Foreign ministers meet in Geneva for ceasefire talks", breakingGrade: 5, breakingRank: "B", ageMinutes: 5 });
+    expect(render({ breakingHeroes: [minor] })).not.toContain("data-trader-flash-banner");
+    const stale = hero({ id: "old", title: "Russian missile strike on Kyiv kills 5", ageMinutes: 90 });
+    expect(render({ breakingHeroes: [stale] })).not.toContain("data-trader-flash-banner");
   });
 
-  it("투자 권유 표현을 쓰지 않는다", () => {
-    for (const word of ["매수", "매도", "추천", "목표주가", "수혜주", "buy ", "sell "]) {
-      expect(src).not.toContain(word);
-    }
-    expect(src).toContain("투자 권유 아님");
+  it("큰 속보가 있으면 최상단에 [속보 FLASH] 1줄 배너와 [원문]·[지도 ▸]·× 단추를 그린다", () => {
+    const major = hero({ id: "major", title: "Russian missile strike on Kyiv kills 5", titleKo: "키이우 미사일 공습으로 5명 사망" });
+    const html = render({ breakingHeroes: [major] });
+    expect(html).toContain("data-trader-flash-banner");
+    expect(html).toContain('data-trader-flash-id="major"');
+    expect(html).toContain("속보 FLASH");
+    expect(html).toContain("키이우 미사일 공습으로 5명 사망");
+    expect(html).toContain('data-trader-flash-severity="4"');
+    expect(html).toContain('data-trader-flash-action="original"');
+    expect(html).toContain('data-trader-flash-action="tactical"');
+    expect(html).toContain('data-trader-flash-action="dismiss"');
+    expect(html).toContain("원문");
+    expect(html).toContain("지도 ▸");
+    // 배너는 맨 처음(머리보다 위)에 선다
+    expect(html.indexOf("data-trader-flash-banner")).toBeLessThan(html.indexOf("data-trader-wall-header"));
   });
 
-  it("기존 패널·기존 계산만 재사용한다", () => {
-    expect(src).toContain("EnergyAnomalyPanel");
-    expect(src).toContain("SeaRegionPanel");
-    expect(src).toContain("WarRiskStrip");
-    expect(src).toContain("CorridorTextPanel");
-    expect(src).toContain("InternetOutagePanel");
-    expect(src).toContain("SecDscaLivePanel");
-    expect(src).toContain("MacroDeskTerminal");
-    expect(src).toContain("MarketGridDesk");
-    expect(src).toContain("TraderTriggersStrip");
-    expect(src).toContain("useKalshiFeed");
-    expect(src).toContain("buildTraderBoardChokepoints");
-
-    const lib = read("../../lib/traderSituationBoard.ts");
-    expect(lib).toContain("pickMarketMovers");
-    expect(lib).toContain("pickSpreadBadges");
-    expect(lib).toContain("selectTraderTriggers");
-    expect(lib).toContain("stressForChokepoint");
+  it("닫은 속보 id는 세션 동안 다시 띄우지 않는다", () => {
+    const major = hero({ id: "major-close", title: "Russian missile strike on Kyiv kills 5" });
+    expect(render({ breakingHeroes: [major] })).toContain("data-trader-flash-id=\"major-close\"");
+    rememberDismissedTraderFlashId("major-close");
+    expect(render({ breakingHeroes: [major] })).not.toContain("data-trader-flash-banner");
   });
 
-  it("단축키 1/2/3·닫기·위치 보기·안내 자리 양보가 배선돼 있다", () => {
-    expect(src).toContain("globeModeHotkeyFromEvent(event, event.target, document.activeElement)");
-    expect(src).toContain("onSelectMode(mode)");
-    expect(src).toContain('data-trader-board-close');
-    expect(src).toContain("onViewOnGlobe({");
-    expect(src).toContain('claimNonUrgentNotice("traderSituationBoard")');
-    expect(src).toContain("data-trader-board-open={attr}");
-    expect(src).toContain('attr="macro"');
-    expect(src).toContain('attr="orderbook"');
-    expect(src).toContain('attr="prediction"');
+  it("영어 배너 문구", () => {
+    const major = hero({ id: "major-en", title: "Russian missile strike on Kyiv kills 5" });
+    const html = render({ breakingHeroes: [major], lang: "en" });
+    expect(html).toContain("FLASH");
+    expect(html).toContain("Original");
+    expect(html).toContain("Map ▸");
   });
 
-  it("불투명 터미널 토큰만 쓰고 임의 px·z를 쓰지 않는다", () => {
-    expect(src).not.toMatch(/text-\[\d+px\]/);
-    expect(src).not.toMatch(/z-\[\d+\]/);
-    expect(src).not.toMatch(/bg-cv-termBg\/\d/);
-    expect(src).not.toMatch(/backdrop-blur/);
+  it("영향 자산 칩은 실제 시세(등락률·스파크라인)가 있는 심볼만 붙는다", () => {
+    const major = hero({ id: "major-oil", title: "Iran threatens Strait of Hormuz as oil tankers halt" });
+    const tickers = new Map<string, StockTickerItem>([
+      ["CL=F", ticker("CL=F", 80.63, -0.37)],
+      ["BZ=F", ticker("BZ=F", 87.94, -0.32, { sparkline: [] })],
+    ]);
+    const withChips = renderToStaticMarkup(
+      createElement(TraderFlashBanner, {
+        hero: major,
+        tickers,
+        lang: "ko",
+        onOpenOriginal: () => {},
+        onGoTactical: () => {},
+        onDismiss: () => {},
+      }),
+    );
+    expect(withChips).toContain('data-trader-flash-chip="CL=F"');
+    expect(withChips).toContain("-0.37%");
+    // 스파크라인이 없는 BZ=F는 칩을 만들지 않는다
+    expect(withChips).not.toContain('data-trader-flash-chip="BZ=F"');
+    const noTickers = renderToStaticMarkup(
+      createElement(TraderFlashBanner, {
+        hero: major,
+        tickers: new Map(),
+        lang: "ko",
+        onOpenOriginal: () => {},
+        onGoTactical: () => {},
+        onDismiss: () => {},
+      }),
+    );
+    expect(noTickers).not.toContain("data-trader-flash-chips");
   });
 });
 
-describe("GlobeDashboard · 모드 선택 배선", () => {
+describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바인딩", () => {
+  const sampleTickers = new Map<string, StockTickerItem>([
+    ["NQ=F", ticker("NQ=F", 28246.5, -0.0919, { marketState: "REGULAR", exchangeDataDelayedBy: 10 })],
+    ["SMH", ticker("SMH", 448.65, -0.6708)],
+    ["^VIX", ticker("^VIX", 14.82, 0)],
+    ["^TNX", ticker("^TNX", 5.028, 0)],
+    ["^FVX", ticker("^FVX", 4.862, -0.1438)],
+    ["BTC-USD", ticker("BTC-USD", 49507.86, 0.4268, { marketState: "REGULAR", exchangeDataDelayedBy: 0 })],
+    ["AAPL", ticker("AAPL", 250.1, 1.2, { marketState: "REGULAR", exchangeDataDelayedBy: 0 })],
+    ["MSFT", ticker("MSFT", 480.2, -0.6, { marketState: "REGULAR", exchangeDataDelayedBy: 0 })],
+    ["^GSPC", ticker("^GSPC", 7430.93, 0.7114)],
+    ["^KS11", ticker("^KS11", 5246.43, 0.4401)],
+  ]);
+
+  it("차트월: 실제 시세로 가격·등락률·색을 그리고, 없는 행은 데이터 없음·미확인으로 둔다", () => {
+    const history = new Map<string, TraderWallHistoryEntry>([
+      ["NQ=F", historyEntry([{ t: 1, c: 28000 }, { t: 2, c: 28100 }, { t: 3, c: 28246.5 }])],
+    ]);
+    const html = renderToStaticMarkup(
+      createElement(TraderWallCharts, {
+        lang: "ko",
+        group: "core",
+        panels: traderWallPanels("core"),
+        onGroupChange: () => {},
+        tickers: sampleTickers,
+        history,
+      }),
+    );
+    expect(html).toContain("28,246.50");
+    expect(html).toContain("-0.09%");
+    expect(html).toContain('data-wall-tone="down"');
+    expect(html).toMatch(/data-wall-chart-svg/);
+    expect(html).toContain("SMH 대체");
+    expect(html).toContain("28,246.50");
+    // 금리는 % 단위로 표시
+    expect(html).toContain("5.028%");
+    expect(html).toContain("0.00%");
+    expect(html).toContain('data-wall-tone="flat"');
+    // 2년물은 API에 없어 데이터 없음
+    const us2y = html.slice(html.indexOf('data-wall-row="us2y"'));
+    expect(us2y.slice(0, us2y.indexOf("</li>"))).toContain("데이터 없음");
+    // 시세를 못 받은 심볼은 미확인
+    const gold = html.slice(html.indexOf('data-wall-row="gold"'));
+    expect(gold.slice(0, gold.indexOf("</li>"))).toContain("미확인");
+    // 휴장·지연은 기존 배지로 표시
+    expect(html).toContain("data-quote-status");
+  });
+
+  it("글로벌 지수 묶음은 한국·일본·중국·대만·유럽·미국 지수를 한 화면에 보여 준다", () => {
+    const html = renderToStaticMarkup(
+      createElement(TraderWallCharts, {
+        lang: "ko",
+        group: "global",
+        panels: traderWallPanels("global"),
+        onGroupChange: () => {},
+        tickers: sampleTickers,
+        history: new Map(),
+      }),
+    );
+    expect(html).toContain('data-wall-group="global"');
+    for (const id of ["gspc", "ixic", "dji", "ks11", "n225", "twii", "sse", "stoxx50", "dax", "ftse", "es", "nq", "ym", "rty"]) {
+      expect(html).toContain(`data-wall-row="${id}"`);
+    }
+    expect(html).toContain("7430.93");
+    expect(html).toContain("+0.71%");
+    expect(html).toContain("5246.43");
+    expect(html).toContain("+0.44%");
+    expect(html).toContain("코스피");
+    expect(html).toContain("닛케이 225");
+    expect(html).toContain("상하이종합");
+  });
+
+  it("히트맵: 오르면 초록·내리면 빨강, 값 없는 종목은 회색 —과 평균에서 빠진다", () => {
+    const html = renderToStaticMarkup(
+      createElement(TraderHeatmap, {
+        lang: "ko",
+        tickers: sampleTickers,
+        selectedSymbol: null,
+        onSelectSymbol: () => {},
+      }),
+    );
+    expect(html).toContain("data-trader-heatmap");
+    expect(html).toContain("data-heatmap-count");
+    expect(html).toContain(`2/${TRADER_WALL_HEATMAP_SYMBOLS.length}`);
+    const aapl = html.slice(html.indexOf('data-heatmap-tile="AAPL"'));
+    expect(aapl.slice(0, aapl.indexOf("</button>"))).toContain('data-heatmap-tone="up"');
+    expect(aapl).toContain("+1.20%");
+    const msft = html.slice(html.indexOf('data-heatmap-tile="MSFT"'));
+    expect(msft.slice(0, msft.indexOf("</button>"))).toContain('data-heatmap-tone="down"');
+    expect(msft).toContain("-0.60%");
+    const missing = html.slice(html.indexOf('data-heatmap-tile="NVDA"'));
+    expect(missing.slice(0, missing.indexOf("</div>"))).toContain('data-heatmap-missing="1"');
+    expect(missing).toContain("—");
+    // 같은 비중 평균 (+1.20 - 0.60) / 2 = +0.30%
+    expect(html).toContain("+0.30%");
+    // 상승 초록 / 하락 빨강의 실제 배경색이 다르다
+    const upBg = /data-heatmap-tile="AAPL"[^>]*data-heatmap-bg="([^"]+)"/.exec(html)?.[1] ?? "";
+    const downBg = /data-heatmap-tile="MSFT"[^>]*data-heatmap-bg="([^"]+)"/.exec(html)?.[1] ?? "";
+    expect(upBg).not.toBe(downBg);
+  });
+
+  it("히트맵 타일 — 값이 없으면 누를 수 없고, 값이 있으면 상세 콜백을 가진 단추다", () => {
+    const up = buildHeatmapModel(sampleTickers, "ko").rows.flat().flatMap((s) => s.tiles).find((t) => t.symbol === "AAPL")!;
+    const none = buildHeatmapModel(sampleTickers, "ko").rows.flat().flatMap((s) => s.tiles).find((t) => t.symbol === "NVDA")!;
+    const upHtml = renderToStaticMarkup(
+      createElement(TraderHeatmapTileView, { lang: "ko", tile: up, selected: false, onSelectSymbol: () => {} }),
+    );
+    expect(upHtml).toContain("<button");
+    expect(upHtml).toContain("data-heatmap-tile=\"AAPL\"");
+    const noneHtml = renderToStaticMarkup(
+      createElement(TraderHeatmapTileView, { lang: "ko", tile: none, selected: false, onSelectSymbol: () => {} }),
+    );
+    expect(noneHtml).not.toContain("<button");
+    expect(noneHtml).toContain("data-heatmap-missing=\"1\"");
+    expect(noneHtml).toContain("—");
+  });
+
+  it("하단 상세 — 원문 탭은 제목·출처·요약·원문 링크(새 탭·noopener)를 보여 준다", () => {
+    const item = toTraderWallNewsItem(
+      news({ id: "orig1", title: "Oil jumps", titleKo: "유가 급등", summary: "Crude rose after supply cuts.", publisher: "Reuters" }),
+      "ko",
+    );
+    const html = renderToStaticMarkup(
+      createElement(TraderBottomDetail, {
+        lang: "ko",
+        open: true,
+        tab: "original",
+        item,
+        ticker: null,
+        tickers: sampleTickers,
+        onSelectTab: () => {},
+        onToggle: () => {},
+        onClose: () => {},
+        onOpenSignal: () => {},
+        onOpenDeepBoard: () => {},
+      }),
+    );
+    expect(html).toContain('data-bottom-detail-open="1"');
+    expect(html).toContain('data-bottom-detail-tab="original"');
+    expect(html).toContain("유가 급등");
+    expect(html).toContain("Reuters");
+    expect(html).toContain("Crude rose after supply cuts.");
+    expect(html).toContain('data-bottom-detail-link');
+    expect(html).toContain('href="https://example.com/orig1"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain("data-bottom-detail-dossier");
+    expect(html).toContain("원문 열기");
+  });
+
+  it("하단 상세 — 종목 상세 탭은 기존 호가창 차트와 전체 창 단추를 보여 준다", () => {
+    const html = renderToStaticMarkup(
+      createElement(TraderBottomDetail, {
+        lang: "ko",
+        open: true,
+        tab: "symbol",
+        item: null,
+        ticker: sampleTickers.get("AAPL")!,
+        tickers: sampleTickers,
+        onSelectTab: () => {},
+        onToggle: () => {},
+        onClose: () => {},
+        onOpenSignal: () => {},
+        onOpenDeepBoard: () => {},
+        onOpenFullWindow: () => {},
+      }),
+    );
+    expect(html).toContain('data-bottom-detail-tab="symbol"');
+    expect(html).toContain('data-bottom-detail-symbol="AAPL"');
+    expect(html).toContain("data-bottom-symbol-price");
+    expect(html).toContain("250.10");
+    expect(html).toContain("+1.20%");
+    expect(html).toContain("data-bottom-symbol-full-window");
+    expect(html).toContain("전체 호가창 창");
+    // 기존 호가창 차트 부품이 실제로 붙는다
+    expect(html).toContain("data-ob-chart-svg");
+    expect(html).toContain("실시간 호가 잔량 아님");
+  });
+
+  it("하단 상세 — 심층·지수 탭은 글로벌 지수 전체 표와 심층 보드 여는 단추를 보여 준다", () => {
+    const html = renderToStaticMarkup(
+      createElement(TraderBottomDetail, {
+        lang: "ko",
+        open: true,
+        tab: "overview",
+        item: null,
+        ticker: null,
+        tickers: sampleTickers,
+        onSelectTab: () => {},
+        onToggle: () => {},
+        onClose: () => {},
+        onOpenSignal: () => {},
+        onOpenDeepBoard: () => {},
+      }),
+    );
+    expect(html).toContain('data-bottom-detail-tab="overview"');
+    expect(html).toContain("data-bottom-index-table");
+    expect(html).toContain('data-bottom-index-row="gspc"');
+    expect(html).toContain('data-bottom-index-row="ks11"');
+    expect(html).toContain('data-bottom-index-row="ftse"');
+    expect(html).toContain("7430.93");
+    expect(html).toContain("+0.71%");
+    expect(html).toContain("data-bottom-deep-open");
+    expect(html).toContain("심층 보드 열기");
+    // 시세를 못 받은 지수는 미확인
+    const n225 = html.slice(html.indexOf('data-bottom-index-row="n225"'));
+    expect(n225.slice(0, n225.indexOf("</div>"))).toContain("미확인");
+  });
+
+  it("좌측 불릿은 카테고리별 여러 건(최대 국제 6·에너지 5·암호화폐 5)을 1줄로 보여 준다", () => {
+    const pool: NewsStreamItem[] = [
+      ...Array.from({ length: 8 }, (_, i) => news({ id: `w${i}`, title: `World headline number ${i}`, pubDate: `2026-12-27T06:${String(50 - i).padStart(2, "0")}:00Z` })),
+      ...Array.from({ length: 7 }, (_, i) => news({ id: `e${i}`, title: `OPEC+ oil crude output headline ${i}`, pubDate: `2026-12-27T05:${String(50 - i).padStart(2, "0")}:00Z` })),
+      ...Array.from({ length: 7 }, (_, i) => news({ id: `c${i}`, title: `Bitcoin crypto headline ${i}`, pubDate: `2026-12-27T04:${String(50 - i).padStart(2, "0")}:00Z` })),
+    ];
+    const model: TraderWallNewsModel = buildTraderWallNewsModel(pool, [], "ko");
+    expect(model.international).toHaveLength(6);
+    expect(model.energy).toHaveLength(5);
+    expect(model.crypto).toHaveLength(5);
+    const html = renderToStaticMarkup(
+      createElement(TraderNewsBullets, { lang: "ko", model, onOpenDetail: () => {} }),
+    );
+    expect(html.split("data-news-bullet=").length - 1).toBe(16);
+    expect(html).toContain("data-news-kind=\"international\"");
+    expect(html).toContain("data-news-kind=\"energy\"");
+    expect(html).toContain("data-news-kind=\"crypto\"");
+    expect(html).toContain("truncate");
+    expect(html).toContain("받은 기사 22건");
+  });
+
+  it("주요 뉴스 1·2·3 번호와 폴리마켓 확률·변동, 핵심 종목 미니 카드", () => {
+    const model = buildTraderWallNewsModel(
+      [news({ id: "n1", title: "World headline one" }), news({ id: "n2", title: "World headline two" }), news({ id: "n3", title: "World headline three" })],
+      [],
+      "ko",
+    );
+    const top = renderToStaticMarkup(createElement(TraderTopNews, { lang: "ko", items: model.top, onOpenDetail: () => {} }));
+    expect(top).toContain('data-top-news="1"');
+    expect(top).toContain('data-top-news="2"');
+    expect(top).toContain('data-top-news="3"');
+    const poly = renderToStaticMarkup(
+      createElement(TraderPolymarketTop, {
+        lang: "ko",
+        bets: [{ id: "m1", question: "Ceasefire by March?", probability: 0.42, change24h: 0.14, volume24h: 900_000 }],
+        onOpenMarket: () => {},
+      }),
+    );
+    expect(poly).toContain("42%");
+    expect(poly).toContain("+14%p");
+    expect(poly).toContain("투자 권유 아님");
+    const mini = renderToStaticMarkup(createElement(TraderMiniTickers, { lang: "ko", tickers: sampleTickers }));
+    expect(mini).toContain("data-mini-ticker=\"005930.KS\"");
+    expect(mini).toContain("미확인");
+  });
+
+  it("기준 시각 컴포넌트는 KST/ET 두 줄을 그린다", () => {
+    const html = renderToStaticMarkup(createElement(TraderWallClock, { lang: "ko", running: false }));
+    expect(html).toMatch(/\d+월 \d+일 \([일월화수목금토]\) \d{2}:\d{2}:\d{2} KST/);
+    expect(html).toMatch(/\d+월 \d+일 \d{2}:\d{2}:\d{2} ET/);
+    expect(html).toContain("data-trader-breaking-badge");
+  });
+
+  it("관심종목 섹션은 기존 TraderWatchlistStrip을 그대로 재사용한다", () => {
+    const html = renderToStaticMarkup(createElement(TraderWatchlistSection, { lang: "ko" }));
+    expect(html).toContain("data-trader-watchlist-section");
+    expect(html).toContain("data-trader-watchlist-strip");
+  });
+});
+
+describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 검사)", () => {
+  const board = read("./TraderSituationBoard.tsx");
+  const hook = read("./traderWall/useTraderWallQuotes.ts");
+  const live = read("./traderWall/TraderLiveTvSwitch.tsx");
+  const charts = read("./traderWall/TraderWallCharts.tsx");
+  const heat = read("./traderWall/TraderHeatmap.tsx");
+  const bottom = read("./traderWall/TraderBottomDetail.tsx");
+  const flash = read("./traderWall/TraderFlashBanner.tsx");
+  const cols = read("./traderWall/TraderNewsColumns.tsx");
+  const lib = read("../../lib/traderWall.ts");
+  const liveLib = read("../../lib/traderLiveTv.ts");
+  const allSource = [board, hook, live, charts, heat, bottom, flash, cols, lib, liveLib].join("\n");
+  const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+  it("LIVE 방송: 기본 OFF, 채널을 누를 때만 iframe, 1채널, 소리 켬(mute=0), referrer 정책, 모바일 차단", () => {
+    expect(live).toContain("data-live-tv-iframe");
+    expect(live).toContain("liveTvEmbedUrl(stage.videoId)");
+    expect(live).toContain('allow="autoplay; encrypted-media; picture-in-picture; fullscreen"');
+    expect(live).toContain('referrerPolicy="strict-origin-when-cross-origin"');
+    expect(live).toContain("isMobileAudioBlocked");
+    expect(live).toContain("if (compact || blocked || hidden) return null;");
+    expect(liveLib).toContain('autoplay: "1"');
+    expect(liveLib).toContain('mute: "0"');
+    expect(liveLib).not.toContain('mute: "1"');
+    expect(live).toContain("/api/trader-live?channel=");
+    expect(live).toContain("AbortController");
+    expect(live).not.toContain("&mute=1");
+    expect(live).not.toContain("LIVE ON");
+    expect(live).not.toContain("LIVE OFF");
+    // iframe은 상태가 live일 때만 그린다(오프라인이면 지난 영상으로 대체하지 않는다)
+    expect(live).toContain('stage.state === "live" && stage.videoId');
+    // 한 번에 한 채널 — 채널은 상태값 하나로만 고른다
+    expect(live).toContain("activeLiveTvChannelId(live)");
+    expect(TRADER_LIVE_TV_CHANNELS).toHaveLength(8);
+  });
+
+  it("소리 위주 미니 플레이어 — 화면을 덮지 않는 200×113 구석 자리(절대 위치·큰 패널 아님)", () => {
+    // iframe을 숨기지 않는다: 200×113으로 보이게 두고 하단 바 오른쪽에 자리로 끼운다
+    expect(live).toContain("w-[200px]");
+    expect(live).toContain("h-[113px]");
+    expect(live).toContain("data-live-tv-dock");
+    expect(live).not.toContain("absolute");
+    expect(live).not.toContain("fixed");
+    expect(live).not.toContain("data-live-tv-panel");
+    expect(live).not.toContain("display: none");
+    expect(board).toContain("data-trader-bottom-dock");
+    // 방송 ON일 때만(그리고 데스크톱·hidden=false일 때만) 미니 플레이어를 붙인다
+    expect(board).toContain("const liveChannelId = compact || hidden ? null : activeLiveTvChannelId(liveTv);");
+    expect(board).toContain("{liveChannelId ? (");
+    expect(board).toContain("<TraderLiveTvDock lang={lang} channelId={liveChannelId} onOff={turnOffLiveTv} />");
+  });
+
+  it("iframe은 시세 폴링과 격리 — 방송 스위치에 시세·갱신 props를 넘기지 않고 memo 조각이다", () => {
+    expect(board).toContain("live={liveTv}");
+    expect(board).toContain("onToggle={toggleLiveTv}");
+    expect(board).toContain("onSelect={selectLiveChannel}");
+    expect(board).not.toMatch(/<TraderLiveTvSwitch[^>]*(tickers|history|updatedAt|key=)/);
+    expect(board).not.toMatch(/<TraderLiveTvDock[^>]*(tickers|history|updatedAt|key=)/);
+    expect(live).toContain("export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch");
+    expect(live).toContain("export const TraderLiveTvDock = memo(function TraderLiveTvDock");
+    expect(bottom).toContain("export const TraderBottomDetail = memo(function TraderBottomDetail");
+    // 폴링 값은 방송 상태 effect의 의존성에 들어가지 않는다(채널 id만 본다)
+    expect(live).toContain("}, [channelId]);");
+    expect(board).toContain("const [liveTv, dispatchLiveTv] = useReducer(liveTvSwitchReducer, INITIAL_LIVE_TV_SWITCH_STATE);");
+    expect(board).toContain("const toggleLiveTv = useCallback(() => dispatchLiveTv({ type: \"toggle\" }), []);");
+    expect(board).toContain("const selectLiveChannel = useCallback((id: string) => dispatchLiveTv({ type: \"select\", id }), []);");
+    expect(board).toContain("const turnOffLiveTv = useCallback(() => dispatchLiveTv({ type: \"off\" }), []);");
+  });
+
+  it("폴링 훅: 30초 · AbortController · visibilitychange · cleanup · 언마운트 뒤 setState 방지", () => {
+    expect(hook).toContain("/api/stock-tickers");
+    expect(hook).toContain("/api/stock-tickers/history?symbol=");
+    expect(hook).toContain("TRADER_WALL_POLL_MS");
+    expect(hook).toContain("cache: \"no-store\"");
+    expect(hook).toContain("signal: ac.signal");
+    expect(hook).toContain("new AbortController()");
+    expect(hook).toContain("inflight?.abort()");
+    expect(hook).toContain("visibilitychange");
+    expect(hook).toContain("shouldPollTraderWall(active, hidden, visibilityNow())");
+    expect(hook).toContain("window.setInterval(() => void run(), TRADER_WALL_POLL_MS)");
+    expect(hook).toContain("window.clearInterval(timer)");
+    expect(hook).toContain("cancelled = true");
+    expect(hook).toContain("if (cancelled");
+    expect(hook).toContain("mergeTickerSnapshot");
+    expect(hook).toContain("sameHistoryPayload");
+    expect(hook).not.toContain("futures-live");
+    expect(hook).not.toContain("Math.random");
+    expect(lib).toContain("export const TRADER_WALL_POLL_MS = 30_000");
+  });
+
+  it("값이 바뀐 조각만 — memo 조각과 안정적 key를 쓴다", () => {
+    const memoParts = [
+      TraderWallCharts,
+      TraderHeatmap,
+      TraderHeatmapTileView,
+      TraderLiveTvSwitch,
+      TraderLiveTvDock,
+      TraderFlashBanner,
+      TraderBottomDetail,
+      TraderNewsBullets,
+      TraderMiniTickers,
+      TraderTopNews,
+      TraderPolymarketTop,
+      TraderWatchlistSection,
+      TraderWallClock,
+    ];
+    for (const comp of memoParts) {
+      expect((comp as unknown as { $$typeof?: symbol }).$$typeof).toBe(MEMO);
+    }
+    expect(charts).toContain("memo(function TraderWallChartRowView");
+    expect(charts).toContain("memo(function TraderWallChartPanelView");
+    expect(heat).toContain("export const TraderHeatmapTileView = memo(function TraderHeatmapTileView");
+    expect(heat).toContain("const TraderHeatmapSectorView = memo(function TraderHeatmapSectorView");
+    expect(heat).toContain("key={tile.symbol}");
+    expect(charts).toContain("key={row.id}");
+    expect(board).not.toMatch(/<TraderBottomDetail[^>]*key=/);
+    // 하단 상세 상태는 폴링 effect가 건드리지 않는다
+    expect(board).toContain("const [detailItem, setDetailItem] = useState<TraderWallNewsItem | null>(null);");
+    expect(board).toContain("const [bottomOpen, setBottomOpen] = useState(false);");
+    expect(board).toContain("const [bottomTab, setBottomTab] = useState<TraderBottomTab>(\"original\");");
+    expect(board).toContain("const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);");
+    // 히트맵 타일은 실제 값이 바뀐 경우에만 강조하고, 모션 줄이기면 끈다
+    expect(heat).toContain("prev.pct === tile.changePercent && prev.price === tile.price");
+    expect(heat).toContain("prefers-reduced-motion: reduce");
+    expect(heat).toContain("motion-reduce:hidden");
+    expect(heat).toContain("transition-colors duration-300");
+    expect(heat).not.toContain("Math.random");
+  });
+
+  it("키보드: 1·2 모드 전환과 ESC 지구본 복귀 · 3키는 그대로", () => {
+    expect(board).toContain("globeModeHotkeyFromEvent(event, event.target, document.activeElement)");
+    expect(board).toContain("onSelectMode(mode)");
+    expect(board).toContain('event.key === "Escape"');
+    expect(board).toContain("onClose();");
+    expect(board).toContain('if (mode === "trader") return;');
+    expect(board).toContain('claimNonUrgentNotice("traderSituationBoard")');
+  });
+
+  it("과금·가짜 숫자·매매 권유 0건: 새 유료 API·AI·번역·랜덤 없음", () => {
+    const code = stripComments(allSource);
+    for (const needle of ["Math.random", "translate", "claude", "anthropic", "openai", "databento", "futures-live"]) {
+      expect(code.toLowerCase(), needle).not.toContain(needle.toLowerCase());
+    }
+    // 새로 부르는 주소는 기존 무료 라우트 두 곳과 라이브 확인 하나뿐
+    const fetches = [...code.matchAll(/fetch\(\s*(?:`|")([^`"]+)/g)].map((m) => m[1]);
+    for (const url of fetches) {
+      expect(
+        url.startsWith("/api/stock-tickers") || url.startsWith("/api/trader-live"),
+        url,
+      ).toBe(true);
+    }
+    for (const word of ["매수", "매도", "추천", "목표주가", "수혜주"]) {
+      expect(code, word).not.toContain(word);
+    }
+    expect(code).not.toMatch(/\b(?:buy|sell|target price)\b/i);
+    // 참조 캡처(@futuresnow)의 숫자를 하드코딩하지 않았다
+    for (const fake of ["48,293", "28,221.75", "106.231", "3,675.0", "5.032%"]) {
+      expect(code, fake).not.toContain(fake);
+    }
+  });
+
+  it("불투명 터미널 토큰만 쓰고 임의 px·z를 쓰지 않는다", () => {
+    expect(allSource).not.toMatch(/text-\[\d+px\]/);
+    expect(allSource).not.toMatch(/z-\[\d+\]/);
+    expect(allSource).not.toMatch(/bg-cv-termBg\/\d/);
+    expect(allSource).not.toContain("backdrop-blur");
+  });
+});
+
+describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
   const dashboard = read("../GlobeDashboard.tsx");
 
-  it("globeMode 상태와 트레이더 보드 마운트가 있다", () => {
+  it("globeMode 상태와 트레이더 월 마운트, breakingHeroes 전달이 있다", () => {
     expect(dashboard).toContain('const [globeMode, setGlobeMode] = useState<GlobeModeId>("observe")');
     expect(dashboard).toContain('const traderBoardOpen = globeMode === "trader"');
     expect(dashboard).toContain("<TraderSituationBoard");
     expect(dashboard).toContain("onSelectMode={applyGlobeModePreset}");
     expect(dashboard).toContain("hidden={polymarketPanelOpen}");
     expect(dashboard).toContain("selectedMode={traderBoardOpen ? \"trader\" : null}");
+    expect(dashboard).toContain("breakingHeroes={traderBreakingHeroes}");
+    expect(dashboard).toContain("const traderBreakingHeroes = useMemo<HeroBreakingItem[]>");
   });
 
   it("첫 화면 모드 복원은 ?mode= 쿼리 우선, 저장값 복원, 첫 방문은 손대지 않는다", () => {

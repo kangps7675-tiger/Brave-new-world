@@ -1,82 +1,79 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { AisVessel } from "@/data/geoTypes";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import type { ChokepointAisObservation } from "@/lib/chokepointStressForUi";
 import type { EnergyAnomaliesState } from "@/components/globe/hooks/useEnergyAnomalies";
 import type { DscaFeedState, SecFeedState } from "@/components/globe/hooks/useSecDscaLive";
-import type { NewsStreamItem } from "@/lib/news/types";
+import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
 import type { MarketMacroEntry } from "@/lib/news/marketMacroNews";
-import { marketMacroCategoryLabel } from "@/lib/news/marketMacroNews";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { MoverNews } from "@/lib/marketMovers";
 import type { GlobeModeId } from "@/lib/globeModes";
 import { globeModeHotkeyFromEvent } from "@/lib/globeModes";
 import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 import { zc } from "@/lib/uiStack";
-import { stressLevelColor, stressLevelLabel } from "@/lib/logisticsStress";
-import { changeTone, formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
-import { formatSpreadPoints } from "@/lib/kalshi/match";
+import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
+import { TraderSituationBoardDeep } from "@/components/globe/TraderSituationBoardDeep";
+import { TraderWallCharts } from "@/components/globe/traderWall/TraderWallCharts";
+import { TraderHeatmap } from "@/components/globe/traderWall/TraderHeatmap";
+import { TraderLiveTvDock, TraderLiveTvSwitch } from "@/components/globe/traderWall/TraderLiveTvSwitch";
+import { INITIAL_LIVE_TV_SWITCH_STATE, activeLiveTvChannelId, liveTvSwitchReducer } from "@/lib/traderLiveTv";
+import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
+import { TraderBottomDetail, type TraderBottomTab } from "@/components/globe/traderWall/TraderBottomDetail";
 import {
-  buildTraderBoardChokepoints,
-  countChokepointLevels,
-  countTraderTriggerKinds,
-  formatTransitChangePct,
-  formatUsdCompact,
-  pickTraderBoardMovers,
-  pickTraderBoardSpreads,
-  selectSupplyChainTriggers,
-  triggerKindLabel,
-} from "@/lib/traderSituationBoard";
-import { TraderTriggersStrip } from "@/components/globe/TraderTriggersStrip";
-import { EnergyAnomalyPanel } from "@/components/globe/EnergyAnomalyPanel";
-import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
-import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
-import { CorridorTextPanel } from "@/components/globe/CorridorTextPanel";
-import { InternetOutagePanel } from "@/components/globe/InternetOutagePanel";
-import { SecDscaLivePanel } from "@/components/globe/SecDscaLivePanel";
+  TraderMiniTickers,
+  TraderNewsBullets,
+  TraderPolymarketTop,
+  TraderTopNews,
+  TraderWallClock,
+  TraderWatchlistSection,
+} from "@/components/globe/traderWall/TraderNewsColumns";
+import { useTraderWallQuotes } from "@/components/globe/traderWall/useTraderWallQuotes";
 import {
-  MacroDeskTerminal,
-  type MacroDeskSection,
-} from "@/components/globe/macro/MacroDeskTerminal";
-import { MarketGridDesk } from "@/components/globe/markets/MarketGridDesk";
-import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
-import { UnifiedPreEventTimelinePanel } from "@/components/globe/UnifiedPreEventTimelinePanel";
+  buildTraderWallNewsModel,
+  formatWallUpdatedTime,
+  pickTraderWallTopBets,
+  readDismissedTraderFlashIds,
+  rememberDismissedTraderFlashId,
+  selectTraderWallFlashHero,
+  toTraderWallNewsItem,
+  traderWallHistorySymbols,
+  traderWallPanels,
+  type TraderWallGroupId,
+  type TraderWallNewsItem,
+} from "@/lib/traderWall";
 
 /**
- * 모드 3 「트레이더 상황판」 — 블룸버그/트레이딩 터미널 톤의 풀스크린 보드.
+ * 모드 3 「트레이더창」 — 3키를 누르자마자 화면을 꽉 채우는 3단 블랙 트레이딩 월(2026-12-27 필성 지시).
  *
- * 지구본 위를 불투명한 먹색 터미널 바탕으로 덮고, 지구본이 이미 들고 있는 자료와
- * 기존 패널만 다시 배치한다(신규 AI·번역·유료 API 호출 0건).
+ *  좌측   실시간 기준 시각(KST/ET) · [속 보] · 카테고리별 1줄 속보 불릿 · 핵심 종목 미니 카드
+ *  중앙   상단 2×2 차트 월(핵심 4분할 ↔ 글로벌 지수) + 하단 S&P 500 섹터 히트맵
+ *  우측   #주요 뉴스 TOP 3 · Polymarket 거래대금 TOP · 내 관심종목(기존 스트립)
+ *  하단   접이식 상세 패널(원문 · 종목 상세 · 심층·지수) — 「상세한 모든 것들은 트레이딩 창 아래로」.
+ *         뉴스 불릿·FLASH [원문] → 원문 탭, 히트맵·차트 행 → 종목 상세 탭, 탭에서 심층 보드 열기.
+ *         방송을 켜면 하단 오른쪽에 200×113 미니 플레이어(소리 위주)가 자리로 붙는다 — 화면을 덮지 않는다.
+ *  상단   FLASH 1줄 배너(기존 판정 그대로) · 방송 스위치 `방송 🔊/🔇`(기본 OFF·PC 전용·1채널)
  *
- *  01 5대 해협 · 물류 스트레스  — UKMTO(공식) + IMF PortWatch 통과량 (지구본 초크포인트와 같은 계산)
- *  02 에너지 · 지진            — EnergyAnomalyPanel(USGS 지진 · NASA FIRMS 열점 · 전력 · EU 가스)
- *  03 해양                     — WarRiskStrip(보도 기준 전쟁위험 보험료) + SeaRegionPanel(해역 판단)
- *  04 회랑                     — CorridorTextPanel (정적 텍스트 목록)
- *  05 차단                     — InternetOutagePanel (조지아텍 IODA 인터넷 차단)
- *  06 시장 · 거시              — 시장·거시 헤드라인(뉴스 풀) + MacroDeskTerminal(M2·유동성·COT·금리·운임)
- *  07 원자재 · 국채 · 환율     — MarketGridDesk(선물·옵션·환율·방산·채권 격자)
- *  08 예측시장 급변            — Polymarket 24시간 급변(pickMarketMovers) + Kalshi 괴리(pickSpreadBadges)
- *  09 공급망 불가항력 · 수출통제 트리거 — TraderTriggersStrip(공급 갈래만)
- *  10 긴급공시(8-K) · 무기수출  — SecDscaLivePanel(SEC EDGAR · DSCA)
- *  11 D-Day 통합 징후 타임라인 · 시장 공포 축 — UnifiedPreEventTimelinePanel
- *     (여행경보 급상향 · 수렴 경보 · 속보 · 국영통신사 논조 · VIX/OVX/원유/금 공포 축을
- *      D-72h → D-0h 시간 순으로 맞춘 카드. 자료가 없는 축은 비워 둔다)
- *
- * 값이 없으면 숫자를 지어내지 않고 「미확인」·「없음」으로 적는다. 투자 권유 표현은 쓰지 않는다.
- * 각 카드의 「지구본에서 위치 보기 →」는 관측/전술 모드로 돌아가 그 좌표로 날아간다.
- * 키 1 · 2 · 3 은 보드가 열려 있을 때도 바로 모드를 바꾼다(1·2로 나가면 보드가 닫힌다).
+ * 자료는 기존 무료 라우트·이미 받아 둔 자료만 쓴다. 추가 유료 API·AI·번역 0건.
+ * 시세는 3키 창이 보이고 탭이 보일 때만 30초마다 다시 받는다(1/2키로 나가거나 탭을 숨기면 중단).
+ * 값이 없으면 「미확인」·「데이터 없음」으로 두고 숫자를 지어내지 않는다. 매매 권유 문구 없음.
+ * ESC 또는 1·2키로 즉시 지구본으로 돌아간다. 1·2키 화면은 이 파일 밖이라 바뀌지 않는다.
  */
 
 const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber";
 
-const GO_BTN = `inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-cv-focus/60 bg-cv-focus/10 px-1.5 py-0.5 font-mono text-micro font-semibold leading-none text-cv-focus transition hover:border-cv-focus hover:bg-cv-focus/20 motion-reduce:transition-none ${FOCUS_RING}`;
-
 const MODE_CHIP =
   "inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] transition motion-reduce:transition-none";
+
+const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
+  { id: "observe", key: "1", ko: "관측", en: "Observe" },
+  { id: "tactical", key: "2", ko: "전술", en: "Tactical" },
+  { id: "trader", key: "3", ko: "트레이더", en: "Trader" },
+];
 
 export type TraderBoardGlobeTarget = {
   lat: number;
@@ -84,7 +81,7 @@ export type TraderBoardGlobeTarget = {
   /** 돌아갈 지구본 모드 — 관측(1) 또는 전술(2) */
   mode: "observe" | "tactical";
   /** 함께 켜 둘 레이어(예: 해협은 물류 거점·해상 항로) */
-  layers?: ReadonlyArray<keyof LayerPrefs>;
+  layers?: ReadonlyArray<keyof import("@/lib/layerPrefs").LayerPrefs>;
   altitude?: number;
 };
 
@@ -98,97 +95,34 @@ export type TraderSituationBoardProps = {
   onClose: () => void;
   /** 1 관측 · 2 전술 · 3 트레이더 — 부모가 프리셋 적용·저장·주소 동기화를 맡는다 */
   onSelectMode: (mode: GlobeModeId) => void;
-  /** 「지구본에서 위치 보기 →」 — 부모가 모드를 맞추고 그 좌표로 날아간다 */
-  onViewOnGlobe: (target: TraderBoardGlobeTarget) => void;
-  ukmtoIncidents: readonly UkmtoIncidentPoint[];
-  portWatchByChokeId: Record<string, ChokepointAisObservation>;
-  energyState: EnergyAnomaliesState;
-  aisVessels: readonly AisVessel[];
-  secFeed: SecFeedState;
-  dscaFeed: DscaFeedState;
+  /** FLASH [지도 ▸] — 전술 모드로 바꾸고 그 좌표로 날아간다(좌표가 없으면 onSelectMode만) */
+  onViewOnGlobe?: (target: TraderBoardGlobeTarget) => void;
   newsPool: readonly NewsStreamItem[];
-  /** 뉴스스트림의 국영 피드(`stateMedia`) — 국영통신사 동시 논조 변화 축에 쓴다 */
-  stateMediaFeed?: readonly NewsStreamItem[] | null;
   marketMacroItems: readonly MarketMacroEntry[];
   markets: readonly PolymarketMarket[];
-  moverNews: readonly MoverNews[];
+  /** FLASH 배너 후보 — 지구본이 받은 hero·flashHeroes를 그대로 넘긴다 */
+  breakingHeroes?: readonly HeroBreakingItem[];
   /** 예측시장 한 줄을 누르면 그 마켓 보고서를 연다 */
   onOpenMarket: (marketId: string) => void;
-  /** 시장·거시 헤드라인·트리거 제목을 누르면 사건 파일을 연다 */
+  /** 뉴스의 「사건 파일 열기」 — 기존 양피지 사건 파일 */
   onOpenSignal: (item: NewsStreamItem) => void;
-  /** 카드 머리의 「전체 창 ↗」 — 기존 시장 큰 창(호가창·예측시장·매크로 데스크)을 연다 */
+  /** 「전체 호가창 창」·「전체 창」 — 기존 시장 큰 창 */
   onOpenMarketWindow: (category: "orderbook" | "prediction" | "macro", macroSection?: MacroDeskSection) => void;
-  /** 좁은 화면(간이 뷰)이면 내부 패널도 compact로 */
+  /** 좁은 화면(간이 뷰)이면 세로 스택 */
   compact?: boolean;
+  /* 아래는 「심층 보드」(옛 11카드 상황판)를 열 때만 쓰는 자료 — 기본값은 빈 값 */
+  ukmtoIncidents?: readonly UkmtoIncidentPoint[];
+  portWatchByChokeId?: Record<string, ChokepointAisObservation>;
+  energyState?: EnergyAnomaliesState;
+  aisVessels?: readonly AisVessel[];
+  secFeed?: SecFeedState;
+  dscaFeed?: DscaFeedState;
+  stateMediaFeed?: readonly NewsStreamItem[] | null;
+  moverNews?: readonly MoverNews[];
 };
 
-const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
-  { id: "observe", key: "1", ko: "관측", en: "Observe" },
-  { id: "tactical", key: "2", ko: "전술", en: "Tactical" },
-  { id: "trader", key: "3", ko: "트레이더", en: "Trader" },
-];
-
-/** 국영 피드 기본값 — 매 렌더 새 배열을 만들지 않는다 */
-const EMPTY_STATE_MEDIA_FEED: readonly NewsStreamItem[] = [];
-
-function BoardCard({
-  index,
-  title,
-  count,
-  action,
-  children,
-}: {
-  index: string;
-  title: string;
-  count?: string | null;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="min-w-0 overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg">
-      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-cv-termLine bg-cv-termPanel px-3 py-1.5">
-        <span aria-hidden className="font-mono text-micro font-bold tabular-nums text-cv-amberText">
-          {index}
-        </span>
-        <h2 className="min-w-0 font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-termText">
-          {title}
-        </h2>
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {count ? (
-            <span className="font-mono text-micro tabular-nums leading-none text-cv-termMuted">{count}</span>
-          ) : null}
-          {action}
-        </div>
-      </header>
-      <div className="min-w-0">{children}</div>
-    </section>
-  );
-}
-
-function FullWindowButton({
-  attr,
-  label,
-  onClick,
-}: {
-  attr: string;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      data-trader-board-open={attr}
-      onClick={onClick}
-      className={`shrink-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro leading-none text-cv-text2 transition hover:border-cv-amber/60 hover:text-cv-amberText motion-reduce:transition-none ${FOCUS_RING}`}
-    >
-      {label}
-    </button>
-  );
-}
-
-function EmptyLine({ children }: { children: ReactNode }) {
-  return <p className="px-3 py-2 text-micro leading-snug text-cv-termMuted">{children}</p>;
-}
+const EMPTY_STATE_MEDIA: readonly NewsStreamItem[] = [];
+const NOOP_TARGET = () => {};
 
 export function TraderSituationBoard({
   lang,
@@ -197,31 +131,108 @@ export function TraderSituationBoard({
   onClose,
   onSelectMode,
   onViewOnGlobe,
-  ukmtoIncidents,
-  portWatchByChokeId,
-  energyState,
-  aisVessels,
-  secFeed,
-  dscaFeed,
   newsPool,
-  stateMediaFeed = EMPTY_STATE_MEDIA_FEED,
   marketMacroItems,
   markets,
-  moverNews,
+  breakingHeroes,
   onOpenMarket,
   onOpenSignal,
   onOpenMarketWindow,
   compact = false,
+  ukmtoIncidents = [],
+  portWatchByChokeId = {},
+  energyState = { kind: "loading" },
+  aisVessels = [],
+  secFeed = { kind: "loading" },
+  dscaFeed = { kind: "loading" },
+  stateMediaFeed = EMPTY_STATE_MEDIA,
+  moverNews = [],
 }: TraderSituationBoardProps) {
   const en = lang === "en";
   const active = !hidden && activeProp !== false;
-  const [now, setNow] = useState(() => Date.now());
-  const [macroSection, setMacroSection] = useState<MacroDeskSection>("institutional");
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
+  const [group, setGroup] = useState<TraderWallGroupId>("core");
+  const [detailItem, setDetailItem] = useState<TraderWallNewsItem | null>(null);
+  const [bottomOpen, setBottomOpen] = useState(false);
+  const [bottomTab, setBottomTab] = useState<TraderBottomTab>("original");
+  const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  const [dismissedFlashIds, setDismissedFlashIds] = useState<Set<string>>(() =>
+    readDismissedTraderFlashIds(),
+  );
+  const [deepOpen, setDeepOpen] = useState(false);
+  /** 방송 상태(기본 OFF). OFF로 꺼도 selectedId(마지막 채널)를 기억해 다시 켰을 때 바로 그 채널로 돌아간다 */
+  const [liveTv, dispatchLiveTv] = useReducer(liveTvSwitchReducer, INITIAL_LIVE_TV_SWITCH_STATE);
+
+  const panels = useMemo(() => traderWallPanels(group), [group]);
+  const historySymbols = useMemo(() => traderWallHistorySymbols(group), [group]);
+
+  /* 3키 월이 실제로 보이고 심층 보드도 닫혀 있을 때만 폴링한다 */
+  const wallActive = active && !deepOpen;
+  const quotes = useTraderWallQuotes(wallActive, Boolean(hidden), historySymbols);
+
+  const flashHero = useMemo(
+    () => selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds),
+    [breakingHeroes, dismissedFlashIds],
+  );
+  const newsModel = useMemo(
+    () => buildTraderWallNewsModel(newsPool, marketMacroItems, lang),
+    [newsPool, marketMacroItems, lang],
+  );
+  const topBets = useMemo(() => pickTraderWallTopBets(markets, 3), [markets]);
+  const selectedTicker = selectedSymbol ? quotes.tickers.get(selectedSymbol) ?? null : null;
+
+  const openDetail = useCallback((item: TraderWallNewsItem) => {
+    setDetailItem(item);
+    setBottomTab("original");
+    setBottomOpen(true);
   }, []);
+  const openHeroDetail = useCallback(
+    (hero: HeroBreakingItem) => openDetail(toTraderWallNewsItem(hero, lang)),
+    [openDetail, lang],
+  );
+  const goTactical = useCallback(
+    (hero: HeroBreakingItem) => {
+      if (onViewOnGlobe && hero.lat != null && hero.lng != null) {
+        onViewOnGlobe({ lat: hero.lat, lng: hero.lng, mode: "tactical", altitude: 0.6 });
+      } else {
+        onSelectMode("tactical");
+      }
+    },
+    [onSelectMode, onViewOnGlobe],
+  );
+  const dismissFlash = useCallback((id: string) => {
+    rememberDismissedTraderFlashId(id);
+    setDismissedFlashIds(readDismissedTraderFlashIds());
+  }, []);
+  const toggleBottom = useCallback(() => setBottomOpen((open) => !open), []);
+  const closeBottom = useCallback(() => setBottomOpen(false), []);
+  const selectBottomTab = useCallback((tab: TraderBottomTab) => {
+    setBottomTab(tab);
+    setBottomOpen(true);
+  }, []);
+  const changeGroup = useCallback((next: TraderWallGroupId) => setGroup(next), []);
+  const selectSymbol = useCallback((symbol: string) => {
+    setSelectedSymbol(symbol);
+    setBottomTab("symbol");
+    setBottomOpen(true);
+  }, []);
+  const openOrderbookWindow = useCallback(() => {
+    onOpenMarketWindow("orderbook");
+  }, [onOpenMarketWindow]);
+  const openPredictionWindow = useCallback(
+    () => onOpenMarketWindow("prediction"),
+    [onOpenMarketWindow],
+  );
+  const openDeepBoard = useCallback(() => {
+    setBottomOpen(false);
+    setDeepOpen(true);
+  }, []);
+  const closeDeepBoard = useCallback(() => setDeepOpen(false), []);
+  const toggleLiveTv = useCallback(() => dispatchLiveTv({ type: "toggle" }), []);
+  const selectLiveChannel = useCallback((id: string) => dispatchLiveTv({ type: "select", id }), []);
+  const turnOffLiveTv = useCallback(() => dispatchLiveTv({ type: "off" }), []);
+  /** 켜져 있을 때만 하단 구석 미니 플레이어를 붙일 채널 — OFF면 null(iframe 언마운트) */
+  const liveChannelId = compact || hidden ? null : activeLiveTvChannelId(liveTv);
 
   /** 보드가 떠 있는 동안 낮은 우선순위 안내(알림 옵트인 배너 등)는 자리를 비운다 */
   useEffect(() => {
@@ -229,10 +240,16 @@ export function TraderSituationBoard({
     return claimNonUrgentNotice("traderSituationBoard");
   }, [hidden]);
 
-  /** 키 1 · 2 · 3 — 관측·전술은 모드를 바꿔 지구본으로, 3(트레이더)은 그대로 둔다 */
+  /** 키 1 · 2 · ESC — 1·2는 모드를 바꿔 지구본으로, ESC는 지구본으로 즉시 복귀 */
   useEffect(() => {
-    if (hidden) return undefined;
+    if (hidden || deepOpen) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        onClose();
+        return;
+      }
       const mode = globeModeHotkeyFromEvent(event, event.target, document.activeElement);
       if (!mode) return;
       event.preventDefault();
@@ -241,70 +258,126 @@ export function TraderSituationBoard({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hidden, onSelectMode]);
+  }, [hidden, deepOpen, onClose, onSelectMode]);
 
-  const kalshi = useKalshiFeed({ active });
+  /* 심층 보드는 「심층 보드」를 눌렀을 때만 마운트한다 */
+  if (deepOpen) {
+    return (
+      <TraderSituationBoardDeep
+        lang={lang}
+        hidden={hidden}
+        active={active}
+        onClose={onClose}
+        onSelectMode={onSelectMode}
+        onViewOnGlobe={onViewOnGlobe ?? NOOP_TARGET}
+        ukmtoIncidents={ukmtoIncidents}
+        portWatchByChokeId={portWatchByChokeId}
+        energyState={energyState}
+        aisVessels={aisVessels}
+        secFeed={secFeed}
+        dscaFeed={dscaFeed}
+        newsPool={newsPool}
+        stateMediaFeed={stateMediaFeed}
+        marketMacroItems={marketMacroItems}
+        markets={markets}
+        moverNews={moverNews}
+        onOpenMarket={onOpenMarket}
+        onOpenSignal={onOpenSignal}
+        onOpenMarketWindow={onOpenMarketWindow}
+        compact={compact}
+        onOpenWall={closeDeepBoard}
+      />
+    );
+  }
 
-  const chokepoints = useMemo(
-    () => buildTraderBoardChokepoints(ukmtoIncidents, portWatchByChokeId),
-    [ukmtoIncidents, portWatchByChokeId],
-  );
-  const levelCounts = useMemo(() => countChokepointLevels(chokepoints), [chokepoints]);
-  const movers = useMemo(
-    () => pickTraderBoardMovers(markets, moverNews, now, 5),
-    [markets, moverNews, now],
-  );
-  const spreads = useMemo(() => pickTraderBoardSpreads(kalshi.matches, now, 3), [kalshi.matches, now]);
-  const supplyTriggers = useMemo(() => selectSupplyChainTriggers(newsPool, now), [newsPool, now]);
-  const triggerCounts = useMemo(() => countTraderTriggerKinds(newsPool, now), [newsPool, now]);
-  const macroHeadlines = useMemo(() => marketMacroItems.slice(0, 6), [marketMacroItems]);
-
-  const chokepointSummary = en
-    ? `elevated ${levelCounts.elevated} · watch ${levelCounts.watch} · normal ${levelCounts.normal} · insufficient ${levelCounts.unknown}`
-    : `높음 ${levelCounts.elevated} · 경계 ${levelCounts.watch} · 정상 ${levelCounts.normal} · 관측 부족 ${levelCounts.unknown}`;
-
-  const energyCount =
-    energyState.kind === "ok" ? `${energyState.anomalies.length}${en ? "" : "건"}` : null;
-  const supplyCount = `${supplyTriggers.length}${en ? "" : "건"}`;
-  const moverCount = `${movers.length}${en ? "" : "건"}`;
-  const spreadCount = kalshi.loading || kalshi.error ? null : `${spreads.length}${en ? "" : "건"}`;
-
-  const otherTriggerCounts = triggerCounts.filter(
-    (row) => row.kind !== "supply_force_majeure" && row.count > 0,
-  );
-
-  const goObserve = (lat: number, lng: number, altitude = 0.9) =>
-    onViewOnGlobe({ lat, lng, mode: "observe", altitude });
+  const updatedStamp = formatWallUpdatedTime(quotes.tickerUpdatedAt);
+  const updatedText = quotes.tickersFailed
+    ? updatedStamp
+      ? en
+        ? `refresh failed · last value ${updatedStamp} KST`
+        : `갱신 실패 · 마지막 값 ${updatedStamp} KST`
+      : en
+        ? "refresh failed — unverified"
+        : "갱신 실패 — 미확인"
+    : updatedStamp
+      ? en
+        ? `last update ${updatedStamp} KST`
+        : `마지막 갱신 ${updatedStamp} KST`
+      : en
+        ? "checking prices… unverified"
+        : "시세 확인 중… 미확인";
 
   return (
     <div
       data-trader-situation-board
+      data-trader-wall
       data-trader-board-hidden={hidden ? "true" : undefined}
       data-trader-board-active={active ? "true" : undefined}
       role="region"
-      aria-label={en ? "Trader situation board" : "트레이더 상황판"}
+      aria-label={en ? "Trader wall — full-screen trading room" : "트레이더 월 — 풀스크린 트레이딩 상황실"}
       aria-hidden={hidden ? true : undefined}
       className={`fixed inset-0 ${zc("immersive")} ${
         hidden ? "hidden" : "flex"
-      } flex-col overflow-y-auto bg-cv-termBg text-cv-termText`}
+      } flex-col overflow-hidden bg-cv-termBg text-cv-termText`}
     >
-      {/* ── 머리 ─────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-10 shrink-0 border-b border-cv-termLine bg-cv-termBg">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[1px] bg-cv-amber" />
-            <span className="font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-termMuted">
-              CrossCheckGlobe / Mode 03
-            </span>
-            <h1 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
-              {en ? "Trader situation board" : "트레이더 상황판"}
-            </h1>
-          </div>
-          <div
-            role="group"
-            aria-label={en ? "Switch mode" : "모드 전환"}
-            className="ml-auto flex flex-wrap items-center gap-1"
+      {/* ── 최상단: 큰 속보가 있을 때만 1줄 FLASH 배너 ───────────── */}
+      {flashHero ? (
+        <TraderFlashBanner
+          hero={flashHero}
+          tickers={quotes.tickers}
+          lang={lang}
+          onOpenOriginal={openHeroDetail}
+          onGoTactical={goTactical}
+          onDismiss={dismissFlash}
+        />
+      ) : null}
+
+      {/* ── 머리: 모드 전환 · 방송 스위치 · 시세 자동 갱신 상태 ───── */}
+      <header
+        data-trader-wall-header
+        className="relative z-20 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-cv-termLine bg-cv-termBg px-2 py-1.5"
+      >
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[1px] bg-cv-amber" />
+          <span className="font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-termMuted">
+            CrossCheckGlobe / Mode 03
+          </span>
+          <h1 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
+            {en ? "Trader wall" : "트레이더 월"}
+          </h1>
+        </div>
+
+        <div
+          data-trader-wall-update
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-micro leading-none text-cv-termMuted"
+        >
+          <span
+            data-trader-wall-auto-refresh
+            title={
+              en
+                ? "Market data polling: every 30s while this view is visible. Separate from the TV switch."
+                : "시세 자동 갱신: 이 화면이 보이고 탭이 보일 때만 30초마다. 방송 스위치와 별개입니다."
+            }
+            className="rounded-[2px] border border-cv-up/50 px-1 py-0.5 font-bold text-cv-up"
           >
+            {en ? "Market auto-refresh · 30s" : "시세 자동 갱신 · 30초"}
+          </span>
+          <span data-trader-wall-updated-at suppressHydrationWarning>
+            {updatedText}
+          </span>
+        </div>
+
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          <TraderLiveTvSwitch
+            lang={lang}
+            compact={compact}
+            hidden={hidden}
+            live={liveTv}
+            onToggle={toggleLiveTv}
+            onSelect={selectLiveChannel}
+          />
+
+          <div role="group" aria-label={en ? "Switch mode" : "모드 전환"} className="flex items-center gap-1">
             {MODE_BUTTONS.map((item) => {
               const on = item.id === "trader";
               return (
@@ -317,8 +390,8 @@ export function TraderSituationBoard({
                   title={
                     item.id === "trader"
                       ? en
-                        ? "Trader situation board (key 3)"
-                        : "트레이더 상황판 (키 3)"
+                        ? "Trader wall (key 3)"
+                        : "트레이더 월 (키 3)"
                       : en
                         ? `Switch to ${item.en} mode (key ${item.key})`
                         : `${item.ko} 모드로 전환 (키 ${item.key})`
@@ -336,416 +409,117 @@ export function TraderSituationBoard({
                 </button>
               );
             })}
-            <button
-              type="button"
-              data-trader-board-close
-              onClick={onClose}
-              title={en ? "Close the board and return to the globe (Observe mode)" : "보드를 닫고 지구본(관측 모드)으로 돌아가기"}
-              className={`${MODE_CHIP} border-cv-termLine bg-cv-termPanel text-cv-termText hover:border-cv-amber/60 hover:text-cv-amberText ${FOCUS_RING}`}
-            >
-              <span aria-hidden>✕</span>
-              <span>{en ? "Back to globe" : "지구본으로 돌아가기"}</span>
-            </button>
           </div>
+
+          <button
+            type="button"
+            data-trader-board-close
+            onClick={onClose}
+            title={en ? "Close the wall and return to the globe (Esc)" : "월을 닫고 지구본으로 돌아가기 (Esc)"}
+            className={`${MODE_CHIP} border-cv-termLine bg-cv-termPanel text-cv-termText hover:border-cv-amber/60 hover:text-cv-amberText ${FOCUS_RING}`}
+          >
+            <span aria-hidden>✕</span>
+            <span>{en ? "Back to globe" : "지구본으로"}</span>
+          </button>
         </div>
-        <p className="border-t border-cv-termLine px-3 py-1 font-mono text-micro leading-snug text-cv-termMuted">
-          {en
-            ? "Not live quotes · sources and timestamps sit on each card · not investment advice · keys 1 · 2 · 3 switch modes"
-            : "실시간 시세 아님 · 출처와 시각은 각 카드에 표시 · 투자 권유 아님 · 키 1 · 2 · 3 으로 모드 전환"}
-        </p>
       </header>
 
-      {/* ── 보드 격자 ────────────────────────────────────────────── */}
-      <div className="grid min-w-0 grid-cols-1 gap-2 p-2 md:grid-cols-2 2xl:grid-cols-3">
-        {/* 1열 — 지정학 · 물류 */}
-        <div className="flex min-w-0 flex-col gap-2" data-trader-board-col="physical">
-          <BoardCard
-            index="01"
-            title={en ? "Five straits · logistics stress" : "5대 해협 · 물류 스트레스"}
-            count={chokepointSummary}
-          >
-            <ul className="divide-y divide-cv-termLine/50" data-trader-chokepoint-list>
-              {chokepoints.map((row) => {
-                const color = stressLevelColor(row.stress.level);
-                const pctText = formatTransitChangePct(row.changePct);
-                const name = en ? row.nameEn : row.nameKo;
-                const pctClass =
-                  row.changePct == null
-                    ? "text-cv-termMuted"
-                    : row.changePct < 0
-                      ? "text-cv-down"
-                      : row.changePct > 0
-                        ? "text-cv-up"
-                        : "text-cv-termMuted";
-                return (
-                  <li key={row.id} data-trader-chokepoint={row.id} className="px-3 py-2">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-meta font-semibold text-cv-termText">{name}</span>
-                      <span
-                        className="shrink-0 rounded-[2px] border px-1 font-mono text-micro font-semibold leading-[1.4]"
-                        style={{ color, borderColor: color }}
-                        title={en ? "Grade uses UKMTO official incidents only" : "등급은 UKMTO 공식 사건만으로 매깁니다"}
-                      >
-                        {stressLevelLabel(row.stress.level, lang)}
-                      </span>
-                      {row.isDemo ? (
-                        <span className="shrink-0 rounded-[2px] border border-cv-warn/50 px-1 font-mono text-micro font-bold text-cv-warn">
-                          DEMO
-                        </span>
-                      ) : null}
-                      <span className="ml-auto font-mono text-micro text-cv-termMuted">
-                        {en ? "PortWatch Δ" : "통과량 Δ"}
-                      </span>
-                      <span className={`font-mono text-meta font-semibold tabular-nums ${pctClass}`}>
-                        {pctText ?? (en ? "unverified" : "미확인")}
-                      </span>
-                    </div>
-
-                    {row.stress.signals.length > 0 ? (
-                      <ul className="mt-1 space-y-0.5">
-                        {row.stress.signals.map((signal, i) => (
-                          <li
-                            key={`${row.id}-signal-${i}`}
-                            className="flex items-start gap-1.5 text-micro leading-snug text-cv-text2"
-                          >
-                            <span className="shrink-0 rounded-[2px] border border-cv-termLine px-1 font-mono text-micro leading-[1.4] text-cv-termMuted">
-                              {signal.tier}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              {en ? signal.labelEn : signal.labelKo}
-                              <span className="text-cv-termMuted">
-                                {" · "}
-                                {en ? signal.sourceEn : signal.sourceKo}
-                              </span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-1 text-micro leading-snug text-cv-termMuted">
-                        {en
-                          ? "No grade-A incident nearby in the last 7 days — grade withheld. Transit change is shown when observed."
-                          : "최근 7일 인근 A급 사건 없음 · 등급 판정 보류. 통과량 변화는 관측되면 표시합니다."}
-                      </p>
-                    )}
-
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        data-trader-go-globe={`choke:${row.id}`}
-                        onClick={() =>
-                          onViewOnGlobe({
-                            lat: row.lat,
-                            lng: row.lng,
-                            mode: "observe",
-                            layers: ["showLogisticsRisk"],
-                            altitude: 0.72,
-                          })
-                        }
-                        className={GO_BTN}
-                      >
-                        {en ? "View on globe →" : "지구본에서 위치 보기 →"}
-                      </button>
-                      {row.observedAt ? (
-                        <span className="font-mono text-micro tabular-nums text-cv-termMuted">
-                          IMF PortWatch {row.observedAt.slice(0, 10)}
-                        </span>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="border-t border-cv-termLine px-3 py-1 font-mono text-micro leading-snug text-cv-termMuted">
-              {en
-                ? "Grade A: UKMTO (official) · Grade B: IMF PortWatch (satellite AIS, weekly, lagged) · observation-based, not an official logistics index"
-                : "등급 A: UKMTO(공식) · 등급 B: IMF PortWatch(위성 AIS, 주간·지연) · 관측 기반 추정이며 공식 물류 지표가 아닙니다"}
-            </p>
-          </BoardCard>
-
-          <BoardCard index="02" title={en ? "Energy · earthquakes" : "에너지 · 지진"} count={energyCount}>
-            <EnergyAnomalyPanel
-              lang={lang}
-              compact={compact}
-              state={energyState}
-              onGoToLocation={(lat, lng) => goObserve(lat, lng, 0.9)}
-            />
-          </BoardCard>
-
-          <BoardCard index="03" title={en ? "Maritime · war risk · sea state" : "해양 · 전쟁위험 · 해역"}>
-            <WarRiskStrip lang={lang} compact={compact} flush />
-            <SeaRegionPanel
-              lang={lang}
-              embedded
-              vessels={aisVessels}
-              onGoToLocation={(lat, lng) => goObserve(lat, lng, 0.9)}
-            />
-          </BoardCard>
-
-          <BoardCard index="04" title={en ? "Corridors" : "회랑"}>
-            <CorridorTextPanel lang={lang} compact={compact} flush />
-          </BoardCard>
-
-          <BoardCard index="05" title={en ? "Internet blackouts" : "차단"}>
-            <InternetOutagePanel
-              lang={lang}
-              compact={compact}
-              onGoToLocation={(lat, lng) => goObserve(lat, lng, 0.9)}
-            />
-          </BoardCard>
-        </div>
-
-        {/* 2열 — 시장 · 거시 */}
-        <div className="flex min-w-0 flex-col gap-2" data-trader-board-col="market">
-          <BoardCard
-            index="06"
-            title={en ? "Markets · macro" : "시장 · 거시"}
-            action={
-              <FullWindowButton
-                attr="macro"
-                label={en ? "Full window ↗" : "전체 창 ↗"}
-                onClick={() => onOpenMarketWindow("macro", macroSection)}
-              />
-            }
-          >
-            <div className="border-b border-cv-termLine px-3 py-2" data-trader-macro-headlines>
-              <p className="font-mono text-micro font-semibold uppercase tracking-[0.1em] text-cv-amberText">
-                {en ? "Market · macro headlines" : "시장 · 거시 헤드라인"}
-              </p>
-              {macroHeadlines.length === 0 ? (
-                <p className="mt-1 text-micro leading-snug text-cv-termMuted">
-                  {en
-                    ? "No market or macro headlines received yet."
-                    : "아직 받은 시장·거시 헤드라인이 없습니다."}
-                </p>
-              ) : (
-                <ul className="mt-1 divide-y divide-cv-termLine/40">
-                  {macroHeadlines.map((entry) => {
-                    const item = entry.item;
-                    const headline = en ? item.title : item.titleKo?.trim() || item.title;
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          data-trader-macro-headline
-                          onClick={() => onOpenSignal(item)}
-                          className={`block w-full py-1 text-left transition hover:bg-cv-termPanel motion-reduce:transition-none ${FOCUS_RING}`}
-                        >
-                          <span className="block text-micro font-semibold leading-snug text-cv-termText">
-                            {headline}
-                          </span>
-                          <span className="font-mono text-micro text-cv-termMuted">
-                            {marketMacroCategoryLabel(entry.category, lang)}
-                            {item.source ? ` · ${item.source}` : ""}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-            <MacroDeskTerminal
-              lang={lang}
-              active={active}
-              section={macroSection}
-              onSectionChange={setMacroSection}
-            />
-          </BoardCard>
-
-          <BoardCard
-            index="07"
-            title={en ? "Commodities · rates · FX" : "원자재 · 국채 · 환율"}
-            action={
-              <FullWindowButton
-                attr="orderbook"
-                label={en ? "Full window ↗" : "전체 창 ↗"}
-                onClick={() => onOpenMarketWindow("orderbook")}
-              />
-            }
-          >
-            <MarketGridDesk lang={lang} active={active} />
-          </BoardCard>
-        </div>
-
-        {/* 3열 — 예측시장 · 트리거 · 공시 */}
-        <div
-          className="flex min-w-0 flex-col gap-2 md:col-span-2 2xl:col-span-1"
-          data-trader-board-col="events"
+      {/* ── 3단 본문 ─────────────────────────────────────────────── */}
+      <div
+        data-trader-wall-main
+        className={
+          compact
+            ? "flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-1.5"
+            : "grid min-h-0 flex-1 grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)_minmax(15rem,19rem)] gap-1.5 overflow-hidden p-1.5"
+        }
+      >
+        {/* 좌측 — 기준 시각 · 속보 불릿 · 핵심 종목 */}
+        <aside
+          data-trader-wall-col="left"
+          aria-label={en ? "Flash bullets and key tickers" : "속보 불릿 · 핵심 종목"}
+          className="flex min-h-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg p-1.5"
         >
-          <BoardCard
-            index="08"
-            title={en ? "Prediction markets · sharp moves" : "예측시장 급변"}
-            count={moverCount}
-            action={
-              <FullWindowButton
-                attr="prediction"
-                label={en ? "Full window ↗" : "전체 창 ↗"}
-                onClick={() => onOpenMarketWindow("prediction")}
-              />
-            }
-          >
-            <div className="border-b border-cv-termLine" data-trader-prediction-movers>
-              <p className="border-b border-cv-termLine px-3 py-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-termMuted">
-                {en ? "Polymarket · 24h moves (5%p+)" : "폴리마켓 · 24시간 급변 (5%p 이상)"}
-              </p>
-              {movers.length === 0 ? (
-                <EmptyLine>
-                  {en
-                    ? "No Polymarket market moved 5%p or more in the last 24 hours."
-                    : "최근 24시간 동안 5%p 이상 움직인 폴리마켓 마켓이 없습니다."}
-                </EmptyLine>
-              ) : (
-                <ul className="divide-y divide-cv-termLine/40">
-                  {movers.map((mover) => {
-                    const tone = changeTone(mover.market.change24h);
-                    const deltaClass =
-                      tone === "up" ? "text-cv-up" : tone === "down" ? "text-cv-down" : "text-cv-termMuted";
-                    const volume = formatUsdCompact(mover.market.volume24h);
-                    return (
-                      <li key={mover.market.id}>
-                        <button
-                          type="button"
-                          data-trader-mover-row={mover.market.id}
-                          onClick={() => onOpenMarket(mover.market.id)}
-                          className={`block w-full px-3 py-1.5 text-left transition hover:bg-cv-termPanel motion-reduce:transition-none ${FOCUS_RING}`}
-                        >
-                          <span className="flex items-baseline gap-2">
-                            <span className="min-w-0 flex-1 text-meta font-semibold leading-snug text-cv-termText">
-                              {mover.market.question}
-                            </span>
-                            <span className="shrink-0 font-mono text-meta font-bold tabular-nums text-cv-termText">
-                              {formatProbabilityPercent(mover.market.probability)}
-                            </span>
-                            <span className={`shrink-0 font-mono text-micro font-bold tabular-nums ${deltaClass}`}>
-                              {formatChangePoints(mover.market.change24h)}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 font-mono text-micro text-cv-termMuted">
-                            <span>
-                              {en ? "24h volume " : "24시간 거래대금 "}
-                              {volume ?? (en ? "unverified" : "미확인")}
-                            </span>
-                            <span>
-                              {mover.cause
-                                ? en
-                                  ? `linked headline: ${mover.cause.title}`
-                                  : `같은 시간대 속보: ${mover.cause.title}`
-                                : en
-                                  ? "no linked headline"
-                                  : "같은 시간대 속보 없음"}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+          <TraderWallClock lang={lang} running={active} />
+          <div className="min-h-0 flex-1 flex-col overflow-y-auto">
+            <TraderNewsBullets lang={lang} model={newsModel} onOpenDetail={openDetail} />
+          </div>
+          <TraderMiniTickers lang={lang} tickers={quotes.tickers} />
+        </aside>
 
-            <div data-trader-prediction-spreads>
-              <p className="flex items-center justify-between gap-2 border-b border-cv-termLine px-3 py-1 font-mono text-micro font-semibold uppercase tracking-[0.08em] text-cv-termMuted">
-                <span>{en ? "Polymarket ↔ Kalshi spread (3%p+)" : "폴리마켓 ↔ 칼시 괴리 (3%p 이상)"}</span>
-                {spreadCount ? <span className="tabular-nums">{spreadCount}</span> : null}
-              </p>
-              {kalshi.loading ? (
-                <EmptyLine>{en ? "Checking Kalshi…" : "칼시를 확인하는 중…"}</EmptyLine>
-              ) : kalshi.error ? (
-                <EmptyLine>
-                  {en ? "Kalshi data unavailable — unverified." : "칼시 자료를 받지 못했습니다 — 미확인."}
-                </EmptyLine>
-              ) : spreads.length === 0 ? (
-                <EmptyLine>
-                  {en
-                    ? "No matched market spread 3%p or wider right now."
-                    : "지금은 3%p 이상 벌어진 짝 맞는 마켓이 없습니다."}
-                </EmptyLine>
-              ) : (
-                <ul className="divide-y divide-cv-termLine/40">
-                  {spreads.map((match) => (
-                    <li key={match.polymarketId}>
-                      <button
-                        type="button"
-                        data-trader-spread-row={match.polymarketId}
-                        onClick={() => onOpenMarket(match.polymarketId)}
-                        className={`block w-full px-3 py-1.5 text-left transition hover:bg-cv-termPanel motion-reduce:transition-none ${FOCUS_RING}`}
-                      >
-                        <span className="block text-meta font-semibold leading-snug text-cv-termText">
-                          {match.polymarketQuestion}
-                        </span>
-                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 font-mono text-micro tabular-nums text-cv-termMuted">
-                          <span>
-                            Polymarket {formatProbabilityPercent(match.polymarketProbability)}
-                          </span>
-                          <span>Kalshi {formatProbabilityPercent(match.kalshiProbability)}</span>
-                          <span className="font-bold text-cv-warn">
-                            {formatSpreadPoints(match.spreadPp)}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="border-t border-cv-termLine px-3 py-1 font-mono text-micro leading-snug text-cv-termMuted">
-                {en
-                  ? "Spread shows how far apart the two markets are, not which one is right. Sources: Polymarket, Kalshi. Not investment advice."
-                  : "괴리는 두 시장이 얼마나 벌어졌는지만 적고 어느 쪽이 맞는지는 판단하지 않습니다. 출처: Polymarket, Kalshi. 투자 권유 아님."}
-              </p>
-            </div>
-          </BoardCard>
+        {/* 중앙 — 차트 월(히어로) + S&P 500 히트맵 */}
+        <section
+          data-trader-wall-col="center"
+          aria-label={en ? "Chart wall and sector heatmap" : "차트 월 · 섹터 히트맵"}
+          className={`flex min-w-0 flex-col gap-1.5 ${compact ? "" : "min-h-0 overflow-hidden"}`}
+        >
+          <TraderWallCharts
+            lang={lang}
+            group={group}
+            panels={panels}
+            onGroupChange={changeGroup}
+            tickers={quotes.tickers}
+            history={quotes.history}
+            compact={compact}
+            onSelectSymbol={selectSymbol}
+          />
+          <TraderHeatmap
+            lang={lang}
+            tickers={quotes.tickers}
+            compact={compact}
+            selectedSymbol={selectedSymbol}
+            onSelectSymbol={selectSymbol}
+          />
+        </section>
 
-          <BoardCard
-            index="09"
-            title={en ? "Supply force majeure · export controls" : "공급망 불가항력 · 수출통제 트리거"}
-            count={supplyCount}
-          >
-            <TraderTriggersStrip
-              items={supplyTriggers}
+        {/* 우측 — 주요 뉴스 · 폴리마켓 · 관심종목 */}
+        <aside
+          data-trader-wall-col="right"
+          aria-label={en ? "Top news, Polymarket, watchlist" : "주요 뉴스 · 폴리마켓 · 관심종목"}
+          className={`flex min-h-0 min-w-0 flex-col gap-2 rounded-[2px] border border-cv-termLine bg-cv-termBg p-1.5 ${
+            compact ? "" : "overflow-visible"
+          }`}
+        >
+          <TraderTopNews lang={lang} items={newsModel.top} onOpenDetail={openDetail} />
+          <div className="border-t border-cv-termLine pt-1.5">
+            <TraderPolymarketTop
               lang={lang}
-              tone="terminal"
-              now={now}
-              limit={6}
-              onOpenSignal={onOpenSignal}
+              bets={topBets}
+              onOpenMarket={onOpenMarket}
+              onOpenFullWindow={openPredictionWindow}
             />
-            <p
-              className="border-t border-cv-termLine px-3 py-1 font-mono text-micro leading-snug text-cv-termMuted"
-              data-trader-other-triggers
-            >
-              {otherTriggerCounts.length > 0
-                ? `${
-                    en ? "Other leading triggers: " : "다른 선행 트리거: "
-                  }${otherTriggerCounts
-                    .map((row) => `${triggerKindLabel(row.kind, en)} ${row.count}`)
-                    .join(" · ")}`
-                : en
-                  ? "No other leading trigger observed in the last 72 hours."
-                  : "최근 72시간 다른 선행 트리거는 관측되지 않았습니다."}
-            </p>
-          </BoardCard>
+          </div>
+          <div className="border-t border-cv-termLine pt-1.5">
+            <TraderWatchlistSection lang={lang} />
+          </div>
+          <p className="mt-auto font-mono text-micro leading-snug text-cv-termMuted">
+            {en
+              ? "Prices: Yahoo Finance · delay or closure is shown on each row badge · not investment advice · keys 1·2·3 switch modes, Esc returns to the globe"
+              : "시세 출처 Yahoo Finance · 지연·휴장은 행 배지에 표시 · 투자 권유 아님 · 키 1·2·3 모드 전환, Esc 지구본 복귀"}
+          </p>
+        </aside>
+      </div>
 
-          <BoardCard index="10" title={en ? "8-K filings · arms sales" : "긴급공시(8-K) · 무기수출"}>
-            <SecDscaLivePanel lang={lang} sec={secFeed} dsca={dscaFeed} />
-          </BoardCard>
-
-          <BoardCard
-            index="11"
-            title={
-              en
-                ? "D-Day unified pre-event timeline · market fear"
-                : "D-Day 통합 징후 타임라인 · 시장 공포"
-            }
-          >
-            <UnifiedPreEventTimelinePanel
-              lang={lang}
-              newsPool={newsPool}
-              stateMediaFeed={stateMediaFeed}
-              enabled={active}
-              compact={compact}
-            />
-          </BoardCard>
+      {/* ── 하단 상세 패널(접힘 기본) + 방송 미니 플레이어(방송 ON일 때만) ── */}
+      <div data-trader-bottom-dock className="flex shrink-0 items-start border-t border-cv-termLine bg-cv-termBg">
+        <div className="min-w-0 flex-1">
+          <TraderBottomDetail
+            lang={lang}
+            open={bottomOpen}
+            tab={bottomTab}
+            item={detailItem}
+            ticker={selectedTicker}
+            tickers={quotes.tickers}
+            onSelectTab={selectBottomTab}
+            onToggle={toggleBottom}
+            onClose={closeBottom}
+            onOpenSignal={onOpenSignal}
+            onOpenDeepBoard={openDeepBoard}
+            onOpenFullWindow={openOrderbookWindow}
+          />
         </div>
+        {liveChannelId ? (
+          <TraderLiveTvDock lang={lang} channelId={liveChannelId} onOff={turnOffLiveTv} />
+        ) : null}
       </div>
     </div>
   );
