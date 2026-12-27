@@ -5,6 +5,7 @@ import {
   INITIAL_LIVE_TV_SWITCH_STATE,
   OFFICIAL_LIVE_EVENT_CHANNELS,
   TRADER_LIVE_TV_CHANNELS,
+  TRADER_LIVE_TV_AUTO_START_ENABLED,
   TRADER_LIVE_TV_PREF_KEY,
   activeLiveTvChannelId,
   liveTvChannelById,
@@ -22,6 +23,7 @@ import {
   parseYoutubeChannelLiveHtml,
   parseYoutubeIframeMessage,
   parseYoutubeOEmbed,
+  shouldAutoStartOnTraderEntry,
   shouldAutoStartTraderLiveTv,
   type LiveTvSwitchState,
 } from "@/lib/traderLiveTv";
@@ -286,20 +288,53 @@ describe("LIVE 방송 — 3키 자동 시작·자동 재생 확인·iframe 메�
     expect(parseYoutubeIframeMessage(null)).toEqual({ event: null, playerState: null });
   });
 
-  it("끄기 기억(localStorage) — 3키 진입 자동 시작은 PC이고 사용자가 직접 끈 적(pref off)이 없을 때만", () => {
+  it("기본 방송 꺼짐 — 3키 진입 자동 시작은 PC 에서도 하지 않는다(2026-12-27 최신 지시)", () => {
     expect(TRADER_LIVE_TV_PREF_KEY).toBe("ccg-trader-live-tv-pref-v1");
     expect(parseTraderLiveTvPref("off")).toBe("off");
     expect(parseTraderLiveTvPref("on")).toBe("on");
     expect(parseTraderLiveTvPref(null)).toBeNull();
     expect(parseTraderLiveTvPref("junk")).toBeNull();
-    // 처음 들어온 PC — 자동 소리 ON
-    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: false })).toBe(true);
-    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: "on", blocked: false })).toBe(true);
-    // 사용자가 직접 ×·🔇로 끈 적이 있으면 다시 안 켠다
+    // 자동 시작 스위치 자체가 OFF — 사용자가 「방송 🔊」를 누르기 전에는 소리가 나지 않는다
+    expect(TRADER_LIVE_TV_AUTO_START_ENABLED).toBe(false);
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: false })).toBe(false);
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: "on", blocked: false })).toBe(false);
     expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: "off", blocked: false })).toBe(false);
-    // 모바일·다른 모드·랜딩 가림에서는 절대 켜지 않는다
+    // 로딩 중·모바일·다른 모드·랜딩 가림에서도 당연히 false
     expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: true })).toBe(false);
     expect(shouldAutoStartTraderLiveTv({ mode: "observe", pref: null, blocked: false })).toBe(false);
     expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: false, hidden: true })).toBe(false);
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: false, loading: true })).toBe(false);
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: "on", blocked: false, loading: true })).toBe(false);
+    expect(shouldAutoStartTraderLiveTv({ mode: "trader", pref: null, blocked: false, loading: false })).toBe(false);
+  });
+
+  it("3키 진입 판정과 로딩 차단 — 기본 꺼짐이라 로딩이 끝나도 자동 시작하지 않는다", () => {
+    const gate = (over: Partial<Parameters<typeof shouldAutoStartOnTraderEntry>[1]> = {}) => ({
+      mode: "trader",
+      pref: null as "off" | "on" | null,
+      blocked: false,
+      hidden: false,
+      loading: false,
+      ...over,
+    });
+    // 첫 마운트가 로딩 중(트레이더 모드) → 시작 안 함
+    expect(shouldAutoStartOnTraderEntry(null, gate({ loading: true }))).toBe(false);
+    // 로딩이 끝난 순간(loading true → false)에도 기본 꺼짐 — 자동 시작 없음
+    expect(shouldAutoStartOnTraderEntry({ mode: "trader", hidden: false, loading: true }, gate())).toBe(false);
+    // observe → trader 진입 — 로딩 여부와 무관하게 자동 시작 없음
+    expect(shouldAutoStartOnTraderEntry({ mode: "observe", hidden: false, loading: true }, gate({ loading: true }))).toBe(false);
+    expect(shouldAutoStartOnTraderEntry({ mode: "observe", hidden: false, loading: false }, gate())).toBe(false);
+    // 랜딩 막(hidden)이 걷힌 순간도 마찬가지
+    expect(shouldAutoStartOnTraderEntry({ mode: "trader", hidden: true, loading: false }, gate())).toBe(false);
+    // pref 가 "on" 이어도(이전에 수동으로 켰던 기억) 새 페이지의 자동 시작은 없다
+    expect(shouldAutoStartOnTraderEntry(null, gate({ pref: "on" }))).toBe(false);
+    // 기본 상태는 꺼짐 — 사용자가 누르기 전에는 iframe 이 마운트되지 않는다
+    expect(INITIAL_LIVE_TV_SWITCH_STATE.on).toBe(false);
+    // 수동 「방송 🔊」 클릭(toggle)은 즉시 켜진다
+    const on = liveTvSwitchReducer(INITIAL_LIVE_TV_SWITCH_STATE, { type: "toggle" });
+    expect(on.on).toBe(true);
+    expect(activeLiveTvChannelId(on)).toBeTruthy();
+    // 켜 둔 상태는 모드 전환에 쓰이는 상태가 아니라 이벤트로만 바뀐다 — off 를 누를 때만 꺼진다
+    expect(liveTvSwitchReducer(on, { type: "toggle" }).on).toBe(false);
   });
 });

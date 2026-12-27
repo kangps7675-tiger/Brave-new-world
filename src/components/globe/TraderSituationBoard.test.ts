@@ -623,6 +623,8 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
   it("차트월: 실제 시세로 가격·등락률·색을 그리고, 없는 행은 데이터 없음·미확인으로 둔다", () => {
     const history = new Map<string, TraderWallHistoryEntry>([
       ["NQ=F", historyEntry([{ t: 1, c: 28000 }, { t: 2, c: 28100 }, { t: 3, c: 28246.5 }])],
+      // SMH: 올랐다가 내린 실제 혼합 구간 — 선은 구간별로 초록·빨강이 섞여야 한다
+      ["SMH", historyEntry([{ t: 10, c: 450 }, { t: 20, c: 460 }, { t: 30, c: 455 }])],
     ]);
     const html = renderToStaticMarkup(
       createElement(TraderWallCharts, {
@@ -652,16 +654,28 @@ describe("트레이더 월 — 차트월·히트맵·하단 상세 데이터 바
     expect(gold.slice(0, gold.indexOf("</li>"))).toContain("미확인");
     // 휴장·지연은 기존 배지로 표시
     expect(html).toContain("data-quote-status");
-    // 2026-12-27 히어로 실시간 등락 색 — 하락 행은 선·가격·배지·은은한 배경 틴트가 빨강
+    // 2026-12-27 히어로 실시간 등락 색 — 하락 행은 가격·배지·은은한 배경 틴트가 빨강
     const nq = html.slice(html.indexOf('data-wall-row="nasdaq100"'));
     const nqRow = nq.slice(0, nq.indexOf("</li>"));
     expect(nqRow).toContain('data-wall-tint="down"');
     expect(nqRow).toContain("bg-cv-down/5");
     expect(nqRow).toMatch(/data-wall-price[^>]*text-cv-down/);
     expect(nqRow).toMatch(/data-wall-change[^>]*bg-cv-down\/10[^>]*text-cv-down/);
-    expect(nqRow).toContain('stroke="#ef4444"');
-    // 상승 행(코스피-like: 여기선 AAPL은 차트월에 없다) 대신 시세를 넣은 S&P/코스피는 글로벌 묶음 테스트에서,
-    // 여기서는 양(+) 등락을 가진 심볼이 없으므로 0.00% 행은 flat·중립 틴트 없음
+    // 2026-12-27 추가 지시(「어떤 타임에 올라갔고 어떤 타임에 내려갔고」): 선은 행 배지 색이 아니라
+    // 실제 시계열 인접 구간(i−1 → i)을 따라간다 — NQ 이력 28000→28100→28246.5 는 오른 구간이라 초록.
+    expect(nqRow).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"/);
+    expect(nqRow).not.toContain('data-trend-segment="down"');
+    // SMH 이력 450→460(오름·초록) → 455(내림·빨강): 한 행 안에 두 색 구간이 함께 있다
+    const smh = html.slice(html.indexOf('data-wall-row="sox"'));
+    const smhRow = smh.slice(0, smh.indexOf("</li>"));
+    expect(smhRow).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"/);
+    expect(smhRow).toMatch(/stroke="#ef4444"[^>]*data-trend-segment="down"/);
+    expect(smhRow).toContain('data-trend-from="450"');
+    expect(smhRow).toContain('data-trend-to="460"');
+    expect(smhRow).toContain('data-trend-from="460"');
+    // 마지막 점은 현재가(SMH 448.65)로 덮어쓴다 — 460 → 448.65 내린 구간이 빨강
+    expect(smhRow).toContain('data-trend-to="448.65"');
+    // 0.00% 행은 flat·중립 틴트 없음
     expect(html).toContain('data-wall-tint="flat"');
     expect(html).not.toContain("Math.random");
   });
