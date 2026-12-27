@@ -193,7 +193,16 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
   }));
   const chartXs = geometry ? geometry.points.map((point) => point.x) : EMPTY_AXIS;
   const chartYs = geometry ? geometry.points.map((point) => point.y) : EMPTY_AXIS;
-  const { hover, onMouseMove, onMouseLeave } = useTrendHover(chartXs, chartYs);
+  const {
+    hover,
+    onMouseMove,
+    onMouseLeave,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
+  } = useTrendHover(chartXs, chartYs);
   const segments = geometry
     ? buildTrendSegments(geometry.points.map((point) => ({ x: point.x, y: point.y, value: point.value })))
     : [];
@@ -268,6 +277,11 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
           className="mt-1 block overflow-visible"
           onMouseMove={onMouseMove}
           onMouseLeave={onMouseLeave}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onPointerLeave={onPointerLeave}
         >
           <defs>
             <linearGradient id="m2-liquidity-area-fill" x1="0" y1="0" x2="0" y2="1">

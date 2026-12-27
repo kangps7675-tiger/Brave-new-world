@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { PolymarketMarket, PolymarketWhaleTapePayload, PolymarketWhaleTapeRow } from "@/lib/polymarket/types";
 import { PolymarketWalletInspector } from "@/components/globe/polymarket/PolymarketWalletInspector";
-import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 
 /**
  * 전체 고래 테이프 — 지정학 마켓 여러 곳의 큰손 체결을 한 줄기로 본다.
@@ -102,7 +102,7 @@ export function PolymarketWhaleTape({
               onClick={() => setMinUsd(option)}
               aria-pressed={on}
               className="border px-1.5 py-0.5 font-mono text-micro"
-              style={on ? { borderColor: PM_INK, background: PM_INK, color: "#F5EFE4" } : { borderColor: PM_RULE, color: PM_MUTED }}
+              style={on ? { borderColor: PM_INK, background: PM_INK, color: PM_PAPER } : { borderColor: PM_RULE, color: PM_MUTED }}
             >
               {shortUsd(option)}+
             </button>

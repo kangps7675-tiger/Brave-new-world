@@ -80,7 +80,16 @@ export function TrendSparkline({
   );
   const xs = geo ? geo.points.map((point) => point.x) : EMPTY;
   const ys = geo ? geo.points.map((point) => point.y) : EMPTY;
-  const { hover, onMouseMove, onMouseLeave } = useTrendHover(xs, ys);
+  const {
+    hover,
+    onMouseMove,
+    onMouseLeave,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
+  } = useTrendHover(xs, ys);
 
   if (!geo) return <>{fallback}</>;
 
@@ -116,6 +125,11 @@ export function TrendSparkline({
         aria-hidden={ariaLabel ? undefined : true}
         onMouseMove={interactive ? onMouseMove : undefined}
         onMouseLeave={interactive ? onMouseLeave : undefined}
+        onPointerDown={interactive ? onPointerDown : undefined}
+        onPointerMove={interactive ? onPointerMove : undefined}
+        onPointerUp={interactive ? onPointerUp : undefined}
+        onPointerCancel={interactive ? onPointerCancel : undefined}
+        onPointerLeave={interactive ? onPointerLeave : undefined}
         {...dataAttrs}
       >
         {area ? (
