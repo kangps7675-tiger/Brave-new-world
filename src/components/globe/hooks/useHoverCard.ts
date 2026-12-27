@@ -741,7 +741,8 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         ]
           .filter(Boolean)
           .join(" · "),
-        hint: prov.hintExtra ?? (lang === "en" ? "Click to fly to location" : "클릭하면 해당 위치로 이동"),
+        // 2026-12-27 — 클릭 시 flyTo 없이 상세 카드(드론 피격·공습 카드와 동일)
+        hint: lang === "en" ? "Click for detail card (camera stays)" : "클릭하면 상세 카드 (카메라 이동 없음)",
       };
     }
     if (hoveredPoint.displayKind === "europe-drone-incident") {

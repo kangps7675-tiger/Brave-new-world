@@ -22,6 +22,7 @@ export const LAYER_ITEM_PREF_KEYS: Partial<Record<string, keyof LayerPrefs>> = {
   "conflict-events": "showConflictEvents",
   "conflict-theater-ukraine": "showConflictTheaterUkraine",
   "conflict-theater-iran": "showConflictTheaterIran",
+  "conflict-theater-yemen": "showConflictTheaterYemen",
   "conflict-theater-lebanon": "showConflictTheaterLebanon",
   "conflict-theater-syria": "showConflictTheaterSyria",
   "conflict-theater-taiwan": "showConflictTheaterTaiwan",

@@ -99,11 +99,63 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
       expect(observe[key]).toBe(false);
     }
   });
+
+  it("진영·전술 + 러우전 본토 타격·예멘–사우디 키가 2키 전환 뒤 상한(30)에서도 살아 있다", () => {
+    // 관측창 상태에서 2키
+    const observe = flushGate(
+      applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel") as LayerPrefs,
+    );
+    const afterObserve = flushGate(
+      applyPresetLikeDashboard(observe, globeModePatch("tactical") as Record<string, unknown>),
+    );
+    // 상한이 꽉 찬 상태(여분 레이어로 30개를 채운 뒤)에서도 2키 전환 키가 밀리지 않는다
+    let crowded: LayerPrefs = { ...DEFAULT_LAYER_PREFS } as LayerPrefs;
+    for (const [key, value] of Object.entries(globeModePatch("tactical") as Record<string, unknown>)) {
+      if (value === false) crowded = { ...crowded, [key]: false } as LayerPrefs;
+    }
+    crowded = clampPrefsToActiveCap(crowded, false);
+    expect(countActiveLayers(crowded)).toBeLessThanOrEqual(30);
+    const afterCrowded = flushGate(
+      applyPresetLikeDashboard(crowded, globeModePatch("tactical") as Record<string, unknown>),
+    );
+    const MUST = [
+      // 진영
+      "showFactionColors",
+      "showAlliedBlocs",
+      // 러우전 실황
+      "showUkraineControl",
+      "showUkraineStrikesOnRussia",
+      "showNeptun",
+      "showConflictTheaterUkraine",
+      // 예멘–사우디·홍해 실황
+      "showConflictTheaterYemen",
+      "showUkmtoIncidents",
+      "showWarZones",
+      "showConflictEvents",
+      // 나머지 전술 키
+      "showConflictZones",
+      "showEuropeDroneIncidents",
+      "showFirmsFires",
+      "showTzevaAdom",
+      "showAis",
+      "showMilitaryActivity",
+      "showMilitaryExercises",
+      "showMilitaryWarningZones",
+      "showLaunchHazards",
+      "showUsCarriers",
+      "showNuclearSubWatch",
+      "showMajorMilitaryOob",
+    ] as const;
+    for (const state of [afterObserve, afterCrowded]) {
+      for (const key of MUST) expect(state[key], key).toBe(true);
+      expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
+    }
+  });
 });
 
 describe("전술 범례(전쟁의 양상) — 토글·카운트", () => {
-  it("세 그룹(타격·교전 / 전선·구역 / 위성 열감지)과 전술 프리셋 키를 모두 덮는다", () => {
-    expect(TACTICAL_LEGEND_GROUPS.map((g) => g.id)).toEqual(["strike", "front", "thermal"]);
+  it("네 그룹(타격·교전 / 전선·구역 / 예멘–사우디·홍해 / 위성 열감지)과 전술 프리셋 키를 모두 덮는다", () => {
+    expect(TACTICAL_LEGEND_GROUPS.map((g) => g.id)).toEqual(["strike", "front", "yemen", "thermal"]);
     const keys = new Set(tacticalLegendKeys());
     for (const key of [
       "showWarZones",
@@ -116,6 +168,8 @@ describe("전술 범례(전쟁의 양상) — 토글·카운트", () => {
       "showTzevaAdom",
       "showUkraineControl",
       "showLaunchHazards",
+      "showUkraineStrikesOnRussia",
+      "showConflictTheaterYemen",
     ] as const) {
       expect(keys.has(key), key).toBe(true);
     }
@@ -128,6 +182,10 @@ describe("전술 범례(전쟁의 양상) — 토글·카운트", () => {
     expect(text).toContain("전쟁·교전 구역");
     expect(text).toContain("위성 열감지 (산불·공장 포함, 폭격 단정 불가)");
     expect(text).toContain("교차확인 (위성 열감지 + 보도 일치)");
+    // 2026-12-27 「러우전 실황 예멘-사우디 실황도 같이」
+    expect(text).toContain("우크라→러시아 본토 타격 (보도·미확인)");
+    expect(text).toContain("예멘–사우디 · 홍해 전장 이벤트");
+    expect(text).toContain("후티 통제면 (LiveUA)");
   });
 
   it("항목 토글은 묶인 키를 반대로 맞추고, 파생 항목(교차확인)은 토글이 없다", () => {

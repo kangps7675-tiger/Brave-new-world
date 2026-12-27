@@ -1,7 +1,9 @@
 /**
- * Phase 3 — `conflict-events` 가 기존 좌표 네온 4계통을 대체할지.
+ * Phase 3 — `conflict-events` 가 기존 좌표 네온 계통을 대체할지.
  *
- * 4계통: newfeeds-iran · korea-missile(nk) · china-theater(dyad들) · ukraine-strikes-russia
+ * 대체 대상: newfeeds-iran · korea-missile(nk) · china-theater(dyad들)
+ * (2026-12-27 — ukraine-strikes-russia 는 전술장(2키) 기본 ON 레이어로 되살려 대체 대상에서 뺐다.
+ *  실데이터: GDELT 최신 속보 매칭 + 공개 보도 기반 자주 피격지 앵커. 모두 「보도·미확인」.)
  *
  * 병행 비교 종료 후 기본값은 대체 ON.
  * 되돌리려면 `NEXT_PUBLIC_CONFLICT_EVENTS_REPLACE_LEGACY=0`.
@@ -22,7 +24,6 @@ export const LEGACY_CONFLICT_LAYER_IDS = [
   "china-japan-incidents",
   "china-philippines-incidents",
   "us-china-incidents",
-  "ukraine-strikes-russia",
   "east-asia-neon",
 ] as const;
 
@@ -30,7 +31,6 @@ export const LEGACY_CONFLICT_LAYER_IDS = [
 export const LEGACY_CONFLICT_PREF_KEYS = [
   "showNewfeedsIranAttacks",
   "showNorthKoreaMissileTests",
-  "showUkraineStrikesOnRussia",
   "showChinaTaiwanIncidents",
   "showChinaJapanIncidents",
   "showChinaPhilippinesIncidents",

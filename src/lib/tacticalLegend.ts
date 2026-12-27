@@ -5,6 +5,9 @@
  *  · 「전술창에서는 UKMTO나 드론 폭격이나 폭격 공격 전선진격 등 — 전쟁의 양상을 볼 수 있는」
  *  · 「좌우지간 자연스럽게 · 로이터 그래픽스/제인스 디펜스 스타일」
  *  · 「드론 피격 / 공습·포격 / 교전 / UKMTO 해상 경보 / 전쟁·교전 구역」
+ *  · 「전술창에서는 러우전 실황 예멘-사우디 실황도 같이 보여야함」(2026-12-27)
+ *    → 「우크라→러시아 본토 타격 (보도·미확인)」 항목과 「예멘–사우디 · 홍해」 그룹(전장 이벤트 ·
+ *      후티 통제면(LiveUA) · 홍해 UKMTO 경보)을 더했다.
  *
  * 관측창의 11개 범례(`observeLegend.ts`)와 별개로, 전술창에서만 선다.
  * 각 항목은 실제 `LayerPrefs` 키에 연결되고(파생 항목 「교차확인」은 토글 없이 표시만),
@@ -16,7 +19,7 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import type { OsintSwatchShape } from "@/lib/osintVisualHierarchy";
 
-export type TacticalLegendGroupId = "strike" | "front" | "thermal";
+export type TacticalLegendGroupId = "strike" | "front" | "thermal" | "yemen";
 
 export type TacticalLegendItem = {
   id: string;
@@ -75,6 +78,19 @@ export const TACTICAL_LEGEND_GROUPS: readonly TacticalLegendGroup[] = [
         countKey: "europeDrone",
         noteKo: "GDELT 속보 매칭 + 큐레이션 앵커(출처 불명 사건은 미확인 표기)",
         noteEn: "GDELT headline matches + curated anchors (unattributed cases marked unconfirmed)",
+      },
+      {
+        id: "russia-strikes",
+        ko: "우크라→러시아 본토 타격 (보도·미확인)",
+        en: "Ukraine strikes on Russia (reported · unverified)",
+        shape: "diamond",
+        color: "#7f1d1d",
+        keys: ["showUkraineStrikesOnRussia"],
+        countKey: "russiaStrikes",
+        noteKo:
+          "최신 GDELT 속보(24h)에 러시아 표적 지명이 있을 때만 점등 · 없으면 자주 피격지 앵커만(「앵커만 (라이브 없음)」) · 궤적·탄착 미확정",
+        noteEn:
+          "Lights only on fresh GDELT reports (24 h) naming a Russian target; otherwise anchor-only hotspots (marked 'anchor only, no live') · trajectory and impact unconfirmed",
       },
       {
         id: "ukmto",
@@ -177,6 +193,50 @@ export const TACTICAL_LEGEND_GROUPS: readonly TacticalLegendGroup[] = [
         color: "#f59e0b",
         keys: ["showMilitaryWarningZones"],
         countKey: "militaryWarningZones",
+      },
+    ],
+  },
+  {
+    id: "yemen",
+    ko: "예멘–사우디 · 홍해",
+    en: "YEMEN–SAUDI · RED SEA",
+    accent: TACTICAL_STRIKE_COLOR,
+    items: [
+      {
+        id: "yemen-events",
+        ko: "예멘–사우디 · 홍해 전장 이벤트",
+        en: "Yemen–Saudi / Red Sea battle events",
+        shape: "diamond",
+        color: TACTICAL_STRIKE_COLOR,
+        keys: ["showConflictEvents", "showConflictTheaterYemen"],
+        countKey: "yemenEvents",
+        noteKo:
+          "예멘·사우디·홍해·바브엘만데브 지명이 붙은 통합 전장 보도 클러스터 (GDELT·RSS·NewFeeds — 교차확인 수는 클러스터마다)",
+        noteEn:
+          "Clustered battle reports geolocated to Yemen, Saudi Arabia, the Red Sea or Bab el-Mandeb (GDELT · RSS · NewFeeds)",
+      },
+      {
+        id: "yemen-control",
+        ko: "후티 통제면 (LiveUA)",
+        en: "Houthi control areas (LiveUA)",
+        shape: "line",
+        color: TACTICAL_FRONT_COLOR,
+        keys: [],
+        noteKo:
+          "LiveUA 통제면 — 「우크라이나 전선 (통제·점령)」 스위치와 함께 켜지고, 그 면이 없으면 그리지 않는다(가짜 면 없음)",
+        noteEn:
+          "LiveUA control polygons — on with the Ukraine front switch; nothing is drawn when the region holds no polygons (no invented areas)",
+      },
+      {
+        id: "yemen-ukmto",
+        ko: "홍해 · 아덴만 해상 경보 (UKMTO)",
+        en: "Red Sea / Gulf of Aden maritime alerts (UKMTO)",
+        shape: "triangle",
+        color: "#3cc9c0",
+        keys: [],
+        countKey: "yemenUkmto",
+        noteKo: "홍해·아덴만·바브엘만데브 상자(10–30°N, 32–52°E)안의 UKMTO 상선 피습·나포 경보만 따로 센 수",
+        noteEn: "UKMTO merchant-vessel alerts falling inside the Red Sea / Gulf of Aden box (10–30°N, 32–52°E)",
       },
     ],
   },
