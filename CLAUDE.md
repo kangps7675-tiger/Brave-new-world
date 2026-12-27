@@ -1035,3 +1035,10 @@ A4 공식 원문 창(`OfficialRecordA4Modal`)에 원문 위에 고정해 두는 
 ## 북한 매체(조선중앙통신 등) 표시 원칙
 
 필성 님 결정(2026-12-23 「이거 하자 ㄱㄱ」): 국내 접속이 막힌 북한 매체(`KR_BLOCKED_DPRK_HOSTS`, `src/lib/dprkMedia.ts`: kcna.kp·rodong.rep.kp·uriminzokkiri.com 등)의 글은 정보통신망법 44조의7 차단 위험이 있어 본문·사진 전체를 저장하거나 다시 게시하지 않는다. 뉴스 목록은 편집 데스크(`runNewsDesk`)가, 공식 문서는 `/api/official-docs`의 `publicDoc`이 요약·사진·보관본·파일 표시를 덜어 내고 제목 번역, 거리 두기 한 줄(「북한 관영 매체의 보도로, 북한 측 주장이다…」, AI 없이 고정 문장), 「국내 접속 차단」 표시(`krBlocked`), 원문 링크만 싣는다. 원문 전문 읽기(`/api/official-docs/fulltext`)는 이 호스트를 `kr-blocked`로 거절하고 리다이렉트로 들어와도 끊는다. 새 화면에 북한 매체 글을 실을 때도 `applyDprkMediaPolicy`를 거친다.
+
+## 속보 읽음 표시와 j/k 카드 이동 (2026-12-27, 필성 지시)
+
+속보 창에서 한 번 연 카드는 옅어지고(`data-flash-read`, 투명도 60%), 창 머리 건수 옆에 「안 읽음 N」이 붙는다(`data-desk-unread`). 읽음 목록은 `src/lib/flashRead.ts`(localStorage `vg_flash_read_v1`, 최대 500개, 오래된 것부터 버림)에만 두고 서버로 보내지 않는다. 지금 열려 있는 카드는 옅게 하지 않는다.
+- **키보드**: `src/lib/flashDeskKeys.ts`. j/k로 카드를 아래·위로 옮기고(포커스를 옮기며 `scrollIntoView`), 카드가 포커스를 가진 채 Enter를 누르면 단추 기본 동작으로 열린다. 입력칸 안, Ctrl/⌘/Alt/Shift 조합, 키 반복, 한글 조합 중에는 받지 않는다. 속보 창이 가려져 있으면(`aria-hidden`) 듣지 않는다. s는 포커스가 있는 카드 줄에 별 단추(`data-flash-star`)가 있을 때만 누른다. 별 단추는 별도 PR(별표와 판정 승급 푸시)에 있어서 그 PR이 들어오기 전에는 s가 아무것도 하지 않고, 안내 창에도 아직 싣지 않았다. 단축키 안내(`KEYBOARD_GUIDE_ROWS`)에는 J·K 한 줄을 더했다.
+- **테스트**: `flashRead.test.ts`, `flashDeskKeys.test.ts`, `LiveFlashDesk.readKeys.test.ts`(연결은 소스 문자열로만 확인).
+- **한계**: 화면과 키 동작은 브라우저로 보지 못했다. 읽음은 카드를 누른 것만 센다(스크롤로 본 것은 읽음이 아니다). 같은 속보가 다른 id로 다시 올라오면 안 읽음으로 돌아온다. 500개·투명도 60%는 시작값이다.
