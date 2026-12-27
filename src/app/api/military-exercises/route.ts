@@ -15,6 +15,8 @@ import {
 import { deriveWatchedExercises } from "@/lib/exerciseWatch";
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
+import { enrichExercisePhotos } from "@/lib/exercisePhoto";
+import { fetchArticleOgImage } from "@/lib/news/enrichArticleImage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -192,7 +194,9 @@ export async function GET(request: Request) {
 
   const [d1Exercises, feed] = await Promise.all([loadD1Exercises(activeOnly), collectExerciseFeed()]);
   const curated = activeOnly ? CURATED_EXERCISES.filter((ex) => ex.active) : CURATED_EXERCISES;
-  const watched = deriveWatchedExercises(feed.candidates, { existing: curated });
+  const derived = deriveWatchedExercises(feed.candidates, { existing: curated });
+  // 브리프 창에 쓸 출처 기사 대표 사진 — 앞 8건만, 인스턴스 안에서 6시간 기억(fetchArticleOgImage)
+  const watched = await enrichExercisePhotos(derived, (url) => fetchArticleOgImage(url, { timeoutMs: 2_000 }));
 
   const seen = new Set<string>();
   const exercises: MilitaryExercise[] = [];

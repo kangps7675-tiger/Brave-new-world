@@ -631,7 +631,8 @@ main[data-ui-lang="en"]
 
 .welcome-letter-divider::before,
 .welcome-letter-divider::after {
-  content: "?";
+  /* 예전 장식 글자가 깨져 "?"로 찍혔다 — 글자를 비운다 */
+  content: none;
   position: absolute;
   top: 50%;
   transform: translateY(-52%);
@@ -760,6 +761,50 @@ main[data-ui-lang="en"]
 
 .parchment-letter--news-flash .welcome-letter-body::-webkit-scrollbar-thumb:hover {
   background: rgba(139, 58, 26, 0.85);
+}
+
+/*
+ * 신속속보 양피지 — 깔끔한 편집형 배치 (2026-12-27).
+ * 가운데 정렬 대신 왼쪽 정렬, 모서리 장식과 격자무늬는 걷고, 제목은 굵은 고딕 한 덩어리로 둔다.
+ * 역사·환영 편지 같은 다른 양피지는 건드리지 않는다.
+ */
+.parchment-letter--news-flash .welcome-letter-corner,
+.parchment-letter--news-flash .welcome-parchment-filigree {
+  display: none;
+}
+
+.parchment-letter--news-flash .welcome-letter-title {
+  text-align: left;
+  padding-right: 2.75rem;
+  text-wrap: pretty;
+}
+
+.parchment-letter--news-flash .welcome-letter-kicker {
+  display: inline-block;
+  margin-bottom: 0.6rem;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid rgba(139, 58, 26, 0.45);
+  border-radius: 2px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+
+.parchment-letter--news-flash .welcome-letter-divider {
+  mask-image: none;
+  margin-left: 0;
+  margin-right: auto;
+  width: 3.25rem;
+  height: 2px;
+  background: rgba(139, 58, 26, 0.7);
+  border-radius: 1px;
+}
+
+.parchment-letter--news-flash .welcome-letter-verse {
+  text-align: left;
+}
+
+.parchment-letter--news-flash .welcome-letter-actions {
+  justify-content: flex-end;
 }
 
 .welcome-letter-scrim {
