@@ -190,13 +190,30 @@ import {
   buildPolygonsGeoJson,
   buildRingsGeoJson,
   CIRCLE_RADIUS_BY_ZOOM,
+  CRINK_PIPELINE_GLOW_BLUR_BY_ZOOM,
+  CRINK_PIPELINE_GLOW_OPACITY_BY_ZOOM,
+  CRINK_PIPELINE_GLOW_WIDTH_BY_ZOOM,
+  CRINK_PIPELINE_WIDTH_BY_ZOOM,
+  CRINK_POINTS_GLOW_OPACITY_BY_ZOOM,
+  CRINK_POINTS_GLOW_RADIUS_BY_ZOOM,
+  CRINK_POINTS_RADIUS_BY_ZOOM,
+  CRINK_POWER_GLOW_BLUR_BY_ZOOM,
+  CRINK_POWER_GLOW_OPACITY_BY_ZOOM,
+  CRINK_POWER_GLOW_WIDTH_BY_ZOOM,
+  CRINK_POWER_WIDTH_BY_ZOOM,
   FIRMS_ICON_SIZE_BY_ZOOM,
+  GLOW_HALO_OPACITY_BY_ZOOM,
+  GLOW_HALO_RADIUS_BY_ZOOM,
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
+  MARITIME_GLOW_BLUR_BY_ZOOM,
+  MARITIME_GLOW_LINE_WIDTH_BY_ZOOM,
+  MARITIME_GLOW_OPACITY_BY_ZOOM,
   PATH_LINE_WIDTH_BY_ZOOM,
   RING_FILL_OPACITY_BY_ZOOM,
   RING_RADIUS_BY_ZOOM,
   RING_STROKE_OPACITY_BY_ZOOM,
+  RING_STROKE_WIDTH_BY_ZOOM,
   SEA_ALERT_RING_OPACITY_BY_ZOOM,
   SEA_ALERT_RING_RADIUS_BY_ZOOM,
 } from "@/lib/mapGlobeLayers";
@@ -842,17 +859,6 @@ function isGlowDotKind(kind: string): boolean {
   return GLOW_DOT_KINDS.has(kind) || kind.startsWith("gem-");
 }
 const GLOW_DOT_ANGULAR_RADIUS = 0.012;
-/** 글로우 후광 반지름(px) — 코어보다 2~3배 크고 반투명하게 번진다 */
-export const GLOW_HALO_RADIUS_BY_ZOOM = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  1.5, 8,
-  3, 10,
-  5, 13,
-  8, 18,
-  12, 26,
-];
 
 type LiveuaStrikeMapItem = StrikeFlame;
 
@@ -873,6 +879,18 @@ const EMPTY_GROUND_POINT_FC: FeatureCollection<Point> = {
   type: "FeatureCollection",
   features: [],
 };
+/**
+ * 2026-12-27 필성 지시 「레이어 킬 때 재랜더링 오류 최소화」 —
+ * 레이어를 끄면 조건부 <Source>가 언마운트되며 removeLayer×N + removeSource가 돌고,
+ * 다시 켜면 addSource + addLayer를 처음부터 다시 했다(소스 타일 캐시도 버려지고 깜빡였다).
+ * 이제 핵심 소스 5개(map-polygons·map-paths·map-points·map-rings·firms-fires)는
+ * 항상 마운트 상태로 두고, 비었을 때는 이 상수만 setData한다 — 토글은 setData 한 번으로 끝난다.
+ */
+const EMPTY_POLYGON_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
+const EMPTY_PATH_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
+const EMPTY_POINT_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
+const EMPTY_RING_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
+const EMPTY_FIRMS_FC: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 
 const INTERACTIVE_LAYERS = [
@@ -1914,6 +1932,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   };
 
   const pointsGeoJson = useMemo(() => {
+    if (pointsData.length === 0) return EMPTY_POINT_FC;
     // basemapMode: 톤별 pointColor가 accessors에만 있고 data ref는 안 바뀌므로 강제 재빌드
     void basemapMode;
     const a = accessorsRef.current;
@@ -1956,6 +1975,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [pointsData, basemapMode]);
 
   const pathsGeoJson = useMemo(() => {
+    if (deferredPathsData.length === 0) return EMPTY_PATH_FC;
     void basemapMode;
     const a = accessorsRef.current;
     return buildPathsGeoJson(deferredPathsData, {
@@ -2058,6 +2078,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [priorityPathsData, basemapMode]);
 
   const polygonsGeoJson = useMemo(() => {
+    if (polygonsData.length === 0) return EMPTY_POLYGON_FC;
     const a = accessorsRef.current;
     return buildPolygonsGeoJson(polygonsData, {
       geometry: a.polygonGeoJsonGeometry,
@@ -2068,6 +2089,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [polygonsData]);
 
   const ringsGeoJson = useMemo(() => {
+    if (ringsData.length === 0) return EMPTY_RING_FC;
     const a = accessorsRef.current;
     return buildRingsGeoJson(ringsData, {
       lat: a.ringLat,
@@ -2341,6 +2363,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   }, [groundInfra.osmTelecomSites]);
 
   const firmsGeoJson = useMemo(() => {
+    if (firmsFiresData.length === 0) return EMPTY_FIRMS_FC;
     const a = accessorsRef.current;
     return buildFirmsFiresGeoJson(firmsFiresData, {
       lat: a.firmsLat,
@@ -4893,8 +4916,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           )
         ) : null}
 
-        {polygonsGeoJson.features.length > 0 ? (
-          <Source id="map-polygons" type="geojson" data={polygonsGeoJson}>
+        {/* 항상 마운트 — 토글 OFF는 EMPTY_POLYGON_FC로 setData만 (removeSource/addSource 없음) */}
+        <Source id="map-polygons" type="geojson" data={polygonsGeoJson}>
             <Layer
               id="map-polygons-fill"
               type="fill"
@@ -4912,8 +4935,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "line-opacity": 0.85,
               }}
             />
-          </Source>
-        ) : null}
+        </Source>
 
         {axisSatelliteCountriesGeoJson.features.length > 0 ? (
           <Source
@@ -5088,13 +5110,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           </Source>
         ) : null}
 
-        {pathsGeoJson.features.length > 0 ? (
-          <Source
-            id="map-paths-source"
-            type="geojson"
-            data={pathsGeoJson}
-            lineMetrics
-          >
+        {/* 항상 마운트 — 케이블·항로·배관·훈련구역 토글은 pathsGeoJson setData 한 번으로 끝난다 */}
+        <Source
+          id="map-paths-source"
+          type="geojson"
+          data={pathsGeoJson}
+          lineMetrics
+        >
             {/* 실선 — data-driven dasharray 없이 (DFC/BRI 등).
                 CRINK pipeline은 아래 glow+core 전용 레이어가 그리므로 여기서 제외
                 (안 빼면 실선+글로우가 겹쳐 저줌에서 과하게 밝아짐).
@@ -5178,35 +5200,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "line-color": ["get", "color"],
-                "line-width": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  2,
-                  ["*", ["get", "strokeAngular"], 2.8],
-                  6,
-                  ["*", ["get", "strokeAngular"], 4.2],
-                  10,
-                  ["*", ["get", "strokeAngular"], 5.6],
-                ],
-                "line-opacity": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  2,
-                  0.12,
-                  8,
-                  0.22,
-                ],
-                "line-blur": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  2,
-                  0.6,
-                  8,
-                  1.4,
-                ],
+                "line-width": MARITIME_GLOW_LINE_WIDTH_BY_ZOOM,
+                "line-opacity": MARITIME_GLOW_OPACITY_BY_ZOOM,
+                "line-blur": MARITIME_GLOW_BLUR_BY_ZOOM,
               }}
             />
             <Layer
@@ -5248,37 +5244,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "line-color": ["get", "color"],
-                "line-width": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  9,
-                  1.6,
-                  12,
-                  3.2,
-                  16,
-                  6,
-                ],
-                "line-opacity": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  9,
-                  0.12,
-                  12,
-                  0.22,
-                  16,
-                  0.32,
-                ],
-                "line-blur": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  9,
-                  0.8,
-                  16,
-                  1.6,
-                ],
+                "line-width": CRINK_PIPELINE_GLOW_WIDTH_BY_ZOOM,
+                "line-opacity": CRINK_PIPELINE_GLOW_OPACITY_BY_ZOOM,
+                "line-blur": CRINK_PIPELINE_GLOW_BLUR_BY_ZOOM,
               }}
             />
             <Layer
@@ -5295,15 +5263,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "line-color": ["get", "color"],
-                "line-width": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  9,
-                  0.8,
-                  16,
-                  2.2,
-                ],
+                "line-width": CRINK_PIPELINE_WIDTH_BY_ZOOM,
                 "line-opacity": 0.88,
                 "line-blur": 0,
               }}
@@ -5329,39 +5289,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "line-color": ["get", "color"],
-                "line-width": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  6,
-                  1.2,
-                  10,
-                  2.6,
-                  14,
-                  5,
-                  16,
-                  8,
-                ],
-                "line-opacity": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  6,
-                  0.1,
-                  10,
-                  0.18,
-                  16,
-                  0.3,
-                ],
-                "line-blur": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  6,
-                  0.9,
-                  16,
-                  1.8,
-                ],
+                "line-width": CRINK_POWER_GLOW_WIDTH_BY_ZOOM,
+                "line-opacity": CRINK_POWER_GLOW_OPACITY_BY_ZOOM,
+                "line-blur": CRINK_POWER_GLOW_BLUR_BY_ZOOM,
               }}
             />
             <Layer
@@ -5378,23 +5308,12 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "line-color": ["get", "color"],
-                "line-width": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  6,
-                  0.5,
-                  10,
-                  0.7,
-                  16,
-                  1.8,
-                ],
+                "line-width": CRINK_POWER_WIDTH_BY_ZOOM,
                 "line-opacity": 0.92,
                 "line-blur": 0,
               }}
             />
-          </Source>
-        ) : null}
+        </Source>
 
         {crinkPointsGeoJson.features.length > 0 ? (
           <Source id="map-crink-points-source" type="geojson" data={crinkPointsGeoJson}>
@@ -5404,27 +5323,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="circle"
               paint={{
                 "circle-color": ["get", "color"],
-                "circle-radius": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  9,
-                  4,
-                  12,
-                  7,
-                  16,
-                  13,
-                ],
+                "circle-radius": CRINK_POINTS_GLOW_RADIUS_BY_ZOOM,
                 "circle-blur": 1.1,
-                "circle-opacity": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  9,
-                  0.15,
-                  16,
-                  0.35,
-                ],
+                "circle-opacity": CRINK_POINTS_GLOW_OPACITY_BY_ZOOM,
               }}
             />
             <Layer
@@ -5432,15 +5333,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               type="circle"
               paint={{
                 "circle-color": ["get", "color"],
-                "circle-radius": [
-                  "interpolate",
-                  ["linear"],
-                  ["zoom"],
-                  9,
-                  1.6,
-                  16,
-                  4,
-                ],
+                "circle-radius": CRINK_POINTS_RADIUS_BY_ZOOM,
                 "circle-opacity": 0.92,
                 "circle-stroke-width": 0.6,
                 "circle-stroke-color": "rgba(8, 12, 24, 0.65)",
@@ -5476,8 +5369,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           </Source>
         ) : null}
 
-        {pointsGeoJson.features.length > 0 ? (
-          <Source id="map-points-source" type="geojson" data={pointsGeoJson}>
+        {/* 항상 마운트 — 인프라 점 토글은 pointsGeoJson setData 한 번으로 끝난다 */}
+        <Source id="map-points-source" type="geojson" data={pointsGeoJson}>
             {/* 2026-12-27 시안 — 인프라 점 글로우 후광: 작은 코어 뒤로 반투명하게 번지는 빛무리 */}
             <Layer
               id="map-points-glow"
@@ -5487,7 +5380,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "circle-color": ["get", "color"],
                 "circle-radius": GLOW_HALO_RADIUS_BY_ZOOM as never,
                 "circle-blur": 0.9,
-                "circle-opacity": ["interpolate", ["linear"], ["zoom"], 1.5, 0.55, 4, 0.42, 8, 0.3],
+                "circle-opacity": GLOW_HALO_OPACITY_BY_ZOOM as never,
                 "circle-pitch-alignment": "viewport",
               }}
             />
@@ -5539,8 +5432,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "icon-opacity": 0.95,
               }}
             />
-          </Source>
-        ) : null}
+        </Source>
 
         {/*
          * VIINA 최근 72시간 사건 점 — 가장 새 날은 빨강, 하루 전 주황, 이틀 전 옅은 노랑.
@@ -6187,8 +6079,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           </Marker>
         ) : null}
 
-        {firmsGeoJson.features.length > 0 ? (
-          <Source id="firms-fires-source" type="geojson" data={firmsGeoJson}>
+        {/* 항상 마운트 — FIRMS 토글은 firmsGeoJson setData 한 번으로 끝난다 */}
+        <Source id="firms-fires-source" type="geojson" data={firmsGeoJson}>
             <Layer
               id="firms-flame"
               type="symbol"
@@ -6205,11 +6097,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "icon-opacity": ["get", "iconOpacity"],
               }}
             />
-          </Source>
-        ) : null}
+        </Source>
 
-        {ringsGeoJson.features.length > 0 ? (
-          <Source id="map-rings-source" type="geojson" data={ringsGeoJson}>
+        {/* 항상 마운트 — 열점·클러스터 링 토글은 ringsGeoJson setData 한 번으로 끝난다 */}
+        <Source id="map-rings-source" type="geojson" data={ringsGeoJson}>
             <Layer
               id="map-rings-sea"
               type="circle"
@@ -6230,15 +6121,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "circle-color": ["get", "color"],
                 "circle-radius": RING_RADIUS_BY_ZOOM,
-                // 전역 저줌에서는 채움을 크게 낮추고 1px 반투명 테두리 위주로 (2026-12-26)
+                // 전역 저줌에서는 채움을 크게 낮추고 얇은 반투명 테두리 위주로 (2026-12-26)
+                // 고줌에서도 12px 상한 링 + 0.7~1px 테두리 (2026-12-27)
                 "circle-opacity": RING_FILL_OPACITY_BY_ZOOM,
-                "circle-stroke-width": 1,
+                "circle-stroke-width": RING_STROKE_WIDTH_BY_ZOOM,
                 "circle-stroke-color": ["get", "color"],
                 "circle-stroke-opacity": RING_STROKE_OPACITY_BY_ZOOM,
               }}
             />
-          </Source>
-        ) : null}
+        </Source>
 
         {missileRangeFc ? (
           <Source id="missile-range-source" type="geojson" data={missileRangeFc as unknown as GeoJSON.FeatureCollection}>

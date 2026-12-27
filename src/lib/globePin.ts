@@ -139,9 +139,17 @@ export function globePinFromMilitaryAircraft(aircraft: MilitaryAircraft, lang: L
   };
 }
 
-/** GPS 교란 셀(다각형) → 핀 내용 — 중심 좌표는 H3 셀 중심(실제 투영값) */
+/** GPS 교란 구역(다각형) → 핀 내용 — 중심 좌표는 구역에서 가장 심한 H3 셀 중심(실제 투영값) */
 export function globePinFromGpsJamCell(
-  cell: { hex?: string; name?: string; level?: string; ratio?: number; total?: number; center: { lat: number; lng: number } },
+  cell: {
+    hex?: string;
+    name?: string;
+    level?: string;
+    ratio?: number;
+    total?: number;
+    cellCount?: number;
+    center: { lat: number; lng: number };
+  },
   lang: LabelLanguage,
 ): GlobePin {
   const en = lang === "en";
@@ -151,6 +159,9 @@ export function globePinFromGpsJamCell(
   }
   if (typeof cell.total === "number" && Number.isFinite(cell.total)) {
     facts.push(`${en ? "Samples" : "표본"} ${cell.total}`);
+  }
+  if (typeof cell.cellCount === "number" && Number.isFinite(cell.cellCount) && cell.cellCount > 1) {
+    facts.push(`${en ? "Cells" : "셀"} ${cell.cellCount}`);
   }
   return {
     id: `gps-jam:${cell.hex ?? cell.name ?? "cell"}`,

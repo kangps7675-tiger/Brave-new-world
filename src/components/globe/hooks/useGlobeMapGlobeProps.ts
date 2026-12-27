@@ -944,8 +944,9 @@ export function buildGlobeMapProps(
       if (feature.polygonLayer === "ukraine-ua") return UKRAINE_UA_FILL;
       if (feature.polygonLayer === "ukraine-contested") return UKRAINE_CONTESTED_FILL;
       if (feature.polygonLayer === "gps-jam") {
+        // 2026-12-27 — 합쳐진 구역을 확대해도 짙은 덩어리로 지형을 가리지 않게 낮은 불투명도
         const hex = feature.fill;
-        const a = feature.level === "high" ? "0.42" : "0.28";
+        const a = feature.level === "high" ? "0.3" : "0.2";
         const r = parseInt(hex.slice(1, 3), 16);
         const g = parseInt(hex.slice(3, 5), 16);
         const b = parseInt(hex.slice(5, 7), 16);
@@ -997,7 +998,7 @@ export function buildGlobeMapProps(
         const r = parseInt(hex.slice(1, 3), 16);
         const g = parseInt(hex.slice(3, 5), 16);
         const b = parseInt(hex.slice(5, 7), 16);
-        return `rgba(${r},${g},${b},0.85)`;
+        return `rgba(${r},${g},${b},0.7)`;
       }
       return POLYGON_NO_STROKE;
     },
@@ -1068,6 +1069,11 @@ export function buildGlobeMapProps(
         const en = labelLanguage === "en";
         const level = escapeHtml(gpsJamLevelLabel(feature.level, en ? "en" : "ko"));
         const disc = escapeHtml(gpsJamDisclaimer(en ? "en" : "ko"));
+        // 합쳐진 구역 — 비율·표본은 구역에서 가장 심한 셀 값, 셀 수를 반드시 함께 밝힌다
+        const cellsLine =
+          feature.cellCount > 1
+            ? ` · ${feature.cellCount}${en ? " cells" : "셀"}`
+            : "";
         const swLine = gpsJamSpaceWeather
           ? `<br/><span style="opacity:0.85;font-size:10px">${escapeHtml(
               en ? gpsJamSpaceWeather.badgeEn : gpsJamSpaceWeather.badgeKo,
@@ -1077,7 +1083,7 @@ export function buildGlobeMapProps(
           : "";
         return `
                       <div style="max-width: 320px">
-                        <strong>${en ? "GPS interference" : "GPS 재밍 추정"} · ${pct}%</strong><br/>
+                        <strong>${en ? "GPS interference" : "GPS 재밍 추정"} · ${en ? "max" : "최대"} ${pct}%${cellsLine}</strong><br/>
                         ${level}<br/>
                         ${en ? "Aircraft" : "관측 항공기"} ${feature.total.toLocaleString()}
                         ${gpsJamDate ? ` · ${escapeHtml(gpsJamDate)}` : ""}${swLine}
