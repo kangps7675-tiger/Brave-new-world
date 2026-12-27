@@ -22,12 +22,22 @@ import {
 import {
   SHEET_ACTION,
   SHEET_ACTION_PRIMARY,
+  SHEET_BACK,
   SHEET_BAR,
   SHEET_TAB_COUNT,
   sheetChipClass,
   sheetTabClass,
   sheetTagClass,
 } from "@/components/bottomNewsSheetUi";
+import {
+  ORIGINAL_REFERENCES,
+  ORIGINAL_REFERENCE_KIND_LABEL,
+  filterOriginalReferences,
+  groupOriginalReferences,
+  originalReferenceKindsPresent,
+  type OriginalReference,
+  type OriginalReferenceKind,
+} from "@/data/originalReferences";
 import { InterestRecommendChips } from "@/components/InterestRecommendChips";
 import { useInterestProfile } from "@/hooks/useInterestProfile";
 import {
@@ -2777,6 +2787,8 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
           active={primaryTab}
           onChange={(next) => {
             setPrimaryTab(next);
+            // 「원문」 탭을 직접 누르면 참고문헌 목록부터 — 원문 한 건은 노트 보고서의 「하단에서 원문 보기」로만 연다
+            if (next === "original") setOriginalTarget(null);
             if (next === "signal") setSignalPill((p) => p);
           }}
           peopleCount={peopleNews.length}
@@ -3090,7 +3102,11 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
             )}
           </>
         ) : (
-          <OriginalArticlePanel target={originalTarget} lang={lang} />
+          <OriginalArticlePanel
+            target={originalTarget}
+            lang={lang}
+            onBackToList={() => setOriginalTarget(null)}
+          />
         )}
 
         <div className="flex shrink-0 items-center justify-center border-t border-white/10 px-4 py-3">
@@ -3108,18 +3124,30 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
 );
 
 /**
- * 「원문」 탭 — 노트 보고서의 「하단에서 원문 보기」로만 연다.
+ * 「원문」 탭 — 두 갈래로 쓴다(2026-12-27, 필성: 「속보원문이 아니라 심층원문인데 참고문헌 느낌」).
  *
- * 원문 언어 제목·본문 발췌를 그대로 보여 주고 「원문 기사 열기 ↗」로 잇는다.
+ *  1) 노트 보고서의 「하단에서 원문 보기」로 원문 한 건이 넘어오면(`target` 있음):
+ *     원문 언어 제목·본문 발췌를 그대로 보여 주고 「원문 기사 열기 ↗」로 잇는다.
+ *     위의 「← 참고문헌 목록」을 누르면 언제든 기본 참고문헌 목록으로 돌아간다.
+ *  2) 「원문」 탭을 직접 열면(`target === null`):
+ *     저장소에 검증된 심층 1차 원문·공식 문서·조약·연구보고서를 유형별 참고문헌 목록으로 보여 준다.
+ *     새 API·번역 호출 0 — `ORIGINAL_REFERENCES` 정적 카탈로그만 그린다.
+ *
  * 「번역」 버튼을 직접 눌렀을 때만 기존 번역 파이프(서버 30일 캐시·일일 글자 상한·한 요청 합치기)로
  * 한 건을 요청한다 — 자동 번역 없음.
  */
-function OriginalArticlePanel({
+export function OriginalArticlePanel({
   target,
   lang,
+  onBackToList,
+  references = ORIGINAL_REFERENCES,
 }: {
   target: OriginalReaderTarget | null;
   lang: LabelLanguage;
+  /** 「← 참고문헌 목록」 — 상위에서 originalTarget을 비운다 */
+  onBackToList?: () => void;
+  /** 참고문헌 카탈로그 — 화면은 기본값 ORIGINAL_REFERENCES, 테스트가 주입한다 */
+  references?: readonly OriginalReference[];
 }) {
   const en = lang === "en";
   const { t } = useLocale();
@@ -3134,11 +3162,7 @@ function OriginalArticlePanel({
     setTranslating(false);
   }, [target?.id]);
   if (!target) {
-    return (
-      <div className="px-4 py-10 text-center text-sm text-white/55" data-intel-original-empty>
-        {t("intelOriginalEmpty")}
-      </div>
-    );
+    return <OriginalReferenceLibrary items={references} lang={lang} />;
   }
   const href = safeHttpUrl(target.url);
   const originalTitle = target.titleOriginal || target.title;
@@ -3164,6 +3188,14 @@ function OriginalArticlePanel({
   };
   return (
     <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto px-4 py-3" data-intel-original>
+      <button
+        type="button"
+        onClick={() => onBackToList?.()}
+        className={`${SHEET_BACK} mb-2`}
+        data-intel-original-back
+      >
+        {t("intelRefsBack")}
+      </button>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-micro text-white/50">
         <span data-intel-original-source>{target.source}</span>
         <span className="tabular-nums">{formatFeedClock(target.at)}</span>
@@ -3252,6 +3284,177 @@ function OriginalArticlePanel({
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * 「원문」 탭 기본 화면 — 심층 1차 원문 · 참고문헌 목록.
+ *
+ * 번호([1], [2] …) · 발행기관 · 날짜 · 문서 제목 · 유형 태그 · 「원문 열기 ↗」로 된 참고문헌 목록을
+ * 유형별 섹션(연례보고서 / 정부·국방 공식 문서 / 국제기구 / 싱크탱크·연구 / 법령·조약)으로 나눠 보여 준다.
+ * 실제 데이터가 있는 유형만 섹션·필터 칩에 선다. 지도 이동(flyTo) 없음 — 링크는 새 탭으로만 연다.
+ * 새 API·번역 호출 0 — 넘겨받은 정적 카탈로그(`ORIGINAL_REFERENCES`)만 그린다.
+ */
+export function OriginalReferenceLibrary({
+  items = ORIGINAL_REFERENCES,
+  lang,
+  initialKind = "all",
+}: {
+  items?: readonly OriginalReference[];
+  lang: LabelLanguage;
+  initialKind?: OriginalReferenceKind | "all";
+}) {
+  const en = lang === "en";
+  const { t } = useLocale();
+  const [kind, setKind] = useState<OriginalReferenceKind | "all">(initialKind);
+  const present = useMemo(() => originalReferenceKindsPresent(items), [items]);
+  // 필터로 고른 갈래가 사라졌으면 「전체」로 되돌린다
+  const activeKind: OriginalReferenceKind | "all" =
+    kind !== "all" && present.some((row) => row.kind === kind) ? kind : "all";
+  const groups = useMemo(
+    () => groupOriginalReferences(filterOriginalReferences(items, activeKind)),
+    [items, activeKind],
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="px-4 py-10 text-center text-sm text-white/55" data-intel-refs-empty>
+        {t("intelRefsEmpty")}
+      </div>
+    );
+  }
+
+  const chips: Array<{ id: OriginalReferenceKind | "all"; label: string; count: number }> = [
+    { id: "all", label: t("intelRefsAll"), count: items.length },
+    ...present.map((row) => ({
+      id: row.kind,
+      label: ORIGINAL_REFERENCE_KIND_LABEL[row.kind][en ? "en" : "ko"],
+      count: row.count,
+    })),
+  ];
+
+  return (
+    <div
+      className="intel-scroll-y min-h-0 flex-1 overflow-y-auto px-4 py-3"
+      data-intel-refs
+      data-intel-refs-kind={activeKind}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <h3
+          className="font-mono text-micro font-bold uppercase tracking-[0.14em] text-amber-200/85"
+          data-intel-refs-eyebrow
+        >
+          {t("intelRefsEyebrow")}
+        </h3>
+        <span className="font-mono text-micro tabular-nums text-white/45" data-intel-refs-total>
+          {en ? `${items.length} references` : `참고문헌 ${items.length}건`}
+        </span>
+      </div>
+      <p className="mt-1 text-meta leading-snug text-white/55">{t("intelRefsIntro")}</p>
+
+      <div
+        className="mt-2.5 flex flex-wrap gap-1.5"
+        role="group"
+        aria-label={t("intelRefsFilterAria")}
+        data-intel-refs-filters
+      >
+        {chips.map((chip) => (
+          <button
+            key={chip.id}
+            type="button"
+            aria-pressed={activeKind === chip.id}
+            data-intel-refs-filter={chip.id}
+            onClick={() => setKind(chip.id)}
+            className={sheetChipClass(activeKind === chip.id)}
+          >
+            {chip.label}
+            <span className="ml-1 tabular-nums opacity-70">{chip.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div aria-label={t("intelRefsListAria")}>
+        {groups.map((group) => (
+          <section key={group.kind} data-intel-refs-section={group.kind} className="mt-4">
+            <div className="flex items-baseline gap-2">
+              <h4
+                className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-white/80"
+                data-intel-refs-section-label
+              >
+                {ORIGINAL_REFERENCE_KIND_LABEL[group.kind][en ? "en" : "ko"]}
+              </h4>
+              <span
+                className="rounded-full border border-white/15 px-1.5 py-0.5 font-mono text-micro leading-none tabular-nums text-white/60"
+                data-intel-refs-section-count
+              >
+                {group.items.length}
+              </span>
+              <span aria-hidden className="h-px flex-1 bg-white/10" />
+            </div>
+            <ol className="mt-1.5 space-y-2">
+              {group.items.map((ref) => {
+                const href = safeHttpUrl(ref.url);
+                return (
+                  <li
+                    key={ref.id}
+                    data-intel-ref-id={ref.id}
+                    data-intel-ref-kind={ref.kind}
+                    className="border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span
+                        className="w-8 shrink-0 pt-0.5 font-mono text-micro font-semibold tabular-nums text-amber-200/80"
+                        data-intel-ref-number
+                      >
+                        {`[${ref.n}]`}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-micro text-white/50">
+                          <span className="font-semibold text-white/75" data-intel-ref-publisher>
+                            {en ? ref.publisherEn : ref.publisherKo}
+                          </span>
+                          <span aria-hidden>·</span>
+                          <span className="tabular-nums" data-intel-ref-date>
+                            {ref.date ?? t("intelRefsDateUnknown")}
+                          </span>
+                          <span
+                            className="rounded-[2px] border border-white/15 px-1.5 py-0.5 leading-none text-white/60"
+                            data-intel-ref-tag
+                          >
+                            {en ? ref.tagEn : ref.tagKo}
+                          </span>
+                        </div>
+                        <p
+                          className="mt-1 text-meta font-semibold leading-snug text-white/90"
+                          data-intel-ref-title
+                        >
+                          {en ? ref.titleEn : ref.titleKo}
+                        </p>
+                        {href ? (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-flex items-center text-micro font-medium text-amber-100 underline decoration-amber-200/40 underline-offset-2 transition hover:text-amber-50 hover:decoration-amber-200/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-300/60"
+                            data-intel-ref-open
+                          >
+                            {t("intelRefsOpen")}
+                          </a>
+                        ) : (
+                          <span className="mt-1 inline-block text-micro text-white/35" data-intel-ref-no-url>
+                            {en ? "No original link" : "원문 주소 없음"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
