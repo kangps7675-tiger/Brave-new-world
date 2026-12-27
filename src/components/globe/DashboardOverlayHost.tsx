@@ -281,6 +281,8 @@ export type DashboardOverlayHostProps = {
   viewEconomyHub: EconomyHubChoice;
   modePickerLockMode: boolean;
   showFirstVisitTour: boolean;
+  /** 관측창(인텔) — 하단은 슬림 LIVE|24h|72h 알약 중심으로 두고 상태줄은 펼침 안으로 (2026-12-27 시안) */
+  observeMinimal?: boolean;
   hubBriefOpen: boolean;
   frictionEpisodeBrief: FrictionEpisode | null;
   frictionCoachStep: FrictionCoachStep | null;
@@ -493,6 +495,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     viewEconomyHub,
     modePickerLockMode,
     showFirstVisitTour,
+    observeMinimal = false,
     hubBriefOpen,
     frictionEpisodeBrief,
     frictionCoachStep,
@@ -1680,7 +1683,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               data-bottom-slim-summary
               className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1"
             >
-              {liveTelemetry}
+              {/* 관측창에서는 첫 진입 하단을 슬림 알약 하나로 — 상태줄은 펼침 안에 그대로 남아 있다 */}
+              <div className={observeMinimal ? "hidden" : "contents"}>{liveTelemetry}</div>
               <button
                 type="button"
                 data-bottom-slim-toggle

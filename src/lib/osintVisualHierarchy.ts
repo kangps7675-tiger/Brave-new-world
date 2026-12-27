@@ -11,8 +11,8 @@
  *  · military/context 는 보조 계열이다(군사=따뜻한 호박, 배경·기준=회색).
  *
  * ── 보기 역할 분리 ─────────────────────────────────────────────────────────
- *  · 관측창(인텔 다크 지구본, 관측 모드) — 인프라·항공모함 위치·군사훈련 구역·사건 콜아웃만 남긴다.
- *    야경·열점·경보 같은 나머지 신호와 배경은 내리고, 인프라는 시안·골드 얇은 선·점으로 옅게.
+ *  · 관측창(관측 모드·다크 인텔) — 시안 통일: 신호 3(FIRMS·군용기·GPS 교란) + 네트워크 4(케이블·항로·
+ *    데이터센터·IXP) + 에너지 4(파이프라인·전력망·정유·LNG) + 댐·항모·훈련구역·사건 콜아웃. 야경 OFF.
  *  · 지형(지형 베이스맵) — 전쟁 속보 중심. 인프라 선·점(케이블·배관·전력·데이터센터·정유)은 기본 OFF.
  *  · 모바일(좁은 화면) 첫 진입 — 가벼운 핵심 신호만 ON, 무거운 인프라 선은 OFF.
  *
@@ -215,6 +215,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     countKey: "firms",
     compactCore: true,
     terrainWar: true,
+    observePreset: true,
   },
   {
     id: "conflict-events",
@@ -585,6 +586,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     glow: true,
     countKey: "milAircraft",
     terrainWar: true,
+    observePreset: true,
   },
   {
     id: "military-air-core",
@@ -808,6 +810,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: S,
     glow: true,
     countKey: "gpsJam",
+    observePreset: true,
   },
   {
     id: "refugee",
@@ -1084,6 +1087,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-coal-mines",
@@ -1120,6 +1124,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-solar",
@@ -1132,6 +1137,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-wind",
@@ -1144,6 +1150,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-hydro",
@@ -1156,6 +1163,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-geothermal",
@@ -1168,6 +1176,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-bioenergy",
@@ -1180,6 +1189,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-oil-gas-plants",
@@ -1192,6 +1202,7 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     color: EN,
     countKey: "gemResources",
     infra: true,
+    observePreset: true,
   },
   {
     id: "gem-oil-gas-extraction",
@@ -1574,8 +1585,11 @@ export type OsintViewRole = "observe-intel" | "observe-compact" | "terrain-war";
  *  · terrain-war     — 지형 보기. 전쟁 속보 중심. 인프라 선·점 OFF. 야경 끔.
  */
 export function osintViewRole(input: { compact: boolean; terrain: boolean; weak?: boolean }): OsintViewRole {
+  // 2026-12-27 수정 — 예전엔 `weak`(코어 4개 이하 추정) 노트북도 모바일 프리셋으로 떨어져
+  // 데스크톱 첫 진입에서 인프라·해양 선이 통째로 꺼졌다. 모바일 경량 코어는 좀은 화면(compact)만.
+  // (weak 기기 장식 레이어 감축은 firstScreenLayers.withLowSpecFirstVisitOff 가 따로 맡는다)
   if (input.terrain) return "terrain-war";
-  return input.compact || input.weak ? "observe-compact" : "observe-intel";
+  return input.compact ? "observe-compact" : "observe-intel";
 }
 
 /** 보기 역할에 맞는 LayerPrefs 패치 — 지정한 키만 바꾼다 */
@@ -1584,12 +1598,13 @@ export function osintViewPatch(role: OsintViewRole): Partial<LayerPrefs> {
   // 야경은 관측창·지형 모두 기본 OFF (관측창에서 야경을 끄고 인프라를 넣는다)
   for (const key of OSINT_OBSERVE_OFF_KEYS) patch[key as string] = false;
   if (role === "observe-intel") {
-    // 관측창(인텔 다크) — 2026-12-27 필성 지시(「관측창엔 인프라랑 항모위치 훈련구역 사건 콜아웃 제외 안보이는걸로」).
-    // 남기는 것은 넷뿐: ① 인프라(케이블·항로·배관·LNG·IXP·AI 데이터센터·정유시설·대형 댐)
-    // ② 항공모함 위치 ③ 군사훈련 구역·통제구역 ④ 사건 콜아웃(전장 이벤트).
-    // 나머지 신호(열점·UKMTO·NAVAREA·체바 아돔·GPS 재밍·NEPTUN·확전 신호·군용기)와
-    // 배경(야경·구름·도시명·해와 달·섬광)은 전부 내린다 — 범례에서 개별로 다시 켤 수 있다.
-    // 켜진 레이어 14개(인프라 10 + 항모 1 + 훈련 2 + 사건 콜아웃 1)로 레이어 상한(30) 안에 넉넉히 머문다.
+    // 관측창(인텔 다크) — 2026-12-27 최종 시안(「무조건 요런 형태로」 + 「지구본에 나오게 해」).
+    // 남기는 레이어: ① 11개 핵심 범례 — FIRMS 위성 화재 · 군용기 · GPS 교란 · 해저케이블 · 해상 항로 ·
+    //    데이터센터 · IXP · 파이프라인(유·가스·해저) · 전력망(GEM 발전소 8종) · 정유시설 · LNG 터미널
+    // ② 대형 댐 ③ 항공모함 위치 ④ 군사훈련 구역·통제구역 ⑤ 사건 콜아웃(전장 이벤트).
+    // 나머지 신호(UKMTO·NAVAREA·체바 아돔·NEPTUN·확전 신호 등)와 배경(야경·구름·도시명·해와 달·섬광)은
+    // 전부 내린다 — 범례에서 개별로 다시 켤 수 있다.
+    // 켜지는 레이어 25개(11핵심 + 댐·항모·훈련2·사건 + 데이터센터 제외 없음)로 레이어 상한(30) 안에 머문다.
     for (const item of OSINT_LAYER_ITEMS) {
       patch[item.prefKey as string] = item.observePreset === true;
     }

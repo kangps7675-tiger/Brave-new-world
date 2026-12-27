@@ -1,5 +1,5 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
-import { osintViewPatch } from "@/lib/osintVisualHierarchy";
+import { OSINT_INFRA_KEYS, osintViewPatch } from "@/lib/osintVisualHierarchy";
 
 /**
  * 좌측 상단 「모드 선택 ▸」 드롭다운의 목적별 모드 3종(원클릭 프리셋).
@@ -59,14 +59,14 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   observe: {
     id: "observe",
     hotkey: "1",
-    labelKo: "관측",
+    labelKo: "관측창",
     labelEn: "Observe",
     tagKo: "OSINT 관측",
     tagEn: "OSINT view",
-    descKo: "인텔 다크 지도에 인프라(케이블·항로·배관·LNG·IXP·AI 데이터센터·정유·댐)와 항공모함 위치, 훈련 구역, 사건 콜아웃만",
-    descEn: "Intel dark map with infrastructure (cables, lanes, pipelines, LNG, IXP, AI data centers, refineries, dams), carrier locations, training zones and event callouts only",
-    toastKo: "관측 모드 · 인프라·항모·훈련구역·사건 콜아웃만 (인텔 지도)",
-    toastEn: "Observe mode · infrastructure, carriers, training zones and event callouts only (intel map)",
+    descKo: "인텔 다크 지도 + 우측 토글 범례 · 신호 3(FIRMS·군용기·GPS 교란) + 네트워크 4(케이블·항로·데이터센터·IXP) + 에너지 4(파이프라인·전력망·정유·LNG) + 댐·항모·훈련구역·사건 콜아웃",
+    descEn: "Intel dark map with the right-side toggle legend · signals 3 (FIRMS, military air, GPS jamming) + network 4 (cables, lanes, data centers, IXP) + energy 4 (pipelines, power grid, refineries, LNG) + dams, carriers, drills and event callouts",
+    toastKo: "관측창 · 신호·네트워크·에너지 11개 범례 (인텔 지도)",
+    toastEn: "Observe view · signals, network and energy legend (intel map)",
     /** 관측창은 인텔 다크 지도가 기본 — 지형에서 관측으로 오면 바탕 지도를 되돌린다 */
     basemap: "intel",
     patch: {
@@ -80,14 +80,14 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   tactical: {
     id: "tactical",
     hotkey: "2",
-    labelKo: "전술",
+    labelKo: "전술창",
     labelEn: "Tactical",
     tagKo: "실시간",
     tagEn: "Live",
-    descKo: "전선·선박·군용기·훈련·탄착군·항모·핵잠·전군 편제",
-    descEn: "Front line · ships · military aircraft · drills · impact zones · carriers · subs · order of battle",
-    toastKo: "전술 모드 · 전선·선박·군용기·훈련·탄착군 켜짐",
-    toastEn: "Tactical mode · front, ships, military aircraft, drills, impact zones on",
+    descKo: "전선·선박·군용기·훈련·탄착군·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
+    descEn: "Front line · ships · military aircraft · drills · impact zones · carriers · subs · order of battle (infrastructure off; right side is the news panel)",
+    toastKo: "전술창 · 전선·선박·군용기·훈련·탄착군 켜짐",
+    toastEn: "Tactical view · front, ships, military aircraft, drills, impact zones on",
     patch: {
       showAis: true,
       showMilitaryActivity: true,
@@ -98,6 +98,8 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       showAirTraffic: false,
       showClouds: false,
       showFactionColors: false,
+      // 2026-12-27 — 관측창에서 켜 둔 인프라 선·점(해저케이블·항로·배관·전력망·정유·LNG 등)은 전술창에서 내린다
+      ...(Object.fromEntries(OSINT_INFRA_KEYS.map((key) => [key as string, false])) as Partial<LayerPrefs>),
       // 전술은 「누가 어디에 어떤 전력을 두고 있나」다. 출처·확인일이 있는 군사 OSINT를 더한다.
       showUsCarriers: true,
       showNuclearSubWatch: true,
@@ -108,14 +110,14 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   trader: {
     id: "trader",
     hotkey: "3",
-    labelKo: "트레이더",
+    labelKo: "트레이더창",
     labelEn: "Trader",
     tagKo: "상황판",
     tagEn: "Situation board",
     descKo: "풀스크린 트레이더 상황판 — 5대 해협·물류·에너지·해양·회랑·차단·시장·거시·예측시장·트리거·긴급공시",
     descEn: "Full-screen trader board — straits, logistics, energy, maritime, corridors, outages, markets, macro, prediction markets, triggers, filings",
-    toastKo: "트레이더 상황판 · 해협·물류·시장·트리거 보드 열림",
-    toastEn: "Trader situation board · straits, logistics, markets and triggers",
+    toastKo: "트레이더창 · 해협·물류·시장·트리거 보드 열림",
+    toastEn: "Trader view · straits, logistics, markets and triggers",
     /**
      * 보드가 화면을 덮는 동안 지구본 뒤에서 무거운 WebGL 레이어를 새로 켜지 않는다.
      * 오히려 켜져 있을 수 있는 실시간 움직임·진영색·물류망 레이어를 내려 둔다 —

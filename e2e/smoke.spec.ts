@@ -73,7 +73,7 @@ async function enterGlobe(
   page: Page,
   domain: "conflict" | "economy" = "conflict",
   /** landing: "off" — 첫 방문 랜딩 막 없이 바로 지구본으로(다른 화면에서 「지구본으로 나가기」로 돌아온 길) */
-  options: { landing?: "off" } = {},
+  options: { landing?: "off"; mode?: "observe" | "tactical" | "trader" } = {},
 ) {
   await stubNoisyApis(page);
 
@@ -117,7 +117,10 @@ async function enterGlobe(
     [domain],
   );
 
-  await page.goto(options.landing === "off" ? "/?landing=0" : "/");
+  const query: string[] = [];
+  if (options.landing === "off") query.push("landing=0");
+  if (options.mode && options.mode !== "observe") query.push(`mode=${options.mode}`);
+  await page.goto(`/${query.length > 0 ? `?${query.join("&")}` : ""}`);
 
   // WebGL 미지원이면 P0-1 안내 화면이 뜬다.
   // Chromium/WebKit 스모크는 실패. Firefox는 CI·헤드리스에서 WebGL2가 없는
@@ -396,13 +399,17 @@ test.describe("스모크", () => {
    * 예전에는 수신함이 열리면 도크가 밀리거나 덮였다 — 이제 도크가 없으니 그 자리를 속보 창이
    * 단독으로 지키는지(오른쪽 끝 여백 12px 안쪽), 닫고 다시 여는 흐름이 끊기지 않는지를 본다.
    */
-  test("④ 오른쪽 한 줄 — 속보 창만 서고, 닫으면 속보 여는 단추가 남는다(우측 도크 없음)", async ({ page }) => {
+  /**
+   * 2026-12-27 — 관측창 우측은 토글 범례 자리이고 뉴스 속보창은 지형·전술창 몫이다.
+   * 전술창(`?mode=tactical`)으로 들어가 속보 창을 본다.
+   */
+  test("④ 오른쪽 한 줄 — 지형·전술창에서는 속보 창만 서고, 닫으면 속보 여는 단추가 남는다(우측 도크 없음)", async ({ page }) => {
     /**
      * 랜딩 막 없이 들어온다(`?landing=0`) — /leadership·/korea에서 「지구본으로 나가기」로 돌아온 길과 같다.
      * 속보 창은 부팅 로딩 화면이 걷히기 전에는 서지 않으므로(lib/deskInboxVisibility), 막이 덮인
      * 첫 방문 대신 이 길로 들어와야 속보 창을 볼 수 있다.
      */
-    await enterGlobe(page, "conflict", { landing: "off" });
+    await enterGlobe(page, "conflict", { landing: "off", mode: "tactical" });
     await waitForInteractiveChrome(page);
 
     const desk = page.locator("[data-live-flash-desk]");

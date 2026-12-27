@@ -164,6 +164,8 @@ import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
 import { PreEventTimeScrubber } from "@/components/globe/PreEventTimeScrubber";
 import { OsintGroupedLegend, type OsintLegendCounts } from "@/components/globe/OsintGroupedLegend";
+import { ObserveLegend } from "@/components/globe/ObserveLegend";
+import { MapZoomControl } from "@/components/MapZoomControl";
 import { NewsSpotSidebar } from "@/components/globe/NewsSpotSidebar";
 import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
 import { newsSpotCluster, toNewsSpotItem } from "@/lib/newsSpotCluster";
@@ -1692,6 +1694,12 @@ function GlobeDashboardView({
     [applyLayerPrefs, globeMode, isCompactUi, peekDraftPrefs, ultraLite],
   );
   const traderBoardOpen = globeMode === "trader";
+  /**
+   * 관측창(관측 모드 + 인텔 다크 지도) — 2026-12-27 최종 시안.
+   * 우측에 뉴스 속보창 대신 11개 토글 범례(ObserveLegend)가 서고, 우측 레일·속보창·뉴스 사이드바는 숨긴다.
+   * 지형·전술창에서는 반대로 뉴스 속보창이 서고 토글 범례는 숨긴다(역할 분리).
+   */
+  const isObserveIntelView = !isPhoneUi && globeMode === "observe" && basemapMode !== "terrain";
   /** 시장 큰 창에 어느 칸을 열지 — 보드의 매크로 줄 「전체 창」이 칸·구분을 지정해 연다 */
   const [marketWindowRequest, setMarketWindowRequest] = useState<{
     category: MarketWindowCategory;
@@ -3290,6 +3298,11 @@ function GlobeDashboardView({
       isTabletUi,
       isMobileFeedViewport,
       directEntry: typeof window !== "undefined" && isDirectEntrySearch(window.location.search),
+      // 관측창(관측 모드 + 인텔 다크) 우측은 토글 범례 자리 — 뉴스 속보창은 지형·전술창에서
+      observeView:
+        typeof window !== "undefined" &&
+        resolveInitialGlobeMode(window.location.search).mode === "observe" &&
+        loadPerfPrefs().basemapMode !== "terrain",
     }),
   );
   /** 헤더 ×로 직접 닫았는가 — 새 속보가 들어와도 사용자가 닫은 창을 다시 세우지 않는다 */
@@ -3370,6 +3383,20 @@ function GlobeDashboardView({
   const deskInboxShown = showDeskInbox(deskChromeState);
   const deskInboxToggleShown = showDeskInboxToggle(deskChromeState);
   const deskInboxStacked = stackInboxOverDock(deskChromeState);
+
+  /**
+   * 모드 전환(1/2/3)에 따른 우측 패널 교체 — 카메라 이동 없이 패널만 바뀌는다.
+   * 관측창으로 오면 뉴스 속보창을 닫고(사용자가 ×로 닫은 것과 구분 — dismissed 를 세우지 않는다),
+   * 지형·전술창으로 가면 사용자가 닫지 않은 한 속보창을 다시 연다.
+   */
+  useEffect(() => {
+    if (isPhoneUi) return;
+    if (isObserveIntelView) {
+      setDeskInboxOpen(false);
+    } else if (!deskInboxDismissedRef.current) {
+      setDeskInboxOpen(true);
+    }
+  }, [isObserveIntelView, isPhoneUi]);
 
   /**
    * 훈련 연장 · 다중 축 수렴 관측 — 이미 받아 둔 훈련·항행경고·군용기·군함·속보를
@@ -4472,7 +4499,8 @@ function GlobeDashboardView({
   } = useGpsJamLayer({
     enabled: showGpsInterference,
     view: layerViewState,
-    radiusDeg: VIEWPORT_RADIUS_BY_TIER[globeLod.tier] + 8,
+    // 2026-12-27 「전세계다이」 — 전역 보기(global)는 카메라 주변 63°가 아니라 전 지구의 재밍 셀을 보여 준다
+    radiusDeg: globeLod.tier === "global" ? 0 : VIEWPORT_RADIUS_BY_TIER[globeLod.tier] + 8,
   });
   /** NOAA SWPC Kp · G 등급 — GPS 재밍을 지자기 폭풍 오탐과 구분하는 문구 */
   const gpsJamSpaceWeather = useSpaceWeatherContext(showGpsInterference);
@@ -9014,6 +9042,9 @@ function GlobeDashboardView({
           {...mapGlobeProps}
         />
 
+        {/* 우측 소형 +/- 확대·축소 — 2026-12-27 최종 시안. 관측창에서는 토글 범례 바로 아래(inline)에 서므로 여기서는 숨긴다 */}
+        {!isPhoneUi && !isObserveIntelView ? <MapZoomControl globeRef={globeRef} isCompactUi={isCompactUi} /> : null}
+
         {/* 작전반경 / 사거리 오버레이 범례 칩 — 반경 원이 지도에 떠 있는 동안 항상 함께 보인다 */}
         <CarrierRangeChip lang={labelLanguage} />
 
@@ -9153,7 +9184,9 @@ function GlobeDashboardView({
           위쪽은 상단 바(검색·시계) 아래에서 시작한다 — 예전엔 --mode-index-chip-bottom이 0일 때
           0.75rem에서 시작해 우상단 시계 위로 토글이 올라탔다(2026-12-08).
         */}
+        {!isObserveIntelView ? (
         <div
+          data-right-rail
           className={`pointer-events-none fixed transition-[right,top] duration-200 motion-reduce:transition-none ${isPhoneUi ? "inset-x-3 flex flex-col justify-end gap-2" : "flex flex-col gap-2"} ${zc("mapControl")} ${!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? "[&_*]:!pointer-events-none" : ""}`}
           aria-hidden={!isPhoneUi && (deskOpenId != null || deskInboxStacked) ? true : undefined}
           data-right-rail-covered={deskInboxStacked ? "1" : undefined}
@@ -9221,12 +9254,13 @@ function GlobeDashboardView({
             이름표는 늘 보이고, 펼쳐지는 칸은 한 번에 하나.
           */}
         </div>
+        ) : null}
 
         {/*
           새 속보 토스트 — 화면 기준 fixed라 변형(translate)이 걸린 도크 컬럼 안에 두면
           컬럼 폭 기준으로 작아진다. 도크 밖으로 뺐다.
         */}
-        {!mobileFlashBlocked ? (
+        {!isObserveIntelView && !mobileFlashBlocked ? (
           <LiveuaFlashToast lang={labelLanguage} event={breaking.toast} onDismiss={breaking.dismissToast} />
         ) : null}
 
@@ -9281,7 +9315,7 @@ function GlobeDashboardView({
           />
         ) : null}
 
-        {deskInboxShown ? (
+        {deskInboxShown && !isObserveIntelView ? (
           <LiveFlashDesk
             collapseOnAction={isPhoneUi}
             stackAboveDock={deskInboxStacked}
@@ -9636,6 +9670,7 @@ function GlobeDashboardView({
         viewEconomyHub={viewEconomyHub}
         modePickerLockMode={modePickerLockMode}
         showFirstVisitTour={showFirstVisitTour}
+        observeMinimal={isObserveIntelView}
         hubBriefOpen={hubBriefOpen}
         frictionEpisodeBrief={frictionEpisodeBrief}
         frictionCoachStep={frictionCoachStep}
@@ -10245,8 +10280,24 @@ function GlobeDashboardView({
           onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
         />
       ) : null}
-      {/* OSINT 우측 그룹 범례 — 첫 진입엔 접힌 칩(`범례 N/M`). 모든 토글은 실제 LayerPrefs 키를 그대로 쓴다 */}
-      {!landingCovered && !isPhoneUi ? (
+      {/*
+        우측 패널 — 2026-12-27 역할 분리.
+        · 관측창(인텔): 11개 토글 범례(ObserveLegend) — 뉴스 속보창이 아니라.
+        · 지형·전술창: 기존 OSINT 그룹 범례 칩 + 뉴스 속보창(LiveFlashDesk)이 역할을 맡는다.
+      */}
+      {!landingCovered && !isPhoneUi && isObserveIntelView ? (
+        <ObserveLegend
+          key="observe-legend"
+          en={labelLanguage === "en"}
+          compact={isCompactUi}
+          prefs={draftPrefs}
+          counts={osintCounts}
+          defaultOpen={!isCompactUi}
+          onToggle={togglePref}
+          globeRef={globeRef}
+        />
+      ) : null}
+      {!landingCovered && !isPhoneUi && !isObserveIntelView ? (
         <OsintGroupedLegend
           en={labelLanguage === "en"}
           compact={isCompactUi}
@@ -10255,8 +10306,9 @@ function GlobeDashboardView({
           onToggle={togglePref}
         />
       ) : null}
-      {/* 지구본 위 속보 점 클릭 — 같은 자리 속보가 여러 개면 사이드바 목록(카메라는 그대로, ESC·✕ 닫기) */}
-      {!landingCovered && !isPhoneUi && newsSpotItems.length > 0 ? (
+      {/* 지구본 위 속보 점 클릭 — 같은 자리 속보가 여러 개면 사이드바 목록(카메라는 그대로, ESC·✕ 닫기).
+          뉴스 점은 지형/전술창 몫 — 관측창에서는 뜨지 않는다. */}
+      {!landingCovered && !isPhoneUi && !isObserveIntelView && newsSpotItems.length > 0 ? (
         <NewsSpotSidebar
           en={labelLanguage === "en"}
           items={newsSpotItems}

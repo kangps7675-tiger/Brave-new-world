@@ -143,11 +143,12 @@ export function fogForBasemapMode(mode: BasemapMode): BasemapFogSpec {
     };
   }
   return {
-    color: "rgb(8, 12, 24)",
-    "high-color": "rgb(12, 28, 48)",
+    // 2026-12-27 시안 통일 — 깊은 무채색 다크(바다 #070b10~#0b1118, 푸른 기운 제거)
+    color: "rgb(8, 13, 20)",
+    "high-color": "rgb(16, 30, 42)",
     "horizon-blend": 0.012,
-    "space-color": "rgb(2, 4, 10)",
-    "star-intensity": 0.35,
+    "space-color": "rgb(3, 5, 8)",
+    "star-intensity": 0.22,
   };
 }
 
@@ -159,11 +160,29 @@ export const BASEMAP_SPACE_BACKGROUND = "#0b0c10";
  * 예전에는 우주색과 같은 #0b0c10이라 바다(rgb 27,27,29)와 육지가 사실상 같은 검정이었고,
  * 그래서 구가 평면으로 보였다. 차콜 슬레이트로 한 단계 올려 바다와 명암을 나눈다.
  */
-export const BASEMAP_INTEL_LAND = "#161b23";
+export const BASEMAP_INTEL_LAND = "#1b2128";
 
-/** 위성 지형(지형 모드) 국경선 — 위성 사진 위에서도 읽히는 밝은 선. 어두운 기본색은 사진에 묻힌다 */
-export const INTEL_BOUNDARY_COLOR = "rgba(238, 242, 250, 0.7)";
+/**
+ * 국경선 — 2026-12-27 시안 통일: 얇고 절제된 회색 선.
+ * 위성 지형(지형 모드)에서는 사진 위에서도 읽히도록 조금 더 밝게 쓴다.
+ */
+export const INTEL_BOUNDARY_COLOR = "rgba(139, 152, 168, 0.34)";
 export const INTEL_BOUNDARY_WIDTH_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  0.25,
+  4,
+  0.45,
+  8,
+  0.7,
+  12,
+  1.0,
+] as const;
+/** 위성 지형(지형 모드) 국경선 — 위성 사진 위에서도 읽히는 밝은 선. 어두운 기본색은 사진에 묻힌다 */
+export const TERRAIN_BOUNDARY_COLOR = "rgba(238, 242, 250, 0.7)";
+export const TERRAIN_BOUNDARY_WIDTH_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
@@ -177,6 +196,16 @@ export const INTEL_BOUNDARY_WIDTH_EXPR = [
   1.8,
 ] as const;
 
+/**
+ * 1차 행정구역(주·성) 라벨·경계 — 기본 화면에서는 숨기고 충분히 줌인했을 때만.
+ * OpenFreeMap Dark 의 `place_state` 는 minzoom 이 없어 지구본 전역에서 한글 도·주 이름이
+ * 화면을 덮었다(2026-12-27 시안: 라벨·노이즈 제로).
+ */
+export const ADMIN_STATE_LABEL_MIN_ZOOM = 7;
+export const ADMIN_STATE_BOUNDARY_MIN_ZOOM = 6;
+export const ADMIN_STATE_LABEL_LAYER_IDS = ["place_state", "place_state_1", "place_state_2", "label_state", "label_state_1"] as const;
+export const ADMIN_STATE_BOUNDARY_LAYER_IDS = ["boundary_state", "boundary_3", "boundary_4"] as const;
+
 function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
   try {
     for (const layer of map.getStyle()?.layers ?? []) {
@@ -186,8 +215,8 @@ function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
       if (!(id.startsWith("boundary_") || id.includes("admin_boundary") || sourceLayer === "boundary")) continue;
       // 분쟁선은 점선 색을 그대로 둔다
       if (id.includes("disputed")) continue;
-      map.setPaintProperty?.(layer.id, "line-color", INTEL_BOUNDARY_COLOR);
-      map.setPaintProperty?.(layer.id, "line-width", INTEL_BOUNDARY_WIDTH_EXPR);
+      map.setPaintProperty?.(layer.id, "line-color", TERRAIN_BOUNDARY_COLOR);
+      map.setPaintProperty?.(layer.id, "line-width", TERRAIN_BOUNDARY_WIDTH_EXPR);
     }
   } catch {
     /* paint unsupported */
@@ -199,9 +228,9 @@ function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
  * 육지(#161b23)보다 어둡고 푸르게 두어 해안선이 은은하게 살아나고, 위에 얹히는
  * 지도 라벨·경로선은 그대로 읽힌다.
  */
-export const INTEL_OCEAN_FILL = "rgb(9, 20, 38)";
-/** 인텔 내수(강·운하) — 바다보다 한 단계 밝은 청회색 */
-export const INTEL_WATERWAY_COLOR = "rgb(20, 40, 64)";
+export const INTEL_OCEAN_FILL = "rgb(8, 13, 20)";
+/** 인텔 내수(강·운하) — 바다보다 한 단계 밝은 무채색 회벽 */
+export const INTEL_WATERWAY_COLOR = "rgb(15, 23, 33)";
 
 /**
  * 지형 해양 — OpenFreeMap Liberty 기본 water (`rgb(158,189,255)`).
@@ -467,6 +496,7 @@ export function applyBasemapFog(map: BasemapMapLike, mode: BasemapMode): void {
  * sky-color를 어둡게 두는 게 핵심: 밝히면 구 바깥까지 회색으로 떠서 입체감이 죽는다.
  */
 export function skyForBasemapMode(mode: BasemapMode): BasemapSkySpec {
+  // (인텔) 2026-12-27 시안 — 깊은 무채색 다크 + 은은한 대기 테두리 글로우
   if (mode === "terrain") {
     return {
       "sky-color": "rgb(198, 218, 238)",
@@ -479,21 +509,21 @@ export function skyForBasemapMode(mode: BasemapMode): BasemapSkySpec {
     };
   }
   return {
-    "sky-color": "rgb(4, 7, 14)",
-    "horizon-color": "rgb(26, 62, 96)",
-    "fog-color": "rgb(9, 20, 38)",
+    "sky-color": "rgb(3, 6, 10)",
+    "horizon-color": "rgb(38, 68, 84)",
+    "fog-color": "rgb(8, 13, 20)",
     "fog-ground-blend": 0.55,
     "horizon-fog-blend": 0.85,
     "sky-horizon-blend": 0.45,
-    "atmosphere-blend": 0.9,
+    "atmosphere-blend": 0.82,
   };
 }
 
 type Rgb = readonly [number, number, number];
 
-/** 낮 쪽을 볼 때 테두리 후광 — 엷은 하늘색. sky-color는 우주색이라 그대로 둔다 */
-const SKY_DAY_HORIZON_RGB: Rgb = [96, 168, 238];
-const SKY_DAY_FOG_RGB: Rgb = [26, 54, 94];
+/** 낮 쪽을 볼 때 테두리 후광 — 2026-12-27 시안: 흰 하늘색이 아니라 은은한 청회색 글로우 */
+const SKY_DAY_HORIZON_RGB: Rgb = [66, 110, 126];
+const SKY_DAY_FOG_RGB: Rgb = [18, 34, 44];
 /** 낮밤 경계를 볼 때 후광에 섞이는 노을색 */
 const SKY_TWILIGHT_RGB: Rgb = [238, 126, 70];
 /** 노을이 가장 진한 태양 고도(sin, 약 −1.7°)와 한쪽 폭. 고도 +3.4° 위와 −6.9° 아래에서는 0 */
@@ -539,8 +569,8 @@ export function skyForSun(mode: BasemapMode, sinElevation: number): BasemapSkySp
     Math.max(0, 1 - Math.abs(sinElevation - SKY_TWILIGHT_CENTER_SIN) / SKY_TWILIGHT_WIDTH_SIN) *
     SKY_TWILIGHT_MAX_MIX;
 
-  const nightHorizon = parseRgb(night["horizon-color"], [26, 62, 96]);
-  const nightFog = parseRgb(night["fog-color"], [9, 20, 38]);
+  const nightHorizon = parseRgb(night["horizon-color"], [38, 68, 84]);
+  const nightFog = parseRgb(night["fog-color"], [8, 13, 20]);
   const horizon = mixRgb(mixRgb(nightHorizon, SKY_DAY_HORIZON_RGB, day), SKY_TWILIGHT_RGB, twilight);
   const fog = mixRgb(mixRgb(nightFog, SKY_DAY_FOG_RGB, day), SKY_TWILIGHT_RGB, twilight * 0.4);
   const nightBlend = night["atmosphere-blend"] ?? 0.9;
@@ -551,6 +581,27 @@ export function skyForSun(mode: BasemapMode, sinElevation: number): BasemapSkySp
     "fog-color": rgbCss(fog),
     "atmosphere-blend": Math.round((nightBlend + (SKY_DAY_ATMOSPHERE_BLEND - nightBlend) * day) * 100) / 100,
   };
+}
+
+/**
+ * 1차 행정구역(주·성) 라벨·경계를 충분히 줌인했을 때만 보이게 한다.
+ * 기본 지구본 화면(줌 ~2)에서는 `사하 공화국`·`티베트 자치구` 같은 한글 도·주 라벨이
+ * 전면을 덮지 않도록 레이어 최소 줌을 올린다. 줌 7 이상으로 들어가면 그대로 보인다.
+ */
+export function applyBasemapAdminLabelZoom(map: BasemapMapLike): void {
+  if (typeof map.setLayerZoomRange !== "function") return;
+  try {
+    for (const layerId of ADMIN_STATE_LABEL_LAYER_IDS) {
+      if (!map.getLayer(layerId)) continue;
+      map.setLayerZoomRange(layerId, ADMIN_STATE_LABEL_MIN_ZOOM, 24);
+    }
+    for (const layerId of ADMIN_STATE_BOUNDARY_LAYER_IDS) {
+      if (!map.getLayer(layerId)) continue;
+      map.setLayerZoomRange(layerId, ADMIN_STATE_BOUNDARY_MIN_ZOOM, 24);
+    }
+  } catch {
+    /* zoom range unsupported */
+  }
 }
 
 /**
@@ -686,6 +737,17 @@ function applyIntelOceanColors(map: BasemapMapLike): void {
   try {
     for (const layer of map.getStyle()?.layers ?? []) {
       if (isOwnMapLayerId(layer.id)) continue;
+      // 국경선 — 얇고 절제된 회색 실선(분쟁선 점선 색은 그대로 둔다)
+      if (layer.type === "line") {
+        const id0 = layer.id.toLowerCase();
+        if (
+          !id0.includes("disputed") &&
+          (id0.startsWith("boundary_country") || id0.startsWith("boundary_2") || id0 === "boundary_2")
+        ) {
+          map.setPaintProperty?.(layer.id, "line-color", INTEL_BOUNDARY_COLOR);
+          map.setPaintProperty?.(layer.id, "line-width", INTEL_BOUNDARY_WIDTH_EXPR);
+        }
+      }
       const id = layer.id.toLowerCase();
       const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
       const isWaterFill =
@@ -1128,6 +1190,8 @@ export function applyBasemapPlaceLabelScale(
   options?: { showCityLabels?: boolean },
 ): void {
   applyBasemapCityLabelRank(map, options);
+  // 주·성(1차 행정구역) 라벨은 기본 화면에서 숨기고 충분히 줌인했을 때만 (2026-12-27 시안)
+  applyBasemapAdminLabelZoom(map);
   if (mode !== "terrain" || options?.showCityLabels !== true) return;
   try {
     for (const [layerId, textSize] of Object.entries(TERRAIN_PLACE_LABEL_TEXT_SIZE)) {

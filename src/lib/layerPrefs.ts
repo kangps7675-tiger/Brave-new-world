@@ -32,6 +32,13 @@ const LOGISTICS_INFRA_DEFAULT_OFF_KEY = "straitdesk-logistics-infra-default-off-
  * 저장본(구 기본 ON)을 1회 OFF로 정착한다. 그 뒤 사용자가 범례에서 켜면 그대로 둔다.
  */
 const OBSERVE_NIGHT_OFF_KEY = "straitdesk-observe-night-off-v1";
+/**
+ * 관측창 11개 핵심 범례 기본 ON — 2026-12-27 최종 시안(「무조건 요런 형태로」·「지구본에 나오게 해」).
+ * 재방문자 저장본(v39)에는 해저케이블·파이프라인·IXP·데이터센터·정유·LNG·댐 등이 false 로 남아 있어
+ * 새 기본값이 들어오지 않는다. 데스크톱(압은 화면 아님)에 한해 딱 한 번 관측창 프리셋을 맞춘다.
+ * 그 뒤 사용자가 범례에서 바꾼 값은 저장되어 그대로 존중된다.
+ */
+const OBSERVE_GLOBAL_DEFAULT_ON_KEY = "straitdesk-observe-global-default-on-v1";
 /** 저장된 베이스맵 모드 읽기 — ultraLiteMode를 끌어오면 순환 참조가 되므로 키를 직접 본다 */
 const PERF_PREFS_STORAGE_KEY = "straitdesk-perf-v23";
 function readStoredBasemapMode(): "intel" | "terrain" {
@@ -799,11 +806,29 @@ function settleLogisticsInfraDefaultOff(prefs: LayerPrefs): LayerPrefs {
 function settleLayerPrefDefaults(prefs: LayerPrefs): LayerPrefs {
   return stripLegacyConflictPrefs(
     settleObservationNightOff(
-      settleLogisticsInfraDefaultOff(
-        settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+      settleObserveGlobalDefaultOn(
+        settleLogisticsInfraDefaultOff(
+          settleEscalationDefaultOn(settleTelegramDefaultOn(settleAxisNetworkDefaultOff(prefs))),
+        ),
       ),
     ),
   );
+}
+
+/** 관측창 11개 핵심 범례 — 저장본에 1회 적용(데스크톱만, 모바일 경량 유지는 그대로) */
+function settleObserveGlobalDefaultOn(prefs: LayerPrefs): LayerPrefs {
+  if (!shouldPersistLayerPrefs()) return prefs;
+  try {
+    if (localStorage.getItem(OBSERVE_GLOBAL_DEFAULT_ON_KEY)) return prefs;
+    localStorage.setItem(OBSERVE_GLOBAL_DEFAULT_ON_KEY, "1");
+    const device = readFirstVisitDevice();
+    // 모바일·좁은 화면은 가벼운 핵심만 유지 — 관측창(데스크톱) 기본값만 맞춘다
+    if (device.compact) return prefs;
+    const role = osintViewRole({ compact: false, terrain: readStoredBasemapMode() === "terrain" });
+    return applyOsintViewPatch(prefs, role);
+  } catch {
+    return prefs;
+  }
 }
 
 /** 관측창 야경 — 저장본의 구 기본 ON(true)을 1회 OFF로 내린다 */
@@ -845,16 +870,18 @@ export function firstVisitLayerPrefs(base: LayerPrefs): LayerPrefs {
   // 저사양·모바일 첫 진입만 — 장식·고밀도 보조 레이어를 내리고 시작한다.
   // 저장된 prefs가 있으면 이 함수를 타지 않으므로 사용자가 켠 값은 건드리지 않는다.
   const device = readFirstVisitDevice();
-  const withLowSpec = withLowSpecFirstVisitOff(next, device);
   // OSINT 관측창·지형 보기 기본값 (2026-12-27).
-  //  · 관측창(데스크톱) — 야경 OFF, 신호+인프라 3계열 위계 ON
+  //  · 관측창(데스크톱) — 야경 OFF, 신호 3+네트워크 4+에너지 4 등 25개(11개 핵심 범례)
   //  · 모바일(좁은 화면) — 가벼운 핵심 신호만 ON, 무거운 인프라 선 OFF
   //  · 지형 — 전쟁 속보 중심, 인프라 선·점 OFF
-  return applyOsintViewPatch(withLowSpec, osintViewRole({
+  const withView = applyOsintViewPatch(next, osintViewRole({
     compact: device.compact,
     weak: device.weak,
     terrain: readStoredBasemapMode() === "terrain",
   }));
+  // 저사양·모바일 첫 진입 — 장식·고밀도 보조 레이어(구름·해와 달·도시명·훈련/통제 빗금·축)를 마지막에 내린다.
+  // (관측창 프리셋이 다시 올린 것보다 저사양 감축이 우선 — 저장된 prefs가 있으면 이 함수를 타지 않는다)
+  return withLowSpecFirstVisitOff(withView, device);
 }
 
 /**
