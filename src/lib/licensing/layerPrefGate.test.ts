@@ -127,6 +127,8 @@ describe("layerPrefGate — 사각지대 감시", () => {
     "market-quotes-yahoo",
     "market-quotes-databento-cme",
     "market-quotes-fred",
+    // 트레이더 월 S&P 500 히트맵 — /api/sp500-heatmap 을 부르는 쪽이 소비한다
+    "market-quotes-sp500",
     // GFW 다크 선단 — 별도 pref 없이 showDisguisedVessels(위장·그림자 함대) 아래에서 함께 켜진다.
     // 상업 이용은 비상업 전용(CC BY-NC 4.0)이라 /api/dark-fleet 이 유료 티어에서 license_required 로 막는다.
     "gfw-dark-fleet",

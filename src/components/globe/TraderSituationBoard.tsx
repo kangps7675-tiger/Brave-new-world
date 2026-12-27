@@ -18,7 +18,17 @@ import { zc } from "@/lib/uiStack";
 import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
 import { TraderSituationBoardDeep } from "@/components/globe/TraderSituationBoardDeep";
 import { TraderWallCharts } from "@/components/globe/traderWall/TraderWallCharts";
-import { TraderHeatmap } from "@/components/globe/traderWall/TraderHeatmap";
+import { Sp500Heatmap } from "@/components/globe/traderWall/Sp500Heatmap";
+import { useSp500Heatmap } from "@/components/globe/traderWall/useSp500Heatmap";
+import { TraderBottomStrip } from "@/components/globe/traderWall/TraderBottomStrip";
+import {
+  TraderCompanyNews,
+  TraderCorporateFlash,
+  useCorporateFlash,
+} from "@/components/globe/traderWall/TraderCorporateColumns";
+import { buildSp500Breadth, type Sp500Quote } from "@/lib/sp500Treemap";
+import { sp500ByYahoo, sp500ShortName } from "@/lib/sp500";
+import type { StockTickerItem } from "@/lib/stockTickers";
 import { TraderLiveTvSwitch } from "@/components/globe/traderWall/TraderLiveTvSwitch";
 import { MarketBellSwitch } from "@/components/globe/traderWall/MarketBellSwitch";
 import {
@@ -55,9 +65,9 @@ import {
 /**
  * 모드 3 「트레이더창」 — 3키를 누르자마자 화면을 꽉 채우는 3단 블랙 트레이딩 월(2026-12-27 필성 지시).
  *
- *  좌측   실시간 기준 시각(KST/ET) · [속 보] · 카테고리별 1줄 속보 불릿 · 핵심 종목 미니 카드
- *  중앙   상단 2×2 차트 월(핵심 4분할 ↔ 글로벌 지수) + 하단 S&P 500 섹터 히트맵
- *  우측   #주요 뉴스 TOP 3 · Polymarket 거래대금 TOP · 내 관심종목(기존 스트립)
+ *  좌측   실시간 기준 시각(KST/ET) · 기업 속보 · 시장 영향(A·B·C + 보도 판정) · 카테고리별 1줄 속보 불릿 · 핵심 종목 미니 카드
+ *  중앙   상단 15분 봉 차트 격자(핵심 12칸 ↔ 글로벌 지수) + S&P 500 503종목 히트맵 + 금·은·원/달러 띠
+ *  우측   관련 기업 소식(히트맵에서 고른 종목 RSS) · #주요 뉴스 TOP 3 · Polymarket 거래대금 TOP · 내 관심종목
  *  하단   접이식 상세 패널(원문 · 종목 상세 · 심층·지수) — 「상세한 모든 것들은 트레이딩 창 아래로」.
  *         뉴스 불릿·FLASH [원문] → 원문 탭, 히트맵·차트 행 → 종목 상세 탭.
  *         첫 화면(3단 월)은 100vh 그대로 두고, 마우스 휠로 그냥 아래로 내리면 글로벌 지수 전체 표와
@@ -158,6 +168,24 @@ const NOOP_LIVE_SELECT = (channelId: string) => {
 const NOOP_MARKET_BELL_TOGGLE = () => {};
 const EMPTY_OFFICIAL_LIVE_CHANNELS: readonly OfficialLiveEventChannel[] = [];
 
+/** 히트맵 종목 → 하단 「종목 상세」가 받는 시세 한 줄(받은 값 그대로, 스파크라인은 비움 — 상세 차트가 이력을 따로 받는다) */
+function heatmapTickerItem(symbol: string, quote: Sp500Quote | undefined): StockTickerItem | null {
+  const row = sp500ByYahoo(symbol);
+  if (!row || !quote) return null;
+  return {
+    symbol,
+    label: sp500ShortName(row.name),
+    price: quote.price,
+    changePercent: quote.changePercent,
+    changeBasis: "prev-day",
+    marketCap: quote.marketCap,
+    quoteSource: "yahoo",
+    quoteTime: quote.time ? new Date(quote.time).toISOString() : null,
+    asOf: quote.time ? new Date(quote.time).toISOString().slice(0, 10) : null,
+    sparkline: [],
+  };
+}
+
 export function TraderSituationBoard({
   lang,
   hidden = false,
@@ -197,6 +225,8 @@ export function TraderSituationBoard({
   const [bottomOpen, setBottomOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<TraderBottomTab>("original");
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  /** 히트맵·기업 속보에서 고른 S&P 500 종목(Yahoo 심볼) — 우측 「관련 기업 소식」이 연다 */
+  const [companySymbol, setCompanySymbol] = useState<string | null>(null);
   const [dismissedFlashIds, setDismissedFlashIds] = useState<Set<string>>(() =>
     readDismissedTraderFlashIds(),
   );
@@ -208,6 +238,23 @@ export function TraderSituationBoard({
 
   /* 3키 월이 실제로 보이고 탭이 보일 때만 30초 폴링한다 — 스크롤 위치와 무관하게 끊기지 않는다 */
   const quotes = useTraderWallQuotes(active, Boolean(hidden), historySymbols);
+  /* S&P 500 503종목(60초) · 기업 속보(90초) — 같은 조건(3키 월이 보이고 탭이 보일 때)만 받는다 */
+  const sp500 = useSp500Heatmap(active, Boolean(hidden));
+  const corporate = useCorporateFlash(active, Boolean(hidden), lang);
+  const sp500TotalCap = useMemo(() => {
+    let total = 0;
+    for (const quote of sp500.quotes.values()) if (quote.marketCap != null) total += quote.marketCap;
+    return total;
+  }, [sp500.quotes]);
+  /** 고른 종목이 없으면 지수에 가장 크게 기여한(시총 × 등락률 절댓값) 종목을 연다 */
+  const autoCompanySymbol = useMemo(() => {
+    const breadth = buildSp500Breadth(sp500.quotes);
+    const top = [...breadth.leaders, ...breadth.laggards].sort(
+      (a, b) => Math.abs(b.contribution) - Math.abs(a.contribution),
+    )[0];
+    return top?.symbol ?? null;
+  }, [sp500.quotes]);
+  const shownCompanySymbol = companySymbol ?? autoCompanySymbol;
 
   const flashHero = useMemo(
     () => selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds),
@@ -219,7 +266,9 @@ export function TraderSituationBoard({
     [newsPool, marketMacroItems, lang, markets],
   );
   const topBets = useMemo(() => pickTraderWallTopBets(markets, 3), [markets]);
-  const selectedTicker = selectedSymbol ? quotes.tickers.get(selectedSymbol) ?? null : null;
+  const selectedTicker = selectedSymbol
+    ? quotes.tickers.get(selectedSymbol) ?? heatmapTickerItem(selectedSymbol, sp500.quotes.get(selectedSymbol))
+    : null;
 
   const openDetail = useCallback((item: TraderWallNewsItem) => {
     setDetailItem(item);
@@ -252,6 +301,13 @@ export function TraderSituationBoard({
   }, []);
   const changeGroup = useCallback((next: TraderWallGroupId) => setGroup(next), []);
   const selectSymbol = useCallback((symbol: string) => {
+    setSelectedSymbol(symbol);
+    setBottomTab("symbol");
+    setBottomOpen(true);
+  }, []);
+  /** 히트맵 타일·기업 속보 티커 — 우측 관련 기업 소식을 바꾸고 하단 「종목 상세」에 그 종목 차트를 연다 */
+  const selectCompany = useCallback((symbol: string) => {
+    setCompanySymbol(symbol);
     setSelectedSymbol(symbol);
     setBottomTab("symbol");
     setBottomOpen(true);
@@ -468,7 +524,18 @@ export function TraderSituationBoard({
           className="flex min-h-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-[2px] border border-cv-termLine bg-cv-termBg p-1.5"
         >
           <TraderWallClock lang={lang} running={active} />
-          <div className="min-h-0 flex-1 flex-col overflow-y-auto">
+          {/* 2026-12-27 필성 「좌측에 시장 전체에 영향을 줄만한 기업속보도 같이 매길 수 있도록」 */}
+          <div className="flex min-h-0 flex-[1.4] flex-col overflow-hidden">
+            <TraderCorporateFlash
+              lang={lang}
+              state={corporate}
+              quotes={sp500.quotes}
+              totalCap={sp500TotalCap}
+              onOpenDetail={openDetail}
+              onSelectSymbol={selectCompany}
+            />
+          </div>
+          <div className="min-h-0 flex-1 flex-col overflow-y-auto border-t border-cv-termLine pt-1">
             <TraderNewsBullets lang={lang} model={newsModel} onOpenDetail={openDetail} />
           </div>
           <TraderMiniTickers lang={lang} tickers={quotes.tickers} />
@@ -490,13 +557,14 @@ export function TraderSituationBoard({
             compact={compact}
             onSelectSymbol={selectSymbol}
           />
-          <TraderHeatmap
+          <Sp500Heatmap
             lang={lang}
-            tickers={quotes.tickers}
+            state={sp500}
             compact={compact}
-            selectedSymbol={selectedSymbol}
-            onSelectSymbol={selectSymbol}
+            selectedSymbol={companySymbol}
+            onSelectSymbol={selectCompany}
           />
+          <TraderBottomStrip lang={lang} tickers={quotes.tickers} onSelectSymbol={selectSymbol} />
         </section>
 
         {/* 우측 — 주요 뉴스 · 폴리마켓 · 관심종목 */}
@@ -504,10 +572,19 @@ export function TraderSituationBoard({
           data-trader-wall-col="right"
           aria-label={en ? "Top news, Polymarket, watchlist" : "주요 뉴스 · 폴리마켓 · 관심종목"}
           className={`flex min-h-0 min-w-0 flex-col gap-2 rounded-[2px] border border-cv-termLine bg-cv-termBg p-1.5 ${
-            compact ? "" : "overflow-visible"
+            compact ? "" : "overflow-y-auto overflow-x-visible"
           }`}
         >
-          <TraderTopNews lang={lang} items={newsModel.top} onOpenDetail={openDetail} />
+          <TraderCompanyNews
+            lang={lang}
+            symbol={shownCompanySymbol}
+            quote={shownCompanySymbol ? sp500.quotes.get(shownCompanySymbol) : undefined}
+            active={active}
+            autoPicked={companySymbol == null && shownCompanySymbol != null}
+          />
+          <div className="border-t border-cv-termLine pt-1.5">
+            <TraderTopNews lang={lang} items={newsModel.top} onOpenDetail={openDetail} />
+          </div>
           <div className="border-t border-cv-termLine pt-1.5">
             <TraderPolymarketTop
               lang={lang}
@@ -521,8 +598,8 @@ export function TraderSituationBoard({
           </div>
           <p className="mt-auto font-mono text-micro leading-snug text-cv-termMuted">
             {en
-              ? "Prices: Yahoo Finance · delay or closure is shown on each row badge · not investment advice · keys 1·2·3 switch modes, Esc returns to the globe"
-              : "시세 출처 Yahoo Finance · 지연·휴장은 행 배지에 표시 · 투자 권유 아님 · 키 1·2·3 모드 전환, Esc 지구본 복귀"}
+              ? "Prices: Yahoo Finance (S&P 500: 60s, others: 30s) · delay or closure is shown on each badge · company news: Google/Bing News RSS · not investment advice · keys 1·2·3 switch modes, Esc returns to the globe"
+              : "시세 출처 Yahoo Finance(S&P 500 60초·그 밖 30초) · 지연·휴장은 배지에 표시 · 기업 소식 Google·Bing 뉴스 RSS · 투자 권유 아님 · 키 1·2·3 모드 전환, Esc 지구본 복귀"}
           </p>
         </aside>
       </div>

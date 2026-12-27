@@ -1719,6 +1719,21 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
       "Yahoo 이용약관은 개인·비상업 이용만 허락한다. 유료 화면에 시세를 싣기 전에 거래소 또는 라이선스를 가진 시세 벤더 계약이 필요하다.",
   },
   {
+    layerId: "market-quotes-sp500",
+    source: "Yahoo Finance (quote · S&P 500 구성 종목 503개)",
+    url: "/api/sp500-heatmap",
+    cadence: "Server cache 60 s · 화면 60초 폴링 · 전일 대비",
+    attribution: "Yahoo Finance · 구성 종목 목록 Wikipedia (CC BY-SA 4.0)",
+    notes:
+      "트레이더 월 S&P 500 히트맵(섹터→세부 산업→종목 시가총액 트리맵). 현재가·전일 대비 등락률·시가총액·시세 시각만 싣는다. 구성 종목·GICS 분류는 Wikipedia 표 사본(src/data/sp500ConstituentsCsv.ts).",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "license-required",
+    commercialNote:
+      "Yahoo 이용약관은 개인·비상업 이용만 허락한다(market-quotes-yahoo와 같은 원천). 유료 화면에 싣기 전에 시세 벤더 계약이 필요하다.",
+  },
+  {
     layerId: "market-quotes-databento-cme",
     source: "Databento (CME Globex ohlcv-1d · ohlcv-1s)",
     url: "/api/stock-tickers",

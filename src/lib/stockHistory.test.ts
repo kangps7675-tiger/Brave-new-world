@@ -174,3 +174,42 @@ describe("stockHistory — 거래 자산 기간별 Yahoo 이력", () => {
     expect(stockHistorySourceUrl("ES=F", "yahoo")).toBe("https://finance.yahoo.com/quote/ES%3DF");
   });
 });
+
+describe("Yahoo 봉 — 시가·고가·저가 (트레이더 월 봉 차트)", () => {
+  it("시가·고가·저가가 앞뒤가 맞으면 붙이고, 빠지거나 어긋나면 종가만 둔다", () => {
+    const bars = parseYahooStockBars({
+      chart: {
+        result: [
+          {
+            timestamp: [100, 200, 300],
+            indicators: {
+              quote: [
+                {
+                  open: [10, 11, 12],
+                  high: [12, 10, null],
+                  low: [9, 9, 11],
+                  close: [11, 10.5, 12.5],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(bars).toEqual([
+      { t: 100_000, c: 11, o: 10, h: 12, l: 9 },
+      // 고가(10)가 시가(11)보다 낮다 — 어긋난 봉은 종가만
+      { t: 200_000, c: 10.5 },
+      // 고가가 없다 — 종가만
+      { t: 300_000, c: 12.5 },
+    ]);
+  });
+
+  it("S&P 500 구성 종목은 이력 조회를 허용하고, 그 밖의 임의 심볼은 그대로 막는다", () => {
+    expect(isKnownStockHistorySymbol("BRK-B")).toBe(true);
+    expect(isKnownStockHistorySymbol("ZTS")).toBe(true);
+    expect(isKnownStockHistorySymbol("^SOX")).toBe(true);
+    expect(isKnownStockHistorySymbol("2YY=F")).toBe(true);
+    expect(isKnownStockHistorySymbol("NOTREAL")).toBe(false);
+  });
+});

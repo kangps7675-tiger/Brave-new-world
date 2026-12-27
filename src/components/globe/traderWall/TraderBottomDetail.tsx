@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { StockTickerItem } from "@/lib/stockTickers";
@@ -9,6 +9,8 @@ import { quoteStatusOf, quoteStatusLabel } from "@/lib/quoteStatus";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import { TickerOrderbookChartPanel } from "@/components/globe/markets/TickerOrderbookChart";
 import { TraderGlobalIndexTable } from "@/components/globe/traderWall/TraderGlobalIndexTable";
+import { SecFinancialsSection } from "@/components/globe/markets/SecFinancialsPanel";
+import { isSecFinancialsEligibleTicker } from "@/lib/secFinancials";
 import {
   formatWallChangePct,
   formatWallNewsTime,
@@ -23,7 +25,9 @@ import { relativeTime } from "@/lib/polymarket/spikeTrigger";
  *
  * 첫 화면(3단 트레이딩 월)에는 시각적 핵심만 남기고, 자세한 것은 모두 여기 세 칸에 둔다.
  *   original  원문 — 좌·우 뉴스 불릿·FLASH [원문]을 누르면 제목·출처·시각·요약·원문 링크
- *   symbol    종목 상세 — 히트맵 타일·차트 행을 누르면 기존 호가창 스타일 차트(TickerOrderbookChartPanel)
+ *   symbol    종목 상세 — 히트맵 타일·차트 행·기업 검색으로 고르면 기존 호가창 스타일 차트(TickerOrderbookChartPanel).
+ *             미국 상장 개별주는 「재무제표」를 누르면 그 아래 SEC EDGAR 공식 재무(SecFinancialsSection,
+ *             분기·연간 손익계산서·재무상태표)가 펼쳐진다. 한 번 펼치면 다른 종목을 골라도 펼친 채로 둔다.
  *   overview  심층·지수 — 글로벌 지수 전체 표 + 첫 화면 아래 「심층 보드」(옛 11카드 상황판)로 내려가는 단추
  *
  * 기본은 한 줄로 접혀 있다. props는 부모가 가진 상태만 받는 memo 조각이라 시세 폴링으로
@@ -79,6 +83,8 @@ export const TraderBottomDetail = memo(function TraderBottomDetail({
 }) {
   const en = lang === "en";
   const now = Date.now();
+  const [financialsOpen, setFinancialsOpen] = useState(false);
+  const financialsEligible = ticker ? isSecFinancialsEligibleTicker(ticker.symbol) : false;
 
   // 원문 탭
   const bodyText = item ? item.bodyKo || item.summary || null : null;
@@ -91,8 +97,8 @@ export const TraderBottomDetail = memo(function TraderBottomDetail({
       ? ticker
         ? `${tickerDisplayName(ticker.symbol, lang)} ${ticker.symbol}`
         : en
-          ? "Click a heatmap tile or chart row."
-          : "히트맵 타일·차트 행을 누르면 종목 상세가 열립니다."
+          ? "Click a heatmap tile or chart row, or search a company."
+          : "히트맵 타일·차트 행을 누르거나 기업을 검색하면 종목 상세가 열립니다."
       : tab === "overview"
         ? en
           ? "Global indices table · deep board"
@@ -312,17 +318,49 @@ export const TraderBottomDetail = memo(function TraderBottomDetail({
                   {tickerStatusText ? (
                     <span className="font-mono text-micro text-cv-termMuted">{tickerStatusText}</span>
                   ) : null}
+                  {financialsEligible ? (
+                    <button
+                      type="button"
+                      data-bottom-symbol-financials-toggle
+                      aria-expanded={financialsOpen}
+                      aria-controls="trader-bottom-financials"
+                      onClick={() => setFinancialsOpen((v) => !v)}
+                      className={`ml-auto rounded-[2px] border px-1.5 py-1 font-mono text-micro font-semibold leading-none ${FOCUS_RING} ${
+                        financialsOpen
+                          ? "border-cv-amber bg-cv-amber/15 text-cv-amberText"
+                          : "border-cv-amber/60 bg-cv-amber/10 text-cv-amberText hover:bg-cv-amber/20"
+                      }`}
+                    >
+                      {en
+                        ? financialsOpen
+                          ? "Financials ▴"
+                          : "Financials ▾"
+                        : financialsOpen
+                          ? "재무제표 접기 ▴"
+                          : "재무제표 ▾"}
+                    </button>
+                  ) : null}
                   {onOpenFullWindow ? (
                     <button
                       type="button"
                       data-bottom-symbol-full-window
                       onClick={onOpenFullWindow}
-                      className={`ml-auto rounded-[2px] border border-cv-termLine bg-cv-termPanel px-1.5 py-1 font-mono text-micro leading-none text-cv-text2 hover:border-cv-amber/60 hover:text-cv-amberText ${FOCUS_RING}`}
+                      className={`${financialsEligible ? "" : "ml-auto "}rounded-[2px] border border-cv-termLine bg-cv-termPanel px-1.5 py-1 font-mono text-micro leading-none text-cv-text2 hover:border-cv-amber/60 hover:text-cv-amberText ${FOCUS_RING}`}
                     >
                       {en ? "Full orderbook window ↗" : "전체 호가창 창 ↗"}
                     </button>
                   ) : null}
                 </div>
+                {financialsEligible && financialsOpen ? (
+                  <div
+                    id="trader-bottom-financials"
+                    data-bottom-symbol-financials={ticker.symbol}
+                    className="mt-2"
+                  >
+                    {/* key — 종목이 바뀌면 재무 판을 새로 그려 이전 종목 값이 잠깐이라도 남지 않게 한다 */}
+                    <SecFinancialsSection key={ticker.symbol} ticker={ticker.symbol} lang={lang} defaultExpanded />
+                  </div>
+                ) : null}
                 <div className="mt-2">
                   <TickerOrderbookChartPanel row={ticker} lang={lang} variant="large" />
                 </div>
@@ -335,8 +373,8 @@ export const TraderBottomDetail = memo(function TraderBottomDetail({
             ) : (
               <p className="font-mono text-micro leading-snug text-cv-termMuted">
                 {en
-                  ? "No symbol selected yet. Click a heatmap tile or a chart row to open its detail here."
-                  : "아직 고른 종목이 없습니다. 히트맵 타일이나 차트 행을 누르면 여기에 상세가 열립니다."}
+                  ? "No symbol selected yet. Click a heatmap tile or a chart row, or search a company, to open its chart and financials here."
+                  : "아직 고른 종목이 없습니다. 히트맵 타일·차트 행을 누르거나 기업을 검색하면 여기에 차트와 재무제표가 열립니다."}
               </p>
             )
           ) : null}
