@@ -378,9 +378,14 @@ export function drawAtmosphere(
     const layers = options.lite
       ? ATMOSPHERE_LAYERS.filter((l) => ATMOSPHERE_LITE_LAYER_IDS.has(l.id))
       : ATMOSPHERE_LAYERS;
+    // 보조 캔버스는 화면 픽셀 비율(dpr)로 만들어져 있어 원본 사각형을 그 비율로 옮겨 읽는다
+    const cw = (scratch.canvas as { width?: number }).width;
+    const chh = (scratch.canvas as { height?: number }).height;
+    const px = cw && cam.width ? cw / cam.width : 1;
+    const py = chh && cam.height ? chh / cam.height : 1;
     for (const layer of layers) {
       const sc = scratch.ctx;
-      sc.clearRect(0, 0, cam.width, cam.height);
+      sc.clearRect(bx, by, bw, bh);
       sc.globalCompositeOperation = "source-over";
       const conic = sc.createConicGradient!(0, disc.x, disc.y);
       for (const stop of limbColorStops(cam, date, layer.palette)) conic.addColorStop(stop.offset, stop.rgba);
@@ -393,7 +398,7 @@ export function drawAtmosphere(
       sc.fillRect(bx, by, bw, bh);
       sc.globalCompositeOperation = "source-over";
       ctx.globalCompositeOperation = "source-over";
-      ctx.drawImage!(scratch.canvas, 0, 0, cam.width, cam.height);
+      ctx.drawImage!(scratch.canvas, bx * px, by * py, bw * px, bh * py, bx, by, bw, bh);
     }
     if (!options.lite) drawAirglow(ctx, cam, date, disc);
     ctx.restore();
