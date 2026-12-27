@@ -164,8 +164,19 @@ const RULES: readonly Rule[] = [
   {
     // 31차 점검: 「Ben Gvir가」「Itamar 벤그비르」 — 한글 표기로 맞춘다
     source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
-    from: /(?:Itamar|이타마르)\s+(?:Ben[- ]?Gvir|벤\s?그비르|벤그비르)|\bBen[- ]?Gvir\b|벤\s그비르/g,
+    from: /(?:Itamar|이타마르)\s+(?:Ben[- ]?Gvir|벤\s?그비르|벤그비르)(?![^()]*\))|\bBen[- ]?Gvir\b(?![^()]*\))|벤\s그비르/g,
     to: "벤그비르",
+  },
+  {
+    // 32차 점검: 앞선 규칙이 괄호 안 원문 표기까지 덮어 「벤그비르(벤그비르)」「(Otzma Yehudit 벤그비르)」가 된 캐시를 되돌린다
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /벤그비르\s*\(벤그비르\)/g,
+    to: "벤그비르",
+  },
+  {
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /\(([^()]*?)벤그비르\)/g,
+    to: "($1Ben Gvir)",
   },
   {
     // 31차 점검: 「called to block the road」(촉구)가 「전화했습니다」로
@@ -209,6 +220,21 @@ const RULES: readonly Rule[] = [
   { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄가/g, to: "통화 발행이" },
   { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄는/g, to: "통화 발행은" },
   { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄/g, to: "통화 발행" },
+  {
+    // 32차 점검: 29차 attributed 규칙이 「때문이원인으로 봤습니다」처럼 깨 놓은 캐시를 되돌린다
+    source: /\battribut(?:ed|es|ing)\b/i,
+    from: /(?<=[가-힣])원인으로 봤습니다/g,
+    to: "라고 봤습니다",
+  },
+  // 32차 점검: 이미 번역돼 저장된 제목에는 용어집(번역 전 치환)이 먹지 않는다 — 번역 뒤에도 고친다
+  { source: /\bscreaming buy\b/i, from: /비명을\s*지르는\s*매수(?:입니다)?/g, to: "강력 매수입니다" },
+  { source: /\bnew position\b/i, from: /새로운\s*(?:위치|포지션|직책)[을를]\s*구축(?:하고)?/g, to: "새 지분을 사들이고" },
+  { source: /\bwound up with\b/i, from: /상처를\s*입었/g, to: "지분을 갖게 됐" },
+  { source: /\bFed(?:eral Reserve)? Minutes\b/, from: /(?:Fed|연준)\s*분(?![가-힣])/g, to: "연준 의사록" },
+  { source: /\b(?:Economists?|Analysts?) projects?\b/, from: /(이코노미스트|애널리스트|분석가)\s*프로젝트는\s*/g, to: "$1 전망: " },
+  { source: /\bstate payroll\b/i, from: /주정부\s*급여/g, to: "공무원 급여" },
+  { source: /\bowns? the bottleneck\b/i, from: /병목\s*현상을\s*겪고/g, to: "병목을 쥐고" },
+  { source: /\btakes? on (?:its|their) own customers\b/i, from: /자체\s*고객을\s*확보했/g, to: "자사 고객과 경쟁에 나섰" },
   {
     // 제목 끝 「– military」(군 당국 발표)가 「– 군사」로(28차 점검)
     source: /[–—-]\s*military\s*$/i,
@@ -804,6 +830,10 @@ const COURTS_ADJECTIVE_RE = /(?:ian|ean|ese|ish|i|ic|an|'s|s')$/i;
  * 이미 옮겨 둔 캐시 번역은 아래 사후 교정(`FIXES`)이 고친다.
  */
 const MT_GLOSSARY: Array<[RegExp, string]> = [
+  // 32차 점검
+  [/\bowns? the bottleneck\b/gi, "controls the bottleneck"],
+  [/\btakes? on (its|their) own customers\b/gi, "competes with $1 own customers"],
+  [/\b(?:IDR|Rp\.?)\s?(\d+(?:[.,]\d+)?)\s?million\b/gi, "$1 million rupiah"],
   // 31차 점검: 트레이더판 관용구
   [/\bscreaming buy\b/gi, "strong buy"],
   [/\b(?:building|build|builds|built|opening|opens|opened|taking|took|takes) (?:a |his |her |their )?new position\b/gi, "buying a new stake"],
@@ -906,6 +936,10 @@ export function prepareEnglishForKoreanMt(source: string): string {
 export function isKnownMistranslation(source: string, translated: string): boolean {
   if (!source || !translated) return false;
   if (isMeaningFlip(source, translated)) return true;
+  // 32차 점검: 「denies abandoning Syrian Druze」가 「드루즈파를 버리고」로 — 부인이 빠지면 뜻이 뒤집힌다
+  if (/\bden(?:y|ies|ied|ying)\s+(?:[a-z]+\s+)?[a-z]+ing\b/i.test(source) && !/부인|부정|아니|않|없|사실무근|반박/.test(translated)) return true;
+  // 32차 점검: 「IDR 2.479 million」이 「IDR 2479백만」으로 — 자릿수가 깨진 캐시는 다시 번역한다
+  if (/\bmillion\b/i.test(source) && /\d\s?백만/.test(translated)) return true;
   // 「ahead of」(앞두고)가 비교 「…보다」로 남은 캐시 번역은 다시 번역한다(용어집을 거친 새 번역을 쓴다)
   if (/\bahead of\b/i.test(source) && !/\b(?:than|more|less|higher|lower|bigger|smaller)\b/i.test(source) && /[가-힣]보다\s/.test(translated)) return true;
   if (/\bahead of\b/i.test(source) && /준비\s*기간|준비하는\s*동안/.test(translated)) return true;
