@@ -3,7 +3,7 @@
 import { LAB_UI } from "@/lib/labFlag";
 import { LegalDisclaimerFooter } from "@/components/LegalDisclaimerFooter";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
@@ -609,6 +609,38 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const [bottomDockOpen, setBottomDockOpen] = useState(false);
   /** 펼침 조건 — 사용자가 펼쳤거나, 첫 방문 투어가 레이어 칩을 가리키는 중 */
   const bottomDockExpanded = bottomDockOpen || showFirstVisitTour;
+  /**
+   * 하단 기둥이 화면에 서는 조건. 높이를 재는 이펙트와 JSX가 같은 조건을 쓰게 한 곳에 둔다.
+   */
+  const bottomSlimVisible = !intelSheetOpen && !isPhoneUi && Boolean(externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber));
+  /**
+   * 2026-12-27 겹침 수리 — 하단 기둥(「레이어 · 상태」 + 면책 한 줄)의 실측 높이를
+   * `--bottom-slim-stack-height`로 적어 둔다. 하단 가운데 「범례」 알약(GeopoliticsChrome)이
+   * 같은 앵커를 쓰다 기둥 뒤에 깔려 잘리던 것을, 이 값만큼 위로 올려 세운다.
+   */
+  const bottomSlimRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = bottomSlimRef.current;
+    if (!bottomSlimVisible || !el) {
+      root.style.removeProperty("--bottom-slim-stack-height");
+      return;
+    }
+    const publish = () => {
+      const h = el.getBoundingClientRect().height;
+      if (!Number.isFinite(h) || h <= 0) return;
+      root.style.setProperty("--bottom-slim-stack-height", `${Math.ceil(h)}px`);
+    };
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    window.addEventListener("resize", publish);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", publish);
+      root.style.removeProperty("--bottom-slim-stack-height");
+    };
+  }, [bottomSlimVisible, bottomDockExpanded]);
 
   useEffect(() => {
     setWatchFocusDismissed(false);
@@ -1631,8 +1663,9 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
         칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
         「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
       */}
-      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber)) ? (
+      {bottomSlimVisible ? (
         <div
+          ref={bottomSlimRef}
           data-bottom-slim={bottomDockExpanded ? "open" : "closed"}
           data-floating-obstacle="bottom-dock"
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
