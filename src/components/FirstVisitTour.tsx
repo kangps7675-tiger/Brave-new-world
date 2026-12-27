@@ -31,7 +31,6 @@ type FirstVisitTourProps = {
 export function FirstVisitTour({
   active,
   lang = "ko",
-  viewerMode,
   onClose,
   onOpenIntel,
   onCloseIntel,
@@ -41,13 +40,7 @@ export function FirstVisitTour({
   const [index, setIndex] = useState(0);
   const [ready, setReady] = useState(false);
   const [resolvedSelector, setResolvedSelector] = useState("#map-globe-section");
-  const steps = useMemo(() => {
-    const hideBrief =
-      viewerMode === "live";
-    return hideBrief
-      ? FIRST_VISIT_TOUR_STEPS.filter((s) => s.id !== "brief")
-      : FIRST_VISIT_TOUR_STEPS;
-  }, [viewerMode]);
+  const steps = FIRST_VISIT_TOUR_STEPS;
   const step = steps[index] ?? steps[0]!;
   const total = steps.length;
   const en = lang === "en";
@@ -83,11 +76,9 @@ export function FirstVisitTour({
     if (!active || !step) return;
     setReady(false);
 
-    if (step.openIntel) onOpenIntelRef.current();
-    else onCloseIntelRef.current();
-
-    if (step.openLayers) onOpenLayersRef.current?.();
-    else if (!step.openIntel) onCloseLayersRef.current?.();
+    // 현행 단계는 시트·레이어 패널을 열지 않는다 — 열려 있으면 닫아 대상이 가려지지 않게 한다
+    onCloseIntelRef.current();
+    onCloseLayersRef.current?.();
 
     // 메뉴 단계에서는 드롭다운을 직접 펼쳐 보여 준다 (호버 서랍을 없앤 뒤)
     if (step.openMenu) requestTopMenuOpen();
@@ -116,7 +107,7 @@ export function FirstVisitTour({
       window.setTimeout(wait, 120);
     };
     // 패널/시트 열림 + 이전 오버레이 클릭 관통을 피하려고 약간 대기
-    const t = window.setTimeout(wait, step.openIntel || step.openLayers ? 360 : 80);
+    const t = window.setTimeout(wait, step.openMenu ? 200 : 80);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
@@ -124,8 +115,8 @@ export function FirstVisitTour({
   }, [active, index, step]);
 
   const copy = useMemo(
-    () => tourStepCopy(step, lang, viewerMode),
-    [step, lang, viewerMode],
+    () => tourStepCopy(step, lang),
+    [step, lang],
   );
 
   if (!active || !ready) return null;
