@@ -345,6 +345,7 @@ import {
   registerCloudTileProtocol,
   type CloudLayerMap,
 } from "@/lib/cloudCoverLayer";
+import { applyCloudShell } from "@/lib/cloudShell";
 import {
   applyNightSide,
   CITY_GLOW_COLOR,
@@ -513,12 +514,18 @@ function applyBasemapAtmosphere(
  * 실시간 구름 레이어 — 켜져 있으면 지금 프레임으로 소스·레이어를 맞춘다.
  * setStyle(베이스맵 전환)·컨텍스트 복구 뒤에는 레이어가 사라지므로 그때도 다시 부른다.
  */
+/** 구름 껍데기(고도 구름)를 올려도 되는 기기인지 — 약한 기기·초경량은 평면 구름만 쓴다 */
+let cloudShellAllowed = false;
+
 function syncCloudCover(map: BasemapMapLike, on: boolean): void {
   // 밤 음영과 같은 이유로 소스를 넣기 전에 프로토콜을 등록한다(전역 한 번).
   if (on) registerCloudTileProtocol({ addProtocol });
-  applyCloudCover(map as unknown as CloudLayerMap, {
-    on,
-    frameMs: cloudFrameMs(Date.now()),
+  const frameMs = cloudFrameMs(Date.now());
+  applyCloudCover(map as unknown as CloudLayerMap, { on, frameMs });
+  // 평면 구름을 먼저 두고 껍데기는 같은 자리에 겹쳐 올린다. 껍데기 텍스처가 실제로 올라간 뒤에야 평면 구름이 멀리서 물러난다.
+  applyCloudShell(map as unknown as Parameters<typeof applyCloudShell>[0], {
+    on: on && cloudShellAllowed,
+    frameMs,
   });
 }
 
@@ -1184,6 +1191,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     if (!mapLoaded) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
+    cloudShellAllowed = !ultraLite && extrasFit;
     if (showClouds) registerCloudTileProtocol({ addProtocol });
     syncCloudCover(map as unknown as BasemapMapLike, showClouds);
     // 항공기·속보 핀 같은 React 레이어가 늦게 붙으면 그 위로 올라간다 — 한 번 더 자리를 맞춘다
@@ -1192,7 +1200,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (settledMap) syncCloudCover(settledMap as unknown as BasemapMapLike, showClouds);
     }, 900);
     return () => window.clearTimeout(settle);
-  }, [mapLoaded, showClouds]);
+  }, [mapLoaded, showClouds, ultraLite, extrasFit]);
 
   /**
    * 구름은 1시간 간격 합성이다 — 앱을 오래 열어 두면 프레임이 낫는다.
