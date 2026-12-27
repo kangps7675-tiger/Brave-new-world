@@ -75,7 +75,7 @@ export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
   compact: boolean;
   hidden?: boolean;
   live: LiveTvSwitchState;
-  /** 지금 실제 LIVE로 확인된 중앙은행 공식 채널만 — 받은 것만 `● BOK LIVE` 버튼이 나타난다 */
+  /** 지금 실제 LIVE로 확인된 공식 채널만 — 받은 것만 `● BOK LIVE`·`● KTV LIVE` 버튼이 나타난다 */
   liveOfficialChannels?: readonly OfficialLiveEventChannel[];
   onToggle: () => void;
   onSelect: (channelId: string) => void;
@@ -126,7 +126,7 @@ export const TraderLiveTvSwitch = memo(function TraderLiveTvSwitch({
         <div
           data-live-tv-official-live-channels
           role="group"
-          aria-label={en ? "Central bank official live now" : "중앙은행 공식 라이브 — 지금 방송 중"}
+          aria-label={en ? "Official live now" : "공식 라이브 — 지금 방송 중"}
           className="flex min-w-0 flex-wrap items-center gap-1"
         >
           {liveOfficialChannels.map((channel) => {

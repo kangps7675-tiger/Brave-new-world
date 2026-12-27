@@ -134,17 +134,22 @@ describe("방송 훅 — 자동 시작·끄기 기억·자동 확대·중앙은�
     expect(HOOK_SRC).toContain("if (!state.on || blocked || hidden) return undefined;");
   });
 
-  it("중앙은행 공식 라이브 5채널 확인 — LIVE로 확인된 채널만 돌려주고 실패는 조용히 숨김", () => {
-    expect(HOOK_SRC).toContain("OFFICIAL_LIVE_EVENT_CHANNELS");
+  it("공식 라이브 확인(중앙은행 5 + 정부기관 16 = 21곳) — LIVE로 확인된 채널만 돌려주고 실패는 조용히 숨김", () => {
+    expect(HOOK_SRC).toContain("OFFICIAL_LIVE_AUTO_CHANNELS");
     expect(HOOK_SRC).toContain("OFFICIAL_LIVE_POLL_MS = 5 * 60_000");
-    expect(HOOK_SRC).toContain("`/api/trader-live?channel=${encodeURIComponent(channel.id)}`");
-    expect(HOOK_SRC).toContain('data.state === "live"');
+    // 5분마다 21번 따로 부르지 않고 배치 한 번으로 묻는다(서버·CDN 300초 캐시)
+    expect(HOOK_SRC).toContain("`/api/trader-live?batch=${TRADER_LIVE_BATCH_OFFICIAL}`");
+    expect(HOOK_SRC).toContain('row.state === "live"');
     expect(HOOK_SRC).toContain("if (!cancelled) setLive(found);");
     // 미방송(라이브 아님)이면 found에 안 들어가 빈 배열 → UI 0개
-    expect(HOOK_SRC).toContain("found.push(channel)");
+    expect(HOOK_SRC).toContain("liveIds.has(channel.id)");
+    // 자동 확대 분류는 채널이 들고 있는 sourceType — 중앙은행·정부기관이 같은 규칙을 쓴다
+    expect(HOOK_SRC).toContain("sourceType: channel.sourceType");
     // 서버 라우트는 CDN 300초 캐시로 요청 폭탄을 막는다
     expect(ROUTE_SRC).toContain("s-maxage=300");
     expect(ROUTE_SRC).toContain("ALL_TRADER_LIVE_TV_CHANNELS");
+    expect(ROUTE_SRC).toContain("OFFICIAL_LIVE_AUTO_CHANNELS");
+    expect(ROUTE_SRC).toContain("TRADER_LIVE_BATCH_OFFICIAL");
     // 스위처는 받은 LIVE 채널만 그린다(오프라인 버튼 5개를 늘여 놓지 않는다)
     expect(SWITCH_SRC).toContain("liveOfficialChannels.length > 0 ? (");
     expect(SWITCH_SRC).toContain("liveOfficialChannels.map((channel) => {");

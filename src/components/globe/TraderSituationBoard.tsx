@@ -20,6 +20,7 @@ import { TraderSituationBoardDeep } from "@/components/globe/TraderSituationBoar
 import { TraderWallCharts } from "@/components/globe/traderWall/TraderWallCharts";
 import { TraderHeatmap } from "@/components/globe/traderWall/TraderHeatmap";
 import { TraderLiveTvSwitch } from "@/components/globe/traderWall/TraderLiveTvSwitch";
+import { MarketBellSwitch } from "@/components/globe/traderWall/MarketBellSwitch";
 import {
   INITIAL_LIVE_TV_SWITCH_STATE,
   type LiveTvSwitchState,
@@ -123,10 +124,13 @@ export type TraderSituationBoardProps = {
   liveTv?: LiveTvSwitchState;
   onLiveTvToggle?: () => void;
   onLiveTvSelect?: (channelId: string) => void;
-  /** 지금 실제 LIVE로 확인된 중앙은행 공식 채널만 — 스위처에 자동 등장, 아니면 숨김 */
+  /** 지금 실제 LIVE로 확인된 공식 채널만 — 스위처에 자동 등장, 아니면 숨김. 중앙은행 5 + 정부기관 16 */
   liveOfficialChannels?: readonly OfficialLiveEventChannel[];
   /** 방송 미니 플레이어가 확대돼 있으면 첫 화면 아래를 그만큼 비워 S&P 히트맵을 덮지 않는다 */
   liveTvExpanded?: boolean;
+  /** 장 시작·마감 벨 토글 선호(기본 ON) — GlobeDashboard의 `useMarketBell`이 들고 있다 */
+  marketBellEnabled?: boolean;
+  onMarketBellToggle?: () => void;
   /* 아래는 「심층 보드」(옛 11카드 상황판)를 열 때만 쓰는 자료 — 기본값은 빈 값 */
   ukmtoIncidents?: readonly UkmtoIncidentPoint[];
   portWatchByChokeId?: Record<string, ChokepointAisObservation>;
@@ -151,6 +155,7 @@ const NOOP_LIVE_TOGGLE = () => {};
 const NOOP_LIVE_SELECT = (channelId: string) => {
   void channelId;
 };
+const NOOP_MARKET_BELL_TOGGLE = () => {};
 const EMPTY_OFFICIAL_LIVE_CHANNELS: readonly OfficialLiveEventChannel[] = [];
 
 export function TraderSituationBoard({
@@ -173,6 +178,8 @@ export function TraderSituationBoard({
   onLiveTvSelect = NOOP_LIVE_SELECT,
   liveOfficialChannels = EMPTY_OFFICIAL_LIVE_CHANNELS,
   liveTvExpanded = false,
+  marketBellEnabled = true,
+  onMarketBellToggle = NOOP_MARKET_BELL_TOGGLE,
   ukmtoIncidents = EMPTY_INCIDENTS,
   portWatchByChokeId = EMPTY_PORTWATCH,
   energyState = DEFAULT_ENERGY_STATE,
@@ -387,6 +394,14 @@ export function TraderSituationBoard({
             liveOfficialChannels={liveOfficialChannels}
             onToggle={toggleLiveTv}
             onSelect={selectLiveChannel}
+          />
+
+          <MarketBellSwitch
+            lang={lang}
+            compact={compact}
+            hidden={hidden}
+            enabled={marketBellEnabled}
+            onToggle={onMarketBellToggle}
           />
 
           <div role="group" aria-label={en ? "Switch mode" : "모드 전환"} className="flex items-center gap-1">

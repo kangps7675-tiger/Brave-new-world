@@ -698,6 +698,8 @@ import { useGlobeMapGlobeProps } from "@/components/globe/hooks/useGlobeMapGlobe
 import { DashboardTopChrome } from "@/components/globe/DashboardTopChrome";
 import { TraderLiveTvHost } from "@/components/globe/traderWall/TraderLiveTvHost";
 import { useTraderLiveTv } from "@/components/globe/traderWall/useTraderLiveTv";
+import { useMarketBell } from "@/components/globe/traderWall/useMarketBell";
+import { MarketBellToast } from "@/components/globe/traderWall/MarketBellSwitch";
 import { CaseEvidenceAttachBar } from "@/components/globe/CaseEvidenceAttachBar";
 import { FirmsFireDetailPanel } from "@/components/globe/FirmsFireDetailPanel";
 import { zc } from "@/lib/uiStack";
@@ -1722,6 +1724,16 @@ function GlobeDashboardView({
     mode: globeMode,
     compact: isCompactUi,
     hidden: landingCovered,
+  });
+  /**
+   * 장 시작·마감 벨 — PC 데스크톱 전용(모바일 자동재생·UI 차단).
+   * 10초마다 정각 ±60초 창을 살피고, 방송이 재생 중(`traderLiveTv.state.on`)이면 소리 없이 토스트만
+   * 띄운다. 벨이 울리는 도중에 방송이 켜지면 `useMarketBell`이 그 자리에서 `stopMarketBell()`로 끊는다.
+   */
+  const marketBell = useMarketBell({
+    compact: isCompactUi,
+    hidden: landingCovered,
+    liveTvActive: traderLiveTv.state.on,
   });
   /**
    * 관측창(관측 모드 + 인텔 다크 지도) — 2026-12-27 최종 시안.
@@ -10677,6 +10689,8 @@ function GlobeDashboardView({
             onLiveTvSelect={traderLiveTv.select}
             liveOfficialChannels={traderLiveTv.liveOfficialChannels}
             liveTvExpanded={traderLiveTv.expanded}
+            marketBellEnabled={marketBell.enabled}
+            onMarketBellToggle={marketBell.toggle}
           />
         </Suspense>
       ) : null}
@@ -10696,6 +10710,8 @@ function GlobeDashboardView({
         onToggle={traderLiveTv.toggle}
         onOff={traderLiveTv.off}
       />
+      {/* 장 시작·마감 벨 토스트 — 정각에 잠깐 뜨는 짧은 배지(방송 재생 중에는 소리 없이 배지만) */}
+      <MarketBellToast lang={labelLanguage} events={marketBell.toastEvents} onDismiss={marketBell.dismissToast} />
       {/* 중·러·이·북 감시 — 왼쪽 독 한 칸·메뉴·폰 더보기에서 여는 꽉 찬 상황판. Esc로 닫는다 */}
       {crinkWatchOpen ? (
         <Suspense fallback={null}>

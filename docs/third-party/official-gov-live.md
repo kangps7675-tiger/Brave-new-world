@@ -65,6 +65,7 @@
   - `alwaysOnLive`: 24/7 상시 라이브 여부. `true`면 자동 등장 목록에서 빠진다
 - export: `VERIFIED_GOV_LIVE_CHANNELS`(16) · `ALWAYS_ON_VERIFIED_GOV_LIVE_CHANNELS`(2) · `ALL_GOV_LIVE_CHANNEL_AUDIT`(21) · `govLiveChannelById()` · `govLiveChannelsByOrg()` · `govLiveChannelPageUrl(channel)` → `https://www.youtube.com/channel/<id>/live` · `isAutoLiveGovChannel(channel)`
 - 머지 후 연결: `VERIFIED_GOV_LIVE_CHANNELS`만 기존 트레이더 창 LIVE 폴러와 같은 방식(5분 주기)으로 `/channel/<id>/live` HTML을 읽어, `parseYoutubeChannelLiveHtml`이 `live:true`를 돌려줄 때만 스위처 버튼/배너를 그린다. 오프라인이면 버튼 자체를 그리지 않는다(평소 숨김). `live:false`를 다른 영상으로 대체하지 말 것.
+- 연결 완료(2026-12-27): `traderLiveTv.ts`의 `GOVERNMENT_LIVE_EVENT_CHANNELS`(16) → `OFFICIAL_LIVE_AUTO_CHANNELS`(중앙은행 5 + 정부기관 16 = 21) → `/api/trader-live?batch=official-live`(동시 6곳 · 8초 예산 · `s-maxage=300, stale-while-revalidate=120`) → `useTraderLiveTv`의 5분 폴링. LIVE 확인 채널만 `● KTV LIVE` 처럼 스위처에 나타나고 방송 ON이면 `shouldAutoExpandBroadcast`로 자동 확대한다. 24/7 상시(CGTN·UN)는 이 목록에 넣지 않는다.
 - oEmbed 이름 대조: `oEmbedAuthorMatchesChannel(authorName, { authorName: channel.youtubeTitle })` (기존 `traderLiveTv.ts`의 정규화 비교가 그대로 맞는다 — 예: `국방부 - ROK Ministry of National Defense`, `外務省 / MOFA`).
 - 임베드 URL은 기존 `liveTvEmbedUrl(videoId)`를 재사용한다(이 모듈은 데이터·URL만 제공).
 
