@@ -20,7 +20,7 @@ import {
   type LeadLagNewsItem,
 } from "@/lib/marketLeadLag";
 import { KalshiListRow } from "@/components/globe/kalshi/KalshiListRow";
-import { SpreadListRow } from "@/components/globe/kalshi/SpreadListRow";
+import { PredictionCompareTable, summarizeCompare } from "@/components/globe/kalshi/PredictionCompareTable";
 import { FuturesStrip } from "@/components/globe/markets/FuturesStrip";
 import type { KalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import type { FuturesQuotes } from "@/components/globe/markets/useFuturesQuotes";
@@ -67,7 +67,7 @@ const NO_QUOTES: ReadonlyMap<string, FuturesQuote> = new Map();
 const SOURCE_LABEL = {
   polymarket: { ko: "폴리마켓", en: "Polymarket" },
   kalshi: { ko: "칼시", en: "Kalshi" },
-  spread: { ko: "괴리", en: "Spread" },
+  spread: { ko: "칼시 비교", en: "vs Kalshi" },
 } as const;
 
 function focusWasDismissed(): boolean {
@@ -561,6 +561,43 @@ export function PolymarketPanel({
       {view === "tape" ? <PolymarketWhaleTape lang={lang} markets={markets} onOpenMarket={openMarket} /> : null}
       {view === "record" ? <PolymarketTrackRecord lang={lang} /> : null}
 
+      {/* 폴리마켓 목록 위 — 칼시와 같은 질문 짝 요약, 누르면 나란히 보기(2026-12-27 필성 「칼시랑 비교할 수 있도록」) */}
+      {view === "markets" && source === "polymarket" && spreadMatches.length > 0 ? (
+        <button
+          type="button"
+          onClick={() => setSource("spread")}
+          data-pm-compare-strip
+          className="flex w-full flex-wrap items-baseline gap-x-2 border-b px-3 py-1.5 text-left font-mono text-micro"
+          style={{ borderColor: PM_RULE, color: PM_MUTED }}
+        >
+          <span className="font-semibold uppercase tracking-[0.08em]" style={{ color: PM_INK }}>
+            {en ? "vs Kalshi" : "칼시 비교"}
+          </span>
+          <span>
+            {en ? "pairs" : "짝"} {summarizeCompare(spreadMatches).count} · {en ? "mean gap" : "평균 괴리"}{" "}
+            {summarizeCompare(spreadMatches).meanAbsPp ?? "—"}%p
+          </span>
+          {(() => {
+            const widest = spreadMatches.reduce<(typeof spreadMatches)[number] | null>(
+              (best, row) => (best == null || Math.abs(row.spreadPp) > Math.abs(best.spreadPp) ? row : best),
+              null,
+            );
+            return widest ? (
+              <span className="min-w-0 truncate" style={{ color: PM_BODY }}>
+                {en ? "widest" : "최대"}{" "}
+                <span className="font-semibold tabular-nums" style={{ color: widest.spreadPp > 0 ? PM_OK : widest.spreadPp < 0 ? PM_ALERT : PM_FAINT }}>
+                  {formatSpreadPoints(widest.spreadPp)}
+                </span>{" "}
+                {widest.polymarketQuestion}
+              </span>
+            ) : null;
+          })()}
+          <span className="ml-auto" style={{ color: PM_INK }}>
+            {en ? "side by side ▸" : "나란히 보기 ▸"}
+          </span>
+        </button>
+      ) : null}
+
       {view !== "markets" ? null : source === "kalshi" ? (
         filteredKalshi.length === 0 ? (
           <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
@@ -592,33 +629,16 @@ export function PolymarketPanel({
           </ul>
         )
       ) : view !== "markets" ? null : source === "spread" ? (
-        spreadMatches.length === 0 ? (
-          <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
-            {kalshi?.loading
-              ? en
-                ? "Comparing both markets…"
-                : "두 시장을 맞춰 보는 중…"
-              : en
-                ? "No question is asked by both markets right now."
-                : "지금 두 시장이 같은 질문을 묻는 마켓이 없습니다."}
-          </p>
-        ) : (
-          <ul className={`${compact ? "max-h-[22rem]" : "max-h-[42vh]"} overflow-y-auto`} data-pm-spread-list>
-            {spreadMatches.map((match) => (
-              <SpreadListRow
-                key={match.kalshiTicker}
-                match={match}
-                en={en}
-                quotes={quotes}
-                onOpenKalshi={() => {
-                  setSource("polymarket");
-                  setSelectedId(match.polymarketId);
-                  setFocusOpen(true);
-                }}
-              />
-            ))}
-          </ul>
-        )
+        <PredictionCompareTable
+          matches={spreadMatches}
+          en={en}
+          loading={Boolean(kalshi?.loading)}
+          onOpenPolymarket={(id) => {
+            setSource("polymarket");
+            setSelectedId(id);
+            setFocusOpen(true);
+          }}
+        />
       ) : loading ? (
         <p className="px-3 py-2 text-micro" style={{ color: PM_MUTED }}>
           {en ? "Loading markets…" : "마켓을 불러오는 중…"}
