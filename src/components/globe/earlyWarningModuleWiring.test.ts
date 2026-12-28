@@ -19,8 +19,7 @@ describe("① 통합 징후 타임라인 배선", () => {
     expect(src).toContain("<UnifiedPreEventTimelinePanel");
     expect(src).toContain("stateMediaFeed={stateMediaFeed}");
     expect(src).toContain("newsPool={newsPool}");
-    // 2026-12-28 — 3키 월(`hideMarketGrid`)에서는 「원자재·국채·환율」 카드를 빼고 D-Day 카드가 10번이다
-    expect(src).toContain('index={hideMarketGrid ? "10" : "11"}');
+    expect(src).toContain('index="11"');
   });
 
   it("하단 서랍 시그널 탭에 「조기경보」 알약이 있고 패널을 그린다", () => {

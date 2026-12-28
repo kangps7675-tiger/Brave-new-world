@@ -21,7 +21,8 @@ import { TraderWallCharts } from "@/components/globe/traderWall/TraderWallCharts
 import { Sp500Heatmap } from "@/components/globe/traderWall/Sp500Heatmap";
 import { useSp500Heatmap } from "@/components/globe/traderWall/useSp500Heatmap";
 import { TraderBottomStrip } from "@/components/globe/traderWall/TraderBottomStrip";
-import { TraderScrollMarketBoard } from "@/components/globe/traderWall/TraderScrollMarketBoard";
+import { TraderMarketWall } from "@/components/globe/traderWall/TraderMarketWall";
+import { useTraderMarketHistory } from "@/components/globe/traderWall/useTraderMarketHistory";
 import {
   TraderCompanyNews,
   TraderCorporateFlash,
@@ -57,6 +58,7 @@ import {
   rememberDismissedTraderFlashId,
   selectTraderWallFlashHero,
   toTraderWallNewsItem,
+  traderMarketWallSymbols,
   traderWallHistorySymbols,
   traderWallPanels,
   type TraderWallGroupId,
@@ -72,9 +74,9 @@ import {
  *  하단   접이식 상세 패널(원문 · 종목 상세 · 심층·지수) — 「상세한 모든 것들은 트레이딩 창 아래로」.
  *         뉴스 불릿·FLASH [원문] → 원문 탭, 히트맵·차트 행 → 종목 상세 탭.
  *         첫 화면(3단 월)은 100vh 그대로 두고, 마우스 휠로 그냥 아래로 내리면 히어로 차트 월 바로 아래
- *         선물·옵션·중국주식·환율·방산 시장 보드(기존 호가창 격자 `TraderScrollMarketBoard`) → 글로벌 지수 전체 표 →
- *         옛 카드 심층 보드(`TraderSituationBoardDeep`, embedded)가 버튼 없이 바로 이어진다(2026-12-27·28 필성).
- *         선물·옵션·중국주식 보드는 심층 보드 카드 07에서 이 자리로 옮겼다(같은 보드 두 번 0건).
+ *         선물·옵션·중국주식 호가창(히어로와 같은 15분 봉 카드 `TraderMarketWall`) → 글로벌 지수 전체 표 →
+ *         옛 11카드 심층 보드(`TraderSituationBoardDeep`, embedded)가 버튼 없이 바로 이어진다(2026-12-27·28 필성).
+ *         아래 호가창의 15분 봉은 히어로가 이미 받는 심볼을 빼고 틱마다 나눠 받는다(분당 한도 안).
  *         스크롤 영역은 부모(root) 하나뿐 — 심층 보드는 React.memo로 격리해 30초 시세 폴링·방송 iframe과 따로 산다.
  *         방송 미니 플레이어는 `GlobeDashboard`의 영구 호스트(`TraderLiveTvHost`)가 그린다 — 모드를 오가도 끊김 없음.
  *         이 화면은 머리의 방송 스위치만 그 상태로 그린다. 확대 중이면 그 높이만큼 아래를 비워 S&P 히트맵을 안 덮는다.
@@ -238,9 +240,22 @@ export function TraderSituationBoard({
 
   const panels = useMemo(() => traderWallPanels(group), [group]);
   const historySymbols = useMemo(() => traderWallHistorySymbols(group), [group]);
+  /* 히어로 차트 월이 이미 받는 심볼은 빼고, 아래 선물·옵션·중국주식 호가창의 15분 봉만 틱마다 나눠 받는다 */
+  const marketHistorySymbols = useMemo(
+    () => traderMarketWallSymbols().filter((symbol) => !historySymbols.includes(symbol)),
+    [historySymbols],
+  );
 
   /* 3키 월이 실제로 보이고 탭이 보일 때만 30초 폴링한다 — 스크롤 위치와 무관하게 끊기지 않는다 */
   const quotes = useTraderWallQuotes(active, Boolean(hidden), historySymbols);
+  const marketHistory = useTraderMarketHistory(active, Boolean(hidden), marketHistorySymbols);
+  /** 히어로 차트 월 이력 + 아래 호가창 이력 — 같은 심볼은 히어로 것이 먼저 */
+  const wallHistory = useMemo(() => {
+    if (marketHistory.size === 0) return quotes.history;
+    const merged = new Map(quotes.history);
+    for (const [symbol, entry] of marketHistory) if (!merged.has(symbol)) merged.set(symbol, entry);
+    return merged;
+  }, [quotes.history, marketHistory]);
   /* S&P 500 503종목(60초) · 기업 속보(90초) — 같은 조건(3키 월이 보이고 탭이 보일 때)만 받는다 */
   const sp500 = useSp500Heatmap(active, Boolean(hidden));
   const corporate = useCorporateFlash(active, Boolean(hidden), lang);
@@ -635,10 +650,13 @@ export function TraderSituationBoard({
         data-trader-wall-scroll
         className="shrink-0 border-t border-cv-termLine bg-cv-termBg"
       >
-        {/* 히어로 차트 월 바로 아래 — 선물·옵션·중국주식·환율·방산 등 기존 호가창 격자(2026-12-28 필성) */}
-        <TraderScrollMarketBoard
+        {/* 히어로 차트 월 바로 아래 — 선물·옵션·중국주식 호가창(히어로와 같은 15분 봉 타일, 2026-12-28 필성) */}
+        <TraderMarketWall
           lang={lang}
-          active={active}
+          tickers={quotes.tickers}
+          history={wallHistory}
+          compact={compact}
+          onSelectSymbol={selectSymbol}
           onOpenFullWindow={openOrderbookWindow}
         />
 
@@ -676,7 +694,6 @@ export function TraderSituationBoard({
         <div ref={deepAnchorRef} data-trader-deep-anchor>
           <TraderSituationBoardDeep
             embedded
-            hideMarketGrid
             lang={lang}
             hidden={hidden}
             active={active}
