@@ -588,22 +588,26 @@ describe("트레이더 월 — 첫 화면 아래 스크롤(선물·옵션·중�
   });
 });
 
-describe("트레이더 월 — FLASH 배너(기존 판정 재사용)", () => {
+describe("트레이더 월 — FLASH 배너(금융·거시·시장만)", () => {
   it("큰 속보가 없거나 중요도가 낮으면 배너를 그리지 않는다", () => {
     expect(render()).not.toContain("data-trader-flash-banner");
     const minor = hero({ id: "minor", title: "Foreign ministers meet in Geneva for ceasefire talks", breakingGrade: 5, breakingRank: "B", ageMinutes: 5 });
     expect(render({ breakingHeroes: [minor] })).not.toContain("data-trader-flash-banner");
-    const stale = hero({ id: "old", title: "Russian missile strike on Kyiv kills 5", ageMinutes: 90 });
+    const stale = hero({ id: "old", title: "Oil surges 8% after tanker attack in Strait of Hormuz", ageMinutes: 90 });
     expect(render({ breakingHeroes: [stale] })).not.toContain("data-trader-flash-banner");
   });
 
-  it("큰 속보가 있으면 최상단에 [속보 FLASH] 1줄 배너와 [원문]·[지도 ▸]·× 단추를 그린다", () => {
-    const major = hero({ id: "major", title: "Russian missile strike on Kyiv kills 5", titleKo: "키이우 미사일 공습으로 5명 사망" });
+  it("금융 큰 속보가 있으면 최상단에 [속보 FLASH] 1줄 배너와 [원문]·[지도 ▸]·× 단추를 그린다", () => {
+    const major = hero({
+      id: "major",
+      title: "Oil surges 8% after tanker attack in Strait of Hormuz",
+      titleKo: "호르무즈서 유조선 피격…유가 8% 급등",
+    });
     const html = render({ breakingHeroes: [major] });
     expect(html).toContain("data-trader-flash-banner");
     expect(html).toContain('data-trader-flash-id="major"');
     expect(html).toContain("속보 FLASH");
-    expect(html).toContain("키이우 미사일 공습으로 5명 사망");
+    expect(html).toContain("호르무즈서 유조선 피격…유가 8% 급등");
     expect(html).toContain('data-trader-flash-severity="4"');
     expect(html).toContain('data-trader-flash-action="original"');
     expect(html).toContain('data-trader-flash-action="tactical"');
@@ -614,15 +618,47 @@ describe("트레이더 월 — FLASH 배너(기존 판정 재사용)", () => {
     expect(html.indexOf("data-trader-flash-banner")).toBeLessThan(html.indexOf("data-trader-wall-header"));
   });
 
+  it("순수 전선 교전·도시 함락은 3 시장 Flash 배너에 뜨지 않는다", () => {
+    const strike = hero({ id: "kyiv", title: "Russian missile strike on Kyiv kills 5", titleKo: "키이우 미사일 공습으로 5명 사망" });
+    const cityFall = hero({ id: "pokrovsk", title: "Pokrovsk falls to Russian forces", titleKo: "러시아군 포크로우스크 함락" });
+    const nuclear = hero({ id: "dprk-nuke", title: "North Korea conducts nuclear test" });
+    const ship = hero({ id: "redsea-ship", title: "Houthi drone hits ship in Red Sea" });
+    const html = render({ breakingHeroes: [strike, cityFall, nuclear, ship] });
+    expect(html).not.toContain("data-trader-flash-banner");
+  });
+
+  it("호르무즈 유조선 피격 + 유가 급등 같은 복합 금융 속보는 뜨고, 전선 속보보다 금융 속보를 먼저 고른다", () => {
+    const strike = hero({ id: "kyiv", title: "Russian missile strike on Kyiv kills 5", breakingGrade: 10 });
+    const compound = hero({ id: "hormuz-oil", title: "Oil surges 8% after tanker attack in Strait of Hormuz", breakingGrade: 8 });
+    const html = render({ breakingHeroes: [strike, compound] });
+    expect(html).toContain('data-trader-flash-id="hormuz-oil"');
+    expect(html).not.toContain('data-trader-flash-id="kyiv"');
+  });
+
+  it("예측시장(Polymarket)에 직접 연결된 속보는 금융 낱말이 없어도 통과한다(polymarketLinked)", () => {
+    const linked = hero({
+      id: "israel-iran",
+      title: "Israel launches missile strikes on Iran, killing 5",
+      pubDate: new Date(Date.now() - 30 * 60_000).toISOString(),
+    });
+    const m = market("israel-iran-strike", 50_000, 0.3, 0.05);
+    m.question = "Will Israel strike Iran by December 31, 2026?";
+    m.eventTitle = "Israel Iran strike";
+    m.tags = "Iran Israel Middle East";
+    expect(render({ breakingHeroes: [linked], markets: [m] })).toContain('data-trader-flash-id="israel-iran"');
+    // 마켓이 없으면 금융 속보가 아니라 뜨지 않는다
+    expect(render({ breakingHeroes: [linked], markets: [] })).not.toContain("data-trader-flash-banner");
+  });
+
   it("닫은 속보 id는 세션 동안 다시 띄우지 않는다", () => {
-    const major = hero({ id: "major-close", title: "Russian missile strike on Kyiv kills 5" });
+    const major = hero({ id: "major-close", title: "Oil surges 8% after tanker attack in Strait of Hormuz" });
     expect(render({ breakingHeroes: [major] })).toContain("data-trader-flash-id=\"major-close\"");
     rememberDismissedTraderFlashId("major-close");
     expect(render({ breakingHeroes: [major] })).not.toContain("data-trader-flash-banner");
   });
 
   it("영어 배너 문구", () => {
-    const major = hero({ id: "major-en", title: "Russian missile strike on Kyiv kills 5" });
+    const major = hero({ id: "major-en", title: "Oil surges 8% after tanker attack in Strait of Hormuz" });
     const html = render({ breakingHeroes: [major], lang: "en" });
     expect(html).toContain("FLASH");
     expect(html).toContain("Original");
