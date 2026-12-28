@@ -120,11 +120,10 @@ describe("middleware — LLM 크롤러·스크래퍼 차단", () => {
 
   it.each([
     "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ChatGPT-User/1.0",
     "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
     "Claude-Web/1.0",
     "anthropic-ai/1.0",
-    "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+    "cohere-ai/1.0",
     "CCBot/2.0 (https://commoncrawl.org/faq/)",
     "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider)",
     "Diffbot/1.0",
@@ -149,6 +148,12 @@ describe("middleware — LLM 크롤러·스크래퍼 차단", () => {
 
   it.each([
     "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "OAI-SearchBot/1.0",
+    "ChatGPT-User/1.0",
+    "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+    "Perplexity-User/1.0",
+    "Claude-SearchBot/1.0",
+    "Claude-User/1.0",
     "Twitterbot/1.0",
     "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
     "Threads/0.1",

@@ -2,29 +2,23 @@
  * LLM 크롤러·스크래퍼 User-Agent 차단.
  *
  * robots.txt 는 규칙을 지키는 봇만 막는다. UA 를 그대로 보내며 페이지나 API 를
- * 긁어 가는 GPTBot·ClaudeBot·PerplexityBot·파이썬 스크립트는 요청이 들어오는
- * 순간 403 으로 끊는다.
+ * 긁어 가는 GPTBot·ClaudeBot 같은 학습·수집 크롤러와 파이썬 스크립트는 요청이
+ * 들어오는 순간 403 으로 끊는다.
  *
  * 허용 목록을 먼저 본다. 검색 색인(Googlebot), 스레드·X·페북 카드 미리보기
- * (Twitterbot·facebookexternalhit·Threads), 내부 크론·워커(vercel-cron,
- * Cloudflare-Workers)는 차단하지 않는다. /robots.txt 도 막지 않는다 —
- * 봇이 Disallow: / 를 읽을 수 있어야 한다.
+ * (Twitterbot·facebookexternalhit·Threads), AI 검색·인용봇(OAI-SearchBot·
+ * ChatGPT-User·PerplexityBot·Perplexity-User·Claude-SearchBot·Claude-User),
+ * 내부 크론·워커(vercel-cron, Cloudflare-Workers)는 차단하지 않는다. /robots.txt 도
+ * 막지 않는다 — 봇이 Disallow: / 를 읽을 수 있어야 한다.
  */
 
 /** AI 학습·수집 크롤러와 스크래퍼. UA 어디에 있어도 잡히도록 경계를 둔다. */
 const BLOCKED_BOT_UA_PATTERNS: readonly RegExp[] = [
-  // LLM 서비스 크롤러
+  // LLM 서비스의 학습·수집 크롤러 (검색·인용봇은 아래 허용 목록)
   /\bgptbot\b/i,
-  /\bchatgpt-user\b/i,
-  /\boai-searchbot\b/i,
-  /\bopenai-searchbot\b/i,
   /\bclaudebot\b/i,
   /\bclaude-web\b/i,
-  /\bclaude-user\b/i,
-  /\bclaude-searchbot\b/i,
   /\banthropic-ai\b/i,
-  /\bperplexitybot\b/i,
-  /\bperplexity-user\b/i,
   /\bcohere-ai\b/i,
   // 공통 AI 수집 봇
   /\bccbot\b/i,
@@ -54,6 +48,14 @@ const ALLOWED_BOT_UA_PATTERNS: readonly RegExp[] = [
   /\bgooglebot\b/i,
   /\bgoogle-inspectiontool\b/i,
   /\bapplebot\b/i,
+  // AI 검색·인용봇 — 답변에 출처를 달기 위해 페이지를 읽는다 (학습 크롤러는 계속 차단)
+  /\boai-searchbot\b/i,
+  /\bopenai-searchbot\b/i,
+  /\bchatgpt-user\b/i,
+  /\bperplexitybot\b/i,
+  /\bperplexity-user\b/i,
+  /\bclaude-searchbot\b/i,
+  /\bclaude-user\b/i,
   // 소셜 카드·링크 미리보기
   /\btwitterbot\b/i,
   /\bfacebookexternalhit\b/i,
