@@ -91,7 +91,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain("ACCESS / 01");
   });
 
-  it("히어로에 A안 「인프라, 분쟁, 시장. 한 화면에.」와 터미널 열기·3모드 둘러보기 버튼이 선다", () => {
+  it("히어로에 A안 「인프라, 분쟁, 시장. 한 화면에.」와 터미널 열기·3모드 둘러보기 버튼이 선다 — 고른 언어 하나만", () => {
     const koHtml = renderGate("ko");
     expect(koHtml).toContain("인프라, 분쟁, 시장.");
     expect(koHtml).toContain("한 화면에.");
@@ -99,9 +99,10 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(koHtml).toContain("3모드 둘러보기");
     expect(koHtml).toContain("data-landing-hero-open");
     expect(koHtml).toContain("data-landing-hero-modes");
-    // 다른 언어는 작은 secondary 줄로 함께 선다
-    expect(koHtml).toContain("Infra. Conflict. Markets.");
-    expect(koHtml).toContain("One screen.");
+    // 히어로는 KO | EN 토글에서 고른 언어 하나만 — 두 언어를 위아래로 쌓지 않는다
+    expect(koHtml).toContain('data-landing-hero-body');
+    expect(koHtml).not.toContain("Infra. Conflict. Markets.");
+    expect(koHtml).not.toContain("One screen.");
     // 3모드 — 1 인프라 · 2 분쟁 · 3 시장
     expect(koHtml).toContain("1 인프라");
     expect(koHtml).toContain("2 분쟁");
@@ -115,9 +116,11 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(LANDING_VIEWS_ANCHOR_ID).toBe("landing-views-title");
 
     const enHtml = renderGate("en");
+    expect(enHtml).toContain("Infra. Conflict. Markets.");
+    expect(enHtml).toContain("One screen.");
     expect(enHtml).toContain("Open the terminal (free)");
     expect(enHtml).toContain("See the 3 views");
-    expect(enHtml).toContain("One screen.");
+    expect(enHtml).not.toContain("한 화면에.");
 
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("onClick={openViews}");

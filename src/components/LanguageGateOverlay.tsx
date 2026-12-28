@@ -656,7 +656,6 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const heroKo = copyKo.hero;
   const heroEn = copyEn.hero;
   const heroActive = isEn ? heroEn : heroKo;
-  const heroOther = isEn ? heroKo : heroEn;
   const modesKo = copyKo.modes;
   const modesEn = copyEn.modes;
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -977,45 +976,24 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                     </span>
                   ))}
                 </p>
+                {/* 상단 KO | EN 토글에서 고른 언어 하나만 깔끔하게 — 위 아래 이중 언어로 쌓지 않는다 */}
                 <h2
-                  className="mt-3 text-balance text-[2rem] font-semibold leading-[1.04] tracking-[-0.03em] text-white sm:text-[2.6rem] lg:text-6xl"
+                  className={`mt-3 text-balance text-[2rem] font-semibold leading-[1.04] tracking-[-0.03em] text-white sm:text-[2.6rem] lg:text-6xl${isEn ? " font-en" : ""}`}
+                  lang={mode}
                   data-landing-hero-title
                 >
-                  <span
-                    className="block"
-                    data-landing-lang-role="primary"
-                    data-landing-lang={isEn ? "en" : "ko"}
-                  >
-                    <span className="block">{heroActive.titleLead}</span>
-                    <span className="block text-amber-300">
-                      {heroActive.titleAccent}
-                      {heroActive.titleTrail}
-                    </span>
-                  </span>
-                  <span
-                    className="mt-1.5 block text-meta font-normal tracking-normal text-white/60 sm:text-sm"
-                    data-landing-lang-role="secondary"
-                    data-landing-lang={isEn ? "ko" : "en"}
-                  >
-                    {heroOther.titleLead} {heroOther.titleAccent}
-                    {heroOther.titleTrail}
+                  <span className="block">{heroActive.titleLead}</span>
+                  <span className="block text-amber-300">
+                    {heroActive.titleAccent}
+                    {heroActive.titleTrail}
                   </span>
                 </h2>
-                <p className="mt-3 max-w-xl">
-                  <span
-                    className="block text-body leading-relaxed text-white/80"
-                    data-landing-lang-role="primary"
-                    data-landing-lang={isEn ? "en" : "ko"}
-                  >
-                    {heroActive.body}
-                  </span>
-                  <span
-                    className="mt-1 block text-meta leading-relaxed text-white/55"
-                    data-landing-lang-role="secondary"
-                    data-landing-lang={isEn ? "ko" : "en"}
-                  >
-                    {heroOther.body}
-                  </span>
+                <p
+                  className={`mt-3 max-w-xl text-body leading-relaxed text-white/80${isEn ? " font-en" : ""}`}
+                  lang={mode}
+                  data-landing-hero-body
+                >
+                  {heroActive.body}
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
                   <button
