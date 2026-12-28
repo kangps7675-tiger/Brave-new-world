@@ -941,9 +941,9 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       data-language-gate="hero"
     >
       <div ref={stageRef} className="landing-terminal-stage relative" data-landing-stage>
-        {/* ── 히어로 (sticky 100dvh) — 지구본이 화면을 채우고, 커튼이 위로 덮는다 ── */}
+        {/* ── 히어로 (sticky 75vh, 최소 580px) — 지구본이 첫 화면을 채우고, 아래에 SEC 00-A가 살짝 피크한다. 커튼이 위로 덮는다 ── */}
         <section
-          className="sticky top-0 z-0 h-[100dvh] flex flex-col overflow-hidden bg-[#02040a]"
+          className="sticky top-0 z-0 h-[75vh] min-h-[580px] flex flex-col overflow-hidden bg-[#02040a]"
           aria-label="CrossCheckGlobe 360° landing hero"
           data-landing-hero
         >

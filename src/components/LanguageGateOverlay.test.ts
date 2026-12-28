@@ -44,12 +44,13 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
   });
 
-  it("100dvh 첫 화면을 360° 지구본 영상이 온전히 채운다 — 무음·반복·인라인 자동재생 + 포스터", () => {
+  it("75vh(최소 580px) 첫 화면을 360° 지구본 영상이 채우고 아래에 SEC 00-A가 피크한다 — 무음·반복·인라인 자동재생 + 포스터", () => {
     const html = renderGate();
     expect(html).toContain("data-landing-hero");
-    expect(html).toContain("h-[100dvh]");
+    expect(html).toContain("h-[75vh]");
+    expect(html).toContain("min-h-[580px]");
     // 스크롤 커튼 — 히어로가 뒤에 sticky로 고정되고 본문이 위로 덮는다
-    expect(html).toMatch(/<section[^>]*class="sticky top-0 z-0 h-\[100dvh\][^"]*"[^>]*data-landing-hero/);
+    expect(html).toMatch(/<section[^>]*class="sticky top-0 z-0 h-\[75vh\] min-h-\[580px\][^"]*"[^>]*data-landing-hero/);
     expect(html).toContain("data-landing-curtain");
     expect(html).toContain(`src="${LANDING_VIDEO_TRACKS[LANDING_VIDEO_DEFAULT_TIER].src}"`);
     expect(html).toContain(`poster="${LANDING_GLOBE_POSTER_SRC}"`);
