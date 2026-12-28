@@ -4,8 +4,9 @@ import { useEffect, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { ExitLinks } from "@/components/nav/ExitLinks";
 import { Icon, type IconName } from "@/components/landing/LandingIcons";
-import { LandingCasePreview, LandingClaimTable } from "@/components/landing/LandingCasePreview";
+import { LandingClaimTable } from "@/components/landing/LandingCasePreview";
 import { LandingLanguageNav } from "@/components/landing/LandingLanguageNav";
+import { LandingModesPreview } from "@/components/landing/LandingModesPreview";
 import { LandingLiveCaseCard } from "@/components/landing/LandingLiveCaseCard";
 import { LandingSignup } from "@/components/landing/LandingSignup";
 import { landingCopy, VERDICT_CHIP, type LandingChokepoint } from "@/components/landing/landingCopy";
@@ -16,17 +17,19 @@ import { BRAND_NAME } from "@/lib/brand";
 import { SURVEY_URL } from "@/lib/survey";
 
 /**
- * 랜딩 — 2026-12-15 Base44 시안(`shaggy-geopol-market-pulse.base44.app`)의 관제판 짜임을 옮겼다.
+ * 랜딩 — 2026-12-15 Base44 시안(`shaggy-geopol-market-pulse.base44.app`)의 관제판 짜임 위에
+ * 2026-12-28 A안(`인프라, 분쟁, 시장. 한 화면에.`) 히어로를 얹었다.
  *
- * 검정 바탕 위 격자, 형광 초록 한 점, 모노 라벨, 그리고 오른쪽 사건 파일 카드.
- * 시안의 문구·수치는 그대로 쓰지 않았다. 시안에는 `111 live data endpoints`, `/case/1042`,
- * `Six chokepoints`처럼 이 제품에 없는 것이 섞여 있어서, 숫자와 축은 코드에서 확인한 값으로 바꿨다
- * (길목 8곳, 근거 축 5개, 판정 4칸, 07:00 브리핑과 07:30 심층).
+ * 검정 바탕 위 격자, 모노 라벨, 형광 초록 한 점. 히어로 오른쪽은 사건 파일 예시 카드 대신
+ * 「터미널 · 3모드」 카드(`LandingModesPreview`)가 서고, 바로 아래 `#modes` 절에서
+ * `1 인프라` · `2 분쟁` · `3 시장`을 한 장씩 풀어 보여 준다.
+ * 숫자는 코드에서 확인한 값만 쓴다(공식 LIVE 21곳, S&P 500 503종목, 선물 19·옵션 6·중국 9타일,
+ * 길목 8곳, 근거 축 5개, 판정 4칸, 07:00 브리핑과 07:30 심층) — `landingCopy.test.ts`가 검사한다.
  *
  * 지구본으로 들어가는 버튼, 언어 전환, 설문조사 링크, 한국 시사점 출구, 메일 신청 폼은
  * 전과 같은 부품을 그대로 쓴다. 그래서 첫 화면 막(LandingCurtain)이 버튼만 갈아 끼우면 된다.
  *
- * 화면 차례: 첫 화면 → 빈틈 → 판정 기준 → 사건 파일 → 기사 확인 → 길목 → 지구본 위 → 브리핑 → 묻는 말.
+ * 화면 차례: 첫 화면 → 3모드 → 빈틈 → 판정 기준 → 제공 범위 → 사건 파일 → 기사 확인 → 길목 → 브리핑 → 묻는 말.
  */
 
 export type EnterPlace = "nav" | "hero" | "footer";
@@ -53,8 +56,8 @@ const ENTER_CLASS: Record<EnterPlace, string> = {
     "group inline-flex items-center justify-center gap-2 bg-cv-neon px-5 py-3 font-mono text-meta font-semibold uppercase tracking-[0.12em] text-cv-void no-underline transition-all hover:bg-cv-neon/90 hover:shadow-[0_0_32px_-8px_rgb(var(--cv-neon)/0.65)] motion-reduce:transition-none",
 };
 
-function defaultEnter(place: EnterPlace) {
-  return <LandingOpenLink className={ENTER_CLASS[place]} />;
+function defaultEnter(place: EnterPlace, label?: string) {
+  return <LandingOpenLink className={ENTER_CLASS[place]} label={label} />;
 }
 
 /** 길목 점·칩 하나 — 막 위면 그 자리로 날아가고, 랜딩이면 장면 링크로 건너뛴다 */
@@ -271,7 +274,8 @@ export function LandingContent({
   renderCaseOpen,
   onFlyPoint,
 }: {
-  renderEnter?: (place: EnterPlace) => ReactNode;
+  /** 두 번째 인자는 그 자리 버튼에 쓸 이름 — hero는 「지금 터미널 열기 (무료)」, nav·footer는 「지구본 열기」 */
+  renderEnter?: (place: EnterPlace, label?: string) => ReactNode;
   /**
    * 「오늘 확인된 사건」의 첫 버튼. 첫 화면 막(커튼)에서는 같은 자리에서 막을 걷어야 하므로
    * 부모가 버튼을 갈아 끼운다. 없으면 지구본 링크.
@@ -305,10 +309,10 @@ export function LandingContent({
               <span className="h-1.5 w-1.5 rounded-full bg-cv-neon shadow-[0_0_10px_2px_rgb(var(--cv-neon)/0.55)]" />
               <span className="absolute inset-0 border border-cv-neon/10" aria-hidden="true" />
             </span>
-            <span className={`hidden sm:inline ${mono} text-meta font-semibold tracking-[0.2em] text-cv-text`}>
-              VERDICT<span className="text-cv-neon">·</span>GLOBE
+            <span className={`hidden sm:inline ${mono} text-meta font-semibold tracking-[0.08em] text-cv-text`}>
+              {BRAND_NAME[lang]}
             </span>
-            <span className="sr-only">{BRAND_NAME[lang]}</span>
+            <span className="sr-only sm:hidden">{BRAND_NAME[lang]}</span>
           </a>
 
           <nav aria-label={copy.navAria} className="ml-3 hidden items-center gap-0.5 lg:flex">
@@ -381,30 +385,25 @@ export function LandingContent({
                 </span>
               </div>
 
-              <h1 className="mt-6 text-balance text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.03em] text-cv-text sm:text-5xl lg:text-[3.5rem]">
-                {copy.hero.titleLead}
-                <span className="whitespace-nowrap text-cv-neon">{copy.hero.titleAccent}</span>
-                {copy.hero.titleTrail}
+              <h1 className="mt-6 text-balance text-[2.1rem] font-semibold leading-[1.05] tracking-[-0.03em] text-cv-text sm:text-5xl lg:text-[3.25rem]">
+                <span className="block">{copy.hero.titleLead}</span>
+                <span className="block whitespace-nowrap text-cv-neon">
+                  {copy.hero.titleAccent}
+                  {copy.hero.titleTrail}
+                </span>
               </h1>
               <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-cv-text/60 sm:text-base">
                 {copy.hero.body}
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                {renderEnter("hero")}
+                {renderEnter("hero", copy.hero.ctaOpen)}
                 <a
-                  href="#briefing"
+                  href="#modes"
                   className={`group inline-flex items-center justify-center gap-2 border border-cv-hairline px-5 py-3 ${mono} text-meta uppercase tracking-[0.12em] text-cv-text/65 no-underline transition-colors hover:border-cv-text/25 hover:text-cv-text motion-reduce:transition-none`}
                 >
-                  {copy.hero.ctaBriefing}
+                  {copy.hero.ctaModes}
                   <Icon name="arrowDown" className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5 motion-reduce:transition-none" width={2} />
-                </a>
-                <a
-                  href="#delivers"
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap ${mono} text-micro uppercase tracking-[0.12em] text-cv-neon/70 no-underline hover:text-cv-neon`}
-                >
-                  {copy.hero.ctaAll}
-                  <span aria-hidden="true">↓</span>
                 </a>
               </div>
 
@@ -421,20 +420,49 @@ export function LandingContent({
 
               {/* 오늘 실제로 판정이 끝난 사건 한 줄 — 지구본 로딩을 기다리지 않고 읽는다 */}
               <LandingLiveCaseCard renderOpen={renderCaseOpen} />
-              <a
-                href="#deep-report"
-                data-hero-deep-report
-                className={`group mt-5 inline-flex items-center gap-2 ${mono} text-micro uppercase ${labelTrack(lang)} text-cv-warn/80 no-underline hover:text-cv-warn`}
-              >
-                {copy.hero.deepLink}
-                <span aria-hidden="true" className="transition-transform group-hover:translate-y-0.5 motion-reduce:transition-none">
-                  ↓
-                </span>
-              </a>
             </div>
 
             <div className="min-w-0">
-              <LandingCasePreview />
+              <LandingModesPreview />
+            </div>
+          </div>
+        </section>
+
+        {/* MODES — 1 인프라 · 2 분쟁 · 3 시장 */}
+        <section id="modes" className="scroll-mt-14 border-t border-cv-hairline/70 bg-[#08090B]">
+          <div className={`${WRAP} py-14 sm:py-20`}>
+            <SectionHead
+              eyebrow={copy.modes.eyebrow}
+              title={copy.modes.title}
+              body={copy.modes.body}
+              lang={lang}
+            />
+            <div className="mt-10 grid gap-4 lg:grid-cols-3">
+              {copy.modes.items.map((mode) => (
+                <article
+                  key={mode.key}
+                  id={mode.id}
+                  className="scroll-mt-20 border border-cv-hairline bg-[#0B0D0F] p-5 sm:p-6"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`${mono} text-2xl font-semibold leading-none tabular-nums text-cv-neon`}>
+                      {mode.key}
+                    </span>
+                    <span className={`${mono} text-micro uppercase ${labelTrack(lang)} text-cv-text/55`}>
+                      {mode.tag}
+                    </span>
+                  </div>
+                  <h3 className="mt-4 text-xl font-semibold tracking-tight text-cv-text">{mode.label}</h3>
+                  <p className="mt-2 text-caption leading-relaxed text-cv-text/55">{mode.body}</p>
+                  <ul className="mt-4 flex flex-wrap gap-1.5 border-t border-cv-hairline/50 pt-4">
+                    {mode.chips.map((chip) => (
+                      <li key={chip} className="border border-cv-hairline px-2 py-0.5 text-micro text-cv-text/55">
+                        {chip}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
             </div>
           </div>
         </section>
@@ -869,8 +897,8 @@ export function LandingContent({
                 <span className="relative flex h-5 w-5 items-center justify-center border border-cv-neon/40">
                   <span className="h-1 w-1 rounded-full bg-cv-neon" />
                 </span>
-                <span className={`${mono} text-meta font-semibold tracking-[0.2em] text-cv-text`}>
-                  VERDICT<span className="text-cv-neon">·</span>GLOBE
+                <span className={`${mono} text-meta font-semibold tracking-[0.08em] text-cv-text`}>
+                  {BRAND_NAME[lang]}
                 </span>
               </div>
               <p className="mt-3 max-w-sm text-meta leading-relaxed text-cv-text/55">{copy.footer.tagline}</p>

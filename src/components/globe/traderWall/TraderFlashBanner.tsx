@@ -19,6 +19,7 @@ import { relativeTime } from "@/lib/polymarket/spikeTrigger";
  *
  * 노출 여부는 부모가 기존 판정(`selectTraderWallFlashHero` = shouldOpenBreakingFlash +
  * isMajorBreakingFlashHero)으로 정한다 — 여기서 새 중요도 기준을 만들지 않는다.
+ * 3 시장 화면은 여기에 `financeOnly`(금융·거시·시장만, `lib/traderFinanceFlash`)를 더해 거른다.
  *  - 색: bannerSeverity 4(전투·타격 등)는 빨강, 3(핵·봉쇄·거시 큰 속보)은 주황.
  *  - 영향 자산 칩은 `/api/stock-tickers`에 실제 시세·스파크라인이 있는 심볼만(기존
  *    `pickBreakingMarketChips`). 없으면 칩 줄을 그리지 않는다.

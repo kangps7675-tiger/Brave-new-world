@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { LanguagePickButtons } from "@/components/LanguagePickButtons";
+import { landingCopy } from "@/components/landing/landingCopy";
 import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";
 import { brandName } from "@/lib/brand";
 import { publishLandingLanguage } from "@/lib/landingLanguage";
@@ -146,6 +147,9 @@ export const LANDING_PIPELINE_INTERVAL_MS = 2400;
 
 /** 클릭 시 이동할 작동 구조 섹션(SEC 00-B SIGNAL CHAIN) 제목 id */
 export const LANDING_ARCHITECTURE_ANCHOR_ID = "landing-flow-title";
+
+/** 히어로 「3모드 둘러보기」가 내려갈 3모드 절(SEC 00-A THREE VIEWS) 제목 id */
+export const LANDING_VIEWS_ANCHOR_ID = "landing-views-title";
 
 /** 섹션 1 — 물리 신호가 먼저 움직이는 네 갈래 (제품 레이어에 있는 소스만) */
 const PHYSICAL_SIGNALS = [
@@ -646,6 +650,14 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     publishLandingLanguage(next);
   }, []);
   const isEn = mode === "en";
+  // 2026-12-28 A안 히어로 — `/landing`과 같은 `landingCopy` 문구를 그대로 쓴다(한 출처).
+  const copyKo = landingCopy("ko");
+  const copyEn = landingCopy("en");
+  const heroKo = copyKo.hero;
+  const heroEn = copyEn.hero;
+  const heroActive = isEn ? heroEn : heroKo;
+  const modesKo = copyKo.modes;
+  const modesEn = copyEn.modes;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
@@ -721,6 +733,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const openArchitecture = useCallback(() => {
     const root = dialogRef.current ?? document;
     const target = root.querySelector<HTMLElement>(`#${LANDING_ARCHITECTURE_ANCHOR_ID}`);
+    if (!target) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [dialogRef]);
+
+  // 히어로 「3모드 둘러보기」 — 커튼 맨 위 3모드 절로 내려간다
+  const openViews = useCallback(() => {
+    const root = dialogRef.current ?? document;
+    const target = root.querySelector<HTMLElement>(`#${LANDING_VIEWS_ANCHOR_ID}`);
     if (!target) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
@@ -816,7 +837,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       <div ref={stageRef} className="landing-terminal-stage relative" data-landing-stage>
         {/* ── 히어로 (sticky 100dvh) — 지구본이 화면을 채우고, 커튼이 위로 덮는다 ── */}
         <section
-          className="sticky top-0 z-0 h-[100dvh] overflow-hidden bg-[#02040a]"
+          className="sticky top-0 z-0 h-[100dvh] flex flex-col overflow-hidden bg-[#02040a]"
           aria-label="CrossCheckGlobe 360° landing hero"
           data-landing-hero
         >
@@ -845,7 +866,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             />
             {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#02040a]/85 via-[#02040a]/35 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#02040a]/95 via-[#02040a]/55 to-transparent" />
           </div>
           {/* 스크롤 진행에 맞춰 지구본을 어둡게 덮는 막 (opacity만 바뀐다) */}
           <div className="landing-terminal-hero-shade pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -940,8 +961,63 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             </div>
           </header>
 
-          {/* 지구본을 가리지 않는 빈 무대 — 중앙에는 아무것도 얹지 않는다 */}
-          <div className="relative z-10 flex-1" aria-hidden="true" />
+          {/* A안 히어로 — 지구본 위 왼쪽 아래에 「인프라, 분쟁, 시장. 한 화면에.」와 두 버튼 */}
+          <div className="relative z-10 flex-1">
+            <div className="flex h-full items-end px-4 pb-4 sm:px-7 sm:pb-5">
+              <div className="max-w-2xl" data-landing-hero-copy>
+                <p className="flex flex-wrap items-center gap-1.5 font-mono text-micro uppercase tracking-[0.14em] text-amber-200/90">
+                  {modesKo.items.map((item, index) => (
+                    <span
+                      key={item.key}
+                      className="inline-flex items-center gap-1 border border-amber-300/50 bg-[#02040a]/80 px-1.5 py-0.5"
+                    >
+                      <span className="tabular-nums text-amber-300">{item.key}</span>
+                      {isEn ? modesEn.items[index]!.label : item.label}
+                    </span>
+                  ))}
+                </p>
+                {/* 상단 KO | EN 토글에서 고른 언어 하나만 깔끔하게 — 위 아래 이중 언어로 쌓지 않는다 */}
+                <h2
+                  className={`mt-3 text-balance text-[2rem] font-semibold leading-[1.04] tracking-[-0.03em] text-white sm:text-[2.6rem] lg:text-6xl${isEn ? " font-en" : ""}`}
+                  lang={mode}
+                  data-landing-hero-title
+                >
+                  <span className="block">{heroActive.titleLead}</span>
+                  <span className="block text-amber-300">
+                    {heroActive.titleAccent}
+                    {heroActive.titleTrail}
+                  </span>
+                </h2>
+                <p
+                  className={`mt-3 max-w-xl text-body leading-relaxed text-white/80${isEn ? " font-en" : ""}`}
+                  lang={mode}
+                  data-landing-hero-body
+                >
+                  {heroActive.body}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(mode)}
+                    data-landing-hero-open
+                    className="inline-flex items-center gap-2 border border-amber-300 bg-amber-300 px-4 py-2.5 text-body font-semibold text-[#0b0a05] transition hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-100 motion-reduce:transition-none"
+                  >
+                    {heroActive.ctaOpen}
+                    <span aria-hidden="true" className="font-mono">→</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openViews}
+                    data-landing-hero-modes
+                    className="inline-flex items-center gap-2 border border-white/25 bg-[#02040a]/80 px-4 py-2.5 text-body font-medium text-white/90 transition hover:border-amber-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+                  >
+                    {heroActive.ctaModes}
+                    <span aria-hidden="true" className="font-mono">↓</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
           <div className="relative z-10">
@@ -993,6 +1069,63 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
         {/* ── 커튼 본문 — z-10으로 히어로를 위로 덮어 올라온다 ───────── */}
         <div className="relative z-10 bg-[#03070f]" data-landing-curtain>
+          {/* ── SEC 00-A · 3모드 — 1 인프라 · 2 분쟁 · 3 시장 (히어로 「3모드 둘러보기」의 도착점) ── */}
+          <section
+            className="border-b border-white/10 bg-[#03070f] px-5 pb-14 pt-20 sm:px-8"
+            aria-labelledby={LANDING_VIEWS_ANCHOR_ID}
+            data-landing-section="three-views"
+          >
+            <div className="mx-auto max-w-5xl">
+              <SectionHead
+                code="SEC 00-A // THREE VIEWS"
+                tag={isEn ? "1 Infra · 2 Conflict · 3 Markets" : "1 인프라 · 2 분쟁 · 3 시장"}
+                title={modesKo.title}
+                titleEn={modesEn.title}
+                titleId={LANDING_VIEWS_ANCHOR_ID}
+                isEn={isEn}
+              />
+              <BilingualLines
+                pair={orderLandingPair(isEn, modesKo.body, modesEn.body)}
+                primaryClassName="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75"
+                secondaryClassName="mt-2 max-w-3xl text-meta leading-relaxed text-white/55"
+              />
+              <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 lg:grid-cols-3">
+                {modesKo.items.map((koItem, index) => {
+                  const enItem = modesEn.items[index]!;
+                  return (
+                    <li key={koItem.key} className="landing-terminal-panel bg-[#040a14] p-5">
+                      <div className="flex items-baseline justify-between gap-2 font-mono text-micro uppercase tracking-[0.16em]">
+                        <span className="text-xl font-semibold tabular-nums text-amber-300/90">{koItem.key}</span>
+                        <span className="text-white/45">{isEn ? enItem.tag : koItem.tag}</span>
+                      </div>
+                      <BilingualLines
+                        pair={orderLandingPair(isEn, koItem.label, enItem.label)}
+                        primaryTag="h3"
+                        primaryClassName="mt-2 text-xl font-semibold tracking-[-0.02em] text-white"
+                        secondaryClassName="mt-0.5 text-meta text-white/55"
+                      />
+                      <BilingualLines
+                        pair={orderLandingPair(isEn, koItem.body, enItem.body)}
+                        primaryClassName="mt-3 text-body leading-relaxed text-white/75"
+                        secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
+                      />
+                      <ul className="mt-3 flex flex-wrap gap-1.5">
+                        {(isEn ? enItem.chips : koItem.chips).map((chip) => (
+                          <li
+                            key={chip}
+                            className="border border-white/10 bg-[#050d1a] px-2 py-0.5 text-caption text-white/70"
+                          >
+                            {chip}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </section>
+
           {/* ── 스크롤 텍스트 필 — 선언문이 한 구절씩 켜진다 ────────── */}
           <section
             className="relative h-[200vh]"
