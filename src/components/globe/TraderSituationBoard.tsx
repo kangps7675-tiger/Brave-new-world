@@ -40,6 +40,8 @@ import {
 } from "@/lib/traderLiveTv";
 import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
 import { TraderBottomDetail, type TraderBottomTab } from "@/components/globe/traderWall/TraderBottomDetail";
+import { StockFinancialsDrawer } from "@/components/globe/traderWall/StockFinancialsDrawer";
+import { resolveTraderFinancialsTarget } from "@/lib/marketsAssetFinancials";
 import { TraderGlobalIndexTable } from "@/components/globe/traderWall/TraderGlobalIndexTable";
 import {
   TraderMiniTickers,
@@ -234,6 +236,8 @@ export function TraderSituationBoard({
   const [bottomOpen, setBottomOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<TraderBottomTab>("original");
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
+  /** 개별 주식 클릭 → SEC EDGAR 재무제표 드로어(거시·ETF·선물 등은 열지 않는다) */
+  const [financialsSymbol, setFinancialsSymbol] = useState<string | null>(null);
   /** 히트맵·기업 속보에서 고른 S&P 500 종목(Yahoo 심볼) — 우측 「관련 기업 소식」이 연다 */
   const [companySymbol, setCompanySymbol] = useState<string | null>(null);
   const [dismissedFlashIds, setDismissedFlashIds] = useState<Set<string>>(() =>
@@ -342,6 +346,29 @@ export function TraderSituationBoard({
     setBottomTab("symbol");
     setBottomOpen(true);
   }, []);
+  /** 개별 주식만 재무제표 드로어를 연다 — 거시·ETF·선물·코인·지수는 기존 동작 그대로 */
+  const openFinancialsForStock = useCallback((symbol: string) => {
+    const target = resolveTraderFinancialsTarget(symbol);
+    if (target.kind === "excluded") return;
+    setFinancialsSymbol(target.ticker);
+  }, []);
+  const closeFinancials = useCallback(() => setFinancialsSymbol(null), []);
+  /** S&P 500 히트맵 타일·검색 결과 — 기존 종목 상세를 열면서 재무제표 드로어도 띄운다 */
+  const selectStockAsset = useCallback(
+    (symbol: string) => {
+      selectCompany(symbol);
+      openFinancialsForStock(symbol);
+    },
+    [selectCompany, openFinancialsForStock],
+  );
+  /** 중국주식 호가창 타일 — 차트 상세는 그대로 열고, 주식일 때만 재무제표 드로어를 띄운다 */
+  const selectMarketAsset = useCallback(
+    (symbol: string) => {
+      selectSymbol(symbol);
+      openFinancialsForStock(symbol);
+    },
+    [selectSymbol, openFinancialsForStock],
+  );
   const openOrderbookWindow = useCallback(() => {
     onOpenMarketWindow("orderbook");
   }, [onOpenMarketWindow]);
@@ -569,7 +596,11 @@ export function TraderSituationBoard({
           <div className="min-h-0 flex-1 flex-col overflow-y-auto border-t border-cv-termLine pt-1">
             <TraderNewsBullets lang={lang} model={newsModel} onOpenDetail={openDetail} />
           </div>
-          <TraderMiniTickers lang={lang} tickers={quotes.tickers} />
+          <TraderMiniTickers
+            lang={lang}
+            tickers={quotes.tickers}
+            onSelectSymbol={openFinancialsForStock}
+          />
         </aside>
 
         {/* 중앙 — 차트 월(히어로) + S&P 500 히트맵 */}
@@ -593,7 +624,7 @@ export function TraderSituationBoard({
             state={sp500}
             compact={compact}
             selectedSymbol={companySymbol}
-            onSelectSymbol={selectCompany}
+            onSelectSymbol={selectStockAsset}
           />
           <TraderBottomStrip lang={lang} tickers={quotes.tickers} onSelectSymbol={selectSymbol} />
         </section>
@@ -668,7 +699,7 @@ export function TraderSituationBoard({
           tickers={quotes.tickers}
           history={wallHistory}
           compact={compact}
-          onSelectSymbol={selectSymbol}
+          onSelectSymbol={selectMarketAsset}
           onOpenFullWindow={openOrderbookWindow}
         />
 
@@ -730,6 +761,15 @@ export function TraderSituationBoard({
           />
         </div>
       </div>
+
+      {financialsSymbol ? (
+        <StockFinancialsDrawer
+          key={financialsSymbol}
+          symbol={financialsSymbol}
+          lang={lang}
+          onClose={closeFinancials}
+        />
+      ) : null}
     </div>
   );
 }
