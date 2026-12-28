@@ -11,6 +11,7 @@ import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
 import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
 import { globeModePatch } from "@/lib/globeModes";
 import { GLOBE_MODE_STORAGE_KEY } from "@/lib/globeModePref";
+import { pathLanguagePreset } from "@/lib/htmlLang";
 /*
  * 상업 게이트 — layerPrefGate 는 LayerPrefs 를 **타입으로만** 가져가므로
  * (import type) 런타임 순환 참조가 생기지 않는다.
@@ -750,6 +751,26 @@ export function detectDefaultLabelLanguage(): LabelLanguage {
   }
 }
 
+/**
+ * 저장된 prefs가 없는 첫 방문의 기본 표시 언어.
+ *
+ * `/en`·`/ko` 경로로 들어왔으면 그 경로 언어가 기본값이다 — 주소창이 언어를
+ * 말하고 있는데 브라우저 타임존 때문에 반대로 열리지 않게 한다.
+ * 경로 프리셋이 없는 글로벌 루트(`/`) 등에서는 기존 감지(`detectDefaultLabelLanguage`)를 그대로 쓴다.
+ * 저장된 사용자 설정이 있는 방문에는 이 함수가 쓰이지 않는다 → 기존 설정을 덮어쓰지 않는다.
+ */
+export function detectFirstVisitLabelLanguage(): LabelLanguage {
+  try {
+    const pathname =
+      typeof window !== "undefined" ? (window.location?.pathname ?? null) : null;
+    const preset = pathLanguagePreset(pathname);
+    if (preset) return preset;
+  } catch {
+    /* 위치를 못 읽으면 기존 감지로 넘어간다 */
+  }
+  return detectDefaultLabelLanguage();
+}
+
 /** 축 관계망 — 예전 1회 OFF 정착 키만 소모. 지정학 FORCE_ON이 CRINK 축을 켠다. */
 function settleAxisNetworkDefaultOff(prefs: LayerPrefs): LayerPrefs {
   if (!shouldPersistLayerPrefs()) return prefs;
@@ -965,7 +986,7 @@ function loadLayerPrefsRaw(): LayerPrefs {
    */
   if (!shouldPersistLayerPrefs()) {
     // dev 는 저장하지 않으므로 매번 신규 방문 — 프로덕션 첫 방문과 같은 화면을 본다
-    return firstVisitLayerPrefs({ ...DEFAULT_LAYER_PREFS, labelLanguage: detectDefaultLabelLanguage() });
+    return firstVisitLayerPrefs({ ...DEFAULT_LAYER_PREFS, labelLanguage: detectFirstVisitLabelLanguage() });
   }
   try {
     const v21Raw = localStorage.getItem(LAYER_PREFS_KEY);
@@ -992,13 +1013,14 @@ function loadLayerPrefsRaw(): LayerPrefs {
       return settleLayerPrefDefaults(finalizeLayerPrefsWithAffinity(migrated));
     }
 
-    // 첫 방문(저장된 prefs 없음) — 리퍼러/브라우저 언어로 기본 표시 언어를 추정하고,
+    // 첫 방문(저장된 prefs 없음) — 경로 언어(/en·/ko)가 있으면 그걸 쓰고,
+    // 없으면 리퍼러/브라우저 언어로 기본 표시 언어를 추정한다.
     // 해운 위험 첫 화면을 마지막에 덮는다 (settle 단계의 텔레그램 1회 ON 등보다 우선)
     return firstVisitLayerPrefs(
       settleLayerPrefDefaults(
         finalizeLayerPrefsWithAffinity({
           ...DEFAULT_LAYER_PREFS,
-          labelLanguage: detectDefaultLabelLanguage(),
+          labelLanguage: detectFirstVisitLabelLanguage(),
         }),
       ),
     );

@@ -13,8 +13,9 @@ import {
 import { GlobeLoadingScreen } from "@/components/GlobeLoadingScreen";
 import { LanguageGateOverlay } from "@/components/LanguageGateOverlay";
 import { setLandingCurtainActive } from "@/lib/landingCurtainState";
-import { loadLayerPrefs, type LabelLanguage } from "@/lib/layerPrefs";
-import { publishLandingLanguage, readLandingLanguageChoice } from "@/lib/landingLanguage";
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import { publishLandingLanguage, resolveLandingLanguage } from "@/lib/landingLanguage";
+import { usePathLanguage } from "@/components/PathLangProvider";
 import { KeyboardGuide } from "@/components/globe/KeyboardGuide";
 import {
   detectMobileScreen,
@@ -90,7 +91,9 @@ export function GlobeBootLoader({
   /** PC·태블릿 `/` 랜딩 — 2026-12-20부터 Base44 소개 막 대신 새 360° 히어로(LanguageGateOverlay)가 맡는다 */
   const [heroLanding, setHeroLanding] = useState(false);
   const [heroLandingDone, setHeroLandingDone] = useState(false);
-  const [heroLang, setHeroLang] = useState<LabelLanguage>("ko");
+  /** `/en`·`/ko` 경로 프리셋 — 없으면 null (글로벌 루트는 기존 언어 감지) */
+  const pathLang = usePathLanguage();
+  const [heroLang, setHeroLang] = useState<LabelLanguage>(pathLang ?? "ko");
   useEffect(() => {
     const isMobile = detectMobileScreen();
     const decision: LandingCurtainDecision = needsPickerRef.current
@@ -119,9 +122,9 @@ export function GlobeBootLoader({
     setCurtainMode(false);
     setHeroLanding(useHero);
     if (useHero) {
-      setHeroLang(readLandingLanguageChoice() ?? loadLayerPrefs().labelLanguage);
+      setHeroLang(resolveLandingLanguage(pathLang));
     }
-  }, []);
+  }, [pathLang]);
 
   /** 새 히어로 랜딩에서 언어를 고르면 곧장 입장한다 — 예전 소개 막의 「지구본 열기」와 같은 길 */
   const handleHeroSelect = useCallback((lang: LabelLanguage) => {

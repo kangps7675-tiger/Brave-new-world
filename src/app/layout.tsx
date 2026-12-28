@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import localFont from "next/font/local";
@@ -15,19 +16,24 @@ import { ExternalLinkGuard } from "@/components/ExternalLinkGuard";
 import { UI_FONT_BOOT_SCRIPT } from "@/lib/fontPrefs";
 import { MOBILE_AUDIO_BLOCK_BOOT_SCRIPT } from "@/lib/mobileAudioBlock";
 import { MobileAudioGuard } from "@/components/MobileAudioGuard";
-import { SITE_URL, absoluteUrl } from "@/lib/siteUrl";
+import { SITE_URL } from "@/lib/siteUrl";
+import { HTML_LANG_HEADER, parseHtmlLangHeader } from "@/lib/htmlLang";
+import {
+  APPLE_ICON_180_PATH,
+  ICON_512_PATH,
+  OG_IMAGE_ALT_EN,
+  OG_IMAGE_PATH,
+  SEO_DESCRIPTION_EN,
+  SEO_OG_DESCRIPTION_EN,
+  SEO_TITLE_EN,
+  SEO_TWITTER_DESCRIPTION_EN,
+  SITE_NAME,
+  openGraphLocale,
+  rootJsonLd,
+} from "@/lib/seo/siteMeta";
+import { safeJsonLd } from "@/lib/svgSafe";
 import "./globals.css";
 import "@/styles/bottomNewsSurface.css";
-
-/**
- * 브랜드 자산(엠블럼·OG 카드·앱 아이콘)을 새로 구울 때마다 올리는 버전.
- * Discord/X/Kakao는 URL이 그대로면 캐시된 옛 미리보기를 계속 보여 주므로 쿼리로 깬다.
- * 2026-12-24 새 원형 엠블럼 + CrossCheckGlobe OG 카드 = v2.
- */
-const BRAND_ASSET_VERSION = "2";
-const OG_IMAGE = `/brand/og-1200x630.png?v=${BRAND_ASSET_VERSION}`;
-const ICON_512 = `/brand/icon-512.png?v=${BRAND_ASSET_VERSION}`;
-const APPLE_ICON_180 = `/brand/apple-icon-180.png?v=${BRAND_ASSET_VERSION}`;
 
 /** Wanted Sans — 상황실 본문·헤드라인. 글자 범위로 쪼갠 woff2라 화면이 쓰는 글자만 받는다. */
 const WANTED_SANS_CSS =
@@ -80,40 +86,37 @@ const jetbrainsMono = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
-  description:
-    "지정학 속보를 출처와 확인 상태와 함께 지구본 위에서 보는 서비스. A 3D globe that pins geopolitical alerts to where they happen, each with its sources and a check status.",
-  alternates: { canonical: absoluteUrl("/") },
+  // 글로벌 루트(/)는 영문 문서다 — 메타·OG·트위터 문구 전부 순수 영문.
+  // (한국어 문서는 /ko·/korea 등이 각자 자기 메타데이터를 싣는다.)
+  title: SEO_TITLE_EN,
+  description: SEO_DESCRIPTION_EN,
+  // canonical·hreflang은 페이지 쪽(app/page.tsx · app/en · app/ko)이 싣는다.
+  // 레이아웃에 두면 canonical을 안 가진 하위 라우트가 루트의 canonical을 물려받는다.
   openGraph: {
     type: "website",
-    siteName: "CrossCheckGlobe",
-    title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
-    description:
-      "전쟁·외교·선거 소식을 출처와 확인 상태와 함께. Conflict, diplomacy, and election alerts with their sources and a check status, on one globe.",
+    siteName: SITE_NAME,
+    title: SEO_TITLE_EN,
+    description: SEO_OG_DESCRIPTION_EN,
     url: "/",
-    locale: "ko_KR",
-    // 영어권이 1차 타깃이므로 대체 로케일을 명시한다.
-    // (스크레이퍼가 ko_KR 하나만 보고 한국어 전용으로 분류하는 걸 막는다.)
-    alternateLocale: ["en_US"],
+    ...openGraphLocale("en"),
     images: [
       {
-        url: OG_IMAGE,
+        url: OG_IMAGE_PATH,
         width: 1200,
         height: 630,
-        alt: "CrossCheckGlobe — Geopolitical alerts, each with its sources and check status, on a globe",
+        alt: OG_IMAGE_ALT_EN,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "CrossCheckGlobe — Geopolitical alerts, with the evidence, on a globe",
-    description:
-      "Geopolitical alerts with their sources and check status, on a single interactive 3D globe.",
-    images: [OG_IMAGE],
+    title: SEO_TITLE_EN,
+    description: SEO_TWITTER_DESCRIPTION_EN,
+    images: [OG_IMAGE_PATH],
   },
   icons: {
-    icon: [{ url: ICON_512, sizes: "512x512", type: "image/png" }],
-    apple: [{ url: APPLE_ICON_180, sizes: "180x180", type: "image/png" }],
+    icon: [{ url: ICON_512_PATH, sizes: "512x512", type: "image/png" }],
+    apple: [{ url: APPLE_ICON_180_PATH, sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,
@@ -153,11 +156,25 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  /**
+   * 문서 언어는 미들웨어가 경로 보고 실어 보낸 `x-cv-html-lang`을 따른다
+   * (`src/lib/htmlLang.ts`). 글로벌 루트 `/`·초크포인트 문서는 "en",
+   * `/ko`·`/korea` 등 한국어 전용 라우트는 SSR HTML 그대로 "ko"다.
+   *
+   * `headers()`를 읽으므로 루트 레이아웃을 쓰는 라우트는 동적 렌더가 된다 —
+   * `force-static`인 `/chokepoints/*`는 Next가 빈 헤더를 주고 정적 HTML로 남는다(기본 en).
+   */
+  const lang = parseHtmlLangHeader(headers().get(HTML_LANG_HEADER));
   return (
-    <html lang="ko" suppressHydrationWarning style={{ background: "#02040a" }}>
+    <html lang={lang} suppressHydrationWarning style={{ background: "#02040a" }}>
       <head>
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <link rel="stylesheet" href={WANTED_SANS_CSS} />
+        {/* 구조화 데이터 — WebSite + Organization + SoftwareApplication, 순수 영문·사실만 */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(rootJsonLd()) }}
+        />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${merriweather.variable} ${jetbrainsMono.variable} antialiased`}
