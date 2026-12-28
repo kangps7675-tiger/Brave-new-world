@@ -3584,6 +3584,82 @@ body[data-hud-hidden="true"] .globe-shell {
   display: block;
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+ * 3키 트레이딩 월 좌측 속보 — 새 카드가 도착하면 흰 테두리 깜빡임 2회 뒤
+ * 위에서 살짝 내려앉는다(적재 모션, 총 0.82초) — 2026-12-28 필성 지시.
+ *
+ *  - 첫 마운트(초기 목록)에는 클래스를 달지 않는다 — 그 뒤 새로 들어온 id에만 붙는다
+ *    (`useTraderCardArrival` · `lib/traderCardArrival.ts`).
+ *  - 색은 선명한 흰색(#ffffff) — 어두운 먹색 바탕 위에서 짧고 또렷하게.
+ *  - 움직임은 transform·opacity(GPU 합성)만 쓴다. 흰 테두리·글로우는 ::after 판의 opacity로 깜빡인다.
+ *  - 모션 줄이기에서는 애니메이션과 깜빡임 판을 모두 끄고 정적으로 둔다.
+ * ──────────────────────────────────────────────────────────────────────────── */
+@keyframes cv-trader-card-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  35% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cv-trader-card-blink {
+  0% {
+    opacity: 0;
+  }
+  9% {
+    opacity: 1;
+  }
+  24% {
+    opacity: 0.12;
+  }
+  38% {
+    opacity: 1;
+  }
+  67% {
+    opacity: 0.18;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.cv-trader-card-arrive {
+  animation: cv-trader-card-enter 820ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  animation-iteration-count: 1;
+}
+
+.cv-trader-card-arrive::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid #ffffff;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 0 12px rgba(255, 255, 255, 0.5),
+    inset 0 0 12px rgba(255, 255, 255, 0.28);
+  opacity: 0;
+  animation: cv-trader-card-blink 560ms linear both;
+  animation-iteration-count: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-trader-card-arrive {
+    animation: none;
+  }
+  .cv-trader-card-arrive::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cv-vup-wave,
   .cv-vup-spark,

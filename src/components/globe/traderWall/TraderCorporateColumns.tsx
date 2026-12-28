@@ -21,6 +21,7 @@ import {
   wallQuoteTone,
   type TraderWallNewsItem,
 } from "@/lib/traderWall";
+import { useTraderCardArrival } from "@/components/globe/traderWall/useTraderCardArrival";
 
 /**
  * 트레이더 월 기업 칼럼 두 조각(2026-12-27 필성 지시).
@@ -193,6 +194,10 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
       .slice(0, 12);
   }, [state.items, quotes, totalCap]);
 
+  /** 좌측 기업 속보 카드 id — 90초 폴링으로 새 기사가 들어온 것만 흰 깜빡임 → 적재 모션(초기 로드 0건) */
+  const flashIds = useMemo(() => rows.map(({ entry }) => entry.id), [rows]);
+  const arriving = useTraderCardArrival(flashIds);
+
   return (
     <section data-trader-corporate-flash aria-label={en ? "Corporate flash — market impact" : "기업 속보 · 시장 영향"} className="flex min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-1.5 border-b border-cv-termLine pb-1">
@@ -232,7 +237,14 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
             const at = Date.parse(entry.pubDate);
             const lead = entry.symbols[0]!;
             return (
-              <li key={entry.id} data-corporate-flash-row data-corporate-grade={grade} data-corporate-verdict={entry.verdict} className="py-1">
+              <li
+                key={entry.id}
+                data-corporate-flash-row
+                data-corporate-grade={grade}
+                data-corporate-verdict={entry.verdict}
+                data-trader-card-arrive={arriving.has(entry.id) ? "1" : undefined}
+                className={`relative py-1 ${arriving.has(entry.id) ? "cv-trader-card-arrive" : ""}`}
+              >
                 <div className="flex flex-wrap items-center gap-1">
                   <span
                     data-corporate-grade-chip
