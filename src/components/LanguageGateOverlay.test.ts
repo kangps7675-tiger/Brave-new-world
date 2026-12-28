@@ -13,6 +13,7 @@ import {
   LANDING_PIPELINE_STAGES,
   LANDING_SOUND_MUTED_STORAGE_KEY,
   LANDING_VIDEO_VOLUME,
+  LANDING_VIEWS_ANCHOR_ID,
   LanguageGateOverlay,
   orderLandingPair,
   readLandingSoundMuted,
@@ -88,6 +89,41 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain("GEOPOLITICAL INTELLIGENCE");
     expect(html).toContain("TERMINAL READY");
     expect(html).toContain("ACCESS / 01");
+  });
+
+  it("히어로에 A안 「인프라, 분쟁, 시장. 한 화면에.」와 터미널 열기·3모드 둘러보기 버튼이 선다", () => {
+    const koHtml = renderGate("ko");
+    expect(koHtml).toContain("인프라, 분쟁, 시장.");
+    expect(koHtml).toContain("한 화면에.");
+    expect(koHtml).toContain("지금 터미널 열기 (무료)");
+    expect(koHtml).toContain("3모드 둘러보기");
+    expect(koHtml).toContain("data-landing-hero-open");
+    expect(koHtml).toContain("data-landing-hero-modes");
+    // 다른 언어는 작은 secondary 줄로 함께 선다
+    expect(koHtml).toContain("Infra. Conflict. Markets.");
+    expect(koHtml).toContain("One screen.");
+    // 3모드 — 1 인프라 · 2 분쟁 · 3 시장
+    expect(koHtml).toContain("1 인프라");
+    expect(koHtml).toContain("2 분쟁");
+    expect(koHtml).toContain("3 시장");
+    // 3모드 둘러보기의 도착점 — 커튼 맨 위 SEC 00-A, 숫자는 코드에서 확인한 값
+    expect(koHtml).toContain('data-landing-section="three-views"');
+    expect(koHtml).toContain(`id="${LANDING_VIEWS_ANCHOR_ID}"`);
+    expect(koHtml).toContain("15분 봉 차트 월");
+    expect(koHtml).toContain("S&amp;P 500 503종목");
+    expect(koHtml).toContain("공식 LIVE 21곳");
+    expect(LANDING_VIEWS_ANCHOR_ID).toBe("landing-views-title");
+
+    const enHtml = renderGate("en");
+    expect(enHtml).toContain("Open the terminal (free)");
+    expect(enHtml).toContain("See the 3 views");
+    expect(enHtml).toContain("One screen.");
+
+    const src = read("src/components/LanguageGateOverlay.tsx");
+    expect(src).toContain("onClick={openViews}");
+    expect(src).toContain('root.querySelector<HTMLElement>(`#${LANDING_VIEWS_ANCHOR_ID}`)');
+    expect(src).toContain('landingCopy("ko")');
+    expect(src).toContain('landingCopy("en")');
   });
 
   it("하단 바에 1클릭 입장 버튼을 두고 ko/en을 그대로 부른다", () => {

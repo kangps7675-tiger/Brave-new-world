@@ -13,21 +13,18 @@ import { chokepointSceneHref, getChokepoint } from "@/data/chokepoints";
 import { josa } from "@/lib/koreanJosa";
 
 /**
- * 랜딩 문구 — 2026-12-15 Base44 시안에 맞춘 관제판형 한 장짜리 소개.
+ * 랜딩 문구 — 2026-12-28 A안(`인프라, 분쟁, 시장. 한 화면에.`)으로 히어로를 갈아엎었다.
  *
- * 화면 짜임은 Base44 시안을 그대로 따르고, 안에 들어가는 숫자·축·판정은 제품 코드에서 확인한
- * 것만 쓴다. 시안에 있던 `111 live data endpoints`, `/case/1042`처럼 화면에 없는 것은 넣지 않는다.
+ * 2026-12-15 Base44 시안의 관제판 짜임은 그대로 두고, 첫 화면 문구만 3모드
+ * (`1 인프라` · `2 분쟁` · `3 시장`) 중심으로 바꿨다. 예전 히어로는 팩트체크 뉴스레터
+ * (`먼저 온 속보는 자주 틀립니다`, `07:00 브리핑 받기`)라 제품의 핵심이 화면에 없었다.
+ *
+ * 숫자는 코드에서 확인한 값만 쓴다: 공식 LIVE 21곳(`OFFICIAL_LIVE_AUTO_CHANNELS` =
+ * 중앙은행 5 + 정부기관 16), S&P 500 503종목(`SP500_CONSTITUENTS`), 선물 19·옵션·변동성 6·
+ * 중국주식 9타일(`TRADER_WALL_MARKET_PANELS`), 길목 8곳(`CHOKEPOINTS`), 축 5, 분야 7, 제공 범위 27.
+ * 없는 수치·없는 기능은 후킹을 위해 넣지 않는다.
+ *
  * 확인 상태 네 칸의 이름과 뜻은 여기서 새로 쓰지 않고 `@/lib/news/flashVerdict`에서 가져온다.
- *
- * 2026-12-15 같은 날 한 번 더 손봤다. 짜임은 그대로 두고 문장만 사람 말로 바꿨다. 남은 것:
- * 같은 말을 두 번 하던 첫 화면 꼬리표(가입 없이 무료·계정 불필요), 대시로 잇던 대구, 셋씩
- * 맞춰 끊은 문장. 영어는 특히 딥 리포트를 `a week`로 적어 요일별(매일)과 어긋나 있던 것을
- * 바로잡았다.
- *
- * 문장은 직접 반응 카피 쪽으로 당겼다. 첫 문장에서 독자가 이미 겪은 일을 짚고(먼저 온 속보가
- * 틀리는 순간), 숫자는 화면과 코드에서 센 값만 쓰고(길목 8, 축 5, 센서 7, 분야 7, 언어 22,
- * 제공 범위 27), 마지막은 가입 없이 지구본을 여는 한 걸음으로 닫는다. 없는 수치·없는 기능은
- * 후킹을 위해 넣지 않는다 — 이 제품의 약속이 바로 그것이라서.
  */
 
 /** 확인 상태 칩의 테두리·글자색 — 어두운 바탕에서 네 칸이 서로 구분되게 */
@@ -110,12 +107,12 @@ export function landingCopy(lang: LabelLanguage) {
       `${BRAND_NAME.en} — ${BRAND_MOTIF.en}`,
     ),
     navAria: t("주 메뉴", "Main"),
-    /** 상단 메뉴 다섯 — 모두 이 페이지 안의 절로 내려간다 */
+    /** 상단 메뉴 다섯 — 1·2·3 세 화면이 먼저 서고, 판정 기준과 브리핑으로 닫는다 */
     nav: [
+      { id: "mode-infra", label: t("1 인프라", "1 Infra") },
+      { id: "mode-conflict", label: t("2 분쟁", "2 Conflict") },
+      { id: "mode-markets", label: t("3 시장", "3 Markets") },
       { id: "verification", label: t("판정 기준", "Grading") },
-      { id: "case", label: t("사건 파일", "Case files") },
-      { id: "investigate", label: t("기사 확인", "Article check") },
-      { id: "maritime", label: t("길목", "Chokepoints") },
       { id: "briefing", label: t("브리핑", "Briefings") },
     ],
     navSurvey: t("설문조사", "Survey"),
@@ -127,21 +124,92 @@ export function landingCopy(lang: LabelLanguage) {
     hero: {
       badgeBeta: t("공개 베타 · 가입 없음", "Public beta · no signup"),
       badgeLang: t("한국어 · ENGLISH", "Korean · English"),
-      titleLead: t("먼저 온 속보는 ", "The first report you see is "),
-      titleAccent: t("자주 틀립니다", "often wrong"),
+      titleLead: t("인프라, 분쟁, 시장.", "Infra. Conflict. Markets."),
+      titleAccent: t("한 화면에", "One screen"),
       titleTrail: t(".", "."),
       body: t(
-        "세 채널이 같은 유조선을 두고 서로 다른 말을 할 때, 어느 쪽이 맞는지 알려 주는 곳은 없습니다. 여기서는 그 셋을 3D 지구본 위에 나란히 올리고, 위성 열점과 AIS·미 지질조사국(USGS), 관보·부처 원문으로 확인되는 것만 남깁니다. 확인, 유력, 단독 보도, 자료 없음.",
-        "Three channels can describe the same tanker three ways, and none of them tells you which one holds. Here all three go on one 3D globe, and only what satellite heat, AIS, the US Geological Survey (USGS) and official documents support stays: confirmed, likely, single report, no data.",
+        "키 하나로 1 인프라, 2 분쟁, 3 시장을 오갑니다. 해저케이블·항로·에너지 인프라, 전선·드론·함정·교차검증, 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장이 한 터미널에 다 있습니다.",
+        "One key moves between 1 Infra, 2 Conflict and 3 Markets. Undersea cables and sea lanes, energy infrastructure, front lines, drones, ships and cross-checks, a 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels and Polymarket · Kalshi prediction markets all sit in one terminal.",
       ),
-      ctaBriefing: t("07:00 브리핑 받기", "Get the 07:00 briefing"),
-      ctaAll: t("제공 범위 전부 보기", "See everything it does"),
+      ctaOpen: t("지금 터미널 열기 (무료)", "Open the terminal (free)"),
+      ctaModes: t("3모드 둘러보기", "See the 3 views"),
       meta: [
         t("가입 없이 무료", "Free, no signup"),
-        t("근거 축 다섯", "Five evidence axes"),
-        t("길목 여덟 곳", "Eight chokepoints"),
+        t("3모드 · 키 하나로 전환", "3 views · one key"),
+        t("공식 LIVE 21곳", "21 official live channels"),
+        t("S&P 500 503종목", "503 S&P 500 stocks"),
       ],
-      deepLink: t("심층 보고서도 받아 보기", "Deep reports too"),
+    },
+
+    /** 3모드 — 히어로 아래 절과 히어로 오른쪽 카드, `/` 360° 히어로가 같이 쓴다 */
+    modes: {
+      eyebrow: t("3모드", "3 views"),
+      title: t("키 하나로 오가는 세 화면.", "Three views, one key."),
+      body: t(
+        "1 인프라, 2 분쟁, 3 시장. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
+        "1 Infra, 2 Conflict, 3 Markets. One number key moves between them on the same globe. The markets view is read-only and recommends no trades.",
+      ),
+      previewAria: t("터미널 3모드", "Terminal · 3 views"),
+      previewTitle: t("터미널 · 3모드", "Terminal · 3 views"),
+      previewFoot: t("키 하나로 전환 · 가입 없이 무료", "One key to switch · free, no signup"),
+      items: [
+        {
+          key: "1",
+          id: "mode-infra",
+          label: t("인프라", "Infra"),
+          tag: t("OSINT 지도", "OSINT map"),
+          line: t("해저케이블 · 항로 · 에너지 인프라", "Undersea cables · sea lanes · energy"),
+          body: t(
+            "인텔 다크 지도에 해저케이블·해상 항로·AI 데이터센터·IXP·파이프라인·LNG 터미널·정유시설·발전소·대형 댐이 깔립니다. 위성 열점(FIRMS), 군용기 ADS-B, GPS 교란, 항모·핵잠·전군 편제가 같이 켜집니다.",
+            "A dark intel map with undersea cables, sea lanes, AI data centers, IXPs, pipelines, LNG terminals, refineries, power plants and large dams. Satellite heat (FIRMS), military ADS-B, GPS jamming, carriers, nuclear subs and order of battle come on with it.",
+          ),
+          chips: [
+            t("해저케이블", "Undersea cables"),
+            t("해상 항로", "Sea lanes"),
+            t("데이터센터·IXP", "Data centers · IXP"),
+            t("파이프라인·전력망", "Pipelines · grid"),
+            t("LNG·정유", "LNG · refineries"),
+            t("위성 열점·GPS", "FIRMS · GPS"),
+          ],
+        },
+        {
+          key: "2",
+          id: "mode-conflict",
+          label: t("분쟁", "Conflict"),
+          tag: t("실시간", "Live"),
+          line: t("전선 · 드론 · 함정 · 교차검증", "Front lines · drones · ships · cross-checks"),
+          body: t(
+            "우크라이나 전선과 본토 타격, 예멘–사우디·홍해 전장, 유럽 드론 피격, 공습·미사일 낙하, UKMTO 해상 경보, 위성 열감지를 진영색 위에 겹칩니다. 오른쪽 속보창에서 확인 상태를 붙여 교차검증합니다.",
+            "Ukraine's front line and strikes inside Russia, Yemen–Saudi and the Red Sea, European drone incidents, airstrikes and missile tracks, UKMTO warnings and satellite heat over faction colors. The right-hand news panel keeps each item's verification status.",
+          ),
+          chips: [
+            t("우크라 전선·본토 타격", "Ukraine front · strikes"),
+            t("예멘–사우디·홍해", "Yemen–Saudi · Red Sea"),
+            t("드론·공습·미사일", "Drones · strikes · missiles"),
+            t("UKMTO 해상 경보", "UKMTO warnings"),
+            t("진영색", "Faction colors"),
+            t("교차검증 속보", "Verified news"),
+          ],
+        },
+        {
+          key: "3",
+          id: "mode-markets",
+          label: t("시장", "Markets"),
+          tag: t("상황판", "Situation board"),
+          line: t("15분 봉 · S&P 500 503종목 · 공식 LIVE 21곳", "15m candles · 503 S&P 500 stocks · 21 official live"),
+          body: t(
+            "15분 봉 차트 월과 글로벌 지수, S&P 500 503종목 히트맵, 선물 19·옵션·변동성 6·중국주식 9타일, 공식 LIVE 방송 21곳, 폴리마켓·칼시 예측시장을 한 화면에 놓습니다. 방송은 켤 때만 나오고, 매매를 권하지 않습니다.",
+            "A 15-minute candlestick chart wall and global indices, a 503-stock S&P 500 heatmap, 19 futures, 6 options and volatility and 9 China stock tiles, 21 official live channels and Polymarket · Kalshi prediction markets on one screen. Broadcast stays off until you turn it on, and nothing here recommends a trade.",
+          ),
+          chips: [
+            t("15분 봉 차트 월", "15m candle chart wall"),
+            t("S&P 500 503종목", "503 S&P 500 stocks"),
+            t("선물 19 · 옵션 6 · 중국 9", "19 futures · 6 options · 9 China"),
+            t("공식 LIVE 21곳", "21 official live channels"),
+            t("폴리마켓·칼시", "Polymarket · Kalshi"),
+          ],
+        },
+      ],
     },
 
     /** 히어로 오른쪽 사건 파일 카드 — 짜임을 보여 주는 예시다 */
@@ -750,20 +818,23 @@ export function landingCopy(lang: LabelLanguage) {
 
     footer: {
       tagline: t(
-        "지정학 속보를 근거와 함께 봅니다. 3D 지구본, 사건 파일, 길목, 매일 아침 브리핑. 한국어와 영어로 열립니다.",
-        "Geopolitical breaking news with the evidence attached: a 3D globe, case files, chokepoints, a morning briefing. In Korean and English.",
+        "1 인프라, 2 분쟁, 3 시장. 3D 지구본 위에서 해저케이블·항로·전선·드론·15분 봉 차트와 예측시장을 한 터미널로 봅니다. 한국어와 영어로 열립니다.",
+        "1 Infra, 2 Conflict, 3 Markets. Undersea cables, sea lanes, front lines, drones, a 15-minute chart wall and prediction markets on one 3D globe. In Korean and English.",
       ),
       summaryTitle: t("시스템 요약", "System summary"),
       summaryStatus: t("베타", "beta"),
       summary: [
-        "sources → firms · ukmto · ais · navarea · ioda · usgs · ads-b",
+        t(
+          "modes → 1 인프라 · 2 분쟁 · 3 시장 · 키 하나로 전환",
+          "modes → 1 Infra · 2 Conflict · 3 Markets · one key",
+        ),
+        t(
+          "markets → 15분 봉 · S&P 500 503종목 · 공식 LIVE 21곳 · 폴리마켓·칼시",
+          "markets → 15m candles · 503 S&P 500 stocks · 21 official live · Polymarket · Kalshi",
+        ),
         t(
           "grading → 축 2개 · 판정 4칸 · 자료 없음 ≠ 0",
           "grading → 2 axes · 4 labels · no data ≠ zero",
-        ),
-        t(
-          "official_docs → 제목 · 날짜 · 링크만 · 본문 복사 없음",
-          "official_docs → title · date · link only · no copied body text",
         ),
         t("build 0.2.0 · 공개 베타 · 한국어 + 영어", "build 0.2.0 · public beta · korean + english"),
       ],
