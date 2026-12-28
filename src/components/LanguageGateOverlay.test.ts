@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import {
   LANDING_ARCHITECTURE_ANCHOR_ID,
   LANDING_FACT_STATEMENT_KO,
+  LANDING_HERO_COPY,
+  LANDING_VIEWS_COPY,
   LANDING_FACT_STATEMENT_LINES,
   LANDING_FLOW_CARDS,
   LANDING_GLOBE_POSTER_SRC,
@@ -125,8 +127,69 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("onClick={openViews}");
     expect(src).toContain('root.querySelector<HTMLElement>(`#${LANDING_VIEWS_ANCHOR_ID}`)');
-    expect(src).toContain('landingCopy("ko")');
-    expect(src).toContain('landingCopy("en")');
+    // `/landing` 페이지의 landingCopy.ts를 쓰지 않는다 — A안 문구는 이 쪽에 따로 둔다
+    expect(src).not.toContain('from "@/components/landing/landingCopy"');
+    expect(src).toContain("LANDING_HERO_COPY");
+    expect(src).toContain("LANDING_VIEWS_COPY");
+  });
+
+  it("A안 히어로·3모드 문구의 숫자는 코드의 실제 수와 같다 — LIVE 21곳 · S&P 500 503종목 · 선물 19·옵션 6·중국 9타일", async () => {
+    const { OFFICIAL_LIVE_AUTO_CHANNELS } = await import("@/lib/traderLiveTv");
+    const { SP500_CONSTITUENTS } = await import("@/lib/sp500");
+    const { TRADER_WALL_MARKET_PANELS } = await import("@/lib/traderWall");
+    const { GLOBE_MODES } = await import("@/lib/globeModes");
+
+    expect(OFFICIAL_LIVE_AUTO_CHANNELS).toHaveLength(21);
+    expect(SP500_CONSTITUENTS).toHaveLength(503);
+    expect(TRADER_WALL_MARKET_PANELS.map((panel) => panel.rows.length)).toEqual([19, 6, 9]);
+    expect([GLOBE_MODES.observe.labelKo, GLOBE_MODES.tactical.labelKo, GLOBE_MODES.trader.labelKo]).toEqual([
+      "인프라",
+      "분쟁",
+      "시장",
+    ]);
+    expect([GLOBE_MODES.observe.labelEn, GLOBE_MODES.tactical.labelEn, GLOBE_MODES.trader.labelEn]).toEqual([
+      "Infra",
+      "Conflict",
+      "Markets",
+    ]);
+    expect([GLOBE_MODES.observe.hotkey, GLOBE_MODES.tactical.hotkey, GLOBE_MODES.trader.hotkey]).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+
+    expect(LANDING_HERO_COPY.ko.titleLead).toBe("인프라, 분쟁, 시장.");
+    expect(LANDING_HERO_COPY.ko.titleAccent).toBe("한 화면에");
+    expect(LANDING_HERO_COPY.en.titleLead).toBe("Infra. Conflict. Markets.");
+    expect(LANDING_HERO_COPY.en.titleAccent).toBe("One screen");
+    expect(LANDING_HERO_COPY.ko.ctaOpen).toBe("지금 터미널 열기 (무료)");
+    expect(LANDING_HERO_COPY.en.ctaOpen).toBe("Open the terminal (free)");
+    expect(LANDING_HERO_COPY.ko.ctaModes).toBe("3모드 둘러보기");
+    expect(LANDING_HERO_COPY.en.ctaModes).toBe("See the 3 views");
+    expect(LANDING_HERO_COPY.ko.body).toContain(`공식 LIVE ${OFFICIAL_LIVE_AUTO_CHANNELS.length}곳`);
+    expect(LANDING_HERO_COPY.ko.body).toContain(`S&P 500 ${SP500_CONSTITUENTS.length}종목`);
+    // 유사투자자문업 선 — 매수·매도·수익 보장 뉘앙스 금지
+    expect(LANDING_HERO_COPY.ko.body).not.toMatch(/매수|매도|수익/);
+    expect(LANDING_HERO_COPY.en.body).not.toMatch(/\b(buy|sell|profit|guarantee)\b/i);
+
+    for (const lang of ["ko", "en"] as const) {
+      const views = LANDING_VIEWS_COPY[lang];
+      expect(views.items.map((item) => item.key)).toEqual(["1", "2", "3"]);
+      expect(views.items.map((item) => item.label)).toEqual(
+        lang === "ko" ? ["인프라", "분쟁", "시장"] : ["Infra", "Conflict", "Markets"],
+      );
+      for (const item of views.items) {
+        expect(item.body.trim().length).toBeGreaterThan(0);
+        expect(item.chips.length).toBeGreaterThanOrEqual(4);
+      }
+    }
+    const markets = LANDING_VIEWS_COPY.ko.items.find((item) => item.key === "3")!;
+    expect(markets.body).toContain(`선물 ${TRADER_WALL_MARKET_PANELS[0]!.rows.length}`);
+    expect(markets.body).toContain(`변동성 ${TRADER_WALL_MARKET_PANELS[1]!.rows.length}`);
+    expect(markets.body).toContain(`중국주식 ${TRADER_WALL_MARKET_PANELS[2]!.rows.length}타일`);
+    expect(markets.body).toContain(`S&P 500 ${SP500_CONSTITUENTS.length}종목`);
+    expect(markets.body).toContain(`공식 LIVE 방송 ${OFFICIAL_LIVE_AUTO_CHANNELS.length}곳`);
+    expect(markets.body).toContain("매매를 권하지 않습니다");
   });
 
   it("하단 바에 1클릭 입장 버튼을 두고 ko/en을 그대로 부른다", () => {
