@@ -650,6 +650,89 @@ describe("트레이더 월 — FLASH 배너(금융·거시·시장만)", () => {
     expect(render({ breakingHeroes: [linked], markets: [] })).not.toContain("data-trader-flash-banner");
   });
 
+  it("순수 거시·경제 속보가 3 시장 배너에 뜬다 — Fed 금리 인하·CPI 서프라이즈·한국어 기준금리 인하", () => {
+    const fresh = new Date(Date.now() - 5 * 60_000).toISOString();
+    // 1) 국방 피드 hero로 들어온 순수 거시 속보 — feedTopic 없음(기존 shouldOpenBreakingFlash가 unknown으로 막던 글)
+    const fedHero = hero({
+      id: "fed-hero",
+      title: "Fed cuts interest rates by 50 basis points",
+      titleKo: "연준, 기준금리 0.5%p 인하",
+      pubDate: fresh,
+      ageMinutes: 5,
+    });
+    const htmlHero = render({ breakingHeroes: [fedHero] });
+    expect(htmlHero).toContain('data-trader-flash-id="fed-hero"');
+    expect(htmlHero).toContain("연준, 기준금리 0.5%p 인하");
+
+    // 2) marketMacroItems(「시장·거시 뉴스」 목록)의 CPI 서프라이즈
+    const cpiItem = news({
+      id: "cpi-hot",
+      title: "US CPI comes in hotter than expected",
+      pubDate: fresh,
+      feedTopic: "economy",
+      outletVetted: true,
+    });
+    const htmlCpi = render({
+      marketMacroItems: [{ item: cpiItem, category: "central_bank", categories: ["central_bank"] }],
+    });
+    expect(htmlCpi).toContain('data-trader-flash-id="cpi-hot"');
+    expect(htmlCpi).toContain("US CPI comes in hotter than expected");
+
+    // 3) macroFlashItems(/api/market-macro-news의 3키 전용 후보)로 내려온 한국어 기준금리 인하
+    const koItem = news({
+      id: "bok-rate",
+      title: "연준, 기준금리 0.25%p 인하",
+      titleKo: "연준, 기준금리 0.25%p 인하",
+      pubDate: fresh,
+      feedTopic: "economy",
+      outletVetted: true,
+    });
+    const htmlKo = render({ macroFlashItems: [koItem] });
+    expect(htmlKo).toContain('data-trader-flash-id="bok-rate"');
+    expect(htmlKo).toContain("연준, 기준금리 0.25%p 인하");
+  });
+
+  it("순수 거시 경로에서도 일반 시황 잡담·오래된 기사·전선 단독 속보는 뜨지 않는다", () => {
+    const fresh = new Date(Date.now() - 5 * 60_000).toISOString();
+    const old = new Date(Date.now() - 90 * 60_000).toISOString();
+    const chatter = news({
+      id: "chatter",
+      title: "Stocks edge higher as traders await Fed decision",
+      pubDate: fresh,
+      feedTopic: "economy",
+      outletVetted: true,
+    });
+    const oldFed = news({
+      id: "old-fed",
+      title: "Fed cuts interest rates by 50 basis points",
+      pubDate: old,
+      feedTopic: "economy",
+      outletVetted: true,
+    });
+    const city = hero({ id: "pokrovsk2", title: "Pokrovsk falls to Russian forces", pubDate: fresh, ageMinutes: 5 });
+    const html = render({
+      breakingHeroes: [city],
+      macroFlashItems: [chatter, oldFed],
+      marketMacroItems: [{ item: chatter, category: "central_bank", categories: ["central_bank"] }],
+    });
+    expect(html).not.toContain("data-trader-flash-banner");
+  });
+
+  it("순수 거시 Flash도 닫으면 세션 동안 다시 뜨지 않는다", () => {
+    const fresh = new Date(Date.now() - 5 * 60_000).toISOString();
+    const cpiItem = news({
+      id: "cpi-close",
+      title: "US CPI comes in hotter than expected",
+      pubDate: fresh,
+      feedTopic: "economy",
+      outletVetted: true,
+    });
+    const entry = { item: cpiItem, category: "central_bank" as const, categories: ["central_bank" as const] };
+    expect(render({ marketMacroItems: [entry] })).toContain('data-trader-flash-id="cpi-close"');
+    rememberDismissedTraderFlashId("cpi-close");
+    expect(render({ marketMacroItems: [entry] })).not.toContain("data-trader-flash-banner");
+  });
+
   it("닫은 속보 id는 세션 동안 다시 띄우지 않는다", () => {
     const major = hero({ id: "major-close", title: "Oil surges 8% after tanker attack in Strait of Hormuz" });
     expect(render({ breakingHeroes: [major] })).toContain("data-trader-flash-id=\"major-close\"");

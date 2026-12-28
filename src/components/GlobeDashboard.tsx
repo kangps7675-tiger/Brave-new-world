@@ -10758,6 +10758,7 @@ function GlobeDashboardView({
             marketMacroItems={marketMacroFeed.items}
             markets={bannerMarkets}
             breakingHeroes={traderBreakingHeroes}
+            macroFlashItems={marketMacroFeed.flashCandidates}
             moverNews={moverNews}
             onOpenMarket={onTraderBoardOpenMarketStable}
             onOpenSignal={onTraderBoardOpenSignalStable}

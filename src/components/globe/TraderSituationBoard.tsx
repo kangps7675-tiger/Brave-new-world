@@ -127,6 +127,8 @@ export type TraderSituationBoardProps = {
   markets: readonly PolymarketMarket[];
   /** FLASH 배너 후보 — 지구본이 받은 hero·flashHeroes를 그대로 넘긴다 */
   breakingHeroes?: readonly HeroBreakingItem[];
+  /** 3 시장 FLASH 전용 — /api/market-macro-news가 같은 경제 피드 풀에서 추린 순수 거시 속보 후보 */
+  macroFlashItems?: readonly NewsStreamItem[];
   /** 예측시장 한 줄을 누르면 그 마켓 보고서를 연다 */
   onOpenMarket: (marketId: string) => void;
   /** 뉴스의 「사건 파일 열기」 — 기존 양피지 사건 파일 */
@@ -158,6 +160,7 @@ export type TraderSituationBoardProps = {
 };
 
 const EMPTY_STATE_MEDIA: readonly NewsStreamItem[] = [];
+const EMPTY_NEWS: readonly NewsStreamItem[] = [];
 const EMPTY_INCIDENTS: readonly UkmtoIncidentPoint[] = [];
 const EMPTY_PORTWATCH: Record<string, ChokepointAisObservation> = {};
 const EMPTY_VESSELS: readonly AisVessel[] = [];
@@ -202,6 +205,7 @@ export function TraderSituationBoard({
   marketMacroItems,
   markets,
   breakingHeroes,
+  macroFlashItems = EMPTY_NEWS,
   onOpenMarket,
   onOpenSignal,
   onOpenMarketWindow,
@@ -275,9 +279,16 @@ export function TraderSituationBoard({
   const shownCompanySymbol = companySymbol ?? autoCompanySymbol;
 
   const flashHero = useMemo(
-    // 3 시장 화면은 금융·거시·시장에 걸린 Flash만 띄운다(2026-12-28 필성 지시) — 기존 문턱 통과 후보 중에서 규칙 기반으로 거른다
-    () => selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds, { financeOnly: true, markets }),
-    [breakingHeroes, dismissedFlashIds, markets],
+    // 3 시장 화면은 금융·거시·시장에 걸린 Flash만 띄운다(2026-12-28 필성 지시) —
+    // 시장·거시 피드(marketMacroItems·macroFlashItems)의 순수 거시·경제 속보도 3키 전용 문턱으로 합류한다
+    () =>
+      selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds, {
+        financeOnly: true,
+        markets,
+        macroItems: marketMacroItems,
+        macroFlashItems,
+      }),
+    [breakingHeroes, dismissedFlashIds, markets, marketMacroItems, macroFlashItems],
   );
   const newsModel = useMemo(
     // markets — 예측시장에 매칭된 속보를 좌측·주요 뉴스에서 위로 올린다(새 호출 없음)
