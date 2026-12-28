@@ -1996,8 +1996,8 @@ export const OSINT_LAYER_WHY: Record<string, { ko: string; en: string }> = {
     en: "Attack reports from Iranian state media — the other side of the same story.",
   },
   "night-side": {
-    ko: "밤의 지구·도시 불빛. 관측창에서는 기본 OFF(신호·인프라가 묻히지 않게).",
-    en: "Night lights — OFF by default in the observation window so signals stay clear.",
+    ko: "밤의 지구·도시 불빛. 인프라 화면에서는 기본 OFF(신호·인프라가 묻히지 않게).",
+    en: "Night lights — OFF by default in the Infra view so signals stay clear.",
   },
   "nk-missile-tests": {
     ko: "북한이 미사일·무기를 시험한 발사·실험 장소.",

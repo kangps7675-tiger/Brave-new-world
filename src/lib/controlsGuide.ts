@@ -46,8 +46,8 @@ export const CONTROLS_GUIDE_SECTIONS: ControlsGuideSection[] = [
       },
       {
         keys: ["Ctrl", "Drag"],
-        labelKo: "기울기 · 회전 (관측/세슘 · LiveUA 위치 보기)",
-        labelEn: "Tilt / orbit (Observe/Cesium · LiveUA go-to)",
+        labelKo: "기울기 · 회전 (인프라/세슘 · LiveUA 위치 보기)",
+        labelEn: "Tilt / orbit (Infra/Cesium · LiveUA go-to)",
       },
       {
         keys: ["Ctrl/Alt", "←→↑↓"],

@@ -136,12 +136,12 @@ describe("ProEarlyBirdModal — $29 얼리버드 · FREE / PRO 2단 비교", () 
     const html = modal();
     expect(html.match(/data-earlybird-row="free"/g)?.length).toBe(5);
     expect(html.match(/data-earlybird-row="pro"/g)?.length).toBe(6);
-    expect(html).toContain("관측창");
+    expect(html).toContain("인프라");
     expect(html).toContain("LIVE");
     expect(html).toContain("속보 헤드라인");
     expect(html).toContain("원문 링크");
     expect(html).toContain("A4 브리프 3줄 요약");
-    expect(html).toContain("풀스크린 트레이딩 월");
+    expect(html).toContain("풀스크린 시장 보드");
     expect(html).toContain("교차확인");
     expect(html).toContain("FLASH");
     expect(html).toContain("A4 심층 보고서");
@@ -220,7 +220,7 @@ describe("ProEarlyBirdModal — $29 얼리버드 · FREE / PRO 2단 비교", () 
     const html = modal({ en: true });
     expect(html).toContain("first 2 months");
     expect(html).toContain("Reserve Early Bird $29");
-    expect(html).toContain("Full-screen Trader wall");
+    expect(html).toContain("Full-screen Markets board");
     expect(html).toContain("Cross-check");
     expect(html).toContain("Annual reports");
     expect(html).toContain("awaiting Polar.sh billing");

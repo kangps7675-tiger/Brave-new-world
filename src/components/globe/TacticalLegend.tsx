@@ -43,7 +43,7 @@ export function TacticalLegendView({
   onToggle,
 }: TacticalLegendViewProps) {
   const overall = tacticalOverallCount(prefs);
-  const chipPrefix = en ? "TACTICAL" : "전술 범례";
+  const chipPrefix = en ? "CONFLICT" : "분쟁 범례";
 
   const toggleItem = (item: TacticalLegendItem) => {
     for (const [key, value] of tacticalItemToggleUpdates(prefs, item)) onToggle(key, value);
@@ -60,7 +60,7 @@ export function TacticalLegendView({
         onClick={onToggleOpen}
         data-tactical-legend-toggle
         aria-expanded={open}
-        aria-label={en ? "Toggle tactical layer legend" : "전술 레이어 범례 토글"}
+        aria-label={en ? "Toggle conflict layer legend" : "분쟁 레이어 범례 토글"}
         className={`pointer-events-auto inline-flex ${compact ? "h-9" : "h-7"} items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#c62828]/70 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#c62828] motion-reduce:transition-none`}
       >
         <span className="text-[#e0483a]" aria-hidden>
@@ -77,7 +77,7 @@ export function TacticalLegendView({
       {open ? (
         <section
           data-tactical-legend-panel
-          aria-label={en ? "Tactical layer legend" : "전술 레이어 범례"}
+          aria-label={en ? "Conflict layer legend" : "분쟁 레이어 범례"}
           className={`pointer-events-auto flex flex-col overflow-hidden rounded-[4px] border border-white/10 bg-[#050a14] text-white shadow-[0_16px_44px_rgba(0,0,0,0.7)] ${
             compact ? "w-[min(19rem,calc(100vw-1rem))]" : "w-[17.5rem]"
           }`}

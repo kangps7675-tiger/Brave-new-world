@@ -65,12 +65,12 @@ describe("FREE / PRO 2단 비교표 — 2026-12-27 임시 확정 경계, 사실�
     }
   });
 
-  it("FREE 경계 — 1 키 관측창 지구본(11/11) · 공식 LIVE 방송 · 속보 헤드라인 · 원문 링크 · A4 브리프 3줄 요약", () => {
+  it("FREE 경계 — 1 키 인프라 지구본(11/11) · 공식 LIVE 방송 · 속보 헤드라인 · 원문 링크 · A4 브리프 3줄 요약", () => {
     const observe = byId("observe-globe");
     expect(observe.ko).toContain("1");
-    expect(observe.ko).toContain("관측창");
+    expect(observe.ko).toContain("인프라");
     expect(observe.ko).toContain("11개 핵심 인프라");
-    expect(observe.en).toContain("Observe");
+    expect(observe.en).toContain("Infra");
     // 관측창 핵심 인프라 11개와 숫자가 같다
     expect(OBSERVE_LEGEND_ITEMS.length).toBe(11);
     expect(observe.ko).toContain(`${OBSERVE_LEGEND_ITEMS.length}/${OBSERVE_LEGEND_ITEMS.length}`);
@@ -91,10 +91,10 @@ describe("FREE / PRO 2단 비교표 — 2026-12-27 임시 확정 경계, 사실�
     expect(byId("a4-brief").ko).toContain("3줄");
   });
 
-  it("PRO 경계 — 3 키 풀스크린 트레이딩 월 · 교차확인 · 수렴 FLASH 즉시 알림 · A4 심층+PDF · 72h 타임라인 · 연례보고서", () => {
+  it("PRO 경계 — 3 키 풀스크린 시장 보드 · 교차확인 · 수렴 FLASH 즉시 알림 · A4 심층+PDF · 72h 타임라인 · 연례보고서", () => {
     const wall = byId("trader-wall");
     expect(wall.ko).toContain("3");
-    expect(wall.ko).toContain("풀스크린 트레이딩 월");
+    expect(wall.ko).toContain("풀스크린 시장 보드");
     for (const piece of ["글로벌 8국 지수", "4분할 차트", "실시간 색 전환 히트맵", "자동 갱신", "관심종목"]) {
       expect(wall.ko, piece).toContain(piece);
     }

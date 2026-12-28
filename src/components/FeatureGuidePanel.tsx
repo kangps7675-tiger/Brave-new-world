@@ -220,7 +220,7 @@ const ECONOMY_GUIDE_SECTIONS_KO: GuideSection[] = [
     title: "물류 경보 · 근거 등급",
     steps: [
       "초크포인트 스트레스 양피지에도 「교차확인 / 얇음」 같은 근거 등급이 붙습니다. 투자 신호가 아니라 공개 관측이 얼마나 겹쳤는지입니다.",
-      "「왜?」로 왜 중요한지·얼마나 믿을지를 보고, 「관측에서 보기」로 3D 관측대로 넘어갈 수 있습니다. 전황 보고서는 여기 없습니다.",
+      "「왜?」로 왜 중요한지·얼마나 믿을지를 보고, 「인프라에서 보기」로 3D 화면으로 넘어갈 수 있습니다. 전황 보고서는 여기 없습니다.",
       "근거가 부족한 경보는 큰 양피지에 올리지 않습니다. 다 보여주기보다 읽을 만한 것만 강조합니다.",
     ],
   },
@@ -287,7 +287,7 @@ const ECONOMY_GUIDE_SECTIONS_EN: GuideSection[] = [
     title: "Logistics alerts · evidence grades",
     steps: [
       "Chokepoint stress parchments carry the same evidence grades (Checked / Thin…) — about overlapping public signals, not investment tips.",
-      "Why? explains why it matters and how solid it looks; View in Observe jumps to the 3D desk. No theater sitrep book here.",
+      "Why? explains why it matters and how solid it looks; View in Infra jumps to the 3D desk. No theater sitrep book here.",
       "Weak alerts stay off the hero parchment — we emphasize readable items, not everything collected.",
     ],
   },

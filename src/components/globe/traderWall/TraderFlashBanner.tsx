@@ -139,7 +139,7 @@ export const TraderFlashBanner = memo(function TraderFlashBanner({
           type="button"
           data-trader-flash-action="tactical"
           onClick={() => onGoTactical(hero)}
-          title={en ? "Switch to the tactical view (key 2)" : "전술창(2)으로 전환"}
+          title={en ? "Switch to the Conflict view (key 2)" : "분쟁 화면(2)으로 전환"}
           className={`rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-0.5 font-mono text-micro font-semibold leading-none text-cv-termText hover:border-cv-amber/70 hover:text-cv-amberText ${FOCUS_RING}`}
         >
           {en ? "Map ▸" : "지도 ▸"}
