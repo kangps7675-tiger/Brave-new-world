@@ -285,11 +285,13 @@ describe("KO / EN 라벨", () => {
       expect(globeModeLabel(id, "ko")).not.toBe(globeModeLabel(id, "en"));
       expect(globeModeDesc(id, "ko")).not.toBe(globeModeDesc(id, "en"));
     }
-    expect(globeModeLabel("observe", "ko")).toBe("관측창");
-    expect(globeModeLabel("tactical", "ko")).toBe("전술창");
-    expect(globeModeLabel("trader", "ko")).toBe("트레이더창");
-    expect(globeModeLabel("observe", "en")).toBe("Observe");
-    expect(globeModeToast("tactical", "ko")).toContain("전술창");
+    expect(globeModeLabel("observe", "ko")).toBe("인프라");
+    expect(globeModeLabel("tactical", "ko")).toBe("분쟁");
+    expect(globeModeLabel("trader", "ko")).toBe("시장");
+    expect(globeModeLabel("observe", "en")).toBe("Infra");
+    expect(globeModeLabel("tactical", "en")).toBe("Conflict");
+    expect(globeModeLabel("trader", "en")).toBe("Markets");
+    expect(globeModeToast("tactical", "ko")).toContain("분쟁");
     expect(globeModeToast("tactical", "ko")).toContain("UKMTO");
   });
 

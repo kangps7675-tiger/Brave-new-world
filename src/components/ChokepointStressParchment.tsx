@@ -140,7 +140,7 @@ export function ChokepointStressParchment({
                   onClick={onOpenObserve}
                   className="rounded-sm border border-teal-700/35 px-2 py-0.5 text-micro text-teal-900/80"
                 >
-                  {lang === "en" ? "View in Observe" : "관측에서 보기"}
+                  {lang === "en" ? "View in Infra" : "인프라에서 보기"}
                 </button>
               ) : null}
             </div>

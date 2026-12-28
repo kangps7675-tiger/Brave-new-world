@@ -45,7 +45,7 @@ describe("트레이더 심층 보드 — 정적 렌더", () => {
     const html = render();
     expect(html).toContain("data-trader-situation-board");
     expect(html).toContain('role="region"');
-    expect(html).toContain("트레이더 상황판");
+    expect(html).toContain("시장 심층 보드");
     expect(html).toContain("fixed inset-0");
     expect(html).toContain("z-[700]");
     expect(html).toContain("bg-cv-termBg");
@@ -122,7 +122,7 @@ describe("트레이더 심층 보드 — 정적 렌더", () => {
 
   it("영어 화면에서는 머리·카드 이름이 영어다", () => {
     const html = render({ lang: "en" });
-    expect(html).toContain("Trader situation board");
+    expect(html).toContain("Markets deep board");
     expect(html).toContain("Five straits · logistics stress");
     expect(html).toContain("Prediction markets · sharp moves");
     expect(html).toContain("Back to globe");

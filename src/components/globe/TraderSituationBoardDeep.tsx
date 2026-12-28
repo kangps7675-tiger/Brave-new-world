@@ -134,9 +134,9 @@ export type TraderSituationBoardDeepProps = {
 };
 
 const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
-  { id: "observe", key: "1", ko: "관측", en: "Observe" },
-  { id: "tactical", key: "2", ko: "전술", en: "Tactical" },
-  { id: "trader", key: "3", ko: "트레이더", en: "Trader" },
+  { id: "observe", key: "1", ko: "인프라", en: "Infra" },
+  { id: "tactical", key: "2", ko: "분쟁", en: "Conflict" },
+  { id: "trader", key: "3", ko: "시장", en: "Markets" },
 ];
 
 /** 국영 피드 기본값 — 매 렌더 새 배열을 만들지 않는다 */
@@ -306,8 +306,8 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
             ? "Deep board — 11 cards"
             : "심층 보드 — 11개 카드"
           : en
-            ? "Trader situation board"
-            : "트레이더 상황판"
+            ? "Markets deep board"
+            : "시장 심층 보드"
       }
       aria-hidden={hidden ? true : undefined}
       className={
@@ -346,7 +346,7 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
               CrossCheckGlobe / Mode 03
             </span>
             <h1 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
-              {en ? "Trader situation board" : "트레이더 상황판"}
+              {en ? "Markets deep board" : "시장 심층 보드"}
             </h1>
           </div>
           <div
@@ -373,11 +373,11 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
                     item.id === "trader"
                       ? onOpenWall
                         ? en
-                          ? "Back to the 3-column trading wall (key 3)"
-                          : "3단 트레이딩 월로 (키 3)"
+                          ? "Back to the Markets view (key 3)"
+                          : "시장 화면으로 (키 3)"
                         : en
-                          ? "Trader situation board (key 3)"
-                          : "트레이더 상황판 (키 3)"
+                          ? "Markets deep board (key 3)"
+                          : "시장 심층 보드 (키 3)"
                       : en
                         ? `Switch to ${item.en} mode (key ${item.key})`
                         : `${item.ko} 모드로 전환 (키 ${item.key})`
@@ -399,7 +399,7 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
               type="button"
               data-trader-board-close
               onClick={onClose}
-              title={en ? "Close the board and return to the globe (Observe mode)" : "보드를 닫고 지구본(관측 모드)으로 돌아가기"}
+              title={en ? "Close the board and return to the globe (Infra)" : "보드를 닫고 지구본(인프라)으로 돌아가기"}
               className={`${MODE_CHIP} border-cv-termLine bg-cv-termPanel text-cv-termText hover:border-cv-amber/60 hover:text-cv-amberText ${FOCUS_RING}`}
             >
               <span aria-hidden>✕</span>
@@ -410,11 +410,11 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
                 type="button"
                 data-trader-board-wall
                 onClick={onOpenWall}
-                title={en ? "Back to the 3-column trading wall (key 3)" : "3단 트레이딩 월로 (키 3)"}
+                title={en ? "Back to the Markets view (key 3)" : "시장 화면으로 (키 3)"}
                 className={`${MODE_CHIP} border-cv-amber/60 bg-cv-amber/10 text-cv-amberText hover:border-cv-amber ${FOCUS_RING}`}
               >
                 <span aria-hidden>◂</span>
-                <span>{en ? "Trading wall" : "트레이딩 월"}</span>
+                <span>{en ? "Markets" : "시장"}</span>
               </button>
             ) : null}
           </div>
