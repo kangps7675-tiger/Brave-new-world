@@ -77,12 +77,15 @@ describe("nasdaq100 — 구성 종목 데이터", () => {
     expect(overlap.every((row) => row.cik.length > 0)).toBe(true);
   });
 
-  it("S&P 500에 없는 15종목만 ICB 분류로 보탠다 — CIK는 지어내지 않고 비워 둔다", () => {
+  it("S&P 500에 없는 15종목만 ICB 분류로 보탠다 — CIK는 SEC company_tickers.json에서 확인한 10자리 값", () => {
     const extras = NASDAQ100_CONSTITUENTS.filter((row) => !sp500ByYahoo(row.yahoo));
     expect(extras.map((row) => row.symbol).sort()).toEqual(EXTRAS.slice().sort());
     for (const row of extras) {
-      expect(row.cik, row.symbol).toBe("");
+      expect(row.cik, row.symbol).toMatch(/^\d{10}$/);
     }
+    // 101종목 모두 CIK가 있다 — 지어낸 값 없이 2026-12-28 SEC company_tickers.json에서 확인
+    expect(NASDAQ100_CONSTITUENTS.every((row) => /^\d{10}$/.test(row.cik))).toBe(true);
+    expect(new Set(NASDAQ100_CONSTITUENTS.map((row) => row.cik)).size).toBe(100); // Alphabet A·C는 같은 CIK
     const asml = nasdaq100ByYahoo("ASML");
     expect(asml?.sector).toBe("tech");
     expect(asml?.industry).toBe("Industrial Machinery");
@@ -108,7 +111,7 @@ describe("nasdaq100 — 구성 종목 데이터", () => {
     );
     expect(parsed.map((row) => row.symbol)).toEqual(["NVDA", "ASML"]);
     expect(parsed[0]).toEqual(sp500ByYahoo("NVDA"));
-    expect(parsed[1].cik).toBe("");
+    expect(parsed[1].cik).toBe("0000937966");
   });
 });
 

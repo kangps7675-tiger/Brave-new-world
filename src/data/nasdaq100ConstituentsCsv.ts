@@ -6,7 +6,7 @@
  * 열: 종목코드|회사명|ICB 업종|ICB 세부 업종.
  * 시세·시가총액은 여기 넣지 않는다 — `/api/sp500-heatmap?universe=nasdaq100`이 Yahoo 시세로 채운다.
  * S&P 500 표에 이미 있는 86개 종목은 `src/lib/sp500.ts` 메타데이터(GICS·CIK)를 재사용하고,
- * 이 표의 ICB 분류는 S&P 500에 없는 15개 종목에만 쓴다. 읽기는 `src/lib/nasdaq100.ts`.
+ * 이 표의 ICB 분류는 S&P 500에 없는 15개 종목에만 쓴다. 그 15개의 CIK는 SEC company_tickers.json(2026-12-28)에서 확인한다.
  * 구성이 바뀌면 이 표만 고친다.
  */
 export const NASDAQ100_CONSTITUENTS_CSV = `ADBE|Adobe Inc.|Technology|Software

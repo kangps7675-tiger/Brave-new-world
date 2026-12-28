@@ -1360,6 +1360,55 @@ describe("트레이더 월 — 방송 스위치·메모·폴링 안전(소스 �
   });
 });
 
+describe("3 시장 개별 주식 클릭 → SEC 재무제표 드로어 배선", () => {
+  const board = read("./TraderSituationBoard.tsx");
+  const cols = read("./traderWall/TraderNewsColumns.tsx");
+  const drawer = read("./traderWall/StockFinancialsDrawer.tsx");
+
+  it("핵심 종목 미니 카드: 주식만 버튼으로 열리고 BTC·S&P 지수는 버튼이 아니다", () => {
+    const miniTickers = new Map<string, StockTickerItem>();
+    const mini = renderToStaticMarkup(
+      createElement(TraderMiniTickers, {
+        lang: "ko",
+        tickers: miniTickers,
+        onSelectSymbol: () => {},
+      }),
+    );
+    for (const symbol of ["005930.KS", "000660.KS", "TSM", "NVDA", "LMT", "XOM"]) {
+      expect(mini, symbol).toContain(`data-mini-ticker-open="${symbol}"`);
+    }
+    for (const symbol of ["BTC-USD", "^GSPC"]) {
+      expect(mini, symbol).not.toContain(`data-mini-ticker-open="${symbol}"`);
+    }
+    expect(mini).toContain('data-mini-ticker-target="foreign-equity"');
+    expect(mini).toContain('data-mini-ticker-target="sec"');
+    expect(mini).toContain("SEC 지원 안내 열기");
+    expect(mini).toContain("SEC EDGAR 재무제표 열기");
+  });
+
+  it("S&P 히트맵·검색·중국주식 타일은 기존 상세를 열면서 주식일 때만 재무제표 드로어를 연다", () => {
+    expect(board).toContain("import { StockFinancialsDrawer }");
+    expect(board).toContain("const [financialsSymbol, setFinancialsSymbol] = useState<string | null>(null);");
+    expect(board).toContain("const target = resolveTraderFinancialsTarget(symbol);");
+    expect(board).toContain('if (target.kind === "excluded") return;');
+    expect(board).toContain("onSelectSymbol={selectStockAsset}");
+    expect(board).toContain("onSelectSymbol={selectMarketAsset}");
+    expect(board).toContain("onSelectSymbol={openFinancialsForStock}");
+    expect(board).toContain("<StockFinancialsDrawer");
+    expect(board).toContain("onClose={closeFinancials}");
+    // 히어로 차트 월·하단 띠(금·은·환율)는 기존 selectSymbol 그대로 — 재무제표를 열지 않는다
+    expect(board).toContain("<TraderWallCharts");
+    expect(board).toContain("onSelectSymbol={selectSymbol}");
+    expect(board).toContain("<TraderBottomStrip lang={lang} tickers={quotes.tickers} onSelectSymbol={selectSymbol} />");
+    // 기존 S&P 500 모바일 섹터 드릴다운 클릭은 그대로(섹터 타일은 onSelectSymbol을 부르지 않는다)
+    expect(drawer).toContain("const dialogRef = useDialog<HTMLDivElement>");
+    expect(drawer).toContain('initialFocus: "[data-stock-financials-close]"');
+    expect(drawer).toContain("data-stock-financials-close");
+    expect(cols).toContain("resolveTraderFinancialsTarget(symbol)");
+    expect(cols).toContain('target.kind !== "excluded"');
+  });
+});
+
 describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
   const dashboard = read("../GlobeDashboard.tsx");
 

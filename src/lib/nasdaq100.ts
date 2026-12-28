@@ -8,7 +8,7 @@
  * S&P 500 표(`sp500.ts`)에 이미 있는 86개 종목은 이름·GICS 섹터·세부 산업·SEC CIK를 그대로 재사용한다.
  * S&P 500에 없는 15개(ANT·ARM·ASML·ALAB·CCEP·FER·MDLN·MELI·MSTR·NBIS·PDD·RKLB·SHOP·SPCX·TRI)만
  * Wikipedia 표의 ICB 업종을 GICS 11섹터 id로 옮기고 ICB 세부 업종을 산업 이름으로 쓴다.
- * 이 15개의 CIK는 확인 전이라 비워 둔다(값을 지어내지 않는다).
+ * 이 15개의 SEC CIK는 2026-12-28 `company_tickers.json`에서 확인한 값이다(아래 EXTRA_SEC_CIK).
  * 시세·시가총액은 여기 없다 — `/api/sp500-heatmap?universe=nasdaq100`이 Yahoo 시세로 채운다(추가 유료 API 0원).
  */
 
@@ -33,6 +33,25 @@ export type Nasdaq100Constituent = Sp500Constituent;
 
 /** 히트맵이 그리는 지수 — S&P 500(기본) 또는 나스닥 100 */
 export type HeatmapUniverse = "sp500" | "nasdaq100";
+
+/** S&P 500 표 밖 15종목의 SEC CIK — 2026-12-28 https://www.sec.gov/files/company_tickers.json 에서 확인 */
+const EXTRA_SEC_CIK: Readonly<Record<string, string>> = {
+  ANT: "0002130357",
+  ARM: "0001973239",
+  ASML: "0000937966",
+  ALAB: "0001736297",
+  CCEP: "0001650107",
+  FER: "0001468522",
+  MDLN: "0002046386",
+  MELI: "0001099590",
+  MSTR: "0001050446",
+  NBIS: "0001513845",
+  PDD: "0001737806",
+  RKLB: "0001819994",
+  SHOP: "0001594805",
+  SPCX: "0001181412",
+  TRI: "0001075124",
+};
 
 /** Wikipedia 표의 ICB 업종 → 화면의 GICS 11섹터 id */
 const ICB_TO_SECTOR: Readonly<Record<string, Sp500SectorId>> = {
@@ -76,7 +95,7 @@ export function parseNasdaq100Csv(csv: string): Nasdaq100Constituent[] {
       name,
       sector,
       industry: icbSubsector || icbIndustry,
-      cik: "",
+      cik: EXTRA_SEC_CIK[upper] ?? "",
     });
   }
   return out;
