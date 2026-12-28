@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STOCK_TICKER_SYMBOLS, TICKER_DISPLAY_NAMES, type StockTickerItem } from "@/lib/stockTickers";
+import { isKnownStockHistorySymbol } from "@/lib/stockHistory";
 import type { HeroBreakingItem, NewsStreamItem } from "@/lib/news/types";
 import type { MarketMacroEntry } from "@/lib/news/marketMacroNews";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
@@ -7,11 +8,16 @@ import {
   HEATMAP_FULL_SCALE_PCT,
   HEATMAP_MISSING_BG,
   HEATMAP_NEUTRAL_BG,
+  TRADER_MARKET_HISTORY_FAIL_TTL_MS,
+  TRADER_MARKET_HISTORY_INITIAL_BATCH,
+  TRADER_MARKET_HISTORY_PER_TICK,
+  TRADER_MARKET_HISTORY_TTL_MS,
   TRADER_WALL_CORE_PANELS,
   TRADER_WALL_GLOBAL_PANELS,
   TRADER_WALL_GROUPS,
   TRADER_WALL_HEATMAP_SECTORS,
   TRADER_WALL_HEATMAP_SYMBOLS,
+  TRADER_WALL_MARKET_PANELS,
   TRADER_WALL_MINI_TICKERS,
   TRADER_WALL_POLL_MS,
   TRADER_WALL_POLL_LABEL,
@@ -29,6 +35,7 @@ import {
   formatWallUpdatedTime,
   heatmapColorForChange,
   mergeTickerSnapshot,
+  pickTraderMarketHistoryDue,
   pickTraderWallTopBets,
   readDismissedTraderFlashIds,
   rememberDismissedTraderFlashId,
@@ -37,6 +44,7 @@ import {
   selectTraderWallFlashHero,
   shouldPollTraderWall,
   sparklineToPoints,
+  traderMarketWallSymbols,
   traderWallHistorySymbols,
   traderWallPanels,
   wallQuoteTone,
@@ -626,5 +634,63 @@ describe("트레이더 월 — 폴리마켓 TOP · FLASH 판정 · 닫은 id", (
     expect(readDismissedTraderFlashIds().has("x")).toBe(true);
     __resetDismissedTraderFlashForTests();
     expect(readDismissedTraderFlashIds().has("x")).toBe(false);
+  });
+});
+
+/* ── 히어로 아래 「선물 · 옵션 · 중국주식」 호가창 (2026-12-28) ───────────────────── */
+
+describe("히어로 아래 호가창 — 선물·옵션·중국주식 패널과 15분 봉 예산", () => {
+  it("세 묶음(선물 19 · 옵션 6 · 중국주식 9)이고 행 id는 겹치지 않는다", () => {
+    expect(TRADER_WALL_MARKET_PANELS.map((p) => p.id)).toEqual(["futures", "options", "china"]);
+    expect(TRADER_WALL_MARKET_PANELS.map((p) => p.rows.length)).toEqual([19, 6, 9]);
+    const rowIds = TRADER_WALL_MARKET_PANELS.flatMap((p) => p.rows.map((r) => r.id));
+    expect(new Set(rowIds).size).toBe(rowIds.length);
+    // 히어로 차트 월의 행 id와도 겹치지 않는다(타일 key·data-wall-row 구분)
+    const heroIds = new Set([...TRADER_WALL_CORE_PANELS, ...TRADER_WALL_GLOBAL_PANELS].flatMap((p) => p.rows.map((r) => r.id)));
+    for (const id of rowIds) expect(heroIds.has(id), id).toBe(false);
+    // 모든 행에 심볼이 있고, 라벨이 한·영 모두 있다
+    for (const row of TRADER_WALL_MARKET_PANELS.flatMap((p) => p.rows)) {
+      expect(row.symbol, row.id).toBeTruthy();
+      expect(row.labelKo.length).toBeGreaterThan(0);
+      expect(row.labelEn.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("심볼은 전부 기존 시세·15분 봉 이력 API가 아는 심볼이다(가짜·미지원 심볼 0건)", () => {
+    const known = new Set(STOCK_TICKER_SYMBOLS.map((s) => s.symbol));
+    const symbols = traderMarketWallSymbols();
+    expect(symbols.length).toBe(34);
+    expect(new Set(symbols).size).toBe(symbols.length);
+    for (const symbol of symbols) {
+      expect(known.has(symbol), symbol).toBe(true);
+      expect(isKnownStockHistorySymbol(symbol), symbol).toBe(true);
+    }
+  });
+
+  it("15분 봉 예산 — 첫 틱 14건·그 뒤 틱당 8건으로 IP당 60건/분 한도 안에 나눠 받는다", () => {
+    expect(TRADER_MARKET_HISTORY_INITIAL_BATCH).toBe(14);
+    expect(TRADER_MARKET_HISTORY_PER_TICK).toBe(8);
+    // 히어로 차트 월(12~14건/30초 = 24~28건/분) + 아래 호가창(8건/30초 = 16건/분) < 60건/분
+    expect(28 + TRADER_MARKET_HISTORY_PER_TICK * 2).toBeLessThan(60);
+    const symbols = traderMarketWallSymbols();
+    const empty = new Map<string, { at: number; status: "loading" | "ready" | "failed" }>();
+    const first = pickTraderMarketHistoryDue(empty, symbols, 1_000, TRADER_MARKET_HISTORY_INITIAL_BATCH);
+    expect(first).toHaveLength(TRADER_MARKET_HISTORY_INITIAL_BATCH);
+    expect(first[0]).toBe(symbols[0]);
+  });
+
+  it("pickTraderMarketHistoryDue — 새 심볼·묵은 심볼은 받고, 신선한 심볼은 건너뛴다", () => {
+    const now = 1_000_000;
+    const cache = new Map<string, { at: number; status: "loading" | "ready" | "failed" }>([
+      ["A", { at: now - 1_000, status: "ready" }], // 신선
+      ["B", { at: now - TRADER_MARKET_HISTORY_TTL_MS, status: "ready" }], // 3분 지나 묵음
+      ["C", { at: now - 30_000, status: "failed" }], // 실패 직후(1분 안) → 건너뜀
+      ["D", { at: now - TRADER_MARKET_HISTORY_FAIL_TTL_MS, status: "failed" }], // 실패 1분 지나 재시도
+    ]);
+    expect(pickTraderMarketHistoryDue(cache, ["A", "B", "C", "D", "E"], now, 10)).toEqual(["E", "B", "D"]);
+    // 오래된 것부터, 예산만큼만
+    expect(pickTraderMarketHistoryDue(cache, ["A", "B", "C", "D", "E"], now, 1)).toEqual(["E"]);
+    expect(pickTraderMarketHistoryDue(cache, ["A"], now, 5)).toEqual([]);
+    expect(pickTraderMarketHistoryDue(cache, ["E"], now, 0)).toEqual([]);
   });
 });

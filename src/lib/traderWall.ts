@@ -213,6 +213,129 @@ export function traderWallHistorySymbols(group: TraderWallGroupId): string[] {
   return out;
 }
 
+/* ── 히어로 바로 아래 「선물 · 옵션 · 중국주식」 호가창 (2026-12-28 필성) ──────────────────
+ *
+ * 3키 트레이딩 월의 히어로 차트 월(`TraderWallCharts`)과 **같은 봉 타일**을 그대로 쓴다.
+ * 그래서 행 모양도 `TraderWallChartRow` 그대로다. 심볼은 전부 기존 `/api/stock-tickers`의
+ * 무료 시세 목록(STOCK_TICKER_SYMBOLS)과 `/api/stock-tickers/history?timeframe=1D`가 답하는 심볼만 쓴다.
+ * 값이 없으면 타일이 「미확인」·「—」로 두고 숫자를 지어내지 않는다.
+ * 개별 옵션 체인(행사가·만기·콜/풋 호가)은 무료 시세에 없어 담지 않았다 — 변동성·꼬리위험 지수만.
+ */
+
+export const TRADER_WALL_MARKET_PANELS: readonly TraderWallPanel[] = [
+  {
+    id: "futures",
+    titleKo: "선물",
+    titleEn: "Futures",
+    rows: [
+      { id: "fut-es", labelKo: "S&P 500 선물", labelEn: "S&P 500 futures", symbol: "ES=F" },
+      { id: "fut-nq", labelKo: "나스닥100 선물", labelEn: "Nasdaq 100 futures", symbol: "NQ=F" },
+      { id: "fut-ym", labelKo: "다우 선물", labelEn: "Dow futures", symbol: "YM=F" },
+      { id: "fut-rty", labelKo: "러셀 2000 선물", labelEn: "Russell 2000 futures", symbol: "RTY=F" },
+      { id: "fut-cl", labelKo: "WTI 원유", labelEn: "WTI crude", symbol: "CL=F" },
+      { id: "fut-bz", labelKo: "브렌트유", labelEn: "Brent crude", symbol: "BZ=F" },
+      { id: "fut-ng", labelKo: "천연가스", labelEn: "Natural gas", symbol: "NG=F" },
+      { id: "fut-ho", labelKo: "난방유", labelEn: "Heating oil", symbol: "HO=F" },
+      { id: "fut-rb", labelKo: "가솔린 RBOB", labelEn: "Gasoline RBOB", symbol: "RB=F" },
+      { id: "fut-gc", labelKo: "금 선물", labelEn: "Gold futures", symbol: "GC=F" },
+      { id: "fut-si", labelKo: "은 선물", labelEn: "Silver futures", symbol: "SI=F" },
+      { id: "fut-hg", labelKo: "구리 선물", labelEn: "Copper futures", symbol: "HG=F" },
+      { id: "fut-pl", labelKo: "백금 선물", labelEn: "Platinum futures", symbol: "PL=F" },
+      { id: "fut-pa", labelKo: "팔라듐 선물", labelEn: "Palladium futures", symbol: "PA=F" },
+      { id: "fut-zw", labelKo: "밀 선물", labelEn: "Wheat futures", symbol: "ZW=F" },
+      { id: "fut-zc", labelKo: "옥수수 선물", labelEn: "Corn futures", symbol: "ZC=F" },
+      { id: "fut-zs", labelKo: "대두 선물", labelEn: "Soybean futures", symbol: "ZS=F" },
+      { id: "fut-zb", labelKo: "미 국채 30년 선물", labelEn: "US 30Y Treasury futures", symbol: "ZB=F" },
+      { id: "fut-zn", labelKo: "미 국채 10년 선물", labelEn: "US 10Y Treasury futures", symbol: "ZN=F" },
+    ],
+  },
+  {
+    id: "options",
+    titleKo: "옵션 · 변동성",
+    titleEn: "Options · volatility",
+    rows: [
+      { id: "opt-vix", labelKo: "VIX", labelEn: "VIX", symbol: "^VIX" },
+      { id: "opt-vxn", labelKo: "VXN 나스닥 변동성", labelEn: "VXN · Nasdaq volatility", symbol: "^VXN" },
+      { id: "opt-ovx", labelKo: "OVX 원유 변동성", labelEn: "OVX · Crude volatility", symbol: "^OVX" },
+      { id: "opt-gvz", labelKo: "GVZ 금 변동성", labelEn: "GVZ · Gold volatility", symbol: "^GVZ" },
+      { id: "opt-skew", labelKo: "SKEW 꼬리위험", labelEn: "SKEW · tail risk", symbol: "^SKEW" },
+      { id: "opt-vix3m", labelKo: "VIX3M 3개월", labelEn: "VIX3M · 3-month", symbol: "^VIX3M" },
+    ],
+  },
+  {
+    id: "china",
+    titleKo: "중국주식",
+    titleEn: "China stocks",
+    rows: [
+      { id: "cn-sse", labelKo: "상하이종합", labelEn: "Shanghai composite", symbol: "000001.SS" },
+      { id: "cn-hsi", labelKo: "항셍지수", labelEn: "Hang Seng", symbol: "^HSI" },
+      { id: "cn-fxi", labelKo: "중국 대형주 ETF", labelEn: "China large-cap ETF", symbol: "FXI" },
+      { id: "cn-baba", labelKo: "알리바바", labelEn: "Alibaba", symbol: "BABA" },
+      { id: "cn-tencent", labelKo: "텐센트", labelEn: "Tencent", symbol: "0700.HK" },
+      { id: "cn-smic", labelKo: "SMIC", labelEn: "SMIC", symbol: "0981.HK" },
+      { id: "cn-byd", labelKo: "비야디", labelEn: "BYD", symbol: "1211.HK" },
+      { id: "cn-cnooc", labelKo: "CNOOC", labelEn: "CNOOC", symbol: "0883.HK" },
+      { id: "cn-bidu", labelKo: "바이두", labelEn: "Baidu", symbol: "BIDU" },
+    ],
+  },
+];
+
+/** 히어로 아래 호가창 타일의 심볼 목록(중복 제거) — 15분 봉 이력 수집이 이 목록을 본다 */
+export function traderMarketWallSymbols(): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const panel of TRADER_WALL_MARKET_PANELS) {
+    for (const row of panel.rows) {
+      if (!row.symbol || seen.has(row.symbol)) continue;
+      seen.add(row.symbol);
+      out.push(row.symbol);
+    }
+  }
+  return out;
+}
+
+/* ── 아래 호가창 15분 봉 이력 예산 ─────────────────────────────────────────
+ * `/api/stock-tickers/history`는 IP당 60건/분 제한(`RATE_PRESETS.stockHistory`)이고,
+ * 히어로 차트 월이 이미 30초마다 12~14건(분당 24~28건)을 쓴다.
+ * 그래서 아래 호가창은 한 번에 34건을 몰아 받지 않고 틱마다 예산만큼만 나눠 받는다:
+ *  - 첫 틱 14건 → 그 뒤 30초 틱마다 8건(분당 16건) → 히어로와 합쳐도 분당 40~44건 < 60건.
+ *  - 서버 캐시(1D 이력 3분)가 신선한 동안은 다시 받지 않고, 실패한 심볼은 1분 뒤에 다시 본다.
+ *  - 히어로 차트 월이 이미 받는 심볼(현재 묶음)은 호출부에서 빼고 넘긴다.
+ */
+
+export const TRADER_MARKET_HISTORY_TTL_MS = 3 * 60_000;
+export const TRADER_MARKET_HISTORY_FAIL_TTL_MS = 60_000;
+export const TRADER_MARKET_HISTORY_INITIAL_BATCH = 14;
+export const TRADER_MARKET_HISTORY_PER_TICK = 8;
+
+export type TraderMarketHistoryCacheRow = {
+  /** 마지막으로 받아 본 시각(epoch ms) */
+  at: number;
+  status: "loading" | "ready" | "failed";
+};
+
+/** 다음 틱에 15분 봉을 받아야 할 심볼 — 없는 것 · 묵은 것 · 실패한 것을 오래된 순으로 최대 budget개 */
+export function pickTraderMarketHistoryDue(
+  cache: ReadonlyMap<string, TraderMarketHistoryCacheRow>,
+  symbols: readonly string[],
+  now: number,
+  budget: number,
+): string[] {
+  if (budget <= 0) return [];
+  const due: Array<{ symbol: string; at: number }> = [];
+  for (const symbol of symbols) {
+    const hit = cache.get(symbol);
+    if (!hit) {
+      due.push({ symbol, at: 0 });
+      continue;
+    }
+    const ttl = hit.status === "failed" ? TRADER_MARKET_HISTORY_FAIL_TTL_MS : TRADER_MARKET_HISTORY_TTL_MS;
+    if (now - hit.at >= ttl) due.push({ symbol, at: hit.at });
+  }
+  due.sort((a, b) => a.at - b.at);
+  return due.slice(0, budget).map((row) => row.symbol);
+}
+
 /* ── 좌측 핵심 종목 미니 카드 ─────────────────────────────────── */
 
 export const TRADER_WALL_MINI_TICKERS: readonly string[] = [

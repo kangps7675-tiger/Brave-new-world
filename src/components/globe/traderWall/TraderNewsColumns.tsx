@@ -1,11 +1,12 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import { formatTickerPrice, tickerDisplayName } from "@/lib/stockTickers";
 import { changeTone, formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
+import { useTraderCardArrival } from "@/components/globe/traderWall/useTraderCardArrival";
 import {
   TRADER_WALL_MINI_TICKERS,
   formatWallChangePct,
@@ -99,6 +100,12 @@ export const TraderNewsBullets = memo(function TraderNewsBullets({
 }) {
   const en = lang === "en";
   const now = Date.now();
+  /** 좌측 속보 불릿 id 들 — 뉴스 모델이 갱신돼 새 id가 들어온 것만 흰 깜빡임 → 적재 모션(초기 로드 0건) */
+  const bulletIds = useMemo(
+    () => NEWS_KINDS.flatMap(({ kind }) => model[kind].map((item) => item.id)),
+    [model],
+  );
+  const arriving = useTraderCardArrival(bulletIds);
   return (
     <div data-trader-news-bullets className="flex min-h-0 flex-col gap-1.5">
       {NEWS_KINDS.map(({ kind, ko, en: enLabel }) => {
@@ -115,7 +122,11 @@ export const TraderNewsBullets = memo(function TraderNewsBullets({
             ) : (
               <ul className="mt-0.5 space-y-0.5">
                 {items.map((item) => (
-                  <li key={item.id} className="min-w-0">
+                  <li
+                    key={item.id}
+                    data-trader-card-arrive={arriving.has(item.id) ? "1" : undefined}
+                    className={`relative min-w-0 rounded-[2px] ${arriving.has(item.id) ? "cv-trader-card-arrive" : ""}`}
+                  >
                     <button
                       type="button"
                       data-news-bullet={item.id}

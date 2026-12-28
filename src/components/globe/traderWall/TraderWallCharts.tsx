@@ -137,7 +137,7 @@ function WallCandleChart({
   );
 }
 
-const TraderWallChartTile = memo(function TraderWallChartTile({
+export const TraderWallChartTile = memo(function TraderWallChartTile({
   lang,
   row,
   ticker,
