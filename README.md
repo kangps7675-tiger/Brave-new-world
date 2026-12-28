@@ -51,7 +51,9 @@
 | `/chokepoints/[slug]` | (주소마다 다름) |
 | `/corrections` | — |
 | `/e/[id]` | (주소마다 다름) |
+| `/en` | — |
 | `/investigate` | Article check · CrossCheckGlobe |
+| `/ko` | — |
 | `/korea` | 한국 시사점 브리핑 |
 | `/landing` | CrossCheckGlobe — 지정학 속보, 어디까지 확인됐을까 |
 | `/lead-record` | — |
