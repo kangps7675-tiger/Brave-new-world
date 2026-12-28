@@ -39,7 +39,20 @@ describe("속보 도착음과 배너의 짝", () => {
     );
     expect(sound.breaking).toHaveBeenCalledTimes(1);
     expect(sound.breaking.mock.calls[0]![0]).toBe("geo");
+    // 직접 공습 속보 — 초긴급이라 군용 비상경보를 함께 울리라고 알린다
+    expect(sound.breaking.mock.calls[0]![1]).toMatchObject({ criticalMilitaryAlarm: true });
     expect(sound.tick).not.toHaveBeenCalled();
+  });
+
+  it("초긴급이 아닌 지정학 속보는 모스만 — criticalMilitaryAlarm=false로 넘긴다", () => {
+    noteArrivalSnapshot({ news: [news("a", "기존 소식")], db: counts() }, BASE);
+    noteArrivalSnapshot(
+      { news: [news("b", "Russia tests new hypersonic missile"), news("a", "기존 소식")], db: counts() },
+      later,
+    );
+    expect(sound.breaking).toHaveBeenCalledTimes(1);
+    expect(sound.breaking.mock.calls[0]![0]).toBe("geo");
+    expect(sound.breaking.mock.calls[0]![1]).toMatchObject({ criticalMilitaryAlarm: false });
   });
 
   it("거시경제 큰 속보는 입금음 갈래로 울린다", () => {
