@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from "react";
 import { LanguagePickButtons } from "@/components/LanguagePickButtons";
-import { landingCopy } from "@/components/landing/landingCopy";
 import { VerdictGlobeEmblemSymbol } from "@/components/VerdictGlobeEmblem";
 import { brandName } from "@/lib/brand";
 import { publishLandingLanguage } from "@/lib/landingLanguage";
@@ -150,6 +149,117 @@ export const LANDING_ARCHITECTURE_ANCHOR_ID = "landing-flow-title";
 
 /** 히어로 「3모드 둘러보기」가 내려갈 3모드 절(SEC 00-A THREE VIEWS) 제목 id */
 export const LANDING_VIEWS_ANCHOR_ID = "landing-views-title";
+
+/**
+ * 2026-12-28 A안 히어로 문구 — `인프라, 분쟁, 시장. 한 화면에.` / `Infra. Conflict. Markets. One screen.`
+ *
+ * `/` 360° 랜딩 히어로가 쓰는 문구다. 초록색 `/landing` 페이지의 `landingCopy.ts`와는 따로 둔다
+ * (그 페이지는 되돌렸다). 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다.
+ *
+ * 숫자는 코드에서 확인한 값만 쓴다: 공식 LIVE 21곳(`OFFICIAL_LIVE_AUTO_CHANNELS` = 중앙은행 5 +
+ * 정부기관 16), S&P 500 503종목(`SP500_CONSTITUENTS`), 선물 19·옵션·변동성 6·중국주식 9타일
+ * (`TRADER_WALL_MARKET_PANELS`). `LanguageGateOverlay.test.ts`가 코드의 실제 수와 대조한다.
+ * 매수·매도·수익 보장 뉘앙스는 쓰지 않고, 시장 화면은 읽기 전용이라고 적는다.
+ */
+export type LandingHeroCopy = {
+  titleLead: string;
+  titleAccent: string;
+  titleTrail: string;
+  body: string;
+  ctaOpen: string;
+  ctaModes: string;
+};
+
+export const LANDING_HERO_COPY: Record<LabelLanguage, LandingHeroCopy> = {
+  ko: {
+    titleLead: "인프라, 분쟁, 시장.",
+    titleAccent: "한 화면에",
+    titleTrail: ".",
+    body: "키 하나로 1 인프라, 2 분쟁, 3 시장을 오갑니다. 해저케이블·항로·에너지 인프라, 전선·드론·함정·교차검증, 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장이 한 터미널에 다 있습니다.",
+    ctaOpen: "지금 터미널 열기 (무료)",
+    ctaModes: "3모드 둘러보기",
+  },
+  en: {
+    titleLead: "Infra. Conflict. Markets.",
+    titleAccent: "One screen",
+    titleTrail: ".",
+    body: "One key moves between 1 Infra, 2 Conflict and 3 Markets. Undersea cables and sea lanes, energy infrastructure, front lines, drones, ships and cross-checks, a 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels and Polymarket · Kalshi prediction markets all sit in one terminal.",
+    ctaOpen: "Open the terminal (free)",
+    ctaModes: "See the 3 views",
+  },
+};
+
+export type LandingViewsItem = {
+  key: "1" | "2" | "3";
+  label: string;
+  tag: string;
+  body: string;
+  chips: readonly string[];
+};
+
+export type LandingViewsCopy = {
+  title: string;
+  body: string;
+  items: readonly LandingViewsItem[];
+};
+
+/** 「3모드 둘러보기」가 내려가는 SEC 00-A — 1 인프라 · 2 분쟁 · 3 시장 (한/영 짝) */
+export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
+  ko: {
+    title: "키 하나로 오가는 세 화면.",
+    body: "1 인프라, 2 분쟁, 3 시장. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
+    items: [
+      {
+        key: "1",
+        label: "인프라",
+        tag: "OSINT 지도",
+        body: "인텔 다크 지도에 해저케이블·해상 항로·AI 데이터센터·IXP·파이프라인·LNG 터미널·정유시설·발전소·대형 댐이 깔립니다. 위성 열점(FIRMS), 군용기 ADS-B, GPS 교란, 항모·핵잠·전군 편제가 같이 켜집니다.",
+        chips: ["해저케이블", "해상 항로", "데이터센터·IXP", "파이프라인·전력망", "LNG·정유", "위성 열점·GPS"],
+      },
+      {
+        key: "2",
+        label: "분쟁",
+        tag: "실시간",
+        body: "우크라이나 전선과 본토 타격, 예멘–사우디·홍해 전장, 유럽 드론 피격, 공습·미사일 낙하, UKMTO 해상 경보, 위성 열감지를 진영색 위에 겹칩니다. 오른쪽 속보창에서 확인 상태를 붙여 교차검증합니다.",
+        chips: ["우크라 전선·본토 타격", "예멘–사우디·홍해", "드론·공습·미사일", "UKMTO 해상 경보", "진영색", "교차검증 속보"],
+      },
+      {
+        key: "3",
+        label: "시장",
+        tag: "상황판",
+        body: "15분 봉 차트 월과 글로벌 지수, S&P 500 503종목 히트맵, 선물 19·옵션·변동성 6·중국주식 9타일, 공식 LIVE 방송 21곳, 폴리마켓·칼시 예측시장을 한 화면에 놓습니다. 방송은 켤 때만 나오고, 매매를 권하지 않습니다.",
+        chips: ["15분 봉 차트 월", "S&P 500 503종목", "선물 19 · 옵션 6 · 중국 9", "공식 LIVE 21곳", "폴리마켓·칼시"],
+      },
+    ],
+  },
+  en: {
+    title: "Three views, one key.",
+    body: "1 Infra, 2 Conflict, 3 Markets. One number key moves between them on the same globe. The markets view is read-only and recommends no trades.",
+    items: [
+      {
+        key: "1",
+        label: "Infra",
+        tag: "OSINT map",
+        body: "A dark intel map with undersea cables, sea lanes, AI data centers, IXPs, pipelines, LNG terminals, refineries, power plants and large dams. Satellite heat (FIRMS), military ADS-B, GPS jamming, carriers, nuclear subs and order of battle come on with it.",
+        chips: ["Undersea cables", "Sea lanes", "Data centers · IXP", "Pipelines · grid", "LNG · refineries", "FIRMS · GPS"],
+      },
+      {
+        key: "2",
+        label: "Conflict",
+        tag: "Live",
+        body: "Ukraine's front line and strikes inside Russia, Yemen–Saudi and the Red Sea, European drone incidents, airstrikes and missile tracks, UKMTO warnings and satellite heat over faction colors. The right-hand news panel keeps each item's verification status.",
+        chips: ["Ukraine front · strikes", "Yemen–Saudi · Red Sea", "Drones · strikes · missiles", "UKMTO warnings", "Faction colors", "Verified news"],
+      },
+      {
+        key: "3",
+        label: "Markets",
+        tag: "Situation board",
+        body: "A 15-minute candlestick chart wall and global indices, a 503-stock S&P 500 heatmap, 19 futures, 6 options and volatility and 9 China stock tiles, 21 official live channels and Polymarket · Kalshi prediction markets on one screen. Broadcast stays off until you turn it on, and nothing here recommends a trade.",
+        chips: ["15m candle chart wall", "503 S&P 500 stocks", "19 futures · 6 options · 9 China", "21 official live channels", "Polymarket · Kalshi"],
+      },
+    ],
+  },
+};
 
 /** 섹션 1 — 물리 신호가 먼저 움직이는 네 갈래 (제품 레이어에 있는 소스만) */
 const PHYSICAL_SIGNALS = [
@@ -650,14 +760,10 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     publishLandingLanguage(next);
   }, []);
   const isEn = mode === "en";
-  // 2026-12-28 A안 히어로 — `/landing`과 같은 `landingCopy` 문구를 그대로 쓴다(한 출처).
-  const copyKo = landingCopy("ko");
-  const copyEn = landingCopy("en");
-  const heroKo = copyKo.hero;
-  const heroEn = copyEn.hero;
-  const heroActive = isEn ? heroEn : heroKo;
-  const modesKo = copyKo.modes;
-  const modesEn = copyEn.modes;
+  // 2026-12-28 A안 히어로 — 이 파일의 LANDING_HERO_COPY / LANDING_VIEWS_COPY만 쓴다.
+  const heroActive = LANDING_HERO_COPY[isEn ? "en" : "ko"];
+  const viewsKo = LANDING_VIEWS_COPY.ko;
+  const viewsEn = LANDING_VIEWS_COPY.en;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
@@ -966,13 +1072,13 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             <div className="flex h-full items-end px-4 pb-4 sm:px-7 sm:pb-5">
               <div className="max-w-2xl" data-landing-hero-copy>
                 <p className="flex flex-wrap items-center gap-1.5 font-mono text-micro uppercase tracking-[0.14em] text-amber-200/90">
-                  {modesKo.items.map((item, index) => (
+                  {viewsKo.items.map((item, index) => (
                     <span
                       key={item.key}
                       className="inline-flex items-center gap-1 border border-amber-300/50 bg-[#02040a]/80 px-1.5 py-0.5"
                     >
                       <span className="tabular-nums text-amber-300">{item.key}</span>
-                      {isEn ? modesEn.items[index]!.label : item.label}
+                      {isEn ? viewsEn.items[index]!.label : item.label}
                     </span>
                   ))}
                 </p>
@@ -1079,19 +1185,19 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               <SectionHead
                 code="SEC 00-A // THREE VIEWS"
                 tag={isEn ? "1 Infra · 2 Conflict · 3 Markets" : "1 인프라 · 2 분쟁 · 3 시장"}
-                title={modesKo.title}
-                titleEn={modesEn.title}
+                title={viewsKo.title}
+                titleEn={viewsEn.title}
                 titleId={LANDING_VIEWS_ANCHOR_ID}
                 isEn={isEn}
               />
               <BilingualLines
-                pair={orderLandingPair(isEn, modesKo.body, modesEn.body)}
+                pair={orderLandingPair(isEn, viewsKo.body, viewsEn.body)}
                 primaryClassName="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75"
                 secondaryClassName="mt-2 max-w-3xl text-meta leading-relaxed text-white/55"
               />
               <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 lg:grid-cols-3">
-                {modesKo.items.map((koItem, index) => {
-                  const enItem = modesEn.items[index]!;
+                {viewsKo.items.map((koItem, index) => {
+                  const enItem = viewsEn.items[index]!;
                   return (
                     <li key={koItem.key} className="landing-terminal-panel bg-[#040a14] p-5">
                       <div className="flex items-baseline justify-between gap-2 font-mono text-micro uppercase tracking-[0.16em]">

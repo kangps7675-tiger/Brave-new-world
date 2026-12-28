@@ -8,13 +8,10 @@ import { DEEP_REPORT_CATEGORIES } from "@/lib/deepReportCategories";
 const HANGUL = /[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f]/;
 
 /**
- * 랜딩 문구 — 2026-12-28 A안(`인프라, 분쟁, 시장. 한 화면에.`)으로 히어로를 갈아엎은 관제판 한 장.
+ * 랜딩 문구 — 2026-12-15 Base44 시안으로 개편한 관제판 한 장.
  *
  * 지키는 것
  *  - 한·영 모두 빈 문구가 없다.
- *  - 첫 화면은 A안 — `1 인프라 · 2 분쟁 · 3 시장`, 메인 CTA `지금 터미널 열기 (무료)`,
- *    보조 CTA `3모드 둘러보기`, 숫자는 코드에서 확인한 값만(공식 LIVE 21곳, S&P 500 503종목,
- *    선물 19·옵션 6·중국 9타일, 길목 8곳).
  *  - 확인 상태 네 칸의 이름과 뜻은 제품 판정(`flashVerdict`)과 같은 말을 쓴다. 랜딩만 다른
  *    말을 쓰면 같은 소식을 두 등급으로 읽게 된다(2026-12-13 지적).
  *  - 시안에 있던, 화면에 없는 숫자를 쓰지 않는다(`111 live data endpoints`, `/case/1042`).
@@ -49,27 +46,21 @@ describe("랜딩 문구", () => {
     expect(en.openGlobe).toBe("Open the globe");
   });
 
-  it("첫 화면은 A안 — 인프라·분쟁·시장이 한 화면에 이어지고, CTA는 터미널 열기와 3모드 둘러보기다", () => {
+  it("첫 화면은 독자가 이미 겪은 일부터 짚는다 — 먼저 온 속보가 틀리는 순간", () => {
     const ko = landingCopy("ko");
     const en = landingCopy("en");
-    const koTitle = `${ko.hero.titleLead} ${ko.hero.titleAccent}${ko.hero.titleTrail}`;
-    const enTitle = `${en.hero.titleLead} ${en.hero.titleAccent}${en.hero.titleTrail}`;
-    expect(koTitle).toBe("인프라, 분쟁, 시장. 한 화면에.");
-    expect(enTitle).toBe("Infra. Conflict. Markets. One screen.");
-    expect(ko.hero.ctaOpen).toBe("지금 터미널 열기 (무료)");
-    expect(en.hero.ctaOpen).toBe("Open the terminal (free)");
-    expect(ko.hero.ctaModes).toBe("3모드 둘러보기");
-    expect(en.hero.ctaModes).toBe("See the 3 views");
-    // 핵심 메시지 — 3모드와 실제로 있는 것만 적는다
-    for (const phrase of ["1 인프라", "2 분쟁", "3 시장", "15분 봉", "공식 LIVE 21곳", "폴리마켓"]) {
-      expect(ko.hero.body, phrase).toContain(phrase);
-    }
-    for (const phrase of ["1 Infra", "2 Conflict", "3 Markets", "15-minute", "21 official live", "Polymarket"]) {
-      expect(en.hero.body, phrase).toContain(phrase);
-    }
-    // 유사투자자문업 선 — 매수·매도·수익 보장 뉘앙스 금지
-    expect(ko.hero.body).not.toMatch(/매수|매도|수익/);
-    expect(en.hero.body).not.toMatch(/\b(buy|sell|profit|guarantee)\b/i);
+    const koTitle = `${ko.hero.titleLead}${ko.hero.titleAccent}${ko.hero.titleTrail}`;
+    const enTitle = `${en.hero.titleLead}${en.hero.titleAccent}${en.hero.titleTrail}`;
+    expect(koTitle).toContain("속보");
+    expect(koTitle).toContain("틀립니다");
+    expect(enTitle).toContain("first report");
+    expect(enTitle).toContain("often wrong");
+    // 문제를 짚은 다음 줄에서 무엇을 하는지 말하고, 판정 네 칸 이름을 그대로 적는다
+    expect(ko.hero.body).toContain("지구본");
+    expect(ko.hero.body).toContain("원문");
+    expect(ko.hero.body).toContain("자료 없음");
+    expect(en.hero.body).toContain("3D globe");
+    expect(en.hero.body).toContain("no data");
   });
 
   it("학습형 표현을 쓰지 않는다", () => {
@@ -113,89 +104,15 @@ describe("랜딩 문구", () => {
     expect(leaked).toEqual([]);
   });
 
-  it("상단 메뉴 다섯은 3모드 → 판정 기준 → 브리핑 순으로, 페이지 안의 절을 가리킨다", () => {
+  it("상단 메뉴 다섯은 모두 이 페이지 안의 절을 가리킨다", () => {
     const ko = landingCopy("ko");
     const ids = ko.nav.map((item) => item.id);
-    expect(ids).toEqual(["mode-infra", "mode-conflict", "mode-markets", "verification", "briefing"]);
-    expect(ko.nav.map((item) => item.label)).toEqual([
-      "1 인프라",
-      "2 분쟁",
-      "3 시장",
-      "판정 기준",
-      "브리핑",
-    ]);
-    expect(landingCopy("en").nav.map((item) => item.label)).toEqual([
-      "1 Infra",
-      "2 Conflict",
-      "3 Markets",
-      "Grading",
-      "Briefings",
-    ]);
-    expect(landingCopy("en").nav.map((item) => item.id)).toEqual(ids);
-    // 앞의 셋은 3모드 절 카드의 id와 같고, 나머지 절은 LandingContent에 실제로 있다
-    expect(ko.modes.items.map((mode) => mode.id)).toEqual(ids.slice(0, 3));
-    const content = readFileSync(new URL("./LandingContent.tsx", import.meta.url), "utf8");
-    expect(content).toContain('id="modes"');
-    expect(content).toContain('id="verification"');
-    expect(content).toContain('id="briefing"');
-  });
-
-  it("3모드는 1 인프라 · 2 분쟁 · 3 시장 세 칸이고, 숫자는 코드의 실제 수와 같다", async () => {
-    const { OFFICIAL_LIVE_AUTO_CHANNELS } = await import("@/lib/traderLiveTv");
-    const { SP500_CONSTITUENTS } = await import("@/lib/sp500");
-    const { TRADER_WALL_MARKET_PANELS } = await import("@/lib/traderWall");
-    const { CHOKEPOINTS } = await import("@/data/chokepoints");
-    const { GLOBE_MODES } = await import("@/lib/globeModes");
-
-    // 코드에서 직접 센 값 — 문구가 이 수와 어긋나면 실패한다
-    expect(OFFICIAL_LIVE_AUTO_CHANNELS).toHaveLength(21);
-    expect(SP500_CONSTITUENTS).toHaveLength(503);
-    expect(CHOKEPOINTS).toHaveLength(8);
-    expect(TRADER_WALL_MARKET_PANELS.map((panel) => panel.rows.length)).toEqual([19, 6, 9]);
-    expect([
-      GLOBE_MODES.observe.hotkey,
-      GLOBE_MODES.tactical.hotkey,
-      GLOBE_MODES.trader.hotkey,
-    ]).toEqual(["1", "2", "3"]);
-    expect([
-      GLOBE_MODES.observe.labelKo,
-      GLOBE_MODES.tactical.labelKo,
-      GLOBE_MODES.trader.labelKo,
-    ]).toEqual(["인프라", "분쟁", "시장"]);
-    expect([
-      GLOBE_MODES.observe.labelEn,
-      GLOBE_MODES.tactical.labelEn,
-      GLOBE_MODES.trader.labelEn,
-    ]).toEqual(["Infra", "Conflict", "Markets"]);
-
-    for (const lang of ["ko", "en"] as const) {
-      const copy = landingCopy(lang);
-      expect(copy.modes.items.map((mode) => mode.key)).toEqual(["1", "2", "3"]);
-      expect(copy.modes.items.map((mode) => mode.id)).toEqual([
-        "mode-infra",
-        "mode-conflict",
-        "mode-markets",
-      ]);
-      for (const mode of copy.modes.items) {
-        expect(mode.label.trim().length).toBeGreaterThan(0);
-        expect(mode.body.trim().length).toBeGreaterThan(0);
-        expect(mode.chips.length).toBeGreaterThanOrEqual(4);
-      }
+    expect(ids).toEqual(["verification", "case", "investigate", "maritime", "briefing"]);
+    for (const id of ids) {
+      expect(collectStrings(landingCopy("ko")).length).toBeGreaterThan(0);
+      expect(id.trim().length).toBeGreaterThan(0);
     }
-
-    const ko = landingCopy("ko");
-    expect(ko.hero.body).toContain(`공식 LIVE ${OFFICIAL_LIVE_AUTO_CHANNELS.length}곳`);
-    expect(ko.hero.body).toContain(`S&P 500 ${SP500_CONSTITUENTS.length}종목`);
-    const markets = ko.modes.items.find((mode) => mode.key === "3")!;
-    expect(markets.body).toContain(`선물 ${TRADER_WALL_MARKET_PANELS[0]!.rows.length}`);
-    expect(markets.body).toContain(`변동성 ${TRADER_WALL_MARKET_PANELS[1]!.rows.length}`);
-    expect(markets.body).toContain(`중국주식 ${TRADER_WALL_MARKET_PANELS[2]!.rows.length}타일`);
-    expect(markets.body).toContain(`S&P 500 ${SP500_CONSTITUENTS.length}종목`);
-    expect(markets.body).toContain(`공식 LIVE 방송 ${OFFICIAL_LIVE_AUTO_CHANNELS.length}곳`);
-    expect(ko.footer.summary.join(" ")).toContain(`공식 LIVE ${OFFICIAL_LIVE_AUTO_CHANNELS.length}곳`);
-    // 유사투자자문업 선 — 시장 화면은 읽기 전용이라고 적는다
-    expect(markets.body).toContain("매매를 권하지 않습니다");
-    expect(ko.modes.body).toContain("매매를 권하지 않습니다");
+    expect(landingCopy("en").nav.map((item) => item.id)).toEqual(ids);
   });
 
   it("판정 네 칸의 이름과 뜻은 제품 판정과 같다", () => {
