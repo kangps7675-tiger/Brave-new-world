@@ -32,7 +32,7 @@ describe("수신함 카드 깜빡임 CSS", () => {
   const css = fs.readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
 
   it("새 카드 애니메이션은 한 번만 돈다", () => {
-    for (const name of ["flash-card-hot", "flash-card-pop", "flash-card-arrive"]) {
+    for (const name of ["desk-card-arrival", "flash-card-arrive"]) {
       const rule = new RegExp(`\\.${name}\\s*\\{[^}]*\\}`).exec(css)?.[0] ?? "";
       expect(rule).toContain("animation-iteration-count: 1");
       expect(rule).not.toContain("infinite");

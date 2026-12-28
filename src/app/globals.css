@@ -2887,78 +2887,63 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
 }
 
 /*
- * 속보 수신함 — 처음 목록을 받은 뒤 새로 도착한 카드가 "팍" 튀어오르며 테두리가 타오른다.
- * 종이에 잉크가 번지던 예전 표시(2.5초 미색)는 목록을 훑는 눈에 걸리지 않았다.
- * 지금은 4초 동안 붉은 테두리와 호박빛 안쪽 빛이 함께 살아 있다가 사라진다.
+ * 우측 「속보·시그널」 창 — 새 카드 2단계 도착 모션 (2026-12-28, 필성 지시 「우측에 신규 속보 뜨면 깜빡임후 적재 모션」).
+ *   1단계 깜빡임(0 ~ 0.55초): --desk-arrival-ink 테두리와 --desk-arrival-glow 안쪽 빛이 두 번 깜빡인다.
+ *   2단계 적재(0.55 ~ 0.85초): 위(-8px)에서 제자리로 내려앉는다.
+ * 색은 카드가 --desk-arrival-ink · --desk-arrival-glow · --desk-arrival-tint로 넘긴다
+ * (속보 고긴급 크림슨 #ef4444 · 일반 속보 오렌지 #ff6a2b/앰버 #f59e0b · 시그널 시안 #38d6ff).
+ * 차례 지연은 카드의 animationDelay가 맡고, 끝나면 JS가 클래스를 뗀다(animation-iteration-count: 1).
  */
-@keyframes flash-card-hot {
-  0% {
-    box-shadow:
-      inset 0 0 0 3px #ef4444,
-      inset 0 0 34px 6px rgba(245, 158, 11, 0.45),
-      inset 0 0 0 4px rgba(255, 255, 255, 0.14);
-    background-color: rgba(245, 158, 11, 0.16);
-  }
-  55% {
-    box-shadow:
-      inset 0 0 0 3px rgba(239, 68, 68, 0.8),
-      inset 0 0 26px 4px rgba(245, 158, 11, 0.26),
-      inset 0 0 0 4px rgba(255, 255, 255, 0.06);
-    background-color: rgba(245, 158, 11, 0.08);
-  }
-  100% {
-    box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0), inset 0 0 0 0 rgba(245, 158, 11, 0);
-    background-color: rgba(245, 158, 11, 0);
-  }
-}
-
-.flash-card-hot {
-  animation: flash-card-hot 4000ms cubic-bezier(0.16, 0.84, 0.44, 1) both;
-  animation-iteration-count: 1;
-}
-
-/* 모션을 줄이는 화면에서는 번쩍이지 않고, 같은 4초 동안 같은 색 테두리로만 알린다 */
-@media (prefers-reduced-motion: reduce) {
-  .flash-card-hot {
-    animation: none;
-    box-shadow: inset 0 0 0 2px #f59e0b;
-    background-color: rgba(245, 158, 11, 0.12);
-  }
-}
-
-/*
- * 새 카드가 목록에 끼어들 때 — 위에서 살짝 넘어왔다가 제자리에 "톡" 붙는다.
- * 처음 목록(flash-card-arrive)보다 튀는 폭이 크다. 도착한 카드에만 붙는다.
- */
-@keyframes flash-card-pop {
+@keyframes desk-card-arrival {
   0% {
     opacity: 0;
-    transform: translateY(-14px) scale(0.94);
+    transform: translate3d(0, -8px, 0);
+    box-shadow: inset 0 0 0 1px transparent, inset 0 0 0 0 transparent;
+    background-color: transparent;
   }
-  52% {
+  10% {
     opacity: 1;
-    transform: translateY(0) scale(1.022);
+    transform: translate3d(0, -8px, 0);
+    box-shadow: inset 0 0 0 1.5px var(--desk-arrival-ink), inset 0 0 22px 2px var(--desk-arrival-glow);
+    background-color: var(--desk-arrival-tint);
   }
-  64% {
-    transform: translate(-3px, 0) scale(1.008);
+  24% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0);
+    box-shadow: inset 0 0 0 1px var(--desk-arrival-ink), inset 0 0 0 0 transparent;
+    background-color: transparent;
   }
-  74% {
-    transform: translate(3px, 0) scale(1.004);
+  36% {
+    box-shadow: inset 0 0 0 1.5px var(--desk-arrival-ink), inset 0 0 22px 2px var(--desk-arrival-glow);
+    background-color: var(--desk-arrival-tint);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0);
+    box-shadow: inset 0 0 0 1px var(--desk-arrival-ink), inset 0 0 10px 0 var(--desk-arrival-glow);
+    background-color: transparent;
   }
   100% {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
+    box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent;
+    background-color: transparent;
   }
 }
 
-.flash-card-pop {
-  animation: flash-card-pop 420ms cubic-bezier(0.16, 1.4, 0.32, 1) both;
+.desk-card-arrival {
+  animation: desk-card-arrival 850ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
   animation-iteration-count: 1;
+  will-change: transform, opacity;
 }
 
+/* 모션을 줄이는 화면에서는 깜빡이지 않고, 같은 색 테두리 강조만 짧게 남긴다 */
 @media (prefers-reduced-motion: reduce) {
-  .flash-card-pop {
+  .desk-card-arrival {
     animation: none;
+    will-change: auto;
+    box-shadow: inset 0 0 0 1px var(--desk-arrival-ink);
+    background-color: var(--desk-arrival-tint);
   }
 }
 
