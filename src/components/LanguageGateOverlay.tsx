@@ -1850,7 +1850,8 @@ function BilingualLines({
 }
 
 /**
- * SEC 00-A 모드 카드 — 실서버 캡처 위에 번호·이름·태그와 1줄 설명을 얹고, 누르면 그 언어로 터미널을 연다.
+ * SEC 00-A 모드 카드 — 위는 실서버 캡처만, 아래는 어두운 단색 캡션 바(번호·이름·태그·1줄 설명).
+ * 글자를 캡처 위에 얹지 않아 캡처 숫자와 겹치지 않는다. 누르면 그 언어로 터미널을 연다.
  * 3 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 1 인프라·2 분쟁은 아래 2열로 선다.
  */
 function LandingViewCard({
@@ -1879,27 +1880,30 @@ function LandingViewCard({
       type="button"
       onClick={onOpen}
       data-landing-view-card={viewKey}
-      className="landing-terminal-panel group relative block w-full overflow-hidden border border-white/10 bg-[#040a14] text-left transition-colors hover:border-amber-300/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+      className="landing-terminal-panel group block w-full overflow-hidden border border-white/10 bg-[#060911] text-left transition-colors hover:border-amber-300/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
     >
-      {/* 정적 캡처 WebP라 next/image 최적화 파이프라인을 거치지 않는다(repo의 <img> 관례). */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        width={1600}
-        height={900}
-        loading={wide ? "eager" : "lazy"}
-        decoding="async"
-        data-landing-view-shot={viewKey}
-        className="block aspect-video w-full object-cover object-top"
-      />
+      {/* 위 — 캡처만. 글자를 얹지 않으므로 캡처 안 숫자와 0px도 겹치지 않는다 */}
+      <span className="block">
+        {/* 정적 캡처 WebP라 next/image 최적화 파이프라인을 거치지 않는다(repo의 <img> 관례). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          width={1600}
+          height={900}
+          loading={wide ? "eager" : "lazy"}
+          decoding="async"
+          data-landing-view-shot={viewKey}
+          className="block aspect-video w-full object-cover object-top"
+        />
+      </span>
+      {/* 아래 — 어두운 단색 캡션 바 */}
       <span
-        className="pointer-events-none absolute inset-x-0 bottom-0 block bg-gradient-to-t from-[#02040a] via-[#02040a]/85 to-transparent px-4 pb-3 pt-12 sm:px-5"
-        aria-hidden="true"
-      />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-x-3 gap-y-1 px-4 pb-3 sm:px-5">
-        <span className="block min-w-0">
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        className="block border-t border-white/10 bg-[#060911] px-4 py-2 sm:px-5"
+        data-landing-view-caption={viewKey}
+      >
+        <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span className="inline-flex shrink-0 items-baseline gap-2">
             <span className="font-mono text-lg font-semibold tabular-nums text-amber-300">{viewKey}</span>
             <span
               className={`${wide ? "text-2xl" : "text-lg"} font-semibold tracking-[-0.02em] text-white${isEn ? " font-en" : ""}`}
@@ -1911,7 +1915,7 @@ function LandingViewCard({
               <span aria-hidden="true">→</span>
             </span>
           </span>
-          <span className={`mt-1 block text-body leading-snug text-white/80${isEn ? " font-en" : ""}`}>
+          <span className={`text-body leading-snug text-white/70${isEn ? " font-en" : ""}`}>
             {summary}
           </span>
         </span>

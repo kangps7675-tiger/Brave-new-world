@@ -673,6 +673,11 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("onOpen={() => onSelect(mode)}");
     expect(src).toContain("<LandingViewCard");
+    // 캡처 위에 글자를 얹지 않는다 — 카드 안은 위 <img>만, 아래 어두운 단색 캡션 바(border-t + bg-[#060911])
+    expect((html.match(/data-landing-view-caption=/g) ?? []).length).toBe(3);
+    expect(html).toContain("border-t border-white/10 bg-[#060911]");
+    expect(html.indexOf('data-landing-view-shot="3"')).toBeLessThan(html.indexOf('data-landing-view-caption="3"'));
+    expect(src).not.toContain("pointer-events-none absolute inset-x-0 bottom-0");
     // 예전 「먼저 온 속보는 자주 틀립니다.」 계열 문구는 이 랜딩에 없다 — 확정 카피로 교체
     expect(src).not.toContain("먼저 온 속보는");
   });
