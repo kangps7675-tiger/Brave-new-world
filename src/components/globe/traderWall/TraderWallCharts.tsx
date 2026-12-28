@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { StockTickerItem } from "@/lib/stockTickers";
+import type { HeatmapUniverse } from "@/lib/nasdaq100";
 import { quoteStatusOf } from "@/lib/quoteStatus";
 import { QuoteStatusBadge } from "@/components/globe/markets/QuoteStatusBadge";
 import type { TraderWallHistoryEntry } from "@/components/globe/traderWall/useTraderWallQuotes";
@@ -38,11 +39,19 @@ import {
  *  - 봉 위에는 전일 종가 점선(현재가와 등락률로 거꾸로 구한 값, 범위 안일 때만)과 마지막 값 가로선을 긋는다.
  *  - 미 10년 칸에는 2년물이 있으면 장단기 금리차(2s10s, bp)를 같이 적는다.
  *  - 생김새는 IBM Carbon 터미널 말투(2px 모서리·1px 헤어라인·등폭 숫자·불투명 먹색). 남의 차트 위젯·로고·색을 쓰지 않는다.
+ *  - 히어로 지수 카드 「나스닥100」(핵심 12칸) · 「S&P 500」(글로벌 지수)을 누르면 아래 히트맵이 그 지수로 바꾼다
+ *    (2026-12-28 필성 「나스닥100을 선택할 시 나스닥 100 주식이 다 뜨는 식으로」). 지금 그리는 지수 카드에는 주홍 테두리가 붙는다.
  *  - 칸은 `memo` — 시세 폴링으로 값이 바뀐 칸만 다시 그린다.
  */
 
 const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber";
+
+/** 히어로 지수 카드 → 아래 히트맵 유니버스. 이 카드들은 차트 상세 버튼 대신 히트맵 전환 카드가 된다 */
+const INDEX_SWITCH_ROWS: Readonly<Record<string, HeatmapUniverse>> = {
+  nasdaq100: "nasdaq100",
+  gspc: "sp500",
+};
 
 const CANDLE_W = 240;
 const CANDLE_H = 72;
@@ -145,6 +154,9 @@ export const TraderWallChartTile = memo(function TraderWallChartTile({
   compact,
   onSelectSymbol,
   spreadBp,
+  indexSwitch,
+  indexActive = false,
+  onSelectIndex,
 }: {
   lang: LabelLanguage;
   row: TraderWallChartRow;
@@ -154,6 +166,11 @@ export const TraderWallChartTile = memo(function TraderWallChartTile({
   onSelectSymbol?: (symbol: string) => void;
   /** 미 10년 칸 — 장단기 금리차(bp) */
   spreadBp?: number | null;
+  /** 이 칸이 아래 히트맵 지수를 바꾸는 카드면 그 유니버스 */
+  indexSwitch?: HeatmapUniverse;
+  /** 지금 아래 히트맵이 이 지수인가 */
+  indexActive?: boolean;
+  onSelectIndex?: (universe: HeatmapUniverse) => void;
 }) {
   const en = lang === "en";
   const label = en ? row.labelEn : row.labelKo;
@@ -201,8 +218,28 @@ export const TraderWallChartTile = memo(function TraderWallChartTile({
   const titleNote = note ? ` — ${note}` : "";
   /* 칸 바탕 — 전일 대비로 아주 옅게(상승 초록 · 하락 빨강) */
   const rowTintClass = tone === "up" ? "bg-cv-up/5" : tone === "down" ? "bg-cv-down/5" : "bg-cv-termBg";
-  const canSelect = Boolean(row.symbol && onSelectSymbol);
+  /** 아래 히트맵 지수를 바꾸는 지수 카드 — 차트 상세 대신 히트맵 전환 */
+  const switchesIndex = Boolean(indexSwitch && onSelectIndex);
+  const canSelect = Boolean(row.symbol && onSelectSymbol) && !switchesIndex;
   const derivedOnly = candles.length > 0 && candles.every((candle) => candle.derived);
+  const switchNote = switchesIndex
+    ? indexActive
+      ? en
+        ? " · shown in the heatmap below"
+        : " · 아래 히트맵에 표시 중"
+      : en
+        ? " · click to show this index in the heatmap below"
+        : " · 누르면 아래 히트맵이 이 지수로 바뀝니다"
+    : "";
+  const switchAria = switchesIndex
+    ? indexActive
+      ? en
+        ? "shown in the heatmap below"
+        : "아래 히트맵에 표시 중"
+      : en
+        ? "show this index in the heatmap below"
+        : "아래 히트맵을 이 지수로 바꾸기"
+    : "";
 
   const body = (
     <span className="flex h-full min-h-0 w-full min-w-0 flex-col">
@@ -221,6 +258,7 @@ export const TraderWallChartTile = memo(function TraderWallChartTile({
           </span>
           <span className="truncate font-mono text-micro leading-none text-cv-termMuted">
             {row.symbol ?? (en ? "not in API" : "API에 없음")}
+            {switchesIndex ? (en ? " · heatmap" : " · 히트맵") : ""}
             {derivedOnly ? (en ? " · close bars" : " · 종가 막대") : ""}
           </span>
         </span>
@@ -267,9 +305,15 @@ export const TraderWallChartTile = memo(function TraderWallChartTile({
       data-wall-symbol={row.symbol ?? ""}
       data-wall-missing={hasSymbol ? undefined : "1"}
       data-wall-tint={tone}
-      title={`${label}${row.symbol ? ` · ${row.symbol}` : ""}${titleNote}`}
-      className={`flex min-h-0 min-w-0 overflow-hidden rounded-[2px] border border-cv-termLine ${rowTintClass} transition-colors duration-300 motion-reduce:transition-none ${
-        canSelect ? "cursor-pointer hover:border-cv-amber/50 hover:bg-cv-termPanel/60" : ""
+      data-wall-index-switch={indexSwitch}
+      data-wall-index-active={indexActive ? "1" : undefined}
+      title={`${label}${row.symbol ? ` · ${row.symbol}` : ""}${switchesIndex ? switchNote : titleNote}`}
+      className={`flex min-h-0 min-w-0 overflow-hidden rounded-[2px] border ${rowTintClass} transition-colors duration-300 motion-reduce:transition-none ${
+        indexActive
+          ? "border-cv-amber ring-1 ring-inset ring-cv-amber/40"
+          : "border-cv-termLine"
+      } ${
+        canSelect || switchesIndex ? "cursor-pointer hover:border-cv-amber/50 hover:bg-cv-termPanel/60" : ""
       }`}
     >
       {canSelect && row.symbol ? (
@@ -277,6 +321,16 @@ export const TraderWallChartTile = memo(function TraderWallChartTile({
           type="button"
           onClick={() => onSelectSymbol?.(row.symbol!)}
           aria-label={`${label} ${row.symbol}, ${priceText}, ${changeText} — ${en ? "open chart detail" : "차트 상세 열기"}`}
+          className={`flex h-full w-full min-w-0 text-left ${FOCUS_RING}`}
+        >
+          {body}
+        </button>
+      ) : switchesIndex && indexSwitch ? (
+        <button
+          type="button"
+          onClick={() => onSelectIndex?.(indexSwitch)}
+          aria-pressed={indexActive}
+          aria-label={`${label}${row.symbol ? ` · ${row.symbol}` : ""}, ${priceText}, ${changeText} — ${switchAria}`}
           className={`flex h-full w-full min-w-0 text-left ${FOCUS_RING}`}
         >
           {body}
@@ -297,6 +351,8 @@ export const TraderWallCharts = memo(function TraderWallCharts({
   history,
   compact = false,
   onSelectSymbol,
+  heatmapUniverse = "sp500",
+  onHeatmapUniverseChange,
 }: {
   lang: LabelLanguage;
   group: TraderWallGroupId;
@@ -306,6 +362,10 @@ export const TraderWallCharts = memo(function TraderWallCharts({
   history: ReadonlyMap<string, TraderWallHistoryEntry>;
   compact?: boolean;
   onSelectSymbol?: (symbol: string) => void;
+  /** 지금 아래 히트맵이 그리는 지수 — 지수 카드 강조에 쓴다 */
+  heatmapUniverse?: HeatmapUniverse;
+  /** 「나스닥100」·「S&P 500」 지수 카드를 누르면 부모가 히트맵 유니버스를 바꾼다 */
+  onHeatmapUniverseChange?: (universe: HeatmapUniverse) => void;
 }) {
   const en = lang === "en";
   const rows = useMemo(() => panels.flatMap((panel) => panel.rows), [panels]);
@@ -355,18 +415,24 @@ export const TraderWallCharts = memo(function TraderWallCharts({
             : `grid flex-1 auto-rows-fr ${group === "global" ? "grid-cols-7" : "grid-cols-6"}`
         }`}
       >
-        {rows.map((row) => (
-          <TraderWallChartTile
-            key={row.id}
-            lang={lang}
-            row={row}
-            ticker={row.symbol ? tickers.get(row.symbol) : undefined}
-            historyEntry={row.symbol ? history.get(row.symbol) : undefined}
-            compact={compact}
-            onSelectSymbol={onSelectSymbol}
-            spreadBp={row.id === "us10y" ? spreadBp : undefined}
-          />
-        ))}
+        {rows.map((row) => {
+          const indexSwitch = INDEX_SWITCH_ROWS[row.id];
+          return (
+            <TraderWallChartTile
+              key={row.id}
+              lang={lang}
+              row={row}
+              ticker={row.symbol ? tickers.get(row.symbol) : undefined}
+              historyEntry={row.symbol ? history.get(row.symbol) : undefined}
+              compact={compact}
+              onSelectSymbol={onSelectSymbol}
+              spreadBp={row.id === "us10y" ? spreadBp : undefined}
+              indexSwitch={indexSwitch}
+              indexActive={indexSwitch != null && indexSwitch === heatmapUniverse}
+              onSelectIndex={onHeatmapUniverseChange}
+            />
+          );
+        })}
       </ul>
     </section>
   );
