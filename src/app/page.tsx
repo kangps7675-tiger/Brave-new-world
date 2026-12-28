@@ -3,6 +3,8 @@ import { GlobeBootLoader } from "@/components/GlobeBootLoader";
 import { getRuntimeConfig } from "@/lib/serverEnv";
 import { loadViinaRenderMeta } from "@/lib/viinaServerData";
 import { buildSceneCard } from "@/lib/sceneCard";
+import { absoluteUrl } from "@/lib/siteUrl";
+import { homeLanguageAlternates } from "@/lib/seo/siteMeta";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -41,7 +43,16 @@ export function generateMetadata({
 }: {
   searchParams: SearchParams;
 }): Metadata {
-  if (first(searchParams.scene) !== "1") return {};
+  // 루트 `/`는 영문 문서의 글로벌 기본(x-default) 주소다 — canonical은 자기 자신,
+  // hreflang은 /en·/ko와 같은 대칭 묶음을 싣는다(languageLandingMetadata 참고).
+  const base: Metadata = {
+    alternates: {
+      canonical: absoluteUrl("/"),
+      languages: homeLanguageAlternates(),
+    },
+  };
+
+  if (first(searchParams.scene) !== "1") return base;
 
   const lat = num(searchParams.lat);
   const lng = num(searchParams.lng);
@@ -70,6 +81,7 @@ export function generateMetadata({
       : "공유된 지도 장면입니다. 지정학으로 축과 전선을, 지경학으로 돈과 물류를 봅니다.";
 
   return {
+    ...base,
     title,
     description,
     openGraph: { title, description },
