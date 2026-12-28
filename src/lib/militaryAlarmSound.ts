@@ -1,5 +1,7 @@
 /**
- * 지정학 Flash 군용 비상경보 — 4초 모스 전보음 `FLASH`와 동시에 겹쳐 울리는 비상 사이렌.
+ * 초긴급 지정학 Flash 군용 비상경보 — 4초 모스 전보음 `FLASH`와 동시에 겹쳐 울리는 비상 사이렌.
+ * 일반 지정학 Flash는 모스만 울리고, 이 소리는 초긴급 지정학 속보에서만 울린다
+ * (판정 `lib/criticalMilitaryAlarm`, 전역 30분 쿨다운 `lib/militaryAlarmCooldown`).
  *
  * 음원 파일: `public/sounds/military-alarm.mp3`
  *  - "Military Alarm & Noise" by qubodup — https://freesound.org/people/qubodup/sounds/184357/
