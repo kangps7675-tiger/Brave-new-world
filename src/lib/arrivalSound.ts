@@ -5,7 +5,8 @@
  *  - 데이터 알림(`playArrivalTick`): 40ms짜리 나무 막대 소리 하나와 반음 위의 짧은 울림.
  *    지구본을 보고 있는 사람에게 "뭔가 왔다"만 알리고 시선을 빼앗지 않는다.
  *  - Flash 경보음(`playArrivalVoice`): 위쪽 경보가 선 소식에만 난다. 지정학 속보는 4초 모스 «FLASH»
- *    전보음과 군용 비상경보(`/sounds/military-alarm.mp3`)를 동시에, 거시경제·투자는 «차-칭» 입금음,
+ *    전보음을, 그중 초긴급 지정학 속보(`lib/criticalMilitaryAlarm`)만 군용 비상경보
+ *    (`/sounds/military-alarm.mp3`, 전역 30분 쿨다운)를 동시에, 거시경제·투자는 «차-칭» 입금음,
  *    폭락은 하강음, 급등은 올라가는 두 음(`lib/alertVoice`).
  *    어느 소리를 낼지는 `lib/alertSoundFamily`가 고른다.
  *
@@ -28,7 +29,8 @@ import {
   type AlertSoundGrade,
   type UpgradeTier,
 } from "@/lib/alertVoice";
-import { playMilitaryAlarm, preloadMilitaryAlarm } from "@/lib/militaryAlarmSound";
+import { preloadMilitaryAlarm } from "@/lib/militaryAlarmSound";
+import { playCriticalMilitaryAlarm } from "@/lib/militaryAlarmCooldown";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
@@ -231,7 +233,13 @@ function rememberVoicedAlert(alertId: string): void {
  */
 export function playArrivalVoice(
   family: AlertSoundFamily,
-  options: { grade?: AlertSoundGrade; nowMs?: number; alertId?: string | null } = {},
+  options: {
+    grade?: AlertSoundGrade;
+    nowMs?: number;
+    alertId?: string | null;
+    /** 초긴급 지정학 속보인가 — geo 모스와 함께 군용 비상경보를 울릴지 정한다 (기본 false: 모스만) */
+    criticalMilitaryAlarm?: boolean;
+  } = {},
 ): boolean {
   if (isMobileAudioBlocked()) return false;
   const nowMs = options.nowMs ?? Date.now();
@@ -241,10 +249,13 @@ export function playArrivalVoice(
   if (!ctx) return false;
   const grade = options.grade ?? "flash";
   if (!strikeAlertVoice(ctx, family, grade)) return false;
-  // 지정학 Flash — 4초 모스 «FLASH»와 군용 비상경보를 같은 순간에 겹쳐 울린다.
+  // 초긴급 지정학 Flash — 4초 모스 «FLASH»와 군용 비상경보를 같은 순간에 겹쳐 울린다.
+  // 일반 지정학 Flash는 모스만 울린다. 비상경보는 전역 30분 쿨다운을 `playCriticalMilitaryAlarm`이 지킨다.
   // 음원: "Military Alarm & Noise" by qubodup, CC0 / US Government Public Domain
   // https://freesound.org/people/qubodup/sounds/184357/ (공개 음원, 원본은 public/sounds/ATTRIBUTION.md)
-  if (family === "geo" && grade === "flash") playMilitaryAlarm();
+  if (family === "geo" && grade === "flash" && options.criticalMilitaryAlarm === true) {
+    playCriticalMilitaryAlarm(nowMs);
+  }
   if (Number.isFinite(nowMs)) {
     lastPlayedAt = nowMs;
     lastBreakingAt = nowMs;
@@ -265,7 +276,7 @@ export function playVerdictUpgradeVoice(tier: UpgradeTier): boolean {
   return playVoiceLayers(ctx, upgradeVoiceLayers(tier), UPGRADE_VOICE_MASTER[tier]);
 }
 
-/** 지정학 속보 경보음 — `playArrivalVoice("geo")`와 같다 */
+/** 지정학 속보 모스 경보음 — `playArrivalVoice("geo")`와 같다. 군용 비상경보는 초긴급일 때만 따로 울린다 */
 export function playArrivalBreaking(nowMs: number = Date.now()): boolean {
   return playArrivalVoice("geo", { nowMs });
 }
