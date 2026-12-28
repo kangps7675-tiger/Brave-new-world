@@ -1412,3 +1412,105 @@ describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
     expect(dashboard.indexOf("<TraderLiveTvHost")).toBeGreaterThan(dashboard.indexOf("<TraderSituationBoard"));
   });
 });
+
+describe("3 시장 히트맵 — 나스닥 100 전환 배선", () => {
+  const boardSrc = read("./TraderSituationBoard.tsx");
+  const chartsSrc = read("./traderWall/TraderWallCharts.tsx");
+  const heatmapSrc = read("./traderWall/Sp500Heatmap.tsx");
+  const hookSrc = read("./traderWall/useSp500Heatmap.ts");
+
+  it("히어로 「나스닥100」 카드는 아래 히트맵을 나스닥 100으로 바꾸는 카드 — 선택되면 주홍 테두리", () => {
+    const html = renderToStaticMarkup(
+      createElement(TraderWallCharts, {
+        lang: "ko",
+        group: "core",
+        panels: traderWallPanels("core"),
+        onGroupChange: () => {},
+        tickers: new Map(),
+        history: new Map(),
+        heatmapUniverse: "nasdaq100",
+        onHeatmapUniverseChange: () => {},
+      }),
+    );
+    const row = html.slice(html.indexOf('data-wall-row="nasdaq100"'));
+    const li = row.slice(0, row.indexOf("</li>"));
+    expect(li).toContain('data-wall-index-switch="nasdaq100"');
+    expect(li).toContain('data-wall-index-active="1"');
+    expect(li).toContain("border-cv-amber");
+    expect(li).toContain('aria-pressed="true"');
+    expect(li).toContain("아래 히트맵에 표시 중");
+    // 다른 지수 칸(SOX)은 전환 카드가 아니다
+    const sox = html.slice(html.indexOf('data-wall-row="sox"'));
+    expect(sox.slice(0, sox.indexOf("</li>"))).not.toContain("data-wall-index-switch");
+  });
+
+  it("S&P 500을 보고 있으면 나스닥100 카드는 비활성 — 글로벌 지수의 「S&P 500」 카드가 활성이다", () => {
+    const core = renderToStaticMarkup(
+      createElement(TraderWallCharts, {
+        lang: "ko",
+        group: "core",
+        panels: traderWallPanels("core"),
+        onGroupChange: () => {},
+        tickers: new Map(),
+        history: new Map(),
+        heatmapUniverse: "sp500",
+        onHeatmapUniverseChange: () => {},
+      }),
+    );
+    const nqRow = core.slice(core.indexOf('data-wall-row="nasdaq100"'));
+    const nqLi = nqRow.slice(0, nqRow.indexOf("</li>"));
+    expect(nqLi).toContain('data-wall-index-switch="nasdaq100"');
+    expect(nqLi).not.toContain('data-wall-index-active="1"');
+    expect(nqLi).toContain('aria-pressed="false"');
+    expect(nqLi).toContain("누르면 아래 히트맵이 이 지수로 바뀝니다");
+
+    const global = renderToStaticMarkup(
+      createElement(TraderWallCharts, {
+        lang: "ko",
+        group: "global",
+        panels: traderWallPanels("global"),
+        onGroupChange: () => {},
+        tickers: new Map(),
+        history: new Map(),
+        heatmapUniverse: "sp500",
+        onHeatmapUniverseChange: () => {},
+      }),
+    );
+    const gspcRow = global.slice(global.indexOf('data-wall-row="gspc"'));
+    const gspcLi = gspcRow.slice(0, gspcRow.indexOf("</li>"));
+    expect(gspcLi).toContain('data-wall-index-switch="sp500"');
+    expect(gspcLi).toContain('data-wall-index-active="1"');
+    expect(gspcLi).toContain("border-cv-amber");
+    // 나스닥 종합(^IXIC)은 나스닥 100 히트맵 전환 카드가 아니다
+    const ixic = global.slice(global.indexOf('data-wall-row="ixic"'));
+    expect(ixic.slice(0, ixic.indexOf("</li>"))).not.toContain("data-wall-index-switch");
+  });
+
+  it("보드: 히트맵 유니버스 상태 기본은 S&P 500 · 나스닥 100 훅은 그 지수를 볼 때만 켜진다", () => {
+    expect(boardSrc).toContain('const [heatmapUniverse, setHeatmapUniverse] = useState<HeatmapUniverse>("sp500")');
+    expect(boardSrc).toContain(
+      'const nasdaq100 = useSp500Heatmap(active && heatmapUniverse === "nasdaq100", Boolean(hidden), "nasdaq100")',
+    );
+    expect(boardSrc).toContain('const heatmapState = heatmapUniverse === "nasdaq100" ? nasdaq100 : sp500');
+    expect(boardSrc).toContain("universe={heatmapUniverse}");
+    expect(boardSrc).toContain("onUniverseChange={setHeatmapUniverse}");
+    expect(boardSrc).toContain("heatmapUniverse={heatmapUniverse}");
+    expect(boardSrc).toContain("onHeatmapUniverseChange={setHeatmapUniverse}");
+    expect(chartsSrc).toContain("const INDEX_SWITCH_ROWS");
+    expect(chartsSrc).toContain("indexActive={indexSwitch != null && indexSwitch === heatmapUniverse}");
+    expect(heatmapSrc).toContain("data-heatmap-universe={universe}");
+    expect(hookSrc).toContain('universe === "nasdaq100" ? "/api/sp500-heatmap?universe=nasdaq100" : "/api/sp500-heatmap"');
+  });
+
+  it("첫 화면은 여전히 S&P 500 — 나스닥 100 토글은 있지만 선택은 S&P 500이고 503종목 받는 중", () => {
+    const html = render();
+    expect(html).toContain('data-heatmap-universe="sp500"');
+    expect(html).toContain("data-heatmap-universe-tabs");
+    expect(html).toContain('data-heatmap-universe-tab="nasdaq100" aria-pressed="false"');
+    expect(html).toContain("503종목 시세 받는 중");
+    expect(html).toContain('data-wall-index-switch="nasdaq100"');
+    expect(html).not.toContain('data-wall-index-active="1"');
+    // 나스닥 100 시세 주소는 첫 렌더에 나오지 않는다
+    expect(html).not.toContain("101종목 시세 받는 중");
+  });
+});

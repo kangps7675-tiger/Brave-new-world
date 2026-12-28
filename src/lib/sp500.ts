@@ -7,6 +7,9 @@
 
 import { SP500_CONSTITUENTS_CSV } from "@/data/sp500ConstituentsCsv";
 
+export const SP500_AS_OF = "2026-12-21";
+export const SP500_SOURCE = "Wikipedia 「List of S&P 500 companies」 (2026-12-21 사본, CC BY-SA 4.0)";
+
 export type Sp500SectorId =
   | "tech"
   | "comm"

@@ -1,7 +1,8 @@
 /**
- * S&P 500 503종목 시세 묶음 — `/api/sp500-heatmap`이 쓴다(서버 전용).
+ * S&P 500 503종목 · 나스닥 100 101종목 시세 묶음 — `/api/sp500-heatmap`이 쓴다(서버 전용).
  *
  * 기존 시세 라우트와 같은 Yahoo Finance quote(yahoo-finance2)를 종목 100개씩 묶어 부른다.
+ * 나스닥 100(`?universe=nasdaq100`)은 101종목이라 두 묶음뿐이고, S&P 500 기본 진입 때는 추가 호출이 없다.
  * 묶음이 통째로 실패하면 그 묶음만 비우고 나머지는 살린다(값을 지어내지 않는다).
  * 화면에 필요한 칸만 남긴다: 현재가 · 전일 대비 등락률 · 시가총액 · 시세 시각 · 장 상태.
  *
@@ -10,6 +11,7 @@
 
 import YahooFinance from "yahoo-finance2";
 import { SP500_YAHOO_SYMBOLS } from "@/lib/sp500";
+import { heatmapUniverseSymbols, type HeatmapUniverse } from "@/lib/nasdaq100";
 
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 
@@ -19,6 +21,12 @@ export const SP500_QUOTE_TIMEOUT_MS = 20_000;
 /** 서버 메모리 캐시 수명 — 30초 폴링이 몰려도 Yahoo는 1분에 한 번만 부른다 */
 export const SP500_HEATMAP_CACHE_TTL_MS = 60_000;
 export const SP500_HEATMAP_CACHE_KEY = "sp500-heatmap:v1";
+/** 나스닥 100 히트맵은 따로 캐시한다 — S&P 500 캐시와 섞이지 않는다 */
+export const NASDAQ100_HEATMAP_CACHE_KEY = "sp500-heatmap:nasdaq100:v1";
+
+export function heatmapCacheKey(universe: HeatmapUniverse = "sp500"): string {
+  return universe === "nasdaq100" ? NASDAQ100_HEATMAP_CACHE_KEY : SP500_HEATMAP_CACHE_KEY;
+}
 
 /** 한 종목 — 키를 짧게 둔다(503줄이라 응답 크기를 아낀다) */
 export type Sp500QuoteRow = {
@@ -197,11 +205,11 @@ export async function fetchSp500Quotes(
 }
 
 /** stub 모드 — 바깥 호출 없이 빈 시세 */
-export function stubSp500Heatmap(): Omit<Sp500HeatmapPayload, "fetchedAt" | "cached"> {
+export function stubSp500Heatmap(universe: HeatmapUniverse = "sp500"): Omit<Sp500HeatmapPayload, "fetchedAt" | "cached"> {
   return {
     ok: false,
     count: 0,
-    total: SP500_YAHOO_SYMBOLS.length,
+    total: heatmapUniverseSymbols(universe).length,
     marketState: "UNKNOWN",
     rows: [],
     source: "yahoo",

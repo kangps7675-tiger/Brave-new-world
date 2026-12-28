@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Sp500Heatmap } from "@/components/globe/traderWall/Sp500Heatmap";
 import type { Sp500HeatmapState } from "@/components/globe/traderWall/useSp500Heatmap";
+import { NASDAQ100_CONSTITUENTS } from "@/lib/nasdaq100";
 import { SP500_CONSTITUENTS, SP500_SECTORS, sp500ConstituentsInSector, type Sp500SectorId } from "@/lib/sp500";
 import { buildSp500Treemap, type Sp500Quote } from "@/lib/sp500Treemap";
 
@@ -143,9 +144,118 @@ describe("Sp500Heatmap — 모바일 섹터 드릴다운", () => {
     expect(src).toContain("onClick={() => setDrillSector(sector.id)}");
     expect(src).toContain("data-sp500-back-sectors");
     expect(src).toContain("onClick={() => setDrillSector(null)}");
-    expect(src).toContain("sp500ConstituentsInSector(activeSector)");
+    expect(src).toContain("constituents.filter((row) => row.sector === activeSector)");
     // compact 일 때만 섹터 지도 — PC 경로는 기존 buildSp500Treemap 그대로
     expect(src).toContain("const activeSector = compact ? drillSector : null;");
     expect(src).toContain("compact && !activeSector ?");
+  });
+});
+
+/** 나스닥 100 시세 — 구성 종목 101개에 시총·등락률을 채운다 */
+function nasdaqQuotesWithCaps(): Map<string, Sp500Quote> {
+  const out = new Map<string, Sp500Quote>();
+  NASDAQ100_CONSTITUENTS.forEach((row, index) => {
+    out.set(row.yahoo, {
+      price: 50 + (index % 40),
+      changePercent: ((index % 17) - 8) / 10,
+      marketCap: 1e9 * (20 + ((index * 53) % 80)),
+      time: null,
+    });
+  });
+  return out;
+}
+
+function nasdaqReadyState(quotes: ReadonlyMap<string, Sp500Quote>): Sp500HeatmapState {
+  return {
+    quotes,
+    status: "ready",
+    updatedAt: Date.UTC(2026, 11, 28, 13, 30),
+    fetchedAt: "2026-12-28T13:30:00.000Z",
+    marketState: "REGULAR",
+    count: quotes.size,
+    total: NASDAQ100_CONSTITUENTS.length,
+  };
+}
+
+function renderNasdaq(state: Sp500HeatmapState, compact: boolean): string {
+  return renderToStaticMarkup(
+    createElement(Sp500Heatmap, {
+      lang: "ko",
+      state,
+      selectedSymbol: null,
+      onSelectSymbol: () => undefined,
+      compact,
+      universe: "nasdaq100",
+      onUniverseChange: () => undefined,
+    }),
+  );
+}
+
+describe("Sp500Heatmap — 나스닥 100 전환", () => {
+  const quotes = nasdaqQuotesWithCaps();
+
+  it("기본(S&P 500) 렌더에도 지수 토글 알약(503 | 101)이 있고 S&P 500이 선택돼 있다", () => {
+    const html = render(readyState(quotesWithCaps()), false);
+    expect(html).toContain('data-heatmap-universe="sp500"');
+    expect(html).toContain("data-heatmap-universe-tabs");
+    expect(html).toContain('data-heatmap-universe-tab="sp500" aria-pressed="true"');
+    expect(html).toContain('data-heatmap-universe-tab="nasdaq100" aria-pressed="false"');
+    expect(html).toContain(`S&amp;P 500 (${SP500_CONSTITUENTS.length})`);
+    expect(html).toContain(`나스닥 100 (${NASDAQ100_CONSTITUENTS.length})`);
+    expect(count(html, "data-sp500-tile=")).toBe(SP500_CONSTITUENTS.length);
+  });
+
+  it("PC에서 나스닥 100을 고르면 101종목 타일이 모두 그려진다 — S&P 500에 없는 ASML·ARM·SPCX도 포함", () => {
+    const html = renderNasdaq(nasdaqReadyState(quotes), false);
+    expect(html).toContain('data-heatmap-universe="nasdaq100"');
+    expect(html).toContain("나스닥 100 · 101종목");
+    expect(html).toContain('data-heatmap-universe-tab="nasdaq100" aria-pressed="true"');
+    expect(count(html, "data-sp500-tile=")).toBe(NASDAQ100_CONSTITUENTS.length);
+    for (const symbol of ["ASML", "ARM", "SPCX", "PDD", "MELI", "SHOP", "MSTR"]) {
+      expect(html).toContain(`data-sp500-tile="${symbol}"`);
+    }
+    // S&P 500 503종목 목록에만 있는 종목(BRK-B 등)은 나스닥 100 판에 없다
+    expect(html).not.toContain('data-sp500-tile="BRK-B"');
+    expect(html).toContain("data-sp500-search-input");
+  });
+
+  it("나스닥 100 모바일(compact)은 나스닥 100 섹터 빅 타일 먼저 — 10개 섹터, 종목 타일은 섹터를 누른 뒤", () => {
+    const html = renderNasdaq(nasdaqReadyState(quotes), true);
+    expect(html).toContain('data-sp500-compact-sector-view="1"');
+    expect(html).toContain("data-sp500-sector-grid");
+    const sectors = new Set(NASDAQ100_CONSTITUENTS.map((row) => row.sector));
+    expect(sectors.size).toBe(10);
+    expect(count(html, "data-sp500-sector-tile=")).toBe(sectors.size);
+    expect(html).toContain('data-sp500-sector-tile="tech"');
+    expect(html).not.toContain('data-sp500-sector-tile="realestate"');
+    expect(html).toContain("나스닥 100 섹터 — 눌러서 열기");
+    expect(count(html, "data-sp500-tile=")).toBe(0);
+  });
+
+  it("나스닥 100 시세 전(빈 상태)에는 101종목 받는 중 문구 — 503종목 문구가 아니다", () => {
+    const html = renderNasdaq(EMPTY_STATE, true);
+    expect(html).toContain("101종목 시세 받는 중");
+    expect(html).not.toContain("503종목");
+  });
+
+  it("나스닥 100 트리맵·시장 폭은 S&P 500 503종목을 섞지 않는다 — 섹터 합이 101", () => {
+    const caps = new Map<string, number>();
+    for (const [symbol, quote] of quotes) if (quote.marketCap != null) caps.set(symbol, quote.marketCap);
+    const layout = buildSp500Treemap(caps, 800, 400, {}, NASDAQ100_CONSTITUENTS);
+    expect(layout.knownCount).toBe(NASDAQ100_CONSTITUENTS.length);
+    expect(layout.tiles).toHaveLength(NASDAQ100_CONSTITUENTS.length);
+    expect(layout.sectors.map((sector) => sector.id)).not.toContain("realestate");
+    const tileCount = layout.sectors.reduce((sum, sector) => sum + sector.industries.reduce((n, ind) => n + ind.tiles.length, 0), 0);
+    expect(tileCount).toBe(NASDAQ100_CONSTITUENTS.length);
+  });
+
+  it("지수 토글·모바일 드릴다운 전환 소스가 이어져 있다", () => {
+    const src = readFileSync(join(process.cwd(), "src/components/globe/traderWall/Sp500Heatmap.tsx"), "utf8");
+    expect(src).toContain("data-heatmap-universe-tab={tab.id}");
+    expect(src).toContain("onClick={() => onUniverseChange?.(tab.id)}");
+    expect(src).toContain("buildSp500Treemap(caps, box.width, box.height, TREEMAP_OPTIONS, constituents)");
+    expect(src).toContain("buildSp500Breadth(state.quotes, constituents)");
+    expect(src).toContain("setDrillSector(null);\n  }, [universe]);");
+    expect(src).toContain("constituents={constituents}");
   });
 });
