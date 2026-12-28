@@ -7,6 +7,7 @@ import { formatTickerPrice, tickerDisplayName } from "@/lib/stockTickers";
 import { changeTone, formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { useTraderCardArrival } from "@/components/globe/traderWall/useTraderCardArrival";
+import { resolveTraderFinancialsTarget } from "@/lib/marketsAssetFinancials";
 import {
   TRADER_WALL_MINI_TICKERS,
   formatWallChangePct,
@@ -165,9 +166,12 @@ export const TraderNewsBullets = memo(function TraderNewsBullets({
 export const TraderMiniTickers = memo(function TraderMiniTickers({
   lang,
   tickers,
+  onSelectSymbol,
 }: {
   lang: LabelLanguage;
   tickers: ReadonlyMap<string, StockTickerItem>;
+  /** 개별 주식(미국 상장·비미국 상장 모두)을 누르면 재무제표/미지원 안내 드로어를 연다 */
+  onSelectSymbol?: (symbol: string) => void;
 }) {
   const en = lang === "en";
   return (
@@ -182,12 +186,10 @@ export const TraderMiniTickers = memo(function TraderMiniTickers({
           const tone = wallQuoteTone(pct);
           const toneClass =
             tone === "up" ? "text-cv-up" : tone === "down" ? "text-cv-down" : "text-cv-termMuted";
-          return (
-            <li
-              key={symbol}
-              data-mini-ticker={symbol}
-              className="min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-1"
-            >
+          const target = resolveTraderFinancialsTarget(symbol);
+          const canOpen = Boolean(onSelectSymbol) && target.kind !== "excluded";
+          const body = (
+            <>
               <p className="truncate font-mono text-micro font-semibold leading-tight text-cv-termText">
                 {tickerDisplayName(symbol, lang)}
               </p>
@@ -199,6 +201,36 @@ export const TraderMiniTickers = memo(function TraderMiniTickers({
                   {row ? formatWallChangePct(pct) : "—"}
                 </span>
               </p>
+            </>
+          );
+          return (
+            <li
+              key={symbol}
+              data-mini-ticker={symbol}
+              data-mini-ticker-target={target.kind}
+              className="min-w-0 rounded-[2px] border border-cv-termLine bg-cv-termBg px-1.5 py-1"
+            >
+              {canOpen ? (
+                <button
+                  type="button"
+                  data-mini-ticker-open={symbol}
+                  onClick={() => onSelectSymbol?.(symbol)}
+                  aria-label={`${tickerDisplayName(symbol, lang)} ${symbol} — ${
+                    target.kind === "foreign-equity"
+                      ? en
+                        ? "open SEC support notice"
+                        : "SEC 지원 안내 열기"
+                      : en
+                        ? "open SEC EDGAR financials"
+                        : "SEC EDGAR 재무제표 열기"
+                  }`}
+                  className={`block w-full min-w-0 rounded-[1px] text-left ${FOCUS_RING}`}
+                >
+                  {body}
+                </button>
+              ) : (
+                body
+              )}
             </li>
           );
         })}

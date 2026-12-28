@@ -1720,12 +1720,12 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
   },
   {
     layerId: "market-quotes-sp500",
-    source: "Yahoo Finance (quote · S&P 500 구성 종목 503개)",
+    source: "Yahoo Finance (quote · S&P 500 503종목 · 나스닥 100 101종목)",
     url: "/api/sp500-heatmap",
     cadence: "Server cache 60 s · 화면 60초 폴링 · 전일 대비",
     attribution: "Yahoo Finance · 구성 종목 목록 Wikipedia (CC BY-SA 4.0)",
     notes:
-      "시장 S&P 500 히트맵(섹터→세부 산업→종목 시가총액 트리맵). 현재가·전일 대비 등락률·시가총액·시세 시각만 싣는다. 구성 종목·GICS 분류는 Wikipedia 표 사본(src/data/sp500ConstituentsCsv.ts).",
+      "시장 히트맵(섹터→세부 산업→종목 시가총액 트리맵). 기본은 S&P 500 503종목(`/api/sp500-heatmap`), `?universe=nasdaq100`은 나스닥 100 101종목(100개 회사, Alphabet A·C 2증권). 현재가·전일 대비 등락률·시가총액·시세 시각만 싣는다. S&P 500 구성 종목·GICS 분류는 Wikipedia 표 사본(src/data/sp500ConstituentsCsv.ts), 나스닥 100은 Wikipedia 「List of NASDAQ-100 companies」(2026-12-21 기준 사본, src/data/nasdaq100ConstituentsCsv.ts) — S&P 500에 있는 86종목은 그 표의 GICS 분류를 재사용하고 나머지 15종목만 ICB 업종을 쓴다.",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",

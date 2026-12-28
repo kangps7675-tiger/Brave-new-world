@@ -2,15 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { shouldPollTraderWall } from "@/lib/traderWall";
+import type { HeatmapUniverse } from "@/lib/nasdaq100";
 import type { Sp500HeatmapPayload, Sp500MarketState, Sp500QuoteRow } from "@/lib/sp500Quotes";
 import { quoteMapFromRows, type Sp500Quote } from "@/lib/sp500Treemap";
 
 /**
- * S&P 500 503종목 시세 폴링 — 3키 월이 보이고 탭이 보일 때만 60초마다 `/api/sp500-heatmap`을 받는다.
+ * 「3 시장」 히트맵 시세 폴링 — S&P 500 503종목(기본) 또는 나스닥 100 101종목.
+ * 3키 월이 보이고 탭이 보일 때만 60초마다 해당 유니버스의 `/api/sp500-heatmap`을 받는다.
  * 서버가 60초 캐시라 더 자주 물어도 새 값이 없다. 값이 같은 종목은 이전 객체를 그대로 둔다(타일 memo가 산다).
+ * S&P 500 기본 진입 때는 나스닥 100 쪽 훅이 꺼져 있어 추가 호출이 0회다.
  */
 
 export const SP500_POLL_MS = 60_000;
+
+/** 유니버스별 시세 주소 — S&P 500은 기존 주소 그대로(추가 쿼리 없음), 나스닥 100만 `?universe=nasdaq100` */
+export function heatmapQuotesUrl(universe: HeatmapUniverse = "sp500"): string {
+  return universe === "nasdaq100" ? "/api/sp500-heatmap?universe=nasdaq100" : "/api/sp500-heatmap";
+}
 
 export type Sp500HeatmapState = {
   quotes: ReadonlyMap<string, Sp500Quote>;
@@ -23,6 +31,16 @@ export type Sp500HeatmapState = {
 };
 
 const EMPTY: ReadonlyMap<string, Sp500Quote> = new Map();
+
+const INITIAL_STATE: Sp500HeatmapState = {
+  quotes: EMPTY,
+  status: "loading",
+  updatedAt: null,
+  fetchedAt: null,
+  marketState: "UNKNOWN",
+  count: 0,
+  total: 0,
+};
 
 function sameQuote(a: Sp500Quote, b: Sp500Quote): boolean {
   return a.price === b.price && a.changePercent === b.changePercent && a.marketCap === b.marketCap && a.time === b.time;
@@ -48,19 +66,22 @@ export function mergeSp500Quotes(
   return changed ? out : prev;
 }
 
-export function useSp500Heatmap(active: boolean, hidden: boolean): Sp500HeatmapState {
-  const [state, setState] = useState<Sp500HeatmapState>({
-    quotes: EMPTY,
-    status: "loading",
-    updatedAt: null,
-    fetchedAt: null,
-    marketState: "UNKNOWN",
-    count: 0,
-    total: 0,
-  });
+export function useSp500Heatmap(
+  active: boolean,
+  hidden: boolean,
+  universe: HeatmapUniverse = "sp500",
+): Sp500HeatmapState {
+  const [state, setState] = useState<Sp500HeatmapState>(INITIAL_STATE);
   const quotesRef = useRef<ReadonlyMap<string, Sp500Quote>>(EMPTY);
+  const universeRef = useRef<HeatmapUniverse>(universe);
 
   useEffect(() => {
+    // 유니버스가 바뀌면 이전 유니버스 시세를 섞지 않는다
+    if (universeRef.current !== universe) {
+      universeRef.current = universe;
+      quotesRef.current = EMPTY;
+      setState(INITIAL_STATE);
+    }
     if (!active || hidden) return undefined;
     let cancelled = false;
     let timer: number | null = null;
@@ -73,7 +94,7 @@ export function useSp500Heatmap(active: boolean, hidden: boolean): Sp500HeatmapS
       const ac = new AbortController();
       inflight = ac;
       try {
-        const res = await fetch("/api/sp500-heatmap", { signal: ac.signal, headers: { accept: "application/json" } });
+        const res = await fetch(heatmapQuotesUrl(universe), { signal: ac.signal, headers: { accept: "application/json" } });
         const payload = (await res.json()) as Partial<Sp500HeatmapPayload> | null;
         if (cancelled || ac.signal.aborted) return;
         const rows = Array.isArray(payload?.rows) ? payload.rows : [];
@@ -124,7 +145,7 @@ export function useSp500Heatmap(active: boolean, hidden: boolean): Sp500HeatmapS
       inflight?.abort();
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [active, hidden]);
+  }, [active, hidden, universe]);
 
   return state;
 }

@@ -1,8 +1,9 @@
 /**
- * S&P 500 종목의 흔한 다른 이름(영문 약칭·한국어 판 표기) → Yahoo 심볼.
+ * S&P 500 종목(과 나스닥 100 추가 종목)의 흔한 다른 이름(영문 약칭·한국어 판 표기) → Yahoo 심볼.
  *
  * 서버(기업 속보 제목에서 종목 찾기 `corporateFlash.ts`)와 클라이언트(트레이더 월 기업 검색
  * `sp500Search.ts`)가 같은 표를 쓴다. 클라이언트에서 불러도 되도록 서버 전용 import를 두지 않는다.
+ * 검색 쪽은 그 유니버스(구성 종목 집합)에 있는 심볼의 별칭만 엮는다.
  */
 
 export const SP500_EXTRA_ALIASES: ReadonlyArray<readonly [string, string]> = [
@@ -92,4 +93,12 @@ export const SP500_EXTRA_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["골드만삭스", "GS"],
   ["블랙록", "BLK"],
   ["코인베이스", "COIN"],
+  // 나스닥 100에만 있는 종목(S&P 500 표 밖) — 흔한 다른 이름·한국어 표기
+  ["Strategy", "MSTR"],
+  ["MicroStrategy", "MSTR"],
+  ["마이크로스트래티지", "MSTR"],
+  ["앤트로픽", "ANT"],
+  ["스페이스X", "SPCX"],
+  ["쇼피파이", "SHOP"],
+  ["로켓랩", "RKLB"],
 ];

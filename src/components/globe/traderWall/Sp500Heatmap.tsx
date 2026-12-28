@@ -4,7 +4,13 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketCap, stabilizeLayoutCaps } from "@/lib/traderTreemap";
 import { formatWallChangePct, formatWallPrice, formatWallUpdatedTime } from "@/lib/traderWall";
-import { sp500ByYahoo, sp500ConstituentsInSector, sp500SectorLabel, sp500ShortName, type Sp500SectorId } from "@/lib/sp500";
+import { sp500SectorLabel, sp500ShortName, type Sp500SectorId } from "@/lib/sp500";
+import {
+  HEATMAP_UNIVERSES,
+  heatmapConstituentByYahoo,
+  heatmapUniverseDef,
+  type HeatmapUniverse,
+} from "@/lib/nasdaq100";
 import {
   SP500_COLOR,
   buildSp500Breadth,
@@ -17,15 +23,18 @@ import type { Sp500HeatmapState } from "@/components/globe/traderWall/useSp500He
 import { Sp500SearchBox } from "@/components/globe/traderWall/Sp500SearchBox";
 
 /**
- * 중앙 하단 S&P 500 히트맵 — 구성 종목 503개 전부(2026-12-27 필성 「기업은 500개 전부 표시」).
+ * 중앙 하단 히트맵 — S&P 500 구성 종목 503개(기본) 또는 나스닥 100 구성 종목 101개(2026-12-28 필성
+ * 「나스닥100을 선택할 시 나스닥 100 주식이 다 뜨는 식으로」).
  *
  *  - 섹터 → 세부 산업 → 종목 세 층 시가총액 트리맵(`sp500Treemap.ts`). 산업 이름 줄은 자리가 넉넉한 곳에만.
+ *    유니버스(지수)만 바꿔 같은 트리맵·시장 폭·검색을 그대로 쓴다(구성 종목 목록은 `nasdaq100.ts`).
  *  - 색은 IBM Carbon 팔레트 초록·빨강 세 단계(±0.1%·1%·2%). 범례를 머리에 둔다.
- *  - 머리: 오른 종목·내린 종목·보합 막대, 받은 종목으로 계산한 시총 가중 등락률, 장 상태, 마지막 갱신.
- *    섹터 이름 줄에는 그 섹터의 시총 가중 등락률을 같이 적는다.
+ *  - 머리: 지수 토글(S&P 500 | 나스닥 100) · 오른 종목·내린 종목·보합 막대, 받은 종목으로 계산한 시총 가중 등락률,
+ *    장 상태, 마지막 갱신. 섹터 이름 줄에는 그 섹터의 시총 가중 등락률을 같이 적는다.
  *  - 타일을 누르면 그 종목이 선택된다(우측 「관련 기업 소식」과 하단 「종목 상세」가 그 종목을 연다).
  *  - 작은 타일은 글자를 11px 밑으로 줄이지 않고 숨긴다. 내용은 툴팁(title)과 aria-label에 담는다.
  *  - 시세는 Yahoo Finance(기존 무료 라우트와 같은 원천), 60초 폴링. 시총을 못 받은 종목은 면적 없이 수만 적는다.
+ *  - 나스닥 100으로 바꾸면 모바일 섹터 확대 보기도 나스닥 100 섹터·종목으로 다시 그린다.
  */
 
 const FOCUS_RING =
@@ -101,7 +110,7 @@ const Sp500Tile = memo(function Sp500Tile({
   onSelect: (symbol: string) => void;
 }) {
   const en = lang === "en";
-  const row = sp500ByYahoo(symbol);
+  const row = heatmapConstituentByYahoo(symbol);
   const change = quote?.changePercent ?? null;
   const color = sp500ColorForChange(change);
   const mode = sp500LabelMode(width, height);
@@ -179,6 +188,8 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
   selectedSymbol,
   onSelectSymbol,
   compact = false,
+  universe = "sp500",
+  onUniverseChange,
 }: {
   lang: LabelLanguage;
   state: Sp500HeatmapState;
@@ -186,11 +197,23 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
   selectedSymbol: string | null;
   onSelectSymbol: (symbol: string) => void;
   compact?: boolean;
+  /** 그리는 지수 — 기본 S&P 500, 「나스닥 100」을 고르면 나스닥 100 101종목 */
+  universe?: HeatmapUniverse;
+  /** 히트맵 머리 지수 토글 — 고르면 부모가 유니버스를 바꾼다 */
+  onUniverseChange?: (universe: HeatmapUniverse) => void;
 }) {
   const en = lang === "en";
   const { ref, box } = useBox();
-  /** 모바일에서 크게 본 섹터 — null이면 11개 섹터 지도, 값이 있으면 그 섹터 종목 확대 */
+  const universeDef = heatmapUniverseDef(universe);
+  const constituents = universeDef.constituents;
+  const indexLabel = en ? universeDef.en : universeDef.ko;
+  /** 모바일에서 크게 본 섹터 — null이면 섹터 지도, 값이 있으면 그 섹터 종목 확대 */
   const [drillSector, setDrillSector] = useState<Sp500SectorId | null>(null);
+
+  // 유니버스를 바꾸면 이전 지수의 섹터 확대 상태는 버린다
+  useEffect(() => {
+    setDrillSector(null);
+  }, [universe]);
 
   const liveCaps = useMemo(() => {
     const map = new Map<string, number | null>();
@@ -204,22 +227,28 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
     return next;
   }, [liveCaps]);
 
-  /** PC(503종목 한눈에) — compact가 아니면 늘 이 배치다 */
+  /** PC — 선택한 유니버스의 전체 종목(503 또는 101)을 한눈에 */
   const fullLayout = useMemo(
-    () => buildSp500Treemap(caps, box.width, box.height, TREEMAP_OPTIONS),
-    [caps, box.width, box.height],
+    () => buildSp500Treemap(caps, box.width, box.height, TREEMAP_OPTIONS, constituents),
+    [caps, box.width, box.height, constituents],
   );
   /** 모바일 섹터 확대 — 그 섹터 구성 종목만으로 같은 시총 비례 트리맵을 다시 그린다 */
   const activeSector = compact ? drillSector : null;
   const sectorLayout = useMemo(
     () =>
       activeSector
-        ? buildSp500Treemap(caps, box.width, box.height, TREEMAP_OPTIONS, sp500ConstituentsInSector(activeSector))
+        ? buildSp500Treemap(
+            caps,
+            box.width,
+            box.height,
+            TREEMAP_OPTIONS,
+            constituents.filter((row) => row.sector === activeSector),
+          )
         : null,
-    [activeSector, caps, box.width, box.height],
+    [activeSector, caps, box.width, box.height, constituents],
   );
   const layout = sectorLayout ?? fullLayout;
-  const breadth = useMemo(() => buildSp500Breadth(state.quotes), [state.quotes]);
+  const breadth = useMemo(() => buildSp500Breadth(state.quotes, constituents), [state.quotes, constituents]);
   const sectorTiles = useMemo(() => {
     const drawn = new Set(fullLayout.sectors.map((sector) => sector.id));
     return breadth.sectors.filter((sector) => drawn.has(sector.id)).sort((a, b) => b.marketCap - a.marketCap);
@@ -238,8 +267,9 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
     <section
       data-trader-heatmap
       data-sp500-heatmap
+      data-heatmap-universe={universe}
       data-sp500-status={state.status}
-      aria-label={en ? "S&P 500 heatmap — all constituents" : "S&P 500 히트맵 — 구성 종목 전부"}
+      aria-label={en ? `${indexLabel} heatmap — all constituents` : `${indexLabel} 히트맵 — 구성 종목 전부`}
       className={`flex min-w-0 flex-col rounded-[2px] border border-cv-termLine bg-cv-termBg ${
         compact ? "" : "min-h-0 flex-[1.35] overflow-hidden"
       }`}
@@ -256,9 +286,41 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
           </button>
         ) : null}
         <h2 className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-termText">
-          S&amp;P 500 · {en ? `${fullLayout.knownCount} names` : `${fullLayout.knownCount}종목`}
+          {indexLabel} · {en ? `${fullLayout.knownCount} names` : `${fullLayout.knownCount}종목`}
         </h2>
-        <Sp500SearchBox lang={lang} quotes={state.quotes} onSelect={select} />
+        <div
+          role="group"
+          aria-label={en ? "Heatmap index" : "히트맵 지수"}
+          data-heatmap-universe-tabs
+          className="flex items-center gap-1"
+        >
+          {HEATMAP_UNIVERSES.map((tab) => {
+            const on = tab.id === universe;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-heatmap-universe-tab={tab.id}
+                aria-pressed={on}
+                onClick={() => onUniverseChange?.(tab.id)}
+                className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-micro font-semibold leading-none transition motion-reduce:transition-none ${FOCUS_RING} ${
+                  on
+                    ? "border-cv-amber bg-cv-amber/15 text-cv-amberText"
+                    : "border-cv-termLine bg-cv-termBg text-cv-termMuted hover:border-cv-amber/60 hover:text-cv-termText"
+                }`}
+              >
+                {en ? tab.en : tab.ko} ({tab.count})
+              </button>
+            );
+          })}
+        </div>
+        <Sp500SearchBox
+          lang={lang}
+          quotes={state.quotes}
+          onSelect={select}
+          constituents={constituents}
+          indexLabel={indexLabel}
+        />
         <span data-sp500-cap-weighted className="font-mono text-micro font-bold leading-none">
           <span className="text-cv-termMuted">{en ? "cap-wtd " : "시총가중 "}</span>
           <SectorChange value={breadth.capWeightedChange} />
@@ -315,18 +377,18 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
             <p className="flex h-full items-center justify-center font-mono text-micro text-cv-termMuted">
               {state.status === "failed"
                 ? en
-                  ? "S&P 500 quotes unavailable — unverified"
-                  : "S&P 500 시세를 받지 못했습니다 — 미확인"
+                  ? `${universeDef.en} quotes unavailable — unverified`
+                  : `${universeDef.ko} 시세를 받지 못했습니다 — 미확인`
                 : en
-                  ? "Loading 503 constituents…"
-                  : "503종목 시세 받는 중…"}
+                  ? `Loading ${constituents.length} constituents…`
+                  : `${constituents.length}종목 시세 받는 중…`}
             </p>
           ) : (
-            /* 모바일 — 503개 먼지 타일 대신 11개 섹터를 먼저 크게 보여 주고, 누르면 그 섹터 종목만 확대한다 */
+            /* 모바일 — 수백 개 먼지 타일 대신 섹터를 먼저 크게 보여 주고, 누르면 그 섹터 종목만 확대한다 */
             <div
               data-sp500-sector-grid
               className="grid h-full grid-cols-2 auto-rows-fr gap-1 overflow-y-auto p-1"
-              aria-label={en ? "S&P 500 sectors — tap to open" : "S&P 500 섹터 — 눌러서 열기"}
+              aria-label={en ? `${universeDef.en} sectors — tap to open` : `${universeDef.ko} 섹터 — 눌러서 열기`}
             >
               {sectorTiles.map((sector) => {
                 const color = sp500ColorForChange(sector.changePercent);
@@ -369,11 +431,11 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
               <p className="flex h-full items-center justify-center font-mono text-micro text-cv-termMuted">
                 {state.status === "failed"
                   ? en
-                    ? "S&P 500 quotes unavailable — unverified"
-                    : "S&P 500 시세를 받지 못했습니다 — 미확인"
+                    ? `${universeDef.en} quotes unavailable — unverified`
+                    : `${universeDef.ko} 시세를 받지 못했습니다 — 미확인`
                   : en
-                    ? "Loading 503 constituents…"
-                    : "503종목 시세 받는 중…"}
+                    ? `Loading ${constituents.length} constituents…`
+                    : `${constituents.length}종목 시세 받는 중…`}
               </p>
             ) : null}
             {layout.sectors.map((sector) => (
@@ -433,10 +495,10 @@ export const Sp500Heatmap = memo(function Sp500Heatmap({
       </div>
 
       <footer className="flex shrink-0 flex-wrap items-center gap-x-2 border-t border-cv-termLine px-2 py-0.5 font-mono text-micro leading-tight text-cv-termMuted">
-        <span data-sp500-count>
+        <span data-sp500-count title={universeDef.source}>
           {en
-            ? `${state.count}/${state.total || 503} priced · area ∝ market cap`
-            : `시세 ${state.count}/${state.total || 503} · 면적 ∝ 시가총액`}
+            ? `${state.count}/${state.total || constituents.length} priced · area ∝ market cap · constituents ${universeDef.asOf}`
+            : `시세 ${state.count}/${state.total || constituents.length} · 면적 ∝ 시가총액 · 구성 ${universeDef.asOf}`}
         </span>
         {fullLayout.unknown.length > 0 && fullLayout.sectors.length > 0 ? (
           <span data-sp500-unknown>

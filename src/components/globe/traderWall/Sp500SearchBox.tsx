@@ -2,15 +2,16 @@
 
 import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import { sp500SectorLabel, sp500ShortName } from "@/lib/sp500";
-import { searchSp500, type Sp500SearchHit } from "@/lib/sp500Search";
+import { SP500_CONSTITUENTS, sp500SectorLabel, sp500ShortName, type Sp500Constituent } from "@/lib/sp500";
+import { searchConstituents, type Sp500SearchHit } from "@/lib/sp500Search";
 import type { Sp500Quote } from "@/lib/sp500Treemap";
 import { formatWallChangePct } from "@/lib/traderWall";
 
 /**
- * 트레이더 월 「기업 검색」 — S&P 500 히트맵 머리의 검색칸.
+ * 트레이더 월 「기업 검색」 — 히트맵 머리의 검색칸.
  *
- * 종목코드(NVDA·$AAPL·BRK.B)·회사명(앞부분·낱말)·한국어 이름(엔비디아)으로 503종목을 찾는다.
+ * 종목코드(NVDA·$AAPL·BRK.B)·회사명(앞부분·낱말)·한국어 이름(엔비디아)으로 현재 히트맵 유니버스의
+ * 종목을 찾는다 — 기본 S&P 500 503종목, 나스닥 100 히트맵에서는 그 101종목(구성 종목 목록을 그대로 받는다).
  * 고르면(누르거나 ↑↓ + Enter) 부모의 `onSelect`가 히트맵 타일 강조·우측 관련 기업 소식·
  * 하단 「종목 상세」(차트 + 재무제표)를 그 종목으로 바꾼다. 바깥 호출 없이 저장소 표만 본다.
  */
@@ -22,10 +23,16 @@ export const Sp500SearchBox = memo(function Sp500SearchBox({
   lang,
   quotes,
   onSelect,
+  constituents = SP500_CONSTITUENTS,
+  indexLabel = "S&P 500",
 }: {
   lang: LabelLanguage;
   quotes: ReadonlyMap<string, Sp500Quote>;
   onSelect: (yahoo: string) => void;
+  /** 검색 대상 구성 종목 — 기본은 S&P 500 503종목 */
+  constituents?: readonly Sp500Constituent[];
+  /** 검색칸 설명에 쓰는 지수 이름 — 「S&P 500」 · 「나스닥 100」 */
+  indexLabel?: string;
 }) {
   const en = lang === "en";
   const listId = useId();
@@ -33,7 +40,7 @@ export const Sp500SearchBox = memo(function Sp500SearchBox({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const hits = useMemo(() => searchSp500(query), [query]);
+  const hits = useMemo(() => searchConstituents(query, constituents), [query, constituents]);
   const showList = open && query.trim().length > 0;
 
   const choose = useCallback(
@@ -58,7 +65,7 @@ export const Sp500SearchBox = memo(function Sp500SearchBox({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showList && hits[active] ? `${listId}-${active}` : undefined}
-        aria-label={en ? "Search S&P 500 companies" : "S&P 500 기업 검색"}
+        aria-label={en ? `Search ${indexLabel} companies` : `${indexLabel} 기업 검색`}
         placeholder={en ? "Search ticker · name" : "기업 검색 · 종목코드"}
         value={query}
         autoComplete="off"
@@ -103,7 +110,7 @@ export const Sp500SearchBox = memo(function Sp500SearchBox({
         >
           {hits.length === 0 ? (
             <li className="px-2 py-1.5 font-mono text-micro text-cv-termMuted">
-              {en ? "No S&P 500 company matches" : "맞는 S&P 500 기업이 없습니다"}
+              {en ? `No ${indexLabel} company matches` : `맞는 ${indexLabel} 기업이 없습니다`}
             </li>
           ) : (
             hits.map((hit, index) => {
