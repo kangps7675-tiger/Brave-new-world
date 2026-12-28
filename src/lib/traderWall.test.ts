@@ -647,6 +647,102 @@ describe("트레이더 월 — 폴리마켓 TOP · FLASH 판정 · 닫은 id", (
     expect(selectTraderWallFlashHero([war, israel], new Set(), { financeOnly: true, now })).toBeNull();
   });
 
+  it("financeOnly(3 시장) — 순수 거시·경제 속보가 전선 속보뿐인 풀에서도 배너 후보로 합류한다", () => {
+    const now = Date.parse("2026-12-28T04:00:00.000Z");
+    const fresh = new Date(now - 5 * 60_000).toISOString();
+    const stale = new Date(now - 2 * 60 * 60_000).toISOString();
+    const war = hero({ id: "war", title: "Russian missile strike on Kyiv kills 5", breakingGrade: 10 });
+    const city = hero({ id: "city", title: "Pokrovsk falls to Russian forces", breakingGrade: 10 });
+    const macro = (
+      id: string,
+      title: string,
+      extra: Partial<NewsStreamItem> = {},
+    ): MarketMacroEntry => ({
+      item: news({ id, title, pubDate: fresh, feedTopic: "economy", outletVetted: true, ...extra }),
+      category: "central_bank",
+      categories: ["central_bank"],
+    });
+
+    // marketMacroItems의 CPI 서프라이즈 — breakingHeroes가 비어 있어도 뜬다
+    const cpi = macro("cpi-hot", "US CPI comes in hotter than expected");
+    const fed = macro("fed-cut", "Fed cuts interest rates by 50 basis points");
+    const ko = macro("bok-cut", "연준, 기준금리 0.25%p 인하");
+    expect(
+      selectTraderWallFlashHero([war, city], new Set(), { financeOnly: true, now, macroItems: [cpi] })!.id,
+    ).toBe("cpi-hot");
+    expect(
+      selectTraderWallFlashHero([], new Set(), { financeOnly: true, now, macroItems: [cpi] })!.id,
+    ).toBe("cpi-hot");
+    // macroFlashItems(서버가 경제 피드 풀에서 추린 후보)도 같은 통로다
+    expect(
+      selectTraderWallFlashHero([war], new Set(), {
+        financeOnly: true,
+        now,
+        macroFlashItems: [ko.item],
+      })!.id,
+    ).toBe("bok-cut");
+
+    // 국방 피드 hero에 feedTopic: economy 로 내려온 «Fed cuts…», feedTopic 없는 순수 거시 속보도 3키 전용 문턱으로 통과
+    const fedHeroEconomy = hero({
+      id: "fed-hero-economy",
+      title: "Fed cuts interest rates by 50 basis points",
+      feedTopic: "economy",
+    });
+    const fedHeroNoTopic = hero({ id: "fed-hero", title: "Fed cuts interest rates by 50 basis points" });
+    expect(
+      selectTraderWallFlashHero([war, fedHeroEconomy], new Set(), { financeOnly: true, now })!.id,
+    ).toBe("fed-hero-economy");
+    expect(
+      selectTraderWallFlashHero([war, fedHeroNoTopic], new Set(), { financeOnly: true, now })!.id,
+    ).toBe("fed-hero");
+
+    // 등급이 높은 금리 결정(tier 3)이 CPI 서프라이즈(tier 2)보다 먼저, 닫으면 다음 후보
+    expect(
+      selectTraderWallFlashHero([war, city], new Set(), {
+        financeOnly: true,
+        now,
+        macroItems: [cpi, fed],
+      })!.id,
+    ).toBe("fed-cut");
+    expect(
+      selectTraderWallFlashHero([war, city], new Set(["fed-cut"]), {
+        financeOnly: true,
+        now,
+        macroItems: [cpi, fed],
+      })!.id,
+    ).toBe("cpi-hot");
+    // 같은 링크로 breakingHeroes와 macroItems에 함께 와도 배너는 한 번만 — 닫으면 둘 다 빠진다
+    const dupHero = hero({
+      id: "fed-dup-hero",
+      title: "Fed cuts interest rates by 50 basis points",
+      link: fed.item.link,
+      feedTopic: "economy",
+    });
+    expect(
+      selectTraderWallFlashHero([dupHero], new Set(), {
+        financeOnly: true,
+        now,
+        macroItems: [fed],
+      })!.id,
+    ).toBe("fed-dup-hero");
+
+    // 단순 시황·오래된 기사·전선 단독 속보는 뜨지 않는다
+    const chatter = macro("chatter", "Stocks edge higher as traders await Fed decision");
+    const quiet = macro("quiet", "Oil prices steady as traders weigh demand outlook");
+    const old = macro("old-fed", "Fed cuts interest rates by 50 basis points", { pubDate: stale });
+    expect(
+      selectTraderWallFlashHero([war, city], new Set(), {
+        financeOnly: true,
+        now,
+        macroItems: [chatter, quiet, old],
+      }),
+    ).toBeNull();
+    // 3키 전용 — financeOnly가 아니면(다른 화면) 예전 문턱 그대로라 macroItems가 끼어들지 않는다
+    expect(
+      selectTraderWallFlashHero([war], new Set(), { now, macroItems: [fed] })!.id,
+    ).toBe("war");
+  });
+
   it("배너 제목은 화면 언어를 따르고, 닫은 id는 기억한다", () => {
     const item = hero({ id: "ko-hero", title: "Russian missile strike on Kyiv kills 5", titleKo: "키이우 미사일 공습" });
     expect(flashHeroHeadline(item, "ko")).toBe("키이우 미사일 공습");
