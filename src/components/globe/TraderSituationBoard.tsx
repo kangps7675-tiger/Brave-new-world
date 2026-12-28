@@ -95,9 +95,9 @@ const MODE_CHIP =
   "inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] transition motion-reduce:transition-none";
 
 const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
-  { id: "observe", key: "1", ko: "관측", en: "Observe" },
-  { id: "tactical", key: "2", ko: "전술", en: "Tactical" },
-  { id: "trader", key: "3", ko: "트레이더", en: "Trader" },
+  { id: "observe", key: "1", ko: "인프라", en: "Infra" },
+  { id: "tactical", key: "2", ko: "분쟁", en: "Conflict" },
+  { id: "trader", key: "3", ko: "시장", en: "Markets" },
 ];
 
 export type TraderBoardGlobeTarget = {
@@ -399,7 +399,7 @@ export function TraderSituationBoard({
       data-trader-board-hidden={hidden ? "true" : undefined}
       data-trader-board-active={active ? "true" : undefined}
       role="region"
-      aria-label={en ? "Trader wall — full-screen trading room" : "트레이더 월 — 풀스크린 트레이딩 상황실"}
+      aria-label={en ? "Markets — full-screen markets desk" : "시장 — 풀스크린 시장 보드"}
       aria-hidden={hidden ? true : undefined}
       className={`fixed inset-0 ${zc("immersive")} ${
         hidden ? "hidden" : "flex"
@@ -436,7 +436,7 @@ export function TraderSituationBoard({
             CrossCheckGlobe / Mode 03
           </span>
           <h1 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
-            {en ? "Trader wall" : "트레이더 월"}
+            {en ? "Markets" : "시장"}
           </h1>
         </div>
 
@@ -492,8 +492,8 @@ export function TraderSituationBoard({
                   title={
                     item.id === "trader"
                       ? en
-                        ? "Trader wall (key 3)"
-                        : "트레이더 월 (키 3)"
+                        ? "Markets view (key 3)"
+                        : "시장 화면 (키 3)"
                       : en
                         ? `Switch to ${item.en} mode (key ${item.key})`
                         : `${item.ko} 모드로 전환 (키 ${item.key})`
@@ -517,7 +517,7 @@ export function TraderSituationBoard({
             type="button"
             data-trader-board-close
             onClick={onClose}
-            title={en ? "Close the wall and return to the globe (Esc)" : "월을 닫고 지구본으로 돌아가기 (Esc)"}
+            title={en ? "Close the markets view and return to the globe (Esc)" : "시장 화면을 닫고 지구본으로 돌아가기 (Esc)"}
             className={`${MODE_CHIP} border-cv-termLine bg-cv-termPanel text-cv-termText hover:border-cv-amber/60 hover:text-cv-amberText ${FOCUS_RING}`}
           >
             <span aria-hidden>✕</span>
@@ -671,8 +671,8 @@ export function TraderSituationBoard({
             </h2>
             <span className="font-mono text-micro leading-none text-cv-termMuted">
               {en
-                ? "prev-day · delay/closed on badge · scroll back up for the trading wall"
-                : "전일 대비 · 지연·휴장은 배지에 표시 · 위로 올리면 트레이딩 월"}
+                ? "prev-day · delay/closed on badge · scroll back up for the Markets view"
+                : "전일 대비 · 지연·휴장은 배지에 표시 · 위로 올리면 시장 화면"}
             </span>
             <span
               data-trader-scroll-updated

@@ -63,14 +63,14 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   observe: {
     id: "observe",
     hotkey: "1",
-    labelKo: "관측창",
-    labelEn: "Observe",
-    tagKo: "OSINT 관측",
-    tagEn: "OSINT view",
+    labelKo: "인프라",
+    labelEn: "Infra",
+    tagKo: "OSINT 지도",
+    tagEn: "OSINT map",
     descKo: "인텔 다크 지도 + 우측 토글 범례 · 신호 3(FIRMS·군용기·GPS 교란) + 네트워크 4(케이블·항로·데이터센터·IXP) + 에너지 4(파이프라인·전력망·정유·LNG) + 댐·항모·훈련구역·사건 콜아웃",
     descEn: "Intel dark map with the right-side toggle legend · signals 3 (FIRMS, military air, GPS jamming) + network 4 (cables, lanes, data centers, IXP) + energy 4 (pipelines, power grid, refineries, LNG) + dams, carriers, drills and event callouts",
-    toastKo: "관측창 · 신호·네트워크·에너지 11개 범례 (인텔 지도)",
-    toastEn: "Observe view · signals, network and energy legend (intel map)",
+    toastKo: "인프라 · 신호·네트워크·에너지 11개 범례 (인텔 지도)",
+    toastEn: "Infra view · signals, network and energy legend (intel map)",
     /** 관측창은 인텔 다크 지도가 기본 — 지형에서 관측으로 오면 바탕 지도를 되돌린다 */
     basemap: "intel",
     patch: {
@@ -84,14 +84,14 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   tactical: {
     id: "tactical",
     hotkey: "2",
-    labelKo: "전술창",
-    labelEn: "Tactical",
+    labelKo: "분쟁",
+    labelEn: "Conflict",
     tagKo: "실시간",
     tagEn: "Live",
     descKo: "진영색(서방/반서방) · 우크라 전선·본토 타격·공중위협 · 예멘–사우디·홍해 전장 이벤트 · 전쟁/교전 구역 · 드론 피격·공습·UKMTO · 미사일 낙하·위성 열감지 + 선박·군용기·훈련·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
     descEn: "Faction shading (West / counter-West) · Ukraine front, strikes on Russia, air threats · Yemen–Saudi / Red Sea battle events · war/clash zones · drone strikes, airstrikes, UKMTO · missile impact zones, satellite heat — plus ships, military aircraft, drills, carriers, subs and order of battle (infrastructure off; right side is the news panel)",
-    toastKo: "전술창 · 진영색·우크라 전선·본토 타격·예멘–사우디·UKMTO·위성열감지 켜짐",
-    toastEn: "Tactical view · faction colors, Ukraine front, strikes on Russia, Yemen–Saudi, UKMTO, satellite heat on",
+    toastKo: "분쟁 · 진영색·우크라 전선·본토 타격·예멘–사우디·UKMTO·위성열감지 켜짐",
+    toastEn: "Conflict view · faction colors, Ukraine front, strikes on Russia, Yemen–Saudi, UKMTO, satellite heat on",
     patch: {
       showAis: true,
       // 2026-12-27 필성 지시 「전술 글고 주요 함정들 보이기로」 — AIS 세부 필터를 명시적으로 켠다.
@@ -144,14 +144,14 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   trader: {
     id: "trader",
     hotkey: "3",
-    labelKo: "트레이더창",
-    labelEn: "Trader",
+    labelKo: "시장",
+    labelEn: "Markets",
     tagKo: "상황판",
     tagEn: "Situation board",
-    descKo: "풀스크린 트레이딩 월 — 4분할 차트월·글로벌 지수·S&P 500 히트맵·속보·FLASH·공식 LIVE 방송(기본 OFF)·심층 보드",
-    descEn: "Full-screen trading wall — 4-panel chart wall, global indices, S&P 500 heatmap, flash news, official live TV (off by default) and the deep board",
-    toastKo: "트레이더창 · 차트월·히트맵·속보 월 열림",
-    toastEn: "Trader view · chart wall, heatmap and flash desk",
+    descKo: "풀스크린 시장 보드 — 4분할 차트월·글로벌 지수·S&P 500 히트맵·속보·FLASH·공식 LIVE 방송(기본 OFF)·심층 보드",
+    descEn: "Full-screen markets board — 4-panel chart wall, global indices, S&P 500 heatmap, flash news, official live TV (off by default) and the deep board",
+    toastKo: "시장 · 차트월·히트맵·속보 월 열림",
+    toastEn: "Markets view · chart wall, heatmap and flash desk",
     /**
      * 보드가 화면을 덮는 동안 지구본 뒤에서 무거운 WebGL 레이어를 새로 켜지 않는다.
      * 오히려 켜져 있을 수 있는 실시간 움직임·진영색·물류망 레이어를 내려 둔다 —
@@ -447,8 +447,8 @@ const SIGNAL_RULES: SignalRule[] = [
     pattern: /예측시장|폴리마켓|칼시|확률|\bpolymarket\b|\bkalshi\b|\bprediction\b/i,
     mode: "trader",
     enable: [],
-    ko: "예측시장 신호 · 트레이더 상황판이 어울립니다",
-    en: "Prediction-market signal · Trader situation board fits",
+    ko: "예측시장 신호 · 시장 화면이 어울립니다",
+    en: "Prediction-market signal · Markets view fits",
   },
   {
     reason: "macro",
@@ -456,8 +456,8 @@ const SIGNAL_RULES: SignalRule[] = [
     pattern: /거시|국채|금리|달러|유동성|매크로|\btreasury\b|\byield\w*|\bdollar\b|\bmacro\b/i,
     mode: "trader",
     enable: [],
-    ko: "거시 신호 · 트레이더 상황판이 어울립니다",
-    en: "Macro signal · Trader situation board fits",
+    ko: "거시 신호 · 시장 화면이 어울립니다",
+    en: "Macro signal · Markets view fits",
   },
 ];
 

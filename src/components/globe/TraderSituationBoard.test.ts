@@ -166,7 +166,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
     expect(html).toContain("data-trader-situation-board");
     expect(html).toContain("data-trader-wall");
     expect(html).toContain('role="region"');
-    expect(html).toContain("트레이더 월");
+    expect(html).toContain(">시장</h1>");
     expect(html).toContain("fixed inset-0");
     expect(html).toContain("z-[700]");
     expect(html).toContain("bg-cv-termBg");
@@ -438,7 +438,7 @@ describe("트레이더 월 — 첫 화면(3단 풀스크린) 정적 렌더", () 
 
   it("영어 화면 문구", () => {
     const html = render({ lang: "en" });
-    expect(html).toContain("Trader wall");
+    expect(html).toContain(">Markets</h1>");
     expect(html).toContain("Market auto-refresh · 30s");
     expect(html).toContain("Details");
     expect(html).toContain("Core 12");
@@ -544,7 +544,7 @@ describe("트레이더 월 — 첫 화면 아래 스크롤(선물·옵션·중�
     expect(deepTag).toContain('data-trader-deep-embedded="1"');
     // 심층 보드 자체의 전체 화면 머리(모드 단추·지구본으로 돌아가기·트레이딩 상황판)는 반복되지 않는다
     expect(deep).not.toContain("data-trader-board-close");
-    expect(deep).not.toContain("트레이더 상황판");
+    expect(deep).not.toContain("시장 심층 보드");
   });
 
   it("모바일(compact)에서도 스크롤 영역 아래에 지수 표·심층 보드가 있다", () => {

@@ -71,7 +71,7 @@ export function ObserveLegendView({
 }: ObserveLegendViewProps) {
   const overall = observeOverallCount(prefs);
   const nightOn = observeNightOn(prefs);
-  const chipLabelPrefix = en ? "LEGEND" : "범례";
+  const chipLabelPrefix = en ? "INFRA" : "인프라 범례";
 
   const toggleItem = (item: ObserveLegendItem) => {
     for (const [key, value] of observeItemToggleUpdates(prefs, item)) onToggle(key, value);
@@ -88,7 +88,7 @@ export function ObserveLegendView({
         onClick={onToggleOpen}
         data-observe-legend-toggle
         aria-expanded={open}
-        aria-label={en ? "Toggle layer legend" : "레이어 범례 토글"}
+        aria-label={en ? "Toggle Infra layer legend" : "인프라 레이어 범례 토글"}
         className={`pointer-events-auto inline-flex ${compact ? "h-9" : "h-7"} items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#ff6a2b]/60 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#ff6a2b] motion-reduce:transition-none`}
       >
         <span className="text-[#ff6a2b]" aria-hidden>
@@ -105,14 +105,14 @@ export function ObserveLegendView({
       {open ? (
         <section
           data-observe-legend-panel
-          aria-label={en ? "Toggle layer legend" : "토글 레이어 범례"}
+          aria-label={en ? "Infra layer legend" : "인프라 레이어 범례"}
           className={`cv-panel-enter pointer-events-auto flex flex-col overflow-hidden rounded-[4px] border border-white/10 bg-[#050a14] text-white shadow-[0_16px_44px_rgba(0,0,0,0.7)] ${
             compact ? "w-[min(21rem,calc(100vw-1rem))]" : "w-[19.5rem]"
           }`}
         >
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
             <span className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-white/85">
-              {en ? "LEGEND" : "범례"}
+              {en ? "INFRA LEGEND" : "인프라 범례"}
             </span>
             <span
               data-observe-legend-total

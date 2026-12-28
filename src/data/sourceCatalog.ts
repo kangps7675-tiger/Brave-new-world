@@ -1031,7 +1031,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     attribution: "Climate TRACE (CC BY 4.0)",
     notes:
       "Climate TRACE v6 정유 자산 728곳(110개국). 가동 정유소 위치와 처리능력(BBL/일)·자산유형·운영사를 담는다. " +
-      "kind: oil-refinery — 관측창 범례 토글 showOilRefineries 로 연결(오른쪽 그룹 범례 「에너지」).",
+      "kind: oil-refinery — 인프라 범례 토글 showOilRefineries 로 연결(오른쪽 그룹 범례 「에너지」).",
     status: "shipped",
     ingest: "static-build",
     dataLicense: "CC-BY-4.0",
@@ -1725,7 +1725,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     cadence: "Server cache 60 s · 화면 60초 폴링 · 전일 대비",
     attribution: "Yahoo Finance · 구성 종목 목록 Wikipedia (CC BY-SA 4.0)",
     notes:
-      "트레이더 월 S&P 500 히트맵(섹터→세부 산업→종목 시가총액 트리맵). 현재가·전일 대비 등락률·시가총액·시세 시각만 싣는다. 구성 종목·GICS 분류는 Wikipedia 표 사본(src/data/sp500ConstituentsCsv.ts).",
+      "시장 S&P 500 히트맵(섹터→세부 산업→종목 시가총액 트리맵). 현재가·전일 대비 등락률·시가총액·시세 시각만 싣는다. 구성 종목·GICS 분류는 Wikipedia 표 사본(src/data/sp500ConstituentsCsv.ts).",
     status: "shipped",
     ingest: "cached-api",
     dataLicense: "upstream",

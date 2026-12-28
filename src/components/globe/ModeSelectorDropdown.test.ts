@@ -41,12 +41,13 @@ describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
     const tactical = render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "tactical") });
     expect(tactical).toContain('data-active-globe-mode="tactical"');
     expect(tactical).toContain("bg-cv-amber");
-    expect(tactical).toContain("현재 전술");
+    expect(tactical).toContain("현재 분쟁");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "trader") })).toContain('data-active-globe-mode="trader"');
     // 보드가 열려 있는 동안 레이어 값이 달라도 selectedMode(3)로 표시한다
     expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain('data-active-globe-mode="trader"');
-    expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain("현재 트레이더");
+    expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain("현재 시장");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain('data-active-globe-mode="observe"');
+    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain("현재 인프라");
   });
 
   it("영어 화면에서는 Modes로 쓴다", () => {

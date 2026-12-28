@@ -40,8 +40,8 @@ const NO = "—";
 export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
   {
     id: "observe-globe",
-    ko: "`1` 키 관측창 지구본 — 11개 핵심 인프라 (`11/11`) 기본 체험",
-    en: "`1` Observe window globe — 11 core infrastructure layers on by default (11/11)",
+    ko: "`1` 키 인프라 지구본 — 11개 핵심 인프라 (`11/11`) 기본 체험",
+    en: "`1` Infra globe — 11 core infrastructure layers on by default (11/11)",
     freeKo: YES,
     freeEn: YES,
     proKo: YES,
@@ -94,8 +94,8 @@ export const PRO_COMPARISON_FREE_ROWS: readonly ProCompareRow[] = [
 export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
   {
     id: "trader-wall",
-    ko: "`3` 키 풀스크린 트레이딩 월 — 글로벌 8국 지수 · 4분할 차트 · 실시간 색 전환 히트맵 · 자동 갱신 · 관심종목",
-    en: "`3` Full-screen Trader wall — 8-market global indices, 4-panel charts, live colour-shift heatmap, auto-refresh, watchlist",
+    ko: "`3` 키 풀스크린 시장 보드 — 글로벌 8국 지수 · 4분할 차트 · 실시간 색 전환 히트맵 · 자동 갱신 · 관심종목",
+    en: "`3` Full-screen Markets board — 8-market global indices, 4-panel charts, live colour-shift heatmap, auto-refresh, watchlist",
     freeKo: "맛보기 (수동 · 제한)",
     freeEn: "Preview (manual · limited)",
     proKo: YES,

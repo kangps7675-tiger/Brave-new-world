@@ -118,7 +118,7 @@ describe("FIRST_VISIT_TOUR_STEPS chrome alignment", () => {
   it("names the three modes and their keys (ko)", () => {
     const step = FIRST_VISIT_TOUR_STEPS.find((s) => s.id === "mode")!;
     const { body } = tourStepCopy(step, "ko");
-    for (const label of ["관측창", "전술창", "트레이더창", "1·2·3"]) expect(body).toContain(label);
+    for (const label of ["인프라", "분쟁", "시장", "1·2·3"]) expect(body).toContain(label);
   });
 
   it("has no emoji in tour copy", () => {
