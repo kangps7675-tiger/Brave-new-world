@@ -623,6 +623,30 @@ describe("트레이더 월 — 폴리마켓 TOP · FLASH 판정 · 닫은 id", (
     expect(selectTraderWallFlashHero([major], new Set(["major"]))).toBeNull();
   });
 
+  it("financeOnly(3 시장) — 금융·거시·시장 큰 속보만 남기고 전선 교전·도시 함락은 빼며, 없으면 null이다", () => {
+    const war = hero({ id: "war", title: "Russian missile strike on Kyiv kills 5", breakingGrade: 10 });
+    const city = hero({ id: "city", title: "Pokrovsk falls to Russian forces", breakingGrade: 10 });
+    const oil = hero({ id: "oil-fin", title: "Oil surges 8% after tanker attack in Strait of Hormuz", breakingGrade: 8 });
+    const refinery = hero({ id: "refinery-fin", title: "Ukrainian drone strike sets Russian oil refinery ablaze", breakingGrade: 7 });
+    // 금융 Flash가 없으면 null — 배너를 억지로 띄우지 않는다
+    expect(selectTraderWallFlashHero([war, city], new Set(), { financeOnly: true })).toBeNull();
+    // 금융 Flash가 있으면 등급이 더 낮아도 그것을 고른다
+    expect(selectTraderWallFlashHero([war, oil], new Set(), { financeOnly: true })!.id).toBe("oil-fin");
+    expect(selectTraderWallFlashHero([war, refinery], new Set(), { financeOnly: true })!.id).toBe("refinery-fin");
+    // 예측시장 직접 연결(polymarketLinked)은 금융 낱말이 없어도 통과한다
+    const israel = hero({ id: "israel-linked", title: "Israel launches missile strikes on Iran, killing 5", breakingGrade: 7 });
+    const strikeMarket = market("israel-iran-strike", 50_000, 0.3, {
+      question: "Will Israel strike Iran by December 31, 2026?",
+      eventTitle: "Israel Iran strike",
+      tags: "Iran Israel Middle East",
+    });
+    const now = Date.parse("2026-12-27T08:00:00.000Z");
+    expect(
+      selectTraderWallFlashHero([war, israel], new Set(), { financeOnly: true, markets: [strikeMarket], now })!.id,
+    ).toBe("israel-linked");
+    expect(selectTraderWallFlashHero([war, israel], new Set(), { financeOnly: true, now })).toBeNull();
+  });
+
   it("배너 제목은 화면 언어를 따르고, 닫은 id는 기억한다", () => {
     const item = hero({ id: "ko-hero", title: "Russian missile strike on Kyiv kills 5", titleKo: "키이우 미사일 공습" });
     expect(flashHeroHeadline(item, "ko")).toBe("키이우 미사일 공습");

@@ -80,7 +80,7 @@ import {
  *         스크롤 영역은 부모(root) 하나뿐 — 심층 보드는 React.memo로 격리해 30초 시세 폴링·방송 iframe과 따로 산다.
  *         방송 미니 플레이어는 `GlobeDashboard`의 영구 호스트(`TraderLiveTvHost`)가 그린다 — 모드를 오가도 끊김 없음.
  *         이 화면은 머리의 방송 스위치만 그 상태로 그린다. 확대 중이면 그 높이만큼 아래를 비워 S&P 히트맵을 안 덮는다.
- *  상단   FLASH 1줄 배너(기존 판정 그대로) · 방송 토글 `방송` + 스피커 선 아이콘(기본 OFF·PC 전용·1채널)
+ *  상단   FLASH 1줄 배너(금융·거시·시장에 걸린 속보만 — 2026-12-28) · 방송 토글 `방송` + 스피커 선 아이콘(기본 OFF·PC 전용·1채널)
  *
  * 자료는 기존 무료 라우트·이미 받아 둔 자료만 쓴다. 추가 유료 API·AI·번역 0건.
  * 시세는 3키 창이 보이고 탭이 보일 때만 30초마다 다시 받는다(1/2키로 나가거나 탭을 숨기면 중단).
@@ -275,8 +275,9 @@ export function TraderSituationBoard({
   const shownCompanySymbol = companySymbol ?? autoCompanySymbol;
 
   const flashHero = useMemo(
-    () => selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds),
-    [breakingHeroes, dismissedFlashIds],
+    // 3 시장 화면은 금융·거시·시장에 걸린 Flash만 띄운다(2026-12-28 필성 지시) — 기존 문턱 통과 후보 중에서 규칙 기반으로 거른다
+    () => selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds, { financeOnly: true, markets }),
+    [breakingHeroes, dismissedFlashIds, markets],
   );
   const newsModel = useMemo(
     // markets — 예측시장에 매칭된 속보를 좌측·주요 뉴스에서 위로 올린다(새 호출 없음)

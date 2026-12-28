@@ -25,6 +25,7 @@ import { marketMacroCategoryLabel } from "@/lib/news/marketMacroNews";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import { shouldOpenBreakingFlash } from "@/lib/news/breakingFlash";
 import { isMajorBreakingFlashHero } from "@/lib/news/majorBreakingFlash";
+import { isTraderFinanceFlash } from "@/lib/traderFinanceFlash";
 import { bannerSeverity } from "@/lib/bannerSeverity";
 import { classifyHardCatalyst } from "@/lib/liveDesk/inboxEligibility";
 import { newsItemMatchText } from "@/lib/news/matchText";
@@ -1353,10 +1354,24 @@ export function pickTraderWallTopBets(
  * 큰 속보 후보 고르기 — 새 중요도 기준을 만들지 않고 기존 문턱을 그대로 쓴다:
  *   `shouldOpenBreakingFlash`(등급·신선도·출처) + `isMajorBreakingFlashHero`(bannerSeverity ≥ 3).
  * 세션에서 닫은 id는 빼고, 등급이 높고 최신인 것 하나만 고른다.
+ *
+ * `options.financeOnly`(3 시장 화면)이면 문턱을 넘은 후보 가운데 금융·거시·시장 속보만 남긴다
+ * (`isTraderFinanceFlash` — 규칙 기반, 새 호출 0원). 마켓 목록을 주면 예측시장 직접 연결
+ * (`polymarketLinked`)도 통과로 본다. 남는 금융 속보가 없으면 null — 배너를 억지로 띄우지 않는다.
  */
+export type TraderWallFlashHeroOptions = {
+  /** 금융·거시·시장 Flash만 고른다 (3 시장 화면 필성 지시) */
+  financeOnly?: boolean;
+  /** 예측시장 직접 연결 판정에 쓸 마켓 목록 */
+  markets?: readonly PolymarketMarket[];
+  /** 기준 시각(epoch ms) — 기본 Date.now() */
+  now?: number;
+};
+
 export function selectTraderWallFlashHero(
   heroes: readonly HeroBreakingItem[] | null | undefined,
   dismissedIds: ReadonlySet<string> = new Set(),
+  options: TraderWallFlashHeroOptions = {},
 ): HeroBreakingItem | null {
   if (!Array.isArray(heroes) || heroes.length === 0) return null;
   const eligible: HeroBreakingItem[] = [];
@@ -1370,12 +1385,32 @@ export function selectTraderWallFlashHero(
     eligible.push(hero);
   }
   if (eligible.length === 0) return null;
-  eligible.sort((a, b) => {
+
+  let candidates = eligible;
+  if (options.financeOnly) {
+    const markets = Array.isArray(options.markets) ? options.markets : [];
+    const linkedIds = new Set<string>();
+    if (markets.length > 0) {
+      const now =
+        typeof options.now === "number" && Number.isFinite(options.now) ? options.now : Date.now();
+      const linkItems = eligible
+        .map((hero) => ({ id: hero.id, at: Date.parse(hero.pubDate), text: newsItemMatchText(hero) }))
+        .filter((row) => Number.isFinite(row.at));
+      if (linkItems.length > 0) {
+        const links = linkNewsToMarkets(linkItems, markets, now, { limit: 80 });
+        for (const id of links.keys()) linkedIds.add(id);
+      }
+    }
+    candidates = eligible.filter((hero) => isTraderFinanceFlash(hero, { linkedIds }));
+    if (candidates.length === 0) return null;
+  }
+
+  candidates.sort((a, b) => {
     const grade = (b.breakingGrade ?? 0) - (a.breakingGrade ?? 0);
     if (grade !== 0) return grade;
     return (a.ageMinutes ?? 999) - (b.ageMinutes ?? 999);
   });
-  return eligible[0] ?? null;
+  return candidates[0] ?? null;
 }
 
 /** FLASH 배너에 적는 한 줄 제목 — 화면 언어 우선 */
