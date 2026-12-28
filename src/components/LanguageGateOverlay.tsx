@@ -193,69 +193,93 @@ export type LandingViewsItem = {
   key: "1" | "2" | "3";
   label: string;
   tag: string;
-  body: string;
-  chips: readonly string[];
+  /** 카드 한 줄 설명 — 실서버 캡처 위에 한 줄로 읽힌다 */
+  summary: string;
+  /** 실서버 캡처의 대체 텍스트 */
+  alt: string;
 };
 
 export type LandingViewsCopy = {
   title: string;
+  /** 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」 */
+  lead: string;
   body: string;
   items: readonly LandingViewsItem[];
 };
 
-/** 「3모드 둘러보기」가 내려가는 SEC 00-A — 1 인프라 · 2 분쟁 · 3 시장 (한/영 짝) */
+/**
+ * SEC 00-A 카드 캡처 — 실서버 1920×1080 정지 화면을 1600×900 WebP(품질 86)로 줄여 `public/media/`에 둔다.
+ * 원본 PNG(각 0.4~0.5MB)보다 가볍다(인프라 78KB · 분쟁 98KB · 시장 216KB).
+ */
+export const LANDING_VIEW_SHOT_SRC: Record<LandingViewsItem["key"], string> = {
+  "1": "/media/landing-view-infra.webp",
+  "2": "/media/landing-view-conflict.webp",
+  "3": "/media/landing-view-markets.webp",
+};
+
+/** SEC 00-A 카드 순서 — 매일 켜 두는 3 시장(트레이딩 월)을 맨 위 풀폭으로, 1 인프라·2 분쟁은 아래 2열 */
+export const LANDING_VIEW_CARD_ORDER = ["3", "1", "2"] as const;
+
+/**
+ * 「3모드 둘러보기」가 내려가는 SEC 00-A — 3 시장 풀폭 → 1 인프라 · 2 분쟁 2열.
+ * 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다(히어로와 같은 단일 언어 규칙).
+ */
 export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
   ko: {
     title: "키 하나로 오가는 세 화면.",
-    body: "1 인프라, 2 분쟁, 3 시장. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
+    lead: "속보는 넘치지만, 근거 있는 판단은 드물죠.",
+    body: "1 인프라 · 2 분쟁 · 3 시장. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
     items: [
       {
         key: "1",
         label: "인프라",
         tag: "OSINT 지도",
-        body: "인텔 다크 지도에 해저케이블·해상 항로·AI 데이터센터·IXP·파이프라인·LNG 터미널·정유시설·발전소·대형 댐이 깔립니다. 위성 열점(FIRMS), 군용기 ADS-B, GPS 교란, 항모·핵잠·전군 편제가 같이 켜집니다.",
-        chips: ["해저케이블", "해상 항로", "데이터센터·IXP", "파이프라인·전력망", "LNG·정유", "위성 열점·GPS"],
+        summary: "해저케이블 · 해상 항로 · 에너지 시설 · 항공·선박 실측 위치",
+        alt: "1 인프라 모드 실서버 화면 — 해저케이블·해상 항로·위성 열점이 깔린 지구본과 인프라 범례",
       },
       {
         key: "2",
         label: "분쟁",
         tag: "실시간",
-        body: "우크라이나 전선과 본토 타격, 예멘–사우디·홍해 전장, 유럽 드론 피격, 공습·미사일 낙하, UKMTO 해상 경보, 위성 열감지를 진영색 위에 겹칩니다. 오른쪽 속보창에서 확인 상태를 붙여 교차검증합니다.",
-        chips: ["우크라 전선·본토 타격", "예멘–사우디·홍해", "드론·공습·미사일", "UKMTO 해상 경보", "진영색", "교차검증 속보"],
+        summary: "전선 · 드론 · 교차 검증 · 폴리마켓·칼시 연결",
+        alt: "2 분쟁 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
       },
       {
         key: "3",
         label: "시장",
-        tag: "상황판",
-        body: "15분 봉 차트 월과 글로벌 지수, S&P 500 503종목 히트맵, 선물 19·옵션·변동성 6·중국주식 9타일, 공식 LIVE 방송 21곳, 폴리마켓·칼시 예측시장을 한 화면에 놓습니다. 방송은 켤 때만 나오고, 매매를 권하지 않습니다.",
-        chips: ["15분 봉 차트 월", "S&P 500 503종목", "선물 19 · 옵션 6 · 중국 9", "공식 LIVE 21곳", "폴리마켓·칼시"],
+        tag: "트레이딩 월",
+        summary:
+          "15분 봉 차트 월 · S&P 500 503종목 히트맵 · 선물 19 · 옵션·변동성 6 · 중국주식 9타일 · 공식 LIVE 방송 21곳 · 폴리마켓·칼시",
+        alt: "3 시장 모드 실서버 화면 — 15분 봉 차트 월, S&P 500 503종목 히트맵, 공식 LIVE 방송, 폴리마켓·칼시",
       },
     ],
   },
   en: {
     title: "Three views, one key.",
-    body: "1 Infra, 2 Conflict, 3 Markets. One number key moves between them on the same globe. The markets view is read-only and recommends no trades.",
+    lead: "Breaking news is everywhere. Grounded judgment is rare.",
+    body: "1 Infra · 2 Conflict · 3 Markets. One number key moves between them. Markets is read-only and recommends no trades.",
     items: [
       {
         key: "1",
         label: "Infra",
         tag: "OSINT map",
-        body: "A dark intel map with undersea cables, sea lanes, AI data centers, IXPs, pipelines, LNG terminals, refineries, power plants and large dams. Satellite heat (FIRMS), military ADS-B, GPS jamming, carriers, nuclear subs and order of battle come on with it.",
-        chips: ["Undersea cables", "Sea lanes", "Data centers · IXP", "Pipelines · grid", "LNG · refineries", "FIRMS · GPS"],
+        summary: "Undersea cables · sea lanes · energy sites · flights & ships",
+        alt: "Infra mode live screen — a globe laid with undersea cables, sea lanes and thermal hotspots, with the infrastructure legend",
       },
       {
         key: "2",
         label: "Conflict",
         tag: "Live",
-        body: "Ukraine's front line and strikes inside Russia, Yemen–Saudi and the Red Sea, European drone incidents, airstrikes and missile tracks, UKMTO warnings and satellite heat over faction colors. The right-hand news panel keeps each item's verification status.",
-        chips: ["Ukraine front · strikes", "Yemen–Saudi · Red Sea", "Drones · strikes · missiles", "UKMTO warnings", "Faction colors", "Verified news"],
+        summary: "Front lines · drones · cross-checks · Polymarket · Kalshi links",
+        alt: "Conflict mode live screen — a faction-colored globe with the UKMTO and cross-checked news panel",
       },
       {
         key: "3",
         label: "Markets",
-        tag: "Situation board",
-        body: "A 15-minute candlestick chart wall and global indices, a 503-stock S&P 500 heatmap, 19 futures, 6 options and volatility and 9 China stock tiles, 21 official live channels and Polymarket · Kalshi prediction markets on one screen. Broadcast stays off until you turn it on, and nothing here recommends a trade.",
-        chips: ["15m candle chart wall", "503 S&P 500 stocks", "19 futures · 6 options · 9 China", "21 official live channels", "Polymarket · Kalshi"],
+        tag: "Trading Wall",
+        summary:
+          "15-minute candle chart wall · S&P 500 503-stock heatmap · 19 futures · 6 options/volatility · 9 China tiles · 21 official live channels · Polymarket · Kalshi",
+        alt: "Markets mode live screen — 15-minute candle chart wall, 503-stock S&P 500 heatmap, official live channels and Polymarket · Kalshi",
       },
     ],
   },
@@ -764,6 +788,14 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const heroActive = LANDING_HERO_COPY[isEn ? "en" : "ko"];
   const viewsKo = LANDING_VIEWS_COPY.ko;
   const viewsEn = LANDING_VIEWS_COPY.en;
+  // 2026-12-28 SEC 00-A — 3 시장을 맨 위 풀폭으로, 1 인프라·2 분쟁은 아래 2열. 고른 언어 하나만 보여 준다.
+  const viewCards = LANDING_VIEW_CARD_ORDER.map((key) => ({
+    key,
+    ko: viewsKo.items.find((item) => item.key === key)!,
+    en: viewsEn.items.find((item) => item.key === key)!,
+  }));
+  const heroViewCard = viewCards[0]!;
+  const sideViewCards = viewCards.slice(1);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
@@ -941,9 +973,9 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       data-language-gate="hero"
     >
       <div ref={stageRef} className="landing-terminal-stage relative" data-landing-stage>
-        {/* ── 히어로 (sticky 100dvh) — 지구본이 화면을 채우고, 커튼이 위로 덮는다 ── */}
+        {/* ── 히어로 (sticky 75vh, 최소 580px) — 지구본이 첫 화면을 채우고, 아래에 SEC 00-A가 살짝 피크한다. 커튼이 위로 덮는다 ── */}
         <section
-          className="sticky top-0 z-0 h-[100dvh] flex flex-col overflow-hidden bg-[#02040a]"
+          className="sticky top-0 z-0 h-[75vh] min-h-[580px] flex flex-col overflow-hidden bg-[#02040a]"
           aria-label="CrossCheckGlobe 360° landing hero"
           data-landing-hero
         >
@@ -1175,60 +1207,69 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
         {/* ── 커튼 본문 — z-10으로 히어로를 위로 덮어 올라온다 ───────── */}
         <div className="relative z-10 bg-[#03070f]" data-landing-curtain>
-          {/* ── SEC 00-A · 3모드 — 1 인프라 · 2 분쟁 · 3 시장 (히어로 「3모드 둘러보기」의 도착점) ── */}
+          {/* ── SEC 00-A · 3모드 — 3 시장(트레이딩 월) 풀폭 → 1 인프라 · 2 분쟁 2열 (히어로 「3모드 둘러보기」의 도착점) ── */}
           <section
-            className="border-b border-white/10 bg-[#03070f] px-5 pb-14 pt-20 sm:px-8"
+            className="border-b border-white/10 bg-[#03070f] px-5 pb-14 pt-10 sm:px-8"
             aria-labelledby={LANDING_VIEWS_ANCHOR_ID}
             data-landing-section="three-views"
           >
             <div className="mx-auto max-w-5xl">
-              <SectionHead
-                code="SEC 00-A // THREE VIEWS"
-                tag={isEn ? "1 Infra · 2 Conflict · 3 Markets" : "1 인프라 · 2 분쟁 · 3 시장"}
-                title={viewsKo.title}
-                titleEn={viewsEn.title}
-                titleId={LANDING_VIEWS_ANCHOR_ID}
-                isEn={isEn}
-              />
-              <BilingualLines
-                pair={orderLandingPair(isEn, viewsKo.body, viewsEn.body)}
-                primaryClassName="mt-4 max-w-3xl text-[15px] leading-relaxed text-white/75"
-                secondaryClassName="mt-2 max-w-3xl text-meta leading-relaxed text-white/55"
-              />
-              <ul className="mt-7 grid gap-px border border-white/10 bg-white/10 lg:grid-cols-3">
-                {viewsKo.items.map((koItem, index) => {
-                  const enItem = viewsEn.items[index]!;
-                  return (
-                    <li key={koItem.key} className="landing-terminal-panel bg-[#040a14] p-5">
-                      <div className="flex items-baseline justify-between gap-2 font-mono text-micro uppercase tracking-[0.16em]">
-                        <span className="text-xl font-semibold tabular-nums text-amber-300/90">{koItem.key}</span>
-                        <span className="text-white/45">{isEn ? enItem.tag : koItem.tag}</span>
-                      </div>
-                      <BilingualLines
-                        pair={orderLandingPair(isEn, koItem.label, enItem.label)}
-                        primaryTag="h3"
-                        primaryClassName="mt-2 text-xl font-semibold tracking-[-0.02em] text-white"
-                        secondaryClassName="mt-0.5 text-meta text-white/55"
-                      />
-                      <BilingualLines
-                        pair={orderLandingPair(isEn, koItem.body, enItem.body)}
-                        primaryClassName="mt-3 text-body leading-relaxed text-white/75"
-                        secondaryClassName="mt-1 text-meta leading-relaxed text-white/45"
-                      />
-                      <ul className="mt-3 flex flex-wrap gap-1.5">
-                        {(isEn ? enItem.chips : koItem.chips).map((chip) => (
-                          <li
-                            key={chip}
-                            className="border border-white/10 bg-[#050d1a] px-2 py-0.5 text-caption text-white/70"
-                          >
-                            {chip}
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  );
-                })}
-              </ul>
+              {/* 상단 KO | EN 토글에서 고른 언어 하나만 — 히어로와 같은 단일 언어 규칙 */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 font-mono text-micro uppercase tracking-[0.16em] text-white/40">
+                <span className="text-white/60">SEC 00-A // THREE VIEWS</span>
+                <span className="text-amber-200/80">
+                  {isEn ? "1 Infra · 2 Conflict · 3 Markets" : "1 인프라 · 2 분쟁 · 3 시장"}
+                </span>
+              </div>
+              <h2
+                id={LANDING_VIEWS_ANCHOR_ID}
+                className={`mt-3 text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl${isEn ? " font-en" : ""}`}
+                lang={mode}
+              >
+                {isEn ? viewsEn.title : viewsKo.title}
+              </h2>
+              {/* 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」 */}
+              <p
+                className={`mt-2 text-lg font-medium leading-snug tracking-[-0.01em] text-white/90 sm:text-xl${isEn ? " font-en" : ""}`}
+                lang={mode}
+                data-landing-views-lead
+              >
+                {isEn ? viewsEn.lead : viewsKo.lead}
+              </p>
+              <p
+                className={`mt-1.5 max-w-4xl text-body leading-relaxed text-white/60${isEn ? " font-en" : ""}`}
+                lang={mode}
+              >
+                {isEn ? viewsEn.body : viewsKo.body}
+              </p>
+              <div className="mt-5" data-landing-views-cards>
+                <LandingViewCard
+                  viewKey={heroViewCard.key}
+                  label={isEn ? heroViewCard.en.label : heroViewCard.ko.label}
+                  tag={isEn ? heroViewCard.en.tag : heroViewCard.ko.tag}
+                  summary={isEn ? heroViewCard.en.summary : heroViewCard.ko.summary}
+                  alt={isEn ? heroViewCard.en.alt : heroViewCard.ko.alt}
+                  src={LANDING_VIEW_SHOT_SRC[heroViewCard.key]}
+                  isEn={isEn}
+                  wide
+                  onOpen={() => onSelect(mode)}
+                />
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {sideViewCards.map((card) => (
+                    <LandingViewCard
+                      key={card.key}
+                      viewKey={card.key}
+                      label={isEn ? card.en.label : card.ko.label}
+                      tag={isEn ? card.en.tag : card.ko.tag}
+                      summary={isEn ? card.en.summary : card.ko.summary}
+                      alt={isEn ? card.en.alt : card.ko.alt}
+                      src={LANDING_VIEW_SHOT_SRC[card.key]}
+                      isEn={isEn}
+                      onOpen={() => onSelect(mode)}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -1805,6 +1846,81 @@ function BilingualLines({
         {pair.secondary}
       </Secondary>
     </>
+  );
+}
+
+/**
+ * SEC 00-A 모드 카드 — 위는 실서버 캡처만, 아래는 어두운 단색 캡션 바(번호·이름·태그·1줄 설명).
+ * 글자를 캡처 위에 얹지 않아 캡처 숫자와 겹치지 않는다. 누르면 그 언어로 터미널을 연다.
+ * 3 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 1 인프라·2 분쟁은 아래 2열로 선다.
+ */
+function LandingViewCard({
+  viewKey,
+  label,
+  tag,
+  summary,
+  alt,
+  src,
+  isEn,
+  wide = false,
+  onOpen,
+}: {
+  viewKey: "1" | "2" | "3";
+  label: string;
+  tag: string;
+  summary: string;
+  alt: string;
+  src: string;
+  isEn: boolean;
+  wide?: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-landing-view-card={viewKey}
+      className="landing-terminal-panel group block w-full overflow-hidden border border-white/10 bg-[#060911] text-left transition-colors hover:border-amber-300/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+    >
+      {/* 위 — 캡처만. 글자를 얹지 않으므로 캡처 안 숫자와 0px도 겹치지 않는다 */}
+      <span className="block">
+        {/* 정적 캡처 WebP라 next/image 최적화 파이프라인을 거치지 않는다(repo의 <img> 관례). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          width={1600}
+          height={900}
+          loading={wide ? "eager" : "lazy"}
+          decoding="async"
+          data-landing-view-shot={viewKey}
+          className="block aspect-video w-full object-cover object-top"
+        />
+      </span>
+      {/* 아래 — 어두운 단색 캡션 바 */}
+      <span
+        className="block border-t border-white/10 bg-[#060911] px-4 py-2 sm:px-5"
+        data-landing-view-caption={viewKey}
+      >
+        <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span className="inline-flex shrink-0 items-baseline gap-2">
+            <span className="font-mono text-lg font-semibold tabular-nums text-amber-300">{viewKey}</span>
+            <span
+              className={`${wide ? "text-2xl" : "text-lg"} font-semibold tracking-[-0.02em] text-white${isEn ? " font-en" : ""}`}
+            >
+              {label}
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-micro uppercase tracking-[0.14em] text-amber-200/90 group-hover:text-amber-100">
+              {tag}
+              <span aria-hidden="true">→</span>
+            </span>
+          </span>
+          <span className={`text-body leading-snug text-white/70${isEn ? " font-en" : ""}`}>
+            {summary}
+          </span>
+        </span>
+      </span>
+    </button>
   );
 }
 
