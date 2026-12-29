@@ -248,6 +248,43 @@ export function checkCommercialGuards(sources) {
     push("gta-attribution-missing", gtaPath, "GTA_ATTRIBUTION 의 CC BY 4.0 귀속 표시가 사라졌습니다.");
   }
 
+  // GTA 상업 티어 런타임 게이트 (2026-12-29) — 수집 · 서빙 두 겹
+  const gtaGatePath = "src/lib/commercial/gtaGate.ts";
+  const gtaGate = sources?.gtaGate ?? "";
+  if (!gtaGate.trim()) {
+    push("gta-gate-missing", gtaGatePath, "GTA 상업 게이트(gtaGate.ts)를 읽지 못했습니다.");
+  } else if (!/GTA_COMMERCIAL_LICENSE_OK/.test(gtaGate) || !/export function isGtaCommercialPermitted/.test(gtaGate)) {
+    push(
+      "gta-gate-broken",
+      gtaGatePath,
+      "GTA 상업 허가 스위치(GTA_COMMERCIAL_LICENSE_OK) 또는 isGtaCommercialPermitted 가 사라졌습니다.",
+    );
+  }
+
+  const gtaRoutePath = "src/app/api/layers/gta-interventions/route.ts";
+  const gtaRoute = sources?.gtaRoute ?? "";
+  if (!gtaRoute.trim()) {
+    push("commercial-source-missing", gtaRoutePath, "GTA 라우트를 읽지 못했습니다.");
+  } else if (!/isGtaCommercialPermitted\(\)/.test(gtaRoute) || !/license_required/.test(gtaRoute)) {
+    push(
+      "gta-paid-tier-gate-missing",
+      gtaRoutePath,
+      "GTA 라우트의 상업 티어 차단(isGtaCommercialPermitted · license_required)이 사라졌습니다.",
+    );
+  }
+
+  const gtaFetchPath = "scripts/fetch-gta-interventions.js";
+  const gtaFetch = sources?.gtaFetch ?? "";
+  if (!gtaFetch.trim()) {
+    push("commercial-source-missing", gtaFetchPath, "GTA 수집 스크립트를 읽지 못했습니다.");
+  } else if (!/GTA_COMMERCIAL_LICENSE_OK/.test(gtaFetch) || !/COMMERCIAL_TIER_ON/.test(gtaFetch)) {
+    push(
+      "gta-fetch-commercial-gate-missing",
+      gtaFetchPath,
+      "GTA 수집 스크립트의 상업 티어 건너뛰기 가드가 사라졌습니다.",
+    );
+  }
+
   return out;
 }
 
@@ -375,6 +412,9 @@ export function checkOpsGuards(rootDir = DEFAULT_ROOT) {
       gfwLib: readIfExists(root, "src/lib/globalFishingWatch.ts"),
       darkFleetRoute: readIfExists(root, "src/app/api/dark-fleet/route.ts"),
       gtaLib: readIfExists(root, "src/lib/gta.ts"),
+      gtaGate: readIfExists(root, "src/lib/commercial/gtaGate.ts"),
+      gtaRoute: readIfExists(root, "src/app/api/layers/gta-interventions/route.ts"),
+      gtaFetch: readIfExists(root, "scripts/fetch-gta-interventions.js"),
     }),
   );
 

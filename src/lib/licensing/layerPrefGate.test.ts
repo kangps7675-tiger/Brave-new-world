@@ -49,6 +49,13 @@ describe("layerPrefGate — 티어별 동작", () => {
     expect(gated.showAis).toBe(false);
   });
 
+  it("유료 티어는 GTA 무역조치(showGtaInterventions)도 강제로 끈다 — GTA 약관은 비상업만 허용", () => {
+    expect(canShowInPaidTier("gta-interventions")).toBe(false);
+    const prefs = { ...DEFAULT_LAYER_PREFS, showGtaInterventions: true } as LayerPrefs;
+    expect(enforceCommercialTier(prefs, "paid").showGtaInterventions).toBe(false);
+    expect(enforceCommercialTier(prefs, "free").showGtaInterventions).toBe(true);
+  });
+
   it("유료 티어에서도 게이트 밖·허용 레이어는 유지된다", () => {
     // military-activity 는 2026-08-01 재판정으로 allowed. shipping lanes 도 매핑 밖.
     // 강제 OFF 는 ais(license-required) 케이스가 이미 위에서 검증한다.
@@ -100,7 +107,6 @@ describe("layerPrefGate — 사각지대 감시", () => {
    * 나타나면 테스트가 깨지고, 그때 매핑을 추가할지 예외에 넣을지 판단하면 된다.
    */
   const NOT_PREF_CONTROLLED = new Set([
-    "gta-interventions",
     "world-stats",
     "mediazona-casualties",
     "living-conflict-taiwan",

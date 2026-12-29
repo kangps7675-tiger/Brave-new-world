@@ -5,7 +5,7 @@ import {
   type AxisHubId,
 } from "@/data/axisNetwork";
 import type { NavSelection, NavSubItem, RegionBBox } from "@/data/navRegions";
-import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
+import { isSipriArmsLensActive } from "@/lib/licensing/sipriPolicy";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { CLAIM_EN, HUB_LABEL_EN, HUB_NETWORK_DESC } from "@/data/hubNavEn";
 
@@ -307,7 +307,7 @@ export function parseHubNavId(id: string): {
     // SIPRI 렌즈 OFF — 딥링크는 허브 관계망으로 폴백
     return {
       hubId: h?.hubId ?? null,
-      focusMode: SIPRI_ARMS_LENS_ENABLED ? "arms" : "network",
+      focusMode: isSipriArmsLensActive() ? "arms" : "network",
     };
   }
   if (key.endsWith("-regime") || key.includes("-regime") || key.includes("-friction")) {
@@ -405,7 +405,7 @@ export function selectionForClaim(hub: HubDefinition, claim: HubClaim, lang: Lab
 }
 
 export function selectionForArms(hub: HubDefinition, lang: LabelLanguage = "ko"): NavSelection {
-  if (!SIPRI_ARMS_LENS_ENABLED) {
+  if (!isSipriArmsLensActive()) {
     return selectionForHubNetwork(hub, lang);
   }
   return {

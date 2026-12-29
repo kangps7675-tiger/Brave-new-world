@@ -13,6 +13,10 @@
  *    마켓은 확률 상승이 원자재 하락과 같은 쪽이므로 -1이다.
  *
  * 순수 계산(파싱·정렬·정규화·괴리)과 서버 fetch를 한 모듈에 둔다. React는 없다.
+ *
+ * COMMERCIAL-WARNING(yahoo-finance) — 노란불 4. Yahoo Finance 일봉은 비상업 약관 소스라
+ * 상업 티어에서도 일부로 끄지 않는다(시장 보드 유지). 유료 출시 전에 상업 시세 라이선스로 교체할 것.
+ * @see src/lib/commercial/yahooFinanceNotice.ts · docs/commercial-licensing.md
  */
 
 import { formatChangePoints } from "@/lib/polymarket/format";

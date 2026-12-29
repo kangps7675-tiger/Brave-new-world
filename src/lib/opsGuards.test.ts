@@ -42,6 +42,24 @@ function greenSources() {
       "}",
     ].join("\n"),
     gtaLib: 'export const GTA_ATTRIBUTION = "Global Trade Alert (globaltradealert.org) · CC BY 4.0";',
+    gtaGate: [
+      'export const GTA_COMMERCIAL_LICENSE_ENV = "GTA_COMMERCIAL_LICENSE_OK" as const;',
+      "export function isGtaCommercialPermitted(env = process.env) {",
+      "  return true;",
+      "}",
+    ].join("\n"),
+    gtaRoute: [
+      "export async function GET() {",
+      "  if (!isGtaCommercialPermitted()) {",
+      '    return { available: false, reason: "license_required" };',
+      "  }",
+      "}",
+    ].join("\n"),
+    gtaFetch: [
+      "const COMMERCIAL_TIER_ON = process.env.COMMERCIAL_TIER_ENABLED === 'true';",
+      "const GTA_COMMERCIAL_LICENSE_OK = process.env.GTA_COMMERCIAL_LICENSE_OK === 'true';",
+      "if (COMMERCIAL_TIER_ON && !GTA_COMMERCIAL_LICENSE_OK) return;",
+    ].join("\n"),
   };
 }
 
@@ -118,6 +136,24 @@ describe("GFW·GTA 약관 가드 검사", () => {
     sources.gtaLib = 'export const GTA_ATTRIBUTION = "Global Trade Alert";';
     const rules = checkCommercialGuards(sources).map((v: { rule: string }) => v.rule);
     expect(rules).toContain("gta-attribution-missing");
+  });
+
+  it("GTA 상업 티어 런타임 가드(게이트 · 라우트 · 수집 스크립트)가 사라지면 잡는다", () => {
+    const gateGone = greenSources();
+    gateGone.gtaGate = "export const GTA_ATTRIBUTION = 1;";
+    expect(checkCommercialGuards(gateGone).map((v: { rule: string }) => v.rule)).toContain("gta-gate-broken");
+
+    const routeGone = greenSources();
+    routeGone.gtaRoute = "export async function GET() { return { available: true }; }";
+    expect(checkCommercialGuards(routeGone).map((v: { rule: string }) => v.rule)).toContain(
+      "gta-paid-tier-gate-missing",
+    );
+
+    const fetchGone = greenSources();
+    fetchGone.gtaFetch = "const API_KEY = process.env.GTA_API_KEY;";
+    expect(checkCommercialGuards(fetchGone).map((v: { rule: string }) => v.rule)).toContain(
+      "gta-fetch-commercial-gate-missing",
+    );
   });
 });
 
