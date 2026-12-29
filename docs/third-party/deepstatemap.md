@@ -38,7 +38,7 @@ VIINA(ODbL)와 달리 DeepStateMap은 **"재배포 자유" 라이선스가 아�
 ## 액션 아이템 (유료화 전 필수)
 
 - [ ] `https://api.deepstatemap.live/request` 에 상업 이용 승인 요청 제출 (SIPRI 문의와 동일 패턴 — `docs/copyright-checklist.md` "유료화 전 미해결 항목" 표에 추가함)
-- [x] LIVEUAMAP 전 임시: 3일 좌표 스냅샷만 (`npm run deepstate:occupied`, cron `DEEPSTATE_SYNC_URL` → `/api/deepstate/sync`). 유저 요청마다 원본 API 호출 금지
+- [x] LIVEUAMAP 전 임시: 3일 좌표 스냅샷만 (`npm run deepstate:occupied`, cron `DEEPSTATE_SYNC_URL` → `/api/deepstate/sync`). 유저 요청마다 원본 API 호출 금지 **2026-12-29부터 기본 꺼짐(`DEEPSTATE_ENABLED=1` 필요), 저장소 사본 삭제.**
 - [ ] 승인 회신에 "렌더 전용/재배포 금지" 등 부가조건이 붙는지 확인 → 붙으면 `viinaRenderGate`류 게이트를 DeepStateMap 전용으로 별도 구현
 - [ ] 승인 전까지는 좌표 스냅샷을 임시로만 유지하고, LIVEUAMAP 영토 폴링이 붙으면 이 경로를 끈다
 - [ ] 승인/거절 결과를 `src/data/sourceCatalog.ts`에 `commercialUse: "license-required"` → 승인 시 `"allowed"`로 갱신, `commercialNote`에 계약 조건 원문 인용

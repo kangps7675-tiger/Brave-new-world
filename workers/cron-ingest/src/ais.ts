@@ -444,9 +444,9 @@ export async function fetchAisVessels(
   }
 
   if (byMmsi.size === 0 && !mtKey && !aisstreamKey) {
-    errors.push("MARINETRAFFIC_API_KEY·AISSTREAM_API_KEY·Open Waters 모두 비어 있다 — AIS skipped");
+    errors.push("AISSTREAM_API_KEY·Open Waters 모두 비어 있고 MarineTraffic은 꺼져 있다 — AIS skipped");
   } else if (!mtKey && byMmsi.size > 0) {
-    errors.push("MARINETRAFFIC_API_KEY missing — Open Waters/aisstream 단독 수집");
+    errors.push("MarineTraffic off — Open Waters/aisstream 단독 수집");
   }
 
   const merged = Array.from(byMmsi.values());

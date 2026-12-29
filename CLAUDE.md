@@ -70,6 +70,12 @@ X 공개 전 첫 방문자 UX 점검에서 처음 온 사람에게 안내가 하
 - **테스트**: `floatingPlacement.test.ts`, `globeCoordFormat.test.ts`, `globeTactileKeys.test.ts`, `globePin.test.ts`, `ObserveLegend.test.ts`, `GlobePinOverlay.test.ts`, `keyboardGuide.test.ts`(R·Space), `newsSpotClickWiring.test.ts`(121 범례는 ObserveLegend 안에만).
 - **한계**: 이 환경에 WebGL·브라우저가 없어 지구본 위 실물 배치(핀 링·좌표 칩·뒤집힘)를 눈으로 캡처하지 못했다. 전체 `tsc`는 `GlobeDashboard.tsx`에서 메모리 부족(OOM)으로 못 끝냈고, 바뀐 파일 범위 tsc와 관련 테스트 94파일(854개)로 확인한 뒤 CI `quality`에서 마저 본다. 저줌·고줌 실제 화면에서 우측 범례 높이가 720px 화면을 넘지 않는지는 실화면으로 확인이 필요하다(11개 패널·121개 패널 모두 `maxHeight`+스크롤을 걸어 두었다).
 
+## 허락이 필요한 원천은 기본 꺼짐 (2026-12-29)
+
+DeepState와 MarineTraffic은 상업 이용에 허락이 필요해서 `DEEPSTATE_ENABLED=1`, `MARINETRAFFIC_ENABLED=1`이 있을 때만 부른다(`src/lib/licensedSources.ts`, 워커는 wrangler 변수). 키만 있어서는 부르지 않는다.
+- DeepState가 꺼져 있으면 사건 파일의 우크라이나 통제 구역 근거도 LiveUA 최신 통제면으로 판별한다. 통제 주체는 알 수 없고, 수집 시각과 7일 넘게 벌어진 사건은 판별하지 못한다.
+- 저장소의 `public/data/ukraine-occupied-deepstate.json` 사본과 이를 만들던 스크립트는 지웠다. 예전 커밋 이력에는 남아 있다.
+
 ## 이 문서 갱신 (상시, 2026-12-15)
 
 코드의 방향이나 사실이 바뀌면 같은 PR에서 이 문서의 해당 항목도 고친다. 이 문서를 근거로 말하기 전에 코드에서 한 번 확인한다. 오래된 문장을 그대로 믿어 틀린 답을 한 적이 있다(이메일 항목).

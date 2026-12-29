@@ -1536,7 +1536,7 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     layerId: "deepstate-ukraine-occupied",
     source: "DeepState Map → 3-day occupied coordinate snapshot (LiveUA fallback)",
     url: "/api/deepstate/frontlines",
-    cadence: "Every 3 days · cron `/api/deepstate/sync` · static fallback",
+    cadence: "Off by default (DEEPSTATE_ENABLED=1 only after permission)",
     attribution: "DeepStateMap.live — occupied coordinates (fallback when LiveUA empty)",
     notes:
       "LiveUA 통제면이 없을 때만 사용. news_project occupiedUkraine처럼 좌표만 3일마다 반영. 유저 GET은 D1/정적 스냅샷만 읽고, 3일이 지났을 때만 DeepState history/last를 한 번 친다.",

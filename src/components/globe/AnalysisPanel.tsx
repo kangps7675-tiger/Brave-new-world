@@ -902,7 +902,7 @@ export function AnalysisPanel({
           </dl>
         </section>
         <p className="mt-auto text-xs leading-5 text-cv-text3">
-          출처: MarineTraffic · AIS. 지정학 창은 군용, 지경학 창은 민간(화물·탱커·여객)을 표시합니다.
+          출처: Open Waters AIS. 지정학 창은 군용, 지경학 창은 민간(화물·탱커·여객)을 표시합니다.
         </p>
       </div>
     );
