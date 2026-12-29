@@ -167,8 +167,8 @@ export const TACTICAL_LEGEND_GROUPS: readonly TacticalLegendGroup[] = [
       },
       {
         id: "conflict-zones",
-        ko: "교전 구역 (전투 뉴스 밀집)",
-        en: "Clash zones (combat-news density)",
+        ko: "추정 교전 구역 (데모)",
+        en: "Estimated clash zones (demo)",
         shape: "hatch",
         color: "#ef6c00",
         keys: ["showConflictZones"],

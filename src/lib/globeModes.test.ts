@@ -120,7 +120,7 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(tactical.showAirTraffic).toBe(false);
     // 2026-12-27 — 전술창 「전쟁의 양상」: 실데이터 있는 전쟁 레이어 기본 ON
     expect(tactical.showWarZones).toBe(true);
-    expect(tactical.showConflictZones).toBe(true);
+    expect(tactical.showConflictZones).toBe(false);
     expect(tactical.showEuropeDroneIncidents).toBe(true);
     expect(tactical.showConflictEvents).toBe(true);
     expect(tactical.showFirmsFires).toBe(true);
