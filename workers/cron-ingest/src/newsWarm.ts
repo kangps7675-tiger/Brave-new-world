@@ -28,3 +28,19 @@ export function newsWarmUrls(raw: string | undefined): string[] {
     return one.toString();
   });
 }
+
+/**
+ * 마지막 수집 기록(detail_json)에서 뉴스 데우기 결과 한 줄만 꺼낸다 — /latest 공개용.
+ * 판 이름·상태 코드·실패 사유 앞부분뿐이라 비밀이 없다(38차 점검: 데우기가 왜 멈췄는지 밖에서 볼 수 없었다).
+ */
+export function extractNewsWarmDetail(detailJson: string | null): string | null {
+  if (!detailJson) return null;
+  try {
+    const parsed = JSON.parse(detailJson) as { newsWarm?: { ok?: boolean; status?: number; detail?: string } };
+    const w = parsed?.newsWarm;
+    if (!w) return null;
+    return `${w.ok ? "ok" : `fail ${w.status ?? ""}`.trim()} ${String(w.detail ?? "").slice(0, 400)}`.trim();
+  } catch {
+    return null;
+  }
+}

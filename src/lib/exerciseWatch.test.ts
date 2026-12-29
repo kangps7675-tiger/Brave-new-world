@@ -278,7 +278,7 @@ describe("system 등 장비 낱말 예외 — 훈련 실시 동사가 분명하�
 });
 
 describe("상-3 국가 단위 지명은 뉴스 파생 마커 좌표로 쓰지 않는다", () => {
-  it("나라 이름만 걸리면 지도에 올리지 않는다 — 중국 32.0, 110.0 가짜 정밀도", () => {
+  it("나라 이름만 걸리면 좌표 없이 「위치 미상」으로 목록에만 남긴다 — 중국 32.0, 110.0 가짜 정밀도를 쓰지 않는다", () => {
     const result = deriveWatchedExercises(
       [
         candidate({
@@ -288,7 +288,26 @@ describe("상-3 국가 단위 지명은 뉴스 파생 마커 좌표로 쓰지 �
       ],
       { now: NOW },
     );
-    expect(result).toEqual([]);
+    // 38차 점검: 실제 훈련 소식을 버리지 않는다. 다만 지도 마커 좌표는 비운다
+    expect(result).toHaveLength(1);
+    expect(result[0]!.lat).toBeNull();
+    expect(result[0]!.lng).toBeNull();
+    expect(result[0]!.locationLabel).toBe("중국 (정확한 위치 미상)");
+  });
+
+  it("38차 점검: 쿠바·관타나모·카리브해 훈련은 해역 좌표로 올린다", () => {
+    const gtmo = deriveWatchedExercises(
+      [candidate({ title: "US Navy conducts drills near Guantanamo Bay", publisher: "Military Times" })],
+      { now: NOW },
+    );
+    expect(gtmo).toHaveLength(1);
+    expect(gtmo[0]!.locationLabel).toBe("관타나모만");
+    expect(gtmo[0]!.lat).toBeCloseTo(19.9, 1);
+    const carib = deriveWatchedExercises(
+      [candidate({ title: "US military holds exercise in the Caribbean", publisher: "Stars and Stripes" })],
+      { now: NOW },
+    );
+    expect(carib[0]?.locationLabel).toBe("카리브해");
   });
 
   it("SCMP 해설 기사는 지도 훈련으로 올라가지 않는다", () => {
