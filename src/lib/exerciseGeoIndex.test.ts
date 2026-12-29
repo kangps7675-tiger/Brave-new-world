@@ -2,12 +2,31 @@ import { describe, expect, it } from "vitest";
 import { EXERCISE_PLACES, findExercisePlace } from "@/lib/exerciseGeoIndex";
 
 describe("findExercisePlace — 주요국 해상·육상 훈련장 매칭", () => {
-  it("모든 지명은 해상 또는 육상 성격을 가진다", () => {
+  it("모든 지명은 precision을 가지고, 해역·훈련장에는 domain이 있다", () => {
     for (const place of EXERCISE_PLACES) {
-      expect(["maritime", "land"]).toContain(place.domain);
+      expect(["site", "sea", "country"]).toContain(place.precision);
       expect(Number.isFinite(place.lat)).toBe(true);
       expect(Number.isFinite(place.lng)).toBe(true);
+      if (place.precision === "country") {
+        // 국가 단위는 나라 정중앙 대표점이라 훈련 성격(domain)을 가지지 않는다
+        expect(place.domain).toBeUndefined();
+      } else {
+        expect(["maritime", "land"]).toContain(place.domain);
+      }
     }
+  });
+
+  it("국가 이름은 precision country로 표시되고 domain이 없다", () => {
+    const china = findExercisePlace("China holds drill");
+    expect(china).toMatchObject({ id: "china", precision: "country" });
+    expect(china?.domain).toBeUndefined();
+    expect(findExercisePlace("대만 국방부 훈련")).toMatchObject({ id: "taiwan", precision: "country" });
+    expect(findExercisePlace("China holds drill")).not.toMatchObject({ domain: "land" });
+  });
+
+  it("해역과 훈련장은 sea·site 정밀도다", () => {
+    expect(findExercisePlace("US Army artillery drill at Fort Irwin")?.precision).toBe("site");
+    expect(findExercisePlace("Russian Pacific Fleet drill in the Sea of Okhotsk")?.precision).toBe("sea");
   });
 
   it("대표 육상 훈련장을 찾는다", () => {
