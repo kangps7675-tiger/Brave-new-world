@@ -27,7 +27,7 @@ import {
   type FrictionTimelineStage,
 } from "@/data/frictionEpisodeDeep";
 import { filterArmsForHub, type AxisArmsPayload } from "@/lib/axisArmsPaths";
-import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
+import { isSipriArmsLensActive } from "@/lib/licensing/sipriPolicy";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { PublicShipObservation } from "@/lib/shipMovements/types";
 import { shipMovementParchmentParagraphs } from "@/lib/shipMovements/shipMovementBrief";
@@ -162,7 +162,7 @@ export function GeopoliticsHubChrome({
       ) : null}
 
       {LAB_UI &&
-      SIPRI_ARMS_LENS_ENABLED &&
+      isSipriArmsLensActive() &&
       activeHubId &&
       hubFocusMode === "arms" &&
       axisArmsPayload &&

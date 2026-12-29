@@ -47,7 +47,6 @@ function toggle(prefs: LayerPrefs, key: keyof LayerPrefs, value: boolean): Layer
 describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회귀", () => {
   const WAR_KEYS = [
     "showWarZones",
-    "showConflictZones",
     "showEuropeDroneIncidents",
     "showConflictEvents",
     "showFirmsFires",
@@ -66,6 +65,10 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
     for (const key of WAR_KEYS) expect(afterGate[key], key).toBe(true);
     // 레이어 상한(30) 안에 머문다
     expect(countActiveLayers(afterGate)).toBeLessThanOrEqual(30);
+  });
+
+  it("전술 프리셋은 추정 분쟁 지역(데모)을 켜지 않는다", () => {
+    expect((globeModePatch("tactical") as Record<string, unknown>).showConflictZones).toBe(false);
   });
 
   it("해제한 세 키는 실험실 목록에 없다 — UCDP·레거시 미사일은 그대로 막혀 있다", () => {
@@ -133,7 +136,6 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
       "showWarZones",
       "showConflictEvents",
       // 나머지 전술 키
-      "showConflictZones",
       "showEuropeDroneIncidents",
       "showFirmsFires",
       "showTzevaAdom",

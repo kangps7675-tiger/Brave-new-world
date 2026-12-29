@@ -71,12 +71,22 @@ describe("readOpsLicensingFlags", () => {
     });
   });
 
-  it("유료 티어에서는 GFW 가 license_required 로 막히므로 gfwActive false", () => {
+  it("유료 티어에서는 GFW·GTA 모두 license_required 로 막히므로 gfwActive·gtaActive false", () => {
     expect(readOpsLicensingFlags(SECRET_VALUES, "paid")).toEqual({
+      commercialTierEnabled: true,
+      gfwActive: false,
+      gtaActive: false,
+    });
+  });
+
+  it("유료 티어라도 GTA_COMMERCIAL_LICENSE_OK=true 면 gtaActive true (상업 허가 스위치)", () => {
+    expect(readOpsLicensingFlags({ ...SECRET_VALUES, GTA_COMMERCIAL_LICENSE_OK: "true" }, "paid")).toEqual({
       commercialTierEnabled: true,
       gfwActive: false,
       gtaActive: true,
     });
+    // 허가 스위치가 "false"·"1" 등이면 허가 아님
+    expect(readOpsLicensingFlags({ ...SECRET_VALUES, GTA_COMMERCIAL_LICENSE_OK: "1" }, "paid").gtaActive).toBe(false);
   });
 
   it("토큰·키가 없으면 각 원천은 비활성", () => {

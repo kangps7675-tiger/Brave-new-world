@@ -1,6 +1,10 @@
 /**
  * 거래 자산 차트 이력 — `/api/stock-tickers/history`의 순수 계산 + 원천 조회.
  *
+ * COMMERCIAL-WARNING(yahoo-finance) — 노란불 4. query1.finance.yahoo.com 은 비상업 약관 소스다.
+ * 상업 티어에서도 일부로 끄지 않는다(시장 보드 유지). 유료 출시 전에 FRED 확대 + Databento·CME 또는
+ * 상업 시세 라이선스로 교체할 것. @see src/lib/commercial/yahooFinanceNotice.ts · docs/commercial-licensing.md
+ *
  * 거래 자산(주식·선물·환율·원자재·ETF)은 Yahoo Finance v8 chart의 구간·간격을
  * `chartRanges.YAHOO_CHART_SPEC`(10단) 그대로 골라 받는다. 받은 봉은 종가만 남기고,
  * 구간을 넘는 봉은 «마지막 봉 시각» 기준으로 잘라내고, 점이 많으면 균등하게 솎는다.

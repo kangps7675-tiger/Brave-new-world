@@ -33,7 +33,7 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showFirmsFires: { label: "미 항공우주국(NASA) 위성 열점", url: "https://firms.modaps.eosdis.nasa.gov/" },
   showMilitaryActivity: ADSB,
   showAirTraffic: ADSB,
-  showAis: { label: "MarineTraffic · AIS", url: "https://www.marinetraffic.com/" },
+  showAis: { label: "Open Waters AIS", url: "https://openwaters.io/" },
   showDisguisedVessels: [
     { label: "AIS_Tracker (OSINT)" },
     { label: "Powered by Global Fishing Watch.", url: "https://globalfishingwatch.org" },
