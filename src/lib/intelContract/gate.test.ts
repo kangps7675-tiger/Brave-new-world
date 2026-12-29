@@ -325,7 +325,8 @@ describe("chokepointStressToBundle asset proxy", () => {
       },
       lat: 26.5,
       lng: 56.25,
-      disconfirmCorpus: [],
+      // 빈 코퍼스([])는 «미탐색»이라 G6가 low 캡을 건다 — 반증 후보 1건을 실제로 훑어 반대 히트 0건이어야 통과
+      disconfirmCorpus: [{ id: "n1", text: "Tanker traffic continues through Hormuz" }],
     });
     expect(["std", "high"]).toContain(gate.grade);
     expect(canPublish("economy_alert", gate.grade)).toBe(true);

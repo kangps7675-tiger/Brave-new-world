@@ -5,6 +5,7 @@ import {
   isEvidenceMatch,
   matchKeywordIds,
   matchMarketFallback,
+  matchMarketSignal,
   matchesCountry,
   resolveMarketKeywords,
   theaterSubjectsPresent,
@@ -24,6 +25,55 @@ describe("hasVariant", () => {
     expect(hasVariant("meetup downtown", "meet")).toBe(false);
     // 영어 활용형은 살린다
     expect(hasVariant("leaders meet in Doha", "meet")).toBe(true);
+  });
+});
+
+describe("한국어 동음이의 국가 표기 — 수단(수법)·가자(가다)·인도(인도적)", () => {
+  it("보통 명사·동사로 쓰인 표기는 나라로 세지 않는다", () => {
+    expect(hasVariant("외교적 수단을 동원", "수단")).toBe(false);
+    expect(hasVariant("이란, 외교적 수단으로 휴전 협상 재개 모색", "수단")).toBe(false);
+    expect(hasVariant("모든 수단으로 압박", "수단")).toBe(false);
+    expect(hasVariant("수단이 없다", "수단")).toBe(false);
+    expect(hasVariant("이란으로 가자", "가자")).toBe(false);
+    expect(hasVariant("회담에 가자", "가자")).toBe(false);
+    expect(hasVariant("인도적 지원 확대", "인도")).toBe(false);
+    expect(hasVariant("인도주의 위기", "인도")).toBe(false);
+    expect(hasVariant("구호품을 인도하다", "인도")).toBe(false);
+    expect(hasVariant("인도네시아 자카르타", "인도")).toBe(false);
+    expect(hasVariant("인도양 해역", "인도")).toBe(false);
+    expect(hasVariant("가자미 구이", "가자")).toBe(false);
+  });
+
+  it("실제 나라를 가리키는 문맥은 그대로 잡는다", () => {
+    expect(hasVariant("수단 내전 격화", "수단")).toBe(true);
+    expect(hasVariant("수단이 휴전에 합의", "수단")).toBe(true);
+    expect(hasVariant("가자 지구 휴전 협상", "가자")).toBe(true);
+    expect(hasVariant("이스라엘-가자 전쟁", "가자")).toBe(true);
+    expect(hasVariant("인도 정부, 관세 인하", "인도")).toBe(true);
+    expect(hasVariant("인도를 압박하는 미국", "인도")).toBe(true);
+  });
+
+  it("이란 기사의 「외교적 수단」이 수단(Sudan) 휴전 마켓에 붙지 않는다", () => {
+    const text = "이란, 외교적 수단으로 휴전 협상 재개 모색";
+    const ids = matchKeywordIds(text);
+    expect(ids).not.toContain("sudan");
+    expect(ids).toContain("iran");
+    const sudanMarket = {
+      ids: ["sudan", "ceasefire"],
+      subjectIds: ["sudan"],
+      entityIds: ["sudan"],
+      actionIds: ["ceasefire"],
+      topic: "conflict" as const,
+    };
+    expect(matchMarketSignal(text, sudanMarket).ok).toBe(false);
+    expect(matchMarketSignal("수단 내전 휴전 협상 재개", sudanMarket).ok).toBe(true);
+  });
+
+  it("「…로 가자」·「인도적 지원」도 해당 마켓에 붙지 않는다", () => {
+    expect(matchKeywordIds("이란으로 가자")).not.toContain("gaza");
+    expect(matchKeywordIds("가자 지구 휴전")).toContain("gaza");
+    expect(matchKeywordIds("인도적 지원 확대")).not.toContain("india");
+    expect(matchKeywordIds("인도 정부, 미사일 시험")).toContain("india");
   });
 });
 

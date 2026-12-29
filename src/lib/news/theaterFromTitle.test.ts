@@ -16,4 +16,14 @@ describe("세계면 기사 전장 고르기 (2026-12-23)", () => {
   it("더 많이 나온 전장을 고른다", () => {
     expect(theaterFromTitle("Russian drones hit Kyiv as Iran denies supplying parts")).toBe("russia-ukraine");
   });
+
+  it("한글 «…이란» 조사형과 «Indianapolis·Indiana»는 나라 이름이 아니다 (2026-12-29)", () => {
+    expect(theaterFromTitle("전쟁이란 무엇인가")).toBe(null);
+    expect(theaterFromTitle("Indianapolis Colts sign quarterback")).toBe(null);
+    expect(theaterFromTitle("Indiana factory fire")).toBe(null);
+    // 정상 회귀
+    expect(theaterFromTitle("이란, 미사일 발사")).toBe("middle-east");
+    expect(theaterFromTitle("India and Pakistan trade fire")).toBe("south-asia");
+    expect(theaterFromTitle("Indian Navy holds drill in Arabian Sea")).toBe("south-asia");
+  });
 });

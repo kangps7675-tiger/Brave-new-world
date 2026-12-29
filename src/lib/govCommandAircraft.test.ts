@@ -108,6 +108,16 @@ describe("classifyGovCommandAircraft — 콜사인 분류", () => {
       { kind: "callsign", observed: "RSD123", rule: "callsign=RSD" },
     ]);
   });
+
+  it("숫자 없는 SAM·EXEC·RSD 맨콜사인은 정부 전용기로 분류하지 않는다 (2026-12-29)", () => {
+    expect(classifyGovCommandAircraft({ callsign: "SAM" })).toBeNull();
+    expect(classifyGovCommandAircraft({ callsign: "EXEC" })).toBeNull();
+    expect(classifyGovCommandAircraft({ callsign: "RSD" })).toBeNull();
+    // 숫자가 한 자리라도 붙으면 종전대로 분류한다
+    expect(classifyGovCommandAircraft({ callsign: "SAM1" })?.class).toBe("sam_special_air_mission");
+    expect(classifyGovCommandAircraft({ callsign: "EXEC9" })?.class).toBe("exec_government_executive");
+    expect(classifyGovCommandAircraft({ callsign: "RSD7" })?.class).toBe("rsd_special_flight");
+  });
 });
 
 describe("classifyGovCommandAircraft — 일반 기체는 null", () => {

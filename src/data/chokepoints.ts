@@ -262,7 +262,7 @@ export const CHOKEPOINTS: Chokepoint[] = [
     slug: "panama-canal",
     scenePlaceId: "choke-panama",
     name: { ko: "파나마 운하", en: "Panama Canal" },
-    aliases: ["Panama", "파나마운하", "Gatun"],
+    aliases: ["Panama Canal", "파나마운하", "파나마 운하", "Gatun"],
     // ⚠️ sceneCard.ts 의 SCENE_PLACES["choke-panama"] 와 값이 같아야 한다 (P0-5)
     lat: 9.08,
     lng: -79.68,
