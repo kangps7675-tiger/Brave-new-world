@@ -5,9 +5,14 @@
  * 않는데, 지금까지 앱은 그 사실을 사용자에게 알리지 않고 검은 화면만 보여줬다.
  * (`GlobeLoadingScreen`도 `if (!gl) return;` 으로 조용히 빠져나갔다.)
  *
- * 이 모듈은 **부트 최초 1회**만 실제 컨텍스트를 만들어 보고 결과를 캐시한다.
+ * 이 모듈은 실제 컨텍스트를 만들어 보고 결과를 캐시한다.
  * 컨텍스트 생성은 비싸고, 만든 즉시 `WEBGL_lose_context`로 반납해야 GPU 메모리를
  * 붙잡지 않는다.
+ *
+ * 2026-12-29: 내장 그래픽(Intel UHD 620)에서 GPU가 잠깐 멈추거나 바쁠 때 첫 시도 한 번이
+ * 실패하면, 브라우저는 멀쩡한데도 불가 창이 떴다(chrome://gpu는 WebGL 정상).
+ * 그래서 WebGL2 성공만 끝까지 캐시하고, 실패는 `FAILED_PROBE_TTL_MS` 동안만 기억한다.
+ * 부트는 `resolveWebglSupport()`로 몇 초 간격을 두고 다시 시도한 뒤에만 불가로 판정한다.
  */
 
 export type WebglSupport =
@@ -19,6 +24,20 @@ export type WebglSupport =
   | "none";
 
 let cached: WebglSupport | null = null;
+/** cached를 정한 시각(ms). 실패 결과의 유효 시간을 재는 데만 쓴다 */
+let cachedAt = 0;
+
+/**
+ * 실패(webgl1·none) 결과를 기억하는 시간. 이 시간이 지나면 다시 컨텍스트를 만들어 본다.
+ * 0이면 매번 새로 만드는데, `detectGpuRenderer` 같은 동기 호출이 여러 곳이라 짧게 둔다.
+ */
+export const FAILED_PROBE_TTL_MS = 5_000;
+
+/**
+ * 부트 판정에서 첫 시도가 WebGL2를 못 열었을 때 다시 시도하기 전 기다리는 시간.
+ * 합계 약 4.3초 — GPU 프로세스가 다시 뜨는 데 걸리는 시간을 넉넉히 덮는다. 실측값은 아니다.
+ */
+export const WEBGL_PROBE_RETRY_DELAYS_MS: readonly number[] = [300, 1_000, 3_000];
 /** probe가 만든 컨텍스트에서 읽은 그래픽 카드 이름. 못 읽으면 빈 문자열 */
 let cachedRenderer = "";
 
@@ -92,11 +111,81 @@ function probe(): WebglSupport {
   return "none";
 }
 
-/** 캐시된 감지 결과. SSR에서는 항상 "none"이 아니라 낙관값을 쓰지 않도록 주의. */
+function nowMs(): number {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+}
+
+function remember(result: WebglSupport) {
+  cached = result;
+  cachedAt = nowMs();
+}
+
+/** 캐시한 결과를 아직 믿어도 되는가. WebGL2 성공은 끝까지, 실패는 잠깐만 */
+function cacheFresh(): boolean {
+  if (cached == null) return false;
+  if (cached === "webgl2") return true;
+  return nowMs() - cachedAt < FAILED_PROBE_TTL_MS;
+}
+
+/**
+ * 캐시된 감지 결과(동기). 실패 결과는 `FAILED_PROBE_TTL_MS`가 지나면 다시 재 본다.
+ * 지도를 띄울지 말지는 이 값 하나로 정하지 말고 `resolveWebglSupport()`를 쓴다.
+ */
 export function detectWebglSupport(): WebglSupport {
-  if (cached != null) return cached;
-  cached = probe();
-  return cached;
+  if (cacheFresh()) return cached as WebglSupport;
+  remember(probe());
+  return cached as WebglSupport;
+}
+
+/** 여러 번 재 본 결과 중 가장 나은 것 */
+function better(a: WebglSupport, b: WebglSupport): WebglSupport {
+  const rank: Record<WebglSupport, number> = { none: 0, webgl1: 1, webgl2: 2 };
+  return rank[b] > rank[a] ? b : a;
+}
+
+export type ResolveWebglOptions = {
+  /** 시도 사이 대기(ms). 길이가 곧 재시도 횟수다 */
+  delaysMs?: readonly number[];
+  /** 테스트용 — 실제 컨텍스트 생성 대신 쓸 함수 */
+  probe?: () => WebglSupport;
+  /** 테스트용 — 대기 함수 */
+  wait?: (ms: number) => Promise<void>;
+  /** 중간에 그만둘지(컴포넌트가 내려갔을 때) */
+  isCancelled?: () => boolean;
+};
+
+function defaultWait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * 부트 판정용. WebGL2가 열리면 바로 끝내고, 못 열면 `delaysMs` 간격으로 다시 시도한다.
+ * 모두 실패했을 때만 그중 가장 나은 결과(webgl1 또는 none)를 돌려준다.
+ * 진짜로 WebGL2가 없는 브라우저는 몇 초 늦게 같은 불가 창을 본다.
+ */
+export async function resolveWebglSupport(options: ResolveWebglOptions = {}): Promise<WebglSupport> {
+  const delays = options.delaysMs ?? WEBGL_PROBE_RETRY_DELAYS_MS;
+  const run = options.probe ?? probe;
+  const wait = options.wait ?? defaultWait;
+
+  // 이미 WebGL2를 확인했으면 다시 만들지 않는다
+  if (cached === "webgl2") return cached;
+
+  let best = run();
+  remember(best);
+  if (best === "webgl2") return best;
+
+  for (const ms of delays) {
+    await wait(ms);
+    if (options.isCancelled?.()) return best;
+    const next = run();
+    remember(next);
+    if (next === "webgl2") return next;
+    best = better(best, next);
+  }
+  return best;
 }
 
 /** 그래픽 카드 이름(예: "ANGLE (Intel, Intel(R) UHD Graphics 620 …)"). 알 수 없으면 빈 문자열 */
@@ -119,5 +208,6 @@ export function canRenderLoadingShader(): boolean {
 /** 테스트 전용 — 캐시 초기화 */
 export function __resetWebglSupportCache() {
   cached = null;
+  cachedAt = 0;
   cachedRenderer = "";
 }
