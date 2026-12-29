@@ -10,9 +10,9 @@ const HIDE_ABOVE_ZOOM = 5.5;
 /** 해는 1분에 0.25도 움직인다. 이 주기면 눈에 띄지 않는다. */
 const REFRESH_MS = 60_000;
 /** 약한 기기에서 지도가 움직이는 동안 다시 그리는 최소 간격 */
-const LITE_MOVE_INTERVAL_MS = 200;
-/** 일반 모드에서도 이동 중에는 이 간격으로만 다시 그린다(100~150ms 트레일링) */
-const MOVE_THROTTLE_MS = 120;
+const LITE_MOVE_INTERVAL_MS = 320;
+/** 일반 모드에서도 이동 중에는 이 간격으로만 다시 그린다(300ms 트레일링) — 드래그 중 2D 캔버스 재굽기 폭주를 막는다 */
+const MOVE_THROTTLE_MS = 300;
 
 /** 랜딩이 대시보드를 덮고 있거나 탭이 숨었으면 다시 그리지 않는다 */
 function isCanvasSuppressed(canvas: HTMLCanvasElement): boolean {
@@ -29,7 +29,7 @@ type Props = {
   mapLoaded: boolean;
   /** false면 캔버스를 숨기고 그리기를 쉰다 */
   active?: boolean;
-  /** 약한 기기. 해상도를 1배로 묶고 움직이는 동안 0.2초에 한 번만 다시 그린다 */
+  /** 약한 기기. 해상도를 1배로 묶고 움직이는 동안 0.32초에 한 번만 다시 그린다 */
   lite?: boolean;
 };
 

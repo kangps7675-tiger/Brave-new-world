@@ -253,6 +253,27 @@ describe("행렬 반전 (invertMat4)", () => {
     expect(invertMat4(new Array(16).fill(0))).toBeNull();
     expect(invertMat4([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0])).toBeNull();
   });
+  it("재사용 버퍼(out)를 주면 새 배열을 만들지 않고 그 안에 채운다", () => {
+    const out = new Float64Array(16);
+    const m = [
+      2, 0.5, -1, 0.2,
+      0.1, 3, 0.7, -0.4,
+      -0.5, 0.2, 4, 0.3,
+      10, -20, 30, 1,
+    ];
+    const inv = invertMat4(m, out);
+    expect(inv).toBe(out);
+    const prod = multiplyMat4(inv!, m);
+    for (let r = 0; r < 4; r += 1) {
+      for (let c = 0; c < 4; c += 1) {
+        expect(prod[c * 4 + r]).toBeCloseTo(r === c ? 1 : 0, 9);
+      }
+    }
+    // 특이행렬이면 out을 건드리지 않고 null을 돌려준다
+    out.fill(7);
+    expect(invertMat4(new Array(16).fill(0), out)).toBeNull();
+    expect(out[0]).toBe(7);
+  });
 });
 
 describe("지도 스타일의 물 레이어 찾기 (waterLayerIdsFromStyle)", () => {
@@ -656,6 +677,13 @@ describe("미세 물결 파라미터 (glintRippleParams)", () => {
       expect(p.amp).toBeGreaterThanOrEqual(OCEAN_GLINT_RIPPLE.minAmp);
     }
   });
+
+  it("out 객체를 주면 새 객체를 만들지 않고 그 안에 다시 쓴다", () => {
+    const out = { freq: 0, amp: 0 };
+    const r = glintRippleParams(7.5, out);
+    expect(r).toBe(out);
+    expect(r).toEqual(glintRippleParams(7.5));
+  });
 });
 
 describe("OceanGlintLayer — 지역 마스크 다시 굽기", () => {
@@ -785,5 +813,153 @@ describe("OceanGlintLayer — 지역 마스크 다시 굽기", () => {
     expect(layer.rebuildRegionMask(true)).toBe(false);
     expect(layer.appliedRegion.rect).toBeNull();
     expect((layer as unknown as { pendingIdleRebuild: boolean }).pendingIdleRebuild).toBe(true);
+  });
+});
+
+describe("OceanGlintLayer — 드래그 중 폭주 완화", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  class FakeMaskCanvas {
+    width: number;
+    height: number;
+    constructor(width: number, height: number) {
+      this.width = width;
+      this.height = height;
+    }
+    getContext() {
+      return {
+        fillStyle: "",
+        strokeStyle: "",
+        lineWidth: 1,
+        lineCap: "butt",
+        lineJoin: "miter",
+        fillRect: () => {},
+        beginPath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        closePath: () => {},
+        fill: () => {},
+        stroke: () => {},
+      };
+    }
+  }
+
+  it("드래그(move)로는 지역 마스크를 다시 굽지 않고 moveend·idle에서만 굽는다", () => {
+    vi.stubGlobal("OffscreenCanvas", FakeMaskCanvas);
+    const handlers: Record<string, Array<() => void>> = {};
+    let queries = 0;
+    let repaints = 0;
+    const map = {
+      on: (event: string, handler: () => void) => {
+        (handlers[event] ??= []).push(handler);
+      },
+      off: (event: string, handler: () => void) => {
+        handlers[event] = (handlers[event] ?? []).filter((h) => h !== handler);
+      },
+      getStyle: () => ({ layers: [{ id: "water", type: "fill", "source-layer": "water" }] }),
+      getZoom: () => 6.5,
+      getCenter: () => ({ lat: 35, lng: 125 }),
+      getBounds: () => fakeBounds(120, 30, 130, 40),
+      queryRenderedFeatures: () => {
+        queries += 1;
+        return [
+          {
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[121, 31], [129, 31], [129, 39], [121, 39], [121, 31]]],
+            },
+          },
+        ];
+      },
+      triggerRepaint: () => {
+        repaints += 1;
+      },
+    } as unknown as OceanGlintMap;
+
+    const layer = new OceanGlintLayer();
+    const priv = layer as unknown as {
+      map: OceanGlintMap;
+      attachMapEvents: () => void;
+      detachMapEvents: () => void;
+    };
+    priv.map = map;
+    priv.attachMapEvents();
+
+    // move(드래그 중) 리스너를 아예 달지 않는다 — 1024×1024 캔버스 재생성·피처 질의·텍스처 업로드가 없다
+    expect(handlers.move).toBeUndefined();
+    expect(handlers.moveend?.length).toBe(1);
+    expect(handlers.idle?.length).toBe(1);
+    expect(queries).toBe(0);
+
+    // 이동이 끝나면(moveend) 한 번 굽는다
+    for (const h of handlers.moveend) h();
+    expect(queries).toBe(1);
+    expect(repaints).toBe(1);
+    expect(layer.appliedRegion.zoom).toBe(6.5);
+    expect(layer.appliedRegion.rect).not.toBeNull();
+
+    // 타일이 다 온 idle에서 한 번 더 최신 시야로 굽는다
+    for (const h of handlers.idle) h();
+    expect(queries).toBe(2);
+
+    // 해제하면 moveend·idle 리스너가 남지 않는다
+    priv.detachMapEvents();
+    expect(handlers.moveend).toHaveLength(0);
+    expect(handlers.idle).toHaveLength(0);
+  });
+
+  it("render는 매 프레임 행렬·물결 버퍼를 새로 만들지 않고 스크래치를 재사용한다", () => {
+    const matrixUploads: Float32Array[] = [];
+    const gl = {
+      useProgram: () => {},
+      bindVertexArray: () => {},
+      disable: () => {},
+      enable: () => {},
+      blendFuncSeparate: () => {},
+      uniformMatrix4fv: (_loc: unknown, _transpose: boolean, data: Float32Array) => {
+        matrixUploads.push(data);
+      },
+      uniform3f: () => {},
+      uniform4f: () => {},
+      uniform1f: () => {},
+      uniform2f: () => {},
+      activeTexture: () => {},
+      bindTexture: () => {},
+      uniform1i: () => {},
+      drawArrays: () => {},
+    } as unknown as WebGL2RenderingContext;
+
+    const layer = new OceanGlintLayer();
+    const priv = layer as unknown as {
+      map: OceanGlintMap;
+      program: unknown;
+      vao: unknown;
+      texGlobal: unknown;
+      texRegion: unknown;
+      globalUploaded: boolean;
+    };
+    priv.map = { getZoom: () => 0 } as unknown as OceanGlintMap;
+    priv.program = {};
+    priv.vao = {};
+    priv.texGlobal = {};
+    priv.texRegion = {};
+    priv.globalUploaded = true;
+
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const shifted = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1];
+    const options = (mainMatrix: number[]) =>
+      ({ defaultProjectionData: { mainMatrix } }) as unknown as Parameters<OceanGlintLayer["render"]>[1];
+
+    layer.render(gl, options(identity));
+    layer.render(gl, options(shifted));
+
+    expect(matrixUploads).toHaveLength(2);
+    // 같은 Float32Array 인스턴스를 두 프레임 내내 다시 쓴다
+    expect(matrixUploads[0]).toBe(matrixUploads[1]);
+    expect(matrixUploads[0][0]).toBeCloseTo(1, 6);
+    // 두 번째 프레임은 새 역행렬로 갱신된다(이동 +1 → 역행렬 이동 −1)
+    expect(matrixUploads[1][12]).toBeCloseTo(-1, 6);
   });
 });

@@ -26,7 +26,7 @@ import {
 import { markLandingCurtainLifted } from "@/lib/landingCurtainEntry";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UnsupportedBrowserNotice } from "@/components/UnsupportedBrowserNotice";
-import { detectWebglSupport, type WebglSupport } from "@/lib/webglSupport";
+import { resolveWebglSupport, type WebglSupport } from "@/lib/webglSupport";
 import { prefetchUkraineControl } from "@/lib/viinaPrefetch";
 import { prefetchDisputeHatchPaths } from "@/lib/disputeHatchPrefetch";
 import { prefetchNeptun } from "@/lib/neptunPrefetch";
@@ -65,12 +65,20 @@ export function GlobeBootLoader({
 
   /**
    * WebGL2 감지 (P0-1) — 지도 엔진(maplibre-gl v5)의 하드 요구사항.
-   * SSR/hydration 불일치를 피하려고 초기값은 null, 마운트 후 1회 판정한다.
+   * SSR/hydration 불일치를 피하려고 초기값은 null, 마운트 후 판정한다.
    * 판정 전에는 기존 로딩 화면이 그대로 보이므로 깜빡임이 없다.
+   * 첫 시도가 실패하면 몇 초 간격으로 다시 시도한다(2026-12-29). 내장 GPU가 잠깐
+   * 바쁘거나 멈춘 순간 한 번 실패했다고 불가 창을 띄우지 않으려는 것이다.
    */
   const [webglSupport, setWebglSupport] = useState<WebglSupport | null>(null);
   useEffect(() => {
-    setWebglSupport(detectWebglSupport());
+    let cancelled = false;
+    void resolveWebglSupport({ isCancelled: () => cancelled }).then((result) => {
+      if (!cancelled) setWebglSupport(result);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
   const mapUnsupported = webglSupport != null && webglSupport !== "webgl2";
 

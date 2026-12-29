@@ -29,10 +29,14 @@ describe("렌더링 최적화 2 — 지구본 펄스·전체화면 캔버스·�
   it("StarField는 이동을 트레일링 스로틀하고 moveend에서 한 번 정밀 렌더하며 dpr을 1.5로 묶는다", () => {
     expect(starField).toContain("MOVE_THROTTLE_MS");
     const throttle = Number(starField.match(/const MOVE_THROTTLE_MS = (\d+);/)![1]);
-    expect(throttle).toBeGreaterThanOrEqual(100);
-    expect(throttle).toBeLessThanOrEqual(150);
+    // 드래그 중 2D 캔버스 재굽기 폭주를 막도록 280~320ms로 완화한다
+    expect(throttle).toBeGreaterThanOrEqual(280);
+    expect(throttle).toBeLessThanOrEqual(320);
     expect(starField).toContain("map.on(\"move\", onMove)");
     expect(starField).toContain("map.on(\"moveend\", onMoveEnd)");
+    expect(starField).toContain("const onMoveEnd = () => schedule(true);");
+    // moveend에서는 대기 중인 트레일링을 지우고 바로 최신 카메라로 맞춘다
+    expect(starField).toContain("window.clearTimeout(trailing);");
     expect(starField).toContain("const MAX_DPR = 1.5;");
     expect(starField).toContain("data-landing-covered");
     expect(starField).toContain("document.hidden");
@@ -41,10 +45,15 @@ describe("렌더링 최적화 2 — 지구본 펄스·전체화면 캔버스·�
   it("AtmosphereGlow도 일반 모드에서 이동을 트레일링 스로틀하고 moveend·랜딩 덮임·숨은 탭을 건너뛴다", () => {
     expect(atmosphere).toContain("MOVE_THROTTLE_MS");
     const throttle = Number(atmosphere.match(/const MOVE_THROTTLE_MS = (\d+);/)![1]);
-    expect(throttle).toBeGreaterThanOrEqual(100);
-    expect(throttle).toBeLessThanOrEqual(150);
+    expect(throttle).toBeGreaterThanOrEqual(280);
+    expect(throttle).toBeLessThanOrEqual(320);
+    // 약한 기기 간격은 일반 모드보다 짧아지지 않는다
+    const liteInterval = Number(atmosphere.match(/const LITE_MOVE_INTERVAL_MS = (\d+);/)![1]);
+    expect(liteInterval).toBeGreaterThanOrEqual(throttle);
     expect(atmosphere).toContain("map.on(\"move\", onMove)");
     expect(atmosphere).toContain("map.on(\"moveend\", onMoveEnd)");
+    expect(atmosphere).toContain("const onMoveEnd = () => schedule(true);");
+    expect(atmosphere).toContain("window.clearTimeout(trailing);");
     expect(atmosphere).toContain("data-landing-covered");
     expect(atmosphere).toContain("document.hidden");
   });
