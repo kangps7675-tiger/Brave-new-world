@@ -12,6 +12,7 @@ import {
   __setTranslateBudgetStoreForTests,
   createTranslateBudgetStore,
   dailyCharBudget,
+  HELD_FOR_FLIP_TTL_MS,
   isTranslateBudgetD1Enabled,
   readSharedTranslation,
   reserveTranslateBudget,
@@ -266,6 +267,93 @@ describe("번역 비용 방어선", () => {
     expect(await translateText(src, "ko")).toBe(src);
     expect(isTranslationHeldForFlip(src)).toBe(true);
     expect(isTranslationHeldForFlip("Oil rises")).toBe(false);
+  });
+
+  it("뜻이 뒤집혀 보류한 번역은 D1에 남겨 다른 인스턴스도 공급자·예산을 다시 쓰지 않는다", async () => {
+    const { store, rows } = fakeStore();
+    __setLlmResultStoreForTests(store);
+    const budget = fakeBudgetStore();
+    const reserve = vi.fn(budget.store.reserve);
+    __setTranslateBudgetStoreForTests({ reserve });
+
+    const env = { DEEPL_API_KEY: "k:fx", TRANSLATE_DAILY_CHAR_BUDGET: "100000" };
+    process.env.DEEPL_API_KEY = "k:fx";
+    process.env.TRANSLATE_DAILY_CHAR_BUDGET = "100000";
+    const src = "Oil retreats from high as Trump rules out Iran strike";
+    const flipKo = "트럼프가 이란 공격을 명령하면서 유가가 최고치 경신";
+    const fetchMock = vi.fn(
+      async () => ({ ok: true, json: async () => ({ translations: [{ text: flipKo }] }) }) as unknown as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const call = () =>
+      translateWithGuard({ text: src, target: "ko", userAgent: "test", env, fetchImpl: fetchMock as unknown as typeof fetch });
+
+    // 1회차: 유료 공급자가 뜻이 뒤집힌 번역을 내주면 내주지 않고, 번역문은 저장하지 않으며 보류만 D1에 남긴다
+    expect(await call()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(isTranslationHeldForFlip(src)).toBe(true);
+    const heldKey = [...rows.keys()].find((k) => k.startsWith("translation-held:ko:"));
+    expect(heldKey).toBeDefined();
+    expect([...rows.keys()].some((k) => k.startsWith("translation:ko:"))).toBe(false);
+    const heldRow = rows.get(heldKey!)!;
+    expect(heldRow.kind).toBe("translation");
+    expect(heldRow.expiresAt - Date.parse(heldRow.createdAt)).toBe(HELD_FOR_FLIP_TTL_MS);
+
+    // 같은 인스턴스 2회차: 공급자 0회 · 예산 0자
+    expect(await call()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(reserve).toHaveBeenCalledTimes(1);
+
+    // 새 인스턴스 시뮬레이션: 인메모리 기억(reset)과 예산 카운터를 비우고 같은 D1 저장소만 남긴다
+    resetTranslateGuardForTests();
+    __setLlmResultStoreForTests(store);
+    __setTranslateBudgetStoreForTests({ reserve });
+    expect(isTranslationHeldForFlip(src)).toBe(false);
+    expect(await call()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(isTranslationHeldForFlip(src)).toBe(true);
+
+    // 보류 기억이 지나면(24시간) 다시 시도한다
+    rows.set(heldKey!, { ...heldRow, expiresAt: Date.now() - 1 });
+    resetTranslateGuardForTests();
+    __setLlmResultStoreForTests(store);
+    __setTranslateBudgetStoreForTests({ reserve });
+    expect(await call()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(reserve).toHaveBeenCalledTimes(2);
+  });
+
+  it("gtx가 뜻이 뒤집힌 번역을 내줘도 D1에는 남기지 않는다(gtx 결과 비저장 원칙)", async () => {
+    const { store, rows } = fakeStore();
+    __setLlmResultStoreForTests(store);
+    delete process.env.DEEPL_API_KEY;
+    delete process.env.GOOGLE_TRANSLATE_API_KEY;
+    const src = "Oil retreats from high as Trump rules out Iran strike";
+    const flipKo = "트럼프가 이란 공격을 명령하면서 유가가 최고치 경신";
+    const fetchMock = vi.fn(
+      async () => ({ ok: true, json: async () => [[[flipKo, src, null, null, 10]]] }) as unknown as Response,
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await translateWithGuard({ text: src, target: "ko", userAgent: "test", fetchImpl: fetchMock as unknown as typeof fetch })).toBeNull();
+    expect(isTranslationHeldForFlip(src)).toBe(true);
+    expect(rows.size).toBe(0);
+  });
+
+  it("알려진 오역으로 남은 D1 캐시는 쓰지 않고 다시 번역한다", async () => {
+    const { store } = fakeStore();
+    __setLlmResultStoreForTests(store);
+    const src = "Gold hits IDR 2.479 million per gram";
+    await writeSharedTranslation("ko", src, "금, 그램당 IDR 2479백만 기록");
+    const env = { DEEPL_API_KEY: "k:fx" };
+    const goodKo = "금, 그램당 IDR 247.9만 기록";
+    const fetchMock = vi.fn(
+      async () => ({ ok: true, json: async () => ({ translations: [{ text: goodKo }] }) }) as unknown as Response,
+    );
+    const out = await translateWithGuard({ text: src, target: "ko", userAgent: "test", env, fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(out).toEqual({ text: goodKo, provider: "deepl" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("서버 번역: 같은 문장을 동시에 5곳에서 불러도 공급자와 예산 예약은 한 번만 한다", async () => {

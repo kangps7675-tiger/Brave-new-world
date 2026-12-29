@@ -92,9 +92,22 @@ export function hasExerciseName(title: string): boolean {
   return NAMED_EXERCISE_RE.test(title);
 }
 
-/** 훈련을 다루지만 훈련 자체의 실시 보도가 아닌 해설·논평·장비·시스템 소개 제목인가 */
+/**
+ * 훈련을 다루지만 훈련 자체의 실시 보도가 아닌 해설·논평·장비·시스템 소개 제목인가.
+ *
+ * 장비·시스템 낱말(`system`·`network`·`software`·`capability`…)이 있어도
+ * 실제 훈련 실시·발표 동사와 훈련 표지가 함께 있으면 통과시킨다 —
+ * 예: "U.S. Army holds live-fire exercise with new THAAD system" (2026-12-29 과차단 보완).
+ * 해설·기획 표지(`how`·`what … reveals` 등)가 있으면 장비 예외를 주지 않는다(SCMP 해설 계속 차단).
+ */
 export function isExerciseAnalysisOrGearTitle(title: string): boolean {
-  return isLongformNews({ title }) || ANALYSIS_TITLE_RE.test(title) || EQUIPMENT_SYSTEM_RE.test(title);
+  if (isLongformNews({ title })) return true;
+  if (ANALYSIS_TITLE_RE.test(title)) return true;
+  if (!EQUIPMENT_SYSTEM_RE.test(title)) return false;
+  const named = NAMED_EXERCISE_RE.test(title);
+  const drillCue = named || DRILL_WORD_RE.test(title);
+  const eventCue = named || EXERCISE_EVENT_RE.test(title);
+  return !(drillCue && eventCue);
 }
 
 /**
