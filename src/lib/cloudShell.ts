@@ -225,6 +225,9 @@ export class CloudShellLayer implements CustomLayerInterface {
   private disposed = false;
 
   private sunCache: { at: number; dir: [number, number, number] | null } = { at: -Infinity, dir: null };
+  // render(매 프레임)에서 반복 할당하지 않도록 재사용하는 스크래치 버퍼
+  private readonly invScratch = new Float64Array(16);
+  private readonly invFloatScratch = new Float32Array(16);
 
   /** 지금 띄울 구름 프레임. 바뀌면 타일을 다시 받는다(실패하면 다음 호출에 다시 시도한다) */
   setFrame(frameMs: number): void {
@@ -383,7 +386,7 @@ export class CloudShellLayer implements CustomLayerInterface {
 
     const opacity = cloudShellOpacity(map.getZoom?.() ?? 0);
     if (opacity <= 0.001) return;
-    const inv = invertMat4(mainMatrix);
+    const inv = invertMat4(mainMatrix, this.invScratch);
     if (!inv) return;
     const sun = this.sunAt(Date.now());
     if (!sun) return;
@@ -396,7 +399,9 @@ export class CloudShellLayer implements CustomLayerInterface {
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    gl.uniformMatrix4fv(this.uniforms.u_inv_matrix ?? null, false, new Float32Array(inv));
+    const invFloat = this.invFloatScratch;
+    for (let i = 0; i < 16; i += 1) invFloat[i] = inv[i];
+    gl.uniformMatrix4fv(this.uniforms.u_inv_matrix ?? null, false, invFloat);
     gl.uniform3f(this.uniforms.u_sun ?? null, sun[0], sun[1], sun[2]);
     gl.uniform1f(this.uniforms.u_radius ?? null, CLOUD_SHELL_RADIUS);
     gl.uniform1f(this.uniforms.u_opacity ?? null, opacity);

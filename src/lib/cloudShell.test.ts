@@ -5,6 +5,7 @@ import {
   CLOUD_SHELL_MIN_TILES,
   CLOUD_SHELL_RADIUS,
   CLOUD_SHELL_TEXTURE_PX,
+  CloudShellLayer,
   applyCloudShell,
   buildCloudShellCanvas,
   cloudShellOpacity,
@@ -101,5 +102,52 @@ describe("구름 껍데기", () => {
     expect(layers.has(CLOUD_SHELL_LAYER_ID)).toBe(false);
     expect(isCloudShellActive(map)).toBe(false);
     removeCloudShell(map);
+  });
+
+  it("CloudShellLayer.render는 매 프레임 행렬을 새로 만들지 않고 스크래치 버퍼를 재사용한다", () => {
+    const matrixUploads: Float32Array[] = [];
+    const gl = {
+      useProgram: () => {},
+      bindVertexArray: () => {},
+      disable: () => {},
+      enable: () => {},
+      blendFuncSeparate: () => {},
+      uniformMatrix4fv: (_loc: unknown, _transpose: boolean, data: Float32Array) => {
+        matrixUploads.push(data);
+      },
+      uniform3f: () => {},
+      uniform1f: () => {},
+      activeTexture: () => {},
+      bindTexture: () => {},
+      uniform1i: () => {},
+      drawArrays: () => {},
+    } as unknown as WebGL2RenderingContext;
+
+    const layer = new CloudShellLayer();
+    const priv = layer as unknown as {
+      map: unknown;
+      program: unknown;
+      vao: unknown;
+      tex: unknown;
+      uploaded: boolean;
+    };
+    priv.map = { getZoom: () => 0 };
+    priv.program = {};
+    priv.vao = {};
+    priv.tex = {};
+    priv.uploaded = true;
+
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    const shifted = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1];
+    const options = (mainMatrix: number[]) =>
+      ({ defaultProjectionData: { mainMatrix } }) as unknown as Parameters<CloudShellLayer["render"]>[1];
+
+    layer.render(gl, options(identity));
+    layer.render(gl, options(shifted));
+
+    expect(matrixUploads).toHaveLength(2);
+    expect(matrixUploads[0]).toBe(matrixUploads[1]);
+    expect(matrixUploads[0][0]).toBeCloseTo(1, 6);
+    expect(matrixUploads[1][12]).toBeCloseTo(-2, 6);
   });
 });
