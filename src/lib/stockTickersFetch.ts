@@ -1,3 +1,8 @@
+/**
+ * COMMERCIAL-WARNING(yahoo-finance) — Yahoo Finance(yahoo-finance2)는 비상업 약관 소스다(노란불 4).
+ * 상업 티어에서도 시장 보드를 유지하려고 일부로 끄지 않는다. 유료 출시 전에 FRED 확대 +
+ * Databento·CME 또는 상업 시세 라이선스로 교체할 것. @see src/lib/commercial/yahooFinanceNotice.ts · docs/commercial-licensing.md
+ */
 import YahooFinance from "yahoo-finance2";
 import {
   FRED_ONLY_TICKER_SYMBOLS,

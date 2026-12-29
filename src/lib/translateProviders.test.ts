@@ -219,3 +219,41 @@ describe("한국어 번역 프롬프트 — 번역체 금지", () => {
     expect(body.messages[0].content).toContain("Iran warns it may close the Strait of Hormuz");
   });
 });
+
+describe("상업 티어 — 비공식 gtx 폴백 차단 (노란불 3)", () => {
+  it("COMMERCIAL_TIER_ENABLED=true 면 공식 키가 없어도 gtx 를 공급자 목록에 넣지 않는다", () => {
+    expect(configuredProviders({ COMMERCIAL_TIER_ENABLED: "true" })).toEqual([]);
+    expect(configuredProviders({ NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED: "true" })).toEqual([]);
+    expect(
+      configuredProviders({ COMMERCIAL_TIER_ENABLED: "true", TRANSLATE_FREE_FALLBACK: "on" }),
+    ).toEqual([]);
+  });
+
+  it("상업 티어 + 공식 키가 있으면 공식 공급자만 쓰고 gtx 는 넣지 않는다", () => {
+    expect(
+      configuredProviders({ COMMERCIAL_TIER_ENABLED: "true", DEEPL_API_KEY: "k" }),
+    ).toEqual(["deepl"]);
+    expect(
+      configuredProviders(
+        { COMMERCIAL_TIER_ENABLED: "true", ANTHROPIC_API_KEY: "sk-ant-x" },
+        { paid: true },
+      ),
+    ).toEqual(["anthropic"]);
+  });
+
+  it("상업 티어에서는 gtx 엔드포인트를 실제로 부르지 않고 null(원문 유지) 을 돌려준다", async () => {
+    const f = vi.fn();
+    const r = await translateWithProviders("hello", "ko", {
+      env: { COMMERCIAL_TIER_ENABLED: "true" },
+      fetchImpl: f as unknown as typeof fetch,
+      userAgent: "t",
+    });
+    expect(r).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("무료 티어에서는 지금처럼 gtx 폴백이 남는다", () => {
+    expect(configuredProviders({})).toEqual(["gtx"]);
+    expect(configuredProviders({ COMMERCIAL_TIER_ENABLED: "false" })).toEqual(["gtx"]);
+  });
+});

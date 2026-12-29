@@ -1,5 +1,10 @@
 import { getCached, setCached } from "@/lib/apiCache";
 import { AUDIO_MANIFEST, type AudioEventDef, type AudioEventId } from "@/data/audioManifest";
+import {
+  isCommercialAudioAllowed,
+  isCommercialAudioLicenseAllowed,
+  isNonCommercialFreesoundLicense,
+} from "@/lib/commercial/audioLicenseGate";
 
 const FREESOUND_SEARCH = "https://freesound.org/apiv2/search/text/";
 const FREESOUND_SOUND = "https://freesound.org/apiv2/sounds";
@@ -57,8 +62,11 @@ function isRejectedHit(hit: FreesoundSearchHit): boolean {
 }
 
 function pickBestHit(results: FreesoundSearchHit[]): FreesoundSearchHit | null {
+  // 상업 티어(허가 스위치 없음)에서는 CC BY-NC 음원을 검색 결과에서도 배제한다
+  const allowNonCommercial = isCommercialAudioLicenseAllowed();
   for (const hit of results) {
     if (isRejectedHit(hit)) continue;
+    if (!allowNonCommercial && isNonCommercialFreesoundLicense(hit.license)) continue;
     if (hitPreviewUrl(hit)) return hit;
   }
   return null;
@@ -143,6 +151,9 @@ export async function resolveFreesoundById(soundId: number): Promise<FreesoundPr
   if (isRejectedHit(hit)) {
     throw new Error(`Freesound sound ${soundId} rejected by content filter: ${hit.name}`);
   }
+  if (!isCommercialAudioLicenseAllowed() && isNonCommercialFreesoundLicense(hit.license)) {
+    throw new Error(`Freesound sound ${soundId} is non-commercial (CC BY-NC) — blocked in commercial tier`);
+  }
   const preview = toPreview(hit);
   setCached(cacheKey, preview, SEARCH_TTL_MS);
   return preview;
@@ -208,6 +219,10 @@ export async function resolvePreviewForEvent(eventId: AudioEventId): Promise<{
   def: AudioEventDef;
   preview: FreesoundPreview;
 }> {
+  // 방어 이중화 — 라우트가 막더라도 CC BY-NC 음원은 상업 티어에서 업스트림을 부르지 않는다
+  if (!isCommercialAudioAllowed(eventId)) {
+    throw new Error(`Audio event ${eventId} is non-commercial (CC BY-NC) — blocked in commercial tier`);
+  }
   const def = AUDIO_MANIFEST[eventId] as AudioEventDef;
   // 경보 등: 고정 ID 우선 — 텍스트 검색 오매칭(개 짖는 소리 등) 차단
   if (typeof def.freesoundId === "number" && Number.isFinite(def.freesoundId)) {

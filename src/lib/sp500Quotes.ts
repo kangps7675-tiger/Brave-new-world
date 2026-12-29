@@ -7,6 +7,10 @@
  * 화면에 필요한 칸만 남긴다: 현재가 · 전일 대비 등락률 · 시가총액 · 시세 시각 · 장 상태.
  *
  * 약관: Yahoo 이용약관은 개인·비상업 이용만 허락한다(`sourceCatalog.ts`의 `market-quotes-sp500`).
+ *
+ * COMMERCIAL-WARNING(yahoo-finance) — 노란불 4. 상업 티어에서도 일부로 끄지 않는다(시장 보드 유지).
+ * 유료 출시 전에 유료 시세 라이선스/Databento·CME 로 교체할 것.
+ * @see src/lib/commercial/yahooFinanceNotice.ts · docs/commercial-licensing.md
  */
 
 import YahooFinance from "yahoo-finance2";

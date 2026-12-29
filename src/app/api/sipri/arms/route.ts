@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { SIPRI_ARMS_LENS_ENABLED, SIPRI_ARMS_EVIDENCE_ENABLED } from "@/lib/licensing/sipriPolicy";
+import {
+  isSipriArmsEvidenceActive,
+  isSipriArmsLensActive,
+} from "@/lib/licensing/sipriPolicy";
 import { sipriRecordsForHub, sipriRecordsForPair } from "@/lib/sipri/armsRecords";
 
 export const runtime = "nodejs";
@@ -12,8 +15,9 @@ const ISO3 = /^[A-Za-z]{3}$/;
  * 전체 목록·파일 내려받기는 없다(SIPRI 승인 조건 ii). 응답은 캐시하지 않는다.
  */
 export async function GET(request: Request) {
-  if (!SIPRI_ARMS_LENS_ENABLED && !SIPRI_ARMS_EVIDENCE_ENABLED) {
-    return NextResponse.json({ error: "disabled" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  // 상업 티어(SIPRI_COMMERCIAL_LICENSE_OK 없음)에서는 플래그가 켜져 있어도 404 — 비상업 승인 조건 (i)
+  if (!isSipriArmsLensActive() && !isSipriArmsEvidenceActive()) {
+    return NextResponse.json({ error: "disabled", reason: "license_required" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
   const q = new URL(request.url).searchParams;
   const hub = q.get("hub");

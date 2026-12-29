@@ -19,6 +19,11 @@
  *    부하 예의는 동일하게 지킨다.)
  *
  * License: CC BY 4.0 — 표기 의무. src/lib/gta.ts GTA_ATTRIBUTION 참조.
+ *
+ * ⚠️ 상업 티어 게이트 (src/lib/commercial/gtaGate.ts 와 같은 규칙)
+ *   COMMERCIAL_TIER_ENABLED=true 이고 상업 라이선스 허가 스위치 GTA_COMMERCIAL_LICENSE_OK=true 가 없으면
+ *   GTA API 를 부르지 않고 바로 건너뛴다(기존 정적 JSON 도 그대로 둔다).
+ *   상업 이용 조건을 서면으로 확인(globaltradealert.org · data@globaltradealert.org)한 뒤에만 스위치를 켭니다.
  */
 const fs = require("fs");
 const path = require("path");
@@ -37,6 +42,12 @@ function arg(name, fallback) {
 }
 
 const API_KEY = process.env.GTA_API_KEY;
+/** 상업 티어 여부 — 서버 env 와 NEXT_PUBLIC_ 쌍을 함께 본다 (src/lib/commercial/gtaGate.ts 와 같은 기준) */
+const COMMERCIAL_TIER_ON =
+  process.env.COMMERCIAL_TIER_ENABLED === "true" ||
+  process.env.NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED === "true";
+/** GTA 상업 라이선스 허가 스위치 — 서면 허가 전에는 설정하지 않는다 */
+const GTA_COMMERCIAL_LICENSE_OK = process.env.GTA_COMMERCIAL_LICENSE_OK === "true";
 const FETCH_ALL = process.argv.includes("--all");
 const LIMIT = Number(arg("--limit", PAGE_SIZE));
 /** 기본: 최근 2년. 증분 수집이 기본이고 --all 로 전수. */
@@ -146,6 +157,16 @@ function detectAccessLevel(rows) {
 }
 
 async function main() {
+  // 상업 티어 + 허가 스위치 없음 → 외부 호출 전에 즉시 건너뛰기 (약관: 비상업 무료 이용)
+  if (COMMERCIAL_TIER_ON && !GTA_COMMERCIAL_LICENSE_OK) {
+    console.log(
+      "\n[건너뜀] 상업 티어(COMMERCIAL_TIER_ENABLED=true)에서는 GTA 상업 라이선스 허가 스위치" +
+        "(GTA_COMMERCIAL_LICENSE_OK=true)가 없으면 GTA API 를 부르지 않는다. " +
+        "상업 이용 조건을 확인한 뒤에만 스위치를 켜라. (src/lib/commercial/gtaGate.ts)",
+    );
+    return;
+  }
+
   if (!API_KEY) {
     console.error(
       "\nGTA_API_KEY 가 없다.\n" +

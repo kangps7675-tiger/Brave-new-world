@@ -531,7 +531,7 @@ import {
   type SelectedCorridor,
 } from "@/lib/corridorSelection";
 import { trackEvent } from "@/lib/trackClient";
-import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
+import { isSipriArmsLensActive } from "@/lib/licensing/sipriPolicy";
 import { useSipriHubArms } from "@/hooks/useSipriHubArms";
 import {
   altitudeFromEpisodeZoom,
@@ -4147,7 +4147,7 @@ function GlobeDashboardView({
   const axisLinkOpenArms = useCallback(() => {
     const link = selectedAxisLink;
     if (!link) return;
-    if (!SIPRI_ARMS_LENS_ENABLED) {
+    if (!isSipriArmsLensActive()) {
       axisLinkOpenHub();
       return;
     }
@@ -4172,7 +4172,7 @@ function GlobeDashboardView({
   const axisLinkHighlightArms = useCallback(() => {
     const link = selectedAxisLink;
     if (!link) return;
-    if (!SIPRI_ARMS_LENS_ENABLED) {
+    if (!isSipriArmsLensActive()) {
       axisLinkOpenHub();
       return;
     }
@@ -4250,7 +4250,7 @@ function GlobeDashboardView({
 
   const { data: axisArmsPayload } = useSipriHubArms(
     activeHubId,
-    Boolean(SIPRI_ARMS_LENS_ENABLED && activeHubId && hubFocusMode === "arms"),
+    Boolean(isSipriArmsLensActive() && activeHubId && hubFocusMode === "arms"),
   );
   const parseAxisHubCountries = useCallback(
     (raw: unknown) => raw as FeatureCollection,

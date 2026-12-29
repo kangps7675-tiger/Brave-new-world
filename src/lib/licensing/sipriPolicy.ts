@@ -3,7 +3,9 @@
  *
  * SIPRI 승인 조건(2026-11, 메일 회신):
  *  (i)  비상업 목적 — 유료·프리미엄·후원을 켜기 전에 SIPRI 유료 라이선스를 받는다.
- *       `npm run verify:commercial`이 COMMERCIAL_TIER_ENABLED=true일 때 아래 두 스위치가 켜져 있으면 빌드를 막는다.
+ *       `SIPRI_COMMERCIAL_LICENSE_OK=true` 없이는 상업 티어에서 아래 두 스위치가 런타임으로 꺼진다
+ *       (`isSipriArmsLensActive()` · `isSipriArmsEvidenceActive()`). `npm run verify:commercial` 은
+ *       그 런타임 가드가 사라지면 COMMERCIAL_TIER_ENABLED=true 빌드를 막는다.
  *  (ii) 유저가 원본 데이터를 내려받을 수 없을 것 — 데이터는 `src/data/sipri/`(서버 번들)에만 두고
  *       `/api/sipri/arms`가 허브·나라 쌍 단위로만 내보낸다. public 폴더에 JSON을 두지 않는다.
  *  (iii) 출처 명시 + SIPRI 웹사이트 링크 — `SIPRI_URL`, 아래 SIPRI_ATTRIBUTION_*.
@@ -35,6 +37,52 @@ export const SIPRI_ARMS_LENS_ENABLED = false;
  * 연 단위 기록이라 속보의 사실 여부를 가르지 않고 "배경 기록"으로만 쓴다.
  */
 export const SIPRI_ARMS_EVIDENCE_ENABLED = true;
+
+/**
+ * 상업 티어(SIPRI 비상업 약관) — 노란불 1.
+ *
+ * SIPRI 승인 조건 (i)은 **비상업 목적**만 허락한다. 그래서 위 플래그가 켜져 있어도
+ * 유료 티어(`COMMERCIAL_TIER_ENABLED=true` 또는 `NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED=true`)에서는
+ * SIPRI 유료 라이선스 허가 스위치(`SIPRI_COMMERCIAL_LICENSE_OK=true`)가 없으면
+ * SIPRI 화면·API 를 런타임에서 끈다. 무료 티어는 지금처럼 그대로 동작한다.
+ *
+ * 컴포넌트는 위 원시 플래그가 아니라 **아래 `isSipriArms*Active()`** 를 볼 것 —
+ * 원시 플래그를 직접 보면 유료 티어에서 고쳐지지 않는다.
+ */
+const SIPRI_COMMERCIAL_LICENSE_ENV = "SIPRI_COMMERCIAL_LICENSE_OK";
+
+export type SipriPolicyEnv = Record<string, string | undefined>;
+
+/** 지금 상업 티어라서 SIPRI 를 꺼야 하는가. env 를 주면 그 값으로 판정한다(테스트용) */
+export function isSipriCommercialBlocked(env?: SipriPolicyEnv): boolean {
+  if (env) {
+    const commercial =
+      env.COMMERCIAL_TIER_ENABLED === "true" || env.NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED === "true";
+    if (!commercial) return false;
+    return !(
+      env[SIPRI_COMMERCIAL_LICENSE_ENV] === "true" ||
+      env[`NEXT_PUBLIC_${SIPRI_COMMERCIAL_LICENSE_ENV}`] === "true"
+    );
+  }
+  // 클라이언트 번들에서는 NEXT_PUBLIC_ 만 빌드 시점에 박힌다 — 리터럴로 읽어야 치환된다.
+  const server = process.env.COMMERCIAL_TIER_ENABLED === "true";
+  const client = process.env.NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED === "true";
+  if (!server && !client) return false;
+  return !(
+    process.env.SIPRI_COMMERCIAL_LICENSE_OK === "true" ||
+    process.env.NEXT_PUBLIC_SIPRI_COMMERCIAL_LICENSE_OK === "true"
+  );
+}
+
+/** SIPRI 무기거래 렌즈가 지금 실제로 켜져 있는가 (플래그 AND 상업 티어 허가) */
+export function isSipriArmsLensActive(env?: SipriPolicyEnv): boolean {
+  return SIPRI_ARMS_LENS_ENABLED && !isSipriCommercialBlocked(env);
+}
+
+/** 속보 카드의 「무기 이전 기록」 칸이 지금 실제로 켜져 있는가 (플래그 AND 상업 티어 허가) */
+export function isSipriArmsEvidenceActive(env?: SipriPolicyEnv): boolean {
+  return SIPRI_ARMS_EVIDENCE_ENABLED && !isSipriCommercialBlocked(env);
+}
 
 export const SIPRI_ARMS_LENS_DISABLED_KO =
   "SIPRI 무기거래 렌즈는 이용 허락 확인 전까지 일시 비활성화되어 있습니다.";
