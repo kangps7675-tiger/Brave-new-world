@@ -7,8 +7,11 @@
  * MapLibre 타일 캐시 상한(소스별 타일 수). MapLibre는 이 값과 화면 크기에서 계산한 값 중 작은 쪽을 쓰므로
  * 이 상한은 메모리를 줄이기만 하고 늘리지 않는다. 가벼운 모드는 더 낮게 둔다.
  * 숫자는 실측이 아니라 보수적으로 잡은 값이다. 메모리 부족이 찍힌 로그가 쌓이면 맞춘다.
+ *
+ * 2026-12-30: 일반/풀모드 상한을 64 → 36으로 낮춰 소스별 타일 VRAM 상한을 약 44% 줄였다(드래그 중 폭주 완화).
+ * 가벼운 모드 24는 그대로 둔다.
  */
-export const TILE_CACHE_CAP_NORMAL = 64;
+export const TILE_CACHE_CAP_NORMAL = 36;
 export const TILE_CACHE_CAP_ULTRA_LITE = 24;
 
 export function mapTileCacheCap(ultraLite: boolean): number {

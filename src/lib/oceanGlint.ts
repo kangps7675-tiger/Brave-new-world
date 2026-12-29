@@ -111,7 +111,8 @@ export const OCEAN_GLINT_RIPPLE = {
 
 export type GlintRippleParams = { freq: number; amp: number };
 
-export function glintRippleParams(zoom: number): GlintRippleParams {
+/** out을 주면 새 객체를 만들지 않고 그 안에 채운다(프레임마다 재사용하는 스크래치용) */
+export function glintRippleParams(zoom: number, out?: GlintRippleParams): GlintRippleParams {
   const z = Number.isFinite(zoom) ? Math.max(0, zoom) : OCEAN_GLINT_RIPPLE.orbitZoom;
   const span = OCEAN_GLINT_RIPPLE.ampFullZoom - OCEAN_GLINT_RIPPLE.orbitZoom;
   const t = Math.min(1, Math.max(0, (z - OCEAN_GLINT_RIPPLE.orbitZoom) / span));
@@ -122,6 +123,11 @@ export function glintRippleParams(zoom: number): GlintRippleParams {
     OCEAN_GLINT_RIPPLE.baseFreq * Math.pow(2, z - OCEAN_GLINT_RIPPLE.orbitZoom) * damp,
   );
   const amp = OCEAN_GLINT_RIPPLE.minAmp + (OCEAN_GLINT_RIPPLE.maxAmp - OCEAN_GLINT_RIPPLE.minAmp) * eased;
+  if (out) {
+    out.freq = freq;
+    out.amp = amp;
+    return out;
+  }
   return { freq, amp };
 }
 
@@ -330,7 +336,7 @@ export function regionCoversBounds(rect: MercatorRect, bounds: BoundsLike): bool
  * 4×4 행렬 반전 (열 우선, gl-matrix와 같은 배열 순서). 역행렬이 없으면 null.
  * 지도의 투영 행렬(64비트 Float64Array/Number[])을 그대로 받는다.
  */
-export function invertMat4(m: ArrayLike<number>): Float64Array | null {
+export function invertMat4(m: ArrayLike<number>, out?: Float64Array): Float64Array | null {
   const a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3];
   const a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7];
   const a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11];
@@ -353,24 +359,24 @@ export function invertMat4(m: ArrayLike<number>): Float64Array | null {
   if (!Number.isFinite(det) || Math.abs(det) < 1e-30) return null;
   det = 1 / det;
 
-  const out = new Float64Array(16);
-  out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
-  out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
-  out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
-  out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
-  out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
-  out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
-  out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
-  out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
-  out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
-  out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
-  out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
-  out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
-  out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
-  out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
-  out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
-  out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
-  return out;
+  const target = out && out.length >= 16 ? out : new Float64Array(16);
+  target[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+  target[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+  target[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+  target[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+  target[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+  target[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+  target[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+  target[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+  target[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+  target[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+  target[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+  target[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+  target[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+  target[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+  target[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+  target[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+  return target;
 }
 
 /** 4×4 행렬 곱 (열 우선) */
@@ -864,9 +870,11 @@ export class OceanGlintLayer implements CustomLayerInterface {
   private globalUploaded = false;
   private regionUploaded = false;
 
-  private readonly onMove = () => {
-    this.maybeRebuildRegion(false);
-  };
+  // render(매 프레임)에서 반복 할당하지 않도록 재사용하는 스크래치 버퍼
+  private readonly invScratch = new Float64Array(16);
+  private readonly invFloatScratch = new Float32Array(16);
+  private readonly rippleScratch: GlintRippleParams = { freq: 0, amp: 0 };
+
   private readonly onMoveEnd = () => {
     // moveend 시점에는 새 시야의 벡터 타일이 아직 안 왔을 수 있다 — 다 불어온 idle에서 한 번 더 굽는다
     this.pendingIdleRebuild = true;
@@ -931,7 +939,9 @@ export class OceanGlintLayer implements CustomLayerInterface {
   private attachMapEvents(): void {
     const map = this.map;
     if (!map || typeof map.on !== "function") return;
-    map.on?.("move", this.onMove);
+    // 드래그 중(move)에는 지역 마스크(1024×1024 캔버스 재생성 + queryRenderedFeatures + 텍스처 업로드)를
+    // 다시 굽지 않는다 — 옛 마스크는 지리 좌표에 붙어 버티고, 안 덮인 곳은 전역 마스크가 맡는다.
+    // 굽기는 이동이 끝난 moveend와 타일이 다 온 idle에서만 한다.
     map.on?.("moveend", this.onMoveEnd);
     map.on?.("idle", this.onIdle);
   }
@@ -939,7 +949,6 @@ export class OceanGlintLayer implements CustomLayerInterface {
   private detachMapEvents(): void {
     const map = this.map;
     if (!map || typeof map.off !== "function") return;
-    map.off?.("move", this.onMove);
     map.off?.("moveend", this.onMoveEnd);
     map.off?.("idle", this.onIdle);
   }
@@ -1160,14 +1169,14 @@ export class OceanGlintLayer implements CustomLayerInterface {
     this.uploadRegionIfPending(gl);
     if (!this.globalUploaded) return;
 
-    const inv = invertMat4(mainMatrix);
+    const inv = invertMat4(mainMatrix, this.invScratch);
     if (!inv) return;
     const zoom = map.getZoom?.() ?? 0;
     const sun = this.sunAt(Date.now());
     if (!sun) return;
 
     const regionOn = this.regionUploaded && this.regionRect ? 1 : 0;
-    const region = this.regionRect ?? { x0: 0, y0: 0, width: 1, height: 1 };
+    const region = this.regionRect ?? UNIT_REGION;
 
     gl.useProgram(this.program);
     gl.bindVertexArray(this.vao);
@@ -1177,12 +1186,14 @@ export class OceanGlintLayer implements CustomLayerInterface {
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    gl.uniformMatrix4fv(this.uniforms.u_inv_matrix ?? null, false, new Float32Array(inv));
+    const invFloat = this.invFloatScratch;
+    for (let i = 0; i < 16; i += 1) invFloat[i] = inv[i];
+    gl.uniformMatrix4fv(this.uniforms.u_inv_matrix ?? null, false, invFloat);
     gl.uniform3f(this.uniforms.u_sun ?? null, sun[0], sun[1], sun[2]);
     gl.uniform4f(this.uniforms.u_region ?? null, region.x0, region.y0, region.width, region.height);
     gl.uniform1f(this.uniforms.u_region_on ?? null, regionOn);
     gl.uniform1f(this.uniforms.u_zoom_strength ?? null, glintZoomStrength(zoom));
-    const ripple = glintRippleParams(zoom);
+    const ripple = glintRippleParams(zoom, this.rippleScratch);
     gl.uniform2f(this.uniforms.u_ripple ?? null, ripple.freq, ripple.amp);
 
     gl.activeTexture(gl.TEXTURE0);
@@ -1196,6 +1207,8 @@ export class OceanGlintLayer implements CustomLayerInterface {
     gl.bindVertexArray(null);
   }
 }
+
+const UNIT_REGION: MercatorRect = { x0: 0, y0: 0, width: 1, height: 1 };
 
 const layersByMap = new WeakMap<object, OceanGlintLayer>();
 

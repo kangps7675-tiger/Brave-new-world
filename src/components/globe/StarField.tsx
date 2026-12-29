@@ -9,8 +9,8 @@ import { drawSky, parseSkyData, skyFrameKey, type SkyData } from "@/lib/skyRende
 const HIDE_ABOVE_ZOOM = 7;
 /** 지구가 자전하는 만큼 하늘도 돌아간다. 30초에 0.125도(몇 px)라서 이 주기면 눈에 띄지 않는다. */
 const REFRESH_MS = 30_000;
-/** 이동 중 별 5,000여 개를 매 프레임 다시 그리지 않도록 두는 트레일링 간격 */
-const MOVE_THROTTLE_MS = 120;
+/** 이동 중 별 5,000여 개를 매 프레임 다시 그리지 않도록 두는 트레일링 간격 — 드래그 중 2D 캔버스 재굽기 폭주를 막는다 */
+const MOVE_THROTTLE_MS = 300;
 /** 전체화면 2D 캔버스 해상도 상한 — 별·은하수는 2배까지 올릴 이유가 없다 */
 const MAX_DPR = 1.5;
 
