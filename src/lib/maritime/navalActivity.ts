@@ -900,9 +900,14 @@ export function buildNavalActivity(input: {
       ? titleVerdict
       : classifyNavalReport(text, { allowSeaOnly: digest.allowSeaOnly });
     if (!verdict.naval) continue;
-    // 보도는 제목 자체가 활동을 말해야 싣는다. 요약문에만 활동이 있는 기사는
-    // 배경 설명·해설일 가능성이 커서 뺀다 (훈련·공식 발표는 요약을 봐도 된다).
-    if (digest.sourceType === "naval-news" && !titleVerdict.naval) continue;
+    // 보도·공식 문서는 제목 자체가 활동을 말해야 싣는다. 요약문에만 활동이 있는 글은
+    // 배경 설명·해설일 가능성이 커서 뺀다 (훈련 발표만 요약을 봐도 된다).
+    if (
+      (digest.sourceType === "naval-news" || digest.sourceType === "official-doc") &&
+      !titleVerdict.naval
+    ) {
+      continue;
+    }
     // 제목이 먼저다. 요약문은 배경 설명에 다른 나라가 섞이기 쉬워서,
     // 제목에 주체가 없을 때만 본다.
     const country =

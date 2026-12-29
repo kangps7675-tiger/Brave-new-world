@@ -113,4 +113,27 @@ describe("3 시장 FLASH — 금융·거시·시장 속보만 통과", () => {
     expect(isTraderFinanceFlash(null)).toBe(false);
     expect(isTraderFinanceFlash(item({ id: "empty", title: "   " }))).toBe(false);
   });
+
+  it("«fed up»·«급등» 단독·번역 본문(bodyKo)은 금융 Flash 근거가 아니다 (2026-12-29)", () => {
+    // «fed» 맨낱말은 «fed up»에 걸렸다 — the Fed·Federal Reserve·FOMC만 인정한다
+    expect(isTraderFinanceFlash(item({ id: "f1", title: "Shoppers are fed up with shrinkflation" }))).toBe(false);
+    expect(isTraderFinanceFlash(item({ id: "f2", title: "Voters fed up with slow recovery" }))).toBe(false);
+    // «급등·급락»은 시장 주어가 함께 있어야 한다
+    expect(isTraderFinanceFlash(item({ id: "f3", title: "서울 아파트 분양가 급등" }))).toBe(false);
+    expect(isTraderFinanceFlash(item({ id: "f4", title: "지역 축제 방문객 급등" }))).toBe(false);
+    // 번역 본문(bodyKo)만의 유가·금리 문구는 보지 않는다
+    expect(
+      isTraderFinanceFlash(
+        item({
+          id: "f5",
+          title: "White House issues a statement",
+          bodyKo: "연준이 기준금리를 인하하고 유가가 급등했다",
+        }),
+      ),
+    ).toBe(false);
+    // 정상 회귀 — 시장 주어가 있는 급등/급락, the Fed·FOMC 문구는 그대로 통과
+    expect(isTraderFinanceFlash(item({ id: "ok1", title: "The Fed signals slower cuts" }))).toBe(true);
+    expect(isTraderFinanceFlash(item({ id: "ok2", title: "FOMC minutes show split on rates" }))).toBe(true);
+    expect(isTraderFinanceFlash(item({ id: "ok3", title: "비트코인 급등…사상 최고" }))).toBe(true);
+  });
 });

@@ -356,7 +356,7 @@ export function detectReportCountry(text: string): NavalCountryCode | null {
 
 /** 함정·해군·해경을 가리키는 말 (제목에 있어야 한다) */
 const NAVAL_SUBJECT_RE =
-  /해군|함정|구축함|호위함|초계함|상륙함|항공모함|항모|잠수함|해경|해안경비대|해순서|해상자위대|함대|전단|소해함|기뢰함|군함|\bnavy\b|\bnaval\b|warships?|destroyer|frigate|corvette|aircraft\s+carrier|\bcarrier\b|carrier\s+strike\s+group|submarine|amphibious|coast\s+guard|coastguard|cutters?|\bfleet\b|flotilla|minesweeper|\bSNMG\s*\d?\b|\bSNMCMG\s*\d?\b|standing\s+nato\s+maritime|\bmarcom\b|baltic\s+sentry|\bbaltops\b|(?:chinese|russian|taiwanese|japanese|philippine|korean|vietnamese|indonesian|malaysian|indian)\s+(?:ships?|vessels?|cutters?)|military\s+(?:ships?|vessels?)|\bSSBN\b|\bSSN\b|\bJMSDF\b|\bROKN\b|\bIRGC\b|海上自衛隊|護衛艦|海軍|海军|中国海軍|中国人民解放军|中國人民解放軍|中国海军|中國海軍|解放军海军|海警|海巡|中国海警|舰艇|艦艇|军舰|軍艦|戰艦|战舰|舰队|艦隊|航母|航空母舰|驱逐舰|驅逐艦|护卫舰|護衛艦|潜艇|潛艇|海警船|战区|戰區|巡防艦|潛艦|共艦|海鯤|敦睦艦隊|marine\s+nationale|armada|marina\s+militare|deutsche\s+marine|marinha|tni\s+al|deniz\s+kuvvetleri|ВМФ|флот|корабл|крейсер|фрегат|эсмин|корвет|подлодк|авианосец|АПЛ/i;
+  /해군|함정|구축함|호위함|초계함|상륙함|항공모함|항모|잠수함|해경|해안경비대|해순서|해상자위대|함대|전단|소해함|기뢰함|군함|\bnavy\b|\bnaval\b|warships?|destroyer|frigate|corvette|aircraft\s+carrier|carrier\s+(?:strike\s+|battle\s+)?group\b|\bcarrier\s+USS\b|nuclear[- ]powered\s+carrier|submarine|amphibious|coast\s+guard|coastguard|(?:chinese|russian|taiwanese|japanese|philippine|korean|vietnamese|indonesian|malaysian|indian|american|u\.?s\.?|navy|coast\s+guard|patrol)\s+cutters?\b|(?:naval|navy|battle|surface|submarine|expeditionary|pacific|atlantic|baltic|black\s+sea|northern|russian|chinese|u\.?s\.?|indian|japanese|korean|taiwanese|philippine)[\s-]+fleet\b|\bfleet\s+of\s+(?:warships?|ships?|vessels?)\b|flotilla|minesweeper|\bSNMG\s*\d?\b|\bSNMCMG\s*\d?\b|standing\s+nato\s+maritime|\bmarcom\b|baltic\s+sentry|\bbaltops\b|(?:chinese|russian|taiwanese|japanese|philippine|korean|vietnamese|indonesian|malaysian|indian)\s+(?:ships?|vessels?|cutters?)|military\s+(?:ships?|vessels?)|\bSSBN\b|\bSSN\b|\bJMSDF\b|\bROKN\b|\bIRGC\b|海上自衛隊|護衛艦|海軍|海军|中国海軍|中国人民解放军|中國人民解放軍|中国海军|中國海軍|解放军海军|海警|海巡|中国海警|舰艇|艦艇|军舰|軍艦|戰艦|战舰|舰队|艦隊|航母|航空母舰|驱逐舰|驅逐艦|护卫舰|護衛艦|潜艇|潛艇|海警船|战区|戰區|巡防艦|潛艦|共艦|海鯤|敦睦艦隊|marine\s+nationale|armada|marina\s+militare|deutsche\s+marine|marinha|tni\s+al|deniz\s+kuvvetleri|ВМФ|флот|корабл|крейсер|фрегат|эсмин|корвет|подлодк|авианосец|АПЛ/i;
 
 /** 해역만 적힌 자료(공식 발표·훈련)에서 함정이 없어도 인정하는 말 */
 const SEA_CONTEXT_RE = /해역|해상|공해상|근해|연안|해양|waters|seas?\b|maritime|offshore|coast\b/i;
@@ -379,8 +379,8 @@ const NON_ACTIVITY_RE = new RegExp(
     // 실제 해상 대치라서, 어선 단어만으로 걸러 버리면 남중국해·센카쿠 대치 기사가 통째로 빠진다.
     "구조|구난|구출|이주민|밀입국|대피|소방|화재|의료|환자|rescue\\w*|fishermen|migrant\\w*|evacuat\\w*|(?<!live[- ])fire\\s*drill|firefighting|medical|hospital|wreckage|riverboat|cocaine|contraband|smuggl\\w*|drug\\s+(?:bust|seizure)|mine[- ]?(?:disposal|hunting)\\s+(?:system|vehicle)",
     // 분석·전망·장비 소개
-    "분석|논평|사설|오피니언|전문가|평론|전망|회고|교훈|훈련법|교리|모의|시뮬레이션|제원|성능|에어쇼|방산전시회|공개\\s*행사",
-    "analysis|analysts?\\b|opinion|commentary|expert\\w*\\s+says|\\bwhy\\b|\\bhow\\b.*\\b(?:could|would)\\b|specification\\w*|airshow|defen[cs]e\\s+expo|exhibition|simulation|war\\s*games?\\s+theory",
+    "분석|논평|사설|오피니언|전문가|평론|전망|회고|교훈|훈련법|교리|모의|시뮬레이션|제원|성능|에어쇼|방산전시회|공개\\s*행사|어떤\\s?(?:의미|신호|영향)|무슨\\s?(?:뜻|의미)|시사점|비결|역량",
+    "analy[sz]\\w*|opinion|commentary|expert\\w*\\s+says|\\bwhy\\b|\\bhow\\b.*\\b(?:could|would)\\b|\\bwhat\\b[^.!?]{0,80}\\b(?:signals?|shows?|reveals?|means?|tells?|spells?)\\b|\\b(?:signals?|shows?|reveals?|means?)\\s+(?:for|about|what)\\b|\\btakeaways?\\b|\\bwhat\\s+to\\s+know\\b|\\bcould\\s+mean\\b|specification\\w*|airshow|defen[cs]e\\s+expo|exhibition|simulation|war\\s*games?\\s+theory",
     // 도입·건조·수출 — 중국어·러시아어
     "出口|采购|採購|订购|訂購|建造|下水|服役|入列|交付|预算|預算|合同|招标|航展|展览|展示",
     "контракт|поставк|строительств|закупк|экспорт|модернизац|перевооруж",

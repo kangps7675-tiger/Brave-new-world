@@ -269,6 +269,70 @@ describe(" 입력 데이터 필터 — URL·시간·공식 출처가 없으면 �
   });
 });
 
+describe("핵잠 감시 — 해설·단독 낱말(visit/strait/확인/발표)·번역 본문 오탐 차단 (2026-12-29)", () => {
+  it("해설 제목«what officials say about the Taiwan Strait»은 제목에 사건 동사가 없어 제외한다", () => {
+    expect(
+      matchNuclearSubNews(
+        makeNews({
+          title: "China's nuclear-powered submarines: what officials say about the Taiwan Strait",
+          summary:
+            "Taiwan's defense ministry confirmed it is tracking a Type 094 SSBN near the Taiwan Strait.",
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+  });
+
+  it("bodyKo(번역 본문)만의 핵잠 언급으로는 기록을 만들지 않는다", () => {
+    expect(
+      matchNuclearSubNews(
+        makeNews({
+          title: "Weekly defense briefing from Beijing",
+          summary: "Official briefing on regional security.",
+          bodyKo:
+            "중국 해군의 핵추진 잠수함(SSBN)이 부산에 입항해 대만해협을 부상 통과했다고 국방부가 확인했다.",
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+  });
+
+  it("«strait·visit» 명사만으로는 사건으로 보지 않는다", () => {
+    expect(
+      detectNuclearSubMention("A Chinese Type 094 SSBN visited the Taiwan Strait on a routine patrol."),
+    ).toBeNull();
+    expect(
+      detectNuclearSubMention("The U.S. Navy SSBN fleet operates in the Pacific Strait."),
+    ).toBeNull();
+  });
+
+  it("제목에 실제 기항·통과·발표 동사가 있으면 그대로 잡는다", () => {
+    expect(detectNuclearSubMention("Chinese Type 094 SSBN transits the Taiwan Strait")?.eventKind).toBe(
+      "strait-transit",
+    );
+    expect(detectNuclearSubMention("A U.S. Navy Ohio-class SSBN arrives in Busan")?.eventKind).toBe("port-visit");
+    expect(
+      matchNuclearSubNews(
+        makeNews({
+          title: "Chinese Type 094 SSBN transits the Taiwan Strait",
+          summary: "Taiwan's defense ministry confirmed it tracked the boat.",
+        }),
+        NOW,
+      ),
+    ).not.toBeNull();
+    // «officials say» 같은 막연한 인용은 공식 발표 근거가 아니다
+    expect(
+      matchNuclearSubNews(
+        makeNews({
+          title: "Chinese Type 094 SSBN transits the Taiwan Strait",
+          summary: "Officials say the boat was tracked near the median line.",
+        }),
+        NOW,
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("검증 시드 · 중복 합치기 · 빈 상태", () => {
   it("검증 시드 3건은 모두 실제 과거 기록(현재 72h 밖)이라 지구본엔 0건, 기록엔 남는다", () => {
     expect(NUCLEAR_SUB_VERIFIED_SEEDS.length).toBeGreaterThanOrEqual(3);

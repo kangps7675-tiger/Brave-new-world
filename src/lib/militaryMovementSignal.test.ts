@@ -107,4 +107,25 @@ describe("군사동향 시그널 분류기", () => {
       classifyMilitaryMovementItem({ title: "금리 동결", titleEn: "Rates held", detail: "시장 반응" }),
     ).toMatchObject({ isMilitaryMovement: false, kind: null });
   });
+
+  it("«aircraft·command·기지·부대»는 한정어 없이는 군사 주체가 아니다 (2026-12-29)", () => {
+    expect(pos("Airbus aircraft launch new cabin lighting system").isMilitaryMovement).toBe(false);
+    expect(pos("Boeing aircraft launch new direct route to Tokyo").isMilitaryMovement).toBe(false);
+    expect(pos("New command line tool launch announced").isMilitaryMovement).toBe(false);
+    expect(pos("정국 전개 속 기지 개편 논의").isMilitaryMovement).toBe(false);
+    expect(pos("지역 부대, 새 행사 전개 논의").isMilitaryMovement).toBe(false);
+    // 한정어가 붙은 군사 주체는 그대로 군사동향이다
+    expect(pos("military aircraft launch airstrike drill")).toMatchObject({ isMilitaryMovement: true });
+    expect(pos("미 공군기지 재배치 발표")).toMatchObject({ isMilitaryMovement: true });
+    expect(pos("특수부대 전개")).toMatchObject({ isMilitaryMovement: true });
+  });
+
+  it("잡음 면제는 실제 군사 사건 낱말이 있을 때만 — 주체 낱말만으로는 면제하지 않는다 (2026-12-29)", () => {
+    // election·markets 잡음뿐이고 실제 군사 사건 동사가 없으면 거른다
+    expect(pos("Military budget bill funds drone launch program ahead of election").isMilitaryMovement).toBe(false);
+    expect(pos("Defense contractor launches new product as markets slide").isMilitaryMovement).toBe(false);
+    // 실제 군사 사건이 함께 있으면 잡음을 뚫고 남는다
+    expect(pos("Military exercise begins as election nears")).toMatchObject({ isMilitaryMovement: true });
+    expect(pos("NATO force posture review as markets slide")).toMatchObject({ isMilitaryMovement: true });
+  });
 });
