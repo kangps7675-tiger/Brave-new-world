@@ -83,6 +83,23 @@ describe("상-1 오탐 차단 — 해설·장비 소개·동사 없는 제목·�
   });
 });
 
+describe("system 등 장비 낱말 예외 — 실제 훈련 실시 동사 + 훈련 표지가 있으면 통과", () => {
+  it("장비·시스템 낱말이 있어도 훈련 실시 동사가 분명하면 훈련 기사다", () => {
+    expect(isExerciseArticle("U.S. Army holds live-fire exercise with new THAAD system")).toBe(true);
+    expect(isExerciseArticle("NATO conducts live-fire exercise with new air defense system")).toBe(true);
+  });
+
+  it("SCMP 해설·장비 소개 기사는 여전히 100% 차단한다", () => {
+    expect(
+      isExerciseArticle("How China is boosting combat edge with new PLA joint drill data-sharing system"),
+    ).toBe(false);
+    expect(isExerciseArticle("PLA joint drill tests new data-sharing system")).toBe(false);
+    expect(isExerciseArticle("China's PLA drill boosts combat capability with new network software")).toBe(
+      false,
+    );
+  });
+});
+
 describe("exercise news queries — 해상·육상 구분 보강", () => {
   const queries = EXERCISE_NEWS_QUERIES.map((q) => q.query).join("\n");
 
