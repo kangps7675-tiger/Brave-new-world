@@ -378,6 +378,19 @@ export function formatEconomyWhyImportant(
     : `Why it matters: international geoeconomic flash tied to ${uniq.join(", ")}.`;
 }
 
+/**
+ * 핵무기·핵 위협 문맥만 — «핵심», «nuclear reactor»(민간 원전 재가동), «nuclear talks»(외교)는 뺀다.
+ * `breakingFlash.ts`의 사건 분류와 `FLASH_KINETIC_RE`가 같은 규칙을 함께 쓴다.
+ */
+export const NUCLEAR_WEAPON_RE =
+  /\b(?:nuclear[\s-]?(?:weapons?|warheads?|tests?|testing|tested|strikes?|struck|attacks?|attacked|launches?|launched|program(?:me)?s?|alert|detonations?|bombs?|missiles?|arsenals?|stockpiles?|posture|doctrine|threshold|facilit(?:y|ies)|sites?|wars?|escalation|exchange)|tactical\s?nuke|thermonuclear|warheads?|icbm|defcon(?:\s?\d)?)\b|전술핵|핵\s?(?:무기|탄두|실험|시험|개발|공격|발사|경보|위협|폭탄|미사일|확산|시설|잠수함|잠|추진|무장|프로그램|사용|폭발|억제|능력|역량|야심)/i;
+
+/** 위 «핵» 문맥 규칙 + 일반 미사일 — 왜 중요한지 줄에만 쓴다 */
+const NUCLEAR_OR_MISSILE_TEXT_RE = new RegExp(
+  `${NUCLEAR_WEAPON_RE.source}|\\bmissiles?\\b|미사일`,
+  "i",
+);
+
 export function formatWhyImportant(
   theater: NewsTheater,
   text: string,
@@ -391,7 +404,7 @@ export function formatWhyImportant(
       ? "이란의 핵·미사일과 호르무즈 해협, 지역 대리전은 에너지·항로와 이웃으로 싸움이 번질 위험을 한꺼번에 흔듭니다."
       : "Why it matters: Iran’s nuclear/missile posture, Hormuz, and regional proxies shake energy, sea lanes, and wider-war risk together.";
   }
-  if (/\bnuclear|missile|warhead|핵|미사일|핵탄두\b/i.test(text)) {
+  if (NUCLEAR_OR_MISSILE_TEXT_RE.test(text)) {
     line = ko
       ? `${line} 핵이나 미사일이 거론되면 억제력 계산이 달라지는 가장 강한 신호입니다.`
       : `${line} Nuclear/missile language is a top-tier signal that changes deterrence math.`;
@@ -415,9 +428,11 @@ export function isIranRelatedBreakingText(text: string): boolean {
   return IRAN_RELATED_FLASH_RE.test(text);
 }
 
-/** 위중 키워드 — 타전 양피지 허용용 */
-export const FLASH_KINETIC_RE =
-  /\b(nuclear|warheads?|hypersonic|invasions?|massacre|genocide|airstrikes?|missiles?|carrier\s?strikes?|assassinate[ds]?|blockades?|artillery|bombard(?:ment|s|ed|ing)?|offensives?|drone\s?strikes?|escalat(?:e|es|ed|ing|ion)?)\b|핵|미사일|공습|침공|학살|봉쇄|암살|포격|확전|항모|전술핵|폭격/i;
+/** 위중 키워드 — 타전 양피지 허용용. «핵»은 핵무기 문맥만(«핵심» 차단) */
+export const FLASH_KINETIC_RE = new RegExp(
+  `${NUCLEAR_WEAPON_RE.source}|\\b(?:hypersonic|invasions?|massacre|genocide|airstrikes?|missiles?|carrier\\s?strikes?|assassinate[ds]?|blockades?|artillery|bombard(?:ment|s|ed|ing)?|offensives?|drone\\s?strikes?|escalat(?:e|es|ed|ing|ion)?)\\b|미사일|공습|침공|학살|봉쇄|암살|포격|확전|항모|폭격`,
+  "i",
+);
 
 /** 연예·스포츠·사설 + 휴먼스토리/미시 (구출·어린이 등) — 정세 타전 제외 */
 export const FLASH_SOFT_EXCLUDE_RE =

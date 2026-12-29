@@ -160,8 +160,8 @@ const MACRO_SHOCK_RE = new RegExp(
 
 const MACRO_DATA_INDICATOR_RE = new RegExp(
   [
-    String.raw`\b(?:consumer\s+price\s+index|core\s+cpi|\bcpi\b|producer\s+price\s+index|core\s+ppi|\bppi\b|personal\s+consumption\s+expenditures?|core\s+pce|\bpce\b|gross\s+domestic\s+product|\bgdp\b|non-?farm\s+payrolls?|\bnfp\b|payrolls?|jobs\s+report|unemployment\s+rate|jobless\s+claims|retail\s+sales|industrial\s+production|\bpmi\b|inflation|consumer\s+prices?|wholesale\s+prices?|wage\s+growth|average\s+hourly\s+earnings|trade\s+balance|durable\s+goods|factory\s+orders)\b`,
-    String.raw`소비자\s?물가|생산자\s?물가|물가\s?(?:상승률|지표|상승|하락|둔화|급등|급락)|인플레이션|국내총생산|경제\s?성장률|성장률|비농업|고용\s?(?:지표|보고서|통계)|실업률|신규\s?실업수당|소매판매|산업생산|구매관리자지수`,
+    String.raw`\b(?:consumer\s+price\s+index|core\s+cpi|\bcpi\b|producer\s+price\s+index|core\s+ppi|\bppi\b|personal\s+consumption\s+expenditures?|core\s+pce|\bpce\b|gross\s+domestic\s+product|\bgdp\b|non-?farm\s+payrolls?|\bnfp\b|payrolls?|jobs\s+report|unemployment\s+rate|jobless\s+claims|retail\s+sales|home\s+sales|new\s+home\s+sales|existing\s+home\s+sales|auto\s+sales|vehicle\s+sales|industrial\s+production|\bpmi\b|inflation|consumer\s+prices?|wholesale\s+prices?|wage\s+growth|average\s+hourly\s+earnings|trade\s+balance|durable\s+goods|factory\s+orders)\b`,
+    String.raw`소비자\s?물가|생산자\s?물가|물가\s?(?:상승률|지표|상승|하락|둔화|급등|급락)|인플레이션|국내총생산|경제\s?성장률|성장률|비농업|고용\s?(?:지표|보고서|통계)|실업률|신규\s?실업수당|소매판매|주택\s?판매|자동차\s?판매|산업생산|구매관리자지수`,
   ].join("|"),
   "i",
 );
@@ -233,16 +233,55 @@ const PROFIT_WARNING_RE = new RegExp(
   "i",
 );
 
-const BANKRUPTCY_LAYOFF_RE = new RegExp(
-  [
-    String.raw`\b(?:files?\s+for\s+bankruptcy|chapter\s+11|insolvency|mass\s+layoffs?|job\s+cuts?|cuts?\s+\d[\d,]*\s+jobs|layoffs?\s+of|to\s+lay\s+off)\b`,
-    String.raw`파산|법정관리|대규모\s?감원|\d+\s?명\s?감원|정리해고|구조조정`,
-  ].join("|"),
-  "i",
-);
+/** 기업 파산·법정관리 */
+const BANKRUPTCY_RE =
+  /\b(?:files?\s+for\s+bankruptcy|chapter\s+11|insolvency)\b|파산|법정관리/i;
+
+/** «job cuts»·«감원»은 규모(1,000명 이상)와 회사 주체가 확인될 때만 대규모 감원으로 본다 */
+const LAYOFF_EN_NUMBER_RE =
+  /\b(?:(?:cut|cuts|cutting|slash|slashes|shed|sheds|shedding|eliminate|eliminates|axe|axes|lay\s+off|layoffs?\s+of)\s+(?:about\s+|around\s+|some\s+|up\s+to\s+|more\s+than\s+|nearly\s+|at\s+least\s+)?(\d[\d,]*)\s+(?:jobs|workers|positions|employees|staff)|(\d[\d,]*)\s+(?:jobs|workers|positions|employees)\s+(?:to\s+be\s+)?(?:cut|axed|slashed|shed|eliminated))\b/i;
+const LAYOFF_KO_NUMBER_RE = /(\d[\d,]*)\s?(?:명|개)\s?(?:감원|해고|정리해고)/;
+const MASS_LAYOFF_WORD_RE = /\bmass\s+layoffs?\b|대규모\s?감원|대량\s?해고/i;
+
+/** «Company to cut … jobs»처럼 일반 명사뿐인 주체는 기업 쇼크로 보지 않는다 */
+const GENERIC_EMPLOYER_ONLY_RE =
+  /^\s*(?:a\s+|the\s+)?(?:company|firm|employer|business|startup|manufacturer|retailer|corporation|tech\s+company|auto\s+maker)\b/i;
+/** 사명·법인 표지 또는 상장사 표기 */
+const NAMED_COMPANY_SIGNAL_RE =
+  /\b(?:inc\.?|corp\.?|corporation|ltd\.?|limited|plc|llc|co\.|holdings?|group|technologies|systems|airlines?|motors|pharma|bank|industries)\b|\([A-Z]{1,5}(?::\s*[A-Z]{1,5})?\)|\$[A-Z]{1,5}\b|주\)|㈜|주식회사|[가-힣]{2,}(?:전자|물산|화학|중공업|자동차|항공|은행|증권|그룹)/;
+
+/** 대규모 감원 — 1,000명 이상이거나 «mass layoffs·대규모 감원»이 명시될 때만 */
+const LAYOFF_MIN_JOBS = 1000;
+
+function layoffCount(head: string): number | null {
+  const en = LAYOFF_EN_NUMBER_RE.exec(head);
+  if (en) {
+    const raw = en[1] ?? en[2] ?? "";
+    return Number(raw.replace(/,/g, ""));
+  }
+  const ko = LAYOFF_KO_NUMBER_RE.exec(head);
+  if (ko) return Number(ko[1]!.replace(/,/g, ""));
+  return null;
+}
+
+function isLargeLayoff(head: string): boolean {
+  if (MASS_LAYOFF_WORD_RE.test(head)) return true;
+  const n = layoffCount(head);
+  if (n == null || !Number.isFinite(n) || n < LAYOFF_MIN_JOBS) return false;
+  // «Company to cut 1,000 jobs»처럼 주체가 일반 명사뿐이면 기업 주체가 확인되지 않았다
+  if (GENERIC_EMPLOYER_ONLY_RE.test(head) && !NAMED_COMPANY_SIGNAL_RE.test(head)) return false;
+  return true;
+}
 
 const EARNINGS_TERM_RE =
-  /\b(?:earnings|quarterly\s+(?:results|profit|earnings)|profit|revenue|sales|results|outlook)\b|실적|영업이익|순이익|매출/;
+  /\b(?:earnings|quarterly\s+(?:results|profit|earnings|sales)|profit|revenue|results|outlook)\b|실적|영업이익|순이익|매출/;
+
+/** «sales»는 기업 실적 문맥일 때만 — «US home sales»·«retail sales» 같은 지표 기사는 기업 쇼크가 아니다 */
+const SALES_TERM_RE = /\bsales\b/;
+const MACRO_SALES_RE =
+  /\b(?:(?:new|existing|pending|home|retail|auto|automobile|vehicle|car|truck|wholesale|factory|durable|manufacturing|industrial|commercial|housing)\s+)+sales\b|\bsales\s+of\s+(?:new\s+|existing\s+)?(?:homes?|houses?|vehicles?|cars?|trucks?)\b/i;
+const CORPORATE_SALES_CONTEXT_RE =
+  /\b(?:quarterly|annual|full[- ]year|fiscal|Q[1-4]|company|corporate|group)\s+sales\b|\bsales\s+(?:beat|beats|miss|misses|missed|top|tops|topped|exceed|exceeds|surpass|surpasses|fall\s+short|jump|jumps|jumped|surge|surges|surged|soar|soars|soared|plunge|plunges|plunged|slump|slumps|slumped|tumble|tumbles|tumbled|drop|drops|dropped|rise|rises|rose)\b|\b(?:shares?|stocks?|earnings|profit|revenue|guidance|forecast|Inc\.?|Corp\.?|Ltd\.?|plc)\b/i;
 
 const EARNINGS_SHOCK_RE =
   /\b(?:beat|beats|miss|misses|missed|surge[sd]?|plunge[sd]?|jump(?:s|ed)?|slump(?:s|ed)?|collapse[sd]?|top(?:s|ped)?|falls?\s+short|exceeds?|soar(?:s|ed)?|tumble[sd]?|shock(?:ing)?|disappoint\w*|warning)\b|쇼크|서프라이즈|부진|급감|급증|상회|하회|웃돌|밑돌/;
@@ -255,8 +294,15 @@ const BIG_MONEY_RE =
 
 function isCorporateShock(head: string): boolean {
   if (PROFIT_WARNING_RE.test(head)) return true;
-  if (BANKRUPTCY_LAYOFF_RE.test(head)) return true;
-  if (EARNINGS_TERM_RE.test(head) && EARNINGS_SHOCK_RE.test(head)) return true;
+  if (BANKRUPTCY_RE.test(head)) return true;
+  if (isLargeLayoff(head)) return true;
+  if (EARNINGS_SHOCK_RE.test(head)) {
+    if (EARNINGS_TERM_RE.test(head)) return true;
+    // «sales» 단독은 지표(주택·소매·자동차 판매)를 빼고 기업 실적 문맥일 때만
+    if (SALES_TERM_RE.test(head) && !MACRO_SALES_RE.test(head) && CORPORATE_SALES_CONTEXT_RE.test(head)) {
+      return true;
+    }
+  }
   if (MEGA_DEAL_RE.test(head) && BIG_MONEY_RE.test(head)) return true;
   return false;
 }
@@ -273,11 +319,14 @@ const COMMODITY_TERM_RE = new RegExp(
 
 const COMMODITY_SHOCK_RE = new RegExp(
   [
-    String.raw`\b(?:surges?|surged|soars?|soared|spikes?|spiked|jumps?|jumped|plunges?|plunged|tumbles?|tumbled|slumps?|slumped|crashes?|crashed|slides?|slid|hits?\s+(?:a\s+|new\s+)?record|record\s+(?:high|low)|all[- ]time\s+high|tops?\s+\$?\d[\d,.]{1,}|crosses?\s+\$?\d[\d,.]{1,}|breaches?\s+\$?\d[\d,.]{1,}|halts?|shuts?\s+down|shutdowns?|disrupt(?:s|ed|ion|ions)?|outages?|embargo\w*|export\s+bans?|export\s+(?:curbs?|restrictions?)|(?:cut|cuts|reduce|reduces|raise|raises|boost|boosts)\s+(?:\w+\s+){0,2}(?:output|production|supply|exports?)|output\s+cuts?|production\s+cuts?|supply\s+cuts?|shortages?|blockade\w*|seiz(?:e|es|ed|ure)\w*|force\s+majeure|explosions?|ablaze|on\s+fire)\b`,
-    String.raw`급등|급락|폭등|폭락|사상\s?최(?:고|저)|최고치|최저치|중단|폐쇄|차질|공급\s?(?:부족|차질|중단)|감산|증산|수출\s?(?:금지|제한|차단)|봉쇄|피격|폭발|화재`,
+    String.raw`\b(?:surges?|surged|soars?|soared|spikes?|spiked|jumps?|jumped|plunges?|plunged|tumbles?|tumbled|slumps?|slumped|crashes?|crashed|slides?|slid|hits?\s+(?:a\s+|new\s+)?record|record\s+(?:high|low)|all[- ]time\s+high|tops?\s+\$?\d[\d,.]{1,}|crosses?\s+\$?\d[\d,.]{1,}|breaches?\s+\$?\d[\d,.]{1,}|halts?|shuts?\s+down|shutdowns?|disrupt(?:s|ed|ion|ions)?|outages?|embargo\w*|export\s+bans?|export\s+(?:curbs?|restrictions?)|(?:cut|cuts|reduce|reduces|raise|raises|boost|boosts)\s+(?:\w+\s+){0,2}(?:output|production|supply|exports?)|output\s+cuts?|production\s+cuts?|supply\s+cuts?|shortages?|force\s+majeure)\b`,
+    String.raw`급등|급락|폭등|폭락|사상\s?최(?:고|저)|최고치|최저치|중단|폐쇄|차질|공급\s?(?:부족|차질|중단)|감산|증산|수출\s?(?:금지|제한|차단)`,
   ].join("|"),
   "i",
 );
+
+// 사고·무력 사건(«explosion», «on fire», «seiz…», «blockade»)은 원자재 가격 충격이 아니다 —
+// «Oil tanker on fire after Houthi attack»·«Explosion at gold mine»은 원자재 쇼크로 세지 않는다.
 
 /** 주가·지수 등락 보도는 원자재 가격 충격이 아니다 («Coinbase shares jump after bitcoin rally») */
 const EQUITIES_MOVE_RE =
