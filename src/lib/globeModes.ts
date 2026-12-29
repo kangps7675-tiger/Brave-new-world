@@ -88,8 +88,8 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     labelEn: "Conflict",
     tagKo: "실시간",
     tagEn: "Live",
-    descKo: "진영색(서방/반서방) · 우크라 전선·본토 타격·공중위협 · 예멘–사우디·홍해 전장 이벤트 · 전쟁/교전 구역 · 드론 피격·공습·UKMTO · 미사일 낙하·위성 열감지 + 선박·군용기·훈련·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
-    descEn: "Faction shading (West / counter-West) · Ukraine front, strikes on Russia, air threats · Yemen–Saudi / Red Sea battle events · war/clash zones · drone strikes, airstrikes, UKMTO · missile impact zones, satellite heat — plus ships, military aircraft, drills, carriers, subs and order of battle (infrastructure off; right side is the news panel)",
+    descKo: "진영색(서방/반서방) · 우크라 전선·본토 타격·공중위협 · 예멘–사우디·홍해 전장 이벤트 · 전쟁 구역 · 드론 피격·공습·UKMTO · 미사일 낙하·위성 열감지 + 선박·군용기·훈련·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
+    descEn: "Faction shading (West / counter-West) · Ukraine front, strikes on Russia, air threats · Yemen–Saudi / Red Sea battle events · war zones · drone strikes, airstrikes, UKMTO · missile impact zones, satellite heat — plus ships, military aircraft, drills, carriers, subs and order of battle (infrastructure off; right side is the news panel)",
     toastKo: "분쟁 · 진영색·우크라 전선·본토 타격·예멘–사우디·UKMTO·위성열감지 켜짐",
     toastEn: "Conflict view · faction colors, Ukraine front, strikes on Russia, Yemen–Saudi, UKMTO, satellite heat on",
     patch: {
@@ -120,11 +120,12 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       showMajorMilitaryOob: true,
       // 2026-12-27 필성 지시 「전술창에서는 UKMTO나 드론 폭격이나 폭격 공격 전선진격 등 — 전쟁의 양상을 볼 수 있는」.
       // 실데이터가 있는 것만 켠다(가짜 좌표·더미 없음):
-      //  · 전쟁 구역(Natural Earth 분쟁 + 활성 전투 전선) · 교전 구역(분쟁 + GDELT 전투 밀집)
+      //  · 전쟁 구역(Natural Earth 분쟁 + 활성 전투 전선)
       //  · 통합 전장 이벤트(공습·미사일·드론·교전·폭발) · 유럽 드론 피격
       //  · UKMTO 해상 경보 · 위성 열감지(FIRMS) · 우크라 공중위협(NEPTUN) · 이스라엘 공습경보
       showWarZones: true,
-      showConflictZones: true,
+      // 추정 분쟁 지역(데모 휴리스틱)은 실데이터가 아니라 끈다. 레이어 패널에서 직접 켤 수는 있다.
+      showConflictZones: false,
       showEuropeDroneIncidents: true,
       showConflictEvents: true,
       showFirmsFires: true,
