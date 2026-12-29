@@ -1,8 +1,9 @@
 /**
  * 올리기 직전 반증(반대·정정) 탐색.
  *
- * - corpus === undefined/null → 미실행 → queried: false
- * - corpus 배열(빈 배열 포함) → 실행함 → queried: true, hitCount = 반대 표현 건수
+ * - corpus === undefined/null, 또는 배열이지만 후보가 0개(빈 배열) → 탐색할 코퍼스가 없음 → queried: false
+ * - corpus 에 후보가 1개 이상 → 실행함 → queried: true, hitCount = 반대 표현 건수
+ * 뉴스 스트림이 아직 안 내려왔거나 비어 있을 때 `[]`를 «탐색함·반대 0건»으로 세어 low 캡을 면제하지 않는다.
  * 네트워크 호출이 아니라, 이미 손에 있는 공개 피드·관측 텍스트를 스캔한다.
  */
 
@@ -24,7 +25,8 @@ export type DisconfirmPassInput = {
   /**
    * 반증 후보 코퍼스.
    * - omit / null / undefined → 탐색 안 함 (queried: false)
-   * - [] 또는 항목 있음 → 탐색함
+   * - [] → 후보 0개, 탐색할 내용이 없음 (queried: false)
+   * - 항목 1개 이상 → 탐색함 (queried: true)
    */
   corpus?: DisconfirmCandidate[] | null;
   /** 주장 본문·동일 출처는 제외 */
@@ -50,10 +52,10 @@ function withinWindow(
 
 /**
  * 주장 텍스트에 대해 코퍼스에서 반증·정정 표현을 센다.
- * corpus가 없으면 하드코딩 "탐색함"을 쓰지 않고 queried: false.
+ * corpus가 없거나 비어 있으면 하드코딩 "탐색함"을 쓰지 않고 queried: false.
  */
 export function runDisconfirmPass(input: DisconfirmPassInput): DisconfirmLog {
-  if (input.corpus == null) {
+  if (input.corpus == null || input.corpus.length === 0) {
     return { queried: false, hitCount: 0 };
   }
 

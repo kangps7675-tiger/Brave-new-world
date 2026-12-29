@@ -26,6 +26,8 @@ function hero(
     ageMinutes: partial.ageMinutes ?? 10,
     summary: partial.summary,
     imageCaption: partial.imageCaption,
+    titleKo: partial.titleKo,
+    bodyKo: partial.bodyKo,
     feedTopic: "defense",
   };
 }
@@ -125,14 +127,31 @@ describe("world place for the go-to-location button", () => {
     expect(b.paragraphs.join(" ")).toContain("photo caption");
   });
 
-  it("marks a country-only mention as an estimate", async () => {
+  it("leaves a country-only mention without coords — 대표 도시 좌표(country-rep)는 사건 자리가 아니다", async () => {
     const b = await buildBreakingFlashBriefingForLang(
       hero({ title: "Nationwide protests erupt in Kenya over tax bill" }),
       "en",
       false,
     );
-    expect(b.place?.precision).toBe("country-rep");
-    expect(b.paragraphs.join(" ")).toContain("estimate");
+    // flashLocation.ts와 같은 원칙 — 나라만 적힌 속보를 수도로 날리지 않는다
+    expect(b.coords).toBeUndefined();
+    expect(b.place).toBeUndefined();
+    expect(b.paragraphs.join(" ")).not.toContain("representative city");
+  });
+
+  it("does not scan the full bodyKo for a location — 요약·번역 제목까지만", async () => {
+    const b = await buildBreakingFlashBriefingForLang(
+      hero({
+        title: "Officials say talks will continue",
+        titleKo: "관리들, 회담 계속될 것이라 밝혀",
+        summary: "No location was given in the summary",
+        bodyKo: "본문에는 나이로비에서 열린 회담이라고 적혀 있다.",
+      }),
+      "ko",
+      false,
+    );
+    expect(b.coords).toBeUndefined();
+    expect(b.place).toBeUndefined();
   });
 
   it("leaves coords empty when no place is named", async () => {
