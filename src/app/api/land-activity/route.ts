@@ -17,6 +17,7 @@ import {
   dedupeActivities,
   detectCountry,
   groupForCountry,
+  landNewsText,
   sortActivities,
   totalizeActivities,
   type LandActivityResponse,
@@ -30,7 +31,7 @@ import {
 import { isLandLngLat } from "@/lib/landMask1deg";
 import { rowToMilitaryExercise } from "@/lib/militaryExercises";
 import { resolveNewsStream } from "@/lib/news/newsStreamService";
-import type { NewsStreamItem, NewsTheater } from "@/lib/news/types";
+import type { NewsTheater } from "@/lib/news/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -264,10 +265,7 @@ async function collectGdelt(sinceIso: string, locator: LandCountryLocator): Prom
   }
 }
 
-function newsText(item: NewsStreamItem): string {
-  return [item.title, item.titleKo ?? "", item.summary ?? "", item.bodyKo ?? ""].join(" ");
-}
-
+/** 분류에 쓰는 뉴스 글 — 제목·한국어 제목·요약까지만. 본문(bodyKo) 전체를 보지 않는다. */
 async function collectNews(sinceIso: string, locator: LandCountryLocator): Promise<CollectResult> {
   try {
     const { payload } = await resolveNewsStream({ lang: "ko" });
@@ -278,12 +276,17 @@ async function collectNews(sinceIso: string, locator: LandCountryLocator): Promi
     for (const entry of all) {
       const at = Date.parse(entry.pubDate);
       if (Number.isFinite(at) && Number.isFinite(since) && at < since) continue;
-      const text = newsText(entry);
-      const verdict = classifyLandText(text);
+      const text = landNewsText(entry);
+      const verdict = classifyLandText(text, {
+        title: entry.title,
+        titleKo: entry.titleKo ?? null,
+        link: entry.link ?? null,
+        category: entry.category ?? null,
+      });
       if (!verdict.land) continue;
       seen += 1;
       const country = detectCountry(text);
-      const place = placeFromText([entry.titleKo ?? entry.title, entry.summary ?? entry.bodyKo ?? ""]);
+      const place = placeFromText([entry.titleKo ?? entry.title, entry.summary ?? ""]);
       const item = assemble(
         {
           id: `news:${entry.link || entry.id}`,

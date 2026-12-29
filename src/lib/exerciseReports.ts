@@ -1,4 +1,5 @@
 import { inferActorsFromText, type ExerciseActor } from "@/lib/militaryExercises";
+import { isLongformNews } from "@/lib/news/featureAnalysisNoise";
 
 export type ExerciseCategory = "cn" | "tw" | "rok" | "ru" | "trilateral";
 
@@ -57,14 +58,58 @@ export function exerciseFeedUrl(entry: ExerciseNewsQuery): string {
   return `https://news.google.com/rss/search?q=${encodeURIComponent(entry.query)}&${locale}`;
 }
 
-/** 훈련 기사 여부 — 군사훈련 키워드 + 인식 가능한 행위자가 모두 있어야 한다. */
-export function isExerciseArticle(text: string): boolean {
-  const hasDrillWord =
-    /military\s*exercise|(?:joint|naval|amphibious|ground|field|army|armored|armoured|artillery|maritime|combined)\s+exercise|(?:armored|armoured|artillery|tank|amphibious|infantry)\s+(?:drill|training)|live[- ]?fire|war\s*games?|drill|훈련|실사격|실탄사격|연합훈련|합동훈련|演习/i.test(
-      text,
-    );
-  if (!hasDrillWord) return false;
-  const actors = inferActorsFromText(text);
+/** 훈련 기사를 가리키는 낱말 — 제목(headline)에서만 본다. 요약의 낱말만으로는 통과하지 않는다. */
+const DRILL_WORD_RE =
+  /military\s*exercise|(?:joint|naval|amphibious|ground|field|army|armored|armoured|artillery|maritime|combined)\s+exercise|(?:armored|armoured|artillery|tank|amphibious|infantry)\s+(?:drill|training)|live[- ]?fire|war\s*games?|drill|훈련|실사격|실탄사격|연합훈련|합동훈련|演习/i;
+
+/**
+ * 해설·논평·분석 제목 — 훈련 자체의 실시 보도가 아니다.
+ * `featureAnalysisNoise`의 기획 기사 판정과 함께, 훈련 기사에서 자주 보이는
+ * `how`·`what … reveals/shows/signal`·`takeaways`·한국어 분석 표지를 더한다.
+ */
+const ANALYSIS_TITLE_RE =
+  /\bhow\b|\bwhy\b|\bwhat\b[^?]{0,120}?\b(?:reveals?|shows?|signals?|means?|spells?|tells)\b|\bexplainers?\b|\banalysis\b|\bopinion\b|\bcolumns?\b|\btakeaways?\b|\bwhat to know\b|\bcould mean\b|\bimplications?\b|분석|해설|칼럼|논평|시사점|비결|역량|어떻게|무엇을|전망/i;
+
+/** 장비·시스템·기술 소개 — 훈련 실시가 아니라 능력 자랑·기술 기사다 */
+const EQUIPMENT_SYSTEM_RE =
+  /data[-\s]?sharing|\bsystems?\b|\bnetworks?\b|\bsoftware\b|\bcombat\s+edge\b|\bcapabilit(?:y|ies)\b|\bboosting\b|데이터\s?공유|\b시스템\b|네트워크|소프트웨어|전투력\s?강화|역량\s?강화/i;
+
+/** 실제 훈련 실시·발표 동사(영문·국문) */
+const EXERCISE_EVENT_RE =
+  /\b(?:holds?|held|holding|conducts?|conducted|conducting|starts?|started|starting|begins?|began|beginning|launch(?:es|ed|ing)?|wraps?(?:\s+up)?|wrapped(?:\s+up)?|completes?|completed|commences?|commenced|kicks?\s+off|kicked\s+off|stages?|staged|mounts?|mounted|runs?|ran|running|opens?|opened|ends?|ended|carries?\s+out|carried\s+out|announces?|announced)\b|실시|돌입|개시|종료|진행|발표|개최|시작|마무리|마쳤|벌였|벌인|열려|열린|열었다/i;
+
+/** 명확한 훈련 고유명 — 동사가 없어도 훈련 실시 기사로 본다 */
+const NAMED_EXERCISE_RE =
+  /\b(?:Freedom\s+Shield|Freedom\s+Edge|Ulchi(?:\s+Freedom)?|Talisman\s+Sabre|RIMPAC|Zapad|Vostok|Han\s*Kuang|Key\s+Resolve|Foal\s+Eagle|Ssang\s*Yong|Balikatan|Cobra\s+Gold|Malabar|Steadfast\s+(?:Defender|Noon|Jupiter)|Saber\s+Strike|Iron\s+Fist|Northern\s+Edge|Valiant\s+Shield|Dynamic\s+(?:Force|Monger)|Trident\s+Juncture|Cold\s+Response|Defender\s+(?:Europe|Africa|\d{4})|Global\s+Thunder|Keen\s+Sword|Resolute\s+Dragon|Super\s+Garuda\s+Shield|Kakadu|Iron\s+Resolve|Crimson\s+Dagger|Joint\s+Warrior|Noble\s+Partner|BALTOPS|Sea\s+Breeze|Pitch\s+Black|Red\s+Flag|Arctic\s+Edge|African\s+Lion|Flintlock|Cutlass\s+Express|Neptune\s+Strike|Formidable\s+Shield)\b|한광\s*훈련|태극\s*연습|호국\s*훈련|키\s*리졸브|독수리\s*훈련|쌍용\s*훈련|을지\s*프리덤|자유의\s*방패|프리덤\s*(?:실드|에지)|발리카탄|코브라\s*골드|맬라바|림팩|자파드|보스토크/;
+
+/** 제목에 실제 훈련 실시·발표 동사나 명확한 훈련 고유명이 있는가 */
+export function hasExerciseEventCue(title: string): boolean {
+  return EXERCISE_EVENT_RE.test(title) || NAMED_EXERCISE_RE.test(title);
+}
+
+/** 제목에 명확한 훈련 고유명(Freedom Shield·한광훈련…)이 있는가 */
+export function hasExerciseName(title: string): boolean {
+  return NAMED_EXERCISE_RE.test(title);
+}
+
+/** 훈련을 다루지만 훈련 자체의 실시 보도가 아닌 해설·논평·장비·시스템 소개 제목인가 */
+export function isExerciseAnalysisOrGearTitle(title: string): boolean {
+  return isLongformNews({ title }) || ANALYSIS_TITLE_RE.test(title) || EQUIPMENT_SYSTEM_RE.test(title);
+}
+
+/**
+ * 훈련 기사 여부 — 제목에 훈련 낱말 + (실제 훈련 실시·발표 동사 또는 훈련 고유명)이 있고,
+ * 해설·칼럼·장비/시스템 소개가 아니며, 행위자를 알아볼 수 있어야 한다.
+ * 요약(summary)은 행위자 보완에만 쓰고, 요약의 훈련 낱말만으로는 통과하지 않는다.
+ */
+export function isExerciseArticle(title: string, summary = ""): boolean {
+  const headline = title.replace(/\s+/g, " ").trim();
+  if (!headline) return false;
+  const named = NAMED_EXERCISE_RE.test(headline);
+  if (!DRILL_WORD_RE.test(headline) && !named) return false;
+  if (isExerciseAnalysisOrGearTitle(headline)) return false;
+  if (!named && !EXERCISE_EVENT_RE.test(headline)) return false;
+  const actors = inferActorsFromText(`${headline} ${summary}`);
   return actors.some((a) => a !== "other");
 }
 

@@ -12,6 +12,8 @@
  * - 해군·함정 기사는 육상 활동이 아니다. 해상 신호만 있고 육상 신호가 없으면 버린다.
  */
 
+import { isLongformNews } from "@/lib/news/featureAnalysisNoise";
+
 export type LandContinentId =
   | "asia"
   | "europe"
@@ -182,8 +184,9 @@ export type LandActivityItem = {
  *              (훈련·배치·미사일·드론 …) 이 말만 있으면 '막는 말'(VETO)이 없는지 본다.
  *
  * 왜 나누는가: "호랑이를 쫓으려 드론과 특수부대를 배치"처럼 군사 낱말이 섞인
- * 비군사 기사가 육상 활동으로 새어 들어왔다. 강한 신호 없이 약한 신호만 있으면
- * 야생·스포츠·금융 같은 문맥 낱말을 확인하고 버린다.
+ * 비군사 기사가 육상 활동으로 새어 들어왔다. 2026-12-29부터 강한 신호가 하나도 없으면
+ * 약한 신호만으로는 육상 활동·종류(kind) 어느 쪽도 만들지 않는다 — 약한 낱말 단독의
+ * '훈련·방공' 카드 승격을 막는다.
  */
 const STRONG_LAND_KEYWORDS: readonly string[] = [
   "ground offensive",
@@ -339,6 +342,21 @@ const NON_MILITARY_VETO: readonly string[] = [
   "요리",
   "주방",
   "사이버",
+  "nfl",
+  "nba",
+  "nhl",
+  "mlb",
+  "quarterback",
+  "touchdown",
+  "interception",
+  "premier league",
+  "폭우",
+  "호우",
+  "폭설",
+  "한파",
+  "태풍",
+  "정전",
+  "누전",
 ];
 
 /**
@@ -1373,34 +1391,119 @@ export type LandClassifyResult = {
   hits: readonly string[];
 };
 
+export type LandClassifyContext = {
+  /** 기사 원제목 — 해설·칼럼·분석 판정에 쓴다 */
+  title?: string | null;
+  /** 한국어 제목(번역) — 해설·칼럼 표지 판정에 함께 쓴다 */
+  titleKo?: string | null;
+  /** 기사 주소 — 매체가 붙인 Opinion/Analysis 칸 */
+  link?: string | null;
+  /** RSS 카테고리 */
+  category?: string | null;
+};
+
+/**
+ * 뉴스 항목을 분류할 때 넣는 글 — 제목·한국어 제목·요약까지만.
+ * 본문(bodyKo·원문 전문)은 넣지 않는다. 기사 아무 곳의 “공격·피해·전투” 한 줄로 카드가 생기던 자리다.
+ */
+export function landNewsText(item: {
+  title: string;
+  titleKo?: string | null;
+  summary?: string | null;
+}): string {
+  return [item.title, item.titleKo ?? "", item.summary ?? ""].join(" ");
+}
+
+/**
+ * 다의어·거짓친구 — 지우고 본다.
+ * 기습(폭우·한파), 전선(電線 화재·정전), 인력 동원, 전투 게임, 스포츠 offensive·interception.
+ */
+const LAND_FALSE_FRIEND_RE = new RegExp(
+  [
+    // 기습: 돌발 기상 (기습 폭우·한파)
+    "기습\\s?(?:폭우|호우|강우|폭설|대설|한파|추위|더위|이상\\s?기온|소나기|태풍|돌풍|강풍|우박|한기)",
+    // 전선: 전기·통신 배선 (전선 화재·정전·누전·공사)
+    "(?:전기|고압|가공|통신|전력|지중)?\\s?전선\\s?(?:화재|누전|정전|단전|공사|복구|절단|매설|지중화|인근|정비|교체|노후)",
+    "(?:전기|고압|통신)\\s?전선",
+    // 동원: 인력·물자 모집
+    "(?:인력|인원|장비|물자|인력·장비|인력\\s?및\\s?장비)\\s?동원",
+    // 전투: 게임
+    "전투\\s?게임|게임\\s?전투",
+    // offensive: 발언·마케팅·스포츠
+    "\\boffensive\\s+(?:remarks?|comments?|tweets?|posts?|language|behaviou?r|content|ads?|statements?|gestures?|line|coordinator|tackles?|players?|linemen)\\b",
+    "\\b(?:charm|diplomatic|political|advertising|marketing|publicity|media|pr)\\s+offensive\\b",
+    // interception: 미식축구·농구 등 스포츠
+    "\\b(?:nfl|nba|nhl|mlb|college|football|basketball|quarterback)\\b[^.]{0,80}\\binterceptions?\\b",
+  ].join("|"),
+  "gi",
+);
+
+/** 해설·분석·칼럼·전망 제목 — 사건 보도가 아니다 */
+const LAND_ANALYSIS_TITLE_RE =
+  /\bhow\b|\bwhy\b|\bwhat\b[^?]{0,100}?\b(?:reveals?|shows?|signals?|means?|spells?|tells)\b|\banalysis\b|\bexplainer\b|\bexplained\b|\bopinion\b|\bcolumns?\b|\btakeaways?\b|\bwhat to know\b|\bcould mean\b|분석|해설|칼럼|논평|사설|오피니언|기고|시론|전망|어떻게|무엇을|비결|역량|시사점/i;
+
+/** 정책·예산·조달·장비/시스템 소개 — 훈련 실시·활동 사건이 아니다 */
+const LAND_POLICY_EQUIPMENT_RE =
+  /\b(?:data[-\s]?sharing|combat\s+edge|procurement|contract|budget\s+(?:plan|bill|request|increase)|arms\s+sale|export\s+deal|moderni[sz]ation\s+program|upgrade\s+program)\b|데이터\s?공유|시스템\s?(?:구축|개발|도입|증강)|전투력\s?강화|역량\s?(?:강화|제고)|예산\s?(?:안|편성|증액|삭감)|조달|수출\s?(?:계약|허가)|양산|전력화|현대화\s?사업|성능\s?개량/i;
+
+function emptyLandResult(navalOnly = false): LandClassifyResult {
+  return { land: false, navalOnly, kind: "other", hits: [] };
+}
+
 /**
  * 글 한 덩어리를 육상 군사활동으로 볼지, 어떤 종류인지.
  *
  * 해상 낱말이 있어도 육상 낱말이 함께 있으면 육상으로 본다
  * ("드론이 항구를 공습" — 바다 기사가 아니라 육상 타격이다).
+ *
+ * 약한 낱말만으로는 육상 활동이 아니다 — 강한 신호(포격·병력·교전 …)가 있어야 한다.
+ * 해설·칼럼·정책·장비 소개와 다의어 거짓친구는 먼저 걸러 낸다.
  */
-export function classifyLandText(text: string): LandClassifyResult {
-  const strong = matchedWords(text, STRONG_LAND_KEYWORDS);
-  const weak = matchedWords(text, WEAK_LAND_KEYWORDS);
-  const groundExplicit = matchedWords(text, GROUND_EXPLICIT);
-  const navalHits = matchedWords(text, NAVAL_ONLY_KEYWORDS);
-  const maritime = matchedWords(text, MARITIME_VETO);
-  const nonMilitary = matchedWords(text, NON_MILITARY_VETO);
+export function classifyLandText(text: string, context?: LandClassifyContext): LandClassifyResult {
+  const headline = (context?.titleKo?.trim() || context?.title?.trim() || text.split("\n")[0] || "").trim();
+  // 해설·칼럼·분석·정책·장비 소개 — 기사 제목·주소·카테고리 표지를 먼저 본다
+  const longformTitles = [context?.title, context?.titleKo, headline].filter(
+    (value): value is string => Boolean(value && value.trim()),
+  );
+  if (
+    longformTitles.some((title) =>
+      isLongformNews({ title, link: context?.link, category: context?.category }),
+    )
+  ) {
+    return emptyLandResult();
+  }
+  if (longformTitles.some((title) => LAND_ANALYSIS_TITLE_RE.test(title))) return emptyLandResult();
+  if (
+    LAND_POLICY_EQUIPMENT_RE.test(headline) ||
+    (context?.title ? LAND_POLICY_EQUIPMENT_RE.test(context.title) : false) ||
+    (context?.titleKo ? LAND_POLICY_EQUIPMENT_RE.test(context.titleKo) : false)
+  ) {
+    return emptyLandResult();
+  }
 
-  const hasMilitary = strong.length > 0 || weak.length > 0;
+  // 다의어·거짓친구는 지우고 센다
+  const cleaned = text.replace(LAND_FALSE_FRIEND_RE, " ");
+  const strong = matchedWords(cleaned, STRONG_LAND_KEYWORDS);
+  const weak = matchedWords(cleaned, WEAK_LAND_KEYWORDS);
+  const groundExplicit = matchedWords(cleaned, GROUND_EXPLICIT);
+  const navalHits = matchedWords(cleaned, NAVAL_ONLY_KEYWORDS);
+  const maritime = matchedWords(cleaned, MARITIME_VETO);
+  const nonMilitary = matchedWords(cleaned, NON_MILITARY_VETO);
+
+  // 약한 낱말만 걸리면 육상 활동이 아니다 — '훈련·방공·공세' 카드로 승격하지 않는다
+  if (strong.length === 0) return emptyLandResult(navalHits.length > 0);
+
   // 야생·스포츠·금융·사이버, 그리고 바다 사정 — '땅에서만 쓰는 말'이 없으면 버린다
   const vetoed =
-    !hasMilitary ||
     (nonMilitary.length > 0 && groundExplicit.length === 0) ||
     (maritime.length > 0 && groundExplicit.length === 0);
+  if (vetoed) return emptyLandResult(navalHits.length > 0);
 
-  const land = !vetoed;
-  const hits = land ? [...strong, ...weak] : [];
   return {
-    land,
-    navalOnly: !land && navalHits.length > 0,
-    kind: land ? kindOf(text) : "other",
-    hits,
+    land: true,
+    navalOnly: false,
+    kind: kindOf(cleaned),
+    hits: [...strong, ...weak],
   };
 }
 

@@ -43,11 +43,12 @@ const LAND_DOMAIN_TERMS =
 
 const JOINT_DOMAIN_TERMS = /(?:다영역|다해상|합동상륙|multi[- ]?domain|cross[- ]?domain)/i;
 
-/** 문구만 보고 해상·육상·합동을 가른다. 단서가 없으면 fallback(기본 해상 — NAVAREA 기원이 다수). */
+/** 문구만 보고 해상·육상·합동을 가른다. 단서가 없으면 fallback(기본 해상 — NAVAREA 기원이 다수).
+ * fallback에 null을 주면 근거가 없을 때 null을 돌려준다 — 육상/해상 딱지를 근거 없이 붙이지 않기 위해서다. */
 export function inferExerciseDomain(
   text: string | null | undefined,
-  fallback: ExerciseDomain = "maritime",
-): ExerciseDomain {
+  fallback: ExerciseDomain | null = "maritime",
+): ExerciseDomain | null {
   const blob = text ?? "";
   const hasSea = SEA_DOMAIN_TERMS.test(blob);
   const hasLand = LAND_DOMAIN_TERMS.test(blob);
@@ -61,7 +62,7 @@ export function inferExerciseDomain(
 export function exerciseDomain(ex: MilitaryExercise): ExerciseDomain {
   if (isExerciseDomain(ex.domain)) return ex.domain;
   const blob = [ex.title, ex.summary, ex.locationLabel, ex.exerciseKind].filter(Boolean).join(" ");
-  return inferExerciseDomain(blob, "maritime");
+  return inferExerciseDomain(blob, "maritime") ?? "maritime";
 }
 
 export type ExerciseActor =

@@ -51,6 +51,12 @@ describe("inferExerciseDomain — 해상·육상·합동 구분", () => {
     expect(inferExerciseDomain("군사훈련 실시")).toBe("maritime");
     expect(inferExerciseDomain("", "land")).toBe("land");
   });
+
+  it("fallback을 null로 주면 단서가 없을 때 육상·해상 어느 쪽도 지어내지 않는다", () => {
+    expect(inferExerciseDomain("군사훈련 실시", null)).toBeNull();
+    expect(inferExerciseDomain("PLA drill", null)).toBeNull();
+    expect(inferExerciseDomain("US Army artillery drill", null)).toBe("land");
+  });
 });
 
 describe("exerciseDomain", () => {
