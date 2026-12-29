@@ -45,8 +45,67 @@ export type NewsStreamMapTag = {
   perspectives: NewsPerspective[];
 };
 
-const WAR_RE =
-  /전쟁|전선|충돌|교전|공습|포격|미사일|폭격|침공|공격|전투|shelling|airstrike|missile|combat|war\b|clash|offensive|invasion|strike|bombard|front\s?line|드론 공격/i;
+/**
+ * 군사 맥락 없이 쓰이는 'war·strike·공격' 같은 사건어 — 전쟁 태그로 승격하기 전에
+ * 문맥(WAR_CONTEXT_RE)을 요구하거나, 다른 뜻으로 굳어진 표현은 지운다.
+ * (2026-12-29 상-6) 'trade war'·'workers strike'가 빨간 전쟁 점이 되지 않게.
+ */
+const NON_WAR_COMPOUND_RE = new RegExp(
+  [
+    "\\b(?:trade|tariff|tariffs|price|pricing|bidding|turf|culture|class|chip|tech|talent|gas|oil|rate|currency|subsidy|sanction|economic|commercial|marketing|ad|advertising|delivery|fare)\\s+wars?\\b",
+    "\\bwar\\s+of\\s+words\\b",
+    "\\bwar\\s+on\\s+(?:drugs|poverty|talent|prices|inflation|waste)\\b",
+    "\\b(?:post|pre|inter)[- ]?war\\b",
+    "\\bworld\\s+war\\s+(?:i|ii|1|2)\\b",
+    "\\banti-?war\\b",
+    "\\bwar\\s+(?:film|movie|games?|memorial|museum|history|reparation|drama)\\b",
+    "(?:무역|관세|가격|기술|반도체|세대|방송|입시|경제|배달|치킨|총성\\s*없는)\\s*전쟁",
+    "전쟁\\s*(?:영화|드라마|게임|기념관|박물관)",
+  ].join("|"),
+  "gi",
+);
+
+/** 스포츠·연예와 함께 노동·금융 문맥의 'strike' — 전쟁이 아니다 */
+const NON_MILITARY_STRIKE_RE =
+  /\b(?:workers?|union|trade\s+union|labou?r|general|hunger|climate|teachers?|nurses?|doctors?|students?|staff|pilots?|train|metro|subway|truckers?|farmers?|actors?|writers?|nationwide|wage|pay|protest|schools?|flight|baggage|postal)\s+strikes?\b|\bstrikes?\s+(?:a\s+deal|deal|back|down|out|price|prices|notice|action|vote|ballot|over|a\s+balance|a\s+chord)\b|\bstrik(?:es|ing)\s+(?:for|against)\s+(?:higher|better|pay|wages|benefits)\b/i;
+
+/** 단독으로도 군사 사건인 표현 (공습·미사일 발사·포격·폭격·침공) */
+const WAR_KINETIC_RE = new RegExp(
+  [
+    "\\bairstrikes?\\b|\\bair\\s+strikes?\\b|\\bbombings?\\b|\\bbombard\\w*\\b|\\bshelling\\b|\\binvasion\\b",
+    "\\b(?:missile|drone|rocket|artillery)\\s+(?:attacks?|strikes?|barrages?|hits?|waves?)\\b",
+    "\\b(?:fires?|fired|launch(?:es|ed)?|test-?fires?|test-?fired|intercepts?|intercepted|downs?|downed)\\s+(?:[\\w-]+\\s+){0,3}?(?:missiles?|rockets?|drones?|uavs?|icbms?|ballistic)\\b",
+    "\\b(?:missiles?|rockets?|drones?|uavs?|icbms?)\\s+(?:hit|hits|struck|intercepted|downed|debris|fired|launched)\\b",
+    "공습|포격|폭격|침공|미사일\\s*(?:발사|공격|피격|요격|낙하|포착)|드론\\s*공격|로켓\\s*(?:발사|공격)|무력\\s*공격|군사\\s*공격|대규모\\s*공격|보복\\s*공격",
+  ].join("|"),
+  "i",
+);
+
+/** 'war·전쟁'은 복합어를 지운 뒤에는 그대로 전쟁이다 («Sudan war» 같은 나라 이름만 있는 전쟁 보도까지 걸기 위해) */
+const WAR_DIRECT_RE = /\b(?:war|warfare)\b|전쟁/i;
+
+/** 문맥을 요구하는 사건어 — strike·clash·offensive·전선·충돌·공격·전투 */
+const WAR_CONTEXT_WORD_RE =
+  /\b(?:strikes?|struck|clash(?:es)?|combat|offensive|front\s?line)\b|전선|충돌|교전|공격|전투(?!기)/i;
+
+/** 이 사건어가 정말 군사·분쟁 문맥인지 보는 최소 신호 */
+const WAR_CONTEXT_RE = new RegExp(
+  [
+    "\\b(?:military|army|navy|air\\s?force|armed\\s+forces|troops?|soldiers?|marines?|warships?|fighter\\s+jets?|warplanes?|bombers?|artillery|air\\s+defen[cs]e|defen[cs]e\\s+(?:ministry|forces|system)|ministry\\s+of\\s+defen[cs]e|idf|pla|nato|kremlin|pentagon|houthis?|hezbollah|hamas|militia|militants?|rebels?|insurgents?|paramilitary|national\\s+guard|border\\s+guard|irgc|airstrikes?|air\\s+strikes?|missiles?|ballistic|shelling|shelled|bombard\\w*|bombing|offensive|invasion|incursion|air\\s+raid|air-raid|sirens?|intercept\\w*|uavs?|kamikaze|shahed|warheads?|weapons?|munitions?|ammunition|airbases?|air\\s+bases?|rockets?|drone\\s+(?:attack|strike|barrage|swarm)|combatants?|frontline|front\\s+line|battlefield|ceasefire|occupation|occupies|occupied)\\b",
+    "\\b(?:russia|russian|ukraine|ukrainian|israel|israeli|iran|iranian|gaza|lebanon|lebanese|syria|syrian|yemen|houthi|north\\s+korea|dprk|taiwan|taiwanese|china|chinese|kyiv|kharkiv|odesa|moscow|tehran|tel\\s+aviv|beirut|damascus|baghdad|taipei|seoul|pyongyang|sanaa)\\b",
+    "군사|군대|군인|군용|군함|병력|병사|장병|무기|미사일|드론|포격|공습|폭격|전투기|함정|국방부|합참|방공|반군|민병대|무장|북한군|중국군|러시아군|우크라이나군|이스라엘군|정부군|연합군|격추|요격|포탄|적군|점령|탈환|인민군|미군|국군|러시아|우크라이나|이스라엘|이란|하마스|헤즈볼라|후티|북한|대만",
+  ].join("|"),
+  "i",
+);
+
+function looksLikeWar(text: string): boolean {
+  const cleaned = text.replace(NON_WAR_COMPOUND_RE, " ");
+  if (WAR_DIRECT_RE.test(cleaned)) return true;
+  if (WAR_KINETIC_RE.test(cleaned)) return true;
+  const withoutCivilStrike = cleaned.replace(NON_MILITARY_STRIKE_RE, " ");
+  if (!WAR_CONTEXT_WORD_RE.test(withoutCivilStrike)) return false;
+  return WAR_CONTEXT_RE.test(withoutCivilStrike);
+}
 
 const TENSION_RE =
   /긴장|대치|확전|위기|경고|위협|제재|봉쇄|무력시위|tension|standoff|escalate|escalation|threat|sanction|blockade|show of force|위기 고조/i;
@@ -55,17 +114,22 @@ const DIPLOMATIC_RE =
   /외교|회담|정상회담|특사|대사|협상|휴전|합의|동맹|방문|외교부|summit|diplomat|envoy|talks|ceasefire|negotiation|treaty|foreign minister|ambassador|평화협정/i;
 
 const MARKET_RE =
-  /시장|증시|환율|금리|유가|원유|가스|무역|관세|인플레|GDP|공급망|초크|항만|물류|반도체|희토류|원자재|중앙은행|연준|ECB|stock|market|oil|gas|trade|tariff|inflation|supply.?chain|commodity|freight|shipping|choke|port|semiconductor|rare.?earth|currency|forex|yield|fed\b|ecb|macro|geoeconom/i;
+  /시장|증시|환율|금리|유가|원유|가스|무역|관세|인플레|GDP|공급망|초크|항만|물류|반도체|희토류|원자재|중앙은행|연준|ECB|\bstocks?\b|\bmarkets?\b|\boil\b|\bgas\b|\btrade\b|\btariffs?\b|\binflation\b|\bsupply.?chain\b|\bcommodit(?:y|ies)\b|\bfreight\b|\bshipping\b|\bchokepoints?\b|\bports?\b|\bsemiconductors?\b|\brare.?earth\b|\bcurrenc(?:y|ies)\b|\bforex\b|\byields?\b|\bfed\b|\becb\b|\bmacro\b|\bgeoeconom\w*/i;
 
-function classifyNewsKind(text: string, feedTopic?: string | null): NewsMapTagKind {
+/**
+ * 뉴스 → 지도 네온 성격. 어느 하나에도 안 걸리면 null — 지도에 찍지 않는다.
+ * (2026-12-29 상-6) 전에는 마지막 기본값이 "tension"이라, 대학 순위·칩 수출 같은
+ * 일반 기사도 주황 '긴장' 점이 됐다. 이제는 긴장·위협 낱말이 있을 때만 tension이다.
+ */
+export function classifyNewsKind(text: string, feedTopic?: string | null): NewsMapTagKind | null {
   const hasMarket = feedTopic === "economy" || MARKET_RE.test(text);
-  const hasWar = WAR_RE.test(text);
+  const hasWar = looksLikeWar(text);
   // 전쟁·시장이 겹치면 지정학(전쟁)으로 — 지경학 모드에서 제외되어 중복 없음
   if (hasWar) return "war";
   if (hasMarket) return "market";
   if (DIPLOMATIC_RE.test(text)) return "diplomatic";
   if (TENSION_RE.test(text)) return "tension";
-  return "tension";
+  return null;
 }
 
 function accentForKind(kind: NewsMapTagKind): NeonRippleAccent {
@@ -89,11 +153,12 @@ function theaterRegionHint(theater: NewsTheater) {
 
 /**
  * 뉴스 → 좌표. 정확도 우선:
- *  1) 제목의 지명이면 채택 (도시·국가 모두 — 제목의 지명은 기사 주제일 확률이 높다)
- *  2) 제목에 없으면 요약을 보되, **도시(city) 정밀도일 때만** 채택
- *     (요약에 스친 국가 언급은 발생지가 아닌 경우가 많아 제외)
- *  3) 둘 다 확신 없으면 null — 지도에 찍지 않는다 (전장 중심에 아무 데나 뿌리던
- *     기존 지터 폴백 제거: 위치 불명 기사가 무관한 좌표에 찍히는 오탐의 주원인이었음)
+ *  1) 제목의 지명이 **도시·시설·해역(city)** 정밀도일 때 채택
+ *     나라 이름만 있는 제목(국가 중심 좌표, precision="country")은 거절한다 —
+ *     나라 한가운데에 네온 점을 꽂으면 내용과 다른 곳이 된다
+ *     (flashLocation.ts의 country-rep 거부와 같은 원칙)
+ *  2) 제목에서 못 찾으면 요약을 보되, **도시(city) 정밀도일 때만** 채택
+ *  3) 둘 다 확신 없으면 null — 지도에 찍지 않는다 (전장 중심 지터 폴백 제거)
  */
 export function resolveNewsCoords(
   item: NewsStreamItem,
@@ -101,7 +166,9 @@ export function resolveNewsCoords(
   const hint = theaterRegionHint(item.theater);
 
   const titleHit = resolveImpactPlace(item.title ?? "", hint);
-  if (titleHit) return { lat: titleHit.lat, lng: titleHit.lng, label: titleHit.label };
+  if (titleHit && titleHit.precision === "city") {
+    return { lat: titleHit.lat, lng: titleHit.lng, label: titleHit.label };
+  }
 
   const summaryHit = resolveImpactPlace(item.summary ?? "", hint);
   if (summaryHit && summaryHit.precision === "city") {
@@ -190,6 +257,7 @@ export function buildNewsStreamMapTags(
     // 스포츠·연예 기사의 clash·strike를 전쟁 태그로 찍지 않는다
     if (isSportsOrEntertainmentText(text)) continue;
     const kind = classifyNewsKind(text, item.feedTopic);
+    if (!kind) continue; // 일반 기사 — 지도 네온 점 대상에서 뺌
     if (!allowsKind(mode, kind)) continue;
     const accent = accentForKind(kind);
     const coords = resolveNewsCoords(item);
