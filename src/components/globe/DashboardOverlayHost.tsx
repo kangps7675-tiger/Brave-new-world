@@ -157,6 +157,7 @@ import {
 import { recordInterestNews } from "@/lib/interest/recordInterest";
 import { zc } from "@/lib/uiStack";
 import { SoundMuteControl } from "@/components/SoundMuteControl";
+import { AlertSoundPill } from "@/components/globe/AlertSoundPill";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { SHOW_TIME_SCRUBBER } from "@/lib/firstScreenChrome";
 import { type AppUpdate } from "@/lib/appUpdates";
@@ -1027,7 +1028,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               <div className="pointer-events-auto flex shrink-0 items-center gap-3 bg-transparent">
                 {gateClear ? (
                   <>
-                    <SoundMuteControl lang={labelLanguage} variant="fab" />
+                    {/* 2026-12-29 — 작은 아이콘 대신 텍스트 라벨·상태 색·유예 카운트다운이 든 「알림음 ON/OFF」 알약 */}
+                    <AlertSoundPill lang={labelLanguage} />
                   </>
                 ) : null}
               </div>

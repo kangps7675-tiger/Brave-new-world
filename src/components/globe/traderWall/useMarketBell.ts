@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { isEntrySoundGraceActive } from "@/lib/entrySoundGrace";
+import { readSoundEnabled } from "@/lib/soundPrefs";
 import {
+  CV_MARKET_BELL_PREF_EVENT,
   MARKET_BELL_CHECK_MS,
+  MARKET_BELL_PREF_KEY,
   MARKET_BELL_TOAST_MS,
   loadMarketBellMemory,
   prefersReducedMotion,
@@ -68,6 +72,29 @@ export function useMarketBell({
   }, []);
 
   /**
+   * 상단 「알림음」 알약이 장 벨 선호를 함께 끄고 켠다(`writeMarketBellEnabled` → 이 이벤트).
+   * 다른 탭에서 바뀐 값도 storage 이벤트로 따라간다. 꺼지면 울리고 있는 벨을 바로 끊는다.
+   */
+  useEffect(() => {
+    const sync = () => {
+      const next = readMarketBellEnabled();
+      enabledRef.current = next;
+      setEnabled(next);
+      if (!next) stopMarketBell();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== MARKET_BELL_PREF_KEY) return;
+      sync();
+    };
+    window.addEventListener(CV_MARKET_BELL_PREF_EVENT, sync);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(CV_MARKET_BELL_PREF_EVENT, sync);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  /**
    * 방송이 켜지는 순간 — 울리고 있는 벨을 그 자리에서 끊는다(충돌 규칙 ②).
    * 방송이 켜져 있는 동안에는 `liveTvActiveRef`가 true라 정각이 와도 소리를 내지 않는다.
    */
@@ -112,9 +139,12 @@ export function useMarketBell({
         nowMs,
         fired: memory.map((entry) => entry.key),
         liveTvActive: liveTvActiveRef.current,
-        bellEnabled: enabledRef.current,
+        // 장 벨도 전체 소리 선호를 따른다 — 상단 「알림음 OFF」 하나로 Flash와 함께 침묵
+        bellEnabled: enabledRef.current && readSoundEnabled(),
         mobileBlocked: blockedNow,
         reducedMotion: prefersReducedMotion(),
+        // 첫 진입 30초 유예 — 소리 없이 토스트만. 이벤트는 handled에 들어와 발동 기록에 남는다(몰아 울림 방지)
+        soundGraceActive: isEntrySoundGraceActive(nowMs),
       });
       if (result.handled.length === 0) return;
 

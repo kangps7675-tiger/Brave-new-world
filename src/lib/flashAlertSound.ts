@@ -34,6 +34,7 @@ import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 import { playConditionalAlertSound } from "@/lib/tacticalSounds";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { isEntrySoundGraceActive } from "@/lib/entrySoundGrace";
 import { isCriticalMilitaryAlarmAlert } from "@/lib/criticalMilitaryAlarm";
 
 /**
@@ -56,6 +57,9 @@ export function flashAlertSoundKind(alert: FlashAlert): AlertSoundFamily {
 export function playFlashAlertSound(alert: FlashAlert, nowMs: number = Date.now()): boolean {
   if (isMobileAudioBlocked()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled()) return false;
+  // 첫 진입 30초 사운드 유예(2026-12-29) — 테두리·배너는 그대로 뜨고 소리만 빠진다.
+  // 부른 쪽(FlashAlertOverlay soundedRef)이 이미 이 id를 소비했으므로 유예가 끝나도 몰아 울리지 않는다.
+  if (isEntrySoundGraceActive(nowMs)) return false;
   // 교차 조건 경보 — 4시간 규칙 쿨다운은 규칙 판정 쪽이 지키고, 여기서는 전용 확인음을 한 번 울린다
   if (isConditionalAlertCategory((alert as { category?: unknown }).category)) {
     return playConditionalAlertSound();

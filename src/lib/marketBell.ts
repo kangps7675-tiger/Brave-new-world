@@ -25,6 +25,8 @@
  */
 
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { isEntrySoundGraceActive } from "@/lib/entrySoundGrace";
+import { readSoundEnabled } from "@/lib/soundPrefs";
 
 export type MarketBellMarketId = "nyse" | "krx" | "tse" | "lse";
 export type MarketBellEventKind = "open" | "close";
@@ -54,6 +56,8 @@ export const MARKET_BELL_CHECK_MS = 10_000;
 export const MARKET_BELL_TOAST_MS = 5_000;
 export const MARKET_BELL_MEMORY_KEY = "cv-market-bell-fired-v1";
 export const MARKET_BELL_PREF_KEY = "cv-market-bell-pref-v1";
+/** 장 벨 선호 변경 알림 — 상단 「알림음」 알약과 3키 벨 토글이 서로 값을 따라가게 한다 */
+export const CV_MARKET_BELL_PREF_EVENT = "cv-market-bell-pref";
 export const MARKET_BELL_MEMORY_TTL_MS = 48 * 3_600_000;
 export const MARKET_BELL_MEMORY_MAX = 120;
 export const DEFAULT_MARKET_BELL_ENABLED = true;
@@ -408,11 +412,22 @@ export function readMarketBellEnabled(): boolean {
 
 export function writeMarketBellEnabled(enabled: boolean): void {
   const storage = bellStorage();
-  if (!storage) return;
+  if (storage) {
+    try {
+      storage.setItem(MARKET_BELL_PREF_KEY, enabled ? "on" : "off");
+    } catch {
+      /* ignore */
+    }
+  }
+  // 같은 탭의 다른 토글(상단 알림음 알약 ↔ 3키 벨 스위치)이 바로 값을 따라가게
   try {
-    storage.setItem(MARKET_BELL_PREF_KEY, enabled ? "on" : "off");
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(
+        new CustomEvent(CV_MARKET_BELL_PREF_EVENT, { detail: { enabled } }),
+      );
+    }
   } catch {
-    /* ignore */
+    /* CustomEvent가 없는 환경 */
   }
 }
 
@@ -433,9 +448,13 @@ export function decideMarketBellAction(args: {
   mobileBlocked: boolean;
   /** prefers-reduced-motion: reduce */
   reducedMotion?: boolean;
+  /** 첫 진입 30초 사운드 유예 — 토스트만 띄우고 소리는 내지 않는다 */
+  soundGraceActive?: boolean;
 }): MarketBellAction {
   if (args.mobileBlocked || !args.bellEnabled) return "silent";
   if (args.liveTvActive) return "toast-only"; // 방송 재생 중 — 소리는 스킵, 토스트만
+  // 첫 진입 30초 유예 — 토스트(시각)만 띄우고 소리는 스킵. 이벤트는 발동 기록에 남겨 유예 뒤 몰아 울리지 않는다
+  if (args.soundGraceActive) return "toast-only";
   if (args.reducedMotion) return "toast-only"; // 모션 줄이기 — 조용히 스킵
   return "ring"; // 방송이 꺼져 있을 때만 소리를 낸다
 }
@@ -463,6 +482,8 @@ export function runMarketBellTick(args: {
   bellEnabled: boolean;
   mobileBlocked: boolean;
   reducedMotion: boolean;
+  /** 첫 진입 30초 사운드 유예 — 이벤트는 처리·기록하되 소리 없이 토스트만 */
+  soundGraceActive?: boolean;
   /** 테스트 주입용 — 기본은 Web Audio 합성 `playMarketBell` */
   play?: (kind: MarketBellEventKind) => boolean;
 }): MarketBellTickResult {
@@ -480,6 +501,7 @@ export function runMarketBellTick(args: {
       bellEnabled: args.bellEnabled,
       mobileBlocked: args.mobileBlocked,
       reducedMotion: args.reducedMotion,
+      soundGraceActive: args.soundGraceActive === true,
     });
     handled.push({ event, action });
     if (action === "silent") continue;
@@ -622,6 +644,10 @@ export function isMarketBellPlaying(): boolean {
  */
 export function playMarketBell(kind: MarketBellEventKind): boolean {
   if (isMobileAudioBlocked()) return false;
+  // 첫 진입 30초 유예 — 순간적으로 우는 벨도 이 문을 지난다
+  if (isEntrySoundGraceActive()) return false;
+  // 전체 소리(알림음)가 꺼져 있으면 장 벨도 울리지 않는다 — 상단 「알림음 OFF」 하나로 전부 침묵
+  if (!readSoundEnabled()) return false;
   if (prefersReducedMotion()) return false;
   const Ctor = audioContextCtor();
   if (!Ctor) return false;
