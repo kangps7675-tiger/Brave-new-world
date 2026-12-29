@@ -70,6 +70,14 @@ X 공개 전 첫 방문자 UX 점검에서 처음 온 사람에게 안내가 하
 - **테스트**: `floatingPlacement.test.ts`, `globeCoordFormat.test.ts`, `globeTactileKeys.test.ts`, `globePin.test.ts`, `ObserveLegend.test.ts`, `GlobePinOverlay.test.ts`, `keyboardGuide.test.ts`(R·Space), `newsSpotClickWiring.test.ts`(121 범례는 ObserveLegend 안에만).
 - **한계**: 이 환경에 WebGL·브라우저가 없어 지구본 위 실물 배치(핀 링·좌표 칩·뒤집힘)를 눈으로 캡처하지 못했다. 전체 `tsc`는 `GlobeDashboard.tsx`에서 메모리 부족(OOM)으로 못 끝냈고, 바뀐 파일 범위 tsc와 관련 테스트 94파일(854개)로 확인한 뒤 CI `quality`에서 마저 본다. 저줌·고줌 실제 화면에서 우측 범례 높이가 720px 화면을 넘지 않는지는 실화면으로 확인이 필요하다(11개 패널·121개 패널 모두 `maxHeight`+스크롤을 걸어 두었다).
 
+## 지구본 불가 창은 몇 번 다시 시도한 뒤에만 띄운다 (2026-12-29, 필성 지시)
+
+필성 PC(Intel UHD 620, chrome://gpu는 WebGL 정상)에서 「이 브라우저에서는 지구본을 표시할 수 없습니다」 창이 자꾸 떴다. 부트가 WebGL2 컨텍스트를 딱 한 번 만들어 보고, 실패하면 그 결과를 영구 캐시해 곧바로 창을 띄웠기 때문이다.
+- `src/lib/webglSupport.ts`: WebGL2 성공만 끝까지 캐시하고, 실패(webgl1·none)는 `FAILED_PROBE_TTL_MS`(5초)만 기억한다. 부트는 `resolveWebglSupport()`로 판정하는데, 첫 시도가 실패하면 `WEBGL_PROBE_RETRY_DELAYS_MS`(0.3·1·3초) 간격으로 다시 만들어 보고 모두 실패했을 때만 그중 가장 나은 결과를 낸다. 진짜로 WebGL2가 없는 브라우저는 약 4초 늦게 같은 창을 본다.
+- `GlobeBootLoader`가 `resolveWebglSupport()`를 쓴다. 판정 중에는 기존 로딩 화면이 그대로 보인다. 안내 창 해결 방법에 「브라우저 창을 모두 닫고 다시 열기」 한 줄을 더했다(그래픽이 멈춘 뒤 Chrome이 그 세션에서 WebGL을 막는 경우).
+- **테스트**: `src/lib/webglSupport.test.ts`.
+- **한계**: 간격·횟수는 시작값이고 실측이 아니다. Chrome이 GPU 오류 뒤 그 세션 동안 WebGL을 막은 경우는 재시도로 풀리지 않는다. 지도를 띄운 뒤의 컨텍스트 손실은 원래대로 `webglRecovery.ts`가 맡는다. 화면은 보지 못했다(샌드박스에 WebGL이 없다).
+
 ## 허락이 필요한 원천은 기본 꺼짐 (2026-12-29)
 
 DeepState와 MarineTraffic은 상업 이용에 허락이 필요해서 `DEEPSTATE_ENABLED=1`, `MARINETRAFFIC_ENABLED=1`이 있을 때만 부른다(`src/lib/licensedSources.ts`, 워커는 wrangler 변수). 키만 있어서는 부르지 않는다.
