@@ -108,6 +108,112 @@ describe("군사 하드 급보 분류", () => {
     }
   });
 
+  it("마약·밀수·불법조업 단속을 위한 나포·검문은 군사 급보에서 뺀다(상-1)", () => {
+    const cocaine = doc({
+      id: "uscg-cocaine",
+      title: "Coast Guard seizes fishing boat with 2,000 kg of cocaine",
+      summary: "The Coast Guard detained three suspects.",
+      url: "https://public.govdelivery.com/accounts/USDHSUSCG/bulletins/1",
+      feed: "U.S. Coast Guard",
+      agency: "U.S. Coast Guard",
+    });
+    expect(classifyMilitaryHardFlashDoc(cocaine)).toBeNull();
+
+    const illegalFishing = doc({
+      ...cocaine,
+      id: "uscg-fishing",
+      title: "Coast Guard boards fishing boat for illegal fishing",
+      summary: "",
+    });
+    expect(classifyMilitaryHardFlashDoc(illegalFishing)).toBeNull();
+
+    // 마약 문맥이 요약에만 있어도 단속 나포는 빠진다
+    const summaryOnly = doc({
+      ...cocaine,
+      id: "uscg-cocaine-2",
+      title: "Coast Guard seizes fishing vessel carrying contraband",
+      summary: "Crews found 2,000 kg of cocaine aboard the boat.",
+    });
+    expect(classifyMilitaryHardFlashDoc(summaryOnly)).toBeNull();
+
+    const korean = doc({
+      ...cocaine,
+      id: "uscg-ko",
+      title: "해안경비대, 마약 실은 어선 나포",
+      summary: "",
+    });
+    expect(classifyMilitaryHardFlashDoc(korean)).toBeNull();
+  });
+
+  it("회담·통화 요약(readout)·격퇴 보도, 요약의 낱말 하나로는 군사 급보를 열지 않는다(상-1)", () => {
+    const readout = doc({
+      id: "dod-readout",
+      title: "Secretary of Defense readout of call with Israeli counterpart",
+      summary: "They discussed attacks on Israel and regional security.",
+      url: "https://www.war.gov/News/Releases/Release/1",
+      feed: "미 국방부(DoD) 보도자료",
+      agency: "U.S. Department of War",
+    });
+    expect(classifyMilitaryHardFlashDoc(readout)).toBeNull();
+
+    const spokeWith = doc({
+      ...readout,
+      id: "dod-spoke",
+      title: "Readout of Secretary of Defense Hold Call With Japanese Defense Minister",
+      summary: "The two discussed regional security.",
+    });
+    expect(classifyMilitaryHardFlashDoc(spokeWith)).toBeNull();
+
+    const repel = doc({
+      id: "tass-kursk",
+      title: "Russian forces repel attack in Kursk region",
+      summary: "Russia's defense ministry said its forces repelled the attack.",
+      url: "https://tass.com/defense/1",
+      feed: "타스(TASS) 국방·외교",
+      agency: "TASS",
+    });
+    expect(classifyMilitaryHardFlashDoc(repel)).toBeNull();
+
+    const repelKo = doc({
+      ...repel,
+      id: "tass-kursk-ko",
+      title: "러시아군, 쿠르스크에서 우크라이나군 공격 격퇴",
+      summary: "",
+    });
+    expect(classifyMilitaryHardFlashDoc(repelKo)).toBeNull();
+
+    // 제목에는 실전 동사가 없고 요약에만 있는 경우 — 요약 낱말 하나로 띄우지 않는다
+    const summaryOnly = doc({
+      id: "navy-summary",
+      title: "U.S. Navy destroyer arrives in Guam",
+      summary: "The destroyer previously conducted strikes on Houthi targets in the Red Sea.",
+    });
+    expect(classifyMilitaryHardFlashDoc(summaryOnly)).toBeNull();
+  });
+
+  it("실제 군사 급보는 계속 띄운다 — 공습·미사일 타격·선박 나포·군함 피격(회귀)", () => {
+    const cases = [
+      doc({ id: "p1", title: "U.S. Forces Conduct Airstrikes Against Houthi Targets in Yemen", summary: "" }),
+      doc({
+        id: "p2",
+        title: "Russian missile strike on Kyiv kills three",
+        summary: "",
+        url: "https://tass.com/defense/2",
+        feed: "타스(TASS) 국방·외교",
+        agency: "TASS",
+      }),
+      doc({ id: "p3", title: "Iran's IRGC Seizes Oil Tanker in Strait of Hormuz", summary: "", url: "https://www.centcom.mil/1" }),
+      doc({ id: "p3b", title: "해군, 호르무즈에서 유조선 나포", summary: "", url: "https://www.navy.mil/kr2" }),
+      doc({ id: "p4", title: "Houthi missile attack on US warship in Red Sea", summary: "", url: "https://www.centcom.mil/2" }),
+      doc({ id: "p5", title: "미군 구축함, 홍해에서 탄도미사일 요격", summary: "", url: "https://www.navy.mil/kr" }),
+      doc({ id: "p6", title: "Russia conducts nuclear test launch", summary: "", url: "https://www.eucom.mil/x" }),
+      doc({ id: "p7", title: "NATO jets intercept Russian aircraft over Baltic", summary: "", url: "https://www.nato.int/x", feed: "NATO", agency: "NATO" }),
+    ];
+    for (const d of cases) {
+      expect(classifyMilitaryHardFlashDoc(d), d.title).not.toBeNull();
+    }
+  });
+
   it("군이 아닌 기관 문서(국무부 등)는 군사 분기가 아니므로 null이다", () => {
     const state = doc({
       title: "U.S. Department of State Statement on Strikes in the Red Sea",
@@ -331,6 +437,94 @@ describe("비군사 고영향 정부 1차 원문 분류", () => {
       agency: "Suez Canal Authority",
     });
     expect(classifyPrimaryGovernmentDoc(canal)).toMatchObject({ rule: "canal-emergency" });
+  });
+
+  it("안보리 정례 브리핑·인도적 상황 보도자료는 띄우지 않고, 결의 채택·제재·거부권·긴급회의만 띄운다(상-2)", () => {
+    const briefing = doc({
+      id: "unsc-brief",
+      issuerId: "un",
+      title: "Security Council holds briefing on humanitarian situation in Gaza",
+      summary: "Council members discussed the humanitarian situation and a draft resolution.",
+      url: "https://press.un.org/en/2026/sc12345.doc.htm",
+      feed: "유엔 안보리 소식",
+      agency: "UN Security Council",
+    });
+    expect(classifyPrimaryGovernmentDoc(briefing)).toBeNull();
+
+    const adopted = doc({
+      ...briefing,
+      id: "unsc-adopt",
+      title: "Security Council Adopts Resolution 2845 (2026) Condemning Attacks on Peacekeepers",
+      summary: "The Council adopted the resolution unanimously.",
+    });
+    expect(classifyPrimaryGovernmentDoc(adopted)).toMatchObject({ rule: "unsc-action" });
+
+    const sanctions = doc({
+      ...briefing,
+      id: "unsc-sanctions",
+      title: "Security Council Imposes Sanctions on Iranian Entities",
+      summary: "",
+    });
+    expect(classifyPrimaryGovernmentDoc(sanctions)).toMatchObject({ rule: "unsc-action" });
+
+    const veto = doc({ ...briefing, id: "unsc-veto", title: "Russia Vetoes Draft Resolution on Gaza Ceasefire", summary: "" });
+    expect(classifyPrimaryGovernmentDoc(veto)).toMatchObject({ rule: "unsc-action" });
+
+    const emergency = doc({ ...briefing, id: "unsc-emergency", title: "Security Council Holds Emergency Meeting on Iran", summary: "" });
+    expect(classifyPrimaryGovernmentDoc(emergency)).toMatchObject({ rule: "unsc-action" });
+  });
+
+  it("IAEA 정례 사찰·보고서의 시설·농축 언급은 띄우지 않고, 비상 사유만 띄운다(상-2)", () => {
+    const routine = doc({
+      id: "iaea-iran",
+      issuerId: "iaea",
+      title: "IAEA reports on safeguards implementation in Iran",
+      summary: "The report covers nuclear facilities and enrichment activities under safeguards.",
+      url: "https://www.iaea.org/newscenter/pressreleases/2",
+      feed: "IAEA 주요 소식",
+      agency: "IAEA",
+    });
+    expect(classifyPrimaryGovernmentDoc(routine)).toBeNull();
+
+    const offSite = doc({
+      ...routine,
+      id: "iaea-power",
+      title: "IAEA Director General Statement on off-site power loss at Zaporizhzhia",
+      summary: "Emergency diesel generators were activated after the power cut.",
+    });
+    expect(classifyPrimaryGovernmentDoc(offSite)).toMatchObject({ rule: "iaea-emergency" });
+
+    const denied = doc({
+      ...routine,
+      id: "iaea-denied",
+      title: "IAEA says inspectors denied access at Iran site",
+      summary: "Inspectors were barred from the site.",
+    });
+    expect(classifyPrimaryGovernmentDoc(denied)).toMatchObject({ rule: "iaea-emergency" });
+  });
+
+  it("운하 긴급 공지는 운하 당국 발행만 띄우고, 다른 기관의 운하 언급은 띄우지 않는다(상-2)", () => {
+    const treasury = doc({
+      id: "treasury-suez",
+      issuerId: "us",
+      title: "Treasury Secretary remarks on Red Sea shipping disruptions",
+      summary: "Disruptions near the Suez Canal have raised freight and insurance costs.",
+      url: "https://home.treasury.gov/news/press-releases/1",
+      feed: "미 재무부 보도자료",
+      agency: "U.S. Department of the Treasury",
+    });
+    expect(classifyPrimaryGovernmentDoc(treasury)).toBeNull();
+
+    const panama = doc({
+      id: "pca-1",
+      issuerId: "pa",
+      title: "Panama Canal Authority halts transits after collision",
+      summary: "The Panama Canal closed to transit in both directions.",
+      url: "https://pancanal.com/en/news/1",
+      feed: "파나마 운하청 소식",
+      agency: "Panama Canal Authority",
+    });
+    expect(classifyPrimaryGovernmentDoc(panama)).toMatchObject({ rule: "canal-emergency" });
   });
 
   it("군사 문서·방산 계약 공고는 비군사 분기에서 제외된다", () => {
