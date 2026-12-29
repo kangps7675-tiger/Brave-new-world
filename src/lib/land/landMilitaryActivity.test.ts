@@ -12,6 +12,7 @@ import {
   dedupeActivities,
   detectCountry,
   groupForCountry,
+  landNewsText,
   matchedWords,
   pointInPolygons,
   polygonBBox,
@@ -322,5 +323,69 @@ describe("집계·정리", () => {
     for (const id of LAND_GROUP_ORDER) {
       expect(LAND_GROUP_LABEL[id].ko.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("landNewsText — 분류 입력 범위", () => {
+  it("제목·한국어 제목·요약까지만 넣고 본문(bodyKo)은 보지 않는다", () => {
+    const entry = {
+      title: "Ceasefire holds in border town",
+      titleKo: "국경 마을 휴전 유지",
+      summary: "양측 대표가 회담에 나섰다",
+      bodyKo: "드론 공습과 포격이 이어졌다고 현지 매체가 전했다",
+    };
+    const text = landNewsText(entry);
+    expect(text).toContain("Ceasefire holds in border town");
+    expect(text).toContain("국경 마을 휴전 유지");
+    expect(text).toContain("양측 대표가 회담에 나섰다");
+    expect(text).not.toContain("포격");
+    expect(text).not.toContain("드론");
+    // 본문에 강한 낱말이 있어도 분류는 거짓이 된다
+    expect(classifyLandText(text, { title: entry.title, titleKo: entry.titleKo }).land).toBe(false);
+  });
+});
+
+describe("classifyLandText — 상-5 오탐 차단", () => {
+  it("다의어 거짓친구를 육상 활동으로 읽지 않는다", () => {
+    expect(classifyLandText("기습 폭우로 서울 침수 피해 속출").land).toBe(false);
+    expect(classifyLandText("전선 화재로 아파트 정전").land).toBe(false);
+    expect(classifyLandText("NFL interception leads to a touchdown").land).toBe(false);
+    expect(classifyLandText("인력 동원해 대규모 행사 지원").land).toBe(false);
+    expect(classifyLandText("전투 게임 신작 출시").land).toBe(false);
+    expect(classifyLandText("NFL offensive line dominates the game").land).toBe(false);
+  });
+
+  it("해설·칼럼·분석·정책·장비 소개 기사는 뺀다", () => {
+    const scmp = "How China is boosting combat edge with new PLA joint drill data-sharing system";
+    expect(classifyLandText(scmp, { title: scmp }).land).toBe(false);
+    const reveal = "What China's new PLA drill reveals about its data-sharing";
+    expect(classifyLandText(reveal, { title: reveal }).land).toBe(false);
+    const korean = "중국군 훈련의 의미 분석";
+    expect(classifyLandText(korean, { title: korean }).land).toBe(false);
+    const opinion = "Opinion | Why the war in Ukraine matters";
+    expect(classifyLandText(opinion, { title: opinion }).land).toBe(false);
+    expect(
+      classifyLandText("Ukraine troops shelled Russian positions", {
+        title: "Ukraine troops shelled Russian positions",
+        link: "https://www.example.com/opinion/why-ukraine-matters",
+      }).land,
+    ).toBe(false);
+    const policy = "Pentagon budget plan boosts troops data-sharing system";
+    expect(classifyLandText(policy, { title: policy }).land).toBe(false);
+  });
+
+  it("약한 낱말만으로는 land·kind를 승격하지 않는다", () => {
+    const r = classifyLandText("Ukraine drone military exercise drills continue");
+    expect(r.land).toBe(false);
+    expect(r.kind).toBe("other");
+  });
+
+  it("정상 육상 활동 기사는 계속 통과한다 — 오차단 0", () => {
+    expect(classifyLandText("러시아군이 동부 전선에서 기습 공격을 가했다").land).toBe(true);
+    expect(classifyLandText("우크라이나군, 포격으로 러시아 진지 타격").land).toBe(true);
+    expect(classifyLandText("우크라이나 포병이 러시아 진지를 포격했다").kind).toBe("strike");
+    const northKorea = classifyLandText("북한이 서부전선에서 포격 훈련을 실시했다");
+    expect(northKorea.land).toBe(true);
+    expect(northKorea.kind).toBe("exercise");
   });
 });

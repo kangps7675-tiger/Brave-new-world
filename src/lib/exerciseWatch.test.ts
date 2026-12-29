@@ -56,15 +56,15 @@ describe("deriveWatchedExercises", () => {
     const [exercise] = deriveWatchedExercises(
       [
         candidate({
-          title: "대만 국방부, 동부 해역 실사격 훈련 실시",
+          title: "대만 국방부, 대만해협 실사격 훈련 실시",
           publisher: "대만 국방부",
         }),
       ],
       { now: NOW },
     );
     expect(exercise).toBeTruthy();
-    expect(exercise.locationLabel).toBe("대만");
-    expect(exercise.lat).toBeCloseTo(23.7);
+    expect(exercise.locationLabel).toBe("대만해협");
+    expect(exercise.lat).toBeCloseTo(24.2);
     expect(exercise.confidence).toBe("announced_osint");
     expect(exercise.sources[0].url).toContain("example.com");
     expect(exercise.startsAt).toBe("2026-12-07");
@@ -212,5 +212,78 @@ describe("deriveWatchedExercises — 해상·육상·합동 구분", () => {
     );
     expect(ex?.locationLabel).toBe("다윈");
     expect(ex?.domain).toBe("joint");
+  });
+});
+
+describe("상-2 오탐 차단 — 해설·장비 제목과 동사 없는 제목", () => {
+  it("SCMP 해설 제목을 지도 훈련으로 보지 않는다", () => {
+    expect(
+      isMapWorthyExerciseHeadline(
+        "How China is boosting combat edge with new PLA joint drill data-sharing system",
+      ),
+    ).toBe(false);
+    expect(isMapWorthyExerciseHeadline("What China's new PLA drill reveals about its data-sharing")).toBe(
+      false,
+    );
+    expect(isMapWorthyExerciseHeadline("How allied navies use drills to sharpen combat edge")).toBe(false);
+    expect(isMapWorthyExerciseHeadline("China's PLA drill — five takeaways for Taiwan")).toBe(false);
+    expect(isMapWorthyExerciseHeadline("PLA joint drill tests new data-sharing system")).toBe(false);
+    expect(isMapWorthyExerciseHeadline("PLA drill data network boosts combat capability")).toBe(false);
+  });
+
+  it("실제 훈련 실시·발표 동사가 없으면 지도에 올리지 않는다", () => {
+    expect(isMapWorthyExerciseHeadline("Taiwan live-fire drill")).toBe(false);
+    expect(isMapWorthyExerciseHeadline("Chinese PLA naval exercise near Taiwan")).toBe(false);
+  });
+
+  it("정상 훈련 기사는 계속 통과한다 — 오차단 0", () => {
+    expect(isMapWorthyExerciseHeadline("한미 해군 연합훈련 실시")).toBe(true);
+    expect(isMapWorthyExerciseHeadline("Taiwan live-fire drill begins")).toBe(true);
+    expect(isMapWorthyExerciseHeadline("China's PLA wraps up live-fire drill near Taiwan")).toBe(true);
+    expect(isMapWorthyExerciseHeadline("U.S. Army conducts artillery drill at Fort Irwin")).toBe(true);
+    expect(isMapWorthyExerciseHeadline("Japan's navy starts annual naval exercise")).toBe(true);
+    expect(isMapWorthyExerciseHeadline("Freedom Shield exercise begins in South Korea")).toBe(true);
+  });
+});
+
+describe("상-3 국가 단위 지명은 뉴스 파생 마커 좌표로 쓰지 않는다", () => {
+  it("나라 이름만 걸리면 지도에 올리지 않는다 — 중국 32.0, 110.0 가짜 정밀도", () => {
+    const result = deriveWatchedExercises(
+      [
+        candidate({
+          title: "중국 국방부, 전역 훈련 실시",
+          publisher: "중국 국방부",
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(result).toEqual([]);
+  });
+
+  it("SCMP 해설 기사는 지도 훈련으로 올라가지 않는다", () => {
+    const result = deriveWatchedExercises(
+      [
+        candidate({
+          title: "How China is boosting combat edge with new PLA joint drill data-sharing system",
+          publisher: "South China Morning Post",
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(result).toEqual([]);
+  });
+
+  it("구체적 훈련장·해역 지명이 있으면 precision과 domain이 붙는다", () => {
+    const [ex] = deriveWatchedExercises(
+      [
+        candidate({
+          title: "U.S. Army conducts artillery drill at Fort Irwin",
+          publisher: "DVIDS",
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(ex?.locationLabel).toBe("포트 어윈 국립훈련센터");
+    expect(ex?.domain).toBe("land");
   });
 });

@@ -63,7 +63,7 @@ async function collectOfficialDocCandidates(): Promise<ExerciseArticleCandidate[
       const summary = (row.summaryKo || row.summary || "").trim();
       if (!title || !row.publishedAt) continue;
       const text = `${title} ${summary}`;
-      if (!isExerciseArticle(text)) continue;
+      if (!isExerciseArticle(title, summary)) continue;
       const actors = inferActorsFromText(text);
       out.push({
         title,
@@ -138,7 +138,7 @@ async function collectExerciseCandidates(): Promise<{
       const link = safeArticleUrl(item.link);
       const text = `${item.title} ${item.summary ?? ""}`;
       const date = Date.parse(item.pubDate);
-      if (!link || !isExerciseArticle(text) || !Number.isFinite(date)) continue;
+      if (!link || !isExerciseArticle(item.title, item.summary ?? "") || !Number.isFinite(date)) continue;
       if (date > now + 3600_000 || date < now - CANDIDATE_WINDOW_DAYS * 86_400_000) continue;
       const existing = byUrl.get(link);
       if (existing) {
