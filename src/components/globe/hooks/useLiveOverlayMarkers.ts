@@ -15,6 +15,7 @@ import {
   liveMilDisplayMax,
 } from "@/lib/liveRenderGuard";
 import { pickFairByKind } from "@/lib/staticGlobe";
+import { useStableArray } from "@/lib/useStableArray";
 import {
   carrierLabelOffsets,
   filterVisibleCarriers,
@@ -70,6 +71,10 @@ export type UseLiveOverlayMarkersOptions = {
 
 const AIS_WORLD_RADIUS_DEG = 400; // 뷰포트 컷 해제 — 선박은 symbol 레이어라 LOD 상한까지 전 지구를 그린다
 
+/** 꺼진 레이어·빈 선택이 매번 새 []를 만들지 않게 — 파생 목록의 참조를 고정한다 */
+const EMPTY_MIL_AIRCRAFT: MilitaryAircraft[] = [];
+const EMPTY_AIS_VESSELS: AisVessel[] = [];
+
 /**
  * 지구본 AIS 표시 후보 — 항모 AIS 병합분과 일반/국적 미상 AIS 잠수함을 뺀다.
  * 미·중·러 3대 핵잠은 공개 확인 72h NuclearSubLayer만 그린다.
@@ -80,6 +85,110 @@ export function filterGlobeAisVessels(
 ): AisVessel[] {
   return aisVessels.filter(
     (vessel) => !carrierMatchedMmsi.has(vessel.mmsi) && !hidesAisSubmarineOnGlobe(vessel),
+  );
+}
+
+/**
+ * 군용기 원본 선택 목록 — LOD 상한 안에서 화면 안(없으면 가까운 순).
+ * 화면에 든 기체가 그대로면 원소 참조가 같아 `reuseIfSame`이 이전 배열을 유지한다.
+ */
+export function pickMilAircraftSource(
+  milAircraft: MilitaryAircraft[],
+  layerViewState: ViewState,
+  globeLodTier: GlobeLodTier,
+  ultraLite: boolean | undefined,
+): MilitaryAircraft[] {
+  return pickInViewOrNearest(
+    milAircraft,
+    layerViewState,
+    VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 4,
+    liveMilDisplayMax(globeLodTier, ultraLite),
+  );
+}
+
+/** 민항기 전역 표본 — 위경도 셀 균등 표본이라 카메라 중심·고도와 무관하다 */
+export function pickCivAircraftGlobalSource(
+  civAircraft: MilitaryAircraft[],
+  globeLodTier: GlobeLodTier,
+  ultraLite: boolean | undefined,
+): MilitaryAircraft[] {
+  return pickFairByCell(civAircraft, liveAirTrafficDisplayMax(globeLodTier, ultraLite));
+}
+
+/** 민항기 확대 티어 원본 선택 목록 — 화면 안 우선, 없으면 가까운 순 */
+export function pickCivAircraftInViewSource(
+  civAircraft: MilitaryAircraft[],
+  layerViewState: ViewState,
+  globeLodTier: GlobeLodTier,
+  ultraLite: boolean | undefined,
+): MilitaryAircraft[] {
+  return pickInViewOrNearest(
+    civAircraft,
+    layerViewState,
+    VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 4,
+    liveAirTrafficDisplayMax(globeLodTier, ultraLite),
+  );
+}
+
+/**
+ * AIS 표시 후보 — 항모 AIS 병합분·비공개 잠수함을 빼고 군/민 세부 토글을 적용한다.
+ * 군·민 토글이 둘 다 꺼진 저장값은 의도된 상태가 아니다 — 전부 걸러 빈 화면이 되므로 둘 다 켠 것으로 본다.
+ */
+export function filterAisDisplayCandidates(
+  aisVessels: AisVessel[],
+  carrierMatchedMmsi: ReadonlySet<string>,
+  showAisMilitary: boolean,
+  showAisCommercial: boolean,
+): AisVessel[] {
+  const subBothOff = !showAisMilitary && !showAisCommercial;
+  return filterGlobeAisVessels(aisVessels, carrierMatchedMmsi).filter(
+    (vessel) => subBothOff || (vessel.category === "military" ? showAisMilitary : showAisCommercial),
+  );
+}
+
+/** AIS 전역 표본 — 위경도 셀 균등 표본. 카메라 중심과 무관하다 */
+export function pickAisLiveGlobalSource(
+  liveFiltered: AisVessel[],
+  globeLodTier: GlobeLodTier,
+  ultraLite: boolean | undefined,
+): AisVessel[] {
+  return pickFairVesselsByCell(liveFiltered, liveAisDisplayMax(globeLodTier, ultraLite));
+}
+
+/** AIS 확대 티어 원본 선택 목록 — 화면 안 우선, 없으면 가까운 순 */
+export function pickAisLiveInViewSource(
+  liveFiltered: AisVessel[],
+  layerViewState: ViewState,
+  globeLodTier: GlobeLodTier,
+  ultraLite: boolean | undefined,
+): AisVessel[] {
+  return pickInViewOrNearest(
+    liveFiltered,
+    layerViewState,
+    AIS_WORLD_RADIUS_DEG,
+    liveAisDisplayMax(globeLodTier, ultraLite),
+  );
+}
+
+/** 위장선 원본 선택 목록 — 화면 안 우선, 없으면 가까운 순 */
+export function pickDisguisedVesselsSource(
+  disguisedVessels: AisVessel[],
+  layerViewState: ViewState,
+  globeLodTier: GlobeLodTier,
+  ultraLite: boolean | undefined,
+): AisVessel[] {
+  return pickInViewOrNearest(
+    disguisedVessels,
+    layerViewState,
+    VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 12,
+    liveAisDisplayMax(globeLodTier, ultraLite),
+  );
+}
+
+/** 사건 선박 중 지도 핀으로 찍을 것 — 좌표가 명백히 내륙 깊숙이 있으면(원천 오타) 제외한다 */
+export function filterIncidentSeaVessels<T extends AisVessel>(incidentVessels: T[]): T[] {
+  return incidentVessels.filter(
+    (v) => !isDeepInlandPoint(v.lat, v.lng) && !hidesAisSubmarineOnGlobe(v),
   );
 }
 
@@ -197,21 +306,23 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
   );
 
   // ADS-B(군용) — 지정학 지도 심볼 레이어. LOD 티어 상한(최대 1,200대) 안에서 화면 안(없으면 가까운 순)으로 추린다.
-  const milDisplayPoints = useMemo<MilGlobePoint[]>(
+  const milPickedRaw = useMemo<MilitaryAircraft[]>(
     () =>
       showMilitaryActivity
-        ? pickInViewOrNearest(
-            milAircraft,
-            layerViewState,
-            VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 4,
-            liveMilDisplayMax(globeLodTier, ultraLite),
-          ).map((aircraft) => ({
-            ...aircraft,
-            markerId: `mil-${aircraft.hex || aircraft.id}`,
-            displayKind: "mil" as const,
-          }))
-        : [],
+        ? pickMilAircraftSource(milAircraft, layerViewState, globeLodTier, ultraLite)
+        : EMPTY_MIL_AIRCRAFT,
     [globeLodTier, layerViewState, milAircraft, showMilitaryActivity, ultraLite],
+  );
+  // 카메라가 조금 움직여 같은 기체가 다시 골려져도 원본 배열 참조를 유지 — 아래 .map()이 여기서 끊긴다
+  const milPicked = useStableArray(milPickedRaw);
+  const milDisplayPoints = useMemo<MilGlobePoint[]>(
+    () =>
+      milPicked.map((aircraft) => ({
+        ...aircraft,
+        markerId: `mil-${aircraft.hex || aircraft.id}`,
+        displayKind: "mil" as const,
+      })),
+    [milPicked],
   );
 
   /*
@@ -223,70 +334,95 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
 
   // ADS-B(민간) — 지정학 지도 심볼 레이어.
   // 전역뷰는 한 대륙 공항에 몰리지 않게 위경도 셀 균등 표본, 확대하면 화면 안(없으면 가까운 순).
-  const civDisplayPoints = useMemo<MilitaryAircraft[]>(() => {
-    if (!showAirTraffic) return [];
-    const displayMax = liveAirTrafficDisplayMax(globeLodTier, ultraLite);
-    if (globeLodTier === "global") return pickFairByCell(civAircraft, displayMax);
-    return pickInViewOrNearest(
-      civAircraft,
-      layerViewState,
-      VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 4,
-      displayMax,
-    );
-  }, [civAircraft, globeLodTier, layerViewState, showAirTraffic, ultraLite]);
+  // 전역 티어 표본은 카메라를 보지 않는다 — layerViewState 변경으로 다시 계산하지 않게 상태를 비운다.
+  const civGlobalRaw = useMemo<MilitaryAircraft[]>(
+    () =>
+      showAirTraffic && globeLodTier === "global"
+        ? pickCivAircraftGlobalSource(civAircraft, globeLodTier, ultraLite)
+        : EMPTY_MIL_AIRCRAFT,
+    [civAircraft, globeLodTier, showAirTraffic, ultraLite],
+  );
+  const civInViewState = !showAirTraffic || globeLodTier === "global" ? null : layerViewState;
+  const civInViewRaw = useMemo<MilitaryAircraft[]>(
+    () =>
+      civInViewState
+        ? pickCivAircraftInViewSource(civAircraft, civInViewState, globeLodTier, ultraLite)
+        : EMPTY_MIL_AIRCRAFT,
+    [civAircraft, civInViewState, globeLodTier, ultraLite],
+  );
+  // 원본 목록 참조를 고정 — 같은 기체가 다시 골려지면 buildAircraftSymbolModel이 다시 돌지 않는다
+  const civDisplayPoints = useStableArray(
+    globeLodTier === "global" ? civGlobalRaw : civInViewRaw,
+  );
 
   // AIS — 지정학 지도(MapLibre) 전용. 모드는 하나라 군함·상선을 모두 보이고,
   // 군/민 세부 토글(showAisMilitary/showAisCommercial)로만 거른다. 바닷길 보기도 같은 경로.
   const incidentVessels = useIncidentVessels(showAis);
+
+  const aisLiveFilteredRaw = useMemo<AisVessel[]>(
+    () =>
+      showAis
+        ? filterAisDisplayCandidates(
+            aisVessels,
+            carrierAisMerge.matchedMmsi,
+            showAisMilitary,
+            showAisCommercial,
+          )
+        : EMPTY_AIS_VESSELS,
+    [aisVessels, carrierAisMerge.matchedMmsi, showAis, showAisCommercial, showAisMilitary],
+  );
+  const aisLiveFiltered = useStableArray(aisLiveFilteredRaw);
+
+  // 전역뷰는 유럽·동아시아 같은 빽빽한 해역이 400자리를 다 먹지 않게 위경도 셀 균등 표본으로 고른다.
+  // 확대(대륙·지역·근접)에서는 카메라 화면 안 우선 → 가까운 순을 그대로 쓴다.
+  const aisLiveGlobalRaw = useMemo<AisVessel[]>(
+    () =>
+      showAis && globeLodTier === "global"
+        ? pickAisLiveGlobalSource(aisLiveFiltered, globeLodTier, ultraLite)
+        : EMPTY_AIS_VESSELS,
+    [aisLiveFiltered, globeLodTier, showAis, ultraLite],
+  );
+  const aisLiveInViewState = !showAis || globeLodTier === "global" ? null : layerViewState;
+  const aisLiveInViewRaw = useMemo<AisVessel[]>(
+    () =>
+      aisLiveInViewState
+        ? pickAisLiveInViewSource(aisLiveFiltered, aisLiveInViewState, globeLodTier, ultraLite)
+        : EMPTY_AIS_VESSELS,
+    [aisLiveFiltered, aisLiveInViewState, globeLodTier, ultraLite],
+  );
+  const aisLive = useStableArray(
+    globeLodTier === "global" ? aisLiveGlobalRaw : aisLiveInViewRaw,
+  );
+
+  const aisDisguisedRaw = useMemo<AisVessel[]>(
+    () =>
+      showDisguisedVessels
+        ? pickDisguisedVesselsSource(disguisedVessels, layerViewState, globeLodTier, ultraLite)
+        : EMPTY_AIS_VESSELS,
+    [disguisedVessels, globeLodTier, layerViewState, showDisguisedVessels, ultraLite],
+  );
+  const aisDisguised = useStableArray(aisDisguisedRaw);
+
+  // 사건에 걸린 배라도 좌표가 명백히 내륙 깊숙이 있으면(원천 오타) 지도 핀으로 찍지 않는다
+  const aisIncidentSeaRaw = useMemo(
+    () => (showAis ? filterIncidentSeaVessels(incidentVessels) : EMPTY_AIS_VESSELS),
+    [incidentVessels, showAis],
+  );
+  const aisIncidentSea = useStableArray(aisIncidentSeaRaw);
+
+  // 사건에 걸린 배는 필터·개수 컷과 상관없이 항상 넣고(같은 MMSI 는 사건 쪽으로 교체) incident 표시를 단다
   const aisDisplayPoints = useMemo<AisGlobePoint[]>(() => {
-    // 군·민 세부 토글이 둘 다 꺼진 저장값은 의도된 상태가 아니다 — 전부 걸러 빈 화면이 되므로 둘 다 켠 것으로 본다
-    const subBothOff = !showAisMilitary && !showAisCommercial;
-    const displayMax = liveAisDisplayMax(globeLodTier, ultraLite);
-    const liveFiltered = filterGlobeAisVessels(aisVessels, carrierAisMerge.matchedMmsi).filter(
-      (vessel) =>
-        subBothOff || (vessel.category === "military" ? showAisMilitary : showAisCommercial),
-    );
-    // 전역뷰는 유럽·동아시아 같은 빽빽한 해역이 400자리를 다 먹지 않게 위경도 셀 균등 표본으로 고른다.
-    // 확대(대륙·지역·근접)에서는 카메라 화면 안 우선 → 가까운 순을 그대로 쓴다.
-    const live = showAis
-      ? globeLodTier === "global"
-        ? pickFairVesselsByCell(liveFiltered, displayMax)
-        : pickInViewOrNearest(liveFiltered, layerViewState, AIS_WORLD_RADIUS_DEG, displayMax)
-      : [];
-    const disguised = showDisguisedVessels
-      ? pickInViewOrNearest(
-          disguisedVessels,
-          layerViewState,
-          VIEWPORT_RADIUS_BY_TIER[globeLodTier] + 12,
-          liveAisDisplayMax(globeLodTier, ultraLite),
-        )
-      : [];
-    // 사건에 걸린 배는 필터·개수 컷과 상관없이 항상 넣고(같은 MMSI 는 사건 쪽으로 교체) incident 표시를 단다
     const incidentMmsi = new Set(incidentVessels.map((v) => v.mmsi));
-    const seen = new Set(live.map((v) => v.mmsi));
-    const base = [...live, ...disguised.filter((v) => !seen.has(v.mmsi))].filter((v) => !incidentMmsi.has(v.mmsi));
-    // 사건에 걸린 배라도 좌표가 명백히 내륙 깊숙이 있으면(원천 오타) 지도 핀으로 찍지 않는다
-    const incidentSea = incidentVessels.filter(
-      (v) => !isDeepInlandPoint(v.lat, v.lng) && !hidesAisSubmarineOnGlobe(v),
+    const seen = new Set(aisLive.map((v) => v.mmsi));
+    const base = [...aisLive, ...aisDisguised.filter((v) => !seen.has(v.mmsi))].filter(
+      (v) => !incidentMmsi.has(v.mmsi),
     );
-    return [...base, ...(showAis ? incidentSea : [])].map((vessel) => ({
+    return [...base, ...aisIncidentSea].map((vessel) => ({
       ...vessel,
       markerId: vessel.disguised ? `disguised-${vessel.mmsi}` : `ais-${vessel.mmsi}`,
       displayKind: "ais" as const,
     }));
-  }, [
-    aisVessels,
-    carrierAisMerge.matchedMmsi,
-    disguisedVessels,
-    globeLodTier,
-    incidentVessels,
-    layerViewState,
-    showAis,
-    showAisCommercial,
-    showAisMilitary,
-    showDisguisedVessels,
-    ultraLite,
-  ]);
+  }, [aisDisguised, aisIncidentSea, aisLive, incidentVessels]);
 
   /*
    * aisHtmlMarkers 는 제거됨 (항공기와 동일 이유).

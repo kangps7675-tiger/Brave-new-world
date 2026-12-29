@@ -267,6 +267,7 @@ import {
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
 import { htmlMarkerBearingDependency, htmlMarkerNeedsBearing } from "@/lib/htmlMarkerBearing";
+import { useStableArray } from "@/lib/useStableArray";
 import { applyCarrierMarkerZoomScale } from "@/lib/carrierMarkerScale";
 import {
   GDELT_PIN_LAYER_ID,
@@ -2487,7 +2488,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    * 카메라 방위가 아니라 배의 침로만큼 `icon-rotate`로 돌므로(수상전투함은 B안
    * 전술 화살표형) 방위 의존 값(aisSymbolBearing)은 0으로 고정된다.
    */
-  const aisSymbolVessels = (props.aisSymbolVessels as AisSymbolInput[] | undefined) ?? EMPTY_AIS_VESSELS;
+  // 상위가 같은 선박 목록을 새 배열로 다시 넘겨도 symbol 모델을 다시 굽지 않게 여기서 참조를 고정한다
+  const aisSymbolVessels = useStableArray(
+    (props.aisSymbolVessels as AisSymbolInput[] | undefined) ?? EMPTY_AIS_VESSELS,
+  );
   const aisSymbolSelectedMmsi =
     typeof props.aisSymbolSelectedMmsi === "string" ? props.aisSymbolSelectedMmsi : null;
   /**

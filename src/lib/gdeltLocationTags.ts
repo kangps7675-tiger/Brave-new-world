@@ -117,6 +117,20 @@ function pickTierEvents(
 }
 
 /**
+ * 대양 경쟁 이벤트를 외교 티어로 옮긴 사본. 부를 때마다 새 객체를 만들면
+ * useStableArray가 같은 선택을 다른 목록으로 보고 하류 마커를 매번 다시 만든다 —
+ * 원본 이벤트 객체당 한 번만 만들어 재사용한다(내용은 그대로다).
+ */
+const oceanDiplomaticCopies = new WeakMap<ScoredEvent, ScoredEvent>();
+function asOceanDiplomaticEvent(event: ScoredEvent): ScoredEvent {
+  const cached = oceanDiplomaticCopies.get(event);
+  if (cached) return cached;
+  const copy: ScoredEvent = { ...event, eventTier: "diplomatic" as const };
+  oceanDiplomaticCopies.set(event, copy);
+  return copy;
+}
+
+/**
  * GDELT 전투·외교·시위 이벤트를 지도 위치 태그(라벨)로 표시할 후보만 고릅니다.
  * - 뷰포트 밖 제외
  * - 격자 중복 제거 (한 칸에 최우선 이벤트 1개)
@@ -154,7 +168,7 @@ export function pickGdeltTensionTags(
           isOceanGeopoliticsTag(e.title) ||
           isOceanGeopoliticsTag(e.id),
       )
-      .map((e) => ({ ...e, eventTier: "diplomatic" as const }));
+      .map(asOceanDiplomaticEvent);
     const oceanCap = Math.max(10, Math.ceil(limits.diplomatic * 0.85));
     picked.push(...pickTierEvents(oceanPool, "diplomatic", options.view, oceanCap));
   }

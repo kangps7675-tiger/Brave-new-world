@@ -253,26 +253,31 @@ export function useFirmsTheaterDisplayModel(opts: UseFirmsTheaterDisplayModelOpt
 
   const firmsCombatInView = firmsCombatFireIds.length > 0;
 
+  const gdeltTensionTagsRaw = useMemo(
+    () =>
+      pickGdeltTensionTags(scoredEvents, {
+        showWar: showGdeltWar,
+        showDiplomatic: showGdeltDiplomatic,
+        showProtest: showGdeltProtests,
+        showOceanCompetition: showGdeltOceanCompetition,
+        view: layerViewState,
+      }),
+    [
+      layerViewState,
+      scoredEvents,
+      showGdeltDiplomatic,
+      showGdeltOceanCompetition,
+      showGdeltProtests,
+      showGdeltWar,
+    ],
+  );
+  // 카메라가 조금 움직여 같은 이벤트가 다시 골려져도 원본 선택 배열 참조를 유지 — 아래 slice·매핑이 여기서 끊긴다
+  const gdeltTensionTagsPicked = useStableArray(gdeltTensionTagsRaw);
   const gdeltTensionTags = useMemo(() => {
-    const tags = pickGdeltTensionTags(scoredEvents, {
-      showWar: showGdeltWar,
-      showDiplomatic: showGdeltDiplomatic,
-      showProtest: showGdeltProtests,
-      showOceanCompetition: showGdeltOceanCompetition,
-      view: layerViewState,
-    });
-    if (!ultraLite) return tags.slice(0, GDELT_TAG_DISPLAY_CAP);
-    const max = Math.max(6, Math.ceil(tags.length * ultraLiteGdeltPinScale()));
-    return tags.slice(0, Math.min(50, max));
-  }, [
-    layerViewState,
-    scoredEvents,
-    showGdeltDiplomatic,
-    showGdeltOceanCompetition,
-    showGdeltProtests,
-    showGdeltWar,
-    ultraLite,
-  ]);
+    if (!ultraLite) return gdeltTensionTagsPicked.slice(0, GDELT_TAG_DISPLAY_CAP);
+    const max = Math.max(6, Math.ceil(gdeltTensionTagsPicked.length * ultraLiteGdeltPinScale()));
+    return gdeltTensionTagsPicked.slice(0, Math.min(50, max));
+  }, [gdeltTensionTagsPicked, ultraLite]);
 
   const ukraineGdeltNeonMarkers = useMemo<UkraineGdeltNeonMarker[]>(() => {
     if (!showGdeltWar) return [];
