@@ -17,6 +17,7 @@
 
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { isEntrySoundGraceActive } from "@/lib/entrySoundGrace";
 import { hasSoundChoice, readSoundEnabled } from "@/lib/soundPrefs";
 
 export const SPOTLIGHT_MIN_AXES = 3;
@@ -205,6 +206,8 @@ export type SpotlightAudioEnv = {
   soundChosen: boolean;
   /** 랜딩 막이 지구본 소리를 잠근 상태인가 */
   landingSuspended?: boolean;
+  /** 첫 진입 30초 사운드 유예 안인가(2026-12-29) — 유예 중에는 핑을 울리지 않는다 */
+  graceActive?: boolean;
 };
 
 /**
@@ -215,6 +218,7 @@ export function shouldPlaySpotlightPing(env: SpotlightAudioEnv): boolean {
   if (!env) return false;
   if (env.mobileBlocked || env.coarsePointer || env.narrowViewport) return false;
   if (env.landingSuspended) return false;
+  if (env.graceActive) return false;
   return Boolean(env.soundEnabled && env.soundChosen);
 }
 
@@ -297,6 +301,14 @@ function readLandingSuspended(): boolean {
   }
 }
 
+function readEntrySoundGrace(): boolean {
+  try {
+    return isEntrySoundGraceActive();
+  } catch {
+    return false;
+  }
+}
+
 /** 지금 창의 소리 환경을 읽는다 — SSR에서는 모두 막힌 쪽으로 둔다 */
 export function readSpotlightAudioEnv(): SpotlightAudioEnv {
   if (typeof window === "undefined") {
@@ -307,6 +319,7 @@ export function readSpotlightAudioEnv(): SpotlightAudioEnv {
       soundEnabled: false,
       soundChosen: false,
       landingSuspended: false,
+      graceActive: false,
     };
   }
   return {
@@ -316,6 +329,7 @@ export function readSpotlightAudioEnv(): SpotlightAudioEnv {
     soundEnabled: readSoundPref(),
     soundChosen: readSoundChosen(),
     landingSuspended: readLandingSuspended(),
+    graceActive: readEntrySoundGrace(),
   };
 }
 

@@ -701,6 +701,7 @@ import { TraderLiveTvHost } from "@/components/globe/traderWall/TraderLiveTvHost
 import { useTraderLiveTv } from "@/components/globe/traderWall/useTraderLiveTv";
 import { useMarketBell } from "@/components/globe/traderWall/useMarketBell";
 import { MarketBellToast } from "@/components/globe/traderWall/MarketBellSwitch";
+import { useEntrySoundGraceTrigger } from "@/hooks/useEntrySoundGrace";
 import { CaseEvidenceAttachBar } from "@/components/globe/CaseEvidenceAttachBar";
 import { FirmsFireDetailPanel } from "@/components/globe/FirmsFireDetailPanel";
 import { zc } from "@/lib/uiStack";
@@ -1336,6 +1337,20 @@ function GlobeDashboardView({
     !landingCurtainActive;
   /** 모드 선택기·첫 진입 「무엇을 볼까요?」 중 하나라도 열려 있으면 자동 알림·오퍼·브리핑은 뜨지 않는다 */
   const autoAlertGateOpen = showModePicker || showPurposeJobGate;
+  /**
+   * 첫 진입 30초 사운드 유예(2026-12-29) — 랜딩 막·부팅 로딩·입장 게이트·모드 선택을 모두 지나
+   * 실제 대시보드가 활성화된(`!hidden && !suspended`) 순간부터 30초를 센다(lib/entrySoundGrace).
+   * 유예 동안 Flash·장 벨은 시각만 뜨고 소리는 나지 않으며, 유예 중 도착한 건은 몰아 울리지 않는다.
+   */
+  const entrySoundActive =
+    !landingCovered &&
+    !flashBootHold &&
+    entryGate === null &&
+    !showModePicker &&
+    !showSceneMissionPicker &&
+    !showPurposeJobGate &&
+    !showLanguageGate;
+  useEntrySoundGraceTrigger(entrySoundActive);
   const [gdeltEvents, setGdeltEvents] = useState<ConflictEvent[]>([]);
   const [gdeltLoading, setGdeltLoading] = useState(false);
   const [gdeltError, setGdeltError] = useState<string | null>(null);
