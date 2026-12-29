@@ -28,6 +28,12 @@ export type TelegramAlert = {
   placeLabel?: string | null;
   placeLat?: number | null;
   placeLng?: number | null;
+  /**
+   * 지명 정밀도 — "country"는 나라 중심 좌표라 지도 점으로 쓰지 않는다.
+   * (2026-12-29 상-8) 공개 페이로드에 정밀도를 함께 내려 클라이언트가 국가 좌표를 거를 수 있게.
+   * 구 페이로드에는 없을 수 있다.
+   */
+  placePrecision?: "city" | "country" | null;
   /** 공개 스니펫이 잘린 경우 */
   textTruncated?: boolean;
 };
