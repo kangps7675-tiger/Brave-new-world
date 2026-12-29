@@ -468,6 +468,39 @@ describe("buildNavalActivity with news, exercises and official releases", () => 
   });
 });
 
+describe("buildNavalActivity — 공식 문서도 제목 우선 판정 (2026-12-29)", () => {
+  it("제목이 해군 활동을 말하지 않으면 요약에 함정 낱말이 있어도 공식 문서를 싣지 않는다", () => {
+    const built = buildNavalActivity({
+      warnings: [],
+      carriers: [],
+      reports: [],
+      digests: [
+        {
+          id: "doc-summary-only",
+          sourceType: "official-doc",
+          title: "Readout of the Secretary's meeting with the ambassador",
+          summary: "They discussed Chinese naval exercises and a destroyer transit in the Taiwan Strait.",
+          publisher: "U.S. Department of Defense",
+          publishedAt: "2026-12-12T00:00:00Z",
+          countryHint: "US",
+          allowSeaOnly: true,
+        },
+        {
+          id: "doc-title-naval",
+          sourceType: "official-doc",
+          title: "PLA activities in the waters and airspace around Taiwan (2026-12-12)",
+          publisher: "대만 국방부",
+          publishedAt: "2026-12-12T00:00:00Z",
+          countryHint: "CN",
+          allowSeaOnly: true,
+        },
+      ],
+    });
+    expect(built.items.some((item) => item.id.endsWith("doc-summary-only"))).toBe(false);
+    expect(built.items.some((item) => item.id.endsWith("doc-title-naval"))).toBe(true);
+  });
+});
+
 describe("rankNavalCountries — 활동량 상위 20개국", () => {
   it("sorts by count and leaves UNKNOWN out of the country ranking", () => {
     const counts = {

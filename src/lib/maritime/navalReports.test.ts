@@ -304,3 +304,32 @@ describe("대만 번체 보도", () => {
     expect(classifyNavalReport("海軍採購新型巡防艦 編列預算").naval).toBe(false);
   });
 });
+
+/** 2026-12-29 — fleet·carrier·cutter 단독 주체와 «what … signals» 분석 제외 보강 */
+describe("단독 주체·분석 제목 오탐 차단", () => {
+  it("«shadow fleet»·일반 carrier·bare cutter는 해군 주체가 아니다", () => {
+    expect(classifyNavalReport("Russian shadow fleet tankers operate in the Baltic Sea").naval).toBe(false);
+    expect(classifyNavalReport("Shipping carrier operates new route from Busan").naval).toBe(false);
+    expect(classifyNavalReport("Cutters operate in the northern waters").naval).toBe(false);
+    expect(classifyNavalReport("Fleet deploys across the harbour").naval).toBe(false);
+  });
+
+  it("수식어가 붙은 carrier·fleet는 그대로 해군 활동이다", () => {
+    expect(classifyNavalReport("Carrier strike group deploys to the Western Pacific")).toMatchObject({
+      naval: true,
+    });
+    expect(classifyNavalReport("Aircraft carrier USS Gerald R. Ford arrives in Naples")).toMatchObject({
+      naval: true,
+    });
+    expect(classifyNavalReport("US carrier USS Nimitz arrives in Busan").naval).toBe(true);
+    expect(classifyNavalReport("Russian Pacific Fleet frigate conducts live-fire drill").naval).toBe(true);
+    expect(classifyNavalReport("Philippine cutters patrol disputed waters").naval).toBe(true);
+  });
+
+  it("«what … signals/shows» 분석 제목은 활동이 아니다", () => {
+    expect(classifyNavalReport("What China's naval drills signal for Taiwan").naval).toBe(false);
+    expect(classifyNavalReport("What China's new destroyer shows about its navy").naval).toBe(false);
+    expect(classifyNavalReport("China's navy drills analyze Taiwan contingency").naval).toBe(false);
+    expect(classifyNavalReport("중국 해군 훈련이 대만에 주는 어떤 의미").naval).toBe(false);
+  });
+});

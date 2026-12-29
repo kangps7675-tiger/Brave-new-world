@@ -80,6 +80,35 @@ const THEATER_IMPACT_BONUS: Partial<Record<NewsTheater, number>> = {
   "russia-ukraine": 1,
 };
 
+/**
+ * 충격 점수에서 지정학 충격어로 읽지 않는 거짓친구 — 판정 전에 지운다.
+ * «무역 전쟁»·«NATO 정상회담 폐막»·«통신사 carrier»가 전쟁·동맹·항모 충격으로 승격되던 자리다.
+ */
+const IMPACT_FALSE_FRIEND_RE = new RegExp(
+  [
+    String.raw`\b(?:trade|tariff|price|bidding|culture|class|talent|pricing|gas)\s+wars?\b`,
+    String.raw`\bwar\s+(?:on|against)\s+(?:drugs?|inflation|poverty|crime|cancer|corruption)\b|\bwar\s+of\s+words\b`,
+    String.raw`\b(?:[\w-]+\s+){0,2}summits?\s+(?:ends?|ended|opens?|opened|closes?|closed|concludes?|concluded|wraps?\s+up|begins?|began|kicks?\s+off|starts?)\b`,
+    String.raw`\b(?:telecom|wireless|mobile|insurance|mail|postal|freight|airlines?|energy|gas|food|bottling|air)\s+carriers?\b|\bcarriers?\s+(?:earnings|results|revenue|shares|stocks)\b`,
+    String.raw`무역\s?전쟁|관세\s?전쟁|가격\s?전쟁|정상회담\s?(?:종료|폐막|개막|시작|끝)|회담\s?결렬`,
+  ].join("|"),
+  "gi",
+);
+
+/** 시장·가격·운임 이야기에 쓰이는 주어 — 이런 제목은 지정학 충격어가 아니라 시장 기사다 */
+const MARKET_SUBJECT_RE =
+  /\b(?:shipping|freight|container|tanker|bulk|stock|stocks|share|shares|equit(?:y|ies)|bond|bonds|yield|yields|mortgage|interest|policy|exchange|oil|crude|gold|bitcoin|commodit(?:y|ies))\s+(?:rates?|prices?|costs?|futures?|index|indices|earnings|stocks?|yields?)\b|\b(?:rates?|prices?|costs?|futures?|stocks?|shares?|yields?|index|indices|tariffs?|sales|revenue|profits?|earnings|inflation|dollar|euro|yen|yuan|won|bitcoin|oil|crude|gold)\b|운임|시세|가격|유가|환율|주가|증시|지수/i;
+const MARKET_MOVE_TITLE_RE =
+  /\b(?:plunge[ds]?|surge[ds]?|soar(?:ed|s)?|tumble[ds]?|jump(?:ed|s)?|slump(?:ed|s)?|fall(?:s|ing)?|fell|rise[sd]?|rising|rose|climb(?:ed|s)?|drop(?:ped|s)?|slides?|slid|spike[ds]?|crash(?:ed|es)?|rall(?:y|ies|ied)|rebound(?:ed|s)?|escalat\w*)\b|급등|급락|폭락|폭등|상승|하락|강세|약세/i;
+/** 무력 사건·군사 주체 — 하나라도 있으면 시장 기사가 아니라 지정학 사건으로 본다 */
+const MARKET_MILITARY_RE =
+  /\b(?:wars?|attack\w*|strikes?|struck|missile|drone|airstrike|air\s?strike|invasion|invade\w*|blockade|seiz\w+|hijack\w*|shelling|shelled|bombing|bomb\w*|killed|dead|wounded|troops|forces|military|warships?|nav(?:y|al)|houthi\w*|hezbollah|hamas|explosion|blast)\b|공격|미사일|드론|공습|폭격|침공|봉쇄|나포|사망|부상/i;
+
+/** 운임·시세·주가 등 시장 가격이 주어인 기사 — «Red Sea shipping rates plunge» 같은 시장 기사 */
+function isMarketRateStory(title: string): boolean {
+  return MARKET_SUBJECT_RE.test(title) && MARKET_MOVE_TITLE_RE.test(title) && !MARKET_MILITARY_RE.test(title);
+}
+
 /** 찌라시(Tier3) 단독 상한 — 교차확인이 붙은 Tier3에만 남는 옛 천장(단독 Tier3는 파이프라인에서 차단) */
 export const TIER3_GRADE_CAP = 7;
 
@@ -97,18 +126,24 @@ export function breakingRankFromGrade(grade: number): BreakingUiRank {
 
 function scoreImpact(item: NewsStreamItem): number {
   const { title, theater, feedTopic: topic } = item;
+  // 거짓친구(«무역 전쟁»·«NATO 정상회담 폐막» 등)는 지우고 본다
+  const impactTitle = title.replace(IMPACT_FALSE_FRIEND_RE, " ").replace(/\s+/g, " ").trim();
+  // 경제(비지정학) 피드이거나 시장 가격·운임 기사면 지정학 충격어를 쓰지 않는다
+  const econTopic = topic === "economy";
+  const marketStory = !econTopic && isMarketRateStory(impactTitle);
   let impact = 0;
-  if (IMPACT_CRITICAL.test(title)) impact = 4;
-  else if (IMPACT_HIGH.test(title) || IMPACT_UNREST_HIGH.test(title)) impact = 3;
-  else if (IMPACT_WEAPONS_HIGH.test(title)) impact = 3;
+  if (econTopic || marketStory) {
+    impact = 1;
+  } else if (IMPACT_CRITICAL.test(impactTitle)) impact = 4;
+  else if (IMPACT_HIGH.test(impactTitle) || IMPACT_UNREST_HIGH.test(impactTitle)) impact = 3;
+  else if (IMPACT_WEAPONS_HIGH.test(impactTitle)) impact = 3;
   else if (
-    IMPACT_MED.test(title) ||
-    IMPACT_UNREST_MED.test(title) ||
-    IMPACT_WEAPONS_MED.test(title)
+    IMPACT_MED.test(impactTitle) ||
+    IMPACT_UNREST_MED.test(impactTitle) ||
+    IMPACT_WEAPONS_MED.test(impactTitle)
   ) {
     impact = 2;
   }
-  else if (topic === "economy") impact = 1;
   else impact = 0;
 
   // 확인된 싱크탱크·의회 청문·정보기관 발표가 안보 사안을 다루면, 제목에 급보 낱말이 없어도 충격을 3으로 올린다.
@@ -116,9 +151,12 @@ function scoreImpact(item: NewsStreamItem): number {
   const briefFloor = intelBriefImpactFloor(item);
   if (briefFloor > impact) impact = briefFloor;
 
-  impact += THEATER_IMPACT_BONUS[theater] ?? 0;
-  if (EASTERN_FLANK_RE.test(title) && FLANK_HYBRID_RE.test(title)) {
-    impact = Math.max(impact, 3);
+  // 경제 피드·시장 기사에는 전장 가증치·동부 전선 보너스도 얹지 않는다
+  if (!econTopic && !marketStory) {
+    impact += THEATER_IMPACT_BONUS[theater] ?? 0;
+    if (EASTERN_FLANK_RE.test(title) && FLANK_HYBRID_RE.test(title)) {
+      impact = Math.max(impact, 3);
+    }
   }
   return Math.min(4, impact);
 }

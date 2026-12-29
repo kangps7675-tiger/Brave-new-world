@@ -53,7 +53,7 @@ const ECONOMY_CATEGORY_RE = new RegExp(
 const CENTRAL_BANK_RATE_RE = new RegExp(
   [
     // 기관 이름
-    String.raw`\b(?:federal\s+reserve|the\s+fed|fed(?:'s)?|fomc|powell|ecb|european\s+central\s+bank|lagarde|bank\s+of\s+japan|boj|ueda|bank\s+of\s+korea|bok|pboc|people'?s\s+bank\s+of\s+china|bank\s+of\s+england|boe|rba|rbnz|snb|bank\s+of\s+canada|banxico|central\s+bank(?:s|ers?)?|monetary\s+policy|interest\s+rates?|policy\s+rates?|key\s+rates?|benchmark\s+rates?|deposit\s+rates?|lending\s+rates?|repo\s+rates?|federal\s+funds\s+rate|quantitative\s+(?:easing|tightening)|\bqe\b|\bqt\b|taper(?:ing|s)?|yield\s+curve\s+control|rrr\s+cut|reserve\s+requirement\s+cut)\b`,
+    String.raw`\b(?:federal\s+reserve|the\s+fed|fomc|fed(?:'s)?\s+(?:rate|rates|decision|policy|cut|hike|hold|pivot|funds|chair|officials?|minutes|meeting|statement|balance\s+sheet|dot\s?plot|tightening|easing)|powell|ecb|european\s+central\s+bank|lagarde|bank\s+of\s+japan|boj|ueda|bank\s+of\s+korea|bok|pboc|people'?s\s+bank\s+of\s+china|bank\s+of\s+england|boe|rba|rbnz|snb|bank\s+of\s+canada|banxico|central\s+bank(?:s|ers?)?|monetary\s+policy|interest\s+rates?|policy\s+rates?|key\s+rates?|benchmark\s+rates?|deposit\s+rates?|lending\s+rates?|repo\s+rates?|federal\s+funds\s+rate|quantitative\s+(?:easing|tightening)|\bqe\b|\bqt\b|taper(?:ing|s)?|yield\s+curve\s+control|rrr\s+cut|reserve\s+requirement\s+cut)\b`,
     // 금리 행동
     String.raw`\brate\s+(?:cut|cuts|hike|hikes|hold|decision|pause|increase|reduction|rise|move)\b`,
     String.raw`\b(?:interest\s+)?rates?\s+(?:raised|cut|lowered|hiked|held|kept|paused|frozen)\b`,
@@ -91,7 +91,7 @@ const MARKET_ASSET_RE = new RegExp(
     // 암호화폐·예측시장
     String.raw`\b(?:bitcoin|btc|ethereum|ether|eth|crypto(?:currencies|currency)?|stablecoins?|digital\s+assets?|polymarket|kalshi|prediction\s+markets?|implied\s+probability|betting\s+odds|odds\s+(?:surge|surged|shift|shifted|jump|jumped|spike|spiked))\b`,
     // 한국어
-    String.raw`증시|주가|주식\s?(?:시장|급락|급등|폭락|폭등|하락|상승|매수|매도)|코스피|코스닥|나스닥|다우\s?존스|다우지수|닛케이|항셍|상하이\s?종합|유로\s?스톡스|지수\s?선물|선물\s?(?:지수|시장)|채권\s?(?:시장|수익률|금리)|국채\s?(?:수익률|금리|선물)|미\s?국채|수익률\s?(?:급등|급락|상승|하락)|장단기\s?금리|금리\s?역전|환율|원[·\-\/]?달러|달러[·\-\/]?원|달러\s?(?:강세|약세|지수|인덱스|가치|급등|급락)|달러화|엔화\s?(?:강세|약세|급등|급락)|엔\s?강세|엔\s?약세|위안화|위안\s?(?:강세|약세|절하|절상)|유로화|파운드화|루피|비트코인|이더리움|암호화폐|가상자산|가상화폐|코인\s?(?:시장|급락|급등)|스테이블코인|디지털\s?자산|자산\s?시장|금융\s?시장|글로벌\s?시장|국제\s?금융|시장\s?(?:급락|급등|폭락|폭등|패닉|불안|충격|매도|매수|랠리|반등|조정)|급락|급등|폭락|폭등|반등|랠리|매도\s?세|매수\s?세|공매도|상한가|하한가|공모주|기업\s?공개|\bIPO\b|예측\s?시장|폴리마켓|칼시|베팅\s?확률|시장\s?확률`,
+    String.raw`증시|주가|주식\s?(?:시장|급락|급등|폭락|폭등|하락|상승|매수|매도)|코스피|코스닥|나스닥|다우\s?존스|다우지수|닛케이|항셍|상하이\s?종합|유로\s?스톡스|지수\s?선물|선물\s?(?:지수|시장)|채권\s?(?:시장|수익률|금리)|국채\s?(?:수익률|금리|선물)|미\s?국채|수익률\s?(?:급등|급락|상승|하락)|장단기\s?금리|금리\s?역전|환율|원[·\-\/]?달러|달러[·\-\/]?원|달러\s?(?:강세|약세|지수|인덱스|가치|급등|급락)|달러화|엔화\s?(?:강세|약세|급등|급락)|엔\s?강세|엔\s?약세|위안화|위안\s?(?:강세|약세|절하|절상)|유로화|파운드화|루피|비트코인|이더리움|암호화폐|가상자산|가상화폐|코인\s?(?:시장|급락|급등)|스테이블코인|디지털\s?자산|자산\s?시장|금융\s?시장|글로벌\s?시장|국제\s?금융|시장\s?(?:급락|급등|폭락|폭등|패닉|불안|충격|매도|매수|랠리|반등|조정)|(?:주가|증시|코스피|코스닥|나스닥|다우|닛케이|항셍|지수|채권|국채|수익률|금리|환율|원[·\-\/]?달러|달러|엔화|위안화|유로화|유가|원유|금값|은값|구리|비트코인|이더리움|코인|암호화폐|가상자산|자산|시장|주식|종목|선물)[^.]{0,20}(?:급락|급등|폭락|폭등|반등|랠리)|(?:급락|급등|폭락|폭등|반등|랠리)[^.]{0,10}(?:주가|증시|코스피|코스닥|지수|환율|유가|원유|금값|비트코인|채권|주식|종목)|매도\s?세|매수\s?세|공매도|상한가|하한가|공모주|기업\s?공개|\bIPO\b|예측\s?시장|폴리마켓|칼시|베팅\s?확률|시장\s?확률`,
   ].join("|"),
   "i",
 );
@@ -164,7 +164,8 @@ export type TraderFinanceFlashOptions = {
 };
 
 function financeBlobOf(item: TraderFinanceFlashInput): string {
-  return [item.title, item.titleKo, item.summary, item.bodyKo]
+  // 번역 본문(bodyKo)은 보지 않는다 — 본문 한 줄의 «유가·금리» 낱말로 시장 무관 Flash가 통과하던 자리
+  return [item.title, item.titleKo, item.summary]
     .filter((part): part is string => typeof part === "string" && part.trim().length > 0)
     .join(" ");
 }
@@ -202,7 +203,7 @@ export function isTraderFinanceFlash(
   const blob = financeBlobOf(item);
   if (!blob.trim()) return false;
 
-  // 1) 글 기반 금융·거시·시장 규칙 — 제목·요약·번역문 전체를 본다.
+  // 1) 글 기반 금융·거시·시장 규칙 — 제목·번역 제목·요약까지만 본다(bodyKo 제외).
   //    도시 함락 낱말과 우연히 겹쳐도(예: «Ukrainian hryvnia falls to record low») 금융 낱말이 분명하면 통과시킨다.
   const textIsFinance =
     CENTRAL_BANK_RATE_RE.test(blob) ||
@@ -216,7 +217,7 @@ export function isTraderFinanceFlash(
   if (textIsFinance) return true;
 
   // 2) 도시 함락 속보(제목이 함락을 말하고 전선 맥락) — 금융 Flash가 아니다
-  const cityBlob = `${item.title ?? ""} ${item.titleKo ?? ""} ${item.summary ?? ""} ${item.bodyKo ?? ""}`;
+  const cityBlob = `${item.title ?? ""} ${item.titleKo ?? ""} ${item.summary ?? ""}`;
   if (isCityFallText(item.title ?? "", cityBlob) || (item.titleKo ? isCityFallText(item.titleKo, cityBlob) : false)) {
     return false;
   }

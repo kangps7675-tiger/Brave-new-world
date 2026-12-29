@@ -36,4 +36,24 @@ describe("길목 지금 칸", () => {
     const out = pickChokepointMarkets([market("1", "Will Iran close the Strait of Hormuz?"), market("2", "Fed rate cut?")], hormuz);
     expect(out.map((m) => m.id)).toEqual(["1"]);
   });
+
+  it("파나마 운하는 «Panama» 맨낱말이 아니라 «Panama Canal·파나마 운하»일 때만 붙는다 (2026-12-29)", () => {
+    const panama = CHOKEPOINTS.find((c) => c.slug === "panama-canal")!;
+    expect(chokepointTerms(panama)).toContain("Panama Canal");
+    expect(chokepointTerms(panama)).not.toContain("Panama");
+
+    const payload = {
+      hero: item("p1", "Panama president visits Washington", "2026-12-15T01:00:00Z"),
+      flashHeroes: [item("p2", "Panama Papers scandal returns", "2026-12-15T02:00:00Z")],
+      verified: [item("p3", "Panama Canal transit resumes after drought", "2026-12-15T03:00:00Z")],
+    };
+    expect(pickChokepointNews(payload, panama).map((i) => i.id)).toEqual(["p3"]);
+
+    expect(
+      pickChokepointMarkets(
+        [market("m1", "Will Panama leave the UN?"), market("m2", "Will the Panama Canal reopen by June?")],
+        panama,
+      ).map((m) => m.id),
+    ).toEqual(["m2"]);
+  });
 });

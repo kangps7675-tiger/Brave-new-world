@@ -7,6 +7,12 @@ import { resolveWorldPlace } from "@/lib/geo/worldPlaceMatch";
 import { publicCacheHeaders } from "@/lib/httpCacheHeaders";
 import { buildLandCountryLocator, type LandCountryLocator } from "@/lib/land/landActivityGeo";
 import {
+  LAND_GDELT_TAGS,
+  classifyGdeltPointForLand,
+  exerciseRowQualifiesForLand,
+  normalizeLandLinkKey,
+} from "@/lib/land/landActivitySourceGuards";
+import {
   LAND_CONTINENT_ORDER,
   LAND_HONESTY_NOTE,
   LAND_GROUP_ORDER,
@@ -28,10 +34,9 @@ import {
   type LandCountryGroupId,
   type LandPrecision,
 } from "@/lib/land/landMilitaryActivity";
-import { isLandLngLat } from "@/lib/landMask1deg";
 import { rowToMilitaryExercise } from "@/lib/militaryExercises";
 import { resolveNewsStream } from "@/lib/news/newsStreamService";
-import type { NewsTheater } from "@/lib/news/types";
+import type { NewsStreamItem, NewsStreamPayload, NewsTheater } from "@/lib/news/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,9 +47,6 @@ const DEFAULT_DAYS = 7;
 const MAX_DAYS = 30;
 const DEFAULT_LIMIT = 240;
 const MAX_LIMIT = 400;
-
-/** GDELT 질의 꼬리표 중 육상 교전·군사만 — 해상 꼬리표(maritime·pacific·atlantic…)는 뺀다 */
-const LAND_GDELT_TAGS = new Set(["land-war", "ukraine", "middle-east", "taiwan", "korea"]);
 
 /** 속보 전선 → 대륙. 바다 전선(arctic·atlantic)과 global은 대륙을 모른다 */
 const THEATER_CONTINENT: Partial<Record<NewsTheater, LandContinentId>> = {
@@ -187,10 +189,10 @@ async function collectExercises(sinceIso: string, locator: LandCountryLocator): 
       seen += 1;
       const text = [exercise.title, exercise.summary ?? "", exercise.locationLabel ?? ""].join(" ");
       const verdict = classifyLandText(text);
-      // 바다에서 하는 훈련은 육상 레이어가 아니다 — 좌표가 바다면 버린다
+      // 바다에서 하는 훈련은 육상 레이어가 아니다 — verdict.land 필수, 좌표가 바다여도 버린다
       const hasCoord = exercise.lat != null && exercise.lng != null;
-      if (hasCoord && !isLandLngLat(exercise.lng as number, exercise.lat as number)) continue;
-      if (!verdict.land && !hasCoord) continue;
+      const coord = hasCoord ? { lat: exercise.lat as number, lng: exercise.lng as number } : null;
+      if (!exerciseRowQualifiesForLand(verdict, coord)) continue;
 
       const actorIso3 = exercise.actors
         .map((actor) => EXERCISE_ACTOR_ISO3[actor] ?? (actor === "nato" ? "nato" : null))
@@ -220,7 +222,11 @@ async function collectExercises(sinceIso: string, locator: LandCountryLocator): 
   }
 }
 
-async function collectGdelt(sinceIso: string, locator: LandCountryLocator): Promise<CollectResult> {
+async function collectGdelt(
+  sinceIso: string,
+  locator: LandCountryLocator,
+  newsPayload: NewsStreamPayload | null,
+): Promise<CollectResult> {
   try {
     const db = await getDb();
     const rows = await db
@@ -229,31 +235,44 @@ async function collectGdelt(sinceIso: string, locator: LandCountryLocator): Prom
       .where(gte(gdeltPoints.ingestedAt, sinceIso))
       .orderBy(desc(gdeltPoints.ingestedAt))
       .limit(1500);
+    // 같은 주소의 뉴스 기사에서 제목·요약을 가져와 분류한다
+    const newsByLink = new Map<string, NewsStreamItem>();
+    if (newsPayload) {
+      const all = [
+        newsPayload.hero,
+        ...(newsPayload.flashHeroes ?? []),
+        ...(newsPayload.verified ?? []),
+        ...(newsPayload.stateMedia ?? []),
+      ];
+      for (const entry of all) {
+        if (!entry) continue;
+        const key = normalizeLandLinkKey(entry.link);
+        if (key && !newsByLink.has(key)) newsByLink.set(key, entry);
+      }
+    }
     const items: LandActivityItem[] = [];
     let seen = 0;
     for (const row of rows) {
       const tag = (row.queryTag ?? "").toLowerCase();
       if (!LAND_GDELT_TAGS.has(tag)) continue;
       seen += 1;
-      if (!Number.isFinite(row.lat) || !Number.isFinite(row.lng)) continue;
-      // 바다 좌표(해협·항로 기사)는 육상이 아니다
-      if (!isLandLngLat(row.lng, row.lat)) continue;
-      const placeName = (row.name ?? "").trim();
-      const located = locator.locate(row.lat, row.lng);
-      const nameText = [placeName, located?.name?.ko ?? "", located?.name?.en ?? ""].join(" ");
-      const verdict = classifyLandText(nameText);
+      // 질의 꼬리표·육지 좌표만으로는 통과하지 않는다 — 제목·요약을 육상 군사활동으로 분류해야 한다
+      const matched = newsByLink.get(normalizeLandLinkKey(row.url) ?? "") ?? null;
+      const classified = classifyGdeltPointForLand(row, matched);
+      if (!classified) continue;
       const item = assemble(
         {
           id: `gdelt:${row.id}`,
-          title: placeName || (located?.name?.ko ?? "위치 미상 사건"),
-          summary: null,
-          url: row.url ?? null,
-          publisher: "GDELT",
+          title: classified.title,
+          titleKo: classified.titleKo,
+          summary: classified.summary,
+          url: row.url ?? matched?.link ?? null,
+          publisher: matched?.publisher ?? matched?.source ?? "GDELT",
           publishedAt: row.ingestedAt,
           source: "gdelt",
           evidence: `GDELT · ${tag} 질의${row.mentionCount ? ` · 언급 ${row.mentionCount}` : ""}`,
           coord: { lat: row.lat, lng: row.lng },
-          kindHint: verdict.land ? verdict.kind : "other",
+          kindHint: classified.verdict.kind,
         },
         locator,
       );
@@ -266,9 +285,13 @@ async function collectGdelt(sinceIso: string, locator: LandCountryLocator): Prom
 }
 
 /** 분류에 쓰는 뉴스 글 — 제목·한국어 제목·요약까지만. 본문(bodyKo) 전체를 보지 않는다. */
-async function collectNews(sinceIso: string, locator: LandCountryLocator): Promise<CollectResult> {
+async function collectNews(
+  sinceIso: string,
+  locator: LandCountryLocator,
+  payload: NewsStreamPayload | null,
+): Promise<CollectResult> {
   try {
-    const { payload } = await resolveNewsStream({ lang: "ko" });
+    if (!payload) return { items: [], seen: 0, error: "unavailable" };
     const all = [...(payload.verified ?? []), ...(payload.stateMedia ?? [])];
     const since = Date.parse(sinceIso);
     const items: LandActivityItem[] = [];
@@ -388,11 +411,15 @@ export async function GET(request: Request) {
 
   const sinceIso = new Date(Date.now() - days * DAY_MS).toISOString();
   const locator = await buildLandCountryLocator();
+  // 뉴스 스트림은 한 번만 받아 뉴스 카드와 GDELT 제목·요약 검증에 같이 쓴다
+  const newsPayload = await resolveNewsStream({ lang: "ko" })
+    .then((result) => result.payload)
+    .catch(() => null);
 
   const [exercises, gdelt, news, telegram] = await Promise.all([
     collectExercises(sinceIso, locator),
-    collectGdelt(sinceIso, locator),
-    collectNews(sinceIso, locator),
+    collectGdelt(sinceIso, locator, newsPayload),
+    collectNews(sinceIso, locator, newsPayload),
     collectTelegram(sinceIso, locator),
   ]);
 

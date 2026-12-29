@@ -220,9 +220,9 @@ const TYPE_RULES: readonly Rule[] = [
 /** 콜사인(영숫자만 남긴 대문자)으로 운용·임무를 가린다. */
 const CALLSIGN_RULES: readonly Rule[] = [
   { cls: "af_one_two", re: /^(?:AF[12]|AIRFORCEONE|AIRFORCETWO)$/, rule: "callsign=AF1/AF2" },
-  { cls: "rsd_special_flight", re: /^RSD\d{0,6}$/, rule: "callsign=RSD" },
-  { cls: "sam_special_air_mission", re: /^SAM\d{0,4}$/, rule: "callsign=SAM" },
-  { cls: "exec_government_executive", re: /^EXEC\d{0,4}$/, rule: "callsign=EXEC" },
+  { cls: "rsd_special_flight", re: /^RSD\d{1,6}$/, rule: "callsign=RSD" },
+  { cls: "sam_special_air_mission", re: /^SAM\d{1,4}$/, rule: "callsign=SAM" },
+  { cls: "exec_government_executive", re: /^EXEC\d{1,4}$/, rule: "callsign=EXEC" },
 ];
 
 function cleanRaw(value: string | null | undefined): string {

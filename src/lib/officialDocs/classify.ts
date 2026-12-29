@@ -7,7 +7,8 @@ export function classifyDocKind(title: string): DocKind {
   if (/\b(refut\w*|reject\w*|condemn\w*|respon\w+|protest\w*)\b/.test(t) && /\bjoint (statement|declaration|communiqu[eé])\b/.test(t)) return "statement";
   if (/\b(joint (statement|declaration|communiqu[eé])|communiqu[eé]|summit declaration)\b|공동성명|공동선언|공동 ?발표/.test(t)) return "joint-statement";
   if (/\bfact ?sheet\b|팩트시트/.test(t)) return "factsheet";
-  if (/\b(readout|telephone conversation|phone (call|conversation)|call with|talks (with|between))\b|회담 결과|회담 요약|통화/.test(t)) return "readout";
+  // «통화정책»(monetary policy)의 통화를 회담 요약으로 읽지 않는다 — 전화 통화·통화 요약만
+  if (/\b(readout|telephone conversation|phone (call|conversation)|call with|talks (with|between))\b|회담 결과|회담 요약|통화(?!\s?(?:정책|량|가치|단위))/.test(t)) return "readout";
   // 의회 조사기관의 브리핑은 기자회견(briefing)보다 먼저 알아본다("Research briefing"·"Library briefing"·"Briefing paper")
   if (/\b(research briefing\w*|library briefing\w*|briefing paper\w*|policy briefing\w*|issue brief\w*|in focus|in brief|research note\w*|discussion paper\w*)\b/i.test(t)) return "briefing";
   // 워킹페이퍼·보고서·감사보고서. "report" 낱말 하나만으로는 가르지 않는다("reports progress" 같은 동사와 섞인다)
