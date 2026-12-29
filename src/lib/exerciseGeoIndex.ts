@@ -916,6 +916,20 @@ export const EXERCISE_PLACES: ExercisePlace[] = [
   },
 ];
 
+/**
+ * 국가 대표점(나라 정중앙) 좌표인가 — 예: 중국 32.0, 110.0(쓰촨 한복판).
+ * 훈련장 좌표가 아니므로 뉴스 파생 마커·화약고 수렴 축 좌표로 쓰지 않는다.
+ */
+export function isCountryRepresentativePoint(lat: number | null, lng: number | null): boolean {
+  if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  return EXERCISE_PLACES.some(
+    (p) =>
+      p.precision === "country" &&
+      Math.abs(p.lat - lat) < 0.01 &&
+      Math.abs(p.lng - lng) < 0.01,
+  );
+}
+
 /** 제목·요약에서 가장 좁은 지명 하나를 고른다. */
 export function findExercisePlace(text: string): ExercisePlace | null {
   if (!text.trim()) return null;

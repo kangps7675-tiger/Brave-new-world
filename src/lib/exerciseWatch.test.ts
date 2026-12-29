@@ -246,6 +246,37 @@ describe("상-2 오탐 차단 — 해설·장비 제목과 동사 없는 제목"
   });
 });
 
+describe("system 등 장비 낱말 예외 — 훈련 실시 동사가 분명하면 통과, SCMP 해설은 계속 차단", () => {
+  it("장비·시스템 낱말이 있어도 훈련 실시 동사 + 훈련 표지가 있으면 지도 훈련으로 통과한다", () => {
+    expect(isMapWorthyExerciseHeadline("U.S. Army holds live-fire exercise with new THAAD system")).toBe(
+      true,
+    );
+  });
+
+  it("SCMP 해설 제목은 과차단 보완 뒤에도 계속 차단한다", () => {
+    expect(
+      isMapWorthyExerciseHeadline(
+        "How China is boosting combat edge with new PLA joint drill data-sharing system",
+      ),
+    ).toBe(false);
+    expect(isMapWorthyExerciseHeadline("PLA joint drill tests new data-sharing system")).toBe(false);
+    expect(isMapWorthyExerciseHeadline("PLA drill data network boosts combat capability")).toBe(false);
+  });
+
+  it("THAAD system 훈련 실시 기사는 구체 지명과 함께 지도 훈련으로 올라간다", () => {
+    const [exercise] = deriveWatchedExercises(
+      [
+        candidate({
+          title: "U.S. Army holds live-fire exercise with new THAAD system at Fort Irwin",
+          publisher: "DVIDS",
+        }),
+      ],
+      { now: NOW },
+    );
+    expect(exercise?.locationLabel).toBe("포트 어윈 국립훈련센터");
+  });
+});
+
 describe("상-3 국가 단위 지명은 뉴스 파생 마커 좌표로 쓰지 않는다", () => {
   it("나라 이름만 걸리면 지도에 올리지 않는다 — 중국 32.0, 110.0 가짜 정밀도", () => {
     const result = deriveWatchedExercises(

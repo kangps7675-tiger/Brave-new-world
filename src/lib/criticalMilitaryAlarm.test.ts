@@ -94,14 +94,13 @@ describe("초긴급 지정학 속보 판정 — isCriticalMilitaryAlarmAlert", (
       );
     });
 
-    it("핵 실험·핵 경보·핵 위협·원전 피격·방사능 유출", () => {
+    it("핵 실험·핵 경보·원전 피격·방사능 유출", () => {
       expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "North Korea conducts nuclear test" }))).toBe(
         true,
       );
       expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "Russia raises nuclear alert level" }))).toBe(
         true,
       );
-      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "북한 핵 위협 고조" }))).toBe(true);
       expect(
         isCriticalMilitaryAlarmAlert(
           alertOf({ title: "Russian drone strikes Zaporizhzhia nuclear plant" }),
@@ -250,6 +249,29 @@ describe("초긴급 지정학 속보 판정 — isCriticalMilitaryAlarmAlert", (
       expect(
         isCriticalMilitaryAlarmAlert(alertOf({ title: "Ukrainian forces shell border village, unconfirmed report" })),
       ).toBe(false);
+    });
+
+    it("핵 위협·우려 — 예고·전망 검사가 핵 판정보다 먼저라 초긴급이 아니다", () => {
+      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "North Korea's nuclear threat grows" }))).toBe(
+        false,
+      );
+      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "이란 핵 위협 고조" }))).toBe(false);
+      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "북한 핵 위협 고조" }))).toBe(false);
+      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "Iran's nuclear threat is growing" }))).toBe(
+        false,
+      );
+    });
+
+    it("strikes/struck/targeted 맨낱말 — 무역·시세 「타격」 기사는 초긴급이 아니다", () => {
+      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "China strikes back at US tariffs" }))).toBe(
+        false,
+      );
+      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "Oil strikes new high on OPEC output cuts" }))).toBe(
+        false,
+      );
+      expect(isCriticalMilitaryAlarmAlert(alertOf({ title: "Taiwan targeted by new US chip export curbs" }))).toBe(
+        false,
+      );
     });
 
     it("경제적 타격처럼 무력 충돌이 아닌 표현", () => {

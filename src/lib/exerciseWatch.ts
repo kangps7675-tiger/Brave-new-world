@@ -35,9 +35,9 @@ const CIVIL_DRILL =
 /** 해설·논평·인터뷰 — 사건 보도가 아니다. `how`·`what … reveals/shows/signal`·`takeaways`·한국어 분석 표지를 포함한다. */
 const ANALYSIS =
   /분석|전망|논평|사설|칼럼|인터뷰|기고|해설|우려|비판|반발|논란|비난|질문|왜\s|이유는|어떻게|무엇을|비결|역량|시사점|특집|기획기사|오피니언|\banalysis\b|\bopinion\b|\bexplainer\b|\bexplained\b|\bwhat to know\b|\bwhy\b|\bhow\b|\bwhat\b[^?]{0,100}?\b(?:reveals?|shows?|signals?|means?|spells?|tells)\b|\bcould mean\b|\btakeaways?\b|\bimplications?\b/i;
-/** 판매·도입·개발·장비/시스템 소개 — 훈련이 아니다 */
+/** 판매·도입·계약·예산 — 훈련이 아니다 (장비·시스템 낱말은 isExerciseAnalysisOrGearTitle이 훈련 동사 동반 여부까지 본다) */
 const PROCUREMENT =
-  /수출|도입|구매|계약|양산|납품|판매|예산|조달|현대화\s*사업|개발\s*완료|\bsale\b|\bdeal\b|\bcontract\b|\bprocure|\bbudget\b|\bsystems?\b|\bnetworks?\b|\bsoftware\b|data[-\s]?sharing|\bcapabilit(?:y|ies)\b|\bcombat\s+edge\b|\bboosting\b/i;
+  /수출|도입|구매|계약|양산|납품|판매|예산|조달|현대화\s*사업|개발\s*완료|\bsale\b|\bdeal\b|\bcontract\b|\bprocure|\bbudget\b/i;
 /** 계획·검토 단계 — 공식 발표가 아니면 지도에 올리지 않는다 */
 const PLAN_ONLY =
   /전환할|계획|검토|논의|추진|방침|예고|할 것|하겠|겠다|\bplans?\b|\bplanning\b|\bweighs\b|\bconsider|\bto oust\b/i;
