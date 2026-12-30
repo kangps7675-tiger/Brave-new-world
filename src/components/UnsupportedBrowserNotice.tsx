@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { WebglSupport } from "@/lib/webglSupport";
+import { hadRecentWebglContextLoss } from "@/lib/webglRecovery";
 import { zc } from "@/lib/uiStack";
 import { formatCaseTime } from "@/lib/landingLiveCase";
 import { flashVerdictLabel, type FlashVerdict } from "@/lib/news/flashVerdict";
@@ -78,6 +79,8 @@ const COPY = {
       "브라우저에서 WebGL이 꺼져 있거나 차단되어 있습니다. 3D 지도는 WebGL 없이는 동작하지 않습니다.",
     whyLegacy:
       "이 브라우저는 WebGL 1까지만 지원합니다. 지도 엔진(MapLibre GL v5)은 WebGL 2가 필요합니다.",
+    whyAfterLoss:
+      "조금 전 그래픽이 멈춘 뒤 브라우저가 이 사이트의 3D 그래픽을 막았을 수 있습니다. 브라우저 창을 모두 닫고 다시 열면 대개 돌아옵니다.",
     howTitle: "해결 방법",
     how: [
       "Chrome · Edge · Firefox 최신 버전, 또는 Safari 15 이상으로 접속",
@@ -98,6 +101,8 @@ const COPY = {
       "WebGL is disabled or blocked in this browser. The 3D map cannot run without it.",
     whyLegacy:
       "This browser supports WebGL 1 only. The map engine (MapLibre GL v5) requires WebGL 2.",
+    whyAfterLoss:
+      "The graphics stopped a moment ago, and the browser may have blocked 3D graphics for this site. Closing every browser window and reopening usually brings it back.",
     howTitle: "How to fix",
     how: [
       "Use a recent Chrome, Edge, or Firefox — or Safari 15+",
@@ -118,7 +123,11 @@ export function UnsupportedBrowserNotice({ support }: Props) {
   const [briefs, setBriefs] = useState<Brief[] | null>(null);
   const [briefFailed, setBriefFailed] = useState(false);
 
+  const [afterLoss, setAfterLoss] = useState(false);
+
   useEffect(() => setLang(detectLang()), []);
+  /** 같은 탭에서 방금 지도가 그래픽을 잃었다면 그 이유를 먼저 말한다(2026-12-30) */
+  useEffect(() => setAfterLoss(hadRecentWebglContextLoss()), []);
 
   /**
    * 지도는 못 그려도 데이터는 준다. 실패해도 조용히 넘어간다 —
@@ -149,7 +158,7 @@ export function UnsupportedBrowserNotice({ support }: Props) {
   }, []);
 
   const c = COPY[lang];
-  const why = support === "webgl1" ? c.whyLegacy : c.whyNone;
+  const why = afterLoss ? c.whyAfterLoss : support === "webgl1" ? c.whyLegacy : c.whyNone;
 
   return (
     <div className={`fixed inset-0 ${zc("toast")} overflow-y-auto bg-[#04070f] text-slate-100`}>

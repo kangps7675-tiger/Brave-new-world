@@ -15,7 +15,18 @@ import { useEffect, useState } from "react";
 
 const RETRY_AFTER_MS = 3_000;
 
-export function WebglContextLostOverlay({ onRetry }: { onRetry: () => void }) {
+/**
+ * `gpuBlocked`(2026-12-30): 되살아나지도 않고 새 WebGL2도 안 열리는 경우. GPU가 멈춘 직후
+ * Chrome이 이 사이트의 3D 그래픽을 막았을 수 있다. 지도는 몇 초마다 다시 재 보고 열리면 스스로
+ * 새로 연다. 버튼은 바로 보여 주고, 계속 안 되면 브라우저를 다시 여는 길을 알려 준다.
+ */
+export function WebglContextLostOverlay({
+  onRetry,
+  gpuBlocked = false,
+}: {
+  onRetry: () => void;
+  gpuBlocked?: boolean;
+}) {
   const [showRetry, setShowRetry] = useState(false);
   const [lang, setLang] = useState<"ko" | "en">("ko");
 
@@ -27,7 +38,7 @@ export function WebglContextLostOverlay({ onRetry }: { onRetry: () => void }) {
     return () => window.clearTimeout(id);
   }, []);
 
-  const copy =
+  const base =
     lang === "ko"
       ? {
           title: "지도를 다시 불러오는 중",
@@ -41,6 +52,18 @@ export function WebglContextLostOverlay({ onRetry }: { onRetry: () => void }) {
           slow: "Recovery is taking longer than expected.",
           retry: "Reload",
         };
+  const blocked =
+    lang === "ko"
+      ? {
+          title: "그래픽이 멈췄습니다",
+          body: "브라우저가 이 사이트의 3D 그래픽을 잠시 막았을 수 있습니다. 풀리면 지도를 자동으로 다시 엽니다. 계속 안 되면 브라우저 창을 모두 닫고 다시 열어 주세요.",
+        }
+      : {
+          title: "Graphics stopped",
+          body: "The browser may have paused 3D graphics for this site. The map reopens on its own once it's back. If it stays stuck, close every browser window and reopen.",
+        };
+  const copy = gpuBlocked ? { ...base, title: blocked.title, body: blocked.body, slow: blocked.body } : base;
+  const retryVisible = showRetry || gpuBlocked;
 
   return (
     <div
@@ -54,9 +77,9 @@ export function WebglContextLostOverlay({ onRetry }: { onRetry: () => void }) {
       />
       <p className="text-sm font-semibold text-slate-100">{copy.title}</p>
       <p className="max-w-xs text-xs leading-relaxed text-slate-400">
-        {showRetry ? copy.slow : copy.body}
+        {retryVisible ? copy.slow : copy.body}
       </p>
-      {showRetry ? (
+      {retryVisible ? (
         <button
           type="button"
           onClick={onRetry}

@@ -154,6 +154,11 @@ export type ResolveWebglOptions = {
   wait?: (ms: number) => Promise<void>;
   /** 중간에 그만둘지(컴포넌트가 내려갔을 때) */
   isCancelled?: () => boolean;
+  /**
+   * 캐시된 WebGL2 성공을 믿지 않고 지금 새로 만들어 본다.
+   * 쓰던 지도가 컨텍스트를 잃은 뒤, 새로 열어도 되는지 확인할 때 쓴다.
+   */
+  fresh?: boolean;
 };
 
 function defaultWait(ms: number): Promise<void> {
@@ -171,7 +176,7 @@ export async function resolveWebglSupport(options: ResolveWebglOptions = {}): Pr
   const wait = options.wait ?? defaultWait;
 
   // 이미 WebGL2를 확인했으면 다시 만들지 않는다
-  if (cached === "webgl2") return cached;
+  if (cached === "webgl2" && !options.fresh) return cached;
 
   let best = run();
   remember(best);
