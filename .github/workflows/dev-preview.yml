@@ -1,0 +1,42 @@
+name: dev 미리보기 만들기
+
+# dev(개발자 확인용)의 지금 코드를 Vercel 미리보기로 한 번 빌드한다(2026-12-25, 필성 결정).
+# dev는 합칠 때마다 자동으로 빌드하지 않는다(vercel.json "dev": false). 화면을 보고 싶을 때만
+# Actions 탭에서 이 워크플로를 고르고 Run workflow를 누른다. 빌드 한 번은 약 30 CPU분(약 10센트)이다.
+#
+# 주소: https://brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app
+#   빌드가 끝나면(2~4분) 이 주소가 새 dev 코드를 보여 준다. Vercel 로그인한 계정으로만 열린다(배포 보호).
+#   마지막 dev 미리보기 뒤로 문서·테스트만 바뀌었으면 Vercel이 빌드를 건너뛰고 이전 미리보기를 그대로 둔다.
+#
+# 필요한 시크릿: VERCEL_DEV_DEPLOY_HOOK
+#   Vercel → brave-new-world → Settings → Git → Deploy Hooks 에서 dev 브랜치 훅을 만들고,
+#   그 주소를 GitHub 저장소 Settings → Secrets and variables → Actions → Repository secrets 에 넣는다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      DEPLOY_HOOK: ${{ secrets.VERCEL_DEV_DEPLOY_HOOK }}
+    steps:
+      - name: 배포 훅 확인
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::error title=VERCEL_DEV_DEPLOY_HOOK 없음::Vercel에서 dev 브랜치 배포 훅을 만들어 Repository secrets에 넣은 뒤 다시 누르세요."
+            exit 1
+          fi
+
+      - name: dev 미리보기 빌드 부르기
+        run: |
+          curl -fsS -X POST "$DEPLOY_HOOK" -o /tmp/hook.json
+          node -e 'const j=require("/tmp/hook.json"); console.log(`Vercel 빌드 접수: ${j?.job?.state ?? "알 수 없음"}`)'
+          echo "::notice title=dev 미리보기::2~4분 뒤 https://brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app 에서 보세요."

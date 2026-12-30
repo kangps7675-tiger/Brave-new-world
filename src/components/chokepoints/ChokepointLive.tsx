@@ -8,6 +8,7 @@ import { aisShadowTargetForSlug } from "@/lib/aisShadowCrossObservation";
 import { AisShadowCrossObservationCard } from "@/components/globe/AisShadowCrossObservationCard";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
+import { ChokepointLoadingSkeleton } from "./ChokepointLoadingSkeleton";
 
 /**
  * 길목 하나에 모이는 «지금» — 이 길목 이름이 들어간 최신 속보와 예측 시장.
@@ -50,7 +51,11 @@ export default function ChokepointLive({ cp }: { cp: Pick<Chokepoint, "name" | "
   const shadowTarget = aisShadowTargetForSlug(cp.slug);
 
   return (
-    <section className="mt-12" data-chokepoint-live>
+    <section
+      className="mt-12"
+      data-chokepoint-live
+      aria-busy={news.state === "loading" || markets.state === "loading"}
+    >
       <h2 className="text-xl font-semibold text-white">{en ? "Right now" : "지금 이 길목"}</h2>
       {shadowTarget ? (
         <div className="mt-4" data-chokepoint-ais-shadow>
@@ -65,7 +70,7 @@ export default function ChokepointLive({ cp }: { cp: Pick<Chokepoint, "name" | "
 
       <h3 className="mt-5 text-sm font-medium text-white/80">{en ? "Latest news" : "최신 속보"}</h3>
       {news.state === "loading" ? (
-        <p className="mt-2 text-sm text-white/40">{en ? "Loading…" : "불러오는 중"}</p>
+        <ChokepointLoadingSkeleton lines={3} />
       ) : news.state === "failed" ? (
         <p className="mt-2 text-sm text-white/50">{en ? "Could not load the news stream." : "속보를 받지 못했습니다."}</p>
       ) : news.data.length === 0 ? (
@@ -89,7 +94,7 @@ export default function ChokepointLive({ cp }: { cp: Pick<Chokepoint, "name" | "
 
       <h3 className="mt-6 text-sm font-medium text-white/80">{en ? "Prediction markets" : "예측 시장"}</h3>
       {markets.state === "loading" ? (
-        <p className="mt-2 text-sm text-white/40">{en ? "Loading…" : "불러오는 중"}</p>
+        <ChokepointLoadingSkeleton lines={3} />
       ) : markets.state === "failed" ? (
         <p className="mt-2 text-sm text-white/50">{en ? "Could not load markets." : "예측 시장을 받지 못했습니다."}</p>
       ) : markets.data.length === 0 ? (

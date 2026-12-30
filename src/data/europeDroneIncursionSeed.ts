@@ -27,6 +27,13 @@ export type EuropeDroneIncident = {
   /** 0–1 · 리플 세기 (사건 중요도·빈도 근사) */
   intensity: number;
   sourceUrl?: string;
+  /** 일시 — 원문 제목·본문에 적힌 날짜만 옮긴다(없으면 미확인) */
+  dateKo?: string;
+  dateEn?: string;
+  /** 라이브 GDELT 매칭의 사건 시각(ISO) — 시드 앵커는 없음 */
+  occurredAt?: string | null;
+  /** 원본에 명시된 드론 수치가 있을 때만 */
+  droneCount?: number | null;
 };
 
 export const DRONE_INCIDENT_KIND_LABEL = {
@@ -53,6 +60,8 @@ export const EUROPE_DRONE_INCIDENTS: EuropeDroneIncident[] = [
       "Article 4 consultations and Operation Eastern Sentry.",
     intensity: 1,
     sourceUrl: "https://en.wikipedia.org/wiki/2025_Russian_drone_incursion_into_Poland",
+    dateKo: "2025-09-09 ~ 09-10",
+    dateEn: "9-10 Sep 2025",
   },
   {
     id: "ed-romania-tulcea",
@@ -66,6 +75,8 @@ export const EUROPE_DRONE_INCIDENTS: EuropeDroneIncident[] = [
     intensity: 0.85,
     sourceUrl:
       "https://www.diplomatie.gouv.fr/en/presse-et-ressources/decouvrir-et-informer/actualites/roumanie-violation-de-l-espace-aerien-par-un-drone-russe",
+    dateKo: "2025-09",
+    dateEn: "Sep 2025",
   },
   {
     id: "ed-baltic-states",
@@ -82,6 +93,8 @@ export const EUROPE_DRONE_INCIDENTS: EuropeDroneIncident[] = [
       "(Russian vs. stray Ukrainian-origin drones) varies by report, unconfirmed.",
     intensity: 0.7,
     sourceUrl: "https://en.wikipedia.org/wiki/2026_Ukrainian_drone_incursions_into_the_Baltic_states_and_Finland",
+    dateKo: "미확인 (원문 문서: 2026 Baltic·Finland 침입 보고)",
+    dateEn: "Unconfirmed (source: 2026 Baltic/Finland incursion reports)",
   },
   {
     id: "ed-moldova-corridor",
@@ -106,6 +119,8 @@ export const EUROPE_DRONE_INCIDENTS: EuropeDroneIncident[] = [
       "border, prompting a temporary airspace restriction over northern/central Moldova.",
     intensity: 0.7,
     sourceUrl: "https://ua.news/en/world/moldova-povidomila-pro-60-porushen-povitrianogo-prostoru-z-boku-rf",
+    dateKo: "2022~ · 2026-05-13 남하",
+    dateEn: "since 2022 · 13 May 2026 crossing",
   },
   {
     id: "ed-denmark-airports",
@@ -123,6 +138,8 @@ export const EUROPE_DRONE_INCIDENTS: EuropeDroneIncident[] = [
       "but named no perpetrator.",
     intensity: 0.75,
     sourceUrl: "https://en.wikipedia.org/wiki/2025_European_drone_sightings",
+    dateKo: "2025-09-22 ~ 09-27",
+    dateEn: "22-27 Sep 2025",
   },
   {
     id: "ed-germany-munich",
@@ -135,6 +152,8 @@ export const EUROPE_DRONE_INCIDENTS: EuropeDroneIncident[] = [
     bodyEn: "Two separate drone-sighting suspensions within 24 hours affecting thousands of passengers; unattributed.",
     intensity: 0.72,
     sourceUrl: "https://en.wikipedia.org/wiki/2025_European_drone_sightings",
+    dateKo: "2025-10-04",
+    dateEn: "4 Oct 2025",
   },
   {
     id: "ed-belgium-netherlands-bases",

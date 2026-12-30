@@ -26,6 +26,8 @@ export type RussiaStrikeIncident = {
   bodyEn: string;
   /** 0–1 · 리플 세기 (보도 빈도·중요도 근사) */
   intensity: number;
+  /** 라이브 GDELT 매칭의 사건 시각(ISO) — 시드 앵커는 없음(추측 금지, 미확인) */
+  occurredAt?: string | null;
 };
 
 export const RUSSIA_STRIKE_KIND_LABEL = {

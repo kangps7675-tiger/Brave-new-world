@@ -269,9 +269,9 @@ export const FREESOUND_CC0_LINK_REQUESTS: readonly FreesoundLinkRequest[] = [
     license: "Freesound · CC0 / US Government Public Domain",
     licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     url: "https://freesound.org/people/qubodup/sounds/184357/",
-    usageKo: "지정학 Flash 경보 — 4초 모스 «FLASH»와 동시 재생 (/sounds/military-alarm.mp3)",
+    usageKo: "초긴급 지정학 Flash 경보(직접 타격·도시 함락·핵·수렴 경보 등, 30분 쿨다운) — 4초 모스 «FLASH»와 동시 재생 (/sounds/military-alarm.mp3)",
     usageEn:
-      "Geopolitical Flash alert — played with the 4-second FLASH morse (/sounds/military-alarm.mp3)",
+      "Critical geopolitical Flash alert only (direct strikes, city falls, nuclear, convergence alerts; 30-minute cooldown) — played with the 4-second FLASH morse (/sounds/military-alarm.mp3)",
   },
 ] as const;
 

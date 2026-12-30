@@ -16,6 +16,7 @@ import {
 import type { PolymarketListPayload } from "@/lib/polymarket/types";
 import { recordLivePacket } from "@/lib/liveTelemetry";
 import { recordWsFailed, recordWsOpened, wsAllowed } from "@/lib/polymarket/wsBreaker";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 /**
  * Polymarket market 채널 일괄 구독.
@@ -156,13 +157,13 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
         if (ids.length <= BOOK_POLL_MAX_ASSETS) {
           // 한두 마켓만 볼 때는 호가창을 그대로 받아 온다
           for (const id of ids) {
-            const res = await fetch(`/api/polymarket/book?tokenId=${id}`);
-            const json = (await res.json()) as {
+            // 호가창 컴포넌트(usePolymarketBook)와 같은 주소 — 5초 안의 같은 요청은 공유 캐시에서 쓴다
+            const json = await fetchClientJson<{
               book?: { mid: number | null } | null;
               fetchedAt?: string | null;
               source?: string;
               stale?: boolean;
-            } | null;
+            }>(`/api/polymarket/book?tokenId=${id}`, { ttlMs: 5_000 });
             if (disposed) return;
             if (json?.book) {
               const prev = assets.get(id) ?? EMPTY_ASSET;
@@ -187,10 +188,10 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
           }
         } else {
           // 20건을 한 번에 훑을 때는 토큰마다 묻지 않고 목록 하나를 받는다
-          const res = await fetch("/api/polymarket?limit=20");
-          const json = (await res.json()) as PolymarketListPayload;
+          // 목록(usePolymarketMarketsFeed)과 같은 주소 — 10초 안의 같은 요청은 공유 캐시에서 쓴다
+          const json = await fetchClientJson<PolymarketListPayload>("/api/polymarket?limit=20", { ttlMs: 10_000 });
           if (disposed) return;
-          if (json.ok === false && !(json.markets && json.markets.length > 0)) return;
+          if (!json || (json.ok === false && !(json.markets && json.markets.length > 0))) return;
           const at = responseTimeSec(json.fetchedAt);
           const stale = json.source === "stale" || json.source === "error";
           for (const market of json.markets ?? []) {

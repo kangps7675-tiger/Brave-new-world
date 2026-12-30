@@ -10,6 +10,8 @@ import {
   resolveFreesoundPreview,
   resolvePreviewForEvent,
 } from "@/lib/freesound";
+import { isCommercialAudioAllowed } from "@/lib/commercial/audioLicenseGate";
+import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -114,6 +116,14 @@ export async function GET(req: NextRequest) {
   try {
     const eventId = req.nextUrl.searchParams.get("eventId")?.trim() || "";
     const queryParam = req.nextUrl.searchParams.get("query")?.trim() || "";
+
+    // 상업 티어(허가 스위치 없음) — CC BY-NC 음원 5개는 업스트림을 부르지 않고 막는다(노란불 2)
+    if (eventId && isAudioEventId(eventId) && !isCommercialAudioAllowed(eventId)) {
+      return NextResponse.json(
+        { error: "license_required", reason: "license_required", eventId },
+        { status: 403, headers: NO_STORE_HEADERS },
+      );
+    }
 
     if (eventId && isAudioEventId(eventId)) {
       const def = AUDIO_MANIFEST[eventId] as AudioEventDef;

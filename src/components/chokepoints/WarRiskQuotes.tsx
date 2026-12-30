@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLandingLanguage } from "@/lib/landingLanguage";
+import { ChokepointLoadingSkeleton } from "@/components/chokepoints/ChokepointLoadingSkeleton";
 
 /**
  * 초크포인트 페이지 — "보도 기준" 전쟁위험 보험료.
@@ -77,12 +78,12 @@ export default function WarRiskQuotes({ slug }: { slug: string }) {
     null;
 
   return (
-    <section className="mt-12">
+    <section className="mt-12" aria-busy={quotes === null}>
       <h2 className="text-xl font-semibold text-white">War-risk insurance, as reported</h2>
       <p className="mt-1 text-sm text-white/45">{en ? "War-risk premium, as reported" : "보도 기준 전쟁위험 보험료"}</p>
 
       {quotes === null ? (
-        <p className="mt-4 text-sm text-white/40">Loading…</p>
+        <ChokepointLoadingSkeleton className="mt-4" lines={4} />
       ) : quotes.length === 0 ? (
         <p className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/50">
           No premium figure has been reported for this area in the last 180 days.

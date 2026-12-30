@@ -11,10 +11,18 @@ import {
   type ChartTimeframeKey,
 } from "@/lib/chartRanges";
 import { useM2Liquidity } from "@/components/globe/macro/useM2Liquidity";
-import { sparklinePoints } from "@/lib/breakingMarketLink";
+import { TrendSparkline } from "@/components/globe/charts/TrendSparkline";
+import { useTrendHover } from "@/components/globe/charts/useTrendHover";
+import { TrendTooltip } from "@/components/globe/charts/TrendTooltip";
+import {
+  buildTrendSegments,
+  buildTrendTooltip,
+  trendColorForDirection,
+  type TrendPoint,
+} from "@/lib/trendChart";
 import {
   M2_SERIES_URL,
-  yoySparklineFromSeries,
+  yoyPointsFromSeries,
   type M2LiquidityPayload,
   type M2SeriesPoint,
 } from "@/lib/m2Liquidity";
@@ -33,8 +41,8 @@ export const M2_CHART_VIEWBOX = { width: 300, height: 84 } as const;
 
 const UP = "#34d399";
 const DOWN = "#ef4444";
-const AMBER = "#f59e0b";
 const MUTED = "#64748b";
+const EMPTY_AXIS: number[] = [];
 
 const M2_PAD = { padLeft: 4, padRight: 42, padTop: 8, padBottom: 12 } as const;
 
@@ -176,10 +184,52 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
   const shown = sliced.length >= 2 ? sliced : history;
   const spanMs = dataSpanMsFromDates(history.map((point) => point.date));
   const tfLabel = chartTimeframeLabel(timeframe, lang);
-  const geometry = m2ChartGeometry(shown);
-  const yoySpark = yoySparklineFromSeries(payload.series);
-  const yoyPts = yoySpark.length >= 2 ? sparklinePoints(yoySpark, 46, 14, 1.5) : null;
-  const stroke = payload.yoyPct == null ? MUTED : payload.yoyPct >= 0 ? UP : DOWN;
+  /* 2026-12-27 필성 지시: 선은 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강. 호버 툴팁은 시각·값·직전 대비 */
+  const finiteShown = shown.filter((point) => Number.isFinite(point.valueTrillion));
+  const geometry = m2ChartGeometry(finiteShown);
+  const chartPoints: TrendPoint[] = finiteShown.map((point) => ({
+    value: point.valueTrillion,
+    date: formatM2Month(point.date),
+  }));
+  const chartXs = geometry ? geometry.points.map((point) => point.x) : EMPTY_AXIS;
+  const chartYs = geometry ? geometry.points.map((point) => point.y) : EMPTY_AXIS;
+  const {
+    hover,
+    onMouseMove,
+    onMouseLeave,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave,
+  } = useTrendHover(chartXs, chartYs);
+  const segments = geometry
+    ? buildTrendSegments(geometry.points.map((point) => ({ x: point.x, y: point.y, value: point.value })))
+    : [];
+  const firstValue = chartPoints[0]?.value ?? null;
+  const lastValue = chartPoints[chartPoints.length - 1]?.value ?? null;
+  const areaDirection =
+    firstValue == null || lastValue == null || firstValue === lastValue
+      ? "flat"
+      : lastValue > firstValue
+        ? "up"
+        : "down";
+  const areaColor = trendColorForDirection(areaDirection);
+  const lastSegmentColor = segments.length > 0 ? segments[segments.length - 1]!.color : MUTED;
+  const yoyPoints: TrendPoint[] = yoyPointsFromSeries(payload.series).map((point) => ({
+    value: point.value,
+    date: formatM2Month(point.date),
+  }));
+  const hoverTip = hover
+    ? buildTrendTooltip({
+        points: chartPoints,
+        index: hover.index,
+        formatValue: (value) => `$${value.toFixed(2)}T`,
+        formatDelta: (delta) => `${delta > 0 ? "+" : delta < 0 ? "-" : ""}$${Math.abs(delta).toFixed(2)}T`,
+        lang,
+      })
+    : null;
+  const yoyStroke = payload.yoyPct == null ? MUTED : payload.yoyPct >= 0 ? UP : DOWN;
   const yoyTone = payload.yoyPct == null ? "text-cv-termMuted" : payload.yoyPct >= 0 ? "text-cv-up" : "text-cv-down";
   const firstDate = shown[0]?.date ?? "";
   const lastDate = shown[shown.length - 1]?.date ?? latest.date;
@@ -225,11 +275,18 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
               : `미국 M2 통화량 ${tfLabel} 추이 (월간 ${shown.length}점), 최신 ${formatM2Trillion(latest.valueTrillion)}`
           }
           className="mt-1 block overflow-visible"
+          onMouseMove={onMouseMove}
+          onMouseLeave={onMouseLeave}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onPointerLeave={onPointerLeave}
         >
           <defs>
             <linearGradient id="m2-liquidity-area-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
-              <stop offset="100%" stopColor={stroke} stopOpacity="0.02" />
+              <stop offset="0%" stopColor={areaColor} stopOpacity="0.2" />
+              <stop offset="100%" stopColor={areaColor} stopOpacity="0.02" />
             </linearGradient>
           </defs>
           <line
@@ -251,16 +308,48 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
             strokeDasharray="2 2"
           />
           <path d={geometry.areaPath} fill="url(#m2-liquidity-area-fill)" data-m2-area />
-          <path
-            d={geometry.linePath}
-            fill="none"
-            stroke={stroke}
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            data-m2-line
-          />
-          <circle cx={geometry.last.x} cy={geometry.last.y} r="2" fill={stroke} />
+          <g data-m2-line>
+            {segments.map((segment) => (
+              <line
+                key={segment.index}
+                x1={segment.x1.toFixed(2)}
+                y1={segment.y1.toFixed(2)}
+                x2={segment.x2.toFixed(2)}
+                y2={segment.y2.toFixed(2)}
+                stroke={segment.color}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                data-trend-segment={segment.direction}
+                data-trend-from={segment.from}
+                data-trend-to={segment.to}
+              />
+            ))}
+          </g>
+          <circle cx={geometry.last.x} cy={geometry.last.y} r="2" fill={lastSegmentColor} />
+          {hover && geometry.points[hover.index] ? (
+            <g data-m2-hover>
+              <line
+                data-m2-crosshair
+                x1={geometry.points[hover.index]!.x}
+                x2={geometry.points[hover.index]!.x}
+                y1={geometry.plot.top}
+                y2={geometry.plot.bottom}
+                stroke="#94a3b8"
+                strokeOpacity="0.5"
+                strokeWidth="1"
+                strokeDasharray="2 2"
+              />
+              <circle
+                data-m2-hover-dot
+                cx={geometry.points[hover.index]!.x}
+                cy={geometry.points[hover.index]!.y}
+                r="2.6"
+                fill={segments[hover.index - 1]?.color ?? MUTED}
+                stroke="#02040a"
+                strokeWidth="1"
+              />
+            </g>
+          ) : null}
           <text
             x={geometry.plot.left + 1}
             y={geometry.plot.top + 8}
@@ -283,7 +372,7 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
             x={M2_CHART_VIEWBOX.width - 1}
             y={Math.min(Math.max(geometry.last.y + 3, geometry.plot.top + 8), geometry.plot.bottom)}
             textAnchor="end"
-            fill={stroke}
+            fill={yoyStroke}
             fontSize="8"
             fontWeight="700"
             fontFamily="ui-monospace, SFMono-Regular, monospace"
@@ -311,20 +400,25 @@ function M2LiquidityContent({ en, payload }: { en: boolean; payload: M2Liquidity
           </text>
         </svg>
       ) : null}
+      {hover && hoverTip ? (
+        <TrendTooltip anchor={hover} tip={hoverTip} lang={en ? "en" : "ko"} />
+      ) : null}
 
       <div className="mt-1 flex items-center gap-1.5" data-m2-yoy-row>
         <span className={DESK_LABEL}>{en ? "YoY %" : "전년 대비 %"}</span>
-        {yoyPts ? (
-          <svg width={46} height={14} viewBox="0 0 46 14" className="shrink-0" aria-hidden data-m2-yoy-spark>
-            <polyline
-              fill="none"
-              stroke={AMBER}
-              strokeWidth="1.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points={yoyPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
-            />
-          </svg>
+        {yoyPoints.length >= 2 ? (
+          <TrendSparkline
+            points={yoyPoints}
+            width={46}
+            height={14}
+            pad={1.5}
+            lineWidth={1.3}
+            lang={en ? "en" : "ko"}
+            formatValue={(value) => `${value.toFixed(2)}%`}
+            formatDelta={(delta) => `${delta > 0 ? "+" : delta < 0 ? "-" : ""}${Math.abs(delta).toFixed(2)}%p`}
+            className="shrink-0"
+            dataAttrs={{ "data-m2-yoy-spark": "" }}
+          />
         ) : null}
         {payload.yoyBase ? (
           <span className={`${DESK_NUM} ml-auto whitespace-nowrap text-micro text-cv-termMuted`} data-m2-yoy-base>

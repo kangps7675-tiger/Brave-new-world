@@ -7,7 +7,7 @@ import {
 } from "@/data/axisNetwork";
 import { corridorStatusLabel } from "@/data/strategicCorridors";
 import type { SelectedAxisLink } from "@/lib/axisLinkSelection";
-import { SIPRI_ARMS_LENS_ENABLED } from "@/lib/licensing/sipriPolicy";
+import { isSipriArmsLensActive } from "@/lib/licensing/sipriPolicy";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { zc } from "@/lib/uiStack";
 
@@ -27,7 +27,7 @@ function bodyFor(link: SelectedAxisLink, lang: "ko" | "en"): string {
       ? "Mapped corridor still under construction — shown without completion glint."
       : "실측 회랑이지만 아직 건설중 — 완공 글린트 없이 표시합니다.";
   }
-  if (link.mode === "arms" && SIPRI_ARMS_LENS_ENABLED) {
+  if (link.mode === "arms" && isSipriArmsLensActive()) {
     return lang === "en"
       ? "Dashed arc · registered conventional transfer summary between axis partners."
       : "점선 · 축 파트너 사이 등록된 재래식 이전 요약입니다.";
@@ -44,7 +44,7 @@ function primaryCta(
   kind: AxisRelationKind | null,
   mode: "network" | "arms",
 ): "hub" | "arms" | "news" | "deals" {
-  if (SIPRI_ARMS_LENS_ENABLED) {
+  if (isSipriArmsLensActive()) {
     if (mode === "arms") return "deals";
     if (kind === "arms") return "arms";
   }
@@ -82,7 +82,7 @@ export function AxisLinkChip({
   return (
     <aside
       id="axis-link-chip"
-      className={`pointer-events-auto absolute right-3 top-20 ${zc("panel")} w-[min(92vw,300px)] overflow-hidden rounded-xl border border-violet-300/25 bg-[#120e18]/92 shadow-2xl`}
+      className={`pointer-events-auto absolute right-3 top-20 ${zc("panel")} w-[min(92vw,300px)] overflow-hidden rounded-xl border border-violet-300/25 bg-[#120e18] shadow-2xl`}
     >
       <div className="flex items-start justify-between gap-2 border-b border-violet-200/10 px-3 py-2">
         <div className="min-w-0">

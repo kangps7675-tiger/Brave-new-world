@@ -57,6 +57,7 @@ export function toPublicTelegramAlert(alert: TelegramAlert): TelegramPublicAlert
       placeLabel: alert.placeLabel ?? null,
       placeLat: alert.placeLat ?? null,
       placeLng: alert.placeLng ?? null,
+      placePrecision: alert.placePrecision ?? null,
       textTruncated: true,
     };
   }
@@ -78,6 +79,7 @@ export function toPublicTelegramAlert(alert: TelegramAlert): TelegramPublicAlert
     placeLabel: hit?.label ?? null,
     placeLat: hit?.lat ?? null,
     placeLng: hit?.lng ?? null,
+    placePrecision: hit?.precision ?? null,
     textTruncated: truncated || undefined,
   };
 }

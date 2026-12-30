@@ -100,7 +100,7 @@ export function ModePickerOverlay({
       aria-modal="true"
       aria-labelledby="mode-picker-title"
     >
-      <div className="my-auto w-full max-w-2xl rounded-2xl border border-orange-400/20 bg-[#0a1428]/95 p-6 shadow-2xl sm:p-8">
+      <div className="my-auto w-full max-w-2xl rounded-2xl border border-orange-400/20 bg-[#0a1428] p-6 shadow-2xl sm:p-8">
         <p className="text-center text-meta font-medium tracking-[0.28em] text-orange-200/75 sm:tracking-[0.36em]">
           {brandName(lang)}
         </p>

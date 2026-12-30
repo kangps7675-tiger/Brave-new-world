@@ -7,6 +7,9 @@
  *  - FRED (WALCL · BAMLH0A0HYM2 · T10Y2Y · DFII10 · T10YIE): 서버 `FRED_API_KEY`가 있으면
  *    api.stlouisfed.org를 쓰고, 없거나 실패하면 키 없이 열리는 fredgraph.csv로 폴백한다.
  *  - Yahoo Finance chart: ^MOVE · HG=F · GC=F (1년 일봉).
+ *    COMMERCIAL-WARNING(yahoo-finance) — 노란불 4. 비상업 약관 소스라 상업 티어에서는 일부로 끄지 않는다.
+ *    유료 출시 전에 FRED 확대 + 유료 시세 라이선스로 교체할 것.
+ *    @see src/lib/commercial/yahooFinanceNotice.ts · docs/commercial-licensing.md
  *  - U.S. Treasury Fiscal Data: TGA 일간 잔액. FRBNY Markets Data: ON RRP 일간 낙찰액.
  *    둘 다 `dollarLiquidity.ts`의 파서를 그대로 쓴다.
  *

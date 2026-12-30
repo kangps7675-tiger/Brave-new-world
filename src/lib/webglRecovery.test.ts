@@ -23,6 +23,12 @@ describe("mapTileCacheCap", () => {
     expect(mapTileCacheCap(false)).toBe(TILE_CACHE_CAP_NORMAL);
     expect(TILE_CACHE_CAP_ULTRA_LITE).toBeLessThan(TILE_CACHE_CAP_NORMAL);
   });
+  it("일반/풀모드 상한은 64에서 36으로 낮춰 VRAM 상한을 약 44% 줄인다", () => {
+    expect(TILE_CACHE_CAP_NORMAL).toBe(36);
+    expect(TILE_CACHE_CAP_ULTRA_LITE).toBe(24);
+    expect((TILE_CACHE_CAP_NORMAL - TILE_CACHE_CAP_ULTRA_LITE) / 36).toBeLessThan(1);
+    expect(1 - TILE_CACHE_CAP_NORMAL / 64).toBeCloseTo(0.4375, 4);
+  });
 });
 
 describe("shouldAutoReloadAfterContextLoss", () => {

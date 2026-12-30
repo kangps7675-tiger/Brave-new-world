@@ -167,7 +167,7 @@ export function FirstSignalHeroView({
       aria-live="polite"
       aria-label={en ? "Lead signal" : "핵심 선행 신호"}
       className={`pointer-events-auto flex w-full max-w-[34rem] overflow-hidden rounded-[2px] border text-cv-termText shadow-[0_10px_28px_rgba(0,0,0,0.55)] ${
-        hasSignal ? "items-stretch border-cv-amber/55 bg-cv-termBg/95" : "items-center border-cv-termLine bg-cv-termBg/92 px-2.5 py-1.5"
+        hasSignal ? "items-stretch border-cv-amber/55 bg-cv-termBg" : "items-center border-cv-termLine bg-cv-termBg px-2.5 py-1.5"
       }`}
     >
       {hasSignal ? (

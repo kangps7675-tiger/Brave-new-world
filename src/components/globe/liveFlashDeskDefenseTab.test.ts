@@ -3,7 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { OfficialRecord } from "@/lib/officialRecords";
@@ -201,15 +201,11 @@ function desk(
   } = {},
 ): string {
   return renderToStaticMarkup(
-    createElement(LiveFlashDesk, {
+    createElement(SignalDrawerSections, {
       lang: props.lang ?? "ko",
       items: props.list ?? [flashItem],
       shipIds: new Set<string>(),
-      selectedId: null,
       onSelect: () => undefined,
-      onClose: () => undefined,
-      onBackToInbox: () => undefined,
-      onGoToLocation: () => undefined,
       initialSignalCategory: props.initialSignalCategory,
       defenseDocs: props.defenseDocs,
     }),
@@ -337,10 +333,10 @@ describe("국방부 행 · 정렬 · A4 열기", () => {
 /* ── 탭 UI ───────────────────────────────────────────────────────────── */
 
 describe("시그널 데스크 · 국방부 탭 UI", () => {
-  it("탭 순서 — 전체 → UKMTO → 국방부 → 거시·국채 → 에너지·해운 → 통상·제재 → 안보·전보", () => {
+  it("탭 순서 — 전체 → UKMTO → 국방부 → 군사동향 → 거시·국채 → 에너지·해운 → 통상·제재 → 안보·전보", () => {
     const html = desk({ defenseDocs: mixedDocs });
     const order = [...html.matchAll(/data-desk-cat-tab="([^"]+)"/g)].map((m) => m[1]);
-    expect(order).toEqual(["all", "ukmto", "defense", "macro", "energy", "trade", "security"]);
+    expect(order).toEqual(["all", "ukmto", "defense", "mil", "macro", "energy", "trade", "security"]);
     expect(html).toMatch(/data-desk-cat-tab="defense"[^>]*data-desk-cat-count="6"|data-desk-cat-count="6"[^>]*data-desk-cat-tab="defense"/);
     expect(html).toContain(DEFENSE_DESK_GUIDE.ko);
     expect(html).toContain(">국방부<");

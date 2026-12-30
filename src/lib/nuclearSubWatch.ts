@@ -299,17 +299,17 @@ const COUNTRY_NAME_RULES: ReadonlyArray<{ country: NuclearSubCountry; re: RegExp
 ];
 
 const PORT_VISIT_RE =
-  /\bport visit\b|\bport call\b|\barriv(?:es?|ed|ing)\b|\bcalls? (?:at|in|on)\b|\bsailed? into\b|\bsteamed? into\b|\bdocked\b|\bin port\b|\bvisit(?:s|ed|ing)?\b|입항|기항|도착|정박/i;
+  /\bport visit\b|\bport call\b|\barriv(?:es?|ed|ing)\b|\bcalls? (?:at|in|on)\b|\bsailed? into\b|\bsteamed? into\b|\bdocked\b|\bin port\b|입항|기항|도착|정박/i;
 const STRAIT_TRANSIT_RE =
-  /\btransit(?:s|ed|ing)?\b|\bpass(?:es|ed|ing)? through\b|\bthrough the .{0,40}strait\b|\bsailed? through\b|\bsurfac(?:ed|es|ing)\b|\bstrait(s)?\b|부상|통과|해협/i;
+  /\btransit(?:s|ed|ing)?\b|\bpass(?:es|ed|ing)? through\b|\bthrough the .{0,40}strait\b|\bsailed? through\b|\bsurfac(?:ed|es|ing)\b|(?:해협|해역)[^.]{0,12}(?:통과|부상)|(?:통과|부상)[^.]{0,12}(?:해협|해역)/i;
 const SATELLITE_RE =
   /\bsatellite (?:imagery|image|images|photos?|pictures?)\b|\bsatellite[- ]imagery\b|위성\s*(?:사진|영상|이미지)/i;
 const ANNOUNCEMENT_RE =
-  /\bannounc(?:es?|ed|ing|ement)\b|\bstatement\b|\bpress release\b|\bconfirmed\b|\bdeclared\b|공식\s*(?:발표|확인|성명)|발표|성명|보도자료|확인/i;
+  /\bannounc(?:es?|ed|ing|ement)\b|\bpress release\b|\bdeclared\b|공식\s?(?:발표|확인)|(?:발표|확인)\s?(?:했다|했다는|됨|한\s?것으로)|보도자료/i;
 
-/** 확인 매체 보도가 «공식 발표·공개 위성»을 근거로 삼는지 */
+/** 확인 매체 보도가 «공식 발표·공개 위성»을 근거로 삼는지 — «officials say» 같은 막연한 인용은 근거가 아니다 */
 const NEWS_CONFIRM_BASIS_RE =
-  /\bofficials?\b|\bofficial(?:ly)?\b|\bdefense ministry\b|\bministry of (?:national )?defense\b|\bnavy (?:said|announced|confirmed)\b|\bsaid it was monitoring\b|\bconfirmed\b|\bannounced\b|\bsatellite (?:imagery|image|images|photos?)\b|공식|국방부|발표|확인|위성\s*(?:사진|영상|이미지)/i;
+  /\b(?:defense ministry|defence ministry|ministry of (?:national )?defense|navy|army|air force|military|forces?|command|government|officials?|authorities)\b[^.]{0,50}\b(?:said|announced|confirmed|stated|reported|acknowledged|released)\b|\bsaid it was monitoring\b|\bsatellite (?:imagery|image|images|photos?|pictures?)\b|국방부|해군\b[^.]{0,20}(?:발표|확인|밝혔)|위성\s*(?:사진|영상|이미지)/i;
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -363,7 +363,7 @@ function detectHullName(text: string, country: NuclearSubCountry): string | unde
   return m ? m[0].replace(/\s+/g, " ").trim() : undefined;
 }
 
-/** 사건 종류 — 기항 → 해협 통과 → 위성 → 공식 발표 순으로 고른다. 사건 낱말이 없으면 null */
+/** 사건 종류 — 기항 → 해협 통과 → 위성 → 공식 발표 순으로 고른다. 사건 동사가 없으면 null */
 export function detectNuclearSubEventKind(text: string): NuclearSubEventKind | null {
   if (PORT_VISIT_RE.test(text)) return "port-visit";
   if (STRAIT_TRANSIT_RE.test(text)) return "strait-transit";
@@ -385,14 +385,14 @@ export type NuclearSubMention = {
  * 문장 하나에서 3대 핵잠 공개 확인 기록을 뽑는다.
  * 핵추진 잠수함 낱말·국가·사건 종류·장소(좌표)가 모두 있어야 통과한다.
  */
-export function detectNuclearSubMention(text: string): NuclearSubMention | null {
+export function detectNuclearSubMention(text: string, eventKindOverride?: NuclearSubEventKind | null): NuclearSubMention | null {
   const raw = (text || "").trim();
   if (!raw || !NUCLEAR_SUB_TERM.test(raw)) return null;
   const country = detectCountry(raw);
   if (!country) return null;
   const place = matchNuclearSubPlace(raw);
   if (!place) return null;
-  const eventKind = detectNuclearSubEventKind(raw);
+  const eventKind = eventKindOverride ?? detectNuclearSubEventKind(raw);
   if (!eventKind) return null;
   const cls = detectClass(raw, country);
   return {
@@ -427,7 +427,8 @@ function docText(doc: PolledDoc): string {
 }
 
 function newsText(item: NewsStreamItem): string {
-  return [item.title, item.titleKo, item.summary, item.bodyKo, item.publisher, item.source]
+  // bodyKo(번역 본문 전문)는 보지 않는다 — 본문 한 줄의 «핵잠» 언급으로 기록이 생기던 자리
+  return [item.title, item.titleKo, item.summary, item.publisher, item.source]
     .filter((v): v is string => typeof v === "string" && v.trim() !== "")
     .join(" ");
 }
@@ -492,9 +493,16 @@ export function matchNuclearSubNews(item: NewsStreamItem, now: number): NuclearS
     if (!vetted) return null;
   }
 
+  // 사건 동사는 제목이 말해야 한다 — «중국 핵잠: 관계자들이 말하는 대만해협» 같은 해설은 기록이 아니다
+  const titleText = [item.title, item.titleKo]
+    .filter((v): v is string => typeof v === "string" && v.trim() !== "")
+    .join(" ");
+  const titleEvent = detectNuclearSubEventKind(titleText);
+  if (!titleEvent) return null;
+
   const text = newsText(item);
   if (!NEWS_CONFIRM_BASIS_RE.test(text)) return null;
-  const m = detectNuclearSubMention(text);
+  const m = detectNuclearSubMention(text, titleEvent);
   if (!m) return null;
 
   const evidence = cleanText(item.summary || item.title, 220);

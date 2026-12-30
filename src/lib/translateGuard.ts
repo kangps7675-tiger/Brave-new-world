@@ -18,6 +18,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
  *  3) 요청 하나의 글자 수를 제한한다(라우트가 쓴다).
  *
  * 공식 키가 없어 비공식 gtx만 쓰는 배포는 요금이 없으므로 상한을 적용하지 않는다.
+ * 공식 키가 있으면 상한에 걸리거나 공급자가 실패해도 gtx로 넘어가지 않고 원문을 둔다(`configuredProviders`).
  */
 
 /** 글 하나의 상한. 기사 본문 발췌(800자)보다 넉넉하다 */
@@ -28,6 +29,13 @@ export const TRANSLATE_MAX_REQUEST_CHARS = 12_000;
 export const TRANSLATE_DEFAULT_DAILY_CHARS = 200_000;
 /** 번역 결과를 남겨 두는 기간 */
 const SHARED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/**
+ * 뜻이 뒤집혀 보류한 번역을 D1에 기억하는 기간. 이 동안 같은 글이 다시 들어오면(다른 인스턴스·다음 요청 포함)
+ * 공급자를 부르지 않고 예산도 잡지 않는다. 규칙이 개선되면 하루 뒤에 다시 시도한다.
+ */
+export const HELD_FOR_FLIP_TTL_MS = 24 * 60 * 60 * 1000;
+/** 보류 표시값 — 번역문이 아니라 「이 글은 뜻이 뒤집혀 내주지 않았다」는 표시만 남긴다 */
+const HELD_FOR_FLIP_MARKER = "held-for-flip";
 /** D1 저장소가 없거나 실패한 뒤 이만큼은 다시 붙여 보지 않는다 */
 const UNAVAILABLE_RETRY_MS = 60_000;
 
@@ -40,7 +48,8 @@ export function dailyCharBudget(env: Env = process.env): number {
 
 /** 요금이 드는 공급자가 첫째로 잡히는가. `paid: true` 면 값이 드는 Anthropic 도 후보에 들어간다 */
 export function usesPaidProvider(env: Env = process.env, opts: { paid?: boolean } = {}): boolean {
-  return configuredProviders(env, opts)[0] !== "gtx";
+  const first = configuredProviders(env, opts)[0];
+  return first !== undefined && first !== "gtx";
 }
 
 /** 요금이 드는 공식 공급자가 첫째로 잡히는가 */
@@ -68,6 +77,27 @@ export async function readSharedTranslation(lang: LabelLanguage, text: string): 
 
 export async function writeSharedTranslation(lang: LabelLanguage, text: string, out: string): Promise<void> {
   await writeLlmCache("translation", await sharedTranslationKey(lang, text), out, { ttlMs: SHARED_TTL_MS });
+}
+
+/**
+ * 뜻이 뒤집혀 보류한 글의 D1 키. 번역문 키(`translation:`)와 접두사를 나눠 섞이지 않게 한다 —
+ * 번역문이 아니므로 읽을 때도 보류 표시(HELD_FOR_FLIP_MARKER)인지 확인한다.
+ */
+export async function sharedHeldForFlipKey(lang: LabelLanguage, text: string): Promise<string> {
+  return `translation-held:${lang}:${await sha256Hex(text)}`;
+}
+
+/** D1 공용 캐시에 이 글의 번역 보류가 남아 있는가 */
+export async function readSharedHeldForFlip(lang: LabelLanguage, text: string): Promise<boolean> {
+  if (lang !== "ko") return false;
+  const hit = await readLlmCache<string>("translation", await sharedHeldForFlipKey(lang, text));
+  return hit?.value === HELD_FOR_FLIP_MARKER;
+}
+
+/** 뜻이 뒤집힌 번역 보류를 D1에 남긴다(네거티브 캐시). 번역문은 저장하지 않는다 */
+export async function writeSharedHeldForFlip(lang: LabelLanguage, text: string): Promise<void> {
+  if (lang !== "ko") return;
+  await writeLlmCache("translation", await sharedHeldForFlipKey(lang, text), HELD_FOR_FLIP_MARKER, { ttlMs: HELD_FOR_FLIP_TTL_MS });
 }
 
 /* ──────────────── 서버 번역 공통 길목 — D1 캐시 · 동시 요청 합치기 · 하루 글자 수 상한 ──────────────── */
@@ -104,12 +134,18 @@ export function isTranslationHeldForFlip(text: string): boolean {
   return heldForFlip.has(text.trim());
 }
 
+function rememberHeldForFlip(text: string): void {
+  if (heldForFlip.size >= HELD_FOR_FLIP_MAX) heldForFlip.clear();
+  heldForFlip.add(text);
+}
+
 /**
  * 서버에서 번역을 부르는 모든 길이 지나야 하는 길목.
  *  1) D1 30일 공용 캐시(같은 글은 어느 인스턴스에서도 다시 번역하지 않는다)
- *  2) 진행 중인 같은 글의 약속 공유(동시 유료 호출 합치기)
- *  3) 요금이 드는 공급자면 D1 원자적 하루 글자 수 상한 예약 — 넘으면 부르지 않고 null
- *  4) 공식 API 결과는 D1 에 남긴다(gtx 결과는 남기지 않는다 — 키를 넣은 뒤에도 계속 쓰이면 안 된다)
+ *  2) 뜻이 뒤집혀 보류한 글은 D1에 24시간 네거티브 캐시로 기억한다(공급자 호출 0회 · 예산 차감 0자)
+ *  3) 진행 중인 같은 글의 약속 공유(동시 유료 호출 합치기)
+ *  4) 요금이 드는 공급자면 D1 원자적 하루 글자 수 상한 예약 — 넘으면 부르지 않고 null
+ *  5) 공식 API 결과는 D1 에 남긴다(gtx 결과는 남기지 않는다 — 키를 넣은 뒤에도 계속 쓰이면 안 된다)
  *
  * 상한에 막히거나 공급자가 실패하면 null. 부르는 쪽이 원문을 그대로 둔다.
  */
@@ -130,6 +166,15 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
     if (shared && !(opts.target === "ko" && isKnownMistranslation(text, shared))) {
       guardStats.cache += 1;
       return { text: polish(shared), provider: "cache" };
+    }
+
+    // 뜻이 뒤집혀 보류한 글은 다시 번역하지 않는다 — 이 인스턴스가 기억했거나 D1 공용 캐시(다른 인스턴스·이전 요청)에
+    // 남아 있으면 공급자도 부르지 않고 예산도 잡지 않는다. D1에서 읽은 보류는 인메모리에도 되살린다.
+    if (opts.target === "ko") {
+      if (heldForFlip.has(text) || (await readSharedHeldForFlip(opts.target, text))) {
+        rememberHeldForFlip(text);
+        return null;
+      }
     }
 
     if (usesPaidProvider(env, { paid: opts.paid })) {
@@ -156,8 +201,10 @@ export async function translateWithGuard(opts: GuardedTranslateOptions): Promise
     // 화면 번역(클라이언트 재번역)이 편집 데스크가 버린 오역을 다시 띄우던 길을 막는다(18차 점검)
     if (opts.target === "ko" && isMeaningFlip(text, polished.text)) {
       guardStats.providerFailed += 1;
-      if (heldForFlip.size >= HELD_FOR_FLIP_MAX) heldForFlip.clear();
-      heldForFlip.add(text);
+      rememberHeldForFlip(text);
+      // 보류 판정도 gtx 결과는 남기지 않는다 — 키를 넣은 뒤에도 gtx 판정으로 막히면 안 된다.
+      // 공식 공급자 결과만 D1에 보류로 기억해, 다른 인스턴스의 같은 요청이 다시 과금되지 않게 한다.
+      if (result.provider !== "gtx") await writeSharedHeldForFlip(opts.target, text);
       return null;
     }
     // gtx 결과는 공식 API보다 낮은 품질이라 남겨 두면 키를 넣은 뒤에도 계속 쓰인다. 공식 결과만 저장한다.
@@ -382,6 +429,7 @@ export function resetTranslateGuardForTests(): void {
   unavailableUntil = 0;
   warned.clear();
   sharedInFlight.clear();
+  heldForFlip.clear();
 }
 
 /** 테스트가 저장소를 갈아 끼우거나 되돌릴 때 */

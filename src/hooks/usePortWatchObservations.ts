@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ChokepointAisObservation } from "@/lib/chokepointStressForUi";
 import type { ChokeTransitStress } from "@/lib/portWatch";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 type PortWatchApiPayload = {
   byChokeId?: Record<string, ChokepointAisObservation>;
@@ -38,22 +39,21 @@ export function usePortWatchObservations(): PortWatchClientSnapshot {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      try {
-        const res = await fetch("/api/portwatch", { cache: "force-cache" });
-        if (!res.ok) { setSnapshot((s) => ({ ...s, loaded: true })); return; }
-        const payload = (await res.json()) as PortWatchApiPayload;
-        if (cancelled) return;
-        setSnapshot({
-          byChokeId: payload.byChokeId ?? {},
-          transits: payload.transits ?? {},
-          latestDate: payload.latestDate ?? null,
-          source: payload.source ?? null,
-          loaded: true,
-        });
-      } catch {
+      // IMF PortWatch는 6~12시간 갱신 — 다른 훅(선행신호·조건 감시자)과 10분 동안 같은 응답을 나눠 쓴다
+      const payload = await fetchClientJson<PortWatchApiPayload>("/api/portwatch", { ttlMs: 10 * 60_000 });
+      if (cancelled) return;
+      if (!payload) {
         /* 실패 시 빈 맵 — computeChokepointStress가 관측 부족 처리 */
-        if (!cancelled) setSnapshot((s) => ({ ...s, loaded: true }));
+        setSnapshot((s) => ({ ...s, loaded: true }));
+        return;
       }
+      setSnapshot({
+        byChokeId: payload.byChokeId ?? {},
+        transits: payload.transits ?? {},
+        latestDate: payload.latestDate ?? null,
+        source: payload.source ?? null,
+        loaded: true,
+      });
     })();
     return () => {
       cancelled = true;

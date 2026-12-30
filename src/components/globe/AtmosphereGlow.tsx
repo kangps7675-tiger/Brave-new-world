@@ -3,16 +3,16 @@
 import { useEffect, useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { cameraFromMap } from "@/lib/celestialCamera";
-import { atmosphereFrameKey, drawAtmosphere } from "@/lib/atmosphereScatter";
+import { atmosphereFrameKey, drawAtmosphere, type AtmosphereScratch } from "@/lib/atmosphereScatter";
 
 /** 이 줌보다 가까우면 지구본 윤곽이 화면 밖이라 그리지 않는다 */
 const HIDE_ABOVE_ZOOM = 5.5;
 /** 해는 1분에 0.25도 움직인다. 이 주기면 눈에 띄지 않는다. */
 const REFRESH_MS = 60_000;
 /** 약한 기기에서 지도가 움직이는 동안 다시 그리는 최소 간격 */
-const LITE_MOVE_INTERVAL_MS = 200;
-/** 일반 모드에서도 이동 중에는 이 간격으로만 다시 그린다(100~150ms 트레일링) */
-const MOVE_THROTTLE_MS = 120;
+const LITE_MOVE_INTERVAL_MS = 320;
+/** 일반 모드에서도 이동 중에는 이 간격으로만 다시 그린다(300ms 트레일링) — 드래그 중 2D 캔버스 재굽기 폭주를 막는다 */
+const MOVE_THROTTLE_MS = 300;
 
 /** 랜딩이 대시보드를 덮고 있거나 탭이 숨었으면 다시 그리지 않는다 */
 function isCanvasSuppressed(canvas: HTMLCanvasElement): boolean {
@@ -29,16 +29,19 @@ type Props = {
   mapLoaded: boolean;
   /** false면 캔버스를 숨기고 그리기를 쉰다 */
   active?: boolean;
-  /** 약한 기기. 해상도를 1배로 묶고 움직이는 동안 0.2초에 한 번만 다시 그린다 */
+  /** 약한 기기. 해상도를 1배로 묶고 움직이는 동안 0.32초에 한 번만 다시 그린다 */
   lite?: boolean;
 };
 
 /**
- * 지구본 윤곽을 따라 번지는 대기 산란. 해 쪽은 푸른 빛, 낮밤 경계는 옅은 앰버·피치, 밤 쪽은 거의 꺼진다.
+ * 지구본 윤곽을 따라 번지는 대기 산란. 대류권·성층권·중간권·열권을 층마다 따로 칠하고, 해 쪽은 푸른 빛,
+ * 낮밤 경계는 층마다 다른 노을색(아래부터 주황·크림·파랑), 밤 쪽은 거의 꺼지되 고도 95km에 초록 대기광이 걸린다.
  * 지도 캔버스 위에 `screen` 혼합으로 얹고 클릭을 받지 않는다. 계산은 `src/lib/atmosphereScatter.ts`.
  */
 export default function AtmosphereGlow({ mapRef, mapLoaded, active = true, lite = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** 고도 층을 한 장씩 그려 본 캔버스에 쌓는 보조 캔버스. 화면에는 붙이지 않는다 */
+  const scratchRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -82,7 +85,20 @@ export default function AtmosphereGlow({ mapRef, mapLoaded, active = true, lite 
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       try {
-        const drawn = drawAtmosphere(ctx, cam, new Date());
+        let scratch: AtmosphereScratch | undefined;
+        if (typeof document !== "undefined") {
+          const sc = scratchRef.current ?? (scratchRef.current = document.createElement("canvas"));
+          if (sc.width !== w || sc.height !== h) {
+            sc.width = w;
+            sc.height = h;
+          }
+          const sctx = sc.getContext("2d");
+          if (sctx) {
+            sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            scratch = { canvas: sc, ctx: sctx };
+          }
+        }
+        const drawn = drawAtmosphere(ctx, cam, new Date(), { scratch, lite });
         canvas.style.display = drawn ? "block" : "none";
         lastKey = key;
       } catch {
@@ -143,6 +159,7 @@ export default function AtmosphereGlow({ mapRef, mapLoaded, active = true, lite 
       attributeFilter: ["data-landing-covered"],
     });
     return () => {
+      scratchRef.current = null;
       disposed = true;
       map.off("move", onMove);
       map.off("moveend", onMoveEnd);

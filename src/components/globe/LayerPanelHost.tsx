@@ -604,7 +604,7 @@ export function LayerPanelHost({
           <Metric label="GDELT" value={gdeltEventsCount.toLocaleString()} />
           <Metric label={t("layerMetricDisputes", labelLanguage)} value={disputesCount.toLocaleString()} />
           <Metric label={t("layerMetricRail", labelLanguage)} value={railPathsCount.toLocaleString()} />
-          <Metric label="MarineTraffic AIS" value={aisVesselsCount.toLocaleString()} />
+          <Metric label="AIS 선박" value={aisVesselsCount.toLocaleString()} />
           <Metric label="ADS-B mil" value={milAircraftCount.toLocaleString()} />
           <Metric label="ADS-B civ" value={civAircraftCount.toLocaleString()} />
           <Metric

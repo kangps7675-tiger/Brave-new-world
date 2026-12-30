@@ -8,12 +8,29 @@ import {
 } from "@/lib/militaryZonePolygons";
 import { navalCountryLabel, navalKindLabel } from "@/lib/maritime/navalActivity";
 import { classifyLaunchHazardText } from "@/lib/globalMissileWatch";
+import {
+  LAUNCH_HAZARD_DISCLAIMER,
+  launchHazardAuthority,
+  launchHazardCardTitle,
+  launchHazardGeometryLabel,
+  launchHazardWindowLabel,
+  launchHazardWordingLabel,
+  type LaunchHazardZone,
+} from "@/lib/launchHazardZones";
 
 /** 중·러 훈련 · 북한 미사일 등 안보 직결 NAVAREA */
 export type NavareaSecurityKind = "exercise" | "missile" | "other-security";
 
+/** 항행경보 상투 문구 — "VESSELS ARE ADVISED TO EXERCISE EXTREME CAUTION". 판정 전에 지운다. */
+const EXERCISE_CAUTION_BOILERPLATE_RE = /\bEXERCISE\s+(?:(?:EXTREME|DUE|REASONABLE|GREAT)\s+)?CAUTION\b/gi;
+
+/**
+ * 훈련·사격 경보 표지.
+ * `AMMUNITION`은 단독으로 보지 않는다 — "AMMUNITION DUMPING/REMOVAL" 같은 민간 정리·잔해 공고가
+ * 군사훈련으로 분류됐다. 사격·훈련 문맥이 붙을 때(`AMMUNITION FIRING`, `LIVE AMMUNITION`)만 훈련으로 본다.
+ */
 const EXERCISE_RE =
-  /\b(GUNNERY|GUN\s*FIRE|LIVE\s*FIRE|FIRING|EXERCISE|NAVAL\s*EXERCISE|MILITARY\s*EXERCISE|AMMUNITION|TORPEDO|ASW|ANTI[\s-]?SUBMARINE|GUNNERY\s*EXERCISE)\b/i;
+  /\b(GUNNERY|GUN\s*FIRE|LIVE\s*FIRE|FIRING|EXERCISE|NAVAL\s*EXERCISE|MILITARY\s*EXERCISE|TORPEDO|ASW|ANTI[\s-]?SUBMARINE|GUNNERY\s*EXERCISE|LIVE\s+AMMUNITION|AMMUNITION\s+(?:FIRING|PRACTICE|EXERCISE|EXERCISES|TRAINING|TEST(?:S|ING)?))\b/i;
 
 const MISSILE_RE =
   /\b(MISSILE|ROCKET|BALLISTIC|ICBM|IRBM|SRBM|SPACE\s*LAUNCH|LAUNCH\s*WINDOW|RE[\s-]?ENTRY|FALLING\s*OBJECT)\b/i;
@@ -21,7 +38,8 @@ const MISSILE_RE =
 export function classifyNavareaSecurity(
   feature: Pick<NavareaFeaturePoint, "description" | "areaHint">,
 ): NavareaSecurityKind | null {
-  const blob = `${feature.areaHint}\n${feature.description}`;
+  // 상투 문구를 먼저 지운다 — 이게 남으면 사고·기뢰·표류 경보가 전부 "훈련"이 된다.
+  const blob = `${feature.areaHint}\n${feature.description}`.replace(EXERCISE_CAUTION_BOILERPLATE_RE, " ");
   // 글로벌 탄도미사일 · 발사체 낙하 · 재진입 · 위험구역 키워드(globalMissileWatch)까지 미사일 위험으로 본다.
   if (MISSILE_RE.test(blob) || classifyLaunchHazardText(blob) != null) return "missile";
   if (EXERCISE_RE.test(blob)) return "exercise";
@@ -270,6 +288,56 @@ export function buildMilitaryZoneBriefingContent(
     lng: center.lng,
     featureId: zone.id,
     kind: zone.kind === "missile-test" ? "missile" : "exercise",
+  };
+}
+
+/**
+ * 미사일·발사체 낙하 위험구역 클릭 → 양피지 브리프.
+ *
+ * 기관·경보 번호·발효 시각·실제 도형 종류·원문을 차례로 적고, 마지막에
+ * “발사·피격 여부는 공식 확인 전 단정하지 않는다”는 짧은 면책을 붙인다.
+ */
+export function buildLaunchHazardBriefingContent(
+  zone: LaunchHazardZone,
+  lang: LabelLanguage,
+): NavareaBriefingContent | null {
+  if (zone.lat == null || zone.lng == null) return null;
+  const excerpt =
+    zone.description.length > 480 ? `${zone.description.slice(0, 477)}…` : zone.description;
+  const wording = launchHazardWordingLabel(zone.kind, lang === "en" ? "en" : "ko");
+
+  if (lang === "en") {
+    return {
+      title: launchHazardCardTitle(zone, "en"),
+      paragraphs: [
+        `Official navigational-warning / NOTAM launch-hazard notice ${zone.warningId}.`,
+        `Issuing authority: ${launchHazardAuthority(zone, "en")}.`,
+        `Time: ${launchHazardWindowLabel(zone, "en")}.`,
+        `Shape: ${launchHazardGeometryLabel(zone, "en")}. ${wording}.`,
+        excerpt || "Full text not available in this snapshot.",
+        LAUNCH_HAZARD_DISCLAIMER.en,
+      ],
+      lat: zone.lat,
+      lng: zone.lng,
+      featureId: zone.id,
+      kind: "missile",
+    };
+  }
+
+  return {
+    title: launchHazardCardTitle(zone, "ko"),
+    paragraphs: [
+      `공식 항행경고·NOTAM 발사·낙하 위험구역 공고 ${zone.warningId}.`,
+      `발행 기관: ${launchHazardAuthority(zone, "ko")}.`,
+      `시각: ${launchHazardWindowLabel(zone, "ko")}.`,
+      `도형: ${launchHazardGeometryLabel(zone, "ko")}. ${wording}.`,
+      excerpt || "본문 스냅샷이 비어 있습니다.",
+      LAUNCH_HAZARD_DISCLAIMER.ko,
+    ],
+    lat: zone.lat,
+    lng: zone.lng,
+    featureId: zone.id,
+    kind: "missile",
   };
 }
 

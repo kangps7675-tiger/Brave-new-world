@@ -41,6 +41,10 @@ function hero(partial: Partial<HeroBreakingItem> & Pick<HeroBreakingItem, "title
     breakingRank: partial.breakingRank ?? "S",
     ageMinutes: partial.ageMinutes ?? 20,
     summary: partial.summary,
+    titleKo: partial.titleKo,
+    bodyKo: partial.bodyKo,
+    imageCaption: partial.imageCaption,
+    verdict: partial.verdict,
     feedTopic: partial.feedTopic,
     flashSource: partial.flashSource,
     verbatim: partial.verbatim,
@@ -746,5 +750,80 @@ describe("스포츠·연예 기사는 양피지로 열지 않는다", () => {
       ageMinutes: 20,
     });
     expect(shouldOpenBreakingFlash(h, false)).toBe(true);
+  });
+});
+
+describe("2차 중-2 — «핵심»·민간 원전·nuclear talks는 핵 위협이 아니다", () => {
+  it("«핵심»만 있는 한국어 제목은 nuclear도 stress도 아니다", () => {
+    for (const title of [
+      "우크라이나 협상 핵심 쟁점은 영토와 안보 보장",
+      "한미일 정상회담 핵심 의제는 공급망",
+    ]) {
+      const c = classifyConflictFlash(title);
+      expect(c.eventClass, title).not.toBe("nuclear");
+      expect(c.polarity, title).not.toBe("stress");
+      expect(resolveConflictFlashBed(title), title).not.toBe("dark");
+    }
+  });
+
+  it("민간 원전 재가동(Japan restarts nuclear reactor)과 nuclear talks는 핵 위협에서 빠진다", () => {
+    expect(
+      classifyConflictFlash("Japan restarts nuclear reactor after safety review").eventClass,
+    ).toBe("unknown");
+    const talks = classifyConflictFlash("Iran nuclear talks resume in Geneva");
+    expect(talks.eventClass).toBe("diplomacy");
+    expect(talks.polarity).toBe("ease");
+  });
+
+  it("실제 핵실험·핵 경보·원전 피격은 nuclear로 남는다", () => {
+    expect(classifyConflictFlash("North Korea conducts nuclear test")).toEqual({
+      eventClass: "nuclear",
+      polarity: "stress",
+    });
+    expect(classifyConflictFlash("북한이 핵실험을 감행했다")).toEqual({
+      eventClass: "nuclear",
+      polarity: "stress",
+    });
+    expect(classifyConflictFlash("Russia raises nuclear alert level").eventClass).toBe("nuclear");
+    expect(classifyConflictFlash("Russian drone strikes Zaporizhzhia nuclear plant")).toEqual({
+      eventClass: "nuclear",
+      polarity: "stress",
+    });
+    expect(classifyConflictFlash("러시아, 우크라이나 원전 피격")).toEqual({
+      eventClass: "nuclear",
+      polarity: "stress",
+    });
+    expect(classifyConflictFlash("이란 핵시설 공격").eventClass).toBe("nuclear");
+  });
+
+  it("formatWhyImportant는 «핵심»을 핵 신호로 세지 않는다", () => {
+    expect(
+      formatWhyImportant("russia-ukraine", "우크라이나 협상 핵심 쟁점은 영토", "ko"),
+    ).not.toMatch(/핵이나 미사일/);
+    expect(formatWhyImportant("middle-east", "Iran missile attack on Israel", "ko")).toMatch(
+      /핵이나 미사일/,
+    );
+  });
+
+  it("이란 Tier3 단독 A급이 «핵심»만으로 FLASH_KINETIC 예외를 타지 않는다", () => {
+    const base = {
+      trustTier: 3 as const,
+      breakingGrade: 7,
+      breakingRank: "A" as const,
+      ageMinutes: 10,
+      verdict: {
+        verdict: "confirmed" as const,
+        independentCount: 1,
+        sources: ["Reuters"],
+        partyOnly: false,
+        tier1Confirmed: true,
+      },
+    };
+    // 옛 규칙: 맨 「핵」이 「핵심」에 걸려 iranKinetic 예외 → 열림. 이제는 닫힘
+    const onlyCoreWord = hero({ ...base, title: "이란, 협상의 핵심은 외교라고 밝혀" });
+    expect(shouldOpenBreakingFlash(onlyCoreWord, false)).toBe(false);
+    // 실제 미사일은 그대로 예외
+    const missile = hero({ ...base, title: "이란, 미사일 발사" });
+    expect(shouldOpenBreakingFlash(missile, false)).toBe(true);
   });
 });

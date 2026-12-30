@@ -382,6 +382,28 @@ describe("기관 매크로 데스크 — 접힌 줄과 지표 줄", () => {
     expect(html).not.toMatch(/FRED/);
   });
 
+  it("차트 선은 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강 — 기관 매크로 차트와 미니 추세선", () => {
+    const html = render({ expanded: ["liquidity"] });
+    // 지표 줄 미니 추세선 4개 — 하나하나 구간별 색 선으로 그린다
+    expect((html.match(/data-macro-desk-spark/g) ?? []).length).toBe(4);
+    expect(html).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"/);
+    expect(html).toMatch(/stroke="#ef4444"[^>]*data-trend-segment="down"/);
+    // 순유동성 차트: 5.5 → 5.72(오름·초록) → 5.55(내림·빨강) → 5.65 → 5.70
+    const at = html.indexOf('data-macro-desk-chart-line="derived-net-liquidity"');
+    expect(at).toBeGreaterThan(-1);
+    const lineHtml = html.slice(at, html.indexOf("</g>", at));
+    expect(lineHtml).toMatch(
+      /stroke="#34d399"[^>]*data-trend-segment="up"[^>]*data-trend-from="5.5"[^>]*data-trend-to="5.72"/,
+    );
+    expect(lineHtml).toMatch(
+      /stroke="#ef4444"[^>]*data-trend-segment="down"[^>]*data-trend-from="5.72"[^>]*data-trend-to="5.55"/,
+    );
+    // 같은 계열의 단색 <path> 선은 더 이상 그리지 않는다(구간 <line> 만)
+    expect(lineHtml).not.toMatch(/<path[^>]*stroke=/);
+    // 호버 십자선·툴팁은 상호작용 중에만 나온다 — 서버 렌더에는 없음
+    expect(html).not.toContain("data-trend-tooltip");
+  });
+
   it("위험 지표를 펼치면 임계선(110 · 4.0%)이 래더와 차트에 들어간다", () => {
     const html = render({ expanded: ["risk"] });
     expect(html).toContain("data-macro-desk-ladder=\"yahoo-move\"");

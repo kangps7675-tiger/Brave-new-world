@@ -351,3 +351,60 @@ describe("bannerSeverity — 글로벌 탄도미사일 · ICBM 발사는 공식�
     ).toBe(0);
   });
 });
+
+describe("bannerSeverity — 전선 도시 함락(2026-12-27)", () => {
+  it.each([
+    "Pokrovsk falls to Russian forces",
+    "Fall of Pokrovsk: Ukraine confirms withdrawal",
+    "Russia claims full control of Huliaipole",
+    "러시아군 포크로우스크 함락",
+  ])("경보(4)로 올린다: %s", (title) => {
+    expect(bannerSeverity({ title })).toBe(4);
+    expect(bannerSeverity({ title })).toBeGreaterThanOrEqual(BANNER_ALERT_MIN_SEVERITY);
+  });
+
+  it("시장 기사·가정형·체포 기사는 올리지 않는다", () => {
+    expect(bannerSeverity({ title: "Tesla stock falls to record low" })).toBeLessThan(BANNER_ALERT_MIN_SEVERITY);
+    expect(bannerSeverity({ title: "Pokrovsk could fall to Russia, analysts warn" })).toBeLessThan(BANNER_ALERT_MIN_SEVERITY);
+    expect(bannerSeverity({ title: "Police captured suspect in Kyiv" })).toBeLessThan(BANNER_ALERT_MIN_SEVERITY);
+  });
+});
+
+describe("bannerSeverity — 본문(bodyKo·요약)만으로 3등급이 열리지 않는다 (2026-12-29)", () => {
+  it("평범한 제목에 본문의 핵·미사일·봉쇄 한 줄이 있어도 경보가 아니다", () => {
+    expect(loud("IAEA board convenes in Vienna", "A nuclear plant was struck by a drone and shelling continues")).toBe(false);
+    expect(loud("Ukraine war: update from the front", "북한이 러시아에 추가 파병…미사일 발사 준비 관측")).toBe(false);
+    expect(loud("Japan PM heads to Washington for talks", "Officials discussed a blockade of the strait")).toBe(false);
+    expect(loud("Chipmaker reports record quarter", "대만해협 봉쇄 가능성에 공급망 우려 확산")).toBe(false);
+    expect(loud("Oil prices rise on demand optimism", "Analysts noted the risk of a nuclear test by North Korea")).toBe(false);
+    expect(loud("Talks continue in Geneva", "Terror attack reported at Kabul market")).toBe(false);
+  });
+
+  it("NOT_YET_RE는 제목뿐 아니라 판정 대상 글 전체에 적용한다", () => {
+    // 제목은 단정적이지만 본문에 «우려·가능성»이 있으면 실제 타격으로 올리지 않는다
+    expect(loud("Russian missile strike on Kyiv kills 5", "Officials warn the death toll could rise")).toBe(false);
+    expect(loud("Ukraine drone strikes refinery", "가능성 있는 추가 타격 우려")).toBe(false);
+    // 본문에도 예고 낱말이 없으면 그대로 4
+    expect(sev("Russian missile strike on Kyiv kills 5", "Emergency crews are searching the rubble")).toBe(4);
+  });
+});
+
+describe("bannerSeverity — 일반 사고·재난의 결과어만으로 4등급(전선 타격)이 열리지 않는다 (2026-12-29)", () => {
+  it("해외 사고·재난·가스 폭발은 최우선 경보가 아니다", () => {
+    expect(sev("Blast at steel plant kills 3")).toBeLessThan(4);
+    expect(sev("Explosion at gold mine in South Africa kills 3")).toBeLessThan(4);
+    expect(sev("Gas explosion at apartment block injures 4")).toBeLessThan(4);
+    expect(loud("Typhoon leaves 5 dead, thousands without power")).toBe(false);
+    expect(loud("태풍 피해로 5명 사망, 주민 대피")).toBe(false);
+    expect(sev("Factory fire kills 2, damage estimated at $5 million")).toBeLessThan(4);
+  });
+
+  it("군사 표적·교전 주체가 함께 있으면 결과어도 4등급이다", () => {
+    expect(sev("Ukrainian drone destroys Russian tank")).toBe(4);
+    expect(sev("Russian strike on military depot destroys ammunition")).toBe(4);
+    expect(sev("Explosion at Russian airbase, 3 killed")).toBe(4);
+    expect(sev("Russian troops killed in missile attack on depot")).toBe(4);
+    expect(sev("북한군 부대 공격으로 전사자 발생")).toBe(4);
+  });
+});
+

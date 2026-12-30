@@ -2,6 +2,8 @@ import type { AisVessel } from "@/data/geoTypes";
 import { enrichAisClassification } from "@/lib/aisVesselClass";
 import { reservePaidApiCall } from "@/lib/paidApiGuard";
 
+import { isMarineTrafficEnabled } from "@/lib/licensedSources";
+
 const MT_BASE = "https://services.marinetraffic.com/api";
 
 function parseNumber(value: unknown) {
@@ -27,6 +29,7 @@ function buildVessel(
 }
 
 export function getMarineTrafficApiKey(): string | null {
+  if (!isMarineTrafficEnabled()) return null;
   const key = (
     process.env.MARINETRAFFIC_API_KEY ||
     process.env.MarineTraffic_API_KEY ||

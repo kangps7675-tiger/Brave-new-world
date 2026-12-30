@@ -9,6 +9,10 @@ import {
   MILITARY_ALARM_VOLUME,
   resetMilitaryAlarmSound,
 } from "./militaryAlarmSound";
+import {
+  MILITARY_ALARM_COOLDOWN_MS,
+  resetMilitaryAlarmCooldownForTests,
+} from "./militaryAlarmCooldown";
 
 function alertOf(over: Partial<FlashAlert>): FlashAlert {
   return {
@@ -76,7 +80,7 @@ describe("Flash 소리 갈래", () => {
   });
 });
 
-// ── 지정학 Flash: 4초 모스 «FLASH» + 군용 비상경보 동시 재생 ─────────────────
+// ── 지정학 Flash: 4초 모스 «FLASH» · 초긴급만 군용 비상경보 동시 재생 ─────────────
 
 type FakeParam = {
   value: number;
@@ -227,21 +231,25 @@ function installAudio(
 }
 
 const GEO_TITLE = "Russian missile strike hits Kyiv, 5 killed";
+/** 초긴급이 아닌 지정학 속보 — 외교·협상 소식 */
+const ROUTINE_GEO_TITLE = "Ukraine and Russia hold prisoner swap talks";
 
-describe("지정학 Flash — 4초 모스 «FLASH» + 군용 비상경보 동시 재생", () => {
+describe("지정학 Flash — 모스 «FLASH», 초긴급만 군용 비상경보 동시 재생", () => {
   beforeEach(() => {
     resetArrivalSound();
     resetMilitaryAlarmSound();
+    resetMilitaryAlarmCooldownForTests();
   });
 
   afterEach(() => {
     resetArrivalSound();
     resetMilitaryAlarmSound();
+    resetMilitaryAlarmCooldownForTests();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it("지정학 Flash가 울리면 4초 모스와 /sounds/military-alarm.mp3를 함께 건다", () => {
+  it("초긴급 지정학 Flash가 울리면 4초 모스와 /sounds/military-alarm.mp3를 함께 건다", () => {
     const audio = installAudio();
     const alert = alertOf({ id: "geo-1", kind: "breaking", title: GEO_TITLE });
     expect(playFlashAlertSound(alert, 10_000)).toBe(true);
@@ -261,6 +269,17 @@ describe("지정학 Flash — 4초 모스 «FLASH» + 군용 비상경보 동시
     expect(alarm.volume).toBe(MILITARY_ALARM_VOLUME);
     expect(alarm.volume).toBeGreaterThanOrEqual(0.35);
     expect(alarm.volume).toBeLessThanOrEqual(0.45);
+  });
+
+  it("일반 지정학 Flash는 4초 모스만 울리고 군용 비상경보는 울리지 않는다", () => {
+    const audio = installAudio();
+    const alert = alertOf({ id: "geo-routine", kind: "breaking", title: ROUTINE_GEO_TITLE });
+    expect(playFlashAlertSound(alert, 10_000)).toBe(true);
+
+    expect(audio.oscillators.length).toBeGreaterThan(0);
+    const end = Math.max(...audio.oscillators.map((osc) => osc.stoppedAt ?? 0));
+    expect(end - 10).toBeGreaterThanOrEqual(MILITARY_ALARM_MS / 1000);
+    expect(audio.alarms).toHaveLength(0);
   });
 
   it("지정학이 아닌 Flash(거시경제·급등·조건 경보)에는 군용 비상경보가 울리지 않는다", () => {
@@ -290,37 +309,54 @@ describe("지정학 Flash — 4초 모스 «FLASH» + 군용 비상경보 동시
     expect(audio.alarms[0]!.played).toBe(1);
   });
 
-  it("울리는 중에는 다른 지정학 경보가 와도 비상경보를 겹쳐 울리지 않는다 — ended 뒤 다시 운다", () => {
+  it("초긴급이 연달아 와도 군용 비상경보는 30분에 한 번만 — 모스는 매번 새로 울린다", () => {
     const audio = installAudio();
-    expect(playFlashAlertSound(alertOf({ id: "geo-4", title: GEO_TITLE }), 10_000)).toBe(true);
+    const t0 = 10_000;
+    expect(playFlashAlertSound(alertOf({ id: "geo-4", title: GEO_TITLE }), t0)).toBe(true);
     const oscAfterFirst = audio.oscillators.length;
-    expect(playFlashAlertSound(alertOf({ id: "geo-5", title: GEO_TITLE }), 11_000)).toBe(true);
-    // 모스는 새 경보로 다시 울리지만
-    expect(audio.oscillators.length).toBeGreaterThan(oscAfterFirst);
-    // 군용 비상경보는 아직 첫 번째가 울리는 중이라 겹치지 않는다
+    expect(audio.alarms).toHaveLength(1);
     expect(audio.alarms[0]!.played).toBe(1);
-    // 4초 경보가 끝나면 다음 지정학 Flash에서 다시 운다
+
+    // 1초 뒤 두 번째 초긴급 — 모스는 새 경보로 다시 울리지만 비상경보는 30분 쿨다운 안이라 조용하다
+    expect(playFlashAlertSound(alertOf({ id: "geo-5", title: GEO_TITLE }), t0 + 1_000)).toBe(true);
+    expect(audio.oscillators.length).toBeGreaterThan(oscAfterFirst);
+    expect(audio.alarms[0]!.played).toBe(1);
+
+    // 4초 경보가 끝나도 쿨다운은 계속된다
     audio.alarms[0]!.fire("ended");
-    expect(playFlashAlertSound(alertOf({ id: "geo-6", title: GEO_TITLE }), 15_000)).toBe(true);
+    expect(playFlashAlertSound(alertOf({ id: "geo-6", title: GEO_TITLE }), t0 + 5_000)).toBe(true);
+    expect(audio.alarms[0]!.played).toBe(1);
+
+    // 30분 직전까지는 조용하고, 30분이 차면 다시 운다
+    expect(
+      playFlashAlertSound(alertOf({ id: "geo-7", title: GEO_TITLE }), t0 + MILITARY_ALARM_COOLDOWN_MS - 1),
+    ).toBe(true);
+    expect(audio.alarms[0]!.played).toBe(1);
+    expect(
+      playFlashAlertSound(alertOf({ id: "geo-8", title: GEO_TITLE }), t0 + MILITARY_ALARM_COOLDOWN_MS),
+    ).toBe(true);
     expect(audio.alarms[0]!.played).toBe(2);
   });
 
   it("Audio가 없는 환경에서도 던지지 않고 모스는 그대로 울린다", () => {
     const audio = installAudio({ withAudioGlobal: false });
-    const alert = alertOf({ id: "geo-7", title: GEO_TITLE });
+    const alert = alertOf({ id: "geo-9", title: GEO_TITLE });
     expect(() => playFlashAlertSound(alert, 10_000)).not.toThrow();
     expect(playFlashAlertSound(alert, 10_000)).toBe(true);
     expect(audio.oscillators.length).toBeGreaterThan(0);
     expect(audio.alarms).toHaveLength(0);
   });
 
-  it("play()가 거부돼도 조용히 넘어가고 다음 경보에서 다시 시도한다", async () => {
+  it("play()가 거부돼도 조용히 넘어가고 30분 쿨다운이 지나면 다시 시도한다", async () => {
     const audio = installAudio({ rejectPlay: true });
-    expect(playFlashAlertSound(alertOf({ id: "geo-8", title: GEO_TITLE }), 10_000)).toBe(true);
+    const t0 = 10_000;
+    expect(playFlashAlertSound(alertOf({ id: "geo-10", title: GEO_TITLE }), t0)).toBe(true);
     expect(audio.alarms[0]!.played).toBe(1);
     await Promise.resolve();
     await Promise.resolve();
-    expect(playFlashAlertSound(alertOf({ id: "geo-9", title: GEO_TITLE }), 11_000)).toBe(true);
+    expect(playFlashAlertSound(alertOf({ id: "geo-11", title: GEO_TITLE }), t0 + 1_000)).toBe(true);
+    expect(audio.alarms[0]!.played).toBe(1);
+    expect(playFlashAlertSound(alertOf({ id: "geo-12", title: GEO_TITLE }), t0 + MILITARY_ALARM_COOLDOWN_MS)).toBe(true);
     expect(audio.alarms[0]!.played).toBe(2);
   });
 

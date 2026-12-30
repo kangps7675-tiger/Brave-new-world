@@ -117,9 +117,11 @@ export function useNewsInsightActions(opts: UseNewsInsightActionsOptions) {
   );
 
   const handleOpenNewsInsight = useCallback(
-    (article: NewsStreamItem) => {
+    (article: NewsStreamItem, options: { fromBottomFeed?: boolean } = {}) => {
       dismissLayerPanel(true);
-      setIntelSheetOpen(false);
+      // 하단 뉴스창에서 연 인사이트는 목록을 접지 않는다 — 인사이트 창이 목록 위 아래쪽에 겹쳐 뜨고
+      // 뒤로 그 목록이 보인다(2026-12-25 필성 지시). 다른 진입점은 예전처럼 시트를 접는다.
+      if (!options.fromBottomFeed) setIntelSheetOpen(false);
       setNewsPerspectives(null);
       setNewsInsightCallout(null);
       setEconNavSelection(null);
@@ -127,7 +129,7 @@ export function useNewsInsightActions(opts: UseNewsInsightActionsOptions) {
       // 표시 제목/요약은 NewsInsightPanel이 localizedTitle·Summary로 맞춤 (영문 고착 방지)
       setSelected({
         kind: "news-insight",
-        item: { article },
+        item: options.fromBottomFeed ? { article, fromBottomFeed: true } : { article },
       });
     },
     [dismissLayerPanel],

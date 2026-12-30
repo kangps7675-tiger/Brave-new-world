@@ -14,8 +14,8 @@ import { brandName } from "@/lib/brand";
 import { publishLandingLanguage } from "@/lib/landingLanguage";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import {
-  LANDING_VIDEO_FALLBACK_TIER,
   detectLandingVideoTier,
+  initialLandingVideoTier,
   landingVideoSrcForTier,
   previousLandingVideoTier,
   type LandingVideoTier,
@@ -37,7 +37,8 @@ type LanguageGateOverlayProps = {
  * 영상은 정확히 15.000초(720,000표본 @48kHz) 무한 루프이고, 음악은 28.5초(1,368,000표본 @48kHz)
  * 첩보 스릴러·냉전 해군 작전실 톤 BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
  * 영상 화질은 기기·회선에 따라 720p/1080p/1440p/2160p 4단 트랙에서 자동 선택한다
- * (`landingVideoQuality.ts`). SSR·감지 전에는 경량 720p로 시작하고, 재생 오류 시 한 단계씩 내려간다.
+ * (`landingVideoQuality.ts`). 첫 렌더부터 감지한 트랙으로 시작한다 — 데스크톱 일반 진입 기본은
+ * 1080p(고사양은 1440p·2160p), 모바일·데이터 절약·저속 회선은 720p. 재생 오류 시 한 단계씩 내려간다.
  */
 export { LANDING_GLOBE_VIDEO_SRC } from "@/lib/landingVideoQuality";
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
@@ -145,6 +146,144 @@ export const LANDING_PIPELINE_INTERVAL_MS = 2400;
 
 /** 클릭 시 이동할 작동 구조 섹션(SEC 00-B SIGNAL CHAIN) 제목 id */
 export const LANDING_ARCHITECTURE_ANCHOR_ID = "landing-flow-title";
+
+/** 히어로 「3모드 둘러보기」가 내려갈 3모드 절(SEC 00-A THREE VIEWS) 제목 id */
+export const LANDING_VIEWS_ANCHOR_ID = "landing-views-title";
+
+/**
+ * 2026-12-28 A안 히어로 문구 — `인프라, 분쟁, 시장. 한 화면에.` / `Infra. Conflict. Markets. One screen.`
+ *
+ * `/` 360° 랜딩 히어로가 쓰는 문구다. 초록색 `/landing` 페이지의 `landingCopy.ts`와는 따로 둔다
+ * (그 페이지는 되돌렸다). 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다.
+ *
+ * 숫자는 코드에서 확인한 값만 쓴다: 공식 LIVE 21곳(`OFFICIAL_LIVE_AUTO_CHANNELS` = 중앙은행 5 +
+ * 정부기관 16), S&P 500 503종목(`SP500_CONSTITUENTS`), 선물 19·옵션·변동성 6·중국주식 9타일
+ * (`TRADER_WALL_MARKET_PANELS`). `LanguageGateOverlay.test.ts`가 코드의 실제 수와 대조한다.
+ * 매수·매도·수익 보장 뉘앙스는 쓰지 않고, 시장 화면은 읽기 전용이라고 적는다.
+ */
+export type LandingHeroCopy = {
+  titleLead: string;
+  titleAccent: string;
+  titleTrail: string;
+  body: string;
+  ctaOpen: string;
+  ctaModes: string;
+};
+
+export const LANDING_HERO_COPY: Record<LabelLanguage, LandingHeroCopy> = {
+  ko: {
+    titleLead: "인프라, 분쟁, 시장.",
+    titleAccent: "한 화면에",
+    titleTrail: ".",
+    body: "키 하나로 1 인프라, 2 분쟁, 3 시장을 오갑니다. 해저케이블·항로·에너지 인프라, 전선·드론·함정·교차검증, 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장이 한 터미널에 다 있습니다.",
+    ctaOpen: "지금 터미널 열기 (무료)",
+    ctaModes: "3모드 둘러보기",
+  },
+  en: {
+    titleLead: "Infra. Conflict. Markets.",
+    titleAccent: "One screen",
+    titleTrail: ".",
+    body: "One key moves between 1 Infra, 2 Conflict and 3 Markets. Undersea cables and sea lanes, energy infrastructure, front lines, drones, ships and cross-checks, a 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels and Polymarket · Kalshi prediction markets all sit in one terminal.",
+    ctaOpen: "Open the terminal (free)",
+    ctaModes: "See the 3 views",
+  },
+};
+
+export type LandingViewsItem = {
+  key: "1" | "2" | "3";
+  label: string;
+  tag: string;
+  /** 카드 한 줄 설명 — 실서버 캡처 위에 한 줄로 읽힌다 */
+  summary: string;
+  /** 실서버 캡처의 대체 텍스트 */
+  alt: string;
+};
+
+export type LandingViewsCopy = {
+  title: string;
+  /** 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」 */
+  lead: string;
+  body: string;
+  items: readonly LandingViewsItem[];
+};
+
+/**
+ * SEC 00-A 카드 캡처 — 실서버 1920×1080 정지 화면을 1600×900 WebP(품질 86)로 줄여 `public/media/`에 둔다.
+ * 원본 PNG(각 0.4~0.5MB)보다 가볍다(인프라 78KB · 분쟁 98KB · 시장 216KB).
+ */
+export const LANDING_VIEW_SHOT_SRC: Record<LandingViewsItem["key"], string> = {
+  "1": "/media/landing-view-infra.webp",
+  "2": "/media/landing-view-conflict.webp",
+  "3": "/media/landing-view-markets.webp",
+};
+
+/** SEC 00-A 카드 순서 — 매일 켜 두는 3 시장(트레이딩 월)을 맨 위 풀폭으로, 1 인프라·2 분쟁은 아래 2열 */
+export const LANDING_VIEW_CARD_ORDER = ["3", "1", "2"] as const;
+
+/**
+ * 「3모드 둘러보기」가 내려가는 SEC 00-A — 3 시장 풀폭 → 1 인프라 · 2 분쟁 2열.
+ * 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다(히어로와 같은 단일 언어 규칙).
+ */
+export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
+  ko: {
+    title: "키 하나로 오가는 세 화면.",
+    lead: "속보는 넘치지만, 근거 있는 판단은 드물죠.",
+    body: "1 인프라 · 2 분쟁 · 3 시장. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
+    items: [
+      {
+        key: "1",
+        label: "인프라",
+        tag: "OSINT 지도",
+        summary: "해저케이블 · 해상 항로 · 에너지 시설 · 항공·선박 실측 위치",
+        alt: "1 인프라 모드 실서버 화면 — 해저케이블·해상 항로·위성 열점이 깔린 지구본과 인프라 범례",
+      },
+      {
+        key: "2",
+        label: "분쟁",
+        tag: "실시간",
+        summary: "전선 · 드론 · 교차 검증 · 폴리마켓·칼시 연결",
+        alt: "2 분쟁 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
+      },
+      {
+        key: "3",
+        label: "시장",
+        tag: "트레이딩 월",
+        summary:
+          "15분 봉 차트 월 · S&P 500 503종목 히트맵 · 선물 19 · 옵션·변동성 6 · 중국주식 9타일 · 공식 LIVE 방송 21곳 · 폴리마켓·칼시",
+        alt: "3 시장 모드 실서버 화면 — 15분 봉 차트 월, S&P 500 503종목 히트맵, 공식 LIVE 방송, 폴리마켓·칼시",
+      },
+    ],
+  },
+  en: {
+    title: "Three views, one key.",
+    lead: "Breaking news is everywhere. Grounded judgment is rare.",
+    body: "1 Infra · 2 Conflict · 3 Markets. One number key moves between them. Markets is read-only and recommends no trades.",
+    items: [
+      {
+        key: "1",
+        label: "Infra",
+        tag: "OSINT map",
+        summary: "Undersea cables · sea lanes · energy sites · flights & ships",
+        alt: "Infra mode live screen — a globe laid with undersea cables, sea lanes and thermal hotspots, with the infrastructure legend",
+      },
+      {
+        key: "2",
+        label: "Conflict",
+        tag: "Live",
+        summary: "Front lines · drones · cross-checks · Polymarket · Kalshi links",
+        alt: "Conflict mode live screen — a faction-colored globe with the UKMTO and cross-checked news panel",
+      },
+      {
+        key: "3",
+        label: "Markets",
+        tag: "Trading Wall",
+        summary:
+          "15-minute candle chart wall · S&P 500 503-stock heatmap · 19 futures · 6 options/volatility · 9 China tiles · 21 official live channels · Polymarket · Kalshi",
+        alt: "Markets mode live screen — 15-minute candle chart wall, 503-stock S&P 500 heatmap, official live channels and Polymarket · Kalshi",
+      },
+    ],
+  },
+};
 
 /** 섹션 1 — 물리 신호가 먼저 움직이는 네 갈래 (제품 레이어에 있는 소스만) */
 const PHYSICAL_SIGNALS = [
@@ -645,6 +784,18 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     publishLandingLanguage(next);
   }, []);
   const isEn = mode === "en";
+  // 2026-12-28 A안 히어로 — 이 파일의 LANDING_HERO_COPY / LANDING_VIEWS_COPY만 쓴다.
+  const heroActive = LANDING_HERO_COPY[isEn ? "en" : "ko"];
+  const viewsKo = LANDING_VIEWS_COPY.ko;
+  const viewsEn = LANDING_VIEWS_COPY.en;
+  // 2026-12-28 SEC 00-A — 3 시장을 맨 위 풀폭으로, 1 인프라·2 분쟁은 아래 2열. 고른 언어 하나만 보여 준다.
+  const viewCards = LANDING_VIEW_CARD_ORDER.map((key) => ({
+    key,
+    ko: viewsKo.items.find((item) => item.key === key)!,
+    en: viewsEn.items.find((item) => item.key === key)!,
+  }));
+  const heroViewCard = viewCards[0]!;
+  const sideViewCards = viewCards.slice(1);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
@@ -652,13 +803,14 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const [videoSoundOn, setVideoSoundOn] = useState(true);
   /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
   const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
-  /** 영상 화질 트랙 — SSR·첫 렌더는 720p 경량, 마운트 직후 기기·회선에 맞는 트랙으로 전환한다 */
-  const [videoTier, setVideoTier] = useState<LandingVideoTier>(LANDING_VIDEO_FALLBACK_TIER);
+  /** 영상 화질 트랙 — 첫 렌더부터 기기·회선에 맞는 트랙으로 시작한다. 데스크톱 기본 1080p, 모바일·절약 데이터·저속 회선은 720p */
+  const [videoTier, setVideoTier] = useState<LandingVideoTier>(initialLandingVideoTier);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
 
-  // 기기·회선 자동 감지 — 고사양·고해상도일수록 높은 화질(1080p/1440p/2160p) 트랙을 고른다
+  // 기기·회선 자동 감지 — 고사양·고해상도일수록 높은 화질(1080p/1440p/2160p) 트랙을 고른다.
+  // (SSR처럼 감지 전 기본값으로 그려진 경우를 대비해 마운트 직후 한 번 더 맞춘다)
   useEffect(() => {
     setVideoTier(detectLandingVideoTier());
   }, []);
@@ -724,6 +876,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [dialogRef]);
 
+  // 히어로 「3모드 둘러보기」 — 커튼 맨 위 3모드 절로 내려간다
+  const openViews = useCallback(() => {
+    const root = dialogRef.current ?? document;
+    const target = root.querySelector<HTMLElement>(`#${LANDING_VIEWS_ANCHOR_ID}`);
+    if (!target) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [dialogRef]);
+
   const toggleVideoSound = useCallback(() => {
     // 모바일에서는 랜딩 배경 음악을 켤 수 없다(2026-12-21)
     if (isMobileAudioBlocked()) {
@@ -752,7 +913,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/96 p-4 outline-none`}
+        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a] p-4 outline-none`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="lang-gate-title"
@@ -812,9 +973,9 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       data-language-gate="hero"
     >
       <div ref={stageRef} className="landing-terminal-stage relative" data-landing-stage>
-        {/* ── 히어로 (sticky 100dvh) — 지구본이 화면을 채우고, 커튼이 위로 덮는다 ── */}
+        {/* ── 히어로 (sticky 75vh, 최소 580px) — 지구본이 첫 화면을 채우고, 아래에 SEC 00-A가 살짝 피크한다. 커튼이 위로 덮는다 ── */}
         <section
-          className="sticky top-0 z-0 h-[100dvh] overflow-hidden bg-[#02040a]"
+          className="sticky top-0 z-0 h-[75vh] min-h-[580px] flex flex-col overflow-hidden bg-[#02040a]"
           aria-label="CrossCheckGlobe 360° landing hero"
           data-landing-hero
         >
@@ -843,7 +1004,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             />
             {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#02040a]/85 via-[#02040a]/35 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#02040a]/95 via-[#02040a]/55 to-transparent" />
           </div>
           {/* 스크롤 진행에 맞춰 지구본을 어둡게 덮는 막 (opacity만 바뀐다) */}
           <div className="landing-terminal-hero-shade pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -938,15 +1099,70 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             </div>
           </header>
 
-          {/* 지구본을 가리지 않는 빈 무대 — 중앙에는 아무것도 얹지 않는다 */}
-          <div className="relative z-10 flex-1" aria-hidden="true" />
+          {/* A안 히어로 — 지구본 위 왼쪽 아래에 「인프라, 분쟁, 시장. 한 화면에.」와 두 버튼 */}
+          <div className="relative z-10 flex-1">
+            <div className="flex h-full items-end px-4 pb-4 sm:px-7 sm:pb-5">
+              <div className="max-w-2xl" data-landing-hero-copy>
+                <p className="flex flex-wrap items-center gap-1.5 font-mono text-micro uppercase tracking-[0.14em] text-amber-200/90">
+                  {viewsKo.items.map((item, index) => (
+                    <span
+                      key={item.key}
+                      className="inline-flex items-center gap-1 border border-amber-300/50 bg-[#02040a]/80 px-1.5 py-0.5"
+                    >
+                      <span className="tabular-nums text-amber-300">{item.key}</span>
+                      {isEn ? viewsEn.items[index]!.label : item.label}
+                    </span>
+                  ))}
+                </p>
+                {/* 상단 KO | EN 토글에서 고른 언어 하나만 깔끔하게 — 위 아래 이중 언어로 쌓지 않는다 */}
+                <h2
+                  className={`mt-3 text-balance text-[2rem] font-semibold leading-[1.04] tracking-[-0.03em] text-white sm:text-[2.6rem] lg:text-6xl${isEn ? " font-en" : ""}`}
+                  lang={mode}
+                  data-landing-hero-title
+                >
+                  <span className="block">{heroActive.titleLead}</span>
+                  <span className="block text-amber-300">
+                    {heroActive.titleAccent}
+                    {heroActive.titleTrail}
+                  </span>
+                </h2>
+                <p
+                  className={`mt-3 max-w-xl text-body leading-relaxed text-white/80${isEn ? " font-en" : ""}`}
+                  lang={mode}
+                  data-landing-hero-body
+                >
+                  {heroActive.body}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(mode)}
+                    data-landing-hero-open
+                    className="inline-flex items-center gap-2 border border-amber-300 bg-amber-300 px-4 py-2.5 text-body font-semibold text-[#0b0a05] transition hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-100 motion-reduce:transition-none"
+                  >
+                    {heroActive.ctaOpen}
+                    <span aria-hidden="true" className="font-mono">→</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openViews}
+                    data-landing-hero-modes
+                    className="inline-flex items-center gap-2 border border-white/25 bg-[#02040a]/80 px-4 py-2.5 text-body font-medium text-white/90 transition hover:border-amber-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+                  >
+                    {heroActive.ctaModes}
+                    <span aria-hidden="true" className="font-mono">↓</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
           <div className="relative z-10">
             <LandingPipelineStatusBar lang={mode} onOpenArchitecture={openArchitecture} />
             <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
-                VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
+                CCG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
               </span>
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
                 <button
@@ -991,6 +1207,72 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
         {/* ── 커튼 본문 — z-10으로 히어로를 위로 덮어 올라온다 ───────── */}
         <div className="relative z-10 bg-[#03070f]" data-landing-curtain>
+          {/* ── SEC 00-A · 3모드 — 3 시장(트레이딩 월) 풀폭 → 1 인프라 · 2 분쟁 2열 (히어로 「3모드 둘러보기」의 도착점) ── */}
+          <section
+            className="border-b border-white/10 bg-[#03070f] px-5 pb-14 pt-10 sm:px-8"
+            aria-labelledby={LANDING_VIEWS_ANCHOR_ID}
+            data-landing-section="three-views"
+          >
+            <div className="mx-auto max-w-5xl">
+              {/* 상단 KO | EN 토글에서 고른 언어 하나만 — 히어로와 같은 단일 언어 규칙 */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 font-mono text-micro uppercase tracking-[0.16em] text-white/40">
+                <span className="text-white/60">SEC 00-A // THREE VIEWS</span>
+                <span className="text-amber-200/80">
+                  {isEn ? "1 Infra · 2 Conflict · 3 Markets" : "1 인프라 · 2 분쟁 · 3 시장"}
+                </span>
+              </div>
+              <h2
+                id={LANDING_VIEWS_ANCHOR_ID}
+                className={`mt-3 text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl${isEn ? " font-en" : ""}`}
+                lang={mode}
+              >
+                {isEn ? viewsEn.title : viewsKo.title}
+              </h2>
+              {/* 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」 */}
+              <p
+                className={`mt-2 text-lg font-medium leading-snug tracking-[-0.01em] text-white/90 sm:text-xl${isEn ? " font-en" : ""}`}
+                lang={mode}
+                data-landing-views-lead
+              >
+                {isEn ? viewsEn.lead : viewsKo.lead}
+              </p>
+              <p
+                className={`mt-1.5 max-w-4xl text-body leading-relaxed text-white/60${isEn ? " font-en" : ""}`}
+                lang={mode}
+              >
+                {isEn ? viewsEn.body : viewsKo.body}
+              </p>
+              <div className="mt-5" data-landing-views-cards>
+                <LandingViewCard
+                  viewKey={heroViewCard.key}
+                  label={isEn ? heroViewCard.en.label : heroViewCard.ko.label}
+                  tag={isEn ? heroViewCard.en.tag : heroViewCard.ko.tag}
+                  summary={isEn ? heroViewCard.en.summary : heroViewCard.ko.summary}
+                  alt={isEn ? heroViewCard.en.alt : heroViewCard.ko.alt}
+                  src={LANDING_VIEW_SHOT_SRC[heroViewCard.key]}
+                  isEn={isEn}
+                  wide
+                  onOpen={() => onSelect(mode)}
+                />
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {sideViewCards.map((card) => (
+                    <LandingViewCard
+                      key={card.key}
+                      viewKey={card.key}
+                      label={isEn ? card.en.label : card.ko.label}
+                      tag={isEn ? card.en.tag : card.ko.tag}
+                      summary={isEn ? card.en.summary : card.ko.summary}
+                      alt={isEn ? card.en.alt : card.ko.alt}
+                      src={LANDING_VIEW_SHOT_SRC[card.key]}
+                      isEn={isEn}
+                      onOpen={() => onSelect(mode)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* ── 스크롤 텍스트 필 — 선언문이 한 구절씩 켜진다 ────────── */}
           <section
             className="relative h-[200vh]"
@@ -1377,7 +1659,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   </button>
                 </div>
                 <p className="mt-8 font-mono text-micro uppercase tracking-[0.18em] text-white/40">
-                  VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
+                  CCG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
                 </p>
               </div>
             </div>
@@ -1564,6 +1846,81 @@ function BilingualLines({
         {pair.secondary}
       </Secondary>
     </>
+  );
+}
+
+/**
+ * SEC 00-A 모드 카드 — 위는 실서버 캡처만, 아래는 어두운 단색 캡션 바(번호·이름·태그·1줄 설명).
+ * 글자를 캡처 위에 얹지 않아 캡처 숫자와 겹치지 않는다. 누르면 그 언어로 터미널을 연다.
+ * 3 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 1 인프라·2 분쟁은 아래 2열로 선다.
+ */
+function LandingViewCard({
+  viewKey,
+  label,
+  tag,
+  summary,
+  alt,
+  src,
+  isEn,
+  wide = false,
+  onOpen,
+}: {
+  viewKey: "1" | "2" | "3";
+  label: string;
+  tag: string;
+  summary: string;
+  alt: string;
+  src: string;
+  isEn: boolean;
+  wide?: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-landing-view-card={viewKey}
+      className="landing-terminal-panel group block w-full overflow-hidden border border-white/10 bg-[#060911] text-left transition-colors hover:border-amber-300/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+    >
+      {/* 위 — 캡처만. 글자를 얹지 않으므로 캡처 안 숫자와 0px도 겹치지 않는다 */}
+      <span className="block">
+        {/* 정적 캡처 WebP라 next/image 최적화 파이프라인을 거치지 않는다(repo의 <img> 관례). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          width={1600}
+          height={900}
+          loading={wide ? "eager" : "lazy"}
+          decoding="async"
+          data-landing-view-shot={viewKey}
+          className="block aspect-video w-full object-cover object-top"
+        />
+      </span>
+      {/* 아래 — 어두운 단색 캡션 바 */}
+      <span
+        className="block border-t border-white/10 bg-[#060911] px-4 py-2 sm:px-5"
+        data-landing-view-caption={viewKey}
+      >
+        <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span className="inline-flex shrink-0 items-baseline gap-2">
+            <span className="font-mono text-lg font-semibold tabular-nums text-amber-300">{viewKey}</span>
+            <span
+              className={`${wide ? "text-2xl" : "text-lg"} font-semibold tracking-[-0.02em] text-white${isEn ? " font-en" : ""}`}
+            >
+              {label}
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-micro uppercase tracking-[0.14em] text-amber-200/90 group-hover:text-amber-100">
+              {tag}
+              <span aria-hidden="true">→</span>
+            </span>
+          </span>
+          <span className={`text-body leading-snug text-white/70${isEn ? " font-en" : ""}`}>
+            {summary}
+          </span>
+        </span>
+      </span>
+    </button>
   );
 }
 

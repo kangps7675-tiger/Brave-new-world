@@ -3,8 +3,9 @@ import {
   LANDING_LANG_EVENT,
   publishLandingLanguage,
   readLandingLanguageChoice,
+  resolveLandingLanguage,
 } from "@/lib/landingLanguage";
-import { LAYER_PREFS_KEY, loadLayerPrefs } from "@/lib/layerPrefs";
+import { LAYER_PREFS_KEY, detectFirstVisitLabelLanguage, loadLayerPrefs } from "@/lib/layerPrefs";
 
 /** Node 환경(vitest environment: node)에는 Web Storage가 없다 — 스텁 필수 */
 function createMemoryStorage() {
@@ -84,5 +85,64 @@ describe("랜딩 언어 선택 저장 — publishLandingLanguage(기존 언어 �
     expect(readLandingLanguageChoice()).toBe("ko");
     expect(documentElement.lang).toBe("ko");
     expect(JSON.parse(localStorage.getItem(LAYER_PREFS_KEY)!).labelLanguage).toBe("ko");
+  });
+});
+
+describe("경로 언어 프리셋(/en·/ko) — 저장된 선택을 덮지 않고 첫 방문 기본값으로만 쓴다", () => {
+  function stubBrowser(pathname: string) {
+    localStorage.clear();
+    sessionStorage.clear();
+    documentElement.lang = "";
+    vi.stubEnv("NODE_ENV", "production");
+    defineGlobal("localStorage", localStorage);
+    defineGlobal("sessionStorage", sessionStorage);
+    defineGlobal("window", {
+      dispatchEvent,
+      location: { search: "", pathname },
+      matchMedia: () => ({ matches: false }),
+    });
+    defineGlobal("document", { referrer: "", documentElement });
+    vi.stubGlobal("navigator", { languages: ["ko-KR"], language: "ko-KR" });
+  }
+
+  beforeEach(() => {
+    stubBrowser("/en");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("저장된 선택이 없으면 경로 언어가 첫 방문 기본값이다", () => {
+    expect(resolveLandingLanguage("en")).toBe("en");
+    expect(resolveLandingLanguage("ko")).toBe("ko");
+    expect(detectFirstVisitLabelLanguage()).toBe("en"); // /en + 브라우저 ko 여도 경로가 이긴다
+  });
+
+  it("저장된 사용자 설정(localStorage)이 있으면 경로 언어보다 그 선택을 존중한다", () => {
+    publishLandingLanguage("ko");
+    // 이번 탭 선택이 아니라 저장된 설정만 남긴 상태
+    sessionStorage.clear();
+    expect(localStorage.getItem(LAYER_PREFS_KEY)).not.toBeNull();
+    expect(resolveLandingLanguage("en")).toBe("ko");
+    expect(loadLayerPrefs().labelLanguage).toBe("ko");
+  });
+
+  it("이번 탭 선택(sessionStorage)이 가장 먼저다", () => {
+    sessionStorage.setItem("straitdesk-landing-lang", "ko");
+    expect(resolveLandingLanguage("en")).toBe("ko");
+  });
+
+  it("경로 프리셋이 없는 글로벌 루트(/)는 기존 감지(한국어 브라우저 → ko)를 그대로 쓴다", () => {
+    stubBrowser("/");
+    expect(resolveLandingLanguage(null)).toBe("ko");
+    expect(detectFirstVisitLabelLanguage()).toBe("ko");
+  });
+
+  it("/ko 로 들어오면 브라우저 언어가 영어여도 ko 가 기본값이다", () => {
+    stubBrowser("/ko");
+    vi.stubGlobal("navigator", { languages: ["en-US"], language: "en-US" });
+    expect(detectFirstVisitLabelLanguage()).toBe("ko");
   });
 });

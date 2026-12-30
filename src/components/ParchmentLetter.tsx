@@ -523,7 +523,7 @@ export function ParchmentLetter({
               </div>
             </div>
             <div className="relative shrink-0 border-t border-[#8b6914]/25 bg-[#f3e4c4]/80 px-6 py-4 text-center">
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="welcome-letter-actions flex flex-wrap items-center justify-center gap-2">
                 {secondaryCtaLabel && onSecondaryCta ? (
                   <button
                     type="button"

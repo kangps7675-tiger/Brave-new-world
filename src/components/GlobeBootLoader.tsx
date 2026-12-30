@@ -11,11 +11,11 @@ import {
   waitingGlobeCrawlBonus,
 } from "@/lib/bootLoadingProgress";
 import { GlobeLoadingScreen } from "@/components/GlobeLoadingScreen";
-import { LandingCurtain } from "@/components/landing/LandingCurtain";
 import { LanguageGateOverlay } from "@/components/LanguageGateOverlay";
 import { setLandingCurtainActive } from "@/lib/landingCurtainState";
-import { loadLayerPrefs, type LabelLanguage } from "@/lib/layerPrefs";
-import { publishLandingLanguage, readLandingLanguageChoice } from "@/lib/landingLanguage";
+import type { LabelLanguage } from "@/lib/layerPrefs";
+import { publishLandingLanguage, resolveLandingLanguage } from "@/lib/landingLanguage";
+import { usePathLanguage } from "@/components/PathLangProvider";
 import { KeyboardGuide } from "@/components/globe/KeyboardGuide";
 import {
   detectMobileScreen,
@@ -23,10 +23,10 @@ import {
   markGlobeVisited,
   type LandingCurtainDecision,
 } from "@/lib/landingCurtainPolicy";
-import { isLandingCurtainLifted, markLandingCurtainLifted } from "@/lib/landingCurtainEntry";
+import { markLandingCurtainLifted } from "@/lib/landingCurtainEntry";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UnsupportedBrowserNotice } from "@/components/UnsupportedBrowserNotice";
-import { detectWebglSupport, type WebglSupport } from "@/lib/webglSupport";
+import { resolveWebglSupport, type WebglSupport } from "@/lib/webglSupport";
 import { prefetchUkraineControl } from "@/lib/viinaPrefetch";
 import { prefetchDisputeHatchPaths } from "@/lib/disputeHatchPrefetch";
 import { prefetchNeptun } from "@/lib/neptunPrefetch";
@@ -65,12 +65,20 @@ export function GlobeBootLoader({
 
   /**
    * WebGL2 감지 (P0-1) — 지도 엔진(maplibre-gl v5)의 하드 요구사항.
-   * SSR/hydration 불일치를 피하려고 초기값은 null, 마운트 후 1회 판정한다.
+   * SSR/hydration 불일치를 피하려고 초기값은 null, 마운트 후 판정한다.
    * 판정 전에는 기존 로딩 화면이 그대로 보이므로 깜빡임이 없다.
+   * 첫 시도가 실패하면 몇 초 간격으로 다시 시도한다(2026-12-29). 내장 GPU가 잠깐
+   * 바쁘거나 멈춘 순간 한 번 실패했다고 불가 창을 띄우지 않으려는 것이다.
    */
   const [webglSupport, setWebglSupport] = useState<WebglSupport | null>(null);
   useEffect(() => {
-    setWebglSupport(detectWebglSupport());
+    let cancelled = false;
+    void resolveWebglSupport({ isCancelled: () => cancelled }).then((result) => {
+      if (!cancelled) setWebglSupport(result);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
   const mapUnsupported = webglSupport != null && webglSupport !== "webgl2";
 
@@ -91,8 +99,9 @@ export function GlobeBootLoader({
   /** PC·태블릿 `/` 랜딩 — 2026-12-20부터 Base44 소개 막 대신 새 360° 히어로(LanguageGateOverlay)가 맡는다 */
   const [heroLanding, setHeroLanding] = useState(false);
   const [heroLandingDone, setHeroLandingDone] = useState(false);
-  const [heroLang, setHeroLang] = useState<LabelLanguage>("ko");
-  const [globeBootDone, setGlobeBootDone] = useState(false);
+  /** `/en`·`/ko` 경로 프리셋 — 없으면 null (글로벌 루트는 기존 언어 감지) */
+  const pathLang = usePathLanguage();
+  const [heroLang, setHeroLang] = useState<LabelLanguage>(pathLang ?? "ko");
   useEffect(() => {
     const isMobile = detectMobileScreen();
     const decision: LandingCurtainDecision = needsPickerRef.current
@@ -113,18 +122,17 @@ export function GlobeBootLoader({
     }
     /**
      * PC·태블릿(폭 768px 이상)에서 랜딩을 띄우는 자리는 새 360° 풀스크린 히어로가 맡는다.
-     * Base44 소개 막(LandingCurtain)은 모바일에서 `?landing=1`로 명시적으로 다시 열 때만 남는다.
-     * 둘 다 지구본 위를 덮고, 언어를 고르면 닫히며 배경 영상도 함께 언마운트된다.
+     * 옛 소개 막(LandingCurtain)은 2026-12-26부터 어디에도 띄우지 않는다. 모바일은 `?landing=1`이어도 앱 화면이다.
+     * 히어로는 지구본 위를 덮고, 언어를 고르면 닫히며 배경 영상도 함께 언마운트된다.
      */
     const useHero = decision.show && !isMobile;
-    const useCurtain = decision.show && isMobile;
-    curtainModeRef.current = useCurtain;
-    setCurtainMode(useCurtain);
+    curtainModeRef.current = false;
+    setCurtainMode(false);
     setHeroLanding(useHero);
     if (useHero) {
-      setHeroLang(readLandingLanguageChoice() ?? loadLayerPrefs().labelLanguage);
+      setHeroLang(resolveLandingLanguage(pathLang));
     }
-  }, []);
+  }, [pathLang]);
 
   /** 새 히어로 랜딩에서 언어를 고르면 곧장 입장한다 — 예전 소개 막의 「지구본 열기」와 같은 길 */
   const handleHeroSelect = useCallback((lang: LabelLanguage) => {
@@ -225,7 +233,6 @@ export function GlobeBootLoader({
     }
     setDashboardProgress(100);
     if (curtainModeRef.current) {
-      setGlobeBootDone(true);
       return;
     }
     dismissLoadingOverlay();
@@ -386,17 +393,6 @@ export function GlobeBootLoader({
       ) : null}
       {showLoadingOverlay && curtainMode == null ? (
         <div aria-hidden style={{ position: "fixed", inset: 0, zIndex: 700, background: "#06070a" }} />
-      ) : null}
-      {showLoadingOverlay && curtainMode === true && !isLandingCurtainLifted() ? (
-        <LandingCurtain
-          progress={displayProgress}
-          ready={globeBootDone}
-          onLifted={() => {
-            // 막을 걷었다 = 지구본에 들어갔다 — 다음 방문부터는 같은 막을 다시 세우지 않는다.
-            markGlobeVisited();
-            setOverlayVisible(false);
-          }}
-        />
       ) : null}
       <KeyboardGuide />
       {showLoadingOverlay && curtainMode === false && !heroLandingUp ? (

@@ -78,11 +78,14 @@ describe("AisShadowCrossObservationBoard", () => {
     expect(html).not.toMatch(/[가-힣]/);
   });
 
-  it("읽는 중에는 확인 중이라고 적는다", () => {
+  it("읽는 중에는 미완성 문구 대신 aria-busy 골격만 내보낸다", () => {
     const html = renderToStaticMarkup(
       createElement(AisShadowCrossObservationBoard, { obs: null, en: false, loaded: false }),
     );
     expect(html).toContain('data-ais-shadow-status="loading"');
-    expect(html).toContain("확인하는 중");
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("data-chokepoint-loading-skeleton");
+    expect(html).not.toContain("확인하는 중");
+    expect(html).not.toContain("Checking AIS");
   });
 });

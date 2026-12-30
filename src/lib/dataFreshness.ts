@@ -99,6 +99,15 @@ function ageText(minutes: number, en: boolean): string {
   return en ? `${Math.floor(hours / 24)}d ago` : `${Math.floor(hours / 24)}일 전`;
 }
 
+/**
+ * 0척일 때 붙이는 이유. 배가 없다는 뜻이 아니다.
+ * 수집기는 재배포가 금지된 AISHub 출처를 기본으로 뺀다(workers/cron-ingest/src/openwatersAis.ts).
+ * 해역에 따라 남는 지상 수신국이 적거나 없어 빈 칸이 될 수 있다.
+ */
+const AIS_EMPTY_NOTE_KO = " · 지상 수신국이 적고 AISHub 출처는 재배포 금지로 뺌 — 배가 없다는 뜻 아님";
+const AIS_EMPTY_NOTE_EN =
+  " · few ground receivers, and AISHub-sourced positions are excluded (redistribution ban) — not proof of no ships";
+
 /** 해역 하나의 신선도 — 순수 함수(테스트가 직접 부른다) */
 export function assessStraitFreshness(
   strait: { boxId: string; nameKo: string; nameEn: string },
@@ -120,8 +129,8 @@ export function assessStraitFreshness(
       status: "down",
       count: 0,
       newestAt: null,
-      detailKo: `0척 · 최근 ${AIS_STALE_MINUTES / 60}시간 위치 없음`,
-      detailEn: `0 vessels · no position in ${AIS_STALE_MINUTES / 60}h`,
+      detailKo: `0척 · 최근 ${AIS_STALE_MINUTES / 60}시간 위치 없음${AIS_EMPTY_NOTE_KO}`,
+      detailEn: `0 vessels · no position in ${AIS_STALE_MINUTES / 60}h${AIS_EMPTY_NOTE_EN}`,
     };
   }
   const ageMin = Math.max(0, Math.floor((nowMs - newest) / 60_000));

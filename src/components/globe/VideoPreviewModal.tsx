@@ -148,7 +148,7 @@ export function VideoPreviewModal({ video, en, onClose }: VideoPreviewModalProps
                     aria-label={en ? "Play YouTube embed" : "YouTube 임베드로 재생"}
                     className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35 text-cv-termText transition hover:bg-black/20 focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
                   >
-                    <span className="inline-flex items-center gap-2 rounded-[2px] border border-cv-amber bg-cv-termBg/90 px-3 py-1.5 font-mono text-micro font-semibold text-cv-amberText">
+                    <span className="inline-flex items-center gap-2 rounded-[2px] border border-cv-amber bg-cv-termBg px-3 py-1.5 font-mono text-micro font-semibold text-cv-amberText">
                       ▶ {en ? "Play on YouTube" : "YouTube에서 재생"}
                     </span>
                     <span className="font-mono text-micro text-cv-termText2">
@@ -259,7 +259,7 @@ export function VideoThumb({
           data-video-thumb-poster={video.id}
         />
         <span aria-hidden className="absolute inset-0 flex items-center justify-center">
-          <span className="rounded-[2px] border border-cv-amber bg-cv-termBg/85 px-2 py-0.5 font-mono text-micro font-semibold text-cv-amberText">
+          <span className="rounded-[2px] border border-cv-amber bg-cv-termBg px-2 py-0.5 font-mono text-micro font-semibold text-cv-amberText">
             ▶ {video.kind === "youtube" ? "YouTube" : en ? "Clip" : "클립"}
           </span>
         </span>

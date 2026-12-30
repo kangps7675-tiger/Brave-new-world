@@ -13,8 +13,8 @@ import { CRINK_BASES, CRINK_COUNTRY_META } from "@/data/crinkBases";
 import { isValidClosedRing } from "@/lib/groundFacilities3d";
 
 describe("CRINK 기지 경량 3D 형상", () => {
-  it("돌출 최소 줌은 8이다", () => {
-    expect(CRINK_BASE_EXTRUSION_MIN_ZOOM).toBe(8);
+  it("돌출 최소 줌은 6이다 — 지상 전략시설 3D(6)와 같은 시작 줌", () => {
+    expect(CRINK_BASE_EXTRUSION_MIN_ZOOM).toBe(6);
   });
 
   it("기지마다 유형별 블록이 1개 이상이고 링은 닫힌 유효 폴리곤이다", () => {
@@ -75,6 +75,11 @@ describe("CRINK 기지 경량 3D 형상", () => {
     const height = crinkBaseHeightExpression();
     expect(height[0]).toBe("interpolate");
     expect(height[2]).toEqual(["zoom"]);
+    // 3D 시작 줌 6이 첫 스톱이고, 그 뒤 스톱은 엄격히 증가한다
+    expect(height[3]).toBe(6);
+    expect(height[4]).toEqual(["*", ["get", "heightM"], 48]);
+    const stops = [height[3], height[5], height[7], height[9], height[11]] as number[];
+    for (let i = 1; i < stops.length; i += 1) expect(stops[i]).toBeGreaterThan(stops[i - 1]);
     const opacity = crinkBaseOpacityExpression();
     expect(opacity[0]).toBe("interpolate");
     expect(opacity[2]).toEqual(["zoom"]);

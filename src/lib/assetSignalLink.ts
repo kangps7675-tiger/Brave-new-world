@@ -70,8 +70,6 @@ export type AssetProfile = {
   frontlineSubjects?: readonly string[];
   /** 전선 속보 행위 id — 있으면 이 행위(드론·사이버 등)일 때만 붙인다 */
   frontlineActions?: readonly string[];
-  /** 마지막에 여는 장기 사안 id(없으면 null) */
-  defaultIssueId?: string | null;
 };
 
 const OIL_CHOKES = ["hormuz", "iran", "bab-el-mandeb", "yemen", "houthi", "red-sea", "suez", "egypt", "malacca", "panama-canal", "bosporus", "russia", "ukraine"];
@@ -91,7 +89,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     dispatchRegions: OIL_SUBJECTS,
     frontlineSubjects: OIL_SUBJECTS,
-    defaultIssueId: "iran-hormuz",
   },
   "BZ=F": {
     id: "oil",
@@ -101,7 +98,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     dispatchRegions: OIL_SUBJECTS,
     frontlineSubjects: OIL_SUBJECTS,
-    defaultIssueId: "iran-hormuz",
   },
   "HO=F": {
     id: "oil",
@@ -111,7 +107,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     dispatchRegions: OIL_SUBJECTS,
     frontlineSubjects: OIL_SUBJECTS,
-    defaultIssueId: "iran-hormuz",
   },
   "RB=F": {
     id: "oil",
@@ -121,7 +116,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     dispatchRegions: OIL_SUBJECTS,
     frontlineSubjects: OIL_SUBJECTS,
-    defaultIssueId: "iran-hormuz",
   },
   // 천연가스 — EU 가스 저장고·영국·독일 전력 도매가
   "NG=F": {
@@ -134,7 +128,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     dispatchRegions: ["russia", "ukraine", "iran", "qatar"],
     frontlineSubjects: ["russia", "ukraine", "iran", "israel", "qatar"],
-    defaultIssueId: "russia-ukraine",
   },
   // 원유 옵션 변동성 — 원유와 같은 신호 + 변동성
   "^OVX": {
@@ -145,7 +138,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     dispatchRegions: OIL_SUBJECTS,
     frontlineSubjects: OIL_SUBJECTS,
-    defaultIssueId: "iran-hormuz",
   },
   // 금속 — 제재·안전자산·금리
   "GC=F": {
@@ -155,7 +147,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     macro: true,
     frontlineSubjects: ["*"],
-    defaultIssueId: "iran-hormuz",
   },
   "SI=F": {
     id: "metals",
@@ -164,7 +155,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     macro: true,
     frontlineSubjects: ["*"],
-    defaultIssueId: "iran-hormuz",
   },
   "PL=F": {
     id: "metals",
@@ -173,7 +163,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     macro: true,
     frontlineSubjects: ["*"],
-    defaultIssueId: "iran-hormuz",
   },
   "PA=F": {
     id: "metals",
@@ -182,7 +171,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     macro: true,
     frontlineSubjects: ["*"],
-    defaultIssueId: "iran-hormuz",
   },
   "^GVZ": {
     id: "vol-gold",
@@ -191,7 +179,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     macro: true,
     frontlineSubjects: ["*"],
-    defaultIssueId: "iran-hormuz",
   },
   // 구리 — 수출통제·중국
   "HG=F": {
@@ -203,7 +190,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchRegions: ["china", "taiwan"],
     macro: true,
     frontlineSubjects: ["china", "taiwan"],
-    defaultIssueId: "taiwan-strait",
   },
   // 곡물 — 흑해·우크라이나
   "ZW=F": {
@@ -214,7 +200,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["UN"],
     dispatchRegions: ["russia", "ukraine"],
     frontlineSubjects: ["russia", "ukraine", "black-sea"],
-    defaultIssueId: "russia-ukraine",
   },
   "ZC=F": {
     id: "grains",
@@ -224,7 +209,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["UN"],
     dispatchRegions: ["russia", "ukraine"],
     frontlineSubjects: ["russia", "ukraine", "black-sea"],
-    defaultIssueId: "russia-ukraine",
   },
   "ZS=F": {
     id: "grains",
@@ -234,25 +218,24 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["UN"],
     dispatchRegions: ["russia", "ukraine"],
     frontlineSubjects: ["russia", "ukraine", "black-sea"],
-    defaultIssueId: "russia-ukraine",
   },
   // 지수 선물 — 금리·유동성
-  "ES=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true, defaultIssueId: null },
-  "NQ=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true, defaultIssueId: null },
-  "YM=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true, defaultIssueId: null },
-  "RTY=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true, defaultIssueId: null },
+  "ES=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true },
+  "NQ=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true },
+  "YM=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true },
+  "RTY=F": { id: "index", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true },
   // 국채 선물
-  "ZB=F": { id: "rates", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true, defaultIssueId: null },
-  "ZN=F": { id: "rates", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true, defaultIssueId: null },
+  "ZB=F": { id: "rates", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true },
+  "ZN=F": { id: "rates", whyKo: "금리·유동성", whyEn: "rates and liquidity", macro: true, treasury: true },
   // 변동성 지수
-  "^VIX": { id: "vol-broad", whyKo: "시장 변동성", whyEn: "market volatility", macro: true, treasury: true, frontlineSubjects: ["*"], defaultIssueId: null },
-  "^VXN": { id: "vol-broad", whyKo: "시장 변동성", whyEn: "market volatility", macro: true, treasury: true, frontlineSubjects: ["*"], defaultIssueId: null },
-  "^SKEW": { id: "vol-broad", whyKo: "꼬리위험·변동성", whyEn: "tail risk and volatility", macro: true, treasury: true, frontlineSubjects: ["*"], defaultIssueId: null },
+  "^VIX": { id: "vol-broad", whyKo: "시장 변동성", whyEn: "market volatility", macro: true, treasury: true, frontlineSubjects: ["*"] },
+  "^VXN": { id: "vol-broad", whyKo: "시장 변동성", whyEn: "market volatility", macro: true, treasury: true, frontlineSubjects: ["*"] },
+  "^SKEW": { id: "vol-broad", whyKo: "꼬리위험·변동성", whyEn: "tail risk and volatility", macro: true, treasury: true, frontlineSubjects: ["*"] },
   // 환율
-  "DX-Y.NYB": { id: "fx-usd", whyKo: "달러 유동성·금리", whyEn: "dollar liquidity and rates", macro: true, treasury: true, dispatchBadges: ["OFAC", "UN"], defaultIssueId: null },
-  "JPY=X": { id: "fx-usd", whyKo: "달러 유동성·금리", whyEn: "dollar liquidity and rates", macro: true, treasury: true, dispatchBadges: ["OFAC", "UN"], defaultIssueId: null },
-  "CHF=X": { id: "fx-usd", whyKo: "안전자산·금리", whyEn: "safe-haven flows and rates", macro: true, treasury: true, dispatchBadges: ["OFAC", "UN"], defaultIssueId: null },
-  "TRY=X": { id: "fx-usd", whyKo: "달러 유동성·금리", whyEn: "dollar liquidity and rates", macro: true, treasury: true, defaultIssueId: null },
+  "DX-Y.NYB": { id: "fx-usd", whyKo: "달러 유동성·금리", whyEn: "dollar liquidity and rates", macro: true, treasury: true, dispatchBadges: ["OFAC", "UN"] },
+  "JPY=X": { id: "fx-usd", whyKo: "달러 유동성·금리", whyEn: "dollar liquidity and rates", macro: true, treasury: true, dispatchBadges: ["OFAC", "UN"] },
+  "CHF=X": { id: "fx-usd", whyKo: "안전자산·금리", whyEn: "safe-haven flows and rates", macro: true, treasury: true, dispatchBadges: ["OFAC", "UN"] },
+  "TRY=X": { id: "fx-usd", whyKo: "달러 유동성·금리", whyEn: "dollar liquidity and rates", macro: true, treasury: true },
   "KRW=X": {
     id: "fx-krw",
     whyKo: "한반도 리스크·달러",
@@ -262,7 +245,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["UN", "OFAC", "BIS"],
     dispatchRegions: ["north-korea", "south-korea"],
     frontlineSubjects: ["north-korea", "south-korea"],
-    defaultIssueId: "dprk-nuclear",
   },
   "CNY=X": {
     id: "fx-china",
@@ -273,7 +255,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["BIS", "OFAC"],
     dispatchRegions: ["china", "taiwan"],
     frontlineSubjects: ["china", "taiwan"],
-    defaultIssueId: "taiwan-strait",
   },
   "TWD=X": {
     id: "fx-china",
@@ -284,7 +265,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["BIS", "OFAC"],
     dispatchRegions: ["china", "taiwan"],
     frontlineSubjects: ["china", "taiwan"],
-    defaultIssueId: "taiwan-strait",
   },
   "AUDUSD=X": {
     id: "fx-china",
@@ -295,7 +275,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["BIS", "OFAC"],
     dispatchRegions: ["china", "taiwan"],
     frontlineSubjects: ["china", "taiwan"],
-    defaultIssueId: "taiwan-strait",
   },
   "EURUSD=X": {
     id: "fx-eur",
@@ -307,7 +286,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN"],
     dispatchRegions: ["russia", "ukraine", "europe", "germany", "france", "italy", "netherlands"],
     frontlineSubjects: ["russia", "ukraine", "europe"],
-    defaultIssueId: "russia-ukraine",
   },
   "GBPUSD=X": {
     id: "fx-gbp",
@@ -316,7 +294,6 @@ const PROFILES: Record<string, AssetProfile> = {
     power: true,
     macro: true,
     dispatchBadges: ["OFAC", "UN"],
-    defaultIssueId: null,
   },
   "ILS=X": {
     id: "fx-ils",
@@ -327,7 +304,6 @@ const PROFILES: Record<string, AssetProfile> = {
     dispatchBadges: ["OFAC", "UN", "DoD"],
     dispatchRegions: ["israel", "iran", "lebanon", "yemen", "houthi", "gaza", "palestine"],
     frontlineSubjects: ["israel", "iran", "gaza", "palestine", "hamas", "lebanon", "hezbollah", "yemen", "houthi"],
-    defaultIssueId: "iran-hormuz",
   },
 };
 
@@ -340,9 +316,6 @@ for (const symbol of DEFENSE_SYMBOLS) {
     // 미 동맹국 핵 임계 감시 대상(한국·일본·폴란드·독일·사우디·대만)과 북한·이란 문서도 방산 자산에 닿는다
     dispatchRegions: ["south-korea", "japan", "poland", "germany", "saudi", "taiwan", "north-korea", "iran"],
     frontlineSubjects: ["*"],
-    // 한국 방산(한화에어로·KAI)은 북핵 사안, 미국·글로벌 방산은 동맹국 핵 임계 사안으로 이어 연다
-    defaultIssueId:
-      symbol === "012450.KS" || symbol === "047810.KS" ? "dprk-nuclear" : "allied-nuclear",
   };
 }
 
@@ -364,7 +337,6 @@ for (const symbol of SEMIS_SYMBOLS) {
     dispatchBadges: ["BIS"],
     dispatchRegions: ["china", "taiwan"],
     frontlineSubjects: ["china", "taiwan"],
-    defaultIssueId: "taiwan-strait",
   };
 }
 
@@ -377,7 +349,6 @@ for (const symbol of KOREA_SEMIS_SYMBOLS) {
     dispatchBadges: ["BIS"],
     dispatchRegions: ["china", "taiwan", "south-korea", "north-korea"],
     frontlineSubjects: ["china", "taiwan", "north-korea", "south-korea"],
-    defaultIssueId: "taiwan-strait",
   };
 }
 
@@ -389,7 +360,6 @@ PROFILES["^TWII"] = {
   dispatchBadges: ["BIS"],
   dispatchRegions: ["china", "taiwan"],
   frontlineSubjects: ["china", "taiwan"],
-  defaultIssueId: "taiwan-strait",
 };
 
 PROFILES["^KS11"] = {
@@ -400,7 +370,6 @@ PROFILES["^KS11"] = {
   dispatchBadges: ["BIS", "UN", "OFAC"],
   dispatchRegions: ["north-korea", "south-korea", "china", "taiwan"],
   frontlineSubjects: ["north-korea", "south-korea", "china", "taiwan"],
-  defaultIssueId: "dprk-nuclear",
 };
 
 /**
@@ -422,7 +391,6 @@ for (const symbol of DRONE_SYMBOLS) {
     dispatchRegions: DRONE_SUBJECTS,
     frontlineSubjects: ["*"],
     frontlineActions: ["drone", "strike", "missile", "attack", "military-action", "airspace"],
-    defaultIssueId: "russia-ukraine",
   };
 }
 
@@ -446,7 +414,6 @@ for (const symbol of CYBER_SYMBOLS) {
     dispatchRegions: CYBER_SUBJECTS,
     frontlineSubjects: ["*"],
     frontlineActions: ["cyber", "attack", "strike", "military-action"],
-    defaultIssueId: "crink-bloc",
   };
 }
 
@@ -467,7 +434,6 @@ for (const symbol of URANIUM_SYMBOLS) {
       "united-states", "poland", "germany", "saudi", "taiwan", "china", "israel",
     ],
     frontlineActions: ["nuclear", "sanctions", "strike", "missile", "attack", "drone"],
-    defaultIssueId: "allied-nuclear",
   };
 }
 
@@ -480,7 +446,6 @@ PROFILES["MP"] = {
   dispatchRegions: ["china", "united-states", "australia", "taiwan", "japan", "south-korea"],
   frontlineSubjects: ["china", "taiwan"],
   frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
-  defaultIssueId: "taiwan-strait",
 };
 
 /** 해운 운임 — 흑해·홍해·호르무즈 우회와 함께 보는 운임 참고 티커 */
@@ -499,7 +464,6 @@ PROFILES["BDRY"] = {
     "red-sea", "black-sea", "suez", "hormuz", "bab-el-mandeb",
   ],
   frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "airspace", "sanctions"],
-  defaultIssueId: "red-sea",
 };
 
 /** 비료·곡물 공급 — 흑해 곡물·비료 수출과 홍해 우회에 함께 닿는다 */
@@ -512,7 +476,6 @@ PROFILES["MOS"] = {
   dispatchRegions: ["russia", "ukraine", "china", "brazil", "india", "united-states"],
   frontlineSubjects: ["russia", "ukraine", "black-sea", "yemen", "houthi", "iran", "israel"],
   frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "sanctions"],
-  defaultIssueId: "russia-ukraine",
 };
 
 /**
@@ -526,7 +489,6 @@ PROFILES["TLT"] = {
   macro: true,
   treasury: true,
   dispatchRegions: ["united-states", "united-kingdom", "europe", "japan"],
-  defaultIssueId: null,
 };
 PROFILES["TIP"] = {
   id: "rates",
@@ -535,7 +497,6 @@ PROFILES["TIP"] = {
   macro: true,
   treasury: true,
   dispatchRegions: ["united-states", "europe"],
-  defaultIssueId: null,
 };
 PROFILES["HYG"] = {
   id: "credit",
@@ -544,7 +505,6 @@ PROFILES["HYG"] = {
   macro: true,
   treasury: true,
   dispatchRegions: ["united-states", "europe"],
-  defaultIssueId: null,
 };
 PROFILES["KRE"] = {
   id: "financials",
@@ -553,7 +513,6 @@ PROFILES["KRE"] = {
   macro: true,
   treasury: true,
   dispatchRegions: ["united-states"],
-  defaultIssueId: null,
 };
 PROFILES["GS"] = {
   id: "financials",
@@ -562,7 +521,6 @@ PROFILES["GS"] = {
   macro: true,
   treasury: true,
   dispatchRegions: ["united-states", "united-kingdom", "europe", "japan"],
-  defaultIssueId: null,
 };
 
 /**
@@ -581,7 +539,6 @@ for (const symbol of CHINA_TECH_SYMBOLS) {
     dispatchRegions: ["china", "taiwan", "united-states", "europe"],
     frontlineSubjects: ["china", "taiwan"],
     frontlineActions: CHINA_SANCTION_ACTIONS,
-    defaultIssueId: "taiwan-strait",
   };
 }
 
@@ -594,7 +551,6 @@ PROFILES["0981.HK"] = {
   dispatchRegions: ["china", "taiwan", "united-states"],
   frontlineSubjects: ["china", "taiwan"],
   frontlineActions: CHINA_SANCTION_ACTIONS,
-  defaultIssueId: "taiwan-strait",
 };
 
 PROFILES["0883.HK"] = {
@@ -606,7 +562,6 @@ PROFILES["0883.HK"] = {
   dispatchRegions: ["china", "taiwan", "vietnam", "philippines", "japan", "united-states"],
   frontlineSubjects: ["china", "taiwan", "philippines", "vietnam", "japan"],
   frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "airspace", "sanctions", "military-action"],
-  defaultIssueId: "south-china-sea",
 };
 
 PROFILES["FXI"] = {
@@ -618,7 +573,6 @@ PROFILES["FXI"] = {
   dispatchRegions: ["china", "taiwan", "united-states"],
   frontlineSubjects: ["china", "taiwan"],
   frontlineActions: CHINA_SANCTION_ACTIONS,
-  defaultIssueId: "taiwan-strait",
 };
 
 /** 원전·SMR 전력 — 전력 수요·핵연료·발전 설비 사안과 함께 보는 산업군 참고 티커 */
@@ -633,7 +587,6 @@ for (const symbol of NUCLEAR_POWER_SYMBOLS) {
     dispatchRegions: ["united-states", "united-kingdom", "france", "south-korea", "japan", "poland", "ukraine", "russia"],
     frontlineSubjects: ["ukraine", "russia", "iran", "north-korea", "south-korea", "united-states", "france", "japan", "poland"],
     frontlineActions: ["nuclear", "strike", "missile", "drone", "attack", "sanctions"],
-    defaultIssueId: "allied-nuclear",
   };
 }
 
@@ -646,7 +599,6 @@ PROFILES["BWXT"] = {
   dispatchRegions: ["united-states", "united-kingdom", "australia", "south-korea", "japan", "poland", "germany", "saudi", "taiwan", "north-korea", "iran"],
   frontlineSubjects: ["*"],
   frontlineActions: ["nuclear", "strike", "missile", "drone", "attack", "military-action"],
-  defaultIssueId: "allied-nuclear",
 };
 
 /** 조선·해양방산 — 미·한 해군 함정·해상 물류 사안과 함께 보는 산업군 참고 티커 */
@@ -664,8 +616,6 @@ for (const symbol of SHIPBUILDING_SYMBOLS) {
     ],
     frontlineSubjects: ["china", "taiwan", "north-korea", "south-korea", "russia", "ukraine", "philippines", "japan"],
     frontlineActions: ["blockade", "attack", "strike", "missile", "drone", "closure", "airspace", "sanctions", "military-action"],
-    defaultIssueId:
-      symbol === "329180.KS" || symbol === "042660.KS" ? "dprk-nuclear" : "taiwan-strait",
   };
 }
 
@@ -684,7 +634,6 @@ for (const symbol of GRID_INFRA_SYMBOLS) {
     ],
     frontlineSubjects: ["*"],
     frontlineActions: ["strike", "attack", "missile", "drone", "cyber", "military-action"],
-    defaultIssueId: null,
   };
 }
 
@@ -702,7 +651,6 @@ for (const symbol of COMMS_SYMBOLS) {
     ],
     frontlineSubjects: ["*"],
     frontlineActions: ["cyber", "attack", "strike", "missile", "drone", "blockade", "military-action"],
-    defaultIssueId: "taiwan-strait",
   };
 }
 
@@ -716,7 +664,6 @@ PROFILES["LRCX"] = {
   dispatchRegions: ["china", "taiwan", "south-korea", "north-korea", "united-states", "japan"],
   frontlineSubjects: ["china", "taiwan", "south-korea", "north-korea"],
   frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
-  defaultIssueId: "taiwan-strait",
 };
 
 /** 미국 LNG 수출·유럽 가스 — Cheniere Energy */
@@ -731,7 +678,6 @@ PROFILES["LNG"] = {
   dispatchRegions: ["united-states", "russia", "ukraine", "europe", "germany", "china", "japan"],
   frontlineSubjects: ["russia", "ukraine", "iran", "qatar", "united-states", "europe"],
   frontlineActions: ["attack", "strike", "missile", "drone", "blockade", "closure", "sanctions"],
-  defaultIssueId: "russia-ukraine",
 };
 
 /** 리튬·배터리 광물 — Albemarle (핵심광물·수출통제) */
@@ -744,7 +690,6 @@ PROFILES["ALB"] = {
   dispatchRegions: ["china", "australia", "chile", "argentina", "united-states", "south-korea", "japan"],
   frontlineSubjects: ["china", "taiwan"],
   frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
-  defaultIssueId: "taiwan-strait",
 };
 
 /** 구리·핵심광물 — Freeport-McMoRan */
@@ -757,7 +702,6 @@ PROFILES["FCX"] = {
   dispatchRegions: ["china", "chile", "peru", "indonesia", "united-states", "taiwan", "japan", "south-korea"],
   frontlineSubjects: ["china", "taiwan", "chile", "peru", "indonesia"],
   frontlineActions: ["sanctions", "attack", "strike", "military-action", "blockade"],
-  defaultIssueId: "taiwan-strait",
 };
 
 /**
@@ -938,7 +882,7 @@ export function assetsLinkedToSubjects(
 export function assetProfileFor(symbol: string): AssetProfile {
   const hit = PROFILES[symbol];
   if (hit) return hit;
-  return { id: "other", whyKo: "지정학·거시", whyEn: "geopolitics and macro", macro: true, frontlineSubjects: ["*"], defaultIssueId: null };
+  return { id: "other", whyKo: "지정학·거시", whyEn: "geopolitics and macro", macro: true, frontlineSubjects: ["*"] };
 }
 
 /** 신호 하나가 이 자산에 바로 닿는가 */
@@ -1021,41 +965,6 @@ export function signalsForAsset(
     .slice()
     .sort((a, b) => b.weight - a.weight || (b.at ?? 0) - (a.at ?? 0))
     .slice(0, max);
-}
-
-/* ───────────────────────── 심층 보고서 장기 사안 연결 ───────────────────────── */
-
-/** 장기 사안(issues/registry.ts) id별로 이어 볼 핵심어 */
-export const ISSUE_TAGS: Readonly<Record<string, readonly string[]>> = {
-  "russia-ukraine": ["russia", "ukraine", "black-sea", "donbas", "crimea", "putin", "zelensky", "belarus"],
-  "iran-hormuz": ["iran", "hormuz", "khamenei", "pezeshkian", "araghchi", "tehran"],
-  "taiwan-strait": ["taiwan", "taiwan-strait", "china", "xi-jinping"],
-  "dprk-nuclear": ["north-korea", "south-korea"],
-  "red-sea": ["red-sea", "yemen", "houthi", "bab-el-mandeb", "suez"],
-  gaza: ["gaza", "israel", "hamas", "palestine", "lebanon", "hezbollah", "netanyahu"],
-  "south-china-sea": ["south-china-sea", "philippines"],
-  "india-pakistan": ["india", "pakistan", "kashmir"],
-  venezuela: ["venezuela", "maduro", "guyana"],
-};
-
-export type AssetDeepReportTarget = { kind: "issue"; id: string } | null;
-
-/**
- * 자산 상세 카드의 「심층 보고서 열기 →」가 여는 장기 사안.
- * 자산에 걸린 신호의 주체를 먼저 보고, 없으면 자산 묶음의 기본 사안을 연다. 어느 쪽도 없으면 null(목록).
- */
-export function deepReportTargetForAsset(
-  symbol: string,
-  signals: readonly LeadLagSignal[],
-): AssetDeepReportTarget {
-  for (const sig of signalsForAsset(symbol, signals, 4)) {
-    const ids = [...sig.subjects, ...sig.tags];
-    for (const [issueId, tags] of Object.entries(ISSUE_TAGS)) {
-      if (ids.some((id) => tags.includes(id))) return { kind: "issue", id: issueId };
-    }
-  }
-  const fallback = assetProfileFor(symbol).defaultIssueId;
-  return fallback ? { kind: "issue", id: fallback } : null;
 }
 
 /* ───────────────────────── 자산 인사이트 ───────────────────────── */

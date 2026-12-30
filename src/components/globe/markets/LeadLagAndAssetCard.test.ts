@@ -3,12 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AssetDetailCard } from "@/components/globe/markets/AssetDetailCard";
 import { LeadLagBadge, LeadLagRadarStrip } from "@/components/globe/markets/LeadLagRadarStrip";
-import { deepReportTargetForAsset } from "@/lib/assetSignalLink";
 import type { LeadLagNewsItem, LeadLagSignal, MarketLeadLag } from "@/lib/marketLeadLag";
 import type { OfficialRecord } from "@/lib/officialRecords";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { StockTickerItem } from "@/lib/stockTickers";
-import { resolveInitialIssueId } from "@/components/globe/DeepReportSidebar";
 
 const NOW = Date.parse("2026-12-19T03:00:00Z");
 const DAY = 86_400_000;
@@ -198,7 +196,6 @@ describe("AssetDetailCard — 개별 자산 상세 카드와 심층 보고서 �
         now: NOW,
         onClose: () => {},
         onOpenBreaking: () => {},
-        onOpenDeepReport: () => {},
       }),
     );
   }
@@ -275,14 +272,6 @@ describe("AssetDetailCard — 개별 자산 상세 카드와 심층 보고서 �
     expect(html).not.toContain("data-asset-insight-text");
   });
 
-  it("「심층 보고서 열기」는 자산에 걸린 지역의 장기 사안을 연다", () => {
-    const html = render();
-    expect(html).toContain("data-asset-open-deep-report");
-    expect(html).toContain('data-deep-report-target="issue:iran-hormuz"');
-    expect(html).toContain("심층 보고서 열기 →");
-    expect(deepReportTargetForAsset("CL=F", [hormuz])).toEqual({ kind: "issue", id: "iran-hormuz" });
-  });
-
   it("방산 자산은 국방부 계약 문서를 촉발 마커와 신호로 받는다", () => {
     const html = render({
       row: ticker({
@@ -314,21 +303,8 @@ describe("AssetDetailCard — 개별 자산 상세 카드와 심층 보고서 �
           news: [],
           now: NOW,
           onClose: () => {},
-          onOpenDeepReport: () => {},
         }),
       );
     }
-  });
-});
-
-describe("resolveInitialIssueId — 심층 보고서를 장기 사안으로 바로 연다", () => {
-  it("지정한 사안이 있으면 그것을, 없으면 속보 앵커, 그다음 첫 사안을 고른다", () => {
-    expect(resolveInitialIssueId(null, "iran-hormuz")).toBe("iran-hormuz");
-    expect(resolveInitialIssueId({ kind: "case", id: "x" }, "taiwan-strait")).toBe("taiwan-strait");
-    expect(resolveInitialIssueId({ kind: "case", id: "x" }, null)).toBeNull();
-    expect(resolveInitialIssueId(null, null)).toBe("russia-ukraine");
-    // 레지스트리에 없는 id는 무시하고 다음 규칙으로 넘어간다
-    expect(resolveInitialIssueId({ kind: "case", id: "x" }, "nope")).toBeNull();
-    expect(resolveInitialIssueId(null, "nope")).toBe("russia-ukraine");
   });
 });

@@ -22,7 +22,7 @@ export function DiscordLinkButton({
       rel="noreferrer noopener"
       onClick={() => trackEvent("discord_click", undefined, { lang })}
       aria-label={lang === "en" ? "Join our Discord" : "디스코드 참여"}
-      className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-indigo-300/25 bg-[#3b3f8f]/88 px-2.5 text-meta font-medium text-indigo-50/90 shadow-lg transition hover:border-indigo-200/45 hover:bg-[#474cad]/95 ${className}`}
+      className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-indigo-300/25 bg-[#3b3f8f] px-2.5 text-meta font-medium text-indigo-50/90 shadow-lg transition hover:border-indigo-200/45 hover:bg-[#474cad]/95 ${className}`}
     >
       <LineIcon name="chat" />
       <span>{lang === "en" ? "Discord" : "디스코드"}</span>

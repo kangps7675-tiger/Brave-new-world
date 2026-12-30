@@ -37,6 +37,8 @@ export function AirRaidBriefingParchment({
       onContinue={onDismiss}
       playBreakingDispatch
       typewriter={false}
+      newsFlashFont
+      blackInk
       titleId="air-raid-briefing-title"
       zIndexClass="z-[900]"
     />

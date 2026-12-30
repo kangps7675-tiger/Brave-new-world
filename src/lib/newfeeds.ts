@@ -73,6 +73,8 @@ export type NewfeedsAttacksPayload = {
   iranCount: number;
   error?: string;
   stub?: boolean;
+  /** 72시간 넘어 응답에서 뺀 공격 수(35차 점검) */
+  staleDropped?: number;
 };
 
 /** Approximate Iran + near-gulf theater for map focus */
@@ -120,6 +122,23 @@ export function mapNewfeedsAttack(raw: NewfeedsAttackRaw): NewfeedsAttackPoint |
     region: raw.region || "",
     iranRelated: isIranRelatedAttack(raw),
   };
+}
+
+/**
+ * 35차 점검: NewFeeds 공격 목록이 갱신을 멈추자 3월 기사 24건이 「실시간·위협 중대」로 떴다.
+ * 날짜가 없거나 이 기간보다 오래된 항목은 실황이 아니다.
+ */
+export const NEWFEEDS_ATTACK_MAX_AGE_MS = 72 * 60 * 60_000;
+
+export function isFreshNewfeedsAttack(
+  attack: Pick<NewfeedsAttackPoint, "publishedAt">,
+  nowMs: number = Date.now(),
+  maxAgeMs: number = NEWFEEDS_ATTACK_MAX_AGE_MS,
+): boolean {
+  const t = Date.parse(attack.publishedAt ?? "");
+  if (!Number.isFinite(t)) return false;
+  // 미래 날짜(시간대 오류)는 하루까지 봐준다
+  return t <= nowMs + 24 * 60 * 60_000 && nowMs - t <= maxAgeMs;
 }
 
 export function severityColor(severity: NewfeedsSeverity): string {

@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: false,
       written: 0,
-      error: "MARINETRAFFIC_API_KEY missing",
+      error: "MarineTraffic off — MARINETRAFFIC_ENABLED=1 and MARINETRAFFIC_API_KEY required",
     });
   }
 

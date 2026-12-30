@@ -70,7 +70,7 @@ describe("GET /api/stock-tickers/history", () => {
     expect(body.source).toBe("yahoo");
     expect(body.cached).toBe(false);
     const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
-    expect(url).toContain("range=5d&interval=30m");
+    expect(url).toContain("range=1mo&interval=30m");
     expect(res.headers.get("cache-control")).toContain("s-maxage");
   });
 

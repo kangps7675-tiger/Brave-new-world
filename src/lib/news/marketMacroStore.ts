@@ -11,13 +11,20 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { liveNewsPollMs } from "@/lib/liveRenderGuard";
 import type { MarketMacroEntry } from "@/lib/news/marketMacroNews";
+import type { NewsStreamItem } from "@/lib/news/types";
 import { visibleInterval } from "@/lib/visibleInterval";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
 export type MarketMacroFeedSnapshot = {
   fetchedAt: string | null;
   pending: boolean;
   items: MarketMacroEntry[];
   urgent: MarketMacroEntry[];
+  /**
+   * 3 시장 FLASH 전용 후보 — 같은 경제 피드 풀에서 순수 거시 속보(금리 결정·CPI 서프라이즈·관세·
+   * 서킷브레이커·실적 쇼크 등)만 서버가 추린 것. 1·2키와 「시장·거시 뉴스」 탭(`items`)은 그대로다.
+   */
+  flashCandidates: NewsStreamItem[];
   error?: string;
 };
 
@@ -26,6 +33,7 @@ const EMPTY: MarketMacroFeedSnapshot = {
   pending: true,
   items: [],
   urgent: [],
+  flashCandidates: [],
 };
 
 const snapshots: Record<LabelLanguage, MarketMacroFeedSnapshot> = { ko: EMPTY, en: EMPTY };
@@ -52,19 +60,25 @@ function sameSnapshot(a: MarketMacroFeedSnapshot, b: MarketMacroFeedSnapshot): b
   if (a === b) return true;
   if (a.fetchedAt !== b.fetchedAt || a.pending !== b.pending || a.error !== b.error) return false;
   if (a.items.length !== b.items.length || a.urgent.length !== b.urgent.length) return false;
-  return a.items.every((entry, i) => entry.item.id === b.items[i]?.item.id);
+  if (a.flashCandidates.length !== b.flashCandidates.length) return false;
+  if (!a.items.every((entry, i) => entry.item.id === b.items[i]?.item.id)) return false;
+  return a.flashCandidates.every((item, i) => item.id === b.flashCandidates[i]?.id);
 }
 
 async function fetchFeed(lang: LabelLanguage): Promise<void> {
   try {
-    const res = await fetch(`/api/market-macro-news?lang=${lang}`, { cache: "no-store" });
-    const data = (await res.json()) as Partial<MarketMacroFeedSnapshot>;
-    if (!res.ok) throw new Error("market-macro fetch failed");
+    // 엣지 캐시가 20초 — 화면 두 곳(수신함·하단 뉴스탭)이 8초 간격을 넘겨 차례로 불러도 같은 응답을 쓴다
+    const data = await fetchClientJson<Partial<MarketMacroFeedSnapshot>>(
+      `/api/market-macro-news?lang=${lang}`,
+      { ttlMs: 20_000 },
+    );
+    if (!data) throw new Error("market-macro fetch failed");
     const next: MarketMacroFeedSnapshot = {
       fetchedAt: typeof data.fetchedAt === "string" ? data.fetchedAt : new Date().toISOString(),
       pending: Boolean(data.pending),
       items: Array.isArray(data.items) ? data.items : [],
       urgent: Array.isArray(data.urgent) ? data.urgent : [],
+      flashCandidates: Array.isArray(data.flashCandidates) ? data.flashCandidates : [],
     };
     if (!sameSnapshot(snapshots[lang], next)) {
       snapshots[lang] = next;

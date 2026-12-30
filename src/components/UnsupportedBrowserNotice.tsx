@@ -84,6 +84,7 @@ const COPY = {
       "브라우저 설정에서 「하드웨어 가속」 켜기",
       "chrome://flags 에서 WebGL 관련 항목을 끈 적이 있다면 되돌리기",
       "회사·학교 기기라면 GPU 정책으로 차단되었을 수 있습니다",
+      "그래픽이 잠깐 멈춘 뒤라면 브라우저 창을 모두 닫고 다시 열기",
     ],
     retry: "다시 확인",
     briefTitle: "지금 세계 — 텍스트 브리핑",
@@ -103,6 +104,7 @@ const COPY = {
       "Enable “hardware acceleration” in browser settings",
       "Revert any WebGL-related chrome://flags overrides",
       "On a managed device, GPU access may be blocked by policy",
+      "If the graphics driver just hung, close every browser window and reopen",
     ],
     retry: "Check again",
     briefTitle: "World right now — text briefing",
@@ -167,7 +169,7 @@ export function UnsupportedBrowserNotice({ support }: Props) {
       />
 
       <div className="relative mx-auto flex min-h-full w-[min(92vw,44rem)] flex-col justify-center gap-6 py-12">
-        <div className="rounded-2xl border border-amber-400/35 bg-[#0b1020]/90 p-6 shadow-[0_24px_64px_rgba(0,0,0,.6)]">
+        <div className="rounded-2xl border border-amber-400/35 bg-[#0b1020] p-6 shadow-[0_24px_64px_rgba(0,0,0,.6)]">
           <span className="inline-block rounded-full border border-amber-400/45 bg-amber-500/15 px-3 py-1 text-meta font-semibold tracking-widest text-amber-200">
             {c.badge}
           </span>
@@ -197,7 +199,7 @@ export function UnsupportedBrowserNotice({ support }: Props) {
         </div>
 
         {/* 지도 대신 텍스트로라도 */}
-        <div className="rounded-2xl border border-slate-500/25 bg-[#080d1a]/85 p-6">
+        <div className="rounded-2xl border border-slate-500/25 bg-[#080d1a] p-6">
           <h2 className="text-sm font-semibold tracking-wide text-slate-200">
             {c.briefTitle}
           </h2>

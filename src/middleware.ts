@@ -4,6 +4,7 @@ import { isForbiddenViinaApiPath } from "@/lib/licensing/viinaPolicy";
 import { rejectCrossSiteApiRequest } from "@/lib/apiOriginGuard";
 import { rejectBlockedBot } from "@/lib/botBlockGuard";
 import { legacyRedirectTarget } from "@/lib/legacyHostRedirect";
+import { HTML_LANG_HEADER, htmlLangForRequest } from "@/lib/htmlLang";
 import {
   apiReadBlockedResponse,
   isAllowedApiReadRequest,
@@ -35,6 +36,9 @@ import {
  * 6. 페이지 문서 요청(GET, text/html)에 서명 세션 쿠키 `vg_session` 자동 발급.
  *    로그인 없이 사이트를 열면 AI·번역 라우트가 그대로 동작하고, 쿠키 없이 API만
  *    두드리는 외부 스크립트는 라우트의 세션 가드(sessionGuard)에서 403 을 받는다.
+ * 7. 문서 언어(`<html lang>`)를 경로로 판정해 요청 헤더 `x-cv-html-lang` 으로
+ *    루트 레이아웃에 전달한다(`src/lib/htmlLang.ts`) — `/`·`/en`·초크포인트는 en,
+ *    `/ko`·`/korea` 등은 ko. Accept-Language 로 리디렉트하지 않는다.
  */
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -113,7 +117,14 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const response = NextResponse.next();
+  // 페이지 문서 — 경로로 판정한 문서 언어를 요청 헤더에 실어 루트 레이아웃에 넘긴다.
+  // (Accept-Language 같은 클라이언트 힌트는 보지 않는다 — 크롤러·공유 링크가 같은 HTML을 받아야 한다.)
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(
+    HTML_LANG_HEADER,
+    htmlLangForRequest(pathname, request.nextUrl.searchParams),
+  );
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
 
   if (wantsHtmlDocument(request)) {
     const existing = request.cookies.get(SESSION_COOKIE_NAME)?.value;

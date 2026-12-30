@@ -25,6 +25,11 @@ export type StockTickerItem = {
   label: string;
   price: number | null;
   /**
+   * 실제 시가총액(달러) — Yahoo `quote.marketCap`을 그대로 옮긴 값. 주식이 아니거나
+   * 응답에 없으면 null(0으로 채우지 않는다 — 「시총 미확인」).
+   */
+  marketCap?: number | null;
+  /**
    * 전 영업일(또는 직전 관측) 대비 등락 %.
    * Yahoo·FRED·해운 프록시 모두 같은 기준 — 장중 순간 변동이 아님.
    */
@@ -138,6 +143,7 @@ export const TICKER_DISPLAY_NAMES: Record<string, { ko: string; en: string }> = 
   "ZB=F": { ko: "미 국채 30년 선물", en: "US 30Y Treasury Futures" },
   "ZN=F": { ko: "미 국채 10년 선물", en: "US 10Y Treasury Futures" },
   SMH: { ko: "반도체 ETF (SMH)", en: "Semiconductor ETF (SMH)" },
+  "^SOX": { ko: "필라델피아 반도체지수", en: "PHLX Semiconductor Index" },
   TSM: { ko: "TSMC ADR", en: "TSMC ADR" },
   NVDA: { ko: "엔비디아", en: "NVIDIA" },
   ASML: { ko: "ASML", en: "ASML" },
@@ -248,6 +254,7 @@ export const TICKER_DISPLAY_NAMES: Record<string, { ko: string; en: string }> = 
   IRDM: { ko: "이리듐 커뮤니케이션스", en: "Iridium Communications" },
   CIEN: { ko: "시에나", en: "Ciena" },
   "^IRX": { ko: "미 단기금리 (13주)", en: "US 13W T-bill" },
+  "2YY=F": { ko: "미 2년물 금리(선물)", en: "US 2Y Yield (futures)" },
   "^FVX": { ko: "미 5년물 금리", en: "US 5Y Yield" },
   "^TNX": { ko: "미 10년물 금리", en: "US 10Y Yield" },
   "^TYX": { ko: "미 30년물 금리", en: "US 30Y Yield" },
@@ -307,6 +314,7 @@ export const STOCK_TICKER_SYMBOLS: StockTickerSymbol[] = [
   { symbol: "ZB=F", label: "US 30Y Treasury Futures" },
   { symbol: "ZN=F", label: "US 10Y Treasury Futures" },
   { symbol: "SMH", label: "VanEck Semiconductor ETF" },
+  { symbol: "^SOX", label: "PHLX Semiconductor Index" },
   { symbol: "TSM", label: "TSMC ADR" },
   { symbol: "NVDA", label: "NVIDIA" },
   { symbol: "ASML", label: "ASML" },
@@ -416,6 +424,7 @@ export const STOCK_TICKER_SYMBOLS: StockTickerSymbol[] = [
   { symbol: "IRDM", label: "Iridium Communications" },
   { symbol: "CIEN", label: "Ciena" },
   { symbol: "^IRX", label: "US 13W T-bill" },
+  { symbol: "2YY=F", label: "US 2Y Yield (futures)" },
   { symbol: "^FVX", label: "US 5Y Yield" },
   { symbol: "^TNX", label: "US 10Y Yield" },
   { symbol: "^TYX", label: "US 30Y Yield" },

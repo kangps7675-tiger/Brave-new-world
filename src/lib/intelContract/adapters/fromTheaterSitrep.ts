@@ -64,7 +64,7 @@ export function theaterSitrepToBundle(
 
   const method = `theater-sitrep:${doc.regionId}:${doc.windowHours}h:${doc.mode}`;
   const claim = `${doc.titleKo} ${doc.coverageNoteKo}`;
-  // 외부 corpus 없으면 문서 안 텍스트라도 스캔 — 그래도 후보 0이면 queried true·hits 0
+  // 외부 corpus 없으면 문서 안 텍스트라도 스캔 — 그래도 후보 0이면 queried false(low 캡)
   const selfCorpus = candidatesFromNewsLike(
     observations.map((o) => ({
       id: o.id,

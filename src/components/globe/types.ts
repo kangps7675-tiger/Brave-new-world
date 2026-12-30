@@ -72,6 +72,7 @@ export type Selection =
   | { kind: "firms-fire"; item: FirmsFire }
   | { kind: "chokepoint"; item: StaticPoint }
   | { kind: "static-infra"; item: StaticPoint }
+  | { kind: "war-event"; item: import("@/lib/warEventDetail").WarEventDetail }
   | { kind: "news-insight"; item: NewsInsightSelectionItem };
 
 export type AnalysisSelection = Exclude<
@@ -266,6 +267,29 @@ export type EuropeDroneIncidentHtmlMarker = EuropeDroneIncident &
   displayKind: "europe-drone-incident";
 };
 
+/**
+ * 교차확인 링 — FIRMS 위성 열감지와 보도 사건이 실제로 25km · 24시간 안에 겹친 지점.
+ * 얇은 아이보리/금색 링 하나만 그리고, 겹침이 없으면 아예 만들지 않는다(가짜 0건).
+ */
+export type FirmsCrossCheckHtmlMarker = {
+  markerId: string;
+  displayKind: "firms-crosscheck";
+  lat: number;
+  lng: number;
+  fireId: string;
+  eventId: string;
+  headingKo: string;
+  headingEn: string;
+  title: string;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  distanceKm: number;
+  hoursApart: number;
+  acqDate: string | null;
+  acqTime: string | null;
+  eventAt: string | null;
+};
+
 export type { ConflictEventHtmlMarker };
 
 export type NeptunImpactHtmlMarker = NeptunImpactFlash & {
@@ -430,6 +454,7 @@ export type GlobeDisplayPoint =
   | RussiaStrikeIncidentHtmlMarker
   | EuropeDroneIncidentHtmlMarker
   | ConflictEventHtmlMarker
+  | FirmsCrossCheckHtmlMarker
   | ReconSatelliteMarker
   | TelegramNeonMarker;
 
@@ -464,6 +489,7 @@ export type HtmlOverlayMarker =
   | RussiaStrikeIncidentHtmlMarker
   | EuropeDroneIncidentHtmlMarker
   | ConflictEventHtmlMarker
+  | FirmsCrossCheckHtmlMarker
   | NewfeedsAttackGlobePoint
   | UkraineTheaterIntensityGlobePoint
   | NewsStreamNeonMarker
@@ -504,8 +530,8 @@ export type HoverCard =
       rows: { label: string; value: string }[];
       meta?: string;
       hint?: string;
-      /** 구분 색 — 항행경보 구역은 앰버, 훈련 구역은 해상/육상/합동 색 */
-      tone?: "amber" | "maritime" | "land" | "joint";
+      /** 구분 색 — 항행경보 구역은 앰버, 훈련 구역은 해상/육상/합동 색, 낙하 위험구역은 택티컬 적색 */
+      tone?: "amber" | "maritime" | "land" | "joint" | "tactical";
     }
   /**
    * 주요국 항모·러시아 키로프급 기함 호버 카드 — 라벨 없이 아이콘만 있는 마커라

@@ -21,6 +21,8 @@ const HOLD_TICK_MS = 50;
 type MapZoomControlProps = {
   globeRef: RefObject<MapGlobeMethods | null>;
   isCompactUi: boolean;
+  /** true — 지도 위 absolute 배치 대신 부모 자리(관측창 우측 토글 범례 아래)에 인라인으로 선다 */
+  inline?: boolean;
 };
 
 function readHiddenPref(): boolean {
@@ -45,7 +47,7 @@ function writeHiddenPref(hidden: boolean) {
  * 지도 확대/축소 — 누르고 있는 동안 천천히 연속 줌.
  * 배치는 화면 왼쪽 중간(하단 인텔·우상단 지표·FAB과 겹치지 않게).
  */
-export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
+export function MapZoomControl({ globeRef, isCompactUi, inline = false }: MapZoomControlProps) {
   const { lang } = useLocale();
   const light = useBasemapTone() === "light";
   const [hidden, setHidden] = useState(false);
@@ -105,7 +107,7 @@ export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
 
   const skin = light
     ? "bg-white text-slate-800 hover:bg-slate-50 active:bg-slate-100"
-    : "bg-[#0c1220]/85 text-slate-100 hover:bg-[#141b2c]/90 active:bg-[#0c1220]";
+    : "bg-[#0c1220] text-slate-100 hover:bg-[#141b2c]/90 active:bg-[#0c1220]";
   const containerSkin = light
     ? "border border-slate-300 divide-y divide-slate-200"
     : "border border-white/15 divide-y divide-white/10";
@@ -114,18 +116,21 @@ export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
    * 좌측 크롬 레일(토글·Watch)과 겹치지 않게 우측 중간.
    * 우상단 ModeGlobalIndexChip·우하단 FAB과도 분리.
    */
-  const placeClass = isCompactUi
-    ? "right-2 top-[42%] -translate-y-1/2 sm:right-3"
-    : "right-3 top-[46%] -translate-y-1/2 sm:right-4";
+  const placeClass = inline
+    ? ""
+    : isCompactUi
+      ? "absolute z-40 right-2 top-[42%] -translate-y-1/2 sm:right-3"
+      : "absolute z-40 right-3 top-[46%] -translate-y-1/2 sm:right-4";
 
   if (hidden) {
     return (
       <button
         type="button"
         onClick={toggleHidden}
+        data-floating-obstacle="map-zoom"
         aria-label={lang === "en" ? "Show zoom controls" : "확대·축소 버튼 표시"}
         title={lang === "en" ? "Show zoom controls" : "확대·축소 버튼 표시"}
-        className={`pointer-events-auto absolute z-40 flex h-9 w-9 items-center justify-center rounded-full text-micro font-semibold shadow-md transition ${placeClass} ${skin} border ${
+        className={`pointer-events-auto ${inline ? "" : "absolute z-40"} flex h-9 w-9 items-center justify-center rounded-full text-micro font-semibold shadow-md transition ${placeClass} ${skin} border ${
           light ? "border-slate-300" : "border-white/15"
         }`}
       >
@@ -149,8 +154,9 @@ export function MapZoomControl({ globeRef, isCompactUi }: MapZoomControlProps) {
   return (
     <div
       role="group"
+      data-floating-obstacle="map-zoom"
       aria-label={lang === "en" ? "Map zoom controls" : "지도 확대·축소"}
-      className={`pointer-events-auto absolute z-40 flex w-10 flex-col items-stretch overflow-hidden rounded-lg shadow-md ${placeClass} ${containerSkin}`}
+      className={`pointer-events-auto ${inline ? "" : "absolute z-40"} flex w-10 flex-col items-stretch overflow-hidden rounded-lg shadow-md ${placeClass} ${containerSkin}`}
     >
       <button
         type="button"

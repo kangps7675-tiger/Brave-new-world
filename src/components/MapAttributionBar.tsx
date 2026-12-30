@@ -39,7 +39,7 @@ export function MapAttributionBar({
 
   return (
     <div
-      className={`map-attribution-bar pointer-events-auto fixed bottom-2 left-2 z-30 flex max-w-[min(calc(50vw_-_4rem),42rem)] flex-wrap items-center gap-1 overflow-hidden rounded-[2px] border border-cv-line/40 bg-cv-bg/90 px-1.5 py-0.5 text-micro leading-none text-cv-text3 ${className}`}
+      className={`map-attribution-bar pointer-events-auto fixed bottom-2 left-2 z-30 flex max-w-[min(calc(50vw_-_4rem),42rem)] flex-wrap items-center gap-1 overflow-hidden rounded-[2px] border border-cv-line/40 bg-cv-bg px-1.5 py-0.5 text-micro leading-none text-cv-text3 ${className}`}
     >
       {/* 베이스맵 — 라이선스상 상시 노출 */}
       <span aria-hidden className="text-cv-text3/70">

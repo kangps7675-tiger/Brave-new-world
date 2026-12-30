@@ -41,6 +41,7 @@ import { corridorStatusLabel } from "@/data/strategicCorridors";
 import { formatGfwEventTime, gfwKindLabel } from "@/lib/globalFishingWatch";
 import { describeObservationTime } from "@/lib/feedFreshness";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
+import { classifyGovCommandAircraft, govCommandRoleBadge } from "@/lib/govCommandAircraft";
 import { strategicReconById } from "@/lib/globalMissileWatch";
 import { formatNeptunLocation, getNeptunTypeLabel } from "@/lib/neptun";
 import { aisDisplayTypeLabel } from "@/lib/aisVesselClass";
@@ -89,6 +90,16 @@ import { reconCountryLabel, reconSensorLabel } from "@/lib/reconSatellites";
 import { isFreshEvent } from "@/data/eventTiers";
 import { findNavareaFeature, isMilitaryZonePath } from "@/lib/navareaHatch";
 import {
+  LAUNCH_HAZARD_DISCLAIMER,
+  findLaunchHazardZone,
+  isLaunchHazardPath,
+  launchHazardCardTitle,
+  launchHazardHoverRows,
+  launchHazardMetaLine,
+  launchHazardWordingLabel,
+  type LaunchHazardZone,
+} from "@/lib/launchHazardZones";
+import {
   buildMilitaryWarningZones,
   findMilitaryZone,
   militaryZoneHoverRows,
@@ -107,19 +118,20 @@ import { lookupOceanName } from "@/lib/oceanNames";
 import { gpsJamDisclaimer, gpsJamLevelLabel } from "@/lib/gpsJam";
 import type { GpsJamContext } from "@/lib/spaceWeather";
 import { isUkraineViinaPolygonLayer } from "@/components/globe/overlayPolygons";
-import {
-  alliedBlocAffiliationDetail,
-  alliedBlocMeaning,
-  axisHubDisplayName,
-} from "@/lib/blocCountryHover";
-import { buildSwingBlocHoverCard } from "@/lib/swingBlocCard";
 import { buildForeignCarrierHoverCard } from "@/lib/foreignCarrierCard";
 import {
   US_CARRIER_DECK_CLASS_LABELS,
   US_CARRIER_FULL_LOAD,
   usCarrierDeckClass,
 } from "@/data/usCarrierDeckSilhouette";
-import { SWING_BLOC_MODE_LABEL, swingBlocCountryByIso } from "@/data/swingBlocs";
+import { infraStaticCalloutFor, isInfraCalloutKind } from "@/lib/infraStaticCallout";
+import {
+  FIRMS_HEAT_TOOLTIP_EN,
+  FIRMS_HEAT_TOOLTIP_KO,
+  WAR_CROSSCHECK_TOOLTIP_EN,
+  WAR_CROSSCHECK_TOOLTIP_KO,
+  warEventHeading,
+} from "@/lib/warEventMarker";
 
 export interface HoverCardParams {
   hoveredCarrier: UsCarrier | null;
@@ -136,6 +148,8 @@ export interface HoverCardParams {
   gpsJamSpaceWeather?: GpsJamContext | null;
   ukmtoIncidents: UkmtoIncidentPoint[];
   navareaFeatures: NavareaFeaturePoint[];
+  /** 미사일·발사체 낙하 위험구역 — 경로 meta.launchHazardId 로 찾는다 */
+  launchHazards?: LaunchHazardZone[];
   displayMilitaryExercises: MilitaryExercise[];
   disputeFromPath: (path: TransportPath) => DisputeArea | undefined;
   disputeOverviews: Map<string, DisputeOverview>;
@@ -203,6 +217,10 @@ export function resolveHoverLayerId(params: HoverCardParams): string | null {
     if (pl === "missile-silo-field" || pl === "missile-belt") return "missile-silos";
   }
   if (params.hoveredPath) {
+    // 미사일·발사체 낙하 위험구역 — 일반 항행경보·군사통제구역보다 먼저 본다
+    if (typeof params.hoveredPath.meta?.launchHazardId === "string") {
+      return "launch-impact-zones";
+    }
     // 군사훈련 통제구역 — 일반 항행경보·분쟁구역이 아니라 자기 레이어로 센다
     if (typeof params.hoveredPath.meta?.militaryZoneId === "string") {
       return "military-warning-zones";
@@ -290,6 +308,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     gpsJamSpaceWeather,
     ukmtoIncidents,
     navareaFeatures,
+    launchHazards,
     displayMilitaryExercises,
     disputeFromPath,
     disputeOverviews,
@@ -327,14 +346,23 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     const reconDetail = recon
       ? `${lang === "en" ? recon.labelEn : recon.labelKo} · ${lang === "en" ? recon.missionEn : recon.missionKo}`
       : null;
+    // 정부 지휘기·전용기(E-4B · VC-25 · Il-96PU …) — 기종·콜사인만으로 가려 특별 배지를 먼저 적는다
+    const govCommand = isCiv
+      ? null
+      : classifyGovCommandAircraft({ type: hoveredMilAircraft.type, callsign: hoveredMilAircraft.callsign });
+    const govDetail = govCommand
+      ? `${lang === "en" ? govCommand.label : govCommand.labelKo} · ${govCommandRoleBadge(govCommand, lang)}`
+      : null;
     return {
       kind: "event",
       title: hoveredMilAircraft.callsign || hoveredMilAircraft.hex.toUpperCase(),
-      detail: reconDetail
-        ? `${reconDetail} · ${milAircraftRoleLabel(kind, lang)}`
-        : `${milAircraftRoleLabel(kind, lang)} · ${
-            isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
-          }`,
+      detail: govDetail
+        ? `${govDetail} · ${milAircraftRoleLabel(kind, lang)}`
+        : reconDetail
+          ? `${reconDetail} · ${milAircraftRoleLabel(kind, lang)}`
+          : `${milAircraftRoleLabel(kind, lang)} · ${
+              isCiv ? HOVER.civAircraft(lang) : HOVER.milAircraft(lang)
+            }`,
       meta: [
         hoveredMilAircraft.type,
         hoveredMilAircraft.altitude != null ? `${hoveredMilAircraft.altitude} ft` : null,
@@ -433,6 +461,22 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
           hint: lang === "en" ? `Source: ${UCDP_SOURCE_URL}` : `출처: ${UCDP_SOURCE_URL}`,
         };
       }
+      /**
+       * 인프라(정유시설·대형 댐) — 커서 옆 카드에 이름·종류·한 줄 의미·실제 사실·출처를 바로 보여 준다.
+       * 지도에 영구 라벨을 깔지 않고, 커서 옆(CursorHoverCard)에서만 뜬다(2026-12-27 필성 지시).
+       */
+      if (isInfraCalloutKind(hoveredPoint.kind)) {
+        const callout = infraStaticCalloutFor(hoveredPoint, lang);
+        if (callout) {
+          return {
+            kind: "static",
+            title: hoveredPoint.name,
+            detail: callout.detail,
+            body: callout.why,
+            meta: [callout.facts, callout.source].filter(Boolean).join(" · ") || undefined,
+          };
+        }
+      }
       const firstMeta = hoveredPoint.meta
         ? Object.entries(hoveredPoint.meta).find(([, value]) => value != null && value !== "")
         : null;
@@ -459,10 +503,16 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       };
     }
     if (hoveredPoint.displayKind === "mil") {
+      const pointGov = classifyGovCommandAircraft({
+        type: hoveredPoint.type,
+        callsign: hoveredPoint.callsign,
+      });
       return {
         kind: "event",
         title: hoveredPoint.callsign || hoveredPoint.hex || "Military aircraft",
-        detail: HOVER.milAircraft(lang),
+        detail: pointGov
+          ? `${lang === "en" ? pointGov.label : pointGov.labelKo} · ${govCommandRoleBadge(pointGov, lang)} · ${HOVER.milAircraft(lang)}`
+          : HOVER.milAircraft(lang),
         meta: [
           hoveredPoint.type,
           hoveredPoint.registration,
@@ -564,8 +614,10 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         [hoveredPoint.acqDate, hoveredPoint.acqTime].filter(Boolean).join(" ") || null;
       return {
         kind: "static",
-        title: firmsCauseTitle(soundKind, lang),
-        detail: firmsCauseBody(soundKind, lang),
+        // 2026-12-27 — 위성 열감지는 폭격 증거가 아니다: 머리말에 그대로 명시
+        title: lang === "en" ? FIRMS_HEAT_TOOLTIP_EN : FIRMS_HEAT_TOOLTIP_KO,
+        detail: firmsCauseTitle(soundKind, lang),
+        body: firmsCauseBody(soundKind, lang),
         badge: `${lang === "en" ? "NASA Satellite Thermal" : "미 항공우주국(NASA) 위성 열점"} · ${firmsFireSoundLabel(soundKind, lang)} · ${evidenceTierLabel("observed", lang)}`,
         meta: [
           hoveredPoint.frp != null ? `FRP ${hoveredPoint.frp} MW` : null,
@@ -689,27 +741,46 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         ]
           .filter(Boolean)
           .join(" · "),
-        hint: prov.hintExtra ?? (lang === "en" ? "Click to fly to location" : "클릭하면 해당 위치로 이동"),
+        // 2026-12-27 — 클릭 시 flyTo 없이 상세 카드(드론 피격·공습 카드와 동일)
+        hint: lang === "en" ? "Click for detail card (camera stays)" : "클릭하면 상세 카드 (카메라 이동 없음)",
       };
     }
     if (hoveredPoint.displayKind === "europe-drone-incident") {
       const kind = DRONE_INCIDENT_KIND_LABEL[hoveredPoint.kind][lang];
+      const heading = warEventHeading("drone");
       const prov = neonIncidentHoverExtras(hoveredPoint, lang, kind);
       return {
         kind: "event",
-        badge: prov.badge,
+        badge: [lang === "en" ? heading.en : heading.ko, prov.badge].filter(Boolean).join(" · "),
         title: lang === "en" ? hoveredPoint.titleEn : hoveredPoint.titleKo,
-        detail: lang === "en" ? "reported · unverified" : "보도 · 미확인",
+        detail: kind,
         body: lang === "en" ? hoveredPoint.bodyEn : hoveredPoint.bodyKo,
         meta: [
           prov.metaExtra,
+          lang === "en" ? "reported · unverified" : "보도 · 미확인",
           lang === "en"
             ? "NATO airspace / airport drone incidents (attribution often unclear)"
             : "나토 영공·공항 드론 사건 (출처 불명·미확인 다수)",
         ]
           .filter(Boolean)
           .join(" · "),
-        hint: prov.hintExtra ?? (lang === "en" ? "Click to fly to location" : "클릭하면 해당 위치로 이동"),
+        hint: lang === "en" ? "Click for detail card (camera stays)" : "클릭하면 상세 카드 (카메라 이동 없음)",
+      };
+    }
+    if (hoveredPoint.displayKind === "firms-crosscheck") {
+      return {
+        kind: "event",
+        badge: lang === "en" ? WAR_CROSSCHECK_TOOLTIP_EN : WAR_CROSSCHECK_TOOLTIP_KO,
+        title: `${lang === "en" ? hoveredPoint.headingEn : hoveredPoint.headingKo} · ${hoveredPoint.title}`,
+        detail:
+          lang === "en"
+            ? `Heat point within ${hoveredPoint.distanceKm.toFixed(1)} km · ${hoveredPoint.hoursApart.toFixed(1)} h of the report`
+            : `열점과 보도가 ${hoveredPoint.distanceKm.toFixed(1)} km · ${hoveredPoint.hoursApart.toFixed(1)}시간 안`,
+        meta: [hoveredPoint.sourceName, hoveredPoint.acqDate].filter(Boolean).join(" · ") || undefined,
+        hint:
+          lang === "en"
+            ? "Proximity match only — satellite heat is not proof of a strike"
+            : "근접 일치일 뿐 · 위성 열감지는 폭격 증거가 아닙니다",
       };
     }
     if (hoveredPoint.displayKind === "conflict-event") {
@@ -721,7 +792,7 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         detail: copy.detail,
         body: copy.body,
         meta: copy.meta,
-        hint: lang === "en" ? "Click to open a source / fly to location" : "클릭하면 출처를 열거나 해당 위치로 이동합니다",
+        hint: lang === "en" ? "Click for detail card (camera stays) · count badge shows sources" : "클릭하면 상세 카드 (카메라 이동 없음) · 숫자 배지는 출처 목록",
       };
     }
     if (hoveredPoint.displayKind === "casualty-skull") {
@@ -819,76 +890,18 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
         detail: HOVER.oceanDetail(lang),
       };
     }
-    if (hoveredPolygon.polygonLayer === "allied-bloc") {
-      const affiliation = alliedBlocAffiliationDetail(hoveredPolygon.bloc, lang);
+    // 진영(동맹 블록·스윙)·CRINK 축 허브·연계국 면 위의 국가 설명 카드도 띄우지 않는다(2026-12-27 필성 지시).
+    // 면 색과 레이어 패널·사건 카드가 이미 말해 주고, 지도 위를 훑을 때마다 카드가 커서 옆에 떠서 가린다.
+    if (
+      hoveredPolygon.polygonLayer === "allied-bloc" ||
+      hoveredPolygon.polygonLayer === "swing-bloc" ||
+      hoveredPolygon.polygonLayer === "axis-hub" ||
+      hoveredPolygon.polygonLayer === "axis-satellite"
+    ) {
       return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: affiliation,
-        badge: lang === "en" ? "Alliance bloc" : "진영 블록",
-        meta: [
-          hoveredPolygon.iso,
-          hoveredPolygon.disputed
-            ? lang === "en"
-              ? "membership disputed / inactive"
-              : "소속 논쟁·사실상 정지"
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || undefined,
-        body: alliedBlocMeaning(hoveredPolygon.bloc, lang),
-        hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "swing-bloc") {
-      const country = swingBlocCountryByIso(hoveredPolygon.iso);
-      if (country) return buildSwingBlocHoverCard(country, lang);
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail: lang === "en" ? SWING_BLOC_MODE_LABEL.en : SWING_BLOC_MODE_LABEL.ko,
-        badge: lang === "en" ? "Swing · BRICS+ · hedging basket" : "스윙 · BRICS+ · 실리 한 묶음",
-        meta: hoveredPolygon.iso,
-        body:
-          lang === "en"
-            ? "Amber fill marks a Swing · BRICS+ country — a hedging basket separate from the adversarial West / Anti-West mode."
-            : "앰버 채움은 서방 / 반서방 대항 구도와 다른 「스윙 및 브릭스」 한 묶음(실리·줄타기)임을 표시합니다.",
-        hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "axis-hub") {
-      const title = axisHubDisplayName(hoveredPolygon.iso, hoveredPolygon.name, lang);
-      return {
-        kind: "polygon",
-        title,
-        detail:
-          lang === "en"
-            ? "CRINK axis hub country"
-            : "CRINK 축 허브 국가",
-        badge: lang === "en" ? "Axis hub" : "축 허브",
-        meta: hoveredPolygon.iso,
-        body:
-          lang === "en"
-            ? "One of the four CRINK hubs (China, Russia, Iran, North Korea). Red fill marks the hub outline — not a formal alliance treaty."
-            : "CRINK 네 나라(중국·러시아·이란·북한) 축 허브입니다. 빨간 면은 허브 윤곽이며, 공식 동맹 조약 표시가 아닙니다.",
-        hint: HOVER.hintDetail(lang),
-      };
-    }
-    if (hoveredPolygon.polygonLayer === "axis-satellite") {
-      return {
-        kind: "polygon",
-        title: hoveredPolygon.name,
-        detail:
-          lang === "en"
-            ? "CRINK-aligned partner / spoke"
-            : "CRINK 축 연계·협력국",
-        badge: lang === "en" ? "Axis partner" : "축 연계국",
-        meta: hoveredPolygon.iso,
-        body:
-          lang === "en"
-            ? "Painted in the same red family as CRINK hubs, but lighter — a partner/spoke in the axis sketch, not a formal CRINK member."
-            : "CRINK 허브와 같은 빨강 계열이지만 더 옅게 칠합니다. 축 관계망의 연계·협력국이며, CRINK 본국은 아닙니다.",
-        hint: HOVER.hintDetail(lang),
+        kind: "ocean",
+        title: HOVER.ocean(lang),
+        detail: HOVER.oceanDetail(lang),
       };
     }
     if (hoveredPolygon.polygonLayer === "military-base") {
@@ -1020,6 +1033,22 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
   }
 
   if (hoveredPath) {
+    // 미사일·발사체 낙하 위험구역 경로는 일반 항행경보·군사통제구역보다 먼저 본다
+    if (isLaunchHazardPath(hoveredPath)) {
+      const zone = findLaunchHazardZone(launchHazards ?? [], hoveredPath);
+      if (zone) {
+        const lang = labelLanguage === "en" ? "en" : "ko";
+        return {
+          kind: "military-zone",
+          title: launchHazardCardTitle(zone, lang),
+          badge: launchHazardWordingLabel(zone.kind, lang),
+          rows: launchHazardHoverRows(zone, lang),
+          meta: launchHazardMetaLine(zone, lang) ?? undefined,
+          hint: `${LAUNCH_HAZARD_DISCLAIMER[lang]} · ${lang === "en" ? "Click for brief" : "클릭 · 전문"}`,
+          tone: "tactical",
+        };
+      }
+    }
     // 군사훈련·통제구역 경로는 일반 항행경보보다 먼저 본다 — 같은 보라색 카드로 묶이면 안 된다
     if (isMilitaryZonePath(hoveredPath)) {
       const zone = findMilitaryZone(buildMilitaryWarningZones(navareaFeatures), hoveredPath);
@@ -1072,11 +1101,11 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
     if (ukmtoHit) {
       return {
         kind: "path",
-        title: `UKMTO · ${ukmtoHit.incidentTypeName}`,
+        title: `UKMTO 해상 경보 · ${ukmtoHit.incidentTypeName}`,
         detail:
           labelLanguage === "en"
-            ? "Merchant vessel security warning"
-            : "상선 보안 경보 · 흑백 빗금",
+            ? "UKMTO maritime alert · merchant vessel security warning"
+            : "UKMTO 해상 경보 · 상선 보안 경보 · 흑백 빗금",
         body: ukmtoHit.place || ukmtoHit.detail || undefined,
         meta: [ukmtoHit.vesselType, ukmtoHit.pinColour].filter(Boolean).join(" · ") || undefined,
         hint: labelLanguage === "en" ? "Click for brief" : "클릭 · 전보 브리프",
@@ -1094,10 +1123,10 @@ function buildHoverCardRaw(params: HoverCardParams): HoverCard {
       return {
         kind: "path",
         title: dispute.name,
-        detail: HOVER.disputeBorder(
+        detail: `${isCombatHazard(dispute) ? (lang === "en" ? "War / combat zone · " : "전쟁·교전 구역 · ") : ""}${HOVER.disputeBorder(
           hatchStyleLabelLocalized(getDisputeHatchStyle(dispute), lang, Boolean(dispute && isCombatHazard(dispute))),
           lang,
-        ),
+        )}`,
         body: overviewText,
         meta: `${isCombatHazard(dispute) ? HOVER.combatPrefix(lang) : ""}${HOVER.tensionPrefix(
           tensionLabel(dispute.tension, lang),

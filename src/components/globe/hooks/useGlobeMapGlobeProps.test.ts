@@ -231,6 +231,7 @@ describe("베이스맵 모드 — 인텔(다크)·지형(위성) 모두 오버�
       const props = propsFor(mode);
       expect(props.aisSymbolVessels).toEqual([sample]);
       expect(props.aircraftSymbolsData).toBeDefined();
+      expect(props.tankerSurgeTrailsData).toBeDefined();
       expect(props.ukraineMacroGeoJson).toBeDefined();
       expect(props.ukraineMicroGeoJson).toBeDefined();
       expect(props.axisHubCountriesGeoJson).toBeDefined();

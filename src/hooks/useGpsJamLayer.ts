@@ -1,13 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { cellToBoundary, cellToLatLng } from "h3-js";
-import type { GeoJsonGeometry } from "@/data/geoTypes";
-import {
-  gpsJamColor,
-  type GpsJamCell,
-  type GpsJamLevel,
-} from "@/lib/gpsJam";
+import { buildGpsJamAreas, type GpsJamAreaFeature } from "@/lib/gpsJamAreas";
+import type { GpsJamCell } from "@/lib/gpsJam";
 import type {
   GpsJamMode,
   GpsJamRealtimeInfo,
@@ -15,20 +10,13 @@ import type {
   SurgeZone,
 } from "@/lib/gpsJamRealtime";
 import { stableStringify } from "@/lib/pollingDedupe";
-import { isCenterInView, type ViewPoint } from "@/lib/viewportCull";
+import { fetchClientJson } from "@/lib/clientJsonCache";
 
-export type GpsJamPolygonFeature = {
-  polygonLayer: "gps-jam";
-  id: string;
-  hex: string;
-  ratio: number;
-  level: GpsJamLevel;
-  total: number;
-  center: { lat: number; lng: number };
-  geometry: GeoJsonGeometry;
-  fill: string;
-  name: string;
-};
+/**
+ * 지도에 그리는 재밍 구역 피처 — 등급별로 셀을 합친 단일 구역(`buildGpsJamAreas`).
+ * 2026-12-27: 셀별 폴리곤 → 합쳐진 구역. 확대해도 조각으로 쪼개지지 않는다.
+ */
+export type GpsJamPolygonFeature = GpsJamAreaFeature;
 
 type ApiPayload = {
   date: string | null;
@@ -44,45 +32,13 @@ type ApiPayload = {
 
 /** 실시간 표본은 서버 30분 캐시, 응답 CDN 15분 — 클라이언트는 15분마다 다시 묻는다 */
 const FETCH_MS = 15 * 60 * 1000;
-/** 뷰포트 내 렌더 상한 (high 우선) */
-const CELL_CAP = 480;
 /** 빈 목록은 한 참조를 같이 쓴다 — 폴링 때마다 새 배열로 지구본을 다시 그리지 않게 */
 const NO_REALTIME_CELLS: RealtimeCell[] = [];
 const NO_SURGE_ZONES: SurgeZone[] = [];
+const NO_AREA_FEATURES: GpsJamPolygonFeature[] = [];
 
-function hexToPolygon(hex: string): { geometry: GeoJsonGeometry; center: { lat: number; lng: number } } | null {
-  try {
-    const boundary = cellToBoundary(hex); // [lat, lng][]
-    if (!boundary?.length) return null;
-    const ring = boundary.map(([lat, lng]) => [lng, lat] as [number, number]);
-    // 폐합
-    const first = ring[0];
-    const last = ring[ring.length - 1];
-    if (first && last && (first[0] !== last[0] || first[1] !== last[1])) {
-      ring.push([first[0], first[1]]);
-    }
-    const [lat, lng] = cellToLatLng(hex);
-    return {
-      geometry: { type: "Polygon", coordinates: [ring] },
-      center: { lat, lng },
-    };
-  } catch {
-    return null;
-  }
-}
-
-function levelRank(level: GpsJamLevel): number {
-  if (level === "high") return 2;
-  if (level === "medium") return 1;
-  return 0;
-}
-
-export function useGpsJamLayer(opts: {
-  enabled: boolean;
-  view: ViewPoint;
-  radiusDeg: number;
-}) {
-  const { enabled, view, radiusDeg } = opts;
+export function useGpsJamLayer(opts: { enabled: boolean }) {
+  const { enabled } = opts;
   const [cells, setCells] = useState<GpsJamCell[]>([]);
   const [date, setDate] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
@@ -98,10 +54,9 @@ export function useGpsJamLayer(opts: {
     if (!enabled) return;
     setStatus((s) => (s === "ok" ? s : "loading"));
     try {
-      const res = await fetch("/api/gps-jam", { cache: "default" });
-      const json = (await res.json()) as ApiPayload;
-      if (!res.ok || json.error) {
-        throw new Error(json.error || `HTTP ${res.status}`);
+      const json = await fetchClientJson<ApiPayload>("/api/gps-jam", { ttlMs: 60_000 });
+      if (!json || json.error) {
+        throw new Error(json?.error || "gps-jam 요청 실패");
       }
       const nextCells = Array.isArray(json.cells) ? json.cells : [];
       const nextMode = json.mode ?? null;
@@ -158,34 +113,25 @@ export function useGpsJamLayer(opts: {
     return () => window.clearInterval(id);
   }, [enabled, load]);
 
+  /**
+   * 등급별로 셀을 합친 구역 — 화면(뷰포트)과 무관하다.
+   * 예전에는 view·radiusDeg 로 매 카메라 이동마다 다시 필터링해 setData → 조각이 튀었다.
+   * 이제 데이터가 바뀔 때(15분 폴링·내용 변경)만 다시 만들고, 확대·이동 때는 그대로다.
+   */
   const polygons = useMemo<GpsJamPolygonFeature[]>(() => {
-    if (!enabled || cells.length === 0) return [];
-    const scored: GpsJamPolygonFeature[] = [];
-    for (const cell of cells) {
-      // high/medium만 (parseGpsJamCsv가 low를 이미 제외하지만 방어)
-      if (cell.level === "low") continue;
-      const built = hexToPolygon(cell.hex);
-      if (!built) continue;
-      if (!isCenterInView(built.center, view, radiusDeg)) continue;
-      scored.push({
-        polygonLayer: "gps-jam",
-        id: `gpsjam-${cell.hex}`,
-        hex: cell.hex,
-        ratio: cell.ratio,
-        level: cell.level,
-        total: cell.total,
-        center: built.center,
-        geometry: built.geometry,
-        fill: gpsJamColor(cell.level),
-        name: `GPS ${Math.round(cell.ratio * 100)}%`,
-      });
-    }
-    scored.sort((a, b) => levelRank(b.level) - levelRank(a.level) || b.ratio - a.ratio);
-    return scored.slice(0, CELL_CAP);
-  }, [enabled, cells, view, radiusDeg]);
+    if (!enabled || cells.length === 0) return NO_AREA_FEATURES;
+    return buildGpsJamAreas(cells);
+  }, [enabled, cells]);
+
+  /** 합쳐진 구역에 들어 있는 재밍 셀 수 (패널 「N셀」 표시용) */
+  const cellCount = useMemo(
+    () => polygons.reduce((sum, feature) => sum + feature.cellCount, 0),
+    [polygons],
+  );
 
   return {
     polygons,
+    cellCount,
     cells,
     date,
     status,

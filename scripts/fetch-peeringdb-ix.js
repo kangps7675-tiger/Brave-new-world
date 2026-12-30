@@ -17,6 +17,13 @@
  *    출력 meta 에 coordPrecision:"city" 를 남겨 이 근사를 숨기지 않는다.
  *
  * License: PeeringDB 데이터는 CC-BY-4.0. 표기 의무 있음.
+ *
+ * ⚠️ 2026-12-27 중단 — PeeringDB AUP(https://www.peeringdb.com/aup)는
+ *    "상업적 용도(마케팅 목록·인구통계 지도 등)·벌크 재배포"를 금지한다.
+ *    CrossCheckGlobe 는 유료 구독(Pro)을 계획하므로 PeeringDB 데이터를 쓸 수 없다.
+ *    IXP 레이어는 World Bank Internet Exchange Points(CC BY 4.0)로 채운다.
+ *      → python3 scripts/build-infra-static-datasets.py --only internet-exchanges
+ *      → docs/third-party/energy-network-datasets.md
  */
 const fs = require("fs");
 const path = require("path");
@@ -42,6 +49,8 @@ function keyOf(city, country) {
 }
 
 async function main() {
+  console.warn("⚠️ PeeringDB AUP 는 상업 이용·벌크 재배포를 금지한다 — 이 스크립트를 다시 쓸지 마라.");
+  console.warn("   대신: python3 scripts/build-infra-static-datasets.py --only internet-exchanges");
   console.log("PeeringDB 수집 시작 (키 불필요, 공개 API)");
 
   const [ixs, facs] = await Promise.all([get("/ix"), get("/fac")]);

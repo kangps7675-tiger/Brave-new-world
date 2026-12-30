@@ -34,7 +34,7 @@ describe("stockHistory — 거래 자산 기간별 Yahoo 이력", () => {
     }
     expect(yahooStockChartUrl("ES=F", "6H")).toContain("range=1d&interval=5m");
     expect(yahooStockChartUrl("ES=F", "1D")).toContain("range=5d&interval=15m");
-    expect(yahooStockChartUrl("ES=F", "1W")).toContain("range=5d&interval=30m");
+    expect(yahooStockChartUrl("ES=F", "1W")).toContain("range=1mo&interval=30m");
     expect(yahooStockChartUrl("AAPL", "1M")).toContain("range=1mo&interval=1d");
     expect(yahooStockChartUrl("AAPL", "3M")).toContain("range=3mo&interval=1d");
     expect(yahooStockChartUrl("AAPL", "6M")).toContain("range=6mo&interval=1d");
@@ -66,6 +66,17 @@ describe("stockHistory — 거래 자산 기간별 Yahoo 이력", () => {
     expect(shaped[shaped.length - 1]!.t).toBe(last);
     expect(shaped[0]!.t).toBeGreaterThanOrEqual(last - 6 * CHART_HOUR_MS);
     expect(shaped.length).toBeLessThanOrEqual(73);
+  });
+
+  it("1W는 1개월치 30분봉에서 마지막 봉 기준 정확히 7일만 남긴다 — 24시간 자산도", () => {
+    const last = Date.parse("2026-12-27T08:30:00Z");
+    const stamps = Array.from({ length: 30 * 48 }, (_, i) => last - (30 * 48 - 1 - i) * 30 * 60_000); // 30일 30분봉
+    const raw = stamps.map((t, i) => ({ t, c: 100 + i }));
+    const shaped = shapeStockHistory(raw, "1W");
+    expect(shaped[shaped.length - 1]!.t).toBe(last);
+    expect(shaped[0]!.t).toBeGreaterThanOrEqual(last - 7 * CHART_DAY_MS);
+    expect(shaped[shaped.length - 1]!.t - shaped[0]!.t).toBeLessThanOrEqual(7 * CHART_DAY_MS);
+    expect(shaped.length).toBeGreaterThanOrEqual(48 * 7 - 1);
   });
 
   it("점이 많으면 균등하게 솎아 낸다", () => {
@@ -161,5 +172,44 @@ describe("stockHistory — 거래 자산 기간별 Yahoo 이력", () => {
     expect(isKnownStockHistorySymbol("EVIL")).toBe(false);
     expect(isKnownStockHistorySymbol("../etc/passwd")).toBe(false);
     expect(stockHistorySourceUrl("ES=F", "yahoo")).toBe("https://finance.yahoo.com/quote/ES%3DF");
+  });
+});
+
+describe("Yahoo 봉 — 시가·고가·저가 (트레이더 월 봉 차트)", () => {
+  it("시가·고가·저가가 앞뒤가 맞으면 붙이고, 빠지거나 어긋나면 종가만 둔다", () => {
+    const bars = parseYahooStockBars({
+      chart: {
+        result: [
+          {
+            timestamp: [100, 200, 300],
+            indicators: {
+              quote: [
+                {
+                  open: [10, 11, 12],
+                  high: [12, 10, null],
+                  low: [9, 9, 11],
+                  close: [11, 10.5, 12.5],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(bars).toEqual([
+      { t: 100_000, c: 11, o: 10, h: 12, l: 9 },
+      // 고가(10)가 시가(11)보다 낮다 — 어긋난 봉은 종가만
+      { t: 200_000, c: 10.5 },
+      // 고가가 없다 — 종가만
+      { t: 300_000, c: 12.5 },
+    ]);
+  });
+
+  it("S&P 500 구성 종목은 이력 조회를 허용하고, 그 밖의 임의 심볼은 그대로 막는다", () => {
+    expect(isKnownStockHistorySymbol("BRK-B")).toBe(true);
+    expect(isKnownStockHistorySymbol("ZTS")).toBe(true);
+    expect(isKnownStockHistorySymbol("^SOX")).toBe(true);
+    expect(isKnownStockHistorySymbol("2YY=F")).toBe(true);
+    expect(isKnownStockHistorySymbol("NOTREAL")).toBe(false);
   });
 });

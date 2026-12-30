@@ -27,11 +27,232 @@ const LEGISLATION_BILL_RE =
 const MARKET_DROPS_RE =
   /\b(?:gas|oil|crude|brent|wti|stocks?|shares?|yields?|prices?|bonds?|futures|index|dollar|yen|euro|gold|silver|copper|bitcoin|won|rupee|yuan)\s+drops?\b/i;
 
+/** 항공 맥락의 tanker — 공중급유기(18·29차 점검: 「Air Force Tankers Land in Florida」→「공군 유조선」) */
+const AIR_TANKER_SOURCE_RE =
+  /\b(?:Il-78\w*|KC-\d+\w*|A330\s?MRTT|MRTT|KC-46|tanker (?:aircraft|planes?|jets?)|aerial (?:refuel\w*|tankers?)|refuel(?:ing|ling) (?:aircraft|planes?|tankers?)|air force tankers?|(?:usaf|raf|military|refueling|refuelling) tankers?|tankers? (?:land|landed|landing|fly|flew|flying|deploy\w*|take off|took off|arrive\w*)\b[^.]{0,40}\b(?:base|airport|air field|airfield|afb|florida|guam|qatar|diego garcia|mildenhall|ramstein))\b/i;
+
 const RULES: readonly Rule[] = [
+  {
+    // mines(기뢰)가 「광산」으로(26차 점검: 「Mines or a Bluff?」). 채굴·광물 단서가 있으면 광산이 맞다
+    source: /\b(?:sea|naval|limpet|underwater)\s+mines?\b|\bmines?\b[^.]{0,60}\b(?:tankers?|ships?|vessels?|strait|hormuz|navy|naval|shipping|maritime|bluff|minesweep\w*|gulf|red sea|black sea|port)\b|\b(?:tankers?|ships?|vessels?|strait|hormuz|navy|naval|shipping|maritime|minesweep\w*|gulf|red sea|black sea)\b[^.]{0,60}\bmines?\b|^\s*mines\b/i,
+    unless: /\b(?:mining|miners?|minerals?|coal|gold|copper|lithium|iron ore|nickel|cobalt|rare earths?|quarr\w*|landmines?)\b/i,
+    from: /광산/g,
+    to: "기뢰",
+  },
+  {
+    // 「Major Houthi Offensive」(대규모)가 「Houthi 소령의 공세」로(26차 점검). Major 뒤에 사람 이름이 오면 소령이 맞다
+    source: /\bMajor\s+(?:[A-Z][\w-]+\s+)?(?:offensive|attack|assault|operation|strike|push|escalation|breakthrough|blow|setback|fire|explosion|blast|incursion)s?\b/i,
+    from: /(\S+)\s*소령의\s*/g,
+    to: "대규모 $1 ",
+  },
+  {
+    source: /\bMajor\s+(?:offensive|attack|assault|operation|strike|push|escalation|breakthrough|blow|setback|fire|explosion|blast|incursion)s?\b/i,
+    from: /소령(?:의)?/g,
+    to: "대규모",
+  },
+  {
+    // 「Denies It Is Receiving S-400」(부인)이 「인수 거부」로(26차 점검)
+    source: /\bden(?:y|ies|ied|ying)\b/i,
+    unless: /\b(?:refus\w*|reject\w*|veto\w*|deny(?:ing)? (?:entry|access|visas?|permission|request))\b/i,
+    from: /거부(?!권)/g,
+    to: "부인",
+  },
+  {
+    // 재고 draw(인출·감소)가 「무승부」로(25차 점검)
+    source: /\bdraws?\b/i,
+    from: /무승부/g,
+    to: "감소",
+  },
+  {
+    // accused(혐의·의혹)가 「기소」로(25·28차 점검). charged·indicted면 기소가 맞다
+    source: /\baccus(?:ed|es|ing)\b/i,
+    unless: /\b(?:charg\w*|indict\w*|prosecut\w*|arraign\w*)\b/i,
+    from: /혐의로\s*기소(?:됐|되었|된|돼|되어|됩니다|당했|당한)?/g,
+    to: "혐의를 받아",
+  },
+  {
+    source: /\baccus(?:ed|es|ing)\b/i,
+    unless: /\b(?:charg\w*|indict\w*|prosecut\w*|arraign\w*)\b/i,
+    from: /기소(?=했|하였|한다|해|당|됐|되)/g,
+    to: "의혹 제기",
+  },
+  {
+    // glut(공급 과잉)이 「과잉 생산」으로(25차 점검)
+    source: /\bglut\b/i,
+    from: /과잉\s*생산(?:됩니다|되고|된다|되었다|됐다)?/g,
+    to: "공급 과잉",
+  },
+  {
+    // 「consumer staples」 필수소비재
+    source: /\bconsumer staples\b/i,
+    from: /소비재\s*필수품|필수\s*소비재/g,
+    to: "필수소비재",
+  },
+  {
+    // Archer 자주포가 「궁수 곡사포」로(26차 점검)
+    source: /\bArcher\b/,
+    from: /궁수\s*(?:곡사포|자주포|포)?/g,
+    to: "아처 자주포",
+  },
+  {
+    // curbs(규제)가 「연석」으로(26차 점검)
+    source: /\bcurbs?\b/i,
+    from: /연석/g,
+    to: "규제",
+  },
+  {
+    // 「Hammers Kyiv」(맹폭)가 「망치다」로(26차 점검)
+    source: /\bhammer(?:s|ed|ing)?\s+[A-Z]/,
+    from: /(?:을|를)?\s*망치(?:다|고|며|었다|었습니다|ㅂ니다|는)/g,
+    to: " 맹폭",
+  },
+  {
+    // oligarchs(올리가르히)가 「과두제」로(26차 점검)
+    source: /\boligarchs?\b/i,
+    from: /과두\s*(?:제|정치인|정치가|세력)?(?:들)?/g,
+    to: "올리가르히",
+  },
+  {
+    // 정부 Ministry(부처)가 「사역」으로(27차 점검)
+    source: /\bMinistry\b/,
+    from: /사역/g,
+    to: "부처",
+  },
+  {
+    // 희토류 refiners(정제업체)가 「정유업체」로(25차 점검)
+    source: /\brefiners?\b/i,
+    unless: /\b(?:oil|crude|fuel|gasoline|diesel|petrol\w*|refinery margins?)\b/i,
+    from: /정유\s*(?:업체|회사|사)/g,
+    to: "정제업체",
+  },
+  {
+    // 히브리어 「הפקרה」(방치)가 「무법」으로(28차 점검). 「הפקרות」(무법천지)은 무법이 맞다
+    source: /הפקר(?:ה|ת|תם|תו)(?!ו)|הופקר|מפקיר/,
+    unless: /הפקרות/,
+    from: /무법(?:\s?상태)?/g,
+    to: "방치",
+  },
+  {
+    // 의원 이름 שלו가 기사마다 「샬레브」「샬루」로 갈림(28차 점검) — 한 이름으로 맞춘다
+    source: /שלו/,
+    from: /샬루/g,
+    to: "샬레브",
+  },
+  {
+    // 「attributed … to」(원인·소행으로 봄)가 「생각했습니다」로(28차 점검)
+    source: /\battribut(?:ed|es|ing)\b/i,
+    unless: /\b(?:think|thinks|thought|believes?|believed)\b/i,
+    from: /생각했습니다/g,
+    to: "봤습니다",
+  },
+  {
+    // 「Groundhog winters」(되풀이되는 겨울)가 「성촉의 겨울」로(27차 점검)
+    source: /\bgroundhog\b/i,
+    from: /성촉(?:절)?의/g,
+    to: "되풀이되는",
+  },
+  {
+    // 「diplomatic housing」(외교관 숙소)이 「외교관」으로만(27차 점검)
+    source: /\bdiplomatic\s+(?:housing|residences?|compounds?|quarters)\b/i,
+    from: /외교관(?!\s?(?:숙소|주택|관저|거처|단지|공관))/,
+    to: "외교관 숙소",
+  },
+  // 31차 점검: 「물대포이」 — 받침 없는 말 뒤 조사
+  { source: /מכת["״]?זית|\bwater ?cannons?\b/i, from: /물대포이(?=[\s,.!?]|$)/g, to: "물대포가" },
+  { source: /מכת["״]?זית|\bwater ?cannons?\b/i, from: /물대포을(?=[\s,.!?]|$)/g, to: "물대포를" },
+  { source: /מכת["״]?זית|\bwater ?cannons?\b/i, from: /물대포은(?=[\s,.!?]|$)/g, to: "물대포는" },
+  {
+    // 31차 점검: 「Ben Gvir가」「Itamar 벤그비르」 — 한글 표기로 맞춘다
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /(?:Itamar|이타마르)\s+(?:Ben[- ]?Gvir|벤\s?그비르|벤그비르)(?![^()]*\))|\bBen[- ]?Gvir\b(?![^()]*\))|벤\s그비르/g,
+    to: "벤그비르",
+  },
+  {
+    // 32차 점검: 앞선 규칙이 괄호 안 원문 표기까지 덮어 「벤그비르(벤그비르)」「(Otzma Yehudit 벤그비르)」가 된 캐시를 되돌린다
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /벤그비르\s*\(벤그비르\)/g,
+    to: "벤그비르",
+  },
+  {
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /\(([^()]*?)벤그비르\)/g,
+    to: "($1Ben Gvir)",
+  },
+  {
+    // 31차 점검: 「called to block the road」(촉구)가 「전화했습니다」로
+    source: /\bcall(?:s|ed|ing)?\s+(?:on|for|to)\b|קרא(?:ו|ה)? ל/i,
+    unless: /\b(?:phone|phoned|telephone|rang|hotline|call(?:ed)? (?:him|her|them|me|us)\b)/i,
+    from: /전화(?:를\s*걸었|했)습니다/g,
+    to: "촉구했습니다",
+  },
+  {
+    // 31차 점검: 「Dnipro lost power」(전력이 끊김)가 「권력을 잃었고」로
+    source: /\b(?:lost|loses|losing|without|cut(?:s)?|knock(?:ed|s)? out)\s+(?:its\s+)?power\b|\bpower (?:outages?|cuts?|blackouts?)\b/i,
+    unless: /\b(?:political|grip on power|in power|seize power|power struggle)\b/i,
+    from: /권력을\s*잃었/g,
+    to: "전력이 끊겼",
+  },
+  {
+    source: /\b(?:lost|loses|losing|without|cut(?:s)?|knock(?:ed|s)? out)\s+(?:its\s+)?power\b|\bpower (?:outages?|cuts?|blackouts?)\b/i,
+    unless: /\b(?:political|grip on power|in power|seize power|power struggle)\b/i,
+    from: /권력을\s*잃고/g,
+    to: "전력이 끊기고",
+  },
+  {
+    // 31차 점검: 외무장관 약어 FM이 그대로 남음
+    source: /\bFMs?\b/,
+    from: /(?<![A-Za-z])FMs?(?![A-Za-z])/g,
+    to: "외무장관",
+  },
+  {
+    // 31차 점검: LNG 본문이 「액화천연가스(LPG)」로
+    source: /\bLNG\b|liquefied natural gas/i,
+    unless: /\bLPG\b|liquefied petroleum/i,
+    from: /\(LPG\)/g,
+    to: "(LNG)",
+  },
+  {
+    // 31차 점검: 「money printing」→「돈 인쇄」, 「state payroll」→「주정부 급여」
+    source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i,
+    from: /돈\s*인쇄를/g,
+    to: "통화 발행을",
+  },
+  { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄가/g, to: "통화 발행이" },
+  { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄는/g, to: "통화 발행은" },
+  { source: /\bmoney[- ]printing\b|\bprint(?:ing)? money\b/i, from: /돈\s*인쇄/g, to: "통화 발행" },
+  {
+    // 32차 점검: 29차 attributed 규칙이 「때문이원인으로 봤습니다」처럼 깨 놓은 캐시를 되돌린다
+    source: /\battribut(?:ed|es|ing)\b/i,
+    from: /(?<=[가-힣])원인으로 봤습니다/g,
+    to: "라고 봤습니다",
+  },
+  // 32차 점검: 이미 번역돼 저장된 제목에는 용어집(번역 전 치환)이 먹지 않는다 — 번역 뒤에도 고친다
+  { source: /\bscreaming buy\b/i, from: /비명을\s*지르는\s*매수(?:입니다)?/g, to: "강력 매수입니다" },
+  { source: /\bnew position\b/i, from: /새로운\s*(?:위치|포지션|직책)[을를]\s*구축(?:하고)?/g, to: "새 지분을 사들이고" },
+  { source: /\bwound up with\b/i, from: /상처를\s*입었/g, to: "지분을 갖게 됐" },
+  { source: /\bFed(?:eral Reserve)? Minutes\b/, from: /(?:Fed|연준)\s*분(?![가-힣])/g, to: "연준 의사록" },
+  { source: /\b(?:Economists?|Analysts?) projects?\b/, from: /(이코노미스트|애널리스트|분석가)\s*프로젝트는\s*/g, to: "$1 전망: " },
+  { source: /\bstate payroll\b/i, from: /주정부\s*급여/g, to: "공무원 급여" },
+  { source: /\bowns? the bottleneck\b/i, from: /병목\s*현상을\s*겪고/g, to: "병목을 쥐고" },
+  { source: /\btakes? on (?:its|their) own customers\b/i, from: /자체\s*고객을\s*확보했/g, to: "자사 고객과 경쟁에 나섰" },
+  // 33차 점검: 저장된 번역 — 「I'm Staying Long」→「오랫동안 머물고」, 의원 이름 「Shalu」
+  { source: /\bstay(?:s|ing)?\s+long\b/i, from: /오랫동안\s*머물(고|며|러)?/g, to: "매수 포지션을 유지하$1" },
+  { source: /שלו|\bShalev\b/i, from: /\bShalu\b/g, to: "샬레브" },
+  {
+    // 제목 끝 「– military」(군 당국 발표)가 「– 군사」로(28차 점검)
+    source: /[–—-]\s*military\s*$/i,
+    from: /\s*[–—-]\s*군사\s*$/,
+    to: " – 군 당국",
+  },
+  {
+    source: /[–—-]\s*officials?\s*$/i,
+    from: /\s*[–—-]\s*(?:공식|관리|관계자)(?:들)?\s*$/,
+    to: " – 당국자",
+  },
   {
     // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
     // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
-    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b|\b(?:staples|consumer|unloved|undervalued|beaten-down|dividend|cheap|this|that)\s+stocks?\b/i,
     unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
     from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고가/g,
     to: "주식이",
@@ -39,7 +260,7 @@ const RULES: readonly Rule[] = [
   {
     // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
     // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
-    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b|\b(?:staples|consumer|unloved|undervalued|beaten-down|dividend|cheap|this|that)\s+stocks?\b/i,
     unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
     from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고는/g,
     to: "주식은",
@@ -47,7 +268,7 @@ const RULES: readonly Rule[] = [
   {
     // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
     // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
-    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b|\b(?:staples|consumer|unloved|undervalued|beaten-down|dividend|cheap|this|that)\s+stocks?\b/i,
     unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
     from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고를/g,
     to: "주식을",
@@ -55,7 +276,7 @@ const RULES: readonly Rule[] = [
   {
     // 주식(stock)이 「재고」로(24차 점검: 「Rare-earth stocks surge」→「희토류 재고가 급등」, 「ASML stock concerns」)
     // 원유·가스·곡물 저장량(inventories)은 재고가 맞아 손대지 않는다
-    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b/,
+    source: /\b(?:[A-Z][\w&.-]*|rare[- ]earths?|chip|tech|bank|mining|defen[cs]e|ai|memory|growth|value|dividend|penny|meme|small[- ]cap|large[- ]cap)\s+stocks?\b|\bstocks? (?:market|price|surge|rall(?:y|ies)|jump|soar|sink|slump|could|concerns?|picks?|split|buyback)\b|\b(?:staples|consumer|unloved|undervalued|beaten-down|dividend|cheap|this|that)\s+stocks?\b/i,
     unless: /\b(?:crude|oil|gas(?:oline)?|distillates?|diesel|inventor(?:y|ies)|stockpiles?|grains?|wheat|corn|soybeans?|eia|api|warehouses?|draws?|builds?|barrels?|bcf|storage|in stock|out of stock)\b/i,
     from: /(?<!(?:칩|반도체|기술|AI|방산|방위|은행|에너지|석유)\s?)재고/g,
     to: "주식",
@@ -200,9 +421,36 @@ const RULES: readonly Rule[] = [
   },
   {
     // 공중급유기 — 「China orders Russian Il-78MK-90A tankers」→「유조선」(18차 점검)
-    source: /\b(?:Il-78\w*|KC-\d+\w*|A330\s?MRTT|MRTT|KC-46|tanker (?:aircraft|planes?|jets?)|aerial (?:refuel\w*|tankers?)|refuel(?:ing|ling) (?:aircraft|planes?|tankers?))\b/i,
+    source: AIR_TANKER_SOURCE_RE,
+    from: /유조선(이|을|은|과)(?=[\s,.!?]|$)/g,
+    to: "유조선$1",
+  },
+  {
+    source: AIR_TANKER_SOURCE_RE,
     from: /유조선/g,
     to: "공중급유기",
+  },
+  {
+    // 29차 점검: 「공중급유 공중급유기이」 — 낱말이 겹치고 조사가 받침 없는 말에 맞지 않음
+    source: AIR_TANKER_SOURCE_RE,
+    from: /공중\s?급유\s+공중급유기/g,
+    to: "공중급유기",
+  },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기이(?=[\s,.!?]|$)/g, to: "공중급유기가" },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기을(?=[\s,.!?]|$)/g, to: "공중급유기를" },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기은(?=[\s,.!?]|$)/g, to: "공중급유기는" },
+  { source: AIR_TANKER_SOURCE_RE, from: /공중급유기과(?=[\s,.!?]|$)/g, to: "공중급유기와" },
+  {
+    // 29차 점검: 히브리어 물대포(מכת"זית)가 「Makhatz Zeit」「올리브 가지」로
+    source: /מכת["״]?זית/,
+    from: /Makh?at[sz]\s*Zeit|마크하츠\s*제이트|올리브\s*가지/gi,
+    to: "물대포",
+  },
+  {
+    // 29차 점검: 벤그비르(בן גביר)가 「Ben Gabir」로
+    source: /בן[- ]?גביר|\bBen[- ]?Gvir\b/i,
+    from: /\bBen[- ]?Gabir\b|벤\s?가비르/g,
+    to: "벤그비르",
   },
   {
     // 「heavy price」는 큰 대가다(18차 점검: 「Eisenkot threatened "heavy price"」→「비싼 가격」)
@@ -531,6 +779,13 @@ const RULES: readonly Rule[] = [
     from: /([가-힣]+?)를\s+통해/g,
     to: "$1로",
   },
+  {
+    // strike(공격)이 「파업」으로(26~28차 점검: Qatar 「LNG ship strike」, 「fears of strike」). 노조·근로자 단서가 있으면 파업이 맞다
+    source: /\bstrikes?\b/i,
+    unless: /\b(?:unions?|workers?|walkouts?|labou?r|wages?|pay (?:dispute|deal)|picket\w*|employees|staff|nurses|teachers|drivers|dockworkers|strikers|industrial action)\b/i,
+    from: /파업/g,
+    to: "공격",
+  },
 ];
 
 /** 조사 '로/으로' 고르기 — 받침이 있고 ㄹ이 아니면 '으로' */
@@ -578,6 +833,27 @@ const COURTS_ADJECTIVE_RE = /(?:ian|ean|ese|ish|i|ic|an|'s|s')$/i;
  * 이미 옮겨 둔 캐시 번역은 아래 사후 교정(`FIXES`)이 고친다.
  */
 const MT_GLOSSARY: Array<[RegExp, string]> = [
+  // 33차 점검
+  [/\b(?:pretty |quite |very )?far along\b/gi, "well advanced"],
+  [/\bnothing else matters\b/gi, "it is the only thing that matters"],
+  // 32차 점검
+  [/\bowns? the bottleneck\b/gi, "controls the bottleneck"],
+  [/\btakes? on (its|their) own customers\b/gi, "competes with $1 own customers"],
+  [/\b(?:IDR|Rp\.?)\s?(\d+(?:[.,]\d+)?)\s?million\b/gi, "$1 million rupiah"],
+  // 31차 점검: 트레이더판 관용구
+  [/\bscreaming buy\b/gi, "strong buy"],
+  [/\b(?:building|build|builds|built|opening|opens|opened|taking|took|takes) (?:a |his |her |their )?new position\b/gi, "buying a new stake"],
+  [/\bFed(?:eral Reserve)? Minutes\b/g, "Federal Reserve meeting minutes"],
+  [/\b(Economists?|Analysts?|Forecasters?) projects?\b/g, "$1 forecasts"],
+  [/\bstate payroll\b/gi, "public-sector salaries"],
+  [/\bmoney[- ]printing\b/gi, "printing of new money"],
+  [/\bwound up with\b/gi, "ended up holding"],
+  // 28차 점검: 「attributed X to Y」가 「생각했습니다」로 — 원인을 Y로 지목한다는 뜻을 살린다
+  [/\b(was|were|is|are|been)\s+attributed\s+to\b/gi, "$1 blamed on"],
+  [/\battributed\s+(the|its|this|that|their|his|her|it)\s+([^.,;:]{1,40}?)\s+to\b/gi, "blamed $1 $2 on"],
+  // 27차 점검: 「Groundhog winters」→「성촉의 겨울」, 「diplomatic housing」→「외교관」
+  [/\bGroundhog(?:\s+Day)?(?:-like|-style)?\s+(winters?|years?|cycles?|loops?)\b/gi, "endlessly repeating $1"],
+  [/\bdiplomatic\s+housing\b/gi, "housing for diplomats"],
   [/\bsurprise (?:inventory )?build\b/gi, "unexpected inventory increase"],
   [/:\s*Ministry\s*$/i, ": the ministry said"],
   [/\bdecapitated\b/gi, "killed"],
@@ -608,6 +884,14 @@ const MT_GLOSSARY: Array<[RegExp, string]> = [
   [/\b(?:mutual|national[- ]currency)\s+settlements\b/gi, "mutual payments"],
   // 19차 점검: 「analyst calls」(전망)가 「분석가 전화」로, 「ahead of」(앞두고)가 「…보다」로 옮겨졌다
   [/\banalysts?['’]?\s+calls\b(?=\s*(?:[:\-–—|]|for\b|on\b|after\b|$))/gi, "analyst forecasts"],
+  // 26~28차 점검: 군사·시장 용어를 일상어로 옮기던 꼴
+  [/\b(tankers?|ships?|vessels?|carriers?|freighters?|boats?|destroyers?|frigates?|bulkers?|containerships?)\s+(hit|struck|attacked|targeted|damaged)\s+(off|near|in)\b/gi, "$1 was $2 $3"],
+  [/\bstay(?:s|ing)?\s+long\b/gi, "keeping a long (buy) position"],
+  [/\bgo(?:es|ing)?\s+long\b/gi, "taking a long (buy) position"],
+  [/\bpost(?:s|ed)?\s+(?:a\s+)?(\d[\d.,]*\s*(?:bcf|million barrels?|mb)\s+)?(weekly\s+)?draw\b/gi, "show a $1$2decline"],
+  [/\bthe draw\b(?=[^.]{0,60}\binventor)/gi, "the decline"],
+  [/\bglut of\b/gi, "oversupply of"],
+  [/\b[Hh]ammers?\s+(?=[A-Z])/g, "heavily bombards "],
   // 24차 점검: 「Torches $86 Billion of … Fortune」→「재산이 860억 달러에 달했다」, 「Slip on Supply Gains」→「공급 감소」,
   // 「Is Short the Equivalent of」→「맞먹는」, 「Braces for」→「교정기」, 「Supplies Post Weekly Increase」
   [/\b(torch(?:es|ed)?|incinerat(?:es|ed)|vaporiz(?:es|ed))\s+(\$[\d.,]+\s*(?:billion|million|bn|b|m|trillion|tn)?)\s+of\b/gi, "wipes out $2 from"],
@@ -658,6 +942,16 @@ export function prepareEnglishForKoreanMt(source: string): string {
 export function isKnownMistranslation(source: string, translated: string): boolean {
   if (!source || !translated) return false;
   if (isMeaningFlip(source, translated)) return true;
+  // 32차 점검: 「denies abandoning Syrian Druze」가 「드루즈파를 버리고」로 — 부인이 빠지면 뜻이 뒤집힌다
+  if (/\bden(?:y|ies|ied|ying)\s+(?:[a-z]+\s+)?[a-z]+ing\b/i.test(source) && !/부인|부정|아니|않|없|사실무근|반박/.test(translated)) return true;
+  // 33차 점검: 「denies claims of media censorship, abandoning Syrian Druze」 — 부인이 앞 항목에만 붙고 「드루즈파를 버리고」가 남음
+  if (/\bden(?:y|ies|ied|ying)\b[^.]{0,80},\s*(?:and\s+)?abandon(?:ing|ed)\b/i.test(source) && /버리고|버렸(?!다는)|저버리/.test(translated) && !/버렸다는|버린 적|저버렸다는/.test(translated)) return true;
+  // 33차 점검: 「pretty far along」(꽤 진척됐다)이 「꽤 거리가 멀다」로 — 뜻이 반대
+  if (/\bfar along\b/i.test(source) && /거리가\s*멀|멀리\s*떨어/.test(translated)) return true;
+  // 33차 점검: 「Why Nothing Else Matters」가 「다른 것이 중요한 이유」로 — 뜻이 반대
+  if (/\bnothing else matters\b/i.test(source) && !/만|외에|뿐|유일/.test(translated)) return true;
+  // 32차 점검: 「IDR 2.479 million」이 「IDR 2479백만」으로 — 자릿수가 깨진 캐시는 다시 번역한다
+  if (/\bmillion\b/i.test(source) && /\d\s?백만/.test(translated)) return true;
   // 「ahead of」(앞두고)가 비교 「…보다」로 남은 캐시 번역은 다시 번역한다(용어집을 거친 새 번역을 쓴다)
   if (/\bahead of\b/i.test(source) && !/\b(?:than|more|less|higher|lower|bigger|smaller)\b/i.test(source) && /[가-힣]보다\s/.test(translated)) return true;
   if (/\bahead of\b/i.test(source) && /준비\s*기간|준비하는\s*동안/.test(translated)) return true;
@@ -711,7 +1005,10 @@ function hasRepeatedPhrase(ko: string): boolean {
 export function isMeaningFlip(source: string, translated: string): boolean {
   const src = source.trim();
   const ko = translated.trim();
-  if (!src || !ko || !/[가-힣]/.test(ko) || !/[A-Za-z]/.test(src)) return false;
+  if (!src || !ko || !/[가-힣]/.test(ko)) return false;
+  // 28차 점검: 히브리어 「…לא להשתתף」(참여하지 말라)가 「참여할 것을 촉구」로 — 부정어가 동사 바로 앞에 있는데 번역에 부정이 없다
+  if (/[\u0590-\u05FF]/.test(src) && /(?:^|[\s"'״׳(])(?:לא|שלא|אל)\s+[ליתנ][\u0590-\u05FF]{2,}/.test(src) && /촉구|하라고|할 것을|하도록/.test(ko) && !KO_NEGATION_RE.test(ko)) return true;
+  if (!/[A-Za-z]/.test(src)) return false;
   if (SRC_NEGATION_RE.test(src) && !KO_NEGATION_RE.test(ko)) return true;
   if (SRC_RESTRICT_RE.test(src) && !SRC_PERMIT_RE.test(src) && KO_PERMIT_RE.test(ko)) return true;
   // 제목 길이(70자 이하)에서만 본다 — 긴 본문은 같은 이름·기관을 되풀이해 쓰는 게 자연스럽다
@@ -720,6 +1017,10 @@ export function isMeaningFlip(source: string, translated: string): boolean {
   if (/\w-annexed\b/i.test(src) && !/(?<![-\w])annex(?:es|ed|ing)\b/i.test(src) && /(?:합병|병합)(?:했|하였|한다|하다|해)/.test(ko)) return true;
   // 「left open how long」(정하지 않았다)가 「공개했다」로(20차 점검) — 원문은 열어 두었다(미정)는 뜻이다
   if (/\bleft open\b|\bleaves? open\b/i.test(src) && /공개(?:했|하였|한다|함)/.test(ko) && !/미정|열어|정하지|밝히지/.test(ko)) return true;
+  // 27차 점검: 「Tanker Hit Off Jubail」(유조선이 피격)이 「유조선이 Jubail을 공격」으로 — 피해자와 가해자가 뒤바뀌었다
+  if (/\b(?:tankers?|ships?|vessels?|carriers?|freighters?|boats?|destroyers?|frigates?|bulkers?)\s+(?:was\s+|is\s+)?(?:hit|struck|attacked|targeted)\s+(?:off|near|in)\b/i.test(src) && /[을를]\s*(?:공격|타격|강타)(?:했|하였|합니다|한다|해)/.test(ko) && !/피격|공격(?:을|받)|당했|받았/.test(ko)) return true;
+  // 25차 점검: 재고 「draw」(인출·감소)가 「증가」로
+  if (/\bdraws?\b/i.test(src) && /\b(?:inventor\w*|stocks|storage|stockpiles?|bcf|barrels?|crude|gas)\b/i.test(src) && !/\b(?:builds?|rise|rises|increase\w*|injection)\b/i.test(src) && /증가|늘|무승부/.test(ko) && !/감소|인출|줄/.test(ko)) return true;
   // 24차 점검: 재산·시총이 날아갔는데(torches·wipes out) 「달했다·늘었다」, 공급이 느는데(supply gains) 「공급 감소」,
   // 전력이 모자라는데(is short) 「맞먹는다」
   if (/\b(?:torch(?:es|ed)?|wipes? out|wiped out|erases?|erased|incinerat\w*|vaporiz\w*)\b[^.]{0,40}\$[\d.,]+/i.test(src) && /(?:달했|늘었|증가|불어|도달|많아)/.test(ko) && !/(?:날|사라|잃|감소|증발|줄|손실|타격|떨어)/.test(ko)) return true;
@@ -751,6 +1052,32 @@ function fixMineHit(out: string): string {
   return fixed.replace(/(기뢰|지뢰)\s*공격(?=으로|에\s|[,.\s]|$)/g, "$1 피격");
 }
 
+/*
+ * 무료 번역기가 짧은 성씨 하나를 유명인 이름으로 채운 꼴 — 「Kim」이 「김연아」로, 「Pak」이 「박세리」로 나왔다
+ * (2026-12-26 점검). 원문에 그 사람의 이름이 없는데 번역에만 있으면 지어낸 이름이다. 북한 맥락의 맨 「Kim」은
+ * 김정은으로, 그 밖에는 성씨만 남긴다. 원문에 그 사람이 실제로 나오면(「Kim Yuna」) 건드리지 않는다.
+ */
+const NK_CONTEXT_RE =
+  /\b(?:north\s+korea\w*|n\.?\s?korea\w*|pyongyang|dprk|kcna|kim\s+jong[\s-]?un|workers['’]?\s+party)\b|북한|평양|조선중앙/i;
+const HALLUCINATED_NAMES: ReadonlyArray<{ ko: string; real: RegExp; surname: RegExp; surnameKo: string }> = [
+  { ko: "김연아", real: /\byu-?na\b/i, surname: /\bKim\b/, surnameKo: "김" },
+  { ko: "박세리", real: /\bse-?ri\b/i, surname: /\b(?:Park|Pak)\b/, surnameKo: "박" },
+  { ko: "박지성", real: /\bji-?sung\b/i, surname: /\b(?:Park|Pak)\b/, surnameKo: "박" },
+  { ko: "손흥민", real: /\bheung-?min\b/i, surname: /\bSon\b/, surnameKo: "손" },
+];
+
+function fixHallucinatedNames(source: string, translated: string): string {
+  let out = translated;
+  for (const n of HALLUCINATED_NAMES) {
+    if (!out.includes(n.ko) || n.real.test(source)) continue;
+    // 맨 「Kim」이 북한 기사에 나오면 김정은이다(「Kim oversees missile test」)
+    const to =
+      n.surnameKo === "김" && n.surname.test(source) && NK_CONTEXT_RE.test(source) ? "김정은" : n.surnameKo;
+    out = out.split(n.ko).join(to);
+  }
+  return out;
+}
+
 /** 한국어 번역문에서 흔한 오역만 원문과 대조해 바로잡는다. 고칠 것이 없으면 받은 글을 그대로 돌려준다. */
 export function fixKoreanTranslation(source: string, translated: string): string {
   const src = source ?? "";
@@ -764,6 +1091,7 @@ export function fixKoreanTranslation(source: string, translated: string): string
     out = out.replace(rule.from, rule.to);
   }
   if (/[A-Za-z]/.test(src)) out = fixAgentivePassive(out);
+  if (/[A-Za-z]/.test(src)) out = fixHallucinatedNames(src, out);
   MINE_HIT_RE.lastIndex = 0;
   if (MINE_HIT_RE.test(src)) out = fixMineHit(out);
   MINE_HIT_RE.lastIndex = 0;

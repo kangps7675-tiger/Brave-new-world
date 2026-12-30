@@ -223,6 +223,8 @@ export async function POST(request: NextRequest) {
         timeoutMs: Math.min(90_000, left),
         // 시스템 지침이 길고 매 요청 똑같다 — 다시 쓰는 두 번째 시도는 캐시에서 0.1배로 읽는다
         cacheSystem: true,
+        // 첫 시도는 위에서 이미 잡았다. 다시 쓰는 두 번째 시도는 하루 상한에 새로 센다
+        capReserved: attempt === 0,
       });
       if (!result.ok) {
         lastReason = result.rateLimited

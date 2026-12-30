@@ -116,6 +116,7 @@ const HARD_NEWS_VERB_RE = new RegExp(
       "signs?|signed|agrees?|agreed|approves?|approved|rejects?|rejected|condemns?|condemned|threatens?|threatened",
       "meets?|met|backs?|backed|opens?|opened|closes?|closed|reopens?|reopened|evacuates?|evacuated",
       "retaliates?|retaliated|escalates?|escalated|begins?|began|ends?|ended|starts?|started|returns?|returned",
+      "holds?|held|conducts?|conducted|stages?|staged|mounts?|mounted|commences?|commenced|kicks?\\s+off|kicked\\s+off",
       "wins?|won|loses?|lost|tests?|tested|test-fires?|unveils?|unveiled|raises?|raised|cuts?|plans?|planned",
       "surges?|plunges?|soars?|jumps?|falls?|fell|rises?|rose|is|are|was|were|has|have|had|will|won't|can't",
     ].join("|") +

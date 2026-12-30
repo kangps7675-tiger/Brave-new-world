@@ -172,9 +172,9 @@ export function LampWhyMattersButton({
       </button>
 
       {open ? (
-        <div className="mt-3 rounded-sm border border-[#8b6914]/25 bg-[#f3e6c8]/7 px-3 py-3 sm:px-4">
+        <div className="mt-3 rounded-sm border border-[#8b6914]/25 bg-[#f3e6c8]/70 px-3 py-3 sm:px-4">
           {meta ? (
-            <p className="mb-2 text-micro uppercase tracking-[0.14em] text-[#6b4a22]/6">
+            <p className="mb-2 text-micro uppercase tracking-[0.14em] text-[#6b4a22]/60">
               {meta}
             </p>
           ) : null}

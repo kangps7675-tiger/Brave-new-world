@@ -1,25 +1,24 @@
 /**
- * 첫 방문 화면 투어 — 현행 상단 크롬(3렌즈·묻기·메뉴·요약본·레이어).
- * 자동 풀투어 없음. 「둘러보기」수락 또는 메뉴 → 이용 안내에서만 시작.
- * 단계는 CTA(다음)만으로 진행 — 배경 클릭으로 넘어가지 않음.
- * 끝냄은 localStorage(FIRST_VISIT_TOUR_KEY) — 같은 브라우저는 자동 권유 안 함.
+ * 첫 방문 화면 투어 — 2026-12-27 현행 화면(왼쪽 세로 줄·오른쪽 속보 창·모드 선택·하단 서랍·메뉴) 기준.
+ * 데스크톱 첫 입장 때 한 번 자동으로 권한다(`useFirstVisitTourAutoOffer`). 메뉴 「투어」와
+ * 도움말 「화면 투어 시작」도 같은 투어를 연다.
+ * 단계는 CTA(다음)만으로 진행 — 배경 클릭으로 넘어가지 않는다.
+ * 끝냄·건너뜀은 localStorage(FIRST_VISIT_TOUR_KEY) — 같은 브라우저에는 다시 권하지 않는다.
+ * 대상 선택자는 지금 화면에 실제로 있는 것만 쓴다(`firstVisitTour.test.ts`가 소스로 확인).
  */
 
 import type { LabelLanguage } from "@/lib/layerPrefs";
-import type { ViewerMode } from "@/lib/viewPackages";
 import type { SpotlightPlacement } from "@/components/UiSpotlightCoachmark";
-import { firstScreenLayersTourBody } from "@/lib/layerOnboarding";
 
 export const FIRST_VISIT_TOUR_KEY = "straitdesk-first-visit-tour-v1";
 
 export type FirstVisitTourStepId =
   | "globe"
-  | "nav"
-  | "ask"
+  | "verdict"
+  | "market"
+  | "dock"
   | "mode"
-  | "menu"
-  | "layers"
-  | "brief"
+  | "search"
   | "bottom-intel"
   | "help";
 
@@ -28,22 +27,12 @@ export type FirstVisitTourStep = {
   targetSelector: string;
   placement: SpotlightPlacement;
   accent: "sky" | "amber" | "emerald" | "rose" | "violet";
-  /** 뉴스 시트 열기 */
-  openIntel?: boolean;
-  /** 레이어 패널 열기 */
-  openLayers?: boolean;
   /** 상단 좌측 「메뉴」 드롭다운 펼치기 */
   openMenu?: boolean;
-  /** 본문을 첫 화면 ON 레이어 목록으로 대체 */
-  useFirstScreenLayersBody?: boolean;
   titleKo: string;
   titleEn: string;
   bodyKo: string;
   bodyEn: string;
-  bodyEconomyKo?: string;
-  bodyEconomyEn?: string;
-  bodySatelliteKo?: string;
-  bodySatelliteEn?: string;
 };
 
 export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
@@ -52,111 +41,84 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     targetSelector: "#map-globe-section",
     placement: "above",
     accent: "sky",
-    titleKo: "지구본",
-    titleEn: "Globe",
+    titleKo: "처음이면 30초만",
+    titleEn: "New here? 30 seconds",
     bodyKo:
-      "마우스로 끌면 지구가 돌아가고, 휠로 확대·축소합니다. 빈 바다를 두 번 누르면 그곳으로 들어갑니다. 화면이 비스듬하면 Alt를 누른 채 끌어서 기울기를 맞출 수 있어요.",
+      "지구본 위 점과 붉은 영역이 지금 들어온 속보와 물리 신호입니다. 끌면 돌고 휠로 확대합니다. 화면에서 볼 곳 일곱 군데를 차례로 짚어 드릴게요. 필요 없으면 「투어 스킵」을 누르세요.",
     bodyEn:
-      "Drag to spin the globe, scroll to zoom. Double-click empty ocean to dive in. If the view is tilted, hold Alt and drag to straighten it.",
+      "Dots and red areas on the globe are incoming headlines and physical signals. Drag to spin, scroll to zoom. Seven stops follow. Tap Skip tour if you don't need it.",
   },
   {
-    id: "nav",
-    targetSelector: "#app-hover-nav",
+    id: "verdict",
+    targetSelector: "[data-flash-verdict-summary]",
     placement: "below",
-    accent: "sky",
-    titleKo: "위쪽 탐색",
-    titleEn: "Top navigation",
+    accent: "emerald",
+    titleKo: "속보마다 붙는 판정",
+    titleEn: "A verdict on every headline",
     bodyKo:
-      "검색과 ▾ 메뉴로 관심 나라·영토분쟁·역사지도로 갑니다. 지도가 혼자 날아가지 않아요 — 고르신 곳으로만 갑니다.",
+      "오른쪽 속보 창은 소식마다 확인·유력·단독 보도·자료 없음 중 하나를 붙입니다. 확인은 독립 매체 2곳 이상(1등급 포함), 유력은 1등급 1곳 또는 독립 매체 2곳, 단독 보도는 1곳뿐, 자료 없음은 국영·당사자 발표뿐입니다. 맞다·틀리다가 아니라 독립 매체 몇 곳이 받쳐 주는지를 센 것입니다.",
     bodyEn:
-      "Search and ▾ take you to hubs, disputes, and the history map. Nothing flies the camera on its own — only what you pick.",
-    bodyEconomyKo:
-      "검색·▾으로 에너지·물류 급소·금융 도시를 고르면 지도가 따라갑니다.",
-    bodyEconomyEn:
-      "Pick energy, chokepoints, or finance hubs from search / ▾ — the map follows.",
+      "The flash panel on the right tags each item Confirmed, Likely, Single report or No data. Confirmed means two or more independent outlets including a tier-1; Likely means one tier-1 or two independent outlets; Single report means one outlet; No data means state or party statements only. It counts independent sources, not truth.",
   },
   {
-    id: "ask",
-    targetSelector: "#ask-layers-button",
+    id: "market",
+    targetSelector: "[data-live-flash-desk]",
     placement: "below",
     accent: "amber",
-    titleKo: "묻기",
-    titleEn: "Ask",
+    titleKo: "소식에 닿는 시장",
+    titleEn: "Markets tied to the story",
     bodyKo:
-      "검색 옆 「묻기」에 홍해·이란·우크라처럼 짧게 적으면, 관련 레이어가 켜지고 지도가 그쪽으로 맞춰집니다. 긴 해설 채팅이 아니라 ‘지도를 맞추는’ 버튼입니다.",
+      "카드 안의 POLYMARKET 칩은 그 소식과 같은 주제의 예측시장 확률이고, CL=F·BZ=F 같은 칩은 닿는 자산의 등락입니다. 「원문」은 기사 원문으로 바로 갑니다. 매수·매도 의견은 아닙니다.",
     bodyEn:
-      "Tap Ask beside search and type a short cue (Red Sea, Iran, Ukraine). Matching layers turn on and the camera follows — map alignment, not a long chat.",
+      "POLYMARKET chips on a card show the prediction-market odds on the same topic; chips like CL=F or BZ=F show the move in the linked asset. Source opens the original article. None of it is trading advice.",
+  },
+  {
+    id: "dock",
+    targetSelector: "[data-left-icon-dock]",
+    placement: "below",
+    accent: "sky",
+    titleKo: "왼쪽 세로 줄",
+    titleEn: "Left rail",
+    bodyKo:
+      "창 바로가기입니다. 속보·항로 위험·심층 보고·상황실·전쟁사·첩보전·조직도·색인함·적중 기록·예측시장을 여기서 엽니다. 맨 아래 「예측시장」에 호가창과 Polymarket·Kalshi가 있습니다.",
+    bodyEn:
+      "Shortcuts to each desk: flash, route risk, deep reports, situation room, war history, espionage, leadership, my index, track record and markets. Markets at the bottom holds the order book and Polymarket/Kalshi.",
   },
   {
     id: "mode",
-    targetSelector: "#view-mode-switcher",
+    targetSelector: "[data-mode-selector]",
     placement: "below",
     accent: "emerald",
-    titleKo: "세 가지 렌즈",
-    titleEn: "Three lenses",
+    titleKo: "모드 선택",
+    titleEn: "Mode",
     bodyKo:
-      "같은 지구본을 세 렌즈로 봅니다. 「지정학」은 전선·분쟁, 「3D 라이브」는 실시간 입체 지도·항적, 「지경학」은 시장·항로·에너지입니다. 역사 지도는 위쪽 메뉴에서 따로 엽니다.",
+      "같은 데이터를 세 화면으로 봅니다. 인프라 화면은 인프라·항모·훈련 구역, 분쟁 화면은 전선과 속보, 시장 화면은 차트·히트맵·예측시장을 한 화면에 둡니다. 키보드 1·2·3으로도 바뀝니다.",
     bodyEn:
-      "Same globe, three lenses: Geopolitics (fronts & disputes), 3D Live (realtime globe & tracks), Geoeconomics (markets, lanes, energy). History map opens from the top menu, not this switch.",
-    bodyEconomyKo:
-      "지금 지경학 렌즈입니다. 「지정학」·「3D 라이브」로 바꿔 같은 지구를 다른 눈으로 볼 수 있어요.",
-    bodyEconomyEn:
-      "You’re on the Geoeconomics lens. Switch to Geopolitics or 3D Live for the same globe with a different focus.",
-    bodySatelliteKo:
-      "지금 3D 라이브입니다. Cesium 입체 지구와 실시간 신호가 중심이에요. 「지정학」·「지경학」으로도 바꿀 수 있습니다.",
-    bodySatelliteEn:
-      "You’re on 3D Live — Cesium globe and live signals. Switch to Geopolitics or Geoeconomics anytime.",
+      "Three views of the same data. Infra shows infrastructure, carriers and exercise zones; Conflict shows fronts and headlines; Markets puts charts, a heatmap and prediction markets on one screen. Keys 1, 2 and 3 switch too.",
   },
   {
-    id: "menu",
-    targetSelector: "#chrome-menu-peep",
+    id: "search",
+    targetSelector: "#app-hover-nav",
     placement: "below",
     accent: "sky",
-    openMenu: true,
-    titleKo: "메뉴",
-    titleEn: "Menu",
+    titleKo: "검색",
+    titleEn: "Search",
     bodyKo:
-      "맨 위 왼쪽 「메뉴」 버튼에서 설정·장면 시작·이용 안내·출처를 엽니다. 지도 위 고정 토글(공습경보·항모 등)도 이 창 안에 모여 있습니다. 이 투어도 나중에 도움말에서 다시 볼 수 있어요.",
+      "지명·국가·분쟁·기사를 한 칸에서 찾습니다. Ctrl+K로도 열립니다. 지도는 혼자 날아가지 않고 고르신 곳으로만 갑니다.",
     bodyEn:
-      "The Menu button at top left holds settings, Scene start, Help, and Sources. Map toggles like air alerts and carriers live in the same window. Restart this tour from Help anytime.",
-  },
-  {
-    id: "layers",
-    targetSelector: "#external-layer-chips",
-    placement: "above",
-    accent: "violet",
-    titleKo: "레이어 칩",
-    titleEn: "Layer chips",
-    bodyKo:
-      "지구본 아래 가운데 다섯 칩 — 전선·군용기·민항기·선박·구름입니다. 누르면 그 정보가 바로 지구 위에 켜지고, 다시 누르면 꺼집니다. 나머지 레이어는 「무엇을 볼까요 → 직접 설정」에서 고릅니다.",
-    bodyEn:
-      "Five chips under the globe — front, military aircraft, civilian aircraft, ships, clouds. Tap one to put that layer on the globe; tap again to take it off. Everything else lives under “What do you want to see → Custom”.",
-  },
-  {
-    id: "brief",
-    targetSelector: "#macro-briefing-toggle",
-    placement: "below",
-    accent: "amber",
-    titleKo: "오늘 한눈에",
-    titleEn: "Overview",
-    bodyKo:
-      "「오늘 한눈에」는 오늘 상황을 짧게 읽어 주는 입구입니다. 궁금할 때만 열면 되고, 안 열어도 지도는 그대로 쓸 수 있어요.",
-    bodyEn:
-      "Overview is a short read of today’s picture. Open when curious — the map works fine without it.",
+      "Find places, countries, disputes and articles in one box. Ctrl+K opens it too. The map only moves to what you pick.",
   },
   {
     id: "bottom-intel",
     targetSelector: "#bottom-intel-compact",
     placement: "above",
-    accent: "sky",
-    titleKo: "아래쪽 요약",
-    titleEn: "Bottom strip",
+    accent: "violet",
+    titleKo: "시그널 · 원문",
+    titleEn: "Signal · Original",
     bodyKo:
-      "오늘 눈에 띄는 곳·추천·시세 줄이 모인 자리입니다. 📰 를 누르면 뉴스 전체 창이 열립니다.",
+      "아래 가운데 단추는 트레이딩·시그널·자료·보고서·원문 네 탭 서랍을 엽니다. UKMTO 해상 경보와 국방부 발표 같은 공식 신호는 여기 모여 있습니다.",
     bodyEn:
-      "Today’s hotspots, suggestions, and tickers live here. Tap 📰 for the full news sheet.",
-    bodyEconomyKo: "증시 티커와 경제 소식 입구입니다. 📈 로 시장·RSS 창을 엽니다.",
-    bodyEconomyEn: "Market tickers and economy news. Tap 📈 for markets & RSS.",
+      "The button at bottom center opens a drawer with four tabs: trading, signals, reports and originals. Official signals such as UKMTO maritime warnings and defense ministry releases live here.",
   },
   {
     id: "help",
@@ -164,12 +126,12 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     placement: "below",
     accent: "amber",
     openMenu: true,
-    titleKo: "다시 보는 법",
-    titleEn: "How to revisit",
+    titleKo: "메뉴와 도움말",
+    titleEn: "Menu and Help",
     bodyKo:
-      "위쪽 「메뉴」 → 도움말에서 이 투어를 다시 시작할 수 있고, 데이터 출처에서 데이터가 어디서 왔는지 확인할 수 있습니다. 「완료」를 누르면 투어가 끝나요. 같은 브라우저에서는 자동으로 다시 안 뜹니다.",
+      "위쪽 「메뉴」에 화면 설정·데이터 출처·도움말이 있습니다. 이 투어는 메뉴의 「투어」로 언제든 다시 볼 수 있어요. 「완료」를 누르면 끝나고, 같은 브라우저에서는 다시 권하지 않습니다.",
     bodyEn:
-      "Restart from top-left Menu → Help; Sources shows where data comes from. Tap Done to finish — this browser won’t auto-invite again.",
+      "The Menu at the top holds settings, data sources and Help. Replay this tour from Menu → Tour anytime. Tap Done to finish; this browser won't offer it again.",
   },
 ];
 
@@ -207,20 +169,7 @@ export function shouldOfferFirstVisitTour(): boolean {
 export function tourStepCopy(
   step: FirstVisitTourStep,
   lang: LabelLanguage,
-  viewerMode: ViewerMode,
 ): { title: string; body: string } {
   const en = lang === "en";
-  const title = en ? step.titleEn : step.titleKo;
-  if (step.useFirstScreenLayersBody) {
-    return { title, body: firstScreenLayersTourBody(viewerMode, lang) };
-  }
-  let body = en ? step.bodyEn : step.bodyKo;
-  if (viewerMode === "economy") {
-    if (en && step.bodyEconomyEn) body = step.bodyEconomyEn;
-    if (!en && step.bodyEconomyKo) body = step.bodyEconomyKo;
-  } else if (viewerMode === "live") {
-    if (en && step.bodySatelliteEn) body = step.bodySatelliteEn;
-    if (!en && step.bodySatelliteKo) body = step.bodySatelliteKo;
-  }
-  return { title, body };
+  return { title: en ? step.titleEn : step.titleKo, body: en ? step.bodyEn : step.bodyKo };
 }

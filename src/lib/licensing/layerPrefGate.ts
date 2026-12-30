@@ -60,6 +60,9 @@ export const PREF_TO_LAYER_ID: Partial<Record<LayerPrefKey, string>> = {
   showGpsInterference: "gps-interference",
   showIntelHotspots: "intel-hotspots",
 
+  // ── 지경학 무역조치 (GTA — 서비스 약관 비상업, 상업 라이선스 허가 전에는 유료 티어 OFF) ──
+  showGtaInterventions: "gta-interventions",
+
   // ── 미사일·핵 (출처 재배포 조건 미확인) ──────────────────────
   showNuclearSites: "nuclear-sites",
   showMissileSilos: "missile-silos",
@@ -89,7 +92,7 @@ export const PREF_TO_LAYER_ID: Partial<Record<LayerPrefKey, string>> = {
    * 이들은 API 라우트/뉴스 파이프라인에서 직접 오므로 이 게이트가 못 잡는다.
    * 유료화 시 각 소비 지점에서 별도로 막아야 한다:
    *
-   *   gta-interventions · world-stats · mediazona-casualties ·
+   *   world-stats · mediazona-casualties ·
    *   living-conflict-taiwan · reference-monitor ·
    *   crink-hub-monitor · basemap-esri-world-imagery ·
    *   news-geopolitics-rss · news-economy-rss · news-video-youtube ·

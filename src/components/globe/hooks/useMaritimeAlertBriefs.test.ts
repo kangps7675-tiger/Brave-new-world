@@ -113,8 +113,9 @@ describe("시그널 데스크 UKMTO 항목 → 비행·줌인 + 공문 A4 배선
     expect(fn).toContain("revealDeskItem(id)");
   });
 
-  it("LiveFlashDesk UKMTO 행 클릭은 공문 A4 핸들러를 먼저 넘긴다", () => {
-    const desk = src("../LiveFlashDesk.tsx");
+  it("시그널 서랍 UKMTO 행 클릭은 공문 A4 핸들러를 먼저 넘긴다", () => {
+    // 2026-12-26: UKMTO 목록은 우측 속보 창에서 하단 시그널 서랍으로 옮겼다
+    const desk = src("../desk/SignalDrawerSections.tsx");
     expect(desk).toContain("onOpenUkmtoAlertA4,");
     expect(desk).toContain("openUkmtoDeskRow(row, { onOpenUkmtoAlertA4, onOpenUkmtoBrief, onFlyToCoords })");
   });

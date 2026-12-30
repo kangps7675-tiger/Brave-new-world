@@ -64,7 +64,7 @@ function TelegramCloseButton({
         onClick={onClick}
         aria-label={t("closeTelegramOsint")}
         title={t("closeTelegramOsint")}
-        className={`tap-target flex shrink-0 items-center justify-center rounded-full border border-red-400/50 bg-red-950/80 font-bold leading-none text-red-50 shadow-[0_4px_14px_rgba(127,29,29,0.35)] transition hover:border-red-300/75 hover:bg-red-900/90 hover:text-white active:scale-95 ${size}`}
+        className={`tap-target flex shrink-0 items-center justify-center rounded-full border border-red-400/50 bg-red-950 font-bold leading-none text-red-50 shadow-[0_4px_14px_rgba(127,29,29,0.35)] transition hover:border-red-300/75 hover:bg-red-900/90 hover:text-white active:scale-95 ${size}`}
       >
         ✕
       </button>
@@ -403,7 +403,7 @@ export function TelegramIntelFeed({
   const isVideoDesk = mediaFilter === "video" || mediaFilter === "media";
   const shellClass = fullPage
     ? "flex min-h-0 flex-1 flex-col"
-    : "overflow-hidden rounded-2xl border border-sky-300/20 bg-[#0a1428]/88 shadow-2xl";
+    : "overflow-hidden rounded-2xl border border-sky-300/20 bg-[#0a1428] shadow-2xl";
 
   return (
     <div className={shellClass}>

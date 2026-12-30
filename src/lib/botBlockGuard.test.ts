@@ -8,13 +8,10 @@ import {
 
 const BLOCKED_UAS = [
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
-  "ChatGPT-User/1.0",
-  "OAI-SearchBot/1.0",
   "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
   "Claude-Web/1.0",
-  "Claude-User/1.0",
   "anthropic-ai/1.0",
-  "PerplexityBot/1.0",
+  "cohere-ai/1.0",
   "CCBot/2.0 (https://commoncrawl.org/faq/)",
   "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider)",
   "Diffbot/1.0",
@@ -32,6 +29,12 @@ const BLOCKED_UAS = [
 
 const ALLOWED_UAS = [
   "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+  "OAI-SearchBot/1.0",
+  "ChatGPT-User/1.0",
+  "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+  "Perplexity-User/1.0",
+  "Claude-SearchBot/1.0",
+  "Claude-User/1.0",
   "Twitterbot/1.0",
   "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
   "Threads/0.1",
@@ -81,7 +84,7 @@ describe("botBlockGuard — 경로·응답", () => {
   });
 
   it("차단 대상이면 403 + Cache-Control: no-store", async () => {
-    const res = rejectBlockedBot("/api/news-stream", "ChatGPT-User/1.0");
+    const res = rejectBlockedBot("/api/news-stream", "GPTBot/1.2");
     expect(res).not.toBeNull();
     expect(res!.status).toBe(403);
     expect(res!.headers.get("cache-control")).toBe("no-store");

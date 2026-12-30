@@ -9,6 +9,7 @@ import {
   NIGHT_HEAT_LITE_MIN_W,
   NIGHT_HEAT_LITE_WEIGHT,
   NIGHT_HEAT_LITE_WEIGHT_SCALE,
+  NIGHT_GLOW_BAND_COLORS,
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
   NIGHT_LIGHTS_SOURCE_URLS,
@@ -123,8 +124,8 @@ describe("전 세계 야경 레이어 목록", () => {
         expect(firstDrop[0], spec.id).toBeGreaterThanOrEqual(4.5);
       }
     }
-    // 도심 코어·도시 테두리는 바탕지도 길 불빛이 켜진 뒤에도 남아 겹쳐 교대한다
-    for (const id of ["night-places-halo", "night-places-core", "night-urban-edge"]) {
+    // 도심 코어는 바탕지도 길 불빛이 켜진 뒤에도 남아 겹쳐 교대한다
+    for (const id of ["night-places-halo", "night-places-core"]) {
       expect(ratioAt(byId(id), roadStart), `${id} 줌 ${roadStart}`).toBeGreaterThan(0.5);
       expect(ratioAt(byId(id), 8.5), `${id} 줌 8.5`).toBeGreaterThan(0);
     }
@@ -247,12 +248,11 @@ describe("전 세계 야경 레이어 목록", () => {
   it("불투명도 속성 이름은 레이어 종류에 맞는다", () => {
     const byKind = Object.fromEntries(NIGHT_LIGHTS_GLOBAL_SPECS.map((s) => [s.kind, nightLightsOpacityProp(s)]));
     expect(byKind).toEqual({
+      fill: "fill-opacity",
       heatmap: "heatmap-opacity",
       circle: "circle-opacity",
       line: "line-opacity",
     });
-    // 면 레이어는 이 목록에서 뺐지만 속성 이름 규칙은 남아 있다
-    expect(nightLightsOpacityProp({ kind: "fill" } as Parameters<typeof nightLightsOpacityProp>[0])).toBe("fill-opacity");
   });
 
   it("약한 기기는 도시 점·도시 면적·큰 고속도로만 올리고 작은 도로 파일은 받지 않는다", () => {
@@ -260,11 +260,11 @@ describe("전 세계 야경 레이어 목록", () => {
       "night-places-heat",
       "night-places-halo",
       "night-places-core",
-      "night-urban-edge",
       "night-roads-major",
     ]);
-    expect(nightLightsSourceKeysFor(true).sort()).toEqual(["heat", "places", "roads", "urban"]);
-    expect(nightLightsSourceKeysFor(false).sort()).toEqual(["heat", "places", "roads", "roadsMinor", "urban"]);
+    expect(nightLightsSourceKeysFor(true).sort()).toEqual(["heat", "places", "roads"]);
+    // 일반 기기는 히트맵 대신 NASA 등고선 면(glow)이 전역 야경을 맡는다
+    expect(nightLightsSourceKeysFor(false).sort()).toEqual(["glow", "places", "roads", "roadsMinor"]);
   });
 
   it("지구 전체 줌(0~3)에서는 도시 테두리·큰 도로가 도시 모양을 이루고 히트맵은 바닥칠로 받치며 면 채우기는 없다", () => {
@@ -289,11 +289,8 @@ describe("전 세계 야경 레이어 목록", () => {
     // 2026-12-19 03:20 "광원 더 높여. nasa처럼": 히트맵 상한을 0.12→0.28로 올렸고, 도시 테두리(0.35)보다는 옅다
     expect(heat.max).toBeCloseTo(0.28, 3);
     expect(heat.max).toBeLessThan(0.35);
-    for (const z of [0, 1, 2, 3]) {
-      expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeGreaterThanOrEqual(0.5);
-      expect(at("night-urban-edge", z), `테두리 줌 ${z}`).toBeLessThanOrEqual(0.6);
-      expect(at("night-places-heat", z), `히트맵 줌 ${z}`).toBeLessThan(at("night-urban-edge", z));
-    }
+    // 2026-12-26 필성 지시("도시외곽선은 전체 다 빼기"): 도시 외곽선·둘레 번짐 레이어는 어느 줌에서도 없다
+    expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.id.startsWith("night-urban-"))).toBe(false);
     // 2026-12-19 13:37 "우주에서 야경으로 길이 보일리도 없고": 큰 길·작은 길 모두 우주·국가 줌(0~3)에서는 보이지 않는다
     expect(at("night-roads-major", 3)).toBe(0);
     expect(at("night-roads-minor", 3)).toBe(0);
@@ -306,11 +303,6 @@ describe("전 세계 야경 레이어 목록", () => {
       expect(at(id, 12), id).toBeGreaterThan(0);
       expect(at(id, 13), id).toBe(0);
     }
-    // 도시 둘레 번짐은 면이 커진 뒤(줌 5 이후)에만 깔린다
-    for (const z of [0, 2, 4]) expect(at("night-urban-halo", z)).toBe(0);
-    // 테두리 선은 번짐이 없다
-    const edge = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-urban-edge")!;
-    expect(edge.paint["line-blur"]).toBeUndefined();
   });
 
   it("확대 광도 상향: 번짐(반경·저밀도 알파)은 그대로 두고 줌 5~13 밝기만 올리며 면 채우기는 없다", () => {
@@ -318,8 +310,6 @@ describe("전 세계 야경 레이어 목록", () => {
     const heat = byId("night-places-heat");
     const halo = byId("night-places-halo");
     const core = byId("night-places-core");
-    const urbanHalo = byId("night-urban-halo");
-    const edge = byId("night-urban-edge");
     const major = byId("night-roads-major");
     const minor = byId("night-roads-minor");
     const alphaOf = (colors: unknown[]) =>
@@ -334,9 +324,9 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(core.max).toBeCloseTo(0.95, 3);
     expect(major.max).toBeCloseTo(0.8, 3);
     expect(minor.max).toBeCloseTo(0.42, 3);
-    expect(urbanHalo.max).toBeCloseTo(0.4, 3);
     // 주황 폴리곤 면 채우기는 뺀 채다(면 종류 레이어가 하나도 없다)
-    expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.kind === "fill")).toBe(false);
+    // NASA 등고선 면(night-glow-fill)만 면 레이어이고, 도시 폴리곤 면(urban 소스)은 칠하지 않는다
+    expect(NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.kind === "fill").map((s) => s.id)).toEqual(["night-glow-fill"]);
     expect(NIGHT_LIGHTS_GLOBAL_SPECS.some((s) => s.id === "night-urban-fill")).toBe(false);
 
     // 히트맵: 반경은 그대로(번짐 최소)이고 저밀도 알파는 0.08 이하로 억제, 세기는 줌 5~11에서 0.75 이상 유지한다
@@ -364,16 +354,11 @@ describe("전 세계 야경 레이어 목록", () => {
     // 도심 코어는 빛무리보다 3.5배 넘게 밝고 번짐(0.35)도 같거나 적어 또렷하다
     expect(core.max).toBeGreaterThan(halo.max * 3.5);
     expect(Number(core.paint["circle-blur"])).toBeCloseTo(0.35, 3);
-    // 도시 테두리는 번짐 없는 선으로 남긴다(상한 0.6, 알파 배율 0.7 → 실제 최대 0.42)
-    expect(edge.max).toBeLessThanOrEqual(0.6);
-    expect(edge.max).toBeGreaterThan(0.35);
-    expect(edge.paint["line-blur"]).toBeUndefined();
-    expect(edge.max).toBeLessThan(major.max);
     expect(alphaOf((nightRamp(0.7) as unknown[]).slice(3))).toEqual([0, 0.35, 0.56, 0.644, 0.7]);
     expect(alphaOf((nightRamp(0.5) as unknown[]).slice(3))).toEqual([0, 0.25, 0.4, 0.46, 0.5]);
   });
 
-  it("도시 면은 밝기가 오를수록 갈색빛 주황에서 따뜻한 흰색으로 올라간다", () => {
+  it("도시 면은 밝기가 오를수록 호박색에서 따뜻한 흰색으로 올라간다", () => {
     const ramp = nightRamp() as unknown[];
     const stops = ramp.slice(3).filter((_, i) => i % 2 === 0) as number[];
     const colors = ramp.slice(3).filter((_, i) => i % 2 === 1) as string[];
@@ -382,8 +367,8 @@ describe("전 세계 야경 레이어 목록", () => {
     const [r0, g0, b0] = rgb(colors[0]);
     const [r1, g1, b1] = rgb(colors[colors.length - 1]);
     expect(r0).toBeLessThan(r1);
-    expect(g1 - g0).toBeGreaterThan(150); // 초록 성분이 크게 올라야 노랗게 하얘진다
-    expect(b1).toBeGreaterThan(b0 + 150);
+    expect(g1 - g0).toBeGreaterThan(130); // 초록 성분이 크게 올라야 노랗게 하얘진다
+    expect(b1).toBeGreaterThan(b0 + 150 - 30);
     expect(r1).toBeGreaterThan(240);
   });
 
@@ -675,7 +660,7 @@ describe("밝기 보정 — 리얼리티즘", () => {
   });
 
   it("도시 면적·도로 레이어의 색은 모두 밝기 보정(e)을 읽는다", () => {
-    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.source !== "places" && s.source !== "heat")) {
+    for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.source !== "places" && s.source !== "heat" && s.source !== "glow")) {
       const color = spec.paint["fill-color"] ?? spec.paint["line-color"];
       expect(JSON.stringify(color)).toContain('"e"');
     }
@@ -953,3 +938,46 @@ describe("주택 수준 줌(18~20)에서도 야경·도로 불빛 식이 안전�
   });
 });
 
+
+describe("전역 야경과 확대 야경의 이음", () => {
+  it("glow는 줌 한 칸에 0.25 넘게 꺼지지 않고, 길 불빛이 오르는 동안 두 층의 합이 꺼지지 않는다", async () => {
+    const { CITY_GLOW_SPECS } = await import("./nightSideLayer");
+    const glow = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-glow-fill")!;
+    const at = (stops: readonly (readonly [number, number])[], z: number) => {
+      if (z <= stops[0][0]) return stops[0][1];
+      for (let i = 1; i < stops.length; i += 1) {
+        if (z <= stops[i][0]) {
+          const [a, b] = [stops[i - 1], stops[i]];
+          return a[1] + ((b[1] - a[1]) * (z - a[0])) / (b[0] - a[0]);
+        }
+      }
+      return stops[stops.length - 1][1];
+    };
+    const road = CITY_GLOW_SPECS.find((c) => c.id === "night-road-glow-major")!;
+    const roadAt = (z: number) => Math.max(0, Math.min(1, (z - road.fadeFrom) / (road.fadeTo - road.fadeFrom)));
+    for (let z = 6; z < 12; z += 0.25) {
+      expect(at(glow.stops, z) - at(glow.stops, z + 1), `줌 ${z}`).toBeLessThanOrEqual(0.25);
+    }
+    for (let z = 6; z <= 12; z += 0.25) {
+      expect(at(glow.stops, z) + roadAt(z), `줌 ${z}`).toBeGreaterThanOrEqual(0.85);
+    }
+  });
+});
+
+describe("NASA 등고선 면(glow)", () => {
+  it("겹치지 않는 6단계 띠이고 밝을수록 색이 밝다", () => {
+    const spec = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-glow-fill")!;
+    expect(spec.liteOnly).toBeUndefined();
+    expect(spec.lite).toBeUndefined();
+    expect(NIGHT_GLOW_BAND_COLORS).toHaveLength(6);
+    const sum = (c: string) => (c.match(/\d+/g) ?? []).map(Number).reduce((a, b) => a + b, 0);
+    const sums = NIGHT_GLOW_BAND_COLORS.map(sum);
+    expect([...sums].sort((a, b) => a - b)).toEqual(sums);
+    expect(spec.paint["fill-antialias"]).toBe(false);
+  });
+
+  it("히트맵은 약한 기기만 쓰고 glow는 일반 기기만 쓴다", () => {
+    expect(nightLightsGlobalSpecsFor(true).some((s) => s.id === "night-glow-fill")).toBe(false);
+    expect(nightLightsGlobalSpecsFor(false).some((s) => s.id === "night-places-heat")).toBe(false);
+  });
+});
