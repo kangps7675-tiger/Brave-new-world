@@ -43,6 +43,11 @@ export type NavalEvidenceResult = {
 };
 
 export const NAVAL_EVIDENCE_STALE_DAYS = 30;
+/**
+ * 미 항모는 주간 트래커(USNI)로 확인하므로 열흘 넘게 새 근거가 없으면 위치를 믿지 않는다.
+ * 외국 함정은 공개 보도가 드물어 30일을 그대로 쓴다.
+ */
+export const US_CARRIER_EVIDENCE_STALE_DAYS = 10;
 
 const MS_PER_DAY = 86_400_000;
 /** 사용자 시간대(Asia/Seoul, UTC+9) — 날짜만 적힌 asOf의 "오늘" 판정에 쓴다 */
@@ -108,6 +113,7 @@ function resolveNow(now: Date | number = Date.now()): number {
 export function validateNavalEvidence(
   input: NavalEvidenceInput,
   now: Date | number = Date.now(),
+  opts?: { staleDays?: number },
 ): NavalEvidenceResult {
   const nowMs = resolveNow(now);
   const missingFields: NavalEvidenceField[] = [];
@@ -140,7 +146,8 @@ export function validateNavalEvidence(
   const isNullIsland = lat === 0 && lng === 0;
   if (!latOk || !lngOk || isNullIsland) missingFields.push("coordinates");
 
-  const isStale = ageDays != null && ageDays > NAVAL_EVIDENCE_STALE_DAYS;
+  const staleDays = opts?.staleDays ?? NAVAL_EVIDENCE_STALE_DAYS;
+  const isStale = ageDays != null && ageDays > staleDays;
 
   return {
     evidenceValid: missingFields.length === 0,
@@ -159,6 +166,9 @@ export type CarrierEvidenceSubject = {
   lng: number;
   asOf?: string | null;
   evidenceUrl?: string | null;
+  status?: string | null;
+  /** 주간 트래커가 나왔는데 이 함이 없었던 날(미 항모만) */
+  trackerAbsentAsOf?: string | null;
   foreign?: {
     asOf?: string | null;
     evidenceUrl?: string | null;
@@ -181,6 +191,7 @@ export function validateCarrierEvidence(
       country: foreign?.country ?? "US",
     },
     now,
+    { staleDays: foreign ? NAVAL_EVIDENCE_STALE_DAYS : US_CARRIER_EVIDENCE_STALE_DAYS },
   );
 }
 
@@ -194,6 +205,22 @@ export function navalEvidenceStaleLabel(
   return lang === "en"
     ? `${ageDays}d since last check · may have changed`
     : `${ageDays}일 전 확인 · 최신 변동 가능`;
+}
+
+/**
+ * 배치 중으로 적힌 함이 최신 USNI 트래커(배치 중인 함만 싣는다)에 없을 때의 경고.
+ * 배치가 끝났을 수 있어 마지막으로 확인한 좌표를 현재 위치로 읽으면 안 된다.
+ */
+export function carrierTrackerAbsentLabel(
+  carrier: Pick<CarrierEvidenceSubject, "status" | "trackerAbsentAsOf" | "foreign">,
+  lang: "ko" | "en",
+): string | null {
+  if (carrier.foreign || carrier.status !== "deployed" || !carrier.trackerAbsentAsOf) return null;
+  const day = carrier.trackerAbsentAsOf.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  return lang === "en"
+    ? `Not on the ${day} USNI tracker · deployment may have ended · position unconfirmed`
+    : `${day} USNI 트래커에 없음 · 배치가 끝났을 수 있음 · 위치 미확인`;
 }
 
 /** 빠진 3요소 이름 한 줄 — 화면에 "무엇이 없어 미검증인지"만 적는다 */
@@ -234,10 +261,12 @@ export function carrierEvidenceDisplay(
   now: Date | number = Date.now(),
 ): CarrierEvidenceDisplay {
   const result = validateCarrierEvidence(carrier, now);
+  const absent = carrierTrackerAbsentLabel(carrier, lang);
   return {
     ...result,
+    isStale: result.isStale || absent != null,
     tierLabel: lang === "en" ? result.sourceLabelEn : result.sourceLabelKo,
-    staleLabel: navalEvidenceStaleLabel(result.ageDays, result.isStale, lang),
+    staleLabel: absent ?? navalEvidenceStaleLabel(result.ageDays, result.isStale, lang),
     missingLabel: result.evidenceValid
       ? null
       : navalEvidenceMissingLabel(result.missingFields, lang),
