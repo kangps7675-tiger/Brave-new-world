@@ -16,6 +16,11 @@ export type UsCarrier = {
   asOf?: string;
   evidenceUrl?: string;
   /**
+   * 주간 USNI 트래커(배치 중인 함만 싣는다)가 나왔는데 이 함이 거기 없을 때, 그 트래커의 발행일(ISO).
+   * 배치 중으로 적혀 있던 함이 빠졌다는 뜻이라 위치를 믿지 않는다(`buildCarrierSnapshot`이 단다).
+   */
+  trackerAbsentAsOf?: string;
+  /**
    * 미 해군 외 함정이면 여기 그려진다. 없으면 기존 US Navy 항모.
    * 색·실루엣·소속·기준 시각·근거 링크를 이 안에 둔다.
    */
@@ -50,12 +55,16 @@ export const US_CARRIERS_SEED: UsCarrier[] = [
     id: "cvn-68",
     name: "USS Nimitz",
     hull: "CVN 68",
-    lat: 47.6,
-    lng: -122.6,
-    status: "maintenance",
-    location: "Kitsap-Bremerton, WA (Home Port)",
-    airwing: "CVW-17 (None)",
-    notes: "Decommissioning / inactivation process (Bremerton)",
+    lat: 36.95,
+    lng: -76.33,
+    status: "home",
+    location: "Naval Station Norfolk, VA (final homeport)",
+    airwing: "None",
+    notes:
+      "Arrived at Naval Station Norfolk Jul 9, 2026 after its last deployment; service life extended to March 2027 before inactivation (Navy)",
+    asOf: "2026-07-09",
+    evidenceUrl:
+      "https://www.navy.mil/Press-Office/News-Stories/display-news/Article/4540281/uss-nimitz-arrives-to-final-homeport-of-naval-station-norfolk/",
   },
   {
     id: "cvn-69",
@@ -99,12 +108,15 @@ export const US_CARRIERS_SEED: UsCarrier[] = [
     id: "cvn-72",
     name: "USS Abraham Lincoln",
     hull: "CVN 72",
-    lat: 13.08,
-    lng: 100.88,
-    status: "deployed",
-    location: "Laem Chabang, Thailand · homeward transit",
-    airwing: "CVW-9",
-    notes: "Singapore Strait transit then Thailand liberty; returning West Coast (USNI/TWZ ~Sep 1)",
+    lat: 47.57,
+    lng: -122.64,
+    status: "maintenance",
+    location: "Naval Base Kitsap-Bremerton, WA (new homeport · DPIA at PSNS & IMF)",
+    airwing: "None",
+    notes:
+      "Arrived at its new homeport Naval Base Kitsap Dec 12, 2026 for a docking planned incremental availability (Navy / Stars and Stripes)",
+    asOf: "2026-12-12",
+    evidenceUrl: "https://www.stripes.com/branches/navy/2026-12-14/lincoln-arrive-kitsap-home-port-23756850.html",
   },
   {
     id: "cvn-73",
@@ -170,12 +182,16 @@ export const US_CARRIERS_SEED: UsCarrier[] = [
     id: "cvn-78",
     name: "USS Gerald R. Ford",
     hull: "CVN 78",
-    lat: 36.91,
-    lng: -76.31,
-    status: "home",
-    location: "Norfolk, VA (Home Port)",
+    lat: 36.82,
+    lng: -76.3,
+    status: "maintenance",
+    location: "Norfolk Naval Shipyard, Portsmouth, VA (first PIA)",
     airwing: "CVW-8",
-    notes: "Post long deployment — East Coast homeport (Sep 2026 open reporting)",
+    notes:
+      "Moved to Norfolk Naval Shipyard Jul 7, 2026 for its first planned incremental availability after a 326-day deployment (Navy)",
+    asOf: "2026-07-07",
+    evidenceUrl:
+      "https://www.navy.mil/Press-Office/News-Stories/display-news/Article/4537840/norfolk-naval-shipyard-welcomes-uss-gerald-r-ford-for-its-first-planned-increme/",
   },
 ];
 

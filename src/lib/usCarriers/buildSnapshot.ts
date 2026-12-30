@@ -6,6 +6,7 @@ import { US_CARRIERS_SEED, type UsCarrier } from "@/data/usCarriers";
 import type { ShipMovementReportDraft } from "@/lib/shipMovements/types";
 import {
   applyCarrierPatches,
+  carrierMentionedIn,
   extractCarrierPatchesFromText,
 } from "@/lib/usCarriers/fromUsniNews";
 
@@ -17,6 +18,9 @@ export type UsCarrierSnapshotPayload = {
   reportUrl?: string | null;
   via?: string | null;
 };
+
+/** 이보다 짧은 보도는 발췌로 보고 「빠졌다」를 판단하지 않는다 */
+const MIN_TRACKER_TEXT_CHARS = 1500;
 
 /** 최근 몇 개 주간 보도까지 거슬러 반영할지 — 이번 주 기사에 빠진 함도 직전 위치 유지 */
 const MAX_REPORTS = 6;
@@ -69,6 +73,8 @@ export function buildCarrierSnapshot(
     latest = report;
   }
 
+  carriers = markTrackerAbsent(carriers, pool);
+
   return {
     carriers,
     updatedAt: now.toISOString(),
@@ -79,4 +85,35 @@ export function buildCarrierSnapshot(
     reportUrl: latest?.url ?? null,
     via,
   };
+}
+
+/**
+ * USNI 주간 트래커는 배치 중인 함만 싣는다. 가장 새 트래커에 한 척도 안 잡히면(읽기 실패일 수 있다) 아무것도 하지 않고,
+ * 잡힌 함이 있는데 배치 중으로 적힌 함의 이름이 본문에 아예 없으면 그 발행일을 `trackerAbsentAsOf`로 단다.
+ * 트래커 발행일보다 새 근거(asOf)가 있는 함, 그 트래커에 다시 나온 함은 표시를 지운다.
+ */
+export function markTrackerAbsent(
+  carriers: UsCarrier[],
+  pool: ShipMovementReportDraft[],
+): UsCarrier[] {
+  const newest = pool[pool.length - 1];
+  const day = newest?.publishedAt?.slice(0, 10);
+  if (!newest || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return carriers;
+  const text = `${newest.title}\n${newest.rawExcerpt ?? ""}`;
+  // 본문이 잘려 온(요약뿐인) 보도는 함이 빠졌는지 알 수 없다
+  if (text.length < MIN_TRACKER_TEXT_CHARS) return carriers;
+  // 읽기에 성공했는지는 시드 전체 기준으로 본다(한 척도 안 잡히면 본문을 못 읽은 것이다)
+  const listedIds = new Set(US_CARRIERS_SEED.filter((c) => carrierMentionedIn(text, c)).map((c) => c.id));
+  if (listedIds.size === 0) return carriers;
+  return carriers.map((c) => {
+    if (listedIds.has(c.id)) {
+      if (!c.trackerAbsentAsOf) return c;
+      const { trackerAbsentAsOf: _drop, ...rest } = c;
+      void _drop;
+      return rest;
+    }
+    if (c.status !== "deployed") return c;
+    if (c.asOf && c.asOf.slice(0, 10) > day) return c;
+    return { ...c, trackerAbsentAsOf: day };
+  });
 }
