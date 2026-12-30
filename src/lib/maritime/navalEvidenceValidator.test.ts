@@ -379,7 +379,8 @@ describe("API 메타 — buildNavalActivity 항모 항목", () => {
   });
 
   it("미 항모 항목도 같은 메타를 갖고, 근거가 없으면 미검증으로 표시된다", () => {
-    const seedUs = US_CARRIERS_SEED[0];
+    // 근거 URL·기준일이 없는 시드 한 척(Stennis, 정비 중)
+    const seedUs = US_CARRIERS_SEED.find((c) => c.id === "cvn-74")!;
     const result = buildNavalActivity({
       warnings: [],
       carriers: [
@@ -484,7 +485,8 @@ describe("호버 카드 출처 등급 배지·노후 경고", () => {
   });
 
   it("미 항모 카드에도 등급 배지가 붙고, 시드(근거 없음)는 미검증이다", () => {
-    const seedUs = US_CARRIERS_SEED[0];
+    // 근거 URL·기준일이 없는 시드 한 척(Stennis, 정비 중)
+    const seedUs = US_CARRIERS_SEED.find((c) => c.id === "cvn-74")!;
     const card = buildUsCarrierHoverCard(seedUs, "ko", NOW)!;
     expect(card.evidenceBadge).toBe("미검증");
     expect(card.staleNote).toBeUndefined();

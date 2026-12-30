@@ -12,6 +12,7 @@ import {
 } from "@/data/usCarrierDeckSilhouette";
 import { FOREIGN_CARRIER_PALETTES } from "@/data/foreignCarrierMeta";
 import { AIS_WARSHIP_POINT } from "@/lib/aisVesselClass";
+import { carrierEvidenceDisplay } from "@/lib/maritime/navalEvidenceValidator";
 import { isLightTone } from "@/lib/basemapTone";
 import { carrierDeckIconSvg } from "@/lib/usCarrierDeckIcon";
 import {
@@ -115,6 +116,15 @@ export function createUsCarrierBadge(
     .join(" ");
   outer.dataset.stackOffsetY = String(stackOffsetY);
   outer.dataset.carrierStatus = carrier.status;
+  // 근거가 낡았거나 최신 트래커에 없는 미 항모는 옅게 그린다 — 마지막 확인 좌표를 현재 위치로 읽지 않게
+  if (!foreign) {
+    const evidence = carrierEvidenceDisplay(carrier, en ? "en" : "ko");
+    if (evidence.isStale || !evidence.evidenceValid) {
+      outer.dataset.carrierPositionUnconfirmed = "1";
+      outer.style.opacity = "0.55";
+      if (evidence.staleLabel) outer.title = evidence.staleLabel;
+    }
+  }
   if (foreign) {
     outer.dataset.carrierCountry = foreign.country;
     outer.dataset.carrierSilhouette = foreign.silhouette;
