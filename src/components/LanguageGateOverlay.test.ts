@@ -201,14 +201,14 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
       const views = LANDING_VIEWS_COPY[lang];
       expect(views.items.map((item) => item.key)).toEqual(["1", "2", "3"]);
       expect(views.items.map((item) => item.label)).toEqual(
-        lang === "ko" ? ["인프라", "분쟁", "시장"] : ["Infra", "Conflict", "Markets"],
+        lang === "ko" ? ["시장", "인프라", "분쟁"] : ["Markets", "Infra", "Conflict"],
       );
       for (const item of views.items) {
         expect(item.summary.trim().length).toBeGreaterThan(0);
         expect(item.alt.trim().length).toBeGreaterThan(0);
       }
     }
-    const markets = LANDING_VIEWS_COPY.ko.items.find((item) => item.key === "3")!;
+    const markets = LANDING_VIEWS_COPY.ko.items.find((item) => item.key === "1")!;
     expect(markets.summary).toContain(`선물 ${TRADER_WALL_MARKET_PANELS[0]!.rows.length}`);
     expect(markets.summary).toContain(`변동성 ${TRADER_WALL_MARKET_PANELS[1]!.rows.length}`);
     expect(markets.summary).toContain(`중국주식 ${TRADER_WALL_MARKET_PANELS[2]!.rows.length}타일`);

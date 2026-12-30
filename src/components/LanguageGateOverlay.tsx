@@ -231,6 +231,14 @@ export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
     body: "1 시장 · 2 인프라 · 3 분쟁. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
     items: [
       {
+        key: "1",
+        label: "시장",
+        tag: "트레이딩 월",
+        summary:
+          "15분 봉 차트 월 · S&P 500 503종목 히트맵 · 선물 19 · 옵션·변동성 6 · 중국주식 9타일 · 공식 LIVE 방송 21곳 · 폴리마켓·칼시",
+        alt: "1 시장 모드 실서버 화면 — 15분 봉 차트 월, S&P 500 503종목 히트맵, 공식 LIVE 방송, 폴리마켓·칼시",
+      },
+      {
         key: "2",
         label: "인프라",
         tag: "OSINT 지도",
@@ -244,14 +252,6 @@ export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
         summary: "전선 · 드론 · 교차 검증 · 폴리마켓·칼시 연결",
         alt: "3 분쟁 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
       },
-      {
-        key: "1",
-        label: "시장",
-        tag: "트레이딩 월",
-        summary:
-          "15분 봉 차트 월 · S&P 500 503종목 히트맵 · 선물 19 · 옵션·변동성 6 · 중국주식 9타일 · 공식 LIVE 방송 21곳 · 폴리마켓·칼시",
-        alt: "1 시장 모드 실서버 화면 — 15분 봉 차트 월, S&P 500 503종목 히트맵, 공식 LIVE 방송, 폴리마켓·칼시",
-      },
     ],
   },
   en: {
@@ -259,6 +259,14 @@ export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
     lead: "Breaking news is everywhere. Grounded judgment is rare.",
     body: "1 Markets · 2 Infra · 3 Conflict. One number key moves between them. Markets is read-only and recommends no trades.",
     items: [
+      {
+        key: "1",
+        label: "Markets",
+        tag: "Trading Wall",
+        summary:
+          "15-minute candle chart wall · S&P 500 503-stock heatmap · 19 futures · 6 options/volatility · 9 China tiles · 21 official live channels · Polymarket · Kalshi",
+        alt: "Markets mode live screen — 15-minute candle chart wall, 503-stock S&P 500 heatmap, official live channels and Polymarket · Kalshi",
+      },
       {
         key: "2",
         label: "Infra",
@@ -272,14 +280,6 @@ export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
         tag: "Live",
         summary: "Front lines · drones · cross-checks · Polymarket · Kalshi links",
         alt: "Conflict mode live screen — a faction-colored globe with the UKMTO and cross-checked news panel",
-      },
-      {
-        key: "1",
-        label: "Markets",
-        tag: "Trading Wall",
-        summary:
-          "15-minute candle chart wall · S&P 500 503-stock heatmap · 19 futures · 6 options/volatility · 9 China tiles · 21 official live channels · Polymarket · Kalshi",
-        alt: "Markets mode live screen — 15-minute candle chart wall, 503-stock S&P 500 heatmap, official live channels and Polymarket · Kalshi",
       },
     ],
   },
