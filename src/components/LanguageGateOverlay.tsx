@@ -175,7 +175,7 @@ export const LANDING_HERO_COPY: Record<LabelLanguage, LandingHeroCopy> = {
     titleLead: "인프라, 분쟁, 시장.",
     titleAccent: "한 화면에",
     titleTrail: ".",
-    body: "키 하나로 1 인프라, 2 분쟁, 3 시장을 오갑니다. 해저케이블·항로·에너지 인프라, 전선·드론·함정·교차검증, 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장이 한 터미널에 다 있습니다.",
+    body: "키 하나로 1 시장, 2 인프라, 3 분쟁을 오갑니다. 해저케이블·항로·에너지 인프라, 전선·드론·함정·교차검증, 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장이 한 터미널에 다 있습니다.",
     ctaOpen: "지금 터미널 열기 (무료)",
     ctaModes: "3모드 둘러보기",
   },
@@ -183,7 +183,7 @@ export const LANDING_HERO_COPY: Record<LabelLanguage, LandingHeroCopy> = {
     titleLead: "Infra. Conflict. Markets.",
     titleAccent: "One screen",
     titleTrail: ".",
-    body: "One key moves between 1 Infra, 2 Conflict and 3 Markets. Undersea cables and sea lanes, energy infrastructure, front lines, drones, ships and cross-checks, a 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels and Polymarket · Kalshi prediction markets all sit in one terminal.",
+    body: "One key moves between 1 Markets, 2 Infra and 3 Conflict. Undersea cables and sea lanes, energy infrastructure, front lines, drones, ships and cross-checks, a 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels and Polymarket · Kalshi prediction markets all sit in one terminal.",
     ctaOpen: "Open the terminal (free)",
     ctaModes: "See the 3 views",
   },
@@ -212,69 +212,69 @@ export type LandingViewsCopy = {
  * 원본 PNG(각 0.4~0.5MB)보다 가볍다(인프라 78KB · 분쟁 98KB · 시장 216KB).
  */
 export const LANDING_VIEW_SHOT_SRC: Record<LandingViewsItem["key"], string> = {
-  "1": "/media/landing-view-infra.webp",
-  "2": "/media/landing-view-conflict.webp",
-  "3": "/media/landing-view-markets.webp",
+  "1": "/media/landing-view-markets.webp",
+  "2": "/media/landing-view-infra.webp",
+  "3": "/media/landing-view-conflict.webp",
 };
 
-/** SEC 00-A 카드 순서 — 매일 켜 두는 3 시장(트레이딩 월)을 맨 위 풀폭으로, 1 인프라·2 분쟁은 아래 2열 */
-export const LANDING_VIEW_CARD_ORDER = ["3", "1", "2"] as const;
+/** SEC 00-A 카드 순서 — 매일 켜 두는 1 시장(트레이딩 월)을 맨 위 풀폭으로, 2 인프라·3 분쟁은 아래 2열 */
+export const LANDING_VIEW_CARD_ORDER = ["1", "2", "3"] as const;
 
 /**
- * 「3모드 둘러보기」가 내려가는 SEC 00-A — 3 시장 풀폭 → 1 인프라 · 2 분쟁 2열.
+ * 「3모드 둘러보기」가 내려가는 SEC 00-A — 1 시장 풀폭 → 2 인프라 · 3 분쟁 2열.
  * 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다(히어로와 같은 단일 언어 규칙).
  */
 export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
   ko: {
     title: "키 하나로 오가는 세 화면.",
     lead: "속보는 넘치지만, 근거 있는 판단은 드물죠.",
-    body: "1 인프라 · 2 분쟁 · 3 시장. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
+    body: "1 시장 · 2 인프라 · 3 분쟁. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
     items: [
       {
-        key: "1",
+        key: "2",
         label: "인프라",
         tag: "OSINT 지도",
         summary: "해저케이블 · 해상 항로 · 에너지 시설 · 항공·선박 실측 위치",
-        alt: "1 인프라 모드 실서버 화면 — 해저케이블·해상 항로·위성 열점이 깔린 지구본과 인프라 범례",
-      },
-      {
-        key: "2",
-        label: "분쟁",
-        tag: "실시간",
-        summary: "전선 · 드론 · 교차 검증 · 폴리마켓·칼시 연결",
-        alt: "2 분쟁 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
+        alt: "2 인프라 모드 실서버 화면 — 해저케이블·해상 항로·위성 열점이 깔린 지구본과 인프라 범례",
       },
       {
         key: "3",
+        label: "분쟁",
+        tag: "실시간",
+        summary: "전선 · 드론 · 교차 검증 · 폴리마켓·칼시 연결",
+        alt: "3 분쟁 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
+      },
+      {
+        key: "1",
         label: "시장",
         tag: "트레이딩 월",
         summary:
           "15분 봉 차트 월 · S&P 500 503종목 히트맵 · 선물 19 · 옵션·변동성 6 · 중국주식 9타일 · 공식 LIVE 방송 21곳 · 폴리마켓·칼시",
-        alt: "3 시장 모드 실서버 화면 — 15분 봉 차트 월, S&P 500 503종목 히트맵, 공식 LIVE 방송, 폴리마켓·칼시",
+        alt: "1 시장 모드 실서버 화면 — 15분 봉 차트 월, S&P 500 503종목 히트맵, 공식 LIVE 방송, 폴리마켓·칼시",
       },
     ],
   },
   en: {
     title: "Three views, one key.",
     lead: "Breaking news is everywhere. Grounded judgment is rare.",
-    body: "1 Infra · 2 Conflict · 3 Markets. One number key moves between them. Markets is read-only and recommends no trades.",
+    body: "1 Markets · 2 Infra · 3 Conflict. One number key moves between them. Markets is read-only and recommends no trades.",
     items: [
       {
-        key: "1",
+        key: "2",
         label: "Infra",
         tag: "OSINT map",
         summary: "Undersea cables · sea lanes · energy sites · flights & ships",
         alt: "Infra mode live screen — a globe laid with undersea cables, sea lanes and thermal hotspots, with the infrastructure legend",
       },
       {
-        key: "2",
+        key: "3",
         label: "Conflict",
         tag: "Live",
         summary: "Front lines · drones · cross-checks · Polymarket · Kalshi links",
         alt: "Conflict mode live screen — a faction-colored globe with the UKMTO and cross-checked news panel",
       },
       {
-        key: "3",
+        key: "1",
         label: "Markets",
         tag: "Trading Wall",
         summary:
@@ -788,7 +788,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const heroActive = LANDING_HERO_COPY[isEn ? "en" : "ko"];
   const viewsKo = LANDING_VIEWS_COPY.ko;
   const viewsEn = LANDING_VIEWS_COPY.en;
-  // 2026-12-28 SEC 00-A — 3 시장을 맨 위 풀폭으로, 1 인프라·2 분쟁은 아래 2열. 고른 언어 하나만 보여 준다.
+  // 2026-12-28 SEC 00-A — 1 시장을 맨 위 풀폭으로, 2 인프라·3 분쟁은 아래 2열(2026-12-30 번호 변경). 고른 언어 하나만 보여 준다.
   const viewCards = LANDING_VIEW_CARD_ORDER.map((key) => ({
     key,
     ko: viewsKo.items.find((item) => item.key === key)!,
@@ -1207,7 +1207,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
         {/* ── 커튼 본문 — z-10으로 히어로를 위로 덮어 올라온다 ───────── */}
         <div className="relative z-10 bg-[#03070f]" data-landing-curtain>
-          {/* ── SEC 00-A · 3모드 — 3 시장(트레이딩 월) 풀폭 → 1 인프라 · 2 분쟁 2열 (히어로 「3모드 둘러보기」의 도착점) ── */}
+          {/* ── SEC 00-A · 3모드 — 1 시장(트레이딩 월) 풀폭 → 2 인프라 · 3 분쟁 2열 (히어로 「3모드 둘러보기」의 도착점) ── */}
           <section
             className="border-b border-white/10 bg-[#03070f] px-5 pb-14 pt-10 sm:px-8"
             aria-labelledby={LANDING_VIEWS_ANCHOR_ID}
@@ -1218,7 +1218,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 font-mono text-micro uppercase tracking-[0.16em] text-white/40">
                 <span className="text-white/60">SEC 00-A // THREE VIEWS</span>
                 <span className="text-amber-200/80">
-                  {isEn ? "1 Infra · 2 Conflict · 3 Markets" : "1 인프라 · 2 분쟁 · 3 시장"}
+                  {isEn ? "1 Markets · 2 Infra · 3 Conflict" : "1 시장 · 2 인프라 · 3 분쟁"}
                 </span>
               </div>
               <h2
@@ -1852,7 +1852,7 @@ function BilingualLines({
 /**
  * SEC 00-A 모드 카드 — 위는 실서버 캡처만, 아래는 어두운 단색 캡션 바(번호·이름·태그·1줄 설명).
  * 글자를 캡처 위에 얹지 않아 캡처 숫자와 겹치지 않는다. 누르면 그 언어로 터미널을 연다.
- * 3 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 1 인프라·2 분쟁은 아래 2열로 선다.
+ * 1 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 2 인프라·3 분쟁은 아래 2열로 선다.
  */
 function LandingViewCard({
   viewKey,

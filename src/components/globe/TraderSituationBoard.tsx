@@ -12,7 +12,7 @@ import type { MarketMacroEntry } from "@/lib/news/marketMacroNews";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { MoverNews } from "@/lib/marketMovers";
 import type { GlobeModeId } from "@/lib/globeModes";
-import { globeModeHotkeyFromEvent } from "@/lib/globeModes";
+import { GLOBE_MODES, GLOBE_MODE_IDS, globeModeHotkeyFromEvent } from "@/lib/globeModes";
 import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 import { zc } from "@/lib/uiStack";
 import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
@@ -99,16 +99,15 @@ const FOCUS_RING =
 const MODE_CHIP =
   "inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] transition motion-reduce:transition-none";
 
-const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
-  { id: "observe", key: "1", ko: "인프라", en: "Infra" },
-  { id: "tactical", key: "2", ko: "분쟁", en: "Conflict" },
-  { id: "trader", key: "3", ko: "시장", en: "Markets" },
-];
+/** 머리의 모드 단추 — 순서·번호·이름은 globeModes.ts 한 곳에서 온다(1 시장 · 2 인프라 · 3 분쟁) */
+const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = GLOBE_MODE_IDS.map(
+  (id) => ({ id, key: GLOBE_MODES[id].hotkey, ko: GLOBE_MODES[id].labelKo, en: GLOBE_MODES[id].labelEn }),
+);
 
 export type TraderBoardGlobeTarget = {
   lat: number;
   lng: number;
-  /** 돌아갈 지구본 모드 — 관측(1) 또는 전술(2) */
+  /** 돌아갈 지구본 모드 — 관측(2) 또는 전술(3) */
   mode: "observe" | "tactical";
   /** 함께 켜 둘 레이어(예: 해협은 물류 거점·해상 항로) */
   layers?: ReadonlyArray<keyof import("@/lib/layerPrefs").LayerPrefs>;
@@ -123,7 +122,7 @@ export type TraderSituationBoardProps = {
   active?: boolean;
   /** 지구본으로 돌아가기(관측 모드) */
   onClose: () => void;
-  /** 1 관측 · 2 전술 · 3 트레이더 — 부모가 프리셋 적용·저장·주소 동기화를 맡는다 */
+  /** 1 트레이더 · 2 관측 · 3 전술 — 부모가 프리셋 적용·저장·주소 동기화를 맡는다 */
   onSelectMode: (mode: GlobeModeId) => void;
   /** FLASH [지도 ▸] — 전술 모드로 바꾸고 그 좌표로 날아간다(좌표가 없으면 onSelectMode만) */
   onViewOnGlobe?: (target: TraderBoardGlobeTarget) => void;
@@ -406,7 +405,7 @@ export function TraderSituationBoard({
     return claimNonUrgentNotice("traderSituationBoard");
   }, [hidden]);
 
-  /** 키 1 · 2 · ESC — 1·2는 모드를 바꿔 지구본으로, ESC는 지구본으로 즉시 복귀 */
+  /** 키 2 · 3 · ESC — 2·3은 모드를 바꿔 지구본으로, ESC는 지구본으로 즉시 복귀(1은 지금 화면이라 그대로) */
   useEffect(() => {
     if (hidden) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -543,8 +542,8 @@ export function TraderSituationBoard({
                   title={
                     item.id === "trader"
                       ? en
-                        ? "Markets view (key 3)"
-                        : "시장 화면 (키 3)"
+                        ? "Markets view (key 1)"
+                        : "시장 화면 (키 1)"
                       : en
                         ? `Switch to ${item.en} mode (key ${item.key})`
                         : `${item.ko} 모드로 전환 (키 ${item.key})`
