@@ -83,12 +83,8 @@ export const FIRST_SCREEN_GLOBE_MODE: GlobeModeId = "trader";
 /**
  * 첫 화면에 열 모드 — 주소 `?mode=`(누가 보낸 링크)만 따르고, 없으면 무조건 1번 시장.
  * 저장된 마지막 모드와 기기 판정은 보지 않는다(2026-12-30 필성 지시).
- * `storage` 인자는 옛 호출부 호환용이고 쓰지 않는다.
  */
-export function resolveInitialGlobeMode(
-  search: string | null | undefined,
-  _storage?: StorageLike | null,
-): InitialGlobeMode {
+export function resolveInitialGlobeMode(search: string | null | undefined): InitialGlobeMode {
   const fromQuery = globeModeFromSearch(search);
   if (fromQuery) return { mode: fromQuery, source: "query" };
   return { mode: FIRST_SCREEN_GLOBE_MODE, source: "default" };
