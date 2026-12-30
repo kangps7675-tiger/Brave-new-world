@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
 import { useLandingCurtainActive } from "@/lib/landingCurtainState";
+import { useFirstVisitTourActive } from "@/lib/firstVisitTourState";
 import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketQuote } from "@/lib/flashBanner";
@@ -223,12 +224,17 @@ export function shouldRenderFlashAlertOverlay(input: {
   mobileBlocked: boolean;
   landingCurtainActive: boolean;
   suspended: boolean;
+  /**
+   * 첫 방문 투어가 열려 있는 동안 — 투어 말풍선과 같은 상단 가운데 자리라 배너·테두리를 그리지 않는다.
+   * (2026-12-30 실서버: 속보 배너가 투어 본문과 「다음」·「투어 스킵」을 가렸다)
+   */
+  firstVisitTourActive?: boolean;
   showEdge: boolean;
   showBanner: boolean;
 }): boolean {
   if (!input.mounted) return false;
   if (input.mobileBlocked) return false;
-  if (input.landingCurtainActive || input.suspended) return false;
+  if (input.landingCurtainActive || input.suspended || input.firstVisitTourActive) return false;
   return input.showEdge || input.showBanner;
 }
 
@@ -253,6 +259,8 @@ export function FlashAlertOverlay({
   const reducedMotion = useReducedMotion();
   const state = useSyncExternalStore(subscribeFlashAlert, getFlashAlertState, getFlashAlertState);
   const landingCurtainActive = useLandingCurtainActive();
+  /** 첫 방문 투어가 열려 있는 동안 — 투어 말풍선을 덮지 않게 배너·테두리·소리를 함께 잠시 내린다 */
+  const firstVisitTourActive = useFirstVisitTourActive();
   /**
    * 모바일(폰 · Compact 모바일 뷰포트 · 터치 · 모바일 UA · 네이티브 앱)에서는 Flash 경보를
    * 아예 그리지 않는다(2026-12-21 「1067에 flash 경보 빼주고」). 데스크톱은 그대로다.
@@ -286,9 +294,12 @@ export function FlashAlertOverlay({
         const first = soundedRef.current.values().next().value;
         if (first != null) soundedRef.current.delete(first);
       }
+      // 첫 방문 투어 중에는 배너를 숨기므로 소리도 내지 않는다 — id는 소비해 투어가 끝난 뒤 몰아 울리지 않는다.
+      // (첫 진입 30초 사운드 유예 `entrySoundGrace`는 그대로 그 모듈이 맡는다 — 여기서는 손대지 않는다)
+      if (firstVisitTourActive) continue;
       playFlashAlertSound(alert);
     }
-  }, [state.edge, state.banner, suspended, mobileFlashBlocked]);
+  }, [state.edge, state.banner, suspended, mobileFlashBlocked, firstVisitTourActive]);
 
   // ── 테두리 ────────────────────────────────────────────────────────
   const { edge, edgeSeq } = state;
@@ -384,6 +395,7 @@ export function FlashAlertOverlay({
       mobileBlocked: mobileFlashBlocked,
       landingCurtainActive,
       suspended,
+      firstVisitTourActive,
       showEdge,
       showBanner,
     })
