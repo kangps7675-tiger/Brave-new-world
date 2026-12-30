@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  FIRST_SCREEN_GLOBE_MODE,
   GLOBE_MODE_STORAGE_KEY,
   globeModeFromSearch,
   parseGlobeModeId,
@@ -92,7 +93,7 @@ describe("주소 ?mode= 파라미터", () => {
   });
 });
 
-describe("첫 화면 모드 복원 — 쿼리 > 저장값 > 기본값(observe)", () => {
+describe("첫 화면 모드 — ?mode= 링크가 없으면 무조건 1번 시장(trader)", () => {
   it("쿼리가 있으면 저장값보다 우선한다", () => {
     const storage = memStorage({ [GLOBE_MODE_STORAGE_KEY]: "tactical" });
     expect(resolveInitialGlobeMode("?mode=trader", storage)).toEqual({
@@ -105,27 +106,21 @@ describe("첫 화면 모드 복원 — 쿼리 > 저장값 > 기본값(observe)",
     });
   });
 
-  it("쿼리가 없으면 저장된 마지막 선택 모드를 복원한다", () => {
-    const storage = memStorage({ [GLOBE_MODE_STORAGE_KEY]: "trader" });
-    expect(resolveInitialGlobeMode("?enter=1", storage)).toEqual({
-      mode: "trader",
-      source: "storage",
-    });
-    expect(resolveInitialGlobeMode(null, storage)).toEqual({ mode: "trader", source: "storage" });
+  it("재방문 — 저장된 마지막 모드가 무엇이든 쿼리가 없으면 1번 시장", () => {
+    for (const saved of ["observe", "tactical", "trader"]) {
+      const storage = memStorage({ [GLOBE_MODE_STORAGE_KEY]: saved });
+      expect(resolveInitialGlobeMode("?enter=1", storage)).toEqual({ mode: "trader", source: "default" });
+      expect(resolveInitialGlobeMode(null, storage)).toEqual({ mode: "trader", source: "default" });
+    }
   });
 
-  it("첫 방문 — 쿼리도 저장값도 없으면 무조건 기본값 observe", () => {
-    expect(resolveInitialGlobeMode("", memStorage())).toEqual({ mode: "observe", source: "default" });
-    expect(resolveInitialGlobeMode(null, null)).toEqual({ mode: "observe", source: "default" });
-    // 모르는 쿼리 값은 무시하고 저장값으로 내려간다
-    expect(resolveInitialGlobeMode("?mode=macro", memStorage())).toEqual({
-      mode: "observe",
-      source: "default",
-    });
-    const storage = memStorage({ [GLOBE_MODE_STORAGE_KEY]: "trader" });
-    expect(resolveInitialGlobeMode("?mode=macro", storage)).toEqual({
+  it("첫 방문 — 쿼리도 저장값도 없으면 1번 시장, 모르는 쿼리 값도 1번 시장", () => {
+    expect(FIRST_SCREEN_GLOBE_MODE).toBe("trader");
+    expect(resolveInitialGlobeMode("", memStorage())).toEqual({ mode: "trader", source: "default" });
+    expect(resolveInitialGlobeMode(null, null)).toEqual({ mode: "trader", source: "default" });
+    expect(resolveInitialGlobeMode("?mode=macro", memStorage({ [GLOBE_MODE_STORAGE_KEY]: "tactical" }))).toEqual({
       mode: "trader",
-      source: "storage",
+      source: "default",
     });
   });
 });
