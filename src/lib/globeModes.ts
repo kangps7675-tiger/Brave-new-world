@@ -10,10 +10,11 @@ import {
  *
  * 지구본 아래 체크박스 줄(`ExternalLayerChips`)에는 성격이 다른 스위치가 한 줄에 섞여 있다.
  * 전선·선박·군용기(실시간 움직임), 진영색(대전략), 인텔·지형(바탕), 72시간 재생(재생)을
- * 목적별로 묶어 「관측 / 전술 / 트레이더(상황판)」 세 프리셋으로 한 번에 맞춘다.
- *  1 관측   — 인텔 다크 지도에 인프라 · 항공모함 위치 · 훈련 구역 · 사건 콜아웃만(야경 없음)
- *  2 전술   — 지구본 주인공(전선 · 항모 · 군용기 · 훈련 · 탄착군)
- *  3 트레이더 — 풀스크린 「트레이더 상황판」이 주인공. 무거운 레이어는 끄고 보드가 자료를 직접 보여 준다.
+ * 목적별로 묶어 「트레이더(상황판) / 관측 / 전술」 세 프리셋으로 한 번에 맞춘다.
+ * 번호는 2026-12-30 필성 지시(「3번을 1번으로, 1번을 2번으로, 2번을 3번으로」)로 바뀌었다.
+ *  1 트레이더(시장) — 풀스크린 「트레이더 상황판」이 주인공. 무거운 레이어는 끄고 보드가 자료를 직접 보여 준다.
+ *  2 관측(인프라)   — 인텔 다크 지도에 인프라 · 항공모함 위치 · 훈련 구역 · 사건 콜아웃만(야경 없음)
+ *  3 전술(분쟁)     — 지구본 주인공(전선 · 항모 · 군용기 · 훈련 · 탄착군)
  *
  * 이 파일은 React·네트워크가 없는 순수 계산만 둔다 — 테스트가 그대로 부른다.
  *  - 프리셋: `GLOBE_MODES`(패치할 LayerPrefs 값) · `applyGlobeMode` · `detectGlobeMode`
@@ -50,8 +51,8 @@ export type GlobeModeDef = {
   basemap?: "intel" | "terrain";
 };
 
-/** 팝오버에 보여 주는 순서 — 1 → 2 → 3 */
-export const GLOBE_MODE_IDS: readonly GlobeModeId[] = ["observe", "tactical", "trader"];
+/** 팝오버에 보여 주는 순서 — 1 시장 → 2 인프라 → 3 분쟁 (2026-12-30 필성 지시) */
+export const GLOBE_MODE_IDS: readonly GlobeModeId[] = ["trader", "observe", "tactical"];
 
 /**
  * 세 프리셋의 레이어 값.
@@ -62,7 +63,7 @@ export const GLOBE_MODE_IDS: readonly GlobeModeId[] = ["observe", "tactical", "t
 export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   observe: {
     id: "observe",
-    hotkey: "1",
+    hotkey: "2",
     labelKo: "인프라",
     labelEn: "Infra",
     tagKo: "OSINT 지도",
@@ -83,7 +84,7 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   },
   tactical: {
     id: "tactical",
-    hotkey: "2",
+    hotkey: "3",
     labelKo: "분쟁",
     labelEn: "Conflict",
     tagKo: "실시간",
@@ -144,7 +145,7 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   },
   trader: {
     id: "trader",
-    hotkey: "3",
+    hotkey: "1",
     labelKo: "시장",
     labelEn: "Markets",
     tagKo: "상황판",
@@ -181,11 +182,10 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
   },
 };
 
-const HOTKEY_TO_MODE: Record<string, GlobeModeId> = {
-  "1": "observe",
-  "2": "tactical",
-  "3": "trader",
-};
+/** 키 → 모드. GLOBE_MODES의 hotkey에서 만들어 두 곳이 어긋나지 않게 한다 */
+const HOTKEY_TO_MODE: Record<string, GlobeModeId> = Object.fromEntries(
+  GLOBE_MODE_IDS.map((id) => [GLOBE_MODES[id].hotkey, id]),
+) as Record<string, GlobeModeId>;
 
 export function globeModeLabel(id: GlobeModeId, lang: GlobeModeLang): string {
   const def = GLOBE_MODES[id];
@@ -284,9 +284,8 @@ export function globeModeForHotkey(event: GlobeModeKeyEvent): GlobeModeId | null
   if (HOTKEY_TO_MODE[key]) return HOTKEY_TO_MODE[key];
   // 다른 자판(한글 조합 등)에서 key가 다르게 와도 물리 키로 한 번 더 본다
   const code = typeof event.code === "string" ? event.code : "";
-  if (code === "Digit1" || code === "Numpad1") return "observe";
-  if (code === "Digit2" || code === "Numpad2") return "tactical";
-  if (code === "Digit3" || code === "Numpad3") return "trader";
+  const digit = /^(?:Digit|Numpad)([123])$/.exec(code);
+  if (digit) return HOTKEY_TO_MODE[digit[1]!] ?? null;
   return null;
 }
 

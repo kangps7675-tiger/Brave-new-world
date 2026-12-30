@@ -55,8 +55,8 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
     "showTzevaAdom",
   ] as const;
 
-  it("관측창 상태에서 2키를 누르면 전쟁 레이어가 모두 살아남는다(enforceLabTier 통과 후 true)", () => {
-    expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("tactical");
+  it("관측창 상태에서 3키(분쟁)를 누르면 전쟁 레이어가 모두 살아남는다(enforceLabTier 통과 후 true)", () => {
+    expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("tactical");
     const observe = flushGate(
       applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel") as LayerPrefs,
     );
