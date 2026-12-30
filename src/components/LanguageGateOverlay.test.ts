@@ -108,10 +108,10 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(koHtml).toContain('data-landing-hero-body');
     expect(koHtml).not.toContain("Infra. Conflict. Markets.");
     expect(koHtml).not.toContain("One screen.");
-    // 3모드 — 1 인프라 · 2 분쟁 · 3 시장
-    expect(koHtml).toContain("1 인프라");
-    expect(koHtml).toContain("2 분쟁");
-    expect(koHtml).toContain("3 시장");
+    // 3모드 — 1 시장 · 2 인프라 · 3 분쟁 (2026-12-30 번호 변경)
+    expect(koHtml).toContain("1 시장 · 2 인프라 · 3 분쟁");
+    expect(koHtml).toContain("2 인프라");
+    expect(koHtml).toContain("3 분쟁");
     // 3모드 둘러보기의 도착점 — 커튼 맨 위 SEC 00-A, 숫자는 코드에서 확인한 값
     expect(koHtml).toContain('data-landing-section="three-views"');
     expect(koHtml).toContain(`id="${LANDING_VIEWS_ANCHOR_ID}"`);
@@ -119,12 +119,12 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(koHtml).toContain("S&amp;P 500 503종목");
     expect(koHtml).toContain("공식 LIVE 21곳");
     expect(LANDING_VIEWS_ANCHOR_ID).toBe("landing-views-title");
-    // SEC 00-A — 3 시장(트레이딩 월) 캡처가 맨 위 풀폭, 그 아래 1 인프라 · 2 분쟁 2열
+    // SEC 00-A — 1 시장(트레이딩 월) 캡처가 맨 위 풀폭, 그 아래 2 인프라 · 3 분쟁 2열
     expect((koHtml.match(/data-landing-view-card=/g) ?? []).length).toBe(3);
-    expect(koHtml.indexOf('data-landing-view-card="3"')).toBeGreaterThan(-1);
-    expect(koHtml.indexOf('data-landing-view-card="3"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="1"'));
+    expect(koHtml.indexOf('data-landing-view-card="1"')).toBeGreaterThan(-1);
     expect(koHtml.indexOf('data-landing-view-card="1"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="2"'));
-    expect(LANDING_VIEW_CARD_ORDER).toEqual(["3", "1", "2"]);
+    expect(koHtml.indexOf('data-landing-view-card="2"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="3"'));
+    expect(LANDING_VIEW_CARD_ORDER).toEqual(["1", "2", "3"]);
     // 카드마다 실서버 캡처 <img> + 대체 텍스트
     expect((koHtml.match(/data-landing-view-shot=/g) ?? []).length).toBe(3);
     expect(koHtml).toContain('src="/media/landing-view-markets.webp"');
@@ -176,7 +176,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
       "Conflict",
       "Markets",
     ]);
-    expect([GLOBE_MODES.observe.hotkey, GLOBE_MODES.tactical.hotkey, GLOBE_MODES.trader.hotkey]).toEqual([
+    // 2026-12-30 필성 지시 — 1 시장 · 2 인프라 · 3 분쟁
+    expect([GLOBE_MODES.trader.hotkey, GLOBE_MODES.observe.hotkey, GLOBE_MODES.tactical.hotkey]).toEqual([
       "1",
       "2",
       "3",
@@ -200,14 +201,14 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
       const views = LANDING_VIEWS_COPY[lang];
       expect(views.items.map((item) => item.key)).toEqual(["1", "2", "3"]);
       expect(views.items.map((item) => item.label)).toEqual(
-        lang === "ko" ? ["인프라", "분쟁", "시장"] : ["Infra", "Conflict", "Markets"],
+        lang === "ko" ? ["시장", "인프라", "분쟁"] : ["Markets", "Infra", "Conflict"],
       );
       for (const item of views.items) {
         expect(item.summary.trim().length).toBeGreaterThan(0);
         expect(item.alt.trim().length).toBeGreaterThan(0);
       }
     }
-    const markets = LANDING_VIEWS_COPY.ko.items.find((item) => item.key === "3")!;
+    const markets = LANDING_VIEWS_COPY.ko.items.find((item) => item.key === "1")!;
     expect(markets.summary).toContain(`선물 ${TRADER_WALL_MARKET_PANELS[0]!.rows.length}`);
     expect(markets.summary).toContain(`변동성 ${TRADER_WALL_MARKET_PANELS[1]!.rows.length}`);
     expect(markets.summary).toContain(`중국주식 ${TRADER_WALL_MARKET_PANELS[2]!.rows.length}타일`);
@@ -662,12 +663,12 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(css).toContain(".landing-terminal-stack-card {\n    transform: none;\n    opacity: 1;");
   });
 
-  it("SEC 00-A는 상단 여백 pt-10으로 줄여 75vh 히어로 아래에서 제목과 3 시장 캡처 상단이 피크한다", () => {
+  it("SEC 00-A는 상단 여백 pt-10으로 줄여 75vh 히어로 아래에서 제목과 1 시장 캡처 상단이 피크한다", () => {
     const html = renderGate();
     const sectionTag = html.match(/<section[^>]*data-landing-section="three-views"[^>]*>/)?.[0] ?? "";
     expect(sectionTag).toContain("pt-10");
     expect(sectionTag).not.toContain("pt-20");
-    // 카드 — 3 시장 풀폭(가장 큰 히어로 카드) + 1 인프라 · 2 분쟁 2열(모바일 1열), 카드 전체가 누르면 onSelect(mode)
+    // 카드 — 1 시장 풀폭(가장 큰 히어로 카드) + 2 인프라 · 3 분쟁 2열(모바일 1열), 카드 전체가 누르면 onSelect(mode)
     expect(html).toContain('data-landing-views-cards');
     expect(html).toMatch(/grid-cols-1 gap-4 md:grid-cols-2/);
     const src = read("src/components/LanguageGateOverlay.tsx");
@@ -697,7 +698,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(statSync(poster).size).toBeGreaterThan(10_000);
     // SEC 00-A 실서버 캡처 3장 — 1600×900 WebP(품질 86), 카드 한 장당 400KB 미만
     for (const key of LANDING_VIEW_CARD_ORDER) {
-      expect(LANDING_VIEW_SHOT_SRC[key]).toBe(`/media/landing-view-${{ "1": "infra", "2": "conflict", "3": "markets" }[key]}.webp`);
+      expect(LANDING_VIEW_SHOT_SRC[key]).toBe(`/media/landing-view-${{ "1": "markets", "2": "infra", "3": "conflict" }[key]}.webp`);
       const shot = `public${LANDING_VIEW_SHOT_SRC[key]}`;
       expect(existsSync(shot)).toBe(true);
       expect(statSync(shot).size).toBeGreaterThan(30_000);

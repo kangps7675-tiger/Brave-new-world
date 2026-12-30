@@ -76,13 +76,13 @@ describe("연결", () => {
     }
   });
 
-  it("1·2·3 모드 단축키는 인프라·분쟁·시장으로 따로 설명한다", () => {
+  it("1·2·3 모드 단축키는 시장·인프라·분쟁으로(2026-12-30 번호 변경) 따로 설명한다", () => {
     const row1 = KEYBOARD_GUIDE_ROWS.find((r) => r.keys.length === 1 && r.keys[0] === "1");
     const row2 = KEYBOARD_GUIDE_ROWS.find((r) => r.keys.length === 1 && r.keys[0] === "2");
     const row3 = KEYBOARD_GUIDE_ROWS.find((r) => r.keys.length === 1 && r.keys[0] === "3");
-    expect(row1?.ko).toContain("인프라");
-    expect(row2?.ko).toContain("분쟁");
-    expect(row3?.ko).toContain("시장");
+    expect(row1?.ko).toContain("시장");
+    expect(row2?.ko).toContain("인프라");
+    expect(row3?.ko).toContain("분쟁");
   });
 
   it("손맛 단축키 R(기본 뷰 복귀) · Space(72시간 재생)가 안내에 있고 실제로 배선돼 있다", () => {

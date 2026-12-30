@@ -60,6 +60,15 @@ describe("resolveWebglSupport — 한 번 실패했다고 불가로 판정하지
     expect(again).not.toHaveBeenCalled();
   });
 
+  it("fresh면 캐시된 WebGL2를 믿지 않고 지금 새로 만들어 본다(쓰던 지도가 그래픽을 잃은 뒤)", async () => {
+    await resolveWebglSupport({ probe: sequence(["webgl2"]), wait: noWait });
+    const again = sequence(["none"]);
+    await expect(
+      resolveWebglSupport({ probe: again, wait: noWait, delaysMs: [100], fresh: true }),
+    ).resolves.toBe("none");
+    expect(again).toHaveBeenCalledTimes(2);
+  });
+
   it("기본 재시도 간격 합은 5초를 넘지 않는다", () => {
     const total = WEBGL_PROBE_RETRY_DELAYS_MS.reduce((a, b) => a + b, 0);
     expect(WEBGL_PROBE_RETRY_DELAYS_MS.length).toBeGreaterThanOrEqual(2);

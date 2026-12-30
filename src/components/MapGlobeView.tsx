@@ -226,7 +226,17 @@ import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { StrikeFlame } from "@/lib/strikeFlames";
-import { CONTEXT_RESTORE_WAIT_MS, mapTileCacheCap, shouldAutoReloadAfterContextLoss } from "@/lib/webglRecovery";
+import {
+  CONTEXT_LOSS_PROBE_DELAYS_MS,
+  CONTEXT_RESTORE_WAIT_MS,
+  GPU_BLOCKED_RECHECK_MS,
+  decideAfterContextLoss,
+  mapTileCacheCap,
+  markWebglContextLost,
+  shouldAutoReloadAfterContextLoss,
+  shouldRecheckBlockedGpu,
+} from "@/lib/webglRecovery";
+import { resolveWebglSupport } from "@/lib/webglSupport";
 import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
 import { ViinaReplayController } from "@/components/globe/ViinaReplayController";
@@ -1029,6 +1039,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const mapContainerRef = useRef<HTMLDivElement>(null);
   /** WebGL 컨텍스트 유실 상태 (P0-2) */
   const [contextLost, setContextLost] = useState(false);
+  /** 컨텍스트를 잃은 뒤 새 WebGL2도 안 열린다 — Chrome이 그래픽을 막았을 수 있다(2026-12-30) */
+  const [gpuBlocked, setGpuBlocked] = useState(false);
+  const contextLostRef = useRef(false);
   const autoReloadTimerRef = useRef<number | null>(null);
   /**
    * 속보 점 위에 마우스가 있으면 손 모양 커서로 "눌린다"는 걸 알려 준다.
@@ -3293,16 +3306,61 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const canvas = mapRef.current?.getMap()?.getCanvas();
     if (!canvas) return;
 
+    let disposed = false;
+    const stillLost = () => !disposed && contextLostRef.current;
+
+    /**
+     * 되살아나지 않았을 때 — 새로 열기 전에 WebGL2를 새로 만들어 본다(2026-12-30).
+     * GPU가 멈춘 직후 Chrome이 이 사이트의 3D를 막으면 새로고침해도 불가 창만 남는다.
+     * 그럴 땐 새로고침하지 않고 이 화면에서 주기적으로 다시 재 보다가, 열리면 그때 새로 연다.
+     */
+    const checkAfterLoss = async (blockedSince: number | null) => {
+      const support = await resolveWebglSupport({
+        fresh: true,
+        delaysMs: CONTEXT_LOSS_PROBE_DELAYS_MS,
+        isCancelled: () => !stillLost(),
+      });
+      if (!stillLost()) return;
+      const canCreateWebgl2 = support === "webgl2";
+      if (blockedSince != null) {
+        if (canCreateWebgl2) {
+          reloadPreservingGlobeSession();
+          return;
+        }
+        if (shouldRecheckBlockedGpu(blockedSince)) scheduleRecheck(blockedSince);
+        return;
+      }
+      const next = decideAfterContextLoss({
+        canCreateWebgl2,
+        autoReloadAllowed: () => shouldAutoReloadAfterContextLoss(),
+      });
+      if (next === "reload") {
+        reloadPreservingGlobeSession();
+      } else if (next === "gpu-blocked") {
+        setGpuBlocked(true);
+        scheduleRecheck(Date.now());
+      }
+    };
+    const scheduleRecheck = (blockedSince: number) => {
+      if (autoReloadTimerRef.current != null) return;
+      autoReloadTimerRef.current = window.setTimeout(() => {
+        autoReloadTimerRef.current = null;
+        void checkAfterLoss(blockedSince);
+      }, GPU_BLOCKED_RECHECK_MS);
+    };
+
     const onLost = (e: Event) => {
       e.preventDefault(); // 이게 없으면 restored가 오지 않는다
+      contextLostRef.current = true;
+      markWebglContextLost();
       setContextLost(true);
       onWebglContextLostRef.current?.();
-      // 브라우저가 곧 되살려 주면(restored) 그대로 두고, 안 되살아나면 한 번만 새로 연다.
+      // 브라우저가 곧 되살려 주면(restored) 그대로 두고, 안 되살아나면 새로 열지 정한다.
       // 가벼운 모드 설정은 이미 저장됐으므로 새로 열면 가벼운 지도로 뜬다.
       if (autoReloadTimerRef.current == null) {
         autoReloadTimerRef.current = window.setTimeout(() => {
           autoReloadTimerRef.current = null;
-          if (shouldAutoReloadAfterContextLoss()) reloadPreservingGlobeSession();
+          void checkAfterLoss(null);
         }, CONTEXT_RESTORE_WAIT_MS);
       }
     };
@@ -3311,6 +3369,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         window.clearTimeout(autoReloadTimerRef.current);
         autoReloadTimerRef.current = null;
       }
+      contextLostRef.current = false;
+      setGpuBlocked(false);
       setContextLost(false);
       // 스타일·소스는 maplibre가 자체 복구하지만 globe 투영·fog는 다시 씌워야 한다
       const map = mapRef.current?.getMap();
@@ -3336,6 +3396,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     canvas.addEventListener("webglcontextlost", onLost, false);
     canvas.addEventListener("webglcontextrestored", onRestored, false);
     return () => {
+      disposed = true;
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       if (autoReloadTimerRef.current != null) {
@@ -4801,7 +4862,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       {mapInitFailed ? (
         <MapInitFailedOverlay onRetry={handleContextRetry} />
       ) : contextLost ? (
-        <WebglContextLostOverlay onRetry={handleContextRetry} />
+        <WebglContextLostOverlay onRetry={handleContextRetry} gpuBlocked={gpuBlocked} />
       ) : null}
       {basemapMode !== "terrain" && extrasFit ? (
         <StarField mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} />

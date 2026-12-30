@@ -37,8 +37,8 @@ function fakeElement(opts: { matches?: boolean; contentEditable?: boolean } = {}
 }
 
 describe("모드 프리셋 3종 상태 매핑", () => {
-  it("관측 · 전술 · 트레이더 세 개이고 키는 1 · 2 · 3 순서다", () => {
-    expect(GLOBE_MODE_IDS).toEqual(["observe", "tactical", "trader"]);
+  it("트레이더(시장) · 관측(인프라) · 전술(분쟁) 세 개이고 키는 1 · 2 · 3 순서다 (2026-12-30 필성 지시)", () => {
+    expect(GLOBE_MODE_IDS).toEqual(["trader", "observe", "tactical"]);
     expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3"]);
   });
 
@@ -226,11 +226,15 @@ describe("모드 프리셋 3종 상태 매핑", () => {
 });
 
 describe("키보드 1 / 2 / 3 단축키", () => {
-  it("1 · 2 · 3을 각각 관측 · 전술 · 트레이더로 옮긴다", () => {
-    expect(globeModeForHotkey({ key: "1", code: "Digit1" })).toBe("observe");
-    expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("tactical");
-    expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("trader");
-    expect(globeModeForHotkey({ code: "Numpad3" })).toBe("trader");
+  it("1 · 2 · 3을 각각 트레이더(시장) · 관측(인프라) · 전술(분쟁)로 옮긴다", () => {
+    expect(globeModeForHotkey({ key: "1", code: "Digit1" })).toBe("trader");
+    expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("observe");
+    expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("tactical");
+    expect(globeModeForHotkey({ code: "Numpad1" })).toBe("trader");
+    expect(globeModeForHotkey({ code: "Numpad2" })).toBe("observe");
+    expect(globeModeForHotkey({ code: "Numpad3" })).toBe("tactical");
+    // 한글 자판 등으로 key가 달라도 물리 키(code)로 같은 모드
+    expect(globeModeForHotkey({ key: "ㅁ", code: "Digit3" })).toBe("tactical");
   });
 
   it("다른 키·수정키 조합·반복 입력·조합 중 입력·이미 처리된 키는 받지 않는다", () => {
@@ -248,7 +252,7 @@ describe("키보드 1 / 2 / 3 단축키", () => {
     const plain = fakeElement();
     const input = fakeElement({ matches: true });
     const editable = fakeElement({ contentEditable: true });
-    expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, plain, plain)).toBe("tactical");
+    expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, plain, plain)).toBe("observe");
     expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, input, plain)).toBeNull();
     expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, plain, input)).toBeNull();
     expect(globeModeHotkeyFromEvent({ key: "1", code: "Digit1" }, editable, editable)).toBeNull();
