@@ -2,11 +2,10 @@
  * 마지막으로 고른 「모드 선택」 기억과 `?mode=` 주소 파라미터 — 순수 계산 + 안전한 저장.
  *
  * 규칙(2026-12-26, 필성 지시):
- *  - URL 쿼리 `?mode=trader`(또는 `observe`, `tactical`)가 있으면 localStorage보다 우선한다.
- *  - 쿼리가 없으면 localStorage에 저장된 마지막 선택 모드를 복원한다.
- *  - 첫 방문(쿼리 없음 · 저장값 없음)이면 기존 기본값 `observe`.
- *  - 모드를 고르면 localStorage에 저장하고 주소의 `mode` 파라미터도 맞춘다(관측이면 지운다).
- *    그래서 트레이더 상황판을 보고 있는 주소를 그대로 북마크하면 `?mode=trader`로 다시 열린다.
+ *  - URL 쿼리 `?mode=trader`(또는 `observe`, `tactical`)가 있으면 그 모드로 연다(누가 보낸 링크).
+ *  - 쿼리가 없으면 첫 방문이든 재방문이든 무조건 1번 시장(트레이딩 창)으로 연다(2026-12-30 필성 지시).
+ *    저장된 마지막 모드는 첫 화면을 고르는 데 쓰지 않는다(전술창 재방문 정착 같은 다른 곳은 그대로 읽는다).
+ *  - 모드를 고르면 localStorage에 저장하고 주소의 `mode` 파라미터는 지운다 — 새로고침해도 1번으로 열린다.
  *
  * localStorage 접근은 try/catch로 감싼다(사파리 프라이빗 모드·용량 초과·SSR에서도 터지지 않게).
  */
@@ -78,19 +77,17 @@ export function writeStoredGlobeMode(mode: GlobeModeId, storage?: StorageLike | 
   }
 }
 
+/** 첫 화면 기본 모드 — 1번 시장(트레이딩 창). 2026-12-30 필성 지시 「첫화면 무조건 1번 트레이딩 창으로」 */
+export const FIRST_SCREEN_GLOBE_MODE: GlobeModeId = "trader";
+
 /**
- * 첫 화면에 복원할 모드 — 쿼리 > 저장값 > 기본값(observe) 순서.
- * 저장소를 못 읽어도 기본값 observe로 떨어진다.
+ * 첫 화면에 열 모드 — 주소 `?mode=`(누가 보낸 링크)만 따르고, 없으면 무조건 1번 시장.
+ * 저장된 마지막 모드와 기기 판정은 보지 않는다(2026-12-30 필성 지시).
  */
-export function resolveInitialGlobeMode(
-  search: string | null | undefined,
-  storage?: StorageLike | null,
-): InitialGlobeMode {
+export function resolveInitialGlobeMode(search: string | null | undefined): InitialGlobeMode {
   const fromQuery = globeModeFromSearch(search);
   if (fromQuery) return { mode: fromQuery, source: "query" };
-  const stored = readStoredGlobeMode(storage);
-  if (stored) return { mode: stored, source: "storage" };
-  return { mode: "observe", source: "default" };
+  return { mode: FIRST_SCREEN_GLOBE_MODE, source: "default" };
 }
 
 /**
@@ -122,8 +119,25 @@ export function syncGlobeModeUrl(mode: GlobeModeId): boolean {
   }
 }
 
-/** 모드를 골랐을 때 한 번에 — 저장하고 주소도 맞춘다 */
+/** 지금 주소에서 `mode` 파라미터를 지운다(기록은 남기지 않는다). 바뀌었으면 true */
+export function clearGlobeModeUrl(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(GLOBE_MODE_QUERY_KEY)) return false;
+    url.searchParams.delete(GLOBE_MODE_QUERY_KEY);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 모드를 골랐을 때 한 번에 — 저장하고 주소의 `mode`는 지운다.
+ * 첫 화면은 무조건 1번 시장이라, 주소에 모드를 남기면 새로고침 때 그 모드로 열려 버린다(2026-12-30).
+ */
 export function rememberGlobeMode(mode: GlobeModeId): void {
   writeStoredGlobeMode(mode);
-  syncGlobeModeUrl(mode);
+  clearGlobeModeUrl();
 }
