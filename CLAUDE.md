@@ -78,6 +78,14 @@ X 공개 전 첫 방문자 UX 점검에서 처음 온 사람에게 안내가 하
 - **테스트**: `src/lib/webglSupport.test.ts`.
 - **한계**: 간격·횟수는 시작값이고 실측이 아니다. Chrome이 GPU 오류 뒤 그 세션 동안 WebGL을 막은 경우는 재시도로 풀리지 않는다. 지도를 띄운 뒤의 컨텍스트 손실은 원래대로 `webglRecovery.ts`가 맡는다. 화면은 보지 못했다(샌드박스에 WebGL이 없다).
 
+## 쓰던 지도가 그래픽을 잃으면 새로고침 전에 WebGL을 새로 열어 본다 (2026-12-30, 필성 제보)
+
+필성 PC(UHD 620)에서 지구본이 뜬 직후 움직이자 화면이 하얗게 튀고(GPU 리셋) 「지구본을 표시할 수 없습니다」 창으로 떨어졌다. 예전 흐름은 컨텍스트를 잃고 3초 안에 안 돌아오면 바로 새로고침이었고, GPU가 멈춘 직후엔 브라우저가 그 사이트의 3D를 막아 새로고침한 부트가 WebGL2를 못 열었다.
+- `src/lib/webglRecovery.ts`: 되살아나기를 5초 기다린다(`CONTEXT_RESTORE_WAIT_MS`). 그래도 안 오면 `resolveWebglSupport({ fresh: true })`로 WebGL2를 새로 만들어 보고 `decideAfterContextLoss`로 정한다. 열리면 새로고침(10분에 한 번), 열리지만 최근에 새로 열었으면 버튼만, 안 열리면 `gpu-blocked`: 새로고침하지 않고 5초마다 2분까지 다시 재 보다가 열리면 그때 새로 연다.
+- `WebglContextLostOverlay`의 `gpuBlocked`는 「그래픽이 멈췄습니다」와 브라우저를 다시 여는 길, 버튼을 바로 보여 준다. 컨텍스트를 잃은 시각은 탭 저장소에 남겨(`markWebglContextLost`) 새로고침 뒤 불가 창이 10분 동안 그 이유를 먼저 말한다.
+- **테스트**: `src/lib/webglRecovery.test.ts`, `src/lib/webglSupport.test.ts`, `src/components/WebglContextLostOverlay.test.ts`.
+- **한계**: GPU가 왜 멈췄는지(그래픽 메모리 부족인지 드라이버 시간 초과인지)는 확인하지 못했다. 필성 PC의 chrome://gpu 로그로 봐야 한다. 이 변경은 멈춘 뒤의 복구만 다루고 멈춤 자체를 줄이지는 않는다. 화면은 보지 못했다(샌드박스에 WebGL이 없다).
+
 ## 허락이 필요한 원천은 기본 꺼짐 (2026-12-29)
 
 DeepState와 MarineTraffic은 상업 이용에 허락이 필요해서 `DEEPSTATE_ENABLED=1`, `MARINETRAFFIC_ENABLED=1`이 있을 때만 부른다(`src/lib/licensedSources.ts`, 워커는 wrangler 변수). 키만 있어서는 부르지 않는다.
