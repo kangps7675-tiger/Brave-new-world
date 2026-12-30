@@ -738,6 +738,16 @@ function useLandingScrollStage(
 }
 
 /**
+ * 한국어 줄바꿈 보정 — `word-break: keep-all`은 낱말 사이에서만 줄을 바꾸지만,
+ * 가운뎃점(·)은 앞뒤 글자와 다른 규칙으로 끊겨 줄 첫머리에 「·폴리마켓」처럼 떨어질 수 있다.
+ * 단어결합자(U+2060 WORD JOINER)로 앞뒤 글자를 묶으면 「21곳·폴리마켓」이 한 낱말로 남는다.
+ * 화면에는 보이지 않는다.
+ */
+export function keepDottedPhrases(text: string): string {
+  return text.replace(/·/g, "\u2060·\u2060");
+}
+
+/**
  * 등불·메인 UI 직전 — 언어를 한 번도 확정하지 않은 방문자를 막는다.
  * caution을 스킵한 재방문·개발 기본 ko에도 적용.
  *
@@ -966,7 +976,9 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`fixed inset-0 ${zc("gate")} overflow-y-auto overflow-x-hidden bg-[#02040a] outline-none`}
+      className={`fixed inset-0 ${zc("gate")} overflow-y-auto overflow-x-hidden bg-[#02040a] outline-none ${
+        isEn ? "" : "break-keep break-words"
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="lang-gate-title"
@@ -1131,7 +1143,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   lang={mode}
                   data-landing-hero-body
                 >
-                  {heroActive.body}
+                  {isEn ? heroActive.body : keepDottedPhrases(heroActive.body)}
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
                   <button

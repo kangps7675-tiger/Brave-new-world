@@ -146,7 +146,7 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     expect(html.indexOf("data-flash-inbox-primary-feed")).toBeGreaterThan(boardAt);
   });
 
-  it("예측시장 연동 카드 맨 위에 배지(트리거·에너지) + 연관 참고 지표 한 줄이 제목보다 먼저 온다", () => {
+  it("카드 맨 앞은 제목 — 배지(트리거·에너지) + 연관 참고 지표는 접힘 보조 영역에 둔다", () => {
     const links = new Map<string, NewsMarketLink>([
       ["hormuz-close", marketLink("hormuz-close", "hormuz", "Iran closes Hormuz by Dec 31?", 0.062)],
     ]);
@@ -157,11 +157,15 @@ describe("속보수신함 시각 서열 — 시그널 보드가 기사 목록보
     expect(html).toContain('data-flash-ref-symbol="BZ=F"');
     expect(html).toContain("data-trader-trigger-badge");
     expect(html).toContain("data-flash-energy-badge");
-    // 카드 헤더(배지·지표)가 제목보다 먼저 선다
+    // 2026-12-30 가독성 정리 — 제목이 먼저 눈에 닿고, 배지·지표는 「요약 보기」로 펼치는 보조 영역에 선다
     const headerAt = html.indexOf("data-flash-signal-header");
     const titleAt = html.indexOf("Iran closes Strait of Hormuz");
-    expect(headerAt).toBeGreaterThan(0);
-    expect(headerAt).toBeLessThan(titleAt);
+    expect(titleAt).toBeGreaterThan(0);
+    expect(headerAt).toBeGreaterThan(titleAt);
+    // 접힘 기본값 — 보조 영역은 hidden으로 감추고 「요약 보기 ▾」로 연다
+    expect(html).toMatch(/class="[^"]*\bhidden\b[^"]*" data-flash-card-detail="true"/);
+    expect(html).toContain('data-flash-card-expand="true"');
+    expect(html).toContain("요약 보기 ▾");
     // 투자 권유 표현 0건
     expect(visibleText(html)).not.toMatch(/매수|매도|추천주|유망주|수혜주|목표주가/);
   });

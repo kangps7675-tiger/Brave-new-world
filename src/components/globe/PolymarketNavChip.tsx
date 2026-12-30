@@ -16,6 +16,7 @@ import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { useFuturesQuotes } from "@/components/globe/markets/useFuturesQuotes";
 import { PM_ALERT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE, PM_TERMINAL_VARS } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
+import { useFirstVisitTourActive } from "@/lib/firstVisitTourState";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { bestBannerCause, type BannerCauseItem } from "@/lib/flashBanner";
@@ -159,6 +160,8 @@ export function PolymarketNavChip({
   /** 급변 카드를 눌러 열 마켓 — 패널이 보고서 창을 열면 비운다 */
   const [alertMarketId, setAlertMarketId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  /** 첫 방문 투어 중에는 같은 상단 가운데 자리라 급변 카드 묶음을 잠시 내린다 — 카드는 남아 있다가 투어가 끝나면 다시 뜬다 */
+  const firstVisitTourActive = useFirstVisitTourActive();
   /**
    * 큰 창에서 보고 있는 칸. 예측시장 보드의 「전체 창」(headless)으로 열면 호가창부터,
    * 상단 칩(예측 시장 확률을 보여 주는 단추)으로 열면 폴리마켓·칼시부터 연다.
@@ -522,7 +525,7 @@ export function PolymarketNavChip({
         큰 예측시장 창이 열려 있으면 띄우지 않는다 — 같은 층(panel)이라 창 가운데에 카드가
         쌓여 차트·목록·선행 신호를 가렸다(2026-12-22 점검).
       */}
-      {typeof document !== "undefined" && shouldShowSpikeCardStack({ dialogOpen: open, alertCount: alerts.length })
+      {typeof document !== "undefined" && !firstVisitTourActive && shouldShowSpikeCardStack({ dialogOpen: open, alertCount: alerts.length })
         ? createPortal(
             <div
               className={`pointer-events-none fixed inset-x-0 top-16 flex flex-col items-center gap-2 px-3 ${zc("panel")}`}
