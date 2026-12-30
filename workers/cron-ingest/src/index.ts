@@ -1,5 +1,5 @@
 import type { IngestEnv } from "./env";
-import { newsWarmUrls } from "./newsWarm";
+import { extractNewsWarmDetail, newsWarmUrls } from "./newsWarm";
 import {
   getAisVesselPositions,
   getAisZoneFlowCounts,
@@ -229,6 +229,7 @@ async function warmEndpoint(
   url: string | undefined,
   env: IngestEnv,
   label: string,
+  timeoutMs?: number,
 ): Promise<WarmResult | undefined> {
   const warmUrl = url?.trim();
   if (!warmUrl) return undefined;
@@ -236,7 +237,11 @@ async function warmEndpoint(
     const headers: Record<string, string> = { Accept: "application/json" };
     const secret = env.INGEST_CRON_SECRET?.trim();
     if (secret) headers.Authorization = `Bearer ${secret}`;
-    const res = await fetch(warmUrl, { method: "POST", headers });
+    const res = await fetch(warmUrl, {
+      method: "POST",
+      headers,
+      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+    });
     const text = await res.text();
     return {
       ok: res.ok,
@@ -252,6 +257,9 @@ async function warmEndpoint(
   }
 }
 
+/** 판 하나 빌드가 이보다 오래 걸리면 끊고 다음 판으로 — 한 판이 매달려 나머지가 밀리지 않게 */
+const NEWS_WARM_TIMEOUT_MS = 170_000;
+
 /**
  * 뉴스 데우기 — 판마다 따로 부른다. 예전에는 한 요청이 여덟 판을 다 빌드해, 기본 판 빌드(1~2분)가
  * 요청 한도에 잘리면 D1 기본 판 사본이 2026-12-22 밤 뒤로 바뀌지 않았다(2026-12-23 진단:
@@ -261,15 +269,24 @@ async function warmNewsByPack(raw: string | undefined, env: IngestEnv): Promise<
   const urls = newsWarmUrls(raw);
   if (urls.length === 0) return undefined;
   if (urls.length === 1) return warmEndpoint(urls[0], env, "news");
-  const results: Array<{ url: string; result: WarmResult | undefined }> = [];
+  const results: Array<{ url: string; result: WarmResult | undefined; retried?: boolean }> = [];
   let cursor = 0;
   async function worker() {
     while (cursor < urls.length) {
       const url = urls[cursor++]!;
-      results.push({ url, result: await warmEndpoint(url, env, "news") });
+      results.push({ url, result: await warmEndpoint(url, env, "news", NEWS_WARM_TIMEOUT_MS) });
     }
   }
   await Promise.all([worker(), worker()]);
+  // 38차 점검: 12/29 16:18 UTC부터 기본 판 말고는 사본이 안 바뀌었다. 실패한 판은 한 번 더, 하나씩 다시 부른다
+  for (const r of results) {
+    if (r.result?.ok) continue;
+    const again = await warmEndpoint(r.url, env, "news", NEWS_WARM_TIMEOUT_MS);
+    if (again) {
+      r.result = again;
+      r.retried = true;
+    }
+  }
   const failed = results.filter((r) => !r.result?.ok);
   const label = (u: string) => {
     const q = new URL(u).searchParams;
@@ -279,7 +296,12 @@ async function warmNewsByPack(raw: string | undefined, env: IngestEnv): Promise<
     ok: failed.length === 0,
     status: failed[0]?.result?.status ?? 200,
     detail: results
-      .map((r) => `${label(r.url)}=${r.result?.ok ? "ok" : (r.result?.status ?? "fail")}`)
+      .map(
+        (r) =>
+          `${label(r.url)}=${r.result?.ok ? "ok" : (r.result?.status ?? "fail")}${r.retried ? "(retry)" : ""}` +
+          // 실패 사유 앞부분 — /latest에서 원인(시간 초과·1102·401 등)을 볼 수 있게
+          (r.result?.ok ? "" : `[${(r.result?.detail ?? "").replace(/\s+/g, " ").slice(0, 60)}]`),
+      )
       .join(" ")
       .slice(0, 400),
   };
@@ -1941,6 +1963,7 @@ const worker = {
       let adsbByMode: AdsbModeDiag[] = summarizeAdsbByMode([]);
       let adsbLastCount: number | null = null;
       let adsbLastErrors: string[] = [];
+      let newsWarmLast: string | null = null;
       let adsbDiagError: string | null = null;
       try {
         const maxRow = await env.DB.prepare(
@@ -1963,6 +1986,7 @@ const worker = {
         const extracted = extractAdsbRunDiagnostics(lastDetail?.detail_json ?? null);
         adsbLastCount = extracted.adsbLastCount;
         adsbLastErrors = extracted.adsbLastErrors;
+        newsWarmLast = extractNewsWarmDetail(lastDetail?.detail_json ?? null);
       } catch (error) {
         if (adsbDiagError === null) adsbDiagError = sanitizeErrorMessage(error);
       }
@@ -1981,6 +2005,7 @@ const worker = {
         adsbLastCount,
         adsbLastErrors,
         adsbDiagError,
+        newsWarmLast,
         newsSnapshots,
         newsItems,
         lastRun: last ?? null,

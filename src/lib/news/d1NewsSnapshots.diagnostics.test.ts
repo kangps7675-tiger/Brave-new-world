@@ -74,8 +74,8 @@ describe("뉴스 D1 진단값", () => {
     expect(newsD1Diagnostics().lastRead?.result).toBe("no_row");
   });
 
-  it("2시간 넘은 사본은 too_old와 그 시각", async () => {
-    const old = payload(3 * 60 * 60_000);
+  it("12시간 넘은 사본은 too_old와 그 시각", async () => {
+    const old = payload(13 * 60 * 60_000);
     state.rows = [{ payloadJson: JSON.stringify(old), fetchedAt: old.fetchedAt }];
     await readNewsStreamFromD1("default:ko");
     expect(newsD1Diagnostics().lastRead?.result).toBe(`too_old:${old.fetchedAt}`);

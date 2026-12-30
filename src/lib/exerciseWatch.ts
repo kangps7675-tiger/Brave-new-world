@@ -27,7 +27,8 @@ const OFFICIAL_PUBLISHER =
 
 /** 공식은 아니어도 사실 보도로 신뢰하는 매체 — 단독 보도라도 사건으로 올린다. */
 const TRUSTED_PUBLISHER =
-  /연합뉴스|뉴시스|뉴스1|KBS|MBC|SBS|YTN|JTBC|한국일보|경향신문|국민일보|서울신문|한겨레|조선일보|중앙일보|동아일보|매일경제|한국경제|VOA|RFA|자유아시아|Reuters|로이터|Associated Press|\bAP\b|AFP|BBC|Al Jazeera|DW|Newsweek|Defense News|Janes|South China Morning Post|\bSCMP\b|Focus Taiwan|Taipei Times|Anadolu|Indo-Pacific Defense FORUM|\bNHK\b|Kyodo|교도통신|\bRti\b|인민망|신화통신|Xinhua|Global Times/i;
+  // 38차 점검: 미 군사 전문지·영문 통신·러시아 국영 통신 단독 보도가 신뢰 관문에서 빠졌다 — 데스크가 분명한 곳을 더한다
+  /Military Times|Navy Times|Army Times|Air Force Times|Marine Corps Times|Stars and Stripes|USNI News|Breaking Defense|The War Zone|Naval News|Military\.com|Air & Space Forces|Defense One|Yonhap|Korea Herald|Korea JoongAng Daily|Korea Times|Japan Times|Nikkei|CNN|New York Times|Washington Post|Wall Street Journal|Bloomberg|Financial Times|Guardian|TASS|RIA Novosti|Interfax|CGTN|China Daily|Taiwan News|Kyiv Independent|Ukrinform|연합뉴스|뉴시스|뉴스1|KBS|MBC|SBS|YTN|JTBC|한국일보|경향신문|국민일보|서울신문|한겨레|조선일보|중앙일보|동아일보|매일경제|한국경제|VOA|RFA|자유아시아|Reuters|로이터|Associated Press|\bAP\b|AFP|BBC|Al Jazeera|DW|Newsweek|Defense News|Janes|South China Morning Post|\bSCMP\b|Focus Taiwan|Taipei Times|Anadolu|Indo-Pacific Defense FORUM|\bNHK\b|Kyodo|교도통신|\bRti\b|인민망|신화통신|Xinhua|Global Times/i;
 
 /** 훈련 기사지만 지도에 올릴 사건이 아닌 것 — 민간 대응 훈련·행사·사고 처리 */
 const CIVIL_DRILL =
@@ -214,9 +215,17 @@ export function deriveWatchedExercises(
     const place = findExercisePlace(blob);
     if (!place) continue;
     // 국가 단위 지명은 나라 정중앙(예: 중국 32.0, 110.0)일 뿐 훈련 장소가 아니다 —
-    // 뉴스 파생 마커 좌표로 쓰지 않는다. 구체적 훈련장·해역 지명이 있을 때만 올린다.
-    if (place.precision === "country") continue;
-    if (overlapsExisting(place.lat, place.lng, title, opts.existing)) continue;
+    // 마커 좌표로는 쓰지 않는다. 다만 38차 점검: 중·러 합동훈련 같은 실제 소식까지 버려 훈련 0건이 됐다.
+    // 좌표 없이 「위치 미상」으로 목록에만 남긴다(지도 마커는 좌표가 있어야 그려진다).
+    const countryOnly = place.precision === "country";
+    if (
+      countryOnly
+        ? (opts.existing ?? []).some((ex) => jaccard(titleTokens(ex.title), titleTokens(title)) >= 0.3)
+        : overlapsExisting(place.lat, place.lng, title, opts.existing)
+    )
+      continue;
+    const lat = countryOnly ? null : place.lat;
+    const lng = countryOnly ? null : place.lng;
 
     const announcedAt = Number.isFinite(Date.parse(primary.pubDate))
       ? new Date(Date.parse(primary.pubDate)).toISOString()
@@ -235,13 +244,13 @@ export function deriveWatchedExercises(
       summary: primary.summary?.trim() || null,
       performer: null,
       exerciseKind: official ? "official_statement" : "news_reported",
-      locationLabel: place.labelKo,
+      locationLabel: countryOnly ? `${place.labelKo} (정확한 위치 미상)` : place.labelKo,
       domain,
       actors,
       coalition: inferCoalition(actors),
       theater: theaterFromExerciseCoords(place.lat, place.lng),
-      lat: place.lat,
-      lng: place.lng,
+      lat,
+      lng,
       geojson: null,
       startsAt: planOnly ? null : dateOnly(primary.pubDate),
       endsAt: null,
