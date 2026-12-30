@@ -1413,7 +1413,7 @@ describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
   const dashboard = read("../GlobeDashboard.tsx");
 
   it("globeMode 상태와 트레이더 월 마운트, breakingHeroes 전달이 있다", () => {
-    expect(dashboard).toContain('const [globeMode, setGlobeMode] = useState<GlobeModeId>("observe")');
+    expect(dashboard).toContain("const [globeMode, setGlobeMode] = useState<GlobeModeId>(() =>");
     expect(dashboard).toContain('const traderBoardOpen = globeMode === "trader"');
     expect(dashboard).toContain("<TraderSituationBoard");
     expect(dashboard).toContain("onSelectMode={applyGlobeModePreset}");
