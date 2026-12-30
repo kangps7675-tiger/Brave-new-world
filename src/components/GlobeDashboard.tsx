@@ -1712,10 +1712,13 @@ function GlobeDashboardView({
   /** 예측시장 전체 창(PolymarketPanel: 20건 목록·칼시 괴리·거시 신호) — 시장 보드의 「전체 창」이 연다(그 창의 「폴리마켓·칼시」 칸) */
   const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false);
   /**
-   * 마지막으로 고른 「모드 선택」 — observe(1) · tactical(2) · trader(3, 트레이더 상황판).
-   * trader 면 풀스크린 보드가 지구본을 덮는다. localStorage·?mode= 로 복원하고 고를 때마다 저장·주소 동기화한다.
+   * 「모드 선택」 — trader(1, 트레이더 상황판) · observe(2) · tactical(3).
+   * trader 면 풀스크린 보드가 지구본을 덮는다. 첫 화면은 무조건 trader이고(?mode= 링크만 예외), 고를 때마다 저장한다.
    */
-  const [globeMode, setGlobeMode] = useState<GlobeModeId>("observe");
+  // 첫 화면은 무조건 1번 시장(트레이딩 창) — 주소 ?mode= 링크만 예외(2026-12-30 필성 지시)
+  const [globeMode, setGlobeMode] = useState<GlobeModeId>(() =>
+    typeof window === "undefined" ? "trader" : resolveInitialGlobeMode(window.location.search).mode,
+  );
   /**
    * 하단 「인텔 | 지형」 토글 — 관측창(인텔 다크) ↔ 지형.
    * 보기 역할 분리(2026-12-27 필성 지시): 관측창은 야경 OFF + 인프라 3계열, 지형은 전쟁 속보 중심
@@ -2128,22 +2131,16 @@ function GlobeDashboardView({
   }, [applyLayerPrefs]);
 
   /**
-   * 첫 화면 — 마지막 선택 모드 복원. 주소 `?mode=trader|tactical|observe` 가 있으면 저장값보다 우선한다.
-   * 쿼리가 없고 저장값도 없으면(첫 방문) 기존 기본값 관측 그대로 — 아무것도 바꾸지 않는다.
+   * 첫 화면 — 첫 방문이든 재방문이든 무조건 1번 시장(트레이딩 창)으로 연다(2026-12-30 필성 지시).
+   * 주소 `?mode=trader|observe|tactical` 링크로 들어온 경우만 그 모드로 연다. 저장된 마지막 모드와
+   * 기기 판정은 보지 않는다. 그 모드의 레이어 프리셋을 한 번 맞추고(저장 + 주소 ?mode= 지움) 연다.
    */
   const initialGlobeModeResolvedRef = useRef(false);
   useEffect(() => {
     if (initialGlobeModeResolvedRef.current) return;
     initialGlobeModeResolvedRef.current = true;
     const resolved = resolveInitialGlobeMode(window.location.search);
-    if (resolved.source === "default") return;
-    if (resolved.source === "query") {
-      // 주소가 우선 — 그 모드의 레이어 프리셋을 한 번 맞추고(저장·주소 동기화 포함) 연다
-      applyGlobeModePreset(resolved.mode);
-      return;
-    }
-    setGlobeMode(resolved.mode);
-    if (resolved.mode !== "observe") rememberGlobeMode(resolved.mode);
+    applyGlobeModePreset(resolved.mode);
   }, [applyGlobeModePreset]);
 
   /**

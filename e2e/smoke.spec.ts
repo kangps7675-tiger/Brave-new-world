@@ -119,7 +119,8 @@ async function enterGlobe(
 
   const query: string[] = [];
   if (options.landing === "off") query.push("landing=0");
-  if (options.mode && options.mode !== "observe") query.push(`mode=${options.mode}`);
+  // 첫 화면 기본이 1번 시장(트레이딩 창)이라(2026-12-30) 지구본 스모크는 모드를 늘 주소로 정한다
+  query.push(`mode=${options.mode ?? "observe"}`);
   await page.goto(`/${query.length > 0 ? `?${query.join("&")}` : ""}`);
 
   // WebGL 미지원이면 P0-1 안내 화면이 뜬다.
