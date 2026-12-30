@@ -13,7 +13,9 @@ export const NEWS_D1_TTL_MS = 10 * 60_000;
  * 새 RSS를 긁어 번역하는 데 20~60초가 걸리므로, 기다리게 하는 대신 지난 스냅샷을
  * 먼저 주고 뒤에서 새로 긁는다(stale-while-revalidate).
  */
-export const NEWS_D1_STALE_TTL_MS = 2 * 60 * 60_000;
+// 38차 점검: 미리 데우기가 12/29 16:18 UTC에 멈추자 2시간 뒤(18:18)부터 첫 화면이 비었다가 18:32 첫 방문자가
+// 빌드를 일으킨 뒤에야 찼다. 빈 화면보다 몇 시간 된 사본(stale 표시)을 먼저 주고 뒤에서 새로 긁는다.
+export const NEWS_D1_STALE_TTL_MS = 12 * 60 * 60_000;
 
 export type D1NewsSnapshot = {
   payload: NewsStreamPayload;
