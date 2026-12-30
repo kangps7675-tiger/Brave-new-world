@@ -12,6 +12,7 @@ import {
   type FirstVisitTourStepId,
 } from "@/lib/firstVisitTour";
 import { requestTopMenuClose, requestTopMenuOpen } from "@/lib/topMenu";
+import { setFirstVisitTourActive } from "@/lib/firstVisitTourState";
 
 type FirstVisitTourProps = {
   active: boolean;
@@ -71,6 +72,16 @@ export function FirstVisitTour({
     }
     setIndex(0);
   }, [active, steps.length]);
+
+  /**
+   * 투어가 화면에 떠 있는 동안 표시 — 같은 상단 가운데 자리를 쓰는 자동 알림(속보 배너·긴급 여행경보 등)이
+   * 투어 말풍선을 덮지 않도록 잠시 내린다. 투어가 끝나거나 스킵되면(언마운트) 바로 풀린다.
+   */
+  useEffect(() => {
+    if (!active) return undefined;
+    setFirstVisitTourActive(true);
+    return () => setFirstVisitTourActive(false);
+  }, [active]);
 
   useEffect(() => {
     if (!active || !step) return;

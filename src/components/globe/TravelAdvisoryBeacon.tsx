@@ -18,6 +18,7 @@ import {
 import { TravelAdvisoryA4Modal } from "@/components/globe/TravelAdvisoryA4Modal";
 import { TravelAdvisoryNoticeStrip } from "@/components/globe/TravelAdvisoryNoticeStrip";
 import { TravelAdvisoryUrgentBanner } from "@/components/globe/TravelAdvisoryUrgentBanner";
+import { useFirstVisitTourActive } from "@/lib/firstVisitTourState";
 
 /** 응답 재확인 간격 — 서버 10분 기억·CDN 5분보다 짧게 돌 이유가 없다 */
 export const TRAVEL_ADVISORY_REFRESH_MS = 10 * 60_000;
@@ -49,6 +50,8 @@ export function TravelAdvisoryBeacon({
   );
   const [seenIds, setSeenIds] = useState<string[]>([]);
   const [flashBannerPresent, setFlashBannerPresent] = useState(false);
+  /** 첫 방문 투어가 열려 있는 동안 — 같은 상단 가운데 자리라 긴급 배너를 잠시 내린다(투어가 끝나면 다시 선다) */
+  const firstVisitTourActive = useFirstVisitTourActive();
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -98,7 +101,7 @@ export function TravelAdvisoryBeacon({
 
   return (
     <>
-      {urgent ? (
+      {urgent && !firstVisitTourActive ? (
         <TravelAdvisoryUrgentBanner
           advisory={urgent}
           lang={lang}
