@@ -118,19 +118,23 @@ export function useLandActivityLayer(opts: {
   const sources: Record<LandActivitySource, LandActivitySourceStatus> | null =
     payload?.sources ?? null;
 
-  return {
-    /** 거른 뒤 목록 */
-    items,
-    /** 거르기 전 — 선택한 항목을 필터가 가려도 찾을 수 있게 */
-    allItems,
-    totals,
-    sources,
-    honesty: payload?.honesty ?? null,
-    fetchedAt: payload?.fetchedAt ?? null,
-    markers,
-    markerSummary,
-    status,
-    failedAt,
-    refresh: load,
-  };
+  // 렌더마다 새 객체를 돌려주면 이 값을 받는 memo(하단 뉴스 시트)·useMemo가 매번 풀린다
+  return useMemo(
+    () => ({
+      /** 거른 뒤 목록 */
+      items,
+      /** 거르기 전 — 선택한 항목을 필터가 가려도 찾을 수 있게 */
+      allItems,
+      totals,
+      sources,
+      honesty: payload?.honesty ?? null,
+      fetchedAt: payload?.fetchedAt ?? null,
+      markers,
+      markerSummary,
+      status,
+      failedAt,
+      refresh: load,
+    }),
+    [items, allItems, totals, sources, payload, markers, markerSummary, status, failedAt, load],
+  );
 }

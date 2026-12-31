@@ -173,7 +173,8 @@ describe("속보 카드 → 노트 보고서 → 하단 원문 · 사건 파일 
   it("GlobeDashboard 는 「하단에서 원문 보기」로 하단 서랍 「원문」 탭을 연다", async () => {
     const { readFileSync } = await import("node:fs");
     const dash = readFileSync(new URL("../GlobeDashboard.tsx", import.meta.url), "utf8");
-    expect(dash).toContain("onOpenOriginal={(it) => {");
+    expect(dash).toContain("const deskOpenOriginalStable = useStableCallback((it: StackItem) => {");
+    expect(dash).toContain("onOpenOriginal={deskOpenOriginalStable}");
     expect(dash).toContain('openNewsPanel("all", "original", undefined, originalTargetFromStackItem(it))');
     expect(dash).toContain("originalTargetFromStackItem");
   });

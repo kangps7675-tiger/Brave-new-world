@@ -48,7 +48,7 @@ describe("① 통합 징후 타임라인 배선", () => {
 
   it("GlobeDashboard 가 국영 피드(stateMedia)를 트레이더 상황판에 넘긴다", () => {
     const dash = read("../GlobeDashboard.tsx");
-    expect(dash).toContain("stateMediaFeed={newsStreamPayload?.stateMedia ?? []}");
+    expect(dash).toContain("stateMediaFeed={newsStreamPayload?.stateMedia ?? EMPTY_LIST}");
   });
 });
 
