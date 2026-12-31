@@ -110,6 +110,15 @@ DeepState와 MarineTraffic은 상업 이용에 허락이 필요해서 `DEEPSTATE
 - **테스트**: `flashVideoMatch.test.ts`, `FlashVideoChips.test.ts`.
 - **한계**: 화면을 보지 못했다(샌드박스에 브라우저가 없다). 36시간·낱말 겹침 기준은 시작값이고 실제 피드에서 적중률은 재지 못했다. 영상 풀은 방송 5곳(지정학 판)이고 경제 판 영상(Bloomberg·CNBC·FT)은 아직 붙이지 않는다. 지구본 핀 카드·사건 파일·1·2번 화면 방송 플레이어는 이 PR 밖이다(준비 중).
 
+## 사건 파일에도 관련 영상 후보를 붙인다 (2026-12-31, 필성 지시)
+
+필성 「영상 덜 붙인 곳은?」 → 「1번이랑 5번」. 1번이 사건 파일이다. 속보 카드에 붙인 영상 후보를 같은 규칙으로 사건 파일(`ParchmentDossier`) 보조 칸에도 붙였다.
+- **방식**: `useFlashVideoPool`이 받는 `/api/video-news` 풀을 `pickVideosForFlash`(영어 제목 낱말 2개 이상·60% 이상 겹침, 게시 36시간 안, 최대 2개)로 견준다. 새 수집·번역·LLM 호출은 0건이고, 같은 주소는 `fetchClientJson`이 합쳐서 속보 창과 두 번 나가지 않는다.
+- **화면**: 사진·영상 칸 바로 아래 `data-dossier-related-video`. 칩은 `FlashVideoChips`의 `tone="parchment"`(양피지 색)이고 누르면 그 영상 하나만 youtube-nocookie로 재생한다. 후보가 없으면 칸 자체를 그리지 않는다. 「제목이 비슷한 방송 영상이며 현장 영상인지는 확인되지 않았습니다」 문구는 그대로 붙는다. 판정은 영상이 바꾸지 않는다.
+- **원 게시물 영상과 따로**: 라이브유에이 원 게시물이 링크한 영상(`liveua.videoUrl`)은 예전 칸 그대로다.
+- **테스트**: `ParchmentDossier.video.test.ts`, `FlashVideoChips.test.ts`(양피지 톤).
+- **한계**: 화면을 보지 못했다(샌드박스에 브라우저가 없다). 방송 5곳 영상 풀이라 군사 현장·한국 사건은 후보가 거의 안 붙을 수 있다. 36시간·낱말 겹침 기준은 시작값이다.
+
 ## 상황실 영상 칸은 공식 채널 최신 업로드로 갱신된다 (2026-12-31, 필성 지시)
 
 필성 「상황실은 맨날 22개더라」 → 「22개 고정은 영상이야」 「상시 업글해줘」. 상황실 영상 칸(`renderVideoStrip`)이 `situationRoomVideos()`(`intelVideos.ts`에 사람이 골라 넣은 정적 목록) 하나라서 숫자가 늘 같았다.

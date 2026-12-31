@@ -8,13 +8,26 @@ import type { VideoNewsItem } from "@/lib/news/videoTypes";
  * 영상은 방송사가 올린 유튜브 영상이고 우리는 저장하지 않는다. 제목이 같은 사건처럼 읽혀 붙였을 뿐,
  * 사건 현장을 찍은 영상이라는 뜻은 아니다. 문구에도 그렇게 적는다.
  */
-export function FlashVideoChips({ videos, en }: { videos: readonly VideoNewsItem[]; en: boolean }) {
+export function FlashVideoChips({
+  videos,
+  en,
+  tone = "terminal",
+}: {
+  videos: readonly VideoNewsItem[];
+  en: boolean;
+  /** terminal = 어두운 속보 창, parchment = 양피지 사건 파일 */
+  tone?: "terminal" | "parchment";
+}) {
+  const paper = tone === "parchment";
   const [playingId, setPlayingId] = useState<string | null>(null);
   if (!videos.length) return null;
   const playing = videos.find((v) => v.videoId === playingId) ?? null;
   return (
-    <div className="pb-2 pl-3.5 pr-1.5" data-flash-video-row>
-      <p className="mb-1 font-mono text-micro leading-snug text-cv-termMuted" data-flash-video-note>
+    <div className={paper ? "" : "pb-2 pl-3.5 pr-1.5"} data-flash-video-row>
+      <p
+        className={`mb-1 text-micro leading-snug ${paper ? "text-[#665E50]" : "font-mono text-cv-termMuted"}`}
+        data-flash-video-note
+      >
         {en
           ? "Possibly related broadcast video · matched by title, not confirmed as footage of this event"
           : "관련 영상 후보 · 제목이 비슷한 방송 영상이며 이 사건의 현장 영상인지는 확인되지 않았습니다"}
@@ -28,7 +41,11 @@ export function FlashVideoChips({ videos, en }: { videos: readonly VideoNewsItem
             aria-pressed={playingId === v.videoId}
             aria-label={en ? `Play video: ${v.title}` : `영상 재생: ${v.title}`}
             title={v.title}
-            className="flex max-w-full items-center gap-1.5 border border-cv-termLine bg-cv-termPanel p-1 text-left transition-colors hover:border-cv-amber/60"
+            className={`flex max-w-full items-center gap-1.5 border p-1 text-left transition-colors ${
+              paper
+                ? "border-[#DDD4C3] bg-[#FBF7EE] hover:border-[#141310]"
+                : "border-cv-termLine bg-cv-termPanel hover:border-cv-amber/60"
+            }`}
             data-flash-video-chip={v.videoId}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -40,10 +57,10 @@ export function FlashVideoChips({ videos, en }: { videos: readonly VideoNewsItem
               className="h-9 w-16 shrink-0 bg-black object-cover"
             />
             <span className="min-w-0">
-              <span className="block truncate font-mono text-micro font-semibold text-cv-termText">
+              <span className={`block truncate font-mono text-micro font-semibold ${paper ? "text-[#141310]" : "text-cv-termText"}`}>
                 {playingId === v.videoId ? (en ? "Close ▴" : "닫기 ▴") : en ? "Play ▶" : "재생 ▶"} · {v.source}
               </span>
-              <span className="line-clamp-1 block text-micro leading-snug text-cv-termMuted">{v.title}</span>
+              <span className={`line-clamp-1 block text-micro leading-snug ${paper ? "text-[#5B4F3D]" : "text-cv-termMuted"}`}>{v.title}</span>
             </span>
           </button>
         ))}
