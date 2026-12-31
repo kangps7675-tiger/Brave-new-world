@@ -3,7 +3,7 @@
 import { LAB_UI } from "@/lib/labFlag";
 import { LegalDisclaimerFooter } from "@/components/LegalDisclaimerFooter";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
@@ -426,7 +426,7 @@ export type DashboardOverlayHostProps = {
   onSetAirRaidBriefing: (v: AirRaidBriefingContent | null) => void;
 };
 
-export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
+export const DashboardOverlayHost = memo(function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const landingCurtainActive = useLandingCurtainActive();
   /** 모바일에서는 신속속보 Flash 양피지·배너를 띄우지 않는다(2026-12-21) */
   const mobileFlashBlocked = useMobileFlashBlocked();
@@ -1752,4 +1752,4 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       <LayerCacheStaleBadge lang={labelLanguage} />
     </>
   );
-}
+});

@@ -119,6 +119,9 @@ describe("HUD 숨김 연결", () => {
     const chips = read("src/components/globe/ExternalLayerChips.tsx");
     expect(chips).toContain("onHideHud");
     expect(chips).toContain("UI 숨김");
-    expect(read("src/components/GlobeDashboard.tsx")).toContain("onHideHud={() => setHudHidden(toggleHudHidden)}");
+    expect(read("src/components/GlobeDashboard.tsx")).toContain("onHideHud={onHideHudStable}");
+    expect(read("src/components/GlobeDashboard.tsx")).toContain(
+      "const onHideHudStable = useStableCallback(() => setHudHidden(toggleHudHidden));",
+    );
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { LAB_UI } from "@/lib/labFlag";
 import dynamic from "next/dynamic";
 import { DisputeZoneLegend } from "@/components/DisputeZoneLegend";
@@ -98,7 +99,7 @@ export type GeopoliticsHubChromeProps = {
   onCorridorDismiss?: () => void;
 };
 
-export function GeopoliticsHubChrome({
+export const GeopoliticsHubChrome = memo(function GeopoliticsHubChrome({
   activeHubId,
   hubFocusMode,
   axisArmsPayload,
@@ -209,7 +210,7 @@ export function GeopoliticsHubChrome({
       ) : null}
     </>
   );
-}
+});
 
 export type GeopoliticsMapChromeProps = {
   isEconomyViewer: boolean;
@@ -258,7 +259,7 @@ export type GeopoliticsMapChromeProps = {
   deployedCarrierCount?: number;
 };
 
-export function GeopoliticsMapChrome({
+export const GeopoliticsMapChrome = memo(function GeopoliticsMapChrome({
   isEconomyViewer,
   regionNavSelection,
   selected,
@@ -434,7 +435,7 @@ export function GeopoliticsMapChrome({
         )}
     </>
   );
-}
+});
 
 export type GeopoliticsSidebarChromeProps = {
   regionNavSelection: NavSelection | null;
@@ -456,7 +457,7 @@ export type GeopoliticsSidebarChromeProps = {
   onSelectGdeltEvent: (event: ScoredEvent) => void;
 };
 
-export function GeopoliticsSidebarChrome({
+export const GeopoliticsSidebarChrome = memo(function GeopoliticsSidebarChrome({
   regionNavSelection,
   isEconomyViewer,
   selected,
@@ -519,7 +520,7 @@ export function GeopoliticsSidebarChrome({
       </aside>
     </>
   );
-}
+});
 
 export type GeopoliticsParchmentChromeProps = {
   labelLanguage: LabelLanguage;
@@ -534,7 +535,7 @@ export type GeopoliticsParchmentChromeProps = {
   activeHubId?: AxisHubId | null;
 };
 
-export function GeopoliticsParchmentChrome({
+export const GeopoliticsParchmentChrome = memo(function GeopoliticsParchmentChrome({
   labelLanguage,
   hubBriefDoc,
   onCloseHubBrief,
@@ -620,4 +621,4 @@ export function GeopoliticsParchmentChrome({
       ) : null}
     </>
   );
-}
+});
