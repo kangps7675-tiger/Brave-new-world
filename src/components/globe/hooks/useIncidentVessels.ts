@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadIncidentVessels, type IncidentVessel } from "@/lib/incidentVesselsClient";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 export type { IncidentVessel };
 
@@ -21,10 +22,10 @@ export function useIncidentVessels(enabled: boolean): IncidentVessel[] {
         if (alive) setVessels(v);
       });
     load(false);
-    const t = setInterval(() => load(true), REFRESH_MS);
+    const stop = visibleInterval(() => load(true), REFRESH_MS);
     return () => {
       alive = false;
-      clearInterval(t);
+      stop();
     };
   }, [enabled]);
   return vessels;

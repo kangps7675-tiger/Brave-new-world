@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { openHubCount } from "@/lib/marketSessions";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
+import { visibleInterval } from "@/lib/visibleInterval";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
 
 type Props = {
@@ -19,8 +20,7 @@ function MarketSessionChipInner({ lang, className = "" }: Props) {
   useEffect(() => {
     const tick = () => setCount(openHubCount());
     tick();
-    const timer = window.setInterval(tick, 60_000);
-    return () => window.clearInterval(timer);
+    return visibleInterval(tick, 60_000);
   }, []);
 
   const light = useBasemapTone() === "light";

@@ -68,4 +68,71 @@ describe("carrierMarkerZoomScale — 항모 저줌 스케일 보간", () => {
     // 대상이 없어도 던지지 않는다
     expect(() => applyCarrierMarkerZoomScale(null, 3)).not.toThrow();
   });
+
+  it("직전에 심은 값과 같으면 style.setProperty를 다시 부르지 않는다", () => {
+    const calls: Array<[string, string]> = [];
+    const target = {
+      style: {
+        setProperty(name: string, value: string) {
+          calls.push([name, value]);
+        },
+      },
+    };
+    // 저줌 고정 구간(0.500)은 zoom이 바뀌어도 같은 값 — 처음 한 번만 쓴다
+    applyCarrierMarkerZoomScale(target, 1.2);
+    applyCarrierMarkerZoomScale(target, 2.0);
+    applyCarrierMarkerZoomScale(target, 2.5);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual([CARRIER_MARKER_ZOOM_SCALE_VAR, "0.500"]);
+
+    // 값이 실제로 달라지면 그때만 쓴다
+    applyCarrierMarkerZoomScale(target, 4.0);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]![1]).toBe("0.780");
+
+    // 원크기 구간도 고정
+    applyCarrierMarkerZoomScale(target, 5.5);
+    applyCarrierMarkerZoomScale(target, 9);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]![1]).toBe("1.000");
+  });
+
+  it("다른 대상은 각자 직전 값을 따로 기억한다", () => {
+    const make = () => {
+      const calls: string[] = [];
+      return {
+        calls,
+        target: {
+          style: {
+            setProperty(_name: string, value: string) {
+              calls.push(value);
+            },
+          },
+        },
+      };
+    };
+    const a = make();
+    const b = make();
+    applyCarrierMarkerZoomScale(a.target, 2.0);
+    applyCarrierMarkerZoomScale(b.target, 2.0);
+    expect(a.calls).toEqual(["0.500"]);
+    expect(b.calls).toEqual(["0.500"]);
+    applyCarrierMarkerZoomScale(b.target, 4.0);
+    expect(a.calls).toEqual(["0.500"]);
+    expect(b.calls).toEqual(["0.500", "0.780"]);
+  });
+
+  it("유한하지 않은 zoom은 1.000을 한 번만 심는다", () => {
+    const calls: string[] = [];
+    const target = {
+      style: {
+        setProperty(_name: string, value: string) {
+          calls.push(value);
+        },
+      },
+    };
+    expect(applyCarrierMarkerZoomScale(target, Number.NaN)).toBe(1);
+    applyCarrierMarkerZoomScale(target, Number.POSITIVE_INFINITY);
+    expect(calls).toEqual(["1.000"]);
+  });
 });

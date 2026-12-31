@@ -33,6 +33,7 @@ import {
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import type { AdsbEmergencyOffer } from "./useAdsbEmergencyAlert";
 import type { EnergyAnomaliesState } from "./useEnergyAnomalies";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 원인 미상 선행신호 → 후속 속보 교차확인 재알림 감시자.
@@ -117,8 +118,7 @@ export function useRetroactiveFollowupWatcher({
   // 저장된 대기열 복원 — 새로고침 전에 담아 둔 신호가 이어지게
   useEffect(() => {
     hydrateRetroFollowup();
-    const timer = window.setInterval(() => pruneRetroFollowupStore(), PRUNE_INTERVAL_MS);
-    return () => window.clearInterval(timer);
+    return visibleInterval(() => pruneRetroFollowupStore(), PRUNE_INTERVAL_MS);
   }, []);
 
   // 새 속보 → 대기 중 신호와 대조. 첫 목록은 기준선이다
