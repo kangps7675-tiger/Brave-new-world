@@ -1,4 +1,6 @@
 import {
+  CRINK_VIDEO_TOPIC_RE,
+  OFFICIAL_VIDEO_FEEDS,
   feedsForVideoTopic,
   youtubeAtomUrl,
   type VideoFeedDef,
@@ -121,4 +123,26 @@ export async function buildVideoNewsStream(options: {
     stats: { total: items.length, sources: sources.size },
     source: "live",
   };
+}
+
+/**
+ * 공식 채널(국방부·NATO·IAEA·UN·EU 집행위)의 최신 업로드 메타. 상황실 영상 칸이 쓴다.
+ * 방송 영상 풀과 따로 두어 D1 사본·번역을 거치지 않는다(제목은 원문 그대로).
+ */
+export async function buildOfficialVideoStream(max: number): Promise<VideoNewsItem[]> {
+  const batches = await Promise.all(
+    OFFICIAL_VIDEO_FEEDS.map(async (feed) => {
+      const items = await fetchFeedItems(feed);
+      return feed.crinkOnly
+        ? items.filter((i) => CRINK_VIDEO_TOPIC_RE.test(`${i.title} ${i.summary ?? ""}`))
+        : items;
+    }),
+  );
+  const byId = new Map<string, VideoNewsItem>();
+  for (const batch of batches) {
+    for (const item of batch) if (!byId.has(item.videoId)) byId.set(item.videoId, item);
+  }
+  return Array.from(byId.values())
+    .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .slice(0, Math.max(1, max));
 }

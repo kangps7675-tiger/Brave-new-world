@@ -110,6 +110,16 @@ DeepState와 MarineTraffic은 상업 이용에 허락이 필요해서 `DEEPSTATE
 - **테스트**: `flashVideoMatch.test.ts`, `FlashVideoChips.test.ts`.
 - **한계**: 화면을 보지 못했다(샌드박스에 브라우저가 없다). 36시간·낱말 겹침 기준은 시작값이고 실제 피드에서 적중률은 재지 못했다. 영상 풀은 방송 5곳(지정학 판)이고 경제 판 영상(Bloomberg·CNBC·FT)은 아직 붙이지 않는다. 지구본 핀 카드·사건 파일·1·2번 화면 방송 플레이어는 이 PR 밖이다(준비 중).
 
+## 상황실 영상 칸은 공식 채널 최신 업로드로 갱신된다 (2026-12-31, 필성 지시)
+
+필성 「상황실은 맨날 22개더라」 → 「22개 고정은 영상이야」 「상시 업글해줘」. 상황실 영상 칸(`renderVideoStrip`)이 `situationRoomVideos()`(`intelVideos.ts`에 사람이 골라 넣은 정적 목록) 하나라서 숫자가 늘 같았다.
+- **새 길(`/api/official-videos`)**: 서버가 공식 유튜브 채널 여섯 곳(`OFFICIAL_VIDEO_FEEDS`, `videoFeedCatalog.ts`: 미 국방부(Department of War)·NATO·NATO News·IAEA·United Nations·European Commission)의 Atom 피드를 받아 최신 업로드 메타를 낸다(`buildOfficialVideoStream`, 인스턴스 메모리 10분·엣지 10분, 최대 16건). 새 유료 호출·번역·LLM은 없고 방송 영상 풀(D1 사본)과 따로다. 업로드가 넓은 UN·EU 집행위는 상황실 주제 낱말(`CRINK_VIDEO_TOPIC_RE`: 중·러·이란·북한·핵·제재·NATO 등)이 제목·설명에 있는 영상만 싣는다. 한 곳도 못 받으면 지난 사본을 그대로 둔다.
+- **화면**: `CrinkWatchWindow`가 창이 열려 있는 동안만 `useOfficialVideos`(10분 폴링, 숨은 탭 건너뜀)로 읽고, `pickLiveOfficialVideos`가 정적 목록에 이미 있는 영상·45일 넘은 업로드를 빼고 최신순 12건까지 `IntelVideo` 모양으로 바꿔 정적 영상 앞에 붙인다. 머리에 「최신 공식 업로드 N」이 붙는다. 재생은 기존처럼 클릭 때 youtube-nocookie 임베드다.
+- **채널 ID 확인(주의)**: 처음에는 채널 페이지 본문의 첫 `channelId`를 읽었는데 미 해군·UNHCR 같은 다른 채널이 잡혀 틀렸다. 지금 ID는 핸들 페이지의 RSS `<link>`에서 뽑고 피드 `<name>`이 기관 이름과 같은 것까지 확인한 값이다(2026-12-31, 여섯 곳 모두 15건씩 받음). Council of the EU·European Parliament는 ID를 확인하지 못해 뺐다. 채널을 더할 때도 피드 `<name>`을 읽어 확인한다.
+- **상황실 카드에는 자동으로 잇지 않는다**: 최신 업로드는 `situationCards`가 비어 있어 영상 칸에만 모인다. 카드별 영상(정적 `intelVideos`의 `situationCards`)은 그대로 사람이 고른다. 제목은 원문 영어 그대로다(번역 호출 0건).
+- **테스트**: `officialVideoToIntel.test.ts`(변환·정적 중복·오래된 영상·상한·채널 ID 형식·주제 거름), `src/app/api/official-videos/route.test.ts`.
+- **한계**: 화면은 보지 못했다(샌드박스에 브라우저가 없다). 45일·12건·10분·주제 낱말은 시작값이고 실제 적중은 재지 못했다. 공식 채널이라도 영상이 사건 현장이라는 뜻은 아니다. 첩보전 창의 영상 칸은 이번 PR 밖이다(정적 그대로).
+
 ## 이 문서 갱신 (상시, 2026-12-15)
 
 코드의 방향이나 사실이 바뀌면 같은 PR에서 이 문서의 해당 항목도 고친다. 이 문서를 근거로 말하기 전에 코드에서 한 번 확인한다. 오래된 문장을 그대로 믿어 틀린 답을 한 적이 있다(이메일 항목).
