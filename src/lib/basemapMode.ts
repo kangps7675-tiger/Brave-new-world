@@ -134,12 +134,13 @@ export const BUILDINGS_MIN_ZOOM = 14;
 /** MapLibre fog — 인텔은 워룸 우주 후광, 지형은 밝은 대기(지구 밖 우주는 유지). */
 export function fogForBasemapMode(mode: BasemapMode): BasemapFogSpec {
   if (mode === "terrain") {
+    // 2026-12-31 ISS 톤 — 뿌연 회남색(198,218,238) 대기 대신 칠흑 우주(space-color)와 지평선의 얇은 일렉트릭 블루
     return {
-      color: "rgb(198, 218, 238)",
-      "high-color": "rgb(148, 188, 228)",
-      "horizon-blend": 0.045,
-      "space-color": "rgb(6, 10, 22)",
-      "star-intensity": 0.18,
+      color: "rgb(92, 158, 255)",
+      "high-color": "rgb(24, 56, 128)",
+      "horizon-blend": 0.02,
+      "space-color": "rgb(2, 4, 9)",
+      "star-intensity": 0.1,
     };
   }
   return {
@@ -233,16 +234,18 @@ export const INTEL_OCEAN_FILL = "rgb(8, 13, 20)";
 export const INTEL_WATERWAY_COLOR = "rgb(15, 23, 33)";
 
 /**
- * 지형 해양 — OpenFreeMap Liberty 기본 water (`rgb(158,189,255)`).
+ * 지형 해양 — 2026-12-31 ISS 톤: Liberty 기본 연하늘색(rgb(158,189,255))을 깊은 네이비로.
+ * 위성 사진(Blue Marble·Esri) 위에 10~20% 비치는 해수 fill이 연하늘색이면 ISS 사진의 깊은 바다가
+ * 뿌옇게 뜬다. 심해에 가까운 남색으로 낮춰 해안 가까이만 밝게 남긴다.
  */
-export const TERRAIN_OCEAN_FILL = "rgb(158, 189, 255)";
+export const TERRAIN_OCEAN_FILL = "rgb(16, 40, 82)";
 
 /**
  * 지형(terrain) 바탕 아래깔개 — OpenFreeMap Liberty 기본 background `#f8f4f0`(크림·거의 흰색) 대신
  * 쓰는 어두운 해수 베이스. 위성·DEM 타일이 아직 안 온 구간이 하얗게 번쩍이는 것을 막고,
  * Esri 사진(불투명도 0.94~0.95) 밑으로 5~6% 비치던 크림빛도 없앤다.
  */
-export const BASEMAP_TERRAIN_BASE = "#0b1420";
+export const BASEMAP_TERRAIN_BASE = "#04090f";
 
 /**
  * 이 줌 미만에서 globe+DEM 은 수역 fill을 삼키고(지명만 남음)
@@ -498,14 +501,18 @@ export function applyBasemapFog(map: BasemapMapLike, mode: BasemapMode): void {
 export function skyForBasemapMode(mode: BasemapMode): BasemapSkySpec {
   // (인텔) 2026-12-27 시안 — 깊은 무채색 다크 + 은은한 대기 테두리 글로우
   if (mode === "terrain") {
+    // 2026-12-31 ISS 톤 — 칠흑에 가까운 우주 + 지평선에 붙은 얇고 선명한 일렉트릭 블루 대기 띠.
+    // 예전에는 sky-color·horizon-color·fog-color가 모두 밝은 회남색(198,218,238)에 sky-horizon-blend 0.65라
+    // 지구본 둘레가 뿌옇게 떠올랐다. 이제 하늘은 우주색으로 꺼 두고, 띠는 지평선 바로 위(블렌드 0.06~0.2)에만 올린다.
+    // fog-ground-blend도 0.5 → 0.12로 낮춰 가장자리 육지·바다가 안개에 씻기지 않고 또렷하게 남는다.
     return {
-      "sky-color": "rgb(198, 218, 238)",
-      "horizon-color": "rgb(148, 188, 228)",
-      "fog-color": "rgb(198, 218, 238)",
-      "fog-ground-blend": 0.5,
-      "horizon-fog-blend": 0.15,
-      "sky-horizon-blend": 0.65,
-      "atmosphere-blend": 0.25,
+      "sky-color": "rgb(2, 4, 9)",
+      "horizon-color": "rgb(92, 158, 255)",
+      "fog-color": "rgb(28, 62, 140)",
+      "fog-ground-blend": 0.12,
+      "horizon-fog-blend": 0.06,
+      "sky-horizon-blend": 0.2,
+      "atmosphere-blend": 0.5,
     };
   }
   return {
@@ -1395,12 +1402,15 @@ export const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
   0.95,
 ] as const;
 
-/** 채도 — 지형의 초록·모래색이 살아나게 살짝만 올린다 */
-export const TERRAIN_SATELLITE_RASTER_SATURATION = 0.08;
-/** 밝기 상한 — 대낮 지형이 환하게 남도록 거의 그대로 둔다(마커는 위 레이어라 묻히지 않는다) */
-export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX = 1;
-/** 대비 — 조건 없이 흐릿한 회색이 되지 않게 조금 세운다 */
-export const TERRAIN_SATELLITE_RASTER_CONTRAST = 0.12;
+/**
+ * 채도 — 2026-12-31 ISS 톤: 0.08 → -0.06. Blue Marble의 유별 피어난 로열블루 바다·형광빛 초록을 살짝 빼
+ * ISS 사진의 차분한 네이비 바다·자연스러운 대륙 색감에 가깝게 했다(과채도도 막아진다).
+ */
+export const TERRAIN_SATELLITE_RASTER_SATURATION = -0.06;
+/** 밝기 상한 — ISS 사진의 깊은 바다를 위해 대낮 지형을 한 단계 눌러 둔다 (1 → 0.88, 마커는 위 레이어라 묻히지 않는다) */
+export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX = 0.88;
+/** 대비 — 흐릿한 회색이 되지 않게 조금 세운다 (0.12 → 0.22, ISS 사진의 자연스러운 명암 대비) */
+export const TERRAIN_SATELLITE_RASTER_CONTRAST = 0.22;
 
 /**
  * 위성 래스터 페인트 — 지형(terrain) 모드의 위성 지형 바탕.
@@ -1548,6 +1558,10 @@ function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
       paint: {
         "raster-fade-duration": 0,
         "raster-opacity": BLUE_MARBLE_RASTER_OPACITY_EXPR,
+        // 저줌 Blue Marble에도 위성 래스터와 같은 ISS 톤(채도·밝기·대비)을 걸어 줌 전환 때 색이 튀지 않는다
+        "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION,
+        "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
+        "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST,
         "raster-resampling": "linear",
       },
     },

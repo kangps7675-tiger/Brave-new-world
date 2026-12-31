@@ -21,6 +21,7 @@ import {
   type CloudLayerMap,
 } from "@/lib/cloudCoverLayer";
 import { invertMat4, sunDirection } from "@/lib/oceanGlint";
+import { activeBasemapTone } from "@/lib/basemapTone";
 import { subsolarPoint } from "@/lib/solarTerminator";
 
 export const CLOUD_SHELL_LAYER_ID = "cloud-shell";
@@ -39,18 +40,39 @@ export const CLOUD_SHELL_MIN_TILES = 13;
  */
 export const CLOUD_SHELL_ALTITUDE = 0.0045;
 export const CLOUD_SHELL_RADIUS = 1 + CLOUD_SHELL_ALTITUDE;
-/** 밤 쪽 구름 밝기 배수(0이면 밤 구름이 사라진다) */
-export const CLOUD_SHELL_NIGHT_DIM = 0.3;
-/** 땅에 비치는 구름 그림자의 최대 불투명도 */
-export const CLOUD_SHELL_SHADOW_ALPHA = 0.26;
+/** 밤 쪽 구름 밝기 배수(0이면 밤 구름이 사라진다) — 2026-12-31 ISS 톤: 0.3 → 0.18, 밤 구름을 더 눌러 도시 불빛이 비쳐 보이게 */
+export const CLOUD_SHELL_NIGHT_DIM = 0.18;
+/** 땅에 비치는 구름 그림자의 최대 불투명도 — 2026-12-31 ISS 톤: 0.26 → 0.18, 지형·해협 윤곽을 가리지 않게 */
+export const CLOUD_SHELL_SHADOW_ALPHA = 0.18;
 
-/** 줌별 껍데기 불투명도 — 평면 구름(`CLOUD_RASTER_OPACITY_WITH_SHELL`)과 합이 거의 일정하도록 서로 엇갈린다 */
+/**
+ * 구름 껍데기 색조 — 2026-12-31 ISS 톤.
+ * 낮은 따뜻한 아이보리(회백에 기운을 준 색), 낮밤 경계(해가 낮게 걸린 쪽)는 옅은 금빛.
+ * 셰이더의 CLOUD_TINT_DAY·CLOUD_TINT_TWILIGHT 상수와 같은 값이어야 한다.
+ */
+export const CLOUD_SHELL_TINT_DAY = { r: 246, g: 242, b: 230 } as const;
+export const CLOUD_SHELL_TINT_TWILIGHT = { r: 255, g: 232, b: 198 } as const;
+/** 해가 지평선 위로 이만큼(sin) 올라오면 경계 금빛이 빠지고 낮 아이보리로 굳는다 */
+export const CLOUD_SHELL_TWILIGHT_FADE = { from: 0.02, to: 0.24 } as const;
+/** 지형(위성) 모드에서 껍데기 불투명도에 곱하는 배수 — 땅·바다 윤곽이 또렷하게 */
+export const CLOUD_SHELL_TERRAIN_OPACITY_SCALE = 0.72;
+
+/**
+ * 줌별 껍데기 불투명도 — 평면 구름(`CLOUD_RASTER_OPACITY_WITH_SHELL`)과 합이 거의 일정하도록 서로 엇갈린다.
+ * 2026-12-31 ISS 톤: 0.55·0.52·0.49 → 0.4·0.38·0.36 (두꺼운 흰 솜사탕처럼 땅을 덮지 않게).
+ */
 export const CLOUD_SHELL_OPACITY_STOPS: ReadonlyArray<readonly [number, number]> = [
-  [0, 0.55],
-  [2, 0.52],
-  [2.4, 0.49],
+  [0, 0.4],
+  [2, 0.38],
+  [2.4, 0.36],
   [3.6, 0],
 ];
+
+/** 모드별 껍데기 불투명도 — 지형(위성) 모드면 한 번 더 옅게 */
+export function cloudShellOpacityFor(zoom: number, terrain: boolean): number {
+  const base = cloudShellOpacity(zoom);
+  return terrain ? base * CLOUD_SHELL_TERRAIN_OPACITY_SCALE : base;
+}
 
 export function cloudShellOpacity(zoom: number): number {
   const stops = CLOUD_SHELL_OPACITY_STOPS;
@@ -103,6 +125,9 @@ uniform float u_shadow;
 const float PI = 3.141592653589793;
 const float TWO_PI = 6.283185307179586;
 const float MAX_LAT = 1.4844222;   // 웹 메르카토르 한계 85.0511°
+// 2026-12-31 ISS 톤 — 차가운 순백 대신 따뜻한 아이보리·회백, 경계에 걸친 해는 옅은 금빛
+const vec3 CLOUD_TINT_DAY = vec3(0.965, 0.949, 0.902);
+const vec3 CLOUD_TINT_TWILIGHT = vec3(1.0, 0.910, 0.776);
 
 // 위·경도를 메르카토르 uv로. 극지(한계 위도 밖)는 알파 0으로 막는다.
 vec2 cloudUv(vec3 n, out float inside) {
@@ -150,7 +175,10 @@ void main() {
   float aCloud = c.a * u_opacity * hitS * insideS;
   float sunUp = dot(nS, u_sun);
   float dim = mix(u_night_dim, 1.0, smoothstep(-0.12, 0.15, sunUp));
-  vec3 rgb = c.rgb * dim;
+  // 해가 낮게 걸린 경계 쪽은 따뜻한 금빛, 해가 올라오면 아이보리로 굳는다(낮/밤 경계 색조)
+  float twilight = 1.0 - smoothstep(0.02, 0.24, sunUp);
+  vec3 tint = mix(CLOUD_TINT_DAY, CLOUD_TINT_TWILIGHT, twilight);
+  vec3 rgb = c.rgb * tint * dim;
 
   // 그림자 — 땅 점에서 해 쪽으로 올라가 껍데기와 만나는 곳의 구름 밀도를 땅에 옅게 깐다
   float d = dot(nG, u_sun);
@@ -384,7 +412,7 @@ export class CloudShellLayer implements CustomLayerInterface {
     this.uploadIfPending(gl);
     if (!this.uploaded) return;
 
-    const opacity = cloudShellOpacity(map.getZoom?.() ?? 0);
+    const opacity = cloudShellOpacityFor(map.getZoom?.() ?? 0, activeBasemapTone() === "light");
     if (opacity <= 0.001) return;
     const inv = invertMat4(mainMatrix, this.invScratch);
     if (!inv) return;

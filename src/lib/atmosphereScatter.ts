@@ -13,10 +13,15 @@
 import { sunPoint } from "./celestial";
 import { directionMatrix, globeDisc, worldVector, type GlobeCamera } from "./celestialView";
 
-/** 윤곽 바깥으로 번지는 두께(윤곽 반지름 대비) */
-export const ATMOSPHERE_OUTER = 0.1;
-/** 윤곽 안쪽으로 들어오는 두께(윤곽 반지름 대비) */
-export const ATMOSPHERE_INNER = 0.022;
+/**
+ * 윤곽 바깥으로 번지는 두께(윤곽 반지름 대비).
+ * 2026-12-31 ISS 톤 조정 — 0.1 → 0.055. 실제 ISS 사진의 대기 림은 지평선에 붙은 얇은 띠라,
+ * 지구 반지름의 10%나 번지던 두꺼운 SF 할로를 줄여 “얇고 선명한 푸른 대기 띠”로 조정했다.
+ * 고도층 비율(제곱근)은 그대로라 층 구조는 유지되고 바깥 번짐만 줄어든다.
+ */
+export const ATMOSPHERE_OUTER = 0.055;
+/** 윤곽 안쪽으로 들어오는 두께(윤곽 반지름 대비) — 0.022 → 0.016, 지평선 안개를 얇게 */
+export const ATMOSPHERE_INNER = 0.016;
 /** 둘레를 나누는 색 정지점 수 */
 const SAMPLES = 72;
 
@@ -32,13 +37,13 @@ export type LimbPalette = {
   nightWeight: number;
 };
 
-const DAY_RGB: Rgb = [112, 172, 255];
+const DAY_RGB: Rgb = [98, 168, 255];
 /**
  * 낮밤 경계의 노을 — 선명한 주황(예전 255,146,72)은 구름과 겹쳐 screen으로 얹히면 불덩이·폭격 구름처럼 튀었다.
  * 채도와 밝기를 낮춘 소프트 앰버·피치 톤으로 은은하게 넘어가게 한다.
  */
 const TWILIGHT_RGB: Rgb = [226, 172, 134];
-const NIGHT_RGB: Rgb = [40, 78, 150];
+const NIGHT_RGB: Rgb = [34, 70, 148];
 /** 방향별 세기 — 낮 쪽이 가장 세고 경계 노을은 그보다 은은하다. 밤 쪽은 거의 꺼진다 */
 const DAY_WEIGHT = 0.95;
 const TWILIGHT_WEIGHT = 0.4;
@@ -170,12 +175,13 @@ export const ATMOSPHERE_TOP_KM = 600;
  */
 export const ATMOSPHERE_LAYERS: readonly AtmosphereLayer[] = [
   {
+    // 대류권 — 지평선에 붙는 가장 밝고 얇은 선. ISS 사진의 하늘색 띠의 바탕이다
     id: "troposphere",
     nameKo: "대류권",
     altKm: [0, 12],
-    peakAlpha: 0.9,
+    peakAlpha: 0.92,
     palette: {
-      day: [178, 210, 248],
+      day: [150, 202, 255],
       twilight: [236, 138, 78],
       night: [66, 92, 140],
       dayWeight: 0.85,
@@ -184,42 +190,45 @@ export const ATMOSPHERE_LAYERS: readonly AtmosphereLayer[] = [
     },
   },
   {
+    // 성층권 — 일렉트릭 블루. 예전보다 진하고 얇게
     id: "stratosphere",
     nameKo: "성층권",
     altKm: [12, 50],
-    peakAlpha: 0.8,
+    peakAlpha: 0.62,
     palette: {
-      day: [72, 132, 238],
+      day: [64, 138, 255],
       twilight: [236, 226, 208],
-      night: [34, 58, 126],
+      night: [30, 54, 122],
       dayWeight: 0.8,
       twilightWeight: 0.5,
       nightWeight: 0.12,
     },
   },
   {
+    // 중간권 — 보라 기운을 덜어낸 푸른 번짐, 세기를 낮춰 할로를 지운다
     id: "mesosphere",
     nameKo: "중간권",
     altKm: [50, 85],
-    peakAlpha: 0.5,
+    peakAlpha: 0.26,
     palette: {
-      day: [92, 108, 224],
+      day: [70, 122, 236],
       twilight: [120, 138, 238],
-      night: [44, 56, 128],
+      night: [40, 52, 120],
       dayWeight: 0.4,
       twilightWeight: 0.5,
       nightWeight: 0.08,
     },
   },
   {
+    // 열권 — 가장 바깥의 옅은 푸른 실. 예전 남보라 빛을 덜어 실용적 청색만 남기고 세기를 0.4 → 0.15로 낮췄다
     id: "thermosphere",
     nameKo: "열권",
     altKm: [85, ATMOSPHERE_TOP_KM],
-    peakAlpha: 0.4,
+    peakAlpha: 0.15,
     palette: {
-      day: [78, 74, 156],
-      twilight: [120, 96, 176],
-      night: [82, 46, 104],
+      day: [56, 92, 196],
+      twilight: [104, 92, 176],
+      night: [62, 44, 104],
       dayWeight: 0.28,
       twilightWeight: 0.26,
       nightWeight: 0.12,

@@ -166,7 +166,8 @@ describe("지형(terrain) 위성 — 위성 지형 바탕", () => {
     expect(paint["raster-saturation"]).toBe(TERRAIN_SATELLITE_RASTER_SATURATION);
     expect(paint["raster-brightness-max"]).toBe(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX);
     expect(paint["raster-contrast"]).toBe(TERRAIN_SATELLITE_RASTER_CONTRAST);
-    expect(TERRAIN_SATELLITE_RASTER_SATURATION).toBeGreaterThanOrEqual(0);
+    // 2026-12-31 ISS 톤 — 살짝 감량한 채도(-0.06), 눌러 둔 밝기(0.88), 세운 대비(0.22)
+    expect(TERRAIN_SATELLITE_RASTER_SATURATION).toBeGreaterThan(-0.15);
     expect(TERRAIN_SATELLITE_RASTER_SATURATION).toBeLessThan(0.3);
     expect(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeGreaterThan(0.85);
     expect(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeLessThanOrEqual(1);

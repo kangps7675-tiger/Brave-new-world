@@ -411,20 +411,18 @@ describe("랜딩 영상 4개 트랙 파일 — 실제 해상도·15.000초 정�
     }
   });
 
-  it("LanguageGateOverlay는 첫 렌더부터 데스크톱 기본 1080p로 시작하고 감지·오류 폴백을 배선한다", () => {
+  it("2026-12-31 ISS 히어로 — LanguageGateOverlay는 정지 컷을 쓰고 영상 트랙 배선이 없다(화질 자동 선택 순수 함수는 그대로 남음)", () => {
     const html = renderToStaticMarkup(
       createElement(LanguageGateOverlay, { lang: "ko", onSelect: () => undefined }),
     );
-    // SSR(서버 렌더·기기 미상)은 데스크톱 기본값 1080p를 내고, 클라이언트는 첫 렌더부터 감지 결과를 쓴다
-    expect(html).toContain(`src="${LANDING_VIDEO_TRACKS["1080p"].src}"`);
-    expect(html).toContain('data-landing-video-tier="1080p"');
+    expect(html).toContain("data-landing-iss-hero");
+    expect(html).not.toContain("data-landing-globe-video");
+    expect(html).not.toContain('<video');
+    expect(html).not.toContain(LANDING_VIDEO_TRACKS["1080p"].src);
     const src = read("src/components/LanguageGateOverlay.tsx");
-    expect(src).toContain("useState<LandingVideoTier>(initialLandingVideoTier)");
-    expect(src).toContain("detectLandingVideoTier()");
-    expect(src).toContain("setVideoTier(detectLandingVideoTier())");
-    expect(src).toContain("landingVideoSrcForTier(videoTier)");
-    expect(src).toContain("previousLandingVideoTier(current) ?? current");
-    expect(src).toContain("onError={handleVideoError}");
-    expect(src).toContain("data-landing-video-tier={videoTier}");
+    expect(src).not.toContain("videoTier");
+    expect(src).not.toContain("detectLandingVideoTier");
+    expect(src).not.toContain("landingVideoSrcForTier");
+    expect(src).not.toContain("onError={handleVideoError}");
   });
 });

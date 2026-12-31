@@ -14,12 +14,12 @@ import { brandName } from "@/lib/brand";
 import { publishLandingLanguage } from "@/lib/landingLanguage";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import {
-  detectLandingVideoTier,
-  initialLandingVideoTier,
-  landingVideoSrcForTier,
-  previousLandingVideoTier,
-  type LandingVideoTier,
-} from "@/lib/landingVideoQuality";
+  LANDING_HERO_IMAGE_ALT,
+  LANDING_HERO_IMAGE_FALLBACK_SRC,
+  LANDING_HERO_IMAGE_HEIGHT,
+  LANDING_HERO_IMAGE_WEBP_SRC,
+  LANDING_HERO_IMAGE_WIDTH,
+} from "@/lib/landingHeroImage";
 import { holdLandingSound } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -33,16 +33,19 @@ type LanguageGateOverlayProps = {
 };
 
 /**
- * 랜딩 배경 — 15초 360° 지구본 루프 영상(항상 무음) + 첩보 스릴러·냉전 해군 작전실 톤 무결점 루프 음악(Web Audio, 28.5초).
- * 영상은 정확히 15.000초(720,000표본 @48kHz) 무한 루프이고, 음악은 28.5초(1,368,000표본 @48kHz)
- * 첩보 스릴러·냉전 해군 작전실 톤 BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
- * 영상 화질은 기기·회선에 따라 720p/1080p/1440p/2160p 4단 트랙에서 자동 선택한다
- * (`landingVideoQuality.ts`). 첫 렌더부터 감지한 트랙으로 시작한다 — 데스크톱 일반 진입 기본은
- * 1080p(고사양은 1440p·2160p), 모바일·데이터 절약·저속 회선은 720p. 재생 오류 시 한 단계씩 내려간다.
+ * 랜딩 히어로 배경 — ISS(국제우주정거장)에서 내려다본 지구 정지 컷(2026-12-31 승인 시안, `landingHeroImage.ts`)과
+ * 첩보 스릴러·냉전 해군 작전실 톤 무결점 루프 음악(Web Audio, 28.5초).
+ *
+ * 예전에는 15초 360° 지구본 루프 영상(720p~2160p 4단 트랙)이 배경을 맡았다. 지구본 모형·궤도선·네온 후광 톤이
+ * ISS 실사 시안과 결이 달라 배경을 정지 컷 한 장(WebP 71KB + JPEG 폴백 113KB)으로 바꿨다 — 첫 화면이 영상
+ * 디코더·자동재생 정책과 무관하게 늘 같은 ISS 톤으로 뜨고, 전송량은 1080p 영상(9.2MB)의 1/130이다.
+ * 음악은 28.5초(1,368,000표본 @48kHz) BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
+ * 영상 자산(`/media/landing-globe-360*.mp4`)과 화질 자동 선택(`landingVideoQuality.ts`)은 되돌리기 몫으로 남겨 둔다.
  */
 export { LANDING_GLOBE_VIDEO_SRC } from "@/lib/landingVideoQuality";
+/** 예전 영상 히어로의 포스터 경로 — 영상 자산과 함께 되돌리기 몫으로 남긴다(히어로는 이제 ISS 정지 컷을 쓴다) */
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
-/** 영상 소리를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
+/** 「영상 소리」를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
 export const LANDING_VIDEO_VOLUME = 0.4;
 
 /** 사용자가 명시적으로 음소거한 선택 — 다음 방문의 자동재생을 막는다 */
@@ -510,8 +513,8 @@ const LANDING_CTA_TITLE = {
   en: "Start from the lead signals that are live right now",
 } as const;
 const LANDING_CTA_BODY = {
-  ko: "지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도 내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.",
-  en: "CrossCheckGlobe is in Beta and free to use. Picking a language closes this landing and unloads the background video; it does not affect the map.",
+  ko: "지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 지구와 배경음도 내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.",
+  en: "CrossCheckGlobe is in Beta and free to use. Picking a language closes this landing and unloads the background view and audio; it does not affect the map.",
 } as const;
 
 /** 한/영 짝 글줄 — 지금 언어 모드에서 큰 글씨(주 언어)와 작은 글씨(보조 언어) */
@@ -540,122 +543,16 @@ function clamp01(value: number): number {
 }
 
 /**
- * 랜딩 배경 영상의 무음 자동재생을 확실히 보장한다.
- *
- * 왜 필요한가 (2026-12-20 실서버 규명):
- *  - React는 클라이언트에서 `muted`를 DOM 프로퍼티로만 넣고 HTML 속성은 남기지 않는다.
- *    마크업에 `muted` 속성이 없는 채로 로드가 시작되면 Safari · iOS · 인앱 브라우저는
- *    자동재생을 막고 포스터에서 멈춘다.
- *  - `autoplay` 속성에 한 번 맡기고 끝내면, 첫 재생 시도가 막힌 경우(자동재생 정책 ·
- *    느린 첫 버퍼링 · 백그라운드 탭) 아무도 다시 재생을 시도하지 않아 영상이 멈춘 채 남는다.
- * 그래서 muted 속성을 직접 박고, 즉시 · 미디어 이벤트마다 · 탭이 다시 보일 때 ·
- * 첫 사용자 입력 때마다 play()를 다시 시도한다.
- *
- * `<video>`는 **항상 무음**이다. 소리는 `<video>`의 AAC 오디오를 쓰지 않고 Web Audio
- * `LandingLoopAudio`의 표본 단위 루프가 맡는다 — `<video loop>`의 AAC 디코더 재시작 갭과
- * 15초 경계 끊김을 없애기 위해서다. 여기서는 영상만 무한 루프한다.
- */
-function useLandingVideoAutoplay(videoRef: RefObject<HTMLVideoElement | null>) {
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    // muted를 HTML 속성으로도 보장한다(프로퍼티만으로는 WebKit이 자동재생을 막는다)
-    const pinMuted = () => {
-      video.defaultMuted = true;
-      video.muted = true;
-      video.setAttribute("muted", "");
-    };
-    pinMuted();
-    video.setAttribute("playsinline", "");
-    video.playsInline = true;
-
-    let disposed = false;
-
-    const tryPlay = () => {
-      if (disposed) return;
-      // 다시 재생할 때마다 무음으로 고정한다 — 영상 요소는 소리를 내지 않는다
-      pinMuted();
-      // 초기에는 preload="metadata"로 대역폭·메인스레드 점유를 낮춰 두고,
-      // 실제 재생을 시작하는 이 시점에 전체 버퍼링(preload="auto")으로 승격한다
-      if (video.preload !== "auto") {
-        video.preload = "auto";
-        video.setAttribute("preload", "auto");
-      }
-      if (!video.paused && !video.ended) return;
-      let attempt: Promise<void> | undefined;
-      try {
-        attempt = video.play() as Promise<void> | undefined;
-      } catch {
-        return;
-      }
-      if (attempt && typeof attempt.then === "function") {
-        void attempt.catch(() => {
-          // 막히면 다음 신호(미디어 이벤트 · 가시성 · 첫 입력 · 타이머)에서 다시 시도한다
-        });
-      }
-    };
-
-    const onMediaEvent = () => tryPlay();
-    const onPause = () => {
-      if (disposed) return;
-      // 다른 코드가 멈춘 경우에도 무음 자동재생으로 되돌린다
-      window.setTimeout(tryPlay, 0);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") tryPlay();
-    };
-    const onGesture = () => tryPlay();
-
-    const mediaEvents = [
-      "loadstart",
-      "loadedmetadata",
-      "loadeddata",
-      "canplay",
-      "canplaythrough",
-      "stalled",
-      "waiting",
-    ] as const;
-    for (const ev of mediaEvents) video.addEventListener(ev, onMediaEvent);
-    video.addEventListener("pause", onPause);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", onGesture);
-
-    // 자동재생이 한 박자 늦거나 막혔을 때를 대비한 첫 입력 폴백
-    const gestureEvents = ["pointerdown", "touchstart", "keydown", "wheel", "scroll"] as const;
-    for (const ev of gestureEvents) {
-      window.addEventListener(ev, onGesture, { capture: true, passive: true });
-    }
-
-    // 즉시 + 짧게 여러 번 재시도 (첫 버퍼링 · 정책 평가 타이밍 차이 흡수)
-    tryPlay();
-    const timers = [0, 150, 600, 1500, 3000].map((ms) => window.setTimeout(tryPlay, ms));
-
-    return () => {
-      disposed = true;
-      for (const id of timers) window.clearTimeout(id);
-      for (const ev of mediaEvents) video.removeEventListener(ev, onMediaEvent);
-      video.removeEventListener("pause", onPause);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", onGesture);
-      for (const ev of gestureEvents) {
-        window.removeEventListener(ev, onGesture, { capture: true });
-      }
-    };
-  }, [videoRef]);
-}
-
-/**
  * 스크롤 연동 연출 — CSS 변수와 rAF만 쓴다. 스크롤마다 React 상태를 바꾸지 않으므로
  * 리렌더가 없고, 바뀌는 속성은 opacity · transform(합성 레이어)뿐이다.
  *
- *  ① `--landing-curtain` 0→1 : 히어로가 화면을 덮는 첫 구간에서 지구본 영상이
+ *  ① `--landing-curtain` 0→1 : 히어로가 화면을 덮는 첫 구간에서 ISS 지구 배경이
  *     어두워지며 사라진다. 다시 위로 스크롤하면 그대로 복귀한다.
  *  ② `--landing-fill` 0→1 : 선언문 섹션이 화면에 고정된 동안 문장이 한 구절씩 켜진다.
  *  ③ `--stack-recede` 0→1 : 다음 카드가 다가올수록 이전 카드가 살짝 뒤로 물러난다.
  *
- * `prefers-reduced-motion: reduce`이면 스크롤 연출을 멈추고 정적 상태(영상 그대로,
- * 문장 전부 켜짐, 카드 확대 없음)로 둔다. 영상 자동재생 자체는 끊지 않는다.
+ * `prefers-reduced-motion: reduce`이면 스크롤 연출을 멈추고 정적 상태(배경 그대로,
+ * 문장 전부 켜짐, 카드 확대 없음)로 둔다.
  */
 function useLandingScrollStage(
   containerRef: RefObject<HTMLDivElement | null>,
@@ -694,7 +591,7 @@ function useLandingScrollStage(
       const rect = container.getBoundingClientRect();
       const vh = container.clientHeight || window.innerHeight || 1;
 
-      // ① 스크롤 커튼 — 히어로가 덮일 때까지 지구본 영상이 어두워지고 사라진다
+      // ① 스크롤 커튼 — 히어로가 덮일 때까지 ISS 지구 배경이 어두워지고 사라진다
       const curtain = clamp01(container.scrollTop / (vh * 0.85));
       stage.style.setProperty("--landing-curtain", curtain.toFixed(4));
 
@@ -751,12 +648,15 @@ export function keepDottedPhrases(text: string): string {
  * 등불·메인 UI 직전 — 언어를 한 번도 확정하지 않은 방문자를 막는다.
  * caution을 스킵한 재방문·개발 기본 ko에도 적용.
  *
- * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 피그마 시안의 풀스크린 360° 지구본 히어로다.
- * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
+ * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 풀스크린 지구 히어로다.
+ * 2026-12-31 — 배경을 360° 지구본 영상에서 ISS(국제우주정거장)에서 내려다본 지구 정지 컷
+ * (`landingHeroImage.ts`: WebP 71KB + JPEG 폴백 113KB)으로 바꿨다. 칠흑 우주· 얇은 푸른 대기 띠·
+ * 깊은 네이비 바다·호박빛 야간 불빛이 승인 시안이다.
+ * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구가 화면을 온전히 채운다. 그 위에 얇은
  * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·`CrossCheckGlobe` 이름·표어, 정중앙 C안 위성
  * 궤도 엠블럼 심볼 단독(2026-12-21, `VerdictGlobeEmblemSymbol` 48~56px — 글자 없이 로고만,
  * 밝은 글로우 없이 어두운 슬레이트 음영 위에 묵직하게 가라앉힌 다크 톤), 우 ● TERMINAL READY. 하단은
- * 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트.
+ * 「영상 소리」 토글, 한/영 입장 버튼, 스크롤 힌트.
  * 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)라 좌우 폭이 달라도 엠블럼이
  * 정확히 화면 한가운데에 선다. 중앙 블록은 `pointer-events-none`이고, 768~1023px에서는
  * 표어와 `ACCESS / 01`을 감춰 중앙과 겹치지 않게 한다. 768px 미만 컴팩트 게이트에는
@@ -768,12 +668,10 @@ export function keepDottedPhrases(text: string): string {
  * 그리고 다크 베이스에 앰버 한 점(면적 5% 이하)으로만 낸다.
  * 768px 미만 모바일은 기존 한/영 선택 창을 그대로 둔다.
  * 랜딩이 떠 있는 동안 본 지구본의 속보·전술 사운드는 `holdLandingSound()`로 잠근다.
- * 배경 영상은 항상 무음으로 자동재생·무한 루프하고, Web Audio `LandingLoopAudio`가
+ * 배경 지구는 정지 컷 한 장이라 자동재생 정책·디코더와 무관하고, Web Audio `LandingLoopAudio`가
  * 28.5초 첩보 스릴러·냉전 해군 작전실 톤 무결점 루프 BGM을 표본 단위로 재생한다. 페이지 로드 즉시 자동재생을 시도하고(2026-12-21 지시),
  * 자동재생 정책으로 막힌 브라우저에서는 랜딩 화면 어디든 첫 사용자 제스처(스크롤 wheel·touchmove 포함)가
  * 들어오는 즉시 잠금이 풀려 울린다. `영상 소리` 단추는 명시적 음소거 토글이다.
- * 배경 영상은 모션 줄이기 설정과 무관하게 항상 무음 자동재생한다(2026-12-20 지시 —
- * 움직이지 않는 첫 화면을 멈춘 것으로 보고, 열리자마자 자동으로 움직여야 한다).
  */
 export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps) {
   /** 언어 선택 게이트 — 고르지 않고 빠져나갈 수 없다 (P1-7) */
@@ -806,43 +704,16 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   }));
   const heroViewCard = viewCards[0]!;
   const sideViewCards = viewCards.slice(1);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
   /** 자동재생이 기본(2026-12-21 지시) — 사용자가 명시적으로 음소거를 누르면 false로 바뀐다 */
   const [videoSoundOn, setVideoSoundOn] = useState(true);
   /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
   const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
-  /** 영상 화질 트랙 — 첫 렌더부터 기기·회선에 맞는 트랙으로 시작한다. 데스크톱 기본 1080p, 모바일·절약 데이터·저속 회선은 720p */
-  const [videoTier, setVideoTier] = useState<LandingVideoTier>(initialLandingVideoTier);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
 
-  // 기기·회선 자동 감지 — 고사양·고해상도일수록 높은 화질(1080p/1440p/2160p) 트랙을 고른다.
-  // (SSR처럼 감지 전 기본값으로 그려진 경우를 대비해 마운트 직후 한 번 더 맞춘다)
-  useEffect(() => {
-    setVideoTier(detectLandingVideoTier());
-  }, []);
-
-  // 재생 중 오류(트랙 로드 실패·디코딩 실패)가 나면 한 단계 아래 트랙으로 안전 폴백한다
-  const handleVideoError = useCallback(() => {
-    setVideoTier((current) => previousLandingVideoTier(current) ?? current);
-  }, []);
-
-  // 영상 요소가 문서에 붙는 순간 muted 속성까지 박아 둔다 (React는 프로퍼티만 넣는다)
-  const handleVideoRef = useCallback((el: HTMLVideoElement | null) => {
-    videoRef.current = el;
-    if (!el) return;
-    el.defaultMuted = true;
-    el.muted = true;
-    el.setAttribute("muted", "");
-    el.setAttribute("playsinline", "");
-    el.setAttribute("webkit-playsinline", "");
-    el.playsInline = true;
-  }, []);
-
-  useLandingVideoAutoplay(videoRef);
   useLandingScrollStage(dialogRef, stageRef, !isCompactViewport);
 
   const getLoopAudio = useCallback(() => {
@@ -985,10 +856,10 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       data-language-gate="hero"
     >
       <div ref={stageRef} className="landing-terminal-stage relative" data-landing-stage>
-        {/* ── 히어로 (sticky 75vh, 최소 580px) — 지구본이 첫 화면을 채우고, 아래에 SEC 00-A가 살짝 피크한다. 커튼이 위로 덮는다 ── */}
+        {/* ── 히어로 (sticky 75vh, 최소 580px) — ISS 시선의 지구 배경이 첫 화면을 채우고, 아래에 SEC 00-A가 살짝 피크한다. 커튼이 위로 덮는다 ── */}
         <section
           className="sticky top-0 z-0 h-[75vh] min-h-[580px] flex flex-col overflow-hidden bg-[#02040a]"
-          aria-label="CrossCheckGlobe 360° landing hero"
+          aria-label="CrossCheckGlobe ISS Earth landing hero"
           data-landing-hero
         >
           {/* 상단 1px 헤어라인 빛 반사 — 터미널 프레임의 조명 */}
@@ -997,26 +868,31 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             aria-hidden="true"
           />
           <div className="landing-terminal-hero-media pointer-events-none absolute inset-0">
-            {/* 배경 영상 — 항상 무음. 재생 보강은 useLandingVideoAutoplay, 소리는 Web Audio 루프가 맡는다 */}
-            <video
-              ref={handleVideoRef}
-              className="absolute inset-0 h-full w-full object-cover"
-              src={landingVideoSrcForTier(videoTier)}
-              poster={LANDING_GLOBE_POSTER_SRC}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              disablePictureInPicture
-              aria-hidden="true"
-              data-landing-globe-video
-              data-landing-video-tier={videoTier}
-              onError={handleVideoError}
-            />
-            {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
+            {/* 배경 — ISS(국제우주정거장)에서 내려다본 지구 정지 컷(2026-12-31 승인 시안).
+                WebP 71KB를 먼저 주고, 못 읽는 브라우저는 같은 장면의 JPEG 폴백(113KB)을 받는다.
+                예전 360° 지구본 영상은 디코더·자동재생 정책이 필요했고 톤도 달라 히어로에서 내렸다. */}
+            {/* fetchpriority는 React 18이 camelCase를 모른다 — 소문자 속성을 직접 박아 경고 없이 LCP 우선순위를 준다 */}
+            <picture>
+              <source srcSet={LANDING_HERO_IMAGE_WEBP_SRC} type="image/webp" />
+              <img
+                src={LANDING_HERO_IMAGE_FALLBACK_SRC}
+                alt={LANDING_HERO_IMAGE_ALT}
+                aria-hidden="true"
+                width={LANDING_HERO_IMAGE_WIDTH}
+                height={LANDING_HERO_IMAGE_HEIGHT}
+                draggable={false}
+                decoding="async"
+                {...({ fetchpriority: "high" } as Record<string, string>)}
+                className="absolute inset-0 h-full w-full select-none object-cover object-center"
+                data-landing-iss-hero
+              />
+            </picture>
+            {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구는 그대로 */}
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#02040a]/95 via-[#02040a]/55 to-transparent" />
+            {/* ISS 컷 왼쪽 아래(한반도·중국 연안)는 낮 지형이라 밝다 — 히어로 문구·버튼이 서는 왼쪽 아래만
+                옅게 눌러 흰 글씨·앰버 버튼의 대비를 유지한다(가운데·오른쪽 지구는 건드리지 않는다) */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_62%_58%_at_0%_100%,rgba(2,4,10,0.62)_0%,rgba(2,4,10,0.34)_42%,rgba(2,4,10,0)_72%)]" />
           </div>
           {/* 스크롤 진행에 맞춰 지구본을 어둡게 덮는 막 (opacity만 바뀐다) */}
           <div className="landing-terminal-hero-shade pointer-events-none absolute inset-0" aria-hidden="true" />

@@ -4,11 +4,13 @@ import {
   CLOUD_SHELL_LAYER_ID,
   CLOUD_SHELL_MIN_TILES,
   CLOUD_SHELL_RADIUS,
+  CLOUD_SHELL_TERRAIN_OPACITY_SCALE,
   CLOUD_SHELL_TEXTURE_PX,
   CloudShellLayer,
   applyCloudShell,
   buildCloudShellCanvas,
   cloudShellOpacity,
+  cloudShellOpacityFor,
   cloudShellTileUrls,
   removeCloudShell,
 } from "./cloudShell";
@@ -43,17 +45,22 @@ describe("구름 껍데기", () => {
   });
 
   it("줌 불투명도는 멀리서 가장 짙고 3.6에서 0이 되며 평면 구름과 이어진다", () => {
-    expect(cloudShellOpacity(0)).toBeGreaterThan(0.5);
+    // 2026-12-31 ISS 톤 — 두꺼운 흰 구름을 덜어 최대 0.4 (예전 0.55)
+    expect(cloudShellOpacity(0)).toBeGreaterThan(0.3);
+    expect(cloudShellOpacity(0)).toBeLessThanOrEqual(0.4);
     expect(cloudShellOpacity(2.4)).toBeLessThan(cloudShellOpacity(2));
     expect(cloudShellOpacity(3.6)).toBe(0);
     expect(cloudShellOpacity(8)).toBe(0);
     expect(cloudShellOpacity(Number.NaN)).toBeGreaterThan(0);
+    // 지형(위성) 모드에서는 배수만큼 더 옅게
+    expect(cloudShellOpacityFor(0, true)).toBeCloseTo(cloudShellOpacity(0) * CLOUD_SHELL_TERRAIN_OPACITY_SCALE, 6);
+    expect(cloudShellOpacityFor(0, true)).toBeLessThan(cloudShellOpacityFor(0, false));
     // 껍데기가 줄어드는 만큼 평면 구름이 올라온다(합이 크게 꺼지지 않는다)
     expect(CLOUD_RASTER_OPACITY_WITH_SHELL[3]).toBe(2.4);
     expect(CLOUD_RASTER_OPACITY_WITH_SHELL[4]).toBe(0);
     for (const z of [2.4, 3, 3.6]) {
-      const raster = z <= 2.4 ? 0 : (0.45 * (z - 2.4)) / 1.2;
-      expect(raster + cloudShellOpacity(z)).toBeGreaterThan(0.3);
+      const raster = z <= 2.4 ? 0 : (0.3 * (z - 2.4)) / 1.2;
+      expect(raster + cloudShellOpacity(z)).toBeGreaterThan(0.25);
     }
   });
 
