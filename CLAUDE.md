@@ -119,6 +119,16 @@ DeepState와 MarineTraffic은 상업 이용에 허락이 필요해서 `DEEPSTATE
 - **테스트**: `ParchmentDossier.video.test.ts`, `FlashVideoChips.test.ts`(양피지 톤).
 - **한계**: 화면을 보지 못했다(샌드박스에 브라우저가 없다). 방송 5곳 영상 풀이라 군사 현장·한국 사건은 후보가 거의 안 붙을 수 있다. 36시간·낱말 겹침 기준은 시작값이다.
 
+## 싱크탱크 글과 연례 보고서 노트에 같은 기관 채널 영상을 붙인다 (2027-01-01, 필성 지시)
+
+필성 「영상 덜 붙인 곳은?」 → 「1번이랑 5번」. 5번이 싱크탱크 읽기 창(`ThinkTankReaderModal`)과 연례 보고서 노트(`AnnualReportNoteModal`)다.
+- **채널 열 곳**(`THINKTANK_VIDEO_FEEDS`, `videoFeedCatalog.ts`): CSIS·CFR·Carnegie·Crisis Group·Brookings·SIPRI·USGS·RUSI·IISS·ODNI. 채널 ID는 핸들 페이지의 RSS 링크에서 뽑고 피드 `<name>`이 기관과 같은 것까지 확인했다(2027-01-01, 15건씩 받음). ODNI는 `@ODNI` 핸들이 영화 채널(Captive State)이라 `@ODNIgov`를 썼다. Chatham House·Atlantic Council·USCC는 채널을 확인하지 못해 뺐고, ISW는 피드가 1건뿐이라 뺐다. 더할 때도 피드 이름을 읽어 확인한다.
+- **서버**: `/api/thinktank-videos`(`buildThinkTankVideoStream`, 채널마다 최근 6건, 인스턴스 메모리 30분·엣지 30분). 새 유료 호출·번역·LLM은 없다.
+- **고르기**(`thinkTankVideoMatch.ts`): 글·보고서의 기관 표기(`thinkTankKeyForOrg`)가 위 열 곳에 닿을 때만, 그 기관 채널의 영상만 쓴다. 제목이 글과 낱말로 겹치고 게시가 120일 안이면 «비슷한 영상», 없으면 그 채널의 90일 안 최신 2건을 «최신 영상»으로 붙이고 문구로 어느 쪽인지 밝힌다. 연례 보고서에는 발행 시각이 없어 늘 최신 영상이다.
+- **화면**: `OrgVideoStrip`이 `FlashVideoChips`(양피지 톤, 안내 문구 `note`)로 그린다. 눌러야 youtube-nocookie로 재생하고 영상은 저장하지 않는다. 후보가 없으면 칸 자체를 그리지 않는다. 영상이 그 글·보고서를 해설한다는 보장은 없다고 적는다.
+- **테스트**: `thinkTankVideoMatch.test.ts`, `thinktank-videos/route.test.ts`, `OrgVideoStrip.test.ts`.
+- **한계**: 화면을 보지 못했다(샌드박스에 브라우저가 없다). 120일·90일·2건·30분은 시작값이다. 기관 표기를 정규식으로 읽어서 목록 밖 기관과 표기가 다른 글에는 붙지 않는다.
+
 ## 상황실 영상 칸은 공식 채널 최신 업로드로 갱신된다 (2026-12-31, 필성 지시)
 
 필성 「상황실은 맨날 22개더라」 → 「22개 고정은 영상이야」 「상시 업글해줘」. 상황실 영상 칸(`renderVideoStrip`)이 `situationRoomVideos()`(`intelVideos.ts`에 사람이 골라 넣은 정적 목록) 하나라서 숫자가 늘 같았다.

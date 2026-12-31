@@ -12,11 +12,14 @@ export function FlashVideoChips({
   videos,
   en,
   tone = "terminal",
+  note,
 }: {
   videos: readonly VideoNewsItem[];
   en: boolean;
   /** terminal = 어두운 속보 창, parchment = 양피지 사건 파일 */
   tone?: "terminal" | "parchment";
+  /** 안내 문구를 바꿔야 할 때(싱크탱크 영상처럼 사건 영상 후보가 아닌 경우) */
+  note?: { ko: string; en: string };
 }) {
   const paper = tone === "parchment";
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -28,9 +31,13 @@ export function FlashVideoChips({
         className={`mb-1 text-micro leading-snug ${paper ? "text-[#665E50]" : "font-mono text-cv-termMuted"}`}
         data-flash-video-note
       >
-        {en
-          ? "Possibly related broadcast video · matched by title, not confirmed as footage of this event"
-          : "관련 영상 후보 · 제목이 비슷한 방송 영상이며 이 사건의 현장 영상인지는 확인되지 않았습니다"}
+        {note
+          ? en
+            ? note.en
+            : note.ko
+          : en
+            ? "Possibly related broadcast video · matched by title, not confirmed as footage of this event"
+            : "관련 영상 후보 · 제목이 비슷한 방송 영상이며 이 사건의 현장 영상인지는 확인되지 않았습니다"}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {videos.map((v) => (
