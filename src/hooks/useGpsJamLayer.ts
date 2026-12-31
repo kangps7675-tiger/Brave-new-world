@@ -11,6 +11,7 @@ import type {
 } from "@/lib/gpsJamRealtime";
 import { stableStringify } from "@/lib/pollingDedupe";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 지도에 그리는 재밍 구역 피처 — 등급별로 셀을 합친 단일 구역(`buildGpsJamAreas`).
@@ -109,8 +110,7 @@ export function useGpsJamLayer(opts: { enabled: boolean }) {
       return;
     }
     void load();
-    const id = window.setInterval(() => void load(), FETCH_MS);
-    return () => window.clearInterval(id);
+    return visibleInterval(() => void load(), FETCH_MS);
   }, [enabled, load]);
 
   /**

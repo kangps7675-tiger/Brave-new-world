@@ -2844,7 +2844,7 @@ function GlobeDashboardView({
     }
     togglePref("showDiplomaticTension", v);
   };
-  const setShowCityLabels = (v: boolean) => togglePref("showCityLabels", v);
+  const setShowCityLabels = useCallback((v: boolean) => togglePref("showCityLabels", v), [togglePref]);
   /** 구름 — 배경 분위기 레이어, 다른 토글을 건드리지 않는다 */
   const setShowClouds = (v: boolean) => togglePref("showClouds", v);
   const setShowCelestial = (v: boolean) => togglePref("showCelestial", v);
@@ -2873,7 +2873,7 @@ function GlobeDashboardView({
   const setShowMilitaryBases = (v: boolean) => togglePref("showMilitaryBases", v);
   const setShowAlliedBlocs = (v: boolean) => togglePref("showAlliedBlocs", v);
   const setShowFactionColors = (v: boolean) => togglePref("showFactionColors", v);
-  const setFactionMode = (mode: FactionMode) => togglePref("factionMode", mode);
+  const setFactionMode = useCallback((mode: FactionMode) => togglePref("factionMode", mode), [togglePref]);
   const setShowCstoBloc = (v: boolean) => togglePref("showCstoBloc", v);
   const setShowRokMilitaryBases = (v: boolean) => togglePref("showRokMilitaryBases", v);
   const setShowJapanMilitaryBases = (v: boolean) => togglePref("showJapanMilitaryBases", v);
@@ -2917,12 +2917,12 @@ function GlobeDashboardView({
   const setShowAirTraffic = (v: boolean) => {
     togglePref("showAirTraffic", v);
   };
-  const setShowUsCarriers = (v: boolean) => togglePref("showUsCarriers", v);
+  const setShowUsCarriers = useCallback((v: boolean) => togglePref("showUsCarriers", v), [togglePref]);
   const setShowWeeklyShipMoves = (v: boolean) => togglePref("showWeeklyShipMoves", v);
   const setShowReefWatch = (v: boolean) => togglePref("showReefWatch", v);
   const setShowSpaceLaunches = (v: boolean) => togglePref("showSpaceLaunches", v);
   const setShowReconSatellites = (v: boolean) => togglePref("showReconSatellites", v);
-  const setShowGpsInterference = (v: boolean) => togglePref("showGpsInterference", v);
+  const setShowGpsInterference = useCallback((v: boolean) => togglePref("showGpsInterference", v), [togglePref]);
   const setShowIntelHotspots = (v: boolean) => togglePref("showIntelHotspots", v);
   const setShowAiDataCenters = (v: boolean) => togglePref("showAiDataCenters", v);
   const setShowEconomicCenters = (v: boolean) => togglePref("showEconomicCenters", v);
@@ -2991,7 +2991,7 @@ function GlobeDashboardView({
   const setShowEastAsiaAdiz = (v: boolean) => togglePref("showEastAsiaAdiz", v);
   const setShowIslandChains = (v: boolean) => togglePref("showIslandChains", v);
   const setShowAxisNetwork = (v: boolean) => togglePref("showAxisNetwork", v);
-  const setShowBriTradeConnectivity = (v: boolean) => togglePref("showBriTradeConnectivity", v);
+  const setShowBriTradeConnectivity = useCallback((v: boolean) => togglePref("showBriTradeConnectivity", v), [togglePref]);
   const setShowGtaInterventions = (v: boolean) => togglePref("showGtaInterventions", v);
   const setShowStrategicCorridors = (v: boolean) => togglePref("showStrategicCorridors", v);
   const setShowAlliedLogisticsCorridors = (v: boolean) =>
@@ -2999,7 +2999,7 @@ function GlobeDashboardView({
   const setShowSanctionsEvasionCorridors = (v: boolean) =>
     togglePref("showSanctionsEvasionCorridors", v);
   const setShowSesChip = (v: boolean) => togglePref("showSesChip", v);
-  const setShowUsDfcSupplyChain = (v: boolean) => togglePref("showUsDfcSupplyChain", v);
+  const setShowUsDfcSupplyChain = useCallback((v: boolean) => togglePref("showUsDfcSupplyChain", v), [togglePref]);
 
   const showGdeltLayers =
     viewerChromePreset.fetchGdelt &&
@@ -3017,7 +3017,7 @@ function GlobeDashboardView({
     showNorthKoreaMissileTests;
   const shouldFetchGdeltFeed =
     viewerChromePreset.fetchGdelt && (showGdeltLayers || fetchGdeltForNeonIncidents);
-  const setLabelLanguage = (v: LabelLanguage) => togglePref("labelLanguage", v);
+  const setLabelLanguage = useCallback((v: LabelLanguage) => togglePref("labelLanguage", v), [togglePref]);
   const confirmLabelLanguage = useCallback(
     (lang: LabelLanguage) => {
       togglePref("labelLanguage", lang);
@@ -9126,6 +9126,240 @@ function GlobeDashboardView({
     setLandPanelOpen(flags.landPanelOpen);
   }, [frontView, maritimeView]);
 
+  /* ── 크롬·호스트 memo 경계 (2026-12-31 잔존 리렌더 감사 §6-3) ─────────────
+   * DashboardOverlayHost · GeopoliticsChrome 4종 · GeoeconomicsChrome · LayerPanelHost · HoverCardLayer 는
+   * 모두 memo로 감쌌다. memo 자식에 렌더마다 새로 만들어지는 화살표·객체·JSX 노드를 넘기면
+   * 참조가 달라져 memo가 그대로 풀리므로, 넘기는 콜백·객체·노드를 여기서 고정 참조로 만든다.
+   * 클릭·호버 같은 이벤트에서만 불리는 콜백은 useStableCallback으로 최신 클로저를 부른다.
+   */
+  const onArmsCloseStable = useStableCallback(() => {
+    clearHubBriefTimer();
+    setHubBriefOpen(false);
+    clearRegionNavSelection();
+  });
+  const onRegimeSelectEpisodeStable = useStableCallback((episode: FrictionEpisode) => {
+    clearFrictionEpisodeTimer();
+    setRegimeSelectedEpisodeId(episode.id);
+    setFrictionEpisodeBrief(null);
+    flyTo(
+      episodeLat(episode),
+      episodeLng(episode),
+      altitudeFromEpisodeZoom(episode.zoom),
+      1100,
+      { pitch: episode.pitch, bearing: episode.bearing },
+    );
+    const deep = frictionDeepDoc(episode.id);
+    setFrictionActiveStageId(deep?.stages[0]?.id ?? null);
+    frictionEpisodeTimerRef.current = setTimeout(() => {
+      frictionEpisodeTimerRef.current = null;
+      setFrictionEpisodeBrief(episode);
+    }, 750);
+  });
+  const onOpenFrictionBriefStable = useStableCallback(() =>
+    setFrictionEpisodeBrief(activeFrictionEpisode),
+  );
+  const onBackToFrictionListStable = useStableCallback(() => {
+    setFrictionEpisodeBrief(null);
+    setRegimeSelectedEpisodeId(null);
+    setFrictionActiveStageId(null);
+  });
+  const onLivingTaiwanCloseStable = useStableCallback(() => setLivingTaiwanOpen(false));
+  const onLivingTaiwanFlyToMapStable = useStableCallback(
+    (lat: number, lng: number, altitude: number) => {
+      if (!showWarZones) togglePref("showWarZones", true);
+      if (!showChinaTaiwanIncidents) togglePref("showChinaTaiwanIncidents", true);
+      flyTo(lat, lng, altitude);
+    },
+  );
+  const onCloseDisputeLegendStable = useStableCallback(() => setShowDisputeLegendPanel(false));
+  const onReopenDisputeLegendStable = useStableCallback(() => setShowDisputeLegendPanel(true));
+  const onCloseGdeltPanelStable = useStableCallback(() => setShowGdeltAlertPanel(false));
+  const onCloseLocalPanelStable = useStableCallback(() => setShowLocalAlertPanel(false));
+  const handleAlertSelectStable = useStableCallback(handleAlertSelect);
+  const handleRegionEventSelectStable = useStableCallback(handleRegionEventSelect);
+  const flyToTheaterDetailStable = useStableCallback(flyToTheaterDetail);
+  const onSidebarFlyToCoordsStable = useStableCallback(
+    (lat: number, lng: number, altitude?: number) => flyTo(lat, lng, altitude ?? 0.72),
+  );
+  const onCloseEconNavSelectionStable = useStableCallback(() => {
+    setEconNavSelection(null);
+    setEconNewsPanelReveal(false);
+  });
+  const onEconRegionOpenIntelStable = useStableCallback(() => {
+    setEconNavSelection(null);
+    setEconNewsPanelReveal(false);
+    openIntelSheet({ theater: "all", tab: "news" });
+  });
+  const onEconRegionFlyToMapStable = useStableCallback((target: MapFlyTarget) => {
+    setEconNavSelection(null);
+    setEconNewsPanelReveal(false);
+    handleIntelFlyTo(target);
+  });
+  const openIntelSheetStable = useStableCallback(openIntelSheet);
+  const onCloseFrictionBriefStable = useStableCallback(() => setFrictionEpisodeBrief(null));
+  const onCloseShipMovementBriefStable = useStableCallback(() => {
+    setShipMovesBriefTrack(null);
+    setShipMovesBriefFocusId(null);
+  });
+  const onCarrierHoverEndStable = useStableCallback(() => setHoveredCarrier(null));
+  const onOpenLayerModePickerStable = useStableCallback(() => {
+    closeLeftPanel();
+    openModePickerManual();
+  });
+  const onRefreshAisStable = useStableCallback(() => startTransition(() => void refreshAis()));
+  const onForceSyncStable = useStableCallback(() => {
+    startTransition(() => {
+      setSyncBusy(true);
+      void forceSync().finally(() => setSyncBusy(false));
+    });
+  });
+  const layerScenarioPresets = useMemo(
+    () =>
+      scenarioPresetsForMode(viewerMode).filter(
+        (preset) =>
+          viewerMode !== "conflict" || ["taiwan", "hormuz", "ukraine", "korea"].includes(preset.id),
+      ),
+    [viewerMode],
+  );
+  const onDismissTensionSpikeStable = useStableCallback(() => {
+    dismissTensionSpike();
+    markHotTheaterSessionApplied();
+  });
+  const onDismissUxGuideBriefStable = useStableCallback(() => setUxGuideBrief(null));
+  const onBreakingFlashDrillStable = useMemo(() => {
+    const gate = breakingFlashGate;
+    return gate ? () => openIntelDrill(gate) : undefined;
+  }, [breakingFlashGate, openIntelDrill]);
+  const onBreakingFlashGoToLocationStable = useStableCallback(() =>
+    runBreakingFlashGoToLocation({
+      breakingFlash,
+      labelLanguage,
+      incidentEntryAltitude: INCIDENT_ENTRY_ALT,
+      revealIncidentEnergyPipelines,
+      dismissBreakingFlash,
+      switchToObserveAndFly,
+    }),
+  );
+  const onBreakingFlashGoToPointStable = useStableCallback((lat: number, lng: number) =>
+    runBreakingFlashGoToPoint(
+      {
+        breakingFlash,
+        labelLanguage,
+        incidentEntryAltitude: INCIDENT_ENTRY_ALT,
+        revealIncidentEnergyPipelines,
+        dismissBreakingFlash,
+        switchToObserveAndFly,
+      },
+      lat,
+      lng,
+    ),
+  );
+  const onExerciseFlyToStable = useStableCallback(() => {
+    if (!exerciseBriefing) return;
+    flyTo(exerciseBriefing.lat, exerciseBriefing.lng, 0.85, 900);
+  });
+  const onChokepointStressFlyToStable = useStableCallback(() => {
+    if (!chokepointStressBriefing) return;
+    flyTo(chokepointStressBriefing.lat, chokepointStressBriefing.lng, 0.72, 900);
+  });
+  const timeScrubberOnChangeStable = useStableCallback((date: string) =>
+    setViewAsOf(date === todayUtc ? null : date),
+  );
+  const timeScrubberOnGoTodayStable = useStableCallback(() => setViewAsOf(null));
+  const timeScrubberNode = useMemo(
+    () => ({
+      asOf: effectiveAsOf,
+      today: todayUtc,
+      availableDates: rankAvailableDates,
+      onChange: timeScrubberOnChangeStable,
+      onGoToday: timeScrubberOnGoTodayStable,
+    }),
+    [
+      effectiveAsOf,
+      todayUtc,
+      rankAvailableDates,
+      timeScrubberOnChangeStable,
+      timeScrubberOnGoTodayStable,
+    ],
+  );
+  const telemetryFlyToStable = useStableCallback((lat: number, lng: number) =>
+    flyTo(lat, lng, 0.62, 900),
+  );
+  const onOpenFlashMarketStable = useStableCallback((marketId: string) =>
+    setPredictFocusId(marketId),
+  );
+  const liveTelemetryNode = useMemo(
+    () => (
+      <>
+        {/* 새 소식이 들어오면 화면 테두리가 먼저 반응한다 — 지도 위에 겹치는 고정 층이라 이 자리에서 띄운다 */}
+        {!mobileFlashBlocked ? (
+          <FlashAlertOverlay
+            lang={labelLanguage}
+            suspended={flashBootHold}
+            onFlyTo={telemetryFlyToStable}
+            onOpenBreakingDossier={openAlertDossier}
+            onOpenMarket={onOpenFlashMarketStable}
+          />
+        ) : null}
+        <LiveTelemetryStrip
+          lang={labelLanguage}
+          compact={isCompactUi}
+          counts={liveTelemetryCounts}
+          onFlyTo={telemetryFlyToStable}
+        />
+        {deferredHeavyReady ? <PipelineHealthStrip lang={labelLanguage} /> : null}
+      </>
+    ),
+    [
+      mobileFlashBlocked,
+      labelLanguage,
+      flashBootHold,
+      telemetryFlyToStable,
+      openAlertDossier,
+      onOpenFlashMarketStable,
+      isCompactUi,
+      liveTelemetryCounts,
+      deferredHeavyReady,
+    ],
+  );
+  const onHideHudStable = useStableCallback(() => setHudHidden(toggleHudHidden));
+  const externalLayerChipsNode = useMemo(
+    () => (
+      <ExternalLayerChips
+        lang={labelLanguage}
+        prefs={draftPrefs}
+        onToggle={togglePref}
+        mode={isLiveViewer ? "live" : isEconomyViewer ? "economy" : "conflict"}
+        onHideHud={onHideHudStable}
+        compact={isCompactUi}
+        basemapMode={basemapMode}
+        onBasemapModeChange={handleBasemapModeChange}
+        factionMode={parseFactionMode(draftPrefs.factionMode)}
+        onFactionModeChange={setFactionMode}
+      />
+    ),
+    [
+      labelLanguage,
+      draftPrefs,
+      togglePref,
+      isLiveViewer,
+      isEconomyViewer,
+      onHideHudStable,
+      isCompactUi,
+      basemapMode,
+      handleBasemapModeChange,
+      setFactionMode,
+    ],
+  );
+  const onDismissPurposeJobStable = useStableCallback(() => setPurposeJobForced(false));
+  const onLangChoiceConfirmedStable = useStableCallback(() => setLangChoiceDone(true));
+  /** useModeSceneHandlers는 일반 함수 선언을 돌려주므로 이벤트 콜백으로만 고정 참조를 만든다 */
+  const handleModeApplyStable = useStableCallback(handleModeApply);
+  const handleCustomLayerApplyStable = useStableCallback(handleCustomLayerApply);
+  const confirmPurposeJobStable = useStableCallback(confirmPurposeJob);
+  const handleDomainSelectStable = useStableCallback(handleDomainSelect);
+  const handleModePickerCancelStable = useStableCallback(handleModePickerCancel);
+
   return (
     <LocaleProvider lang={labelLanguage}>
     <main
@@ -9289,49 +9523,20 @@ function GlobeDashboardView({
         axisArmsPayload={axisArmsPayload}
         hubBriefOpen={hubBriefOpen}
         labelLanguage={labelLanguage}
-        onArmsClose={() => {
-          clearHubBriefTimer();
-          setHubBriefOpen(false);
-          clearRegionNavSelection();
-        }}
+        onArmsClose={onArmsCloseStable}
         regimeSelectedEpisodeId={regimeSelectedEpisodeId}
-        onRegimeSelectEpisode={(episode) => {
-          clearFrictionEpisodeTimer();
-          setRegimeSelectedEpisodeId(episode.id);
-          setFrictionEpisodeBrief(null);
-          flyTo(
-            episodeLat(episode),
-            episodeLng(episode),
-            altitudeFromEpisodeZoom(episode.zoom),
-            1100,
-            { pitch: episode.pitch, bearing: episode.bearing },
-          );
-          const deep = frictionDeepDoc(episode.id);
-          setFrictionActiveStageId(deep?.stages[0]?.id ?? null);
-          frictionEpisodeTimerRef.current = setTimeout(() => {
-            frictionEpisodeTimerRef.current = null;
-            setFrictionEpisodeBrief(episode);
-          }, 750);
-        }}
+        onRegimeSelectEpisode={onRegimeSelectEpisodeStable}
         onExitHistoryImmersion={exitHistoryImmersion}
         historyImmersionActive={historyImmersionActive}
         activeFrictionEpisode={activeFrictionEpisode}
         frictionActiveStageId={frictionActiveStageId}
         onSelectFrictionStage={selectFrictionStage}
-        onOpenFrictionBrief={() => setFrictionEpisodeBrief(activeFrictionEpisode)}
-        onBackToFrictionList={() => {
-          setFrictionEpisodeBrief(null);
-          setRegimeSelectedEpisodeId(null);
-          setFrictionActiveStageId(null);
-        }}
+        onOpenFrictionBrief={onOpenFrictionBriefStable}
+        onBackToFrictionList={onBackToFrictionListStable}
         isEconomyViewer={isEconomyViewer}
         livingTaiwanOpen={livingTaiwanOpen}
-        onLivingTaiwanClose={() => setLivingTaiwanOpen(false)}
-        onLivingTaiwanFlyToMap={(lat, lng, altitude) => {
-          if (!showWarZones) togglePref("showWarZones", true);
-          if (!showChinaTaiwanIncidents) togglePref("showChinaTaiwanIncidents", true);
-          flyTo(lat, lng, altitude);
-        }}
+        onLivingTaiwanClose={onLivingTaiwanCloseStable}
+        onLivingTaiwanFlyToMap={onLivingTaiwanFlyToMapStable}
         selectedAxisLink={selectedAxisLink}
         onAxisLinkDismiss={dismissAxisLink}
         onAxisLinkHubBrief={axisLinkOpenHub}
@@ -9808,7 +10013,7 @@ function GlobeDashboardView({
         intelSheetOpen={intelSheetOpen}
         showLeftPanel={showLeftPanel}
         theaterFocusConfig={theaterFocusConfig}
-        onTheaterDetailClick={flyToTheaterDetail}
+        onTheaterDetailClick={flyToTheaterDetailStable}
         ukraineFrontLegendEngaged={ukraineFrontLegendEngaged}
         showUkraineControl={showUkraineControl}
         ukraineControlDate={ukraineControlDate}
@@ -9816,8 +10021,8 @@ function GlobeDashboardView({
         showAnyDisputeOverlay={showAnyDisputeOverlay}
         showDisputeLegendPanel={showDisputeLegendPanel}
         isUkraineTheaterFocus={isUkraineTheaterFocus}
-        onCloseDisputeLegend={() => setShowDisputeLegendPanel(false)}
-        onReopenDisputeLegend={() => setShowDisputeLegendPanel(true)}
+        onCloseDisputeLegend={onCloseDisputeLegendStable}
+        onReopenDisputeLegend={onReopenDisputeLegendStable}
         telegramMiniPanelVisible={telegramMiniPanelVisible}
         telegramAlerts={telegramAlerts}
         telegramLive={telegramLive}
@@ -9833,12 +10038,12 @@ function GlobeDashboardView({
         gdeltLoading={gdeltLoading}
         gdeltError={gdeltError}
         onGdeltAlertSelect={handleGdeltAlertSelect}
-        onCloseGdeltPanel={() => setShowGdeltAlertPanel(false)}
+        onCloseGdeltPanel={onCloseGdeltPanelStable}
         localDisputeAlerts={localDisputeAlerts}
         isLoading={isLoading}
         loadError={loadError}
-        onLocalAlertSelect={handleAlertSelect}
-        onCloseLocalPanel={() => setShowLocalAlertPanel(false)}
+        onLocalAlertSelect={handleAlertSelectStable}
+        onCloseLocalPanel={onCloseLocalPanelStable}
         labelLanguage={labelLanguage}
         showGdeltWar={showGdeltWar}
         showGdeltDiplomatic={showGdeltDiplomatic}
@@ -9848,7 +10053,7 @@ function GlobeDashboardView({
       />
         <HoverCardLayer
           blocked={showLeftPanel || Boolean(selected) || isCompactUi}
-          onCarrierHoverEnd={() => setHoveredCarrier(null)}
+          onCarrierHoverEnd={onCarrierHoverEndStable}
           showLayerHoverInfo={showLayerHoverInfo}
           hoveredChokepointStress={hoveredChokepointStress}
           showLogisticsStress={showLogisticsStress}
@@ -10078,44 +10283,19 @@ function GlobeDashboardView({
           },
           tension: {
             spike: tensionSpike,
-            onDismiss: () => {
-              dismissTensionSpike();
-              markHotTheaterSessionApplied();
-            },
+            onDismiss: onDismissTensionSpikeStable,
             onJump: onTensionSpikeJump,
           },
         })}
         uxGuideBrief={uxGuideBrief}
-        onDismissUxGuideBrief={() => setUxGuideBrief(null)}
+        onDismissUxGuideBrief={onDismissUxGuideBriefStable}
         {...buildOverlayHostBreakingEscalationProps({
           breakingFlash,
           onDismissBreakingFlash: dismissBreakingFlash,
           breakingFlashGrade: breakingFlashGate?.grade,
-          onBreakingFlashDrill: breakingFlashGate
-            ? () => openIntelDrill(breakingFlashGate)
-            : undefined,
-          onBreakingFlashGoToLocation: () =>
-            runBreakingFlashGoToLocation({
-              breakingFlash,
-              labelLanguage,
-              incidentEntryAltitude: INCIDENT_ENTRY_ALT,
-              revealIncidentEnergyPipelines,
-              dismissBreakingFlash,
-              switchToObserveAndFly,
-            }),
-          onBreakingFlashGoToPoint: (lat: number, lng: number) =>
-            runBreakingFlashGoToPoint(
-              {
-                breakingFlash,
-                labelLanguage,
-                incidentEntryAltitude: INCIDENT_ENTRY_ALT,
-                revealIncidentEnergyPipelines,
-                dismissBreakingFlash,
-                switchToObserveAndFly,
-              },
-              lat,
-              lng,
-            ),
+          onBreakingFlashDrill: onBreakingFlashDrillStable,
+          onBreakingFlashGoToLocation: onBreakingFlashGoToLocationStable,
+          onBreakingFlashGoToPoint: onBreakingFlashGoToPointStable,
           escalationOffer: null,
           onDismissEscalationOffer: dismissEscalationOffer,
         })}
@@ -10132,63 +10312,18 @@ function GlobeDashboardView({
           onDismissOffer: dismissExerciseOffer,
           onSetBriefing: setExerciseBriefing,
           onSetChokepointBriefing: setChokepointStressBriefing,
-          onExerciseFlyTo: () => {
-            if (!exerciseBriefing) return;
-            flyTo(exerciseBriefing.lat, exerciseBriefing.lng, 0.85, 900);
-          },
-          onChokepointFlyTo: () => {
-            if (!chokepointStressBriefing) return;
-            flyTo(chokepointStressBriefing.lat, chokepointStressBriefing.lng, 0.72, 900);
-          },
+          onExerciseFlyTo: onExerciseFlyToStable,
+          onChokepointFlyTo: onChokepointStressFlyToStable,
         })}
         gtiHeroSnapshot={wtiSnapshot}
         gtiHeroVisible={firstImpression.gtiHeroVisible}
-        timeScrubber={{
-          asOf: effectiveAsOf,
-          today: todayUtc,
-          availableDates: rankAvailableDates,
-          onChange: (date) => setViewAsOf(date === todayUtc ? null : date),
-          onGoToday: () => setViewAsOf(null),
-        }}
+        timeScrubber={timeScrubberNode}
         soundUnmuteReady={firstImpression.onboardingReady}
         globeRef={globeRef}
         intelStackRef={intelStackRef}
         layerPrefs={layerPrefs}
-        liveTelemetry={
-          <>
-            {/* 새 소식이 들어오면 화면 테두리가 먼저 반응한다 — 지도 위에 겹치는 고정 층이라 이 자리에서 띄운다 */}
-            {!mobileFlashBlocked ? (
-              <FlashAlertOverlay
-                lang={labelLanguage}
-                suspended={flashBootHold}
-                onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
-                onOpenBreakingDossier={openAlertDossier}
-                onOpenMarket={(marketId) => setPredictFocusId(marketId)}
-              />
-            ) : null}
-            <LiveTelemetryStrip
-              lang={labelLanguage}
-              compact={isCompactUi}
-              counts={liveTelemetryCounts}
-              onFlyTo={(lat, lng) => flyTo(lat, lng, 0.62, 900)}
-            />
-            {deferredHeavyReady ? <PipelineHealthStrip lang={labelLanguage} /> : null}
-          </>
-        }
-        externalLayerChips={
-          <ExternalLayerChips
-            lang={labelLanguage}
-            prefs={draftPrefs}
-            onToggle={togglePref}
-            mode={isLiveViewer ? "live" : isEconomyViewer ? "economy" : "conflict"}
-            onHideHud={() => setHudHidden(toggleHudHidden)}
-            compact={isCompactUi}
-            basemapMode={basemapMode}
-            onBasemapModeChange={handleBasemapModeChange}
-            factionMode={parseFactionMode(draftPrefs.factionMode)}
-            onFactionModeChange={setFactionMode}
-          />
-        }
+        liveTelemetry={liveTelemetryNode}
+        externalLayerChips={externalLayerChipsNode}
         {...buildOverlayHostChromeActionsProps({
           onCloseLeftPanel: closeLeftPanel,
           onToggleLeftPanel: toggleLeftPanel,
@@ -10213,14 +10348,14 @@ function GlobeDashboardView({
           onSetWhatsNewUpdate: setWhatsNewUpdate,
           onLabelLanguageChange: setLabelLanguage,
           onConfirmLabelLanguage: confirmLabelLanguage,
-          onConfirmPurposeJob: confirmPurposeJob,
-          onDismissPurposeJob: () => setPurposeJobForced(false),
-          onLangChoiceConfirmed: () => setLangChoiceDone(true),
+          onConfirmPurposeJob: confirmPurposeJobStable,
+          onDismissPurposeJob: onDismissPurposeJobStable,
+          onLangChoiceConfirmed: onLangChoiceConfirmedStable,
           onSetEntryGate: setEntryGate,
-          onDomainSelect: handleDomainSelect,
-          onModeApply: handleModeApply,
-          onCustomLayerApply: handleCustomLayerApply,
-          onModePickerCancel: handleModePickerCancel,
+          onDomainSelect: handleDomainSelectStable,
+          onModeApply: handleModeApplyStable,
+          onCustomLayerApply: handleCustomLayerApplyStable,
+          onModePickerCancel: handleModePickerCancelStable,
           onSetChromeCoachStep: setChromeCoachStep,
           onSetIntelSheetOpen: setIntelSheetOpen,
           onFrictionCoachStepChange: handleFrictionCoachStepChange,
@@ -10259,15 +10394,9 @@ function GlobeDashboardView({
           showLayerHoverInfo={showLayerHoverInfo}
           onShowLayerHoverInfoToggle={handleShowLayerHoverInfoToggle}
           draftPrefs={draftPrefs}
-          onOpenModePicker={() => {
-            closeLeftPanel();
-            openModePickerManual();
-          }}
+          onOpenModePicker={onOpenLayerModePickerStable}
           onResetCheckboxSettings={handleResetCheckboxSettings}
-          scenarioPresets={scenarioPresetsForMode(viewerMode).filter(
-            (preset) =>
-              viewerMode !== "conflict" || ["taiwan", "hormuz", "ukraine", "korea"].includes(preset.id),
-          )}
+          scenarioPresets={layerScenarioPresets}
           onApplyScenarioPreset={handleApplyScenarioPreset}
           frozenPanelCategories={frozenPanelCategories}
           layerPanelSessionKey={layerPanelSessionRef.current}
@@ -10292,16 +10421,11 @@ function GlobeDashboardView({
           globePointsCount={globePoints.length}
           aisLoading={aisLoading}
           showAis={showAis}
-          onRefreshAis={() => startTransition(() => void refreshAis())}
+          onRefreshAis={onRefreshAisStable}
           aisError={aisError}
           syncBusy={syncBusy}
           syncRunning={syncInfo?.running === true}
-          onForceSync={() => {
-            startTransition(() => {
-              setSyncBusy(true);
-              void forceSync().finally(() => setSyncBusy(false));
-            });
-          }}
+          onForceSync={onForceSyncStable}
           gdeltEventsCount={gdeltEvents.length}
           disputesCount={(data.disputes ?? []).length}
           railPathsCount={railPaths.length}
@@ -10335,8 +10459,8 @@ function GlobeDashboardView({
         telegramEmbedMode={telegramEmbedMode}
         theaterSidebarTab={theaterSidebarTab}
         onClearRegionNav={clearRegionNavSelection}
-        onFlyToCoords={(lat, lng, altitude) => flyTo(lat, lng, altitude ?? 0.72)}
-        onSelectGdeltEvent={handleRegionEventSelect}
+        onFlyToCoords={onSidebarFlyToCoordsStable}
+        onSelectGdeltEvent={handleRegionEventSelectStable}
       />
 
       {gevTracking && gevHud ? (
@@ -10507,24 +10631,13 @@ function GlobeDashboardView({
         econInsightBrief={econInsightBrief}
         econInsightCompact={econInsightCompact}
         econNewsPanelReveal={econNewsPanelReveal}
-        onCloseEconNavSelection={() => {
-          setEconNavSelection(null);
-          setEconNewsPanelReveal(false);
-        }}
-        onEconRegionOpenIntel={() => {
-          setEconNavSelection(null);
-          setEconNewsPanelReveal(false);
-          openIntelSheet({ theater: "all", tab: "news" });
-        }}
-        onEconRegionFlyToMap={(target) => {
-          setEconNavSelection(null);
-          setEconNewsPanelReveal(false);
-          handleIntelFlyTo(target);
-        }}
+        onCloseEconNavSelection={onCloseEconNavSelectionStable}
+        onEconRegionOpenIntel={onEconRegionOpenIntelStable}
+        onEconRegionFlyToMap={onEconRegionFlyToMapStable}
         onOpenNewsInsight={handleOpenNewsInsight}
         onCloseEconInsight={closeEconInsight}
         onSetEconNewsPanelReveal={setEconNewsPanelReveal}
-        onOpenIntelSheet={openIntelSheet}
+        onOpenIntelSheet={openIntelSheetStable}
       />
 
       <GeopoliticsParchmentChrome
@@ -10532,13 +10645,10 @@ function GlobeDashboardView({
         hubBriefDoc={hubBriefDoc}
         onCloseHubBrief={closeHubBrief}
         frictionEpisodeBrief={frictionEpisodeBrief}
-        onCloseFrictionBrief={() => setFrictionEpisodeBrief(null)}
+        onCloseFrictionBrief={onCloseFrictionBriefStable}
         shipMovementBriefTrack={shipMovesBriefTrack}
         shipMovementBriefFocusId={shipMovesBriefFocusId}
-        onCloseShipMovementBrief={() => {
-          setShipMovesBriefTrack(null);
-          setShipMovesBriefFocusId(null);
-        }}
+        onCloseShipMovementBrief={onCloseShipMovementBriefStable}
         activeHubId={activeHubId}
       />
 

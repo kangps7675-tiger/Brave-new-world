@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { PolymarketHistoryPayload, PolymarketHistoryPoint } from "@/lib/polymarket/types";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 잠잠한 사안 줄의 시점 읽기용 가격 이력.
@@ -53,10 +54,10 @@ export function useLeadPrices(targets: readonly LeadPriceTarget[]): LeadPrices {
       }
     };
     pull();
-    const timer = window.setInterval(pull, REFRESH_MS);
+    const stop = visibleInterval(pull, REFRESH_MS);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
+      stop();
     };
   }, [key]);
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COMMENT_LIMITS, type CaseComment, type CaseCommentThread } from "@/lib/caseCommentRules";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 사안 보고서 하단 토론 — 로그인 없이 닉네임만으로 댓글·답글.
@@ -119,10 +120,7 @@ export function CaseComments({ caseId, en }: Props) {
     if (savedNick) setNickname(savedNick.slice(0, NICK_MAX));
   }, []);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useEffect(() => visibleInterval(() => setNow(Date.now()), 60_000), []);
 
   const load = useCallback(async () => {
     try {

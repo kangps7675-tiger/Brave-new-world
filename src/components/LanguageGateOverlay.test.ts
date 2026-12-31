@@ -306,20 +306,31 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
     expect(css).toMatch(/\.landing-pipeline-dot--live\s*\{\s*animation:\s*none;/);
   });
 
-  it("영상 소리는 자동재생이 기본(켜짐 표시)이고 토글을 누르면 명시적 음소거로 바뀐다", () => {
+  it("배경음은 자동재생이 기본(켜짐 표시)이고 토글을 누르면 명시적 음소거로 바뀐다", () => {
     const html = renderGate();
     expect(html).toContain("data-landing-video-sound-toggle");
     // 2026-12-21 지시: 누를 때 켜지는 게 아니라 페이지 로드 자동재생이 기본 — SSR부터 켜짐 의도를 드러낸다
     expect(html).toContain('data-video-sound-state="on"');
     expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('aria-label="영상 소리 끄기"');
-    expect(html).toContain("영상 소리");
+    expect(html).toContain('aria-label="배경음 끄기"');
+    expect(html).toContain("배경음");
+    // 2026-12-31 PR #1397 후속 — 히어로가 정지 컷으로 바뀌어 토글 문구도 「영상 소리」 대신 「배경음」
+    expect(html).not.toContain("영상 소리");
+    // 영문 랜딩에서는 Background audio로 보인다
+    const htmlEn = renderGate("en");
+    expect(htmlEn).toContain("Background audio");
+    expect(htmlEn).toContain('aria-label="Turn background audio off"');
+    expect(htmlEn).not.toContain("영상 소리");
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("const [videoSoundOn, setVideoSoundOn] = useState(true);");
     // 2026-12-21: 모바일 웹 소리 100% 차단 — 모바일에서는 토글을 눌러도 「muted」로 접혀 있다
     expect(src).toContain('data-video-sound-state={videoSoundOn && !mobileAudioMuted ? "on" : "muted"}');
     expect(src).toContain("<SpeakerIcon muted={!videoSoundOn || mobileAudioMuted} />");
-    expect(src).toContain('aria-label={mobileAudioMuted ? "모바일에서는 영상 소리가 재생되지 않습니다" : videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}');
+    expect(src).toContain('"모바일에서는 배경음이 재생되지 않습니다"');
+    expect(src).toContain('"배경음 끄기"');
+    expect(src).toContain('"배경음 켜기"');
+    expect(src).toContain('{isEn ? "Background audio" : "배경음"}');
+    expect(src).not.toContain("영상 소리");
     expect(src).toContain("data-video-sound-mobile-blocked");
     expect(src).toContain("disabled={mobileAudioMuted}");
     expect(LANDING_VIDEO_VOLUME).toBe(0.4);

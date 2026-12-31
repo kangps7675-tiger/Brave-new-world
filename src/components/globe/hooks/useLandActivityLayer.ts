@@ -6,6 +6,7 @@ import type {
   LandMarkerSummary,
 } from "@/lib/land/landActivityMarkers";
 import { buildLandActivityMarkers } from "@/lib/land/landActivityMarkers";
+import { visibleInterval } from "@/lib/visibleInterval";
 import type {
   LandActivityItem,
   LandActivityResponse,
@@ -82,10 +83,9 @@ export function useLandActivityLayer(opts: {
   /** 패널을 열어 둔 동안은 10분마다 새로 읽는다 */
   useEffect(() => {
     if (!enabled || !payload) return;
-    const timer = window.setInterval(() => {
+    return visibleInterval(() => {
       void load();
     }, REFRESH_MS);
-    return () => window.clearInterval(timer);
   }, [enabled, load, payload]);
 
   useEffect(

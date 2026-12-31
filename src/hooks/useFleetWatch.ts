@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { AisVessel } from "@/data/geoTypes";
 import { fleetNearIncidents, loadFleet, matchFleet, saveFleet, type FleetAlert, type FleetEntry, type FleetStatus } from "@/lib/myFleet";
 import type { SeaIncident } from "@/lib/seaBrief";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const NOTIFIED_KEY = "straitdesk-fleet-notified";
 
@@ -51,10 +52,10 @@ export function useFleetWatch(vessels: readonly AisVessel[]) {
       }
     };
     void run();
-    const t = window.setInterval(run, 5 * 60_000);
+    const stop = visibleInterval(run, 5 * 60_000);
     return () => {
       alive = false;
-      window.clearInterval(t);
+      stop();
     };
   }, [fleet.length]);
 

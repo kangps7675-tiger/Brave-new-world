@@ -45,7 +45,7 @@ type LanguageGateOverlayProps = {
 export { LANDING_GLOBE_VIDEO_SRC } from "@/lib/landingVideoQuality";
 /** 예전 영상 히어로의 포스터 경로 — 영상 자산과 함께 되돌리기 몫으로 남긴다(히어로는 이제 ISS 정지 컷을 쓴다) */
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
-/** 「영상 소리」를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
+/** 「배경음」을 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
 export const LANDING_VIDEO_VOLUME = 0.4;
 
 /** 사용자가 명시적으로 음소거한 선택 — 다음 방문의 자동재생을 막는다 */
@@ -656,7 +656,7 @@ export function keepDottedPhrases(text: string): string {
  * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·`CrossCheckGlobe` 이름·표어, 정중앙 C안 위성
  * 궤도 엠블럼 심볼 단독(2026-12-21, `VerdictGlobeEmblemSymbol` 48~56px — 글자 없이 로고만,
  * 밝은 글로우 없이 어두운 슬레이트 음영 위에 묵직하게 가라앉힌 다크 톤), 우 ● TERMINAL READY. 하단은
- * 「영상 소리」 토글, 한/영 입장 버튼, 스크롤 힌트.
+ * 「배경음」 토글, 한/영 입장 버튼, 스크롤 힌트.
  * 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)라 좌우 폭이 달라도 엠블럼이
  * 정확히 화면 한가운데에 선다. 중앙 블록은 `pointer-events-none`이고, 768~1023px에서는
  * 표어와 `ACCESS / 01`을 감춰 중앙과 겹치지 않게 한다. 768px 미만 컴팩트 게이트에는
@@ -671,7 +671,7 @@ export function keepDottedPhrases(text: string): string {
  * 배경 지구는 정지 컷 한 장이라 자동재생 정책·디코더와 무관하고, Web Audio `LandingLoopAudio`가
  * 28.5초 첩보 스릴러·냉전 해군 작전실 톤 무결점 루프 BGM을 표본 단위로 재생한다. 페이지 로드 즉시 자동재생을 시도하고(2026-12-21 지시),
  * 자동재생 정책으로 막힌 브라우저에서는 랜딩 화면 어디든 첫 사용자 제스처(스크롤 wheel·touchmove 포함)가
- * 들어오는 즉시 잠금이 풀려 울린다. `영상 소리` 단추는 명시적 음소거 토글이다.
+ * 들어오는 즉시 잠금이 풀려 울린다. `배경음` 단추는 명시적 음소거 토글이다.
  */
 export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps) {
   /** 언어 선택 게이트 — 고르지 않고 빠져나갈 수 없다 (P1-7) */
@@ -708,7 +708,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
   /** 자동재생이 기본(2026-12-21 지시) — 사용자가 명시적으로 음소거를 누르면 false로 바뀐다 */
   const [videoSoundOn, setVideoSoundOn] = useState(true);
-  /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
+  /** 모바일에서는 배경음 단추를 눌러도 켜지지 않는다(2026-12-21) */
   const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
@@ -1045,7 +1045,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             </div>
           </div>
 
-          {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
+          {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 배경음 토글 */}
           <div className="relative z-10">
             <LandingPipelineStatusBar lang={mode} onOpenArchitecture={openArchitecture} />
             <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7">
@@ -1073,12 +1073,24 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   Enter in English
                   <span aria-hidden="true" className="font-mono">→</span>
                 </button>
-                {/* 영상 소리 토글 — 자동재생이 기본, 누르면 명시적으로 음소거한다 */}
+                {/* 배경음 토글 — 자동재생이 기본, 누르면 명시적으로 음소거한다 */}
                 <button
                   type="button"
                   onClick={toggleVideoSound}
                   aria-pressed={videoSoundOn && !mobileAudioMuted}
-                  aria-label={mobileAudioMuted ? "모바일에서는 영상 소리가 재생되지 않습니다" : videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
+                  aria-label={
+                    mobileAudioMuted
+                      ? isEn
+                        ? "Background audio is not played on mobile"
+                        : "모바일에서는 배경음이 재생되지 않습니다"
+                      : videoSoundOn
+                        ? isEn
+                          ? "Turn background audio off"
+                          : "배경음 끄기"
+                        : isEn
+                          ? "Turn background audio on"
+                          : "배경음 켜기"
+                  }
                   disabled={mobileAudioMuted}
                   data-video-sound-mobile-blocked={mobileAudioMuted ? "1" : undefined}
                   className="inline-flex items-center gap-1.5 border border-white/15 bg-black/45 px-2.5 py-2 text-meta text-white/70 transition hover:border-amber-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
@@ -1086,7 +1098,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   data-video-sound-state={videoSoundOn && !mobileAudioMuted ? "on" : "muted"}
                 >
                   <SpeakerIcon muted={!videoSoundOn || mobileAudioMuted} />
-                  영상 소리
+                  {isEn ? "Background audio" : "배경음"}
                 </button>
               </div>
             </div>
@@ -1668,7 +1680,7 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/** 영상 소리 토글 그림 — 이모지 대신 선 아이콘 (저장소 규칙: 컴포넌트에 이모지 금지) */
+/** 배경음 토글 그림 — 이모지 대신 선 아이콘 (저장소 규칙: 컴포넌트에 이모지 금지) */
 function SpeakerIcon({ muted, className = "h-4 w-4" }: { muted: boolean; className?: string }) {
   return (
     <svg

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Metric } from "@/components/globe/Metric";
 import { LoadErrorBanner } from "@/components/LoadErrorBanner";
 import { NeptunLayerPanel } from "@/components/NeptunLayerPanel";
@@ -128,7 +128,7 @@ function AdvancedLayerDrawer({
 }
 
 /** 좌측 레이어 패널 — GlobeDashboard에서 추출 (분리 5단계) */
-export function LayerPanelHost({
+export const LayerPanelHost = memo(function LayerPanelHost({
   isCompactUi,
   isTabletUi = false,
   labelLanguage,
@@ -672,4 +672,4 @@ export function LayerPanelHost({
       ) : null}
     </aside>
   );
-}
+});

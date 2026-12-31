@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchClientJson } from "@/lib/clientJsonCache";
 import type { VideoNewsItem } from "@/lib/news/videoTypes";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const EMPTY: readonly VideoNewsItem[] = [];
 
@@ -29,10 +30,10 @@ export function useOfficialVideos(enabled: boolean): readonly VideoNewsItem[] {
         .catch(() => undefined);
     };
     load();
-    const timer = window.setInterval(load, 10 * 60_000);
+    const stop = visibleInterval(load, 10 * 60_000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
   return items;

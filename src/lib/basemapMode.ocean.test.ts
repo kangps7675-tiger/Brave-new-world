@@ -107,6 +107,18 @@ describe("fog, sky and space background", () => {
     expect(Number(terrain["atmosphere-blend"])).toBeLessThanOrEqual(0.6);
   });
 
+  it("기울임(pitch) 지평선 — 지면 안개 블렌드를 살짝 올려 대기 산란이 자연스럽게 이어지고 우주는 칠흑이다", () => {
+    const terrain = skyForBasemapMode("terrain");
+    // fog-ground-blend 0.12는 기울인 고줌에서 지면·하늘 경계가 칼같이 끊겼다 — 0.18로 살짝만 올린다
+    expect(Number(terrain["fog-ground-blend"])).toBeGreaterThanOrEqual(0.16);
+    expect(Number(terrain["fog-ground-blend"])).toBeLessThanOrEqual(0.22);
+    expect(Number(terrain["horizon-fog-blend"])).toBeGreaterThanOrEqual(0.08);
+    expect(Number(terrain["horizon-fog-blend"])).toBeLessThanOrEqual(0.12);
+    expect(Number(terrain["sky-horizon-blend"])).toBeLessThanOrEqual(0.25);
+    const sky = terrain["sky-color"]!.match(/\d+/g)!.map(Number);
+    expect(sky[0] + sky[1] + sky[2]).toBeLessThan(30);
+  });
+
   it("gives the intel globe a rim glow with dark space", () => {
     const intel = skyForBasemapMode("intel");
     const skyColor = intel["sky-color"]!.match(/\d+/g)!.map(Number);
@@ -167,7 +179,8 @@ describe("applyBasemapHillshade", () => {
     expect(layer.type).toBe("hillshade");
     expect(layer.beforeId).toBe("water");
     expect(String(layer.paint?.["hillshade-shadow-color"])).toMatch(/0,\s*0,\s*0/);
-    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/148,\s*178,\s*214/);
+    // 2026-12-31 후속 — 푸른 금속빛 대신 사광에 가까운 중성~옅은 금빛 하이라이트
+    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/180,\s*188,\s*198/);
   });
 
   it("인텔(다크) 다크 벡터는 산맥 음영을 쓰지 않는다", () => {
