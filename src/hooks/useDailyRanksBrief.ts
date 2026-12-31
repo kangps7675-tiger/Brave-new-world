@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { DailyRanksPayload } from "@/lib/dailyRanks";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const REFRESH_MS = 120_000;
 
@@ -48,7 +49,7 @@ export function useDailyRanksBrief(limit = 12): {
       setLoading(false);
     });
 
-    const interval = window.setInterval(() => {
+    const stop = visibleInterval(() => {
       void fetchRanks(limit).then((data) => {
         if (cancelled || !data) return;
         cached = data;
@@ -59,7 +60,7 @@ export function useDailyRanksBrief(limit = 12): {
 
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      stop();
     };
   }, [limit]);
 

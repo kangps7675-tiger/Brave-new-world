@@ -8,6 +8,7 @@ import {
   type SwpcSnapshot,
 } from "@/lib/swpc";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 type Props = {
   lang: LabelLanguage;
@@ -35,10 +36,10 @@ export function SwpcStatusChip({ lang, className = "" }: Props) {
       }
     };
     void load();
-    const id = window.setInterval(() => void load(), 10 * 60 * 1000);
+    const stop = visibleInterval(() => void load(), 10 * 60 * 1000);
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      stop();
     };
   }, []);
 

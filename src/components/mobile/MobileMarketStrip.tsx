@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useBannerMarkets } from "@/components/globe/polymarket/usePolymarketNewsLinks";
 import type { LabelLanguage } from "@/lib/layerPrefs";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   buildMarketAssetGroups,
   formatMarketAssetChangeFor,
@@ -205,10 +206,10 @@ export function MobileMarketStrip({
         });
     };
     pull();
-    const timer = window.setInterval(pull, 60_000);
+    const stop = visibleInterval(pull, 60_000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [ready]);
 

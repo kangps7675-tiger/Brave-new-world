@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchClientJson } from "@/lib/clientJsonCache";
 import type { VideoNewsItem, VideoNewsPayload } from "@/lib/news/videoTypes";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const EMPTY: readonly VideoNewsItem[] = [];
 
@@ -31,10 +32,10 @@ export function useFlashVideoPool(enabled: boolean): readonly VideoNewsItem[] {
         .catch(() => undefined);
     };
     load();
-    const timer = window.setInterval(load, 5 * 60_000);
+    const stop = visibleInterval(load, 5 * 60_000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

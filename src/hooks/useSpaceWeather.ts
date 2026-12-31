@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { stableStringify } from "@/lib/pollingDedupe";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   classifyGpsJamContext,
   spaceWeatherUnavailable,
@@ -96,10 +97,10 @@ export function useSpaceWeatherContext(enabled: boolean): GpsJamContext | null {
       setSnapshot(next);
     };
     void load();
-    const id = window.setInterval(() => void load(), FETCH_MS);
+    const stop = visibleInterval(() => void load(), FETCH_MS);
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      stop();
     };
   }, [enabled]);
 

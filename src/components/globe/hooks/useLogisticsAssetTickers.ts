@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { liveTickerPollMs } from "@/lib/liveRenderGuard";
 import type { StockTickerItem } from "@/lib/stockTickers";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 type StockTickersResponse = { tickers?: StockTickerItem[] };
 
@@ -30,10 +31,10 @@ export function useLogisticsAssetTickers(enabled: boolean): Map<string, number |
     };
 
     void refresh();
-    const timer = window.setInterval(() => void refresh(), liveTickerPollMs());
+    const stop = visibleInterval(() => void refresh(), liveTickerPollMs());
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

@@ -16,6 +16,7 @@ import {
 } from "@/lib/marketVolFuturesContrast";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import { loadStockTickers } from "@/lib/stockTickersClient";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 변동성·선물 괴리 · 물리 신호 대조 자료를 화면에서 한 번만 받아 함께 쓰는 훅.
@@ -126,13 +127,13 @@ export function useVolFuturesContrast({
     };
 
     pull();
-    const timer = window.setInterval(() => {
+    const stop = visibleInterval(() => {
       pull();
       setNow(Date.now());
     }, REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

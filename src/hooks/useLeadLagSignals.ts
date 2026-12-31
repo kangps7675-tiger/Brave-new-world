@@ -11,6 +11,7 @@ import {
   type LeadLagSignal,
 } from "@/lib/marketLeadLag";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 실물 선행신호(Lead-Lag) 피드 — 시장 보드와 예측시장 창이 함께 쓰는 읽기 전용 훅.
@@ -113,17 +114,16 @@ export function useLeadLagSignals({
       });
     };
     pull();
-    const timer = window.setInterval(pull, REFRESH_MS);
+    const stop = visibleInterval(pull, REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return undefined;
-    const timer = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
-    return () => window.clearInterval(timer);
+    return visibleInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
   }, [enabled]);
 
   const signals = useMemo(
