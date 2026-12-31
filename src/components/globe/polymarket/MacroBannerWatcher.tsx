@@ -16,6 +16,7 @@ import {
 import type { ReleaseResultResponse } from "@/lib/macro/releaseResult";
 import type { MacroMarketEvent } from "@/lib/polymarket/macroMarkets";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 매크로 일정 위쪽 배너를 띄우는 감시자.
@@ -196,10 +197,11 @@ export function MacroBannerWatcher({
       }
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, controlled, macroMarkets]);
 

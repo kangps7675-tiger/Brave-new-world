@@ -24,7 +24,12 @@ import {
   writeLandingSoundMuted,
 } from "@/components/LanguageGateOverlay";
 import { LANDING_LOOP_AUDIO_SRC } from "@/lib/landingLoopAudio";
-import { LANDING_VIDEO_DEFAULT_TIER, LANDING_VIDEO_TRACKS } from "@/lib/landingVideoQuality";
+import {
+  LANDING_HERO_IMAGE_FALLBACK_SRC,
+  LANDING_HERO_IMAGE_HEIGHT,
+  LANDING_HERO_IMAGE_WEBP_SRC,
+  LANDING_HERO_IMAGE_WIDTH,
+} from "@/lib/landingHeroImage";
 
 const read = (rel: string) => readFileSync(rel, "utf8");
 
@@ -34,7 +39,7 @@ function renderGate(lang: "ko" | "en" = "ko"): string {
   );
 }
 
-describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 블룸버그 터미널)", () => {
+describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블룸버그 터미널)", () => {
   it("기존 대화상자 계약(role·aria-modal·aria-labelledby·overflow-y-auto)을 유지한다", () => {
     const html = renderGate();
     expect(html).toContain('role="dialog"');
@@ -46,7 +51,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
   });
 
-  it("75vh(최소 580px) 첫 화면을 360° 지구본 영상이 채우고 아래에 SEC 00-A가 피크한다 — 무음·반복·인라인 자동재생 + 포스터", () => {
+  it("75vh(최소 580px) 첫 화면을 ISS(국제우주정거장) 시선의 지구 정지 컷이 채우고 아래에 SEC 00-A가 피크한다 — WebP + JPEG 폴백", () => {
     const html = renderGate();
     expect(html).toContain("data-landing-hero");
     expect(html).toContain("h-[75vh]");
@@ -54,16 +59,23 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     // 스크롤 커튼 — 히어로가 뒤에 sticky로 고정되고 본문이 위로 덮는다
     expect(html).toMatch(/<section[^>]*class="sticky top-0 z-0 h-\[75vh\] min-h-\[580px\][^"]*"[^>]*data-landing-hero/);
     expect(html).toContain("data-landing-curtain");
-    expect(html).toContain(`src="${LANDING_VIDEO_TRACKS[LANDING_VIDEO_DEFAULT_TIER].src}"`);
-    expect(html).toContain(`poster="${LANDING_GLOBE_POSTER_SRC}"`);
-    expect(html).toMatch(/<video[^>]*\bautoplay=""/i);
-    expect(html).toMatch(/<video[^>]*\bmuted=""/i);
-    expect(html).toMatch(/<video[^>]*\bloop=""/i);
-    expect(html).toMatch(/<video[^>]*\bplaysinline=""/i);
+    // 2026-12-31 승인 시안 — 360° 지구본 영상 대신 ISS 실사 정지 컷 한 장(WebP 71KB, JPEG 폴백은 <img src>)
+    expect(html).toContain("data-landing-iss-hero");
+    expect(html).toMatch(/srcset="\/media\/landing-iss-earth\.webp"/i);
+    expect(html).toContain('type="image/webp"');
+    expect(html).toContain(`src="${LANDING_HERO_IMAGE_FALLBACK_SRC}"`);
+    expect(html).toContain(`width="${LANDING_HERO_IMAGE_WIDTH}"`);
+    expect(html).toContain(`height="${LANDING_HERO_IMAGE_HEIGHT}"`);
+    expect(html).toMatch(/fetchpriority="high"/i);
+    expect(html).toContain(`alt=""`);
+    // 예전 360° 영상 히어로는 렌더되지 않는다 — 자동재생·디코더·9MB 전송이 첫 화면에서 사라졌다
+    expect(html).not.toContain("data-landing-globe-video");
+    expect(html).not.toContain("<video");
     expect(html).toContain("object-cover");
-    // 상·하단 가장자리만 살짝 어둡게 — 가운데 지구본을 덮는 비네트 카드 없음
+    // 상·하단 가장자리 스크림 + 왼쪽 아래 문구 자리 비네트 — 가운데 지구를 덮는 카드 없음
     expect(html).toContain("bg-gradient-to-b");
     expect(html).toContain("bg-gradient-to-t");
+    expect(html).toContain("radial-gradient(ellipse_62%_58%_at_0%_100%");
   });
 
   it("중앙을 가리는 큰 카드·아이브로우·3대 핵심 칩·스파크라인 HUD를 첫 화면에 두지 않는다", () => {
@@ -375,44 +387,32 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain("6단 각주 심층보고서");
   });
 
-  it("모션 줄이기 설정과 무관하게 영상이 항상 무음 자동재생된다 — 정지 포스터로 멈추지 않는다", () => {
+  it("히어로 배경은 정지 컷이라 모션 줄이기 설정·자동재생 정책과 무관하게 늘 같은 장면이다 — 영상 요소를 렌더하지 않는다", () => {
     const html = renderGate();
-    expect(html).toContain("data-landing-globe-video");
+    expect(html).toContain("data-landing-iss-hero");
+    expect(html).not.toContain("data-landing-globe-video");
     expect(html).not.toContain("data-landing-globe-poster");
-    // 초기엔 metadata만 받고 재생 시작 시 tryPlay가 auto로 승격한다(렌더링 최적화 4차)
-    expect(html).toMatch(/<video[^>]*\bpreload="metadata"/i);
+    expect(html).not.toContain("<video");
     const src = read("src/components/LanguageGateOverlay.tsx");
-    expect(src).toContain('video.preload = "auto"');
-    expect(src).toContain('video.setAttribute("preload", "auto")');
-    // 모션 줄이기 분기로 영상을 정지 포스터로 바꿔치기하지 않는다(2026-12-20 지시)
-    expect(src).not.toContain("useReducedMotion");
-    expect(src).not.toContain("reducedMotion ? (");
-    expect(src).not.toContain("!reducedMotion ? (");
-    // 영상 소리 토글도 항상 보인다
+    // 영상 자동재생 훅·화질 티어 상태가 히어로에서 빠졌다(되돌리기용 `landingVideoQuality.ts`는 그대로 있다)
+    expect(src).not.toContain("useLandingVideoAutoplay");
+    expect(src).not.toContain("videoTier");
+    expect(src).not.toContain("landingVideoSrcForTier");
+    // 배경음 토글은 영상과 무관하게 항상 보인다
     expect(src).toContain("data-landing-video-sound-toggle");
+    expect(src).toContain("LandingLoopAudio");
   });
 
-  it("무음 자동재생을 속성과 명시적 play() 재시도로 보강한다 — <video>는 항상 무음이다", () => {
-    const src = read("src/components/LanguageGateOverlay.tsx");
-    // React는 muted를 프로퍼티로만 넣는다 → HTML 속성까지 박는다 (Safari·iOS·인앱 브라우저)
-    expect(src).toContain('el.setAttribute("muted", "")');
-    expect(src).toContain("el.defaultMuted = true;");
-    expect(src).toContain("el.playsInline = true;");
-    expect(src).toContain("video.setAttribute(\"muted\", \"\");");
-    expect(src).toContain("video.defaultMuted = true;");
-    // autoplay 속성에만 맡기지 않고 즉시·미디어 이벤트·가시성 복귀·첫 입력마다 다시 시도
-    expect(src).toContain("video.play()");
-    expect(src).toContain('"loadedmetadata"');
-    expect(src).toContain('"canplay"');
-    expect(src).toContain('"visibilitychange"');
-    expect(src).toContain('"pointerdown"');
-    expect(src).toContain('"touchstart"');
-    expect(src).toContain('video.addEventListener("pause", onPause)');
-    // 소리를 켜도 영상 요소는 절대 무음을 풀지 않는다 — 배경 음악은 Web Audio 무결점 루프가 맡는다
-    expect(src).toContain("const pinMuted = () => {");
-    expect(src).toContain("video.muted = true;");
-    expect(src).not.toContain("video.muted = !videoSoundOn");
-    expect(src).not.toContain("soundOnRef");
+  it("히어로 배경 이미지는 장식이라 스크린리더에서 숨기고 텍스트 대체를 두지 않는다", () => {
+    const html = renderGate();
+    const img = html.slice(html.indexOf("data-landing-iss-hero") - 600, html.indexOf("data-landing-iss-hero") + 40);
+    expect(img).toContain('aria-hidden="true"');
+    expect(img).toContain('decoding="async"');
+    expect(img).toContain("draggable=\"false\"");
+    // CSS background가 아니라 실제 <img>라 LCP로 잡히고 fetchpriority=high로 먼저 받는다
+    expect(html).toMatch(/<img[^>]*fetchpriority="high"[^>]*data-landing-iss-hero/i);
+    // source의 srcSet은 그대로 전달된다 — 브라우저는 대소문자를 구분하지 않고 img의 WebP를 먼저 고른다
+    expect(html).toMatch(/<source[^>]*srcSet="\/media\/landing-iss-earth\.webp"[^>]*type="image\/webp"/);
   });
 
   it("히어로 상단 바 정중앙에는 C안 엠블럼 심볼 하나만 단독으로 얹고, 이름은 좌상단에 둔다", () => {
@@ -583,8 +583,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain('container.addEventListener("scroll", schedule, { passive: true })');
     expect(src).toContain('stage.style.setProperty("--landing-curtain"');
     expect(src).toContain("container.removeEventListener(\"scroll\", schedule)");
-    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 랜딩 언어 모드 + 영상 소리 토글 + 모바일 음소거 판별 + 화질 티어 + 라이브 파이프라인(활성 단계·모션 줄이기) 여섯뿐
-    expect((src.match(/useState(?:<[^>]*>)?\(/g) ?? []).length).toBe(6);
+    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 랜딩 언어 모드 + 영상 소리 토글 + 모바일 음소거 판별 + 라이브 파이프라인(활성 단계·모션 줄이기) 다섯뿐 (영상 화질 티어는 히어로에서 빠졌다)
+    expect((src.match(/useState(?:<[^>]*>)?\(/g) ?? []).length).toBe(5);
     expect(src).not.toContain("setScroll");
     expect(src).not.toContain("scrollProgress");
     // 페이드아웃은 opacity·transform(합성 레이어)만 쓴다
@@ -684,6 +684,17 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
   });
 
   it("랜딩 미디어 자산이 public/media에 있고 워커 25MiB 상한 안에 있다", () => {
+    // 히어로 배경 — ISS 시선 지구 정지 컷(2026-12-31). WebP가 기본, JPEG는 폴백
+    expect(existsSync(`public${LANDING_HERO_IMAGE_WEBP_SRC}`)).toBe(true);
+    expect(existsSync(`public${LANDING_HERO_IMAGE_FALLBACK_SRC}`)).toBe(true);
+    const webpSize = statSync(`public${LANDING_HERO_IMAGE_WEBP_SRC}`).size;
+    const jpgSize = statSync(`public${LANDING_HERO_IMAGE_FALLBACK_SRC}`).size;
+    expect(webpSize).toBeGreaterThan(20_000);
+    // 예전 1080p 영상 한 장(9.2MB)보다 두 폴백을 합쳐도 200KB 아래 — 대역폭 부담을 최소화한다
+    expect(webpSize).toBeLessThan(120_000);
+    expect(jpgSize).toBeLessThan(160_000);
+    expect(webpSize + jpgSize).toBeLessThan(250_000);
+    // 되돌리기용 옛 영상 자산은 그대로 남아 있다
     expect(LANDING_GLOBE_VIDEO_SRC).toBe("/media/landing-globe-360.mp4");
     expect(LANDING_GLOBE_POSTER_SRC).toBe("/media/landing-globe-poster.jpg");
     expect(LANDING_LOOP_AUDIO_SRC).toBe("/media/landing-globe-360-loop.flac");

@@ -33,6 +33,8 @@
  * 절대 가리지 않는다.
  */
 
+import { activeBasemapTone } from "@/lib/basemapTone";
+
 /** MapLibre 커스텀 프로토콜 이름 — 소스 URL이 `noaacloud://` 로 시작한다 */
 export const CLOUD_TILE_PROTOCOL = "noaacloud";
 
@@ -106,35 +108,36 @@ export const CLOUD_RELIEF_HIGHLIGHT = 0.7;
 export const CLOUD_RELIEF_SHADE = 0.55;
 /** 빛 받는 면은 아주 살짝 짙게, 그늘면은 살짝 옅게 — 색만 바꾸면 납작해 보인다 */
 export const CLOUD_RELIEF_DENSITY = 0.28;
-/** 남동쪽 사면에 섞는 옅은 청회색 */
-export const CLOUD_SHADE_RGB: readonly [number, number, number] = [150, 166, 186];
+/** 남동쪽 사면에 섞는 옅은 회백색 — 2026-12-31 ISS 톤: 청회색(150,166,186) → 따뜻한 회색(166,158,144) */
+export const CLOUD_SHADE_RGB: readonly [number, number, number] = [166, 158, 144];
 
 /**
- * 높이별 색 — 적외 밝기는 구름 꼭대기 높이다. 낮은 구름(층운·해무)은 청회색으로 가라앉히고,
- * 높이 솟은 대류운·권운은 순백으로 띄워 한 장의 흰 막이 아니라 층이 읽히게 한다.
- * 이 구간 밖에서는 각각 낮은 색·높은 색 한 가지다. 숫자는 화면을 보고 잡은 값이 아니라 시작값이다.
+ * 높이별 색 — 적외 밝기는 구름 꼭대기 높이다. 낮은 구름(층운·해무)은 회백색으로 가라앉히고,
+ * 높이 솟은 대류운·권운은 따뜻한 아이보리빛으로 띄워 한 장의 흰 막이 아니라 층이 읽히게 한다.
+ * 2026-12-31 ISS 톤: 차가운 청회색(196,210,228)·순백(255,255,255) 대신 따뜻한 아이보리·회백으로 정돈했다.
  */
-export const CLOUD_LOW_TINT_RGB: readonly [number, number, number] = [196, 210, 228];
-export const CLOUD_HIGH_TINT_RGB: readonly [number, number, number] = [255, 255, 255];
+export const CLOUD_LOW_TINT_RGB: readonly [number, number, number] = [214, 206, 192];
+export const CLOUD_HIGH_TINT_RGB: readonly [number, number, number] = [252, 245, 230];
 export const CLOUD_TINT_LOW_LUMA = 150;
 export const CLOUD_TINT_HIGH_LUMA = 214;
 
 /**
- * 줌별 표시 불투명도. 지구본 전역에서 0.52를 넘기지 않고(2026-12-15 0.34에서 올림: 구름 색이 바다에 묻혀 약했다),
- * 확대하면 마커·전선이 선명하도록 줌 6에서 완전히 사라진다.
+ * 줌별 표시 불투명도. 2026-12-31 ISS 톤 — 두꺼운 흰 솜사탕처럼 지형·도시 불빛을 덮지 않도록
+ * 전 구간을 낮췄다(0.52 → 0.36, 0.5 → 0.34, 0.45 → 0.3, 0.22 → 0.15). 확대하면 마커·전선이 선명하도록
+ * 줌 6에서 완전히 사라지는 것은 그대로다.
  */
 export const CLOUD_RASTER_OPACITY = [
   "interpolate",
   ["linear"],
   ["zoom"],
   0,
-  0.52,
+  0.36,
   2,
-  0.5,
+  0.34,
   3.5,
-  0.45,
+  0.3,
   4.4,
-  0.22,
+  0.15,
   6,
   0,
 ] as const;
@@ -142,6 +145,7 @@ export const CLOUD_RASTER_OPACITY = [
 /**
  * 구름 껍데기(`cloudShell.ts`)가 멀리서 구름을 맡는 동안의 평면 구름 불투명도.
  * 줌 2.4 아래는 껍데기가 그리고(0), 3.6에서 평면 타일이 이어받는다. 껍데기를 못 올린 환경은 위 CLOUD_RASTER_OPACITY 그대로다.
+ * 2026-12-31 ISS 톤: 0.45 → 0.3, 0.22 → 0.15.
  */
 export const CLOUD_RASTER_OPACITY_WITH_SHELL = [
   "interpolate",
@@ -150,12 +154,31 @@ export const CLOUD_RASTER_OPACITY_WITH_SHELL = [
   2.4,
   0,
   3.6,
-  0.45,
+  0.3,
   4.4,
-  0.22,
+  0.15,
   6,
   0,
 ] as const;
+
+/**
+ * 지형(위성) 모드에서 구름을 한 번 더 옅게 누르는 배수 — ISS 톤은 “특히 지형/위성 모드에서”
+ * 땅·바다 윤곽과 도시 불빛이 구름에 묻히지 않게 하는 것이 핵심이다.
+ * 일반(intel) 다크 지구본은 기존 세기를 유지한다.
+ */
+export const CLOUD_TERRAIN_OPACITY_SCALE = 0.72;
+
+/**
+ * 모드별 평면 구름 불투명도 식. 지형(터레인) 모드면 모든 불투명도 값에 배수를 곱한 새 interpolate 식을 준다.
+ * 맨 앞 세 원소(interpolate·linear·[zoom]) 다음부터가 [줌, 값, 줌, 값, …] 쌍이다.
+ */
+export function cloudRasterOpacityExpr(withShell: boolean, terrain: boolean): unknown {
+  const base = withShell ? CLOUD_RASTER_OPACITY_WITH_SHELL : CLOUD_RASTER_OPACITY;
+  if (!terrain) return base;
+  return (base as readonly unknown[]).map((v, i) =>
+    i >= 4 && i % 2 === 0 && typeof v === "number" ? Number((v * CLOUD_TERRAIN_OPACITY_SCALE).toFixed(4)) : v,
+  );
+}
 
 /** 웹 메르카토르 세계 반폭(m) — EPSG:3857 */
 const MERCATOR_HALF_WORLD = 20037508.342789244;
@@ -538,7 +561,7 @@ export function setCloudShellActive(map: CloudLayerMap, active: boolean): void {
       paintable.setPaintProperty?.(
         CLOUD_LAYER_ID,
         "raster-opacity",
-        active ? CLOUD_RASTER_OPACITY_WITH_SHELL : CLOUD_RASTER_OPACITY,
+        cloudRasterOpacityExpr(active, activeBasemapTone() === "light"),
       );
     }
   } catch {
@@ -588,6 +611,8 @@ export function applyCloudCover(
       });
     }
     const beforeId = cloudBeforeId(map);
+    // 2026-12-31 ISS 톤 — 지형(위성) 모드에서는 구름을 한 번 더 옆게(CLOUD_TERRAIN_OPACITY_SCALE)
+    const toneTerrain = activeBasemapTone() === "light";
     if (!map.getLayer(CLOUD_LAYER_ID)) {
       map.addLayer?.(
         {
@@ -595,18 +620,25 @@ export function applyCloudCover(
           type: "raster",
           source: CLOUD_SOURCE_ID,
           paint: {
-            "raster-opacity": shellActiveMaps.has(map as object)
-              ? CLOUD_RASTER_OPACITY_WITH_SHELL
-              : CLOUD_RASTER_OPACITY,
+            "raster-opacity": cloudRasterOpacityExpr(shellActiveMaps.has(map as object), toneTerrain),
             "raster-resampling": "linear",
             "raster-fade-duration": 300,
           },
         },
         beforeId,
       );
-    } else if (beforeId) {
-      // 항공기 위·핀 아래를 지킨다. React 레이어가 늦게 붙어 순서가 밀렸으면 여기서 되돌린다.
-      map.moveLayer?.(CLOUD_LAYER_ID, beforeId);
+    } else {
+      // 이미 올라가 있는 레이어도 모드 톤에 맞춰 불투명도를 다시 칠한다(모드 전환 뒤 스타일이 유지될 때)
+      (map as CloudLayerMap & { setPaintProperty?: (id: string, name: string, value: unknown) => void })
+        .setPaintProperty?.(
+          CLOUD_LAYER_ID,
+          "raster-opacity",
+          cloudRasterOpacityExpr(shellActiveMaps.has(map as object), toneTerrain),
+        );
+      if (beforeId) {
+        // 항공기 위·핀 아래를 지킨다. React 레이어가 늦게 붙어 순서가 밀렸으면 여기서 되돌린다.
+        map.moveLayer?.(CLOUD_LAYER_ID, beforeId);
+      }
     }
     appliedFrames.set(map as object, frameMs);
   } catch {

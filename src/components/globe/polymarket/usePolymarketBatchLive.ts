@@ -118,6 +118,8 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
 
     const flush = () => {
       if (disposed || !dirty) return;
+      // 배경 탭에서는 화면을 그리지 않는다 — dirty만 남겨 두고 돌아왔을 때 한 번에 반영한다
+      if (typeof document !== "undefined" && document.hidden) return;
       publish();
     };
 
@@ -153,6 +155,8 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
 
     const poll = async () => {
       if (disposed) return;
+      // 배경 탭에서는 서버를 부르지 않는다 — 돌아오면 visibilitychange가 다시 깨운다
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         if (ids.length <= BOOK_POLL_MAX_ASSETS) {
           // 한두 마켓만 볼 때는 호가창을 그대로 받아 온다
@@ -292,12 +296,21 @@ export function usePolymarketBatchLive(tokenIds: readonly string[], enabled = tr
     };
 
     const flushTimerId = window.setInterval(flush, FLUSH_MS);
+    // 탭으로 돌아오면 숨은 동안 쌓인 값을 한 번에 반영하고, 폴링 중이면 바로 한 번 갱신한다
+    const onVisibility = () => {
+      if (disposed || (typeof document !== "undefined" && document.hidden)) return;
+      dirty = true;
+      flush();
+      if (pollTimer != null) void poll();
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
     // 다시 구독하는 동안에는 지난 값으로 화면을 메워 둔다(숫자가 튀지 않게)
     publish();
     connect();
 
     return () => {
       disposed = true;
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(flushTimerId);
       if (reconnectTimer != null) window.clearTimeout(reconnectTimer);
       if (pollTimer != null) window.clearInterval(pollTimer);

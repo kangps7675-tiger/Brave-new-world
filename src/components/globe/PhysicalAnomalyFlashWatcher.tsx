@@ -9,6 +9,7 @@ import {
   buildGpsJamFlashInputs,
 } from "@/lib/physicalAnomalyFlash";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 물리 신호 속보 감시자 — 무료 공개 자료만 주기적으로 읽는다(추가 유료 API 0원).
@@ -81,14 +82,15 @@ export function PhysicalAnomalyFlashWatcher({
     void pullGps();
     void pullEnergy();
     void pullAdsb();
-    const gpsTimer = window.setInterval(() => void pullGps(), GPS_REFRESH_MS);
-    const energyTimer = window.setInterval(() => void pullEnergy(), ENERGY_REFRESH_MS);
-    const adsbTimer = window.setInterval(() => void pullAdsb(), ADSB_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stopGps = visibleInterval(() => void pullGps(), GPS_REFRESH_MS);
+    const stopEnergy = visibleInterval(() => void pullEnergy(), ENERGY_REFRESH_MS);
+    const stopAdsb = visibleInterval(() => void pullAdsb(), ADSB_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(gpsTimer);
-      window.clearInterval(energyTimer);
-      window.clearInterval(adsbTimer);
+      stopGps();
+      stopEnergy();
+      stopAdsb();
     };
   }, [enabled]);
 

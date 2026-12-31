@@ -6867,14 +6867,15 @@ function GlobeDashboardView({
     regionNavSelection,
   ]);
 
-  function handleIntelFlyTo(target: MapFlyTarget) {
+  /** 하단 뉴스 시트(IntelNewsSheet)에 그대로 내려가는 핸들러 — 렌더마다 새 함수면 memo 경계가 풀린다 */
+  const handleIntelFlyTo = useStableCallback((target: MapFlyTarget) => {
     if (target.kind === "coords") {
       flyTo(target.lat, target.lng, target.altitude ?? 0.92);
       return;
     }
     const center = THEATER_FLY_TO[target.theater];
     flyTo(center.lat, center.lng, center.altitude);
-  }
+  });
 
   const handleTelegramFlyToPlace = useCallback(
     (place: { lat: number; lng: number; label: string }) => {
@@ -7281,12 +7282,13 @@ function GlobeDashboardView({
     openSelection({ kind: "dispute", item: alert });
   }
 
-  function handleGdeltAlertSelect(alert: MenuCoreAlert) {
+  /** 하단 뉴스 시트의 GDELT 탭 — 고정 참조로 넘겨 시트 memo가 풀리지 않게 */
+  const handleGdeltAlertSelect = useStableCallback((alert: MenuCoreAlert) => {
     clearRegionNavSelection();
     setIntelSheetOpen(false);
     flyTo(alert.lat, alert.lng, 0.88);
     openSelection({ kind: "event", item: alert });
-  }
+  });
 
   /**
    * 지도 위 마커(에너지 시설 이상 칩 · 5대양 핀)를 누르면 — 지도가 그 좌표로 날아가 착지한 뒤
@@ -7475,53 +7477,6 @@ function GlobeDashboardView({
     [frontNewsItems.length],
   );
 
-  function renderFeedTab(id: FeedTabId) {
-    const en = labelLanguage === "en";
-    if (id !== "front") return null;
-    if (frontNewsItems.length === 0) {
-      return (
-        <p className="px-2.5 py-2 text-micro text-teal-100/50">
-          {en ? "No front news." : "전선 소식이 없습니다."}
-        </p>
-      );
-    }
-    return (
-      <ul className="divide-y divide-teal-500/10">
-        {frontNewsItems.slice(0, 30).map((it) => {
-          const isRead = liveuaReadIds.has(it.id);
-          return (
-            <li key={it.id}>
-              <button
-                type="button"
-                className={`w-full px-2.5 py-1.5 text-left text-micro hover:bg-teal-500/10 ${
-                  isRead ? "opacity-55 hover:opacity-90" : ""
-                }`}
-                // 지도 네온·수신함과 같은 길(id로 연다). 순서 번호로 열면 피드를 새로 받을 때
-                // 번호가 가리키는 속보가 바뀌어 열린 사건 파일이 갑자기 다른 속보로 바뀐다.
-                // 수신함 상한(100건) 밖으로 밀린 전선 속보도 열리도록 목록 밖이면 고정해서 연다.
-                onClick={() => openDeskItemFromEventLink(it)}
-              >
-                <span className="flex flex-wrap items-center gap-x-1.5 text-teal-200/70">
-                  {!isRead ? (
-                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
-                  ) : null}
-                  <span className="tabular-nums">
-                    {new Date(it.at).toISOString().slice(5, 16).replace("T", " ")}
-                  </span>
-                  <span>{it.place}</span>
-                  {/* 어느 채널·집계에서 왔는지 — Liveuamap이 아닌 속보만 표시한다 */}
-                  {it.sourceLabel ? (
-                    <span className="text-teal-200/50">{it.sourceLabel}</span>
-                  ) : null}
-                </span>
-                <span className="line-clamp-2 text-meta text-cyan-50/90">{it.title}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
 
   function handleSearchSelect(hit: ChromeSearchHit) {
     if (hit.kind === "news") {
@@ -7975,7 +7930,7 @@ function GlobeDashboardView({
    * 공유 링크의 사건을 연다 — 폰·좁은 화면은 사건 카드를 누른 것과 같은 길(openMobileFeedItem),
    * 그 밖은 속보 목록에서 누른 것과 같은 길(selectDeskItem). 지도 이동·읽음 표시는 두 길이 이미 한다.
    */
-  const openDeskItemFromEventLink = (item: StackItem) => {
+  const openDeskItemFromEventLink = useStableCallback((item: StackItem) => {
     bottomFeedDossierOriginRef.current = null;
     const inList = liveDeskItems.some((i) => i.id === item.id);
     if (!inList) setPinnedDeskItem(item);
@@ -7987,7 +7942,7 @@ function GlobeDashboardView({
         else revealDeskItem(item.id);
       },
     });
-  };
+  });
   useEventDeeplink({
     ready: globeReady || isPhoneUi,
     loading: isLoading,
@@ -7995,6 +7950,54 @@ function GlobeDashboardView({
     resolve: resolveDeskItemForEvent,
     open: openDeskItemFromEventLink,
   });
+
+  const renderFeedTab = useCallback((id: FeedTabId) => {
+    const en = labelLanguage === "en";
+    if (id !== "front") return null;
+    if (frontNewsItems.length === 0) {
+      return (
+        <p className="px-2.5 py-2 text-micro text-teal-100/50">
+          {en ? "No front news." : "전선 소식이 없습니다."}
+        </p>
+      );
+    }
+    return (
+      <ul className="divide-y divide-teal-500/10">
+        {frontNewsItems.slice(0, 30).map((it) => {
+          const isRead = liveuaReadIds.has(it.id);
+          return (
+            <li key={it.id}>
+              <button
+                type="button"
+                className={`w-full px-2.5 py-1.5 text-left text-micro hover:bg-teal-500/10 ${
+                  isRead ? "opacity-55 hover:opacity-90" : ""
+                }`}
+                // 지도 네온·수신함과 같은 길(id로 연다). 순서 번호로 열면 피드를 새로 받을 때
+                // 번호가 가리키는 속보가 바뀌어 열린 사건 파일이 갑자기 다른 속보로 바뀐다.
+                // 수신함 상한(100건) 밖으로 밀린 전선 속보도 열리도록 목록 밖이면 고정해서 연다.
+                onClick={() => openDeskItemFromEventLink(it)}
+              >
+                <span className="flex flex-wrap items-center gap-x-1.5 text-teal-200/70">
+                  {!isRead ? (
+                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+                  ) : null}
+                  <span className="tabular-nums">
+                    {new Date(it.at).toISOString().slice(5, 16).replace("T", " ")}
+                  </span>
+                  <span>{it.place}</span>
+                  {/* 어느 채널·집계에서 왔는지 — Liveuamap이 아닌 속보만 표시한다 */}
+                  {it.sourceLabel ? (
+                    <span className="text-teal-200/50">{it.sourceLabel}</span>
+                  ) : null}
+                </span>
+                <span className="line-clamp-2 text-meta text-cyan-50/90">{it.title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }, [labelLanguage, frontNewsItems, liveuaReadIds, openDeskItemFromEventLink]);
 
   /** 지도 위 속보 지점(네온). 열려 있는 사건·고른 클러스터는 흰 고리로 표시 */
   const flashNeonData = useMemo(
@@ -8707,6 +8710,44 @@ function GlobeDashboardView({
     () => ({ center: filterCenter, altitude: layerAltitude, globeRef }),
     [filterCenter, layerAltitude],
   );
+  /**
+   * 하단 뉴스 시트(IntelNewsSheet)에 넘기는 콜백 — memo(forwardRef)로 감싼 시트가
+   * 부모 재렌더마다 다시 그려지지 않도록 모두 고정 참조로 만든다.
+   */
+  const intelSheetCloseStable = useStableCallback(() => setIntelSheetOpen(false));
+  const intelSheetOpenStable = useStableCallback(() => setIntelSheetOpen(true));
+  const intelSheetOpenTrustStable = useStableCallback(() => setShowTrustPanel(true));
+  const intelSheetOpenNewsInsightStable = useStableCallback((item: NewsStreamItem) =>
+    handleOpenNewsInsight(item, { fromBottomFeed: true }),
+  );
+  const intelSheetOpenNewsDossierStable = useStableCallback((item: NewsStreamItem) =>
+    openNewsDossier(item, { fromBottomFeed: true }),
+  );
+  // 하단 속보창에서 연 사건 파일 — 「← 목록」이 이 속보 리스트로 돌아간다. 열기 전의 화면 상태를 남긴다
+  const intelSheetOpenFeedStackItemStable = useStableCallback((item: StackItem) => {
+    bottomFeedDossierOriginRef.current = bottomFeedDossierOriginFor(item.id);
+    // 사건 파일은 화면을 덮는 창이다 — 시트를 먼저 접어 창이 시트 뒤에 갈지 않게 한다
+    setIntelSheetOpen(false);
+    selectDeskItem(item.id);
+  });
+  // 하단 시그널 알약에서 시그널 행을 누르면 하단 창을 접고 우측 속보의 노트 보고서로
+  const intelSheetSelectStackItemStable = useStableCallback((id: string) => {
+    bottomFeedDossierOriginRef.current = bottomFeedDossierOriginFor(id);
+    setIntelSheetOpen(false);
+    selectDeskItem(id);
+  });
+  /** 상단 크롬 「투어」 — 메뉴 닫힘 클릭이 투어 1단계를 바로 먹지 않게 한 틱 늦춘다 */
+  const onStartFirstVisitTourStable = useStableCallback(() => {
+    window.setTimeout(() => {
+      clearFirstVisitTourDone();
+      setShowFirstVisitTour(true);
+    }, 320);
+  });
+  /** 속보 수신함 「하단에서 원문 보기」 — 노트 보고서를 닫고 하단 서랍 「원문」 탭을 연다 */
+  const deskOpenOriginalStable = useStableCallback((it: StackItem) => {
+    setIntelSheetOpen(true);
+    intelStackRef.current?.openNewsPanel("all", "original", undefined, originalTargetFromStackItem(it));
+  });
   const intelOpenSheetStable = useStableCallback((theater: IntelTheaterFilter | undefined) =>
     openIntelSheet({ theater: theater ?? "all" }),
   );
@@ -8755,7 +8796,7 @@ function GlobeDashboardView({
    * (2026-12-26 지시: "우측에 있는걸 하단부에 옮기고, 속보창만 우측에 남겨라")
    * 지구본이 이미 들고 있는 자료·열기 콜백을 그대로 넘긴다 — 새 요청 없음.
    */
-  const rightDockEntries: RightDockEntry[] = [
+  const rightDockEntries = useMemo<RightDockEntry[]>(() => [
               {
                 id: "front",
                 label: labelLanguage === "en" ? "Front" : "전선·육상",
@@ -9033,7 +9074,52 @@ function GlobeDashboardView({
                   />
                 ),
               },
-  ];
+  ], [
+    labelLanguage,
+    feedCounts,
+    feedSignatures,
+    frontView,
+    maritimeView,
+    isPhoneUi,
+    landActivity,
+    landContinent,
+    landGroup,
+    landLayerOn,
+    landSelectedId,
+    navalActivity,
+    navalOcean,
+    navalCountry,
+    navalLayerOn,
+    energyAnomalies,
+    aisVessels,
+    handleAisSymbolSelect,
+    incidentStackItems,
+    liveuaReadIds,
+    stackSelectedId,
+    stackUnread,
+    selectDeskItem,
+    unifiedFlyTo,
+    flyThenOpen,
+    openMapCardDetail,
+    markLiveuaRead,
+    markAllLiveuaRead,
+    renderFeedTab,
+    filingLive.sec,
+    filingLive.dsca,
+    setFrontView,
+    setMaritimeView,
+    setNavalPanelOpen,
+    setLandPanelOpen,
+    setStackParchmentId,
+    setStackSelectedId,
+    setLandContinent,
+    setLandGroup,
+    setLandLayerOn,
+    setLandSelectedId,
+    setNavalOcean,
+    setNavalCountry,
+    setNavalLayerOn,
+  ]);
   const handleRightDockActiveChange = useCallback((id: string | null) => {
     const flags = dockLayerFlags(id, frontView, maritimeView);
     setNavalPanelOpen(flags.navalPanelOpen);
@@ -9093,13 +9179,7 @@ function GlobeDashboardView({
         getSceneForShare={getSceneForShareResolved}
         captureFrameOverride={captureFrameResolved}
         setChromeCoachStep={setChromeCoachStep}
-        onStartFirstVisitTour={() => {
-          // 메뉴 닫힘 클릭이 투어 1단계를 바로 먹지 않게 한 틱 늦춘다(도움말과 같은 방식)
-          window.setTimeout(() => {
-            clearFirstVisitTourDone();
-            setShowFirstVisitTour(true);
-          }, 320);
-        }}
+        onStartFirstVisitTour={onStartFirstVisitTourStable}
         setShowFeatureGuide={setShowFeatureGuide}
         onSceneStart={onSceneStartStable}
         onOpenSources={onOpenSourcesStable}
@@ -9656,11 +9736,7 @@ function GlobeDashboardView({
             posts={telegramAlerts}
             front={liveuaControlGeoJson}
             onGoToLocation={dossierGoToLocationStable}
-            onOpenOriginal={(it) => {
-              // 「하단에서 원문 보기」 — 노트 보고서를 닫고 하단 서랍 「원문」 탭을 연다
-              setIntelSheetOpen(true);
-              intelStackRef.current?.openNewsPanel("all", "original", undefined, originalTargetFromStackItem(it));
-            }}
+            onOpenOriginal={deskOpenOriginalStable}
           />
         ) : null}
 
@@ -9851,18 +9927,12 @@ function GlobeDashboardView({
             (!selected || (selected.kind === "news-insight" && selected.item.fromBottomFeed === true))
           }
           suppressed={routeStripOpen}
-          onClose={() => setIntelSheetOpen(false)}
-          onOpen={() => setIntelSheetOpen(true)}
+          onClose={intelSheetCloseStable}
+          onOpen={intelSheetOpenStable}
           onFlyToMap={handleIntelFlyTo}
-          onOpenNewsInsight={(item) => handleOpenNewsInsight(item, { fromBottomFeed: true })}
-          onOpenNewsDossier={(item) => openNewsDossier(item, { fromBottomFeed: true })}
-          onOpenFeedStackItem={(item) => {
-            // 하단 속보창에서 연 사건 파일 — 「← 목록」이 이 속보 리스트로 돌아간다. 열기 전의 화면 상태를 남긴다
-            bottomFeedDossierOriginRef.current = bottomFeedDossierOriginFor(item.id);
-            // 사건 파일은 화면을 덮는 창이다 — 시트를 먼저 접어 창이 시트 뒤에 갈지 않게 한다
-            setIntelSheetOpen(false);
-            selectDeskItem(item.id);
-          }}
+          onOpenNewsInsight={intelSheetOpenNewsInsightStable}
+          onOpenNewsDossier={intelSheetOpenNewsDossierStable}
+          onOpenFeedStackItem={intelSheetOpenFeedStackItemStable}
           showTelegram={isConflictViewer}
           telegramAlerts={telegramAlerts}
           telegramLive={telegramLive}
@@ -9886,8 +9956,8 @@ function GlobeDashboardView({
           onGdeltSelect={handleGdeltAlertSelect}
           initialIntelTab={viewUi.defaultIntelTab === "news" ? "trading" : viewUi.defaultIntelTab}
           autoOpenOnMount={false}
-          onOpenTrust={() => setShowTrustPanel(true)}
-          backdropProbe={{ center: filterCenter, altitude: layerAltitude, globeRef }}
+          onOpenTrust={intelSheetOpenTrustStable}
+          backdropProbe={intelBackdropProbe}
           // ── 하단 서랍 「시그널」·「자료·보고서」·「트레이딩」 알약이 쓰는 지구본 보유 자료 (새 요청 없음) ──
           items={deskItems}
           shipIds={liveDeskShipIds}
@@ -9898,12 +9968,7 @@ function GlobeDashboardView({
           onOpenUkmtoAlertA4={openUkmtoAlertA4}
           onOpenUkmtoBrief={openUkmtoBrief}
           convergenceObservations={oobConvergenceObservations}
-          onSelectStackItem={(id) => {
-            // 하단 시그널 알약에서 시그널 행을 누르면 하단 창을 접고 우측 속보의 노트 보고서로
-            bottomFeedDossierOriginRef.current = bottomFeedDossierOriginFor(id);
-            setIntelSheetOpen(false);
-            selectDeskItem(id);
-          }}
+          onSelectStackItem={intelSheetSelectStackItemStable}
           onFlyToCoords={deskFlyToCoordsStable}
           dockEntries={rightDockEntries}
           dockOpenRequest={dockOpenRequest}
@@ -10766,7 +10831,7 @@ function GlobeDashboardView({
             secFeed={filingLive.sec}
             dscaFeed={filingLive.dsca}
             newsPool={deskNewsPool}
-            stateMediaFeed={newsStreamPayload?.stateMedia ?? []}
+            stateMediaFeed={newsStreamPayload?.stateMedia ?? EMPTY_LIST}
             marketMacroItems={marketMacroFeed.items}
             markets={bannerMarkets}
             breakingHeroes={traderBreakingHeroes}

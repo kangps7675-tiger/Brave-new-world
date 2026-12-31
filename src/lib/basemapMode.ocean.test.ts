@@ -84,9 +84,27 @@ describe("fog, sky and space background", () => {
   it("keeps the legacy fog payloads for older builds", () => {
     const terrain = fogForBasemapMode("terrain");
     const intel = fogForBasemapMode("intel");
-    expect(terrain.color).toMatch(/198,\s*218,\s*238/);
+    // 2026-12-31 ISS 톤 — 뿌연 회남색(198,218,238) 대신 일렉트릭 블루 대기 + 칠흑 우주
+    expect(terrain.color).toMatch(/92,\s*158,\s*255/);
+    expect(terrain["space-color"]).toMatch(/2,\s*4,\s*9/);
     expect(intel.color).toMatch(/8,\s*13,\s*20/);
     expect(terrain["space-color"]).toBeDefined();
+  });
+
+  it("terrain sky is ISS-like: near-black space and a thin electric-blue limb instead of a milky haze", () => {
+    const terrain = skyForBasemapMode("terrain");
+    const sky = terrain["sky-color"]!.match(/\d+/g)!.map(Number);
+    const horizon = terrain["horizon-color"]!.match(/\d+/g)!.map(Number);
+    // 우주는 칠흑, 지평선 띠는 파랑이 지배하는 일렉트릭 블루
+    expect(sky[0] + sky[1] + sky[2]).toBeLessThan(30);
+    expect(horizon[2]).toBeGreaterThan(200);
+    expect(horizon[2]).toBeGreaterThan(horizon[0] * 2);
+    // 띠가 하늘 깊숙이 퍼지지 않도록 블렌드를 낮게, 지면은 안개에 덜 씻기게
+    expect(Number(terrain["sky-horizon-blend"])).toBeLessThan(0.35);
+    expect(Number(terrain["horizon-fog-blend"])).toBeLessThan(0.12);
+    expect(Number(terrain["fog-ground-blend"])).toBeLessThan(0.25);
+    expect(Number(terrain["atmosphere-blend"])).toBeGreaterThan(0.25);
+    expect(Number(terrain["atmosphere-blend"])).toBeLessThanOrEqual(0.6);
   });
 
   it("gives the intel globe a rim glow with dark space", () => {

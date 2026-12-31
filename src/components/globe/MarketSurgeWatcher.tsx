@@ -11,6 +11,7 @@ import {
   saveMarketSurgeShown,
   selectMarketSurgeCandidate,
 } from "@/lib/marketSurgeAlert";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 실물 시장 급변 감시자 — `/api/stock-tickers`를 주기적으로 보고
@@ -94,10 +95,11 @@ export function MarketSurgeWatcher({
     };
 
     void pull();
-    const timer = window.setInterval(() => void pull(), REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

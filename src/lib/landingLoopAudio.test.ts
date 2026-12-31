@@ -803,20 +803,18 @@ describe("landingLoopAudio — 첩보 스릴러·냉전 해군 작전실 톤 루
     expect(src).toContain('{ capture: true, passive: true }');
   });
 
-  it("LanguageGateOverlay는 <video>를 항상 무음으로 두고 소리는 LandingLoopAudio로 낸다", () => {
+  it("LanguageGateOverlay는 히어로 영상 없이(ISS 정지 컷) 소리만 LandingLoopAudio로 낸다", () => {
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain('import { LandingLoopAudio } from "@/lib/landingLoopAudio";');
     expect(src).toContain("new LandingLoopAudio({ gain: LANDING_VIDEO_VOLUME })");
     expect(src).toContain("void audio.enable().then((ok) => {");
     expect(src).toContain("audio.disable();");
     expect(src).toContain("loopAudioRef.current?.dispose();");
-    // 영상 요소의 muted를 푸는 코드가 한 줄도 없다 — 소리는 Web Audio 루프가 전담한다
-    expect(src).not.toContain("video.muted = !videoSoundOn");
+    // 2026-12-31: 히어로 배경이 영상에서 ISS 정지 컷으로 바뀌어 <video>·자동재생 훅이 없다 — 소리는 Web Audio 루프가 전담한다
+    expect(src).not.toContain("<video");
+    expect(src).not.toContain("video.muted");
     expect(src).not.toContain("video.volume =");
-    // 재생을 다시 시도할 때마다 muted를 고정한다
-    expect(src).toContain("const pinMuted = () => {");
-    expect(src).toContain("video.muted = true;");
-    expect((src.match(/pinMuted\(\);/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(src).not.toContain("pinMuted");
     // 페이지 로드 즉시 자동재생을 시도하고, 명시적 음소거만 기억한다(2026-12-21 지시)
     expect(src).toContain("const [videoSoundOn, setVideoSoundOn] = useState(true);");
     expect(src).toContain("readLandingSoundMuted()");
