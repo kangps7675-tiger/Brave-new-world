@@ -60,6 +60,7 @@ export const CDN_CACHE = {
   /** 동영상 뉴스 메타 ~10분 poll */
   videoNews: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
   officialVideos: { sMaxAge: 600, swr: 1200 } satisfies PublicCacheOpts,
+  thinkTankVideos: { sMaxAge: 1800, swr: 3600 } satisfies PublicCacheOpts,
   /** 북한 미사일 보도 후보 — 상류 RSS는 5분 데이터 캐시 */
   missileReports: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
   /** 텔레그램 수집 상태(수집 방식·속보 수) — 거의 안 바뀐다 */

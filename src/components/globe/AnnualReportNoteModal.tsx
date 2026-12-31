@@ -1,5 +1,6 @@
 "use client";
 
+import { OrgVideoStrip } from "@/components/globe/OrgVideoStrip";
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useDialog } from "@/hooks/useDialog";
@@ -371,6 +372,8 @@ export function AnnualReportNoteSheet({
               These notes are written in Korean. Quotes are in the original English.
             </p>
           ) : null}
+
+          <OrgVideoStrip org={report.org} title={report.titleEn} at={null} en={lang === "en"} className="mb-4" />
 
           {!coreOnly ? (
             <section aria-label="조사 방법" data-annual-method className="mb-4 rounded-[2px] p-3" style={{ background: WELL }}>
