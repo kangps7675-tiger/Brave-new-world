@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  COUNTRY_LABEL_DARK_PAINT,
+  COUNTRY_LABEL_TERRAIN_PAINT,
   NIGHT_PLACE_LABEL_HALO_WIDTH,
   NIGHT_PLACE_LABEL_OPACITY,
   NIGHT_PLACE_LABEL_TEXT_SIZE,
   NIGHT_WATER_NAME_OPACITY_BY_ZOOM,
   applyBasemapPlaceLabelLanguage,
+  isCountryLabelLayerId,
   isDualLanguagePlaceTextField,
   singleLanguagePlaceTextField,
 } from "@/lib/basemapPlaceLabels";
@@ -78,13 +81,30 @@ describe("applyBasemapPlaceLabelLanguage", () => {
       ["place_country_major", "text-field", singleLanguagePlaceTextField("ko")],
       ["water_name", "text-field", singleLanguagePlaceTextField("ko")],
     ]);
-    // 낮(지형) 바탕은 밝기·크기·헤일로를 건드리지 않는다
-    expect(paintCalls).toEqual([]);
+    // 낯(지형) 바탕은 도시·바다 라벨의 밝기·크기·헤일로를 건드리지 않지만,
+    // 국가명은 위성 사진 위에서 묻히지 않게 밝은 글자·두터운 halo 대비를 올린다
+    expect(paintCalls.every(([id]) => id === "place_country_major")).toBe(true);
+    expect(paintCalls).toContainEqual([
+      "place_country_major",
+      "text-color",
+      COUNTRY_LABEL_TERRAIN_PAINT["text-color"],
+    ]);
+    expect(paintCalls).toContainEqual([
+      "place_country_major",
+      "text-halo-color",
+      COUNTRY_LABEL_TERRAIN_PAINT["text-halo-color"],
+    ]);
+    expect(paintCalls).toContainEqual([
+      "place_country_major",
+      "text-halo-width",
+      COUNTRY_LABEL_TERRAIN_PAINT["text-halo-width"],
+    ]);
   });
 
-  it("야경 바탕이면 불투명도 58%·얇은 헤일로·한 단계 작은 글자, 바다 이름은 저줌에서 더 옅다", () => {
+  it("야경 바탕이면 일반 라벨은 불투명도 58%·얇은 헤일로·한 단계 작은 글자, 국가명은 밝게 반전한다", () => {
     const { map, layoutCalls, paintCalls } = fakeMap([
       { id: "place_country_major", type: "symbol", layout: { "text-field": DUAL_FIELD } },
+      { id: "place_city", type: "symbol", layout: { "text-field": DUAL_FIELD } },
       { id: "water_name", type: "symbol", layout: { "text-field": DUAL_FIELD } },
     ]);
     applyBasemapPlaceLabelLanguage(map, "en", { night: true });
@@ -92,15 +112,57 @@ describe("applyBasemapPlaceLabelLanguage", () => {
     expect(NIGHT_PLACE_LABEL_OPACITY).toBeGreaterThanOrEqual(0.5);
     expect(NIGHT_PLACE_LABEL_OPACITY).toBeLessThanOrEqual(0.65);
     expect(NIGHT_PLACE_LABEL_HALO_WIDTH).toBeLessThan(1);
-    expect(paintCalls).toContainEqual(["place_country_major", "text-opacity", NIGHT_PLACE_LABEL_OPACITY]);
-    expect(paintCalls).toContainEqual(["place_country_major", "text-halo-width", NIGHT_PLACE_LABEL_HALO_WIDTH]);
+    // 도시·바다 라벨은 야경에서 은은하게 낮춘다
+    expect(paintCalls).toContainEqual(["place_city", "text-opacity", NIGHT_PLACE_LABEL_OPACITY]);
+    expect(paintCalls).toContainEqual(["place_city", "text-halo-width", NIGHT_PLACE_LABEL_HALO_WIDTH]);
     expect(paintCalls).toContainEqual(["water_name", "text-opacity", NIGHT_WATER_NAME_OPACITY_BY_ZOOM]);
+    // 국가명은 야경 디밍 대신 밝은 글자·높은 불투명도·두터운 halo로 읽히게 한다
+    expect(paintCalls).toContainEqual([
+      "place_country_major",
+      "text-color",
+      COUNTRY_LABEL_DARK_PAINT["text-color"],
+    ]);
+    expect(paintCalls).toContainEqual([
+      "place_country_major",
+      "text-opacity",
+      COUNTRY_LABEL_DARK_PAINT["text-opacity"],
+    ]);
+    expect(paintCalls).toContainEqual([
+      "place_country_major",
+      "text-halo-width",
+      COUNTRY_LABEL_DARK_PAINT["text-halo-width"],
+    ]);
+    expect(paintCalls).not.toContainEqual(["place_country_major", "text-opacity", NIGHT_PLACE_LABEL_OPACITY]);
     expect(layoutCalls).toContainEqual([
       "place_country_major",
       "text-size",
       NIGHT_PLACE_LABEL_TEXT_SIZE.place_country_major,
     ]);
     expect(layoutCalls).toContainEqual(["water_name", "text-size", NIGHT_PLACE_LABEL_TEXT_SIZE.water_name]);
+  });
+
+  it("국가명 라벨 판별과 대비 값 — 다크·지형 모두 기본 회색·검정보다 밝고 halo가 두텁다", () => {
+    expect(isCountryLabelLayerId("place_country_major")).toBe(true);
+    expect(isCountryLabelLayerId("place_country_minor")).toBe(true);
+    expect(isCountryLabelLayerId("place_country_other")).toBe(true);
+    expect(isCountryLabelLayerId("label_country_1")).toBe(true);
+    expect(isCountryLabelLayerId("label_country_2")).toBe(true);
+    expect(isCountryLabelLayerId("label_country_3")).toBe(true);
+    expect(isCountryLabelLayerId("label_city")).toBe(false);
+    expect(isCountryLabelLayerId("place_city")).toBe(false);
+    expect(isCountryLabelLayerId("boundary_country")).toBe(false);
+
+    const rgb = (css: string) => css.match(/\d+/g)!.slice(0, 3).map(Number);
+    // 다크 기본 회색(101,101,101)보다 확실히 밝은 글자다
+    const dark = rgb(COUNTRY_LABEL_DARK_PAINT["text-color"]);
+    expect(dark.reduce((a, b) => a + b, 0)).toBeGreaterThan(3 * 180);
+    expect(Number(COUNTRY_LABEL_DARK_PAINT["text-halo-width"])).toBeGreaterThanOrEqual(1.6);
+    expect(Number(COUNTRY_LABEL_DARK_PAINT["text-opacity"])).toBeGreaterThanOrEqual(0.85);
+    // 지형 기본 검정(0,0,0) 대신 밝은 아이보리 글자 + 어두운 halo, halo 폭도 1 → 1.9
+    const terrain = rgb(COUNTRY_LABEL_TERRAIN_PAINT["text-color"]);
+    expect(terrain.reduce((a, b) => a + b, 0)).toBeGreaterThan(3 * 220);
+    expect(Number(COUNTRY_LABEL_TERRAIN_PAINT["text-halo-width"])).toBeGreaterThanOrEqual(1.6);
+    expect(Number(COUNTRY_LABEL_TERRAIN_PAINT["text-opacity"])).toBeGreaterThanOrEqual(0.9);
   });
 
   it("스타일을 못 읽으면 아무것도 하지 않는다", () => {

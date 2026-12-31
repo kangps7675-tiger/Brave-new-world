@@ -109,6 +109,14 @@ describe("번역할 것 고르기", () => {
     expect(parsed.language).toBe("Japanese");
     expect(parsed.strings.length).toBe(parsed.count);
   });
+
+  it("한국어 프롬프트에만 자연문·직역투 금지 규칙이 짧게 붙는다", () => {
+    const ko = buildLocalePrompt(buildLocalePlan(brief, NOW, "ko")!).system;
+    expect(ko).toContain("이것은 ~한 방법입니다");
+    expect(ko).toContain("natural Korean");
+    const ja = buildLocalePrompt(buildLocalePlan(brief, NOW, "ja")!).system;
+    expect(ja).not.toContain("이것은 ~한 방법입니다");
+  });
 });
 
 describe("번역 응답 반영", () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -112,5 +113,15 @@ describe("속보 카드 — 기본은 제목이 먼저, 부가 메타는 접힘"
     expect(html).toContain('href="https://www.aa.com.tr/en/hormuz-tankers"');
     expect(html).toContain("원문");
     expect(html).toContain("data-flash-star");
+  });
+});
+
+describe("속보 카드 한국어 줄바꿈 — 어절 안에서 끊기지 않게 keep-all", () => {
+  it("제목은 렌더된 카드에 break-keep가 붙고, 펼친 요약에도 같은 규칙이 있다", () => {
+    const html = renderDesk();
+    expect(html).toContain('<span class="line-clamp-2 break-keep">');
+    const src = readFileSync(new URL("./LiveFlashDesk.tsx", import.meta.url), "utf8");
+    expect(src).toContain('<span className="line-clamp-2 break-keep">');
+    expect(src).toContain('<span className="line-clamp-3 break-keep">');
   });
 });

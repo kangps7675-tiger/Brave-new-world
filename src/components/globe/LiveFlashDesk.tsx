@@ -1264,9 +1264,10 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                               </span>
                             ) : null}
                             <span className="min-w-0 flex-1">
-                              {/* ① 제목 — 카드에서 가장 먼저 눈에 닿는 줄 */}
+                              {/* ① 제목 — 카드에서 가장 먼저 눈에 닿는 줄.
+                                  한국어는 어절 안에서 줄이 끊겨 `밝혔 / 다` 같은 외톨이 줄이 생기지 않게 keep-all */}
                               <span className="block font-sans text-[15px] font-bold leading-[1.4] tracking-[-0.01em] text-cv-termText">
-                                <span className="line-clamp-2">{tr(it.title)}</span>
+                                <span className="line-clamp-2 break-keep">{tr(it.title)}</span>
                               </span>
                               {/* ② 판정 배지 + 시각 + NEW — 신뢰의 근거를 한 줄로 */}
                               <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-micro leading-none">
@@ -1334,7 +1335,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                               <span className={`mt-1 ${detailClass}`} data-flash-card-detail>
                                 {summary && expanded ? (
                                   <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }}>
-                                    <span className="line-clamp-3">{summary}</span>
+                                    <span className="line-clamp-3 break-keep">{summary}</span>
                                   </span>
                                 ) : null}
                                 <FlashCardSignalHeader

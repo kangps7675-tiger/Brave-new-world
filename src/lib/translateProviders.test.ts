@@ -202,6 +202,9 @@ describe("한국어 번역 프롬프트 — 번역체 금지", () => {
     expect(ANTHROPIC_SYSTEM).toMatch(/그것은·그것이·그들은·당신은/);
     expect(ANTHROPIC_SYSTEM).toMatch(/에 의해/);
     expect(ANTHROPIC_SYSTEM).toMatch(/에 관한/);
+    // 2026-12-31 후속 — 불필요한 직역투 "이것은 ~한 방법입니다"를 명시적으로 지양한다
+    expect(ANTHROPIC_SYSTEM).toMatch(/이것은 ~한 방법입니다/);
+    expect(ANTHROPIC_SYSTEM).toMatch(/This is a way to/);
   });
 
   it("한국어 번역 요청에 자연스러운 한국어 어문과 원문 유지 지시를 넣는다", async () => {
