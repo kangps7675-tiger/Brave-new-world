@@ -38,3 +38,21 @@ describe("FlashVideoChips", () => {
     expect(desk).toContain("useFlashVideoPool");
   });
 });
+
+describe("FlashVideoChips 양피지 톤", () => {
+  it("사건 파일용 톤은 어두운 터미널 색을 쓰지 않는다", () => {
+    const v = {
+      id: "v1",
+      videoId: "abcdefghijk",
+      title: "Test video",
+      source: "BBC News",
+      publishedAt: "2026-12-31T00:00:00Z",
+      thumbnailUrl: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+      url: "https://www.youtube.com/watch?v=abcdefghijk",
+    } as never;
+    const html = renderToStaticMarkup(createElement(FlashVideoChips, { videos: [v], en: false, tone: "parchment" }));
+    expect(html).toContain("data-flash-video-chip");
+    expect(html).not.toContain("cv-termPanel");
+    expect(html).toContain("확인되지 않았습니다");
+  });
+});
