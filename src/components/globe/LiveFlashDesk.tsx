@@ -105,6 +105,9 @@ import {
   type AllianceGreyzoneSignal,
 } from "@/lib/allianceGreyzoneSignals";
 import { FlashNoteReportModal } from "@/components/globe/FlashNoteReportModal";
+import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
+import { useFlashVideoPool } from "@/hooks/useFlashVideoPool";
+import { mapVideosToFlashes } from "@/lib/news/flashVideoMatch";
 
 // 옛 import 경로 호환 — 분류·이름표는 lib/liveDesk/deskMeta로 옮겼다
 export {
@@ -795,6 +798,16 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return () => window.clearTimeout(id);
   }, [revealRows, totalRows]);
 
+  const flashVideoPool = useFlashVideoPool(feedKind === "flash");
+  const flashVideosById = useMemo(
+    () =>
+      mapVideosToFlashes(
+        listItems.slice(0, revealRows).map((i) => ({ id: i.id, queryTitle: i.titleEn?.trim() || i.title, at: i.at })),
+        flashVideoPool,
+      ),
+    [listItems, revealRows, flashVideoPool],
+  );
+
   const tr = useTr(
     [
       ...listItems.slice(0, revealRows).map((i) => i.title),
@@ -1170,6 +1183,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                         intel ||
                         crossBadges.length > 0 ||
                         marketLink ||
+                        flashVideosById.has(it.id) ||
                         flip ||
                         brief ||
                         hasStackLocation(it) ||
@@ -1505,6 +1519,9 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                 </a>
                               ) : null}
                             </div>
+                          ) : null}
+                          {flashVideosById.get(it.id) ? (
+                            <FlashVideoChips videos={flashVideosById.get(it.id)!} en={en} />
                           ) : null}
                           {marketLink && onOpenMarket ? (
                             <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-market-link>
