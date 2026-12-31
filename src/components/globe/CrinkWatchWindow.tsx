@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useDialog } from "@/hooks/useDialog";
+import { useOfficialVideos } from "@/hooks/useOfficialVideos";
+import { pickLiveOfficialVideos } from "@/lib/officialVideoToIntel";
 import { SilenceDetectionCard } from "./SilenceDetectionCard";
 import { useSilenceDetection } from "./hooks/useSilenceDetection";
 import { zc } from "@/lib/uiStack";
@@ -1679,6 +1681,12 @@ export function CrinkWatchWindow({
   const [missileSpecId, setMissileSpecId] = useState<string>(CRINK_MISSILE_SITES[0]?.specIds[0] ?? "");
   const [video, setVideo] = useState<IntelVideo | null>(null);
   const [videoOnly, setVideoOnly] = useState(false);
+  // 공식 채널 최신 업로드(국방부·NATO·IAEA·UN·EU 집행위) — 창이 열려 있는 동안만 읽는다
+  const liveOfficialItems = useOfficialVideos(open);
+  const liveVideos = useMemo(
+    () => pickLiveOfficialVideos(liveOfficialItems, situationRoomVideos()),
+    [liveOfficialItems],
+  );
   // 화약고 사전 준비 체크리스트의 「전쟁사 반례 대조」 — 그 화약고 프리셋으로 전쟁사 창을 연다
   const [warHistoryPreset, setWarHistoryPreset] = useState<
     (PrepositioningWarHistoryPreset & { key: string }) | null
@@ -1773,12 +1781,17 @@ export function CrinkWatchWindow({
 
   /** 영상 카드 줄 — 요약 탭에서는 가로 스크롤, 「영상만」에서는 격자 */
   function renderVideoStrip(full = false) {
-    const videos = situationRoomVideos();
+    const videos = [...liveVideos, ...situationRoomVideos()];
     return (
       <section className={full ? "p-3" : "mt-3"} data-crink-videos>
         <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
           {en ? "Video · official agencies & public-domain clips" : "영상 · 공식 기관 · 퍼블릭 도메인 클립"}
           <span className="ml-2 text-cv-termMuted">{videos.length}</span>
+          {liveVideos.length > 0 ? (
+            <span className="ml-2 text-cv-termMuted" data-crink-videos-live={liveVideos.length}>
+              {en ? `latest official uploads ${liveVideos.length}` : `최신 공식 업로드 ${liveVideos.length}`}
+            </span>
+          ) : null}
         </h3>
         <div
           className={
@@ -1797,6 +1810,11 @@ export function CrinkWatchWindow({
           {en
             ? "Clips play from Wikimedia Commons with preload=none; YouTube opens on click via youtube-nocookie.com."
             : "클립은 Wikimedia Commons에서 preload=none으로 재생하고, YouTube는 클릭할 때 youtube-nocookie.com으로 엽니다."}
+          {liveVideos.length > 0
+            ? en
+              ? " Latest uploads from official channels come first and refresh about every 10 minutes."
+              : " 공식 채널의 최신 업로드가 앞에 오고 10분쯤마다 새로 받습니다."
+            : ""}
         </p>
       </section>
     );
