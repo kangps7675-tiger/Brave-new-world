@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import { CursorHoverCard } from "@/components/CursorHoverCard";
 import { LogisticsStressCard } from "@/components/LogisticsStressCard";
 import { MilitaryZoneHoverCard } from "@/components/globe/MilitaryZoneHoverCard";
@@ -34,7 +34,7 @@ export type HoverCardLayerProps = Omit<HoverCardParams, "hoverGlobeCoords"> & {
  * 마우스 위치는 `hoverPointerStore`에서 직접 읽는다. 위치가 바뀌어도 이 컴포넌트만 다시 그려지고
  * 대시보드 본문은 돌지 않는다.
  */
-export function HoverCardLayer(props: HoverCardLayerProps) {
+export const HoverCardLayer = memo(function HoverCardLayer(props: HoverCardLayerProps) {
   const {
     blocked,
     showLayerHoverInfo,
@@ -243,4 +243,4 @@ export function HoverCardLayer(props: HoverCardLayerProps) {
       coord={coordLabel}
     />
   );
-}
+});
