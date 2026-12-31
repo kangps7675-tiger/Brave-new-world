@@ -45,21 +45,23 @@ export const OCEAN_GLINT_LAYER_ID = "ocean-glint";
 /** 전역 물 마스크 텍스처 (등장방형, 255=수면) — scripts/build-water-mask.py가 굽는다 */
 export const OCEAN_GLINT_WATER_MASK_URL = "/data/water-mask-4096.png";
 
-/** 두 갈래 반사 프로필 — 넓은 헤일로와 좁은 코어 */
-export const OCEAN_GLINT_HALO_EXPONENT = 24;
-export const OCEAN_GLINT_CORE_EXPONENT = 140;
-/** 각 갈래가 정반사점에서 더하는 알파 */
-export const OCEAN_GLINT_HALO_ALPHA = 0.18;
-export const OCEAN_GLINT_CORE_ALPHA = 0.4;
-/** 두 갈래를 합친 알파 상한 */
-export const OCEAN_GLINT_MAX_ALPHA = 0.52;
-/** 반사광 색 — 헤일로는 따뜻한 금빛, 코어는 은금빛 흰색 */
-export const OCEAN_GLINT_HALO_COLOR = { r: 255, g: 229, b: 187 } as const;
-export const OCEAN_GLINT_CORE_COLOR = { r: 255, g: 246, b: 218 } as const;
-/** 해가 지평선 위로 이만큼(sin) 올라오면 완전히 켠다 — 박명 부근에서 서서히 */
-export const OCEAN_GLINT_SUN_FADE = { from: 0.0, to: 0.14 } as const;
-/** 지구본 가장자리(림)에서 이만큼(sin) 안쪽이면 완전히 켠다 */
-export const OCEAN_GLINT_LIMB_FADE = { from: 0.0, to: 0.1 } as const;
+/** 두 갈래 반사 프로필 — 넓은 헤일로와 좁은 코어
+ * 2026-12-31 ISS 톤 — 번쩍이는 SF 원판·하얀 글로우를 없앴다: 헤일로 지수 24 → 20(은빛이 부드럽게 퍼지는 넓은 감쇠),
+ * 코어 지수 140 → 150(더 좁고 단단한 심지). */
+export const OCEAN_GLINT_HALO_EXPONENT = 20;
+export const OCEAN_GLINT_CORE_EXPONENT = 150;
+/** 각 갈래가 정반사점에서 더하는 알파 — 2026-12-31 ISS 톤: 0.18 → 0.10, 0.40 → 0.14로 낮춰 먼 바다 위 은은한 사광만 남긴다 */
+export const OCEAN_GLINT_HALO_ALPHA = 0.1;
+export const OCEAN_GLINT_CORE_ALPHA = 0.14;
+/** 두 갈래를 합친 알파 상한 — 0.52 → 0.22 */
+export const OCEAN_GLINT_MAX_ALPHA = 0.22;
+/** 반사광 색 — 2026-12-31 ISS 톤: 진한 금빛(255,229,187)·흰색(255,246,218) 대신 은빛~연금빛(웜 화이트) */
+export const OCEAN_GLINT_HALO_COLOR = { r: 236, g: 228, b: 206 } as const;
+export const OCEAN_GLINT_CORE_COLOR = { r: 250, g: 245, b: 232 } as const;
+/** 해가 지평선 위로 이만큼(sin) 올라오면 완전히 켠다 — 박명 부근에서 서서히 (0.14 → 0.22, 더 부드러운 감쇠) */
+export const OCEAN_GLINT_SUN_FADE = { from: 0.0, to: 0.22 } as const;
+/** 지구본 가장자리(림)에서 이만큼(sin) 안쪽이면 완전히 켠다 (0.10 → 0.16) */
+export const OCEAN_GLINT_LIMB_FADE = { from: 0.0, to: 0.16 } as const;
 
 /**
  * 줌별 반사광 세기 계수. 궤도(저줌)에서는 1이고, 가까이 들어가면 화면이 반사 영역으로
@@ -685,13 +687,14 @@ uniform vec2 u_ripple;          // (파수 cycles/radian, 법선 기울기 rad)
 
 const float PI = 3.141592653589793;
 const float TWO_PI = 6.283185307179586;
-const float K_HALO = 24.0;
-const float K_CORE = 140.0;
-const float A_HALO = 0.18;
-const float A_CORE = 0.40;
-const float A_MAX = 0.52;
-const vec3 COLOR_HALO = vec3(1.0, 0.898, 0.733);
-const vec3 COLOR_CORE = vec3(1.0, 0.965, 0.855);
+const float K_HALO = 20.0;
+const float K_CORE = 150.0;
+const float A_HALO = 0.10;
+const float A_CORE = 0.14;
+const float A_MAX = 0.22;
+// 2026-12-31 ISS 톤 — 은빛~연금빛(웜 화이트). 예전 진한 금빛(1.0,0.898,0.733)·흰색(1.0,0.965,0.855)에서 낮춤
+const vec3 COLOR_HALO = vec3(0.925, 0.894, 0.808);
+const vec3 COLOR_CORE = vec3(0.980, 0.961, 0.910);
 // 물결 마루/골에 따른 밝기 변화 배수 — 법선 흔들기만으로는 포화된 반사 코어가 평평해 보여서,
 // 같은 물결 위상(sin)으로 밝기를 은은하게 흔든다(과한 노이즈 없이 결이 보이도록).
 const float RIPPLE_SHIMMER_GAIN = 5.0;
@@ -718,8 +721,8 @@ void main() {
   vec3 v = normalize(o - p);
   float facing = dot(n, v);
   float sunUp = dot(n, u_sun);
-  float sunFade = smoothstep(0.0, 0.14, sunUp);
-  float limbFade = smoothstep(0.0, 0.10, facing);
+  float sunFade = smoothstep(0.0, 0.22, sunUp);
+  float limbFade = smoothstep(0.0, 0.16, facing);
   float fade = sunFade * limbFade;
   if (fade <= 0.001) discard;
 
@@ -771,16 +774,15 @@ void main() {
   vec3 h = normalize(v + u_sun);
   float nh = clamp(dot(wn, h), 0.0, 1.0);
   if (nh <= 0.0) discard;
-  // nh^24 와 nh^140 — pow 대신 제곱 곱셈(140 = 128+8+4, 24 = 16+8)
+  // nh^20 와 nh^150 — pow 대신 제곱 곱셈(20 = 16+4, 150 = 128+16+4+2)
   float a2 = nh * nh;
   float a4 = a2 * a2;
-  float a8 = a4 * a4;
-  float a16 = a8 * a8;
-  float halo = a16 * a8;
+  float a16 = a4 * a4;
+  float halo = a16 * a4;
   float a32 = a16 * a16;
   float a64 = a32 * a32;
   float a128 = a64 * a64;
-  float core = a128 * a8 * a4;
+  float core = a128 * a16 * a4 * a2;
   float haloA = halo * A_HALO;
   float coreA = core * A_CORE;
   float alpha = min(haloA + coreA, A_MAX) * fade;

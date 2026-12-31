@@ -139,9 +139,11 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeTo: 8,
     fadeOutFrom: 11.5,
     fadeOutTo: 13.5,
-    // 2026-12-19 23:05 "야경 확대해도 밝게 보였으면 해": 0.08→0.16. 바탕 시가지 면이 밤에 꺼진 검정으로 남지 않게 두 배로 올렸다
+    // 2026-12-19 23:05 "야경 확대해도 밝게 보였으면 해": 0.08→0.16. 바탕 시가지 면이 밤에 꺼진 검정으로 남지 않게 두 배로 올렸다.
+    // 2026-12-31 ISS 톤 — 상업·유통(푸른 흰빛 #d9ebff)·공업(푸른 연두 #e4ffbf)을 빼고 전부 따뜻한 앰버·골드로 정돈했다
+    // (ISS 야간 사진의 도시 불빛은 나트륨등의 호박색 하나로 보인다).
     max: CITY_GLOW_MAX_OPACITY,
-    color: ["match", ["get", "class"], "residential", "#ffb15c", ["commercial", "retail"], "#d9ebff", "industrial", "#e4ffbf", "#ffc66e"],
+    color: ["match", ["get", "class"], "residential", "#ffb15c", ["commercial", "retail"], "#ffd79a", "industrial", "#ffc98a", "#ffc66e"],
   },
   {
     // 길 둘레에 번지는 넓고 흐린 빛. 길이 촘촘한 시가지는 빛이 서로 겹쳐 한 덩어리로 밝아진다.

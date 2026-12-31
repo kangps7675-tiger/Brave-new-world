@@ -6,6 +6,7 @@ import {
   CLOUD_POLAR_FADE_TO_DEG,
   CLOUD_PEAK_ALPHA,
   CLOUD_RASTER_OPACITY,
+  CLOUD_TERRAIN_OPACITY_SCALE,
   CLOUD_ABOVE_ANCHORS,
   CLOUD_SOURCE_ID,
   CLOUD_TILE_PX,
@@ -13,6 +14,7 @@ import {
   applyCloudCover,
   cloudBeforeId,
   cloudAlphaForLuma,
+  cloudRasterOpacityExpr,
   cloudTintForLuma,
   CLOUD_LOW_TINT_RGB,
   CLOUD_HIGH_TINT_RGB,
@@ -297,6 +299,23 @@ describe("표시 불투명도 곡선", () => {
   it("전 지구에서 은은하다 — 0.52 이하", () => {
     const values = stops.filter((_, i) => i % 2 === 1);
     for (const value of values) expect(value).toBeLessThanOrEqual(0.52);
+  });
+
+  it("2026-12-31 ISS 톤 — 전 지구 구름 상한을 0.36으로 낮췄고 지형(위성) 모드는 한 번 더 옅힌다", () => {
+    const values = stops.filter((_, i) => i % 2 === 1) as unknown as number[];
+    expect(Math.max(...values)).toBeLessThanOrEqual(0.36);
+    // 일반 모드는 원래 식 그대로
+    expect(cloudRasterOpacityExpr(false, false)).toBe(CLOUD_RASTER_OPACITY);
+    // 지형 모드 — 모든 값에 배수가 곱해지되 마지막 0은 그대로다
+    const terrain = cloudRasterOpacityExpr(false, true) as unknown as unknown[];
+    expect(terrain[0]).toBe("interpolate");
+    expect(terrain[terrain.length - 1]).toBe(0);
+    const terrainValues = terrain.filter((_, i) => i >= 4 && i % 2 === 0) as number[];
+    for (const v of terrainValues) expect(v).toBeLessThanOrEqual(0.36 * CLOUD_TERRAIN_OPACITY_SCALE + 1e-6);
+    expect(terrainValues[0]).toBeCloseTo(0.36 * CLOUD_TERRAIN_OPACITY_SCALE, 3);
+    // 껍데기와 이어지는 식도 지형 모드에서 같은 배율로 내려간다
+    const shellTerrain = cloudRasterOpacityExpr(true, true) as unknown as number[];
+    expect(shellTerrain[6]).toBeCloseTo(0.3 * CLOUD_TERRAIN_OPACITY_SCALE, 3);
   });
 });
 

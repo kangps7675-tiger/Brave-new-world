@@ -14,8 +14,10 @@ import {
   mercatorYToLat,
   multiplyMat4,
   OCEAN_GLINT_CORE_ALPHA,
+  OCEAN_GLINT_CORE_COLOR,
   OCEAN_GLINT_CORE_EXPONENT,
   OCEAN_GLINT_HALO_ALPHA,
+  OCEAN_GLINT_HALO_COLOR,
   OCEAN_GLINT_HALO_EXPONENT,
   OCEAN_GLINT_LAYER_ID,
   OCEAN_GLINT_LIMB_FADE,
@@ -610,11 +612,11 @@ describe("셰이더 — 실시간 픽셀 계산과 두 갈래 프로필", () => 
     expect(GLINT_GLSL_FRAGMENT).toContain("u_inv_matrix");
     expect(GLINT_GLSL_FRAGMENT).toContain("dot(o, o) - 1.0");
     expect(GLINT_GLSL_FRAGMENT).toContain("-b - sqrt(disc)");
-    // nh^24(16+8)와 nh^140(128+8+4)을 제곱 곱셈으로 계산한다
-    expect(GLINT_GLSL_FRAGMENT).toContain("float halo = a16 * a8;");
-    expect(GLINT_GLSL_FRAGMENT).toContain("float core = a128 * a8 * a4;");
-    expect(GLINT_GLSL_FRAGMENT).toContain("K_HALO = 24.0");
-    expect(GLINT_GLSL_FRAGMENT).toContain("K_CORE = 140.0");
+    // nh^20(16+4)와 nh^150(128+16+4+2)을 제곱 곱셈으로 계산한다
+    expect(GLINT_GLSL_FRAGMENT).toContain("float halo = a16 * a4;");
+    expect(GLINT_GLSL_FRAGMENT).toContain("float core = a128 * a16 * a4 * a2;");
+    expect(GLINT_GLSL_FRAGMENT).toContain("K_HALO = 20.0");
+    expect(GLINT_GLSL_FRAGMENT).toContain("K_CORE = 150.0");
     expect(GLINT_GLSL_FRAGMENT).toContain("u_water_global");
     expect(GLINT_GLSL_FRAGMENT).toContain("u_water_region");
     expect(GLINT_GLSL_FRAGMENT).toContain("u_zoom_strength");
@@ -635,8 +637,16 @@ describe("셰이더 — 실시간 픽셀 계산과 두 갈래 프로필", () => 
   it("상수는 셰이더의 숫자와 같다", () => {
     expect(GLINT_GLSL_FRAGMENT).toContain(`K_HALO = ${OCEAN_GLINT_HALO_EXPONENT}.0`);
     expect(GLINT_GLSL_FRAGMENT).toContain(`K_CORE = ${OCEAN_GLINT_CORE_EXPONENT}.0`);
-    expect(GLINT_GLSL_FRAGMENT).toContain("A_MAX = 0.52");
-    expect(OCEAN_GLINT_MAX_ALPHA).toBeCloseTo(0.52, 6);
+    // 2026-12-31 ISS 톤 — 하얀 글로우를 덜어 낸 은은한 사광 상한(0.52 → 0.22)
+    expect(GLINT_GLSL_FRAGMENT).toContain(`A_MAX = ${OCEAN_GLINT_MAX_ALPHA.toFixed(2)}`);
+    expect(GLINT_GLSL_FRAGMENT).toContain(`A_HALO = ${OCEAN_GLINT_HALO_ALPHA.toFixed(2)}`);
+    expect(GLINT_GLSL_FRAGMENT).toContain(`A_CORE = ${OCEAN_GLINT_CORE_ALPHA.toFixed(2)}`);
+    expect(OCEAN_GLINT_MAX_ALPHA).toBeCloseTo(0.22, 6);
+    expect(OCEAN_GLINT_MAX_ALPHA).toBeLessThan(0.3);
+    // 색도 셰이더와 같은 은빛~연금빛(웜 화이트)
+    expect(OCEAN_GLINT_CORE_COLOR.r).toBeGreaterThanOrEqual(OCEAN_GLINT_CORE_COLOR.b);
+    expect(OCEAN_GLINT_HALO_COLOR.r).toBeGreaterThan(OCEAN_GLINT_HALO_COLOR.b);
+    expect(OCEAN_GLINT_HALO_COLOR.b).toBeGreaterThan(180);
   });
   it("지역 마스크 최소 줌은 확대 구간에서만 켜진다", () => {
     expect(OCEAN_GLINT_REGION_MIN_ZOOM).toBeGreaterThan(4);
