@@ -209,6 +209,23 @@ export const NIGHT_GLOW_BAND_COLORS = [
 ] as const;
 
 /**
+ * 고줌 앰버 코어 — 2026-12-31 후속. 줌 6 이하는 2026-12-31 ISS 톤의 따뜻한 흰색(#fff0c4)을 유지하고,
+ * 확대할수록(줌 10 → 14) ISS 야간 사진의 나트륨등 같은 앰버(#ffc57c)로 내려 도심 알맹이가 고줌에서 하얗게 뜨지 않게 한다.
+ * 색만 바꾸는 zoom interpolate 식이라 레이어·점 데이터는 그대로다.
+ */
+export const NIGHT_CORE_AMBER_BY_ZOOM: unknown[] = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  6,
+  "#fff0c4",
+  10,
+  "#ffe1a6",
+  14,
+  "#ffc57c",
+];
+
+/**
  * NASA 2026 VIIRS 격자의 밝기 등고선 면(`glow.json`, 6단계 띠). 점·히트맵 번짐 대신 위성 야경의 도시 모양을
  * 벡터 면으로 그대로 옮긴다. 띠는 서로 겹치지 않아 불투명도를 피처마다 밤낮 식으로 곱해도 쌓이지 않는다.
  * 줌 8~11에서 바탕지도 길·가로등 불빛(CITY_GLOW_SPECS)에 자리를 넘긴다. 숫자는 화면을 못 보고 잡은 시작값이다.
@@ -355,7 +372,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     max: 0.95,
     lite: true,
     paint: {
-      "circle-color": "#fff0c4",
+      // 2026-12-31 후속 — 고줌에서는 앰버 코어로 내려 ISS 야간 사진의 도심 불빛 색에 맞춘다
+      "circle-color": NIGHT_CORE_AMBER_BY_ZOOM,
       "circle-blur": 0.35,
       "circle-radius": [
         "interpolate",

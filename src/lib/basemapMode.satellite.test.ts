@@ -5,6 +5,7 @@ import {
   BLUE_MARBLE_RASTER_OPACITY_EXPR,
   BLUE_MARBLE_SOURCE_ID,
   BLUE_MARBLE_TILES,
+  BASEMAP_HILLSHADE_ACCENT,
   BASEMAP_HILLSHADE_HIGHLIGHT,
   BASEMAP_HILLSHADE_LAYER_ID,
   BASEMAP_HILLSHADE_SHADOW,
@@ -13,9 +14,12 @@ import {
   TERRAIN_SATELLITE_FILL_FADE_OPACITY_EXPR,
   TERRAIN_SATELLITE_LAYER_MIN_ZOOM,
   TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
+  TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR,
   TERRAIN_SATELLITE_RASTER_CONTRAST,
+  TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR,
   TERRAIN_SATELLITE_RASTER_OPACITY_EXPR,
   TERRAIN_SATELLITE_RASTER_SATURATION,
+  TERRAIN_SATELLITE_RASTER_SATURATION_EXPR,
   TERRAIN_BOUNDARY_COLOR,
   TERRAIN_BOUNDARY_WIDTH_EXPR,
   SATELLITE_IMAGERY_LAYER_ID,
@@ -161,17 +165,45 @@ describe("지형(terrain) 위성 — 위성 지형 바탕", () => {
     expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_OPACITY_EXPR, 18))).toBeLessThan(1);
   });
 
-  it("밝기 상한을 거의 풀고 채도·대비를 올려 대낮 지형으로 보이게 한다", () => {
+  it("줌 5~14+ ISS 망원 렌즈 톤 — 확대할수록 채도를 줄이고 대비를 올리며 밝기는 1 아래로 누른다", () => {
     const paint = satelliteImageryPaint();
-    expect(paint["raster-saturation"]).toBe(TERRAIN_SATELLITE_RASTER_SATURATION);
-    expect(paint["raster-brightness-max"]).toBe(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX);
-    expect(paint["raster-contrast"]).toBe(TERRAIN_SATELLITE_RASTER_CONTRAST);
-    // 2026-12-31 ISS 톤 — 살짝 감량한 채도(-0.06), 눌러 둔 밝기(0.88), 세운 대비(0.22)
-    expect(TERRAIN_SATELLITE_RASTER_SATURATION).toBeGreaterThan(-0.15);
-    expect(TERRAIN_SATELLITE_RASTER_SATURATION).toBeLessThan(0.3);
-    expect(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeGreaterThan(0.85);
-    expect(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX).toBeLessThanOrEqual(1);
-    expect(TERRAIN_SATELLITE_RASTER_CONTRAST).toBeGreaterThan(0);
+    expect(paint["raster-saturation"]).toBe(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR);
+    expect(paint["raster-brightness-max"]).toBe(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR);
+    expect(paint["raster-contrast"]).toBe(TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR);
+    // 저줌(≤5)은 2026-12-31 ISS 톤
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR, 5))).toBeCloseTo(
+      TERRAIN_SATELLITE_RASTER_SATURATION,
+      5,
+    );
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR, 5))).toBeCloseTo(
+      TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
+      5,
+    );
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR, 5))).toBeCloseTo(
+      TERRAIN_SATELLITE_RASTER_CONTRAST,
+      5,
+    );
+    // 고줌으로 갈수록 채도는 더 줄고(-0.06 → -0.16) 대비는 올라 해안선·지형이 또렷하다(0.22 → 0.30)
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR, 14))).toBeCloseTo(-0.15, 5);
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR, 18))).toBeCloseTo(-0.16, 5);
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR, 14))).toBeCloseTo(0.3, 5);
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR, 14))).toBeCloseTo(0.92, 5);
+    // 밝기 상한을 1로 풀지 않아 마커·라벨이 뜨지 않고, 채도는 어느 줌에서도 과하지 않다
+    for (const zoom of [5, 8.5, 10, 14, 18]) {
+      const sat = Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR, zoom));
+      const bright = Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR, zoom));
+      expect(sat).toBeGreaterThan(-0.2);
+      expect(sat).toBeLessThanOrEqual(TERRAIN_SATELLITE_RASTER_SATURATION);
+      expect(bright).toBeGreaterThanOrEqual(TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX);
+      expect(bright).toBeLessThan(1);
+    }
+    // 줌이 오를수록 채도는 내려가고 대비는 올라간다
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR, 14))).toBeLessThan(
+      Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR, 5)),
+    );
+    expect(Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR, 14))).toBeGreaterThan(
+      Number(evalAtZoom(TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR, 5)),
+    );
   });
 
   it("지형 모드는 위성 레이어를 올리고 background 바로 위(바다 fill 아래)에 넣는다", () => {
@@ -180,7 +212,7 @@ describe("지형(terrain) 위성 — 위성 지형 바탕", () => {
     const satellite = added.find((layer) => layer.id === SATELLITE_IMAGERY_LAYER_ID);
     expect(satellite).toBeDefined();
     expect(satellite!.beforeId).toBe("water");
-    expect(satellite!.paint?.["raster-saturation"]).toBe(TERRAIN_SATELLITE_RASTER_SATURATION);
+    expect(satellite!.paint?.["raster-saturation"]).toBe(TERRAIN_SATELLITE_RASTER_SATURATION_EXPR);
     expect(satellite!.minzoom).toBe(TERRAIN_SATELLITE_LAYER_MIN_ZOOM);
     expect(TERRAIN_SATELLITE_LAYER_MIN_ZOOM).toBe(3.5);
   });
@@ -454,6 +486,9 @@ describe("applyBasemapHillshade — 지형 산맥 윤곽 (지형 모드 전용)"
     expect(evalAtZoom(exaggeration, 5)).toBeCloseTo(0.64, 5);
     expect(evalAtZoom(exaggeration, 7)).toBeCloseTo(0.74, 5);
     expect(evalAtZoom(exaggeration, 10)).toBeCloseTo(0.85, 5);
+    // 2026-12-31 후속 — 고줌에서는 DEM이 세밀해져 과장을 낮춰 은은한 기복만 남긴다
+    expect(evalAtZoom(exaggeration, 14)).toBeCloseTo(0.72, 5);
+    expect(evalAtZoom(exaggeration, 18)).toBeCloseTo(0.62, 5);
   });
 
   it("초경량 모드는 예전 과장 곡선을 그대로 쓴다", () => {
@@ -467,14 +502,17 @@ describe("applyBasemapHillshade — 지형 산맥 윤곽 (지형 모드 전용)"
     expect(evalAtZoom(exaggeration, 10)).toBeCloseTo(0.85, 5);
   });
 
-  it("그늘은 더 어둡게, 하이라이트는 더 밝게", () => {
+  it("고줌 사광 음영 — 그림자·하이라이트·accent를 낮추고 하이라이트를 옅은 금빛으로 바꾼다", () => {
     const { map, added } = makeMap(LIBERTY_LAYERS);
     map.getSource = () => ({});
     applyBasemapHillshade(map, "terrain");
     expect(added[0]!.paint?.["hillshade-shadow-color"]).toBe(BASEMAP_HILLSHADE_SHADOW);
     expect(added[0]!.paint?.["hillshade-highlight-color"]).toBe(BASEMAP_HILLSHADE_HIGHLIGHT);
-    expect(BASEMAP_HILLSHADE_SHADOW).toMatch(/0\.90?\)/);
-    expect(BASEMAP_HILLSHADE_HIGHLIGHT).toMatch(/148,\s*178,\s*214/);
+    expect(added[0]!.paint?.["hillshade-accent-color"]).toBe(BASEMAP_HILLSHADE_ACCENT);
+    expect(BASEMAP_HILLSHADE_SHADOW).toMatch(/0\.82\)/);
+    expect(BASEMAP_HILLSHADE_HIGHLIGHT).toMatch(/180,\s*188,\s*198/);
+    expect(BASEMAP_HILLSHADE_HIGHLIGHT).toMatch(/0\.36\)/);
+    expect(BASEMAP_HILLSHADE_ACCENT).toMatch(/0\.46\)/);
   });
 
   it("태양 방위각을 주면 그 방향을 지도 기준 빛으로 쓴다", () => {

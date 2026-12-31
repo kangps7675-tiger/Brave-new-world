@@ -15,7 +15,7 @@
  *   → `public/media/landing-iss-earth.webp` 1344×756, 품질 78, 72,644B(71KB) — 기본
  *   → `public/media/landing-iss-earth.jpg`  1344×756, 품질 80 progressive, 115,602B(113KB) — WebP를 못 읽는
  *     브라우저 폴백(`<picture>`의 `<img src>`). 어느 쪽이든 같은 장면이라 로딩 중·실패 시 화면이 비지 않는다.
- * 히어로 배경음(BGM, 28.5초 Web Audio 루프)과 「영상 소리」 토글은 영상과 무관하게 그대로 동작한다.
+ * 히어로 배경음(BGM, 28.5초 Web Audio 루프)과 「배경음」 토글은 영상과 무관하게 그대로 동작한다.
  */
 
 export const LANDING_HERO_IMAGE_WEBP_SRC = "/media/landing-iss-earth.webp";
