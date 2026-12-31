@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { visibleInterval } from "@/lib/visibleInterval";
 import { flashMatchText } from "@/lib/news/matchText";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { linkNewsToMarkets, type NewsLinkItem, type NewsMarketLink } from "@/lib/polymarket/newsLinks";
@@ -77,10 +78,11 @@ export function usePolymarketNewsLinks(
       });
     };
     pull();
-    const timer = window.setInterval(pull, LINKS_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(pull, LINKS_REFRESH_MS, { immediateOnResume: false });
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 
@@ -117,10 +119,11 @@ export function useBannerMarkets({ enabled = true }: { enabled?: boolean } = {})
       });
     };
     pull();
-    const timer = window.setInterval(pull, LINKS_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(pull, LINKS_REFRESH_MS, { immediateOnResume: false });
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

@@ -2045,7 +2045,17 @@ const EMPTY_SHIP_IDS: ReadonlySet<string> = new Set<string>();
 const EMPTY_NEWS_POOL: readonly NewsStreamItem[] = [];
 const EMPTY_CONVERGENCE_OBSERVATIONS: readonly ConvergenceObservation[] = [];
 
-export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetProps>(
+/**
+ * 하단 뉴스 시트 — memo(forwardRef)로 감싼다.
+ *
+ * 닫혀 있을 때(기본 상태)도 DOM은 `visibility:hidden` 시트로 남아 있어서, 부모(GlobeDashboard)가
+ * 호버·폴링·타이머로 다시 그려질 때마다 이 3,900줄 시트 본문(목록·시장·거시 피드)이 통째로
+ * 다시 계산됐다. 시트에 넘기는 콜백·probe는 GlobeDashboard에서 useStableCallback/useMemo로
+ * 고정 참조가 되었으므로, 값이 그대로면 여기서 렌더를 건너뛴다.
+ * (뉴스 스트림·언어·테마 같은 context가 바뀌면 그때는 그대로 다시 그린다.)
+ */
+export const IntelNewsSheet = memo(
+  forwardRef<BottomIntelStackHandle, IntelNewsSheetProps>(
   function IntelNewsSheet(
     {
       open,
@@ -3121,6 +3131,7 @@ export const IntelNewsSheet = forwardRef<BottomIntelStackHandle, IntelNewsSheetP
       </div>
     );
   },
+  ),
 );
 
 /**

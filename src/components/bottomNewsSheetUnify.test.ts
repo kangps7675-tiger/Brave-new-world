@@ -99,7 +99,9 @@ describe("하단 뉴스창에서 연 창은 목록으로 돌아간다", () => {
   const actions = read("components/globe/hooks/useNewsInsightActions.ts");
 
   it("인사이트를 하단 뉴스창에서 열면 출처를 남기고 목록 시트를 접지 않는다", () => {
-    expect(dashboard).toContain("onOpenNewsInsight={(item) => handleOpenNewsInsight(item, { fromBottomFeed: true })}");
+    expect(dashboard).toContain("const intelSheetOpenNewsInsightStable = useStableCallback((item: NewsStreamItem) =>");
+    expect(dashboard).toContain("handleOpenNewsInsight(item, { fromBottomFeed: true })");
+    expect(dashboard).toContain("onOpenNewsInsight={intelSheetOpenNewsInsightStable}");
     expect(actions).toContain("if (!options.fromBottomFeed) setIntelSheetOpen(false);");
     // 인사이트 창이 떠 있어도 하단 목록 시트는 열린 채로 뒤에 보인다
     expect(dashboard).toContain('(selected.kind === "news-insight" && selected.item.fromBottomFeed === true)');

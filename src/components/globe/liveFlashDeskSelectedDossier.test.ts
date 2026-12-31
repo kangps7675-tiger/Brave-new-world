@@ -82,7 +82,8 @@ describe("하단 뉴스 → 사건 파일 열기 배선", () => {
   });
 
   it("StackItem 사건 파일은 시트를 먼저 닫고 연다 — 사건 파일이 시트 뒤에 가리지 않는다", () => {
-    expect(dashboard).toContain("onOpenFeedStackItem={(item) => {");
+    expect(dashboard).toContain("const intelSheetOpenFeedStackItemStable = useStableCallback((item: StackItem) => {");
+    expect(dashboard).toContain("onOpenFeedStackItem={intelSheetOpenFeedStackItemStable}");
     expect(dashboard).toContain("setIntelSheetOpen(false);");
     expect(dashboard).toContain("selectDeskItem(item.id);");
   });
