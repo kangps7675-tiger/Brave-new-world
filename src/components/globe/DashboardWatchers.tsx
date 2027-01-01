@@ -1,3 +1,5 @@
+"use client";
+
 import type { AisVessel } from "@/data/geoTypes";
 import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
 import type { CrinkRangeRequest } from "@/components/globe/CrinkWatchWindow";
@@ -16,8 +18,6 @@ import type { NewsStreamNeonMarker } from "@/components/globe/types";
 import type { NewsStreamPayload } from "@/lib/news/types";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
-"use client";
-
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { isModeSurfaceVisible } from "@/lib/modeVisibility";
 import { MacroBannerWatcher } from "@/components/globe/polymarket/MacroBannerWatcher";

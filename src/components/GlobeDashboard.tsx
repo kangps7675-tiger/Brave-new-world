@@ -227,14 +227,6 @@ const BetaFunnelHost = dynamic(
   () => import("@/components/beta/BetaFunnelHost").then((m) => m.BetaFunnelHost),
   { ssr: false },
 );
-/**
- * 중·러·이·북 감시 창 — 왼쪽 독 한 칸·메뉴·폰 더보기에서 연다(누를 때만 청크를 받는다).
- * 기본부터 꽉 찬 전체 창으로 열고 Esc로 닫는다(2026-12-20).
- */
-const CrinkWatchWindow = dynamic(
-  () => import("@/components/globe/CrinkWatchWindow").then((m) => m.CrinkWatchWindow),
-  { ssr: false },
-);
 import { DeskInboxToggle } from "@/components/globe/DeskInboxToggle";
 import { FlashArrivalWatcher } from "@/components/globe/FlashArrivalWatcher";
 import { emitFlashArrivalEvent, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
