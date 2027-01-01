@@ -159,10 +159,10 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 7.2,
     fadeTo: 9.4,
     // 2026-12-19 23:05 확대 광도 상향: 0.28→0.5, 줌 12 폭 6→8·번짐 6→8로 시가지가 한 덩어리로 밝게 보이게
-    max: 0.5,
+    max: 0.26,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ff9a3c", "primary", "#ffab55", "#ffb86a"],
-    width: ["interpolate", ["linear"], ["zoom"], 9, 3.2, 12, 8, 15, 14, 18, 24],
-    blur: ["interpolate", ["linear"], ["zoom"], 9, 5, 12, 8, 15, 11],
+    width: ["interpolate", ["linear"], ["zoom"], 9, 2.6, 12, 6, 15, 9, 18, 16],
+    blur: ["interpolate", ["linear"], ["zoom"], 9, 3, 12, 4.5, 15, 6],
   },
   {
     id: "night-road-glow-major",
@@ -177,7 +177,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ffc061", "primary", "#ffe3a6", "#fff0cf"],
     lite: true,
     width: ["interpolate", ["linear"], ["zoom"], 8, 1.2, 12, 2.9, 16, 5.8, 20, 10],
-    blur: ["interpolate", ["linear"], ["zoom"], 8, 0.8, 14, 2.4, 20, 3.6],
+    blur: ["interpolate", ["linear"], ["zoom"], 8, 0.3, 14, 1, 20, 1.6],
   },
   {
     id: "night-road-glow-mid",
@@ -192,7 +192,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     color: ["match", ["get", "class"], "secondary", "#ffe9bd", "#fff6e2"],
     lite: true,
     width: ["interpolate", ["linear"], ["zoom"], 10, 0.95, 14, 2.2, 17, 3.8, 20, 6],
-    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.7, 16, 2, 20, 2.8],
+    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.3, 16, 0.8, 20, 1.2],
   },
   {
     id: "night-road-glow-minor",
@@ -206,7 +206,7 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     max: 1,
     color: ["match", ["get", "class"], "service", "#eef6ff", "#ffe3b8"],
     width: ["interpolate", ["linear"], ["zoom"], 10, 0.8, 13, 1.4, 15, 2.2, 18, 4, 20, 6],
-    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.6, 17, 1.9, 20, 2.6],
+    blur: ["interpolate", ["linear"], ["zoom"], 10, 0.25, 17, 0.8, 20, 1.1],
     lite: true,
   },
   {

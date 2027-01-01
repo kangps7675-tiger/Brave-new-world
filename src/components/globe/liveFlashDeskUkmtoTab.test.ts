@@ -188,6 +188,9 @@ describe("시그널 데스크 · UKMTO 탭", () => {
   });
 
   it("전체 탭을 처음 열면 UKMTO 최신 사건이 다른 어떤 묶음보다 맨 먼저 뜬다", () => {
+    // 목록은 「최근 14일」만 남기므로 시계를 고정한다. 안 하면 날짜가 지나며 저절로 깨진다.
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     const four = [...three, inc({ id: "oldest", utcDateOfIncident: "2026-12-18T09:00:00Z", incidentTypeName: "Attack", place: "Gulf of Aden" })];
     const html = desk({ ukmtoIncidents: four, ukmtoStatus: "ok" });
     expect(html).toContain('data-ukmto-top="1"');
@@ -202,6 +205,7 @@ describe("시그널 데스크 · UKMTO 탭", () => {
     expect(html).toContain('data-ukmto-row="mid"');
     expect(html).toContain('data-ukmto-row="old"');
     expect(html).not.toContain('data-ukmto-row="oldest"');
+    vi.useRealTimers();
   });
 
   it("전체 탭에 다른 항목이 없어도 UKMTO가 맨 위에 먼저 뜬다", () => {
