@@ -51,7 +51,7 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 const MARKET_BELL_SRC = read("src/lib/marketBell.ts");
 const HOOK_SRC = read("src/components/globe/traderWall/useMarketBell.ts");
 const SWITCH_SRC = read("src/components/globe/traderWall/MarketBellSwitch.tsx");
-const DASHBOARD_SRC = read("src/components/GlobeDashboard.tsx");
+const DASHBOARD_SRC = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"));
 
 function eventOf(iso: string, market: string, kind: string) {
   return detectDueMarketBell(at(iso)).find((e) => e.market === market && e.kind === kind);

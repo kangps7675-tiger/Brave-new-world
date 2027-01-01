@@ -604,7 +604,7 @@ describe("매크로 데스크 큰 창 본체와 연결", () => {
     // Escape로 닫히는 동작은 그대로다
     expect(chip).toContain('if (event.key === "Escape") setOpen(false);');
 
-    const dash = read("../../GlobeDashboard.tsx");
+    const dash = (read("../../GlobeDashboard.tsx") + read("../../globe/DashboardWatchers.tsx"));
     expect(dash).toContain("const [marketWindowRequest, setMarketWindowRequest] = useState<{");
     expect(dash).toContain("categoryRequest={marketWindowRequest}");
     expect(dash).toContain("onCategoryRequestConsumed={() => setMarketWindowRequest(null)}");

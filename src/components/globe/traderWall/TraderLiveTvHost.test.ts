@@ -10,7 +10,7 @@ const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 const HOST_SRC = read("./TraderLiveTvHost.tsx");
 const HOOK_SRC = read("./useTraderLiveTv.ts");
 const SWITCH_SRC = read("./TraderLiveTvSwitch.tsx");
-const DASHBOARD_SRC = read("../../GlobeDashboard.tsx");
+const DASHBOARD_SRC = (read("../../GlobeDashboard.tsx") + read("../../globe/DashboardWatchers.tsx"));
 const ROUTE_SRC = read("../../../app/api/trader-live/route.ts");
 const LIVE_LIB_SRC = read("../../../lib/traderLiveTv.ts");
 

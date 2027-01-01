@@ -65,7 +65,7 @@ describe("판정 승급 도장", () => {
   it("데스크·대시보드·지도에 연결돼 있고 모션 줄이기를 따른다", () => {
     const read = (p: string) => readFileSync(p, "utf8");
     expect(read("src/components/globe/LiveFlashDesk.tsx")).toContain("useVerdictUpgradeBursts(flips, sorted");
-    expect(read("src/components/GlobeDashboard.tsx")).toContain("<VerdictUpgradeStamp");
+    expect((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"))).toContain("<VerdictUpgradeStamp");
     expect(read("src/components/MapGlobeView.tsx")).toContain("<VerdictUpgradeRings enabled={!ultraLite}");
     const css = read("src/app/globals.css");
     const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
