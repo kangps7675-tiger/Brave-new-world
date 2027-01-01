@@ -1,4 +1,5 @@
 import { globeModePatch, type GlobeModeId } from "@/lib/globeModes";
+import { infraSubTabPatch, type InfraSubTabId } from "@/lib/infraSubTabs";
 
 /**
  * 우크라 전선(`showUkraineControl`)·NEPTUN(`showNeptun`) 자동 지역 확대의 판정.
@@ -42,6 +43,23 @@ export function syncRegionZoomPrevForModePreset(
   return {
     ukraine: seed.ukraine ?? prev.ukraine,
     neptun: seed.neptun ?? prev.neptun,
+  };
+}
+
+/**
+ * `4 인프라` 서브 탭(케이블·에너지 · 해상·항로 · 함께 보기)을 누르기 직전에 부를 것.
+ * 서브 탭 패치는 우크라 전선·NEPTUN 키를 건드리지 않으므로 직전 값(`prev`)을 그대로 둔다 —
+ * 사용자가 직접 켜 둔 레이어가 있다면 그대로 보존되고, 서브 탭 전환만으로는 확대 예약이 생기지 않는다.
+ * (나중에 서브 탭 패치가 두 키를 정하게 되면 모드 프리셋처럼 그 값으로 직전 상태를 맞춘다.)
+ */
+export function syncRegionZoomPrevForInfraSubTab(
+  prev: RegionAutoZoomFlags,
+  tabId: InfraSubTabId,
+): RegionAutoZoomFlags {
+  const patch = infraSubTabPatch(tabId) as unknown as Record<string, unknown>;
+  return {
+    ukraine: typeof patch.showUkraineControl === "boolean" ? patch.showUkraineControl : prev.ukraine,
+    neptun: typeof patch.showNeptun === "boolean" ? patch.showNeptun : prev.neptun,
   };
 }
 

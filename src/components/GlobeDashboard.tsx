@@ -136,7 +136,13 @@ import { useRouteStripOpen } from "@/lib/routeStripStore";
 import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { globeModeBasemap, globeModePatch, missingSignalLayers, recommendModeForSignal, type GlobeModeId } from "@/lib/globeModes";
-import { regionAutoZoomPending, syncRegionZoomPrevForModePreset } from "@/lib/globeRegionAutoZoom";
+import {
+  DEFAULT_INFRA_SUB_TAB,
+  applyInfraSubTab as applyInfraSubTabToPrefs,
+  infraSubTabToggleUpdates,
+  type InfraSubTabId,
+} from "@/lib/infraSubTabs";
+import { regionAutoZoomPending, syncRegionZoomPrevForInfraSubTab, syncRegionZoomPrevForModePreset } from "@/lib/globeRegionAutoZoom";
 import { isModeSurfaceVisible } from "@/lib/modeVisibility";
 import { rememberGlobeMode, resolveInitialGlobeMode } from "@/lib/globeModePref";
 import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
@@ -1587,6 +1593,12 @@ function GlobeDashboardView({
     typeof window === "undefined" ? "trader" : resolveInitialGlobeMode(window.location.search).mode,
   );
   /**
+   * `4 인프라`(observe) 안쪽 서브 탭 — `케이블·에너지`(기본) | `해상·항로` | `함께 보기`.
+   * 4 인프라에 들어오면 늘 기본 `케이블·에너지`로 시작하고, 서브 탭을 누르면 그 프리셋만 깔끔하게 맞춘다
+   * (그 뒤 사용자가 범례에서 직접 끄고 켜는 값은 그대로 존중한다).
+   */
+  const [infraSubTab, setInfraSubTab] = useState<InfraSubTabId>(DEFAULT_INFRA_SUB_TAB);
+  /**
    * 하단 「인텔 | 지형」 토글 — 관측창(인텔 다크) ↔ 지형.
    * 보기 역할 분리(2026-12-27 필성 지시): 관측창은 야경 OFF + 인프라 3계열, 지형은 전쟁 속보 중심
    * (인프라 선·점은 내린다). 관측 모드가 아닐 때 인텔로 돌아와도 인프라를 새로 켜지 않는다.
@@ -1599,10 +1611,14 @@ function GlobeDashboardView({
       if (mode === "terrain") {
         applyLayerPrefs(applyTerrainViewPatch(current, !ultraLite && deviceFitsExtras()));
       } else if (globeMode === "observe") {
+        // 관측 모드로 돌아오면 지금 고른 서브 탭(기본 케이블·에너지) 프리셋을 그대로 씌운다
         applyLayerPrefs(
-          applyOsintViewPatch(
-            current,
-            osintViewRole({ compact: isCompactUi, weak: ultraLite, terrain: false }),
+          applyInfraSubTabToPrefs(
+            applyOsintViewPatch(
+              current,
+              osintViewRole({ compact: isCompactUi, weak: ultraLite, terrain: false }),
+            ),
+            infraSubTab,
           ),
         );
       } else {
@@ -1610,7 +1626,7 @@ function GlobeDashboardView({
         applyLayerPrefs({ ...current, showNightSide: false });
       }
     },
-    [applyLayerPrefs, globeMode, isCompactUi, peekDraftPrefs, ultraLite],
+    [applyLayerPrefs, globeMode, infraSubTab, isCompactUi, peekDraftPrefs, ultraLite],
   );
   const traderBoardOpen = globeMode === "trader";
   /** 「2 예측」 모드 — 매트 지도 + 예측시장 패널이 지구본을 덮는다 */
@@ -1947,7 +1963,13 @@ function GlobeDashboardView({
       const patch = globeModePatch(modeId) as unknown as Record<string, boolean>;
       const current = peekDraftPrefs() as unknown as Record<string, unknown>;
       const setPref = togglePref as unknown as (key: keyof LayerPrefs, value: boolean) => void;
-      for (const [key, value] of Object.entries(patch)) {
+      // 끄기를 먼저, 켜기를 나중에 — 레이어 상한(30)이 차 있어도 자리를 비운 뒤 새 레이어를 켠다
+      const entries = Object.entries(patch);
+      const ordered = [
+        ...entries.filter(([, value]) => value === false),
+        ...entries.filter(([, value]) => value === true),
+      ];
+      for (const [key, value] of ordered) {
         if (current[key] === value) continue;
         setPref(key as keyof LayerPrefs, value);
       }
@@ -1969,8 +1991,30 @@ function GlobeDashboardView({
       // 마지막 선택 모드 기억 + 주소 ?mode= 동기화(관측이면 지운다)
       setGlobeMode(modeId);
       rememberGlobeMode(modeId);
+      // 4 인프라에 들어오면 서브 탭은 늘 기본 `케이블·에너지`로 시작한다
+      if (modeId === "observe") setInfraSubTab(DEFAULT_INFRA_SUB_TAB);
     },
     [basemapMode, peekDraftPrefs, togglePref],
+  );
+  /**
+   * `4 인프라` 서브 탭 전환 — 그 탭 프리셋이 정한 레이어만 바꾼다(끄기 먼저 → 켜기).
+   * 우크라 전선·NEPTUN 키는 어느 서브 탭 패치에도 없다 — 전환 직전 상태를 그대로 두어
+   * 우크라 상공 자동 확대(`regionAutoZoomPending`)가 절대 서지 않게 `globeRegionAutoZoom` 가드를 지킨다.
+   */
+  const applyInfraSubTab = useCallback(
+    (tab: InfraSubTabId) => {
+      const current = peekDraftPrefs();
+      const setPref = togglePref as unknown as (key: keyof LayerPrefs, value: boolean) => void;
+      for (const [key, value] of infraSubTabToggleUpdates(current, tab)) setPref(key, value);
+      const zoomPrev = syncRegionZoomPrevForInfraSubTab(
+        { ukraine: prevUkraineLayerOnRef.current, neptun: prevNeptunLayerOnRef.current },
+        tab,
+      );
+      prevUkraineLayerOnRef.current = zoomPrev.ukraine;
+      prevNeptunLayerOnRef.current = zoomPrev.neptun;
+      setInfraSubTab(tab);
+    },
+    [peekDraftPrefs, togglePref],
   );
   /**
    * 「핵심 선행 신호」의 「지구본에서 보기」에 붙인 최소 연동 — GPS 재밍 · 해협 · 훈련 · 전선처럼
@@ -8979,6 +9023,8 @@ function GlobeDashboardView({
             selectedMode={globeMode}
             onSelectMode={applyGlobeModePreset}
             compact={isCompactUi}
+            infraSubTab={infraSubTab}
+            onSelectInfraSubTab={applyInfraSubTab}
           />
         }
         warHistoryContext={warHistoryContext}

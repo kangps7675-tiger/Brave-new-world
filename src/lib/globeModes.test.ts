@@ -97,23 +97,26 @@ describe("모드 프리셋 4종 상태 매핑", () => {
     // 2026-12-27 필성 지시(「관측창엔 인프라랑 항모위치 훈련구역 사건 콜아웃 제외 안보이는걸로」, 「인텔모드 지도여야함」)
     expect(globeModeBasemap("observe")).toBe("intel");
     expect(GLOBE_MODES.observe.basemap).toBe("intel");
-    // 2026-12-27 「항모는 관측과 전술에서 모두 보이는걸오」·「항모 및 주요함선」 — 관측창에도 군함 AIS·핵잠·전군 편제 ON
-    expect(observe.showAis).toBe(true);
-    expect(observe.showAisMilitary).toBe(true);
+    // 2027-01-01 서브 탭 기본 = 「케이블·에너지」 — 4 인프라에 들어오면 이동체 점광(AIS 선박·항공기·군용기)과
+    // 해상 항로를 내리고 네트워크·에너지 인프라(+초크포인트)만 깔끔하게 보여 준다
+    expect(observe.showAis).toBe(false);
+    expect(observe.showAisMilitary).toBe(false);
     expect(observe.showAisCommercial).toBe(false);
+    expect(observe.showShippingLanes).toBe(false);
+    expect(observe.showAirTraffic).toBe(false);
+    expect(observe.showMilitaryActivity).toBe(false);
+    expect(observe.showLogisticsRisk).toBe(true);
+    // 정적 OSINT 시청 표시(항모 위치·핵잠·전군 편제)는 이동체 AIS 와 별개로 그대로 남는다
     expect(observe.showNuclearSubWatch).toBe(true);
     expect(observe.showMajorMilitaryOob).toBe(true);
-    expect(observe.showAirTraffic).toBe(false);
     // 2027-01-01 — 매트 옵시디언 지도 위 ISS 야경(도시 불빛)은 밝기 35%로 은은하게 기본 ON.
     // 범례의 「야경」 토글이 showNightSide를 그대로 끄고 켠다.
     expect(observe.showNightSide).toBe(true);
-    // ① 11개 핵심 범례 — 신호 3(2026-12-27 최종 시안 「지구본에 나오게 해」)
+    // ① 11개 핵심 범례 — 신호(2026-12-27 최종 시안 「지구본에 나오게 해」)
     expect(observe.showFirmsFires).toBe(true);
-    expect(observe.showMilitaryActivity).toBe(true);
     expect(observe.showGpsInterference).toBe(true);
     // ② 네트워크 4 · 에너지 4 + 대형 댐
     expect(observe.showSubmarineCables).toBe(true);
-    expect(observe.showShippingLanes).toBe(true);
     expect(observe.showOilPipelines).toBe(true);
     expect(observe.showGasPipelines).toBe(true);
     expect(observe.showSubseaPipelines).toBe(true);
@@ -136,6 +139,11 @@ describe("모드 프리셋 4종 상태 매핑", () => {
     expect(observe.showMilitaryExercises).toBe(true);
     expect(observe.showMilitaryWarningZones).toBe(true);
     expect(observe.showConflictEvents).toBe(true);
+    // 2027-01-01 — 분리 전 「함께 보기」는 전술 해제 키(전선·진영·전쟁구역 등)를 여전히 내린 채다
+    expect(observe.showWarZones).toBe(false);
+    expect(observe.showEuropeDroneIncidents).toBe(false);
+    expect(observe.showAlliedBlocs).toBe(false);
+    expect(observe.showUkraineStrikesOnRussia).toBe(false);
     // 나머지 — 야경·경보·배경은 내린다
     expect(observe.showFactionColors).toBe(false);
     expect(observe.showUkraineControl).toBe(false);

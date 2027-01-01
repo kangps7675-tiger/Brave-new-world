@@ -1,6 +1,12 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import { OSINT_INFRA_KEYS, osintViewPatch } from "@/lib/osintVisualHierarchy";
 import {
+  DEFAULT_INFRA_SUB_TAB,
+  INFRA_SUB_TAB_IDS,
+  infraSubTabPatch,
+  type InfraSubTabId,
+} from "@/lib/infraSubTabs";
+import {
   CONFLICT_THEATER_DEFAULT_ON,
   CONFLICT_THEATER_PREF_KEY,
 } from "@/lib/conflictEvents/theaterMeta";
@@ -17,7 +23,8 @@ import {
  *  1 시장(trader)     — 풀스크린 「트레이더 상황판」이 주인공. 무거운 레이어는 끄고 보드가 자료를 직접 보여 준다.
  *  2 예측(prediction) — 매트 옵시디언 지도에 관련 국가 강조 + 우측 다크 글라스 예측시장 패널(폴리마켓·칼시)
  *  3 전황(tactical)   — 지구본 주인공(전선 · 항모 · 군용기 · 훈련 · 탄착군)
- *  4 인프라(observe)  — 인텔 다크 지도에 인프라 · 항공모함 위치 · 훈련 구역 · 사건 콜아웃
+ *  4 인프라(observe)  — 인텔 다크 지도에 인프라 · 항공모함 위치 · 훈련 구역 · 사건 콜아웃.
+ *                       안쪽 서브 탭 3종(`케이블·에너지` 기본 | `해상·항로` | `함께 보기`)은 `infraSubTabs.ts`.
  *
  * 이 파일은 React·네트워크가 없는 순수 계산만 둔다 — 테스트가 그대로 부른다.
  *  - 프리셋: `GLOBE_MODES`(패치할 LayerPrefs 값) · `applyGlobeMode` · `detectGlobeMode`
@@ -96,8 +103,8 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     labelEn: "Infra",
     tagKo: "OSINT 지도",
     tagEn: "OSINT map",
-    descKo: "인텔 다크 지도 + 우측 토글 범례 · 신호 3(FIRMS·군용기·GPS 교란) + 네트워크 4(케이블·항로·데이터센터·IXP) + 에너지 4(파이프라인·전력망·정유·LNG) + 댐·항모·훈련구역·사건 콜아웃",
-    descEn: "Intel dark map with the right-side toggle legend · signals 3 (FIRMS, military air, GPS jamming) + network 4 (cables, lanes, data centers, IXP) + energy 4 (pipelines, power grid, refineries, LNG) + dams, carriers, drills and event callouts",
+    descKo: "인텔 다크 지도 + 안쪽 서브 탭 3종(케이블·에너지 기본 | 해상·항로 | 함께 보기) · 우측 토글 범례 · 신호(FIRMS·GPS 교란 등) + 네트워크 4(케이블·항로·데이터센터·IXP) + 에너지 4(파이프라인·전력망·정유·LNG) + 댐·항모·훈련구역·사건 콜아웃",
+    descEn: "Intel dark map with 3 inner sub-tabs (Cables & energy default | Maritime & lanes | Both) · right-side toggle legend · signals (FIRMS, GPS jamming and more) + network 4 (cables, lanes, data centers, IXP) + energy 4 (pipelines, power grid, refineries, LNG) + dams, carriers, drills and event callouts",
     toastKo: "인프라 · 신호·네트워크·에너지 11개 범례 (인텔 지도)",
     toastEn: "Infra view · signals, network and energy legend (intel map)",
     hudHintKo: "해저케이블·항로·에너지 OSINT",
@@ -112,6 +119,11 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       // 2027-01-01 필성 지시 — 매트 옵시디언 지도 위 ISS 야경 불빛을 밝기 30~40%로 눌러 기본 ON.
       // 범례의 「야경」 토글이 showNightSide를 그대로 끄고 켠다(기본 ON은 프리셋이 정한다).
       showNightSide: true,
+      // 2027-01-01 필성 지시 — 4 인프라 안쪽 서브 탭 「케이블·에너지」가 기본이다.
+      // 해저케이블·파이프라인·LNG·정유·데이터센터·IXP·발전소·초크포인트를 켜고,
+      // AIS 선박·항공기·군용기 같은 이동체 점광과 해상 항로는 내려 깔끔하게 보여 준다.
+      // (분리 전 「둘 다」는 `infraSubTabPatch("both")` — 해상·항로 탭은 `infraSubTabPatch("maritime")`)
+      ...(infraSubTabPatch(DEFAULT_INFRA_SUB_TAB) as Partial<LayerPrefs>),
     },
     dotClass: "bg-cv-termText3",
   },
@@ -345,19 +357,33 @@ export function applyGlobeMode<T extends Partial<LayerPrefs>>(prefs: T, id: Glob
   return { ...prefs, ...GLOBE_MODES[id].patch };
 }
 
-/** 지금 값이 이 프리셋과 똑같은가 — 프리셋이 정한 키를 모두 같게 가졌을 때만 참 */
-export function matchesGlobeMode(prefs: Partial<LayerPrefs>, id: GlobeModeId): boolean {
-  const patch = GLOBE_MODES[id].patch as unknown as Record<string, unknown>;
+/** 4 인프라(observe) 안쪽 서브 탭 하나의 전체 프리셋 — 관측창 기본 패치에 그 탭 패치를 덮어쓴 값 */
+export function observeSubTabPatch(id: InfraSubTabId): Readonly<Partial<LayerPrefs>> {
+  return { ...GLOBE_MODES.observe.patch, ...infraSubTabPatch(id) };
+}
+
+function matchesPatch(prefs: Partial<LayerPrefs>, patch: Readonly<Partial<LayerPrefs>>): boolean {
   return Object.keys(patch).every(
-    (key) => (prefs as Record<string, unknown>)[key] === patch[key],
+    (key) => (prefs as Record<string, unknown>)[key] === (patch as Record<string, unknown>)[key],
   );
 }
 
 /**
+ * 지금 값이 이 프리셋과 똑같은가 — 프리셋이 정한 키를 모두 같게 가졌을 때만 참.
+ * 4 인프라(observe)는 안쪽 서브 탭 3종(`케이블·에너지`·`해상·항로`·`함께 보기`) 가운데 하나에 맞으면 참이다.
+ */
+export function matchesGlobeMode(prefs: Partial<LayerPrefs>, id: GlobeModeId): boolean {
+  if (id === "observe") {
+    return INFRA_SUB_TAB_IDS.some((tab) => matchesPatch(prefs, observeSubTabPatch(tab)));
+  }
+  return matchesPatch(prefs, GLOBE_MODES[id].patch);
+}
+
+/**
  * 지금 레이어 상태가 어느 프리셋과 똑같은지.
- * 셋 중 어디에도 맞지 않으면(사용자가 칩을 직접 만졌으면) null — 버튼 점은 흐리게 둔다.
+ * 어디에도 맞지 않으면(사용자가 칩을 직접 만졌으면) null — 버튼 점은 흐리게 둔다.
  *
- * 세 프리셋은 서로 다른 키에 다른 값을 쓰므로(예: showAis — 관측·거시 false, 전술 true)
+ * 프리셋들은 서로 다른 키에 다른 값을 쓰므로(예: showFactionColors — 전황 true, 인프라 false)
  * 두 모드에 동시에 맞는 상태는 없다. 그래서 검사 순서는 결과를 바꾸지 않는다.
  */
 export function detectGlobeMode(prefs: Partial<LayerPrefs>): GlobeModeId | null {
