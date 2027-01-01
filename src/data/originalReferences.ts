@@ -154,8 +154,8 @@ function buildAnnual(): RawReference[] {
       publisherKo: report.org,
       publisherEn: report.org,
       date: trimmedOrNull(report.publishedOn),
-      tagKo: "연례보고서",
-      tagEn: "Annual report",
+      tagKo: report.cadence === "monthly" ? "월례 기획보고서" : "연례보고서",
+      tagEn: report.cadence === "monthly" ? "Feature report" : "Annual report",
       url: report.reportUrl || report.pdfUrl,
     });
     if (item) out.push(item);
