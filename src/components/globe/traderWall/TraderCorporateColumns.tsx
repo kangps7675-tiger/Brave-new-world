@@ -22,6 +22,9 @@ import {
   type TraderWallNewsItem,
 } from "@/lib/traderWall";
 import { useTraderCardArrival } from "@/components/globe/traderWall/useTraderCardArrival";
+import { useCorporateReactionBars } from "@/components/globe/traderWall/useCorporateReactionBars";
+import { formatReactionValue } from "@/lib/flashReaction";
+import { computeCorporateReaction, pickCorporateReactionSymbols } from "@/lib/corporateReaction";
 
 /**
  * 트레이더 월 기업 칼럼 두 조각(2026-12-27 필성 지시).
@@ -161,6 +164,8 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
   onOpenDetail,
   onSelectSymbol,
   compact = false,
+  active = true,
+  hidden = false,
 }: {
   lang: LabelLanguage;
   state: CorporateFlashState;
@@ -170,6 +175,9 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
   onSelectSymbol: (symbol: string) => void;
   /** 모바일 — 등급·종목 칩의 터치 영역을 키운다(PC는 그대로) */
   compact?: boolean;
+  /** 월이 보이는 동안만 발표 이후 변동용 봉을 받는다 */
+  active?: boolean;
+  hidden?: boolean;
 }) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
@@ -197,6 +205,17 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
   /** 좌측 기업 속보 카드 id — 90초 폴링으로 새 기사가 들어온 것만 흰 깜빡임 → 적재 모션(초기 로드 0건) */
   const flashIds = useMemo(() => rows.map(({ entry }) => entry.id), [rows]);
   const arriving = useTraderCardArrival(flashIds);
+
+  /** 발표 이후 변동 — 15분~6시간 지난 기사의 대표 종목만 15분 봉을 받는다(최대 6종목, 2분 간격) */
+  const reactionSymbols = useMemo(
+    () =>
+      pickCorporateReactionSymbols(
+        rows.map(({ entry }) => ({ pubAt: Date.parse(entry.pubDate) || null, symbol: entry.symbols[0] })),
+        now,
+      ),
+    [rows, now],
+  );
+  const reactionBars = useCorporateReactionBars(reactionSymbols, active, hidden);
 
   return (
     <section data-trader-corporate-flash aria-label={en ? "Corporate flash — market impact" : "기업 속보 · 시장 영향"} className="flex min-h-0 flex-col">
@@ -236,6 +255,8 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
           {rows.map(({ entry, grade, weight }) => {
             const at = Date.parse(entry.pubDate);
             const lead = entry.symbols[0]!;
+            const reaction = computeCorporateReaction(lead, Number.isFinite(at) ? at : null, reactionBars.get(lead), now);
+            const leadName = sp500ByYahoo(lead)?.symbol ?? lead;
             return (
               <li
                 key={entry.id}
@@ -276,6 +297,28 @@ export const TraderCorporateFlash = memo(function TraderCorporateFlash({
                 >
                   <span className="line-clamp-2">{entry.title}</span>
                 </button>
+                {reaction.state === "pending" ? (
+                  <p data-corporate-reaction="pending" className="mt-0.5 font-mono text-micro text-cv-termMuted">
+                    {en ? `Since publication · tallying (${leadName})` : `발표 이후 · 집계 중 (${leadName})`}
+                  </p>
+                ) : reaction.state === "ready" ? (
+                  <p
+                    data-corporate-reaction="ready"
+                    title={
+                      en
+                        ? "Change from the last 15-minute bar closed before publication to the last bar closed after it. Cause not checked."
+                        : "기사 시각 전에 닫힌 마지막 15분 봉에서 그 뒤 닫힌 마지막 봉까지의 변동. 원인은 확인하지 않음."
+                    }
+                    className="mt-0.5 font-mono text-micro tabular-nums text-cv-termMuted"
+                  >
+                    {en ? `Since publication · ~${reaction.minutes} min` : `발표 이후 약 ${reaction.minutes}분`}{" "}
+                    <span className="text-cv-termText">{leadName}</span>{" "}
+                    <span className={reaction.value > 0 ? "text-cv-up" : reaction.value < 0 ? "text-cv-down" : "text-cv-termMuted"}>
+                      {formatReactionValue({ symbol: lead, kind: "pct", value: reaction.value, minutes: reaction.minutes })}
+                    </span>
+                    <span> · {en ? "cause not checked" : "원인 미확인"}</span>
+                  </p>
+                ) : null}
                 <div className="mt-0.5 flex flex-wrap items-center gap-1">
                   {entry.symbols.map((symbol) => {
                     const quote = quotes.get(symbol);
