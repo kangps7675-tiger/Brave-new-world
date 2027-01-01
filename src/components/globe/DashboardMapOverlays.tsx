@@ -154,7 +154,7 @@ type Props = {
   viewportCountries: CountryFeature[];
   milAircraft: MilitaryAircraft[];
   telegramAlerts: TelegramAlert[];
-  liveuaControlGeoJson: FeatureCollection<import("/home/claude/brave-new-world/node_modules/@types/geojson/index").Geometry, import("/home/claude/brave-new-world/node_modules/@types/geojson/index").GeoJsonProperties> | null;
+  liveuaControlGeoJson: FeatureCollection<import("geojson").Geometry, import("geojson").GeoJsonProperties> | null;
   dossierGoToLocationStable: (item: StackItem) => void;
   deskOpenOriginalStable: (it: StackItem) => void;
   oobDrawerData: { site: import("@/data/majorMilitaryOob").MajorOobSite; node: import("@/data/majorMilitaryOob").MajorOobNode; flagshipLinks: import("@/lib/majorOobFlagshipLinks").MajorOobFlagshipLink[]; activity: import("@/lib/majorOobActivity").OobActivityMatch[]; observations: import("@/lib/exerciseConvergenceWatch").ConvergenceObservation[]; } | null;
