@@ -17,6 +17,8 @@
  *    `proComparison.test.ts`가 파일 존재를 확인한다.
  */
 
+import { ANNUAL_REPORTS } from "@/data/annualReports";
+
 export type ProCompareState = "free" | "beta-open" | "planned";
 
 export type ProCompareRow = {
@@ -144,8 +146,8 @@ export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
   },
   {
     id: "annual-report",
-    ko: "연례보고서 — 싱크탱크 연례 보고서 노트 5종",
-    en: "Annual reports — think-tank annual report notes (5)",
+    ko: `연례·기획보고서 — 싱크탱크 연례·기획 보고서 노트 ${ANNUAL_REPORTS.length}종`,
+    en: `Annual & feature reports — think-tank annual and feature report notes (${ANNUAL_REPORTS.length})`,
     freeKo: NO,
     freeEn: NO,
     proKo: YES,

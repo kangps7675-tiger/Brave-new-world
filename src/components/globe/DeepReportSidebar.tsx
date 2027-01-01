@@ -25,9 +25,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UserIndexSurface } from "@/components/index/UserIndexSurface";
 import { useDeepReportSources } from "@/hooks/useDeepReportSources";
 import { useWebBrief } from "@/hooks/useWebBrief";
+import { useCsisNewAnalysis } from "@/hooks/useCsisNewAnalysis";
 import { useLiveBriefIntel } from "@/hooks/useLiveBriefIntel";
 import { buildLivePapers } from "@/lib/deepReport/liveBrief";
-import { ANNUAL_REPORTS } from "@/data/annualReports";
+import { ANNUAL_REPORTS, CADENCE_LABELS, reportsByCadence } from "@/data/annualReports";
 import { openAnnualReport } from "@/lib/annualReportStore";
 import {
   WEB_BRIEF_ABSTRACT_LABEL,
@@ -163,8 +164,8 @@ export function DeepReportSidebar({ en, onClose }: DeepReportSidebarProps) {
     tab === "live"
       ? (liveInput?.title ?? (en ? "Live paper" : "실시간 논문"))
       : en
-        ? "Annual reports"
-        : "연례보고서";
+        ? "Annual & feature reports"
+        : "연례·기획보고서";
 
   return (
     <aside
@@ -212,7 +213,7 @@ export function DeepReportSidebar({ en, onClose }: DeepReportSidebarProps) {
             className="px-2 py-0.5 text-micro font-semibold"
             style={tab === "annual" ? { background: INK, color: PAPER } : { color: MUTED }}
           >
-            {en ? "Annual reports" : "연례보고서"}
+            {en ? "Annual & feature" : "연례·기획보고서"}
           </button>
         </div>
         {tab === "live" && livePapers && livePapers.options.length > 0 ? (
@@ -282,7 +283,7 @@ export function DeepReportSidebar({ en, onClose }: DeepReportSidebarProps) {
                 <p className="text-meta leading-relaxed" style={{ color: MUTED }}>
                   {en
                     ? "No live move or indicator came through right now. The annual report notes are in the Annual reports tab."
-                    : "지금은 실시간 급변·지표 자료를 받지 못했습니다. 연례보고서 노트는 연례보고서 탭에 있습니다."}
+                    : "지금은 실시간 급변·지표 자료를 받지 못했습니다. 연례·기획보고서 노트는 연례·기획보고서 탭에 있습니다."}
                 </p>
                 <button
                   type="button"
@@ -290,7 +291,7 @@ export function DeepReportSidebar({ en, onClose }: DeepReportSidebarProps) {
                   className="mt-2 border px-2 py-0.5 text-micro font-semibold"
                   style={{ borderColor: RULE, color: INK }}
                 >
-                  {en ? "Open annual reports" : "연례보고서 열기"}
+                  {en ? "Open annual & feature reports" : "연례·기획보고서 열기"}
                 </button>
               </div>
             ) : (
@@ -536,22 +537,23 @@ export function DeepReportSidebar({ en, onClose }: DeepReportSidebarProps) {
 /* ── 연례보고서 지면 ──────────────────────────────────────── */
 
 /**
- * 「연례보고서」 탭 — 싱크탱크 연례 보고서 노트(`@/data/annualReports`) 5종 카드 목록.
+ * 「연례보고서」 탭 — 싱크탱크 연례 보고서 노트(`@/data/annualReports`) 카드 목록. 연례 보고서와 기획 보고서 두 갈래로 나눈다.
  * 카드를 누르면 `openAnnualReport(id)` → 전역 `AnnualReportNoteModal`이 열린다(새 창·새 데이터 없음).
  */
 export function DeepAnnualReportList({ en }: { en: boolean }) {
+  const freshCsis = useCsisNewAnalysis(true);
   return (
-    <section data-deep-annual aria-label={en ? "Annual reports" : "연례보고서"}>
+    <section data-deep-annual aria-label={en ? "Annual and feature reports" : "연례·기획보고서"}>
       <p className="font-mono text-micro uppercase tracking-[0.16em]" style={{ color: FAINT }}>
-        {en ? "Annual reports · think-tank notes" : "연례보고서 · 싱크탱크 노트"}
+        {en ? "Annual & feature reports · think-tank notes" : "연례·기획보고서 · 싱크탱크 노트"}
       </p>
       <h1 className="mt-1.5 font-parchment text-[1.45rem] font-bold leading-[1.25]" style={{ color: INK }}>
-        {en ? "Annual reports" : "연례보고서"}
+        {en ? "Annual & feature reports" : "연례·기획보고서"}
       </h1>
       <p className="mt-2 text-meta leading-[1.65]" style={{ color: MUTED }}>
         {en
-          ? "Think-tank reports that come out once a year, read from the original PDF and kept as one-page notes. Every line carries its page number and quotes are short and verbatim."
-          : "싱크탱크가 해마다 내는 보고서를 원문 PDF로 읽고 노트 한 장으로 정리했습니다. 줄마다 원문 쪽수를 달았고, 인용은 짧게 원문 그대로 적었습니다."}
+          ? "Think-tank annual reports and feature reports, read from the original PDF and kept as one-page notes. Every line carries its page number and quotes are short and verbatim."
+          : "싱크탱크가 해마다 내는 연례 보고서와 수시로 내는 기획 보고서를 원문 PDF로 읽고 노트 한 장으로 정리했습니다. 줄마다 원문 쪽수를 달았고, 인용은 짧게 원문 그대로 적었습니다."}
       </p>
 
       {ANNUAL_REPORTS.length === 0 ? (
@@ -563,8 +565,19 @@ export function DeepAnnualReportList({ en }: { en: boolean }) {
           {en ? "No annual report notes are ready yet." : "연례보고서 노트가 아직 준비되지 않았습니다."}
         </p>
       ) : (
-        <ul className="mt-4 space-y-2">
-          {ANNUAL_REPORTS.map((report) => (
+        <div className="mt-4 space-y-5">
+          {reportsByCadence().map((group) =>
+            group.reports.length === 0 ? null : (
+              <div key={group.cadence} data-deep-cadence={group.cadence}>
+                <h2
+                  className="flex items-baseline gap-2 border-b pb-1 font-mono text-micro uppercase tracking-[0.14em]"
+                  style={{ borderColor: RULE, color: MUTED }}
+                >
+                  <span>{CADENCE_LABELS[group.cadence][en ? "en" : "ko"]}</span>
+                  <span className="tabular-nums">{group.reports.length}</span>
+                </h2>
+                <ul className="mt-2 space-y-2">
+                  {group.reports.map((report) => (
             <li key={report.id}>
               <button
                 type="button"
@@ -599,7 +612,53 @@ export function DeepAnnualReportList({ en }: { en: boolean }) {
               </button>
             </li>
           ))}
-        </ul>
+                </ul>
+              </div>
+            ),
+          )}
+        </div>
+      )}
+
+      {freshCsis.length > 0 && (
+        <div className="mt-5" data-deep-csis-new>
+          <h2
+            className="flex items-baseline gap-2 border-b pb-1 font-mono text-micro uppercase tracking-[0.14em]"
+            style={{ borderColor: RULE, color: MUTED }}
+          >
+            <span>{en ? "New CSIS analysis · type unverified" : "새로 올라온 CSIS 글 · 유형 미확인"}</span>
+            <span className="tabular-nums">{freshCsis.length}</span>
+          </h2>
+          <p className="mt-1.5 text-meta leading-[1.6]" style={{ color: FAINT }}>
+            {en
+              ? "Titles and links only, picked up from a Google News search. Whether each piece is a report or a commentary is not checked. Confirmed reports get a note and move up to Feature reports."
+              : "구글 뉴스 검색이 잡은 제목과 링크뿐입니다. 보고서인지 논평인지는 확인하지 못했습니다. 보고서로 확인되면 노트를 써서 위 기획 보고서로 옮깁니다."}
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {freshCsis.map((item) => (
+              <li key={item.link}>
+                <a
+                  href={item.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-deep-csis-new-item
+                  className="block border px-3 py-1.5 transition-colors hover:border-[#8E2A20]/60"
+                  style={{ borderColor: RULE, background: PAPER_HEAD }}
+                >
+                  <span
+                    className="flex flex-wrap items-baseline justify-between gap-x-2 font-mono text-micro"
+                    style={{ color: MUTED }}
+                  >
+                    <span>{en ? "CSIS · type unverified · note pending" : "CSIS · 유형 미확인 · 노트 대기"}</span>
+                    <span className="shrink-0 tabular-nums">{item.publishedAt.slice(0, 10)}</span>
+                  </span>
+                  <span className="mt-0.5 block text-meta leading-snug" style={{ color: INK }}>
+                    {item.title}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <p className="mt-5 border-t pt-2.5 text-meta leading-[1.6]" style={{ borderColor: RULE, color: FAINT }}>

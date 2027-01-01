@@ -723,6 +723,17 @@ USNI 주간 트래커는 배치 중인 함만 싣는다. 그래서 자동 갱신
 - `applyTerrainViewPatch`(`osintVisualHierarchy.ts`)가 지형 패치에 더해, 기기가 되면(`!ultraLite && deviceFitsExtras()`) 구름을 켠다. 약한 기기·초경량은 새로 켜지 않고, 사용자가 켜 둔 구름도 끄지 않는다. 지형에서 인텔로 돌아오면 관측 패치가 다시 구름을 끈다.
 - 한계: 코드로만 확인했고 화면은 못 봤다. 필성 PC(UHD 620)는 약한 기기라 자동으로는 안 켜지고 하단 체크 줄에서 직접 켜야 한다. 구름 레이어 상한(30) 때문에 다른 레이어가 많으면 구름이 먼저 빠질 수 있다.
 
+## 심층 「연례·기획보고서」 — 연례 보고서와 기획 보고서 두 갈래, CSIS 새 글 실시간 탐지 (2027-01-02, 필성 지시)
+
+필성 「연례보고서를 연·월례보고서로 바꾸고 그 안에 카테고리 두개로 나누고…」 → 같은 날 「월례가 아닌데.. 그 카테고리와 타이틀은」 → 「기획 보고서」·「연례·기획보고서」로 확정. CSIS는 달마다 내지 않고 수시로 내서 「월례」를 버렸다.
+- 심층 보고서 사이드바 탭 이름이 「연례·기획보고서」(영어 Annual & feature reports)이고, 안의 카드 목록이 「연례 보고서」·「기획 보고서」 두 갈래로 나뉜다(`DeepAnnualReportList`, `data-deep-cadence`). 갈래는 `AnnualReport.cadence`(`annual`·`feature`, 비우면 annual)이고 목록·이름은 `reportsByCadence`·`CADENCE_LABELS`(`src/data/annualReports/index.ts`)다. 보고서함 선반(`AnnualReportShelf`)도 같은 두 갈래다. 데이터 이름 `ANNUAL_REPORTS`는 그대로다. 옛 값 `monthly`는 모두 `feature`로 바꿨다.
+- 기획 쪽 노트는 CSIS 「The First Battle of the Next War」(`csisFirstBattle2023.ts`, 2023-01, PDF 165쪽 중 요약 5쪽만), 「Last Rounds? Status of Key Munitions at the Iran War Ceasefire」(`csisLastRounds2026.ts`, 12쪽 전체), 「Flipping the Script」(`csisFlippingScript2026.ts`, 58쪽 중 PDF 1~16쪽만)다. 인용은 7·13·9건이 `scripts/verify-annual-report-quotes.py`로 원문과 맞는다. PDF는 CSIS 파일 서버(`csis-website-prod.s3.amazonaws.com`)에서 받아 로컬에서 읽었다(저장소에 두지 않는다). 쪽수는 PDF 뷰어 기준이고, 앞부분이 로마 숫자 쪽번호인 보고서는 인쇄 쪽번호와 다르니 반드시 스크립트로 맞춘다(Flipping the Script는 요약이 PDF 8쪽부터다). 표지 이미지·CSIS 로고는 쓰지 않았다.
+- **새로 올라온 CSIS 글(`/api/csis-new-analysis`, 같은 날 추가)**: 탭 맨 아래 「새로 올라온 CSIS 글 · 유형 미확인」 칸이 CSIS 새 분석 글을 제목·날짜·링크만으로 보인다. 원천은 구글 뉴스 RSS 검색 `site:csis.org/analysis when:21d` 한 곳이고(`src/lib/csisNewAnalysis.ts`), 서버 메모리 15분·엣지 15분, 실패하면 지난 사본을 두고 없으면 빈 목록(no-store)이다. 발행처가 CSIS가 아닌 글, 21일 넘은 글, 미래 시각 글, 이미 노트가 있는 보고서 제목(정규화한 제목이 서로 들어 있으면 같은 글로 본다), 같은 제목 중복을 뺀다. 최대 20건. 링크는 구글 뉴스 중계 주소라 누르면 구글을 거쳐 CSIS로 간다. 본문·요약·표지는 싣지 않는다.
+- **왜 유형을 모르나**: `www.csis.org` 기사 페이지는 우리가 이름을 밝힌 요청(`CrossCheckGlobe/1.0 (contact@crosscheckglobe.com)`)에도 403이다(2027-01-02 확인, 사이트 약관은 읽지 못했다). 헤더를 바꿔 뚫지 않는다. 그래서 서버는 글이 보고서인지 논평인지 모르고 모두 「유형 미확인」으로 적는다. CSIS에서 공식 피드·접근 허락을 받으면 이 탐지를 기사 페이지 읽기로 바꿔 「Report」 유형만 올릴 수 있다(요청 메일 초안은 대화에만 있고 보내지 않았다).
+- **정기 갱신(예약 작업 「기획보고서 노트 갱신」, 매일 KST 10:23)**: 새 세션이 새로 올라온 CSIS 글 중 PDF가 있는 보고서를 골라 PDF 표지로 유형을 확인하고, 위와 같은 규칙으로 최대 3편 노트를 쓰고 `dev`로 PR만 올린다(머지는 사람이). 서버에서 AI가 자동으로 요약하지 않고(비용·근거 규칙 때문), 쪽수와 인용을 원문으로 대조한 사람 검수 대상 초안이다. 논평·브리프·Critical Questions는 받지 않는다. 노트가 머지되면 같은 제목이 새 글 칸에서 빠진다.
+- **테스트**: `csisNewAnalysis.test.ts`(꼬리 제거·발행처·기간·기존 노트 제외·중복·상한), `src/app/api/csis-new-analysis/route.test.ts`(응답 모양·이름 밝힌 User-Agent·실패·메모리 사본).
+- **한계**: 화면은 못 봤다. 구글 뉴스 RSS는 「개인 리더용·비상업」이라는 고지가 붙어 있다(저장소의 다른 구글 뉴스 RSS 경로와 같은 처지이고 유료화 전에 정리해야 한다). 구글 뉴스가 CSIS 글을 잡는 데 걸리는 시간과 누락률은 재지 못했다. 이 칸은 신호일 뿐 실시간 보고서 탐지가 아니다(보고서 여부는 예약 작업이 하루 한 번 본다). 21일·20건·15분은 시작값이다. Flipping the Script는 본문(다섯 가지 방법·개혁·권고)을 읽지 않았다. PDF 표지 줄(「A Report of the CSIS … Program」)은 보고서마다 없을 수 있다(Flipping the Script 표지는 「A Report of the CSIS Futures Lab」).
+
 ## 구름 껍데기 높이는 실제 값이다 (2027-01-02, 필성 「대각선일 때 실제 높이 수준으로」)
 
 `CLOUD_SHELL_ALTITUDE`를 0.0045(약 29km, 과장)에서 0.0018(약 11.5km, 실제 구름 꼭대기 수준)로 낮췄다. 3D 두께용 바닥 껍데기(`CLOUD_SHELL_BASE_ALTITUDE`)도 0.0018에서 0.0004(약 2.5km, 실제 구름 바닥 수준)로 낮춰 두께(약 9km)를 실제 구름층에 맞췄다. 위 「구름 껍데기」 절의 29km 기술은 이 값으로 대체된다.
