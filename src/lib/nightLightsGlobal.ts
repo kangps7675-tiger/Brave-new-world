@@ -225,6 +225,12 @@ export const NIGHT_CORE_AMBER_BY_ZOOM: unknown[] = [
   "#ffc57c",
 ];
 
+/** 밝기 띠(`b` 1~6)별 색에 띠마다 다른 알파를 곱한 step 식 */
+export function glowBandColors(alphas: readonly number[]): unknown[] {
+  const color = (i: number) => NIGHT_GLOW_BAND_COLORS[i].replace("rgb(", "rgba(").replace(")", `,${alphas[i]})`);
+  return ["step", ["get", "b"], color(0), 2, color(1), 3, color(2), 4, color(3), 5, color(4), 6, color(5)];
+}
+
 /**
  * NASA 2026 VIIRS 격자의 밝기 등고선 면(`glow.json`, 6단계 띠). 점·히트맵 번짐 대신 위성 야경의 도시 모양을
  * 벡터 면으로 그대로 옮긴다. 띠는 서로 겹치지 않아 불투명도를 피처마다 밤낮 식으로 곱해도 쌓이지 않는다.
@@ -250,7 +256,16 @@ const NIGHT_GLOW_SPEC: NightLightsGlobalSpec = {
   ],
   max: 0.95,
   paint: {
-    "fill-color": ["step", ["get", "b"], NIGHT_GLOW_BAND_COLORS[0], 2, NIGHT_GLOW_BAND_COLORS[1], 3, NIGHT_GLOW_BAND_COLORS[2], 4, NIGHT_GLOW_BAND_COLORS[3], 5, NIGHT_GLOW_BAND_COLORS[4], 6, NIGHT_GLOW_BAND_COLORS[5]],
+    // 2027-01-02 필성 지시("번짐만 조금 줄여"): 확대할 때 어두운 바깥 띠만 살짝 옅게 한다. 전역(줌 6 이하)은 그대로다.
+    "fill-color": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      6,
+      glowBandColors([1, 1, 1, 1, 1, 1]),
+      8,
+      glowBandColors([0.6, 0.75, 0.9, 1, 1, 1]),
+    ],
     "fill-antialias": false,
   },
 };

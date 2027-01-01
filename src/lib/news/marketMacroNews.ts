@@ -497,6 +497,7 @@ export function isDeskInboxEligible(item: {
   source?: string | null;
   feedTopic?: string | null;
   marketMacroUrgent?: boolean;
+  deskFill?: boolean;
   title?: string | null;
   titleEn?: string | null;
   detail?: string | null;

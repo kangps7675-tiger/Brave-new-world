@@ -76,3 +76,31 @@ describe("mapVideosToFlashes", () => {
     expect([...map.keys()]).toEqual(["hit"]);
   });
 });
+
+describe("pickSupportingVideos — 제목이 안 맞아도 심층 영상으로 채운다", () => {
+  const NOW = Date.parse("2027-01-02T00:00:00Z");
+  const vid = (id: string, title: string, hoursAgo: number) =>
+    ({
+      id,
+      videoId: id,
+      title,
+      link: `https://www.youtube.com/watch?v=${id}`,
+      source: "BBC",
+      publishedAt: new Date(NOW - hoursAgo * 3_600_000).toISOString(),
+      thumbnailUrl: "https://i.ytimg.com/vi/x/hq.jpg",
+      topic: "defense",
+    }) as never;
+
+  it("제목이 안 맞으면 72시간 안 최신 영상으로 채운다", async () => {
+    const { pickSupportingVideos } = await import("./flashVideoMatch");
+    const pool = [vid("a", "Weather report for Europe", 2), vid("b", "Tech news roundup", 5), vid("c", "Old clip", 200)];
+    const out = pickSupportingVideos({ title: "Russia strikes Kharkiv power plant", at: NOW }, pool, NOW);
+    expect(out.matched).toBe(0);
+    expect(out.videos.map((v) => v.videoId)).toEqual(["a", "b"]);
+  });
+
+  it("영상 풀이 비면 빈 목록이다", async () => {
+    const { pickSupportingVideos } = await import("./flashVideoMatch");
+    expect(pickSupportingVideos({ title: "anything here now", at: NOW }, [], NOW)).toEqual({ videos: [], matched: 0 });
+  });
+});

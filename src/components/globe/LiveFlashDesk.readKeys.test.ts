@@ -5,8 +5,8 @@ const src = readFileSync("src/components/globe/LiveFlashDesk.tsx", "utf8");
 
 describe("속보 창 읽음 표시와 키보드 이동 연결", () => {
   it("카드를 누르면 읽음으로 적고 onSelect를 부른다", () => {
-    expect(src).toContain("markFlashRead(id)");
-    expect(src).toContain("onClick={() => selectAndMarkRead(it.id)}");
+    expect(src).toContain("markFlashRead(it.id)");
+    expect(src).toContain("onClick={() => selectAndMarkRead(it)}");
   });
   it("머리에 안 읽음 건수를 단다", () => {
     expect(src).toContain("data-desk-unread");
