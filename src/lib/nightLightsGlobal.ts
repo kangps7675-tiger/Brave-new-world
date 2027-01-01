@@ -199,9 +199,9 @@ export const HEAT_RADIUS_STOPS: readonly number[] = [0, 3, 4, 3, 5, Math.max(3, 
 export const NIGHT_HEAT_MAX_ZOOM = 5.5;
 
 export const NIGHT_GLOW_BAND_COLORS = [
-  "rgb(82,44,14)",
-  "rgb(138,74,23)",
-  "rgb(198,116,44)",
+  "rgb(72,38,12)",
+  "rgb(120,64,20)",
+  "rgb(178,102,38)",
   // 2026-12-31 ISS 톤 — 가장 밝은 두 단계의 흰 기운을 덜어 호박·금빛에 머물게 한다
   "rgb(230,146,60)",
   "rgb(255,196,112)",
@@ -254,20 +254,17 @@ const NIGHT_GLOW_SPEC: NightLightsGlobalSpec = {
     [12, 0.04],
     [13, 0],
   ],
-  max: 1,
+  max: 0.95,
   paint: {
-    // 2027-01-02 필성 지시("흐릿하게 말고 은은하게"): 확대하면 5km 칸 면이 화면을 갈색으로 덮어 길 불빛이 묻혔다.
-    // 줌 6부터 어두운 바깥 띠를 먼저 걷고, 밝은 심지만 옅게 남긴다. 전역(줌 6 이하)은 그대로다.
+    // 2027-01-02 필성 지시("번짐만 조금 줄여"): 확대할 때 어두운 바깥 띠만 살짝 옅게 한다. 전역(줌 6 이하)은 그대로다.
     "fill-color": [
       "interpolate",
       ["linear"],
       ["zoom"],
       6,
       glowBandColors([1, 1, 1, 1, 1, 1]),
-      7.5,
-      glowBandColors([0.25, 0.45, 0.65, 0.8, 0.85, 0.9]),
-      9,
-      glowBandColors([0, 0, 0.15, 0.35, 0.5, 0.6]),
+      8,
+      glowBandColors([0.6, 0.75, 0.9, 1, 1, 1]),
     ],
     "fill-antialias": false,
   },
@@ -347,11 +344,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12, 0.14],
       [13, 0],
     ],
-    max: 0.28,
+    max: 0.26,
     lite: true,
     paint: {
       "circle-color": "#ffa63d",
-      "circle-blur": 0.25,
+      "circle-blur": 0.35,
       "circle-radius": [
         "interpolate",
         ["linear"],
@@ -387,12 +384,12 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12, 0.2],
       [13, 0],
     ],
-    max: 1,
+    max: 0.95,
     lite: true,
     paint: {
       // 2026-12-31 후속 — 고줌에서는 앰버 코어로 내려 ISS 야간 사진의 도심 불빛 색에 맞춘다
       "circle-color": NIGHT_CORE_AMBER_BY_ZOOM,
-      "circle-blur": 0.15,
+      "circle-blur": 0.35,
       "circle-radius": [
         "interpolate",
         ["linear"],
@@ -428,11 +425,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12.5, 0.28],
       [13, 0],
     ],
-    max: 0.9,
+    max: 0.8,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 0.4, 12, 0.6],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1.2, 12, 1.8],
       "line-width": ["interpolate", ["linear"], ["zoom"], 1.5, 0.6, 3, 0.8, 6, 1.5, 9, 3.2, 12, 4.6],
     },
   },
@@ -452,10 +449,10 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12.5, 0.3],
       [13, 0],
     ],
-    max: 0.52,
+    max: 0.42,
     paint: {
       "line-color": lightByE("#ffcf82"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 0.3, 12, 0.5],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1, 12, 1.5],
       "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 5, 0.6, 8, 1.3, 10, 2.4, 12, 3.6],
     },
   },

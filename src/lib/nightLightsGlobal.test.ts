@@ -145,10 +145,10 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(majorRoad.max * ratioAt(majorRoad, 8.5)).toBeGreaterThan(0.15);
     expect(majorRoad.max * ratioAt(majorRoad, 8.5)).toBeLessThanOrEqual(0.3);
     expect(majorRoad.max * ratioAt(majorRoad, 10.5)).toBeGreaterThan(majorAt95);
-    expect(majorRoad.max * ratioAt(majorRoad, 11.25)).toBeCloseTo(0.9, 3);
+    expect(majorRoad.max * ratioAt(majorRoad, 11.25)).toBeCloseTo(0.8, 3);
     expect(minorRoad.max * ratioAt(minorRoad, 9.4)).toBe(0);
     expect(minorRoad.max * ratioAt(minorRoad, 10.5)).toBeGreaterThan(0.15);
-    expect(minorRoad.max * ratioAt(minorRoad, 11.25)).toBeCloseTo(0.52, 3);
+    expect(minorRoad.max * ratioAt(minorRoad, 11.25)).toBeCloseTo(0.42, 3);
     // 지구 전체용 히트맵은 줌 4.5부터 줄어 바탕지도 불빛이 다 켜진 뒤(12) 끝난다 — 줌 5~8에서 사라지던 구멍을 막았다
     const heat = byId("night-places-heat");
     expect(ratioAt(heat, 5)).toBeLessThan(1);
@@ -321,10 +321,10 @@ describe("전 세계 야경 레이어 목록", () => {
     // 빛무리 0.24→0.26, 코어 0.92→0.95, 큰 길 0.55→0.8, 작은 길 0.22→0.42, 도시 둘레 번짐 0.15→0.4, 테두리 0.35→0.6.
     // 히트맵 상한 0.28은 지구 전체 톤 그대로다.
     expect(heat.max).toBeCloseTo(0.28, 3);
-    expect(halo.max).toBeCloseTo(0.28, 3);
-    expect(core.max).toBeCloseTo(1, 3);
-    expect(major.max).toBeCloseTo(0.9, 3);
-    expect(minor.max).toBeCloseTo(0.52, 3);
+    expect(halo.max).toBeCloseTo(0.26, 3);
+    expect(core.max).toBeCloseTo(0.95, 3);
+    expect(major.max).toBeCloseTo(0.8, 3);
+    expect(minor.max).toBeCloseTo(0.42, 3);
     // 주황 폴리곤 면 채우기는 뺀 채다(면 종류 레이어가 하나도 없다)
     // NASA 등고선 면(night-glow-fill)만 면 레이어이고, 도시 폴리곤 면(urban 소스)은 칠하지 않는다
     expect(NIGHT_LIGHTS_GLOBAL_SPECS.filter((s) => s.kind === "fill").map((s) => s.id)).toEqual(["night-glow-fill"]);
@@ -347,14 +347,14 @@ describe("전 세계 야경 레이어 목록", () => {
     expect(heatAlphas[4]).toBeCloseTo(1, 3); // 1 밀도: 도심 흰빛
 
     // 빛무리·코어: 반경은 이전(1.1·2.2·5·8.6) 그대로, 번짐은 0.35로 또렷하게
-    expect(Number(halo.paint["circle-blur"])).toBeCloseTo(0.25, 3);
+    expect(Number(halo.paint["circle-blur"])).toBeCloseTo(0.35, 3);
     const radiusStops = (halo.paint["circle-radius"] as unknown[]).slice(3);
     const radiusKnobs: number[] = [];
     for (let i = 1; i < radiusStops.length; i += 2) radiusKnobs.push((radiusStops[i] as unknown[])[2] as number);
     expect(radiusKnobs).toEqual([1.1, 2.2, 5, 8.6]);
     // 도심 코어는 빛무리보다 3.5배 넘게 밝고 번짐(0.35)도 같거나 적어 또렷하다
     expect(core.max).toBeGreaterThan(halo.max * 3.5);
-    expect(Number(core.paint["circle-blur"])).toBeCloseTo(0.15, 3);
+    expect(Number(core.paint["circle-blur"])).toBeCloseTo(0.35, 3);
     expect(alphaOf((nightRamp(0.7) as unknown[]).slice(3))).toEqual([0, 0.35, 0.56, 0.644, 0.7]);
     expect(alphaOf((nightRamp(0.5) as unknown[]).slice(3))).toEqual([0, 0.25, 0.4, 0.46, 0.5]);
   });
