@@ -152,15 +152,19 @@ describe("Flash 경보를 세우고 그리는 모든 자리가 모바일을 막�
     expect(text).toContain("if (mobileFlashBlocked) return;\n    noteFilingSnapshot({");
     expect(text).toContain("phone: isPhoneUi || mobileFlashBlocked,");
     expect(text).toContain("mobileBlocked: mobileFlashBlocked,");
-    for (const watcher of [
-      "MacroBannerWatcher",
-      "AssetFlashWatcher",
-      "PhysicalAnomalyFlashWatcher",
-      "TheaterConvergenceFlashWatcher",
-      "GridBgpFlashWatcher",
-      "ConditionalAlertsWatcher",
-    ]) {
-      expect(text).toContain(`desktopHeavyReady && !mobileFlashBlocked ? (\n        <${watcher}`);
+    // 2027-01-01 — 모드별 격리(isModeSurfaceVisible)가 모바일 차단과 함께 걸린다: 각 감시자는 자기 모드에서만
+    const watcherSurfaces: Array<[string, string]> = [
+      ["MacroBannerWatcher", "macro-banner"],
+      ["AssetFlashWatcher", "asset-flash"],
+      ["PhysicalAnomalyFlashWatcher", "physical-anomaly-flash"],
+      ["TheaterConvergenceFlashWatcher", "theater-convergence-flash"],
+      ["GridBgpFlashWatcher", "grid-bgp-flash"],
+      ["ConditionalAlertsWatcher", "conditional-alerts"],
+    ];
+    for (const [watcher, surface] of watcherSurfaces) {
+      expect(text, watcher).toContain(
+        `desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("${surface}", globeMode) ? (\n        <${watcher}`,
+      );
     }
   });
 
