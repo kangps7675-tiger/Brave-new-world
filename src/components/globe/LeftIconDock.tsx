@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { zc } from "@/lib/uiStack";
 import {
   predictionMarketPulseClass,
@@ -26,6 +26,20 @@ export type LeftDockItem = {
   pulse?: PredictionMarketPulseMode;
   /** 예측 시장처럼 자체 팝오버를 가진 칸은 그 컴포넌트를 그대로 꽂는다 */
   node?: ReactNode;
+  /**
+   * 독 안에서 성격이 바뀌는 자리 — 앞 칸과 이 값이 다르면 그 사이에 얇은 구분선과
+   * 작은 갈래 이름(실시간 · 분석·기록 · 시장)이 선다.
+   */
+  group?: DockGroupId;
+};
+
+export type DockGroupId = "live" | "analysis" | "market";
+
+/** 독 갈래 이름 — 왼쪽 독에서 성격별 묶음을 나누는 작은 표기 */
+export const DOCK_GROUP_LABEL: Record<DockGroupId, { ko: string; en: string }> = {
+  live: { ko: "실시간", en: "Live" },
+  analysis: { ko: "분석·기록", en: "Analysis" },
+  market: { ko: "시장", en: "Market" },
 };
 
 /**
@@ -57,7 +71,10 @@ export function LeftIconDock({
       aria-label={en ? "Main tools" : "주요 도구"}
       data-left-icon-dock
     >
-      {items.map((item) => {
+      {items.map((item, index) => {
+        const prevGroup = index > 0 ? items[index - 1]!.group : undefined;
+        const showGroupDivider = Boolean(item.group) && item.group !== prevGroup;
+        const groupLabel = item.group ? DOCK_GROUP_LABEL[item.group] : null;
         const body = (
           <>
             {item.active ? (
@@ -89,47 +106,68 @@ export function LeftIconDock({
           </span>
         );
 
-        if (item.node) {
+        const itemNode = item.node ? (
+          <div key={item.id} className="relative flex w-12 flex-col items-center" data-left-dock-item={item.id}>
+            {item.node}
+            {tooltip}
+          </div>
+        ) : (() => {
+          const pulseMode = item.pulse && item.pulse !== "none" ? item.pulse : null;
+          const pulseClass = pulseMode ? ` ${predictionMarketPulseClass(pulseMode)}` : "";
+          if (item.href) {
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                id={item.id}
+                title={item.hint}
+                className={`${base}${pulseClass}`}
+                aria-label={item.hint}
+                data-left-dock-item={item.id}
+                data-pm-flash-pulse={pulseMode ?? undefined}
+              >
+                {body}
+                {tooltip}
+              </Link>
+            );
+          }
           return (
-            <div key={item.id} className="relative flex w-12 flex-col items-center" data-left-dock-item={item.id}>
-              {item.node}
-              {tooltip}
-            </div>
-          );
-        }
-        const pulseMode = item.pulse && item.pulse !== "none" ? item.pulse : null;
-        const pulseClass = pulseMode ? ` ${predictionMarketPulseClass(pulseMode)}` : "";
-        if (item.href) {
-          return (
-            <Link
+            <button
               key={item.id}
-              href={item.href}
+              type="button"
               id={item.id}
+              onClick={item.onPress}
+              title={item.hint}
               className={`${base}${pulseClass}`}
               aria-label={item.hint}
+              aria-pressed={item.active}
               data-left-dock-item={item.id}
               data-pm-flash-pulse={pulseMode ?? undefined}
             >
               {body}
               {tooltip}
-            </Link>
+            </button>
           );
-        }
+        })();
         return (
-          <button
-            key={item.id}
-            type="button"
-            id={item.id}
-            onClick={item.onPress}
-            className={`${base}${pulseClass}`}
-            aria-label={item.hint}
-            aria-pressed={item.active}
-            data-left-dock-item={item.id}
-            data-pm-flash-pulse={pulseMode ?? undefined}
-          >
-            {body}
-            {tooltip}
-          </button>
+          <Fragment key={`row-${item.id}`}>
+            {showGroupDivider && groupLabel ? (
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label={en ? groupLabel.en : groupLabel.ko}
+                title={en ? groupLabel.en : groupLabel.ko}
+                data-left-dock-group-divider={item.group}
+                className="flex w-full flex-col items-center gap-0.5 py-0.5"
+              >
+                <span aria-hidden className="h-px w-7 bg-cv-termLine/80" />
+                <span className="text-center text-[9px] font-medium leading-none text-cv-termMuted/85">
+                  {en ? groupLabel.en : groupLabel.ko}
+                </span>
+              </div>
+            ) : null}
+            {itemNode}
+          </Fragment>
         );
       })}
     </nav>
