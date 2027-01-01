@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 
 /**
@@ -248,6 +249,12 @@ const nextConfig = {
     }
 
     config.resolve = config.resolve ?? {};
+    // satellite.js 7 의 입구가 WASM 묶음(node:module·node:worker_threads)까지 내보내
+    // 브라우저 빌드가 깨진다. 이 앱은 JS SGP4만 쓰므로 WASM 쪽은 빈 모듈로 둔다.
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      [fileURLToPath(new URL("./node_modules/satellite.js/dist/wasm/index.js", import.meta.url))]: false,
+    };
     config.resolve.fallback = {
       ...(config.resolve.fallback ?? {}),
       fs: false,
