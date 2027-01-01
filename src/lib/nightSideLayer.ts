@@ -416,6 +416,8 @@ export const INTEL_DAY_LIGHT_HIGH_ALPHA = 0.2;
 
 /** 태양 위치를 URL에 박는 단위(도) — 0.5°면 2분마다 한 번 갈아 끼운다 */
 export const NIGHT_SUN_STEP_DEG = 0.5;
+/** 부드러운 이동(일반 기기·모션 줄이기 아님)에서 쓰는 촘촘한 단위 — 0.125°면 약 30초마다 */
+export const NIGHT_SUN_SMOOTH_STEP_DEG = 0.125;
 
 /**
  * 밤 음영을 끼워 넣을 자리 — 스타일의 첫 국경선 레이어 앞.
@@ -703,18 +705,19 @@ export function paintDayLightCorners(
   return out;
 }
 
-/** 태양 위치 → 타일 URL 키 (0.5° 양자화). 같은 키면 같은 타일이라 캐시가 산다 */
-export function nightSunKey(sun: SubsolarPoint): string {
-  const step = NIGHT_SUN_STEP_DEG;
+/** 태양 위치 → 타일 URL 키 (기본 0.5° 양자화). 같은 키면 같은 타일이라 캐시가 산다 */
+export function nightSunKey(sun: SubsolarPoint, stepDeg: number = NIGHT_SUN_STEP_DEG): string {
+  const step = Number.isFinite(stepDeg) && stepDeg > 0 ? stepDeg : NIGHT_SUN_STEP_DEG;
   return `${Math.round(sun.lat / step)}_${Math.round(sun.lon / step)}`;
 }
 
 /** 타일 URL 키 → 태양 위치 (양자화된 값 그대로) */
-export function sunFromNightKey(key: string): SubsolarPoint | null {
+export function sunFromNightKey(key: string, stepDeg: number = NIGHT_SUN_STEP_DEG): SubsolarPoint | null {
   const match = /^(-?\d+)_(-?\d+)$/.exec(key ?? "");
   if (!match) return null;
-  const lat = Number(match[1]) * NIGHT_SUN_STEP_DEG;
-  const lon = Number(match[2]) * NIGHT_SUN_STEP_DEG;
+  const step = Number.isFinite(stepDeg) && stepDeg > 0 ? stepDeg : NIGHT_SUN_STEP_DEG;
+  const lat = Number(match[1]) * step;
+  const lon = Number(match[2]) * step;
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   return { lat, lon };
 }
@@ -725,8 +728,14 @@ const NIGHT_SHADE_TONE_HOST: Record<NightShadeTone, string> = {
   intel: "intel-sun",
 };
 
-export function nightShadeTileUrl(sun: SubsolarPoint, tone: NightShadeTone = "terrain"): string {
-  return `${NIGHT_SHADE_PROTOCOL}://${NIGHT_SHADE_TONE_HOST[tone]}/${nightSunKey(sun)}/{z}/{x}/{y}`;
+export function nightShadeTileUrl(
+  sun: SubsolarPoint,
+  tone: NightShadeTone = "terrain",
+  smooth = false,
+): string {
+  const host = `${NIGHT_SHADE_TONE_HOST[tone]}${smooth ? "-s" : ""}`;
+  const step = smooth ? NIGHT_SUN_SMOOTH_STEP_DEG : NIGHT_SUN_STEP_DEG;
+  return `${NIGHT_SHADE_PROTOCOL}://${host}/${nightSunKey(sun, step)}/{z}/{x}/{y}`;
 }
 
 export type NightTileRef = {
@@ -739,17 +748,19 @@ export type NightTileRef = {
 
 export function parseNightTileUrl(url: string, protocol: string): NightTileRef | null {
   const pattern = new RegExp(
-    `^${protocol}:\\/\\/(sun|intel-sun)\\/(-?\\d+_-?\\d+)\\/(\\d+)\\/(\\d+)\\/(\\d+)$`,
+    `^${protocol}:\\/\\/(sun|intel-sun|sun-s|intel-sun-s)\\/(-?\\d+_-?\\d+)\\/(\\d+)\\/(\\d+)\\/(\\d+)$`,
   );
   const match = pattern.exec(url ?? "");
   if (!match) return null;
-  const sun = sunFromNightKey(match[2]);
+  const host = match[1];
+  const smooth = host.endsWith("-s");
+  const sun = sunFromNightKey(match[2], smooth ? NIGHT_SUN_SMOOTH_STEP_DEG : NIGHT_SUN_STEP_DEG);
   if (!sun) return null;
   const z = Number(match[3]);
   const x = Number(match[4]);
   const y = Number(match[5]);
   if (!Number.isFinite(z) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
-  return { sun, tone: match[1] === "intel-sun" ? "intel" : "terrain", z, x, y };
+  return { sun, tone: host.startsWith("intel") ? "intel" : "terrain", z, x, y };
 }
 
 type ScratchCanvas = {
@@ -862,16 +873,18 @@ export function removeNightSide(map: NightLayerMap): void {
  */
 export function applyNightSide(
   map: NightLayerMap,
-  options: { on: boolean; sun: SubsolarPoint; tone?: NightShadeTone },
+  options: { on: boolean; sun: SubsolarPoint; tone?: NightShadeTone; smooth?: boolean },
 ): void {
   if (!options.on) {
     removeNightSide(map);
     return;
   }
   const tone: NightShadeTone = options.tone ?? "terrain";
-  const key = nightSunKey(options.sun);
-  // 지형(기본)은 예전 키 그대로, 인텔은 톤을 붙여 같은 태양 위치에서도 타일을 갈아 끼우게 한다
-  const appliedKey = tone === "intel" ? `${key}|intel` : key;
+  const smooth = options.smooth === true;
+  const step = smooth ? NIGHT_SUN_SMOOTH_STEP_DEG : NIGHT_SUN_STEP_DEG;
+  const key = nightSunKey(options.sun, step);
+  // 지형(기본)은 예전 키 그대로, 인텔·부드러운 이동은 꼬리표를 붙여 같은 태양 위치에서도 타일을 갈아 끼우게 한다
+  const appliedKey = `${key}${tone === "intel" ? "|intel" : ""}${smooth ? "|s" : ""}`;
   const applied = appliedSunKeys.get(map as object);
 
   try {
@@ -882,7 +895,7 @@ export function applyNightSide(
        */
       if (hasSetTiles(map, NIGHT_SHADE_SOURCE_ID)) {
         (map.getSource(NIGHT_SHADE_SOURCE_ID) as TiledSource).setTiles?.([
-          nightShadeTileUrl(options.sun, tone),
+          nightShadeTileUrl(options.sun, tone, smooth),
         ]);
       } else {
         removeNightSide(map);
@@ -892,7 +905,7 @@ export function applyNightSide(
     if (!map.getSource(NIGHT_SHADE_SOURCE_ID)) {
       map.addSource?.(NIGHT_SHADE_SOURCE_ID, {
         type: "raster",
-        tiles: [nightShadeTileUrl(options.sun, tone)],
+        tiles: [nightShadeTileUrl(options.sun, tone, smooth)],
         tileSize: NIGHT_TILE_PX,
         minzoom: 0,
         maxzoom: NIGHT_SHADE_MAX_ZOOM,

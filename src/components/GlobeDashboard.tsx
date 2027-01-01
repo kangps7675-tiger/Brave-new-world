@@ -210,6 +210,7 @@ import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { DEEP_REPORT_OPEN_EVENT } from "@/lib/deepReportOpen";
 import { GLOBE_LAYER_OPEN_EVENT, globeLayerPatch, type GlobeLayerOpenDetail } from "@/lib/globeLayerOpen";
 import { FlashArrivalWatcher } from "@/components/globe/FlashArrivalWatcher";
+import { GlobeFxFeedSync } from "@/components/globe/GlobeFxFeedSync";
 import { emitFlashArrivalEvents, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
 import { emitGlobeFxArrivals } from "@/lib/globeFx/arrivals";
 import { capDeskItemsByKind, deskFeedKind } from "@/lib/liveDesk/deskKind";
@@ -9214,6 +9215,17 @@ function GlobeDashboardView({
           ) : null}
       {/* 새 속보 도착 비행 감시자 — 늘 마운트, 속보 창 열림/닫힘 모두 도착 지점을 찾는다 */}
       <FlashArrivalWatcher lang={labelLanguage} />
+      {/* 지구본 연출용 실제 피드 동기화 — 지진·열점 물결, AIS 해협 흐름, 항공기·선박 꼬리, 케이블·항로 흐름 */}
+      <GlobeFxFeedSync
+        enabled={!ultraLite}
+        energy={energyAnomalies.state}
+        fires={firmsFires}
+        firesReady={showFirmsFires && firmsFires.length > 0}
+        vessels={aisVessels}
+        aircraft={milAircraft}
+        shipping={visibleShipping}
+        cables={visibleCables}
+      />
       <section
         ref={mapSectionRef}
         id="map-globe-section"
