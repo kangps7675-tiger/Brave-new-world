@@ -8,6 +8,7 @@ import {
   REPORT_COORD_DOT_LAYER_ID,
   REPORT_COORD_HALO_LAYER_ID,
   REPORT_COORD_HIT_LAYER_ID,
+  REPORT_COORD_NEW_RING_LAYER_ID,
   REPORT_COORD_SOURCE_ID,
   ReportExplicitCoordCard,
   parseReportCoordPinItems,
@@ -22,6 +23,8 @@ const REPORT: ReportCoordRecord = {
   coordText: "21.03°N 105.86°E",
   precision: "explicit-decimal",
   quote: "The sites are centered on about 21.03°N 105.86°E, in the middle of the city.",
+  contextKind: "general-coord",
+  contextKeywords: [],
   title: "The Letters and Numbers in SAM Site Names",
   source: "CSIS",
   domain: "csis.org",
@@ -37,6 +40,8 @@ const PIN: ReportCoordPin = {
   lon: 105.86,
   coordText: REPORT.coordText,
   precision: REPORT.precision,
+  contextKind: "general-coord",
+  contextKeywords: [],
   reports: [REPORT],
   count: 1,
 };
@@ -65,6 +70,48 @@ describe("ReportExplicitCoordCard — 보고서 명시 좌표 카드", () => {
     expect(out).toContain("csis.org");
     expect(out).toContain("원문 보기");
     expect(out).toContain("data-report-coord-close");
+    // 신규 기지 키워드가 없으면 「신규 기지」라 하지 않고 중립 라벨만 단다
+    expect(out).toContain('data-report-coord-context="general-coord"');
+    expect(out).toContain("일반 명시 좌표");
+    expect(out).not.toContain("신규 기지·시설 단서");
+  });
+
+  it("신규·건설 문맥이 확인되면 별도 배지와 원문 키워드를 보여 준다", () => {
+    const newRecord: ReportCoordRecord = {
+      ...REPORT,
+      contextKind: "new-facility",
+      contextKeywords: ["new naval base", "building"],
+      quote: "North Korea is building a new naval base at 40.02°N 128.18°E.",
+      coordText: "40.02°N 128.18°E",
+      lat: 40.02,
+      lon: 128.18,
+    };
+    const out = html({
+      ...PIN,
+      lat: 40.02,
+      lon: 128.18,
+      coordText: "40.02°N 128.18°E",
+      contextKind: "new-facility",
+      contextKeywords: ["new naval base", "building"],
+      reports: [newRecord],
+    });
+    expect(out).toContain("data-report-coord-card-context=\"new-facility\"");
+    expect(out).toContain('data-report-coord-context="new-facility"');
+    expect(out).toContain("신규 기지·시설 단서");
+    expect(out).toContain("data-report-coord-keywords");
+    expect(out).toContain("문맥 키워드");
+    expect(out).toContain("new naval base, building");
+    expect(out).not.toContain("일반 명시 좌표");
+  });
+
+  it("신규 문맥 배지는 영어 모드에서도 따로 붙는다", () => {
+    const out = html(
+      { ...PIN, contextKind: "new-facility", contextKeywords: ["under construction"], reports: [{ ...REPORT, contextKind: "new-facility", contextKeywords: ["under construction"] }] },
+      true,
+    );
+    expect(out).toContain("New facility clue");
+    expect(out).toContain("Context words");
+    expect(out).toContain("under construction");
   });
 
   it("「독립 현장 검증 아님」 한 줄을 항상 단다", () => {
@@ -117,6 +164,8 @@ describe("parseReportCoordPinItems — 응답 검증", () => {
     lon: PIN.lon,
     coordText: PIN.coordText,
     precision: PIN.precision,
+    contextKind: "general-coord",
+    contextKeywords: [],
     reports: [REPORT],
     count: 1,
   };
@@ -128,6 +177,16 @@ describe("parseReportCoordPinItems — 응답 검증", () => {
     expect(parseReportCoordPinItems({ state: "ok", items: [{ id: "x" }] })).toEqual([]);
     expect(parseReportCoordPinItems({ state: "ok", items: [{ ...validItem, reports: [] }] })).toEqual([]);
     expect(parseReportCoordPinItems({ state: "ok", items: [{ ...validItem, lat: "21" }] })).toEqual([]);
+  });
+
+  it("문맥 필드가 없는 옛 응답은 general-coord로 둔다 (없는 단서를 지어내지 않는다)", () => {
+    const legacy: Record<string, unknown> = { ...validItem };
+    delete legacy.contextKind;
+    delete legacy.contextKeywords;
+    const parsed = parseReportCoordPinItems({ state: "ok", items: [legacy] });
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]!.contextKind).toBe("general-coord");
+    expect(parsed[0]!.contextKeywords).toEqual([]);
   });
 
   it("날짜 라벨은 UTC 기준 YYYY-MM-DD, 못 읽으면 빈 문자열", () => {
@@ -164,6 +223,14 @@ describe("ReportExplicitCoordPins — 지구본 배선", () => {
     expect(REPORT_COORD_HALO_LAYER_ID).toBe("report-explicit-coords-halo");
     expect(REPORT_COORD_DOT_LAYER_ID).toBe("report-explicit-coords-dot");
     expect(REPORT_COORD_HIT_LAYER_ID).toBe("report-explicit-coords-hit");
+    expect(REPORT_COORD_NEW_RING_LAYER_ID).toBe("report-explicit-coords-new-facility-ring");
+  });
+
+  it("신규 기지·시설 문맥 핀만 별도 링 레이어로 강조한다", () => {
+    const src = readFileSync(join(__dirname, "ReportExplicitCoordPins.tsx"), "utf8");
+    expect(src).toContain("id={REPORT_COORD_NEW_RING_LAYER_ID}");
+    expect(src).toContain('filter={["==", ["get", "contextKind"], "new-facility"]}');
+    expect(src).not.toContain('"circle-color": "red"');
   });
 
   it("지구본 레이어는 map click으로 핀을 고르고 Popup 카드로 보여 준다", () => {

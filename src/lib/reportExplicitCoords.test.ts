@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildReportCoordPinFeatureCollection,
+  classifyCoordContext,
   classifyCoordSource,
+  findCoordContextKeywords,
   collectReportCoordRecords,
   extractReportCoords,
   groupReportCoordPins,
@@ -165,6 +167,124 @@ describe("parseExplicitCoords — 명시 좌표만 읽는다", () => {
     );
     expect(found).toHaveLength(2);
     expect(found.map((f) => f.precision).sort()).toEqual(["explicit-decimal", "explicit-dms"]);
+  });
+});
+
+describe("신규·건설·확장 기지/시설 문맥 판별 (contextKind)", () => {
+  it("신규 해군기지 건설 문맥이면 new-facility이고 원문 키워드를 남긴다", () => {
+    const found = parseExplicitCoords(
+      "North Korea is building a new naval base at 40.02°N 128.18°E, according to the report.",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.contextKind).toBe("new-facility");
+    expect(found[0]!.contextKeywords).toEqual(expect.arrayContaining(["building", "new naval base"]));
+    // 더 긴 표현(new naval base) 안의 짧은 키워드(new·base)는 중복으로 세지 않는다
+    expect(found[0]!.contextKeywords.filter((k) => ["new", "base"].includes(k.toLowerCase()))).toEqual([]);
+  });
+
+  it("under construction·expanding 문맥도 new-facility다", () => {
+    const a = parseExplicitCoords("The pier at 36.07°N 120.32°E is under construction, satellite images show.");
+    expect(a[0]!.contextKind).toBe("new-facility");
+    expect(a[0]!.contextKeywords).toContain("under construction");
+    const b = parseExplicitCoords("China is expanding a submarine base near 22.10°N 113.50°E.");
+    expect(b[0]!.contextKind).toBe("new-facility");
+    expect(b[0]!.contextKeywords).toEqual(expect.arrayContaining(["expanding", "submarine base"]));
+  });
+
+  it("한국어 신규·건설 키워드도 잡는다", () => {
+    const found = parseExplicitCoords("이 신규 잠수함 기지가 40.02°N 128.18°E에 건설 중이다.");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.contextKind).toBe("new-facility");
+    expect(found[0]!.contextKeywords).toEqual(expect.arrayContaining(["신규", "잠수함", "기지", "건설"]));
+  });
+
+  it("키워드가 없는 단순 위치·과거 사건 좌표는 general-coord이고 키워드는 비어 있다 (과잉 추측 금지)", () => {
+    const plain = parseExplicitCoords("Shelling was reported near 48.50°N 37.80°E on Monday, officials said.");
+    expect(plain).toHaveLength(1);
+    expect(plain[0]!.contextKind).toBe("general-coord");
+    expect(plain[0]!.contextKeywords).toEqual([]);
+
+    const old = parseExplicitCoords("The 1944 battle took place around 49.20°N 35.10°E, historians note.");
+    expect(old).toHaveLength(1);
+    expect(old[0]!.contextKind).toBe("general-coord");
+    expect(old[0]!.contextKeywords).toEqual([]);
+  });
+
+  it("좌표 문장이 아니라 앞뒤 문맥에 키워드가 있어도 잡는다", () => {
+    const text =
+      "Satellite imagery shows a new berth under construction. The quay is at 40.02°N 128.18°E. Analysts watch it closely.";
+    const found = parseExplicitCoords(text);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.contextKind).toBe("new-facility");
+    expect(found[0]!.quote).toBe("The quay is at 40.02°N 128.18°E.");
+  });
+
+  it("classifyCoordContext는 키워드가 없으면 general-coord를 돌려준다", () => {
+    expect(classifyCoordContext("coordinates at sea").contextKind).toBe("general-coord");
+    expect(classifyCoordContext("a new airfield is planned").contextKind).toBe("new-facility");
+    expect(findCoordContextKeywords("facility and facilities")).toEqual(["facility", "facilities"]);
+  });
+
+  it("new-facility 핀이 general-coord 핀보다 앞에 오고 같은 자리에서는 대표가 된다", () => {
+    const general = extractReportCoords({
+      id: "g",
+      title: "Shelling report",
+      url: "https://www.csis.org/analysis/shelling",
+      at: "2026-12-30T00:00:00.000Z",
+      source: "CSIS",
+      origin: "research",
+      text: "Shelling was reported near 40.02°N 128.18°E on Monday.",
+    })[0]!;
+    const newerGeneral = extractReportCoords({
+      id: "g2",
+      title: "Another report",
+      url: "https://www.csis.org/analysis/other",
+      at: "2026-12-31T00:00:00.000Z",
+      source: "CSIS",
+      origin: "research",
+      text: "Fighting continued near 38.50°N 127.10°E this week.",
+    })[0]!;
+    const newFacility = extractReportCoords({
+      id: "n",
+      title: "New naval base",
+      url: "https://www.csis.org/analysis/new-base",
+      at: "2026-12-30T00:00:00.000Z",
+      source: "CSIS",
+      origin: "research",
+      text: "North Korea is building a new naval base at 40.021°N 128.181°E.",
+    })[0]!;
+    expect(general.contextKind).toBe("general-coord");
+    expect(newerGeneral.contextKind).toBe("general-coord");
+    expect(newFacility.contextKind).toBe("new-facility");
+
+    const pins = groupReportCoordPins([general, newerGeneral, newFacility]);
+    expect(pins).toHaveLength(2);
+    // 신규 기지 문맥 핀이 먼저
+    expect(pins[0]!.contextKind).toBe("new-facility");
+    expect(pins[0]!.reports[0]!.id).toBe(newFacility.id);
+    expect(pins[0]!.contextKeywords.map((k) => k.toLowerCase())).toEqual(expect.arrayContaining(["new naval base", "building"]));
+    expect(pins[1]!.contextKind).toBe("general-coord");
+    expect(pins[1]!.contextKeywords).toEqual([]);
+
+    // 같은 자리(1.2km 안)의 일반 좌표 보고는 신규 기지 문맥 핀 하나로 묶인다
+    expect(pins[0]!.count).toBe(2);
+    const fc = buildReportCoordPinFeatureCollection(pins);
+    expect(fc.features[0]!.properties).toMatchObject({ contextKind: "new-facility", count: 2 });
+  });
+
+  it("extractReportCoords는 문맥 필드를 레코드에 그대로 남긴다", () => {
+    const records = extractReportCoords({
+      id: "csis-n",
+      title: "China builds new submarine base",
+      url: "https://www.csis.org/analysis/sub-base",
+      at: "2027-01-01T00:00:00.000Z",
+      source: "CSIS",
+      origin: "research",
+      text: "Imagery shows a new quay at 36.07°N 120.32°E.",
+    });
+    expect(records).toHaveLength(1);
+    expect(records[0]!.contextKind).toBe("new-facility");
+    expect(records[0]!.contextKeywords).toEqual(expect.arrayContaining(["new submarine base", "builds"]));
   });
 });
 

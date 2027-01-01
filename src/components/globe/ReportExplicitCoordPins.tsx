@@ -28,6 +28,7 @@ const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 export const REPORT_COORD_API_URL = "/api/report-explicit-coords";
 export const REPORT_COORD_SOURCE_ID = "report-explicit-coords-source";
 export const REPORT_COORD_HALO_LAYER_ID = "report-explicit-coords-halo";
+export const REPORT_COORD_NEW_RING_LAYER_ID = "report-explicit-coords-new-facility-ring";
 export const REPORT_COORD_DOT_LAYER_ID = "report-explicit-coords-dot";
 export const REPORT_COORD_HIT_LAYER_ID = "report-explicit-coords-hit";
 
@@ -60,6 +61,10 @@ const PRECISION_LABEL: Record<CoordPrecision, { ko: string; en: string }> = {
 };
 
 export const REPORT_COORD_BADGE = { ko: "보고서 명시 좌표", en: "Report-stated coordinate" } as const;
+/** 문맥에 신규·건설·확장 기지/시설 키워드가 실제로 있을 때만 붙는 별도 배지 */
+export const REPORT_COORD_NEW_FACILITY_BADGE = { ko: "신규 기지·시설 단서", en: "New facility clue" } as const;
+/** 키워드가 없을 때는 「신규 기지」라 하지 않고 이 중립 라벨만 단다 */
+export const REPORT_COORD_GENERAL_LABEL = { ko: "일반 명시 좌표", en: "General explicit coordinate" } as const;
 export const REPORT_COORD_HONESTY = {
   ko: "보고서 본문에 기재된 좌표 · 독립 현장 검증 아님",
   en: "Coordinate stated in the report text · not independently verified on the ground",
@@ -113,7 +118,11 @@ export function parseReportCoordPinItems(raw: unknown): ReportCoordPin[] {
   if (!raw || typeof raw !== "object") return [];
   const payload = raw as { state?: unknown; items?: unknown };
   if (payload.state !== "ok" || !Array.isArray(payload.items)) return [];
-  return payload.items.filter(isPin);
+  return payload.items.filter(isPin).map((pin) => ({
+    ...pin,
+    contextKind: pin.contextKind === "new-facility" ? "new-facility" : "general-coord",
+    contextKeywords: Array.isArray(pin.contextKeywords) ? pin.contextKeywords.filter((k) => typeof k === "string") : [],
+  }));
 }
 
 /** 지구본 클릭 카드 (지도 없이도 그려 볼 수 있는 순수 뷰) */
@@ -130,11 +139,14 @@ export function ReportExplicitCoordCard({
   const sourceName = en ? primary.source : primary.sourceKo || primary.source;
   const tier = primary.whitelist.tier;
   const dateLabel = reportCoordDateLabel(primary.at);
+  const contextKind = primary.contextKind === "new-facility" ? "new-facility" : "general-coord";
+  const contextKeywords = Array.isArray(primary.contextKeywords) ? primary.contextKeywords.filter((k) => typeof k === "string") : [];
   const others = pin.reports.slice(1, 4);
 
   return (
     <section
       data-report-coord-card
+      data-report-coord-card-context={contextKind}
       aria-label={en ? "Coordinate stated in the report" : "보고서 명시 좌표"}
       className="w-[min(20rem,calc(100vw-2.5rem))] rounded-[2px] border border-[#f5b14c]/55 bg-[#070b12]/95 p-2.5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-sm"
     >
@@ -166,6 +178,31 @@ export function ReportExplicitCoordCard({
       <div data-report-coord-precision className="mt-0.5 font-mono text-micro text-white/55">
         {en ? PRECISION_LABEL[primary.precision].en : PRECISION_LABEL[primary.precision].ko}
       </div>
+
+      {contextKind === "new-facility" ? (
+        <div data-report-coord-context="new-facility" className="mt-1.5">
+          <span
+            data-report-coord-context-badge
+            className="inline-flex items-center rounded-[2px] border border-[#f5b14c] bg-[#f5b14c]/20 px-1.5 py-0.5 font-mono text-micro font-bold tracking-[0.04em] text-[#ffd591]"
+          >
+            {en ? REPORT_COORD_NEW_FACILITY_BADGE.en : REPORT_COORD_NEW_FACILITY_BADGE.ko}
+          </span>
+          {contextKeywords.length > 0 ? (
+            <p data-report-coord-keywords className="mt-1 break-words font-mono text-micro leading-snug text-[#f5b14c]">
+              {en ? "Context words" : "문맥 키워드"}: {contextKeywords.join(", ")}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <div data-report-coord-context="general-coord" className="mt-1.5">
+          <span
+            data-report-coord-context-badge
+            className="inline-flex items-center rounded-[2px] border border-white/20 bg-white/5 px-1.5 py-0.5 font-mono text-micro text-white/60"
+          >
+            {en ? REPORT_COORD_GENERAL_LABEL.en : REPORT_COORD_GENERAL_LABEL.ko}
+          </span>
+        </div>
+      )}
 
       <p data-report-coord-title className="mt-1.5 break-words font-sans text-meta font-bold leading-snug text-white">
         {primary.title}
@@ -327,6 +364,20 @@ export const ReportExplicitCoordPins = memo(function ReportExplicitCoordPins({
             "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 7, 4, 9, 8, 13],
             "circle-opacity": 0.12,
             "circle-pitch-alignment": "map",
+          }}
+        />
+        {/* 신규·건설·확장 기지/시설 문맥이 확인된 핀만 한 겹 더 도는 밝은 앰버 링으로 강조 */}
+        <LooseLayer
+          id={REPORT_COORD_NEW_RING_LAYER_ID}
+          type="circle"
+          filter={["==", ["get", "contextKind"], "new-facility"]}
+          paint={{
+            "circle-color": AMBER,
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 6.5, 4, 8.5, 8, 12],
+            "circle-opacity": 0,
+            "circle-stroke-color": "#ffd591",
+            "circle-stroke-width": 1.2,
+            "circle-stroke-opacity": 0.9,
           }}
         />
         {/* 다크 글라스 본체 + 앰버 테두리 */}

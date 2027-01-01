@@ -171,6 +171,42 @@ describe("buildReportCoordPayload", () => {
     expect(payload.sources).toEqual({ research: "ok", official: "unavailable", news: "unavailable" });
   });
 
+  it("신규·건설 문맥이 확인된 좌표 핀을 응답 앞에 놓는다", () => {
+    const payload = buildReportCoordPayload(
+      {
+        research: [
+          {
+            id: "g",
+            title: "Shelling report",
+            url: "https://www.csis.org/analysis/shelling",
+            at: "2026-12-31T09:00:00.000Z",
+            source: "CSIS",
+            origin: "research",
+            text: "Shelling was reported near 38.50°N 127.10°E on Monday.",
+          },
+          {
+            id: "n",
+            title: "China builds new submarine base",
+            url: "https://www.csis.org/analysis/new-base",
+            at: "2026-12-30T09:00:00.000Z",
+            source: "CSIS",
+            origin: "research",
+            text: "Imagery shows construction at 40.02°N 128.18°E.",
+          },
+        ],
+        official: [],
+        news: [],
+        sources: { research: "ok", official: "unavailable", news: "unavailable" },
+      },
+      1767225600000,
+    );
+    expect(payload.items).toHaveLength(2);
+    expect(payload.items[0]!.contextKind).toBe("new-facility");
+    expect(payload.items[0]!.contextKeywords.length).toBeGreaterThan(0);
+    expect(payload.items[1]!.contextKind).toBe("general-coord");
+    expect(payload.items[1]!.contextKeywords).toEqual([]);
+  });
+
   it("원천을 하나도 못 읽으면 unavailable이고 핀은 비어 있다", () => {
     const payload = buildReportCoordPayload({
       research: [],

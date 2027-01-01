@@ -13,6 +13,12 @@
 
 export type CoordPrecision = "explicit-dms" | "explicit-decimal";
 
+/**
+ * 좌표가 적힌 문장·주변 문맥에 신규·건설·확장 기지/시설 키워드가 실제로 있는지.
+ * 키워드가 없으면 언제나 "general-coord"다 (없는 것을 「신규 기지」로 추측하지 않는다).
+ */
+export type CoordContextKind = "new-facility" | "general-coord";
+
 /** 원문에서 읽은 좌표 한 건 */
 export type ExplicitCoordMatch = {
   lat: number;
@@ -22,6 +28,10 @@ export type ExplicitCoordMatch = {
   precision: CoordPrecision;
   /** 좌표가 적힌 원문 문장 */
   quote: string;
+  /** 좌표 주변 문맥에 신규·건설·확장 기지/시설 키워드가 있었는지 */
+  contextKind: CoordContextKind;
+  /** 문맥에서 실제로 만난 원문 키워드 (없으면 빈 배열) */
+  contextKeywords: string[];
 };
 
 export type CoordSourceTier = "official" | "research" | "press" | "other";
@@ -59,6 +69,8 @@ export type ReportCoordRecord = {
   coordText: string;
   precision: CoordPrecision;
   quote: string;
+  contextKind: CoordContextKind;
+  contextKeywords: string[];
   title: string;
   source: string;
   sourceKo?: string;
@@ -76,7 +88,10 @@ export type ReportCoordPin = {
   lon: number;
   coordText: string;
   precision: CoordPrecision;
-  /** 앞이 대표 보고. 화이트리스트 → 정밀도(DMS) → 최신 순 */
+  /** 대표 보고의 문맥 분류. 핀 목록에서는 new-facility가 앞에 온다 */
+  contextKind: CoordContextKind;
+  contextKeywords: string[];
+  /** 앞이 대표 보고. 화이트리스트 → 문맥(new-facility) → 정밀도(DMS) → 최신 순 */
   reports: ReportCoordRecord[];
   count: number;
 };
@@ -512,7 +527,126 @@ export function sentenceAround(text: string, start: number, end: number): string
   return quote;
 }
 
-type RawWithQuote = RawCoord & { text: string; quote: string };
+/* ────────────────────────── 신규·건설·확장 기지/시설 문맥 ────────────────────────── */
+
+/**
+ * 좌표가 적힌 문장 주변에서 찾는 신규·건설·확장 기지/시설 키워드(과제 지시 목록).
+ * 영어는 낱말 경계로, 한국어는 부분 문자열로 본다.
+ */
+export const NEW_FACILITY_CONTEXT_KEYWORDS_EN: readonly string[] = [
+  "under construction",
+  "newly built",
+  "new naval base",
+  "new submarine base",
+  "naval base",
+  "submarine base",
+  "missile base",
+  "missile silo",
+  "new",
+  "newly",
+  "build",
+  "builds",
+  "building",
+  "built",
+  "rebuild",
+  "rebuilt",
+  "construct",
+  "constructs",
+  "constructing",
+  "constructed",
+  "construction",
+  "expand",
+  "expands",
+  "expanding",
+  "expansion",
+  "enlarge",
+  "enlargement",
+  "upgrade",
+  "upgrading",
+  "base",
+  "silo",
+  "airfield",
+  "pier",
+  "berth",
+  "tunnel",
+  "facility",
+  "facilities",
+  "site",
+  "sites",
+  "quay",
+  "shipyard",
+];
+
+export const NEW_FACILITY_CONTEXT_KEYWORDS_KO: readonly string[] = [
+  "신규",
+  "신설",
+  "건설",
+  "확장",
+  "착공",
+  "증설",
+  "기지",
+  "잠수함",
+  "핵잠",
+  "시설",
+  "사일로",
+  "비행장",
+  "부두",
+  "터널",
+  "격납고",
+  "조선소",
+];
+
+/** 좌표 앞뒤로 문맥을 읽는 글자 수 */
+export const COORD_CONTEXT_WINDOW_CHARS = 240;
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * 문맥 글에서 신규·건설·확장 기지/시설 키워드를 원문에 나온 차례로 찾는다.
+ * 더 긴 표현 안에 들어 있는 짧은 키워드(`naval base` 안의 `base`)는 한 번만 센다.
+ */
+export function findCoordContextKeywords(context: string): string[] {
+  if (!context) return [];
+  const hits: Array<{ term: string; index: number }> = [];
+  for (const term of NEW_FACILITY_CONTEXT_KEYWORDS_EN) {
+    const pattern = new RegExp(`\\b${escapeRegExp(term).replace(/ /g, "\\s+")}\\b`, "i");
+    const match = pattern.exec(context);
+    if (match) hits.push({ term: match[0], index: match.index });
+  }
+  for (const term of NEW_FACILITY_CONTEXT_KEYWORDS_KO) {
+    const index = context.indexOf(term);
+    if (index >= 0) hits.push({ term, index });
+  }
+  hits.sort((a, b) => a.index - b.index || b.term.length - a.term.length);
+  const out: string[] = [];
+  for (const hit of hits) {
+    const lower = hit.term.toLowerCase();
+    if (out.some((kept) => kept.toLowerCase().includes(lower))) continue;
+    out.push(hit.term);
+  }
+  return out;
+}
+
+/** 문맥 글 하나를 new-facility / general-coord로 가른다 (키워드가 없으면 general-coord) */
+export function classifyCoordContext(context: string): { contextKind: CoordContextKind; contextKeywords: string[] } {
+  const contextKeywords = findCoordContextKeywords(context);
+  return { contextKind: contextKeywords.length > 0 ? "new-facility" : "general-coord", contextKeywords };
+}
+
+function contextAround(text: string, start: number, end: number): string {
+  const from = Math.max(0, start - COORD_CONTEXT_WINDOW_CHARS);
+  const to = Math.min(text.length, end + COORD_CONTEXT_WINDOW_CHARS);
+  return text.slice(from, to);
+}
+
+type RawWithQuote = RawCoord & {
+  text: string;
+  quote: string;
+  contextKind: CoordContextKind;
+  contextKeywords: string[];
+};
 
 /**
  * 원문 텍스트에서 **실제로 적혀 있는** 좌표 표기만 읽는다.
@@ -531,12 +665,15 @@ export function parseExplicitCoords(text: string): ExplicitCoordMatch[] {
     if (kept.some((k) => item.start < k.end && item.end > k.start)) continue;
     const checked = validLatLon(item.lat, item.lon);
     if (!checked) continue;
+    const context = classifyCoordContext(contextAround(text, item.start, item.end));
     kept.push({
       ...item,
       lat: checked.lat,
       lon: checked.lon,
       text: text.slice(item.start, item.end).replace(/\s+/g, " ").trim(),
       quote: sentenceAround(text, item.start, item.end),
+      contextKind: context.contextKind,
+      contextKeywords: context.contextKeywords,
     });
   }
 
@@ -547,7 +684,15 @@ export function parseExplicitCoords(text: string): ExplicitCoordMatch[] {
     const key = `${item.lat.toFixed(6)}|${item.lon.toFixed(6)}|${item.text}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ lat: item.lat, lon: item.lon, text: item.text, precision: item.precision, quote: item.quote });
+    out.push({
+      lat: item.lat,
+      lon: item.lon,
+      text: item.text,
+      precision: item.precision,
+      quote: item.quote,
+      contextKind: item.contextKind,
+      contextKeywords: item.contextKeywords,
+    });
   }
   return out;
 }
@@ -569,6 +714,8 @@ export function extractReportCoords(source: ReportCoordSource): ReportCoordRecor
     coordText: m.text,
     precision: m.precision,
     quote: m.quote,
+    contextKind: m.contextKind,
+    contextKeywords: m.contextKeywords,
     title: source.title,
     source: source.source,
     ...(source.sourceKo ? { sourceKo: source.sourceKo } : {}),
@@ -606,6 +753,9 @@ function recordPriority(a: ReportCoordRecord, b: ReportCoordRecord): number {
   const tier = TIER_RANK[a.whitelist.tier] - TIER_RANK[b.whitelist.tier];
   if (tier !== 0) return tier;
   if (a.whitelist.whitelisted !== b.whitelist.whitelisted) return a.whitelist.whitelisted ? -1 : 1;
+  const ctxA = a.contextKind === "new-facility" ? 0 : 1;
+  const ctxB = b.contextKind === "new-facility" ? 0 : 1;
+  if (ctxA !== ctxB) return ctxA - ctxB;
   const precA = a.precision === "explicit-dms" ? 0 : 1;
   const precB = b.precision === "explicit-dms" ? 0 : 1;
   if (precA !== precB) return precA - precB;
@@ -634,12 +784,41 @@ export function groupReportCoordPins(records: readonly ReportCoordRecord[]): Rep
       lon: record.lon,
       coordText: record.coordText,
       precision: record.precision,
+      contextKind: record.contextKind,
+      contextKeywords: record.contextKeywords,
       reports: [],
       count: 0,
       _reports: [record],
     });
   }
-  return pins.map(({ _reports, ...pin }) => ({ ...pin, reports: _reports, count: _reports.length }));
+  return pins
+    .map(({ _reports, ...pin }) => {
+      // 대표 보고가 바뀌지 않았어도 핀의 문맥 표기는 대표 보고 것을 따른다
+      const rep = _reports[0]!;
+      return {
+        ...pin,
+        contextKind: rep.contextKind,
+        contextKeywords: rep.contextKeywords,
+        reports: _reports,
+        count: _reports.length,
+      };
+    })
+    .sort(pinPriority);
+}
+
+/** 핀 목록 정렬 — 신규·건설·확장 기지/시설 문맥 핀을 먼저, 그다음 화이트리스트 등급·최신 순 */
+function pinPriority(a: ReportCoordPin, b: ReportCoordPin): number {
+  const ctxA = a.contextKind === "new-facility" ? 0 : 1;
+  const ctxB = b.contextKind === "new-facility" ? 0 : 1;
+  if (ctxA !== ctxB) return ctxA - ctxB;
+  const repA = a.reports[0]!;
+  const repB = b.reports[0]!;
+  const tier = TIER_RANK[repA.whitelist.tier] - TIER_RANK[repB.whitelist.tier];
+  if (tier !== 0) return tier;
+  const atA = Number.isFinite(Date.parse(repA.at)) ? Date.parse(repA.at) : 0;
+  const atB = Number.isFinite(Date.parse(repB.at)) ? Date.parse(repB.at) : 0;
+  if (atA !== atB) return atB - atA;
+  return a.id.localeCompare(b.id);
 }
 
 /* ────────────────────────── GeoJSON ────────────────────────── */
@@ -658,6 +837,7 @@ export function buildReportCoordPinFeatureCollection(
         coordText: pin.coordText,
         precision: pin.precision,
         count: pin.count,
+        contextKind: pin.contextKind,
         tier: pin.reports[0]?.whitelist.tier ?? "other",
       },
       geometry: { type: "Point", coordinates: [pin.lon, pin.lat] },
