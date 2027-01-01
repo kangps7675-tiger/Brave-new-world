@@ -638,6 +638,8 @@ export function TraderSituationBoard({
               onOpenDetail={openDetail}
               onSelectSymbol={selectCompany}
               compact={compact}
+              active={active}
+              hidden={Boolean(hidden)}
             />
           </div>
           <div className="min-h-0 flex-1 flex-col overflow-y-auto border-t border-cv-termLine pt-1">
