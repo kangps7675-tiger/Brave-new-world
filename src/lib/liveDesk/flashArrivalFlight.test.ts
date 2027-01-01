@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FLASH_ARRIVAL_CHIP_COLORS,
-  FLASH_ARRIVAL_COOLDOWN_MS,
+  FLASH_ARRIVAL_MAX_PER_BATCH,
+  FLASH_ARRIVAL_STAGGER_MS,
   FLASH_ARRIVAL_EVENT,
   FLASH_ARRIVAL_FLY_MS,
   FLASH_ARRIVAL_LABEL,
@@ -12,6 +13,7 @@ import {
   FLASH_DESK_TOGGLE_SELECTOR,
   __resetFlashArrivalFlightForTests,
   emitFlashArrivalEvent,
+  emitFlashArrivalEvents,
   findFlashArrivalTarget,
   flashArrivalArcPoint,
   flashArrivalKeyframes,
@@ -314,16 +316,39 @@ describe("비행 · 착지 · 쿨다운", () => {
     expect(onLanded).toHaveBeenCalledWith({ el: toggle, kind: "toggle" });
   });
 
-  it("연달아 들어와도 쿨다운 동안은 한 번만 날아간다", () => {
+  it("쿨다운이 없다 — 연달아 불러도 부를 때마다 칩이 하나씩 난다", () => {
     const chip = fakeEl(rect(0, 0, 0, 0));
     const header = fakeEl(rect(1140, 110, 330, 36));
     const { appended } = setupEnv({ header, chip });
     expect(runFlashArrivalFlight({ now: 1_000 })).toBe(true);
-    expect(runFlashArrivalFlight({ now: 1_400 })).toBe(false);
-    expect(runFlashArrivalFlight({ now: 1_000 + FLASH_ARRIVAL_COOLDOWN_MS - 1 })).toBe(false);
-    expect(appended).toHaveLength(1);
-    expect(runFlashArrivalFlight({ now: 1_000 + FLASH_ARRIVAL_COOLDOWN_MS })).toBe(true);
-    expect(appended).toHaveLength(2);
+    expect(runFlashArrivalFlight({ now: 1_001 })).toBe(true);
+    expect(runFlashArrivalFlight({ now: 1_002 })).toBe(true);
+    expect(appended).toHaveLength(3);
+  });
+
+  it("여러 건이 한꺼번에 오면 건마다 이벤트를 시차로 보내고 상한을 넘기면 자른다", () => {
+    vi.useFakeTimers();
+    try {
+      const { events, windowStub } = setupEnv();
+      (windowStub as { setTimeout: unknown }).setTimeout = (fn: () => void, ms: number) => globalThis.setTimeout(fn, ms);
+      const titles = Array.from({ length: FLASH_ARRIVAL_MAX_PER_BATCH + 4 }, (_, i) => `속보 ${i}`);
+      expect(emitFlashArrivalEvents(titles)).toBe(FLASH_ARRIVAL_MAX_PER_BATCH);
+      // 첫 건은 바로, 나머지는 시차를 두고
+      expect(events).toHaveLength(1);
+      vi.advanceTimersByTime(FLASH_ARRIVAL_STAGGER_MS * FLASH_ARRIVAL_MAX_PER_BATCH);
+      expect(events).toHaveLength(FLASH_ARRIVAL_MAX_PER_BATCH);
+      expect(events.map((e) => (e.detail as { title?: string }).title)).toEqual(
+        titles.slice(0, FLASH_ARRIVAL_MAX_PER_BATCH),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("모션을 할 수 없으면 여러 건도 조용히 0건", () => {
+    const { events } = setupEnv({ reduced: true });
+    expect(emitFlashArrivalEvents(["a", "b"])).toBe(0);
+    expect(events).toHaveLength(0);
   });
 
   it("모션 줄이기면 flyFlashArrivalChip 도 false", () => {
@@ -377,7 +402,7 @@ describe("배선 · CSS — 안정 선택자와 reduced-motion", () => {
     const dash = read("../../components/GlobeDashboard.tsx");
     expect(dash).toContain("nextFlashArrivalState(");
     expect(dash).toContain("if (state.initial || state.fresh.length === 0) return;");
-    expect(dash).toContain("emitFlashArrivalEvent({ count: freshFlash.length");
+    expect(dash).toContain("emitFlashArrivalEvents(");
     expect(dash).toContain("<FlashArrivalWatcher lang={labelLanguage} />");
     const watcher = read("../../components/globe/FlashArrivalWatcher.tsx");
     expect(watcher).toContain("FLASH_ARRIVAL_EVENT");

@@ -159,10 +159,10 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 7.2,
     fadeTo: 9.4,
     // 2026-12-19 23:05 확대 광도 상향: 0.28→0.5, 줌 12 폭 6→8·번짐 6→8로 시가지가 한 덩어리로 밝게 보이게
-    max: 0.5,
+    max: 0.42,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ff9a3c", "primary", "#ffab55", "#ffb86a"],
     width: ["interpolate", ["linear"], ["zoom"], 9, 3.2, 12, 8, 15, 14, 18, 24],
-    blur: ["interpolate", ["linear"], ["zoom"], 9, 5, 12, 8, 15, 11],
+    blur: ["interpolate", ["linear"], ["zoom"], 9, 4, 12, 6.5, 15, 9],
   },
   {
     id: "night-road-glow-major",

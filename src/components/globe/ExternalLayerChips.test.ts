@@ -5,7 +5,7 @@ import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { DEFAULT_LAYER_PREFS } from "@/lib/layerPrefs";
 
 describe("ExternalLayerChips — 인텔 | 지형 베이스맵 토글", () => {
-  it("칩 줄은 두 언어로 인텔/지형 토글과 여섯 체크박스를 함께 그린다", () => {
+  it("칩 줄은 두 언어로 인텔/지형 토글과 일곱 체크박스를 함께 그린다", () => {
     const ko = renderToStaticMarkup(
       createElement(ExternalLayerChips, {
         lang: "ko",
@@ -26,7 +26,7 @@ describe("ExternalLayerChips — 인텔 | 지형 베이스맵 토글", () => {
     // aria-pressed는 현재 basemapMode와 정확히 일치한다
     expect(ko).toMatch(/data-basemap-mode="terrain"[^>]*aria-pressed="true"/);
     expect(ko).toMatch(/data-basemap-mode="intel"[^>]*aria-pressed="false"/);
-    for (const id of ["vessels", "civair", "milair", "factions", "frontline", "clouds"]) {
+    for (const id of ["vessels", "civair", "milair", "factions", "frontline", "clouds", "nightside"]) {
       expect(ko).toContain(`data-layer-chip="${id}"`);
     }
 

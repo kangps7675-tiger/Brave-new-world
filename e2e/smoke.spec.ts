@@ -255,7 +255,7 @@ async function ensureBottomDockExpanded(page: Page) {
 }
 
 /** 그중 한 칩 (전선·군용기·민항기·선박·구름) */
-function layerChip(page: Page, id: "frontline" | "milair" | "civair" | "vessels" | "clouds") {
+function layerChip(page: Page, id: "frontline" | "milair" | "civair" | "vessels" | "clouds" | "nightside") {
   return layerChipStrip(page).locator(`[data-layer-chip="${id}"]`);
 }
 

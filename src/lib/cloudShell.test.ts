@@ -60,7 +60,7 @@ describe("구름 껍데기", () => {
   it("껍데기는 땅보다 위의 구면이고 높이는 실제 구름 높이의 몇 배 안쪽이다", () => {
     expect(CLOUD_SHELL_RADIUS).toBeGreaterThan(1);
     expect(CLOUD_SHELL_RADIUS - 1).toBeLessThan(0.01);
-    expect(CLOUD_SHELL_RADIUS - 1).toBeGreaterThan(0.0017);
+    expect(CLOUD_SHELL_RADIUS - 1).toBeGreaterThan(0.0015);
     // 3D 두께용 낮은 껍데기(구름 바닥)는 윗면보다 아래에 있다
     expect(CLOUD_SHELL_BASE_ALTITUDE).toBeGreaterThan(0);
     expect(CLOUD_SHELL_BASE_ALTITUDE).toBeLessThan(CLOUD_SHELL_ALTITUDE);

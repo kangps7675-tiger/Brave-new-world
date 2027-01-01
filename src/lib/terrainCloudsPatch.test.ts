@@ -26,4 +26,10 @@ describe("지형 보기 전환과 구름", () => {
     for (const key of OSINT_INFRA_KEYS) expect(out[key], String(key)).toBe(false);
     expect(out.showNightSide).toBe(false);
   });
+
+  it("야경은 기본 OFF이지만, 켜 둔 야경은 지형으로 바꿔도 끄지 않는다", () => {
+    expect(applyTerrainViewPatch(observeOff, true).showNightSide).toBe(false);
+    expect(applyTerrainViewPatch({ ...observeOff, showNightSide: true }, true).showNightSide).toBe(true);
+    expect(applyTerrainViewPatch({ ...observeOff, showNightSide: true }, false).showNightSide).toBe(true);
+  });
 });

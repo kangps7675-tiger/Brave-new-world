@@ -37,13 +37,14 @@ export const CLOUD_SHELL_LAYER_ID = "cloud-shell";
 export const CLOUD_SHELL_TEXTURE_PX = CLOUD_WORLD_PX;
 
 /**
- * 구름 높이를 지구 반지름 비로 적은 값. 실제 구름 꼭대기는 10~12km(반지름의 0.0017)인데, 그대로면 시차가 거의
- * 안 보여서 약 2.6배 키웠다(29km쯤). 낮은 껍데기(구름 바닥)와 두 겹으로 두어 지평선에서 두께가 보인다.
+ * 구름 높이를 지구 반지름 비로 적은 값. 2027-01-02 필성 「대각선일 때 실제 높이 수준으로」에 따라
+ * 과장(2.6배, 29km)을 걷고 실제 구름 꼭대기 10~12km(반지름의 약 0.0017)에 맞췄다: 11.5km ≈ 0.0018.
+ * 비스듬히 볼수록 윤곽 위로 솟는 높이와 땅과의 어긋남이 이 값에서 나온다.
  */
-export const CLOUD_SHELL_ALTITUDE = 0.0045;
+export const CLOUD_SHELL_ALTITUDE = 0.0018;
 export const CLOUD_SHELL_RADIUS = 1 + CLOUD_SHELL_ALTITUDE;
 /** 낮은 껍데기(구름 바닥) 고도 — 지평선(림) 근처에서만 두께를 채운다 */
-export const CLOUD_SHELL_BASE_ALTITUDE = 0.0018;
+export const CLOUD_SHELL_BASE_ALTITUDE = 0.0004;
 
 /** 밤 쪽 구름 밝기 배수 — 2027-01-01: 0.18은 어두운 지구 위에서 구름을 지웠다. 은회색 실루엣이 남게 0.62 */
 export const CLOUD_SHELL_NIGHT_DIM = 0.62;
