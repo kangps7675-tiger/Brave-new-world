@@ -29,7 +29,7 @@ import {
   RESOURCE_DEPOSIT_MAX_BY_TIER,
   SHIPPING_LANE_MAX_BY_TIER,
 } from "@/lib/staticLayerLod";
-import { filterStaticPointsForView } from "@/lib/staticGlobe";
+import { useStaticPointsForView } from "@/hooks/useStaticPointsForView";
 import { useStableArray } from "@/lib/useStableArray";
 import { LOGISTICS_RISK_POINTS } from "@/data/logisticsRiskPoints";
 import { criticalNodesAsStaticPoints } from "@/data/criticalNodes";
@@ -1264,7 +1264,7 @@ export function useGlobeStaticLayers(options: {
     withPipelineAlt,
   ]);
 
-  const visibleStaticPointsRaw = useMemo(() => {
+  const mergedStaticPoints = useMemo(() => {
     const merged: StaticPoint[] = [];
     if (anyMilitaryBaseForceOn(options)) {
       merged.push(
@@ -1306,12 +1306,8 @@ export function useGlobeStaticLayers(options: {
     if (options.showLogisticsRisk) merged.push(...LOGISTICS_RISK_POINTS);
     if (options.showCriticalNodes) merged.push(...CRITICAL_NODE_STATIC_POINTS);
     if (options.showSubmarineTunnels) merged.push(...submarineTunnels);
-    return filterStaticPointsForView(
-      merged,
-      options.viewState,
-      options.globeTier,
-      options.radiusDeg,
-    );
+    // 뷰포트 필터링은 아래 useStaticPointsForView(Web Worker)가 맡는다.
+    return merged;
   }, [
     aiDataCenters,
     cableLandings,
@@ -1328,7 +1324,6 @@ export function useGlobeStaticLayers(options: {
     nuclearSites,
     options.gemShow,
     options.globeTier,
-    options.radiusDeg,
     options.showAiDataCenters,
     options.showCableLandings,
     options.showEconomicCenters,
@@ -1356,7 +1351,6 @@ export function useGlobeStaticLayers(options: {
     options.showStrategicMissileBases,
     options.showSubmarineTunnels,
     options.showUcdpEvents,
-    options.viewState,
     isEconomy,
     refugeeCamps,
     resourceDeposits,
@@ -1367,6 +1361,14 @@ export function useGlobeStaticLayers(options: {
     submarineTunnels,
     ucdpEvents,
   ]);
+  // 「극도로 동적인 웹」 ② — 카메라가 움직일 때마다 수천 점을 메인 스레드에서 거르던 계산을
+  // Web Worker로 넘긴다(미지원·실패·테스트 환경에서는 같은 순수 함수로 즉시 폴백).
+  const visibleStaticPointsRaw = useStaticPointsForView(
+    mergedStaticPoints,
+    options.viewState,
+    options.globeTier,
+    options.radiusDeg,
+  );
   // 카메라가 움직일 때마다 새 배열이 되지만 내용은 그대로인 경우가 대부분이다.
   const visibleStaticPoints = useStableArray(visibleStaticPointsRaw);
 

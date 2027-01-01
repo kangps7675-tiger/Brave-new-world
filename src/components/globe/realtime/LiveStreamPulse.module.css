@@ -1,0 +1,86 @@
+/* 새 데이터가 버스에 도착했을 때만 나타나는 은은한 실시간 펄스.
+   애니메이션 속성은 transform · opacity 뿐이다(GPU 합성 전용 — gpuMotionPolicy). */
+
+.sweep {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transform-origin: left center;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(245, 158, 11, 0) 0%,
+    rgba(245, 158, 11, 0.95) 30%,
+    rgba(56, 189, 248, 0.95) 68%,
+    rgba(56, 189, 248, 0) 100%
+  );
+  will-change: transform, opacity;
+  animation: streamSweep 1250ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+@keyframes streamSweep {
+  0% {
+    transform: translate3d(0, 0, 0) scaleX(0.06);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  62% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+    opacity: 0;
+  }
+}
+
+.pill {
+  position: fixed;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 2px;
+  background: rgba(8, 12, 20, 0.86);
+  color: #fbbf24;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: streamPill 1900ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #f59e0b;
+}
+
+@keyframes streamPill {
+  0% {
+    transform: translate3d(0, 6px, 0);
+    opacity: 0;
+  }
+  14% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  78% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 6px, 0);
+    opacity: 0;
+  }
+}

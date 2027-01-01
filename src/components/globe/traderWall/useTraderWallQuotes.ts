@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePageVisible } from "@/hooks/usePageVisible";
+import { useStreamChannel } from "@/hooks/useStreamChannel";
+import { getStockTickersChannel } from "@/lib/realtime/stockTickersChannel";
 import type { StockTickerItem } from "@/lib/stockTickers";
 import {
   TRADER_WALL_HISTORY_TIMEFRAME,
@@ -68,73 +71,39 @@ export function useTraderWallQuotes(
   /** 심볼별 마지막 이력 — 묶음을 바꿨다 돌아와도 30초 안이면 다시 받지 않는다 */
   const historyCacheRef = useRef(new Map<string, { at: number; entry: TraderWallHistoryEntry }>());
 
-  /* ── 티커 폴링 ─────────────────────────────────────────────── */
+  /* ── 티커 스트림 — 중앙 실시간 스트림 버스 구독 ─────────────────
+   * 「극도로 동적인 웹」 ③: 이 훅이 직접 30초 setInterval로 /api/stock-tickers를
+   * 받던 것을 중앙 버스(`stock-tickers` 채널)로 옮겼다. 같은 채널을 쓰는 다른
+   * 화면(물류 자산 티커 등)과 요청이 하나로 합쳐지고, 숨은 탭에서는 버스가 멈추며,
+   * 응답이 그대로면 버스가 알리지 않아 이 훅도 다시 그리지 않는다.
+   * 값이 바뀐 행만 새 객체로 갈아 끼우는 규칙(mergeTickerSnapshot)은 그대로다.
+   */
+  const pageVisible = usePageVisible();
+  const stockTickersChannel = useMemo(() => getStockTickersChannel(), []);
+  const tickerPolling = active && !hidden && pageVisible;
+  const tickerStream = useStreamChannel(stockTickersChannel, tickerPolling);
+
   useEffect(() => {
-    if (!active || hidden) return undefined;
-    let cancelled = false;
-    let timer: number | null = null;
-    let inflight: AbortController | null = null;
-
-    const run = async () => {
-      if (cancelled || !shouldPollTraderWall(active, hidden, visibilityNow())) return;
-      inflight?.abort();
-      const ac = new AbortController();
-      inflight = ac;
-      try {
-        const res = await fetch("/api/stock-tickers", {
-          signal: ac.signal,
-          cache: "no-store",
-          headers: { accept: "application/json" },
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const payload = (await res.json()) as { tickers?: StockTickerItem[] };
-        if (cancelled || ac.signal.aborted) return;
-        const rows = Array.isArray(payload.tickers) ? payload.tickers : [];
-        if (rows.length === 0) throw new Error("empty tickers");
-        const next = mergeTickerSnapshot(tickersRef.current, rows);
-        if (next !== tickersRef.current) {
-          tickersRef.current = next;
-          setTickers(next);
-        }
-        setTickerUpdatedAt(Date.now());
-        setTickersFailed(false);
-      } catch (error) {
-        if (cancelled || isAbortError(error)) return;
-        setTickersFailed(true);
-      }
-    };
-
-    const stopTimer = () => {
-      if (timer !== null) {
-        window.clearInterval(timer);
-        timer = null;
-      }
-    };
-    const startTimer = () => {
-      if (timer === null) timer = window.setInterval(() => void run(), TRADER_WALL_POLL_MS);
-    };
-    const onVisibility = () => {
-      if (shouldPollTraderWall(active, hidden, visibilityNow())) {
-        void run();
-        startTimer();
-      } else {
-        stopTimer();
-        inflight?.abort();
-      }
-    };
-
-    if (shouldPollTraderWall(active, hidden, visibilityNow())) {
-      void run();
-      startTimer();
+    if (!tickerPolling) return;
+    const rows = Array.isArray(tickerStream.data?.tickers) ? tickerStream.data!.tickers! : [];
+    if (rows.length === 0) {
+      // 빈 응답은 실패로 본다(직전 값 유지) — 예전 동작 그대로
+      if (tickerStream.status !== "idle") setTickersFailed(true);
+      return;
     }
-    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      cancelled = true;
-      stopTimer();
-      inflight?.abort();
-      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [active, hidden]);
+    const next = mergeTickerSnapshot(tickersRef.current, rows);
+    if (next !== tickersRef.current) {
+      tickersRef.current = next;
+      setTickers(next);
+    }
+    setTickerUpdatedAt(tickerStream.changedAt ?? Date.now());
+    setTickersFailed(false);
+  }, [tickerPolling, tickerStream.data, tickerStream.changedAt, tickerStream.version, tickerStream.status]);
+
+  // 버스가 실패를 알리면 실패 표시 — 같은 오류가 반복되면 버스가 알리지 않으므로 한 번만 바뀐다.
+  useEffect(() => {
+    if (tickerPolling && tickerStream.status === "error") setTickersFailed(true);
+  }, [tickerPolling, tickerStream.status, tickerStream.error]);
 
   /* ── 이력 폴링 ─────────────────────────────────────────────── */
   useEffect(() => {

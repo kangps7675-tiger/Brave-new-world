@@ -10,6 +10,8 @@ import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { importWithChunkRetry } from "@/lib/importWithChunkRetry";
 import { NewsTrustTierPanel } from "@/components/NewsTrustTierPanel";
 import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
+import { EventChoreographyOverlay } from "@/components/globe/choreography/EventChoreographyOverlay";
+import { LiveStreamPulse } from "@/components/globe/realtime/LiveStreamPulse";
 import type { GpsJamContext } from "@/lib/spaceWeather";
 
 /* ══ 지연 로드 오버레이 (P-perf) ═══════════════════════════════════════
@@ -881,6 +883,10 @@ export const DashboardOverlayHost = memo(function DashboardOverlayHost(props: Da
 
   return (
     <>
+      {/* 「극도로 동적인 웹」 4대 기반 — 시차 연출 오버레이 · 중앙 스트림 새 데이터 펄스 */}
+      <EventChoreographyOverlay />
+      <LiveStreamPulse />
+
       {showIntroHint && !intelSheetOpen && !isPhoneUi && (
         <div
           className={`pointer-events-none fixed inset-x-0 flex justify-center ${zc("mapControl")}`}
