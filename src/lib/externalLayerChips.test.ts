@@ -143,7 +143,7 @@ describe("칩 줄의 화면 계약", () => {
   });
 
   it("선박·항공기 스위치는 오른쪽 도크에서 지구본 칩으로 옮겨 갔다 — 두 곳에 서지 않는다", () => {
-    const shell = read("../components/GlobeDashboard.tsx");
+    const shell = (read("../components/GlobeDashboard.tsx") + read("../components/globe/DashboardMapOverlays.tsx"));
     const tracking = shell.slice(
       shell.indexOf("<TrackingToggles"),
       shell.indexOf("/>", shell.indexOf("<TrackingToggles")),

@@ -75,7 +75,7 @@ describe("크롬·호스트 5종은 memo 경계로 감싼다", () => {
 });
 
 describe("GlobeDashboard — memo 자식에 인라인 화살표·객체·JSX 노드를 넘기지 않는다", () => {
-  const dashboard = read("src/components/GlobeDashboard.tsx");
+  const dashboard = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx"));
 
   const cases: Array<{ tag: string; expect: string[] }> = [
     {

@@ -1410,7 +1410,7 @@ describe("3 시장 개별 주식 클릭 → SEC 재무제표 드로어 배선", 
 });
 
 describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
-  const dashboard = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
+  const dashboard = ((read("../GlobeDashboard.tsx") + read("../globe/DashboardMapOverlays.tsx")) + read("../globe/DashboardWatchers.tsx"));
 
   it("globeMode 상태와 트레이더 월 마운트, breakingHeroes 전달이 있다", () => {
     expect(dashboard).toContain("const [globeMode, setGlobeMode] = useState<GlobeModeId>(() =>");
