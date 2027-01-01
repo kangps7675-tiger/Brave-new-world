@@ -49,3 +49,24 @@ export function buildFlashDeskItems(
   }
   return out;
 }
+
+/**
+ * 새 폴링 결과를 이미 쌓인 속보 카드 위에 얹는다 (2027-01-02, 필성 「쌓인 속보카드가 계속 실시간으로 쌓이도록」).
+ * 서버 사본은 최신 확인 매체 240건 창이라 폴링마다 밀려난 글이 카드에서도 사라졌다.
+ * 한 번 받은 카드는 24시간(`FLASH_DESK_MAX_AGE_MS`)이 지나기 전에는 남기고, 같은 id는 새 값으로 갈아 끼운다.
+ * 최신순으로 `cap`건까지만 남긴다. 입력 배열은 바꾸지 않는다.
+ */
+export function accumulateFlashDeskItems<T extends { id: string; at: number }>(
+  prev: readonly T[],
+  incoming: readonly T[],
+  nowMs: number,
+  cap: number,
+): T[] {
+  const byId = new Map<string, T>();
+  for (const it of prev) byId.set(it.id, it);
+  for (const it of incoming) byId.set(it.id, it);
+  return [...byId.values()]
+    .filter((it) => Number.isFinite(it.at) && nowMs - it.at <= FLASH_DESK_MAX_AGE_MS)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, cap);
+}

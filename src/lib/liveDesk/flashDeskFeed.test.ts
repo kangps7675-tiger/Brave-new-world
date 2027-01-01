@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { isDeskInboxEligibleStackItem } from "./inboxEligibility";
-import { buildFlashDeskItems, FLASH_DESK_MAX_AGE_MS } from "./flashDeskFeed";
+import { accumulateFlashDeskItems, buildFlashDeskItems, FLASH_DESK_MAX_AGE_MS } from "./flashDeskFeed";
 
 const NOW = Date.parse("2027-01-02T00:00:00Z");
 
@@ -66,5 +66,23 @@ describe("속보 탭 RSS 공급", () => {
 
   it("payload가 없으면 빈 목록", () => {
     expect(buildFlashDeskItems(null, true, () => null, NOW)).toEqual([]);
+  });
+});
+
+describe("accumulateFlashDeskItems", () => {
+  const now = Date.UTC(2027, 0, 2, 12);
+  const mk = (id: string, ageMin: number, title = id) => ({ id, at: now - ageMin * 60_000, title });
+  it("서버 창에서 밀려난 카드도 24시간 안이면 남긴다", () => {
+    const out = accumulateFlashDeskItems([mk("a", 30), mk("b", 20)], [mk("c", 1)], now, 100);
+    expect(out.map((x) => x.id)).toEqual(["c", "b", "a"]);
+  });
+  it("같은 id는 새 값으로 갈아 끼우고 24시간 넘은 카드는 버린다", () => {
+    const out = accumulateFlashDeskItems([mk("a", 30), mk("old", 25 * 60)], [mk("a", 30, "new")], now, 100);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.title).toBe("new");
+  });
+  it("상한을 넘으면 최신순으로 자른다", () => {
+    const out = accumulateFlashDeskItems([mk("a", 3), mk("b", 2)], [mk("c", 1)], now, 2);
+    expect(out.map((x) => x.id)).toEqual(["c", "b"]);
   });
 });

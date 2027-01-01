@@ -413,6 +413,7 @@ export type BottomIntelStackHandle = {
   closeNewsPanel: () => void;
 };
 const POLL_MS_FALLBACK = 90_000;
+const NEWS_STREAM_FAST_POLL_MS = 60_000;
 
 const HERO_STATUS_LABELS: Record<
   HeroBreakingItem["heroStatus"],
@@ -668,7 +669,11 @@ export function NewsStreamProvider({
   useEffect(() => {
     if (!visible) return;
     void refresh();
-    return visibleInterval(() => void refresh(), liveNewsPollMs() || POLL_MS_FALLBACK);
+    // 속보창 카드가 실시간으로 쌓이도록 60초(엣지 캐시 20초 위)까지 당긴다(2027-01-02)
+    return visibleInterval(
+      () => void refresh(),
+      Math.min(liveNewsPollMs() || POLL_MS_FALLBACK, NEWS_STREAM_FAST_POLL_MS),
+    );
   }, [refresh, visible, packagesKey, langKey]);
 
   /**
