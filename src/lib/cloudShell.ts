@@ -180,6 +180,33 @@ float cloudDensity(float luma) {
   return pow(soft, ALPHA_GAMMA) * PEAK_ALPHA * keep;
 }
 
+// 지평선 위 하늘 구름 띠용 값 노이즈·fbm (2027-01-02). 시간 uniform 없이 정적으로만 그린다.
+float skyHash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float skyNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = skyHash(i);
+  float b = skyHash(i + vec2(1.0, 0.0));
+  float c = skyHash(i + vec2(0.0, 1.0));
+  float d = skyHash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float skyFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * skyNoise(p);
+    p = p * 2.03 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
+
 void main() {
   vec4 nearH = u_inv_matrix * vec4(v_ndc, -1.0, 1.0);
   vec4 farH = u_inv_matrix * vec4(v_ndc, 1.0, 1.0);
@@ -273,10 +300,45 @@ void main() {
   float shadowDensity = cloudDensity(cs.r) * cs.a * maskSh;
   float shadowA = shadowDensity * hitG * u_shadow * u_opacity * smoothstep(0.08, 0.35, d);
 
-  float alpha = aCloud + shadowA * (1.0 - aCloud);
+  // ── 지평선 위 하늘의 구름 띠 ────────────────────────────────────────
+  // 카메라가 기울어 하늘을 볼 때(지구·구름 껍데기를 빗나간 시선)만, 태양·밤 톤에 맞춘 얇은 원근 층운/권운을
+  // 하늘 위에 은은하게 얹는다. 평평한 구름 판을 비스듬히 내려다보는 원근(1/tan el)이라 지평선 쪽은 촘촘하게
+  // 접히고 위로 갈수록 옅어진다. 정적 계산이라 프레임 루프가 늘지 않는다.
+  float skyAlpha = 0.0;
+  vec3 skyRgb = vec3(0.0);
+  float skyRay = (1.0 - hitS) * (1.0 - hitG);
+  if (skyRay > 0.5) {
+    vec3 up = normalize(o);
+    float sinEl = dot(rd, up);
+    if (sinEl > 0.0) {
+      vec3 east = cross(vec3(0.0, 1.0, 0.0), up);
+      float eastLen = length(east);
+      east = eastLen > 0.0001 ? east / eastLen : vec3(1.0, 0.0, 0.0);
+      vec3 north = cross(up, east);
+      float az = atan(dot(rd, east), dot(rd, north));
+      float el = asin(clamp(sinEl, 0.0, 1.0));
+      float dist = 1.0 / max(tan(el), 0.045);
+      vec2 q = vec2(cos(az) * dist * 0.55, sin(az) * dist * 1.15) * 0.55;
+      float n1 = skyFbm(q + vec2(11.3, 4.7));
+      float n2 = skyFbm(q * 2.1 + vec2(3.1, 9.2));
+      float band = smoothstep(0.46, 0.78, n1 * 0.72 + n2 * 0.28);
+      float elFade = smoothstep(0.015, 0.14, el) * (1.0 - smoothstep(0.32, 0.85, el));
+      float sunLocal = dot(up, u_sun);
+      float skyDim = mix(u_night_dim, 1.0, smoothstep(-0.12, 0.15, sunLocal));
+      float twil = (1.0 - smoothstep(0.02, 0.24, sunLocal)) * u_twilight;
+      vec3 skyTint = mix(CLOUD_TINT_DAY, CLOUD_TINT_TWILIGHT, twil) * skyDim;
+      skyAlpha = clamp(band * elFade * u_opacity * 0.42, 0.0, 0.6);
+      skyRgb = mix(skyTint, vec3(0.985, 0.975, 0.95) * skyDim, 0.25);
+    }
+  }
+
+  float cloudAlpha = aCloud + shadowA * (1.0 - aCloud);
+  float alpha = cloudAlpha + skyAlpha * (1.0 - cloudAlpha);
   if (alpha <= 0.002) discard;
   // MapLibre 알파 블렌딩([ONE, ONE_MINUS_SRC_ALPHA])이라 미리 곱해서 낸다. 그림자는 색 없이 알파만 더한다.
-  outColor = vec4(rgb * aCloud, alpha);
+  // 하늘 구름은 구름 층 뒤에 깔린다(구름이 있으면 그 위를 덮지 않는다).
+  vec3 premul = rgb * aCloud + skyRgb * skyAlpha * (1.0 - cloudAlpha);
+  outColor = vec4(premul, alpha);
 }
 `;
 

@@ -12,6 +12,11 @@ import type { PolymarketSpikeAlert } from "@/components/globe/polymarket/usePoly
 import type { SpikeTriggerLine } from "@/lib/polymarket/spikeTrigger";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { BaselineChip } from "@/components/globe/BaselineChip";
+import {
+  surgeGaugeAria,
+  surgeGaugeFraction,
+  surgeGaugeThresholdFraction,
+} from "@/lib/polymarket/surgeGauge";
 
 /**
  * 급등·급락 알림 카드 — 화면 위쪽 가운데에 떠오른다.
@@ -95,6 +100,9 @@ export function PolymarketSpikeCard({
   const accent = neon.edge;
   const deltaText = formatChangePoints(alert.move.delta);
   const label = up ? (en ? "SURGE" : "급등") : en ? "DROP" : "급락";
+  // 예측시장 급변 게이지 — 알림이 들고 있는 실제 움직임 폭(move.delta)만 쓴다
+  const gaugeFraction = surgeGaugeFraction(alert.move.delta);
+  const gaugeThreshold = surgeGaugeThresholdFraction();
   /** 연관 속보의 발행처·시각 — 값이 없으면 그 줄을 그리지 않는다 */
   const causeSource = alert.cause ? formatCauseSource(alert.cause, alert.shownAt, lang) : "";
 
@@ -146,6 +154,27 @@ export function PolymarketSpikeCard({
         >
           ✕
         </button>
+      </div>
+
+      {/* 예측시장 급변 게이지 — 실제 움직임 폭(move.delta)만 쓴다. 문턱 3%p·가득 10%p는 시작값 */}
+      <div
+        data-pm-surge-gauge={alert.move.direction}
+        role="img"
+        aria-label={surgeGaugeAria(alert.move.delta, en)}
+        title={surgeGaugeAria(alert.move.delta, en)}
+        className="relative mx-2.5 mb-1 mt-1.5 h-1.5 overflow-hidden rounded-sm"
+        style={{ background: "rgba(15, 23, 42, 0.12)" }}
+      >
+        <span
+          className="spike-gauge-fill block h-full"
+          style={{ width: `${Math.round(gaugeFraction * 100)}%`, background: accent }}
+        />
+        <span
+          aria-hidden
+          data-pm-surge-gauge-threshold
+          className="absolute top-0 h-full w-px"
+          style={{ left: `${Math.round(gaugeThreshold * 100)}%`, background: "rgba(15, 23, 42, 0.55)" }}
+        />
       </div>
 
       <button

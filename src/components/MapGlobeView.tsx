@@ -565,12 +565,13 @@ function syncNightSide(
   map: BasemapMapLike,
   on: boolean,
   tone: NightShadeTone = "terrain",
+  smooth = false,
 ): void {
   // 스타일 로드·컨텍스트 복구 콜백은 `mapLoaded` 효과보다 먼저 불릴 수 있다. 타일 주소를 소스에
   // 넣기 전에 프로토콜을 등록하지 않으면 지도가 `nightshade://`를 읽지 못해 요청이 줄줄이 실패한다.
   // 등록은 전역 한 번이라 여러 번 불러도 된다.
   if (on) registerNightTileProtocols({ addProtocol });
-  applyNightSide(map as unknown as NightLayerMap, { on, sun: subsolarPoint(Date.now()), tone });
+  applyNightSide(map as unknown as NightLayerMap, { on, sun: subsolarPoint(Date.now()), tone, smooth });
 }
 
 /** 길·건물·면 불빛 레이어는 종류별 속성이 달라 느슨한 타입으로 넘긴다 */
@@ -1496,13 +1497,28 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    */
   useEffect(() => {
     if (!mapLoaded || !showNightSide) return;
-    const id = window.setInterval(() => {
+    // 일반 기기(모션 줄이기 아님)에서는 0.125°(약 30초) 단위로 낮밤 경계를 부드럽게 움직인다.
+    // 약한 기기·모션 줄이기에서는 예전처럼 0.5°(2분) 단위로만 갈아 끼우고, 숨은 탭에서는 갱신하지 않는다.
+    const smoothAllowed =
+      !liteMode &&
+      !ultraLite &&
+      typeof window.matchMedia === "function" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tick = () => {
+      if (document.hidden) return;
       const map = mapRef.current?.getMap();
       if (!map) return;
-      syncNightSide(map as unknown as BasemapMapLike, true, nightToneForMode(basemapModeRef.current));
-    }, 60 * 1000);
+      syncNightSide(
+        map as unknown as BasemapMapLike,
+        true,
+        nightToneForMode(basemapModeRef.current),
+        smoothAllowed,
+      );
+    };
+    if (smoothAllowed) tick();
+    const id = window.setInterval(tick, smoothAllowed ? 20 * 1000 : 60 * 1000);
     return () => window.clearInterval(id);
-  }, [mapLoaded, showNightSide]);
+  }, [mapLoaded, showNightSide, liteMode, ultraLite]);
 
   /**
    * style.json을 미리 fetch해 Map 마운트를 막으면 OpenFreeMap 응답·OneDrive I/O
@@ -6910,7 +6926,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
         <VerdictUpgradeRings enabled={!ultraLite} />
         <ViinaReplayController enabled />
-        <GlobeFxLayer enabled lite={liteMode} />
+        <GlobeFxLayer enabled lite={liteMode} frontline={ukraineMicroGeoJson} />
       </Map>
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />

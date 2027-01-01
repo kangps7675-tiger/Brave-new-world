@@ -124,8 +124,10 @@ describe("구름 껍데기", () => {
     expect(f).toContain("textureGrad");
     expect(f).toContain("fwidth");
     expect(f).toContain("u_night_dim");
-    expect(f).toContain("aCloud + shadowA * (1.0 - aCloud)");
-    expect(f).toContain("outColor = vec4(rgb * aCloud, alpha)");
+    expect(f).toContain("float cloudAlpha = aCloud + shadowA * (1.0 - aCloud);");
+    // 2027-01-02 지평선 위 하늘 구름 띠를 구름 층 뒤에 합성한다
+    expect(f).toContain("vec3 premul = rgb * aCloud + skyRgb * skyAlpha * (1.0 - cloudAlpha);");
+    expect(f).toContain("outColor = vec4(premul, alpha);");
     // 밝기 → 밀도 곡선이 cloudCoverLayer.ts와 같은 상수다
     expect(f).toContain("const float CLEAR_LUMA = 116.0 / 255.0;");
     expect(f).toContain("const float FULL_LUMA = 204.0 / 255.0;");

@@ -3774,6 +3774,10 @@ body[data-hud-hidden="true"] .globe-shell {
   .cv-vup-stamp {
     transform: rotate(-8deg);
   }
+  /* 예측시장 급변 게이지 — 채움 막대가 자라는 모션을 끈다 */
+  .spike-gauge-fill {
+    animation: none;
+  }
   /* 집중 조명 링은 자리만 옮기고 페이드 전환을 끈다 */
   .cv-convergence-spotlight-ring {
     transition: none;
@@ -3891,4 +3895,18 @@ body[data-hud-hidden="true"] .globe-shell {
 .ccg-num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+}
+
+/* 예측시장 급변 게이지 — 채움 막대가 한 번 자란다(transform만). 모션 줄이기에서는 정지 */
+@keyframes spike-gauge-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.spike-gauge-fill {
+  transform-origin: left center;
+  animation: spike-gauge-in 420ms ease-out;
 }
