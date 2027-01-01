@@ -40,14 +40,15 @@ describe("OsintGroupedLegend — 접힌 칩", () => {
     const out = html({ prefs });
     expect(out).toContain("data-osint-legend");
     expect(out).toContain('data-osint-legend-open="0"');
-    expect(out).toContain(`범례 ${overall.on}/${overall.total}`);
+    expect(out).toContain(`전체 레이어 · 켜진 표시 ${overall.on}개`);
+    expect(out).not.toContain(`범례 ${overall.on}/${overall.total}`);
     expect(out).not.toContain("data-osint-legend-panel");
   });
 
-  it("영어 모드에서는 LEGEND N/M", () => {
+  it("영어 모드에서는 All layers · shown N", () => {
     const out = html({ en: true });
     const overall = osintOverallCounts(DEFAULT_LAYER_PREFS);
-    expect(out).toContain(`LEGEND ${overall.on}/${overall.total}`);
+    expect(out).toContain(`All layers · shown ${overall.on}`);
   });
 });
 
