@@ -660,7 +660,7 @@ describe("확대 구간 야경 광도 — 줌 5~20에 검은 구멍이 없다", 
     expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-glow-major")!)).toBeCloseTo(1, 3);
     expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-glow-mid")!)).toBeCloseTo(1, 3);
     expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-glow-minor")!)).toBeCloseTo(1, 3);
-    expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-bloom")!)).toBeCloseTo(0.5, 3);
+    expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === "night-road-bloom")!)).toBeCloseTo(0.26, 3);
     for (const id of ["night-lamps-a", "night-lamps-b", "night-lamps-major", "night-building-dots"]) {
       expect(peak(m.CITY_GLOW_SPECS.find((s) => s.id === id)!), id).toBeGreaterThanOrEqual(0.8);
     }

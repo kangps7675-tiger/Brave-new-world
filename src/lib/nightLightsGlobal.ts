@@ -199,9 +199,9 @@ export const HEAT_RADIUS_STOPS: readonly number[] = [0, 3, 4, 3, 5, Math.max(3, 
 export const NIGHT_HEAT_MAX_ZOOM = 5.5;
 
 export const NIGHT_GLOW_BAND_COLORS = [
-  "rgb(72,38,12)",
-  "rgb(120,64,20)",
-  "rgb(178,102,38)",
+  "rgb(82,44,14)",
+  "rgb(138,74,23)",
+  "rgb(198,116,44)",
   // 2026-12-31 ISS 톤 — 가장 밝은 두 단계의 흰 기운을 덜어 호박·금빛에 머물게 한다
   "rgb(230,146,60)",
   "rgb(255,196,112)",
@@ -224,6 +224,12 @@ export const NIGHT_CORE_AMBER_BY_ZOOM: unknown[] = [
   14,
   "#ffc57c",
 ];
+
+/** 밝기 띠(`b` 1~6)별 색에 띠마다 다른 알파를 곱한 step 식 */
+export function glowBandColors(alphas: readonly number[]): unknown[] {
+  const color = (i: number) => NIGHT_GLOW_BAND_COLORS[i].replace("rgb(", "rgba(").replace(")", `,${alphas[i]})`);
+  return ["step", ["get", "b"], color(0), 2, color(1), 3, color(2), 4, color(3), 5, color(4), 6, color(5)];
+}
 
 /**
  * NASA 2026 VIIRS 격자의 밝기 등고선 면(`glow.json`, 6단계 띠). 점·히트맵 번짐 대신 위성 야경의 도시 모양을
@@ -248,9 +254,21 @@ const NIGHT_GLOW_SPEC: NightLightsGlobalSpec = {
     [12, 0.04],
     [13, 0],
   ],
-  max: 0.95,
+  max: 1,
   paint: {
-    "fill-color": ["step", ["get", "b"], NIGHT_GLOW_BAND_COLORS[0], 2, NIGHT_GLOW_BAND_COLORS[1], 3, NIGHT_GLOW_BAND_COLORS[2], 4, NIGHT_GLOW_BAND_COLORS[3], 5, NIGHT_GLOW_BAND_COLORS[4], 6, NIGHT_GLOW_BAND_COLORS[5]],
+    // 2027-01-02 필성 지시("흐릿하게 말고 은은하게"): 확대하면 5km 칸 면이 화면을 갈색으로 덮어 길 불빛이 묻혔다.
+    // 줌 6부터 어두운 바깥 띠를 먼저 걷고, 밝은 심지만 옅게 남긴다. 전역(줌 6 이하)은 그대로다.
+    "fill-color": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      6,
+      glowBandColors([1, 1, 1, 1, 1, 1]),
+      7.5,
+      glowBandColors([0.25, 0.45, 0.65, 0.8, 0.85, 0.9]),
+      9,
+      glowBandColors([0, 0, 0.15, 0.35, 0.5, 0.6]),
+    ],
     "fill-antialias": false,
   },
 };
@@ -329,11 +347,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12, 0.14],
       [13, 0],
     ],
-    max: 0.26,
+    max: 0.28,
     lite: true,
     paint: {
       "circle-color": "#ffa63d",
-      "circle-blur": 0.35,
+      "circle-blur": 0.25,
       "circle-radius": [
         "interpolate",
         ["linear"],
@@ -369,12 +387,12 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12, 0.2],
       [13, 0],
     ],
-    max: 0.95,
+    max: 1,
     lite: true,
     paint: {
       // 2026-12-31 후속 — 고줌에서는 앰버 코어로 내려 ISS 야간 사진의 도심 불빛 색에 맞춘다
       "circle-color": NIGHT_CORE_AMBER_BY_ZOOM,
-      "circle-blur": 0.35,
+      "circle-blur": 0.15,
       "circle-radius": [
         "interpolate",
         ["linear"],
@@ -410,11 +428,11 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12.5, 0.28],
       [13, 0],
     ],
-    max: 0.8,
+    max: 0.9,
     lite: true,
     paint: {
       "line-color": lightByE("#ffbb55"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1.2, 12, 1.8],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 0.4, 12, 0.6],
       "line-width": ["interpolate", ["linear"], ["zoom"], 1.5, 0.6, 3, 0.8, 6, 1.5, 9, 3.2, 12, 4.6],
     },
   },
@@ -434,10 +452,10 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
       [12.5, 0.3],
       [13, 0],
     ],
-    max: 0.42,
+    max: 0.52,
     paint: {
       "line-color": lightByE("#ffcf82"),
-      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 1, 12, 1.5],
+      "line-blur": ["interpolate", ["linear"], ["zoom"], 3, 0, 9, 0.3, 12, 0.5],
       "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 5, 0.6, 8, 1.3, 10, 2.4, 12, 3.6],
     },
   },
