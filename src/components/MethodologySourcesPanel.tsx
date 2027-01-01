@@ -22,13 +22,14 @@ import {
   VIINA_POLICY,
 } from "@/lib/licensing/viinaPolicy";
 import {
-  SIPRI_ARMS_EVIDENCE_ENABLED,
-  SIPRI_ARMS_LENS_ENABLED,
+  isSipriArmsEvidenceActive,
+  isSipriArmsLensActive,
   SIPRI_ATTRIBUTION_EN,
   SIPRI_ATTRIBUTION_KO,
   SIPRI_POLICY,
   SIPRI_URL,
 } from "@/lib/licensing/sipriPolicy";
+import { isCommercialAudioLicenseAllowed } from "@/lib/commercial/audioLicenseGate";
 import {
   VDEM_ATTRIBUTION_EN,
   VDEM_ATTRIBUTION_KO,
@@ -100,6 +101,11 @@ export function MethodologySourcesPanel({
   const gtiMethod = gtiMethodologyCopy(isEn ? "en" : "ko");
   const corridorPipeline = getCorridorRankPipelineStatus();
   const sanctions = SANCTIONS_ENTITY_SUMMARY;
+  // 상업 티어(허가 스위치 없음)에서는 CC BY-NC 음원을 쓰지 않으므로 출처 목록에서도 뺀다
+  const showNonCommercialAudioCredits = isCommercialAudioLicenseAllowed();
+  const freesoundCredits = FREESOUND_ATTRIBUTIONS.filter(
+    (credit) => credit.license !== "CC-BY-NC" || showNonCommercialAudioCredits,
+  );
 
   return (
     <>
@@ -277,8 +283,12 @@ export function MethodologySourcesPanel({
             </h3>
             <p className="mt-2 text-caption leading-5 text-sky-100/80">
               {isEn
-                ? "CC-BY / CC-BY-NC samples are listed — attribution required. CC0 needs no credit, but samples whose uploader asks for a page link are listed first."
-                : "CC-BY · CC-BY-NC 음원은 저작물 명시가 필요해 수록합니다. CC0는 명시 의무가 없지만, 업로더가 페이지 링크 표기를 요청한 음원은 함께 적습니다."}
+                ? showNonCommercialAudioCredits
+                  ? "CC-BY / CC-BY-NC samples are listed — attribution required. CC0 needs no credit, but samples whose uploader asks for a page link are listed first."
+                  : "CC-BY samples are listed — attribution required. CC0 needs no credit, but samples whose uploader asks for a page link are listed first."
+                : showNonCommercialAudioCredits
+                  ? "CC-BY · CC-BY-NC 음원은 저작물 명시가 필요해 수록합니다. CC0는 명시 의무가 없지만, 업로더가 페이지 링크 표기를 요청한 음원은 함께 적습니다."
+                  : "CC-BY 음원은 저작물 명시가 필요해 수록합니다. CC0는 명시 의무가 없지만, 업로더가 페이지 링크 표기를 요청한 음원은 함께 적습니다."}
             </p>
             <ul className="mt-3 max-h-56 space-y-2 overflow-y-auto text-meta leading-5 text-sky-100/75">
               {FREESOUND_CC0_LINK_REQUESTS.map((credit) => (
@@ -306,7 +316,7 @@ export function MethodologySourcesPanel({
                   </span>
                 </li>
               ))}
-              {FREESOUND_ATTRIBUTIONS.map((credit) => (
+              {freesoundCredits.map((credit) => (
                 <li key={credit.freesoundId}>
                   <a
                     href={credit.url}
@@ -650,7 +660,7 @@ export function MethodologySourcesPanel({
             </ul>
           </section>
 
-          {SIPRI_ARMS_LENS_ENABLED || SIPRI_ARMS_EVIDENCE_ENABLED ? (
+          {isSipriArmsLensActive() || isSipriArmsEvidenceActive() ? (
             <section className="rounded-xl border border-orange-900/35 bg-orange-950/15 p-3">
               <h3 className="text-sm font-medium text-orange-100">
                 SIPRI — 재래식 무기이전 ({SIPRI_POLICY.product})
@@ -780,7 +790,7 @@ export function MethodologySourcesPanel({
             </ul>
           </section>
 
-          <section className="rounded-xl border border-sky-300/12 bg-black/20 p-3">
+          <section className="rounded-xl border border-sky-300/10 bg-black/20 p-3">
             <h3 className="text-sm font-medium text-sky-50/95">연동 중인 레이어</h3>
             <ul className="mt-2 space-y-2">
               {shipped.map((note) => {
@@ -877,7 +887,7 @@ export function ParchmentLinkButton({ onClick }: { onClick: () => void }) {
         type="button"
         aria-label={en ? "Open source parchment guide" : "데이터 출처 양피지 열기"}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/20 bg-[#3d2a10]/88 px-2.5 text-meta font-medium text-amber-50/90 shadow-lg transition hover:border-amber-200/35 hover:bg-[#4a3518]/95"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/20 bg-[#3d2a10] px-2.5 text-meta font-medium text-amber-50/90 shadow-lg transition hover:border-amber-200/35 hover:bg-[#4a3518]/95"
       >
         {en ? "Guide" : "양피지"}
       </button>
@@ -893,7 +903,7 @@ export function SourcesLinkButton({ onClick }: { onClick: () => void }) {
         type="button"
         aria-label={t("hoverSourcesAria")}
         onClick={onClick}
-        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f]/88 px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
+        className="flex h-10 shrink-0 items-center justify-center rounded-xl border border-sky-200/15 bg-[#1e3a5f] px-2.5 text-meta font-medium text-sky-50/90 shadow-lg transition hover:border-sky-200/30 hover:bg-[#254875]/95"
       >
         자료출처
       </button>

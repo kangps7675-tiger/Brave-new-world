@@ -36,6 +36,7 @@ import { NUCLEAR_STOCKPILE_SEEDS } from "@/lib/nuclearStockpiles";
 import { SETTLEMENT_DETAIL_MIN_MAP_ZOOM } from "@/lib/globePerformance";
 import { filterUkraineSettlementsForView } from "@/lib/ukraineSettlements";
 import { getUkraineSettlementTier } from "@/lib/ukraineSettlementLabels";
+import { useStableArray } from "@/lib/useStableArray";
 import { UKRAINE_SITUATION_CALLOUTS_SHARED } from "@/data/ukraineSituationSeed";
 import { MIDDLE_EAST_SITUATION_CALLOUTS } from "@/data/middleEastSituationSeed";
 import { KOREA_SITUATION_CALLOUTS, TAIWAN_SITUATION_CALLOUTS } from "@/data/asiaSituationSeed";
@@ -93,6 +94,12 @@ export interface SituationHtmlMarkers {
   ukraineSettlementHtmlMarkers: UkraineSettlementHtmlMarker[];
 }
 
+/** 레이어가 꺼졌거나 보여 줄 것이 없을 때 매번 새 []를 만들지 않는다 — 하류 htmlOverlayMarkers 참조를 고정한다 */
+const EMPTY_SITUATION_CALLOUTS: SituationCalloutMarker[] = [];
+const EMPTY_UKRAINE_SETTLEMENTS: UkraineSettlementHtmlMarker[] = [];
+const EMPTY_SITUATION_CALLOUT_SEEDS: SituationCallout[] = [];
+const EMPTY_UKRAINE_SETTLEMENT_ROWS: UkraineSettlement[] = [];
+
 /** 오버레이 조립 전 상황 HTML 마커 8종 — GlobeDashboard에서 분리 (동작 동일) */
 export function useSituationHtmlMarkers(
   params: SituationHtmlMarkersParams,
@@ -149,16 +156,18 @@ export function useSituationHtmlMarkers(
     return buildTelegramMapDots(telegramAlerts);
   }, [isCompactUi, isEconomyViewer, showTelegramOsint, telegramAlerts]);
 
-  const situationCalloutMarkers = useMemo<SituationCalloutMarker[]>(() => {
-    if (isEconomyViewer) return [];
-    const nearEnough =
-      globeLodTier === "continent" ||
-      globeLodTier === "regional" ||
-      globeLodTier === "near" ||
-      globeLodTier === "village";
-    if (!nearEnough) return [];
+  const nearEnoughCalloutTier =
+    globeLodTier === "continent" ||
+    globeLodTier === "regional" ||
+    globeLodTier === "near" ||
+    globeLodTier === "village";
+  // 전역 티어·경제 뷰어에서는 전장 콜아웃을 만들지 않는다 — filterCenter 변경으로 다시 계산하지 않게 끊는다
+  const calloutCenter = !isEconomyViewer && nearEnoughCalloutTier ? filterCenter : null;
 
-    const theater = resolveCombatTheaterAt(filterCenter.lat, filterCenter.lng);
+  const situationCalloutSeedsRaw = useMemo<SituationCallout[]>(() => {
+    if (!calloutCenter) return EMPTY_SITUATION_CALLOUT_SEEDS;
+
+    const theater = resolveCombatTheaterAt(calloutCenter.lat, calloutCenter.lng);
     const seeds: SituationCallout[] = [];
 
     // 우크라: 전선 레이어 ON 또는 전장 박스 안
@@ -194,34 +203,41 @@ export function useSituationHtmlMarkers(
         : seeds.filter((c) => c.theater === theater);
 
     // 중국 PLARF — 대만 박스 밖이므로 서북부 벨트권이면 자동
-    if (isNearChinaMissileBelt(filterCenter.lat, filterCenter.lng)) {
+    if (isNearChinaMissileBelt(calloutCenter.lat, calloutCenter.lng)) {
       visible = [...visible, ...CHINA_MISSILE_FACILITY_CALLOUTS];
     }
     // 러시아 RVSN — 우크라 전장 박스 밖이므로 벨트권이면 자동
-    if (isNearRussiaMissileBelt(filterCenter.lat, filterCenter.lng)) {
+    if (isNearRussiaMissileBelt(calloutCenter.lat, calloutCenter.lng)) {
       visible = [...visible, ...RUSSIA_MISSILE_FACILITY_CALLOUTS];
     }
     // 이란 — 중동 박스 안이어도 본토 벨트권일 때만 미사일 시설 콜아웃
-    if (isNearIranMissileBelt(filterCenter.lat, filterCenter.lng)) {
+    if (isNearIranMissileBelt(calloutCenter.lat, calloutCenter.lng)) {
       visible = [...visible, ...IRAN_MISSILE_FACILITY_CALLOUTS];
     }
 
-    return visible.map((callout) => ({
-      ...callout,
-      markerId: `sit-callout-${callout.theater}-${callout.id}`,
-      displayKind: "situation-callout" as const,
-    }));
+    return visible;
   }, [
-    filterCenter.lat,
-    filterCenter.lng,
-    globeLodTier,
-    isEconomyViewer,
+    calloutCenter,
     showDiplomaticTension,
     showNewfeedsIranAttacks,
     showTzevaAdom,
     showUkraineControl,
     showWarZones,
   ]);
+
+  // 카메라가 조금 움직여도 같은 콜아웃이 다시 골려지면 원본 배열 참조를 유지한다
+  const situationCalloutSeeds = useStableArray(situationCalloutSeedsRaw);
+  const situationCalloutMarkers = useMemo<SituationCalloutMarker[]>(
+    () =>
+      situationCalloutSeeds.length === 0
+        ? EMPTY_SITUATION_CALLOUTS
+        : situationCalloutSeeds.map((callout) => ({
+            ...callout,
+            markerId: `sit-callout-${callout.theater}-${callout.id}`,
+            displayKind: "situation-callout" as const,
+          })),
+    [situationCalloutSeeds],
+  );
 
   /** 전선 사상자·UCDP 사망 라벨 — 제품에서 제거 */
   const casualtySkullMarkers = useMemo<CasualtySkullHtmlMarker[]>(() => [], []);
@@ -310,22 +326,35 @@ export function useSituationHtmlMarkers(
     );
   }, [isEconomyViewer, labelLanguage, safecastReadings, showNuclearSites]);
 
-  const ukraineSettlementHtmlMarkers = useMemo<UkraineSettlementHtmlMarker[]>(() => {
-    if (!showUkraineControl) return [];
-    if (mapZoom <= SETTLEMENT_DETAIL_MIN_MAP_ZOOM) return [];
-    if (ukraineSettlements.length === 0 && viinaDisplay.zones.length === 0) return [];
+  // 지도가 확대돼 라벨이 켜져 있을 때만 layerViewState를 본다 — 꺼져 있으면 카메라가 움직여도 다시 계산하지 않는다
+  const settlementView =
+    showUkraineControl && mapZoom > SETTLEMENT_DETAIL_MIN_MAP_ZOOM ? layerViewState : null;
+  const ukraineSettlementsFilteredRaw = useMemo<UkraineSettlement[]>(() => {
+    if (!settlementView) return EMPTY_UKRAINE_SETTLEMENT_ROWS;
+    if (ukraineSettlements.length === 0 && viinaDisplay.zones.length === 0) {
+      return EMPTY_UKRAINE_SETTLEMENT_ROWS;
+    }
     return filterUkraineSettlementsForView(
       ukraineSettlements,
       viinaDisplay.ruFillZones.length > 0 ? viinaDisplay.ruFillZones : viinaDisplay.zones,
-      layerViewState,
-      layerViewState.altitude,
-    ).map((settlement) => ({
-      ...settlement,
-      markerId: `ua-settle-${settlement.geonameId}`,
-      displayKind: "ua-settlement-html" as const,
-      tier: getUkraineSettlementTier(settlement.population),
-    }));
-  }, [layerViewState, mapZoom, showUkraineControl, ukraineSettlements, viinaDisplay.ruFillZones, viinaDisplay.zones]);
+      settlementView,
+      settlementView.altitude,
+    );
+  }, [settlementView, ukraineSettlements, viinaDisplay.ruFillZones, viinaDisplay.zones]);
+  // 필터된 원본 목록 참조를 고정 — 같은 정착지가 다시 골려지면 마커 매핑이 다시 돌지 않는다
+  const ukraineSettlementsFiltered = useStableArray(ukraineSettlementsFilteredRaw);
+  const ukraineSettlementHtmlMarkers = useMemo<UkraineSettlementHtmlMarker[]>(
+    () =>
+      ukraineSettlementsFiltered.length === 0
+        ? EMPTY_UKRAINE_SETTLEMENTS
+        : ukraineSettlementsFiltered.map((settlement) => ({
+            ...settlement,
+            markerId: `ua-settle-${settlement.geonameId}`,
+            displayKind: "ua-settlement-html" as const,
+            tier: getUkraineSettlementTier(settlement.population),
+          })),
+    [ukraineSettlementsFiltered],
+  );
 
   return {
     gdeltTagHtmlMarkers,

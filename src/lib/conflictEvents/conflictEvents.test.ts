@@ -76,6 +76,19 @@ describe("gazetteer", () => {
       "south-china-sea",
     );
   });
+
+  it("예멘–사우디·홍해 지명은 별도 전장(yemen)으로 묶는다", () => {
+    expect(matchGazetteer("Houthi drone hits ship in Red Sea")?.theater).toBe("yemen");
+    expect(matchGazetteer("Airstrike on Sanaa airport")?.id).toBe("sanaa");
+    expect(matchGazetteer("Airstrike on Sanaa airport")?.theater).toBe("yemen");
+    expect(matchGazetteer("Strike near Hodeidah port")?.theater).toBe("yemen");
+    expect(matchGazetteer("Missile over Bab el-Mandeb")?.id).toBe("bab");
+    expect(matchGazetteer("Drone attack on Abqaiq facility")?.theater).toBe("yemen");
+    expect(matchGazetteer("Missile intercepted over Riyadh")?.theater).toBe("yemen");
+    expect(matchGazetteer("US strike on Houthi site in Yemen")?.theater).toBe("yemen");
+    // 이란·호르무즈는 그대로 이란 전장
+    expect(matchGazetteer("Drone attack near Strait of Hormuz")?.theater).toBe("iran");
+  });
 });
 
 describe("Phase 0 extractRawConflictEvents", () => {
@@ -378,12 +391,13 @@ describe("theater filter + marker cull", () => {
 });
 
 describe("theater defaults (1–3)", () => {
-  it("기본 ON은 시급·공백·일본·캅카스·남중국해 열두 전장이다", () => {
+  it("기본 ON은 시급·공백·일본·캅카스·남중국해 열세 전장이다", () => {
     expect(CONFLICT_THEATER_DEFAULT_ON).toEqual([
       "iran",
       "ukraine",
       "taiwan",
       "korea",
+      "yemen",
       "south-china-sea",
       "kuril",
       "baltic",
@@ -393,7 +407,8 @@ describe("theater defaults (1–3)", () => {
       "japan",
       "caucasus",
     ]);
-    expect(CONFLICT_THEATER_DEFAULT_ON).toHaveLength(12);
+    expect(CONFLICT_THEATER_DEFAULT_ON).toHaveLength(13);
+    expect(CONFLICT_THEATER_META.yemen.ko).toBe("예멘·사우디");
     expect(CONFLICT_THEATER_META.japan.ko).toBe("일본");
     expect(CONFLICT_THEATER_META["central-asia"].defaultOn).toBe(false);
   });
@@ -485,6 +500,7 @@ describe("saved gold fixture (full fault line)", () => {
       "ukraine",
       "taiwan",
       "korea",
+      "yemen",
       "south-china-sea",
       "kuril",
       "baltic",

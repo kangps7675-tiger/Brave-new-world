@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { PolymarketPanel } from "@/components/globe/PolymarketPanel";
 import {
@@ -14,8 +14,9 @@ import { usePolymarketSpikePrefs } from "@/components/globe/polymarket/usePolyma
 import { usePolymarketSpikeTrigger } from "@/components/globe/polymarket/usePolymarketSpikeTrigger";
 import { useKalshiFeed } from "@/components/globe/kalshi/useKalshiFeed";
 import { useFuturesQuotes } from "@/components/globe/markets/useFuturesQuotes";
-import { PM_ALERT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_RULE, PM_TERMINAL_VARS } from "@/components/globe/polymarket/paper";
 import { zc } from "@/lib/uiStack";
+import { useFirstVisitTourActive } from "@/lib/firstVisitTourState";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatChangePoints, formatProbabilityPercent } from "@/lib/polymarket/format";
 import { bestBannerCause, type BannerCauseItem } from "@/lib/flashBanner";
@@ -78,6 +79,7 @@ export function PolymarketNavChip({
   onToggleCompanion,
   categoryRequest = null,
   onCategoryRequestConsumed,
+  compact = false,
   flyThenOpen,
   flyTo,
 }: {
@@ -128,6 +130,8 @@ export function PolymarketNavChip({
     nonce: number;
   } | null;
   onCategoryRequestConsumed?: () => void;
+  /** 모바일 컴팩트 — 예측시장 칸을 좁은 화면용으로 그린다(창 머리 탭을 촘촘히) */
+  compact?: boolean;
 }) {
   const en = lang === "en";
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -156,6 +160,8 @@ export function PolymarketNavChip({
   /** 급변 카드를 눌러 열 마켓 — 패널이 보고서 창을 열면 비운다 */
   const [alertMarketId, setAlertMarketId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  /** 첫 방문 투어 중에는 같은 상단 가운데 자리라 급변 카드 묶음을 잠시 내린다 — 카드는 남아 있다가 투어가 끝나면 다시 뜬다 */
+  const firstVisitTourActive = useFirstVisitTourActive();
   /**
    * 큰 창에서 보고 있는 칸. 예측시장 보드의 「전체 창」(headless)으로 열면 호가창부터,
    * 상단 칩(예측 시장 확률을 보여 주는 단추)으로 열면 폴리마켓·칼시부터 연다.
@@ -246,8 +252,12 @@ export function PolymarketNavChip({
 
   const headline = feed.headline;
   const toggle = useCallback(() => setOpen(!open), [setOpen, open]);
-  /** 호가창·매크로 데스크 칸은 터미널(어두운) 바탕, 폴리마켓·칼시 칸만 종이 바탕이다 */
-  const terminalChrome = category !== "prediction";
+  /**
+   * 세 칸 모두 터미널(IBM Carbon 먹색) 바탕이다(2026-12-27 필성 「예측시장 … 폴리마켓 창 … IBM 컨셉 맞추고」).
+   * 예전엔 폴리마켓·칼시 칸만 종이 바탕이었다. 그 칸 안의 목록·띠는 `PM_TERMINAL_VARS`로 같은 먹색을 쓴다.
+   * 보고서 창(마켓 한 줄을 누르면 뜨는 창)은 body로 포털이라 그대로 종이다.
+   */
+  const terminalChrome = true;
 
   const change = headline?.change24h ?? null;
   const changeText = change == null ? "" : formatChangePoints(change);
@@ -367,7 +377,7 @@ export function PolymarketNavChip({
                 } ${
                   terminalChrome ? "border-cv-termLine bg-cv-termBg text-cv-termText" : ""
                 }`}
-                style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER, color: PM_INK }}
+                style={PM_TERMINAL_VARS as CSSProperties}
               >
                 {/* 세 칸 머리 — 칸 이름 단추와 닫기. 칸마다 창 바탕(터미널/종이)을 따른다 */}
                 <div
@@ -376,7 +386,7 @@ export function PolymarketNavChip({
                   }`}
                   style={terminalChrome ? undefined : { borderColor: PM_RULE, background: PM_PAPER }}
                 >
-                  <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch">
+                  <div role="tablist" aria-label={en ? "Window section" : "창 구분"} className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
                     {MARKET_WINDOW_CATEGORIES.map((item) => {
                       const on = category === item.id;
                       const dark = terminalChrome;
@@ -388,7 +398,7 @@ export function PolymarketNavChip({
                           aria-selected={on}
                           data-market-window-tab={item.id}
                           onClick={() => setCategory(item.id)}
-                          className={`border-b-2 px-4 py-2 font-mono text-meta font-semibold tracking-[0.04em] transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-2px] ${
+                          className={`whitespace-nowrap border-b-2 px-2.5 py-2 font-mono text-meta font-semibold tracking-[0.04em] transition focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-2px] sm:px-4 ${
                             dark
                               ? on
                                 ? "border-cv-amber text-cv-termText focus-visible:outline-cv-amber"
@@ -476,6 +486,7 @@ export function PolymarketNavChip({
                 >
                   <PolymarketPanel
           lang={lang}
+          compact={compact}
           feed={feed}
           onGoToLocation={onGoToLocation}
           focusMarketId={focusMarketId ?? alertMarketId}
@@ -514,7 +525,7 @@ export function PolymarketNavChip({
         큰 예측시장 창이 열려 있으면 띄우지 않는다 — 같은 층(panel)이라 창 가운데에 카드가
         쌓여 차트·목록·선행 신호를 가렸다(2026-12-22 점검).
       */}
-      {typeof document !== "undefined" && shouldShowSpikeCardStack({ dialogOpen: open, alertCount: alerts.length })
+      {typeof document !== "undefined" && !firstVisitTourActive && shouldShowSpikeCardStack({ dialogOpen: open, alertCount: alerts.length })
         ? createPortal(
             <div
               className={`pointer-events-none fixed inset-x-0 top-16 flex flex-col items-center gap-2 px-3 ${zc("panel")}`}

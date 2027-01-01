@@ -49,6 +49,25 @@ function settlementViewportRadiusDeg(altitude: number, bufferDeg: number, tier: 
 
 const TIER_RANK = { megacity: 4, city: 3, town: 2, village: 1 } as const;
 
+type RankedCombatSettlement = UkraineSettlement & { tierRank: number };
+
+/**
+ * 근접 티어 라벨용 tierRank 사본 — 부를 때마다 새 객체를 만들면
+ * useStableArray가 같은 선택을 다른 목록으로 보고 마커를 매번 다시 만든다.
+ * 원본 정착지 객체당 한 번만 만들어 재사용한다(내용은 그대로다).
+ */
+const rankedCombatSettlementCopies = new WeakMap<UkraineSettlement, RankedCombatSettlement>();
+function asRankedCombatSettlement(settlement: UkraineSettlement): RankedCombatSettlement {
+  const cached = rankedCombatSettlementCopies.get(settlement);
+  if (cached) return cached;
+  const ranked: RankedCombatSettlement = {
+    ...settlement,
+    tierRank: TIER_RANK[getUkraineSettlementTier(settlement.population)],
+  };
+  rankedCombatSettlementCopies.set(settlement, ranked);
+  return ranked;
+}
+
 function buildHostileCenters(
   settlements: UkraineSettlement[],
   zones: UkraineControlZone[],
@@ -112,8 +131,13 @@ export function isStrategicUkraineSettlement(
   return tier === "megacity" || tier === "city";
 }
 
+/** 같은 zone 객체면 같은 라벨 객체를 돌려준다 — 호출마다 새 객체면 하류 목록 참조가 매번 바뀐다 */
+const zoneSettlementLabels = new WeakMap<UkraineControlZone, UkraineSettlement>();
+
 export function zoneToSettlementLabel(zone: UkraineControlZone): UkraineSettlement {
-  return {
+  const cached = zoneSettlementLabels.get(zone);
+  if (cached) return cached;
+  const label: UkraineSettlement = {
     geonameId: zone.geonameId || zone.id,
     name: zone.name,
     nameLong: zone.nameLong,
@@ -124,6 +148,8 @@ export function zoneToSettlementLabel(zone: UkraineControlZone): UkraineSettleme
     population: zone.population ?? null,
     controlStatus: zone.controlStatus,
   };
+  zoneSettlementLabels.set(zone, label);
+  return label;
 }
 
 export function buildCombatSettlementCandidates(
@@ -158,10 +184,7 @@ export function filterCombatSettlementsForView(
 
   if (tier === "near" || tier === "village") {
     return filterViinaSettlementLabelsByViewport(
-      filtered.map((settlement) => ({
-        ...settlement,
-        tierRank: TIER_RANK[getUkraineSettlementTier(settlement.population)],
-      })),
+      filtered.map(asRankedCombatSettlement),
       tier,
       view.lat,
       view.lng,

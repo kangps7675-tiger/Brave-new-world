@@ -410,6 +410,26 @@ describe("M2 데스크 전체 창", () => {
     expect(loading).not.toContain("data-m2-full-chart");
   });
 
+  it("M2 전체 창 선도 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강으로 나뉜다", () => {
+    const mixed: M2SeriesPoint[] = [
+      { date: "2026-04-01", valueTrillion: 22.0 },
+      { date: "2026-05-01", valueTrillion: 22.4 },
+      { date: "2026-06-01", valueTrillion: 22.1 },
+    ];
+    const html = render("ko", {
+      ...M2_PAYLOAD,
+      series: mixed,
+      longSeries: undefined,
+      latest: { valueTrillion: 22.1, valueBn: 22100, date: "2026-06-01" },
+    } as M2LiquidityPayload);
+    const at = html.indexOf("data-m2-full-line");
+    expect(at).toBeGreaterThan(-1);
+    const lineHtml = html.slice(at, html.indexOf("</g>", at));
+    expect(lineHtml).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"[^>]*data-trend-from="22"[^>]*data-trend-to="22.4"/);
+    expect(lineHtml).toMatch(/stroke="#ef4444"[^>]*data-trend-segment="down"[^>]*data-trend-from="22.4"[^>]*data-trend-to="22.1"/);
+    expect(lineHtml).not.toContain("<path");
+  });
+
   it("영어 화면에는 한국어가 한 글자도 남지 않는다", () => {
     const html = render("en");
     expect(html).toContain("M2 liquidity desk");
@@ -473,6 +493,10 @@ describe("달러 유동성 · COT 데스크 전체 창", () => {
     expect(html).toContain(`href="${LIQUIDITY_SOURCE_URLS.nyFedRrp}"`);
     expect(html).toContain(`href="${TREASURY_AUCTIONS_SOURCE_URL}"`);
     expect(html).not.toContain("FRED");
+    // COT 주간 추이 스파크라인도 구간별 색 선 — 픽스처 이력은 계속 올랐으므로 초록 구간
+    expect(html).toContain("data-cot-full-spark");
+    expect(html).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"/);
+    expect(html).not.toContain("<polyline");
   });
 
   it("유동성·COT를 못 받으면 값을 지어내지 않고 비워 둔다", () => {
@@ -580,7 +604,7 @@ describe("매크로 데스크 큰 창 본체와 연결", () => {
     // Escape로 닫히는 동작은 그대로다
     expect(chip).toContain('if (event.key === "Escape") setOpen(false);');
 
-    const dash = read("../../GlobeDashboard.tsx");
+    const dash = (read("../../GlobeDashboard.tsx") + read("../../globe/DashboardWatchers.tsx"));
     expect(dash).toContain("const [marketWindowRequest, setMarketWindowRequest] = useState<{");
     expect(dash).toContain("categoryRequest={marketWindowRequest}");
     expect(dash).toContain("onCategoryRequestConsumed={() => setMarketWindowRequest(null)}");

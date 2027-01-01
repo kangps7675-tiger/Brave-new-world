@@ -66,7 +66,7 @@ describe("신청 창이 위쪽에서 잘리지 않는다", () => {
   });
 
   it("속보 수신함보다 나중에 그려진다 — z가 같아도 겹치지 않게 순서까지 둔다", () => {
-    const dashboard = read("src/components/GlobeDashboard.tsx");
+    const dashboard = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx"));
     const deskAt = dashboard.indexOf("<LiveFlashDesk");
     const dialogAt = dashboard.indexOf("<BriefingSignupDialog");
     expect(deskAt).toBeGreaterThan(0);

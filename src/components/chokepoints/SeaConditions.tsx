@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { seaStateEn } from "@/lib/marineWeather/gfsWave";
 import { useLandingLanguage } from "@/lib/landingLanguage";
 import { WAR_RISK_REGION_BY_SLUG } from "@/components/chokepoints/WarRiskQuotes";
+import { ChokepointLoadingSkeleton } from "@/components/chokepoints/ChokepointLoadingSkeleton";
 import type { ForecastCell, ForecastSummary } from "@/lib/marineWeather/summary";
 
 /**
@@ -155,12 +156,12 @@ function RegionBlock({ region, title, sub }: { region: string; title: string; su
   const hasData = (!!payload?.cycle && rows.some((p) => p.cells.some((c) => c))) || hasNow;
 
   return (
-    <section className="mt-12">
+    <section className="mt-12" aria-busy={data === null}>
       <h2 className="text-xl font-semibold text-white">{title}</h2>
       <p className="mt-1 text-sm text-white/45">{sub}</p>
 
       {data === null ? (
-        <p className="mt-4 text-sm text-white/40">Loading…</p>
+        <ChokepointLoadingSkeleton className="mt-4" lines={4} />
       ) : !payload || !hasData ? (
         <p className="mt-4 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/50">
           No sea-state forecast is available for this area right now.

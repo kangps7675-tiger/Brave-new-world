@@ -205,3 +205,21 @@ describe("중국 전략기업·전략산업 급등락 규칙", () => {
     expect(selectAssetFlashCandidate([ticker("FXI", 1.5, 30.6)], [], NOW)).toBeNull();
   });
 });
+
+describe("환율 미세 변동 오탐 차단 — FX short 비활성 (2026-12-29)", () => {
+  it("CNY·달러지수의 0.2~0.3% 직전 관측 대비 변동은 알리지 않는다", () => {
+    // (7.1 - 7.085) / 7.085 = 0.21% — USD/CNY 폴링 사이 정상 변동
+    expect(selectAssetFlashCandidate([ticker("CNY=X", 0.1, 7.1)], [], NOW, { "CNY=X": 7.085 })).toBeNull();
+    // (104.0 - 103.7) / 103.7 = 0.29%
+    expect(
+      selectAssetFlashCandidate([ticker("DX-Y.NYB", 0.1, 104.0)], [], NOW, { "DX-Y.NYB": 103.7 }),
+    ).toBeNull();
+    // 원/달러도 직전 관측 대비만 큰 경우에는 울리지 않는다 — 전일 대비 문턱만 본다
+    expect(selectAssetFlashCandidate([ticker("KRW=X", 0.1, 1450)], [], NOW, { "KRW=X": 1430 })).toBeNull();
+  });
+
+  it("전일 대비 문턱을 넘으면 환율도 그대로 후보다", () => {
+    expect(selectAssetFlashCandidate([ticker("KRW=X", 0.9, 1450)], [], NOW)?.symbol).toBe("KRW=X");
+    expect(selectAssetFlashCandidate([ticker("CNY=X", 0.6, 7.1)], [], NOW)?.symbol).toBe("CNY=X");
+  });
+});

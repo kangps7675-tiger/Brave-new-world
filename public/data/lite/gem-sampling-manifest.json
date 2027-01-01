@@ -1,0 +1,127 @@
+{
+  "generatedAt": "2026-12-27T03:24:56+00:00",
+  "profile": "lite",
+  "note": "GEM 레이어는 성능 상한(cap) 때문에 지리 층화 추출된 표본이다. 정렬은 status rank → capacity 순이며, capArrayGeographic 이 지역 버킷 라운드로빈으로 뽑는다. 전수가 아니다.",
+  "layers": {
+    "gem-coal-plant": {
+      "file": "gem-coal-plants.json",
+      "total": 7483,
+      "shipped": 220,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-coal-mine": {
+      "file": "gem-coal-mines.json",
+      "total": 3742,
+      "shipped": 180,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-coal-terminal": {
+      "file": "gem-coal-terminals.json",
+      "total": 372,
+      "shipped": 80,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-nuclear": {
+      "file": "gem-nuclear.json",
+      "total": 646,
+      "shipped": 160,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-solar": {
+      "file": "gem-solar.json",
+      "total": 74761,
+      "shipped": 250,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-wind": {
+      "file": "gem-wind.json",
+      "total": 26161,
+      "shipped": 220,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-hydro": {
+      "file": "gem-hydro.json",
+      "total": 5695,
+      "shipped": 180,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-geothermal": {
+      "file": "gem-geothermal.json",
+      "total": 678,
+      "shipped": 80,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-bioenergy": {
+      "file": "gem-bioenergy.json",
+      "total": 4403,
+      "shipped": 120,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-oil-gas-plant": {
+      "file": "gem-oil-gas-plants.json",
+      "total": 11502,
+      "shipped": 220,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-oil-gas-extraction": {
+      "file": "gem-oil-gas-extraction.json",
+      "total": 6055,
+      "shipped": 200,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-iron-ore": {
+      "file": "gem-iron-ore.json",
+      "total": 701,
+      "shipped": 120,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-cement": {
+      "file": "gem-cement.json",
+      "total": 3515,
+      "shipped": 160,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-steel": {
+      "file": "gem-steel.json",
+      "total": 1027,
+      "shipped": 160,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    },
+    "gem-chemical": {
+      "file": "gem-chemicals.json",
+      "total": 1047,
+      "shipped": 140,
+      "truncated": true,
+      "sampling": "geo-stratified",
+      "rank": "status,capacity"
+    }
+  }
+}

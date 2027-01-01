@@ -30,6 +30,10 @@ export type ViewportPointLayer =
   | "refugee-camps"
   | "ucdp-events"
   | "lng-terminals"
+  /** 정유공장 — Climate TRACE v6 (CC BY 4.0). public/data/lite/oil-refineries.json */
+  | "oil-refineries"
+  /** 대형 댐 — Global Dam Watch v1.0 (CC BY 4.0). public/data/lite/dams.json */
+  | "dams"
   | "gem-coal-plants"
   | "gem-coal-mines"
   | "gem-coal-terminals"
@@ -60,6 +64,8 @@ const FILE_BY_LAYER: Record<ViewportPointLayer, string> = {
   "refugee-camps": "refugee-camps.json",
   "ucdp-events": "ucdp-events.json",
   "lng-terminals": "lng-terminals.json",
+  "oil-refineries": "oil-refineries.json",
+  "dams": "dams.json",
   "gem-coal-plants": "gem-coal-plants.json",
   "gem-coal-mines": "gem-coal-mines.json",
   "gem-coal-terminals": "gem-coal-terminals.json",

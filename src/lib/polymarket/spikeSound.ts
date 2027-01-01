@@ -16,6 +16,7 @@ import { readSpikeSoundEnabled } from "@/lib/polymarket/spikePrefs";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { isEntrySoundGraceActive } from "@/lib/entrySoundGrace";
 
 export type SpikeChimeKind = "spike" | "drop";
 
@@ -184,6 +185,7 @@ export function resetPolymarketSound(): void {
  */
 export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean; urgent?: boolean } = {}): boolean {
   if (isMobileAudioBlocked()) return false;
+  if (isEntrySoundGraceActive()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled() || !readSpikeSoundEnabled()) return false;
   if (!options.force && !takeSpikeSoundSlot(Date.now())) return false;
 
@@ -217,6 +219,7 @@ export function playSpikeChime(kind: SpikeChimeKind, options: { force?: boolean;
  */
 export function playPolymarketTickSound(direction: TickDirection): boolean {
   if (isMobileAudioBlocked()) return false;
+  if (isEntrySoundGraceActive()) return false;
   if (isLandingSoundSuspended() || !readSoundEnabled() || !readSpikeSoundEnabled()) return false;
 
   const Ctor = audioContextCtor();

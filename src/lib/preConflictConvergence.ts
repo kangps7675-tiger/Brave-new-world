@@ -37,6 +37,9 @@ import {
   assessPredictionLiquidity,
   isThinPredictionMarket,
 } from "@/lib/predictionMarketLiquidity";
+import { classifyNavareaSecurity } from "@/lib/navareaSecurity";
+import { classifyNavalWarning } from "@/lib/maritime/navalActivity";
+import { isCountryRepresentativePoint } from "@/lib/exerciseGeoIndex";
 
 /** 보도·시장 변동의 기본 창(시간) — 24~48시간 중 48시간을 쓴다. */
 export const PRECONFLICT_WINDOW_HOURS = 48;
@@ -464,7 +467,9 @@ export const PRECONFLICT_FLASHPOINTS: readonly PreConflictFlashpoint[] = [
     placeEn: "Guantánamo / Havana / Straits of Florida",
     lat: 22.0,
     lng: -78.5,
-    boxes: [{ minLat: 18.5, maxLat: 27.0, minLng: -86.0, maxLng: -73.0 }],
+    // 북쪽 경계는 쿠바 본토·플로리다 해협 남부까지만 — 미국 마이애미(25.76, -80.19)와
+    // 플로리다키스(키웨스트 24.55)의 통상 TFR(경기장·VIP·기상)을 쿠바 화약고 경보로 읽지 않는다.
+    boxes: [{ minLat: 18.5, maxLat: 24.4, minLng: -86.0, maxLng: -73.0 }],
     keywords: [
       "cuba",
       "cuban",
@@ -1150,13 +1155,33 @@ function evalGpsJam(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint): P
 
 /* ── 축 3 · 군사훈련·항행경보 ──────────────────────────────── */
 
+/**
+ * 화약고 「훈련·NAVAREA」 축은 아무 in-force 항행경보나 뉴스 파생 훈련으로 켜지 않는다.
+ *  - 훈련: 뉴스 파생(news-ex-*)과 국가 대표점 좌표(예: 중국 32.0, 110.0)는 뺀다.
+ *    공식 NAVAREA(navarea-ex-*)·검증 시드(curated-ex-*)·구체 지명 훈련만 인정한다.
+ *  - NAVAREA: 상투 문구를 뺀 classifyNavareaSecurity 통과분(훈련·미사일 경보) 또는
+ *    민간 공사·우주발사체를 걸러 낸 군사 통제구역 판정만 인정한다.
+ */
 export function exerciseMatches(fp: PreConflictFlashpoint, ex: MilitaryExercise): boolean {
+  // 뉴스 파생 훈련은 수렴 축 근거로 쓰지 않는다.
+  if (ex.id.startsWith("news-ex-")) return false;
+  const verified = ex.id.startsWith("curated-ex-") || ex.id.startsWith("navarea-ex-");
+  if (!verified && isCountryRepresentativePoint(ex.lat, ex.lng)) return false;
   if (ex.lat !== null && ex.lng !== null && pointInFlashpoint(ex.lat, ex.lng, fp)) return true;
   const blob = [ex.title, ex.summary ?? "", ex.locationLabel ?? "", ex.coalition ?? ""].join(" ");
   return textHasKeyword(blob, fp.keywords) !== null;
 }
 
+/** 안보·군사 성격의 NAVAREA 경보인가 — 평범한 항행경보(케이블·공사·기뢰 정리·표류)는 아니다 */
+export function isSecurityNavarea(
+  n: Pick<NavareaFeaturePoint, "description" | "areaHint">,
+): boolean {
+  if (classifyNavareaSecurity(n) !== null) return true;
+  return classifyNavalWarning(`${n.areaHint ?? ""}\n${n.description ?? ""}`).military;
+}
+
 export function navareaMatches(fp: PreConflictFlashpoint, n: NavareaFeaturePoint): boolean {
+  if (!isSecurityNavarea(n)) return false;
   if (n.lat !== null && n.lng !== null && pointInFlashpoint(n.lat, n.lng, fp)) return true;
   const center = geometryCenter(n.geometry);
   if (center && pointInFlashpoint(center.lat, center.lng, fp)) return true;
@@ -1397,35 +1422,36 @@ function evalMarketMove(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint
 
 /* ── 축 6 · 대피령·영공 폐쇄·공식 경보 ─────────────────────── */
 
-/** Tier 1 보도에서 「대피령·영공 폐쇄·공식 군사 경보」를 가리키는 문구 */
-const OFFICIAL_ALERT_PATTERNS: readonly RegExp[] = [
-  /\bevacuat/i,
-  /대피/,
-  /철수/,
-  /귀국\s*(?:권고|명령|지시)/,
-  /\bleave (?:the country|immediately|now)\b/i,
-  /\bcitizens? (?:to|should|urged? to) leave\b/i,
-  /\btravel advis(?:ory|ories)\b/i,
-  /\bdo not travel\b/i,
-  /여행\s*경보/,
-  /\bairspace (?:closed|closure|shut|restricted)\b/i,
+/** Tier 1 보도에서 그 자체로 「영공 폐쇄·군사 경보」를 가리키는 문구 */
+const HARD_OFFICIAL_ALERT_PATTERNS: readonly RegExp[] = [
+  /\bairspace\b.{0,30}\b(?:closed|closure|shut|suspended|restricted|no[- ]?fly)\b/i,
+  /\b(?:close[sd]?|closing|closure|shut(?:s|ting)?|suspend(?:s|ed|ing)?|ban(?:s|ned)?|restrict(?:s|ed)?)\s+(?:its\s+|the\s+|all\s+|their\s+)?airspace\b/i,
   /공역\s*(?:폐쇄|봉쇄|제한)/,
   /\bno[- ]fly zone\b/i,
   /\bflight ban\b/i,
   /\bflights? (?:suspended|halted|cancell?ed)\b/i,
   /항공편\s*(?:중단|결항|운항 중단)/,
-  /\bnotam\b/i,
   /\btemporary flight restriction\b/i,
   /\bmilitary alert\b/i,
   /군사\s*경보/,
-  /\bembassy (?:warns?|urges?|tells?|issues?|advises?)\b/i,
-  /대사관(?:은|이|,|\s)*(?:경고|권고|공지|철수|대피|발표)/,
-  /\bconsular (?:warning|alert)\b/i,
-  /\bdefen[cs]e ministry (?:warns?|says|announces?)\b/i,
-  /\barmed forces (?:alert|warning)\b/i,
   /\bshelling warning\b/i,
   /\bpreemptive strike warning\b/i,
 ];
+
+/** 공식 경보 주체 — 대사관·영사관·국방부·군. 이 주체가 있어야 「대피·철수」가 공식 경보가 된다 */
+const ALERT_AUTHORITY_RE =
+  /\bembassy\b|\bconsulate\b|\bconsular\b|\bdefen[cs]e ministry\b|\barmed forces\b|대사관|국방부|합동참모본부|합참/i;
+
+/** 영공 폐쇄 없이도 공식 경보가 되는 「대피·철수·귀국」 — 주체(대사관 등) 동반 필요 */
+const EVACUATION_ORDER_RE =
+  /\bevacuat\w*\b|대피|철수|귀국\s*(?:권고|명령|지시)|\bleave (?:the country|immediately|now)\b|\bcitizens? (?:to|should|urged? to) leave\b/i;
+
+/** 주체가 내는 경보 동사·명사 */
+const AUTHORITY_WARNING_RE =
+  /\b(?:warns?|urges?|tells?|issues?|advises?|orders?|suspends?|closes?)\b|경고|권고|공지|명령|지시|발표|폐쇄/i;
+
+/** 일반 여행경보 — 영공 폐쇄·대피 명령이 없으면 「공식 경보」 축에서 뺀다 */
+const TRAVEL_ADVISORY_RE = /\btravel advis(?:ory|ories)\b|\bdo not travel\b|여행\s*경보/i;
 
 /** 루머·미확인 표시 — Tier 1이어도 이런 문구가 제목에 있으면 켜지 않는다. */
 const RUMOR_PATTERNS: readonly RegExp[] = [
@@ -1445,7 +1471,32 @@ export function isRumorText(text: string): boolean {
 }
 
 export function isOfficialAlertText(text: string): boolean {
-  return OFFICIAL_ALERT_PATTERNS.some((re) => re.test(text));
+  if (HARD_OFFICIAL_ALERT_PATTERNS.some((re) => re.test(text))) return true;
+  const authority = ALERT_AUTHORITY_RE.test(text);
+  // 「대피」·「evacuate」는 공식 경보 주체(대사관·국방부·군)가 함께 있을 때만 공식 경보다.
+  // 「대만 관광객 대피」처럼 기사 문장에 대피 낱말이 있다는 이유만으로는 켜지 않는다.
+  if (authority && EVACUATION_ORDER_RE.test(text)) return true;
+  // 일반 여행경보(travel advisory)는 영공 폐쇄·대피 명령 없이는 뺀다.
+  if (TRAVEL_ADVISORY_RE.test(text)) return false;
+  return authority && AUTHORITY_WARNING_RE.test(text);
+}
+
+/**
+ * FAA TFR 가운데 화약고 「공식 경보」 축에 쓸 만한 것 — 안보(SECURITY) 성격이거나
+ * 본문에 군사·영공 폐쇄가 적힌 TFR 만. 경기장·VIP·재난·에어쇼 TFR 과 공항 상태(NAS)는 뺀다.
+ */
+const MILITARY_TFR_CATEGORIES: ReadonlySet<string> = new Set(["SECURITY", "MILITARY", "DEFENSE"]);
+const MILITARY_TFR_TEXT_RE =
+  /\b(?:military|defen[cs]e|national\s+security|national\s+defense|missile|air\s+defense|naval|navy|air\s+force|army|marines?|combat|exercise|live\s+fire|firing|border\s+security|homeland\s+security|airspace\s+(?:closure|closed|restricted)|security\s+operations|afb|aaf|air\s+force\s+base|naval\s+(?:air\s+station|base)|joint\s+base|proving\s+ground|missile\s+range|bombing\s+range)\b/i;
+const CIVIL_TFR_TEXT_RE =
+  /\b(?:stadium|sporting\s+event|disney|airshow|air\s+show|vip|presidential|wildfire|hazard|parade|funeral|marathon|golf|race|fireworks)\b/i;
+
+export function isMilitaryOrAirspaceTfr(alert: AirspaceAlert): boolean {
+  if (alert.kind !== "tfr") return false;
+  const blob = `${alert.title ?? ""} ${alert.summary ?? ""}`;
+  if (CIVIL_TFR_TEXT_RE.test(blob)) return false;
+  if (MILITARY_TFR_CATEGORIES.has((alert.category ?? "").toUpperCase())) return true;
+  return MILITARY_TFR_TEXT_RE.test(blob);
 }
 
 function evalOfficialAlert(snapshot: PreConflictSnapshot, fp: PreConflictFlashpoint): PreConflictAxisResult {
@@ -1476,9 +1527,11 @@ function evalOfficialAlert(snapshot: PreConflictSnapshot, fp: PreConflictFlashpo
   }
 
   // NOTAM은 미국 FAA 공역(TFR·공항 상태)만 온다. 21곳 가운데 쿠바·플로리다 해협처럼 미국 공역과 닿은 곳을 빼면 대개 0건이다.
+  // 그 가운데서도 경기장·VIP·재난 TFR 과 공항 상태는 영공 폐쇄·군사 경보가 아니므로 뺀다.
   if (notam) {
     for (const alert of notam) {
       if (alert.status !== "active" && alert.status !== "upcoming") continue;
+      if (!isMilitaryOrAirspaceTfr(alert)) continue;
       const lat = alert.area.lat;
       const lng = alert.area.lng;
       const center = lat !== null && lng !== null ? { lat, lng } : geometryCenter(alert.geometry);

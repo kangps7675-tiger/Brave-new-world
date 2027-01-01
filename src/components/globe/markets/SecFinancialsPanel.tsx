@@ -41,6 +41,10 @@ import {
   type SecFinancialSummaryMetric,
 } from "@/lib/secFinancials";
 import type { CompanyNewsItem } from "@/lib/companyNews";
+import {
+  loadStockFinancialsClient,
+  peekStockFinancialsClientCache,
+} from "@/lib/stockFinancialsClient";
 
 /**
  * 「SEC EDGAR 공식 재무 요약」 — 미국 상장 개별주 자산 카드 안에 붙는 1차 공시 수치 판.
@@ -200,7 +204,7 @@ export function EquityMoveBadgeRow({
     <div
       data-equity-move-banner
       data-equity-move-banner-major="1"
-      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-cv-termLine/70 bg-cv-termPanel/80 px-2.5 py-1 font-mono text-micro"
+      className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-cv-termLine/70 bg-cv-termPanel px-2.5 py-1 font-mono text-micro"
     >
       <span
         data-equity-move-banner-badge
@@ -1196,7 +1200,11 @@ export function SecFinancialsSection({
 }) {
   const symbol = ticker.trim().toUpperCase();
   const eligible = isSecFinancialsEligibleTicker(symbol);
-  const [state, setState] = useState<LoadState>({ status: "loading", data: null });
+  const [state, setState] = useState<LoadState>(() => {
+    const cached = eligible ? peekStockFinancialsClientCache(symbol) : null;
+    if (!cached) return { status: "loading", data: null };
+    return { status: cached.ok ? "ready" : "failed", data: cached };
+  });
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [ultraLite, setUltraLite] = useState(false);
   const [equityMove, setEquityMove] = useState<EquityMoveReading | null>(null);
@@ -1230,29 +1238,23 @@ export function SecFinancialsSection({
   useEffect(() => {
     if (!eligible) return undefined;
     let alive = true;
-    const controller = new AbortController();
-    setState({ status: "loading", data: null });
     setExpanded(defaultExpanded);
-    fetch(`/api/sec-financials?ticker=${encodeURIComponent(symbol)}`, {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`http_${res.status}`);
-        return (await res.json()) as SecFinancialsResponse;
-      })
+    const cached = peekStockFinancialsClientCache(symbol);
+    if (cached) {
+      setState({ status: cached.ok ? "ready" : "failed", data: cached });
+      return undefined;
+    }
+    setState({ status: "loading", data: null });
+    void loadStockFinancialsClient(symbol)
       .then((data) => {
         if (!alive) return;
         setState({ status: data && data.ok ? "ready" : "failed", data });
       })
-      .catch((error: unknown) => {
-        if (!alive) return;
-        if (error instanceof Error && error.name === "AbortError") return;
-        setState({ status: "failed", data: null });
+      .catch(() => {
+        if (alive) setState({ status: "failed", data: null });
       });
     return () => {
       alive = false;
-      controller.abort();
     };
   }, [symbol, eligible, defaultExpanded]);
 

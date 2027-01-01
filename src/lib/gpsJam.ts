@@ -92,13 +92,14 @@ export function parseGpsJamCsv(
 
 /** 다크 배경용 등급 색 */
 export function gpsJamColor(level: GpsJamLevel): string {
+  // 2026-12-27 시안 — 무지개(초록·파랑) 대신 주황·빨강 단색 계열 그라데이션만 쓴다.
   switch (level) {
     case "high":
-      return "#ef4444"; // red-500
+      return "#ff3b30"; // 빨강
     case "medium":
-      return "#f59e0b"; // amber-500
+      return "#ff7a2e"; // 주황
     default:
-      return "#22c55e"; // green-500
+      return "#ffa84a"; // 호박
   }
 }
 

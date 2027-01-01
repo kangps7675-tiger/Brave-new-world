@@ -21,6 +21,7 @@ import {
 import type { ViewerMode } from "@/lib/viewPackages";
 import { resolveFlyWindCue, takeFlyWindSlot } from "@/lib/flySoundCue";
 import { useWhaleIntakeBeep } from "@/hooks/useWhaleIntakeBeep";
+import { isEntrySoundGraceActive } from "@/lib/entrySoundGrace";
 
 /** 공습경보·A급 속보 타전·양피지 UI 버스 — 티커/일반 UI 클릭음은 차단 */
 export const CV_SOUND_EVENT = "cv-sound";
@@ -34,6 +35,15 @@ const DASHBOARD_BUS_EVENT_IDS = new Set<AudioEventId>([
   "parchment-unfold",
   "parchment-fold",
   "parchment-flyaway",
+  "oil-spike",
+  "ticker-telegraph-up",
+  "ticker-telegraph-down",
+]);
+
+/** 첫 진입 30초 유예 때 조용히 넘기는 자동 알림 버스 이벤트 — 수동 클릭·종이 소리는 그대로 낸다 */
+const GRACE_MUTED_BUS_EVENT_IDS = new Set<AudioEventId>([
+  "hero-breaking",
+  "breaking-dark-bed",
   "oil-spike",
   "ticker-telegraph-up",
   "ticker-telegraph-down",
@@ -58,6 +68,7 @@ export function emitDashboardSound(
 
 /** 유가 SPIKE (CL=F / BZ=F) — 레거시; 티커 SPIKE는 emitTickerTelegraphSound */
 export function emitOilSpikeSound() {
+  if (isEntrySoundGraceActive()) return;
   emitDashboardSound("oil-spike", {
     force: true,
     volumeScale: 0.95,
@@ -67,6 +78,7 @@ export function emitOilSpikeSound() {
 
 /** Databento 선물 SPIKE 전보 — 속보 모스 직후면 스킵 */
 export function emitTickerTelegraphSound(direction: TickerTelegraphDirection): boolean {
+  if (isEntrySoundGraceActive()) return false;
   if (isBreakingMorseSuppressing()) return false;
   if (direction === "up") {
     emitDashboardSound("ticker-telegraph-up", {
@@ -97,6 +109,8 @@ export function emitBreakingDispatchSound(opts?: {
   gain?: number;
 }) {
   const bed = opts?.bed ?? "dark";
+  // 첫 진입 30초 사운드 유예 — 자동으로 우는 속보 타전음을 막는다(시각 배너·양피지는 그대로)
+  if (isEntrySoundGraceActive()) return;
   const gain = Number.isFinite(opts?.gain) && (opts?.gain ?? 0) > 0 ? (opts?.gain as number) : 1;
   const cues: Array<{
     eventId: "economy-lamp-cheer" | "breaking-dark-bed" | "hero-breaking";
@@ -178,6 +192,7 @@ export function emitFlyWindSound(distanceKm: number) {
 export const OFFICIAL_RECORD_TELEGRAPH_MS = 5_000;
 
 export function emitOfficialRecordTelegraphSound() {
+  if (isEntrySoundGraceActive()) return;
   emitDashboardSound("hero-breaking", {
     force: true,
     overlap: true,
@@ -466,6 +481,8 @@ export function SoundEffectsBridge({
       const eventId = detail?.eventId;
       if (!eventId || !DASHBOARD_BUS_EVENT_IDS.has(eventId)) return;
       if (!(eventId in AUDIO_MANIFEST)) return;
+      // 첫 진입 30초 유예 — 자동 알림 타전만 막고, 수동 클릭·종이 소리는 그대로 낸다
+      if (GRACE_MUTED_BUS_EVENT_IDS.has(eventId) && isEntrySoundGraceActive()) return;
       void play(eventId, {
         altitude: detail.altitude ?? cameraAltitude,
         volumeScale: detail.volumeScale,

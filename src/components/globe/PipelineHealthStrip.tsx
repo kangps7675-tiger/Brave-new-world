@@ -222,6 +222,15 @@ function VerdictAccuracyBlock({
           </div>
         ) : null}
         <p className="mt-1 text-cv-termMuted leading-snug">{verdictAccuracyNote(lang)}</p>
+        <a
+          href={`/api/og/daily-result?lang=${en ? "en" : "ko"}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-daily-result-link
+          className="mt-1 inline-block text-cv-termText2 underline underline-offset-2 hover:text-cv-termText"
+        >
+          {en ? "Today's result card (image)" : "오늘 결과 카드 (이미지)"}
+        </a>
       </>
     );
   }

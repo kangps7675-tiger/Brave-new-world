@@ -1,3 +1,4 @@
+import { isDefensePhotoBlocked } from "@/lib/officialDocs/defensePhotoPolicy";
 import feedsJson from "@/data/officialFeeds.json";
 import listPagesJson from "@/data/officialListPages.json";
 import partyFeedsJson from "@/data/partyStatementFeeds.json";
@@ -167,6 +168,7 @@ export async function rowsFromOfficialFeed(xml: string, source: OfficialDocFeedS
   const gated = applyCommandSourceRules(parsed, source);
   const candidates: DocCandidate[] = gated.filter(worthKeeping);
   for (const c of candidates.slice(0, MAX_NEW_PER_FEED)) {
+    const photoBlocked = isDefensePhotoBlocked(c.url, c.mediaUrl);
     rows.push({
       id: await sha1Hex(c.url),
       issuer_id: c.issuerId,
@@ -179,9 +181,10 @@ export async function rowsFromOfficialFeed(xml: string, source: OfficialDocFeedS
       tags: [...rareTagsOf(`${c.title}. ${c.summary}`), ...(c.topics ?? []).map((t) => `topic:${t}`), ...(c.tags ?? [])].join(","),
       feed: source.label,
       agency: c.agency ?? "",
-      media_url: c.mediaUrl ?? "",
-      media_type: c.mediaType ?? "",
-      media_thumb_url: c.mediaThumbUrl ?? "",
+      // 허용 6곳 밖 국방부·군 사진은 저장하지 않는다(`defensePhotoPolicy.ts`)
+      media_url: photoBlocked ? "" : c.mediaUrl ?? "",
+      media_type: photoBlocked ? "" : c.mediaType ?? "",
+      media_thumb_url: photoBlocked ? "" : c.mediaThumbUrl ?? "",
     });
   }
   return rows;

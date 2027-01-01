@@ -6,6 +6,7 @@ import {
   CLOUD_POLAR_FADE_TO_DEG,
   CLOUD_PEAK_ALPHA,
   CLOUD_RASTER_OPACITY,
+  CLOUD_TERRAIN_OPACITY_SCALE,
   CLOUD_ABOVE_ANCHORS,
   CLOUD_SOURCE_ID,
   CLOUD_TILE_PX,
@@ -13,6 +14,7 @@ import {
   applyCloudCover,
   cloudBeforeId,
   cloudAlphaForLuma,
+  cloudRasterOpacityExpr,
   cloudTintForLuma,
   CLOUD_LOW_TINT_RGB,
   CLOUD_HIGH_TINT_RGB,
@@ -20,11 +22,16 @@ import {
   cloudFrameIso,
   cloudPolarFade,
   cloudTileBbox3857,
+  cloudTileSourceRect,
   cloudTileTemplate,
   cloudWmsTileUrl,
+  cloudWorldBbox3857,
+  cloudWorldWmsUrl,
   latitudeForTileRow,
+  loadCloudWorldBitmap,
   parseCloudTileUrl,
   removeCloudCover,
+  resetCloudWorldCacheForTests,
   type CloudLayerMap,
 } from "@/lib/cloudCoverLayer";
 
@@ -79,14 +86,27 @@ describe("cloudAlphaForLuma — 밝기를 구름 알파로", () => {
   it("맑은 하늘은 완전히 투명하다", () => {
     expect(cloudAlphaForLuma(0)).toBe(0);
     expect(cloudAlphaForLuma(104)).toBe(0);
+    expect(cloudAlphaForLuma(116)).toBe(0);
     expect(cloudAlphaForLuma(90)).toBe(0);
   });
 
   it("구름 꼭대기는 상한까지 차오르고 그 위로는 더 짙어지지 않는다", () => {
     const top = cloudAlphaForLuma(CLOUD_FULL_LUMA);
     expect(top).toBeCloseTo(CLOUD_PEAK_ALPHA, 5);
-    expect(top).toBeLessThanOrEqual(0.34 / 0.34);
+    expect(top).toBeLessThanOrEqual(CLOUD_PEAK_ALPHA);
     expect(cloudAlphaForLuma(245)).toBeCloseTo(CLOUD_PEAK_ALPHA, 2);
+  });
+
+  it("2027-01-01 실사 궤도 구름 — 얇은 구름은 옅고 두꺼운 구름은 꼭대기까지 세게", () => {
+    // 전 지구 한 장 스트레치 기준: 폭풍 140~190, 깊은 대류 185~200
+    const thin = cloudAlphaForLuma(132);
+    const front = cloudAlphaForLuma(165);
+    const core = cloudAlphaForLuma(CLOUD_FULL_LUMA);
+    expect(thin).toBeGreaterThan(0.02);
+    expect(thin).toBeLessThan(0.25);
+    expect(front).toBeGreaterThan(0.45);
+    expect(front).toBeLessThan(0.85);
+    expect(core).toBeGreaterThanOrEqual(CLOUD_PEAK_ALPHA);
   });
 
   it("자료 없음 채움색(순백)은 지운다 — 극지방 흰 사각형 방지", () => {
@@ -103,10 +123,12 @@ describe("cloudAlphaForLuma — 밝기를 구름 알파로", () => {
     }
   });
 
-  it("옅게 — 전 지구에서도 0.34를 넘기지 않는다", () => {
+  it("옅게 — 전 지구에서도 꼭대기 기울기 상한을 넘기지 않는다", () => {
     for (let luma = 0; luma <= 255; luma += 1) {
-      expect(cloudAlphaForLuma(luma)).toBeLessThanOrEqual(0.92);
+      expect(cloudAlphaForLuma(luma)).toBeLessThanOrEqual(CLOUD_PEAK_ALPHA);
     }
+    // 12-31 이전(감마 1.7·상한 0.92)보다 중간 밝기가 더 빨리 차오른다 — 뿌연 안개가 아니라 또렷한 구름
+    expect(cloudAlphaForLuma(160)).toBeGreaterThan(0.35);
   });
 });
 
@@ -148,8 +170,9 @@ describe("applyCloudAlpha — 타일 RGBA 다시 굽기", () => {
     const expected = cloudTintForLuma(200).map((v) => Math.round(v));
     for (let i = 0; i < data.length; i += 4) {
       expect([data[i], data[i + 1], data[i + 2]]).toEqual(expected);
-      expect(data[i + 3]).toBeGreaterThan(100);
-      expect(data[i + 3]).toBeLessThan(150);
+      // 꼭대기 밝기(200)는 거의 불투명하게 굽는다(2027-01-01 실사 궤도 구름)
+      expect(data[i + 3]).toBeGreaterThan(200);
+      expect(data[i + 3]).toBeLessThanOrEqual(Math.ceil(CLOUD_PEAK_ALPHA * 255));
     }
   });
 
@@ -294,9 +317,30 @@ describe("표시 불투명도 곡선", () => {
     expect(zoomStops[zoomStops.length - 1][0]).toBe(6);
   });
 
-  it("전 지구에서 은은하다 — 0.52 이하", () => {
+  it("전 지구에서도 또렷하다 — 0.9 이하, 지형(위성) 모드는 한 번만 옅힌다", () => {
     const values = stops.filter((_, i) => i % 2 === 1);
-    for (const value of values) expect(value).toBeLessThanOrEqual(0.52);
+    for (const value of values) expect(value).toBeLessThanOrEqual(0.9);
+  });
+
+  it("2027-01-01 실사 궤도 구름 — 12-31의 0.36 안개를 거두고 지형 배수도 0.92로 올렸다", () => {
+    const values = stops.filter((_, i) => i % 2 === 1) as unknown as number[];
+    expect(Math.max(...values)).toBeGreaterThanOrEqual(0.85);
+    expect(Math.max(...values)).toBeLessThanOrEqual(0.9);
+    // 지형 배수는 12-31의 0.72에서 올라갔다(구름을 지우지 않는다)
+    expect(CLOUD_TERRAIN_OPACITY_SCALE).toBeGreaterThan(0.72);
+    expect(CLOUD_TERRAIN_OPACITY_SCALE).toBeLessThanOrEqual(1);
+    // 일반 모드는 원래 식 그대로
+    expect(cloudRasterOpacityExpr(false, false)).toBe(CLOUD_RASTER_OPACITY);
+    // 지형 모드 — 모든 값에 배수가 곱해지되 마지막 0은 그대로다
+    const terrain = cloudRasterOpacityExpr(false, true) as unknown as unknown[];
+    expect(terrain[0]).toBe("interpolate");
+    expect(terrain[terrain.length - 1]).toBe(0);
+    const terrainValues = terrain.filter((_, i) => i >= 4 && i % 2 === 0) as number[];
+    for (const v of terrainValues) expect(v).toBeLessThanOrEqual(0.9 * CLOUD_TERRAIN_OPACITY_SCALE + 1e-6);
+    expect(terrainValues[0]).toBeCloseTo(0.9 * CLOUD_TERRAIN_OPACITY_SCALE, 3);
+    // 껍데기와 이어지는 식도 지형 모드에서 같은 배율로 내려간다
+    const shellTerrain = cloudRasterOpacityExpr(true, true) as unknown as number[];
+    expect(shellTerrain[6]).toBeCloseTo(0.82 * CLOUD_TERRAIN_OPACITY_SCALE, 3);
   });
 });
 
@@ -417,5 +461,64 @@ describe("applyCloudCover — 지도에 올리고 내리기", () => {
     };
     expect(() => applyCloudCover(map, { on: true, frameMs: frame })).not.toThrow();
     expect(() => removeCloudCover(map)).not.toThrow();
+  });
+});
+
+describe("전 지구 한 장 원본과 타일 잘라내기", () => {
+  it("전 지구 WMS 주소는 2048²·세계 전체 bbox·같은 레이어/시각", () => {
+    expect(cloudWorldBbox3857()).toBe("-20037508.34,-20037508.34,20037508.34,20037508.34");
+    const frame = Date.UTC(2026, 11, 14, 12, 0, 0);
+    const q = new URL(cloudWorldWmsUrl(frame)).searchParams;
+    expect(q.get("width")).toBe("2048");
+    expect(q.get("height")).toBe("2048");
+    expect(q.get("layers")).toBe("global_longwave_imagery_mosaic");
+    expect(q.get("bbox")).toBe(cloudWorldBbox3857());
+    expect(q.get("time")).toBe("2026-12-14T12:00:00.000Z");
+  });
+
+  it("z/x/y 타일은 2048² 원본의 해당 사각형이다 — 이음매가 없다", () => {
+    expect(cloudTileSourceRect({ z: 2, x: 1, y: 3 }, 2048)).toEqual({ sx: 512, sy: 1536, sw: 512, sh: 512 });
+    expect(cloudTileSourceRect({ z: 3, x: 7, y: 0 }, 2048)).toEqual({ sx: 1792, sy: 0, sw: 256, sh: 256 });
+    // z0 타일은 원본 전체
+    expect(cloudTileSourceRect({ z: 0, x: 0, y: 0 }, 2048)).toEqual({ sx: 0, sy: 0, sw: 2048, sh: 2048 });
+    // 타일 수가 원본을 빈틈없이 덮는다
+    const covered = cloudTileSourceRect({ z: 2, x: 3, y: 3 }, 2048);
+    expect(covered.sx + covered.sw).toBe(2048);
+    expect(covered.sy + covered.sh).toBe(2048);
+  });
+
+  it("원본은 프레임당 한 번만 받고(공유), 실패한 프레임은 다시 시도한다", async () => {
+    resetCloudWorldCacheForTests();
+    const frame = 1_700_000_000_000;
+    let calls = 0;
+    const fake = { width: 2048, close: () => {} } as unknown as ImageBitmap;
+    const loader = async () => {
+      calls += 1;
+      return fake;
+    };
+    const [a, b] = await Promise.all([
+      loadCloudWorldBitmap(frame, loader),
+      loadCloudWorldBitmap(frame, loader),
+    ]);
+    expect(a).toBe(fake);
+    expect(b).toBe(fake);
+    expect(calls).toBe(1);
+    // 같은 프레임은 캐시에서 바로
+    expect(await loadCloudWorldBitmap(frame, loader)).toBe(fake);
+    expect(calls).toBe(1);
+
+    // 실패하면 캐시에서 지워 다음 호출이 다시 받는다
+    resetCloudWorldCacheForTests();
+    const frame2 = frame + 3_600_000;
+    let attempts = 0;
+    const flaky = async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("network");
+      return fake;
+    };
+    await expect(loadCloudWorldBitmap(frame2, flaky)).rejects.toThrow("network");
+    expect(await loadCloudWorldBitmap(frame2, flaky)).toBe(fake);
+    expect(attempts).toBe(2);
+    resetCloudWorldCacheForTests();
   });
 });

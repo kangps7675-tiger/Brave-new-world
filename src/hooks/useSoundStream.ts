@@ -19,6 +19,8 @@ import { isZoomScaledSound, scaledSoundVolume } from "@/lib/soundDistanceScale";
 import { isWarCombatSound } from "@/lib/warSoundPolicy";
 import { isLandingSoundSuspended, useLandingSoundSuspended } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { useEntrySoundGraceState } from "@/hooks/useEntrySoundGrace";
+import { isCommercialAudioAllowed } from "@/lib/commercial/audioLicenseGate";
 
 /** 로컬/스트림 URL — 캐시 버스팅으로 예전 개짖음 MP3 무효화 */
 const AUDIO_URL_BUST = "v19-morse-553739-dark";
@@ -152,6 +154,8 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
   const playGenRef = useRef(0);
   /** 랜딩(언어 게이트·소개 막)이 떠 있는 동안 — 본 지구본 소리를 통째로 막는다 */
   const landingSuspended = useLandingSoundSuspended();
+  /** 첫 진입 30초 사운드 유예 — 자동 앰비언트·배경 소리는 유예 뒤부터 시작한다 */
+  const { active: entrySoundGraceActive } = useEntrySoundGraceState();
 
   enabledOptRef.current = enabledOpt;
 
@@ -266,6 +270,8 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
       const gen = playGenRef.current;
       const def = AUDIO_MANIFEST[eventId] as AudioEventDef | undefined;
       if (!def) return;
+      // 상업 티어(허가 스위치 없음)에서는 CC BY-NC 음원 5개를 아예 요청하지 않는다(무음)
+      if (!isCommercialAudioAllowed(eventId)) return;
 
       if (typeof playOpts?.altitude === "number" && Number.isFinite(playOpts.altitude)) {
         altitudeRef.current = playOpts.altitude;
@@ -437,6 +443,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
       const gen = playGenRef.current;
       const def = AUDIO_MANIFEST[eventId] as AudioEventDef | undefined;
       if (!def) return;
+      if (!isCommercialAudioAllowed(eventId)) return;
       if (bgmIdRef.current === eventId && bgmRef.current && !bgmRef.current.paused) return;
 
       const previous = bgmRef.current;
@@ -492,7 +499,7 @@ export function useSoundStream(options?: UseSoundStreamOptions) {
     unlocked,
     soundEnabled,
     setSoundEnabled,
-    canPlay,
+    canPlay: canPlay && !entrySoundGraceActive,
     /** 랜딩이 소리를 막고 있는가 — 폴링 훅이 같이 쉬게 한다 */
     suspended: landingSuspended,
   };

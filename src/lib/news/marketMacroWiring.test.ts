@@ -21,13 +21,35 @@ describe("시장·거시 뉴스 탭 · 속보수신함 급보 배선", () => {
   it("우측 속보수신함은 경제·시장 RSS 가운데 급보만 남긴다", () => {
     const desk = read("components/globe/LiveFlashDesk.tsx");
     expect(desk).toContain("isDeskInboxEligible");
-    const dashboard = read("components/GlobeDashboard.tsx");
-    expect(dashboard).toContain("shouldKeepRssFlashInInbox");
+    const dashboard = (read("components/GlobeDashboard.tsx") + read("components/globe/DashboardWatchers.tsx"));
+    // 속보 탭 공급은 `buildFlashDeskItems`가 맡고, 경제·시장 RSS 급보 판정은 거기서 건다
+    expect(dashboard).toContain("buildFlashDeskItems");
+    expect(read("lib/liveDesk/flashDeskFeed.ts")).toContain("shouldKeepRssFlashInInbox");
     expect(dashboard).toContain("useMarketMacroFeed");
     expect(dashboard).toContain("marketMacroDeskItems");
     const build = read("lib/incidentStack/build.ts");
     expect(build).toContain("isMarketMacroUrgentFlash");
     expect(build).toContain("marketMacroUrgent");
+  });
+
+  it("3 시장 FLASH 전용 순수 거시 후보 — 같은 경제 피드 풀에서 서버가 추려 3키 배너로만 내려간다", () => {
+    const route = read("app/api/market-macro-news/route.ts");
+    expect(route).toContain("selectTraderMacroFlashPool");
+    expect(route).toContain("flashCandidates");
+    // 기존 items·urgent(탭·속보수신함)는 그대로 남는다
+    expect(route).toContain("selectMarketMacroNews");
+    expect(route).toContain("selectUrgentMarketMacroFlashes");
+    const store = read("lib/news/marketMacroStore.ts");
+    expect(store).toContain("flashCandidates");
+    const dashboard = (read("components/GlobeDashboard.tsx") + read("components/globe/DashboardWatchers.tsx"));
+    expect(dashboard).toContain("macroFlashItems={marketMacroFeed.flashCandidates}");
+    const board = read("components/globe/TraderSituationBoard.tsx");
+    expect(board).toContain("macroItems: marketMacroItems");
+    expect(board).toContain("macroFlashItems");
+    // 1·2키 문턱 파일은 이 PR에서 손대지 않는다 (3키 전용 모듈로만 연다)
+    const traderWall = read("lib/traderWall.ts");
+    expect(traderWall).toContain("isTraderMacroUrgentFlash");
+    expect(traderWall).toContain("buildTraderMacroFlashHeroes");
   });
 
   it("시장·거시 뉴스는 무료 RSS 두 묶음만 읽는다 (추가 유료 API 없음)", () => {

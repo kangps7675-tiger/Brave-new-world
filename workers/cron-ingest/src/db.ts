@@ -1,4 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
+import { isMarineTrafficEnabled } from "../../../src/lib/licensedSources";
 import type {
   AdsbAircraftRow,
   AisVesselRow,
@@ -747,6 +748,7 @@ export function getFirmsMapKey(env: IngestEnv): string | null {
 }
 
 export function getMarineTrafficKey(env: IngestEnv): string | null {
+  if (!isMarineTrafficEnabled(env.MARINETRAFFIC_ENABLED ?? "")) return null;
   const key = (env.MARINETRAFFIC_API_KEY || env.MarineTraffic_API_KEY || "").trim();
   return key || null;
 }

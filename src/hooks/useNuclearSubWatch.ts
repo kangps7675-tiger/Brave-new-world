@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { collectNuclearSubWatch, type NuclearSubWatchItem } from "@/lib/nuclearSubWatch";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 미·중·러 3대 핵잠 공개 확인 감시 — 기존 공개 API 두 곳만 읽는다.
@@ -145,8 +146,7 @@ export function useNuclearSubWatch(enabled = true): UseNuclearSubWatchResult {
   useEffect(() => {
     if (!enabled) return;
     setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => window.clearInterval(id);
+    return visibleInterval(() => setNow(Date.now()), TICK_MS);
   }, [enabled]);
 
   return useMemo(() => {

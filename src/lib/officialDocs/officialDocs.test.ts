@@ -28,6 +28,14 @@ describe("공식 문서 종류·무게", () => {
     expect(weightOf("remarks")).toBe("remarks");
   });
 
+  it("«통화정책»은 회담 요약(readout)이 아니다 (2026-12-29)", () => {
+    expect(classifyDocKind("한국은행 통화정책 방향")).not.toBe("readout");
+    expect(classifyDocKind("미 연준 통화정책 발표")).not.toBe("readout");
+    // 전화 통화·회담 요약은 그대로 readout
+    expect(classifyDocKind("바이든 대통령, 시진핑 주석과 전화 통화")).toBe("readout");
+    expect(classifyDocKind("한미 정상 회담 결과")).toBe("readout");
+  });
+
   it("기구를 포함한 발행처가 모두 있고 id가 겹치지 않는다", () => {
     expect(ISSUERS).toHaveLength(28);
     expect(new Set(ISSUERS.map((row) => row.id)).size).toBe(28);

@@ -239,6 +239,16 @@ const HISTORY_RE =
   /:\s*archives?\s*$|\b(?:archives? (?:show|reveal)s?|declassified (?:documents?|files?|papers?) (?:show|reveal)s?|on this day)\b|외교문서\s?공개/i;
 
 /**
+ * 38차 점검: Military Times의 쿠바 미사일 위기 역사 기사가 A급 속보로 맨 위에 올랐다.
+ * 이름난 과거 사건 + 회고 표지(몇 년 전·기념·되돌아보기·교훈·19xx년)가 함께 있으면 기록 기사다.
+ * 「…쿠바 미사일 위기 같은 대치」처럼 지금 일을 빗댄 기사는 회고 표지가 없어 걸리지 않는다.
+ */
+const HISTORIC_EVENT_RE =
+  /\b(?:cuban missile crisis|bay of pigs|pearl harbor|d-day|normandy landings?|battle of (?:midway|the bulge|stalingrad|inchon|chosin|dien bien phu)|tet offensive|gulf of tonkin|berlin airlift|able archer|yom kippur war|six[- ]day war|falklands war|iran hostage crisis|world war (?:i|ii|one|two)|ww(?:i|ii|1|2))\b|쿠바\s?미사일\s?위기|피그스\s?만|진주만|노르망디\s?상륙|인천\s?상륙|장진호|6\.25\s?전쟁|한국전쟁|베트남\s?전쟁|2차\s?(?:세계)?대전/i;
+const RETROSPECTIVE_CUE_RE =
+  /\b(?:\d{2,3}\s+years?\s+(?:ago|later|on|after)|anniversary|remember(?:ing|ed|s)?|looking back|look back|recalls?|recalled|historian|lessons?\s+(?:from|of)|untold|the day (?:the|we)|declassified|how\b[^.]{0,80}\b(?:nearly|almost|averted|ended)|(?:in|of)\s+(?:\w+\s+)?19[0-8]\d)\b|주년|년\s?전|회고|되돌아|돌아본|교훈|비화/i;
+
+/**
  * 낱말 풀이 기사 — 「Meaning of 'aazm', the Arabic word behind UAE's Year of Resilience」(The National 문화면, 18차 점검).
  * 요약에 「미국-이란 전쟁」이 붙어 군사 낱말 검사보다 먼저 본다.
  */
@@ -270,6 +280,22 @@ const HEBREW_BOMB_RE = /מטען|פיצוץ|חבלה(?! ראש)|(?:^|\s)ירי(?
 const HEBREW_ROAD_TERROR_RE = /פיגוע|טרור|מחבל(?!ת ראש)|ביטחוני|לאומני|חמאס|חיזבאללה|טיל|רקט|יירוט|צה"ל|לחימה|דריסה מכוונת|פיגוע דריסה/;
 const FESTIVITY_GUIDE_RE =
   /\bnew year(?:['’]s)?(?: eve)? (?:fireworks|celebrations?|countdown|events?)\b|\bfireworks\b[^.]{0,50}\b(?:where to|how to|watch|displays?|shows?|guide)\b|새해\s?불꽃놀이|불꽃놀이\s?(?:명소|안내|일정)/i;
+/** 26·28차 점검 안보 판 잡기사 — 부고, 호텔 개발, 가수·배우 인터뷰, 스포츠 브랜드 행사, TV 편성표, 밀항, ATV 사고, 코끼리 구조, 식품 공장 */
+const OBITUARY_RE = /\bobituar(?:y|ies)\b|\bdies at \d{2,3}\b|\bdied (?:at (?:the age of )?|aged )\d{2,3}\b|\bpasses away\b|\bpassed away at\b|נפטר(?:ה)? (?:בגיל|היום)|הלך לעולמו|별세|타계/i;
+const NOTABLE_DIES_RE =
+  /\b(?:scholar|professor|historian|archaeologist|author|novelist|actor|actress|singer|musician|composer|artist|painter|poet|rabbi|philanthropist|architect|chef|comedian|broadcaster)\b[^.]{0,60}\b(?:dies|died|dead at)\b/i;
+const KNESSET_COMMITTEE_CHAIR_RE =
+  /יו["״']?ר ועדת (?:ה)?(?:בריאות|חינוך|כלכלה|כספים|הפנים|העבודה|הרווחה|המדע|התרבות|הספורט|פניות הציבור|הכנסת|החוקה|קידום מעמד האישה)|\b(?:knesset|parliament(?:ary)?)\b[^.]{0,40}\b(?:health|education|economy|economic affairs|finance|interior|labor|welfare|culture|sports|house|constitution)\s+committee\b[^.]{0,40}\b(?:chair\w*|head|appoint\w*|named|elected)\b/i;
+const KNESSET_SECURITY_COMMITTEE_RE = /חוץ וביטחון|\bforeign affairs and defen[cs]e\b|\bsecurity\b|\bintelligence\b/i;
+const OBITUARY_SECURITY_RE = /\b(?:killed|soldier|commander|general|officer|minister|president|leader|director|chief|spy|spymaster|intelligence|cia|mossad|kgb|fsb|ambassador|diplomat|admiral|army|navy|defen[cs]e|assassinat\w*|hostage|captive|militant|terror\w*|strike|attack)\b|נהרג|חייל|מפקד/i;
+const HOTEL_DEV_RE = /\bhotel\b[^.]{0,50}\b(?:develop\w*|project|tower|construction|opening|opens|plans?)\b|\b(?:develop\w*|construction)\b[^.]{0,40}\bhotel\b|מלון/i;
+const CELEB_INTERVIEW_RE = /\b(?:singer|actor|actress|rapper|comedian|band|pop star|tv host|presenter)\b[^.]{0,50}\b(?:interview|talks|opens up|reveals|new album|concert)\b|\binterview\b[^.]{0,40}\b(?:singer|actor|actress|rapper)\b|זמר(?:ת)?|שחקן|שחקנית/i;
+const BRAND_EVENT_RE = /\b(?:nike|adidas|puma|new balance|lego|starbucks)\b[^.]{0,50}\b(?:event|pop-?up|launch|store|campaign|festival|run)\b/i;
+const TV_LISTING_RE = /\btv (?:schedule|listings?|guide)\b|\bwhat to watch\b|\bharry potter\b|\bstreaming (?:guide|picks)\b/i;
+const STOWAWAY_RE = /\bstowaways?\b|\b(?:teens?|teenagers?|boys?|girls?)\b[^.]{0,30}\b(?:sneak\w*|snuck|hid)\b[^.]{0,30}\b(?:plane|flight|aircraft)\b/i;
+const HEBREW_ATV_RE = /טרקטורון|רכב שטח|התהפך|התהפכות|תאונת ATV/;
+const WILDLIFE_RESCUE_RE = /\b(?:elephants?|whales?|dolphins?|turtles?|seals?|deer|dogs?|cats?|horses?)\b[^.]{0,40}\b(?:rescu\w*|saved|freed|stranded)\b|\b(?:rescu\w*|saved|freed)\b[^.]{0,40}\b(?:elephants?|whales?|dolphins?|turtles?|seals?)\b/i;
+const FOOD_FACTORY_RE = /\b(?:samyang|nongshim|ottogi|lotte|cj cheiljedang|ramen|noodles?|snacks?|confectionery)\b[^.]{0,40}\b(?:factory|plant|facility)\b|삼양식품|농심|오뚜기[^.]{0,20}공장/i;
 /** 24차 점검: 문학상, 제한속도 안내, 문화유산 복원 */
 const BOOK_PRIZE_RE = /\bbook prize\b|\bliterary (?:prize|award|festival)\b|\bbook (?:awards?|fair)\b/i;
 const SPEED_LIMIT_RE = /\bspeed limits?\b|\bspeed cameras?\b|\btraffic fines?\b/i;
@@ -378,6 +404,32 @@ const COURT_ACCUSED_RE = /\b(?:suspect\w*|accused|charged|alleged|defendant)\b|�
 
 const BUS_VIOLENCE_RE =
   /\b(?:bus(?:es|ses)?|egged|bus drivers?)\b[^.]{0,60}\b(?:assault\w*|attack\w*|violence|beat(?:en)?)\b|\b(?:assault\w*|attack\w*)\b[^.]{0,30}\b(?:bus )?drivers?\b/i;
+const HEBREW_DOMESTIC_CRIME_RE =
+  /(?:נדקר|דקר|דקירה|נפצע|הותקף|הותקפה|תקיפת|הוכה|הכה|נרצח|נרצחה|רצח)[^.]{0,60}(?:קטטה|סכסוך|ויכוח|אשתו|בעלה|בת זוגו|בן זוגה|שכנ|בני משפחה|אחיו|אביו|אמו|נהג(?:ת)? (?:ה)?אוטובוס|במסיבה|בבר|במועדון|בחניה|על רקע)|(?:קטטה|סכסוך|ויכוח|אלימות במשפחה|נהג(?:ת)? (?:ה)?אוטובוס)[^.]{0,60}(?:נדקר|דקר|נפצע|הותקף|הותקפה|הוכה|נרצח)/;
+const FAMILY_MURDER_RE =
+  /\bmurder-suicide\b|\b(?:kill(?:s|ed|ing)?|murder(?:s|ed|ing)?|shot|shooting|stabbed|stabbing)\s+(?:his|her|their)\s+(?:wife|husband|family|children|kids|parents|mother|father|son|daughter|girlfriend|boyfriend)\b|\bfamily (?:of (?:three|four|five|six|\d) )?(?:found )?(?:dead|slain|murdered|killed)\b|\bfamily (?:murders?|killings?|massacre)\b/i;
+const HEBREW_LONE_CASUALTY_RE =
+  /^(?:צעיר|גבר|אישה|נער|נערה|בחור|צעירה|ילד|ילדה|תינוק|תינוקת|פעוט|פעוטה)\s+(?:כ)?בן?\s*\d{1,2}\s+(?:נדקר|נדקרה|נפצע|נפצעה|נורה|נורתה)(?:\s+(?:למוות|קשה|באורח קשה|בינוני|באורח בינוני))?/;
+const HEBREW_CASUALTY_SECURITY_RE = /מחבל|פיגוע|לאומני|ביטחוני|צה"ל|חייל|שוטר|כוחות הביטחון|רקע (?:לאומני|ביטחוני)|נוטרל/;
+const ANTI_DRUG_EVENT_RE =
+  /\banti-?drug\s+(?:pledge|oath|campaign|rally|march|awareness|drive|walk|run)\b|\bdrug[- ](?:awareness|free)\s+(?:campaign|drive|rally|march|walk|week|programme|program)\b|\bnasha\s+mukt\b|\bsay no to drugs\b/i;
+const ANTI_DRUG_SECURITY_RE = /\b(?:cartel|smuggl\w*|trafficking|seiz\w*|border|narco-?terror\w*|bsf|drone[- ]dropped|cross-border|pakistan)\b/i;
+const ARAB_SECTOR_CRIME_RE =
+  /\b(?:separate\s+)?shootings?\s+in\s+(?:a\s+|the\s+)?(?:small\s+)?(?:negev\s+)?(?:bedouin|arab)\s+(?:town|city|village|community)\b|\b(?:arab|bedouin)\s+(?:community|sector|town)\s+(?:crime|violence|shootings?|murders?|killings?)\b|\bcrime wave\b[^.]{0,30}\b(?:arab|bedouin)\b|בחברה הערבית|ביישוב הבדואי/i;
+const PEPPER_SPRAY_RE = /\bpepper[- ]spray(?:ed)?\b|גז פלפל|ספריי פלפל/i;
+const AIRPORT_LOUNGE_RE = /\b(?:airline|airport|alliance|business[- ]class|vip)\b[^.]{0,40}\bl(?:o|a)unges?\b|\bl(?:o|a)unges?\b[^.]{0,40}\b(?:airport|terminal|star alliance|oneworld|skyteam)\b/i;
+const RELIGION_STATS_RE = /\blosing religion\b|\bmore religious than\b|\breligious (?:makeup|composition|affiliation) of\b/i;
+const ANIMAL_SAVE_RE =
+  /\b(?:saves?|saved|rescues?|rescued)\s+(?:an?\s+|the\s+)?(?:baby\s+)?(?:elephants?|whales?|dolphins?|turtles?|dogs?|cats?|deer|birds?|cows?|horses?|calf|calves)\b/i;
+const POLITICAL_WAR_ON_RE =
+  /\b(?:declares?|wages?|launches?)\s+(?:all-out\s+|total\s+)?war\s+on\s+(?:trump|biden|harris|vance|the gop|republicans|democrats|maga|the democrats|congress)\b/i;
+const ACCESSIBLE_CARE_RE = /\bbarrier-?free\b[^.]{0,60}\b(?:health\w*|medical|care|clinics?|hospitals?)\b|\b(?:health\w*|medical) care through\b[^.]{0,40}\bproject\b/i;
+const STOCK_ANALYSIS_RE =
+  /\((?:NYSE|NASDAQ|Nasdaq|AMEX|TSX|LSE)\s*:\s*[A-Z.]{1,6}\)|\bstock trades (?:below|above|at)\b|\b(?:cash pile|price target|buy rating|undervalued stock)\b/;
+const FAMILY_MURDER_SECURITY_RE = /\b(?:terror\w*|hate crime|antisemit\w*|jihad\w*|militants?|hamas|hezbollah|iran\w*|idf|soldiers?|hostages?|rocket|missile|airstrike)\b/i;
+const ARCHITECTURE_FEATURE_RE = /\barchitect(?:ure|ural|s)?\b|אדריכל(?:ות|ים|ית)?|건축 양식/i;
+const ARCHITECTURE_SECURITY_RE =
+  /\b(?:nuclear|missile|military|strike|airstrike|bomb\w*|regime|protest\w*|sanction\w*|irgc|attack\w*|war|bunker|tunnel|security|defen[cs]e|reconstruction|rebuild\w*)\b|גרעין|טיל|צבא|תקיפה|מלחמה|ביטחון/i;
 const BUS_TERROR_RE = /\b(?:terror\w*|ramming|stabbing|shooting|gunman|militants?|hamas|nationalist)\b/i;
 const HEBREW_LOCAL_CRIME_RE =
   /נעצר(?:ו|ה)? בחשד ל(?:תקיפת|גניבת|הצתת|שוד|הונאה|התעללות|מעשים מגונים|מעשה מגונה|ביצוע מעשים מגונים|עבירות מין|הטרדה מינית|אינוס)|מעשים מגונים|הותקפ(?:ו|ה)? (?:נהג|נהגת|נהגים)|הונאת ארנונה|ארנונה|גננת|גן ילדים|אשפוז פסיכיאטרי|מבנה חדש (?:ל|ב)|בית החולים|בתי החולים/;
@@ -527,9 +579,28 @@ export function classifyDomesticNonSecurityNoise(
   if (isNonStrategicCivilConstruction(t)) return "market";
   // 버스 기사 폭행 — 「Egged halts busses in Haifa's Bat Galim after teens assault driver」(14차 점검). 테러 낱말이 있으면 남긴다
   if (BUS_VIOLENCE_RE.test(t) && !BUS_TERROR_RE.test(t)) return "court";
+  // 29차 점검: Walla 국내 흉기·폭행(다툼·가족·버스기사), 미국 가족 살해, 이란 건축 소개
+  if (HEBREW_DOMESTIC_CRIME_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "court";
+  if (FAMILY_MURDER_RE.test(t) && !FAMILY_MURDER_SECURITY_RE.test(t)) return "court";
+  // 30차 점검: Walla 「일롯에서 20세 흉기 사망」「베르셰바 근처 27세 중상」 — 테러·안보 낱말 없는 개별 흉기·부상 속보는 지역 범죄다
+  if (HEBREW_LONE_CASUALTY_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t) && !HEBREW_BOMB_RE.test(t) && !HEBREW_CASUALTY_SECURITY_RE.test(t)) return "court";
+  // 30차 점검: 펀자브 농대 마약 반대 서약 — 계도 행사다(마약 밀수·카르텔·국경은 남긴다)
+  if (ANTI_DRUG_EVENT_RE.test(t) && !ANTI_DRUG_SECURITY_RE.test(t)) return "lifestyle";
+  // 31차 점검: 아랍·베두인 마을 총격, 통곡의 벽 랍비 최루액 폭행, 항공 라운지, 의회 종교 통계, 코끼리 구조, 국내 정치 「war on」, 장애인 의료 사업, 안보판의 종목 분석
+  if (ARAB_SECTOR_CRIME_RE.test(t) && !HEBREW_CASUALTY_SECURITY_RE.test(t) && !/\b(?:terror\w*|nationalist|idf|soldiers?|militants?)\b/i.test(t)) return "court";
+  if (PEPPER_SPRAY_RE.test(t) && !/\b(?:terror\w*|nationalist|hamas|palestinian)\b|מחבל|פיגוע|לאומני/i.test(t)) return "court";
+  if (AIRPORT_LOUNGE_RE.test(t)) return "lifestyle";
+  if (RELIGION_STATS_RE.test(t)) return "domestic-politics";
+  if (ANIMAL_SAVE_RE.test(t)) return "lifestyle";
+  if (POLITICAL_WAR_ON_RE.test(t)) return "domestic-politics";
+  if (ACCESSIBLE_CARE_RE.test(t) && !/\b(?:wounded|veterans?|soldiers?|frontline|front-line|shelling)\b/i.test(t)) return "health";
+  if (STOCK_ANALYSIS_RE.test(t)) return "market";
+  if (ARCHITECTURE_FEATURE_RE.test(t) && !ARCHITECTURE_SECURITY_RE.test(t)) return "lifestyle";
   // 낱말 풀이·옛 사건 사과 — 요약에 「전쟁」「쿠데타」가 붙어도 지금 일어난 안보 사건이 아니다(18차 점검)
   if (WORD_EXPLAINER_RE.test(t)) return "lifestyle";
   if (HISTORIC_APOLOGY_RE.test(t)) return "history";
+  // 38차 점검: 「nuclear war」 같은 군사 낱말이 붙은 과거 사건 회고 — 군사 낱말 검사보다 먼저 본다
+  if (HISTORIC_EVENT_RE.test(t) && RETROSPECTIVE_CUE_RE.test(t)) return "history";
   // 동물 구조·화석 발굴 — 「Tiny owl rescued … after New York car strike」의 strike, 「Jurassic Park」 같은 낱말이 군사 검사에 걸리기 전에 본다(19차 점검)
   if (ANIMAL_RESCUE_RE.test(t) || FOSSIL_RE.test(t)) return "lifestyle";
   if (CORPORATE_AWARD_RE.test(t)) return "lifestyle";
@@ -540,6 +611,18 @@ export function classifyDomesticNonSecurityNoise(
   if (HEBREW_RABIES_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "health";
   if (MUSIC_RELEASE_RE.test(t)) return "lifestyle";
   if (BOOK_PRIZE_RE.test(t)) return "lifestyle";
+  if (OBITUARY_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
+  // 29차 대비: 나이 없는 학자·예술인 부고(JPost 사해문서 학자), 크네세트 보건·교육 등 비안보 위원장 임명
+  if (NOTABLE_DIES_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
+  if (KNESSET_COMMITTEE_CHAIR_RE.test(t) && !KNESSET_SECURITY_COMMITTEE_RE.test(t)) return "domestic-politics";
+  if (HOTEL_DEV_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "market";
+  if (CELEB_INTERVIEW_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "lifestyle";
+  if (BRAND_EVENT_RE.test(t)) return "lifestyle";
+  if (TV_LISTING_RE.test(t)) return "lifestyle";
+  if (STOWAWAY_RE.test(t) && !OBITUARY_SECURITY_RE.test(t)) return "accident";
+  if (HEBREW_ATV_RE.test(t) && !HEBREW_ROAD_TERROR_RE.test(t)) return "accident";
+  if (WILDLIFE_RESCUE_RE.test(t)) return "lifestyle";
+  if (FOOD_FACTORY_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "market";
   if (SPEED_LIMIT_RE.test(t) && !DATA_CENTER_MILITARY_RE.test(t)) return "municipal";
   if (HERITAGE_RESTORE_RE.test(t) && !HERITAGE_WAR_RE.test(t)) return "history";
   if (LOCAL_RESCUE_RE.test(t)) return "accident";
@@ -616,6 +699,9 @@ export function noiseCategoryOf(item: { category?: string | null; publisher?: st
  * 지정학 목록에 올리지 않을 기사인가 — 국내 소음, 또는 스포츠·연예.
  * 스포츠·연예 판정은 예전에 속보(hero) 후보에만 걸려, 인도 크리켓 기사가 「검증됨」 목록에 남았다(2026-12-20).
  */
+const SOFT_SECTION_URL_RE =
+  /^https?:\/\/(?:www\.)?(?:jpost\.com|timesofisrael\.com|haaretz\.com|ynetnews\.com|israelnationalnews\.com)\/(?:diaspora|history|travel|food|lifestyle|culture|books|arts|health-and-wellness|judaism|american-politics|blogs?)\//i;
+
 export function isOffTopicNewsItem(item: {
   title?: string | null;
   titleKo?: string | null;
@@ -625,8 +711,11 @@ export function isOffTopicNewsItem(item: {
   publisher?: string | null;
   source?: string | null;
   feedTopic?: string | null;
+  link?: string | null;
 }): boolean {
   if (isDomesticNonSecurityNoise(newsNoiseBlob(item), noiseCategoryOf(item), item.feedTopic)) return true;
+  // 32차 점검: JPost /diaspora/·/history/·/travel/ 같은 생활·역사 섹션 글(나치 피신 인물기, 시인 재조명, 호텔 서평)은 안보판 기사가 아니다
+  if (item.feedTopic !== "economy" && SOFT_SECTION_URL_RE.test(item.link ?? "") && !hasHardConflictText(`${item.title ?? ""} ${item.summary ?? ""}`)) return true;
   const text = `${item.title ?? ""} ${item.summary ?? ""}`;
   // 스포츠 전문 매체(NDTV Sports 등)의 글은 종목 이름이 제목에 없어도 스포츠다(2026-12-23: 크리켓 선수 데뷔 기록 기사)
   if (isSportsOutletName(item.publisher) || isSportsOutletName(item.source)) {

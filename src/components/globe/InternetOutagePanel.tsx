@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { InternetOutage } from "@/lib/internetOutages";
+import { visibleInterval } from "@/lib/visibleInterval";
 import type { BgpCountrySnapshot } from "@/lib/bgpRouting";
 import { formatUtcFull, parseTime } from "@/lib/provenance";
 import {
@@ -94,10 +95,10 @@ export function InternetOutagePanel({
       void pull();
     };
     run();
-    const timer = window.setInterval(run, REFRESH_MS);
+    const stop = visibleInterval(run, REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [pull]);
 

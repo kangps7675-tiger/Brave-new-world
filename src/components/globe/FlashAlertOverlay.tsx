@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
 import { useLandingCurtainActive } from "@/lib/landingCurtainState";
+import { useFirstVisitTourActive } from "@/lib/firstVisitTourState";
 import { coordLabel } from "@/lib/dossier/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { formatMarketQuote } from "@/lib/flashBanner";
@@ -34,6 +35,8 @@ import {
   PHYSICAL_SIGNAL_CAVEAT,
 } from "@/lib/physicalAnomalyFlash";
 import { BaselineChip } from "@/components/globe/BaselineChip";
+import { BriefCardDownloadButton } from "@/components/globe/BriefCardDownloadButton";
+import { briefCardInputFromConvergence } from "@/lib/briefCardCanvas";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import {
   formatTickerChangePercent,
@@ -221,12 +224,17 @@ export function shouldRenderFlashAlertOverlay(input: {
   mobileBlocked: boolean;
   landingCurtainActive: boolean;
   suspended: boolean;
+  /**
+   * 첫 방문 투어가 열려 있는 동안 — 투어 말풍선과 같은 상단 가운데 자리라 배너·테두리를 그리지 않는다.
+   * (2026-12-30 실서버: 속보 배너가 투어 본문과 「다음」·「투어 스킵」을 가렸다)
+   */
+  firstVisitTourActive?: boolean;
   showEdge: boolean;
   showBanner: boolean;
 }): boolean {
   if (!input.mounted) return false;
   if (input.mobileBlocked) return false;
-  if (input.landingCurtainActive || input.suspended) return false;
+  if (input.landingCurtainActive || input.suspended || input.firstVisitTourActive) return false;
   return input.showEdge || input.showBanner;
 }
 
@@ -251,6 +259,8 @@ export function FlashAlertOverlay({
   const reducedMotion = useReducedMotion();
   const state = useSyncExternalStore(subscribeFlashAlert, getFlashAlertState, getFlashAlertState);
   const landingCurtainActive = useLandingCurtainActive();
+  /** 첫 방문 투어가 열려 있는 동안 — 투어 말풍선을 덮지 않게 배너·테두리·소리를 함께 잠시 내린다 */
+  const firstVisitTourActive = useFirstVisitTourActive();
   /**
    * 모바일(폰 · Compact 모바일 뷰포트 · 터치 · 모바일 UA · 네이티브 앱)에서는 Flash 경보를
    * 아예 그리지 않는다(2026-12-21 「1067에 flash 경보 빼주고」). 데스크톱은 그대로다.
@@ -284,9 +294,12 @@ export function FlashAlertOverlay({
         const first = soundedRef.current.values().next().value;
         if (first != null) soundedRef.current.delete(first);
       }
+      // 첫 방문 투어 중에는 배너를 숨기므로 소리도 내지 않는다 — id는 소비해 투어가 끝난 뒤 몰아 울리지 않는다.
+      // (첫 진입 30초 사운드 유예 `entrySoundGrace`는 그대로 그 모듈이 맡는다 — 여기서는 손대지 않는다)
+      if (firstVisitTourActive) continue;
       playFlashAlertSound(alert);
     }
-  }, [state.edge, state.banner, suspended, mobileFlashBlocked]);
+  }, [state.edge, state.banner, suspended, mobileFlashBlocked, firstVisitTourActive]);
 
   // ── 테두리 ────────────────────────────────────────────────────────
   const { edge, edgeSeq } = state;
@@ -382,6 +395,7 @@ export function FlashAlertOverlay({
       mobileBlocked: mobileFlashBlocked,
       landingCurtainActive,
       suspended,
+      firstVisitTourActive,
       showEdge,
       showBanner,
     })
@@ -1130,32 +1144,32 @@ export function BreakingFlashBanner({
       data-flash-convergence-tier={convergence ? convergence.tier : undefined}
       className={`breaking-banner-pop pointer-events-auto flex w-[min(36rem,calc(100vw-1.5rem))] items-start gap-2 px-3 py-2 ${
         physical
-          ? "rounded-[2px] border border-orange-300/70 border-l-4 border-l-[#fb923c] bg-cv-termBg/95 shadow-[0_0_28px_rgba(253,186,116,0.30),0_12px_32px_rgba(0,0,0,0.55)]"
+          ? "rounded-[2px] border border-orange-300/70 border-l-4 border-l-[#fb923c] bg-cv-termBg shadow-[0_0_28px_rgba(253,186,116,0.30),0_12px_32px_rgba(0,0,0,0.55)]"
           : convergence
           ? convergence.tier === "critical"
-            ? "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
-            : "rounded-[2px] border border-amber-400/60 border-l-4 border-l-[#f59e0b] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+            ? "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
+            : "rounded-[2px] border border-amber-400/60 border-l-4 border-l-[#f59e0b] bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.55)]"
           : retro
-          ? "rounded-[2px] border border-teal-400/55 border-l-4 border-l-[#2dd4bf] bg-cv-termBg/95 shadow-[0_0_28px_rgba(45,212,191,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+          ? "rounded-[2px] border border-teal-400/55 border-l-4 border-l-[#2dd4bf] bg-cv-termBg shadow-[0_0_28px_rgba(45,212,191,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
           : filing
-          ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+          ? "rounded-[2px] border border-cyan-400/55 border-l-4 border-l-[#22d3ee] bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
           : ruleAlert
-            ? "rounded-[2px] border border-sky-400/55 border-l-4 border-l-[#38bdf8] bg-cv-termBg/95 shadow-[0_0_28px_rgba(56,189,248,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+            ? "rounded-[2px] border border-sky-400/55 border-l-4 border-l-[#38bdf8] bg-cv-termBg shadow-[0_0_28px_rgba(56,189,248,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
             : allianceGrey
               ? allianceGrey.kind === "alliance_treaty_trigger"
                 ? allianceGrey.phase === "deescalation"
-                  ? "rounded-[2px] border border-emerald-400/60 border-l-4 border-l-[#34d399] bg-cv-termBg/95 shadow-[0_0_28px_rgba(52,211,153,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
-                  : "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg/95 shadow-[0_0_28px_rgba(239,68,68,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
-                : "rounded-[2px] border border-cyan-400/65 border-l-4 border-l-[#22d3ee] bg-cv-termBg/95 shadow-[0_0_28px_rgba(34,211,238,0.24),0_12px_32px_rgba(0,0,0,0.55)]"
+                  ? "rounded-[2px] border border-emerald-400/60 border-l-4 border-l-[#34d399] bg-cv-termBg shadow-[0_0_28px_rgba(52,211,153,0.22),0_12px_32px_rgba(0,0,0,0.55)]"
+                  : "rounded-[2px] border border-red-400/70 border-l-4 border-l-[#ef4444] bg-cv-termBg shadow-[0_0_28px_rgba(239,68,68,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+                : "rounded-[2px] border border-cyan-400/65 border-l-4 border-l-[#22d3ee] bg-cv-termBg shadow-[0_0_28px_rgba(34,211,238,0.24),0_12px_32px_rgba(0,0,0,0.55)]"
             : gold || session
-            ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg/95 shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
+            ? "rounded-[2px] border border-yellow-400/55 border-l-4 border-l-[#eab308] bg-cv-termBg shadow-[0_0_28px_rgba(234,179,8,0.28),0_12px_32px_rgba(0,0,0,0.55)]"
             : `border border-l-4 ${
                 surge
                   ? "border-violet-500/70 border-l-[#a855f7]"
                   : macro
                     ? "border-cv-termLine border-l-cv-info"
                     : "border-cv-termLine border-l-cv-danger"
-              } bg-cv-termBg/95 shadow-[0_12px_32px_rgba(0,0,0,0.65)]`
+              } bg-cv-termBg shadow-[0_12px_32px_rgba(0,0,0,0.65)]`
       }`}
     >
       <span
@@ -1246,6 +1260,21 @@ export function BreakingFlashBanner({
         ) : (
           <div className="min-w-0 text-left">{body}</div>
         )}
+        {convergence ? (
+          <div className="mt-1.5" data-flash-convergence-brief>
+            <BriefCardDownloadButton
+              input={briefCardInputFromConvergence({
+                convergence,
+                lat: alert.lat,
+                lng: alert.lng,
+                observedAt: alert.at,
+                source: en ? "CrossCheckGlobe convergence radar" : alert.source,
+                lang,
+              })}
+              lang={lang}
+            />
+          </div>
+        ) : null}
         {allianceGrey && alert.market?.url ? (
           <a
             href={alert.market.url}

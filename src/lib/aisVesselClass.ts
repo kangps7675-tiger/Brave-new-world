@@ -35,15 +35,29 @@ export function aisGenericClass(shipType: number | null | undefined): number | n
   return Math.floor(shipType / 10);
 }
 
+/** 35차 점검: MMSI가 200000000처럼 비었거나 국가 번호(MID 201~775)가 아니면 실제 함정 식별로 보지 않는다 */
+export function isPlausibleMmsi(mmsi: string | number | null | undefined): boolean {
+  const m = String(mmsi ?? "").trim();
+  if (!/^\d{9}$/.test(m)) return false;
+  if (/^(\d)\1{8}$/.test(m) || /^\d0{8}$/.test(m) || m === "123456789") return false;
+  const mid = Number(m.slice(0, 3));
+  // 0으로 시작하는 해안국·그룹 번호, 8·9로 시작하는 특수 번호는 개별 선박이 아니다
+  return mid >= 201 && mid <= 775;
+}
+
 export function classifyAisVessel(input: {
   shipType?: number | null;
   shipName?: string | null;
+  mmsi?: string | number | null;
 }): AisVesselCategory {
   const type = input.shipType ?? null;
+  if (input.mmsi != null && !isPlausibleMmsi(input.mmsi)) return "other";
   if (type === 35 || type === 55) return "military";
-  if (input.shipName && MILITARY_NAME.test(input.shipName)) return "military";
-
   const g = aisGenericClass(type);
+  // 35차 점검: 이름만으로 군함이라 하는 건 선종이 비었거나 특수선일 때만 — 「HAGLAND CARRIER」(화물선 70)·「PLAN B」(요트 37)가 군함으로 잡혔다
+  const nameCanDecide = g === null || g === 0 || g === 1 || g === 5 || g === 9 || (g === 3 && type !== 36 && type !== 37 && type !== 30);
+  if (nameCanDecide && input.shipName && MILITARY_NAME.test(input.shipName)) return "military";
+
   if (g === null) {
     // type 미수신 + 실선명 → 민간 후보(필터에서 commercial과 함께 취급)
     const name = input.shipName?.replace(/\s+/g, "") ?? "";

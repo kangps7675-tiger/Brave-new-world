@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KalshiMarket, KalshiPayload, KalshiSpreadMatch } from "@/lib/kalshi/types";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * Kalshi 목록과 Polymarket 짝 한 벌.
@@ -50,8 +51,7 @@ export function useKalshiFeed({ active, limit = 20 }: { active: boolean; limit?:
   useEffect(() => {
     if (!active) return undefined;
     if (Date.now() - lastPull.current > 60_000) void pull();
-    const timer = window.setInterval(() => void pull(), REFRESH_MS);
-    return () => window.clearInterval(timer);
+    return visibleInterval(() => void pull(), REFRESH_MS);
   }, [pull, active]);
 
   const byPolymarketId = useMemo(() => {

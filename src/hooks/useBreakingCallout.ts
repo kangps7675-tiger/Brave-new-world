@@ -6,6 +6,7 @@ import type { EventCallout } from "@/lib/eventCallout";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const PREF_KEY = "straitdesk-breaking-callout";
 
@@ -20,6 +21,8 @@ function readEnabled(): boolean {
 type Args = {
   liveua: readonly LiveuamapEvent[];
   ships: readonly StackItem[];
+  /** 속보 수신함 뉴스 — 전선 도시 함락만 콜아웃 후보로 본다 */
+  news?: readonly StackItem[];
   lang: LabelLanguage;
   /** 지금 지구본에 떠 있는 콜아웃의 id(없으면 null) */
   currentCalloutId: string | null;
@@ -33,7 +36,7 @@ type Args = {
  * 새 속보 자동 콜아웃. 규칙은 lib/breakingCallout(순수 코드)에 있고, 여기서는 시계·사용자 조작·저장된 끄기 설정만 이어 붙인다.
  * 사용자가 자동 콜아웃을 누르거나 닫으면 바로 끝나고, 사용자가 직접 연 콜아웃은 덮지 않는다.
  */
-export function useBreakingCallout({ liveua, ships, lang, currentCalloutId, openCallout, closeCallout, phone }: Args) {
+export function useBreakingCallout({ liveua, ships, news, lang, currentCalloutId, openCallout, closeCallout, phone }: Args) {
   const [enabled, setEnabledState] = useState(true);
   const [toast, setToast] = useState<EventCallout | null>(null);
   const tracker = useMemo(() => createBreakingTracker(lang), [lang]);
@@ -60,7 +63,7 @@ export function useBreakingCallout({ liveua, ships, lang, currentCalloutId, open
     [closeCallout],
   );
 
-  const candidates = useMemo(() => breakingCandidates(liveua, ships, lang), [liveua, ships, lang]);
+  const candidates = useMemo(() => breakingCandidates(liveua, ships, lang, news), [liveua, ships, lang, news]);
   useEffect(() => {
     tracker.ingest(candidates, Date.now());
   }, [tracker, candidates]);
@@ -94,7 +97,7 @@ export function useBreakingCallout({ liveua, ships, lang, currentCalloutId, open
 
   useEffect(() => {
     if (!enabled) return;
-    const id = window.setInterval(() => {
+    return visibleInterval(() => {
       if (document.visibilityState !== "visible") return;
       const foreign = !phone && idRef.current != null && idRef.current !== shownId.current;
       const action = tracker.tick(Date.now(), { foreign });
@@ -113,7 +116,6 @@ export function useBreakingCallout({ liveua, ships, lang, currentCalloutId, open
         seenOnGlobe.current = false;
       }
     }, 1000);
-    return () => window.clearInterval(id);
   }, [enabled, tracker, phone, openCallout, closeCallout]);
 
   const dismissToast = useCallback(() => {

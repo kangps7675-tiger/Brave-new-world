@@ -1,5 +1,6 @@
 "use client";
 
+import { OrgVideoStrip } from "@/components/globe/OrgVideoStrip";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useDialog } from "@/hooks/useDialog";
@@ -269,6 +270,14 @@ export function ThinkTankReaderSheet({
             </div>
           </div>
         </div>
+
+        <OrgVideoStrip
+          org={target.org}
+          title={target.title}
+          at={typeof target.publishedAt === "number" ? target.publishedAt : target.publishedAt ? Date.parse(target.publishedAt) : null}
+          en={en}
+          className="shrink-0 border-b px-4 py-2 sm:px-6"
+        />
 
         {/* 본문 — 불러온 문단 그대로, 아니면 솔직한 안내와 피드 요약 */}
         <div className="intel-scroll-y min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6" data-thinktank-reader-scroll>

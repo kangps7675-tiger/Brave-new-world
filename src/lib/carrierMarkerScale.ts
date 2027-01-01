@@ -41,16 +41,26 @@ export function carrierMarkerZoomScale(zoom: number): number {
 
 type CssVarTarget = { style: { setProperty(name: string, value: string): void } };
 
+/** 대상별 직전에 심은 값 — 같은 값이면 style.setProperty를 다시 부르지 않는다 */
+const lastApplied = new WeakMap<CssVarTarget, string>();
+
 /**
  * 지도 컨테이너에 zoom 배율을 CSS 변수로 심는다. `.carrier-marker-root`가 상속받아
  * `transform: scale(var(--carrier-marker-zoom-scale, 1))`을 건다.
  * zoom 이벤트는 프레임마다 오므로 React 상태·재렌더 없이 이 변수만 갱신한다.
+ * 저줌·원크기 구간처럼 배율이 일정한 구간에서는 직전 값과 같으므로 스타일 쓰기를 건너뛴다.
  */
 export function applyCarrierMarkerZoomScale(
   target: CssVarTarget | null | undefined,
   zoom: number,
 ): number {
   const scale = carrierMarkerZoomScale(zoom);
-  target?.style.setProperty(CARRIER_MARKER_ZOOM_SCALE_VAR, scale.toFixed(3));
+  if (target) {
+    const next = scale.toFixed(3);
+    if (lastApplied.get(target) !== next) {
+      lastApplied.set(target, next);
+      target.style.setProperty(CARRIER_MARKER_ZOOM_SCALE_VAR, next);
+    }
+  }
   return scale;
 }

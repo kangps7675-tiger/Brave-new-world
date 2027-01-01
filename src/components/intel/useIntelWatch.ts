@@ -23,6 +23,7 @@ import { newsTheaterFromCoords } from "@/lib/news/theaterMap";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { rememberVerdicts, useVisitBaseline } from "@/components/intel/visitSession";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /** 평가에 넣는 사건 수 상한 — 판정 계산이 사건마다 기사 풀을 훑기 때문이다 */
 export const INTEL_WATCH_CASE_LIMIT = 80;
@@ -49,10 +50,10 @@ function useJsonFeed<T>(url: string, pick: (payload: unknown) => T[] | null): Fe
       }
     };
     void load();
-    const t = window.setInterval(load, REFRESH_MS);
+    const stop = visibleInterval(load, REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(t);
+      stop();
     };
     // pick은 호출하는 쪽에서 고정 함수로 넘긴다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,10 +99,7 @@ export type IntelWatch = {
  */
 export function useIntelWatch(items: readonly StackItem[], newsPool: readonly NewsStreamItem[]): IntelWatch {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(t);
-  }, []);
+  useEffect(() => visibleInterval(() => setNow(Date.now()), 60_000), []);
 
   const naval = useJsonFeed("/api/naval-activity?lang=ko&limit=400", pickNaval);
   const exercises = useJsonFeed("/api/military-exercises", pickExercises);

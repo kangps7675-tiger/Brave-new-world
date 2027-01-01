@@ -395,7 +395,7 @@ export function CommodityPolymarketChart({ lang }: { lang: LabelLanguage }) {
       aria-label={aria}
       data-commodity-overlay-window
       data-commodity-overlay-symbol={focus.symbol}
-      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto max-h-[calc(100dvh-5rem)] w-auto max-w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[3px] border border-cv-line/60 bg-cv-bg/95 text-cv-text shadow-lg sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[26rem] ${zc("panel")}`}
+      className={`pointer-events-auto fixed inset-x-3 top-16 mx-auto max-h-[calc(100dvh-5rem)] w-auto max-w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[3px] border border-cv-line/60 bg-cv-bg text-cv-text shadow-lg sm:inset-x-auto sm:right-6 sm:top-24 sm:mx-0 sm:w-[26rem] ${zc("panel")}`}
     >
       <div className={`flex items-start justify-between gap-2 border-b ${DESK_HAIRLINE} bg-cv-layer/60 px-2.5 py-1.5`}>
         <div className="min-w-0">

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useDialog } from "@/hooks/useDialog";
+import { useOfficialVideos } from "@/hooks/useOfficialVideos";
+import { pickLiveOfficialVideos } from "@/lib/officialVideoToIntel";
 import { SilenceDetectionCard } from "./SilenceDetectionCard";
 import { useSilenceDetection } from "./hooks/useSilenceDetection";
 import { zc } from "@/lib/uiStack";
@@ -179,7 +181,6 @@ export type CrinkWatchWindowProps = {
   initialTab?: CrinkTab;
   onFlyTo?: (lat: number, lng: number, altitude?: number) => void;
   onShowRange?: (request: CrinkRangeRequest) => void;
-  onOpenDeepReport?: (issueId: string) => void;
   onOpenLeadershipPerson?: (leaderId: string) => void;
   onOpenMarkets?: () => void;
 };
@@ -551,14 +552,12 @@ function CardTile({
   en,
   now,
   onOpen,
-  onDeep,
   onPlayVideo,
 }: {
   view: CrinkCardView;
   en: boolean;
   now: number;
   onOpen: () => void;
-  onDeep?: () => void;
   onPlayVideo?: (video: IntelVideo) => void;
 }) {
   const { card } = view;
@@ -624,11 +623,6 @@ function CardTile({
                 {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videos.length}
               </button>
             ) : null}
-            {onDeep ? (
-              <button type="button" onClick={onDeep} data-crink-deep={card.id} className={FOCUSABLE_BTN}>
-                {en ? "Deep report" : "심층 보고서로 분석"}
-              </button>
-            ) : null}
             <button type="button" onClick={onOpen} data-crink-open={card.id} className={FOCUSABLE_BTN}>
               {en ? "Open" : "자세히"}
             </button>
@@ -644,14 +638,12 @@ function DiplomacyTile({
   en,
   now,
   onOpen,
-  onDeep,
   onPlayVideo,
 }: {
   view: CrinkDiplomacyView;
   en: boolean;
   now: number;
   onOpen: () => void;
-  onDeep?: () => void;
   onPlayVideo?: (video: IntelVideo) => void;
 }) {
   const { card } = view;
@@ -719,11 +711,6 @@ function DiplomacyTile({
                 aria-label={en ? `Play video (${videos.length})` : `영상 재생 (${videos.length}편)`}
               >
                 {en ? INTEL_VIDEO_LABEL.en : INTEL_VIDEO_LABEL.ko} {videos.length}
-              </button>
-            ) : null}
-            {onDeep ? (
-              <button type="button" onClick={onDeep} data-crink-deep={card.id} className={FOCUSABLE_BTN}>
-                {en ? "Deep report" : "심층 보고서로 분석"}
               </button>
             ) : null}
             <button type="button" onClick={onOpen} data-crink-open={card.id} className={FOCUSABLE_BTN}>
@@ -911,15 +898,6 @@ function LeadershipStrip({
         })}
       </div>
     </div>
-  );
-}
-
-function DeepButton({ onClick, en }: { onClick?: () => void; en: boolean }) {
-  if (!onClick) return null;
-  return (
-    <button type="button" onClick={onClick} data-crink-deep-action className={FOCUSABLE_BTN}>
-      {en ? "Analyze in deep report" : "심층 보고서로 분석"}
-    </button>
   );
 }
 
@@ -1691,7 +1669,6 @@ export function CrinkWatchWindow({
   initialTab,
   onFlyTo,
   onShowRange,
-  onOpenDeepReport,
   onOpenLeadershipPerson,
   onOpenMarkets,
 }: CrinkWatchWindowProps) {
@@ -1704,6 +1681,12 @@ export function CrinkWatchWindow({
   const [missileSpecId, setMissileSpecId] = useState<string>(CRINK_MISSILE_SITES[0]?.specIds[0] ?? "");
   const [video, setVideo] = useState<IntelVideo | null>(null);
   const [videoOnly, setVideoOnly] = useState(false);
+  // 공식 채널 최신 업로드(국방부·NATO·IAEA·UN·EU 집행위) — 창이 열려 있는 동안만 읽는다
+  const liveOfficialItems = useOfficialVideos(open);
+  const liveVideos = useMemo(
+    () => pickLiveOfficialVideos(liveOfficialItems, situationRoomVideos()),
+    [liveOfficialItems],
+  );
   // 화약고 사전 준비 체크리스트의 「전쟁사 반례 대조」 — 그 화약고 프리셋으로 전쟁사 창을 연다
   const [warHistoryPreset, setWarHistoryPreset] = useState<
     (PrepositioningWarHistoryPreset & { key: string }) | null
@@ -1783,7 +1766,6 @@ export function CrinkWatchWindow({
 
   const openCard = (id: string) => setFocus({ kind: "card", id });
   const openDiplomacy = (id: string) => setFocus({ kind: "diplomacy", id });
-  const deep = (issueId: string) => onOpenDeepReport?.(issueId);
   const openEspionageCard = (cardId: string) => {
     openEspionage({ cardId });
     onClose();
@@ -1799,12 +1781,17 @@ export function CrinkWatchWindow({
 
   /** 영상 카드 줄 — 요약 탭에서는 가로 스크롤, 「영상만」에서는 격자 */
   function renderVideoStrip(full = false) {
-    const videos = situationRoomVideos();
+    const videos = [...liveVideos, ...situationRoomVideos()];
     return (
       <section className={full ? "p-3" : "mt-3"} data-crink-videos>
         <h3 className="mb-1.5 font-mono text-micro font-semibold uppercase tracking-[0.1em]" style={{ color: TERM.cyan }}>
           {en ? "Video · official agencies & public-domain clips" : "영상 · 공식 기관 · 퍼블릭 도메인 클립"}
           <span className="ml-2 text-cv-termMuted">{videos.length}</span>
+          {liveVideos.length > 0 ? (
+            <span className="ml-2 text-cv-termMuted" data-crink-videos-live={liveVideos.length}>
+              {en ? `latest official uploads ${liveVideos.length}` : `최신 공식 업로드 ${liveVideos.length}`}
+            </span>
+          ) : null}
         </h3>
         <div
           className={
@@ -1823,6 +1810,11 @@ export function CrinkWatchWindow({
           {en
             ? "Clips play from Wikimedia Commons with preload=none; YouTube opens on click via youtube-nocookie.com."
             : "클립은 Wikimedia Commons에서 preload=none으로 재생하고, YouTube는 클릭할 때 youtube-nocookie.com으로 엽니다."}
+          {liveVideos.length > 0
+            ? en
+              ? " Latest uploads from official channels come first and refresh about every 10 minutes."
+              : " 공식 채널의 최신 업로드가 앞에 오고 10분쯤마다 새로 받습니다."
+            : ""}
         </p>
       </section>
     );
@@ -1993,7 +1985,6 @@ export function CrinkWatchWindow({
                     {en ? "Missile range view" : "미사일 사거리 보기"}
                   </button>
                 ) : null}
-                <DeepButton onClick={onOpenDeepReport ? () => deep(card.issueId) : undefined} en={en} />
               </div>
             </div>
 
@@ -2152,7 +2143,6 @@ export function CrinkWatchWindow({
                     {en ? "Open markets · lead-lag radar" : "폴리마켓 · 시차 레이더 열기"}
                   </button>
                 ) : null}
-                <DeepButton onClick={onOpenDeepReport ? () => deep(card.issueId) : undefined} en={en} />
               </div>
             </div>
             <div className="rounded-[2px] border border-cv-termLine bg-cv-termPanel p-3">
@@ -2347,7 +2337,6 @@ export function CrinkWatchWindow({
                   {en ? "Open card" : "카드 열기"}
                 </button>
                 <GlobeButton onClick={onFlyTo ? () => onFlyTo(card.lat, card.lng, 0.6) : undefined} en={en} />
-                <DeepButton onClick={onOpenDeepReport ? () => deep(card.issueId) : undefined} en={en} />
               </div>
               <p className="font-mono text-micro leading-relaxed text-cv-termMuted">{safetyNote(en)}</p>
             </div>
@@ -2576,7 +2565,6 @@ export function CrinkWatchWindow({
                   en={en}
                   now={board.generatedAt}
                   onOpen={() => openCard(v.card.id)}
-                  onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                   onPlayVideo={setVideo}
                 />
               ))}
@@ -2614,7 +2602,6 @@ export function CrinkWatchWindow({
                 en={en}
                 now={board.generatedAt}
                 onOpen={() => openCard(v.card.id)}
-                onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                 onPlayVideo={setVideo}
               />
             ))}
@@ -2895,7 +2882,6 @@ export function CrinkWatchWindow({
                 {en ? "Polymarket · lead-lag radar" : "폴리마켓 · 시차 레이더"}
               </button>
             ) : null}
-            <DeepButton onClick={onOpenDeepReport ? () => deep("crink-bloc") : undefined} en={en} />
           </div>
         </div>
 
@@ -2931,7 +2917,6 @@ export function CrinkWatchWindow({
                         en={en}
                         now={board.generatedAt}
                         onOpen={() => openDiplomacy(v.card.id)}
-                        onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                         onPlayVideo={setVideo}
                       />
                     ))}
@@ -2974,7 +2959,6 @@ export function CrinkWatchWindow({
                 en={en}
                 now={board.generatedAt}
                 onOpen={() => openCard(v.card.id)}
-                onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                 onPlayVideo={setVideo}
               />
             ))}
@@ -3068,7 +3052,6 @@ export function CrinkWatchWindow({
                 en={en}
                 now={board.generatedAt}
                 onOpen={() => openCard(v.card.id)}
-                onDeep={onOpenDeepReport ? () => deep(v.card.issueId) : undefined}
                 onPlayVideo={setVideo}
               />
             ))}

@@ -175,7 +175,7 @@ describe("상황실 ⑦ 말 vs 돈 이중 장부 탭 SSR — 모바일·데스�
     // 상황실 창은 모바일(더보기→상황실)과 데스크톱이 같은 컴포넌트를 쓴다
     const mobileMore = read("../mobile/MobileMoreTab.tsx");
     expect(mobileMore).toContain("onOpenCrinkWatch");
-    const dashboard = read("../GlobeDashboard.tsx");
+    const dashboard = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     expect(dashboard).toContain("<CrinkWatchWindow");
   });
 

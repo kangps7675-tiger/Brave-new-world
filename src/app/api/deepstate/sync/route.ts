@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
 import { authorizeCronRequest } from "@/lib/auth/cronAuth";
 import { NO_STORE_HEADERS } from "@/lib/httpCacheHeaders";
+import { isDeepstateEnabled } from "@/lib/licensedSources";
 import { refreshOccupiedSnapshot } from "@/lib/deepstate/refreshOccupied";
 
 export const runtime = "nodejs";
@@ -17,6 +18,13 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "unauthorized" },
       { status: 401, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  if (!isDeepstateEnabled()) {
+    return NextResponse.json(
+      { ok: true, skipped: true, note: "DeepState off — usage permission not obtained" },
+      { headers: NO_STORE_HEADERS },
     );
   }
 

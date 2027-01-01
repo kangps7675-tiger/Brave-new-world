@@ -82,13 +82,13 @@ describe("랜딩 사운드 잠금이 모든 지구본 소리 경로에 걸려 �
     expect(curtain).toContain("releaseSound();");
   });
 
-  it("랜딩 영상은 항상 무음으로 자동재생·무한 루프하고, 배경 음악은 Web Audio 무결점 루프 토글로만 켠다", () => {
+  it("랜딩 히어로는 영상 없이 ISS 정지 컷이고, 배경 음악은 Web Audio 무결점 루프 토글로만 켠다", () => {
     const gate = read("src/components/LanguageGateOverlay.tsx");
-    expect(gate).toContain("autoPlay");
-    expect(gate).toContain("muted");
-    expect(gate).toContain("loop");
-    expect(gate).toContain("playsInline");
-    // 영상 요소는 절대 소리를 내지 않는다 — 토글은 Web Audio 루프(LandingLoopAudio)를 켠다
+    // 2026-12-31 — 360° 지구본 영상이 빠지고 ISS 정지 컷이 히어로 배경을 맡는다
+    expect(gate).not.toContain("<video");
+    expect(gate).not.toContain("autoPlay");
+    expect(gate).toContain("data-landing-iss-hero");
+    // 영상 요소는 없다 — 「영상 소리」 토글은 Web Audio 루프(LandingLoopAudio)를 켠다
     expect(gate).not.toContain("video.muted = !videoSoundOn;");
     expect(gate).toContain("new LandingLoopAudio({ gain: LANDING_VIDEO_VOLUME })");
     expect(gate).toContain("export const LANDING_VIDEO_VOLUME = 0.4;");

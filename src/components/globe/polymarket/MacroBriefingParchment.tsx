@@ -262,6 +262,8 @@ export function MacroBriefingParchment({
       onContinue={onClose}
       playUnfoldSound
       bodyExtra={reportBody}
+      newsFlashFont
+      blackInk
       titleId="macro-briefing-title"
       zIndexClass={zc("alert")}
     />

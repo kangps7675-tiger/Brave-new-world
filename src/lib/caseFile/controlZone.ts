@@ -1,12 +1,13 @@
 /**
  * 사건 날짜 기준 통제 구역 — DeepState Map 이력 스냅샷.
  * 사건 시각 직전 스냅샷에서 지점이 점령지 폴리곤 안인지, 경계까지 몇 km인지 계산한다.
- * 우크라이나 전선은 DeepState 이력, 그 밖의 전장(예멘·이란·레바논·이스라엘-팔레스타인)은
+ * DEEPSTATE_ENABLED=1이면 우크라이나 전선은 DeepState 이력, 그 밖(꺼져 있으면 우크라이나도)(예멘·이란·레바논·이스라엘-팔레스타인)은
  * LiveUA 통제면 최신 스냅샷 1장으로 판별한다 (이력이 없어 최근 사건만 허용).
  */
 
 import type { MultiPolygon, Polygon, Position } from "geojson";
 import { deepstateToOccupiedGeoJson } from "@/lib/deepstate/toOccupiedGeoJson";
+import { isDeepstateEnabled } from "@/lib/licensedSources";
 import { isInUkraineFrontTheater } from "@/lib/ukraineFrontGeojson";
 import theaterLand from "@/data/ukraineTheaterLand.json";
 import { liveuaControlRegionsAt } from "@/lib/liveuamap/controlBounds";
@@ -165,6 +166,8 @@ export async function freezeControlZoneEvidence(
   if (!isLandOrCoastal(place.lng, place.lat)) {
     return { error: "해상 지점에는 통제 구역 증거를 붙일 수 없습니다 (육지·해안 3km 이내만 지원)" };
   }
+  // DeepState 이력은 사용 허락이 있을 때만 부른다. 없으면 LiveUA 최신 통제면으로 판별한다.
+  if (!isDeepstateEnabled()) return freezeLiveuaControlEvidence(incident);
   const incidentIso = new Date(Date.parse(occurredAt)).toISOString();
 
   const entries = await historyEntries();

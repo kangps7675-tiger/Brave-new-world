@@ -48,8 +48,11 @@ export function ExitLinks({
     <>
       {links.map((link) => {
         const isExit = link.kind === "exit";
+        // 나가기는 문서를 새로 연다. 지구본(`/?enter=1`)에서 `/`로 클라이언트 이동하면
+        // 부트 로더가 다시 마운트되지 않아 첫 화면 랜딩이 뜨지 않는다.
+        const Anchor = isExit ? "a" : Link;
         return (
-          <Link
+          <Anchor
             key={link.target}
             href={link.href}
             className={isExit && exitLinkClassName ? exitLinkClassName : linkClassName}
@@ -59,7 +62,7 @@ export function ExitLinks({
           >
             {link.arrow === "start" ? <span aria-hidden="true">← </span> : null}
             {exitLabel(link, lang)}
-          </Link>
+          </Anchor>
         );
       })}
     </>

@@ -69,6 +69,8 @@ export type IngestEnv = {
   TELEGRAM_INGEST_ENABLED?: string;
   /** MarineTraffic exportvessels API key */
   MARINETRAFFIC_API_KEY?: string;
+  /** 1일 때만 MarineTraffic을 부른다(사용 허락을 받은 경우) */
+  MARINETRAFFIC_ENABLED?: string;
   MarineTraffic_API_KEY?: string;
   /** ADS-B Exchange gateway key (?ì¼ë©?adsb.fi ?¤í?°ì´?? */
   ADSBEXCHANGE_API_KEY?: string;

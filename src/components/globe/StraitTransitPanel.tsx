@@ -101,7 +101,7 @@ export function StraitTransitPanel({ lang, snapshot, onClose, onGoToLocation }: 
     <section
       aria-label={en ? "Strait transit drop index" : "해협 통과량 급감 지수"}
       data-strait-transit-panel
-      className="pointer-events-auto overflow-hidden rounded-[2px] border border-cv-termLine/60 bg-cv-termBg/95 text-cv-termText shadow-lg"
+      className="pointer-events-auto overflow-hidden rounded-[2px] border border-cv-termLine/60 bg-cv-termBg text-cv-termText shadow-lg"
     >
       <header className="flex items-center justify-between gap-2 border-b border-cv-termLine/40 bg-cv-termPanel/60 px-2.5 py-1.5">
         <h3 className="flex min-w-0 items-center gap-1.5 font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">

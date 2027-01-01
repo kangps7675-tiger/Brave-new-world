@@ -41,7 +41,7 @@ export const MILITARY_MOVEMENT_KIND_LABEL: Record<MilitaryMovementKind, { ko: st
 
 /** 군사 주체 — 이게 있어야 군사동향으로 본다 */
 const MILITARY_ACTOR =
-  /\b(?:military|forces?|troops?|soldiers?|army|navy|naval|air ?force|air ?base|marines?|paratroopers?|warships?|warship|destroyer|frigate|corvette|carrier(?: strike group| group)?|aircraft carrier|submarines?|nuclear submarine|ssbn|ssn|bombers?|fighter jets?|fighter aircraft|warplanes?|aircraft|helicopters?|drones?|missiles?|ballistic missile|cruise missile|hypersonic|air defen[cs]e|missile defen[cs]e|defen[cs]e ministry|ministry of defen[cs]e|pentagon|kremlin|nato|pla\b|irgc|kpa\b|jsdf\b|idf\b|coast ?guard|garrison|corps|brigade|division|battalion|regiment|squadron|flotilla|fleet|command(?:er)?|joint chiefs|general staff|military drill|air ?raid|airspace|no-?fly|naval exercise|live[- ]fire|war games?|wargames?)\b|군사|군대|병력|장병|부대|여단|사단|군단|대대|연대|함정|구축함|호위함|항모|항공모함|잠수함|전투기|폭격기|군용기|미사일|탄도미사일|순항미사일|방공|국방부|합참|합동참모|참모부|사령부|함대|전대|기지|해군|육군|공군|해병대|예비군|민방위|적군|아군|여단급|사단급|군수|군비|군용|군사훈련|군사동향|군사행동|군사력|군부/i;
+  /\b(?:military|forces?|troops?|soldiers?|army|navy|naval|air ?force|air ?base|marines?|paratroopers?|warships?|warship|destroyer|frigate|corvette|carrier(?: strike group| group)?|aircraft carrier|submarines?|nuclear submarine|ssbn|ssn|bombers?|fighter jets?|fighter aircraft|warplanes?|(?:military|combat|fighter|bomber|transport|reconnaissance|naval|navy|air ?force|attack|strike|patrol|stealth|unmanned|tanker|carrier[- ]based)\s+(?:aircraft|planes?)|helicopters?|drones?|missiles?|ballistic missile|cruise missile|hypersonic|air defen[cs]e|missile defen[cs]e|defen[cs]e ministry|ministry of defen[cs]e|pentagon|kremlin|nato|pla\b|irgc|kpa\b|jsdf\b|idf\b|coast ?guard|garrison|corps|brigade|division|battalion|regiment|squadron|flotilla|fleet|(?:indo-?pacific|central|european|african|northern|southern|space|cyber|strategic|transportation|special\s+operations|homeland|air\s?force|navy|army|marine|joint|unified|combatant|military|regional|theater|high)\s+command(?:er|ers)?|joint chiefs|general staff|military drill|air ?raid|airspace|no-?fly|naval exercise|live[- ]fire|war games?|wargames?)\b|군사|군대|병력|장병|(?:군사|작전|전투|기동|특수|공수|해병|포병|기갑|방공|미사일|드론|용병|러시아|우크라이나|중국|북한|이스라엘|반군|무장|해외|주둔|국경)\s?부대|부대\s?(?:전개|이동|배치|증원|철수|재배치|편성|개편|창설|해체)|여단|사단|군단|대대|연대|함정|구축함|호위함|항모|항공모함|잠수함|전투기|폭격기|군용기|미사일|탄도미사일|순항미사일|방공|국방부|합참|합동참모|참모부|사령부|함대|전대|(?:군사|공군|해군|미사일|방공|주둔|전진|해외|작전|연합|미군|러시아군|중국군|우크라이나군|이스라엘군|해병|드론|무기|병참|보급)\s?기지|기지\s?(?:재배치|이전|증설|확장|폐쇄|착공|건설|공격|피격|타격)|해군|육군|공군|해병대|예비군|민방위|적군|아군|여단급|사단급|군수|군비|군용|군사훈련|군사동향|군사행동|군사력|군부/i;
 
 /** 움직임·활동 — 이게 있어야 군사동향으로 본다 */
 const MOVEMENT_ACTIVITY =
@@ -115,10 +115,11 @@ export function classifyMilitaryMovementSignal(input: {
 
   // 국내 잡음만 있고 군사 움직임 낱말이 따로 없으면 거른다 —
   // 군사 주체·움직임이 둘 다 있어도 선거·시장 낱말만 있는 기사는 군사동향이 아니다.
+  // 면제는 «실제 군사 사건» 낱말이 함께 있을 때만 — 주체 낱말(military·aircraft·기지…)만으로는 면제하지 않는다.
   const noise = matchUnique(DOMESTIC_NOISE, text);
   if (noise.length > 0) {
-    const militarySpecific = /\b(?:deploy(?:s|ed|ment)?|exercise(?:s|d)?|drill(?:s|ed)?|missile|warship|carrier|submarine|troops|forces|aircraft|drone|fleet|patrol|strait|airspace|airstrike|air strike)\b|전개|파병|증파|훈련|미사일|함정|항모|잠수함|병력|부대|전투기|드론|함대|순찰|영공|공습/i;
-    if (!militarySpecific.test(text)) {
+    const realMilitaryEvent = /\b(?:deploy(?:s|ed|ment)?|exercise(?:s|d)?|drill(?:s|ed)?|missile\s+(?:test|launch|fired)|test[- ]fire[ds]?|warships?\s+(?:sail|deploy|transit)|submarine\s+(?:transit|deploy|patrol)|troops?\s+(?:move|deploy|withdraw|advance)|airstrike|air strike|patrol|strait transit|airspace violation|live[- ]fire|mobiliz\w*|mobilis\w*|reinforc\w*|force posture|wargames?|war games?)\b|파병|증파|훈련|시험\s?발사|미사일\s?발사|함정\s?(?:이동|출항|배치|전개)|병력\s?(?:이동|전개|증파|철수|배치)|순찰|초계|영공\s?침범|공습|실사격|합동\s?훈련|기동\s?훈련/i;
+    if (!realMilitaryEvent.test(text)) {
       return { isMilitaryMovement: false, kind: null, matched: [] };
     }
   }

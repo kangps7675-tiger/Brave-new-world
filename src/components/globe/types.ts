@@ -72,6 +72,7 @@ export type Selection =
   | { kind: "firms-fire"; item: FirmsFire }
   | { kind: "chokepoint"; item: StaticPoint }
   | { kind: "static-infra"; item: StaticPoint }
+  | { kind: "war-event"; item: import("@/lib/warEventDetail").WarEventDetail }
   | { kind: "news-insight"; item: NewsInsightSelectionItem };
 
 export type AnalysisSelection = Exclude<
@@ -129,7 +130,12 @@ export type PolygonLayerFeature =
 
 export type GlobePoint = ScoredEvent & { markerId: string; displayKind: "event" };
 
-export type StaticGlobePoint = StaticPoint & { markerId: string; displayKind: "static" };
+export type StaticGlobePoint = StaticPoint & {
+  markerId: string;
+  displayKind: "static";
+  /** 저줌 라벨 겹침 정리에서 밀린 라벨 — 마커·아이콘은 두고 이름만 숨긴다 */
+  hideLabel?: boolean;
+};
 
 export type MilGlobePoint = MilitaryAircraft & { markerId: string; displayKind: "mil" };
 
@@ -264,6 +270,29 @@ export type EuropeDroneIncidentHtmlMarker = EuropeDroneIncident &
   ProvenanceFields & {
   markerId: string;
   displayKind: "europe-drone-incident";
+};
+
+/**
+ * 교차확인 링 — FIRMS 위성 열감지와 보도 사건이 실제로 25km · 24시간 안에 겹친 지점.
+ * 얇은 아이보리/금색 링 하나만 그리고, 겹침이 없으면 아예 만들지 않는다(가짜 0건).
+ */
+export type FirmsCrossCheckHtmlMarker = {
+  markerId: string;
+  displayKind: "firms-crosscheck";
+  lat: number;
+  lng: number;
+  fireId: string;
+  eventId: string;
+  headingKo: string;
+  headingEn: string;
+  title: string;
+  sourceName: string | null;
+  sourceUrl: string | null;
+  distanceKm: number;
+  hoursApart: number;
+  acqDate: string | null;
+  acqTime: string | null;
+  eventAt: string | null;
 };
 
 export type { ConflictEventHtmlMarker };
@@ -430,6 +459,7 @@ export type GlobeDisplayPoint =
   | RussiaStrikeIncidentHtmlMarker
   | EuropeDroneIncidentHtmlMarker
   | ConflictEventHtmlMarker
+  | FirmsCrossCheckHtmlMarker
   | ReconSatelliteMarker
   | TelegramNeonMarker;
 
@@ -464,6 +494,7 @@ export type HtmlOverlayMarker =
   | RussiaStrikeIncidentHtmlMarker
   | EuropeDroneIncidentHtmlMarker
   | ConflictEventHtmlMarker
+  | FirmsCrossCheckHtmlMarker
   | NewfeedsAttackGlobePoint
   | UkraineTheaterIntensityGlobePoint
   | NewsStreamNeonMarker

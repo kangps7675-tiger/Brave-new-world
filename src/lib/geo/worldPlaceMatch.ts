@@ -108,6 +108,10 @@ const CITY_ALIAS: Record<string, string> = {
   Lviv: "Lvov",
   Odesa: "Odessa",
   Kharkov: "Kharkiv",
+  // 38차 점검: 흔한 영문 표기 Zaporizhzhia가 사전 표기(Zaporizhzhya)와 달라 도시로 안 잡혔다
+  Zaporizhzhia: "Zaporizhzhya",
+  Zaporizhia: "Zaporizhzhya",
+  Zaporozhye: "Zaporizhzhya",
   Rangoon: "Yangon",
   Saigon: "Ho Chi Minh City",
   Chattogram: "Chittagong",
@@ -334,6 +338,21 @@ function mentionScore(text: string, index: number, length: number): number {
 
 type Candidate = { row: CityRow; index: number; score: number; metonym: boolean };
 
+/**
+ * 38차 점검: 키이우 인디펜던트의 자포리자 기사가 「a Detroit-sized city」 때문에 디트로이트에,
+ * 메두자의 아르메니아 기사가 헬싱키에 찍혔다. 크기·모양을 빗댄 언급과 도시 이름이 붙은 조약·기구 이름은 장소가 아니다.
+ */
+const COMPARISON_AFTER_RE = /^(?:-|\s)?(?:sized?|style|like|esque|type)\b/i;
+const COMPARISON_BEFORE_RE = /\b(?:size of|as big as|as large as|bigger than|smaller than|larger than|the scale of)\s+(?:the\s+)?(?:city of\s+)?$/i;
+const NAMED_INSTITUTION_AFTER_RE =
+  /^\s+(?:Final Act|Accords?|Agreement|Protocol|Process|Commission|Committee|Convention|Declaration|Treaty|Format|Group|Summit|Principles|Syndrome|Watch|Times|Post|Herald|University)\b/;
+
+function isFigurativeCityMention(text: string, index: number, length: number): boolean {
+  const before = text.slice(Math.max(0, index - 30), index);
+  const after = text.slice(index + length, index + length + 30);
+  return COMPARISON_AFTER_RE.test(after) || COMPARISON_BEFORE_RE.test(before) || NAMED_INSTITUTION_AFTER_RE.test(after);
+}
+
 function bestCityIn(text: string): Candidate | null {
   cities();
   const candidates: Candidate[] = [];
@@ -343,6 +362,7 @@ function bestCityIn(text: string): Candidate | null {
     if (AMBIGUOUS_CITY.has(rowName)) return;
     const idx = findWord(text, display);
     if (idx < 0) return;
+    if (isFigurativeCityMention(text, idx, display.length)) return;
     candidates.push({
       row,
       index: idx,

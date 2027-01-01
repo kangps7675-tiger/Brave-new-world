@@ -96,17 +96,21 @@ export function useNavalActivityLayer(opts: {
     [items, lang],
   );
 
-  return {
-    items,
-    markers,
-    counts: payload?.counts ?? null,
-    warningScan: payload?.warningScan ?? null,
-    sources: payload?.sources ?? null,
-    dataAsOf: payload?.dataAsOf ?? null,
-    fetchedAt: payload?.fetchedAt ?? null,
-    note: payload?.note ?? null,
-    status,
-    failedAt,
-    refresh: load,
-  };
+  // 렌더마다 새 객체를 돌려주면 이 값을 받는 memo(하단 뉴스 시트)·useMemo가 매번 풀린다
+  return useMemo(
+    () => ({
+      items,
+      markers,
+      counts: payload?.counts ?? null,
+      warningScan: payload?.warningScan ?? null,
+      sources: payload?.sources ?? null,
+      dataAsOf: payload?.dataAsOf ?? null,
+      fetchedAt: payload?.fetchedAt ?? null,
+      note: payload?.note ?? null,
+      status,
+      failedAt,
+      refresh: load,
+    }),
+    [items, markers, payload, status, failedAt, load],
+  );
 }

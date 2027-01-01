@@ -11,6 +11,7 @@ import {
 import { FRONT_CHIPS, type FrontChipId } from "@/lib/mobileApp/frontChips";
 import { haptic } from "@/lib/mobileApp/haptics";
 import { MT } from "@/components/mobile/mobileTerminal";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const PAPER = MT.bg;
 const MUTED = MT.text3;
@@ -95,8 +96,7 @@ export function MobileFrontStrip({
   const [clock, setClock] = useState(() => nowProp ?? Date.now());
   useEffect(() => {
     if (nowProp != null) return;
-    const t = window.setInterval(() => setClock(Date.now()), 60_000);
-    return () => window.clearInterval(t);
+    return visibleInterval(() => setClock(Date.now()), 60_000);
   }, [nowProp]);
   const now = nowProp ?? clock;
 

@@ -34,6 +34,7 @@ import type { OfficialRecord } from "@/lib/officialRecords";
 import type { DscaFmsFeedPayload } from "@/lib/dscaFms";
 import { loadStockTickers } from "@/lib/stockTickersClient";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 교차 조건 경보 감시자 — 켜 둔 규칙을 폴링마다 판정하고, 처음 맞선 순간 한 번 Flash를 세운다.
@@ -197,8 +198,8 @@ export function ConditionalAlertsWatcher({
   // 규칙이 바뀌면 바로 한 번 판정한다 — 새로 켠 규칙이 이미 맞아 있으면 그 순간 알린다
   useEffect(() => {
     evaluate();
-    const timer = window.setInterval(evaluate, EVALUATE_MS);
-    return () => window.clearInterval(timer);
+    // 배경 탭에서는 판정을 멈추고, 돌아오면 한 번 바로 판정한 뒤 재개한다
+    return visibleInterval(evaluate, EVALUATE_MS);
   }, [evaluate, rules]);
 
   // 해협 통항 — 상류가 주 1회 갱신이라 한 시간에 한 번이면 충분하다
@@ -232,10 +233,11 @@ export function ConditionalAlertsWatcher({
       evaluate();
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), STRAIT_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), STRAIT_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, needs.straits, evaluate]);
 
@@ -260,10 +262,11 @@ export function ConditionalAlertsWatcher({
       evaluate();
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), POWER_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), POWER_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, needs.power, evaluate]);
 
@@ -301,10 +304,11 @@ export function ConditionalAlertsWatcher({
       evaluate();
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), GAS_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), GAS_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, needs.gas, evaluate]);
 
@@ -337,10 +341,11 @@ export function ConditionalAlertsWatcher({
       evaluate();
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), MACRO_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), MACRO_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, needs.macro, evaluate]);
 
@@ -367,10 +372,11 @@ export function ConditionalAlertsWatcher({
       }
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), ASSET_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), ASSET_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, needs.assets, evaluate]);
 
@@ -409,10 +415,11 @@ export function ConditionalAlertsWatcher({
       evaluate();
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), OFFICIAL_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), OFFICIAL_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, needs.official, evaluate]);
 
@@ -438,10 +445,11 @@ export function ConditionalAlertsWatcher({
       evaluate();
     };
     void pull();
-    const timer = window.setInterval(() => void pull(), ARMS_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), ARMS_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, needs.arms, evaluate]);
 

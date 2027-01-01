@@ -16,6 +16,8 @@ import { deriveWatchedExercises } from "@/lib/exerciseWatch";
 import { dropEndedExercises } from "@/lib/exerciseEnded";
 import { parseRssXml } from "@/lib/news/rssParser";
 import { safeArticleUrl } from "@/lib/missileTrack";
+import { enrichExercisePhotos } from "@/lib/exercisePhoto";
+import { fetchArticleOgImage } from "@/lib/news/enrichArticleImage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,7 +63,7 @@ async function collectOfficialDocCandidates(): Promise<ExerciseArticleCandidate[
       const summary = (row.summaryKo || row.summary || "").trim();
       if (!title || !row.publishedAt) continue;
       const text = `${title} ${summary}`;
-      if (!isExerciseArticle(text)) continue;
+      if (!isExerciseArticle(title, summary)) continue;
       const actors = inferActorsFromText(text);
       out.push({
         title,
@@ -136,7 +138,7 @@ async function collectExerciseCandidates(): Promise<{
       const link = safeArticleUrl(item.link);
       const text = `${item.title} ${item.summary ?? ""}`;
       const date = Date.parse(item.pubDate);
-      if (!link || !isExerciseArticle(text) || !Number.isFinite(date)) continue;
+      if (!link || !isExerciseArticle(item.title, item.summary ?? "") || !Number.isFinite(date)) continue;
       if (date > now + 3600_000 || date < now - CANDIDATE_WINDOW_DAYS * 86_400_000) continue;
       const existing = byUrl.get(link);
       if (existing) {
@@ -200,7 +202,9 @@ export async function GET(request: Request) {
 
   const [d1Exercises, feed] = await Promise.all([loadD1Exercises(activeOnly), collectExerciseFeed()]);
   const curated = activeOnly ? CURATED_EXERCISES.filter((ex) => ex.active) : CURATED_EXERCISES;
-  const watched = deriveWatchedExercises(feed.candidates, { existing: curated });
+  const derived = deriveWatchedExercises(feed.candidates, { existing: curated });
+  // 브리프 창에 쓸 출처 기사 대표 사진 — 앞 8건만, 인스턴스 안에서 6시간 기억(fetchArticleOgImage)
+  const watched = await enrichExercisePhotos(derived, (url) => fetchArticleOgImage(url, { timeoutMs: 2_000 }));
 
   const seen = new Set<string>();
   const merged: MilitaryExercise[] = [];

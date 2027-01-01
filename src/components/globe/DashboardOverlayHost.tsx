@@ -3,7 +3,7 @@
 import { LAB_UI } from "@/lib/labFlag";
 import { LegalDisclaimerFooter } from "@/components/LegalDisclaimerFooter";
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
@@ -157,6 +157,7 @@ import {
 import { recordInterestNews } from "@/lib/interest/recordInterest";
 import { zc } from "@/lib/uiStack";
 import { SoundMuteControl } from "@/components/SoundMuteControl";
+import { AlertSoundPill } from "@/components/globe/AlertSoundPill";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { SHOW_TIME_SCRUBBER } from "@/lib/firstScreenChrome";
 import { type AppUpdate } from "@/lib/appUpdates";
@@ -281,6 +282,8 @@ export type DashboardOverlayHostProps = {
   viewEconomyHub: EconomyHubChoice;
   modePickerLockMode: boolean;
   showFirstVisitTour: boolean;
+  /** 관측창(인텔) — 하단은 슬림 LIVE|24h|72h 알약 중심으로 두고 상태줄은 펼침 안으로 (2026-12-27 시안) */
+  observeMinimal?: boolean;
   hubBriefOpen: boolean;
   frictionEpisodeBrief: FrictionEpisode | null;
   frictionCoachStep: FrictionCoachStep | null;
@@ -423,7 +426,7 @@ export type DashboardOverlayHostProps = {
   onSetAirRaidBriefing: (v: AirRaidBriefingContent | null) => void;
 };
 
-export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
+export const DashboardOverlayHost = memo(function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const landingCurtainActive = useLandingCurtainActive();
   /** 모바일에서는 신속속보 Flash 양피지·배너를 띄우지 않는다(2026-12-21) */
   const mobileFlashBlocked = useMobileFlashBlocked();
@@ -493,6 +496,7 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
     viewEconomyHub,
     modePickerLockMode,
     showFirstVisitTour,
+    observeMinimal = false,
     hubBriefOpen,
     frictionEpisodeBrief,
     frictionCoachStep,
@@ -598,6 +602,46 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
   const [watchFocusDismissed, setWatchFocusDismissed] = useState(false);
   /** 레이어 켬 코치 — 컴포넌트 안에서 열리므로 큐에 알려 준다 */
   const [layerCoachActive, setLayerCoachActive] = useState(false);
+  /**
+   * 하단 기둥 펼침 — 기본은 한 줄 요약으로 접혀 있다(2026-12-26).
+   * 접힘에서도 실시간 수신 띠·1차 출처 상태줄은 그대로 서고, 레이어 칩·시간 막대만
+   * 「레이어 · 상태」를 눌러야 나온다. 첫 방문 투어 중에는 투어가 칩 줄을 찾으므로 펴 둔다.
+   */
+  const [bottomDockOpen, setBottomDockOpen] = useState(false);
+  /** 펼침 조건 — 사용자가 펼쳤거나, 첫 방문 투어가 레이어 칩을 가리키는 중 */
+  const bottomDockExpanded = bottomDockOpen || showFirstVisitTour;
+  /**
+   * 하단 기둥이 화면에 서는 조건. 높이를 재는 이펙트와 JSX가 같은 조건을 쓰게 한 곳에 둔다.
+   */
+  const bottomSlimVisible = !intelSheetOpen && !isPhoneUi && Boolean(externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber));
+  /**
+   * 2026-12-27 겹침 수리 — 하단 기둥(「레이어 · 상태」 + 면책 한 줄)의 실측 높이를
+   * `--bottom-slim-stack-height`로 적어 둔다. 하단 가운데 「범례」 알약(GeopoliticsChrome)이
+   * 같은 앵커를 쓰다 기둥 뒤에 깔려 잘리던 것을, 이 값만큼 위로 올려 세운다.
+   */
+  const bottomSlimRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = bottomSlimRef.current;
+    if (!bottomSlimVisible || !el) {
+      root.style.removeProperty("--bottom-slim-stack-height");
+      return;
+    }
+    const publish = () => {
+      const h = el.getBoundingClientRect().height;
+      if (!Number.isFinite(h) || h <= 0) return;
+      root.style.setProperty("--bottom-slim-stack-height", `${Math.ceil(h)}px`);
+    };
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    window.addEventListener("resize", publish);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", publish);
+      root.style.removeProperty("--bottom-slim-stack-height");
+    };
+  }, [bottomSlimVisible, bottomDockExpanded]);
 
   useEffect(() => {
     setWatchFocusDismissed(false);
@@ -984,7 +1028,8 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
               <div className="pointer-events-auto flex shrink-0 items-center gap-3 bg-transparent">
                 {gateClear ? (
                   <>
-                    <SoundMuteControl lang={labelLanguage} variant="fab" />
+                    {/* 2026-12-29 — 작은 아이콘 대신 텍스트 라벨·상태 색·유예 카운트다운이 든 「알림음 ON/OFF」 알약 */}
+                    <AlertSoundPill lang={labelLanguage} />
                   </>
                 ) : null}
               </div>
@@ -1612,32 +1657,91 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       ) : null}
 
       {/*
-        아래 가운데 한 기둥 — 실시간 수신 띠가 맨 위, 레이어 칩이 그 아래, 시간 막대, 맨 아래가 면책 한 줄.
-        셋 다 폭이 정해진 가운데 정렬이라 왼쪽 독·오른쪽 도크와 만나지 않는다.
+        아래 가운데 한 기둥 — 기본은 한 줄 요약으로 접혀 있다(2026-12-26).
+        예전에는 실시간 수신 띠·1차 출처 상태줄·레이어 칩 두세 줄·시간 막대·면책 한 줄이
+        한꺼번에 쌓여 지구본 아래를 가렸다. 이제 접힘에서는 실시간 수신 띠와 1차 출처 상태줄
+        (테두리만 걷어 한 줄) + 「레이어 · 상태」 단추 + 면책 한 줄만 남고, 레이어 칩·시간 막대는
+        단추를 눌러야 나온다. 첫 방문 투어 중에는 칩 줄을 찾을 수 있게 자동으로 펴 둔다.
         칩은 역사 화면에서도 남는다(전선·선박은 그때도 켜고 끈다). 시간 막대만
         「지금」이 아닌 날짜를 고르는 화면이 아니므로 역사에서는 빠진다.
       */}
-      {!intelSheetOpen && !isPhoneUi && (externalLayerChips || (SHOW_TIME_SCRUBBER && timeScrubber)) ? (
+      {bottomSlimVisible ? (
         <div
+          ref={bottomSlimRef}
+          data-bottom-slim={bottomDockExpanded ? "open" : "closed"}
+          data-floating-obstacle="bottom-dock"
           className={`pointer-events-none flex flex-col items-center gap-2 cv-bottom-chrome-above-stack ${
-            isCompactUi
-              ? "w-[min(96vw,28rem)]"
-              : "w-[min(92vw,25rem)]"
+            bottomDockExpanded
+              ? isCompactUi
+                ? "w-[min(96vw,28rem)]"
+                : "w-[min(92vw,25rem)]"
+              : "w-auto max-w-[min(94vw,44rem)]"
           }`}
         >
-          {liveTelemetry}
-          {externalLayerChips}
-          {SHOW_TIME_SCRUBBER && timeScrubber ? (
-            <TimeScrubberBar
-              lang={labelLanguage}
-              asOf={timeScrubber.asOf}
-              today={timeScrubber.today}
-              availableDates={timeScrubber.availableDates}
-              onChange={timeScrubber.onChange}
-              onGoToday={timeScrubber.onGoToday}
-              compact={isCompactUi}
-            />
-          ) : null}
+          {bottomDockExpanded ? (
+            <>
+              <div data-bottom-slim-summary className="contents">
+                {liveTelemetry}
+              </div>
+              <div
+                id="bottom-slim-full"
+                className="flex w-full flex-col items-center gap-2"
+              >
+                {externalLayerChips}
+                {SHOW_TIME_SCRUBBER && timeScrubber ? (
+                  <TimeScrubberBar
+                    lang={labelLanguage}
+                    asOf={timeScrubber.asOf}
+                    today={timeScrubber.today}
+                    availableDates={timeScrubber.availableDates}
+                    onChange={timeScrubber.onChange}
+                    onGoToday={timeScrubber.onGoToday}
+                    compact={isCompactUi}
+                  />
+                ) : null}
+              </div>
+              <button
+                type="button"
+                data-bottom-slim-toggle
+                aria-expanded={true}
+                aria-controls="bottom-slim-full"
+                aria-label={labelLanguage === "en" ? "Fold the bottom bar" : "하단 바 접기"}
+                title={labelLanguage === "en" ? "Fold the bottom bar" : "하단 바 접기"}
+                onClick={() => setBottomDockOpen(false)}
+                className="pointer-events-auto flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 font-mono text-micro font-semibold uppercase tracking-wider text-cv-termMuted transition hover:border-cv-amber/70 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+              >
+                <span aria-hidden>▾</span>
+                <span className="whitespace-nowrap">{labelLanguage === "en" ? "Fold" : "접기"}</span>
+              </button>
+            </>
+          ) : (
+            <div
+              data-bottom-slim-summary
+              className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1"
+            >
+              {/* 관측창에서는 첫 진입 하단을 슬림 알약 하나로 — 상태줄은 펼침 안에 그대로 남아 있다 */}
+              <div className={observeMinimal ? "hidden" : "contents"}>{liveTelemetry}</div>
+              <button
+                type="button"
+                data-bottom-slim-toggle
+                aria-expanded={false}
+                aria-controls="bottom-slim-full"
+                aria-label={
+                  labelLanguage === "en" ? "Expand layer chips and time bar" : "레이어 칩·시간 막대 펼치기"
+                }
+                title={
+                  labelLanguage === "en" ? "Expand layer chips and time bar" : "레이어 칩·시간 막대 펼치기"
+                }
+                onClick={() => setBottomDockOpen(true)}
+                className="pointer-events-auto flex h-6 shrink-0 items-center gap-1 rounded-[2px] border border-cv-termLine bg-cv-termBg px-2 font-mono text-micro font-semibold uppercase tracking-wider text-cv-termMuted transition hover:border-cv-amber/70 hover:text-cv-amberText focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber"
+              >
+                <span aria-hidden>▴</span>
+                <span className="whitespace-nowrap">
+                  {labelLanguage === "en" ? "Layers · status" : "레이어 · 상태"}
+                </span>
+              </button>
+            </div>
+          )}
           {/* 상시 면책 한 줄 — 이 기둥 맨 아래에 붙어 도크·서랍을 피하는 자리를 같이 쓴다 */}
           <LegalDisclaimerFooter lang={labelLanguage} />
         </div>
@@ -1648,4 +1752,4 @@ export function DashboardOverlayHost(props: DashboardOverlayHostProps) {
       <LayerCacheStaleBadge lang={labelLanguage} />
     </>
   );
-}
+});

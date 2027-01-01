@@ -134,20 +134,22 @@ export const BUILDINGS_MIN_ZOOM = 14;
 /** MapLibre fog — 인텔은 워룸 우주 후광, 지형은 밝은 대기(지구 밖 우주는 유지). */
 export function fogForBasemapMode(mode: BasemapMode): BasemapFogSpec {
   if (mode === "terrain") {
+    // 2026-12-31 ISS 톤 — 뿌연 회남색(198,218,238) 대기 대신 칠흑 우주(space-color)와 지평선의 얇은 일렉트릭 블루
     return {
-      color: "rgb(198, 218, 238)",
-      "high-color": "rgb(148, 188, 228)",
-      "horizon-blend": 0.045,
-      "space-color": "rgb(6, 10, 22)",
-      "star-intensity": 0.18,
+      color: "rgb(92, 158, 255)",
+      "high-color": "rgb(24, 56, 128)",
+      "horizon-blend": 0.02,
+      "space-color": "rgb(2, 4, 9)",
+      "star-intensity": 0.1,
     };
   }
   return {
-    color: "rgb(8, 12, 24)",
-    "high-color": "rgb(12, 28, 48)",
+    // 2026-12-27 시안 통일 — 깊은 무채색 다크(바다 #070b10~#0b1118, 푸른 기운 제거)
+    color: "rgb(8, 13, 20)",
+    "high-color": "rgb(16, 30, 42)",
     "horizon-blend": 0.012,
-    "space-color": "rgb(2, 4, 10)",
-    "star-intensity": 0.35,
+    "space-color": "rgb(3, 5, 8)",
+    "star-intensity": 0.22,
   };
 }
 
@@ -156,14 +158,33 @@ export const BASEMAP_SPACE_BACKGROUND = "#0b0c10";
 
 /**
  * 인텔 육지 바탕 — 지구본 안쪽 background 레이어.
- * 예전에는 우주색과 같은 #0b0c10이라 바다(rgb 27,27,29)와 육지가 사실상 같은 검정이었고,
- * 그래서 구가 평면으로 보였다. 차콜 슬레이트로 한 단계 올려 바다와 명암을 나눈다.
+ * 2027-01-01 매트 옵시디언 통일: 바다 `#05070A` · 육지 `#0E131A` (globals.css `--ccg-ocean` · `--ccg-land`).
+ * 색을 빼고 명도차만 남겨 지도 위 크림슨·사이안 발광선과 콜아웃이 앞으로 나오게 한다.
  */
-export const BASEMAP_INTEL_LAND = "#161b23";
+export const BASEMAP_INTEL_LAND = "#0e131a";
 
-/** 위성 지형(지형 모드) 국경선 — 위성 사진 위에서도 읽히는 밝은 선. 어두운 기본색은 사진에 묻힌다 */
-export const INTEL_BOUNDARY_COLOR = "rgba(238, 242, 250, 0.7)";
+/**
+ * 국경선 — 2026-12-27 시안 통일: 얇고 절제된 회색 선.
+ * 2027-01-01 매트 옵시디언 — 흰색 8%대의 가는 선으로 낮춰 지도 잡음을 줄인다.
+ * 위성 지형(지형 모드)에서는 사진 위에서도 읽히도록 조금 더 밝게 쓴다.
+ */
+export const INTEL_BOUNDARY_COLOR = "rgba(206, 214, 226, 0.14)";
 export const INTEL_BOUNDARY_WIDTH_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  0.25,
+  4,
+  0.45,
+  8,
+  0.7,
+  12,
+  1.0,
+] as const;
+/** 위성 지형(지형 모드) 국경선 — 위성 사진 위에서도 읽히는 밝은 선. 어두운 기본색은 사진에 묻힌다 */
+export const TERRAIN_BOUNDARY_COLOR = "rgba(238, 242, 250, 0.7)";
+export const TERRAIN_BOUNDARY_WIDTH_EXPR = [
   "interpolate",
   ["linear"],
   ["zoom"],
@@ -177,6 +198,16 @@ export const INTEL_BOUNDARY_WIDTH_EXPR = [
   1.8,
 ] as const;
 
+/**
+ * 1차 행정구역(주·성) 라벨·경계 — 기본 화면에서는 숨기고 충분히 줌인했을 때만.
+ * OpenFreeMap Dark 의 `place_state` 는 minzoom 이 없어 지구본 전역에서 한글 도·주 이름이
+ * 화면을 덮었다(2026-12-27 시안: 라벨·노이즈 제로).
+ */
+export const ADMIN_STATE_LABEL_MIN_ZOOM = 7;
+export const ADMIN_STATE_BOUNDARY_MIN_ZOOM = 6;
+export const ADMIN_STATE_LABEL_LAYER_IDS = ["place_state", "place_state_1", "place_state_2", "label_state", "label_state_1"] as const;
+export const ADMIN_STATE_BOUNDARY_LAYER_IDS = ["boundary_state", "boundary_3", "boundary_4"] as const;
+
 function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
   try {
     for (const layer of map.getStyle()?.layers ?? []) {
@@ -186,8 +217,8 @@ function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
       if (!(id.startsWith("boundary_") || id.includes("admin_boundary") || sourceLayer === "boundary")) continue;
       // 분쟁선은 점선 색을 그대로 둔다
       if (id.includes("disputed")) continue;
-      map.setPaintProperty?.(layer.id, "line-color", INTEL_BOUNDARY_COLOR);
-      map.setPaintProperty?.(layer.id, "line-width", INTEL_BOUNDARY_WIDTH_EXPR);
+      map.setPaintProperty?.(layer.id, "line-color", TERRAIN_BOUNDARY_COLOR);
+      map.setPaintProperty?.(layer.id, "line-width", TERRAIN_BOUNDARY_WIDTH_EXPR);
     }
   } catch {
     /* paint unsupported */
@@ -195,25 +226,27 @@ function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
 }
 
 /**
- * 인텔 바다 — 칠흑 대신 깊이 있는 딥 네이비.
- * 육지(#161b23)보다 어둡고 푸르게 두어 해안선이 은은하게 살아나고, 위에 얹히는
- * 지도 라벨·경로선은 그대로 읽힌다.
+ * 인텔 바다 — 2027-01-01 매트 옵시디언 `#05070A`(rgb 5, 7, 10).
+ * 육지(`#0E131A`)보다 어둡게 두어 해안선이 은은하게 살아나고, 위에 얹히는
+ * 지도 라벨·경로선·발광선은 그대로 읽힌다.
  */
-export const INTEL_OCEAN_FILL = "rgb(9, 20, 38)";
-/** 인텔 내수(강·운하) — 바다보다 한 단계 밝은 청회색 */
-export const INTEL_WATERWAY_COLOR = "rgb(20, 40, 64)";
+export const INTEL_OCEAN_FILL = "rgb(5, 7, 10)";
+/** 인텔 내수(강·운하) — 바다보다 한 단계 밝은 무채색 회벽 */
+export const INTEL_WATERWAY_COLOR = "rgb(12, 17, 25)";
 
 /**
- * 지형 해양 — OpenFreeMap Liberty 기본 water (`rgb(158,189,255)`).
+ * 지형 해양 — 2026-12-31 ISS 톤: Liberty 기본 연하늘색(rgb(158,189,255))을 깊은 네이비로.
+ * 위성 사진(Blue Marble·Esri) 위에 10~20% 비치는 해수 fill이 연하늘색이면 ISS 사진의 깊은 바다가
+ * 뿌옇게 뜬다. 심해에 가까운 남색으로 낮춰 해안 가까이만 밝게 남긴다.
  */
-export const TERRAIN_OCEAN_FILL = "rgb(158, 189, 255)";
+export const TERRAIN_OCEAN_FILL = "rgb(16, 40, 82)";
 
 /**
  * 지형(terrain) 바탕 아래깔개 — OpenFreeMap Liberty 기본 background `#f8f4f0`(크림·거의 흰색) 대신
  * 쓰는 어두운 해수 베이스. 위성·DEM 타일이 아직 안 온 구간이 하얗게 번쩍이는 것을 막고,
  * Esri 사진(불투명도 0.94~0.95) 밑으로 5~6% 비치던 크림빛도 없앤다.
  */
-export const BASEMAP_TERRAIN_BASE = "#0b1420";
+export const BASEMAP_TERRAIN_BASE = "#04090f";
 
 /**
  * 이 줌 미만에서 globe+DEM 은 수역 fill을 삼키고(지명만 남음)
@@ -467,33 +500,40 @@ export function applyBasemapFog(map: BasemapMapLike, mode: BasemapMode): void {
  * sky-color를 어둡게 두는 게 핵심: 밝히면 구 바깥까지 회색으로 떠서 입체감이 죽는다.
  */
 export function skyForBasemapMode(mode: BasemapMode): BasemapSkySpec {
+  // (인텔) 2026-12-27 시안 — 깊은 무채색 다크 + 은은한 대기 테두리 글로우
   if (mode === "terrain") {
+    // 2026-12-31 ISS 톤 — 칠흑에 가까운 우주 + 지평선에 붙은 얇고 선명한 일렉트릭 블루 대기 띠.
+    // 예전에는 sky-color·horizon-color·fog-color가 모두 밝은 회남색(198,218,238)에 sky-horizon-blend 0.65라
+    // 지구본 둘레가 뿌옇게 떠올랐다. 이제 하늘은 우주색으로 꺼 두고, 띠는 지평선 바로 위(블렌드 0.10~0.22)에만 올린다.
+    // 2026-12-31 후속(확대·기울임) — 기울이면 지평선이 화면에 드러나므로 fog-ground-blend를 0.12 → 0.18로 조금만 올려
+    // 지면과 하늘 경계가 칼로 자른 듯 끊기지 않고 대기 산란으로 이어지게 한다. horizon-fog-blend 0.06 → 0.10도
+    // 같은 이유다. 우주는 여전히 칠흑(2,4,9)이고 띠는 지평선 가까이에만 남는다.
     return {
-      "sky-color": "rgb(198, 218, 238)",
-      "horizon-color": "rgb(148, 188, 228)",
-      "fog-color": "rgb(198, 218, 238)",
-      "fog-ground-blend": 0.5,
-      "horizon-fog-blend": 0.15,
-      "sky-horizon-blend": 0.65,
-      "atmosphere-blend": 0.25,
+      "sky-color": "rgb(2, 4, 9)",
+      "horizon-color": "rgb(92, 158, 255)",
+      "fog-color": "rgb(28, 62, 140)",
+      "fog-ground-blend": 0.18,
+      "horizon-fog-blend": 0.1,
+      "sky-horizon-blend": 0.22,
+      "atmosphere-blend": 0.5,
     };
   }
   return {
-    "sky-color": "rgb(4, 7, 14)",
-    "horizon-color": "rgb(26, 62, 96)",
-    "fog-color": "rgb(9, 20, 38)",
+    "sky-color": "rgb(3, 6, 10)",
+    "horizon-color": "rgb(38, 68, 84)",
+    "fog-color": "rgb(8, 13, 20)",
     "fog-ground-blend": 0.55,
     "horizon-fog-blend": 0.85,
     "sky-horizon-blend": 0.45,
-    "atmosphere-blend": 0.9,
+    "atmosphere-blend": 0.82,
   };
 }
 
 type Rgb = readonly [number, number, number];
 
-/** 낮 쪽을 볼 때 테두리 후광 — 엷은 하늘색. sky-color는 우주색이라 그대로 둔다 */
-const SKY_DAY_HORIZON_RGB: Rgb = [96, 168, 238];
-const SKY_DAY_FOG_RGB: Rgb = [26, 54, 94];
+/** 낮 쪽을 볼 때 테두리 후광 — 2026-12-27 시안: 흰 하늘색이 아니라 은은한 청회색 글로우 */
+const SKY_DAY_HORIZON_RGB: Rgb = [66, 110, 126];
+const SKY_DAY_FOG_RGB: Rgb = [18, 34, 44];
 /** 낮밤 경계를 볼 때 후광에 섞이는 노을색 */
 const SKY_TWILIGHT_RGB: Rgb = [238, 126, 70];
 /** 노을이 가장 진한 태양 고도(sin, 약 −1.7°)와 한쪽 폭. 고도 +3.4° 위와 −6.9° 아래에서는 0 */
@@ -539,8 +579,8 @@ export function skyForSun(mode: BasemapMode, sinElevation: number): BasemapSkySp
     Math.max(0, 1 - Math.abs(sinElevation - SKY_TWILIGHT_CENTER_SIN) / SKY_TWILIGHT_WIDTH_SIN) *
     SKY_TWILIGHT_MAX_MIX;
 
-  const nightHorizon = parseRgb(night["horizon-color"], [26, 62, 96]);
-  const nightFog = parseRgb(night["fog-color"], [9, 20, 38]);
+  const nightHorizon = parseRgb(night["horizon-color"], [38, 68, 84]);
+  const nightFog = parseRgb(night["fog-color"], [8, 13, 20]);
   const horizon = mixRgb(mixRgb(nightHorizon, SKY_DAY_HORIZON_RGB, day), SKY_TWILIGHT_RGB, twilight);
   const fog = mixRgb(mixRgb(nightFog, SKY_DAY_FOG_RGB, day), SKY_TWILIGHT_RGB, twilight * 0.4);
   const nightBlend = night["atmosphere-blend"] ?? 0.9;
@@ -553,14 +593,100 @@ export function skyForSun(mode: BasemapMode, sinElevation: number): BasemapSkySp
   };
 }
 
+/** 하늘이 우주(검정)에서 낮 하늘(파랑)로 넘어가는 줌 구간 — 화면으로 못 본 시작값 */
+export const SKY_BLUE_ZOOM_FROM = 3.2;
+export const SKY_BLUE_ZOOM_TO = 8.5;
+/** 우주색. 줌 3.2 아래, 곧 지구 전체가 보일 때의 하늘 */
+const SKY_SPACE_RGB: Rgb = [3, 6, 10];
+/** 낮 쪽을 가까이서 볼 때 머리 위 하늘 */
+const SKY_DAY_ZENITH_RGB: Rgb = [46, 104, 198];
+/** 밤 쪽을 가까이서 볼 때 하늘. 검정보다 한 단계 푸르다 */
+const SKY_NIGHT_NAVY_RGB: Rgb = [8, 14, 34];
+/** 해 뜨고 지는 쪽을 가까이서 볼 때 하늘 */
+const SKY_TWILIGHT_ZENITH_RGB: Rgb = [58, 52, 120];
+/** 낮 쪽을 가까이서 볼 때 지평선 쪽 하늘(위보다 옅다) */
+const SKY_DAY_HORIZON_NEAR_RGB: Rgb = [156, 200, 238];
+
+/**
+ * 줌 → 0(우주)~1(낮 하늘 쪽) 비율. 1/24 단계로 끊어 줌을 돌리는 동안 `setSky`가 매 프레임 불리지 않게 한다.
+ */
+export function skyBlueZoomT(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 0;
+  const t = Math.min(1, Math.max(0, (zoom - SKY_BLUE_ZOOM_FROM) / (SKY_BLUE_ZOOM_TO - SKY_BLUE_ZOOM_FROM)));
+  const smooth = t * t * (3 - 2 * t);
+  return Math.round(smooth * 24) / 24;
+}
+
+/**
+ * 해와 줌을 같이 따르는 하늘. 지구 전체를 볼 때는 `skyForSun`과 같은 우주색이고, 줌인할수록 낮 쪽은
+ * 파란 하늘, 밤 쪽은 짙은 남색, 노을 쪽은 남보라로 넘어간다. 인텔 모드에서만 바뀐다.
+ */
+export function skyForView(
+  mode: BasemapMode,
+  sinElevation: number,
+  zoom: number | undefined,
+): BasemapSkySpec {
+  const base = skyForSun(mode, sinElevation);
+  if (mode === "terrain" || zoom === undefined || !Number.isFinite(sinElevation)) return base;
+  const z = skyBlueZoomT(zoom);
+  if (z <= 0) return base;
+
+  const day = 1 - nightShadeWeight(sinElevation);
+  const twilight = Math.max(0, 1 - Math.abs(sinElevation - SKY_TWILIGHT_CENTER_SIN) / SKY_TWILIGHT_WIDTH_SIN);
+  const night = mixRgb(SKY_NIGHT_NAVY_RGB, SKY_DAY_ZENITH_RGB, day);
+  const target = mixRgb(night, SKY_TWILIGHT_ZENITH_RGB, twilight * 0.6);
+  const sky = mixRgb(SKY_SPACE_RGB, target, z);
+
+  const baseHorizon = parseRgb(base["horizon-color"], [38, 68, 84]);
+  const horizon = mixRgb(baseHorizon, SKY_DAY_HORIZON_NEAR_RGB, z * day * 0.85);
+  const baseBlend = base["sky-horizon-blend"] ?? 0.45;
+  return {
+    ...base,
+    "sky-color": rgbCss(sky),
+    "horizon-color": rgbCss(horizon),
+    "sky-horizon-blend": Math.round((baseBlend + (0.75 - baseBlend) * z) * 100) / 100,
+  };
+}
+
+/**
+ * 1차 행정구역(주·성) 라벨·경계를 충분히 줌인했을 때만 보이게 한다.
+ * 기본 지구본 화면(줌 ~2)에서는 `사하 공화국`·`티베트 자치구` 같은 한글 도·주 라벨이
+ * 전면을 덮지 않도록 레이어 최소 줌을 올린다. 줌 7 이상으로 들어가면 그대로 보인다.
+ */
+export function applyBasemapAdminLabelZoom(map: BasemapMapLike): void {
+  if (typeof map.setLayerZoomRange !== "function") return;
+  try {
+    for (const layerId of ADMIN_STATE_LABEL_LAYER_IDS) {
+      if (!map.getLayer(layerId)) continue;
+      map.setLayerZoomRange(layerId, ADMIN_STATE_LABEL_MIN_ZOOM, 24);
+    }
+    for (const layerId of ADMIN_STATE_BOUNDARY_LAYER_IDS) {
+      if (!map.getLayer(layerId)) continue;
+      map.setLayerZoomRange(layerId, ADMIN_STATE_BOUNDARY_MIN_ZOOM, 24);
+    }
+  } catch {
+    /* zoom range unsupported */
+  }
+}
+
 /**
  * setSky 적용. v5 이전 빌드(setSky 없음)면 false — 호출부가 fog로 폴백한다.
  * `sinElevation`을 주면 지도 중심의 태양 고도에 맞춘 후광(`skyForSun`)을 쓴다.
  */
-export function applyBasemapSky(map: BasemapMapLike, mode: BasemapMode, sinElevation?: number): boolean {
+export function applyBasemapSky(
+  map: BasemapMapLike,
+  mode: BasemapMode,
+  sinElevation?: number,
+  zoom?: number,
+): boolean {
   if (typeof map.setSky !== "function") return false;
   try {
-    const sky = typeof sinElevation === "number" ? skyForSun(mode, sinElevation) : skyForBasemapMode(mode);
+    const sky =
+      typeof sinElevation === "number"
+        ? typeof zoom === "number"
+          ? skyForView(mode, sinElevation, zoom)
+          : skyForSun(mode, sinElevation)
+        : skyForBasemapMode(mode);
     return map.setSky(sky) !== false;
   } catch {
     return false;
@@ -686,6 +812,17 @@ function applyIntelOceanColors(map: BasemapMapLike): void {
   try {
     for (const layer of map.getStyle()?.layers ?? []) {
       if (isOwnMapLayerId(layer.id)) continue;
+      // 국경선 — 얇고 절제된 회색 실선(분쟁선 점선 색은 그대로 둔다)
+      if (layer.type === "line") {
+        const id0 = layer.id.toLowerCase();
+        if (
+          !id0.includes("disputed") &&
+          (id0.startsWith("boundary_country") || id0.startsWith("boundary_2") || id0 === "boundary_2")
+        ) {
+          map.setPaintProperty?.(layer.id, "line-color", INTEL_BOUNDARY_COLOR);
+          map.setPaintProperty?.(layer.id, "line-width", INTEL_BOUNDARY_WIDTH_EXPR);
+        }
+      }
       const id = layer.id.toLowerCase();
       const sourceLayer = (layer["source-layer"] ?? "").toLowerCase();
       const isWaterFill =
@@ -735,6 +872,12 @@ const HILLSHADE_EXAGGERATION_BY_ZOOM = [
   0.74,
   10,
   0.85,
+  // 2026-12-31 후속 — 줌 14 이상은 DEM이 이미 세밀해 과장 0.85를 그대로 두면 기복이 과하게 튄다.
+  // 14에서 0.72, 18에서 0.62로 낮춰 위성 사진 위에 은은한 사광 음영만 남긴다.
+  14,
+  0.72,
+  18,
+  0.62,
 ] as const;
 
 /** 초경량 모드 — 저줌 보강을 빼고 예전 곡선을 그대로 쓴다 */
@@ -755,9 +898,11 @@ const HILLSHADE_EXAGGERATION_ULTRA_LITE_BY_ZOOM = [
 /** 태양 방위각을 못 읽었을 때(초기 부트 등) 쓰는 기본 빛 방향 — 북서쪽 */
 export const HILLSHADE_FALLBACK_ILLUMINATION_DEG = 335;
 
-export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.90)";
-export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(148, 178, 214, 0.42)";
-export const BASEMAP_HILLSHADE_ACCENT = "rgba(6, 12, 22, 0.55)";
+// 2026-12-31 후속 — 고줌 위성 위에서 그림자가 검게 눌리지 않게 0.90 → 0.82, 하이라이트는 푸른 금속빛
+// (148,178,214)/0.42 대신 해 질 무렵 사광에 가까운 중성~옅은 금빛(180,188,198)/0.36, accent도 0.55 → 0.46으로 낮춘다.
+export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.82)";
+export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(180, 188, 198, 0.36)";
+export const BASEMAP_HILLSHADE_ACCENT = "rgba(6, 12, 22, 0.46)";
 
 /** water fill 앞에 끼워 넣을 레이어 id — 없으면 첫 symbol 레이어, 그것도 없으면 맨 위 */
 function hillshadeBeforeId(map: BasemapMapLike): string | undefined {
@@ -1128,6 +1273,8 @@ export function applyBasemapPlaceLabelScale(
   options?: { showCityLabels?: boolean },
 ): void {
   applyBasemapCityLabelRank(map, options);
+  // 주·성(1차 행정구역) 라벨은 기본 화면에서 숨기고 충분히 줌인했을 때만 (2026-12-27 시안)
+  applyBasemapAdminLabelZoom(map);
   if (mode !== "terrain" || options?.showCityLabels !== true) return;
   try {
     for (const [layerId, textSize] of Object.entries(TERRAIN_PLACE_LABEL_TEXT_SIZE)) {
@@ -1266,24 +1413,76 @@ export const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
   0.95,
 ] as const;
 
-/** 채도 — 지형의 초록·모래색이 살아나게 살짝만 올린다 */
-export const TERRAIN_SATELLITE_RASTER_SATURATION = 0.08;
-/** 밝기 상한 — 대낮 지형이 환하게 남도록 거의 그대로 둔다(마커는 위 레이어라 묻히지 않는다) */
-export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX = 1;
-/** 대비 — 조건 없이 흐릿한 회색이 되지 않게 조금 세운다 */
-export const TERRAIN_SATELLITE_RASTER_CONTRAST = 0.12;
+/**
+ * 채도 기준값(줌 5 이하) — 2026-12-31 ISS 톤: 0.08 → -0.06.
+ * 2026-12-31 후속: 확대(줌 5~14+)에서는 줌이 오를수록 채도를 조금 더 빼서(-0.06 → -0.15) 고줌 위성 사진의
+ * 과한 채도(도시 지붕·사막·강의 형광빛)를 억제한다. 값은 `TERRAIN_SATELLITE_RASTER_SATURATION_EXPR`의 기준 정지점이다.
+ */
+export const TERRAIN_SATELLITE_RASTER_SATURATION = -0.06;
+/** 밝기 상한 기준값(줌 5 이하) — ISS 사진의 깊은 바다를 위해 대낮 지형을 한 단계 눌러 둔다 (1 → 0.88) */
+export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX = 0.88;
+/** 대비 기준값(줌 5 이하) — 흐릿한 회색이 되지 않게 조금 세운다 (0.12 → 0.22, ISS 사진의 자연스러운 명암 대비) */
+export const TERRAIN_SATELLITE_RASTER_CONTRAST = 0.22;
+
+/**
+ * 확대 시 망원 렌즈 톤 — 줌 5~14+ 구간별 색보정.
+ * 저줌(≤5)은 2026-12-31 ISS 톤 값을 그대로 두고, 확대할수록:
+ *  - 채도는 -0.06 → -0.15로 줄여 과한 색을 억제
+ *  - 밝기 상한은 0.88 → 0.92로 조금 올려 그림자를 묻지 않고 디테일을 살린다(1로 풀지 않아 대낮처럼 뜨지 않는다)
+ *  - 대비는 0.22 → 0.30으로 올려 해안선·지형 경계를 또렷하게 한다
+ * 모두 MapLibre zoom `interpolate` 페인트 식이라 타일·텍스처·래스터 추가 없이 GPU 페인트 값만 바뀐다.
+ */
+export const TERRAIN_SATELLITE_RASTER_SATURATION_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  5,
+  TERRAIN_SATELLITE_RASTER_SATURATION,
+  9,
+  -0.1,
+  14,
+  -0.15,
+  18,
+  -0.16,
+] as const;
+export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  5,
+  TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
+  9,
+  0.9,
+  14,
+  0.92,
+  18,
+  0.92,
+] as const;
+export const TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  5,
+  TERRAIN_SATELLITE_RASTER_CONTRAST,
+  9,
+  0.26,
+  14,
+  0.3,
+  18,
+  0.3,
+] as const;
 
 /**
  * 위성 래스터 페인트 — 지형(terrain) 모드의 위성 지형 바탕.
- * 밝기 상한을 거의 푼 대낮 톤(밤은 음영 레이어가 누른다). 인텔(intel) 모드는 이 페인트를 쓰지 않는다.
+ * 줌 구간별 ISS 망원 렌즈 톤(채도·밝기·대비)을 쓰고, 밤은 음영 레이어가 누른다. 인텔(intel) 모드는 이 페인트를 쓰지 않는다.
  */
 export function satelliteImageryPaint(): Record<string, unknown> {
   return {
     "raster-fade-duration": 0,
     "raster-opacity": TERRAIN_SATELLITE_RASTER_OPACITY_EXPR,
-    "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION,
-    "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
-    "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST,
+    "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION_EXPR,
+    "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR,
+    "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR,
     "raster-resampling": "linear",
   };
 }
@@ -1419,6 +1618,10 @@ function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
       paint: {
         "raster-fade-duration": 0,
         "raster-opacity": BLUE_MARBLE_RASTER_OPACITY_EXPR,
+        // 저줌 Blue Marble에도 위성 래스터와 같은 줌 구간별 ISS 톤(채도·밝기·대비)을 걸어 줌 전환 때 색이 튀지 않는다
+        "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION_EXPR,
+        "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR,
+        "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR,
         "raster-resampling": "linear",
       },
     },

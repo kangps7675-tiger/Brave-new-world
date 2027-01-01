@@ -10,6 +10,15 @@
   운영 배포는 `.github/workflows/vercel-hourly-deploy.yml` 이 매시 7분에 앱 코드가 바뀌었을 때만 배포 훅으로 한 번 부른다
   (2026-12-25, 머지마다 빌드하던 것을 1시간 묶음으로). 급하면 Actions 에서 이 워크플로를 손으로 돌린다.
   시크릿 `VERCEL_PRODUCTION_DEPLOY_HOOK` 이 없으면 운영 배포가 멈춘다.
+- **dev → main 올리기** — GitHub 기본 브랜치는 `dev`(개발자 확인용)다. 새 PR은 `dev`에 합친다.
+  «dev를 main으로»(`.github/workflows/promote-dev-to-main.yml`)가 매시 2분에 자동으로 dev를 main(유저 화면)에 합치고,
+  바뀐 게 있으면 Vercel 운영 배포를 바로 부른다(2026-12-26, 필성 결정). dev에 머지된 것은 1시간 안에 유저 화면에 뜬다.
+  충돌이 나면 아무것도 바꾸지 않고 실패로 멈춘다(Actions 실패 메일). 급하면 Actions 에서 손으로 눌러도 된다.
+- **dev 미리보기** — dev 는 합칠 때마다 빌드하지 않는다. 화면을 보고 싶을 때 Actions 의 «dev 미리보기 만들기»를 누르면
+  2~4분 뒤 `https://brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app` 에 뜬다(Vercel 로그인 필요, 한 번에 약 10센트).
+  시크릿 `VERCEL_DEV_DEPLOY_HOOK`(dev 브랜치 배포 훅)이 필요하다.
+- **기본 브랜치가 dev 라서** — 손으로 누르는 버튼과 정시 워크플로는 `dev` 에 있는 파일이 쓰인다. 워크플로를 바꾸는 PR도 `dev` 로 올린다.
+  정시 운영 배포는 파일 안에서 `main` 을 직접 체크아웃하므로 기준은 그대로 `main` 이다.
 - **빌드 건너뛰기** — `ignoreCommand: node scripts/vercel-ignore-build.mjs`.
   문서(`*.md`, `docs/`, `OPS.md` 포함)·`.github/`·`.agents/`·테스트(`*.test.*`, `e2e/`)만 바뀐 프리뷰는
   빌드를 건너뛴다. 앱 코드(`src/`, `public/`, `package.json`, `vercel.json` 등)가 하나라도 섞이면 빌드한다.

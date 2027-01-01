@@ -14,12 +14,12 @@ import { brandName } from "@/lib/brand";
 import { publishLandingLanguage } from "@/lib/landingLanguage";
 import { LandingLoopAudio } from "@/lib/landingLoopAudio";
 import {
-  LANDING_VIDEO_FALLBACK_TIER,
-  detectLandingVideoTier,
-  landingVideoSrcForTier,
-  previousLandingVideoTier,
-  type LandingVideoTier,
-} from "@/lib/landingVideoQuality";
+  LANDING_HERO_IMAGE_ALT,
+  LANDING_HERO_IMAGE_FALLBACK_SRC,
+  LANDING_HERO_IMAGE_HEIGHT,
+  LANDING_HERO_IMAGE_WEBP_SRC,
+  LANDING_HERO_IMAGE_WIDTH,
+} from "@/lib/landingHeroImage";
 import { holdLandingSound } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -33,15 +33,19 @@ type LanguageGateOverlayProps = {
 };
 
 /**
- * 랜딩 배경 — 15초 360° 지구본 루프 영상(항상 무음) + 첩보 스릴러·냉전 해군 작전실 톤 무결점 루프 음악(Web Audio, 28.5초).
- * 영상은 정확히 15.000초(720,000표본 @48kHz) 무한 루프이고, 음악은 28.5초(1,368,000표본 @48kHz)
- * 첩보 스릴러·냉전 해군 작전실 톤 BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
- * 영상 화질은 기기·회선에 따라 720p/1080p/1440p/2160p 4단 트랙에서 자동 선택한다
- * (`landingVideoQuality.ts`). SSR·감지 전에는 경량 720p로 시작하고, 재생 오류 시 한 단계씩 내려간다.
+ * 랜딩 히어로 배경 — ISS(국제우주정거장)에서 내려다본 지구 정지 컷(2026-12-31 승인 시안, `landingHeroImage.ts`)과
+ * 첩보 스릴러·냉전 해군 작전실 톤 무결점 루프 음악(Web Audio, 28.5초).
+ *
+ * 예전에는 15초 360° 지구본 루프 영상(720p~2160p 4단 트랙)이 배경을 맡았다. 지구본 모형·궤도선·네온 후광 톤이
+ * ISS 실사 시안과 결이 달라 배경을 정지 컷 한 장(WebP 71KB + JPEG 폴백 113KB)으로 바꿨다 — 첫 화면이 영상
+ * 디코더·자동재생 정책과 무관하게 늘 같은 ISS 톤으로 뜨고, 전송량은 1080p 영상(9.2MB)의 1/130이다.
+ * 음악은 28.5초(1,368,000표본 @48kHz) BGM을 `LandingLoopAudio`가 AudioBufferSourceNode.loop로 표본 단위 무한 루프한다.
+ * 영상 자산(`/media/landing-globe-360*.mp4`)과 화질 자동 선택(`landingVideoQuality.ts`)은 되돌리기 몫으로 남겨 둔다.
  */
 export { LANDING_GLOBE_VIDEO_SRC } from "@/lib/landingVideoQuality";
+/** 예전 영상 히어로의 포스터 경로 — 영상 자산과 함께 되돌리기 몫으로 남긴다(히어로는 이제 ISS 정지 컷을 쓴다) */
 export const LANDING_GLOBE_POSTER_SRC = "/media/landing-globe-poster.jpg";
-/** 영상 소리를 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
+/** 「배경음」을 켰을 때의 기본 음량 — 배경음으로만 들리는 수준 (Web Audio 루프 게인) */
 export const LANDING_VIDEO_VOLUME = 0.4;
 
 /** 사용자가 명시적으로 음소거한 선택 — 다음 방문의 자동재생을 막는다 */
@@ -145,6 +149,161 @@ export const LANDING_PIPELINE_INTERVAL_MS = 2400;
 
 /** 클릭 시 이동할 작동 구조 섹션(SEC 00-B SIGNAL CHAIN) 제목 id */
 export const LANDING_ARCHITECTURE_ANCHOR_ID = "landing-flow-title";
+
+/** 히어로 「4모드 둘러보기」가 내려갈 4모드 절(SEC 00-A FOUR VIEWS) 제목 id */
+export const LANDING_VIEWS_ANCHOR_ID = "landing-views-title";
+
+/**
+ * 2026-12-28 A안 히어로 문구 — `인프라, 전황, 시장. 한 화면에.` / `Infra. Conflict. Markets. One screen.`
+ * (2027-01-01 4모드 재편: 1 시장 · 2 예측 · 3 전황 · 4 인프라 — 모드 3의 한국어 이름은 `전황` 으로 확정)
+ *
+ * `/` 360° 랜딩 히어로가 쓰는 문구다. 초록색 `/landing` 페이지의 `landingCopy.ts`와는 따로 둔다
+ * (그 페이지는 되돌렸다). 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다.
+ *
+ * 숫자는 코드에서 확인한 값만 쓴다: 공식 LIVE 21곳(`OFFICIAL_LIVE_AUTO_CHANNELS` = 중앙은행 5 +
+ * 정부기관 16), S&P 500 503종목(`SP500_CONSTITUENTS`), 선물 19·옵션·변동성 6·중국주식 9타일
+ * (`TRADER_WALL_MARKET_PANELS`). `LanguageGateOverlay.test.ts`가 코드의 실제 수와 대조한다.
+ * 매수·매도·수익 보장 뉘앙스는 쓰지 않고, 시장 화면은 읽기 전용이라고 적는다.
+ */
+export type LandingHeroCopy = {
+  titleLead: string;
+  titleAccent: string;
+  titleTrail: string;
+  body: string;
+  ctaOpen: string;
+  ctaModes: string;
+};
+
+export const LANDING_HERO_COPY: Record<LabelLanguage, LandingHeroCopy> = {
+  ko: {
+    titleLead: "인프라, 전황, 시장.",
+    titleAccent: "한 화면에",
+    titleTrail: ".",
+    body: "키 하나로 1 시장, 2 예측, 3 전황, 4 인프라를 오갑니다. 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장, 폴리마켓 확률 지도, 전선·드론·함정·교차검증, 해저케이블·항로·에너지 인프라가 한 터미널에 다 있습니다.",
+    ctaOpen: "지금 터미널 열기 (무료)",
+    ctaModes: "4모드 둘러보기",
+  },
+  en: {
+    titleLead: "Infra. Conflict. Markets.",
+    titleAccent: "One screen",
+    titleTrail: ".",
+    body: "One key moves between 1 Markets, 2 Prediction, 3 Conflict and 4 Infra. A 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels, Polymarket · Kalshi prediction markets and a probability map, front lines, drones, ships and cross-checks, undersea cables, sea lanes and energy infrastructure all sit in one terminal.",
+    ctaOpen: "Open the terminal (free)",
+    ctaModes: "See the 4 views",
+  },
+};
+
+export type LandingViewsItem = {
+  key: "1" | "2" | "3" | "4";
+  label: string;
+  tag: string;
+  /** 카드 한 줄 설명 — 실서버 캡처 위에 한 줄로 읽힌다 */
+  summary: string;
+  /** 실서버 캡처의 대체 텍스트 */
+  alt: string;
+};
+
+export type LandingViewsCopy = {
+  title: string;
+  /** 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」 */
+  lead: string;
+  body: string;
+  items: readonly LandingViewsItem[];
+};
+
+/**
+ * SEC 00-A 카드 캡처 — 실서버 1920×1080 정지 화면을 1600×900 WebP(품질 86)로 줄여 `public/media/`에 둔다.
+ * 원본 PNG(각 0.4~0.5MB)보다 가볍다(시장 216KB · 예측 55KB · 전황 98KB · 인프라 78KB).
+ * 2 예측 캡처는 세로가 짧은 1920×945 원본을 1600×788 로 줄이고 아래 배경을 이어 붙였다.
+ */
+export const LANDING_VIEW_SHOT_SRC: Record<LandingViewsItem["key"], string> = {
+  "1": "/media/landing-view-markets.webp",
+  "2": "/media/landing-view-prediction.webp",
+  "3": "/media/landing-view-conflict.webp",
+  "4": "/media/landing-view-infra.webp",
+};
+
+/** SEC 00-A 카드 순서 — 1 시장(풀폭) → 2 예측 · 3 전황 → 4 인프라(풀폭) */
+export const LANDING_VIEW_CARD_ORDER = ["1", "2", "3", "4"] as const;
+
+/**
+ * 「4모드 둘러보기」가 내려가는 SEC 00-A — 1 시장 풀폭 → 2 예측 · 3 전황 2열 → 4 인프라 풀폭.
+ * 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다(히어로와 같은 단일 언어 규칙).
+ */
+export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
+  ko: {
+    title: "키 하나로 오가는 네 화면.",
+    lead: "속보는 넘치지만, 근거 있는 판단은 드물죠.",
+    body: "1 시장 · 2 예측 · 3 전황 · 4 인프라. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
+    items: [
+      {
+        key: "1",
+        label: "시장",
+        tag: "트레이딩 월",
+        summary:
+          "15분 봉 차트 월 · S&P 500 503종목 히트맵 · 선물 19 · 옵션·변동성 6 · 중국주식 9타일 · 공식 LIVE 방송 21곳 · 폴리마켓·칼시",
+        alt: "1 시장 모드 실서버 화면 — 15분 봉 차트 월, S&P 500 503종목 히트맵, 공식 LIVE 방송, 폴리마켓·칼시",
+      },
+      {
+        key: "2",
+        label: "예측",
+        tag: "확률 지도",
+        summary: "매트 지도 위 관련 국가 강조 · 폴리마켓 확률·24h 변동·거래량·스파크라인",
+        alt: "2 예측 모드 실서버 화면 — 이란·우크라이나가 강조된 매트 지도와 폴리마켓 확률 패널",
+      },
+      {
+        key: "3",
+        label: "전황",
+        tag: "실시간",
+        summary: "전선 · 드론 · 교차 검증 · 폴리마켓·칼시 연결",
+        alt: "3 전황 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
+      },
+      {
+        key: "4",
+        label: "인프라",
+        tag: "OSINT 지도",
+        summary: "해저케이블 · 해상 항로 · 에너지 시설 · 항공·선박 실측 위치",
+        alt: "4 인프라 모드 실서버 화면 — 해저케이블·해상 항로·위성 열점이 깔린 지구본과 인프라 범례",
+      },
+    ],
+  },
+  en: {
+    title: "Four views, one key.",
+    lead: "Breaking news is everywhere. Grounded judgment is rare.",
+    body: "1 Markets · 2 Prediction · 3 Conflict · 4 Infra. One number key moves between them. Markets is read-only and recommends no trades.",
+    items: [
+      {
+        key: "1",
+        label: "Markets",
+        tag: "Trading Wall",
+        summary:
+          "15-minute candle chart wall · S&P 500 503-stock heatmap · 19 futures · 6 options/volatility · 9 China tiles · 21 official live channels · Polymarket · Kalshi",
+        alt: "Markets mode live screen — 15-minute candle chart wall, 503-stock S&P 500 heatmap, official live channels and Polymarket · Kalshi",
+      },
+      {
+        key: "2",
+        label: "Prediction",
+        tag: "Probability map",
+        summary: "Countries in play on a matte map · Polymarket odds, 24h move, volume and sparkline",
+        alt: "Prediction mode live screen — a matte map with Iran and Ukraine highlighted and the Polymarket odds panel",
+      },
+      {
+        key: "3",
+        label: "Conflict",
+        tag: "Live",
+        summary: "Front lines · drones · cross-checks · Polymarket · Kalshi links",
+        alt: "Conflict mode live screen — a faction-colored globe with the UKMTO and cross-checked news panel",
+      },
+      {
+        key: "4",
+        label: "Infra",
+        tag: "OSINT map",
+        summary: "Undersea cables · sea lanes · energy sites · flights & ships",
+        alt: "Infra mode live screen — a globe laid with undersea cables, sea lanes and thermal hotspots, with the infrastructure legend",
+      },
+    ],
+  },
+};
 
 /** 섹션 1 — 물리 신호가 먼저 움직이는 네 갈래 (제품 레이어에 있는 소스만) */
 const PHYSICAL_SIGNALS = [
@@ -371,8 +530,8 @@ const LANDING_CTA_TITLE = {
   en: "Start from the lead signals that are live right now",
 } as const;
 const LANDING_CTA_BODY = {
-  ko: "지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 영상도 내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.",
-  en: "CrossCheckGlobe is in Beta and free to use. Picking a language closes this landing and unloads the background video; it does not affect the map.",
+  ko: "지금은 Beta 버전으로 무료 공개 중입니다. 언어를 고르면 이 랜딩이 닫히고 배경 지구와 배경음도 내려갑니다. 본 지도 성능에는 영향을 주지 않습니다.",
+  en: "CrossCheckGlobe is in Beta and free to use. Picking a language closes this landing and unloads the background view and audio; it does not affect the map.",
 } as const;
 
 /** 한/영 짝 글줄 — 지금 언어 모드에서 큰 글씨(주 언어)와 작은 글씨(보조 언어) */
@@ -401,122 +560,16 @@ function clamp01(value: number): number {
 }
 
 /**
- * 랜딩 배경 영상의 무음 자동재생을 확실히 보장한다.
- *
- * 왜 필요한가 (2026-12-20 실서버 규명):
- *  - React는 클라이언트에서 `muted`를 DOM 프로퍼티로만 넣고 HTML 속성은 남기지 않는다.
- *    마크업에 `muted` 속성이 없는 채로 로드가 시작되면 Safari · iOS · 인앱 브라우저는
- *    자동재생을 막고 포스터에서 멈춘다.
- *  - `autoplay` 속성에 한 번 맡기고 끝내면, 첫 재생 시도가 막힌 경우(자동재생 정책 ·
- *    느린 첫 버퍼링 · 백그라운드 탭) 아무도 다시 재생을 시도하지 않아 영상이 멈춘 채 남는다.
- * 그래서 muted 속성을 직접 박고, 즉시 · 미디어 이벤트마다 · 탭이 다시 보일 때 ·
- * 첫 사용자 입력 때마다 play()를 다시 시도한다.
- *
- * `<video>`는 **항상 무음**이다. 소리는 `<video>`의 AAC 오디오를 쓰지 않고 Web Audio
- * `LandingLoopAudio`의 표본 단위 루프가 맡는다 — `<video loop>`의 AAC 디코더 재시작 갭과
- * 15초 경계 끊김을 없애기 위해서다. 여기서는 영상만 무한 루프한다.
- */
-function useLandingVideoAutoplay(videoRef: RefObject<HTMLVideoElement | null>) {
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    // muted를 HTML 속성으로도 보장한다(프로퍼티만으로는 WebKit이 자동재생을 막는다)
-    const pinMuted = () => {
-      video.defaultMuted = true;
-      video.muted = true;
-      video.setAttribute("muted", "");
-    };
-    pinMuted();
-    video.setAttribute("playsinline", "");
-    video.playsInline = true;
-
-    let disposed = false;
-
-    const tryPlay = () => {
-      if (disposed) return;
-      // 다시 재생할 때마다 무음으로 고정한다 — 영상 요소는 소리를 내지 않는다
-      pinMuted();
-      // 초기에는 preload="metadata"로 대역폭·메인스레드 점유를 낮춰 두고,
-      // 실제 재생을 시작하는 이 시점에 전체 버퍼링(preload="auto")으로 승격한다
-      if (video.preload !== "auto") {
-        video.preload = "auto";
-        video.setAttribute("preload", "auto");
-      }
-      if (!video.paused && !video.ended) return;
-      let attempt: Promise<void> | undefined;
-      try {
-        attempt = video.play() as Promise<void> | undefined;
-      } catch {
-        return;
-      }
-      if (attempt && typeof attempt.then === "function") {
-        void attempt.catch(() => {
-          // 막히면 다음 신호(미디어 이벤트 · 가시성 · 첫 입력 · 타이머)에서 다시 시도한다
-        });
-      }
-    };
-
-    const onMediaEvent = () => tryPlay();
-    const onPause = () => {
-      if (disposed) return;
-      // 다른 코드가 멈춘 경우에도 무음 자동재생으로 되돌린다
-      window.setTimeout(tryPlay, 0);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") tryPlay();
-    };
-    const onGesture = () => tryPlay();
-
-    const mediaEvents = [
-      "loadstart",
-      "loadedmetadata",
-      "loadeddata",
-      "canplay",
-      "canplaythrough",
-      "stalled",
-      "waiting",
-    ] as const;
-    for (const ev of mediaEvents) video.addEventListener(ev, onMediaEvent);
-    video.addEventListener("pause", onPause);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", onGesture);
-
-    // 자동재생이 한 박자 늦거나 막혔을 때를 대비한 첫 입력 폴백
-    const gestureEvents = ["pointerdown", "touchstart", "keydown", "wheel", "scroll"] as const;
-    for (const ev of gestureEvents) {
-      window.addEventListener(ev, onGesture, { capture: true, passive: true });
-    }
-
-    // 즉시 + 짧게 여러 번 재시도 (첫 버퍼링 · 정책 평가 타이밍 차이 흡수)
-    tryPlay();
-    const timers = [0, 150, 600, 1500, 3000].map((ms) => window.setTimeout(tryPlay, ms));
-
-    return () => {
-      disposed = true;
-      for (const id of timers) window.clearTimeout(id);
-      for (const ev of mediaEvents) video.removeEventListener(ev, onMediaEvent);
-      video.removeEventListener("pause", onPause);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", onGesture);
-      for (const ev of gestureEvents) {
-        window.removeEventListener(ev, onGesture, { capture: true });
-      }
-    };
-  }, [videoRef]);
-}
-
-/**
  * 스크롤 연동 연출 — CSS 변수와 rAF만 쓴다. 스크롤마다 React 상태를 바꾸지 않으므로
  * 리렌더가 없고, 바뀌는 속성은 opacity · transform(합성 레이어)뿐이다.
  *
- *  ① `--landing-curtain` 0→1 : 히어로가 화면을 덮는 첫 구간에서 지구본 영상이
+ *  ① `--landing-curtain` 0→1 : 히어로가 화면을 덮는 첫 구간에서 ISS 지구 배경이
  *     어두워지며 사라진다. 다시 위로 스크롤하면 그대로 복귀한다.
  *  ② `--landing-fill` 0→1 : 선언문 섹션이 화면에 고정된 동안 문장이 한 구절씩 켜진다.
  *  ③ `--stack-recede` 0→1 : 다음 카드가 다가올수록 이전 카드가 살짝 뒤로 물러난다.
  *
- * `prefers-reduced-motion: reduce`이면 스크롤 연출을 멈추고 정적 상태(영상 그대로,
- * 문장 전부 켜짐, 카드 확대 없음)로 둔다. 영상 자동재생 자체는 끊지 않는다.
+ * `prefers-reduced-motion: reduce`이면 스크롤 연출을 멈추고 정적 상태(배경 그대로,
+ * 문장 전부 켜짐, 카드 확대 없음)로 둔다.
  */
 function useLandingScrollStage(
   containerRef: RefObject<HTMLDivElement | null>,
@@ -555,7 +608,7 @@ function useLandingScrollStage(
       const rect = container.getBoundingClientRect();
       const vh = container.clientHeight || window.innerHeight || 1;
 
-      // ① 스크롤 커튼 — 히어로가 덮일 때까지 지구본 영상이 어두워지고 사라진다
+      // ① 스크롤 커튼 — 히어로가 덮일 때까지 ISS 지구 배경이 어두워지고 사라진다
       const curtain = clamp01(container.scrollTop / (vh * 0.85));
       stage.style.setProperty("--landing-curtain", curtain.toFixed(4));
 
@@ -599,15 +652,28 @@ function useLandingScrollStage(
 }
 
 /**
+ * 한국어 줄바꿈 보정 — `word-break: keep-all`은 낱말 사이에서만 줄을 바꾸지만,
+ * 가운뎃점(·)은 앞뒤 글자와 다른 규칙으로 끊겨 줄 첫머리에 「·폴리마켓」처럼 떨어질 수 있다.
+ * 단어결합자(U+2060 WORD JOINER)로 앞뒤 글자를 묶으면 「21곳·폴리마켓」이 한 낱말로 남는다.
+ * 화면에는 보이지 않는다.
+ */
+export function keepDottedPhrases(text: string): string {
+  return text.replace(/·/g, "\u2060·\u2060");
+}
+
+/**
  * 등불·메인 UI 직전 — 언어를 한 번도 확정하지 않은 방문자를 막는다.
  * caution을 스킵한 재방문·개발 기본 ko에도 적용.
  *
- * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 피그마 시안의 풀스크린 360° 지구본 히어로다.
- * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구본이 화면을 온전히 채운다. 그 위에 얇은
+ * 2026-12-20 — PC·태블릿(768px 이상) 첫 화면은 풀스크린 지구 히어로다.
+ * 2026-12-31 — 배경을 360° 지구본 영상에서 ISS(국제우주정거장)에서 내려다본 지구 정지 컷
+ * (`landingHeroImage.ts`: WebP 71KB + JPEG 폴백 113KB)으로 바꿨다. 칠흑 우주· 얇은 푸른 대기 띠·
+ * 깊은 네이비 바다·호박빛 야간 불빛이 승인 시안이다.
+ * 중앙 카드·스파크라인 같은 것은 얹지 않고 지구가 화면을 온전히 채운다. 그 위에 얇은
  * 터미널 상·하단 바만 얹는다: 상단은 좌 BETA·`CrossCheckGlobe` 이름·표어, 정중앙 C안 위성
  * 궤도 엠블럼 심볼 단독(2026-12-21, `VerdictGlobeEmblemSymbol` 48~56px — 글자 없이 로고만,
  * 밝은 글로우 없이 어두운 슬레이트 음영 위에 묵직하게 가라앉힌 다크 톤), 우 ● TERMINAL READY. 하단은
- * 영상 소리 토글, 한/영 입장 버튼, 스크롤 힌트.
+ * 「배경음」 토글, 한/영 입장 버튼, 스크롤 힌트.
  * 상단 바는 3단 그리드(`minmax(0,1fr) auto minmax(0,1fr)`)라 좌우 폭이 달라도 엠블럼이
  * 정확히 화면 한가운데에 선다. 중앙 블록은 `pointer-events-none`이고, 768~1023px에서는
  * 표어와 `ACCESS / 01`을 감춰 중앙과 겹치지 않게 한다. 768px 미만 컴팩트 게이트에는
@@ -619,12 +685,10 @@ function useLandingScrollStage(
  * 그리고 다크 베이스에 앰버 한 점(면적 5% 이하)으로만 낸다.
  * 768px 미만 모바일은 기존 한/영 선택 창을 그대로 둔다.
  * 랜딩이 떠 있는 동안 본 지구본의 속보·전술 사운드는 `holdLandingSound()`로 잠근다.
- * 배경 영상은 항상 무음으로 자동재생·무한 루프하고, Web Audio `LandingLoopAudio`가
+ * 배경 지구는 정지 컷 한 장이라 자동재생 정책·디코더와 무관하고, Web Audio `LandingLoopAudio`가
  * 28.5초 첩보 스릴러·냉전 해군 작전실 톤 무결점 루프 BGM을 표본 단위로 재생한다. 페이지 로드 즉시 자동재생을 시도하고(2026-12-21 지시),
  * 자동재생 정책으로 막힌 브라우저에서는 랜딩 화면 어디든 첫 사용자 제스처(스크롤 wheel·touchmove 포함)가
- * 들어오는 즉시 잠금이 풀려 울린다. `영상 소리` 단추는 명시적 음소거 토글이다.
- * 배경 영상은 모션 줄이기 설정과 무관하게 항상 무음 자동재생한다(2026-12-20 지시 —
- * 움직이지 않는 첫 화면을 멈춘 것으로 보고, 열리자마자 자동으로 움직여야 한다).
+ * 들어오는 즉시 잠금이 풀려 울린다. `배경음` 단추는 명시적 음소거 토글이다.
  */
 export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps) {
   /** 언어 선택 게이트 — 고르지 않고 빠져나갈 수 없다 (P1-7) */
@@ -645,42 +709,29 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     publishLandingLanguage(next);
   }, []);
   const isEn = mode === "en";
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  // 2026-12-28 A안 히어로 — 이 파일의 LANDING_HERO_COPY / LANDING_VIEWS_COPY만 쓴다.
+  const heroActive = LANDING_HERO_COPY[isEn ? "en" : "ko"];
+  const viewsKo = LANDING_VIEWS_COPY.ko;
+  const viewsEn = LANDING_VIEWS_COPY.en;
+  // 2026-12-28 SEC 00-A — 1 시장을 맨 위 풀폭으로, 2 예측·3 전황·4 인프라(2027-01-01 4모드 재편). 고른 언어 하나만 보여 준다.
+  const viewCards = LANDING_VIEW_CARD_ORDER.map((key) => ({
+    key,
+    ko: viewsKo.items.find((item) => item.key === key)!,
+    en: viewsEn.items.find((item) => item.key === key)!,
+  }));
+  const heroViewCard = viewCards[0]!;
+  const sideViewCards = viewCards.slice(1, 3);
+  const tailViewCard = viewCards[3]!;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
   /** 자동재생이 기본(2026-12-21 지시) — 사용자가 명시적으로 음소거를 누르면 false로 바뀐다 */
   const [videoSoundOn, setVideoSoundOn] = useState(true);
-  /** 모바일에서는 영상 소리 단추를 눌러도 켜지지 않는다(2026-12-21) */
+  /** 모바일에서는 배경음 단추를 눌러도 켜지지 않는다(2026-12-21) */
   const [mobileAudioMuted, setMobileAudioMuted] = useState(false);
-  /** 영상 화질 트랙 — SSR·첫 렌더는 720p 경량, 마운트 직후 기기·회선에 맞는 트랙으로 전환한다 */
-  const [videoTier, setVideoTier] = useState<LandingVideoTier>(LANDING_VIDEO_FALLBACK_TIER);
 
   // 랜딩이 떠 있는 동안 본 지구본 소리(배경음 · 속보 모스 · 전술 비프 · 경보)를 막는다
   useEffect(() => holdLandingSound(), []);
 
-  // 기기·회선 자동 감지 — 고사양·고해상도일수록 높은 화질(1080p/1440p/2160p) 트랙을 고른다
-  useEffect(() => {
-    setVideoTier(detectLandingVideoTier());
-  }, []);
-
-  // 재생 중 오류(트랙 로드 실패·디코딩 실패)가 나면 한 단계 아래 트랙으로 안전 폴백한다
-  const handleVideoError = useCallback(() => {
-    setVideoTier((current) => previousLandingVideoTier(current) ?? current);
-  }, []);
-
-  // 영상 요소가 문서에 붙는 순간 muted 속성까지 박아 둔다 (React는 프로퍼티만 넣는다)
-  const handleVideoRef = useCallback((el: HTMLVideoElement | null) => {
-    videoRef.current = el;
-    if (!el) return;
-    el.defaultMuted = true;
-    el.muted = true;
-    el.setAttribute("muted", "");
-    el.setAttribute("playsinline", "");
-    el.setAttribute("webkit-playsinline", "");
-    el.playsInline = true;
-  }, []);
-
-  useLandingVideoAutoplay(videoRef);
   useLandingScrollStage(dialogRef, stageRef, !isCompactViewport);
 
   const getLoopAudio = useCallback(() => {
@@ -724,6 +775,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [dialogRef]);
 
+  // 히어로 「4모드 둘러보기」 — 커튼 맨 위 4모드 절로 내려간다
+  const openViews = useCallback(() => {
+    const root = dialogRef.current ?? document;
+    const target = root.querySelector<HTMLElement>(`#${LANDING_VIEWS_ANCHOR_ID}`);
+    if (!target) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [dialogRef]);
+
   const toggleVideoSound = useCallback(() => {
     // 모바일에서는 랜딩 배경 음악을 켤 수 없다(2026-12-21)
     if (isMobileAudioBlocked()) {
@@ -752,7 +812,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a]/96 p-4 outline-none`}
+        className={`fixed inset-0 ${zc("gate")} flex items-center justify-center overflow-y-auto bg-[#02040a] p-4 outline-none`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="lang-gate-title"
@@ -805,17 +865,19 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className={`fixed inset-0 ${zc("gate")} overflow-y-auto overflow-x-hidden bg-[#02040a] outline-none`}
+      className={`fixed inset-0 ${zc("gate")} overflow-y-auto overflow-x-hidden bg-[#02040a] outline-none ${
+        isEn ? "" : "break-keep break-words"
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="lang-gate-title"
       data-language-gate="hero"
     >
       <div ref={stageRef} className="landing-terminal-stage relative" data-landing-stage>
-        {/* ── 히어로 (sticky 100dvh) — 지구본이 화면을 채우고, 커튼이 위로 덮는다 ── */}
+        {/* ── 히어로 (sticky 75vh, 최소 580px) — ISS 시선의 지구 배경이 첫 화면을 채우고, 아래에 SEC 00-A가 살짝 피크한다. 커튼이 위로 덮는다 ── */}
         <section
-          className="sticky top-0 z-0 h-[100dvh] overflow-hidden bg-[#02040a]"
-          aria-label="CrossCheckGlobe 360° landing hero"
+          className="sticky top-0 z-0 h-[75vh] min-h-[580px] flex flex-col overflow-hidden bg-[#02040a]"
+          aria-label="CrossCheckGlobe ISS Earth landing hero"
           data-landing-hero
         >
           {/* 상단 1px 헤어라인 빛 반사 — 터미널 프레임의 조명 */}
@@ -824,26 +886,31 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             aria-hidden="true"
           />
           <div className="landing-terminal-hero-media pointer-events-none absolute inset-0">
-            {/* 배경 영상 — 항상 무음. 재생 보강은 useLandingVideoAutoplay, 소리는 Web Audio 루프가 맡는다 */}
-            <video
-              ref={handleVideoRef}
-              className="absolute inset-0 h-full w-full object-cover"
-              src={landingVideoSrcForTier(videoTier)}
-              poster={LANDING_GLOBE_POSTER_SRC}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              disablePictureInPicture
-              aria-hidden="true"
-              data-landing-globe-video
-              data-landing-video-tier={videoTier}
-              onError={handleVideoError}
-            />
-            {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구본은 그대로 */}
+            {/* 배경 — ISS(국제우주정거장)에서 내려다본 지구 정지 컷(2026-12-31 승인 시안).
+                WebP 71KB를 먼저 주고, 못 읽는 브라우저는 같은 장면의 JPEG 폴백(113KB)을 받는다.
+                예전 360° 지구본 영상은 디코더·자동재생 정책이 필요했고 톤도 달라 히어로에서 내렸다. */}
+            {/* fetchpriority는 React 18이 camelCase를 모른다 — 소문자 속성을 직접 박아 경고 없이 LCP 우선순위를 준다 */}
+            <picture>
+              <source srcSet={LANDING_HERO_IMAGE_WEBP_SRC} type="image/webp" />
+              <img
+                src={LANDING_HERO_IMAGE_FALLBACK_SRC}
+                alt={LANDING_HERO_IMAGE_ALT}
+                aria-hidden="true"
+                width={LANDING_HERO_IMAGE_WIDTH}
+                height={LANDING_HERO_IMAGE_HEIGHT}
+                draggable={false}
+                decoding="async"
+                {...({ fetchpriority: "high" } as Record<string, string>)}
+                className="absolute inset-0 h-full w-full select-none object-cover object-center"
+                data-landing-iss-hero
+              />
+            </picture>
+            {/* 상·하단 바 글자가 읽히게 가장자리만 살짝 어둡게 — 가운데 지구는 그대로 */}
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#02040a]/80 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#02040a]/85 via-[#02040a]/35 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#02040a]/95 via-[#02040a]/55 to-transparent" />
+            {/* ISS 컷 왼쪽 아래(한반도·중국 연안)는 낮 지형이라 밝다 — 히어로 문구·버튼이 서는 왼쪽 아래만
+                옅게 눌러 흰 글씨·앰버 버튼의 대비를 유지한다(가운데·오른쪽 지구는 건드리지 않는다) */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_62%_58%_at_0%_100%,rgba(2,4,10,0.62)_0%,rgba(2,4,10,0.34)_42%,rgba(2,4,10,0)_72%)]" />
           </div>
           {/* 스크롤 진행에 맞춰 지구본을 어둡게 덮는 막 (opacity만 바뀐다) */}
           <div className="landing-terminal-hero-shade pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -938,15 +1005,70 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             </div>
           </header>
 
-          {/* 지구본을 가리지 않는 빈 무대 — 중앙에는 아무것도 얹지 않는다 */}
-          <div className="relative z-10 flex-1" aria-hidden="true" />
+          {/* A안 히어로 — 지구본 위 왼쪽 아래에 「인프라, 분쟁, 시장. 한 화면에.」와 두 버튼 */}
+          <div className="relative z-10 flex-1">
+            <div className="flex h-full items-end px-4 pb-4 sm:px-7 sm:pb-5">
+              <div className="max-w-2xl" data-landing-hero-copy>
+                <p className="flex flex-wrap items-center gap-1.5 font-mono text-micro uppercase tracking-[0.14em] text-amber-200/90">
+                  {viewsKo.items.map((item, index) => (
+                    <span
+                      key={item.key}
+                      className="inline-flex items-center gap-1 border border-amber-300/50 bg-[#02040a]/80 px-1.5 py-0.5"
+                    >
+                      <span className="tabular-nums text-amber-300">{item.key}</span>
+                      {isEn ? viewsEn.items[index]!.label : item.label}
+                    </span>
+                  ))}
+                </p>
+                {/* 상단 KO | EN 토글에서 고른 언어 하나만 깔끔하게 — 위 아래 이중 언어로 쌓지 않는다 */}
+                <h2
+                  className={`mt-3 text-balance text-[2rem] font-semibold leading-[1.04] tracking-[-0.03em] text-white sm:text-[2.6rem] lg:text-6xl${isEn ? " font-en" : ""}`}
+                  lang={mode}
+                  data-landing-hero-title
+                >
+                  <span className="block">{heroActive.titleLead}</span>
+                  <span className="block text-amber-300">
+                    {heroActive.titleAccent}
+                    {heroActive.titleTrail}
+                  </span>
+                </h2>
+                <p
+                  className={`mt-3 max-w-xl text-body leading-relaxed text-white/80${isEn ? " font-en" : ""}`}
+                  lang={mode}
+                  data-landing-hero-body
+                >
+                  {isEn ? heroActive.body : keepDottedPhrases(heroActive.body)}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(mode)}
+                    data-landing-hero-open
+                    className="inline-flex items-center gap-2 border border-amber-300 bg-amber-300 px-4 py-2.5 text-body font-semibold text-[#0b0a05] transition hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-100 motion-reduce:transition-none"
+                  >
+                    {heroActive.ctaOpen}
+                    <span aria-hidden="true" className="font-mono">→</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openViews}
+                    data-landing-hero-modes
+                    className="inline-flex items-center gap-2 border border-white/25 bg-[#02040a]/80 px-4 py-2.5 text-body font-medium text-white/90 transition hover:border-amber-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+                  >
+                    {heroActive.ctaModes}
+                    <span aria-hidden="true" className="font-mono">↓</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
 
-          {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 영상 소리 토글 */}
+          {/* 라이브 파이프라인 상태 바 + 하단 터미널 바 — 입장 버튼 · 배경음 토글 */}
           <div className="relative z-10">
             <LandingPipelineStatusBar lang={mode} onOpenArchitecture={openArchitecture} />
             <div className="flex flex-col gap-2.5 border-t border-white/10 bg-[#02040a]/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-7">
               <span className="hidden font-mono text-micro uppercase tracking-[0.16em] text-white/40 lg:inline">
-                VG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
+                CCG / 01 · GEOPOLITICAL LEAD TERMINAL · BETA
               </span>
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
                 <button
@@ -969,12 +1091,24 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   Enter in English
                   <span aria-hidden="true" className="font-mono">→</span>
                 </button>
-                {/* 영상 소리 토글 — 자동재생이 기본, 누르면 명시적으로 음소거한다 */}
+                {/* 배경음 토글 — 자동재생이 기본, 누르면 명시적으로 음소거한다 */}
                 <button
                   type="button"
                   onClick={toggleVideoSound}
                   aria-pressed={videoSoundOn && !mobileAudioMuted}
-                  aria-label={mobileAudioMuted ? "모바일에서는 영상 소리가 재생되지 않습니다" : videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}
+                  aria-label={
+                    mobileAudioMuted
+                      ? isEn
+                        ? "Background audio is not played on mobile"
+                        : "모바일에서는 배경음이 재생되지 않습니다"
+                      : videoSoundOn
+                        ? isEn
+                          ? "Turn background audio off"
+                          : "배경음 끄기"
+                        : isEn
+                          ? "Turn background audio on"
+                          : "배경음 켜기"
+                  }
                   disabled={mobileAudioMuted}
                   data-video-sound-mobile-blocked={mobileAudioMuted ? "1" : undefined}
                   className="inline-flex items-center gap-1.5 border border-white/15 bg-black/45 px-2.5 py-2 text-meta text-white/70 transition hover:border-amber-300/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
@@ -982,7 +1116,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   data-video-sound-state={videoSoundOn && !mobileAudioMuted ? "on" : "muted"}
                 >
                   <SpeakerIcon muted={!videoSoundOn || mobileAudioMuted} />
-                  영상 소리
+                  {isEn ? "Background audio" : "배경음"}
                 </button>
               </div>
             </div>
@@ -991,6 +1125,85 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
         {/* ── 커튼 본문 — z-10으로 히어로를 위로 덮어 올라온다 ───────── */}
         <div className="relative z-10 bg-[#03070f]" data-landing-curtain>
+          {/* ── SEC 00-A · 4모드 — 1 시장(트레이딩 월) 풀폭 → 2 예측 · 3 전황 2열 → 4 인프라 풀폭 (히어로 「4모드 둘러보기」의 도착점) ── */}
+          <section
+            className="border-b border-white/10 bg-[#03070f] px-5 pb-14 pt-10 sm:px-8"
+            aria-labelledby={LANDING_VIEWS_ANCHOR_ID}
+            data-landing-section="three-views"
+          >
+            <div className="mx-auto max-w-5xl">
+              {/* 상단 KO | EN 토글에서 고른 언어 하나만 — 히어로와 같은 단일 언어 규칙 */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 font-mono text-micro uppercase tracking-[0.16em] text-white/40">
+                <span className="text-white/60">SEC 00-A // FOUR VIEWS</span>
+                <span className="text-amber-200/80">
+                  {isEn ? "1 Markets · 2 Prediction · 3 Conflict · 4 Infra" : "1 시장 · 2 예측 · 3 전황 · 4 인프라"}
+                </span>
+              </div>
+              <h2
+                id={LANDING_VIEWS_ANCHOR_ID}
+                className={`mt-3 text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] text-white sm:text-3xl${isEn ? " font-en" : ""}`}
+                lang={mode}
+              >
+                {isEn ? viewsEn.title : viewsKo.title}
+              </h2>
+              {/* 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」 */}
+              <p
+                className={`mt-2 text-lg font-medium leading-snug tracking-[-0.01em] text-white/90 sm:text-xl${isEn ? " font-en" : ""}`}
+                lang={mode}
+                data-landing-views-lead
+              >
+                {isEn ? viewsEn.lead : viewsKo.lead}
+              </p>
+              <p
+                className={`mt-1.5 max-w-4xl text-body leading-relaxed text-white/60${isEn ? " font-en" : ""}`}
+                lang={mode}
+              >
+                {isEn ? viewsEn.body : viewsKo.body}
+              </p>
+              <div className="mt-5" data-landing-views-cards>
+                <LandingViewCard
+                  viewKey={heroViewCard.key}
+                  label={isEn ? heroViewCard.en.label : heroViewCard.ko.label}
+                  tag={isEn ? heroViewCard.en.tag : heroViewCard.ko.tag}
+                  summary={isEn ? heroViewCard.en.summary : heroViewCard.ko.summary}
+                  alt={isEn ? heroViewCard.en.alt : heroViewCard.ko.alt}
+                  src={LANDING_VIEW_SHOT_SRC[heroViewCard.key]}
+                  isEn={isEn}
+                  wide
+                  onOpen={() => onSelect(mode)}
+                />
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {sideViewCards.map((card) => (
+                    <LandingViewCard
+                      key={card.key}
+                      viewKey={card.key}
+                      label={isEn ? card.en.label : card.ko.label}
+                      tag={isEn ? card.en.tag : card.ko.tag}
+                      summary={isEn ? card.en.summary : card.ko.summary}
+                      alt={isEn ? card.en.alt : card.ko.alt}
+                      src={LANDING_VIEW_SHOT_SRC[card.key]}
+                      isEn={isEn}
+                      onOpen={() => onSelect(mode)}
+                    />
+                  ))}
+                </div>
+                <div className="mt-4">
+                  <LandingViewCard
+                    viewKey={tailViewCard.key}
+                    label={isEn ? tailViewCard.en.label : tailViewCard.ko.label}
+                    tag={isEn ? tailViewCard.en.tag : tailViewCard.ko.tag}
+                    summary={isEn ? tailViewCard.en.summary : tailViewCard.ko.summary}
+                    alt={isEn ? tailViewCard.en.alt : tailViewCard.ko.alt}
+                    src={LANDING_VIEW_SHOT_SRC[tailViewCard.key]}
+                    isEn={isEn}
+                    wide
+                    onOpen={() => onSelect(mode)}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* ── 스크롤 텍스트 필 — 선언문이 한 구절씩 켜진다 ────────── */}
           <section
             className="relative h-[200vh]"
@@ -1377,7 +1590,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                   </button>
                 </div>
                 <p className="mt-8 font-mono text-micro uppercase tracking-[0.18em] text-white/40">
-                  VG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
+                  CCG / 01 · GEOPOLITICAL LEAD TERMINAL · LANGUAGE MODE KO / EN · BETA
                 </p>
               </div>
             </div>
@@ -1498,7 +1711,7 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/** 영상 소리 토글 그림 — 이모지 대신 선 아이콘 (저장소 규칙: 컴포넌트에 이모지 금지) */
+/** 배경음 토글 그림 — 이모지 대신 선 아이콘 (저장소 규칙: 컴포넌트에 이모지 금지) */
 function SpeakerIcon({ muted, className = "h-4 w-4" }: { muted: boolean; className?: string }) {
   return (
     <svg
@@ -1564,6 +1777,81 @@ function BilingualLines({
         {pair.secondary}
       </Secondary>
     </>
+  );
+}
+
+/**
+ * SEC 00-A 모드 카드 — 위는 실서버 캡처만, 아래는 어두운 단색 캡션 바(번호·이름·태그·1줄 설명).
+ * 글자를 캡처 위에 얹지 않아 캡처 숫자와 겹치지 않는다. 누르면 그 언어로 터미널을 연다.
+ * 1 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 2 예측·3 전황은 아래 2열, 4 인프라는 풀폭으로 선다.
+ */
+function LandingViewCard({
+  viewKey,
+  label,
+  tag,
+  summary,
+  alt,
+  src,
+  isEn,
+  wide = false,
+  onOpen,
+}: {
+  viewKey: "1" | "2" | "3" | "4";
+  label: string;
+  tag: string;
+  summary: string;
+  alt: string;
+  src: string;
+  isEn: boolean;
+  wide?: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-landing-view-card={viewKey}
+      className="landing-terminal-panel group block w-full overflow-hidden border border-white/10 bg-[#060911] text-left transition-colors hover:border-amber-300/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 motion-reduce:transition-none"
+    >
+      {/* 위 — 캡처만. 글자를 얹지 않으므로 캡처 안 숫자와 0px도 겹치지 않는다 */}
+      <span className="block">
+        {/* 정적 캡처 WebP라 next/image 최적화 파이프라인을 거치지 않는다(repo의 <img> 관례). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          width={1600}
+          height={900}
+          loading={wide ? "eager" : "lazy"}
+          decoding="async"
+          data-landing-view-shot={viewKey}
+          className="block aspect-video w-full object-cover object-top"
+        />
+      </span>
+      {/* 아래 — 어두운 단색 캡션 바 */}
+      <span
+        className="block border-t border-white/10 bg-[#060911] px-4 py-2 sm:px-5"
+        data-landing-view-caption={viewKey}
+      >
+        <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span className="inline-flex shrink-0 items-baseline gap-2">
+            <span className="font-mono text-lg font-semibold tabular-nums text-amber-300">{viewKey}</span>
+            <span
+              className={`${wide ? "text-2xl" : "text-lg"} font-semibold tracking-[-0.02em] text-white${isEn ? " font-en" : ""}`}
+            >
+              {label}
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-micro uppercase tracking-[0.14em] text-amber-200/90 group-hover:text-amber-100">
+              {tag}
+              <span aria-hidden="true">→</span>
+            </span>
+          </span>
+          <span className={`text-body leading-snug text-white/70${isEn ? " font-en" : ""}`}>
+            {summary}
+          </span>
+        </span>
+      </span>
+    </button>
   );
 }
 

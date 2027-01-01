@@ -5,6 +5,7 @@ import { isClientApiStubMode, isClientNeptunEnabled } from "@/lib/runtimeConfig.
 import { readResponseBodyText } from "@/lib/fetchJsonStream";
 import { prefetchNeptun, writeNeptunCache, clearNeptunCache } from "@/lib/neptunPrefetch";
 import { NEPTUN_PUBLISH_THROTTLE_MS } from "@/lib/globePerformance";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   isNeptunThreatVisible,
   neptunPredict,
@@ -151,7 +152,7 @@ export function useNeptunStream(enabled: boolean, options: NeptunStreamOptions =
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const reconnectAttemptRef = useRef(0);
-  const pollTimerRef = useRef<number | null>(null);
+  const pollStopRef = useRef<(() => void) | null>(null);
   const lastPublishRef = useRef(0);
   const pausePublishRef = useRef(pausePublish);
   const pendingRef = useRef({ live: false, archived: false, alerts: false, impacts: false });
@@ -456,28 +457,26 @@ export function useNeptunStream(enabled: boolean, options: NeptunStreamOptions =
       clearNeptunCache();
       stopAnimationLoop();
       cleanupWs();
-      if (pollTimerRef.current != null) {
-        window.clearInterval(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
+      pollStopRef.current?.();
+      pollStopRef.current = null;
       return;
     }
 
     if (isClientApiStubMode()) {
       void refreshRest();
-      pollTimerRef.current = window.setInterval(() => {
+      pollStopRef.current = visibleInterval(() => {
         void refreshRest();
       }, STUB_POLL_MS);
     } else if (neptunWsEnabled()) {
       connectWebSocket();
       void refreshRest();
       // WS alerts 프레임이 비어 오지 않아도 REST로 해제를 반영
-      pollTimerRef.current = window.setInterval(() => {
+      pollStopRef.current = visibleInterval(() => {
         void refreshRest();
       }, ALERTS_REST_POLL_MS);
     } else {
       void refreshRest();
-      pollTimerRef.current = window.setInterval(() => {
+      pollStopRef.current = visibleInterval(() => {
         void refreshRest();
       }, ALERTS_REST_POLL_MS);
     }
@@ -485,10 +484,8 @@ export function useNeptunStream(enabled: boolean, options: NeptunStreamOptions =
     return () => {
       stopAnimationLoop();
       cleanupWs();
-      if (pollTimerRef.current != null) {
-        window.clearInterval(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
+      pollStopRef.current?.();
+      pollStopRef.current = null;
     };
   }, [
     cleanupWs,

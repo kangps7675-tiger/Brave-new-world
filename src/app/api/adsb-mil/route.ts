@@ -17,7 +17,9 @@ import {
   filterCoreOperationalAircraft,
   withMilitaryRoles,
 } from "@/lib/milAircraftRole";
+import { dropNonMilitaryAircraft } from "@/lib/milAircraftSanity";
 import { detectTankerVipSurges, type TankerVipSurge } from "@/lib/tankerVipSurge";
+import { attachAdsbTrackHistory } from "@/lib/tankerSurgeTrailHistory";
 import {
   strategicReconContacts,
   tagStrategicReconAircraft,
@@ -46,7 +48,8 @@ function shapeAircraft(
   /** 지금 전 세계 ADS-B에 잡힌 전략 정찰·핵지휘기(RC-135S·WC-135R·E-6B) — 위치 스냅샷 */
   strategicReconAircraft: StrategicReconContact[];
 } {
-  const tagged = tagStrategicReconAircraft(withMilitaryRoles(aircraft));
+  // 35차 점검: 군용 근거 없는 여객기·경비행기, 지상 송신기, 가짜 식별번호는 군용기 목록에서 뺀다
+  const tagged = tagStrategicReconAircraft(withMilitaryRoles(dropNonMilitaryAircraft(aircraft).kept));
   const selected = opts.scope === "core" ? filterCoreOperationalAircraft(tagged) : tagged;
   const limited = selected.slice(0, opts.max);
   return {
@@ -92,6 +95,10 @@ export async function GET(request: Request) {
     const fromD1 = await readAdsbFromD1({ mode: "mil", max: scanMax });
     if (fromD1 && fromD1.count > 0) {
       const shaped = shapeAircraft(fromD1.aircraft, { max, scope });
+      // 집결 기체의 과거 위치는 D1 이력(adsb_track_history)에서 붙인다 — 없으면 그대로
+      const tankerVipSurges = shaped.tankerVipSurges.length > 0
+        ? await attachAdsbTrackHistory(shaped.tankerVipSurges)
+        : shaped.tankerVipSurges;
       return NextResponse.json(
         {
           receivedAt: fromD1.receivedAt,
@@ -102,7 +109,7 @@ export async function GET(request: Request) {
           roleCounts: shaped.roleCounts,
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
-          tankerVipSurges: shaped.tankerVipSurges,
+          tankerVipSurges,
           strategicReconAircraft: shaped.strategicReconAircraft,
           scope,
           attribution: `ADS-B (via Cloudflare D1 cron warm) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
@@ -117,6 +124,9 @@ export async function GET(request: Request) {
     const fromWorker = await readAdsbFromIngestWorker({ mode: "mil", max: scanMax });
     if (fromWorker && fromWorker.count > 0) {
       const shaped = shapeAircraft(fromWorker.aircraft, { max, scope });
+      const tankerVipSurges = shaped.tankerVipSurges.length > 0
+        ? await attachAdsbTrackHistory(shaped.tankerVipSurges)
+        : shaped.tankerVipSurges;
       return NextResponse.json(
         {
           receivedAt: fromWorker.receivedAt,
@@ -127,7 +137,7 @@ export async function GET(request: Request) {
           roleCounts: shaped.roleCounts,
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
-          tankerVipSurges: shaped.tankerVipSurges,
+          tankerVipSurges,
           strategicReconAircraft: shaped.strategicReconAircraft,
           scope,
           attribution: `ADS-B mil (via Cloudflare cron worker) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
@@ -152,6 +162,9 @@ export async function GET(request: Request) {
     const shaped = shapeAircraft(mil.aircraft, { max, scope });
 
     const liveReceivedAt = new Date().toISOString();
+    const tankerVipSurges = shaped.tankerVipSurges.length > 0
+      ? await attachAdsbTrackHistory(shaped.tankerVipSurges)
+      : shaped.tankerVipSurges;
     return NextResponse.json(
       {
         receivedAt: liveReceivedAt,
@@ -162,7 +175,7 @@ export async function GET(request: Request) {
         roleCounts: shaped.roleCounts,
         coreCount: shaped.coreCount,
         totalCount: shaped.totalCount,
-        tankerVipSurges: shaped.tankerVipSurges,
+        tankerVipSurges,
         strategicReconAircraft: shaped.strategicReconAircraft,
         scope,
         attribution: `${liveAttr} · ${BELLINGCAT_ADSB_ATTRIBUTION}`,
@@ -180,6 +193,9 @@ export async function GET(request: Request) {
     const snapshot = await readAdsbFromD1({ mode: "mil", max: scanMax });
     if (snapshot && snapshot.count > 0) {
       const shaped = shapeAircraft(snapshot.aircraft, { max, scope });
+      const tankerVipSurges = shaped.tankerVipSurges.length > 0
+        ? await attachAdsbTrackHistory(shaped.tankerVipSurges)
+        : shaped.tankerVipSurges;
       return NextResponse.json(
         {
           receivedAt: snapshot.receivedAt,
@@ -190,7 +206,7 @@ export async function GET(request: Request) {
           roleCounts: shaped.roleCounts,
           coreCount: shaped.coreCount,
           totalCount: shaped.totalCount,
-          tankerVipSurges: shaped.tankerVipSurges,
+          tankerVipSurges,
           strategicReconAircraft: shaped.strategicReconAircraft,
           scope,
           attribution: `ADS-B (via Cloudflare D1 cron warm) · ${BELLINGCAT_ADSB_ATTRIBUTION}`,

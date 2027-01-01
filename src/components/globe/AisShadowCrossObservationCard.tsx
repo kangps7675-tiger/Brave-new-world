@@ -8,6 +8,7 @@ import {
   type AisShadowCrossObservation,
 } from "@/lib/aisShadowCrossObservation";
 import { useAisShadowCrossObservations } from "@/hooks/useAisShadowCrossObservations";
+import { ChokepointLoadingSkeleton } from "@/components/chokepoints/ChokepointLoadingSkeleton";
 
 /**
  * 초크포인트 카드 안 「지상 AIS 음영 · 교차 관측」 칸.
@@ -40,14 +41,14 @@ export function AisShadowCrossObservationBoard({
       <section
         data-ais-shadow-card
         data-ais-shadow-status="loading"
+        aria-busy="true"
+        data-nosnippet
         className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4"
       >
         <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
           {en ? "Terrestrial AIS shadow · cross-observation" : "지상 AIS 음영 · 교차 관측"}
         </p>
-        <p className="mt-2 text-caption text-cv-text3">
-          {en ? "Checking AIS and cross-observation feeds…" : "AIS와 교차 관측 자료를 확인하는 중…"}
-        </p>
+        <ChokepointLoadingSkeleton className="mt-2" lines={2} tone="cv" />
       </section>
     );
   }

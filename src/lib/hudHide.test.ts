@@ -91,8 +91,8 @@ describe("HUD 숨김 연결", () => {
     expect(read("src/components/globe/GlobeMapCanvas.tsx")).toContain(`data-hud-keep`);
     expect(read("src/app/globals.css")).toContain(`body[${HUD_HIDDEN_BODY_ATTR}="true"] *`);
     expect(read("src/app/globals.css")).toContain(`[${HUD_KEEP_ATTR}]`);
-    expect(read("src/components/GlobeDashboard.tsx")).toContain("<HudHideToggle");
-    expect(read("src/components/GlobeDashboard.tsx")).toContain("shouldToggleHudHideOnKeyDown");
+    expect((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx"))).toContain("<HudHideToggle");
+    expect((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx"))).toContain("shouldToggleHudHideOnKeyDown");
   });
 
   it("복귀 단추는 숨긴 동안에만 글자 달린 알약으로 뜬다", () => {
@@ -119,6 +119,9 @@ describe("HUD 숨김 연결", () => {
     const chips = read("src/components/globe/ExternalLayerChips.tsx");
     expect(chips).toContain("onHideHud");
     expect(chips).toContain("UI 숨김");
-    expect(read("src/components/GlobeDashboard.tsx")).toContain("onHideHud={() => setHudHidden(toggleHudHidden)}");
+    expect((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx"))).toContain("onHideHud={onHideHudStable}");
+    expect((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx"))).toContain(
+      "const onHideHudStable = useStableCallback(() => setHudHidden(toggleHudHidden));",
+    );
   });
 });

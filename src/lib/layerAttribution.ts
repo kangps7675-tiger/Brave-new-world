@@ -1,4 +1,5 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
+import { infraStaticDataset } from "@/lib/infraStaticDatasets";
 
 export type SourceCredit = { label: string; url?: string };
 
@@ -13,6 +14,14 @@ const OSM: SourceCredit = {
   label: "OpenStreetMap",
   url: "https://www.openstreetmap.org/copyright",
 };
+/** 인프라 정적 데이터셋의 표기 의무 문구를 그대로 쓴다 — 출처를 여기서 새로 지어내지 않는다 */
+function infraDatasetCredit(id: string): SourceCredit | null {
+  const def = infraStaticDataset(id);
+  if (!def) return null;
+  return { label: def.attribution, url: def.sourceUrl };
+}
+const CLIMATE_TRACE_REFINERIES = infraDatasetCredit("oil-refineries");
+const GLOBAL_DAM_WATCH = infraDatasetCredit("dams");
 
 /**
  * LayerPrefs 불리언 키 → 간결한 출처 크레딧.
@@ -24,7 +33,7 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showFirmsFires: { label: "미 항공우주국(NASA) 위성 열점", url: "https://firms.modaps.eosdis.nasa.gov/" },
   showMilitaryActivity: ADSB,
   showAirTraffic: ADSB,
-  showAis: { label: "MarineTraffic · AIS", url: "https://www.marinetraffic.com/" },
+  showAis: { label: "Open Waters AIS", url: "https://openwaters.io/" },
   showDisguisedVessels: [
     { label: "AIS_Tracker (OSINT)" },
     { label: "Powered by Global Fishing Watch.", url: "https://globalfishingwatch.org" },
@@ -102,6 +111,10 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
   showOilPipelines: GEM,
   showGasPipelines: GEM,
   showLngTerminals: GEM,
+  /** 정유공장 — Climate TRACE v6 (CC BY 4.0), infraStaticDatasets.ts */
+  ...(CLIMATE_TRACE_REFINERIES ? { showOilRefineries: CLIMATE_TRACE_REFINERIES } : {}),
+  /** 대형 댐 — Global Dam Watch v1.0 (CC BY 4.0), infraStaticDatasets.ts */
+  ...(GLOBAL_DAM_WATCH ? { showDams: GLOBAL_DAM_WATCH } : {}),
   showSubseaPipelines: GEM,
   showGemCoalPlants: GEM,
   showGemCoalMines: GEM,
@@ -162,6 +175,13 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
     url: "https://doi.org/10.5281/zenodo.6361763",
   },
 };
+
+/** 한 레이어 키의 출처 크레딧 — 범례 상세 카드가 쓴다. 미연결이면 null */
+export function prefSourceCredit(
+  key: keyof LayerPrefs,
+): SourceCredit | SourceCredit[] | null {
+  return PREF_SOURCE[key] ?? null;
+}
 
 /** 현재 켜진 레이어들의 출처 크레딧 (라벨 기준 중복 제거, 정의 순서 유지) */
 export function activeSourceCredits(prefs: LayerPrefs | null | undefined): SourceCredit[] {

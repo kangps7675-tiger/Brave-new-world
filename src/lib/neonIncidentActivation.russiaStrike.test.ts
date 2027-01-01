@@ -39,6 +39,8 @@ describe("activateRussiaStrikeIncidents", () => {
     const live = out.filter((o) => o.id.startsWith("live-ru-"));
     expect(live).toHaveLength(1);
     expect(live[0]?.lat).toBeCloseTo(50.6, 1);
+    // 상세 카드 「일시」용 — GDELT 사건 시각을 그대로 싣는다(지어낸 시각 금지)
+    expect(live[0]?.occurredAt).toBe(new Date(NOW - 60 * 60 * 1000).toISOString());
   });
 
   it("러시아가 하르키우(우크라) 타격 → 배제 (live 없음)", () => {
@@ -76,6 +78,8 @@ describe("activateRussiaStrikeIncidents", () => {
     const out = activateRussiaStrikeIncidents([], NOW);
     expect(out.length).toBeGreaterThan(0);
     expect(out.every((o) => o.id.startsWith("seed-ru-"))).toBe(true);
+    // 시드 앵커에는 사건 시각이 없다 — 추측하지 않고 null(미확인)
+    expect(out.every((o) => !o.occurredAt)).toBe(true);
   });
 
   it("오래된(비신선) 타격 사건은 배제", () => {

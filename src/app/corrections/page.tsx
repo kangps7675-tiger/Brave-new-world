@@ -30,7 +30,7 @@ export default function CorrectionsPage({ searchParams }: Props) {
     <main className="min-h-screen bg-cv-void text-cv-text">
       <div className="mx-auto max-w-[760px] px-5 py-10 sm:px-8">
         <Link
-          href={en ? "/landing?lang=en" : "/landing"}
+          href={en ? "/?lang=en" : "/"}
           className="font-mono text-micro uppercase tracking-[0.14em] text-cv-text/45 no-underline hover:text-cv-text"
         >
           ← {BRAND_NAME[lang]}

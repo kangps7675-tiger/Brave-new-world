@@ -17,7 +17,7 @@ export function DocOperationLocationButton({
   const name = en ? location.nameEn : location.nameKo;
   return (
     <p className="mt-2 flex flex-wrap items-center gap-1.5 text-micro" data-doc-operation-location={location.placeId}>
-      <span className="rounded-sm bg-[#8e2a20]/12 px-1 text-[#8e2a20]">
+      <span className="rounded-sm bg-[#8e2a20]/10 px-1 text-[#8e2a20]">
         {en ? "Operation / engagement area" : "작전·교전지역"}
       </span>
       <span className="font-semibold">{name}</span>

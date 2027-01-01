@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import { openHubCount } from "@/lib/marketSessions";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
+import { visibleInterval } from "@/lib/visibleInterval";
 import { SHOW_INVESTMENT_UI } from "@/lib/investmentUi";
 
 type Props = {
@@ -19,15 +20,14 @@ function MarketSessionChipInner({ lang, className = "" }: Props) {
   useEffect(() => {
     const tick = () => setCount(openHubCount());
     tick();
-    const timer = window.setInterval(tick, 60_000);
-    return () => window.clearInterval(timer);
+    return visibleInterval(tick, 60_000);
   }, []);
 
   const light = useBasemapTone() === "light";
 
   return (
     <div
-      className={`market-session-chip tone-chip rounded-lg border border-teal-400/30 bg-[#06141a]/90 px-2.5 py-1.5 shadow-lg ${className}`}
+      className={`market-session-chip tone-chip rounded-lg border border-teal-400/30 bg-[#06141a] px-2.5 py-1.5 shadow-lg ${className}`}
       title={ko ? "6대 금융허브 정규장" : "6 major market sessions"}
     >
       <p

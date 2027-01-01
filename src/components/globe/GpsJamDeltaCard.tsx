@@ -107,7 +107,7 @@ export function GpsJamDeltaCard({
     <aside
       data-gps-jam-delta
       aria-label={en ? "GPS jamming surge zones" : "GPS 재밍 급증 권역"}
-      className={`cv-desktop-only pointer-events-auto flex max-h-[min(30vh,20rem)] min-h-0 w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine/60 bg-cv-termBg/95 text-cv-termText shadow-lg ${
+      className={`cv-desktop-only pointer-events-auto flex max-h-[min(30vh,20rem)] min-h-0 w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[2px] border border-cv-termLine/60 bg-cv-termBg text-cv-termText shadow-lg ${
         stacked
           ? "relative"
           : `fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-3 sm:left-4 ${zc("mapControl")}`
@@ -138,6 +138,12 @@ export function GpsJamDeltaCard({
 
       {collapsed ? null : (
         <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2 pt-1.5">
+          {/* 이 창이 뭘 보여 주는지 1줄 안내 */}
+          <p data-panel-guide className="mb-1.5 font-sans text-micro leading-snug text-cv-termMuted">
+            {en
+              ? "Zones where GPS signal degradation is up sharply versus yesterday."
+              : "어제보다 GPS 신호 저하가 눈에 띄게 늘어난 권역을 보여 줍니다."}
+          </p>
           {spaceWeather ? (
             <div
               data-gps-jam-space-weather={spaceWeather.kind}

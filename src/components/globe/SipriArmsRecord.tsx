@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SIPRI_ARMS_EVIDENCE_ENABLED, SIPRI_URL } from "@/lib/licensing/sipriPolicy";
+import { isSipriArmsEvidenceActive, SIPRI_URL } from "@/lib/licensing/sipriPolicy";
 import { armsPairInFlash } from "@/lib/sipri/flashPair";
 import { armsCategoryLabel, armsCountryName } from "@/lib/axisArmsI18n";
 import type { AxisArmsDeal, AxisArmsPair } from "@/lib/axisArmsPaths";
@@ -14,7 +14,8 @@ type Result = { pairs: AxisArmsPair[]; deals: AxisArmsDeal[]; yearRange: [number
  * 기록이 없다고 "없었다"고 쓰지 않는다 — 이 요약에서 찾지 못했다는 뜻이다.
  */
 export function SipriArmsRecord({ text, en }: { text: string; en: boolean }) {
-  const pair = SIPRI_ARMS_EVIDENCE_ENABLED ? armsPairInFlash(text) : null;
+  // 상업 티어에서 SIPRI 상업 라이선스 허가가 없으면 플래그가 켜져 있어도 표시하지 않는다
+  const pair = isSipriArmsEvidenceActive() ? armsPairInFlash(text) : null;
   const key = pair ? `${pair[0]}-${pair[1]}` : "";
   const [data, setData] = useState<Result | null>(null);
   const [failed, setFailed] = useState(false);

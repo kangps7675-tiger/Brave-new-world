@@ -17,7 +17,7 @@ import type {
   ConflictEventCategory,
   ConflictTheater,
 } from "@/lib/conflictEvents/types";
-import type { NewfeedsAttackPoint } from "@/lib/newfeeds";
+import { isFreshNewfeedsAttack, type NewfeedsAttackPoint } from "@/lib/newfeeds";
 import type { ScoredEvent } from "@/data/eventTiers";
 import type { NewsStreamItem } from "@/lib/news/types";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -25,6 +25,7 @@ import { hasHangul } from "@/lib/markerLang";
 import type { EvidenceTier } from "@/lib/evidenceTier";
 import type { NeonRippleAccent } from "@/lib/neonRippleIncidentMarker";
 import type { GlobeLodTier } from "@/lib/globeLod";
+import { warEventHeading } from "@/lib/warEventMarker";
 import {
   pickInViewOrNearest,
   VIEWPORT_RADIUS_BY_TIER,
@@ -144,7 +145,8 @@ export function buildConflictEventClusters(input: {
   const raw = [
     ...extractRawConflictEvents(newsItems.map(newsStreamItemToExtractable)),
     ...scoredEventsToRaw(input.gdeltEvents ?? [], lang).filter((e) => e.keywords.length > 0),
-    ...(input.newfeedsAttacks ?? []).map(newfeedsPointToConflictEvent),
+    // 35차 점검: 갱신이 멈춘 NewFeeds 스냅샷의 3월 기사 — 72시간 넘은 공격은 전장 이벤트로 올리지 않는다
+    ...(input.newfeedsAttacks ?? []).filter((a) => isFreshNewfeedsAttack(a)).map(newfeedsPointToConflictEvent),
   ];
   return clusterConflictEvents(raw);
 }
@@ -210,8 +212,11 @@ export function hoverCopyForCluster(
               ? "근거 얇음"
               : "모으는 중"
       : null;
+  // 2026-12-27 — 툴팁 머리말은 실제 사건 유형(드론 피격 / 공습·포격 / 교전) 먼저
+  const heading = warEventHeading(marker.category);
+  const headingText = lang === "en" ? heading.en : heading.ko;
   return {
-    badge: [confidenceLabel(marker.confidence, lang), grade]
+    badge: [headingText, confidenceLabel(marker.confidence, lang), grade]
       .filter(Boolean)
       .join(" · "),
     title: lang === "en" ? marker.titleEn : marker.titleKo,

@@ -8,6 +8,7 @@ import {
   type SwpcSnapshot,
 } from "@/lib/swpc";
 import { useBasemapTone } from "@/hooks/useBasemapTone";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 type Props = {
   lang: LabelLanguage;
@@ -35,17 +36,17 @@ export function SwpcStatusChip({ lang, className = "" }: Props) {
       }
     };
     void load();
-    const id = window.setInterval(() => void load(), 10 * 60 * 1000);
+    const stop = visibleInterval(() => void load(), 10 * 60 * 1000);
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      stop();
     };
   }, []);
 
   if (!data) {
     return (
       <div
-        className={`swpc-status-chip tone-chip inline-flex items-center gap-1.5 rounded-full border border-sky-200/20 bg-[#0a1520]/85 px-2.5 py-1 text-meta font-medium ${
+        className={`swpc-status-chip tone-chip inline-flex items-center gap-1.5 rounded-full border border-sky-200/20 bg-[#0a1520] px-2.5 py-1 text-meta font-medium ${
           light ? "text-slate-700" : "text-sky-100/70"
         } ${className}`}
         title={en ? "NOAA SWPC" : "NOAA 우주기상"}

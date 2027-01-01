@@ -21,10 +21,16 @@ import { getDisputeHatchStyle, isCombatHazard } from "@/lib/disputeHatch";
 import {
   disputeCategoryLabel,
   hatchStyleLabelLocalized,
+  staticKindLabel,
   tensionLabel,
 } from "@/lib/hoverLabels";
+import { infraStaticCalloutFor, infraStaticFactRows } from "@/lib/infraStaticCallout";
 import { milAircraftIconSvg } from "@/lib/milAircraftIcon";
 import { classifyMilAircraft, milAircraftRoleLabel } from "@/lib/milAircraftKind";
+import {
+  classifyGovCommandAircraft,
+  govCommandRoleBadge,
+} from "@/lib/govCommandAircraft";
 import { aisDisplayTypeLabel } from "@/lib/aisVesselClass";
 import { ukraineControlStatusLabel } from "@/lib/ukraineSettlementLabels";
 import { nationalityForAircraft, nationalityFromMmsi } from "@/lib/entityNationality";
@@ -357,13 +363,119 @@ export function AnalysisPanel({
       </div>
     );
   }
+  if (selection.kind === "war-event") {
+    const detail = selection.item;
+    const en = lang === "en";
+    const heading = en ? detail.headingEn : detail.headingKo;
+    const title = en ? detail.titleEn : detail.titleKo;
+    const region = en ? detail.regionEn : detail.regionKo;
+    const body = en ? detail.bodyEn : detail.bodyKo;
+    const fmt = (iso: string | null) => {
+      if (!iso) return en ? "Unconfirmed" : "미확인";
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms)) return iso;
+      return new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+    };
+    return (
+      <div className="flex flex-col gap-4" data-war-event-detail={detail.category}>
+        <PanelHeader
+          eyebrow={en ? "War event" : "전장 사건"}
+          title={title}
+          badge={heading}
+          onClose={onClose}
+          footer={newsFooter}
+        />
+        <section
+          className={`rounded-[3px] border p-4 ${
+            detail.isDrone
+              ? "border-[#9b1120]/50 bg-[#9b1120]/10"
+              : "border-cv-line/70 bg-cv-bg"
+          }`}
+        >
+          <p
+            data-war-event-heading
+            className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2"
+          >
+            {heading}
+          </p>
+          <p data-war-event-summary className="mt-2 text-sm leading-6 text-cv-text2">
+            {body}
+          </p>
+        </section>
+        <section className="grid grid-cols-2 gap-3">
+          <Metric label={en ? "When" : "일시"} value={fmt(detail.occurredAt)} />
+          <Metric label={en ? "Region" : "지역"} value={region || (en ? "Unclassified" : "미분류")} />
+        </section>
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+            {detail.isDrone ? (en ? "Drone details" : "드론 세부") : en ? "Facts" : "사실"}
+          </p>
+          <dl className="mt-3 space-y-3 text-sm leading-6 text-cv-text2">
+            {detail.facts.map((f) => (
+              <MetaRow key={f.labelEn} label={en ? f.labelEn : f.labelKo} value={en ? f.valueEn : f.valueKo} />
+            ))}
+          </dl>
+        </section>
+        <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-text2">
+            {en ? "Sources" : "출처"}
+            {detail.sources.length > 0 ? ` · ${detail.sources.length}` : ""}
+          </p>
+          {detail.sources.length > 0 ? (
+            <ul className="mt-3 space-y-3" data-war-event-sources>
+              {detail.sources.map((s, i) => (
+                <li key={`${s.name}-${i}`} data-war-event-source={s.name} className="text-sm leading-6">
+                  <p className="text-cv-text2">
+                    <span className="font-mono text-micro text-cv-text3">{s.name}</span>
+                    {s.occurredAt ? (
+                      <span className="ml-2 font-mono text-micro tabular-nums text-cv-text3">
+                        {fmt(s.occurredAt)}
+                      </span>
+                    ) : null}
+                  </p>
+                  {s.title ? <p className="mt-0.5 text-cv-text">{s.title}</p> : null}
+                  {s.url ? (
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-war-event-source-link
+                      className="mt-0.5 inline-block font-mono text-micro text-cv-focus underline-offset-2 hover:underline"
+                    >
+                      {en ? "Official / original source ↗" : "출처 링크 ↗"}
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm leading-6 text-cv-text2">
+              {en ? "No source URL in the original data." : "원본 데이터에 출처 링크가 없습니다."}
+            </p>
+          )}
+        </section>
+        <p className="mt-auto text-xs leading-5 text-cv-text3">
+          {en
+            ? "Fields not present in the source are shown as Unconfirmed — never guessed. Satellite heat (FIRMS) does not prove a strike."
+            : "원본에 없는 항목은 「미확인」으로 표기합니다 — 추측하지 않습니다. 위성 열감지(FIRMS)는 폭격의 증거가 아닙니다."}
+        </p>
+      </div>
+    );
+  }
   if (selection.kind === "static-infra") {
     const point = selection.item;
     const labelLang: LabelLanguage = lang === "en" ? "en" : "ko";
     const title = chokepointTitle(point, labelLang);
     const kind = point.kind;
-    const eyebrow =
-      kind === "airport"
+    /**
+     * 정유시설·대형 댐 — 커서 옆 카드와 같은 정보(한 줄 의미·국가·유형·능력·출처)를
+     * 제자리 상세 카드로 보여 준다. 카메라 비행 없이 열린다(useMapInteractionHandlers).
+     */
+    const infraCallout = infraStaticCalloutFor(point, labelLang);
+    const infraRows = infraStaticFactRows(point, labelLang);
+    const eyebrow = infraCallout
+      ? staticKindLabel(kind, labelLang)
+      : kind === "airport"
         ? labelLang === "en"
           ? "Airport"
           : "공항"
@@ -381,14 +493,25 @@ export function AnalysisPanel({
           ? String(point.meta.crinkCategory)
           : null;
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" data-static-infra-detail={kind}>
         <PanelHeader eyebrow={eyebrow} title={title} badge={eyebrow} onClose={onClose} footer={newsFooter} />
         <section className="rounded-[3px] border border-cv-line/70 bg-cv-bg p-4">
+          {infraCallout?.why ? (
+            <p
+              data-infra-detail-why
+              className="mb-3 text-sm font-medium leading-6 text-cv-text"
+            >
+              {infraCallout.why}
+            </p>
+          ) : null}
           <dl className="space-y-3 text-sm leading-6 text-cv-text2">
             <MetaRow
               label={labelLang === "en" ? "Coordinates" : "좌표"}
               value={`${point.lat.toFixed(3)}, ${point.lng.toFixed(3)}`}
             />
+            {infraRows.map((row) => (
+              <MetaRow key={row.label} label={row.label} value={row.value} />
+            ))}
             {note ? (
               <MetaRow
                 label={labelLang === "en" ? "Note" : "메모"}
@@ -402,6 +525,15 @@ export function AnalysisPanel({
               />
             ) : null}
           </dl>
+          {infraCallout?.source ? (
+            <p
+              data-infra-detail-source
+              className="mt-3 border-t border-cv-line/60 pt-2 font-mono text-micro leading-snug text-cv-text3"
+            >
+              {labelLang === "en" ? "Source: " : "출처: "}
+              {infraCallout.source}
+            </p>
+          ) : null}
         </section>
       </div>
     );
@@ -770,7 +902,7 @@ export function AnalysisPanel({
           </dl>
         </section>
         <p className="mt-auto text-xs leading-5 text-cv-text3">
-          출처: MarineTraffic · AIS. 지정학 창은 군용, 지경학 창은 민간(화물·탱커·여객)을 표시합니다.
+          출처: Open Waters AIS. 지정학 창은 군용, 지경학 창은 민간(화물·탱커·여객)을 표시합니다.
         </p>
       </div>
     );
@@ -780,6 +912,10 @@ export function AnalysisPanel({
     const ac = selection.item;
     const kind = classifyMilAircraft(ac);
     const isCivil = selection.traffic === "civil";
+    // E-4B · VC-25 · Il-96PU 처럼 기종·콜사인만으로 가려지는 정부 지휘기·전용기 — 특별 배지
+    const govCommand = isCivil
+      ? null
+      : classifyGovCommandAircraft({ type: ac.type, callsign: ac.callsign });
     const fmt = (v: number | null | undefined, suffix = "") =>
       v == null || !Number.isFinite(v) ? "N/A" : `${v}${suffix}`;
     const flags = ac.dbFlags ?? 0;
@@ -822,7 +958,11 @@ export function AnalysisPanel({
                 : "항공기 실시간 항적(ADS-B) · 군용"
           }
           title={ac.callsign || ac.hex.toUpperCase()}
-          badge={milAircraftRoleLabel(kind, "ko")}
+          badge={
+            govCommand
+              ? `${milAircraftRoleLabel(kind, "ko")} · ${govCommand.label}`
+              : milAircraftRoleLabel(kind, "ko")
+          }
           onClose={onClose}
           footer={newsFooter}
         />
@@ -874,6 +1014,40 @@ export function AnalysisPanel({
             </span>
           </span>
         </section>
+        {govCommand ? (
+          <section
+            data-gov-command-badge={govCommand.class}
+            data-gov-command-role={govCommand.role}
+            className="rounded-[3px] border border-cv-warn/60 bg-cv-warn/10 p-3 text-sm text-cv-text2"
+          >
+            <p className="font-mono text-micro font-semibold uppercase tracking-[0.12em] text-cv-warn">
+              {lang === "en" ? "Government command · VIP aircraft" : "정부 지휘기 · 정부 전용기"}
+            </p>
+            <p className="mt-1 text-sm font-semibold text-cv-text">
+              {lang === "en" ? govCommand.label : govCommand.labelKo}
+              <span
+                data-gov-command-role-badge
+                className="ml-2 inline-block rounded-[2px] border border-cv-warn/60 px-1.5 py-0.5 font-mono text-micro text-cv-warn"
+              >
+                {govCommandRoleBadge(govCommand, lang)}
+              </span>
+            </p>
+            <p className="mt-1 text-micro leading-relaxed text-cv-text3">
+              {lang === "en" ? "Basis" : "분류 근거"}: {" "}
+              {govCommand.evidence.map((ev) => ev.rule).join(" · ")}
+              {govCommand.confidence === "callsign_only"
+                ? lang === "en"
+                  ? " (callsign only — not confirmed by aircraft type)"
+                  : " (콜사인만으로 분류 — 기종 미확인)"
+                : ""}
+            </p>
+            <p className="mt-1 text-micro leading-relaxed text-cv-text3">
+              {lang === "en"
+                ? "Classified from the aircraft type and callsign only. This does not establish the aircraft's mission."
+                : "기종·콜사인만으로 가려낸 분류입니다. 기체의 임무를 단정하지 않습니다."}
+            </p>
+          </section>
+        ) : null}
         {ac.emergency ? (
           <section className="rounded-[3px] border border-cv-danger/50 bg-cv-danger/10 p-3 text-sm text-cv-text2">
             Emergency: {ac.emergency}

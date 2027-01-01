@@ -12,6 +12,7 @@ import type {
   TransportPath,
 } from "@/data/geoTypes";
 import type { AircraftSymbolModel } from "@/lib/milAircraftSymbols";
+import type { MilStandoff } from "@/lib/milTrackTrails";
 import type { GdeltPinSymbolModel } from "@/lib/gdeltPinSymbols";
 import type { AisSymbolInput } from "@/lib/aisVesselSymbols";
 import type { AisVessel } from "@/data/geoTypes";
@@ -193,6 +194,14 @@ export interface UseGlobeMapGlobePropsParams {
   conflictClusterRings: PulseRingPoint[];
   htmlOverlayMarkers: HtmlOverlayMarker[];
   createHtmlOverlayElement: (point: object) => HTMLElement;
+  /** 급유기·VIP 집결 기체의 비행 궤적(보라색 선) + 콜사인·등록번호 라벨 — GeoJSON */
+  tankerSurgeTrails?: FeatureCollection;
+  /** 군용기·해군 함정 페이드아웃 항적 선분(피처마다 opacity) — GeoJSON (milTrackTrails.ts) */
+  milTrackTrails?: FeatureCollection;
+  /** 대치·근접 관측 지점 — 서로 다른 진영 식별 + 같은 시각 창 + 근접 거리만 (milTrackTrails.ts) */
+  milStandoffs?: readonly MilStandoff[];
+  /** 충격파 연결선 아크 — 선택된 사건 좌표가 있을 때만 채워진다(shockwaveLinks.ts). 비면 빈 FeatureCollection */
+  shockwaveArcs?: FeatureCollection;
   /**
    * 항공기는 DOM Marker가 아니라 symbol 레이어로 그린다 (milAircraftSymbols.ts).
    * htmlOverlayMarkers에 넣지 말 것 — 최대 430개 DOM이 되살아난다.
@@ -235,6 +244,11 @@ export interface UseGlobeMapGlobePropsParams {
   showCelestial: boolean;
   /** 밤 쪽 폭발 섬광 체크박스 — 기본 ON */
   showStrikeFlash: boolean;
+  /**
+   * 밤의 지구(야경·밤 음영) — 관측창에서는 기본 OFF(2026-12-27 필성 지시).
+   * 없으면 예전처럼 켬.
+   */
+  showNightSide?: boolean;
   /** 군사 목적 전략 핵시설 — 검은 원·검은 별 마커 + 검은 3D 매스 */
   showStrategicNuclearSites?: boolean;
   /** 미·중·러 3대 핵잠 — 공식 공개 확인 기록만 72시간 노출 */
@@ -289,6 +303,24 @@ type GlobeMapPropsCache = {
   props: GlobeMapPropsResult;
 };
 
+/** 집결 궤적이 없을 때 그대로 돌려주는 빈 GeoJSON — 매번 새 객체를 만들지 않는다 */
+const EMPTY_TANKER_SURGE_TRAILS: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+/** 대치·근접 지점이 없을 때 그대로 돌려주는 빈 배열 — 매번 새 배열을 만들지 않는다 */
+const EMPTY_MIL_STANDOFFS: readonly MilStandoff[] = [];
+/** 군용기·함정 꼬리선이 없을 때의 빈 GeoJSON */
+const EMPTY_MIL_TRAILS: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+/** 선택된 사건이 없을 때의 충격파 아크 — 같은 빈 GeoJSON을 돌려준다 */
+const EMPTY_SHOCKWAVE_ARCS: FeatureCollection = {
+  type: "FeatureCollection",
+  features: [],
+};
+
 /** params → MapGlobeView props 순수 빌더. 훅 규칙과 무관하게 테스트할 수 있게 분리했다. */
 export function buildGlobeMapProps(
   params: UseGlobeMapGlobePropsParams,
@@ -329,6 +361,10 @@ export function buildGlobeMapProps(
     htmlOverlayMarkers,
     createHtmlOverlayElement,
     aircraftSymbols,
+    tankerSurgeTrails = EMPTY_TANKER_SURGE_TRAILS,
+    milTrackTrails = EMPTY_MIL_TRAILS,
+    milStandoffs = EMPTY_MIL_STANDOFFS,
+    shockwaveArcs = EMPTY_SHOCKWAVE_ARCS,
     handleMilAircraftSelect,
     handleCivAircraftSelect,
     setHoveredMilAircraft,
@@ -349,6 +385,7 @@ export function buildGlobeMapProps(
     showClouds,
     showCelestial,
     showStrikeFlash,
+    showNightSide = true,
     showStrategicNuclearSites = false,
     showNuclearSubWatch = false,
     showCrinkBases = false,
@@ -398,8 +435,8 @@ export function buildGlobeMapProps(
     showCityLabels,
     showClouds,
     showCelestial,
-    // 레이어 패널에서 끄지 못한다. 초경량 모드에서도 켜 두고, 야경 타일 줌만 낮춘다.
-    showNightSide: true,
+    // 관측창 — 야경은 layerPrefs.showNightSide 로 켜고 끈다(기본 OFF). 범례에서 개별 토글
+    showNightSide,
     showStrikeFlash,
     showStrategicNuclearSites,
     showNuclearSubWatch,
@@ -575,8 +612,8 @@ export function buildGlobeMapProps(
         const isBomb = firmsCombatFireIds.includes(point.id);
         return `
                   <div style="max-width: 280px">
-                    <strong>${isBomb ? "폭격·화재 추정 (미 항공우주국(NASA) 위성 열점)" : "위성 화재 탐지 (미 항공우주국(NASA) 위성 열점)"}</strong><br/>
-                    ${isBomb ? "전쟁 뉴스 인근 열감지<br/>" : ""}
+                    <strong>위성 열감지 (산불·공장 포함, 폭격 단정 불가)</strong><br/>
+                    ${isBomb ? "활성 전투·전쟁뉴스 인근 열점<br/>" : ""}
                     ${point.acqDate ? `관측 ${escapeHtml(point.acqDate)}` : "관측 시각 미상"}
                     ${point.acqTime ? ` ${escapeHtml(point.acqTime)} UTC` : ""}
                     ${point.frp != null ? `<br/>FRP ${escapeHtml(String(point.frp))} MW` : ""}
@@ -723,6 +760,13 @@ export function buildGlobeMapProps(
     aircraftSymbolsData: aircraftSymbols.geojson,
     aircraftSymbolsItems: aircraftSymbols.items,
     aircraftSymbolsIsCivil: aircraftSymbols.isCivil,
+    /* ── 급유기·VIP 집결 궤적 · 라벨 (집결 기체만) ────────────────── */
+    tankerSurgeTrailsData: tankerSurgeTrails,
+    /* ── 군용기·해군 함정 페이드아웃 항적 · 대치/근접 지점 ───────────── */
+    milTrailsData: milTrackTrails,
+    milStandoffsData: milStandoffs,
+    /* ── 충격파 연결선 아크 — 선택된 사건이 있을 때만 ───────────────── */
+    shockwaveArcsData: shockwaveArcs,
     onAircraftClick: (item: unknown, isCivil: boolean) => {
       const aircraft = item as MilitaryAircraft;
       if (isCivil) handleCivAircraftSelect(aircraft);
@@ -917,8 +961,9 @@ export function buildGlobeMapProps(
       if (feature.polygonLayer === "ukraine-ua") return UKRAINE_UA_FILL;
       if (feature.polygonLayer === "ukraine-contested") return UKRAINE_CONTESTED_FILL;
       if (feature.polygonLayer === "gps-jam") {
+        // 2026-12-27 — 합쳐진 구역을 확대해도 짙은 덩어리로 지형을 가리지 않게 낮은 불투명도
         const hex = feature.fill;
-        const a = feature.level === "high" ? "0.42" : "0.28";
+        const a = feature.level === "high" ? "0.3" : "0.2";
         const r = parseInt(hex.slice(1, 3), 16);
         const g = parseInt(hex.slice(3, 5), 16);
         const b = parseInt(hex.slice(5, 7), 16);
@@ -970,7 +1015,7 @@ export function buildGlobeMapProps(
         const r = parseInt(hex.slice(1, 3), 16);
         const g = parseInt(hex.slice(3, 5), 16);
         const b = parseInt(hex.slice(5, 7), 16);
-        return `rgba(${r},${g},${b},0.85)`;
+        return `rgba(${r},${g},${b},0.7)`;
       }
       return POLYGON_NO_STROKE;
     },
@@ -1041,6 +1086,11 @@ export function buildGlobeMapProps(
         const en = labelLanguage === "en";
         const level = escapeHtml(gpsJamLevelLabel(feature.level, en ? "en" : "ko"));
         const disc = escapeHtml(gpsJamDisclaimer(en ? "en" : "ko"));
+        // 합쳐진 구역 — 비율·표본은 구역에서 가장 심한 셀 값, 셀 수를 반드시 함께 밝힌다
+        const cellsLine =
+          feature.cellCount > 1
+            ? ` · ${feature.cellCount}${en ? " cells" : "셀"}`
+            : "";
         const swLine = gpsJamSpaceWeather
           ? `<br/><span style="opacity:0.85;font-size:10px">${escapeHtml(
               en ? gpsJamSpaceWeather.badgeEn : gpsJamSpaceWeather.badgeKo,
@@ -1050,7 +1100,7 @@ export function buildGlobeMapProps(
           : "";
         return `
                       <div style="max-width: 320px">
-                        <strong>${en ? "GPS interference" : "GPS 재밍 추정"} · ${pct}%</strong><br/>
+                        <strong>${en ? "GPS interference" : "GPS 재밍 추정"} · ${en ? "max" : "최대"} ${pct}%${cellsLine}</strong><br/>
                         ${level}<br/>
                         ${en ? "Aircraft" : "관측 항공기"} ${feature.total.toLocaleString()}
                         ${gpsJamDate ? ` · ${escapeHtml(gpsJamDate)}` : ""}${swLine}

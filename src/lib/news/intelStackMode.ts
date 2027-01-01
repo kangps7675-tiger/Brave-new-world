@@ -38,6 +38,15 @@ export function writeIntelDockCollapsed(collapsed: boolean) {
   }
 }
 
+/**
+ * 하단 속보 서랍의 기본 상태 — `4 인프라`(관측) 모드에 들어갈 때는 펼친 「현위치 / 헤드라인」
+ * 서랍이 지구본 하단을 가리지 않도록 접어 둔다(2027-01-01 지시). 사용자가 손잡이를 눌러 펼치는
+ * 길은 그대로 두고, 세션 저장값은 덮어쓰지 않는다.
+ */
+export function initialIntelDockCollapsed(collapsedByDefault: boolean, storedCollapsed: boolean): boolean {
+  return collapsedByDefault || storedCollapsed;
+}
+
 /** alert 하이라이트 티커 — 이 % 이상 변동 시 SPIKE 배지 */
 export const TICKER_SPIKE_THRESHOLD_PERCENT = 1.25;
 

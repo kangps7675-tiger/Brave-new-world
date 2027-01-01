@@ -21,9 +21,9 @@ type Props = {
 
 const BAND_TONE = {
   calm: "border-sky-400/40 bg-sky-500/10 text-sky-100",
-  elevated: "border-amber-400/45 bg-amber-500/12 text-amber-100",
-  high: "border-orange-400/50 bg-orange-500/14 text-orange-100",
-  critical: "border-rose-400/55 bg-rose-500/16 text-rose-100",
+  elevated: "border-amber-400/45 bg-amber-500/10 text-amber-100",
+  high: "border-orange-400/50 bg-orange-500/15 text-orange-100",
+  critical: "border-rose-400/55 bg-rose-500/15 text-rose-100",
 } as const;
 
 /**
@@ -153,7 +153,7 @@ export function SharedSceneCard({
       <button
         type="button"
         onClick={onDismiss}
-        className="mt-4 min-h-[var(--tap-target-min)] w-full rounded-lg border border-white/12 px-4 text-body text-white/70 transition hover:border-white/25 hover:text-white"
+        className="mt-4 min-h-[var(--tap-target-min)] w-full rounded-lg border border-white/10 px-4 text-body text-white/70 transition hover:border-white/25 hover:text-white"
       >
         {t("sceneCardDismiss", lang)}
       </button>

@@ -7,8 +7,10 @@ import {
   PRECONFLICT_WINDOW_HOURS,
   buildPreConflictConvergence,
   emptyPreConflictSnapshot,
+  isMilitaryOrAirspaceTfr,
   isOfficialAlertText,
   isRumorText,
+  pointInFlashpoint,
   preConflictFlashpointById,
   textHasKeyword,
   type PreConflictSnapshot,
@@ -29,7 +31,13 @@ function ac(lat: number, lng: number, callsign: string, extra: Partial<MilitaryA
   return { id: callsign, hex: "ae0001", callsign, lat, lng, ...extra } as unknown as MilitaryAircraft;
 }
 
-function exercise(lat: number | null, lng: number | null, title: string, active = true): MilitaryExercise {
+function exercise(
+  lat: number | null,
+  lng: number | null,
+  title: string,
+  active = true,
+  extra: Partial<MilitaryExercise> = {},
+): MilitaryExercise {
   return {
     id: `ex-${title}`,
     title,
@@ -49,23 +57,53 @@ function exercise(lat: number | null, lng: number | null, title: string, active 
     rfGapNote: null,
     active,
     ingestedAt: "2026-12-19T00:00:00Z",
+    ...extra,
   } as unknown as MilitaryExercise;
 }
 
-function navarea(lat: number, lng: number, hint: string): NavareaFeaturePoint {
+function navarea(
+  lat: number,
+  lng: number,
+  hint: string,
+  description = `NAVAREA warning ${hint}`,
+): NavareaFeaturePoint {
   return {
     id: `nav-${hint}`,
     region: "XI",
     source: "jhod",
     date: "2026-12-19",
     areaHint: hint,
-    description: `NAVAREA warning ${hint}`,
+    description,
     geometryType: "Point",
     radiusNm: 10,
     lat,
     lng,
     geometry: { type: "Point", coordinates: [lng, lat] },
   } as unknown as NavareaFeaturePoint;
+}
+
+function tfrAlert(over: Partial<AirspaceAlert> & { lat: number; lng: number }): AirspaceAlert {
+  const { lat, lng, ...rest } = over;
+  return {
+    id: `tfr-${lat}-${lng}-${over.category ?? "SECURITY"}`,
+    kind: "tfr",
+    category: "SECURITY",
+    categoryLabel: "안보 구역",
+    title: "TFR",
+    summary: null,
+    area: { name: null, state: null, center: null, lat, lng, radiusNm: 5 },
+    geometry: null,
+    effectiveAt: "2026-12-20T00:00:00Z",
+    expiresAt: "2026-12-21T00:00:00Z",
+    timePrecision: "minute",
+    status: "active",
+    notamId: "6/1403",
+    facility: null,
+    source: "faa-tfr",
+    sourceUrl: "https://tfr.faa.gov/tfr3/",
+    updatedAt: "2026-12-20T00:00:00Z",
+    ...rest,
+  } as AirspaceAlert;
 }
 
 function polyMarket(id: string, question: string, change24h: number | null, probability = 0.4) {
@@ -514,7 +552,13 @@ describe("preConflictConvergence — 화약고 동시 징후 레이더", () => {
     expect(isRumorText("US embassy urges citizens to leave")).toBe(false);
     expect(isOfficialAlertText("Airspace closed after missile test")).toBe(true);
     expect(isOfficialAlertText("대사관, 자국민 대피 권고")).toBe(true);
+    expect(isOfficialAlertText("US embassy urges citizens to leave Taiwan")).toBe(true);
+    expect(isOfficialAlertText("Taiwan airspace closed, flights suspended")).toBe(true);
     expect(isOfficialAlertText("Taiwan exports rise in December")).toBe(false);
+    // 중-2 — 「대피·evacuate·travel advisory·NOTAM」 맨낱말로는 공식 경보가 아니다
+    expect(isOfficialAlertText("Taiwan tourists evacuate after typhoon")).toBe(false);
+    expect(isOfficialAlertText("US issues travel advisory for Taiwan")).toBe(false);
+    expect(isOfficialAlertText("FAA issues NOTAM for stadium TFR in Miami")).toBe(false);
   });
 
   it("NOTAM이 구역 안 활성 경보면 대피령 축에 근거로 붙는다", () => {
@@ -554,5 +598,181 @@ describe("preConflictConvergence — 화약고 동시 징후 레이더", () => {
       expect(prev.activeCount).toBeGreaterThanOrEqual(cur.activeCount);
       if (prev.activeCount === cur.activeCount) expect(prev.unknownCount).toBeLessThanOrEqual(cur.unknownCount);
     }
+  });
+});
+
+describe("중-1 화약고 「훈련·NAVAREA」 축 — 평범한 항행경보·뉴스 파생·국가 대표점 차단", () => {
+  function axisOf(snap: PreConflictSnapshot, fpId = "fp-taiwan-strait") {
+    const row = buildPreConflictConvergence(snap).rows.find((r) => r.id === fpId)!;
+    return { row, axis: row.axes.find((a) => a.id === "exercise-navarea")! };
+  }
+
+  function quietSnapshot(over: Partial<PreConflictSnapshot> = {}): PreConflictSnapshot {
+    return fullSnapshot({
+      adsbMil: { aircraft: [], observedAt: null },
+      adsbEmergency: { aircraft: [], observedAt: null },
+      gpsJam: { date: "2026-12-19", cells: [] },
+      exercises: [],
+      navarea: [],
+      bgpRouting: null,
+      energyAnomalies: [],
+      polymarket: polymarketPayload([polyMarket("tw-2", "Will Taiwan and China meet before 2027?", 0.01)]),
+      notam: null,
+      news: [newsItem({ id: "plain", title: "Taiwan exports beat forecasts", trustTier: 1 })],
+      ...over,
+    } as unknown as Partial<PreConflictSnapshot>);
+  }
+
+  it("평범한 in-force NAVAREA(케이블·공사, 상투어 EXERCISE EXTREME CAUTION 포함)는 축을 켜지 않는다", () => {
+    const plain = navarea(
+      24.6,
+      119.4,
+      "CABLE OPERATIONS",
+      "TAIWAN STRAIT CABLE LAYING OPERATIONS IN AREA. VESSELS ARE ADVISED TO EXERCISE EXTREME CAUTION.",
+    );
+    expect(axisOf(quietSnapshot({ navarea: [plain] })).axis.state).toBe("clear");
+  });
+
+  it("뉴스 파생 news-ex-* 훈련은 수렴 축을 켜지 않는다", () => {
+    const derived = exercise(24.5, 119.5, "PLA joint blockade drill", true, { id: "news-ex-deadbeef" });
+    expect(axisOf(quietSnapshot({ exercises: [derived] })).axis.state).toBe("clear");
+  });
+
+  it("국가 대표점 좌표(대만 23.7, 120.9) 훈련은 켜지 않는다 — 검증 시드·공식 NAVAREA·구체 지명은 통과", () => {
+    const genericCenter = exercise(23.7, 120.9, "PLA exercise", true, { id: "ex-country-center" });
+    expect(axisOf(quietSnapshot({ exercises: [genericCenter] })).axis.state).toBe("clear");
+
+    // 검증 시드(curated-ex-*)는 국가 대표점 좌표여도 인정한다
+    const verifiedSeed = exercise(23.7, 120.9, "대만 연례 '한광훈련' (2026)", true, {
+      id: "curated-ex-han-kuang-2026",
+    });
+    expect(axisOf(quietSnapshot({ exercises: [verifiedSeed] })).axis.state).toBe("active");
+
+    // 공식 NAVAREA(navarea-ex-*)와 구체 지명 훈련도 통과한다
+    const officialNavarea = exercise(24.6, 119.4, "NAVAREA XI · TAIWAN STRAIT firing", true, {
+      id: "navarea-ex-6/1403",
+    });
+    expect(axisOf(quietSnapshot({ exercises: [officialNavarea] })).axis.state).toBe("active");
+    const specificSite = exercise(24.5, 119.5, "PLA joint blockade drill");
+    expect(axisOf(quietSnapshot({ exercises: [specificSite] })).axis.state).toBe("active");
+  });
+
+  it("보안·군사 NAVAREA(사격·미사일·군사 통제구역)는 계속 통과한다", () => {
+    expect(axisOf(quietSnapshot({ navarea: [navarea(24.6, 119.4, "TAIWAN STRAIT firing")] })).axis.state).toBe(
+      "active",
+    );
+    // 민간 공사 문구가 있어도 실사격·훈련 표지가 있으면 통과한다
+    const firing = navarea(
+      24.6,
+      119.4,
+      "FIRING AREA",
+      "GUNNERY EXERCISE IN TAIWAN STRAIT. VESSELS ARE ADVISED TO EXERCISE EXTREME CAUTION.",
+    );
+    expect(axisOf(quietSnapshot({ navarea: [firing] })).axis.state).toBe("active");
+  });
+
+  it("연쇄 차단 — 평범한 NAVAREA 1건 + 군용기 1대 + GPS 재밍 1셀은 2축이라 수렴 3축(초긴급)이 아니다", () => {
+    const hex = latLngToCell(24.5, 119.5, 4);
+    const snap = quietSnapshot({
+      adsbMil: { aircraft: [ac(24.6, 119.8, "RCH123")], observedAt: "2026-12-20T05:40:00Z" },
+      gpsJam: { date: "2026-12-19", cells: [{ hex, ratio: 0.15, level: "high", total: 20 }] },
+      navarea: [
+        navarea(
+          24.6,
+          119.4,
+          "CABLE OPERATIONS",
+          "CABLE LAYING OPERATIONS IN AREA. VESSELS ARE ADVISED TO EXERCISE EXTREME CAUTION.",
+        ),
+      ],
+    });
+    const { row, axis } = axisOf(snap);
+    expect(axis.state).toBe("clear");
+    expect(row.activeCount).toBe(2);
+  });
+});
+
+describe("중-2 화약고 「공식 경보」 축 — 일반 여행경보·마이애미 TFR 분리", () => {
+  // 보도 피드가 비어 있으면 축이 unknown 이 되므로, 경보 문구가 없는 Tier 1 보도를 하나 둔다
+  const plainNews = [newsItem({ id: "plain", title: "Taiwan exports rise in December", trustTier: 1 })];
+
+  function officialAxis(snap: PreConflictSnapshot, fpId: string) {
+    const row = buildPreConflictConvergence(snap).rows.find((r) => r.id === fpId)!;
+    return row.axes.find((a) => a.id === "official-alert")!;
+  }
+
+  it("일반 여행경보·단순 대피 보도는 축을 켜지 않고, 대사관 철수 권고는 정상 통과한다", () => {
+    for (const title of [
+      "Taiwan tourists evacuate after typhoon",
+      "US issues travel advisory for Taiwan",
+      "FAA issues NOTAM for stadium TFR in Miami",
+    ]) {
+      const axis = officialAxis(
+        fullSnapshot({ news: [newsItem({ id: "x", title, trustTier: 1 })], notam: [] }),
+        "fp-taiwan-strait",
+      );
+      expect(axis.state, title).toBe("clear");
+    }
+    const ok = officialAxis(
+      fullSnapshot({
+        news: [newsItem({ id: "ok", title: "US embassy urges citizens to leave Taiwan", trustTier: 1 })],
+        notam: [],
+      }),
+      "fp-taiwan-strait",
+    );
+    expect(ok.state).toBe("active");
+  });
+
+  it("쿠바 화약고 박스는 미국 마이애미를 덮지 않는다 — 마이애미 TFR 은 쿠바 경보가 아니다", () => {
+    const cuba = preConflictFlashpointById("fp-cuba-caribbean")!;
+    expect(pointInFlashpoint(25.76, -80.19, cuba)).toBe(false); // Miami
+    expect(pointInFlashpoint(24.55, -81.8, cuba)).toBe(false); // Key West
+    expect(pointInFlashpoint(23.11, -82.37, cuba)).toBe(true); // Havana
+    expect(pointInFlashpoint(19.9, -75.2, cuba)).toBe(true); // Guantánamo
+
+    const miamiStadium = tfrAlert({
+      lat: 25.76,
+      lng: -80.19,
+      category: "SPECIAL",
+      title: "STADIUM TFR over Miami, FL",
+    });
+    const miamiSecurity = tfrAlert({ lat: 25.76, lng: -80.19, category: "SECURITY", title: "TFR over Miami, FL" });
+    for (const alert of [miamiStadium, miamiSecurity]) {
+      const axis = officialAxis(fullSnapshot({ news: plainNews, notam: [alert] }), "fp-cuba-caribbean");
+      expect(axis.state, alert.title).toBe("clear");
+    }
+
+    // 쿠바 본토 안 군사·안보 TFR 은 켜진다
+    const cubaTfr = tfrAlert({ lat: 22.1, lng: -80.4, category: "SECURITY", title: "TFR over Cienfuegos, Cuba" });
+    const cubaAxis = officialAxis(fullSnapshot({ news: plainNews, notam: [cubaTfr] }), "fp-cuba-caribbean");
+    expect(cubaAxis.state).toBe("active");
+    expect(cubaAxis.evidence[0]!.source).toBe("FAA TFR · NAS Status");
+  });
+
+  it("경기장·VIP·재난 TFR 은 구역 안이어도 공식 경보가 아니고, 군사 TFR·안보 TFR 은 통과한다", () => {
+    const stadium = tfrAlert({ lat: 24.5, lng: 119.5, category: "SPECIAL", title: "STADIUM TFR over Taipei" });
+    const vip = tfrAlert({ lat: 24.5, lng: 119.5, category: "VIP", title: "VIP movement TFR" });
+    const hazard = tfrAlert({ lat: 24.5, lng: 119.5, category: "HAZARDS", title: "WILDFIRE TFR" });
+    const groundStop: AirspaceAlert = {
+      ...tfrAlert({ lat: 24.5, lng: 119.5, category: "ground-stop" }),
+      kind: "airport-status",
+      title: "Ground Stop at airport",
+      categoryLabel: "Ground Stop (출발·도착 중지)",
+      source: "faa-nas-status",
+    };
+    for (const alert of [stadium, vip, hazard, groundStop]) {
+      expect(isMilitaryOrAirspaceTfr(alert), alert.title).toBe(false);
+      const axis = officialAxis(fullSnapshot({ news: plainNews, notam: [alert] }), "fp-taiwan-strait");
+      expect(axis.state, alert.title).toBe("clear");
+    }
+    const militarySpecial = tfrAlert({
+      lat: 24.5,
+      lng: 119.5,
+      category: "SPECIAL",
+      title: "MILITARY OPERATIONS AREA",
+    });
+    expect(isMilitaryOrAirspaceTfr(militarySpecial)).toBe(true);
+    expect(officialAxis(fullSnapshot({ news: plainNews, notam: [militarySpecial] }), "fp-taiwan-strait").state).toBe(
+      "active",
+    );
   });
 });

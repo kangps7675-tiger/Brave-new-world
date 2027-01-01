@@ -75,4 +75,30 @@ describe("연결", () => {
       expect(row.en.trim()).not.toBe("");
     }
   });
+
+  it("1·2·3·4 모드 단축키는 시장·예측·전황·인프라로(2027-01-01 4모드 재편) 따로 설명한다", () => {
+    const row1 = KEYBOARD_GUIDE_ROWS.find((r) => r.keys.length === 1 && r.keys[0] === "1");
+    const row2 = KEYBOARD_GUIDE_ROWS.find((r) => r.keys.length === 1 && r.keys[0] === "2");
+    const row3 = KEYBOARD_GUIDE_ROWS.find((r) => r.keys.length === 1 && r.keys[0] === "3");
+    const row4 = KEYBOARD_GUIDE_ROWS.find((r) => r.keys.length === 1 && r.keys[0] === "4");
+    expect(row1?.ko).toContain("시장");
+    expect(row2?.ko).toContain("예측");
+    expect(row3?.ko).toContain("전황");
+    expect(row4?.ko).toContain("인프라");
+  });
+
+  it("손맛 단축키 R(기본 뷰 복귀) · Space(72시간 재생)가 안내에 있고 실제로 배선돼 있다", () => {
+    const r = KEYBOARD_GUIDE_ROWS.find((row) => row.keys.length === 1 && row.keys[0] === "R");
+    const space = KEYBOARD_GUIDE_ROWS.find((row) => row.keys.length === 1 && row.keys[0] === "Space");
+    expect(r?.ko).toContain("기본 뷰");
+    expect(r?.en.toLowerCase()).toContain("overview");
+    expect(space?.ko).toContain("재생");
+    expect(space?.ko).toContain("일시정지");
+    const dashboard = read("src/components/GlobeDashboard.tsx");
+    expect(dashboard).toContain("globeTactileShortcutFromEvent(");
+    expect(dashboard).toContain("requestReplayPlayToggle()");
+    expect(dashboard).toContain("resetGlobeView()");
+    const scrubber = read("src/components/globe/PreEventTimeScrubber.tsx");
+    expect(scrubber).toContain("subscribeReplayPlayToggle(");
+  });
 });

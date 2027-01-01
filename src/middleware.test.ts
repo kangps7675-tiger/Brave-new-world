@@ -6,6 +6,7 @@ import {
   issueSessionToken,
   verifySessionToken,
 } from "@/lib/auth/sessionToken";
+import { HTML_LANG_HEADER } from "@/lib/htmlLang";
 
 const SAVED = { ...process.env };
 
@@ -120,11 +121,10 @@ describe("middleware — LLM 크롤러·스크래퍼 차단", () => {
 
   it.each([
     "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ChatGPT-User/1.0",
     "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
     "Claude-Web/1.0",
     "anthropic-ai/1.0",
-    "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+    "cohere-ai/1.0",
     "CCBot/2.0 (https://commoncrawl.org/faq/)",
     "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider)",
     "Diffbot/1.0",
@@ -149,6 +149,12 @@ describe("middleware — LLM 크롤러·스크래퍼 차단", () => {
 
   it.each([
     "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "OAI-SearchBot/1.0",
+    "ChatGPT-User/1.0",
+    "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+    "Perplexity-User/1.0",
+    "Claude-SearchBot/1.0",
+    "Claude-User/1.0",
     "Twitterbot/1.0",
     "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
     "Threads/0.1",
@@ -459,5 +465,73 @@ describe("middleware — 옛 주소 리다이렉트", () => {
     const res = await middleware(req);
     expect(res.status).not.toBe(308);
     expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+describe("middleware — 문서 언어(<html lang>) 헤더 · 언어 리디렉트 금지 · 크롤러 통과", () => {
+  afterEach(() => {
+    process.env = { ...SAVED };
+  });
+
+  function pageGet(path: string, headers: Record<string, string> = {}): NextRequest {
+    return new NextRequest(`https://www.crosscheckglobe.com${path}`, {
+      method: "GET",
+      headers: { accept: "text/html,application/xhtml+xml", "x-forwarded-proto": "https", ...headers },
+    });
+  }
+
+  /** NextResponse.next({ request: { headers } })가 실어 보내는 요청 헤더를 꺼낸다 */
+  function forwardedLang(res: Response): string | null {
+    return res.headers.get(`x-middleware-request-${HTML_LANG_HEADER}`);
+  }
+
+  it.each([
+    ["/", "en"],
+    ["/en", "en"],
+    ["/ko", "ko"],
+    ["/korea", "ko"],
+    ["/chokepoints", "en"],
+    ["/chokepoints/strait-of-malacca", "en"],
+    ["/leadership", "ko"],
+    ["/sources", "ko"],
+    ["/sources?lang=en", "en"],
+    ["/?lang=ko", "ko"],
+  ])("%s 요청에 x-cv-html-lang=%s 를 실어 루트 레이아웃에 넘긴다", async (path, lang) => {
+    const res = await middleware(pageGet(path));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+    expect(res.headers.get("location")).toBeNull();
+    expect(forwardedLang(res)).toBe(lang);
+    expect(res.headers.get("x-middleware-override-headers") || "").toContain(HTML_LANG_HEADER);
+  });
+
+  it("Accept-Language 는 문서 언어도, 리디렉트도 바꾸지 않는다", async () => {
+    const rootKo = await middleware(pageGet("/", { "accept-language": "ko-KR,ko;q=0.9" }));
+    expect(rootKo.status).toBe(200);
+    expect(rootKo.headers.get("location")).toBeNull();
+    expect(forwardedLang(rootKo)).toBe("en");
+
+    const koreaEn = await middleware(pageGet("/korea", { "accept-language": "en-US,en;q=0.9" }));
+    expect(koreaEn.status).toBe(200);
+    expect(koreaEn.headers.get("location")).toBeNull();
+    expect(forwardedLang(koreaEn)).toBe("ko");
+  });
+
+  it.each([
+    ["Googlebot", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"],
+    ["Bingbot", "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"],
+    ["OAI-SearchBot", "Mozilla/5.0 (compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot)"],
+    ["ChatGPT-User", "Mozilla/5.0 (compatible; ChatGPT-User/1.0; +https://openai.com/bot)"],
+    ["PerplexityBot", "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"],
+    ["Perplexity-User", "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)"],
+    ["Claude-SearchBot", "Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +https://www.anthropic.com/claude-searchbot)"],
+    ["Claude-User", "Mozilla/5.0 (compatible; Claude-User/1.0; +https://www.anthropic.com/claude-user)"],
+  ])("%s 는 /en·/ko·/ 를 403 없이 읽는다(리디렉트 없음)", async (_name, ua) => {
+    for (const path of ["/", "/en", "/ko", "/chokepoints/strait-of-malacca"]) {
+      const res = await middleware(pageGet(path, { "user-agent": ua }));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-middleware-next")).toBe("1");
+      expect(res.headers.get("location")).toBeNull();
+    }
   });
 });

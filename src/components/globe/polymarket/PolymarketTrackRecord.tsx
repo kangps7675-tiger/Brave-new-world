@@ -20,7 +20,7 @@ import type {
   PolymarketTrackRecordPayload,
   PolymarketTrackRecordRow,
 } from "@/lib/polymarket/types";
-import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
+import { PM_ALERT, PM_BODY, PM_FAINT, PM_INK, PM_MUTED, PM_OK, PM_PAPER, PM_PAPER_SOFT, PM_RULE, PM_WARN } from "@/components/globe/polymarket/paper";
 
 /**
  * 적중 기록표 — 지난 알림의 판정이 24시간·7일 뒤에도 남았는지.
@@ -109,7 +109,7 @@ export function PolymarketTrackRecord({ lang }: { lang: LabelLanguage }) {
               onClick={() => setHorizon(hours)}
               aria-pressed={on}
               className="border px-1.5 py-0.5 font-mono text-micro"
-              style={on ? { borderColor: PM_INK, background: PM_INK, color: "#F5EFE4" } : { borderColor: PM_RULE, color: PM_MUTED }}
+              style={on ? { borderColor: PM_INK, background: PM_INK, color: PM_PAPER } : { borderColor: PM_RULE, color: PM_MUTED }}
               data-pm-track-horizon={hours}
             >
               {hours === 24 ? (en ? "24h" : "24시간") : en ? "7d" : "7일"}

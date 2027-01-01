@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { FIRST_SCREEN_BREAKING_OFF, FIRST_SCREEN_BREAKING_ON } from "@/lib/firstScreenLayers";
+import {
+  FIRST_SCREEN_BREAKING_OFF,
+  FIRST_SCREEN_BREAKING_ON,
+  FIRST_SCREEN_FOUR_THEATERS,
+} from "@/lib/firstScreenLayers";
 import { buildDomainOverviewPrefs } from "@/lib/entryOverview";
 import { LAB_LAYER_KEYS } from "@/lib/layerLab";
 import {
@@ -11,6 +15,7 @@ import {
 } from "@/lib/viewPackages";
 import { feedsForPackages } from "@/lib/news/feedCatalog";
 import { VALID_NEWS_PACKAGES } from "@/lib/news/newsStreamService";
+import { countActiveLayers } from "@/lib/layerExclusiveCap";
 
 /** 랜딩 「질문 넷」「화면 읽는 법」이 약속한 레이어 */
 const PROMISED = [
@@ -98,26 +103,89 @@ describe("속보 중심 첫 화면 (랜딩 약속)", () => {
 });
 
 describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
-  it("firstVisitLayerPrefs 는 속보 레이어를 켜고 속보를 가리는 잡음을 끈다", async () => {
+  it("firstVisitLayerPrefs 는 관측창 프리셋(인프라·항모·훈련구역·사건 콜아웃)만 켜고, 나머지 속보 잡음은 끈다", async () => {
     const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
-    for (const k of PROMISED) expect(v[k], k).toBe(true);
-    for (const k of FIRST_SCREEN_BREAKING_OFF) expect(v[k], k).toBe(false);
+    // 2026-12-27 최종 시안 — 관측창 첫 화면은 11개 핵심 범례(신호 3·네트워크 4·에너지 4)+댐·항모·훈련구역·사건 콜아웃.
+    expect(v.showConflictEvents).toBe(true);
+    for (const k of [
+      "showUkraineControl",
+      "showUkraineStrikesOnRussia",
+      "showUkmtoIncidents",
+      "showNavareaWarnings",
+    ] as const) {
+      expect(v[k], k).toBe(false);
+    }
+    // 속보 첫 화면이 내리던 레이어 가운데 관측창 프리셋이 다시 올리는 것은 항공모함·FIRMS·군용기·전략·군사시설 3D·
+    // 주요 함선(핵잠·전군 편제·군함 AIS)이다(2026-12-27 「항모는 관측과 전술에서 모두 보이는걸오」·「항모 및 주요함선」)
+    const presetRaises = new Set<string>([
+      "showUsCarriers",
+      "showFirmsFires",
+      "showMilitaryActivity",
+      "showStrategicNuclearSites",
+      "showCrinkBases",
+      "showNuclearSubWatch",
+      "showAis",
+      "showAisMilitary",
+    ]);
+    for (const k of FIRST_SCREEN_BREAKING_OFF) {
+      if (presetRaises.has(k)) continue;
+      expect(v[k], k).toBe(false);
+    }
+    // 주요 함선 — 관측창 첫 방문부터 항모·핵잠·전군 편제·군함 AIS가 보인다(상선 AIS는 끔)
+    expect(v.showUsCarriers).toBe(true);
+    expect(v.showNuclearSubWatch).toBe(true);
+    expect(v.showMajorMilitaryOob).toBe(true);
+    expect(v.showAis).toBe(true);
+    expect(v.showAisMilitary).toBe(true);
+    expect(v.showAisCommercial).toBe(false);
+    // ① 인프라
+    expect(v.showSubmarineCables).toBe(true);
+    expect(v.showShippingLanes).toBe(true);
+    expect(v.showOilPipelines).toBe(true);
+    expect(v.showGasPipelines).toBe(true);
+    expect(v.showLngTerminals).toBe(true);
+    expect(v.showOilRefineries).toBe(true);
+    expect(v.showDams).toBe(true);
+    expect(v.showInternetExchanges).toBe(true);
+    expect(v.showAiDataCenters).toBe(true);
+    // ② 항공모함 ③ 훈련 구역·통제구역 ④ 사건 콜아웃 + 신호 3(2026-12-27 최종 시안)
+    expect(v.showUsCarriers).toBe(true);
+    expect(v.showMilitaryExercises).toBe(true);
+    expect(v.showMilitaryWarningZones).toBe(true);
+    expect(v.showFirmsFires).toBe(true);
+    expect(v.showMilitaryActivity).toBe(true);
+    expect(v.showGpsInterference).toBe(true);
+    expect(v.showGemCoalPlants).toBe(true);
+    expect(v.showGemNuclear).toBe(true);
+    // 2026-12-27 필성 지시 — 전략시설·군사시설 3D는 데스크톱 첫 화면부터 기본 ON
+    expect(v.showStrategicNuclearSites).toBe(true);
+    expect(v.showCrinkBases).toBe(true);
+    expect(v.showNightSide).toBe(false);
+    expect(v.showTzevaAdom).toBe(false);
+    expect(v.showNeptun).toBe(false);
     // 기본값 객체 자체는 그대로 (재방문자 저장값 병합 기준)
     expect(DEFAULT_LAYER_PREFS.showAis).toBe(true);
   });
 
-  it("첫 방문 기본 레이어에는 배경·참조 레이어가 하나도 없다 (#502)", async () => {
+  it("첫 방문 기본 레이어는 OSINT 관측창 프리셋(인프라·항모·훈련구역·사건 콜아웃)만 올리고 나머지 배경·참조 레이어는 없다 (#502)", async () => {
     const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
     const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
-    for (const k of DEMOTED_BACKGROUND) expect(v[k], k).toBe(false);
-    // 켜져 있는 것은 사건·해운·영토·진영 면(축 허브·동맹 블록)뿐 — 지도 백과 레이어 수 제한
-    // 해와 달·밤 경계는 데이터 레이어가 아니라 지구본 자체의 빛이라 세지 않는다
-    // 진영색은 면을 한꺼번에 켜고 끄는 마스터 스위치라 레이어로 세지 않는다
-    // 2026-12-19 — 각국 해상·육상 군사훈련 구역(showMilitaryExercises)을 기본 표시로 올려 한 칸 늘었다
-    // 2026-12-25 — 비군사 전략 인프라 별(showStrategicInfra)은 13곳짜리 출처 있는 짧은 목록이라 세지 않는다
-    // 2026-12-25 — 미사일·발사체 탄착군(showLaunchHazards)도 기본 ON 으로 올려 한 칸 늘었다
-    //   (공식 항행경고·NOTAM 에 발사·낙하 경고가 있을 때만 그려지고, 없으면 아무것도 안 그린다)
+    // 항공모함 위치·FIRMS·군용기·전략·군사시설 3D는 2026-12-27 관측창 프리셋이 의도적으로 남기는 항목이다
+    for (const k of DEMOTED_BACKGROUND) {
+      if (
+        k === "showUsCarriers" ||
+        k === "showMilitaryActivity" ||
+        k === "showStrategicNuclearSites"
+      ) {
+        continue;
+      }
+      expect(v[k], k).toBe(false);
+    }
+    expect(v.showUsCarriers).toBe(true);
+    expect(v.showMilitaryActivity).toBe(true);
+    expect(v.showStrategicNuclearSites).toBe(true);
+    expect(v.showCrinkBases).toBe(true);
     const ambient = new Set([
       "showCelestial",
       "showNightSide",
@@ -128,8 +196,12 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
       ([key, value]) => key !== "labelLanguage" && !ambient.has(key) && value === true,
     );
     expect(v.showMilitaryExercises).toBe(true);
-    expect(v.showLaunchHazards).toBe(true);
-    expect(on.length).toBeLessThanOrEqual(28);
+    expect(v.showConflictEvents).toBe(true);
+    expect(v.showLaunchHazards).toBe(false);
+    // 2026-12-27 — 관측창 프리셋: 11개 핵심 범례(GEM 전력 8 포함) + 댐 1 + 항모 1 + 훈련 2 + 사건 콜아웃 1 + 회랑 텍스트 토글
+    // 레이어 상한(30) 안에 머문다 (전장 필터·칩은 캡 예외라 on.length 가 아니라 캡 집계로 센다)
+    expect(countActiveLayers(v)).toBeLessThanOrEqual(30);
+    expect(on.length).toBeLessThanOrEqual(40);
   });
 
   it("재방문자 병합 기준(DEFAULT_LAYER_PREFS)은 건드리지 않는다", async () => {
@@ -139,5 +211,37 @@ describe("신규 방문 레이어 (loadLayerPrefs 첫 방문 경로)", () => {
     expect(DEFAULT_LAYER_PREFS.showMilitaryBases).toBe(true);
     // 새로 추가된 배경 레이어는 저장값이 없으므로 기본 OFF 로 채워진다
     expect(DEFAULT_LAYER_PREFS.showNuclearStockpiles).toBe(false);
+  });
+});
+
+describe("첫 화면의 네 전장 (우크라이나·중동·대만·한반도)", () => {
+  const OUTSIDE = [
+    "showConflictTheaterSouthChinaSea",
+    "showConflictTheaterKuril",
+    "showConflictTheaterBaltic",
+    "showConflictTheaterJapan",
+    "showConflictTheaterCaucasus",
+    "showConflictTheaterCentralAsia",
+  ] as const;
+
+  it("패키지를 적용하면 네 전장 핀만 켜지고 나머지 전장 핀은 꺼진다", () => {
+    const { layers } = mergeViewPackages([BREAKING_VIEWER_PACKAGE]);
+    for (const k of FIRST_SCREEN_FOUR_THEATERS) expect(layers[k], k).toBe(true);
+    for (const k of OUTSIDE) expect(layers[k], k).toBe(false);
+  });
+
+  it("첫 방문 레이어와 히어로도 같다", async () => {
+    const { firstVisitLayerPrefs, DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
+    const v = firstVisitLayerPrefs(DEFAULT_LAYER_PREFS);
+    for (const k of FIRST_SCREEN_FOUR_THEATERS) expect(v[k], k).toBe(true);
+    for (const k of OUTSIDE) expect(v[k], k).toBe(false);
+    const hero = buildDomainOverviewPrefs("conflict", { breaking: true });
+    for (const k of OUTSIDE) expect(hero[k], k).toBe(false);
+  });
+
+  it("재방문자 병합 기준(DEFAULT_LAYER_PREFS)은 건드리지 않는다", async () => {
+    const { DEFAULT_LAYER_PREFS } = await import("@/lib/layerPrefs");
+    expect(DEFAULT_LAYER_PREFS.showConflictTheaterKuril).toBe(true);
+    expect(DEFAULT_LAYER_PREFS.showConflictTheaterSouthChinaSea).toBe(true);
   });
 });

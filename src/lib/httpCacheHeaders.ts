@@ -59,6 +59,8 @@ export const CDN_CACHE = {
   lampNews: { sMaxAge: 300, swr: 900 } satisfies PublicCacheOpts,
   /** 동영상 뉴스 메타 ~10분 poll */
   videoNews: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
+  officialVideos: { sMaxAge: 600, swr: 1200 } satisfies PublicCacheOpts,
+  thinkTankVideos: { sMaxAge: 1800, swr: 3600 } satisfies PublicCacheOpts,
   /** 북한 미사일 보도 후보 — 상류 RSS는 5분 데이터 캐시 */
   missileReports: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,
   /** 텔레그램 수집 상태(수집 방식·속보 수) — 거의 안 바뀐다 */
@@ -99,6 +101,8 @@ export const CDN_CACHE = {
   leadTimeRecord: { sMaxAge: 60, swr: 120 } satisfies PublicCacheOpts,
   /** 사건 배지 판정 적중률 — 뉴스 빌드가 쓰는 표를 60초 기억·CDN 캐시 */
   verdictAccuracy: { sMaxAge: 60, swr: 120 } satisfies PublicCacheOpts,
+  /** 평시 기준선(10° 격자·시간별) — 크론이 1시간에 한 번 바꾸는 표를 60초 기억·CDN 캐시 */
+  baselineHourly: { sMaxAge: 60, swr: 120 } satisfies PublicCacheOpts,
   /** 진행형 분쟁 — 일일 갱신, CDN 짧게 */
   livingConflict: { sMaxAge: 120, swr: 600 } satisfies PublicCacheOpts,
   carriers: { sMaxAge: 120, swr: 300 } satisfies PublicCacheOpts,

@@ -220,6 +220,50 @@ const ALNUM = /[a-z0-9]/;
 /** 영어 활용형 — strike(s)·attack(ed)·sanction(ing)처럼 뒤에 붙는 꼬리 */
 const INFLECTION = /^(s|es|ed|ing|d)(?![a-z0-9])/;
 
+/**
+ * 한국어 동음이의 국가 표기 — 같은 글자가 보통 명사·동사로 더 자주 쓰인다.
+ * 나라를 가리키는 문맥일 때만 참으로 보고, 그 밖에는 우연한 부분 문자열로 버린다.
+ *   수단: «외교적 수단», «모든 수단», «수단으로/수단을» (방법) ↔ 수단 내전·수단 정부 (Sudan)
+ *   가자: «…로 가자», «…에 가자», «가자고/가자마자» (가다) ↔ 가자 지구·가자에서 (Gaza)
+ *   인도: «인도적 지원», «인도주의», «인도하다/인도된» (구호·안내) ↔ 인도 정부·인도에서 (India)
+ *   (인도네시아·인도차이나·인도양 같은 다른 고유명사도 뺀다)
+ */
+function isKoreanHomonymFalseHit(text: string, at: number, variant: string): boolean {
+  const before = text.slice(Math.max(0, at - 10), at);
+  const after = text.slice(at + variant.length);
+  if (variant === "수단") {
+    if (
+      /(?:외교적|군사적|정치적|경제적|법적|물리적|강제|모든|어떤|다양한|효과적|적절한|유일한|최후의|필요한|다른|무력|평화적|외교|설득|보복|제재|압박)\s*$/.test(
+        before,
+      )
+    ) {
+      return true;
+    }
+    if (/^(?:으로서?|으로|를|을|이\s*없|은\s*없|가\s*없|도\s*없|만\s*있|과\s*방법|와\s*방법)/.test(after)) {
+      return true;
+    }
+    if (/^\s*(?:이|가|은|는|도|만)?\s*(?:없다|없는|없어|없음|없고|없나|없으면|필요|유일|하나|불과)/.test(after)) {
+      return true;
+    }
+    return false;
+  }
+  if (variant === "가자") {
+    if (/(?:으로|로|에|에게|하러|보러|사러|먹으러|가서|와서|나가|들어|함께|같이)\s+$/.test(before)) {
+      return true;
+    }
+    if (/^(?:고|마자|면|서|니까|겠|네|요|자|다|미)/.test(after)) return true;
+    return false;
+  }
+  if (variant === "인도") {
+    if (/^(?:적|주의|하|되|된|될|됐|받|해|했|할|하기|하는|하지|하여|하면|하러|해주|해도|해왔|해냈|해낼|해내|되는|됨|되었|네시아|차이나|양|유럽)/.test(after)) {
+      return true;
+    }
+    if (/(?:길|방향|사람들을|군중을|아이를|고객을|관객을|손님을)\s*$/.test(before)) return true;
+    return false;
+  }
+  return false;
+}
+
 /** 짧은 표기가 다른 단어 안에 우연히 들어가는 것을 막는다. */
 export function hasVariant(text: string, variant: string): boolean {
   const v = variant.toLowerCase();
@@ -238,7 +282,8 @@ export function hasVariant(text: string, variant: string): boolean {
       }
     } else if (!HANGUL.test(before)) {
       // 한국어는 조사가 붙으므로(`이란의`) 뒤쪽은 보지 않는다. 앞 글자만 막는다.
-      return true;
+      // 다만 «수단/가자/인도»처럼 보통 명사·동사로 더 자주 쓰이는 표기는 문맥을 본다.
+      if (!isKoreanHomonymFalseHit(text, at, v)) return true;
     }
     from = at + 1;
   }

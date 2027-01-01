@@ -4,6 +4,7 @@ import { isSportsOrEntertainmentText } from "@/lib/news/sportEntertainmentNoise"
 import { isRumorTabloidNoise } from "@/lib/news/rumorTabloidNoise";
 import { isStrategicInvestmentFlash } from "@/lib/strategicInvestmentFlash";
 import { assessGlobalBallisticLaunch, isBallisticMissileTopicText } from "@/lib/globalMissileWatch";
+import { isCityFallText } from "@/lib/cityFallFlash";
 
 /**
  * 위쪽 가운데 경보를 띄울 만한 속보인가.
@@ -11,7 +12,8 @@ import { assessGlobalBallisticLaunch, isBallisticMissileTopicText } from "@/lib/
  * 새 속보가 들어올 때마다 화면 테두리가 타오르고 배너가 서면 정작 큰 일이 묻힌다.
  * 그래서 속보마다 심각도를 매기고, 가장 큰 것만 위쪽 가운데로 올린다.
  *   4  전선의 실제 전투·타격·피해·기동: 공습·폭격·포격·미사일·드론 타격·총격·교전·기습·돌격·공세,
- *      폭발·사상·파괴·격추·격침, 전선 진격·돌파·점령·탈환·후퇴·철수·반격·포위·고립·도하·상륙.
+ *      폭발·사상·파괴·격추·격침, 전선 진격·돌파·점령·탈환·후퇴·철수·반격·포위·고립·도하·상륙,
+ *      도시 함락·장악(`lib/cityFallFlash`).
  *      같은 순간에 다른 속보가 함께 와도 이것이 먼저 올라간다.
  *   3  요란하게 띄운다: 핵 실험·경보, 북한 탄도미사일 발사, 쿠데타·계엄·테러·인질,
  *      신무기(시험·실전배치·첫 사용·개발 발표), 군사교리·핵 사용 원칙 변경, 봉쇄·통항 중단,
@@ -67,7 +69,7 @@ const NUCLEAR_ALARM_RE =
 const KINETIC_EVENT_RE = new RegExp(
   [
     // English — 공습·폭격·포격·미사일·드론·로켓·박격포·포병
-    String.raw`\b(?:air[\s-]?strikes?|airstrikes?|air[\s-]?raids?|missile\s?(?:strikes?|attacks?|barrage)|drone\s?(?:strikes?|attacks?)|rocket\s?(?:attacks?|strikes?|fire)|mortar\s?(?:attacks?|fire|shells?|strikes?)|artillery\s?(?:strikes?|shelling|fire|attacks?|barrage)|barrage\s+of\s+(?:missiles?|rockets?|drones?|shells?)|bombard\w*|bombs?|bombed|bombing|bombings?|shells?|shell(?:ing|ed)|invad(?:ed|es|ing)|invasion|massacre|genocide|explosions?|exploded|blasts?|assassinat\w*)\b`,
+    String.raw`\b(?:air[\s-]?strikes?|airstrikes?|air[\s-]?raids?|missile\s?(?:strikes?|attacks?|barrage)|drone\s?(?:strikes?|attacks?)|rocket\s?(?:attacks?|strikes?|fire)|mortar\s?(?:attacks?|fire|shells?|strikes?)|artillery\s?(?:strikes?|shelling|fire|attacks?|barrage)|barrage\s+of\s+(?:missiles?|rockets?|drones?|shells?)|bombard\w*|bombs?|bombed|bombing|bombings?|shells?|shell(?:ing|ed)|invad(?:ed|es|ing)|invasion|massacre|genocide|assassinat\w*)\b`,
     // English — 총격·교전·기습·매복·시가전
     String.raw`\b(?:gunfire|firefights?|shootouts?|ambush(?:es|ed|ing)?|clashes?)\b`,
     String.raw`\b(?:heavy|fierce|intense|street|urban|close[\s-]?quarters|active)\s+fighting\b|\bfighting\s+(?:rages?|continues?|erupts?|intensifies?|breaks?\s+out)\b|\b(?:fierce|heavy|intense)\s+battles?\b|\bbattles?\s+(?:rages?|continues?|erupts?)\b|\b(?:frontline|front[\s-]?line)\s+(?:battles?|fighting|combat)\b|\bblown\s+up\b|\bsurround(?:s|ed|ing)?\b`,
@@ -77,10 +79,12 @@ const KINETIC_EVENT_RE = new RegExp(
     String.raw`\b(?:bombs?|bombed|bombing|bombings?|shells?|rockets?|missiles?|drones?|strikes?|airstrikes?|air\s?raids?|attacks?|artillery|mortar)\s+(?:hit|hits|struck|slammed)\b`,
     String.raw`\b(?:hit|hits|struck|slammed)\s+by\s+(?:a\s+|an\s+|the\s+)?(?:missile|rocket|drone|bomb|shell|airstrike|air\s?strike|strike|artillery|attack|warplane|jet|fighter\s?jet)\b`,
     String.raw`\b(?:hit|hits|hitting|struck|strikes?|attacks?|shells?|bombs?)\b[^.]{0,30}\bwith\s+(?:airstrikes?|missiles?|drones?|glide\s?bombs?|bombs?|rockets?|shells?|artillery)\b`,
-    // English — 격추·격침·피격·사상·파괴
+    // English — 격추·격침·피격
+    // «killed/dead/wounded/damage» 같은 결과어는 여기 넣지 않는다 — 해외 일반 사고·재난 기사가 4등급으로 뜬다.
+    // 결과어는 군사 표적·교전 주체와 함께일 때만 아래 KINETIC_RESULT_RE로 센다.
     String.raw`\b(?:downs?|downed)\s+(?:[a-z0-9-]+\s+){0,2}(?:drones?|missiles?|rockets?|aircraft|jets?|helicopters?|uavs?|warplanes?)\b`,
     String.raw`\b(?:drones?|missiles?|rockets?|aircraft|jets?|helicopters?|uavs?|warplanes?|warships?)\s+(?:was\s+|were\s+|has\s+been\s+|have\s+been\s+|is\s+|are\s+)?(?:downed|shot\s+down|sunk|sank)\b`,
-    String.raw`\b(?:strikes?|attacks?|attacked|attacking|kills?|killed|dead|wounded|casualt(?:y|ies)|destroy(?:s|ed|ing)?|damag(?:e|es|ed|ing)|shot\s?down|sunk|sank|ablaze)\b`,
+    String.raw`\b(?:strikes?|attacks?|attacked|attacking|shot\s?down|sunk|sank|ablaze)\b`,
     // English — 전선 기동: 진격·돌파·점령·탈환·후퇴·철수·반격·포위·고립·도하·상륙
     String.raw`\b(?:push(?:es|ed|ing)?\s+forward|breakthroughs?|(?:re)?captur(?:e|es|ed|ing)|seiz(?:e|es|ed|ing)|liberat(?:e|es|ed|ing)|retook|retak(?:e|es|en|ing)|retreat(?:s|ed|ing)?|withdrew|withdraw(?:al|als|ing|s)?|pullback|pull(?:s|ed|ing)?\s+back|fell\s+back|counter[\s-]?offensives?|counter[\s-]?attacks?|encircl(?:e|es|ed|ing|ement)|cut\s+off|river\s+crossings?|amphibious|landings?|beachheads?|(?:gains?|gained|gaining)\s+(?:ground|territory|land|more\s+(?:ground|territory)))\b`,
     // English — «troops advance»·«troops storm»·«troops push into»·«advance on» (기술·회담 문맥의 advance 오탐을 피하려 군사 주어·방향 전치사와 함께일 때만)
@@ -89,10 +93,29 @@ const KINETIC_EVENT_RE = new RegExp(
     // English — 주요 군사·인프라 표적 피해 (표적 + 타격·화재·파괴)
     String.raw`\b(?:warships?|airbases?|air\s?base|airfields?|depots?|ammunition\s?(?:depot|dump)s?|fuel\s?depots?|refiner(?:y|ies)|oil\s?terminals?|power\s?(?:plants?|stations?)|substations?|bridges?)\b[^.]{0,40}\b(?:hit|hits|struck|slammed|attack\w*|destroy\w*|damag\w*|ablaze|on\s+fire|in\s+flames|burning|blown\s+up|sunk|sank|knocked\s+out|disabled|shelled|bombed)\b`,
     String.raw`\b(?:hit|hits|struck|slammed|ablaze|on\s+fire|in\s+flames|burning|blown\s+up|sunk|sank|knocked\s+out|disabled)\b[^.]{0,30}\b(?:warships?|airbases?|air\s?base|airfields?|depots?|refiner(?:y|ies)|oil\s?terminals?|power\s?(?:plants?|stations?)|substations?|bridges?)\b`,
-    // 한국어 — 공습·폭격·포격·총격·교전·폭발·피해·사상·파괴·격추·격침
-    String.raw`공습|폭격|포격|총격|교전|포화|폭탄|피해|파괴|격추|격침|요격|타격|피격|폭발|침공|사상|사망|사살|부상자|전사자|학살|암살|공격|전투(?!기)|격돌`,
+    // 한국어 — 공습·폭격·포격·총격·교전·격추·격침 (피해·사상·사망·파괴는 결과어라 KINETIC_RESULT_RE로 따로 센다)
+    String.raw`공습|폭격|포격|총격|교전|포화|폭탄|격추|격침|요격|타격|피격|침공|학살|암살|공격|전투(?!기)|격돌`,
     // 한국어 — 전선 기동: 진격·돌파·점령·장악·탈환·수복·후퇴·철수·반격·역습·포위·고립·도하·상륙·교두보·공세·돌격·기습·침투·격전·전소
     String.raw`전선\s?(?:진격|후퇴|교전)|진격|돌파(?!구)|점령|장악|탈환|수복|후퇴|철수|반격|역습|포위|고립|도하|상륙|교두보|공세|돌격|기습|침투|격전|전소`,
+  ].join("|"),
+  "i",
+);
+
+/**
+ * 결과어 — «killed»·«dead»·«wounded»·«damage»·«피해»·«사망».
+ * 이 낱말만으로는 4등급(전선 타격)을 열지 않는다. 군사 표적·교전 주체가 함께 있을 때만 센다.
+ */
+const KINETIC_RESULT_RE =
+  /\b(?:kills?|killed|dead|wounded|casualt(?:y|ies)|destroy(?:s|ed|ing)?|damag(?:e|es|ed|ing))\b|피해|파괴|사상|사망|사살|부상자|전사자/i;
+
+/** «explosion·blast·폭발» — 공장·광산·가스 사고에도 쓰인다. 군사 맥락이 함께일 때만 타격으로 센다 */
+const KINETIC_AMBIGUOUS_EVENT_RE = /\b(?:explosions?|exploded|blasts?)\b|폭발/i;
+
+/** 군사 표적·교전 주체 — 결과어·폭발 낱말을 타격으로 읽기 위한 동반 조건 */
+const MILITARY_KINETIC_CONTEXT_RE = new RegExp(
+  [
+    String.raw`\b(?:troops?|forces?|soldiers?|army|armies|military|navy|naval|air\s?force|airbase|air\s?base|airfields?|warships?|warship|tanks?|artillery|mortar|missiles?|rockets?|drones?|uavs?|jets?|fighters?|helicopters?|bombers?|submarines?|depots?|ammunition|garrisons?|brigades?|battalions?|regiments?|marines?|paratroopers?|insurgents?|rebels?|militants?|militia|houthis?|hezbollah|hamas|idf|irgc|kremlin|pentagon|nato|combat|front[\s-]?line|frontline|battlefield|airstrike|air\s?strike|blockade|invasion|incursion)\b`,
+    String.raw`군대|병력|군인|장병|부대|여단|사단|대대|포병|전차|함정|군함|전투기|폭격기|드론|미사일|포탄|전선|전투|교전|러시아군|우크라이나군|이스라엘군|이란군|반군|무장세력`,
   ].join("|"),
   "i",
 );
@@ -128,7 +151,7 @@ const KINETIC_FALSE_FRIEND_RE = new RegExp(
     String.raw`\b(?:talks?|negotiations?|peace\s+talks?|trade\s+talks?|diplomatic|tech(?:nology)?|technological|scientific|medical|research|career|political|policy)\s+advances?\b|\badvances?\s+(?:in|on)\s+(?:talks?|negotiations?|technology|science|medicine|research|ai|trade)\b`,
     String.raw`\b(?:scientific|medical|tech(?:nology)?|technological|research|diplomatic|cancer|ai)\s+breakthroughs?\b|\bbreakthroughs?\s+(?:in|for)\s+(?:cancer|medicine|science|technology|ai|disease|treatment)\b`,
     // 체포·압수·해방·후퇴·철수의 다른 뜻
-    String.raw`\b(?:suspect|suspects|gunman|shooter|fugitive|criminal|smuggler)\s+captured\b|\bcaptured\s+on\s+(?:video|camera|film|tape)\b|\bcaptured\s+the\s+(?:moment|market|audience|imagination|attention|headlines?)\b`,
+    String.raw`\b(?:suspect|suspects|gunman|shooter|fugitive|criminal|smuggler)\s+captured\b|\bcaptured\s+(?:the\s+)?(?:suspects?|gunman|shooter|fugitives?|criminals?|smugglers?)\b|\bcaptured\s+on\s+(?:video|camera|film|tape)\b|\bcaptured\s+the\s+(?:moment|market|audience|imagination|attention|headlines?)\b`,
     String.raw`\b(?:police|customs|authorities|officials|prosecutors)\s+(?:have\s+|has\s+)?seized\b|\bseized\s+(?:drugs?|cocaine|heroin|fentanyl|meth|methamphetamine|contraband|cash|assets?|property|funds?|bank\s+accounts?|records?|phones?|computers?|documents?|migrants?|power|control\s+of\s+the\s+government)\b`,
     String.raw`\bliberated\s+from\s+(?:prison|slavery|debt|poverty)\b`,
     String.raw`\b(?:economic|market|consumer|business|investor|sales|profit|spending|policy)\s+retreat(?:s|ed)?\b|\bretreat(?:s|ed)?\s+from\s+(?:talks?|negotiations?|peace\s+talks?|the\s+deal|the\s+agreement|the\s+treaty|paris|commitments?|alliance|nato)\b`,
@@ -230,13 +253,18 @@ export function isKineticEventText(text: string): boolean {
 function isKineticText(text: string): boolean {
   if (!text) return false;
   const cleaned = text.replace(KINETIC_FALSE_FRIEND_RE, " ");
-  if (!KINETIC_EVENT_RE.test(cleaned)) return false;
+  const clearKinetic = KINETIC_EVENT_RE.test(cleaned);
+  // 결과어(killed·피해·사망…)와 «폭발·blast»는 그 자체로는 타격이 아니다 — 군사 표적·교전 주체가 함께일 때만.
+  const contextual = MILITARY_KINETIC_CONTEXT_RE.test(cleaned) &&
+    (KINETIC_RESULT_RE.test(cleaned) || KINETIC_AMBIGUOUS_EVENT_RE.test(cleaned));
+  if (!clearKinetic && !contextual) return false;
   // 사이버 공격 기사의 «피해·공격»은 무력 타격이 아니다 — 실제 무기 타격 낱말이 함께 있을 때만 키네틱
   if (CYBER_CONTEXT_RE.test(text) && !HARD_KINETIC_RE.test(cleaned)) return false;
   return true;
 }
 
 export function bannerSeverity(item: SeverityInput): BannerSeverity {
+  const title = item.title.trim();
   const blob = `${item.title} ${item.text ?? ""}`.trim();
   if (!blob) return 0;
   // 찌라시·루머·타블로이드·미확인 카더라 — 위쪽 경보를 세우지 않는다 (2026-12-20)
@@ -248,23 +276,29 @@ export function bannerSeverity(item: SeverityInput): BannerSeverity {
   // 루머·검토 단계와 주가 반응 기사는 판별기가 먼저 걸러 낸다. «예고·전망» 낱말 검사보다 먼저 본다.
   if (isStrategicInvestmentFlash(item.title, item.text)) return 3;
 
-  // 제목에 «경고·위협·가능성»이 있으면 실제로 벌어진 일이 아니다. 본문 한 줄 때문에 놓치지 않도록 제목만 본다.
-  const hypothetical = NOT_YET_RE.test(item.title);
+  // «경고·위협·가능성»이 제목뿐 아니라 판정 대상 글(요약·번역 본문 포함) 어디에 있어도 실제로 벌어진 일이 아니다.
+  // 본문 한 줄 때문에 놓치는 일을 막으려던 반대 방향의 구멍이었다 — 본문의 «우려·가능성»도 실제 타격으로 읽지 않는다.
+  const hypothetical = NOT_YET_RE.test(blob);
 
   // 확인된 타격 분류 — 실제로 벌어진 타격 속보다
   if (item.category === "strike" && !hypothetical) return 4;
 
-  const { eventClass, polarity } = classifyConflictFlash(blob);
+  const { eventClass } = classifyConflictFlash(blob);
+  // 3등급 판정용 — 제목만 분류한다. 본문 한 줄의 «무기·봉쇄» 낱말로 경보를 세우지 않는다.
+  const headlineClass = classifyConflictFlash(title);
 
   if (!hypothetical) {
     // 기존 중요 지정학 속보 — 테러·쿠데타·계엄은 그대로 요란하다(3).
     // «Terror attack»의 «attack» 같은 낱말이 전선 타격(4)으로 덮어쓰이지 않게 먼저 본다.
-    if (COUP_TERROR_RE.test(blob)) return 3;
+    // 3등급 판정은 제목만 본다 — 요약·번역 본문(bodyKo) 한 줄로 경보를 세우지 않는다(2026-12-29).
+    if (COUP_TERROR_RE.test(title)) return 3;
 
     // 전선의 실제 전투·타격·피해·기동 — 기존 중요 속보(3)보다 위다.
     // 제목이 먼저이고, 전선 속보(«front»)만 본문까지 본다.
     // 타격은 제목이 말해야 한다. 본문 어딘가의 «hit»·«killed» 한 낱말로는 경보를 세우지 않는다.
-    if (isKineticText(item.title) || (item.category === "front" && isKineticText(blob))) return 4;
+    if (isKineticText(title) || (item.category === "front" && isKineticText(blob))) return 4;
+    // 도시 함락·장악(«falls to»·«함락»·«full control of») — 점령 낱말이 없어도 전선 경보다
+    if (isCityFallText(title, blob)) return 4;
   }
 
   // 거시경제 큰 속보: 금리 결정·긴급 조치·디폴트·뱅크런·증시 거래 정지. «경고»가 결과 뒤에 붙는 제목이 많아
@@ -296,15 +330,16 @@ export function bannerSeverity(item: SeverityInput): BannerSeverity {
   if (hypothetical && isBallisticMissileTopicText(item.title)) return 0;
 
   if (!hypothetical) {
-    // 아래는 기존에 심각도 3으로 띄우던 중요 지정학 속보다
-    if (NUCLEAR_ALARM_RE.test(blob)) return 3;
-    if (DPRK_BALLISTIC_RE.test(blob) && /ballistic|icbm|탄도|발사|launch/i.test(blob)) return 3;
+    // 아래는 기존에 심각도 3으로 띄우던 중요 지정학 속보다 — 모두 제목 기준이다.
+    // 요약·번역 본문의 한 줄(«원전이 타격받았다»·«북한 미사일»·«봉쇄»)로 3등급·양피지가 열리던 구멍을 막는다.
+    if (NUCLEAR_ALARM_RE.test(title)) return 3;
+    if (DPRK_BALLISTIC_RE.test(title) && /ballistic|icbm|탄도|발사|launch/i.test(title)) return 3;
     // 군사교리·핵 사용 원칙이 바뀐 속보: 교리 낱말과 바꿨다는 동사가 제목에 같이 있어야 한다
     if (DOCTRINE_NOUN_RE.test(item.title) && DOCTRINE_CHANGE_RE.test(item.title)) return 3;
     // 신무기: 시험발사·실전배치·전장 첫 사용·개발 발표 (`isWeaponsFlashText`). «극초음속»이 핵 분류에 먼저 걸리므로 분류가 아니라 제목으로 본다
-    if (eventClass === "weapons" || isWeaponsFlashText(item.title)) return 3;
-    if (BLOCKADE_ALARM_RE.test(blob) && polarity !== "ease") return 3;
-    if (eventClass === "blockade" && polarity !== "ease") return 3;
+    if (headlineClass.eventClass === "weapons" || isWeaponsFlashText(item.title)) return 3;
+    if (BLOCKADE_ALARM_RE.test(title) && headlineClass.polarity !== "ease") return 3;
+    if (headlineClass.eventClass === "blockade" && headlineClass.polarity !== "ease") return 3;
   }
 
   switch (eventClass) {

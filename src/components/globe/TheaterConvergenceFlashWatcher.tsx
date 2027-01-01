@@ -9,7 +9,9 @@ import {
   emitTheaterConvergenceFlashes,
   type TheaterConvergenceSnapshot,
 } from "@/lib/theaterConvergenceFlash";
+import { reportTheaterConvergenceFlashes } from "@/lib/theaterConvergenceReport";
 import { loadTheaterConvergenceFeeds } from "./hooks/usePreConflictConvergence";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 전선 수렴 Flash 감시자 — 화약고 21곳 가운데 3개 이상 독립 축이 같은 시점에 활성이면
@@ -85,17 +87,20 @@ export function TheaterConvergenceFlashWatcher({
           news: toConvergenceNewsItems(newsRef.current),
           now,
         };
-        emitTheaterConvergenceFlashes(snapshot, now);
+        const fired = emitTheaterConvergenceFlashes(snapshot, now);
+        // 실제로 울린 경보만 72시간 적중 채점표에 남긴다(서버 라우트 하나 · best-effort)
+        if (fired.length > 0) void reportTheaterConvergenceFlashes(fired, now);
       } catch {
         // 피드를 못 받으면 이번 차례는 건너뛴다 — 없는 신호를 만들지 않는다
       }
     };
 
     void pull();
-    const timer = window.setInterval(() => void pull(), THEATER_CONVERGENCE_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), THEATER_CONVERGENCE_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, mobileBlocked]);
 

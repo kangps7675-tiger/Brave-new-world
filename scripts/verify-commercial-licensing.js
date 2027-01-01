@@ -94,6 +94,9 @@ function main() {
   }
 
   // ①-b SIPRI — 승인 조건(2026-11): 비상업. 유료화를 켠 빌드에서 SIPRI 화면이 켜져 있으면 막는다.
+  //      단, sipriPolicy.ts 의 런타임 가드(isSipriArms*Active)가 상업 티어에서 스위치를 끄고,
+  //      상업 라이선스 허가 스위치(SIPRI_COMMERCIAL_LICENSE_OK=true)가 있을 때만 켜진다.
+  //      게이트는 그 가드가 실제로 남아 있는지 확인한다 — 가드가 사라지면 예전처럼 빌드를 막는다.
   try {
     const sipri = fs
       .readFileSync(path.join(ROOT, "src", "lib", "licensing", "sipriPolicy.ts"), "utf8")
@@ -102,11 +105,30 @@ function main() {
       new RegExp(`export const ${k} = true`).test(sipri),
     );
     if (on.length) {
+      const sipriLicenseOk = process.env.SIPRI_COMMERCIAL_LICENSE_OK === "true";
+      const runtimeGate =
+        /export function isSipriArmsEvidenceActive/.test(sipri) &&
+        /export function isSipriArmsLensActive/.test(sipri) &&
+        /SIPRI_COMMERCIAL_LICENSE_OK/.test(sipri) &&
+        /COMMERCIAL_TIER_ENABLED/.test(sipri);
       const msg =
         `SIPRI 스위치 켜짐(${on.join(", ")}) — SIPRI 승인은 비상업 한정이다. ` +
         `유료·프리미엄·후원을 켜기 전에 SIPRI 유료 라이선스를 받고, 받기 전에는 위 스위치를 false로 둘 것.`;
-      if (COMMERCIAL_ON) problems.push(msg);
-      else info.push(msg);
+      if (COMMERCIAL_ON && !sipriLicenseOk) {
+        if (runtimeGate) {
+          info.push(
+            `${msg} → 상업 티어에서는 SIPRI_COMMERCIAL_LICENSE_OK 가 없으므로 런타임 가드(isSipriArms*Active)가 SIPRI 를 비활성화한다.`,
+          );
+        } else {
+          problems.push(`${msg} (런타임 가드 isSipriArms*Active 가 sipriPolicy.ts 에서 사라졌다.)`);
+        }
+      } else if (COMMERCIAL_ON && sipriLicenseOk) {
+        info.push(
+          "SIPRI 상업 라이선스 허가 스위치(SIPRI_COMMERCIAL_LICENSE_OK=true) — 유료 티어에서도 SIPRI 를 켠다.",
+        );
+      } else {
+        info.push(msg);
+      }
     }
   } catch (e) {
     problems.push(`sipriPolicy.ts를 읽지 못했다: ${e.message}`);

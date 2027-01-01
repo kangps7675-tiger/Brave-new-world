@@ -240,7 +240,6 @@ function renderAssetCard(symbol: string, lang: "ko" | "en" = "ko"): string {
       news: [],
       now: NOW,
       onClose: () => {},
-      onOpenDeepReport: () => {},
     }),
   );
 }

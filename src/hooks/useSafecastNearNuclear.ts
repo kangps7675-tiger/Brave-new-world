@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { SafecastSiteReading, SafecastSnapshot } from "@/lib/safecast";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * Load Safecast near-nuclear readings when nuclear layer is enabled.
@@ -29,10 +30,10 @@ export function useSafecastNearNuclear(enabled: boolean): SafecastSiteReading[] 
       }
     };
     void load();
-    const id = window.setInterval(() => void load(), 60 * 60 * 1000);
+    const stop = visibleInterval(() => void load(), 60 * 60 * 1000);
     return () => {
       cancelled = true;
-      window.clearInterval(id);
+      stop();
     };
   }, [enabled]);
 

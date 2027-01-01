@@ -26,6 +26,7 @@ import {
   type GevHudLines,
   type GevTrailPoint,
 } from "@/lib/gevLiveTrack";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 type FlyToFn = (
   lat: number,
@@ -339,8 +340,7 @@ export function useGevLiveTrack({
       });
     };
     tick();
-    const id = window.setInterval(tick, 2000);
-    return () => window.clearInterval(id);
+    return visibleInterval(tick, 2000);
   }, [tracking, followCamera, flyTo, isCameraMovingRef]);
 
   // 언마운트·모드 전환 시 Cesium 추적 해제

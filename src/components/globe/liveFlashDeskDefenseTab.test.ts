@@ -3,7 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LiveFlashDesk } from "@/components/globe/LiveFlashDesk";
+import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import type { OfficialRecord } from "@/lib/officialRecords";
@@ -201,15 +201,11 @@ function desk(
   } = {},
 ): string {
   return renderToStaticMarkup(
-    createElement(LiveFlashDesk, {
+    createElement(SignalDrawerSections, {
       lang: props.lang ?? "ko",
       items: props.list ?? [flashItem],
       shipIds: new Set<string>(),
-      selectedId: null,
       onSelect: () => undefined,
-      onClose: () => undefined,
-      onBackToInbox: () => undefined,
-      onGoToLocation: () => undefined,
       initialSignalCategory: props.initialSignalCategory,
       defenseDocs: props.defenseDocs,
     }),

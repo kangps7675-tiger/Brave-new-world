@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { computeSeaBrief, type SeaBrief, type SeaIncident, type SeaQuote, type SeaRegion, type SeaWx } from "@/lib/seaBrief";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 type State = { loading: boolean; brief: SeaBrief | null };
 
@@ -39,10 +40,10 @@ export function useSeaBrief(region: SeaRegion, enabled: boolean, lang: "ko" | "e
     };
     setState((s) => ({ ...s, loading: true }));
     void run();
-    const t = window.setInterval(run, 5 * 60_000);
+    const stop = visibleInterval(run, 5 * 60_000);
     return () => {
       alive = false;
-      window.clearInterval(t);
+      stop();
     };
   }, [region, enabled, lang]);
   return state;

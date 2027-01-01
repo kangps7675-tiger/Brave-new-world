@@ -103,6 +103,33 @@ describe("M2 유동성 그래프", () => {
     expect(html).not.toContain("WM2NS");
   });
 
+  it("M2 선은 인접 구간(i−1 → i)마다 오르면 초록·내리면 빨강·보합 중립 — 한 그래프 안에 섞인다", () => {
+    const mixed: M2SeriesPoint[] = [
+      { date: "2026-04-01", valueTrillion: 22.0 },
+      { date: "2026-05-01", valueTrillion: 22.4 },
+      { date: "2026-06-01", valueTrillion: 22.1 },
+      { date: "2026-07-01", valueTrillion: 22.1 },
+    ];
+    const html = renderBody({
+      payload: {
+        ...PAYLOAD,
+        series: mixed,
+        longSeries: undefined,
+        latest: { valueTrillion: 22.1, valueBn: 22100, date: "2026-07-01" },
+      } as M2LiquidityPayload,
+    });
+    const at = html.indexOf("data-m2-line");
+    expect(at).toBeGreaterThan(-1);
+    const lineHtml = html.slice(at, html.indexOf("</g>", at));
+    expect(lineHtml).toMatch(/stroke="#34d399"[^>]*data-trend-segment="up"[^>]*data-trend-from="22"[^>]*data-trend-to="22.4"/);
+    expect(lineHtml).toMatch(/stroke="#ef4444"[^>]*data-trend-segment="down"[^>]*data-trend-from="22.4"[^>]*data-trend-to="22.1"/);
+    expect(lineHtml).toMatch(/stroke="#64748b"[^>]*data-trend-segment="flat"[^>]*data-trend-from="22.1"[^>]*data-trend-to="22.1"/);
+    expect(lineHtml).not.toContain("<path");
+    // YoY 보조 스파크라인도 구간별 색 선 — 단색 polyline 은 사라졌다
+    expect(html).not.toContain("<polyline");
+    expect(html).not.toContain("Math.random");
+  });
+
   it("YoY가 마이너스면 빨강으로 칠한다", () => {
     const html = renderBody({
       payload: { ...PAYLOAD, yoyPct: -1.2, impulse3mAnnualizedPct: -3.4 },

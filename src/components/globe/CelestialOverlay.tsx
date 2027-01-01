@@ -11,6 +11,7 @@ import {
   type CelestialPoint,
 } from "@/lib/celestial";
 import { cameraFromMap } from "@/lib/celestialCamera";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   directionToScreen,
   projectWorld,
@@ -56,13 +57,15 @@ export default function CelestialOverlay() {
     let sunVec: V3 = bodyVector(sunPoint(new Date()));
     let moonVec: V3 = bodyVector(moonPoint(new Date()));
 
-    const place = () => {
-      try {
-        draw();
-      } catch {
-        /* 장식이다. 계산이 틀어져도 지도는 살린다 */
-      }
-    };
+    /**
+     * 지도를 끄는 동안 `move`는 프레임마다 온다 — 해·달은 장식이라 별·대기권(#1384)처럼
+     * 150ms 트레일링으로만 다시 그리고, 이동이 끝나면(moveend) 바로 한 번 맞춘다.
+     */
+    const MOVE_THROTTLE_MS = 150;
+    let raf = 0;
+    let trailing = 0;
+    let lastDrawAt = 0;
+    let disposed = false;
 
     const draw = () => {
       const sunEl = sunRef.current;
@@ -111,21 +114,66 @@ export default function CelestialOverlay() {
       }
     };
 
+    const runDraw = () => {
+      try {
+        draw();
+      } catch {
+        /* 장식이다. 계산이 틀어져도 지도는 살린다 */
+      }
+    };
+    const schedule = (immediate: boolean) => {
+      if (disposed) return;
+      if (immediate) {
+        if (trailing) {
+          window.clearTimeout(trailing);
+          trailing = 0;
+        }
+        if (raf === 0) {
+          raf = window.requestAnimationFrame(() => {
+            raf = 0;
+            lastDrawAt = performance.now();
+            runDraw();
+          });
+        }
+        return;
+      }
+      const wait = MOVE_THROTTLE_MS - (performance.now() - lastDrawAt);
+      if (wait > 0) {
+        if (!trailing) {
+          trailing = window.setTimeout(() => {
+            trailing = 0;
+            schedule(true);
+          }, wait);
+        }
+        return;
+      }
+      schedule(true);
+    };
+    const onMove = () => schedule(false);
+    const onMoveEnd = () => schedule(true);
+    const onResize = () => schedule(true);
+
     const refresh = () => {
       const now = new Date();
       sunVec = bodyVector(sunPoint(now));
       moonVec = bodyVector(moonPoint(now));
-      place();
+      schedule(true);
     };
 
     refresh();
-    map.on("move", place);
-    map.on("resize", place);
-    const timer = window.setInterval(refresh, REFRESH_MS);
+    map.on("move", onMove);
+    map.on("moveend", onMoveEnd);
+    map.on("resize", onResize);
+    // 배경 탭에서는 60초 갱신을 멈추고, 돌아오면 한 번 바로 맞춘 뒤 재개한다
+    const stop = visibleInterval(refresh, REFRESH_MS);
     return () => {
-      map.off("move", place);
-      map.off("resize", place);
-      window.clearInterval(timer);
+      disposed = true;
+      map.off("move", onMove);
+      map.off("moveend", onMoveEnd);
+      map.off("resize", onResize);
+      stop();
+      if (raf) window.cancelAnimationFrame(raf);
+      if (trailing) window.clearTimeout(trailing);
     };
   }, [mapRef]);
 

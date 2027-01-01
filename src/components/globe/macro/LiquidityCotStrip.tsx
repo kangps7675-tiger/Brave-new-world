@@ -9,7 +9,7 @@ import {
   weeklyHistorySpanMs,
   type ChartTimeframeKey,
 } from "@/lib/chartRanges";
-import { sparklinePoints } from "@/lib/breakingMarketLink";
+import { TrendSparkline } from "@/components/globe/charts/TrendSparkline";
 import {
   COT_SOURCE_URL,
   type CftcCotPayload,
@@ -288,27 +288,24 @@ function LiquidityBlock({
   );
 }
 
-function CotSparkline({ history, zone }: { history: readonly number[]; zone: CotZone }) {
-  const points = sparklinePoints(history, SPARK_W, SPARK_H, 2);
-  if (!points) return null;
+function CotSparkline({ history }: { history: readonly number[]; zone: CotZone }) {
+  /* 2026-12-27 지시: 주간 추이선도 오른 주는 초록·내린 주는 빨강(인접 구간별) — 호버 툴팁은 시각 미확인 */
+  const points = history.map((value) => ({ value }));
+  if (points.length < 2) return null;
   return (
-    <svg
+    <TrendSparkline
+      points={points}
       width={SPARK_W}
       height={SPARK_H}
-      viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+      pad={2}
+      lineWidth={1.3}
+      formatValue={(value) => formatContracts(value)}
+      formatDelta={(delta) =>
+        `${delta > 0 ? "+" : delta < 0 ? "-" : ""}${formatContracts(Math.abs(delta))}`
+      }
       className="shrink-0"
-      aria-hidden
-      data-cot-spark
-    >
-      <polyline
-        fill="none"
-        stroke={ZONE_SPARK[zone]}
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
-      />
-    </svg>
+      dataAttrs={{ "data-cot-spark": "" }}
+    />
   );
 }
 

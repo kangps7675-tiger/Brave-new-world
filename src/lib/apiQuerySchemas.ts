@@ -64,6 +64,12 @@ export const aisQuerySchema = z
     path: ["lat"],
   });
 
+/** 군용기·함정 페이드아웃 항적 — D1 이력만 읽는다(`/api/layers/mil-track-trails`) */
+export const milTrailsQuerySchema = z.object({
+  /** 궤적 시간 창 (시간). 최대 24 — MAP 페이드아웃 창과 같은 상한 */
+  hours: z.coerce.number().int().min(1).max(24).optional().default(24),
+});
+
 /** theme=cyber|election 전용. 전쟁 등은 theme 없이 /api/gdelt → events[].eventTier */
 export const GDELT_THEMES = ["cyber", "election"] as const;
 
@@ -174,6 +180,7 @@ export type FirmsFiresQuery = z.infer<typeof firmsFiresQuerySchema>;
 export type AdsbMilQuery = z.infer<typeof adsbMilQuerySchema>;
 export type AdsbTrafficQuery = z.infer<typeof adsbTrafficQuerySchema>;
 export type AisQuery = z.infer<typeof aisQuerySchema>;
+export type MilTrailsQuery = z.infer<typeof milTrailsQuerySchema>;
 export type GdeltQuery = z.infer<typeof gdeltQuerySchema>;
 export type ViewportPathsQuery = z.infer<typeof viewportPathsQuerySchema>;
 export type ViewportPointsQuery = z.infer<typeof viewportPointsQuerySchema>;

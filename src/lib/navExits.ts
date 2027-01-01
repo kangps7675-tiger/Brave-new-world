@@ -43,7 +43,7 @@ export type NavExitLink = {
 };
 
 /**
- * 랜딩(`/landing`)으로 나가는 문의 이름.
+ * 첫 화면 랜딩(`/`)으로 나가는 문의 이름.
  *
  * 2026-12-08 사용자 지적: 지구본에서 랜딩으로 나가는 버튼이 `소개`라서 무엇을 하는 버튼인지
  * 알 수 없다("그러면 몰라. 나가기 버튼으로 바꿔"). 앱 화면에서 보면 랜딩은 옆 화면이 아니라
@@ -58,7 +58,7 @@ export const LANDING_EXIT_LABEL: Record<LabelLanguage, string> = { ko: "나가�
  * 2026-12-09 사용자 지적: 조직도·한국 시사점 같은 보조 페이지에서 `지구본`을 누르면
  * `/`의 소개 막(LandingCurtain)이 다시 덮여 `나가기`로 간 화면처럼 보였다.
  * 지구본으로 돌아가려고 누른 버튼이면 소개부터 볼 이유가 없다. `enter=1`을 붙여
- * 막을 건너뛰고 지도가 바로 열리게 한다. `나가기`(`/landing`)는 그대로 소개로 간다.
+ * 막을 건너뛰고 지도가 바로 열리게 한다. `나가기`(`/`)는 첫 화면 소개로 간다.
  */
 export const GLOBE_ENTER_HREF = "/?enter=1";
 
@@ -66,7 +66,7 @@ export const GLOBE_ENTER_HREF = "/?enter=1";
 function landingExit(arrow?: "start"): NavExitLink {
   return {
     target: "landing",
-    href: "/landing",
+    href: "/",
     label: LANDING_EXIT_LABEL,
     kind: "exit",
     ...(arrow ? { arrow } : {}),

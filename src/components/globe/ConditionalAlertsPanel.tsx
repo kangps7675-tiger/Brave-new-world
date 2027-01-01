@@ -8,6 +8,7 @@ import {
   openProEarlyBirdModal,
   subscribeBetaFunnel,
 } from "@/lib/betaFunnel";
+import { visibleInterval } from "@/lib/visibleInterval";
 import {
   cooldownEndsAt,
   createConditionalRule,
@@ -784,10 +785,7 @@ export function ConditionalAlertsPanel({ lang }: { lang: LabelLanguage }) {
   );
   /** 쉬는 시간 남은 분이 줄어드는 것을 보여 주려고 1분마다 다시 그린다 */
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useEffect(() => visibleInterval(() => setNow(Date.now()), 60_000), []);
 
   return (
     <ConditionalAlertsView

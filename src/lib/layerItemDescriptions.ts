@@ -37,6 +37,9 @@ export const LAYER_ITEM_DESCRIPTIONS: Partial<Record<string, string>> = {
   "oil-pipelines": "켜면 주요 송유관 노선을 표시합니다.",
   "gas-pipelines": "켜면 주요 천연가스관 노선을 표시합니다.",
   "lng-terminals": "켜면 LNG(액화천연가스) 수출입 터미널 위치를 표시합니다.",
+  "oil-refineries":
+    "켜면 정유공장 위치를 표시합니다. 공습·가동 중단 시 휘발유·디젤 가격 직결. Climate TRACE v6(CC BY 4.0) 공개 목록 기반입니다.",
+  dams: "켜면 대형 댐 위치를 표시합니다. 파괴·차단 시 전력·식수·하류 도시 마비. Global Dam Watch v1.0(CC BY 4.0) 공개 목록 기반입니다.",
   "subsea-pipelines":
     "켜면 EMODnet 유럽 해역 해저 송유·가스관(Nord Stream 등)을 표시합니다.",
   "gem-coal-plants": "켜면 석탄 발전소를 표시합니다.",

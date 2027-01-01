@@ -6,6 +6,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { BRAND_USER_AGENT } from "@/lib/brand";
+import { isDeepstateEnabled } from "@/lib/licensedSources";
 import {
   loadDeepstateOccupiedFromD1,
   saveDeepstateOccupiedToD1,
@@ -88,6 +89,7 @@ export async function loadBestOccupiedSnapshot(): Promise<{
 }
 
 async function fetchLiveOccupied(): Promise<OccupiedGeoJson> {
+  if (!isDeepstateEnabled()) throw new Error("DeepState off");
   const res = await fetch(DEEPSTATE_LAST_URL, {
     signal: AbortSignal.timeout(20_000),
     headers: {
