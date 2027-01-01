@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -110,7 +110,13 @@ const three = [
   }),
 ];
 
+// 시그널 UKMTO 탭은 최근 14일 창을 실제 시계로 잰다 — 고정 시각이 없으면 픽스처(2026-12-18~21)가 날이 지나며 창 밖으로 밀려 난다
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   __resetUkmtoDeskCacheForTests();
 });
@@ -182,6 +188,9 @@ describe("시그널 데스크 · UKMTO 탭", () => {
   });
 
   it("전체 탭을 처음 열면 UKMTO 최신 사건이 다른 어떤 묶음보다 맨 먼저 뜬다", () => {
+    // 목록은 「최근 14일」만 남기므로 시계를 고정한다. 안 하면 날짜가 지나며 저절로 깨진다.
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     const four = [...three, inc({ id: "oldest", utcDateOfIncident: "2026-12-18T09:00:00Z", incidentTypeName: "Attack", place: "Gulf of Aden" })];
     const html = desk({ ukmtoIncidents: four, ukmtoStatus: "ok" });
     expect(html).toContain('data-ukmto-top="1"');
@@ -196,6 +205,7 @@ describe("시그널 데스크 · UKMTO 탭", () => {
     expect(html).toContain('data-ukmto-row="mid"');
     expect(html).toContain('data-ukmto-row="old"');
     expect(html).not.toContain('data-ukmto-row="oldest"');
+    vi.useRealTimers();
   });
 
   it("전체 탭에 다른 항목이 없어도 UKMTO가 맨 위에 먼저 뜬다", () => {
