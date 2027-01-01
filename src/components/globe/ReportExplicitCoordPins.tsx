@@ -141,7 +141,7 @@ export function ReportExplicitCoordCard({
       <div className="flex items-center justify-between gap-2">
         <span
           data-report-coord-badge
-          className="inline-flex items-center gap-1 rounded-[2px] border border-[#f5b14c]/70 bg-[#f5b14c]/12 px-1.5 py-0.5 font-mono text-micro font-bold uppercase tracking-[0.1em] text-[#f7c873]"
+          className="inline-flex items-center gap-1 rounded-[2px] border border-[#f5b14c]/70 bg-[#f5b14c]/10 px-1.5 py-0.5 font-mono text-micro font-bold uppercase tracking-[0.1em] text-[#f7c873]"
         >
           <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-[#f5b14c]" />
           {en ? REPORT_COORD_BADGE.en : REPORT_COORD_BADGE.ko}
