@@ -36,6 +36,7 @@ import {
 } from "@/components/globe/GroundInfraLayers";
 import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
 import { NuclearSubLayer } from "@/components/globe/NuclearSubLayer";
+import { ReportExplicitCoordPins } from "@/components/globe/ReportExplicitCoordPins";
 import { NuclearSubStatusChip } from "@/components/globe/NuclearSubStatusChip";
 import {
   CRINK_BASE_DOT_LAYER_ID,
@@ -6903,6 +6904,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {bearingHtmlMarkerNodes}
         {strategicNuclearMarkerNodes}
         {showNuclearSubWatch && !ultraLite ? <NuclearSubLayer show lang={uiLang} ultraLite={ultraLite} /> : null}
+        <ReportExplicitCoordPins lang={uiLang} />
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
         <VerdictUpgradeRings enabled={!ultraLite} />
