@@ -95,7 +95,7 @@ describe("보고서함 · 연례 보고서 노트 선반", () => {
   it("하단 서랍 「보고서함」 알약 맨 위에 선반이 서고 카드를 누르면 연다", () => {
     const html = renderDesk("ko");
     expect(html).toContain("data-annual-report-shelf");
-    expect(html).toContain("연례 보고서 노트");
+    expect(html).toContain("연례·기획 보고서 노트");
     expect(html).toContain('data-annual-report-open="cfr-pps-2027"');
     expect(html).toContain("2027년 주시할 충돌 30건 설문");
     // 선반이 보고서함 패널 안에 있고, 공식 원문 줄보다 먼저다
@@ -110,7 +110,7 @@ describe("보고서함 · 연례 보고서 노트 선반", () => {
   it("영문 화면에서도 선반이 서고 보고서 제목은 영문으로 쓴다", () => {
     const html = renderDesk("en");
     expect(html).toContain("data-annual-report-shelf");
-    expect(html).toContain("Annual report notes");
+    expect(html).toContain("Annual &amp; feature report notes");
     expect(html).toContain("Preventive Priorities Survey 2027");
   });
 

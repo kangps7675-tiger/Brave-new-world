@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANNUAL_REPORTS, getAnnualReport } from "./index";
+import { ANNUAL_REPORTS, getAnnualReport, reportCadence, reportsByCadence } from "./index";
 import { CFR_PPS_2027 } from "./cfrPps2027";
 
 describe("연례 보고서 노트 자료", () => {
@@ -92,7 +92,7 @@ describe("지도 좌표", () => {
 });
 
 describe("격자가 없는 보고서 4편", () => {
-  const others = ANNUAL_REPORTS.filter((r) => r.id !== CFR_PPS_2027.id);
+  const others = ANNUAL_REPORTS.filter((r) => r.id !== CFR_PPS_2027.id && reportCadence(r) === "annual");
 
   it("4편이 더해졌고 격자·지난해판 칸이 비어 있다", () => {
     expect(others.map((r) => r.id)).toEqual(["odni-ata-2026", "uscc-annual-2026", "sipri-yearbook-2026", "usgs-mcs-2026"]);
@@ -134,5 +134,37 @@ describe("격자가 없는 보고서 4편", () => {
     for (const r of ANNUAL_REPORTS) {
       expect(r.notes.some((n) => n.section === "stance")).toBe(false);
     }
+  });
+});
+
+describe("기획 보고서 갈래", () => {
+  it("기획 노트는 모두 한계 줄(읽은 범위 또는 추정 한계)이 둘 이상이고 표지·로고를 쓰지 않는다", () => {
+    for (const r of ANNUAL_REPORTS.filter((x) => reportCadence(x) === "feature")) {
+      expect(r.notes.filter((n) => n.kind === "limit").length).toBeGreaterThanOrEqual(2);
+      expect(r.method.some((m) => m.when === "읽은 범위")).toBe(true);
+      expect(JSON.stringify(r)).not.toMatch(/cover|표지 이미지|logo/i);
+    }
+  });
+
+  it("연례·기획 두 갈래로 나뉘고 기획에 CSIS 워게임 노트가 있다", () => {
+    const groups = reportsByCadence();
+    expect(groups.map((g) => g.cadence)).toEqual(["annual", "feature"]);
+    expect(groups[0]!.reports.length).toBe(5);
+    // 기획 노트는 정기 갱신으로 늘어난다 — 개수는 고정하지 않고 첫 노트가 있고 모두 기획으로 표시됐는지만 본다
+    const feature = groups[1]!.reports.map((r) => r.id);
+    expect(feature).toContain("csis-first-battle-2023");
+    expect(feature.length).toBeGreaterThanOrEqual(1);
+    expect(groups[0]!.reports.length + feature.length).toBe(ANNUAL_REPORTS.length);
+    // 갈래를 비운 보고서는 연례로 센다
+    expect(reportCadence(CFR_PPS_2027)).toBe("annual");
+  });
+
+  it("CSIS 노트는 요약만 읽었다는 한계와 모의 전쟁이 예측이 아니라는 한계를 적는다", () => {
+    const r = getAnnualReport("csis-first-battle-2023")!;
+    expect(r.notes.some((n) => n.id === "scope-of-read")).toBe(true);
+    expect(r.notes.some((n) => n.id === "not-inevitable")).toBe(true);
+    expect(r.contingencies).toEqual([]);
+    expect(r.notes.every((n) => n.section !== "stance")).toBe(true);
+    for (const step of r.method) expect(step.pdfPage).toBeLessThanOrEqual(r.pdfPages);
   });
 });

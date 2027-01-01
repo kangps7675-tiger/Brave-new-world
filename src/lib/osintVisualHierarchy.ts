@@ -1640,7 +1640,9 @@ export function osintViewPatch(role: OsintViewRole): Partial<LayerPrefs> {
  */
 export function applyTerrainViewPatch<T extends Partial<LayerPrefs>>(prefs: T, cloudsFit: boolean): T {
   const next = applyOsintViewPatch(prefs, "terrain-war");
-  return cloudsFit ? { ...next, showClouds: true } : next;
+  // 야경은 보기 패치가 기본 OFF로 내리지만, 사용자가 켜 둔 값은 지형으로 바꿀 때 지킨다(2027-01-02 「지형일때도 야경뷰 가능하도록」)
+  const keepNight = prefs.showNightSide === true ? { showNightSide: true } : {};
+  return cloudsFit ? { ...next, ...keepNight, showClouds: true } : { ...next, ...keepNight };
 }
 
 /** prefers-reduced-motion 등과 무관한 순수 적용 */

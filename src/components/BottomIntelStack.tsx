@@ -196,6 +196,7 @@ import {
   type DefenseDocFiledDetail,
 } from "@/lib/liveDesk/defenseDocFiled";
 import { INTEL_DRAWER_TITLE } from "@/lib/news/breakingFeed";
+import { getFlashShelfStackItem, useFlashShelf } from "@/lib/flashReadShelf";
 import type { NewsMarketLink } from "@/lib/polymarket/newsLinks";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
 import type { ConvergenceObservation } from "@/lib/exerciseConvergenceWatch";
@@ -296,7 +297,7 @@ function IntelDragDismissHint() {
   );
 }
 
-export type IntelSheetPrimaryTab = "trading" | "signal" | "reports" | "original";
+export type IntelSheetPrimaryTab = "flash" | "trading" | "signal" | "reports" | "original";
 /** 「트레이딩」 안쪽 알약 — 시장·거시 · 기업 · 이관된 도크(에너지·지진·해양·회랑·차단·긴급공시·무기수출) */
 export type TradingPill = "market-macro" | "corporate" | "quake" | "maritime" | "corridors" | "outage" | "filings";
 /** 「시그널」 안쪽 알약 — 보드·조기경보·UKMTO·국방부·군사동향·전선·육상·동향 (+ 텔레그램·VIINA·GDELT) */
@@ -331,6 +332,7 @@ export type IntelDrawerLocation = {
 /** 옛 탭 이름 → 새 상위 탭 + 안쪽 알약 */
 export function resolveIntelDrawerLocation(tab: IntelSheetTab): IntelDrawerLocation {
   switch (tab) {
+    case "flash":
     case "trading":
     case "signal":
     case "reports":
@@ -411,6 +413,7 @@ export type BottomIntelStackHandle = {
   closeNewsPanel: () => void;
 };
 const POLL_MS_FALLBACK = 90_000;
+const NEWS_STREAM_FAST_POLL_MS = 60_000;
 
 const HERO_STATUS_LABELS: Record<
   HeroBreakingItem["heroStatus"],
@@ -666,7 +669,11 @@ export function NewsStreamProvider({
   useEffect(() => {
     if (!visible) return;
     void refresh();
-    return visibleInterval(() => void refresh(), liveNewsPollMs() || POLL_MS_FALLBACK);
+    // 속보창 카드가 실시간으로 쌓이도록 60초(엣지 캐시 20초 위)까지 당긴다(2027-01-02)
+    return visibleInterval(
+      () => void refresh(),
+      Math.min(liveNewsPollMs() || POLL_MS_FALLBACK, NEWS_STREAM_FAST_POLL_MS),
+    );
   }, [refresh, visible, packagesKey, langKey]);
 
   /**
@@ -1224,23 +1231,41 @@ function IntelDrawerHandle({
 }) {
   const badge = formatUnreadBadge(unreadCount);
   const label = lang === "en" ? INTEL_DRAWER_TITLE.en : INTEL_DRAWER_TITLE.ko;
+  const shelfCount = useFlashShelf().length;
+  const [landed, setLanded] = useState(false);
+  const prevShelfRef = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = prevShelfRef.current;
+    prevShelfRef.current = shelfCount;
+    // 처음 그릴 때(저장돼 있던 수)는 반짝이지 않고, 읽은 카드가 더 내려왔을 때만 한 번 반짝인다
+    if (prev == null || shelfCount <= prev) return;
+    setLanded(true);
+    const timer = window.setTimeout(() => setLanded(false), 700);
+    return () => window.clearTimeout(timer);
+  }, [shelfCount]);
   return (
     <button
       type="button"
       onClick={onOpen}
       data-intel-drawer-handle
+      data-flash-shelf-count={shelfCount > 0 ? shelfCount : undefined}
       data-breaking-feed-pulse={pulsing ? "1" : undefined}
       aria-label={
         lang === "en"
           ? `Open signal & original drawer${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`
           : `시그널 · 원문 서랍 열기${unreadCount > 0 ? `, 안읽음 ${unreadCount}건` : ""}`
       }
-      className={`flex min-h-[44px] w-full items-center gap-2 border-t border-slate-700/80 bg-slate-950 px-3 py-2 text-left transition-colors hover:bg-slate-900/95 ${pulsing ? "breaking-feed-pulse" : ""}`}
+      className={`flex min-h-[44px] w-full items-center gap-2 border-t border-slate-700/80 bg-slate-950 px-3 py-2 text-left transition-colors hover:bg-slate-900/95 ${pulsing ? "breaking-feed-pulse" : ""} ${landed ? "flash-shelf-land" : ""}`}
     >
       <span className="intel-news-sheet__handle shrink-0" aria-hidden />
       <span className="shrink-0 font-mono text-micro font-bold uppercase tracking-[0.14em] text-rose-300">{label}</span>
       <span className="min-w-0 flex-1 truncate text-meta font-medium text-slate-400">
-        {lang === "en" ? "Trading · Signals · Reports · Original" : "트레이딩 · 시그널 · 자료 · 원문"}
+        {lang === "en" ? "Flash · Trading · Signals · Reports · Original" : "속보 · 트레이딩 · 시그널 · 자료 · 원문"}
+        {shelfCount > 0 ? (
+          <span data-flash-shelf-note className="ml-2 tabular-nums text-white/55">
+            {lang === "en" ? `Read flashes ${shelfCount}` : `읽은 속보 ${shelfCount}`}
+          </span>
+        ) : null}
       </span>
       {badge ? (
         <span
@@ -1930,6 +1955,7 @@ function IntelSheetTabBar({
   void showGdelt;
   const { t } = useLocale();
   const isCompactUi = useCompactUi();
+  const shelfCount = useFlashShelf().length;
   if (economyMode) {
     const economyBtn = (tab: EconomyIntelTab, label: string) => (
       <button
@@ -1980,6 +2006,7 @@ function IntelSheetTabBar({
 
   return (
     <div id="intel-sheet-tabs" className={SHEET_BAR} role="tablist" aria-label={t("intelDrawerHandle")}>
+      {primaryBtn("flash", t("intelDrawerFlashTab"), shelfCount)}
       {primaryBtn("trading", t("intelDrawerTradingTab"), marketMacroCount)}
       {primaryBtn("signal", t("intelDrawerSignalTab"))}
       {primaryBtn("reports", t("intelDrawerReportsTab"), peopleCount)}
@@ -2674,6 +2701,7 @@ export const IntelNewsSheet = memo(
                     ? t("intelSheetVideo")
                     : t("intelSheetEconomyNews");
       }
+      if (primaryTab === "flash") return t("intelDrawerFlashTitle");
       if (primaryTab === "trading") {
         const pill = tradingPills.find((p) => p.id === tradingPill);
         return pill ? `${t("intelDrawerTradingTab")} · ${pill.label}` : t("intelDrawerTradingTab");
@@ -2972,6 +3000,12 @@ export const IntelNewsSheet = memo(
               </div>
             </>
           ) : null
+        ) : primaryTab === "flash" ? (
+          <FlashShelfPanel
+            lang={lang}
+            onOpenNewsDossier={onOpenNewsDossier}
+            onOpenFeedStackItem={onOpenFeedStackItem}
+          />
         ) : primaryTab === "trading" ? (
           <>
             <div className={pillRowClass} role="tablist" aria-label={t("intelDrawerTradingTab")} data-intel-pill-row="trading">
@@ -3477,6 +3511,92 @@ export function OriginalReferenceLibrary({
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * 하단 서랍 「속보」 탭 — 우측 속보창에서 읽은 카드가 내려와 쌓이는 자리 (2027-01-02, 필성 지시).
+ * 최근에 읽은 순으로 넓은 한 줄씩 깔고, 새로 내려온 줄은 잠깐 강조한다.
+ * 이 탭에는 번역·AI 호출이 없다. 카드가 들고 있던 제목·출처·시각·원문 주소만 쓴다.
+ */
+function FlashShelfPanel({
+  lang,
+  onOpenNewsDossier,
+  onOpenFeedStackItem,
+}: {
+  lang: LabelLanguage;
+  onOpenNewsDossier?: (item: NewsStreamItem) => void;
+  onOpenFeedStackItem?: (item: StackItem) => void;
+}) {
+  const shelf = useFlashShelf();
+  const en = lang === "en";
+  const entries = useMemo<BreakingFeedEntry[]>(
+    () =>
+      shelf.map((e) => ({
+        id: e.id,
+        title: en && e.titleEn ? e.titleEn : e.title,
+        titleEn: e.titleEn,
+        kind: "breaking",
+        source: e.source,
+        at: e.at,
+        url: e.url,
+        priority: 0,
+        stackItem: getFlashShelfStackItem(e.id),
+      })),
+    [shelf, en],
+  );
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+  const seenRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const seen = seenRef.current;
+    const ids = shelf.map((e) => e.id);
+    if (!seen) {
+      seenRef.current = new Set(ids);
+      return;
+    }
+    const added = ids.filter((id) => !seen.has(id));
+    for (const id of ids) seen.add(id);
+    if (added.length === 0) return;
+    setFresh(new Set(added));
+    const timer = window.setTimeout(() => setFresh(new Set()), 1600);
+    return () => window.clearTimeout(timer);
+  }, [shelf]);
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-1.5">
+        <p className="text-micro font-semibold text-white/55" data-flash-shelf-label>
+          {en ? "READ FLASHES" : "읽은 속보"}
+        </p>
+        <p className="text-micro tabular-nums text-white/40">
+          {shelf.length}
+          {en ? " items" : "건"}
+        </p>
+      </div>
+      <div className="intel-scroll-y min-h-0 flex-1 py-1" data-flash-shelf-panel>
+        {entries.length === 0 ? (
+          <div className="px-4 py-8" data-flash-shelf-empty>
+            <p className="text-center text-sm text-white/55">
+              {en
+                ? "Flashes you open on the right panel land here, newest first."
+                : "우측 속보창에서 연 속보가 여기로 내려와 쌓입니다. 최근에 읽은 것이 맨 위에 옵니다."}
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-white/5" data-breaking-feed-list data-flash-shelf-list>
+            {entries.map((entry) => (
+              <BreakingFeedRow
+                key={entry.id}
+                entry={entry}
+                lang={lang}
+                fresh={fresh.has(entry.id)}
+                onOpenNewsDossier={onOpenNewsDossier}
+                onOpenFeedStackItem={onOpenFeedStackItem}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
   );
 }
 

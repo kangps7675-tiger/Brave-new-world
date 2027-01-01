@@ -74,6 +74,11 @@ export type StackItem = {
   /** 시장·거시 급보 판정을 통과한 RSS 기사인가 — 경제 기사 가운데 급보만 수신함에 남긴다 */
   marketMacroUrgent?: boolean;
   /**
+   * 속보 탭을 최신 글로 채우려고 `buildFlashDeskItems`가 더한 확인 매체 RSS 기사 — 수신함 카드 가드의
+   * 「하드 카탈리스트만」 기준을 건너뛴다(2027-01-02). 경제·시장 피드 기사에는 붙이지 않는다.
+   */
+  deskFill?: boolean;
+  /**
    * 속보 확인 상태 — 히어로 급보의 `verdict`(확인·유력·단독·자료 없음)를 그대로 옮긴 값.
    * 후속 교차확인 Flash 게이트(`isRetroNewsVerified`)가 이 값으로 검증 여부를 가린다.
    */

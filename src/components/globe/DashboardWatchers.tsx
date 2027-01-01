@@ -37,6 +37,7 @@ import { AssetFlashWatcher } from "@/components/globe/AssetFlashWatcher";
 import { MarketSessionFlashWatcher } from "@/components/globe/MarketSessionFlashWatcher";
 import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
 import { ViinaReplayHud } from "@/components/globe/ViinaReplayHud";
+import { GlobeFxHud } from "@/components/globe/GlobeFxHud";
 import { PreEventTimeScrubber } from "@/components/globe/PreEventTimeScrubber";
 import { ObserveLegend } from "@/components/globe/ObserveLegend";
 import { TacticalLegend } from "@/components/globe/TacticalLegend";
@@ -329,6 +330,8 @@ export function DashboardWatchers({
       ) : null}
       {/* VIINA 72시간 재생 표시줄 — 재생 중일 때만 그린다 */}
       {!landingCovered ? <ViinaReplayHud en={labelLanguage === "en"} /> : null}
+      {/* 속보가 들어올 때마다 숫자가 튀는 카운터 — 스토어 스냅샷이 바뀔 때만 다시 그린다. 지도 모드에서만 */}
+      {!landingCovered && isModeSurfaceVisible("pre-event-scrubber", globeMode) ? <GlobeFxHud en={labelLanguage === "en"} /> : null}
       {/* 「사건의 전야」 72시간 타임스크러버 — 실제 관측 타임스탬프가 있는 사건만 시간순으로 되감는다. 지도 모드(분쟁·인프라)에서만 */}
       {!landingCovered && isModeSurfaceVisible("pre-event-scrubber", globeMode) ? (
         <PreEventTimeScrubber

@@ -11,6 +11,7 @@
  *  - 투자 권유 표현(매수·매도·목표주가 등)을 쓰지 않는다.
  */
 import type { StackItem } from "@/lib/incidentStack/build";
+import { summarizeArticleBody } from "./articleDigest";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import type { FlashVerdict } from "@/lib/news/flashVerdict";
 import { flashVerdictHint, flashVerdictLabel } from "@/lib/news/flashVerdict";
@@ -116,12 +117,16 @@ function clip(text: string, max: number): string {
 }
 
 /** 이미 받아 둔 번역 필드만으로 본문 발췌를 고른다 */
-export function flashNoteBody(item: StackItem, en: boolean): string {
+function flashNoteRawBody(item: StackItem, en: boolean): string {
   const ev = item.liveua;
   const raw = en
     ? ev?.body || item.detailEn || (item.source === "rss" ? "" : item.detail) || ""
     : item.detail || ev?.bodyKo || ev?.body || "";
-  return clip(cleanNoteText(raw), MAX_SUMMARY_CHARS);
+  return cleanNoteText(raw);
+}
+
+export function flashNoteBody(item: StackItem, en: boolean): string {
+  return clip(flashNoteRawBody(item, en), MAX_SUMMARY_CHARS);
 }
 
 function rowIsEmpty(row: ClaimMatrixRow): boolean {
@@ -184,6 +189,26 @@ export function buildFlashNote(args: {
       summary: body || (en ? "No article body was collected — headline and source only." : "수집된 본문이 없어 제목·출처만으로 정리했습니다."),
     },
   ];
+  // 본문 줄 요약(규칙) — 앞 문장 최대 3개는 관측, 따옴표 발언은 15낱말 이하 주장으로 싣는다
+  const digest = summarizeArticleBody(flashNoteRawBody(item, en));
+  // 첫 요점은 제목 줄이 받고(본문 덩어리를 대신한다), 나머지만 줄로 더한다
+  if (digest.points.length > 0) what[0]!.summary = digest.points[0]!;
+  digest.points.slice(1).forEach((point, i) => {
+    what.push({
+      id: `what-point-${i + 2}`,
+      kind: "observation",
+      headline: en ? `Point ${i + 2}` : `요점 ${i + 2}`,
+      summary: point,
+    });
+  });
+  digest.quotes.forEach((quote, i) => {
+    what.push({
+      id: `what-quote-${i + 1}`,
+      kind: "claim",
+      headline: en ? "Quoted statement" : "기사 속 발언",
+      summary: `“${quote}”`,
+    });
+  });
   if (titleEn && titleEn !== title) {
     what.push({
       id: "what-title-en",

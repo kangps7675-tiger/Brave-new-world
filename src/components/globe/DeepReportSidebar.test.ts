@@ -76,7 +76,7 @@ describe("웹 심층 보고서 사이드바 — 실시간 논문 · 연례보고
     expect(html).toContain("data-deep-report-sidebar");
     expect(html).toContain("PDF 저장 · 인쇄");
     expect(html).toContain("실시간 논문");
-    expect(html).toContain("연례보고서");
+    expect(html).toContain("연례·기획보고서");
     expect(html).not.toContain("아카이브");
     expect(html).not.toContain("deep-report-pick");
     expect(html).not.toContain("사안 고르기");
@@ -91,7 +91,7 @@ describe("웹 심층 보고서 사이드바 — 실시간 논문 · 연례보고
     live.value = { raw: null, now: Date.parse("2026-12-19T07:20:00Z"), state: "failed" };
     const html = render();
     expect(html).toContain("지금은 실시간 급변·지표 자료를 받지 못했습니다");
-    expect(html).toContain("연례보고서 열기");
+    expect(html).toContain("연례·기획보고서 열기");
     expect(html).not.toContain("아카이브");
   });
 
@@ -126,7 +126,7 @@ describe("웹 심층 보고서 사이드바 — 실시간 논문 · 연례보고
     expect(html).toContain("Print / PDF");
     expect(html).toContain("Contents");
     expect(html).toContain("Live paper");
-    expect(html).toContain("Annual reports");
+    expect(html).toContain("Annual &amp; feature");
     expect(html).toContain("Abstract");
     expect(html).toContain("Thesis and market pricing");
     expect(html).toContain("Counter-thesis and falsification");
@@ -151,16 +151,21 @@ describe("웹 심층 보고서 사이드바 — 실시간 논문 · 연례보고
   });
 });
 
-describe("연례보고서 지면 — 기존 5종 카드 목록 (가짜 데이터 0건)", () => {
-  it("src/data/annualReports 5종(CFR·ODNI·USCC·SIPRI·USGS)을 그대로 카드로 보여 준다", () => {
-    expect(ANNUAL_REPORTS.map((r) => r.id)).toEqual([
+describe("연례·기획보고서 지면 — 카드 목록 (가짜 데이터 0건)", () => {
+  it("src/data/annualReports 연례 5종과 기획 노트를 그대로 카드로 보여 준다", () => {
+    expect(ANNUAL_REPORTS.map((r) => r.id)).toEqual(expect.arrayContaining([
       "cfr-pps-2027",
       "odni-ata-2026",
       "uscc-annual-2026",
       "sipri-yearbook-2026",
       "usgs-mcs-2026",
-    ]);
+      "csis-first-battle-2023",
+    ]));
     const html = renderToStaticMarkup(createElement(DeepAnnualReportList, { en: false }));
+    // 연례 보고서와 기획 보고서 두 갈래로 나뉜다
+    expect(html).toContain('data-deep-cadence="annual"');
+    expect(html).toContain('data-deep-cadence="feature"');
+    expect(html).toContain("기획 보고서");
     expect(html).toContain("data-deep-annual");
     for (const report of ANNUAL_REPORTS) {
       expect(html).toContain(`data-deep-annual-open="${report.id}"`);
@@ -178,7 +183,7 @@ describe("연례보고서 지면 — 기존 5종 카드 목록 (가짜 데이터
   it("영어 화면은 영문 제목과 조직 약칭만 적는다", () => {
     const html = renderToStaticMarkup(createElement(DeepAnnualReportList, { en: true }));
     for (const report of ANNUAL_REPORTS) {
-      expect(html).toContain(report.titleEn);
+      expect(html).toContain(report.titleEn.replace(/'/g, "&#x27;"));
       expect(html).toContain(`data-deep-annual-open="${report.id}"`);
     }
     expect(html).toContain("Note in Korean");

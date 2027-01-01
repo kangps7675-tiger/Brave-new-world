@@ -1,7 +1,7 @@
 import type { LayerPrefs } from "@/lib/layerPrefs";
 
 /**
- * 지구본 위에 바로 꺼내 둔 레이어 체크박스 여섯.
+ * 지구본 위에 바로 꺼내 둔 레이어 체크박스 일곱.
  *
  * 2026-12-19 — 순서를 선박·민항기·군용기·진영색으로 맞추고 전선·구름을 뒤에 붙였다.
  * 진영색은 설정 키가 비어 있으면 켜진 것으로 본다(`defaultOn`).
@@ -19,7 +19,8 @@ export type ExternalLayerChipId =
   | "milair"
   | "factions"
   | "frontline"
-  | "clouds";
+  | "clouds"
+  | "nightside";
 
 export type ExternalLayerChipMode = "conflict" | "economy" | "live";
 
@@ -96,10 +97,21 @@ export const EXTERNAL_LAYER_CHIPS: ExternalLayerChip[] = [
     hintKo: "실시간 구름 — 확대하면 옅어진다",
     hintEn: "Live cloud cover — fades as you zoom in",
   },
+  {
+    // 2027-01-02 필성 「지형일때도 야경뷰 가능하도록」 — 지형 보기는 전환 때 야경을 끄고 시작하고
+    // 켜는 스위치가 범례(관측창)에만 있었다. 인텔·지형 어느 쪽에서나 이 칸으로 켠다.
+    id: "nightside",
+    prefKey: "showNightSide",
+    layerId: "night-side",
+    ko: "야경",
+    en: "Night",
+    hintKo: "밤 쪽 음영과 도시 불빛 — 인텔·지형 모두 켤 수 있다",
+    hintEn: "Night-side shade and city lights — works on both Intel and Terrain",
+  },
 ];
 
 /**
- * 이 여섯은 지구본 위 칩으로 직접 켜고 끄므로, 켤 때 설명 코치를 띄우지 않는다.
+ * 이 일곱은 지구본 위 칩으로 직접 켜고 끄므로, 켤 때 설명 코치를 띄우지 않는다.
  * 칩 자체가 이름이자 스위치라서 설명할 것이 남지 않는다.
  */
 export const EXTERNAL_CHIP_LAYER_IDS = new Set<string>(

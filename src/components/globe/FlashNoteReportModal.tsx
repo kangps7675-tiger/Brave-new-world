@@ -12,6 +12,9 @@ import { OpsWeatherLine } from "@/components/globe/OpsWeatherLine";
 import type { BriefCardInput } from "@/lib/briefCardCanvas";
 import { extractShockwaveKeywords } from "@/lib/shockwaveLinks";
 import type { StackItem } from "@/lib/incidentStack/build";
+import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
+import { useFlashVideoPool } from "@/hooks/useFlashVideoPool";
+import { pickSupportingVideos } from "@/lib/news/flashVideoMatch";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
 import type { PolledDoc } from "@/lib/officialDocs/matchPolled";
 import { polledDocsForFlash } from "@/lib/officialDocs/matchPolled";
@@ -137,6 +140,14 @@ export function FlashNoteReportModal({
   const en = lang === "en";
   const dialogRef = useDialog<HTMLDivElement>({ open: true, onClose });
   const [coreOnly, setCoreOnly] = useState(false);
+  // 방송사 유튜브 영상 후보 — 속보 카드·사건 파일과 같은 규칙(제목 낱말 겹침, 36시간). 창이 열려 있는 동안만 목록을 받는다.
+  const videoPool = useFlashVideoPool(true);
+  // 제목이 딱 맞지 않아도 뒷받침하는 심층 영상으로 붙인다(2027-01-02). 제목이 맞은 영상이 있으면 먼저 둔다.
+  const support = useMemo(
+    () => pickSupportingVideos({ title: item.titleEn?.trim() || item.title, at: item.at }, videoPool),
+    [item.titleEn, item.title, item.at, videoPool],
+  );
+  const relatedVideos = support.videos;
 
   const polledMatches = useMemo(
     () =>
@@ -309,6 +320,23 @@ export function FlashNoteReportModal({
             <p className="mb-3 text-meta" style={{ color: FAINT }}>
               Notes are written in Korean. Headlines and sources stay in the original language.
             </p>
+          ) : null}
+          {relatedVideos.length > 0 ? (
+            <div className="mb-4" data-flash-note-video>
+              <FlashVideoChips
+                videos={relatedVideos}
+                en={en}
+                tone="parchment"
+                note={
+                  support.matched > 0
+                    ? undefined
+                    : {
+                        ko: "심층 영상 · 최근 방송사 영상 중 고른 참고용이며 이 기사를 직접 다룬 영상은 아닐 수 있습니다",
+                        en: "Background video · picked from recent broadcaster uploads, may not cover this story directly",
+                      }
+                }
+              />
+            </div>
           ) : null}
           {sections.map((section) => (
             <section key={section.id} aria-label={section.title} data-flash-note-section={section.id} className="mb-4">
