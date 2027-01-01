@@ -46,6 +46,8 @@ export const RATE_PRESETS = {
   deepReportSources: { key: "deep-report-sources", limit: 20, windowMs: 60_000 },
   /** 사건 파일 아래 「더 읽을거리」 — 서버 캐시(30분)가 1차 방어, 계산은 메모리 안 */
   dossierReading: { key: "dossier-reading", limit: 30, windowMs: 60_000 },
+  /** 보고서 명시 좌표 핀 — 서버 기억(10분)·CDN 캐시가 1차 방어, 이 한도는 남용 방지용 */
+  reportExplicitCoords: { key: "report-explicit-coords", limit: 30, windowMs: 60_000 },
   /** 초단위 선물 SPIKE 폴링 (~1req/s) */
   stockFuturesLive: { key: "stock-futures-live", limit: 120, windowMs: 60_000 },
   stockReaction: { key: "stock-reaction", limit: 30, windowMs: 60_000 },

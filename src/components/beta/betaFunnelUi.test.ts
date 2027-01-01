@@ -316,7 +316,7 @@ describe("베타 퍼널 배선 — 이 화면 저 화면 같은 상태를 쓴다
   });
 
   it("GlobeDashboard 가 퍼널 자리를 지구본 전역에 한 번만 둔다", () => {
-    const dash = read("src/components/GlobeDashboard.tsx");
+    const dash = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx"));
     expect(dash).toContain('import("@/components/beta/BetaFunnelHost")');
     expect(dash.match(/<BetaFunnelHost/g)?.length).toBe(1);
     expect(dash).toContain("noteCaseFile(");

@@ -10,6 +10,8 @@ import {
   type GlobeModeId,
 } from "@/lib/globeModes";
 import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
+import { InfraSubTabs } from "@/components/globe/InfraSubTabs";
+import { DEFAULT_INFRA_SUB_TAB, type InfraSubTabId } from "@/lib/infraSubTabs";
 
 /**
  * 상단에 늘 앉아 있는 4모드 스위처 — `1 시장 · 2 예측 | 3 전황 · 4 인프라`.
@@ -18,6 +20,9 @@ import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
  * 「상단 4모드 스위처 고정」)로, 네 모드를 한 줄로 꺼내 두고 지금 모드의 1줄 부제를 아래에 붙인다.
  * 레이어를 맞추는 일은 부모(`onSelectMode` → `applyGlobeModePreset`)가 하고, 이 컴포넌트는 고르기만 한다.
  * 모드 3의 한국어 이름은 사용자가 확정한 `전황`이다(내부 id `tactical` 은 그대로).
+ *
+ * `4 인프라`(observe)가 활성이면 그 바로 아래에 서브 탭 3종(`케이블·에너지` 기본 | `해상·항로` | `함께 보기`)이
+ * 선다(2027-01-01 지시). 다른 모드에서는 그리지 않는다 — 상단 4모드 바는 그대로 4개다.
  */
 const MODE_NAME: Record<GlobeModeId, { ko: string; en: string }> = {
   trader: { ko: "시장", en: "Markets" },
@@ -56,6 +61,8 @@ export function TopModeSwitcher({
   selectedMode = null,
   onSelectMode,
   compact = false,
+  infraSubTab = DEFAULT_INFRA_SUB_TAB,
+  onSelectInfraSubTab,
 }: {
   lang: LabelLanguage;
   /** 지금 레이어 값 — 활성 모드 판별에 쓴다 */
@@ -64,6 +71,10 @@ export function TopModeSwitcher({
   selectedMode?: GlobeModeId | null;
   onSelectMode: (mode: GlobeModeId) => void;
   compact?: boolean;
+  /** `4 인프라` 안쪽 서브 탭 지금 값 — 기본 `케이블·에너지` */
+  infraSubTab?: InfraSubTabId;
+  /** 서브 탭을 고르면 부른다(프리셋 적용은 부모 몫). 없으면 `4 인프라`에서도 서브 탭 줄을 그리지 않는다 */
+  onSelectInfraSubTab?: (tab: InfraSubTabId) => void;
 }) {
   const en = lang === "en";
   const activeMode = useMemo(() => selectedMode ?? detectGlobeMode(prefs), [prefs, selectedMode]);
@@ -135,6 +146,14 @@ export function TopModeSwitcher({
           {topModeSubtitle(activeMode, lang)}
         </p>
       )}
+      {activeMode === "observe" && onSelectInfraSubTab ? (
+        <InfraSubTabs
+          lang={lang}
+          active={infraSubTab}
+          onSelect={onSelectInfraSubTab}
+          compact={compact}
+        />
+      ) : null}
     </div>
   );
 }

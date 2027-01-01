@@ -36,7 +36,7 @@ describe("initialIntelDockCollapsed — 4 인프라 모드 하단 서랍 기본 
 
   it("GlobeDashboard 가 관측 모드에서만 collapsedByDefault 를 켠다", () => {
     const root = join(__dirname, "..", "..");
-    const dashboard = readFileSync(join(root, "components/GlobeDashboard.tsx"), "utf8");
+    const dashboard = (readFileSync(join(root, "components/GlobeDashboard.tsx"), "utf8") + readFileSync(join(root, "components/globe/DashboardMapOverlays.tsx"), "utf8"));
     expect(dashboard).toContain('collapsedByDefault={globeMode === "observe"}');
   });
 
