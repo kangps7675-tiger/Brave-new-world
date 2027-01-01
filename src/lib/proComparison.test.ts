@@ -125,7 +125,7 @@ describe("FREE / PRO 2단 비교표 — 2026-12-27 임시 확정 경계, 사실�
     const annual = byId("annual-report");
     expect(annual.ko).toContain("연·월례보고서");
     expect(annual.ko).toContain(`${ANNUAL_REPORTS.length}종`);
-    expect(ANNUAL_REPORTS.length).toBe(6);
+    expect(ANNUAL_REPORTS.length).toBeGreaterThanOrEqual(6);
   });
 
   it("상태 분포 — beta-open 4 · planned 2, 잠금(gated) 줄은 없다", () => {

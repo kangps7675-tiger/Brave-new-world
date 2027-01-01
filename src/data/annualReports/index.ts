@@ -1,5 +1,7 @@
 import { CFR_PPS_2027 } from "./cfrPps2027";
 import { CSIS_FIRST_BATTLE_2023 } from "./csisFirstBattle2023";
+import { CSIS_FLIPPING_SCRIPT_2026 } from "./csisFlippingScript2026";
+import { CSIS_LAST_ROUNDS_2026 } from "./csisLastRounds2026";
 import { ODNI_ATA_2026 } from "./odniAta2026";
 import { SIPRI_YEARBOOK_2026 } from "./sipriYearbook2026";
 import { USCC_ANNUAL_2026 } from "./usccAnnual2026";
@@ -17,6 +19,8 @@ export const ANNUAL_REPORTS: readonly AnnualReport[] = [
   SIPRI_YEARBOOK_2026,
   USGS_MCS_2026,
   CSIS_FIRST_BATTLE_2023,
+  CSIS_FLIPPING_SCRIPT_2026,
+  CSIS_LAST_ROUNDS_2026,
 ];
 
 /** 갈래(연례·월례) 표시 이름 */

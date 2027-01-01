@@ -728,7 +728,9 @@ USNI 주간 트래커는 배치 중인 함만 싣는다. 그래서 자동 갱신
 필성 「연례보고서를 연·월례보고서로 바꾸고 그 안에 카테고리 두개로 나누고 월례보고서도 같이 보여주는걸로」.
 - 심층 보고서 사이드바 탭 이름이 「연·월례보고서」(영어 Annual & monthly)이고, 안의 카드 목록이 「연례 보고서」·「월례 기획보고서」 두 갈래로 나뉜다(`DeepAnnualReportList`, `data-deep-cadence`). 보고서함 선반(`AnnualReportShelf`)도 같은 두 갈래다. 갈래는 `AnnualReport.cadence`(`annual`·`monthly`, 비우면 annual)이고 목록·이름은 `reportsByCadence`·`CADENCE_LABELS`(`src/data/annualReports/index.ts`)다. 데이터 이름 `ANNUAL_REPORTS`는 그대로다.
 - 월례 쪽 첫 노트는 CSIS 「The First Battle of the Next War」(`csisFirstBattle2023.ts`, 2023-01, 대만 침공 워게임)다. PDF 165쪽 중 요약 5쪽(PDF 7~11쪽)만 읽었고 인용 7건은 `verify-annual-report-quotes.py`로 원문과 맞춰 봤다. 「월례」는 실제 매달 나오는 시리즈가 아니라 연례가 아닌 기획·단행 보고서를 모으는 갈래이고, 그래서 2023년 보고서도 들어 있다. 표지 이미지·CSIS 로고는 쓰지 않았다.
-- 한계: 화면은 못 봤다. 월례 갈래는 1편뿐이라 새 보고서를 더할 때마다 사람이 읽고 써야 한다(자동 수집 없음). 본문 6개 장과 사상자 수치는 읽지 않았다.
+- **월례 노트 셋(2027-01-02)**: 위 첫 노트에 CSIS 「Last Rounds? Status of Key Munitions at the Iran War Ceasefire」(`csisLastRounds2026.ts`, 12쪽 전체)와 「Flipping the Script」(`csisFlippingScript2026.ts`, 58쪽 중 PDF 1~16쪽만)를 더했다. 인용은 각각 13건·9건이 원문과 맞는다. PDF는 CSIS 파일 서버(`csis-website-prod.s3.amazonaws.com`)에서 받아 로컬에서 읽었다(저장소에 두지 않는다). 쪽수는 `pdftotext`로 쪽마다 나눈 PDF 뷰어 기준이고, 앞부분이 로마 숫자 쪽번호인 보고서는 인쇄 쪽번호와 다르니 반드시 `scripts/verify-annual-report-quotes.py`로 맞춘다(Flipping the Script는 요약이 PDF 8쪽부터다).
+- **정기 갱신(예약 작업 「월례 기획보고서 노트 갱신」, 매월 3일 KST 10:23)**: 새 세션이 CSIS에서 최근 한 달 사이 나온 「Report」 갈래 중 PDF가 있는 것을 최대 3편 골라, 위와 같은 규칙으로 노트를 쓰고 `dev`로 PR만 올린다(머지는 사람이). 서버에서 AI가 자동으로 요약하지 않고(비용·근거 규칙 때문), 쪽수와 인용을 원문으로 대조한 사람 검수 대상 초안이다. 논평·브리프·Critical Questions는 받지 않는다.
+- 한계: 화면은 못 봤다. 월례 갈래는 수가 적고, 예약 작업이 실제로 돌아 PR이 올라오는지는 첫 실행(2027-02-03) 전에는 못 확인한다. Flipping the Script는 본문(다섯 가지 방법·개혁·권고)을 읽지 않았다. PDF 표지 줄(「A Report of the CSIS … Program」)은 보고서마다 없을 수 있다(Flipping the Script 표지는 「A Report of the CSIS Futures Lab」, 웹 페이지에는 없다).
 
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
