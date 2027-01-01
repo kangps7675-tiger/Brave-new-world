@@ -41,6 +41,16 @@
 - **테스트**: `src/lib/traderWall.test.ts`, `src/lib/traderLiveTv.test.ts`(OFF→ON→채널 전환→OFF→ON 복구 상태), `src/app/api/trader-live/route.test.ts`, `src/components/globe/TraderSituationBoard.test.ts`(3단·데이터 바인딩·FLASH·하단 탭·방송·memo·소스 검사), `src/components/globe/TraderSituationBoardDeep.test.ts`(옛 11카드 보드). 2026-12-27 시장판: `wallCandles.test.ts`·`sp500.test.ts`·`sp500Treemap.test.ts`·`sp500Quotes.test.ts`·`corporateFlash.test.ts`, `stockHistory.test.ts`(OHLC·S&P 500 허용 목록), `sp500Search.test.ts`(종목코드·이름·한국어 검색).
 - **한계**: 이 환경에서는 전체 vitest가 메모리 부족(OOM)으로 끝나지 않아 관련 12파일(182개)과 새 테스트로 확인하고 CI `quality`에서 마저 본다. WebGL·브라우저가 없어 실제 화면 캡처와 iframe이 페이지 안에서 소리까지 재생되는 모습은 확인하지 못했다. 2026-12-27 실측: Bloomberg·Yahoo Finance·Sky News·Al Jazeera English·DW News·연합뉴스TV·日テレNEWS는 라이브(oEmbed author 일치), Reuters는 오프라인. 연합뉴스TV·日テレNEWS·Sky News는 그때의 라이브 프로그램 제목이 붙으므로 상시 24시간 방송이 아닐 수 있다.
 
+## 트레이더 월 「사건 → 닿는 자산」 줄 (2027-01-02, 필성 「ㄱㄱ」)
+
+월의 속보 배너는 금융·거시 속보만 띄워서(2026-12-28 결정), 호르무즈 같은 지정학 큰 속보는 첫 화면에 안 보였다. 그 사건이 어느 종목에 걸릴 수 있는지가 우리만의 자리인데 월이 히트맵·차트로 차서 눈에 안 띄었다.
+- **줄(`TraderEventExposure`)**: 배너 바로 아래 한 줄. 지정학 큰 속보(`selectTraderWallFlashHero`, 기존 문턱 그대로, 금융 전용 옵션 없음)의 제목·시각과 원자재·에너지(XOM·CVX)·해운(ZIM·FRO·STNG)·방산(ITA·LMT·RTX·NOC) 칩을 보인다. 금융 배너와 같은 속보면 그리지 않는다. 칩을 누르면 하단 「종목 상세」가 그 종목을 연다.
+- **고르기(`src/lib/flashExposure.ts`)**: 원자재는 기존 `pickBreakingMarketChips`, 종목 묶음은 낱말 표(호르무즈·유조선·미사일·공습 등)로 고른다. 종목 목록은 `themeCompanyAssets`와 같다. `/api/stock-tickers`에 등락률·스파크라인이 실제로 있는 종목만 칩이 되고, 칩이 없으면 줄 자체를 안 그린다. 새 호출·번역·LLM 0건.
+- **말하는 범위**: 줄 끝에 「같은 시간대 단서 · 원인 미확인 · 투자 권유 아님」을 늘 단다. 낱말 표로 고른 참고 노출이고 영향 판정이 아니다.
+- **발표 이후 변동 줄(`TraderFlashReaction`, `src/lib/flashReaction.ts`, 같은 날 필성 「트레이더들은 경제뉴스에 더 관심」)**: 금융 배너 아래 한 줄. 월이 이미 받은 15분 봉으로 나스닥 선물·달러·미 10년(bp)·금·WTI가 속보 발행 뒤 얼마나 움직였는지만 적는다. 기준가는 발행 전에 닫힌 마지막 봉 종가, 끝값은 발행 뒤 닫힌 마지막 봉 종가다. 발행 15분 전은 「집계 중」, 기준·끝 봉이 없거나 기준 봉이 발행보다 45분 넘게 앞서면(휴장) 그 자산을 빼고, 하나도 없으면 줄을 그리지 않는다. 6시간이 지나면 사라진다. 원인은 확인하지 않는다고 줄 끝에 적는다. 줄이 자기 안에서만 1분마다 다시 계산한다(월 전체는 안 그린다). 새 호출 0건.
+- **테스트**: `flashExposure.test.ts`, `TraderEventExposure.test.ts`(배선·문구), `flashReaction.test.ts`, `TraderFlashReaction.test.ts`.
+- **한계**: 화면을 보지 못했다. 낱말 표는 시작값이라 「방산」이 군사 낱말 하나로 잘 걸리고, 종목 수·묶음은 사람이 정한 것이다. 사건과 종목의 실제 가격 반응 기록은 아직 없다(선행 적중 기록과 별개). 한국 종목·ETF 종류는 넣지 않았다. 기업 속보 줄에 종목 하나의 발표 이후 변동은 넣지 않았다(월에 개별 종목 15분 봉이 없다, 준비 중). 발표 이후 변동은 15분 봉 캐시 때문에 실제로는 발행 15~20분 뒤부터 뜨고, 같은 시간대에 다른 발표가 겹쳐도 구분하지 못한다.
+
 ## 첫 방문 투어·판정 설명 (2026-12-27, 필성 지시)
 
 X 공개 전 첫 방문자 UX 점검에서 처음 온 사람에게 안내가 하나도 뜨지 않고, 투어 9단계 중 4단계가 지금 화면에 없는 버튼(묻기·세 가지 렌즈·레이어 칩·오늘 한눈에)을 가리킨다는 것이 나왔다. 필성 「PR 올려」.

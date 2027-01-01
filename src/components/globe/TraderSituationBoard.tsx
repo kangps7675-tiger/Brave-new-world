@@ -40,6 +40,8 @@ import {
   type OfficialLiveEventChannel,
 } from "@/lib/traderLiveTv";
 import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
+import { TraderFlashReaction } from "@/components/globe/traderWall/TraderFlashReaction";
+import { TraderEventExposure } from "@/components/globe/traderWall/TraderEventExposure";
 import { TraderBottomDetail, type TraderBottomTab } from "@/components/globe/traderWall/TraderBottomDetail";
 import { StockFinancialsDrawer } from "@/components/globe/traderWall/StockFinancialsDrawer";
 import { resolveTraderFinancialsTarget } from "@/lib/marketsAssetFinancials";
@@ -307,6 +309,11 @@ export function TraderSituationBoard({
       }),
     [breakingHeroes, dismissedFlashIds, markets, marketMacroItems, macroFlashItems],
   );
+  // 금융 배너에 안 뜨는 지정학 큰 속보도 «닿을 수 있는 종목» 줄로 첫 화면에 올린다(같은 속보는 배너가 맡는다)
+  const eventHero = useMemo(() => {
+    const hero = selectTraderWallFlashHero(breakingHeroes, dismissedFlashIds);
+    return hero && hero.id !== flashHero?.id ? hero : null;
+  }, [breakingHeroes, dismissedFlashIds, flashHero]);
   const newsModel = useMemo(
     // markets — 예측시장에 매칭된 속보를 좌측·주요 뉴스에서 위로 올린다(새 호출 없음)
     () => buildTraderWallNewsModel(newsPool, marketMacroItems, lang, { markets }),
@@ -478,6 +485,16 @@ export function TraderSituationBoard({
           onOpenOriginal={openHeroDetail}
           onGoTactical={goTactical}
           onDismiss={dismissFlash}
+        />
+      ) : null}
+      {flashHero ? <TraderFlashReaction hero={flashHero} history={wallHistory} lang={lang} /> : null}
+      {eventHero ? (
+        <TraderEventExposure
+          hero={eventHero}
+          tickers={quotes.tickers}
+          lang={lang}
+          onSelectSymbol={selectSymbol}
+          onOpenOriginal={openHeroDetail}
         />
       ) : null}
 
