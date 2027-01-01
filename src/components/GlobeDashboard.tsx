@@ -172,7 +172,8 @@ import { globeTactileShortcutFromEvent } from "@/lib/globeTactileKeys";
 import { requestReplayPlayToggle } from "@/lib/replayPlaybackControl";
 import { MapZoomControl } from "@/components/MapZoomControl";
 import { NewsSpotSidebar } from "@/components/globe/NewsSpotSidebar";
-import { applyOsintViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
+import { applyOsintViewPatch, applyTerrainViewPatch, osintViewRole } from "@/lib/osintVisualHierarchy";
+import { deviceFitsExtras } from "@/lib/cloudAutoPolicy";
 import { newsSpotCluster, newsStreamPerspectiveItems, toNewsSpotItem } from "@/lib/newsSpotCluster";
 import type { ConflictEventHtmlMarker } from "@/lib/conflictEvents/buildLayer";
 import { conflictClusterSourceItems } from "@/lib/warEventDetail";
@@ -1730,7 +1731,7 @@ function GlobeDashboardView({
       savePerfPrefs({ basemapMode: mode });
       const current = peekDraftPrefs();
       if (mode === "terrain") {
-        applyLayerPrefs(applyOsintViewPatch(current, "terrain-war"));
+        applyLayerPrefs(applyTerrainViewPatch(current, !ultraLite && deviceFitsExtras()));
       } else if (globeMode === "observe") {
         applyLayerPrefs(
           applyOsintViewPatch(
