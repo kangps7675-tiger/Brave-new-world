@@ -25,6 +25,16 @@ export type FxEvent = {
 export const FX_WINDOW_MS = 10 * 60_000;
 /** 신선도 고리가 남는 창 */
 export const FX_FRESH_MS = 30 * 60_000;
+/** 들어온 사건을 기억하는 창 — 6시간까지는 신선도 단계별 작은 맥박으로 남는다 */
+export const FX_KEEP_MS = 6 * 3_600_000;
+/** 방금 들어온 새 신호 — 강한 파동을 띄우는 창 (3분) */
+export const FX_NEW_MS = 3 * 60_000;
+export const FX_HOUR_MS = 3_600_000;
+/** 엇박자 파동 갱신 간격 */
+export const FX_PULSE_GAP_MS = 180;
+export const FX_PULSE_NEW_MS = 1_500;
+export const FX_PULSE_HOUR_MS = 2_200;
+export const FX_PULSE_SIX_MS = 3_000;
 /** 한꺼번에 들고 있는 사건 상한 */
 export const FX_MAX_EVENTS = 24;
 
@@ -132,6 +142,57 @@ export function sparkPoint(
   const angle = (index / SPARK_COUNT) * Math.PI * 2 + fxSeed(id, index) * 0.9;
   const dist = (16 + fxSeed(id, index + 17) * 16) * ease;
   return { dx: Math.cos(angle) * dist, dy: Math.sin(angle) * dist, r: 0.4 + 1.6 * (1 - p), f: 0.9 * (1 - p) };
+}
+
+/* ── 신선도별 색·세기 차등과 엇박자 파동 ───────────────────────────────
+ * 실제 수신 타임스탬프(사건 도착 시각) 기준으로만 세기를 나눈다.
+ *  - new  (0~3분)   : 순백 → 레드/골드의 강한 파동 (1.5초 주기)
+ *  - hour (3분~1시간): 중간 크기 은은한 앰버/시안 (2.2초 주기)
+ *  - six  (1~6시간) : 낮은 채도 작은 배경 맥박 (3초 주기)
+ * 없는 사건을 임의로 터뜨리지 않는다 — 저장소에 실제로 들어온 사건만 쓴다.
+ */
+export type FreshTier = "new" | "hour" | "six";
+
+export function freshnessTier(ageMs: number): FreshTier | null {
+  if (!(ageMs >= 0)) return null;
+  if (ageMs <= FX_NEW_MS) return "new";
+  if (ageMs <= FX_HOUR_MS) return "hour";
+  if (ageMs <= FX_KEEP_MS) return "six";
+  return null;
+}
+
+export type FreshPulseRing = { r: number; a: number; w: number; c: string };
+
+/**
+ * 위상 분산 펄스 — 사건 id에서 뽑은 고정 위상만큼 어긋나게(엇박자) 얇은 링이 퍼졌다 사라진다.
+ * 같은 시각에 들어온 사건들도 id가 다르면 서로 다른 박자로 맥박친다(1.5~3초 주기).
+ */
+export function freshnessPulses(ageMs: number, id: string, sev: 1 | 2 | 3): FreshPulseRing[] {
+  const tier = freshnessTier(ageMs);
+  if (!tier) return [];
+  const seed = fxSeed(id, 7);
+  if (tier === "new") {
+    const period = FX_PULSE_NEW_MS;
+    const defs = [
+      { off: seed, color: "#ffffff", minR: 6, maxR: 24, w: 1.5, peak: 0.8 },
+      { off: (seed + 0.38) % 1, color: SEV_COLOR[sev], minR: 4, maxR: 34, w: 1.8, peak: 0.88 },
+    ];
+    const out: FreshPulseRing[] = [];
+    for (const d of defs) {
+      const phase = (ageMs / period + d.off) % 1;
+      const ease = 1 - (1 - phase) ** 2;
+      out.push({ r: d.minR + (d.maxR - d.minR) * ease, a: d.peak * (1 - phase) ** 1.5, w: d.w, c: d.color });
+    }
+    return out;
+  }
+  if (tier === "hour") {
+    const phase = (ageMs / FX_PULSE_HOUR_MS + seed) % 1;
+    const ease = 1 - (1 - phase) ** 2;
+    return [{ r: 5 + 20 * ease, a: 0.42 * (1 - phase) ** 1.4, w: 1.1, c: sev >= 2 ? "#ffb86b" : "#67e8f9" }];
+  }
+  const phase = (ageMs / FX_PULSE_SIX_MS + seed) % 1;
+  const ease = 1 - (1 - phase) ** 2;
+  return [{ r: 4 + 9 * ease, a: 0.22 * (1 - phase) ** 1.3, w: 1, c: "#94a3b8" }];
 }
 
 /** 신선도 고리의 색과 투명도. 30분이 지나면 null */
@@ -243,7 +304,7 @@ export function buildFxFeatures(events: readonly FxEvent[], now: number, ctx: Fx
   const reduced = ctx.reduced === true;
   for (const e of events.slice(-FX_MAX_EVENTS)) {
     const age = now - e.at;
-    if (age < 0) continue;
+    if (age < 0 || age > FX_KEEP_MS) continue;
     const color = SEV_COLOR[e.sev];
     const rings = reduced ? 1 : ringCount(e.sev);
     for (let i = 0; i < rings; i += 1) {
@@ -263,8 +324,16 @@ export function buildFxFeatures(events: readonly FxEvent[], now: number, ctx: Fx
     if (ctx.hoverId === e.id && !lite) {
       out.push(feature(e.lat, e.lng, { c: "#ffffff", r: 17, a: 0.75, w: 1.4 }));
     }
-    const fresh = freshnessRing(age);
-    if (fresh && age > ONE_SHOT_MS) out.push(feature(e.lat, e.lng, { c: fresh.c, r: fresh.r, a: fresh.a, w: 1 }));
+    if (reduced) {
+      // 모션 줄이기 — 퍼지는 맥박 없이 정적인 고리 하나만 남긴다
+      const fresh = freshnessRing(age);
+      if (fresh && age > ONE_SHOT_MS) out.push(feature(e.lat, e.lng, { c: fresh.c, r: fresh.r, a: fresh.a, w: 1 }));
+    } else if (age > CORE_MS) {
+      // 신선도 단계별 엇박자 파동 — 실제 도착 시각만으로 세기를 나눈다
+      for (const ring of freshnessPulses(age, e.id, e.sev)) {
+        out.push(feature(e.lat, e.lng, { c: ring.c, r: ring.r, a: ring.a, w: ring.w }));
+      }
+    }
     if (!lite && !reduced && age <= FX_WINDOW_MS) {
       const n = orbitCount(e.verdict);
       for (let i = 0; i < n; i += 1) {
@@ -294,21 +363,24 @@ export function buildFxFeatures(events: readonly FxEvent[], now: number, ctx: Fx
 }
 
 /** 다음 갱신까지의 간격. 더 그릴 게 없으면 null(루프 종료) */
-export function fxNextGapMs(events: readonly FxEvent[], now: number): number | null {
+export function fxNextGapMs(events: readonly FxEvent[], now: number, ctx: { reduced?: boolean } = {}): number | null {
   let gap: number | null = null;
+  const consider = (ms: number) => {
+    if (gap == null || ms < gap) gap = ms;
+  };
   for (const e of events) {
     const age = now - e.at;
     if (age < 0) continue;
     if (age <= ONE_SHOT_MS) return FX_FAST_GAP_MS;
-    if (age <= FX_WINDOW_MS) gap = FX_CALM_GAP_MS;
-    else if (age <= FX_FRESH_MS && gap == null) gap = FX_SLOW_GAP_MS;
+    if (age <= FX_WINDOW_MS) consider(FX_CALM_GAP_MS);
+    else if (age <= FX_KEEP_MS) consider(ctx.reduced === true ? FX_SLOW_GAP_MS : FX_PULSE_GAP_MS);
   }
   return gap;
 }
 
-/** 오래된 사건을 버린다 */
+/** 오래된 사건을 버린다 — 6시간까지 신선도 맥박으로 남긴다 */
 export function pruneFxEvents(events: readonly FxEvent[], now: number): FxEvent[] {
-  return events.filter((e) => now - e.at <= FX_FRESH_MS).slice(-FX_MAX_EVENTS);
+  return events.filter((e) => now - e.at <= FX_KEEP_MS).slice(-FX_MAX_EVENTS);
 }
 
 export type IdleSpinInput = {

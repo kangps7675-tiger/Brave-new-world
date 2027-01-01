@@ -7,6 +7,14 @@ import { heatTier, type HeatTier } from "@/lib/globeFx/model";
 import { LiveAgo } from "@/components/globe/LiveAgo";
 import { zc } from "@/lib/uiStack";
 import { subscribeVerdictUpgrades } from "@/lib/verdictUpgradeStore";
+import {
+  getHighlightRecords,
+  getHighlightTourEnabled,
+  planHighlightTour,
+  setHighlightTourEnabled,
+  subscribeHighlightRecords,
+  subscribeHighlightTour,
+} from "@/lib/globeFx/highlights";
 
 const TIER_COLOR: Record<HeatTier, string> = { calm: "#a8a8a8", warm: "#ff9a3d", hot: "#ff4d3d" };
 
@@ -15,11 +23,18 @@ export function GlobeFxHudView({
   en,
   autoCamera = false,
   onToggleCamera,
+  tourAvailable = false,
+  tourOn = false,
+  onToggleTour,
 }: {
   stats: GlobeFxStats;
   en: boolean;
   autoCamera?: boolean;
   onToggleCamera?: () => void;
+  /** 지난 24시간 승급 기록(좌표 있는 것)이 있으면 하이라이트 투어 단추를 보여 준다 */
+  tourAvailable?: boolean;
+  tourOn?: boolean;
+  onToggleTour?: () => void;
 }) {
   if (stats.total === 0) return null;
   const tier = heatTier(stats.recent);
@@ -71,6 +86,22 @@ export function GlobeFxHudView({
           {en ? "Auto camera" : "자동 카메라"} {autoCamera ? (en ? "on" : "켬") : en ? "off" : "끔"}
         </button>
       ) : null}
+      {onToggleTour && tourAvailable ? (
+        <button
+          type="button"
+          onClick={onToggleTour}
+          aria-pressed={tourOn}
+          data-globe-fx-tour={tourOn ? "on" : "off"}
+          title={
+            en
+              ? "Tours the globe through flashes upgraded to confirmed or likely in the last 24 hours (only places with real coordinates). Any touch stops it."
+              : "지난 24시간 동안 확인·유력으로 올라간 속보 자리(실제 좌표가 있는 곳만)를 차례로 비춥니다. 화면을 만지면 멈춥니다."
+          }
+          className="pointer-events-auto h-5 rounded-[2px] border border-cv-line px-1.5 text-cv-text-2 hover:text-cv-text"
+        >
+          {en ? "Highlight tour" : "하이라이트 투어"} {tourOn ? (en ? "on" : "켬") : en ? "off" : "끔"}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -82,8 +113,27 @@ export function GlobeFxHudView({
 export const GlobeFxHud = memo(function GlobeFxHud({ en }: { en: boolean }) {
   const stats = useGlobeFxStats();
   const [autoCamera, setAutoCamera] = useState(false);
+  const [tourAvailable, setTourAvailable] = useState(false);
+  const [tourOn, setTourOn] = useState(false);
   useEffect(() => {
     setAutoCamera(readAutoCamera());
+  }, []);
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setTourAvailable(planHighlightTour(getHighlightRecords(), Date.now()).length > 0);
+        setTourOn(getHighlightTourEnabled());
+      } catch {
+        setTourAvailable(false);
+      }
+    };
+    sync();
+    const u1 = subscribeHighlightRecords(sync);
+    const u2 = subscribeHighlightTour(sync);
+    return () => {
+      u1();
+      u2();
+    };
   }, []);
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -107,6 +157,13 @@ export const GlobeFxHud = memo(function GlobeFxHud({ en }: { en: boolean }) {
         const next = !autoCamera;
         writeAutoCamera(next);
         setAutoCamera(next);
+      }}
+      tourAvailable={tourAvailable}
+      tourOn={tourOn}
+      onToggleTour={() => {
+        const next = !getHighlightTourEnabled();
+        setHighlightTourEnabled(next);
+        setTourOn(next);
       }}
     />
   );

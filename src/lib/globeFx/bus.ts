@@ -7,7 +7,7 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { FX_FRESH_MS, pruneFxEvents, recentCount, type FxEvent } from "@/lib/globeFx/model";
+import { FX_KEEP_MS, pruneFxEvents, recentCount, type FxEvent } from "@/lib/globeFx/model";
 
 type EventListener = (event: FxEvent) => void;
 
@@ -107,7 +107,7 @@ export function subscribeGlobeFxStats(listener: () => void): () => void {
 
 /** 시간이 흘러 줄어든 「최근 10분」 수를 다시 센다. 표시줄이 5초마다 부른다 */
 export function refreshGlobeFxRecent(now: number = Date.now()) {
-  events = events.filter((e) => now - e.at <= FX_FRESH_MS);
+  events = events.filter((e) => now - e.at <= FX_KEEP_MS);
   setStats({ ...stats, recent: recentCount(events, now) });
 }
 

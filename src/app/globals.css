@@ -3892,3 +3892,22 @@ body[data-hud-hidden="true"] .globe-shell {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
+
+/* 예측시장 급변 게이지 — 채움 막대가 한 번 자란다(transform만). 모션 줄이기에서는 정지 */
+@keyframes spike-gauge-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.spike-gauge-fill {
+  transform-origin: left center;
+  animation: spike-gauge-in 420ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spike-gauge-fill {
+    animation: none;
+  }
+}

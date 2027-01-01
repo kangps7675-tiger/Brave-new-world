@@ -4,7 +4,11 @@ import {
   FX_CLUSTER_MIN,
   FX_FAST_GAP_MS,
   FX_FRESH_MS,
+  FX_HOUR_MS,
+  FX_KEEP_MS,
   FX_MAX_EVENTS,
+  FX_NEW_MS,
+  FX_PULSE_GAP_MS,
   FX_SLOW_GAP_MS,
   FX_WINDOW_MS,
   IDLE_REPLAY_AFTER_MS,
@@ -15,7 +19,9 @@ import {
   canIdleSpin,
   clusterEvents,
   coreFlash,
+  freshnessPulses,
   freshnessRing,
+  freshnessTier,
   fxNextGapMs,
   fxSeed,
   fxPanForLng,
@@ -153,12 +159,55 @@ describe("갱신 간격", () => {
   it("한 번짜리 동안 빠르게, 맥동 동안 보통, 고리만 남으면 느리게, 없으면 멈춘다", () => {
     expect(fxNextGapMs([ev("a", 1, 1, 300)], NOW)).toBe(FX_FAST_GAP_MS);
     expect(fxNextGapMs([ev("a", 1, 1, 60_000)], NOW)).toBe(FX_CALM_GAP_MS);
-    expect(fxNextGapMs([ev("a", 1, 1, 20 * 60_000)], NOW)).toBe(FX_SLOW_GAP_MS);
-    expect(fxNextGapMs([ev("a", 1, 1, FX_FRESH_MS + 1)], NOW)).toBeNull();
+    // 6시간까지는 엇박자 맥박이 돈다 — 모션 줄이기에서는 느린 정지 고리 갱신으로 돌아간다
+    expect(fxNextGapMs([ev("a", 1, 1, 20 * 60_000)], NOW)).toBe(FX_PULSE_GAP_MS);
+    expect(fxNextGapMs([ev("a", 1, 1, 20 * 60_000)], NOW, { reduced: true })).toBe(FX_SLOW_GAP_MS);
+    expect(fxNextGapMs([ev("a", 1, 1, 2 * 3_600_000)], NOW)).toBe(FX_PULSE_GAP_MS);
+    expect(fxNextGapMs([ev("a", 1, 1, FX_KEEP_MS + 1)], NOW)).toBeNull();
     expect(fxNextGapMs([], NOW)).toBeNull();
   });
   it("오래된 사건은 버린다", () => {
-    expect(pruneFxEvents([ev("a", 1, 1, FX_FRESH_MS + 1), ev("b", 1, 1, 100)], NOW).map((e) => e.id)).toEqual(["b"]);
+    expect(pruneFxEvents([ev("a", 1, 1, FX_KEEP_MS + 1), ev("b", 1, 1, 100)], NOW).map((e) => e.id)).toEqual(["b"]);
+    expect(pruneFxEvents([ev("a", 1, 1, FX_FRESH_MS + 1)], NOW)).toHaveLength(1);
+  });
+});
+
+describe("신선도별 색·세기와 엇박자 파동", () => {
+  it("도착 시각으로만 new(3분)·hour(1시간)·six(6시간) 단계를 나눈다", () => {
+    expect(freshnessTier(-1)).toBeNull();
+    expect(freshnessTier(FX_NEW_MS)).toBe("new");
+    expect(freshnessTier(FX_NEW_MS + 1)).toBe("hour");
+    expect(freshnessTier(FX_HOUR_MS)).toBe("hour");
+    expect(freshnessTier(FX_HOUR_MS + 1)).toBe("six");
+    expect(freshnessTier(FX_KEEP_MS + 1)).toBeNull();
+  });
+  it("새 신호는 순백+강한 색 두 겹, 1시간 안은 한 겹, 6시간 안은 작은 저채도 한 겹", () => {
+    const fresh = freshnessPulses(1_000, "evt-1", 3);
+    expect(fresh).toHaveLength(2);
+    expect(fresh.map((r) => r.c)).toContain("#ffffff");
+    expect(fresh[1]!.c).toBe("#ff4d3d");
+    expect(fresh[1]!.a).toBeGreaterThan(0);
+    // 새 신호 파동의 최대 반지름은 1시간·6시간 맥박보다 크다
+    expect(Math.max(...fresh.map((r) => r.r))).toBeGreaterThan(20);
+    const hour = freshnessPulses(20 * 60_000, "evt-1", 2);
+    expect(hour).toHaveLength(1);
+    expect(hour[0]!.c).toBe("#ffb86b");
+    expect(hour[0]!.r).toBeLessThanOrEqual(25);
+    expect(freshnessPulses(20 * 60_000, "evt-1", 1)[0]!.c).toBe("#67e8f9");
+    const six = freshnessPulses(3 * 3_600_000, "evt-1", 3);
+    expect(six).toHaveLength(1);
+    expect(six[0]!.c).toBe("#94a3b8");
+    expect(six[0]!.r).toBeLessThanOrEqual(13);
+    expect(six[0]!.a).toBeLessThanOrEqual(0.22);
+  });
+  it("id마다 위상이 달라 같은 시각에 들어와도 동시에 터지지 않는다", () => {
+    expect(freshnessPulses(1_000, "alpha", 2)[0]!.r).not.toBe(freshnessPulses(1_000, "beta-9", 2)[0]!.r);
+  });
+  it("6시간 안 사건은 buildFxFeatures가 작은 맥박을 남긴다", () => {
+    const old = buildFxFeatures([ev("a", 37, 127, 3 * 3_600_000)], NOW, { zoom: 3 });
+    expect(old.length).toBeGreaterThan(0);
+    expect(old.some((f) => f.properties.c === "#94a3b8")).toBe(true);
+    expect(buildFxFeatures([ev("a", 37, 127, FX_KEEP_MS + 1)], NOW, { zoom: 3 })).toHaveLength(0);
   });
 });
 
