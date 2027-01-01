@@ -269,13 +269,15 @@ export function isMarketMovingGeopoliticalFlash(input: HardCatalystInput): boole
 /**
  * 속보수신함 목록 가드 — RSS 「속보 뉴스」 가운데 트레이더 급보만 남긴다.
  *  - 경제·시장 RSS: 상위 판정(`marketMacroUrgent`)을 통과한 것만(장기 capex 계획은 그쪽에서 이미 뺀다)
- *  - 지정학·안보 RSS: 하드 카탈리스트 판별을 통과한 것만
+ *  - 지정학·안보 RSS: 하드 카탈리스트 판별을 통과한 것만. 단 속보 탭 채움용(`deskFill`, 확인 매체 최근 24시간)은 통과
  *  - 전보(liveua·ukmto·nga·newfeeds·case): 기존 갈래 분리대로 그대로 통과
  */
 export function isDeskInboxEligibleStackItem(item: {
   source?: string | null;
   feedTopic?: string | null;
   marketMacroUrgent?: boolean;
+  /** 속보 탭 채움용 기사 — 하드 카탈리스트 기준을 건너뛴다(경제·시장 피드는 제외) */
+  deskFill?: boolean;
   title?: string | null;
   titleEn?: string | null;
   detail?: string | null;
@@ -284,6 +286,7 @@ export function isDeskInboxEligibleStackItem(item: {
   sourceLabel?: string | null;
 }): boolean {
   if (item.source !== "rss") return true;
+  if (item.deskFill === true && item.feedTopic !== "economy") return true;
   if (item.feedTopic === "economy") return item.marketMacroUrgent === true;
   return classifyHardCatalyst({
     title: item.titleEn ?? item.title ?? "",

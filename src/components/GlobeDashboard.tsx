@@ -210,8 +210,10 @@ import { prepareMarket, type PreparedMarket } from "@/lib/polymarket/newsLinks";
 import { DEEP_REPORT_OPEN_EVENT } from "@/lib/deepReportOpen";
 import { GLOBE_LAYER_OPEN_EVENT, globeLayerPatch, type GlobeLayerOpenDetail } from "@/lib/globeLayerOpen";
 import { FlashArrivalWatcher } from "@/components/globe/FlashArrivalWatcher";
-import { emitFlashArrivalEvent, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
-import { deskFeedKind } from "@/lib/liveDesk/deskKind";
+import { emitFlashArrivalEvents, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
+import { capDeskItemsByKind, deskFeedKind } from "@/lib/liveDesk/deskKind";
+import { buildFlashDeskItems } from "@/lib/liveDesk/flashDeskFeed";
+import { DESK_MAX_ROWS } from "@/lib/liveDesk/progressiveRows";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { getFlashPhysicalLookup } from "@/lib/news/flashPhysicalStore";
 import { flightFiguresOf, missileRangeForText, missileRangeGeoJson } from "@/lib/missileRange";
@@ -636,14 +638,12 @@ import {
   INCIDENT_STACK_MAX,
   mergeStackItems,
   splitShipAndFront,
-  stackItemFromFlashHero,
   stackItemFromLiveua,
   stackItemFromNewsItem,
   stackItemFromUkmto,
   type StackItem,
 } from "@/lib/incidentStack/build";
 import { flashMatchText } from "@/lib/news/matchText";
-import { shouldKeepRssFlashInInbox } from "@/lib/news/marketMacroNews";
 import { useMarketMacroFeed } from "@/lib/news/marketMacroStore";
 import { preloadFlashLocationWorld } from "@/lib/news/flashLocation";
 import { useBreakingFlashController } from "@/components/globe/hooks/useBreakingFlashController";
@@ -1746,12 +1746,17 @@ function GlobeDashboardView({
   /** RSS 신속속보(거시)도 같은 속보창에서 한 건씩 연다 — 좌표가 없으면 지도 핀만 빠진다 */
   const flashRssItems = useMemo(
     () =>
-      [...(newsStreamPayload?.hero ? [newsStreamPayload.hero] : []), ...(newsStreamPayload?.flashHeroes ?? [])]
-        // 속보수신함 「속보 뉴스」 갈래 — 경제·시장 피드 기사는 급보만 남기고 일상 시황·전망은 거른다
-        .filter((h) => shouldKeepRssFlashInInbox(h))
-        .map((h) => stackItemFromFlashHero(h, layerPrefs.labelLanguage !== "en"))
-        .filter((x): x is StackItem => x !== null),
-    [newsStreamPayload?.hero, newsStreamPayload?.flashHeroes, layerPrefs.labelLanguage],
+      buildFlashDeskItems(
+        newsStreamPayload,
+        layerPrefs.labelLanguage !== "en",
+        (item) => {
+          const point = resolveNewsCoords(item);
+          return point && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+            ? { lat: point.lat, lng: point.lng }
+            : null;
+        },
+      ),
+    [newsStreamPayload, layerPrefs.labelLanguage],
   );
   /**
    * 시장·거시 뉴스 — 하단 뉴스탭과 같은 저장소를 본다. 이 가운데 급보(urgent)만 속보수신함에 합친다.
@@ -1781,14 +1786,16 @@ function GlobeDashboardView({
     () => physicalFlashInbox.map(physicalInboxToStackItem),
     [physicalFlashInbox],
   );
-  const liveDeskItems = useMemo(
-    () =>
-      mergeStackItems(
-        [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems, marketMacroDeskItems],
-        INCIDENT_STACK_MAX * 2,
-      ),
-    [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems, marketMacroDeskItems],
-  );
+  const liveDeskItems = useMemo(() => {
+    // 합칠 때는 넉넉히 두고(갈래 둘 × 100 + 여유), 갈래마다 최신 100건으로 자른다. 전체를 100건에서 자르면
+    // 자주 들어오는 시그널이 자리를 차지해 속보 탭이 비었다(2027-01-02).
+    const merged = mergeStackItems(
+      [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems, marketMacroDeskItems],
+      DESK_MAX_ROWS * 4,
+    );
+    const shipIds = new Set(incidentStackItems.map((i) => i.id));
+    return capDeskItemsByKind(merged, shipIds, DESK_MAX_ROWS);
+  }, [incidentStackItems, frontNewsItems, flashRssItems, physicalDeskItems, marketMacroDeskItems]);
   /** 인류 전쟁사 패턴 창 — 지금 들어온 속보 제목을 합쳐 과거 사례 TOP 3를 고른다 */
   const warHistoryContext = useMemo(
     () =>
@@ -1832,7 +1839,10 @@ function GlobeDashboardView({
       (it) => state.fresh.includes(it.id) && deskFeedKind(it, false) === "flash",
     );
     if (freshFlash.length === 0) return;
-    emitFlashArrivalEvent({ count: freshFlash.length, title: freshFlash[0]?.title ?? null });
+    // 속보가 올 때마다 칩 하나씩 — 새 건은 최신순으로 시차를 두고 날린다(2027-01-02 필성 지시)
+    emitFlashArrivalEvents(
+      [...freshFlash].sort((a, b) => b.at - a.at).map((it) => it.title),
+    );
   }, [deskItems]);
   /**
    * 우측에서 하단 「속보 피드」로 내려가는 기사 목록 — 예전 속보수신함(일반·속보 기사)에

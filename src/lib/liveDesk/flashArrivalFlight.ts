@@ -8,7 +8,8 @@
  *  - 데스크톱 전용 — 폰(`isPhoneDevice`)에서는 조용히 생략한다.
  *  - `prefers-reduced-motion: reduce`·탭 숨김(`document.hidden`)이면 조용히 생략한다.
  *  - 움직이는 속성은 `transform`·`opacity` 두 개뿐(WAAPI, 합성 레이어) — 레이아웃·페인트 없음.
- *  - 여러 건이 한꺼번에 들어와도 한 번에 한 개만 날고 `FLASH_ARRIVAL_COOLDOWN_MS` 쿨다운을 둔다.
+ *  - 속보가 올 때마다 한 건에 칩 하나가 난다(2027-01-02 필성 지시 「속보 올 때마다로 바꾸자」). 한꺼번에 여러 건이
+ *    들어오면 `FLASH_ARRIVAL_STAGGER_MS` 간격으로 차례로 날리고, 한 묶음에서 `FLASH_ARRIVAL_MAX_PER_BATCH`건까지만 날린다.
  *  - 도착 지점은 `data-` 선택자 두 개로만 찾는다 — 열림: `[data-live-flash-desk] [data-flash-desk-header]`,
  *    닫힘: `[data-desk-inbox-toggle]`.
  */
@@ -32,8 +33,10 @@ export const FLASH_ARRIVAL_PULSE_CLASS = "flash-desk-pulse";
 export const FLASH_ARRIVAL_FLY_MS = 520;
 /** 안착 반짝임 지속 */
 export const FLASH_ARRIVAL_PULSE_MS = 720;
-/** 연달아 들어와도 이 간격 안에는 다시 날리지 않는다 */
-export const FLASH_ARRIVAL_COOLDOWN_MS = 1_200;
+/** 한꺼번에 여러 건이 들어오면 이 간격으로 차례로 날린다 */
+export const FLASH_ARRIVAL_STAGGER_MS = 180;
+/** 한 묶음에서 날리는 칩의 상한 — 넘는 건은 조용히 지나간다(화면이 칩으로 덮이지 않게) */
+export const FLASH_ARRIVAL_MAX_PER_BATCH = 6;
 
 /** 날아가는 작은 칩 글자 */
 export const FLASH_ARRIVAL_LABEL = { ko: "새 속보", en: "NEW FLASH" } as const;
@@ -209,11 +212,9 @@ export function findFlashArrivalTarget(
 
 /* ── 비행 · 착지 ───────────────────────────────────────────────────────── */
 
-let lastFlightAt = -Infinity;
-
-/** 테스트 사이에 쿨다운을 초기화한다 */
+/** 예전 쿨다운 상태를 비우던 자리 — 쿨다운이 없어져 할 일이 없다(테스트 호환용) */
 export function __resetFlashArrivalFlightForTests(): void {
-  lastFlightAt = -Infinity;
+  /* 상태 없음 */
 }
 
 function makeFlashChip(en: boolean): HTMLElement {
@@ -321,13 +322,14 @@ export function flyFlashArrivalChip(opts: {
 }
 
 /**
- * 새 속보 도착 모션 한 번 — 도착 지점을 찾고, 쿨다운 안이면 건너뛰고, 아니면 날린다.
- * 연달아 새 속보가 들어와도 쿨다운 동안은 조용하다(한 번에 한 개).
+ * 새 속보 도착 모션 한 번 — 도착 지점을 찾고 칩 하나를 날린다.
+ * 쿨다운은 없다. 연달아 들어오는 건 차례는 `emitFlashArrivalEvents`가 시차로 맞춘다.
  */
 export function runFlashArrivalFlight(
   opts: {
     en?: boolean;
     root?: ParentNode | null;
+    /** 예전 쿨다운 계산용 — 지금은 쓰지 않는다(호출부 호환) */
     now?: number;
     detail?: FlashArrivalDetail | null;
     onLanded?: (target: { el: HTMLElement; kind: FlashArrivalTargetKind }) => void;
@@ -335,8 +337,6 @@ export function runFlashArrivalFlight(
 ): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
   if (!flashArrivalMotionAllowed()) return false;
-  const now = opts.now ?? Date.now();
-  if (now - lastFlightAt < FLASH_ARRIVAL_COOLDOWN_MS) return false;
   const root = opts.root ?? document;
   const target = findFlashArrivalTarget(root);
   if (!target) return false;
@@ -346,7 +346,6 @@ export function runFlashArrivalFlight(
     en: opts.en,
     onLanded: () => opts.onLanded?.({ el: target.el, kind: target.kind }),
   });
-  if (ok) lastFlightAt = now;
   return ok;
 }
 
@@ -359,4 +358,20 @@ export function emitFlashArrivalEvent(detail: FlashArrivalDetail = {}): boolean 
   if (!flashArrivalMotionAllowed()) return false;
   window.dispatchEvent(new CustomEvent<FlashArrivalDetail>(FLASH_ARRIVAL_EVENT, { detail }));
   return true;
+}
+
+/**
+ * 새 속보 여러 건이 들어왔을 때 건마다 칩 하나씩 시차를 두고 날린다.
+ * 상한(`FLASH_ARRIVAL_MAX_PER_BATCH`)을 넘는 건은 날리지 않는다. 날리기로 한 건수를 돌려준다.
+ */
+export function emitFlashArrivalEvents(titles: ReadonlyArray<string | null | undefined>): number {
+  if (typeof window === "undefined") return 0;
+  if (!flashArrivalMotionAllowed()) return 0;
+  const n = Math.min(titles.length, FLASH_ARRIVAL_MAX_PER_BATCH);
+  for (let i = 0; i < n; i += 1) {
+    const title = titles[i] ?? null;
+    if (i === 0) emitFlashArrivalEvent({ count: 1, title });
+    else window.setTimeout(() => void emitFlashArrivalEvent({ count: 1, title }), i * FLASH_ARRIVAL_STAGGER_MS);
+  }
+  return n;
 }

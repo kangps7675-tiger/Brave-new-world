@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { StackItem } from "@/lib/incidentStack/build";
-import { deskFeedKind, deskRegionLabel } from "./deskKind";
+import { capDeskItemsByKind, deskFeedKind, deskRegionLabel } from "./deskKind";
 
 function item(over: Partial<StackItem>): StackItem {
   return {
@@ -69,5 +69,27 @@ describe("새 속보 비행 · 탭 점 연결", () => {
     expect(dash).toContain('deskFeedKind(it, false) === "flash"');
     const desk = readFileSync(join(process.cwd(), "src/components/globe/LiveFlashDesk.tsx"), "utf8");
     expect(desk).toContain("data-desk-kind-fresh");
+  });
+});
+
+describe("갈래별 상한", () => {
+  it("시그널이 많아도 속보가 밀려나지 않는다 — 갈래마다 최신 cap건", () => {
+    const list: StackItem[] = [];
+    for (let i = 0; i < 30; i += 1) list.push(item({ id: `s${i}`, source: "ukmto", at: 1000 - i }));
+    for (let i = 0; i < 30; i += 1) list.push(item({ id: `f${i}`, source: "rss", at: 500 - i }));
+    const out = capDeskItemsByKind(list, new Set(), 10);
+    expect(out.filter((x) => x.source === "ukmto")).toHaveLength(10);
+    expect(out.filter((x) => x.source === "rss")).toHaveLength(10);
+    // 갈래 안에서는 앞(최신)부터 남고 입력 순서를 지킨다
+    expect(out.filter((x) => x.source === "rss").map((x) => x.id)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `f${i}`),
+    );
+    expect(out.map((x) => x.id)).toEqual([...out].map((x) => x.id));
+  });
+
+  it("선박 id는 속보 RSS여도 시그널로 센다", () => {
+    const list = [item({ id: "a", source: "rss" }), item({ id: "b", source: "rss" })];
+    const out = capDeskItemsByKind(list, new Set(["a", "b"]), 1);
+    expect(out.map((x) => x.id)).toEqual(["a"]);
   });
 });

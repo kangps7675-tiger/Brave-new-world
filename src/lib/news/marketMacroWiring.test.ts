@@ -22,7 +22,9 @@ describe("시장·거시 뉴스 탭 · 속보수신함 급보 배선", () => {
     const desk = read("components/globe/LiveFlashDesk.tsx");
     expect(desk).toContain("isDeskInboxEligible");
     const dashboard = (read("components/GlobeDashboard.tsx") + read("components/globe/DashboardWatchers.tsx"));
-    expect(dashboard).toContain("shouldKeepRssFlashInInbox");
+    // 속보 탭 공급은 `buildFlashDeskItems`가 맡고, 경제·시장 RSS 급보 판정은 거기서 건다
+    expect(dashboard).toContain("buildFlashDeskItems");
+    expect(read("lib/liveDesk/flashDeskFeed.ts")).toContain("shouldKeepRssFlashInInbox");
     expect(dashboard).toContain("useMarketMacroFeed");
     expect(dashboard).toContain("marketMacroDeskItems");
     const build = read("lib/incidentStack/build.ts");
