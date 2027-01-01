@@ -139,9 +139,11 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeTo: 8,
     fadeOutFrom: 11.5,
     fadeOutTo: 13.5,
-    // 2026-12-19 23:05 "야경 확대해도 밝게 보였으면 해": 0.08→0.16. 바탕 시가지 면이 밤에 꺼진 검정으로 남지 않게 두 배로 올렸다
+    // 2026-12-19 23:05 "야경 확대해도 밝게 보였으면 해": 0.08→0.16. 바탕 시가지 면이 밤에 꺼진 검정으로 남지 않게 두 배로 올렸다.
+    // 2026-12-31 ISS 톤 — 상업·유통(푸른 흰빛 #d9ebff)·공업(푸른 연두 #e4ffbf)을 빼고 전부 따뜻한 앰버·골드로 정돈했다
+    // (ISS 야간 사진의 도시 불빛은 나트륨등의 호박색 하나로 보인다).
     max: CITY_GLOW_MAX_OPACITY,
-    color: ["match", ["get", "class"], "residential", "#ffb15c", ["commercial", "retail"], "#d9ebff", "industrial", "#e4ffbf", "#ffc66e"],
+    color: ["match", ["get", "class"], "residential", "#ffb15c", ["commercial", "retail"], "#ffd79a", "industrial", "#ffc98a", "#ffc66e"],
   },
   {
     // 길 둘레에 번지는 넓고 흐린 빛. 길이 촘촘한 시가지는 빛이 서로 겹쳐 한 덩어리로 밝아진다.
@@ -157,10 +159,10 @@ export const CITY_GLOW_SPECS: readonly CityGlowSpec[] = [
     fadeFrom: 7.2,
     fadeTo: 9.4,
     // 2026-12-19 23:05 확대 광도 상향: 0.28→0.5, 줌 12 폭 6→8·번짐 6→8로 시가지가 한 덩어리로 밝게 보이게
-    max: 0.5,
+    max: 0.42,
     color: ["match", ["get", "class"], ["motorway", "trunk"], "#ff9a3c", "primary", "#ffab55", "#ffb86a"],
     width: ["interpolate", ["linear"], ["zoom"], 9, 3.2, 12, 8, 15, 14, 18, 24],
-    blur: ["interpolate", ["linear"], ["zoom"], 9, 5, 12, 8, 15, 11],
+    blur: ["interpolate", ["linear"], ["zoom"], 9, 4, 12, 6.5, 15, 9],
   },
   {
     id: "night-road-glow-major",
@@ -346,9 +348,9 @@ export function nightLampSprite(
 }
 
 /** 밤의 정도(0~1)를 받아 한 레이어의 불투명도 식을 낸다 */
-export function cityGlowOpacity(spec: CityGlowSpec, nightWeight: number): unknown {
+export function cityGlowOpacity(spec: CityGlowSpec, nightWeight: number, scale = 1): unknown {
   const w = Math.max(0, Math.min(1, nightWeight));
-  const peak = Number((spec.max * w).toFixed(3));
+  const peak = Number((spec.max * w * (Number.isFinite(scale) ? scale : 1)).toFixed(3));
   if (spec.fadeOutFrom != null && spec.fadeOutTo != null) {
     return ["interpolate", ["linear"], ["zoom"], spec.fadeFrom, 0, spec.fadeTo, peak, spec.fadeOutFrom, peak, spec.fadeOutTo, 0];
   }

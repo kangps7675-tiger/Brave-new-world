@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import type { StackItem } from "@/lib/incidentStack/build";
+import { visibleInterval } from "@/lib/visibleInterval";
 import { mobileFeedPlace } from "@/lib/mobileFeed/feedModel";
 import { nearbyPlaces } from "@/lib/nearbyContext";
 import { mobileAppEmptyText } from "@/lib/mobileApp/tabs";
@@ -72,10 +73,7 @@ export function MobileMapTab({ items, focusId = null, signalFocus = null, initia
   const [chip, setChip] = useState<FrontChipId | null>(initialChip ?? null);
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(t);
-  }, []);
+  useEffect(() => visibleInterval(() => setNow(Date.now()), 60_000), []);
 
   const points = useMemo(
     () =>

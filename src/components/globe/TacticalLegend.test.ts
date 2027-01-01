@@ -53,6 +53,26 @@ describe("TacticalLegendView — 전술창 우측 토글 범례", () => {
     const out = html(prefs, true, { firms: 900 });
     expect(out).toMatch(/data-tactical-legend-count="firms"[^>]*>—</);
   });
+
+  it("칩은 「전황 · 켜진 표시 N개」 사람 말이고, 펼치면 「켜진 선·불빛」 시각 범례가 선다", () => {
+    const prefs: Partial<LayerPrefs> = {
+      ...DEFAULT_LAYER_PREFS,
+      showFactionColors: true,
+      factionMode: "west",
+      showAlliedBlocs: true,
+      showConflictEvents: true,
+      showWarZones: true,
+    };
+    const closed = html(prefs, false, { conflictEvents: 12 });
+    expect(closed).toContain("전황 · 켜진 표시");
+    expect(closed).toContain("개");
+    expect(closed).not.toContain("분쟁 범례");
+    const open = html(prefs, true, { conflictEvents: 12 });
+    expect(open).toContain("data-globe-visual-key=\"tactical\"");
+    expect(open).toContain("data-visual-key-entry=\"war-events\"");
+    expect(open).toContain("data-visual-key-entry=\"faction-west\"");
+    expect(open).toContain("data-legend-guide");
+  });
 });
 
 describe("전술창 우측 기둥 — 범례·시그널 데스크 버튼 겹침 0px 회귀 (2026-12-27)", () => {
@@ -102,7 +122,7 @@ describe("전술창 우측 기둥 — 범례·시그널 데스크 버튼 겹침 
   });
 
   it("GlobeDashboard — 2키 우측 한 기둥은 전술 범례 → 확대/축소 → 시그널 데스크 → 속보 알림 순으로 한 flex column에 쌓는다", () => {
-    const src = read("src/components/GlobeDashboard.tsx");
+    const src = ((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx")) + read("src/components/globe/DashboardWatchers.tsx"));
     const railAt = src.indexOf("data-right-rail");
     const railBlock = src.slice(railAt, src.indexOf("<TrackingToggles", railAt));
     // 전술 범례 슬롯이 우측 기둥 안, DeskInboxToggle 앞에 있다
@@ -121,7 +141,7 @@ describe("전술창 우측 기둥 — 범례·시그널 데스크 버튼 겹침 
   });
 
   it("GlobeDashboard — 고정 TacticalLegend는 수신함이 열렸을 때(deskInboxShown)만, 단독 MapZoomControl은 전술창에서 숨김", () => {
-    const src = read("src/components/GlobeDashboard.tsx");
+    const src = ((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardMapOverlays.tsx")) + read("src/components/globe/DashboardWatchers.tsx"));
     expect(src).toContain('globeMode === "tactical" && deskInboxShown ? (');
     expect(src).toContain('globeMode !== "tactical" ? <MapZoomControl');
     // 예전 단독 고정 렌더(deskInboxShown 조건 없음)가 남아 있지 않다

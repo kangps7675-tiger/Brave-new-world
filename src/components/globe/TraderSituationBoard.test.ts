@@ -1410,24 +1410,24 @@ describe("3 시장 개별 주식 클릭 → SEC 재무제표 드로어 배선", 
 });
 
 describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
-  const dashboard = read("../GlobeDashboard.tsx");
+  const dashboard = ((read("../GlobeDashboard.tsx") + read("../globe/DashboardMapOverlays.tsx")) + read("../globe/DashboardWatchers.tsx"));
 
   it("globeMode 상태와 트레이더 월 마운트, breakingHeroes 전달이 있다", () => {
-    expect(dashboard).toContain('const [globeMode, setGlobeMode] = useState<GlobeModeId>("observe")');
+    expect(dashboard).toContain("const [globeMode, setGlobeMode] = useState<GlobeModeId>(() =>");
     expect(dashboard).toContain('const traderBoardOpen = globeMode === "trader"');
     expect(dashboard).toContain("<TraderSituationBoard");
     expect(dashboard).toContain("onSelectMode={applyGlobeModePreset}");
     expect(dashboard).toContain("hidden={polymarketPanelOpen}");
-    expect(dashboard).toContain("selectedMode={traderBoardOpen ? \"trader\" : null}");
+    expect(dashboard).toContain("selectedMode={traderBoardOpen ? \"trader\" : predictionBoardOpen ? \"prediction\" : null}");
     expect(dashboard).toContain("breakingHeroes={traderBreakingHeroes}");
     expect(dashboard).toContain("const traderBreakingHeroes = useMemo<HeroBreakingItem[]>");
   });
 
-  it("첫 화면 모드 복원은 ?mode= 쿼리 우선, 저장값 복원, 첫 방문은 손대지 않는다", () => {
+  it("첫 화면은 무조건 1번 시장 — ?mode= 링크만 예외, 그 모드 프리셋을 한 번 맞춘다", () => {
     expect(dashboard).toContain("resolveInitialGlobeMode(window.location.search)");
-    expect(dashboard).toContain('if (resolved.source === "default") return;');
-    expect(dashboard).toContain('if (resolved.source === "query") {');
-    expect(dashboard).toContain("rememberGlobeMode(resolved.mode)");
+    expect(dashboard).toContain("applyGlobeModePreset(resolved.mode);");
+    expect(dashboard).not.toContain('if (resolved.source === "default") return;');
+    expect(dashboard).toContain('typeof window === "undefined" ? "trader" : resolveInitialGlobeMode(window.location.search).mode');
     expect(dashboard).toContain("rememberGlobeMode(modeId)");
   });
 

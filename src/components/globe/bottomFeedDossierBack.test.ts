@@ -32,8 +32,10 @@ describe("하단 속보창 → 사건 파일 → 「목록」 복귀 배선", ()
 
   it("하단 속보창에서 연 사건 파일은 출처(fromBottomFeed)를 남긴다", () => {
     expect(dashboard).toContain(
-      "onOpenNewsDossier={(item) => openNewsDossier(item, { fromBottomFeed: true })}",
+      "const intelSheetOpenNewsDossierStable = useStableCallback((item: NewsStreamItem) =>",
     );
+    expect(dashboard).toContain("openNewsDossier(item, { fromBottomFeed: true })");
+    expect(dashboard).toContain("onOpenNewsDossier={intelSheetOpenNewsDossierStable}");
     expect(dashboard).toContain("bottomFeedDossierOriginRef.current = bottomFeedDossierOriginFor(item.id);");
     expect(dashboard).toContain("fromBottomFeed?: boolean;");
     expect(dashboard).toContain("bottomFeedDossierOriginRef.current = options.fromBottomFeed");
@@ -60,7 +62,7 @@ describe("하단 속보창 → 사건 파일 → 「목록」 복귀 배선", ()
   it("다른 진입점에서 사건 파일을 열면 하단 속보창 출처를 지운다", () => {
     for (const anchor of [
       "const openDossierById = useCallback((id: string) => {",
-      "const openDeskItemFromEventLink = (item: StackItem) => {",
+      "const openDeskItemFromEventLink = useStableCallback((item: StackItem) => {",
       "const deskCloseStable = useStableCallback(() => {",
     ]) {
       const at = dashboard.indexOf(anchor);

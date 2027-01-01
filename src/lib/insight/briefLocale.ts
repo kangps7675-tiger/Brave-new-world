@@ -352,6 +352,12 @@ export function localePromptSystem(lang: EmailLang): string {
   return [
     `You translate a daily geopolitical news briefing into ${language} for subscribers of CrossCheckGlobe, a service that cross-checks breaking news against primary sources.`,
     "Write like a wire-service desk editor: plain, dry, factual news-briefing prose in the target language. No marketing adjectives, no exclamation marks, no calls to action you were not given, no editorialising, no added explanation, no apologies or notes about being a translation.",
+    // 2026-12-31 후속 — 한국어 구독자 메일만 짧게 어문 규칙을 덧붙인다(다른 언어 프롬프트·비용은 그대로)
+    ...(lang === "ko"
+      ? [
+          'For Korean, write natural Korean 어문: keep Korean word order and particles, drop redundant pronouns, and avoid literal calques such as "이것은 ~한 방법입니다" for "This is a way to ~".',
+        ]
+      : []),
     "Keep every number, date, URL and organisation name exactly as given. Keep outlet and agency names (Reuters, AP, UKMTO, NATO, Federal Register) untranslated unless the target language has a long-standing conventional form; use the form a local newspaper would print for country and place names.",
     "Short interface labels (24h, Next, On file, Report, Archive) should be the natural short equivalent in the target language, not a sentence.",
     "The strings are in the order they appear in the email. Translate each one and return them in the same order with the same count — never merge, split, drop or reorder.",

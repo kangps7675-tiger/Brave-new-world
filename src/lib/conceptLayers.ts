@@ -61,7 +61,7 @@ const TERRITORIAL_DISPUTES_STACK: LayerPatch = {
   showLsibBoundary: true,
   showWarZones: true,
   showDiplomaticTension: true,
-  showConflictZones: true,
+  showConflictZones: false,
   showGdeltWar: false,
   showGdeltDiplomatic: false,
   showTelegramOsint: false,
@@ -120,7 +120,7 @@ const CONFLICT_THEATER_LAYERS: Record<ConflictConceptTheater, LayerPatch> = {
     ...CONFLICT_BASE,
     ...NO_UKRAINE,
     showTzevaAdom: false,
-    showConflictZones: true,
+    showConflictZones: false,
     showUsCarriers: true,
     showMilitaryActivity: true,
     showIslandChains: true,
@@ -141,7 +141,7 @@ const CONFLICT_THEATER_LAYERS: Record<ConflictConceptTheater, LayerPatch> = {
     ...CONFLICT_BASE,
     ...NO_UKRAINE,
     showTzevaAdom: false,
-    showConflictZones: true,
+    showConflictZones: false,
   },
 };
 

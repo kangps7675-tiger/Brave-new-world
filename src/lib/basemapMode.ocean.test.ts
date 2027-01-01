@@ -84,9 +84,39 @@ describe("fog, sky and space background", () => {
   it("keeps the legacy fog payloads for older builds", () => {
     const terrain = fogForBasemapMode("terrain");
     const intel = fogForBasemapMode("intel");
-    expect(terrain.color).toMatch(/198,\s*218,\s*238/);
+    // 2026-12-31 ISS 톤 — 뿌연 회남색(198,218,238) 대신 일렉트릭 블루 대기 + 칠흑 우주
+    expect(terrain.color).toMatch(/92,\s*158,\s*255/);
+    expect(terrain["space-color"]).toMatch(/2,\s*4,\s*9/);
     expect(intel.color).toMatch(/8,\s*13,\s*20/);
     expect(terrain["space-color"]).toBeDefined();
+  });
+
+  it("terrain sky is ISS-like: near-black space and a thin electric-blue limb instead of a milky haze", () => {
+    const terrain = skyForBasemapMode("terrain");
+    const sky = terrain["sky-color"]!.match(/\d+/g)!.map(Number);
+    const horizon = terrain["horizon-color"]!.match(/\d+/g)!.map(Number);
+    // 우주는 칠흑, 지평선 띠는 파랑이 지배하는 일렉트릭 블루
+    expect(sky[0] + sky[1] + sky[2]).toBeLessThan(30);
+    expect(horizon[2]).toBeGreaterThan(200);
+    expect(horizon[2]).toBeGreaterThan(horizon[0] * 2);
+    // 띠가 하늘 깊숙이 퍼지지 않도록 블렌드를 낮게, 지면은 안개에 덜 씻기게
+    expect(Number(terrain["sky-horizon-blend"])).toBeLessThan(0.35);
+    expect(Number(terrain["horizon-fog-blend"])).toBeLessThan(0.12);
+    expect(Number(terrain["fog-ground-blend"])).toBeLessThan(0.25);
+    expect(Number(terrain["atmosphere-blend"])).toBeGreaterThan(0.25);
+    expect(Number(terrain["atmosphere-blend"])).toBeLessThanOrEqual(0.6);
+  });
+
+  it("기울임(pitch) 지평선 — 지면 안개 블렌드를 살짝 올려 대기 산란이 자연스럽게 이어지고 우주는 칠흑이다", () => {
+    const terrain = skyForBasemapMode("terrain");
+    // fog-ground-blend 0.12는 기울인 고줌에서 지면·하늘 경계가 칼같이 끊겼다 — 0.18로 살짝만 올린다
+    expect(Number(terrain["fog-ground-blend"])).toBeGreaterThanOrEqual(0.16);
+    expect(Number(terrain["fog-ground-blend"])).toBeLessThanOrEqual(0.22);
+    expect(Number(terrain["horizon-fog-blend"])).toBeGreaterThanOrEqual(0.08);
+    expect(Number(terrain["horizon-fog-blend"])).toBeLessThanOrEqual(0.12);
+    expect(Number(terrain["sky-horizon-blend"])).toBeLessThanOrEqual(0.25);
+    const sky = terrain["sky-color"]!.match(/\d+/g)!.map(Number);
+    expect(sky[0] + sky[1] + sky[2]).toBeLessThan(30);
   });
 
   it("gives the intel globe a rim glow with dark space", () => {
@@ -149,7 +179,8 @@ describe("applyBasemapHillshade", () => {
     expect(layer.type).toBe("hillshade");
     expect(layer.beforeId).toBe("water");
     expect(String(layer.paint?.["hillshade-shadow-color"])).toMatch(/0,\s*0,\s*0/);
-    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/148,\s*178,\s*214/);
+    // 2026-12-31 후속 — 푸른 금속빛 대신 사광에 가까운 중성~옅은 금빛 하이라이트
+    expect(String(layer.paint?.["hillshade-highlight-color"])).toMatch(/180,\s*188,\s*198/);
   });
 
   it("인텔(다크) 다크 벡터는 산맥 음영을 쓰지 않는다", () => {

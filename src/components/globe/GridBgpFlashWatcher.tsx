@@ -12,6 +12,7 @@ import {
 import type { PowerGridPayload } from "@/lib/powerGrid";
 import type { BgpRoutingPayload } from "@/lib/bgpRouting";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 전력 도매가 급등·BGP 프리픽스 급락 감시자.
@@ -72,12 +73,13 @@ export function GridBgpFlashWatcher({
 
     void pullPower();
     void pullBgp();
-    const powerTimer = window.setInterval(() => void pullPower(), POWER_REFRESH_MS);
-    const bgpTimer = window.setInterval(() => void pullBgp(), BGP_REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stopPower = visibleInterval(() => void pullPower(), POWER_REFRESH_MS);
+    const stopBgp = visibleInterval(() => void pullBgp(), BGP_REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(powerTimer);
-      window.clearInterval(bgpTimer);
+      stopPower();
+      stopBgp();
     };
   }, [enabled]);
 

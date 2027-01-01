@@ -147,6 +147,37 @@ describe("3 시장 FLASH — 순수 거시·경제 속보 공급 문턱 (traderM
     }
   });
 
+  it("오탐 차단 — 주택·자동차 판매 지표, 익명 감원, 광산 사고·유조선 화재는 거른다", () => {
+    const excluded = [
+      // 지표(매출·판매)를 기업 쇼크로 오분류하던 것
+      "US home sales jump 5% as mortgage rates fall",
+      "US auto sales surge 8% in December",
+      // 규모·주체가 확인되지 않아 기업 쇼크가 아닌 감원
+      "Company to cut 500 jobs in restructuring",
+      "Company to cut 2,000 jobs in restructuring",
+      // 사고·무력 사건을 원자재 가격 충격으로 오분류하던 것
+      "Explosion at gold mine in South Africa kills 3",
+      "Oil tanker on fire after Houthi attack in Red Sea",
+      "Oil tanker seized by Iran in Strait of Hormuz",
+    ];
+    for (const title of excluded) {
+      expect(
+        assessTraderMacroFlash(item({ id: `fp-${title}`, title }), { now: NOW }),
+        title,
+      ).toBeNull();
+    }
+  });
+
+  it("정상 회귀 — 규모 확인 감원·기업 실적 sales·지표 서프라이즈·원자재 급등은 그대로", () => {
+    const kindOf = (title: string) =>
+      assessTraderMacroFlash(item({ id: `ok-${title}`, title }), { now: NOW })?.kind ?? null;
+    expect(kindOf("Boeing to cut 17,000 jobs")).toBe("corporate_shock");
+    expect(kindOf("Apple sales beat estimates")).toBe("corporate_shock");
+    expect(kindOf("US home sales jump more than expected")).toBe("macro_data");
+    expect(kindOf("US retail sales surge more than expected")).toBe("macro_data");
+    expect(kindOf("Oil surges 8% after OPEC+ agrees to cut crude output")).toBe("commodity_shock");
+  });
+
   it("신선도 — 45분을 넘긴 기사·너무 미래의 기사는 배너 폭탄이 되지 않는다", () => {
     const t = "Fed cuts interest rates by 50 basis points";
     const ok = item({

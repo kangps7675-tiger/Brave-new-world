@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getClientSyncPollMs } from "@/lib/runtimeConfig.client";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 export type DataSyncStatus = {
   ok?: boolean;
@@ -115,12 +116,12 @@ export function useDataSync(options?: {
       void triggerIfStale();
     }, STARTUP_DELAY_MS);
     const pollMs = getClientSyncPollMs();
-    const timer = window.setInterval(() => {
+    const stop = visibleInterval(() => {
       void triggerIfStale();
     }, pollMs);
     return () => {
       window.clearTimeout(startup);
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled, triggerIfStale]);
 

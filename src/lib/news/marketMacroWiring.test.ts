@@ -21,8 +21,10 @@ describe("시장·거시 뉴스 탭 · 속보수신함 급보 배선", () => {
   it("우측 속보수신함은 경제·시장 RSS 가운데 급보만 남긴다", () => {
     const desk = read("components/globe/LiveFlashDesk.tsx");
     expect(desk).toContain("isDeskInboxEligible");
-    const dashboard = read("components/GlobeDashboard.tsx");
-    expect(dashboard).toContain("shouldKeepRssFlashInInbox");
+    const dashboard = (read("components/GlobeDashboard.tsx") + read("components/globe/DashboardWatchers.tsx"));
+    // 속보 탭 공급은 `buildFlashDeskItems`가 맡고, 경제·시장 RSS 급보 판정은 거기서 건다
+    expect(dashboard).toContain("buildFlashDeskItems");
+    expect(read("lib/liveDesk/flashDeskFeed.ts")).toContain("shouldKeepRssFlashInInbox");
     expect(dashboard).toContain("useMarketMacroFeed");
     expect(dashboard).toContain("marketMacroDeskItems");
     const build = read("lib/incidentStack/build.ts");
@@ -39,7 +41,7 @@ describe("시장·거시 뉴스 탭 · 속보수신함 급보 배선", () => {
     expect(route).toContain("selectUrgentMarketMacroFlashes");
     const store = read("lib/news/marketMacroStore.ts");
     expect(store).toContain("flashCandidates");
-    const dashboard = read("components/GlobeDashboard.tsx");
+    const dashboard = (read("components/GlobeDashboard.tsx") + read("components/globe/DashboardWatchers.tsx"));
     expect(dashboard).toContain("macroFlashItems={marketMacroFeed.flashCandidates}");
     const board = read("components/globe/TraderSituationBoard.tsx");
     expect(board).toContain("macroItems: marketMacroItems");

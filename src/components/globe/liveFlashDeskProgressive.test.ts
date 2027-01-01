@@ -46,7 +46,7 @@ function count(haystack: string, needle: string): number {
 describe("속보 창 · 최대 100건 상한", () => {
   it("150건이어도 첫 화면은 앞쪽 일부만 그리고, 더 보기 안내가 최대 100건 상한을 적는다", () => {
     const html = render(150);
-    const cards = count(html, "data-flash-card");
+    const cards = count(html, 'data-flash-card="true"');
     expect(cards).toBe(8);
     expect(html).toContain("data-desk-more");
     expect(html).toContain("92 more coming in"); // min(150, 100) - 8
@@ -74,7 +74,7 @@ describe("속보 창 · 최대 100건 상한", () => {
 describe("속보 창 · 첫 화면", () => {
   it("속보 카드 목록을 그린다 — 60건이면 앞쪽 일부만 먼저 그리고 나머지는 이어 그린다", () => {
     const html = render(60);
-    const cards = count(html, "data-flash-card");
+    const cards = count(html, 'data-flash-card="true"');
     expect(cards).toBeGreaterThan(0);
     expect(cards).toBeLessThan(60);
     expect(html).toContain("data-desk-more");

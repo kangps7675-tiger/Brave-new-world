@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const dashboard = readFileSync(join(__dirname, "../GlobeDashboard.tsx"), "utf8");
+const dashboard = (readFileSync(join(__dirname, "../GlobeDashboard.tsx"), "utf8") + readFileSync(join(__dirname, "../globe/DashboardWatchers.tsx"), "utf8"));
 const globeView = readFileSync(join(__dirname, "../MapGlobeView.tsx"), "utf8");
 const observeLegend = readFileSync(join(__dirname, "ObserveLegend.tsx"), "utf8");
 
@@ -42,8 +42,8 @@ describe("속보 점 클릭 — 카메라는 그대로, 겹치면 사이드바 �
     expect(observeLegend).toContain("data-floating-obstacle=\"observe-legend\"");
   });
 
-  it("관측창 야경은 layerPrefs.showNightSide 로 지도에 전달된다", () => {
-    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide");
+  it("관측창 야경은 layerPrefs.showNightSide 로 지도에 전달된다 — 예측 화면이 지구본을 덮을 때만 끈다", () => {
+    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide && !predictionBoardOpen,");
   });
 
   it("뉴스 점(flash-neon)은 지형(지형 베이스맵)에서만 그린다", () => {

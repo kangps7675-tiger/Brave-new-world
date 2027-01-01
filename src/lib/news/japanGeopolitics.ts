@@ -11,9 +11,16 @@ export const JAPAN_GEOPOLITICS_QUERY_ANCHOR =
 export const JAPAN_GEOPOLITICS_QUERY_TOPIC =
   '(defense OR security OR military OR missile OR maritime OR alliance OR exercise OR drill OR deployment OR submarine OR counterstrike OR "extended deterrence" OR "defense budget" OR PLA OR PLAN OR China OR Russia OR "North Korea" OR Pyongyang OR abductee OR Taiwan OR "gray zone" OR ADIZ OR "coast guard" OR trilateral OR "US-Japan" OR "Japan-Australia" OR "Japan South Korea" OR "peace treaty")';
 
-/** 포함 — 지정학 하드 신호 */
+/** 포함 — 지정학 하드 신호. 소문자 «plan»(경기부양·관광 계획)은 넣지 않는다 — 중국 해군 PLAN은 아래 PLAN_NAVY_RE로 따로 본다 */
 export const JAPAN_GEOPOLITICS_RE =
-  /okinawa|senkaku|diaoyu|nansei|southwest\s?islands|yonaguni|ishigaki|miyako|kuril|kurils|northern\s?territor|habomai|shikotan|kunashiri|kunashir|etorofu|iturup|self[\s-]?defense\s?force|\bsdf\b|jmsdf|jasdf|jgsdf|usfj|us\s?forces\s?japan|yokosuka|sasebo|kadena|misawa|futenma|aukus|quad\b|indo[\s-]?pacific|foip|extended\s?deterrence|counterstrike|collective\s?security|defense\s?budget|remote\s?islands|gray\s?zone|adiz|coast\s?guard|pla\b|plan\b|plaaf|ballistic|icbm|abductee|abduction|trilateral|camp\s?david|us[\s-]?japan|japan[\s-]?australia|japan[\s-]?korea|korea[\s-]?japan|미일|한일|자위대|오키나와|센카쿠|쿠릴|북방영토|하보마이|시코탄|구나시리|에토로후|남서제도|인도태평양|확장억제|반격능력|방위비|방위|회색지대/i;
+  /okinawa|senkaku|diaoyu|nansei|southwest\s?islands|yonaguni|ishigaki|miyako|kuril|kurils|northern\s?territor|habomai|shikotan|kunashiri|kunashir|etorofu|iturup|self[\s-]?defense\s?force|\bsdf\b|jmsdf|jasdf|jgsdf|usfj|us\s?forces\s?japan|yokosuka|sasebo|kadena|misawa|futenma|aukus|quad\b|indo[\s-]?pacific|foip|extended\s?deterrence|counterstrike|collective\s?security|defense\s?budget|remote\s?islands|gray\s?zone|adiz|coast\s?guard|pla\b|plaaf|ballistic|icbm|abductee|abduction|trilateral|camp\s?david|us[\s-]?japan|japan[\s-]?australia|japan[\s-]?korea|korea[\s-]?japan|미일|한일|자위대|오키나와|센카쿠|쿠릴|북방영토|하보마이|시코탄|구나시리|에토로후|남서제도|인도태평양|확장억제|반격능력|방위비|방위|회색지대/i;
+
+/**
+ * 중국 해군 PLAN — 대문자 약어이면서 군사 문맥(함정·훈련·해군·전력)이 붙을 때만.
+ * /i 정규식에 소문자 «plan»을 같이 두면 «Japan's tourism plan»·«stimulus plan»이 지정학으로 들어온다.
+ */
+const JAPAN_PLAN_NAVY_RE =
+  /\bPLAN\b(?=\s*(?:Navy|navy|'s|ships?|vessels?|warships?|fleet|submarines?|carriers?|destroyers?|frigates?|corvettes?|aircraft|bombers?|fighters?|jets?|forces?|troops|marines?|drills?|exercises?|deployments?|patrols?|incursions?|activity|activities|operations?|training|maritime|coast\s?guard|expansion|buildup|build-?up|moderni[sz]ation|power|threat|chief|commander|admiral)\b)|\b(?:PLA\s+Navy|PLA\s+naval)\b/;
 
 /** 일본 맥락 앵커 (단독 Tokyo/Japan만으로는 부족 — 지정학 토픽과 AND) */
 export const JAPAN_ANCHOR_RE =
@@ -32,17 +39,22 @@ export const JAPAN_DOMESTIC_SOFT_RE =
  * - 강한 지오 키워드 단독 통과, 또는 Japan/Tokyo + 안보 토픽
  * - 내정·사회·일반 경제만이면 탈락 (안보 토픽이 함께 있으면 통과)
  */
+function hasJapanHardSignal(blob: string): boolean {
+  return JAPAN_GEOPOLITICS_RE.test(blob) || JAPAN_PLAN_NAVY_RE.test(blob);
+}
+
 export function isJapanGeopoliticsNews(text: string): boolean {
   const blob = text.trim();
   if (!blob) return false;
 
+  const hard = hasJapanHardSignal(blob);
   const softOnly =
     JAPAN_DOMESTIC_SOFT_RE.test(blob) &&
-    !JAPAN_GEOPOLITICS_RE.test(blob) &&
+    !hard &&
     !JAPAN_GEOPOLITICS_TOPIC_RE.test(blob);
   if (softOnly) return false;
 
-  if (JAPAN_GEOPOLITICS_RE.test(blob)) return true;
+  if (hard) return true;
 
   return JAPAN_ANCHOR_RE.test(blob) && JAPAN_GEOPOLITICS_TOPIC_RE.test(blob);
 }

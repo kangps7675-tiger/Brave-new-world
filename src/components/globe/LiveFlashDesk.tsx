@@ -1,7 +1,9 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { countUnread, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
+import { countUnread, getFlashReadSet, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
+import { pushFlashShelf } from "@/lib/flashReadShelf";
+import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { flashDeskKeyAction, nextCardIndex } from "@/lib/flashDeskKeys";
 import { shouldIgnoreHudHideKey } from "@/lib/hudHide";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -53,6 +55,7 @@ import { NewsFeedSkeleton } from "@/components/globe/NewsFeedSkeleton";
 import { usePolledOfficialDocs } from "@/hooks/usePolledOfficialDocs";
 import { intelBriefFor, intelBriefKindLabel, intelOrgName, type IntelBriefSignal } from "@/lib/intel/thinkTankSignal";
 import { FlashCardSignalHeader } from "@/components/globe/FlashCardSignalHeader";
+import { flashCardDetailClass } from "@/lib/liveDesk/cardDetail";
 import { FlashStarButton } from "@/components/globe/FlashStarButton";
 import {
   referenceIndicatorsForFlash,
@@ -104,6 +107,9 @@ import {
   type AllianceGreyzoneSignal,
 } from "@/lib/allianceGreyzoneSignals";
 import { FlashNoteReportModal } from "@/components/globe/FlashNoteReportModal";
+import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
+import { useFlashVideoPool } from "@/hooks/useFlashVideoPool";
+import { mapVideosToFlashes } from "@/lib/news/flashVideoMatch";
 
 // 옛 import 경로 호환 — 분류·이름표는 lib/liveDesk/deskMeta로 옮겼다
 export {
@@ -120,10 +126,10 @@ export {
   type DeskSignalCategory,
 } from "@/lib/liveDesk/deskMeta";
 
-/** 속보 탭 목록의 한 묶음 — 예측시장 연동 묶음 또는 분류 갈래 */
+/** 목록의 한 묶음 — 시그널 갈래는 분류 묶음, 속보 갈래는 머리글 없는 한 줄기(`cat: null`)다 */
 type DeskListGroup = {
   key: string;
-  cat: DeskGroupId;
+  cat: DeskGroupId | null;
   items: StackItem[];
 };
 
@@ -167,6 +173,8 @@ function greyzoneTone(sig: AllianceGreyzoneSignal): { border: string; color: str
 
 /** 이 시간 안에 속보에 NEW 표시를 단다 (지나면 저절로 사라진다) */
 const NEW_WINDOW_MS = 30 * 60_000;
+/** 읽은 카드가 아래로 떨어지는 시간(ms) — globals.css의 desk-card-fall 길이와 같게 둔다 */
+const DESK_FALL_MS = 320;
 const ARRIVE_STAGGER_MS = 70;
 const ARRIVE_STAGGER_MAX = 6;
 
@@ -490,17 +498,44 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return out;
   }, [sorted, signalCategoryById, kindById]);
 
+  const readIds = useFlashReadSet();
+  /** 방금 읽어 아래로 떨어지는 중인 카드 — 모션이 끝나면 목록에서 빠지고 하단 서랍 「속보」 탭에 쌓인다 */
+  const [falling, setFalling] = useState<ReadonlySet<string>>(() => new Set());
+  const fallTimersRef = useRef<Map<string, number>>(new Map());
+  /** 우측 목록에서 치울 카드 — 읽은 카드에서 지금 떨어지는 중인 것만 뺀다 */
+  const shelvedIds = useMemo<ReadonlySet<string>>(() => {
+    if (falling.size === 0) return readIds;
+    const out = new Set<string>();
+    for (const id of readIds) if (!falling.has(id)) out.add(id);
+    return out;
+  }, [readIds, falling]);
+
   /** 갈래(속보/시그널)와 카테고리 칩에 맞춘 묶음 — 예측시장 연동 묶음 맨 위 + 분류 갈래 */
   const listGroups: DeskListGroup[] = useMemo(() => {
     const match = (it: StackItem) => {
       if (kindById.get(it.id) !== feedKind) return false;
+      if (shelvedIds.has(it.id)) return false;
       if (feedKind === "signal") return true;
       return signalCategory === "all" || (signalCategoryById.get(it.id) ?? "macro") === signalCategory;
     };
+    // 속보 갈래는 분류·판정으로 갈라 세우지 않고 들어온 순서 그대로 한 줄기로 쌓는다(2027-01-02, 필성 지시)
+    if (feedKind === "flash") {
+      // 예측시장 연동 묶음은 맨 위에 그대로 두고(적은 수), 나머지를 한 줄기로 쌓는다
+      const pinnedGroup = groups
+        .filter((g) => g.cat === PINNED_MARKET_GROUP)
+        .map((g) => ({ key: String(g.cat), cat: g.cat, items: g.items.filter(match) }))
+        .filter((g) => g.items.length > 0);
+      const stream = groups
+        .filter((g) => g.cat !== PINNED_MARKET_GROUP)
+        .flatMap((g) => g.items)
+        .filter(match)
+        .sort((a, b) => b.at - a.at);
+      return [...pinnedGroup, ...(stream.length > 0 ? [{ key: "stream", cat: null, items: stream }] : [])];
+    }
     return groups
       .map((g) => ({ key: String(g.cat), cat: g.cat, items: g.items.filter(match) }))
       .filter((g) => g.items.length > 0);
-  }, [groups, feedKind, signalCategory, signalCategoryById, kindById]);
+  }, [groups, feedKind, signalCategory, signalCategoryById, kindById, shelvedIds]);
   /** 지금 갈래에서 그릴 카드를 화면 순서대로 편 목록 — 번역 범위와 장수 계산이 이 순서를 따른다 */
   const listItems = useMemo(() => listGroups.flatMap((g) => g.items), [listGroups]);
   const listCount = useMemo(() => listGroups.reduce((n, g) => n + g.items.length, 0), [listGroups]);
@@ -739,14 +774,40 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   const [visibleRows, setVisibleRows] = useState(DESK_INITIAL_ROWS);
   /** 화면에 펼치는 장수 상한 — 최신 100장까지(2026-12-26 지시). 번역 범위도 이 상한을 넘지 않는다 */
   const totalRows = capDeskRows(listCount);
-  const readIds = useFlashReadSet();
   const unreadCount = useMemo(() => countUnread(sorted.map((it) => it.id), readIds), [sorted, readIds]);
   const selectAndMarkRead = useCallback(
-    (id: string) => {
-      markFlashRead(id);
-      onSelect(id);
+    (it: StackItem) => {
+      const firstRead = !getFlashReadSet().has(it.id);
+      if (firstRead && !prefersReducedMotion()) {
+        setFalling((prev) => new Set(prev).add(it.id));
+        const timers = fallTimersRef.current;
+        const old = timers.get(it.id);
+        if (old != null) window.clearTimeout(old);
+        timers.set(
+          it.id,
+          window.setTimeout(() => {
+            timers.delete(it.id);
+            setFalling((prev) => {
+              if (!prev.has(it.id)) return prev;
+              const next = new Set(prev);
+              next.delete(it.id);
+              return next;
+            });
+          }, DESK_FALL_MS),
+        );
+      }
+      markFlashRead(it.id);
+      pushFlashShelf(it);
+      onSelect(it.id);
     },
     [onSelect],
+  );
+  useEffect(
+    () => () => {
+      for (const t of fallTimersRef.current.values()) window.clearTimeout(t);
+      fallTimersRef.current.clear();
+    },
+    [],
   );
   const deskRef = useRef<HTMLElement | null>(null);
   // j/k 카드 이동 · s 별표. 입력 중이거나 이 창이 가려져 있으면 듣지 않는다
@@ -793,6 +854,16 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     }, DESK_ROW_STEP_MS);
     return () => window.clearTimeout(id);
   }, [revealRows, totalRows]);
+
+  const flashVideoPool = useFlashVideoPool(feedKind === "flash");
+  const flashVideosById = useMemo(
+    () =>
+      mapVideosToFlashes(
+        listItems.slice(0, revealRows).map((i) => ({ id: i.id, queryTitle: i.titleEn?.trim() || i.title, at: i.at })),
+        flashVideoPool,
+      ),
+    [listItems, revealRows, flashVideoPool],
+  );
 
   const tr = useTr(
     [
@@ -1106,6 +1177,15 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
               }
             />
           ) : null}
+          {!loading && listCount === 0 && feedKind === "flash" && signalCategory === "all" && kindIds.flash.length > 0 ? (
+            <DeskEmpty
+              text={
+                en
+                  ? "You have read every flash here. Read ones are in the bottom drawer, Flash tab."
+                  : "여기 있던 속보를 모두 읽었습니다. 읽은 속보는 하단 서랍의 「속보」 탭에 있습니다."
+              }
+            />
+          ) : null}
           {!loading && listCount === 0 && feedKind === "flash" && signalCategory === "all" && sorted.length === 0 ? (
             <DeskEmpty text={en ? "No flash yet. New ones arrive at the top as they come in." : "아직 속보가 없습니다. 새 소식이 오면 위에 쌓입니다."} />
           ) : null}
@@ -1117,6 +1197,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             const headLabel = g.cat ? (en ? CAT_LABEL[g.cat].en : CAT_LABEL[g.cat].ko) : "";
             return (
               <div key={g.key} data-flash-bucket={g.cat}>
+                {g.cat ? (
                 <p
                   className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b px-3 py-1 font-mono text-micro uppercase tracking-[0.14em]"
                   style={{ borderColor: TERM_LINE, color: TERM_MUTED, background: TERM_RAISED }}
@@ -1131,6 +1212,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                     </span>
                   ) : null}
                 </p>
+                ) : null}
                 <div>
                   {items.map((it) => {
                     const c = deskCategory(it, shipIds.has(it.id));
@@ -1152,6 +1234,32 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                     const leaderHits = leadersById.get(it.id) ?? [];
                     const greySignal = greyzoneById.get(it.id) ?? null;
                     const greyTone = greySignal ? greyzoneTone(greySignal) : null;
+                    /** 접힘/펼침 — 기본은 제목·판정·시각·매체만, 부가 메타는 「요약 보기 ▾」로 펼친다 */
+                    const expanded = expandedCards.has(it.id);
+                    const detailClass = flashCardDetailClass(expanded);
+                    const traderTrigger = traderTriggerById.get(it.id) ?? null;
+                    const capex = Boolean(capexById.get(it.id));
+                    const refInfo = referenceById.get(it.id);
+                    const energy = refInfo?.energy ?? false;
+                    const symbols = refInfo?.symbols ?? [];
+                    const hasSignalHeader = Boolean(
+                      traderTrigger || greySignal || capex || energy || symbols.length > 0,
+                    );
+                    const hasDetail = Boolean(
+                      summary ||
+                        hasSignalHeader ||
+                        intel ||
+                        crossBadges.length > 0 ||
+                        marketLink ||
+                        flashVideosById.has(it.id) ||
+                        flip ||
+                        brief ||
+                        hasStackLocation(it) ||
+                        it.baseline ||
+                        (greySignal && greyTone) ||
+                        capexById.get(it.id) ||
+                        leaderHits.length > 0,
+                    );
                     /** 모션 색 — 속보의 확인 타격·동맹 조항 발동은 크림슨, 일반 속보는 오렌지, 시그널은 시안 */
                     const arrivalTone = landed
                       ? deskArrivalTone(feedKind, c === "strike" || greySignal?.phase === "triggered")
@@ -1159,7 +1267,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                     return (
                       <div
                         key={it.id}
-                        className={`border-b ${landed ? "desk-card-arrival" : ""}`}
+                        className={`border-b ${landed ? "desk-card-arrival" : ""} ${falling.has(it.id) ? "desk-card-fall" : ""}`}
                         data-desk-arrival={arrivalTone ?? undefined}
                         style={
                           {
@@ -1180,7 +1288,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                         <div className="group flex items-stretch">
                           <button
                             type="button"
-                            onClick={() => selectAndMarkRead(it.id)}
+                            onClick={() => selectAndMarkRead(it)}
                             aria-current={on}
                             data-flash-card
                             data-flash-read={readIds.has(it.id) ? "1" : undefined}
@@ -1195,7 +1303,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                             }}
                           >
                             {thumbOk ? (
-                              <span className="relative shrink-0">
+                              <span className="relative shrink-0 self-start">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={card.url}
@@ -1224,19 +1332,13 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                               </span>
                             ) : null}
                             <span className="min-w-0 flex-1">
-                              <FlashCardSignalHeader
-                                en={en}
-                                lang={lang}
-                                traderTrigger={traderTriggerById.get(it.id) ?? null}
-                                greyzone={greySignal}
-                                capex={Boolean(capexById.get(it.id))}
-                                energy={referenceById.get(it.id)?.energy ?? false}
-                                symbols={referenceById.get(it.id)?.symbols ?? []}
-                                changes={tickerChanges}
-                                className="mb-1"
-                              />
-                              <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
-                                <span className="shrink-0 tabular-nums text-cv-termMuted">{utcStamp(it.at)}</span>
+                              {/* ① 제목 — 카드에서 가장 먼저 눈에 닿는 줄.
+                                  한국어는 어절 안에서 줄이 끊겨 `밝혔 / 다` 같은 외톨이 줄이 생기지 않게 keep-all */}
+                              <span className="block font-sans text-[15px] font-bold leading-[1.4] tracking-[-0.01em] text-cv-termText">
+                                <span className="line-clamp-2 break-keep">{tr(it.title)}</span>
+                              </span>
+                              {/* ② 판정 배지 + 시각 + NEW — 신뢰의 근거를 한 줄로 */}
+                              <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-micro leading-none">
                                 {(() => {
                                   const v = verdictById.get(it.id) ?? "nodata";
                                   const chip = VERDICT_CHIP[v];
@@ -1256,36 +1358,10 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                     </span>
                                   );
                                 })()}
-                                <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
-                                  {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
+                                <span className="shrink-0 tabular-nums text-cv-termMuted">{utcStamp(it.at)}</span>
+                                <span className="shrink-0 font-semibold tabular-nums" style={{ color: TERM_AMBER_SOLID }}>
+                                  {ago(it.at, now, en)}
                                 </span>
-                                {(() => {
-                                  const region = deskRegionLabel(it, en ? "en" : "ko");
-                                  return region ? (
-                                    <span
-                                      className="min-w-0 max-w-[9rem] shrink truncate border border-cv-termLine px-1 py-[1px] font-sans text-meta font-semibold leading-none text-cv-termText"
-                                      title={region}
-                                      data-flash-region
-                                    >
-                                      {region}
-                                    </span>
-                                  ) : null;
-                                })()}
-
-                                {brief ? (
-                                  <span
-                                    className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
-                                    style={{ borderColor: "rgba(56,189,248,0.55)", color: "#38bdf8", background: "rgba(56,189,248,0.10)" }}
-                                    title={
-                                      en
-                                        ? `${intelOrgName(brief.org, "en")} — verified as this organization's own publication`
-                                        : `${intelOrgName(brief.org, "ko")} — 이 기관이 직접 낸 자료로 확인`
-                                    }
-                                    data-intel-brief-badge
-                                  >
-                                    {intelBriefKindLabel(brief.org.kind, en ? "en" : "ko")}
-                                  </span>
-                                ) : null}
                                 {fresh ? (
                                   landed ? (
                                     <span
@@ -1301,9 +1377,63 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                     </span>
                                   )
                                 ) : null}
+                              </span>
+                              {/* ③ 매체명 · 분류 · 권역 — 접힘에서도 조용히 한 줄로 */}
+                              <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-mono text-micro leading-none">
+                                <span className="min-w-0 max-w-full truncate text-cv-termText2">
+                                  {it.sourceLabel ?? (en ? "Source unknown" : "출처 미확인")}
+                                </span>
+                                <span className="shrink-0" style={{ color: CAT_LABEL[c].ink }}>
+                                  {en ? CAT_LABEL[c].en : CAT_LABEL[c].ko}
+                                </span>
+                                {(() => {
+                                  const region = deskRegionLabel(it, en ? "en" : "ko");
+                                  return region ? (
+                                    <span
+                                      className="min-w-0 max-w-[9rem] shrink truncate text-cv-termMuted"
+                                      title={region}
+                                      data-flash-region
+                                    >
+                                      {region}
+                                    </span>
+                                  ) : null;
+                                })()}
+                              </span>
+                              {/* ④ 부가 메타 — 접힘에서는 감추고 「요약 보기 ▾」로 펼친다 (칩·축·좌표·티커·시장 링크) */}
+                              <span className={`mt-1 ${detailClass}`} data-flash-card-detail>
+                                {summary && expanded ? (
+                                  <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }}>
+                                    <span className="line-clamp-3 break-keep">{summary}</span>
+                                  </span>
+                                ) : null}
+                                <FlashCardSignalHeader
+                                  en={en}
+                                  lang={lang}
+                                  traderTrigger={traderTrigger}
+                                  greyzone={greySignal}
+                                  capex={capex}
+                                  energy={energy}
+                                  symbols={symbols}
+                                  changes={tickerChanges}
+                                  className="mb-1"
+                                />
+                                {brief ? (
+                                  <span
+                                    className="mr-1 inline-block border px-1 font-mono text-micro font-bold leading-[1.35]"
+                                    style={{ borderColor: "rgba(56,189,248,0.55)", color: "#38bdf8", background: "rgba(56,189,248,0.10)" }}
+                                    title={
+                                      en
+                                        ? `${intelOrgName(brief.org, "en")} — verified as this organization's own publication`
+                                        : `${intelOrgName(brief.org, "ko")} — 이 기관이 직접 낸 자료로 확인`
+                                    }
+                                    data-intel-brief-badge
+                                  >
+                                    {intelBriefKindLabel(brief.org.kind, en ? "en" : "ko")}
+                                  </span>
+                                ) : null}
                                 {flip ? (
                                   <span
-                                    className="shrink-0 border px-1 font-mono text-micro font-bold leading-[1.35]"
+                                    className="inline-block border px-1 font-mono text-micro font-bold leading-[1.35]"
                                     style={{ borderColor: "rgba(245,158,11,0.5)", color: "#f59e0b", background: "rgba(245,158,11,0.14)" }}
                                     title={
                                       en
@@ -1316,67 +1446,53 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                     {en ? "Flipped" : "판정 변경"}
                                   </span>
                                 ) : null}
-                                <span className="ml-auto shrink-0 font-mono text-micro tabular-nums" style={{ color: TERM_AMBER_SOLID }}>
-                                  {ago(it.at, now, en)}
-                                </span>
+                                {it.baseline ? (
+                                  <span className="mt-1 block">
+                                    <BaselineChip baseline={it.baseline} lang={lang} />
+                                  </span>
+                                ) : null}
+                                {intel || crossBadges.length > 0 || marketLink ? (
+                                  <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-intel-row>
+                                    {marketLink ? <PolymarketNewsBadge lang={lang} link={marketLink} /> : null}
+                                    {intel ? <IntelEscalationBadge assessment={intel} en={en} tone="terminal" /> : null}
+                                    {crossBadges.length > 0 ? (
+                                      <span className="flex flex-wrap items-baseline gap-1" data-flash-cross-badges>
+                                        {crossBadges.map((badge) => (
+                                          <span
+                                            key={badge.id}
+                                            className="border px-1 font-mono text-micro font-semibold leading-[1.45]"
+                                            style={{
+                                              borderColor: badge.tone === "alert" ? "rgba(239,68,68,0.6)" : "rgba(52,211,153,0.55)",
+                                              color: badge.tone === "alert" ? "#ef4444" : "#34d399",
+                                              background: badge.tone === "alert" ? "rgba(239,68,68,0.10)" : "rgba(52,211,153,0.10)",
+                                            }}
+                                            title={badge.title[en ? "en" : "ko"]}
+                                            data-flash-cross-badge={badge.id}
+                                          >
+                                            {badge.label[en ? "en" : "ko"]}
+                                          </span>
+                                        ))}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                ) : null}
+                                {hasStackLocation(it) ? (
+                                  <span
+                                    className="mt-1 block font-mono text-micro tabular-nums leading-none"
+                                    style={{ color: TERM_MUTED }}
+                                    title={
+                                      hasSourceLocation(it)
+                                        ? en ? "Fly here, then open the report" : "이 위치로 날아간 뒤 노트 보고서 열기"
+                                        : en ? "Fly to the place named in the title (estimated), then open the report" : "제목 지명에서 붙인 추정 위치로 날아간 뒤 노트 보고서 열기"
+                                    }
+                                    data-flash-coords
+                                  >
+                                    <span aria-hidden>⌖ </span>
+                                    {coordLabel(it.lat, it.lng)}
+                                    {hasSourceLocation(it) ? "" : en ? " · est." : " · 추정"}
+                                  </span>
+                                ) : null}
                               </span>
-                              <span className="mt-1 block font-sans text-body font-bold leading-[1.35] tracking-[-0.01em] text-cv-termText">
-                                <span className="line-clamp-2">{tr(it.title)}</span>
-                              </span>
-                              {summary && expandedCards.has(it.id) ? (
-                                <span className="mt-1 block font-sans text-caption font-medium leading-[1.5]" style={{ color: TERM_BODY }}>
-                                  <span className="line-clamp-3">{summary}</span>
-                                </span>
-                              ) : null}
-                              <span className="mt-1 block truncate font-mono text-micro leading-none text-cv-termMuted">
-                                {it.sourceLabel ?? (en ? "Source unknown" : "출처 미확인")}
-                              </span>
-                              {it.baseline ? (
-                                <span className="mt-1 block">
-                                  <BaselineChip baseline={it.baseline} lang={lang} />
-                                </span>
-                              ) : null}
-                              {intel || crossBadges.length > 0 || marketLink ? (
-                                <span className="mt-1 flex flex-wrap items-baseline gap-1" data-flash-intel-row>
-                                  {marketLink ? <PolymarketNewsBadge lang={lang} link={marketLink} /> : null}
-                                  {intel ? <IntelEscalationBadge assessment={intel} en={en} tone="terminal" /> : null}
-                                  {crossBadges.length > 0 ? (
-                                    <span className="flex flex-wrap items-baseline gap-1" data-flash-cross-badges>
-                                      {crossBadges.map((badge) => (
-                                        <span
-                                          key={badge.id}
-                                          className="border px-1 font-mono text-micro font-semibold leading-[1.45]"
-                                          style={{
-                                            borderColor: badge.tone === "alert" ? "rgba(239,68,68,0.6)" : "rgba(52,211,153,0.55)",
-                                            color: badge.tone === "alert" ? "#ef4444" : "#34d399",
-                                            background: badge.tone === "alert" ? "rgba(239,68,68,0.10)" : "rgba(52,211,153,0.10)",
-                                          }}
-                                          title={badge.title[en ? "en" : "ko"]}
-                                          data-flash-cross-badge={badge.id}
-                                        >
-                                          {badge.label[en ? "en" : "ko"]}
-                                        </span>
-                                      ))}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              ) : null}
-                              {hasStackLocation(it) ? (
-                                <span
-                                  className="mt-1 block font-mono text-micro tabular-nums leading-none"
-                                  style={{ color: TERM_MUTED }}
-                                  title={
-                                    hasSourceLocation(it)
-                                      ? en ? "Fly here, then open the report" : "이 위치로 날아간 뒤 노트 보고서 열기"
-                                      : en ? "Fly to the place named in the title (estimated), then open the report" : "제목 지명에서 붙인 추정 위치로 날아간 뒤 노트 보고서 열기"
-                                  }
-                                  data-flash-coords
-                                >
-                                  <span aria-hidden>⌖ </span>
-                                  {coordLabel(it.lat, it.lng)}
-                                  {hasSourceLocation(it) ? "" : en ? " · est." : " · 추정"}
-                                </span>
-                              ) : null}
                             </span>
                           </button>
                           {original ? (
@@ -1396,101 +1512,126 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                           ) : null}
                           <FlashStarButton id={it.id} title={it.title} url={original} en={en} />
                         </div>
-                        {greySignal && greyTone ? (
-                          <div
-                            className="flex flex-wrap items-center gap-1 pb-2 pl-3.5 pr-1.5"
-                            data-flash-greyzone-row={greySignal.kind}
-                            data-flash-greyzone-phase={greySignal.phase}
-                            data-flash-greyzone-rule={greySignal.matchedRule}
-                          >
-                            <span
-                              className="border px-1 font-mono text-micro font-bold leading-[1.35]"
-                              style={{
-                                borderColor: greyTone.border,
-                                color: greySignal.phase === "triggered" ? "#02040a" : greyTone.color,
-                                background: greySignal.phase === "triggered" ? "#ef4444" : greyTone.bg,
-                              }}
-                              data-flash-greyzone-chip={greySignal.kind}
+                        <div className={detailClass} data-flash-card-detail-extra>
+                          {greySignal && greyTone ? (
+                            <div
+                              className="flex flex-wrap items-center gap-1 pb-2 pl-3.5 pr-1.5"
+                              data-flash-greyzone-row={greySignal.kind}
+                              data-flash-greyzone-phase={greySignal.phase}
+                              data-flash-greyzone-rule={greySignal.matchedRule}
                             >
-                              {en ? ALLIANCE_GREYZONE_CHIP[greySignal.kind].en : ALLIANCE_GREYZONE_CHIP[greySignal.kind].ko}
-                            </span>
-                            <span
-                              className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
-                              style={{ borderColor: TERM_LINE, color: TERM_BODY, background: TERM_PANEL }}
-                              data-flash-greyzone-phase-chip={greySignal.phase}
-                            >
-                              {en ? ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].en : ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].ko}
-                            </span>
-                            <span className="font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
-                              {en ? ALLIANCE_GREYZONE_THEATER_LABEL[greySignal.theater].en : ALLIANCE_GREYZONE_THEATER_LABEL[greySignal.theater].ko}
-                            </span>
-                            {greySignal.relatedSymbols.map((symbol) => (
                               <span
-                                key={symbol}
-                                className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+                                className="border px-1 font-mono text-micro font-bold leading-[1.35]"
                                 style={{
-                                  borderColor: "rgba(245,158,11,0.5)",
-                                  color: "#f59e0b",
-                                  background: "rgba(245,158,11,0.10)",
+                                  borderColor: greyTone.border,
+                                  color: greySignal.phase === "triggered" ? "#02040a" : greyTone.color,
+                                  background: greySignal.phase === "triggered" ? "#ef4444" : greyTone.bg,
                                 }}
-                                data-flash-greyzone-symbol={symbol}
+                                data-flash-greyzone-chip={greySignal.kind}
                               >
-                                {symbol}
+                                {en ? ALLIANCE_GREYZONE_CHIP[greySignal.kind].en : ALLIANCE_GREYZONE_CHIP[greySignal.kind].ko}
                               </span>
-                            ))}
-                            <span className="text-micro leading-snug" style={{ color: TERM_MUTED }}>
-                              {en ? ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.en : ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.ko}
-                            </span>
-                            {greySignal.sourceUrl ? (
-                              <a
-                                href={greySignal.sourceUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="border px-1 font-mono text-micro leading-[1.35] transition-colors hover:border-cv-amber/60 hover:text-cv-amberText"
-                                style={{ borderColor: TERM_LINE, color: TERM_MUTED }}
-                                data-flash-greyzone-source
+                              <span
+                                className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+                                style={{ borderColor: TERM_LINE, color: TERM_BODY, background: TERM_PANEL }}
+                                data-flash-greyzone-phase-chip={greySignal.phase}
                               >
-                                {en ? "Original ↗" : "원문 ↗"}
-                              </a>
-                            ) : null}
-                            {marketLink ? (
-                              <a
-                                href={marketLink.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="max-w-full truncate border px-1 font-mono text-micro leading-[1.35]"
-                                style={{
-                                  borderColor: "rgba(245,158,11,0.5)",
-                                  color: "#f59e0b",
-                                  background: "rgba(245,158,11,0.08)",
-                                }}
-                                title={marketLink.question}
-                                data-flash-greyzone-market="polymarket"
-                              >
-                                Polymarket · {marketLink.question} ↗
-                              </a>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        {marketLink && onOpenMarket ? (
-                          <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-market-link>
-                            <PolymarketNewsLinkRow lang={lang} link={marketLink} onOpen={onOpenMarket} />
-                          </div>
-                        ) : null}
-                        {capexById.get(it.id) ? (
-                          <div className="pb-2 pl-3.5 pr-1.5" data-flash-capex-row>
-                            <CapexContextRow
-                              lang={lang}
-                              context={capexById.get(it.id)!}
-                              tickers={capexTickers}
-                              tone="terminal"
-                              maxTickers={6}
-                              onTicker={(symbol) => focusBreakingMarket({ symbol, at: it.at, title: it.title })}
-                              onFocus={(focus) => goToCapexFocus(it, focus.lat, focus.lng)}
-                            />
-                          </div>
-                        ) : null}
-                        {summary ? (
+                                {en ? ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].en : ALLIANCE_GREYZONE_PHASE_LABEL[greySignal.phase].ko}
+                              </span>
+                              <span className="font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
+                                {en ? ALLIANCE_GREYZONE_THEATER_LABEL[greySignal.theater].en : ALLIANCE_GREYZONE_THEATER_LABEL[greySignal.theater].ko}
+                              </span>
+                              {greySignal.relatedSymbols.map((symbol) => (
+                                <span
+                                  key={symbol}
+                                  className="border px-1 font-mono text-micro font-semibold leading-[1.35]"
+                                  style={{
+                                    borderColor: "rgba(245,158,11,0.5)",
+                                    color: "#f59e0b",
+                                    background: "rgba(245,158,11,0.10)",
+                                  }}
+                                  data-flash-greyzone-symbol={symbol}
+                                >
+                                  {symbol}
+                                </span>
+                              ))}
+                              <span className="text-micro leading-snug" style={{ color: TERM_MUTED }}>
+                                {en ? ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.en : ALLIANCE_GREYZONE_SYMBOL_NOTE_SHORT.ko}
+                              </span>
+                              {greySignal.sourceUrl ? (
+                                <a
+                                  href={greySignal.sourceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="border px-1 font-mono text-micro leading-[1.35] transition-colors hover:border-cv-amber/60 hover:text-cv-amberText"
+                                  style={{ borderColor: TERM_LINE, color: TERM_MUTED }}
+                                  data-flash-greyzone-source
+                                >
+                                  {en ? "Original ↗" : "원문 ↗"}
+                                </a>
+                              ) : null}
+                              {marketLink ? (
+                                <a
+                                  href={marketLink.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="max-w-full truncate border px-1 font-mono text-micro leading-[1.35]"
+                                  style={{
+                                    borderColor: "rgba(245,158,11,0.5)",
+                                    color: "#f59e0b",
+                                    background: "rgba(245,158,11,0.08)",
+                                  }}
+                                  title={marketLink.question}
+                                  data-flash-greyzone-market="polymarket"
+                                >
+                                  Polymarket · {marketLink.question} ↗
+                                </a>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {flashVideosById.get(it.id) ? (
+                            <FlashVideoChips videos={flashVideosById.get(it.id)!} en={en} />
+                          ) : null}
+                          {marketLink && onOpenMarket ? (
+                            <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-market-link>
+                              <PolymarketNewsLinkRow lang={lang} link={marketLink} onOpen={onOpenMarket} />
+                            </div>
+                          ) : null}
+                          {capexById.get(it.id) ? (
+                            <div className="pb-2 pl-3.5 pr-1.5" data-flash-capex-row>
+                              <CapexContextRow
+                                lang={lang}
+                                context={capexById.get(it.id)!}
+                                tickers={capexTickers}
+                                tone="terminal"
+                                maxTickers={6}
+                                onTicker={(symbol) => focusBreakingMarket({ symbol, at: it.at, title: it.title })}
+                                onFocus={(focus) => goToCapexFocus(it, focus.lat, focus.lng)}
+                              />
+                            </div>
+                          ) : null}
+                          {leaderHits.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
+                              <span className="font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
+                                {en ? "KEY FIGURE" : "핵심 인물"}
+                              </span>
+                              {leaderHits.map((hit) => (
+                                <Link
+                                  key={hit.leader.id}
+                                  href={leaderPanelHref(hit.leader.id)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`${en ? hit.leader.titleEn : hit.leader.titleKo} · ${en ? "opens in a new tab" : "새 탭에서 열기"}`}
+                                  className="border px-1 font-sans text-micro font-bold leading-[1.4] transition-colors hover:border-cv-amber/55 hover:text-cv-amberText"
+                                  style={{ borderColor: TERM_LINE, color: TERM_TEXT, background: TERM_PANEL }}
+                                >
+                                  {en ? hit.leader.nameEn : hit.leader.nameKo}
+                                </Link>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                        {hasDetail ? (
                           <div className="px-3.5 pb-1.5">
                             <button
                               type="button"
@@ -1503,26 +1644,6 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                 ? en ? "Collapse ▴" : "접기 ▴"
                                 : en ? "Summary ▾" : "요약 보기 ▾"}
                             </button>
-                          </div>
-                        ) : null}
-                        {leaderHits.length > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1 pb-2 pl-3 pr-1.5" data-flash-leaders>
-                            <span className="font-mono text-micro leading-none" style={{ color: TERM_MUTED }}>
-                              {en ? "KEY FIGURE" : "핵심 인물"}
-                            </span>
-                            {leaderHits.map((hit) => (
-                              <Link
-                                key={hit.leader.id}
-                                href={leaderPanelHref(hit.leader.id)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={`${en ? hit.leader.titleEn : hit.leader.titleKo} · ${en ? "opens in a new tab" : "새 탭에서 열기"}`}
-                                className="border px-1 font-sans text-micro font-bold leading-[1.4] transition-colors hover:border-cv-amber/55 hover:text-cv-amberText"
-                                style={{ borderColor: TERM_LINE, color: TERM_TEXT, background: TERM_PANEL }}
-                              >
-                                {en ? hit.leader.nameEn : hit.leader.nameKo}
-                              </Link>
-                            ))}
                           </div>
                         ) : null}
                       </div>

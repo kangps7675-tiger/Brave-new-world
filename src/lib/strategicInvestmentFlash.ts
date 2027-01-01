@@ -71,6 +71,10 @@ const SCALE_RE =
 const RUMOR_RE =
   /\b(?:rumou?rs?|reportedly|speculat\w*|could|might|would|weighs?|weighing|mulls?|mulling|consider(?:s|ing)?|explor(?:es?|ing)|in\s+(?:early\s+|preliminary\s+)?talks|preliminary|feasibility\s+study|proposals?|proposes?|proposed|drafts?|drafted|prepares?|preparing|applications?|apply|applying|sign[-\s]?ups?|expected\s+to|set\s+to|forecast\w*|outlook|preview|what\s+to\s+watch|what\s+if|analysis|explainer|explained|opinion|editorial|petition|lobby\w*|seeks?|seeking|urges?|urged|calls?\s+on|bills?\b|legislation|scraps?|scrapped|cancels?|cancel(?:ed|led)|halts?|halted|suspends?|suspended|delays?|delayed|shelves?|shelved|blocks?|blocked|rejects?|rejected|den(?:ies|ied)|protest\w*|oppos\w*|lawsuits?|sues?)\b|\bmay\s+(?:consider|build|invest|approve|fund|award|launch|expand|create|open|start|unveil|sign|get|win|take|face|see|be)\b|루머|설\s?가설|가능성|전망|예상|예정|검토|논의\s?(?:중|중인|하고|해|된다)|추진\s?(?:중|중인)|고려|계획\s?(?:중|중인)|구상|예고|우려|분석|관측|초안|제안|발의|입법|법안|기대감|수혜|테마주|설명|가이드|신청|접수|모집|철회|취소|중단|보류|반대|무산|불발|규제|소송|시위|갈등/i;
 
+/** 원전 재가동·가동 재개 — 새 투자가 아니라 설비 재가동 정책이다 */
+const NUCLEAR_RESTART_RE =
+  /\b(?:restart(?:s|ed|ing)?|resume[sd]?|re-?start(?:s|ed|ing)?|reopen(?:s|ed|ing)?|returns?\s+to\s+(?:service|operation|operations)|back\s+online|comes?\s+back\s+online)\b[^.]{0,40}\b(?:nuclear|reactor|plant|unit)\b|\b(?:nuclear|reactor|plant|unit)\b[^.]{0,40}\b(?:restart(?:s|ed|ing)?|resume[sd]?|reopen(?:s|ed|ing)?|back\s+online)\b|원전\s?(?:재가동|재운영)|원자로\s?(?:재가동|재운영)|가동\s?재개/i;
+
 /** 주가·지수 등락만 말하는 기사 — 투자 확정 소식이 아니라 시황이다 */
 const MARKET_REACTION_RE =
   /\b(?:shares?|stocks?|equities|index|indices|bourse\w*|nasdaq|s&p\s?500|dow\s+jones|kospi|kosdaq|nikkei|ftse|stoxx|wall\s+street|market\s+cap\w*|price\s+target\w*)\b|주가|증시|코스피|코스닥|나스닥|시가총액|목표주가|투자의견|반도체주|전력주|원전주|방산주|데이터\s?센터주|AI주|수혜주|대장주/i;
@@ -109,6 +113,8 @@ export function classifyStrategicInvestmentFlash(
   }
   // 루머·검토·전망·법안 발의·철회는 투자가 «된» 소식이 아니다
   if (RUMOR_RE.test(headline)) return null;
+  // 원전 재가동·가동 재개는 민간 설비 운영 정책이지 대형 투자가 아니다
+  if (NUCLEAR_RESTART_RE.test(headline)) return null;
 
   const kinds = (Object.keys(DOMAIN_RE) as StrategicInvestmentKind[]).filter((kind) =>
     DOMAIN_RE[kind].test(headline),

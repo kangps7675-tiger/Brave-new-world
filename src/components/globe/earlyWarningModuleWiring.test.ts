@@ -47,8 +47,8 @@ describe("① 통합 징후 타임라인 배선", () => {
   });
 
   it("GlobeDashboard 가 국영 피드(stateMedia)를 트레이더 상황판에 넘긴다", () => {
-    const dash = read("../GlobeDashboard.tsx");
-    expect(dash).toContain("stateMediaFeed={newsStreamPayload?.stateMedia ?? []}");
+    const dash = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
+    expect(dash).toContain("stateMediaFeed={newsStreamPayload?.stateMedia ?? EMPTY_LIST}");
   });
 });
 
@@ -98,7 +98,7 @@ describe("⑤ 충격파 아크 레이어 · proComparison", () => {
   });
 
   it("GlobeDashboard 는 선택된 사건(deskOpenId) 좌표가 있을 때만 아크를 굽고 해제 시 빈 컬렉션이다", () => {
-    const dash = read("../GlobeDashboard.tsx");
+    const dash = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     expect(dash).toContain("shockwaveArcsGeoJson({ lat: item.lat, lng: item.lng }, links.links)");
     expect(dash).toContain("if (deskOpenId == null) return { type: \"FeatureCollection\", features: [] };");
     expect(dash).toContain("shockwaveArcs: shockwaveArcsGeoJsonFc");

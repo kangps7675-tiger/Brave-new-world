@@ -7,6 +7,7 @@ import {
   type FlashPhysicalAnchor,
   type FlashPhysicalLookup,
 } from "@/lib/news/flashPhysical";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 속보 배지 물리 근거 — 화면 전체가 함께 쓰는 저장소.
@@ -120,8 +121,7 @@ export function useFlashPhysical(items: readonly StackItem[] | null | undefined)
   useEffect(() => {
     if (anchors.length === 0) return;
     requestFlashPhysical(anchors);
-    const t = setInterval(() => requestFlashPhysical(anchors), FLASH_PHYSICAL_REFRESH_MS);
-    return () => clearInterval(t);
+    return visibleInterval(() => requestFlashPhysical(anchors), FLASH_PHYSICAL_REFRESH_MS);
     // 같은 속보 묶음이면 다시 걸지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

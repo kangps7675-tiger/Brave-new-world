@@ -84,17 +84,17 @@ const EXERCISE_TITLE_RE = new RegExp(
   "i",
 );
 
-/** 핵·방사능 — 실험·경보·타격·원전 피격·방사능 유출, 그리고 «핵 위협» */
+/** 핵·방사능 — 실험·경보·타격·원전 피격·방사능 유출. «핵 위협·우려» 같은 전망은 뺀다 */
 const CRITICAL_NUCLEAR_RE = new RegExp(
   [
-    String.raw`\bnuclear\s?(?:test|tests|testing|alert|alerts|threat|strike|strikes|attack|attacks|detonation|explosion|blast)\b`,
+    String.raw`\bnuclear\s?(?:test|tests|testing|alert|alerts|strike|strikes|attack|attacks|detonation|explosion|blast)\b`,
     String.raw`\b(?:tactical\s+nuke|nuke\s+use|nuclear\s+weapons?\s+(?:use|used)|use\s+(?:of\s+)?(?:tactical\s+)?nuclear)\b`,
     String.raw`\bicbm\b.{0,24}\b(?:launch\w*|fired|test\w*)`,
     String.raw`\bdefcon\b`,
     String.raw`\bnuclear\s?(?:power\s?)?(?:plant|reactor|facility)\b.{0,40}\b(?:struck|hit|attacked|shelled|damaged|fire|explosion|exploded|meltdown|drone|missile|airstrike)\b`,
     String.raw`\b(?:radiation|radioactive)\s+(?:leak|release|emergency)\b`,
     String.raw`\bdirty\s+bomb\b|\bradiological\s+(?:attack|device|dispersal)\b`,
-    String.raw`핵\s?(?:실험|시험|경보|공격|타격|폭발|위협|위기|사용)`,
+    String.raw`핵\s?(?:실험|시험|경보|공격|타격|폭발|사용)`,
     String.raw`ICBM.{0,12}발사|DEFCON`,
     String.raw`(?:원전|원자력\s?발전소|핵\s?시설).{0,15}(?:타격|피격|공격|폭발|폭격|화재|공습|피폭)`,
     String.raw`방사능\s?(?:유출|누출)|방사선\s?(?:유출|누출)|더티\s?밤`,
@@ -138,7 +138,7 @@ const DIRECT_STRIKE_RE = new RegExp(
     String.raw`\b(?:missiles?|rockets?|drones?|bombs?|shells?|warplanes?|jets?)\s+(?:hit|hits|struck|slammed|destroyed|damaged|targeted)\b`,
     String.raw`\b(?:hit|hits|struck|strikes?|attacks?|shells?|bombs?)\b[^.]{0,30}\bwith\s+(?:airstrikes?|missiles?|drones?|glide\s?bombs?|bombs?|rockets?|shells?|artillery)\b`,
     String.raw`\b(?:hit|hits|struck|slammed)\s+by\s+(?:a\s+|an\s+|the\s+)?(?:missile|rocket|drone|bomb|shell|airstrike|air\s?strike|strike|artillery|warplane|jet|fighter\s?jet)\b`,
-    String.raw`\b(?:strikes?|struck|targeted)\b`,
+    // «strikes/struck/targeted» 맨낱말은 두지 않는다 — 무역·정치·경제 「타격」 기사가 초긴급이 된다.
     // 한국어 — 공습·폭격·포격·타격·피격·피폭
     String.raw`공습|폭격(?!기)|포격|정밀\s?타격|타격|피격|피폭|폭탄\s?투하|폭탄\s?세례`,
     String.raw`로켓\s?(?:공격|포격)|미사일\s?(?:공격|타격|피격|포격)|드론\s?(?:공격|타격|피격)`,
@@ -173,11 +173,10 @@ function isCriticalStrikeEvent(alert: CriticalMilitaryAlarmInput): boolean {
   if (SPEECH_OR_ARRESTS_RE.test(title)) return false;
   if (NEGOTIATION_TITLE_RE.test(title)) return false;
 
-  // 핵·방사능 — «핵 위협»도 여기서 잡는다(발언·훈련 필터를 먼저 통과한 제목만)
-  if (CRITICAL_NUCLEAR_RE.test(title)) return true;
-
-  // 아직 벌어지지 않았거나 가정·전망인 제목
+  // 핵·방사능 — 실험·경보·원전 피격·방사능 유출
+  // «예고·전망» 검사를 먼저 한다 — «North Korea's nuclear threat grows»·«이란 핵 위협 고조»는 사건이 아니다.
   if (NOT_YET_TITLE_RE.test(title)) return false;
+  if (CRITICAL_NUCLEAR_RE.test(title)) return true;
 
   // 전선 도시 함락·장악 — 기존 규칙 그대로
   if (isCityFallText(title, blob)) return true;

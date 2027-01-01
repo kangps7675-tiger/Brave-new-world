@@ -70,6 +70,38 @@ export const NIGHT_WATER_NAME_OPACITY_BY_ZOOM: unknown[] = [
 /** 야경 바탕 헤일로 폭 — 기본 1.0~1.4보다 얇게 둬 대비를 낮춘다 */
 export const NIGHT_PLACE_LABEL_HALO_WIDTH = 0.7;
 
+/**
+ * 국가명 라벨 레이어 id — OpenFreeMap Dark의 `place_country_*`, Liberty의 `label_country_*`.
+ * 2026-12-31 후속: 이집트·수단·카자흐스탄처럼 큰 나라 이름이 다크·지형 지도 양쪽에서 묻혔다.
+ *  - 다크(Dark): 기본 회색(101,101,101)에 어두운 halo라 어두운 바탕 위에서 거의 보이지 않고,
+ *    야경 모드에서는 불투명도 58%·halo 폭 0.7로 더 흐려져 있었다.
+ *  - 지형(Liberty): 기본 검정 글자 + 흰 halo 폭 1이라 위성 사진의 어두운 바다·야간 지역에서 묻혔다.
+ * 그래서 국가명만은 모드별로 밝은 글자·두터운 대비 halo·높은 불투명도로 따로 칠한다.
+ */
+export const COUNTRY_LABEL_LAYER_RE = /^(?:place_country|label_country)/;
+
+export function isCountryLabelLayerId(id: string): boolean {
+  return COUNTRY_LABEL_LAYER_RE.test(id);
+}
+
+/** 다크(인텔) 국가명 — 밝은 청회색 글자 + 짙은 남색 halo로 어두운 지구본·야경 불빛 위에서도 읽힌다 */
+export const COUNTRY_LABEL_DARK_PAINT = {
+  "text-color": "rgb(209, 220, 235)",
+  "text-halo-color": "rgba(2, 5, 10, 0.92)",
+  "text-halo-width": 1.9,
+  "text-halo-blur": 0.35,
+  "text-opacity": 0.92,
+} as const;
+
+/** 지형(위성) 국가명 — 사진 위에서 읽히게 밝은 아이보리 글자 + 어두운 halo */
+export const COUNTRY_LABEL_TERRAIN_PAINT = {
+  "text-color": "rgb(248, 246, 240)",
+  "text-halo-color": "rgba(3, 7, 13, 0.9)",
+  "text-halo-width": 1.9,
+  "text-halo-blur": 0.35,
+  "text-opacity": 0.96,
+} as const;
+
 /** 야경 바탕에서 글자 크기를 한 단계 낮춘다 (OpenFreeMap Dark 레이어 id 기준) */
 export const NIGHT_PLACE_LABEL_TEXT_SIZE: Record<string, unknown> = {
   place_country_major: ["interpolate", ["exponential", 1.4], ["zoom"], 0, 8.5, 3, 10, 4, 11.5],
@@ -122,12 +154,24 @@ export function applyBasemapPlaceLabelLanguage(
       map.setLayoutProperty(layer.id, "text-field", field);
       changed += 1;
 
+      const country = isCountryLabelLayerId(layer.id);
       if (opts.night) {
-        const opacity = layer.id === "water_name" ? NIGHT_WATER_NAME_OPACITY_BY_ZOOM : NIGHT_PLACE_LABEL_OPACITY;
-        map.setPaintProperty?.(layer.id, "text-opacity", opacity);
-        map.setPaintProperty?.(layer.id, "text-halo-width", NIGHT_PLACE_LABEL_HALO_WIDTH);
+        if (country) {
+          // 국가명은 야경 디밍에서 빼고 밝기·halo 대비를 살린 전용 페인트를 쓴다
+          for (const [name, value] of Object.entries(COUNTRY_LABEL_DARK_PAINT)) {
+            map.setPaintProperty?.(layer.id, name, value);
+          }
+        } else {
+          const opacity = layer.id === "water_name" ? NIGHT_WATER_NAME_OPACITY_BY_ZOOM : NIGHT_PLACE_LABEL_OPACITY;
+          map.setPaintProperty?.(layer.id, "text-opacity", opacity);
+          map.setPaintProperty?.(layer.id, "text-halo-width", NIGHT_PLACE_LABEL_HALO_WIDTH);
+        }
         const size = NIGHT_PLACE_LABEL_TEXT_SIZE[layer.id];
         if (size !== undefined) map.setLayoutProperty(layer.id, "text-size", size);
+      } else if (country) {
+        for (const [name, value] of Object.entries(COUNTRY_LABEL_TERRAIN_PAINT)) {
+          map.setPaintProperty?.(layer.id, name, value);
+        }
       }
     } catch {
       /* 스타일 교체 중이면 다음 style.load에서 다시 */

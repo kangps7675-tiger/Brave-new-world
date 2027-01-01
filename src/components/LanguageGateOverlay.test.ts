@@ -24,7 +24,12 @@ import {
   writeLandingSoundMuted,
 } from "@/components/LanguageGateOverlay";
 import { LANDING_LOOP_AUDIO_SRC } from "@/lib/landingLoopAudio";
-import { LANDING_VIDEO_DEFAULT_TIER, LANDING_VIDEO_TRACKS } from "@/lib/landingVideoQuality";
+import {
+  LANDING_HERO_IMAGE_FALLBACK_SRC,
+  LANDING_HERO_IMAGE_HEIGHT,
+  LANDING_HERO_IMAGE_WEBP_SRC,
+  LANDING_HERO_IMAGE_WIDTH,
+} from "@/lib/landingHeroImage";
 
 const read = (rel: string) => readFileSync(rel, "utf8");
 
@@ -34,7 +39,7 @@ function renderGate(lang: "ko" | "en" = "ko"): string {
   );
 }
 
-describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 블룸버그 터미널)", () => {
+describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블룸버그 터미널)", () => {
   it("기존 대화상자 계약(role·aria-modal·aria-labelledby·overflow-y-auto)을 유지한다", () => {
     const html = renderGate();
     expect(html).toContain('role="dialog"');
@@ -46,7 +51,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toMatch(/<h1[^>]*id="lang-gate-title"[^>]*>CrossCheckGlobe<\/h1>/);
   });
 
-  it("75vh(최소 580px) 첫 화면을 360° 지구본 영상이 채우고 아래에 SEC 00-A가 피크한다 — 무음·반복·인라인 자동재생 + 포스터", () => {
+  it("75vh(최소 580px) 첫 화면을 ISS(국제우주정거장) 시선의 지구 정지 컷이 채우고 아래에 SEC 00-A가 피크한다 — WebP + JPEG 폴백", () => {
     const html = renderGate();
     expect(html).toContain("data-landing-hero");
     expect(html).toContain("h-[75vh]");
@@ -54,16 +59,23 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     // 스크롤 커튼 — 히어로가 뒤에 sticky로 고정되고 본문이 위로 덮는다
     expect(html).toMatch(/<section[^>]*class="sticky top-0 z-0 h-\[75vh\] min-h-\[580px\][^"]*"[^>]*data-landing-hero/);
     expect(html).toContain("data-landing-curtain");
-    expect(html).toContain(`src="${LANDING_VIDEO_TRACKS[LANDING_VIDEO_DEFAULT_TIER].src}"`);
-    expect(html).toContain(`poster="${LANDING_GLOBE_POSTER_SRC}"`);
-    expect(html).toMatch(/<video[^>]*\bautoplay=""/i);
-    expect(html).toMatch(/<video[^>]*\bmuted=""/i);
-    expect(html).toMatch(/<video[^>]*\bloop=""/i);
-    expect(html).toMatch(/<video[^>]*\bplaysinline=""/i);
+    // 2026-12-31 승인 시안 — 360° 지구본 영상 대신 ISS 실사 정지 컷 한 장(WebP 71KB, JPEG 폴백은 <img src>)
+    expect(html).toContain("data-landing-iss-hero");
+    expect(html).toMatch(/srcset="\/media\/landing-iss-earth\.webp"/i);
+    expect(html).toContain('type="image/webp"');
+    expect(html).toContain(`src="${LANDING_HERO_IMAGE_FALLBACK_SRC}"`);
+    expect(html).toContain(`width="${LANDING_HERO_IMAGE_WIDTH}"`);
+    expect(html).toContain(`height="${LANDING_HERO_IMAGE_HEIGHT}"`);
+    expect(html).toMatch(/fetchpriority="high"/i);
+    expect(html).toContain(`alt=""`);
+    // 예전 360° 영상 히어로는 렌더되지 않는다 — 자동재생·디코더·9MB 전송이 첫 화면에서 사라졌다
+    expect(html).not.toContain("data-landing-globe-video");
+    expect(html).not.toContain("<video");
     expect(html).toContain("object-cover");
-    // 상·하단 가장자리만 살짝 어둡게 — 가운데 지구본을 덮는 비네트 카드 없음
+    // 상·하단 가장자리 스크림 + 왼쪽 아래 문구 자리 비네트 — 가운데 지구를 덮는 카드 없음
     expect(html).toContain("bg-gradient-to-b");
     expect(html).toContain("bg-gradient-to-t");
+    expect(html).toContain("radial-gradient(ellipse_62%_58%_at_0%_100%");
   });
 
   it("중앙을 가리는 큰 카드·아이브로우·3대 핵심 칩·스파크라인 HUD를 첫 화면에 두지 않는다", () => {
@@ -96,40 +108,43 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain("ACCESS / 01");
   });
 
-  it("히어로에 A안 「인프라, 분쟁, 시장. 한 화면에.」와 터미널 열기·3모드 둘러보기 버튼이 선다 — 고른 언어 하나만", () => {
+  it("히어로에 A안 「인프라, 전황, 시장. 한 화면에.」와 터미널 열기·4모드 둘러보기 버튼이 선다 — 고른 언어 하나만", () => {
     const koHtml = renderGate("ko");
-    expect(koHtml).toContain("인프라, 분쟁, 시장.");
+    expect(koHtml).toContain("인프라, 전황, 시장.");
     expect(koHtml).toContain("한 화면에.");
     expect(koHtml).toContain("지금 터미널 열기 (무료)");
-    expect(koHtml).toContain("3모드 둘러보기");
+    expect(koHtml).toContain("4모드 둘러보기");
     expect(koHtml).toContain("data-landing-hero-open");
     expect(koHtml).toContain("data-landing-hero-modes");
     // 히어로는 KO | EN 토글에서 고른 언어 하나만 — 두 언어를 위아래로 쌓지 않는다
     expect(koHtml).toContain('data-landing-hero-body');
     expect(koHtml).not.toContain("Infra. Conflict. Markets.");
     expect(koHtml).not.toContain("One screen.");
-    // 3모드 — 1 인프라 · 2 분쟁 · 3 시장
-    expect(koHtml).toContain("1 인프라");
-    expect(koHtml).toContain("2 분쟁");
-    expect(koHtml).toContain("3 시장");
-    // 3모드 둘러보기의 도착점 — 커튼 맨 위 SEC 00-A, 숫자는 코드에서 확인한 값
+    // 4모드 — 1 시장 · 2 예측 · 3 전황 · 4 인프라 (2027-01-01 4모드 재편 · 전황 개명)
+    expect(koHtml).toContain("1 시장 · 2 예측 · 3 전황 · 4 인프라");
+    expect(koHtml).toContain("2 예측");
+    expect(koHtml).toContain("3 전황");
+    expect(koHtml).toContain("4 인프라");
+    // 4모드 둘러보기의 도착점 — 커튼 맨 위 SEC 00-A, 숫자는 코드에서 확인한 값
     expect(koHtml).toContain('data-landing-section="three-views"');
     expect(koHtml).toContain(`id="${LANDING_VIEWS_ANCHOR_ID}"`);
     expect(koHtml).toContain("15분 봉 차트 월");
     expect(koHtml).toContain("S&amp;P 500 503종목");
     expect(koHtml).toContain("공식 LIVE 21곳");
     expect(LANDING_VIEWS_ANCHOR_ID).toBe("landing-views-title");
-    // SEC 00-A — 3 시장(트레이딩 월) 캡처가 맨 위 풀폭, 그 아래 1 인프라 · 2 분쟁 2열
-    expect((koHtml.match(/data-landing-view-card=/g) ?? []).length).toBe(3);
-    expect(koHtml.indexOf('data-landing-view-card="3"')).toBeGreaterThan(-1);
-    expect(koHtml.indexOf('data-landing-view-card="3"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="1"'));
+    // SEC 00-A — 1 시장(트레이딩 월) 캡처가 맨 위 풀폭, 그 아래 2 예측 · 3 전황 2열, 4 인프라 풀폭
+    expect((koHtml.match(/data-landing-view-card=/g) ?? []).length).toBe(4);
+    expect(koHtml.indexOf('data-landing-view-card="1"')).toBeGreaterThan(-1);
     expect(koHtml.indexOf('data-landing-view-card="1"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="2"'));
-    expect(LANDING_VIEW_CARD_ORDER).toEqual(["3", "1", "2"]);
+    expect(koHtml.indexOf('data-landing-view-card="2"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="3"'));
+    expect(koHtml.indexOf('data-landing-view-card="3"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="4"'));
+    expect(LANDING_VIEW_CARD_ORDER).toEqual(["1", "2", "3", "4"]);
     // 카드마다 실서버 캡처 <img> + 대체 텍스트
-    expect((koHtml.match(/data-landing-view-shot=/g) ?? []).length).toBe(3);
+    expect((koHtml.match(/data-landing-view-shot=/g) ?? []).length).toBe(4);
     expect(koHtml).toContain('src="/media/landing-view-markets.webp"');
-    expect(koHtml).toContain('src="/media/landing-view-infra.webp"');
+    expect(koHtml).toContain('src="/media/landing-view-prediction.webp"');
     expect(koHtml).toContain('src="/media/landing-view-conflict.webp"');
+    expect(koHtml).toContain('src="/media/landing-view-infra.webp"');
     // 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」
     expect(LANDING_VIEWS_COPY.ko.lead).toBe("속보는 넘치지만, 근거 있는 판단은 드물죠.");
     expect(LANDING_VIEWS_COPY.en.lead).toBe("Breaking news is everywhere. Grounded judgment is rare.");
@@ -143,7 +158,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(enHtml).toContain("Infra. Conflict. Markets.");
     expect(enHtml).toContain("One screen.");
     expect(enHtml).toContain("Open the terminal (free)");
-    expect(enHtml).toContain("See the 3 views");
+    expect(enHtml).toContain("See the 4 views");
     expect(enHtml).not.toContain("한 화면에.");
     expect(enHtml).toContain("Breaking news is everywhere. Grounded judgment is rare.");
     expect(enHtml).not.toContain("속보는 넘치지만");
@@ -157,7 +172,7 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain("LANDING_VIEWS_COPY");
   });
 
-  it("A안 히어로·3모드 문구의 숫자는 코드의 실제 수와 같다 — LIVE 21곳 · S&P 500 503종목 · 선물 19·옵션 6·중국 9타일", async () => {
+  it("A안 히어로·4모드 문구의 숫자는 코드의 실제 수와 같다 — LIVE 21곳 · S&P 500 503종목 · 선물 19·옵션 6·중국 9타일", async () => {
     const { OFFICIAL_LIVE_AUTO_CHANNELS } = await import("@/lib/traderLiveTv");
     const { SP500_CONSTITUENTS } = await import("@/lib/sp500");
     const { TRADER_WALL_MARKET_PANELS } = await import("@/lib/traderWall");
@@ -166,30 +181,34 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(OFFICIAL_LIVE_AUTO_CHANNELS).toHaveLength(21);
     expect(SP500_CONSTITUENTS).toHaveLength(503);
     expect(TRADER_WALL_MARKET_PANELS.map((panel) => panel.rows.length)).toEqual([19, 6, 9]);
-    expect([GLOBE_MODES.observe.labelKo, GLOBE_MODES.tactical.labelKo, GLOBE_MODES.trader.labelKo]).toEqual([
-      "인프라",
-      "분쟁",
-      "시장",
-    ]);
-    expect([GLOBE_MODES.observe.labelEn, GLOBE_MODES.tactical.labelEn, GLOBE_MODES.trader.labelEn]).toEqual([
-      "Infra",
-      "Conflict",
-      "Markets",
-    ]);
-    expect([GLOBE_MODES.observe.hotkey, GLOBE_MODES.tactical.hotkey, GLOBE_MODES.trader.hotkey]).toEqual([
+    expect([
+      GLOBE_MODES.observe.labelKo,
+      GLOBE_MODES.tactical.labelKo,
+      GLOBE_MODES.trader.labelKo,
+      GLOBE_MODES.prediction.labelKo,
+    ]).toEqual(["인프라", "전황", "시장", "예측"]);
+    expect([
+      GLOBE_MODES.observe.labelEn,
+      GLOBE_MODES.tactical.labelEn,
+      GLOBE_MODES.trader.labelEn,
+      GLOBE_MODES.prediction.labelEn,
+    ]).toEqual(["Infra", "Conflict", "Markets", "Prediction"]);
+    // 2027-01-01 필성 지시 — 4모드 재편: 1 시장 · 2 예측 · 3 전황 · 4 인프라
+    expect([GLOBE_MODES.trader.hotkey, GLOBE_MODES.prediction.hotkey, GLOBE_MODES.tactical.hotkey, GLOBE_MODES.observe.hotkey]).toEqual([
       "1",
       "2",
       "3",
+      "4",
     ]);
 
-    expect(LANDING_HERO_COPY.ko.titleLead).toBe("인프라, 분쟁, 시장.");
+    expect(LANDING_HERO_COPY.ko.titleLead).toBe("인프라, 전황, 시장.");
     expect(LANDING_HERO_COPY.ko.titleAccent).toBe("한 화면에");
     expect(LANDING_HERO_COPY.en.titleLead).toBe("Infra. Conflict. Markets.");
     expect(LANDING_HERO_COPY.en.titleAccent).toBe("One screen");
     expect(LANDING_HERO_COPY.ko.ctaOpen).toBe("지금 터미널 열기 (무료)");
     expect(LANDING_HERO_COPY.en.ctaOpen).toBe("Open the terminal (free)");
-    expect(LANDING_HERO_COPY.ko.ctaModes).toBe("3모드 둘러보기");
-    expect(LANDING_HERO_COPY.en.ctaModes).toBe("See the 3 views");
+    expect(LANDING_HERO_COPY.ko.ctaModes).toBe("4모드 둘러보기");
+    expect(LANDING_HERO_COPY.en.ctaModes).toBe("See the 4 views");
     expect(LANDING_HERO_COPY.ko.body).toContain(`공식 LIVE ${OFFICIAL_LIVE_AUTO_CHANNELS.length}곳`);
     expect(LANDING_HERO_COPY.ko.body).toContain(`S&P 500 ${SP500_CONSTITUENTS.length}종목`);
     // 유사투자자문업 선 — 매수·매도·수익 보장 뉘앙스 금지
@@ -198,16 +217,16 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
 
     for (const lang of ["ko", "en"] as const) {
       const views = LANDING_VIEWS_COPY[lang];
-      expect(views.items.map((item) => item.key)).toEqual(["1", "2", "3"]);
+      expect(views.items.map((item) => item.key)).toEqual(["1", "2", "3", "4"]);
       expect(views.items.map((item) => item.label)).toEqual(
-        lang === "ko" ? ["인프라", "분쟁", "시장"] : ["Infra", "Conflict", "Markets"],
+        lang === "ko" ? ["시장", "예측", "전황", "인프라"] : ["Markets", "Prediction", "Conflict", "Infra"],
       );
       for (const item of views.items) {
         expect(item.summary.trim().length).toBeGreaterThan(0);
         expect(item.alt.trim().length).toBeGreaterThan(0);
       }
     }
-    const markets = LANDING_VIEWS_COPY.ko.items.find((item) => item.key === "3")!;
+    const markets = LANDING_VIEWS_COPY.ko.items.find((item) => item.key === "1")!;
     expect(markets.summary).toContain(`선물 ${TRADER_WALL_MARKET_PANELS[0]!.rows.length}`);
     expect(markets.summary).toContain(`변동성 ${TRADER_WALL_MARKET_PANELS[1]!.rows.length}`);
     expect(markets.summary).toContain(`중국주식 ${TRADER_WALL_MARKET_PANELS[2]!.rows.length}타일`);
@@ -293,20 +312,31 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(css).toMatch(/\.landing-pipeline-dot--live\s*\{\s*animation:\s*none;/);
   });
 
-  it("영상 소리는 자동재생이 기본(켜짐 표시)이고 토글을 누르면 명시적 음소거로 바뀐다", () => {
+  it("배경음은 자동재생이 기본(켜짐 표시)이고 토글을 누르면 명시적 음소거로 바뀐다", () => {
     const html = renderGate();
     expect(html).toContain("data-landing-video-sound-toggle");
     // 2026-12-21 지시: 누를 때 켜지는 게 아니라 페이지 로드 자동재생이 기본 — SSR부터 켜짐 의도를 드러낸다
     expect(html).toContain('data-video-sound-state="on"');
     expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('aria-label="영상 소리 끄기"');
-    expect(html).toContain("영상 소리");
+    expect(html).toContain('aria-label="배경음 끄기"');
+    expect(html).toContain("배경음");
+    // 2026-12-31 PR #1397 후속 — 히어로가 정지 컷으로 바뀌어 토글 문구도 「영상 소리」 대신 「배경음」
+    expect(html).not.toContain("영상 소리");
+    // 영문 랜딩에서는 Background audio로 보인다
+    const htmlEn = renderGate("en");
+    expect(htmlEn).toContain("Background audio");
+    expect(htmlEn).toContain('aria-label="Turn background audio off"');
+    expect(htmlEn).not.toContain("영상 소리");
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("const [videoSoundOn, setVideoSoundOn] = useState(true);");
     // 2026-12-21: 모바일 웹 소리 100% 차단 — 모바일에서는 토글을 눌러도 「muted」로 접혀 있다
     expect(src).toContain('data-video-sound-state={videoSoundOn && !mobileAudioMuted ? "on" : "muted"}');
     expect(src).toContain("<SpeakerIcon muted={!videoSoundOn || mobileAudioMuted} />");
-    expect(src).toContain('aria-label={mobileAudioMuted ? "모바일에서는 영상 소리가 재생되지 않습니다" : videoSoundOn ? "영상 소리 끄기" : "영상 소리 켜기"}');
+    expect(src).toContain('"모바일에서는 배경음이 재생되지 않습니다"');
+    expect(src).toContain('"배경음 끄기"');
+    expect(src).toContain('"배경음 켜기"');
+    expect(src).toContain('{isEn ? "Background audio" : "배경음"}');
+    expect(src).not.toContain("영상 소리");
     expect(src).toContain("data-video-sound-mobile-blocked");
     expect(src).toContain("disabled={mobileAudioMuted}");
     expect(LANDING_VIDEO_VOLUME).toBe(0.4);
@@ -374,44 +404,32 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(html).toContain("6단 각주 심층보고서");
   });
 
-  it("모션 줄이기 설정과 무관하게 영상이 항상 무음 자동재생된다 — 정지 포스터로 멈추지 않는다", () => {
+  it("히어로 배경은 정지 컷이라 모션 줄이기 설정·자동재생 정책과 무관하게 늘 같은 장면이다 — 영상 요소를 렌더하지 않는다", () => {
     const html = renderGate();
-    expect(html).toContain("data-landing-globe-video");
+    expect(html).toContain("data-landing-iss-hero");
+    expect(html).not.toContain("data-landing-globe-video");
     expect(html).not.toContain("data-landing-globe-poster");
-    // 초기엔 metadata만 받고 재생 시작 시 tryPlay가 auto로 승격한다(렌더링 최적화 4차)
-    expect(html).toMatch(/<video[^>]*\bpreload="metadata"/i);
+    expect(html).not.toContain("<video");
     const src = read("src/components/LanguageGateOverlay.tsx");
-    expect(src).toContain('video.preload = "auto"');
-    expect(src).toContain('video.setAttribute("preload", "auto")');
-    // 모션 줄이기 분기로 영상을 정지 포스터로 바꿔치기하지 않는다(2026-12-20 지시)
-    expect(src).not.toContain("useReducedMotion");
-    expect(src).not.toContain("reducedMotion ? (");
-    expect(src).not.toContain("!reducedMotion ? (");
-    // 영상 소리 토글도 항상 보인다
+    // 영상 자동재생 훅·화질 티어 상태가 히어로에서 빠졌다(되돌리기용 `landingVideoQuality.ts`는 그대로 있다)
+    expect(src).not.toContain("useLandingVideoAutoplay");
+    expect(src).not.toContain("videoTier");
+    expect(src).not.toContain("landingVideoSrcForTier");
+    // 배경음 토글은 영상과 무관하게 항상 보인다
     expect(src).toContain("data-landing-video-sound-toggle");
+    expect(src).toContain("LandingLoopAudio");
   });
 
-  it("무음 자동재생을 속성과 명시적 play() 재시도로 보강한다 — <video>는 항상 무음이다", () => {
-    const src = read("src/components/LanguageGateOverlay.tsx");
-    // React는 muted를 프로퍼티로만 넣는다 → HTML 속성까지 박는다 (Safari·iOS·인앱 브라우저)
-    expect(src).toContain('el.setAttribute("muted", "")');
-    expect(src).toContain("el.defaultMuted = true;");
-    expect(src).toContain("el.playsInline = true;");
-    expect(src).toContain("video.setAttribute(\"muted\", \"\");");
-    expect(src).toContain("video.defaultMuted = true;");
-    // autoplay 속성에만 맡기지 않고 즉시·미디어 이벤트·가시성 복귀·첫 입력마다 다시 시도
-    expect(src).toContain("video.play()");
-    expect(src).toContain('"loadedmetadata"');
-    expect(src).toContain('"canplay"');
-    expect(src).toContain('"visibilitychange"');
-    expect(src).toContain('"pointerdown"');
-    expect(src).toContain('"touchstart"');
-    expect(src).toContain('video.addEventListener("pause", onPause)');
-    // 소리를 켜도 영상 요소는 절대 무음을 풀지 않는다 — 배경 음악은 Web Audio 무결점 루프가 맡는다
-    expect(src).toContain("const pinMuted = () => {");
-    expect(src).toContain("video.muted = true;");
-    expect(src).not.toContain("video.muted = !videoSoundOn");
-    expect(src).not.toContain("soundOnRef");
+  it("히어로 배경 이미지는 장식이라 스크린리더에서 숨기고 텍스트 대체를 두지 않는다", () => {
+    const html = renderGate();
+    const img = html.slice(html.indexOf("data-landing-iss-hero") - 600, html.indexOf("data-landing-iss-hero") + 40);
+    expect(img).toContain('aria-hidden="true"');
+    expect(img).toContain('decoding="async"');
+    expect(img).toContain("draggable=\"false\"");
+    // CSS background가 아니라 실제 <img>라 LCP로 잡히고 fetchpriority=high로 먼저 받는다
+    expect(html).toMatch(/<img[^>]*fetchpriority="high"[^>]*data-landing-iss-hero/i);
+    // source의 srcSet은 그대로 전달된다 — 브라우저는 대소문자를 구분하지 않고 img의 WebP를 먼저 고른다
+    expect(html).toMatch(/<source[^>]*srcSet="\/media\/landing-iss-earth\.webp"[^>]*type="image\/webp"/);
   });
 
   it("히어로 상단 바 정중앙에는 C안 엠블럼 심볼 하나만 단독으로 얹고, 이름은 좌상단에 둔다", () => {
@@ -582,8 +600,8 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(src).toContain('container.addEventListener("scroll", schedule, { passive: true })');
     expect(src).toContain('stage.style.setProperty("--landing-curtain"');
     expect(src).toContain("container.removeEventListener(\"scroll\", schedule)");
-    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 랜딩 언어 모드 + 영상 소리 토글 + 모바일 음소거 판별 + 화질 티어 + 라이브 파이프라인(활성 단계·모션 줄이기) 여섯뿐
-    expect((src.match(/useState(?:<[^>]*>)?\(/g) ?? []).length).toBe(6);
+    // 스크롤 핸들러에서 React 상태를 바꿔 리렌더하지 않는다 — useState는 랜딩 언어 모드 + 영상 소리 토글 + 모바일 음소거 판별 + 라이브 파이프라인(활성 단계·모션 줄이기) 다섯뿐 (영상 화질 티어는 히어로에서 빠졌다)
+    expect((src.match(/useState(?:<[^>]*>)?\(/g) ?? []).length).toBe(5);
     expect(src).not.toContain("setScroll");
     expect(src).not.toContain("scrollProgress");
     // 페이드아웃은 opacity·transform(합성 레이어)만 쓴다
@@ -662,19 +680,19 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(css).toContain(".landing-terminal-stack-card {\n    transform: none;\n    opacity: 1;");
   });
 
-  it("SEC 00-A는 상단 여백 pt-10으로 줄여 75vh 히어로 아래에서 제목과 3 시장 캡처 상단이 피크한다", () => {
+  it("SEC 00-A는 상단 여백 pt-10으로 줄여 75vh 히어로 아래에서 제목과 1 시장 캡처 상단이 피크한다", () => {
     const html = renderGate();
     const sectionTag = html.match(/<section[^>]*data-landing-section="three-views"[^>]*>/)?.[0] ?? "";
     expect(sectionTag).toContain("pt-10");
     expect(sectionTag).not.toContain("pt-20");
-    // 카드 — 3 시장 풀폭(가장 큰 히어로 카드) + 1 인프라 · 2 분쟁 2열(모바일 1열), 카드 전체가 누르면 onSelect(mode)
+    // 카드 — 1 시장 풀폭(가장 큰 히어로 카드) + 2 예측 · 3 전황 2열 + 4 인프라 풀폭(모바일 1열), 카드 전체가 누르면 onSelect(mode)
     expect(html).toContain('data-landing-views-cards');
     expect(html).toMatch(/grid-cols-1 gap-4 md:grid-cols-2/);
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("onOpen={() => onSelect(mode)}");
     expect(src).toContain("<LandingViewCard");
     // 캡처 위에 글자를 얹지 않는다 — 카드 안은 위 <img>만, 아래 어두운 단색 캡션 바(border-t + bg-[#060911])
-    expect((html.match(/data-landing-view-caption=/g) ?? []).length).toBe(3);
+    expect((html.match(/data-landing-view-caption=/g) ?? []).length).toBe(4);
     expect(html).toContain("border-t border-white/10 bg-[#060911]");
     expect(html.indexOf('data-landing-view-shot="3"')).toBeLessThan(html.indexOf('data-landing-view-caption="3"'));
     expect(src).not.toContain("pointer-events-none absolute inset-x-0 bottom-0");
@@ -683,6 +701,17 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
   });
 
   it("랜딩 미디어 자산이 public/media에 있고 워커 25MiB 상한 안에 있다", () => {
+    // 히어로 배경 — ISS 시선 지구 정지 컷(2026-12-31). WebP가 기본, JPEG는 폴백
+    expect(existsSync(`public${LANDING_HERO_IMAGE_WEBP_SRC}`)).toBe(true);
+    expect(existsSync(`public${LANDING_HERO_IMAGE_FALLBACK_SRC}`)).toBe(true);
+    const webpSize = statSync(`public${LANDING_HERO_IMAGE_WEBP_SRC}`).size;
+    const jpgSize = statSync(`public${LANDING_HERO_IMAGE_FALLBACK_SRC}`).size;
+    expect(webpSize).toBeGreaterThan(20_000);
+    // 예전 1080p 영상 한 장(9.2MB)보다 두 폴백을 합쳐도 200KB 아래 — 대역폭 부담을 최소화한다
+    expect(webpSize).toBeLessThan(120_000);
+    expect(jpgSize).toBeLessThan(160_000);
+    expect(webpSize + jpgSize).toBeLessThan(250_000);
+    // 되돌리기용 옛 영상 자산은 그대로 남아 있다
     expect(LANDING_GLOBE_VIDEO_SRC).toBe("/media/landing-globe-360.mp4");
     expect(LANDING_GLOBE_POSTER_SRC).toBe("/media/landing-globe-poster.jpg");
     expect(LANDING_LOOP_AUDIO_SRC).toBe("/media/landing-globe-360-loop.flac");
@@ -695,9 +724,11 @@ describe("LanguageGateOverlay — 360° 지구본 풀스크린 히어로(미니 
     expect(statSync(video).size).toBeLessThan(25 * 1024 * 1024);
     expect(statSync(loopAudio).size).toBeLessThan(25 * 1024 * 1024);
     expect(statSync(poster).size).toBeGreaterThan(10_000);
-    // SEC 00-A 실서버 캡처 3장 — 1600×900 WebP(품질 86), 카드 한 장당 400KB 미만
+    // SEC 00-A 실서버 캡처 4장 — 1600×900 WebP(품질 86), 카드 한 장당 400KB 미만
     for (const key of LANDING_VIEW_CARD_ORDER) {
-      expect(LANDING_VIEW_SHOT_SRC[key]).toBe(`/media/landing-view-${{ "1": "infra", "2": "conflict", "3": "markets" }[key]}.webp`);
+      expect(LANDING_VIEW_SHOT_SRC[key]).toBe(
+        `/media/landing-view-${{ "1": "markets", "2": "prediction", "3": "conflict", "4": "infra" }[key]}.webp`,
+      );
       const shot = `public${LANDING_VIEW_SHOT_SRC[key]}`;
       expect(existsSync(shot)).toBe(true);
       expect(statSync(shot).size).toBeGreaterThan(30_000);

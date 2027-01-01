@@ -43,6 +43,9 @@ import { polledDocsForFlash } from "@/lib/officialDocs/matchPolled";
 import { analysisForFlash } from "@/lib/analysis/match";
 import type { DossierStatus } from "@/lib/crossCheck/slotCopy";
 import { mediaFromPhotos, mediaFromVideo, type MediaSlot } from "@/lib/dossier/media";
+import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
+import { useFlashVideoPool } from "@/hooks/useFlashVideoPool";
+import { pickVideosForFlash } from "@/lib/news/flashVideoMatch";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
 import { useTr } from "@/hooks/useTr";
 import { EventScenarioBoard } from "@/components/globe/EventScenarioBoard";
@@ -1059,6 +1062,12 @@ export function ParchmentDossier({
 
   const tr = useTr([item.title], en ? "en" : "ko");
   const displayTitle = stripRawUrls(tr(item.title));
+  // 방송사 유튜브 영상 후보 — 속보 카드와 같은 규칙. 사건 파일이 열려 있는 동안만 목록을 받는다.
+  const videoPool = useFlashVideoPool(true);
+  const relatedVideos = useMemo(
+    () => pickVideosForFlash({ title: item.titleEn?.trim() || item.title, at: item.at }, videoPool),
+    [item.titleEn, item.title, item.at, videoPool],
+  );
   const footerSourceHref = safeHttpUrl(item.url ?? item.liveua?.sourceUrl ?? null);
   const catLabel =
     place === "ship"
@@ -1732,6 +1741,12 @@ export function ParchmentDossier({
                 )}
               </section>
               )}
+
+              {relatedVideos.length > 0 ? (
+                <section aria-label={en ? "Related video" : "관련 영상"} data-dossier-related-video>
+                  <FlashVideoChips videos={relatedVideos} en={en} tone="parchment" />
+                </section>
+              ) : null}
 
               {isSingleSourceFlash ? null : <SatelliteBeforeAfter item={item} en={en} />}
 

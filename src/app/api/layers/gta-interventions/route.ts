@@ -8,6 +8,11 @@
  *    호(arc) 변환은 클라이언트의 `gtaTradePaths.ts` 가 국가 중심점으로 수행한다.
  *
  * License: CC BY 4.0 — attribution 필드를 UI 에서 반드시 노출할 것.
+ *
+ * ⚠️ 상업 티어 게이트 — GTA 는 데이터(CC BY 4.0)와 별개로 서비스 약관이 비상업 이용만 허용한다.
+ *    `COMMERCIAL_TIER_ENABLED=true` 이고 상업 라이선스 허가 스위치(`GTA_COMMERCIAL_LICENSE_OK=true`)가
+ *    없으면 정적 파일을 읽지 않고 빈 응답(`reason: "license_required"`)으로 막는다.
+ *    @see src/lib/commercial/gtaGate.ts · docs/commercial-licensing.md
  */
 import { NextResponse } from "next/server";
 import { publicErrorMessage } from "@/lib/auth/clientIdentity";
@@ -15,7 +20,13 @@ import { cachedFetchJson } from "@/lib/apiCache";
 import { apiStubResponse } from "@/lib/apiStub";
 import { loadLocalJson } from "@/lib/localLayerData";
 import { GTA_ATTRIBUTION, type GtaIntervention } from "@/lib/gta";
-import { CDN_CACHE, publicCacheHeaders } from "@/lib/httpCacheHeaders";
+import {
+  GTA_COMMERCIAL_BLOCKED_NOTICE_KO,
+  GTA_LICENSE_REQUIRED_REASON,
+  isGtaCommercialPermitted,
+} from "@/lib/commercial/gtaGate";
+import { logApiRoute } from "@/lib/apiRouteLog";
+import { CDN_CACHE, NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +39,9 @@ type GtaPayload = {
   accessLevel?: "basic" | "full";
   count?: number;
   interventions?: GtaIntervention[];
+  available?: boolean;
+  reason?: string;
+  licenseNotice?: string;
 };
 
 const EMPTY: GtaPayload = { interventions: [], count: 0, accessLevel: "basic" };
@@ -41,6 +55,26 @@ async function loadGta(): Promise<GtaPayload> {
 export async function GET(request: Request) {
   const stub = apiStubResponse("gta-interventions", request);
   if (stub) return stub;
+
+  // 상업 티어 + GTA 상업 라이선스 허가 없음 — 정적 파일을 읽지 않고 빈 응답으로 막는다
+  if (!isGtaCommercialPermitted()) {
+    logApiRoute("/api/layers/gta-interventions", "warn", GTA_LICENSE_REQUIRED_REASON);
+    return NextResponse.json(
+      {
+        receivedAt: new Date().toISOString(),
+        cached: false,
+        fetchedAt: null,
+        accessLevel: null,
+        available: false,
+        reason: GTA_LICENSE_REQUIRED_REASON,
+        count: 0,
+        interventions: [],
+        attribution: GTA_ATTRIBUTION,
+        licenseNotice: GTA_COMMERCIAL_BLOCKED_NOTICE_KO,
+      },
+      { headers: NO_STORE_HEADERS },
+    );
+  }
 
   const url = new URL(request.url);
   const evaluation = url.searchParams.get("evaluation");

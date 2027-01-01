@@ -13,7 +13,7 @@ import { marketMacroCategoryLabel } from "@/lib/news/marketMacroNews";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { MoverNews } from "@/lib/marketMovers";
 import type { GlobeModeId } from "@/lib/globeModes";
-import { globeModeHotkeyFromEvent } from "@/lib/globeModes";
+import { GLOBE_MODES, GLOBE_MODE_IDS, globeModeHotkeyFromEvent } from "@/lib/globeModes";
 import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 import { zc } from "@/lib/uiStack";
 import { stressLevelColor, stressLevelLabel } from "@/lib/logisticsStress";
@@ -70,7 +70,7 @@ import { UnifiedPreEventTimelinePanel } from "@/components/globe/UnifiedPreEvent
  *
  * 값이 없으면 숫자를 지어내지 않고 「미확인」·「없음」으로 적는다. 투자 권유 표현은 쓰지 않는다.
  * 각 카드의 「지구본에서 위치 보기 →」는 관측/전술 모드로 돌아가 그 좌표로 날아간다.
- * 키 1 · 2 · 3 은 보드가 열려 있을 때도 바로 모드를 바꾼다(1·2로 나가면 보드가 닫힌다).
+ * 키 1 · 2 · 3 은 보드가 열려 있을 때도 바로 모드를 바꾼다(2·3으로 나가면 보드가 닫히고, 1은 트레이딩 월로).
  */
 
 const FOCUS_RING =
@@ -84,7 +84,7 @@ const MODE_CHIP =
 export type TraderBoardGlobeTarget = {
   lat: number;
   lng: number;
-  /** 돌아갈 지구본 모드 — 관측(1) 또는 전술(2) */
+  /** 돌아갈 지구본 모드 — 관측(2) 또는 전술(3) */
   mode: "observe" | "tactical";
   /** 함께 켜 둘 레이어(예: 해협은 물류 거점·해상 항로) */
   layers?: ReadonlyArray<keyof LayerPrefs>;
@@ -99,7 +99,7 @@ export type TraderSituationBoardDeepProps = {
   active?: boolean;
   /** 지구본으로 돌아가기(관측 모드) */
   onClose: () => void;
-  /** 1 관측 · 2 전술 · 3 트레이더 — 부모가 프리셋 적용·저장·주소 동기화를 맡는다 */
+  /** 1 트레이더 · 2 관측 · 3 전술 — 부모가 프리셋 적용·저장·주소 동기화를 맡는다 */
   onSelectMode: (mode: GlobeModeId) => void;
   /** 「지구본에서 위치 보기 →」 — 부모가 모드를 맞추고 그 좌표로 날아간다 */
   onViewOnGlobe: (target: TraderBoardGlobeTarget) => void;
@@ -123,7 +123,7 @@ export type TraderSituationBoardDeepProps = {
   onOpenMarketWindow: (category: "orderbook" | "prediction" | "macro", macroSection?: MacroDeskSection) => void;
   /** 좁은 화면(간이 뷰)이면 내부 패널도 compact로 */
   compact?: boolean;
-  /** 「트레이더 월」 단추·키 3 — 3단 트레이딩 월로 돌아간다 */
+  /** 「트레이더 월」 단추·키 1 — 3단 트레이딩 월로 돌아간다 */
   onOpenWall?: () => void;
   /**
    * 3키 트레이딩 월 첫 화면 아래에 이어 붙는 인라인 모드(2026-12-27 필성 「창 아래로 내리면서 볼 수 있었으면 좋겠어」).
@@ -133,11 +133,10 @@ export type TraderSituationBoardDeepProps = {
   embedded?: boolean;
 };
 
-const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
-  { id: "observe", key: "1", ko: "인프라", en: "Infra" },
-  { id: "tactical", key: "2", ko: "분쟁", en: "Conflict" },
-  { id: "trader", key: "3", ko: "시장", en: "Markets" },
-];
+/** 머리의 모드 단추 — 순서·번호·이름은 globeModes.ts 한 곳에서 온다(1 시장 · 2 예측 · 3 전황 · 4 인프라) */
+const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = GLOBE_MODE_IDS.map(
+  (id) => ({ id, key: GLOBE_MODES[id].hotkey, ko: GLOBE_MODES[id].labelKo, en: GLOBE_MODES[id].labelEn }),
+);
 
 /** 국영 피드 기본값 — 매 렌더 새 배열을 만들지 않는다 */
 const EMPTY_STATE_MEDIA_FEED: readonly NewsStreamItem[] = [];
@@ -242,7 +241,7 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
     return claimNonUrgentNotice("traderSituationBoard");
   }, [hidden, embedded]);
 
-  /** 키 1 · 2 · 3 — 관측·전술은 모드를 바꿔 지구본으로, 3(트레이더)은 트레이딩 월로 돌아간다. 인라인 모드는 부모가 듣는다 */
+  /** 키 1 · 2 · 3 — 2(관측)·3(전술)은 모드를 바꿔 지구본으로, 1(트레이더)은 트레이딩 월로 돌아간다. 인라인 모드는 부모가 듣는다 */
   useEffect(() => {
     if (hidden || embedded) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -373,11 +372,11 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
                     item.id === "trader"
                       ? onOpenWall
                         ? en
-                          ? "Back to the Markets view (key 3)"
-                          : "시장 화면으로 (키 3)"
+                          ? "Back to the Markets view (key 1)"
+                          : "시장 화면으로 (키 1)"
                         : en
-                          ? "Markets deep board (key 3)"
-                          : "시장 심층 보드 (키 3)"
+                          ? "Markets deep board (key 1)"
+                          : "시장 심층 보드 (키 1)"
                       : en
                         ? `Switch to ${item.en} mode (key ${item.key})`
                         : `${item.ko} 모드로 전환 (키 ${item.key})`
@@ -410,7 +409,7 @@ export const TraderSituationBoardDeep = memo(function TraderSituationBoardDeep({
                 type="button"
                 data-trader-board-wall
                 onClick={onOpenWall}
-                title={en ? "Back to the Markets view (key 3)" : "시장 화면으로 (키 3)"}
+                title={en ? "Back to the Markets view (key 1)" : "시장 화면으로 (키 1)"}
                 className={`${MODE_CHIP} border-cv-amber/60 bg-cv-amber/10 text-cv-amberText hover:border-cv-amber ${FOCUS_RING}`}
               >
                 <span aria-hidden>◂</span>

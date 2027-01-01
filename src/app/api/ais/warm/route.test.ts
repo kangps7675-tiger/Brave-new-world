@@ -78,6 +78,7 @@ beforeEach(() => {
   writeAisToD1.mockReset();
   writeAisToD1.mockImplementation(async (vessels: AisVessel[]) => vessels.length);
   vi.stubEnv("MARINETRAFFIC_API_KEY", "mt-test-key");
+  vi.stubEnv("MARINETRAFFIC_ENABLED", "1");
 });
 
 afterEach(() => {
@@ -87,6 +88,16 @@ afterEach(() => {
 });
 
 describe("POST /api/ais/warm 유료 가드", () => {
+  it("스위치가 없으면 키가 있어도 MarineTraffic 을 부르지 않는다", async () => {
+    vi.stubEnv("MARINETRAFFIC_ENABLED", "");
+    const fetchMock = vi.fn(async () => jsonResponse([MT_ROW]));
+    vi.stubGlobal("fetch", fetchMock);
+    const { POST } = await loadWithStore(fakeStore());
+    const body = (await (await POST(post())).json()) as { ok: boolean };
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(body.ok).toBe(false);
+  });
+
   it("가드 허용이면 shiptype 3회를 부르고 호출 수를 3으로 보고한다", async () => {
     vi.stubEnv("PAID_API_DAILY_CAP_MARINETRAFFIC", "10");
     const urls: string[] = [];

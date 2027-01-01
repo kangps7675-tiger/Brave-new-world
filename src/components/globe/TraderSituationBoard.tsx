@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { AisVessel } from "@/data/geoTypes";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -12,7 +12,7 @@ import type { MarketMacroEntry } from "@/lib/news/marketMacroNews";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
 import type { MoverNews } from "@/lib/marketMovers";
 import type { GlobeModeId } from "@/lib/globeModes";
-import { globeModeHotkeyFromEvent } from "@/lib/globeModes";
+import { GLOBE_MODES, GLOBE_MODE_IDS, globeModeHotkeyFromEvent } from "@/lib/globeModes";
 import { claimNonUrgentNotice } from "@/lib/nonUrgentNotices";
 import { zc } from "@/lib/uiStack";
 import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
@@ -99,16 +99,21 @@ const FOCUS_RING =
 const MODE_CHIP =
   "inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] transition motion-reduce:transition-none";
 
-const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = [
-  { id: "observe", key: "1", ko: "인프라", en: "Infra" },
-  { id: "tactical", key: "2", ko: "분쟁", en: "Conflict" },
-  { id: "trader", key: "3", ko: "시장", en: "Markets" },
-];
+/** 머리의 모드 단추 — 순서·번호·이름은 globeModes.ts 한 곳에서 온다(1 시장 · 2 예측 | 3 전황 · 4 인프라) */
+const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string; group: string }[] = GLOBE_MODE_IDS.map(
+  (id) => ({
+    id,
+    key: GLOBE_MODES[id].hotkey,
+    ko: GLOBE_MODES[id].labelKo,
+    en: GLOBE_MODES[id].labelEn,
+    group: GLOBE_MODES[id].group,
+  }),
+);
 
 export type TraderBoardGlobeTarget = {
   lat: number;
   lng: number;
-  /** 돌아갈 지구본 모드 — 관측(1) 또는 전술(2) */
+  /** 돌아갈 지구본 모드 — 관측(2) 또는 전술(3) */
   mode: "observe" | "tactical";
   /** 함께 켜 둘 레이어(예: 해협은 물류 거점·해상 항로) */
   layers?: ReadonlyArray<keyof import("@/lib/layerPrefs").LayerPrefs>;
@@ -123,7 +128,7 @@ export type TraderSituationBoardProps = {
   active?: boolean;
   /** 지구본으로 돌아가기(관측 모드) */
   onClose: () => void;
-  /** 1 관측 · 2 전술 · 3 트레이더 — 부모가 프리셋 적용·저장·주소 동기화를 맡는다 */
+  /** 1 트레이더 · 2 관측 · 3 전술 — 부모가 프리셋 적용·저장·주소 동기화를 맡는다 */
   onSelectMode: (mode: GlobeModeId) => void;
   /** FLASH [지도 ▸] — 전술 모드로 바꾸고 그 좌표로 날아간다(좌표가 없으면 onSelectMode만) */
   onViewOnGlobe?: (target: TraderBoardGlobeTarget) => void;
@@ -406,7 +411,7 @@ export function TraderSituationBoard({
     return claimNonUrgentNotice("traderSituationBoard");
   }, [hidden]);
 
-  /** 키 1 · 2 · ESC — 1·2는 모드를 바꿔 지구본으로, ESC는 지구본으로 즉시 복귀 */
+  /** 키 2 · 3 · ESC — 2·3은 모드를 바꿔 지구본으로, ESC는 지구본으로 즉시 복귀(1은 지금 화면이라 그대로) */
   useEffect(() => {
     if (hidden) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -484,7 +489,7 @@ export function TraderSituationBoard({
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-[1px] bg-cv-amber" />
           <span className="font-mono text-micro font-bold uppercase tracking-[0.14em] text-cv-termMuted">
-            CrossCheckGlobe / Mode 03
+            CrossCheckGlobe / Mode 01
           </span>
           <h1 className="font-mono text-meta font-bold uppercase tracking-[0.08em] text-cv-amberText">
             {en ? "Markets" : "시장"}
@@ -531,35 +536,48 @@ export function TraderSituationBoard({
           />
 
           <div role="group" aria-label={en ? "Switch mode" : "모드 전환"} className="flex items-center gap-1">
-            {MODE_BUTTONS.map((item) => {
+            {MODE_BUTTONS.map((item, index) => {
               const on = item.id === "trader";
+              const prev = index > 0 ? MODE_BUTTONS[index - 1] : null;
+              // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 전황·4 인프라) 사이에 가느다란 구분선
+              const divider =
+                prev && prev.group !== item.group ? (
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    data-trader-board-mode-divider
+                    className="mx-0.5 inline-block h-4 w-px shrink-0 bg-cv-termLine"
+                  />
+                ) : null;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-trader-board-mode={item.id}
-                  aria-pressed={on}
-                  onClick={() => onSelectMode(item.id)}
-                  title={
-                    item.id === "trader"
-                      ? en
-                        ? "Markets view (key 3)"
-                        : "시장 화면 (키 3)"
-                      : en
-                        ? `Switch to ${item.en} mode (key ${item.key})`
-                        : `${item.ko} 모드로 전환 (키 ${item.key})`
-                  }
-                  className={`${MODE_CHIP} ${
-                    on
-                      ? "border-cv-amber/70 bg-cv-amber/15 text-cv-amberText"
-                      : "border-cv-termLine bg-cv-termBg text-cv-text2 hover:border-cv-amber/50 hover:text-cv-termText"
-                  } ${FOCUS_RING}`}
-                >
-                  <kbd aria-hidden className="font-mono text-micro">
-                    {item.key}
-                  </kbd>
-                  <span>{en ? item.en : item.ko}</span>
-                </button>
+                <Fragment key={item.id}>
+                  {divider}
+                  <button
+                    type="button"
+                    data-trader-board-mode={item.id}
+                    aria-pressed={on}
+                    onClick={() => onSelectMode(item.id)}
+                    title={
+                      item.id === "trader"
+                        ? en
+                          ? "Markets view (key 1)"
+                          : "시장 화면 (키 1)"
+                        : en
+                          ? `Switch to ${item.en} mode (key ${item.key})`
+                          : `${item.ko} 모드로 전환 (키 ${item.key})`
+                    }
+                    className={`${MODE_CHIP} ${
+                      on
+                        ? "border-cv-amber/70 bg-cv-amber/15 text-cv-amberText"
+                        : "border-cv-termLine bg-cv-termBg text-cv-text2 hover:border-cv-amber/50 hover:text-cv-termText"
+                    } ${FOCUS_RING}`}
+                  >
+                    <kbd aria-hidden className="font-mono text-micro">
+                      {item.key}
+                    </kbd>
+                    <span>{en ? item.en : item.ko}</span>
+                  </button>
+                </Fragment>
               );
             })}
           </div>

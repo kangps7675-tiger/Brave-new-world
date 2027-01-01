@@ -13,6 +13,7 @@ import {
   selectAssetFlashCandidate,
   type AssetFlashMemoryEntry,
 } from "@/lib/assetFlashAlert";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 개별 자산 급등락 감시자 — `/api/stock-tickers`(무료 시세)만 본다(추가 유료 API 0원).
@@ -115,10 +116,11 @@ export function AssetFlashWatcher({
     };
 
     void pull();
-    const timer = window.setInterval(() => void pull(), REFRESH_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void pull(), REFRESH_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

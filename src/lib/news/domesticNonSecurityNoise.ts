@@ -239,6 +239,16 @@ const HISTORY_RE =
   /:\s*archives?\s*$|\b(?:archives? (?:show|reveal)s?|declassified (?:documents?|files?|papers?) (?:show|reveal)s?|on this day)\b|외교문서\s?공개/i;
 
 /**
+ * 38차 점검: Military Times의 쿠바 미사일 위기 역사 기사가 A급 속보로 맨 위에 올랐다.
+ * 이름난 과거 사건 + 회고 표지(몇 년 전·기념·되돌아보기·교훈·19xx년)가 함께 있으면 기록 기사다.
+ * 「…쿠바 미사일 위기 같은 대치」처럼 지금 일을 빗댄 기사는 회고 표지가 없어 걸리지 않는다.
+ */
+const HISTORIC_EVENT_RE =
+  /\b(?:cuban missile crisis|bay of pigs|pearl harbor|d-day|normandy landings?|battle of (?:midway|the bulge|stalingrad|inchon|chosin|dien bien phu)|tet offensive|gulf of tonkin|berlin airlift|able archer|yom kippur war|six[- ]day war|falklands war|iran hostage crisis|world war (?:i|ii|one|two)|ww(?:i|ii|1|2))\b|쿠바\s?미사일\s?위기|피그스\s?만|진주만|노르망디\s?상륙|인천\s?상륙|장진호|6\.25\s?전쟁|한국전쟁|베트남\s?전쟁|2차\s?(?:세계)?대전/i;
+const RETROSPECTIVE_CUE_RE =
+  /\b(?:\d{2,3}\s+years?\s+(?:ago|later|on|after)|anniversary|remember(?:ing|ed|s)?|looking back|look back|recalls?|recalled|historian|lessons?\s+(?:from|of)|untold|the day (?:the|we)|declassified|how\b[^.]{0,80}\b(?:nearly|almost|averted|ended)|(?:in|of)\s+(?:\w+\s+)?19[0-8]\d)\b|주년|년\s?전|회고|되돌아|돌아본|교훈|비화/i;
+
+/**
  * 낱말 풀이 기사 — 「Meaning of 'aazm', the Arabic word behind UAE's Year of Resilience」(The National 문화면, 18차 점검).
  * 요약에 「미국-이란 전쟁」이 붙어 군사 낱말 검사보다 먼저 본다.
  */
@@ -589,6 +599,8 @@ export function classifyDomesticNonSecurityNoise(
   // 낱말 풀이·옛 사건 사과 — 요약에 「전쟁」「쿠데타」가 붙어도 지금 일어난 안보 사건이 아니다(18차 점검)
   if (WORD_EXPLAINER_RE.test(t)) return "lifestyle";
   if (HISTORIC_APOLOGY_RE.test(t)) return "history";
+  // 38차 점검: 「nuclear war」 같은 군사 낱말이 붙은 과거 사건 회고 — 군사 낱말 검사보다 먼저 본다
+  if (HISTORIC_EVENT_RE.test(t) && RETROSPECTIVE_CUE_RE.test(t)) return "history";
   // 동물 구조·화석 발굴 — 「Tiny owl rescued … after New York car strike」의 strike, 「Jurassic Park」 같은 낱말이 군사 검사에 걸리기 전에 본다(19차 점검)
   if (ANIMAL_RESCUE_RE.test(t) || FOSSIL_RE.test(t)) return "lifestyle";
   if (CORPORATE_AWARD_RE.test(t)) return "lifestyle";

@@ -4,7 +4,7 @@ import {
   resolveDisconfirmLog,
   runDisconfirmPass,
 } from "@/lib/intelContract/disconfirmPass";
-import { conflictClusterToBundle } from "@/lib/intelContract/adapters/fromConflictCluster";
+import { conflictClusterToBundle, gateConflictCluster } from "@/lib/intelContract/adapters/fromConflictCluster";
 import type { ConflictEventCluster } from "@/lib/conflictEvents/types";
 
 describe("runDisconfirmPass", () => {
@@ -18,10 +18,23 @@ describe("runDisconfirmPass", () => {
     ).toEqual({ queried: false, hitCount: 0 });
   });
 
-  it("returns queried:true with zero hits on empty corpus", () => {
+  it("returns queried:false when corpus is empty — 뉴스 스트림 미로딩 공백을 «탐색함»으로 세지 않는다", () => {
     expect(
       runDisconfirmPass({ claimText: "Strike on Kharkiv", corpus: [] }),
-    ).toEqual({ queried: true, hitCount: 0 });
+    ).toEqual({ queried: false, hitCount: 0 });
+    // 뉴스 스트림이 아직 안 내려와 candidatesFromNewsLike(undefined) → []가 되어도 분리해 queried:false
+    expect(
+      runDisconfirmPass({
+        claimText: "Strike on Kharkiv",
+        corpus: candidatesFromNewsLike(undefined),
+      }),
+    ).toEqual({ queried: false, hitCount: 0 });
+    expect(
+      runDisconfirmPass({
+        claimText: "Strike on Kharkiv",
+        corpus: candidatesFromNewsLike([]),
+      }),
+    ).toEqual({ queried: false, hitCount: 0 });
   });
 
   it("counts opposing / retract language", () => {
@@ -127,5 +140,14 @@ describe("resolveDisconfirmLog + adapters", () => {
     });
     expect(withHits.disconfirmLog.queried).toBe(true);
     expect(withHits.disconfirmLog.hitCount).toBeGreaterThan(0);
+
+    // 빈 코퍼스([])는 미탐색과 같다 — G6가 «반대 히트 없음» 통과로 새지 않고 low 캡을 건다
+    const empty = gateConflictCluster(cluster, {
+      disconfirmCorpus: [],
+      nowMs: Date.parse("2026-10-03T14:00:00Z"),
+    });
+    expect(empty.bundle.disconfirmLog.queried).toBe(false);
+    expect(empty.grade).toBe("low");
+    expect(empty.reasons.find((r) => r.code === "G6")?.ok).toBe(false);
   });
 });

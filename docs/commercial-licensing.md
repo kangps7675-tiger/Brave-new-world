@@ -3,6 +3,8 @@
 > 정본: `src/data/sourceCatalog.ts` 의 `commercialUse` · `dataLicense` 필드
 > 게이트: `npm run verify:commercial` (빌드에서 자동 실행)
 > 코드: `src/lib/licensing/commercialGate.ts` · `src/lib/licensing/odblDataPolicy.ts`
+> 런타임 게이트(2026-12-29): `src/lib/commercial/gtaGate.ts` · `src/lib/commercial/audioLicenseGate.ts` · `src/lib/licensing/sipriPolicy.ts` · `src/lib/translateProviders.ts` · `src/lib/commercial/yahooFinanceNotice.ts`
+> CI 가드: `scripts/check-ops-guards.mjs`(`npm run verify:ops-guards`)
 
 ---
 
@@ -47,16 +49,18 @@
 
 ---
 
-## 현재 상태 (2026-07-31)
+## 현재 상태 (2026-12-29 `verify:commercial` 기준)
 
 | 구분 | 개수 | 유료 노출 |
 |------|------|----------|
-| `allowed` | 42 | ✅ 가능 |
-| `license-required` | 13 | ❌ 계약 필요 |
-| `prohibited` | 3 | ❌ 약관이 금지 |
-| `unknown` | 6 | ❌ 확인 전까지 차단 |
+| `allowed` | 77 | ✅ 가능 |
+| `license-required` | 20 | ❌ 계약 필요 |
+| `prohibited` | 0 | ❌ 약관이 금지 |
+| `unknown` | 16 | ❌ 확인 전까지 차단 |
 
-**유료화를 켜면 21개가 빌드를 막는다.**
+**유료화를 켜면 30개 레이어가 빌드를 막는다.** (2026-12-29 이전 31건 = 레이어 30 + SIPRI 1.
+SIPRI 1건은 아래 노란불 1의 런타임 가드로 내려갔다 — `verify:commercial:paid` 결과는
+문제 30건, 전부 `sourceCatalog.ts` 의 `commercialUse` 가 `allowed` 가 아닌 레이어다.)
 
 `unknown` 을 차단하는 건 의도적이다 — **"아직 안 알아봤다"와 "괜찮다"는 다르다.**
 
@@ -164,17 +168,83 @@ GDELT 계열 전부 · 분쟁구역 · 제재·무기금수
 
 ---
 
-## 비상업 소스 3종 — 유료 티어 차단 현황 (2026-12-26 코드 기준)
+## 비상업 소스 3종 — 유료 티어 차단 현황 (2026-12-29 코드 기준)
 
 | 소스 | 환경변수 | 쓰는 곳 | 유료 티어 런타임 차단 | 빌드 게이트 | 남은 일 |
 |---|---|---|---|---|---|
 | Global Fishing Watch 다크 선단 | `GFW_API_TOKEN` | `src/lib/globalFishingWatch.ts` → `/api/dark-fleet` | **있음** — `/api/dark-fleet` 이 `currentProductTier() === "paid"` 이면 `license_required` 로 빈 값을 돌려준다 | `gfw-dark-fleet`(license-required) — `verify:commercial:paid` 실패 | GFW 상업 계약(apis@globalfishingwatch.org) 전에는 유료 티어를 켜지 않는다 |
 | Open Waters AIS 익명 등급 | `OPENWATERS_AIS_API_KEY` | `workers/cron-ingest/src/openwatersAis.ts` | **있음(토큰 없을 때만)** — `COMMERCIAL_TIER_ENABLED=true` 이고 토큰이 없으면 익명 API를 부르지 않고 빈 결과와 오류 문구를 남긴다. 토큰이 있으면(유료·기여자 등급) 호출한다. 앱 쪽은 `layerPrefGate` 가 유료 티어에서 `showAis` 를 강제로 끈다(`ais` = license-required) | `ais`(license-required) — `verify:commercial:paid` 실패 | 상업 등급 토큰(Region $99/월·World $199/월 등)을 받기 전에는 유료 티어에서 AIS 꺼짐 |
-| Global Trade Alert 무역조치 | `GTA_API_KEY` | `scripts/fetch-gta-interventions.js` → `/api/layers/gta-interventions`(정적 JSON) | **없음** — `layerPrefGate.PREF_TO_LAYER_ID` 에 `showGtaInterventions` 가 없고 라우트에도 티어 검사가 없다. `opsChecks.gtaActive` 도 티어를 보지 않는다 | `gta-interventions`(license-required) — `verify:commercial:paid` 실패 | 유료화 전에 `PREF_TO_LAYER_ID` 에 `showGtaInterventions: "gta-interventions"` 매핑(또는 라우트 차단)을 넣거나 상업 라이선스를 문의한다(data@globaltradealert.org) |
+| Global Trade Alert 무역조치 | `GTA_API_KEY` | `scripts/fetch-gta-interventions.js` → `/api/layers/gta-interventions`(정적 JSON) | **있음 (2026-12-29 신규)** — `src/lib/commercial/gtaGate.ts`. 상업 티어에서 `GTA_COMMERCIAL_LICENSE_OK=true` 가 없으면 ① 수집 스크립트가 GTA API 를 부르지 않고 건너뛰고 ② 라우트가 정적 파일을 읽지 않고 `reason: "license_required"` 빈 응답을 돌려주며 ③ `layerPrefGate.PREF_TO_LAYER_ID` 의 `showGtaInterventions → gta-interventions` 매핑이 유료 티어에서 토글을 강제로 끄고 ④ `opsChecks.gtaActive` 가 false 가 된다 | `gta-interventions`(license-required) — `verify:commercial:paid` 실패 | 상업 라이선스 문의(data@globaltradealert.org) 전에는 `GTA_COMMERCIAL_LICENSE_OK` 를 켜지 않는다. 빌드 게이트는 `sourceCatalog.ts` 의 `commercialUse` 를 바꾸지 않는 한 남는다 |
 
-- 2026-12-26 `COMMERCIAL_TIER_ENABLED=true node scripts/verify-commercial-licensing.js` 결과: 문제 31건(SIPRI 스위치 1건 + 레이어 30건). `gta-interventions`·`gfw-dark-fleet`·`ais` 도 이 30건에 들어간다.
-- `scripts/ci-build.js` 는 `LICENSE_GATE_SKIP=1` 이 아니면 이 게이트를 그대로 부른다. 유료 티어를 켜면 위 31건을 정리하기 전까지 빌드가 막힌다.
-- GTA만 런타임 차단이 없다. 빌드 게이트를 우회하거나 유료 티어와 무료 티어를 한 배포에서 섞으면 GTA 레이어가 유료 화면에 남는다 — 유료화 첫 단추 전에 이 매핑 한 줄을 먼저 넣을 것.
+- 2026-12-26 `COMMERCIAL_TIER_ENABLED=true node scripts/verify-commercial-licensing.js` 결과: 문제 31건(SIPRI 스위치 1건 + 레이어 30건).
+- 2026-12-29 같은 명령 결과: **문제 30건(레이어 30건만)**. SIPRI 1건은 런타임 가드로 내려갔다(info 로 표시). 레이어 30건은 전부 `sourceCatalog.ts` 의 `commercialUse` 판정이라 이 PR에서 건드리지 않았다 — `sourceCatalog.ts` 는 PR #1381(`fix/drop-deepstate-marinetraffic`)이 수정 중이라 겹침을 피했다. **PR #1381 머지 후** `sourceCatalog.ts` 기준으로 재확인 필요.
+- `scripts/ci-build.js` 는 `LICENSE_GATE_SKIP=1` 이 아니면 이 게이트를 그대로 부른다. 유료 티어를 켜면 위 30건을 정리하기 전까지 빌드가 막힌다.
+- GTA 는 이제 런타임 차단이 있다(수집·서빙·토글·계기판 4곳). 그래도 빌드 게이트를 우회하거나 유료·무료 티어를 한 배포에서 섞는 경우를 위해 빌드 게이트의 `gta-interventions` 항목은 그대로 둔다.
+- 개별 소스의 런타임 가드가 사라지지 않게 `scripts/check-ops-guards.mjs`(`npm run verify:ops-guards`)가 GTA 게이트 배선을 검사한다.
+
+## 노란불 4종 — 상업화 전 정리 현황 (2026-12-29)
+
+상업 티어(`COMMERCIAL_TIER_ENABLED=true`, 클라이언트는 `NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED=true` 도 함께)에서
+아래 4가지는 런타임 게이트로 차단하거나, 차단하지 않는 이유를 명시했다. 허가 스위치는 **서면 허가·교체 전에는 켜지 않는다**.
+
+| 항목 | 무료 티어 | 상업 티어 + 허가 스위치 없음 | 허가 스위치 |
+|---|---|---|---|
+| 1. SIPRI 무기이전 (속보 「무기 이전 기록」 칸) | 켜짐 (`SIPRI_ARMS_EVIDENCE_ENABLED = true`) | **꺼짐** — `isSipriArmsEvidenceActive()` / `isSipriArmsLensActive()` 가 false. `/api/sipri/arms` 는 404 `{ error:"disabled", reason:"license_required" }`, 속보 카드·출처 패널 SIPRI 절 숨김 | `SIPRI_COMMERCIAL_LICENSE_OK=true` (클라이언트는 `NEXT_PUBLIC_SIPRI_COMMERCIAL_LICENSE_OK=true` 도) |
+| 2. Freesound CC BY-NC 5개 | 재생됨 | **재생·노출 안 함** — `/api/sound-stream` 이 403 `license_required`, 클라이언트 `useSoundStream` 은 요청도 하지 않음(무음), Freesound 자유 검색 결과에서 BY-NC 제외, 출처 패널 목록에서 제외 | `FREESOUND_NC_COMMERCIAL_LICENSE_OK=true` (또는 음원 교체) |
+| 3. Google Translate 비공식 `gtx` 폴백 | 공식 번역 키가 없을 때만 마지막 수단 | **호출 안 함** — `configuredProviders()` 가 `gtx` 를 넣지 않는다. 공식 키(DeepL·Google Cloud)가 없으면 번역하지 않고 원문을 둔다 | 없음 — 공식 API 전환 (DeepL·Google Cloud) |
+| 4. Yahoo Finance 시세 (`yahoo-finance2` · `query1.finance.yahoo.com`) | 사용 | **끄지 않음 (의도된 예외)** — 시장 보드가 Yahoo 에 의존해, 지금 게이트로 끄면 보드가 비어 버린다. 대신 `market-quotes-yahoo` · `market-quotes-sp500` 이 `license-required` 라 `verify:commercial:paid` 가 빌드를 막는다 | 없음 — 상업 전환 시 교체 (아래) |
+
+### 노란불 1 — SIPRI 런타임 가드
+
+- 코드: `src/lib/licensing/sipriPolicy.ts` 의 `isSipriCommercialBlocked()` · `isSipriArmsEvidenceActive()` · `isSipriArmsLensActive()`.
+- 컴포넌트는 원시 플래그(`SIPRI_ARMS_*_ENABLED`)를 직접 보지 않고 위 함수를 본다 — API 라우트(`src/app/api/sipri/arms/route.ts`), 속보 카드(`src/components/globe/SipriArmsRecord.tsx`), 출처 패널(`src/components/MethodologySourcesPanel.tsx`), 허브 네비(`src/data/hubNav.ts` · `hubBriefs.ts`), `GeopoliticsChrome.tsx` · `GlobeDashboard.tsx` · `AxisLinkChip.tsx`.
+- `scripts/verify-commercial-licensing.js` 는 `COMMERCIAL_TIER_ENABLED=true` 일 때 이 런타임 가드가 `sipriPolicy.ts` 에 남아 있는지 검사한다. 가드가 사라지면 예전처럼 빌드를 막는다.
+- 회귀 테스트: `src/lib/licensing/sipriPolicy.test.ts`.
+- 무료 티어는 지금처럼 속보 카드에 기록이 뜬다. 상업 라이선스를 받으면 `SIPRI_COMMERCIAL_LICENSE_OK=true` 로 연다.
+
+### 노란불 2 — Freesound CC BY-NC 5개
+
+`src/lib/commercial/audioLicenseGate.ts` 의 `NON_COMMERCIAL_AUDIO_EVENTS` 가 정본 목록이다(`src/lib/audioAttribution.ts` 의 `FREESOUND_ATTRIBUTIONS` 중 `CC-BY-NC` 항목과 1:1, 테스트가 대조).
+
+| eventId | Freesound | 저작자 | 라이선스 |
+|---|---|---|---|
+| `frontline-bombing` | #161806 | Timbre | CC BY-NC 4.0 |
+| `firms-exercise` | #612277 | Robinhood76 | CC BY-NC 4.0 |
+| `shipping-lane-sea` | #693576 | Philip_Goddard | CC BY-NC 4.0 |
+| `oil-gas-plant` | #58823 | ERH | CC BY-NC 4.0 |
+| `coal-mining` | #410422 | jb_stems | CC BY-NC 4.0 |
+
+- 서버: `src/app/api/sound-stream/route.ts` 가 상업 티어 + `FREESOUND_NC_COMMERCIAL_LICENSE_OK` 없음일 때 이 5개 `eventId` 를 403 `license_required` 로 막는다. `src/lib/freesound.ts` 는 검색 결과에서 BY-NC 라이선스 음원을 거르고, `resolvePreviewForEvent` 에서도 한 번 더 막는다.
+- 클라이언트: `src/hooks/useSoundStream.ts` 가 이 5개는 재생 요청 자체를 하지 않는다(무음). `src/components/MethodologySourcesPanel.tsx` 는 상업 티어에서 CC BY-NC 출처 항목을 목록에서 뺀다.
+- 회귀 테스트: `src/lib/commercial/audioLicenseGate.test.ts`.
+- 대체로 없애려면 CC0/CC BY 음원으로 교체하고 `NON_COMMERCIAL_AUDIO_EVENTS` · `FREESOUND_ATTRIBUTIONS` · `audioManifest.ts` 의 `note` 를 함께 고친다(테스트가 서로 어긋나면 실패).
+
+### 노란불 3 — gtx 폴백
+
+- 코드: `src/lib/translateProviders.ts` 의 `isTranslateCommercialTier()` · `freeFallbackEnabled()` · `configuredProviders()`.
+- 상업 티어에서는 `TRANSLATE_FREE_FALLBACK=on` 이어도 `gtx` 를 공급자 목록에 넣지 않는다. 공식 키가 없거나 실패하면 번역하지 않고 원문을 둔다(`ANTHROPIC` 은 `paid: true` 경로에서만, 공식 키 뒤에).
+- `src/lib/translateGuard.ts` 의 `#1375` 네거티브 캐시(`readSharedHeldForFlip` / `writeSharedHeldForFlip` · `heldForFlip`) 로직은 건드리지 않았다.
+- 회귀 테스트: `src/lib/translateProviders.test.ts` 의 「상업 티어 — 비공식 gtx 폴백 차단」.
+
+### 노란불 4 — Yahoo Finance (끄지 않음 · 교체 조건 명시)
+
+**현재 상태** — 시세 보드·차트·매크로가 Yahoo Finance 에 의존한다. 상업 티어에서도 일부로 끄지 않는다.
+
+| 모듈 | 부르는 곳 |
+|---|---|
+| `src/lib/stockTickersFetch.ts` | `yahoo-finance2` quote/chart → `/api/stock-tickers` |
+| `src/lib/sp500Quotes.ts` | `yahoo-finance2` quote → `/api/sp500-heatmap` |
+| `src/lib/stockHistory.ts` | `query1.finance.yahoo.com/v8/finance/chart` → `/api/stock-tickers/history` |
+| `src/lib/macroDeskSignals.ts` | `^MOVE` · `HG=F` · `GC=F` 일봉 → `/api/macro-desk` |
+| `src/lib/commodityPolymarketOverlay.ts` | 원자재 일봉 → 오버레이 |
+
+- 약관: Yahoo 이용약관은 개인·비상업 이용만 허락한다(`sourceCatalog.ts` 의 `market-quotes-yahoo` · `market-quotes-sp500` = `license-required`).
+- 상업 티어 런타임 차단은 **없다**(의도). `verify:commercial:paid` 가 이 두 레이어로 빌드를 막으므로 유료 출시 전 교체가 강제된다.
+- **상업화 전환 시 교체 필요 사항**
+  1. 매크로·금리·환율·유가: FRED(`FRED_API_KEY` 이미 사용 · 미 정부 퍼블릭 도메인, `src/lib/fred.ts`) 확대로 이관.
+  2. 주가·지수·선물: Databento·CME(`market-quotes-databento-cme`, license-required) 또는 상업 시세 라이선스 계약.
+  3. 라이선스 없이 Yahoo 를 유료 화면에 계속 쓰지 않는다.
+- 코드 기준: `src/lib/commercial/yahooFinanceNotice.ts` 가 기준(레이어 ID · 교체 원천 · 경고 주석 마커)을 들고, 위 5개 모듈 머리말에 `COMMERCIAL-WARNING(yahoo-finance)` 주석이 붙어 있다. `src/lib/commercial/yahooFinanceNotice.test.ts` 가 카탈로그 상태 · 주석 마커 · 이 문서 절을 고정한다.
 
 ## 유료화 전 최종 점검
 
@@ -199,10 +269,10 @@ npm run verify:data && npm test
 ## 수익화가 커지면 재검토할 것
 
 - **SIPRI** — 현재 shelve. fair use 는 **비상업 + 10% 미만** 둘 다 만족해야 한다.
-  유료화하면 비상업 요건이 깨진다. 로열티 경로가 약관에 명시돼 있다
-- **Freesound** — 음원마다 라이선스가 다르다. CC BY-NC 음원 색출 후 CC0 교체 필요
-- **Yahoo Finance** — ToS. `FRED_API_KEY` 가 이미 있으니 FRED(미 정부, 퍼블릭 도메인) 우선으로
-- **Google Translate 비공식** — 유료 API 로 전환
+  유료화하면 비상업 요건이 깨진다. 로열티 경로가 약관에 명시돼 있다. 상업 티어에서는 런타임 가드가 끈다(노란불 1).
+- **Freesound** — 음원마다 라이선스가 다르다. CC BY-NC 음원 5개는 상업 티어에서 런타임으로 막았다(노란불 2). CC0 교체 또는 상업 라이선스 확보.
+- **Yahoo Finance** — ToS(개인·비상업). 상업 티어에서 끄지 않았다 — `FRED_API_KEY` 가 이미 있으니 FRED(미 정부, 퍼블릭 도메인) 우선으로, 주가·지수는 Databento·CME 또는 상업 시세 라이선스로 교체(노란불 4).
+- **Google Translate 비공식** — 상업 티어에서는 gtx 폴백을 부르지 않는다(노란불 3). 유료 API(DeepL·Google Cloud)로 전환.
 - **무료 티어로 회피 불가** — CC 정의가 "directed towards commercial advantage" 라
   유료 전환을 유도하는 무료 티어도 상업 목적에 종속된 것으로 본다
 

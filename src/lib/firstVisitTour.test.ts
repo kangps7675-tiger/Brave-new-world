@@ -115,10 +115,10 @@ describe("FIRST_VISIT_TOUR_STEPS chrome alignment", () => {
     for (const label of ["확인", "유력", "단독 보도", "자료 없음"]) expect(body).toContain(label);
   });
 
-  it("names the three modes and their keys (ko)", () => {
+  it("names the four modes and their keys (ko)", () => {
     const step = FIRST_VISIT_TOUR_STEPS.find((s) => s.id === "mode")!;
     const { body } = tourStepCopy(step, "ko");
-    for (const label of ["인프라", "분쟁", "시장", "1·2·3"]) expect(body).toContain(label);
+    for (const label of ["예측", "인프라", "전황", "시장", "1·2·3·4"]) expect(body).toContain(label);
   });
 
   it("has no emoji in tour copy", () => {

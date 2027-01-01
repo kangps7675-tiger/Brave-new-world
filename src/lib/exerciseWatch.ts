@@ -14,7 +14,12 @@ import {
   theaterFromExerciseCoords,
 } from "@/lib/militaryExercises";
 import { findExercisePlace } from "@/lib/exerciseGeoIndex";
-import type { ExerciseArticleCandidate } from "@/lib/exerciseReports";
+import {
+  hasExerciseEventCue,
+  hasExerciseName,
+  isExerciseAnalysisOrGearTitle,
+  type ExerciseArticleCandidate,
+} from "@/lib/exerciseReports";
 
 /** 발행처가 정부·군이면 공식 발표로 본다. */
 const OFFICIAL_PUBLISHER =
@@ -22,17 +27,18 @@ const OFFICIAL_PUBLISHER =
 
 /** 공식은 아니어도 사실 보도로 신뢰하는 매체 — 단독 보도라도 사건으로 올린다. */
 const TRUSTED_PUBLISHER =
-  /연합뉴스|뉴시스|뉴스1|KBS|MBC|SBS|YTN|JTBC|한국일보|경향신문|국민일보|서울신문|한겨레|조선일보|중앙일보|동아일보|매일경제|한국경제|VOA|RFA|자유아시아|Reuters|로이터|Associated Press|\bAP\b|AFP|BBC|Al Jazeera|DW|Newsweek|Defense News|Janes|South China Morning Post|\bSCMP\b|Focus Taiwan|Taipei Times|Anadolu|Indo-Pacific Defense FORUM|\bNHK\b|Kyodo|교도통신|\bRti\b|인민망|신화통신|Xinhua|Global Times/i;
+  // 38차 점검: 미 군사 전문지·영문 통신·러시아 국영 통신 단독 보도가 신뢰 관문에서 빠졌다 — 데스크가 분명한 곳을 더한다
+  /Military Times|Navy Times|Army Times|Air Force Times|Marine Corps Times|Stars and Stripes|USNI News|Breaking Defense|The War Zone|Naval News|Military\.com|Air & Space Forces|Defense One|Yonhap|Korea Herald|Korea JoongAng Daily|Korea Times|Japan Times|Nikkei|CNN|New York Times|Washington Post|Wall Street Journal|Bloomberg|Financial Times|Guardian|TASS|RIA Novosti|Interfax|CGTN|China Daily|Taiwan News|Kyiv Independent|Ukrinform|연합뉴스|뉴시스|뉴스1|KBS|MBC|SBS|YTN|JTBC|한국일보|경향신문|국민일보|서울신문|한겨레|조선일보|중앙일보|동아일보|매일경제|한국경제|VOA|RFA|자유아시아|Reuters|로이터|Associated Press|\bAP\b|AFP|BBC|Al Jazeera|DW|Newsweek|Defense News|Janes|South China Morning Post|\bSCMP\b|Focus Taiwan|Taipei Times|Anadolu|Indo-Pacific Defense FORUM|\bNHK\b|Kyodo|교도통신|\bRti\b|인민망|신화통신|Xinhua|Global Times/i;
 
 /** 훈련 기사지만 지도에 올릴 사건이 아닌 것 — 민간 대응 훈련·행사·사고 처리 */
 const CIVIL_DRILL =
   /소방|경찰|방재|화재|감염병|전염병|금융|은행|전력|터널|지진|태풍|폭설|폭우|민방위|구급|인신매매|마약|밀수|보이스피싱|사이버|랜섬|선거|입시|취업|행군|군사학과|학원|체험|견학|캠프|박람회|전시회|fire\s*(?:safety|chief|department)|police|traffic|holiday/i;
-/** 해설·논평·인터뷰 — 사건 보도가 아니다 */
+/** 해설·논평·인터뷰 — 사건 보도가 아니다. `how`·`what … reveals/shows/signal`·`takeaways`·한국어 분석 표지를 포함한다. */
 const ANALYSIS =
-  /분석|전망|논평|사설|칼럼|인터뷰|기고|해설|우려|비판|반발|논란|비난|질문|왜\s|이유는|어떻게|무엇을|특집|기획기사|오피니언|\banalysis\b|\bopinion\b|\bexplainer\b|\bwhat to know\b|\bwhy\b/i;
-/** 판매·도입·개발 소식 — 훈련이 아니다 */
+  /분석|전망|논평|사설|칼럼|인터뷰|기고|해설|우려|비판|반발|논란|비난|질문|왜\s|이유는|어떻게|무엇을|비결|역량|시사점|특집|기획기사|오피니언|\banalysis\b|\bopinion\b|\bexplainer\b|\bexplained\b|\bwhat to know\b|\bwhy\b|\bhow\b|\bwhat\b[^?]{0,100}?\b(?:reveals?|shows?|signals?|means?|spells?|tells)\b|\bcould mean\b|\btakeaways?\b|\bimplications?\b/i;
+/** 판매·도입·계약·예산 — 훈련이 아니다 (장비·시스템 낱말은 isExerciseAnalysisOrGearTitle이 훈련 동사 동반 여부까지 본다) */
 const PROCUREMENT =
-  /수출|도입|구매|계약|양산|납품|판매|현대화\s*사업|개발\s*완료|\bsale\b|\bdeal\b|\bcontract\b|\bprocure/i;
+  /수출|도입|구매|계약|양산|납품|판매|예산|조달|현대화\s*사업|개발\s*완료|\bsale\b|\bdeal\b|\bcontract\b|\bprocure|\bbudget\b/i;
 /** 계획·검토 단계 — 공식 발표가 아니면 지도에 올리지 않는다 */
 const PLAN_ONLY =
   /전환할|계획|검토|논의|추진|방침|예고|할 것|하겠|겠다|\bplans?\b|\bplanning\b|\bweighs\b|\bconsider|\bto oust\b/i;
@@ -57,11 +63,14 @@ export function cleanExerciseHeadline(title: string): string {
 export function isMapWorthyExerciseHeadline(title: string): boolean {
   const text = title.trim();
   if (text.length < 8) return false;
-  if (!DRILL_WORD.test(text)) return false;
-  if (!MILITARY_WORD.test(text)) return false;
+  const named = hasExerciseName(text);
+  if (!DRILL_WORD.test(text) && !named) return false;
+  if (!MILITARY_WORD.test(text) && !named) return false;
   if (CIVIL_DRILL.test(text)) return false;
   if (ANALYSIS.test(text)) return false;
   if (PROCUREMENT.test(text)) return false;
+  if (isExerciseAnalysisOrGearTitle(text)) return false;
+  if (!hasExerciseEventCue(text)) return false;
   if (text.endsWith("?")) return false;
   return true;
 }
@@ -205,13 +214,24 @@ export function deriveWatchedExercises(
     const blob = `${title} ${primary.summary ?? ""}`;
     const place = findExercisePlace(blob);
     if (!place) continue;
-    if (overlapsExisting(place.lat, place.lng, title, opts.existing)) continue;
+    // 국가 단위 지명은 나라 정중앙(예: 중국 32.0, 110.0)일 뿐 훈련 장소가 아니다 —
+    // 마커 좌표로는 쓰지 않는다. 다만 38차 점검: 중·러 합동훈련 같은 실제 소식까지 버려 훈련 0건이 됐다.
+    // 좌표 없이 「위치 미상」으로 목록에만 남긴다(지도 마커는 좌표가 있어야 그려진다).
+    const countryOnly = place.precision === "country";
+    if (
+      countryOnly
+        ? (opts.existing ?? []).some((ex) => jaccard(titleTokens(ex.title), titleTokens(title)) >= 0.3)
+        : overlapsExisting(place.lat, place.lng, title, opts.existing)
+    )
+      continue;
+    const lat = countryOnly ? null : place.lat;
+    const lng = countryOnly ? null : place.lng;
 
     const announcedAt = Number.isFinite(Date.parse(primary.pubDate))
       ? new Date(Date.parse(primary.pubDate)).toISOString()
       : ingestedAt;
     const actors = inferActorsFromText(blob);
-    const domain = inferExerciseDomain(blob, place.domain);
+    const domain = inferExerciseDomain(blob, place.domain ?? null);
     const sources = ordered.slice(0, 4).map((item) => ({
       name: item.publisher?.trim() || "뉴스 보도",
       url: item.link,
@@ -224,13 +244,13 @@ export function deriveWatchedExercises(
       summary: primary.summary?.trim() || null,
       performer: null,
       exerciseKind: official ? "official_statement" : "news_reported",
-      locationLabel: place.labelKo,
+      locationLabel: countryOnly ? `${place.labelKo} (정확한 위치 미상)` : place.labelKo,
       domain,
       actors,
       coalition: inferCoalition(actors),
       theater: theaterFromExerciseCoords(place.lat, place.lng),
-      lat: place.lat,
-      lng: place.lng,
+      lat,
+      lng,
       geojson: null,
       startsAt: planOnly ? null : dateOnly(primary.pubDate),
       endsAt: null,

@@ -883,6 +883,8 @@ const UI = {
   intelSheetNews: { ko: "Tier별 뉴스 · 분석", en: "Tier news · analysis" },
   /** 2026-12-26 하단 서랍 — 상위 탭 4개(트레이딩·시그널·자료·보고서·원문)와 안쪽 알약 */
   intelDrawerHandle: { ko: "시그널 · 원문", en: "Signal · Original" },
+  intelDrawerFlashTab: { ko: "속보", en: "Flash" },
+  intelDrawerFlashTitle: { ko: "읽은 속보", en: "Read flashes" },
   intelDrawerTradingTab: { ko: "트레이딩", en: "Trading" },
   intelDrawerSignalTab: { ko: "시그널", en: "Signal" },
   intelDrawerReportsTab: { ko: "자료·보고서", en: "Data · Reports" },

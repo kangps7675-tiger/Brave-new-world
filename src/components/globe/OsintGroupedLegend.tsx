@@ -167,7 +167,8 @@ export function OsintGroupedLegendView({
   onDetail,
 }: OsintGroupedLegendViewProps) {
   const overall = osintOverallCounts(prefs);
-  const chipLabel = en ? `LEGEND ${overall.on}/${overall.total}` : `범례 ${overall.on}/${overall.total}`;
+  /** 암호 같은 「범례 32/121」 대신 사람 말로 — 「전체 레이어 · 켜진 표시 32개」 */
+  const chipLabel = en ? `All layers · shown ${overall.on}` : `전체 레이어 · 켜진 표시 ${overall.on}개`;
   const detailItem =
     detailId != null ? OSINT_LAYER_ITEMS.find((item) => item.id === detailId) ?? null : null;
   const detailDesc = detailItem
@@ -213,15 +214,23 @@ export function OsintGroupedLegendView({
             compact ? "w-[min(21rem,calc(100vw-1rem))]" : "w-[19.5rem]"
           }`}
         >
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-2.5 py-1.5">
-            <span className="font-mono text-micro font-bold uppercase tracking-[0.14em] text-white/90">
-              {en ? "LEGEND" : "범례"}
+          <header className="flex shrink-0 flex-col gap-0.5 border-b border-white/10 px-2.5 py-1.5">
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-mono text-micro font-bold uppercase tracking-[0.14em] text-white/90">
+                {en ? "LEGEND" : "범례"}
+              </span>
+              <span
+                data-osint-legend-total
+                className="font-mono text-micro tabular-nums text-[#ff6a2b]"
+              >
+                {overall.on} / {overall.total}
+              </span>
             </span>
-            <span
-              data-osint-legend-total
-              className="font-mono text-micro tabular-nums text-[#ff6a2b]"
-            >
-              {overall.on} / {overall.total}
+            {/* 이 창이 뭘 보여 주는지 1줄 안내 */}
+            <span data-legend-guide className="font-sans text-micro leading-snug text-white/55">
+              {en
+                ? `All ${overall.total} layers in one list. Only the ones switched on are drawn on the globe.`
+                : `전체 ${overall.total}개 레이어 목록입니다. 켜진 것만 지구본에 그려지고, 여기서 하나씩 켜고 끕니다.`}
             </span>
           </header>
 

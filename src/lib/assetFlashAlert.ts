@@ -124,15 +124,15 @@ const URANIUM: AssetFlashRule[] = [
 ];
 
 const FX: AssetFlashRule[] = [
-  { symbol: "KRW=X", cls: "fx", dailyPct: 0.8, tickPct: 0.3 },
-  { symbol: "JPY=X", cls: "fx", dailyPct: 0.8, tickPct: 0.3 },
-  { symbol: "DX-Y.NYB", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
-  { symbol: "CNY=X", cls: "fx", dailyPct: 0.5, tickPct: 0.2 },
-  { symbol: "TWD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
-  { symbol: "EURUSD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
-  { symbol: "GBPUSD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
-  { symbol: "CHF=X", cls: "fx", dailyPct: 0.6, tickPct: 0.25 },
-  { symbol: "AUDUSD=X", cls: "fx", dailyPct: 0.8, tickPct: 0.3 },
+  { symbol: "KRW=X", cls: "fx", dailyPct: 0.8, tickPct: 0.8 },
+  { symbol: "JPY=X", cls: "fx", dailyPct: 0.8, tickPct: 0.8 },
+  { symbol: "DX-Y.NYB", cls: "fx", dailyPct: 0.6, tickPct: 0.6 },
+  { symbol: "CNY=X", cls: "fx", dailyPct: 0.5, tickPct: 0.5 },
+  { symbol: "TWD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.6 },
+  { symbol: "EURUSD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.6 },
+  { symbol: "GBPUSD=X", cls: "fx", dailyPct: 0.6, tickPct: 0.6 },
+  { symbol: "CHF=X", cls: "fx", dailyPct: 0.6, tickPct: 0.6 },
+  { symbol: "AUDUSD=X", cls: "fx", dailyPct: 0.8, tickPct: 0.8 },
 ];
 
 const INDEX: AssetFlashRule[] = [
@@ -270,7 +270,8 @@ export function selectAssetFlashCandidate(
     if (price != null && typeof prev === "number" && Number.isFinite(prev) && prev > 0) {
       tickPct = ((price - prev) / prev) * 100;
     }
-    let shortHit = tickPct != null && Math.abs(tickPct) >= rule.tickPct;
+    // 환율은 직전 폴링 대비 0.2~0.3% 변동이 일중 정상 흐름 안이다 — short(직전 관측 대비)는 쓰지 않고 전일 대비만 본다.
+    let shortHit = rule.cls !== "fx" && tickPct != null && Math.abs(tickPct) >= rule.tickPct;
 
     // 핵심 기업 주식 23개사(방산·반도체·에너지·해운) — 자잘한 단기 등락 신호를 무시한다.
     // 일간 |1d| ≥ 4.0% 급등락일 때만 알림 후보이고, 직전 관측 대비(short) 단기 변동은 보지 않는다.

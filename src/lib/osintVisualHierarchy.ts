@@ -1633,6 +1633,18 @@ export function osintViewPatch(role: OsintViewRole): Partial<LayerPrefs> {
   return patch as Partial<LayerPrefs>;
 }
 
+/**
+ * 지형 보기로 바꿀 때의 패치 — 전쟁 속보 중심 패치에 더해, 사양이 되는 기기(`cloudsFit`)에서는 구름을 켠다.
+ * 모드 프리셋이 구름을 끄고 시작하고 지형 패치는 구름 키를 건드리지 않아, 지형으로 바꿔도 구름이 안 뜨던 것을 고쳤다
+ * (2026-01-01 필성 제보). 초경량·약한 기기(`cloudsFit` false)는 그대로 둔다 — 사용자가 직접 켠 값도 끄지 않는다.
+ */
+export function applyTerrainViewPatch<T extends Partial<LayerPrefs>>(prefs: T, cloudsFit: boolean): T {
+  const next = applyOsintViewPatch(prefs, "terrain-war");
+  // 야경은 보기 패치가 기본 OFF로 내리지만, 사용자가 켜 둔 값은 지형으로 바꿀 때 지킨다(2027-01-02 「지형일때도 야경뷰 가능하도록」)
+  const keepNight = prefs.showNightSide === true ? { showNightSide: true } : {};
+  return cloudsFit ? { ...next, ...keepNight, showClouds: true } : { ...next, ...keepNight };
+}
+
 /** prefers-reduced-motion 등과 무관한 순수 적용 */
 export function applyOsintViewPatch<T extends Partial<LayerPrefs>>(prefs: T, role: OsintViewRole): T {
   return { ...prefs, ...osintViewPatch(role) };

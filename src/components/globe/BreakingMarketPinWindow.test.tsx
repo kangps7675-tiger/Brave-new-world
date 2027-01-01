@@ -38,7 +38,8 @@ describe("속보 시점 시세 차트", () => {
     expect(html).toContain("data-breaking-market-pin");
     expect(html).toContain("data-breaking-market-pin-label");
     expect(html).toContain("속보 발생 ·");
-    expect(html).toContain("BZ=F");
+    // 종목 심볼은 바깥 창 머리글(`BreakingMarketPinWindow`)이 그린다 — 차트 본문은 가격·등락·제목만
+    expect(html).toContain("이란 호르무즈 해협 봉쇄");
     expect(html).toContain("+3.2%");
     expect(html).toContain("74.20");
     expect(html).not.toContain("data-breaking-market-pin-none");

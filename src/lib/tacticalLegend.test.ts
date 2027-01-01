@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOsintViewPatch } from "@/lib/osintVisualHierarchy";
-import { GLOBE_MODES, globeModePatch, globeModeForHotkey } from "@/lib/globeModes";
+import { GLOBE_MODES, globeModePatch, globeModeForHotkey, observeSubTabPatch } from "@/lib/globeModes";
 import { DEFAULT_LAYER_PREFS, type LayerPrefs } from "@/lib/layerPrefs";
 import { enforceLabTier, isLabLayerKey } from "@/lib/layerLab";
 import { stripLegacyConflictPrefs } from "@/lib/conflictEvents/flags";
@@ -47,7 +47,6 @@ function toggle(prefs: LayerPrefs, key: keyof LayerPrefs, value: boolean): Layer
 describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회귀", () => {
   const WAR_KEYS = [
     "showWarZones",
-    "showConflictZones",
     "showEuropeDroneIncidents",
     "showConflictEvents",
     "showFirmsFires",
@@ -56,8 +55,8 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
     "showTzevaAdom",
   ] as const;
 
-  it("관측창 상태에서 2키를 누르면 전쟁 레이어가 모두 살아남는다(enforceLabTier 통과 후 true)", () => {
-    expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("tactical");
+  it("관측창 상태에서 3키(분쟁)를 누르면 전쟁 레이어가 모두 살아남는다(enforceLabTier 통과 후 true)", () => {
+    expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("tactical");
     const observe = flushGate(
       applyOsintViewPatch(DEFAULT_LAYER_PREFS, "observe-intel") as LayerPrefs,
     );
@@ -66,6 +65,10 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
     for (const key of WAR_KEYS) expect(afterGate[key], key).toBe(true);
     // 레이어 상한(30) 안에 머문다
     expect(countActiveLayers(afterGate)).toBeLessThanOrEqual(30);
+  });
+
+  it("전술 프리셋은 추정 분쟁 지역(데모)을 켜지 않는다", () => {
+    expect((globeModePatch("tactical") as Record<string, unknown>).showConflictZones).toBe(false);
   });
 
   it("해제한 세 키는 실험실 목록에 없다 — UCDP·레거시 미사일은 그대로 막혀 있다", () => {
@@ -133,7 +136,6 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
       "showWarZones",
       "showConflictEvents",
       // 나머지 전술 키
-      "showConflictZones",
       "showEuropeDroneIncidents",
       "showFirmsFires",
       "showTzevaAdom",
@@ -161,6 +163,9 @@ describe("주요 함선 — 1키(관측창)·2키(전술창) 모두 기본 ON + 
   //  · showNuclearSubWatch — 미·중·러 3대 핵잠(공개 확인 72h)
   //  · showMajorMilitaryOob — 주요국 전군 편제
   //  · showAis + showAisMilitary — 군함 AIS
+  // 2027-01-01 — 4 인프라 안에 서브 탭 3종(`케이블·에너지` 기본 | `해상·항로` | `함께 보기`)이 생겨,
+  //   관측창 기본(케이블·에너지)은 이동체 점광(AIS 선박·항공기·군용기)을 내리고, 해상·항로 탭이 AIS 를 켠다.
+  //   정적 OSINT 표시(항모·핵잠·전군 편제)는 관측창 기본에서도 그대로 남는다.
   const SHIP_KEYS = [
     "showUsCarriers",
     "showNuclearSubWatch",
@@ -168,6 +173,7 @@ describe("주요 함선 — 1키(관측창)·2키(전술창) 모두 기본 ON + 
     "showAis",
     "showAisMilitary",
   ] as const;
+  const OBSERVE_STATIC_SHIP_KEYS = ["showUsCarriers", "showNuclearSubWatch", "showMajorMilitaryOob"] as const;
 
   it("2키(전술창) 프리셋이 주요 함선 키를 모두 true로 켠다", () => {
     const patch = globeModePatch("tactical") as Record<string, unknown>;
@@ -177,9 +183,16 @@ describe("주요 함선 — 1키(관측창)·2키(전술창) 모두 기본 ON + 
     expect(isLayerCapCountedKey("showAisCommercial")).toBe(false);
   });
 
-  it("1키(관측창) 프리셋이 항모·외국 항모(키로프급 공유)·핵잠·전군 편제·군함 AIS를 모두 true로 켠다", () => {
+  it("1키(관측창) 기본 프리셋은 항모·핵잠·전군 편제를 남기고, 군함 AIS는 해상·항로 서브 탭이 켠다", () => {
     const patch = globeModePatch("observe") as Record<string, unknown>;
-    for (const key of SHIP_KEYS) expect(patch[key], key).toBe(true);
+    for (const key of OBSERVE_STATIC_SHIP_KEYS) expect(patch[key], key).toBe(true);
+    // 2027-01-01 서브 탭 분리 — 기본 「케이블·에너지」는 이동체 점광(AIS)을 내린다
+    expect(patch.showAis).toBe(false);
+    expect(patch.showAisMilitary).toBe(false);
+    // 「해상·항로」 탭은 항모·핵잠·전군 편제와 함께 군함·상선 AIS 를 모두 켠다
+    const maritime = observeSubTabPatch("maritime") as Record<string, unknown>;
+    for (const key of SHIP_KEYS) expect(maritime[key], key).toBe(true);
+    expect(maritime.showAisCommercial).toBe(true);
     // 외국 항모·키로프급은 별도 키 없이 showUsCarriers로 필터된다(시드 좌표는 공개 기준 그대로)
     expect(Object.keys(patch)).not.toContain("showForeignCarriers");
     expect(Object.keys(patch)).not.toContain("showRussianWarships");
@@ -187,7 +200,8 @@ describe("주요 함선 — 1키(관측창)·2키(전술창) 모두 기본 ON + 
 
   it("1키→2키→1키 왕복(대시보드와 같은 순차 적용) 뒤에도 주요 함선이 상한(30)에 밀리지 않는다", () => {
     let state = flushGate(applyPresetLikeDashboard(DEFAULT_LAYER_PREFS, globeModePatch("observe") as Record<string, unknown>));
-    for (const key of SHIP_KEYS) expect(state[key], `observe ${key}`).toBe(true);
+    for (const key of OBSERVE_STATIC_SHIP_KEYS) expect(state[key], `observe ${key}`).toBe(true);
+    expect(state.showAis).toBe(false);
     expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
     // 관측창 11개 전체 범례도 그대로
     for (const key of ["showOilRefineries", "showInternetExchanges", "showGemWind", "showLngTerminals", "showDams"] as const) {
@@ -200,7 +214,8 @@ describe("주요 함선 — 1키(관측창)·2키(전술창) 모두 기본 ON + 
     expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
 
     state = flushGate(applyPresetLikeDashboard(state, globeModePatch("observe") as Record<string, unknown>));
-    for (const key of SHIP_KEYS) expect(state[key], `observe again ${key}`).toBe(true);
+    for (const key of OBSERVE_STATIC_SHIP_KEYS) expect(state[key], `observe again ${key}`).toBe(true);
+    expect(state.showAis).toBe(false);
     for (const key of ["showOilRefineries", "showInternetExchanges", "showGemWind", "showLngTerminals", "showDams"] as const) {
       expect(state[key], `observe again ${key}`).toBe(true);
     }

@@ -137,8 +137,8 @@ export function isDefenseOfficialDoc(view: Pick<MilitaryView, "url" | "feed" | "
 /** 정례 브리핑·기념식·인사·복지·행사·방문 — 실전 급보에서 늘 버리는 일상 소재 */
 const ROUTINE_MILITARY_RE = new RegExp(
   [
-    String.raw`\b(?:ceremon(?:y|ies)|change of command|assumption of command|relinquish\w*|promotion|promoted|appointed|selection board|board results|graduation|commencement|sports?|football|basketball|baseball|golf|marathon|concert|holiday|christmas|thanksgiving|halloween|toy drive|food drive|blood drive|welfare|famil(?:y|ies)|spouse|children|chaplain|chapel|religious|church|morale|wellness|health fair|fireworks|parade|festival|museum|heritage|anniversary|commemoration|memorial|retire(?:d|ment)?|farewell|welcome home|students?|school|scouting|scout|volunteer|donat(?:ed|ion)|charity|gala|picnic|barbecue|tournament|race|5k|10k|fitness|physical training|haircut|uniform|patch|insignia|book|reading|photography contest|band|music|choir|dance|movie theater|bowling|holiday party|gift|toy|hiring|job fair|recruit(?:ing|ment) event|award ceremony|honored|honor|recogniz(?:ed|es)|ribbon[ -]cutting|groundbreak\w*|open house|industry day|conference|symposium|summit|forum|seminar|workshop|panel|expo|exhibition|visits?|visited|visiting|hosted|hosts|welcomes?|celebrat\w*|kick(?:s|ed)? off|week in photos|photos? of the week|top stories|in photos|awards?|winners?|champions?|coach|athlete|player|team|port visit|goodwill visit|press briefing|daily briefing|media availability|press conference|remarks|roundtable|interview|hearing|testimony|press gaggle|gaggle)\b`,
-    String.raw`기념식|취임식|이·취임|지휘권|의장대|열병식|인사 발령|진급|임명|축하|행사|체육|스포츠|축구|야구|농구|골프|마라톤|음악회|연주회|공연|명절|크리스마스|추수감사절|복지|가족|배우자|아동|군목|예배|종교|위문|기부|자선|박람회|축제|기념|추모|은퇴|전역|환영|학생|학교|스카우트|자원봉사|헌혈|만찬|운동회|대회|시상|표창|개소식|준공식|착공|견학|방문|회의|세미나|포럼|컨퍼런스|브리핑|연설|회견|담화|인터뷰|청문회`,
+    String.raw`\b(?:ceremon(?:y|ies)|change of command|assumption of command|relinquish\w*|promotion|promoted|appointed|selection board|board results|graduation|commencement|sports?|football|basketball|baseball|golf|marathon|concert|holiday|christmas|thanksgiving|halloween|toy drive|food drive|blood drive|welfare|famil(?:y|ies)|spouse|children|chaplain|chapel|religious|church|morale|wellness|health fair|fireworks|parade|festival|museum|heritage|anniversary|commemoration|memorial|retire(?:d|ment)?|farewell|welcome home|students?|school|scouting|scout|volunteer|donat(?:ed|ion)|charity|gala|picnic|barbecue|tournament|race|5k|10k|fitness|physical training|haircut|uniform|patch|insignia|book|reading|photography contest|band|music|choir|dance|movie theater|bowling|holiday party|gift|toy|hiring|job fair|recruit(?:ing|ment) event|award ceremony|honored|honor|recogniz(?:ed|es)|ribbon[ -]cutting|groundbreak\w*|open house|industry day|conference|symposium|summit|forum|seminar|workshop|panel|expo|exhibition|visits?|visited|visiting|hosted|hosts|welcomes?|celebrat\w*|kick(?:s|ed)? off|week in photos|photos? of the week|top stories|in photos|awards?|winners?|champions?|coach|athlete|player|team|port visit|goodwill visit|press briefing|daily briefing|media availability|press conference|remarks|roundtable|interview|hearing|testimony|press gaggle|gaggle|readouts?|(?:phone |video |telephone )?call with|spoke with|spoke to|spoke by phone|telephone (?:call|conversation)|phone calls?|discussed|discusses|discussing|repel(?:s|led|ling)?|fends? off|fended off|foils?|foiled|thwart(?:s|ed)?)\b`,
+    String.raw`기념식|취임식|이·취임|지휘권|의장대|열병식|인사 발령|진급|임명|축하|행사|체육|스포츠|축구|야구|농구|골프|마라톤|음악회|연주회|공연|명절|크리스마스|추수감사절|복지|가족|배우자|아동|군목|예배|종교|위문|기부|자선|박람회|축제|기념|추모|은퇴|전역|환영|학생|학교|스카우트|자원봉사|헌혈|만찬|운동회|대회|시상|표창|개소식|준공식|착공|견학|방문|회의|세미나|포럼|컨퍼런스|브리핑|연설|회견|담화|인터뷰|청문회|회담|통화|논의|격퇴`,
   ].join("|"),
   "i",
 );
@@ -152,7 +152,7 @@ const HARD_FLASH_RE = new RegExp(
   [
     // 공격·타격·요격 (실제 교전)
     String.raw`\b(?:airstrikes?|air strikes?|kinetic strikes?|precision strikes?|targeted strikes?|lethal strikes?|lethal(?: kinetic)? strikes?|defensive strikes?|offensive strikes?|retaliatory strikes?|counter-?strikes?|strikes? (?:on|against|targeting|in response)|conduct(?:s|ed)? (?:a |an )?(?:strike|airstrike)|launch(?:ed|es|ing)? (?:a |an )?(?:strike|airstrike)|strikes? targeting)\b`,
-    String.raw`\b(?:intercepts?|intercepted|interception|intercepting|shot down|shoot down|shoots down|shot down by|downed (?:a |an |multiple |several )?(?:drone|drones|missile|missiles|aircraft|UAV|UAS)|defeated (?:an? )?(?:incoming )?(?:drone|drones|missile|missiles|UAV|UAS|attack)|repelled|repels?)\b`,
+    String.raw`\b(?:intercepts?|intercepted|interception|intercepting|shot down|shoot down|shoots down|shot down by|downed (?:a |an |multiple |several )?(?:drone|drones|missile|missiles|aircraft|UAV|UAS)|defeated (?:an? )?(?:incoming )?(?:drone|drones|missile|missiles|UAV|UAS))\b`,
     // 영공·해협 침범
     String.raw`\b(?:incursion|incursions|incurs\w*|violat(?:ed|es|ing|ion)|breach(?:ed|es|ing)?|penetrat(?:ed|es|ion)|intrud(?:ed|es|ing)|ent(?:er|ers|ered|ering))\b[^.]{0,40}\b(?:airspace|ADIZ|air defense identification zone|territorial waters|territorial seas|sovereign (?:airspace|waters))\b`,
     // 미사일·핵 발사
@@ -168,8 +168,12 @@ const HARD_FLASH_RE = new RegExp(
   "i",
 );
 
-/** 제목에 이것이 있으면 일상 소재가 섞여도 실전 급보로 본다 */
-const STRONG_HARD_RE = HARD_FLASH_RE;
+/** 나포·검문 표현 — 아래 단속 문맥이면 군사 급보에서 뺀다 */
+const SEIZURE_HIT_RE =
+  /\b(?:seiz(?:e|ed|es|ure)|detain(?:ed|s|ing)?|board(?:ed|s|ing)?)\b[^.]{0,30}\b(?:vessel|tanker|ship|boat|barge)\b|\bhijack(?:ed|ing)?\b|나포|억류/i;
+/** 마약·밀수·불법조업 단속 문맥 — 해안경비대·해군의 법집행 보도는 실전 급보가 아니다 */
+const LAW_ENFORCEMENT_SEIZURE_RE =
+  /\b(?:cocaine|narcotics?|drugs?|smuggl(?:e|ed|es|ing|er|ers)|illegal fishing|iuu fishing|poaching|fisheries enforcement|contraband)\b|마약|밀수|불법\s*조업/i;
 
 function militaryViewOfDoc(doc: PolledDoc): MilitaryView {
   return {
@@ -202,23 +206,26 @@ function militaryViewOfRecord(record: OfficialRecord): MilitaryView {
 export function classifyMilitaryHardFlash(view: MilitaryView): MilitaryHardFlashHit | null {
   if (!isDefenseOfficialDoc(view)) return null;
   const title = clean(view.title);
-  const body = clean(
-    [view.summary, view.titleKo, view.summaryKo, view.titleEn, view.summaryEn].filter(Boolean).join(" "),
-  );
-  const full = `${title} ${body}`.trim();
+  // 제목(원문·번역 제목)에서만 실전 동사를 본다 — 요약 한 줄의 낱말로 군사 급보를 열지 않는다
+  const titleText = clean([view.title, view.titleKo, view.titleEn].filter(Boolean).join(" "));
+  const body = clean([view.summary, view.summaryKo, view.summaryEn].filter(Boolean).join(" "));
+  const full = `${titleText} ${body}`.trim();
   if (!full) return null;
 
   // 방산 계약 일일 공고·계약 수주 글은 하드 급보가 아니다
   if (isDodContractsItem(title, body) || /^(?:contracts?\s+for|계약\s*공고)\b/i.test(title)) return null;
-  // 정례 브리핑·연설·회담·기념식 등 일상 보도 (제목 기준)
-  if (ROUTINE_MILITARY_RE.test(title)) return null;
+  // 정례 브리핑·연설·회담/통화 요약·격퇴 보도·기념식 등 일상 보도 (제목 기준)
+  if (ROUTINE_MILITARY_RE.test(titleText)) return null;
   // 훈련·연습·기동·워게임 (제목 기준) — 실전 급보가 아니다
-  if (TRAINING_TITLE_RE.test(title)) return null;
+  if (TRAINING_TITLE_RE.test(titleText)) return null;
 
-  const hits = collectHits(HARD_FLASH_RE, full);
+  let hits = collectHits(HARD_FLASH_RE, titleText);
   if (hits.length === 0) return null;
-  // 본문에 일상 소재(기념식·방문 등)가 섞여 있으면 제목의 강한 실전 낱말이 있어야 한다
-  if (ROUTINE_MILITARY_RE.test(full) && !STRONG_HARD_RE.test(title)) return null;
+  // 마약·밀수·불법조업 단속을 위한 나포·검문은 실전 급보가 아니다
+  if (LAW_ENFORCEMENT_SEIZURE_RE.test(full)) {
+    hits = hits.filter((hit) => !SEIZURE_HIT_RE.test(hit));
+    if (hits.length === 0) return null;
+  }
 
   return {
     kind: "military-hard",
@@ -293,12 +300,36 @@ const CENTRAL_BANK_EMERGENCY_RE =
   /\b(?:emergency|unscheduled|inter[- ]?meeting|surprise (?:rate|cut|hike)|emergency rate|emergency meeting|emergency lending|lender of last resort|swap line|crisis)\b|긴급|임시\s*(?:회의|성명)|회의\s*외|깜짝/i;
 
 const IAEA_VIEW_RE = /iaea\.org|\bIAEA\b|International Atomic Energy|국제원자력기구/i;
-const IAEA_HIT_RE =
-  /\b(?:emergency|incident|attack|strike|shelling|drone|power (?:loss|outage|cut)|off[- ]site power|zaporizh\w*|enrichment|inspectors? (?:denied|barred|expelled)|safeguards (?:violation|concern)|resolution|nuclear (?:facility|facilities|site|sites|plant|weapons?|programme?))\b|원전|핵\s*(?:시설|무기|개발|농축)|사찰|긴급/i;
+/**
+ * IAEA 핵 긴급 공지 — 핵시설 피격·비상 전력 상실·방사능 누출·사찰 거부·핵무기급 같은 비상 사유만.
+ * 정례 사찰 보고·이사회 결의·일반 보고서의 `nuclear facilities`·`enrichment` 언급은 띄우지 않는다.
+ */
+const IAEA_HIT_RE = new RegExp(
+  [
+    String.raw`\b(?:emergency|alert|alarm|incident|damage[sd]?|attack(?:ed|s|ing)?|strikes?|shelling|bombard\w*|drone|power (?:loss|outage|cut|failure)|off[- ]site power|blackout|explosion|radioactive|leak|zaporizh\w*)\b`,
+    String.raw`\b(?:inspectors? (?:denied|barred|expelled|blocked)|safeguards? (?:violation|non-?compliance|breach|concerns?)|access (?:denied|refused|blocked)|weapon[- ]grade|military (?:activity|use|equipment)|undeclared (?:nuclear )?(?:material|facilit(?:y|ies)|site))\b`,
+    String.raw`긴급|비상|경보|방사능|누출|손상|파손|피격|공격|폭격|포격|드론|정전|전력\s*(?:상실|차단|중단)|사찰\s*(?:거부|차단|금지|방해)|핵무기급|무기급\s*농축`,
+  ].join("|"),
+  "i",
+);
 
 const UNSC_VIEW_RE = /un\.org\/securitycouncil|\bSecurity Council\b|\bUNSC\b|안보리/i;
-const UNSC_HIT_RE =
-  /\b(?:resolution|sanctions?|embargo|arms|ceasefire|condemn\w*|emergency|humanitarian|panel of experts)\b|결의|제재|무기\s*금수|휴전|규탄/i;
+/**
+ * 안보리 사건 — 결의 채택·부결, 거부권 행사, 제재·무기금수 채택, 긴급회의 소집, 휴전 결의 표결만.
+ * 인도적 상황 정례 브리핑·`humanitarian`·`resolution` 단순 언급·전문가 패널 소식은 띄우지 않는다.
+ */
+const UNSC_HIT_RE = new RegExp(
+  [
+    String.raw`\b(?:adopt(?:ed|s|ing)?|pass(?:ed|es|ing)?|approv(?:ed|es|ing)?)\b[^.]{0,40}\bresolution\b`,
+    String.raw`\bveto(?:ed|es)\b|\b(?:casts?|cast|using|used|wields?|wielded|exercis(?:e|es|ed))\s+(?:a\s+|its\s+|the\s+)?veto\b`,
+    String.raw`\b(?:impose[sd]?|adopt(?:ed|s|ing)?|renew(?:ed|s|ing)?|extend(?:ed|s|ing)?|tighten(?:ed|s|ing)?|ease[sd]?|lift(?:ed|s|ing)?)\s+(?:new\s+|further\s+|targeted\s+|additional\s+|sectoral\s+|international\s+){0,2}(?:arms\s+)?(?:sanctions?|embargo)\b`,
+    String.raw`\bsanctions?\s+(?:imposed|adopted|renewed|extended|tightened|eased|lifted)\b`,
+    String.raw`\b(?:emergency|urgent|extraordinary|special)\s+(?:meeting|session|consultations?|debate|briefing)\b`,
+    String.raw`\b(?:ceasefire|truce)\s+(?:resolution|vote|demand)\b|\bvote[sd]?\s+on\s+(?:a\s+|the\s+)?(?:draft\s+)?resolution\b`,
+    String.raw`결의\s*(?:채택|통과|부결)|결의안\s*(?:채택|통과|부결|표결)|거부권\s*(?:행사|남발)|제재\s*(?:채택|부과|연장|강화|결의)|긴급\s*(?:회의|소집|세션)|휴전\s*결의|규탄\s*결의`,
+  ].join("|"),
+  "i",
+);
 
 const CONGRESS_VIEW_RE = /congress\.gov|\bU\.S\. Congress\b|미\s*의회/i;
 const BILL_PASSED_RE =
@@ -310,6 +341,16 @@ const BILL_ANCHOR_RE =
 const CANAL_RE = /\b(?:Suez|Panama)\s+Canal\b|수에즈\s*운하|파나마\s*운하/i;
 const CANAL_EVENT_RE =
   /\b(?:closed|closure|suspended|suspension|blocked|blockage|disrupt\w*|halt\w*|stoppage|emergency|restricted|restriction|transit (?:halt|ban|suspension)|collision|grounding|stranded)\b|운항\s*중단|폐쇄|봉쇄|긴급|좌초|충돌/i;
+/** 운하 당국(수에즈운하청·파나마운하청) — 다른 기관 문서가 본문에 운하를 언급한 것만으로는 띄우지 않는다 */
+const CANAL_AUTHORITY_HOST_RE = /(?:^|\.)(?:suezcanal\.gov\.eg|pancanal\.com|panamacanalauthority\.com)$/i;
+const CANAL_AUTHORITY_NAME_RE =
+  /\b(?:Suez|Panama)\s+Canal\s+Authority\b|\bCanal\s+Authority\b|수에즈\s*운하청|파나마\s*운하청|운하\s*당국|운하청/i;
+
+function isCanalAuthorityIssuer(view: Pick<PrimaryView, "url" | "agency" | "feed">): boolean {
+  const host = hostOf(view.url);
+  if (host && CANAL_AUTHORITY_HOST_RE.test(host)) return true;
+  return CANAL_AUTHORITY_NAME_RE.test(`${view.agency} ${view.feed}`);
+}
 
 function primaryViewOfDoc(doc: PolledDoc): PrimaryView {
   return {
@@ -431,8 +472,12 @@ export function classifyPrimaryGovernment(view: PrimaryView & { isDefense?: bool
     }
   }
 
-  // 8) 수에즈·파나마 운하 긴급 공지
-  if (CANAL_RE.test(full) && CANAL_EVENT_RE.test(full)) {
+  // 8) 수에즈·파나마 운하 긴급 공지 — 운하 당국이 낸 원문만
+  if (
+    isCanalAuthorityIssuer(view) &&
+    CANAL_RE.test(`${full} ${view.agency} ${view.feed}`) &&
+    CANAL_EVENT_RE.test(full)
+  ) {
     const hits = collectHits(CANAL_EVENT_RE, full).slice(0, 4);
     return { kind: "primary-government", rule: "canal-emergency", hits };
   }

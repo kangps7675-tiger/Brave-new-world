@@ -1,18 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { LabelLanguage, LayerPrefs } from "@/lib/layerPrefs";
 import type { BasemapMode } from "@/lib/basemapMode";
 import { t } from "@/lib/uiStrings";
 import {
   GLOBE_MODES,
-  GLOBE_MODE_IDS,
+  GLOBE_MODE_GROUPS,
+  GLOBE_MODE_HOTKEY_HINT,
   detectGlobeMode,
   globeModeDesc,
   globeModeHotkeyFromEvent,
   globeModeLabel,
   globeModeTag,
-  globeModeToast,
   isModeDropdownEscapeKey,
   isOutsideModeDropdown,
   type GlobeModeId,
@@ -21,7 +21,6 @@ import {
   dismissGlobeModeNotice,
   getGlobeModeNotice,
   getServerGlobeModeNotice,
-  pushGlobeModeNotice,
   subscribeGlobeModeNotice,
 } from "@/lib/globeModeNotice";
 import {
@@ -40,13 +39,14 @@ const TOAST_MS = 2_800;
 /**
  * 좌측 맨 위 단독 「모드 선택 ▸」 버튼과 우측으로 펼쳐지는 팝오버.
  *
- * - 목적별 모드 3개(관측 / 전술 / 트레이더 상황판)를 한 번에 맞추는 프리셋 — 레이어 적용은
+ * - 목적별 모드 4개(1 시장 · 2 예측 | 3 전황 · 4 인프라)를 한 번에 맞추는 프리셋 — 레이어 적용은
  *   부모(`onSelectMode`)가 `globeModes.ts`의 패치로 한다. 이 컴포넌트는 고르기만 한다.
+ * - 왼쪽 금융(`1 시장 · 2 예측`)과 오른쪽 지정학·물리(`3 전황 · 4 인프라`) 사이에 얇은 구분선을 긋는다.
  * - 구분선 아래에는 바탕 지도(인텔 / 지형)와 72시간 재생을 그대로 옮겨 둔다(같은 핸들러·같은 저장소).
  * - 닫혀 있을 때는 `모드 선택 ▸` 한 칸과 아주 작은 점(현재 모드 색)만 보인다. 기본(관측)이거나
  *   직접 맞춘 상태에서는 깜빡이지 않는다.
- * - 바깥 클릭·Esc로 닫히고, 입력창에 포커스가 없을 때 키보드 1 / 2 / 3으로 모드를 바꾼다.
- * - 모드가 바뀌면 버튼 아래에 1줄 토스트가 잠깐 뜬다.
+ * - 바깥 클릭·Esc로 닫히고, 입력창에 포커스가 없을 때 키보드 1 / 2 / 3 / 4로 모드를 바꾼다.
+ * - 모드 전환 피드백은 상단 중앙 1.3초 HUD 토스트(`ModeTransitionHud`)가 맡는다.
  *
  * 자리: 지구본 위 왼쪽 맨 위(왼쪽 세로 독과 떨어져 따로 선다). 위쪽은 상단 바가 실제로
  * 차지한 높이(`--hover-nav-visible-height`) 아래에 앉아 상단 바·검색과 겹치지 않는다.
@@ -69,7 +69,7 @@ export function ModeSelectorDropdown({
   lang: LabelLanguage;
   /** 지금 레이어 값(draft) — 활성 모드 점과 프리셋 강조에 쓴다 */
   prefs: Partial<LayerPrefs>;
-  /** 프리셋을 골랐을 때(클릭·단축키 1/2/3) — 부모가 레이어를 맞춘다 */
+  /** 프리셋을 골랐을 때(클릭·단축키 1/2/3/4) — 부모가 레이어를 맞춘다 */
   onSelectMode: (mode: GlobeModeId) => void;
   /**
    * 레이어 값과 별개로 「지금 고른 모드」가 있을 때(트레이더 상황판이 열려 있으면 3) —
@@ -93,23 +93,20 @@ export function ModeSelectorDropdown({
   const dotClass = activeMode ? GLOBE_MODES[activeMode].dotClass : "bg-cv-termLine";
 
   /**
-   * 프리셋을 고른다 — 클릭과 단축키 1/2/3이 같은 길을 쓴다.
-   * 지금과 다른 모드로 바뀔 때만 1줄 토스트를 띄운다(이미 그 모드면 아무 말 없이 그대로).
-   * 페이지를 새로 열었을 때 저장된 레이어가 어떤 프리셋과 같다고 해서 토스트가 따라오지 않게,
-   * 토스트는 「고른 순간」에만 낸다.
+   * 프리셋을 고른다 — 클릭과 단축키 1/2/3/4가 같은 길을 쓴다.
+   * 모드 전환 피드백은 상단 중앙 1.3초 HUD 토스트(`ModeTransitionHud` — MODE 0x · 이름 + 한 줄 설명)가
+   * 맡는다(2027-01-01 지시). 여기서 옛 1줄 토스트를 또 띄우면 같은 말을 두 번 하는 꼴이라 내렸다 —
+   * 이 칸의 1줄 안내 상자는 다른 출처(신호 맞춤 등)의 globeModeNotice 만 보여 준다.
    */
   const selectMode = useCallback(
     (id: GlobeModeId) => {
-      if (activeMode !== id) {
-        pushGlobeModeNotice({ ko: globeModeToast(id, "ko"), en: globeModeToast(id, "en") });
-      }
       onSelectMode(id);
       setOpen(false);
     },
-    [activeMode, onSelectMode],
+    [onSelectMode],
   );
 
-  /** 키보드 1 / 2 / 3 — 입력창·수식키 조합·반복 입력은 `globeModes.ts`가 걸러 낸다 */
+  /** 키보드 1 / 2 / 3 / 4 — 입력창·수식키 조합·반복 입력은 `globeModes.ts`가 걸러 낸다 */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const mode = globeModeHotkeyFromEvent(event, event.target, document.activeElement);
@@ -195,6 +192,17 @@ export function ModeSelectorDropdown({
           </span>
         </button>
 
+        {/* 지금 모드의 작은 표기 — 트레이더 상황판 `Mode 01` · 예측 `Mode 02` 와 같은 결의 조용한 모노스페이스 */}
+        {activeMode && !open ? (
+          <span
+            aria-hidden="true"
+            data-mode-code-label={activeMode}
+            className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap font-mono text-micro font-semibold uppercase tracking-[0.16em] text-cv-termMuted"
+          >
+            Mode {GLOBE_MODES[activeMode].hotkey.padStart(2, "0")} · {globeModeLabel(activeMode, lang)}
+          </span>
+        ) : null}
+
         {open ? (
           <div
             id="globe-mode-popover"
@@ -207,60 +215,75 @@ export function ModeSelectorDropdown({
               <span className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-amberText">
                 {en ? "Mode presets" : "목적별 모드"}
               </span>
-              <span className="font-mono text-micro text-cv-termMuted">{en ? "Keys 1 · 2 · 3" : "키 1 · 2 · 3"}</span>
+              <span className="font-mono text-micro text-cv-termMuted">
+                {en ? `Keys ${GLOBE_MODE_HOTKEY_HINT}` : `키 ${GLOBE_MODE_HOTKEY_HINT}`}
+              </span>
             </div>
 
             <div role="group" aria-label={en ? "Mode presets" : "목적별 모드"} className="flex flex-col">
-              {GLOBE_MODE_IDS.map((id) => {
-                const def = GLOBE_MODES[id];
-                const active = activeMode === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    data-mode-preset={id}
-                    aria-pressed={active}
-                    onClick={() => {
-                      selectMode(id);
-                      triggerRef.current?.focus();
-                    }}
-                    className={`flex w-full items-start gap-2 border-b border-cv-termLine/60 px-2.5 py-2 text-left transition motion-reduce:transition-none last:border-b-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber ${
-                      active ? "bg-cv-amber/15" : "hover:bg-cv-termPanel"
-                    }`}
-                  >
-                    <kbd
-                      aria-hidden
-                      className={`mt-[1px] flex h-4 w-4 shrink-0 items-center justify-center rounded-[1px] border font-mono text-micro font-bold ${
-                        active ? "border-cv-amber/70 text-cv-amberText" : "border-cv-termLine text-cv-termMuted"
-                      }`}
-                    >
-                      {def.hotkey}
-                    </kbd>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline gap-1.5">
-                        <span
-                          className={`font-mono text-micro font-bold uppercase tracking-wider ${
-                            active ? "text-cv-amberText" : "text-cv-termText"
+              {GLOBE_MODE_GROUPS.map((group, groupIndex) => (
+                <Fragment key={group.id}>
+                  {groupIndex > 0 ? (
+                    <div
+                      role="separator"
+                      aria-orientation="horizontal"
+                      data-mode-group-divider={group.id}
+                      className="mx-2.5 my-0.5 h-px bg-cv-termLine/70"
+                    />
+                  ) : null}
+                  {group.ids.map((id) => {
+                    const def = GLOBE_MODES[id];
+                    const active = activeMode === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        data-mode-preset={id}
+                        data-mode-group={group.id}
+                        aria-pressed={active}
+                        onClick={() => {
+                          selectMode(id);
+                          triggerRef.current?.focus();
+                        }}
+                        className={`flex w-full items-start gap-2 border-b border-cv-termLine/60 px-2.5 py-2 text-left transition motion-reduce:transition-none last:border-b-0 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-cv-amber ${
+                          active ? "bg-cv-amber/15" : "hover:bg-cv-termPanel"
+                        }`}
+                      >
+                        <kbd
+                          aria-hidden
+                          className={`mt-[1px] flex h-4 w-4 shrink-0 items-center justify-center rounded-[1px] border font-mono text-micro font-bold ${
+                            active ? "border-cv-amber/70 text-cv-amberText" : "border-cv-termLine text-cv-termMuted"
                           }`}
                         >
-                          {globeModeLabel(id, lang)}
-                        </span>
-                        <span className="font-mono text-micro uppercase tracking-wider text-cv-termMuted">
-                          {globeModeTag(id, lang)}
-                        </span>
-                        {active ? (
-                          <span className="ml-auto font-mono text-micro font-bold uppercase tracking-wider text-cv-amberText">
-                            {en ? "ON" : "활성"}
+                          {def.hotkey}
+                        </kbd>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-baseline gap-1.5">
+                            <span
+                              className={`font-mono text-micro font-bold uppercase tracking-wider ${
+                                active ? "text-cv-amberText" : "text-cv-termText"
+                              }`}
+                            >
+                              {globeModeLabel(id, lang)}
+                            </span>
+                            <span className="font-mono text-micro uppercase tracking-wider text-cv-termMuted">
+                              {globeModeTag(id, lang)}
+                            </span>
+                            {active ? (
+                              <span className="ml-auto font-mono text-micro font-bold uppercase tracking-wider text-cv-amberText">
+                                {en ? "ON" : "활성"}
+                              </span>
+                            ) : null}
                           </span>
-                        ) : null}
-                      </span>
-                      <span className="mt-0.5 block text-micro leading-snug text-cv-termText3">
-                        {globeModeDesc(id, lang)}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
+                          <span className="mt-0.5 block text-micro leading-snug text-cv-termText3">
+                            {globeModeDesc(id, lang)}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </Fragment>
+              ))}
             </div>
 
             {/* 구분선 아래 별도 컨트롤 — 바탕 지도(인텔 / 지형) · 72시간 재생 */}

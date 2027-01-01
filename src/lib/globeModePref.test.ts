@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  FIRST_SCREEN_GLOBE_MODE,
   GLOBE_MODE_STORAGE_KEY,
   globeModeFromSearch,
   parseGlobeModeId,
@@ -58,10 +59,11 @@ describe("마지막 선택 모드 localStorage", () => {
 });
 
 describe("주소 ?mode= 파라미터", () => {
-  it("mode 값 세 개만 받는다 — 대소문자·공백은 정리하고 모르는 값은 null", () => {
+  it("mode 값 네 개만 받는다 — 대소문자·공백은 정리하고 모르는 값은 null", () => {
     expect(parseGlobeModeId("trader")).toBe("trader");
     expect(parseGlobeModeId(" Observe ")).toBe("observe");
     expect(parseGlobeModeId("TACTICAL")).toBe("tactical");
+    expect(parseGlobeModeId("Prediction")).toBe("prediction");
     expect(parseGlobeModeId("macro")).toBeNull();
     expect(parseGlobeModeId("")).toBeNull();
     expect(parseGlobeModeId(null)).toBeNull();
@@ -71,6 +73,7 @@ describe("주소 ?mode= 파라미터", () => {
     expect(globeModeFromSearch("?mode=trader")).toBe("trader");
     expect(globeModeFromSearch("?enter=1&mode=tactical&lang=ko")).toBe("tactical");
     expect(globeModeFromSearch("?mode=observe")).toBe("observe");
+    expect(globeModeFromSearch("?mode=prediction")).toBe("prediction");
     expect(globeModeFromSearch("?mode=macro")).toBeNull();
     expect(globeModeFromSearch("?enter=1")).toBeNull();
     expect(globeModeFromSearch("")).toBeNull();
@@ -88,44 +91,40 @@ describe("주소 ?mode= 파라미터", () => {
       "/?enter=1",
     );
     expect(urlWithGlobeMode("https://www.crosscheckglobe.com/?enter=1", "observe")).toBe("/?enter=1");
+    // 「2 예측」은 주소로도 연다 — 링크를 받은 사람이 바로 그 모드로 들어간다
+    expect(urlWithGlobeMode("https://www.crosscheckglobe.com/?enter=1", "prediction")).toBe(
+      "/?enter=1&mode=prediction",
+    );
     expect(urlWithGlobeMode("not a url", "trader")).toBeNull();
   });
 });
 
-describe("첫 화면 모드 복원 — 쿼리 > 저장값 > 기본값(observe)", () => {
-  it("쿼리가 있으면 저장값보다 우선한다", () => {
-    const storage = memStorage({ [GLOBE_MODE_STORAGE_KEY]: "tactical" });
-    expect(resolveInitialGlobeMode("?mode=trader", storage)).toEqual({
+describe("첫 화면 모드 — ?mode= 링크가 없으면 무조건 1번 시장(trader)", () => {
+  it("?mode= 링크로 들어오면 그 모드로 연다", () => {
+    expect(resolveInitialGlobeMode("?mode=trader")).toEqual({
       mode: "trader",
       source: "query",
     });
-    expect(resolveInitialGlobeMode("?mode=observe", storage)).toEqual({
+    expect(resolveInitialGlobeMode("?mode=observe")).toEqual({
       mode: "observe",
       source: "query",
     });
   });
 
-  it("쿼리가 없으면 저장된 마지막 선택 모드를 복원한다", () => {
-    const storage = memStorage({ [GLOBE_MODE_STORAGE_KEY]: "trader" });
-    expect(resolveInitialGlobeMode("?enter=1", storage)).toEqual({
-      mode: "trader",
-      source: "storage",
-    });
-    expect(resolveInitialGlobeMode(null, storage)).toEqual({ mode: "trader", source: "storage" });
+  it("재방문 — 저장된 마지막 모드를 읽지 않으므로 쿼리가 없으면 1번 시장", () => {
+    // 저장값은 resolveInitialGlobeMode의 입력이 아니다(2026-12-30 필성 지시)
+    expect(resolveInitialGlobeMode.length).toBe(1);
+    expect(resolveInitialGlobeMode("?enter=1")).toEqual({ mode: "trader", source: "default" });
+    expect(resolveInitialGlobeMode(null)).toEqual({ mode: "trader", source: "default" });
   });
 
-  it("첫 방문 — 쿼리도 저장값도 없으면 무조건 기본값 observe", () => {
-    expect(resolveInitialGlobeMode("", memStorage())).toEqual({ mode: "observe", source: "default" });
-    expect(resolveInitialGlobeMode(null, null)).toEqual({ mode: "observe", source: "default" });
-    // 모르는 쿼리 값은 무시하고 저장값으로 내려간다
-    expect(resolveInitialGlobeMode("?mode=macro", memStorage())).toEqual({
-      mode: "observe",
+  it("첫 방문 — 쿼리도 저장값도 없으면 1번 시장, 모르는 쿼리 값도 1번 시장", () => {
+    expect(FIRST_SCREEN_GLOBE_MODE).toBe("trader");
+    expect(resolveInitialGlobeMode("")).toEqual({ mode: "trader", source: "default" });
+    expect(resolveInitialGlobeMode(null)).toEqual({ mode: "trader", source: "default" });
+    expect(resolveInitialGlobeMode("?mode=macro")).toEqual({
+      mode: "trader",
       source: "default",
-    });
-    const storage = memStorage({ [GLOBE_MODE_STORAGE_KEY]: "trader" });
-    expect(resolveInitialGlobeMode("?mode=macro", storage)).toEqual({
-      mode: "trader",
-      source: "storage",
     });
   });
 });

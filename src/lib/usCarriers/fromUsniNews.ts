@@ -224,6 +224,11 @@ const REGIONS: RegionHit[] = [
   },
 ];
 
+/** 본문에 이 함의 함번·함명이 한 번이라도 나오는가 — 트래커에서 빠졌는지 가릴 때 쓴다. */
+export function carrierMentionedIn(text: string, carrier: UsCarrier): boolean {
+  return carrierMatchers(carrier).some((re) => re.test(text));
+}
+
 function carrierMatchers(carrier: UsCarrier): RegExp[] {
   const short = carrier.name.replace(/^USS\s+/i, "").trim();
   const hullDigits = carrier.hull.replace(/\D/g, "");

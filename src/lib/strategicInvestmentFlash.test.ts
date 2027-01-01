@@ -170,6 +170,14 @@ describe("국책·전략 인프라 투자 판별 — 거르는 것", () => {
     ).toBe(true);
   });
 
+  it("민간 원전 재가동·가동 재개는 대형 투자가 아니다 (2026-12-29)", () => {
+    expect(isStrategicInvestmentFlash("Japan approves restart of nuclear reactor")).toBe(false);
+    expect(isStrategicInvestmentFlash("Japan restarts nuclear reactor after safety review")).toBe(false);
+    expect(isStrategicInvestmentFlash("프랑스, 원전 재가동 승인")).toBe(false);
+    // 정상 회귀 — 새 원전 건설·수주는 그대로 잡는다
+    expect(isStrategicInvestmentFlash("두산에너빌리티, 체코 원전 24조원 수주")).toBe(true);
+  });
+
   it("확정 동사가 제목에 있고 금액이 본문에 있어도 규모를 읽는다", () => {
     const match = classifyStrategicInvestmentFlash(
       "Samsung wins CHIPS Act subsidy",

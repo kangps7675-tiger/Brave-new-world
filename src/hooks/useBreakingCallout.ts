@@ -6,6 +6,7 @@ import type { EventCallout } from "@/lib/eventCallout";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { LiveuamapEvent } from "@/lib/liveuamap/types";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const PREF_KEY = "straitdesk-breaking-callout";
 
@@ -96,7 +97,7 @@ export function useBreakingCallout({ liveua, ships, news, lang, currentCalloutId
 
   useEffect(() => {
     if (!enabled) return;
-    const id = window.setInterval(() => {
+    return visibleInterval(() => {
       if (document.visibilityState !== "visible") return;
       const foreign = !phone && idRef.current != null && idRef.current !== shownId.current;
       const action = tracker.tick(Date.now(), { foreign });
@@ -115,7 +116,6 @@ export function useBreakingCallout({ liveua, ships, news, lang, currentCalloutId
         seenOnGlobe.current = false;
       }
     }, 1000);
-    return () => window.clearInterval(id);
   }, [enabled, tracker, phone, openCallout, closeCallout]);
 
   const dismissToast = useCallback(() => {

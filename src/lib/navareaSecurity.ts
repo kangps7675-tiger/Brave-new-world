@@ -21,8 +21,16 @@ import {
 /** 중·러 훈련 · 북한 미사일 등 안보 직결 NAVAREA */
 export type NavareaSecurityKind = "exercise" | "missile" | "other-security";
 
+/** 항행경보 상투 문구 — "VESSELS ARE ADVISED TO EXERCISE EXTREME CAUTION". 판정 전에 지운다. */
+const EXERCISE_CAUTION_BOILERPLATE_RE = /\bEXERCISE\s+(?:(?:EXTREME|DUE|REASONABLE|GREAT)\s+)?CAUTION\b/gi;
+
+/**
+ * 훈련·사격 경보 표지.
+ * `AMMUNITION`은 단독으로 보지 않는다 — "AMMUNITION DUMPING/REMOVAL" 같은 민간 정리·잔해 공고가
+ * 군사훈련으로 분류됐다. 사격·훈련 문맥이 붙을 때(`AMMUNITION FIRING`, `LIVE AMMUNITION`)만 훈련으로 본다.
+ */
 const EXERCISE_RE =
-  /\b(GUNNERY|GUN\s*FIRE|LIVE\s*FIRE|FIRING|EXERCISE|NAVAL\s*EXERCISE|MILITARY\s*EXERCISE|AMMUNITION|TORPEDO|ASW|ANTI[\s-]?SUBMARINE|GUNNERY\s*EXERCISE)\b/i;
+  /\b(GUNNERY|GUN\s*FIRE|LIVE\s*FIRE|FIRING|EXERCISE|NAVAL\s*EXERCISE|MILITARY\s*EXERCISE|TORPEDO|ASW|ANTI[\s-]?SUBMARINE|GUNNERY\s*EXERCISE|LIVE\s+AMMUNITION|AMMUNITION\s+(?:FIRING|PRACTICE|EXERCISE|EXERCISES|TRAINING|TEST(?:S|ING)?))\b/i;
 
 const MISSILE_RE =
   /\b(MISSILE|ROCKET|BALLISTIC|ICBM|IRBM|SRBM|SPACE\s*LAUNCH|LAUNCH\s*WINDOW|RE[\s-]?ENTRY|FALLING\s*OBJECT)\b/i;
@@ -30,7 +38,8 @@ const MISSILE_RE =
 export function classifyNavareaSecurity(
   feature: Pick<NavareaFeaturePoint, "description" | "areaHint">,
 ): NavareaSecurityKind | null {
-  const blob = `${feature.areaHint}\n${feature.description}`;
+  // 상투 문구를 먼저 지운다 — 이게 남으면 사고·기뢰·표류 경보가 전부 "훈련"이 된다.
+  const blob = `${feature.areaHint}\n${feature.description}`.replace(EXERCISE_CAUTION_BOILERPLATE_RE, " ");
   // 글로벌 탄도미사일 · 발사체 낙하 · 재진입 · 위험구역 키워드(globalMissileWatch)까지 미사일 위험으로 본다.
   if (MISSILE_RE.test(blob) || classifyLaunchHazardText(blob) != null) return "missile";
   if (EXERCISE_RE.test(blob)) return "exercise";

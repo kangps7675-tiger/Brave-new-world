@@ -12,6 +12,7 @@ import {
 } from "@/lib/marketSessionAlert";
 import { deliverMarketSessionEvent, isMobileMarketSessionClient } from "@/lib/marketSessionDelivery";
 import { readPushLang } from "@/lib/pushClient";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /**
  * 글로벌 주요 증시 장 시작·마감 감시자.
@@ -59,10 +60,11 @@ export function MarketSessionFlashWatcher({ enabled = true }: { enabled?: boolea
     };
 
     void tick();
-    const timer = window.setInterval(() => void tick(), MARKET_SESSION_CHECK_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 갱신한 뒤 재개한다
+    const stop = visibleInterval(() => void tick(), MARKET_SESSION_CHECK_MS);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

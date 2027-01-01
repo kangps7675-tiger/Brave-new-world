@@ -9,6 +9,7 @@ import {
   NIGHT_HEAT_LITE_MIN_W,
   NIGHT_HEAT_LITE_WEIGHT,
   NIGHT_HEAT_LITE_WEIGHT_SCALE,
+  NIGHT_CORE_AMBER_BY_ZOOM,
   NIGHT_GLOW_BAND_COLORS,
   NIGHT_LIGHTS_GLOBAL_SPECS,
   NIGHT_LIGHTS_SOURCE_IDS,
@@ -961,6 +962,25 @@ describe("전역 야경과 확대 야경의 이음", () => {
     for (let z = 6; z <= 12; z += 0.25) {
       expect(at(glow.stops, z) + roadAt(z), `줌 ${z}`).toBeGreaterThanOrEqual(0.85);
     }
+  });
+});
+
+describe("고줌 야간 도심 앰버 코어 — 2026-12-31 후속", () => {
+  it("도심 코어 색은 줌과 함께 따뜻한 흰색(#fff0c4)에서 앰버(#ffc57c)로 내려간다", () => {
+    const core = NIGHT_LIGHTS_GLOBAL_SPECS.find((s) => s.id === "night-places-core")!;
+    expect(core.paint["circle-color"]).toBe(NIGHT_CORE_AMBER_BY_ZOOM);
+    const expr = NIGHT_CORE_AMBER_BY_ZOOM as unknown[];
+    expect(expr[0]).toBe("interpolate");
+    expect(JSON.stringify(expr[2])).toContain("zoom");
+    const stops = expr.slice(3).map((v, i) => (i % 2 === 1 ? String(v) : Number(v)));
+    const colors = stops.filter((_, i) => i % 2 === 1) as string[];
+    const rgb = (c: string) => c.match(/[0-9a-f]{2}/gi)!.map((h) => parseInt(h, 16));
+    const low = rgb(colors[0]!);
+    const high = rgb(colors[colors.length - 1]!);
+    expect(low).toEqual([255, 240, 196]); // 기존 ISS 톤(따뜻한 흰색)
+    expect(high[0]).toBeGreaterThanOrEqual(240); // 코어는 여전히 밝다
+    expect(high[2]).toBeLessThan(low[2]! - 40); // 파랑이 빠져 앰버로 내려간다
+    expect(high[1]).toBeLessThan(low[1]!);
   });
 });
 

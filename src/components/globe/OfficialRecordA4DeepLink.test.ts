@@ -25,7 +25,7 @@ describe("공식 원문 A4 깊은 링크", () => {
   });
 
   it("지구본(GlobeDashboard)이 FilingA4Host 바로 옆에 하나만 둔다", () => {
-    const dashboard = read("src/components/GlobeDashboard.tsx");
+    const dashboard = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"));
     expect(dashboard).toContain('import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink"');
     const hostAt = dashboard.indexOf("<FilingA4Host");
     const deepAt = dashboard.indexOf("<OfficialRecordA4DeepLink");

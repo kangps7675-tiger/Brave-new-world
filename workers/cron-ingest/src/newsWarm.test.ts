@@ -18,3 +18,14 @@ describe("뉴스 데우기 주소 쪼개기", () => {
     expect(newsWarmUrls(undefined)).toEqual([]);
   });
 });
+
+import { extractNewsWarmDetail } from "./newsWarm";
+
+describe("38차 점검: /latest 뉴스 데우기 결과", () => {
+  it("판별 결과 한 줄을 꺼낸다", () => {
+    const json = JSON.stringify({ newsWarm: { ok: false, status: 524, detail: "default:ko=ok default:en=524[timeout]" } });
+    expect(extractNewsWarmDetail(json)).toBe("fail 524 default:ko=ok default:en=524[timeout]");
+    expect(extractNewsWarmDetail(null)).toBeNull();
+    expect(extractNewsWarmDetail("{bad")).toBeNull();
+  });
+});

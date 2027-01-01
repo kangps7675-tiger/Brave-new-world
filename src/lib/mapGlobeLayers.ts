@@ -24,8 +24,8 @@ export const MAX_POINT_RADIUS_PX = 2.8;
 export const MAX_TINY_POINT_RADIUS_PX = 2.2;
 /** 군사기지 점 상한 */
 export const MAX_SMALL_POINT_RADIUS_PX = 2.4;
-/** map-points-glow 후광 반지름 상한 */
-export const MAX_GLOW_HALO_RADIUS_PX = 8;
+/** map-points-glow 후광 반지름 상한 — 작고 또렷한 pinpoint 빛(2027-01-01 지시로 8 → 5.5px) */
+export const MAX_GLOW_HALO_RADIUS_PX = 5.5;
 /** map-rings 일반 링(열점·클러스터) 반지름 상한 */
 export const MAX_RING_RADIUS_PX = 12;
 /** map-paths 선 굵기 상한 */
@@ -134,18 +134,19 @@ export const CIRCLE_RADIUS_BY_ZOOM: ZoomExpr = (() => {
 })();
 
 /**
- * map-points-glow — 인프라 점 뒤 반투명 후광 반지름(px). 저줌 2.5~4px → 고줌 최대 8px.
- * (예전엔 줌 12에서 26px · blur 0.9라 점마다 큰 원이 번졌다)
+ * map-points-glow — 인프라 점 뒤 pinpoint 빛무리 반지름(px).
+ * 2027-01-01 지시(「인프라 포인트 원형 글로우도 … 작고 또렷한 pinpoint 빛으로 절제」) —
+ * 저줌 2~3px → 고줌 최대 5.2px(상한 5.5px). 예전 8px 호광보다 한 사이즈 작아 마커가 뭉치지 않는다.
  */
 export const GLOW_HALO_RADIUS_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
-  1.5, 2.5, 3, 3, 5, 4, 8, 5.5, 12, 7, 16, 8,
+  1.5, 2, 3, 2.4, 5, 3, 8, 3.8, 12, 4.6, 16, 5.2,
 ];
 
-/** map-points-glow 불투명도 — 은은하게만 (고줌에서 더 옅게) */
+/** map-points-glow 불투명도 — pinpoint 빛은 은은하게만 (고줌엔 더 옅게) */
 export const GLOW_HALO_OPACITY_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
-  1.5, 0.4, 4, 0.32, 8, 0.24, 12, 0.18,
+  1.5, 0.32, 4, 0.28, 8, 0.22, 12, 0.18,
 ];
 
 /** 해역 경보 링 — 지리를 가리지 않게 줌인할수록 화면 반지름이 줄어든다 */
@@ -232,65 +233,69 @@ export const LINE_WIDTH_BY_ZOOM: ZoomExpr = (() => {
   return ["interpolate", ["linear"], ["zoom"], ...stops];
 })();
 
-/** 케이블 — 멀리 0.6px · 가까이 0.42px (줌인할수록 가늘어짐) */
+/**
+ * 케이블 core — 2027-01-01 「인프라 레이어도 은은하게」 지시로 1~1.2px 얇은 실선.
+ * 예전 0.6→0.42px 은 서브픽셀이라 넓은 aura 없이는 끊게 보였다 — 이제 aura(아래 glow)가 빛을 만들고
+ * 코어는 1px 안팎의 또렷한 실선으로 자리를 잡는다. 고줌에서도 1.15px을 넘지 않는다.
+ */
 export const CABLE_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  1.2, 0.6,
-  5, 0.52,
-  9, 0.46,
-  14, 0.42,
+  1.2, 1.0,
+  5, 1.05,
+  9, 1.1,
+  14, 1.15,
 ];
 
-/** DFC·BRI 코리도어 — 지도에서는 회랑 탭으로 빠졌지만, 만약 그려져도 1.4px 상한 */
+/** DFC·BRI 코리도어 — 지도에서는 회랑 탭으로 빠졌지만, 만약 그려져도 1.3px 상한 */
 export const CORRIDOR_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  1, 1.1,
-  3, 1.3,
-  6, 1.4,
-  10, 1.4,
+  1, 1.0,
+  3, 1.1,
+  6, 1.2,
+  10, 1.3,
 ];
 
-/** 축 연결 — 지도에서는 회랑 탭으로 빠졌지만, 만약 그려져도 1.4px 상한 */
+/** 축 연결 — 지도에서는 회랑 탭으로 빠졌지만, 만약 그려져도 1.3px 상한 */
 export const FLOW_ARC_LINE_WIDTH_BY_ZOOM: ZoomExpr = [
   "interpolate",
   ["linear"],
   ["zoom"],
   1, 1.0,
-  3, 1.15,
-  6, 1.3,
-  10, 1.4,
+  3, 1.1,
+  6, 1.2,
+  10, 1.3,
 ];
 
 const CABLE_TABLE: Array<[number, number]> = [
-  [1.2, 0.6],
-  [5, 0.52],
-  [9, 0.46],
-  [14, 0.42],
+  [1.2, 1.0],
+  [5, 1.05],
+  [9, 1.1],
+  [14, 1.15],
 ];
 const FLOW_TABLE: Array<[number, number]> = [
   [1, 1.0],
-  [3, 1.15],
-  [6, 1.3],
-  [10, 1.4],
+  [3, 1.1],
+  [6, 1.2],
+  [10, 1.3],
 ];
-/** DFC·BRI — 지도 오버레이에서는 걷어 냈지만 표는 1.4px 상한으로 맞춰 둔다 */
+/** DFC·BRI — 지도 오버레이에서는 걷어 냈지만 표는 1.3px 상한으로 맞춰 둔다 */
 const CORRIDOR_TABLE: Array<[number, number]> = [
-  [1, 1.1],
-  [3, 1.3],
-  [6, 1.4],
-  [10, 1.4],
+  [1, 1.0],
+  [3, 1.1],
+  [6, 1.2],
+  [10, 1.3],
 ];
-/** 파이프 — 저줌 0.4px → 고줌 0.8px */
+/** 파이프 — 2027-01-01 은은한 인프라 지시로 1.0→1.3px 얇은 실선 */
 const PIPELINE_TABLE: Array<[number, number]> = [
-  [1.2, 0.4],
-  [4, 0.48],
-  [7, 0.58],
-  [10, 0.7],
-  [14, 0.8],
+  [1.2, 1.0],
+  [4, 1.05],
+  [7, 1.15],
+  [10, 1.25],
+  [14, 1.3],
 ];
 /**
  * 해상 항로(maritime-flow) 코어 — 2026-12-27 「해상항로 레이어는 끊어지게 말고 부드럽게」.
@@ -381,6 +386,31 @@ export const MARITIME_GLOW_BLUR_BY_ZOOM: ZoomExpr = [
 export const MARITIME_CORE_BLUR_BY_ZOOM: ZoomExpr = [
   "interpolate", ["linear"], ["zoom"],
   1.5, 0.2, 8, 0.3, 14, 0.35,
+];
+
+/**
+ * 4 인프라 이중 발광선 (2027-01-01) — 해저케이블·회랑·파이프라인 선 아래에 까는 soft aura.
+ * 2027-01-01 「은은하게」 지시로 두 겹의 역할을 분리했다: 위층 코어(`map-paths-solid`)가 1~1.3px 얇은
+ * 실선이고, 아래층(glow)은 **넓고 부드럽지만 아주 낮은 불투명도(0.12~0.18)** 의 빛무리다.
+ * 두꺼운 불투명 블러 덩어리(예전 opacity 0.22·좁은 폭) 대신 넓게 퍼진 옅은 aura 로 발광을 만든다.
+ * 무거운 3D 셰이더 없이 MapLibre line-blur 두겹만 쓴다.
+ */
+export const INFRA_GLOW_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 2, 5, 6, 7.5, 10, 9,
+];
+export const INFRA_GLOW_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 2, 0.12, 6, 0.15, 10, 0.18,
+];
+export const INFRA_GLOW_BLUR_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 2, 4, 8, 6,
+];
+/** glow 색 — 파이프라인은 웜 화이트, 케이블·회랑은 크림슨 */
+export const INFRA_GLOW_COLOR_EXPR: ZoomExpr = [
+  "match",
+  ["get", "widthMode"],
+  "pipeline",
+  "#f4e3c8",
+  "#e5484d",
 ];
 
 /**
@@ -485,6 +515,10 @@ export function buildPointsGeoJson<T>(
     icon?: Accessor<T, string | undefined>;
     /** true면 작은 코어 + 반투명 글로우 점(시안)으로 그린다 — 정유·LNG·IXP·데이터센터·발전소 등 인프라 점 */
     glow?: Accessor<T, boolean | undefined>;
+    /** 지도 위 짧은 이름표 — 없으면 비워 둔다(라벨 레이어가 충돌 없이 고른다) */
+    label?: Accessor<T, string | undefined>;
+    /** 라벨 우선순위 — 작을수록 먼저 뜬다(symbol-sort-key) */
+    labelRank?: Accessor<T, number | undefined>;
   },
 ): FeatureCollection<Point> {
   return {
@@ -493,6 +527,7 @@ export function buildPointsGeoJson<T>(
       const kind = accessors.kind?.(item);
       const icon = accessors.icon?.(item);
       const glow = accessors.glow?.(item);
+      const label = accessors.label?.(item);
       return {
         type: "Feature" as const,
         geometry: {
@@ -506,6 +541,7 @@ export function buildPointsGeoJson<T>(
           ...(kind ? { kind } : {}),
           ...(icon ? { icon } : {}),
           ...(glow ? { glow: 1 } : {}),
+          ...(label ? { label, labelRank: accessors.labelRank?.(item) ?? 99 } : {}),
         },
       };
     }),
@@ -537,6 +573,10 @@ export function buildPathsGeoJson<T>(
      * `"corridor-sea"`: 전략 물류 회랑의 해상 구간(점선) — 항로와 혼동 금지
      */
     pathStyle?: Accessor<T, string | undefined>;
+    /** 지도 위 짧은 이름표 — 없으면 비워 둔다(라벨 레이어가 충돌 없이 고른다) */
+    label?: Accessor<T, string | undefined>;
+    /** 라벨 우선순위 — 작을수록 먼저 뜬다(symbol-sort-key) */
+    labelRank?: Accessor<T, number | undefined>;
   },
 ): FeatureCollection<LineString> {
   return {
@@ -563,6 +603,7 @@ export function buildPathsGeoJson<T>(
                 : kind && MARITIME_KINDS.has(kind)
                   ? "maritime"
                   : "angular";
+      const label = accessors.label?.(item);
       const properties = {
         index,
         color: accessors.color(item),
@@ -577,6 +618,7 @@ export function buildPathsGeoJson<T>(
         legIndex: accessors.legIndex?.(item) ?? 0,
         hoverColor: accessors.hoverColor?.(item) ?? "",
         crinkCategory: accessors.crinkCategory?.(item) ?? "",
+        ...(label ? { label, labelRank: accessors.labelRank?.(item) ?? 99 } : {}),
       };
       const pieces = splitAntimeridianCoordinates(pts.map((p) => [p.lng, p.lat]));
       return pieces.map((coordinates) => ({

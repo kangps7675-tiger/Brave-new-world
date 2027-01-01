@@ -18,6 +18,7 @@ import {
 } from "@/lib/traderLiveTv";
 import { shouldAutoExpandBroadcast, type LiveOfficialBroadcast } from "@/lib/broadcastAutoExpand";
 import { OFFICIAL_LIVE_BRIEFINGS } from "@/lib/officialLiveBriefings";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 /** 중앙은행 공식 라이브 확인 주기 — 서버·CDN이 300초 캐시하므로 요청은 사실상 5분에 한 번 */
 export const OFFICIAL_LIVE_POLL_MS = 5 * 60_000;
@@ -266,11 +267,12 @@ function useOfficialLiveChannels(enabled: boolean): readonly OfficialLiveEventCh
     };
 
     void check();
-    const timer = window.setInterval(() => void check(), OFFICIAL_LIVE_POLL_MS);
+    // 배경 탭에서는 멈추고, 돌아오면 한 번 바로 확인한 뒤 재개한다
+    const stop = visibleInterval(() => void check(), OFFICIAL_LIVE_POLL_MS);
     return () => {
       cancelled = true;
       controller.abort();
-      window.clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 

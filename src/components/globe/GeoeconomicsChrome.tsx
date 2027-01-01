@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   CriticalNodeInsightParchment,
   EconInsightParchment,
@@ -37,7 +38,7 @@ export type GeoeconomicsChromeProps = {
   }) => void;
 };
 
-export function GeoeconomicsChrome({
+export const GeoeconomicsChrome = memo(function GeoeconomicsChrome({
   labelLanguage,
   isEconomyViewer,
   hasAnalysisSelection,
@@ -108,4 +109,4 @@ export function GeoeconomicsChrome({
       ) : null}
     </>
   );
-}
+});

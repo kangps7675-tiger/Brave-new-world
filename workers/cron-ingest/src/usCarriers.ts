@@ -9,8 +9,8 @@ import type { IngestEnv } from "./env";
 import { readIntVar } from "./db";
 
 const SNAPSHOT_KEY = "latest";
-/** USNI 트래커는 주 1~2회 발행 — 3시간마다 확인이면 발행 당일 반영 */
-const DEFAULT_MIN_INTERVAL_MINUTES = 180;
+/** USNI 트래커는 주 1~2회 발행 — 1시간마다 확인이면 발행 뒤 한 시간 안에 반영 */
+const DEFAULT_MIN_INTERVAL_MINUTES = 60;
 
 export type CarrierRefreshResult = {
   ok: boolean;

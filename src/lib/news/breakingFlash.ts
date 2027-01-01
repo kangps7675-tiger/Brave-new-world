@@ -17,6 +17,7 @@ import {
   extractFlashActors,
   FLASH_KINETIC_RE,
   FLASH_SOFT_EXCLUDE_RE,
+  NUCLEAR_WEAPON_RE,
   buildFlashCausalEssay,
   isIranRelatedBreakingText,
 } from "@/lib/news/breakingFlashNarrative";
@@ -321,8 +322,22 @@ export type ConflictFlashClassification = {
   polarity: EconFlashPolarity;
 };
 
-const CONFLICT_NUCLEAR_RE =
-  /\b(nuclear|warhead|tactical\s?nuke|icbm|hypersonic|nuclear\s?alert|defcon)\b|핵|전술핵|핵탄두|ICBM|핵경보/i;
+/**
+ * 핵무기·핵 위협 문맥만 — «핵심», «nuclear reactor»(민간 원전 재가동), «nuclear talks»(외교)는 뺀다.
+ * NUCLEAR_WEAPON_RE(breakingFlashNarrative)를 사건 분류의 기준으로 쓴다.
+ */
+const CONFLICT_NUCLEAR_RE = NUCLEAR_WEAPON_RE;
+
+/**
+ * 민간 원전·핵시설은 공격·피해·점거 같은 사건이 붙을 때만 핵 위협으로 본다
+ * («Japan restarts nuclear reactor» 같은 재가동·정비·건설 보도는 제외).
+ */
+const NUCLEAR_FACILITY_INCIDENT_RE =
+  /(?:\b(?:nuclear\s?(?:plant|reactor|power\s?plant|power\s?station|facility|facilities|site)|zaporizhzhia|znpp)\b[^.]{0,40}\b(?:struck|strikes?|hit|attacked?|shelling|shelled|drone|explosion|exploded|damaged?|seized?|captured?|blackout|off[- ]?site\s+power|lost\s+power|power\s+(?:cut|outage)|evacuat\w*|meltdown|radiation\s+(?:leak|release))|(?:struck|strikes?|hit|attacked?|shelled|shelling|seized?|captured?|drone\s?strikes?|explosion)\b[^.]{0,40}\b(?:nuclear\s?(?:plant|reactor|power\s?plant|power\s?station|facility|facilities|site)|zaporizhzhia|znpp)\b)|(?:원전|핵시설)[^.]{0,20}(?:피격|공격|폭발|화재|정전|대피|점거|방사능)/i;
+
+/** 핵 위협 문맥의 격화 표현만 — «핵심»·«nuclear reactor»는 stress가 아니다 */
+const CONFLICT_NUCLEAR_STRESS_RE =
+  /\b(?:nuclear\s?(?:strikes?|tests?|testing|warheads?|attacks?|launches?|launched|alert|detonation)|warheads?)\b|전술핵|핵\s?(?:무기|탄두|실험|시험|개발|공격|발사|경보|위협|폭탄|미사일|폭발)/i;
 
 const CONFLICT_KINETIC_RE =
   /\b(airstrike(?:s)?|missile(?:s)?|artillery|bombard(?:s|ed|ing|ment)?|invasion|massacre|genocide|shelling|drone\s?strike(?:s)?|offensive|assassinate|killed|casualt(?:y|ies)?)\b|공습|미사일|포격|폭격|침공|학살|드론\s?타격|공세|암살|사망|사상/i;
@@ -394,7 +409,7 @@ const CONFLICT_EASE_RE =
   /\b(ceasefire|truce|peace\s?deal|withdrawal|reopen(?:s|ed|ing)?|corridor\s?(?:open|safe)|blockade\s?lifted|hostage\s?release|de[\s-]?escalat|stand[\s-]?down|arms\s?control|deal\s?struck|talks?\s?resume|forces?\s?return)\b|휴전|정전|철군|재개|인도적\s?회랑|봉쇄\s?해제|인질\s?석방|긴장\s?완화|철수|군축|합의|협상\s?재개|병력\s?복귀/i;
 
 const CONFLICT_STRESS_RE =
-  /\b(airstrike(?:s)?|missile(?:s)?|invasion|massacre|bombard(?:s|ed|ing|ment)?|shelling|blockade(?!\s+lifted)|ultimatum|talks?\s?collapse|escalat(?:e|es|ed|ing|ion)?|offensive|assassinate|nuclear|warhead|siege|killed|casualt(?:y|ies)?)\b|공습|미사일|침공|학살|포격|봉쇄(?!\s*해제)|최후통첩|협상\s?결렬|확전|공세|암살|핵|포위|사망|사상/i;
+  /\b(airstrike(?:s)?|missile(?:s)?|invasion|massacre|bombard(?:s|ed|ing|ment)?|shelling|blockade(?!\s+lifted)|ultimatum|talks?\s?collapse|escalat(?:e|es|ed|ing|ion)?|offensive|assassinate|siege|killed|casualt(?:y|ies)?)\b|공습|미사일|침공|학살|포격|봉쇄(?!\s*해제)|최후통첩|협상\s?결렬|확전|공세|암살|포위|사망|사상/i;
 
 export type WeaponsFlashKind = "test" | "deployment" | "combat" | "development";
 
@@ -415,7 +430,7 @@ export function isWeaponsFlashText(text: string): boolean {
 }
 
 function detectConflictEventClass(text: string): ConflictFlashClass {
-  if (CONFLICT_NUCLEAR_RE.test(text)) return "nuclear";
+  if (CONFLICT_NUCLEAR_RE.test(text) || NUCLEAR_FACILITY_INCIDENT_RE.test(text)) return "nuclear";
   if (isWeaponsFlashText(text)) return "weapons";
   // "미사일 훈련"·"실사격 훈련"은 타격이 아니라 훈련 — 사상·피격 결과가 없을 때만
   if (CONFLICT_EXERCISE_RE.test(text) && !WEAPONS_STRIKE_OUTCOME_RE.test(text)) return "posture";
@@ -441,7 +456,10 @@ function detectConflictPolarity(
   eventClass: ConflictFlashClass,
 ): EconFlashPolarity {
   const ease = CONFLICT_EASE_RE.test(text);
-  const stress = CONFLICT_STRESS_RE.test(text);
+  const stress =
+    CONFLICT_STRESS_RE.test(text) ||
+    CONFLICT_NUCLEAR_STRESS_RE.test(text) ||
+    NUCLEAR_FACILITY_INCIDENT_RE.test(text);
 
   // 키네틱·핵: 승전/타격 성공 뉴스는 cheer 금지 — stress만 인정, ease는 외교 병기만
   if (eventClass === "kinetic" || eventClass === "nuclear") {
@@ -1004,15 +1022,12 @@ async function withWorldPlace(
   if (briefing.coords || briefing.flashSource === "liveuamap") return briefing;
   try {
     const { resolveWorldPlace } = await import("@/lib/geo/worldPlaceMatch");
-    // 제목 → 사진 설명 → 요약 → 한글 번역 제목·요약 순으로 기사 안의 위치 단서를 모두 본다
-    const hit = resolveWorldPlace([
-      hero.title,
-      hero.imageCaption,
-      hero.summary,
-      hero.titleKo,
-      hero.bodyKo,
-    ]);
-    if (!hit) return briefing;
+    // 제목 → 사진 설명 → 요약 → 한글 번역 제목 순으로 기사 안의 위치 단서를 본다.
+    // 본문(bodyKo) 전체는 훑지 않는다 — flashLocation.ts와 같은 원칙.
+    const hit = resolveWorldPlace([hero.title, hero.imageCaption, hero.summary, hero.titleKo]);
+    // 나라 이름만 있어 대표 도시를 집은 좌표(country-rep)는 사건 자리가 아니다 —
+    // 「나라만 적힌 속보를 수도로 날리면 안 된다」(flashLocation.ts fromWorld와 같은 규칙).
+    if (!hit || hit.precision === "country-rep") return briefing;
     const from =
       hit.partIndex === 0 || hit.partIndex === 3
         ? "title"
@@ -1028,13 +1043,9 @@ async function withWorldPlace(
         ? ko
           ? `위치: ${hit.label} — 기사 ${fromLabel}에 나온 지명 기준.`
           : `Location: ${hit.label} — named in the article ${fromLabel}.`
-        : hit.precision === "landmark"
-          ? ko
-            ? `위치: ${hit.label} — 기사 ${fromLabel}에 나온 시험장·기지·해역 기준(대략적 중심점, 정확한 발사·훈련 지점은 아님).`
-            : `Location: ${hit.label} — a test range, base or sea area named in the ${fromLabel} (approximate centre, not the exact launch or drill spot).`
         : ko
-          ? `위치: ${hit.country} 대표 도시 ${hit.label} 기준(추정) — 기사 ${fromLabel}에 도시가 없어 나라만으로 잡았으며, 실제 사건 지점은 다를 수 있습니다.`
-          : `Location: ${hit.label}, representative city of ${hit.country} (estimate) — only the country was named in the ${fromLabel}; the actual spot may differ.`;
+          ? `위치: ${hit.label} — 기사 ${fromLabel}에 나온 시험장·기지·해역 기준(대략적 중심점, 정확한 발사·훈련 지점은 아님).`
+          : `Location: ${hit.label} — a test range, base or sea area named in the ${fromLabel} (approximate centre, not the exact launch or drill spot).`;
     return {
       ...briefing,
       coords: { lat: hit.lat, lng: hit.lng },

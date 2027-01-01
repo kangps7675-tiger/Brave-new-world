@@ -134,12 +134,13 @@ export const BUILDINGS_MIN_ZOOM = 14;
 /** MapLibre fog — 인텔은 워룸 우주 후광, 지형은 밝은 대기(지구 밖 우주는 유지). */
 export function fogForBasemapMode(mode: BasemapMode): BasemapFogSpec {
   if (mode === "terrain") {
+    // 2026-12-31 ISS 톤 — 뿌연 회남색(198,218,238) 대기 대신 칠흑 우주(space-color)와 지평선의 얇은 일렉트릭 블루
     return {
-      color: "rgb(198, 218, 238)",
-      "high-color": "rgb(148, 188, 228)",
-      "horizon-blend": 0.045,
-      "space-color": "rgb(6, 10, 22)",
-      "star-intensity": 0.18,
+      color: "rgb(92, 158, 255)",
+      "high-color": "rgb(24, 56, 128)",
+      "horizon-blend": 0.02,
+      "space-color": "rgb(2, 4, 9)",
+      "star-intensity": 0.1,
     };
   }
   return {
@@ -157,16 +158,17 @@ export const BASEMAP_SPACE_BACKGROUND = "#0b0c10";
 
 /**
  * 인텔 육지 바탕 — 지구본 안쪽 background 레이어.
- * 예전에는 우주색과 같은 #0b0c10이라 바다(rgb 27,27,29)와 육지가 사실상 같은 검정이었고,
- * 그래서 구가 평면으로 보였다. 차콜 슬레이트로 한 단계 올려 바다와 명암을 나눈다.
+ * 2027-01-01 매트 옵시디언 통일: 바다 `#05070A` · 육지 `#0E131A` (globals.css `--ccg-ocean` · `--ccg-land`).
+ * 색을 빼고 명도차만 남겨 지도 위 크림슨·사이안 발광선과 콜아웃이 앞으로 나오게 한다.
  */
-export const BASEMAP_INTEL_LAND = "#1b2128";
+export const BASEMAP_INTEL_LAND = "#0e131a";
 
 /**
  * 국경선 — 2026-12-27 시안 통일: 얇고 절제된 회색 선.
+ * 2027-01-01 매트 옵시디언 — 흰색 8%대의 가는 선으로 낮춰 지도 잡음을 줄인다.
  * 위성 지형(지형 모드)에서는 사진 위에서도 읽히도록 조금 더 밝게 쓴다.
  */
-export const INTEL_BOUNDARY_COLOR = "rgba(139, 152, 168, 0.34)";
+export const INTEL_BOUNDARY_COLOR = "rgba(206, 214, 226, 0.14)";
 export const INTEL_BOUNDARY_WIDTH_EXPR = [
   "interpolate",
   ["linear"],
@@ -224,25 +226,27 @@ function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
 }
 
 /**
- * 인텔 바다 — 칠흑 대신 깊이 있는 딥 네이비.
- * 육지(#161b23)보다 어둡고 푸르게 두어 해안선이 은은하게 살아나고, 위에 얹히는
- * 지도 라벨·경로선은 그대로 읽힌다.
+ * 인텔 바다 — 2027-01-01 매트 옵시디언 `#05070A`(rgb 5, 7, 10).
+ * 육지(`#0E131A`)보다 어둡게 두어 해안선이 은은하게 살아나고, 위에 얹히는
+ * 지도 라벨·경로선·발광선은 그대로 읽힌다.
  */
-export const INTEL_OCEAN_FILL = "rgb(8, 13, 20)";
+export const INTEL_OCEAN_FILL = "rgb(5, 7, 10)";
 /** 인텔 내수(강·운하) — 바다보다 한 단계 밝은 무채색 회벽 */
-export const INTEL_WATERWAY_COLOR = "rgb(15, 23, 33)";
+export const INTEL_WATERWAY_COLOR = "rgb(12, 17, 25)";
 
 /**
- * 지형 해양 — OpenFreeMap Liberty 기본 water (`rgb(158,189,255)`).
+ * 지형 해양 — 2026-12-31 ISS 톤: Liberty 기본 연하늘색(rgb(158,189,255))을 깊은 네이비로.
+ * 위성 사진(Blue Marble·Esri) 위에 10~20% 비치는 해수 fill이 연하늘색이면 ISS 사진의 깊은 바다가
+ * 뿌옇게 뜬다. 심해에 가까운 남색으로 낮춰 해안 가까이만 밝게 남긴다.
  */
-export const TERRAIN_OCEAN_FILL = "rgb(158, 189, 255)";
+export const TERRAIN_OCEAN_FILL = "rgb(16, 40, 82)";
 
 /**
  * 지형(terrain) 바탕 아래깔개 — OpenFreeMap Liberty 기본 background `#f8f4f0`(크림·거의 흰색) 대신
  * 쓰는 어두운 해수 베이스. 위성·DEM 타일이 아직 안 온 구간이 하얗게 번쩍이는 것을 막고,
  * Esri 사진(불투명도 0.94~0.95) 밑으로 5~6% 비치던 크림빛도 없앤다.
  */
-export const BASEMAP_TERRAIN_BASE = "#0b1420";
+export const BASEMAP_TERRAIN_BASE = "#04090f";
 
 /**
  * 이 줌 미만에서 globe+DEM 은 수역 fill을 삼키고(지명만 남음)
@@ -498,14 +502,20 @@ export function applyBasemapFog(map: BasemapMapLike, mode: BasemapMode): void {
 export function skyForBasemapMode(mode: BasemapMode): BasemapSkySpec {
   // (인텔) 2026-12-27 시안 — 깊은 무채색 다크 + 은은한 대기 테두리 글로우
   if (mode === "terrain") {
+    // 2026-12-31 ISS 톤 — 칠흑에 가까운 우주 + 지평선에 붙은 얇고 선명한 일렉트릭 블루 대기 띠.
+    // 예전에는 sky-color·horizon-color·fog-color가 모두 밝은 회남색(198,218,238)에 sky-horizon-blend 0.65라
+    // 지구본 둘레가 뿌옇게 떠올랐다. 이제 하늘은 우주색으로 꺼 두고, 띠는 지평선 바로 위(블렌드 0.10~0.22)에만 올린다.
+    // 2026-12-31 후속(확대·기울임) — 기울이면 지평선이 화면에 드러나므로 fog-ground-blend를 0.12 → 0.18로 조금만 올려
+    // 지면과 하늘 경계가 칼로 자른 듯 끊기지 않고 대기 산란으로 이어지게 한다. horizon-fog-blend 0.06 → 0.10도
+    // 같은 이유다. 우주는 여전히 칠흑(2,4,9)이고 띠는 지평선 가까이에만 남는다.
     return {
-      "sky-color": "rgb(198, 218, 238)",
-      "horizon-color": "rgb(148, 188, 228)",
-      "fog-color": "rgb(198, 218, 238)",
-      "fog-ground-blend": 0.5,
-      "horizon-fog-blend": 0.15,
-      "sky-horizon-blend": 0.65,
-      "atmosphere-blend": 0.25,
+      "sky-color": "rgb(2, 4, 9)",
+      "horizon-color": "rgb(92, 158, 255)",
+      "fog-color": "rgb(28, 62, 140)",
+      "fog-ground-blend": 0.18,
+      "horizon-fog-blend": 0.1,
+      "sky-horizon-blend": 0.22,
+      "atmosphere-blend": 0.5,
     };
   }
   return {
@@ -862,6 +872,12 @@ const HILLSHADE_EXAGGERATION_BY_ZOOM = [
   0.74,
   10,
   0.85,
+  // 2026-12-31 후속 — 줌 14 이상은 DEM이 이미 세밀해 과장 0.85를 그대로 두면 기복이 과하게 튄다.
+  // 14에서 0.72, 18에서 0.62로 낮춰 위성 사진 위에 은은한 사광 음영만 남긴다.
+  14,
+  0.72,
+  18,
+  0.62,
 ] as const;
 
 /** 초경량 모드 — 저줌 보강을 빼고 예전 곡선을 그대로 쓴다 */
@@ -882,9 +898,11 @@ const HILLSHADE_EXAGGERATION_ULTRA_LITE_BY_ZOOM = [
 /** 태양 방위각을 못 읽었을 때(초기 부트 등) 쓰는 기본 빛 방향 — 북서쪽 */
 export const HILLSHADE_FALLBACK_ILLUMINATION_DEG = 335;
 
-export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.90)";
-export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(148, 178, 214, 0.42)";
-export const BASEMAP_HILLSHADE_ACCENT = "rgba(6, 12, 22, 0.55)";
+// 2026-12-31 후속 — 고줌 위성 위에서 그림자가 검게 눌리지 않게 0.90 → 0.82, 하이라이트는 푸른 금속빛
+// (148,178,214)/0.42 대신 해 질 무렵 사광에 가까운 중성~옅은 금빛(180,188,198)/0.36, accent도 0.55 → 0.46으로 낮춘다.
+export const BASEMAP_HILLSHADE_SHADOW = "rgba(0, 0, 0, 0.82)";
+export const BASEMAP_HILLSHADE_HIGHLIGHT = "rgba(180, 188, 198, 0.36)";
+export const BASEMAP_HILLSHADE_ACCENT = "rgba(6, 12, 22, 0.46)";
 
 /** water fill 앞에 끼워 넣을 레이어 id — 없으면 첫 symbol 레이어, 그것도 없으면 맨 위 */
 function hillshadeBeforeId(map: BasemapMapLike): string | undefined {
@@ -1395,24 +1413,76 @@ export const TERRAIN_SATELLITE_RASTER_OPACITY_EXPR = [
   0.95,
 ] as const;
 
-/** 채도 — 지형의 초록·모래색이 살아나게 살짝만 올린다 */
-export const TERRAIN_SATELLITE_RASTER_SATURATION = 0.08;
-/** 밝기 상한 — 대낮 지형이 환하게 남도록 거의 그대로 둔다(마커는 위 레이어라 묻히지 않는다) */
-export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX = 1;
-/** 대비 — 조건 없이 흐릿한 회색이 되지 않게 조금 세운다 */
-export const TERRAIN_SATELLITE_RASTER_CONTRAST = 0.12;
+/**
+ * 채도 기준값(줌 5 이하) — 2026-12-31 ISS 톤: 0.08 → -0.06.
+ * 2026-12-31 후속: 확대(줌 5~14+)에서는 줌이 오를수록 채도를 조금 더 빼서(-0.06 → -0.15) 고줌 위성 사진의
+ * 과한 채도(도시 지붕·사막·강의 형광빛)를 억제한다. 값은 `TERRAIN_SATELLITE_RASTER_SATURATION_EXPR`의 기준 정지점이다.
+ */
+export const TERRAIN_SATELLITE_RASTER_SATURATION = -0.06;
+/** 밝기 상한 기준값(줌 5 이하) — ISS 사진의 깊은 바다를 위해 대낮 지형을 한 단계 눌러 둔다 (1 → 0.88) */
+export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX = 0.88;
+/** 대비 기준값(줌 5 이하) — 흐릿한 회색이 되지 않게 조금 세운다 (0.12 → 0.22, ISS 사진의 자연스러운 명암 대비) */
+export const TERRAIN_SATELLITE_RASTER_CONTRAST = 0.22;
+
+/**
+ * 확대 시 망원 렌즈 톤 — 줌 5~14+ 구간별 색보정.
+ * 저줌(≤5)은 2026-12-31 ISS 톤 값을 그대로 두고, 확대할수록:
+ *  - 채도는 -0.06 → -0.15로 줄여 과한 색을 억제
+ *  - 밝기 상한은 0.88 → 0.92로 조금 올려 그림자를 묻지 않고 디테일을 살린다(1로 풀지 않아 대낮처럼 뜨지 않는다)
+ *  - 대비는 0.22 → 0.30으로 올려 해안선·지형 경계를 또렷하게 한다
+ * 모두 MapLibre zoom `interpolate` 페인트 식이라 타일·텍스처·래스터 추가 없이 GPU 페인트 값만 바뀐다.
+ */
+export const TERRAIN_SATELLITE_RASTER_SATURATION_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  5,
+  TERRAIN_SATELLITE_RASTER_SATURATION,
+  9,
+  -0.1,
+  14,
+  -0.15,
+  18,
+  -0.16,
+] as const;
+export const TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  5,
+  TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
+  9,
+  0.9,
+  14,
+  0.92,
+  18,
+  0.92,
+] as const;
+export const TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  5,
+  TERRAIN_SATELLITE_RASTER_CONTRAST,
+  9,
+  0.26,
+  14,
+  0.3,
+  18,
+  0.3,
+] as const;
 
 /**
  * 위성 래스터 페인트 — 지형(terrain) 모드의 위성 지형 바탕.
- * 밝기 상한을 거의 푼 대낮 톤(밤은 음영 레이어가 누른다). 인텔(intel) 모드는 이 페인트를 쓰지 않는다.
+ * 줌 구간별 ISS 망원 렌즈 톤(채도·밝기·대비)을 쓰고, 밤은 음영 레이어가 누른다. 인텔(intel) 모드는 이 페인트를 쓰지 않는다.
  */
 export function satelliteImageryPaint(): Record<string, unknown> {
   return {
     "raster-fade-duration": 0,
     "raster-opacity": TERRAIN_SATELLITE_RASTER_OPACITY_EXPR,
-    "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION,
-    "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX,
-    "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST,
+    "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION_EXPR,
+    "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR,
+    "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR,
     "raster-resampling": "linear",
   };
 }
@@ -1548,6 +1618,10 @@ function applyBlueMarbleBase(map: BasemapMapLike, enabled: boolean): void {
       paint: {
         "raster-fade-duration": 0,
         "raster-opacity": BLUE_MARBLE_RASTER_OPACITY_EXPR,
+        // 저줌 Blue Marble에도 위성 래스터와 같은 줌 구간별 ISS 톤(채도·밝기·대비)을 걸어 줌 전환 때 색이 튀지 않는다
+        "raster-saturation": TERRAIN_SATELLITE_RASTER_SATURATION_EXPR,
+        "raster-brightness-max": TERRAIN_SATELLITE_RASTER_BRIGHTNESS_MAX_EXPR,
+        "raster-contrast": TERRAIN_SATELLITE_RASTER_CONTRAST_EXPR,
         "raster-resampling": "linear",
       },
     },

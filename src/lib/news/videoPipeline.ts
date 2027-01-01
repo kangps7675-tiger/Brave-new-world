@@ -1,4 +1,7 @@
 import {
+  CRINK_VIDEO_TOPIC_RE,
+  OFFICIAL_VIDEO_FEEDS,
+  THINKTANK_VIDEO_FEEDS,
   feedsForVideoTopic,
   youtubeAtomUrl,
   type VideoFeedDef,
@@ -121,4 +124,44 @@ export async function buildVideoNewsStream(options: {
     stats: { total: items.length, sources: sources.size },
     source: "live",
   };
+}
+
+/**
+ * 공식 채널(국방부·NATO·IAEA·UN·EU 집행위)의 최신 업로드 메타. 상황실 영상 칸이 쓴다.
+ * 방송 영상 풀과 따로 두어 D1 사본·번역을 거치지 않는다(제목은 원문 그대로).
+ */
+export async function buildOfficialVideoStream(max: number): Promise<VideoNewsItem[]> {
+  const batches = await Promise.all(
+    OFFICIAL_VIDEO_FEEDS.map(async (feed) => {
+      const items = await fetchFeedItems(feed);
+      return feed.crinkOnly
+        ? items.filter((i) => CRINK_VIDEO_TOPIC_RE.test(`${i.title} ${i.summary ?? ""}`))
+        : items;
+    }),
+  );
+  const byId = new Map<string, VideoNewsItem>();
+  for (const batch of batches) {
+    for (const item of batch) if (!byId.has(item.videoId)) byId.set(item.videoId, item);
+  }
+  return Array.from(byId.values())
+    .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .slice(0, Math.max(1, max));
+}
+
+/**
+ * 싱크탱크 공식 채널 최신 업로드. 채널마다 최근 6건씩, `source`는 채널 이름이다.
+ * 글·보고서 옆에 «같은 기관 채널의 영상»을 붙이는 데만 쓴다. 한 곳이 죽어도 나머지는 싣는다.
+ */
+export async function buildThinkTankVideoStream(perChannel = 6): Promise<VideoNewsItem[]> {
+  const batches = await Promise.all(
+    THINKTANK_VIDEO_FEEDS.map(async (feed) => {
+      const items = await fetchFeedItems(feed);
+      return items
+        .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+        .slice(0, perChannel);
+    }),
+  );
+  const byId = new Map<string, VideoNewsItem>();
+  for (const batch of batches) for (const item of batch) if (!byId.has(item.videoId)) byId.set(item.videoId, item);
+  return Array.from(byId.values()).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
 }

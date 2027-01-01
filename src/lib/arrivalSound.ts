@@ -34,6 +34,7 @@ import { playCriticalMilitaryAlarm } from "@/lib/militaryAlarmCooldown";
 import { readSoundEnabled } from "@/lib/soundPrefs";
 import { isLandingSoundSuspended } from "@/lib/landingSoundGate";
 import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
+import { isEntrySoundGraceActive } from "@/lib/entrySoundGrace";
 
 export type ArrivalNote = {
   /** Hz */
@@ -163,12 +164,14 @@ function strikeNotes(ctx: AudioContext, notes: ArrivalNote[], master: number): b
   }
 }
 
-function canSound(): boolean {
+function canSound(nowMs: number = Date.now()): boolean {
   // 소리는 "모션 줄이기"의 대상이 아니다(2026-12-19) — 번짐·펄스 같은 움직임만 줄이고,
   // "알림이 왔다"는 소리는 음소거를 누르지 않은 한 낸다. 예전에는 OS의 모션 줄이기가 켜져
   // 있으면 도착 알림음이 통째로 꺼져 Flash 알림이 조용했다.
   // 모바일은 어떤 선호와도 상관없이 조용하다(2026-12-21).
   if (isMobileAudioBlocked()) return false;
+  // 첫 진입 30초 유예(2026-12-29) — 자동으로 우는 도착음·경보음 전체를 잠시 막는다
+  if (isEntrySoundGraceActive(nowMs)) return false;
   return !isLandingSoundSuspended() && readSoundEnabled();
 }
 
@@ -199,7 +202,7 @@ function liveContext(): AudioContext | null {
  * - AudioContext가 잠겨 있으면 깨워만 보고 false (쿨다운도 쓰지 않는다 — 다음 도착에서 다시 시도)
  */
 export function playArrivalTick(nowMs: number = Date.now()): boolean {
-  if (!canSound()) return false;
+  if (!canSound(nowMs)) return false;
   const ctx = liveContext();
   if (!ctx) return false;
   if (!takeArrivalSoundSlot(nowMs)) return false;
@@ -243,8 +246,12 @@ export function playArrivalVoice(
 ): boolean {
   if (isMobileAudioBlocked()) return false;
   const nowMs = options.nowMs ?? Date.now();
+  // 첫 진입 30초 유예(2026-12-29) — 막되, voiced 기록은 남기지 않고 그 순간 소비한다.
+  // 부른 쪽(FlashAlertOverlay soundedRef · arrivalWatch)이 이번 건을 이미 처리했으므로
+  // 유예가 끝나도 같은 경보가 뒤늦게 몰려 울리지 않는다.
+  if (isEntrySoundGraceActive(nowMs)) return false;
   if (options.alertId && voicedAlertIds.has(options.alertId)) return true;
-  if (!canSound()) return false;
+  if (!canSound(nowMs)) return false;
   const ctx = liveContext();
   if (!ctx) return false;
   const grade = options.grade ?? "flash";

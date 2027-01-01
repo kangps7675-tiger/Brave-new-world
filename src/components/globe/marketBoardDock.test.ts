@@ -65,7 +65,7 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
   });
 
   it("GlobeDashboard는 큰 창을 바로 열고, 작은 보드는 큰 창의 보조 창으로 남겨 둔다", () => {
-    const dash = read("../GlobeDashboard.tsx");
+    const dash = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     expect(dash).toContain("const [marketBoardOpen, setMarketBoardOpen] = useState(false)");
     expect(dash).toContain("marketBoardOpen={marketBoardOpen}");
     expect(dash).toContain("predictionMarketOpen={polymarketPanelOpen}");
@@ -97,7 +97,7 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
   });
 
   it("작은 보드는 큰 창이 열려 있을 때 스크림·큰 창 위로 올라간다 — 보조 창으로 함께 뜬다", () => {
-    const dash = read("../GlobeDashboard.tsx");
+    const dash = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     expect(dash).toContain("elevated={polymarketPanelOpen}");
     const card = read("./MarketMoversCard.tsx");
     expect(card).toContain("elevated?: boolean");
@@ -106,10 +106,13 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
   });
 
   it("보드를 열어 둔 동안에는 같은 왼쪽 자리의 「내 나라 영향」·GPS 재밍 기둥을 그리지 않는다 — 둘이 겹치지 않는다", () => {
-    const dash = read("../GlobeDashboard.tsx");
+    const dash = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     const at = dash.indexOf("data-left-markets-dock");
     const guard = dash.slice(dash.lastIndexOf("{landingCurtainActive", at), at);
-    expect(guard).toContain("landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen ? null : (");
+    // 2027-01-01 — 여기에 더해 모드별 격리: 분쟁·인프라(지도 모드)에서만 이 기둥을 그린다(시장 보드·예측 화면은 화면을 덮는다)
+    expect(guard).toContain(
+      'landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen || !isModeSurfaceVisible("country-impact-panel", globeMode) ? null : (',
+    );
     // 보드와 기둥은 같은 4.5rem 자리를 쓴다 — 그래서 함께 띄우지 않는다
     const card = read("./MarketMoversCard.tsx");
     expect(card).toContain("fixed left-[4.5rem] top-1/2 -translate-y-1/2");
@@ -117,7 +120,7 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
   });
 
   it("큰 창(호가창 격자 · 폴리마켓·칼시)은 머리의 「보조 창」으로 작은 보드를 함께 띄운다", () => {
-    const dash = read("../GlobeDashboard.tsx");
+    const dash = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     expect(dash).toContain("const [polymarketPanelOpen, setPolymarketPanelOpen] = useState(false)");
     // 독이 보이는 데스크톱에서는 단추 없는 headless로 늘 마운트, 컴팩트 화면은 예전처럼 상단 칩
     expect(dash).toContain('variant={isCompactUi ? "chip" : "headless"}');

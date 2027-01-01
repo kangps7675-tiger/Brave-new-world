@@ -36,6 +36,7 @@ import {
 } from "@/components/globe/GroundInfraLayers";
 import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
 import { NuclearSubLayer } from "@/components/globe/NuclearSubLayer";
+import { ReportExplicitCoordPins } from "@/components/globe/ReportExplicitCoordPins";
 import { NuclearSubStatusChip } from "@/components/globe/NuclearSubStatusChip";
 import {
   CRINK_BASE_DOT_LAYER_ID,
@@ -182,6 +183,7 @@ import { createMapGlobeMethods, type MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
 import { useGlobeKeyboardNav } from "@/components/globe/hooks/useGlobeKeyboardNav";
 import { useDeferredNightLights } from "@/components/globe/hooks/useDeferredNightLights";
+import { pathMapLabel, pointMapLabel } from "@/lib/globeMapLabels";
 import {
   asFn,
   buildFirmsFiresGeoJson,
@@ -206,6 +208,10 @@ import {
   FIRMS_ICON_SIZE_BY_ZOOM,
   GLOW_HALO_OPACITY_BY_ZOOM,
   GLOW_HALO_RADIUS_BY_ZOOM,
+  INFRA_GLOW_BLUR_BY_ZOOM,
+  INFRA_GLOW_COLOR_EXPR,
+  INFRA_GLOW_OPACITY_BY_ZOOM,
+  INFRA_GLOW_WIDTH_BY_ZOOM,
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
   MARITIME_CORE_BLUR_BY_ZOOM,
@@ -226,7 +232,17 @@ import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { StrikeFlame } from "@/lib/strikeFlames";
-import { CONTEXT_RESTORE_WAIT_MS, mapTileCacheCap, shouldAutoReloadAfterContextLoss } from "@/lib/webglRecovery";
+import {
+  CONTEXT_LOSS_PROBE_DELAYS_MS,
+  CONTEXT_RESTORE_WAIT_MS,
+  GPU_BLOCKED_RECHECK_MS,
+  decideAfterContextLoss,
+  mapTileCacheCap,
+  markWebglContextLost,
+  shouldAutoReloadAfterContextLoss,
+  shouldRecheckBlockedGpu,
+} from "@/lib/webglRecovery";
+import { resolveWebglSupport } from "@/lib/webglSupport";
 import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
 import { ViinaReplayController } from "@/components/globe/ViinaReplayController";
@@ -267,6 +283,7 @@ import {
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
 import { htmlMarkerBearingDependency, htmlMarkerNeedsBearing } from "@/lib/htmlMarkerBearing";
+import { useStableArray } from "@/lib/useStableArray";
 import { applyCarrierMarkerZoomScale } from "@/lib/carrierMarkerScale";
 import {
   GDELT_PIN_LAYER_ID,
@@ -375,6 +392,7 @@ import {
   placeNightLightsAboveBuildings,
 } from "@/lib/nightLightsGlobal";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
+import { nightLightsMatteScale } from "@/lib/matteNight";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 import { BLOC_GEOJSON_TOLERANCE } from "@/lib/blocGeojsonTolerance";
@@ -926,6 +944,12 @@ const INTERACTIVE_LAYERS = [
   "map-paths-maritime",
   "map-paths-crink-pipeline-solid",
   "map-paths-crink-power-line-solid",
+  // 선 호버 보강(2027-01-01) — 아래 번짐(glow) 층도 같은 선으로 집어 준다. 굵은 번짐 위에 올리면 호버가 쉽다
+  "map-paths-infra-glow",
+  "map-paths-maritime-glow",
+  "map-paths-crink-pipeline-glow",
+  "map-paths-crink-power-line-glow",
+  "map-priority-paths",
   "map-polygons-fill",
   "map-rings",
   "map-rings-sea",
@@ -961,6 +985,10 @@ function expandInteractiveLayerIds(ids: readonly string[]): string[] {
       push("map-paths-maritime");
       push("map-paths-crink-pipeline-solid");
       push("map-paths-crink-power-line-solid");
+      push("map-paths-infra-glow");
+      push("map-paths-maritime-glow");
+      push("map-paths-crink-pipeline-glow");
+      push("map-paths-crink-power-line-glow");
       continue;
     }
     push(id);
@@ -976,6 +1004,24 @@ function isMapPathsLayer(layerId: string): boolean {
     layerId === "map-paths-crink-pipeline-solid" ||
     layerId === "map-paths-crink-power-line-solid"
   );
+}
+
+/**
+ * 같은 `map-paths-source` 데이터로 그리는 번짐(glow) 층 — 호버·클릭은 코어 선과 같은 피처다.
+ * `isMapPathsLayer`와 따로 둔 이유: 레이어 filter가 다를 뿐 해석은 같은 `deferredPathsData[index]`다.
+ */
+function isMapPathsGlowLayer(layerId: string): boolean {
+  return (
+    layerId === "map-paths-infra-glow" ||
+    layerId === "map-paths-maritime-glow" ||
+    layerId === "map-paths-crink-pipeline-glow" ||
+    layerId === "map-paths-crink-power-line-glow"
+  );
+}
+
+/** 호버·클릭이 경로 피처로 해석하는 레이어인가 — 코어·번짐·우선 경로 */
+function isPathHoverLayer(layerId: string): boolean {
+  return isMapPathsLayer(layerId) || isMapPathsGlowLayer(layerId) || layerId === "map-priority-paths";
 }
 
 export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(function MapGlobeView(
@@ -1028,6 +1074,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const mapContainerRef = useRef<HTMLDivElement>(null);
   /** WebGL 컨텍스트 유실 상태 (P0-2) */
   const [contextLost, setContextLost] = useState(false);
+  /** 컨텍스트를 잃은 뒤 새 WebGL2도 안 열린다 — Chrome이 그래픽을 막았을 수 있다(2026-12-30) */
+  const [gpuBlocked, setGpuBlocked] = useState(false);
+  const contextLostRef = useRef(false);
   const autoReloadTimerRef = useRef<number | null>(null);
   /**
    * 속보 점 위에 마우스가 있으면 손 모양 커서로 "눌린다"는 걸 알려 준다.
@@ -1354,13 +1403,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       try {
         const c = map.getCenter();
         const sun = subsolarPoint(Date.now());
+        /** 2027-01-01 — 매트 옵시디언(인텔) 바탕에서는 야간 도시 불빛을 35%로 누른다. ISS 지형은 1배 */
+        const nightScale = nightLightsMatteScale(basemapModeRef.current);
         const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, sun));
         for (const spec of CITY_GLOW_SPECS) {
           if (liteMode && !spec.lite) continue;
           applyPaint(
             spec.id,
             spec.type === "line" ? "line-opacity" : spec.type === "symbol" ? "icon-opacity" : "fill-opacity",
-            cityGlowOpacity(spec, weight),
+            cityGlowOpacity(spec, weight, nightScale),
           );
         }
         placeNightLightsAboveBlocs(map);
@@ -1376,9 +1427,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (liteMode && !spec.lite) continue;
-          applyPaint(spec.id, nightLightsOpacityProp(spec), nightLightsGlobalOpacity(spec, sun));
+          applyPaint(
+            spec.id,
+            nightLightsOpacityProp(spec),
+            nightLightsGlobalOpacity(spec, sun, nightScale),
+          );
           // 약한 기기는 히트맵 옅은 점 61%를 빼고 남은 가중치를 1.45배로 올려 같은 밀도를 낸다(점 39%만 그린다).
-          if (spec.kind === "heatmap") applyPaint(spec.id, "heatmap-weight", nightLightsHeatWeight(spec, sun, liteMode));
+          if (spec.kind === "heatmap") {
+            applyPaint(spec.id, "heatmap-weight", nightLightsHeatWeight(spec, sun, liteMode, nightScale));
+          }
         }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
@@ -1980,6 +2037,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         item && typeof item === "object" && "kind" in item
           ? String((item as { kind?: string }).kind ?? "")
           : undefined,
+      // 지구본 위 짧은 이름표 — 시설 점(LNG·정유·데이터센터·IXP·해협 등)의 이름. 그 외 kind는 빈 값
+      label: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pointMapLabel(rec.kind, rec.name)?.label;
+      },
+      labelRank: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pointMapLabel(rec.kind, rec.name)?.rank;
+      },
       icon: (item) => {
         const kind =
           item && typeof item === "object" && "kind" in item
@@ -2027,6 +2095,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         item && typeof item === "object" && "kind" in item
           ? String((item as { kind?: string }).kind ?? "")
           : undefined,
+      // 지구본 위 짧은 이름표 — 해저케이블·파이프라인·항로·전략 회랑의 이름(겹치면 라벨 레이어가 고른다)
+      label: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pathMapLabel(rec.kind, rec.name)?.label;
+      },
+      labelRank: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pathMapLabel(rec.kind, rec.name)?.rank;
+      },
       // CRINK 인프라 세부 카테고리(power/pipeline/rail 등) — map-paths-crink-pipeline-* 필터용
       crinkCategory: (item) => {
         const meta =
@@ -2487,7 +2566,10 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
    * 카메라 방위가 아니라 배의 침로만큼 `icon-rotate`로 돌므로(수상전투함은 B안
    * 전술 화살표형) 방위 의존 값(aisSymbolBearing)은 0으로 고정된다.
    */
-  const aisSymbolVessels = (props.aisSymbolVessels as AisSymbolInput[] | undefined) ?? EMPTY_AIS_VESSELS;
+  // 상위가 같은 선박 목록을 새 배열로 다시 넘겨도 symbol 모델을 다시 굽지 않게 여기서 참조를 고정한다
+  const aisSymbolVessels = useStableArray(
+    (props.aisSymbolVessels as AisSymbolInput[] | undefined) ?? EMPTY_AIS_VESSELS,
+  );
   const aisSymbolSelectedMmsi =
     typeof props.aisSymbolSelectedMmsi === "string" ? props.aisSymbolSelectedMmsi : null;
   /**
@@ -3289,16 +3371,61 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     const canvas = mapRef.current?.getMap()?.getCanvas();
     if (!canvas) return;
 
+    let disposed = false;
+    const stillLost = () => !disposed && contextLostRef.current;
+
+    /**
+     * 되살아나지 않았을 때 — 새로 열기 전에 WebGL2를 새로 만들어 본다(2026-12-30).
+     * GPU가 멈춘 직후 Chrome이 이 사이트의 3D를 막으면 새로고침해도 불가 창만 남는다.
+     * 그럴 땐 새로고침하지 않고 이 화면에서 주기적으로 다시 재 보다가, 열리면 그때 새로 연다.
+     */
+    const checkAfterLoss = async (blockedSince: number | null) => {
+      const support = await resolveWebglSupport({
+        fresh: true,
+        delaysMs: CONTEXT_LOSS_PROBE_DELAYS_MS,
+        isCancelled: () => !stillLost(),
+      });
+      if (!stillLost()) return;
+      const canCreateWebgl2 = support === "webgl2";
+      if (blockedSince != null) {
+        if (canCreateWebgl2) {
+          reloadPreservingGlobeSession();
+          return;
+        }
+        if (shouldRecheckBlockedGpu(blockedSince)) scheduleRecheck(blockedSince);
+        return;
+      }
+      const next = decideAfterContextLoss({
+        canCreateWebgl2,
+        autoReloadAllowed: () => shouldAutoReloadAfterContextLoss(),
+      });
+      if (next === "reload") {
+        reloadPreservingGlobeSession();
+      } else if (next === "gpu-blocked") {
+        setGpuBlocked(true);
+        scheduleRecheck(Date.now());
+      }
+    };
+    const scheduleRecheck = (blockedSince: number) => {
+      if (autoReloadTimerRef.current != null) return;
+      autoReloadTimerRef.current = window.setTimeout(() => {
+        autoReloadTimerRef.current = null;
+        void checkAfterLoss(blockedSince);
+      }, GPU_BLOCKED_RECHECK_MS);
+    };
+
     const onLost = (e: Event) => {
       e.preventDefault(); // 이게 없으면 restored가 오지 않는다
+      contextLostRef.current = true;
+      markWebglContextLost();
       setContextLost(true);
       onWebglContextLostRef.current?.();
-      // 브라우저가 곧 되살려 주면(restored) 그대로 두고, 안 되살아나면 한 번만 새로 연다.
+      // 브라우저가 곧 되살려 주면(restored) 그대로 두고, 안 되살아나면 새로 열지 정한다.
       // 가벼운 모드 설정은 이미 저장됐으므로 새로 열면 가벼운 지도로 뜬다.
       if (autoReloadTimerRef.current == null) {
         autoReloadTimerRef.current = window.setTimeout(() => {
           autoReloadTimerRef.current = null;
-          if (shouldAutoReloadAfterContextLoss()) reloadPreservingGlobeSession();
+          void checkAfterLoss(null);
         }, CONTEXT_RESTORE_WAIT_MS);
       }
     };
@@ -3307,6 +3434,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         window.clearTimeout(autoReloadTimerRef.current);
         autoReloadTimerRef.current = null;
       }
+      contextLostRef.current = false;
+      setGpuBlocked(false);
       setContextLost(false);
       // 스타일·소스는 maplibre가 자체 복구하지만 globe 투영·fog는 다시 씌워야 한다
       const map = mapRef.current?.getMap();
@@ -3332,6 +3461,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     canvas.addEventListener("webglcontextlost", onLost, false);
     canvas.addEventListener("webglcontextrestored", onRestored, false);
     return () => {
+      disposed = true;
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       if (autoReloadTimerRef.current != null) {
@@ -3860,7 +3990,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (layerId === "flash-neon" || layerId === "flash-neon-hit") {
         return flashNeonData[index] ?? null;
       }
-      if (isMapPathsLayer(layerId)) return deferredPathsData[index] ?? null;
+      if (isMapPathsLayer(layerId) || isMapPathsGlowLayer(layerId)) return deferredPathsData[index] ?? null;
+      if (layerId === "map-priority-paths") return priorityPathsData[index] ?? null;
       if (layerId === "map-polygons-fill") return polygonsData[index] ?? null;
       if (layerId === "map-rings" || layerId === "map-rings-sea") return ringsData[index] ?? null;
       if (layerId === AIRCRAFT_SYMBOL_LAYER_ID) {
@@ -3884,12 +4015,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       liveuaStrikesData,
       pointsData,
       polygonsData,
+      priorityPathsData,
       ringsData,
     ],
   );
 
   /**
-   * 화면 픽셀에서 가장 가까운 마커를 찾는다 — 정확히 누르지 못한 탭을 살린다.
+   * 화면 픽셀에서 가장 가까운 마커를 찾는다 — 정히 누르지 못한 탭을 살린다.
    * 상자(±boxPx)는 후보를 넓게 잡고, 실제 거리(maxPx)로 다시 거른다(상자 모서리는 대각으로 멀다).
    */
   const nearestMarker = useCallback(
@@ -4151,7 +4283,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onAisSymbolClick?.(item);
           return;
         }
-        if (isMapPathsLayer(layerId)) {
+        if (isPathHoverLayer(layerId)) {
           onPathClick?.(item);
           return;
         }
@@ -4306,7 +4438,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onAisSymbolHover?.(item);
           return;
         }
-        if (isMapPathsLayer(layerId)) {
+        if (isPathHoverLayer(layerId)) {
           onPathHover?.(item);
           return;
         }
@@ -4797,7 +4929,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       {mapInitFailed ? (
         <MapInitFailedOverlay onRetry={handleContextRetry} />
       ) : contextLost ? (
-        <WebglContextLostOverlay onRetry={handleContextRetry} />
+        <WebglContextLostOverlay onRetry={handleContextRetry} gpuBlocked={gpuBlocked} />
       ) : null}
       {basemapMode !== "terrain" && extrasFit ? (
         <StarField mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} />
@@ -5163,6 +5295,33 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           data={pathsGeoJson}
           lineMetrics
         >
+            {/*
+              4 인프라 이중 발광선 (2027-01-01) — 아래층 glow: 굵고 반투명·블러
+              (케이블·회랑 크림슨 / 파이프라인 웜 화이트). 위층은 아래 map-paths-solid 코어가 그린다.
+              케이블·파이프·회랑 선을 켜는 것은 인프라(4) 모드뿐 — 다른 모드 프리셋이 이 레이어를 내린다.
+            */}
+            <Layer
+              id="map-paths-infra-glow"
+              type="line"
+              filter={[
+                "all",
+                ["<=", ["get", "dashLength"], 0],
+                ["in", ["get", "widthMode"], ["literal", ["cable", "pipeline", "corridor"]]],
+                ["!=", ["get", "pathStyle"], "maritime-flow"],
+                ["!=", ["get", "pathStyle"], "corridor-sea"],
+                ["!=", ["get", "crinkCategory"], "pipeline"],
+              ]}
+              layout={{
+                "line-cap": "round",
+                "line-join": "round",
+              }}
+              paint={{
+                "line-color": INFRA_GLOW_COLOR_EXPR,
+                "line-width": INFRA_GLOW_WIDTH_BY_ZOOM,
+                "line-opacity": INFRA_GLOW_OPACITY_BY_ZOOM,
+                "line-blur": INFRA_GLOW_BLUR_BY_ZOOM,
+              }}
+            />
             {/* 실선 — data-driven dasharray 없이 (DFC/BRI 등).
                 CRINK pipeline은 아래 glow+core 전용 레이어가 그리므로 여기서 제외
                 (안 빼면 실선+글로우가 겹쳐 저줌에서 과하게 밝아짐).
@@ -5366,6 +5525,49 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "line-blur": 0,
               }}
             />
+            {/*
+              선 위 짧은 이름표 (2027-01-01) — 해저케이블·파이프라인·항로·전략 회랑의 이름.
+              symbol-placement: line 으로 선을 따라가고, allow-overlap: false 로 겹치는 이름표는 버린다.
+              symbol-sort-key(labelRank) 우선순위 — 회랑 → 케이블 → 파이프 → 항로 순.
+            */}
+            <Layer
+              id="map-paths-labels"
+              type="symbol"
+              filter={["has", "label"]}
+              layout={{
+                "symbol-placement": "line",
+                "symbol-spacing": 360,
+                "text-field": [
+                  "step",
+                  ["zoom"],
+                  ["case", ["<=", ["get", "labelRank"], 16], ["get", "label"], ""],
+                  3.2,
+                  ["case", ["<=", ["get", "labelRank"], 28], ["get", "label"], ""],
+                  5.6,
+                  ["get", "label"],
+                ],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 2, 9, 6, 10, 10, 11],
+                "text-offset": [0, -0.5],
+                "text-anchor": "bottom",
+                "text-rotation-alignment": "map",
+                "text-pitch-alignment": "viewport",
+                "text-keep-upright": true,
+                "text-max-angle": 30,
+                "text-optional": true,
+                "text-allow-overlap": false,
+                "text-ignore-placement": false,
+                "text-padding": 2,
+                "symbol-sort-key": ["get", "labelRank"],
+                "text-font": ["Noto Sans Regular"],
+                "text-max-width": 10,
+              }}
+              paint={{
+                "text-color": "rgba(226, 232, 240, 0.78)",
+                "text-halo-color": "rgba(2, 6, 14, 0.85)",
+                "text-halo-width": 1.1,
+                "text-opacity": 0.9,
+              }}
+            />
         </Source>
 
         {crinkPointsGeoJson.features.length > 0 ? (
@@ -5424,7 +5626,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {/* 항상 마운트 — 인프라 점 토글은 pointsGeoJson setData 한 번으로 끝난다 */}
         <Source id="map-points-source" type="geojson" data={pointsGeoJson}>
-            {/* 2026-12-27 시안 — 인프라 점 글로우 후광: 작은 코어 뒤로 반투명하게 번지는 빛무리 */}
+            {/* 2027-01-01 「은은하게」 지시 — 인프라 점 글로우는 작고 또렷한 pinpoint 빛(반지름 2~5.2px · blur 0.55) */}
             <Layer
               id="map-points-glow"
               type="circle"
@@ -5432,7 +5634,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "circle-color": ["get", "color"],
                 "circle-radius": GLOW_HALO_RADIUS_BY_ZOOM as never,
-                "circle-blur": 0.9,
+                "circle-blur": 0.55,
                 "circle-opacity": GLOW_HALO_OPACITY_BY_ZOOM as never,
                 "circle-pitch-alignment": "viewport",
               }}
@@ -5483,6 +5685,46 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "icon-opacity": 0.95,
+              }}
+            />
+            {/*
+              지구본 위 짧은 이름표 (2027-01-01 「범례말고 지구본에서 바로 뭔지 보일 수 있게」)
+              — 시설 점(LNG·정유·데이터센터·IXP·해협 등)의 이름만, 겹치면 안 그린다.
+              text-allow-overlap: false + symbol-sort-key(labelRank) 로 충돌 없는 것만 남긴다.
+              낮은 줌에서는 우선순위 높은 이름표만(text-field step 로 빈 문자열), 호버 카드는 그대로 주인공.
+            */}
+            <Layer
+              id="map-points-labels"
+              type="symbol"
+              filter={["has", "label"]}
+              layout={{
+                "text-field": [
+                  "step",
+                  ["zoom"],
+                  ["case", ["<=", ["get", "labelRank"], 8], ["get", "label"], ""],
+                  3.4,
+                  ["case", ["<=", ["get", "labelRank"], 16], ["get", "label"], ""],
+                  5.2,
+                  ["case", ["<=", ["get", "labelRank"], 24], ["get", "label"], ""],
+                  7.5,
+                  ["get", "label"],
+                ],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 1.5, 9, 5, 10, 9, 11],
+                "text-offset": [0, 0.95],
+                "text-anchor": "top",
+                "text-optional": true,
+                "text-allow-overlap": false,
+                "text-ignore-placement": false,
+                "text-padding": 2,
+                "symbol-sort-key": ["get", "labelRank"],
+                "text-font": ["Noto Sans Regular"],
+                "text-max-width": 10,
+              }}
+              paint={{
+                "text-color": "rgba(226, 232, 240, 0.78)",
+                "text-halo-color": "rgba(2, 6, 14, 0.85)",
+                "text-halo-width": 1.15,
+                "text-opacity": 0.92,
               }}
             />
         </Source>
@@ -6662,6 +6904,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {bearingHtmlMarkerNodes}
         {strategicNuclearMarkerNodes}
         {showNuclearSubWatch && !ultraLite ? <NuclearSubLayer show lang={uiLang} ultraLite={ultraLite} /> : null}
+        <ReportExplicitCoordPins lang={uiLang} />
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
         <VerdictUpgradeRings enabled={!ultraLite} />

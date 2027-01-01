@@ -202,10 +202,34 @@ export const NIGHT_GLOW_BAND_COLORS = [
   "rgb(72,38,12)",
   "rgb(120,64,20)",
   "rgb(178,102,38)",
-  "rgb(232,148,64)",
-  "rgb(255,200,120)",
-  "rgb(255,240,205)",
+  // 2026-12-31 ISS 톤 — 가장 밝은 두 단계의 흰 기운을 덜어 호박·금빛에 머물게 한다
+  "rgb(230,146,60)",
+  "rgb(255,196,112)",
+  "rgb(255,234,188)",
 ] as const;
+
+/**
+ * 고줌 앰버 코어 — 2026-12-31 후속. 줌 6 이하는 2026-12-31 ISS 톤의 따뜻한 흰색(#fff0c4)을 유지하고,
+ * 확대할수록(줌 10 → 14) ISS 야간 사진의 나트륨등 같은 앰버(#ffc57c)로 내려 도심 알맹이가 고줌에서 하얗게 뜨지 않게 한다.
+ * 색만 바꾸는 zoom interpolate 식이라 레이어·점 데이터는 그대로다.
+ */
+export const NIGHT_CORE_AMBER_BY_ZOOM: unknown[] = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  6,
+  "#fff0c4",
+  10,
+  "#ffe1a6",
+  14,
+  "#ffc57c",
+];
+
+/** 밝기 띠(`b` 1~6)별 색에 띠마다 다른 알파를 곱한 step 식 */
+export function glowBandColors(alphas: readonly number[]): unknown[] {
+  const color = (i: number) => NIGHT_GLOW_BAND_COLORS[i].replace("rgb(", "rgba(").replace(")", `,${alphas[i]})`);
+  return ["step", ["get", "b"], color(0), 2, color(1), 3, color(2), 4, color(3), 5, color(4), 6, color(5)];
+}
 
 /**
  * NASA 2026 VIIRS 격자의 밝기 등고선 면(`glow.json`, 6단계 띠). 점·히트맵 번짐 대신 위성 야경의 도시 모양을
@@ -232,7 +256,16 @@ const NIGHT_GLOW_SPEC: NightLightsGlobalSpec = {
   ],
   max: 0.95,
   paint: {
-    "fill-color": ["step", ["get", "b"], NIGHT_GLOW_BAND_COLORS[0], 2, NIGHT_GLOW_BAND_COLORS[1], 3, NIGHT_GLOW_BAND_COLORS[2], 4, NIGHT_GLOW_BAND_COLORS[3], 5, NIGHT_GLOW_BAND_COLORS[4], 6, NIGHT_GLOW_BAND_COLORS[5]],
+    // 2027-01-02 필성 지시("번짐만 조금 줄여"): 확대할 때 어두운 바깥 띠만 살짝 옅게 한다. 전역(줌 6 이하)은 그대로다.
+    "fill-color": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      6,
+      glowBandColors([1, 1, 1, 1, 1, 1]),
+      8,
+      glowBandColors([0.6, 0.75, 0.9, 1, 1, 1]),
+    ],
     "fill-antialias": false,
   },
 };
@@ -354,7 +387,8 @@ export const NIGHT_LIGHTS_GLOBAL_SPECS: readonly NightLightsGlobalSpec[] = [
     max: 0.95,
     lite: true,
     paint: {
-      "circle-color": "#fff0c4",
+      // 2026-12-31 후속 — 고줌에서는 앰버 코어로 내려 ISS 야간 사진의 도심 불빛 색에 맞춘다
+      "circle-color": NIGHT_CORE_AMBER_BY_ZOOM,
       "circle-blur": 0.35,
       "circle-radius": [
         "interpolate",
@@ -473,7 +507,12 @@ export function nightWeightExpression(sun: NightLightsSun): unknown {
  * 줌별 불투명도 식. 태양 위치를 주면 피처마다 밤인 곳만 켜지고, 주지 않으면 전부 꺼진다.
  * 낮 쪽 피처의 불투명도는 0이다.
  */
-export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: NightLightsSun | null): unknown {
+export function nightLightsGlobalOpacity(
+  spec: NightLightsGlobalSpec,
+  sun?: NightLightsSun | null,
+  scale = 1,
+): unknown {
+  const k = Number.isFinite(scale) && scale > 0 ? scale : 1;
   if (!sun) {
     return ["interpolate", ["linear"], ["zoom"], ...spec.stops.flatMap(([zoom]) => [zoom, 0])];
   }
@@ -484,11 +523,14 @@ export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: Nigh
       "interpolate",
       ["linear"],
       ["zoom"],
-      ...spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * ratio).toFixed(3))]),
+      ...spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * ratio * k).toFixed(3))]),
     ];
   }
   const weight = nightWeightExpression(sun);
-  const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, ["*", Number((spec.max * ratio).toFixed(3)), weight]]);
+  const flat = spec.stops.flatMap(([zoom, ratio]) => [
+    zoom,
+    ["*", Number((spec.max * ratio * k).toFixed(3)), weight],
+  ]);
   return ["interpolate", ["linear"], ["zoom"], ...flat];
 }
 
@@ -500,10 +542,14 @@ export function nightLightsHeatWeight(
   spec: NightLightsGlobalSpec,
   sun?: NightLightsSun | null,
   lite = false,
+  scale = 1,
 ): unknown {
   const base = lite ? NIGHT_HEAT_LITE_WEIGHT : spec.paint?.["heatmap-weight"];
   if (!base || !sun) return base;
-  return ["*", base, nightWeightExpression(sun)];
+  const weighted = ["*", base, nightWeightExpression(sun)];
+  const k = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  // 매트 옵시디언(인텔) 바탕에서는 가중치에 배율을 곱해 은은하게 — 기본 1이면 종전 식 그대로다
+  return k === 1 ? weighted : ["*", weighted, k];
 }
 
 /** 지도에서 레이어 순서를 읽고 옮기는 데 필요한 최소 표면 */

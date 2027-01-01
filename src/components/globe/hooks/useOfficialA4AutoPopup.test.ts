@@ -60,7 +60,7 @@ describe("A4 자동 팝업 훅의 모바일 차단·중복 방지", () => {
 
 describe("GlobeDashboard 배선", () => {
   it("자동 팝업 훅은 데스크톱 지구본 화면에서만 부르고, 다른 양피지가 뜨면 미룬다", () => {
-    const page = src("../../GlobeDashboard.tsx");
+    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
     expect(page).toContain("useOfficialA4AutoPopup({");
     expect(page).toContain("mobileBlocked: mobileFlashBlocked,");
     expect(page).toContain("isPhoneUi,");
@@ -71,7 +71,7 @@ describe("GlobeDashboard 배선", () => {
   });
 
   it("A4 자동 팝업은 기존 OfficialRecordA4Modal 양식 하나로만 그리고, 모바일에서는 렌더하지 않는다", () => {
-    const page = src("../../GlobeDashboard.tsx");
+    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
     expect(page).toContain("const officialA4PopupRecord = officialA4AutoPopup.record;");
     expect(page).toMatch(
       /officialA4PopupRecord && !mobileFlashBlocked && !isPhoneUi \? \(\s*<OfficialRecordA4Modal/,
@@ -91,7 +91,7 @@ describe("GlobeDashboard 배선", () => {
 
 describe("첫 진입 「무엇을 볼까요?」 안내와 자동 알림창 겹침 방지", () => {
   it("안내가 열려 있으면 A4 자동 팝업은 미루고, 안내 중에 처음 본 원문은 폭주로 열지 않는다", () => {
-    const page = src("../../GlobeDashboard.tsx");
+    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
     expect(page).toContain("const autoAlertGateOpen = showModePicker || showPurposeJobGate;");
     expect(page).toMatch(/useOfficialA4AutoPopup\(\{[\s\S]{0,400}showPurposeJobGate \|\|/);
     expect(page).toContain("onboardingActive: showPurposeJobGate,");
@@ -103,7 +103,7 @@ describe("첫 진입 「무엇을 볼까요?」 안내와 자동 알림창 겹�
   });
 
   it("UKMTO 경보 제안과 해상 자동 브리프는 안내·모드 선택기가 열려 있으면 멈춘다", () => {
-    const page = src("../../GlobeDashboard.tsx");
+    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
     expect(page).toMatch(/useMaritimeAlertBriefs\(\{[\s\S]{0,200}autoAlertGateOpen \|\|/);
     expect(page).toMatch(/useAdsbEmergencyAlert\(\{[\s\S]{0,200}autoAlertGateOpen \|\|/);
     expect(page).toMatch(/useLogisticsStressSiren\(\{[\s\S]{0,120}autoAlertGateOpen \|\|/);
@@ -116,7 +116,7 @@ describe("첫 진입 「무엇을 볼까요?」 안내와 자동 알림창 겹�
   });
 
   it("신쇍속보 양피지는 안내 중 열지 않고, 안내 중 이미 떠 있던 속보를 닫힌 직후 다시 열지 않는다", () => {
-    const page = src("../../GlobeDashboard.tsx");
+    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
     expect(page).toMatch(/useBreakingFlashController\(\{[\s\S]{0,200}showPurposeJobGate,/);
     const controller = src("./useBreakingFlashController.ts");
     expect(controller).toContain("showPurposeJobGate = false,");

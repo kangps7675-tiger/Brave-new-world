@@ -19,6 +19,7 @@
 
 import { isBotGuardOff } from "@/lib/botBlockGuard";
 import { currentProductTier } from "@/lib/licensing/layerPrefGate";
+import { isGtaCommercialLicenseOk } from "@/lib/commercial/gtaGate";
 import { bearerToken, safeEqual } from "@/lib/auth/cronAuth";
 
 /** 운영 진단을 열어 주는 서버 시크릿 — Authorization: Bearer 헤더만 받는다 */
@@ -54,7 +55,7 @@ export type OpsChecks = {
     commercialTierEnabled: boolean;
     /** GFW 다크 선단 피드가 지금 티어에서 실제로 응답 가능한가 (토큰 있음 + 무료 티어; 유료는 license_required 로 막힘) */
     gfwActive: boolean;
-    /** GTA 무역조치 수집 키가 있는가. 유료 티어에서 GTA 런타임 차단은 아직 없다 — 유료화 전 재검토 대상 */
+    /** GTA 무역조치가 지금 티어에서 실제로 응답 가능한가 (키 있음 + 무료 티어 또는 GTA_COMMERCIAL_LICENSE_OK) */
     gtaActive: boolean;
   };
 };
@@ -77,9 +78,10 @@ export function readOpsSecretFlags(env: Env = process.env): OpsChecks["secrets"]
 
 /**
  * 라이선스 플래그 — 상업 이용이 막힌 원천이 지금 무엇으로 살아 있는가.
- * 유료 티어를 켜면 GFW 는 /api/dark-fleet 이 license_required 로 막으므로 gfwActive 가 false 가 된다.
- * GTA 는 카탈로그에서 license-required 로 표시돼 있지만 런타임 차단이 아직 없어, 유료 티어를 켜기 전에
- * 먼저 재검토해야 한다 (docs/commercial-licensing.md).
+ * 유료 티어를 켜면 GFW 는 /api/dark-fleet 이, GTA 는 /api/layers/gta-interventions 가
+ * license_required 로 막으므로 gfwActive·gtaActive 가 false 가 된다.
+ * GTA 는 상업 라이선스 허가 스위치(GTA_COMMERCIAL_LICENSE_OK=true)가 있을 때만 유료 티어에서도 true.
+ * (docs/commercial-licensing.md · src/lib/commercial/gtaGate.ts)
  */
 export function readOpsLicensingFlags(
   env: Env = process.env,
@@ -89,7 +91,7 @@ export function readOpsLicensingFlags(
   return {
     commercialTierEnabled,
     gfwActive: hasEnv(env, "GFW_API_TOKEN") && !commercialTierEnabled,
-    gtaActive: hasEnv(env, "GTA_API_KEY"),
+    gtaActive: hasEnv(env, "GTA_API_KEY") && (!commercialTierEnabled || isGtaCommercialLicenseOk(env)),
   };
 }
 

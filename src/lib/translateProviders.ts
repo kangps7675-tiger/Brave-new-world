@@ -9,6 +9,8 @@ import { prepareEnglishForKoreanMt } from "./news/translationKoPostEdit";
  *   3) Anthropic    — ANTHROPIC_API_KEY   (워커·서버에 이미 있는 키. 값이 드는 호출이라 공식 번역 키 뒤에 둔다)
  *   4) 비공식 gtx   — 공식 번역 키(DeepL·Google)가 없을 때만 쓰는 마지막 수단. 약관상 불안하고 막히면 원문이 그대로 나온다.
  *                    공식 키가 있으면 그 키가 실패해도 gtx로 넘어가지 않는다(2026-12-26). `TRANSLATE_FREE_FALLBACK=off`면 아예 끈다.
+ *                    **상업 티어(`COMMERCIAL_TIER_ENABLED=true`)에서는 무조건 끈다**(노란불 3 — Google 서비스 약관상
+ *                    비공식 웹 UI 엔드포인트다. 유료화 전에 DeepL·Google Cloud 공식 API 로 전환).
  *
  * 2026-12-08 확인: DeepL·Google 키가 없는 배포에서는 gtx만 남는데, 워커(Cloudflare)에서 gtx가 막혀
  * 공식 문서 제목 번역이 통째로 비어 있었다(`translate_tries`만 오르고 `title_ko`가 빈 상태).
@@ -28,10 +30,20 @@ export type TranslateResult = { text: string; provider: TranslateProvider };
 type Env = Record<string, string | undefined>;
 
 /**
+ * 상업(유료) 티어가 켜져 있는가. 워커도 이 파일을 불러 `@/` 별칭 없이 동작하도록 여기서 직접 env 를 본다.
+ * 상업 티어에서는 비공식 gtx 폴백을 부르지 않는다(노란불 3 — @see docs/commercial-licensing.md).
+ */
+export function isTranslateCommercialTier(env: Env = process.env): boolean {
+  return env.COMMERCIAL_TIER_ENABLED === "true" || env.NEXT_PUBLIC_COMMERCIAL_TIER_ENABLED === "true";
+}
+
+/**
  * 비공식 gtx를 마지막 수단으로 쓸지. `TRANSLATE_FREE_FALLBACK=off`(0·false·no)면 끈다 — 공식 키가 없으면
  * 번역하지 않고 원문을 둔다. 값이 없으면 지금처럼 켜 둔다.
+ * 단, 상업 티어에서는 항상 끈다 — 공식 번역 키(DeepL·Google Cloud)로만 번역한다.
  */
 export function freeFallbackEnabled(env: Env = process.env): boolean {
+  if (isTranslateCommercialTier(env)) return false;
   const raw = env.TRANSLATE_FREE_FALLBACK?.trim().toLowerCase();
   return !(raw === "off" || raw === "0" || raw === "false" || raw === "no");
 }
@@ -113,7 +125,7 @@ export const KOREAN_TRANSLATION_RULES = [
   "주어·목적어·서술어 순서를 지키고, 조사(이/가, 을/를, 은/는, 에/에서, 으로/로)를 빠뜨리지 않는다. '이(가)' 같은 플레이스홀더를 쓰지 않는다.",
   "영어 대명사를 그대로 옮기지 않는다. '그것은·그것이·그들은·당신은·그들의'처럼 한국어 문장에서 군더더기인 주어·소유격은 생략하고, 필요한 곳에만 쓴다.",
   "번역투 피동을 쓰지 않는다. '~에 의해 ~되었다', '~되어졌다', '~되어집니다', '~되어진' 대신 주어와 동작을 살린 능동·자연스러운 피동('~로 ~되었다', '~이 ~됐다')으로 쓴다.",
-  "직역투를 쓰지 않는다. '~에 관한'은 '~에 대한', '~에 있어서'는 '~에서', '~할 것을 촉구한다'는 '~하도록 촉구한다', '~를 통해'는 '~로', '~할 필요가 있습니다'는 '~해야 합니다'로 바꾼다.",
+  "직역투를 쓰지 않는다. 'This is a way to ~'는 '이것은 ~한 방법입니다'처럼 옮기지 말고 동작을 주어로 써서 '~하면 된다'로 푼다. '~에 관한'은 '~에 대한', '~에 있어서'는 '~에서', '~할 것을 촉구한다'는 '~하도록 촉구한다', '~를 통해'는 '~로', '~할 필요가 있습니다'는 '~해야 합니다'로 바꾼다.",
   "명사를 영어식으로 쌓아 올리지 않는다. '~하는 것이 중요합니다', '~이라는 사실', '~을 가능하게 합니다'처럼 주어·서술어 없는 번역투 대신 무엇이 왜 중요한지 문장으로 풀어 쓴다.",
   "기계 번역 상투어를 쓰지 않는다: '주목됩니다', '시사하는 바가 큽니다', '종합적으로 볼 때', '다양한 시각이 존재합니다', '~로 보입니다', '확인해 볼 필요가 있습니다'.",
   "문장은 짧고 간결하게 끊는다. 엠대시(—)·엔대시(–)로 문장을 잇지 않는다.",

@@ -5,6 +5,7 @@ import type { LabelLanguage } from "@/lib/layerPrefs";
 import type { NewsStreamItem } from "@/lib/news/types";
 import { formatTickerChangePercent, type StockTickerItem } from "@/lib/stockTickers";
 import { fetchClientJson } from "@/lib/clientJsonCache";
+import { visibleInterval } from "@/lib/visibleInterval";
 import { evaluateMarketFearAxis, type MarketFearAxisResult, type MarketFearState } from "@/lib/marketFearAxis";
 import {
   detectStateMediaToneSync,
@@ -106,10 +107,7 @@ export function UnifiedPreEventTimelinePanel({
 }: UnifiedPreEventTimelinePanelProps) {
   const en = lang === "en";
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useEffect(() => visibleInterval(() => setNow(Date.now()), 60_000), []);
 
   const travelState = useSyncExternalStore(
     subscribeTravelAdvisories,

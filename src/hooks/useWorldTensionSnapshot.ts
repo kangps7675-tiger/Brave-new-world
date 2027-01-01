@@ -7,6 +7,7 @@ import {
   subscribeWorldTension,
   type WorldTensionEntry,
 } from "@/lib/worldTensionStore";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 const REFRESH_MS = 60_000;
 
@@ -25,12 +26,12 @@ export function useWorldTensionSnapshot(
     setEntry(getWorldTensionEntry(date));
     const unsubscribe = subscribeWorldTension(date, setEntry);
     void refreshWorldTension(date);
-    const interval = window.setInterval(() => {
+    const stop = visibleInterval(() => {
       void refreshWorldTension(date);
     }, REFRESH_MS);
     return () => {
       unsubscribe();
-      window.clearInterval(interval);
+      stop();
     };
   }, [date]);
 

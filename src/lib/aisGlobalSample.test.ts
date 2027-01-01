@@ -207,8 +207,12 @@ describe("전역뷰 배선 — 셀 균등 표본이 화면·API 경로에 실제
 
   it("전역 표시는 pickInViewOrNearest 대신 셀 균등 표본을 쓴다", () => {
     const overlay = read("src/components/globe/hooks/useLiveOverlayMarkers.ts");
-    expect(overlay).toContain("pickFairVesselsByCell(liveFiltered, displayMax)");
-    expect(overlay).toContain("pickFairByCell(civAircraft, displayMax)");
+    expect(overlay).toContain(
+      "pickFairVesselsByCell(liveFiltered, liveAisDisplayMax(globeLodTier, ultraLite))",
+    );
+    expect(overlay).toContain(
+      "pickFairByCell(civAircraft, liveAirTrafficDisplayMax(globeLodTier, ultraLite))",
+    );
     expect(overlay).toContain('globeLodTier === "global"');
   });
 });

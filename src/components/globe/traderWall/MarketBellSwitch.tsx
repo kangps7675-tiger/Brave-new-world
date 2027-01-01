@@ -6,6 +6,7 @@ import { isMobileAudioBlocked } from "@/lib/mobileAudioBlock";
 import { LineIcon } from "@/components/ui/LineIcon";
 import { zc } from "@/lib/uiStack";
 import type { MarketBellEvent } from "@/lib/marketBell";
+import { useFirstVisitTourActive } from "@/lib/firstVisitTourState";
 
 /**
  * 장 시작·마감 벨 — PC 데스크톱 전용.
@@ -90,7 +91,9 @@ export const MarketBellToast = memo(function MarketBellToast({
   onDismiss: () => void;
 }) {
   const en = lang === "en";
-  if (events.length === 0) return null;
+  /** 첫 방문 투어 중에는 같은 상단 가운데 자리(z 1000)라 배지를 내린다 — 투어가 끝나면 다시 뜬다 */
+  const firstVisitTourActive = useFirstVisitTourActive();
+  if (events.length === 0 || firstVisitTourActive) return null;
   const text = events.map((event) => (en ? event.labelEn : event.labelKo)).join(" · ");
   return (
     <div

@@ -35,7 +35,11 @@ describe("ObserveLegendView — 11개 토글 손맛 UX", () => {
     expect(out).toContain("cv-legend-roll");
     expect(out).toContain("tabular-nums");
     expect(out).toContain("11");
-    expect(out).toContain("/11");
+    // 암호 같은 「11/11」 대신 사람 말 칩 — 「인프라 · 켜진 표시 N개」 (2027-01-01)
+    expect(out).toContain("켜진 표시");
+    expect(out).toContain("data-globe-visual-key=\"observe\"");
+    // 패널 머리의 전체 카운터는 그대로 남는다
+    expect(out).toContain("data-observe-legend-total");
     // 그룹 카운터 3개
     for (const id of ["signals", "network", "energy"]) {
       expect(out).toContain(`data-observe-legend-group-count="${id}"`);
@@ -89,8 +93,8 @@ describe("ObserveLegendView — 11개 토글 손맛 UX", () => {
     expect(off).toContain("data-observe-legend-night-toggle");
     expect(off).toContain("야경");
     expect(off).toContain('aria-checked="false"');
-    // 11개 집계는 야경과 따로다 — 여전히 11/11
-    expect(off).toContain("/11");
+    // 11개 집계는 야경과 따로다 — 칩은 켜진 표시 개수만 센다
+    expect(off).toContain("켜진 표시");
     expect(off).not.toContain("data-observe-legend-item=\"night-side\"");
 
     const on = html({ prefs: { ...ON_PREFS, showNightSide: true } });
@@ -108,14 +112,28 @@ describe("ObserveLegendView — 11개 토글 손맛 UX", () => {
     const src = read("src/components/globe/ObserveLegend.tsx");
     expect(src).toContain("onToggle(OBSERVE_NIGHT_TOGGLE.key, !nightOn)");
     expect(src).toContain("data-observe-legend-night-toggle");
-    // 지도는 layerPrefs.showNightSide 를 그대로 본다
+    // 지도는 layerPrefs.showNightSide 를 그대로 본다(예측 화면이 지구본을 덮을 때만 끔)
     const dashboard = read("src/components/GlobeDashboard.tsx");
-    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide");
+    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide && !predictionBoardOpen,");
   });
 
   it("영어 범례에서도 야경 토글이 선다", () => {
     const out = html({ en: true, prefs: { ...ON_PREFS, showNightSide: false } });
     expect(out).toContain("Night lights");
     expect(out).toContain('data-observe-legend-night="0"');
+  });
+
+  it("펼치면 「켜진 선·불빛」 시각 범례와 1줄 안내가 보인다", () => {
+    const out = html();
+    expect(out).toContain("data-globe-visual-key=\"observe\"");
+    expect(out).toContain("data-visual-key-group=\"line\"");
+    expect(out).toContain("data-visual-key-entry=\"cables\"");
+    expect(out).toContain("data-visual-key-entry=\"pipelines\"");
+    expect(out).toContain("data-legend-guide");
+    // 켜진 것만 — 끈 레이어는 목록에 없다
+    const offDc = html({ prefs: { ...ON_PREFS, showAiDataCenters: false } });
+    expect(offDc).not.toContain("data-visual-key-entry=\"data-centers\"");
+    const onDc = html({ prefs: { ...ON_PREFS, showAiDataCenters: true } });
+    expect(onDc).toContain("data-visual-key-entry=\"data-centers\"");
   });
 });

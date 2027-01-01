@@ -17,6 +17,7 @@ import {
   pickBestPerimeterDroneStory,
 } from "@/lib/natoPerimeterEventNews";
 import type { NewsStreamItem, NewsStreamPayload } from "@/lib/news/types";
+import { visibleInterval } from "@/lib/visibleInterval";
 
 export type NatoPerimeterAlertPhase = "idle" | "tier1" | "tier2";
 
@@ -78,8 +79,8 @@ export function useNatoPerimeterDroneAlert({
   const seenSeededRef = useRef(false);
   const busyRef = useRef(false);
   const followTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const followTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const newsPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const followStopRef = useRef<(() => void) | null>(null);
+  const newsPollStopRef = useRef<(() => void) | null>(null);
   const newsDeadlineRef = useRef(0);
   const alertCrossRef = useRef<NatoPerimeterCrossEvent | null>(null);
   const flyToRef = useRef(flyTo);
@@ -92,16 +93,16 @@ export function useNatoPerimeterDroneAlert({
       clearTimeout(followTimerRef.current);
       followTimerRef.current = null;
     }
-    if (followTickRef.current != null) {
-      clearInterval(followTickRef.current);
-      followTickRef.current = null;
+    if (followStopRef.current != null) {
+      followStopRef.current();
+      followStopRef.current = null;
     }
   }, []);
 
   const clearNewsPoll = useCallback(() => {
-    if (newsPollRef.current != null) {
-      clearInterval(newsPollRef.current);
-      newsPollRef.current = null;
+    if (newsPollStopRef.current != null) {
+      newsPollStopRef.current();
+      newsPollStopRef.current = null;
     }
   }, []);
 
@@ -184,7 +185,7 @@ export function useNatoPerimeterDroneAlert({
       };
 
       void tick();
-      newsPollRef.current = setInterval(() => {
+      newsPollStopRef.current = visibleInterval(() => {
         void tick();
       }, NEWS_POLL_MS);
     },
@@ -202,7 +203,7 @@ export function useNatoPerimeterDroneAlert({
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
         flyToRef.current(lat, lon, FLY_ALTITUDE, 900, { pitch: 52, bearing: -12 });
       };
-      followTickRef.current = setInterval(tick, FOLLOW_TICK_MS);
+      followStopRef.current = visibleInterval(tick, FOLLOW_TICK_MS);
       followTimerRef.current = setTimeout(() => {
         clearFollow();
         busyRef.current = false;
