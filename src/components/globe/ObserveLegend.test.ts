@@ -108,9 +108,9 @@ describe("ObserveLegendView — 11개 토글 손맛 UX", () => {
     const src = read("src/components/globe/ObserveLegend.tsx");
     expect(src).toContain("onToggle(OBSERVE_NIGHT_TOGGLE.key, !nightOn)");
     expect(src).toContain("data-observe-legend-night-toggle");
-    // 지도는 layerPrefs.showNightSide 를 그대로 본다
+    // 지도는 layerPrefs.showNightSide 를 그대로 본다(예측 화면이 지구본을 덮을 때만 끔)
     const dashboard = read("src/components/GlobeDashboard.tsx");
-    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide");
+    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide && !predictionBoardOpen,");
   });
 
   it("영어 범례에서도 야경 토글이 선다", () => {

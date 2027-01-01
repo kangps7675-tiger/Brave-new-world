@@ -158,16 +158,17 @@ export const BASEMAP_SPACE_BACKGROUND = "#0b0c10";
 
 /**
  * 인텔 육지 바탕 — 지구본 안쪽 background 레이어.
- * 예전에는 우주색과 같은 #0b0c10이라 바다(rgb 27,27,29)와 육지가 사실상 같은 검정이었고,
- * 그래서 구가 평면으로 보였다. 차콜 슬레이트로 한 단계 올려 바다와 명암을 나눈다.
+ * 2027-01-01 매트 옵시디언 통일: 바다 `#05070A` · 육지 `#0E131A` (globals.css `--ccg-ocean` · `--ccg-land`).
+ * 색을 빼고 명도차만 남겨 지도 위 크림슨·사이안 발광선과 콜아웃이 앞으로 나오게 한다.
  */
-export const BASEMAP_INTEL_LAND = "#1b2128";
+export const BASEMAP_INTEL_LAND = "#0e131a";
 
 /**
  * 국경선 — 2026-12-27 시안 통일: 얇고 절제된 회색 선.
+ * 2027-01-01 매트 옵시디언 — 흰색 8%대의 가는 선으로 낮춰 지도 잡음을 줄인다.
  * 위성 지형(지형 모드)에서는 사진 위에서도 읽히도록 조금 더 밝게 쓴다.
  */
-export const INTEL_BOUNDARY_COLOR = "rgba(139, 152, 168, 0.34)";
+export const INTEL_BOUNDARY_COLOR = "rgba(206, 214, 226, 0.14)";
 export const INTEL_BOUNDARY_WIDTH_EXPR = [
   "interpolate",
   ["linear"],
@@ -225,13 +226,13 @@ function applySatelliteBoundaryContrast(map: BasemapMapLike): void {
 }
 
 /**
- * 인텔 바다 — 칠흑 대신 깊이 있는 딥 네이비.
- * 육지(#161b23)보다 어둡고 푸르게 두어 해안선이 은은하게 살아나고, 위에 얹히는
- * 지도 라벨·경로선은 그대로 읽힌다.
+ * 인텔 바다 — 2027-01-01 매트 옵시디언 `#05070A`(rgb 5, 7, 10).
+ * 육지(`#0E131A`)보다 어둡게 두어 해안선이 은은하게 살아나고, 위에 얹히는
+ * 지도 라벨·경로선·발광선은 그대로 읽힌다.
  */
-export const INTEL_OCEAN_FILL = "rgb(8, 13, 20)";
+export const INTEL_OCEAN_FILL = "rgb(5, 7, 10)";
 /** 인텔 내수(강·운하) — 바다보다 한 단계 밝은 무채색 회벽 */
-export const INTEL_WATERWAY_COLOR = "rgb(15, 23, 33)";
+export const INTEL_WATERWAY_COLOR = "rgb(12, 17, 25)";
 
 /**
  * 지형 해양 — 2026-12-31 ISS 톤: Liberty 기본 연하늘색(rgb(158,189,255))을 깊은 네이비로.

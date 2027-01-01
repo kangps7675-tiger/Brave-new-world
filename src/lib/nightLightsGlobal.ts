@@ -492,7 +492,12 @@ export function nightWeightExpression(sun: NightLightsSun): unknown {
  * 줌별 불투명도 식. 태양 위치를 주면 피처마다 밤인 곳만 켜지고, 주지 않으면 전부 꺼진다.
  * 낮 쪽 피처의 불투명도는 0이다.
  */
-export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: NightLightsSun | null): unknown {
+export function nightLightsGlobalOpacity(
+  spec: NightLightsGlobalSpec,
+  sun?: NightLightsSun | null,
+  scale = 1,
+): unknown {
+  const k = Number.isFinite(scale) && scale > 0 ? scale : 1;
   if (!sun) {
     return ["interpolate", ["linear"], ["zoom"], ...spec.stops.flatMap(([zoom]) => [zoom, 0])];
   }
@@ -503,11 +508,14 @@ export function nightLightsGlobalOpacity(spec: NightLightsGlobalSpec, sun?: Nigh
       "interpolate",
       ["linear"],
       ["zoom"],
-      ...spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * ratio).toFixed(3))]),
+      ...spec.stops.flatMap(([zoom, ratio]) => [zoom, Number((spec.max * ratio * k).toFixed(3))]),
     ];
   }
   const weight = nightWeightExpression(sun);
-  const flat = spec.stops.flatMap(([zoom, ratio]) => [zoom, ["*", Number((spec.max * ratio).toFixed(3)), weight]]);
+  const flat = spec.stops.flatMap(([zoom, ratio]) => [
+    zoom,
+    ["*", Number((spec.max * ratio * k).toFixed(3)), weight],
+  ]);
   return ["interpolate", ["linear"], ["zoom"], ...flat];
 }
 
@@ -519,10 +527,14 @@ export function nightLightsHeatWeight(
   spec: NightLightsGlobalSpec,
   sun?: NightLightsSun | null,
   lite = false,
+  scale = 1,
 ): unknown {
   const base = lite ? NIGHT_HEAT_LITE_WEIGHT : spec.paint?.["heatmap-weight"];
   if (!base || !sun) return base;
-  return ["*", base, nightWeightExpression(sun)];
+  const weighted = ["*", base, nightWeightExpression(sun)];
+  const k = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  // 매트 옵시디언(인텔) 바탕에서는 가중치에 배율을 곱해 은은하게 — 기본 1이면 종전 식 그대로다
+  return k === 1 ? weighted : ["*", weighted, k];
 }
 
 /** 지도에서 레이어 순서를 읽고 옮기는 데 필요한 최소 표면 */

@@ -9,12 +9,15 @@ import {
 } from "@/lib/globeModeNotice";
 import {
   GLOBE_MODES,
+  GLOBE_MODE_GROUPS,
+  GLOBE_MODE_HOTKEY_HINT,
   GLOBE_MODE_IDS,
   applyGlobeMode,
   detectGlobeMode,
   globeModeBasemap,
   globeModeDesc,
   globeModeForHotkey,
+  globeModeGroup,
   globeModeHotkeyFromEvent,
   globeModeLabel,
   globeModePatch,
@@ -36,10 +39,57 @@ function fakeElement(opts: { matches?: boolean; contentEditable?: boolean } = {}
   return el as unknown as Element;
 }
 
-describe("모드 프리셋 3종 상태 매핑", () => {
-  it("트레이더(시장) · 관측(인프라) · 전술(분쟁) 세 개이고 키는 1 · 2 · 3 순서다 (2026-12-30 필성 지시)", () => {
-    expect(GLOBE_MODE_IDS).toEqual(["trader", "observe", "tactical"]);
-    expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3"]);
+describe("모드 프리셋 4종 상태 매핑", () => {
+  it("1 시장 · 2 예측 · 3 분쟁 · 4 인프라 네 개이고 키는 왼쪽부터 1 · 2 · 3 · 4 순서다 (2027-01-01 필성 지시)", () => {
+    expect(GLOBE_MODE_IDS).toEqual(["trader", "prediction", "tactical", "observe"]);
+    expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3", "4"]);
+    // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 분쟁·4 인프라) — 스위처의 구분선이 이 두 묶음 사이에 선다
+    expect(GLOBE_MODE_GROUPS.map((g) => g.id)).toEqual(["finance", "physical"]);
+    expect(GLOBE_MODE_GROUPS[0]!.ids).toEqual(["trader", "prediction"]);
+    expect(GLOBE_MODE_GROUPS[1]!.ids).toEqual(["tactical", "observe"]);
+    expect(GLOBE_MODE_IDS.map((id) => globeModeGroup(id))).toEqual(["finance", "finance", "physical", "physical"]);
+    expect(GLOBE_MODE_HOTKEY_HINT).toBe("1 · 2 · 3 · 4");
+  });
+
+  it("2 예측 프리셋은 지도 위 분쟁·인프라 레이어를 한 겹도 올리지 않고 야경만 은은하게 남긴다", () => {
+    const prediction = globeModePatch("prediction");
+    expect(globeModeBasemap("prediction")).toBe("intel");
+    // 지도 위를 덮는 레이어 — 전부 내린다
+    for (const key of [
+      "showAis",
+      "showAirTraffic",
+      "showMilitaryActivity",
+      "showFactionColors",
+      "showUkraineControl",
+      "showClouds",
+      "showMilitaryExercises",
+      "showMilitaryWarningZones",
+      "showLaunchHazards",
+      "showLogisticsRisk",
+      "showShippingLanes",
+      "showStrategicInfra",
+      "showLngTerminals",
+      "showSanctionsEntities",
+      "showArmsEmbargo",
+      "showLogisticsStress",
+      "showSubmarineCables",
+      "showAlliedBlocs",
+      "showConflictEvents",
+      "showFirmsFires",
+      "showGpsInterference",
+      "showUkmtoIncidents",
+      "showNeptun",
+      "showTzevaAdom",
+      "showEuropeDroneIncidents",
+      "showWarZones",
+      "showNuclearSubWatch",
+      "showUsCarriers",
+      "showMajorMilitaryOob",
+    ] as const) {
+      expect(prediction[key], key).toBe(false);
+    }
+    // 2027-01-01 — 매트 옵시디언 지도 위 ISS 야경은 은은하게 기본 ON(토글은 그대로)
+    expect(prediction.showNightSide).toBe(true);
   });
 
   it("관측창은 인텔 다크 지도에 11개 핵심 범례(신호 3·네트워크 4·에너지 4)+댐·항모·훈련구역·사건 콜아웃을 켜고, 전술창은 전선·선박·군용기·훈련·탄착군을 켠다", () => {
@@ -54,7 +104,9 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(observe.showNuclearSubWatch).toBe(true);
     expect(observe.showMajorMilitaryOob).toBe(true);
     expect(observe.showAirTraffic).toBe(false);
-    expect(observe.showNightSide).toBe(false);
+    // 2027-01-01 — 매트 옵시디언 지도 위 ISS 야경(도시 불빛)은 밝기 35%로 은은하게 기본 ON.
+    // 범례의 「야경」 토글이 showNightSide를 그대로 끄고 켠다.
+    expect(observe.showNightSide).toBe(true);
     // ① 11개 핵심 범례 — 신호 3(2026-12-27 최종 시안 「지구본에 나오게 해」)
     expect(observe.showFirmsFires).toBe(true);
     expect(observe.showMilitaryActivity).toBe(true);
@@ -121,6 +173,8 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     // 2026-12-27 — 전술창 「전쟁의 양상」: 실데이터 있는 전쟁 레이어 기본 ON
     expect(tactical.showWarZones).toBe(true);
     expect(tactical.showConflictZones).toBe(false);
+    // 2027-01-01 — 분쟁창도 매트 옵시디언 지도 위 ISS 야경을 은은하게 기본 ON
+    expect(tactical.showNightSide).toBe(true);
     expect(tactical.showEuropeDroneIncidents).toBe(true);
     expect(tactical.showConflictEvents).toBe(true);
     expect(tactical.showFirmsFires).toBe(true);
@@ -162,6 +216,8 @@ describe("모드 프리셋 3종 상태 매핑", () => {
     expect(trader.showSanctionsEntities).toBe(false);
     expect(trader.showArmsEmbargo).toBe(false);
     expect(trader.showLogisticsStress).toBe(false);
+    // 2027-01-01 — 보드가 지구본을 덮는 동안 야경(17MB)을 켜 두지 않는다
+    expect(trader.showNightSide).toBe(false);
     // 관측 전용 등급 센서는 건드리지 않는다 — 전술로 돌아왔을 때 그대로 남는다
     expect(Object.keys(trader)).not.toContain("showGpsInterference");
     expect(Object.keys(trader)).not.toContain("showConflictEvents");
@@ -225,20 +281,23 @@ describe("모드 프리셋 3종 상태 매핑", () => {
   });
 });
 
-describe("키보드 1 / 2 / 3 단축키", () => {
-  it("1 · 2 · 3을 각각 트레이더(시장) · 관측(인프라) · 전술(분쟁)로 옮긴다", () => {
+describe("키보드 1 / 2 / 3 / 4 단축키", () => {
+  it("1 · 2 · 3 · 4를 각각 시장 · 예측 · 분쟁 · 인프라로 옮긴다", () => {
     expect(globeModeForHotkey({ key: "1", code: "Digit1" })).toBe("trader");
-    expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("observe");
+    expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("prediction");
     expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("tactical");
+    expect(globeModeForHotkey({ key: "4", code: "Digit4" })).toBe("observe");
     expect(globeModeForHotkey({ code: "Numpad1" })).toBe("trader");
-    expect(globeModeForHotkey({ code: "Numpad2" })).toBe("observe");
+    expect(globeModeForHotkey({ code: "Numpad2" })).toBe("prediction");
     expect(globeModeForHotkey({ code: "Numpad3" })).toBe("tactical");
+    expect(globeModeForHotkey({ code: "Numpad4" })).toBe("observe");
     // 한글 자판 등으로 key가 달라도 물리 키(code)로 같은 모드
-    expect(globeModeForHotkey({ key: "ㅁ", code: "Digit3" })).toBe("tactical");
+    expect(globeModeForHotkey({ key: "ㅁ", code: "Digit2" })).toBe("prediction");
+    expect(globeModeForHotkey({ key: "ㅇ", code: "Digit4" })).toBe("observe");
   });
 
   it("다른 키·수정키 조합·반복 입력·조합 중 입력·이미 처리된 키는 받지 않는다", () => {
-    expect(globeModeForHotkey({ key: "4", code: "Digit4" })).toBeNull();
+    expect(globeModeForHotkey({ key: "5", code: "Digit5" })).toBeNull();
     expect(globeModeForHotkey({ key: "q", code: "KeyQ" })).toBeNull();
     expect(globeModeForHotkey({ key: "1", code: "Digit1", ctrlKey: true })).toBeNull();
     expect(globeModeForHotkey({ key: "1", code: "Digit1", metaKey: true })).toBeNull();
@@ -252,7 +311,7 @@ describe("키보드 1 / 2 / 3 단축키", () => {
     const plain = fakeElement();
     const input = fakeElement({ matches: true });
     const editable = fakeElement({ contentEditable: true });
-    expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, plain, plain)).toBe("observe");
+    expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, plain, plain)).toBe("prediction");
     expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, input, plain)).toBeNull();
     expect(globeModeHotkeyFromEvent({ key: "2", code: "Digit2" }, plain, input)).toBeNull();
     expect(globeModeHotkeyFromEvent({ key: "1", code: "Digit1" }, editable, editable)).toBeNull();
@@ -292,9 +351,11 @@ describe("KO / EN 라벨", () => {
     expect(globeModeLabel("observe", "ko")).toBe("인프라");
     expect(globeModeLabel("tactical", "ko")).toBe("분쟁");
     expect(globeModeLabel("trader", "ko")).toBe("시장");
+    expect(globeModeLabel("prediction", "ko")).toBe("예측");
     expect(globeModeLabel("observe", "en")).toBe("Infra");
     expect(globeModeLabel("tactical", "en")).toBe("Conflict");
     expect(globeModeLabel("trader", "en")).toBe("Markets");
+    expect(globeModeLabel("prediction", "en")).toBe("Prediction");
     expect(globeModeToast("tactical", "ko")).toContain("분쟁");
     expect(globeModeToast("tactical", "ko")).toContain("UKMTO");
   });
@@ -313,28 +374,29 @@ describe("KO / EN 라벨", () => {
 });
 
 describe("핵심 선행 신호 → 모드·레이어 권장", () => {
-  it("GPS 재밍 신호는 전술 모드와 GPS 재밍 레이어를 권한다", () => {
+  it("GPS 재밍 신호는 인프라 모드와 GPS 재밍 레이어를 권한다", () => {
     const rec = recommendModeForSignal({
       kind: "physical",
       text: "물리 이상치 ×3.6 · 원인 미확인 · 물리 신호 급증 — 페르시아만 GPS 재밍",
     });
-    expect(rec?.mode).toBe("tactical");
+    expect(rec?.mode).toBe("observe");
     expect(rec?.reason).toBe("gps-jam");
     expect(rec?.enable).toContain("showGpsInterference");
   });
 
-  it("해협 · 에너지 신호는 트레이더 모드와 해협 · 에너지 레이어를 권한다", () => {
+  it("해협 · 에너지 신호는 인프라 모드와 해협 · 에너지 레이어를 권한다", () => {
     const chokepoint = recommendModeForSignal({ kind: "chokepoint", text: "호르무즈 통항 −23.5%" });
-    expect(chokepoint?.mode).toBe("trader");
+    expect(chokepoint?.mode).toBe("observe");
     expect(chokepoint?.enable).toEqual(["showLogisticsRisk", "showShippingLanes"]);
 
     const energy = recommendModeForSignal({ kind: "energy", text: "우크라이나 정유소 가동 중단" });
-    expect(energy?.mode).toBe("trader");
+    expect(energy?.mode).toBe("observe");
     expect(energy?.enable).toEqual(["showStrategicInfra", "showLngTerminals"]);
 
     // 트레이더 트리거 「선사 우회·운항 중단」도 해협 규칙에 걸린다
     const trigger = recommendModeForSignal({ kind: "trigger", text: "활성 트레이더 트리거 2건 · 선사 우회·운항 중단" });
     expect(trigger?.reason).toBe("chokepoint");
+    expect(trigger?.mode).toBe("observe");
   });
 
   it("전선 · 훈련 · 탄착 · 선박 · 군용기 낱말은 전술 모드의 해당 레이어를 권한다", () => {
@@ -345,9 +407,9 @@ describe("핵심 선행 신호 → 모드·레이어 권장", () => {
     expect(recommendModeForSignal({ kind: "physical", text: "군용기 출격 급증" })?.enable).toContain("showMilitaryActivity");
   });
 
-  it("예측시장 · 거시 신호는 모드만 권하고 켤 레이어는 없다", () => {
+  it("예측시장 신호는 예측 모드를, 거시 신호는 시장 모드를 권하고 켤 레이어는 없다", () => {
     const prediction = recommendModeForSignal({ kind: "prediction", text: "Polymarket +8% · 이란 제재 확률" });
-    expect(prediction?.mode).toBe("trader");
+    expect(prediction?.mode).toBe("prediction");
     expect(prediction?.enable).toEqual([]);
     expect(recommendModeForSignal({ kind: "treasury", text: "미 국채 입찰 수요" })?.mode).toBe("trader");
   });

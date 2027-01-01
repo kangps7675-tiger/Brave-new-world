@@ -188,11 +188,12 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
       "Conflict",
       "Markets",
     ]);
-    // 2026-12-30 필성 지시 — 1 시장 · 2 인프라 · 3 분쟁
-    expect([GLOBE_MODES.trader.hotkey, GLOBE_MODES.observe.hotkey, GLOBE_MODES.tactical.hotkey]).toEqual([
+    // 2027-01-01 필성 지시 — 4모드 재편: 1 시장 · 2 예측 · 3 분쟁 · 4 인프라 (랜딩 히어로 문구의 3모드 표기는 후속 카드 캡처와 함께 맞춘다)
+    expect([GLOBE_MODES.trader.hotkey, GLOBE_MODES.prediction.hotkey, GLOBE_MODES.tactical.hotkey, GLOBE_MODES.observe.hotkey]).toEqual([
       "1",
       "2",
       "3",
+      "4",
     ]);
 
     expect(LANDING_HERO_COPY.ko.titleLead).toBe("인프라, 분쟁, 시장.");

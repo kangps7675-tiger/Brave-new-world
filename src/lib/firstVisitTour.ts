@@ -92,9 +92,9 @@ export const FIRST_VISIT_TOUR_STEPS: FirstVisitTourStep[] = [
     titleKo: "모드 선택",
     titleEn: "Mode",
     bodyKo:
-      "같은 데이터를 세 화면으로 봅니다. 1 시장 화면은 차트·히트맵·예측시장을 한 화면에, 2 인프라 화면은 인프라·항모·훈련 구역을, 3 분쟁 화면은 전선과 속보를 둡니다. 키보드 1·2·3으로도 바뀝니다.",
+      "같은 데이터를 네 화면으로 봅니다. 1 시장 화면은 차트·히트맵·예측시장을 한 화면에, 2 예측 화면은 매트 지도와 예측시장 패널을, 3 분쟁 화면은 전선과 속보를, 4 인프라 화면은 인프라·항모·훈련 구역을 둡니다. 키보드 1·2·3·4로도 바뀝니다.",
     bodyEn:
-      "Three views of the same data. 1 Markets puts charts, a heatmap and prediction markets on one screen; 2 Infra shows infrastructure, carriers and exercise zones; 3 Conflict shows fronts and headlines. Keys 1, 2 and 3 switch too.",
+      "Four views of the same data. 1 Markets puts charts, a heatmap and prediction markets on one screen; 2 Prediction shows a matte map with the prediction-market panel; 3 Conflict shows fronts and headlines; 4 Infra shows infrastructure, carriers and exercise zones. Keys 1, 2, 3 and 4 switch too.",
   },
   {
     id: "search",
