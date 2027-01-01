@@ -138,6 +138,12 @@ export function GpsJamDeltaCard({
 
       {collapsed ? null : (
         <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2 pt-1.5">
+          {/* 이 창이 뭘 보여 주는지 1줄 안내 */}
+          <p data-panel-guide className="mb-1.5 font-sans text-micro leading-snug text-cv-termMuted">
+            {en
+              ? "Zones where GPS signal degradation is up sharply versus yesterday."
+              : "어제보다 GPS 신호 저하가 눈에 띄게 늘어난 권역을 보여 줍니다."}
+          </p>
           {spaceWeather ? (
             <div
               data-gps-jam-space-weather={spaceWeather.kind}

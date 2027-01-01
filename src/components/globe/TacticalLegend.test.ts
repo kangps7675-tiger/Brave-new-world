@@ -53,6 +53,26 @@ describe("TacticalLegendView — 전술창 우측 토글 범례", () => {
     const out = html(prefs, true, { firms: 900 });
     expect(out).toMatch(/data-tactical-legend-count="firms"[^>]*>—</);
   });
+
+  it("칩은 「전황 · 켜진 표시 N개」 사람 말이고, 펼치면 「켜진 선·불빛」 시각 범례가 선다", () => {
+    const prefs: Partial<LayerPrefs> = {
+      ...DEFAULT_LAYER_PREFS,
+      showFactionColors: true,
+      factionMode: "west",
+      showAlliedBlocs: true,
+      showConflictEvents: true,
+      showWarZones: true,
+    };
+    const closed = html(prefs, false, { conflictEvents: 12 });
+    expect(closed).toContain("전황 · 켜진 표시");
+    expect(closed).toContain("개");
+    expect(closed).not.toContain("분쟁 범례");
+    const open = html(prefs, true, { conflictEvents: 12 });
+    expect(open).toContain("data-globe-visual-key=\"tactical\"");
+    expect(open).toContain("data-visual-key-entry=\"war-events\"");
+    expect(open).toContain("data-visual-key-entry=\"faction-west\"");
+    expect(open).toContain("data-legend-guide");
+  });
 });
 
 describe("전술창 우측 기둥 — 범례·시그널 데스크 버튼 겹침 0px 회귀 (2026-12-27)", () => {

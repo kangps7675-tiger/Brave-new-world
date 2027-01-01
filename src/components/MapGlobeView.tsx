@@ -182,6 +182,7 @@ import { createMapGlobeMethods, type MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { bindableImperativeRef } from "@/lib/imperativeRef";
 import { useGlobeKeyboardNav } from "@/components/globe/hooks/useGlobeKeyboardNav";
 import { useDeferredNightLights } from "@/components/globe/hooks/useDeferredNightLights";
+import { pathMapLabel, pointMapLabel } from "@/lib/globeMapLabels";
 import {
   asFn,
   buildFirmsFiresGeoJson,
@@ -942,6 +943,12 @@ const INTERACTIVE_LAYERS = [
   "map-paths-maritime",
   "map-paths-crink-pipeline-solid",
   "map-paths-crink-power-line-solid",
+  // 선 호버 보강(2027-01-01) — 아래 번짐(glow) 층도 같은 선으로 집어 준다. 굵은 번짐 위에 올리면 호버가 쉽다
+  "map-paths-infra-glow",
+  "map-paths-maritime-glow",
+  "map-paths-crink-pipeline-glow",
+  "map-paths-crink-power-line-glow",
+  "map-priority-paths",
   "map-polygons-fill",
   "map-rings",
   "map-rings-sea",
@@ -977,6 +984,10 @@ function expandInteractiveLayerIds(ids: readonly string[]): string[] {
       push("map-paths-maritime");
       push("map-paths-crink-pipeline-solid");
       push("map-paths-crink-power-line-solid");
+      push("map-paths-infra-glow");
+      push("map-paths-maritime-glow");
+      push("map-paths-crink-pipeline-glow");
+      push("map-paths-crink-power-line-glow");
       continue;
     }
     push(id);
@@ -992,6 +1003,24 @@ function isMapPathsLayer(layerId: string): boolean {
     layerId === "map-paths-crink-pipeline-solid" ||
     layerId === "map-paths-crink-power-line-solid"
   );
+}
+
+/**
+ * 같은 `map-paths-source` 데이터로 그리는 번짐(glow) 층 — 호버·클릭은 코어 선과 같은 피처다.
+ * `isMapPathsLayer`와 따로 둔 이유: 레이어 filter가 다를 뿐 해석은 같은 `deferredPathsData[index]`다.
+ */
+function isMapPathsGlowLayer(layerId: string): boolean {
+  return (
+    layerId === "map-paths-infra-glow" ||
+    layerId === "map-paths-maritime-glow" ||
+    layerId === "map-paths-crink-pipeline-glow" ||
+    layerId === "map-paths-crink-power-line-glow"
+  );
+}
+
+/** 호버·클릭이 경로 피처로 해석하는 레이어인가 — 코어·번짐·우선 경로 */
+function isPathHoverLayer(layerId: string): boolean {
+  return isMapPathsLayer(layerId) || isMapPathsGlowLayer(layerId) || layerId === "map-priority-paths";
 }
 
 export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(function MapGlobeView(
@@ -2007,6 +2036,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         item && typeof item === "object" && "kind" in item
           ? String((item as { kind?: string }).kind ?? "")
           : undefined,
+      // 지구본 위 짧은 이름표 — 시설 점(LNG·정유·데이터센터·IXP·해협 등)의 이름. 그 외 kind는 빈 값
+      label: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pointMapLabel(rec.kind, rec.name)?.label;
+      },
+      labelRank: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pointMapLabel(rec.kind, rec.name)?.rank;
+      },
       icon: (item) => {
         const kind =
           item && typeof item === "object" && "kind" in item
@@ -2054,6 +2094,17 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         item && typeof item === "object" && "kind" in item
           ? String((item as { kind?: string }).kind ?? "")
           : undefined,
+      // 지구본 위 짧은 이름표 — 해저케이블·파이프라인·항로·전략 회랑의 이름(겹치면 라벨 레이어가 고른다)
+      label: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pathMapLabel(rec.kind, rec.name)?.label;
+      },
+      labelRank: (item) => {
+        if (!item || typeof item !== "object") return undefined;
+        const rec = item as { kind?: string; name?: string };
+        return pathMapLabel(rec.kind, rec.name)?.rank;
+      },
       // CRINK 인프라 세부 카테고리(power/pipeline/rail 등) — map-paths-crink-pipeline-* 필터용
       crinkCategory: (item) => {
         const meta =
@@ -3938,7 +3989,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       if (layerId === "flash-neon" || layerId === "flash-neon-hit") {
         return flashNeonData[index] ?? null;
       }
-      if (isMapPathsLayer(layerId)) return deferredPathsData[index] ?? null;
+      if (isMapPathsLayer(layerId) || isMapPathsGlowLayer(layerId)) return deferredPathsData[index] ?? null;
+      if (layerId === "map-priority-paths") return priorityPathsData[index] ?? null;
       if (layerId === "map-polygons-fill") return polygonsData[index] ?? null;
       if (layerId === "map-rings" || layerId === "map-rings-sea") return ringsData[index] ?? null;
       if (layerId === AIRCRAFT_SYMBOL_LAYER_ID) {
@@ -3962,12 +4014,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       liveuaStrikesData,
       pointsData,
       polygonsData,
+      priorityPathsData,
       ringsData,
     ],
   );
 
   /**
-   * 화면 픽셀에서 가장 가까운 마커를 찾는다 — 정확히 누르지 못한 탭을 살린다.
+   * 화면 픽셀에서 가장 가까운 마커를 찾는다 — 정히 누르지 못한 탭을 살린다.
    * 상자(±boxPx)는 후보를 넓게 잡고, 실제 거리(maxPx)로 다시 거른다(상자 모서리는 대각으로 멀다).
    */
   const nearestMarker = useCallback(
@@ -4229,7 +4282,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onAisSymbolClick?.(item);
           return;
         }
-        if (isMapPathsLayer(layerId)) {
+        if (isPathHoverLayer(layerId)) {
           onPathClick?.(item);
           return;
         }
@@ -4384,7 +4437,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           onAisSymbolHover?.(item);
           return;
         }
-        if (isMapPathsLayer(layerId)) {
+        if (isPathHoverLayer(layerId)) {
           onPathHover?.(item);
           return;
         }
@@ -5471,6 +5524,49 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
                 "line-blur": 0,
               }}
             />
+            {/*
+              선 위 짧은 이름표 (2027-01-01) — 해저케이블·파이프라인·항로·전략 회랑의 이름.
+              symbol-placement: line 으로 선을 따라가고, allow-overlap: false 로 겹치는 이름표는 버린다.
+              symbol-sort-key(labelRank) 우선순위 — 회랑 → 케이블 → 파이프 → 항로 순.
+            */}
+            <Layer
+              id="map-paths-labels"
+              type="symbol"
+              filter={["has", "label"]}
+              layout={{
+                "symbol-placement": "line",
+                "symbol-spacing": 360,
+                "text-field": [
+                  "step",
+                  ["zoom"],
+                  ["case", ["<=", ["get", "labelRank"], 16], ["get", "label"], ""],
+                  3.2,
+                  ["case", ["<=", ["get", "labelRank"], 28], ["get", "label"], ""],
+                  5.6,
+                  ["get", "label"],
+                ],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 2, 9, 6, 10, 10, 11],
+                "text-offset": [0, -0.5],
+                "text-anchor": "bottom",
+                "text-rotation-alignment": "map",
+                "text-pitch-alignment": "viewport",
+                "text-keep-upright": true,
+                "text-max-angle": 30,
+                "text-optional": true,
+                "text-allow-overlap": false,
+                "text-ignore-placement": false,
+                "text-padding": 2,
+                "symbol-sort-key": ["get", "labelRank"],
+                "text-font": ["Noto Sans Regular"],
+                "text-max-width": 10,
+              }}
+              paint={{
+                "text-color": "rgba(226, 232, 240, 0.78)",
+                "text-halo-color": "rgba(2, 6, 14, 0.85)",
+                "text-halo-width": 1.1,
+                "text-opacity": 0.9,
+              }}
+            />
         </Source>
 
         {crinkPointsGeoJson.features.length > 0 ? (
@@ -5588,6 +5684,46 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               }}
               paint={{
                 "icon-opacity": 0.95,
+              }}
+            />
+            {/*
+              지구본 위 짧은 이름표 (2027-01-01 「범례말고 지구본에서 바로 뭔지 보일 수 있게」)
+              — 시설 점(LNG·정유·데이터센터·IXP·해협 등)의 이름만, 겹치면 안 그린다.
+              text-allow-overlap: false + symbol-sort-key(labelRank) 로 충돌 없는 것만 남긴다.
+              낮은 줌에서는 우선순위 높은 이름표만(text-field step 로 빈 문자열), 호버 카드는 그대로 주인공.
+            */}
+            <Layer
+              id="map-points-labels"
+              type="symbol"
+              filter={["has", "label"]}
+              layout={{
+                "text-field": [
+                  "step",
+                  ["zoom"],
+                  ["case", ["<=", ["get", "labelRank"], 8], ["get", "label"], ""],
+                  3.4,
+                  ["case", ["<=", ["get", "labelRank"], 16], ["get", "label"], ""],
+                  5.2,
+                  ["case", ["<=", ["get", "labelRank"], 24], ["get", "label"], ""],
+                  7.5,
+                  ["get", "label"],
+                ],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 1.5, 9, 5, 10, 9, 11],
+                "text-offset": [0, 0.95],
+                "text-anchor": "top",
+                "text-optional": true,
+                "text-allow-overlap": false,
+                "text-ignore-placement": false,
+                "text-padding": 2,
+                "symbol-sort-key": ["get", "labelRank"],
+                "text-font": ["Noto Sans Regular"],
+                "text-max-width": 10,
+              }}
+              paint={{
+                "text-color": "rgba(226, 232, 240, 0.78)",
+                "text-halo-color": "rgba(2, 6, 14, 0.85)",
+                "text-halo-width": 1.15,
+                "text-opacity": 0.92,
               }}
             />
         </Source>
