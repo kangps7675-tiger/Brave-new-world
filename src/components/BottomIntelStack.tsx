@@ -155,6 +155,7 @@ import {
 import {
   clampIntelStackClearancePx,
   INTEL_STACK_CLEARANCE_COLLAPSED,
+  initialIntelDockCollapsed,
   readIntelDockCollapsed,
   resolveBreakingSos,
   resolveIntelStackClearance,
@@ -897,6 +898,11 @@ type IntelCompactBarProps = {
    * 전선 지도 가독성을 지키면서 Intel 시트 진입 경로를 남긴다.
    */
   fabOnly?: boolean;
+  /**
+   * `4 인프라`(관측) 모드처럼 하단 「현위치 / 헤드라인」 서랍이 지구본을 가리면 안 되는 모드 —
+   * 진입할 때 접어 두고, 사용자가 손잡이를 누르면 이 모드에 있는 동안은 펼침을 유지한다.
+   */
+  collapsedByDefault?: boolean;
   onOpenSheet: (theater?: IntelTheaterFilter) => void;
   /** 현위치 태그 클릭 → 우측 전장 속보 패널 */
   onOpenCurrentLocationNews?: () => void;
@@ -1255,6 +1261,7 @@ function IntelDrawerHandle({
 export const DynamicIntelStack = memo(function DynamicIntelStack({
   viewerMode = "conflict",
   fabOnly = false,
+  collapsedByDefault = false,
   onOpenSheet,
   onOpenCurrentLocationNews,
   currentLocationTheater = null,
@@ -1347,8 +1354,11 @@ export const DynamicIntelStack = memo(function DynamicIntelStack({
 
   useEffect(() => {
     setTodayHidden(isTodayBriefingDismissed());
-    setDockCollapsed(readIntelDockCollapsed());
-  }, []);
+    // 4 인프라(관측) 진입 — 하단 현위치·헤드라인 서랍을 접어 지구본을 가리지 않게 한다(지시 2027-01-01).
+    // 이 효과는 `collapsedByDefault` 가 바뀔 때만 다시 돈다 — 사용자가 펼치면(setDockCollapsed(false))
+    // 모드가 그대로인 한 다시 접지 않는다.
+    setDockCollapsed(initialIntelDockCollapsed(collapsedByDefault, readIntelDockCollapsed()));
+  }, [collapsedByDefault]);
 
   const collapseDock = useCallback(() => {
     setDockCollapsed(true);

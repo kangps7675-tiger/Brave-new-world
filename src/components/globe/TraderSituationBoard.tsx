@@ -99,7 +99,7 @@ const FOCUS_RING =
 const MODE_CHIP =
   "inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2 py-1 font-mono text-micro font-semibold uppercase tracking-[0.06em] transition motion-reduce:transition-none";
 
-/** 머리의 모드 단추 — 순서·번호·이름은 globeModes.ts 한 곳에서 온다(1 시장 · 2 예측 | 3 분쟁 · 4 인프라) */
+/** 머리의 모드 단추 — 순서·번호·이름은 globeModes.ts 한 곳에서 온다(1 시장 · 2 예측 | 3 전황 · 4 인프라) */
 const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string; group: string }[] = GLOBE_MODE_IDS.map(
   (id) => ({
     id,
@@ -539,7 +539,7 @@ export function TraderSituationBoard({
             {MODE_BUTTONS.map((item, index) => {
               const on = item.id === "trader";
               const prev = index > 0 ? MODE_BUTTONS[index - 1] : null;
-              // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 분쟁·4 인프라) 사이에 가느다란 구분선
+              // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 전황·4 인프라) 사이에 가느다란 구분선
               const divider =
                 prev && prev.group !== item.group ? (
                   <span

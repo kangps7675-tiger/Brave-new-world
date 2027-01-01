@@ -150,11 +150,12 @@ export const LANDING_PIPELINE_INTERVAL_MS = 2400;
 /** 클릭 시 이동할 작동 구조 섹션(SEC 00-B SIGNAL CHAIN) 제목 id */
 export const LANDING_ARCHITECTURE_ANCHOR_ID = "landing-flow-title";
 
-/** 히어로 「3모드 둘러보기」가 내려갈 3모드 절(SEC 00-A THREE VIEWS) 제목 id */
+/** 히어로 「4모드 둘러보기」가 내려갈 4모드 절(SEC 00-A FOUR VIEWS) 제목 id */
 export const LANDING_VIEWS_ANCHOR_ID = "landing-views-title";
 
 /**
- * 2026-12-28 A안 히어로 문구 — `인프라, 분쟁, 시장. 한 화면에.` / `Infra. Conflict. Markets. One screen.`
+ * 2026-12-28 A안 히어로 문구 — `인프라, 전황, 시장. 한 화면에.` / `Infra. Conflict. Markets. One screen.`
+ * (2027-01-01 4모드 재편: 1 시장 · 2 예측 · 3 전황 · 4 인프라 — 모드 3의 한국어 이름은 `전황` 으로 확정)
  *
  * `/` 360° 랜딩 히어로가 쓰는 문구다. 초록색 `/landing` 페이지의 `landingCopy.ts`와는 따로 둔다
  * (그 페이지는 되돌렸다). 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다.
@@ -175,25 +176,25 @@ export type LandingHeroCopy = {
 
 export const LANDING_HERO_COPY: Record<LabelLanguage, LandingHeroCopy> = {
   ko: {
-    titleLead: "인프라, 분쟁, 시장.",
+    titleLead: "인프라, 전황, 시장.",
     titleAccent: "한 화면에",
     titleTrail: ".",
-    body: "키 하나로 1 시장, 2 인프라, 3 분쟁을 오갑니다. 해저케이블·항로·에너지 인프라, 전선·드론·함정·교차검증, 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장이 한 터미널에 다 있습니다.",
+    body: "키 하나로 1 시장, 2 예측, 3 전황, 4 인프라를 오갑니다. 15분 봉 차트 월·S&P 500 503종목 히트맵·공식 LIVE 21곳·폴리마켓·칼시 예측시장, 폴리마켓 확률 지도, 전선·드론·함정·교차검증, 해저케이블·항로·에너지 인프라가 한 터미널에 다 있습니다.",
     ctaOpen: "지금 터미널 열기 (무료)",
-    ctaModes: "3모드 둘러보기",
+    ctaModes: "4모드 둘러보기",
   },
   en: {
     titleLead: "Infra. Conflict. Markets.",
     titleAccent: "One screen",
     titleTrail: ".",
-    body: "One key moves between 1 Markets, 2 Infra and 3 Conflict. Undersea cables and sea lanes, energy infrastructure, front lines, drones, ships and cross-checks, a 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels and Polymarket · Kalshi prediction markets all sit in one terminal.",
+    body: "One key moves between 1 Markets, 2 Prediction, 3 Conflict and 4 Infra. A 15-minute candle chart wall, a 503-stock S&P 500 heatmap, 21 official live channels, Polymarket · Kalshi prediction markets and a probability map, front lines, drones, ships and cross-checks, undersea cables, sea lanes and energy infrastructure all sit in one terminal.",
     ctaOpen: "Open the terminal (free)",
-    ctaModes: "See the 3 views",
+    ctaModes: "See the 4 views",
   },
 };
 
 export type LandingViewsItem = {
-  key: "1" | "2" | "3";
+  key: "1" | "2" | "3" | "4";
   label: string;
   tag: string;
   /** 카드 한 줄 설명 — 실서버 캡처 위에 한 줄로 읽힌다 */
@@ -212,26 +213,28 @@ export type LandingViewsCopy = {
 
 /**
  * SEC 00-A 카드 캡처 — 실서버 1920×1080 정지 화면을 1600×900 WebP(품질 86)로 줄여 `public/media/`에 둔다.
- * 원본 PNG(각 0.4~0.5MB)보다 가볍다(인프라 78KB · 분쟁 98KB · 시장 216KB).
+ * 원본 PNG(각 0.4~0.5MB)보다 가볍다(시장 216KB · 예측 55KB · 전황 98KB · 인프라 78KB).
+ * 2 예측 캡처는 세로가 짧은 1920×945 원본을 1600×788 로 줄이고 아래 배경을 이어 붙였다.
  */
 export const LANDING_VIEW_SHOT_SRC: Record<LandingViewsItem["key"], string> = {
   "1": "/media/landing-view-markets.webp",
-  "2": "/media/landing-view-infra.webp",
+  "2": "/media/landing-view-prediction.webp",
   "3": "/media/landing-view-conflict.webp",
+  "4": "/media/landing-view-infra.webp",
 };
 
-/** SEC 00-A 카드 순서 — 매일 켜 두는 1 시장(트레이딩 월)을 맨 위 풀폭으로, 2 인프라·3 분쟁은 아래 2열 */
-export const LANDING_VIEW_CARD_ORDER = ["1", "2", "3"] as const;
+/** SEC 00-A 카드 순서 — 1 시장(풀폭) → 2 예측 · 3 전황 → 4 인프라(풀폭) */
+export const LANDING_VIEW_CARD_ORDER = ["1", "2", "3", "4"] as const;
 
 /**
- * 「3모드 둘러보기」가 내려가는 SEC 00-A — 1 시장 풀폭 → 2 인프라 · 3 분쟁 2열.
+ * 「4모드 둘러보기」가 내려가는 SEC 00-A — 1 시장 풀폭 → 2 예측 · 3 전황 2열 → 4 인프라 풀폭.
  * 상단 KO | EN 토글에서 고른 언어 하나만 보여 준다(히어로와 같은 단일 언어 규칙).
  */
 export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
   ko: {
-    title: "키 하나로 오가는 세 화면.",
+    title: "키 하나로 오가는 네 화면.",
     lead: "속보는 넘치지만, 근거 있는 판단은 드물죠.",
-    body: "1 시장 · 2 인프라 · 3 분쟁. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
+    body: "1 시장 · 2 예측 · 3 전황 · 4 인프라. 같은 지구본 위에서 숫자 키 하나로 오갑니다. 시장 화면은 읽기 전용이고 매매를 권하지 않습니다.",
     items: [
       {
         key: "1",
@@ -243,24 +246,31 @@ export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
       },
       {
         key: "2",
-        label: "인프라",
-        tag: "OSINT 지도",
-        summary: "해저케이블 · 해상 항로 · 에너지 시설 · 항공·선박 실측 위치",
-        alt: "2 인프라 모드 실서버 화면 — 해저케이블·해상 항로·위성 열점이 깔린 지구본과 인프라 범례",
+        label: "예측",
+        tag: "확률 지도",
+        summary: "매트 지도 위 관련 국가 강조 · 폴리마켓 확률·24h 변동·거래량·스파크라인",
+        alt: "2 예측 모드 실서버 화면 — 이란·우크라이나가 강조된 매트 지도와 폴리마켓 확률 패널",
       },
       {
         key: "3",
-        label: "분쟁",
+        label: "전황",
         tag: "실시간",
         summary: "전선 · 드론 · 교차 검증 · 폴리마켓·칼시 연결",
-        alt: "3 분쟁 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
+        alt: "3 전황 모드 실서버 화면 — 진영색 지구본과 UKMTO·속보 교차검증 패널",
+      },
+      {
+        key: "4",
+        label: "인프라",
+        tag: "OSINT 지도",
+        summary: "해저케이블 · 해상 항로 · 에너지 시설 · 항공·선박 실측 위치",
+        alt: "4 인프라 모드 실서버 화면 — 해저케이블·해상 항로·위성 열점이 깔린 지구본과 인프라 범례",
       },
     ],
   },
   en: {
-    title: "Three views, one key.",
+    title: "Four views, one key.",
     lead: "Breaking news is everywhere. Grounded judgment is rare.",
-    body: "1 Markets · 2 Infra · 3 Conflict. One number key moves between them. Markets is read-only and recommends no trades.",
+    body: "1 Markets · 2 Prediction · 3 Conflict · 4 Infra. One number key moves between them. Markets is read-only and recommends no trades.",
     items: [
       {
         key: "1",
@@ -272,10 +282,10 @@ export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
       },
       {
         key: "2",
-        label: "Infra",
-        tag: "OSINT map",
-        summary: "Undersea cables · sea lanes · energy sites · flights & ships",
-        alt: "Infra mode live screen — a globe laid with undersea cables, sea lanes and thermal hotspots, with the infrastructure legend",
+        label: "Prediction",
+        tag: "Probability map",
+        summary: "Countries in play on a matte map · Polymarket odds, 24h move, volume and sparkline",
+        alt: "Prediction mode live screen — a matte map with Iran and Ukraine highlighted and the Polymarket odds panel",
       },
       {
         key: "3",
@@ -283,6 +293,13 @@ export const LANDING_VIEWS_COPY: Record<LabelLanguage, LandingViewsCopy> = {
         tag: "Live",
         summary: "Front lines · drones · cross-checks · Polymarket · Kalshi links",
         alt: "Conflict mode live screen — a faction-colored globe with the UKMTO and cross-checked news panel",
+      },
+      {
+        key: "4",
+        label: "Infra",
+        tag: "OSINT map",
+        summary: "Undersea cables · sea lanes · energy sites · flights & ships",
+        alt: "Infra mode live screen — a globe laid with undersea cables, sea lanes and thermal hotspots, with the infrastructure legend",
       },
     ],
   },
@@ -696,14 +713,15 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
   const heroActive = LANDING_HERO_COPY[isEn ? "en" : "ko"];
   const viewsKo = LANDING_VIEWS_COPY.ko;
   const viewsEn = LANDING_VIEWS_COPY.en;
-  // 2026-12-28 SEC 00-A — 1 시장을 맨 위 풀폭으로, 2 인프라·3 분쟁은 아래 2열(2026-12-30 번호 변경). 고른 언어 하나만 보여 준다.
+  // 2026-12-28 SEC 00-A — 1 시장을 맨 위 풀폭으로, 2 예측·3 전황·4 인프라(2027-01-01 4모드 재편). 고른 언어 하나만 보여 준다.
   const viewCards = LANDING_VIEW_CARD_ORDER.map((key) => ({
     key,
     ko: viewsKo.items.find((item) => item.key === key)!,
     en: viewsEn.items.find((item) => item.key === key)!,
   }));
   const heroViewCard = viewCards[0]!;
-  const sideViewCards = viewCards.slice(1);
+  const sideViewCards = viewCards.slice(1, 3);
+  const tailViewCard = viewCards[3]!;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const loopAudioRef = useRef<LandingLoopAudio | null>(null);
   /** 자동재생이 기본(2026-12-21 지시) — 사용자가 명시적으로 음소거를 누르면 false로 바뀐다 */
@@ -757,7 +775,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
     target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [dialogRef]);
 
-  // 히어로 「3모드 둘러보기」 — 커튼 맨 위 3모드 절로 내려간다
+  // 히어로 「4모드 둘러보기」 — 커튼 맨 위 4모드 절로 내려간다
   const openViews = useCallback(() => {
     const root = dialogRef.current ?? document;
     const target = root.querySelector<HTMLElement>(`#${LANDING_VIEWS_ANCHOR_ID}`);
@@ -1107,7 +1125,7 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
 
         {/* ── 커튼 본문 — z-10으로 히어로를 위로 덮어 올라온다 ───────── */}
         <div className="relative z-10 bg-[#03070f]" data-landing-curtain>
-          {/* ── SEC 00-A · 3모드 — 1 시장(트레이딩 월) 풀폭 → 2 인프라 · 3 분쟁 2열 (히어로 「3모드 둘러보기」의 도착점) ── */}
+          {/* ── SEC 00-A · 4모드 — 1 시장(트레이딩 월) 풀폭 → 2 예측 · 3 전황 2열 → 4 인프라 풀폭 (히어로 「4모드 둘러보기」의 도착점) ── */}
           <section
             className="border-b border-white/10 bg-[#03070f] px-5 pb-14 pt-10 sm:px-8"
             aria-labelledby={LANDING_VIEWS_ANCHOR_ID}
@@ -1116,9 +1134,9 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
             <div className="mx-auto max-w-5xl">
               {/* 상단 KO | EN 토글에서 고른 언어 하나만 — 히어로와 같은 단일 언어 규칙 */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2 font-mono text-micro uppercase tracking-[0.16em] text-white/40">
-                <span className="text-white/60">SEC 00-A // THREE VIEWS</span>
+                <span className="text-white/60">SEC 00-A // FOUR VIEWS</span>
                 <span className="text-amber-200/80">
-                  {isEn ? "1 Markets · 2 Infra · 3 Conflict" : "1 시장 · 2 인프라 · 3 분쟁"}
+                  {isEn ? "1 Markets · 2 Prediction · 3 Conflict · 4 Infra" : "1 시장 · 2 예측 · 3 전황 · 4 인프라"}
                 </span>
               </div>
               <h2
@@ -1168,6 +1186,19 @@ export function LanguageGateOverlay({ lang, onSelect }: LanguageGateOverlayProps
                       onOpen={() => onSelect(mode)}
                     />
                   ))}
+                </div>
+                <div className="mt-4">
+                  <LandingViewCard
+                    viewKey={tailViewCard.key}
+                    label={isEn ? tailViewCard.en.label : tailViewCard.ko.label}
+                    tag={isEn ? tailViewCard.en.tag : tailViewCard.ko.tag}
+                    summary={isEn ? tailViewCard.en.summary : tailViewCard.ko.summary}
+                    alt={isEn ? tailViewCard.en.alt : tailViewCard.ko.alt}
+                    src={LANDING_VIEW_SHOT_SRC[tailViewCard.key]}
+                    isEn={isEn}
+                    wide
+                    onOpen={() => onSelect(mode)}
+                  />
                 </div>
               </div>
             </div>
@@ -1752,7 +1783,7 @@ function BilingualLines({
 /**
  * SEC 00-A 모드 카드 — 위는 실서버 캡처만, 아래는 어두운 단색 캡션 바(번호·이름·태그·1줄 설명).
  * 글자를 캡처 위에 얹지 않아 캡처 숫자와 겹치지 않는다. 누르면 그 언어로 터미널을 연다.
- * 1 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 2 인프라·3 분쟁은 아래 2열로 선다.
+ * 1 시장은 `wide`(풀폭 히어로 카드)로 가장 먼저, 2 예측·3 전황은 아래 2열, 4 인프라는 풀폭으로 선다.
  */
 function LandingViewCard({
   viewKey,
@@ -1765,7 +1796,7 @@ function LandingViewCard({
   wide = false,
   onOpen,
 }: {
-  viewKey: "1" | "2" | "3";
+  viewKey: "1" | "2" | "3" | "4";
   label: string;
   tag: string;
   summary: string;

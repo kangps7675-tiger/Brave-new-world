@@ -40,10 +40,10 @@ function fakeElement(opts: { matches?: boolean; contentEditable?: boolean } = {}
 }
 
 describe("모드 프리셋 4종 상태 매핑", () => {
-  it("1 시장 · 2 예측 · 3 분쟁 · 4 인프라 네 개이고 키는 왼쪽부터 1 · 2 · 3 · 4 순서다 (2027-01-01 필성 지시)", () => {
+  it("1 시장 · 2 예측 · 3 전황 · 4 인프라 네 개이고 키는 왼쪽부터 1 · 2 · 3 · 4 순서다 (2027-01-01 필성 지시)", () => {
     expect(GLOBE_MODE_IDS).toEqual(["trader", "prediction", "tactical", "observe"]);
     expect(GLOBE_MODE_IDS.map((id) => GLOBE_MODES[id].hotkey)).toEqual(["1", "2", "3", "4"]);
-    // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 분쟁·4 인프라) — 스위처의 구분선이 이 두 묶음 사이에 선다
+    // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 전황·4 인프라) — 스위처의 구분선이 이 두 묶음 사이에 선다
     expect(GLOBE_MODE_GROUPS.map((g) => g.id)).toEqual(["finance", "physical"]);
     expect(GLOBE_MODE_GROUPS[0]!.ids).toEqual(["trader", "prediction"]);
     expect(GLOBE_MODE_GROUPS[1]!.ids).toEqual(["tactical", "observe"]);
@@ -282,7 +282,7 @@ describe("모드 프리셋 4종 상태 매핑", () => {
 });
 
 describe("키보드 1 / 2 / 3 / 4 단축키", () => {
-  it("1 · 2 · 3 · 4를 각각 시장 · 예측 · 분쟁 · 인프라로 옮긴다", () => {
+  it("1 · 2 · 3 · 4를 각각 시장 · 예측 · 전황 · 인프라로 옮긴다", () => {
     expect(globeModeForHotkey({ key: "1", code: "Digit1" })).toBe("trader");
     expect(globeModeForHotkey({ key: "2", code: "Digit2" })).toBe("prediction");
     expect(globeModeForHotkey({ key: "3", code: "Digit3" })).toBe("tactical");
@@ -349,14 +349,14 @@ describe("KO / EN 라벨", () => {
       expect(globeModeDesc(id, "ko")).not.toBe(globeModeDesc(id, "en"));
     }
     expect(globeModeLabel("observe", "ko")).toBe("인프라");
-    expect(globeModeLabel("tactical", "ko")).toBe("분쟁");
+    expect(globeModeLabel("tactical", "ko")).toBe("전황");
     expect(globeModeLabel("trader", "ko")).toBe("시장");
     expect(globeModeLabel("prediction", "ko")).toBe("예측");
     expect(globeModeLabel("observe", "en")).toBe("Infra");
     expect(globeModeLabel("tactical", "en")).toBe("Conflict");
     expect(globeModeLabel("trader", "en")).toBe("Markets");
     expect(globeModeLabel("prediction", "en")).toBe("Prediction");
-    expect(globeModeToast("tactical", "ko")).toContain("분쟁");
+    expect(globeModeToast("tactical", "ko")).toContain("전황");
     expect(globeModeToast("tactical", "ko")).toContain("UKMTO");
   });
 

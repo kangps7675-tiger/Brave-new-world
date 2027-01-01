@@ -3,13 +3,13 @@ import type { GlobeModeId } from "@/lib/globeModes";
 /**
  * 모드별 콜아웃·배너·패널 격리 표 — 「관련 있는 것들만 각 창에 뜨는걸로」(2027-01-01 필성 지시).
  *
- * 4모드(`1 시장 · 2 예측 · 3 분쟁 · 4 인프라`)마다 지도 위에 뜨는 감시자·배너·서랍·범례를
+ * 4모드(`1 시장 · 2 예측 · 3 전황 · 4 인프라`)마다 지도 위에 뜨는 감시자·배너·서랍·범례를
  * 한 표로 못 박는다. 컴포넌트마다 조건문을 흩어 두면 새 모드를 붙일 때 한 곳을 빠뜨리게 되므로,
  * 「어느 모드에서 보이는가」는 이 파일만 정한다. GlobeDashboard는 이 함수로 렌더 여부를 가른다.
  *
  *  · 1 시장(trader)    — 금융·거시·기업 속보, 시장 급변·수렴 알림, 예측시장 24h 요약.
  *  · 2 예측(prediction) — 예측시장 국가 강조, 계약 상세, 확률 급변 콜아웃.
- *  · 3 분쟁(tactical)   — 교전·군사 핀, 항모·핵잠(공개 위치), 분쟁 속보·사건 파일.
+ *  · 3 전황(tactical)   — 교전·군사 핀, 항모·핵잠(공개 위치), 전황 속보·사건 파일.
  *  · 4 인프라(observe)  — 해저케이블·항로·초크포인트·에너지·데이터센터·GPS/AIS 물리 레이어.
  *
  * 레이어 자체(지도에 그리는 점·선)는 `globeModes.ts`의 프리셋 patch가 켜고 끈다. 이 표는
@@ -91,7 +91,7 @@ export const MODE_SURFACES: Readonly<Record<ModeSurfaceId, SurfaceRule>> = {
   "prediction-panel": { modes: PREDICTION },
   "prediction-contract-card": { modes: PREDICTION },
 
-  // ── 3 분쟁 ────────────────────────────────────────────────
+  // ── 3 전황 ────────────────────────────────────────────────
   "theater-convergence-flash": { modes: TACTICAL },
   "convergence-spotlight": { modes: TACTICAL },
   "carrier-range-chip": { modes: TACTICAL },
