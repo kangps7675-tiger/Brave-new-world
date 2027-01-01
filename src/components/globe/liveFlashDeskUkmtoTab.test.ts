@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
 import type { StackItem } from "@/lib/incidentStack/build";
 import type { UkmtoIncidentPoint } from "@/lib/ukmtoHatch";
@@ -110,7 +110,13 @@ const three = [
   }),
 ];
 
+// 시그널 UKMTO 탭은 최근 14일 창을 실제 시계로 잰다 — 고정 시각이 없으면 픽스처(2026-12-18~21)가 날이 지나며 창 밖으로 밀려 난다
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   __resetUkmtoDeskCacheForTests();
 });

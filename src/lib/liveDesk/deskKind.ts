@@ -51,3 +51,24 @@ export function deskRegionLabel(
   if (theaterText && placeText) return `${theaterText} · ${placeText}`;
   return theaterText ?? placeText;
 }
+
+/**
+ * 섞인 목록(최신순)에서 갈래마다 최신 `cap`건까지만 남긴다 (2027-01-02).
+ * 한 목록 전체를 100건에서 자르면 자주 들어오는 시그널이 자리를 다 차지해 속보 탭이 비므로 갈래별로 센다.
+ * 입력 순서를 그대로 유지한다.
+ */
+export function capDeskItemsByKind(
+  items: readonly StackItem[],
+  shipIds: ReadonlySet<string>,
+  cap: number,
+): StackItem[] {
+  const counts: Record<DeskFeedKind, number> = { flash: 0, signal: 0 };
+  const out: StackItem[] = [];
+  for (const it of items) {
+    const kind = deskFeedKind(it, shipIds.has(it.id));
+    if (counts[kind] >= cap) continue;
+    counts[kind] += 1;
+    out.push(it);
+  }
+  return out;
+}
