@@ -4,6 +4,7 @@ import { memo, useEffect, useState } from "react";
 import { noteConfirmedUpgrade, refreshGlobeFxRecent, useGlobeFxStats, type GlobeFxStats } from "@/lib/globeFx/bus";
 import { readAutoCamera, writeAutoCamera } from "@/lib/globeFx/autoCamera";
 import { heatTier, type HeatTier } from "@/lib/globeFx/model";
+import { LiveAgo } from "@/components/globe/LiveAgo";
 import { zc } from "@/lib/uiStack";
 import { subscribeVerdictUpgrades } from "@/lib/verdictUpgradeStore";
 
@@ -33,6 +34,10 @@ export function GlobeFxHudView({
       className={`pointer-events-none fixed left-[4.5rem] top-14 flex items-center gap-3 rounded-[2px] border bg-cv-bg px-2.5 py-1 font-mono text-micro tabular-nums text-cv-text ${zc("mapControl")}`}
       style={{ borderColor: color }}
     >
+      <span data-globe-fx-live-dot aria-hidden className="cv-live-dot h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+      <span className="font-semibold tracking-wider" style={{ color }}>
+        LIVE
+      </span>
       <span className="text-cv-text-3">{en ? "Last 10 min" : "최근 10분"}</span>
       <span key={stats.recent} data-globe-fx-recent className="cv-legend-roll text-sm font-semibold" style={{ color }}>
         {stats.recent}
@@ -43,6 +48,13 @@ export function GlobeFxHudView({
       <span key={`c${stats.confirmedUp}`} data-globe-fx-confirmed className="cv-legend-roll text-sm font-semibold text-cv-text">
         {stats.confirmedUp}
       </span>
+      {stats.lastAt > 0 ? (
+        <>
+          <span className="text-cv-text-3">|</span>
+          <span className="text-cv-text-3">{en ? "Last flash" : "마지막 수신"}</span>
+          <LiveAgo at={stats.lastAt} en={en} className="text-cv-text" />
+        </>
+      ) : null}
       {onToggleCamera ? (
         <button
           type="button"

@@ -2755,7 +2755,27 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   animation: cv-legend-count-pop 150ms ease-out;
 }
 
+/* LIVE 표시 점: 1.6초마다 숨 쉰다(opacity·transform만). 모션 줄이기에서는 멈춘 채 켜져 있다. */
+@keyframes cv-live-dot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.7);
+    opacity: 0.45;
+  }
+}
+
+.cv-live-dot {
+  animation: cv-live-dot 1600ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cv-live-dot {
+    animation: none;
+  }
   .cv-legend-roll,
   .cv-legend-count-pop {
     animation: none;

@@ -63,10 +63,10 @@ describe("자동 카메라·위치 소리·마우스 반응 배선", () => {
 
 describe("카운터 표시줄", () => {
   it("받은 건이 없으면 아무것도 그리지 않는다", () => {
-    expect(renderToStaticMarkup(createElement(GlobeFxHudView, { stats: { total: 0, confirmedUp: 0, recent: 0 }, en: false }))).toBe("");
+    expect(renderToStaticMarkup(createElement(GlobeFxHudView, { stats: { total: 0, confirmedUp: 0, recent: 0, lastAt: 0 }, en: false }))).toBe("");
   });
   it("건수와 단계 색을 싣는다", () => {
-    const html = renderToStaticMarkup(createElement(GlobeFxHudView, { stats: { total: 9, confirmedUp: 2, recent: 7 }, en: false }));
+    const html = renderToStaticMarkup(createElement(GlobeFxHudView, { stats: { total: 9, confirmedUp: 2, recent: 7, lastAt: Date.now() - 12_000 }, en: false }));
     expect(html).toContain('data-heat="hot"');
     expect(html).toContain("최근 10분");
     expect(html).toContain(">7<");

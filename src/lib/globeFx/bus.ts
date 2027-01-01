@@ -22,9 +22,11 @@ export type GlobeFxStats = {
   confirmedUp: number;
   /** 최근 10분 건수(스냅샷 시점) */
   recent: number;
+  /** 마지막으로 속보를 받은 시각(없으면 0) */
+  lastAt: number;
 };
 
-const INITIAL_STATS: GlobeFxStats = { total: 0, confirmedUp: 0, recent: 0 };
+const INITIAL_STATS: GlobeFxStats = { total: 0, confirmedUp: 0, recent: 0, lastAt: 0 };
 let stats: GlobeFxStats = INITIAL_STATS;
 const statsListeners = new Set<() => void>();
 
@@ -39,7 +41,7 @@ function notifyStats() {
 }
 
 function setStats(next: GlobeFxStats) {
-  if (next.total === stats.total && next.confirmedUp === stats.confirmedUp && next.recent === stats.recent) return;
+  if (next.total === stats.total && next.confirmedUp === stats.confirmedUp && next.recent === stats.recent && next.lastAt === stats.lastAt) return;
   stats = next;
   notifyStats();
 }
@@ -72,7 +74,7 @@ export function emitGlobeFx(event: FxEvent, now: number = Date.now()): boolean {
       /* 한 구독자의 오류가 다른 구독자의 연출을 막지 않는다 */
     }
   }
-  setStats({ ...stats, total: stats.total + 1, recent: recentCount(events, now) });
+  setStats({ ...stats, total: stats.total + 1, recent: recentCount(events, now), lastAt: now });
   return true;
 }
 

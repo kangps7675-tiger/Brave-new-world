@@ -50,7 +50,7 @@ describe("globeFx 저장소", () => {
     subscribeGlobeFxStats(listener);
     emitGlobeFx(e("a"), NOW);
     noteConfirmedUpgrade(NOW);
-    expect(getGlobeFxStats()).toEqual({ total: 1, confirmedUp: 1, recent: 1 });
+    expect(getGlobeFxStats()).toEqual({ total: 1, confirmedUp: 1, recent: 1, lastAt: NOW });
     const calls = listener.mock.calls.length;
     refreshGlobeFxRecent(NOW);
     expect(listener.mock.calls.length).toBe(calls);

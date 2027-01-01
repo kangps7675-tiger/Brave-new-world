@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveAgo } from "@/components/globe/LiveAgo";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { countUnread, getFlashReadSet, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
 import { pushFlashShelf } from "@/lib/flashReadShelf";
@@ -191,14 +192,6 @@ function utcStamp(at: number): string {
   return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
-function ago(at: number, now: number, en: boolean): string {
-  const m = Math.max(0, Math.round((now - at) / 60_000));
-  if (m < 1) return en ? "just now" : "방금";
-  if (m < 60) return en ? `${m}m ago` : `${m}분 전`;
-  const h = Math.round(m / 60);
-  if (h < 48) return en ? `${h}h ago` : `${h}시간 전`;
-  return en ? `${Math.round(h / 24)}d ago` : `${Math.round(h / 24)}일 전`;
-}
 
 function photosOf(item: StackItem): string[] {
   const ev = item.liveua;
@@ -1362,7 +1355,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                 })()}
                                 <span className="shrink-0 tabular-nums text-cv-termMuted">{utcStamp(it.at)}</span>
                                 <span className="shrink-0 font-semibold tabular-nums" style={{ color: TERM_AMBER_SOLID }}>
-                                  {ago(it.at, now, en)}
+                                  <LiveAgo at={it.at} en={en} />
                                 </span>
                                 {fresh ? (
                                   landed ? (
