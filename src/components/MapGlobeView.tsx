@@ -283,6 +283,9 @@ import {
   ensureAisSymbolImages,
   type AisSymbolInput,
 } from "@/lib/aisVesselSymbols";
+import { useDeadReckonedPositions } from "@/hooks/useDeadReckonedPositions";
+import { CameraDirectorLayer } from "@/components/globe/CameraDirectorLayer";
+import { TacticalCueLayer } from "@/components/globe/TacticalCueLayer";
 import { htmlMarkerBearingDependency, htmlMarkerNeedsBearing } from "@/lib/htmlMarkerBearing";
 import { useStableArray } from "@/lib/useStableArray";
 import { applyCarrierMarkerZoomScale } from "@/lib/carrierMarkerScale";
@@ -2603,6 +2606,36 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           }),
     [aisSymbolVessels, aisSymbolBearing, aisSymbolSelectedMmsi],
   );
+
+  /**
+   * 팔란티어 2·3단계 — 선박(AIS)·항공기(ADS-B) Dead-Reckoning 1초 위치 보간 + 꼬리선·속도 벡터.
+   * 실제 수신 좌표·속도·침로·시각만으로 외삽하며(최대 10분·속도 클램프), ultraLite ·
+   * prefers-reduced-motion · 숨은 탭에서는 스스로 멈춘다(useDeadReckonedPositions).
+   */
+  const drLayers = useMemo(
+    () => [
+      {
+        sourceId: AIS_HEADING_SYMBOL_SOURCE_ID,
+        data: aisSymbolModel.headingGeojson,
+        tracks: aisSymbolModel.items,
+        kind: "vessel" as const,
+      },
+      {
+        sourceId: AIS_ASPECT_SYMBOL_SOURCE_ID,
+        data: aisSymbolModel.aspectGeojson,
+        tracks: aisSymbolModel.items,
+        kind: "vessel" as const,
+      },
+      {
+        sourceId: AIRCRAFT_SYMBOL_SOURCE_ID,
+        data: aircraftSymbolsGeoJson,
+        tracks: aircraftSymbolsItems,
+        kind: "aircraft" as const,
+      },
+    ],
+    [aisSymbolModel, aircraftSymbolsGeoJson, aircraftSymbolsItems],
+  );
+  useDeadReckonedPositions({ mapRef, mapLoaded, layers: drLayers });
   /**
    * 진단용 — 브라우저 콘솔에서 `__aisDebug()` 로 선박이 어느 단계에서 비는지 본다.
    * (받은 선박 수 → 지도에 올린 점 수 → 아이콘 등록 → 실제 그려진 점 수). 호출할 때만 계산한다.
@@ -6045,6 +6078,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           standoffs={milStandoffs}
           lang={uiLang}
         />
+
+        {/*
+         * 팔란티어 3단계 — 카메라 자동 디렉팅(등급별 flyTo·피치·이징, 입력 시 즉시 취소)과
+         * 등급별 사운드 큐(Web Audio 합성 3종, 음소거·30초 유예 존중). 둘 다 상태·리렌더 0회.
+         */}
+        <CameraDirectorLayer enabled lite={liteMode} />
+        <TacticalCueLayer enabled />
 
         {/*
          * 선박(AIS) — DOM Marker가 아니라 symbol 레이어. (aisVesselSymbols.ts)
