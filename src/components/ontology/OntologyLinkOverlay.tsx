@@ -716,7 +716,7 @@ export function OntologyLinkOverlay({
   const [fallbackNow] = useState(() => Date.now());
 
   const graph = useMemo<OntologyGraph | null>(() => {
-    if (!enabled && !showreelOn) return null;
+    if (!active || (!enabled && !showreelOn)) return null;
     return buildEntityGraph({
       now: Date.now(),
       events,
@@ -730,6 +730,7 @@ export function OntologyLinkOverlay({
       countries,
     });
   }, [
+    active,
     enabled,
     showreelOn,
     events,
