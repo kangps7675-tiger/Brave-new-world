@@ -15,7 +15,7 @@ const read = (relative: string) => readFileSync(join(process.cwd(), relative), "
  */
 describe("하단 뉴스 시트는 memo 경계로 감싸고, 넘기는 콜백·객체는 고정 참조다", () => {
   const stack = read("src/components/BottomIntelStack.tsx");
-  const dashboard = read("src/components/GlobeDashboard.tsx");
+  const dashboard = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"));
 
   it("IntelNewsSheet는 memo(forwardRef)로 감싼다", () => {
     expect(stack).toContain("export const IntelNewsSheet = memo(");
@@ -53,7 +53,7 @@ describe("하단 뉴스 시트는 memo 경계로 감싸고, 넘기는 콜백·�
 });
 
 describe("memo 자식(상단 크롬·속보 수신함·트레이더 월)에 인라인 콜백을 넘기지 않는다", () => {
-  const dashboard = read("src/components/GlobeDashboard.tsx");
+  const dashboard = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"));
 
   it("DashboardTopChrome — 투어 시작 콜백이 고정 참조다", () => {
     expect(dashboard).toContain("onStartFirstVisitTour={onStartFirstVisitTourStable}");

@@ -212,7 +212,7 @@ describe("클릭 배선 — flyTo 금지 · 상세 카드 · 숫자 배지 목�
   const overlay = read("src/components/globe/markers/createDashboardHtmlOverlayElement.ts");
   const markerSrc = read("src/lib/warEventMarker.ts");
   const sidebarSrc = read("src/components/globe/NewsSpotSidebar.tsx");
-  const dashboard = read("src/components/GlobeDashboard.tsx");
+  const dashboard = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"));
 
   it("유럽 드론·전장 사건 클릭은 openSelection(war-event) — flyTo 없음", () => {
     const at = overlay.indexOf('if (item.displayKind === "europe-drone-incident") {');

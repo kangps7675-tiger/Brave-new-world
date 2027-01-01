@@ -5,6 +5,8 @@ import { zc } from "@/lib/uiStack";
 import { rightRailTop } from "@/lib/rightRailLayout";
 import type { LayerPrefs } from "@/lib/layerPrefs";
 import { OsintSwatch, type OsintLegendCounts } from "@/components/globe/OsintGroupedLegend";
+import { GlobeVisualKeySection } from "@/components/globe/GlobeVisualKey";
+import { buildGlobeVisualKey } from "@/lib/globeVisualKey";
 import {
   TACTICAL_LEGEND_GROUPS,
   tacticalGroupCount,
@@ -43,7 +45,8 @@ export function TacticalLegendView({
   onToggle,
 }: TacticalLegendViewProps) {
   const overall = tacticalOverallCount(prefs);
-  const chipPrefix = en ? "CONFLICT" : "분쟁 범례";
+  /** 범례 건수를 사람 말로 — 「분쟁 범례 9/14」 대신 「전황 · 켜진 표시 N개」 */
+  const visualKey = buildGlobeVisualKey("tactical", prefs, counts);
 
   const toggleItem = (item: TacticalLegendItem) => {
     for (const [key, value] of tacticalItemToggleUpdates(prefs, item)) onToggle(key, value);
@@ -60,14 +63,16 @@ export function TacticalLegendView({
         onClick={onToggleOpen}
         data-tactical-legend-toggle
         aria-expanded={open}
-        aria-label={en ? "Toggle conflict layer legend" : "분쟁 레이어 범례 토글"}
+        aria-label={en ? "Toggle conflict layer legend" : "전황 레이어 범례 토글"}
         className={`pointer-events-auto inline-flex ${compact ? "h-9" : "h-7"} items-center gap-1.5 rounded-full border border-white/15 bg-[#050a14] px-2.5 font-mono text-micro font-semibold uppercase tracking-wider text-white/90 shadow-[0_6px_18px_rgba(0,0,0,0.55)] transition duration-150 ease-out hover:border-[#c62828]/70 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#c62828] motion-reduce:transition-none`}
       >
         <span className="text-[#e0483a]" aria-hidden>
           ⚔
         </span>
         <span className="whitespace-nowrap" data-tactical-legend-chip-count>
-          {chipPrefix} {overall.on}/{overall.total}
+          {en ? "Conflict · shown " : "전황 · 켜진 표시 "}
+          {visualKey.activeCount}
+          {en ? "" : "개"}
         </span>
         <span className="text-white/55" aria-hidden>
           {open ? "▴" : "▾"}
@@ -77,17 +82,25 @@ export function TacticalLegendView({
       {open ? (
         <section
           data-tactical-legend-panel
-          aria-label={en ? "Conflict layer legend" : "분쟁 레이어 범례"}
+          aria-label={en ? "Conflict layer legend" : "전황 레이어 범례"}
           className={`pointer-events-auto flex flex-col overflow-hidden rounded-[4px] border border-white/10 bg-[#050a14] text-white shadow-[0_16px_44px_rgba(0,0,0,0.7)] ${
             compact ? "w-[min(19rem,calc(100vw-1rem))]" : "w-[17.5rem]"
           }`}
         >
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
-            <span className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-white/85">
-              {en ? "WAR ASPECTS" : "전쟁의 양상"}
+          <header className="flex shrink-0 flex-col gap-0.5 border-b border-white/10 px-3 py-2">
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-white/85">
+                {en ? "WAR ASPECTS" : "전쟁의 양상"}
+              </span>
+              <span data-tactical-legend-total className="font-mono text-micro tabular-nums text-white/55">
+                {overall.on} / {overall.total}
+              </span>
             </span>
-            <span data-tactical-legend-total className="font-mono text-micro tabular-nums text-white/55">
-              {overall.on} / {overall.total}
+            {/* 이 창이 뭘 보여 주는지 1줄 안내 */}
+            <span data-legend-guide className="font-sans text-micro leading-snug text-white/55">
+              {en
+                ? "Live conflict layers on the globe. Toggle them here; numbers are live loaded features."
+                : "지금 지구본에 켜진 전황 레이어입니다. 여기서 켜고 끄고, 숫자는 불러온 실제 개수입니다."}
             </span>
           </header>
 
@@ -96,6 +109,7 @@ export function TacticalLegendView({
             data-tactical-legend-scroll
             style={{ maxHeight: compact ? "42dvh" : "50dvh" }}
           >
+            <GlobeVisualKeySection mode="tactical" prefs={prefs} counts={counts} en={en} />
             {TACTICAL_LEGEND_GROUPS.map((group) => {
               const gc = tacticalGroupCount(prefs, group);
               return (

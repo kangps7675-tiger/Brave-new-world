@@ -74,7 +74,7 @@ describe("GlobePinOverlay — 배선", () => {
     expect(jamBranch).toContain("globePinFromGpsJamCell(");
     expect(jamBranch).not.toContain("flyTo(");
 
-    const dashboard = readFileSync(join(__dirname, "..", "GlobeDashboard.tsx"), "utf8");
+    const dashboard = (readFileSync(join(__dirname, "..", "GlobeDashboard.tsx"), "utf8") + readFileSync(join(__dirname, "..", "globe/DashboardWatchers.tsx"), "utf8"));
     expect(dashboard).toContain("<GlobePinOverlay");
   });
 });

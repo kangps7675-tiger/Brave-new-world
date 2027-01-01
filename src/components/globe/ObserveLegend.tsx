@@ -11,6 +11,8 @@ import {
   OsintSwatch,
   type OsintLegendCounts,
 } from "@/components/globe/OsintGroupedLegend";
+import { GlobeVisualKeySection } from "@/components/globe/GlobeVisualKey";
+import { buildGlobeVisualKey } from "@/lib/globeVisualKey";
 import {
   OBSERVE_LEGEND_GROUPS,
   OBSERVE_NIGHT_TOGGLE,
@@ -71,7 +73,8 @@ export function ObserveLegendView({
 }: ObserveLegendViewProps) {
   const overall = observeOverallCount(prefs);
   const nightOn = observeNightOn(prefs);
-  const chipLabelPrefix = en ? "INFRA" : "인프라 범례";
+  /** 범례 건수를 사람 말로 — 「인프라 범례 11/11」 대신 「인프라 · 켜진 표시 N개」 */
+  const visualKey = buildGlobeVisualKey("observe", prefs, counts);
 
   const toggleItem = (item: ObserveLegendItem) => {
     for (const [key, value] of observeItemToggleUpdates(prefs, item)) onToggle(key, value);
@@ -95,7 +98,9 @@ export function ObserveLegendView({
           ▤
         </span>
         <span className="whitespace-nowrap" data-observe-legend-chip-count>
-          {chipLabelPrefix} <RollingCount value={overall.on} />/{overall.total}
+          {en ? "Infra · shown " : "인프라 · 켜진 표시 "}
+          <RollingCount value={visualKey.activeCount} />
+          {en ? "" : "개"}
         </span>
         <span className="text-white/55" aria-hidden>
           {open ? "▴" : "▾"}
@@ -110,15 +115,23 @@ export function ObserveLegendView({
             compact ? "w-[min(21rem,calc(100vw-1rem))]" : "w-[19.5rem]"
           }`}
         >
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
-            <span className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-white/85">
-              {en ? "INFRA LEGEND" : "인프라 범례"}
+          <header className="flex shrink-0 flex-col gap-0.5 border-b border-white/10 px-3 py-2">
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-mono text-micro font-bold uppercase tracking-[0.16em] text-white/85">
+                {en ? "INFRA LEGEND" : "인프라 범례"}
+              </span>
+              <span
+                data-observe-legend-total
+                className="font-mono text-micro tabular-nums text-white/55"
+              >
+                <RollingCount value={overall.on} />{` / ${overall.total}`}
+              </span>
             </span>
-            <span
-              data-observe-legend-total
-              className="font-mono text-micro tabular-nums text-white/55"
-            >
-              <RollingCount value={overall.on} /> / {overall.total}
+            {/* 이 창이 뭘 보여 주는지 1줄 안내 */}
+            <span data-legend-guide className="font-sans text-micro leading-snug text-white/55">
+              {en
+                ? "Layers currently on the globe. Toggle them here; numbers are live loaded features."
+                : "지금 지구본에 켜진 인프라 레이어입니다. 여기서 켜고 끄고, 숫자는 불러온 실제 개수입니다."}
             </span>
           </header>
 
@@ -127,6 +140,7 @@ export function ObserveLegendView({
             data-observe-legend-scroll
             style={{ maxHeight: compact ? "44dvh" : "52dvh" }}
           >
+            <GlobeVisualKeySection mode="observe" prefs={prefs} counts={counts} en={en} />
             {/* 야경 — 배경 조명 하나. 11개 핵심 항목과 따로 세고 기본은 OFF다 */}
             <div
               data-observe-legend-night={nightOn ? "1" : "0"}

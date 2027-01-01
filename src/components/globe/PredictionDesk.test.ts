@@ -155,7 +155,7 @@ describe("「2 예측」 모드 — PredictionDesk 정적 렌더", () => {
 });
 
 describe("「2 예측」 — GlobeDashboard 배선", () => {
-  const dashboard = readFileSync(new URL("../GlobeDashboard.tsx", import.meta.url), "utf8");
+  const dashboard = (readFileSync(new URL("../GlobeDashboard.tsx", import.meta.url), "utf8") + readFileSync(new URL("../globe/DashboardWatchers.tsx", import.meta.url), "utf8"));
 
   it("예측 모드에서만 PredictionDesk를 마운트하고 지구본이 받은 마켓 목록을 넘긴다", () => {
     expect(dashboard).toContain('const PredictionDesk = dynamic(');
