@@ -2776,6 +2776,9 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   .cv-live-dot {
     animation: none;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .cv-legend-roll,
   .cv-legend-count-pop {
     animation: none;
