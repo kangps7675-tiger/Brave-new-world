@@ -590,6 +590,7 @@ import {
   getStableLodTier,
 } from "@/components/globe/htmlOverlayPointerEvents";
 import { GlobeMapCanvas } from "@/components/globe/GlobeMapCanvas";
+import { OntologyLinkOverlay } from "@/components/ontology/OntologyLinkOverlay";
 import { useGlobeMapGlobeProps } from "@/components/globe/hooks/useGlobeMapGlobeProps";
 import { DashboardTopChrome } from "@/components/globe/DashboardTopChrome";
 import { useTraderLiveTv } from "@/components/globe/traderWall/useTraderLiveTv";
@@ -9445,7 +9446,36 @@ function GlobeDashboardView({
         mobileEventFeedNode={mobileEventFeedNode}
         hudHidden={hudHidden}
         setHudHidden={setHudHidden}
-      /></section>
+      />
+        {/*
+          팔란티어 1·4단계 — 온톨로지 1클릭 관계선 · 타임라인 역추적 · 스포트라이트 디밍 · 라이브 쇼릴.
+          현재 메모리에 로드된 실제 데이터(사건·속보·인프라·케이블·티커·폴리마켓)만 규칙으로 잇는다(LLM 호출 0).
+        */}
+        <OntologyLinkOverlay
+          globeRef={globeRef}
+          active={globeReady && !landingCovered}
+          en={labelLanguage === "en"}
+          ultraLite={ultraLite}
+          isPhoneUi={isPhoneUi}
+          isCompactUi={isCompactUi}
+          deskOpenId={deskOpenId}
+          selectedNodeId={
+            selected?.kind === "event"
+              ? selected.item.id
+              : selected?.kind === "chokepoint" || selected?.kind === "static-infra"
+                ? selected.item.id
+                : null
+          }
+          events={gdeltEvents.length > 0 ? gdeltEvents : data.events}
+          breaking={deskItems}
+          infra={visibleStaticPoints}
+          cables={visibleCables}
+          markets={bannerMarkets}
+          marketLinks={deskMarketLinks.links}
+          tickers={assetTickerSnapshot}
+          countries={data.countries}
+        />
+      </section>
         </div>
 
         {intelChunkReady || intelSheetOpen ? (
