@@ -384,6 +384,29 @@ export const MARITIME_CORE_BLUR_BY_ZOOM: ZoomExpr = [
 ];
 
 /**
+ * 4 인프라 이중 발광선 (2027-01-01) — 해저케이블·회랑·파이프라인 선 아래에 까는 번짐 층.
+ * 아래층(glow)은 굵고 반투명·블러(크림슨: 케이블·회랑 / 웜 화이트: 파이프라인), 위층(core)은
+ * 기존 `map-paths-solid`의 얇은 실선이다. 무거운 3D 셰이더 대신 MapLibre line-blur 두겹으로 번짐을 낸다.
+ */
+export const INFRA_GLOW_WIDTH_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 2, 2.6, 6, 4.2, 10, 6.2,
+];
+export const INFRA_GLOW_OPACITY_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 2, 0.1, 6, 0.16, 10, 0.22,
+];
+export const INFRA_GLOW_BLUR_BY_ZOOM: ZoomExpr = [
+  "interpolate", ["linear"], ["zoom"], 2, 2, 8, 4.5,
+];
+/** glow 색 — 파이프라인은 웜 화이트, 케이블·회랑은 크림슨 */
+export const INFRA_GLOW_COLOR_EXPR: ZoomExpr = [
+  "match",
+  ["get", "widthMode"],
+  "pipeline",
+  "#f4e3c8",
+  "#e5484d",
+];
+
+/**
  * CRINK 인프라 — 파이프라인·송전선 halo/core와 점. 줄곧 고줌에서만 켜지지만
  * 선 굵기 상한(코어 ≤1.4px · 후광 ≤2.4px)과 점 반지름 상한(≤2px · 후광 ≤6px)을 지킨다.
  */

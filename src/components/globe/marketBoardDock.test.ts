@@ -109,7 +109,10 @@ describe("왼쪽 독 「예측시장」 칸 — 시장 호가창 보드 여닫�
     const dash = read("../GlobeDashboard.tsx");
     const at = dash.indexOf("data-left-markets-dock");
     const guard = dash.slice(dash.lastIndexOf("{landingCurtainActive", at), at);
-    expect(guard).toContain("landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen ? null : (");
+    // 2027-01-01 — 여기에 더해 모드별 격리: 분쟁·인프라(지도 모드)에서만 이 기둥을 그린다(시장 보드·예측 화면은 화면을 덮는다)
+    expect(guard).toContain(
+      'landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen || !isModeSurfaceVisible("country-impact-panel", globeMode) ? null : (',
+    );
     // 보드와 기둥은 같은 4.5rem 자리를 쓴다 — 그래서 함께 띄우지 않는다
     const card = read("./MarketMoversCard.tsx");
     expect(card).toContain("fixed left-[4.5rem] top-1/2 -translate-y-1/2");

@@ -206,6 +206,10 @@ import {
   FIRMS_ICON_SIZE_BY_ZOOM,
   GLOW_HALO_OPACITY_BY_ZOOM,
   GLOW_HALO_RADIUS_BY_ZOOM,
+  INFRA_GLOW_BLUR_BY_ZOOM,
+  INFRA_GLOW_COLOR_EXPR,
+  INFRA_GLOW_OPACITY_BY_ZOOM,
+  INFRA_GLOW_WIDTH_BY_ZOOM,
   LABEL_DOT_RADIUS_BY_ZOOM,
   LABEL_TEXT_SIZE_BY_ZOOM,
   MARITIME_CORE_BLUR_BY_ZOOM,
@@ -386,6 +390,7 @@ import {
   placeNightLightsAboveBuildings,
 } from "@/lib/nightLightsGlobal";
 import { nightShadeWeight, solarSinElevation, subsolarPoint } from "@/lib/solarTerminator";
+import { nightLightsMatteScale } from "@/lib/matteNight";
 import { sunAzimuthDeg } from "@/lib/celestial";
 import { getRuntimeConfig } from "@/lib/runtimeConfig.client";
 import { BLOC_GEOJSON_TOLERANCE } from "@/lib/blocGeojsonTolerance";
@@ -1368,13 +1373,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       try {
         const c = map.getCenter();
         const sun = subsolarPoint(Date.now());
+        /** 2027-01-01 — 매트 옵시디언(인텔) 바탕에서는 야간 도시 불빛을 35%로 누른다. ISS 지형은 1배 */
+        const nightScale = nightLightsMatteScale(basemapModeRef.current);
         const weight = nightShadeWeight(solarSinElevation(c.lat, c.lng, sun));
         for (const spec of CITY_GLOW_SPECS) {
           if (liteMode && !spec.lite) continue;
           applyPaint(
             spec.id,
             spec.type === "line" ? "line-opacity" : spec.type === "symbol" ? "icon-opacity" : "fill-opacity",
-            cityGlowOpacity(spec, weight),
+            cityGlowOpacity(spec, weight, nightScale),
           );
         }
         placeNightLightsAboveBlocs(map);
@@ -1390,9 +1397,15 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         }
         for (const spec of NIGHT_LIGHTS_GLOBAL_SPECS) {
           if (liteMode && !spec.lite) continue;
-          applyPaint(spec.id, nightLightsOpacityProp(spec), nightLightsGlobalOpacity(spec, sun));
+          applyPaint(
+            spec.id,
+            nightLightsOpacityProp(spec),
+            nightLightsGlobalOpacity(spec, sun, nightScale),
+          );
           // 약한 기기는 히트맵 옅은 점 61%를 빼고 남은 가중치를 1.45배로 올려 같은 밀도를 낸다(점 39%만 그린다).
-          if (spec.kind === "heatmap") applyPaint(spec.id, "heatmap-weight", nightLightsHeatWeight(spec, sun, liteMode));
+          if (spec.kind === "heatmap") {
+            applyPaint(spec.id, "heatmap-weight", nightLightsHeatWeight(spec, sun, liteMode, nightScale));
+          }
         }
       } catch {
         /* 스타일 교체 중이면 다음 갱신 때 맞춘다 */
@@ -5228,6 +5241,33 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           data={pathsGeoJson}
           lineMetrics
         >
+            {/*
+              4 인프라 이중 발광선 (2027-01-01) — 아래층 glow: 굵고 반투명·블러
+              (케이블·회랑 크림슨 / 파이프라인 웜 화이트). 위층은 아래 map-paths-solid 코어가 그린다.
+              케이블·파이프·회랑 선을 켜는 것은 인프라(4) 모드뿐 — 다른 모드 프리셋이 이 레이어를 내린다.
+            */}
+            <Layer
+              id="map-paths-infra-glow"
+              type="line"
+              filter={[
+                "all",
+                ["<=", ["get", "dashLength"], 0],
+                ["in", ["get", "widthMode"], ["literal", ["cable", "pipeline", "corridor"]]],
+                ["!=", ["get", "pathStyle"], "maritime-flow"],
+                ["!=", ["get", "pathStyle"], "corridor-sea"],
+                ["!=", ["get", "crinkCategory"], "pipeline"],
+              ]}
+              layout={{
+                "line-cap": "round",
+                "line-join": "round",
+              }}
+              paint={{
+                "line-color": INFRA_GLOW_COLOR_EXPR,
+                "line-width": INFRA_GLOW_WIDTH_BY_ZOOM,
+                "line-opacity": INFRA_GLOW_OPACITY_BY_ZOOM,
+                "line-blur": INFRA_GLOW_BLUR_BY_ZOOM,
+              }}
+            />
             {/* 실선 — data-driven dasharray 없이 (DFC/BRI 등).
                 CRINK pipeline은 아래 glow+core 전용 레이어가 그리므로 여기서 제외
                 (안 빼면 실선+글로우가 겹쳐 저줌에서 과하게 밝아짐).

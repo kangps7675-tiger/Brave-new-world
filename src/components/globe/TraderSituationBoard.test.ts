@@ -1418,7 +1418,7 @@ describe("GlobeDashboard · 모드 3 배선(무변경 유지)", () => {
     expect(dashboard).toContain("<TraderSituationBoard");
     expect(dashboard).toContain("onSelectMode={applyGlobeModePreset}");
     expect(dashboard).toContain("hidden={polymarketPanelOpen}");
-    expect(dashboard).toContain("selectedMode={traderBoardOpen ? \"trader\" : null}");
+    expect(dashboard).toContain("selectedMode={traderBoardOpen ? \"trader\" : predictionBoardOpen ? \"prediction\" : null}");
     expect(dashboard).toContain("breakingHeroes={traderBreakingHeroes}");
     expect(dashboard).toContain("const traderBreakingHeroes = useMemo<HeroBreakingItem[]>");
   });

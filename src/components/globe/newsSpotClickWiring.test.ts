@@ -42,8 +42,8 @@ describe("속보 점 클릭 — 카메라는 그대로, 겹치면 사이드바 �
     expect(observeLegend).toContain("data-floating-obstacle=\"observe-legend\"");
   });
 
-  it("관측창 야경은 layerPrefs.showNightSide 로 지도에 전달된다", () => {
-    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide");
+  it("관측창 야경은 layerPrefs.showNightSide 로 지도에 전달된다 — 예측 화면이 지구본을 덮을 때만 끈다", () => {
+    expect(dashboard).toContain("showNightSide: layerPrefs.showNightSide && !predictionBoardOpen,");
   });
 
   it("뉴스 점(flash-neon)은 지형(지형 베이스맵)에서만 그린다", () => {
