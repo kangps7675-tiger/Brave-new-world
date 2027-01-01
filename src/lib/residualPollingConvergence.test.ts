@@ -26,7 +26,6 @@ describe("잔여 폴링 훅·컴포넌트는 배경 탭에서 멈춘다(visibleI
     "src/hooks/useWorldTensionSnapshot.ts",
     "src/hooks/useVolFuturesContrast.ts",
     "src/components/globe/hooks/useRetroactiveFollowup.ts",
-    "src/components/globe/hooks/useLogisticsAssetTickers.ts",
     "src/components/globe/hooks/useIncidentVessels.ts",
     "src/hooks/useGevLiveTrack.ts",
     "src/hooks/useOfficialVideos.ts",
@@ -54,6 +53,20 @@ describe("잔여 폴링 훅·컴포넌트는 배경 탭에서 멈춘다(visibleI
       expect(src, relative).not.toMatch(/(?<!window\.)\bsetInterval\(/);
     });
   }
+
+  it("useLogisticsAssetTickers — 중앙 스트림 버스(가시성 게이트 내장) 구독, raw setInterval 없음", () => {
+    const src = read("src/components/globe/hooks/useLogisticsAssetTickers.ts");
+    expect(src).toContain("useStreamChannel(");
+    expect(src).toContain("getStockTickersChannel");
+    expect(src).not.toContain("setInterval(");
+    expect(src).not.toContain("fetch(");
+  });
+
+  it("중앙 스트림 버스(streamBus) — 타이머는 visibleInterval 가시성 게이트를 쓴다", () => {
+    const src = read("src/lib/realtime/streamBus.ts");
+    expect(src).toContain("visibleInterval(");
+    expect(src).not.toMatch(/\bwindow\.setInterval\(/);
+  });
 
   it("useGevLiveTrack — 추적 중 2초 실시간은 그대로 유지한다", () => {
     const src = read("src/hooks/useGevLiveTrack.ts");

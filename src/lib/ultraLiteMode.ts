@@ -8,6 +8,7 @@ import {
   type LayerPrefs,
 } from "@/lib/layerPrefs";
 import { clampPrefsToActiveCap } from "@/lib/layerExclusiveCap";
+import { notifyPerfPrefsChanged } from "@/lib/perfPrefsEvent";
 
 export const PERF_PREFS_KEY = "straitdesk-perf-v23";
 const LEGACY_PERF_PREFS_KEYS = ["straitdesk-perf-v22"] as const;
@@ -177,6 +178,8 @@ export function savePerfPrefs(prefs: Partial<PerfPrefs>): void {
   } catch {
     /* ignore quota */
   }
+  // 모션 게이트 훅(useGpuMotionGate) 등 같은 탭 구독자에게 즉시 알린다.
+  notifyPerfPrefsChanged();
 }
 
 /** ultra-lite 켤 때 레이어 prefs에 강제 제약 적용 */
