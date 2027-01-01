@@ -515,6 +515,10 @@ export function buildPointsGeoJson<T>(
     icon?: Accessor<T, string | undefined>;
     /** true면 작은 코어 + 반투명 글로우 점(시안)으로 그린다 — 정유·LNG·IXP·데이터센터·발전소 등 인프라 점 */
     glow?: Accessor<T, boolean | undefined>;
+    /** 지도 위 짧은 이름표 — 없으면 비워 둔다(라벨 레이어가 충돌 없이 고른다) */
+    label?: Accessor<T, string | undefined>;
+    /** 라벨 우선순위 — 작을수록 먼저 뜬다(symbol-sort-key) */
+    labelRank?: Accessor<T, number | undefined>;
   },
 ): FeatureCollection<Point> {
   return {
@@ -523,6 +527,7 @@ export function buildPointsGeoJson<T>(
       const kind = accessors.kind?.(item);
       const icon = accessors.icon?.(item);
       const glow = accessors.glow?.(item);
+      const label = accessors.label?.(item);
       return {
         type: "Feature" as const,
         geometry: {
@@ -536,6 +541,7 @@ export function buildPointsGeoJson<T>(
           ...(kind ? { kind } : {}),
           ...(icon ? { icon } : {}),
           ...(glow ? { glow: 1 } : {}),
+          ...(label ? { label, labelRank: accessors.labelRank?.(item) ?? 99 } : {}),
         },
       };
     }),
@@ -567,6 +573,10 @@ export function buildPathsGeoJson<T>(
      * `"corridor-sea"`: 전략 물류 회랑의 해상 구간(점선) — 항로와 혼동 금지
      */
     pathStyle?: Accessor<T, string | undefined>;
+    /** 지도 위 짧은 이름표 — 없으면 비워 둔다(라벨 레이어가 충돌 없이 고른다) */
+    label?: Accessor<T, string | undefined>;
+    /** 라벨 우선순위 — 작을수록 먼저 뜬다(symbol-sort-key) */
+    labelRank?: Accessor<T, number | undefined>;
   },
 ): FeatureCollection<LineString> {
   return {
@@ -593,6 +603,7 @@ export function buildPathsGeoJson<T>(
                 : kind && MARITIME_KINDS.has(kind)
                   ? "maritime"
                   : "angular";
+      const label = accessors.label?.(item);
       const properties = {
         index,
         color: accessors.color(item),
@@ -607,6 +618,7 @@ export function buildPathsGeoJson<T>(
         legIndex: accessors.legIndex?.(item) ?? 0,
         hoverColor: accessors.hoverColor?.(item) ?? "",
         crinkCategory: accessors.crinkCategory?.(item) ?? "",
+        ...(label ? { label, labelRank: accessors.labelRank?.(item) ?? 99 } : {}),
       };
       const pieces = splitAntimeridianCoordinates(pts.map((p) => [p.lng, p.lat]));
       return pieces.map((coordinates) => ({

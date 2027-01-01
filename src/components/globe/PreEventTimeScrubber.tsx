@@ -223,6 +223,13 @@ export function PreEventTimeScrubberView({
         </button>
       </div>
 
+      {/* 이 창이 뭘 보여 주는지 1줄 안내 */}
+      <p data-panel-guide className="mt-1 font-sans text-micro leading-snug text-cv-termMuted">
+        {en
+          ? "Scrubs the last 72 hours of observed events on the globe, newest last."
+          : "지구본에 관측된 최근 72시간 사건을 시간순으로 되감아 보는 창입니다."}
+      </p>
+
       <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-micro text-cv-termMuted">
         <span data-scrubber-window>{spanLabel}</span>
         <span data-scrubber-cursor className={live ? "text-cv-amberText" : "text-cv-text"}>

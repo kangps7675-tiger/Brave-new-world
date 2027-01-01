@@ -102,6 +102,7 @@ import { emptyArray, nextFreshExpiry, reuseEmpty, sameContent } from "@/lib/poll
 import { visibleInterval } from "@/lib/visibleInterval";
 import { useGevLiveTrack } from "@/hooks/useGevLiveTrack";
 import { GevTrackHud } from "@/components/globe/GevTrackHud";
+import { TopModeSwitcher } from "@/components/globe/TopModeSwitcher";
 
 import { useGpsJamLayer } from "@/hooks/useGpsJamLayer";
 import { useSpaceWeatherContext } from "@/hooks/useSpaceWeather";
@@ -9018,6 +9019,15 @@ function GlobeDashboardView({
         predictionMarketOpen={polymarketPanelOpen}
         onOpenPredictionMarket={onOpenPredictionMarketStable}
         belowNav={belowNavNode}
+        topModeSwitcher={
+          <TopModeSwitcher
+            lang={labelLanguage}
+            prefs={layerPrefs}
+            selectedMode={globeMode}
+            onSelectMode={applyGlobeModePreset}
+            compact={isCompactUi}
+          />
+        }
         warHistoryContext={warHistoryContext}
         situationPill={situationPillNode}
         menuExtras={menuExtrasNode}

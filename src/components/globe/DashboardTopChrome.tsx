@@ -114,6 +114,11 @@ export interface DashboardTopChromeProps {
   /** 관측대 soft unlock — ViewModeSwitcher 잠금 표시 */
   /** 검색 아래. 지정학의 전쟁 흐름 네 갈래. */
   belowNav?: ReactNode;
+  /**
+   * 상단에 늘 보이는 4모드 스위처 — `1 시장 · 2 예측 | 3 전황 · 4 인프라` 한 줄과 1줄 부제.
+   * GlobeDashboard가 `TopModeSwitcher`를 넘긴다. 없으면 상단 스트립은 예전 그대로다.
+   */
+  topModeSwitcher?: ReactNode;
   /** 상단 스트립 오른쪽 — 예측 시장 칩(확률·변동). 시계 왼쪽에 놓는다 */
   polymarketChip?: ReactNode;
   /**
@@ -246,6 +251,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
   macroBriefingOpen = false,
   onToggleMacroBriefing,
   belowNav,
+  topModeSwitcher,
   polymarketChip,
   situationPill,
   menuExtras,
@@ -359,8 +365,11 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
       ? [
           {
             id: "dock-live-desk",
+            group: "live" as const,
             label: en ? "Flash" : "속보",
-            hint: en ? "Live flash desk — latest verified flashes" : "실시간 속보 데스크 — 지금 들어오는 속보",
+            hint: en
+              ? "Live flash desk — verified breaking flashes as they arrive"
+              : "실시간 속보 데스크 — 지금 들어오는 교차검증 속보",
             icon: FlashIcon,
             active: liveDeskOpen,
             onPress: onToggleLiveDesk,
@@ -371,28 +380,25 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
       ? [
           {
             id: "route-risk-open",
+            group: "live" as const,
             label: en ? "Route" : "항로",
-            hint: en ? "Open the route risk check for any two ports" : "전 세계 두 항구의 항로 위험도 열기",
+            hint: en
+              ? "Route risk — check hazards between any two ports"
+              : "항로 위험도 — 두 항구를 잇는 항로의 위험 구간 확인",
             icon: RouteIcon,
             onPress: () => setRouteRiskOpen(true),
           } satisfies LeftDockItem,
         ]
       : []),
-    {
-      id: "deep-report-open",
-      label: en ? "Deep" : "심층",
-      hint: en ? "Open the deep report" : "심층 보고 열기",
-      icon: ReportIcon,
-      onPress: () => openDeepReport(),
-    },
     ...(onOpenCrinkWatch
       ? [
           {
             id: "dock-crink-watch",
+            group: "live" as const,
             label: en ? "Situation" : "상황실",
             hint: en
               ? "Situation Room — China, Russia, Iran, North Korea (CRINK): diplomacy, nuclear, sabotage"
-              : "상황실 — 중국·러시아·이란·북한(CRINK) · 외교 협상 · 핵 · 사보타주",
+              : "상황실 — 중국·러시아·이란·북한(CRINK) 외교·핵·사보타주",
             icon: CrinkWatchIcon,
             active: crinkWatchOpen,
             onPress: onOpenCrinkWatch,
@@ -400,27 +406,40 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
         ]
       : []),
     {
+      id: "deep-report-open",
+      group: "analysis" as const,
+      label: en ? "Deep" : "심층",
+      hint: en
+        ? "Deep report — background, evidence and outlook as a paper"
+        : "심층 보고서 — 사건의 배경·근거·전망을 논문형으로",
+      icon: ReportIcon,
+      onPress: () => openDeepReport(),
+    },
+    {
       id: "dock-war-history",
+      group: "analysis" as const,
       label: en ? "History" : "전쟁사",
       hint: en
-        ? "Human war history patterns — past images, pre-war omens, counter-thesis"
-        : "인류 전쟁사 패턴 분석 — 과거 이미지·전조·반례",
+        ? "War history patterns — past images, pre-war omens, counter-thesis"
+        : "전쟁사 패턴 — 과거 전쟁 사례·전조·반례 비교",
       icon: WarHistoryIcon,
       active: warHistoryOpen,
       onPress: () => setWarHistoryOpen((open) => !open),
     },
     {
       id: "dock-espionage",
+      group: "analysis" as const,
       label: en ? "Espionage" : "첩보전",
       hint: en
         ? "Three-bloc espionage desk — West · Neutral · Adversary services"
-        : "3대 진영 첩보전 — 서방·중립지대·반서방 정보기관",
+        : "첩보전 — 서방·중립·반서방 3대 진영 정보기관 상황판",
       icon: EspionageIcon,
       active: espionageOpen,
       onPress: () => setEspionageOpen((open) => !open),
     },
     {
       id: "dock-leadership",
+      group: "analysis" as const,
       label: en ? "People" : "조직도",
       hint: dockBadgeHint(leadershipBadge, en),
       icon: OrgIcon,
@@ -433,6 +452,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
       ? [
           {
             id: "my-index-toggle",
+            group: "analysis" as const,
             label: en ? "Index" : "색인함",
             hint: en ? "My index — highlights, notes, saved documents" : "내 색인함 — 형광펜·메모·저장한 문서",
             icon: IndexIcon,
@@ -444,6 +464,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
     // 선행 적중 기록(Track Record) — 선행신호가 후속 속보보다 얼마나 먼저였는지 실측 로그
     {
       id: "dock-lead-time-record",
+      group: "analysis" as const,
       label: en ? "Track" : "적중",
       hint: en
         ? "Lead-time track record — how far ahead of the news earlier signals fired"
@@ -460,10 +481,11 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
     // 시장 관련 Flash가 뜨면 이 칸이 잠깐 깜빡인다(pulse).
     {
       id: "dock-polymarket",
+      group: "market" as const,
       label: en ? "Markets" : "예측시장",
       hint: en
-        ? "Prediction markets · orderbook · defense stocks"
-        : "예측 시장 · 시장 호가창 · 방산주식",
+        ? "Prediction markets — Polymarket · Kalshi odds, orderbook, defense stocks"
+        : "예측시장 — 폴리마켓·칼시 확률과 시장 호가창·방산주식",
       icon: MarketIcon,
       active: marketBoardOpen || predictionMarketOpen,
       onPress: onOpenPredictionMarket,
@@ -564,7 +586,7 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
           ) : null
         }
         aboveNav={
-          <div className="flex w-full items-center justify-between gap-2">
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
             {/* LTR: 메뉴(좌) ……… 상황 알약 · 시계(우) */}
             <div className="flex min-w-0 items-center gap-2">
               {/* 좌상단 「메뉴」 — 도구·출구·보조 정보가 모두 이 안에 산다 */}
@@ -795,6 +817,18 @@ export const DashboardTopChrome = memo(function DashboardTopChrome({
                 onlyExit
               />
             </div>
+            {topModeSwitcher ? (
+              <div
+                data-top-mode-switcher-host
+                className={
+                  isCompactUi
+                    ? "order-last flex w-full justify-center"
+                    : "order-none flex min-w-0 flex-1 justify-center"
+                }
+              >
+                {topModeSwitcher}
+              </div>
+            ) : null}
             <div className="flex shrink-0 items-center gap-2">
               {/* 라이트 모드(저사양) 상시 칩 — 버벅이면 여기서 바로 켜고 끈다. 좁은 화면은 ☰ 메뉴 안에 있다 */}
               {!isCompactUi && onUltraLiteToggle ? (
