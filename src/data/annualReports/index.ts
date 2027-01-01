@@ -11,7 +11,7 @@ import type { AnnualReport, ReportCadence } from "./types";
 export type { ReportCadence } from "./types";
 export type { AnnualReport, AnnualReportNote, AnnualContingency } from "./types";
 
-/** 노트가 있는 보고서(연례 + 월례 기획). 이름은 옛 「연례」에서 왔다. 새 보고서는 파일을 만들고 여기에 한 줄을 더한다. */
+/** 노트가 있는 보고서(연례 + 기획). 이름은 옛 「연례」에서 왔다. 새 보고서는 파일을 만들고 여기에 한 줄을 더한다. */
 export const ANNUAL_REPORTS: readonly AnnualReport[] = [
   CFR_PPS_2027,
   ODNI_ATA_2026,
@@ -23,10 +23,10 @@ export const ANNUAL_REPORTS: readonly AnnualReport[] = [
   CSIS_LAST_ROUNDS_2026,
 ];
 
-/** 갈래(연례·월례) 표시 이름 */
+/** 갈래(연례·기획) 표시 이름 */
 export const CADENCE_LABELS: Record<ReportCadence, { ko: string; en: string }> = {
   annual: { ko: "연례 보고서", en: "Annual reports" },
-  monthly: { ko: "월례 기획보고서", en: "Monthly feature reports" },
+  feature: { ko: "기획 보고서", en: "Feature reports" },
 };
 
 export function reportCadence(report: AnnualReport): ReportCadence {
@@ -35,7 +35,7 @@ export function reportCadence(report: AnnualReport): ReportCadence {
 
 /** 두 갈래로 나눈 목록. 갈래 안 순서는 ANNUAL_REPORTS 순서 그대로다 */
 export function reportsByCadence(): { cadence: ReportCadence; reports: AnnualReport[] }[] {
-  return (["annual", "monthly"] as const).map((cadence) => ({
+  return (["annual", "feature"] as const).map((cadence) => ({
     cadence,
     reports: ANNUAL_REPORTS.filter((report) => reportCadence(report) === cadence),
   }));

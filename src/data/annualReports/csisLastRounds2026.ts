@@ -7,7 +7,7 @@ import type { AnnualReport } from "./types";
  */
 export const CSIS_LAST_ROUNDS_2026: AnnualReport = {
   id: "csis-last-rounds-2026",
-  cadence: "monthly",
+  cadence: "feature",
   org: "CSIS(전략국제문제연구소)",
   unit: "발행 부서 미확인",
   titleEn: "Last Rounds? Status of Key Munitions at the Iran War Ceasefire",

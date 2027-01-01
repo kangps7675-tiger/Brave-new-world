@@ -30,7 +30,7 @@ export function AnnualReportShelf({ en }: { en: boolean }) {
       className="border-b px-3 py-2"
       style={{ borderColor: RULE }}
       aria-label={
-        en ? "Annual and monthly report notes" : "연·월례 보고서 노트"
+        en ? "Annual and feature report notes" : "연례·기획 보고서 노트"
       }
       data-annual-report-shelf
     >
@@ -44,7 +44,7 @@ export function AnnualReportShelf({ en }: { en: boolean }) {
           style={{ background: AMBER }}
         />
         <span style={{ color: AMBER }}>
-          {en ? "Annual & monthly report notes" : "연·월례 보고서 노트"}
+          {en ? "Annual & feature report notes" : "연례·기획 보고서 노트"}
         </span>
         <span className="tabular-nums">{ANNUAL_REPORTS.length}</span>
         {en ? (

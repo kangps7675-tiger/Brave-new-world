@@ -146,7 +146,7 @@ describe("ProEarlyBirdModal — $29 얼리버드 · FREE / PRO 2단 비교", () 
     expect(html).toContain("FLASH");
     expect(html).toContain("A4 심층 보고서");
     expect(html).toContain("72h");
-    expect(html).toContain("연·월례보고서");
+    expect(html).toContain("연례·기획보고서");
   });
 
   it("베타 선공개는 beta-open · 예정은 planned — 각주로 솔직하게 밝힌다", () => {
@@ -222,7 +222,7 @@ describe("ProEarlyBirdModal — $29 얼리버드 · FREE / PRO 2단 비교", () 
     expect(html).toContain("Reserve Early Bird $29");
     expect(html).toContain("Full-screen Markets board");
     expect(html).toContain("Cross-check");
-    expect(html).toContain("Annual &amp; monthly reports");
+    expect(html).toContain("Annual &amp; feature reports");
     expect(html).toContain("awaiting Polar.sh billing");
     expect(html).toContain("opened early during the beta");
     expect(html).toContain("planned features not in the app yet");

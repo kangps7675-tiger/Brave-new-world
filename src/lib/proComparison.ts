@@ -146,8 +146,8 @@ export const PRO_COMPARISON_PRO_ROWS: readonly ProCompareRow[] = [
   },
   {
     id: "annual-report",
-    ko: `연·월례보고서 — 싱크탱크 연례·월례 기획보고서 노트 ${ANNUAL_REPORTS.length}종`,
-    en: `Annual & monthly reports — think-tank annual and feature report notes (${ANNUAL_REPORTS.length})`,
+    ko: `연례·기획보고서 — 싱크탱크 연례·기획 보고서 노트 ${ANNUAL_REPORTS.length}종`,
+    en: `Annual & feature reports — think-tank annual and feature report notes (${ANNUAL_REPORTS.length})`,
     freeKo: NO,
     freeEn: NO,
     proKo: YES,

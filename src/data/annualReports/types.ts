@@ -69,12 +69,12 @@ export type AnnualReportMethodStep = {
   pdfPage: number;
 };
 
-/** 보고서가 나오는 주기 갈래. annual = 연례 보고서, monthly = 월례 기획보고서(비정기 단행 기획 포함). 비우면 annual */
-export type ReportCadence = "annual" | "monthly";
+/** 보고서가 나오는 주기 갈래. annual = 연례 보고서, feature = 기획 보고서(수시로 나오는 단행 보고서). 비우면 annual */
+export type ReportCadence = "annual" | "feature";
 
 export type AnnualReport = {
   id: string;
-  /** 「연·월례 보고서」 안의 두 갈래 중 어디에 놓이나. 비우면 annual */
+  /** 「연례·기획보고서」 안의 두 갈래 중 어디에 놓이나. 비우면 annual */
   cadence?: ReportCadence;
   /** 발행 기관 이름 (처음 한 번 풀어 쓴다) */
   org: string;

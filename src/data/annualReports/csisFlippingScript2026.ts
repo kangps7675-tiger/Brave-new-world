@@ -9,7 +9,7 @@ import type { AnnualReport } from "./types";
  */
 export const CSIS_FLIPPING_SCRIPT_2026: AnnualReport = {
   id: "csis-flipping-script-2026",
-  cadence: "monthly",
+  cadence: "feature",
   org: "CSIS(전략국제문제연구소)",
   unit: "퓨처스 랩(Futures Lab)",
   titleEn: "Flipping the Script: How to Hold China's New Carriers at Risk",
