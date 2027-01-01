@@ -15,13 +15,13 @@ const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
  * 2026-12-15 — 레이어 서랍의 체크박스 목록 대신 지구본 위에 꺼내 둔 칩.
  * 2026-12-19 — 선박·민항기·군용기·진영색 순으로 맞추고 전선·구름을 뒤에 붙였다.
  * 여기서 지키려는 것:
- *  ① 여섯 개, 정한 순서(선박·민항기·군용기·진영색·전선·구름)
+ *  ① 일곱 개, 정한 순서(선박·민항기·군용기·진영색·전선·구름·야경)
  *  ② 각 칩이 실제로 존재하는 프리퍼런스를 켠다 (오타·없는 키 → 눌러도 아무 일 없음)
  *  ③ 켤 때 설명 코치가 이 칩을 가리킨다 (레이어 id가 패널과 같은 이름)
  *  ④ 좁은 화면에서도 한 줄에 들어가는 길이
  */
 describe("지구본 위 레이어 칩", () => {
-  it("여섯 개, 정한 순서대로", () => {
+  it("일곱 개, 정한 순서대로", () => {
     expect(EXTERNAL_LAYER_CHIPS.map((chip) => chip.id)).toEqual([
       "vessels",
       "civair",
@@ -29,6 +29,7 @@ describe("지구본 위 레이어 칩", () => {
       "factions",
       "frontline",
       "clouds",
+      "nightside",
     ]);
     expect(EXTERNAL_LAYER_CHIPS.map((chip) => chip.ko)).toEqual([
       "선박",
@@ -37,6 +38,7 @@ describe("지구본 위 레이어 칩", () => {
       "진영색",
       "전선",
       "구름",
+      "야경",
     ]);
   });
 
@@ -50,6 +52,7 @@ describe("지구본 위 레이어 칩", () => {
       "milair",
       "frontline",
       "clouds",
+      "nightside",
     ]);
   });
 
@@ -66,7 +69,7 @@ describe("지구본 위 레이어 칩", () => {
     for (const chip of EXTERNAL_LAYER_CHIPS) {
       expect(Object.hasOwn(DEFAULT_LAYER_PREFS, chip.prefKey)).toBe(true);
     }
-    // 기본값은 여섯 다 boolean 이어야 한다 (칩의 켜짐/꺼짐이 곧 지도 상태)
+    // 기본값은 일곱 다 boolean 이어야 한다 (칩의 켜짐/꺼짐이 곧 지도 상태)
     for (const chip of EXTERNAL_LAYER_CHIPS) {
       expect(typeof DEFAULT_LAYER_PREFS[chip.prefKey]).toBe("boolean");
     }
