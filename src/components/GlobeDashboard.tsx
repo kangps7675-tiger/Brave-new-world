@@ -212,7 +212,7 @@ import { GLOBE_LAYER_OPEN_EVENT, globeLayerPatch, type GlobeLayerOpenDetail } fr
 import { FlashArrivalWatcher } from "@/components/globe/FlashArrivalWatcher";
 import { emitFlashArrivalEvents, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
 import { capDeskItemsByKind, deskFeedKind } from "@/lib/liveDesk/deskKind";
-import { buildFlashDeskItems } from "@/lib/liveDesk/flashDeskFeed";
+import { accumulateFlashDeskItems, buildFlashDeskItems } from "@/lib/liveDesk/flashDeskFeed";
 import { DESK_MAX_ROWS } from "@/lib/liveDesk/progressiveRows";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
 import { getFlashPhysicalLookup } from "@/lib/news/flashPhysicalStore";
@@ -1744,8 +1744,9 @@ function GlobeDashboardView({
   );
   /** 실시간 속보창: 선박 사건 + 전선·정세 소식을 최신순으로 한 줄에 */
   /** RSS 신속속보(거시)도 같은 속보창에서 한 건씩 연다 — 좌표가 없으면 지도 핀만 빠진다 */
-  const flashRssItems = useMemo(
-    () =>
+  const flashRssAccumRef = useRef<{ ko: boolean; items: StackItem[] }>({ ko: true, items: [] });
+  const flashRssItems = useMemo(() => {
+    const incoming =
       buildFlashDeskItems(
         newsStreamPayload,
         layerPrefs.labelLanguage !== "en",
@@ -1755,9 +1756,14 @@ function GlobeDashboardView({
             ? { lat: point.lat, lng: point.lng }
             : null;
         },
-      ),
-    [newsStreamPayload, layerPrefs.labelLanguage],
-  );
+      );
+    // 폴링마다 서버 창 밖으로 밀려난 카드가 사라지지 않게 쌓아 둔다(24시간, 최신 상한까지)
+    const ko = layerPrefs.labelLanguage !== "en";
+    const prevItems = flashRssAccumRef.current.ko === ko ? flashRssAccumRef.current.items : [];
+    const next = accumulateFlashDeskItems(prevItems, incoming, Date.now(), DESK_MAX_ROWS * 2);
+    flashRssAccumRef.current = { ko, items: next };
+    return next;
+  }, [newsStreamPayload, layerPrefs.labelLanguage]);
   /**
    * 시장·거시 뉴스 — 하단 뉴스탭과 같은 저장소를 본다. 이 가운데 급보(urgent)만 속보수신함에 합친다.
    * 무료 RSS(geo-trader·frontline-live) 판별이고, 같은 id는 mergeStackItems가 먼저 들어온 쪽을 남긴다.
