@@ -18,6 +18,8 @@ import {
   freshnessRing,
   fxNextGapMs,
   fxSeed,
+  fxPanForLng,
+  nearestFxEvent,
   heatTier,
   idleSpinLng,
   orbitCount,
@@ -192,5 +194,30 @@ describe("유휴 자전과 자동 재생", () => {
     expect(canIdleReplay({ ...ok, replayAvailable: false })).toBe(false);
     expect(canIdleReplay({ ...ok, replayRunning: true })).toBe(false);
     expect(canIdleReplay({ ...ok, sinceReplayMs: 1_000 })).toBe(false);
+  });
+});
+
+describe("마우스 반응과 위치 소리", () => {
+  it("가장 가까운 신선한 사건을 500km 안에서만 고른다", () => {
+    const events = [ev("a", 50, 30, 1_000), ev("b", 50.5, 30.2, 2_000), ev("far", -30, 150, 1_000), ev("old", 50.1, 30.1, 40 * 60_000)];
+    expect(nearestFxEvent(events, 50.4, 30.2, NOW)?.id).toBe("b");
+    expect(nearestFxEvent(events, 0, 0, NOW)).toBeNull();
+    expect(nearestFxEvent([ev("old", 50, 30, 40 * 60_000)], 50, 30, NOW)).toBeNull();
+  });
+  it("마우스를 올린 사건에만 흰 고리가 한 겹 더 붙고, 약한 기기는 붙지 않는다", () => {
+    const events = [ev("a", 37, 127, 120_000), ev("b", 10, 20, 120_000)];
+    const plain = buildFxFeatures(events, NOW, { zoom: 3 });
+    const hovered = buildFxFeatures(events, NOW, { zoom: 3, hoverId: "a" });
+    expect(hovered.length).toBe(plain.length + 1);
+    expect(buildFxFeatures(events, NOW, { zoom: 3, hoverId: "a", lite: true }).length).toBe(
+      buildFxFeatures(events, NOW, { zoom: 3, lite: true }).length,
+    );
+  });
+  it("경도가 동쪽일수록 오른쪽으로, 상한은 0.8", () => {
+    expect(fxPanForLng(0)).toBe(0);
+    expect(fxPanForLng(90)).toBeGreaterThan(0);
+    expect(fxPanForLng(-90)).toBeLessThan(0);
+    expect(fxPanForLng(180)).toBeCloseTo(0.8);
+    expect(fxPanForLng(NaN)).toBe(0);
   });
 });

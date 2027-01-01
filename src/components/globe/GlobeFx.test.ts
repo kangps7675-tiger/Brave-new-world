@@ -37,6 +37,30 @@ describe("지구본 연출 배선", () => {
   });
 });
 
+describe("자동 카메라·위치 소리·마우스 반응 배선", () => {
+  it("자동 카메라는 기본이 꺼짐이고 사용자가 단추로 켠다", () => {
+    expect(layer).toContain("readAutoCamera()");
+    expect(layer).toContain("shouldAutoCamera");
+    expect(layer).toContain("easeTo");
+    expect(hud).toContain("writeAutoCamera");
+    expect(hud).toContain("data-globe-fx-camera");
+  });
+  it("경보급만 위치 소리를 내고 약한 기기는 내지 않는다", () => {
+    expect(layer).toContain("playFxPanPing");
+    expect(layer).toMatch(/event\.sev >= 3 && !lite/);
+  });
+  it("마우스 반응은 저장소를 구독하고 가장 가까운 사건이 바뀔 때만 다시 그린다", () => {
+    expect(layer).toContain("subscribeHoverStore");
+    expect(layer).toContain("nearestFxEvent");
+    expect(layer).toContain("if (next === hoverId) return;");
+  });
+  it("판정 막대 숫자는 바뀔 때 굴러간다", () => {
+    const desk = readFileSync("src/components/globe/LiveFlashDesk.tsx", "utf8");
+    expect(desk).toContain("data-flash-verdict-count");
+    expect(desk).toContain("cv-legend-roll");
+  });
+});
+
 describe("카운터 표시줄", () => {
   it("받은 건이 없으면 아무것도 그리지 않는다", () => {
     expect(renderToStaticMarkup(createElement(GlobeFxHudView, { stats: { total: 0, confirmedUp: 0, recent: 0 }, en: false }))).toBe("");

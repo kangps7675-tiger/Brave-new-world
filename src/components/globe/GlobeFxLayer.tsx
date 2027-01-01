@@ -6,6 +6,8 @@ import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { OVERVIEW_DENSITY_MAX_ZOOM } from "@/lib/globeOverviewDensity";
 import {
   buildFxFeatures,
+  fxPanForLng,
+  nearestFxEvent,
   canIdleReplay,
   canIdleSpin,
   fxNextGapMs,
@@ -14,6 +16,15 @@ import {
   type FxEvent,
 } from "@/lib/globeFx/model";
 import { getFxEvents, subscribeGlobeFx } from "@/lib/globeFx/bus";
+import {
+  AUTO_CAMERA_EASE_MS,
+  AUTO_CAMERA_HOLD_MS,
+  AUTO_CAMERA_ZOOM,
+  readAutoCamera,
+  shouldAutoCamera,
+} from "@/lib/globeFx/autoCamera";
+import { getHoverGlobeCoords, subscribeHoverStore } from "@/lib/hoverPointerStore";
+import { playFxPanPing } from "@/lib/arrivalSound";
 import { getViinaReplayState, startViinaReplay, stopViinaReplay } from "@/lib/viinaReplayStore";
 
 const SOURCE_ID = "globe-fx-src";
@@ -34,6 +45,7 @@ type FxMap = {
   getZoom: () => number;
   getCenter: () => { lng: number; lat: number };
   jumpTo: (opts: Record<string, unknown>) => void;
+  easeTo: (opts: Record<string, unknown>) => void;
   isMoving: () => boolean;
   getContainer: () => HTMLElement;
 };
@@ -98,6 +110,9 @@ export function GlobeFxLayer({ enabled = true, lite = false }: { enabled?: boole
     let lastReplayEnd = performance.now();
     let autoReplay = false;
     let vignette: HTMLDivElement | null = null;
+    let hoverId: string | null = null;
+    let cameraBusy = false;
+    let cameraBackTimer: number | null = null;
 
     const stopLoop = () => {
       if (timer != null) window.clearTimeout(timer);
@@ -114,7 +129,7 @@ export function GlobeFxLayer({ enabled = true, lite = false }: { enabled?: boole
         const now = Date.now();
         const events = getFxEvents();
         ensureLayer(map);
-        const features = buildFxFeatures(events, now, { zoom: map.getZoom(), lite, reduced });
+        const features = buildFxFeatures(events, now, { zoom: map.getZoom(), lite, reduced, hoverId });
         map.getSource(SOURCE_ID)?.setData?.({ type: "FeatureCollection", features });
         const gap = fxNextGapMs(events, now);
         if (gap == null) return;
@@ -143,9 +158,68 @@ export function GlobeFxLayer({ enabled = true, lite = false }: { enabled?: boole
       }
     };
 
+    const blocked = () => document.querySelector(BLOCKER_SELECTOR) != null;
+
+    // 경보급이면 사건 경도에 맞춰 좌우로 치우치는 짧은 소리를 낸다(음소거·모바일 무음 규칙은 소리 쪽이 지킨다)
+    const pingFor = (event: FxEvent) => {
+      if (event.sev >= 3 && !lite) playFxPanPing(fxPanForLng(event.lng));
+    };
+
+    // 자동 카메라(기본 꺼짐, 사용자가 켠 경우만): 잠깐 다가갔다가 원래 자리로 돌아온다
+    const cameraFor = (event: FxEvent) => {
+      try {
+        if (
+          !shouldAutoCamera({
+            enabled: readAutoCamera(),
+            sev: event.sev,
+            idleMs: performance.now() - lastAct,
+            lite,
+            reduced,
+            blocked: blocked(),
+            busy: cameraBusy,
+          })
+        ) {
+          return;
+        }
+        const prevCenter = map.getCenter();
+        const prevZoom = map.getZoom();
+        const startedAt = performance.now();
+        cameraBusy = true;
+        map.easeTo({
+          center: [event.lng, event.lat],
+          zoom: Math.max(prevZoom, AUTO_CAMERA_ZOOM),
+          duration: AUTO_CAMERA_EASE_MS,
+        });
+        cameraBackTimer = window.setTimeout(() => {
+          cameraBackTimer = null;
+          cameraBusy = false;
+          // 그 사이 사용자가 만졌으면 돌아가지 않는다
+          if (lastAct > startedAt) return;
+          map.easeTo({ center: [prevCenter.lng, prevCenter.lat], zoom: prevZoom, duration: AUTO_CAMERA_EASE_MS });
+        }, AUTO_CAMERA_EASE_MS + AUTO_CAMERA_HOLD_MS);
+      } catch {
+        cameraBusy = false;
+      }
+    };
+
     const unsubscribe = subscribeGlobeFx((event) => {
       flashVignette(event);
+      pingFor(event);
+      cameraFor(event);
       kick();
+    });
+
+    // 마우스를 사건 근처에 올리면 그 사건에 흰 고리 한 겹. 가장 가까운 사건이 바뀔 때만 다시 그린다
+    const unsubscribeHover = subscribeHoverStore(() => {
+      try {
+        const c = getHoverGlobeCoords();
+        const next = c ? (nearestFxEvent(getFxEvents(), c.lat, c.lng, Date.now())?.id ?? null) : null;
+        if (next === hoverId) return;
+        hoverId = next;
+        kick();
+      } catch {
+        /* 고리가 안 떠도 지도는 그대로 */
+      }
     });
 
     // ── 유휴 자전과 72시간 자동 재생 ───────────────────────────────
@@ -174,7 +248,7 @@ export function GlobeFxLayer({ enabled = true, lite = false }: { enabled?: boole
           lite,
           reduced,
           hidden: document.hidden,
-          blocked: document.querySelector(BLOCKER_SELECTOR) != null,
+          blocked: blocked(),
         };
         if (canIdleSpin(input)) {
           const c = map.getCenter();
@@ -209,6 +283,8 @@ export function GlobeFxLayer({ enabled = true, lite = false }: { enabled?: boole
 
     return () => {
       unsubscribe();
+      unsubscribeHover();
+      if (cameraBackTimer != null) window.clearTimeout(cameraBackTimer);
       stopLoop();
       if (spinTimer != null) window.clearInterval(spinTimer);
       for (const name of activityEvents) window.removeEventListener(name, touch);

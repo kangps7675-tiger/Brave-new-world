@@ -1,14 +1,25 @@
 "use client";
 
-import { memo, useEffect } from "react";
+import { memo, useEffect, useState } from "react";
 import { noteConfirmedUpgrade, refreshGlobeFxRecent, useGlobeFxStats, type GlobeFxStats } from "@/lib/globeFx/bus";
+import { readAutoCamera, writeAutoCamera } from "@/lib/globeFx/autoCamera";
 import { heatTier, type HeatTier } from "@/lib/globeFx/model";
 import { zc } from "@/lib/uiStack";
 import { subscribeVerdictUpgrades } from "@/lib/verdictUpgradeStore";
 
 const TIER_COLOR: Record<HeatTier, string> = { calm: "#a8a8a8", warm: "#ff9a3d", hot: "#ff4d3d" };
 
-export function GlobeFxHudView({ stats, en }: { stats: GlobeFxStats; en: boolean }) {
+export function GlobeFxHudView({
+  stats,
+  en,
+  autoCamera = false,
+  onToggleCamera,
+}: {
+  stats: GlobeFxStats;
+  en: boolean;
+  autoCamera?: boolean;
+  onToggleCamera?: () => void;
+}) {
   if (stats.total === 0) return null;
   const tier = heatTier(stats.recent);
   const color = TIER_COLOR[tier];
@@ -32,6 +43,22 @@ export function GlobeFxHudView({ stats, en }: { stats: GlobeFxStats; en: boolean
       <span key={`c${stats.confirmedUp}`} data-globe-fx-confirmed className="cv-legend-roll text-sm font-semibold text-cv-text">
         {stats.confirmedUp}
       </span>
+      {onToggleCamera ? (
+        <button
+          type="button"
+          onClick={onToggleCamera}
+          aria-pressed={autoCamera}
+          data-globe-fx-camera={autoCamera ? "on" : "off"}
+          title={
+            en
+              ? "When a top-severity flash arrives, the globe moves closer for a few seconds, then returns. Off by default."
+              : "경보급 속보가 오면 지구본이 몇 초 다가갔다 돌아옵니다. 기본은 꺼짐입니다."
+          }
+          className="pointer-events-auto h-5 rounded-[2px] border border-cv-line px-1.5 text-cv-text-2 hover:text-cv-text"
+        >
+          {en ? "Auto camera" : "자동 카메라"} {autoCamera ? (en ? "on" : "켬") : en ? "off" : "끔"}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -42,6 +69,10 @@ export function GlobeFxHudView({ stats, en }: { stats: GlobeFxStats; en: boolean
  */
 export const GlobeFxHud = memo(function GlobeFxHud({ en }: { en: boolean }) {
   const stats = useGlobeFxStats();
+  const [autoCamera, setAutoCamera] = useState(false);
+  useEffect(() => {
+    setAutoCamera(readAutoCamera());
+  }, []);
   useEffect(() => {
     const id = window.setInterval(() => {
       if (!document.hidden) refreshGlobeFxRecent();
@@ -55,5 +86,16 @@ export const GlobeFxHud = memo(function GlobeFxHud({ en }: { en: boolean }) {
       }),
     [],
   );
-  return <GlobeFxHudView stats={stats} en={en} />;
+  return (
+    <GlobeFxHudView
+      stats={stats}
+      en={en}
+      autoCamera={autoCamera}
+      onToggleCamera={() => {
+        const next = !autoCamera;
+        writeAutoCamera(next);
+        setAutoCamera(next);
+      }}
+    />
+  );
 });

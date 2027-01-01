@@ -1069,7 +1069,9 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                 data-flash-verdict-legend={v}
               >
                 <span className="font-bold uppercase tracking-[0.04em]">{flashVerdictLabel(v, en ? "en" : "ko")}</span>
-                <span className="font-mono tabular-nums">{verdictCounts[v]}</span>
+                <span key={verdictCounts[v]} className="cv-legend-roll font-mono tabular-nums" data-flash-verdict-count={v}>
+                  {verdictCounts[v]}
+                </span>
               </span>
             ))}
           </p>

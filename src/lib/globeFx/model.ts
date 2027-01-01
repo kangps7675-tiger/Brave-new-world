@@ -41,6 +41,9 @@ export const FX_FAST_GAP_MS = 33;
 export const FX_CALM_GAP_MS = 100;
 export const FX_SLOW_GAP_MS = 2_000;
 
+/** 마우스가 사건에 닿았다고 보는 거리 */
+export const FX_HOVER_MAX_KM = 500;
+
 /** 몰림 판정: 반경과 최소 건수 */
 export const FX_CLUSTER_KM = 400;
 export const FX_CLUSTER_MIN = 3;
@@ -77,6 +80,8 @@ export type FxFeature = {
 
 export type FxContext = {
   zoom: number;
+  /** 마우스를 올린 사건 id — 그 사건 둘레에 흰 고리를 한 겹 더 단다 */
+  hoverId?: string | null;
   /** 약한 기기 — 입자·공전·맥동을 뺀다 */
   lite?: boolean;
   /** 모션 줄이기 — 링만 한 겹으로 두고 움직임을 뺀다 */
@@ -189,6 +194,34 @@ export function pulseBreath(now: number): number {
   return 0.5 + 0.5 * Math.sin((now / 4_000) * Math.PI * 2);
 }
 
+/** 마우스 자리에서 가장 가까운 신선한(30분 안) 사건. 반경 밖이면 null */
+export function nearestFxEvent(
+  events: readonly FxEvent[],
+  lat: number,
+  lng: number,
+  now: number,
+  maxKm: number = FX_HOVER_MAX_KM,
+): FxEvent | null {
+  let best: FxEvent | null = null;
+  let bestKm = maxKm;
+  for (const e of events) {
+    const age = now - e.at;
+    if (age < 0 || age > FX_FRESH_MS) continue;
+    const km = haversineKm(lat, lng, e.lat, e.lng);
+    if (km <= bestKm) {
+      best = e;
+      bestKm = km;
+    }
+  }
+  return best;
+}
+
+/** 경도(−180~180)를 스테레오 좌우(−0.8~0.8)로 옮긴다. 동쪽이면 오른쪽 */
+export function fxPanForLng(lng: number): number {
+  if (!Number.isFinite(lng)) return 0;
+  return Math.max(-0.8, Math.min(0.8, (lng / 180) * 0.8));
+}
+
 function feature(lat: number, lng: number, props: Partial<FxFeatureProps> & { c: string }): FxFeature {
   return {
     type: "Feature",
@@ -226,6 +259,9 @@ export function buildFxFeatures(events: readonly FxEvent[], now: number, ctx: Fx
         const [la, lo] = offset(e.lat, e.lng, s.dx, s.dy, ctx.zoom);
         out.push(feature(la, lo, { c: color, r: s.r, f: s.f }));
       }
+    }
+    if (ctx.hoverId === e.id && !lite) {
+      out.push(feature(e.lat, e.lng, { c: "#ffffff", r: 17, a: 0.75, w: 1.4 }));
     }
     const fresh = freshnessRing(age);
     if (fresh && age > ONE_SHOT_MS) out.push(feature(e.lat, e.lng, { c: fresh.c, r: fresh.r, a: fresh.a, w: 1 }));
