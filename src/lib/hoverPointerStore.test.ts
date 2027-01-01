@@ -52,7 +52,7 @@ describe("hoverPointerStore", () => {
 
 describe("마우스 위치가 대시보드 상태로 돌아오지 않게 지킨다", () => {
   it("GlobeDashboard에는 hoverPointer·hoverGlobeCoords 상태가 없다", () => {
-    const src = readFileSync("src/components/GlobeDashboard.tsx", "utf8");
+    const src = (readFileSync("src/components/GlobeDashboard.tsx", "utf8") + readFileSync("src/components/globe/DashboardMapOverlays.tsx", "utf8"));
     expect(src).not.toMatch(/const \[hoverPointer,/);
     expect(src).not.toMatch(/const \[hoverGlobeCoords,/);
     expect(src).toContain("<HoverCardLayer");

@@ -62,7 +62,7 @@ describe("UKMTO 알림 「예」 → 비행·줌인 + 공문 A4 배선", () => {
 
 describe("GlobeDashboard 배선 — 비행·줌인과 사건 파일(교차검증) 전환", () => {
   it("알림 수락 훅에 초경량 모드를 넘기고, A4 모달을 지구본 화면에 마운트한다", () => {
-    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
+    const page = ((src("../../GlobeDashboard.tsx") + src("../../globe/DashboardMapOverlays.tsx")) + src("../../globe/DashboardWatchers.tsx"));
     expect(page).toContain("liteMode: ultraLite,");
     expect(page).toContain("<UkmtoOfficialA4Modal");
     expect(page).toContain("onOpenDossier={() => openUkmtoDossier(ukmtoA4Incident)}");
@@ -70,7 +70,7 @@ describe("GlobeDashboard 배선 — 비행·줌인과 사건 파일(교차검증
   });
 
   it("「사건 파일(교차검증) 보기」는 A4 를 닫고 그 UKMTO 사건의 ParchmentDossier 로 연다", () => {
-    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
+    const page = ((src("../../GlobeDashboard.tsx") + src("../../globe/DashboardMapOverlays.tsx")) + src("../../globe/DashboardWatchers.tsx"));
     const fn = page.slice(
       page.indexOf("const openUkmtoDossier"),
       page.indexOf("const openAlertDossier"),
@@ -96,12 +96,12 @@ describe("GlobeDashboard 배선 — 비행·줌인과 사건 파일(교차검증
 
 describe("시그널 데스크 UKMTO 항목 → 비행·줌인 + 공문 A4 배선", () => {
   it("시그널 데스크에 공문 A4 핸들러를 넘긴다", () => {
-    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
+    const page = ((src("../../GlobeDashboard.tsx") + src("../../globe/DashboardMapOverlays.tsx")) + src("../../globe/DashboardWatchers.tsx"));
     expect(page).toContain("onOpenUkmtoAlertA4={openUkmtoAlertA4}");
   });
 
   it("selectDeskItem 은 ukmto:<id> 원본을 찾으면 공문 A4 로, 없으면 기존 ParchmentDossier 로 보낸다", () => {
-    const page = (src("../../GlobeDashboard.tsx") + src("../../globe/DashboardWatchers.tsx"));
+    const page = ((src("../../GlobeDashboard.tsx") + src("../../globe/DashboardMapOverlays.tsx")) + src("../../globe/DashboardWatchers.tsx"));
     const fn = page.slice(
       page.indexOf("const selectDeskItem = useCallback"),
       page.indexOf("const openIndexEntry"),

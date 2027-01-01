@@ -144,7 +144,7 @@ describe("팝오버 구성과 배선", () => {
 });
 
 describe("GlobeDashboard 배선", () => {
-  const dashboard = read("../GlobeDashboard.tsx");
+  const dashboard = (read("../GlobeDashboard.tsx") + read("../globe/DashboardMapOverlays.tsx"));
 
   it("좌측 맨 위에 단독으로 마운트하고, 프리셋 적용은 togglePref 경로를 쓴다", () => {
     expect(dashboard).toContain("<ModeSelectorDropdown");
