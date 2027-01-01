@@ -11,11 +11,12 @@ import {
  * 지구본 아래 체크박스 줄(`ExternalLayerChips`)에는 성격이 다른 스위치가 한 줄에 섞여 있다.
  * 전선·선박·군용기(실시간 움직임), 진영색(대전략), 인텔·지형(바탕), 72시간 재생(재생)을
  * 목적별로 묶어 네 프리셋으로 한 번에 맞춘다.
- * 번호와 순서는 2027-01-01 필성 지시(「1-4-3-2 순서로 배치 어때」 → `1 시장 · 2 예측 · 3 분쟁 · 4 인프라`)로 바뀌었다.
- * 왼쪽 금융(`1 시장 · 2 예측`)과 오른쪽 지정학·물리(`3 분쟁 · 4 인프라`) 사이에 얇은 구분선을 둔다.
+ * 번호와 순서는 2027-01-01 필성 지시(「1-4-3-2 순서로 배치 어때」 → `1 시장 · 2 예측 · 3 전황 · 4 인프라`)로 바뀌었다.
+ * 모드 3의 한국어 이름은 2027-01-01 확정으로 `분쟁` → `전황` (내부 id `tactical`·영문 `Conflict` 는 그대로).
+ * 왼쪽 금융(`1 시장 · 2 예측`)과 오른쪽 지정학·물리(`3 전황 · 4 인프라`) 사이에 얇은 구분선을 둔다.
  *  1 시장(trader)     — 풀스크린 「트레이더 상황판」이 주인공. 무거운 레이어는 끄고 보드가 자료를 직접 보여 준다.
  *  2 예측(prediction) — 매트 옵시디언 지도에 관련 국가 강조 + 우측 다크 글라스 예측시장 패널(폴리마켓·칼시)
- *  3 분쟁(tactical)   — 지구본 주인공(전선 · 항모 · 군용기 · 훈련 · 탄착군)
+ *  3 전황(tactical)   — 지구본 주인공(전선 · 항모 · 군용기 · 훈련 · 탄착군)
  *  4 인프라(observe)  — 인텔 다크 지도에 인프라 · 항공모함 위치 · 훈련 구역 · 사건 콜아웃
  *
  * 이 파일은 React·네트워크가 없는 순수 계산만 둔다 — 테스트가 그대로 부른다.
@@ -46,6 +47,9 @@ export type GlobeModeDef = {
   /** 모드를 바꿨을 때 뜨는 1줄 토스트 */
   toastKo: string;
   toastEn: string;
+  /** 모드 전환 HUD 토스트의 1줄 보조 설명 — 이름 옆에 아주 짧게 */
+  hudHintKo: string;
+  hudHintEn: string;
   /**
    * 이 모드로 바꿀 때 맞추는 값. 여기 없는 키는 사용자가 켜 둔 그대로 둔다
    * (예: factionMode 「서방/반서방」↔「스윙·브릭스」 선택은 트레이더 모드에서도 유지).
@@ -57,11 +61,11 @@ export type GlobeModeDef = {
   basemap?: "intel" | "terrain";
 };
 
-/** 팝오버에 보여 주는 순서 — 1 시장 → 2 예측 → 3 분쟁 → 4 인프라 (2027-01-01 필성 지시) */
+/** 팝오버에 보여 주는 순서 — 1 시장 → 2 예측 → 3 전황 → 4 인프라 (2027-01-01 필성 지시) */
 export const GLOBE_MODE_IDS: readonly GlobeModeId[] = ["trader", "prediction", "tactical", "observe"];
 
 /**
- * 스위처의 두 묶음 — 왼쪽 금융(`1 시장 · 2 예측`) | 오른쪽 지정학·물리(`3 분쟁 · 4 인프라`).
+ * 스위처의 두 묶음 — 왼쪽 금융(`1 시장 · 2 예측`) | 오른쪽 지정학·물리(`3 전황 · 4 인프라`).
  * 두 묶음 사이에 얇은 구분선을 긋는다. 각 묶음의 id 순서가 곧 키보드 숫자 순서다.
  */
 export const GLOBE_MODE_GROUPS: readonly {
@@ -96,6 +100,8 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     descEn: "Intel dark map with the right-side toggle legend · signals 3 (FIRMS, military air, GPS jamming) + network 4 (cables, lanes, data centers, IXP) + energy 4 (pipelines, power grid, refineries, LNG) + dams, carriers, drills and event callouts",
     toastKo: "인프라 · 신호·네트워크·에너지 11개 범례 (인텔 지도)",
     toastEn: "Infra view · signals, network and energy legend (intel map)",
+    hudHintKo: "해저케이블·항로·에너지 OSINT",
+    hudHintEn: "Cables, lanes & energy OSINT",
     /** 관측창은 인텔 다크 지도가 기본 — 지형에서 관측으로 오면 바탕 지도를 되돌린다 */
     basemap: "intel",
     patch: {
@@ -113,14 +119,16 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     id: "tactical",
     hotkey: "3",
     group: "physical",
-    labelKo: "분쟁",
+    labelKo: "전황",
     labelEn: "Conflict",
     tagKo: "실시간",
     tagEn: "Live",
     descKo: "진영색(서방/반서방) · 우크라 전선·본토 타격·공중위협 · 예멘–사우디·홍해 전장 이벤트 · 전쟁 구역 · 드론 피격·공습·UKMTO · 미사일 낙하·위성 열감지 + 선박·군용기·훈련·항모·핵잠·전군 편제 (인프라 선·점은 내리고 우측은 속보창)",
     descEn: "Faction shading (West / counter-West) · Ukraine front, strikes on Russia, air threats · Yemen–Saudi / Red Sea battle events · war zones · drone strikes, airstrikes, UKMTO · missile impact zones, satellite heat — plus ships, military aircraft, drills, carriers, subs and order of battle (infrastructure off; right side is the news panel)",
-    toastKo: "분쟁 · 진영색·우크라 전선·본토 타격·예멘–사우디·UKMTO·위성열감지 켜짐",
+    toastKo: "전황 · 진영색·우크라 전선·본토 타격·예멘–사우디·UKMTO·위성열감지 켜짐",
     toastEn: "Conflict view · faction colors, Ukraine front, strikes on Russia, Yemen–Saudi, UKMTO, satellite heat on",
+    hudHintKo: "교전·사건 교차검증",
+    hudHintEn: "Combat events, cross-checked",
     patch: {
       showAis: true,
       // 2026-12-27 필성 지시 「전술 글고 주요 함정들 보이기로」 — AIS 세부 필터를 명시적으로 켠다.
@@ -185,6 +193,8 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
     descEn: "Full-screen markets board — 4-panel chart wall, global indices, S&P 500 heatmap, flash news, official live TV (off by default) and the deep board",
     toastKo: "시장 · 차트월·히트맵·속보 월 열림",
     toastEn: "Markets view · chart wall, heatmap and flash desk",
+    hudHintKo: "시장 가격·히트맵",
+    hudHintEn: "Market prices & heatmap",
     /**
      * 보드가 화면을 덮는 동안 지구본 뒤에서 무거운 WebGL 레이어를 새로 켜지 않는다.
      * 오히려 켜져 있을 수 있는 실시간 움직임·진영색·물류망 레이어를 내려 둔다 —
@@ -227,6 +237,8 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       "Matte monochrome map with the countries in play highlighted · dark-glass prediction-market panel on the right (Polymarket · Kalshi probability, 24h move, sparkline) — no conflict or infrastructure markers on the map",
     toastKo: "예측 · 확률 지도와 예측시장 패널 열림",
     toastEn: "Prediction view · probability map and market panel",
+    hudHintKo: "폴리마켓 확률·국가별 리스크",
+    hudHintEn: "Polymarket odds · country risk",
     /** 예측 모드도 인텔(매트 옵시디언) 바탕 — 지형에서 오면 되돌린다 */
     basemap: "intel",
     patch: {
@@ -296,6 +308,26 @@ export function globeModeDesc(id: GlobeModeId, lang: GlobeModeLang): string {
 export function globeModeToast(id: GlobeModeId, lang: GlobeModeLang): string {
   const def = GLOBE_MODES[id];
   return lang === "en" ? def.toastEn : def.toastKo;
+}
+
+/** 모드 전환 HUD 토스트 한 줄 — `MODE 03 · 전황` + 짧은 보조 설명 + 모드 점 색 */
+export type GlobeModeHudCopy = {
+  /** `MODE 01` … `MODE 04` */
+  code: string;
+  label: string;
+  hint: string;
+  /** 그 모드의 단일 포인트 색 (언더라인 바) */
+  dotClass: string;
+};
+
+export function globeModeHud(id: GlobeModeId, lang: GlobeModeLang): GlobeModeHudCopy {
+  const def = GLOBE_MODES[id];
+  return {
+    code: `MODE ${def.hotkey.padStart(2, "0")}`,
+    label: lang === "en" ? def.labelEn : def.labelKo,
+    hint: lang === "en" ? def.hudHintEn : def.hudHintKo,
+    dotClass: def.dotClass,
+  };
 }
 
 /** 이 모드가 맞추는 레이어 값(복사본이 아니라 고정 상수 — 읽기 전용으로 쓴다) */

@@ -47,7 +47,7 @@ const TOPIC_LABEL: Record<PolymarketMarket["topic"], { ko: string; en: string }>
 };
 
 const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string; group: string }[] =
-  // 순서는 globeModes.ts 한 곳에서 온다(1 시장 · 2 예측 | 3 분쟁 · 4 인프라)
+  // 순서는 globeModes.ts 한 곳에서 온다(1 시장 · 2 예측 | 3 전황 · 4 인프라)
   GLOBE_MODE_GROUPS.flatMap((group) =>
     group.ids.map((id) => ({
       id,

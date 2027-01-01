@@ -41,7 +41,7 @@ describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
     const tactical = render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "tactical") });
     expect(tactical).toContain('data-active-globe-mode="tactical"');
     expect(tactical).toContain("bg-cv-amber");
-    expect(tactical).toContain("현재 분쟁");
+    expect(tactical).toContain("현재 전황");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "trader") })).toContain('data-active-globe-mode="trader"');
     // 보드가 열려 있는 동안 레이어 값이 달라도 selectedMode(trader)로 표시한다
     expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain('data-active-globe-mode="trader"');
@@ -51,6 +51,21 @@ describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "prediction") })).toContain("현재 예측");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain('data-active-globe-mode="observe"');
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain("현재 인프라");
+  });
+
+  it("3 전황 · 4 인프라가 활성이면 버튼 옆에 작은 Mode 03 / Mode 04 표기가 선다 — 조용한 모노스페이스", () => {
+    const tactical = render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "tactical") });
+    expect(tactical).toContain('data-mode-code-label="tactical"');
+    expect(tactical).toContain("Mode 03 · 전황");
+    expect(tactical).toContain("pointer-events-none absolute left-full");
+    const observe = render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") });
+    expect(observe).toContain('data-mode-code-label="observe"');
+    expect(observe).toContain("Mode 04 · 인프라");
+    // 직접 맞춘(custom) 상태에는 모드 표기가 없다
+    expect(render()).not.toContain("data-mode-code-label");
+    // 영문 — Mode 03 · Conflict
+    const en = render({ lang: "en", prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "tactical") });
+    expect(en).toContain("Mode 03 · Conflict");
   });
 
   it("영어 화면에서는 Modes로 쓴다", () => {
@@ -75,7 +90,7 @@ describe("팝오버 구성과 배선", () => {
     expect(src).toContain("data-mode-selector-popover");
     expect(src).toContain("data-mode-preset={id}");
     expect(src).toContain("GLOBE_MODE_GROUPS.map");
-    // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 분쟁·4 인프라) 사이 얇은 구분선
+    // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 전황·4 인프라) 사이 얇은 구분선
     expect(src).toContain("data-mode-group-divider={group.id}");
     expect(src).toContain("data-mode-group={group.id}");
     expect(src).toContain("role=\"separator\"");
@@ -111,14 +126,13 @@ describe("팝오버 구성과 배선", () => {
     expect(src).toContain("selectMode(id);");
   });
 
-  it("모드가 바뀌면 1줄 토스트를 띄우고 잠시 뒤 스스로 지운다", () => {
-    expect(src).toContain("pushGlobeModeNotice({ ko: globeModeToast(id, \"ko\"), en: globeModeToast(id, \"en\") })");
+  it("모드 전환 피드백은 1.3초 HUD 토스트가 맡는다 — 드롭다운은 옛 모드 1줄 토스트를 띄우지 않는다", () => {
+    expect(src).not.toContain("pushGlobeModeNotice({ ko: globeModeToast");
+    expect(src).toContain("onSelectMode(id);");
+    // 다른 출처(신호 맞춤 안내)의 1줄 안내 상자는 그대로 두고 잠시 뒤 스스로 지운다
     expect(src).toContain("dismissGlobeModeNotice(notice.id)");
     expect(src).toContain("data-mode-toast");
     expect(src).toContain("role=\"status\"");
-    // 이미 그 모드면 토스트 없이 그대로, 새로 연 화면에서는 띄우지 않는다(고른 순간에만)
-    expect(src).toContain("if (activeMode !== id) {");
-    expect(src).not.toContain("mountedRef");
   });
 
   it("불투명 터미널 표면 토큰만 쓴다(반투명 배경·blur 없음)", () => {
@@ -155,6 +169,11 @@ describe("GlobeDashboard 배선", () => {
 
   it("「핵심 선행 신호」 배너는 모드 버튼 자리를 비워 왼쪽 7.5rem에서 시작한다", () => {
     expect(dashboard).toContain("left: isCompactUi ? \"0.75rem\" : \"7.5rem\"");
+  });
+
+  it("모드 전환 1.3초 HUD 토스트를 지구본에 마운트한다", () => {
+    expect(dashboard).toContain('import { ModeTransitionHud } from "@/components/globe/ModeTransitionHud"');
+    expect(dashboard).toContain("<ModeTransitionHud mode={globeMode} lang={labelLanguage} />");
   });
 
   it("네 프리셋은 같은 핸들러로 레이어 값만 바꾸고, 페이지를 옮기거나 새로 열지 않는다", () => {

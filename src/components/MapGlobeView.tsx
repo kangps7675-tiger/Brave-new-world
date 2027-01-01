@@ -5529,7 +5529,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
 
         {/* 항상 마운트 — 인프라 점 토글은 pointsGeoJson setData 한 번으로 끝난다 */}
         <Source id="map-points-source" type="geojson" data={pointsGeoJson}>
-            {/* 2026-12-27 시안 — 인프라 점 글로우 후광: 작은 코어 뒤로 반투명하게 번지는 빛무리 */}
+            {/* 2027-01-01 「은은하게」 지시 — 인프라 점 글로우는 작고 또렷한 pinpoint 빛(반지름 2~5.2px · blur 0.55) */}
             <Layer
               id="map-points-glow"
               type="circle"
@@ -5537,7 +5537,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
               paint={{
                 "circle-color": ["get", "color"],
                 "circle-radius": GLOW_HALO_RADIUS_BY_ZOOM as never,
-                "circle-blur": 0.9,
+                "circle-blur": 0.55,
                 "circle-opacity": GLOW_HALO_OPACITY_BY_ZOOM as never,
                 "circle-pitch-alignment": "viewport",
               }}

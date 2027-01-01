@@ -130,7 +130,12 @@ export type PolygonLayerFeature =
 
 export type GlobePoint = ScoredEvent & { markerId: string; displayKind: "event" };
 
-export type StaticGlobePoint = StaticPoint & { markerId: string; displayKind: "static" };
+export type StaticGlobePoint = StaticPoint & {
+  markerId: string;
+  displayKind: "static";
+  /** 저줌 라벨 겹침 정리에서 밀린 라벨 — 마커·아이콘은 두고 이름만 숨긴다 */
+  hideLabel?: boolean;
+};
 
 export type MilGlobePoint = MilitaryAircraft & { markerId: string; displayKind: "mil" };
 
