@@ -9,6 +9,7 @@ import { hidesAisSubmarineOnGlobe } from "@/lib/aisVesselClass";
 import { isDeepInlandPoint } from "@/lib/maritimeAlertCoords";
 import type { GlobeLodTier } from "@/lib/globeLod";
 import { isHtmlStaticKind } from "@/lib/infraStaticMarkers";
+import { declutterInfraLabelIds } from "@/lib/infraLabelDeclutter";
 import {
   liveAirTrafficDisplayMax,
   liveAisDisplayMax,
@@ -220,29 +221,40 @@ export function useLiveOverlayMarkers(opts: UseLiveOverlayMarkersOptions) {
   /** 인프라 HTML 실루엣 마커 (공항·항구·DC·핵·초크 등) — DOM 비용 때문에 강하게 캡 */
   const airportPortHtmlMarkers = useMemo<StaticGlobePoint[]>(() => {
     const html = staticGlobePoints.filter((point) => isHtmlStaticKind(point.kind));
-    if (html.length <= INFRA_HTML_MARKER_CAP) return html;
-    // 자원·에너지 마커가 공항·항구 뒤에 밀려 전부 잘리지 않도록 우선 확보
-    const priorityKinds = new Set([
-      "resource",
-      "lng-terminal",
-      "nuclear-site",
-      "chokepoint",
-      "logistics-hub",
-      "critical-node",
-    ]);
-    const priority = html.filter((p) => priorityKinds.has(p.kind));
-    const rest = html.filter((p) => !priorityKinds.has(p.kind));
-    const priorityBudget = Math.min(
-      priority.length,
-      Math.max(36, Math.floor(INFRA_HTML_MARKER_CAP * 0.55)),
+    let picked: StaticGlobePoint[];
+    if (html.length <= INFRA_HTML_MARKER_CAP) {
+      picked = html;
+    } else {
+      // 자원·에너지 마커가 공항·항구 뒤에 밀려 전부 잘리지 않도록 우선 확보
+      const priorityKinds = new Set([
+        "resource",
+        "lng-terminal",
+        "nuclear-site",
+        "chokepoint",
+        "logistics-hub",
+        "critical-node",
+      ]);
+      const priority = html.filter((p) => priorityKinds.has(p.kind));
+      const rest = html.filter((p) => !priorityKinds.has(p.kind));
+      const priorityBudget = Math.min(
+        priority.length,
+        Math.max(36, Math.floor(INFRA_HTML_MARKER_CAP * 0.55)),
+      );
+      // kind별 라운드로빈 — 한 kind(예: 공항)가 예산을 독식해 다른 ON 레이어가
+      // 안 보이던 문제 방지 (radius 0 = 뷰포트 필터는 상류에서 이미 적용됨)
+      const centerView = { lat: 0, lng: 0 };
+      const pickedPriority = pickFairByKind(priority, centerView, 0, priorityBudget);
+      const restBudget = Math.max(0, INFRA_HTML_MARKER_CAP - pickedPriority.length);
+      picked = [...pickedPriority, ...pickFairByKind(rest, centerView, 0, restBudget)];
+    }
+    // 저줌 라벨 겹침 — 페르시아만 `QatarEnergy LNG (N)/(S)` · 유럽 LNG 터미널처럼 이웃 라벨이
+    // 한 픽셀에 뭉치지 않게 우선순위대로 자리를 잡고, 밀린 라벨만 이름을 숨긴다(아이콘은 그대로).
+    const hiddenLabels = declutterInfraLabelIds(picked, globeLodTier);
+    if (hiddenLabels.size === 0) return picked;
+    return picked.map((point) =>
+      hiddenLabels.has(point.id) ? { ...point, hideLabel: true } : point,
     );
-    // kind별 라운드로빈 — 한 kind(예: 공항)가 예산을 독식해 다른 ON 레이어가
-    // 안 보이던 문제 방지 (radius 0 = 뷰포트 필터는 상류에서 이미 적용됨)
-    const centerView = { lat: 0, lng: 0 };
-    const pickedPriority = pickFairByKind(priority, centerView, 0, priorityBudget);
-    const restBudget = Math.max(0, INFRA_HTML_MARKER_CAP - pickedPriority.length);
-    return [...pickedPriority, ...pickFairByKind(rest, centerView, 0, restBudget)];
-  }, [staticGlobePoints]);
+  }, [staticGlobePoints, globeLodTier]);
 
   const chokeGlowRings = useMemo<PulseRingPoint[]>(() => {
     if (!showLogisticsRisk) return [];

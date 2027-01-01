@@ -219,20 +219,21 @@ describe("확대 픽셀 상한 — 점·글로우·링·선 (2026-12-27 「낮�
     expect(evalAt(CIRCLE_RADIUS_BY_ZOOM, 14, { angularRadius: 0.00012 })).toBeCloseTo(2.2, 5);
   });
 
-  it("map-points-glow — 저줌 2.5~4px · 고줌 최대 8px · 은은한 불투명도", async () => {
+  it("map-points-glow — 작고 또렷한 pinpoint 빛: 저줌 2~3px · 고줌 최대 5.5px · 은은한 불투명도", async () => {
     const { GLOW_HALO_RADIUS_BY_ZOOM, GLOW_HALO_OPACITY_BY_ZOOM, MAX_GLOW_HALO_RADIUS_PX } =
       await import("./mapGlobeLayers");
     expectTopInterpolateZoom(GLOW_HALO_RADIUS_BY_ZOOM);
     expectTopInterpolateZoom(GLOW_HALO_OPACITY_BY_ZOOM);
-    expect(MAX_GLOW_HALO_RADIUS_PX).toBe(8);
-    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 1.5)).toBeGreaterThanOrEqual(2.5);
-    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 1.5)).toBeLessThanOrEqual(4);
-    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 5)).toBeLessThanOrEqual(4);
+    // 2027-01-01 「은은하게」 지시 — 호광을 한 사이즈 줄여 작은 pinpoint 빛으로 절제(상한 5.5px)
+    expect(MAX_GLOW_HALO_RADIUS_PX).toBe(5.5);
+    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 1.5)).toBeGreaterThanOrEqual(2);
+    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 1.5)).toBeLessThanOrEqual(3);
+    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 5)).toBeLessThanOrEqual(3.5);
     for (const z of HIGH_ZOOMS) {
-      expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, z)).toBeLessThanOrEqual(8);
+      expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, z)).toBeLessThanOrEqual(5.5);
     }
-    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 14)).toBeCloseTo(7.5, 5);
-    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 18)).toBeCloseTo(8, 5);
+    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 14)).toBeCloseTo(4.9, 5);
+    expect(evalAt(GLOW_HALO_RADIUS_BY_ZOOM, 18)).toBeCloseTo(5.2, 5);
     for (const z of [1.5, 4, 8, 12, 14]) {
       expect(evalAt(GLOW_HALO_OPACITY_BY_ZOOM, z)).toBeLessThanOrEqual(0.4);
     }
@@ -305,16 +306,17 @@ describe("확대 픽셀 상한 — 점·글로우·링·선 (2026-12-27 「낮�
       evalAt(PATH_LINE_WIDTH_BY_ZOOM, 12, { widthMode: "angular", strokeAngular: 3.6 }),
     ).toBeCloseTo(1.4, 5);
 
-    // 케이블(먼 곳 ~0.6 → 가까운 곳 0.42), 파이프(0.4 → 0.8)
-    expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, 1.2, { widthMode: "cable" })).toBeCloseTo(0.6, 2);
-    expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, 14, { widthMode: "cable" })).toBeCloseTo(0.42, 5);
-    expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, 1.2, { widthMode: "pipeline" })).toBeLessThanOrEqual(0.45);
-    expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, 1.2, { widthMode: "pipeline" })).toBeGreaterThanOrEqual(0.4);
+    // 케이블·파이프 core — 2027-01-01 「은은하게」 지시로 1~1.3px 얇은 실선(발광은 아래 glow aura가 맡는다)
+    expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, 1.2, { widthMode: "cable" })).toBeCloseTo(1.0, 2);
+    expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, 14, { widthMode: "cable" })).toBeCloseTo(1.15, 2);
+    expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, 1.2, { widthMode: "pipeline" })).toBeCloseTo(1.0, 2);
     for (const z of [1.5, 2, 5, 6, 8, 10, 12, 14]) {
       const pipe = evalAt(PATH_LINE_WIDTH_BY_ZOOM, z, { widthMode: "pipeline" });
-      expect(pipe).toBeGreaterThanOrEqual(0.4);
-      expect(pipe).toBeLessThanOrEqual(1.0);
-      expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, z, { widthMode: "cable" })).toBeLessThanOrEqual(0.6);
+      expect(pipe).toBeGreaterThanOrEqual(1.0);
+      expect(pipe).toBeLessThanOrEqual(1.3);
+      const cable = evalAt(PATH_LINE_WIDTH_BY_ZOOM, z, { widthMode: "cable" });
+      expect(cable).toBeGreaterThanOrEqual(1.0);
+      expect(cable).toBeLessThanOrEqual(1.15);
       // 지도에서 걷어 낸 회랑 표도 1.4px 상한은 지킨다
       expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, z, { widthMode: "corridor" })).toBeLessThanOrEqual(1.4);
       expect(evalAt(PATH_LINE_WIDTH_BY_ZOOM, z, { widthMode: "flow" })).toBeLessThanOrEqual(1.4);
@@ -446,5 +448,53 @@ describe("해상 항로(maritime-flow) — 끊어지지 않고 부드럽게 (202
     expect(block).toContain("MARITIME_GLOW_LINE_WIDTH_BY_ZOOM");
     expect(block).toContain("MARITIME_CORE_BLUR_BY_ZOOM");
     expect(block).toContain('"line-opacity": 0.9');
+  });
+});
+
+describe("4 인프라 이중 발광선 — 은은한 aura + 얇은 core (2027-01-01 지시)", () => {
+  it("map-paths-infra-glow 는 넓고 부드러운 aura 지만 불투명도는 0.10~0.18 로 낮게 유지한다", async () => {
+    const {
+      INFRA_GLOW_BLUR_BY_ZOOM,
+      INFRA_GLOW_OPACITY_BY_ZOOM,
+      INFRA_GLOW_WIDTH_BY_ZOOM,
+    } = await import("./mapGlobeLayers");
+    const stops = (e: unknown): Array<[number, number]> => {
+      const arr = e as unknown[];
+      expect(arr[0]).toBe("interpolate");
+      const out: Array<[number, number]> = [];
+      for (let i = 3; i < arr.length; i += 2) out.push([arr[i] as number, arr[i + 1] as number]);
+      return out;
+    };
+    const width = stops(INFRA_GLOW_WIDTH_BY_ZOOM);
+    const opacity = stops(INFRA_GLOW_OPACITY_BY_ZOOM);
+    const blur = stops(INFRA_GLOW_BLUR_BY_ZOOM);
+    // 넓은 soft aura — 전지구(줌 2) 5px → 줌 10 9px (코어 1~1.3px 의 여러 배로 넓게 퍼진다)
+    expect(width[0]).toEqual([2, 5]);
+    expect(width[width.length - 1]![1]).toBeGreaterThanOrEqual(8);
+    // 불투명도는 0.10~0.18 — «두꺼운 블러 덩어리» 가 아니라 아주 낮은 투명도의 은은한 빛
+    for (const [, v] of opacity) {
+      expect(v).toBeGreaterThanOrEqual(0.1);
+      expect(v).toBeLessThanOrEqual(0.18);
+    }
+    // 블러도 소폭 — 이전(2 / 4.5)보다 부드럽지만 과한 번짐은 아니다
+    expect(blur[0]![1]).toBeGreaterThan(2);
+    expect(blur[blur.length - 1]![1]).toBeLessThanOrEqual(6);
+    // 3D 셰이더 금지 — 레이어는 여전히 MapLibre line-blur 두겹 상수 4종만 쓴다
+    const view = readFileSync(join(__dirname, "../components/MapGlobeView.tsx"), "utf8");
+    const start = view.indexOf('id="map-paths-infra-glow"');
+    const block = view.slice(start, start + 900);
+    expect(block).toContain("INFRA_GLOW_WIDTH_BY_ZOOM");
+    expect(block).toContain("INFRA_GLOW_OPACITY_BY_ZOOM");
+    expect(block).toContain("INFRA_GLOW_BLUR_BY_ZOOM");
+    expect(block).toContain("INFRA_GLOW_COLOR_EXPR");
+  });
+
+  it("인프라 점 pinpoint 글로우 — 작고 또렷하게(circle-blur 0.55 · 반지름 상한 5.5px)", () => {
+    const view = readFileSync(join(__dirname, "../components/MapGlobeView.tsx"), "utf8");
+    const start = view.indexOf('id="map-points-glow"');
+    const block = view.slice(start, start + 520);
+    expect(block).toContain('"circle-blur": 0.55');
+    expect(block).toContain("GLOW_HALO_RADIUS_BY_ZOOM");
+    expect(block).not.toContain('"circle-blur": 0.9');
   });
 });

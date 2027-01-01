@@ -108,40 +108,43 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
     expect(html).toContain("ACCESS / 01");
   });
 
-  it("히어로에 A안 「인프라, 분쟁, 시장. 한 화면에.」와 터미널 열기·3모드 둘러보기 버튼이 선다 — 고른 언어 하나만", () => {
+  it("히어로에 A안 「인프라, 전황, 시장. 한 화면에.」와 터미널 열기·4모드 둘러보기 버튼이 선다 — 고른 언어 하나만", () => {
     const koHtml = renderGate("ko");
-    expect(koHtml).toContain("인프라, 분쟁, 시장.");
+    expect(koHtml).toContain("인프라, 전황, 시장.");
     expect(koHtml).toContain("한 화면에.");
     expect(koHtml).toContain("지금 터미널 열기 (무료)");
-    expect(koHtml).toContain("3모드 둘러보기");
+    expect(koHtml).toContain("4모드 둘러보기");
     expect(koHtml).toContain("data-landing-hero-open");
     expect(koHtml).toContain("data-landing-hero-modes");
     // 히어로는 KO | EN 토글에서 고른 언어 하나만 — 두 언어를 위아래로 쌓지 않는다
     expect(koHtml).toContain('data-landing-hero-body');
     expect(koHtml).not.toContain("Infra. Conflict. Markets.");
     expect(koHtml).not.toContain("One screen.");
-    // 3모드 — 1 시장 · 2 인프라 · 3 분쟁 (2026-12-30 번호 변경)
-    expect(koHtml).toContain("1 시장 · 2 인프라 · 3 분쟁");
-    expect(koHtml).toContain("2 인프라");
-    expect(koHtml).toContain("3 분쟁");
-    // 3모드 둘러보기의 도착점 — 커튼 맨 위 SEC 00-A, 숫자는 코드에서 확인한 값
+    // 4모드 — 1 시장 · 2 예측 · 3 전황 · 4 인프라 (2027-01-01 4모드 재편 · 전황 개명)
+    expect(koHtml).toContain("1 시장 · 2 예측 · 3 전황 · 4 인프라");
+    expect(koHtml).toContain("2 예측");
+    expect(koHtml).toContain("3 전황");
+    expect(koHtml).toContain("4 인프라");
+    // 4모드 둘러보기의 도착점 — 커튼 맨 위 SEC 00-A, 숫자는 코드에서 확인한 값
     expect(koHtml).toContain('data-landing-section="three-views"');
     expect(koHtml).toContain(`id="${LANDING_VIEWS_ANCHOR_ID}"`);
     expect(koHtml).toContain("15분 봉 차트 월");
     expect(koHtml).toContain("S&amp;P 500 503종목");
     expect(koHtml).toContain("공식 LIVE 21곳");
     expect(LANDING_VIEWS_ANCHOR_ID).toBe("landing-views-title");
-    // SEC 00-A — 1 시장(트레이딩 월) 캡처가 맨 위 풀폭, 그 아래 2 인프라 · 3 분쟁 2열
-    expect((koHtml.match(/data-landing-view-card=/g) ?? []).length).toBe(3);
+    // SEC 00-A — 1 시장(트레이딩 월) 캡처가 맨 위 풀폭, 그 아래 2 예측 · 3 전황 2열, 4 인프라 풀폭
+    expect((koHtml.match(/data-landing-view-card=/g) ?? []).length).toBe(4);
     expect(koHtml.indexOf('data-landing-view-card="1"')).toBeGreaterThan(-1);
     expect(koHtml.indexOf('data-landing-view-card="1"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="2"'));
     expect(koHtml.indexOf('data-landing-view-card="2"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="3"'));
-    expect(LANDING_VIEW_CARD_ORDER).toEqual(["1", "2", "3"]);
+    expect(koHtml.indexOf('data-landing-view-card="3"')).toBeLessThan(koHtml.indexOf('data-landing-view-card="4"'));
+    expect(LANDING_VIEW_CARD_ORDER).toEqual(["1", "2", "3", "4"]);
     // 카드마다 실서버 캡처 <img> + 대체 텍스트
-    expect((koHtml.match(/data-landing-view-shot=/g) ?? []).length).toBe(3);
+    expect((koHtml.match(/data-landing-view-shot=/g) ?? []).length).toBe(4);
     expect(koHtml).toContain('src="/media/landing-view-markets.webp"');
-    expect(koHtml).toContain('src="/media/landing-view-infra.webp"');
+    expect(koHtml).toContain('src="/media/landing-view-prediction.webp"');
     expect(koHtml).toContain('src="/media/landing-view-conflict.webp"');
+    expect(koHtml).toContain('src="/media/landing-view-infra.webp"');
     // 2026-12-28 사용자 확정 카피 — 「속보는 넘치지만, 근거 있는 판단은 드물죠.」
     expect(LANDING_VIEWS_COPY.ko.lead).toBe("속보는 넘치지만, 근거 있는 판단은 드물죠.");
     expect(LANDING_VIEWS_COPY.en.lead).toBe("Breaking news is everywhere. Grounded judgment is rare.");
@@ -155,7 +158,7 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
     expect(enHtml).toContain("Infra. Conflict. Markets.");
     expect(enHtml).toContain("One screen.");
     expect(enHtml).toContain("Open the terminal (free)");
-    expect(enHtml).toContain("See the 3 views");
+    expect(enHtml).toContain("See the 4 views");
     expect(enHtml).not.toContain("한 화면에.");
     expect(enHtml).toContain("Breaking news is everywhere. Grounded judgment is rare.");
     expect(enHtml).not.toContain("속보는 넘치지만");
@@ -169,7 +172,7 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
     expect(src).toContain("LANDING_VIEWS_COPY");
   });
 
-  it("A안 히어로·3모드 문구의 숫자는 코드의 실제 수와 같다 — LIVE 21곳 · S&P 500 503종목 · 선물 19·옵션 6·중국 9타일", async () => {
+  it("A안 히어로·4모드 문구의 숫자는 코드의 실제 수와 같다 — LIVE 21곳 · S&P 500 503종목 · 선물 19·옵션 6·중국 9타일", async () => {
     const { OFFICIAL_LIVE_AUTO_CHANNELS } = await import("@/lib/traderLiveTv");
     const { SP500_CONSTITUENTS } = await import("@/lib/sp500");
     const { TRADER_WALL_MARKET_PANELS } = await import("@/lib/traderWall");
@@ -178,17 +181,19 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
     expect(OFFICIAL_LIVE_AUTO_CHANNELS).toHaveLength(21);
     expect(SP500_CONSTITUENTS).toHaveLength(503);
     expect(TRADER_WALL_MARKET_PANELS.map((panel) => panel.rows.length)).toEqual([19, 6, 9]);
-    expect([GLOBE_MODES.observe.labelKo, GLOBE_MODES.tactical.labelKo, GLOBE_MODES.trader.labelKo]).toEqual([
-      "인프라",
-      "분쟁",
-      "시장",
-    ]);
-    expect([GLOBE_MODES.observe.labelEn, GLOBE_MODES.tactical.labelEn, GLOBE_MODES.trader.labelEn]).toEqual([
-      "Infra",
-      "Conflict",
-      "Markets",
-    ]);
-    // 2027-01-01 필성 지시 — 4모드 재편: 1 시장 · 2 예측 · 3 분쟁 · 4 인프라 (랜딩 히어로 문구의 3모드 표기는 후속 카드 캡처와 함께 맞춘다)
+    expect([
+      GLOBE_MODES.observe.labelKo,
+      GLOBE_MODES.tactical.labelKo,
+      GLOBE_MODES.trader.labelKo,
+      GLOBE_MODES.prediction.labelKo,
+    ]).toEqual(["인프라", "전황", "시장", "예측"]);
+    expect([
+      GLOBE_MODES.observe.labelEn,
+      GLOBE_MODES.tactical.labelEn,
+      GLOBE_MODES.trader.labelEn,
+      GLOBE_MODES.prediction.labelEn,
+    ]).toEqual(["Infra", "Conflict", "Markets", "Prediction"]);
+    // 2027-01-01 필성 지시 — 4모드 재편: 1 시장 · 2 예측 · 3 전황 · 4 인프라
     expect([GLOBE_MODES.trader.hotkey, GLOBE_MODES.prediction.hotkey, GLOBE_MODES.tactical.hotkey, GLOBE_MODES.observe.hotkey]).toEqual([
       "1",
       "2",
@@ -196,14 +201,14 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
       "4",
     ]);
 
-    expect(LANDING_HERO_COPY.ko.titleLead).toBe("인프라, 분쟁, 시장.");
+    expect(LANDING_HERO_COPY.ko.titleLead).toBe("인프라, 전황, 시장.");
     expect(LANDING_HERO_COPY.ko.titleAccent).toBe("한 화면에");
     expect(LANDING_HERO_COPY.en.titleLead).toBe("Infra. Conflict. Markets.");
     expect(LANDING_HERO_COPY.en.titleAccent).toBe("One screen");
     expect(LANDING_HERO_COPY.ko.ctaOpen).toBe("지금 터미널 열기 (무료)");
     expect(LANDING_HERO_COPY.en.ctaOpen).toBe("Open the terminal (free)");
-    expect(LANDING_HERO_COPY.ko.ctaModes).toBe("3모드 둘러보기");
-    expect(LANDING_HERO_COPY.en.ctaModes).toBe("See the 3 views");
+    expect(LANDING_HERO_COPY.ko.ctaModes).toBe("4모드 둘러보기");
+    expect(LANDING_HERO_COPY.en.ctaModes).toBe("See the 4 views");
     expect(LANDING_HERO_COPY.ko.body).toContain(`공식 LIVE ${OFFICIAL_LIVE_AUTO_CHANNELS.length}곳`);
     expect(LANDING_HERO_COPY.ko.body).toContain(`S&P 500 ${SP500_CONSTITUENTS.length}종목`);
     // 유사투자자문업 선 — 매수·매도·수익 보장 뉘앙스 금지
@@ -212,9 +217,9 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
 
     for (const lang of ["ko", "en"] as const) {
       const views = LANDING_VIEWS_COPY[lang];
-      expect(views.items.map((item) => item.key)).toEqual(["1", "2", "3"]);
+      expect(views.items.map((item) => item.key)).toEqual(["1", "2", "3", "4"]);
       expect(views.items.map((item) => item.label)).toEqual(
-        lang === "ko" ? ["시장", "인프라", "분쟁"] : ["Markets", "Infra", "Conflict"],
+        lang === "ko" ? ["시장", "예측", "전황", "인프라"] : ["Markets", "Prediction", "Conflict", "Infra"],
       );
       for (const item of views.items) {
         expect(item.summary.trim().length).toBeGreaterThan(0);
@@ -680,14 +685,14 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
     const sectionTag = html.match(/<section[^>]*data-landing-section="three-views"[^>]*>/)?.[0] ?? "";
     expect(sectionTag).toContain("pt-10");
     expect(sectionTag).not.toContain("pt-20");
-    // 카드 — 1 시장 풀폭(가장 큰 히어로 카드) + 2 인프라 · 3 분쟁 2열(모바일 1열), 카드 전체가 누르면 onSelect(mode)
+    // 카드 — 1 시장 풀폭(가장 큰 히어로 카드) + 2 예측 · 3 전황 2열 + 4 인프라 풀폭(모바일 1열), 카드 전체가 누르면 onSelect(mode)
     expect(html).toContain('data-landing-views-cards');
     expect(html).toMatch(/grid-cols-1 gap-4 md:grid-cols-2/);
     const src = read("src/components/LanguageGateOverlay.tsx");
     expect(src).toContain("onOpen={() => onSelect(mode)}");
     expect(src).toContain("<LandingViewCard");
     // 캡처 위에 글자를 얹지 않는다 — 카드 안은 위 <img>만, 아래 어두운 단색 캡션 바(border-t + bg-[#060911])
-    expect((html.match(/data-landing-view-caption=/g) ?? []).length).toBe(3);
+    expect((html.match(/data-landing-view-caption=/g) ?? []).length).toBe(4);
     expect(html).toContain("border-t border-white/10 bg-[#060911]");
     expect(html.indexOf('data-landing-view-shot="3"')).toBeLessThan(html.indexOf('data-landing-view-caption="3"'));
     expect(src).not.toContain("pointer-events-none absolute inset-x-0 bottom-0");
@@ -719,9 +724,11 @@ describe("LanguageGateOverlay — ISS 지구 풀스크린 히어로(미니 블�
     expect(statSync(video).size).toBeLessThan(25 * 1024 * 1024);
     expect(statSync(loopAudio).size).toBeLessThan(25 * 1024 * 1024);
     expect(statSync(poster).size).toBeGreaterThan(10_000);
-    // SEC 00-A 실서버 캡처 3장 — 1600×900 WebP(품질 86), 카드 한 장당 400KB 미만
+    // SEC 00-A 실서버 캡처 4장 — 1600×900 WebP(품질 86), 카드 한 장당 400KB 미만
     for (const key of LANDING_VIEW_CARD_ORDER) {
-      expect(LANDING_VIEW_SHOT_SRC[key]).toBe(`/media/landing-view-${{ "1": "markets", "2": "infra", "3": "conflict" }[key]}.webp`);
+      expect(LANDING_VIEW_SHOT_SRC[key]).toBe(
+        `/media/landing-view-${{ "1": "markets", "2": "prediction", "3": "conflict", "4": "infra" }[key]}.webp`,
+      );
       const shot = `public${LANDING_VIEW_SHOT_SRC[key]}`;
       expect(existsSync(shot)).toBe(true);
       expect(statSync(shot).size).toBeGreaterThan(30_000);
