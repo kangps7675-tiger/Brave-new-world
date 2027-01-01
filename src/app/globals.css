@@ -2942,6 +2942,13 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
     box-shadow: inset 0 0 0 1px var(--desk-arrival-ink), inset 0 0 10px 0 var(--desk-arrival-glow);
     background-color: transparent;
   }
+  /* 스프링: 내려앉으며 살짝 눌렸다가 제자리로 돌아온다 (2027-01-02 지구본 동적 연출) */
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0);
+    box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent;
+    background-color: transparent;
+  }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
