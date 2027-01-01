@@ -137,24 +137,24 @@ describe("격자가 없는 보고서 4편", () => {
   });
 });
 
-describe("월례 기획보고서 갈래", () => {
-  it("월례 노트는 모두 한계 줄(읽은 범위 또는 추정 한계)이 둘 이상이고 표지·로고를 쓰지 않는다", () => {
-    for (const r of ANNUAL_REPORTS.filter((x) => reportCadence(x) === "monthly")) {
+describe("기획 보고서 갈래", () => {
+  it("기획 노트는 모두 한계 줄(읽은 범위 또는 추정 한계)이 둘 이상이고 표지·로고를 쓰지 않는다", () => {
+    for (const r of ANNUAL_REPORTS.filter((x) => reportCadence(x) === "feature")) {
       expect(r.notes.filter((n) => n.kind === "limit").length).toBeGreaterThanOrEqual(2);
       expect(r.method.some((m) => m.when === "읽은 범위")).toBe(true);
       expect(JSON.stringify(r)).not.toMatch(/cover|표지 이미지|logo/i);
     }
   });
 
-  it("연례·월례 두 갈래로 나뉘고 월례에 CSIS 워게임 노트가 있다", () => {
+  it("연례·기획 두 갈래로 나뉘고 기획에 CSIS 워게임 노트가 있다", () => {
     const groups = reportsByCadence();
-    expect(groups.map((g) => g.cadence)).toEqual(["annual", "monthly"]);
+    expect(groups.map((g) => g.cadence)).toEqual(["annual", "feature"]);
     expect(groups[0]!.reports.length).toBe(5);
-    // 월례 노트는 정기 갱신으로 늘어난다 — 개수는 고정하지 않고 첫 노트가 있고 모두 월례로 표시됐는지만 본다
-    const monthly = groups[1]!.reports.map((r) => r.id);
-    expect(monthly).toContain("csis-first-battle-2023");
-    expect(monthly.length).toBeGreaterThanOrEqual(1);
-    expect(groups[0]!.reports.length + monthly.length).toBe(ANNUAL_REPORTS.length);
+    // 기획 노트는 정기 갱신으로 늘어난다 — 개수는 고정하지 않고 첫 노트가 있고 모두 기획으로 표시됐는지만 본다
+    const feature = groups[1]!.reports.map((r) => r.id);
+    expect(feature).toContain("csis-first-battle-2023");
+    expect(feature.length).toBeGreaterThanOrEqual(1);
+    expect(groups[0]!.reports.length + feature.length).toBe(ANNUAL_REPORTS.length);
     // 갈래를 비운 보고서는 연례로 센다
     expect(reportCadence(CFR_PPS_2027)).toBe("annual");
   });

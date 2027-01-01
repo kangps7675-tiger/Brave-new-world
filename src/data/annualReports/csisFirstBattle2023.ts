@@ -9,7 +9,7 @@ import type { AnnualReport } from "./types";
  */
 export const CSIS_FIRST_BATTLE_2023: AnnualReport = {
   id: "csis-first-battle-2023",
-  cadence: "monthly",
+  cadence: "feature",
   org: "CSIS(전략국제문제연구소)",
   unit: "국제안보프로그램",
   titleEn: "The First Battle of the Next War: Wargaming a Chinese Invasion of Taiwan",
