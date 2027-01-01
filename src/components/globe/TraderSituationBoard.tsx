@@ -40,6 +40,7 @@ import {
   type OfficialLiveEventChannel,
 } from "@/lib/traderLiveTv";
 import { TraderFlashBanner } from "@/components/globe/traderWall/TraderFlashBanner";
+import { TraderFlashReaction } from "@/components/globe/traderWall/TraderFlashReaction";
 import { TraderEventExposure } from "@/components/globe/traderWall/TraderEventExposure";
 import { TraderBottomDetail, type TraderBottomTab } from "@/components/globe/traderWall/TraderBottomDetail";
 import { StockFinancialsDrawer } from "@/components/globe/traderWall/StockFinancialsDrawer";
@@ -486,6 +487,7 @@ export function TraderSituationBoard({
           onDismiss={dismissFlash}
         />
       ) : null}
+      {flashHero ? <TraderFlashReaction hero={flashHero} history={wallHistory} lang={lang} /> : null}
       {eventHero ? (
         <TraderEventExposure
           hero={eventHero}
