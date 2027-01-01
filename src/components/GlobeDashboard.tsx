@@ -90,6 +90,8 @@ import { useSceneDeeplink } from "@/components/globe/hooks/useSceneDeeplink";
 import { useEventDeeplink } from "@/components/globe/hooks/useEventDeeplink";
 import { useAmbientSoundSelectors } from "@/components/globe/hooks/useAmbientSoundSelectors";
 import { useMaritimeAlertBriefs } from "@/components/globe/hooks/useMaritimeAlertBriefs";
+import { useRightDockEntries } from "@/components/globe/hooks/useRightDockEntries";
+import { useOsintLegendCounts } from "@/components/globe/hooks/useOsintLegendCounts";
 import { useLayerPanelCategories } from "@/components/globe/hooks/useLayerPanelCategories";
 
 import { useAirRaidAutoLayer } from "@/components/globe/hooks/useAirRaidAutoLayer";
@@ -148,14 +150,10 @@ import {
 import { isLandingCurtainActive, useLandingCurtainActive } from "@/lib/landingCurtainState";
 import { useStableCallback } from "@/lib/useStableCallback";
 import { LANDING_LANG_EVENT, readLandingLanguageChoice } from "@/lib/landingLanguage";
-import { IncidentStack } from "@/components/globe/IncidentStack";
 import { EventDock } from "@/components/globe/EventDock";
-import type { RightDockEntry } from "@/components/globe/RightDock";
 import { PolymarketNavChip, type MarketWindowCategory } from "@/components/globe/PolymarketNavChip";
 import type { MacroDeskSection } from "@/components/globe/macro/MacroDeskTerminal";
-import { SeaRegionPanel } from "@/components/globe/SeaRegionPanel";
 import { useRouteStripOpen } from "@/lib/routeStripStore";
-import { FeedDrawer } from "@/components/globe/FeedDrawer";
 import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
@@ -169,10 +167,8 @@ import { TraderWatchlistStrip } from "@/components/globe/TraderWatchlistStrip";
 import { PipelineHealthStrip } from "@/components/globe/PipelineHealthStrip";
 import { VerdictUpgradeStamp } from "@/components/globe/VerdictUpgradeStamp";
 import { PreEventTimeScrubber } from "@/components/globe/PreEventTimeScrubber";
-import type { OsintLegendCounts } from "@/components/globe/OsintGroupedLegend";
 import { ObserveLegend } from "@/components/globe/ObserveLegend";
 import { TacticalLegend } from "@/components/globe/TacticalLegend";
-import { isCombatHazard } from "@/lib/disputeHatch";
 import { GlobePinOverlay } from "@/components/globe/GlobePinOverlay";
 import { globeTactileShortcutFromEvent } from "@/lib/globeTactileKeys";
 import { requestReplayPlayToggle } from "@/lib/replayPlaybackControl";
@@ -212,7 +208,6 @@ import { AnnualReportNoteModal } from "@/components/globe/AnnualReportNoteModal"
 import { CrinkOsintReportModal } from "@/components/globe/CrinkOsintReportModal";
 import { CarrierOsintModal } from "@/components/globe/CarrierOsintModal";
 import { CarrierRangeChip } from "@/components/globe/CarrierRangeChip";
-import { ThinkTankFeedPanel } from "@/components/globe/ThinkTankFeedPanel";
 import { FilingA4Host } from "@/components/globe/FilingA4Host";
 import { OfficialRecordA4DeepLink } from "@/components/globe/OfficialRecordA4DeepLink";
 import { OfficialRecordA4Modal } from "@/components/globe/OfficialRecordA4Modal";
@@ -338,23 +333,10 @@ import { useMobileFeedViewport } from "@/hooks/useMobileFeedViewport";
 import type { MobileFeedPane } from "@/lib/mobileFeed/feedModel";
 import type { MobileAppTab } from "@/lib/mobileApp/tabs";
 import type { NewsRef } from "@/lib/news/vesselNews";
-import { WarRiskStrip } from "@/components/globe/WarRiskStrip";
-import { ConflictTrendPanel } from "@/components/globe/ConflictTrendPanel";
-import { CorridorTextPanel } from "@/components/globe/CorridorTextPanel";
-import { InternetOutagePanel } from "@/components/globe/InternetOutagePanel";
-import {
-  dockLayerFlags,
-  isFrontViewId,
-  isMaritimeViewId,
-  type FrontViewId,
-  type MaritimeViewId,
-} from "@/lib/rightDockLayout";
+import { dockLayerFlags, type FrontViewId, type MaritimeViewId } from "@/lib/rightDockLayout";
 import type { PolymarketMarket } from "@/lib/polymarket/types";
-import { SegmentedDockPanel } from "@/components/globe/SegmentedDockPanel";
-import { LandActivityPanel } from "@/components/globe/LandActivityPanel";
 import { useLandActivityLayer } from "@/components/globe/hooks/useLandActivityLayer";
 import type { LandContinentId, LandCountryGroupId } from "@/lib/land/landMilitaryActivity";
-import { NavalActivityPanel } from "@/components/globe/NavalActivityPanel";
 import { useNavalActivityLayer } from "@/components/globe/hooks/useNavalActivityLayer";
 import type { NavalCountryCode, NavalOceanId } from "@/lib/maritime/navalActivity";
 import {
@@ -811,20 +793,11 @@ import {
   resolveDossierBack,
   type BottomFeedDossierOrigin,
 } from "@/lib/bottomFeedDossierReturn";
-import { EnergyAnomalyPanel } from "@/components/globe/EnergyAnomalyPanel";
 import { MapCardDetailParchment } from "@/components/globe/MapCardDetailParchment";
-import {
-  buildBgpRoutingDetail,
-  buildEnergyAnomalyDetail,
-  buildInternetOutageDetail,
-  buildMajorQuakeDetail,
-  buildNavalActivityDetail,
-  type MapCardDetail,
-} from "@/lib/mapCardDetail";
+import { buildEnergyAnomalyDetail, buildNavalActivityDetail, type MapCardDetail } from "@/lib/mapCardDetail";
 import { buildSwingBlocDetail } from "@/lib/swingBlocCard";
 import { parseFactionMode, type FactionMode } from "@/lib/factionModes";
 import type { SwingBlocCountry } from "@/data/swingBlocs";
-import { SecDscaLivePanel } from "@/components/globe/SecDscaLivePanel";
 import { useSecDscaLive } from "@/components/globe/hooks/useSecDscaLive";
 import { noteFilingSnapshot } from "@/lib/filingWatch";
 import { useEnergyAnomalies } from "@/components/globe/hooks/useEnergyAnomalies";
@@ -8038,111 +8011,49 @@ function GlobeDashboardView({
    * OSINT 우측 그룹 범례에 그대로 넘기는 실시간 건수 — 화면이 이미 들고 있는 목록 길이·필터 카운트만 쓴다.
    * 지어낸 숫자 0, 꺼졌거나 안 불러온 레이어는 범례가 「—」로 둔다.
    */
-  const osintCounts = useMemo<OsintLegendCounts>(() => {
-    const byKind: Record<string, number> = {};
-    for (const p of visibleStaticPoints) {
-      const k = `kind:${p.kind}`;
-      byKind[k] = (byKind[k] ?? 0) + 1;
-    }
-    let crinkPaths = 0;
-    for (const n of Object.values(crinkInfraPathCountByCategory)) crinkPaths += n ?? 0;
-    return {
-      ...byKind,
-      firms: visibleFirmsFires.length,
-      conflictEvents: conflictEventMarkers.length,
-      ukmto: ukmtoIncidents.length,
-      navarea: navareaFeatures.length,
-      militaryWarningZones: militaryWarningZones.length,
-      launchHazards: launchHazardZones.length,
-      militaryExercises: combinedMilitaryExercises.length,
-      tzevaAdom: tzevaAdomActive.length,
-      neptun: visibleNeptunThreats.length,
-      russiaStrikes: russiaStrikeIncidentMarkers.length,
-      // 예멘–사우디·홍해 — 이 전장(theater)으로 분류된 전장 이벤트 수 / 홍해·아덴만 상자(10–30°N, 32–52°E)의 UKMTO 경보 수
-      yemenEvents: conflictEventMarkers.filter((m) => m.theater === "yemen").length,
-      yemenUkmto: ukmtoIncidents.filter(
-        (u) => typeof u.lat === "number" && typeof u.lng === "number" && u.lat >= 10 && u.lat <= 30 && u.lng >= 32 && u.lng <= 52,
-      ).length,
-      nkMissile: koreaMissileIncidentMarkers.length,
-      newfeeds: newfeedsAttacks.length,
-      europeDrone: europeDroneIncidentMarkers.length,
-      // 전술창 범례 — 실제 불러온 피처 수만: 전쟁·교전 구역(전투 등급 분쟁) / 교전 구역(API) 
-      warZones: (data.disputes ?? []).filter((d) => isCombatHazard(d)).length,
-      conflictZones: visibleConflictZones.length,
-      firmsCrossCheck: firmsCrossCheckMarkers.length,
-      escalation: escalationVisible.length,
-      telegram: telegramAlerts.length,
-      gdeltWar: layerPanelGdeltCounts.war,
-      gdeltDiplomatic: layerPanelGdeltCounts.diplomatic,
-      gdeltProtest: layerPanelGdeltCounts.protest,
-      cyber: cyberEvents.length,
-      election: electionEvents.length,
-      chinaTaiwan: chinaTheaterIncidentMarkers.filter((m) => m.dyad === "china-taiwan").length,
-      chinaJapan: chinaTheaterIncidentMarkers.filter((m) => m.dyad === "china-japan").length,
-      chinaPhilippines: chinaTheaterIncidentMarkers.filter((m) => m.dyad === "china-philippines").length,
-      usChina: chinaTheaterIncidentMarkers.filter((m) => m.dyad === "us-china").length,
-      reefWatch: reefWatch?.overview.featureCount ?? 0,
-      weeklyShipMoves: combinedShipMovesMap.length,
-      disguisedVessels: disguisedVessels.length,
-      milAircraft: milAircraft.length,
-      civAircraft: civAircraft.length,
-      usCarriers: usCarriers.length,
-      militaryBases: visibleMilitaryBaseAreas.length,
-      milMissileSiloFields: visibleMissileSiloFields.length,
-      reconSat: reconSatelliteMarkers.length || reconTleCount,
-      gpsJam: gpsJamCellCount,
-      ais: aisVessels.length,
-      shipping: visibleShipping.length,
-      cables: visibleCables.length,
-      oilPipelines: visibleOilPipelines.length,
-      gasPipelines: visibleGasPipelines.length,
-      subseaPipelines: visibleSubseaPipelines.length,
-      logisticsRisk: visibleStaticPoints.filter((p) => p.kind === "chokepoint" || p.kind === "logistics-hub").length,
-      crinkInfraPaths: crinkPaths,
-    };
-  }, [
-    aisVessels.length,
-    chinaTheaterIncidentMarkers,
-    civAircraft.length,
-    combinedMilitaryExercises.length,
-    conflictEventMarkers,
-    crinkInfraPathCountByCategory,
-    cyberEvents.length,
-    disguisedVessels.length,
-    electionEvents.length,
-    escalationVisible.length,
-    europeDroneIncidentMarkers.length,
-    visibleConflictZones.length,
-    data.disputes,
-    firmsCrossCheckMarkers.length,
-    gpsJamCellCount,
-    koreaMissileIncidentMarkers.length,
-    launchHazardZones.length,
-    layerPanelGdeltCounts,
-    militaryWarningZones.length,
-    milAircraft.length,
-    navareaFeatures.length,
-    newfeedsAttacks.length,
-    reconSatelliteMarkers.length,
-    reconTleCount,
-    combinedShipMovesMap.length,
-    reefWatch,
-    russiaStrikeIncidentMarkers.length,
-    telegramAlerts.length,
-    tzevaAdomActive.length,
-    ukmtoIncidents,
-    usCarriers.length,
-    visibleCables.length,
-    visibleFirmsFires.length,
-    visibleGasPipelines.length,
-    visibleMilitaryBaseAreas.length,
-    visibleMissileSiloFields.length,
-    visibleNeptunThreats.length,
-    visibleOilPipelines.length,
-    visibleShipping.length,
+  const osintCounts = useOsintLegendCounts({
     visibleStaticPoints,
-    visibleSubseaPipelines.length,
-  ]);
+    crinkInfraPathCountByCategory,
+    visibleFirmsFires,
+    conflictEventMarkers,
+    ukmtoIncidents,
+    navareaFeatures,
+    militaryWarningZones,
+    launchHazardZones,
+    combinedMilitaryExercises,
+    tzevaAdomActive,
+    visibleNeptunThreats,
+    russiaStrikeIncidentMarkers,
+    koreaMissileIncidentMarkers,
+    newfeedsAttacks,
+    europeDroneIncidentMarkers,
+    data,
+    visibleConflictZones,
+    firmsCrossCheckMarkers,
+    escalationVisible,
+    telegramAlerts,
+    layerPanelGdeltCounts,
+    cyberEvents,
+    electionEvents,
+    chinaTheaterIncidentMarkers,
+    reefWatch,
+    combinedShipMovesMap,
+    disguisedVessels,
+    milAircraft,
+    civAircraft,
+    usCarriers,
+    visibleMilitaryBaseAreas,
+    visibleMissileSiloFields,
+    reconSatelliteMarkers,
+    reconTleCount,
+    gpsJamCellCount,
+    aisVessels,
+    visibleShipping,
+    visibleCables,
+    visibleOilPipelines,
+    visibleGasPipelines,
+    visibleSubseaPipelines,
+  });
 
   // 속보·급변·Flash 알림음은 첫 터치 뒤에야 난다 — 브라우저가 모든 AudioContext를 잠가 둔다.
   // 두 소리 문맥(arrivalSound·spikeSound)을 한 자리에서 첫 제스처마다 깨워 둔다.
@@ -8808,330 +8719,51 @@ function GlobeDashboardView({
    * (2026-12-26 지시: "우측에 있는걸 하단부에 옮기고, 속보창만 우측에 남겨라")
    * 지구본이 이미 들고 있는 자료·열기 콜백을 그대로 넘긴다 — 새 요청 없음.
    */
-  const rightDockEntries = useMemo<RightDockEntry[]>(() => [
-              {
-                id: "front",
-                label: labelLanguage === "en" ? "Front" : "전선·육상",
-                title:
-                  labelLanguage === "en"
-                    ? `Front-line feed · ground military activity · ${feedCounts.front ?? 0}`
-                    : `전선 속보 · 육상 군사활동 · ${feedCounts.front ?? 0}건`,
-                count: feedCounts.front ?? 0,
-                content: (
-                  <SegmentedDockPanel
-                    lang={labelLanguage}
-                    active={frontView}
-                    onActiveChange={(id) => {
-                      if (!isFrontViewId(id)) return;
-                      setFrontView(id);
-                      const flags = dockLayerFlags("front", id, maritimeView);
-                      setNavalPanelOpen(flags.navalPanelOpen);
-                      setLandPanelOpen(flags.landPanelOpen);
-                    }}
-                    views={[
-                      {
-                        id: "front",
-                        label: labelLanguage === "en" ? "Front line" : "전선",
-                        count: feedCounts.front ?? 0,
-                        content: (
-                                <FeedDrawer
-                                  embedded
-                                  lang={labelLanguage}
-                                  signatures={feedSignatures}
-                                  counts={feedCounts}
-                                  renderTab={renderFeedTab}
-                                />
-                        ),
-                      },
-                      {
-                        id: "ground",
-                        label: labelLanguage === "en" ? "Ground" : "육상",
-                        content: (
-                          <LandActivityPanel
-                            lang={labelLanguage}
-                            compact={isPhoneUi}
-                            flush
-                            items={landActivity.items}
-                            allItems={landActivity.allItems}
-                            total={landActivity.totals?.items ?? landActivity.allItems.length}
-                            totals={landActivity.totals}
-                            sources={landActivity.sources}
-                            honesty={landActivity.honesty}
-                            status={landActivity.status}
-                            failedAt={landActivity.failedAt}
-                            continent={landContinent}
-                            group={landGroup}
-                            onContinentChange={setLandContinent}
-                            onGroupChange={setLandGroup}
-                            layerOn={landLayerOn}
-                            onToggleLayer={setLandLayerOn}
-                            selectedId={landSelectedId}
-                            onSelect={setLandSelectedId}
-                            markerSummary={landActivity.markerSummary}
-                            onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.6)}
-                            onRetry={() => void landActivity.refresh()}
-                          />
-                        ),
-                      },
-                    ]}
-                  />
-                ),
-              },
-              {
-                id: "quake",
-                label: labelLanguage === "en" ? "Energy·Quakes" : "에너지·지진",
-                title:
-                  labelLanguage === "en"
-                    ? "Energy facility earthquakes & thermal hotspots · US Geological Survey (USGS) · NASA Satellite Thermal"
-                    : "에너지 시설 지진·열점 이상 · 미 지질조사국(USGS) · 미 항공우주국(NASA) 위성 열점",
-                count:
-                  energyAnomalies.state.kind === "ok"
-                    ? energyAnomalies.state.anomalies.length
-                    : 0,
-                content: (
-                  <EnergyAnomalyPanel
-                    lang={labelLanguage}
-                    compact={isPhoneUi}
-                    state={energyAnomalies.state}
-                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
-                    onOpenAnomaly={(anomaly) =>
-                      openMapCardDetail(buildEnergyAnomalyDetail(anomaly, labelLanguage))
-                    }
-                    onOpenMajorQuake={(quake) =>
-                      openMapCardDetail(buildMajorQuakeDetail(quake, labelLanguage))
-                    }
-                  />
-                ),
-              },
-              {
-                id: "maritime",
-                label: labelLanguage === "en" ? "Maritime" : "해양",
-                title:
-                  labelLanguage === "en"
-                    ? "Vessel incidents · war-risk premium · sea state · five oceans"
-                    : "선박 사건 · 전쟁위험 보험료 · 해역 · 5대양",
-                content: (
-                  <SegmentedDockPanel
-                    lang={labelLanguage}
-                    active={maritimeView}
-                    onActiveChange={(id) => {
-                      if (!isMaritimeViewId(id)) return;
-                      setMaritimeView(id);
-                      const flags = dockLayerFlags("maritime", frontView, id);
-                      setNavalPanelOpen(flags.navalPanelOpen);
-                      setLandPanelOpen(flags.landPanelOpen);
-                    }}
-                    views={[
-                      {
-                        id: "ships",
-                        label: labelLanguage === "en" ? "Ships" : "선박",
-                        count: stackUnread > 0 ? stackUnread : incidentStackItems.length,
-                        content: (
-                          <IncidentStack
-                            embedded
-                            lang={labelLanguage}
-                            items={incidentStackItems}
-                            readIds={liveuaReadIds}
-                            unreadCount={stackUnread}
-                            selectedId={stackSelectedId}
-                            onSelect={(id) => {
-                              const picked =
-                                id != null
-                                  ? incidentStackItems.find((x) => x.id === id)
-                                  : undefined;
-                              if (!picked) {
-                                setStackSelectedId(id);
-                                return;
-                              }
-                              if (picked.source === "liveua") markLiveuaRead(picked.id);
-                              // 한 건을 누르면 큰 양피지로 — 좌표가 있으면 지도가 먼저 날아가 착지한 뒤
-                              // 펼침과 양피지가 함께 열린다(UKMTO·NGA·내 케이스 포함)
-                              flyThenOpen({
-                                coords: { lat: picked.lat, lng: picked.lng },
-                                altitude: 0.5,
-                                open: () => {
-                                  setStackSelectedId(picked.id);
-                                  setStackParchmentId(picked.id);
-                                },
-                              });
-                            }}
-                            onFocusVessel={(vessel) => handleAisSymbolSelect(vessel)}
-                            onMarkAllRead={markAllLiveuaRead}
-                            onOpenDossier={(id) => selectDeskItem(id)}
-                            onGoToLocation={(it) => {
-                              unifiedFlyTo(it.lat, it.lng, 0.5);
-                            }}
-                          />
-                        ),
-                      },
-                      {
-                        id: "insurance",
-                        label: labelLanguage === "en" ? "Insurance" : "보험료",
-                        content: (
-        <WarRiskStrip lang={labelLanguage} compact={isPhoneUi} flush />
-                        ),
-                      },
-                      ...(isPhoneUi
-                        ? []
-                        : [
-                            {
-                              id: "sea",
-                              label: labelLanguage === "en" ? "Sea state" : "해역",
-                              content: (
-                                  <SeaRegionPanel
-                                    embedded
-                                    lang={labelLanguage}
-                                    vessels={aisVessels}
-                                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.2)}
-                                  />
-                              ),
-                            },
-                          ]),
-                      {
-                        id: "oceans",
-                        label: labelLanguage === "en" ? "Oceans" : "5대양",
-                        count: navalActivity.counts?.total ?? 0,
-                        content: (
-                          <NavalActivityPanel
-                            lang={labelLanguage}
-                            compact={isPhoneUi}
-                            items={navalActivity.items}
-                            counts={navalActivity.counts}
-                            warningScan={navalActivity.warningScan}
-                            sources={navalActivity.sources}
-                            dataAsOf={navalActivity.dataAsOf}
-                            status={navalActivity.status}
-                            ocean={navalOcean}
-                            country={navalCountry}
-                            onOceanChange={setNavalOcean}
-                            onCountryChange={setNavalCountry}
-                            layerOn={navalLayerOn}
-                            onToggleLayer={setNavalLayerOn}
-                            onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 1.1)}
-                            onOpenItem={(item) =>
-                              openMapCardDetail(buildNavalActivityDetail(item, labelLanguage))
-                            }
-                            onRetry={() => void navalActivity.refresh()}
-                          />
-                        ),
-                      },
-                    ]}
-                  />
-                ),
-              },
-              {
-                id: "trend",
-                label: labelLanguage === "en" ? "Trends" : "동향",
-                title:
-                  labelLanguage === "en"
-                    ? "Conflict trends · coverage, monthly casualties, drones"
-                    : "충돌 추세 · 보도 빈도, 월간 사상자, 드론",
-                content: (
-        <ConflictTrendPanel lang={labelLanguage} compact={isPhoneUi} flush />
-                ),
-              },
-              {
-                id: "corridors",
-                label: labelLanguage === "en" ? "Corridors" : "회랑",
-                title:
-                  labelLanguage === "en"
-                    ? "Strategic corridors · CRINK axis links · BRI · DFC (text list)"
-                    : "전략 회랑 · CRINK 축 관계망 · BRI · DFC (텍스트 목록)",
-                content: (
-                  <CorridorTextPanel lang={labelLanguage} compact={isPhoneUi} flush />
-                ),
-              },
-              {
-                id: "outage",
-                label: labelLanguage === "en" ? "Blackout" : "차단",
-                title:
-                  labelLanguage === "en"
-                    ? "Country-wide internet blackout alerts · Georgia Tech IODA"
-                    : "국가 단위 인터넷 차단 경보 · 조지아텍 인터넷 차단 감시(IODA)",
-                content: (
-                  <InternetOutagePanel
-                    lang={labelLanguage}
-                    compact={isPhoneUi}
-                    onGoToLocation={(lat, lng) => unifiedFlyTo(lat, lng, 0.9)}
-                    onOpenOutage={(outage) =>
-                      openMapCardDetail(buildInternetOutageDetail(outage, labelLanguage))
-                    }
-                    onOpenCountry={(country) =>
-                      openMapCardDetail(buildBgpRoutingDetail(country, labelLanguage))
-                    }
-                  />
-                ),
-              },
-              {
-                id: "thinktank",
-                label: labelLanguage === "en" ? "Think" : "싱크탱크",
-                title:
-                  labelLanguage === "en"
-                    ? "Think tank analysis · CSIS, ISW, RUSI, Beyond Parallel and more"
-                    : "싱크탱크 분석 · CSIS·ISW·RUSI·비욘드 패러렐 등 연구기관 보고서",
-                content: <ThinkTankFeedPanel lang={labelLanguage} compact={isPhoneUi} />,
-              },
-              {
-                id: "filings",
-                label: labelLanguage === "en" ? "Filings·Arms" : "긴급공시·무기수출",
-                title:
-                  labelLanguage === "en"
-                    ? "US corporate filings (SEC EDGAR) · US arms sales notices (DSCA)"
-                    : "미 상장사 긴급공시(SEC EDGAR) · 미 해외 무기수출 공고(DSCA)",
-                content: (
-                  <SecDscaLivePanel
-                    lang={labelLanguage}
-                    sec={filingLive.sec}
-                    dsca={filingLive.dsca}
-                  />
-                ),
-              },
-  ], [
+  const rightDockEntries = useRightDockEntries({
     labelLanguage,
     feedCounts,
-    feedSignatures,
     frontView,
+    setFrontView,
     maritimeView,
+    setNavalPanelOpen,
+    setLandPanelOpen,
+    feedSignatures,
+    renderFeedTab,
     isPhoneUi,
     landActivity,
     landContinent,
     landGroup,
+    setLandContinent,
+    setLandGroup,
     landLayerOn,
+    setLandLayerOn,
     landSelectedId,
-    navalActivity,
-    navalOcean,
-    navalCountry,
-    navalLayerOn,
+    setLandSelectedId,
+    unifiedFlyTo,
     energyAnomalies,
-    aisVessels,
-    handleAisSymbolSelect,
+    openMapCardDetail,
+    setMaritimeView,
+    stackUnread,
     incidentStackItems,
     liveuaReadIds,
     stackSelectedId,
-    stackUnread,
-    selectDeskItem,
-    unifiedFlyTo,
-    flyThenOpen,
-    openMapCardDetail,
-    markLiveuaRead,
-    markAllLiveuaRead,
-    renderFeedTab,
-    filingLive.sec,
-    filingLive.dsca,
-    setFrontView,
-    setMaritimeView,
-    setNavalPanelOpen,
-    setLandPanelOpen,
-    setStackParchmentId,
     setStackSelectedId,
-    setLandContinent,
-    setLandGroup,
-    setLandLayerOn,
-    setLandSelectedId,
+    markLiveuaRead,
+    flyThenOpen,
+    setStackParchmentId,
+    handleAisSymbolSelect,
+    markAllLiveuaRead,
+    selectDeskItem,
+    aisVessels,
+    navalActivity,
+    navalOcean,
+    navalCountry,
     setNavalOcean,
     setNavalCountry,
+    navalLayerOn,
     setNavalLayerOn,
-  ]);
+    filingLive,
+  });
   const handleRightDockActiveChange = useCallback((id: string | null) => {
     const flags = dockLayerFlags(id, frontView, maritimeView);
     setNavalPanelOpen(flags.navalPanelOpen);
