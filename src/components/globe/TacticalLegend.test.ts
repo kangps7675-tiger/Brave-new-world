@@ -122,7 +122,7 @@ describe("전술창 우측 기둥 — 범례·시그널 데스크 버튼 겹침 
   });
 
   it("GlobeDashboard — 2키 우측 한 기둥은 전술 범례 → 확대/축소 → 시그널 데스크 → 속보 알림 순으로 한 flex column에 쌓는다", () => {
-    const src = read("src/components/GlobeDashboard.tsx");
+    const src = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"));
     const railAt = src.indexOf("data-right-rail");
     const railBlock = src.slice(railAt, src.indexOf("<TrackingToggles", railAt));
     // 전술 범례 슬롯이 우측 기둥 안, DeskInboxToggle 앞에 있다
@@ -141,7 +141,7 @@ describe("전술창 우측 기둥 — 범례·시그널 데스크 버튼 겹침 
   });
 
   it("GlobeDashboard — 고정 TacticalLegend는 수신함이 열렸을 때(deskInboxShown)만, 단독 MapZoomControl은 전술창에서 숨김", () => {
-    const src = read("src/components/GlobeDashboard.tsx");
+    const src = (read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"));
     expect(src).toContain('globeMode === "tactical" && deskInboxShown ? (');
     expect(src).toContain('globeMode !== "tactical" ? <MapZoomControl');
     // 예전 단독 고정 렌더(deskInboxShown 조건 없음)가 남아 있지 않다

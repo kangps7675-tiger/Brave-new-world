@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const dashboard = readFileSync(join(__dirname, "../GlobeDashboard.tsx"), "utf8");
+const dashboard = (readFileSync(join(__dirname, "../GlobeDashboard.tsx"), "utf8") + readFileSync(join(__dirname, "../globe/DashboardWatchers.tsx"), "utf8"));
 const globeView = readFileSync(join(__dirname, "../MapGlobeView.tsx"), "utf8");
 const observeLegend = readFileSync(join(__dirname, "ObserveLegend.tsx"), "utf8");
 

@@ -10,13 +10,13 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 
 describe("여행경보·수렴 경보 배선", () => {
   it("GlobeDashboard 가 긴급 배너·A4 문서 창 호스트를 최상단에 건다", () => {
-    const src = read("../GlobeDashboard.tsx");
+    const src = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     expect(src).toContain("TravelAdvisoryBeacon");
     expect(src).toContain("<TravelAdvisoryBeacon lang={labelLanguage} enabled />");
   });
 
   it("아래 유틸 줄(belowNav)에 조용한 여행경보 목록이 함께 선다", () => {
-    const src = read("../GlobeDashboard.tsx");
+    const src = (read("../GlobeDashboard.tsx") + read("../globe/DashboardWatchers.tsx"));
     expect(src).toContain("TravelAdvisoryNoticeListLive");
     expect(src).toContain("<TravelAdvisoryNoticeListLive lang={labelLanguage} />");
     expect(src).toContain("<TraderWatchlistStrip lang={labelLanguage} variant=\"desktop\" news={liveDeskItems} />");

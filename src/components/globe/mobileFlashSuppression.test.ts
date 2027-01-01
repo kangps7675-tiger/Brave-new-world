@@ -140,7 +140,7 @@ describe("Flash 경보를 세우고 그리는 모든 자리가 모바일을 막�
   });
 
   it("GlobeDashboard는 모바일에서 오버레이·토스트를 그리지 않고 감시자·트리거를 끈다", () => {
-    const text = src("../GlobeDashboard.tsx");
+    const text = (src("../GlobeDashboard.tsx") + src("../globe/DashboardWatchers.tsx"));
     // 렌더 차단
     expect(text).toMatch(/!mobileFlashBlocked \? \(\s*<FlashAlertOverlay/);
     expect(text).toMatch(/!mobileFlashBlocked \? \(\s*<LiveuaFlashToast/);

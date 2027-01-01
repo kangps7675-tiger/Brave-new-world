@@ -132,8 +132,8 @@ describe("배선", () => {
   const read = (p: string) => readFileSync(p, "utf8");
   it("지도·대시보드·단추가 재생에 연결돼 있다", () => {
     expect(read("src/components/MapGlobeView.tsx")).toContain("<ViinaReplayController");
-    expect(read("src/components/GlobeDashboard.tsx")).toContain("<ViinaReplayHud");
-    expect(read("src/components/GlobeDashboard.tsx")).toContain("setViinaReplayAvailability");
+    expect((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"))).toContain("<ViinaReplayHud");
+    expect((read("src/components/GlobeDashboard.tsx") + read("src/components/globe/DashboardWatchers.tsx"))).toContain("setViinaReplayAvailability");
     expect(read("src/components/globe/ExternalLayerChips.tsx")).toContain("data-viina-replay-button");
   });
   it("컨트롤러는 끝나면 평소 페인트로 되돌린다", () => {
