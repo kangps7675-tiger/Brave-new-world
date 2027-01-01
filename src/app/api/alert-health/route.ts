@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { assessAlertHealth } from "@/lib/alertHealth";
 import { enforceIpRateLimit, RATE_PRESETS } from "@/lib/apiRateLimit";
 import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
-import { probeNewsSnapshots } from "@/lib/news/d1NewsSnapshots";
+import { readNewsStreamFromD1 } from "@/lib/news/d1NewsSnapshots";
 import { newsCacheKey } from "@/lib/news/newsStreamService";
 import { getPipelineHealth } from "@/lib/pipelineHealth";
 
@@ -15,9 +15,13 @@ export async function GET(request: Request) {
   if (limited) return limited;
 
   try {
-    const [health, news] = await Promise.all([getPipelineHealth(), probeNewsSnapshots()]);
-    const newsFetchedAt = news.keys?.[newsCacheKey(undefined, "ko")] ?? null;
-    const reasons = assessAlertHealth({ health, newsFetchedAt, nowMs: Date.now() });
+    const [health, news] = await Promise.all([
+      getPipelineHealth(),
+      readNewsStreamFromD1(newsCacheKey(undefined, "ko")),
+    ]);
+    const newsFetchedAt = news?.payload.fetchedAt ?? null;
+    const articleDates = news ? [...news.payload.verified, ...news.payload.stateMedia].map((item) => item.pubDate) : [];
+    const reasons = assessAlertHealth({ health, newsFetchedAt, articleDates, nowMs: Date.now() });
     const ok = reasons.length === 0;
     return NextResponse.json(
       { ok, reasons, newsFetchedAt },
