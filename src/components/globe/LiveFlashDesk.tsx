@@ -126,10 +126,10 @@ export {
   type DeskSignalCategory,
 } from "@/lib/liveDesk/deskMeta";
 
-/** 속보 탭 목록의 한 묶음 — 예측시장 연동 묶음 또는 분류 갈래 */
+/** 목록의 한 묶음 — 시그널 갈래는 분류 묶음, 속보 갈래는 머리글 없는 한 줄기(`cat: null`)다 */
 type DeskListGroup = {
   key: string;
-  cat: DeskGroupId;
+  cat: DeskGroupId | null;
   items: StackItem[];
 };
 
@@ -518,6 +518,20 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       if (feedKind === "signal") return true;
       return signalCategory === "all" || (signalCategoryById.get(it.id) ?? "macro") === signalCategory;
     };
+    // 속보 갈래는 분류·판정으로 갈라 세우지 않고 들어온 순서 그대로 한 줄기로 쌓는다(2027-01-02, 필성 지시)
+    if (feedKind === "flash") {
+      // 예측시장 연동 묶음은 맨 위에 그대로 두고(적은 수), 나머지를 한 줄기로 쌓는다
+      const pinnedGroup = groups
+        .filter((g) => g.cat === PINNED_MARKET_GROUP)
+        .map((g) => ({ key: String(g.cat), cat: g.cat, items: g.items.filter(match) }))
+        .filter((g) => g.items.length > 0);
+      const stream = groups
+        .filter((g) => g.cat !== PINNED_MARKET_GROUP)
+        .flatMap((g) => g.items)
+        .filter(match)
+        .sort((a, b) => b.at - a.at);
+      return [...pinnedGroup, ...(stream.length > 0 ? [{ key: "stream", cat: null, items: stream }] : [])];
+    }
     return groups
       .map((g) => ({ key: String(g.cat), cat: g.cat, items: g.items.filter(match) }))
       .filter((g) => g.items.length > 0);
@@ -1183,6 +1197,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             const headLabel = g.cat ? (en ? CAT_LABEL[g.cat].en : CAT_LABEL[g.cat].ko) : "";
             return (
               <div key={g.key} data-flash-bucket={g.cat}>
+                {g.cat ? (
                 <p
                   className="sticky top-0 z-10 flex items-baseline gap-1.5 border-b px-3 py-1 font-mono text-micro uppercase tracking-[0.14em]"
                   style={{ borderColor: TERM_LINE, color: TERM_MUTED, background: TERM_RAISED }}
@@ -1197,6 +1212,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                     </span>
                   ) : null}
                 </p>
+                ) : null}
                 <div>
                   {items.map((it) => {
                     const c = deskCategory(it, shipIds.has(it.id));
