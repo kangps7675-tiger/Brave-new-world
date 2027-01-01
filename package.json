@@ -195,7 +195,7 @@
     "@capacitor/ios": "8.7.1",
     "@capacitor/splash-screen": "8.0.2",
     "@deck.gl/core": "^9.4.2",
-    "@deck.gl/geo-layers": "^9.4.2",
+    "@deck.gl/geo-layers": "^10.0.0",
     "@deck.gl/mapbox": "^9.4.2",
     "@deck.gl/mesh-layers": "^9.4.2",
     "@google/earthengine": "^1.7.57",
