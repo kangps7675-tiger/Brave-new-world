@@ -8,7 +8,7 @@ CrossCheckGlobe 운영(`https://www.crosscheckglobe.com`)을 배포한 뒤 **누
 
 | 무엇 | 실제 파일·경로 | 어떻게 도나 |
 |---|---|---|
-| dev → main | `.github/workflows/promote-dev-to-main.yml` | 매시 2분(`cron: "2 * * * *"`)에 main을 dev로 fast-forward 또는 병합. Actions 탭에서 손으로도 실행 가능(`dev_wins`, `deploy_now` 입력). |
+| dev → main | `.github/workflows/promote-dev-to-main.yml` | 매시 2분(`cron: "2 * * * *"`)에 main을 dev로 fast-forward 또는 병합. Actions 탭에서 손으로도 실행 가능(`dev_wins`, `deploy_now` 입력). dev 커밋의 CI(ci.yml)가 성공해야 올라가고, 결과가 dev와 README.md 말고 다르면 멈춘다. |
 | Vercel 운영 배포 | `.github/workflows/vercel-hourly-deploy.yml` | 매시 7분(`cron: "7 * * * *"`)에 main을 보고, 태그 `deploy/vercel-production` 뒤로 앱 코드가 바뀌었을 때만 Vercel 배포 훅(`VERCEL_PRODUCTION_DEPLOY_HOOK`)을 부른다. `force`를 켜면 바뀐 게 없어도 바로 배포. `vercel.json`에서 main 자동 배포는 꺼져 있어 이 훅이 운영 배포의 유일한 입구다. |
 | dev 미리보기 | `.github/workflows/dev-preview.yml` | 손으로 실행(workflow_dispatch)할 때만 `VERCEL_DEV_DEPLOY_HOOK`으로 dev 빌드를 부른다. 주소: `https://brave-new-world-git-dev-kangps7675-6068s-projects.vercel.app` (Vercel 로그인 계정만 열림). |
 | 인제스트 워커 | `.github/workflows/deploy-ingest.yml` | main에 `workers/cron-ingest/**`, `drizzle/**`, `src/lib/**`, `wrangler.ingest.toml`, `package.json`, `package-lock.json` 중 하나가 바뀌어 머지되면 **D1 원격 마이그레이션을 먼저 적용한 뒤** 워커 `conflict-view-ingest`를 배포한다. 손으로는 Actions → `Deploy ingest worker` → Run workflow. |

@@ -50,21 +50,30 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      # main에는 아직 스크립트가 없을 수 있어, 이 워크플로가 실행된 커밋(기본 브랜치 dev)에서 꺼내 쓴다.
+      - name: 올릴 dev 커밋 고정 · CI 성공 확인
+        id: gate
+        run: |
+          git fetch origin +refs/heads/dev:refs/remotes/origin/dev +refs/heads/main:refs/remotes/origin/main
+          DEV=$(git rev-parse origin/dev)
+          if git merge-base --is-ancestor "$DEV" origin/main; then
+            echo "::notice title=올릴 것 없음::dev의 변경은 이미 main에 다 들어 있습니다."
+            exit 0
+          fi
+          echo "sha=$DEV" >> "$GITHUB_OUTPUT"
+          git show "$GITHUB_SHA:scripts/check-dev-ci.mjs" > "$RUNNER_TEMP/check-dev-ci.mjs"
+          DEV_SHA="$DEV" node "$RUNNER_TEMP/check-dev-ci.mjs"
+
       - name: dev를 main에 합치기
         id: merge
+        if: steps.gate.outputs.verdict == 'allow'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin +refs/heads/dev:refs/remotes/origin/dev +refs/heads/main:refs/remotes/origin/main
           MAIN=$(git rev-parse origin/main)
-          DEV=$(git rev-parse origin/dev)
+          DEV="${{ steps.gate.outputs.sha }}"
           echo "main: $MAIN"
           echo "dev:  $DEV"
-          if git merge-base --is-ancestor "$DEV" "$MAIN"; then
-            echo "::notice title=올릴 것 없음::dev의 변경은 이미 main에 다 들어 있습니다."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           if git merge-base --is-ancestor "$MAIN" "$DEV"; then
             echo "main을 dev로 앞당깁니다(fast-forward)."
             git merge --ff-only "$DEV"
@@ -84,6 +93,13 @@ jobs:
               NEW=$(git commit-tree "${DEV}^{tree}" -p "$MAIN" -p "$DEV" -m "dev를 main으로 올린다 (dev 내용 기준)")
               git reset --hard "$NEW"
             fi
+          fi
+          # CI를 통과한 dev와 내용이 같아야 올린다. README 봇이 main에만 커밋하는 README.md 차이만 허용한다.
+          EXTRA=$(git diff --name-only "$DEV" HEAD -- . ':(exclude)README.md')
+          if [ -n "$EXTRA" ]; then
+            echo "$EXTRA" | head -30 | sed 's/^/  - /'
+            echo "::error title=검증 안 된 내용::올리려는 결과가 CI를 통과한 dev와 다릅니다. main에만 있는 변경을 dev에 먼저 반영하세요."
+            exit 1
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "new_main=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
