@@ -246,6 +246,7 @@ import { resolveWebglSupport } from "@/lib/webglSupport";
 import { reloadPreservingGlobeSession } from "@/lib/sessionAutoReload";
 import { StrikeFlashOverlay } from "@/components/globe/StrikeFlashOverlay";
 import { ViinaReplayController } from "@/components/globe/ViinaReplayController";
+import { GlobeFxLayer } from "@/components/globe/GlobeFxLayer";
 import { VerdictUpgradeRings } from "@/components/globe/VerdictUpgradeRings";
 import {
   blocFeatureFromMapProps,
@@ -6909,6 +6910,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
         <VerdictUpgradeRings enabled={!ultraLite} />
         <ViinaReplayController enabled />
+        <GlobeFxLayer enabled lite={liteMode} />
       </Map>
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />

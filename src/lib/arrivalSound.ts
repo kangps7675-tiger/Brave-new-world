@@ -272,6 +272,44 @@ export function playArrivalVoice(
 }
 
 /**
+ * 경보급 속보가 지구본에 찍힐 때 나는 아주 짧은 위치 소리 — 사건의 경도에 따라 왼쪽·오른쪽으로 치우친다.
+ * 음소거·모바일·잠긴 문맥·첫 진입 유예는 다른 경보음과 같은 문을 쓴다. 0.14초, 음량 0.05.
+ */
+export function playFxPanPing(pan: number, nowMs: number = Date.now()): boolean {
+  if (isMobileAudioBlocked()) return false;
+  if (isEntrySoundGraceActive(nowMs)) return false;
+  if (!canSound(nowMs)) return false;
+  const ctx = liveContext();
+  if (!ctx) return false;
+  try {
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, t0);
+    osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.12);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.05, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+    osc.connect(gain);
+    if (typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, pan));
+      gain.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      gain.connect(ctx.destination);
+    }
+    osc.start(t0);
+    osc.stop(t0 + 0.16);
+    lastPlayedAt = nowMs;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 판정 승급음 — 배지가 올라간 순간 도장 소리를 낸다. 음소거·모바일·잠긴 문맥은 `playArrivalVoice`와 같은 문을 쓴다.
  * 쿨다운은 두지 않는다. 같은 순간에 여러 건이 오르는 일은 화면 쪽 대기열이 한 건씩 세운다.
  */

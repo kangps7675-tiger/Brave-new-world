@@ -211,6 +211,7 @@ import { DEEP_REPORT_OPEN_EVENT } from "@/lib/deepReportOpen";
 import { GLOBE_LAYER_OPEN_EVENT, globeLayerPatch, type GlobeLayerOpenDetail } from "@/lib/globeLayerOpen";
 import { FlashArrivalWatcher } from "@/components/globe/FlashArrivalWatcher";
 import { emitFlashArrivalEvents, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
+import { emitGlobeFxArrivals } from "@/lib/globeFx/arrivals";
 import { capDeskItemsByKind, deskFeedKind } from "@/lib/liveDesk/deskKind";
 import { accumulateFlashDeskItems, buildFlashDeskItems } from "@/lib/liveDesk/flashDeskFeed";
 import { DESK_MAX_ROWS } from "@/lib/liveDesk/progressiveRows";
@@ -1839,6 +1840,8 @@ function GlobeDashboardView({
     );
     deskArrivalSeenRef.current = state.seen;
     if (state.initial || state.fresh.length === 0) return;
+    // 지구본 위 충격파·불꽃 — 좌표가 있는 새 건만(속보·시그널 모두). 대시보드는 쓰기만 하고 다시 그려지지 않는다
+    emitGlobeFxArrivals(deskItems.filter((it) => state.fresh.includes(it.id)));
     // 「새 속보」 칩은 속보 갈래(RSS·NewFeeds)가 새로 올라올 때만 날린다. 시그널(전선·UKMTO 등)은
     // 자주 들어와서 칩이 계속 날면 속보와 구분이 안 된다 — 시그널은 탭의 점으로만 알린다(2026-12-28).
     const freshFlash = deskItems.filter(

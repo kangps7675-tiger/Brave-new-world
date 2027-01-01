@@ -2755,6 +2755,29 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
   animation: cv-legend-count-pop 150ms ease-out;
 }
 
+/* LIVE 표시 점: 1.6초마다 숨 쉰다(opacity·transform만). 모션 줄이기에서는 멈춘 채 켜져 있다. */
+@keyframes cv-live-dot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.7);
+    opacity: 0.45;
+  }
+}
+
+.cv-live-dot {
+  animation: cv-live-dot 1600ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-live-dot {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cv-legend-roll,
   .cv-legend-count-pop {
@@ -2940,6 +2963,13 @@ html.map-moving .neptun-threat-marker--flying .neptun-threat-marker__ring {
     opacity: 1;
     transform: translate3d(0, -8px, 0);
     box-shadow: inset 0 0 0 1px var(--desk-arrival-ink), inset 0 0 10px 0 var(--desk-arrival-glow);
+    background-color: transparent;
+  }
+  /* 스프링: 내려앉으며 살짝 눌렸다가 제자리로 돌아온다 (2027-01-02 지구본 동적 연출) */
+  78% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0);
+    box-shadow: inset 0 0 0 0 transparent, inset 0 0 0 0 transparent;
     background-color: transparent;
   }
   100% {

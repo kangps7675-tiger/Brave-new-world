@@ -23,7 +23,7 @@ export function ViinaReplayHudView({ state, en }: { state: ViinaReplayState; en:
     >
       <div className="flex items-center gap-3">
         <span className="font-mono text-micro uppercase tracking-wider text-cv-text-3">{en ? "VIINA replay" : "VIINA 재생"}</span>
-        <span className="font-mono text-sm font-semibold text-cv-text" data-viina-replay-day>
+        <span key={day} className="cv-legend-roll font-mono text-xl font-semibold tabular-nums text-cv-text" data-viina-replay-day>
           {day}
         </span>
         <span className="font-mono text-micro text-cv-text-3">

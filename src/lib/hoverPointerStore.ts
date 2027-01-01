@@ -55,6 +55,11 @@ export function setHoverGlobeCoords(next: HoverGlobeCoords | null): void {
   emit();
 }
 
+/** 지금 마우스 자리의 위경도(구독 없이 한 번 읽기) */
+export function getHoverGlobeCoords(): HoverGlobeCoords | null {
+  return coords;
+}
+
 export function useHoverPointer(): HoverPointer | null {
   return useSyncExternalStore(subscribeHoverStore, () => pointer, () => null);
 }
