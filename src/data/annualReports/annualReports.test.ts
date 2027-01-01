@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANNUAL_REPORTS, getAnnualReport } from "./index";
+import { ANNUAL_REPORTS, getAnnualReport, reportCadence, reportsByCadence } from "./index";
 import { CFR_PPS_2027 } from "./cfrPps2027";
 
 describe("연례 보고서 노트 자료", () => {
@@ -92,7 +92,7 @@ describe("지도 좌표", () => {
 });
 
 describe("격자가 없는 보고서 4편", () => {
-  const others = ANNUAL_REPORTS.filter((r) => r.id !== CFR_PPS_2027.id);
+  const others = ANNUAL_REPORTS.filter((r) => r.id !== CFR_PPS_2027.id && reportCadence(r) === "annual");
 
   it("4편이 더해졌고 격자·지난해판 칸이 비어 있다", () => {
     expect(others.map((r) => r.id)).toEqual(["odni-ata-2026", "uscc-annual-2026", "sipri-yearbook-2026", "usgs-mcs-2026"]);
@@ -134,5 +134,25 @@ describe("격자가 없는 보고서 4편", () => {
     for (const r of ANNUAL_REPORTS) {
       expect(r.notes.some((n) => n.section === "stance")).toBe(false);
     }
+  });
+});
+
+describe("월례 기획보고서 갈래", () => {
+  it("연례·월례 두 갈래로 나뉘고 월례에 CSIS 워게임 노트가 있다", () => {
+    const groups = reportsByCadence();
+    expect(groups.map((g) => g.cadence)).toEqual(["annual", "monthly"]);
+    expect(groups[0]!.reports.length).toBe(5);
+    expect(groups[1]!.reports.map((r) => r.id)).toEqual(["csis-first-battle-2023"]);
+    // 갈래를 비운 보고서는 연례로 센다
+    expect(reportCadence(CFR_PPS_2027)).toBe("annual");
+  });
+
+  it("CSIS 노트는 요약만 읽었다는 한계와 모의 전쟁이 예측이 아니라는 한계를 적는다", () => {
+    const r = getAnnualReport("csis-first-battle-2023")!;
+    expect(r.notes.some((n) => n.id === "scope-of-read")).toBe(true);
+    expect(r.notes.some((n) => n.id === "not-inevitable")).toBe(true);
+    expect(r.contingencies).toEqual([]);
+    expect(r.notes.every((n) => n.section !== "stance")).toBe(true);
+    for (const step of r.method) expect(step.pdfPage).toBeLessThanOrEqual(r.pdfPages);
   });
 });

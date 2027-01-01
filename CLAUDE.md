@@ -723,6 +723,13 @@ USNI 주간 트래커는 배치 중인 함만 싣는다. 그래서 자동 갱신
 - `applyTerrainViewPatch`(`osintVisualHierarchy.ts`)가 지형 패치에 더해, 기기가 되면(`!ultraLite && deviceFitsExtras()`) 구름을 켠다. 약한 기기·초경량은 새로 켜지 않고, 사용자가 켜 둔 구름도 끄지 않는다. 지형에서 인텔로 돌아오면 관측 패치가 다시 구름을 끈다.
 - 한계: 코드로만 확인했고 화면은 못 봤다. 필성 PC(UHD 620)는 약한 기기라 자동으로는 안 켜지고 하단 체크 줄에서 직접 켜야 한다. 구름 레이어 상한(30) 때문에 다른 레이어가 많으면 구름이 먼저 빠질 수 있다.
 
+## 심층 「연·월례보고서」 — 연례 보고서와 월례 기획보고서 두 갈래 (2027-01-02, 필성 지시)
+
+필성 「연례보고서를 연·월례보고서로 바꾸고 그 안에 카테고리 두개로 나누고 월례보고서도 같이 보여주는걸로」.
+- 심층 보고서 사이드바 탭 이름이 「연·월례보고서」(영어 Annual & monthly)이고, 안의 카드 목록이 「연례 보고서」·「월례 기획보고서」 두 갈래로 나뉜다(`DeepAnnualReportList`, `data-deep-cadence`). 보고서함 선반(`AnnualReportShelf`)도 같은 두 갈래다. 갈래는 `AnnualReport.cadence`(`annual`·`monthly`, 비우면 annual)이고 목록·이름은 `reportsByCadence`·`CADENCE_LABELS`(`src/data/annualReports/index.ts`)다. 데이터 이름 `ANNUAL_REPORTS`는 그대로다.
+- 월례 쪽 첫 노트는 CSIS 「The First Battle of the Next War」(`csisFirstBattle2023.ts`, 2023-01, 대만 침공 워게임)다. PDF 165쪽 중 요약 5쪽(PDF 7~11쪽)만 읽었고 인용 7건은 `verify-annual-report-quotes.py`로 원문과 맞춰 봤다. 「월례」는 실제 매달 나오는 시리즈가 아니라 연례가 아닌 기획·단행 보고서를 모으는 갈래이고, 그래서 2023년 보고서도 들어 있다. 표지 이미지·CSIS 로고는 쓰지 않았다.
+- 한계: 화면은 못 봤다. 월례 갈래는 1편뿐이라 새 보고서를 더할 때마다 사람이 읽고 써야 한다(자동 수집 없음). 본문 6개 장과 사상자 수치는 읽지 않았다.
+
 ## 새 기능·레이어 추가 기준 (2026-10-17)
 
 새 레이어·패널·모드는 **케이스 파일(기사 확인)의 증거 또는 판정에 연결될 때만** 노출한다.
