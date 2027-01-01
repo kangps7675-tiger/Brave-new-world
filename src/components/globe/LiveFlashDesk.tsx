@@ -1,7 +1,9 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { countUnread, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
+import { countUnread, getFlashReadSet, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
+import { pushFlashShelf } from "@/lib/flashReadShelf";
+import { prefersReducedMotion } from "@/hooks/useReducedMotion";
 import { flashDeskKeyAction, nextCardIndex } from "@/lib/flashDeskKeys";
 import { shouldIgnoreHudHideKey } from "@/lib/hudHide";
 import type { LabelLanguage } from "@/lib/layerPrefs";
@@ -171,6 +173,8 @@ function greyzoneTone(sig: AllianceGreyzoneSignal): { border: string; color: str
 
 /** 이 시간 안에 속보에 NEW 표시를 단다 (지나면 저절로 사라진다) */
 const NEW_WINDOW_MS = 30 * 60_000;
+/** 읽은 카드가 아래로 떨어지는 시간(ms) — globals.css의 desk-card-fall 길이와 같게 둔다 */
+const DESK_FALL_MS = 320;
 const ARRIVE_STAGGER_MS = 70;
 const ARRIVE_STAGGER_MAX = 6;
 
@@ -494,17 +498,30 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return out;
   }, [sorted, signalCategoryById, kindById]);
 
+  const readIds = useFlashReadSet();
+  /** 방금 읽어 아래로 떨어지는 중인 카드 — 모션이 끝나면 목록에서 빠지고 하단 서랍 「속보」 탭에 쌓인다 */
+  const [falling, setFalling] = useState<ReadonlySet<string>>(() => new Set());
+  const fallTimersRef = useRef<Map<string, number>>(new Map());
+  /** 우측 목록에서 치울 카드 — 읽은 카드에서 지금 떨어지는 중인 것만 뺀다 */
+  const shelvedIds = useMemo<ReadonlySet<string>>(() => {
+    if (falling.size === 0) return readIds;
+    const out = new Set<string>();
+    for (const id of readIds) if (!falling.has(id)) out.add(id);
+    return out;
+  }, [readIds, falling]);
+
   /** 갈래(속보/시그널)와 카테고리 칩에 맞춘 묶음 — 예측시장 연동 묶음 맨 위 + 분류 갈래 */
   const listGroups: DeskListGroup[] = useMemo(() => {
     const match = (it: StackItem) => {
       if (kindById.get(it.id) !== feedKind) return false;
+      if (shelvedIds.has(it.id)) return false;
       if (feedKind === "signal") return true;
       return signalCategory === "all" || (signalCategoryById.get(it.id) ?? "macro") === signalCategory;
     };
     return groups
       .map((g) => ({ key: String(g.cat), cat: g.cat, items: g.items.filter(match) }))
       .filter((g) => g.items.length > 0);
-  }, [groups, feedKind, signalCategory, signalCategoryById, kindById]);
+  }, [groups, feedKind, signalCategory, signalCategoryById, kindById, shelvedIds]);
   /** 지금 갈래에서 그릴 카드를 화면 순서대로 편 목록 — 번역 범위와 장수 계산이 이 순서를 따른다 */
   const listItems = useMemo(() => listGroups.flatMap((g) => g.items), [listGroups]);
   const listCount = useMemo(() => listGroups.reduce((n, g) => n + g.items.length, 0), [listGroups]);
@@ -743,14 +760,40 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   const [visibleRows, setVisibleRows] = useState(DESK_INITIAL_ROWS);
   /** 화면에 펼치는 장수 상한 — 최신 100장까지(2026-12-26 지시). 번역 범위도 이 상한을 넘지 않는다 */
   const totalRows = capDeskRows(listCount);
-  const readIds = useFlashReadSet();
   const unreadCount = useMemo(() => countUnread(sorted.map((it) => it.id), readIds), [sorted, readIds]);
   const selectAndMarkRead = useCallback(
-    (id: string) => {
-      markFlashRead(id);
-      onSelect(id);
+    (it: StackItem) => {
+      const firstRead = !getFlashReadSet().has(it.id);
+      if (firstRead && !prefersReducedMotion()) {
+        setFalling((prev) => new Set(prev).add(it.id));
+        const timers = fallTimersRef.current;
+        const old = timers.get(it.id);
+        if (old != null) window.clearTimeout(old);
+        timers.set(
+          it.id,
+          window.setTimeout(() => {
+            timers.delete(it.id);
+            setFalling((prev) => {
+              if (!prev.has(it.id)) return prev;
+              const next = new Set(prev);
+              next.delete(it.id);
+              return next;
+            });
+          }, DESK_FALL_MS),
+        );
+      }
+      markFlashRead(it.id);
+      pushFlashShelf(it);
+      onSelect(it.id);
     },
     [onSelect],
+  );
+  useEffect(
+    () => () => {
+      for (const t of fallTimersRef.current.values()) window.clearTimeout(t);
+      fallTimersRef.current.clear();
+    },
+    [],
   );
   const deskRef = useRef<HTMLElement | null>(null);
   // j/k 카드 이동 · s 별표. 입력 중이거나 이 창이 가려져 있으면 듣지 않는다
@@ -1120,6 +1163,15 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
               }
             />
           ) : null}
+          {!loading && listCount === 0 && feedKind === "flash" && signalCategory === "all" && kindIds.flash.length > 0 ? (
+            <DeskEmpty
+              text={
+                en
+                  ? "You have read every flash here. Read ones are in the bottom drawer, Flash tab."
+                  : "여기 있던 속보를 모두 읽었습니다. 읽은 속보는 하단 서랍의 「속보」 탭에 있습니다."
+              }
+            />
+          ) : null}
           {!loading && listCount === 0 && feedKind === "flash" && signalCategory === "all" && sorted.length === 0 ? (
             <DeskEmpty text={en ? "No flash yet. New ones arrive at the top as they come in." : "아직 속보가 없습니다. 새 소식이 오면 위에 쌓입니다."} />
           ) : null}
@@ -1199,7 +1251,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                     return (
                       <div
                         key={it.id}
-                        className={`border-b ${landed ? "desk-card-arrival" : ""}`}
+                        className={`border-b ${landed ? "desk-card-arrival" : ""} ${falling.has(it.id) ? "desk-card-fall" : ""}`}
                         data-desk-arrival={arrivalTone ?? undefined}
                         style={
                           {
@@ -1220,7 +1272,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                         <div className="group flex items-stretch">
                           <button
                             type="button"
-                            onClick={() => selectAndMarkRead(it.id)}
+                            onClick={() => selectAndMarkRead(it)}
                             aria-current={on}
                             data-flash-card
                             data-flash-read={readIds.has(it.id) ? "1" : undefined}
