@@ -45,7 +45,8 @@ describe("하단 뉴스 시트는 memo 경계로 감싸고, 넘기는 콜백·�
     expect(dashboard).toContain("const handleIntelFlyTo = useStableCallback(");
     expect(dashboard).toContain("const handleGdeltAlertSelect = useStableCallback(");
     expect(dashboard).toContain("const intelSheetCloseStable = useStableCallback(");
-    expect(dashboard).toContain("const rightDockEntries = useMemo<RightDockEntry[]>(() => [");
+    expect(dashboard).toContain("const rightDockEntries = useRightDockEntries({");
+    expect(read("src/components/globe/hooks/useRightDockEntries.tsx")).toContain("useMemo<RightDockEntry[]>(() => [");
     expect(dashboard).toContain("const renderFeedTab = useCallback(");
     expect(dashboard).toContain("const openDeskItemFromEventLink = useStableCallback(");
   });

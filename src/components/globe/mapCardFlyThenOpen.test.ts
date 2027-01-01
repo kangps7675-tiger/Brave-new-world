@@ -83,12 +83,13 @@ describe("에너지 시설 이상 카드 — 상세 창이 연결되면 비행 �
 describe("지도 카드 클릭 → 날아간 뒤 정지 → 창 (연결 확인)", () => {
   it("GlobeDashboard가 패널·마커에 같은 상세 창과 시퀀스를 넘긴다", () => {
     const src = read("src/components/GlobeDashboard.tsx");
+    const dock = read("src/components/globe/hooks/useRightDockEntries.tsx");
     // 패널 카드 → 상세 창(내용은 lib/mapCardDetail이 만든다)
-    expect(src).toContain("openMapCardDetail(buildEnergyAnomalyDetail(anomaly, labelLanguage))");
-    expect(src).toContain("openMapCardDetail(buildMajorQuakeDetail(quake, labelLanguage))");
-    expect(src).toContain("openMapCardDetail(buildNavalActivityDetail(item, labelLanguage))");
-    expect(src).toContain("openMapCardDetail(buildInternetOutageDetail(outage, labelLanguage))");
-    expect(src).toContain("openMapCardDetail(buildBgpRoutingDetail(country, labelLanguage))");
+    expect(dock).toContain("openMapCardDetail(buildEnergyAnomalyDetail(anomaly, labelLanguage))");
+    expect(dock).toContain("openMapCardDetail(buildMajorQuakeDetail(quake, labelLanguage))");
+    expect(dock).toContain("openMapCardDetail(buildNavalActivityDetail(item, labelLanguage))");
+    expect(dock).toContain("openMapCardDetail(buildInternetOutageDetail(outage, labelLanguage))");
+    expect(dock).toContain("openMapCardDetail(buildBgpRoutingDetail(country, labelLanguage))");
     expect(src).toContain("<MapCardDetailParchment");
     // 지도 마커 → 같은 창
     expect(src).toContain("openEnergyAnomalyDetail,");
@@ -161,7 +162,7 @@ describe("지도 카드 클릭 → 날아간 뒤 정지 → 창 (연결 확인)"
   });
 
   it("선박 사건(UKMTO 포함) 카드는 착지 뒤에 펼침과 양피지가 함께 열린다", () => {
-    const src = read("src/components/GlobeDashboard.tsx");
+    const src = read("src/components/globe/hooks/useRightDockEntries.tsx");
     const i = src.indexOf("const picked =\n                                id != null");
     expect(i).toBeGreaterThan(-1);
     const block = src.slice(i, i + 1400);
