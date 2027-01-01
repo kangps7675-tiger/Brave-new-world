@@ -139,7 +139,9 @@ import { type FeedTabId } from "@/lib/feedDrawer/tabs";
 import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { ModeSelectorDropdown } from "@/components/globe/ModeSelectorDropdown";
+import { ModeTransitionHud } from "@/components/globe/ModeTransitionHud";
 import { globeModeBasemap, globeModePatch, missingSignalLayers, recommendModeForSignal, type GlobeModeId } from "@/lib/globeModes";
+import { regionAutoZoomPending, syncRegionZoomPrevForModePreset } from "@/lib/globeRegionAutoZoom";
 import { isModeSurfaceVisible } from "@/lib/modeVisibility";
 import { rememberGlobeMode, resolveInitialGlobeMode } from "@/lib/globeModePref";
 import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
@@ -1995,6 +1997,15 @@ function GlobeDashboardView({
         if (current[key] === value) continue;
         setPref(key as keyof LayerPrefs, value);
       }
+      // 모드 프리셋이 우크라 전선·NEPTUN을 켜는 것은 사용자가 레이어 칩을 누른 것이 아니다 —
+      // 직전 상태를 프리셋 값으로 미리 맞춰, 전환 뒤 false→true 차이로 우크라 상공에 자동 확대되지 않게 한다.
+      // (2027-01-01 제보: 2 예측 → 3 전황 버튼 클릭 시 우크라이나 상공으로 날아감)
+      const zoomPrev = syncRegionZoomPrevForModePreset(
+        { ukraine: prevUkraineLayerOnRef.current, neptun: prevNeptunLayerOnRef.current },
+        modeId,
+      );
+      prevUkraineLayerOnRef.current = zoomPrev.ukraine;
+      prevNeptunLayerOnRef.current = zoomPrev.neptun;
       // 관측창은 인텔 다크 지도가 기본 — 지형에서 관측으로 오면 바탕 지도를 인텔로 되돌린다
       const wantBasemap = globeModeBasemap(modeId);
       if (wantBasemap && basemapMode !== wantBasemap) {
@@ -4455,8 +4466,13 @@ function GlobeDashboardView({
     if (suppressAutoRegionZoomRef.current) return;
     // 지정학 히어로는 전선/NEPTUN 레이어가 기본 ON — 가용성만으로 우크라 줌하면
     // 전역 궤도 초입을 깨뜨린다. 유저가 OFF→ON으로 켠 경우에만 자동 줌.
-    const ukraineTurnedOn = showUkraineControl && !prevUkraineLayerOnRef.current;
-    const neptunTurnedOn = showNeptun && !prevNeptunLayerOnRef.current;
+    // 모드 프리셋(3 전황)이 켜는 경우는 applyGlobeModePreset 이 직전 상태를 미리 맞춰 두어 여기서 걸러진다.
+    const turnedOn = regionAutoZoomPending(
+      { ukraine: prevUkraineLayerOnRef.current, neptun: prevNeptunLayerOnRef.current },
+      { ukraine: showUkraineControl, neptun: showNeptun },
+    );
+    const ukraineTurnedOn = turnedOn.ukraine;
+    const neptunTurnedOn = turnedOn.neptun;
     if (!autoRegionZoomSeededRef.current) {
       autoRegionZoomSeededRef.current = true;
       prevUkraineLayerOnRef.current = showUkraineControl;
@@ -9243,6 +9259,9 @@ function GlobeDashboardView({
           />
         ) : null}
 
+        {/* 모드 전환 1.3초 HUD — 상단 중앙 다크 글라스 한 줄, 클릭을 막지 않는다(pointer-events: none) */}
+        <ModeTransitionHud mode={globeMode} lang={labelLanguage} />
+
 
 
         {!isPhoneUi && incidentSpace ? (
@@ -9662,6 +9681,7 @@ function GlobeDashboardView({
               <IntelCompactBar
                 viewerMode={viewerMode}
                 fabOnly={fabOnly}
+                collapsedByDefault={globeMode === "observe"}
                 currentLocationTheater={
                   isEconomyViewer
                     ? null

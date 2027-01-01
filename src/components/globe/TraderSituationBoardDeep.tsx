@@ -133,7 +133,7 @@ export type TraderSituationBoardDeepProps = {
   embedded?: boolean;
 };
 
-/** 머리의 모드 단추 — 순서·번호·이름은 globeModes.ts 한 곳에서 온다(1 시장 · 2 인프라 · 3 분쟁) */
+/** 머리의 모드 단추 — 순서·번호·이름은 globeModes.ts 한 곳에서 온다(1 시장 · 2 예측 · 3 전황 · 4 인프라) */
 const MODE_BUTTONS: readonly { id: GlobeModeId; key: string; ko: string; en: string }[] = GLOBE_MODE_IDS.map(
   (id) => ({ id, key: GLOBE_MODES[id].hotkey, ko: GLOBE_MODES[id].labelKo, en: GLOBE_MODES[id].labelEn }),
 );

@@ -13,7 +13,6 @@ import {
   globeModeHotkeyFromEvent,
   globeModeLabel,
   globeModeTag,
-  globeModeToast,
   isModeDropdownEscapeKey,
   isOutsideModeDropdown,
   type GlobeModeId,
@@ -22,7 +21,6 @@ import {
   dismissGlobeModeNotice,
   getGlobeModeNotice,
   getServerGlobeModeNotice,
-  pushGlobeModeNotice,
   subscribeGlobeModeNotice,
 } from "@/lib/globeModeNotice";
 import {
@@ -41,14 +39,14 @@ const TOAST_MS = 2_800;
 /**
  * 좌측 맨 위 단독 「모드 선택 ▸」 버튼과 우측으로 펼쳐지는 팝오버.
  *
- * - 목적별 모드 4개(1 시장 · 2 예측 | 3 분쟁 · 4 인프라)를 한 번에 맞추는 프리셋 — 레이어 적용은
+ * - 목적별 모드 4개(1 시장 · 2 예측 | 3 전황 · 4 인프라)를 한 번에 맞추는 프리셋 — 레이어 적용은
  *   부모(`onSelectMode`)가 `globeModes.ts`의 패치로 한다. 이 컴포넌트는 고르기만 한다.
- * - 왼쪽 금융(`1 시장 · 2 예측`)과 오른쪽 지정학·물리(`3 분쟁 · 4 인프라`) 사이에 얇은 구분선을 긋는다.
+ * - 왼쪽 금융(`1 시장 · 2 예측`)과 오른쪽 지정학·물리(`3 전황 · 4 인프라`) 사이에 얇은 구분선을 긋는다.
  * - 구분선 아래에는 바탕 지도(인텔 / 지형)와 72시간 재생을 그대로 옮겨 둔다(같은 핸들러·같은 저장소).
  * - 닫혀 있을 때는 `모드 선택 ▸` 한 칸과 아주 작은 점(현재 모드 색)만 보인다. 기본(관측)이거나
  *   직접 맞춘 상태에서는 깜빡이지 않는다.
  * - 바깥 클릭·Esc로 닫히고, 입력창에 포커스가 없을 때 키보드 1 / 2 / 3 / 4로 모드를 바꾼다.
- * - 모드가 바뀌면 버튼 아래에 1줄 토스트가 잠깐 뜬다.
+ * - 모드 전환 피드백은 상단 중앙 1.3초 HUD 토스트(`ModeTransitionHud`)가 맡는다.
  *
  * 자리: 지구본 위 왼쪽 맨 위(왼쪽 세로 독과 떨어져 따로 선다). 위쪽은 상단 바가 실제로
  * 차지한 높이(`--hover-nav-visible-height`) 아래에 앉아 상단 바·검색과 겹치지 않는다.
@@ -95,20 +93,17 @@ export function ModeSelectorDropdown({
   const dotClass = activeMode ? GLOBE_MODES[activeMode].dotClass : "bg-cv-termLine";
 
   /**
-   * 프리셋을 고른다 — 클릭과 단축키 1/2/3이 같은 길을 쓴다.
-   * 지금과 다른 모드로 바뀔 때만 1줄 토스트를 띄운다(이미 그 모드면 아무 말 없이 그대로).
-   * 페이지를 새로 열었을 때 저장된 레이어가 어떤 프리셋과 같다고 해서 토스트가 따라오지 않게,
-   * 토스트는 「고른 순간」에만 낸다.
+   * 프리셋을 고른다 — 클릭과 단축키 1/2/3/4가 같은 길을 쓴다.
+   * 모드 전환 피드백은 상단 중앙 1.3초 HUD 토스트(`ModeTransitionHud` — MODE 0x · 이름 + 한 줄 설명)가
+   * 맡는다(2027-01-01 지시). 여기서 옛 1줄 토스트를 또 띄우면 같은 말을 두 번 하는 꼴이라 내렸다 —
+   * 이 칸의 1줄 안내 상자는 다른 출처(신호 맞춤 등)의 globeModeNotice 만 보여 준다.
    */
   const selectMode = useCallback(
     (id: GlobeModeId) => {
-      if (activeMode !== id) {
-        pushGlobeModeNotice({ ko: globeModeToast(id, "ko"), en: globeModeToast(id, "en") });
-      }
       onSelectMode(id);
       setOpen(false);
     },
-    [activeMode, onSelectMode],
+    [onSelectMode],
   );
 
   /** 키보드 1 / 2 / 3 / 4 — 입력창·수식키 조합·반복 입력은 `globeModes.ts`가 걸러 낸다 */
@@ -196,6 +191,17 @@ export function ModeSelectorDropdown({
             {open ? "▾" : "▸"}
           </span>
         </button>
+
+        {/* 지금 모드의 작은 표기 — 트레이더 상황판 `Mode 01` · 예측 `Mode 02` 와 같은 결의 조용한 모노스페이스 */}
+        {activeMode && !open ? (
+          <span
+            aria-hidden="true"
+            data-mode-code-label={activeMode}
+            className="pointer-events-none absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap font-mono text-micro font-semibold uppercase tracking-[0.16em] text-cv-termMuted"
+          >
+            Mode {GLOBE_MODES[activeMode].hotkey.padStart(2, "0")} · {globeModeLabel(activeMode, lang)}
+          </span>
+        ) : null}
 
         {open ? (
           <div
