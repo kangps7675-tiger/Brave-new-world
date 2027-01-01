@@ -610,8 +610,13 @@ export function GlobeFxLayer({
       /* 이벤트 등록 실패해도 나머지는 그대로 */
     }
 
-    ensureLayer(map);
-    applyTails();
+    // 스타일이 아직 다 올라오기 전에는 addSource/addLayer가 던질 수 있다 — style.load에서 다시 올린다
+    try {
+      ensureLayer(map);
+      applyTails();
+    } catch {
+      /* 스타일 로드 전 — onStyleLoad가 다시 시도한다 */
+    }
     syncTour();
     kick();
 
