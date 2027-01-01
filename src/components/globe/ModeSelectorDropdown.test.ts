@@ -43,9 +43,12 @@ describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
     expect(tactical).toContain("bg-cv-amber");
     expect(tactical).toContain("현재 분쟁");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "trader") })).toContain('data-active-globe-mode="trader"');
-    // 보드가 열려 있는 동안 레이어 값이 달라도 selectedMode(3)로 표시한다
+    // 보드가 열려 있는 동안 레이어 값이 달라도 selectedMode(trader)로 표시한다
     expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain('data-active-globe-mode="trader"');
     expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "trader" })).toContain("현재 시장");
+    // 「2 예측」도 selectedMode·프리셋 양쪽으로 표시된다
+    expect(render({ prefs: DEFAULT_LAYER_PREFS, selectedMode: "prediction" })).toContain('data-active-globe-mode="prediction"');
+    expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "prediction") })).toContain("현재 예측");
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain('data-active-globe-mode="observe"');
     expect(render({ prefs: applyGlobeMode(DEFAULT_LAYER_PREFS, "observe") })).toContain("현재 인프라");
   });
@@ -68,10 +71,15 @@ describe("「모드 선택 ▸」 버튼 (닫힌 상태)", () => {
 describe("팝오버 구성과 배선", () => {
   const src = read("./ModeSelectorDropdown.tsx");
 
-  it("목적별 모드 3개 · 바탕 지도 스위치 · 72시간 재생 토글이 팝오버 안에 있다", () => {
+  it("목적별 모드 4개와 금융|물리 구분선 · 바탕 지도 스위치 · 72시간 재생 토글이 팝오버 안에 있다", () => {
     expect(src).toContain("data-mode-selector-popover");
     expect(src).toContain("data-mode-preset={id}");
-    expect(src).toContain("GLOBE_MODE_IDS.map");
+    expect(src).toContain("GLOBE_MODE_GROUPS.map");
+    // 왼쪽 금융(1 시장·2 예측) | 오른쪽 지정학·물리(3 분쟁·4 인프라) 사이 얇은 구분선
+    expect(src).toContain("data-mode-group-divider={group.id}");
+    expect(src).toContain("data-mode-group={group.id}");
+    expect(src).toContain("role=\"separator\"");
+    expect(src).toContain("GLOBE_MODE_HOTKEY_HINT");
     expect(src).toContain("data-mode-basemap-switch");
     expect(src).toContain("data-mode-basemap={id}");
     expect(src).toContain("data-mode-replay-toggle");
@@ -94,7 +102,7 @@ describe("팝오버 구성과 배선", () => {
     expect(src).toContain("setOpen(false);");
   });
 
-  it("키보드 1/2/3은 globeModeHotkeyFromEvent로 판정해 모드를 바꾼다(입력창이면 그 함수가 null)", () => {
+  it("키보드 1/2/3/4는 globeModeHotkeyFromEvent로 판정해 모드를 바꾼다(입력창이면 그 함수가 null)", () => {
     expect(src).toContain("globeModeHotkeyFromEvent(event, event.target, document.activeElement)");
     expect(src).toContain("event.preventDefault();");
     expect(src).toContain("selectMode(mode);");
@@ -149,7 +157,7 @@ describe("GlobeDashboard 배선", () => {
     expect(dashboard).toContain("left: isCompactUi ? \"0.75rem\" : \"7.5rem\"");
   });
 
-  it("세 프리셋은 같은 핸들러로 레이어 값만 바꾸고, 페이지를 옮기거나 새로 열지 않는다", () => {
+  it("네 프리셋은 같은 핸들러로 레이어 값만 바꾸고, 페이지를 옮기거나 새로 열지 않는다", () => {
     const start = dashboard.indexOf("const applyGlobeModePreset = useCallback(");
     expect(start).toBeGreaterThan(0);
     const end = dashboard.indexOf("\n  );", start);

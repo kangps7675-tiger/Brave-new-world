@@ -36,6 +36,8 @@ export type TraderLiveTvHostProps = {
   mode: GlobeModeId;
   compact: boolean;
   blocked: boolean;
+  /** 「2 예측」처럼 다른 화면이 지구본·지도를 덮을 때는 보이지만 않게 — iframe은 그대로 두어 재생이 끊기지 않는다 */
+  hidden?: boolean;
   state: LiveTvSwitchState;
   /** 확대(최대 480×270) — 수동 토글 또는 공식 생중계 일정 자동 확대 */
   expanded: boolean;
@@ -49,6 +51,7 @@ export const TraderLiveTvHost = memo(function TraderLiveTvHost({
   mode,
   compact,
   blocked,
+  hidden = false,
   state,
   expanded,
   onToggleExpanded,
@@ -74,7 +77,7 @@ export const TraderLiveTvHost = memo(function TraderLiveTvHost({
       data-live-tv-expanded={isExpanded ? "1" : "0"}
       data-floating-obstacle="live-tv"
       style={positionStyle}
-      className={`pointer-events-none fixed flex flex-col items-end gap-1 ${zc("immersive")}`}
+      className={`pointer-events-none fixed flex flex-col items-end gap-1 ${zc("immersive")} ${hidden ? "hidden" : ""}`}
     >
       {showControl ? (
         <div

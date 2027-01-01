@@ -65,6 +65,25 @@
   --cv-amber-text: 245 158 11; /* #f59e0b 호박색 글자 */
   --cv-up: 52 211 153; /* #34d399 ok 상승 */
   --cv-down: 239 68 68; /* #ef4444 danger 하락 */
+  /*
+   * CCG 통일 다크 글라스·매트 옵시디언 토큰 (2027-01-01 「화려한데 통일성 있게」).
+   * 4모드(1 시장 · 2 예측 · 3 분쟁 · 4 인프라)가 같은 바탕·같은 유리 패널 한 벌을 쓴다.
+   * backdrop-blur는 큰 도크·모달·사이드바에만 건다 — 작은 카드·칩·마커에는 .ccg-glass-flat.
+   */
+  --ccg-ocean: #05070a; /* 매트 옵시디언 바다 */
+  --ccg-land: #0e131a; /* 매트 옵시디언 육지 */
+  --ccg-border: rgba(255, 255, 255, 0.08); /* 1px 유리 테두리 */
+  --ccg-border-strong: rgba(255, 255, 255, 0.14);
+  --ccg-glass-bg: rgba(9, 12, 17, 0.78); /* 다크 글라스 패널 */
+  --ccg-glass-bg-solid: rgba(9, 12, 17, 0.94);
+  --ccg-text: #e8edf4;
+  --ccg-text-muted: #8b97a8;
+  --ccg-crimson: #e5484d; /* 크림슨 — 3 분쟁·4 인프라 포인트 1 */
+  --ccg-warm-white: #f4e3c8; /* 웜 화이트 — 이중 발광선 코어 */
+  --ccg-amber: #e8b64c; /* 앰버 — 1 시장 포인트 */
+  --ccg-cyan: #38d6ff; /* 시안 — 4 인프라 네트워크 보조 */
+  --ccg-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --ccg-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
   /* MapLegend + intel stack clearance (collapsed default; expanded via JS measure) */
   --bottom-intel-stack-clearance: 3.5rem;
   --bottom-chrome-floor: calc(0.75rem + env(safe-area-inset-bottom, 0px));
@@ -3774,4 +3793,23 @@ body[data-hud-hidden="true"] .globe-shell {
   .cv-convergence-spotlight-root {
     --cv-spot-r: 132px;
   }
+}
+
+/* ── CCG 다크 글라스 패널 ────────────────────────────────────────────────
+ * 큰 도크·모달·사이드바 전용(.ccg-glass)만 backdrop-blur를 쓴다.
+ * 수십 개 작은 카드·칩·마커(.ccg-glass-flat)는 blur 없이 같은 색·테두리만 입힌다. */
+.ccg-glass {
+  background: var(--ccg-glass-bg);
+  border: 1px solid var(--ccg-border);
+  box-shadow: var(--ccg-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(115%);
+  backdrop-filter: blur(14px) saturate(115%);
+}
+.ccg-glass-flat {
+  background: var(--ccg-glass-bg);
+  border: 1px solid var(--ccg-border);
+}
+.ccg-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }

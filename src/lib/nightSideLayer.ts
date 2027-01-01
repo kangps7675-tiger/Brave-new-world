@@ -348,9 +348,9 @@ export function nightLampSprite(
 }
 
 /** 밤의 정도(0~1)를 받아 한 레이어의 불투명도 식을 낸다 */
-export function cityGlowOpacity(spec: CityGlowSpec, nightWeight: number): unknown {
+export function cityGlowOpacity(spec: CityGlowSpec, nightWeight: number, scale = 1): unknown {
   const w = Math.max(0, Math.min(1, nightWeight));
-  const peak = Number((spec.max * w).toFixed(3));
+  const peak = Number((spec.max * w * (Number.isFinite(scale) ? scale : 1)).toFixed(3));
   if (spec.fadeOutFrom != null && spec.fadeOutTo != null) {
     return ["interpolate", ["linear"], ["zoom"], spec.fadeFrom, 0, spec.fadeTo, peak, spec.fadeOutFrom, peak, spec.fadeOutTo, 0];
   }

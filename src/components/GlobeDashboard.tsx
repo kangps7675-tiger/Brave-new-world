@@ -58,6 +58,11 @@ const TraderSituationBoard = dynamic(
   () => import("@/components/globe/TraderSituationBoard").then((m) => m.TraderSituationBoard),
   { ssr: false },
 );
+/** 「2 예측」 모드 — 매트 지도 + 다크 글라스 예측시장 패널. 열릴 때만 내려받는다 */
+const PredictionDesk = dynamic(
+  () => import("@/components/globe/PredictionDesk").then((m) => m.PredictionDesk),
+  { ssr: false },
+);
 import { MapAttributionBar } from "@/components/MapAttributionBar";
 import { HudHideToggle } from "@/components/globe/HudHideToggle";
 import {
@@ -156,6 +161,7 @@ import { TrackingToggles } from "@/components/globe/TrackingToggles";
 import { ExternalLayerChips } from "@/components/globe/ExternalLayerChips";
 import { ModeSelectorDropdown } from "@/components/globe/ModeSelectorDropdown";
 import { globeModeBasemap, globeModePatch, missingSignalLayers, recommendModeForSignal, type GlobeModeId } from "@/lib/globeModes";
+import { isModeSurfaceVisible } from "@/lib/modeVisibility";
 import { rememberGlobeMode, resolveInitialGlobeMode } from "@/lib/globeModePref";
 import { pushGlobeModeNotice } from "@/lib/globeModeNotice";
 import { LiveTelemetryStrip } from "@/components/globe/LiveTelemetryStrip";
@@ -1747,6 +1753,8 @@ function GlobeDashboardView({
     [applyLayerPrefs, globeMode, isCompactUi, peekDraftPrefs, ultraLite],
   );
   const traderBoardOpen = globeMode === "trader";
+  /** 「2 예측」 모드 — 매트 지도 + 예측시장 패널이 지구본을 덮는다 */
+  const predictionBoardOpen = globeMode === "prediction";
   /**
    * 3키 LIVE 방송 — 1·2·3 모드가 바뀌어도 iframe이 언마운트·리로드되지 않게 상태와 영구 호스트를 여기서 들고 있다.
    * 2026-12-27 최신 지시 「기본 방송 꺼짐」 — 3키 진입 자동 시작은 하지 않는다(사용자가 「방송」을 직접 눌러야 켜짐).
@@ -3500,12 +3508,12 @@ function GlobeDashboardView({
    */
   useEffect(() => {
     if (isPhoneUi) return;
-    if (isObserveIntelView) {
+    if (isObserveIntelView || globeMode === "prediction") {
       setDeskInboxOpen(false);
     } else if (!deskInboxDismissedRef.current) {
       setDeskInboxOpen(true);
     }
-  }, [isObserveIntelView, isPhoneUi]);
+  }, [isObserveIntelView, isPhoneUi, globeMode]);
 
   /**
    * 훈련 연장 · 다중 축 수렴 관측 — 이미 받아 둔 훈련·항행경고·군용기·군함·속보를
@@ -8348,7 +8356,8 @@ function GlobeDashboardView({
     showCityLabels,
     showClouds,
     showCelestial,
-    showNightSide: layerPrefs.showNightSide,
+    // 「2 예측」 화면은 매트 지도(SVG)가 화면을 덮는다 — 그 뒤 지구본에서 17MB 야간 불빛을 새로 받지 않게 끈다
+    showNightSide: layerPrefs.showNightSide && !predictionBoardOpen,
     polygonDataWithUkraine,
     hubHighlightIsos,
     activeHubId,
@@ -8515,6 +8524,8 @@ function GlobeDashboardView({
   });
   /** 트레이더 상황판 「지구본으로 돌아가기」 — 관측 모드로 돌아간다 */
   const onTraderBoardCloseStable = useStableCallback(() => applyGlobeModePreset("observe"));
+  /** 「2 예측」 「지구본으로 돌아가기」 — 관측(4 인프라) 모드로 돌아간다 */
+  const onPredictionDeskCloseStable = useStableCallback(() => applyGlobeModePreset("observe"));
   const onOpenSearchMarketStable = useStableCallback((market: PolymarketMarket) =>
     setPredictFocusId(market.id),
   );
@@ -9619,8 +9630,8 @@ function GlobeDashboardView({
             전술창에서는 우측 한 기둥([data-right-rail]) 맨 위에 인라인으로 선다(겹침 0 · 2026-12-27 핫픽스) */}
         {!isPhoneUi && !isObserveIntelView && globeMode !== "tactical" ? <MapZoomControl globeRef={globeRef} isCompactUi={isCompactUi} /> : null}
 
-        {/* 작전반경 / 사거리 오버레이 범례 칩 — 반경 원이 지도에 떠 있는 동안 항상 함께 보인다 */}
-        <CarrierRangeChip lang={labelLanguage} />
+        {/* 작전반경 / 사거리 오버레이 범례 칩 — 분쟁 모드에서만. 지도 위에 반경 원이 떠 있는 동안 함께 보인다 */}
+        {isModeSurfaceVisible("carrier-range-chip", globeMode) ? <CarrierRangeChip lang={labelLanguage} /> : null}
 
         {/*
           첫 3초 핵심 선행 신호 히어로 — 지구본 위 가운데, 상단 검색 줄 바로 아래.
@@ -9629,7 +9640,7 @@ function GlobeDashboardView({
           왼쪽 여백 7.5rem — 왼쪽 맨 위 「모드 선택 ▸」 단독 버튼(약 6.5rem 폭)이 따로 서는 자리를 비워 둔다
           (2026-12-26. 4.5rem이면 좁은 데스크톱 폭에서 배너와 버튼이 겹쳤다).
         */}
-        {globeFirstSignalHeroVisible ? (
+        {globeFirstSignalHeroVisible && isModeSurfaceVisible("first-signal-hero", globeMode) ? (
           <div
             data-first-signal-host="globe"
             className={`pointer-events-none absolute flex justify-center px-2 ${zc("mapControl")}`}
@@ -9665,7 +9676,7 @@ function GlobeDashboardView({
             basemapMode={basemapMode}
             onBasemapModeChange={handleBasemapModeChange}
             compact={isCompactUi}
-            selectedMode={traderBoardOpen ? "trader" : null}
+            selectedMode={traderBoardOpen ? "trader" : predictionBoardOpen ? "prediction" : null}
           />
         ) : null}
 
@@ -10703,7 +10714,7 @@ function GlobeDashboardView({
 
       {/* 매크로 일정 위쪽 배너 감시자와 양피지 리포트 창 — 수신함 탭·마켓 패널 밖에서도 같은 창을 연다.
           첫 화면이 그려진 뒤에 켠다 — 마운트 즉시 요청을 쏘는 감시자들이 첫 페인트에 몰리지 않게. */}
-      {desktopHeavyReady && !mobileFlashBlocked ? (
+      {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("macro-banner", globeMode) ? (
         <MacroBannerWatcher lang={labelLanguage} enabled={!landingCovered} />
       ) : null}
       <MacroReportHost lang={labelLanguage} newsPool={deskNewsPool} />
@@ -10744,20 +10755,20 @@ function GlobeDashboardView({
       <TraderTerminalDeepLink onOpenMarket={openDeskMarket} />
       {/* 속보 배너 자산 칩이 여는 시세 창 — 속보 시점에 세로선 핀을 꽂는다 */}
       <BreakingMarketPinWindow lang={labelLanguage} />
-      {/* 개별 자산 급등락 감시자 — 무료 시세(/api/stock-tickers)만 본다(추가 유료 API 0원) */}
-      {desktopHeavyReady && !mobileFlashBlocked ? (
+      {/* 개별 자산 급등락 감시자 — 무료 시세(/api/stock-tickers)만 본다(추가 유료 API 0원). 시장 모드에서만 */}
+      {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("asset-flash", globeMode) ? (
         <AssetFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
       ) : null}
-      {/* 글로벌 주요 증시 장 시작·장 마감 — 데스크톱은 황금 Flash, 모바일은 푸시·앱 안 기록 */}
-      {deferredHeavyReady ? <MarketSessionFlashWatcher enabled={!landingCovered} /> : null}
+      {/* 글로벌 주요 증시 장 시작·장 마감 — 데스크톱은 황금 Flash, 모바일은 푸시·앱 안 기록. 시장 모드에서만 */}
+      {deferredHeavyReady && isModeSurfaceVisible("market-session-flash", globeMode) ? <MarketSessionFlashWatcher enabled={!landingCovered} /> : null}
       {/* 속보 배지가 올라간 순간의 도장 연출 — 지구본 링은 지도 안(VerdictUpgradeRings)에서 같이 터진다 */}
       {desktopHeavyReady && !mobileFlashBlocked ? (
         <VerdictUpgradeStamp en={labelLanguage === "en"} enabled={!landingCovered} />
       ) : null}
       {/* VIINA 72시간 재생 표시줄 — 재생 중일 때만 그린다 */}
       {!landingCovered ? <ViinaReplayHud en={labelLanguage === "en"} /> : null}
-      {/* 「사건의 전야」 72시간 타임스크러버 — 실제 관측 타임스탬프가 있는 사건만 시간순으로 되감는다 */}
-      {!landingCovered ? (
+      {/* 「사건의 전야」 72시간 타임스크러버 — 실제 관측 타임스탬프가 있는 사건만 시간순으로 되감는다. 지도 모드(분쟁·인프라)에서만 */}
+      {!landingCovered && isModeSurfaceVisible("pre-event-scrubber", globeMode) ? (
         <PreEventTimeScrubber
           en={labelLanguage === "en"}
           arrivals={bannerArrivals}
@@ -10777,7 +10788,7 @@ function GlobeDashboardView({
           compact={isCompactUi}
           prefs={draftPrefs}
           counts={osintCounts}
-          defaultOpen={!isCompactUi}
+          defaultOpen={false}
           onToggle={togglePref}
           globeRef={globeRef}
         />
@@ -10800,7 +10811,7 @@ function GlobeDashboardView({
       ) : null}
       {/* 지구본 위 속보 점 클릭 — 같은 자리 속보가 여러 개면 사이드바 목록(카메라는 그대로, ESC·✕ 닫기).
           뉴스 점은 지형/전술창 몫 — 관측창에서는 뜨지 않는다. */}
-      {!landingCovered && !isPhoneUi && !isObserveIntelView && newsSpotItems.length > 0 && warClusterSpot == null ? (
+      {!landingCovered && !isPhoneUi && isModeSurfaceVisible("news-spot-sidebar", globeMode) && newsSpotItems.length > 0 && warClusterSpot == null ? (
         <NewsSpotSidebar
           en={labelLanguage === "en"}
           items={newsSpotItems}
@@ -10811,7 +10822,7 @@ function GlobeDashboardView({
         />
       ) : null}
       {/* 전장 사건 마커의 원형 숫자 배지 → 그 N개 보도·신호 목록 (flyTo 없음 · ESC/✕ 닫기) */}
-      {!landingCovered && !isPhoneUi && !isObserveIntelView && warClusterSpot != null && warClusterSpotItems.length > 0 ? (
+      {!landingCovered && !isPhoneUi && isModeSurfaceVisible("news-spot-sidebar", globeMode) && warClusterSpot != null && warClusterSpotItems.length > 0 ? (
         <NewsSpotSidebar
           en={labelLanguage === "en"}
           items={warClusterSpotItems}
@@ -10825,7 +10836,7 @@ function GlobeDashboardView({
         />
       ) : null}
       {/* 속보 점 숫자 배지 → 관점 N개 목록 (flyTo 없음 · ESC/✕ 닫기) */}
-      {!landingCovered && !isPhoneUi && !isObserveIntelView && warClusterSpot == null && streamPerspSpot != null && streamPerspSpotItems.length > 0 ? (
+      {!landingCovered && !isPhoneUi && isModeSurfaceVisible("news-spot-sidebar", globeMode) && warClusterSpot == null && streamPerspSpot != null && streamPerspSpotItems.length > 0 ? (
         <NewsSpotSidebar
           en={labelLanguage === "en"}
           items={streamPerspSpotItems}
@@ -10837,8 +10848,8 @@ function GlobeDashboardView({
           onClose={() => setStreamPerspSpot(null)}
         />
       ) : null}
-      {/* 3축 이상 수렴 경보 순간의 「집중 조명」 — 지구본 40% 디밍 + 대상 좌표 전술 링. 모바일·터치 무음 강제 */}
-      {!landingCovered ? (
+      {/* 3축 이상 수렴 경보 순간의 「집중 조명」 — 분쟁 모드에서만. 지구본 40% 디밍 + 대상 좌표 전술 링. 모바일·터치 무음 강제 */}
+      {!landingCovered && isModeSurfaceVisible("convergence-spotlight", globeMode) ? (
         <ConvergenceSpotlightOverlay
           en={labelLanguage === "en"}
           globeRef={globeRef}
@@ -10847,22 +10858,22 @@ function GlobeDashboardView({
       ) : null}
       {/* 고정 핀(Pin) — 인프라·신호 점을 누르면 카메라 고정, 그 자리에 링+작은 카드. ESC·✕로 해제 */}
       {!landingCovered ? <GlobePinOverlay en={labelLanguage === "en"} globeRef={globeRef} /> : null}
-      {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽 */}
-      {desktopHeavyReady && !mobileFlashBlocked ? (
+      {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽. 인프라 모드에서만 */}
+      {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("physical-anomaly-flash", globeMode) ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
       ) : null}
-      {/* 전선 수렴 Flash — 화약고 3개 이상 독립 축 동시 활성 (3축 elevated · 4축+ critical · 6시간 쿨다운) */}
-      {desktopHeavyReady && !mobileFlashBlocked ? (
+      {/* 전선 수렴 Flash — 화약고 3개 이상 독립 축 동시 활성 (3축 elevated · 4축+ critical · 6시간 쿨다운). 분쟁 모드에서만 */}
+      {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("theater-convergence-flash", globeMode) ? (
         <TheaterConvergenceFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
       ) : null}
       {/* 여행경보 긴급 배너(철수·대피·Level 4, 1건·localStorage 기억)와 A4 문서 창 호스트 */}
-      {!landingCovered ? <TravelAdvisoryBeacon lang={labelLanguage} enabled /> : null}
-      {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다 */}
-      {desktopHeavyReady && !mobileFlashBlocked ? (
+      {!landingCovered && isModeSurfaceVisible("travel-advisory-beacon", globeMode) ? <TravelAdvisoryBeacon lang={labelLanguage} enabled /> : null}
+      {/* 유럽 전력 도매가 급등·BGP 프리픽스 급락 번쩍 감시자 — 첫 스냅샷은 기준선으로만 쓴다. 인프라 모드에서만 */}
+      {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("grid-bgp-flash", globeMode) ? (
         <GridBgpFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
       ) : null}
-      {/* 교차 조건 경보 — 트레이더가 세운 규칙을 폴링마다 판정한다. 마켓 목록은 지구본이 받은 것을 넘긴다 */}
-      {desktopHeavyReady && !mobileFlashBlocked ? (
+      {/* 교차 조건 경보 — 트레이더가 세운 규칙을 폴링마다 판정한다. 마켓 목록은 지구본이 받은 것을 넘긴다. 시장 모드에서만 */}
+      {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("conditional-alerts", globeMode) ? (
         <ConditionalAlertsWatcher enabled={!landingCovered} markets={bannerMarkets} />
       ) : null}
       {/* 원자재 × 폴리마켓 겹침 차트 창 — 데스크톱·모바일 모두 호스트를 둔다.
@@ -10893,7 +10904,7 @@ function GlobeDashboardView({
           예전에는 left-3(12px)이라 시장 카드가 도크 아이콘 위에 덮였다(2026-12-19 HUD 겹침).
           시장 보드도 같은 4.5rem 자리에 화면 높이 가운데로 서서, 둘이 같이 뜨면 보드 아래쪽이 이 카드들에 덮였다.
           보드를 열어 둔 동안에는 이 기둥을 그리지 않고, 보드를 닫으면 그대로 돌아온다(2026-12-19, 필성 지시). */}
-      {landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen ? null : (
+      {landingCurtainActive || isPhoneUi || anyCaseWindowOpen || marketBoardOpen || !isModeSurfaceVisible("country-impact-panel", globeMode) ? null : (
         <div
           data-left-markets-dock
           className={`cv-desktop-only pointer-events-none fixed bottom-[calc(var(--bottom-intel-stack-clearance,3.25rem)+3.5rem)] left-[4.5rem] ${zc("mapControl")} flex max-h-[calc(100dvh-var(--bottom-intel-stack-clearance,3.25rem)-3.5rem-5.5rem)] flex-col items-start gap-2`}
@@ -10903,8 +10914,8 @@ function GlobeDashboardView({
             stacked
             onFocus={(lat, lng, altitude) => unifiedFlyTo(lat, lng, altitude)}
           />
-          {/* GPS 재밍 레이어가 켜졌을 때만: 어제 대비 급증한 권역 카드 */}
-          {!isEconomyViewer && showGpsInterference ? (
+          {/* GPS 재밍 레이어가 켜졌을 때만: 어제 대비 급증한 권역 카드 — 인프라 모드에서만 */}
+          {!isEconomyViewer && showGpsInterference && isModeSurfaceVisible("gps-jam-card", globeMode) ? (
             <GpsJamDeltaCard
               lang={labelLanguage}
               status={gpsJamStatus}
@@ -10962,6 +10973,19 @@ function GlobeDashboardView({
           />
         </Suspense>
       ) : null}
+      {/* 「2 예측」 모드 — 매트 흑백 지도 + 관련 국가 강조 + 우측 다크 글라스 예측시장 패널.
+          지구본이 이미 받아 둔 폴리마켓 공개 목록(`bannerMarkets`)만 넘긴다 — 새 유료 API·AI 호출 0건. */}
+      {predictionBoardOpen ? (
+        <Suspense fallback={null}>
+          <PredictionDesk
+            lang={labelLanguage}
+            markets={bannerMarkets}
+            onClose={onPredictionDeskCloseStable}
+            onSelectMode={applyGlobeModePreset}
+            compact={isCompactUi}
+          />
+        </Suspense>
+      ) : null}
       {/*
         3키 LIVE 방송 미니 플레이어 — 모드 1·2·3 어디서도 같은 DOM 그대로 재생(끊김·리로드 0).
         모바일은 아예 안 그리고, 확대는 공식 생중계 일정·중앙은행 공식 LIVE에서만 자동으로 켜진다.
@@ -10972,6 +10996,7 @@ function GlobeDashboardView({
         mode={globeMode}
         compact={isCompactUi}
         blocked={traderLiveTv.blocked}
+        hidden={predictionBoardOpen}
         state={traderLiveTv.state}
         expanded={traderLiveTv.expanded}
         onToggleExpanded={traderLiveTv.toggleExpanded}
