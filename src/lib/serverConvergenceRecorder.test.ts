@@ -6,9 +6,15 @@ const mocks = vi.hoisted(() => ({
   feed: vi.fn(),
   decisions: vi.fn(),
   record: vi.fn(),
+  logEvents: vi.fn(),
+  logRun: vi.fn(),
 }));
 vi.mock("@/lib/theaterConvergenceFlash", () => ({ buildTheaterConvergenceDecisions: mocks.decisions }));
 vi.mock("@/lib/convergenceScoringStore", () => ({ recordConvergenceAlerts: mocks.record }));
+vi.mock("@/lib/convergenceEventLog", () => ({
+  recordFollowupEvents: mocks.logEvents,
+  recordCaptureRun: mocks.logRun,
+}));
 vi.mock("@/app/api/adsb-mil/route", () => ({ GET: (request: Request) => mocks.feed("/api/adsb-mil", request) }));
 vi.mock("@/app/api/adsb-emergency/route", () => ({ GET: (request: Request) => mocks.feed("/api/adsb-emergency", request) }));
 vi.mock("@/app/api/gps-jam/route", () => ({ GET: (request: Request) => mocks.feed("/api/gps-jam", request) }));
@@ -41,6 +47,8 @@ beforeEach(() => {
     axes: [{ labelKo: "a" }, { labelKo: "b" }, { labelKo: "c" }],
   }]);
   mocks.record.mockResolvedValue({ inserted: 1, skipped: 0, failed: 0 });
+  mocks.logEvents.mockResolvedValue({ inserted: 0, skipped: 0, failed: 0 });
+  mocks.logRun.mockResolvedValue(true);
 });
 
 describe("server convergence recorder", () => {
@@ -74,5 +82,86 @@ describe("server convergence recorder", () => {
     mocks.record.mockResolvedValue({ inserted: 0, skipped: 0, failed: 0 });
     await recordServerConvergence("https://crosscheckglobe.com");
     expect(mocks.record.mock.calls[0]![0]).toEqual([]);
+  });
+});
+
+describe("후속 사건 기록장 수집", () => {
+  const recent = () => new Date(Date.now() - 30 * 60_000).toISOString();
+
+  function newsFeed(items: unknown[]) {
+    mocks.feed.mockImplementation(async (path: string) => {
+      if (path === "/api/ukmto") return Response.json({ incidents: [] });
+      if (path === "/api/news-stream") return Response.json({ verified: items });
+      return new Response(null, { status: 503 });
+    });
+  }
+
+  it("화약고 상자 안의 확인 사건만 기록장에 쌓고 수집 실행을 남긴다", async () => {
+    newsFeed([
+      {
+        id: "in-box",
+        title: "Chinese drone strike hits Taiwan island base, soldiers killed",
+        link: "https://example.com/in",
+        pubDate: recent(),
+        trustTier: 1,
+        lat: 24.6,
+        lng: 119.4,
+      },
+      {
+        id: "far-away",
+        title: "Chinese drone strike hits Taiwan island base, soldiers killed",
+        link: "https://example.com/far",
+        pubDate: recent(),
+        trustTier: 1,
+        lat: -30,
+        lng: -60,
+      },
+      {
+        id: "tier3",
+        title: "Chinese drone strike hits Taiwan island base, soldiers killed",
+        link: "https://example.com/t3",
+        pubDate: recent(),
+        trustTier: 3,
+        lat: 24.6,
+        lng: 119.4,
+      },
+      { id: "no-coords", title: "Server news", link: "https://example.com/n", pubDate: recent(), trustTier: 1 },
+    ]);
+    mocks.logEvents.mockResolvedValue({ inserted: 1, skipped: 0, failed: 0 });
+    const result = await recordServerConvergence("https://crosscheckglobe.com");
+    const logged = mocks.logEvents.mock.calls[0]![0] as Array<{ id: string; kind: string }>;
+    expect(logged.map((e) => e.id)).toEqual(["news:in-box"]);
+    expect(logged[0]!.kind).toBe("kinetic");
+    expect(mocks.logRun).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ loggedEvents: 1, captureRun: true, captureFailed: 0 });
+  });
+
+  it("뉴스를 못 받았으면 수집 실행을 남기지 않는다 — 그 사이는 덮이지 않은 구간이다", async () => {
+    mocks.feed.mockImplementation(async (path: string) => {
+      if (path === "/api/ukmto") return Response.json({ incidents: [] });
+      return new Response(null, { status: 503 });
+    });
+    const result = await recordServerConvergence("https://crosscheckglobe.com");
+    expect(mocks.logEvents).not.toHaveBeenCalled();
+    expect(mocks.logRun).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ captureRun: false, loggedEvents: 0 });
+  });
+
+  it("사건 쌓기가 실패하면 수집 실행도 남기지 않는다", async () => {
+    newsFeed([
+      {
+        id: "in-box",
+        title: "Chinese drone strike hits Taiwan island base, soldiers killed",
+        link: "https://example.com/in",
+        pubDate: recent(),
+        trustTier: 1,
+        lat: 24.6,
+        lng: 119.4,
+      },
+    ]);
+    mocks.logEvents.mockResolvedValue({ inserted: 0, skipped: 0, failed: 1 });
+    const result = await recordServerConvergence("https://crosscheckglobe.com");
+    expect(mocks.logRun).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ captureRun: false, captureFailed: 1 });
   });
 });

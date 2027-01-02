@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  classifyNewsEventKind,
+  eventsFromNewsPayloads,
   eventsFromNewsSnapshots,
   eventsFromUkmtoRows,
+  isLoggableFollowup,
   isQualifyingNewsTitle,
   isStoredHitStillValid,
   type NewsSnapshotDbRow,
@@ -149,7 +152,7 @@ describe("뉴스 스냅샷 hero·flashHeroes → 채점 사건", () => {
     expect(hero1.topicText).toContain("대만해협");
   });
 
-  it("회담·방문·훈련 같은 비사건 제목은 좌표가 있어도 후보가 아니다", () => {
+  it("회담·방문·시황·계획 같은 비사건 제목은 좌표가 있어도 후보가 아니다", () => {
     const quiet = snap({
       payload_json: JSON.stringify({
         hero: {
@@ -163,18 +166,57 @@ describe("뉴스 스냅샷 hero·flashHeroes → 채점 사건", () => {
         },
         flashHeroes: [
           {
-            id: "drill-1",
-            title: "PLA conducts large drills near Taiwan Strait",
-            link: "https://example.com/drill",
+            id: "plan-1",
+            title: "China plans large drills near Taiwan next month",
+            link: "https://example.com/plan",
             pubDate: "2026-12-25T07:00:00Z",
             trustTier: 1,
             lat: 24.6,
             lng: 119.7,
           },
+          {
+            id: "market-1",
+            title: "Taiwan stocks rally as chip exports surge",
+            link: "https://example.com/market",
+            pubDate: "2026-12-25T07:30:00Z",
+            trustTier: 1,
+            lat: 25.0,
+            lng: 121.5,
+          },
         ],
       }),
     });
     expect(eventsFromNewsSnapshots([quiet], window)).toEqual([]);
+  });
+
+  it("훈련·미사일 발사는 무력 시위(show-of-force)로, 실제 타격은 kinetic 으로 종류를 단다", () => {
+    const mixed = snap({
+      payload_json: JSON.stringify({
+        hero: {
+          id: "drill-1",
+          title: "PLA conducts large drills near Taiwan Strait",
+          link: "https://example.com/drill",
+          pubDate: "2026-12-25T06:00:00Z",
+          trustTier: 1,
+          lat: 24.6,
+          lng: 119.7,
+        },
+        flashHeroes: [
+          {
+            id: "hit-1",
+            title: "Chinese drone strike hits Taiwan island base, soldiers killed",
+            link: "https://example.com/hit",
+            pubDate: "2026-12-25T07:00:00Z",
+            trustTier: 1,
+            lat: 25.0,
+            lng: 121.0,
+          },
+        ],
+      }),
+    });
+    const events = eventsFromNewsSnapshots([mixed], window);
+    const kindById = Object.fromEntries(events.map((e) => [e.id, e.kind]));
+    expect(kindById).toEqual({ "news:drill-1": "show-of-force", "news:hit-1": "kinetic" });
   });
 
   it("창 밖 pubDate 는 뺀다", () => {
@@ -230,5 +272,55 @@ describe("규칙 v1로 굳은 적중의 재검증", () => {
     expect(
       isStoredHitStillValid({ eventId: "news:d", title: "Chinese drone strike hits Taiwan island base, soldiers killed", distanceKm: 0 }, []),
     ).toBe(false);
+    // 훈련·발사 같은 무력 시위도 상자 안·키워드가 맞으면 유효하다
+    expect(
+      isStoredHitStillValid({ eventId: "news:e", title: "PLA conducts large drills near Taiwan Strait", distanceKm: 0 }, taiwan),
+    ).toBe(true);
+  });
+});
+
+describe("후속 사건 종류 분류", () => {
+  it("훈련·미사일 발사는 show-of-force, 실제 타격은 kinetic, 계획·회담·시황은 null", () => {
+    expect(classifyNewsEventKind("PLA conducts large drills near Taiwan Strait")).toBe("show-of-force");
+    expect(classifyNewsEventKind("PLA fires missiles into waters near Taiwan Strait")).toBe("show-of-force");
+    expect(classifyNewsEventKind("중국군, 대만 주변 대규모 군사훈련 실시")).toBe("show-of-force");
+    expect(classifyNewsEventKind("Chinese warship fires on Taiwan coast guard vessel in Taiwan Strait, two killed")).toBe("kinetic");
+    expect(classifyNewsEventKind("China plans large drills near Taiwan next month")).toBeNull();
+    expect(classifyNewsEventKind("Taiwan president meets US delegation in Taipei")).toBeNull();
+    expect(classifyNewsEventKind("Football club holds training drills in Taipei")).toBeNull();
+    expect(classifyNewsEventKind("")).toBeNull();
+  });
+});
+
+describe("뉴스 payload 추출 (기록기용)", () => {
+  const payload = {
+    hero: null,
+    flashHeroes: [],
+    verified: [
+      {
+        id: "v-1",
+        title: "PLA conducts large drills near Taiwan Strait",
+        link: "https://example.com/v1",
+        pubDate: "2026-12-25T06:00:00Z",
+        trustTier: 1,
+        lat: 24.6,
+        lng: 119.7,
+      },
+    ],
+  };
+
+  it("includeVerified 를 켜야 확인 매체 목록도 훑는다", () => {
+    expect(eventsFromNewsPayloads([payload], window)).toEqual([]);
+    const events = eventsFromNewsPayloads([payload], window, { includeVerified: true });
+    expect(events.map((e) => e.id)).toEqual(["news:v-1"]);
+    expect(events[0]).toMatchObject({ kind: "show-of-force", verified: true, sourceTier: 1 });
+  });
+
+  it("같은 기사는 payload 가 여럿이어도 한 번만, 기록장 후보는 자격·종류가 있어야 한다", () => {
+    const events = eventsFromNewsPayloads([payload, payload], window, { includeVerified: true });
+    expect(events).toHaveLength(1);
+    expect(isLoggableFollowup(events[0]!)).toBe(true);
+    expect(isLoggableFollowup({ ...events[0]!, sourceTier: 3, verified: false, confirmed: false })).toBe(false);
+    expect(isLoggableFollowup({ ...events[0]!, kind: null })).toBe(false);
   });
 });
