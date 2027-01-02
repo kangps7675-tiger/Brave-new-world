@@ -189,15 +189,22 @@ export function buildFlashNote(args: {
       summary: body || (en ? "No article body was collected — headline and source only." : "수집된 본문이 없어 제목·출처만으로 정리했습니다."),
     },
   ];
-  // 본문 줄 요약(규칙) — 앞 문장 최대 3개는 관측, 따옴표 발언은 15낱말 이하 주장으로 싣는다
+  // 본문 줄 요약(규칙) — 점수로 고른 요점 최대 5문장(역할 표시·수치 형광펜), 따옴표 발언은 15낱말 이하 주장으로 싣는다
   const digest = summarizeArticleBody(flashNoteRawBody(item, en));
   // 첫 요점은 제목 줄이 받고(본문 덩어리를 대신한다), 나머지만 줄로 더한다
   if (digest.points.length > 0) what[0]!.summary = digest.points[0]!;
+  const ROLE_LABEL = {
+    lead: { ko: "핵심 사건", en: "Key event" },
+    figure: { ko: "수치·규모", en: "Figures" },
+    statement: { ko: "발표·입장", en: "Statements" },
+    detail: { ko: "세부", en: "Detail" },
+  } as const;
   digest.points.slice(1).forEach((point, i) => {
+    const role = digest.roles[i + 1] ?? "detail";
     what.push({
       id: `what-point-${i + 2}`,
-      kind: "observation",
-      headline: en ? `Point ${i + 2}` : `요점 ${i + 2}`,
+      kind: role === "statement" ? "claim" : "observation",
+      headline: en ? ROLE_LABEL[role].en : ROLE_LABEL[role].ko,
       summary: point,
     });
   });

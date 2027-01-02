@@ -1,5 +1,6 @@
 "use client";
 
+import { HighlightedQuote } from "@/components/globe/AnnualReportNoteModal";
 import { useMemo, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
@@ -102,7 +103,7 @@ function NoteEntryRow({ entry, en }: { entry: FlashNoteEntry; en: boolean }) {
       </div>
       {entry.summary ? (
         <p className="mt-1.5 text-caption leading-relaxed" style={{ color: BODY }}>
-          {entry.summary}
+          <HighlightedQuote text={entry.summary} />
         </p>
       ) : null}
     </li>
