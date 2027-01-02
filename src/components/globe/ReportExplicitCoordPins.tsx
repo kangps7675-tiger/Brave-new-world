@@ -11,7 +11,7 @@
  * - ESC 또는 카드의 ✕로 닫는다. 소리 0건.
  */
 
-import { memo, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { Layer, Popup, Source, useMap } from "react-map-gl/maplibre";
 import { fetchClientJson } from "@/lib/clientJsonCache";
 import { visibleInterval } from "@/lib/visibleInterval";
@@ -22,6 +22,15 @@ import {
   type ReportCoordPin,
   type ReportCoordRecord,
 } from "@/lib/reportExplicitCoords";
+import { OfficialVideoBadge, OfficialVideoCutIn } from "@/components/globe/OfficialVideoCutIn";
+import { pickOfficialVideo } from "@/lib/officialVideo/matchOfficialVideo";
+import type { OfficialVideo } from "@/lib/officialVideo/officialVideo";
+import { altitudeToMapLibreZoom, mapLibreZoomToAltitude } from "@/lib/mapLibreBasemap";
+import { BASEMAP_SOURCE_IDS } from "@/lib/basemapMode";
+import { lockOnZoom, planShowreelFlight, runShowreelFlight } from "@/lib/showreel/showreelCameraFlight";
+import { makeReticleTarget } from "@/lib/showreel/reconReticle";
+import { ReconReticleOnMap } from "@/components/globe/ReconReticle";
+import type { Map as MapLibreMap } from "maplibre-gl";
 
 const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 
@@ -130,10 +139,18 @@ export function ReportExplicitCoordCard({
   pin,
   en,
   onClose,
+  officialVideo = null,
+  onLockOn,
+  lockOnActive = false,
 }: {
   pin: ReportCoordPin;
   en: boolean;
   onClose?: () => void;
+  /** 이 좌표 보고에 붙는 확인된 공식 공개(DVIDS) 영상 — 없으면 그리지 않는다 */
+  officialVideo?: OfficialVideo | null;
+  /** 「조준 보기」 — 지구본을 이 좌표로 비행시키고 조준경을 띄운다 */
+  onLockOn?: () => void;
+  lockOnActive?: boolean;
 }) {
   const primary = pin.reports[0]!;
   const sourceName = en ? primary.source : primary.sourceKo || primary.source;
@@ -208,6 +225,15 @@ export function ReportExplicitCoordCard({
         {primary.title}
       </p>
 
+      {officialVideo ? (
+        <div className="mt-1.5" data-report-coord-official-video>
+          <div className="mb-1">
+            <OfficialVideoBadge en={en} video={officialVideo} />
+          </div>
+          <OfficialVideoCutIn en={en} video={officialVideo} tone="terminal" size="compact" />
+        </div>
+      ) : null}
+
       <blockquote
         data-report-coord-quote
         className="mt-1.5 border-l-2 border-[#f5b14c]/70 pl-2 font-sans text-meta leading-snug text-white/85"
@@ -264,6 +290,22 @@ export function ReportExplicitCoordCard({
       <p data-report-coord-honesty className="mt-2 border-t border-white/10 pt-1.5 font-sans text-micro leading-snug text-white/55">
         {en ? REPORT_COORD_HONESTY.en : REPORT_COORD_HONESTY.ko}
       </p>
+
+      {onLockOn ? (
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <button
+            type="button"
+            data-recon-lockon-trigger
+            aria-pressed={lockOnActive}
+            onClick={onLockOn}
+            title={en ? "Fly out, spin and dive onto this coordinate with the recon reticle" : "이 좌표로 비행해 조준경을 띄웁니다"}
+            className="h-6 rounded-[2px] border border-[#f5b14c] bg-[#f5b14c]/15 px-2 font-mono text-micro font-semibold text-[#ffd591] transition hover:border-[#f5b14c] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#f5b14c] motion-reduce:transition-none"
+          >
+            ◎ {lockOnActive ? (en ? "Locked on" : "조준 중") : en ? "Lock-on" : "조준 보기"}
+          </button>
+          <span className="font-mono text-micro text-white/45">{pin.lat.toFixed(4)}, {pin.lon.toFixed(4)}</span>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -295,6 +337,17 @@ const POPUP_CSS = `
 
 export type ReportExplicitCoordPinsProps = { lang?: "ko" | "en" };
 
+/** 지형(위성) 바탕이 켜져 있는가 — 켜져 있으면 조준 비행이 z 14.5~15.5 까지 내려간다 */
+function mapHasTerrain(map: MapLibreMap | null): boolean {
+  if (!map) return false;
+  try {
+    const terrain = (map as unknown as { getTerrain?: () => { source?: string } | null }).getTerrain?.();
+    return Boolean(terrain && terrain.source === BASEMAP_SOURCE_IDS.terrain);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 지구본 안(Map)에 한 줄로 얹는 전용 레이어.
  * 데이터는 컴포넌트가 스스로 받아오므로 MapGlobeView 쪽 배선은 이 컴포넌트 하나면 된다.
@@ -306,8 +359,45 @@ export const ReportExplicitCoordPins = memo(function ReportExplicitCoordPins({
   const en = lang === "en";
   const pins = useReportExplicitCoordPins();
   const [pickedId, setPickedId] = useState<string | null>(null);
+  /** 「조준 보기」를 누른 핀 — 비행·조준경을 이 핀으로 돌린다 */
+  const [lockOnReq, setLockOnReq] = useState<{ id: string; seq: number } | null>(null);
+  const lockOnPinId = lockOnReq?.id ?? null;
+  const pinsRef = useRef(pins);
+  pinsRef.current = pins;
+  const [lockOnState, setLockOnState] = useState<"locking" | "locked">("locked");
   const fc = useMemo(() => buildReportCoordPinFeatureCollection(pins), [pins]);
   const picked = useMemo(() => (pickedId ? pins.find((p) => p.id === pickedId) ?? null : null), [pins, pickedId]);
+  const map = ref?.getMap() ?? null;
+  /** 이 핀의 보고서 글에 붙는 확인된 공식 공개(DVIDS) 영상 — 없으면 null */
+  const pickedOfficialVideo = useMemo(() => {
+    if (!picked) return null;
+    const primary = picked.reports[0];
+    if (!primary) return null;
+    return pickOfficialVideo([primary.title, primary.quote, ...picked.reports.slice(1, 3).map((r) => r.title)]);
+  }, [picked]);
+  const lockOnPin = useMemo(
+    () => (lockOnPinId ? pins.find((p) => p.id === lockOnPinId) ?? null : null),
+    [pins, lockOnPinId],
+  );
+  const lockOnTarget = useMemo(() => {
+    if (!lockOnPin) return null;
+    const primary = lockOnPin.reports[0];
+    if (!primary) return null;
+    return makeReticleTarget({
+      id: lockOnPin.id,
+      lat: lockOnPin.lat,
+      lng: lockOnPin.lon,
+      label: primary.title,
+      source: en ? primary.source : primary.sourceKo || primary.source,
+      certainty: "exact",
+      zoom: lockOnZoom(mapHasTerrain(map)),
+    });
+  }, [lockOnPin, en, map]);
+
+  const closePicked = useCallback(() => {
+    setPickedId(null);
+    setLockOnReq(null);
+  }, []);
 
   // 핀이 새로 받은 목록에서 사라지면 선택도 푼다
   useEffect(() => {
@@ -342,12 +432,83 @@ export const ReportExplicitCoordPins = memo(function ReportExplicitCoordPins({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       setPickedId(null);
+      setLockOnReq(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [pickedId]);
 
-  const closePicked = useCallback(() => setPickedId(null), []);
+  /* ── 「조준 보기」 — fly-out → 선회 → 내려꽂기 3단 비행, 입력이 오면 즉시 물러난다 ── */
+  useEffect(() => {
+    if (!lockOnReq) return undefined;
+    const target = pinsRef.current.find((p) => p.id === lockOnReq.id) ?? null;
+    const m = ref?.getMap() ?? null;
+    if (!target || !m) {
+      setLockOnReq(null);
+      return undefined;
+    }
+    let from: { lat: number; lng: number; altitude: number; bearing: number } = {
+      lat: 0,
+      lng: 0,
+      altitude: 1.4,
+      bearing: 0,
+    };
+    try {
+      const c = m.getCenter();
+      from = {
+        lat: c.lat,
+        lng: c.lng,
+        altitude: mapLibreZoomToAltitude(m.getZoom()),
+        bearing: m.getBearing(),
+      };
+    } catch {
+      /* 지도가 아직 없으면 기본 카메라에서 출발한다 */
+    }
+    const plan = planShowreelFlight({
+      from,
+      target: { lat: target.lat, lng: target.lon },
+      satelliteTiles: mapHasTerrain(m),
+      reducedMotion: false,
+    });
+    if (plan.phases.length === 0) {
+      setLockOnReq(null);
+      return undefined;
+    }
+    setLockOnState("locking");
+    const handle = runShowreelFlight(plan, {
+      pointOfView: (pov, ms) => {
+        m.easeTo({
+          center: [pov.lng, pov.lat],
+          zoom: altitudeToMapLibreZoom(pov.altitude),
+          bearing: pov.bearing,
+          pitch: pov.pitch,
+          duration: ms,
+        });
+      },
+      onPhase: (status) => setLockOnState(status === "dive" || status === "done" ? "locked" : "locking"),
+    });
+    return () => handle.cancel();
+  }, [lockOnReq, ref]);
+
+  // 조준 중 유저 입력(팬·줌·클릭·키) → 남은 비행과 조준경을 즉시 거둔다. 조준 단추 자체는 예외
+  useEffect(() => {
+    if (!lockOnReq) return undefined;
+    const yieldToUser = (ev: Event) => {
+      const t = ev.target as Element | null;
+      if (t && typeof t.closest === "function" && t.closest("[data-recon-lockon-trigger]")) return;
+      setLockOnReq(null);
+    };
+    window.addEventListener("pointerdown", yieldToUser, true);
+    window.addEventListener("wheel", yieldToUser, { capture: true, passive: true });
+    window.addEventListener("keydown", yieldToUser, true);
+    window.addEventListener("touchstart", yieldToUser, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", yieldToUser, true);
+      window.removeEventListener("wheel", yieldToUser, true);
+      window.removeEventListener("keydown", yieldToUser, true);
+      window.removeEventListener("touchstart", yieldToUser, true);
+    };
+  }, [lockOnReq]);
 
   if (pins.length === 0) return null;
 
@@ -415,8 +576,15 @@ export const ReportExplicitCoordPins = memo(function ReportExplicitCoordPins({
           maxWidth="340px"
           className="report-explicit-coord-popup"
         >
-          <ReportExplicitCoordCard pin={picked} en={en} onClose={closePicked} />
+          <ReportExplicitCoordCard pin={picked} en={en} onClose={closePicked}
+            officialVideo={pickedOfficialVideo}
+            onLockOn={() => setLockOnReq((prev) => ({ id: picked.id, seq: (prev?.seq ?? 0) + 1 }))}
+            lockOnActive={lockOnPinId === picked.id}
+          />
         </Popup>
+      ) : null}
+      {lockOnTarget ? (
+        <ReconReticleOnMap map={map} en={en} target={lockOnTarget} state={lockOnState} calm={false} />
       ) : null}
     </>
   );

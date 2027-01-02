@@ -109,6 +109,9 @@ import {
 } from "@/lib/allianceGreyzoneSignals";
 import { FlashNoteReportModal } from "@/components/globe/FlashNoteReportModal";
 import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
+import { OfficialVideoBadge, OfficialVideoCutIn } from "@/components/globe/OfficialVideoCutIn";
+import { pickOfficialVideo } from "@/lib/officialVideo/matchOfficialVideo";
+import type { OfficialVideo } from "@/lib/officialVideo/officialVideo";
 import { useFlashVideoPool } from "@/hooks/useFlashVideoPool";
 import { mapVideosToFlashes } from "@/lib/news/flashVideoMatch";
 
@@ -857,6 +860,22 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       ),
     [listItems, revealRows, flashVideoPool],
   );
+  /**
+   * 확인된 공식 공개(DVIDS) 영상 — 이란·에픽 퓨리 주제 글에만 결정론적으로 붙는다.
+   * 네트워크·LLM 없음. 없으면 배지도 플레이어도 그리지 않는다.
+   */
+  const officialVideoById = useMemo(() => {
+    const map = new Map<string, OfficialVideo>();
+    for (const it of listItems.slice(0, revealRows)) {
+      const v = pickOfficialVideo([it.title, it.titleEn, it.detail, it.detailEn]);
+      if (v) map.set(it.id, v);
+    }
+    return map;
+  }, [listItems, revealRows]);
+  const itemOfficialVideo = useMemo(
+    () => (item ? pickOfficialVideo([item.title, item.titleEn, item.detail, item.detailEn]) : null),
+    [item],
+  );
 
   const tr = useTr(
     [
@@ -941,6 +960,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
               front={front}
               nearby={nearby}
               pool={sorted}
+              officialVideos={itemOfficialVideo ? [itemOfficialVideo] : []}
               onSelect={onSelect}
               onBack={onBackToInbox}
               onClose={onBackToInbox}
@@ -1332,6 +1352,11 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                               <span className="block font-sans text-[15px] font-bold leading-[1.4] tracking-[-0.01em] text-cv-termText">
                                 <span className="line-clamp-2 break-keep">{tr(it.title)}</span>
                               </span>
+                              {officialVideoById.has(it.id) ? (
+                                <span className="mt-1 block">
+                                  <OfficialVideoBadge en={en} video={officialVideoById.get(it.id)} />
+                                </span>
+                              ) : null}
                               {/* ② 판정 배지 + 시각 + NEW — 신뢰의 근거를 한 줄로 */}
                               <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-micro leading-none">
                                 {(() => {
@@ -1584,6 +1609,16 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                               ) : null}
                             </div>
                           ) : null}
+                          {officialVideoById.get(it.id) ? (
+                            <div className="pb-2 pl-3.5 pr-1.5" data-flash-official-video>
+                              <OfficialVideoCutIn
+                                en={en}
+                                video={officialVideoById.get(it.id)}
+                                tone="terminal"
+                                size="compact"
+                              />
+                            </div>
+                          ) : null}
                           {flashVideosById.get(it.id) ? (
                             <FlashVideoChips videos={flashVideosById.get(it.id)!} en={en} />
                           ) : null}
@@ -1704,6 +1739,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           lang={lang}
           verdict={noteVerdict}
           polledDocs={officialDocs}
+          officialVideos={itemOfficialVideo ? [itemOfficialVideo] : []}
           onClose={onBackToInbox}
           onOpenOriginal={(it) => onOpenOriginal?.(it)}
           onOpenDossier={() => setReportMode("dossier")}

@@ -1,5 +1,6 @@
 "use client";
 
+import { HighlightedQuote } from "@/components/globe/AnnualReportNoteModal";
 import { useMemo, useState } from "react";
 import { useDialog } from "@/hooks/useDialog";
 import { zc } from "@/lib/uiStack";
@@ -13,6 +14,8 @@ import type { BriefCardInput } from "@/lib/briefCardCanvas";
 import { extractShockwaveKeywords } from "@/lib/shockwaveLinks";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
+import { OfficialVideoCutIn } from "@/components/globe/OfficialVideoCutIn";
+import type { OfficialVideo } from "@/lib/officialVideo/officialVideo";
 import { useFlashVideoPool } from "@/hooks/useFlashVideoPool";
 import { pickSupportingVideos } from "@/lib/news/flashVideoMatch";
 import type { FlashVerdictBundle } from "@/lib/news/flashVerdictFor";
@@ -102,7 +105,7 @@ function NoteEntryRow({ entry, en }: { entry: FlashNoteEntry; en: boolean }) {
       </div>
       {entry.summary ? (
         <p className="mt-1.5 text-caption leading-relaxed" style={{ color: BODY }}>
-          {entry.summary}
+          <HighlightedQuote text={entry.summary} />
         </p>
       ) : null}
     </li>
@@ -124,6 +127,7 @@ export function FlashNoteReportModal({
   lang,
   verdict,
   polledDocs = [],
+  officialVideos = [],
   onClose,
   onOpenOriginal,
   onOpenDossier,
@@ -133,6 +137,8 @@ export function FlashNoteReportModal({
   verdict: FlashVerdictBundle;
   /** 이미 받아 둔 자동 수집 공식 문서 — 있으면 1차 발표 근거로 붙는다 */
   polledDocs?: readonly PolledDoc[];
+  /** 이 속보에 붙는 확인된 공식 공개(DVIDS) 영상 — 맨 위에서 바로 재생한다 */
+  officialVideos?: readonly OfficialVideo[];
   onClose: () => void;
   onOpenOriginal?: (item: StackItem) => void;
   onOpenDossier?: () => void;
@@ -320,6 +326,13 @@ export function FlashNoteReportModal({
             <p className="mb-3 text-meta" style={{ color: FAINT }}>
               Notes are written in Korean. Headlines and sources stay in the original language.
             </p>
+          ) : null}
+          {officialVideos.length > 0 ? (
+            <div className="mb-4 space-y-2" data-flash-note-official-video>
+              {officialVideos.map((v) => (
+                <OfficialVideoCutIn key={v.dvidsId} en={en} video={v} tone="parchment" size="prominent" />
+              ))}
+            </div>
           ) : null}
           {relatedVideos.length > 0 ? (
             <div className="mb-4" data-flash-note-video>

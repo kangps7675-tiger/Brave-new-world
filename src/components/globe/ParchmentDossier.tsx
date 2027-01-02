@@ -44,6 +44,8 @@ import { analysisForFlash } from "@/lib/analysis/match";
 import type { DossierStatus } from "@/lib/crossCheck/slotCopy";
 import { mediaFromPhotos, mediaFromVideo, type MediaSlot } from "@/lib/dossier/media";
 import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
+import { OfficialVideoCutIn } from "@/components/globe/OfficialVideoCutIn";
+import type { OfficialVideo } from "@/lib/officialVideo/officialVideo";
 import { useFlashVideoPool } from "@/hooks/useFlashVideoPool";
 import { pickVideosForFlash } from "@/lib/news/flashVideoMatch";
 import { IncidentMiniMap } from "@/components/globe/IncidentMiniMap";
@@ -201,6 +203,8 @@ export type ParchmentDossierProps = {
    * 사건 파일은 지구본 위에 떠 있으므로, 링크로 나가면 보던 자리를 잃는다.
    */
   onOpenBriefingSignup?: () => void;
+  /** 이 사건에 붙는 확인된 공식 공개(DVIDS) 영상 — 본문 맨 위에서 바로 재생한다 */
+  officialVideos?: readonly OfficialVideo[];
 };
 
 function utcStamp(at: number | null | undefined, en = false): string {
@@ -708,6 +712,7 @@ export function ParchmentDossier({
   onGoToPoint,
   nav = null,
   onOpenBriefingSignup,
+  officialVideos = [],
 }: ParchmentDossierProps) {
   /** 판정 이름·설명·색은 한 곳(flashVerdict)만 따른다 */
   const lang: "ko" | "en" = en ? "en" : "ko";
@@ -1262,9 +1267,16 @@ export function ParchmentDossier({
                 : ""
             }
           >
-            {/* 주 칸 — 굵직한 사안은 보고서 본문(주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서),
+            {/* 주 칸 — 공식 공개 영상(있으면) → 굵직한 사안은 보고서 본문(주장 → 01~06 표 → 확인 순서 → 다음 확인 → 결론 → 당사자·연관 사건·연관 문서),
                 단신은 핵심 한 줄과 원문 출처만. 아래 출처 각주는 둘 다 쓴다 */}
             <div className="min-w-0">
+              {officialVideos.length > 0 ? (
+                <div className="mb-4 space-y-2" data-dossier-official-video>
+                  {officialVideos.map((v) => (
+                    <OfficialVideoCutIn key={v.dvidsId} en={en} video={v} tone="parchment" size="prominent" />
+                  ))}
+                </div>
+              ) : null}
               {isSingleSourceFlash ? (
                 <DossierSingleSourceBrief en={en} item={item} badge={singleSource.badge} />
               ) : (

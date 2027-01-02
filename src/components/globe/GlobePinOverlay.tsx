@@ -21,11 +21,13 @@ export type GlobePinViewProps = {
   en: boolean;
   pin: GlobePin | null;
   onClose: () => void;
+  /** 관측창(2번)에서만 넘긴다. 카드 본문을 누르면 예측시장 창이 열린다. */
+  onOpenPredictionMarket?: () => void;
   ringRef?: RefObject<HTMLDivElement>;
   cardRef?: RefObject<HTMLElement>;
 };
 
-export function GlobePinView({ en, pin, onClose, ringRef, cardRef }: GlobePinViewProps) {
+export function GlobePinView({ en, pin, onClose, onOpenPredictionMarket, ringRef, cardRef }: GlobePinViewProps) {
   if (!pin) return null;
   const coord = formatGlobeCoord(pin) ?? "";
   const categoryLabel =
@@ -55,7 +57,16 @@ export function GlobePinView({ en, pin, onClose, ringRef, cardRef }: GlobePinVie
         data-globe-pin-category={pin.category}
         data-floating-obstacle="globe-pin-card"
         aria-label={en ? "Pinned point" : "고정 핀"}
-        className={`pointer-events-auto fixed left-0 top-0 w-[min(17rem,calc(100vw-1rem))] rounded-[2px] border border-white/20 bg-[#03070f] p-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.65)] ${zc("mapControl")}`}
+        data-globe-pin-opens-market={onOpenPredictionMarket ? "true" : undefined}
+        onClick={
+          onOpenPredictionMarket
+            ? (e) => {
+                if ((e.target as HTMLElement).closest("[data-globe-pin-close]")) return;
+                onOpenPredictionMarket();
+              }
+            : undefined
+        }
+        className={`pointer-events-auto fixed left-0 top-0 w-[min(17rem,calc(100vw-1rem))] rounded-[2px] border border-white/20 bg-[#03070f] p-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.65)] ${zc("mapControl")} ${onOpenPredictionMarket ? "cursor-pointer" : ""}`}
         style={{ display: "none" }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -104,7 +115,9 @@ export function GlobePinView({ en, pin, onClose, ringRef, cardRef }: GlobePinVie
           >
             {coord}
           </span>
-          <span className="font-mono text-micro text-white/55">ESC</span>
+          <span className="font-mono text-micro text-white/55">
+            {onOpenPredictionMarket ? (en ? "Click: prediction markets · ESC" : "누르면 예측시장 · ESC") : "ESC"}
+          </span>
         </div>
       </section>
     </>
@@ -113,10 +126,11 @@ export function GlobePinView({ en, pin, onClose, ringRef, cardRef }: GlobePinVie
 
 export type GlobePinOverlayProps = {
   en: boolean;
+  onOpenPredictionMarket?: () => void;
   globeRef?: RefObject<MapGlobeMethods | null>;
 };
 
-export function GlobePinOverlay({ en, globeRef }: GlobePinOverlayProps) {
+export function GlobePinOverlay({ en, globeRef, onOpenPredictionMarket }: GlobePinOverlayProps) {
   const pin = useGlobePin();
   const ringRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -243,7 +257,7 @@ export function GlobePinOverlay({ en, globeRef }: GlobePinOverlayProps) {
     };
   }, [pin, globeRef]);
 
-  return <GlobePinView en={en} pin={pin} onClose={onClose} ringRef={ringRef} cardRef={cardRef} />;
+  return <GlobePinView en={en} pin={pin} onClose={onClose} onOpenPredictionMarket={onOpenPredictionMarket} ringRef={ringRef} cardRef={cardRef} />;
 }
 
 export default GlobePinOverlay;
