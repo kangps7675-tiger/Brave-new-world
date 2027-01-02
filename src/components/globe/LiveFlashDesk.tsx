@@ -1765,6 +1765,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
           verdict={noteVerdict}
           polledDocs={officialDocs}
           officialVideos={itemOfficialVideo ? [itemOfficialVideo] : []}
+          newsPool={newsPool}
           onClose={onBackToInbox}
           onOpenOriginal={(it) => onOpenOriginal?.(it)}
           onOpenDossier={() => setReportMode("dossier")}

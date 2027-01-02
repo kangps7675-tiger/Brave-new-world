@@ -287,6 +287,7 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       showNuclearSubWatch: false,
       showUsCarriers: false,
       showMajorMilitaryOob: false,
+      showReportedStrikeMap: false,
       // 야경은 은은하게 기본 ON — 매트 옵시디언 지도 위에 도시 불빛만 남는다
       showNightSide: true,
     },

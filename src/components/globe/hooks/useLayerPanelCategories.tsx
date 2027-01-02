@@ -327,6 +327,8 @@ export type UseLayerPanelCategoriesArgs = {
   setShowCrinkBases: (v: boolean) => void;
   setShowStrategicInfra: (v: boolean) => void;
   setShowMajorMilitaryOob: (v: boolean) => void;
+  showReportedStrikeMap: boolean;
+  setShowReportedStrikeMap: (v: boolean) => void;
   visibleMissileSiloFields: unknown[];
   showMilitaryActivity: boolean;
   milAircraft: unknown[];
@@ -552,6 +554,8 @@ export function useLayerPanelCategories({
   showCrinkBases,
   setShowStrategicInfra,
   setShowMajorMilitaryOob,
+  showReportedStrikeMap,
+  setShowReportedStrikeMap,
   setShowCrinkBases,
   setShowResources,
   setShowNuclearSites,
@@ -2520,8 +2524,19 @@ export function useLayerPanelCategories({
             accent: "amber",
             modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
           },
+          {
+            id: "reported-strike-map",
+            label: "발사·표적 지도 (실시간 보도 기반)",
+            detail: showReportedStrikeMap
+              ? "표적 권역 · 글에 발사 원점이 적힌 사건만 점선 호"
+              : "꺼짐 · 미사일·드론·공습·요격 보도 위치를 한눈에",
+            checked: layerPrefs.showReportedStrikeMap,
+            onChange: setShowReportedStrikeMap,
+            accent: "amber",
+            modes: ["conflict"] as Array<"conflict" | "economy" | "live">,
+          },
         ],
-        onToggleAll: (enabled) => toggleCategoryPrefs({ showMajorMilitaryOob: enabled }),
+        onToggleAll: (enabled) => toggleCategoryPrefs({ showMajorMilitaryOob: enabled, showReportedStrikeMap: enabled }),
       },
       {
         id: "live",

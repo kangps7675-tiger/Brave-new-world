@@ -2406,6 +2406,7 @@ function GlobeDashboardView({
     showCrinkBases,
     showStrategicInfra,
     showMajorMilitaryOob,
+    showReportedStrikeMap,
     showInternetExchanges,
     showRefugeeCamps,
     showUcdpEvents: _showUcdpEventsPref,
@@ -2845,6 +2846,7 @@ function GlobeDashboardView({
     togglePref("showMajorMilitaryOob", v);
     if (!v) setOobSelection(null);
   };
+  const setShowReportedStrikeMap = (v: boolean) => togglePref("showReportedStrikeMap", v);
   const setShowInternetExchanges = (v: boolean) => togglePref("showInternetExchanges", v);
   const setShowRefugeeCamps = (v: boolean) => togglePref("showRefugeeCamps", v);
   /** UCDP 레이어 제거 — 토글·로드 모두 무시 */
@@ -6254,6 +6256,8 @@ function GlobeDashboardView({
     setShowCrinkBases,
     setShowStrategicInfra,
     setShowMajorMilitaryOob,
+    showReportedStrikeMap,
+    setShowReportedStrikeMap,
     isEconomyViewer,
     isLiveViewer,
     showUsDfcSupplyChain,
@@ -8294,7 +8298,9 @@ function GlobeDashboardView({
     showCrinkBases,
     showStrategicInfra,
     showMajorMilitaryOob,
+    showReportedStrikeMap,
     onSelectOobSite: handleOobSiteSelect,
+    newsPool: deskNewsPool,
   });
 
   /**

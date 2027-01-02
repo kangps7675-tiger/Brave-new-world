@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import type { NewsStreamItem } from "@/lib/news/types";
+import { RelatedBreakingNews } from "@/components/globe/RelatedBreakingNews";
 import { clearGlobePin, useGlobePin, type GlobePin } from "@/lib/globePin";
 import { formatGlobeCoord } from "@/lib/globeCoordFormat";
 import { collectFloatingObstacles, placeCursorTooltip } from "@/lib/floatingPlacement";
@@ -23,11 +25,13 @@ export type GlobePinViewProps = {
   onClose: () => void;
   /** 관측창(2번)에서만 넘긴다. 카드 본문을 누르면 예측시장 창이 열린다. */
   onOpenPredictionMarket?: () => void;
+  /** 이미 받아 둔 뉴스 풀 — 있으면 이 위치의 「관련 속보»를 카드 안에 띄운다 */
+  newsPool?: readonly NewsStreamItem[];
   ringRef?: RefObject<HTMLDivElement>;
   cardRef?: RefObject<HTMLElement>;
 };
 
-export function GlobePinView({ en, pin, onClose, onOpenPredictionMarket, ringRef, cardRef }: GlobePinViewProps) {
+export function GlobePinView({ en, pin, onClose, onOpenPredictionMarket, newsPool = [], ringRef, cardRef }: GlobePinViewProps) {
   if (!pin) return null;
   const coord = formatGlobeCoord(pin) ?? "";
   const categoryLabel =
@@ -108,6 +112,22 @@ export function GlobePinView({ en, pin, onClose, onOpenPredictionMarket, ringRef
             {en ? "Source" : "출처"}: {pin.source}
           </p>
         ) : null}
+        {newsPool.length > 0 ? (
+          <RelatedBreakingNews
+            anchor={{
+              id: pin.id,
+              title: pin.title,
+              detail: [pin.detail, ...pin.facts].filter(Boolean).join(" ") || null,
+              lat: Number.isFinite(pin.lat) ? pin.lat : null,
+              lng: Number.isFinite(pin.lng) ? pin.lng : null,
+            }}
+            pool={newsPool}
+            en={en}
+            tone="dark"
+            compact
+            limit={2}
+          />
+        ) : null}
         <div className="mt-1 flex items-center justify-between gap-2">
           <span
             data-globe-pin-coord
@@ -128,9 +148,10 @@ export type GlobePinOverlayProps = {
   en: boolean;
   onOpenPredictionMarket?: () => void;
   globeRef?: RefObject<MapGlobeMethods | null>;
+  newsPool?: readonly NewsStreamItem[];
 };
 
-export function GlobePinOverlay({ en, globeRef, onOpenPredictionMarket }: GlobePinOverlayProps) {
+export function GlobePinOverlay({ en, globeRef, onOpenPredictionMarket, newsPool = [] }: GlobePinOverlayProps) {
   const pin = useGlobePin();
   const ringRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -257,7 +278,7 @@ export function GlobePinOverlay({ en, globeRef, onOpenPredictionMarket }: GlobeP
     };
   }, [pin, globeRef]);
 
-  return <GlobePinView en={en} pin={pin} onClose={onClose} onOpenPredictionMarket={onOpenPredictionMarket} ringRef={ringRef} cardRef={cardRef} />;
+  return <GlobePinView en={en} pin={pin} onClose={onClose} onOpenPredictionMarket={onOpenPredictionMarket} newsPool={newsPool} ringRef={ringRef} cardRef={cardRef} />;
 }
 
 export default GlobePinOverlay;

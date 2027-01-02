@@ -102,6 +102,10 @@ import { openThinkTankReader } from "@/lib/thinkTankReaderStore";
 import { EventReplayScrubber } from "@/components/globe/EventReplayScrubber";
 import { DossierSingleSourceBrief } from "@/components/globe/DossierSingleSourceBrief";
 import { assessSingleSourceMode } from "@/lib/dossier/singleSourceMode";
+import { RelatedBreakingNews } from "@/components/globe/RelatedBreakingNews";
+import { EvidenceBreakdown } from "@/components/globe/EvidenceBreakdown";
+import { anchorFromStackItem } from "@/lib/relatedBreakingNews";
+import { buildEvidenceBreakdown } from "@/lib/crossCheck/evidenceBreakdown";
 
 /**
  * 양피지 사건 파일 — 한 사건의 근거를 한 장에 놓는다.
@@ -787,6 +791,21 @@ export function ParchmentDossier({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [item.id, item.lat, item.lng, item.at, fires, navarea, outages, countries, lang],
   );
+  // 모달 안 «관련 속보» — 이미 받아 둔 뉴스 풀에서 이 사건과 겹치는 기사만 규칙으로 고른다
+  const relatedAnchor = useMemo(() => anchorFromStackItem(item), [item]);
+  // «교차근거 뜯어보기» — 판정 번들의 출처 기사 목록을 규칙으로 풀어 놓는다
+  const evidenceBreakdown = useMemo(
+    () =>
+      buildEvidenceBreakdown({
+        anchorTitle: item.titleEn?.trim() || item.title,
+        anchorTitleKo: item.title,
+        anchorDetail: item.detailEn || item.detail,
+        info: verdict.info,
+        articles: verdict.articles,
+        en,
+      }),
+    [item, verdict, en],
+  );
   const rows = useMemo(
     () => buildDossierRows({ item, slots, articles: verdict.articles, en }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1277,6 +1296,13 @@ export function ParchmentDossier({
                   ))}
                 </div>
               ) : null}
+              {/* 관련 속보 — 이 사건의 고유 낱말·좌표와 겹치는 기사만. 없으면 «관련 속보 없음» */}
+              <RelatedBreakingNews
+                anchor={relatedAnchor}
+                pool={newsPool}
+                en={en}
+                className="mb-4"
+              />
               {isSingleSourceFlash ? (
                 <DossierSingleSourceBrief en={en} item={item} badge={singleSource.badge} />
               ) : (
@@ -1345,6 +1371,9 @@ export function ParchmentDossier({
               )}
                 </>
               )}
+
+              {/* 교차근거 뜯어보기 — 출처별 일치·차이·미확인을 원문 링크와 함께 나란히 */}
+              <EvidenceBreakdown en={en} breakdown={evidenceBreakdown} className="mb-2" />
 
               {/* 7일 전 리플레이 — 이 사건이 터진 날(D-day)에서 앞선 7일을 하루씩 되감아 본다.
                   공개 타임스탬프가 확인된 신호만 놓고, 빈 날은 「기록 없음 (미수신 포함)」으로 둔다.

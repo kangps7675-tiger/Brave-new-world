@@ -51,6 +51,8 @@ const CAP_EXEMPT_KEYS = new Set<keyof LayerPrefs>([
   "showStrategicInfra",
   /** 밤 쪽 폭발 섬광 — 불꽃에 딸린 효과라 슬롯을 쓰지 않는다 */
   "showStrikeFlash",
+  /** 발사·표적 지도 — 이미 켜진 공습 불꽃·속보를 다시 묶어 보여 주는 파생 요약이라 슬롯을 쓰지 않는다 */
+  "showReportedStrikeMap",
   ...Object.values(CONFLICT_THEATER_PREF_KEY),
 ]);
 
