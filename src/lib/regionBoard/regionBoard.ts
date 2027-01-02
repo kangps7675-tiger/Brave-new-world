@@ -21,15 +21,14 @@ export type RegionBox = {
 };
 
 /**
- * 저장해 둔 권역. 상자 값은 사람이 정한 시작값이다(해협 표본 상자보다 넓게 잡았다). 서태평양은 남중국해·대만해협·동중국해·서태평양을 한 상자로 묶은 권역이다. 권역끼리 겹쳐도 된다(한반도 상자와 일부 겹친다).
+ * 저장해 둔 권역. 상자 값은 사람이 정한 시작값이다(해협 표본 상자보다 넓게 잡았다). 권역은 군 전구 단위다. 대만 전구는 남중국해·대만해협·동중국해·서태평양을 한 상자로 묶었다. 권역끼리 겹쳐도 된다(한반도 상자와 일부 겹친다).
  * 권역을 더할 때는 한 줄만 더하면 된다.
  */
 export const REGION_PRESETS: readonly RegionBox[] = [
-  { id: "gulf", labelKo: "걸프·이스라엘", labelEn: "Gulf · Israel", south: 21, north: 36, west: 34, east: 62 },
-  { id: "red-sea", labelKo: "홍해", labelEn: "Red Sea", south: 11, north: 30, west: 32, east: 45 },
-  { id: "black-sea", labelKo: "흑해", labelEn: "Black Sea", south: 41, north: 47.5, west: 27, east: 42 },
-  { id: "west-pacific", labelKo: "서태평양", labelEn: "Western Pacific", south: 3, north: 34, west: 105, east: 150 },
-  { id: "korea", labelKo: "한반도", labelEn: "Korean Peninsula", south: 33, north: 43, west: 124, east: 132 },
+  { id: "middle-east", labelKo: "중동 전구", labelEn: "Middle East theater", south: 11, north: 36, west: 32, east: 62 },
+  { id: "ukraine", labelKo: "우크라이나 전구", labelEn: "Ukraine theater", south: 41, north: 53, west: 22, east: 42 },
+  { id: "taiwan", labelKo: "대만 전구", labelEn: "Taiwan theater", south: 3, north: 34, west: 105, east: 150 },
+  { id: "korea", labelKo: "한반도 전구", labelEn: "Korean theater", south: 33, north: 43, west: 124, east: 132 },
 ];
 
 export type RegionLaneId = "sea" | "airspace" | "aircraft" | "ground" | "diplomacy" | "flash";
