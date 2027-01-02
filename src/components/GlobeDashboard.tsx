@@ -214,6 +214,7 @@ import { GlobeFxFeedSync } from "@/components/globe/GlobeFxFeedSync";
 import { emitFlashArrivalEvents, nextFlashArrivalState } from "@/lib/liveDesk/flashArrivalFlight";
 import { emitGlobeFxArrivals } from "@/lib/globeFx/arrivals";
 import { capDeskItemsByKind, deskFeedKind } from "@/lib/liveDesk/deskKind";
+import { buildCountryBadges, setCountryBadges, toggleBadgeCountry } from "@/lib/globeFx/countryBadges";
 import { accumulateFlashDeskItems, buildFlashDeskItems } from "@/lib/liveDesk/flashDeskFeed";
 import { DESK_MAX_ROWS } from "@/lib/liveDesk/progressiveRows";
 import { flashVerdictFor } from "@/lib/news/flashVerdictFor";
@@ -3433,6 +3434,27 @@ function GlobeDashboardView({
   };
   const deskInboxShown = showDeskInbox(deskChromeState);
   const deskInboxToggleShown = showDeskInboxToggle(deskChromeState);
+
+  // 지구본 나라 배지 — 속보창이 떠 있을 때만(눌렀을 때 걸러 보일 곳이 있어야 한다). 제목 글자만 읽고 새 호출은 없다
+  useEffect(() => {
+    if (!deskInboxShown || isPhoneUi || landingCovered) {
+      setCountryBadges([]);
+      toggleBadgeCountry(null);
+      return;
+    }
+    const lang = layerPrefs.labelLanguage === "en" ? "en" : "ko";
+    const run = () =>
+      setCountryBadges(
+        buildCountryBadges(
+          deskItems.filter((it) => deskFeedKind(it, false) === "flash").map((it) => ({ id: it.id, title: it.title, titleEn: it.titleEn, at: it.at })),
+          Date.now(),
+          lang,
+        ),
+      );
+    run();
+    const t = window.setInterval(run, 5 * 60 * 1000);
+    return () => window.clearInterval(t);
+  }, [deskItems, deskInboxShown, isPhoneUi, landingCovered, layerPrefs.labelLanguage]);
   const deskInboxStacked = stackInboxOverDock(deskChromeState);
 
   /**
