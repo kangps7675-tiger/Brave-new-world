@@ -349,6 +349,13 @@ const EVAC_DISPLAY_TERMS: ReadonlyArray<{ term: string; re: RegExp }> = [
   { term: "immediately leave", re: /\bimmediately\s+leave\b/i },
   { term: "evacuate", re: /\bevacuat(?:e|ion)\b/i },
   { term: "withdraw", re: /\bwithdraw(?:al)?\s+(?:of\s+)?(?:all\s+)?(?:family|families|dependents|personnel|staff|citizens)\b/i },
+  // 2027-01-01 영국 FCDO 테헤란 대사관 공지처럼 수동태·현재진행형으로 오는 철수 문구.
+  // ("UK staff have been temporarily withdrawn … Our embassy continues to operate remotely")
+  { term: "staff withdrawn", re: /\b(?:staff|personnel|families|dependents)\b[^.]{0,60}\b(?:temporarily\s+)?withdrawn\b/i },
+  { term: "operate remotely", re: /\b(?:operat(?:e|es|ing)|working|work)\s+remotely\b/i },
+  { term: "mission closed", re: /\b(?:embassy|consulate|consular)\b[^.]{0,50}\b(?:closed|suspended\s+(?:operations|services)|relocated)\b/i },
+  { term: "직원 철수", re: /(?:직원|대사관|공관)[^.\n]{0,12}(?:일시\s*)?철수/ },
+  { term: "원격 근무", re: /원격\s*(?:근무|운영)/ },
   { term: "철수 권고", re: /철수\s*권고/ },
   { term: "긴급 철수", re: /긴급\s*철수/ },
   { term: "대피령", re: /대피(?:령|권고)/ },
@@ -464,12 +471,18 @@ export function classifyUsStateAdvisory(title: string, description: string): Adv
  */
 export function classifyUkFcdoAdvice(summary: string, title = ""): AdvisoryClassification {
   const text = `${title}\n${summary}`;
+  // 「Removal of information on temporary withdrawal of UK staff … operating remotely」는
+  // 철수 조치를 **지운** 갱신이다. 철수 문구보다 먼저 완화로 판정한다(2026-08-13 실제 사례).
+  if (/\bno longer advises\b/i.test(summary) || /\bremoval of information\b/i.test(summary)) {
+    return {
+      severity: "downgrade",
+      level: null,
+      matchedTerms: [/\bno longer advises\b/i.test(summary) ? "no longer advises" : "removal of information"],
+    };
+  }
   const evac = findEvacuationTerms(text);
   if (evac.length > 0) {
     return { severity: "evacuation_or_departure", level: null, matchedTerms: evac };
-  }
-  if (/\bno longer advises\b/i.test(summary) || /\bremoval of information\b/i.test(summary)) {
-    return { severity: "downgrade", level: null, matchedTerms: ["no longer advises"] };
   }
   const nowClauses = summary.match(/\bnow advises\b[^.]*/gi) ?? [];
   const scope = nowClauses.length > 0 ? nowClauses.join(" ") : summary;
