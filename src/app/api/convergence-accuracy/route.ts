@@ -18,8 +18,8 @@ const WRITE_RATE: RateLimitConfig = { key: "convergence-accuracy-write", limit: 
  * GET /api/convergence-accuracy — 수렴 경보 72시간 적중률 (공개 읽기)
  *
  * 서버가 직접 판정해 기록한 경보(`convergence_server_alert_records`)와 이미 모아 둔 무료 사건
- * (UKMTO 공식 해안 사건 · 좌표가 붙은 확인 뉴스)만으로 「경보 뒤 72시간·600km 안에 실제 사건이
- * 있었나」를 채점해 누적 적중률을 돌려준다.
+ * (UKMTO 공식 피습 사건 · 좌표가 붙은 확인 뉴스)만으로 「경보 뒤 72시간 안에, 경보가 가리킨 권역 안에서
+ * 실제 사건이 있었나」를 채점해 누적 적중률을 돌려준다(규칙 v2, 상자 밖은 세지 않는다).
  *
  *  - 추가 유료 API 0원. 읽을 때 아직 채점 전인 경보를 채점하고 확정 결과만 표에 처음 한 번 적는다.
  *  - 경보 기록이 0건이면 200 · status "collecting" · hitRate null 이다(비율을 지어내지 않는다).
