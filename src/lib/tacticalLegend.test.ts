@@ -46,7 +46,6 @@ function toggle(prefs: LayerPrefs, key: keyof LayerPrefs, value: boolean): Layer
 
 describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회귀", () => {
   const WAR_KEYS = [
-    "showWarZones",
     "showEuropeDroneIncidents",
     "showConflictEvents",
     "showFirmsFires",
@@ -63,6 +62,8 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
     const tactical = applyPresetLikeDashboard(observe, globeModePatch("tactical") as Record<string, unknown>);
     const afterGate = flushGate(tactical);
     for (const key of WAR_KEYS) expect(afterGate[key], key).toBe(true);
+    // 2027-01-02 「빗금은 기본 꺼지도록」 — 전쟁·교전 구역 빗금은 전술 프리셋에서 기본 OFF
+    expect(afterGate.showWarZones).toBe(false);
     // 레이어 상한(30) 안에 머문다
     expect(countActiveLayers(afterGate)).toBeLessThanOrEqual(30);
   });
@@ -133,7 +134,6 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
       // 예멘–사우디·홍해 실황
       "showConflictTheaterYemen",
       "showUkmtoIncidents",
-      "showWarZones",
       "showConflictEvents",
       // 나머지 전술 키
       "showEuropeDroneIncidents",
@@ -152,6 +152,8 @@ describe("전술창(2키) 전쟁 레이어 — 실험실 해제 + 프리셋 회�
     ] as const;
     for (const state of [afterObserve, afterCrowded]) {
       for (const key of MUST) expect(state[key], key).toBe(true);
+      // 빗금(전쟁·교전 구역)은 기본 OFF
+      expect(state.showWarZones).toBe(false);
       expect(countActiveLayers(state)).toBeLessThanOrEqual(30);
     }
   });
