@@ -134,6 +134,32 @@ describe("readR2Object", () => {
     expect(read).toMatchObject({ kind: "error", status: 0 });
   });
 
+  it("timeoutMs가 지나도 응답이 없으면 끊고 status 0 오류로 돌려준다", async () => {
+    const started = Date.now();
+    const read = await readR2Object(config, key, {
+      timeoutMs: 50,
+      fetchImpl: ((_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        })) as unknown as typeof fetch,
+    });
+    expect(read).toMatchObject({ kind: "error", status: 0 });
+    if (read.kind !== "error") return;
+    expect(read.message).toContain("timeout");
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it("timeoutMs가 없으면 fetch에 신호를 걸지 않는다(PDF 스트림은 시한 없이 읽는다)", async () => {
+    let signal: AbortSignal | null | undefined = null;
+    await readR2Object(config, key, {
+      fetchImpl: (async (_url: string, init?: RequestInit) => {
+        signal = init?.signal;
+        return new Response(null, { status: 404 });
+      }) as unknown as typeof fetch,
+    });
+    expect(signal).toBeUndefined();
+  });
+
   it("metadataOnly면 본문을 받지 않는다", async () => {
     let cancelled = false;
     const body = new ReadableStream<Uint8Array>({
