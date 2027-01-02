@@ -12,6 +12,8 @@ import type {
   OntologyConvergenceInput,
   OntologyEventInput,
 } from "@/lib/ontology/buildEntityGraph";
+import { pickOfficialVideo } from "@/lib/officialVideo/matchOfficialVideo";
+import type { OfficialVideo } from "@/lib/officialVideo/officialVideo";
 
 export const SHOWREEL_INTERVAL_MS = 12_000;
 export const SHOWREEL_MAX_STOPS = 3;
@@ -40,6 +42,8 @@ export type ShowreelStop = {
   url?: string;
   /** flyTo 목표 고도(지구본 반경 배수) */
   altitude: number;
+  /** 이 정류장에 붙는 공식 공개(DVIDS) 영상 — 확인된 카탈로그에서만 고른다 */
+  officialVideo?: OfficialVideo;
 };
 
 export type SelectShowreelStopsInput = {
@@ -124,6 +128,7 @@ export function selectShowreelStops(input: SelectShowreelStopsInput): ShowreelSt
     const factKo = firstLine(t.factKo || t.titleKo, 70);
     const factEn = firstLine(t.factEn || t.titleEn, 70);
     const recency = Math.max(0, 12 - age / (2 * 3_600_000));
+    const officialVideo = pickOfficialVideo([t.titleKo, t.titleEn, t.factKo, t.factEn]) ?? undefined;
     candidates.push({
       id: `convergence:${t.id}`,
       nodeId: `convergence:${t.id}`,
@@ -138,6 +143,7 @@ export function selectShowreelStops(input: SelectShowreelStopsInput): ShowreelSt
       score: 100 + (t.tier === "critical" ? 20 : 10) + axisCount * 3 + recency,
       source: "수렴 경보",
       altitude: 0.52,
+      ...(officialVideo ? { officialVideo } : {}),
     });
   }
 
@@ -160,6 +166,7 @@ export function selectShowreelStops(input: SelectShowreelStopsInput): ShowreelSt
     const place = (item.place ?? "").trim();
     const metaKo = [sourceLabel, formatShowreelKst(item.at), verdictKo, place].filter(Boolean).join(" · ");
     const metaEn = [sourceLabel, formatShowreelKst(item.at), verdictEn, place].filter(Boolean).join(" · ");
+    const officialVideo = pickOfficialVideo([item.title, item.titleEn, item.detail, item.detailEn]) ?? undefined;
     candidates.push({
       id: `breaking:${item.id}`,
       nodeId: `breaking:${item.id}`,
@@ -175,6 +182,7 @@ export function selectShowreelStops(input: SelectShowreelStopsInput): ShowreelSt
       source: sourceLabel,
       url: item.url,
       altitude: 0.6,
+      ...(officialVideo ? { officialVideo } : {}),
     });
   }
 
@@ -203,6 +211,7 @@ export function selectShowreelStops(input: SelectShowreelStopsInput): ShowreelSt
     const summaryEn = [category || null, severity ? `severity ${severity}` : null, tension ? `tension ${Math.round(tension)}` : null, country || null, at != null ? formatShowreelKst(at) : null]
       .filter(Boolean)
       .join(" · ");
+    const officialVideo = pickOfficialVideo([title, category]) ?? undefined;
     candidates.push({
       id: `event:${ev.id}`,
       nodeId: `event:${ev.id}`,
@@ -218,6 +227,7 @@ export function selectShowreelStops(input: SelectShowreelStopsInput): ShowreelSt
       source: "GDELT/ACLED",
       url: ev.sourceUrl ?? undefined,
       altitude: 0.74,
+      ...(officialVideo ? { officialVideo } : {}),
     });
   }
 

@@ -33,12 +33,24 @@ import {
   type OntologyMapFeatures,
 } from "@/lib/ontology/ontologyGeoJson";
 import {
-  SHOWREEL_FLY_DURATION_MS,
   SHOWREEL_INTERVAL_MS,
   formatShowreelKst,
   selectShowreelStops,
   type ShowreelStop,
 } from "@/lib/showreel/selectShowreelStops";
+import {
+  lockOnZoom,
+  planShowreelFlight,
+  runShowreelFlight,
+} from "@/lib/showreel/showreelCameraFlight";
+import {
+  makeReticleTarget,
+  reticleCertaintyForNodeKind,
+  reticleTargetFromShowreelStop,
+  type ReticleTarget,
+} from "@/lib/showreel/reconReticle";
+import { ReconReticle } from "@/components/globe/ReconReticle";
+import { OfficialVideoBadge, OfficialVideoCutIn } from "@/components/globe/OfficialVideoCutIn";
 import {
   getRememberedSpotlightTargets,
   subscribeSpotlightTargets,
@@ -52,8 +64,12 @@ import {
  *    즉시 그린다. 추가 네트워크·유료 LLM 호출 없음.
  *  - D-7 ~ 현재 스크러버는 노드·엣지의 실제 타임스탬프(`at`)만 보고 그 시점까지 등장한 것만 남긴다.
  *  - 포커스 중에는 배경을 opacity 전이(GPU)로 28% 밝기까지 눌러 핵심 1건에 시선을 모은다.
- *  - 라이브 쇼릴은 기본 OFF. 켜면 실제 위험도·신선도 상위 1~3건을 12초 간격으로 flyTo 순회한다.
- *    마우스·휠·키보드 입력 즉시 정지, ultraLite/reduced-motion/숨은 탭에서는 시작하지 않는다.
+ *  - 라이브 쇼릴은 기본 OFF. 켜면 실제 위험도·신선도 상위 1~3건을 12초 간격으로 순회한다.
+ *    정류장마다 fly-out → 선회 → 내려꽂기(z 14.5~15.5, 지형 타일이 있을 때) 3단 비행을 돌리고
+ *    열린 가운데 십자선 + 네 모서리 브래킷 조준경을 띄운다. 마우스·휠·키보드 입력 즉시 정지,
+ *    ultraLite/reduced-motion/숨은 탭에서는 시작하지 않는다.
+ *  - 정류장에 확인된 공식 공개(DVIDS) 영상이 붙으면 카드 맨 위에서 무음 플레이어로 바로 재생한다.
+ *    재생 중에는 정류장을 넘기지 않고 기다린다.
  */
 
 export const ONTOLOGY_LINK_SOURCE_ID = "ontology-links-src";
@@ -273,6 +289,32 @@ function haversineRoughKm(lat1: number, lng1: number, lat2: number, lng2: number
   return Math.hypot(dLat, dLng);
 }
 
+/** 지금 카메라 위치를 읽어 조준 비행 계획을 만든다. 지도가 없으면 null */
+function buildFlightPlanFromGlobe(
+  globe: MapGlobeMethods | null,
+  lat: number,
+  lng: number,
+  satelliteTiles: boolean,
+  reducedMotion: boolean,
+) {
+  if (!globe) return null;
+  let from: { lat: number; lng: number; altitude: number; bearing: number } = {
+    lat: 0,
+    lng: 0,
+    altitude: 1.4,
+    bearing: 0,
+  };
+  try {
+    const cur = globe.pointOfView();
+    if (cur && Number.isFinite(cur.lat) && Number.isFinite(cur.lng)) {
+      from = { lat: cur.lat, lng: cur.lng, altitude: cur.altitude, bearing: cur.bearing ?? 0 };
+    }
+  } catch {
+    /* 지도가 아직 없으면 기본 카메라에서 출발한다 */
+  }
+  return planShowreelFlight({ from, target: { lat, lng }, satelliteTiles, reducedMotion });
+}
+
 /* ── 순수 화면(SSR 테스트용) ──────────────────────────────────── */
 
 export type OntologyLinkOverlayViewProps = {
@@ -300,6 +342,20 @@ export type OntologyLinkOverlayViewProps = {
   onScrubChange: (hours: number) => void;
   onToggleScrubPlay: () => void;
   onSelectRelated: (nodeId: string) => void;
+  /** 조준경 목표 — 쇼릴 정류장·직접 조준한 포커스 노드. 없으면 그리지 않는다 */
+  reticleTarget?: ReticleTarget | null;
+  reticleState?: "locking" | "locked";
+  /** 모션 감소·저사양 — 조준경 펄스 정지 */
+  reticleCalm?: boolean;
+  /** 조준 캡션 — `위성 z 15.0` */
+  reticleZoomLabel?: string;
+  /** 쇼릴 영상이 재생 중인가 — 정류장 자동 넘김을 멈춘다 */
+  stopVideoPlaying?: boolean;
+  /** 포커스 노드에 좌표가 있고 지금 바로 조준할 수 있는가 */
+  canLockOnFocus?: boolean;
+  onLockOnFocus?: () => void;
+  onStopVideoPlay?: () => void;
+  onStopVideoPause?: () => void;
 };
 
 function buttonClass(active: boolean): string {
@@ -335,6 +391,15 @@ export function OntologyLinkOverlayView({
   onScrubChange,
   onToggleScrubPlay,
   onSelectRelated,
+  reticleTarget = null,
+  reticleState = "locked",
+  reticleCalm = false,
+  reticleZoomLabel = "",
+  stopVideoPlaying = false,
+  canLockOnFocus = false,
+  onLockOnFocus,
+  onStopVideoPlay,
+  onStopVideoPause,
 }: OntologyLinkOverlayViewProps) {
   const dimVisible = view != null;
   const activeStop = showreelOn ? stop : null;
@@ -374,6 +439,15 @@ export function OntologyLinkOverlayView({
             {en ? label.textEn || label.textKo : label.textKo}
           </span>
         ))}
+        {reticleTarget ? (
+          <ReconReticle
+            en={en}
+            target={reticleTarget}
+            state={reticleState}
+            calm={reticleCalm}
+            position={{ cssVarX: "--ret-x", cssVarY: "--ret-y" }}
+          />
+        ) : null}
       </div>
 
       {/* 온톨로지 · 쇼릴 · 타임라인 컨트롤 한 줄 */}
@@ -488,15 +562,21 @@ export function OntologyLinkOverlayView({
           data-ontology-card
           data-ontology-card-mode={activeStop ? "showreel" : "focus"}
           data-floating-obstacle="ontology-card"
+          data-showreel-keep={activeStop ? "1" : undefined}
           aria-label={en ? "Ontology relations" : "온톨로지 관계"}
           className={`pointer-events-auto fixed left-0 top-0 w-[min(21.5rem,calc(100vw-1rem))] rounded-[2px] border border-cv-amber/70 bg-cv-termBg p-2 text-cv-text shadow-[0_12px_32px_rgba(0,0,0,0.7)] ${zc("panel")}`}
           style={{ display: "none" }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-amberText">
-              {activeStop
-                ? `▶ ${en ? "LIVE SHOWREEL" : "라이브 쇼릴"} ${stopIndex + 1}/${Math.max(1, stopsCount)}`
-                : `◎ ${en ? "ONTOLOGY" : "온톨로지"}${kindLabel ? ` · ${kindLabel}` : ""}`}
+            <span className="flex min-w-0 items-center gap-1.5 font-mono text-micro font-bold uppercase tracking-[0.12em] text-cv-amberText">
+              <span className="truncate">
+                {activeStop
+                  ? `▶ ${en ? "LIVE SHOWREEL" : "라이브 쇼릴"} ${stopIndex + 1}/${Math.max(1, stopsCount)}`
+                  : `◎ ${en ? "ONTOLOGY" : "온톨로지"}${kindLabel ? ` · ${kindLabel}` : ""}`}
+              </span>
+              {activeStop?.officialVideo ? (
+                <OfficialVideoBadge en={en} video={activeStop.officialVideo} />
+              ) : null}
             </span>
             <button
               type="button"
@@ -514,6 +594,19 @@ export function OntologyLinkOverlayView({
               data-showreel-summary
               className="mt-1.5 rounded-[2px] border border-cv-amber/40 bg-cv-amber/5 p-1.5"
             >
+              {activeStop.officialVideo ? (
+                <div className="mb-1.5" data-showreel-video>
+                  <OfficialVideoCutIn
+                    en={en}
+                    video={activeStop.officialVideo}
+                    tone="terminal"
+                    size="prominent"
+                    onPlay={onStopVideoPlay}
+                    onPause={onStopVideoPause}
+                    onEnded={onStopVideoPause}
+                  />
+                </div>
+              ) : null}
               <p data-showreel-title className="font-sans text-body font-bold leading-tight text-cv-text">
                 {en ? activeStop.titleEn : activeStop.title}
               </p>
@@ -523,6 +616,11 @@ export function OntologyLinkOverlayView({
               <p className="mt-0.5 font-mono text-micro text-cv-termMuted">
                 {stopIndex + 1}/{Math.max(1, stopsCount)} · {Math.round(SHOWREEL_INTERVAL_MS / 1000)}
                 {en ? "s interval" : "초 간격"} · {en ? "any input stops" : "아무 입력이나 하면 정지"}
+                {stopVideoPlaying
+                  ? en
+                    ? " · video playing — auto-advance held"
+                    : " · 영상 재생 중 — 자동 넘김 멈춤"
+                  : ""}
               </p>
             </div>
           ) : null}
@@ -631,6 +729,26 @@ export function OntologyLinkOverlayView({
             >
               {en ? "Release (Esc)" : "해제 (Esc)"}
             </button>
+            {!activeStop && canLockOnFocus && onLockOnFocus ? (
+              <button
+                type="button"
+                data-recon-lockon-trigger
+                onClick={onLockOnFocus}
+                title={
+                  en
+                    ? "Fly out, spin and dive onto this coordinate with the recon reticle"
+                    : "이 좌표로 비행해 조준경을 띄웁니다"
+                }
+                className="h-6 rounded-[2px] border border-cv-amber bg-cv-amber/15 px-2 font-mono text-micro font-semibold text-cv-amberText transition hover:border-cv-amber focus-visible:outline focus-visible:outline-1 focus-visible:outline-cv-amber motion-reduce:transition-none"
+              >
+                ◎ {en ? "Lock-on" : "조준 보기"}
+              </button>
+            ) : null}
+            {reticleTarget && reticleZoomLabel ? (
+              <span data-reticle-zoom-caption className="font-mono text-micro tabular-nums text-cv-termMuted">
+                {reticleZoomLabel}
+              </span>
+            ) : null}
             {activeStop ? (
               <button
                 type="button"
@@ -668,6 +786,8 @@ export type OntologyLinkOverlayProps = {
   marketLinks?: OntologyBuildInput["marketLinks"];
   tickers?: OntologyBuildInput["tickers"];
   countries?: readonly OntologyCountryInput[];
+  /** 지형(위성) 바탕이 켜져 있는가 — 켜져 있으면 조준 비행이 z 14.5~15.5 까지 내려간다 */
+  satelliteTiles?: boolean;
 };
 
 export function OntologyLinkOverlay({
@@ -687,6 +807,7 @@ export function OntologyLinkOverlay({
   marketLinks,
   tickers,
   countries = EMPTY_COUNTRIES,
+  satelliteTiles = false,
 }: OntologyLinkOverlayProps) {
   const [enabled, setEnabled] = useState(true);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -696,6 +817,11 @@ export function OntologyLinkOverlay({
   const [showreelIndex, setShowreelIndex] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** 「조준 보기」로 직접 띄운 조준경 목표 — 사용자 입력이 들어오면 바로 지운다 */
+  const [lockOn, setLockOn] = useState<ReticleTarget | null>(null);
+  const [reticlePhase, setReticlePhase] = useState<"locking" | "locked">("locked");
+  /** 쇼릴에 붙은 공식 영상이 재생 중인가 — 그동안 정류장을 넘기지 않는다 */
+  const [stopVideoPlaying, setStopVideoPlaying] = useState(false);
 
   const dimRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -703,7 +829,8 @@ export function OntologyLinkOverlay({
   focusIdRef.current = focusId;
   const focusSourceRef = useRef<FocusSource | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
-  const appliedFlyRef = useRef<string>("");
+  /** 진행 중인 쇼릴 비행 — 같은 정류장이면 데이터가 새로 와도 끊기지 않게 키로 지킨다 */
+  const flightRef = useRef<{ key: string; handle: ReturnType<typeof runShowreelFlight> } | null>(null);
   const scrubRunRef = useRef<{ at: number; wall: number; end: number } | null>(null);
   const latestDataRef = useRef<LayerData>({ nodes: EMPTY_FC, edges: EMPTY_FC, focus: EMPTY_FC });
 
@@ -782,6 +909,37 @@ export function OntologyLinkOverlay({
       ? "reducedMotion"
       : null;
 
+  const reticleCalm = ultraLite || reducedMotion;
+  const reticleZoom = lockOnZoom(satelliteTiles);
+  /** 쇼릴 정류장의 조준경 목표 */
+  const stopReticleTarget = useMemo(
+    () => (currentStop ? reticleTargetFromShowreelStop(currentStop, en, reticleZoom) : null),
+    [currentStop, en, reticleZoom],
+  );
+  /** 포커스 노드에 「조준 보기」를 눌렀을 때 겨냥할 목표 — 좌표·등급이 없으면 null */
+  const focusNodeLockOnTarget = useMemo(() => {
+    if (!focusNode || showreelOn || focusNode.lat == null || focusNode.lng == null) return null;
+    const certainty = reticleCertaintyForNodeKind(focusNode.kind);
+    if (!certainty) return null;
+    return makeReticleTarget({
+      id: focusNode.id,
+      lat: focusNode.lat,
+      lng: focusNode.lng,
+      label: en ? focusNode.labelEn || focusNode.label : focusNode.label,
+      labelEn: focusNode.labelEn,
+      source: focusNode.source ?? (en ? "Ontology" : "온톨로지"),
+      certainty,
+      zoom: reticleZoom,
+    });
+  }, [focusNode, showreelOn, en, reticleZoom]);
+  const reticleTarget: ReticleTarget | null = showreelOn ? stopReticleTarget : lockOn;
+  const reticleRef = useRef<{ lat: number; lng: number } | null>(null);
+  reticleRef.current = reticleTarget ? { lat: reticleTarget.lat, lng: reticleTarget.lng } : null;
+  const stopVideoPlayingRef = useRef(false);
+  const reticleZoomLabel = reticleTarget
+    ? `${satelliteTiles ? (en ? "SAT" : "위성") : en ? "MAP" : "지도"} z ${reticleZoom.toFixed(1)}`
+    : "";
+
   const clearFocus = useCallback(() => {
     focusSourceRef.current = null;
     setFocusId(null);
@@ -843,28 +1001,62 @@ export function OntologyLinkOverlay({
   useEffect(() => {
     if (!showreelOn || stops.length === 0) return undefined;
     const timer = window.setInterval(() => {
+      // 공식 영상이 재생 중이면 정류장을 넘기지 않는다 — 한 편을 다 볼 시간을 준다(dwell 연장)
+      if (stopVideoPlayingRef.current) return;
       setShowreelIndex((i) => (i + 1) % stops.length);
     }, SHOWREEL_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [showreelOn, stops.length]);
 
-  // 정류장이 바뀔 때만 카메라를 옮긴다(데이터 폴링으로 stops 참조가 바뀌어도 같은 정류장이면 유지)
+  // 정류장이 바뀌면 영상 재생 표시를 내린다
   useEffect(() => {
-    if (!showreelOn) return;
-    if (!currentStop) return;
-    if (ultraLite || reducedMotion) return;
-    const key = `${stopIndex}:${currentStop.id}`;
-    if (appliedFlyRef.current === key) return;
-    appliedFlyRef.current = key;
-    try {
-      globeRef.current?.pointOfView(
-        { lat: currentStop.lat, lng: currentStop.lng, altitude: currentStop.altitude },
-        SHOWREEL_FLY_DURATION_MS,
-      );
-    } catch {
-      /* 지도가 아직 없으면 다음 정류장에 다시 시도한다 */
+    stopVideoPlayingRef.current = false;
+    setStopVideoPlaying(false);
+  }, [stopIndex, showreelOn]);
+
+  const onStopVideoPlay = useCallback(() => {
+    stopVideoPlayingRef.current = true;
+    setStopVideoPlaying(true);
+  }, []);
+  const onStopVideoPause = useCallback(() => {
+    stopVideoPlayingRef.current = false;
+    setStopVideoPlaying(false);
+  }, []);
+
+  // 정류장이 바뀔 때만 카메라를 옮긴다(데이터 폴링으로 stops 참조가 바뀌어도 같은 정류장이면 유지).
+  // fly-out → 선회 → 내려꽂기 3단 비행. 정류장이 바뀌거나 꺼지면 남은 단계를 즉시 버린다.
+  useEffect(() => {
+    if (!showreelOn || !currentStop || ultraLite || reducedMotion) {
+      if (flightRef.current) {
+        flightRef.current.handle.cancel();
+        flightRef.current = null;
+      }
+      return;
     }
-  }, [showreelOn, currentStop, stopIndex, ultraLite, reducedMotion, globeRef]);
+    const key = `${stopIndex}:${currentStop.id}`;
+    if (flightRef.current?.key === key) return;
+    if (flightRef.current) {
+      flightRef.current.handle.cancel();
+      flightRef.current = null;
+    }
+    const globe = globeRef.current;
+    const plan = buildFlightPlanFromGlobe(globe, currentStop.lat, currentStop.lng, satelliteTiles, false);
+    if (!globe || !plan || plan.phases.length === 0) return;
+    const handle = runShowreelFlight(plan, {
+      pointOfView: (pov, ms) => globe.pointOfView(pov, ms),
+      onPhase: (status) => setReticlePhase(status === "dive" || status === "done" ? "locked" : "locking"),
+    });
+    flightRef.current = { key, handle };
+  }, [showreelOn, currentStop, stopIndex, ultraLite, reducedMotion, satelliteTiles, globeRef]);
+
+  // 언마운트할 때 남은 비행 단계를 버린다
+  useEffect(
+    () => () => {
+      flightRef.current?.handle.cancel();
+      flightRef.current = null;
+    },
+    [],
+  );
 
   // 정류장의 온톨로지 노드에 포커스(데이터가 늦게 와도 맞춘다)
   useEffect(() => {
@@ -890,12 +1082,16 @@ export function OntologyLinkOverlay({
     }
   }, [showreelOn, currentStop, graph]);
 
-  // 쇼릴 중 유저 입력(마우스·휠·키보드·터치) → 즉시 종료. 쇼릴 토글 단추 자체는 예외
+  // 쇼릴 중 유저 입력(마우스·휠·키보드·터치) → 즉시 종료. 쇼릴 토글 단추·쇼릴 카드(영상 조작)는 예외
   useEffect(() => {
     if (!showreelOn) return undefined;
     const stop = (ev: Event) => {
       const target = ev.target as Element | null;
-      if (target && typeof target.closest === "function" && target.closest("[data-showreel-toggle]")) {
+      if (
+        target &&
+        typeof target.closest === "function" &&
+        target.closest("[data-showreel-toggle],[data-showreel-keep]")
+      ) {
         return;
       }
       setShowreelOn(false);
@@ -911,6 +1107,49 @@ export function OntologyLinkOverlay({
       window.removeEventListener("touchstart", stop, true);
     };
   }, [showreelOn]);
+
+  /* ── 「조준 보기」 직접 조준 — 같은 3단 비행 + 조준경, 입력이 오면 즉시 물러난다 ── */
+  useEffect(() => {
+    if (!lockOn) return undefined;
+    const globe = globeRef.current;
+    if (!globe) {
+      setLockOn(null);
+      return undefined;
+    }
+    const plan = buildFlightPlanFromGlobe(globe, lockOn.lat, lockOn.lng, satelliteTiles, reducedMotion);
+    if (!plan || plan.phases.length === 0) {
+      setLockOn(null);
+      return undefined;
+    }
+    setReticlePhase(reducedMotion ? "locked" : "locking");
+    const handle = runShowreelFlight(plan, {
+      pointOfView: (pov, ms) => globe.pointOfView(pov, ms),
+      onPhase: (status) => setReticlePhase(status === "dive" || status === "done" || status === "instant" ? "locked" : "locking"),
+    });
+    return () => handle.cancel();
+  }, [lockOn, satelliteTiles, reducedMotion, globeRef]);
+
+  // 조준 중 유저 입력(팬·줌·클릭·키) → 남은 비행과 조준경을 바로 거둔다. 조준 단추 자체는 예외
+  useEffect(() => {
+    if (!lockOn) return undefined;
+    const yieldToUser = (ev: Event) => {
+      const target = ev.target as Element | null;
+      if (target && typeof target.closest === "function" && target.closest("[data-recon-lockon-trigger]")) {
+        return;
+      }
+      setLockOn(null);
+    };
+    window.addEventListener("pointerdown", yieldToUser, true);
+    window.addEventListener("wheel", yieldToUser, { capture: true, passive: true });
+    window.addEventListener("keydown", yieldToUser, true);
+    window.addEventListener("touchstart", yieldToUser, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", yieldToUser, true);
+      window.removeEventListener("wheel", yieldToUser, true);
+      window.removeEventListener("keydown", yieldToUser, true);
+      window.removeEventListener("touchstart", yieldToUser, true);
+    };
+  }, [lockOn]);
 
   /* ── 타임라인 재생 ─────────────────────────────────────────── */
   useEffect(() => {
@@ -1113,6 +1352,15 @@ export function OntologyLinkOverlay({
         root.style.setProperty("--ont-y", `${Math.round(fy)}px`);
         root.dataset.ontVisible = focusOn ? "1" : "0";
         root.dataset.ontMapVisible = map && rect ? "1" : "0";
+        // 조준경은 목표 자체(정류장·조준한 노드 좌표)를 따라간다 — 비행 중에도 화면 좌표를 갱신한다
+        const rt = reticleRef.current;
+        if (rt) {
+          const rp = project(rt.lat, rt.lng);
+          if (rp) {
+            root.style.setProperty("--ret-x", `${Math.round(rp.x)}px`);
+            root.style.setProperty("--ret-y", `${Math.round(rp.y)}px`);
+          }
+        }
         const labelEls = root.querySelectorAll<HTMLElement>("[data-ont-label]");
         labelEls.forEach((el) => {
           const lat = Number(el.dataset.ontLat);
@@ -1186,7 +1434,7 @@ export function OntologyLinkOverlay({
       }
       window.removeEventListener("resize", schedule);
     };
-  }, [active, view, focusNode, showreelOn, currentStop, globeRef]);
+  }, [active, view, focusNode, showreelOn, currentStop, reticleTarget?.id, globeRef]);
 
   /* ── 핸들러 ───────────────────────────────────────────────── */
   const onToggleEnabled = useCallback(() => {
@@ -1194,6 +1442,7 @@ export function OntologyLinkOverlay({
       setEnabled(false);
       setShowreelOn(false);
       setScrubPlaying(false);
+      setLockOn(null);
       focusSourceRef.current = null;
       setFocusId(null);
     } else {
@@ -1212,7 +1461,7 @@ export function OntologyLinkOverlay({
       flashNotice(en ? "No live event to feature right now" : "쇼릴에 담을 실시간 사건이 없습니다");
       return;
     }
-    appliedFlyRef.current = "";
+    setLockOn(null);
     setEnabled(true);
     setScrubMs(null);
     setScrubPlaying(false);
@@ -1222,13 +1471,24 @@ export function OntologyLinkOverlay({
 
   const onCloseFocus = useCallback(() => {
     if (showreelOn) setShowreelOn(false);
+    setLockOn(null);
     clearFocus();
   }, [showreelOn, clearFocus]);
 
   const onSelectRelated = useCallback((nodeId: string) => {
     focusSourceRef.current = "related";
+    setLockOn(null);
     setFocusId(nodeId);
   }, []);
+
+  /** 「조준 보기」 — 포커스 노드 좌표로 3단 비행을 돌리고 조준경을 띄운다 */
+  const onLockOnFocus = useCallback(() => {
+    if (!focusNodeLockOnTarget) return;
+    if (showreelOn) setShowreelOn(false);
+    setReticlePhase("locking");
+    // 같은 노드를 다시 눌러도 새 비행으로 다시 날아가게 새 객체로 넣는다
+    setLockOn({ ...focusNodeLockOnTarget });
+  }, [focusNodeLockOnTarget, showreelOn]);
 
   const scrubHours =
     scrubMs == null ? ONTOLOGY_SCRUB_DAYS * 24 : Math.max(0, Math.min(ONTOLOGY_SCRUB_DAYS * 24, ((viewAt - minMs) / Math.max(1, nowMs - minMs)) * ONTOLOGY_SCRUB_DAYS * 24));
@@ -1295,6 +1555,15 @@ export function OntologyLinkOverlay({
       onScrubChange={onScrubChange}
       onToggleScrubPlay={onToggleScrubPlay}
       onSelectRelated={onSelectRelated}
+      reticleTarget={reticleTarget}
+      reticleState={reticlePhase}
+      reticleCalm={reticleCalm}
+      reticleZoomLabel={reticleZoomLabel}
+      stopVideoPlaying={stopVideoPlaying}
+      canLockOnFocus={Boolean(focusNodeLockOnTarget) && !showreelOn}
+      onLockOnFocus={onLockOnFocus}
+      onStopVideoPlay={onStopVideoPlay}
+      onStopVideoPause={onStopVideoPause}
     />
   );
 }

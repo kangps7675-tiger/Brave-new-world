@@ -125,6 +125,42 @@ describe("selectShowreelStops — 라이브 쇼릴 정류장(실제 데이터만
     expect(ids).toContain("breaking:b1");
   });
 
+  it("이란·에픽 퓨리 주제 정류장에만 확인된 공식 공개 영상을 붙인다", () => {
+    const withVideo = selectShowreelStops({
+      now: NOW,
+      breaking: [
+        {
+          id: "b-iran",
+          title: "Operation Epic Fury: U.S. destroyers launch Tomahawk missiles",
+          lat: 26.6,
+          lng: 56.3,
+          at: NOW - 60_000,
+          source: "liveua",
+          sourceLabel: "LiveUA",
+        },
+      ],
+    });
+    expect(withVideo[0]!.officialVideo).toBeDefined();
+    expect(withVideo[0]!.officialVideo!.dvidsId).toBe("1034785");
+    expect(withVideo[0]!.officialVideo!.license).toBe("public-domain");
+    expect(withVideo[0]!.officialVideo!.locationReleased).toBe(false);
+
+    const withoutVideo = selectShowreelStops({
+      now: NOW,
+      breaking: [
+        {
+          id: "b-ua",
+          title: "Russian strikes hit Kharkiv power grid",
+          lat: 49.99,
+          lng: 36.23,
+          at: NOW - 60_000,
+          source: "liveua",
+        },
+      ],
+    });
+    expect(withoutVideo[0]!.officialVideo).toBeUndefined();
+  });
+
   it("결정론적 — 같은 입력이면 같은 순서", () => {
     const input = {
       now: NOW,
