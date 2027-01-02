@@ -31,6 +31,7 @@ vi.mock("@/lib/openSkyWorld", () => ({
 }));
 
 const RAPID = "0123456789msh0123456789abcdefp0123456jsn0123456789abcdef";
+const GATEWAY = "gateway-key";
 
 function fakeStore(): PaidApiStore {
   const rows = new Map<string, { calls: number; cappedAt: string | null }>();
@@ -131,7 +132,7 @@ beforeEach(() => {
   readAdsbFromIngestWorker.mockResolvedValue(null);
   openSkyCredentialsFromEnv.mockReturnValue({ clientId: "id", clientSecret: "secret" });
   vi.stubEnv("API_STUB_MODE", "false");
-  vi.stubEnv("ADSBEXCHANGE_API_KEY", RAPID);
+  vi.stubEnv("ADSBEXCHANGE_API_KEY", GATEWAY);
   // OpenSky 자격증명은 stub env 로 켠다 (hasOpenSkyCredentials 가 env 를 읽는다)
   vi.stubEnv("OPENSKY_CLIENT_ID", "id");
   vi.stubEnv("OPENSKY_CLIENT_SECRET", "secret");
@@ -144,7 +145,24 @@ afterEach(() => {
 });
 
 describe("GET /api/adsb-traffic 뷰포트 유료 가드", () => {
-  it("가드 허용이면 RapidAPI 뷰포트 주소를 부르고 CDN 캐시 헤더를 준다", async () => {
+  it("RapidAPI 키는 뷰포트에 쓰지 않는다 (전 세계 군용기 전용)", async () => {
+    vi.stubEnv("ADSBEXCHANGE_API_KEY", RAPID);
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        return jsonResponse({ ac: [{ hex: "abc123", lat: 26.6, lon: 56.7 }] });
+      }),
+    );
+    fetchOpenSky.mockResolvedValue({ response: jsonResponse({ states: [], time: 0 }), authenticated: true });
+    const { GET } = await loadWithStore(fakeStore());
+    await GET(get("?lat=26.6&lng=56.7"));
+    expect(urls.some((u) => u.includes("api.adsb.lol"))).toBe(true);
+    expect(urls.some((u) => u.includes("rapidapi"))).toBe(false);
+  });
+
+  it("가드 허용이면 게이트웨이 뷰포트 주소를 부르고 CDN 캐시 헤더를 준다", async () => {
     vi.stubEnv("PAID_API_DAILY_CAP_ADSB", "10");
     const urls: string[] = [];
     vi.stubGlobal(
@@ -164,13 +182,13 @@ describe("GET /api/adsb-traffic 뷰포트 유료 가드", () => {
     const { GET } = await loadWithStore(fakeStore());
     const res = await GET(get("?lat=26.6&lng=56.7"));
     const body = (await res.json()) as { provider: string; capped?: boolean };
-    expect(urls.some((u) => u.includes("rapidapi"))).toBe(true);
+    expect(urls.some((u) => u.includes("adsbexchange"))).toBe(true);
     expect(body.provider).toBe("adsbx");
     expect(body.capped).toBeUndefined();
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=45");
   });
 
-  it("ADS-B 상한에 닿으면 RapidAPI 를 부르지 않고 무료 폴백(adsb.lol)으로 답한다", async () => {
+  it("ADS-B 상한에 닿으면 ADS-B Exchange 를 부르지 않고 무료 폴백(adsb.lol)으로 답한다", async () => {
     vi.stubEnv("PAID_API_DAILY_CAP_ADSB", "1");
     const urls: string[] = [];
     vi.stubGlobal(
@@ -190,7 +208,7 @@ describe("GET /api/adsb-traffic 뷰포트 유료 가드", () => {
     expect((await guard.reservePaidApiCall("adsb")).allowed).toBe(true);
     const res = await GET(get("?lat=26.6&lng=56.7"));
     const body = (await res.json()) as { provider: string; capped?: boolean };
-    expect(urls.some((u) => u.includes("rapidapi"))).toBe(false);
+    expect(urls.some((u) => u.includes("adsbexchange"))).toBe(false);
     expect(urls.some((u) => u.includes("api.adsb.lol"))).toBe(true);
     expect(body.provider).toBe("adsb.lol");
     expect(body.capped).toBe(true);
@@ -220,7 +238,7 @@ describe("GET /api/adsb-traffic 뷰포트 유료 가드", () => {
     expect((await guard.reservePaidApiCall("adsb")).allowed).toBe(true);
     const res = await GET(get("?lat=26.6&lng=56.7&live=1"));
     const body = (await res.json()) as { source: string; count: number; capped?: boolean };
-    expect(urls.some((u) => u.includes("rapidapi"))).toBe(false);
+    expect(urls.some((u) => u.includes("adsbexchange"))).toBe(false);
     expect(body.source).toBe("d1");
     expect(body.capped).toBe(true);
     expect(body.count).toBe(1);

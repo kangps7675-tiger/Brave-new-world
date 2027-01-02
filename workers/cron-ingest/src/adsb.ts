@@ -124,18 +124,6 @@ async function readJsonMaybeGzip(response: Response): Promise<unknown> {
   }
 }
 
-/** RapidAPI 보강 수집용 — 응답 한 덩어리를 민항·군용 행으로 (군용/민항 판정은 허브 경로와 같은 규칙) */
-export function normalizeRapidPayload(payload: unknown, hubId: string, maxRows: number): AdsbAircraftRow[] {
-  const out: AdsbAircraftRow[] = [];
-  const list = extractList((payload ?? {}) as { ac?: RawAc[]; aircraft?: RawAc[] });
-  for (const raw of list) {
-    if (out.length >= maxRows) break;
-    const row = normalizeAircraft(raw, "civ") ?? normalizeAircraft(raw, "mil");
-    if (row) out.push({ ...row, hub: hubId });
-  }
-  return out;
-}
-
 function extractList(payload: { ac?: RawAc[]; aircraft?: RawAc[] }): RawAc[] {
   if (Array.isArray(payload.aircraft)) return payload.aircraft;
   if (Array.isArray(payload.ac)) return payload.ac;
@@ -231,7 +219,7 @@ function openSkyCredentials(env: IngestEnv): OpenSkyCredentials | null {
  * 전 세계 민항 — OpenSky 스냅숏 한 번.
  *
  * 예전에는 adsb.lol 허브(반경 1000NM)만으로 지구를 덮으려 했다. 그 반경이 250NM 로
- * 조여지면서 모든 허브가 403 이 됐고, 남는 민항은 RapidAPI 보강 3곳(호르무즈·홍해)뿐이라
+ * 조여지면서 모든 허브가 403 이 됐고, 남는 민항이 몇 해역뿐이라
  * 지구본에 중동만 떴다. 전 세계 층은 여기서 받는다.
  *
  * OAuth 자격증명이 있으면 그것으로 먼저 부른다(익명보다 한도가 넓고, 익명이 막혀도 통한다).
@@ -292,6 +280,19 @@ function milUrlCandidates(apiKey: string | null): string[] {
   if (apiKey) urls.push(ADSBX_MIL_URL);
   urls.push(ADSB_LOL_MIL_URL); // ODbL
   return urls;
+}
+
+/** 군용기는 솎지 않는다(2027-01-02 필성 「개수 상관없이 있는대로」). 폭주 응답만 막는 안전선 */
+export const MIL_SAFETY_MAX = 10_000;
+
+/** RapidAPI 전 세계 군용기 응답(`/v2/mil/`)을 D1 행으로 */
+export function normalizeMilPayload(payload: unknown): AdsbAircraftRow[] {
+  const all: AdsbAircraftRow[] = [];
+  for (const raw of extractList((payload ?? {}) as { ac?: RawAc[]; aircraft?: RawAc[] })) {
+    const row = normalizeAircraft(raw, "mil");
+    if (row) all.push({ ...row, hub: "world-mil" });
+  }
+  return all.slice(0, MIL_SAFETY_MAX);
 }
 
 async function fetchAdsbJson(
@@ -429,7 +430,7 @@ export async function fetchAdsbAircraft(
   },
 ): Promise<{ aircraft: AdsbAircraftRow[]; errors: string[] }> {
   const apiKey = getAdsbApiKey(env);
-  const milMax = Math.min(2000, Math.max(50, options?.milMax ?? 1200));
+  const milMax = Math.min(MIL_SAFETY_MAX, Math.max(50, options?.milMax ?? MIL_SAFETY_MAX));
   const civMax = Math.min(5000, Math.max(50, options?.civMax ?? 3000));
   const civPerHub = Math.min(80, Math.max(10, options?.civPerHub ?? 80));
   // adsb.lol 키(피더)가 있으면 허브 전체를 매번 돌 수 있고, 없으면 IP당 하루 500회뿐이다.
@@ -468,7 +469,7 @@ export async function fetchAdsbAircraft(
         const row = normalizeAircraft(raw, "mil");
         if (row) all.push(row);
       }
-      for (const row of thinWorldwide(all, { cellDeg: 10, perCell: 40, max: milMax })) {
+      for (const row of all.slice(0, milMax)) {
         byId.set(row.id, row);
       }
       if (all.length > 0 || isLast) break;

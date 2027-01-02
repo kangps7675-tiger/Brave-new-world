@@ -15,7 +15,7 @@
  *  - 선박: `workers/cron-ingest/src/ais.ts`·`openwatersAis.ts`(지상 AIS 스냅숏, 30분 넘은 보고 제외)
  *  - UKMTO: `workers/cron-ingest/src/ukmto.ts`(5분 크론, 공개 사이트 데이터 경로)
  *  - FIRMS: `wrangler.ingest.toml`의 `FIRMS_DAY_RANGE` 2일, VIIRS 3기
- *  - 항공: `workers/cron-ingest/src/adsb.ts`(adsb.lol 하루 호출 한도, OpenSky, 유료 ADS-B Exchange는 3개 해역)
+ *  - 항공: `workers/cron-ingest/src/adsb.ts`(adsb.lol 하루 호출 한도, OpenSky, 유료 ADS-B Exchange는 전 세계 군용기만)
  *  - 예측시장: `/api/polymarket`(엣지 600초), `/api/polymarket/book`(10초), `/api/kalshi`(엣지 120초)
  *  - 적중률: `src/lib/verdictAccuracy.ts`(6시간 뒤 채점, 5건 전에는 비율 없음, 규칙 v2)
  */
@@ -38,7 +38,7 @@ export type SourceLimitEntry = {
 };
 
 /** 이 페이지의 내용을 코드·운영에서 마지막으로 맞춰 본 날(한국 시간) */
-export const SOURCE_LIMITS_CHECKED_ON = "2026-12-23";
+export const SOURCE_LIMITS_CHECKED_ON = "2027-01-02";
 
 export const SOURCE_LIMIT_STATUS_LABEL: Record<SourceLimitStatus, Bilingual> = {
   live: { ko: "수신 중", en: "Live" },
@@ -263,12 +263,12 @@ export const SOURCE_LIMITS: readonly SourceLimitEntry[] = [
     name: { ko: "항공기 위치(ADS-B)", en: "Aircraft positions (ADS-B)" },
     status: "partial",
     origin: {
-      ko: "adsb.lol과 OpenSky 공개 자료를 받고, 유료 ADS-B Exchange는 해운 위험 해역 3곳에만 씁니다.",
-      en: "Public data from adsb.lol and OpenSky; the paid ADS-B Exchange feed covers only three shipping-risk areas.",
+      ko: "adsb.lol과 OpenSky 공개 자료를 받고, 유료 ADS-B Exchange는 전 세계 군용기 조회에만 씁니다.",
+      en: "Public data from adsb.lol and OpenSky; the paid ADS-B Exchange feed is used only for worldwide military aircraft.",
     },
     cadence: {
-      ko: "10분마다 수집합니다. adsb.lol은 하루 호출 한도 때문에 지역을 돌아가며 부릅니다.",
-      en: "Collected every 10 minutes. adsb.lol is called region by region because of its daily call limit.",
+      ko: "군용기는 5분, 그 밖은 10분마다 수집합니다. adsb.lol은 하루 호출 한도 때문에 지역을 돌아가며 부릅니다.",
+      en: "Military aircraft are collected every 5 minutes, the rest every 10. adsb.lol is called region by region because of its daily call limit.",
     },
     limits: [
       {

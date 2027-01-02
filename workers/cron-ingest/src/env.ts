@@ -76,10 +76,12 @@ export type IngestEnv = {
   ADSBEXCHANGE_API_KEY?: string;
   ADSB_API_KEY?: string;
   ADSBX_API_KEY?: string;
+  /** RapidAPI 전 세계 군용기 크론의 월 호출 상한(기본 9,000) */
+  ADSBX_RAPID_MONTHLY_CAP?: string;
   /**
    * OpenSky OAuth2 — 전 세계 민항 스냅숏(`/states/all`) 한 번으로 지구를 채운다.
    * `npx wrangler secret put OPENSKY_CLIENT_ID -c wrangler.ingest.toml`
-   * (없으면 전 세계 층이 비고 지정 해역(RapidAPI 보강)만 남는다)
+   * (없으면 전 세계 층이 비고 adsb.lol 허브만 남는다)
    */
   OPENSKY_CLIENT_ID?: string;
   OPENSKY_CLIENT_SECRET?: string;
