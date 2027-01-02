@@ -111,7 +111,10 @@ jobs:
           node-version: "24"
           cache: npm
 
-      # 프로덕션 high/critical — Next 14 잠금 항목만 게이트 스크립트에서 allowlist.
+      - name: npm audit gate tests
+        run: node --test scripts/ci-npm-audit-gate.test.js
+
+      # 프로덕션 high/critical — 게이트 스크립트에 명시한 GHSA만 예외 처리.
       - name: npm audit (production deps)
         run: node scripts/ci-npm-audit-gate.js
 
