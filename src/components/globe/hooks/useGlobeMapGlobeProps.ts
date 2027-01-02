@@ -35,6 +35,7 @@ import type { NeptunPathElevationMode } from "@/lib/neptunFlightArc";
 import type { GlobeLod } from "@/lib/globeLod";
 import type { TensionHeatmapLayer } from "@/lib/tensionHeatmap";
 import type { EnergyAnomaly } from "@/lib/energyAnomaly";
+import type { NewsStreamItem } from "@/lib/news/types";
 
 import { pathLayerColors, infraColors } from "@/components/globe/constants";
 import { warHeatmapColor, diplomaticHeatmapColor } from "@/lib/tensionHeatmap";
@@ -259,6 +260,10 @@ export interface UseGlobeMapGlobePropsParams {
   showStrategicInfra?: boolean;
   /** 주요국 전군 편제 (10개국 지휘부·전구·함대) */
   showMajorMilitaryOob?: boolean;
+  /** 교차검증 보도 기반 발사·표적 권역 지도 — 기본 OFF, 레이어 패널에서 켠다 */
+  showReportedStrikeMap?: boolean;
+  /** 이미 받아 둔 뉴스 풀 — 위치·좌표 카드 안 「관련 속보」 매칭에만 쓴다 */
+  newsPool?: readonly NewsStreamItem[];
   /** 편제 마커 클릭 — 사이트 id로 드로어를 연다 */
   onSelectOobSite?: (siteId: string) => void;
   polygonDataWithUkraine: PolygonLayerFeature[];
@@ -310,6 +315,7 @@ const EMPTY_TANKER_SURGE_TRAILS: FeatureCollection = {
 };
 /** 대치·근접 지점이 없을 때 그대로 돌려주는 빈 배열 — 매번 새 배열을 만들지 않는다 */
 const EMPTY_MIL_STANDOFFS: readonly MilStandoff[] = [];
+const EMPTY_NEWS_POOL: readonly NewsStreamItem[] = [];
 /** 군용기·함정 꼬리선이 없을 때의 빈 GeoJSON */
 const EMPTY_MIL_TRAILS: FeatureCollection = {
   type: "FeatureCollection",
@@ -391,6 +397,8 @@ export function buildGlobeMapProps(
     showCrinkBases = false,
     showStrategicInfra = false,
     showMajorMilitaryOob = false,
+    showReportedStrikeMap = false,
+    newsPool = EMPTY_NEWS_POOL,
     onSelectOobSite,
     polygonDataWithUkraine,
     hubHighlightIsos,
@@ -443,6 +451,8 @@ export function buildGlobeMapProps(
     showCrinkBases,
     showStrategicInfra,
     showMajorMilitaryOob,
+    showReportedStrikeMap,
+    newsPool,
     onSelectOobSite,
     interactiveLayerIds: mapInteractiveLayerIds,
     showIslandChains: showIslandChains,

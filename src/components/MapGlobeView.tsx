@@ -37,6 +37,14 @@ import {
 import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
 import { NuclearSubLayer } from "@/components/globe/NuclearSubLayer";
 import { ReportExplicitCoordPins } from "@/components/globe/ReportExplicitCoordPins";
+import {
+  ReportedStrikeMapLayers,
+  ReportedStrikeSummaryPanel,
+} from "@/components/globe/ReportedStrikeMap";
+import {
+  buildReportedStrikeMap,
+  type ReportedStrikeRegion,
+} from "@/lib/reportedStrikeMap";
 import { NuclearSubStatusChip } from "@/components/globe/NuclearSubStatusChip";
 import {
   CRINK_BASE_DOT_LAYER_ID,
@@ -232,6 +240,7 @@ import { FLAME_OPACITY_BY_VERDICT } from "@/lib/strikeFlameVerdict";
 import { EventCalloutCard } from "@/components/globe/EventCalloutCard";
 import type { EventCallout } from "@/lib/eventCallout";
 import type { StrikeFlame } from "@/lib/strikeFlames";
+import type { NewsStreamItem } from "@/lib/news/types";
 import {
   CONTEXT_LOSS_PROBE_DELAYS_MS,
   CONTEXT_RESTORE_WAIT_MS,
@@ -798,6 +807,10 @@ export interface MapGlobeViewProps {
   showStrategicInfra?: boolean;
   /** 주요국 전군 편제 (10개국 지휘부·전구·함대) — 클릭 시 드로어 */
   showMajorMilitaryOob?: boolean;
+  /** 발사·표적 지도 — 실제 타격 보도에서 뽑은 표적 권역·점선 호 (레이어 패널, 기본 OFF) */
+  showReportedStrikeMap?: boolean;
+  /** 이미 받아 둔 뉴스 풀 — 위치·좌표 카드 안 「관련 속보」 매칭 */
+  newsPool?: readonly NewsStreamItem[];
   onSelectOobSite?: (siteId: string) => void;
   /**
    * 밤의 지구 — 실시간 낮/밤 경계 음영과 VIIRS 야경 도시 불빛 (레이어 패널, 기본 ON).
@@ -902,6 +915,7 @@ function isGlowDotKind(kind: string): boolean {
 const GLOW_DOT_ANGULAR_RADIUS = 0.012;
 
 type LiveuaStrikeMapItem = StrikeFlame;
+const NO_NEWS_POOL: readonly NewsStreamItem[] = [];
 
 /** 방위 의존 HTML 마커가 없을 때 쓰는 고정 빈 배열 — 메모 deps가 매번 새로 생기지 않게 한다 */
 const EMPTY_HTML_MARKER_INDICES: number[] = [];
@@ -1064,6 +1078,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const showCrinkBases = props.showCrinkBases === true;
   const showStrategicInfra = props.showStrategicInfra === true;
   const showMajorMilitaryOob = props.showMajorMilitaryOob === true;
+  const showReportedStrikeMap = props.showReportedStrikeMap === true && !props.ultraLite;
+  /** index signature 때문에 unknown으로 넓어지는 props — 명시 캐스팅 */
+  const newsPoolForCards = (props.newsPool as readonly NewsStreamItem[] | undefined) ?? NO_NEWS_POOL;
   const showCelestial = props.showCelestial !== false;
   const showStrikeFlash = props.showStrikeFlash !== false && !props.ultraLite;
   const onGlobeReady = props.onGlobeReady as (() => void) | undefined;
@@ -1080,6 +1097,9 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const mapContainerRef = useRef<HTMLDivElement>(null);
   /** WebGL 컨텍스트 유실 상태 (P0-2) */
   const [contextLost, setContextLost] = useState(false);
+  /** 발사·표적 지도 — 요약 패널에서 고른 권역 id */
+  const [selectedReportedStrikeId, setSelectedReportedStrikeId] = useState<string | null>(null);
+  const strikeFlightCleanupRef = useRef<(() => void) | null>(null);
   /** 컨텍스트를 잃은 뒤 새 WebGL2도 안 열린다 — Chrome이 그래픽을 막았을 수 있다(2026-12-30) */
   const [gpuBlocked, setGpuBlocked] = useState(false);
   const contextLostRef = useRef(false);
@@ -2224,6 +2244,68 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     () => (props.liveuaStrikesData as LiveuaStrikeMapItem[] | undefined) ?? [],
     [props.liveuaStrikesData],
   );
+  /** 발사·표적 지도 모델 — 레이어가 켜졌을 때만 규칙 빌더를 돌린다(0건이면 빈 모델) */
+  const reportedStrikeModel = useMemo(
+    () => (showReportedStrikeMap ? buildReportedStrikeMap(liveuaStrikesData) : null),
+    [showReportedStrikeMap, liveuaStrikesData],
+  );
+  /** 요약 패널·마커에서 권역을 고르면 그 자리로 비행 — 유저 입력이 오면 즉시 멈춘다 */
+  const flyToReportedStrikeRegion = useCallback((region: ReportedStrikeRegion) => {
+    setSelectedReportedStrikeId(region.id);
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    strikeFlightCleanupRef.current?.();
+    const reduced = prefersReducedMotion();
+    try {
+      map.flyTo({
+        center: [region.lng, region.lat],
+        zoom: Math.max(map.getZoom(), 4),
+        duration: reduced ? 0 : 1100,
+        essential: true,
+      });
+    } catch {
+      return;
+    }
+    if (reduced) return;
+    let cleanup = () => {};
+    const onUser = (ev: Event) => {
+      const t = ev.target as Element | null;
+      if (
+        (ev.type === "pointerdown" || ev.type === "touchstart" || ev.type === "keydown") &&
+        t &&
+        typeof t.closest === "function" &&
+        t.closest("[data-reported-strike-panel], [data-reported-strike-marker]")
+      ) {
+        return;
+      }
+      cleanup();
+      try {
+        map.stop();
+      } catch {
+        /* 스타일 교체 중이면 무시 */
+      }
+    };
+    cleanup = () => {
+      window.removeEventListener("pointerdown", onUser, true);
+      window.removeEventListener("wheel", onUser, true);
+      window.removeEventListener("touchstart", onUser, true);
+      window.removeEventListener("keydown", onUser, true);
+      if (strikeFlightCleanupRef.current === cleanup) strikeFlightCleanupRef.current = null;
+    };
+    strikeFlightCleanupRef.current = cleanup;
+    window.addEventListener("pointerdown", onUser, true);
+    window.addEventListener("wheel", onUser, { capture: true, passive: true });
+    window.addEventListener("touchstart", onUser, { capture: true, passive: true });
+    window.addEventListener("keydown", onUser, true);
+    window.setTimeout(cleanup, 1400);
+  }, []);
+  useEffect(() => {
+    if (!showReportedStrikeMap) {
+      strikeFlightCleanupRef.current?.();
+      setSelectedReportedStrikeId(null);
+    }
+  }, [showReportedStrikeMap]);
+  useEffect(() => () => strikeFlightCleanupRef.current?.(), []);
   const liveuaStrikesGeoJson = useMemo(
     () => ({
       type: "FeatureCollection" as const,
@@ -6962,7 +7044,14 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
         {bearingHtmlMarkerNodes}
         {strategicNuclearMarkerNodes}
         {showNuclearSubWatch && !ultraLite ? <NuclearSubLayer show lang={uiLang} ultraLite={ultraLite} /> : null}
-        <ReportExplicitCoordPins lang={uiLang} />
+        <ReportExplicitCoordPins lang={uiLang} newsPool={newsPoolForCards} />
+        <ReportedStrikeMapLayers
+          active={showReportedStrikeMap}
+          model={reportedStrikeModel}
+          lang={uiLang}
+          selectedId={selectedReportedStrikeId}
+          onSelectRegion={flyToReportedStrikeRegion}
+        />
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
         <VerdictUpgradeRings enabled={!ultraLite} />
@@ -6973,6 +7062,13 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />
       ) : null}
+      <ReportedStrikeSummaryPanel
+        active={showReportedStrikeMap}
+        model={reportedStrikeModel}
+        lang={uiLang}
+        selectedId={selectedReportedStrikeId}
+        onSelectRegion={flyToReportedStrikeRegion}
+      />
       <NuclearSubStatusChip show={showNuclearSubWatch} lang={uiLang} />
       {selectedGroundFacility && !ultraLite ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-28 flex justify-center px-3 md:inset-x-auto md:bottom-4 md:left-3 md:justify-start md:px-0">

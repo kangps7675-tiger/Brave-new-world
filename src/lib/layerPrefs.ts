@@ -389,6 +389,12 @@ export type LayerPrefs = {
   showNightSide: boolean;
   /** 밤 쪽에서 확인된 공습이 뜨면 그 자리에 번지는 은은한 불빛(기본 ON) */
   showStrikeFlash: boolean;
+  /**
+   * 발사·표적 지도 — 이미 받아 둔 실제 타격·공격 보도에서 표적 권역을 규칙으로 묶어 보여 준다.
+   * 원점이 글에 분명히 적힌 사건만 점선 대권 호를 긋고, 아니면 «발사 원점 미확인»으로 둔다.
+   * 배경 참조 레이어라 기본 OFF — 레이어 패널 「군사동향」에서 켠다.
+   */
+  showReportedStrikeMap: boolean;
   labelLanguage: LabelLanguage;
 };
 
@@ -596,6 +602,8 @@ export const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showNightSide: false,
   /** 밤 쪽 폭발 섬광 — 확인된 공습만, 레이어 패널 「지도 · 지명」에서 끈다 */
   showStrikeFlash: true,
+  /** 발사·표적 지도 — 실제 보도 기반 요약 레이어, 기본 OFF */
+  showReportedStrikeMap: false,
   labelLanguage: "ko",
 };
 

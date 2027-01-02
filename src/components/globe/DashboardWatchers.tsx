@@ -424,7 +424,7 @@ export function DashboardWatchers({
         />
       ) : null}
       {/* 고정 핀(Pin) — 인프라·신호 점을 누르면 카메라 고정, 그 자리에 링+작은 카드. ESC·✕로 해제 */}
-      {!landingCovered ? <GlobePinOverlay en={labelLanguage === "en"} globeRef={globeRef} onOpenPredictionMarket={globeMode === "observe" ? onOpenPredictionMarket : undefined} /> : null}
+      {!landingCovered ? <GlobePinOverlay en={labelLanguage === "en"} globeRef={globeRef} newsPool={deskNewsPool} onOpenPredictionMarket={globeMode === "observe" ? onOpenPredictionMarket : undefined} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽. 인프라 모드에서만 */}
       {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("physical-anomaly-flash", globeMode) ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />

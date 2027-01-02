@@ -151,6 +151,9 @@ const PREF_SOURCE: Partial<Record<keyof LayerPrefs, SourceCredit | SourceCredit[
     label: "각국 국방부·Wikipedia 문서 · Wikidata P625 좌표 · 확인일 2026-12-25 (북한은 공개 추정)",
     url: "https://en.wikipedia.org/wiki/United_States_Indo-Pacific_Command",
   },
+  showReportedStrikeMap: {
+    label: "실시간 타격 보도(Liveuamap·NewFeeds·UKMTO·RSS) 규칙 요약 — 좌표를 새로 만들지 않음",
+  },
   showCrinkBases: {
     label: "Wikipedia · Wikidata 공개 좌표 (추정·비공개 시설 미포함)",
     url: "https://en.wikipedia.org/wiki/List_of_People%27s_Liberation_Army_Air_Force_airbases",

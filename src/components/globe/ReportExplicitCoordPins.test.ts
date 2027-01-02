@@ -199,7 +199,7 @@ describe("ReportExplicitCoordPins — 지구본 배선", () => {
   it("MapGlobeView가 이 레이어를 한 줄로 얹는다 (다른 화면 파일은 건드리지 않는다)", () => {
     const src = readFileSync(join(__dirname, "../MapGlobeView.tsx"), "utf8");
     expect(src).toContain('import { ReportExplicitCoordPins } from "@/components/globe/ReportExplicitCoordPins";');
-    expect(src).toContain("<ReportExplicitCoordPins lang={uiLang} />");
+    expect(src).toContain("<ReportExplicitCoordPins lang={uiLang} newsPool={newsPoolForCards} />");
     // 지도(Map) 안에 들어가야 Layer·Source·Popup이 지도 문맥을 받는다
     const mapOpen = src.indexOf("<Map");
     const pinIndex = src.indexOf("<ReportExplicitCoordPins");

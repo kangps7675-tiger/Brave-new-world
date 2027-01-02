@@ -28,7 +28,8 @@ const ENTRIES: Entry[] = STRIKE_PLACES.flatMap((p) =>
 
 const IMPACT_BEFORE_EN =
   /\b(?:in|on|at|into|near|over|hit|hits|struck|strikes? on|attack on|attacked|targeted|targeting|toward|towards)\s+(?:the\s+)?(?:[\p{L}-]+\s+){0,3}$/iu;
-const SOURCE_BEFORE_EN = /\b(?:from|by|launched from|fired from|based in)\s+(?:the\s+)?(?:[\p{L}-]+\s+){0,2}$/iu;
+const SOURCE_BEFORE_EN =
+  /\b(?:from|launched from|fired from|based in|by)\s+(?:the\s+)?(?:(?!(?:in|on|at|into|near|over|toward|towards|hit|hits|struck|strikes?|attack|attacked|targeted)\b)[\p{L}-]+\s+){0,2}$/iu;
 const JOSA_TARGET = /^(?:을|를|에서|에)/;
 const JOSA_SUBJECT = /^(?:이|가)(?![가-힣])/;
 

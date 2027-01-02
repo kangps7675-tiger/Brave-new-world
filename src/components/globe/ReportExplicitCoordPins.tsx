@@ -31,6 +31,8 @@ import { lockOnZoom, planShowreelFlight, runShowreelFlight } from "@/lib/showree
 import { makeReticleTarget } from "@/lib/showreel/reconReticle";
 import { ReconReticleOnMap } from "@/components/globe/ReconReticle";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type { NewsStreamItem } from "@/lib/news/types";
+import { RelatedBreakingNews } from "@/components/globe/RelatedBreakingNews";
 
 const LooseLayer = Layer as unknown as ComponentType<Record<string, unknown>>;
 
@@ -142,6 +144,7 @@ export function ReportExplicitCoordCard({
   officialVideo = null,
   onLockOn,
   lockOnActive = false,
+  newsPool = [],
 }: {
   pin: ReportCoordPin;
   en: boolean;
@@ -151,8 +154,24 @@ export function ReportExplicitCoordCard({
   /** 「조준 보기」 — 지구본을 이 좌표로 비행시키고 조준경을 띄운다 */
   onLockOn?: () => void;
   lockOnActive?: boolean;
+  /** 관련 속보 매칭에 쓰는 이미 받아 둔 뉴스 풀 — 없으면 «관련 속보 없음» */
+  newsPool?: readonly NewsStreamItem[];
 }) {
   const primary = pin.reports[0]!;
+  const primaryAt = Date.parse(primary.at);
+  // 위치 카드 안 «관련 속보» — 이 좌표와 제목·인용문이 겹치는 기사만 규칙으로 고른다
+  const relatedAnchor = useMemo(
+    () => ({
+      id: pin.id,
+      url: primary.url ?? null,
+      title: primary.title,
+      detail: primary.quote ?? null,
+      lat: pin.lat,
+      lng: pin.lon,
+      at: Number.isFinite(primaryAt) ? primaryAt : null,
+    }),
+    [pin.id, pin.lat, pin.lon, primary.title, primary.quote, primary.url, primaryAt],
+  );
   const sourceName = en ? primary.source : primary.sourceKo || primary.source;
   const tier = primary.whitelist.tier;
   const dateLabel = reportCoordDateLabel(primary.at);
@@ -291,6 +310,16 @@ export function ReportExplicitCoordCard({
         {en ? REPORT_COORD_HONESTY.en : REPORT_COORD_HONESTY.ko}
       </p>
 
+      <RelatedBreakingNews
+        anchor={relatedAnchor}
+        pool={newsPool}
+        en={en}
+        tone="dark"
+        compact
+        limit={3}
+        heading={en ? "Related breaking news" : "관련 속보"}
+      />
+
       {onLockOn ? (
         <div className="mt-1.5 flex items-center gap-1.5">
           <button
@@ -335,7 +364,7 @@ const POPUP_CSS = `
 .report-explicit-coord-popup .maplibregl-popup-tip{display:none;}
 `;
 
-export type ReportExplicitCoordPinsProps = { lang?: "ko" | "en" };
+export type ReportExplicitCoordPinsProps = { lang?: "ko" | "en"; newsPool?: readonly NewsStreamItem[] };
 
 /** 지형(위성) 바탕이 켜져 있는가 — 켜져 있으면 조준 비행이 z 14.5~15.5 까지 내려간다 */
 function mapHasTerrain(map: MapLibreMap | null): boolean {
@@ -354,6 +383,7 @@ function mapHasTerrain(map: MapLibreMap | null): boolean {
  */
 export const ReportExplicitCoordPins = memo(function ReportExplicitCoordPins({
   lang = "ko",
+  newsPool = [],
 }: ReportExplicitCoordPinsProps) {
   const { current: ref } = useMap();
   const en = lang === "en";
@@ -580,6 +610,7 @@ export const ReportExplicitCoordPins = memo(function ReportExplicitCoordPins({
             officialVideo={pickedOfficialVideo}
             onLockOn={() => setLockOnReq((prev) => ({ id: picked.id, seq: (prev?.seq ?? 0) + 1 }))}
             lockOnActive={lockOnPinId === picked.id}
+            newsPool={newsPool}
           />
         </Popup>
       ) : null}
