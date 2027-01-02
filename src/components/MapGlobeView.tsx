@@ -38,13 +38,26 @@ import { GroundFacilityCard } from "@/components/globe/GroundFacilityCard";
 import { NuclearSubLayer } from "@/components/globe/NuclearSubLayer";
 import { ReportExplicitCoordPins } from "@/components/globe/ReportExplicitCoordPins";
 import {
+  ReportedStrikeDenseInsetCard,
+  ReportedStrikeHeaderCard,
+  ReportedStrikeKeySitesCard,
+  ReportedStrikeLegendCard,
   ReportedStrikeMapLayers,
   ReportedStrikeSummaryPanel,
 } from "@/components/globe/ReportedStrikeMap";
+import type { ReportedStrikeRegion } from "@/lib/reportedStrikeMap";
 import {
-  buildReportedStrikeMap,
-  type ReportedStrikeRegion,
-} from "@/lib/reportedStrikeMap";
+  buildReportedStrikeWindowModel,
+  buildStrikeMapPresentation,
+  type DenseAreaInset,
+  type KeySiteRow,
+  type StrikeWindowMode,
+} from "@/lib/strikeMapPresentation";
+import {
+  applyStrikeDarkRelief,
+  invalidateDarkReliefState,
+  restoreStrikeDarkRelief,
+} from "@/lib/darkReliefOverlay";
 import { NuclearSubStatusChip } from "@/components/globe/NuclearSubStatusChip";
 import {
   CRINK_BASE_DOT_LAYER_ID,
@@ -69,6 +82,7 @@ import {
   type StrategicNuclearSite,
 } from "@/data/strategicNuclearSites";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
+import { zc } from "@/lib/uiStack";
 import { createPingTracker, PING_BATCH_MAX, ringFrame, type PingPoint } from "@/lib/newItemPing";
 import { getFlashAlertState, subscribeFlashAlert } from "@/lib/flashAlert";
 import { shockwaveFrames, SHOCKWAVE_LIFE_MS } from "@/lib/shockwave";
@@ -1099,6 +1113,7 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
   const [contextLost, setContextLost] = useState(false);
   /** 발사·표적 지도 — 요약 패널에서 고른 권역 id */
   const [selectedReportedStrikeId, setSelectedReportedStrikeId] = useState<string | null>(null);
+  const [reportedStrikeWindow, setReportedStrikeWindow] = useState<StrikeWindowMode>("recent");
   const strikeFlightCleanupRef = useRef<(() => void) | null>(null);
   /** 컨텍스트를 잃은 뒤 새 WebGL2도 안 열린다 — Chrome이 그래픽을 막았을 수 있다(2026-12-30) */
   const [gpuBlocked, setGpuBlocked] = useState(false);
@@ -2244,68 +2259,151 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
     () => (props.liveuaStrikesData as LiveuaStrikeMapItem[] | undefined) ?? [],
     [props.liveuaStrikesData],
   );
-  /** 발사·표적 지도 모델 — 레이어가 켜졌을 때만 규칙 빌더를 돌린다(0건이면 빈 모델) */
-  const reportedStrikeModel = useMemo(
-    () => (showReportedStrikeMap ? buildReportedStrikeMap(liveuaStrikesData) : null),
-    [showReportedStrikeMap, liveuaStrikesData],
+  /**
+   * 발사·표적 지도 모델 — 레이어가 켜졌을 때만 규칙 빌더를 돌린다(0건이면 빈 모델).
+   * 「최근 48h」는 가장 최신 사건 기준 48시간만, 「누적」은 불러온 데이터 전체를 쓴다(새 조회 0건).
+   */
+  const reportedStrikeWindowModel = useMemo(
+    () =>
+      showReportedStrikeMap
+        ? buildReportedStrikeWindowModel(liveuaStrikesData, reportedStrikeWindow)
+        : null,
+    [showReportedStrikeMap, liveuaStrikesData, reportedStrikeWindow],
   );
-  /** 요약 패널·마커에서 권역을 고르면 그 자리로 비행 — 유저 입력이 오면 즉시 멈춘다 */
-  const flyToReportedStrikeRegion = useCallback((region: ReportedStrikeRegion) => {
-    setSelectedReportedStrikeId(region.id);
-    const map = mapRef.current?.getMap();
-    if (!map) return;
-    strikeFlightCleanupRef.current?.();
-    const reduced = prefersReducedMotion();
-    try {
-      map.flyTo({
-        center: [region.lng, region.lat],
-        zoom: Math.max(map.getZoom(), 4),
-        duration: reduced ? 0 : 1100,
-        essential: true,
-      });
-    } catch {
-      return;
-    }
-    if (reduced) return;
-    let cleanup = () => {};
-    const onUser = (ev: Event) => {
-      const t = ev.target as Element | null;
-      if (
-        (ev.type === "pointerdown" || ev.type === "touchstart" || ev.type === "keydown") &&
-        t &&
-        typeof t.closest === "function" &&
-        t.closest("[data-reported-strike-panel], [data-reported-strike-marker]")
-      ) {
+  const reportedStrikeModel = reportedStrikeWindowModel?.model ?? null;
+  const reportedStrikePresentation = useMemo(
+    () =>
+      showReportedStrikeMap && reportedStrikeModel
+        ? buildStrikeMapPresentation(reportedStrikeModel, {
+            window: reportedStrikeWindow,
+            recentDropped: reportedStrikeWindowModel?.dropped ?? 0,
+          })
+        : null,
+    [showReportedStrikeMap, reportedStrikeModel, reportedStrikeWindow, reportedStrikeWindowModel],
+  );
+  /** 카드·마커에서 지점을 고르면 그 자리로 비행 — 유저 입력이 오면 즉시 멈춘다 */
+  const flyToReportedStrikePoint = useCallback(
+    (lat: number, lng: number, opts?: { zoom?: number; id?: string | null }) => {
+      if (opts && "id" in opts) setSelectedReportedStrikeId(opts.id ?? null);
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      strikeFlightCleanupRef.current?.();
+      const reduced = prefersReducedMotion();
+      const targetZoom =
+        typeof opts?.zoom === "number" && Number.isFinite(opts.zoom)
+          ? opts.zoom
+          : Math.max(map.getZoom(), 4);
+      try {
+        map.flyTo({
+          center: [lng, lat],
+          zoom: targetZoom,
+          duration: reduced ? 0 : 1100,
+          essential: true,
+        });
+      } catch {
         return;
       }
-      cleanup();
-      try {
-        map.stop();
-      } catch {
-        /* 스타일 교체 중이면 무시 */
-      }
-    };
-    cleanup = () => {
-      window.removeEventListener("pointerdown", onUser, true);
-      window.removeEventListener("wheel", onUser, true);
-      window.removeEventListener("touchstart", onUser, true);
-      window.removeEventListener("keydown", onUser, true);
-      if (strikeFlightCleanupRef.current === cleanup) strikeFlightCleanupRef.current = null;
-    };
-    strikeFlightCleanupRef.current = cleanup;
-    window.addEventListener("pointerdown", onUser, true);
-    window.addEventListener("wheel", onUser, { capture: true, passive: true });
-    window.addEventListener("touchstart", onUser, { capture: true, passive: true });
-    window.addEventListener("keydown", onUser, true);
-    window.setTimeout(cleanup, 1400);
-  }, []);
+      if (reduced) return;
+      let cleanup = () => {};
+      const onUser = (ev: Event) => {
+        const t = ev.target as Element | null;
+        if (
+          (ev.type === "pointerdown" || ev.type === "touchstart" || ev.type === "keydown") &&
+          t &&
+          typeof t.closest === "function" &&
+          t.closest(
+            "[data-reported-strike-panel], [data-reported-strike-marker], [data-reported-strike-header], [data-strike-inset-card], [data-strike-keysites-card]",
+          )
+        ) {
+          return;
+        }
+        cleanup();
+        try {
+          map.stop();
+        } catch {
+          /* 스타일 교체 중이면 무시 */
+        }
+      };
+      cleanup = () => {
+        window.removeEventListener("pointerdown", onUser, true);
+        window.removeEventListener("wheel", onUser, true);
+        window.removeEventListener("touchstart", onUser, true);
+        window.removeEventListener("keydown", onUser, true);
+        if (strikeFlightCleanupRef.current === cleanup) strikeFlightCleanupRef.current = null;
+      };
+      strikeFlightCleanupRef.current = cleanup;
+      window.addEventListener("pointerdown", onUser, true);
+      window.addEventListener("wheel", onUser, { capture: true, passive: true });
+      window.addEventListener("touchstart", onUser, { capture: true, passive: true });
+      window.addEventListener("keydown", onUser, true);
+      window.setTimeout(cleanup, 1400);
+    },
+    [],
+  );
+  /** 요약 패널·마커에서 권역을 고르면 그 자리로 비행 */
+  const flyToReportedStrikeRegion = useCallback(
+    (region: ReportedStrikeRegion) =>
+      flyToReportedStrikePoint(region.lat, region.lng, { id: region.id }),
+    [flyToReportedStrikePoint],
+  );
+  /** 밀집 권역 인셋을 누르면 그 묶음 한가운데로 두 단계 가깝게 확대 */
+  const focusReportedStrikeInset = useCallback(
+    (inset: DenseAreaInset) => {
+      const current = mapRef.current?.getMap()?.getZoom?.() ?? 3;
+      flyToReportedStrikePoint(inset.center.lat, inset.center.lng, {
+        id: inset.seedId,
+        zoom: Math.min(9, Math.max(5, Math.round(current + 2))),
+      });
+    },
+    [flyToReportedStrikePoint],
+  );
+  /** 주요 표적 3줄 중 한 곳을 누르면 그 자리로 비행 */
+  const focusReportedStrikeSite = useCallback(
+    (row: KeySiteRow) => flyToReportedStrikePoint(row.lat, row.lng, { id: row.id }),
+    [flyToReportedStrikePoint],
+  );
   useEffect(() => {
     if (!showReportedStrikeMap) {
       strikeFlightCleanupRef.current?.();
       setSelectedReportedStrikeId(null);
     }
   }, [showReportedStrikeMap]);
+  useEffect(() => {
+    setSelectedReportedStrikeId(null);
+  }, [reportedStrikeWindow]);
   useEffect(() => () => strikeFlightCleanupRef.current?.(), []);
+  /**
+   * 다크 릴리프 — 발사·표적 지도가 켜져 있는 동안만 바탕에 은은한 기복·뚜렷한 국경·조용한 라벨을 얹는다.
+   * 끄면 건드렸던 페인트를 그대로 되돌린다. 스타일 교체 뒤에는 레이어가 사라지므로 style.load마다 다시 입힌다.
+   */
+  useEffect(() => {
+    if (!mapLoaded) return;
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const m = map as unknown as BasemapMapLike;
+    const apply = () => {
+      applyStrikeDarkRelief(m, showReportedStrikeMap, { ultraLite });
+    };
+    apply();
+    const onStyleLoad = () => {
+      invalidateDarkReliefState(m);
+      apply();
+    };
+    map.on("style.load", onStyleLoad);
+    // 대기·바다 색 효과(지연 적용)가 덮어쓴 뒤 한 번 더 맞춘다
+    const reassert = window.setTimeout(apply, 650);
+    return () => {
+      window.clearTimeout(reassert);
+      map.off("style.load", onStyleLoad);
+    };
+  }, [mapLoaded, showReportedStrikeMap, basemapMode, mapStyleUrl, ultraLite]);
+  useEffect(
+    () => () => {
+      const map = mapRef.current?.getMap();
+      if (map) restoreStrikeDarkRelief(map as unknown as BasemapMapLike);
+    },
+    [],
+  );
   const liveuaStrikesGeoJson = useMemo(
     () => ({
       type: "FeatureCollection" as const,
@@ -7051,6 +7149,8 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
           lang={uiLang}
           selectedId={selectedReportedStrikeId}
           onSelectRegion={flyToReportedStrikeRegion}
+          windowMode={reportedStrikeWindow}
+          presentation={reportedStrikePresentation}
         />
         {showCelestial ? <CelestialOverlay /> : null}
         <StrikeFlashOverlay strikes={liveuaStrikesData} enabled={showStrikeFlash} />
@@ -7062,13 +7162,57 @@ export const MapGlobeView = forwardRef<MapGlobeMethods, MapGlobeViewProps>(funct
       {basemapMode !== "terrain" ? (
         <AtmosphereGlow mapRef={mapRef} mapLoaded={mapLoaded} active={!ultraLite} lite={!extrasFit} />
       ) : null}
-      <ReportedStrikeSummaryPanel
-        active={showReportedStrikeMap}
-        model={reportedStrikeModel}
-        lang={uiLang}
-        selectedId={selectedReportedStrikeId}
-        onSelectRegion={flyToReportedStrikeRegion}
-      />
+      {showReportedStrikeMap && reportedStrikePresentation ? (
+        <>
+          {/* 왼쪽 아래 — 기간·토글, 범례, 권역 목록. 지상 시설 카드가 열리면 오른쪽으로 비켜 선다 */}
+          <div
+            data-strike-left-column
+            className={`pointer-events-none absolute bottom-4 left-3 flex flex-col items-start gap-2 sm:left-4 ${
+              selectedGroundFacility && !ultraLite ? "md:left-[24.5rem]" : ""
+            } ${zc("mapControl")}`}
+          >
+            <ReportedStrikeHeaderCard
+              active={showReportedStrikeMap}
+              presentation={reportedStrikePresentation}
+              lang={uiLang}
+              windowMode={reportedStrikeWindow}
+              onWindowChange={setReportedStrikeWindow}
+            />
+            <ReportedStrikeLegendCard
+              active={showReportedStrikeMap}
+              presentation={reportedStrikePresentation}
+              lang={uiLang}
+            />
+            <ReportedStrikeSummaryPanel
+              active={showReportedStrikeMap}
+              model={reportedStrikeModel}
+              lang={uiLang}
+              selectedId={selectedReportedStrikeId}
+              onSelectRegion={flyToReportedStrikeRegion}
+              inline
+            />
+          </div>
+          {/* 오른쪽 위 — 우측 레일을 비켜 선 밀집 권역 인셋 + 주요 표적 3줄 */}
+          <div
+            data-strike-right-column
+            className={`pointer-events-none absolute right-3 flex flex-col items-end gap-2 sm:right-14 ${zc("mapControl")}`}
+            style={{ top: "calc(var(--hover-nav-visible-height, 4.5rem) + 0.5rem)" }}
+          >
+            <ReportedStrikeDenseInsetCard
+              active={showReportedStrikeMap}
+              inset={reportedStrikePresentation.denseInset}
+              lang={uiLang}
+              onFocus={focusReportedStrikeInset}
+            />
+            <ReportedStrikeKeySitesCard
+              active={showReportedStrikeMap}
+              rows={reportedStrikePresentation.keySites}
+              lang={uiLang}
+              onSelectSite={focusReportedStrikeSite}
+            />
+          </div>
+        </>
+      ) : null}
       <NuclearSubStatusChip show={showNuclearSubWatch} lang={uiLang} />
       {selectedGroundFacility && !ultraLite ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-28 flex justify-center px-3 md:inset-x-auto md:bottom-4 md:left-3 md:justify-start md:px-0">
