@@ -91,9 +91,20 @@ export type ReadR2Options = {
   range?: string | null;
   /** 파일을 받지 않고 있는지만 확인(HEAD 응답용). 본문은 즉시 버린다. */
   metadataOnly?: boolean;
+  /**
+   * 이 시간(ms) 안에 응답 머리와 본문까지 다 못 받으면 끊는다. 없으면 시한 없이 기다린다.
+   * 시한이 없던 때는 Cloudflare 응답이 멈추면 Vercel 함수가 300초를 다 채우고 끊겼다(2027-01-02).
+   * 같은 신호가 본문 스트림에도 걸리므로, 본문을 나중에 읽어도 이 시한 안에서만 읽힌다.
+   */
+  timeoutMs?: number;
   /** 테스트용 주입 */
   fetchImpl?: typeof fetch;
 };
+
+function isAbortError(e: unknown): boolean {
+  const name = e && typeof e === "object" && "name" in e ? (e as { name?: unknown }).name : undefined;
+  return name === "AbortError" || name === "TimeoutError";
+}
 
 async function cancelBody(res: Response): Promise<void> {
   try {
@@ -137,19 +148,38 @@ export async function readR2Object(
   });
   if (options.range) headers.set("Range", options.range);
 
+  // AbortSignal.timeout은 unref 타이머라 테스트 러너에서 안 울릴 수 있어 setTimeout으로 건다(저장소 다른 곳과 같은 꼴).
+  // 본문을 다 읽을 때까지 살아 있어야 하므로 본문을 넘길 때는 타이머를 지우지 않는다(끝난 요청을 끊는 건 해가 없다).
+  const controller = options.timeoutMs !== undefined && options.timeoutMs > 0 ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), options.timeoutMs) : undefined;
+  const done = () => {
+    if (timer !== undefined) clearTimeout(timer);
+  };
+
   let res: Response;
   try {
-    res = await doFetch(r2ObjectUrl(config, key), { method: "GET", headers, cache: "no-store" });
+    res = await doFetch(r2ObjectUrl(config, key), {
+      method: "GET",
+      headers,
+      cache: "no-store",
+      signal: controller?.signal,
+    });
   } catch (e) {
+    done();
+    if (controller?.signal.aborted || isAbortError(e)) {
+      return { kind: "error", status: 0, message: `timeout after ${options.timeoutMs}ms` };
+    }
     return { kind: "error", status: 0, message: e instanceof Error ? e.message : String(e) };
   }
 
   if (res.status === 404) {
+    done();
     await cancelBody(res);
     return { kind: "missing" };
   }
   if (!res.ok) {
     const message = await errorMessageOf(res);
+    done();
     return { kind: "error", status: res.status, message };
   }
 
@@ -160,6 +190,9 @@ export async function readR2Object(
     contentLength: res.headers.get("content-length"),
     contentRange: res.headers.get("content-range"),
   };
-  if (options.metadataOnly) await cancelBody(res);
+  if (options.metadataOnly) {
+    done();
+    await cancelBody(res);
+  }
   return read;
 }
