@@ -266,7 +266,7 @@ export function ReportedStrikeHeaderCard({
     <section
       data-reported-strike-header
       aria-label={en ? "Strike map period" : "공격 기록 기간"}
-      className="pointer-events-auto w-[min(19rem,calc(100vw-1.5rem))] rounded-[4px] border border-white/12 bg-[rgba(8,12,19,0.9)] px-2.5 py-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
+      className="pointer-events-auto w-[min(19rem,calc(100vw-1.5rem))] rounded-[4px] border border-white/15 bg-[rgba(8,12,19,0.9)] px-2.5 py-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
     >
       <p className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-[#fca5a5]">
         ◎ {windowMode === "cumulative" ? (en ? "STRIKES ON RECORD" : "공격이 기록된 곳") : en ? "STRIKE & INTERCEPT LOG" : "공격·요격 기록"}
@@ -343,7 +343,7 @@ export function ReportedStrikeLegendCard({
     <section
       data-reported-strike-legend-card
       aria-label={en ? "Strike map legend" : "공격 기록 지도 범례"}
-      className="pointer-events-auto w-[min(19rem,calc(100vw-1.5rem))] rounded-[4px] border border-white/12 bg-[rgba(8,12,19,0.9)] px-2.5 py-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
+      className="pointer-events-auto w-[min(19rem,calc(100vw-1.5rem))] rounded-[4px] border border-white/15 bg-[rgba(8,12,19,0.9)] px-2.5 py-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
     >
       <ul className="grid grid-cols-1 gap-x-2 gap-y-1">
         {items.map((item, i) => {
@@ -412,7 +412,7 @@ export function ReportedStrikeDenseInsetCard({
     <section
       data-strike-inset-card
       aria-label={en ? "Dense cluster preview" : "밀집 권역 미리보기"}
-      className="pointer-events-auto w-[min(15.5rem,calc(100vw-2rem))] rounded-[4px] border border-white/12 bg-[rgba(8,12,19,0.9)] p-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
+      className="pointer-events-auto w-[min(15.5rem,calc(100vw-2rem))] rounded-[4px] border border-white/15 bg-[rgba(8,12,19,0.9)] p-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
     >
       <button
         type="button"
@@ -484,7 +484,7 @@ export function ReportedStrikeKeySitesCard({
     <section
       data-strike-keysites-card
       aria-label={en ? "Key sites status" : "주요 표적 현황"}
-      className="pointer-events-auto w-[min(15.5rem,calc(100vw-2rem))] rounded-[4px] border border-white/12 bg-[rgba(8,12,19,0.9)] px-2 py-1.5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
+      className="pointer-events-auto w-[min(15.5rem,calc(100vw-2rem))] rounded-[4px] border border-white/15 bg-[rgba(8,12,19,0.9)] px-2 py-1.5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
     >
       <p className="font-mono text-micro font-bold uppercase tracking-[0.12em] text-[#fca5a5]">
         ★ {en ? "KEY SITES" : "주요 표적"}
