@@ -157,7 +157,8 @@ async function deliverWebPush(
 ): Promise<WebPushDelivery> {
   try {
     const init = await buildPushPayload(pushMessage, subscription, vapid);
-    const res = await fetch(subscription.endpoint, init);
+    // 암호화된 Uint8Array 본문은 Workers와 DOM의 BodyInit 타입 선언이 다르다.
+    const res = await fetch(subscription.endpoint, init as unknown as RequestInit);
     if (res.status === 201 || res.status === 200) return "sent";
     if (res.status === 404 || res.status === 410) {
       await deletePushSubscription(env.DB, subscription.endpoint);
