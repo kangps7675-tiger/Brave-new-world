@@ -30,7 +30,8 @@ function incident(over: Partial<UkmtoIncidentPoint> = {}): UkmtoIncidentPoint {
     vesselName: null,
     vesselType: null,
     detail: null,
-    utcDateOfIncident: new Date(NOW - 60 * 60 * 1000).toISOString(),
+    // 7일 창(withinDays)은 실제 현재 시각 기준이므로, fixture도 고정 날짜가 아니라 지금 기준 1시간 전으로 둔다.
+    utcDateOfIncident: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
     ...over,
   };
 }
