@@ -887,6 +887,7 @@ const UI = {
   intelDrawerFlashTitle: { ko: "읽은 속보", en: "Read flashes" },
   intelDrawerTradingTab: { ko: "트레이딩", en: "Trading" },
   intelDrawerSignalTab: { ko: "시그널", en: "Signal" },
+  intelDrawerRegionTab: { ko: "권역", en: "Region" },
   intelDrawerReportsTab: { ko: "자료·보고서", en: "Data · Reports" },
   intelDrawerOriginalTab: { ko: "원문", en: "Original" },
   intelPillMarketMacro: { ko: "시장·거시", en: "Markets · Macro" },
