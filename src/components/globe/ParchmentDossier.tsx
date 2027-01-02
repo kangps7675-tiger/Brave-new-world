@@ -88,6 +88,7 @@ import {
 import { DossierFurtherReading, readingQuery } from "@/components/globe/DossierFurtherReading";
 import { useIodaOutages } from "@/components/globe/hooks/useIodaOutages";
 import { buildDossierSignals, countryIso2AtPoint } from "@/lib/dossierSignals";
+import { airspaceClosureHits } from "@/lib/airspaceClosure";
 import { needsNonCoordSignalSources, nonCoordCountryIso2s, nonCoordPrimarySignals } from "@/lib/dossier/nonCoordEvidence";
 import { NO_DATA_OFFICIAL_LINE } from "@/lib/dossierClaims";
 import { buildSatelliteSnapshots, probeGibsDataPresent, satelliteLimits } from "@/lib/satelliteSnapshot";
@@ -910,6 +911,15 @@ export function ParchmentDossier({
     [isFlash, item.id, item.title, item.detail, item.liveua?.bodyKo, item.liveua?.body, signals, eventCountry, nonCoordIso2s, hasPoint, countriesKnown, crossSensors, aircraft, lang],
   );
   // 좌표 없는 사건의 비좌표 1차 신호 — 이미 받아 둔 자료 중 시간창·나라·사안이 맞는 것만 근거 줄로 만든다.
+  const airspaceClosures = useMemo(
+    () =>
+      airspaceClosureHits(
+        newsPool.map((n) => ({ id: n.id, title: n.title, source: n.source, link: n.link, pubDate: n.pubDate, summary: n.summary })),
+        Number.isFinite(item.at) ? item.at + 24 * 3_600_000 : Date.now(),
+        48,
+      ),
+    [newsPool, item.at],
+  );
   const nonCoordSignals = useMemo(
     () =>
       nonCoordPrimarySignals({
@@ -923,6 +933,7 @@ export function ParchmentDossier({
         centralBank: crossSensors.centralBank,
         euGas: crossSensors.euGas,
         easaCzib: crossSensors.easaCzib,
+        airspaceClosures,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -944,6 +955,7 @@ export function ParchmentDossier({
       crossSensors.centralBank,
       crossSensors.euGas,
       crossSensors.easaCzib,
+      airspaceClosures,
     ],
   );
   // 러시아 특화 교차감시 — 거점·그림자 유조선단·발트 사보타주·GPS 스푸핑·천층 진동·사이버·아프리카·전시경제·북극·ASAT.

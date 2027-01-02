@@ -39,6 +39,7 @@ import { secItemLabel, type SecFilingItem } from "@/lib/secFilings";
 import { formatUsdCompact, type DscaFmsItem } from "@/lib/dscaFms";
 import { AGSI_SITE_URL, type EuGasStoragePayload } from "@/lib/euGasStorage";
 import type { EasaCzibPayload } from "@/lib/easaCzib";
+import type { AirspaceClosureHit } from "@/lib/airspaceClosure";
 
 const DAY_MS = 86_400_000;
 /** BGP·전력 스냅샷은 지금 받은 값이다. 사건 시각과 이만큼 벌어지면 같은 때로 보지 않는다 */
@@ -170,7 +171,8 @@ export function nonCoordCountryIso2s(text: string): string[] {
   for (const m of lowered.matchAll(re)) {
     const key = m[0].replace(/[^a-z]+/g, " ").trim();
     const code = byAlias.get(key);
-    if (code) out.add(code);
+    // 공용 이름 표가 «Russia»를 옛 코드 SU로 돌려준다(2027-01-02 확인) — 나라 코드는 RU로 쓴다
+    if (code) out.add(code === "SU" ? "RU" : code);
   }
   // 대문자 US 는 소문자로 내리기 전에 따로 본다(대명사 us 와 구분)
   if (/\bUS\b|\bU\.S\./.test(text)) out.add("US");
@@ -291,6 +293,8 @@ export type NonCoordEvidenceInput = {
   centralBank?: readonly CentralBankItem[] | null;
   euGas?: EuGasStoragePayload | null;
   easaCzib?: EasaCzibPayload | null;
+  /** 뉴스 목록에서 잡은 공역 폐쇄 보도(`airspaceClosureHits`) */
+  airspaceClosures?: readonly AirspaceClosureHit[] | null;
 };
 
 /**
@@ -576,6 +580,38 @@ export function nonCoordPrimarySignals(args: NonCoordEvidenceInput): NonCoordSig
               after ? "공지는 사건 뒤에 나왔습니다. " : ""
             }위험 경고이지 공역 폐쇄가 아닙니다. 폐쇄는 그 나라가 NOTAM으로 선언하고 우리는 NOTAM 원문을 모으지 않습니다. 직접 인과는 미확인입니다.`,
         summaryExcerpt: notice.airspace ? notice.airspace.slice(0, 240) : null,
+        supports: null,
+      });
+      added += 1;
+    }
+  }
+
+  /* 8) 공역 폐쇄 보도 — 사건 글이 그 나라를 이름으로 부르고, 24시간 안에 «그 나라가 공역을 닫았다»는 보도가 있을 때 */
+  const closures: readonly AirspaceClosureHit[] = Array.isArray(args.airspaceClosures) ? args.airspaceClosures : [];
+  if (closures.length > 0) {
+    let added = 0;
+    for (const hit of closures) {
+      if (added >= 2) break;
+      if (hit.id === item.id || !hit.link || !hit.countries.some((code) => isoSet.has(code))) continue;
+      if (Math.abs(hit.at - at) > DAY_MS) continue;
+      const code = hit.countries[0]!;
+      const kindText =
+        hit.kind === "closed"
+          ? en ? "airspace closure reported" : "공역 폐쇄 보도"
+          : hit.kind === "restricted"
+            ? en ? "partial airspace restriction reported" : "공역 일부 제한 보도"
+            : en ? "airspace reopening reported" : "공역 재개방 보도";
+      rows.push({
+        id: `nc:closure:${code}:${hit.kind}`,
+        title: `${code} ${kindText} · ${hit.source} · ${stamp(hit.at)}`,
+        issuer: hit.source,
+        date: stamp(hit.at),
+        href: hit.link,
+        kindLabel: en ? "Report · Airspace closure" : "보도 · 공역 폐쇄",
+        note: en
+          ? `A news item (“${hit.title.slice(0, 120)}”) says this. It is a report, not a NOTAM: we do not collect NOTAMs, so the closure itself is unconfirmed. Counted by the normal media rules; no causal link confirmed.`
+          : `뉴스 기사(「${hit.title.slice(0, 120)}」)가 이렇게 전합니다. 보도일 뿐 NOTAM 확인이 아니며 우리는 NOTAM을 모으지 않아 폐쇄 자체는 미확인입니다. 확인·유력 판정은 기존 매체 규칙으로 셉니다. 직접 인과는 미확인입니다.`,
+        summaryExcerpt: null,
         supports: null,
       });
       added += 1;

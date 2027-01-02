@@ -379,3 +379,48 @@ describe("EASA 분쟁지역 공지", () => {
     expect(needsNonCoordSignalSources("Cuba to host sugar trade fair")).toBe(false);
   });
 });
+
+describe("공역 폐쇄 보도 근거", () => {
+  const at = Date.parse("2026-12-28T15:00:00Z");
+  const hit = (patch: Record<string, unknown> = {}) => ({
+    kind: "closed" as const,
+    countries: ["QA"],
+    phrase: "closes airspace",
+    id: "rss:closure-1",
+    title: "Qatar closes airspace after missile attack",
+    source: "Reuters",
+    link: "https://example.com/qatar",
+    at: at + 2 * 3_600_000,
+    ...patch,
+  });
+  const ev = (patch: Partial<StackItem> = {}) =>
+    item({ id: "rss:own", at, title: "Missile attack on Qatar base, flights diverted", ...patch });
+
+  it("사건 글이 그 나라를 부르고 24시간 안 보도가 있으면 «보도» 근거로 올린다", () => {
+    const rows = nonCoordPrimarySignals({ item: ev(), en: true, airspaceClosures: [hit()] });
+    const row = rows.find((r) => r.id === "nc:closure:QA:closed");
+    expect(row).toBeTruthy();
+    expect(row!.href).toBe("https://example.com/qatar");
+    expect(row!.note).toContain("not a NOTAM");
+  });
+
+  it("한국어 줄은 NOTAM 확인이 아니라고 밝힌다", () => {
+    const rows = nonCoordPrimarySignals({ item: ev({ title: "카타르 기지 미사일 공격" }), en: false, airspaceClosures: [hit()] });
+    expect(rows.find((r) => r.id.startsWith("nc:closure:"))!.note).toContain("NOTAM 확인이 아니며");
+  });
+
+  it("다른 나라·하루 넘게 벌어진 보도·사건 자신의 기사는 붙이지 않는다", () => {
+    const has = (closures: unknown[]) =>
+      nonCoordPrimarySignals({ item: ev(), en: true, airspaceClosures: closures as never }).some((r) =>
+        r.id.startsWith("nc:closure:"),
+      );
+    expect(has([hit({ countries: ["IR"] })])).toBe(false);
+    expect(has([hit({ at: at + 3 * 86_400_000 })])).toBe(false);
+    expect(has([hit({ id: "rss:own" })])).toBe(false);
+  });
+
+  it("러시아는 RU로 읽는다(옛 코드 SU로 새지 않는다)", () => {
+    expect(nonCoordCountryIso2s("Russia bans EU airlines")).toContain("RU");
+    expect(nonCoordCountryIso2s("Russia bans EU airlines")).not.toContain("SU");
+  });
+});
