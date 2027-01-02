@@ -132,7 +132,8 @@ describe("전술창(2키) 새 기본 프리셋 — 재방문 1회 정착", () =>
     expect(loaded.showUkraineStrikesOnRussia).toBe(true);
     expect(loaded.showConflictTheaterYemen).toBe(true);
     expect(loaded.showConflictTheaterUkraine).toBe(true);
-    expect(loaded.showWarZones).toBe(true);
+    // 2027-01-02 — 전쟁·교전 구역 빗금은 전황 프리셋 기본 OFF
+    expect(loaded.showWarZones).toBe(false);
     expect(loaded.showUkmtoIncidents).toBe(true);
   });
 
