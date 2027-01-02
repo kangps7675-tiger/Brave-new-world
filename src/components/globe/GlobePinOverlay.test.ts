@@ -77,4 +77,21 @@ describe("GlobePinOverlay — 배선", () => {
     const dashboard = (readFileSync(join(__dirname, "..", "GlobeDashboard.tsx"), "utf8") + readFileSync(join(__dirname, "..", "globe/DashboardWatchers.tsx"), "utf8"));
     expect(dashboard).toContain("<GlobePinOverlay");
   });
+  it("관측창에서 넘긴 열기 함수가 있을 때만 카드를 누르면 예측시장이 열린다고 표시한다", () => {
+    const plain = html(PIN);
+    expect(plain).not.toContain("data-globe-pin-opens-market");
+    expect(plain).not.toContain("누르면 예측시장");
+    const wired = renderToStaticMarkup(
+      createElement(GlobePinView, { en: false, pin: PIN, onClose: () => undefined, onOpenPredictionMarket: () => undefined }),
+    );
+    expect(wired).toContain('data-globe-pin-opens-market="true"');
+    expect(wired).toContain("누르면 예측시장");
+  });
+
+  it("대시보드는 관측 모드에서만 핀 카드에 예측시장 열기를 넘긴다", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const watchers = readFileSync(join(__dirname, "DashboardWatchers.tsx"), "utf8");
+    expect(watchers).toContain('globeMode === "observe" ? onOpenPredictionMarket : undefined');
+  });
 });

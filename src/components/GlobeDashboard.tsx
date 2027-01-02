@@ -10056,6 +10056,7 @@ function GlobeDashboardView({
 
       </NewsStreamProvider>
       <DashboardWatchers
+        onOpenPredictionMarket={onOpenPredictionMarketStable}
         desktopHeavyReady={desktopHeavyReady}
         mobileFlashBlocked={mobileFlashBlocked}
         globeMode={globeMode}

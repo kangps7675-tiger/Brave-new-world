@@ -94,6 +94,7 @@ const LeadershipOverlay = dynamic(
 );
 
 type Props = {
+  onOpenPredictionMarket: () => void;
   desktopHeavyReady: boolean;
   mobileFlashBlocked: boolean;
   globeMode: GlobeModeId;
@@ -185,6 +186,7 @@ type Props = {
 
 /** 지구본 아래쪽에 늘 붙는 감시자·팝업 창·보조 패널 — GlobeDashboard에서 옮겼다(동작 동일). */
 export function DashboardWatchers({
+  onOpenPredictionMarket,
   desktopHeavyReady,
   mobileFlashBlocked,
   globeMode,
@@ -422,7 +424,7 @@ export function DashboardWatchers({
         />
       ) : null}
       {/* 고정 핀(Pin) — 인프라·신호 점을 누르면 카메라 고정, 그 자리에 링+작은 카드. ESC·✕로 해제 */}
-      {!landingCovered ? <GlobePinOverlay en={labelLanguage === "en"} globeRef={globeRef} /> : null}
+      {!landingCovered ? <GlobePinOverlay en={labelLanguage === "en"} globeRef={globeRef} onOpenPredictionMarket={globeMode === "observe" ? onOpenPredictionMarket : undefined} /> : null}
       {/* 물리 신호 속보 감시자 — GPS 재밍 급증·위성 열점·천층 지진·항공기 비상 스쿽. 인프라 모드에서만 */}
       {desktopHeavyReady && !mobileFlashBlocked && isModeSurfaceVisible("physical-anomaly-flash", globeMode) ? (
         <PhysicalAnomalyFlashWatcher enabled={!landingCovered} news={bannerArrivals} />
