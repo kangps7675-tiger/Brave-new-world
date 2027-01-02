@@ -26,6 +26,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { isNonRuntimeFile } from "./vercel-ignore-build.mjs";
+import { buildDeployContext, recordDeployContext } from "./vercel-deploy-context.mjs";
 
 /**
  * 배포할지 판정한다. 순수 함수 — git도 환경 변수도 읽지 않는다.
@@ -78,7 +79,7 @@ function main() {
       base = null;
     }
   }
-  let files = null;
+  let files = base && base === head ? [] : null;
   if (base && base !== head) {
     try {
       files = git(["diff", "--name-only", base, head]).split("\n").map((l) => l.trim()).filter(Boolean);
@@ -92,6 +93,14 @@ function main() {
   const out = process.env.GITHUB_OUTPUT;
   if (out) {
     appendFileSync(out, `deploy=${verdict.deploy}\nadvance=${verdict.advance}\nhead=${head}\n`);
+  }
+  try {
+    recordDeployContext(buildDeployContext({
+      head, base, files, verdict, force,
+      event: process.env.GITHUB_EVENT_NAME || "local",
+    }));
+  } catch (error) {
+    console.warn("[hourly-deploy-context] 기록 실패:", error instanceof Error ? error.message : String(error));
   }
 }
 
