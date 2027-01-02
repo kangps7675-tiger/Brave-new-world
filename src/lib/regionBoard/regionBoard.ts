@@ -21,7 +21,7 @@ export type RegionBox = {
 };
 
 /**
- * 저장해 둔 권역. 상자 값은 사람이 정한 시작값이다(해협 표본 상자보다 넓게 잡았다).
+ * 저장해 둔 권역. 상자 값은 사람이 정한 시작값이다(해협 표본 상자보다 넓게 잡았다). 권역끼리 겹쳐도 된다(대만해협·남중국해·동중국해·한반도).
  * 권역을 더할 때는 한 줄만 더하면 된다.
  */
 export const REGION_PRESETS: readonly RegionBox[] = [
@@ -29,6 +29,9 @@ export const REGION_PRESETS: readonly RegionBox[] = [
   { id: "red-sea", labelKo: "홍해", labelEn: "Red Sea", south: 11, north: 30, west: 32, east: 45 },
   { id: "black-sea", labelKo: "흑해", labelEn: "Black Sea", south: 41, north: 47.5, west: 27, east: 42 },
   { id: "taiwan", labelKo: "대만해협", labelEn: "Taiwan Strait", south: 21, north: 27.5, west: 117, east: 123 },
+  { id: "south-china-sea", labelKo: "남중국해", labelEn: "South China Sea", south: 3, north: 23, west: 105, east: 121 },
+  { id: "east-china-sea", labelKo: "동중국해", labelEn: "East China Sea", south: 24, north: 34, west: 120, east: 132 },
+  { id: "korea", labelKo: "한반도", labelEn: "Korean Peninsula", south: 33, north: 43, west: 124, east: 132 },
 ];
 
 export type RegionLaneId = "sea" | "airspace" | "aircraft" | "ground" | "diplomacy" | "flash";
