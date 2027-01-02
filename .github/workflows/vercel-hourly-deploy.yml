@@ -18,9 +18,10 @@ on:
         type: boolean
         default: false
 
-# 마지막으로 배포 훅을 부른 커밋을 태그(deploy/vercel-production)로 남기려고 쓰기 권한이 필요하다.
+# 마지막으로 운영 배포에 성공한 커밋을 태그(deploy/vercel-production)로 남기려고 쓰기 권한이 필요하다.
 permissions:
   contents: write
+  deployments: read
 
 concurrency:
   group: vercel-hourly-deploy
@@ -29,7 +30,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     env:
       DEPLOY_HOOK: ${{ secrets.VERCEL_PRODUCTION_DEPLOY_HOOK }}
     steps:
@@ -60,14 +61,22 @@ jobs:
             exit 1
           fi
 
-      - name: 배포 훅 부르기
+      - name: 배포 훅 부르기 및 운영 배포 성공 확인
+        id: trigger
         if: steps.decide.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.decide.outputs.head }}
         run: |
-          curl -fsS -X POST "$DEPLOY_HOOK" -o /tmp/hook.json
-          node -e 'const j=require("/tmp/hook.json"); console.log(`Vercel 배포 접수: ${j?.job?.state ?? "알 수 없음"}`)'
+          if git cat-file -e "$GITHUB_SHA:scripts/vercel-deploy-confirm.mjs" 2>/dev/null; then
+            git show "$GITHUB_SHA:scripts/vercel-deploy-confirm.mjs" > "$RUNNER_TEMP/vercel-deploy-confirm.mjs"
+            node "$RUNNER_TEMP/vercel-deploy-confirm.mjs"
+          else
+            node scripts/vercel-deploy-confirm.mjs
+          fi
 
       - name: 마지막 배포 표시 옮기기
-        if: steps.decide.outputs.advance == 'true'
+        if: steps.decide.outputs.advance == 'true' && (steps.decide.outputs.deploy == 'false' || (steps.decide.outputs.deploy == 'true' && steps.trigger.outcome == 'success'))
         env:
           HEAD_SHA: ${{ steps.decide.outputs.head }}
         run: git push --force origin "${HEAD_SHA}:refs/tags/deploy/vercel-production"

@@ -5,11 +5,8 @@ import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
 import type { ArrivalItem } from "@/lib/arrivalWatch";
 import { emptyPrepositioningSnapshot } from "@/lib/militaryPrepositioning";
 import type { NewsStreamItem } from "@/lib/news/types";
-import {
-  emitTheaterConvergenceFlashes,
-  type TheaterConvergenceSnapshot,
-} from "@/lib/theaterConvergenceFlash";
-import { reportTheaterConvergenceFlashes } from "@/lib/theaterConvergenceReport";
+import { emitTheaterConvergenceFlashes } from "@/lib/emitTheaterConvergenceFlashes";
+import type { TheaterConvergenceSnapshot } from "@/lib/theaterConvergenceFlash";
 import { loadTheaterConvergenceFeeds } from "./hooks/usePreConflictConvergence";
 import { visibleInterval } from "@/lib/visibleInterval";
 
@@ -87,9 +84,7 @@ export function TheaterConvergenceFlashWatcher({
           news: toConvergenceNewsItems(newsRef.current),
           now,
         };
-        const fired = emitTheaterConvergenceFlashes(snapshot, now);
-        // 실제로 울린 경보만 72시간 적중 채점표에 남긴다(서버 라우트 하나 · best-effort)
-        if (fired.length > 0) void reportTheaterConvergenceFlashes(fired, now);
+        emitTheaterConvergenceFlashes(snapshot, now);
       } catch {
         // 피드를 못 받으면 이번 차례는 건너뛴다 — 없는 신호를 만들지 않는다
       }

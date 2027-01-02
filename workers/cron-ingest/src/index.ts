@@ -1,3 +1,4 @@
+import { triggerConvergenceRecording } from "./convergenceRecorder";
 import type { IngestEnv } from "./env";
 import { extractNewsWarmDetail, newsWarmUrls } from "./newsWarm";
 import {
@@ -25,7 +26,7 @@ import { fetchAisVessels } from "./ais";
 import { spreadByGrid } from "./aisSpread";
 import { buildAisZoneCrossings } from "./aisZones";
 import { adsbMaxAgeMinutes, fetchAdsbAircraft } from "./adsb";
-import { runAdsbxDensify } from "./adsbxDensify";
+import { runAdsbMilRapid } from "./adsbMilRapid";
 import {
   extractAdsbRunDiagnostics,
   normalizeIngestedAt,
@@ -318,6 +319,13 @@ const FAST_ALERT_CRON = "*/5 * * * *";
 async function runFastAlerts(env: IngestEnv): Promise<void> {
   const out: string[] = [];
   try {
+    const mil = await runAdsbMilRapid(env);
+    if (mil.called) out.push(`adsbMil=${mil.count} month=${mil.monthCalls}`);
+    if (mil.error) out.push(`adsbMilErr=${mil.error}`);
+  } catch (error) {
+    out.push(`adsbMilErr=${error instanceof Error ? error.message : "failed"}`);
+  }
+  try {
     const uk = await fetchAndUpsertUkmto(env);
     out.push(`ukmto=${uk.skipped ? "skip" : uk.count}`);
     if (uk.errors.length > 0) out.push(`ukmtoErr=${uk.errors[0]}`);
@@ -433,7 +441,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     );
 
     // ADS-B 먼저(빠른 HTTP) → AIS(WebSocket ~4s) → FIRMS/GDELT
-    const milMax = Math.min(2000, Math.max(50, readIntVar(env, "ADSB_MIL_MAX", 1200)));
+    const milMax = readIntVar(env, "ADSB_MIL_MAX", 10_000);
     const civPerHub = Math.min(80, Math.max(10, readIntVar(env, "ADSB_CIV_PER_HUB", 80)));
     const civMax = Math.min(5000, Math.max(50, readIntVar(env, "ADSB_CIV_MAX", 3000)));
     // 허브(adsb.lol 250NM)는 실행마다 돌려 가며 조금씩 부른다 — 한도가 하루 500회(IP 공유)라서
@@ -441,15 +449,6 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     const tickIndex = Math.floor(Date.now() / (10 * 60_000));
     const adsb = await fetchAdsbAircraft(env, { milMax, civMax, civPerHub, tickIndex });
     adsbErrors.push(...adsb.errors.slice(0, 12));
-    // 유료 RapidAPI 보강(해운 위험 해역 3곳) — 허브 행 뒤에 붙여 같은 기체는 더 촘촘한 쪽 위치로 덮어쓴다
-    try {
-      const dens = await runAdsbxDensify(env);
-      if (dens.aircraft.length > 0) adsb.aircraft.push(...dens.aircraft);
-      if (dens.calls > 0) adsbErrors.push(`adsbxDens=calls${dens.calls} rows${dens.aircraft.length}`);
-      adsbErrors.push(...dens.errors);
-    } catch (error) {
-      adsbErrors.push(`adsbx-rapid: ${error instanceof Error ? error.message : "failed"}`);
-    }
     adsbCount = await upsertAdsbAircraft(env.DB, adsb.aircraft);
     try {
       await appendMilAdsbHistory(env.DB, adsb.aircraft);
@@ -708,7 +707,7 @@ async function runIngest(env: IngestEnv): Promise<IngestResult> {
     // 장기 사안 자료 — 공식 문서 적재 뒤에 불러야 이번 주기에 들어온 문서까지 사안에 붙는다
     const issueCollect = await warmEndpoint(issueCollectUrl(env) ?? undefined, env, "issue-collect");
     if (issueCollect) {
-      console.log(`[issue-collect] status=${issueCollect.status} ${issueCollect.detail.slice(0, 200)}`);
+      console.log(`[issue-collect] status=${issueCollect.status} ${(issueCollect.detail ?? "").slice(0, 200)}`);
     }
 
     const finishedAt = new Date().toISOString();
@@ -1133,6 +1132,14 @@ const worker = {
       return;
     }
     // 10분 크론 — 끊긴 아침 실행을 이어서 한다.
+    ctx.waitUntil(
+      triggerConvergenceRecording(env).then((result) => {
+        const message = "[convergence-recording] status=" + result.status + (result.reason ? " " + result.reason : "");
+        if (result.ok) console.log(message);
+        else console.warn(message);
+      }),
+    );
+
     // 심층 보고서를 먼저 채워야 아침 한 통이 그 요약을 싣는다(순서를 지켜 한 줄로 이어 돌린다).
     ctx.waitUntil(
       (async () => {
@@ -1788,7 +1795,7 @@ const worker = {
       const modeParam = url.searchParams.get("mode");
       const mode: "mil" | "civ" = modeParam === "civ" ? "civ" : "mil";
       const maxRaw = Number.parseInt(url.searchParams.get("max") || "400", 10);
-      const max = Math.min(2000, Math.max(1, Number.isFinite(maxRaw) ? maxRaw : 400));
+      const max = Math.min(mode === "mil" ? 10_000 : 2000, Math.max(1, Number.isFinite(maxRaw) ? maxRaw : 400));
       const west = num("west");
       const south = num("south");
       const east = num("east");

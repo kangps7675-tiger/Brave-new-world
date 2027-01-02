@@ -21,9 +21,6 @@ const SYMBOL_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = {
   village: 1200,
 };
 
-/** 줌아웃일수록 마커 밀도를 강하게 컷 */
-const MIL_HTML_DISPLAY_BY_TIER: Record<GlobeLodTier, number> = SYMBOL_DISPLAY_BY_TIER;
-
 /**
  * Cesium AIS billboard 예산 — 표시 상한은 공용 LOD 표를 따른다.
  */
@@ -134,11 +131,12 @@ export function liveMilPollMs(): number {
 }
 
 export function liveMilFetchMax(): number {
-  return isClientApiStubMode() ? 400 : 800;
+  return isClientApiStubMode() ? 400 : 10_000;
 }
 
-export function liveMilDisplayMax(tier: GlobeLodTier, ultraLite?: boolean): number {
-  return applyUltraLite(Math.min(liveMilFetchMax(), MIL_HTML_DISPLAY_BY_TIER[tier]), ultraLite);
+export function liveMilDisplayMax(_tier: GlobeLodTier, ultraLite?: boolean): number {
+  // 군용기는 줌과 상관없이 받은 대로 그린다(2027-01-02 필성 「개수 상관없이 있는대로」). 초경량만 줄인다.
+  return applyUltraLite(liveMilFetchMax(), ultraLite);
 }
 
 /** 민간 항적 (지경학) */

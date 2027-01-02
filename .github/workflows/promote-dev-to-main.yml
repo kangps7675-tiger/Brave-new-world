@@ -107,6 +107,7 @@ jobs:
           git log --oneline "$MAIN..HEAD" | head -30
 
       - name: main에 올리기
+        id: push_main
         if: steps.merge.outputs.changed == 'true'
         run: |
           if ! git push origin "HEAD:refs/heads/main"; then
@@ -115,11 +116,33 @@ jobs:
           fi
 
       - name: main push로 돌던 작업 부르기
+        id: dispatch
         if: steps.merge.outputs.changed == 'true'
         run: |
-          gh workflow run deploy-ingest.yml --ref main || echo "::warning::인제스트 워커 배포를 부르지 못했습니다. Actions에서 Deploy ingest worker를 손으로 돌리세요."
+          ingest=failed
+          for attempt in 1 2 3; do
+            if gh workflow run deploy-ingest.yml --ref main; then
+              ingest=ok
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::인제스트 워커 배포 호출 실패 ($attempt/3). 다시 시도합니다."
+              sleep $((attempt * 5))
+            fi
+          done
+          echo "ingest=$ingest" >> "$GITHUB_OUTPUT"
           gh workflow run readme-sync.yml --ref main || echo "::warning::README 자동 갱신을 부르지 못했습니다."
 
       - name: 지금 바로 운영 배포
-        if: steps.merge.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.deploy_now)
+        if: ${{ !cancelled() && steps.push_main.outcome == 'success' && steps.merge.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.deploy_now) }}
         run: gh workflow run vercel-hourly-deploy.yml --ref main
+
+      - name: 인제스트 워커 배포 호출 결과 확인
+        if: ${{ !cancelled() && steps.push_main.outcome == 'success' && steps.merge.outputs.changed == 'true' }}
+        env:
+          INGEST_DISPATCH: ${{ steps.dispatch.outputs.ingest }}
+        run: |
+          if [ "$INGEST_DISPATCH" != "ok" ]; then
+            echo "::error title=인제스트 워커 배포 호출 실패::Actions에서 Deploy ingest worker를 손으로 돌리세요."
+            exit 1
+          fi

@@ -1,6 +1,7 @@
 "use client";
 
 import { LiveAgo } from "@/components/globe/LiveAgo";
+import { detectAirspaceClosureReport } from "@/lib/airspaceClosure";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { itemMatchesCountry, toggleBadgeCountry, useSelectedBadgeCountry } from "@/lib/globeFx/countryBadges";
 import { countryDisplayName } from "@/lib/countryCentroids";
@@ -1442,6 +1443,29 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
                                       {region}
                                     </span>
                                   ) : null;
+                                })()}
+                                {(() => {
+                                  const closure = detectAirspaceClosureReport(it.title);
+                                  if (!closure) return null;
+                                  const label =
+                                    closure.kind === "closed"
+                                      ? en ? "Airspace closed (report)" : "공역 폐쇄 보도"
+                                      : closure.kind === "restricted"
+                                        ? en ? "Airspace restricted (report)" : "공역 제한 보도"
+                                        : en ? "Airspace reopened (report)" : "공역 재개방 보도";
+                                  return (
+                                    <span
+                                      className="shrink-0 rounded-[1px] border border-cv-amber/60 px-1 text-cv-amberText"
+                                      title={
+                                        en
+                                          ? "A news report says so. Not confirmed by NOTAM; we do not collect NOTAMs."
+                                          : "뉴스가 그렇게 전한다는 뜻입니다. NOTAM으로 확인한 것이 아니고 우리는 NOTAM을 모으지 않습니다."
+                                      }
+                                      data-flash-airspace-closure={closure.kind}
+                                    >
+                                      {label}
+                                    </span>
+                                  );
                                 })()}
                               </span>
                               {/* ④ 부가 메타 — 접힘에서는 감추고 「요약 보기 ▾」로 펼친다 (칩·축·좌표·티커·시장 링크) */}

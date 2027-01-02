@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { flashpointBoxes, flashpointKeywords } from "./convergenceAlertReport";
 import {
   CONVERGENCE_MIN_SAMPLE_FOR_RATE,
+  CONVERGENCE_SCORE_CENTER_RADIUS_KM,
   CONVERGENCE_SCORE_RADIUS_KM,
   CONVERGENCE_SCORE_WINDOW_HOURS,
   buildConvergenceAccuracyPayload,
   convergenceSampleStatusFor,
   distanceToAlertKm,
+  eventMatchesAlertTopic,
   haversineKm,
   isVerifiedFollowup,
   normalizeConvergenceAccuracyLimit,
@@ -21,7 +24,7 @@ import {
 
 /**
  * 수렴 경보 72h 적중 채점 — 순수 규칙.
- *  - 0 < dt <= 72h · 600km 이내 · 1차 공식/확인(confirmed·tier1) 사건만 hit.
+ *  - 0 < dt <= 72h · 경보 권역(상자) 안 · 1차 공식/확인(confirmed·tier1) 사건만 hit. 상자 밖 여유는 0km(v2).
  *  - 72h 지났는데 없으면 miss, 아직이면 pending.
  *  - 채점 완료 10건 미만이면 hitRate null(insufficient) — 작은 표본의 비율을 말하지 않는다.
  */
@@ -97,7 +100,7 @@ describe("사건 자격", () => {
 });
 
 describe("경보 하나 채점", () => {
-  it("72h 안·600km 안의 Tier 1 사건이면 hit — 가장 이른 사건을 근거로 남긴다", () => {
+  it("72h 안·권역 안(중심점만 아는 기록은 150km 안)의 Tier 1 사건이면 hit — 가장 이른 사건을 근거로 남긴다", () => {
     const early = event({ id: "ev-early", timestamp: NOW - 78 * HOUR });
     const late = event({ id: "ev-late", timestamp: NOW - 20 * HOUR });
     const score = scoreConvergenceAlert(alert(), [late, early], NOW)!;
@@ -121,7 +124,7 @@ describe("경보 하나 채점", () => {
     expect(score.state).toBe("miss");
   });
 
-  it("600km 밖 사건은 hit 가 아니다 → pending (아직 창 안)", () => {
+  it("권역에서 먼 사건은 hit 가 아니다 → pending (아직 창 안)", () => {
     const triggeredAt = NOW - 10 * HOUR;
     const far = event({ timestamp: NOW - 5 * HOUR, lat: 35.0, lng: 119.5 }); // ~1,167km 북쪽
     const score = scoreConvergenceAlert(alert({ triggeredAt }), [far], NOW)!;
@@ -171,10 +174,143 @@ describe("경보 하나 채점", () => {
     expect(scoreConvergenceAlert(alert({ triggeredAt: "언젠가" }), [], NOW)).toBeNull();
   });
 
-  it("반경·창 옵션을 바꿀 수 있다", () => {
-    const ev = event({ lat: 30, lng: 119.5 }); // ~611km
-    expect(scoreConvergenceAlert(alert(), [ev], NOW)!.state).toBe("miss");
-    expect(scoreConvergenceAlert(alert(), [ev], NOW, { radiusKm: 800 })!.state).toBe("hit");
+  it("상자 밖 여유·창 옵션을 바꿀 수 있다", () => {
+    const boxed = alert({
+      center: undefined,
+      bounds: { minLat: 24, maxLat: 26, minLng: 118, maxLng: 121 },
+    });
+    const ev = event({ lat: 27.0, lng: 119.5 }); // 상자 북쪽 가장자리에서 약 111km 밖
+    expect(scoreConvergenceAlert(boxed, [ev], NOW)!.state).toBe("miss");
+    expect(scoreConvergenceAlert(boxed, [ev], NOW, { radiusKm: 150 })!.state).toBe("hit");
+    // 중심점만 아는 옛 기록은 150km 안만 인정한다
+    const near = event({ lat: 25.7, lng: 119.5 }); // 중심에서 약 133km
+    const far = event({ lat: 26.5, lng: 119.5 }); // 중심에서 약 222km
+    expect(scoreConvergenceAlert(alert(), [near], NOW)!.state).toBe("hit");
+    expect(scoreConvergenceAlert(alert(), [far], NOW)!.state).toBe("miss");
+    expect(scoreConvergenceAlert(alert(), [far], NOW, { centerRadiusKm: 300 })!.state).toBe("hit");
+    expect(CONVERGENCE_SCORE_CENTER_RADIUS_KM).toBe(150);
+  });
+});
+
+/**
+ * 규칙 v2 회귀 — 공개 적중률 API에서 나온 오탐 두 건을 같은 모양으로 박아 둔다.
+ * 실제 기록의 사건 좌표는 보지 못했다. 보고된 거리(372km·479km)가 나오는 좌표로 다시 만들었다.
+ */
+describe("규칙 v2 — 권역 밖 사건은 가까워도 적중이 아니다", () => {
+  const CASPIAN = "fp-central-asia-caspian";
+  const RED_SEA = "fp-red-sea-bab-el-mandeb";
+
+  function zoneAlert(flashpointId: string, over: Partial<ConvergenceAlertInput> = {}): ConvergenceAlertInput {
+    const boxes = flashpointBoxes(flashpointId);
+    return {
+      id: `${flashpointId}:1`,
+      flashpointId,
+      triggeredAt: NOW - 80 * HOUR,
+      center: undefined,
+      bounds: boxes[0] ?? null,
+      boxes,
+      keywords: flashpointKeywords(flashpointId),
+      axes: ["항공·해상", "예측시장", "공식발표"],
+      ...over,
+    };
+  }
+
+  it("중앙아시아·카스피해 경보 ↔ 상자 북쪽 끝에서 약 372km 밖 이란 공습은 적중이 아니다", () => {
+    const natanzArea = event({
+      id: "news:iran-strike",
+      timestamp: NOW - 70 * HOUR,
+      lat: 32.65,
+      lng: 51.7,
+      title: "Israel strikes Natanz nuclear site in Iran",
+      sourceTier: 1,
+      verified: true,
+      topicText: "Israel strikes Natanz nuclear site in Iran",
+    });
+    const geometry = resolveAlertGeometry(zoneAlert(CASPIAN))!;
+    expect(distanceToAlertKm(geometry, 32.65, 51.7)).toBeGreaterThan(370);
+    expect(distanceToAlertKm(geometry, 32.65, 51.7)).toBeLessThan(375);
+    const score = scoreConvergenceAlert(zoneAlert(CASPIAN), [natanzArea], NOW)!;
+    expect(score.state).toBe("miss");
+    expect(score.matchedEvent).toBeNull();
+  });
+
+  it("홍해·바브엘만데브 경보 ↔ 상자 북동쪽 약 478km 밖 사건은 적중이 아니다(공식 좌표 사건도 마찬가지)", () => {
+    const farGulf = event({
+      id: "ukmto:gulf-kidnap",
+      timestamp: NOW - 70 * HOUR,
+      lat: 24.0,
+      lng: 49.2,
+      title: "Hijack · Persian Gulf",
+      sourceTier: 1,
+      verified: true,
+    });
+    const geometry = resolveAlertGeometry(zoneAlert(RED_SEA))!;
+    const km = distanceToAlertKm(geometry, 24.0, 49.2);
+    expect(km).toBeGreaterThan(470);
+    expect(km).toBeLessThan(490);
+    expect(scoreConvergenceAlert(zoneAlert(RED_SEA), [farGulf], NOW)!.state).toBe("miss");
+  });
+
+  it("같은 상자 안이어도 주제(화약고 키워드)가 다른 뉴스는 적중이 아니다 — 카스피 상자 안의 이란 북부", () => {
+    const tabriz = event({
+      id: "news:tabriz",
+      timestamp: NOW - 70 * HOUR,
+      lat: 38.08,
+      lng: 46.29,
+      title: "Israel strikes Tabriz military site in Iran",
+      topicText: "Israel strikes Tabriz military site in Iran",
+    });
+    const geometry = resolveAlertGeometry(zoneAlert(CASPIAN))!;
+    expect(distanceToAlertKm(geometry, 38.08, 46.29)).toBe(0);
+    expect(scoreConvergenceAlert(zoneAlert(CASPIAN), [tabriz], NOW)!.state).toBe("miss");
+  });
+
+  it("상자 안에서 키워드가 걸리는 확인 사건은 적중이다 — 규칙이 전부 막는 것은 아니다", () => {
+    const aktau = event({
+      id: "news:aktau",
+      timestamp: NOW - 70 * HOUR,
+      lat: 43.65,
+      lng: 51.2,
+      title: "Drone strike hits oil terminal near Aktau, Kazakhstan",
+      topicText: "Drone strike hits oil terminal near Aktau, Kazakhstan",
+    });
+    const score = scoreConvergenceAlert(zoneAlert(CASPIAN), [aktau], NOW)!;
+    expect(score.state).toBe("hit");
+    expect(score.matchedEvent).toMatchObject({ id: "news:aktau", distanceKm: 0 });
+  });
+
+  it("공식 좌표 사건(UKMTO)은 상자 안이면 키워드 없이도 적중이다", () => {
+    const official = event({
+      id: "ukmto:red-sea",
+      timestamp: NOW - 70 * HOUR,
+      lat: 13.1,
+      lng: 42.8,
+      title: "Attack · Bab el-Mandeb",
+    });
+    expect(scoreConvergenceAlert(zoneAlert(RED_SEA), [official], NOW)!.state).toBe("hit");
+  });
+
+  it("상자가 둘인 화약고는 어느 상자 안이든 안이다", () => {
+    const boxes = flashpointBoxes("fp-sahel");
+    expect(boxes.length).toBeGreaterThanOrEqual(2);
+    const second = boxes[1]!;
+    const lat = (second.minLat + second.maxLat) / 2;
+    const lng = (second.minLng + second.maxLng) / 2;
+    const inSecond = event({ id: "ukmto:sahel-2", timestamp: NOW - 70 * HOUR, lat, lng, title: "Attack · Sahel" });
+    // 첫 상자만 아는 옛 방식이었다면 이 사건은 상자 밖이다
+    const firstOnly = zoneAlert("fp-sahel", { boxes: [boxes[0]!] });
+    expect(scoreConvergenceAlert(firstOnly, [inSecond], NOW)!.state).toBe("miss");
+    expect(scoreConvergenceAlert(zoneAlert("fp-sahel"), [inSecond], NOW)!.state).toBe("hit");
+  });
+
+  it("주제 조건 — 글이 있는 사건은 키워드가 걸려야 하고, 경보에 키워드가 없으면 통과시키지 않는다", () => {
+    const kw = ["aktau", "caspian"];
+    expect(eventMatchesAlertTopic({ topicText: null }, kw)).toBe(true);
+    expect(eventMatchesAlertTopic({}, undefined)).toBe(true);
+    expect(eventMatchesAlertTopic({ topicText: "Strike near Aktau port" }, kw)).toBe(true);
+    expect(eventMatchesAlertTopic({ topicText: "Strike near Tehran" }, kw)).toBe(false);
+    expect(eventMatchesAlertTopic({ topicText: "Strike near Aktau port" }, [])).toBe(false);
+    expect(eventMatchesAlertTopic({ topicText: "Strike near Aktau port" }, undefined)).toBe(false);
   });
 });
 
@@ -279,7 +415,8 @@ describe("응답 모델", () => {
     expect(payload.recent).toHaveLength(2);
     expect(payload.sources).toMatchObject({ alertsRecorded: 5, eventsConsidered: 7, officialEvents: 3, newsEvents: 4 });
     expect(payload.windowHours).toBe(72);
-    expect(payload.radiusKm).toBe(600);
+    expect(payload.radiusKm).toBe(CONVERGENCE_SCORE_RADIUS_KM);
+    expect(CONVERGENCE_SCORE_RADIUS_KM).toBe(0);
   });
 
   it("limit 정규화 · unavailable 본문", () => {

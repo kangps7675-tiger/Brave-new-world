@@ -2,16 +2,24 @@
  * 수렴 경보 72시간 적중 채점 저장소 — D1 읽기·쓰기.
  *
  * 쓰기 두 곳
- *  1) `recordConvergenceAlerts`: 전선 수렴 Flash 감시자가 울린 경보를 POST 로 받아 한 번만 쌓는다(append-only).
+ *  1) `recordConvergenceAlerts`: 서버가 직접 판정한 경보를 한 번만 쌓는다(append-only).
  *     같은 화약고·같은 6시간 버킷은 `INSERT OR IGNORE` 로 한 건이다.
  *  2) `loadConvergenceAccuracy`: 읽을 때 아직 채점 전인 경보를 현재 사건 목록으로 채점해
  *     확정된 결과(hit · miss · 적중 근거 사건)를 그 줄에 처음 한 번만 적는다.
  *     이미 적은 결과는 다시 덮어쓰지 않는다.
  *
  * 읽는 것(추가 유료 API 0원)
- *  - `convergence_alert_records` — 이 모듈이 쓰는 새 표(0071)
+ *  - `convergence_server_alert_records` — 서버가 기록한 경보(0073)
+ *  - 기존 브라우저 보고는 convergence_alert_records(0071)에 보존하고 공개 표본에서 제외한다.
  *  - `ukmto_incidents` — 1차 공식 해상 사건 (lat·lng·발생 시각)
  *  - `news_stream_snapshots` — 지도 핀 좌표가 붙은 hero·flashHeroes (확인·Tier 1 만 자격)
+ *
+ * 규칙 v2 이월(2027-01-02)
+ *  - 결과는 처음 한 번 적고 덮어쓰지 않는 것이 원칙이지만, v1 규칙(상자 밖 600km까지 인정)으로 굳은
+ *    「적중」은 읽을 때 v2로 다시 검증한다(`isStoredHitStillValid`). 통과하지 못한 줄은 지금 받을 수 있는
+ *    사건으로 다시 채점해 그 결과로 바꾸고, 아직 72시간 안이면 결과를 비워 대기로 돌린다.
+ *  - 다시 채점에 쓰는 사건은 지금 남아 있는 것뿐이다. 뉴스 스냅샷은 키마다 한 줄만 덮어써서 이력이 없다.
+ *    그래서 오래된 경보는 다시 채점하면 「미적중」이 되기 쉽다 — 사건을 못 찾은 것이지 없었다는 증명이 아니다.
  *
  * 정직한 실패
  *  - D1을 못 읽거나 표가 없으면 예외를 던지지 않고 `unavailable`(ok:false · status "unavailable") 로 돌아간다.
@@ -23,7 +31,9 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   CONVERGENCE_ACCURACY_DEFAULT_LIMIT,
+  CONVERGENCE_SCORE_RADIUS_KM,
   CONVERGENCE_SCORING_ALGO_VERSION,
+  CONVERGENCE_ALERT_BUCKET_MS,
   buildConvergenceAccuracyPayload,
   normalizeConvergenceAccuracyLimit,
   scoreConvergenceAlerts,
@@ -34,10 +44,11 @@ import {
   type ConvergenceAlertScore,
   type FollowupEventInput,
 } from "@/lib/convergenceScoring";
-import type { ConvergenceAlertRecord } from "@/lib/convergenceAlertReport";
+import { flashpointBoxes, flashpointKeywords, type ConvergenceAlertRecord } from "@/lib/convergenceAlertReport";
 import {
   eventsFromNewsSnapshots,
   eventsFromUkmtoRows,
+  isStoredHitStillValid,
   type NewsSnapshotDbRow,
   type UkmtoIncidentDbRow,
 } from "@/lib/convergenceFollowupEvents";
@@ -49,7 +60,7 @@ export const CONVERGENCE_ALERT_READ_ROWS = 500;
 const UKMTO_EVENT_ROWS = 400;
 const NEWS_SNAPSHOT_ROWS = 60;
 
-const CONVERGENCE_ALERT_DDL = `CREATE TABLE IF NOT EXISTS convergence_alert_records (
+const CONVERGENCE_ALERT_DDL = `CREATE TABLE IF NOT EXISTS convergence_server_alert_records (
   id TEXT PRIMARY KEY NOT NULL,
   flashpoint_id TEXT NOT NULL,
   triggered_at INTEGER NOT NULL,
@@ -79,13 +90,13 @@ async function ensureTables(): Promise<void> {
       const db = await getDb();
       await db.run(sql.raw(CONVERGENCE_ALERT_DDL));
       await db.run(
-        sql.raw(`CREATE INDEX IF NOT EXISTS idx_car_triggered ON convergence_alert_records (triggered_at)`),
+        sql.raw(`CREATE INDEX IF NOT EXISTS idx_csar_triggered ON convergence_server_alert_records (triggered_at)`),
       );
       await db.run(
-        sql.raw(`CREATE INDEX IF NOT EXISTS idx_car_outcome ON convergence_alert_records (outcome, triggered_at)`),
+        sql.raw(`CREATE INDEX IF NOT EXISTS idx_csar_outcome ON convergence_server_alert_records (outcome, triggered_at)`),
       );
       await db.run(
-        sql.raw(`CREATE INDEX IF NOT EXISTS idx_car_flashpoint ON convergence_alert_records (flashpoint_id, triggered_at)`),
+        sql.raw(`CREATE INDEX IF NOT EXISTS idx_csar_flashpoint ON convergence_server_alert_records (flashpoint_id, triggered_at)`),
       );
     })().catch((error) => {
       tableReady = null;
@@ -166,6 +177,9 @@ function rowToAlertInput(row: AlertRow): ConvergenceAlertInput {
     triggeredAt: Number(row.triggered_at),
     center: { lat: Number(row.center_lat), lng: Number(row.center_lng) },
     bounds: parseBoundsJson(row.bounds_json),
+    // 기록에는 첫 상자만 남아 있다 — 상자가 여럿인 화약고는 정의에서 전부 다시 읽는다
+    boxes: flashpointBoxes(row.flashpoint_id),
+    keywords: flashpointKeywords(row.flashpoint_id),
     axes: parseAxesJson(row.axes_json),
     flashpointId: row.flashpoint_id,
   };
@@ -202,13 +216,18 @@ export async function recordConvergenceAlerts(
     for (const rec of records) {
       try {
         const res = await db.run(sql`
-          INSERT OR IGNORE INTO convergence_alert_records
+          INSERT OR IGNORE INTO convergence_server_alert_records
             (id, flashpoint_id, triggered_at, center_lat, center_lng, bounds_json, axes_json,
              axis_count, tier, algo_version, recorded_at)
-          VALUES
-            (${rec.id}, ${rec.flashpointId}, ${rec.triggeredAt}, ${rec.centerLat}, ${rec.centerLng},
+          SELECT
+             ${rec.id}, ${rec.flashpointId}, ${rec.triggeredAt}, ${rec.centerLat}, ${rec.centerLng},
              ${rec.bounds ? JSON.stringify(rec.bounds) : null}, ${JSON.stringify(rec.axes)},
-             ${rec.axisCount}, ${rec.tier}, ${CONVERGENCE_SCORING_ALGO_VERSION}, ${recordedAt})
+             ${rec.axisCount}, ${rec.tier}, ${CONVERGENCE_SCORING_ALGO_VERSION}, ${recordedAt}
+          WHERE NOT EXISTS (
+            SELECT 1 FROM convergence_server_alert_records
+            WHERE flashpoint_id = ${rec.flashpointId}
+              AND triggered_at > ${rec.triggeredAt - CONVERGENCE_ALERT_BUCKET_MS}
+          )
         `);
         const changes = (res as { meta?: { changes?: number } } | undefined)?.meta?.changes;
         if (typeof changes === "number" && changes > 0) inserted += 1;
@@ -288,7 +307,7 @@ export async function loadConvergenceAccuracy(
       SELECT id, flashpoint_id, triggered_at, center_lat, center_lng, bounds_json, axes_json,
              axis_count, tier, outcome, outcome_event_id, outcome_event_title, outcome_event_at,
              outcome_distance_km, outcome_event_source, outcome_event_url, outcome_at
-      FROM convergence_alert_records
+      FROM convergence_server_alert_records
       ORDER BY triggered_at DESC
       LIMIT ${CONVERGENCE_ALERT_READ_ROWS}
     `);
@@ -324,15 +343,26 @@ export async function loadConvergenceAccuracy(
     // 이미 확정된 결과는 그대로 두고(덮어쓰지 않는다), 새로 확정된 것만 표에 적는다
     const merged: ConvergenceAlertScore[] = [];
     const toPersist: ConvergenceAlertScore[] = [];
+    const toRevise: ConvergenceAlertScore[] = [];
     for (const row of rows) {
       const fresh = freshById.get(row.id);
       if (!fresh) continue;
-      if (row.outcome === "hit" || row.outcome === "miss") {
-        merged.push({
-          ...fresh,
-          state: row.outcome,
-          matchedEvent: matchedFromStoredOutcome(row),
-        });
+      if (row.outcome === "hit") {
+        const stored = matchedFromStoredOutcome(row);
+        const stillValid = isStoredHitStillValid(
+          { eventId: stored?.id ?? null, title: stored?.title ?? "", distanceKm: stored?.distanceKm ?? null },
+          flashpointKeywords(row.flashpoint_id),
+          CONVERGENCE_SCORE_RADIUS_KM,
+        );
+        if (stillValid) {
+          merged.push({ ...fresh, state: "hit", matchedEvent: stored });
+        } else {
+          // v1로 굳은 적중이 v2 규칙을 못 넘는다 — 지금 받을 수 있는 사건으로 다시 채점한 결과로 바꾼다
+          merged.push(fresh);
+          toRevise.push(fresh);
+        }
+      } else if (row.outcome === "miss") {
+        merged.push({ ...fresh, state: "miss", matchedEvent: null });
       } else {
         merged.push(fresh);
         if (fresh.state === "hit" || fresh.state === "miss") toPersist.push(fresh);
@@ -344,7 +374,7 @@ export async function loadConvergenceAccuracy(
       for (const c of toPersist.slice(0, 100)) {
         try {
           await db.run(sql`
-            UPDATE convergence_alert_records
+            UPDATE convergence_server_alert_records
             SET outcome = ${c.state},
                 outcome_event_id = ${c.matchedEvent?.id ?? null},
                 outcome_event_title = ${c.matchedEvent?.title ?? null},
@@ -358,6 +388,26 @@ export async function loadConvergenceAccuracy(
         } catch {
           // 한 줄 실패가 응답을 막지 않는다 — 다음 읽기에서 다시 시도한다
         }
+      }
+    }
+
+    for (const c of toRevise.slice(0, 100)) {
+      try {
+        // 다시 채점해도 아직 72시간 안이면(pending) 결과를 비워 대기로 돌린다
+        await db.run(sql`
+          UPDATE convergence_server_alert_records
+          SET outcome = ${c.state === "pending" ? null : c.state},
+              outcome_event_id = ${c.matchedEvent?.id ?? null},
+              outcome_event_title = ${c.matchedEvent?.title ?? null},
+              outcome_event_at = ${c.matchedEvent?.at ?? null},
+              outcome_distance_km = ${c.matchedEvent?.distanceKm ?? null},
+              outcome_event_source = ${c.matchedEvent?.source ?? null},
+              outcome_event_url = ${c.matchedEvent?.url ?? null},
+              outcome_at = ${c.state === "pending" ? null : now}
+          WHERE id = ${c.id} AND outcome = 'hit'
+        `);
+      } catch {
+        // 한 줄 실패가 응답을 막지 않는다 — 다음 읽기에서 다시 검증한다
       }
     }
 

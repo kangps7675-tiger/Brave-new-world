@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   eventsFromNewsSnapshots,
   eventsFromUkmtoRows,
+  isQualifyingNewsTitle,
+  isStoredHitStillValid,
   type NewsSnapshotDbRow,
   type UkmtoIncidentDbRow,
 } from "./convergenceFollowupEvents";
 
 /**
  * 채점에 쓰는 「실제 후속 사건」 추출 — UKMTO 공식 사건과 좌표가 붙은 확인 뉴스만.
+ * 규칙 v2: UKMTO는 피습·나포 유형만, 뉴스는 제목이 경보급 실제 사건일 때만 후보가 된다.
  */
 
 const NOW = Date.parse("2026-12-26T12:00:00Z");
@@ -54,14 +57,24 @@ describe("UKMTO 공식 사건 → 채점 사건", () => {
     const events = eventsFromUkmtoRows([row({ utc_date_of_incident: null })], window);
     expect(events[0]!.timestamp).toBe(Date.parse("2026-12-25T09:55:00Z"));
   });
+
+  it("경고·의심 활동 유형은 사건이 아니다 — 후보로 만들지 않는다", () => {
+    const rows = [
+      row({ id: "adv", incident_type_name: "Advisory" }),
+      row({ id: "sus", incident_type_name: "Suspicious Activity" }),
+      row({ id: "att", incident_type_name: "Attack" }),
+      row({ id: "hij", incident_type_name: "Hijack" }),
+    ];
+    expect(eventsFromUkmtoRows(rows, window).map((e) => e.id)).toEqual(["ukmto:att", "ukmto:hij"]);
+  });
 });
 
 describe("뉴스 스냅샷 hero·flashHeroes → 채점 사건", () => {
   const payload = {
     hero: {
       id: "hero-1",
-      title: "PLA conducts large drills near Taiwan Strait",
-      titleKo: "대만해협 인근 대규모 훈련",
+      title: "Chinese warship fires on Taiwan coast guard vessel in Taiwan Strait, two killed",
+      titleKo: "중국군, 대만 해안경비함 공격 — 대만해협서 2명 사망",
       link: "https://example.com/news/1",
       source: "Liveuamap",
       pubDate: "2026-12-25T06:00:00Z",
@@ -73,7 +86,7 @@ describe("뉴스 스냅샷 hero·flashHeroes → 채점 사건", () => {
     flashHeroes: [
       {
         id: "hero-2",
-        title: "Missile alert in northern region",
+        title: "Chinese drone strike hits Taiwan island base, soldiers killed",
         link: "https://example.com/news/2",
         pubDate: "2026-12-25T07:00:00Z",
         trustTier: 2,
@@ -90,7 +103,7 @@ describe("뉴스 스냅샷 hero·flashHeroes → 채점 사건", () => {
       },
       {
         id: "hero-4",
-        title: "Tier 1 wire report with pin",
+        title: "Taiwan Strait: PLA missile strike hits Kinmen, casualties reported",
         link: "https://example.com/news/4",
         pubDate: "2026-12-25T08:00:00Z",
         trustTier: 1,
@@ -111,7 +124,7 @@ describe("뉴스 스냅샷 hero·flashHeroes → 채점 사건", () => {
     const events = eventsFromNewsSnapshots([snap()], window);
     expect(events.map((e) => e.id)).toEqual(["news:hero-1", "news:hero-2", "news:hero-4"]);
     const byId = new Map(events.map((e) => [e.id, e]));
-    expect(byId.get("news:hero-1")).toMatchObject({ verified: true, sourceTier: 3, title: "대만해협 인근 대규모 훈련" });
+    expect(byId.get("news:hero-1")).toMatchObject({ verified: true, sourceTier: 3, title: "중국군, 대만 해안경비함 공격 — 대만해협서 2명 사망" });
     expect(byId.get("news:hero-2")!.verified).toBe(false);
     expect(byId.get("news:hero-4")!.verified).toBe(true);
   });
@@ -129,11 +142,93 @@ describe("뉴스 스냅샷 hero·flashHeroes → 채점 사건", () => {
     expect(events.find((e) => e.id === "news:hero-1")!.verified).toBe(true);
   });
 
+  it("원문·번역 제목을 모두 topicText 로 달아 둔다(키워드 주제 조건용)", () => {
+    const events = eventsFromNewsSnapshots([snap()], window);
+    const hero1 = events.find((e) => e.id === "news:hero-1")!;
+    expect(hero1.topicText).toContain("Taiwan Strait");
+    expect(hero1.topicText).toContain("대만해협");
+  });
+
+  it("회담·방문·훈련 같은 비사건 제목은 좌표가 있어도 후보가 아니다", () => {
+    const quiet = snap({
+      payload_json: JSON.stringify({
+        hero: {
+          id: "talk-1",
+          title: "Taiwan president meets US delegation in Taipei",
+          link: "https://example.com/talk",
+          pubDate: "2026-12-25T06:00:00Z",
+          trustTier: 1,
+          lat: 25.0,
+          lng: 121.5,
+        },
+        flashHeroes: [
+          {
+            id: "drill-1",
+            title: "PLA conducts large drills near Taiwan Strait",
+            link: "https://example.com/drill",
+            pubDate: "2026-12-25T07:00:00Z",
+            trustTier: 1,
+            lat: 24.6,
+            lng: 119.7,
+          },
+        ],
+      }),
+    });
+    expect(eventsFromNewsSnapshots([quiet], window)).toEqual([]);
+  });
+
   it("창 밖 pubDate 는 뺀다", () => {
     const out = eventsFromNewsSnapshots(
       [snap()],
       { sinceMs: NOW - 24 * HOUR, untilMs: NOW },
     );
     expect(out).toEqual([]);
+  });
+});
+
+describe("실제 사건 제목 판별", () => {
+  it("경보급 실제 타격은 통과하고 회담·훈련·시황·국책 투자는 막는다", () => {
+    expect(isQualifyingNewsTitle("Houthi missile strikes tanker in Red Sea")).toBe(true);
+    expect(isQualifyingNewsTitle("중국군, 대만 해안경비함 공격 — 대만해협서 2명 사망")).toBe(true);
+    expect(isQualifyingNewsTitle("Taiwan president meets US delegation in Taipei")).toBe(false);
+    expect(isQualifyingNewsTitle("Kazakhstan president visits Aktau port")).toBe(false);
+    expect(isQualifyingNewsTitle("")).toBe(false);
+  });
+});
+
+describe("규칙 v1로 굳은 적중의 재검증", () => {
+  const taiwan = ["taiwan strait", "taiwan", "대만해협"];
+
+  it("권역 상자 밖(거리 > 0)으로 적힌 적중은 탈락한다", () => {
+    expect(
+      isStoredHitStillValid({ eventId: "news:x", title: "Chinese drone strike hits Taiwan island base, soldiers killed", distanceKm: 372.5 }, taiwan),
+    ).toBe(false);
+    expect(
+      isStoredHitStillValid({ eventId: "ukmto:1", title: "Attack · Red Sea", distanceKm: 479 }, taiwan),
+    ).toBe(false);
+  });
+
+  it("거리가 없거나 출처를 알 수 없으면 탈락한다", () => {
+    expect(isStoredHitStillValid({ eventId: "news:x", title: "Chinese drone strike hits Taiwan island base, soldiers killed", distanceKm: null }, taiwan)).toBe(false);
+    expect(isStoredHitStillValid({ eventId: "stored-1", title: "Attack · Red Sea", distanceKm: 0 }, taiwan)).toBe(false);
+    expect(isStoredHitStillValid({ eventId: null, title: "Attack · Red Sea", distanceKm: 0 }, taiwan)).toBe(false);
+  });
+
+  it("상자 안(거리 0)이어도 UKMTO는 피습 유형, 뉴스는 키워드·실제 사건 제목이어야 통과한다", () => {
+    expect(isStoredHitStillValid({ eventId: "ukmto:1", title: "Attack · Southern Red Sea", distanceKm: 0 }, taiwan)).toBe(true);
+    expect(isStoredHitStillValid({ eventId: "ukmto:2", title: "Advisory · Southern Red Sea", distanceKm: 0 }, taiwan)).toBe(false);
+    expect(
+      isStoredHitStillValid({ eventId: "news:a", title: "Chinese drone strike hits Taiwan island base, soldiers killed", distanceKm: 0 }, taiwan),
+    ).toBe(true);
+    // 상자 안이어도 다른 주제(키워드 없음)거나 실제 사건이 아니면 탈락
+    expect(
+      isStoredHitStillValid({ eventId: "news:b", title: "Israel strikes Natanz nuclear site in Iran", distanceKm: 0 }, taiwan),
+    ).toBe(false);
+    expect(
+      isStoredHitStillValid({ eventId: "news:c", title: "Taiwan president meets US delegation in Taipei", distanceKm: 0 }, taiwan),
+    ).toBe(false);
+    expect(
+      isStoredHitStillValid({ eventId: "news:d", title: "Chinese drone strike hits Taiwan island base, soldiers killed", distanceKm: 0 }, []),
+    ).toBe(false);
   });
 });

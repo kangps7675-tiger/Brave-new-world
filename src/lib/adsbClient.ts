@@ -74,9 +74,6 @@ export function isRapidApiKey(key: string | null | undefined): boolean {
 }
 
 export const ADSBX_RAPIDAPI_HOST = "adsbexchange-com1.p.rapidapi.com";
-/** RapidAPI ADS-B Exchange 의 lat/lon/dist 검색 반경 상한(NM) — 문서 기억 기준, 넘으면 폴백으로 처리됨 */
-export const ADSBX_RAPIDAPI_MAX_DIST_NM = 250;
-
 /** 군용기 전체 조회 주소 (키 종류에 따라 다름). 키가 없으면 null */
 export function adsbxMilUrl(key: string | null): string | null {
   if (!key) return null;
@@ -259,14 +256,8 @@ export function civilianTrafficUrl(lat: number, lng: number, distNm: number): {
     };
   }
   const key = getAdsbApiKey();
-  if (key) {
-    if (isRapidApiKey(key)) {
-      const d = Math.min(ADSBX_RAPIDAPI_MAX_DIST_NM, dist);
-      return {
-        url: `https://${ADSBX_RAPIDAPI_HOST}/v2/lat/${lat}/lon/${lng}/dist/${d}/`,
-        source: "adsbx",
-      };
-    }
+  // RapidAPI 키는 전 세계 군용기(`adsbxMilUrl`)에만 쓴다(2027-01-02 필성 지시). 지역·민항 조회는 adsb.lol.
+  if (key && !isRapidApiKey(key)) {
     return {
       url: `https://gateway.adsbexchange.com/api/aircraft/v2/lat/${lat}/lon/${lng}/dist/${dist}`,
       source: "adsbx",

@@ -1,24 +1,338 @@
 # Gitleaks — allow documented placeholders / geospatial false positives.
 title = "strait-desk"
 
-[[allowlists]]
-description = "Setup guide uses obviously fake example secrets"
+[extend]
+useDefault = true
+
+# CI의 Gitleaks 8.24.3은 최상위 [[allowlists]]를 읽지 않으므로 규칙별 예외를 사용한다.
+# AND 조건으로 지정한 파일과 확인된 값이 모두 일치할 때만 예외 처리한다.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Setup guide and docs use obviously fake example secrets"
+condition = "AND"
 paths = [
-  '''docs/.*''',
+  '''^docs/.*''',
 ]
 regexes = [
-  '''INGEST_CRON_SECRET''',
-  '''VIINA_RENDER_GATE_SECRET''',
-  '''EXAMPLE_ONLY_''',
-  '''kJ8mNp2QxV7wZ4aB9cD1eF6gH3iJ5kL0mN8oP2qR4sT''',
-  '''zX9yW8vU7tS6rQ5pO4nM3lK2jI1hG0fE9dC8bA7zY6x''',
+  '''^kJ8mNp2QxV7wZ4aB9cD1eF6gH3iJ5kL0mN8oP2qR4sT$''',
+  '''^zX9yW8vU7tS6rQ5pO4nM3lK2jI1hG0fE9dC8bA7zY6x$''',
+  '''^EXAMPLE_ONLY_[A-Za-z0-9_]+$''',
 ]
 
-[[allowlists]]
-description = "Mapbox-style feature key fields are not API credentials"
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
 paths = [
-  '''src/data/reefWatchTargetFeatures\.raw\.json''',
+  '''^src/components/DailyBriefingChrome\.tsx$''',
 ]
 regexes = [
-  '''(?i)"key"\s*:''',
+  '''^straitdesk-briefing-gauge-dismissed-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/components/FrictionOnboardingCoach\.tsx$''',
+]
+regexes = [
+  '''^straitdesk-friction-coach-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/components/globe/PolymarketPanel\.tsx$''',
+]
+regexes = [
+  '''^cv-polymarket-focus-dismissed-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/components/globe/constants\.ts$''',
+]
+regexes = [
+  '''^straitdesk-lang-choice-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/facility3dDefaultOn\.test\.ts$''',
+]
+regexes = [
+  '''^straitdesk-facility-3d-default-on-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/layerPrefs\.ts$''',
+]
+regexes = [
+  '''^straitdesk-facility-3d-default-on-v1$''',
+  '''^straitdesk-observe-global-default-on-v1$''',
+  '''^straitdesk-observe-night-off-v1$''',
+  '''^straitdesk-perf-v23$''',
+  '''^straitdesk-tactical-global-default-on-v1$''',
+  '''^straitdesk-telegram-default-on-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/marketBell\.ts$''',
+]
+regexes = [
+  '''^cv-market-bell-pref-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/onboardingBudget\.ts$''',
+]
+regexes = [
+  '''^straitdesk-friction-coach-v1$''',
+  '''^straitdesk-theater-coach-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/polymarket/spikePrefs\.ts$''',
+]
+regexes = [
+  '''^cv-polymarket-spike-sound-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/sanctionsEvasionStore\.ts$''',
+]
+regexes = [
+  '''^straitdesk-ses-daily-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/stockTickersCache\.ts$''',
+]
+regexes = [
+  '''^stock-tickers-v14-fresh-asof$''',
+  '''^stock-tickers-v15-marketcap-fresh-asof$''',
+  '''^stock-tickers-v16-sox-2y$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/tensionSpikeCut\.ts$''',
+]
+regexes = [
+  '''^straitdesk-tension-cut-dismiss-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/traderLiveTv\.ts$''',
+]
+regexes = [
+  '''^ccg-trader-live-tv-pref-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/travelAdvisorySeen\.ts$''',
+]
+regexes = [
+  '''^vg-travel-advisory-seen-v1$''',
+]
+
+[[rules.allowlists]]
+description = "Known cache, preference, or local storage identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/lib/ultraLiteMode\.ts$''',
+]
+regexes = [
+  '''^straitdesk-perf-v23$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^src/app/api/conditional-alerts/route\.test\.ts$''',
+]
+regexes = [
+  '''^a1b2c3d4e5f6a7b8c9d0e1f2$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^src/app/api/flash-stars/route\.test\.ts$''',
+]
+regexes = [
+  '''^a1b2c3d4e5f6a7b8c9d0e1f2$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^src/app/email/confirm/route\.test\.ts$''',
+]
+regexes = [
+  '''^0123456789abcdef$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^src/lib/caseCommentRules\.test\.ts$''',
+]
+regexes = [
+  '''^0123456789abcdef0123456789abcdef$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^src/lib/flashStars\.test\.ts$''',
+]
+regexes = [
+  '''^a1b2c3d4e5f6a7b8c9d0e1f2$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^src/lib/native/pushToken\.test\.ts$''',
+]
+regexes = [
+  '''^dXk3bW9ja1Rva2VuOkFQQTkxYkhfc2FtcGxlX3Rva2VuX2Zvcl90ZXN0c19vbmx5X25vdF9yZWFsLTEyMzQ1Njc4OTBhYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^workers/cron-ingest/src/adsbDiagnostics\.test\.ts$''',
+]
+regexes = [
+  '''^abcdef12msh0123456789abcdefp0123456789abcdefjsn0123456789abcdef$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^workers/cron-ingest/src/adsbMilRapid\.test\.ts$''',
+]
+regexes = [
+  '''^0123456789msh0123456789abcdefp0123456jsn0123456789abcdef$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^workers/cron-ingest/src/conditionalAlerts\.test\.ts$''',
+]
+regexes = [
+  '''^a1b2c3d4e5f6a7b8c9d0e1f2$''',
+]
+
+[[rules.allowlists]]
+description = "Known synthetic test fixture made of sequential characters or a mock token"
+condition = "AND"
+paths = [
+  '''^workers/cron-ingest/src/retroactiveFollowups\.test\.ts$''',
+]
+regexes = [
+  '''^a1b2c3d4e5f6a7b8c9d0e1f2$''',
+]
+
+[[rules.allowlists]]
+description = "JavaScript property access used for grouping; not a credential"
+condition = "AND"
+paths = [
+  '''^src/components/globe/LandActivityPanel\.tsx$''',
+]
+regexes = [
+  '''^item\.countryIso3$''',
+]
+
+[[rules.allowlists]]
+description = "Known geographic feature identifier; not a credential"
+condition = "AND"
+paths = [
+  '''^src/data/reefWatchTargetFeatures\.raw\.json$''',
+]
+regexes = [
+  '''^dk1_prince_consort_bank$''',
+]
+
+[[rules]]
+id = "private-key"
+
+[[rules.allowlists]]
+description = "FCM parser only strips PEM header and footer markers; no private key material"
+condition = "AND"
+paths = [
+  '''^workers/cron-ingest/src/fcm\.ts$''',
+]
+regexes = [
+  '''^-----BEGIN PRIVATE KEY-----/, ""\) // security-guard-ignore: PEM 머리말 문자열\(실제 키 아님\)
+    \.replace\(/-----END PRIVATE KEY-----$''',
+]
+
+[[rules.allowlists]]
+description = "FCM test builds a PEM template at runtime and uses a dummy key; no stored private key"
+condition = "AND"
+paths = [
+  '''^workers/cron-ingest/src/fcm\.test\.ts$''',
+]
+regexes = [
+  '''^-----BEGIN PRIVATE KEY-----\\n\$\{lines\.join\("\\n"\)\}\\n-----END PRIVATE KEY-----\\n`; // security-guard-ignore: PEM 머리말 문자열\(실제 키 아님\)
+\}
+
+function decodePart\(part: string\): Record<string, unknown> \{
+  return JSON\.parse\(Buffer\.from\(part, "base64url"\)\.toString\("utf8"\)\) as Record<string, unknown>;
+\}
+
+describe\("parseServiceAccount", \(\) => \{
+  it\("서비스 계정 JSON에서 필요한 값만 꺼낸다", \(\) => \{
+    const account = parseServiceAccount\(
+      JSON\.stringify\(\{
+        type: "service_account",
+        project_id: "cv-app",
+        client_email: "push@cv-app\.iam\.gserviceaccount\.com",
+        private_key: "-----BEGIN PRIVATE KEY-----$''',
 ]

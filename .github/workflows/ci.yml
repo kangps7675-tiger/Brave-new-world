@@ -47,6 +47,9 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit --pretty false
 
+      - name: Worker typecheck
+        run: npx tsc --noEmit --pretty false -p workers/cron-ingest/tsconfig.json
+
       - name: Security guard (fail-open 인증·시크릿 하드코딩)
         run: npm run verify:security
 
@@ -111,7 +114,10 @@ jobs:
           node-version: "24"
           cache: npm
 
-      # 프로덕션 high/critical — Next 14 잠금 항목만 게이트 스크립트에서 allowlist.
+      - name: npm audit gate tests
+        run: node --test scripts/ci-npm-audit-gate.test.js
+
+      # 프로덕션 high/critical — 게이트 스크립트에 명시한 GHSA만 예외 처리.
       - name: npm audit (production deps)
         run: node scripts/ci-npm-audit-gate.js
 
