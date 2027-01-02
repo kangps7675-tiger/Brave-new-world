@@ -14,6 +14,13 @@
  *  - `ukmto_incidents` — 1차 공식 해상 사건 (lat·lng·발생 시각)
  *  - `news_stream_snapshots` — 지도 핀 좌표가 붙은 hero·flashHeroes (확인·Tier 1 만 자격)
  *
+ * 사건 기록장과 수집 범위(v3, 2027-01-02)
+ *  - 사건은 크론이 10분마다 `convergence_followup_events`에 쌓은 기록(`convergenceEventLog`)을 주 자료로 읽고,
+ *    지금 떠 있는 스냅샷과 UKMTO 표를 보탠다. 스냅샷은 키마다 한 줄만 덮어써서 이력이 없기 때문이다.
+ *  - 경보의 72시간 창을 수집이 빠짐없이 덮었는지(`captureCoversWindow`) 본다. 덮지 못한 경보(수집 시작 전의
+ *    경보, 수집이 90분 넘게 끊긴 경보)는 `unscored`로 두고 적중률의 분자·분모에서 뺀다. 이 판정은 읽을 때마다
+ *    다시 하고 저장하지 않는다. v1·v2 때 굳은 hit·miss도 수집 범위 밖이면 같은 규칙으로 미채점이 된다.
+ *
  * 규칙 v2 이월(2027-01-02)
  *  - 결과는 처음 한 번 적고 덮어쓰지 않는 것이 원칙이지만, v1 규칙(상자 밖 600km까지 인정)으로 굳은
  *    「적중」은 읽을 때 v2로 다시 검증한다(`isStoredHitStillValid`). 통과하지 못한 줄은 지금 받을 수 있는
@@ -29,12 +36,16 @@
 
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { loadCaptureRuns, loadCaptureSince, loadLoggedEvents } from "@/lib/convergenceEventLog";
 import {
   CONVERGENCE_ACCURACY_DEFAULT_LIMIT,
+  CONVERGENCE_CAPTURE_MAX_GAP_MS,
   CONVERGENCE_SCORE_RADIUS_KM,
+  CONVERGENCE_SCORE_WINDOW_HOURS,
   CONVERGENCE_SCORING_ALGO_VERSION,
   CONVERGENCE_ALERT_BUCKET_MS,
   buildConvergenceAccuracyPayload,
+  captureCoversWindow,
   normalizeConvergenceAccuracyLimit,
   scoreConvergenceAlerts,
   unavailableConvergenceAccuracy,
@@ -46,6 +57,7 @@ import {
 } from "@/lib/convergenceScoring";
 import { flashpointBoxes, flashpointKeywords, type ConvergenceAlertRecord } from "@/lib/convergenceAlertReport";
 import {
+  classifyNewsEventKind,
   eventsFromNewsSnapshots,
   eventsFromUkmtoRows,
   isStoredHitStillValid,
@@ -187,9 +199,15 @@ function rowToAlertInput(row: AlertRow): ConvergenceAlertInput {
 
 function matchedFromStoredOutcome(row: AlertRow): ConvergenceAlertScore["matchedEvent"] {
   if (row.outcome !== "hit") return null;
+  const title = row.outcome_event_title ?? "";
+  const id = row.outcome_event_id;
+  // 종류는 저장하지 않았다 — UKMTO 피습은 kinetic, 뉴스는 제목으로 다시 가른다
+  const kind =
+    typeof id === "string" && id.startsWith("ukmto:") ? "kinetic" : (classifyNewsEventKind(title) ?? "kinetic");
   return {
-    id: row.outcome_event_id,
-    title: row.outcome_event_title ?? "",
+    id,
+    kind,
+    title,
     at: row.outcome_event_at != null ? Number(row.outcome_event_at) : Number(row.triggered_at),
     distanceKm: row.outcome_distance_km != null ? Number(row.outcome_distance_km) : 0,
     source: row.outcome_event_source,
@@ -245,7 +263,7 @@ export async function recordConvergenceAlerts(
 async function loadEvents(
   sinceMs: number,
   now: number,
-): Promise<{ events: FollowupEventInput[]; official: number; news: number }> {
+): Promise<{ events: FollowupEventInput[]; official: number; news: number; logged: number }> {
   const db = await getDb();
   const window = { sinceMs, untilMs: now };
 
@@ -262,6 +280,15 @@ async function loadEvents(
   }
   const officialEvents = eventsFromUkmtoRows(ukmtoRows, window);
 
+  // 크론이 쌓아 둔 기록장이 주 자료다(경보 뒤 72시간 안에 났던 사건이 스냅샷에서 사라져도 남는다)
+  let loggedEvents: FollowupEventInput[] = [];
+  try {
+    loggedEvents = await loadLoggedEvents(sinceMs, now);
+  } catch {
+    loggedEvents = [];
+  }
+
+  // 지금 떠 있는 스냅샷은 기록장에 아직 안 든 최신 사건을 보태는 용도다
   let snapshotRows: NewsSnapshotDbRow[] = [];
   try {
     const sinceIso = new Date(sinceMs).toISOString();
@@ -275,12 +302,22 @@ async function loadEvents(
   } catch {
     snapshotRows = [];
   }
-  const newsEvents = eventsFromNewsSnapshots(snapshotRows, window);
+  const snapshotEvents = eventsFromNewsSnapshots(snapshotRows, window);
+
+  const seen = new Set<string>();
+  const newsEvents: FollowupEventInput[] = [];
+  for (const event of [...loggedEvents, ...snapshotEvents]) {
+    const id = event.id ?? "";
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    newsEvents.push(event);
+  }
 
   return {
     events: [...officialEvents, ...newsEvents],
     official: officialEvents.length,
     news: newsEvents.length,
+    logged: loggedEvents.length,
   };
 }
 
@@ -331,13 +368,25 @@ export async function loadConvergenceAccuracy(
       const t = Number(row.triggered_at);
       if (Number.isFinite(t) && t < minTriggeredAt) minTriggeredAt = t;
     }
-    // 너무 오래된 경보까지 사건을 훑지 않는다 — 최근 14일 안의 경보 시각에서 시작
-    const sinceMs = Math.max(minTriggeredAt, now - 14 * 86_400_000);
+    // 기록장은 60일 남긴다 — 그보다 오래된 경보까지 사건을 훑지 않는다
+    const sinceMs = Math.max(minTriggeredAt, now - 60 * 86_400_000);
 
-    const { events, official, news } = await loadEvents(sinceMs, now);
+    const { events, official, news, logged } = await loadEvents(sinceMs, now);
 
-    // 순수 채점기로 한 번 훑고
-    const { cases } = scoreConvergenceAlerts(rows.map(rowToAlertInput), events, now);
+    // 사건 수집(크론)이 경보마다 72시간 창을 덮었는지 본다. 기록을 못 읽으면 어느 경보도 덮였다고 보지 않는다
+    let captureRuns: number[] = [];
+    try {
+      captureRuns = await loadCaptureRuns(minTriggeredAt - CONVERGENCE_CAPTURE_MAX_GAP_MS);
+    } catch {
+      captureRuns = [];
+    }
+    const captureSince = await loadCaptureSince();
+    const windowMs = CONVERGENCE_SCORE_WINDOW_HOURS * 3_600_000;
+
+    // 순수 채점기로 한 번 훑고. 72시간이 지난 뒤에도 마지막 수집이 오기까지 한 번 더 기다린 다음 미적중을 확정한다
+    const { cases } = scoreConvergenceAlerts(rows.map(rowToAlertInput), events, now, {
+      missGraceMs: CONVERGENCE_CAPTURE_MAX_GAP_MS,
+    });
     const freshById = new Map(cases.map((c) => [c.id, c]));
 
     // 이미 확정된 결과는 그대로 두고(덮어쓰지 않는다), 새로 확정된 것만 표에 적는다
@@ -347,6 +396,14 @@ export async function loadConvergenceAccuracy(
     for (const row of rows) {
       const fresh = freshById.get(row.id);
       if (!fresh) continue;
+      const triggeredAt = Number(row.triggered_at);
+      const covered = captureCoversWindow(captureRuns, triggeredAt, triggeredAt + windowMs, now);
+      if (!covered) {
+        // 사건 수집이 이 경보의 창을 덮지 못했다 — 못 찾은 것을 미적중으로 세지 않고 집계에서 뺀다(저장하지 않는다)
+        const partial = fresh.matchedEvent ?? matchedFromStoredOutcome(row);
+        merged.push({ ...fresh, state: "unscored", matchedEvent: partial });
+        continue;
+      }
       if (row.outcome === "hit") {
         const stored = matchedFromStoredOutcome(row);
         const stillValid = isStoredHitStillValid(
@@ -417,6 +474,9 @@ export async function loadConvergenceAccuracy(
       eventsConsidered: events.length,
       officialEvents: official,
       newsEvents: news,
+      loggedEvents: logged,
+      captureSince,
+      captureRuns: captureRuns.length,
       now,
       limit,
     });

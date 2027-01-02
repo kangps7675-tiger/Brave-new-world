@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { flashpointBoxes, flashpointKeywords } from "./convergenceAlertReport";
 import {
+  CONVERGENCE_CAPTURE_MAX_GAP_MS,
   CONVERGENCE_MIN_SAMPLE_FOR_RATE,
   CONVERGENCE_SCORE_CENTER_RADIUS_KM,
   CONVERGENCE_SCORE_RADIUS_KM,
   CONVERGENCE_SCORE_WINDOW_HOURS,
   buildConvergenceAccuracyPayload,
+  captureCoversWindow,
   convergenceSampleStatusFor,
   distanceToAlertKm,
   eventMatchesAlertTopic,
@@ -430,5 +432,101 @@ describe("응답 모델", () => {
     expect(payload.status).toBe("unavailable");
     expect(payload.summary.hitRate).toBeNull();
     expect(payload.recent).toEqual([]);
+  });
+});
+
+describe("사건 종류 — 실제 타격이 있으면 그것을 근거로, 없으면 무력 시위를 근거로", () => {
+  it("무력 시위만 있어도 적중이고 종류가 show-of-force 로 남는다", () => {
+    const drill = event({ id: "news:drill", kind: "show-of-force", title: "PLA conducts large drills near Taiwan Strait" });
+    const score = scoreConvergenceAlert(alert(), [drill], NOW)!;
+    expect(score.state).toBe("hit");
+    expect(score.matchedEvent).toMatchObject({ id: "news:drill", kind: "show-of-force" });
+  });
+
+  it("실제 타격이 더 늦어도 그것을 근거로 남긴다", () => {
+    const drill = event({ id: "news:drill", kind: "show-of-force", timestamp: NOW - 78 * HOUR });
+    const strike = event({ id: "ukmto:strike", kind: "kinetic", timestamp: NOW - 40 * HOUR });
+    const score = scoreConvergenceAlert(alert(), [drill, strike], NOW)!;
+    expect(score.matchedEvent).toMatchObject({ id: "ukmto:strike", kind: "kinetic" });
+  });
+
+  it("종류를 안 적은 사건은 kinetic 으로 본다", () => {
+    const score = scoreConvergenceAlert(alert(), [event()], NOW)!;
+    expect(score.matchedEvent?.kind).toBe("kinetic");
+  });
+
+  it("요약이 적중을 종류별로 나눠 센다", () => {
+    const a = scoreConvergenceAlert(alert({ id: "a" }), [event({ kind: "kinetic" })], NOW)!;
+    const b = scoreConvergenceAlert(alert({ id: "b" }), [event({ kind: "show-of-force" })], NOW)!;
+    const c = scoreConvergenceAlert(alert({ id: "c" }), [event({ kind: "show-of-force" })], NOW)!;
+    const summary = summarizeConvergenceCases([a, b, c]);
+    expect(summary).toMatchObject({ hits: 3, hitsKinetic: 1, hitsShowOfForce: 2 });
+  });
+});
+
+describe("72시간이 지난 뒤 미적중 확정 유예", () => {
+  it("유예 안에는 pending, 유예가 지나야 miss", () => {
+    const grace = 90 * 60_000;
+    const triggeredAt = NOW - 72 * HOUR - 30 * 60_000; // 창이 끝난 지 30분
+    expect(scoreConvergenceAlert(alert({ triggeredAt }), [], NOW)!.state).toBe("miss");
+    expect(scoreConvergenceAlert(alert({ triggeredAt }), [], NOW, { missGraceMs: grace })!.state).toBe("pending");
+    expect(scoreConvergenceAlert(alert({ triggeredAt: NOW - 72 * HOUR - grace }), [], NOW, { missGraceMs: grace })!.state).toBe("miss");
+  });
+
+  it("유예 중이어도 사건이 잡히면 hit", () => {
+    const triggeredAt = NOW - 72 * HOUR - 30 * 60_000;
+    const late = event({ timestamp: triggeredAt + 71 * HOUR });
+    expect(scoreConvergenceAlert(alert({ triggeredAt }), [late], NOW, { missGraceMs: 90 * 60_000 })!.state).toBe("hit");
+  });
+});
+
+describe("미채점(unscored)은 적중률의 분자·분모에 넣지 않는다", () => {
+  it("요약이 unscored 를 따로 세고 resolved 에서 뺀다", () => {
+    const hit = scoreConvergenceAlert(alert({ id: "h" }), [event()], NOW)!;
+    const miss = scoreConvergenceAlert(alert({ id: "m" }), [], NOW)!;
+    const unscored = { ...scoreConvergenceAlert(alert({ id: "u" }), [], NOW)!, state: "unscored" as const };
+    const summary = summarizeConvergenceCases([hit, miss, unscored]);
+    expect(summary).toMatchObject({ totalEvaluated: 3, hits: 1, misses: 1, unscored: 1, pending: 0, resolved: 2 });
+  });
+});
+
+describe("사건 수집이 경보 창을 덮었는가", () => {
+  const M = 60_000;
+  const T0 = Date.parse("2026-12-20T00:00:00Z");
+  const runs = Array.from({ length: 1000 }, (_, i) => T0 + i * 10 * M); // 10분마다
+  const NOW2 = T0 + 30 * HOUR;
+
+  it("수집이 끊김 없이 이어졌으면 덮는다", () => {
+    expect(captureCoversWindow(runs, T0 + HOUR, T0 + 10 * HOUR, NOW2)).toBe(true);
+  });
+
+  it("수집이 경보보다 늦게 시작했거나 기록이 없으면 덮지 못한다", () => {
+    expect(captureCoversWindow(runs, T0 - 5 * HOUR, T0 + 10 * HOUR, NOW2)).toBe(false);
+    expect(captureCoversWindow([], T0, T0 + HOUR, NOW2)).toBe(false);
+  });
+
+  it("창 안에 수집 공백(90분 초과)이 있으면 덮지 못한다", () => {
+    const gapped = runs.filter((r) => r < T0 + 5 * HOUR || r > T0 + 8 * HOUR);
+    expect(captureCoversWindow(gapped, T0 + HOUR, T0 + 10 * HOUR, NOW2)).toBe(false);
+    // 공백이 유예(90분) 안이면 이어진 것으로 본다
+    // 5시간 직전 실행(−10분)과 다음 실행(+70분) 사이 80분
+    const short = runs.filter((r) => r < T0 + 5 * HOUR || r > T0 + 5 * HOUR + 60 * M);
+    expect(captureCoversWindow(short, T0 + HOUR, T0 + 10 * HOUR, NOW2)).toBe(true);
+    expect(CONVERGENCE_CAPTURE_MAX_GAP_MS).toBe(90 * M);
+  });
+
+  it("막 울린 경보는 확인할 구간이 없어 어긋난 것도 없다 — 단 수집이 먼저 시작돼 있어야 한다", () => {
+    const start = T0 + 20 * HOUR;
+    expect(captureCoversWindow(runs, start, start + 72 * HOUR, start + 30 * M)).toBe(true);
+    const lateRuns = runs.filter((r) => r > start + 3 * HOUR);
+    expect(captureCoversWindow(lateRuns, start, start + 72 * HOUR, start + 30 * M)).toBe(false);
+  });
+
+  it("창이 끝난 뒤의 최근 구간은 마지막 수집이 오기 전이라 확인하지 않는다", () => {
+    const start = T0 + 10 * HOUR;
+    const end = start + 72 * HOUR;
+    // 창 끝 20분 뒤 — 끝 직전 구간은 아직 확인 대상이 아니다
+    const upToEnd = runs.filter((r) => r <= end);
+    expect(captureCoversWindow(upToEnd, start, end, end + 20 * M)).toBe(true);
   });
 });
