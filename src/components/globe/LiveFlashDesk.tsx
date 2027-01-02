@@ -2,6 +2,8 @@
 
 import { LiveAgo } from "@/components/globe/LiveAgo";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { itemMatchesCountry, toggleBadgeCountry, useSelectedBadgeCountry } from "@/lib/globeFx/countryBadges";
+import { countryDisplayName } from "@/lib/countryCentroids";
 import { countUnread, getFlashReadSet, markFlashRead, useFlashReadSet } from "@/lib/flashRead";
 import { pushFlashShelf } from "@/lib/flashReadShelf";
 import { prefersReducedMotion } from "@/hooks/useReducedMotion";
@@ -316,6 +318,11 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
   });
   /** 우측 창 갈래 — 속보(뉴스 피드) / 시그널(현장 신호). 갈래마다 최신 100건씩 따로 센다 */
   const [feedKind, setFeedKind] = useState<DeskFeedKind>(initialFeedKind);
+  /** 지구본 나라 배지에서 고른 나라 — 속보 갈래만 이 나라 이름이 든 카드로 거른다 */
+  const badgeCountry = useSelectedBadgeCountry();
+  useEffect(() => {
+    if (badgeCountry) setFeedKind("flash");
+  }, [badgeCountry]);
   /** 이미 받아 둔 공식 문서(`/api/official-docs`) — 노트 보고서의 1차 발표 근거로만 쓴다(추가 폴링 없음) */
   const officialDocs = usePolledOfficialDocs();
 
@@ -512,6 +519,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
       if (kindById.get(it.id) !== feedKind) return false;
       if (shelvedIds.has(it.id)) return false;
       if (feedKind === "signal") return true;
+      if (badgeCountry && !itemMatchesCountry({ title: it.title, titleEn: it.titleEn }, badgeCountry)) return false;
       return signalCategory === "all" || (signalCategoryById.get(it.id) ?? "macro") === signalCategory;
     };
     // 속보 갈래는 분류·판정으로 갈라 세우지 않고 들어온 순서 그대로 한 줄기로 쌓는다(2027-01-02, 필성 지시)
@@ -531,7 +539,7 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
     return groups
       .map((g) => ({ key: String(g.cat), cat: g.cat, items: g.items.filter(match) }))
       .filter((g) => g.items.length > 0);
-  }, [groups, feedKind, signalCategory, signalCategoryById, kindById, shelvedIds]);
+  }, [groups, feedKind, signalCategory, signalCategoryById, kindById, shelvedIds, badgeCountry]);
   /** 지금 갈래에서 그릴 카드를 화면 순서대로 편 목록 — 번역 범위와 장수 계산이 이 순서를 따른다 */
   const listItems = useMemo(() => listGroups.flatMap((g) => g.items), [listGroups]);
   const listCount = useMemo(() => listGroups.reduce((n, g) => n + g.items.length, 0), [listGroups]);
@@ -1132,6 +1140,23 @@ export const LiveFlashDesk = memo(function LiveFlashDesk({
             );
           })}
         </div>
+
+        {/* 나라 배지 필터 — 지구본 배지를 누르면 그 나라 이름이 든 속보만 보인다. 눌러서 푼다 */}
+        {badgeCountry && feedKind === "flash" ? (
+          <button
+            type="button"
+            onClick={() => toggleBadgeCountry(null)}
+            data-desk-country-filter={badgeCountry}
+            className="flex shrink-0 items-center justify-between gap-2 border-b border-cv-termLine bg-cv-amber/15 px-3 py-1.5 text-left font-mono text-meta text-cv-amberText hover:bg-cv-amber/25"
+            title={en ? "Clear the country filter" : "나라 필터 풀기"}
+          >
+            <span className="min-w-0 truncate">
+              {en ? "Country" : "나라"} · {countryDisplayName(badgeCountry, en ? "en" : "ko")}
+              <span className="ml-2 text-cv-termMuted">{en ? "country-level, not an exact location" : "국가 단위 · 정확한 위치 아님"}</span>
+            </span>
+            <span aria-hidden="true">✕</span>
+          </button>
+        ) : null}
 
         {/* 속보 카테고리 칩 — 전체 · 거시·국채 · 에너지·해운 · 통상·제재 · 안보·전보.
             UKMTO·국방부·군사동향은 하단 서랍 「시그널」로 내렸다. */}
