@@ -5,6 +5,8 @@ import {
   CONVERGENCE_ALERT_FUTURE_TOLERANCE_MS,
   CONVERGENCE_ALERT_REPORT_MAX,
   CONVERGENCE_ALERT_STALE_MS,
+  flashpointBoxes,
+  flashpointKeywords,
   isKnownFlashpointId,
   parseConvergenceAlertReport,
   parseConvergenceAlertReports,
@@ -133,5 +135,27 @@ describe("수렴 경보 보고 검증", () => {
       rejected: [{ index: 0, reason: "invalid_body" }],
     });
     expect(parseConvergenceAlertReports(null, NOW).rejected[0]!.reason).toBe("invalid_body");
+  });
+});
+
+describe("화약고 권역·키워드 조회 (채점이 기록의 첫 상자 대신 정의를 다시 읽는다)", () => {
+  it("모든 화약고가 상자를 하나 이상, 키워드를 하나 이상 가진다", () => {
+    for (const fp of PRECONFLICT_FLASHPOINTS) {
+      expect(flashpointBoxes(fp.id).length).toBeGreaterThan(0);
+      expect(flashpointKeywords(fp.id).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("상자가 여럿인 화약고는 전부 돌려주고, 모르는 id는 빈 목록이다", () => {
+    expect(flashpointBoxes("fp-sahel").length).toBe(2);
+    expect(flashpointBoxes("fp-greenland-giuk").length).toBe(2);
+    expect(flashpointBoxes("fp-nope")).toEqual([]);
+    expect(flashpointKeywords("fp-nope")).toEqual([]);
+  });
+
+  it("돌려준 상자를 고쳐도 화약고 정의가 바뀌지 않는다", () => {
+    const boxes = flashpointBoxes("fp-taiwan-strait");
+    boxes[0]!.minLat = -90;
+    expect(flashpointBoxes("fp-taiwan-strait")[0]!.minLat).toBe(21.5);
   });
 });

@@ -23,6 +23,7 @@
  */
 
 import { cellToLatLng } from "h3-js";
+import { textHasKeyword } from "@/lib/keywordMatch";
 import type { MilitaryAircraft } from "@/data/geoTypes";
 import type { GpsJamCell } from "@/lib/gpsJam";
 import type { MilitaryExercise } from "@/lib/militaryExercises";
@@ -967,26 +968,7 @@ export function pointInFlashpoint(lat: number, lng: number, fp: PreConflictFlash
   return fp.boxes.some((b) => pointInBox(lat, lng, b, pad));
 }
 
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-const ASCII_KEYWORD = /^[a-z0-9][a-z0-9 .'-]*$/;
-
-/** 키워드가 본문에 걸리는지 본다. 영문 낱말은 낱말 경계로 잘라 「niger」가 「nigeria」에 걸리지 않게 한다. */
-export function textHasKeyword(text: string, keywords: readonly string[]): string | null {
-  const lower = text.toLowerCase();
-  for (const kw of keywords) {
-    if (!kw) continue;
-    if (ASCII_KEYWORD.test(kw)) {
-      const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(kw)}(?:$|[^a-z0-9])`);
-      if (re.test(lower)) return kw;
-    } else if (lower.includes(kw)) {
-      return kw;
-    }
-  }
-  return null;
-}
+export { textHasKeyword } from "@/lib/keywordMatch";
 
 export function shortText(s: string, max: number): string {
   const t = s.replace(/\s+/g, " ").trim();

@@ -73,6 +73,21 @@ export function isKnownFlashpointId(id: string): boolean {
 }
 
 /**
+ * 화약고의 권역 상자 전부. 기록에는 첫 상자만 남아서(`bounds`), 상자가 여럿인 곳(사헬·그린란드/GIUK)은
+ * 채점할 때 이 함수로 정의를 다시 읽는다. 모르는 id는 빈 목록이다.
+ */
+export function flashpointBoxes(id: string): ConvergenceAlertBounds[] {
+  const fp = FLASHPOINT_BY_ID.get(id);
+  if (!fp || !Array.isArray(fp.boxes)) return [];
+  return fp.boxes.map((b) => ({ minLat: b.minLat, maxLat: b.maxLat, minLng: b.minLng, maxLng: b.maxLng }));
+}
+
+/** 화약고 키워드(소문자). 뉴스 사건이 이 권역 이야기인지 가릴 때 쓴다. 모르는 id는 빈 목록이다 */
+export function flashpointKeywords(id: string): readonly string[] {
+  return PRECONFLICT_FLASHPOINTS.find((f) => f.id === id)?.keywords ?? [];
+}
+
+/**
  * 한 건을 검증·정규화한다. 실패하면 이유 문자열을 돌려준다.
  */
 export function parseConvergenceAlertReport(
