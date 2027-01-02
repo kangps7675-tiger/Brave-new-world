@@ -922,6 +922,7 @@ export function ParchmentDossier({
         dscaFms: crossSensors.dscaFms,
         centralBank: crossSensors.centralBank,
         euGas: crossSensors.euGas,
+        easaCzib: crossSensors.easaCzib,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -942,6 +943,7 @@ export function ParchmentDossier({
       crossSensors.dscaFms,
       crossSensors.centralBank,
       crossSensors.euGas,
+      crossSensors.easaCzib,
     ],
   );
   // 러시아 특화 교차감시 — 거점·그림자 유조선단·발트 사보타주·GPS 스푸핑·천층 진동·사이버·아프리카·전시경제·북극·ASAT.

@@ -1837,6 +1837,21 @@ export const NEWS_LAYER_SOURCE_CATALOG: NewsLayerSourceNote[] = [
     commercialNote:
       "UN 뉴스 자료는 출처 표기 조건으로 사용 가능(UN Copyright 안내), IAEA 사이트 콘텐츠는 출처를 밝히고 보증을 암시하지 않는 조건으로 상업 제품 이용 가능(IAEA 약관). 출처(UN·IAEA)와 원문 링크를 달고, 두 기관이 이 서비스를 보증한다는 인상을 주지 말 것.",
   },
+  {
+    layerId: "easa-czib",
+    source: "EASA Conflict Zone Information Bulletins (CZIB) — 공식 CSV 목록",
+    url: "/api/easa-czib",
+    cadence: "Client read 30 min · server cache 1 h · CDN 1 h",
+    attribution: "European Union Aviation Safety Agency (EASA) — easa.europa.eu/en/domains/air-operations/czibs",
+    notes:
+      "EASA가 고위험 공역마다 내는 분쟁지역 공지 중 지금 유효한 것을 나라 코드와 함께 사건 파일 근거 줄로 붙인다(좌표 없는 사건만). EASA가 직접 주는 CSV 한 장을 읽고 페이지를 긁지 않는다. 공지는 «고위험 경고»이지 «공역 폐쇄»가 아니다. 폐쇄는 그 나라의 NOTAM이 선언하며 NOTAM 원문은 모으지 않는다. EASA 저작권 안내(2027-01-02 확인): «출처를 밝히면 복제가 허용된다». 개별 자료에 사전 허락 표시가 있으면 그 표시가 우선한다.",
+    status: "shipped",
+    ingest: "cached-api",
+    dataLicense: "upstream",
+    commercialUse: "allowed",
+    commercialNote:
+      "EASA 저작권 안내는 출처 표기 조건으로 복제를 허용한다(상업 이용을 따로 막는 문구는 못 봤다). 기관명(EASA)과 공지 원문 링크를 달고, EASA가 이 서비스를 보증한다는 인상을 주지 말 것. 공지별로 사전 허락이 필요하다는 표시가 붙은 자료는 쓰지 않는다. 법률 자문이 아니라 사이트 안내문을 읽은 것이다.",
+  },
 ];
 
 /** OFAC·UN 제재 명단 빌드 요약 — UI·양피지·레이어 패널 공통 */

@@ -18,6 +18,7 @@ import type { SecFilingItem } from "@/lib/secFilings";
 import type { DscaFmsItem } from "@/lib/dscaFms";
 import type { CentralBankItem } from "@/lib/centralBankFeed";
 import type { EuGasStoragePayload } from "@/lib/euGasStorage";
+import type { EasaCzibPayload } from "@/lib/easaCzib";
 import {
   USGS_RADIUS_KM,
   USGS_WINDOW_HOURS,
@@ -69,6 +70,7 @@ export type CrossSensorSnapshot = {
   dscaFms: DscaFmsItem[] | null;
   centralBank: CentralBankItem[] | null;
   euGas: EuGasStoragePayload | null;
+  easaCzib: EasaCzibPayload | null;
 };
 
 const EMPTY: CrossSensorSnapshot = {
@@ -89,6 +91,7 @@ const EMPTY: CrossSensorSnapshot = {
   dscaFms: null,
   centralBank: null,
   euGas: null,
+  easaCzib: null,
 };
 
 function cachedJson<T>(_key: string, url: string, ttlMs: number): Promise<T | null> {
@@ -222,6 +225,12 @@ function euGasLoader(): Promise<EuGasStoragePayload | null> {
   );
 }
 
+function easaCzibLoader(): Promise<EasaCzibPayload | null> {
+  return cachedJson<EasaCzibPayload>("cross:easa", "/api/easa-czib", 30 * MIN_MS).then((payload) =>
+    payload && payload.ok === true && Array.isArray(payload.items) ? payload : null,
+  );
+}
+
 function hasPoint(item: Pick<StackItem, "lat" | "lng">): boolean {
   return Number.isFinite(item.lat) && Number.isFinite(item.lng);
 }
@@ -272,6 +281,8 @@ export function useCrossSensors(args: {
     const dsca = point || nonCoord ? dscaFmsLoader() : Promise.resolve(null);
     const centralBank = point || nonCoord ? centralBankLoader() : Promise.resolve(null);
     const euGas = point || nonCoord ? euGasLoader() : Promise.resolve(null);
+    // EASA 공지는 나라 단위라 좌표 없는 사건에서만 읽는다(좌표 있는 사건은 기존 공역 센서가 맡는다)
+    const easa = nonCoord ? easaCzibLoader() : Promise.resolve(null);
 
     void Promise.all([
       gps,
@@ -291,7 +302,8 @@ export function useCrossSensors(args: {
       dsca,
       centralBank,
       euGas,
-    ]).then(([g, n, e, u, a, w, f, s, q, en, ex, pg, bg, sc, ds, cb, gas]) => {
+      easa,
+    ]).then(([g, n, e, u, a, w, f, s, q, en, ex, pg, bg, sc, ds, cb, gas, ea]) => {
         if (!alive) return;
         setSensors({
           gps: g,
@@ -311,6 +323,7 @@ export function useCrossSensors(args: {
           dscaFms: ds,
           centralBank: cb,
           euGas: gas,
+          easaCzib: ea,
         });
         setLoading(false);
       });

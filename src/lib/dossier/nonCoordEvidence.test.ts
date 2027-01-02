@@ -289,3 +289,93 @@ describe("비좌표 1차 신호 — 나라·사안·시간창이 모두 맞을 �
     expect(needsNonCoordSignalSources("제주 시내 버스 노선이 새로 바뀌었다")).toBe(false);
   });
 });
+
+describe("EASA 분쟁지역 공지", () => {
+  const notice = {
+    number: "CZIB-2026-10",
+    subject: "Airspace of Cuba",
+    countries: ["CU"],
+    countryNames: ["Cuba"],
+    airspace: "All altitudes/flight levels in the airspace of FIR Habana (MUFH).",
+    issuedOn: "2026-12-28",
+    validUntil: "2027-01-04",
+    revision: null,
+    url: "https://www.easa.europa.eu/en/domains/air-operations/czibs/czib-2026-10",
+  };
+  const payload = (items = [notice]) => ({
+    ok: true,
+    fetchedAt: new Date(T0).toISOString(),
+    items,
+    sourceUrl: "https://www.easa.europa.eu/en/domains/air-operations/czibs",
+  });
+  const cubaAt = Date.parse("2026-12-28T15:00:00Z");
+  const cuba = (patch: Partial<StackItem> = {}) =>
+    item({ at: cubaAt, title: "US strikes military targets in Cuba, airspace warning issued", ...patch });
+
+  it("나라가 글에 나오고 군사·공역 사안이면 공지를 근거 줄로 올린다", () => {
+    const rows = nonCoordPrimarySignals({ item: cuba(), en: true, easaCzib: payload() });
+    const row = rows.find((r) => r.id === "nc:easa:CZIB-2026-10");
+    expect(row).toBeTruthy();
+    expect(row!.issuer).toBe("EASA");
+    expect(row!.href).toBe(notice.url);
+    expect(row!.note).toContain("not a closure");
+    expect(row!.note).toContain("No causal link confirmed");
+  });
+
+  it("한국어 줄은 폐쇄가 아니라 위험 경고라고 적고 인과 미확인을 밝힌다", () => {
+    const rows = nonCoordPrimarySignals({
+      item: cuba({ title: "미국, 쿠바 군사 표적 공습" }),
+      en: false,
+      easaCzib: payload(),
+    });
+    const row = rows.find((r) => r.id.startsWith("nc:easa:"))!;
+    expect(row.note).toContain("공역 폐쇄가 아닙니다");
+    expect(row.note).toContain("직접 인과는 미확인");
+  });
+
+  it("다른 나라 공지·사안이 안 맞는 글·만료된 공지는 붙이지 않는다", () => {
+    const other = { ...notice, countries: ["IR"], countryNames: ["Iran"], number: "X-1" };
+    expect(
+      nonCoordPrimarySignals({ item: cuba(), en: true, easaCzib: payload([other]) }).some((r) => r.id.startsWith("nc:easa:")),
+    ).toBe(false);
+    expect(
+      nonCoordPrimarySignals({
+        item: cuba({ title: "Cuba to host sugar trade fair" }),
+        en: true,
+        easaCzib: payload(),
+      }).some((r) => r.id.startsWith("nc:easa:")),
+    ).toBe(false);
+    const expired = { ...notice, validUntil: "2026-12-20" };
+    expect(
+      nonCoordPrimarySignals({ item: cuba(), en: true, easaCzib: payload([expired]) }).some((r) => r.id.startsWith("nc:easa:")),
+    ).toBe(false);
+  });
+
+  it("사건보다 7일 넘게 뒤에 낸 공지는 붙이지 않고, 뒤에 낸 공지에는 그렇다고 적는다", () => {
+    const late = { ...notice, issuedOn: "2027-01-10" };
+    expect(
+      nonCoordPrimarySignals({ item: cuba(), en: true, easaCzib: payload([late]) }).some((r) => r.id.startsWith("nc:easa:")),
+    ).toBe(false);
+    const soon = { ...notice, issuedOn: "2026-12-30" };
+    const row = nonCoordPrimarySignals({ item: cuba(), en: true, easaCzib: payload([soon]) }).find((r) =>
+      r.id.startsWith("nc:easa:"),
+    )!;
+    expect(row.note).toContain("issued after the event");
+  });
+
+  it("좌표가 있는 사건과 ok:false 자료에는 붙이지 않는다", () => {
+    expect(nonCoordPrimarySignals({ item: cuba({ lat: 23.1, lng: -82.4 }), en: true, easaCzib: payload() })).toEqual([]);
+    expect(
+      nonCoordPrimarySignals({
+        item: cuba(),
+        en: true,
+        easaCzib: { ...payload(), ok: false, items: [] },
+      }).some((r) => r.id.startsWith("nc:easa:")),
+    ).toBe(false);
+  });
+
+  it("공역·군사 사안이면 센서 읽기 관문이 열린다", () => {
+    expect(needsNonCoordSignalSources("US strikes military targets in Cuba")).toBe(true);
+    expect(needsNonCoordSignalSources("Cuba to host sugar trade fair")).toBe(false);
+  });
+});
