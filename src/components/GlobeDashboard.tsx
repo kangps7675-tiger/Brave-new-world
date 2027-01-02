@@ -9474,6 +9474,7 @@ function GlobeDashboardView({
           marketLinks={deskMarketLinks.links}
           tickers={assetTickerSnapshot}
           countries={data.countries}
+          satelliteTiles={basemapMode === "terrain"}
         />
       </section>
         </div>

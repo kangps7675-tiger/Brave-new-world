@@ -13,6 +13,9 @@ import type { MapGlobeMethods } from "@/lib/mapGlobeRef";
 import { buildEntityGraph } from "@/lib/ontology/buildEntityGraph";
 import { selectOntologyFocus } from "@/lib/ontology/selectOntologyFocus";
 import { buildOntologyMapFeatures } from "@/lib/ontology/ontologyGeoJson";
+import { OFFICIAL_PUBLIC_DOMAIN_VIDEOS } from "@/data/officialPublicDomainVideos";
+import { OFFICIAL_VIDEO_PUBLIC_DOMAIN_LABEL } from "@/lib/officialVideo/officialVideo";
+import { makeReticleTarget } from "@/lib/showreel/reconReticle";
 
 const NOW = Date.UTC(2027, 0, 1, 12, 0, 0);
 
@@ -159,6 +162,90 @@ describe("OntologyLinkOverlayView — 온톨로지 1클릭 관계선", () => {
     const out = html({ view: null, labels: [], focusHidden: true });
     expect(out).toContain("data-ontology-hidden-by-timeline");
     expect(out).toContain("이 시점에는 아직 이 사건이 없습니다");
+  });
+
+  it("쇼릴 정류장에 공식 공개 영상이 있으면 카드 맨 위에서 바로 재생한다", () => {
+    const out = html({
+      showreelOn: true,
+      stopsCount: 1,
+      stopIndex: 0,
+      stop: {
+        id: "breaking:b1",
+        nodeId: "breaking:b1",
+        kind: "breaking",
+        lat: 26.6,
+        lng: 56.3,
+        title: "Operation Epic Fury strikes resume",
+        titleEn: "Operation Epic Fury strikes resume",
+        summaryKo: "LiveUA — strikes resume",
+        summaryEn: "LiveUA — strikes resume",
+        at: NOW - 600_000,
+        score: 90,
+        source: "LiveUA",
+        altitude: 0.6,
+        officialVideo: OFFICIAL_PUBLIC_DOMAIN_VIDEOS[0],
+      },
+    });
+    expect(out).toContain("data-official-video-badge");
+    expect(out).toContain(OFFICIAL_VIDEO_PUBLIC_DOMAIN_LABEL);
+    expect(out).toContain("data-showreel-video");
+    expect(out).toContain("data-official-video-cut-in");
+    expect(out).toContain(OFFICIAL_PUBLIC_DOMAIN_VIDEOS[0]!.videoUrl);
+    expect(out).toContain("위치 미공개");
+    expect(out).toContain('data-showreel-keep="1"');
+  });
+
+  it("영상이 재생 중이면 자동 넘김을 멈춘다는 표시가 붙는다", () => {
+    const out = html({
+      showreelOn: true,
+      stopsCount: 1,
+      stopIndex: 0,
+      stopVideoPlaying: true,
+      stop: {
+        id: "convergence:conv-1",
+        nodeId: "convergence:conv-1",
+        kind: "convergence",
+        lat: 24.5,
+        lng: 119.5,
+        title: "대만해협 수렴 경보",
+        titleEn: "Taiwan Strait convergence alert",
+        summaryKo: "항공·해상 — 군용기 12대",
+        summaryEn: "Air·sea — 12 military aircraft",
+        at: NOW - 600_000,
+        score: 130,
+        source: "수렴 경보",
+        altitude: 0.52,
+      },
+    });
+    expect(out).toContain("영상 재생 중 — 자동 넘김 멈춤");
+  });
+
+  it("조준경 목표가 있으면 레티클을 오버레이에 그린다", () => {
+    const target = makeReticleTarget({
+      id: "convergence:conv-1",
+      lat: 24.5,
+      lng: 119.5,
+      label: "대만해협 수렴 경보",
+      source: "수렴 경보",
+      certainty: "estimated",
+      zoom: 15,
+    })!;
+    const out = html({ reticleTarget: target, reticleState: "locking", reticleZoomLabel: "위성 z 15.0" });
+    expect(out).toContain("data-recon-reticle");
+    expect(out).toContain('data-reticle-state="locking"');
+    expect(out).toContain("24.5000°N 119.5000°E");
+    expect(out).toContain("추정 위치");
+    expect(out).toContain("translate3d(var(--ret-x, 50vw), var(--ret-y, 50vh), 0)");
+    expect(out).toContain("data-reticle-zoom-caption");
+    expect(out).toContain("위성 z 15.0");
+  });
+
+  it("포커스 카드에 「조준 보기」 단추가 있다 — 좌표 조준이 가능할 때만", () => {
+    const shown = html({ canLockOnFocus: true, onLockOnFocus: () => undefined });
+    expect(shown).toContain("data-recon-lockon-trigger");
+    expect(shown).toContain("조준 보기");
+    const hidden = html({ canLockOnFocus: false });
+    expect(hidden).not.toContain("data-recon-lockon-trigger");
   });
 });
 
