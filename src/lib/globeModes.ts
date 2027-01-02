@@ -171,10 +171,11 @@ export const GLOBE_MODES: Record<GlobeModeId, GlobeModeDef> = {
       showMajorMilitaryOob: true,
       // 2026-12-27 필성 지시 「전술창에서는 UKMTO나 드론 폭격이나 폭격 공격 전선진격 등 — 전쟁의 양상을 볼 수 있는」.
       // 실데이터가 있는 것만 켠다(가짜 좌표·더미 없음):
-      //  · 전쟁 구역(Natural Earth 분쟁 + 활성 전투 전선)
       //  · 통합 전장 이벤트(공습·미사일·드론·교전·폭발) · 유럽 드론 피격
       //  · UKMTO 해상 경보 · 위성 열감지(FIRMS) · 우크라 공중위협(NEPTUN) · 이스라엘 공습경보
-      showWarZones: true,
+      // 2027-01-02 필성 지시 「빗금은 기본 꺼지도록」 — 전쟁·교전 구역 빨간 빗금은 기본 OFF.
+      // 레이어 패널·전술 범례 토글에서 수동으로 켤 수 있다.
+      showWarZones: false,
       // 추정 분쟁 지역(데모 휴리스틱)은 실데이터가 아니라 끈다. 레이어 패널에서 직접 켤 수는 있다.
       showConflictZones: false,
       showEuropeDroneIncidents: true,
