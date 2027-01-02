@@ -187,6 +187,7 @@ import { LineIcon } from "@/components/ui/LineIcon";
 import { CoreCompanyNewsPanel } from "@/components/CoreCompanyNewsPanel";
 import { RightDock, type RightDockEntry } from "@/components/globe/RightDock";
 import { SignalDrawerSections } from "@/components/globe/desk/SignalDrawerSections";
+import { RegionBoardPanel } from "@/components/globe/desk/RegionBoardPanel";
 import { translateTextsBatch } from "@/lib/koreanTranslate";
 import {
   DEFENSE_DOC_FILED_EVENT,
@@ -297,7 +298,7 @@ function IntelDragDismissHint() {
   );
 }
 
-export type IntelSheetPrimaryTab = "flash" | "trading" | "signal" | "reports" | "original";
+export type IntelSheetPrimaryTab = "flash" | "trading" | "signal" | "region" | "reports" | "original";
 /** 「트레이딩」 안쪽 알약 — 시장·거시 · 기업 · 이관된 도크(에너지·지진·해양·회랑·차단·긴급공시·무기수출) */
 export type TradingPill = "market-macro" | "corporate" | "quake" | "maritime" | "corridors" | "outage" | "filings";
 /** 「시그널」 안쪽 알약 — 보드·조기경보·UKMTO·국방부·군사동향·전선·육상·동향 (+ 텔레그램·VIINA·GDELT) */
@@ -335,6 +336,7 @@ export function resolveIntelDrawerLocation(tab: IntelSheetTab): IntelDrawerLocat
     case "flash":
     case "trading":
     case "signal":
+    case "region":
     case "reports":
     case "original":
       return { primary: tab };
@@ -2009,6 +2011,7 @@ function IntelSheetTabBar({
       {primaryBtn("flash", t("intelDrawerFlashTab"), shelfCount)}
       {primaryBtn("trading", t("intelDrawerTradingTab"), marketMacroCount)}
       {primaryBtn("signal", t("intelDrawerSignalTab"))}
+      {primaryBtn("region", t("intelDrawerRegionTab"))}
       {primaryBtn("reports", t("intelDrawerReportsTab"), peopleCount)}
       {primaryBtn("original", t("intelDrawerOriginalTab"))}
     </div>
@@ -2710,6 +2713,7 @@ export const IntelNewsSheet = memo(
         const pill = signalPills.find((p) => p.id === signalPill);
         return pill ? `${t("intelDrawerSignalTab")} · ${pill.label}` : t("intelDrawerSignalTab");
       }
+      if (primaryTab === "region") return t("intelDrawerRegionTab");
       if (primaryTab === "reports") {
         const pill = reportsPills.find((p) => p.id === reportsPill);
         return pill ? `${t("intelDrawerReportsTab")} · ${pill.label}` : t("intelDrawerReportsTab");
@@ -3115,6 +3119,16 @@ export const IntelNewsSheet = memo(
               </div>
             )}
           </>
+        ) : primaryTab === "region" ? (
+          <RegionBoardPanel
+            en={labelLanguage === "en"}
+            items={items}
+            ukmtoIncidents={ukmtoIncidents}
+            ukmtoStatus={ukmtoStatus}
+            onSelectStackItem={onSelectStackItem}
+            onOpenUkmtoAlertA4={onOpenUkmtoAlertA4}
+            onFlyToCoords={onFlyToCoords}
+          />
         ) : primaryTab === "reports" ? (
           <>
             <div className={pillRowClass} role="tablist" aria-label={t("intelDrawerReportsTab")} data-intel-pill-row="reports">
