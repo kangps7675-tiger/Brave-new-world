@@ -17,26 +17,47 @@ export type R2BucketLike = {
   get: (key: string) => Promise<{ arrayBuffer: () => Promise<ArrayBuffer> } | null>;
 };
 
-async function bytesOf(key: string, bucket: R2BucketLike | undefined, log?: (m: string) => void): Promise<ArrayBuffer | null> {
+/**
+ * R2 REST 한 번에 기다리는 최대 시간(응답 머리 + 본문). 격자 한 달 파일은 작아서 평소엔 1초 안에 온다.
+ * 시한이 없던 때는 응답이 멈추면 지구본 렌더 경로가 300초를 다 채우고 끊겼다(2027-01-02, 3시간 93번).
+ */
+export const UKRAINE_R2_READ_TIMEOUT_MS = 15_000;
+
+type ReadOptions = { bucket?: R2BucketLike; log?: (message: string) => void; timeoutMs?: number };
+
+/** 읽은 바이트, 없는 파일이면 null, 읽다가 실패(시한 초과 포함)하면 "failed" */
+async function readBytes(key: string, options: ReadOptions): Promise<ArrayBuffer | null | "failed"> {
+  const { bucket, log } = options;
   if (bucket) {
     try {
       const obj = await bucket.get(key);
       return obj ? await obj.arrayBuffer() : null;
     } catch (e) {
       log?.(`ukraine events: R2 binding read failed for ${key} - ${e instanceof Error ? e.message : "unknown"}`);
-      return null;
+      return "failed";
     }
   }
   const config = r2RestConfig();
   if (!config) return null;
-  const read = await readR2Object(config, key);
+  const read = await readR2Object(config, key, { timeoutMs: options.timeoutMs ?? UKRAINE_R2_READ_TIMEOUT_MS });
   if (read.kind === "missing") return null;
   if (read.kind === "error") {
     log?.(`ukraine events: R2 REST read failed for ${key} - ${read.status} ${read.message}`);
-    return null;
+    return "failed";
   }
   if (!read.body) return null;
-  return new Response(read.body).arrayBuffer();
+  try {
+    // 본문도 readR2Object에 건 시한 신호 안에서만 읽힌다
+    return await new Response(read.body).arrayBuffer();
+  } catch (e) {
+    log?.(`ukraine events: R2 REST body read failed for ${key} - ${e instanceof Error ? e.message : "unknown"}`);
+    return "failed";
+  }
+}
+
+async function bytesOf(key: string, bucket: R2BucketLike | undefined, log?: (m: string) => void): Promise<ArrayBuffer | null> {
+  const bytes = await readBytes(key, { bucket, log });
+  return bytes === "failed" ? null : bytes;
 }
 
 export async function readUkraineEventBytes(
@@ -59,18 +80,29 @@ export async function loadUkraineEventSummary(
   }
 }
 
-/** 월별 격자 파일들. 없는 달(아직 안 올라왔거나 데이터가 없는 달)은 건너뛰고, 하나라도 못 읽으면 failed에 적는다 */
+/**
+ * 월별 격자 파일들. 없는 달(아직 안 올라왔거나 데이터가 없는 달)은 missing에 적는다.
+ * 읽다가 실패한 달(시한 초과 포함)은 failed에도 적는다(예전처럼 missing에도 들어간다).
+ * 달마다 따로 기다리지 않도록 한꺼번에 읽고, 결과는 달 순서대로 둔다.
+ */
 export async function loadUkraineGridShards(
   months: readonly string[],
-  options: { bucket?: R2BucketLike; log?: (message: string) => void } = {},
-): Promise<{ shards: GridShard[]; missing: string[] }> {
+  options: ReadOptions = {},
+): Promise<{ shards: GridShard[]; missing: string[]; failed: string[] }> {
+  const reads = await Promise.all(months.map((month) => readBytes(gridShardKey(month), options)));
   const shards: GridShard[] = [];
   const missing: string[] = [];
-  for (const month of months) {
-    const bytes = await bytesOf(gridShardKey(month), options.bucket, options.log);
+  const failed: string[] = [];
+  reads.forEach((bytes, i) => {
+    const month = months[i];
+    if (bytes === "failed") {
+      failed.push(month);
+      missing.push(month);
+      return;
+    }
     if (!bytes) {
       missing.push(month);
-      continue;
+      return;
     }
     try {
       const shard = parseGridShard(JSON.parse(new TextDecoder().decode(bytes)));
@@ -79,6 +111,6 @@ export async function loadUkraineGridShards(
     } catch {
       missing.push(month);
     }
-  }
-  return { shards, missing };
+  });
+  return { shards, missing, failed };
 }
