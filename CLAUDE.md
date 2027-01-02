@@ -2,6 +2,17 @@
 
 이 프로젝트(CrossCheckGlobe, 2026-12-16까지 임시 이름은 conflict-view)에서 에이전트가 작업할 때 지켜야 할 규칙.
 
+## 4축 수렴 사다리 — WATCH → ELEVATED → IMMINENT (2027-01-02, 필성 지시)
+
+필성 「신규 PR로 이런 지정학적 사건 더 확실하게 예측하는 PR만들자」 → 「설계핵심 4축 충돌없게 반영」. 「몇 시 몇 분에 때린다」를 맞히는 예언기가 아니라, **서로 독립적인 출처** 네 축이 같은 권역·최근 48시간에 동시에 켜졌는지만 세는 순수 결정론 엔진이다(LLM 0회).
+- **엔진(`src/lib/fourAxisConvergence.ts`)**: 입력은 `AxisSignal`(축·좌표·시각·강도·출처·URL·원문 인용). 나라 이름 없이 좌표만으로 1,500km 안을 한 클러스터로 묶고(테헤란↔소하르 약 1,360km), 10도 격자 칸(`n30e050`)을 위치 표기로 쓴다. 축은 4개 — `diplomatic`(외교·철수 공식) · `market-velocity`(예측시장 속도) · `physical`(물리 전조) · `news-surge`(다매체 보도).
+- **사다리**: 한 축만이면 조용하다(`NONE`, 단 고위험 외교 철수·여행금지 단독은 `singleHighRisk` `WATCH`). 2축 `WATCH`, 2축+공식·물리 고위험 `ELEVATED`, 3축 이상+외교·물리 축 포함 `IMMINENT`. 모든 클러스터에 근거 전체(출처·시각·인용·URL)가 붙는다. 문구는 「독립 선행 신호 수렴 단계 (예측·확정 아님)」.
+- **어댑터(`src/lib/fourAxisAdapters.ts`)**: 새 유료 API·추가 수집 0. 기존 자료형만 읽는다 — 여행경보 항목(국가명→ISO2→국가 중심점, Intl 기반이라 국가명 하드코딩 없음) · Polymarket 시계열(`computeOddsVelocity`: 1h·6h·24h 격화 방향 %p·속도, 이력이 모자라면 `insufficient_history`로 null, 질문 방향은 `polymarket/polarity` 재사용, 보도 건수를 모르면 「시장이 먼저」를 null로 둠) · UKMTO 사건 · 기억된 수렴 경보 · 뉴스 스트림(1등급 매체, 서로 다른 매체 2곳부터, 4곳 이상 `high`, 위치는 `polymarket/keywords` SUBJECTS focus 재사용).
+- **외교 문구 분류 확장(`src/lib/travelAdvisorySignal.ts`)**: 수동태 「UK staff have been temporarily withdrawn … operate remotely」·공관 폐쇄·원격 전환을 철수(`evacuation_or_departure`)로 잡는다. 반대로 「Removal of information on temporary withdrawal …」는 철수 삭제 갱신이라 `downgrade`(문구보다 먼저 본다 — 2026-08-13 실제 사례).
+- **화면 연결(최소)**: `FourAxisConvergenceCard` 가 「조기 징후」 패널(`UnifiedPreEventTimelinePanel`)에 붙는다. 같은 패널이 이미 들고 있는 여행경보 저장소·속보 풀·기억된 수렴 경보만 쓴다(새 요청 0건, `src/lib/fourAxisLiveView.ts`). 예측시장 속도 축은 시장별 확률 이력이 없으면 조용히 빠진다. Flash 배너·기존 6축 레이더·전선 수렴 Flash(3~4축)는 건드리지 않는다.
+- **백테스트(테스트 전용)**: `src/lib/fourAxisConvergence.backtest.test.ts`. Case A(12/31~1/2 이란): WATCH 12/31 06:30 UTC(40.78h 전) → IMMINENT 12/31 22:56 UTC(24.35h 전, 소하르 유조선 피격 + 시장 속도 + 다매체 보도 3축), 공습 확인(1/1 23:17 UTC) 때 4축. Case B(12/28 쿠바): ELEVATED 12/26 15:46 UTC(39.18h 전, 물리+보도 2축)까지, IMMINENT 없음 — 외교·시장 축 부재를 지어내지 않는다. Case C(평시): 오탐 0. 픽스처 시각은 공개 기록(UK GOV.UK change_history·UKMTO 283-26·Reuters/AFP/Axios·Polymarket data-api·Newsweek/Miami Herald/AFP).
+- **한계**: 이 환경에서 전체 vitest는 시간 안에 못 끝냈다(관련 36파일 565개 + 새 54개로 확인, CI가 마저 본다). 화면은 SSR로만 검증했고 브라우저 시각 캡처는 못 했다. 라이브 화면의 예측시장 속도 축은 패널에 확률 이력이 없어 아직 꺼져 있다(백테스트·어댑터·테스트로만 검증). 1,500km·±8%p·매체 2곳/4곳은 사람이 정한 시작값이다.
+
 ## 모드 번호: 1 시장 · 2 인프라 · 3 분쟁 (2026-12-30, 필성 지시)
 
 필성 「3번을 1번으로, 1번을 2번으로, 2번을 3번으로. 각각 숫자 누르면 그렇게 바뀌도록」. 키 `1`은 트레이더(시장, id `trader`), `2`는 관측(인프라, `observe`), `3`은 전술(분쟁, `tactical`)이다.

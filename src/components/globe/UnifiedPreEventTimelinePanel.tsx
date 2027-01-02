@@ -23,6 +23,7 @@ import {
   subscribeSpotlightTargets,
 } from "@/lib/convergenceSpotlight";
 import { UnifiedPreEventTimelineCard } from "@/components/globe/UnifiedPreEventTimelineCard";
+import { FourAxisConvergenceCard } from "@/components/globe/FourAxisConvergenceCard";
 import {
   buildLivePreEventTimeline,
   marketFearReadingTitle,
@@ -185,6 +186,15 @@ export function UnifiedPreEventTimelinePanel({
       className={`space-y-2 font-mono text-cv-termText ${compact ? "p-1.5" : "p-2"} ${className}`.trim()}
     >
       <UnifiedPreEventTimelineCard timeline={timeline} lang={lang} />
+
+      {/* 4축 수렴 사다리 — 같은 패널이 이미 들고 있는 여행경보·속보·수렴 경보만으로 계산. 새 요청 0건 */}
+      <FourAxisConvergenceCard
+        now={now}
+        lang={lang}
+        travelAdvisories={travelState.payload?.items ?? []}
+        newsItems={newsPool ?? []}
+        convergenceAlerts={convergenceAlerts}
+      />
 
       {/* 시장 공포 지표 독립 축 — /api/stock-tickers 무료 시세만 평가 */}
       <div
