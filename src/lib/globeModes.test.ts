@@ -178,8 +178,8 @@ describe("모드 프리셋 4종 상태 매핑", () => {
     expect(tactical.showAlliedBlocs).toBe(true);
     expect(tactical.showClouds).toBe(false);
     expect(tactical.showAirTraffic).toBe(false);
-    // 2026-12-27 — 전술창 「전쟁의 양상」: 실데이터 있는 전쟁 레이어 기본 ON
-    expect(tactical.showWarZones).toBe(true);
+    // 2027-01-02 — 「빗금은 기본 꺼지도록」: 전쟁·교전 구역 빨간 빗금은 전황 프리셋에서 기본 OFF
+    expect(tactical.showWarZones).toBe(false);
     expect(tactical.showConflictZones).toBe(false);
     // 2027-01-01 — 분쟁창도 매트 옵시디언 지도 위 ISS 야경을 은은하게 기본 ON
     expect(tactical.showNightSide).toBe(true);

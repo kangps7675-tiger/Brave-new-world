@@ -48,6 +48,8 @@ export type ReportedStrikeHeadline = {
   at: number | null;
   verdict: FlashVerdict | null;
   activity: ReportedStrikeActivity;
+  /** StrikeFlame.kind 원문 — 폭발(blast)처럼 «맞았는지»가 아닌 신호를 가릴 때 쓴다 */
+  kind?: string | null;
 };
 
 export type ReportedStrikeRegion = {
@@ -58,7 +60,13 @@ export type ReportedStrikeRegion = {
   count: number;
   /** 가장 높은 확인 상태 (confirmed > likely > solo > nodata) */
   verdict: FlashVerdict | null;
+  /** 이 권역에 처음 보고된 시각 */
+  firstAt: number | null;
   latestAt: number | null;
+  /** 시각이 있는 사건이 보고된 서로 다른 UTC 날짜 수 — 누적 모드 원 크기 */
+  activeDays: number;
+  /** 이 권역을 보도한 출처 이름(중복 제거) */
+  sources: string[];
   /** 이 권역에서 «어디에서 발사됐다»고 글이 말한 원점 이름들 (없으면 빈 배열) */
   originLabels: string[];
   originKnown: boolean;
@@ -156,6 +164,13 @@ function parseAt(value: string | number | null | undefined): number | null {
   return null;
 }
 
+/** UTC 기준 날짜 키 — «몇 일에 걸쳐 보고됐나»를 세는 데만 쓴다 */
+export function reportedStrikeUtcDayKey(at: number): string {
+  const d = new Date(at);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
+
 const VERDICT_RANK: Record<FlashVerdict, number> = { confirmed: 4, likely: 3, solo: 2, nodata: 1 };
 
 export function reportedStrikeVerdictRank(v: FlashVerdict | null | undefined): number {
@@ -229,7 +244,10 @@ type DraftRegion = {
   lng: number;
   count: number;
   verdict: FlashVerdict | null;
+  firstAt: number | null;
   latestAt: number | null;
+  dayKeys: Set<string>;
+  sources: Set<string>;
   originLabels: Set<string>;
   headlines: ReportedStrikeHeadline[];
   latSum: number;
@@ -285,6 +303,7 @@ export function buildReportedStrikeMap(
       at,
       verdict,
       activity,
+      kind: ev.kind ?? null,
     };
 
     // 같은 지명(또는 같은 좌표권)이고 200km 안이면 한 권역으로 묶는다
@@ -307,7 +326,10 @@ export function buildReportedStrikeMap(
         lng: anchorLng,
         count: 0,
         verdict: null,
+        firstAt: null,
         latestAt: null,
+        dayKeys: new Set<string>(),
+        sources: new Set<string>(),
         originLabels: new Set<string>(),
         headlines: [],
         latSum: 0,
@@ -323,7 +345,12 @@ export function buildReportedStrikeMap(
     region.lat = region.latSum / region.count;
     region.lng = region.lngSum / region.count;
     region.verdict = higherVerdict(region.verdict, verdict);
-    if (at != null && (region.latestAt == null || at > region.latestAt)) region.latestAt = at;
+    if (at != null) {
+      if (region.latestAt == null || at > region.latestAt) region.latestAt = at;
+      if (region.firstAt == null || at < region.firstAt) region.firstAt = at;
+      region.dayKeys.add(reportedStrikeUtcDayKey(at));
+    }
+    if (source) region.sources.add(source);
     region.headlines.push(headline);
 
     matched += 1;
@@ -380,7 +407,10 @@ export function buildReportedStrikeMap(
       lng: d.lng,
       count: d.count,
       verdict: d.verdict,
+      firstAt: d.firstAt,
       latestAt: d.latestAt,
+      activeDays: d.dayKeys.size,
+      sources: [...d.sources],
       originLabels: [...d.originLabels],
       originKnown: d.originLabels.size > 0,
       headlines,
