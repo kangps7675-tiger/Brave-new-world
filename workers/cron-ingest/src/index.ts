@@ -1,3 +1,4 @@
+import { triggerConvergenceRecording } from "./convergenceRecorder";
 import type { IngestEnv } from "./env";
 import { extractNewsWarmDetail, newsWarmUrls } from "./newsWarm";
 import {
@@ -1131,6 +1132,14 @@ const worker = {
       return;
     }
     // 10분 크론 — 끊긴 아침 실행을 이어서 한다.
+    ctx.waitUntil(
+      triggerConvergenceRecording(env).then((result) => {
+        const message = "[convergence-recording] status=" + result.status + (result.reason ? " " + result.reason : "");
+        if (result.ok) console.log(message);
+        else console.warn(message);
+      }),
+    );
+
     // 심층 보고서를 먼저 채워야 아침 한 통이 그 요약을 싣는다(순서를 지켜 한 줄로 이어 돌린다).
     ctx.waitUntil(
       (async () => {

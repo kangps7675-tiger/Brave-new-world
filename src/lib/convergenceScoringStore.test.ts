@@ -59,7 +59,7 @@ vi.mock("@/db", () => ({
       all: async (query: unknown) => {
         state.allCalls += 1;
         const text = JSON.stringify(query);
-        if (text.includes("convergence_alert_records")) return state.alertRows;
+        if (text.includes("convergence_server_alert_records")) return state.alertRows;
         if (text.includes("ukmto_incidents")) return state.ukmtoRows;
         if (text.includes("news_stream_snapshots")) return state.snapshotRows;
         return [];
@@ -167,7 +167,7 @@ describe("loadConvergenceAccuracy", () => {
     expect(payload.sources).toMatchObject({ alertsRecorded: 1, eventsConsidered: 1, officialEvents: 1, newsEvents: 0 });
 
     // DDL 4줄 + UPDATE 1줄
-    const updates = state.runs.filter((q) => q.includes("UPDATE convergence_alert_records"));
+    const updates = state.runs.filter((q) => q.includes("UPDATE convergence_server_alert_records"));
     expect(updates).toHaveLength(1);
     expect(updates[0]).toContain("hit");
     expect(updates[0]).toContain("ukmto:u-1");
@@ -178,7 +178,7 @@ describe("loadConvergenceAccuracy", () => {
     const payload = await loadConvergenceAccuracy({ now: NOW });
     expect(payload.summary.misses).toBe(1);
     expect(payload.recent[0]!.state).toBe("miss");
-    expect(state.runs.some((q) => q.includes("UPDATE convergence_alert_records") && q.includes("miss"))).toBe(true);
+    expect(state.runs.some((q) => q.includes("UPDATE convergence_server_alert_records") && q.includes("miss"))).toBe(true);
   });
 
   it("아직 72h 가 지나지 않았고 사건도 없으면 pending — 표에 적지 않는다", async () => {
@@ -186,7 +186,7 @@ describe("loadConvergenceAccuracy", () => {
     const payload = await loadConvergenceAccuracy({ now: NOW });
     expect(payload.summary.pending).toBe(1);
     expect(payload.recent[0]!.state).toBe("pending");
-    expect(state.runs.filter((q) => q.includes("UPDATE convergence_alert_records"))).toHaveLength(0);
+    expect(state.runs.filter((q) => q.includes("UPDATE convergence_server_alert_records"))).toHaveLength(0);
   });
 
   it("이미 적은 결과는 덮어쓰지 않는다 — 지금 사건이 없어도 저장된 hit 를 그대로 보여 준다", async () => {
@@ -207,7 +207,7 @@ describe("loadConvergenceAccuracy", () => {
       state: "hit",
       matchedEvent: { id: "news:old", title: "stored event", distanceKm: 12.3, source: "Wire" },
     });
-    expect(state.runs.filter((q) => q.includes("UPDATE convergence_alert_records"))).toHaveLength(0);
+    expect(state.runs.filter((q) => q.includes("UPDATE convergence_server_alert_records"))).toHaveLength(0);
   });
 
   it("뉴스 스냅샷의 확인된 핀도 사건으로 센다", async () => {
@@ -260,7 +260,7 @@ describe("recordConvergenceAlerts", () => {
   it("발화 보고를 append-only 로 넣고 결과 건수를 돌려준다", async () => {
     const result = await recordConvergenceAlerts([record(), record({ id: "fp-korea-nll:99" })], NOW);
     expect(result).toEqual({ inserted: 2, skipped: 0, failed: 0 });
-    const inserts = state.runs.filter((q) => q.includes("INSERT OR IGNORE INTO convergence_alert_records"));
+    const inserts = state.runs.filter((q) => q.includes("INSERT OR IGNORE INTO convergence_server_alert_records"));
     expect(inserts).toHaveLength(2);
     expect(inserts[0]).toContain("fp-taiwan-strait:99");
   });

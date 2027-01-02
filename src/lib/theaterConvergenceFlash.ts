@@ -33,12 +33,11 @@ import {
   type PreConflictFlashpoint,
   type PreConflictRadarRow,
 } from "@/lib/preConflictConvergence";
-import {
-  pushFlashAlert,
-  type FlashAlert,
-  type FlashAlertInput,
-  type TheaterConvergenceFlashInfo,
-  type TheaterConvergenceTier,
+import type {
+  FlashAlert,
+  FlashAlertInput,
+  TheaterConvergenceFlashInfo,
+  TheaterConvergenceTier,
 } from "@/lib/flashAlert";
 
 /** 3개 독립 축 이상이면 수렴 경보 */
@@ -738,8 +737,8 @@ export function resetTheaterConvergenceMemoryForTests(): void {
  */
 export function emitTheaterConvergenceFlashes(
   snapshot: TheaterConvergenceSnapshot,
-  now: number = Date.now(),
-  push: (input: FlashAlertInput, now: number) => FlashAlert | null = pushFlashAlert,
+  now: number,
+  push: (input: FlashAlertInput, now: number) => FlashAlert | null,
 ): FlashAlert[] {
   const decisions = buildTheaterConvergenceDecisions(snapshot);
   const fired: FlashAlert[] = [];

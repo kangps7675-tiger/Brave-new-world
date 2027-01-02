@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { enforceIpRateLimit, type RateLimitConfig } from "@/lib/apiRateLimit";
 import { NO_STORE_HEADERS, publicCacheHeaders } from "@/lib/httpCacheHeaders";
 import { unavailableConvergenceAccuracy } from "@/lib/convergenceScoring";
-import { parseConvergenceAlertReports } from "@/lib/convergenceAlertReport";
-import { loadConvergenceAccuracy, recordConvergenceAlerts } from "@/lib/convergenceScoringStore";
+import { bearerToken, verifySecretAttempt } from "@/lib/auth/cronAuth";
+import { loadConvergenceAccuracy } from "@/lib/convergenceScoringStore";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /** 누구에게나 같은 표 — 60초 기억·CDN 60초(s-maxage=60, swr=120) */
 const CONVERGENCE_ACCURACY_CDN = publicCacheHeaders({ sMaxAge: 60, swr: 120 });
@@ -16,7 +17,7 @@ const WRITE_RATE: RateLimitConfig = { key: "convergence-accuracy-write", limit: 
 /**
  * GET /api/convergence-accuracy — 수렴 경보 72시간 적중률 (공개 읽기)
  *
- * 전선 수렴 Flash 감시자가 보고한 경보(`convergence_alert_records`)와 이미 모아 둔 무료 사건
+ * 서버가 직접 판정해 기록한 경보(`convergence_server_alert_records`)와 이미 모아 둔 무료 사건
  * (UKMTO 공식 해안 사건 · 좌표가 붙은 확인 뉴스)만으로 「경보 뒤 72시간·600km 안에 실제 사건이
  * 있었나」를 채점해 누적 적중률을 돌려준다.
  *
@@ -48,56 +49,26 @@ export async function GET(request: Request) {
 }
 
 /**
- * POST /api/convergence-accuracy — 수렴 경보 발화 보고 (전선 수렴 Flash 감시자 전용)
- *
- * 본문: `{ alerts: [{ flashpointId, triggeredAt, axes, axisCount, tier }, ...] }` 또는 단일 객체.
- *  - flashpointId 는 알려진 화약고 id 여야 한다. 중심·범위는 서버가 화약고 정의에서 채운다.
- *  - 같은 화약고·같은 6시간 버킷은 `INSERT OR IGNORE` 로 한 건이다(브라우저 수만큼 쌓이지 않는다).
- *  - 잡힌 항목은 `rejected` 에 이유와 함께 돌려준다 — 조용히 버리지 않는다.
+ * POST /api/convergence-accuracy — 인증된 내부 크론이 서버 판정을 시작한다.
+ * 요청 본문의 경보 내용은 사용하지 않는다.
  */
 export async function POST(request: Request) {
   const limited = enforceIpRateLimit(request, WRITE_RATE);
   if (limited) return limited;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid_body" }, { status: 400, headers: NO_STORE_HEADERS });
-  }
-
-  const now = Date.now();
-  const { records, rejected } = parseConvergenceAlertReports(body, now);
-  if (records.length === 0) {
-    return NextResponse.json(
-      { ok: false, error: rejected.length > 0 ? "invalid_report" : "no_alerts", rejected },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
+  const secret = process.env.INGEST_CRON_SECRET?.trim();
+  if (!secret || !verifySecretAttempt(request, "convergence-accuracy-write", bearerToken(request), secret)) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
   try {
-    const result = await recordConvergenceAlerts(records, now);
-    if (result.inserted === 0 && result.skipped === 0 && result.failed > 0) {
-      return NextResponse.json(
-        { ok: false, error: "store_unavailable", received: records.length, rejected },
-        { status: 503, headers: NO_STORE_HEADERS },
-      );
+    const { recordServerConvergence } = await import("@/lib/serverConvergenceRecorder");
+    const result = await recordServerConvergence(new URL(request.url).origin);
+    if (result.failed > 0) {
+      return NextResponse.json({ ...result, ok: false, error: "store_unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
     }
-    return NextResponse.json(
-      {
-        ok: true,
-        received: records.length,
-        inserted: result.inserted,
-        skipped: result.skipped,
-        failed: result.failed,
-        rejected,
-      },
-      { status: 200, headers: NO_STORE_HEADERS },
-    );
+    return NextResponse.json({ ok: true, ...result }, { status: 200, headers: NO_STORE_HEADERS });
   } catch {
-    return NextResponse.json(
-      { ok: false, error: "store_unavailable", received: records.length, rejected },
-      { status: 503, headers: NO_STORE_HEADERS },
-    );
+    return NextResponse.json({ ok: false, error: "recording_unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
   }
 }

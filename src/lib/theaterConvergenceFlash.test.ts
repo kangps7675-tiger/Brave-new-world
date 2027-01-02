@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { latLngToCell } from "h3-js";
+import { emitTheaterConvergenceFlashes } from "@/lib/emitTheaterConvergenceFlashes";
 import type { MilitaryAircraft } from "@/data/geoTypes";
 import { isEnergyFlashSignal } from "@/lib/energyFlashGate";
 import {
@@ -28,7 +29,6 @@ import {
   buildTheaterConvergenceDecisions,
   canEmitTheaterConvergence,
   collectTheaterAxisHits,
-  emitTheaterConvergenceFlashes,
   rememberTheaterConvergence,
   resetTheaterConvergenceMemoryForTests,
   theaterConvergenceFlashInput,
