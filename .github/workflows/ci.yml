@@ -47,6 +47,9 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit --pretty false
 
+      - name: Worker typecheck
+        run: npx tsc --noEmit --pretty false -p workers/cron-ingest/tsconfig.json
+
       - name: Security guard (fail-open 인증·시크릿 하드코딩)
         run: npm run verify:security
 

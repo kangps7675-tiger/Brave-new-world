@@ -54,7 +54,9 @@ describe("signServiceAccountJwt", () => {
       true,
       ["sign", "verify"],
     )) as CryptoKeyPair;
-    const pem = toPem(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+    const exported = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
+    if (!(exported instanceof ArrayBuffer)) throw new Error("PKCS#8 내보내기 결과가 ArrayBuffer가 아닙니다");
+    const pem = toPem(exported);
     const jwt = await signServiceAccountJwt(
       {
         projectId: "cv-app",
