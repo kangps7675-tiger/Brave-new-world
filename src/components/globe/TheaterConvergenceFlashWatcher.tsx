@@ -5,10 +5,8 @@ import { useMobileFlashBlocked } from "@/hooks/useMobileFlashBlocked";
 import type { ArrivalItem } from "@/lib/arrivalWatch";
 import { emptyPrepositioningSnapshot } from "@/lib/militaryPrepositioning";
 import type { NewsStreamItem } from "@/lib/news/types";
-import {
-  emitTheaterConvergenceFlashes,
-  type TheaterConvergenceSnapshot,
-} from "@/lib/theaterConvergenceFlash";
+import { emitTheaterConvergenceFlashes } from "@/lib/emitTheaterConvergenceFlashes";
+import type { TheaterConvergenceSnapshot } from "@/lib/theaterConvergenceFlash";
 import { loadTheaterConvergenceFeeds } from "./hooks/usePreConflictConvergence";
 import { visibleInterval } from "@/lib/visibleInterval";
 
