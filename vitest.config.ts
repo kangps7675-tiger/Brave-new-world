@@ -12,6 +12,7 @@ export default defineConfig({
       "src/**/*.test.ts",
       "src/**/*.test.tsx",
       "workers/cron-ingest/src/adsb.test.ts",
+      "workers/cron-ingest/src/convergenceRecorder.test.ts",
       "workers/cron-ingest/src/adsbDiagnostics.test.ts",
       "workers/cron-ingest/src/adsbMilRapid.test.ts",
       "workers/cron-ingest/src/ais.hubs.test.ts",

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PRECONFLICT_FLASHPOINTS } from "@/lib/preConflictConvergence";
 import {
   buildConvergenceAccuracyPayload,
   scoreConvergenceAlert,
@@ -10,20 +9,22 @@ import {
 /**
  * /api/convergence-accuracy
  *  - GET: 200 · CDN 60초 · 기록 0건이면 collecting · hitRate null · 저장소 실패는 503 no-store.
- *  - POST: 수렴 경보 발화 보고를 검증해 저장 — 잘못된 보고는 400 + rejected, 저장 실패는 503.
+ *  - POST: 인증된 내부 요청만 서버 판정을 시작한다.
  *  - 한 IP 분당 30회 초과는 429(읽기·쓰기 다른 키).
  */
 
-const loadConvergenceAccuracy = vi.fn();
-const recordConvergenceAlerts = vi.fn();
+const loadConvergenceAccuracy = vi.hoisted(() => vi.fn());
+const recordServerConvergence = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/convergenceScoringStore", () => ({
   loadConvergenceAccuracy: (...args: unknown[]) => loadConvergenceAccuracy(...args),
-  recordConvergenceAlerts: (...args: unknown[]) => recordConvergenceAlerts(...args),
+}));
+
+vi.mock("@/lib/serverConvergenceRecorder", () => ({
+  recordServerConvergence: (...args: unknown[]) => recordServerConvergence(...args),
 }));
 
 const NOW = Date.parse("2026-12-26T12:00:00Z");
-const FP_ID = PRECONFLICT_FLASHPOINTS[0]!.id;
 
 function livePayload(): ConvergenceAccuracyPayload {
   const caseHit = scoreConvergenceAlert(
@@ -67,16 +68,20 @@ function get(qs = "", ip = "203.0.113.30"): Request {
   });
 }
 
-function post(body: unknown, ip = "203.0.113.40"): Request {
+function post(authorization?: string, ip = "203.0.113.40"): Request {
+  const headers: Record<string, string> = { "content-type": "application/json", "x-forwarded-for": ip };
+  if (authorization) headers.authorization = authorization;
   return new Request("https://crosscheckglobe.com/api/convergence-accuracy", {
     method: "POST",
-    headers: { "content-type": "application/json", "x-forwarded-for": ip },
-    body: typeof body === "string" ? body : JSON.stringify(body),
+    headers,
+    body: JSON.stringify({ alerts: [{ flashpointId: "forged", axisCount: 12 }] }),
   });
 }
 
 async function freshRoute() {
   vi.resetModules();
+  const auth = await import("@/lib/auth/cronAuth");
+  auth.__resetAuthThrottleForTests();
   const rate = await import("@/lib/apiRateLimit");
   rate.__resetRateLimitBucketsForTests();
   return import("./route");
@@ -84,13 +89,15 @@ async function freshRoute() {
 
 beforeEach(() => {
   loadConvergenceAccuracy.mockReset();
-  recordConvergenceAlerts.mockReset();
+  recordServerConvergence.mockReset();
   loadConvergenceAccuracy.mockResolvedValue(livePayload());
-  recordConvergenceAlerts.mockResolvedValue({ inserted: 1, skipped: 0, failed: 0 });
+  recordServerConvergence.mockResolvedValue({ detected: 1, inserted: 1, skipped: 0, failed: 0, successfulFeeds: 15, failedFeeds: 0 });
+  vi.stubEnv("INGEST_CRON_SECRET", "test-internal");
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("GET /api/convergence-accuracy", () => {
@@ -159,70 +166,41 @@ describe("GET /api/convergence-accuracy", () => {
 });
 
 describe("POST /api/convergence-accuracy", () => {
-  it("울린 수렴 경보 보고를 검증해 저장하고 결과를 돌려준다 (no-store)", async () => {
+  it.each([undefined, "Bearer wrong"])("인증 없는 요청과 잘못된 인증은 401 (%s)", async (authorization) => {
     const { POST } = await freshRoute();
-    const res = await POST(
-      post({
-        alerts: [
-          {
-            flashpointId: FP_ID,
-            triggeredAt: Date.now() - 60_000,
-            axisCount: 3,
-            axes: ["항공·해상", "예측시장", "공식발표"],
-            // 클라이언트가 보낸 좌표는 무시돼야 한다
-            center: { lat: 0, lng: 0 },
-          },
-        ],
-      }),
-    );
+    const res = await POST(post(authorization));
+    expect(res.status).toBe(401);
+    expect(recordServerConvergence).not.toHaveBeenCalled();
+  });
+
+  it("시크릿이 없으면 개발 환경에서도 거부한다", async () => {
+    vi.stubEnv("INGEST_CRON_SECRET", "");
+    vi.stubEnv("NODE_ENV", "development");
+    const { POST } = await freshRoute();
+    expect((await POST(post("Bearer anything"))).status).toBe(401);
+    expect(recordServerConvergence).not.toHaveBeenCalled();
+  });
+
+  it("인증된 요청은 본문을 쓰지 않고 서버에서 판정한다", async () => {
+    const { POST } = await freshRoute();
+    const res = await POST(post("Bearer test-internal"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control") ?? "").toContain("no-store");
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(body).toMatchObject({ ok: true, received: 1, inserted: 1, skipped: 0, failed: 0 });
-    expect(recordConvergenceAlerts).toHaveBeenCalledTimes(1);
-    const [records, now] = recordConvergenceAlerts.mock.calls[0] as [Array<Record<string, unknown>>, number];
-    expect(records).toHaveLength(1);
-    expect(records[0]!.flashpointId).toBe(FP_ID);
-    expect(records[0]!.centerLat).toBe(PRECONFLICT_FLASHPOINTS[0]!.lat);
-    expect(typeof now).toBe("number");
+    expect(await res.json()).toMatchObject({ ok: true, detected: 1, inserted: 1 });
+    expect(recordServerConvergence).toHaveBeenCalledExactlyOnceWith("https://crosscheckglobe.com");
   });
 
-  it("알 수 없는 화약고·축 부족 보고는 400 invalid_report + rejected", async () => {
+  it("일부 저장 실패와 서버 예외는 503", async () => {
     const { POST } = await freshRoute();
-    const res = await POST(
-      post({ alerts: [{ flashpointId: "fp-nowhere", triggeredAt: Date.now() - 1000, axisCount: 3 }] }),
-    );
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { ok: boolean; error: string; rejected: Array<{ reason: string }> };
-    expect(body.ok).toBe(false);
-    expect(body.error).toBe("invalid_report");
-    expect(body.rejected[0]!.reason).toBe("unknown_flashpoint");
-    expect(recordConvergenceAlerts).not.toHaveBeenCalled();
+    recordServerConvergence.mockResolvedValueOnce({ detected: 2, inserted: 1, skipped: 0, failed: 1 });
+    expect((await POST(post("Bearer test-internal"))).status).toBe(503);
+    recordServerConvergence.mockRejectedValueOnce(new Error("boom"));
+    expect((await POST(post("Bearer test-internal"))).status).toBe(503);
   });
 
-  it("빈 alerts 는 400 no_alerts, 깨진 JSON 은 400 invalid_body", async () => {
+  it("쓰기 요청도 한 IP 분당 30회를 넘기면 429", async () => {
     const { POST } = await freshRoute();
-    const empty = await POST(post({ alerts: [] }, "203.0.113.41"));
-    expect(empty.status).toBe(400);
-    expect(((await empty.json()) as { error: string }).error).toBe("no_alerts");
-
-    const broken = await POST(post("{not-json", "203.0.113.42"));
-    expect(broken.status).toBe(400);
-    expect(((await broken.json()) as { error: string }).error).toBe("invalid_body");
-  });
-
-  it("저장소 실패는 503 store_unavailable", async () => {
-    recordConvergenceAlerts.mockResolvedValue({ inserted: 0, skipped: 0, failed: 1 });
-    const { POST } = await freshRoute();
-    const res = await POST(post({ flashpointId: FP_ID, triggeredAt: Date.now() - 1000, axisCount: 3, axes: ["a", "b", "c"] }));
-    expect(res.status).toBe(503);
-    expect(((await res.json()) as { error: string }).error).toBe("store_unavailable");
-  });
-
-  it("저장소가 예외를 던져도 503 store_unavailable", async () => {
-    recordConvergenceAlerts.mockRejectedValue(new Error("boom"));
-    const { POST } = await freshRoute();
-    const res = await POST(post({ flashpointId: FP_ID, triggeredAt: Date.now() - 1000, axisCount: 3, axes: ["a", "b", "c"] }));
-    expect(res.status).toBe(503);
+    for (let i = 0; i < 30; i++) expect((await POST(post())).status).toBe(401);
+    expect((await POST(post())).status).toBe(429);
   });
 });

@@ -2,14 +2,15 @@
  * 수렴 경보 72시간 적중 채점 저장소 — D1 읽기·쓰기.
  *
  * 쓰기 두 곳
- *  1) `recordConvergenceAlerts`: 전선 수렴 Flash 감시자가 울린 경보를 POST 로 받아 한 번만 쌓는다(append-only).
+ *  1) `recordConvergenceAlerts`: 서버가 직접 판정한 경보를 한 번만 쌓는다(append-only).
  *     같은 화약고·같은 6시간 버킷은 `INSERT OR IGNORE` 로 한 건이다.
  *  2) `loadConvergenceAccuracy`: 읽을 때 아직 채점 전인 경보를 현재 사건 목록으로 채점해
  *     확정된 결과(hit · miss · 적중 근거 사건)를 그 줄에 처음 한 번만 적는다.
  *     이미 적은 결과는 다시 덮어쓰지 않는다.
  *
  * 읽는 것(추가 유료 API 0원)
- *  - `convergence_alert_records` — 이 모듈이 쓰는 새 표(0071)
+ *  - `convergence_server_alert_records` — 서버가 기록한 경보(0073)
+ *  - 기존 브라우저 보고는 convergence_alert_records(0071)에 보존하고 공개 표본에서 제외한다.
  *  - `ukmto_incidents` — 1차 공식 해상 사건 (lat·lng·발생 시각)
  *  - `news_stream_snapshots` — 지도 핀 좌표가 붙은 hero·flashHeroes (확인·Tier 1 만 자격)
  *
@@ -24,6 +25,7 @@ import { getDb } from "@/db";
 import {
   CONVERGENCE_ACCURACY_DEFAULT_LIMIT,
   CONVERGENCE_SCORING_ALGO_VERSION,
+  CONVERGENCE_ALERT_BUCKET_MS,
   buildConvergenceAccuracyPayload,
   normalizeConvergenceAccuracyLimit,
   scoreConvergenceAlerts,
@@ -49,7 +51,7 @@ export const CONVERGENCE_ALERT_READ_ROWS = 500;
 const UKMTO_EVENT_ROWS = 400;
 const NEWS_SNAPSHOT_ROWS = 60;
 
-const CONVERGENCE_ALERT_DDL = `CREATE TABLE IF NOT EXISTS convergence_alert_records (
+const CONVERGENCE_ALERT_DDL = `CREATE TABLE IF NOT EXISTS convergence_server_alert_records (
   id TEXT PRIMARY KEY NOT NULL,
   flashpoint_id TEXT NOT NULL,
   triggered_at INTEGER NOT NULL,
@@ -79,13 +81,13 @@ async function ensureTables(): Promise<void> {
       const db = await getDb();
       await db.run(sql.raw(CONVERGENCE_ALERT_DDL));
       await db.run(
-        sql.raw(`CREATE INDEX IF NOT EXISTS idx_car_triggered ON convergence_alert_records (triggered_at)`),
+        sql.raw(`CREATE INDEX IF NOT EXISTS idx_csar_triggered ON convergence_server_alert_records (triggered_at)`),
       );
       await db.run(
-        sql.raw(`CREATE INDEX IF NOT EXISTS idx_car_outcome ON convergence_alert_records (outcome, triggered_at)`),
+        sql.raw(`CREATE INDEX IF NOT EXISTS idx_csar_outcome ON convergence_server_alert_records (outcome, triggered_at)`),
       );
       await db.run(
-        sql.raw(`CREATE INDEX IF NOT EXISTS idx_car_flashpoint ON convergence_alert_records (flashpoint_id, triggered_at)`),
+        sql.raw(`CREATE INDEX IF NOT EXISTS idx_csar_flashpoint ON convergence_server_alert_records (flashpoint_id, triggered_at)`),
       );
     })().catch((error) => {
       tableReady = null;
@@ -202,13 +204,18 @@ export async function recordConvergenceAlerts(
     for (const rec of records) {
       try {
         const res = await db.run(sql`
-          INSERT OR IGNORE INTO convergence_alert_records
+          INSERT OR IGNORE INTO convergence_server_alert_records
             (id, flashpoint_id, triggered_at, center_lat, center_lng, bounds_json, axes_json,
              axis_count, tier, algo_version, recorded_at)
-          VALUES
-            (${rec.id}, ${rec.flashpointId}, ${rec.triggeredAt}, ${rec.centerLat}, ${rec.centerLng},
+          SELECT
+             ${rec.id}, ${rec.flashpointId}, ${rec.triggeredAt}, ${rec.centerLat}, ${rec.centerLng},
              ${rec.bounds ? JSON.stringify(rec.bounds) : null}, ${JSON.stringify(rec.axes)},
-             ${rec.axisCount}, ${rec.tier}, ${CONVERGENCE_SCORING_ALGO_VERSION}, ${recordedAt})
+             ${rec.axisCount}, ${rec.tier}, ${CONVERGENCE_SCORING_ALGO_VERSION}, ${recordedAt}
+          WHERE NOT EXISTS (
+            SELECT 1 FROM convergence_server_alert_records
+            WHERE flashpoint_id = ${rec.flashpointId}
+              AND triggered_at > ${rec.triggeredAt - CONVERGENCE_ALERT_BUCKET_MS}
+          )
         `);
         const changes = (res as { meta?: { changes?: number } } | undefined)?.meta?.changes;
         if (typeof changes === "number" && changes > 0) inserted += 1;
@@ -288,7 +295,7 @@ export async function loadConvergenceAccuracy(
       SELECT id, flashpoint_id, triggered_at, center_lat, center_lng, bounds_json, axes_json,
              axis_count, tier, outcome, outcome_event_id, outcome_event_title, outcome_event_at,
              outcome_distance_km, outcome_event_source, outcome_event_url, outcome_at
-      FROM convergence_alert_records
+      FROM convergence_server_alert_records
       ORDER BY triggered_at DESC
       LIMIT ${CONVERGENCE_ALERT_READ_ROWS}
     `);
@@ -344,7 +351,7 @@ export async function loadConvergenceAccuracy(
       for (const c of toPersist.slice(0, 100)) {
         try {
           await db.run(sql`
-            UPDATE convergence_alert_records
+            UPDATE convergence_server_alert_records
             SET outcome = ${c.state},
                 outcome_event_id = ${c.matchedEvent?.id ?? null},
                 outcome_event_title = ${c.matchedEvent?.title ?? null},
