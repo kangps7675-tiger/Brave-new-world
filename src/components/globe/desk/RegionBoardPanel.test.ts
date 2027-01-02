@@ -22,9 +22,9 @@ describe("RegionBoardPanel", () => {
     expect(html).toContain("대사관·여행경보 · 준비 중");
   });
 
-  it("권역 칩이 일곱 개 서고 영어 화면은 영어 이름을 쓴다", () => {
+  it("권역 칩이 다섯 개 서고 영어 화면은 영어 이름을 쓴다", () => {
     const html = renderToStaticMarkup(createElement(RegionBoardPanel, { en: true, items: [] }));
-    expect(html.match(/data-region-chip=/g)?.length).toBe(7);
+    expect(html.match(/data-region-chip=/g)?.length).toBe(5);
     expect(html).toContain("Gulf · Israel");
   });
 
