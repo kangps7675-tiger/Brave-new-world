@@ -42,12 +42,11 @@ describe("헤더·주소", () => {
     expect(h["x-rapidapi-key"]).toBeUndefined();
   });
 
-  it("뷰포트 주소: RapidAPI 호스트 + 끝 슬래시, 반경은 250NM 이하", () => {
+  it("RapidAPI 키는 지역 조회에 쓰지 않고 adsb.lol 로 간다 (전 세계 군용기 전용)", () => {
     vi.stubEnv("ADSBEXCHANGE_API_KEY", RAPID);
     const r = civilianTrafficUrl(26.6, 56.7, 100);
-    expect(r.source).toBe("adsbx");
-    expect(r.url).toBe(`https://${ADSBX_RAPIDAPI_HOST}/v2/lat/26.6/lon/56.7/dist/100/`);
-    expect(civilianTrafficUrl(26.6, 56.7, 900).url).toContain("/dist/250/");
+    expect(r).toEqual(adsbLolTrafficUrl(26.6, 56.7, 100));
+    expect(r.url).not.toContain(ADSBX_RAPIDAPI_HOST);
   });
 
   it("게이트웨이 키·키 없음은 예전 주소", () => {

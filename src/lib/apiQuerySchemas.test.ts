@@ -77,11 +77,11 @@ describe("apiQuerySchemas", () => {
     }
   });
 
-  it("clamps adsb-mil max default", () => {
+  it("adsb-mil max 를 안 주면 있는 대로(10,000) 싣는다", () => {
     const result = parseSearchParams(new URLSearchParams({ live: "1" }), adsbMilQuerySchema);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.data.max).toBe(400);
+      expect(result.data.max).toBe(10_000);
       expect(result.data.live).toBe(true);
     }
   });

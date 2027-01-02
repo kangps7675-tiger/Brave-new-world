@@ -389,7 +389,7 @@ export async function readAdsbFromD1(options: {
     // 최신 N행만 읽고 자르면, 마지막 틱이 한 지역(예: 보강 수집 3곳)만 담았을 때
     // 그 지역만 남고 다른 지역 행은 신선도 안에 있는데도 통째로 빠졌다.
     // 신선도 창 전체(＋여유분)를 읽고 나중에 위경도로 고르게 추린다.
-    const candidateLimit = Math.min(Math.max(options.max * 3, 2_500), 9_000);
+    const candidateLimit = Math.min(Math.max(options.max * 3, 2_500), 10_000);
     const whereFor = (cutoffIso: string) => {
       const modeFilter = eq(adsbAircraft.mode, options.mode);
       const freshFilter = gte(adsbAircraft.ingestedAt, cutoffIso);
@@ -415,7 +415,9 @@ export async function readAdsbFromD1(options: {
     if (rows.length === 0) rows = await load(ADSB_D1_STALE_FALLBACK_MS);
     if (rows.length === 0) return null;
 
-    const picked = hasBbox ? rows.slice(0, options.max) : selectWorldwideAdsbRows(rows, options.max);
+    // 군용기는 격자로 솎지 않는다(있는 대로). 민항만 전 세계에 고르게 뽑는다.
+    const picked =
+      hasBbox || options.mode === "mil" ? rows.slice(0, options.max) : selectWorldwideAdsbRows(rows, options.max);
     const aircraft = picked.map(rowToAircraft);
     if (aircraft.length === 0) return null;
     // 항공기 payload의 timestamp는 관측 시각, 행의 ingestedAt은 수집 시각이다.

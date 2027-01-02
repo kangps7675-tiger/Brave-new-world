@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const milMax = Math.min(800, Math.max(50, Number(searchParams.get("milMax") || 400)));
+  const milMax = Math.min(10_000, Math.max(50, Number(searchParams.get("milMax") || 10_000)));
   const civPerHub = Math.min(120, Math.max(20, Number(searchParams.get("civPerHub") || 80)));
   const skipCiv = searchParams.get("skipCiv") === "1";
 

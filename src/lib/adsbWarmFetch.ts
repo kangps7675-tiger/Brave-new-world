@@ -57,7 +57,7 @@ function milUrl(): { url: string; source: "adsbx" | "adsb.lol" } {
   return { url: ADSB_LOL_MIL_URL, source: "adsb.lol" };
 }
 
-export async function fetchAdsbMilitary(max = 400): Promise<{
+export async function fetchAdsbMilitary(max = 10_000): Promise<{
   aircraft: TrackedAircraft[];
   provider: string;
   error?: string;
@@ -100,7 +100,7 @@ export async function fetchAdsbMilitary(max = 400): Promise<{
         if (!item) continue;
         all.push(item);
       }
-      const aircraft = thinWorldwide(all, { cellDeg: 10, perCell: 40, max });
+      const aircraft = all.slice(0, max);
       return { aircraft, provider: source, ...(capped ? { capped: true } : {}) };
     } catch (error) {
       lastError = error instanceof Error ? error.message : "mil fetch failed";
@@ -139,7 +139,7 @@ export async function fetchAdsbCivilianHubs(options?: {
       : allHubs;
   const apiKey = getAdsbApiKey();
   // RapidAPI 요금제는 호출 수 한도가 있고 /all 도 없다 — 격자(허브) 폴링은 무료 ODbL 소스(adsb.lol)로 하고,
-  // RapidAPI 키는 사용자가 보는 뷰포트·군용기 조회에만 쓴다.
+  // RapidAPI 키는 전 세계 군용기 조회에만 쓴다.
   const rapid = isRapidApiKey(apiKey);
 
   let capped = false;
