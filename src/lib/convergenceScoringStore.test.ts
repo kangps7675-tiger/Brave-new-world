@@ -13,6 +13,8 @@ import type { ConvergenceAlertRecord } from "./convergenceAlertReport";
  *  - D1을 못 읽으면 unavailable(ok:false) — 「0건」과 섞지 않는다.
  *  - 확정 결과(hit·miss)는 처음 한 번만 UPDATE 로 적고, 이미 적은 결과는 덮어쓰지 않는다.
  *    단 규칙 v1로 굳은 hit 가 v2(권역 안·주제·실제 사건)를 못 넘으면 읽을 때 다시 채점해 바꾼다.
+ *  - 사건 수집(크론)이 경보의 72시간 창을 덮지 못했으면 unscored — 적중률의 분자·분모에서 빼고 저장하지 않는다.
+ *  - 사건은 크론이 쌓은 기록장에서 읽는다(스냅샷에서 사라진 사건도 채점에 쓴다).
  *  - 60초 기억.
  */
 
@@ -40,6 +42,8 @@ const NOW = Date.parse("2026-12-26T12:00:00Z");
 const HOUR = 3_600_000;
 
 const state = vi.hoisted(() => ({
+  captureRuns: [] as number[],
+  loggedRows: [] as Array<Record<string, unknown>>,
   alertRows: [] as AlertDbRow[],
   ukmtoRows: [] as Array<Record<string, unknown>>,
   snapshotRows: [] as Array<Record<string, unknown>>,
@@ -60,6 +64,9 @@ vi.mock("@/db", () => ({
       all: async (query: unknown) => {
         state.allCalls += 1;
         const text = JSON.stringify(query);
+        if (text.includes("MIN(at)")) return [{ at: state.captureRuns[0] ?? null }];
+        if (text.includes("convergence_capture_runs")) return state.captureRuns.map((at) => ({ at }));
+        if (text.includes("convergence_followup_events")) return state.loggedRows;
         if (text.includes("convergence_server_alert_records")) return state.alertRows;
         if (text.includes("ukmto_incidents")) return state.ukmtoRows;
         if (text.includes("news_stream_snapshots")) return state.snapshotRows;
@@ -107,7 +114,16 @@ function record(over: Partial<ConvergenceAlertRecord> = {}): ConvergenceAlertRec
   };
 }
 
+/** 10분마다 끊김 없이 돈 수집 기록 — 어떤 경보의 창이든 덮는다 */
+function continuousRuns(fromMs: number, toMs: number): number[] {
+  const out: number[] = [];
+  for (let t = fromMs; t <= toMs; t += 10 * 60_000) out.push(t);
+  return out;
+}
+
 beforeEach(() => {
+  state.captureRuns = continuousRuns(NOW - 240 * HOUR, NOW);
+  state.loggedRows = [];
   state.alertRows = [];
   state.ukmtoRows = [];
   state.snapshotRows = [];
@@ -312,6 +328,106 @@ describe("loadConvergenceAccuracy", () => {
     ];
     const payload = await loadConvergenceAccuracy({ now: NOW });
     expect(payload.recent[0]).toMatchObject({ state: "hit", matchedEvent: { id: "ukmto:in-box", distanceKm: 0 } });
+  });
+
+  it("사건 수집이 창을 덮지 못한 경보는 unscored — 적중률 분모에서 빼고 표에 적지 않는다", async () => {
+    // 수집 기록이 없다 = 이 경보 때는 사건을 쌓은 적이 없다
+    state.captureRuns = [];
+    state.alertRows = [alertRow({ triggered_at: NOW - 100 * HOUR })];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.recent[0]).toMatchObject({ state: "unscored" });
+    expect(payload.summary).toMatchObject({ misses: 0, hits: 0, unscored: 1, resolved: 0, hitRate: null });
+    expect(state.runs.filter((q) => q.includes("UPDATE convergence_server_alert_records"))).toHaveLength(0);
+  });
+
+  it("수집이 경보보다 늦게 시작했으면 옛 경보는 미적중이 아니라 unscored", async () => {
+    const alertAt = NOW - 100 * HOUR;
+    state.captureRuns = continuousRuns(alertAt + 30 * HOUR, NOW);
+    state.alertRows = [alertRow({ triggered_at: alertAt })];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.recent[0]!.state).toBe("unscored");
+    expect(payload.sources.captureSince).toBe(new Date(alertAt + 30 * HOUR).toISOString());
+  });
+
+  it("창 안에 수집이 90분 넘게 끊겼으면 unscored, 덮였으면 miss", async () => {
+    const alertAt = NOW - 100 * HOUR;
+    const gapped = continuousRuns(alertAt - HOUR, NOW).filter(
+      (r) => r < alertAt + 20 * HOUR || r > alertAt + 24 * HOUR,
+    );
+    state.captureRuns = gapped;
+    state.alertRows = [alertRow({ triggered_at: alertAt })];
+    expect((await loadConvergenceAccuracy({ now: NOW })).recent[0]!.state).toBe("unscored");
+    __resetConvergenceScoringCacheForTests();
+    state.captureRuns = continuousRuns(alertAt - HOUR, NOW);
+    expect((await loadConvergenceAccuracy({ now: NOW })).recent[0]!.state).toBe("miss");
+  });
+
+  it("v1 때 적힌 miss 도 수집 범위 밖이면 unscored 로 본다(표는 고치지 않는다)", async () => {
+    state.captureRuns = [];
+    state.alertRows = [alertRow({ triggered_at: NOW - 100 * HOUR, outcome: "miss", outcome_at: NOW - 20 * HOUR })];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.recent[0]!.state).toBe("unscored");
+    expect(payload.summary.misses).toBe(0);
+    expect(state.runs.filter((q) => q.includes("UPDATE convergence_server_alert_records"))).toHaveLength(0);
+  });
+
+  it("72시간이 지나도 마지막 수집이 오는 90분은 기다린다 — 그 안에는 pending, 지나면 miss", async () => {
+    state.alertRows = [alertRow({ triggered_at: NOW - 72 * HOUR - 30 * 60_000 })];
+    expect((await loadConvergenceAccuracy({ now: NOW })).recent[0]!.state).toBe("pending");
+    __resetConvergenceScoringCacheForTests();
+    state.alertRows = [alertRow({ triggered_at: NOW - 72 * HOUR - 100 * 60_000 })];
+    expect((await loadConvergenceAccuracy({ now: NOW })).recent[0]!.state).toBe("miss");
+  });
+
+  it("스냅샷에서 사라진 사건도 기록장에서 읽어 적중으로 채점한다", async () => {
+    state.alertRows = [alertRow({ triggered_at: NOW - 100 * HOUR })];
+    state.loggedRows = [
+      {
+        id: "news:logged-1",
+        at: NOW - 80 * HOUR,
+        lat: 24.6,
+        lng: 119.4,
+        title: "중국군, 대만 해안경비함 공격 — 대만해협서 2명 사망",
+        topic_text: "Chinese warship fires on Taiwan coast guard vessel in Taiwan Strait, two killed 중국군, 대만 해안경비함 공격 — 대만해협서 2명 사망",
+        source_tier: 1,
+        verified: 1,
+        confirmed: 1,
+        kind: "kinetic",
+        source_label: "Wire",
+        url: "https://example.com/logged",
+      },
+    ];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.recent[0]).toMatchObject({
+      state: "hit",
+      matchedEvent: { id: "news:logged-1", kind: "kinetic", distanceKm: 0 },
+    });
+    expect(payload.sources).toMatchObject({ loggedEvents: 1 });
+    expect(payload.sources.captureRuns).toBeGreaterThan(100);
+    expect(payload.summary).toMatchObject({ hits: 1, hitsKinetic: 1, hitsShowOfForce: 0 });
+  });
+
+  it("무력 시위(훈련)만 기록장에 있어도 적중이고 종류가 show-of-force 로 센다", async () => {
+    state.alertRows = [alertRow({ triggered_at: NOW - 100 * HOUR })];
+    state.loggedRows = [
+      {
+        id: "news:drill-1",
+        at: NOW - 80 * HOUR,
+        lat: 24.6,
+        lng: 119.7,
+        title: "PLA conducts large drills near Taiwan Strait",
+        topic_text: "PLA conducts large drills near Taiwan Strait",
+        source_tier: 1,
+        verified: 1,
+        confirmed: 0,
+        kind: "show-of-force",
+        source_label: "Wire",
+        url: null,
+      },
+    ];
+    const payload = await loadConvergenceAccuracy({ now: NOW });
+    expect(payload.recent[0]).toMatchObject({ state: "hit", matchedEvent: { kind: "show-of-force" } });
+    expect(payload.summary).toMatchObject({ hits: 1, hitsKinetic: 0, hitsShowOfForce: 1 });
   });
 
   it("D1을 못 읽으면 unavailable · ok:false (0건과 섞지 않는다)", async () => {
