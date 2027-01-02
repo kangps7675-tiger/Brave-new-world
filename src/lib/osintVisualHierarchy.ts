@@ -790,6 +790,15 @@ export const OSINT_LAYER_ITEMS: readonly OsintLayerItem[] = [
     observePreset: true,
   },
   {
+    id: "reported-strike-map",
+    prefKey: "showReportedStrikeMap",
+    group: "military",
+    ko: "발사·표적 지도",
+    en: "Reported launch–target map",
+    shape: "dot",
+    color: M,
+  },
+  {
     id: "intel",
     prefKey: "showIntelHotspots",
     group: "military",

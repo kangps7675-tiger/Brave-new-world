@@ -11,6 +11,11 @@ import { BriefCardDownloadButton } from "@/components/globe/BriefCardDownloadBut
 import { ShockwaveLinksCard } from "@/components/globe/ShockwaveLinksCard";
 import { OpsWeatherLine } from "@/components/globe/OpsWeatherLine";
 import type { BriefCardInput } from "@/lib/briefCardCanvas";
+import type { NewsStreamItem } from "@/lib/news/types";
+import { RelatedBreakingNews } from "@/components/globe/RelatedBreakingNews";
+import { EvidenceBreakdown } from "@/components/globe/EvidenceBreakdown";
+import { anchorFromStackItem } from "@/lib/relatedBreakingNews";
+import { buildEvidenceBreakdown } from "@/lib/crossCheck/evidenceBreakdown";
 import { extractShockwaveKeywords } from "@/lib/shockwaveLinks";
 import type { StackItem } from "@/lib/incidentStack/build";
 import { FlashVideoChips } from "@/components/globe/FlashVideoChips";
@@ -128,6 +133,7 @@ export function FlashNoteReportModal({
   verdict,
   polledDocs = [],
   officialVideos = [],
+  newsPool = [],
   onClose,
   onOpenOriginal,
   onOpenDossier,
@@ -137,6 +143,11 @@ export function FlashNoteReportModal({
   verdict: FlashVerdictBundle;
   /** 이미 받아 둔 자동 수집 공식 문서 — 있으면 1차 발표 근거로 붙는다 */
   polledDocs?: readonly PolledDoc[];
+  /**
+   * 관련 속보 매칭에 쓰는 이미 받아 둔 뉴스 풀 — 없으면 «관련 속보 없음»을 그대로 보여 준다.
+   * 새 조회·번역·AI 호출은 없다.
+   */
+  newsPool?: readonly NewsStreamItem[];
   /** 이 속보에 붙는 확인된 공식 공개(DVIDS) 영상 — 맨 위에서 바로 재생한다 */
   officialVideos?: readonly OfficialVideo[];
   onClose: () => void;
@@ -187,6 +198,19 @@ export function FlashNoteReportModal({
   const note = useMemo(
     () => buildFlashNote({ item, verdict, claim, evidence, en }),
     [item, verdict, claim, evidence, en],
+  );
+  const relatedAnchor = useMemo(() => anchorFromStackItem(item), [item]);
+  const evidenceBreakdown = useMemo(
+    () =>
+      buildEvidenceBreakdown({
+        anchorTitle: item.titleEn?.trim() || item.title,
+        anchorTitleKo: item.title,
+        anchorDetail: item.detailEn || item.detail,
+        info: verdict.info,
+        articles: verdict.articles,
+        en,
+      }),
+    [item, verdict, en],
   );
 
   const sections = coreOnly ? coreNoteSections(note) : note.sections;
@@ -351,6 +375,15 @@ export function FlashNoteReportModal({
               />
             </div>
           ) : null}
+          {/* 관련 속보 — 이 속보와 고유 낱말·좌표가 겹치는 기사만. 없으면 «관련 속보 없음» */}
+          <RelatedBreakingNews
+            anchor={relatedAnchor}
+            pool={newsPool}
+            en={en}
+            className="mb-4"
+          />
+          {/* 교차근거 뜯어보기 — 출처 한 줄씩 일치·차이·미확인을 나란히 */}
+          <EvidenceBreakdown en={en} breakdown={evidenceBreakdown} className="mb-4" />
           {sections.map((section) => (
             <section key={section.id} aria-label={section.title} data-flash-note-section={section.id} className="mb-4">
               <h3 className="border-b pb-1 font-parchment text-[16px] font-semibold" style={{ color: INK, borderColor: INK }}>

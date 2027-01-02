@@ -668,3 +668,65 @@ export function resolveImpactPlace(
   if (best && best.score >= 2) return best.occ.hit;
   return fallback;
 }
+
+/**
+ * «발사한 쪽» 지명 — 글에 출처 문법이 분명할 때만 돌려준다(보고서 지도용).
+ *
+ * 규칙(어느 나라든 같다):
+ *  - 영어: 지명 앞 «from / by / launched from / fired from» 또는 지명 바로 뒤 «launched / fired / struck …»
+ *    («was/were attacked» 같은 수동태는 출처가 아니다)
+ *  - 한국어: 지명 뒤 주격·화제 조사(이/가/은/는) 또는 «에서/로부터» + 발사·공격 동사,
+ *    «당했다/피격» 같은 피동 표현이 붙으면 출처가 아니다
+ * 확실한 신호(점수 2 이상)가 없으면 null — 원점을 지어내지 않는다.
+ */
+export type OriginPlaceHit = {
+  label: string;
+  lat: number;
+  lng: number;
+  /** 출처 문법 점수 (2 이상일 때만 반환) */
+  score: number;
+};
+
+const ORIGIN_BEFORE_EN =
+  /\b(?:launched from|fired from|launched by|fired by|from|by|out of)\s+(?:the\s+)?(?:(?!(?:in|on|at|into|near|over|toward|towards|hit|hits|struck|strikes?|attack|attacked|targeted)\b)[\p{L}-]+\s+){0,2}$/iu;
+const ORIGIN_AFTER_EN =
+  /^(?:\s*,\s*)?(?:has\s+|had\s+|have\s+)?(?:[\p{L}-]+\s+){0,2}?(?:launched|launches|launching|fired|fires|firing|struck|strikes|attacked|attacks|hit|hits|targeted|bombed|bombard\w*|intercepted|intercepts)\b/iu;
+const ORIGIN_PASSIVE_AFTER_EN = /^\s*(?:was|were|is|are|has been|have been|had been|got|gets|being)\b/iu;
+const ORIGIN_KOREAN_JOSA = /^(?:이|가|은|는|측이|군이)(?![가-힣])/;
+const ORIGIN_KOREAN_FROM = /^(?:에서|로부터)(?![가-힣])/;
+const ORIGIN_PASSIVE_KO = /당했|당한|받았|맞았|피격|피습|공격받/;
+const ORIGIN_FIRE_VERB = /\b(?:launched|launches|launching|fired|fires|firing|shot|struck|strikes|attacked|attacks|targeted|bombed|bombard\w*|intercepted|intercepts)\b|발사|쏘았|쐈|쏜|공격|타격|폭격|요격|격추/i;
+
+export function resolveOriginPlace(text: string): OriginPlaceHit | null {
+  const raw = text?.trim();
+  if (!raw) return null;
+  const hay = normalizePlaceKey(raw);
+  if (hay.length < 3 || !ORIGIN_FIRE_VERB.test(hay)) return null;
+  const occ = collectPlaceOccurrences(raw);
+  if (occ.length === 0) return null;
+
+  let best: { label: string; lat: number; lng: number; score: number } | null = null;
+  for (const o of occ) {
+    const { before, after } = windowAround(hay, o.index, o.matchLen, 44);
+    const afterImm = hay.slice(o.index + o.matchLen);
+    let score = 0;
+
+    if (ORIGIN_BEFORE_EN.test(before)) score += 3;
+    if (ORIGIN_AFTER_EN.test(after) && !ORIGIN_PASSIVE_AFTER_EN.test(afterImm)) score += 2;
+
+    if (ORIGIN_KOREAN_FROM.test(afterImm) && ORIGIN_FIRE_VERB.test(hay.slice(o.index + o.matchLen, o.index + o.matchLen + 60))) {
+      score += 3;
+    } else if (ORIGIN_KOREAN_JOSA.test(afterImm)) {
+      if (ORIGIN_PASSIVE_KO.test(hay.slice(o.index + o.matchLen, o.index + o.matchLen + 14))) {
+        score -= 3;
+      } else {
+        score += 2;
+      }
+    }
+    if (score <= 0) continue;
+    if (!best || score > best.score) {
+      best = { label: o.hit.label, lat: o.hit.lat, lng: o.hit.lng, score };
+    }
+  }
+  return best && best.score >= 2 ? best : null;
+}
