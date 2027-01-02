@@ -28,12 +28,12 @@
 - `vercel.json`에서 `main` 자동 배포를 껐다(`"main": false`). 머지해도 Vercel이 바로 빌드하지 않는다.
 - `.github/workflows/vercel-hourly-deploy.yml`이 매시 7분에 `scripts/vercel-hourly-deploy-check.mjs`로
   마지막 배포 뒤 바뀐 파일을 보고, 앱 코드가 바뀌었을 때만 Vercel 배포 훅을 부른다.
-  마지막으로 훅을 부른 커밋은 태그 `deploy/vercel-production`에 남는다.
+  운영 배포 성공을 확인한 커밋은 태그 `deploy/vercel-production`에 남는다.
 - 머지 뒤 운영 반영은 최대 1시간(+ 빌드 3~4분) 늦다. 급하면 Actions에서 이 워크플로를 손으로 돌린다(force를 켜면 무조건 배포).
 - 12월 20~23일 기록으로 치면 운영 빌드 193번이 53번이 된다(-72%).
 - 시크릿 `VERCEL_PRODUCTION_DEPLOY_HOOK`(main 브랜치 배포 훅 주소)이 있어야 한다. 없으면 워크플로가 실패로 표시된다.
-- 배포 훅 빌드가 실패해도 다음 시간에 같은 커밋을 다시 빌드하지 않는다(표시는 이미 옮겨졌다). 다음 코드 머지가 다시 배포하고,
-  급하면 손으로 force 배포한다.
+- 배포 훅 호출 뒤 GitHub에 새로 기록된 Vercel 운영 배포가 같은 커밋으로 성공해야 표시를 옮긴다.
+  실패하거나 20분 안에 성공을 확인하지 못하면 작업이 실패하고 표시는 그대로 남아 다음 시간에 다시 시도한다.
 - Cloudflare Workers Builds와 인제스트 워커 배포(`deploy-ingest.yml`)는 이 변경과 상관없이 머지마다 그대로 돈다.
 
 ### 프로덕션에서 건너뛰는 경우 (2026-12-19, 2026-12-25에 하나 뺌)
